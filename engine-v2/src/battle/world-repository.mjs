@@ -1,3 +1,4 @@
+import {settleSpiritJob} from '../character/spirit-session.mjs';
 import {restoreVitals,saveVitals} from '../character/current-vitals.mjs';
 // Internal service only. The caller must authorize the character and construct state from trusted content.
 function validateState(s){
@@ -7,6 +8,9 @@ export async function startWorldBattle(pool,{characterId,revisionId,encounterId,
  const c=await pool.connect();
  try{await c.query('BEGIN');
  const lock=await c.query('SELECT id FROM characters WHERE id=$1 AND ($2::uuid IS NULL OR account_id=$2) FOR UPDATE',[characterId,accountId??null]);if(!lock.rowCount)throw Error('Character missing');
+ await settleSpiritJob(c,characterId,{onlyExpired:true});
+ const busy=await c.query("SELECT 1 FROM training_jobs WHERE character_id=$1 AND status='active'",[characterId]);
+ if(busy.rowCount)throw Error('activity_busy');
  const pending=await c.query("SELECT id FROM active_world_battles WHERE character_id=$1 AND status='finished' AND state->'lootClaimed' IS DISTINCT FROM 'true'::jsonb AND CASE WHEN jsonb_typeof(state->'pendingLoot')='array' THEN jsonb_array_length(state->'pendingLoot')>0 ELSE false END LIMIT 1",[characterId]);
  if(pending.rowCount)throw Error('world_loot_pending');
  if(prepare){const prepared=await prepare(c,{characterId,encounterId});revisionId=prepared.revisionId;state=prepared.state;}
