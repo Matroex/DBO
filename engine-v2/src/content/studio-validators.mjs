@@ -7,16 +7,16 @@ const id=v=>typeof v==='string'&&/^[a-z0-9][a-z0-9_.:-]{0,127}$/i.test(v);
 const need=(ok)=>{if(!ok)throw Error('invalid_content_definition');};
 const stats=['strength','speed','endurance','intelligence','ki'];
 function drops(rows){need(Array.isArray(rows)&&rows.length<=1000);for(const r of rows)need(record(r)&&id(r.itemId)&&integer(r.quantity,1)&&number(r.chancePct,0,100));}
-const rewardKinds=['none','item','stat-all','stat-defense','exp','gold','premium','technique-damage-pct','missing-exp-pct','max-hp','attack-speed-pct','dragon-coins'];
+const rewardKinds=['none','item','stat-all','stat-defense','exp','gold','premium','technique-damage-pct','missing-exp-pct','max-hp','attack-speed-pct','dragon-coins','stat-ki','technique-unlock'];
 function reward(type,item,amount){
  need(rewardKinds.includes(type)&&(type==='max-hp'?integer(amount,-2147483647,2147483647):type==='missing-exp-pct'?number(amount,0,100):integer(amount,0)));
- if(type==='item')need(id(item)&&amount>0);
+ if(type==='item'||type==='technique-unlock')need(id(item)&&amount>0);
 }
 function quest(data){
  need(id(data.id)&&label(data.name)&&id(data.mapId)&&Array.isArray(data.steps)&&data.steps.length>0&&data.steps.length<=500);
  for(const s of data.steps){
   need(record(s)&&id(s.mapId)&&typeof s.dialog==='string'&&s.dialog.length<=20000&&label(s.button));
-  need(['none','story','level','kill','boss','item','upgrade','quest','climb','quest-victory'].includes(s.requirement)&&integer(s.count,1));
+  need(['none','story','level','kill','boss','item','upgrade','quest','climb','quest-victory','spirit-point'].includes(s.requirement)&&integer(s.count,1));
   if(['item','boss'].includes(s.requirement))need(id(s.target));
   if(s.requirement==='climb')need(s.target==='high-tower'&&record(s.climb)&&label(s.climb.startButton)&&label(s.climb.goal)&&s.climb.rewardOnClear===true);
   if(s.requirement==='kill')need(label(s.target));
@@ -24,7 +24,8 @@ function quest(data){
   if(s.requirement==='quest')need(id(s.requiredQuestId)&&s.requiredQuestId!==data.id);
   if(s.requirement==='story')validateStudioDefinition('enemy',{...s.enemy,mode:'story',mapId:s.mapId,questId:data.id,stepIndex:0});
   if(s.requirement==='upgrade'){const p=s.upgradePolicy;need(record(p)&&p.selection==='any'&&p.mode==='absolute'&&integer(p.value,0,10)&&Array.isArray(p.slots)&&p.slots.length>0&&p.slots.every(id));}
-  if(s.rewards!==undefined){need(Array.isArray(s.rewards)&&s.rewards.length<=100);for(const r of s.rewards){need(record(r));reward(r.type,r.item,r.amount);}}
+  if(s.additionalItems!==undefined)need(Array.isArray(s.additionalItems)&&s.additionalItems.every(r=>record(r)&&id(r.itemId)&&integer(r.quantity,1)));
+  if(s.rewards!==undefined){need(Array.isArray(s.rewards)&&s.rewards.length<=100);for(const r of s.rewards){need(record(r));reward(r.type,r.item,r.amount);if(r.enhancement!==undefined)need(r.type==='item'&&integer(r.enhancement,0,10));}}
   else reward(s.rewardType??'none',s.rewardItem,s.rewardAmount??0);
   if(s.point)need(record(s.point)&&number(s.point.x,0,3200)&&number(s.point.y,0,3200));
   if(s.teleport)need(record(s.teleport)&&id(s.teleport.mapId)&&s.teleport.mode==='spawn'&&number(s.teleport.x,0,3200)&&number(s.teleport.y,0,3200));
