@@ -10,5 +10,5 @@ export function createWorldApi({baseUrl='',getToken,fetchImpl=globalThis.fetch})
   if(!res.ok){const e=Error(data.error??'world_request_failed');e.status=res.status;throw e;}
   return data;
  }
- return {position:id=>call(id,null,undefined,'world-position'),move:(id,x,y)=>call(id,'move',{x,y},'world-position'),portal:(id,portalId)=>call(id,'portal',{portalId},'world-position'),status:id=>call(id),start:(id,encounterId)=>call(id,'start',{encounterId}),settle:(id,battleId)=>call(id,'settle',{battleId}),stop:(id,battleId)=>call(id,'stop',{battleId}),claim:(id,battleId,sell=[])=>call(id,'claim',{battleId,sell})};
+ return {climbStart:(id,questId,expectedStep)=>call(id,'climb-start',{questId,expectedStep},'quests'),climbTick:(id,questId,expectedStep,sessionId,expectedTick,inputs)=>call(id,'climb-tick',{questId,expectedStep,sessionId,expectedTick,inputs},'quests'),position:id=>call(id,null,undefined,'world-position'),move:(id,x,y)=>call(id,'move',{x,y},'world-position'),portal:(id,portalId)=>call(id,'portal',{portalId},'world-position'),status:id=>call(id),start:(id,encounterId)=>call(id,'start',{encounterId}),settle:(id,battleId)=>call(id,'settle',{battleId}),stop:(id,battleId)=>call(id,'stop',{battleId}),claim:(id,battleId,sell=[])=>call(id,'claim',{battleId,sell})};
 }
