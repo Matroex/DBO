@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {validateWorldStep} from '../src/battle/world-movement.mjs';
 import {readFile} from 'node:fs/promises';
 import {BLOCKED_TERRAIN_IDS,TERRAIN_PALETTE_SIZE,creatorTerrainPointBlocked,creatorTerrainGeometry} from '../src/battle/world-terrain-geometry.mjs';
 test('server palette matches legacy terrain source',async()=>{
@@ -25,5 +26,10 @@ test('gold terrace uses legacy circular boundary',()=>{
  const map={sizeX:10,sizeY:10,blocked:[],scenery:[],terrain:{version:1,tiles:Array(100).fill(38),terrace:{x:160,y:160,r:64}}};
  assert.equal(creatorTerrainPointBlocked(map,224,160),false);
  assert.equal(creatorTerrainPointBlocked(map,225,160),true);
- assert.equal(creatorTerrainGeometry(map).terracePending,true);
+ const g=creatorTerrainGeometry(map);
+ assert.equal(g.terracePending,false);
+ assert.deepEqual(validateWorldStep(g,{x:160,y:160},{x:224,y:160},100),{x:224,y:160});
+ assert.throws(()=>validateWorldStep(g,{x:160,y:160},{x:225,y:160},100),/world_path_blocked/);
+ // Both endpoints are outside the special gold band, but crossing it outside the circle is forbidden.
+ assert.throws(()=>validateWorldStep(g,{x:0,y:160},{x:160,y:160},200),/world_path_blocked/);
 });
