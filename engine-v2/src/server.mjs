@@ -32,6 +32,7 @@ const worldLiveLabAssets=new Map([
 ]);
 const worldEditorAssets=new Map([
  ['/world-editor-lab',['../public/world-editor-lab.html','text/html; charset=utf-8']],
+ ['/world-editor-canvas.mjs',['../public/world-editor-canvas.mjs','text/javascript; charset=utf-8']],
  ['/world-editor-lab.mjs',['../public/world-editor-lab.mjs','text/javascript; charset=utf-8']]
 ]);
 export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldEditorInitial=null}={}) {
