@@ -1,4 +1,4 @@
-const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/quests(?:\/(start|claim|fight|climb-start|climb-tick|pickup))?$/i;
+const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/quests(?:\/(start|claim|fight|climb-start|climb-tick|pickup|pickups))?$/i;
 const reply=(status,body)=>({status,body});
 async function read(req){
  if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']??''))throw Error();
@@ -9,15 +9,16 @@ async function read(req){
 export function questHandler(auth,service){
  return async(req,path)=>{
   const m=pattern.exec(path);if(!m)return null;
-  const action=m[2]?.toLowerCase(),method=action?'POST':'GET';
+  const action=m[2]?.toLowerCase(),method=action&&action!=='pickups'?'POST':'GET';
   if(req.method!==method)return {...reply(405,{error:'method_not_allowed'}),headers:{Allow:method}};
   const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
   const account=token?await auth.authenticate(token):null;
   if(!account)return reply(401,{error:'unauthorized'});
   let x;
-  if(action){try{x=await read(req);if(action==='pickup'){if(!x||typeof x!=='object'||Array.isArray(x)||Object.keys(x).length!==1||typeof x.pickupId!=='string'||!/^[a-z0-9][a-z0-9_.:-]{0,127}$/.test(x.pickupId))throw Error();}else if(!x||typeof x!=='object'||Array.isArray(x)||typeof x.questId!=='string'||!/^[a-z0-9][a-z0-9_.:-]{0,127}$/.test(x.questId)||Object.keys(x).length!==(action==='climb-tick'?5:action!=='start'?2:1)||(action!=='start'&&(!Number.isSafeInteger(x.expectedStep)||x.expectedStep<0||x.expectedStep>499)))throw Error();if(action==='climb-tick'&&(typeof x.sessionId!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(x.sessionId)||!Number.isSafeInteger(x.expectedTick)||x.expectedTick<0||!Array.isArray(x.inputs)||x.inputs.length<1||x.inputs.length>100||x.inputs.some(v=>!Number.isInteger(v)||v<0||v>7)))throw Error();}catch{return reply(400,{error:'invalid_request'});}}
+  if(method==='POST'){try{x=await read(req);if(action==='pickup'){if(!x||typeof x!=='object'||Array.isArray(x)||Object.keys(x).length!==1||typeof x.pickupId!=='string'||!/^[a-z0-9][a-z0-9_.:-]{0,127}$/.test(x.pickupId))throw Error();}else if(!x||typeof x!=='object'||Array.isArray(x)||typeof x.questId!=='string'||!/^[a-z0-9][a-z0-9_.:-]{0,127}$/.test(x.questId)||Object.keys(x).length!==(action==='climb-tick'?5:action!=='start'?2:1)||(action!=='start'&&(!Number.isSafeInteger(x.expectedStep)||x.expectedStep<0||x.expectedStep>499)))throw Error();if(action==='climb-tick'&&(typeof x.sessionId!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(x.sessionId)||!Number.isSafeInteger(x.expectedTick)||x.expectedTick<0||!Array.isArray(x.inputs)||x.inputs.length<1||x.inputs.length>100||x.inputs.some(v=>!Number.isInteger(v)||v<0||v>7)))throw Error();}catch{return reply(400,{error:'invalid_request'});}}
   try{
    if(!action)return reply(200,{quests:await service.list(account.id,m[1])});
+   if(action==='pickups')return reply(200,{pickups:await service.pickups(account.id,m[1])});
    if(action==='pickup')return reply(200,{pickup:await service.pickup(account.id,m[1],x.pickupId)});
    if(action==='climb-start')return reply(200,{session:await service.climbStart(account.id,m[1],x.questId,x.expectedStep)});
    if(action==='climb-tick')return reply(200,{session:await service.climbTick(account.id,m[1],x.questId,x.expectedStep,x.sessionId,x.expectedTick,x.inputs)});
