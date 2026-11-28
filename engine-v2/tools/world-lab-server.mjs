@@ -17,8 +17,8 @@ let server;
 try{
  const {rows:[db]}=await pool.query('SELECT current_database() AS name');
  if(db.name!=='dboidle_world_lab')throw Error('Wrong database');
- const migration=await pool.query("SELECT 1 FROM schema_migrations WHERE version IN ('037_world_coordinates','038_world_editor_revisions','039_world_editor_publications')");
- if(migration.rowCount!==3)throw Error('Apply lab migrations first');
+ const migration=await pool.query("SELECT 1 FROM schema_migrations WHERE version IN ('037_world_coordinates','038_world_editor_revisions','039_world_editor_publications','049_content_studio_publication_log')");
+ if(migration.rowCount!==4)throw Error('Apply lab migrations first');
  // Missing map adapters fail closed; no fake movement in the real API lab.
  const worldTestAdapters={movement:{loadGeometry:async()=>null,loadMoveSpeedPct:async()=>0,maxElapsedMs:100},portals:{resolvePortal:async()=>null}};
  const pack=JSON.parse(await readFile(new URL('../../data/gm-world-published.json',import.meta.url),'utf8'));
