@@ -56,7 +56,7 @@ const aliases={
     attackValuePct:['attackValuePct','attackBonusPct','attackPct','attackPowerPct','physicalAttackPct','bonusAttackPct']
    };
 const averageKeys=['averageDamagePct','averageTechniqueDamagePct'];
-function validPair(a,b){return [a,b].every(n=>Number.isInteger(n)&&n>=-30&&n<=60)&&Math.max(a,b)>=0&&Math.max(a,b)<=5+Math.floor(55*Math.max(0,-Math.min(a,b))/30);}
+export function validPair(a,b){return [a,b].every(n=>Number.isInteger(n)&&n>=-30&&n<=60)&&Math.max(a,b)>=0&&Math.max(a,b)<=5+Math.floor(55*Math.max(0,-Math.min(a,b))/30);}
 export function resolveStoredPlans(base,slot,attributes={}){
  const item={...base},rolls=Array.isArray(attributes.plans)?attributes.plans.filter(Array.isArray):[];
  const reinforced=attributes.reinforced===true&&['opaska','naszyjnik','kolczyki','zbroja','bron','pierscien','pas','rekawice','buty'].includes(slot);
@@ -75,3 +75,5 @@ export function resolveStoredPlans(base,slot,attributes={}){
  }
  return {...item,planBonuses:accepted};
 }
+
+export function planRollBounds(key){const d=Object.hasOwn(defs,key)?defs[key]:null;if(!d)throw Error('unknown_plan_bonus');return {min:d[1],max:d[2],scale:d[4]??1};}
