@@ -1,0 +1,1 @@
+Reads pinned mob and boss definitions; derives default mob stats and retains explicit boss stats. Initializes enemy combat state. Custom mob combat overrides are accepted as direct fields, but legacy custom field mapping, group composition, map access, dungeon and special effects integration remain unverified. Not exposed to clients.

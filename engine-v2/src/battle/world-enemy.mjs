@@ -1,0 +1,15 @@
+import {worldMobStats} from '../../dist/domain/world-mob.js';
+const statKeys=['strength','speed','endurance','intelligence','ki','attack','defense','hp'];
+export async function loadWorldEnemy(c,revisionId,enemyId){
+ const {rows}=await c.query("SELECT kind,definition_id,data FROM content_definitions WHERE revision_id=$1 AND ((kind='enemy' AND definition_id=$2) OR (kind='combat_rules' AND definition_id='world_mob_stats'))",[revisionId,enemyId]);
+ const e=rows.find(r=>r.kind==='enemy')?.data;
+ if(!e||!['mob','boss'].includes(e.mode)||typeof e.name!=='string'||typeof e.mapId!=='string'||!Number.isSafeInteger(e.level)||e.level<1)throw Error('Unknown world enemy');
+ const rules=rows.find(r=>r.kind==='combat_rules')?.data;
+ if(e.mode==='mob'&&!rules)throw Error('Missing mob rules');
+ const stats=e.mode==='mob'?{...worldMobStats(rules,e.mapId,e.level),...e.combat}:e.stats;
+ if(!stats||statKeys.some(k=>typeof stats[k]!=='number'||!Number.isFinite(stats[k])||stats[k]<0)||stats.hp<=0)throw Error('Invalid world enemy stats');
+ return {...e,id:enemyId,stats};
+}
+export function worldEnemyState(e,at,nextAttack){
+ return {id:e.id,hp:e.stats.hp,max:e.stats.hp,speed:e.stats.speed,intelligence:e.stats.intelligence,stunResistancePct:e.stats.stunResistancePct??0,stunnedUntil:0,bleedTicks:0,bleedDamage:0,nextBleedAt:null,nextAttack:at+nextAttack,rewarded:false};
+}
