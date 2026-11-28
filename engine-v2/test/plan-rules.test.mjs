@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {quotePlanOperation,resolvePlanOperation} from '../src/inventory/plan-rules.mjs';
+import {validPair,resolveStoredPlans} from '../src/battle/stored-plans.mjs';
+const rolls=[['critChance',2,0],['critDamage',3,0],['attackSpeedPct',4,0],['attackValuePct',5,0]];
+const sword=(count,reinforced=false)=>({id:'sword',slot:'bron',attributes:{plans:rolls.slice(0,count),reinforced,inheritance:{attack:20}}});
+test('legacy chances and four-slot cap',()=>{
+ for(const [n,chance] of [100,80,70,50].entries())assert.equal(quotePlanOperation(sword(n),'reinforcement-plans').chance,chance);
+ assert.equal(quotePlanOperation(sword(4),'reinforcement-plans'),null);
+ assert.equal(quotePlanOperation(sword(3,true),'reinforcement-plans'),null);
+});
+test('failed roll preserves attributes; successful roll adds unique bonus',()=>{
+ const item=sword(1);
+ assert.deepEqual(resolvePlanOperation(item,'reinforcement-plans',()=>.8),{success:false,attributes:item.attributes});
+ const result=resolvePlanOperation(item,'reinforcement-plans',()=>0);
+ assert.equal(result.success,true);
+ assert.equal(result.attributes.plans.length,2);
+ assert.equal(new Set(result.attributes.plans.map(r=>r[0])).size,2);
+ assert.deepEqual(result.attributes.inheritance,{attack:20});
+ assert.equal(item.attributes.plans.length,1);
+});
+test('reroll replaces reinforcement slot without losing inherited stats',()=>{
+ const item=sword(2,true),result=resolvePlanOperation(item,'change-scroll',()=>0);
+ assert.equal(result.attributes.reinforced,false);
+ assert.equal(result.attributes.plans.length,3);
+ assert.equal(new Set(result.attributes.plans.map(r=>r[0])).size,3);
+ assert.deepEqual(result.attributes.inheritance,item.attributes.inheritance);
+});
+test('chips and plans cannot be used on wrong categories',()=>{
+ const chi={id:'smith-chi-1',slot:'chi',attributes:{}};
+ assert.equal(quotePlanOperation(chi,'reinforcement-plans'),null);
+ assert.equal(quotePlanOperation(sword(0),'addition-chip'),null);
+ assert.equal(quotePlanOperation(chi,'addition-chip').chance,100);
+ assert.equal(quotePlanOperation({...chi,id:'unknown'},'addition-chip'),null);
+});
+test('essence reroll may generate valid paired averages using two slots',()=>{
+ const item={id:'essence',slot:'esencja',attributes:{plans:[['strengthPct',2,0],['speedPct',3,0]]}};
+ const result=resolvePlanOperation(item,'updating-chip',()=>.999);
+ const values=Object.fromEntries(result.attributes.plans.map(([k,v])=>[k,v]));
+ assert.equal(result.attributes.plans.length,2);
+ assert.ok(validPair(values.averageDamagePct,values.averageTechniqueDamagePct));
+ assert.equal(resolveStoredPlans({},'esencja',result.attributes).planBonuses.length,2);
+});
