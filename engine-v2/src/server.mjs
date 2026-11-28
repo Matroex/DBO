@@ -60,7 +60,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldEdit
   const snapshot=row?.snapshot??await worldEditorInitial();
   return snapshot.maps.map(m=>({id:m.id,name:m.name,npc:(m.npc??[]).map(n=>({id:n.id??n.npcId??null,label:n.label??n.name??'',x:n.x,y:n.y,questId:n.questId??null}))}));
  }}):null;
- const quests=testWorld?questHandler(service,new QuestService(pool)):null;
+ const quests=testWorld?questHandler(service,new QuestService(pool,{loadMap:worldTestAdapters.loadMap})):null;
  const worldStatus=testWorld?worldStatusHandler(service,pool):null;
  const worldCommands=testWorld?worldCommandHandler(service,createGuardedWorldService(pool,{loadMap:worldTestAdapters.loadMap})):null;
  const worldPosition=testWorld?worldPositionHandler(service,createPositionService(pool,worldTestAdapters.movement,worldTestAdapters.portals)):null;
