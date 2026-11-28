@@ -41,7 +41,7 @@ export function contentStudioHandler(auth,repository,{loadMaps=async()=>[],publi
     return reply(201,{revision,definitions:await repository.definitions(revision.id)});
    }
    if(suffix==='/create'){
-    if(!exact(x,['revisionId','kind','id','data'])||!uuid(x.revisionId)||x.kind!=='quest'||typeof x.id!=='string')return reply(400,{error:'invalid_request'});
+    if(!exact(x,['revisionId','kind','id','data'])||!uuid(x.revisionId)||!['quest','technique'].includes(x.kind)||typeof x.id!=='string')return reply(400,{error:'invalid_request'});
     return reply(201,{definition:await repository.create(x)});
    }
    if(!exact(x,['revisionId','kind','id','expectedData','data'])||!uuid(x.revisionId)||typeof x.kind!=='string'||typeof x.id!=='string'||!x.expectedData||typeof x.expectedData!=='object')return reply(400,{error:'invalid_request'});
@@ -49,7 +49,7 @@ export function contentStudioHandler(auth,repository,{loadMaps=async()=>[],publi
   }catch(e){
    if(e.message==='content_revision_missing')return reply(404,{error:e.message});
    if(['content_revision_conflict','content_definition_conflict','content_not_draft','content_review_conflict','content_audit_failed'].includes(e.message))return reply(409,{error:e.message});
-   if(['invalid_content_identity','invalid_content_definition','unsupported_content_kind'].includes(e.message))return reply(400,{error:e.message});
+   if(['invalid_content_identity','invalid_content_definition','invalid_technique_definition','unsupported_content_kind'].includes(e.message))return reply(400,{error:e.message});
    throw e;
   }
  };
