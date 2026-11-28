@@ -47,3 +47,22 @@ test('database world API requires both lab and explicit test adapters',async()=>
   for(const path of paths){const r=await fetch(base+path);assert.equal(r.status,401);await r.text();}
  });
 });
+
+test('live browser assets require database test configuration',async()=>{
+ const pool={query:async()=>{throw Error('unexpected database query');}};
+ const worldTestAdapters={movement:{},portals:{}};
+ const paths=[['/world-live-lab','Laboratorium API świata'],['/world-live-lab.mjs','/api/v1/auth/login'],['/world-lab/api.mjs','createWorldApi']];
+ for(const options of [{},{pool,worldLab:true},{pool,worldTestAdapters}]){
+  await withServer(options,async base=>{
+   for(const [path] of paths){const r=await fetch(base+path);assert.equal(r.status,404);await r.text();}
+  });
+ }
+ await withServer({pool,worldLab:true,worldTestAdapters},async base=>{
+  for(const [path,marker] of paths){
+   const r=await fetch(base+path);assert.equal(r.status,200);
+   assert.equal(r.headers.get('cache-control'),'no-store');
+   assert.match(r.headers.get('content-security-policy'),/default-src 'self'/);
+   assert.ok((await r.text()).includes(marker));
+  }
+ });
+});
