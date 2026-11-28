@@ -22,6 +22,11 @@ const worldLabAssets=new Map([
  ['/world-lab/session.mjs',['./client/world-session.mjs','text/javascript; charset=utf-8']],
  ['/world-lab/adapter.mjs',['./client/world-ui-adapter.mjs','text/javascript; charset=utf-8']]
 ]);
+const worldLiveLabAssets=new Map([
+ ['/world-live-lab',['../public/world-live-lab.html','text/html; charset=utf-8']],
+ ['/world-live-lab.mjs',['../public/world-live-lab.mjs','text/javascript; charset=utf-8']],
+ ['/world-lab/api.mjs',['./client/world-api.mjs','text/javascript; charset=utf-8']]
+]);
 export function makeServer({pool,worldLab=false,worldTestAdapters=null}={}) {
  const service=pool?new AuthService(pool):null;
  const auth=service?authHandler(service):null;
@@ -37,7 +42,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null}={}) {
   let result;
   try{
    const path=new URL(req.url??'/','http://localhost').pathname;
-   const labAsset=worldLab?worldLabAssets.get(path):null;
+   const labAsset=(testWorld?worldLiveLabAssets.get(path):null)??(worldLab?worldLabAssets.get(path):null);
    const asset=labAsset??smithAssets.get(path);
    if(asset&&req.method==='GET'){
     const [file,type]=asset;
