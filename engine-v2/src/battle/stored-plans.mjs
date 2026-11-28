@@ -61,16 +61,17 @@ export function resolveStoredPlans(base,slot,attributes={}){
  const item={...base},rolls=Array.isArray(attributes.plans)?attributes.plans.filter(Array.isArray):[];
  const reinforced=attributes.reinforced===true&&['opaska','naszyjnik','kolczyki','zbroja','bron','pierscien','pas','rekawice','buty'].includes(slot);
  if(reinforced)item.allStats=(Number(item.allStats)||0)+5;
+ const accepted=[];
  const seen=new Set(),separate=slot==='esencja'&&validPair(...averageKeys.map(k=>rolls.slice(0,4).find(r=>r[0]===k)?.[1]));
  for(const [key,value,pvp] of rolls){
   if(seen.size+(reinforced?1:0)>=4||!Object.hasOwn(defs,key)||seen.has(key))continue;
   const [,min,max,,scale=1]=defs[key];
   if(typeof value!=='number'||!Number.isInteger(value*scale)||value<min||value>max||key==='attackPair'&&(!Number.isInteger(pvp)||pvp<1||pvp>50)||key==='essenceAttackPair'&&pvp!==value)continue;
   if(averageKeys.includes(key)&&!separate||key==='averageDamagePair'&&(separate||slot!=='esencja'||!validPair(value,pvp)))continue;
-  seen.add(key);
+  seen.add(key);accepted.push([key,value,pvp]);
   if(key==='attackPair'||key==='essenceAttackPair'){item.planAttackPvm=value;item.planAttackPvp=pvp;}
   else if(key==='averageDamagePair'){item.averageDamagePct=value;item.averageTechniqueDamagePct=pvp;}
   else{const stat=key.replace(/^fixed_/,'');const names=aliases[stat]??[stat];const old=names.map(k=>item[k]).find(n=>typeof n==='number'&&Number.isFinite(n))??0;item[names[0]]=old+value;}
  }
- return item;
+ return {...item,planBonuses:accepted};
 }

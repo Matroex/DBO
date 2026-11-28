@@ -1,0 +1,1 @@
+Internal GM stat setter checks database role, locks target, writes and audits in one transaction. Caller must supply authenticated actor ID; no HTTP endpoint yet. GM HP/KI override preserves accepted plan rolls and other legacy modifiers. Safe nonnegative integer values only; null clears HP/KI override. Other GM fields and dedicated authorization tests pending.
