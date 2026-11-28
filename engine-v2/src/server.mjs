@@ -11,6 +11,8 @@ import {inventoryHandler} from './inventory/inventory-http.mjs';
 import {worldStatusHandler} from './battle/world-status-http.mjs';
 import {worldCommandHandler,createGuardedWorldService} from './battle/world-command-http.mjs';
 import {worldPositionHandler,createPositionService} from './battle/world-position-http.mjs';
+import {worldEditorHandler} from './battle/world-editor-http.mjs';
+import {WorldEditorRepository} from './battle/world-editor-repository.mjs';
 import {readFile} from 'node:fs/promises';
 const smithAssets=new Map([
  ['/smith',['smith.html','text/html; charset=utf-8']],
@@ -27,7 +29,7 @@ const worldLiveLabAssets=new Map([
  ['/world-live-lab.mjs',['../public/world-live-lab.mjs','text/javascript; charset=utf-8']],
  ['/world-lab/api.mjs',['./client/world-api.mjs','text/javascript; charset=utf-8']]
 ]);
-export function makeServer({pool,worldLab=false,worldTestAdapters=null}={}) {
+export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldEditorInitial=null}={}) {
  const service=pool?new AuthService(pool):null;
  const auth=service?authHandler(service):null;
  const characters=service?characterHandler(service,new CharacterService(pool)):null;
@@ -35,6 +37,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null}={}) {
  const inventory=service?inventoryHandler(service,pool):null;
  // Explicit programmatic test opt-in only; no CLI or production configuration enables these routes.
  const testWorld=worldLab&&service&&worldTestAdapters;
+ const editor=worldLab&&service&&worldEditorInitial?worldEditorHandler(service,new WorldEditorRepository(pool),{initialSnapshot:worldEditorInitial}):null;
  const worldStatus=testWorld?worldStatusHandler(service,pool):null;
  const worldCommands=testWorld?worldCommandHandler(service,createGuardedWorldService(pool,{loadMap:worldTestAdapters.loadMap})):null;
  const worldPosition=testWorld?worldPositionHandler(service,createPositionService(pool,worldTestAdapters.movement,worldTestAdapters.portals)):null;
@@ -55,7 +58,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null}={}) {
    if(path==='/api/v1/ready'&&req.method==='GET'){
     if(!pool)result={status:503,body:{status:'not_ready'}};
     else{try{await pool.query('SELECT 1 FROM schema_migrations WHERE version=$1',['023_smith_crafting']).then(r=>{if(!r.rowCount)throw Error('migration missing');});result={status:200,body:{status:'ready'}};}catch{result={status:503,body:{status:'not_ready'}};}}
-   }else result=(auth?await auth(req,path):null)??(characters?await characters(req,path):null)??(inventory?await inventory(req,path):null)??(upgrades?await upgrades(req,path):null)??(worldStatus?await worldStatus(req,path):null)??(worldCommands?await worldCommands(req,path):null)??(worldPosition?await worldPosition(req,path):null)??route(req.method??'',path);
+   }else result=(auth?await auth(req,path):null)??(characters?await characters(req,path):null)??(inventory?await inventory(req,path):null)??(upgrades?await upgrades(req,path):null)??(worldStatus?await worldStatus(req,path):null)??(worldCommands?await worldCommands(req,path):null)??(worldPosition?await worldPosition(req,path):null)??(editor?await editor(req,path):null)??route(req.method??'',path);
   }catch{result={status:500,body:{error:'internal_error'}};}
   res.writeHead(result.status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...result.headers});
   res.end(JSON.stringify(result.body));
