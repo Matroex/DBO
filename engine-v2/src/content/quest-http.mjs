@@ -1,4 +1,4 @@
-const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/quests(?:\/(start|claim|fight|climb-start|climb-tick|pickup|pickups|upgrade-candidates))?$/i;
+const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/quests(?:\/(start|claim|fight|climb-start|climb-tick|pickup|pickups|upgrade-candidates|techniques))?$/i;
 const reply=(status,body)=>({status,body});
 async function read(req){
  if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']??''))throw Error();
@@ -9,7 +9,7 @@ async function read(req){
 export function questHandler(auth,service){
  return async(req,path)=>{
   const m=pattern.exec(path);if(!m)return null;
-  const action=m[2]?.toLowerCase(),method=action&&action!=='pickups'?'POST':'GET';
+  const action=m[2]?.toLowerCase(),method=action&&!['pickups','techniques'].includes(action)?'POST':'GET';
   if(req.method!==method)return {...reply(405,{error:'method_not_allowed'}),headers:{Allow:method}};
   const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
   const account=token?await auth.authenticate(token):null;
@@ -19,6 +19,7 @@ export function questHandler(auth,service){
   try{
    if(!action)return reply(200,{quests:await service.list(account.id,m[1])});
    if(action==='upgrade-candidates')return reply(200,{items:await service.upgradeCandidates(account.id,m[1],x.questId,x.expectedStep)});
+   if(action==='techniques')return reply(200,{techniques:await service.techniques(account.id,m[1])});
    if(action==='pickups')return reply(200,{pickups:await service.pickups(account.id,m[1])});
    if(action==='pickup')return reply(200,{pickup:await service.pickup(account.id,m[1],x.pickupId)});
    if(action==='climb-start')return reply(200,{session:await service.climbStart(account.id,m[1],x.questId,x.expectedStep)});
