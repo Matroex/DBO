@@ -1,6 +1,7 @@
 const el=id=>document.getElementById(id),root='/api/v1/gm/content-studio';
 const requirements=['none','story','level','kill','boss','item','upgrade','quest','climb','quest-victory','spirit-point','white-belt'];
 el('requirement').replaceChildren(...requirements.map(v=>new Option(v,v)));
+let maps=[];
 let token=null,revision=null,definitions=[],selected=null,working=null,index=0,busy=false,dirty=false,rawDirty=false;
 const status=s=>el('status').textContent=s;
 async function request(path,payload){
@@ -12,16 +13,18 @@ const mutable=()=>editable()&&working&&!busy&&!rawDirty;
 const blankStep=mapId=>({mapId,dialog:'',button:'Dalej',requirement:'none',target:'',count:1,rewards:[]});
 const rewardTypes=['none','item','stat-all','stat-defense','exp','gold','premium','technique-damage-pct','missing-exp-pct','max-hp','attack-speed-pct','dragon-coins','stat-ki','technique-unlock'];
 function changed(){dirty=true;el('raw').value=JSON.stringify(working.steps[index],null,2);controls();}
-function field(parent,label,value,change,{numeric=false,choices=null}={}){
+function field(parent,label,value,change,{numeric=false,choices=null,list=null}={}){
  const wrap=document.createElement('label');wrap.textContent=label;
  const input=document.createElement(choices?'select':'input');
  if(choices)input.replaceChildren(...choices.map(x=>new Option(x,x)));
  else if(numeric){input.type='number';input.step='any';}
+ if(list)input.setAttribute('list',list);
  input.value=value??'';input.disabled=!mutable();
  input.oninput=()=>{if(mutable())change(numeric?Number(input.value):input.value);};
  wrap.append(input);parent.append(wrap);
 }
 function renderSpecial(){
+ renderLocation();
  const s=working.steps[index],e=el('enemyFields'),r=el('rewardFields');e.replaceChildren();r.replaceChildren();
  if(s.requirement==='story'||s.enemy){
   if(!s.enemy){const b=document.createElement('button');b.textContent='Dodaj przeciwnika';b.onclick=()=>{if(mutable()){s.enemy={name:'Nowy przeciwnik',race:'Człowiek',level:1,strength:0,speed:0,endurance:0,intelligence:0,ki:0,attack:0,defense:0,hp:1,maxKi:0};changed();renderSpecial();}};e.append(b);}
@@ -32,11 +35,30 @@ function renderSpecial(){
  rows.forEach((reward,i)=>{
   const line=document.createElement('div');line.className='fields';
   field(line,'Typ',reward.type,v=>{promote();reward.type=v;changed();renderSpecial();},{choices:rewardTypes});
-  field(line,'Przedmiot / technika',reward.item,v=>{promote();reward.item=v;changed();});
+  field(line,'Przedmiot / technika',reward.item,v=>{promote();reward.item=v;changed();},{list:reward.type==='item'?'itemOptions':null});
   field(line,'Ilość / wartość',reward.amount,v=>{promote();reward.amount=v;changed();},{numeric:true});
   if(reward.type==='item')field(line,'Ulepszenie',reward.enhancement??0,v=>{promote();reward.enhancement=v;changed();},{numeric:true});
   const remove=document.createElement('button');remove.textContent='Usuń nagrodę';remove.onclick=()=>{if(mutable()){promote();s.rewards.splice(i,1);changed();renderSpecial();}};line.append(remove);r.append(line);
  });
+}
+function renderLocation(){
+ const s=working.steps[index],p=el('locationFields'),r=el('requirementFields');p.replaceChildren();r.replaceChildren();
+ const map=maps.find(m=>m.id===s.mapId);
+ const info=document.createElement('p');info.textContent=map?'NPC na mapie: '+(map.npc.map(n=>n.label||n.id||'NPC').join(', ')||'brak'):'Mapa nie występuje w aktualnym katalogu';p.append(info);
+ const action=(parent,label,fn)=>{const b=document.createElement('button');b.textContent=label;b.onclick=()=>{if(mutable()){fn();changed();renderSpecial();}};parent.append(b);};
+ if(s.point){field(p,'Punkt X',s.point.x,v=>{s.point.x=v;changed();},{numeric:true});field(p,'Punkt Y',s.point.y,v=>{s.point.y=v;changed();},{numeric:true});action(p,'Usuń punkt',()=>delete s.point);}
+ else action(p,'Dodaj punkt misji',()=>{s.point={x:0,y:0};});
+ if(map?.npc.length){const list=document.createElement('select');list.append(new Option('Wybierz pozycję NPC',''));map.npc.forEach((n,i)=>list.append(new Option(n.label||n.id||'NPC',String(i))));list.onchange=()=>{if(mutable()&&list.value!==''){const n=map.npc[Number(list.value)];if(Number.isFinite(n.x)&&Number.isFinite(n.y)){s.point={x:n.x,y:n.y};changed();renderSpecial();}}};p.append(list);}
+ if(s.teleport){field(p,'Mapa docelowa',s.teleport.mapId,v=>{s.teleport.mapId=v;changed();},{list:'mapOptions'});action(p,'Usuń teleport',()=>delete s.teleport);}
+ else action(p,'Dodaj teleport do punktu startowego',()=>{s.teleport={mapId:s.mapId,mode:'spawn',x:0,y:0};});
+ if(['quest','quest-victory'].includes(s.requirement)){
+ const ids=definitions.filter(d=>d.kind==='quest'&&d.id!==selected).map(d=>d.id);field(r,'Wymagana misja',s.requiredQuestId,v=>{s.requiredQuestId=v;changed();},{choices:['',...ids]});
+ if(s.requirement==='quest-victory')field(r,'Numer etapu (od 0)',s.requiredStepIndex,v=>{s.requiredStepIndex=v;changed();},{numeric:true});}
+ if(s.requirement==='climb'){action(r,'Ustaw wspinaczkę',()=>{s.target='high-tower';s.climb??={startButton:'Wchodzimy',goal:'Dotrzyj na szczyt wieży',rewardOnClear:true};el('target').value=s.target;});if(s.climb){field(r,'Przycisk startu',s.climb.startButton,v=>{s.climb.startButton=v;changed();});field(r,'Cel wspinaczki',s.climb.goal,v=>{s.climb.goal=v;changed();});}}
+ if(s.requirement==='white-belt')action(r,'Ustaw wymianę pasa',()=>{s.target='starter-white-belt';s.count=1;s.inventoryOnly=true;el('target').value=s.target;el('count').value=1;});
+ if(s.requirement==='upgrade'){action(r,'Ustaw regułę ulepszenia',()=>{s.upgradePolicy??={selection:'any',mode:'absolute',value:1,slots:['bron']};});if(s.upgradePolicy){field(r,'Poziom ulepszenia',s.upgradePolicy.value,v=>{s.upgradePolicy.value=v;changed();},{numeric:true});field(r,'Sloty (oddzielone przecinkiem)',s.upgradePolicy.slots.join(','),v=>{s.upgradePolicy.slots=v.split(',').map(x=>x.trim()).filter(Boolean);changed();});}}
+ for(const [i,x] of (s.additionalItems??[]).entries()){field(r,'Dodatkowy przedmiot',x.itemId,v=>{x.itemId=v;changed();},{list:'itemOptions'});field(r,'Ilość dodatkowa',x.quantity,v=>{x.quantity=v;changed();},{numeric:true});action(r,'Usuń wymaganie',()=>s.additionalItems.splice(i,1));}
+ action(r,'Dodaj wymagany przedmiot',()=>{(s.additionalItems??=[]).push({itemId:'',quantity:1});});
 }
 function lockedStructure(){return definitions.some(d=>d.kind==='quest'&&d.data.steps?.some(s=>s.requirement==='quest-victory'&&s.requiredQuestId===selected))||definitions.some(d=>d.kind==='quest'&&d.data.legacyPrerequisite?.kind===selected&&d.data.legacyPrerequisite.stage!==undefined);}
 
@@ -52,7 +74,7 @@ function controls(){
  el('addStep').disabled=!mutable()||working.steps.length>=500||lockedStructure();
  el('removeStep').disabled=!mutable()||working.steps.length<=1||lockedStructure();
  for(const id of ['name','mapId','dialog','button','stepMap','requirement','target','count'])el(id).disabled=!mutable();
- for(const n of document.querySelectorAll('#enemyFields input,#enemyFields button,#rewardFields input,#rewardFields select,#rewardFields button'))n.disabled=!mutable();
+ for(const n of document.querySelectorAll('#enemyFields input,#enemyFields button,#rewardFields input,#rewardFields select,#rewardFields button,#locationFields input,#locationFields button,#locationFields select,#requirementFields input,#requirementFields select,#requirementFields button'))n.disabled=!mutable();
  el('revision').textContent=revision?'Wersja '+revision.revision+' · '+(editable()?'szkic':'tylko odczyt')+' · '+revision.id+(dirty?' · niezapisane zmiany':''):'';
 }
 function list(){
@@ -68,10 +90,10 @@ function render(){
  el('raw').value=JSON.stringify(s,null,2);rawDirty=false;renderSpecial();controls();
 }
 function select(id){const d=definitions.find(d=>d.kind==='quest'&&d.id===id);selected=d?.id??null;working=d?structuredClone(d.data):null;index=0;dirty=false;rawDirty=false;list();render();controls();}
-function load(data,isDraft=false){revision={...data.revision,status:data.revision.status??(isDraft?'draft':'published')};definitions=data.definitions;select(definitions.find(d=>d.kind==='quest')?.id);}
+function load(data,isDraft=false){revision={...data.revision,status:data.revision.status??(isDraft?'draft':'published')};definitions=data.definitions;el('itemOptions').replaceChildren(...definitions.filter(d=>d.kind==='item').map(d=>new Option(d.data.name??d.id,d.id)));select(definitions.find(d=>d.kind==='quest')?.id);}
 async function run(fn){if(busy)return;busy=true;controls();try{await fn();}catch(e){status('Błąd: '+e.message);}finally{busy=false;controls();}}
 const discard=()=>!(dirty||rawDirty)||confirm('Odrzucić niezapisane zmiany?');
-el('login').addEventListener('submit',e=>{e.preventDefault();void run(async()=>{try{const password=el('password').value;el('password').value='';token=(await request('/api/v1/auth/login',{login:el('username').value,password})).token;load(await request(root));status('Zalogowano.');}catch(e){if(token)try{await request('/api/v1/auth/logout',{});}catch{}token=null;revision=null;throw e;}});});
+el('login').addEventListener('submit',e=>{e.preventDefault();void run(async()=>{try{const password=el('password').value;el('password').value='';token=(await request('/api/v1/auth/login',{login:el('username').value,password})).token;const [data,catalog]=await Promise.all([request(root),request(root+'/catalog')]);maps=catalog.maps;el('mapOptions').replaceChildren(...maps.map(m=>new Option(m.name,m.id)));load(data);status('Zalogowano.');}catch(e){if(token)try{await request('/api/v1/auth/logout',{});}catch{}token=null;revision=null;throw e;}});});
 el('logout').onclick=()=>{if(discard())void run(async()=>{try{await request('/api/v1/auth/logout',{});}finally{token=null;revision=null;definitions=[];working=null;dirty=false;rawDirty=false;el('raw').value='';}});};
 el('draft').onclick=()=>void run(async()=>{load(await request(root+'/draft',{expectedPublishedId:revision.id}),true);status('Utworzono szkic.');});
 el('resume').onclick=()=>{if(discard())void run(async()=>{load(await request(root+'/revision/'+encodeURIComponent(el('resumeId').value.trim())));status('Otwarto wersję.');});};
@@ -81,7 +103,7 @@ el('steps').onchange=()=>{if(rawDirty&&!confirm('Odrzucić niezastosowany JSON?'
 for(const [id,key] of Object.entries({name:'name',mapId:'mapId',dialog:'dialog',button:'button',stepMap:'mapId',requirement:'requirement',target:'target',count:'count'}))el(id).oninput=()=>{
  if(!editable()||!working)return;
  if(rawDirty){status('Najpierw zastosuj lub odrzuć JSON etapu.');return;}
- const target=['name','mapId'].includes(id)?working:working.steps[index];target[key]=id==='count'?Number(el(id).value):el(id).value;changed();if(id==='requirement')renderSpecial();
+ const target=['name','mapId'].includes(id)?working:working.steps[index];target[key]=id==='count'?Number(el(id).value):el(id).value;changed();if(['requirement','stepMap'].includes(id))renderSpecial();
 };
 el('raw').oninput=()=>{rawDirty=true;controls();};
 el('applyRaw').onclick=()=>{try{const s=JSON.parse(el('raw').value);if(!s||typeof s!=='object'||Array.isArray(s))throw Error('Nieprawidłowy etap');working.steps[index]=s;dirty=true;render();}catch(e){status(e.message);}};
