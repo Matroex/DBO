@@ -82,6 +82,11 @@ async function grant(c,p,reward){
   if(missing>0n)await grantExperience(c,p.character_id,p.revision_id,missing*BigInt(Math.round(amount*10000))/1000000n);
   return;
  }
+ const bonusKey={'stat-defense':'questDefenseBonus','max-hp':'questMaxHp','attack-speed-pct':'questAttackSpeedPct','technique-damage-pct':'questTechniqueDamagePct'}[type];
+ if(bonusKey){
+  if(!Number.isSafeInteger(amount)||(type!=='max-hp'&&amount<0))throw Error('quest_reward_unsupported');
+  await c.query('INSERT INTO character_quest_bonuses(character_id,bonus_id,value) VALUES($1,$2,$3) ON CONFLICT(character_id,bonus_id) DO UPDATE SET value=character_quest_bonuses.value+excluded.value',[p.character_id,bonusKey,amount]);return;
+ }
  if(!Number.isSafeInteger(amount)||amount<0)throw Error('quest_reward_unsupported');
  if(type==='none')return;
  if(type==='item'){
