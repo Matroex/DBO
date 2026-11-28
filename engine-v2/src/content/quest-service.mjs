@@ -1,3 +1,4 @@
+import {collectMapPickup} from './map-pickups.mjs';
 import {initialTowerState,advanceTower,TOWER_TICK_MS} from '../battle/tower-climb.mjs';
 import {recordBattle} from '../battle/repository.mjs';
 import {loadStoryParticipants} from '../battle/story-participants.mjs';
@@ -129,6 +130,14 @@ async function grant(c,p,reward){
 }
 export class QuestService{
  constructor(pool,{loadMap=async()=>null}={}){this.pool=pool;this.loadMap=loadMap;}
+ async pickup(accountId,characterId,pickupId){
+  return locked(this.pool,accountId,characterId,async c=>{
+   await checkIdle(c,characterId);
+   const {rows:[r]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
+   if(!r)throw Error('content_revision_missing');
+   return collectMapPickup(c,{characterId,revisionId:r.id,pickupId});
+  });
+ }
  async list(accountId,characterId){
   return locked(this.pool,accountId,characterId,async c=>(await c.query('SELECT quest_id,revision_id,step_index,completed FROM character_quest_progress WHERE character_id=$1 ORDER BY started_at,quest_id',[characterId])).rows);
  }
