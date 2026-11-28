@@ -1,3 +1,4 @@
+import {openTowerDialog} from '/world-lab/tower-dialog.mjs';
 import {createWorldApi} from '/world-lab/api.mjs';
 import {createWorldSession} from '/world-lab/session.mjs';
 import {createWorldUiAdapter} from '/world-lab/adapter.mjs';
@@ -12,6 +13,7 @@ function error(e){el('error').textContent=e.message;}
 function render(v){
  el('state').textContent=JSON.stringify(v?.state??null,null,2);
  for(const [id,enabled] of Object.entries({recover:v&&!v.busy,start:v?.canStart,tick:v?.canStop,stop:v?.canStop,claim:v?.canClaim}))el(id).disabled=!enabled;
+ el('towerStart').disabled=authBusy||!token||!el('character').value||!!v?.busy;
  el('connect').disabled=authBusy||!token||!el('character').value||!!v?.busy;
  el('character').disabled=authBusy||!token||!!v?.busy;
  el('logout').disabled=authBusy||!token||!!v?.busy;
@@ -42,3 +44,11 @@ el('logout').addEventListener('click',async()=>{
 const actions={recover:()=>ui?.recover(),start:()=>ui?.start(el('encounter').value.trim()),tick:()=>ui?.tick(),stop:()=>ui?.stop(),claim:()=>ui?.claim([])};
 for(const [id,action] of Object.entries(actions))el(id).addEventListener('click',()=>{el('error').textContent='';void action();});
 render(null);
+
+el('towerStart').onclick=async()=>{
+ if(!token||authBusy||ui?.view().busy)return;
+ const questId=el('towerQuest').value.trim(),expectedStep=el('towerStep').valueAsNumber;
+ if(!questId||!Number.isInteger(expectedStep)||expectedStep<0||expectedStep>499){error(Error('Podaj prawidłową misję i etap.'));return;}
+ el('error').textContent='';
+ try{await openTowerDialog(api,{characterId:el('character').value,questId,expectedStep,onClear:()=>{el('error').textContent='Wspinaczka zaliczona przez serwer.';}});}catch(e){error(e);}
+};
