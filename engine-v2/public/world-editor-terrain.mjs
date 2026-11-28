@@ -13,14 +13,33 @@ function runs(map){
  }}
  return result;
 }
-export function paintTerrain(map,a,b,tile){
+export function paintTerrain(map,a,b,tile,{mode='rectangle',radius=1}={}){
  if(!map.terrain||!terrainPalette[tile])throw Error('Wybierz mapę kafelkową i materiał');
+ if(![a.x,a.y,b.x,b.y].every(Number.isFinite)||!['rectangle','brush','fill'].includes(mode)||!Number.isInteger(radius)||radius<1||radius>12)throw Error('Nieprawidłowy pędzel');
  const next=structuredClone(map);
  // Separate generated runs from manual geometry before changing tiles.
  const oldRuns=runs(next),manual=structuredClone(next.geometry?.blocked??[]);
  for(const r of oldRuns){const index=manual.findLastIndex(v=>v.every((n,i)=>n===r[i]));if(index>=0)manual.splice(index,1);}
- for(let y=Math.max(0,Math.floor(Math.min(a.y,b.y)/32));y<=Math.min(next.sizeY-1,Math.floor(Math.max(a.y,b.y)/32));y++)
- for(let x=Math.max(0,Math.floor(Math.min(a.x,b.x)/32));x<=Math.min(next.sizeX-1,Math.floor(Math.max(a.x,b.x)/32));x++)next.terrain.tiles[y*next.sizeX+x]=tile;
+ const w=next.sizeX,h=next.sizeY,tiles=next.terrain.tiles;
+ const clamp=(n,max)=>Math.max(0,Math.min(max-1,Math.floor(n/32)));
+ const x0=clamp(a.x,w),y0=clamp(a.y,h),x1=clamp(b.x,w),y1=clamp(b.y,h);
+ const put=(x,y)=>{if(x>=0&&x<w&&y>=0&&y<h)tiles[y*w+x]=tile;};
+ if(mode==='rectangle'){
+  for(let y=Math.min(y0,y1);y<=Math.max(y0,y1);y++)for(let x=Math.min(x0,x1);x<=Math.max(x0,x1);x++)put(x,y);
+ }else if(mode==='brush'){
+  const steps=Math.max(Math.abs(x1-x0),Math.abs(y1-y0),1);
+  for(let i=0;i<=steps;i++){
+   const x=Math.round(x0+(x1-x0)*i/steps),y=Math.round(y0+(y1-y0)*i/steps);
+   for(let dy=1-radius;dy<radius;dy++)for(let dx=1-radius;dx<radius;dx++)if(dx*dx+dy*dy<radius*radius)put(x+dx,y+dy);
+  }
+ }else{
+  const original=tiles[y0*w+x0];
+  if(original!==tile){const queue=[y0*w+x0];tiles[queue[0]]=tile;
+   for(let i=0;i<queue.length;i++){const p=queue[i],x=p%w,y=Math.floor(p/w);
+    for(const [nx,ny] of [[x-1,y],[x+1,y],[x,y-1],[x,y+1]])if(nx>=0&&nx<w&&ny>=0&&ny<h&&tiles[ny*w+nx]===original){tiles[ny*w+nx]=tile;queue.push(ny*w+nx);}
+   }
+  }
+ }
  return rebuildTerrain(next,manual);
 }
 function rebuildTerrain(map,manual=[]){
