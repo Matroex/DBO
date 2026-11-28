@@ -65,8 +65,9 @@ export function resolveStoredPlans(base,slot,attributes={}){
  const seen=new Set(),separate=slot==='esencja'&&validPair(...averageKeys.map(k=>rolls.slice(0,4).find(r=>r[0]===k)?.[1]));
  for(const [key,value,pvp] of rolls){
   if(seen.size+(reinforced?1:0)>=4||!Object.hasOwn(defs,key)||seen.has(key))continue;
-  const [,min,max,,scale=1]=defs[key];
-  if(typeof value!=='number'||!Number.isInteger(value*scale)||value<min||value>max||key==='attackPair'&&(!Number.isInteger(pvp)||pvp<1||pvp>50)||key==='essenceAttackPair'&&pvp!==value)continue;
+  const [,legacyMin,legacyMax,,scale=1]=defs[key];
+  const min=averageKeys.includes(key)||key==='averageDamagePair'?legacyMin:0,max=averageKeys.includes(key)||key==='averageDamagePair'?legacyMax:1000000;
+  if(typeof value!=='number'||!Number.isInteger(value*scale)||value<min||value>max||key==='attackPair'&&(!Number.isInteger(pvp)||pvp<0||pvp>500000||pvp!==Math.ceil(value/2))||key==='essenceAttackPair'&&pvp!==value)continue;
   if(averageKeys.includes(key)&&!separate||key==='averageDamagePair'&&(separate||slot!=='esencja'||!validPair(value,pvp)))continue;
   seen.add(key);accepted.push([key,value,pvp]);
   if(key==='attackPair'||key==='essenceAttackPair'){item.planAttackPvm=value;item.planAttackPvp=pvp;}
@@ -77,3 +78,5 @@ export function resolveStoredPlans(base,slot,attributes={}){
 }
 
 export function planRollBounds(key){const d=Object.hasOwn(defs,key)?defs[key]:null;if(!d)throw Error('unknown_plan_bonus');return {min:d[1],max:d[2],scale:d[4]??1};}
+
+export function planBonusCatalog(){return Object.fromEntries(Object.entries(defs).filter(([k])=>!averageKeys.includes(k)&&k!=='averageDamagePair').map(([k,d])=>[k,{label:d[0]||k,min:d[1],max:d[2],scale:d[4]??1}]));}
