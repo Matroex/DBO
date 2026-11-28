@@ -1,4 +1,4 @@
-import {applyQuestUpgrade} from './quest-upgrade.mjs';
+import {applyQuestUpgrade,listQuestUpgradeItems} from './quest-upgrade.mjs';
 import {collectMapPickup,listMapPickups} from './map-pickups.mjs';
 import {initialTowerState,advanceTower,TOWER_TICK_MS} from '../battle/tower-climb.mjs';
 import {recordBattle} from '../battle/repository.mjs';
@@ -131,6 +131,17 @@ async function grant(c,p,reward){
 }
 export class QuestService{
  constructor(pool,{loadMap=async()=>null}={}){this.pool=pool;this.loadMap=loadMap;}
+ async upgradeCandidates(accountId,characterId,questId,expectedStep){
+  return locked(this.pool,accountId,characterId,async c=>{
+   const p=await progress(c,characterId,questId);
+   if(!p)throw Error('quest_not_started');
+   if(p.completed||p.step_index!==expectedStep)throw Error('quest_step_conflict');
+   const s=(await definition(c,p.revision_id,questId)).steps[expectedStep];
+   if(s?.requirement!=='upgrade')throw Error('quest_step_unsupported');
+   await checkLocation(c,characterId,s.mapId);
+   return listQuestUpgradeItems(c,{characterId,revisionId:p.revision_id,step:s});
+  });
+ }
  async pickups(accountId,characterId){
   return locked(this.pool,accountId,characterId,async c=>{
    const {rows:[r]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
