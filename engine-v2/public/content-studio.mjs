@@ -58,7 +58,24 @@ function renderLocation(){
  if(s.requirement==='quest-victory')field(r,'Numer etapu (od 0)',s.requiredStepIndex,v=>{s.requiredStepIndex=v;changed();},{numeric:true});}
  if(s.requirement==='climb'){action(r,'Ustaw wspinaczkę',()=>{s.target='high-tower';s.climb??={startButton:'Wchodzimy',goal:'Dotrzyj na szczyt wieży',rewardOnClear:true};el('target').value=s.target;});if(s.climb){field(r,'Przycisk startu',s.climb.startButton,v=>{s.climb.startButton=v;changed();});field(r,'Cel wspinaczki',s.climb.goal,v=>{s.climb.goal=v;changed();});}}
  if(s.requirement==='white-belt')action(r,'Ustaw wymianę pasa',()=>{s.target='starter-white-belt';s.count=1;s.inventoryOnly=true;el('target').value=s.target;el('count').value=1;});
- if(s.requirement==='upgrade'){action(r,'Ustaw regułę ulepszenia',()=>{s.upgradePolicy??={selection:'any',mode:'absolute',value:1,slots:['bron']};});if(s.upgradePolicy){field(r,'Poziom ulepszenia',s.upgradePolicy.value,v=>{s.upgradePolicy.value=v;changed();},{numeric:true});field(r,'Sloty (oddzielone przecinkiem)',s.upgradePolicy.slots.join(','),v=>{s.upgradePolicy.slots=v.split(',').map(x=>x.trim()).filter(Boolean);changed();});}}
+ if(s.requirement==='upgrade'){
+  action(r,'Ustaw regułę ulepszenia',()=>{s.upgradePolicy??={selection:'any',mode:'absolute',value:1,slots:['bron']};s.count=1;});
+  if(s.upgradePolicy){
+   const p=s.upgradePolicy;
+   field(r,'Wybór przedmiotu',p.selection,v=>{p.selection=v;if(v==='any'&&p.mode==='exact')p.mode='absolute';changed();renderSpecial();},{choices:['any','specific']});
+   field(r,'Tryb ulepszenia',p.mode,v=>{p.mode=v;changed();renderSpecial();},{choices:p.selection==='any'?['absolute','relative']:['absolute','relative','exact']});
+   if(p.selection==='specific')field(r,'Przedmiot',s.target,v=>{s.target=v;changed();},{list:'itemOptions'});
+   else field(r,'Sloty (oddzielone przecinkiem)',(p.slots??[]).join(','),v=>{p.slots=v.split(',').map(x=>x.trim()).filter(Boolean);changed();});
+   if(p.mode==='exact'){
+    field(r,'Poziom początkowy',s.upgradeFrom??0,v=>{s.upgradeFrom=v;changed();},{numeric:true});
+    field(r,'Poziom docelowy',s.upgradeTo??1,v=>{s.upgradeTo=v;changed();},{numeric:true});
+   }else field(r,p.mode==='relative'?'Liczba dodawanych poziomów':'Poziom docelowy',p.value,v=>{p.value=v;changed();},{numeric:true});
+  }else{
+   field(r,'Przedmiot',s.target,v=>{s.target=v;changed();},{list:'itemOptions'});
+   field(r,'Poziom początkowy',s.upgradeFrom??0,v=>{s.upgradeFrom=v;changed();},{numeric:true});
+   field(r,'Poziom docelowy',s.upgradeTo??1,v=>{s.upgradeTo=v;changed();},{numeric:true});
+  }
+ }
  for(const [i,x] of (s.additionalItems??[]).entries()){field(r,'Dodatkowy przedmiot',x.itemId,v=>{x.itemId=v;changed();},{list:'itemOptions'});field(r,'Ilość dodatkowa',x.quantity,v=>{x.quantity=v;changed();},{numeric:true});action(r,'Usuń wymaganie',()=>s.additionalItems.splice(i,1));}
  action(r,'Dodaj wymagany przedmiot',()=>{(s.additionalItems??=[]).push({itemId:'',quantity:1});});
 }
