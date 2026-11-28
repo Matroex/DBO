@@ -25,7 +25,7 @@ import {TrainingService} from './character/training-service.mjs';
 import {combatLayoutHandler} from './battle/combat-layout-http.mjs';
 import {trainingHandler} from './character/training-http.mjs';
 import {ContentStudioRepository} from './content/studio-repository.mjs';
-import {readFile,realpath} from 'node:fs/promises';
+import {readFile,realpath,readdir} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {resolve,sep,extname} from 'node:path';
 const smithAssets=new Map([
@@ -66,7 +66,10 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldEdit
  // Explicit programmatic test opt-in only; no CLI or production configuration enables these routes.
  const testWorld=worldLab&&service&&worldTestAdapters;
  const editor=worldLab&&service&&worldEditorInitial?worldEditorHandler(service,new WorldEditorRepository(pool),{initialSnapshot:worldEditorInitial,publication:new WorldEditorPublication(pool)}):null;
- const studio=editor?contentStudioHandler(service,new ContentStudioRepository(pool),{publication:new StudioPublication(pool),loadMaps:async(c=pool)=>{
+ const studio=editor?contentStudioHandler(service,new ContentStudioRepository(pool),{publication:new StudioPublication(pool),loadItemArt:async()=>{
+  const root=new URL('../../assets/items/',import.meta.url);
+  return (await readdir(root,{withFileTypes:true})).filter(e=>e.isFile()&&/^[A-Za-z0-9_.-]+\.(png|webp|jpe?g|gif)$/i.test(e.name)).map(e=>'assets/items/'+e.name).sort();
+ },loadMaps:async(c=pool)=>{
   const row=await new WorldEditorRepository(c).current();
   const snapshot=row?.snapshot??await worldEditorInitial();
   return snapshot.maps.map(m=>({id:m.id,name:m.name,sizeX:m.sizeX,sizeY:m.sizeY,art:m.art??null,npc:(m.npc??[]).map(n=>({id:n.id??n.npcId??null,label:n.label??n.name??'',x:n.x,y:n.y,questId:n.questId??null}))}));
@@ -84,7 +87,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldEdit
    const path=new URL(req.url??'/','http://localhost').pathname;
    if(editor&&req.method==='GET'&&path.startsWith('/world-editor-art/')){
     const relative=path.slice('/world-editor-art/'.length);
-    const types={'.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.jpeg':'image/jpeg'};
+    const types={'.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.jpeg':'image/jpeg','.gif':'image/gif'};
     const type=types[extname(relative).toLowerCase()];
     if(type&&relative.split('/').every(p=>/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/.test(p))){
      try{
