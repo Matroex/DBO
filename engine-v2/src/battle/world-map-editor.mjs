@@ -10,6 +10,15 @@ export function validateEditableWorld(pack){
  for(const m of pack.maps){
   if(typeof m?.id!=='string'||!m.id||ids.has(m.id)||typeof m.name!=='string'||!m.name.trim()||!Number.isFinite(m.sizeX)||!Number.isFinite(m.sizeY)||m.sizeX<=0||m.sizeY<=0||m.sizeX>100||m.sizeY>100)throw Error('invalid_editable_map');
   ids.add(m.id);
+  for(const kind of ['mobs','boss','dungeon']){
+   const p=m[kind];if(p==null)continue;
+   if(typeof p!=='object'||![p.x,p.y].every(Number.isFinite)||p.x<0||p.y<0||p.x>=m.sizeX*32||p.y>=m.sizeY*32)throw Error('invalid_encounter_marker');
+   if(p.encounterIds!==undefined){
+    if(!Array.isArray(p.encounterIds)||!p.encounterIds.length||p.encounterIds.length>(kind==='boss'?1:3)||new Set(p.encounterIds).size!==p.encounterIds.length)throw Error('invalid_encounter_marker');
+    const prefix=m.id.toLowerCase()+':';
+    if(kind==='dungeon'||p.encounterIds.some(id=>typeof id!=='string'||!id.startsWith(prefix)||!(kind==='boss'?id===prefix+'boss':/^[012]$/.test(id.slice((prefix+'mob:').length))&&id.startsWith(prefix+'mob:'))))throw Error('invalid_encounter_marker');
+   }
+  }
   if(!Array.isArray(m.portals))throw Error('invalid_map_portals');
   const keys=new Set();
   for(const p of m.portals){
