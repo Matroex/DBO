@@ -48,7 +48,7 @@ export function contentStudioHandler(auth,repository,{loadMaps=async()=>[],loadI
     return reply(201,{revision,definitions:await repository.definitions(revision.id)});
    }
    if(suffix==='/create'){
-    if(!exact(x,['revisionId','kind','id','data'])||!uuid(x.revisionId)||!['quest','technique','pickup','item'].includes(x.kind)||typeof x.id!=='string')return reply(400,{error:'invalid_request'});
+    if(!exact(x,['revisionId','kind','id','data'])||!uuid(x.revisionId)||!['quest','technique','pickup','item','enemy'].includes(x.kind)||typeof x.id!=='string')return reply(400,{error:'invalid_request'});
     return reply(201,{definition:await repository.create(x)});
    }
    if(!exact(x,['revisionId','kind','id','expectedData','data'])||!uuid(x.revisionId)||typeof x.kind!=='string'||typeof x.id!=='string'||!x.expectedData||typeof x.expectedData!=='object')return reply(400,{error:'invalid_request'});
