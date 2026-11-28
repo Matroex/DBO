@@ -16,7 +16,7 @@ function fixture(){
  const calls=[];
  const auth={authenticate:async t=>t===token?{id:'account'}:null};
  const service={};
- for(const action of ['list','start','claim'])service[action]=async(...args)=>{calls.push([action,...args]);return {step_index:0};};
+ for(const action of ['list','start','claim','fight'])service[action]=async(...args)=>{calls.push([action,...args]);return {step_index:0};};
  return {calls,service,handle:questHandler(auth,service)};
 }
 test('quest endpoints require authentication before accessing progress',async()=>{
@@ -45,4 +45,13 @@ test('quest conflicts and unsupported legacy mechanics return explicit errors',a
   service.claim=async()=>{throw Error(error);};
   assert.deepEqual(await handle(request('POST',{questId:'first',expectedStep:0}),base+'/claim'),{status,body:{error}});
  }
+});
+
+test('story fight accepts only quest identity and expected step',async()=>{
+ const {handle,calls}=fixture();
+ for(const body of [{questId:'first',expectedStep:0,outcome:'win'},{questId:'first',expectedStep:0,player:{}},{questId:'first'},{questId:'first',expectedStep:-1}])assert.equal((await handle(request('POST',body),base+'/fight')).status,400);
+ assert.equal((await handle(request('POST',{questId:'first',expectedStep:0},false),base+'/fight')).status,401);
+ assert.deepEqual(calls,[]);
+ assert.deepEqual(await handle(request('POST',{questId:'first',expectedStep:0}),base+'/fight'),{status:200,body:{battle:{step_index:0}}});
+ assert.deepEqual(calls,[['fight','account',id,'first',0]]);
 });
