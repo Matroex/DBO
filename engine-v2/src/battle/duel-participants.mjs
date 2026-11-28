@@ -13,10 +13,12 @@ export function buildDuelParticipant(p,opponent,moves,{mode='pvp'}={}){
  outgoingRacePct:otherRace?gear(p,'raceDamage_'+otherRace):0,incomingRacePct:ownRace?gear(opponent,'raceReduction_'+ownRace):0,
  techniqueReductionPct:gear(opponent,'techniqueReductionPct'),intelligenceReduction:0,guardReduction:0});
  const fixed=(p.stats.techniqueAttack??0)+gear(p,'techniqueAttack','techniquePower')+p.skills.techniqueAttack;
+ const attributes=['strength','speed','endurance','intelligence','ki'].map(k=>p.attributes[k]);
+ const power=attributes.every(Number.isFinite)?attributes.reduce((sum,value)=>sum+value,0):null;
  const attack=mode==='pvp'?p.competitiveAttack:p.attack.min;
  if(!Number.isFinite(attack)||attack<0)throw Error('invalid_duel_attack');
  return {moves,enemyStatsReductionPct:gear(p,'enemyStatsReductionPct'),fighter:{
- hp:p.maxHp,ki:p.maxKi,attack,armor:p.armor,speed:p.attributes.speed,intelligence:p.attributes.intelligence,kiStat:p.attributes.ki,
+ power, hp:p.maxHp,ki:p.maxKi,attack,armor:p.armor,speed:p.attributes.speed,intelligence:p.attributes.intelligence,kiStat:p.attributes.ki,
  techniquePvm:fixed,techniquePvp:fixed+(p.stats.techniqueAttackMax??0)+gear(p,'techniqueAttackMax'),
  techniqueValuePct:gear(p,'techniqueValuePct'),techniqueDamagePct:(p.stats.techniqueDamageBonusPct??0)+gear(p,'techniqueDamageBonusPct')+p.questBonuses.techniqueDamagePct,
  normal:hit(false),technique:hit(true),stunChancePct:b.stunChance,stunResistancePct:b.stunResistance,
