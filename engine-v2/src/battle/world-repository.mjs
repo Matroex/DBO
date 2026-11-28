@@ -7,6 +7,8 @@ export async function startWorldBattle(pool,{characterId,revisionId,encounterId,
  const c=await pool.connect();
  try{await c.query('BEGIN');
  const lock=await c.query('SELECT id FROM characters WHERE id=$1 AND ($2::uuid IS NULL OR account_id=$2) FOR UPDATE',[characterId,accountId??null]);if(!lock.rowCount)throw Error('Character missing');
+ const pending=await c.query("SELECT id FROM active_world_battles WHERE character_id=$1 AND status='finished' AND state->'lootClaimed' IS DISTINCT FROM 'true'::jsonb AND CASE WHEN jsonb_typeof(state->'pendingLoot')='array' THEN jsonb_array_length(state->'pendingLoot')>0 ELSE false END LIMIT 1",[characterId]);
+ if(pending.rowCount)throw Error('world_loot_pending');
  if(prepare){const prepared=await prepare(c,{characterId,encounterId});revisionId=prepared.revisionId;state=prepared.state;}
  validateState(state);if(state.status!=='running')throw Error('Battle must start running');
  await restoreVitals(c,characterId,state.hero);
