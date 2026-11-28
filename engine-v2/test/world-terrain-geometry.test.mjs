@@ -1,0 +1,29 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {BLOCKED_TERRAIN_IDS,TERRAIN_PALETTE_SIZE,creatorTerrainPointBlocked,creatorTerrainGeometry} from '../src/battle/world-terrain-geometry.mjs';
+test('server palette matches legacy terrain source',async()=>{
+ const source=await readFile(new URL('../../js/world-tiles.js',import.meta.url),'utf8');
+ const raw=source.slice(source.indexOf('const data='),source.indexOf('const palette'));
+ const rows=[...raw.matchAll(/\[\s*['"]([^'"]+)['"]\s*,\s*['"]([^'"]+)['"]\s*,\s*([01])\s*,/g)];
+ assert.equal(rows.length,TERRAIN_PALETTE_SIZE);
+ assert.deepEqual(rows.flatMap((r,i)=>r[3]==='1'?[i]:[]),BLOCKED_TERRAIN_IDS);
+ assert.equal(rows[38][1],'gold');
+});
+test('terrain imports contiguous blocked runs and preserves explicit obstacles',()=>{
+ const map={sizeX:10,sizeY:10,blocked:[[1,1,2,2]],scenery:[],terrain:{version:1,tiles:Array(100).fill(0)}};
+ map.terrain.tiles[12]=5;map.terrain.tiles[13]=8;
+ assert.equal(creatorTerrainPointBlocked(map,64,32),true);
+ assert.equal(creatorTerrainPointBlocked(map,128,32),false);
+ assert.equal(creatorTerrainPointBlocked(map,320,32),true);
+ const g=creatorTerrainGeometry(map);
+ assert.deepEqual(g.blocked,[[1,1,2,2],[64,32,128,64]]);
+ assert.equal(g.complete,false);
+ map.terrain.tiles[0]=80;assert.throws(()=>creatorTerrainGeometry(map),/invalid_creator_terrain/);
+});
+test('gold terrace uses legacy circular boundary',()=>{
+ const map={sizeX:10,sizeY:10,blocked:[],scenery:[],terrain:{version:1,tiles:Array(100).fill(38),terrace:{x:160,y:160,r:64}}};
+ assert.equal(creatorTerrainPointBlocked(map,224,160),false);
+ assert.equal(creatorTerrainPointBlocked(map,225,160),true);
+ assert.equal(creatorTerrainGeometry(map).terracePending,true);
+});
