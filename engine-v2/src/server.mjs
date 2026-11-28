@@ -7,6 +7,7 @@ import pg from 'pg';
 import {CharacterService} from './character/service.mjs';
 import {characterHandler} from './character/http.mjs';
 import {upgradeHandler} from './inventory/upgrade-http.mjs';
+import {planHandler} from './inventory/plan-http.mjs';
 import {inventoryHandler} from './inventory/inventory-http.mjs';
 import {worldStatusHandler} from './battle/world-status-http.mjs';
 import {worldCommandHandler,createGuardedWorldService} from './battle/world-command-http.mjs';
@@ -61,6 +62,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldEdit
  const characters=service?characterHandler(service,new CharacterService(pool)):null;
  const upgrades=service?upgradeHandler(service,pool):null;
  const inventory=service?inventoryHandler(service,pool):null;
+ const plans=service?planHandler(service,pool):null;
  // Explicit programmatic test opt-in only; no CLI or production configuration enables these routes.
  const testWorld=worldLab&&service&&worldTestAdapters;
  const editor=worldLab&&service&&worldEditorInitial?worldEditorHandler(service,new WorldEditorRepository(pool),{initialSnapshot:worldEditorInitial,publication:new WorldEditorPublication(pool)}):null;
@@ -108,7 +110,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldEdit
    if(path==='/api/v1/ready'&&req.method==='GET'){
     if(!pool)result={status:503,body:{status:'not_ready'}};
     else{try{await pool.query('SELECT 1 FROM schema_migrations WHERE version=$1',['023_smith_crafting']).then(r=>{if(!r.rowCount)throw Error('migration missing');});result={status:200,body:{status:'ready'}};}catch{result={status:503,body:{status:'not_ready'}};}}
-   }else result=(auth?await auth(req,path):null)??(characters?await characters(req,path):null)??(inventory?await inventory(req,path):null)??(upgrades?await upgrades(req,path):null)??(worldStatus?await worldStatus(req,path):null)??(worldCommands?await worldCommands(req,path):null)??(worldPosition?await worldPosition(req,path):null)??(editor?await editor(req,path):null)??(quests?await quests(req,path):null)??(spirit?await spirit(req,path):null)??(combatLayouts?await combatLayouts(req,path):null)??(training?await training(req,path):null)??(studio?await studio(req,path):null)??route(req.method??'',path);
+   }else result=(auth?await auth(req,path):null)??(characters?await characters(req,path):null)??(inventory?await inventory(req,path):null)??(plans?await plans(req,path):null)??(upgrades?await upgrades(req,path):null)??(worldStatus?await worldStatus(req,path):null)??(worldCommands?await worldCommands(req,path):null)??(worldPosition?await worldPosition(req,path):null)??(editor?await editor(req,path):null)??(quests?await quests(req,path):null)??(spirit?await spirit(req,path):null)??(combatLayouts?await combatLayouts(req,path):null)??(training?await training(req,path):null)??(studio?await studio(req,path):null)??route(req.method??'',path);
   }catch{result={status:500,body:{error:'internal_error'}};}
   res.writeHead(result.status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...result.headers});
   res.end(JSON.stringify(result.body));
