@@ -1,7 +1,13 @@
 import {createMapCanvas} from '/world-editor-canvas.mjs';
 const el=id=>document.getElementById(id),root='/api/v1/gm/world-editor';
 let token=null,project=null,revisionId=null,publicationId=null,publishedRevision=null,selected=null,dirty=false,fieldDirty=false,busy=false;
-const visual=createMapCanvas(el('mapCanvas'),el('canvasInfo'),{onChange:map=>{
+const visual=createMapCanvas(el('mapCanvas'),el('canvasInfo'),{getTool:()=>({mode:el('tool').value,kind:el('kind').value,label:el('markerLabel').value,to:el('targetMap').value,portalId:crypto.randomUUID()}),canRemove:(map,marker)=>{
+ if(marker.kind==='portals'){
+  const p=map.portals[marker.index],id=p.portalId||('xy:'+p.x+':'+p.y);
+  if(project.maps.some(m=>m.portals?.some(t=>t.to===map.id&&t.targetPortalId===id))){status('Portal jest powiązany z innym portalem. Najpierw usuń powiązanie.');return false;}
+ }
+ return confirm('Usunąć element: '+marker.label+'?');
+},onChange:map=>{
  if(busy||fieldDirty||map.id!==selected)return;
  project.maps[project.maps.findIndex(m=>m.id===selected)]=map;dirty=true;renderMap();controls();
 }});
@@ -14,7 +20,7 @@ function controls(){
  visual.setDisabled(busy||fieldDirty||!project);
  el('workspace').hidden=!project;el('logout').hidden=!token;
  for(const input of el('login').elements)input.disabled=busy||!!token;
- for(const id of ['search','maps','history','definition','logout'])el(id).disabled=busy;
+ for(const id of ['search','maps','history','definition','logout','tool','kind','markerLabel','targetMap'])el(id).disabled=busy;
  el('apply').disabled=busy||!selected||!fieldDirty;el('revert').disabled=busy||!fieldDirty;
  el('save').disabled=busy||!dirty||fieldDirty;
  el('reload').disabled=busy;
@@ -26,6 +32,7 @@ function renderMap(){
  const map=project?.maps.find(m=>m.id===selected);
  el('mapTitle').textContent=map?map.name+' ['+map.id+']':'Wybierz mapę';
  el('definition').value=map?JSON.stringify(map,null,2):'';fieldDirty=false;visual.setMap(map??null);
+ const oldTarget=el('targetMap').value;el('targetMap').replaceChildren(new Option('Wybierz mapę',''),...(project?.maps??[]).filter(m=>m.id!==selected).map(m=>new Option(m.name,m.id)));el('targetMap').value=oldTarget;
 }
 function listMaps(){
  const q=el('search').value.trim().toLowerCase();
