@@ -16,7 +16,7 @@ function fixture(){
  const calls=[];
  const auth={authenticate:async t=>t===token?{id:'account'}:null};
  const service={};
- for(const action of ['list','start','claim','fight'])service[action]=async(...args)=>{calls.push([action,...args]);return {step_index:0};};
+ for(const action of ['list','start','claim','fight','climbStart','climbTick'])service[action]=async(...args)=>{calls.push([action,...args]);return {step_index:0};};
  return {calls,service,handle:questHandler(auth,service)};
 }
 test('quest endpoints require authentication before accessing progress',async()=>{
@@ -54,4 +54,17 @@ test('story fight accepts only quest identity and expected step',async()=>{
  assert.deepEqual(calls,[]);
  assert.deepEqual(await handle(request('POST',{questId:'first',expectedStep:0}),base+'/fight'),{status:200,body:{battle:{step_index:0}}});
  assert.deepEqual(calls,[['fight','account',id,'first',0]]);
+});
+
+test('tower endpoints validate authorization, session and input batches',async()=>{
+ const {handle,calls}=fixture();
+ const start={questId:'first',expectedStep:3};
+ const tick={...start,sessionId:id,expectedTick:0,inputs:[1,3,5,0]};
+ assert.equal((await handle(request('POST',start,false),base+'/climb-start')).status,401);
+ assert.equal((await handle(request('POST',tick,false),base+'/climb-tick')).status,401);
+ for(const body of [{...tick,cleared:true},{...tick,inputs:[]},{...tick,inputs:[8]},{...tick,inputs:Array(101).fill(1)},{...tick,expectedTick:-1},{...tick,sessionId:'bad'}])assert.equal((await handle(request('POST',body),base+'/climb-tick')).status,400);
+ assert.deepEqual(calls,[]);
+ assert.equal((await handle(request('POST',start),base+'/climb-start')).status,200);
+ assert.equal((await handle(request('POST',tick),base+'/climb-tick')).status,200);
+ assert.deepEqual(calls,[['climbStart','account',id,'first',3],['climbTick','account',id,'first',3,id,0,[1,3,5,0]]]);
 });
