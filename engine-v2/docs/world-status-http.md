@@ -1,0 +1,1 @@
+Read-only authenticated status projection for future UI integration. Does not settle or start fights, does not expose internal combat inputs or pending loot, and is not registered in server.mjs yet. Public UI remains unchanged. The endpoint requires a database integration test and production access/vitals/settings gates before enabling any combat mutation endpoints.
