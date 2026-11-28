@@ -16,10 +16,11 @@ function quest(data){
  need(id(data.id)&&label(data.name)&&id(data.mapId)&&Array.isArray(data.steps)&&data.steps.length>0&&data.steps.length<=500);
  for(const s of data.steps){
   need(record(s)&&id(s.mapId)&&typeof s.dialog==='string'&&s.dialog.length<=20000&&label(s.button));
-  need(['none','story','level','kill','boss','item','upgrade','quest','climb'].includes(s.requirement)&&integer(s.count,1));
+  need(['none','story','level','kill','boss','item','upgrade','quest','climb','quest-victory'].includes(s.requirement)&&integer(s.count,1));
   if(['item','boss'].includes(s.requirement))need(id(s.target));
   if(s.requirement==='climb')need(s.target==='high-tower'&&record(s.climb)&&label(s.climb.startButton)&&label(s.climb.goal)&&s.climb.rewardOnClear===true);
   if(s.requirement==='kill')need(label(s.target));
+  if(s.requirement==='quest-victory')need(id(s.requiredQuestId)&&s.requiredQuestId!==data.id&&integer(s.requiredStepIndex,0,499));
   if(s.requirement==='quest')need(id(s.requiredQuestId)&&s.requiredQuestId!==data.id);
   if(s.requirement==='story')validateStudioDefinition('enemy',{...s.enemy,mode:'story',mapId:s.mapId,questId:data.id,stepIndex:0});
   if(s.requirement==='upgrade'){const p=s.upgradePolicy;need(record(p)&&p.selection==='any'&&p.mode==='absolute'&&integer(p.value,0,10)&&Array.isArray(p.slots)&&p.slots.length>0&&p.slots.every(id));}
