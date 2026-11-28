@@ -1,3 +1,4 @@
+import {unlockQuestTechnique} from '../character/technique-catalog.mjs';
 import {applyQuestUpgrade,listQuestUpgradeItems} from './quest-upgrade.mjs';
 import {collectMapPickup,listMapPickups} from './map-pickups.mjs';
 import {initialTowerState,advanceTower,TOWER_TICK_MS} from '../battle/tower-climb.mjs';
@@ -104,8 +105,7 @@ async function grant(c,p,reward){
  if(!Number.isSafeInteger(amount)||amount<0)throw Error('quest_reward_unsupported');
  if(type==='none')return;
  if(type==='technique-unlock'){
-  if(reward.item!=='fala_uderzeniowa'||amount!==1)throw Error('quest_reward_unsupported');
-  await c.query('INSERT INTO character_techniques(character_id,technique_id,level) VALUES($1,$2,1) ON CONFLICT(character_id,technique_id) DO NOTHING',[p.character_id,reward.item]);return;
+  await unlockQuestTechnique(c,{characterId:p.character_id,revisionId:p.revision_id,techniqueId:reward.item,amount});return;
  }
  if(type==='item'){
   const {rows:[def]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=$2",[p.revision_id,reward.item]);
