@@ -24,3 +24,11 @@ export async function moveVerifiedWorldPosition(pool,{accountId,characterId,to},
   return {mapId:loc.map_id,...point,positionAt:now};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
+
+ // Read only: reconnect must never reset coordinates or the movement clock.
+export async function readVerifiedWorldPosition(pool,{accountId,characterId}){
+ const {rows:[row]}=await pool.query('SELECT l.map_id,l.position_x,l.position_y,l.position_at FROM characters c LEFT JOIN character_world_location l ON l.character_id=c.id WHERE c.id=$1 AND c.account_id=$2',[characterId,accountId]);
+ if(!row)throw Error('not_found');
+ if(row.position_x==null||row.position_y==null||row.position_at==null)return null;
+ return {mapId:row.map_id,x:row.position_x,y:row.position_y,positionAt:row.position_at};
+}
