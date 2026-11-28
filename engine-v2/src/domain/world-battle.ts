@@ -6,7 +6,7 @@ import {type TechniqueRules} from './techniques.js';
 import {type HitInput} from './hit.js';
 export interface Enemy extends WorldAttackEnemy {id:string;speed:number;nextAttack:number;rewarded:boolean}
 export interface Hero extends BeanState,WorldAttackHero {speed:number;attackSpeedPct:number}
-export interface Battle extends WorldClock {hero:Hero;enemies:Enemy[];mode:'mob'|'boss'|'dungeon';guardian:boolean;generation:number;kills:number;outcome?:'win'|'loss'|'expired'}
+export interface Battle extends WorldClock {hero:Hero;enemies:Enemy[];mode:'mob'|'boss'|'dungeon';guardian:boolean;generation:number;kills:number;outcome?:'win'|'loss'|'expired'|'stopped'}
 export interface BattleContext {
  combat:CombatRules;techniques:TechniqueRules;beans:BeanOptions;regen:{hp:number;ki:number};monsterReductionPct:number;bossReductionPct:number;
  outgoing:(enemy:Enemy,wave:boolean)=>HitInput;incoming:(enemy:Enemy)=>HitInput;consume:(color:'green'|'red'|'blue')=>boolean;
