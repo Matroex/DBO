@@ -10,7 +10,7 @@ const undoStack=[],redoStack=[];
 function checkpoint(){undoStack.push({project:structuredClone(project),selected});if(undoStack.length>30)undoStack.shift();redoStack.length=0;}
 function clearHistory(){undoStack.length=0;redoStack.length=0;}
 function travel(from,to){if(busy||fieldDirty||!from.length)return;to.push({project:structuredClone(project),selected});const state=from.pop();project=state.project;selected=state.selected;dirty=true;listMaps();renderMap();controls();}
-const visual=createMapCanvas(el('mapCanvas'),el('canvasInfo'),{getTool:()=>({mode:el('tool').value,brushMode:el('brushMode').value,brushRadius:Number(el('brushRadius').value),width:Number(el('objectWidth').value),height:Number(el('objectHeight').value),rotation:Number(el('objectRotation').value),layer:Number(el('objectLayer').value),asset:el('asset').value===''?null:assets[Number(el('asset').value)],tile:Number(el('tile').value),kind:el('kind').value,label:el('markerLabel').value,to:el('targetMap').value,portalId:crypto.randomUUID()}),canRemove:(map,marker)=>{
+const visual=createMapCanvas(el('mapCanvas'),el('canvasInfo'),{getTool:()=>({mode:el('tool').value,effect:el('objectEffect').value,brushMode:el('brushMode').value,brushRadius:Number(el('brushRadius').value),width:Number(el('objectWidth').value),height:Number(el('objectHeight').value),rotation:Number(el('objectRotation').value),layer:Number(el('objectLayer').value),asset:el('asset').value===''?null:assets[Number(el('asset').value)],tile:Number(el('tile').value),kind:el('kind').value,label:el('markerLabel').value,to:el('targetMap').value,portalId:crypto.randomUUID()}),canRemove:(map,marker)=>{
  if(marker.kind==='portals'){
   const p=map.portals[marker.index],id=p.portalId||('xy:'+p.x+':'+p.y);
   if(project.maps.some(m=>m.portals?.some(t=>t.to===map.id&&t.targetPortalId===id))){status('Portal jest powiązany z innym portalem. Najpierw usuń powiązanie.');return false;}
@@ -29,7 +29,7 @@ function controls(){
  visual.setDisabled(busy||fieldDirty||!project);
  el('workspace').hidden=!project;el('logout').hidden=!token;
  for(const input of el('login').elements)input.disabled=busy||!!token;
- for(const id of ['search','maps','history','definition','logout','tool','kind','markerLabel','targetMap','tile','asset','newId','newName','newWidth','newHeight','newMap','objectWidth','objectHeight','objectRotation','objectLayer','brushMode','brushRadius','zoom','animation'])el(id).disabled=busy;
+ for(const id of ['search','maps','history','definition','logout','tool','kind','markerLabel','targetMap','tile','asset','newId','newName','newWidth','newHeight','newMap','objectWidth','objectHeight','objectRotation','objectLayer','brushMode','brushRadius','zoom','animation','objectEffect'])el(id).disabled=busy;
  el('undo').disabled=busy||fieldDirty||!undoStack.length;
  el('redo').disabled=busy||fieldDirty||!redoStack.length;
  el('apply').disabled=busy||!selected||!fieldDirty;el('revert').disabled=busy||!fieldDirty;
