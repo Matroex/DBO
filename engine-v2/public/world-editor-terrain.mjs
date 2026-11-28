@@ -48,3 +48,21 @@ function rebuildTerrain(map,manual=[]){
  map.geometry={...map.geometry,width:map.sizeX*32,height:map.sizeY*32,blocked:[...manual,...runs(map)],complete:false,terrainImported:true,...(d?{terrace:{...d,cells}}:{})};
  return map;
 }
+
+ // PNG maps retain their source image. Overlay cells are sparse and transparent when absent.
+ export function paintLegacyOverlay(map,a,b,tile,{mode='rectangle',radius=1,erase=false}={}){
+  if(map.terrain||typeof map.art!=='string'||!map.art)throw Error('Wybierz mapę z tłem PNG');
+  const w=map.sizeX,h=map.sizeY;
+  if(![w,h].every(n=>Number.isInteger(n)&&n>0&&n<=100)||![a.x,a.y,b.x,b.y].every(Number.isFinite)||!terrainPalette[tile]||!['rectangle','brush'].includes(mode)||!Number.isInteger(radius)||radius<1||radius>12)throw Error('Nieprawidłowy pędzel nakładki');
+  const next=structuredClone(map),overlay=next.editorOverlay??{version:1,cells:{}};
+  if(overlay.version!==1||!overlay.cells||Array.isArray(overlay.cells))throw Error('Nieprawidłowa nakładka');
+  const clamp=(v,n)=>Math.max(0,Math.min(n-1,Math.floor(v/32)));
+  const x0=clamp(a.x,w),y0=clamp(a.y,h),x1=clamp(b.x,w),y1=clamp(b.y,h);
+  function put(x,y){if(x<0||x>=w||y<0||y>=h)return;const key=String(y*w+x);if(erase)delete overlay.cells[key];else overlay.cells[key]=tile;}
+  if(mode==='rectangle')for(let y=Math.min(y0,y1);y<=Math.max(y0,y1);y++)for(let x=Math.min(x0,x1);x<=Math.max(x0,x1);x++)put(x,y);
+  else{const steps=Math.max(Math.abs(x1-x0),Math.abs(y1-y0),1);for(let i=0;i<=steps;i++){const x=Math.round(x0+(x1-x0)*i/steps),y=Math.round(y0+(y1-y0)*i/steps);for(let dy=1-radius;dy<radius;dy++)for(let dx=1-radius;dx<radius;dx++)if(dx*dx+dy*dy<radius*radius)put(x+dx,y+dy);}}
+  next.editorOverlay=overlay;
+  // A visual overlay never removes original obstacles or silently enables gameplay.
+  if(next.geometry)next.geometry.complete=false;
+  return next;
+ }
