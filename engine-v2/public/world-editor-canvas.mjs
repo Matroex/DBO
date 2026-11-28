@@ -28,6 +28,7 @@ export function addMapMarker(map,kind,x,y,options={}){
   Object.assign(p,{to:options.to,portalId:options.portalId,arrivalMode:'spawn'});
   if(!p.portalId)throw Error('Brak ID portalu');
  }
+ if(['mobs','boss'].includes(kind)&&Array.isArray(options.encounterIds)&&options.encounterIds.length)p.encounterIds=[...new Set(options.encounterIds)];
  if(kind==='scenery')Object.assign(p,{width:32,height:32,placementTool:'object'});
  if(options.asset&&['npc','scenery'].includes(kind)){const a=options.asset;Object.assign(p,{art:a.art,width:a.width,height:a.height,...(a.effect?{effect:a.effect}:{}),...(a.source?{source:structuredClone(a.source)}:{})});if(!options.label)p.label=a.name;}
  if(['npc','scenery','portals'].includes(kind))(next[kind]??=[]).push(p);
