@@ -12,7 +12,7 @@ export function validateDuelRules(input:unknown):DuelRules{
 function weaken(f:Fighter,pct:number):Fighter{
  if(!Number.isFinite(pct))throw Error('Invalid stat reduction');
  const scale=1-Math.min(100,Math.max(0,pct))/100;
- return {...f,speed:f.speed*scale,attack:f.attack*scale,armor:f.armor*scale,intelligence:f.intelligence*scale,kiStat:f.kiStat*scale,lastTechniqueRound:{...f.lastTechniqueRound}};
+ return {...f,...(typeof f.power==='number'&&Number.isFinite(f.power)?{power:f.power*scale}:{}),speed:f.speed*scale,attack:f.attack*scale,armor:f.armor*scale,intelligence:f.intelligence*scale,kiStat:f.kiStat*scale,lastTechniqueRound:{...f.lastTechniqueRound}};
 }
 export function simulateDuel(r:CombatRules,t:TechniqueRules,rules:DuelRules,player:DuelParticipant,enemy:DuelParticipant,mode:'pvm'|'pvp',random:()=>number){
  const maxRounds=validateDuelRules(rules).maxRounds;
