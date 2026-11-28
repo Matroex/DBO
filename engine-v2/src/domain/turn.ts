@@ -8,7 +8,7 @@ export interface Fighter {
  bleedTurns:number;bleedDamage:number;stunTurns:number;guardTurns:number;guardReduction:number;
  lastTechniqueRound:Record<string,number>;
 }
-export type Move={kind:'normal'}|{kind:'guard'|'stun'|'bleed'|'kiStrike';rank:number}|{kind:'technique';id:string;cost:number;baseDamage:number};
+export type Move={kind:'normal'}|{kind:'guard'|'stun'|'bleed'|'kiStrike';rank:number}|{kind:'technique';id:string;cost:number;baseDamage:number;cooldownRounds?:number};
 export interface TurnEvent {kind:string;damage?:number;critical?:boolean}
 export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:Fighter,move:Move,round:number,mode:'pvm'|'pvp',random:()=>number){
  const a={...actor,lastTechniqueRound:{...actor.lastTechniqueRound}},d={...target,lastTechniqueRound:{...target.lastTechniqueRound}};
@@ -19,7 +19,7 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  if(a.bleedTurns>0){a.bleedTurns--;const damage=Math.min(a.hp,a.bleedDamage*(1-(a.guardTurns>0?a.guardReduction:0)));a.hp-=damage;events.push({kind:'bleedTick',damage});if(a.hp<=0)return finish();}
  if(a.stunTurns>0){a.stunTurns--;events.push({kind:'stunned'});return finish();}
  if(move.kind==='guard'&&move.rank>0){a.guardTurns=2;a.guardReduction=move.rank*.02;events.push({kind:'guard'});return finish();}
- const tech=move.kind==='technique'&&techniqueReady(t,round,a.lastTechniqueRound[move.id],a.ki,move.cost)?move:undefined;
+ const tech=move.kind==='technique'&&techniqueReady({...t,cooldownRounds:move.cooldownRounds??t.cooldownRounds},round,a.lastTechniqueRound[move.id],a.ki,move.cost)?move:undefined;
  if(tech){a.ki-=tech.cost;a.lastTechniqueRound[tech.id]=round;}
  const attack=tech?techniqueAttack(t,tech.baseDamage,mode==='pvp'?a.techniquePvp:a.techniquePvm,a.kiStat,a.techniqueValuePct,a.techniqueDamagePct):a.attack;
  const result=resolveHit(r,{...(tech?a.technique:a.normal),attack,armor:d.armor,attackerSpeed:a.speed,defenderSpeed:d.speed,technique:!!tech,intelligenceReduction:tech?intelligenceReduction(t,d.intelligence,a.kiStat):0,guardReduction:d.guardTurns>0?d.guardReduction:0,forcedCriticalMultiplier:move.kind==='kiStrike'&&move.rank>0?1.1+(move.rank-1)*.005:0},random);
