@@ -1,3 +1,4 @@
+import {validateTechniqueDefinition} from '../character/technique-catalog.mjs';
 // Typed draft editing. Never execute user-supplied formulas or scripts.
 const record=v=>v&&typeof v==='object'&&!Array.isArray(v);
 const number=(v,min=0,max=Number.MAX_SAFE_INTEGER)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;
@@ -50,7 +51,8 @@ export function validateStudioDefinition(kind,data){
   }else need(false);
  }else if(kind==='loot_table'){drops(data.entries);}
  else if(kind==='quest'){quest(data);}
+ else if(kind==='technique'){validateTechniqueDefinition(data,data.id);}
  else throw Error('unsupported_content_kind');
  return structuredClone(data);
 }
-export const editableStudioKinds=Object.freeze(['starter_rules','enemy','loot_table','quest']);
+export const editableStudioKinds=Object.freeze(['starter_rules','enemy','loot_table','quest','technique']);
