@@ -1,0 +1,1 @@
+PostgreSQL CI now exercises staging world service ownership, duplicate active battle rejection, server-derived kill rewards and concurrent loot claim replay. The fixture explicitly marks a battle finished for claim testing; natural expiry, boss victory, actual item drops and rollback tests remain outstanding. No HTTP exposure.
