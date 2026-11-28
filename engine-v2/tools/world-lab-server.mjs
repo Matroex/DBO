@@ -1,4 +1,7 @@
 import pg from 'pg';
+import {readFile} from 'node:fs/promises';
+import {createWorldMapCatalog} from '../src/battle/world-map-catalog.mjs';
+import {exportEditableWorld,validateEditableWorld} from '../src/battle/world-map-editor.mjs';
 import {once} from 'node:events';
 import {makeServer} from '../src/server.mjs';
 
@@ -14,11 +17,13 @@ let server;
 try{
  const {rows:[db]}=await pool.query('SELECT current_database() AS name');
  if(db.name!=='dboidle_world_lab')throw Error('Wrong database');
- const migration=await pool.query("SELECT 1 FROM schema_migrations WHERE version='037_world_coordinates'");
- if(!migration.rowCount)throw Error('Apply lab migrations first');
+ const migration=await pool.query("SELECT 1 FROM schema_migrations WHERE version IN ('037_world_coordinates','038_world_editor_revisions')");
+ if(migration.rowCount!==2)throw Error('Apply lab migrations first');
  // Missing map adapters fail closed; no fake movement in the real API lab.
  const worldTestAdapters={movement:{loadGeometry:async()=>null,loadMoveSpeedPct:async()=>0,maxElapsedMs:100},portals:{resolvePortal:async()=>null}};
- server=makeServer({pool,worldLab:true,worldTestAdapters});
+ const pack=JSON.parse(await readFile(new URL('../../data/gm-world-published.json',import.meta.url),'utf8'));
+ const initial=validateEditableWorld(await exportEditableWorld(createWorldMapCatalog(pack)));
+ server=makeServer({pool,worldLab:true,worldTestAdapters,worldEditorInitial:async()=>structuredClone(initial)});
  server.listen(port,'127.0.0.1');await once(server,'listening');
  console.log('World API lab: http://127.0.0.1:'+port+'/world-live-lab');
  for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>server.close(()=>{void pool.end();}));
