@@ -1,3 +1,4 @@
+let itemWorking=null,itemSelected=null,itemDirty=false;
 let planCatalog={},planWorking=null,planDirty=false;
 const el=id=>document.getElementById(id),root='/api/v1/gm/content-studio';
 const requirements=['none','story','level','kill','boss','item','upgrade','quest','climb','quest-victory','spirit-point','white-belt'];
@@ -90,14 +91,15 @@ function renderLocation(){
 function lockedStructure(){return definitions.some(d=>d.kind==='quest'&&d.data.steps?.some(s=>s.requirement==='quest-victory'&&s.requiredQuestId===selected))||definitions.some(d=>d.kind==='quest'&&d.data.legacyPrerequisite?.kind===selected&&d.data.legacyPrerequisite.stage!==undefined);}
 
 function controls(){
+ itemControls();
  planControls();
  pickupControls();
  techniqueControls();
  el('workspace').hidden=!revision;el('logout').hidden=!token;el('login').hidden=!!token;
  for(const n of el('login').elements)n.disabled=busy;
  for(const id of ['draft','resume','resumeId','search','quests','steps','logout'])el(id).disabled=busy;
- el('audit').disabled=busy||!revision||dirty||rawDirty||techniqueDirty||pickupDirty||planDirty;
- const reviewed=review?.revisionId===revision?.id&&review?.ok&&typeof review.fingerprint==='string'&&!dirty&&!rawDirty&&!techniqueDirty&&!pickupDirty&&!planDirty&&!el('auditPanel').hidden;
+ el('audit').disabled=busy||!revision||dirty||rawDirty||techniqueDirty||pickupDirty||planDirty||itemDirty;
+ const reviewed=review?.revisionId===revision?.id&&review?.ok&&typeof review.fingerprint==='string'&&!dirty&&!rawDirty&&!techniqueDirty&&!pickupDirty&&!planDirty&&!itemDirty&&!el('auditPanel').hidden;
  el('publish').disabled=busy||!reviewed||!editable()||!publishedId;
  el('restore').disabled=busy||!reviewed||revision?.status!=='archived'||!publishedId;
  el('history').disabled=busy||!revision;
@@ -127,11 +129,11 @@ function render(){
  el('raw').value=JSON.stringify(s,null,2);rawDirty=false;renderSpecial();controls();
 }
 function select(id){el('auditPanel').hidden=true;const d=definitions.find(d=>d.kind==='quest'&&d.id===id);selected=d?.id??null;working=d?structuredClone(d.data):null;index=0;dirty=false;rawDirty=false;list();render();controls();}
-function load(data,isDraft=false){review=null;revision={...data.revision,status:data.revision.status??(isDraft?'draft':'published')};if(revision.status==='published')publishedId=revision.id;definitions=data.definitions;loadPlanRules();loadTechniques();loadPickups();el('itemOptions').replaceChildren(...definitions.filter(d=>d.kind==='item').map(d=>new Option(d.data.name??d.id,d.id)));select(definitions.find(d=>d.kind==='quest')?.id);}
+function load(data,isDraft=false){review=null;revision={...data.revision,status:data.revision.status??(isDraft?'draft':'published')};if(revision.status==='published')publishedId=revision.id;definitions=data.definitions;loadItems();loadPlanRules();loadTechniques();loadPickups();el('itemOptions').replaceChildren(...definitions.filter(d=>d.kind==='item').map(d=>new Option(d.data.name??d.id,d.id)));select(definitions.find(d=>d.kind==='quest')?.id);}
 async function run(fn){if(busy)return;busy=true;controls();try{await fn();}catch(e){status('Błąd: '+e.message);}finally{busy=false;controls();}}
-const discard=()=>!(dirty||rawDirty||techniqueDirty||pickupDirty||planDirty)||confirm('Odrzucić niezapisane zmiany?');
+const discard=()=>!(dirty||rawDirty||techniqueDirty||pickupDirty||planDirty||itemDirty)||confirm('Odrzucić niezapisane zmiany?');
 el('login').addEventListener('submit',e=>{e.preventDefault();void run(async()=>{try{const password=el('password').value;el('password').value='';token=(await request('/api/v1/auth/login',{login:el('username').value,password})).token;const [data,catalog]=await Promise.all([request(root),request(root+'/catalog')]);maps=catalog.maps;planCatalog=catalog.planBonuses??{};el('mapOptions').replaceChildren(...maps.map(m=>new Option(m.name,m.id)));load(data);status('Zalogowano.');}catch(e){if(token)try{await request('/api/v1/auth/logout',{});}catch{}token=null;revision=null;throw e;}});});
-el('logout').onclick=()=>{if(discard())void run(async()=>{try{await request('/api/v1/auth/logout',{});}finally{token=null;revision=null;review=null;publishedId=null;el('historyPanel').hidden=true;definitions=[];planWorking=null;planDirty=false;loadPlanRules();pickupDirty=false;pickupId=null;techniqueDirty=false;techniqueId=null;working=null;el('auditPanel').hidden=true;dirty=false;rawDirty=false;el('raw').value='';}});};
+el('logout').onclick=()=>{if(discard())void run(async()=>{try{await request('/api/v1/auth/logout',{});}finally{token=null;revision=null;review=null;publishedId=null;el('historyPanel').hidden=true;definitions=[];itemSelected=null;itemWorking=null;itemDirty=false;loadItems();planWorking=null;planDirty=false;loadPlanRules();pickupDirty=false;pickupId=null;techniqueDirty=false;techniqueId=null;working=null;el('auditPanel').hidden=true;dirty=false;rawDirty=false;el('raw').value='';}});};
 el('draft').onclick=()=>void run(async()=>{load(await request(root+'/draft',{expectedPublishedId:revision.id}),true);status('Utworzono szkic.');});
 el('resume').onclick=()=>{if(discard())void run(async()=>{load(await request(root+'/revision/'+encodeURIComponent(el('resumeId').value.trim())));status('Otwarto wersję.');});};
 el('search').oninput=list;
@@ -157,7 +159,7 @@ el('removeStep').onclick=()=>{if(mutable()&&!lockedStructure()&&working.steps.le
 el('addReward').onclick=()=>{if(!mutable())return;const s=working.steps[index];if(!Array.isArray(s.rewards)){s.rewards=s.rewardType&&s.rewardType!=='none'?[{type:s.rewardType,item:s.rewardItem,amount:s.rewardAmount}]:[];delete s.rewardType;delete s.rewardItem;delete s.rewardAmount;}if(s.rewards.length>=100)return;s.rewards.push({type:'none',amount:0});changed();renderSpecial();};
 const issueLabels={invalid_definition:'Nieprawidłowa definicja',identity_mismatch:'Niezgodne ID',missing_map:'Brak mapy',missing_teleport_map:'Brak mapy docelowej',missing_item:'Brak przedmiotu',missing_reward_item:'Brak przedmiotu nagrody',missing_boss:'Brak bossa',missing_technique:'Brak techniki',missing_quest:'Brak wymaganej misji',missing_story_step:'Brak wymaganej walki',legacy_stage_mismatch:'Niezgodna liczba etapów',dependency_cycle:'Zapętlona zależność'};
 el('audit').onclick=()=>void run(async()=>{
- if(!revision||dirty||rawDirty||planDirty)return;
+ if(!revision||dirty||rawDirty||planDirty||itemDirty)return;
  el('auditPanel').hidden=true;
  const report=await request(root+'/audit/'+encodeURIComponent(revision.id));
  review={...report,revisionId:revision.id};
@@ -178,7 +180,7 @@ el('history').onclick=()=>void run(showHistory);
 el('historyList').onchange=controls;
 el('openHistory').onclick=()=>{if(discard())void run(async()=>{load(await request(root+'/revision/'+encodeURIComponent(el('historyList').value)));status('Otwarto wersję historyczną.');});};
 async function activate(action){
- if(!review?.ok||review.revisionId!==revision.id||dirty||rawDirty||planDirty||el('auditPanel').hidden)throw Error('Najpierw sprawdź zapisaną wersję.');
+ if(!review?.ok||review.revisionId!==revision.id||dirty||rawDirty||planDirty||itemDirty||el('auditPanel').hidden)throw Error('Najpierw sprawdź zapisaną wersję.');
  if(!confirm(action==='restore'?'Przywrócić tę wersję w laboratorium? Postępy postaci nie zostaną cofnięte.':'Opublikować sprawdzoną wersję w laboratorium?'))return;
  const payload={revisionId:revision.id,expectedPublishedId:publishedId,expectedFingerprint:review.fingerprint};
  try{await request(root+'/'+action,payload);}catch(e){review=null;el('auditPanel').hidden=true;throw e;}
@@ -234,7 +236,7 @@ el('techniqueSave').onclick=()=>void run(async()=>{
  const result=await request(root+'/edit',{revisionId:revision.id,kind:'technique',id:d.id,expectedData:d.data,data});
  d.data=result.definition.data;loadTechniques();status('Zapisano technikę w szkicu.');
 });
-window.addEventListener('beforeunload',e=>{if(dirty||rawDirty||techniqueDirty||pickupDirty||planDirty){e.preventDefault();e.returnValue='';}});
+window.addEventListener('beforeunload',e=>{if(dirty||rawDirty||techniqueDirty||pickupDirty||planDirty||itemDirty){e.preventDefault();e.returnValue='';}});
 const pickupFields=['pickupMap','pickupItem','pickupX','pickupY','pickupAmount','pickupWhen','pickupQuest','pickupStage'];
 function loadPickups(){
  const rows=definitions.filter(d=>d.kind==='pickup');
@@ -363,6 +365,109 @@ el('planRulesSave').onclick=()=>void run(async()=>{
  if(planWorking.chances.some(v=>!Number.isFinite(v)||v<0||v>100))throw Error('Nieprawidłowa szansa powodzenia');
  const result=await request(root+'/edit',{revisionId:revision.id,kind:'plan_rules',id:d.id,expectedData:d.data,data:planWorking});
  d.data=result.definition.data;loadPlanRules();status('Zapisano zasady planów i czipów w szkicu.');
+});
+
+
+const itemQualityNames={common:'Pospolity',uncommon:'Zwyczajny',rare:'Rzadki',epic:'Epicki',legendary:'Legendarny'};
+const itemSlotNames={bron:'Broń',opaska:'Nakrycie głowy',kolczyki:'Kolczyki',naszyjnik:'Naszyjnik',zbroja:'Zbroja',rekawice:'Rękawice',pas:'Pas',pierscien:'Pierścień',buty:'Buty',chi:'Chi',symbol:'Symbol',stroj:'Strój treningowy',esencja:'Esencja',scouter:'Scouter','materiał':'Materiał',uzytkowy:'Użytkowy',quest:'Przedmiot fabularny'};
+const itemBasicBonuses={attack:'Atak',attackMin:'Atak minimalny',attackMax:'Atak maksymalny',defense:'Obrona',hp:'HP',ki:'KI',maxHp:'Maksymalne HP',maxKi:'Maksymalne KI',allStats:'Wszystkie statystyki',strength:'Siła',speed:'Szybkość',endurance:'Wytrzymałość',intelligence:'Inteligencja',techniqueAttack:'Atak technik',techniqueAttackMin:'Atak technik PvM',techniqueAttackMax:'Atak technik PvP',pvpAttack:'Atak PvP',attackRange:'Zakres ataku',techniqueDamagePct:'Premia do obrażeń technik',averageDamagePct:'Średnie obrażenia',averageTechniqueDamagePct:'Średnie obrażenia technik'};
+const itemRows=()=>definitions.filter(d=>d.kind==='item');
+const itemOriginal=()=>itemRows().find(d=>d.id===itemSelected);
+function itemChanged(){itemDirty=true;review=null;el('auditPanel').hidden=true;controls();}
+function itemList(){
+ const search=el('itemSearch').value.trim().toLowerCase(),filter=el('itemFilter').value;
+ const rows=itemRows().filter(d=>(!filter||d.data.slot===filter)&&(!search||(d.id+' '+d.data.name).toLowerCase().includes(search)));
+ const list=el('itemSelect');list.replaceChildren(new Option('Wybierz przedmiot',''),...rows.map(d=>new Option(d.data.name+' ['+d.id+']',d.id)));
+ list.value=itemSelected??'';
+}
+function refreshItemOptions(){
+ el('itemOptions').replaceChildren(...itemRows().map(d=>new Option(d.data.name??d.id,d.id)));
+}
+function loadItems(){
+ const slots=[...new Set([...Object.keys(itemSlotNames),...itemRows().map(d=>d.data.slot)])];
+ const filter=el('itemFilter'),old=filter.value;
+ filter.replaceChildren(new Option('Wszystkie',''),...slots.map(s=>new Option(itemSlotNames[s]??s,s)));
+ if(slots.includes(old))filter.value=old;
+ el('editItemSlot').replaceChildren(...slots.map(s=>new Option(itemSlotNames[s]??s,s)));
+ el('editItemRace').replaceChildren(new Option('Dowolna',''),...definitions.filter(d=>d.kind==='race').map(d=>new Option(d.data.name??d.id,d.id)));
+ itemSelected=itemRows().some(d=>d.id===itemSelected)?itemSelected:itemRows()[0]?.id??null;
+ itemWorking=itemOriginal()?structuredClone(itemOriginal().data):null;
+ itemDirty=false;itemList();renderItemEditor();
+}
+function renderItemQualities(){
+ const host=el('editItemQualities');host.replaceChildren();
+ const qs=itemWorking?.qualityIds??[],original=itemOriginal()?.data.qualityIds??[];
+ for(const [key,name] of Object.entries(itemQualityNames)){
+  const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.checked=qs.includes(key);
+  input.dataset.fixed=original.includes(key)?'true':'false';
+  input.onchange=()=>{
+   if(!input.checked&&qs.length===1){input.checked=true;return;}
+   itemWorking.qualityIds=Object.keys(itemQualityNames).filter(q=>q===key?input.checked:qs.includes(q));
+   if(!itemWorking.qualityIds.includes(itemWorking.defaultQualityId))itemWorking.defaultQualityId=itemWorking.qualityIds[0];
+   renderItemQualities();itemChanged();
+  };
+  label.append(input,document.createTextNode(name));if(key==='epic')label.style.color='#ef6666';host.append(label);
+ }
+ const select=el('editItemDefaultQuality');select.replaceChildren(...qs.map(q=>new Option(itemQualityNames[q]??q,q)));select.value=itemWorking?.defaultQualityId??qs[0]??'';
+}
+function renderItemBonuses(){
+ const host=el('editItemBonuses');host.replaceChildren();
+ const bonuses=itemWorking?.base??{};
+ const labels={...Object.fromEntries(Object.entries(planCatalog).map(([k,d])=>[k,d.label])),...itemBasicBonuses};
+ for(const [key,value] of Object.entries(bonuses)){
+  const row=document.createElement('div');row.className='bar';
+  const label=document.createElement('label');label.textContent=(labels[key]??key)+' ['+key+']';
+  const input=document.createElement('input');input.type='number';input.step='any';input.value=value;input.oninput=()=>{itemWorking.base[key]=input.valueAsNumber;itemChanged();};
+  const remove=document.createElement('button');remove.type='button';remove.textContent='Usuń';remove.onclick=()=>{delete itemWorking.base[key];renderItemBonuses();itemChanged();};
+  label.append(input);row.append(label,remove);host.append(row);
+ }
+ el('editItemBonusKey').replaceChildren(...Object.entries(labels).filter(([k])=>!Object.hasOwn(bonuses,k)).map(([k,name])=>new Option(name+' ['+k+']',k)),new Option('Własny identyfikator bonusu','__custom'));
+}
+function renderItemEditor(){
+ const d=itemWorking;
+ for(const [id,value] of Object.entries({editItemId:itemSelected??'',editItemName:d?.name??'',editItemSlot:d?.slot??'bron',editItemStack:String(d?.stackable??false),editItemLevel:d?.requiredLevel??1,editItemRace:d?.requiredRace??'',editItemImage:d?.image??'',editItemDescription:d?.description??''}))el(id).value=value;
+ renderItemQualities();renderItemBonuses();
+}
+function itemControls(){
+ const locked=busy||!editable()||!itemWorking;
+ for(const id of ['itemSearch','itemFilter','itemSelect'])el(id).disabled=busy;
+ el('itemNew').disabled=busy||!editable();
+ for(const id of ['editItemId','editItemName','editItemSlot','editItemStack','editItemLevel','editItemRace','editItemImage','editItemDescription','editItemDefaultQuality','editItemBonusKey','editItemAddBonus'])el(id).disabled=locked||(['editItemId','editItemSlot','editItemStack'].includes(id)&&!!itemSelected);
+ for(const input of el('editItemQualities').querySelectorAll('input'))input.disabled=locked||input.dataset.fixed==='true';
+ for(const input of el('editItemBonuses').querySelectorAll('input,button'))input.disabled=locked;
+ el('itemSave').disabled=locked||!itemDirty;el('itemDiscard').disabled=busy||!itemDirty;
+}
+el('itemSearch').oninput=itemList;el('itemFilter').onchange=itemList;
+el('itemSelect').onchange=()=>{
+ if(itemDirty&&!confirm('Odrzucić niezapisane zmiany przedmiotu?')){el('itemSelect').value=itemSelected??'';return;}
+ itemSelected=el('itemSelect').value||null;itemWorking=itemOriginal()?structuredClone(itemOriginal().data):null;itemDirty=false;renderItemEditor();controls();
+};
+el('itemNew').onclick=()=>{
+ if(itemDirty&&!confirm('Odrzucić niezapisane zmiany przedmiotu?'))return;
+ itemSelected=null;itemWorking={name:'',slot:'bron',stackable:false,requiredLevel:1,qualityIds:['common'],defaultQualityId:'common',base:{}};
+ el('itemSelect').value='';renderItemEditor();itemChanged();
+};
+for(const [id,key] of [['editItemName','name'],['editItemSlot','slot'],['editItemStack','stackable'],['editItemLevel','requiredLevel'],['editItemRace','requiredRace'],['editItemImage','image'],['editItemDescription','description'],['editItemDefaultQuality','defaultQualityId']])el(id).oninput=()=>{
+ if(!itemWorking)return;const input=el(id);const value=key==='stackable'?input.value==='true':key==='requiredLevel'?input.valueAsNumber:input.value;
+ if(!value&&['requiredRace','image','description'].includes(key))delete itemWorking[key];else itemWorking[key]=value;
+ itemChanged();
+};
+el('editItemId').oninput=itemChanged;
+el('editItemAddBonus').onclick=()=>{
+ if(!itemWorking)return;let key=el('editItemBonusKey').value;
+ if(key==='__custom')key=prompt('Identyfikator liczbowego bonusu:')?.trim();
+ if(!key||!/^[a-zA-Z][a-zA-Z0-9_]{0,79}$/.test(key)||['constructor','prototype'].includes(key)||Object.hasOwn(itemWorking.base??{},key))return;
+ (itemWorking.base??={})[key]=0;renderItemBonuses();itemChanged();
+};
+el('itemDiscard').onclick=()=>{itemWorking=itemOriginal()?structuredClone(itemOriginal().data):null;itemDirty=false;renderItemEditor();controls();};
+el('itemSave').onclick=()=>void run(async()=>{
+ if(!editable()||!itemWorking)return;
+ const id=itemSelected??el('editItemId').value.trim();
+ if(!/^[a-z0-9][a-z0-9_.:-]{0,127}$/.test(id)||!itemWorking.name.trim()||!Number.isSafeInteger(itemWorking.requiredLevel)||itemWorking.requiredLevel<1||Object.values(itemWorking.base??{}).some(v=>!Number.isFinite(v)))throw Error('Sprawdź ID, nazwę, poziom i wartości bonusów.');
+ const previous=itemOriginal();
+ const result=await request(root+(previous?'/edit':'/create'),{revisionId:revision.id,kind:'item',id,...(previous?{expectedData:previous.data}:{}),data:itemWorking});
+ if(previous)previous.data=result.definition.data;else definitions.push(result.definition);
+ itemSelected=id;itemWorking=structuredClone(result.definition.data);itemDirty=false;refreshItemOptions();itemList();renderItemEditor();status('Zapisano przedmiot w szkicu.');
 });
 
 controls();
