@@ -15,3 +15,17 @@ test('command endpoint authenticates and passes only validated inputs',async()=>
  assert.equal((await handler({...req,headers:{}},path)).status,401);
  assert.equal((await handler(req,path)).status,200);
 });
+
+test('stop command authenticates and accepts only the battle ID',async()=>{
+ assert.deepEqual(parseWorldCommand('stop',{battleId:id}),{battleId:id});
+ assert.throws(()=>parseWorldCommand('stop',{battleId:id,stopRequestedAt:0}));
+ const path='/api/v1/characters/'+id+'/world-battle/stop';
+ const req={method:'POST',headers:{authorization:'Bearer '+'a'.repeat(43),'content-type':'application/json'},async *[Symbol.asyncIterator](){yield Buffer.from(JSON.stringify({battleId:id}));}};
+ const handler=worldCommandHandler({authenticate:async()=>({id:'owner'})},{stop:async(...args)=>{
+  assert.deepEqual(args,['owner',id,id]);
+  return {id,status:'finished',version:1,state:{status:'finished',outcome:'stopped',hero:{hp:1,ki:2},enemies:[]}};
+ }});
+ const result=await handler(req,path);
+ assert.equal(result.status,200);
+ assert.equal(result.body.battle.outcome,'stopped');
+});
