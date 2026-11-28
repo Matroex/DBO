@@ -1,3 +1,4 @@
+import {resolveTechniqueBonuses} from './technique-bonuses.mjs';
 import {loadOwnedTechniques} from '../character/technique-catalog.mjs';
 import {loadPlayerSnapshot} from './player-snapshot.mjs';
 import {sumEquipment} from '../../dist/domain/equipment-bonuses.js';
@@ -12,8 +13,7 @@ export async function refreshWorldPlayer(c,state,row){
  h.waveDefinition=wave?{cost:wave.cost,baseDamage:wave.baseDamage,cooldownMs:wave.cooldownMs}:null;
  Object.assign(h,{maxHp:p.maxHp,maxKi:p.maxKi,speed:p.attributes.speed,attack:p.attack.min,attackMax:p.attack.max,
   attackSpeedPct:gear('attackSpeedPct','attackSpeed')+p.questBonuses.attackSpeedPct,techniqueKi:p.attributes.ki,
-  techniquePvm:p.skills.techniqueAttack+gear('techniqueAttack','techniquePower'),
-  techniqueValuePct:gear('techniqueValuePct'),techniqueDamagePct:gear('techniqueDamageBonusPct')+p.questBonuses.techniqueDamagePct,
+  ...resolveTechniqueBonuses(p),
   stunPct:p.bonuses.stunChance,bleedPct:p.bonuses.bleedChance,bossDamagePct:gear('bossDamageBonusPct','bossDamagePct')});
  h.hp=Math.max(0,Math.min(h.hp,h.maxHp));h.ki=Math.max(0,Math.min(h.ki,h.maxKi));
  return {snapshot:p,regen:regeneration(p.character.level,p.guild.regen,gear('hpRegenPct'),gear('kiRegenPct')),
