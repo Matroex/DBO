@@ -52,7 +52,11 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldEdit
  // Explicit programmatic test opt-in only; no CLI or production configuration enables these routes.
  const testWorld=worldLab&&service&&worldTestAdapters;
  const editor=worldLab&&service&&worldEditorInitial?worldEditorHandler(service,new WorldEditorRepository(pool),{initialSnapshot:worldEditorInitial,publication:new WorldEditorPublication(pool)}):null;
- const studio=editor?contentStudioHandler(service,new ContentStudioRepository(pool)):null;
+ const studio=editor?contentStudioHandler(service,new ContentStudioRepository(pool),{loadMaps:async()=>{
+  const row=await new WorldEditorRepository(pool).current();
+  const snapshot=row?.snapshot??await worldEditorInitial();
+  return snapshot.maps.map(m=>({id:m.id,name:m.name,npc:(m.npc??[]).map(n=>({id:n.id??n.npcId??null,label:n.label??n.name??'',x:n.x,y:n.y,questId:n.questId??null}))}));
+ }}):null;
  const worldStatus=testWorld?worldStatusHandler(service,pool):null;
  const worldCommands=testWorld?worldCommandHandler(service,createGuardedWorldService(pool,{loadMap:worldTestAdapters.loadMap})):null;
  const worldPosition=testWorld?worldPositionHandler(service,createPositionService(pool,worldTestAdapters.movement,worldTestAdapters.portals)):null;
