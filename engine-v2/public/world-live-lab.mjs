@@ -15,6 +15,7 @@ function render(v){
  el('state').textContent=JSON.stringify(v?.state??null,null,2);
  for(const [id,enabled] of Object.entries({recover:v&&!v.busy,start:v?.canStart,tick:v?.canStop,stop:v?.canStop,claim:v?.canClaim}))el(id).disabled=!enabled;
  renderPickups();
+ el('layoutOpen').disabled=authBusy||!token||!el('character').value||!!v?.busy;
  el('upgradeLoad').disabled=authBusy||!token||!el('character').value||!!v?.busy;
  el('towerStart').disabled=authBusy||!token||!el('character').value||!!v?.busy;
  el('connect').disabled=authBusy||!token||!el('character').value||!!v?.busy;
@@ -108,5 +109,38 @@ el('upgradeLoad').onclick=async()=>{
   try{await api.questClaim(characterId,questId,step,item.id);done=true;status.textContent='Ulepszenie i zakończenie etapu potwierdzone przez serwer.';}
   catch(e){done=true;status.textContent='Nie potwierdzono odbioru: '+e.message+'. Zamknij i odśwież stan misji.';}
   finally{busy=false;render();}
+ };
+};
+
+el('layoutOpen').onclick=async()=>{
+ if(!token||authBusy||ui?.view().busy)return;
+ const characterId=el('character').value,mode=el('layoutMode').value;
+ const dialog=document.createElement('dialog');
+ dialog.style.cssText='max-width:min(780px,92vw);max-height:85vh;overflow:auto;background:#242c38;color:#e6edf5';
+ dialog.innerHTML='<h2>Konfiguracja 21 rund</h2><h3>Odblokowane techniki</h3><ul data-techniques></ul><div data-rounds style="display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:6px"></div><p role="status"></p><button data-reset disabled>Ataki zwykłe</button><button data-save disabled>Zapisz</button><button data-close>Zamknij</button>';
+ document.body.append(dialog);
+ const rounds=dialog.querySelector('[data-rounds]'),status=dialog.querySelector('[role=status]'),save=dialog.querySelector('[data-save]'),reset=dialog.querySelector('[data-reset]'),close=dialog.querySelector('[data-close]');
+ let busy=true,dirty=false,loaded=false,selects=[];
+ const render=()=>{save.disabled=busy||!loaded||!dirty;reset.disabled=busy||!loaded;close.disabled=busy;for(const s of selects)s.disabled=busy;};
+ const dismiss=()=>{if(!busy&&(!dirty||confirm('Odrzucić niezapisane zmiany?')))dialog.remove();};
+ close.onclick=dismiss;dialog.addEventListener('cancel',e=>{e.preventDefault();dismiss();});
+ dialog.showModal();render();
+ try{
+  const data=await api.combatLayout(characterId,mode);
+  if(data.moves.length!==21)throw Error('invalid_combat_layout');
+  const names={ogluszenie:'Ogłuszenie',bron:'Broń się',uderzenie:'Uderzenie KI',krwawe:'Krwawe uderzenie'};
+  const choices=[['','Atak zwykły'],...data.techniques.map(t=>['tech:'+t.id,t.name]),...data.skills.map(s=>['skill:'+s.id,(names[s.id]??s.id)+' (poz. '+s.rank+')'])];
+  for(const t of data.techniques){const li=document.createElement('li');li.textContent=t.name+' · KI: '+t.cost+' · obrażenia bazowe: '+t.baseDamage+' · odnowienie: '+t.cooldownMs/1000+' s';dialog.querySelector('[data-techniques]').append(li);}
+  for(let i=0;i<21;i++){const label=document.createElement('label'),select=document.createElement('select');label.textContent='Runda '+(i+1);select.replaceChildren(...choices.map(([v,n])=>new Option(n,v)));
+   if(data.moves[i]&&!choices.some(([v])=>v===data.moves[i]))select.add(new Option('Niedostępna akcja: '+data.moves[i],data.moves[i]));
+   select.value=data.moves[i]??'';select.onchange=()=>{dirty=true;render();};label.append(select);rounds.append(label);selects.push(select);
+  }
+  loaded=true;
+ }catch(e){status.textContent=e.message;}finally{busy=false;render();}
+ reset.onclick=()=>{for(const s of selects)s.value='';dirty=true;render();};
+ save.onclick=async()=>{
+  if(busy||!dirty||!loaded)return;busy=true;render();
+  try{const data=await api.saveCombatLayout(characterId,mode,selects.map(s=>s.value||null));for(let i=0;i<21;i++)selects[i].value=data.moves[i]??'';dirty=false;status.textContent='Zapisano układ walki.';}
+  catch(e){status.textContent=e.message;}finally{busy=false;render();}
  };
 };
