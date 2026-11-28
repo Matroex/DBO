@@ -4,7 +4,7 @@ import {techniqueAttack,intelligenceReduction,type TechniqueRules} from './techn
 import {startBleed,type BleedingEnemy} from './world-effects.js';
 const round=(n:number)=>Math.round(n*100000)/100000;
 const roll=(pct:number,random:()=>number)=>{if(!Number.isFinite(pct))throw Error('Invalid chance');if(pct<=0)return false;const n=random();if(!Number.isFinite(n)||n<0||n>=1)throw Error('Invalid random sample');return n*100<Math.min(100,pct);};
-export interface WorldAttackHero {ki:number;nextWaveAt:number;waveEnabled:boolean;waveDefinition?:{cost:number;baseDamage:number}|null;attack:number;attackMax?:number;techniquePvm:number;techniqueKi:number;techniqueValuePct:number;techniqueDamagePct:number;stunPct:number;bleedPct:number;bossDamagePct:number}
+export interface WorldAttackHero {ki:number;nextWaveAt:number;waveEnabled:boolean;techniqueId?:string;waveDefinition?:{cost:number;baseDamage:number}|null;attack:number;attackMax?:number;techniquePvm:number;techniqueKi:number;techniqueValuePct:number;techniqueDamagePct:number;stunPct:number;bleedPct:number;bossDamagePct:number}
 export interface WorldAttackEnemy extends BleedingEnemy {intelligence:number;stunResistancePct:number;stunnedUntil:number;max:number;halfStrikeTriggered?:boolean;halfStrikePending?:boolean}
 export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero,targets:WorldAttackEnemy[],at:number,hitInput:(e:WorldAttackEnemy,technique:boolean)=>HitInput,random:()=>number,opts:{boss:boolean;storySoldier:boolean;guardian:boolean}){
  const definition=h.waveDefinition;
@@ -25,7 +25,7 @@ export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero
   }
   results.push({...hit,actual,defeated:e.hp<=0});
  }
- return {wave,results};
+ return {wave,techniqueId:wave?(h.techniqueId??'fala_uderzeniowa'):null,results};
 }
 export function enemyWorldAttack(r:CombatRules,h:{hp:number},input:HitInput,random:()=>number,opts:{boss:boolean;monsterReductionPct:number;bossReductionPct:number;special:boolean}){
  const hit=resolveHit(r,{...input,technique:false,intelligenceReduction:0},random);
