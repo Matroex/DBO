@@ -14,13 +14,13 @@ export function contentStudioHandler(auth,repository){
   const suffix=path===root?'':path.startsWith(root+'/')?path.slice(root.length):null;
   if(suffix===null)return null;
   const match=/^\/revision\/([^/]+)$/.exec(suffix);
-  const method=suffix===''||match?'GET':['/draft','/edit'].includes(suffix)?'POST':null;
+  const method=suffix===''||match?'GET':['/draft','/edit','/create'].includes(suffix)?'POST':null;
   if(!method)return reply(404,{error:'not_found'});
   if(req.method!==method)return {...reply(405,{error:'method_not_allowed'}),headers:{Allow:method}};
   const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
   const account=token?await auth.authenticate(token):null;
   if(!account)return reply(401,{error:'unauthorized'});
-  if(!account.roles?.some(r=>r==='gm'||r==='admin'))return reply(403,{error:'forbidden'});
+  if(!Array.isArray(account.roles)||!account.roles.some(r=>r==='gm'||r==='admin'))return reply(403,{error:'forbidden'});
   try{
    if(suffix===''){const revision=await repository.published();return reply(200,{revision,definitions:await repository.definitions(revision.id)});}
    if(match){if(!uuid(match[1]))return reply(400,{error:'invalid_request'});const revision=await repository.revision(match[1]);return reply(200,{revision,definitions:await repository.definitions(revision.id)});}
@@ -29,6 +29,10 @@ export function contentStudioHandler(auth,repository){
     if(!exact(x,['expectedPublishedId'])||!uuid(x.expectedPublishedId))return reply(400,{error:'invalid_request'});
     const revision=await repository.createDraft(x.expectedPublishedId);
     return reply(201,{revision,definitions:await repository.definitions(revision.id)});
+   }
+   if(suffix==='/create'){
+    if(!exact(x,['revisionId','kind','id','data'])||!uuid(x.revisionId)||x.kind!=='quest'||typeof x.id!=='string')return reply(400,{error:'invalid_request'});
+    return reply(201,{definition:await repository.create(x)});
    }
    if(!exact(x,['revisionId','kind','id','expectedData','data'])||!uuid(x.revisionId)||typeof x.kind!=='string'||typeof x.id!=='string'||!x.expectedData||typeof x.expectedData!=='object')return reply(400,{error:'invalid_request'});
    return reply(200,{definition:await repository.edit(x)});
