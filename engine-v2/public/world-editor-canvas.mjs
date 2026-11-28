@@ -61,6 +61,27 @@ export function editMapRectangle(map,a,b,erase=false){
  }
  g.complete=false;return next;
 }
+export function transformMapObject(map,marker,options){
+ if(!['npc','scenery'].includes(marker?.kind))throw Error('Wybierz NPC lub obiekt');
+ const next=structuredClone(map),p=next[marker.kind]?.[marker.index];
+ if(!p)throw Error('Brak elementu');
+ if(p.edgeTile&&p.edgeBlock)throw Error('Najpierw rozdziel obiekt od kolizji');
+ const {width,height,rotation,layer}=options;
+ if(![width,height,rotation,layer].every(Number.isFinite)||width<1||height<1||width>3200||height>3200||!Number.isInteger(layer)||layer< -100||layer>100)throw Error('Nieprawidłowe parametry obiektu');
+ Object.assign(p,{width,height,rotation:((rotation%360)+360)%360,editorLayer:layer});
+ if(next.geometry)next.geometry.complete=false;
+ return next;
+}
+export function duplicateMapObject(map,marker,x,y){
+ if(!['npc','scenery'].includes(marker?.kind))throw Error('Wybierz NPC lub obiekt');
+ const next=structuredClone(map),p=next[marker.kind]?.[marker.index];
+ if(!p||p.edgeTile&&p.edgeBlock)throw Error('Nie można skopiować elementu powiązanego z kolizją');
+ if(![x,y].every(Number.isFinite)||x<0||y<0||x>=map.sizeX*32||y>=map.sizeY*32)throw Error('Pozycja poza mapą');
+ const copy={...structuredClone(p),x,y};delete copy.id;delete copy.npcId;delete copy.questId;
+ next[marker.kind].push(copy);
+ if(next.geometry)next.geometry.complete=false;
+ return next;
+}
 export function editorArtUrl(art){
  if(typeof art!=='string'||!art.startsWith('assets/'))return null;
  const relative=art.slice(7);
@@ -86,8 +107,8 @@ export function createMapCanvas(canvas,info,{onChange,getTool=()=>({mode:'move'}
   ctx.fillStyle='#ef52594d';for(const r of map.geometry?.blocked??[])ctx.fillRect(r[0],r[1],r[2]-r[0],r[3]-r[1]);
   for(const c of map.geometry?.circles??[]){ctx.beginPath();ctx.arc(c.x,c.y,c.r,0,Math.PI*2);ctx.fill();}
   for(const p of map.geometry?.polygons??[]){ctx.beginPath();p.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();}
-  for(const p of map.scenery??[]){const image=imageFor(p.art);if(image&&[p.x,p.y,p.width,p.height].every(Number.isFinite)&&p.width>0&&p.height>0){if(Array.isArray(p.source)&&p.source.length===4)ctx.drawImage(image,...p.source,p.x,p.y,p.width,p.height);else ctx.drawImage(image,p.x,p.y,p.width,p.height);}}
-  for(const p of map.npc??[]){const image=imageFor(p.art);if(image&&Number.isFinite(p.x)&&Number.isFinite(p.y)){const h=p.height||50,w=p.width||h*image.naturalWidth/image.naturalHeight;if(Array.isArray(p.source)&&p.source.length===4)ctx.drawImage(image,...p.source,p.x-w/2,p.y-h,w,h);else ctx.drawImage(image,p.x-w/2,p.y-h,w,h);}}
+  for(const p of [...(map.scenery??[])].sort((a,b)=>(a.editorLayer??0)-(b.editorLayer??0))){const image=imageFor(p.art);if(image&&[p.x,p.y,p.width,p.height].every(Number.isFinite)&&p.width>0&&p.height>0){ctx.save();ctx.translate(p.x+p.width/2,p.y+p.height/2);ctx.rotate((p.rotation||0)*Math.PI/180);if(Array.isArray(p.source)&&p.source.length===4)ctx.drawImage(image,...p.source,-p.width/2,-p.height/2,p.width,p.height);else ctx.drawImage(image,-p.width/2,-p.height/2,p.width,p.height);ctx.restore();}}
+  for(const p of map.npc??[]){const image=imageFor(p.art);if(image&&Number.isFinite(p.x)&&Number.isFinite(p.y)){const h=p.height||50,w=p.width||h*image.naturalWidth/image.naturalHeight;ctx.save();ctx.translate(p.x,p.y-h/2);ctx.rotate((p.rotation||0)*Math.PI/180);if(Array.isArray(p.source)&&p.source.length===4)ctx.drawImage(image,...p.source,-w/2,-h/2,w,h);else ctx.drawImage(image,-w/2,-h/2,w,h);ctx.restore();}}
   for(const m of mapMarkers(map)){ctx.fillStyle=colors[m.kind];ctx.beginPath();ctx.arc(m.x,m.y,6/scale,0,Math.PI*2);ctx.fill();ctx.font=(11/scale)+'px system-ui';ctx.fillText(m.label,m.x+9/scale,m.y-8/scale);}
  }
  function point(e){const r=canvas.getBoundingClientRect();return {x:(e.clientX-r.left)*canvas.width/r.width/scale,y:(e.clientY-r.top)*canvas.height/r.height/scale};}
@@ -109,6 +130,8 @@ export function createMapCanvas(canvas,info,{onChange,getTool=()=>({mode:'move'}
    if(tool.mode==='move')next=moveMapMarker(map,marker,q.x,q.y);
    else if(tool.mode==='add')next=addMapMarker(map,tool.kind,q.x,q.y,tool);
    else if(tool.mode==='remove'){if(!marker)throw Error('Wskaż znacznik');if(!canRemove(map,marker))return;next=removeMapMarker(map,marker);}
+   else if(tool.mode==='transform')next=transformMapObject(map,marker,tool);
+   else if(tool.mode==='duplicate')next=duplicateMapObject(map,marker,q.x,q.y);
    else if(tool.mode==='paint')next=paintTerrain(map,p,q,tool.tile);
    else if(tool.mode==='rectangle'||tool.mode==='erase')next=editMapRectangle(map,p,q,tool.mode==='erase');
    else return;
