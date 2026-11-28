@@ -1,3 +1,4 @@
+import {recordQuestKill} from '../content/quest-service.mjs';
 import {loadPlayerSnapshot} from './player-snapshot.mjs';
 import {loadWorldEnemy} from './world-enemy.mjs';
 import {sumEquipment} from '../../dist/domain/equipment-bonuses.js';
@@ -24,5 +25,6 @@ export async function calculateWorldKill(c,row,kill,random=Math.random){
   if(!Array.isArray(item?.qualityIds)||!item.qualityIds.length)throw Error('Missing loot item '+d.itemId);
   items.push({definitionId:d.itemId,qualityId:item.qualityIds[0],quantity:d.quantity});
  }
+ await recordQuestKill(c,{characterId:row.character_id,mapId:e.mapId,enemyName:e.name,bossId:boss?e.id:null,variant:e.variant});
  return {xp,gold:BigInt(goldValue),items};
 }
