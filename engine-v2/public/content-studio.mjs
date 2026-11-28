@@ -3,6 +3,7 @@ const requirements=['none','story','level','kill','boss','item','upgrade','quest
 el('requirement').replaceChildren(...requirements.map(v=>new Option(v,v)));
 let maps=[],review=null,publishedId=null;
 let techniqueId=null,techniqueDirty=false;
+let pickupId=null,pickupDirty=false;
 let token=null,revision=null,definitions=[],selected=null,working=null,index=0,busy=false,dirty=false,rawDirty=false;
 const status=s=>el('status').textContent=s;
 async function request(path,payload){
@@ -64,12 +65,13 @@ function renderLocation(){
 function lockedStructure(){return definitions.some(d=>d.kind==='quest'&&d.data.steps?.some(s=>s.requirement==='quest-victory'&&s.requiredQuestId===selected))||definitions.some(d=>d.kind==='quest'&&d.data.legacyPrerequisite?.kind===selected&&d.data.legacyPrerequisite.stage!==undefined);}
 
 function controls(){
+ pickupControls();
  techniqueControls();
  el('workspace').hidden=!revision;el('logout').hidden=!token;el('login').hidden=!!token;
  for(const n of el('login').elements)n.disabled=busy;
  for(const id of ['draft','resume','resumeId','search','quests','steps','logout'])el(id).disabled=busy;
- el('audit').disabled=busy||!revision||dirty||rawDirty||techniqueDirty;
- const reviewed=review?.revisionId===revision?.id&&review?.ok&&typeof review.fingerprint==='string'&&!dirty&&!rawDirty&&!techniqueDirty&&!el('auditPanel').hidden;
+ el('audit').disabled=busy||!revision||dirty||rawDirty||techniqueDirty||pickupDirty;
+ const reviewed=review?.revisionId===revision?.id&&review?.ok&&typeof review.fingerprint==='string'&&!dirty&&!rawDirty&&!techniqueDirty&&!pickupDirty&&!el('auditPanel').hidden;
  el('publish').disabled=busy||!reviewed||!editable()||!publishedId;
  el('restore').disabled=busy||!reviewed||revision?.status!=='archived'||!publishedId;
  el('history').disabled=busy||!revision;
@@ -99,11 +101,11 @@ function render(){
  el('raw').value=JSON.stringify(s,null,2);rawDirty=false;renderSpecial();controls();
 }
 function select(id){el('auditPanel').hidden=true;const d=definitions.find(d=>d.kind==='quest'&&d.id===id);selected=d?.id??null;working=d?structuredClone(d.data):null;index=0;dirty=false;rawDirty=false;list();render();controls();}
-function load(data,isDraft=false){review=null;revision={...data.revision,status:data.revision.status??(isDraft?'draft':'published')};if(revision.status==='published')publishedId=revision.id;definitions=data.definitions;loadTechniques();el('itemOptions').replaceChildren(...definitions.filter(d=>d.kind==='item').map(d=>new Option(d.data.name??d.id,d.id)));select(definitions.find(d=>d.kind==='quest')?.id);}
+function load(data,isDraft=false){review=null;revision={...data.revision,status:data.revision.status??(isDraft?'draft':'published')};if(revision.status==='published')publishedId=revision.id;definitions=data.definitions;loadTechniques();loadPickups();el('itemOptions').replaceChildren(...definitions.filter(d=>d.kind==='item').map(d=>new Option(d.data.name??d.id,d.id)));select(definitions.find(d=>d.kind==='quest')?.id);}
 async function run(fn){if(busy)return;busy=true;controls();try{await fn();}catch(e){status('Błąd: '+e.message);}finally{busy=false;controls();}}
-const discard=()=>!(dirty||rawDirty||techniqueDirty)||confirm('Odrzucić niezapisane zmiany?');
+const discard=()=>!(dirty||rawDirty||techniqueDirty||pickupDirty)||confirm('Odrzucić niezapisane zmiany?');
 el('login').addEventListener('submit',e=>{e.preventDefault();void run(async()=>{try{const password=el('password').value;el('password').value='';token=(await request('/api/v1/auth/login',{login:el('username').value,password})).token;const [data,catalog]=await Promise.all([request(root),request(root+'/catalog')]);maps=catalog.maps;el('mapOptions').replaceChildren(...maps.map(m=>new Option(m.name,m.id)));load(data);status('Zalogowano.');}catch(e){if(token)try{await request('/api/v1/auth/logout',{});}catch{}token=null;revision=null;throw e;}});});
-el('logout').onclick=()=>{if(discard())void run(async()=>{try{await request('/api/v1/auth/logout',{});}finally{token=null;revision=null;review=null;publishedId=null;el('historyPanel').hidden=true;definitions=[];techniqueDirty=false;techniqueId=null;working=null;el('auditPanel').hidden=true;dirty=false;rawDirty=false;el('raw').value='';}});};
+el('logout').onclick=()=>{if(discard())void run(async()=>{try{await request('/api/v1/auth/logout',{});}finally{token=null;revision=null;review=null;publishedId=null;el('historyPanel').hidden=true;definitions=[];pickupDirty=false;pickupId=null;techniqueDirty=false;techniqueId=null;working=null;el('auditPanel').hidden=true;dirty=false;rawDirty=false;el('raw').value='';}});};
 el('draft').onclick=()=>void run(async()=>{load(await request(root+'/draft',{expectedPublishedId:revision.id}),true);status('Utworzono szkic.');});
 el('resume').onclick=()=>{if(discard())void run(async()=>{load(await request(root+'/revision/'+encodeURIComponent(el('resumeId').value.trim())));status('Otwarto wersję.');});};
 el('search').oninput=list;
@@ -206,5 +208,52 @@ el('techniqueSave').onclick=()=>void run(async()=>{
  const result=await request(root+'/edit',{revisionId:revision.id,kind:'technique',id:d.id,expectedData:d.data,data});
  d.data=result.definition.data;loadTechniques();status('Zapisano technikę w szkicu.');
 });
-window.addEventListener('beforeunload',e=>{if(dirty||rawDirty||techniqueDirty){e.preventDefault();e.returnValue='';}});
+window.addEventListener('beforeunload',e=>{if(dirty||rawDirty||techniqueDirty||pickupDirty){e.preventDefault();e.returnValue='';}});
 controls();
+
+const pickupFields=['pickupMap','pickupItem','pickupX','pickupY','pickupAmount','pickupWhen','pickupQuest','pickupStage'];
+function loadPickups(){
+ const rows=definitions.filter(d=>d.kind==='pickup');
+ el('pickupSelect').replaceChildren(new Option('Nowe umieszczenie',''),...rows.map(d=>new Option(d.id,d.id)));
+ el('pickupQuest').replaceChildren(new Option('Wybierz misję',''),...definitions.filter(d=>d.kind==='quest').map(d=>new Option(d.data.name,d.id)));
+ pickupId=rows.some(d=>d.id===pickupId)?pickupId:rows[0]?.id??null;
+ renderPickup();
+}
+function renderPickup(){
+ const p=definitions.find(d=>d.kind==='pickup'&&d.id===pickupId)?.data;
+ el('pickupSelect').value=pickupId??'';
+ for(const [id,value] of Object.entries({pickupId:p?.id??'',pickupMap:p?.mapId??'',pickupItem:p?.itemId??'',pickupX:p?.x??0,pickupY:p?.y??0,pickupAmount:p?.amount??1,pickupWhen:p?.when??'always',pickupQuest:p?.questId??'',pickupStage:p?.stage??0}))el(id).value=value;
+ pickupDirty=false;
+}
+function pickupControls(){
+ const disabled=busy||!editable();
+ el('pickupSelect').disabled=busy;
+ el('pickupId').disabled=disabled||!!pickupId;
+ for(const id of pickupFields)el(id).disabled=disabled;
+ const when=el('pickupWhen').value;
+ el('pickupQuest').disabled=disabled||when==='always';
+ el('pickupStage').disabled=disabled||['always','complete'].includes(when);
+ el('pickupNew').disabled=disabled;
+ el('pickupSave').disabled=disabled||!pickupDirty;
+ el('pickupDiscard').disabled=busy||!pickupDirty;
+}
+function pickupChanged(){pickupDirty=true;review=null;el('auditPanel').hidden=true;controls();}
+for(const id of ['pickupId',...pickupFields])el(id).oninput=pickupChanged;
+el('pickupWhen').onchange=pickupChanged;
+el('pickupSelect').onchange=()=>{
+ if(pickupDirty&&!confirm('Odrzucić zmiany przedmiotu?')){el('pickupSelect').value=pickupId??'';return;}
+ pickupId=el('pickupSelect').value||null;renderPickup();controls();
+};
+el('pickupNew').onclick=()=>{if(pickupDirty&&!confirm('Odrzucić zmiany przedmiotu?'))return;pickupId=null;renderPickup();controls();};
+el('pickupDiscard').onclick=()=>{renderPickup();controls();};
+el('pickupSave').onclick=()=>void run(async()=>{
+ const id=el('pickupId').value.trim(),mapId=el('pickupMap').value.trim(),itemId=el('pickupItem').value.trim(),x=el('pickupX').valueAsNumber,y=el('pickupY').valueAsNumber,amount=el('pickupAmount').valueAsNumber,when=el('pickupWhen').value;
+ const data={id,mapId,itemId,x,y,amount,when};
+ if(when!=='always'){data.questId=el('pickupQuest').value;if(when!=='complete')data.stage=el('pickupStage').valueAsNumber;}
+ if(!/^[a-z0-9][a-z0-9_.:-]{0,127}$/.test(id)||!maps.some(m=>m.id===mapId)||!definitions.some(d=>d.kind==='item'&&d.id===itemId)||![x,y].every(n=>Number.isFinite(n)&&n>=0)||!Number.isSafeInteger(amount)||amount<1||amount>100)throw Error('Nieprawidłowe parametry przedmiotu.');
+ const old=definitions.find(d=>d.kind==='pickup'&&d.id===pickupId);
+ const payload={revisionId:revision.id,kind:'pickup',id,data};
+ const result=await request(root+(old?'/edit':'/create'),old?{...payload,expectedData:old.data}:payload);
+ if(old)old.data=result.definition.data;else definitions.push(result.definition);
+ pickupId=id;loadPickups();review=null;el('auditPanel').hidden=true;status('Zapisano przedmiot na mapie w szkicu.');
+});
