@@ -1,3 +1,4 @@
+import {applyQuestUpgrade} from './quest-upgrade.mjs';
 import {collectMapPickup,listMapPickups} from './map-pickups.mjs';
 import {initialTowerState,advanceTower,TOWER_TICK_MS} from '../battle/tower-climb.mjs';
 import {recordBattle} from '../battle/repository.mjs';
@@ -210,14 +211,14 @@ export class QuestService{
    return result;
   });
  }
- async claim(accountId,characterId,questId,expectedStep){
+ async claim(accountId,characterId,questId,expectedStep,itemId=null){
   return locked(this.pool,accountId,characterId,async(c,hero)=>{
    const p=await progress(c,characterId,questId);if(!p)throw Error('quest_not_started');
    if(p.completed||p.step_index!==expectedStep)throw Error('quest_step_conflict');
    const q=await definition(c,p.revision_id,questId),s=q.steps[p.step_index];if(!s)throw Error('quest_missing');
    // Special side effects cannot be silently discarded.
    if(s.legacyPickup||(s.climb&&s.requirement!=='climb')||(s.scriptedDefeat&&(s.scriptedDefeat!==true||s.requirement!=='none')))throw Error('quest_step_unsupported');
-   await checkIdle(c,characterId);await checkLocation(c,characterId,s.mapId);await checkRequirement(c,p,s,hero);
+   await checkIdle(c,characterId);await checkLocation(c,characterId,s.mapId);if(s.requirement==='upgrade')await applyQuestUpgrade(c,{characterId,revisionId:p.revision_id,step:s,itemId});else{if(itemId!==null)throw Error('quest_upgrade_item_unavailable');await checkRequirement(c,p,s,hero);}
    for(const item of s.additionalItems??[])await consumeQuestItem(c,characterId,item.itemId,item.quantity);
    const rewards=s.rewards??[{type:s.rewardType??'none',item:s.rewardItem,amount:s.rewardAmount??0}];
    await c.query('INSERT INTO character_quest_step_claims(character_id,quest_id,step_index) VALUES($1,$2,$3)',[characterId,questId,expectedStep]);
