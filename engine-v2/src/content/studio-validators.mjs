@@ -24,6 +24,7 @@ function quest(data){
   if(s.requirement==='kill')need(label(s.target));
   if(s.requirement==='quest-victory')need(id(s.requiredQuestId)&&s.requiredQuestId!==data.id&&integer(s.requiredStepIndex,0,499));
   if(s.requirement==='quest')need(id(s.requiredQuestId)&&s.requiredQuestId!==data.id);
+  if(s.scriptedDefeat!==undefined)need(typeof s.scriptedDefeat==='boolean'&&(!s.scriptedDefeat||s.requirement==='none'));
   if(s.requirement==='story')validateStudioDefinition('enemy',{...s.enemy,mode:'story',mapId:s.mapId,questId:data.id,stepIndex:0});
   if(s.requirement==='upgrade'){const p=s.upgradePolicy;need(record(p)&&p.selection==='any'&&p.mode==='absolute'&&integer(p.value,0,10)&&Array.isArray(p.slots)&&p.slots.length>0&&p.slots.every(id));}
   if(s.additionalItems!==undefined)need(Array.isArray(s.additionalItems)&&s.additionalItems.every(r=>record(r)&&id(r.itemId)&&integer(r.quantity,1)));
