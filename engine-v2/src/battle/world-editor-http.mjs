@@ -10,11 +10,12 @@ async function body(req){
  return v;
 }
 // Staging only. Roles come from authenticated server sessions, never request bodies.
-export function worldEditorHandler(auth,repository,{initialSnapshot}){
+export function worldEditorHandler(auth,repository,{initialSnapshot,publication=null}){
  return async(req,path)=>{
   const actions=new Map([[root,'current'],[root+'/history','history'],[root+'/save','save'],[root+'/restore','restore']]);
+  if(publication){actions.set(root+'/published','published');actions.set(root+'/publish','publish');}
   const action=actions.get(path);if(!action)return null;
-  const method=['save','restore'].includes(action)?'POST':'GET';
+  const method=['save','restore','publish'].includes(action)?'POST':'GET';
   if(req.method!==method)return {...reply(405,{error:'method_not_allowed'}),headers:{Allow:method}};
   const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
   const account=token?await auth.authenticate(token):null;
@@ -22,7 +23,13 @@ export function worldEditorHandler(auth,repository,{initialSnapshot}){
   if(!Array.isArray(account.roles)||!account.roles.some(r=>r==='gm'||r==='admin'))return reply(403,{error:'forbidden'});
   if(action==='current'){const row=await repository.current();return reply(200,{revisionId:row?.id??null,snapshot:row?.snapshot??await initialSnapshot()});}
   if(action==='history')return reply(200,{revisions:await repository.history()});
+  if(action==='published'){const row=await publication.current();return reply(200,{publicationId:row?.id??null,revisionId:row?.revision_id??null});}
   let x;try{x=await body(req);}catch{return reply(400,{error:'invalid_request'});}
+  if(action==='publish'){
+   if(Object.keys(x).length!==2||typeof x.revisionId!=='string'||!uuid.test(x.revisionId)||!Object.hasOwn(x,'expectedPublicationId')||!(x.expectedPublicationId===null||typeof x.expectedPublicationId==='string'&&uuid.test(x.expectedPublicationId)))return reply(400,{error:'invalid_request'});
+   try{const row=await publication.publish({...x,actorAccountId:account.id});return reply(200,{publicationId:row.id,revisionId:row.revision_id});}
+   catch(e){if(['editor_revision_conflict','editor_publication_conflict'].includes(e.message))return reply(409,{error:e.message});throw e;}
+  }
   const key=action==='save'?'snapshot':'revisionId';
   if(Object.keys(x).length!==2||!Object.hasOwn(x,'expectedRevisionId')||!Object.hasOwn(x,key)||!(x.expectedRevisionId===null||typeof x.expectedRevisionId==='string'&&uuid.test(x.expectedRevisionId))||(action==='restore'&&(typeof x.revisionId!=='string'||!uuid.test(x.revisionId))))return reply(400,{error:'invalid_request'});
   try{
