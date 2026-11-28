@@ -10,5 +10,5 @@ export function createWorldApi({baseUrl='',getToken,fetchImpl=globalThis.fetch})
   if(!res.ok){const e=Error(data.error??'world_request_failed');e.status=res.status;throw e;}
   return data;
  }
- return {status:id=>call(id),start:(id,encounterId)=>call(id,'start',{encounterId}),settle:(id,battleId)=>call(id,'settle',{battleId}),claim:(id,battleId,sell=[])=>call(id,'claim',{battleId,sell})};
+ return {status:id=>call(id),start:(id,encounterId)=>call(id,'start',{encounterId}),settle:(id,battleId)=>call(id,'settle',{battleId}),stop:(id,battleId)=>call(id,'stop',{battleId}),claim:(id,battleId,sell=[])=>call(id,'claim',{battleId,sell})};
 }
