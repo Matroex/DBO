@@ -2,13 +2,13 @@ import {loadGuildBonuses} from '../character/guild-bonuses.mjs';
 import {loadSpiritBonuses} from '../character/spirit.mjs';
 import {passiveSkillBonuses} from './passive-skills.mjs';
 import {resolveStoredPlans} from './stored-plans.mjs';
-import {validateAttributeRules,effectiveAttribute,pvmAttackRange,defense,modifiedVitals} from '../../dist/domain/attributes.js';
+import {validateAttributeRules,effectiveAttribute,pvmAttackRange,pvpAttack,defense,modifiedVitals} from '../../dist/domain/attributes.js';
 import {validateVitalRules} from '../../dist/domain/vitals.js';
 import {validateItemScalingRules,scaleItem,isEndlessEquipment} from '../../dist/domain/item-scaling.js';
 import {resolveSignBonuses} from '../../dist/domain/signs.js';
 import {sumEquipment,readBonus,combatBonuses,planAttributeMultiplier} from '../../dist/domain/equipment-bonuses.js';
-export async function loadResolvedEquipment(c,characterId,revisionId,scaling,signRules){
- const worn=(await c.query("SELECT i.definition_id,i.quality_id,i.upgrade_level,i.attributes,d.data FROM inventory_items i LEFT JOIN content_definitions d ON d.revision_id=$2 AND d.kind='item' AND d.definition_id=i.definition_id WHERE i.character_id=$1 AND i.equipment_slot LIKE 'main:%' ORDER BY i.equipment_slot",[characterId,revisionId])).rows;
+export async function loadResolvedEquipment(c,characterId,revisionId,scaling,signRules,loadout='main'){
+ const worn=(await c.query("SELECT i.definition_id,i.quality_id,i.upgrade_level,i.attributes,d.data FROM inventory_items i LEFT JOIN content_definitions d ON d.revision_id=$2 AND d.kind='item' AND d.definition_id=i.definition_id WHERE i.character_id=$1 AND i.equipment_slot LIKE $3 ORDER BY i.equipment_slot",[characterId,revisionId,loadout+':%'])).rows;
  return worn.map(i=>{
   const d=i.data;if(!d||!Array.isArray(d.qualityIds))throw Error('Missing equipped item definition');
   const q=d.qualityIds.indexOf(i.quality_id);
@@ -17,7 +17,8 @@ export async function loadResolvedEquipment(c,characterId,revisionId,scaling,sig
   return {resolved:resolveStoredPlans({...base,...sign},d.slot,i.attributes),sign};
  });
 }
-export async function loadPlayerSnapshot(c,characterId,revisionId){
+export async function loadPlayerSnapshot(c,characterId,revisionId,{mode='pvm'}={}){
+ if(!['pvm','pvp'].includes(mode))throw Error('Invalid snapshot mode');
  const character=(await c.query('SELECT id,level,race_id FROM characters WHERE id=$1',[characterId])).rows[0];
  if(!character)throw Error('Character missing');
  const stats=Object.fromEntries((await c.query('SELECT stat_id,value FROM character_stats WHERE character_id=$1',[characterId])).rows.map(x=>[x.stat_id,Number(x.value)]));
@@ -28,13 +29,14 @@ export async function loadPlayerSnapshot(c,characterId,revisionId){
  const spirit=await loadSpiritBonuses(c,characterId);
  const rules=Object.fromEntries((await c.query("SELECT definition_id,data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id IN ('attributes','vitals','item_scaling','sign_bonuses')",[revisionId])).rows.map(x=>[x.definition_id,x.data]));
  const a=validateAttributeRules(rules.attributes),v=validateVitalRules(rules.vitals),scaling=validateItemScalingRules(rules.item_scaling);
- const items=(await loadResolvedEquipment(c,characterId,revisionId,scaling,rules.sign_bonuses)).map(i=>i.resolved);
+ const items=(await loadResolvedEquipment(c,characterId,revisionId,scaling,rules.sign_bonuses,mode==='pvp'?'pvp':'main')).map(i=>i.resolved);
  const gear=(...keys)=>sumEquipment(items,keys);
- const attributes=Object.fromEntries(['strength','speed','endurance','intelligence','ki'].map(k=>[k,effectiveAttribute(stats[k]??0,planAttributeMultiplier(items,k),spirit.stats,gear(k)+gear('allStats'),skills.stats,guild.stats,guild.statsPct)]));
+ const attributes=Object.fromEntries(['strength','speed','endurance','intelligence','ki'].map(k=>[k,effectiveAttribute(stats[k]??0,planAttributeMultiplier(items,k),spirit.stats,(mode==='pvp'?0:gear(k))+gear('allStats'),skills.stats,guild.stats,guild.statsPct)]));
  const attack=pvmAttackRange(a,attributes.strength,(readBonus(stats,['attackValuePct','attackBonusPct','attackPct','attackPowerPct','physicalAttackPct','bonusAttackPct'])??0)+gear('attackValuePct','attackBonusPct','attackPct','attackPowerPct','physicalAttackPct','bonusAttackPct')+gear('pvmAttackPct'),spirit.attack,(readBonus(stats,['attack','physicalAttack','physicalAttackPower','attackPower'])??0)+guild.attack,stats.attackMin??0,stats.attackMax??0,skills.attack,items.map(i=>({flat:readBonus(i,['attack','physicalAttack','physicalAttackPower','attackPower'])??0,min:i.attackMin,max:i.attackMax,range:i.attackRange,planPvm:i.planAttackPvm})));
+ const competitiveAttack=mode==='pvp'?pvpAttack(a,attributes.strength,(readBonus(stats,['attackValuePct','attackBonusPct','attackPct','attackPowerPct','physicalAttackPct','bonusAttackPct'])??0)+gear('attackValuePct','attackBonusPct','attackPct','attackPowerPct','physicalAttackPct','bonusAttackPct'),spirit.attack,gear('pvpAttack'),gear('attackMax','attackMin','attack','physicalAttack','physicalAttackPower','attackPower'),gear('attackRange'),gear('planAttackPvp'),skills.attack,guild.attack):null;
  const armor=defense(a,attributes.endurance,skills.defense,gear('defense'),stats.questDefenseBonus??0,gear('defensePct'),guild.defensePct);
  const rolled=key=>items.reduce((n,i)=>n+(i.planBonuses?.find(r=>r[0]===key)?.[1]??0),0);
  const mods=(flat,pct,skillFlat=0,guildPct=0,guildFlat=0,questFlat=0,gmOverride,gmPlanFlat=0)=>({gearFlat:flat,gmOverride,gmPlanFlat,skillFlat,questFlat,gearPct:pct,guildPct,guildFlat});
- const vitals=modifiedVitals(v,attributes.endurance,attributes.intelligence,mods(gear('hp','maxHp','health'),gear('hpPct','maxHpPct'),skills.hp,guild.hpPct,guild.hp,stats.questMaxHp??0,stats.gmMaxHp,rolled('hp')),mods(gear('kiPoints','maxKi','maxMp','mana','ki'),gear('kiPct','maxKiPct'),0,guild.kiPct,guild.ki,0,stats.gmMaxKi,rolled('maxKi')),'pvm');
- return {character,attributes,attack,armor,questBonuses:{attackSpeedPct:stats.questAttackSpeedPct??0,techniqueDamagePct:stats.questTechniqueDamagePct??0},...vitals,bonuses:combatBonuses([stats],items,skills),skills,spirit,guild,equipment:items};
+ const vitals=modifiedVitals(v,attributes.endurance,attributes.intelligence,mods(gear('hp','maxHp','health'),gear('hpPct','maxHpPct'),skills.hp,guild.hpPct,guild.hp,stats.questMaxHp??0,stats.gmMaxHp,rolled('hp')),mods(gear('kiPoints','maxKi','maxMp','mana','ki'),gear('kiPct','maxKiPct'),0,guild.kiPct,guild.ki,0,stats.gmMaxKi,rolled('maxKi')),mode);
+ return {character,attributes,attack,competitiveAttack,stats,armor,questBonuses:{attackSpeedPct:stats.questAttackSpeedPct??0,techniqueDamagePct:stats.questTechniqueDamagePct??0},...vitals,bonuses:combatBonuses([stats],items,skills),skills,spirit,guild,equipment:items};
 }
