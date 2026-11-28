@@ -18,6 +18,16 @@
  :focus-visible { outline: 2px solid #f5cc86; outline-offset: 3px }
  #status { min-height: 1.5em }
  li { margin-block: .3rem }
+ .plan-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:.5rem;margin:.6rem 0 1rem }
+ .plan-tile { background:#191f21;color:inherit;border:1px solid #59636a;text-align:left;min-height:70px;font-size:.85rem;overflow-wrap:anywhere }
+ .plan-tile[aria-pressed=true] { border-color:#e6b969;box-shadow:inset 0 0 0 1px #e6b969 }
+ .plan-tile[data-drop=valid] { outline:2px solid #63c98d;outline-offset:-3px }
+ .plan-tile[data-drop=invalid] { opacity:.45 }
+ .plan-tile[data-hover=true] { background:#284b37 }
+ .plan-tile small { display:block;color:#b6c3c8;margin-top:.3rem }
+ .plan-tile[data-quality=epic] { border-left:4px solid #d84444 }
+ .plan-tile[data-quality=legendary] { border-left:4px solid #e6b969 }
+ .plan-tile[data-quality=rare] { border-left:4px solid #55a96a }
 </style>
 <main>
  <h1>Kowalstwo</h1>
@@ -34,6 +44,13 @@
   <label>Operacja <select id="operation"><option value="upgrades">Ulepszanie poziomu</option><option value="quality">Podnoszenie jakości</option><option value="crafting">Wytwarzanie</option><option value="plans">Dodawanie i zmiana bonusów</option></select></label>
   <label id="plan-source-label" hidden>Materiał <select id="plan-source"></select></label>
   <label><span id="selection-label">Przedmiot</span> <select id="item"></select></label>
+  <div id="plan-board" hidden>
+   <h3>Materiały w plecaku</h3><p>Przeciągnij materiał na wyposażenie lub wybierz oba elementy przyciskami.</p>
+   <div id="plan-material-grid" class="plan-grid" aria-label="Materiały"></div>
+   <h3>Wyposażenie w plecaku</h3>
+   <div id="plan-target-grid" class="plan-grid" aria-label="Wyposażenie"></div>
+   <p id="plan-drag-hint" aria-live="polite"></p>
+  </div>
   <div id="quote"></div>
   <button id="upgrade" disabled>Ulepsz przedmiot</button>
   <div id="craft-result" hidden>
