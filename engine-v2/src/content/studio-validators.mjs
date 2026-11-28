@@ -7,7 +7,7 @@ const id=v=>typeof v==='string'&&/^[a-z0-9][a-z0-9_.:-]{0,127}$/i.test(v);
 const need=(ok)=>{if(!ok)throw Error('invalid_content_definition');};
 const stats=['strength','speed','endurance','intelligence','ki'];
 function drops(rows){need(Array.isArray(rows)&&rows.length<=1000);for(const r of rows)need(record(r)&&id(r.itemId)&&integer(r.quantity,1)&&number(r.chancePct,0,100));}
-const rewardKinds=['none','item','stat-all','stat-defense','exp','gold'];
+const rewardKinds=['none','item','stat-all','stat-defense','exp','gold','premium','technique-damage-pct'];
 function reward(type,item,amount){
  need(rewardKinds.includes(type)&&integer(amount,0));
  if(type==='item')need(id(item)&&amount>0);
