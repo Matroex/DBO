@@ -1,0 +1,76 @@
+// Port of legacy itemById plan resolution; rolls are persisted server data.
+const defs={
+ allStatsPct:['Wszystkie statystyki',1,10,'%'],
+ bleedChance:['Szansa na krwawienie',1,10,'%'],stunResistance:['Odporność na omdlenia',90,90,''],
+ doubleMobDropChance:['Szansa na podwójny łup z mobów',1,10,'%'],defense:['Obrona',50,500,''],
+ hp:['Maksymalne HP',50,1000,''],critDamage:['Obrażenia krytyczne',1,10,'%'],
+ maxHpPct:['Maksymalne HP',1,10,'%'],maxKiPct:['Maksymalne KI',1,10,'%'],
+ hpRegenPct:['Regeneracja HP',1,10,'%'],kiRegenPct:['Regeneracja KI',1,10,'%'],maxKi:['Maksymalne KI',10,200,''],
+ pvmAttackPct:['Wartość ataku PvM, bossowie i fabuła',1,10,'%'],attackValuePct:['Wartość ataku',1,10,'%'],
+ techniqueValuePct:['Wartość ataku technik',1,10,'%'],critChance:['Szansa na trafienie krytyczne',1,10,'%'],
+ armorPenetration:['Redukcja pancerza przeciwnika',1,10,'%'],defensePct:['Obrona',1,20,'%'],
+ attackPair:['Wartość ataku (PvM–PvP)',1,100,''],criticalDamageReduction:['Redukcja otrzymanych obrażeń krytycznych',1,10,'%'],
+ techniqueReductionPct:['Redukcja otrzymanych obrażeń technik',1,10,'%'],moveSpeedPct:['Szybkość ruchu',1,10,'%'],
+ gloryBonus:['Punkty chwały z Pola Bitwy',1,10,''],spiritualPointChancePct:['Szansa na dodatkowy punkt duchowy',1,10,'%'],
+ techniqueCritChance:['Szansa na trafienie krytyczne technik',1,10,'%'],techniqueCritDamage:['Obrażenia krytyczne technik',1,10,'%'],
+ attackSpeedPct:['Szybkość ataku',1,20,'%'],mobExpPct:['EXP z mobów',1,20,'%'],
+ doublePvmExpPct:['Szansa na podwójny EXP z PvM',1,5,'%'],trainingBaseBonusPercent:['Bazowa wartość treningu',1,5,'%'],
+ bossRespawnMinutes:['Czas odrodzenia bossa',1,5,' min'],dropChancePct:['Szansa na drop przedmiotów',1,1,'%'],
+ upgradeChancePct:['Szansa na ulepszenie przedmiotu',1,10,'%'],
+ averageDamagePair:['Średnie obrażenia',-30,60,'%'],
+ averageDamagePct:['średnich obrażeń',-30,60,'%'],
+ averageTechniqueDamagePct:['średnich obrażeń technik',-30,60,'%'],
+ chipDropChancePct:['Szansa na drop przedmiotów',.2,1,'%',10],
+ combineChancePct:['Szansa na połączenie przedmiotu',1,10,'%'],
+ qualityChancePct:['Szansa na podniesienie jakości przedmiotu',1,5,'%'],
+ upgradeMaterialDiscount:['Materiał do ulepszenia',1,1,''],
+ runeChancePct:['Szansa na osadzenie runy',1,10,'%'],
+ merchantDiscountPct:['Ceny u handlarzy',1,10,'%'],
+ chipDoublePvmExpPct:['Szansa na podwójne EXP z PvM',1,10,'%'],
+ expBonusPct:['Premia do doświadczenia',1,20,'%'],
+ battleGoldBonusPct:['Premia do złota z walk i mobów',1,10,'%'],
+ doubleBossRewardsChance:['Szansa na podwójny łup z bossów',1,10,'%'],
+ battlePointsBonus:['Dodatkowy punkt walki',1,1,''],
+ chipTrainingBasePct:['Bazowa wartość treningu',1,10,'%'],
+ trainingResultPct:['Premia do rezultatu treningu',1,10,'%'],
+ spiritualEarnChancePct:['Szansa na punkt rozwoju duchowego',1,5,'%'],
+ adventureChancePct:['Szansa na ukończenie przygody',1,10,'%'],
+ dungeonEntries:['Dodatkowe wejście do dungeonu',1,1,''],
+ essenceAttackPair:['Wartość ataku (PvM–PvP)',5,200,''],
+ techniqueDamageBonusPct:['Obrażenia technik',1,10,'%'],
+ enemyStatsReductionPct:['Statystyki przeciwnika',1,10,'%'],
+ bossDamageReductionPct:['Redukcja obrażeń od bossów',1,10,'%'],
+ monsterDamageReductionPct:['Redukcja obrażeń od mobów',1,10,'%'],
+ mobGoldPct:['Premia do złota z mobów',1,10,'%'],
+ smithDropChancePct:['Szansa na drop materiałów kowalskich',1,10,'%']
+};
+for(const k of ['strength','speed','endurance','intelligence','ki'])defs[k+'Pct']=['',1,10,'%'];
+for(const r of ['saiyan','earthling','namekian','frostDemon','majin']){defs['raceDamage_'+r]=['',1,10,'%'];defs['raceReduction_'+r]=['',1,10,'%'];defs['fixed_raceDamage_'+r]=['',1,1,'%'];}
+const aliases={
+    hp:['hp','maxHp','health'],maxKi:['kiPoints','maxKi','maxMp','mana','ki'],
+    stunResistance:['stunResistance','faintResistance'],critChance:['critChance','criticalChance'],
+    critDamage:['critDamage','criticalDamage'],techniqueCritChance:['techniqueCritChance','techCritChance'],
+    techniqueCritDamage:['techniqueCritDamage','techCritDamage'],armorPenetration:['armorPenetration','enemyArmorReduction'],
+    moveSpeedPct:['moveSpeedPct','moveSpeed'],attackSpeedPct:['attackSpeedPct','attackSpeed'],
+    battleGoldBonusPct:['goldBonusPct','battleGoldBonusPct'],
+    attackValuePct:['attackValuePct','attackBonusPct','attackPct','attackPowerPct','physicalAttackPct','bonusAttackPct']
+   };
+const averageKeys=['averageDamagePct','averageTechniqueDamagePct'];
+function validPair(a,b){return [a,b].every(n=>Number.isInteger(n)&&n>=-30&&n<=60)&&Math.max(a,b)>=0&&Math.max(a,b)<=5+Math.floor(55*Math.max(0,-Math.min(a,b))/30);}
+export function resolveStoredPlans(base,slot,attributes={}){
+ const item={...base},rolls=Array.isArray(attributes.plans)?attributes.plans.filter(Array.isArray):[];
+ const reinforced=attributes.reinforced===true&&['opaska','naszyjnik','kolczyki','zbroja','bron','pierscien','pas','rekawice','buty'].includes(slot);
+ if(reinforced)item.allStats=(Number(item.allStats)||0)+5;
+ const seen=new Set(),separate=slot==='esencja'&&validPair(...averageKeys.map(k=>rolls.slice(0,4).find(r=>r[0]===k)?.[1]));
+ for(const [key,value,pvp] of rolls){
+  if(seen.size+(reinforced?1:0)>=4||!Object.hasOwn(defs,key)||seen.has(key))continue;
+  const [,min,max,,scale=1]=defs[key];
+  if(typeof value!=='number'||!Number.isInteger(value*scale)||value<min||value>max||key==='attackPair'&&(!Number.isInteger(pvp)||pvp<1||pvp>50)||key==='essenceAttackPair'&&pvp!==value)continue;
+  if(averageKeys.includes(key)&&!separate||key==='averageDamagePair'&&(separate||slot!=='esencja'||!validPair(value,pvp)))continue;
+  seen.add(key);
+  if(key==='attackPair'||key==='essenceAttackPair'){item.planAttackPvm=value;item.planAttackPvp=pvp;}
+  else if(key==='averageDamagePair'){item.averageDamagePct=value;item.averageTechniqueDamagePct=pvp;}
+  else{const stat=key.replace(/^fixed_/,'');const names=aliases[stat]??[stat];const old=names.map(k=>item[k]).find(n=>typeof n==='number'&&Number.isFinite(n))??0;item[names[0]]=old+value;}
+ }
+ return item;
+}

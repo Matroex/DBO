@@ -1,3 +1,4 @@
+import {resolveStoredPlans} from './stored-plans.mjs';
 import {validateAttributeRules,effectiveAttribute,pvmAttackRange,defense,modifiedVitals} from '../../dist/domain/attributes.js';
 import {validateVitalRules} from '../../dist/domain/vitals.js';
 import {validateItemScalingRules,scaleItem} from '../../dist/domain/item-scaling.js';
@@ -15,13 +16,13 @@ export async function loadPlayerSnapshot(c,characterId,revisionId){
   const q=d.qualityIds.indexOf(i.quality_id);
   const base=scaleItem(scaling,d.base??{},q,i.upgrade_level,true,true,i.attributes?.inheritance??{});
   const sign=Object.hasOwn(rules.sign_bonuses??{},i.definition_id)?resolveSignBonuses(scaling,rules.sign_bonuses[i.definition_id],i.upgrade_level):{};
-  return {...base,...sign};
+  return resolveStoredPlans({...base,...sign},d.slot,i.attributes);
  });
  const gear=(...keys)=>sumEquipment(items,keys);
- const attributes=Object.fromEntries(['strength','speed','endurance','intelligence','ki'].map(k=>[k,effectiveAttribute(stats[k]??0,planAttributeMultiplier(items,k),0,gear(k),0,0,0)]));
- const attack=pvmAttackRange(a,attributes.strength,gear('attackPct'),0,stats.attack??0,0,0,0,items.map(i=>({flat:i.attack??i.physicalAttack??i.attackPower??0,min:i.attackMin,max:i.attackMax,range:i.attackRange,planPvm:i.planAttackPvm})));
+ const attributes=Object.fromEntries(['strength','speed','endurance','intelligence','ki'].map(k=>[k,effectiveAttribute(stats[k]??0,planAttributeMultiplier(items,k),0,gear(k)+gear('allStats'),0,0,0)]));
+ const attack=pvmAttackRange(a,attributes.strength,gear('attackValuePct','attackBonusPct','attackPct','attackPowerPct','physicalAttackPct','bonusAttackPct')+gear('pvmAttackPct'),0,stats.attack??0,0,0,0,items.map(i=>({flat:i.attack??i.physicalAttack??i.attackPower??0,min:i.attackMin,max:i.attackMax,range:i.attackRange,planPvm:i.planAttackPvm})));
  const armor=defense(a,attributes.endurance,0,gear('defense'),0,gear('defensePct'),0);
  const mods=(flat,pct)=>({gearFlat:flat,gmPlanFlat:0,skillFlat:0,questFlat:0,gearPct:pct,guildPct:0,guildFlat:0});
- const vitals=modifiedVitals(v,attributes.endurance,attributes.intelligence,mods(gear('hp','maxHp','health'),gear('hpPct','maxHpPct')),mods(gear('ki','maxKi','mana'),gear('kiPct','maxKiPct')),'pvm');
+ const vitals=modifiedVitals(v,attributes.endurance,attributes.intelligence,mods(gear('hp','maxHp','health'),gear('hpPct','maxHpPct')),mods(gear('kiPoints','maxKi','maxMp','mana','ki'),gear('kiPct','maxKiPct')),'pvm');
  return {character,attributes,attack,armor,...vitals,bonuses:combatBonuses([stats],items,{critDamage:0,techCritChance:0,techCritDamage:0}),equipment:items};
 }
