@@ -9,14 +9,14 @@ async function body(req){
  for await(const chunk of req){size+=chunk.length;if(size>2*1024*1024)throw Error('invalid_request');chunks.push(chunk);}
  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
-// Draft-only lab endpoints. Publication intentionally not exposed.
-export function contentStudioHandler(auth,repository,{loadMaps=async()=>[]}={}){
+// Lab-only endpoints; activation requires explicit publication service and admin role.
+export function contentStudioHandler(auth,repository,{loadMaps=async()=>[],publication=null}={}){
  return async(req,path)=>{
   const suffix=path===root?'':path.startsWith(root+'/')?path.slice(root.length):null;
   if(suffix===null)return null;
   const match=/^\/revision\/([^/]+)$/.exec(suffix);
   const audit=/^\/audit\/([^/]+)$/.exec(suffix);
-  const method=suffix===''||suffix==='/catalog'||match||audit?'GET':['/draft','/edit','/create'].includes(suffix)?'POST':null;
+  const method=suffix===''||suffix==='/catalog'||match||audit||(publication&&suffix==='/history')?'GET':['/draft','/edit','/create'].includes(suffix)||(publication&&['/publish','/restore'].includes(suffix))?'POST':null;
   if(!method)return reply(404,{error:'not_found'});
   if(req.method!==method)return {...reply(405,{error:'method_not_allowed'}),headers:{Allow:method}};
   const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
@@ -24,11 +24,17 @@ export function contentStudioHandler(auth,repository,{loadMaps=async()=>[]}={}){
   if(!account)return reply(401,{error:'unauthorized'});
   if(!Array.isArray(account.roles)||!account.roles.some(r=>r==='gm'||r==='admin'))return reply(403,{error:'forbidden'});
   try{
+   if(publication&&suffix==='/history')return reply(200,{revisions:await publication.history()});
    if(suffix==='/catalog')return reply(200,{maps:await loadMaps()});
    if(suffix===''){const revision=await repository.published();return reply(200,{revision,definitions:await repository.definitions(revision.id)});}
-   if(audit){if(!uuid(audit[1]))return reply(400,{error:'invalid_request'});await repository.revision(audit[1]);return reply(200,auditStudioContent(await repository.definitions(audit[1]),await loadMaps()));}
+   if(audit){if(!uuid(audit[1]))return reply(400,{error:'invalid_request'});await repository.revision(audit[1]);return reply(200,publication?await publication.review(audit[1],loadMaps):auditStudioContent(await repository.definitions(audit[1]),await loadMaps()));}
    if(match){if(!uuid(match[1]))return reply(400,{error:'invalid_request'});const revision=await repository.revision(match[1]);return reply(200,{revision,definitions:await repository.definitions(revision.id)});}
    let x;try{x=await body(req);}catch{return reply(400,{error:'invalid_request'});}
+   if(publication&&['/publish','/restore'].includes(suffix)){
+    if(!account.roles.includes('admin'))return reply(403,{error:'forbidden'});
+    if(!exact(x,['revisionId','expectedPublishedId','expectedFingerprint'])||!uuid(x.revisionId)||!uuid(x.expectedPublishedId)||typeof x.expectedFingerprint!=='string'||! /^[a-f0-9]{64}$/.test(x.expectedFingerprint))return reply(400,{error:'invalid_request'});
+    return reply(200,await publication.activate({...x,actorAccountId:account.id,loadMaps,restore:suffix==='/restore'}));
+   }
    if(suffix==='/draft'){
     if(!exact(x,['expectedPublishedId'])||!uuid(x.expectedPublishedId))return reply(400,{error:'invalid_request'});
     const revision=await repository.createDraft(x.expectedPublishedId);
@@ -42,7 +48,7 @@ export function contentStudioHandler(auth,repository,{loadMaps=async()=>[]}={}){
    return reply(200,{definition:await repository.edit(x)});
   }catch(e){
    if(e.message==='content_revision_missing')return reply(404,{error:e.message});
-   if(['content_revision_conflict','content_definition_conflict','content_not_draft'].includes(e.message))return reply(409,{error:e.message});
+   if(['content_revision_conflict','content_definition_conflict','content_not_draft','content_review_conflict','content_audit_failed'].includes(e.message))return reply(409,{error:e.message});
    if(['invalid_content_identity','invalid_content_definition','unsupported_content_kind'].includes(e.message))return reply(400,{error:e.message});
    throw e;
   }
