@@ -1,3 +1,4 @@
+import {validateItemEdit} from './item-definition.mjs';
 import {validateStudioDefinition,editableStudioKinds} from './studio-validators.mjs';
 // Use existing versioned content tables, not parallel copies of gameplay definitions.
 // Draft access is internal; HTTP authorization and publication are separate.
@@ -26,8 +27,8 @@ export class ContentStudioRepository{
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  }
  async create({revisionId,kind,id,data}){
-  if(!['quest','technique','pickup'].includes(kind))throw Error('unsupported_content_kind');
-  if(typeof id!=='string'||!/^[a-z0-9][a-z0-9_.:-]{0,127}$/.test(id)||data?.id!==id)throw Error('invalid_content_identity');
+  if(!['quest','technique','pickup','item'].includes(kind))throw Error('unsupported_content_kind');
+  if(typeof id!=='string'||!/^[a-z0-9][a-z0-9_.:-]{0,127}$/.test(id)||(kind!=='item'&&data?.id!==id))throw Error('invalid_content_identity');
   const value=validateStudioDefinition(kind,data);
   const c=await this.pool.connect();
   try{
@@ -43,6 +44,7 @@ export class ContentStudioRepository{
   if(!editableStudioKinds.includes(kind))throw Error('unsupported_content_kind');
   if(typeof id!=='string'||!/^[a-z0-9][a-z0-9_.:-]{0,127}$/.test(id))throw Error('invalid_content_identity');
   const value=validateStudioDefinition(kind,data);
+  if(kind==='item')validateItemEdit(expectedData,value);
   if(['quest','technique','pickup','plan_rules'].includes(kind)&&value.id!==id)throw Error('invalid_content_identity');
   const c=await this.pool.connect();
   try{
