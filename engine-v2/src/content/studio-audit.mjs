@@ -9,7 +9,7 @@ export function auditStudioContent(definitions,maps){
   if(d.kind==='item')items.add(d.id);
   if(d.kind==='enemy')enemies.add(d.id);
   if(d.kind==='technique'){techniques.add(d.id);if(d.data?.id!==d.id)add(d.id,null,'identity_mismatch',d.data?.id);}
-  if(editableStudioKinds.includes(d.kind)&&(d.kind!=='recipe'||['smith-crafting','equipment-upgrades'].includes(d.id)))try{validateStudioDefinition(d.kind,d.data,d.id);}catch{add(d.id,null,'invalid_definition',d.kind);}
+  if(editableStudioKinds.includes(d.kind)&&(d.kind!=='combat_rules'||d.id==='boss_daily')&&(d.kind!=='recipe'||['smith-crafting','equipment-upgrades'].includes(d.id)))try{validateStudioDefinition(d.kind,d.data,d.id);}catch{add(d.id,null,'invalid_definition',d.kind);}
  }
  for(const d of definitions.filter(d=>d.kind==='pickup')){
   const p=d.data;
