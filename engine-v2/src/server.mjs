@@ -14,7 +14,9 @@ import {worldPositionHandler,createPositionService} from './battle/world-positio
 import {worldEditorHandler} from './battle/world-editor-http.mjs';
 import {WorldEditorPublication} from './battle/world-editor-publication.mjs';
 import {WorldEditorRepository} from './battle/world-editor-repository.mjs';
-import {readFile} from 'node:fs/promises';
+import {readFile,realpath} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
+import {resolve,sep,extname} from 'node:path';
 const smithAssets=new Map([
  ['/smith',['smith.html','text/html; charset=utf-8']],
  ['/smith.mjs',['smith.mjs','text/javascript; charset=utf-8']]
@@ -51,6 +53,21 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldEdit
   let result;
   try{
    const path=new URL(req.url??'/','http://localhost').pathname;
+   if(editor&&req.method==='GET'&&path.startsWith('/world-editor-art/')){
+    const relative=path.slice('/world-editor-art/'.length);
+    const types={'.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.jpeg':'image/jpeg'};
+    const type=types[extname(relative).toLowerCase()];
+    if(type&&relative.split('/').every(p=>/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/.test(p))){
+     try{
+      const root=await realpath(fileURLToPath(new URL('../../assets/',import.meta.url)));
+      const target=await realpath(resolve(root,relative));
+      if(!target.startsWith(root+sep))throw Error('outside assets');
+      const image=await readFile(target);
+      res.writeHead(200,{'Content-Type':type,'X-Content-Type-Options':'nosniff','Cache-Control':'no-store'});res.end(image);return;
+     }catch{}
+    }
+    res.writeHead(404,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify({error:'asset_not_found'}));return;
+   }
    const labAsset=(editor?worldEditorAssets.get(path):null)??(testWorld?worldLiveLabAssets.get(path):null)??(worldLab?worldLabAssets.get(path):null);
    const asset=labAsset??smithAssets.get(path);
    if(asset&&req.method==='GET'){
