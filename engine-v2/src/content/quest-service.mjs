@@ -1,4 +1,4 @@
-import {unlockQuestTechnique} from '../character/technique-catalog.mjs';
+import {unlockQuestTechnique,loadOwnedTechniques} from '../character/technique-catalog.mjs';
 import {applyQuestUpgrade,listQuestUpgradeItems} from './quest-upgrade.mjs';
 import {collectMapPickup,listMapPickups} from './map-pickups.mjs';
 import {initialTowerState,advanceTower,TOWER_TICK_MS} from '../battle/tower-climb.mjs';
@@ -131,6 +131,13 @@ async function grant(c,p,reward){
 }
 export class QuestService{
  constructor(pool,{loadMap=async()=>null}={}){this.pool=pool;this.loadMap=loadMap;}
+ async techniques(accountId,characterId){
+  return locked(this.pool,accountId,characterId,async c=>{
+   const {rows:[r]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
+   if(!r)throw Error('content_revision_missing');
+   return loadOwnedTechniques(c,characterId,r.id);
+  });
+ }
  async upgradeCandidates(accountId,characterId,questId,expectedStep){
   return locked(this.pool,accountId,characterId,async c=>{
    const p=await progress(c,characterId,questId);
