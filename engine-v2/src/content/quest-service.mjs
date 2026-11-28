@@ -1,3 +1,4 @@
+import {initialTowerState,advanceTower,TOWER_TICK_MS} from '../battle/tower-climb.mjs';
 import {recordBattle} from '../battle/repository.mjs';
 import {loadStoryParticipants} from '../battle/story-participants.mjs';
 import {resolveRecordedDuel} from '../battle/duel-service.mjs';
@@ -71,7 +72,7 @@ async function checkRequirement(c,p,s,hero){
  }
  if(s.requirement==='none')return;
  if(s.requirement==='level'&&hero.level>=s.count)return;
- if(['kill','boss','story'].includes(s.requirement)&&await counter(c,p)>=BigInt(s.count))return;
+ if(['kill','boss','story','climb'].includes(s.requirement)&&await counter(c,p)>=BigInt(s.count))return;
  if(s.requirement==='quest'){
   const other=await progress(c,p.character_id,s.requiredQuestId);if(other?.completed)return;
  }
@@ -79,7 +80,7 @@ async function checkRequirement(c,p,s,hero){
   const other=await progress(c,p.character_id,s.requiredQuestId);
   if(other&&await counter(c,other,s.requiredStepIndex)>0n)return;
  }
- if(!['none','level','kill','boss','story','quest','quest-victory'].includes(s.requirement))throw Error('quest_requirement_unsupported');
+ if(!['none','level','kill','boss','story','climb','quest','quest-victory'].includes(s.requirement))throw Error('quest_requirement_unsupported');
  throw Error('quest_requirement_unmet');
 }
 async function grant(c,p,reward){
@@ -141,6 +142,43 @@ export class QuestService{
    return (await c.query('INSERT INTO character_quest_progress(character_id,quest_id,revision_id) VALUES($1,$2,$3) RETURNING *',[characterId,questId,r.id])).rows[0];
   });
  }
+ async climbStart(accountId,characterId,questId,expectedStep){
+  return locked(this.pool,accountId,characterId,async c=>{
+   const p=await progress(c,characterId,questId);
+   if(!p)throw Error('quest_not_started');
+   if(p.completed||p.step_index!==expectedStep)throw Error('quest_step_conflict');
+   const s=(await definition(c,p.revision_id,questId)).steps[expectedStep];
+   if(s?.requirement!=='climb'||s.target!=='high-tower'||s.count!==1)throw Error('quest_step_unsupported');
+   await checkIdle(c,characterId);await checkLocation(c,characterId,s.mapId);
+   if(await counter(c,p)>0n)throw Error('quest_step_conflict');
+   const sessionId=randomUUID(),state=initialTowerState();
+   await c.query('INSERT INTO character_tower_sessions(character_id,quest_id,step_index,session_id,state) VALUES($1,$2,$3,$4,$5) ON CONFLICT(character_id,quest_id,step_index) DO UPDATE SET session_id=excluded.session_id,state=excluded.state,started_at=clock_timestamp()',[characterId,questId,expectedStep,sessionId,JSON.stringify(state)]);
+   return {sessionId,state};
+  });
+ }
+ async climbTick(accountId,characterId,questId,expectedStep,sessionId,expectedTick,inputs){
+  if(!Number.isSafeInteger(expectedTick)||expectedTick<0||!Array.isArray(inputs)||inputs.length<1||inputs.length>100||inputs.some(x=>!Number.isInteger(x)||x<0||x>7))throw Error('invalid_climb_input');
+  return locked(this.pool,accountId,characterId,async c=>{
+   const p=await progress(c,characterId,questId);
+   if(!p)throw Error('quest_not_started');
+   if(p.completed||p.step_index!==expectedStep)throw Error('quest_step_conflict');
+   const s=(await definition(c,p.revision_id,questId)).steps[expectedStep];
+   if(s?.requirement!=='climb'||s.target!=='high-tower'||s.count!==1)throw Error('quest_step_unsupported');
+   await checkIdle(c,characterId);await checkLocation(c,characterId,s.mapId);
+   const {rows:[row]}=await c.query('SELECT *,EXTRACT(EPOCH FROM (clock_timestamp()-started_at))*1000 AS elapsed FROM character_tower_sessions WHERE character_id=$1 AND quest_id=$2 AND step_index=$3 FOR UPDATE',[characterId,questId,expectedStep]);
+   if(!row||row.session_id!==sessionId)throw Error('climb_session_conflict');
+   let state=row.state;
+   if(state.cleared)return {sessionId,state};
+   if(state.tick!==expectedTick||state.tick+inputs.length>Math.floor(Number(row.elapsed)/TOWER_TICK_MS))throw Error('climb_tick_conflict');
+   for(const input of inputs){state=advanceTower(state,input);if(state.cleared)break;}
+   await c.query('UPDATE character_tower_sessions SET state=$2 WHERE session_id=$1',[sessionId,JSON.stringify(state)]);
+   if(state.cleared){
+    await c.query('INSERT INTO character_quest_step_counters(character_id,quest_id,step_index,counter) VALUES($1,$2,$3,1)',[characterId,questId,expectedStep]);
+    if(s.climb?.rewardOnClear===true)for(const reward of s.rewards??[])await grant(c,p,reward);
+   }
+   return {sessionId,state};
+  });
+ }
  async fight(accountId,characterId,questId,expectedStep){
   return locked(this.pool,accountId,characterId,async c=>{
    const p=await progress(c,characterId,questId);
@@ -162,12 +200,12 @@ export class QuestService{
    if(p.completed||p.step_index!==expectedStep)throw Error('quest_step_conflict');
    const q=await definition(c,p.revision_id,questId),s=q.steps[p.step_index];if(!s)throw Error('quest_missing');
    // Special side effects cannot be silently discarded.
-   if(s.legacyPickup||s.climb||(s.scriptedDefeat&&(s.scriptedDefeat!==true||s.requirement!=='none')))throw Error('quest_step_unsupported');
+   if(s.legacyPickup||(s.climb&&s.requirement!=='climb')||(s.scriptedDefeat&&(s.scriptedDefeat!==true||s.requirement!=='none')))throw Error('quest_step_unsupported');
    await checkIdle(c,characterId);await checkLocation(c,characterId,s.mapId);await checkRequirement(c,p,s,hero);
    for(const item of s.additionalItems??[])await consumeQuestItem(c,characterId,item.itemId,item.quantity);
    const rewards=s.rewards??[{type:s.rewardType??'none',item:s.rewardItem,amount:s.rewardAmount??0}];
    await c.query('INSERT INTO character_quest_step_claims(character_id,quest_id,step_index) VALUES($1,$2,$3)',[characterId,questId,expectedStep]);
-   for(const r of rewards)await grant(c,p,r);
+   if(s.requirement!=='climb'||s.climb?.rewardOnClear!==true)for(const r of rewards)await grant(c,p,r);
    if(s.scriptedDefeat)await recordBattle(c,{characterId,revisionId:p.revision_id,mode:'story',outcome:'loss',rounds:0,result:{scriptedDefeat:true,questId,stepIndex:expectedStep,outcome:'loss'}});
    if(s.teleport){
     const t=s.teleport,map=await this.loadMap(c,t.mapId);
