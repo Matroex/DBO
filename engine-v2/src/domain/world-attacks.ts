@@ -4,12 +4,13 @@ import {techniqueAttack,intelligenceReduction,type TechniqueRules} from './techn
 import {startBleed,type BleedingEnemy} from './world-effects.js';
 const round=(n:number)=>Math.round(n*100000)/100000;
 const roll=(pct:number,random:()=>number)=>{if(!Number.isFinite(pct))throw Error('Invalid chance');if(pct<=0)return false;const n=random();if(!Number.isFinite(n)||n<0||n>=1)throw Error('Invalid random sample');return n*100<Math.min(100,pct);};
-export interface WorldAttackHero {ki:number;nextWaveAt:number;waveEnabled:boolean;attack:number;attackMax?:number;techniquePvm:number;techniqueKi:number;techniqueValuePct:number;techniqueDamagePct:number;stunPct:number;bleedPct:number;bossDamagePct:number}
+export interface WorldAttackHero {ki:number;nextWaveAt:number;waveEnabled:boolean;waveDefinition?:{cost:number;baseDamage:number}|null;attack:number;attackMax?:number;techniquePvm:number;techniqueKi:number;techniqueValuePct:number;techniqueDamagePct:number;stunPct:number;bleedPct:number;bossDamagePct:number}
 export interface WorldAttackEnemy extends BleedingEnemy {intelligence:number;stunResistancePct:number;stunnedUntil:number;max:number;halfStrikeTriggered?:boolean;halfStrikePending?:boolean}
 export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero,targets:WorldAttackEnemy[],at:number,hitInput:(e:WorldAttackEnemy,technique:boolean)=>HitInput,random:()=>number,opts:{boss:boolean;storySoldier:boolean;guardian:boolean}){
- const wave=h.waveEnabled&&at>=h.nextWaveAt&&h.ki>=100;
- if(wave){h.ki=round(h.ki-100);h.nextWaveAt=at+20000;}
- const power=wave?techniqueAttack(t,50,h.techniquePvm,h.techniqueKi,h.techniqueValuePct,h.techniqueDamagePct):h.attack;
+ const definition=h.waveDefinition;
+ const wave=!!definition&&h.waveEnabled&&at>=h.nextWaveAt&&h.ki>=definition.cost;
+ if(wave&&definition){h.ki=round(h.ki-definition.cost);h.nextWaveAt=at+20000;}
+ const power=wave&&definition?techniqueAttack(t,definition.baseDamage,h.techniquePvm,h.techniqueKi,h.techniqueValuePct,h.techniqueDamagePct):h.attack;
  const results=[];
  for(const e of targets){
   if(e.hp<=0)continue;
