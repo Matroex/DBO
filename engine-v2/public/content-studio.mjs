@@ -810,20 +810,21 @@ function enemyDropRows(){
  return enemyWorking.drops;
 }
 function renderEnemy(){
- const fields=el('enemyFields'),stats=el('enemyStats'),d=enemyWorking,mode=el('enemyMode').value;
- fields.replaceChildren();stats.replaceChildren();
+ const fields=el('enemyFields'),stats=el('enemyStats'),special=el('enemySpecial'),d=enemyWorking,mode=el('enemyMode').value;
+ fields.replaceChildren();stats.replaceChildren();special.replaceChildren();
  el('enemyCustomLabel').hidden=mode!=='mob';el('enemyCustomDrop').checked=Array.isArray(d?.drops);
- el('enemyEditorHint').textContent=!d?'Wybierz definicję.':mode==='mob'?'Puste pola statystyk korzystają z formuł mapy i poziomu.':mode==='boss'?'Parametry specjalne bossa pozostają bez zmian.':'Edycja wspólnej tabeli łupów.';
+ el('enemyEditorHint').textContent=!d?'Wybierz definicję.':mode==='mob'?'Puste pola statystyk korzystają z formuł mapy i poziomu.':mode==='boss'?'Parametry specjalne są opcjonalne.':'Edycja wspólnej tabeli łupów.';
  if(d&&mode==='loot_table'){
   if(enemySelected?.startsWith('world_'))enemyField(fields,'Minimalny poziom gracza (opcjonalnie)',d.minimumPlayerLevel,v=>{if(v===undefined)delete d.minimumPlayerLevel;else d.minimumPlayerLevel=v;},{numeric:true,optional:true,min:1,step:1});
  }else if(d){
   enemyField(fields,'Nazwa',d.name,v=>d.name=v);
   enemyField(fields,'Poziom',d.level,v=>d.level=v,{numeric:true,min:1,max:2147483647,step:1});
-  const map=document.createElement('label');map.textContent='Mapa (powiązanie istniejącego przeciwnika)';const val=document.createElement('span');val.textContent=maps.find(m=>m.id===d.mapId)?.name??d.mapId;map.append(val);fields.append(map);
-  if(mode==='mob')enemyField(fields,'Wariant (1–3)',d.variant,v=>d.variant=v,{numeric:true,min:1,max:3,step:1});
+  const map=document.createElement('label');map.textContent='Mapa';const val=document.createElement('select');val.replaceChildren(...maps.map(m=>new Option(m.name,m.id)));val.value=d.mapId;val.dataset.fixed=enemySelected?'yes':'no';val.onchange=()=>{d.mapId=val.value;enemyChanged();};map.append(val);fields.append(map);
+  if(mode==='mob'){if(enemySelected){const label=document.createElement('span');label.textContent='Wariant: '+d.variant;fields.append(label);}else enemyField(fields,'Wariant (1–3)',d.variant,v=>d.variant=v,{numeric:true,min:1,max:3,step:1});}
   else{
    enemyField(fields,'Złoto',d.gold,v=>d.gold=v,{numeric:true,step:1});
    enemyField(fields,'EXP',d.exp,v=>d.exp=v,{numeric:true,step:1});
+   for(const [key,label,min,max,step] of [['firstHalfHpAttackMultiplier','Mnożnik ataku w pierwszej połowie HP',1,100,'any'],['healAmount','Regenerowane HP',0,2147483647,1],['healIntervalMs','Odstęp regeneracji (ms)',100,86400000,1]])enemyField(special,label,d.special?.[key],v=>{if(v===undefined){if(d.special)delete d.special[key];}else (d.special??={})[key]=v;},{numeric:true,optional:true,min,max,step});
   }
   const values=mode==='mob'?(d.combat??{}):d.stats;
   for(const [key,label] of Object.entries({strength:'Siła',speed:'Szybkość',endurance:'Wytrzymałość',intelligence:'Inteligencja',ki:'KI',attack:'Atak',defense:'Obrona',hp:'HP',stunResistancePct:'Odporność na ogłuszenie (%)',...(mode==='mob'?{gold:'Złoto'}:{})})){
@@ -857,12 +858,14 @@ function enemyControls(){
  el('enemyMode').disabled=busy||enemyDirty;
  el('enemyMapFilter').disabled=busy||el('enemyMode').value==='loot_table';
  for(const id of ['enemySearch','enemySelect'])el(id).disabled=busy;
- for(const host of ['enemyFields','enemyStats','enemyDrops'])for(const node of el(host).querySelectorAll('input,button,select'))node.disabled=locked;
+ el('enemyNew').disabled=busy||!editable()||el('enemyMode').value==='loot_table'||!maps.length;
+ for(const host of ['enemyFields','enemyStats','enemyDrops','enemySpecial'])for(const node of el(host).querySelectorAll('input,button,select'))node.disabled=locked||node.dataset.fixed==='yes';
  el('enemyCustomDrop').disabled=locked||el('enemyMode').value!=='mob';
  el('enemyDropItem').disabled=locked||!Array.isArray(enemyDropRows());
  el('enemyAddDrop').disabled=locked||!Array.isArray(enemyDropRows())||!el('enemyDropItem').value||(enemyDropRows()?.length??0)>=1000;
  el('enemySave').disabled=locked||!enemyDirty;el('enemyDiscard').disabled=busy||!enemyDirty;
 }
+el('enemyNew').onclick=()=>{if(enemyDirty&&!confirm('Odrzucić niezapisane zmiany?'))return;const mode=el('enemyMode').value,mapId=el('enemyMapFilter').value||maps[0]?.id;if(!mapId||!['mob','boss'].includes(mode))return;enemySelected=null;enemyWorking=mode==='mob'?{mode,mapId,name:'',level:1,variant:1}:{mode,mapId,name:'',level:1,stats:{strength:0,speed:0,endurance:0,intelligence:0,ki:0,attack:0,defense:0,hp:1},gold:0,exp:0,drops:[]};el('enemySelect').value='';renderEnemy();enemyChanged();};
 el('enemyMode').onchange=()=>{enemySelected=null;loadEnemyEditor();controls();};
 el('enemyMapFilter').onchange=enemyList;el('enemySearch').oninput=enemyList;
 el('enemySelect').onchange=()=>{
@@ -877,12 +880,14 @@ el('enemyCustomDrop').onchange=()=>{
 el('enemyAddDrop').onclick=()=>{const rows=enemyDropRows(),id=el('enemyDropItem').value;if(!Array.isArray(rows)||!id)return;rows.push({itemId:id,quantity:1,chancePct:1});renderEnemyDrops();enemyChanged();};
 el('enemyDiscard').onclick=()=>{enemyWorking=enemyOriginal()?structuredClone(enemyOriginal().data):null;enemyDirty=false;renderEnemy();controls();};
 el('enemySave').onclick=()=>void run(async()=>{
- const original=enemyOriginal(),d=enemyWorking;if(!original||!d||!editable())return;
+ const original=enemyOriginal(),d=enemyWorking;if(!d||!editable())return;
  const finite=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0;
- if(original.kind==='enemy'&&(!d.name.trim()||!Number.isInteger(d.level)||d.level<1||d.level>2147483647||Object.entries(d.combat??{}).some(([k,v])=>!finite(v)||(k==='hp'&&v<1))||Object.entries(d.stats??{}).some(([k,v])=>typeof v==='number'&&!finite(v))))throw Error('Sprawdź nazwę, poziom i statystyki.');
+ if((!original||original.kind==='enemy')&&(!d.name.trim()||!Number.isInteger(d.level)||d.level<1||d.level>2147483647||Object.entries(d.combat??{}).some(([k,v])=>!finite(v)||(k==='hp'&&v<1))||Object.entries(d.stats??{}).some(([k,v])=>typeof v==='number'&&!finite(v))))throw Error('Sprawdź nazwę, poziom i statystyki.');
  if((enemyDropRows()??[]).some(r=>!Number.isSafeInteger(r.quantity)||r.quantity<1||!finite(r.chancePct)||r.chancePct>100))throw Error('Sprawdź ilości i szanse dropu.');
- const result=await request(root+'/edit',{revisionId:revision.id,kind:original.kind,id:original.id,expectedData:original.data,data:d});
- original.data=result.definition.data;enemyWorking=structuredClone(original.data);enemyDirty=false;enemyList();renderEnemy();status('Zapisano definicję w szkicu.');
+ const id=original?.id??(d.mapId.toLowerCase()+(d.mode==='boss'?':boss':':mob:'+(d.variant-1)));
+ if(!original&&definitions.some(x=>x.kind==='enemy'&&x.id===id))throw Error('Ten wariant lub boss już istnieje.');
+ const result=await request(root+(original?'/edit':'/create'),{revisionId:revision.id,kind:original?.kind??'enemy',id,...(original?{expectedData:original.data}:{}),data:d});
+ if(original)original.data=result.definition.data;else definitions.push(result.definition);enemySelected=id;enemyWorking=structuredClone(result.definition.data);enemyDirty=false;enemyList();renderEnemy();status('Zapisano definicję w szkicu.');
 });
 
 controls();
