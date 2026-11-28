@@ -1,0 +1,38 @@
+const root='/api/v1/gm/world-editor';
+const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+const reply=(status,body)=>({status,body});
+async function body(req){
+ if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']??''))throw Error('invalid_request');
+ let size=0;const chunks=[];
+ for await(const chunk of req){size+=chunk.length;if(size>8*1024*1024)throw Error('invalid_request');chunks.push(chunk);}
+ const v=JSON.parse(Buffer.concat(chunks).toString('utf8'));
+ if(!v||typeof v!=='object'||Array.isArray(v))throw Error('invalid_request');
+ return v;
+}
+// Staging only. Roles come from authenticated server sessions, never request bodies.
+export function worldEditorHandler(auth,repository,{initialSnapshot}){
+ return async(req,path)=>{
+  const actions=new Map([[root,'current'],[root+'/history','history'],[root+'/save','save'],[root+'/restore','restore']]);
+  const action=actions.get(path);if(!action)return null;
+  const method=['save','restore'].includes(action)?'POST':'GET';
+  if(req.method!==method)return {...reply(405,{error:'method_not_allowed'}),headers:{Allow:method}};
+  const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
+  const account=token?await auth.authenticate(token):null;
+  if(!account)return reply(401,{error:'unauthorized'});
+  if(!Array.isArray(account.roles)||!account.roles.some(r=>r==='gm'||r==='admin'))return reply(403,{error:'forbidden'});
+  if(action==='current'){const row=await repository.current();return reply(200,{revisionId:row?.id??null,snapshot:row?.snapshot??await initialSnapshot()});}
+  if(action==='history')return reply(200,{revisions:await repository.history()});
+  let x;try{x=await body(req);}catch{return reply(400,{error:'invalid_request'});}
+  const key=action==='save'?'snapshot':'revisionId';
+  if(Object.keys(x).length!==2||!Object.hasOwn(x,'expectedRevisionId')||!Object.hasOwn(x,key)||!(x.expectedRevisionId===null||typeof x.expectedRevisionId==='string'&&uuid.test(x.expectedRevisionId))||(action==='restore'&&(typeof x.revisionId!=='string'||!uuid.test(x.revisionId))))return reply(400,{error:'invalid_request'});
+  try{
+   const row=await repository[action]({...x,actorAccountId:account.id});
+   return reply(200,{revisionId:row.id,snapshot:row.snapshot});
+  }catch(e){
+   if(e.message==='editor_revision_conflict')return reply(409,{error:e.message});
+   if(e.message==='editor_revision_missing')return reply(404,{error:e.message});
+   if(['invalid_editable_world','invalid_editable_map','invalid_map_portals','invalid_map_geometry','invalid_world_geometry','missing_portal_destination'].includes(e.message))return reply(400,{error:e.message});
+   throw e;
+  }
+ };
+}
