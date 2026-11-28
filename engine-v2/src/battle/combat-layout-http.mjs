@@ -1,3 +1,4 @@
+import {loadOwnedTechniques} from '../character/technique-catalog.mjs';
 import {readCombatLayout,saveCombatLayout,validateCombatLayout} from './combat-layout.mjs';
 const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/combat-layout\/(story|pvp)$/i;
 const reply=(status,body)=>({status,body});
@@ -23,12 +24,14 @@ export function combatLayoutHandler(auth,pool){
    const id=m[1],mode=m[2].toLowerCase();
    const owner=await c.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2 FOR UPDATE',[id,account.id]);
    if(!owner.rowCount){await c.query('ROLLBACK');return reply(404,{error:'character_missing'});}
+   const rev=(await c.query("SELECT id FROM content_revisions WHERE status='published'")).rows[0]?.id;
+   if(!rev)throw Error('content_revision_missing');
    if(req.method==='POST'){
-    const rev=(await c.query("SELECT id FROM content_revisions WHERE status='published'")).rows[0]?.id;
-    if(!rev)throw Error('content_revision_missing');
     moves=await saveCombatLayout(c,id,rev,mode,moves);
    }else moves=await readCombatLayout(c,id,mode);
-   await c.query('COMMIT');return reply(200,{mode,moves});
+   const techniques=await loadOwnedTechniques(c,id,rev);
+   const skills=(await c.query("SELECT skill_id,level FROM character_skills WHERE character_id=$1 AND skill_id IN ('ogluszenie','bron','uderzenie','krwawe') AND level BETWEEN 1 AND 10 ORDER BY skill_id",[id])).rows.map(r=>({id:r.skill_id,rank:r.level}));
+   await c.query('COMMIT');return reply(200,{mode,moves,techniques,skills});
   }catch(e){
    await c.query('ROLLBACK');
    if(['technique_locked','skill_locked'].includes(e.message))return reply(409,{error:e.message});
