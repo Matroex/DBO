@@ -1,0 +1,1 @@
+Added executable snapshot fixtures for starter and combined modifiers. Fixed character-level attack percentage and physicalAttackPower aliases omitted by prior adapter. Fixtures use mocked SQL, not a live database or differential execution of legacy browser code. Full parity remains unverified; additional cases and database integration are needed.
