@@ -1,3 +1,4 @@
+import {validateWorldStep} from '../battle/world-movement.mjs';
 import {grantItem,defaultBagCapacity} from '../inventory/repository.mjs';
 import {requiredExperience,validateExperienceRules} from '../../dist/domain/progression.js';
 import {grantExperience} from '../character/progression.mjs';
@@ -106,7 +107,7 @@ async function grant(c,p,reward){
  throw Error('quest_reward_unsupported');
 }
 export class QuestService{
- constructor(pool){this.pool=pool;}
+ constructor(pool,{loadMap=async()=>null}={}){this.pool=pool;this.loadMap=loadMap;}
  async list(accountId,characterId){
   return locked(this.pool,accountId,characterId,async c=>(await c.query('SELECT quest_id,revision_id,step_index,completed FROM character_quest_progress WHERE character_id=$1 ORDER BY started_at,quest_id',[characterId])).rows);
  }
@@ -126,12 +127,22 @@ export class QuestService{
    if(p.completed||p.step_index!==expectedStep)throw Error('quest_step_conflict');
    const q=await definition(c,p.revision_id,questId),s=q.steps[p.step_index];if(!s)throw Error('quest_missing');
    // Special side effects cannot be silently discarded.
-   if(s.teleport||s.scriptedDefeat||s.legacyPickup||s.climb)throw Error('quest_step_unsupported');
+   if(s.scriptedDefeat||s.legacyPickup||s.climb)throw Error('quest_step_unsupported');
    await checkIdle(c,characterId);await checkLocation(c,characterId,s.mapId);await checkRequirement(c,p,s,hero);
    for(const item of s.additionalItems??[])await consumeQuestItem(c,characterId,item.itemId,item.quantity);
    const rewards=s.rewards??[{type:s.rewardType??'none',item:s.rewardItem,amount:s.rewardAmount??0}];
    await c.query('INSERT INTO character_quest_step_claims(character_id,quest_id,step_index) VALUES($1,$2,$3)',[characterId,questId,expectedStep]);
    for(const r of rewards)await grant(c,p,r);
+   if(s.teleport){
+    const t=s.teleport,map=await this.loadMap(c,t.mapId);
+    if(!map||map.id!==t.mapId||t.mode!=='spawn'||map.geometry?.complete!==true)throw Error('quest_step_unsupported');
+    // Prefer the canonical spawn; legacy zero coordinates are placeholders, not arrivals.
+    const spawn=map.spawn;
+    if(!spawn||!Number.isFinite(spawn.x)||!Number.isFinite(spawn.y))throw Error('quest_step_unsupported');
+    let point;try{point=validateWorldStep(map.geometry,spawn,spawn,1);}catch{throw Error('quest_step_unsupported');}
+    const moved=await c.query('UPDATE character_world_location SET map_id=$2,position_x=$3,position_y=$4,position_at=clock_timestamp(),updated_at=clock_timestamp(),encounter_zone=NULL WHERE character_id=$1',[characterId,map.id,point.x,point.y]);
+    if(moved.rowCount!==1)throw Error('quest_wrong_map');
+   }
    const next=expectedStep+1;
    return (await c.query('UPDATE character_quest_progress SET step_index=$3,completed=$4,updated_at=now() WHERE character_id=$1 AND quest_id=$2 RETURNING *',[characterId,questId,next,next===q.steps.length])).rows[0];
   });
