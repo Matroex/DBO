@@ -1,0 +1,27 @@
+import {validateAttributeRules,effectiveAttribute,pvmAttackRange,defense,modifiedVitals} from '../../dist/domain/attributes.js';
+import {validateVitalRules} from '../../dist/domain/vitals.js';
+import {validateItemScalingRules,scaleItem} from '../../dist/domain/item-scaling.js';
+import {resolveSignBonuses} from '../../dist/domain/signs.js';
+import {sumEquipment,combatBonuses,planAttributeMultiplier} from '../../dist/domain/equipment-bonuses.js';
+export async function loadPlayerSnapshot(c,characterId,revisionId){
+ const character=(await c.query('SELECT id,level,race_id FROM characters WHERE id=$1',[characterId])).rows[0];
+ if(!character)throw Error('Character missing');
+ const stats=Object.fromEntries((await c.query('SELECT stat_id,value FROM character_stats WHERE character_id=$1',[characterId])).rows.map(x=>[x.stat_id,Number(x.value)]));
+ const rules=Object.fromEntries((await c.query("SELECT definition_id,data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id IN ('attributes','vitals','item_scaling','sign_bonuses')",[revisionId])).rows.map(x=>[x.definition_id,x.data]));
+ const a=validateAttributeRules(rules.attributes),v=validateVitalRules(rules.vitals),scaling=validateItemScalingRules(rules.item_scaling);
+ const worn=(await c.query("SELECT i.definition_id,i.quality_id,i.upgrade_level,i.attributes,d.data FROM inventory_items i LEFT JOIN content_definitions d ON d.revision_id=$2 AND d.kind='item' AND d.definition_id=i.definition_id WHERE i.character_id=$1 AND i.equipment_slot LIKE 'main:%' ORDER BY i.equipment_slot",[characterId,revisionId])).rows;
+ const items=worn.map(i=>{
+  const d=i.data;if(!d||!Array.isArray(d.qualityIds))throw Error('Missing equipped item definition');
+  const q=d.qualityIds.indexOf(i.quality_id);
+  const base=scaleItem(scaling,d.base??{},q,i.upgrade_level,true,true,i.attributes?.inheritance??{});
+  const sign=Object.hasOwn(rules.sign_bonuses??{},i.definition_id)?resolveSignBonuses(scaling,rules.sign_bonuses[i.definition_id],i.upgrade_level):{};
+  return {...base,...sign};
+ });
+ const gear=(...keys)=>sumEquipment(items,keys);
+ const attributes=Object.fromEntries(['strength','speed','endurance','intelligence','ki'].map(k=>[k,effectiveAttribute(stats[k]??0,planAttributeMultiplier(items,k),0,gear(k),0,0,0)]));
+ const attack=pvmAttackRange(a,attributes.strength,gear('attackPct'),0,stats.attack??0,0,0,0,items.map(i=>({flat:i.attack??i.physicalAttack??i.attackPower??0,min:i.attackMin,max:i.attackMax,range:i.attackRange,planPvm:i.planAttackPvm})));
+ const armor=defense(a,attributes.endurance,0,gear('defense'),0,gear('defensePct'),0);
+ const mods=(flat,pct)=>({gearFlat:flat,gmPlanFlat:0,skillFlat:0,questFlat:0,gearPct:pct,guildPct:0,guildFlat:0});
+ const vitals=modifiedVitals(v,attributes.endurance,attributes.intelligence,mods(gear('hp','maxHp','health'),gear('hpPct','maxHpPct')),mods(gear('ki','maxKi','mana'),gear('kiPct','maxKiPct')),'pvm');
+ return {character,attributes,attack,armor,...vitals,bonuses:combatBonuses([stats],items,{critDamage:0,techCritChance:0,techCritDamage:0}),equipment:items};
+}
