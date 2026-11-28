@@ -209,8 +209,6 @@ el('techniqueSave').onclick=()=>void run(async()=>{
  d.data=result.definition.data;loadTechniques();status('Zapisano technikę w szkicu.');
 });
 window.addEventListener('beforeunload',e=>{if(dirty||rawDirty||techniqueDirty||pickupDirty){e.preventDefault();e.returnValue='';}});
-controls();
-
 const pickupFields=['pickupMap','pickupItem','pickupX','pickupY','pickupAmount','pickupWhen','pickupQuest','pickupStage'];
 function loadPickups(){
  const rows=definitions.filter(d=>d.kind==='pickup');
@@ -226,6 +224,7 @@ function renderPickup(){
  pickupDirty=false;
 }
 function pickupControls(){
+ drawPickupPreview();
  const disabled=busy||!editable();
  el('pickupSelect').disabled=busy;
  el('pickupId').disabled=disabled||!!pickupId;
@@ -257,3 +256,29 @@ el('pickupSave').onclick=()=>void run(async()=>{
  if(old)old.data=result.definition.data;else definitions.push(result.definition);
  pickupId=id;loadPickups();review=null;el('auditPanel').hidden=true;status('Zapisano przedmiot na mapie w szkicu.');
 });
+
+function drawPickupPreview(){
+ const canvas=el('pickupPreview'),ctx=canvas.getContext('2d'),map=maps.find(m=>m.id===el('pickupMap').value.trim());
+ const w=map?.sizeX*32,h=map?.sizeY*32;
+ if(!(w>0&&h>0)){ctx.clearRect(0,0,canvas.width,canvas.height);return;}
+ canvas.height=Math.max(1,Math.round(canvas.width*h/w));
+ const sx=canvas.width/w,sy=canvas.height/h;
+ ctx.fillStyle='#203746';ctx.fillRect(0,0,canvas.width,canvas.height);
+ ctx.strokeStyle='#46606e';ctx.lineWidth=0.5;
+ for(let x=0;x<w;x+=32){ctx.beginPath();ctx.moveTo(x*sx,0);ctx.lineTo(x*sx,canvas.height);ctx.stroke();}
+ for(let y=0;y<h;y+=32){ctx.beginPath();ctx.moveTo(0,y*sy);ctx.lineTo(canvas.width,y*sy);ctx.stroke();}
+ for(const d of definitions.filter(d=>d.kind==='pickup'&&d.data.mapId===map.id&&d.id!==pickupId)){
+  ctx.fillStyle='#b9c8d2';ctx.beginPath();ctx.arc(d.data.x*sx,d.data.y*sy,4,0,Math.PI*2);ctx.fill();
+ }
+ const x=el('pickupX').valueAsNumber,y=el('pickupY').valueAsNumber;
+ if(Number.isFinite(x)&&Number.isFinite(y)){ctx.fillStyle='#ffc45c';ctx.beginPath();ctx.arc(x*sx,y*sy,6,0,Math.PI*2);ctx.fill();}
+}
+el('pickupPreview').onclick=e=>{
+ if(busy||!editable())return;
+ const map=maps.find(m=>m.id===el('pickupMap').value.trim()),r=e.currentTarget.getBoundingClientRect();
+ if(!map||!(map.sizeX>0&&map.sizeY>0&&r.width>0&&r.height>0))return;
+ el('pickupX').value=Math.round(Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*map.sizeX*32);
+ el('pickupY').value=Math.round(Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))*map.sizeY*32);
+ pickupChanged();
+};
+controls();
