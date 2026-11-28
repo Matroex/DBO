@@ -1,4 +1,4 @@
-const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/quests(?:\/(start|claim))?$/i;
+const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/quests(?:\/(start|claim|fight))?$/i;
 const reply=(status,body)=>({status,body});
 async function read(req){
  if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']??''))throw Error();
@@ -15,13 +15,14 @@ export function questHandler(auth,service){
   const account=token?await auth.authenticate(token):null;
   if(!account)return reply(401,{error:'unauthorized'});
   let x;
-  if(action){try{x=await read(req);if(!x||typeof x!=='object'||Array.isArray(x)||typeof x.questId!=='string'||!/^[a-z0-9][a-z0-9_.:-]{0,127}$/.test(x.questId)||Object.keys(x).length!==(action==='claim'?2:1)||(action==='claim'&&(!Number.isSafeInteger(x.expectedStep)||x.expectedStep<0||x.expectedStep>499)))throw Error();}catch{return reply(400,{error:'invalid_request'});}}
+  if(action){try{x=await read(req);if(!x||typeof x!=='object'||Array.isArray(x)||typeof x.questId!=='string'||!/^[a-z0-9][a-z0-9_.:-]{0,127}$/.test(x.questId)||Object.keys(x).length!==(action!=='start'?2:1)||(action!=='start'&&(!Number.isSafeInteger(x.expectedStep)||x.expectedStep<0||x.expectedStep>499)))throw Error();}catch{return reply(400,{error:'invalid_request'});}}
   try{
    if(!action)return reply(200,{quests:await service.list(account.id,m[1])});
-   return reply(200,{progress:await service[action](account.id,m[1],x.questId,x.expectedStep)});
+   const result=await service[action](account.id,m[1],x.questId,x.expectedStep);
+   return reply(200,action==='fight'?{battle:result}:{progress:result});
   }catch(e){
    if(['character_missing','quest_missing','quest_not_started'].includes(e.message))return reply(404,{error:e.message});
-   if(['quest_wrong_map','quest_busy','quest_requirement_unmet','quest_step_conflict'].includes(e.message))return reply(409,{error:e.message});
+   if(['quest_wrong_map','quest_busy','quest_requirement_unmet','quest_step_conflict','technique_locked','skill_locked'].includes(e.message))return reply(409,{error:e.message});
    if(['quest_requirement_unsupported','quest_reward_unsupported','quest_step_unsupported'].includes(e.message))return reply(503,{error:e.message});
    throw e;
   }
