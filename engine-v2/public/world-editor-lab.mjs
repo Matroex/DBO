@@ -2,8 +2,11 @@ import {terrainPalette,newTerrainMap} from './world-editor-terrain.mjs';
 import {createMapCanvas} from '/world-editor-canvas.mjs';
 const el=id=>document.getElementById(id),root='/api/v1/gm/world-editor';
 el('tile').replaceChildren(...terrainPalette.map(t=>new Option(t.name+(t.blocked?' • kolizja':''),String(t.id))));
-let token=null,project=null,revisionId=null,publicationId=null,publishedRevision=null,selected=null,dirty=false,fieldDirty=false,busy=false;
-const visual=createMapCanvas(el('mapCanvas'),el('canvasInfo'),{getTool:()=>({mode:el('tool').value,tile:Number(el('tile').value),kind:el('kind').value,label:el('markerLabel').value,to:el('targetMap').value,portalId:crypto.randomUUID()}),canRemove:(map,marker)=>{
+const assets=globalThis.DBIEditorTerrain.props;
+ const groups=new Map();for(const [index,a] of assets.entries()){const group=a.group||'Inne';if(!groups.has(group)){const opt=document.createElement('optgroup');opt.label=group;groups.set(group,opt);}groups.get(group).append(new Option(a.name,String(index)));}
+ el('asset').replaceChildren(new Option('Bez grafiki',''),...groups.values());
+ let token=null,project=null,revisionId=null,publicationId=null,publishedRevision=null,selected=null,dirty=false,fieldDirty=false,busy=false;
+const visual=createMapCanvas(el('mapCanvas'),el('canvasInfo'),{getTool:()=>({mode:el('tool').value,asset:el('asset').value===''?null:assets[Number(el('asset').value)],tile:Number(el('tile').value),kind:el('kind').value,label:el('markerLabel').value,to:el('targetMap').value,portalId:crypto.randomUUID()}),canRemove:(map,marker)=>{
  if(marker.kind==='portals'){
   const p=map.portals[marker.index],id=p.portalId||('xy:'+p.x+':'+p.y);
   if(project.maps.some(m=>m.portals?.some(t=>t.to===map.id&&t.targetPortalId===id))){status('Portal jest powiązany z innym portalem. Najpierw usuń powiązanie.');return false;}
@@ -22,7 +25,7 @@ function controls(){
  visual.setDisabled(busy||fieldDirty||!project);
  el('workspace').hidden=!project;el('logout').hidden=!token;
  for(const input of el('login').elements)input.disabled=busy||!!token;
- for(const id of ['search','maps','history','definition','logout','tool','kind','markerLabel','targetMap','tile','newId','newName','newWidth','newHeight','newMap'])el(id).disabled=busy;
+ for(const id of ['search','maps','history','definition','logout','tool','kind','markerLabel','targetMap','tile','asset','newId','newName','newWidth','newHeight','newMap'])el(id).disabled=busy;
  el('apply').disabled=busy||!selected||!fieldDirty;el('revert').disabled=busy||!fieldDirty;
  el('save').disabled=busy||!dirty||fieldDirty;
  el('reload').disabled=busy;
