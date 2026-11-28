@@ -11,7 +11,13 @@ export function validateItemScalingRules(input:unknown):ItemScalingRules{
 const flat=new Set(['attack','attackMin','attackMax','defense','hp','maxHp','health','ki','maxKi','mana','damage','bonusDamage','physicalAttack','physicalAttackPower','attackPower','techniqueAttack','techniqueAttackMin','techniqueAttackMax','techniquePower','kiPoints','maxMp']);
 const percent=new Set(['attackSpeedPct','moveSpeedPct','critChance','criticalChance','critDamage','criticalDamage','techniqueCritChance','techCritChance','techniqueCritDamage','techCritDamage','armorPenetration','enemyArmorReduction','bleedChance','stunChance','dodgeChance','criticalDamageReduction','stunResistance','faintResistance','expBonusPct','experienceBonusPct','doubleMobDropChance','doubleBossRewardsChance','goldBonusPct','battleGoldBonusPct','monsterDamageReductionPct']);
 export function enhancedFlat(r:ItemScalingRules,value:number,level:number){
- let result=value;for(let i=0;i<level&&result<Number.MAX_SAFE_INTEGER;i++)result=Math.min(Number.MAX_SAFE_INTEGER,Math.ceil(result*r.flatGrowth));return result;
+ let result=value;
+ for(let i=0;i<level&&result<Number.MAX_SAFE_INTEGER;i++){
+  const next=Math.min(Number.MAX_SAFE_INTEGER,Math.ceil(result*r.flatGrowth));
+  if(next===result)break;
+  result=next;
+ }
+ return result;
 }
 export function enhancedPercent(r:ItemScalingRules,base:number,level:number){
  if(base<=0||base>=r.percentTarget)return base;

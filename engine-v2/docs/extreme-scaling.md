@@ -1,0 +1,1 @@
+Fixed nonterminating-in-practice enhancement loop when editable growth is 1 and the stored level is very high. Fixed-point detection preserves the exact recurrence. Added extreme level, percentage cap and finite combined-stat tests. JS safe-integer saturation and floating-point precision limits remain; arbitrary-precision economy/combat parity is not established.
