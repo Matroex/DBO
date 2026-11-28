@@ -31,6 +31,10 @@ test('world battle settles server-derived rewards and claims once',async()=>{
  const stopped=await service.settle(owner,id,battle.id);
  assert.deepEqual(stopped.state,row.state);
  assert.equal(String(stopped.version),String(row.version));
+ // Deterministic fixture: guarantee outstanding loot even if random drop rolls yielded none.
+ await pool.query("UPDATE active_world_battles SET state=jsonb_set(state,'{pendingLoot}', '[{\"definitionId\":\"fixture\",\"qualityId\":\"fixture\",\"quantity\":1}]'::jsonb) WHERE id=$1",[battle.id]);
+ await assert.rejects(service.start(owner,id,'forest:mob:0'),/world_loot_pending/);
+ await pool.query('UPDATE active_world_battles SET state=$2::jsonb WHERE id=$1',[battle.id,JSON.stringify(row.state)]);
  const claims=await Promise.all([service.claim(owner,id,battle.id),service.claim(owner,id,battle.id)]);
  assert.equal(claims.filter(x=>x.replayed).length,1);
  assert.deepEqual(claims[0].items,claims[1].items);
