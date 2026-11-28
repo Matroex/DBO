@@ -173,6 +173,7 @@ function renderTechnique(){
  techniqueDirty=false;
 }
 function techniqueControls(){
+ for(const id of ['newTechniqueId','newTechniqueName','newTechniqueCost','newTechniqueDamage','createTechnique'])el(id).disabled=busy||!editable()||techniqueDirty;
  const disabled=busy||!editable()||!techniqueId;
  el('techniqueSelect').disabled=busy||!techniqueId;
  for(const id of ['techniqueName','techniqueCost','techniqueDamage'])el(id).disabled=disabled;
@@ -185,6 +186,13 @@ el('techniqueSelect').onchange=()=>{
 };
 for(const id of ['techniqueName','techniqueCost','techniqueDamage'])el(id).oninput=()=>{techniqueDirty=true;review=null;el('auditPanel').hidden=true;controls();};
 el('techniqueDiscard').onclick=()=>{renderTechnique();controls();};
+el('createTechnique').onclick=()=>void run(async()=>{
+ const id=el('newTechniqueId').value.trim(),name=el('newTechniqueName').value.trim(),cost=el('newTechniqueCost').valueAsNumber,baseDamage=el('newTechniqueDamage').valueAsNumber;
+ if(!/^[a-z0-9][a-z0-9_.:-]{0,127}$/.test(id)||!name||!Number.isSafeInteger(cost)||cost<0||!Number.isFinite(baseDamage)||baseDamage<0)throw Error('Nieprawidłowa definicja techniki.');
+ const result=await request(root+'/create',{revisionId:revision.id,kind:'technique',id,data:{id,name,cost,baseDamage}});
+ definitions.push(result.definition);techniqueId=id;loadTechniques();review=null;el('auditPanel').hidden=true;
+ el('newTechniqueId').value='';el('newTechniqueName').value='';status('Dodano technikę do szkicu.');
+});
 el('techniqueSave').onclick=()=>void run(async()=>{
  const d=definitions.find(d=>d.kind==='technique'&&d.id===techniqueId);
  const name=el('techniqueName').value.trim(),cost=el('techniqueCost').valueAsNumber,baseDamage=el('techniqueDamage').valueAsNumber;
