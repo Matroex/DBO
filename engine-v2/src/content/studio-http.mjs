@@ -1,3 +1,4 @@
+import {planBonusCatalog} from '../battle/stored-plans.mjs';
 import {auditStudioContent} from './studio-audit.mjs';
 const root='/api/v1/gm/content-studio';
 const uuid=v=>typeof v==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(v);
@@ -25,7 +26,7 @@ export function contentStudioHandler(auth,repository,{loadMaps=async()=>[],publi
   if(!Array.isArray(account.roles)||!account.roles.some(r=>r==='gm'||r==='admin'))return reply(403,{error:'forbidden'});
   try{
    if(publication&&suffix==='/history')return reply(200,{revisions:await publication.history()});
-   if(suffix==='/catalog')return reply(200,{maps:await loadMaps()});
+   if(suffix==='/catalog')return reply(200,{maps:await loadMaps(),planBonuses:planBonusCatalog()});
    if(suffix===''){const revision=await repository.published();return reply(200,{revision,definitions:await repository.definitions(revision.id)});}
    if(audit){if(!uuid(audit[1]))return reply(400,{error:'invalid_request'});await repository.revision(audit[1]);return reply(200,publication?await publication.review(audit[1],loadMaps):auditStudioContent(await repository.definitions(audit[1]),await loadMaps()));}
    if(match){if(!uuid(match[1]))return reply(400,{error:'invalid_request'});const revision=await repository.revision(match[1]);return reply(200,{revision,definitions:await repository.definitions(revision.id)});}
