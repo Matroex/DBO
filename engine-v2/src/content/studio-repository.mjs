@@ -25,6 +25,20 @@ export class ContentStudioRepository{
    await c.query('COMMIT');return draft;
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  }
+ async create({revisionId,kind,id,data}){
+  if(kind!=='quest')throw Error('unsupported_content_kind');
+  if(typeof id!=='string'||!/^[a-z0-9][a-z0-9_.:-]{0,127}$/.test(id)||data?.id!==id)throw Error('invalid_content_identity');
+  const value=validateStudioDefinition(kind,data);
+  const c=await this.pool.connect();
+  try{
+   await c.query('BEGIN');
+   const {rows:[draft]}=await c.query('SELECT status FROM content_revisions WHERE id=$1 FOR UPDATE',[revisionId]);
+   if(draft?.status!=='draft')throw Error('content_not_draft');
+   const {rows:[row]}=await c.query('INSERT INTO content_definitions(revision_id,kind,definition_id,data) VALUES($1,$2,$3,$4::jsonb) ON CONFLICT DO NOTHING RETURNING kind,definition_id AS id,data',[revisionId,kind,id,JSON.stringify(value)]);
+   if(!row)throw Error('content_definition_conflict');
+   await c.query('COMMIT');return row;
+  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+ }
  async edit({revisionId,kind,id,expectedData,data}){
   if(!editableStudioKinds.includes(kind))throw Error('unsupported_content_kind');
   if(typeof id!=='string'||!/^[a-z0-9][a-z0-9_.:-]{0,127}$/.test(id))throw Error('invalid_content_identity');
