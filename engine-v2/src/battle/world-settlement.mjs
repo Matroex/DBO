@@ -29,8 +29,10 @@ export async function settleWorldBattle(pool,{characterId,battleId},buildContext
   let xp=0n,gold=0n;
   const loot=Array.isArray(state.pendingLoot)?state.pendingLoot:[];
   for(const kill of kills){
-   const plan=await calculateKill(c,row,kill);
+   const current=(await c.query('SELECT level,experience FROM characters WHERE id=$1',[characterId])).rows[0];
+   const plan=await calculateKill(c,row,{...kill,playerLevel:current.level,playerExperience:current.experience});
    if(typeof plan.xp!=='bigint'||plan.xp<0n||typeof plan.gold!=='bigint'||plan.gold<0n||!Array.isArray(plan.items))throw Error('Invalid world reward plan');
+   if(plan.xp>0n)await grantExperience(c,characterId,row.revision_id,plan.xp);
    xp+=plan.xp;gold+=plan.gold;
    for(const item of plan.items){
     if(typeof item.definitionId!=='string'||typeof item.qualityId!=='string'||!Number.isSafeInteger(item.quantity)||item.quantity<1)throw Error('Invalid world loot');
@@ -39,7 +41,6 @@ export async function settleWorldBattle(pool,{characterId,battleId},buildContext
     else loot.push({definitionId:item.definitionId,qualityId:item.qualityId,quantity:item.quantity});
    }
   }
-  if(xp>0n)await grantExperience(c,characterId,row.revision_id,xp);
   if(gold>0n)await changeWallet(c,{characterId,currencyId:'gold',delta:gold,operationId:randomUUID(),reason:'world_battle_reward'});
   state.pendingLoot=loot;state.earnedXp=(BigInt(state.earnedXp??'0')+xp).toString();state.earnedGold=(BigInt(state.earnedGold??'0')+gold).toString();
   return state;

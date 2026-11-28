@@ -1,0 +1,3 @@
+# World experience ordering
+
+Kill rewards are calculated in chronological event order. Each reward callback receives the current persisted playerLevel and playerExperience, and its XP is applied before calculating the next kill. All updates remain in the same settlement transaction. This corrects the previous aggregate-XP behavior for level-dependent reward formulas. The trusted reward adapter must use these fields. Combat stats and regeneration are still snapshotted for the simulation batch; refreshing them on level-up within a batch requires an additional event-boundary integration. Dedicated integration tests remain pending. No public gameplay changes.
