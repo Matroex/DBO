@@ -2,11 +2,11 @@
 function validateState(s){
  if(!s||typeof s!=='object'||!['running','finished'].includes(s.status)||!Number.isFinite(s.started)||!Number.isFinite(s.processedThrough)||s.processedThrough<s.started||!Array.isArray(s.enemies)||!s.hero)throw Error('Invalid world battle state');
 }
-export async function startWorldBattle(pool,{characterId,revisionId,encounterId,state}){
+export async function startWorldBattle(pool,{characterId,revisionId,encounterId,state,accountId}){
  validateState(state);if(state.status!=='running')throw Error('Battle must start running');
  const c=await pool.connect();
  try{await c.query('BEGIN');
- const lock=await c.query('SELECT id FROM characters WHERE id=$1 FOR UPDATE',[characterId]);if(!lock.rowCount)throw Error('Character missing');
+ const lock=await c.query('SELECT id FROM characters WHERE id=$1 AND ($2::uuid IS NULL OR account_id=$2) FOR UPDATE',[characterId,accountId??null]);if(!lock.rowCount)throw Error('Character missing');
  if(state.mode==='boss'){
  const defs=await c.query("SELECT definition_id,data FROM content_definitions WHERE revision_id=$1 AND ((kind='enemy' AND definition_id=$2) OR (kind='combat_rules' AND definition_id='boss_daily'))",[revisionId,encounterId]);
  const data=Object.fromEntries(defs.rows.map(x=>[x.definition_id,x.data]));const rules=data.boss_daily;
@@ -18,10 +18,10 @@ export async function startWorldBattle(pool,{characterId,revisionId,encounterId,
  await c.query('COMMIT');return q.rows[0];
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
-export async function updateWorldBattle(pool,{characterId,battleId},advance){
+export async function updateWorldBattle(pool,{characterId,battleId,accountId},advance){
  const c=await pool.connect();
  try{await c.query('BEGIN');
- const lock=await c.query('SELECT id FROM characters WHERE id=$1 FOR UPDATE',[characterId]);if(!lock.rowCount)throw Error('Character missing');
+ const lock=await c.query('SELECT id FROM characters WHERE id=$1 AND ($2::uuid IS NULL OR account_id=$2) FOR UPDATE',[characterId,accountId??null]);if(!lock.rowCount)throw Error('Character missing');
  const q=await c.query('SELECT * FROM active_world_battles WHERE id=$1 AND character_id=$2 FOR UPDATE',[battleId,characterId]);const row=q.rows[0];if(!row)throw Error('Battle missing');
  if(row.status==='finished'){await c.query('COMMIT');return row;}
  // The callback may debit inventory and grant rewards using this same transaction.

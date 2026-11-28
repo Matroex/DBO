@@ -1,11 +1,11 @@
 import {changeWallet} from '../economy/wallet.mjs';
 import {grantItem,defaultBagCapacity} from '../inventory/repository.mjs';
 // Internal only. Ownership must be verified by the service before calling.
-export async function claimWorldLoot(pool,{characterId,battleId,sell=[]}){
+export async function claimWorldLoot(pool,{characterId,battleId,sell=[],accountId}){
  const c=await pool.connect();
  try{
   await c.query('BEGIN');
-  const lock=await c.query('SELECT id FROM characters WHERE id=$1 FOR UPDATE',[characterId]);
+  const lock=await c.query('SELECT id FROM characters WHERE id=$1 AND ($2::uuid IS NULL OR account_id=$2) FOR UPDATE',[characterId,accountId??null]);
   if(!lock.rowCount)throw Error('Character missing');
   const q=await c.query('SELECT * FROM active_world_battles WHERE id=$1 AND character_id=$2 FOR UPDATE',[battleId,characterId]);
   const row=q.rows[0];if(!row)throw Error('Battle missing');

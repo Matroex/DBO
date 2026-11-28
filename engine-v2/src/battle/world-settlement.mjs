@@ -6,8 +6,8 @@ import {grantExperience} from '../character/progression.mjs';
 import {changeWallet} from '../economy/wallet.mjs';
 const beanIds={red:'zen-bean-red',blue:'zen-bean-blue',green:'zen-bean-green'};
 // Internal only. Context and reward plans must be derived from trusted server data.
-export async function settleWorldBattle(pool,{characterId,battleId},buildContext,calculateKill){
- return updateWorldBattle(pool,{characterId,battleId},async(c,state,row)=>{
+export async function settleWorldBattle(pool,{characterId,battleId,accountId},buildContext,calculateKill){
+ return updateWorldBattle(pool,{characterId,battleId,accountId},async(c,state,row)=>{
   let context=await buildContext(c,state,row);
   const inventory=(await c.query('SELECT id,definition_id,quantity FROM inventory_items WHERE character_id=$1 AND bag_slot IS NOT NULL AND definition_id=ANY($2::text[]) ORDER BY bag_slot FOR UPDATE',[characterId,Object.values(beanIds)])).rows;
   const used=new Map();let kills=[];
