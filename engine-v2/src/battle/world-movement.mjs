@@ -25,12 +25,18 @@ function terraceBlocked(a,b,t){
  }
  return false;
 }
+function circleBlocked(a,b,c){
+ if(!c||![c.x,c.y,c.r].every(Number.isFinite)||c.r<=0)throw Error('invalid_world_geometry');
+ const dx=b.x-a.x,dy=b.y-a.y,length=dx*dx+dy*dy;
+ const t=length?Math.max(0,Math.min(1,((c.x-a.x)*dx+(c.y-a.y)*dy)/length)):0;
+ return Math.hypot(a.x+t*dx-c.x,a.y+t*dy-c.y)<c.r;
+}
 export function validateWorldStep(map,from,to,maxDistance){
  if(!map||!Number.isFinite(map.width)||!Number.isFinite(map.height)||map.width<=0||map.height<=0||!Array.isArray(map.blocked)||!Number.isFinite(maxDistance)||maxDistance<=0)throw Error('invalid_world_geometry');
  const blocked=map.blocked.map(rectangle);
  const inside=p=>finitePoint(p)&&p.x>=0&&p.y>=0&&p.x<map.width&&p.y<map.height;
  if(!inside(from)||!inside(to))throw Error('invalid_world_position');
  if(Math.hypot(to.x-from.x,to.y-from.y)>maxDistance)throw Error('world_step_too_far');
- if(blocked.some(r=>intersects(from,to,r))||(map.terrace&&terraceBlocked(from,to,map.terrace)))throw Error('world_path_blocked');
+ if((map.circles??[]).some(c=>circleBlocked(from,to,c))||blocked.some(r=>intersects(from,to,r))||(map.terrace&&terraceBlocked(from,to,map.terrace)))throw Error('world_path_blocked');
  return {x:to.x,y:to.y};
 }
