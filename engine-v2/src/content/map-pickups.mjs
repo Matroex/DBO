@@ -29,3 +29,18 @@ export async function collectMapPickup(c,{characterId,revisionId,pickupId}){
  await grantItem(c,{characterId,revisionId,definitionId:p.itemId,qualityId,quantity:p.amount,capacity:defaultBagCapacity});
  return {pickupId,itemId:p.itemId,amount:p.amount};
 }
+
+export async function listMapPickups(c,{characterId,revisionId}){
+ const {rows}=await c.query(`SELECT d.definition_id,d.data,q.step_index,q.completed,i.data AS item
+ FROM character_world_location l
+ JOIN content_definitions d ON d.revision_id=$2 AND d.kind='pickup' AND d.data->>'mapId'=l.map_id
+ JOIN content_definitions i ON i.revision_id=d.revision_id AND i.kind='item' AND i.definition_id=d.data->>'itemId'
+ LEFT JOIN character_quest_progress q ON q.character_id=l.character_id AND q.quest_id=d.data->>'questId'
+ LEFT JOIN character_map_pickup_claims a ON a.character_id=l.character_id AND a.pickup_id=d.definition_id
+ WHERE l.character_id=$1 AND a.pickup_id IS NULL ORDER BY d.definition_id`,[characterId,revisionId]);
+ return rows.flatMap(r=>{
+  const p=validatePickup(r.data,r.definition_id);
+  if(!pickupEligible(p,r.step_index==null?null:r))return [];
+  return [{id:p.id,mapId:p.mapId,itemId:p.itemId,name:r.item.name??p.itemId,x:p.x,y:p.y,amount:p.amount}];
+ });
+}
