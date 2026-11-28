@@ -4,7 +4,7 @@ import {techniqueAttack,intelligenceReduction,type TechniqueRules} from './techn
 import {startBleed,type BleedingEnemy} from './world-effects.js';
 const round=(n:number)=>Math.round(n*100000)/100000;
 const roll=(pct:number,random:()=>number)=>{if(!Number.isFinite(pct))throw Error('Invalid chance');if(pct<=0)return false;const n=random();if(!Number.isFinite(n)||n<0||n>=1)throw Error('Invalid random sample');return n*100<Math.min(100,pct);};
-export interface WorldAttackHero {ki:number;nextWaveAt:number;waveEnabled:boolean;attack:number;techniquePvm:number;techniqueKi:number;techniqueValuePct:number;techniqueDamagePct:number;stunPct:number;bleedPct:number;bossDamagePct:number}
+export interface WorldAttackHero {ki:number;nextWaveAt:number;waveEnabled:boolean;attack:number;attackMax?:number;techniquePvm:number;techniqueKi:number;techniqueValuePct:number;techniqueDamagePct:number;stunPct:number;bleedPct:number;bossDamagePct:number}
 export interface WorldAttackEnemy extends BleedingEnemy {intelligence:number;stunResistancePct:number;stunnedUntil:number;max:number;halfStrikeTriggered?:boolean;halfStrikePending?:boolean}
 export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero,targets:WorldAttackEnemy[],at:number,hitInput:(e:WorldAttackEnemy,technique:boolean)=>HitInput,random:()=>number,opts:{boss:boolean;storySoldier:boolean;guardian:boolean}){
  const wave=h.waveEnabled&&at>=h.nextWaveAt&&h.ki>=100;
@@ -13,7 +13,8 @@ export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero
  const results=[];
  for(const e of targets){
   if(e.hp<=0)continue;
-  const hit=resolveHit(r,{...hitInput(e,wave),attack:power,technique:wave,intelligenceReduction:wave?intelligenceReduction(t,e.intelligence,h.techniqueKi):0},random);
+  const input=hitInput(e,wave);
+  const hit=resolveHit(r,{...input,attack:wave?power:h.attackMax===undefined?power:input.attack,technique:wave,intelligenceReduction:wave?intelligenceReduction(t,e.intelligence,h.techniqueKi):0},random);
   const actual=Math.min(e.hp,hit.damage*(opts.boss?1+Math.max(0,h.bossDamagePct)/100:1));
   e.hp=round(Math.max(0,e.hp-actual));
   if(opts.guardian&&e.hp>0&&e.hp<=e.max/2&&!e.halfStrikeTriggered){e.halfStrikeTriggered=true;e.halfStrikePending=true;}

@@ -1,0 +1,1 @@
+Builds hit inputs from server snapshots and enemy definitions; normal attacks sample the range continuously (legacy rounding and shared/per-target sampling still need verification). Existing world attack callers without attackMax retain old behavior. Race modifiers and service wiring remain pending. Tests added, not yet verified.
