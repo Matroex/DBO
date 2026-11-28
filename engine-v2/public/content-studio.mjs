@@ -36,9 +36,16 @@ function renderSpecial(){
  const promote=()=>{if(!Array.isArray(s.rewards)){s.rewards=rows;delete s.rewardType;delete s.rewardItem;delete s.rewardAmount;}};
  rows.forEach((reward,i)=>{
   const line=document.createElement('div');line.className='fields';
-  field(line,'Typ',reward.type,v=>{promote();reward.type=v;changed();renderSpecial();},{choices:rewardTypes});
-  field(line,'Przedmiot / technika',reward.item,v=>{promote();reward.item=v;changed();},{list:reward.type==='item'?'itemOptions':null});
-  field(line,'Ilość / wartość',reward.amount,v=>{promote();reward.amount=v;changed();},{numeric:true});
+  field(line,'Typ',reward.type,v=>{promote();reward.type=v;if(v==='technique-unlock'){reward.amount=1;delete reward.enhancement;reward.item=definitions.find(d=>d.kind==='technique')?.id??'';}changed();renderSpecial();},{choices:rewardTypes});
+  if(reward.type==='technique-unlock'){
+   const wrap=document.createElement('label');wrap.textContent='Technika do odblokowania';
+   const select=document.createElement('select');select.append(new Option('Wybierz technikę',''));
+   for(const d of definitions.filter(d=>d.kind==='technique'))select.append(new Option(d.data.name??d.id,d.id));
+   select.value=reward.item??'';select.disabled=!mutable();select.onchange=()=>{if(mutable()){promote();reward.item=select.value;reward.amount=1;changed();}};wrap.append(select);line.append(wrap);
+  }else{
+   if(reward.type==='item')field(line,'Przedmiot',reward.item,v=>{promote();reward.item=v;changed();},{list:'itemOptions'});
+   field(line,'Ilość / wartość',reward.amount,v=>{promote();reward.amount=v;changed();},{numeric:true});
+  }
   if(reward.type==='item')field(line,'Ulepszenie',reward.enhancement??0,v=>{promote();reward.enhancement=v;changed();},{numeric:true});
   const remove=document.createElement('button');remove.textContent='Usuń nagrodę';remove.onclick=()=>{if(mutable()){promote();s.rewards.splice(i,1);changed();renderSpecial();}};line.append(remove);r.append(line);
  });
