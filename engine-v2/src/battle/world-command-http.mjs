@@ -41,6 +41,7 @@ export function worldCommandHandler(auth,service){
  if(['not_found','Character missing','Battle missing'].includes(e.message))return reply(404,{error:'not_found'});
  if(e.message==='encounter_access_denied')return reply(403,{error:'encounter_access_denied'});
  if(['Invalid encounter group','Unknown world enemy','invalid_encounter','Invalid sale selection'].includes(e.message))return reply(400,{error:'invalid_request'});
+ if(e.message==='world_loot_pending')return reply(409,{error:'world_loot_pending'});
  if(e.code==='23505'||['Daily boss victory limit','Character has no HP','Battle still running','Inventory full','Item cannot be sold'].includes(e.message))return reply(409,{error:'battle_conflict'});
  throw e;
  }
