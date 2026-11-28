@@ -1,3 +1,5 @@
+import {grantItem,defaultBagCapacity} from '../inventory/repository.mjs';
+import {requiredExperience,validateExperienceRules} from '../../dist/domain/progression.js';
 import {grantExperience} from '../character/progression.mjs';
 import {changeWallet} from '../economy/wallet.mjs';
 import {randomUUID} from 'node:crypto';
@@ -26,7 +28,7 @@ async function checkLocation(c,characterId,mapId){
  if(r?.map_id!==mapId)throw Error('quest_wrong_map');
 }
 async function checkIdle(c,characterId){
- const battle=await c.query("SELECT 1 FROM active_world_battles WHERE character_id=$1 AND status='running'",[characterId]);
+ const battle=await c.query("SELECT 1 FROM active_world_battles WHERE character_id=$1 AND status='running' UNION ALL SELECT 1 FROM training_jobs WHERE character_id=$1 AND status='active'",[characterId]);
  if(battle.rowCount)throw Error('quest_busy');
 }
 async function prerequisite(c,characterId,q){
@@ -39,7 +41,22 @@ async function counter(c,p,index=p.step_index){
  const {rows:[r]}=await c.query('SELECT counter FROM character_quest_step_counters WHERE character_id=$1 AND quest_id=$2 AND step_index=$3',[p.character_id,p.quest_id,index]);
  return BigInt(r?.counter??0);
 }
+async function consumeQuestItem(c,characterId,itemId,count,{upgrade=null}={}){
+ if(typeof itemId!=='string'||!Number.isSafeInteger(count)||count<1)throw Error('quest_requirement_unsupported');
+ const {rows}=await c.query('SELECT id,quantity,upgrade_level FROM inventory_items WHERE character_id=$1 AND definition_id=$2 AND bag_slot IS NOT NULL ORDER BY bag_slot FOR UPDATE',[characterId,itemId]);
+ const eligible=rows.filter(r=>upgrade===null||r.upgrade_level===upgrade);
+ if(eligible.reduce((n,r)=>n+BigInt(r.quantity),0n)<BigInt(count))throw Error('quest_requirement_unmet');
+ let remaining=count;
+ for(const r of eligible){
+  if(!remaining)break;
+  const used=Math.min(remaining,Number(r.quantity));remaining-=used;
+  if(used===Number(r.quantity))await c.query('DELETE FROM inventory_items WHERE id=$1 AND character_id=$2',[r.id,characterId]);
+  else await c.query('UPDATE inventory_items SET quantity=quantity-$3 WHERE id=$1 AND character_id=$2',[r.id,characterId,used]);
+ }
+}
 async function checkRequirement(c,p,s,hero){
+ if(s.requirement==='item'){await consumeQuestItem(c,p.character_id,s.target,s.count);return;}
+ if(s.requirement==='white-belt'){await consumeQuestItem(c,p.character_id,'starter-white-belt',1,{upgrade:0});return;}
  if(s.requirement==='none')return;
  if(s.requirement==='level'&&hero.level>=s.count)return;
  if(['kill','boss','story'].includes(s.requirement)&&await counter(c,p)>=BigInt(s.count))return;
@@ -55,8 +72,27 @@ async function checkRequirement(c,p,s,hero){
 }
 async function grant(c,p,reward){
  const {type,amount}=reward;
+ if(type==='missing-exp-pct'){
+  if(!Number.isFinite(amount)||amount<0||amount>100)throw Error('quest_reward_unsupported');
+  const {rows:[hero]}=await c.query('SELECT level,experience FROM characters WHERE id=$1',[p.character_id]);
+  const {rows:[def]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id='experience'",[p.revision_id]);
+  const rules=validateExperienceRules(def?.data);
+  const missing=requiredExperience(rules,hero.level)-BigInt(hero.experience);
+  if(missing>0n)await grantExperience(c,p.character_id,p.revision_id,missing*BigInt(Math.round(amount*10000))/1000000n);
+  return;
+ }
  if(!Number.isSafeInteger(amount)||amount<0)throw Error('quest_reward_unsupported');
  if(type==='none')return;
+ if(type==='item'){
+  const {rows:[def]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=$2",[p.revision_id,reward.item]);
+  const qualityId=def?.data?.qualityIds?.[0];
+  if(!qualityId||amount<1)throw Error('quest_reward_unsupported');
+  const enhancement=reward.enhancement??0;
+  if(!Number.isSafeInteger(enhancement)||enhancement<0||enhancement>10||(enhancement&&def.data.stackable))throw Error('quest_reward_unsupported');
+  const items=await grantItem(c,{characterId:p.character_id,revisionId:p.revision_id,definitionId:reward.item,qualityId,quantity:amount,capacity:defaultBagCapacity});
+  for(const item of items)if(enhancement)await c.query('UPDATE inventory_items SET upgrade_level=$3 WHERE id=$1 AND character_id=$2',[item.id,p.character_id,enhancement]);
+  return;
+ }
  if(type==='exp'){await grantExperience(c,p.character_id,p.revision_id,BigInt(amount));return;}
  if(['gold','dragon-coins','premium'].includes(type)){
   if(amount)await changeWallet(c,{characterId:p.character_id,currencyId:{gold:'gold','dragon-coins':'dragon_coin',premium:'zeni'}[type],delta:BigInt(amount),operationId:randomUUID(),reason:'quest_reward'});return;
@@ -90,8 +126,9 @@ export class QuestService{
    if(p.completed||p.step_index!==expectedStep)throw Error('quest_step_conflict');
    const q=await definition(c,p.revision_id,questId),s=q.steps[p.step_index];if(!s)throw Error('quest_missing');
    // Special side effects cannot be silently discarded.
-   if(s.teleport||s.scriptedDefeat||s.additionalItems?.length||s.legacyPickup||s.climb)throw Error('quest_step_unsupported');
+   if(s.teleport||s.scriptedDefeat||s.legacyPickup||s.climb)throw Error('quest_step_unsupported');
    await checkIdle(c,characterId);await checkLocation(c,characterId,s.mapId);await checkRequirement(c,p,s,hero);
+   for(const item of s.additionalItems??[])await consumeQuestItem(c,characterId,item.itemId,item.quantity);
    const rewards=s.rewards??[{type:s.rewardType??'none',item:s.rewardItem,amount:s.rewardAmount??0}];
    await c.query('INSERT INTO character_quest_step_claims(character_id,quest_id,step_index) VALUES($1,$2,$3)',[characterId,questId,expectedStep]);
    for(const r of rewards)await grant(c,p,r);
