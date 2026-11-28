@@ -1,0 +1,42 @@
+const root='/api/v1/gm/content-studio';
+const uuid=v=>typeof v==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(v);
+const reply=(status,body)=>({status,body});
+const exact=(v,keys)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
+async function body(req){
+ if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']??''))throw Error('invalid_request');
+ const chunks=[];let size=0;
+ for await(const chunk of req){size+=chunk.length;if(size>2*1024*1024)throw Error('invalid_request');chunks.push(chunk);}
+ return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+}
+// Draft-only lab endpoints. Publication intentionally not exposed.
+export function contentStudioHandler(auth,repository){
+ return async(req,path)=>{
+  const suffix=path===root?'':path.startsWith(root+'/')?path.slice(root.length):null;
+  if(suffix===null)return null;
+  const match=/^\/revision\/([^/]+)$/.exec(suffix);
+  const method=suffix===''||match?'GET':['/draft','/edit'].includes(suffix)?'POST':null;
+  if(!method)return reply(404,{error:'not_found'});
+  if(req.method!==method)return {...reply(405,{error:'method_not_allowed'}),headers:{Allow:method}};
+  const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
+  const account=token?await auth.authenticate(token):null;
+  if(!account)return reply(401,{error:'unauthorized'});
+  if(!account.roles?.some(r=>r==='gm'||r==='admin'))return reply(403,{error:'forbidden'});
+  try{
+   if(suffix===''){const revision=await repository.published();return reply(200,{revision,definitions:await repository.definitions(revision.id)});}
+   if(match){if(!uuid(match[1]))return reply(400,{error:'invalid_request'});const revision=await repository.revision(match[1]);return reply(200,{revision,definitions:await repository.definitions(revision.id)});}
+   let x;try{x=await body(req);}catch{return reply(400,{error:'invalid_request'});}
+   if(suffix==='/draft'){
+    if(!exact(x,['expectedPublishedId'])||!uuid(x.expectedPublishedId))return reply(400,{error:'invalid_request'});
+    const revision=await repository.createDraft(x.expectedPublishedId);
+    return reply(201,{revision,definitions:await repository.definitions(revision.id)});
+   }
+   if(!exact(x,['revisionId','kind','id','expectedData','data'])||!uuid(x.revisionId)||typeof x.kind!=='string'||typeof x.id!=='string'||!x.expectedData||typeof x.expectedData!=='object')return reply(400,{error:'invalid_request'});
+   return reply(200,{definition:await repository.edit(x)});
+  }catch(e){
+   if(e.message==='content_revision_missing')return reply(404,{error:e.message});
+   if(['content_revision_conflict','content_definition_conflict','content_not_draft'].includes(e.message))return reply(409,{error:e.message});
+   if(['invalid_content_identity','invalid_content_definition','unsupported_content_kind'].includes(e.message))return reply(400,{error:e.message});
+   throw e;
+  }
+ };
+}
