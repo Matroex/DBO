@@ -9,3 +9,21 @@ const duel=(p,e)=>simulateDuel(r,t,{maxRounds:21},p,e,'pvp',()=>.5);
 test('speed determines first attack and equal speed favors player',()=>{assert.equal(duel(participant(),participant()).outcome,'win');assert.equal(duel(participant(),participant({speed:200})).outcome,'loss');});
 test('draw after 21 rounds and 42 actions',()=>{const x=duel(participant({attack:0}),participant({attack:0}));assert.equal(x.outcome,'draw');assert.equal(x.rounds,21);assert.equal(x.log.length,42);});
 test('opponent reduction applies before initiative without changing original',()=>{const p=participant({speed:100},50),e=participant({speed:150});const x=duel(p,e);assert.equal(x.log[0].side,'player');assert.equal(e.fighter.speed,150);assert.equal(x.enemy.speed,75);});
+
+test('display power is reduced without affecting combat or original participants',()=>{
+ const p=participant({power:50000},10),e=participant({power:20000},20);
+ const result=duel(p,e),baseline=duel(participant({},10),participant({},20));
+ assert.equal(result.player.power,40000);
+ assert.equal(result.enemy.power,18000);
+ assert.equal(p.fighter.power,50000);
+ assert.equal(e.fighter.power,20000);
+ assert.equal(result.outcome,baseline.outcome);
+ assert.deepEqual(result.log,baseline.log);
+ assert.equal(result.player.hp,baseline.player.hp);
+ assert.equal(result.enemy.hp,baseline.enemy.hp);
+});
+test('unknown power remains unknown rather than altering damage',()=>{
+ const result=duel(participant({power:null}),participant({},100));
+ assert.equal(result.player.power,null);
+ assert.equal(result.enemy.power,undefined);
+});
