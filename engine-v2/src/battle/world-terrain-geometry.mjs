@@ -28,6 +28,11 @@ export function creatorTerrainGeometry(map){
    if(!hit&&start>=0){geometry.blocked.push([start*32,y*32,x*32,(y+1)*32]);start=-1;}
   }
  }
- // Circular terrace edges and additional collision layers still need swept-segment support.
- return {...geometry,complete:false,terrainImported:true,terracePending:!!t.terrace};
+ const d=t.terrace;
+ const cells=[];
+ if(d)for(let y=0;y<map.sizeY;y++)for(let x=0;x<map.sizeX;x++){
+  if(t.tiles[y*map.sizeX+x]===38&&Math.abs(Math.hypot((x+.5)*32-d.x,(y+.5)*32-d.y)-d.r)<=48)cells.push([x*32,y*32,(x+1)*32,(y+1)*32]);
+ }
+ // Closed cell boundaries are conservative. Other collision layers still require audit.
+ return {...geometry,complete:false,terrainImported:true,terracePending:false,...(d?{terrace:{x:d.x,y:d.y,r:d.r,cells}}:{})};
 }
