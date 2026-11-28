@@ -1,0 +1,1 @@
+Browser-compatible transport for status/start/settle/claim, with injected token and fetch. Not wired to legacy world.js or public HTTP. Fixed stale status test: running battles expose an empty pendingLoot array, never internal loot. Actual panel integration waits for manual stop, authoritative movement, recovery and integration tests.

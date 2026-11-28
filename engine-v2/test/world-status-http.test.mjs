@@ -14,7 +14,7 @@ test('read-only battle status authenticates, scopes ownership and projects safe 
  const result=await handler(req,path);
  assert.equal(result.status,200);assert.equal(result.body.battle.hero.hp,30);
  assert.equal(result.body.battle.hero.attack,undefined);
- assert.equal(result.body.battle.pendingLoot,undefined);
+ assert.deepEqual(result.body.battle.pendingLoot,[]);
  assert.equal(result.body.battle.enemies[0].secret,undefined);
  assert.equal((await worldStatusHandler(auth,{query:async()=>({rows:[]})})(req,path)).status,404);
 });
