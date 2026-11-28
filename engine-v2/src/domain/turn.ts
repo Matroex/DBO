@@ -2,6 +2,8 @@ import {type CombatRules} from './combat.js';
 import {resolveHit,stunChance,type HitInput} from './hit.js';
 import {type TechniqueRules,techniqueReady,techniqueAttack,intelligenceReduction} from './techniques.js';
 export interface Fighter {
+ // Display-only sum of attributes; never used by hit or technique formulas.
+ power?:number|null;
  hp:number;ki:number;attack:number;armor:number;speed:number;intelligence:number;kiStat:number;
  techniquePvm:number;techniquePvp:number;techniqueValuePct:number;techniqueDamagePct:number;
  normal:HitInput;technique:HitInput;stunChancePct:number;stunResistancePct:number;
