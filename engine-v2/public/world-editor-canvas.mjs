@@ -1,0 +1,42 @@
+// Schematic visual editor. Coordinates are world pixels, independent of canvas size.
+export function mapMarkers(map){
+ const rows=[];
+ const add=(kind,index,p)=>{if(p&&Number.isFinite(p.x)&&Number.isFinite(p.y))rows.push({kind,index,x:p.x,y:p.y,label:p.label||p.name||kind});};
+ for(const kind of ['spawn','mobs','boss','dungeon','city'])add(kind,null,map[kind]);
+ for(const kind of ['npc','scenery','portals'])if(Array.isArray(map[kind]))map[kind].forEach((p,i)=>add(kind,i,p));
+ return rows;
+}
+export function moveMapMarker(map,marker,x,y){
+ if(![x,y].every(Number.isFinite)||x<0||y<0||x>=map.sizeX*32||y>=map.sizeY*32)throw Error('Pozycja poza mapą');
+ const next=structuredClone(map),p=marker.index===null?next[marker.kind]:next[marker.kind]?.[marker.index];
+ if(!p)throw Error('Brak elementu');
+ // Moving collision-bearing scenery requires a separate geometry edit.
+ if(marker.kind==='scenery'&&p.edgeTile===true&&p.edgeBlock===true)throw Error('Przeszkodę terenową edytuj razem z geometrią');
+ if(marker.kind==='portals'&&!p.portalId)p.portalId='xy:'+p.x+':'+p.y;
+ p.x=Math.round(x*10)/10;p.y=Math.round(y*10)/10;
+ if(next.geometry)next.geometry.complete=false;
+ return next;
+}
+const colors={spawn:'#f8db70',mobs:'#f17464',boss:'#df77e7',dungeon:'#e09b57',city:'#a2b5ec',npc:'#66d2ed',scenery:'#b4c0aa',portals:'#86e38b'};
+export function createMapCanvas(canvas,info,{onChange}){
+ const ctx=canvas.getContext('2d');let map=null,active=null,disabled=false,scale=1;
+ function draw(){
+  if(!map)return;
+  const w=map.sizeX*32,h=map.sizeY*32;
+  if(!Number.isFinite(w)||!Number.isFinite(h)||w<=0||h<=0)return;
+  scale=Math.min(900/w,560/h,1);
+  canvas.width=Math.max(1,Math.ceil(w*scale));canvas.height=Math.max(1,Math.ceil(h*scale));
+  ctx.setTransform(scale,0,0,scale,0,0);ctx.fillStyle='#293b35';ctx.fillRect(0,0,w,h);
+  ctx.strokeStyle='#ffffff18';ctx.lineWidth=1/scale;
+  ctx.beginPath();for(let x=0;x<w;x+=32){ctx.moveTo(x,0);ctx.lineTo(x,h);}for(let y=0;y<h;y+=32){ctx.moveTo(0,y);ctx.lineTo(w,y);}ctx.stroke();
+  ctx.fillStyle='#ef52594d';for(const r of map.geometry?.blocked??[])ctx.fillRect(r[0],r[1],r[2]-r[0],r[3]-r[1]);
+  for(const c of map.geometry?.circles??[]){ctx.beginPath();ctx.arc(c.x,c.y,c.r,0,Math.PI*2);ctx.fill();}
+  for(const p of map.geometry?.polygons??[]){ctx.beginPath();p.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();}
+  for(const m of mapMarkers(map)){ctx.fillStyle=colors[m.kind];ctx.beginPath();ctx.arc(m.x,m.y,6/scale,0,Math.PI*2);ctx.fill();ctx.font=(11/scale)+'px system-ui';ctx.fillText(m.label,m.x+9/scale,m.y-8/scale);}
+ }
+ function point(e){const r=canvas.getBoundingClientRect();return {x:(e.clientX-r.left)*canvas.width/r.width/scale,y:(e.clientY-r.top)*canvas.height/r.height/scale};}
+ canvas.addEventListener('pointerdown',e=>{if(disabled||!map||e.button!==0)return;const p=point(e);active=mapMarkers(map).filter(m=>Math.hypot(m.x-p.x,m.y-p.y)*scale<=12).sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0]??null;if(active){canvas.setPointerCapture(e.pointerId);info.textContent='Przesuń: '+active.label;}});
+ canvas.addEventListener('pointerup',e=>{if(!active||disabled)return;const marker=active;active=null;const p=point(e);try{const next=moveMapMarker(map,marker,Math.max(0,Math.min(map.sizeX*32-.1,p.x)),Math.max(0,Math.min(map.sizeY*32-.1,p.y)));onChange(next);info.textContent='Przesunięto: '+marker.label;}catch(e){info.textContent=e.message;}});
+ canvas.addEventListener('pointercancel',()=>{active=null;});
+ return {setMap(next){map=next;active=null;draw();},setDisabled(value){disabled=value;if(value)active=null;}};
+}
