@@ -89,7 +89,7 @@ export function editorArtUrl(art){
 }
 const colors={spawn:'#f8db70',mobs:'#f17464',boss:'#df77e7',dungeon:'#e09b57',city:'#a2b5ec',npc:'#66d2ed',scenery:'#b4c0aa',portals:'#86e38b'};
 export function createMapCanvas(canvas,info,{onChange,getTool=()=>({mode:'move'}),canRemove=()=>true}){
- const ctx=canvas.getContext('2d');let map=null,active=null,disabled=false,scale=1,gesture=null;
+ const ctx=canvas.getContext('2d');let map=null,active=null,disabled=false,scale=1,gesture=null,zoom=1,animation=false,frame=0,lastFrame=0;
  const images=new Map();
  globalThis.DBIEditorTerrain.onReady(()=>draw());
  function imageFor(art){const url=editorArtUrl(art);if(!url)return null;if(!images.has(url)){const image=new Image();images.set(url,image);image.onload=()=>draw();image.src=url;}const image=images.get(url);return image.complete&&image.naturalWidth?image:null; }
@@ -97,7 +97,7 @@ export function createMapCanvas(canvas,info,{onChange,getTool=()=>({mode:'move'}
   if(!map){ctx.clearRect(0,0,canvas.width,canvas.height);return;}
   const w=map.sizeX*32,h=map.sizeY*32;
   if(!Number.isFinite(w)||!Number.isFinite(h)||w<=0||h<=0||w>3200||h>3200)return;
-  scale=Math.min(900/w,560/h,1);
+  scale=Math.min(900/w,560/h,1)*zoom;
   canvas.width=Math.max(1,Math.ceil(w*scale));canvas.height=Math.max(1,Math.ceil(h*scale));
   ctx.setTransform(scale,0,0,scale,0,0);ctx.fillStyle='#293b35';ctx.fillRect(0,0,w,h);
   const background=imageFor(map.art);if(background&&!map.terrain)ctx.drawImage(background,0,0,w,h);
@@ -109,6 +109,20 @@ export function createMapCanvas(canvas,info,{onChange,getTool=()=>({mode:'move'}
   for(const p of map.geometry?.polygons??[]){ctx.beginPath();p.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();}
   for(const p of [...(map.scenery??[])].sort((a,b)=>(a.editorLayer??0)-(b.editorLayer??0))){const image=imageFor(p.art);if(image&&[p.x,p.y,p.width,p.height].every(Number.isFinite)&&p.width>0&&p.height>0){ctx.save();ctx.translate(p.x+p.width/2,p.y+p.height/2);ctx.rotate((p.rotation||0)*Math.PI/180);if(Array.isArray(p.source)&&p.source.length===4)ctx.drawImage(image,...p.source,-p.width/2,-p.height/2,p.width,p.height);else ctx.drawImage(image,-p.width/2,-p.height/2,p.width,p.height);ctx.restore();}}
   for(const p of map.npc??[]){const image=imageFor(p.art);if(image&&Number.isFinite(p.x)&&Number.isFinite(p.y)){const h=p.height||50,w=p.width||h*image.naturalWidth/image.naturalHeight;ctx.save();ctx.translate(p.x,p.y-h/2);ctx.rotate((p.rotation||0)*Math.PI/180);if(Array.isArray(p.source)&&p.source.length===4)ctx.drawImage(image,...p.source,-w/2,-h/2,w,h);else ctx.drawImage(image,-w/2,-h/2,w,h);ctx.restore();}}
+  if(animation){
+   const t=performance.now();
+   if(map.terrain?.tiles)globalThis.DBIEditorTerrain.drawWater(ctx,map,t);
+   for(const p of map.scenery??[]){
+    if(![p.x,p.y,p.width,p.height].every(Number.isFinite))continue;
+    globalThis.DBIEditorTerrain.drawEffect(ctx,p.effect,p.x,p.y,p.width,p.height,t);
+    if(p.effect==='campfire'||p.effect==='fire'){
+     const x=p.x+p.width/2,y=p.y+p.height*.66;
+     ctx.save();ctx.globalAlpha=.8;
+     for(let i=0;i<3;i++){const flicker=.8+.2*Math.sin(t*.012+i*2);ctx.fillStyle=['#e55b23','#ffab32','#fff0a0'][i];ctx.beginPath();ctx.ellipse(x+(i-1)*p.width*.07,y-i*p.height*.04,p.width*(.15-i*.035),p.height*(.18-i*.035)*flicker,0,0,Math.PI*2);ctx.fill();}
+     ctx.restore();
+    }
+   }
+  }
   for(const m of mapMarkers(map)){ctx.fillStyle=colors[m.kind];ctx.beginPath();ctx.arc(m.x,m.y,6/scale,0,Math.PI*2);ctx.fill();ctx.font=(11/scale)+'px system-ui';ctx.fillText(m.label,m.x+9/scale,m.y-8/scale);}
  }
  function point(e){const r=canvas.getBoundingClientRect();return {x:(e.clientX-r.left)*canvas.width/r.width/scale,y:(e.clientY-r.top)*canvas.height/r.height/scale};}
@@ -132,12 +146,15 @@ export function createMapCanvas(canvas,info,{onChange,getTool=()=>({mode:'move'}
    else if(tool.mode==='remove'){if(!marker)throw Error('Wskaż znacznik');if(!canRemove(map,marker))return;next=removeMapMarker(map,marker);}
    else if(tool.mode==='transform')next=transformMapObject(map,marker,tool);
    else if(tool.mode==='duplicate')next=duplicateMapObject(map,marker,q.x,q.y);
-   else if(tool.mode==='paint')next=paintTerrain(map,p,q,tool.tile);
+   else if(tool.mode==='paint')next=paintTerrain(map,p,q,tool.tile,{mode:tool.brushMode,radius:tool.brushRadius});
    else if(tool.mode==='rectangle'||tool.mode==='erase')next=editMapRectangle(map,p,q,tool.mode==='erase');
    else return;
    onChange(next);info.textContent='Zmieniono szkic mapy.';
   }catch(e){info.textContent=e.message;}
  });
  canvas.addEventListener('pointercancel',()=>{active=null;gesture=null;});
- return {setMap(next){map=next;active=null;gesture=null;draw();},setDisabled(value){disabled=value;if(value){active=null;gesture=null;}}};
+ function animate(t){frame=0;if(!animation||!map||disabled||document.hidden)return;if(t-lastFrame>=100){draw();lastFrame=t;}frame=requestAnimationFrame(animate);}
+ function syncAnimation(){if(frame)cancelAnimationFrame(frame);frame=0;if(animation&&map&&!disabled&&!document.hidden)frame=requestAnimationFrame(animate);}
+ document.addEventListener('visibilitychange',syncAnimation);
+ return {setZoom(value){if(!Number.isFinite(value))return;zoom=Math.max(.5,Math.min(3,value));gesture=null;active=null;draw();},setAnimation(value){animation=!!value;draw();syncAnimation();},setMap(next){map=next;active=null;gesture=null;draw();syncAnimation();},setDisabled(value){disabled=value;if(value){active=null;gesture=null;}syncAnimation();}};
 }
