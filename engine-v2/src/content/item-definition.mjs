@@ -1,0 +1,24 @@
+import {validateBonusMap} from '../../dist/domain/equipment-bonuses.js';
+export const qualityOrder=['common','uncommon','rare','epic','legendary'];
+export const itemSlots=['bron','opaska','kolczyki','naszyjnik','zbroja','rekawice','pas','pierscien','buty','chi','symbol','stroj','esencja','scouter','materiał','uzytkowy','quest'];
+export function validateItemDefinition(d){
+ const need=v=>{if(!v)throw Error('invalid_content_definition');};
+ need(d&&typeof d==='object'&&!Array.isArray(d));
+ need(typeof d.name==='string'&&d.name.trim()&&d.name.length<=200);
+ need(typeof d.slot==='string'&&d.slot.length<=64&&/^[\p{L}0-9_-]+$/u.test(d.slot));
+ need(typeof d.stackable==='boolean');
+ need(d.requiredLevel===undefined||Number.isSafeInteger(d.requiredLevel)&&d.requiredLevel>=1&&d.requiredLevel<=2147483647);
+ need(d.requiredRace==null||typeof d.requiredRace==='string'&&/^[a-z0-9][a-z0-9_-]{0,63}$/.test(d.requiredRace));
+ need(Array.isArray(d.qualityIds)&&d.qualityIds.length>=1&&d.qualityIds.length<=5&&d.qualityIds.every((q,i)=>qualityOrder.includes(q)&&(!i||qualityOrder.indexOf(q)>qualityOrder.indexOf(d.qualityIds[i-1]))));
+ need(d.defaultQualityId===undefined||d.qualityIds.includes(d.defaultQualityId));
+ if(d.image!==undefined)need(typeof d.image==='string'&&d.image.length<=512&&/^assets\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.(?:png|webp|jpe?g|gif)$/i.test(d.image));
+ if(d.description!==undefined)need(typeof d.description==='string'&&d.description.length<=10000);
+ try{validateBonusMap(d.base??{});}catch{throw Error('invalid_content_definition');}
+ return structuredClone(d);
+}
+// Structural changes require a dedicated inventory migration, not a balance edit.
+export function validateItemEdit(previous,next){
+ validateItemDefinition(next);
+ if(previous.slot!==next.slot||previous.stackable!==next.stackable||!previous.qualityIds.every(q=>next.qualityIds.includes(q)))throw Error('item_structure_conflict');
+ return next;
+}
