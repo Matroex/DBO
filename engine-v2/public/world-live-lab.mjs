@@ -15,6 +15,7 @@ function render(v){
  el('state').textContent=JSON.stringify(v?.state??null,null,2);
  for(const [id,enabled] of Object.entries({recover:v&&!v.busy,start:v?.canStart,tick:v?.canStop,stop:v?.canStop,claim:v?.canClaim}))el(id).disabled=!enabled;
  renderPickups();
+ el('upgradeLoad').disabled=authBusy||!token||!el('character').value||!!v?.busy;
  el('towerStart').disabled=authBusy||!token||!el('character').value||!!v?.busy;
  el('connect').disabled=authBusy||!token||!el('character').value||!!v?.busy;
  el('character').disabled=authBusy||!token||!!v?.busy;
@@ -85,3 +86,27 @@ document.addEventListener('keydown',e=>{
  if(e.key.toLowerCase()!=='e'||e.repeat||e.shiftKey||e.ctrlKey||e.altKey||e.metaKey||document.querySelector('dialog[open]')||e.target.closest?.('input,textarea,select,[contenteditable]')||el('pickupCollect').disabled)return;
  e.preventDefault();void collectPickup();
 });
+
+el('upgradeLoad').onclick=async()=>{
+ if(!token||authBusy||ui?.view().busy)return;
+ const characterId=el('character').value,questId=el('upgradeQuest').value.trim(),step=el('upgradeStep').valueAsNumber;
+ if(!questId||!Number.isInteger(step)||step<0||step>499){error(Error('Podaj misję i etap.'));return;}
+ const dialog=document.createElement('dialog');
+ dialog.innerHTML='<h2>Wybierz przedmiot do ulepszenia</h2><p>Nagroda fabularna — bez dodatkowych kosztów.</p><select aria-label="Wyposażenie"></select><p data-preview></p><p role="status"></p><button data-claim disabled>Ulepsz</button><button data-close>Zamknij</button>';
+ document.body.append(dialog);
+ const select=dialog.querySelector('select'),preview=dialog.querySelector('[data-preview]'),status=dialog.querySelector('[role=status]'),claim=dialog.querySelector('[data-claim]'),close=dialog.querySelector('[data-close]');
+ let items=[],busy=false,done=false;
+ const render=()=>{const item=items.find(i=>i.id===select.value);preview.textContent=item?item.name+' +'+item.from+' → +'+item.to:'Brak dostępnego wyposażenia.';claim.disabled=busy||done||!item;select.disabled=busy||done;close.disabled=busy;};
+ const dismiss=()=>{if(!busy)dialog.remove();};
+ close.onclick=dismiss;dialog.addEventListener('cancel',e=>{e.preventDefault();dismiss();});select.onchange=render;
+ dialog.showModal();busy=true;render();
+ try{({items}=await api.upgradeCandidates(characterId,questId,step));select.replaceChildren(...items.map(i=>new Option(i.name+' +'+i.from+' → +'+i.to+' · '+i.qualityId+' · slot '+(i.bagSlot+1),i.id)));}
+ catch(e){status.textContent=e.message;}finally{busy=false;render();}
+ claim.onclick=async()=>{
+  const item=items.find(i=>i.id===select.value);if(!item||busy||done)return;
+  busy=true;render();status.textContent='';
+  try{await api.questClaim(characterId,questId,step,item.id);done=true;status.textContent='Ulepszenie i zakończenie etapu potwierdzone przez serwer.';}
+  catch(e){done=true;status.textContent='Nie potwierdzono odbioru: '+e.message+'. Zamknij i odśwież stan misji.';}
+  finally{busy=false;render();}
+ };
+};
