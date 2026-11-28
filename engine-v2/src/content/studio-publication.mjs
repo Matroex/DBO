@@ -1,0 +1,38 @@
+import {createHash} from 'node:crypto';
+import {auditStudioContent} from './studio-audit.mjs';
+const hash=rows=>createHash('sha256').update(JSON.stringify(rows)).digest('hex');
+const readDefinitions=async(c,id)=>(await c.query('SELECT kind,definition_id AS id,data FROM content_definitions WHERE revision_id=$1 ORDER BY kind,definition_id',[id])).rows;
+// Only for the disposable lab. Never connect this to production before runtime compatibility review.
+export class StudioPublication{
+ constructor(pool){this.pool=pool;}
+ async history(){
+  return (await this.pool.query("SELECT id,revision,status,parent_revision_id,published_at FROM content_revisions WHERE status IN ('published','archived') ORDER BY revision DESC LIMIT 100")).rows;
+ }
+ async review(revisionId,loadMaps){
+  const rows=await readDefinitions(this.pool,revisionId),maps=await loadMaps();
+  return {...auditStudioContent(rows,maps),fingerprint:hash([rows,maps])};
+ }
+ async activate({revisionId,expectedPublishedId,expectedFingerprint,actorAccountId,loadMaps,restore=false}){
+  if(!actorAccountId)throw Error('content_actor_required');
+  const c=await this.pool.connect();
+  try{
+   await c.query('BEGIN');
+   await c.query('SELECT pg_advisory_xact_lock(21472040)');
+   await c.query('SELECT pg_advisory_xact_lock(21472038)');
+   const {rows:[base]}=await c.query("SELECT id FROM content_revisions WHERE status='published' FOR UPDATE");
+   if(base?.id!==expectedPublishedId||revisionId===base.id)throw Error('content_revision_conflict');
+   const {rows:[target]}=await c.query('SELECT id,status,parent_revision_id FROM content_revisions WHERE id=$1 FOR UPDATE',[revisionId]);
+   if(!target)throw Error('content_revision_missing');
+   if(target.status!==(restore?'archived':'draft'))throw Error('content_revision_conflict');
+   if(!restore&&target.parent_revision_id!==base.id)throw Error('content_revision_conflict');
+   const rows=await readDefinitions(c,revisionId),maps=await loadMaps(c);
+   if(hash([rows,maps])!==expectedFingerprint)throw Error('content_review_conflict');
+   const report=auditStudioContent(rows,maps);
+   if(!report.ok)throw Error('content_audit_failed');
+   await c.query("UPDATE content_revisions SET status='archived' WHERE id=$1",[base.id]);
+   await c.query("UPDATE content_revisions SET status='published' WHERE id=$1",[target.id]);
+   await c.query('INSERT INTO content_studio_publication_log(previous_revision_id,revision_id,actor_account_id,action) VALUES($1,$2,$3,$4)',[base.id,target.id,actorAccountId,restore?'restore':'publish']);
+   await c.query('COMMIT');return {revisionId:target.id,previousRevisionId:base.id};
+  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+ }
+}
