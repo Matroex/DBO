@@ -8,6 +8,7 @@ function fixture(stats,skills={},guild=null,spirit={},worn=[]){
  let rows;
  if(sql.includes('FROM characters WHERE'))rows=[{id:'hero',level:100,race_id:'saiyan'}];
  else if(sql.includes('FROM character_stats'))rows=Object.entries(stats).map(([stat_id,value])=>({stat_id,value}));
+ else if(sql.includes('FROM character_quest_bonuses'))rows=[];
  else if(sql.includes('FROM character_skills'))rows=Object.entries(skills).map(([skill_id,level])=>({skill_id,level}));
  else if(sql.includes('FROM guild_members'))rows=guild?[guild]:[];
  else if(sql.includes('FROM character_spirit_progress'))rows=[{bonuses:spirit}];
@@ -29,4 +30,14 @@ test('combined spirit, skills, guild, gear, quest and GM override',async()=>{
  near(x.armor,(stat*.1+20+10+50)*1.01);
  near(x.maxHp,(1000+600-20)*1.02);
  near(x.maxKi,(500+stat*.01)*1.01);
+});
+
+test('both combat modes use flat allStats and not individual equipment attributes',async()=>{
+ const stats={strength:100,speed:100,endurance:100,intelligence:100,ki:100};
+ const worn=[{definition_id:'test',quality_id:'common',upgrade_level:0,attributes:{},data:{slot:'bron',qualityIds:['common'],base:{strength:999,allStats:20}}}];
+ for(const mode of ['pvm','pvp']){
+  const x=await loadPlayerSnapshot(fixture(stats,{},null,{},worn),'hero','revision',{mode});
+  assert.equal(x.attributes.strength,120);
+  assert.equal(x.attributes.speed,120);
+ }
 });
