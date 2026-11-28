@@ -10,13 +10,16 @@ export function validateWorldSettings(input){
 }
 export async function loadWorldSettings(c,id){
  const row=(await c.query('SELECT settings FROM character_world_settings WHERE character_id=$1',[id])).rows[0];
- return row?validateWorldSettings(row.settings):structuredClone(defaults);
+ const settings=row?validateWorldSettings(row.settings):structuredClone(defaults);
+ if(settings.waveEnabled){const q=await c.query("SELECT 1 FROM character_techniques WHERE character_id=$1 AND technique_id='fala_uderzeniowa'",[id]);settings.waveEnabled=q.rowCount>0;}
+ return settings;
 }
 // Caller owns transaction and must authorize the character. Changes apply to next encounter.
 export async function saveWorldSettings(c,id,input){
  const settings=validateWorldSettings(input);
  const lock=await c.query('SELECT id FROM characters WHERE id=$1 FOR UPDATE',[id]);
  if(!lock.rowCount)throw Error('Character missing');
+ if(settings.waveEnabled){const q=await c.query("SELECT 1 FROM character_techniques WHERE character_id=$1 AND technique_id='fala_uderzeniowa'",[id]);if(!q.rowCount)throw Error('technique_locked');}
  await c.query('INSERT INTO character_world_settings(character_id,settings) VALUES($1,$2::jsonb) ON CONFLICT(character_id) DO UPDATE SET settings=excluded.settings,updated_at=now()',[id,JSON.stringify(settings)]);
  return settings;
 }
