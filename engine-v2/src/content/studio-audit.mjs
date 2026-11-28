@@ -1,3 +1,4 @@
+import {validateCraftCatalog,craftReferenceIssues} from './craft-definition.mjs';
 import {validateStudioDefinition,editableStudioKinds} from './studio-validators.mjs';
 // Read-only preflight. Catalogs must come from the server, not the browser.
 export function auditStudioContent(definitions,maps){
@@ -8,7 +9,7 @@ export function auditStudioContent(definitions,maps){
   if(d.kind==='item')items.add(d.id);
   if(d.kind==='enemy')enemies.add(d.id);
   if(d.kind==='technique'){techniques.add(d.id);if(d.data?.id!==d.id)add(d.id,null,'identity_mismatch',d.data?.id);}
-  if(editableStudioKinds.includes(d.kind))try{validateStudioDefinition(d.kind,d.data);}catch{add(d.id,null,'invalid_definition',d.kind);}
+  if(editableStudioKinds.includes(d.kind)&&(d.kind!=='recipe'||d.id==='smith-crafting'))try{validateStudioDefinition(d.kind,d.data);}catch{add(d.id,null,'invalid_definition',d.kind);}
  }
  for(const d of definitions.filter(d=>d.kind==='pickup')){
   const p=d.data;
@@ -22,6 +23,12 @@ export function auditStudioContent(definitions,maps){
    if(!q)add(d.id,null,'missing_quest',p.questId);
    else if(p.when!=='complete'&&!q.steps?.[p.stage])add(d.id,null,'missing_pickup_step',p.questId+':'+p.stage);
   }
+ }
+ const itemCatalog=new Map(definitions.filter(d=>d.kind==='item').map(d=>[d.id,d.data]));
+ const races=new Set(definitions.filter(d=>d.kind==='race').map(d=>d.id));
+ for(const d of definitions.filter(d=>d.kind==='recipe'&&d.id==='smith-crafting')){
+  let catalog;try{catalog=validateCraftCatalog(d.data);}catch{continue;}
+  for(const [id,recipe] of Object.entries(catalog))for(const issue of craftReferenceIssues(recipe,itemCatalog,races))add(id,null,issue.code,issue.target);
  }
  const edges=new Map();
  for(const [id,q] of quests){
