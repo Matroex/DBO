@@ -1,3 +1,4 @@
+import {settleSpiritJob} from '../character/spirit-session.mjs';
 import {validateWorldStep} from '../battle/world-movement.mjs';
 import {grantItem,defaultBagCapacity} from '../inventory/repository.mjs';
 import {requiredExperience,validateExperienceRules} from '../../dist/domain/progression.js';
@@ -29,6 +30,7 @@ async function checkLocation(c,characterId,mapId){
  if(r?.map_id!==mapId)throw Error('quest_wrong_map');
 }
 async function checkIdle(c,characterId){
+ await settleSpiritJob(c,characterId,{onlyExpired:true});
  const battle=await c.query("SELECT 1 FROM active_world_battles WHERE character_id=$1 AND status='running' UNION ALL SELECT 1 FROM training_jobs WHERE character_id=$1 AND status='active'",[characterId]);
  if(battle.rowCount)throw Error('quest_busy');
 }
