@@ -4,7 +4,7 @@ import {passiveSkillBonuses} from './passive-skills.mjs';
 import {resolveStoredPlans} from './stored-plans.mjs';
 import {validateAttributeRules,effectiveAttribute,pvmAttackRange,defense,modifiedVitals} from '../../dist/domain/attributes.js';
 import {validateVitalRules} from '../../dist/domain/vitals.js';
-import {validateItemScalingRules,scaleItem} from '../../dist/domain/item-scaling.js';
+import {validateItemScalingRules,scaleItem,isEndlessEquipment} from '../../dist/domain/item-scaling.js';
 import {resolveSignBonuses} from '../../dist/domain/signs.js';
 import {sumEquipment,combatBonuses,planAttributeMultiplier} from '../../dist/domain/equipment-bonuses.js';
 export async function loadPlayerSnapshot(c,characterId,revisionId){
@@ -20,7 +20,7 @@ export async function loadPlayerSnapshot(c,characterId,revisionId){
  const items=worn.map(i=>{
   const d=i.data;if(!d||!Array.isArray(d.qualityIds))throw Error('Missing equipped item definition');
   const q=d.qualityIds.indexOf(i.quality_id);
-  const base=scaleItem(scaling,d.base??{},q,i.upgrade_level,true,true,i.attributes?.inheritance??{});
+  const base=scaleItem(scaling,d.base??{},q,i.upgrade_level,true,true,i.attributes?.inheritance??{},isEndlessEquipment(i.definition_id));
   const sign=Object.hasOwn(rules.sign_bonuses??{},i.definition_id)?resolveSignBonuses(scaling,rules.sign_bonuses[i.definition_id],i.upgrade_level):{};
   return resolveStoredPlans({...base,...sign},d.slot,i.attributes);
  });

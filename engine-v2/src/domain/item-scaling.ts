@@ -17,8 +17,9 @@ export function enhancedPercent(r:ItemScalingRules,base:number,level:number){
  if(base<=0||base>=r.percentTarget)return base;
  return Math.floor(base+(r.percentTarget-base)*Math.min(level,r.percentTargetLevel)/r.percentTargetLevel+1e-9);
 }
-export function scaleItem(r:ItemScalingRules,base:BonusMap,quality:number,level:number,equippable:boolean,upgradeEligible:boolean,inheritance:BonusMap={}):BonusMap{
- if(!Number.isInteger(quality)||quality<0||quality>=r.qualityMultipliers.length||!Number.isInteger(level)||level<0||level>r.maxUpgrade)throw Error('Invalid item grade');
+export function isEndlessEquipment(id:string){return id.startsWith('royal-500-')||id.startsWith('earth-500-');}
+export function scaleItem(r:ItemScalingRules,base:BonusMap,quality:number,level:number,equippable:boolean,upgradeEligible:boolean,inheritance:BonusMap={},endless=false):BonusMap{
+ if(!Number.isInteger(quality)||quality<0||quality>=r.qualityMultipliers.length||!Number.isInteger(level)||level<0||level>(endless?2147483647:r.maxUpgrade))throw Error('Invalid item grade');
  const values={...validateBonusMap(base)};
  for(const [key,value] of Object.entries(validateBonusMap(inheritance)))if((flat.has(key)||percent.has(key))&&value>0)values[key]=(values[key]??0)+value;
  const multiplier=equippable?(r.qualityMultipliers[quality]??1):1;

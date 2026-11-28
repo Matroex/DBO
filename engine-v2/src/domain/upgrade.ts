@@ -56,7 +56,7 @@ export function quoteUpgrade(itemId: string, level: number, context: UpgradeCont
   const endless = Boolean(tier && !tier.reforge);
   const reforgeLevel = rules.reforgeLevel;
   if (!item || !standardUpgradeAllowed(item.slot, item.name) || !Number.isSafeInteger(level) ||
-      level < 0 || level >= Number.MAX_SAFE_INTEGER || (!endless && level > reforgeLevel)) return null;
+      level < 0 || level >= 2147483647 || (!endless && level > reforgeLevel)) return null;
 
   const race = raceId(context.race);
   const key = race + ':' + itemId;
