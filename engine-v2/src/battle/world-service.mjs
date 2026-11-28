@@ -15,8 +15,7 @@ export class WorldService {
  async start(accountId,characterId,encounterId){
   await requireWorldCharacter(this.pool,accountId,characterId);
   if(typeof encounterId!=='string'||!encounterId.length||encounterId.length>128)throw Error('invalid_encounter');
-  const prepared=await this.buildStart(this.pool,{characterId,encounterId});
-  return startWorldBattle(this.pool,{characterId,encounterId,revisionId:prepared.revisionId,state:prepared.state,accountId});
+  return startWorldBattle(this.pool,{characterId,encounterId,accountId,prepare:this.buildStart});
  }
  async settle(accountId,characterId,battleId){
   await requireWorldCharacter(this.pool,accountId,characterId);

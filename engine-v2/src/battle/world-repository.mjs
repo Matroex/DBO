@@ -1,12 +1,16 @@
+import {restoreVitals,saveVitals} from '../character/current-vitals.mjs';
 // Internal service only. The caller must authorize the character and construct state from trusted content.
 function validateState(s){
  if(!s||typeof s!=='object'||!['running','finished'].includes(s.status)||!Number.isFinite(s.started)||!Number.isFinite(s.processedThrough)||s.processedThrough<s.started||!Array.isArray(s.enemies)||!s.hero)throw Error('Invalid world battle state');
 }
-export async function startWorldBattle(pool,{characterId,revisionId,encounterId,state,accountId}){
- validateState(state);if(state.status!=='running')throw Error('Battle must start running');
+export async function startWorldBattle(pool,{characterId,revisionId,encounterId,state,accountId,prepare}){
  const c=await pool.connect();
  try{await c.query('BEGIN');
  const lock=await c.query('SELECT id FROM characters WHERE id=$1 AND ($2::uuid IS NULL OR account_id=$2) FOR UPDATE',[characterId,accountId??null]);if(!lock.rowCount)throw Error('Character missing');
+ if(prepare){const prepared=await prepare(c,{characterId,encounterId});revisionId=prepared.revisionId;state=prepared.state;}
+ validateState(state);if(state.status!=='running')throw Error('Battle must start running');
+ await restoreVitals(c,characterId,state.hero);
+ if(state.hero.hp<=0)throw Error('Character has no HP');
  if(state.mode==='boss'){
  const defs=await c.query("SELECT definition_id,data FROM content_definitions WHERE revision_id=$1 AND ((kind='enemy' AND definition_id=$2) OR (kind='combat_rules' AND definition_id='boss_daily'))",[revisionId,encounterId]);
  const data=Object.fromEntries(defs.rows.map(x=>[x.definition_id,x.data]));const rules=data.boss_daily;
@@ -15,6 +19,7 @@ export async function startWorldBattle(pool,{characterId,revisionId,encounterId,
  if(used>=rules.maxWins)throw Error('Daily boss victory limit');
  }
  const q=await c.query("INSERT INTO active_world_battles(character_id,revision_id,encounter_id,state) VALUES($1,$2,$3,$4::jsonb) RETURNING *",[characterId,revisionId,encounterId,JSON.stringify(state)]);
+ await saveVitals(c,characterId,state.hero);
  await c.query('COMMIT');return q.rows[0];
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
@@ -28,6 +33,7 @@ export async function updateWorldBattle(pool,{characterId,battleId,accountId},ad
  const state=await advance(c,structuredClone(row.state),row);validateState(state);
  if(state.started!==row.state.started||state.processedThrough<row.state.processedThrough)throw Error('Invalid battle clock transition');
  const saved=await c.query('UPDATE active_world_battles SET state=$2::jsonb,status=$3,version=version+1,updated_at=now() WHERE id=$1 RETURNING *',[battleId,JSON.stringify(state),state.status]);
+ await saveVitals(c,characterId,state.hero);
  await c.query('COMMIT');return saved.rows[0];
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
