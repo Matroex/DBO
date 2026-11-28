@@ -6,7 +6,7 @@ import type {ItemScalingRules} from './item-scaling.js';
 export interface UpgradeDefinition extends ReforgeDefinition {name: string}
 interface Ingredient {id: string; count: number}
 export interface UpgradeOverrides {
-  upgradeRecipes?: Readonly<Record<string, {chance?: number; materials?: unknown; target?: string | null}>>;
+  upgradeRecipes?: Readonly<Record<string, {chance?: number; gold?: number; materials?: unknown; target?: string | null}>>;
   evolutions?: Readonly<Record<string, {gold?: number; materials?: unknown; target?: string | null}>>;
 }
 export interface UpgradeBonuses {
@@ -88,7 +88,8 @@ export function quoteUpgrade(itemId: string, level: number, context: UpgradeCont
 
   const whiteSet = Object.hasOwn(rules.recipes.saiyan, itemId) && rules.recipes.saiyan[itemId]?.startsWith('sayan-50-') ||
     defaultTarget?.startsWith('earth-100-');
-  const gold = evolutionMaterials ? evolutionGold! :
+  const customGold=custom?.gold;
+  const gold = typeof customGold==='number'&&Number.isSafeInteger(customGold)&&customGold>=0 ? customGold : evolutionMaterials ? evolutionGold! :
     tier || whiteSet ? rules.goldPerStep * ((tier?.stepOffset ?? 0) + level + 1) : 0;
   // Wallet amounts must be represented exactly even for uncapped sets.
   if (!Number.isSafeInteger(gold)) return null;
