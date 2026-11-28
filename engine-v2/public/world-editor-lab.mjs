@@ -6,11 +6,12 @@ const assets=globalThis.DBIEditorTerrain.props;
  const groups=new Map();for(const [index,a] of assets.entries()){const group=a.group||'Inne';if(!groups.has(group)){const opt=document.createElement('optgroup');opt.label=group;groups.set(group,opt);}groups.get(group).append(new Option(a.name,String(index)));}
  el('asset').replaceChildren(new Option('Bez grafiki',''),...groups.values());
  let token=null,project=null,revisionId=null,publicationId=null,publishedRevision=null,selected=null,dirty=false,fieldDirty=false,busy=false;
+let encounterCatalog=[];
 const undoStack=[],redoStack=[];
 function checkpoint(){undoStack.push({project:structuredClone(project),selected});if(undoStack.length>30)undoStack.shift();redoStack.length=0;}
 function clearHistory(){undoStack.length=0;redoStack.length=0;}
 function travel(from,to){if(busy||fieldDirty||!from.length)return;to.push({project:structuredClone(project),selected});const state=from.pop();project=state.project;selected=state.selected;dirty=true;listMaps();renderMap();controls();}
-const visual=createMapCanvas(el('mapCanvas'),el('canvasInfo'),{getTool:()=>({mode:el('tool').value,effect:el('objectEffect').value,brushMode:el('brushMode').value,brushRadius:Number(el('brushRadius').value),width:Number(el('objectWidth').value),height:Number(el('objectHeight').value),rotation:Number(el('objectRotation').value),layer:Number(el('objectLayer').value),asset:el('asset').value===''?null:assets[Number(el('asset').value)],tile:Number(el('tile').value),kind:el('kind').value,label:el('markerLabel').value,to:el('targetMap').value,portalId:crypto.randomUUID()}),canRemove:(map,marker)=>{
+const visual=createMapCanvas(el('mapCanvas'),el('canvasInfo'),{getTool:()=>({mode:el('tool').value,effect:el('objectEffect').value,brushMode:el('brushMode').value,brushRadius:Number(el('brushRadius').value),width:Number(el('objectWidth').value),height:Number(el('objectHeight').value),rotation:Number(el('objectRotation').value),layer:Number(el('objectLayer').value),asset:el('asset').value===''?null:assets[Number(el('asset').value)],tile:Number(el('tile').value),kind:el('kind').value,encounterIds:selectedEncounterIds(),label:el('markerLabel').value,to:el('targetMap').value,portalId:crypto.randomUUID()}),canRemove:(map,marker)=>{
  if(marker.kind==='portals'){
   const p=map.portals[marker.index],id=p.portalId||('xy:'+p.x+':'+p.y);
   if(project.maps.some(m=>m.portals?.some(t=>t.to===map.id&&t.targetPortalId===id))){status('Portal jest powiązany z innym portalem. Najpierw usuń powiązanie.');return false;}
@@ -29,7 +30,10 @@ function controls(){
  visual.setDisabled(busy||fieldDirty||!project);
  el('workspace').hidden=!project;el('logout').hidden=!token;
  for(const input of el('login').elements)input.disabled=busy||!!token;
- for(const id of ['search','maps','history','definition','logout','tool','kind','markerLabel','targetMap','tile','asset','newId','newName','newWidth','newHeight','newMap','objectWidth','objectHeight','objectRotation','objectLayer','brushMode','brushRadius','zoom','animation','objectEffect'])el(id).disabled=busy;
+ for(const id of ['search','maps','history','definition','logout','tool','kind','markerLabel','targetMap','tile','asset','newId','newName','newWidth','newHeight','newMap','objectWidth','objectHeight','objectRotation','objectLayer','brushMode','brushRadius','zoom','animation','objectEffect','encounterPicker','bindEncounter'])el(id).disabled=busy;
+ const kind=el('kind').value,map=project?.maps.find(m=>m.id===selected);
+ el('encounterPicker').disabled=busy||fieldDirty||!['mobs','boss'].includes(kind);
+ el('bindEncounter').disabled=busy||fieldDirty||!map?.[kind]||!['mobs','boss'].includes(kind)||!selectedEncounterIds().length;
  el('undo').disabled=busy||fieldDirty||!undoStack.length;
  el('redo').disabled=busy||fieldDirty||!redoStack.length;
  el('apply').disabled=busy||!selected||!fieldDirty;el('revert').disabled=busy||!fieldDirty;
@@ -43,7 +47,7 @@ function renderMap(){
  const map=project?.maps.find(m=>m.id===selected);
  el('mapTitle').textContent=map?map.name+' ['+map.id+']':'Wybierz mapę';
  el('definition').value=map?JSON.stringify(map,null,2):'';fieldDirty=false;visual.setMap(map??null);
- const oldTarget=el('targetMap').value;el('targetMap').replaceChildren(new Option('Wybierz mapę',''),...(project?.maps??[]).filter(m=>m.id!==selected).map(m=>new Option(m.name,m.id)));el('targetMap').value=oldTarget;
+ const oldTarget=el('targetMap').value;el('targetMap').replaceChildren(new Option('Wybierz mapę',''),...(project?.maps??[]).filter(m=>m.id!==selected).map(m=>new Option(m.name,m.id)));el('targetMap').value=oldTarget;renderEncounterPicker();
 }
 function listMaps(){
  const q=el('search').value.trim().toLowerCase();
@@ -52,7 +56,8 @@ function listMaps(){
  el('maps').value=selected??'';el('count').textContent=project.maps.length+' map';
 }
 async function load(){
- const [draft,published,history]=await Promise.all([request(root),request(root+'/published'),request(root+'/history')]);
+ const [draft,published,history,content]=await Promise.all([request(root),request(root+'/published'),request(root+'/history'),request('/api/v1/gm/content-studio')]);
+ encounterCatalog=content.definitions.filter(d=>d.kind==='enemy'&&['mob','boss'].includes(d.data.mode));
  project=draft.snapshot;revisionId=draft.revisionId;publicationId=published.publicationId;publishedRevision=published.revisionId;
  selected=project.maps.some(m=>m.id===selected)?selected:project.maps[0]?.id??null;
  dirty=false;clearHistory();listMaps();renderMap();
@@ -60,7 +65,7 @@ async function load(){
 }
 async function run(fn){if(busy)return;busy=true;controls();status('');try{await fn();}catch(e){status(e.status===409?'Konflikt wersji. Zachowano lokalne zmiany; skopiuj je przed ponownym wczytaniem.':e.message);}finally{busy=false;controls();}}
 el('login').addEventListener('submit',e=>{e.preventDefault();void run(async()=>{try{const password=el('password').value;el('password').value='';token=(await request('/api/v1/auth/login',{login:el('user').value,password})).token;await load();status('Zalogowano.');}catch(e){if(token)try{await request('/api/v1/auth/logout',{});}catch{}token=null;project=null;throw e;}});});
-el('logout').addEventListener('click',()=>{if((dirty||fieldDirty)&&!confirm('Odrzucić niezapisane zmiany?'))return;void run(async()=>{try{await request('/api/v1/auth/logout',{});}finally{clearHistory();visual.setMap(null);token=null;project=null;revisionId=null;publicationId=null;publishedRevision=null;selected=null;dirty=false;fieldDirty=false;el('definition').value='';el('maps').replaceChildren();el('history').replaceChildren();}});});
+el('logout').addEventListener('click',()=>{if((dirty||fieldDirty)&&!confirm('Odrzucić niezapisane zmiany?'))return;void run(async()=>{try{await request('/api/v1/auth/logout',{});}finally{clearHistory();visual.setMap(null);token=null;project=null;encounterCatalog=[];revisionId=null;publicationId=null;publishedRevision=null;selected=null;dirty=false;fieldDirty=false;el('definition').value='';el('maps').replaceChildren();el('history').replaceChildren();}});});
 el('newMap').addEventListener('click',()=>{
  if(busy||!project||fieldDirty)return;
  try{const id=el('newId').value.trim();if(project.maps.some(m=>m.id===id))throw Error('ID już istnieje');const m=newTerrainMap({id,name:el('newName').value.trim(),sizeX:Number(el('newWidth').value),sizeY:Number(el('newHeight').value),tile:Number(el('tile').value)});checkpoint();project.maps.push(m);selected=id;dirty=true;listMaps();renderMap();status('Utworzono mapę w szkicu.');}catch(e){status(e.message);}controls();
@@ -79,4 +84,24 @@ el('save').addEventListener('click',()=>void run(async()=>{const r=await request
 el('reload').addEventListener('click',()=>{if((dirty||fieldDirty)&&!confirm('Odrzucić niezapisane zmiany?'))return;void run(load);});
 el('restore').addEventListener('click',()=>{if(!confirm('Przywrócić wybraną wersję jako nowy szkic?'))return;void run(async()=>{const r=await request(root+'/restore',{revisionId:el('history').value,expectedRevisionId:revisionId});project=r.snapshot;revisionId=r.revisionId;dirty=false;selected=project.maps.some(m=>m.id===selected)?selected:project.maps[0]?.id??null;listMaps();renderMap();await load();status('Przywrócono szkic.');});});
 el('publish').addEventListener('click',()=>{if(!confirm('Zatwierdzić zapisany szkic do publikacji testowej? Publiczna gra nie zmieni się.'))return;void run(async()=>{const r=await request(root+'/publish',{revisionId,expectedPublicationId:publicationId});publicationId=r.publicationId;publishedRevision=r.revisionId;status('Zatwierdzono publikację testową.');});});
+
+function selectedEncounterIds(){return Array.from(el('encounterPicker').selectedOptions,o=>o.value);}
+function renderEncounterPicker(){
+ const kind=el('kind').value,map=project?.maps.find(m=>m.id===selected);
+ const mode=kind==='mobs'?'mob':kind==='boss'?'boss':null;
+ const rows=mode&&map?encounterCatalog.filter(d=>d.data.mode===mode&&d.data.mapId===map.id).sort((a,b)=>(a.data.variant??0)-(b.data.variant??0)):[];
+ const bound=map?.[kind]?.encounterIds;
+ const picker=el('encounterPicker');
+ picker.replaceChildren(...rows.map(d=>{const o=new Option(d.data.name+' • poziom '+d.data.level,d.id);o.selected=bound?bound.includes(d.id):true;return o;}));
+ el('encounterInfo').textContent=!mode?'Wybierz Expowisko lub Boss.':!rows.length?'Brak opublikowanych przeciwników tej mapy. Utwórz ich w Content Studio.':bound?'Przypisano: '+bound.join(', '):'Domyślne warianty mapy; wybierz i przypisz własny zestaw.';
+}
+el('kind').addEventListener('change',()=>{renderEncounterPicker();controls();});
+el('encounterPicker').addEventListener('change',controls);
+el('bindEncounter').addEventListener('click',()=>{
+ const kind=el('kind').value,map=project?.maps.find(m=>m.id===selected),ids=selectedEncounterIds();
+ if(busy||fieldDirty||!['mobs','boss'].includes(kind)||!map?.[kind]||!ids.length)return;
+ if(ids.length>(kind==='boss'?1:3)){status('Za dużo przeciwników.');return;}
+ checkpoint();map[kind].encounterIds=ids;if(map.geometry)map.geometry.complete=false;dirty=true;renderMap();controls();status('Przypisano przeciwników do punktu w szkicu.');
+});
+
 controls();
