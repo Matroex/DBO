@@ -1,3 +1,4 @@
+let planCatalog={},planWorking=null,planDirty=false;
 const el=id=>document.getElementById(id),root='/api/v1/gm/content-studio';
 const requirements=['none','story','level','kill','boss','item','upgrade','quest','climb','quest-victory','spirit-point','white-belt'];
 el('requirement').replaceChildren(...requirements.map(v=>new Option(v,v)));
@@ -89,13 +90,14 @@ function renderLocation(){
 function lockedStructure(){return definitions.some(d=>d.kind==='quest'&&d.data.steps?.some(s=>s.requirement==='quest-victory'&&s.requiredQuestId===selected))||definitions.some(d=>d.kind==='quest'&&d.data.legacyPrerequisite?.kind===selected&&d.data.legacyPrerequisite.stage!==undefined);}
 
 function controls(){
+ planControls();
  pickupControls();
  techniqueControls();
  el('workspace').hidden=!revision;el('logout').hidden=!token;el('login').hidden=!!token;
  for(const n of el('login').elements)n.disabled=busy;
  for(const id of ['draft','resume','resumeId','search','quests','steps','logout'])el(id).disabled=busy;
- el('audit').disabled=busy||!revision||dirty||rawDirty||techniqueDirty||pickupDirty;
- const reviewed=review?.revisionId===revision?.id&&review?.ok&&typeof review.fingerprint==='string'&&!dirty&&!rawDirty&&!techniqueDirty&&!pickupDirty&&!el('auditPanel').hidden;
+ el('audit').disabled=busy||!revision||dirty||rawDirty||techniqueDirty||pickupDirty||planDirty;
+ const reviewed=review?.revisionId===revision?.id&&review?.ok&&typeof review.fingerprint==='string'&&!dirty&&!rawDirty&&!techniqueDirty&&!pickupDirty&&!planDirty&&!el('auditPanel').hidden;
  el('publish').disabled=busy||!reviewed||!editable()||!publishedId;
  el('restore').disabled=busy||!reviewed||revision?.status!=='archived'||!publishedId;
  el('history').disabled=busy||!revision;
@@ -125,11 +127,11 @@ function render(){
  el('raw').value=JSON.stringify(s,null,2);rawDirty=false;renderSpecial();controls();
 }
 function select(id){el('auditPanel').hidden=true;const d=definitions.find(d=>d.kind==='quest'&&d.id===id);selected=d?.id??null;working=d?structuredClone(d.data):null;index=0;dirty=false;rawDirty=false;list();render();controls();}
-function load(data,isDraft=false){review=null;revision={...data.revision,status:data.revision.status??(isDraft?'draft':'published')};if(revision.status==='published')publishedId=revision.id;definitions=data.definitions;loadTechniques();loadPickups();el('itemOptions').replaceChildren(...definitions.filter(d=>d.kind==='item').map(d=>new Option(d.data.name??d.id,d.id)));select(definitions.find(d=>d.kind==='quest')?.id);}
+function load(data,isDraft=false){review=null;revision={...data.revision,status:data.revision.status??(isDraft?'draft':'published')};if(revision.status==='published')publishedId=revision.id;definitions=data.definitions;loadPlanRules();loadTechniques();loadPickups();el('itemOptions').replaceChildren(...definitions.filter(d=>d.kind==='item').map(d=>new Option(d.data.name??d.id,d.id)));select(definitions.find(d=>d.kind==='quest')?.id);}
 async function run(fn){if(busy)return;busy=true;controls();try{await fn();}catch(e){status('Błąd: '+e.message);}finally{busy=false;controls();}}
-const discard=()=>!(dirty||rawDirty||techniqueDirty||pickupDirty)||confirm('Odrzucić niezapisane zmiany?');
-el('login').addEventListener('submit',e=>{e.preventDefault();void run(async()=>{try{const password=el('password').value;el('password').value='';token=(await request('/api/v1/auth/login',{login:el('username').value,password})).token;const [data,catalog]=await Promise.all([request(root),request(root+'/catalog')]);maps=catalog.maps;el('mapOptions').replaceChildren(...maps.map(m=>new Option(m.name,m.id)));load(data);status('Zalogowano.');}catch(e){if(token)try{await request('/api/v1/auth/logout',{});}catch{}token=null;revision=null;throw e;}});});
-el('logout').onclick=()=>{if(discard())void run(async()=>{try{await request('/api/v1/auth/logout',{});}finally{token=null;revision=null;review=null;publishedId=null;el('historyPanel').hidden=true;definitions=[];pickupDirty=false;pickupId=null;techniqueDirty=false;techniqueId=null;working=null;el('auditPanel').hidden=true;dirty=false;rawDirty=false;el('raw').value='';}});};
+const discard=()=>!(dirty||rawDirty||techniqueDirty||pickupDirty||planDirty)||confirm('Odrzucić niezapisane zmiany?');
+el('login').addEventListener('submit',e=>{e.preventDefault();void run(async()=>{try{const password=el('password').value;el('password').value='';token=(await request('/api/v1/auth/login',{login:el('username').value,password})).token;const [data,catalog]=await Promise.all([request(root),request(root+'/catalog')]);maps=catalog.maps;planCatalog=catalog.planBonuses??{};el('mapOptions').replaceChildren(...maps.map(m=>new Option(m.name,m.id)));load(data);status('Zalogowano.');}catch(e){if(token)try{await request('/api/v1/auth/logout',{});}catch{}token=null;revision=null;throw e;}});});
+el('logout').onclick=()=>{if(discard())void run(async()=>{try{await request('/api/v1/auth/logout',{});}finally{token=null;revision=null;review=null;publishedId=null;el('historyPanel').hidden=true;definitions=[];planWorking=null;planDirty=false;loadPlanRules();pickupDirty=false;pickupId=null;techniqueDirty=false;techniqueId=null;working=null;el('auditPanel').hidden=true;dirty=false;rawDirty=false;el('raw').value='';}});};
 el('draft').onclick=()=>void run(async()=>{load(await request(root+'/draft',{expectedPublishedId:revision.id}),true);status('Utworzono szkic.');});
 el('resume').onclick=()=>{if(discard())void run(async()=>{load(await request(root+'/revision/'+encodeURIComponent(el('resumeId').value.trim())));status('Otwarto wersję.');});};
 el('search').oninput=list;
@@ -155,7 +157,7 @@ el('removeStep').onclick=()=>{if(mutable()&&!lockedStructure()&&working.steps.le
 el('addReward').onclick=()=>{if(!mutable())return;const s=working.steps[index];if(!Array.isArray(s.rewards)){s.rewards=s.rewardType&&s.rewardType!=='none'?[{type:s.rewardType,item:s.rewardItem,amount:s.rewardAmount}]:[];delete s.rewardType;delete s.rewardItem;delete s.rewardAmount;}if(s.rewards.length>=100)return;s.rewards.push({type:'none',amount:0});changed();renderSpecial();};
 const issueLabels={invalid_definition:'Nieprawidłowa definicja',identity_mismatch:'Niezgodne ID',missing_map:'Brak mapy',missing_teleport_map:'Brak mapy docelowej',missing_item:'Brak przedmiotu',missing_reward_item:'Brak przedmiotu nagrody',missing_boss:'Brak bossa',missing_technique:'Brak techniki',missing_quest:'Brak wymaganej misji',missing_story_step:'Brak wymaganej walki',legacy_stage_mismatch:'Niezgodna liczba etapów',dependency_cycle:'Zapętlona zależność'};
 el('audit').onclick=()=>void run(async()=>{
- if(!revision||dirty||rawDirty)return;
+ if(!revision||dirty||rawDirty||planDirty)return;
  el('auditPanel').hidden=true;
  const report=await request(root+'/audit/'+encodeURIComponent(revision.id));
  review={...report,revisionId:revision.id};
@@ -176,7 +178,7 @@ el('history').onclick=()=>void run(showHistory);
 el('historyList').onchange=controls;
 el('openHistory').onclick=()=>{if(discard())void run(async()=>{load(await request(root+'/revision/'+encodeURIComponent(el('historyList').value)));status('Otwarto wersję historyczną.');});};
 async function activate(action){
- if(!review?.ok||review.revisionId!==revision.id||dirty||rawDirty||el('auditPanel').hidden)throw Error('Najpierw sprawdź zapisaną wersję.');
+ if(!review?.ok||review.revisionId!==revision.id||dirty||rawDirty||planDirty||el('auditPanel').hidden)throw Error('Najpierw sprawdź zapisaną wersję.');
  if(!confirm(action==='restore'?'Przywrócić tę wersję w laboratorium? Postępy postaci nie zostaną cofnięte.':'Opublikować sprawdzoną wersję w laboratorium?'))return;
  const payload={revisionId:revision.id,expectedPublishedId:publishedId,expectedFingerprint:review.fingerprint};
  try{await request(root+'/'+action,payload);}catch(e){review=null;el('auditPanel').hidden=true;throw e;}
@@ -232,7 +234,7 @@ el('techniqueSave').onclick=()=>void run(async()=>{
  const result=await request(root+'/edit',{revisionId:revision.id,kind:'technique',id:d.id,expectedData:d.data,data});
  d.data=result.definition.data;loadTechniques();status('Zapisano technikę w szkicu.');
 });
-window.addEventListener('beforeunload',e=>{if(dirty||rawDirty||techniqueDirty||pickupDirty){e.preventDefault();e.returnValue='';}});
+window.addEventListener('beforeunload',e=>{if(dirty||rawDirty||techniqueDirty||pickupDirty||planDirty){e.preventDefault();e.returnValue='';}});
 const pickupFields=['pickupMap','pickupItem','pickupX','pickupY','pickupAmount','pickupWhen','pickupQuest','pickupStage'];
 function loadPickups(){
  const rows=definitions.filter(d=>d.kind==='pickup');
@@ -305,4 +307,62 @@ el('pickupPreview').onclick=e=>{
  el('pickupY').value=Math.round(Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))*map.sizeY*32);
  pickupChanged();
 };
+
+function planDefinition(){return definitions.find(d=>d.kind==='plan_rules'&&d.id==='equipment-plans');}
+function planChanged(){planDirty=true;review=null;el('auditPanel').hidden=true;controls();}
+function loadPlanRules(){
+ planWorking=planDefinition()?structuredClone(planDefinition().data):null;planDirty=false;
+ const host=el('planChanceFields');host.replaceChildren();
+ if(planWorking)planWorking.chances.forEach((v,i)=>{
+  const label=document.createElement('label'),input=document.createElement('input');
+  label.textContent=(i+1)+'. bonus (%)';input.type='number';input.min='0';input.max='100';input.step='any';input.value=v;
+  input.oninput=()=>{planWorking.chances[i]=input.valueAsNumber;planChanged();};
+  label.append(input);host.append(label);
+ });
+ const pools=el('planPoolSelect'),previous=pools.value;
+ pools.replaceChildren(...(planWorking?['plans','chips'].flatMap(kind=>Object.keys(planWorking[kind]).map(key=>new Option((kind==='plans'?'Plan: ':'Czip: ')+key,kind+':'+key))):[]));
+ if([...pools.options].some(o=>o.value===previous))pools.value=previous;
+ const bonuses=el('planBonusSelect'),oldBonus=bonuses.value;
+ bonuses.replaceChildren(...Object.entries(planCatalog).map(([key,d])=>new Option(d.label+' ['+key+']',key)));
+ if(Object.hasOwn(planCatalog,oldBonus))bonuses.value=oldBonus;
+ renderPlanPool();renderPlanRange();
+}
+function selectedPlanPool(){const [kind,key]=el('planPoolSelect').value.split(':');return planWorking?.[kind]?.[key];}
+function renderPlanPool(){
+ const host=el('planPoolFields');host.replaceChildren();const pool=selectedPlanPool();if(!pool)return;
+ for(const [key,d] of Object.entries(planCatalog)){
+  const label=document.createElement('label'),input=document.createElement('input');
+  input.type='checkbox';input.checked=pool.includes(key);input.onchange=()=>{if(input.checked&&!pool.includes(key))pool.push(key);else if(!input.checked&&pool.includes(key))pool.splice(pool.indexOf(key),1);planChanged();};
+  label.append(input,document.createTextNode(d.label+' ['+key+']'));host.append(label);
+ }
+}
+function renderPlanRange(){
+ const key=el('planBonusSelect').value,d=planCatalog[key],r=planWorking?.ranges?.[key]??d;
+ for(const [id,k] of [['planMin','min'],['planMax','max']]){const input=el(id);input.value=r?.[k]??'';input.step=d?String(1/d.scale):'1';input.max='1000000';}
+ el('planRangeHint').textContent=d?'Domyślnie: '+d.min+' – '+d.max+(planWorking?.ranges?.[key]?' · zakres własny':''):'';
+}
+function planControls(){
+ const disabled=busy||!editable()||!planWorking;
+ for(const id of ['planMin','planMax','planRangeApply','planRangeReset'])el(id).disabled=disabled;
+ for(const id of ['planPoolSelect','planBonusSelect'])el(id).disabled=busy||!planWorking;
+ for(const input of el('planRulesPanel').querySelectorAll('input'))input.disabled=disabled;
+ el('planRulesSave').disabled=disabled||!planDirty;
+ el('planRulesDiscard').disabled=busy||!planDirty;
+}
+el('planPoolSelect').onchange=()=>{renderPlanPool();planControls();};
+el('planBonusSelect').onchange=()=>{renderPlanRange();planControls();};
+el('planRangeApply').onclick=()=>{
+ const key=el('planBonusSelect').value,d=planCatalog[key],min=el('planMin').valueAsNumber,max=el('planMax').valueAsNumber;
+ if(!d||![min,max].every(v=>Number.isFinite(v)&&v>=0&&v<=1000000&&Number.isInteger(v*d.scale))||min>max){status('Nieprawidłowy zakres bonusu.');return;}
+ (planWorking.ranges??={})[key]={min,max};renderPlanRange();planChanged();
+};
+el('planRangeReset').onclick=()=>{const key=el('planBonusSelect').value;if(planWorking.ranges)delete planWorking.ranges[key];renderPlanRange();planChanged();};
+el('planRulesDiscard').onclick=()=>{loadPlanRules();controls();};
+el('planRulesSave').onclick=()=>void run(async()=>{
+ const d=planDefinition();if(!d||!planWorking||!editable())return;
+ if(planWorking.chances.some(v=>!Number.isFinite(v)||v<0||v>100))throw Error('Nieprawidłowa szansa powodzenia');
+ const result=await request(root+'/edit',{revisionId:revision.id,kind:'plan_rules',id:d.id,expectedData:d.data,data:planWorking});
+ d.data=result.definition.data;loadPlanRules();status('Zapisano zasady planów i czipów w szkicu.');
+});
+
 controls();
