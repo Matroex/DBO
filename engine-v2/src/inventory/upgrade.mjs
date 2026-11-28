@@ -2,9 +2,9 @@ import {createHash,randomInt} from 'node:crypto';
 import {quoteUpgrade,resolveUpgrade} from '../../dist/domain/upgrade.js';
 import {validateItemScalingRules} from '../../dist/domain/item-scaling.js';
 import {resolveSmithBonuses} from '../../dist/domain/smith-bonuses.js';
-import {smithProfessionProgress,smithProfessionV1} from '../../dist/domain/smith-profession.js';
+import {smithProfessionProgress} from '../../dist/domain/smith-profession.js';
 import {quoteQuality,validateQualityRecipes,defaultQualityRecipes} from '../../dist/domain/quality-upgrade.js';
-import {recordSmithExperience} from './smith-experience.mjs';
+import {recordSmithExperience,loadSmithRules} from './smith-experience.mjs';
 import {changeWallet} from '../economy/wallet.mjs';
 
 function readCatalog(rows){
@@ -49,12 +49,13 @@ async function loadContext(db,characterId,race,bonuses){
   "SELECT kind,definition_id,data FROM content_definitions WHERE revision_id=$1 AND (kind='item' OR (kind='combat_rules' AND definition_id IN ('item_scaling','sign_bonuses')) OR (kind='recipe' AND definition_id='equipment-upgrades') OR (kind='quality_rules' AND definition_id='equipment-quality'))",[revision.id]);
  const {definitions,catalog}=readCatalog(content.filter(row=>row.kind==='item'));
  const scaling=validateItemScalingRules(content.find(row=>row.definition_id==='item_scaling'&&row.kind==='combat_rules')?.data);
+ const smithRules=await loadSmithRules(db,revision.id);
  let profession;
  if(!bonuses){
   const {rows:[progress]}=await db.query(
    "SELECT COALESCE(s.level,0) AS rank,COALESCE(q.level,0) AS quality_rank,COALESCE(p.experience,0) AS experience FROM characters c LEFT JOIN character_skills s ON s.character_id=c.id AND s.skill_id='kowalstwo' LEFT JOIN character_skills q ON q.character_id=c.id AND q.skill_id='kowalstwo2' LEFT JOIN character_smith_progress p ON p.character_id=c.id WHERE c.id=$1",
    [characterId]);
-  profession=smithProfessionProgress(progress.experience);
+  profession=smithProfessionProgress(progress.experience,smithRules);
   const {rows:stats}=await db.query("SELECT stat_id,value FROM character_stats WHERE character_id=$1 AND stat_id IN ('upgradeChancePct','upgradeMaterialDiscount','qualityChancePct')",[characterId]);
   const {rows:worn}=await db.query(
    "SELECT definition_id,upgrade_level,attributes FROM inventory_items WHERE character_id=$1 AND equipment_slot LIKE 'main:%'",[characterId]);
@@ -64,7 +65,7 @@ async function loadContext(db,characterId,race,bonuses){
   }));
   const signs=content.find(row=>row.definition_id==='sign_bonuses'&&row.kind==='combat_rules')?.data??{};
   const equipmentBonuses=resolveSmithBonuses(scaling,signs,Object.fromEntries(stats.map(row=>[row.stat_id,Number(row.value)])),equipment);
-  const checkpoint=smithProfessionV1.qualityCheckpoint;
+  const checkpoint=smithRules.qualityCheckpoint;
   const qualityBonus=Math.min(10,progress.quality_rank)+equipmentBonuses.qualityChance+
    (profession.level>=checkpoint.level?checkpoint.chance:0);
   bonuses={smithRank:progress.rank,smithCheckpoint:profession.upgradeBonus,...equipmentBonuses,qualityBonus};
@@ -72,7 +73,7 @@ async function loadContext(db,characterId,race,bonuses){
  const overrides=content.find(row=>row.kind==='recipe')?.data;
  const qualityRules=content.find(row=>row.kind==='quality_rules')?.data;
  const qualityRecipes=qualityRules?validateQualityRecipes(qualityRules.recipes):defaultQualityRecipes;
- return {revision,definitions,scaling,profession,context:{race,catalog,bonuses,overrides,qualityRecipes}};
+ return {revision,definitions,scaling,profession,context:{race,catalog,bonuses,overrides,qualityRecipes,smithRules}};
 }
 
 function itemQuality(source,row,scaling){
@@ -158,7 +159,7 @@ export async function upgradeBagItem(pool,{accountId,characterId,itemId,operatio
   }
   const result={success,quote,itemId:row.id,definitionId:item.definitionId,qualityId,level:item.level,bagSlot:item.bagSlot};
   if(kind==='quality'){
-   const award=await recordSmithExperience(db,{characterId,operationId,kind,tier:quality,success});
+   const award=await recordSmithExperience(db,{characterId,operationId,kind,tier:quality,success,revisionId:revision.id,rules:context.smithRules});
    if(award.replayed)throw Error('Upgrade operation conflict');
    result.experienceGained=award.gained;
   }
