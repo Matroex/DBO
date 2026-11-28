@@ -1,7 +1,7 @@
 const el=id=>document.getElementById(id),root='/api/v1/gm/content-studio';
 const requirements=['none','story','level','kill','boss','item','upgrade','quest','climb','quest-victory','spirit-point','white-belt'];
 el('requirement').replaceChildren(...requirements.map(v=>new Option(v,v)));
-let maps=[];
+let maps=[],review=null,publishedId=null;
 let token=null,revision=null,definitions=[],selected=null,working=null,index=0,busy=false,dirty=false,rawDirty=false;
 const status=s=>el('status').textContent=s;
 async function request(path,payload){
@@ -67,6 +67,11 @@ function controls(){
  for(const n of el('login').elements)n.disabled=busy;
  for(const id of ['draft','resume','resumeId','search','quests','steps','logout'])el(id).disabled=busy;
  el('audit').disabled=busy||!revision||dirty||rawDirty;
+ const reviewed=review?.revisionId===revision?.id&&review?.ok&&typeof review.fingerprint==='string'&&!dirty&&!rawDirty&&!el('auditPanel').hidden;
+ el('publish').disabled=busy||!reviewed||!editable()||!publishedId;
+ el('restore').disabled=busy||!reviewed||revision?.status!=='archived'||!publishedId;
+ el('history').disabled=busy||!revision;
+ el('historyList').disabled=busy;el('openHistory').disabled=busy||!el('historyList').value;
  el('draft').disabled=busy||editable();el('save').disabled=busy||!editable()||!dirty||rawDirty;
  for(const id of ['name','mapId','dialog','button','stepMap','requirement','target','count','raw','applyRaw'])el(id).disabled=busy||!editable()||!working;
  el('applyRaw').disabled=busy||!editable()||!rawDirty;
@@ -92,11 +97,11 @@ function render(){
  el('raw').value=JSON.stringify(s,null,2);rawDirty=false;renderSpecial();controls();
 }
 function select(id){el('auditPanel').hidden=true;const d=definitions.find(d=>d.kind==='quest'&&d.id===id);selected=d?.id??null;working=d?structuredClone(d.data):null;index=0;dirty=false;rawDirty=false;list();render();controls();}
-function load(data,isDraft=false){revision={...data.revision,status:data.revision.status??(isDraft?'draft':'published')};definitions=data.definitions;el('itemOptions').replaceChildren(...definitions.filter(d=>d.kind==='item').map(d=>new Option(d.data.name??d.id,d.id)));select(definitions.find(d=>d.kind==='quest')?.id);}
+function load(data,isDraft=false){review=null;revision={...data.revision,status:data.revision.status??(isDraft?'draft':'published')};if(revision.status==='published')publishedId=revision.id;definitions=data.definitions;el('itemOptions').replaceChildren(...definitions.filter(d=>d.kind==='item').map(d=>new Option(d.data.name??d.id,d.id)));select(definitions.find(d=>d.kind==='quest')?.id);}
 async function run(fn){if(busy)return;busy=true;controls();try{await fn();}catch(e){status('Błąd: '+e.message);}finally{busy=false;controls();}}
 const discard=()=>!(dirty||rawDirty)||confirm('Odrzucić niezapisane zmiany?');
 el('login').addEventListener('submit',e=>{e.preventDefault();void run(async()=>{try{const password=el('password').value;el('password').value='';token=(await request('/api/v1/auth/login',{login:el('username').value,password})).token;const [data,catalog]=await Promise.all([request(root),request(root+'/catalog')]);maps=catalog.maps;el('mapOptions').replaceChildren(...maps.map(m=>new Option(m.name,m.id)));load(data);status('Zalogowano.');}catch(e){if(token)try{await request('/api/v1/auth/logout',{});}catch{}token=null;revision=null;throw e;}});});
-el('logout').onclick=()=>{if(discard())void run(async()=>{try{await request('/api/v1/auth/logout',{});}finally{token=null;revision=null;definitions=[];working=null;el('auditPanel').hidden=true;dirty=false;rawDirty=false;el('raw').value='';}});};
+el('logout').onclick=()=>{if(discard())void run(async()=>{try{await request('/api/v1/auth/logout',{});}finally{token=null;revision=null;review=null;publishedId=null;el('historyPanel').hidden=true;definitions=[];working=null;el('auditPanel').hidden=true;dirty=false;rawDirty=false;el('raw').value='';}});};
 el('draft').onclick=()=>void run(async()=>{load(await request(root+'/draft',{expectedPublishedId:revision.id}),true);status('Utworzono szkic.');});
 el('resume').onclick=()=>{if(discard())void run(async()=>{load(await request(root+'/revision/'+encodeURIComponent(el('resumeId').value.trim())));status('Otwarto wersję.');});};
 el('search').oninput=list;
@@ -125,6 +130,7 @@ el('audit').onclick=()=>void run(async()=>{
  if(!revision||dirty||rawDirty)return;
  el('auditPanel').hidden=true;
  const report=await request(root+'/audit/'+encodeURIComponent(revision.id));
+ review={...report,revisionId:revision.id};
  el('auditSummary').textContent='Sprawdzone misje: '+report.questCount+' · Błędy: '+report.issues.length+' · '+(report.ok?'Brak wykrytych błędów':'Wymagana korekta');
  el('auditIssues').replaceChildren(...report.issues.map(issue=>{
   const li=document.createElement('li');li.textContent=issue.id+(issue.step===null?'':' · etap '+(issue.step+1))+' — '+(issueLabels[issue.code]??issue.code)+' ['+(issue.target??'')+']';
@@ -132,5 +138,23 @@ el('audit').onclick=()=>void run(async()=>{
  }));
  el('auditPanel').hidden=false;status('Zakończono kontrolę zapisanej wersji.');
 });
+async function showHistory(){
+ const data=await request(root+'/history');
+ el('historyList').replaceChildren(...data.revisions.map(r=>new Option('Wersja '+r.revision+' · '+r.status+' · '+(r.published_at??'')+' · '+r.id,r.id)));
+ publishedId=data.revisions.find(r=>r.status==='published')?.id??null;
+ el('historyPanel').hidden=false;
+}
+el('history').onclick=()=>void run(showHistory);
+el('historyList').onchange=controls;
+el('openHistory').onclick=()=>{if(discard())void run(async()=>{load(await request(root+'/revision/'+encodeURIComponent(el('historyList').value)));status('Otwarto wersję historyczną.');});};
+async function activate(action){
+ if(!review?.ok||review.revisionId!==revision.id||dirty||rawDirty||el('auditPanel').hidden)throw Error('Najpierw sprawdź zapisaną wersję.');
+ if(!confirm(action==='restore'?'Przywrócić tę wersję w laboratorium? Postępy postaci nie zostaną cofnięte.':'Opublikować sprawdzoną wersję w laboratorium?'))return;
+ const payload={revisionId:revision.id,expectedPublishedId:publishedId,expectedFingerprint:review.fingerprint};
+ try{await request(root+'/'+action,payload);}catch(e){review=null;el('auditPanel').hidden=true;throw e;}
+ load(await request(root));await showHistory();status(action==='restore'?'Przywrócono wersję testową.':'Opublikowano wersję testową.');
+}
+el('publish').onclick=()=>void run(()=>activate('publish'));
+el('restore').onclick=()=>void run(()=>activate('restore'));
 window.addEventListener('beforeunload',e=>{if(dirty||rawDirty){e.preventDefault();e.returnValue='';}});
 controls();
