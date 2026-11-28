@@ -1,3 +1,4 @@
+let smithWorking=null,smithDirty=false;
 let upWorking=null,upSelection=null,upDirty=false;
 let craftSelected=null,craftWorking=null,craftDirty=false;
 let itemArtCatalog=[];
@@ -94,6 +95,7 @@ function renderLocation(){
 function lockedStructure(){return definitions.some(d=>d.kind==='quest'&&d.data.steps?.some(s=>s.requirement==='quest-victory'&&s.requiredQuestId===selected))||definitions.some(d=>d.kind==='quest'&&d.data.legacyPrerequisite?.kind===selected&&d.data.legacyPrerequisite.stage!==undefined);}
 
 function controls(){
+ smithControls();
  upControls();
  craftControls();
  itemControls();
@@ -103,8 +105,8 @@ function controls(){
  el('workspace').hidden=!revision;el('logout').hidden=!token;el('login').hidden=!!token;
  for(const n of el('login').elements)n.disabled=busy;
  for(const id of ['draft','resume','resumeId','search','quests','steps','logout'])el(id).disabled=busy;
- el('audit').disabled=busy||!revision||dirty||rawDirty||techniqueDirty||pickupDirty||planDirty||itemDirty||craftDirty||upDirty;
- const reviewed=review?.revisionId===revision?.id&&review?.ok&&typeof review.fingerprint==='string'&&!dirty&&!rawDirty&&!techniqueDirty&&!pickupDirty&&!planDirty&&!itemDirty&&!craftDirty&&!upDirty&&!el('auditPanel').hidden;
+ el('audit').disabled=busy||!revision||dirty||rawDirty||techniqueDirty||pickupDirty||planDirty||itemDirty||craftDirty||upDirty||smithDirty;
+ const reviewed=review?.revisionId===revision?.id&&review?.ok&&typeof review.fingerprint==='string'&&!dirty&&!rawDirty&&!techniqueDirty&&!pickupDirty&&!planDirty&&!itemDirty&&!craftDirty&&!upDirty&&!smithDirty&&!el('auditPanel').hidden;
  el('publish').disabled=busy||!reviewed||!editable()||!publishedId;
  el('restore').disabled=busy||!reviewed||revision?.status!=='archived'||!publishedId;
  el('history').disabled=busy||!revision;
@@ -134,11 +136,11 @@ function render(){
  el('raw').value=JSON.stringify(s,null,2);rawDirty=false;renderSpecial();controls();
 }
 function select(id){el('auditPanel').hidden=true;const d=definitions.find(d=>d.kind==='quest'&&d.id===id);selected=d?.id??null;working=d?structuredClone(d.data):null;index=0;dirty=false;rawDirty=false;list();render();controls();}
-function load(data,isDraft=false){review=null;revision={...data.revision,status:data.revision.status??(isDraft?'draft':'published')};if(revision.status==='published')publishedId=revision.id;definitions=data.definitions;loadItems();loadCrafts();loadUpgrades();loadPlanRules();loadTechniques();loadPickups();el('itemOptions').replaceChildren(...definitions.filter(d=>d.kind==='item').map(d=>new Option(d.data.name??d.id,d.id)));select(definitions.find(d=>d.kind==='quest')?.id);}
+function load(data,isDraft=false){review=null;revision={...data.revision,status:data.revision.status??(isDraft?'draft':'published')};if(revision.status==='published')publishedId=revision.id;definitions=data.definitions;loadSmithEditor();loadItems();loadCrafts();loadUpgrades();loadPlanRules();loadTechniques();loadPickups();el('itemOptions').replaceChildren(...definitions.filter(d=>d.kind==='item').map(d=>new Option(d.data.name??d.id,d.id)));select(definitions.find(d=>d.kind==='quest')?.id);}
 async function run(fn){if(busy)return;busy=true;controls();try{await fn();}catch(e){status('Błąd: '+e.message);}finally{busy=false;controls();}}
-const discard=()=>!(dirty||rawDirty||techniqueDirty||pickupDirty||planDirty||itemDirty||craftDirty||upDirty)||confirm('Odrzucić niezapisane zmiany?');
+const discard=()=>!(dirty||rawDirty||techniqueDirty||pickupDirty||planDirty||itemDirty||craftDirty||upDirty||smithDirty)||confirm('Odrzucić niezapisane zmiany?');
 el('login').addEventListener('submit',e=>{e.preventDefault();void run(async()=>{try{const password=el('password').value;el('password').value='';token=(await request('/api/v1/auth/login',{login:el('username').value,password})).token;const [data,catalog]=await Promise.all([request(root),request(root+'/catalog')]);maps=catalog.maps;planCatalog=catalog.planBonuses??{};itemArtCatalog=Array.isArray(catalog.itemArt)?catalog.itemArt:[];el('mapOptions').replaceChildren(...maps.map(m=>new Option(m.name,m.id)));load(data);status('Zalogowano.');}catch(e){if(token)try{await request('/api/v1/auth/logout',{});}catch{}token=null;revision=null;throw e;}});});
-el('logout').onclick=()=>{if(discard())void run(async()=>{try{await request('/api/v1/auth/logout',{});}finally{token=null;revision=null;review=null;publishedId=null;el('historyPanel').hidden=true;definitions=[];upWorking=null;upSelection=null;upDirty=false;loadUpgrades();craftSelected=null;craftWorking=null;craftDirty=false;loadCrafts();itemSelected=null;itemWorking=null;itemDirty=false;loadItems();planWorking=null;planDirty=false;loadPlanRules();pickupDirty=false;pickupId=null;techniqueDirty=false;techniqueId=null;working=null;el('auditPanel').hidden=true;dirty=false;rawDirty=false;el('raw').value='';}});};
+el('logout').onclick=()=>{if(discard())void run(async()=>{try{await request('/api/v1/auth/logout',{});}finally{token=null;revision=null;review=null;publishedId=null;el('historyPanel').hidden=true;definitions=[];loadSmithEditor();upWorking=null;upSelection=null;upDirty=false;loadUpgrades();craftSelected=null;craftWorking=null;craftDirty=false;loadCrafts();itemSelected=null;itemWorking=null;itemDirty=false;loadItems();planWorking=null;planDirty=false;loadPlanRules();pickupDirty=false;pickupId=null;techniqueDirty=false;techniqueId=null;working=null;el('auditPanel').hidden=true;dirty=false;rawDirty=false;el('raw').value='';}});};
 el('draft').onclick=()=>void run(async()=>{load(await request(root+'/draft',{expectedPublishedId:revision.id}),true);status('Utworzono szkic.');});
 el('resume').onclick=()=>{if(discard())void run(async()=>{load(await request(root+'/revision/'+encodeURIComponent(el('resumeId').value.trim())));status('Otwarto wersję.');});};
 el('search').oninput=list;
@@ -164,7 +166,7 @@ el('removeStep').onclick=()=>{if(mutable()&&!lockedStructure()&&working.steps.le
 el('addReward').onclick=()=>{if(!mutable())return;const s=working.steps[index];if(!Array.isArray(s.rewards)){s.rewards=s.rewardType&&s.rewardType!=='none'?[{type:s.rewardType,item:s.rewardItem,amount:s.rewardAmount}]:[];delete s.rewardType;delete s.rewardItem;delete s.rewardAmount;}if(s.rewards.length>=100)return;s.rewards.push({type:'none',amount:0});changed();renderSpecial();};
 const issueLabels={invalid_definition:'Nieprawidłowa definicja',identity_mismatch:'Niezgodne ID',missing_map:'Brak mapy',missing_teleport_map:'Brak mapy docelowej',missing_item:'Brak przedmiotu',missing_reward_item:'Brak przedmiotu nagrody',missing_boss:'Brak bossa',missing_technique:'Brak techniki',missing_quest:'Brak wymaganej misji',missing_story_step:'Brak wymaganej walki',legacy_stage_mismatch:'Niezgodna liczba etapów',dependency_cycle:'Zapętlona zależność'};
 el('audit').onclick=()=>void run(async()=>{
- if(!revision||dirty||rawDirty||planDirty||itemDirty||craftDirty||upDirty)return;
+ if(!revision||dirty||rawDirty||planDirty||itemDirty||craftDirty||upDirty||smithDirty)return;
  el('auditPanel').hidden=true;
  const report=await request(root+'/audit/'+encodeURIComponent(revision.id));
  review={...report,revisionId:revision.id};
@@ -185,7 +187,7 @@ el('history').onclick=()=>void run(showHistory);
 el('historyList').onchange=controls;
 el('openHistory').onclick=()=>{if(discard())void run(async()=>{load(await request(root+'/revision/'+encodeURIComponent(el('historyList').value)));status('Otwarto wersję historyczną.');});};
 async function activate(action){
- if(!review?.ok||review.revisionId!==revision.id||dirty||rawDirty||planDirty||itemDirty||craftDirty||upDirty||el('auditPanel').hidden)throw Error('Najpierw sprawdź zapisaną wersję.');
+ if(!review?.ok||review.revisionId!==revision.id||dirty||rawDirty||planDirty||itemDirty||craftDirty||upDirty||smithDirty||el('auditPanel').hidden)throw Error('Najpierw sprawdź zapisaną wersję.');
  if(!confirm(action==='restore'?'Przywrócić tę wersję w laboratorium? Postępy postaci nie zostaną cofnięte.':'Opublikować sprawdzoną wersję w laboratorium?'))return;
  const payload={revisionId:revision.id,expectedPublishedId:publishedId,expectedFingerprint:review.fingerprint};
  try{await request(root+'/'+action,payload);}catch(e){review=null;el('auditPanel').hidden=true;throw e;}
@@ -241,7 +243,7 @@ el('techniqueSave').onclick=()=>void run(async()=>{
  const result=await request(root+'/edit',{revisionId:revision.id,kind:'technique',id:d.id,expectedData:d.data,data});
  d.data=result.definition.data;loadTechniques();status('Zapisano technikę w szkicu.');
 });
-window.addEventListener('beforeunload',e=>{if(dirty||rawDirty||techniqueDirty||pickupDirty||planDirty||itemDirty||craftDirty||upDirty){e.preventDefault();e.returnValue='';}});
+window.addEventListener('beforeunload',e=>{if(dirty||rawDirty||techniqueDirty||pickupDirty||planDirty||itemDirty||craftDirty||upDirty||smithDirty){e.preventDefault();e.returnValue='';}});
 const pickupFields=['pickupMap','pickupItem','pickupX','pickupY','pickupAmount','pickupWhen','pickupQuest','pickupStage'];
 function loadPickups(){
  const rows=definitions.filter(d=>d.kind==='pickup');
@@ -702,5 +704,75 @@ async function saveUp(remove=false){
 }
 el('upSave').onclick=()=>void run(()=>saveUp());
 el('upReset').onclick=()=>{if(confirm('Usunąć indywidualną recepturę i przywrócić reguły domyślne?'))void run(()=>saveUp(true));};
+
+
+function smithDefinition(){return definitions.find(d=>d.kind==='smith_rules'&&d.id==='profession');}
+function loadSmithEditor(){
+ const d=smithDefinition();smithWorking=d?structuredClone(d.data):null;smithDirty=false;
+ if(smithWorking){
+  smithWorking.trainingResultCheckpoint??={level:5,chance:5};
+  smithWorking.smithDropCheckpoint??={level:10,chance:1};
+  smithWorking.trainingBaseCheckpoint??={level:25,chance:5};
+ }
+ renderSmithEditor();
+}
+function smithChanged(){smithDirty=true;review=null;el('auditPanel').hidden=true;smithSummary();controls();}
+function smithNumber(parent,label,value,min,max,step,write){
+ const field=document.createElement('label');field.textContent=label;
+ const input=document.createElement('input');input.type='number';input.min=String(min);input.max=String(max);input.step=String(step);input.value=value;
+ input.oninput=()=>{write(input.valueAsNumber);smithChanged();};
+ field.append(input);parent.append(field);
+}
+function smithSummary(){
+ const r=smithWorking;
+ el('smithRulesSummary').textContent=r?'Całkowite EXP do maksymalnego poziomu: '+(r.experiencePerLevel*r.maxLevel*(r.maxLevel-1)/2).toLocaleString('pl-PL')+' · Poziom 1 → 2: '+r.experiencePerLevel+' EXP':'Brak konfiguracji profesji w tej wersji.';
+}
+function renderSmithEditor(){
+ const general=el('smithGeneral'),checkpoints=el('smithCheckpoints'),craft=el('smithCraftExperience'),quality=el('smithQualityExperience');
+ for(const host of [general,checkpoints,craft,quality])host.replaceChildren();
+ const r=smithWorking;if(!r){smithSummary();return;}
+ smithNumber(general,'Maksymalny poziom',r.maxLevel,2,100,1,v=>r.maxLevel=v);
+ smithNumber(general,'EXP × aktualny poziom',r.experiencePerLevel,1,10000,1,v=>r.experiencePerLevel=v);
+ smithNumber(general,'Początek drugiego przedziału',r.rewardBandLevels[0],1,100,1,v=>r.rewardBandLevels[0]=v);
+ smithNumber(general,'Początek trzeciego przedziału',r.rewardBandLevels[1],1,100,1,v=>r.rewardBandLevels[1]=v);
+ for(const [key,label,unit] of [['trainingResultCheckpoint','Rezultat treningu','chance'],['smithDropCheckpoint','Drop materiałów kowalskich','chance'],['experienceCheckpoint','Dodatkowe EXP kowalstwa','bonus'],['upgradeCheckpoint','Szansa ulepszania','chance'],['trainingBaseCheckpoint','Bazowa wartość treningu','chance'],['qualityCheckpoint','Szansa podniesienia jakości','chance']]){
+  const row=document.createElement('div');row.className='fields';const title=document.createElement('strong');title.textContent=label;row.append(title);
+  smithNumber(row,'Poziom',r[key].level,1,100,1,v=>r[key].level=v);
+  smithNumber(row,unit==='bonus'?'Dodatkowe EXP':'Premia (%)',r[key][unit],0,unit==='bonus'?10000:100,unit==='bonus'?1:'any',v=>r[key][unit]=v);
+  checkpoints.append(row);
+ }
+ for(const [kind,host,tiers] of [['craftExperience',craft,[1,100,250,500]],['qualityExperience',quality,[0,1,2,3]]]){
+  for(let band=0;band<3;band++){
+   const title=document.createElement('h4');title.textContent='Przedział '+(band+1);host.append(title);
+   for(const tier of tiers){
+    const row=document.createElement('div');row.className='fields';const label=document.createElement('strong');
+    label.textContent=kind==='craftExperience'?'Poziom przedmiotu '+tier:['Pospolity → Zwyczajny','Zwyczajny → Rzadki','Rzadki → Epicki','Epicki → Legendarny'][tier];
+    row.append(label);const pair=r[kind][band][tier];
+    smithNumber(row,'Sukces – EXP',pair[0],0,10000,1,v=>pair[0]=v);
+    smithNumber(row,'Porażka – EXP',pair[1],0,10000,1,v=>pair[1]=v);
+    host.append(row);
+   }
+  }
+ }
+ smithSummary();
+}
+function smithControls(){
+ const locked=busy||!editable()||!smithWorking;
+ for(const node of el('smithRulesPanel').querySelectorAll('input'))node.disabled=locked;
+ el('smithRulesSave').disabled=locked||!smithDirty;
+ el('smithRulesDiscard').disabled=busy||!smithDirty;
+}
+el('smithRulesDiscard').onclick=()=>{loadSmithEditor();controls();};
+el('smithRulesSave').onclick=()=>void run(async()=>{
+ const d=smithDefinition(),r=smithWorking;if(!d||!r||!editable())return;
+ const int=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max;
+ if(!int(r.maxLevel,2,100)||!int(r.experiencePerLevel,1,10000)||!r.rewardBandLevels.every(v=>int(v,1,r.maxLevel))||r.rewardBandLevels[0]>=r.rewardBandLevels[1])throw Error('Sprawdź poziomy i wymagania EXP.');
+ for(const key of ['trainingResultCheckpoint','smithDropCheckpoint','experienceCheckpoint','upgradeCheckpoint','trainingBaseCheckpoint','qualityCheckpoint']){
+  const p=r[key];if(!int(p.level,1,r.maxLevel)||(key==='experienceCheckpoint'?!int(p.bonus,0,10000):!Number.isFinite(p.chance)||p.chance<0||p.chance>100))throw Error('Nieprawidłowy próg: '+key);
+ }
+ for(const kind of ['craftExperience','qualityExperience'])for(const band of r[kind])for(const pair of Object.values(band))if(!pair.every(v=>int(v,0,10000)))throw Error('Nieprawidłowa nagroda EXP.');
+ const result=await request(root+'/edit',{revisionId:revision.id,kind:d.kind,id:d.id,expectedData:d.data,data:r});
+ d.data=result.definition.data;loadSmithEditor();status('Zapisano zasady profesji w szkicu.');
+});
 
 controls();
