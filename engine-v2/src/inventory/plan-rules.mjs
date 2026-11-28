@@ -25,12 +25,31 @@ const averages=['averageDamagePct','averageTechniqueDamagePct'];
 const pairs=[];for(let a=-30;a<=60;a++)for(let b=-30;b<=60;b++)if(validPair(a,b))pairs.push([a,b]);
 const pick=(list,random)=>{const n=random();if(!Number.isFinite(n)||n<0||n>=1||!list.length)throw Error('invalid_plan_roll');return list[Math.floor(n*list.length)];};
 function roll(key,random){const {min,max,scale}=planRollBounds(key);const n=random();if(!Number.isFinite(n)||n<0||n>=1)throw Error('invalid_plan_roll');const value=(min*scale+Math.floor(n*(max*scale-min*scale+1)))/scale;return [key,value,key==='attackPair'?Math.ceil(value/2):key==='essenceAttackPair'?value:0];}
-export function quotePlanOperation(item,sourceId){
+export const defaultPlanConfig=()=>({id:'equipment-plans',chances:[100,80,70,50],plans:structuredClone(plans),chips:structuredClone(chips)});
+export function validatePlanConfig(data){
+ if(!data||data.id!=='equipment-plans'||!Array.isArray(data.chances)||data.chances.length!==4||data.chances.some(n=>typeof n!=='number'||!Number.isFinite(n)||n<0||n>100))throw Error('invalid_content_definition');
+ for(const [name,defaults] of [['plans',plans],['chips',chips]]){
+  const catalog=data[name];
+  if(!catalog||typeof catalog!=='object'||Array.isArray(catalog)||Object.keys(catalog).length!==Object.keys(defaults).length)throw Error('invalid_content_definition');
+  for(const key of Object.keys(defaults)){
+   const pool=Object.hasOwn(catalog,key)?catalog[key]:null;
+   if(!Array.isArray(pool)||pool.length>100||new Set(pool).size!==pool.length)throw Error('invalid_content_definition');
+   for(const bonus of pool){if(typeof bonus!=='string'||bonus==='averageDamagePair'||averages.includes(bonus))throw Error('invalid_content_definition');try{planRollBounds(bonus);}catch{throw Error('invalid_content_definition');}}
+  }
+ }
+ return structuredClone(data);
+}
+export async function loadPlanConfig(c,revisionId){
+ const {rows:[row]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='plan_rules' AND definition_id='equipment-plans'",[revisionId]);
+ return row?validatePlanConfig(row.data):defaultPlanConfig();
+}
+
+export function quotePlanOperation(item,sourceId,config=defaultPlanConfig()){
  const add=['reinforcement-plans','addition-chip'].includes(sourceId),reroll=['change-scroll','updating-chip'].includes(sourceId);
  if(!add&&!reroll)return null;
  const isChip=['addition-chip','updating-chip'].includes(sourceId);
  const key=isChip&&item.slot==='chi'?item.id:item.slot;
- const catalog=isChip?chips:plans;
+ const catalog=isChip?config.chips:config.plans;
  let pool=Object.hasOwn(catalog,key)?[...catalog[key]]:[];
  if(!pool.length)return null;
  const current=resolveStoredPlans({},item.slot,item.attributes).planBonuses;
@@ -38,10 +57,10 @@ export function quotePlanOperation(item,sourceId){
  const count=current.length+Number(reinforced);
  if(add){pool=pool.filter(k=>!current.some(([used])=>used===k));if(count>=4||!pool.length)return null;}
  else{if(!count||pool.length<count)return null;if(isChip&&item.slot==='esencja')pool.push(...averages);}
- return {add,pool,count,current,chance:add?[100,80,70,50][count]:100};
+ return {add,pool,count,current,chance:add?config.chances[count]:100};
 }
-export function resolvePlanOperation(item,sourceId,random){
- const q=quotePlanOperation(item,sourceId);if(!q)throw Error('plan_unavailable');
+export function resolvePlanOperation(item,sourceId,random,config=defaultPlanConfig()){
+ const q=quotePlanOperation(item,sourceId,config);if(!q)throw Error('plan_unavailable');
  if(q.chance<100){const n=random();if(!Number.isFinite(n)||n<0||n>=1)throw Error('invalid_plan_roll');if(n*100>=q.chance)return {success:false,attributes:item.attributes};}
  if(q.add)return {success:true,attributes:{...item.attributes,plans:[...q.current,roll(pick(q.pool,random),random)]}};
  let remaining=q.pool.slice(),result=[];
