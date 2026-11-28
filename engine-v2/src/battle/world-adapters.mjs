@@ -1,3 +1,4 @@
+import {loadWorldGroup} from './world-group.mjs';
 import {loadWorldSettings} from './world-settings.mjs';
 import {WorldService} from './world-service.mjs';
 import {loadWorldEnemy,worldEnemyState} from './world-enemy.mjs';
@@ -11,12 +12,13 @@ import {heroInterval,enemyInterval,WORLD_CLOCK} from '../../dist/domain/world-cl
 export async function buildWorldStart(c,{characterId,encounterId},now=Date.now()){
  const revisionId=(await c.query("SELECT id FROM content_revisions WHERE status='published'")).rows[0]?.id;
  if(!revisionId)throw Error('No published content');
- const e=await loadWorldEnemy(c,revisionId,encounterId);
+ const group=await loadWorldGroup(c,revisionId,encounterId);
+ const e=group[0].enemy;
  const settings=await loadWorldSettings(c,characterId);
  const guardian=e.id==='forestedge:boss';
  const state={started:now,processedThrough:now,status:'running',mode:e.mode,guardian,generation:0,kills:0,
   hero:{hp:0,ki:0,nextWaveAt:now,waveEnabled:settings.waveEnabled,nextGreenAt:now,greenUntil:0},
-  enemies:[worldEnemyState(e,now,enemyInterval(e.stats.speed,e.mode==='boss'))],
+  enemies:group.map(({enemy,slot})=>({...worldEnemyState(enemy,now,enemyInterval(enemy.stats.speed,enemy.mode==='boss')),slot})),
   nextRegen:now+WORLD_CLOCK.regenMs,nextZenUse:now+WORLD_CLOCK.beanCheckMs,nextBossRegen:guardian?now+3000:null};
  await refreshWorldPlayer(c,state,{character_id:characterId,revision_id:revisionId});
  state.hero.hp=state.hero.maxHp;state.hero.ki=state.hero.maxKi;
