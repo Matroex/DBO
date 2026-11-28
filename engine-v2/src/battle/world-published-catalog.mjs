@@ -1,5 +1,5 @@
 import {validateEditableWorld} from './world-map-editor.mjs';
-import {createEditablePreviewCatalog} from './world-editable-catalog.mjs';
+
 
 // Test environment only. Read only the explicitly published snapshot, never a draft.
 export function createPublishedWorldCatalog(pool,initial){
@@ -9,13 +9,23 @@ export function createPublishedWorldCatalog(pool,initial){
   const id=row?.id??'initial';
   if(cachedId===id&&cachedCatalog)return cachedCatalog;
   const snapshot=validateEditableWorld(row?.snapshot??await initial());
-  const next=createEditablePreviewCatalog(snapshot);
+  const maps=new Map(snapshot.maps.map(({geometry,...map})=>[map.id,{map,geometry}]));
+  const next={
+   loadMaps:async()=>structuredClone([...maps.values()].map(v=>v.map)),
+   loadMap:async(_c,id)=>structuredClone(maps.get(id)?.map??null),
+   loadGeometry:async(_c,id)=>{
+    const g=maps.get(id)?.geometry;
+    // Initial trusted geometry may retain its completeness. Edited publications
+    // require separate review; never trust a completeness flag from a draft.
+    return g?{...structuredClone(g),complete:!row&&g.complete===true}:null;
+   }
+  };
   cachedId=id;cachedCatalog=next;return next;
  }
  return {
   loadMaps:async(c)=>(await catalog(c)).loadMaps(),
   loadMap:async(c,id)=>(await catalog(c)).loadMap(c,id),
-  // Preview geometry stays incomplete: a publication is not a movement safety approval.
+  // Edited geometry stays incomplete until a separate safety approval exists.
   loadGeometry:async(c,id)=>(await catalog(c)).loadGeometry(c,id)
  };
 }
