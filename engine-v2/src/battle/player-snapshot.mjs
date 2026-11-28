@@ -7,6 +7,16 @@ import {validateVitalRules} from '../../dist/domain/vitals.js';
 import {validateItemScalingRules,scaleItem,isEndlessEquipment} from '../../dist/domain/item-scaling.js';
 import {resolveSignBonuses} from '../../dist/domain/signs.js';
 import {sumEquipment,readBonus,combatBonuses,planAttributeMultiplier} from '../../dist/domain/equipment-bonuses.js';
+export async function loadResolvedEquipment(c,characterId,revisionId,scaling,signRules){
+ const worn=(await c.query("SELECT i.definition_id,i.quality_id,i.upgrade_level,i.attributes,d.data FROM inventory_items i LEFT JOIN content_definitions d ON d.revision_id=$2 AND d.kind='item' AND d.definition_id=i.definition_id WHERE i.character_id=$1 AND i.equipment_slot LIKE 'main:%' ORDER BY i.equipment_slot",[characterId,revisionId])).rows;
+ return worn.map(i=>{
+  const d=i.data;if(!d||!Array.isArray(d.qualityIds))throw Error('Missing equipped item definition');
+  const q=d.qualityIds.indexOf(i.quality_id);
+  const base=scaleItem(scaling,d.base??{},q,i.upgrade_level,true,true,i.attributes?.inheritance??{},isEndlessEquipment(i.definition_id));
+  const sign=Object.hasOwn(signRules??{},i.definition_id)?resolveSignBonuses(scaling,signRules[i.definition_id],i.upgrade_level):{};
+  return {resolved:resolveStoredPlans({...base,...sign},d.slot,i.attributes),sign};
+ });
+}
 export async function loadPlayerSnapshot(c,characterId,revisionId){
  const character=(await c.query('SELECT id,level,race_id FROM characters WHERE id=$1',[characterId])).rows[0];
  if(!character)throw Error('Character missing');
@@ -18,14 +28,7 @@ export async function loadPlayerSnapshot(c,characterId,revisionId){
  const spirit=await loadSpiritBonuses(c,characterId);
  const rules=Object.fromEntries((await c.query("SELECT definition_id,data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id IN ('attributes','vitals','item_scaling','sign_bonuses')",[revisionId])).rows.map(x=>[x.definition_id,x.data]));
  const a=validateAttributeRules(rules.attributes),v=validateVitalRules(rules.vitals),scaling=validateItemScalingRules(rules.item_scaling);
- const worn=(await c.query("SELECT i.definition_id,i.quality_id,i.upgrade_level,i.attributes,d.data FROM inventory_items i LEFT JOIN content_definitions d ON d.revision_id=$2 AND d.kind='item' AND d.definition_id=i.definition_id WHERE i.character_id=$1 AND i.equipment_slot LIKE 'main:%' ORDER BY i.equipment_slot",[characterId,revisionId])).rows;
- const items=worn.map(i=>{
-  const d=i.data;if(!d||!Array.isArray(d.qualityIds))throw Error('Missing equipped item definition');
-  const q=d.qualityIds.indexOf(i.quality_id);
-  const base=scaleItem(scaling,d.base??{},q,i.upgrade_level,true,true,i.attributes?.inheritance??{},isEndlessEquipment(i.definition_id));
-  const sign=Object.hasOwn(rules.sign_bonuses??{},i.definition_id)?resolveSignBonuses(scaling,rules.sign_bonuses[i.definition_id],i.upgrade_level):{};
-  return resolveStoredPlans({...base,...sign},d.slot,i.attributes);
- });
+ const items=(await loadResolvedEquipment(c,characterId,revisionId,scaling,rules.sign_bonuses)).map(i=>i.resolved);
  const gear=(...keys)=>sumEquipment(items,keys);
  const attributes=Object.fromEntries(['strength','speed','endurance','intelligence','ki'].map(k=>[k,effectiveAttribute(stats[k]??0,planAttributeMultiplier(items,k),spirit.stats,gear(k)+gear('allStats'),skills.stats,guild.stats,guild.statsPct)]));
  const attack=pvmAttackRange(a,attributes.strength,(readBonus(stats,['attackValuePct','attackBonusPct','attackPct','attackPowerPct','physicalAttackPct','bonusAttackPct'])??0)+gear('attackValuePct','attackBonusPct','attackPct','attackPowerPct','physicalAttackPct','bonusAttackPct')+gear('pvmAttackPct'),spirit.attack,(readBonus(stats,['attack','physicalAttack','physicalAttackPower','attackPower'])??0)+guild.attack,stats.attackMin??0,stats.attackMax??0,skills.attack,items.map(i=>({flat:readBonus(i,['attack','physicalAttack','physicalAttackPower','attackPower'])??0,min:i.attackMin,max:i.attackMax,range:i.attackRange,planPvm:i.planAttackPvm})));
