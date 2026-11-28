@@ -1,3 +1,4 @@
+import {auditStudioContent} from './studio-audit.mjs';
 const root='/api/v1/gm/content-studio';
 const uuid=v=>typeof v==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(v);
 const reply=(status,body)=>({status,body});
@@ -14,7 +15,8 @@ export function contentStudioHandler(auth,repository,{loadMaps=async()=>[]}={}){
   const suffix=path===root?'':path.startsWith(root+'/')?path.slice(root.length):null;
   if(suffix===null)return null;
   const match=/^\/revision\/([^/]+)$/.exec(suffix);
-  const method=suffix===''||suffix==='/catalog'||match?'GET':['/draft','/edit','/create'].includes(suffix)?'POST':null;
+  const audit=/^\/audit\/([^/]+)$/.exec(suffix);
+  const method=suffix===''||suffix==='/catalog'||match||audit?'GET':['/draft','/edit','/create'].includes(suffix)?'POST':null;
   if(!method)return reply(404,{error:'not_found'});
   if(req.method!==method)return {...reply(405,{error:'method_not_allowed'}),headers:{Allow:method}};
   const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
@@ -24,6 +26,7 @@ export function contentStudioHandler(auth,repository,{loadMaps=async()=>[]}={}){
   try{
    if(suffix==='/catalog')return reply(200,{maps:await loadMaps()});
    if(suffix===''){const revision=await repository.published();return reply(200,{revision,definitions:await repository.definitions(revision.id)});}
+   if(audit){if(!uuid(audit[1]))return reply(400,{error:'invalid_request'});await repository.revision(audit[1]);return reply(200,auditStudioContent(await repository.definitions(audit[1]),await loadMaps()));}
    if(match){if(!uuid(match[1]))return reply(400,{error:'invalid_request'});const revision=await repository.revision(match[1]);return reply(200,{revision,definitions:await repository.definitions(revision.id)});}
    let x;try{x=await body(req);}catch{return reply(400,{error:'invalid_request'});}
    if(suffix==='/draft'){
