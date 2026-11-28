@@ -45,7 +45,7 @@ const defs={
  smithDropChancePct:['Szansa na drop materiałów kowalskich',1,10,'%']
 };
 for(const k of ['strength','speed','endurance','intelligence','ki'])defs[k+'Pct']=['',1,10,'%'];
-for(const r of ['saiyan','earthling','namekian','frostDemon','majin']){defs['raceDamage_'+r]=['',1,10,'%'];defs['raceReduction_'+r]=['',1,10,'%'];defs['fixed_raceDamage_'+r]=['',1,1,'%'];}
+for(const r of ['earthling','namekian','frostDemon','majin']){defs['raceDamage_'+r]=['',1,10,'%'];defs['raceReduction_'+r]=['',1,10,'%'];defs['fixed_raceDamage_'+r]=['',1,1,'%'];}
 const aliases={
     hp:['hp','maxHp','health'],maxKi:['kiPoints','maxKi','maxMp','mana','ki'],
     stunResistance:['stunResistance','faintResistance'],critChance:['critChance','criticalChance'],
