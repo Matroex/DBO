@@ -1,3 +1,5 @@
+import {loadStoryParticipants} from '../battle/story-participants.mjs';
+import {resolveRecordedDuel} from '../battle/duel-service.mjs';
 import {settleSpiritJob} from '../character/spirit-session.mjs';
 import {validateWorldStep} from '../battle/world-movement.mjs';
 import {grantItem,defaultBagCapacity} from '../inventory/repository.mjs';
@@ -136,6 +138,21 @@ export class QuestService{
    const q=await definition(c,r.id,questId);
    await checkIdle(c,characterId);await checkLocation(c,characterId,q.mapId);await prerequisite(c,characterId,q);
    return (await c.query('INSERT INTO character_quest_progress(character_id,quest_id,revision_id) VALUES($1,$2,$3) RETURNING *',[characterId,questId,r.id])).rows[0];
+  });
+ }
+ async fight(accountId,characterId,questId,expectedStep){
+  return locked(this.pool,accountId,characterId,async c=>{
+   const p=await progress(c,characterId,questId);
+   if(!p)throw Error('quest_not_started');
+   if(p.completed||p.step_index!==expectedStep)throw Error('quest_step_conflict');
+   const q=await definition(c,p.revision_id,questId),s=q.steps[p.step_index];
+   if(s?.requirement!=='story'||s.scriptedDefeat||!Number.isSafeInteger(s.count)||s.count<1)throw Error('quest_step_unsupported');
+   await checkIdle(c,characterId);await checkLocation(c,characterId,s.mapId);
+   if(await counter(c,p)>=BigInt(s.count))throw Error('quest_step_conflict');
+   const participants=await loadStoryParticipants(c,{characterId,revisionId:p.revision_id,step:s});
+   const result=await resolveRecordedDuel(c,{characterId,revisionId:p.revision_id,mode:'story',...participants});
+   if(result.outcome==='win')await c.query('INSERT INTO character_quest_step_counters(character_id,quest_id,step_index,counter) VALUES($1,$2,$3,1) ON CONFLICT(character_id,quest_id,step_index) DO UPDATE SET counter=LEAST(character_quest_step_counters.counter+1,$4::bigint)',[characterId,questId,expectedStep,s.count]);
+   return result;
   });
  }
  async claim(accountId,characterId,questId,expectedStep){
