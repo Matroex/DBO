@@ -27,7 +27,7 @@ function quest(data){
   if(s.requirement==='quest')need(id(s.requiredQuestId)&&s.requiredQuestId!==data.id);
   if(s.scriptedDefeat!==undefined)need(typeof s.scriptedDefeat==='boolean'&&(!s.scriptedDefeat||s.requirement==='none'));
   if(s.requirement==='story')validateStudioDefinition('enemy',{...s.enemy,mode:'story',mapId:s.mapId,questId:data.id,stepIndex:0});
-  if(s.requirement==='upgrade'){const p=s.upgradePolicy;need(record(p)&&p.selection==='any'&&p.mode==='absolute'&&integer(p.value,0,10)&&Array.isArray(p.slots)&&p.slots.length>0&&p.slots.every(id));}
+  if(s.requirement==='upgrade'){const p=s.upgradePolicy;need(s.count===1);const selection=p?.selection??'specific',mode=p?.mode??'exact';need(['any','specific'].includes(selection)&&['absolute','relative','exact'].includes(mode));if(selection==='any')need(mode!=='exact'&&Array.isArray(p.slots)&&p.slots.length>0&&p.slots.every(id));else need(id(s.target));if(mode==='exact')need(integer(s.upgradeFrom,0,9)&&integer(s.upgradeTo,s.upgradeFrom+1,10));else need(integer(p.value,1,10));}
   if(s.additionalItems!==undefined)need(Array.isArray(s.additionalItems)&&s.additionalItems.every(r=>record(r)&&id(r.itemId)&&integer(r.quantity,1)));
   if(s.rewards!==undefined){need(Array.isArray(s.rewards)&&s.rewards.length<=100);for(const r of s.rewards){need(record(r));reward(r.type,r.item,r.amount);if(r.enhancement!==undefined)need(r.type==='item'&&integer(r.enhancement,0,10));}}
   else reward(s.rewardType??'none',s.rewardItem,s.rewardAmount??0);
