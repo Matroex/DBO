@@ -16,9 +16,10 @@ function quest(data){
  need(id(data.id)&&label(data.name)&&id(data.mapId)&&Array.isArray(data.steps)&&data.steps.length>0&&data.steps.length<=500);
  for(const s of data.steps){
   need(record(s)&&id(s.mapId)&&typeof s.dialog==='string'&&s.dialog.length<=20000&&label(s.button));
-  need(['none','story','level','kill','boss','item','upgrade','quest','climb','quest-victory','spirit-point'].includes(s.requirement)&&integer(s.count,1));
+  need(['none','story','level','kill','boss','item','upgrade','quest','climb','quest-victory','spirit-point','white-belt'].includes(s.requirement)&&integer(s.count,1));
   if(['item','boss'].includes(s.requirement))need(id(s.target));
   if(s.requirement==='climb')need(s.target==='high-tower'&&record(s.climb)&&label(s.climb.startButton)&&label(s.climb.goal)&&s.climb.rewardOnClear===true);
+  if(s.requirement==='white-belt')need(s.target==='starter-white-belt'&&s.inventoryOnly===true&&s.count===1);
   if(s.requirement==='kill')need(label(s.target));
   if(s.requirement==='quest-victory')need(id(s.requiredQuestId)&&s.requiredQuestId!==data.id&&integer(s.requiredStepIndex,0,499));
   if(s.requirement==='quest')need(id(s.requiredQuestId)&&s.requiredQuestId!==data.id);
