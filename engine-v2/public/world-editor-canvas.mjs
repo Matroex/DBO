@@ -58,9 +58,16 @@ export function editMapRectangle(map,a,b,erase=false){
  }
  g.complete=false;return next;
 }
+export function editorArtUrl(art){
+ if(typeof art!=='string'||!art.startsWith('assets/'))return null;
+ const relative=art.slice(7);
+ return /\.(png|webp|jpe?g)$/i.test(relative)&&relative.split('/').every(p=>/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/.test(p))?'/world-editor-art/'+relative:null;
+}
 const colors={spawn:'#f8db70',mobs:'#f17464',boss:'#df77e7',dungeon:'#e09b57',city:'#a2b5ec',npc:'#66d2ed',scenery:'#b4c0aa',portals:'#86e38b'};
 export function createMapCanvas(canvas,info,{onChange,getTool=()=>({mode:'move'}),canRemove=()=>true}){
  const ctx=canvas.getContext('2d');let map=null,active=null,disabled=false,scale=1,gesture=null;
+ const images=new Map();
+ function imageFor(art){const url=editorArtUrl(art);if(!url)return null;if(!images.has(url)){const image=new Image();images.set(url,image);image.onload=()=>draw();image.src=url;}const image=images.get(url);return image.complete&&image.naturalWidth?image:null; }
  function draw(){
   if(!map){ctx.clearRect(0,0,canvas.width,canvas.height);return;}
   const w=map.sizeX*32,h=map.sizeY*32;
@@ -68,11 +75,13 @@ export function createMapCanvas(canvas,info,{onChange,getTool=()=>({mode:'move'}
   scale=Math.min(900/w,560/h,1);
   canvas.width=Math.max(1,Math.ceil(w*scale));canvas.height=Math.max(1,Math.ceil(h*scale));
   ctx.setTransform(scale,0,0,scale,0,0);ctx.fillStyle='#293b35';ctx.fillRect(0,0,w,h);
+  const background=imageFor(map.art);if(background&&!map.terrain)ctx.drawImage(background,0,0,w,h);
   ctx.strokeStyle='#ffffff18';ctx.lineWidth=1/scale;
   ctx.beginPath();for(let x=0;x<w;x+=32){ctx.moveTo(x,0);ctx.lineTo(x,h);}for(let y=0;y<h;y+=32){ctx.moveTo(0,y);ctx.lineTo(w,y);}ctx.stroke();
   ctx.fillStyle='#ef52594d';for(const r of map.geometry?.blocked??[])ctx.fillRect(r[0],r[1],r[2]-r[0],r[3]-r[1]);
   for(const c of map.geometry?.circles??[]){ctx.beginPath();ctx.arc(c.x,c.y,c.r,0,Math.PI*2);ctx.fill();}
   for(const p of map.geometry?.polygons??[]){ctx.beginPath();p.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();}
+  for(const p of map.scenery??[]){const image=imageFor(p.art);if(image&&[p.x,p.y,p.width,p.height].every(Number.isFinite)&&p.width>0&&p.height>0){if(Array.isArray(p.source)&&p.source.length===4)ctx.drawImage(image,...p.source,p.x,p.y,p.width,p.height);else ctx.drawImage(image,p.x,p.y,p.width,p.height);}}
   for(const m of mapMarkers(map)){ctx.fillStyle=colors[m.kind];ctx.beginPath();ctx.arc(m.x,m.y,6/scale,0,Math.PI*2);ctx.fill();ctx.font=(11/scale)+'px system-ui';ctx.fillText(m.label,m.x+9/scale,m.y-8/scale);}
  }
  function point(e){const r=canvas.getBoundingClientRect();return {x:(e.clientX-r.left)*canvas.width/r.width/scale,y:(e.clientY-r.top)*canvas.height/r.height/scale};}
