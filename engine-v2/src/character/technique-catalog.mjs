@@ -11,3 +11,11 @@ export async function loadOwnedTechniques(c,characterId,revisionId){
  const {rows}=await c.query("SELECT t.technique_id,t.level,d.data FROM character_techniques t LEFT JOIN content_definitions d ON d.revision_id=$2 AND d.kind='technique' AND d.definition_id=t.technique_id WHERE t.character_id=$1 ORDER BY t.technique_id",[characterId,revisionId]);
  return rows.map(r=>({...validateTechniqueDefinition(r.data,r.technique_id),level:r.level}));
 }
+
+export async function unlockQuestTechnique(c,{characterId,revisionId,techniqueId,amount}){
+ if(amount!==1||typeof techniqueId!=='string')throw Error('quest_reward_unsupported');
+ const {rows:[def]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='technique' AND definition_id=$2",[revisionId,techniqueId]);
+ try{validateTechniqueDefinition(def?.data,techniqueId);}catch{throw Error('quest_reward_unsupported');}
+ const result=await c.query('INSERT INTO character_techniques(character_id,technique_id,level) VALUES($1,$2,1) ON CONFLICT(character_id,technique_id) DO NOTHING',[characterId,techniqueId]);
+ return {techniqueId,unlocked:result.rowCount===1};
+}
