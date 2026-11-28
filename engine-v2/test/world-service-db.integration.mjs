@@ -23,8 +23,14 @@ test('world battle settles server-derived rewards and claims once',async()=>{
  assert.ok(BigInt(row.state.earnedXp)>0n);
  assert.ok(BigInt(row.state.earnedGold)>0n);
  assert.equal((await pool.query("SELECT balance FROM wallets WHERE character_id=$1 AND currency_id='gold'",[id])).rows[0].balance,row.state.earnedGold);
- // Finish this test battle through the persisted state to exercise claim replay, not the expiry clock.
- await pool.query("UPDATE active_world_battles SET status='finished',state=jsonb_set(state,'{status}','\"finished\"') WHERE id=$1",[battle.id]);
+ await assert.rejects(service.stop(other,id,battle.id),/not_found/);
+ row=await service.stop(owner,id,battle.id);
+ assert.equal(row.status,'finished');
+ assert.equal(row.state.outcome,'stopped');
+ assert.ok(row.state.stopRequestedAt>=row.state.started);
+ const stopped=await service.settle(owner,id,battle.id);
+ assert.deepEqual(stopped.state,row.state);
+ assert.equal(String(stopped.version),String(row.version));
  const claims=await Promise.all([service.claim(owner,id,battle.id),service.claim(owner,id,battle.id)]);
  assert.equal(claims.filter(x=>x.replayed).length,1);
  assert.deepEqual(claims[0].items,claims[1].items);
