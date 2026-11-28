@@ -1,0 +1,50 @@
+const el=id=>document.getElementById(id),root='/api/v1/gm/world-editor';
+let token=null,project=null,revisionId=null,publicationId=null,publishedRevision=null,selected=null,dirty=false,fieldDirty=false,busy=false;
+async function request(path,payload){
+ const res=await fetch(path,{method:payload===undefined?'GET':'POST',headers:{...(token?{Authorization:'Bearer '+token}:{}),...(payload===undefined?{}:{'Content-Type':'application/json'})},...(payload===undefined?{}:{body:JSON.stringify(payload)}),cache:'no-store'});
+ const data=await res.json();if(!res.ok){const e=Error(data.error??'request_failed');e.status=res.status;throw e;}return data;
+}
+function status(message){el('status').textContent=message;}
+function controls(){
+ el('workspace').hidden=!project;el('logout').hidden=!token;
+ for(const input of el('login').elements)input.disabled=busy||!!token;
+ for(const id of ['search','maps','history','definition','logout'])el(id).disabled=busy;
+ el('apply').disabled=busy||!selected||!fieldDirty;el('revert').disabled=busy||!fieldDirty;
+ el('save').disabled=busy||!dirty||fieldDirty;
+ el('reload').disabled=busy;
+ el('restore').disabled=busy||!el('history').value||dirty||fieldDirty;
+ el('publish').disabled=busy||dirty||fieldDirty||!revisionId||revisionId===publishedRevision;
+ el('revision').textContent='Szkic: '+(revisionId??'początkowy')+' • Publikacja testowa: '+(publishedRevision??'brak')+(dirty||fieldDirty?' • Niezapisane zmiany':'');
+}
+function renderMap(){
+ const map=project?.maps.find(m=>m.id===selected);
+ el('mapTitle').textContent=map?map.name+' ['+map.id+']':'Wybierz mapę';
+ el('definition').value=map?JSON.stringify(map,null,2):'';fieldDirty=false;
+}
+function listMaps(){
+ const q=el('search').value.trim().toLowerCase();
+ const visible=project.maps.filter(m=>(m.name+' '+m.id).toLowerCase().includes(q)||m.id===selected);
+ el('maps').replaceChildren(...visible.map(m=>new Option(m.name+' ['+m.id+']',m.id)));
+ el('maps').value=selected??'';el('count').textContent=project.maps.length+' map';
+}
+async function load(){
+ const [draft,published,history]=await Promise.all([request(root),request(root+'/published'),request(root+'/history')]);
+ project=draft.snapshot;revisionId=draft.revisionId;publicationId=published.publicationId;publishedRevision=published.revisionId;
+ selected=project.maps.some(m=>m.id===selected)?selected:project.maps[0]?.id??null;
+ dirty=false;listMaps();renderMap();
+ el('history').replaceChildren(...history.revisions.map(r=>new Option(new Date(r.created_at).toLocaleString('pl-PL')+' • '+r.id.slice(0,8),r.id)));
+}
+async function run(fn){if(busy)return;busy=true;controls();status('');try{await fn();}catch(e){status(e.status===409?'Konflikt wersji. Zachowano lokalne zmiany; skopiuj je przed ponownym wczytaniem.':e.message);}finally{busy=false;controls();}}
+el('login').addEventListener('submit',e=>{e.preventDefault();void run(async()=>{try{const password=el('password').value;el('password').value='';token=(await request('/api/v1/auth/login',{login:el('user').value,password})).token;await load();status('Zalogowano.');}catch(e){if(token)try{await request('/api/v1/auth/logout',{});}catch{}token=null;project=null;throw e;}});});
+el('logout').addEventListener('click',()=>{if((dirty||fieldDirty)&&!confirm('Odrzucić niezapisane zmiany?'))return;void run(async()=>{try{await request('/api/v1/auth/logout',{});}finally{token=null;project=null;revisionId=null;publicationId=null;publishedRevision=null;selected=null;dirty=false;fieldDirty=false;el('definition').value='';el('maps').replaceChildren();el('history').replaceChildren();}});});
+el('search').addEventListener('input',listMaps);
+el('maps').addEventListener('change',()=>{if(fieldDirty&&!confirm('Odrzucić niezastosowaną edycję pola?')){el('maps').value=selected;return;}selected=el('maps').value;renderMap();controls();});
+el('history').addEventListener('change',controls);
+el('definition').addEventListener('input',()=>{fieldDirty=true;controls();});
+el('revert').addEventListener('click',()=>{renderMap();controls();});
+el('apply').addEventListener('click',()=>{try{const map=JSON.parse(el('definition').value);if(map?.id!==selected||typeof map.name!=='string'||!map.name.trim())throw Error('Nie zmieniaj identyfikatora mapy; nazwa jest wymagana.');if(map.geometry)map.geometry.complete=false;project.maps[project.maps.findIndex(m=>m.id===selected)]=map;dirty=true;renderMap();listMaps();status('Zastosowano lokalnie. Zapisz szkic.');}catch(e){status(e.message);}controls();});
+el('save').addEventListener('click',()=>void run(async()=>{const r=await request(root+'/save',{expectedRevisionId:revisionId,snapshot:project});revisionId=r.revisionId;project=r.snapshot;dirty=false;renderMap();listMaps();status('Zapisano szkic.');const history=await request(root+'/history');el('history').replaceChildren(...history.revisions.map(r=>new Option(new Date(r.created_at).toLocaleString('pl-PL')+' • '+r.id.slice(0,8),r.id)));}));
+el('reload').addEventListener('click',()=>{if((dirty||fieldDirty)&&!confirm('Odrzucić niezapisane zmiany?'))return;void run(load);});
+el('restore').addEventListener('click',()=>{if(!confirm('Przywrócić wybraną wersję jako nowy szkic?'))return;void run(async()=>{const r=await request(root+'/restore',{revisionId:el('history').value,expectedRevisionId:revisionId});project=r.snapshot;revisionId=r.revisionId;dirty=false;selected=project.maps.some(m=>m.id===selected)?selected:project.maps[0]?.id??null;listMaps();renderMap();await load();status('Przywrócono szkic.');});});
+el('publish').addEventListener('click',()=>{if(!confirm('Zatwierdzić zapisany szkic do publikacji testowej? Publiczna gra nie zmieni się.'))return;void run(async()=>{const r=await request(root+'/publish',{revisionId,expectedPublicationId:publicationId});publicationId=r.publicationId;publishedRevision=r.revisionId;status('Zatwierdzono publikację testową.');});});
+controls();
