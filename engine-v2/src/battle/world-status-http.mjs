@@ -7,8 +7,8 @@ export function publicWorldStatus(row){
  return {id:row.id,encounterId:row.encounter_id,status:row.status,version:String(row.version),
   started:s.started,processedThrough:s.processedThrough,outcome:s.outcome??null,kills:s.kills,
   hero:{hp:s.hero.hp,ki:s.hero.ki,maxHp:s.hero.maxHp,maxKi:s.hero.maxKi},
-  enemies:s.enemies.map(e=>({id:e.id,hp:e.hp,maxHp:e.max})),
-  earnedXp:s.earnedXp??'0',earnedGold:s.earnedGold??'0',lootClaimed:s.lootClaimed===true};
+  enemies:s.enemies.map(e=>({id:e.id,slot:e.slot??null,hp:e.hp,maxHp:e.max})),
+  earnedXp:s.earnedXp??'0',earnedGold:s.earnedGold??'0',lootClaimed:s.lootClaimed===true,pendingLoot:s.status==='finished'?(s.pendingLoot??[]).map((x,index)=>({index,definitionId:x.definitionId,qualityId:x.qualityId,quantity:x.quantity})):[]};
 }
 export function worldStatusHandler(auth,pool){
  return async(req,path)=>{

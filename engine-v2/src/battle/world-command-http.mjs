@@ -1,0 +1,48 @@
+import {publicWorldStatus} from './world-status-http.mjs';
+import {WorldService} from './world-service.mjs';
+import {buildWorldStart,buildWorldContext} from './world-adapters.mjs';
+import {calculateWorldKill} from './world-rewards.mjs';
+const uuid='[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
+const pathPattern=new RegExp('^/api/v1/characters/('+uuid+')/world-battle/(start|settle|claim)$','i');
+const idPattern=new RegExp('^'+uuid+'$','i');
+const reply=(status,body)=>({status,body});
+export function parseWorldCommand(action,x){
+ if(!x||typeof x!=='object'||Array.isArray(x))throw Error('invalid_request');
+ const keys=Object.keys(x);
+ if(action==='start'&&keys.length===1&&typeof x.encounterId==='string'&&/^[a-z0-9_-]+:(?:boss|mob:[0-9]+|group:[0-9]+(?:,[0-9]+){0,2})$/.test(x.encounterId)&&x.encounterId.length<=128)return x;
+ if(typeof x.battleId!=='string'||!idPattern.test(x.battleId))throw Error('invalid_request');
+ if(action==='settle'&&keys.length===1)return x;
+ if(action==='claim'&&keys.every(k=>['battleId','sell'].includes(k))&&(x.sell===undefined||(Array.isArray(x.sell)&&x.sell.length<=1000&&x.sell.every(n=>Number.isSafeInteger(n)&&n>=0)&&new Set(x.sell).size===x.sell.length)))return x;
+ throw Error('invalid_request');
+}
+async function body(req){
+ if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']??''))throw Error();
+ let size=0;const chunks=[];
+ for await(const chunk of req){size+=chunk.length;if(size>8192)throw Error();chunks.push(chunk);}
+ return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+}
+// Not registered in public server. Production movement and recovery are not ready.
+export function createGuardedWorldService(pool){
+ return new WorldService(pool,{buildStart:(c,args)=>buildWorldStart(c,args,Date.now(),{enforceAccess:true}),buildContext:buildWorldContext,calculateKill:calculateWorldKill});
+}
+export function worldCommandHandler(auth,service){
+ return async(req,path)=>{
+ const m=pathPattern.exec(path);if(!m)return null;
+ if(req.method!=='POST')return {...reply(405,{error:'method_not_allowed'}),headers:{Allow:'POST'}};
+ const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
+ const account=token?await auth.authenticate(token):null;if(!account)return reply(401,{error:'unauthorized'});
+ const [,characterId,raw]=m,action=raw.toLowerCase();let x;
+ try{x=parseWorldCommand(action,await body(req));}catch{return reply(400,{error:'invalid_request'});}
+ try{
+ if(action==='claim')return reply(200,await service.claim(account.id,characterId,x.battleId,x.sell??[]));
+ const row=action==='start'?await service.start(account.id,characterId,x.encounterId):await service.settle(account.id,characterId,x.battleId);
+ return reply(200,{battle:publicWorldStatus(row)});
+ }catch(e){
+ if(['not_found','Character missing','Battle missing'].includes(e.message))return reply(404,{error:'not_found'});
+ if(e.message==='encounter_access_denied')return reply(403,{error:'encounter_access_denied'});
+ if(['Invalid encounter group','Unknown world enemy','invalid_encounter','Invalid sale selection'].includes(e.message))return reply(400,{error:'invalid_request'});
+ if(e.code==='23505'||['Daily boss victory limit','Character has no HP','Battle still running','Inventory full','Item cannot be sold'].includes(e.message))return reply(409,{error:'battle_conflict'});
+ throw e;
+ }
+ };
+}
