@@ -1,3 +1,4 @@
+import {recordBattle} from '../battle/repository.mjs';
 import {loadStoryParticipants} from '../battle/story-participants.mjs';
 import {resolveRecordedDuel} from '../battle/duel-service.mjs';
 import {settleSpiritJob} from '../character/spirit-session.mjs';
@@ -161,12 +162,13 @@ export class QuestService{
    if(p.completed||p.step_index!==expectedStep)throw Error('quest_step_conflict');
    const q=await definition(c,p.revision_id,questId),s=q.steps[p.step_index];if(!s)throw Error('quest_missing');
    // Special side effects cannot be silently discarded.
-   if(s.scriptedDefeat||s.legacyPickup||s.climb)throw Error('quest_step_unsupported');
+   if(s.legacyPickup||s.climb||(s.scriptedDefeat&&(s.scriptedDefeat!==true||s.requirement!=='none')))throw Error('quest_step_unsupported');
    await checkIdle(c,characterId);await checkLocation(c,characterId,s.mapId);await checkRequirement(c,p,s,hero);
    for(const item of s.additionalItems??[])await consumeQuestItem(c,characterId,item.itemId,item.quantity);
    const rewards=s.rewards??[{type:s.rewardType??'none',item:s.rewardItem,amount:s.rewardAmount??0}];
    await c.query('INSERT INTO character_quest_step_claims(character_id,quest_id,step_index) VALUES($1,$2,$3)',[characterId,questId,expectedStep]);
    for(const r of rewards)await grant(c,p,r);
+   if(s.scriptedDefeat)await recordBattle(c,{characterId,revisionId:p.revision_id,mode:'story',outcome:'loss',rounds:0,result:{scriptedDefeat:true,questId,stepIndex:expectedStep,outcome:'loss'}});
    if(s.teleport){
     const t=s.teleport,map=await this.loadMap(c,t.mapId);
     if(!map||map.id!==t.mapId||t.mode!=='spawn'||map.geometry?.complete!==true)throw Error('quest_step_unsupported');
