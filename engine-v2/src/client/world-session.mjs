@@ -27,6 +27,21 @@ export function createWorldSession(api,characterId){
    if(snapshot.battle?.status==='running')throw Error('world_movement_busy');
    const {position}=await api.portal(characterId,portalId);snapshot={...snapshot,position};
   })),
+  start:encounterId=>enqueue(()=>command(async()=>{
+   if(snapshot.battle?.status==='running')throw Error('world_battle_busy');
+   if(snapshot.battle?.status==='finished'&&!snapshot.battle.lootClaimed&&(snapshot.battle.pendingLoot?.length??0)>0)throw Error('world_loot_pending');
+   const {battle}=await api.start(characterId,encounterId);snapshot={...snapshot,battle};
+  })),
+  claim:(sell=[])=>{
+   const selection=structuredClone(sell);
+   return enqueue(()=>command(async()=>{
+    if(snapshot.battle?.status!=='finished')throw Error('world_battle_not_finished');
+    const battleId=snapshot.battle.id;
+    const claim=await api.claim(characterId,battleId,selection);
+    const {battle}=await api.status(characterId);
+    snapshot={...snapshot,battle,lastClaim:{battleId,...claim}};
+   }));
+  },
   tick:()=>enqueue(()=>command(async()=>{
    if(snapshot.battle?.status==='running'){
     const {battle}=await api.settle(characterId,snapshot.battle.id);snapshot={...snapshot,battle};
