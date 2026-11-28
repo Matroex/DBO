@@ -1,5 +1,6 @@
 import {loadPlayerSnapshot} from './player-snapshot.mjs';
 import {sumEquipment} from '../../dist/domain/equipment-bonuses.js';
+import {loadCombatLayoutMoves} from './combat-layout.mjs';
 import {loadDuelTechniqueMoves} from './duel-techniques.mjs';
 
 const raceKey=value=>({saiyan:'saiyan',sayan:'saiyan',ziemianin:'earthling',earthling:'earthling','człowiek':'earthling',nameczanin:'namekian',namekian:'namekian','demon mrozu':'frostDemon',frostdemon:'frostDemon',majin:'majin'})[String(value??'').trim().toLowerCase()];
@@ -23,8 +24,10 @@ export function buildDuelParticipant(p,opponent,moves,{mode='pvp'}={}){
  }};
 }
 // Internal: authorize participants and validate non-technique moves before invoking this adapter.
-export async function loadCompetitiveParticipants(c,{characterId,enemyCharacterId,revisionId,playerMoves=[],enemyMoves=[]}){
+export async function loadCompetitiveParticipants(c,{characterId,enemyCharacterId,revisionId}){
  if(!characterId||!enemyCharacterId||characterId===enemyCharacterId)throw Error('invalid_duel_opponent');
+ const playerMoves=await loadCombatLayoutMoves(c,characterId,revisionId,'pvp');
+ const enemyMoves=await loadCombatLayoutMoves(c,enemyCharacterId,revisionId,'pvp');
  const p=await loadPlayerSnapshot(c,characterId,revisionId,{mode:'pvp'});
  const e=await loadPlayerSnapshot(c,enemyCharacterId,revisionId,{mode:'pvp'});
  return {player:buildDuelParticipant(p,e,await loadDuelTechniqueMoves(c,characterId,revisionId,playerMoves)),enemy:buildDuelParticipant(e,p,await loadDuelTechniqueMoves(c,enemyCharacterId,revisionId,enemyMoves))};
