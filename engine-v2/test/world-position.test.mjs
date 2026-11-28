@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {moveVerifiedWorldPosition} from '../src/battle/world-position.mjs';
+import {moveVerifiedWorldPosition,readVerifiedWorldPosition} from '../src/battle/world-position.mjs';
 function fixture({owned=true,busy=false,complete=true,position=true}={}){
  const calls=[];
  const c={release(){calls.push('release');},async query(sql,args){
@@ -31,4 +31,13 @@ test('ownership, activity, position and complete geometry are mandatory',async()
 test('idle time cannot be banked beyond the server window',async()=>{
  const f=fixture();await assert.rejects(f.move({x:30,y:10}),/world_step_too_far/);
  assert.ok(!f.calls.some(x=>x.startsWith('UPDATE')));
+});
+
+test('position recovery is read only, ownership scoped and never invents a spawn',async()=>{
+ const position_at=new Date(1000);
+ const pool={query:async(sql,args)=>{assert.ok(sql.startsWith('SELECT'));assert.deepEqual(args,['hero','owner']);return {rows:[{map_id:'forest',position_x:25,position_y:35,position_at}]};}};
+ const input={accountId:'owner',characterId:'hero'};
+ assert.deepEqual(await readVerifiedWorldPosition(pool,input),{mapId:'forest',x:25,y:35,positionAt:position_at});
+ assert.equal(await readVerifiedWorldPosition({query:async()=>({rows:[{position_x:null}]})},input),null);
+ await assert.rejects(readVerifiedWorldPosition({query:async()=>({rows:[]})},input),/not_found/);
 });
