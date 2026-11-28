@@ -9,7 +9,7 @@ export async function refreshWorldPlayer(c,state,row){
  const h=state.hero;
  const owned=await loadOwnedTechniques(c,row.character_id,row.revision_id);
  const wave=owned.find(t=>t.id===(h.techniqueId??'fala_uderzeniowa'));
- h.waveDefinition=wave?{cost:wave.cost,baseDamage:wave.baseDamage}:null;
+ h.waveDefinition=wave?{cost:wave.cost,baseDamage:wave.baseDamage,cooldownMs:wave.cooldownMs}:null;
  Object.assign(h,{maxHp:p.maxHp,maxKi:p.maxKi,speed:p.attributes.speed,attack:p.attack.min,attackMax:p.attack.max,
   attackSpeedPct:gear('attackSpeedPct','attackSpeed')+p.questBonuses.attackSpeedPct,techniqueKi:p.attributes.ki,
   techniquePvm:p.skills.techniqueAttack+gear('techniqueAttack','techniquePower'),
