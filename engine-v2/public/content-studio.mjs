@@ -1,3 +1,4 @@
+let itemArtCatalog=[];
 let itemWorking=null,itemSelected=null,itemDirty=false;
 let planCatalog={},planWorking=null,planDirty=false;
 const el=id=>document.getElementById(id),root='/api/v1/gm/content-studio';
@@ -132,7 +133,7 @@ function select(id){el('auditPanel').hidden=true;const d=definitions.find(d=>d.k
 function load(data,isDraft=false){review=null;revision={...data.revision,status:data.revision.status??(isDraft?'draft':'published')};if(revision.status==='published')publishedId=revision.id;definitions=data.definitions;loadItems();loadPlanRules();loadTechniques();loadPickups();el('itemOptions').replaceChildren(...definitions.filter(d=>d.kind==='item').map(d=>new Option(d.data.name??d.id,d.id)));select(definitions.find(d=>d.kind==='quest')?.id);}
 async function run(fn){if(busy)return;busy=true;controls();try{await fn();}catch(e){status('Błąd: '+e.message);}finally{busy=false;controls();}}
 const discard=()=>!(dirty||rawDirty||techniqueDirty||pickupDirty||planDirty||itemDirty)||confirm('Odrzucić niezapisane zmiany?');
-el('login').addEventListener('submit',e=>{e.preventDefault();void run(async()=>{try{const password=el('password').value;el('password').value='';token=(await request('/api/v1/auth/login',{login:el('username').value,password})).token;const [data,catalog]=await Promise.all([request(root),request(root+'/catalog')]);maps=catalog.maps;planCatalog=catalog.planBonuses??{};el('mapOptions').replaceChildren(...maps.map(m=>new Option(m.name,m.id)));load(data);status('Zalogowano.');}catch(e){if(token)try{await request('/api/v1/auth/logout',{});}catch{}token=null;revision=null;throw e;}});});
+el('login').addEventListener('submit',e=>{e.preventDefault();void run(async()=>{try{const password=el('password').value;el('password').value='';token=(await request('/api/v1/auth/login',{login:el('username').value,password})).token;const [data,catalog]=await Promise.all([request(root),request(root+'/catalog')]);maps=catalog.maps;planCatalog=catalog.planBonuses??{};itemArtCatalog=Array.isArray(catalog.itemArt)?catalog.itemArt:[];el('mapOptions').replaceChildren(...maps.map(m=>new Option(m.name,m.id)));load(data);status('Zalogowano.');}catch(e){if(token)try{await request('/api/v1/auth/logout',{});}catch{}token=null;revision=null;throw e;}});});
 el('logout').onclick=()=>{if(discard())void run(async()=>{try{await request('/api/v1/auth/logout',{});}finally{token=null;revision=null;review=null;publishedId=null;el('historyPanel').hidden=true;definitions=[];itemSelected=null;itemWorking=null;itemDirty=false;loadItems();planWorking=null;planDirty=false;loadPlanRules();pickupDirty=false;pickupId=null;techniqueDirty=false;techniqueId=null;working=null;el('auditPanel').hidden=true;dirty=false;rawDirty=false;el('raw').value='';}});};
 el('draft').onclick=()=>void run(async()=>{load(await request(root+'/draft',{expectedPublishedId:revision.id}),true);status('Utworzono szkic.');});
 el('resume').onclick=()=>{if(discard())void run(async()=>{load(await request(root+'/revision/'+encodeURIComponent(el('resumeId').value.trim())));status('Otwarto wersję.');});};
@@ -373,7 +374,7 @@ const itemSlotNames={bron:'Broń',opaska:'Nakrycie głowy',kolczyki:'Kolczyki',n
 const itemBasicBonuses={attack:'Atak',attackMin:'Atak minimalny',attackMax:'Atak maksymalny',defense:'Obrona',hp:'HP',ki:'KI',maxHp:'Maksymalne HP',maxKi:'Maksymalne KI',allStats:'Wszystkie statystyki',strength:'Siła',speed:'Szybkość',endurance:'Wytrzymałość',intelligence:'Inteligencja',techniqueAttack:'Atak technik',techniqueAttackMin:'Atak technik PvM',techniqueAttackMax:'Atak technik PvP',pvpAttack:'Atak PvP',attackRange:'Zakres ataku',techniqueDamagePct:'Premia do obrażeń technik',averageDamagePct:'Średnie obrażenia',averageTechniqueDamagePct:'Średnie obrażenia technik'};
 const itemRows=()=>definitions.filter(d=>d.kind==='item');
 const itemOriginal=()=>itemRows().find(d=>d.id===itemSelected);
-function itemChanged(){itemDirty=true;review=null;el('auditPanel').hidden=true;controls();}
+function itemChanged(){invalidateItemPreview();renderSelectedArt();itemDirty=true;review=null;el('auditPanel').hidden=true;controls();}
 function itemList(){
  const search=el('itemSearch').value.trim().toLowerCase(),filter=el('itemFilter').value;
  const rows=itemRows().filter(d=>(!filter||d.data.slot===filter)&&(!search||(d.id+' '+d.data.name).toLowerCase().includes(search)));
@@ -409,6 +410,7 @@ function renderItemQualities(){
   label.append(input,document.createTextNode(name));if(key==='epic')label.style.color='#ef6666';host.append(label);
  }
  const select=el('editItemDefaultQuality');select.replaceChildren(...qs.map(q=>new Option(itemQualityNames[q]??q,q)));select.value=itemWorking?.defaultQualityId??qs[0]??'';
+ const preview=el('itemPreviewQuality'),previous=preview.value;preview.replaceChildren(...qs.map(q=>new Option(itemQualityNames[q]??q,q)));preview.value=qs.includes(previous)?previous:select.value;
 }
 function renderItemBonuses(){
  const host=el('editItemBonuses');host.replaceChildren();
@@ -426,7 +428,7 @@ function renderItemBonuses(){
 function renderItemEditor(){
  const d=itemWorking;
  for(const [id,value] of Object.entries({editItemId:itemSelected??'',editItemName:d?.name??'',editItemSlot:d?.slot??'bron',editItemStack:String(d?.stackable??false),editItemLevel:d?.requiredLevel??1,editItemRace:d?.requiredRace??'',editItemImage:d?.image??'',editItemDescription:d?.description??''}))el(id).value=value;
- renderItemQualities();renderItemBonuses();
+ renderItemQualities();renderItemBonuses();renderSelectedArt();renderItemArtGrid();invalidateItemPreview();
 }
 function itemControls(){
  const locked=busy||!editable()||!itemWorking;
@@ -435,6 +437,8 @@ function itemControls(){
  for(const id of ['editItemId','editItemName','editItemSlot','editItemStack','editItemLevel','editItemRace','editItemImage','editItemDescription','editItemDefaultQuality','editItemBonusKey','editItemAddBonus'])el(id).disabled=locked||(['editItemId','editItemSlot','editItemStack'].includes(id)&&!!itemSelected);
  for(const input of el('editItemQualities').querySelectorAll('input'))input.disabled=locked||input.dataset.fixed==='true';
  for(const input of el('editItemBonuses').querySelectorAll('input,button'))input.disabled=locked;
+ el('itemArtSearch').disabled=busy;for(const button of el('itemArtGrid').querySelectorAll('button'))button.disabled=locked;
+ for(const id of ['itemPreviewQuality','itemPreviewLevel','itemPreviewRun'])el(id).disabled=busy||!itemWorking||!revision;
  el('itemSave').disabled=locked||!itemDirty;el('itemDiscard').disabled=busy||!itemDirty;
 }
 el('itemSearch').oninput=itemList;el('itemFilter').onchange=itemList;
@@ -468,6 +472,54 @@ el('itemSave').onclick=()=>void run(async()=>{
  const result=await request(root+(previous?'/edit':'/create'),{revisionId:revision.id,kind:'item',id,...(previous?{expectedData:previous.data}:{}),data:itemWorking});
  if(previous)previous.data=result.definition.data;else definitions.push(result.definition);
  itemSelected=id;itemWorking=structuredClone(result.definition.data);itemDirty=false;refreshItemOptions();itemList();renderItemEditor();status('Zapisano przedmiot w szkicu.');
+});
+
+
+function itemArtUrl(path){
+ if(typeof path!=='string'||!/^assets\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.(png|webp|jpe?g|gif)$/i.test(path))return null;
+ return '/world-editor-art/'+path.slice(7).split('/').map(encodeURIComponent).join('/');
+}
+function renderSelectedArt(){
+ const img=el('itemArtPreview'),url=itemArtUrl(itemWorking?.image);
+ img.hidden=!url;
+ if(url){if(img.getAttribute('src')!==url)img.src=url;}else img.removeAttribute('src');
+}
+function renderItemArtGrid(){
+ const host=el('itemArtGrid'),query=el('itemArtSearch').value.trim().toLowerCase();
+ host.replaceChildren();
+ const matches=itemArtCatalog.filter(p=>typeof p==='string'&&p.toLowerCase().includes(query)&&itemArtUrl(p));
+ for(const path of matches.slice(0,120)){
+  const button=document.createElement('button'),img=document.createElement('img'),label=document.createElement('span');
+  button.type='button';button.style.display='grid';button.style.justifyItems='center';button.style.gap='5px';button.title=path;
+  button.disabled=busy||!editable()||!itemWorking;
+  button.setAttribute('aria-pressed',String(itemWorking?.image===path));
+  img.src=itemArtUrl(path);img.alt='';img.loading='lazy';img.width=64;img.height=64;img.style.objectFit='contain';
+  label.textContent=path.split('/').at(-1);label.style.overflowWrap='anywhere';
+  button.append(img,label);button.onclick=()=>{
+   if(busy||!editable()||!itemWorking)return;
+   itemWorking.image=path;el('editItemImage').value=path;renderItemArtGrid();itemChanged();
+  };host.append(button);
+ }
+ if(matches.length>120){const note=document.createElement('p');note.textContent='Wyświetlono 120 z '+matches.length+' grafik. Zawęź wyszukiwanie.';host.append(note);}
+ if(!matches.length){const note=document.createElement('p');note.textContent='Brak pasujących grafik.';host.append(note);}
+}
+function invalidateItemPreview(){el('itemPreviewResult').textContent='Wybierz jakość i poziom, a następnie przelicz statystyki.';}
+el('itemArtSearch').oninput=renderItemArtGrid;
+el('itemArtPreview').onerror=()=>{el('itemArtPreview').hidden=true;};
+el('itemPreviewQuality').onchange=invalidateItemPreview;
+el('itemPreviewLevel').oninput=invalidateItemPreview;
+el('itemPreviewRun').onclick=()=>void run(async()=>{
+ if(!itemWorking||!revision)return;
+ const id=itemSelected??(el('editItemId').value.trim()||'preview-item'),qualityId=el('itemPreviewQuality').value,level=el('itemPreviewLevel').valueAsNumber;
+ if(!Number.isInteger(level)||level<0||!qualityId)throw Error('Wybierz poprawną jakość i poziom.');
+ const result=await request(root+'/item-preview',{revisionId:revision.id,id,data:structuredClone(itemWorking),qualityId,level});
+ const host=el('itemPreviewResult');host.replaceChildren();
+ const title=document.createElement('h4');title.textContent=(itemQualityNames[result.qualityId]??result.qualityId)+' · +'+result.level;if(result.qualityId==='epic')title.style.color='#ef6666';host.append(title);
+ const table=document.createElement('table');table.style.width='100%';const header=table.createTHead().insertRow();
+ for(const label of ['Bonus','Bazowo','Po przeliczeniu']){const cell=document.createElement('th');cell.textContent=label;header.append(cell);}
+ const tbody=table.createTBody(),keys=[...new Set([...Object.keys(result.base),...Object.keys(result.resolved)])];
+ for(const key of keys){const row=tbody.insertRow();for(const value of [itemBasicBonuses[key]??planCatalog[key]?.label??key,result.base[key]??0,result.resolved[key]??0])row.insertCell().textContent=String(value);}
+ host.append(table);
 });
 
 controls();
