@@ -53,6 +53,61 @@ function text(tag, value) {
   return element;
 }
 
+
+let draggedPlanSource=null;
+function clearPlanDrag(){
+ draggedPlanSource=null;
+ for(const tile of find('plan-target-grid').children){delete tile.dataset.drop;delete tile.dataset.hover;}
+ find('plan-drag-hint').textContent='';
+}
+function renderPlanBoard(){
+ clearPlanDrag();
+ const board=find('plan-board'),materials=find('plan-material-grid'),targets=find('plan-target-grid');
+ board.hidden=!planMode();materials.replaceChildren();targets.replaceChildren();
+ if(!planMode()||!view)return;
+ const locked=busy||Boolean(pending);
+ for(const source of view.sources??[]){
+  const tile=text('button',source.name);
+  tile.type='button';tile.className='plan-tile';tile.disabled=locked;tile.draggable=!locked;
+  tile.setAttribute('aria-pressed',String(source.id===planSource.value));
+  tile.append(text('small','× '+source.quantity+' · slot '+(Number(source.bagSlot)+1)));
+  tile.onclick=()=>{if(locked)return;planSource.value=source.id;filterPlanTargets();render();};
+  tile.addEventListener('dragstart',event=>{
+   if(busy||pending||!event.dataTransfer){event.preventDefault();return;}
+   draggedPlanSource=source.id;event.dataTransfer.effectAllowed='copy';event.dataTransfer.setData('text/plain',source.id);
+   for(const targetTile of targets.children)targetTile.dataset.drop=(view.targets??[]).find(t=>t.id===targetTile.dataset.itemId)?.operations.some(o=>o.sourceId===source.definitionId)?'valid':'invalid';
+   find('plan-drag-hint').textContent='Upuść materiał na zielono oznaczonym wyposażeniu.';
+  });
+  tile.addEventListener('dragend',clearPlanDrag);
+  materials.append(tile);
+ }
+ for(const target of view.targets??[]){
+  const tile=text('button',target.name+' +'+target.level);
+  tile.type='button';tile.className='plan-tile';tile.disabled=locked;tile.dataset.itemId=target.id;tile.dataset.quality=target.qualityId;
+  tile.setAttribute('aria-pressed',String(target.id===item.value));
+  tile.append(text('small',(qualityNames[target.qualityId]??target.qualityId)+' · slot '+(Number(target.bagSlot)+1)));
+  const compatible=()=>!busy&&!pending&&draggedPlanSource&&(view.sources??[]).find(s=>s.id===draggedPlanSource&&target.operations.some(o=>o.sourceId===s.definitionId));
+  tile.onclick=()=>{
+   if(locked)return;
+   if(!target.operations.some(o=>o.sourceId===chosenSource()?.definitionId)){
+    const source=(view.sources??[]).find(s=>target.operations.some(o=>o.sourceId===s.definitionId));if(!source)return;planSource.value=source.id;
+   }
+   filterPlanTargets(target.id);render();
+  };
+  tile.addEventListener('dragover',event=>{if(!compatible())return;event.preventDefault();event.dataTransfer.dropEffect='copy';tile.dataset.hover='true';});
+  tile.addEventListener('dragleave',()=>{delete tile.dataset.hover;});
+  tile.addEventListener('drop',event=>{
+   event.preventDefault();
+   const source=compatible();
+   if(!source||event.dataTransfer?.getData('text/plain')!==source.id){clearPlanDrag();return;}
+   const quote=target.operations.find(o=>o.sourceId===source.definitionId);
+   clearPlanDrag();planSource.value=source.id;filterPlanTargets(target.id);render();
+   if(confirm('Użyć 1 × '+source.name+' na '+target.name+'? Szansa: '+quote.chance+'%. Materiał zostanie zużyty również przy niepowodzeniu.'))upgrade.click();
+  });
+  targets.append(tile);
+ }
+}
+
 function render() {
   const entry = selection();
   const area = find('quote');
@@ -64,6 +119,7 @@ function render() {
   area.replaceChildren();
   find('plan-source-label').hidden = !planMode();
   planSource.disabled = busy || Boolean(pending) || !view?.sources?.length;
+  renderPlanBoard();
   if(planMode()) {
     character.disabled = busy || Boolean(pending) || !character.options.length;
     operation.disabled = busy || Boolean(pending);
@@ -81,7 +137,7 @@ function render() {
   }
   character.disabled = busy || Boolean(pending) || !character.options.length;
   operation.disabled = busy || Boolean(pending);
-  item.disabled = busy || Boolean(pending) || !view?.items.length;
+  item.disabled = busy || Boolean(pending) || !view?.items?.length;
   upgrade.textContent = pending ? 'Sprawdź wynik próby' : craftMode() ? 'Wytwórz' : qualityMode() ? 'Podnieś jakość' : 'Ulepsz przedmiot';
   upgrade.disabled = busy || !entry || (!pending && (Boolean(crafted) || ((!craftMode() && !qualityMode()) && !view.smithRank) || BigInt(view.gold) < BigInt(entry.quote.gold) ||
     entry.materials.some(material => BigInt(material.available) < BigInt(material.count))));
@@ -125,6 +181,7 @@ async function refresh() {
 }
 
 function reset() {
+  clearPlanDrag();
   token = view = pending = undefined;
   find('smith').hidden = true;
   login.hidden = false;
