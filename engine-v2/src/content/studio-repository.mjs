@@ -43,7 +43,7 @@ export class ContentStudioRepository{
   if(!editableStudioKinds.includes(kind))throw Error('unsupported_content_kind');
   if(typeof id!=='string'||!/^[a-z0-9][a-z0-9_.:-]{0,127}$/.test(id))throw Error('invalid_content_identity');
   const value=validateStudioDefinition(kind,data);
-  if(kind==='quest'&&value.id!==id)throw Error('invalid_content_identity');
+  if(['quest','technique'].includes(kind)&&value.id!==id)throw Error('invalid_content_identity');
   const c=await this.pool.connect();
   try{
    await c.query('BEGIN');
