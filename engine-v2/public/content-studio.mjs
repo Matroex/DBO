@@ -158,6 +158,7 @@ async function activate(action){
 }
 el('publish').onclick=()=>void run(()=>activate('publish'));
 el('restore').onclick=()=>void run(()=>activate('restore'));
+function readRounds(id){const input=el(id);if(input.value==='')return undefined;const n=input.valueAsNumber;if(!Number.isSafeInteger(n)||n<0||n>100000)throw Error('Nieprawidłowe odnowienie turowe.');return n;}
 function loadTechniques(){
  const rows=definitions.filter(d=>d.kind==='technique');
  el('techniqueSelect').replaceChildren(...rows.map(d=>new Option(d.data.name+' ['+d.id+']',d.id)));
@@ -171,13 +172,14 @@ function renderTechnique(){
  el('techniqueCost').value=d?.data.cost??'';
  el('techniqueDamage').value=d?.data.baseDamage??'';
  el('techniqueCooldown').value=d?(d.data.cooldownMs??20000)/1000:'';
+ el('techniqueRounds').value=d?.data.cooldownRounds??'';
  techniqueDirty=false;
 }
 function techniqueControls(){
- for(const id of ['newTechniqueId','newTechniqueName','newTechniqueCost','newTechniqueDamage','newTechniqueCooldown','createTechnique'])el(id).disabled=busy||!editable()||techniqueDirty;
+ for(const id of ['newTechniqueId','newTechniqueName','newTechniqueCost','newTechniqueDamage','newTechniqueCooldown','newTechniqueRounds','createTechnique'])el(id).disabled=busy||!editable()||techniqueDirty;
  const disabled=busy||!editable()||!techniqueId;
  el('techniqueSelect').disabled=busy||!techniqueId;
- for(const id of ['techniqueName','techniqueCost','techniqueDamage','techniqueCooldown'])el(id).disabled=disabled;
+ for(const id of ['techniqueName','techniqueCost','techniqueDamage','techniqueCooldown','techniqueRounds'])el(id).disabled=disabled;
  el('techniqueSave').disabled=disabled||!techniqueDirty;
  el('techniqueDiscard').disabled=busy||!techniqueDirty;
 }
@@ -185,12 +187,13 @@ el('techniqueSelect').onchange=()=>{
  if(techniqueDirty&&!confirm('Odrzucić niezapisane zmiany techniki?')){el('techniqueSelect').value=techniqueId;return;}
  techniqueId=el('techniqueSelect').value;renderTechnique();controls();
 };
-for(const id of ['techniqueName','techniqueCost','techniqueDamage','techniqueCooldown'])el(id).oninput=()=>{techniqueDirty=true;review=null;el('auditPanel').hidden=true;controls();};
+for(const id of ['techniqueName','techniqueCost','techniqueDamage','techniqueCooldown','techniqueRounds'])el(id).oninput=()=>{techniqueDirty=true;review=null;el('auditPanel').hidden=true;controls();};
 el('techniqueDiscard').onclick=()=>{renderTechnique();controls();};
 el('createTechnique').onclick=()=>void run(async()=>{
  const id=el('newTechniqueId').value.trim(),name=el('newTechniqueName').value.trim(),cost=el('newTechniqueCost').valueAsNumber,baseDamage=el('newTechniqueDamage').valueAsNumber,cooldownMs= Math.round(el('newTechniqueCooldown').valueAsNumber*1000);
  if(!/^[a-z0-9][a-z0-9_.:-]{0,127}$/.test(id)||!name||!Number.isSafeInteger(cost)||cost<0||!Number.isFinite(baseDamage)||baseDamage<0||!Number.isSafeInteger(cooldownMs)||cooldownMs<0||cooldownMs>86400000)throw Error('Nieprawidłowa definicja techniki.');
- const result=await request(root+'/create',{revisionId:revision.id,kind:'technique',id,data:{id,name,cost,baseDamage,cooldownMs}});
+ const cooldownRounds=readRounds('newTechniqueRounds');
+ const result=await request(root+'/create',{revisionId:revision.id,kind:'technique',id,data:{id,name,cost,baseDamage,cooldownMs,...(cooldownRounds===undefined?{}:{cooldownRounds})}});
  definitions.push(result.definition);techniqueId=id;loadTechniques();review=null;el('auditPanel').hidden=true;
  el('newTechniqueId').value='';el('newTechniqueName').value='';status('Dodano technikę do szkicu.');
 });
@@ -198,7 +201,9 @@ el('techniqueSave').onclick=()=>void run(async()=>{
  const d=definitions.find(d=>d.kind==='technique'&&d.id===techniqueId);
  const name=el('techniqueName').value.trim(),cost=el('techniqueCost').valueAsNumber,baseDamage=el('techniqueDamage').valueAsNumber,cooldownMs=Math.round(el('techniqueCooldown').valueAsNumber*1000);
  if(!name||!Number.isSafeInteger(cost)||cost<0||!Number.isFinite(baseDamage)||baseDamage<0||!Number.isSafeInteger(cooldownMs)||cooldownMs<0||cooldownMs>86400000)throw Error('Nieprawidłowe parametry techniki.');
- const result=await request(root+'/edit',{revisionId:revision.id,kind:'technique',id:d.id,expectedData:d.data,data:{...d.data,name,cost,baseDamage,cooldownMs}});
+ const cooldownRounds=readRounds('techniqueRounds');
+ const data={...d.data,name,cost,baseDamage,cooldownMs};delete data.cooldownRounds;if(cooldownRounds!==undefined)data.cooldownRounds=cooldownRounds;
+ const result=await request(root+'/edit',{revisionId:revision.id,kind:'technique',id:d.id,expectedData:d.data,data});
  d.data=result.definition.data;loadTechniques();status('Zapisano technikę w szkicu.');
 });
 window.addEventListener('beforeunload',e=>{if(dirty||rawDirty||techniqueDirty){e.preventDefault();e.returnValue='';}});
