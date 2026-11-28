@@ -13,3 +13,14 @@ test('browser transport sends only command inputs and propagates errors',async()
  const fail=createWorldApi({getToken:()=> 'token',fetchImpl:async()=>({ok:false,status:403,json:async()=>({error:'encounter_access_denied'})})});
  await assert.rejects(fail.status(id),/encounter_access_denied/);
 });
+
+test('client stop sends no timestamp or reward inputs',async()=>{
+ const id='11111111-1111-4111-8111-111111111111';
+ const api=createWorldApi({getToken:()=> 'token',fetchImpl:async(url,opts)=>{
+  assert.ok(url.endsWith('/world-battle/stop'));
+  assert.equal(opts.method,'POST');
+  assert.deepEqual(JSON.parse(opts.body),{battleId:id});
+  return {ok:true,json:async()=>({battle:{outcome:'stopped'}})};
+ }});
+ assert.equal((await api.stop(id,id)).battle.outcome,'stopped');
+});
