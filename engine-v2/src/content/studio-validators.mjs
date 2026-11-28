@@ -12,7 +12,8 @@ function drops(rows){need(Array.isArray(rows)&&rows.length<=1000);for(const r of
 const rewardKinds=['none','item','stat-all','stat-defense','exp','gold','premium','technique-damage-pct','missing-exp-pct','max-hp','attack-speed-pct','dragon-coins','stat-ki','technique-unlock'];
 function reward(type,item,amount){
  need(rewardKinds.includes(type)&&(type==='max-hp'?integer(amount,-2147483647,2147483647):type==='missing-exp-pct'?number(amount,0,100):integer(amount,0)));
- if(type==='item'||type==='technique-unlock')need(id(item)&&amount>0);
+ if(type==='item')need(id(item)&&amount>0);
+ if(type==='technique-unlock')need(id(item)&&amount===1);
 }
 function quest(data){
  need(id(data.id)&&label(data.name)&&id(data.mapId)&&Array.isArray(data.steps)&&data.steps.length>0&&data.steps.length<=500);
