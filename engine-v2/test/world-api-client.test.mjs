@@ -24,3 +24,20 @@ test('client stop sends no timestamp or reward inputs',async()=>{
  }});
  assert.equal((await api.stop(id,id)).battle.outcome,'stopped');
 });
+
+test('position transport uses dedicated endpoints and only permitted inputs',async()=>{
+ const id='11111111-1111-4111-8111-111111111111',calls=[];
+ const api=createWorldApi({baseUrl:'https://example.test/',getToken:()=> 'token',fetchImpl:async(url,opts)=>{
+  calls.push({url,opts});return {ok:true,json:async()=>({position:{mapId:'forest',x:10,y:20}})};
+ }});
+ assert.equal((await api.position(id)).position.mapId,'forest');
+ await api.move(id,10,20);await api.portal(id,'p1');
+ assert.ok(calls[0].url.endsWith('/world-position'));
+ assert.equal(calls[0].opts.method,'GET');
+ assert.equal(calls[0].opts.body,undefined);
+ assert.ok(calls[1].url.endsWith('/world-position/move'));
+ assert.deepEqual(JSON.parse(calls[1].opts.body),{x:10,y:20});
+ assert.ok(calls[2].url.endsWith('/world-position/portal'));
+ assert.deepEqual(JSON.parse(calls[2].opts.body),{portalId:'p1'});
+ assert.ok(calls.every(c=>c.opts.headers.Authorization==='Bearer token'&&c.opts.cache==='no-store'));
+});
