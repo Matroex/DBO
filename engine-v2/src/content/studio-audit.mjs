@@ -9,7 +9,7 @@ export function auditStudioContent(definitions,maps){
   if(d.kind==='item')items.add(d.id);
   if(d.kind==='enemy')enemies.add(d.id);
   if(d.kind==='technique'){techniques.add(d.id);if(d.data?.id!==d.id)add(d.id,null,'identity_mismatch',d.data?.id);}
-  if(editableStudioKinds.includes(d.kind)&&(d.kind!=='recipe'||d.id==='smith-crafting'))try{validateStudioDefinition(d.kind,d.data);}catch{add(d.id,null,'invalid_definition',d.kind);}
+  if(editableStudioKinds.includes(d.kind)&&(d.kind!=='recipe'||['smith-crafting','equipment-upgrades'].includes(d.id)))try{validateStudioDefinition(d.kind,d.data,d.id);}catch{add(d.id,null,'invalid_definition',d.kind);}
  }
  for(const d of definitions.filter(d=>d.kind==='pickup')){
   const p=d.data;
@@ -29,6 +29,19 @@ export function auditStudioContent(definitions,maps){
  for(const d of definitions.filter(d=>d.kind==='recipe'&&d.id==='smith-crafting')){
   let catalog;try{catalog=validateCraftCatalog(d.data);}catch{continue;}
   for(const [id,recipe] of Object.entries(catalog))for(const issue of craftReferenceIssues(recipe,itemCatalog,races))add(id,null,issue.code,issue.target);
+ }
+ for(const d of definitions.filter(d=>d.kind==='quality_rules'&&d.id==='equipment-quality')){
+  for(const r of Array.isArray(d.data?.recipes)?d.data.recipes:[])for(const m of Array.isArray(r?.materials)?r.materials:[])if(!items.has(m?.id))add(d.id,null,'missing_recipe_material',m?.id);
+ }
+ for(const d of definitions.filter(d=>d.kind==='recipe'&&d.id==='equipment-upgrades')){
+  for(const kind of ['upgradeRecipes','evolutions'])for(const [key,r] of Object.entries(d.data?.[kind]??{})){
+   const [race,source]=key.split(':');
+   if(!races.has(race))add(d.id,null,'missing_recipe_race',race);
+   const item=itemCatalog.get(source);
+   if(!item||item.stackable!==false)add(d.id,null,'missing_upgrade_source',source);
+   if(r?.target){const target=itemCatalog.get(r.target);if(!target||target.stackable!==false||target.slot!==item?.slot||(target.requiredRace&&target.requiredRace!==race))add(d.id,null,'incompatible_upgrade_target',r.target);}
+   for(const m of Array.isArray(r?.materials)?r.materials:[])if(!items.has(m?.id))add(d.id,null,'missing_recipe_material',m?.id);
+  }
  }
  const edges=new Map();
  for(const [id,q] of quests){
