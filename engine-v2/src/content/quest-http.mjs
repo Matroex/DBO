@@ -1,0 +1,29 @@
+const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/quests(?:\/(start|claim))?$/i;
+const reply=(status,body)=>({status,body});
+async function read(req){
+ if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']??''))throw Error();
+ const chunks=[];let size=0;
+ for await(const chunk of req){size+=chunk.length;if(size>4096)throw Error();chunks.push(chunk);}
+ return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+}
+export function questHandler(auth,service){
+ return async(req,path)=>{
+  const m=pattern.exec(path);if(!m)return null;
+  const action=m[2]?.toLowerCase(),method=action?'POST':'GET';
+  if(req.method!==method)return {...reply(405,{error:'method_not_allowed'}),headers:{Allow:method}};
+  const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
+  const account=token?await auth.authenticate(token):null;
+  if(!account)return reply(401,{error:'unauthorized'});
+  let x;
+  if(action){try{x=await read(req);if(!x||typeof x!=='object'||Array.isArray(x)||typeof x.questId!=='string'||!/^[a-z0-9][a-z0-9_.:-]{0,127}$/.test(x.questId)||Object.keys(x).length!==(action==='claim'?2:1)||(action==='claim'&&(!Number.isSafeInteger(x.expectedStep)||x.expectedStep<0||x.expectedStep>499)))throw Error();}catch{return reply(400,{error:'invalid_request'});}}
+  try{
+   if(!action)return reply(200,{quests:await service.list(account.id,m[1])});
+   return reply(200,{progress:await service[action](account.id,m[1],x.questId,x.expectedStep)});
+  }catch(e){
+   if(['character_missing','quest_missing','quest_not_started'].includes(e.message))return reply(404,{error:e.message});
+   if(['quest_wrong_map','quest_busy','quest_requirement_unmet','quest_step_conflict'].includes(e.message))return reply(409,{error:e.message});
+   if(['quest_requirement_unsupported','quest_reward_unsupported','quest_step_unsupported'].includes(e.message))return reply(503,{error:e.message});
+   throw e;
+  }
+ };
+}
