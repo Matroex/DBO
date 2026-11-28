@@ -81,7 +81,7 @@ export function attemptCraft(pool,input){
   await consumeMaterials(db,characterId,null,recipe.materials);
   const success=randomInt(1_000_000_000)/10_000_000<recipe.chance;
   const definitionId=success?recipe.outputs[randomInt(recipe.outputs.length)]:null;
-  const award=await recordSmithExperience(db,{characterId,operationId,kind:'craft',tier:recipe.level,success});
+  const award=await recordSmithExperience(db,{characterId,operationId,kind:'craft',tier:recipe.level,success,revisionId});
   if(award.replayed)throw Error('Upgrade operation conflict');
   const result={success,definitionId,name:definitionId?items.get(definitionId).name:null,experienceGained:award.gained};
   await db.query('INSERT INTO craft_attempts(character_id,operation_id,revision_id,recipe_id,status,result) VALUES($1,$2,$3,$4,$5,$6)',
