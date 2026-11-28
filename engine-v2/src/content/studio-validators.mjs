@@ -56,10 +56,20 @@ export function validateStudioDefinition(kind,data,definitionId){
    need(integer(data.variant,1,3));
    if(data.combat!==undefined){need(record(data.combat));for(const [key,value] of Object.entries(data.combat))need([...stats,'attack','defense','hp','gold','stunResistancePct'].includes(key)&&number(value,key==='hp'?1:0,key==='stunResistancePct'?100:Number.MAX_SAFE_INTEGER));}
    if(data.drops!==undefined)drops(data.drops);
+   if(definitionId!==undefined)need(definitionId===data.mapId.toLowerCase()+':mob:'+(data.variant-1));
   }
   else if(data.mode==='boss'){
    need(record(data.stats)&&[...stats,'attack','defense'].every(k=>number(data.stats[k]))&&number(data.stats.hp,1)&&integer(data.gold)&&integer(data.exp));
    drops(data.drops);
+   if(definitionId!==undefined)need(definitionId===data.mapId.toLowerCase()+':boss');
+   if(data.special!==undefined){
+    need(record(data.special));
+    const s=data.special;
+    if(s.firstHalfHpAttackMultiplier!==undefined)need(number(s.firstHalfHpAttackMultiplier,1,100));
+    if(s.healAmount!==undefined)need(integer(s.healAmount,0,2147483647));
+    if(s.healIntervalMs!==undefined)need(integer(s.healIntervalMs,100,86400000));
+    if(s.healAmount>0)need(integer(s.healIntervalMs,100,86400000));
+   }
   }else need(false);
  }else if(kind==='loot_table'){
   if(definitionId?.startsWith('world_')){drops(data.rows);if(data.minimumPlayerLevel!==undefined)need(integer(data.minimumPlayerLevel,1,2147483647));}
