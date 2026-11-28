@@ -1,3 +1,4 @@
+import './world-editor-renderer.mjs';
 import {terrainPalette,paintTerrain} from './world-editor-terrain.mjs';
 // Schematic visual editor. Coordinates are world pixels, independent of canvas size.
 export function mapMarkers(map){
@@ -28,6 +29,7 @@ export function addMapMarker(map,kind,x,y,options={}){
   if(!p.portalId)throw Error('Brak ID portalu');
  }
  if(kind==='scenery')Object.assign(p,{width:32,height:32,placementTool:'object'});
+ if(options.asset&&['npc','scenery'].includes(kind)){const a=options.asset;Object.assign(p,{art:a.art,width:a.width,height:a.height,...(a.effect?{effect:a.effect}:{}),...(a.source?{source:structuredClone(a.source)}:{})});if(!options.label)p.label=a.name;}
  if(['npc','scenery','portals'].includes(kind))(next[kind]??=[]).push(p);
  else {if(next[kind])throw Error('Element już istnieje; przesuń istniejący znacznik');next[kind]=p;}
  if(next.geometry)next.geometry.complete=false;
@@ -68,6 +70,7 @@ const colors={spawn:'#f8db70',mobs:'#f17464',boss:'#df77e7',dungeon:'#e09b57',ci
 export function createMapCanvas(canvas,info,{onChange,getTool=()=>({mode:'move'}),canRemove=()=>true}){
  const ctx=canvas.getContext('2d');let map=null,active=null,disabled=false,scale=1,gesture=null;
  const images=new Map();
+ globalThis.DBIEditorTerrain.onReady(()=>draw());
  function imageFor(art){const url=editorArtUrl(art);if(!url)return null;if(!images.has(url)){const image=new Image();images.set(url,image);image.onload=()=>draw();image.src=url;}const image=images.get(url);return image.complete&&image.naturalWidth?image:null; }
  function draw(){
   if(!map){ctx.clearRect(0,0,canvas.width,canvas.height);return;}
@@ -77,13 +80,14 @@ export function createMapCanvas(canvas,info,{onChange,getTool=()=>({mode:'move'}
   canvas.width=Math.max(1,Math.ceil(w*scale));canvas.height=Math.max(1,Math.ceil(h*scale));
   ctx.setTransform(scale,0,0,scale,0,0);ctx.fillStyle='#293b35';ctx.fillRect(0,0,w,h);
   const background=imageFor(map.art);if(background&&!map.terrain)ctx.drawImage(background,0,0,w,h);
-  if(map.terrain?.tiles?.length===map.sizeX*map.sizeY)for(let y=0;y<map.sizeY;y++)for(let x=0;x<map.sizeX;x++){ctx.fillStyle=terrainPalette[map.terrain.tiles[y*map.sizeX+x]]?.color??'#555';ctx.fillRect(x*32,y*32,32,32);}
+  if(map.terrain?.tiles?.length===map.sizeX*map.sizeY&&!globalThis.DBIEditorTerrain.draw(ctx,map))for(let y=0;y<map.sizeY;y++)for(let x=0;x<map.sizeX;x++){ctx.fillStyle=terrainPalette[map.terrain.tiles[y*map.sizeX+x]]?.color??'#555';ctx.fillRect(x*32,y*32,32,32);}
   ctx.strokeStyle='#ffffff18';ctx.lineWidth=1/scale;
   ctx.beginPath();for(let x=0;x<w;x+=32){ctx.moveTo(x,0);ctx.lineTo(x,h);}for(let y=0;y<h;y+=32){ctx.moveTo(0,y);ctx.lineTo(w,y);}ctx.stroke();
   ctx.fillStyle='#ef52594d';for(const r of map.geometry?.blocked??[])ctx.fillRect(r[0],r[1],r[2]-r[0],r[3]-r[1]);
   for(const c of map.geometry?.circles??[]){ctx.beginPath();ctx.arc(c.x,c.y,c.r,0,Math.PI*2);ctx.fill();}
   for(const p of map.geometry?.polygons??[]){ctx.beginPath();p.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();}
   for(const p of map.scenery??[]){const image=imageFor(p.art);if(image&&[p.x,p.y,p.width,p.height].every(Number.isFinite)&&p.width>0&&p.height>0){if(Array.isArray(p.source)&&p.source.length===4)ctx.drawImage(image,...p.source,p.x,p.y,p.width,p.height);else ctx.drawImage(image,p.x,p.y,p.width,p.height);}}
+  for(const p of map.npc??[]){const image=imageFor(p.art);if(image&&Number.isFinite(p.x)&&Number.isFinite(p.y)){const h=p.height||50,w=p.width||h*image.naturalWidth/image.naturalHeight;if(Array.isArray(p.source)&&p.source.length===4)ctx.drawImage(image,...p.source,p.x-w/2,p.y-h,w,h);else ctx.drawImage(image,p.x-w/2,p.y-h,w,h);}}
   for(const m of mapMarkers(map)){ctx.fillStyle=colors[m.kind];ctx.beginPath();ctx.arc(m.x,m.y,6/scale,0,Math.PI*2);ctx.fill();ctx.font=(11/scale)+'px system-ui';ctx.fillText(m.label,m.x+9/scale,m.y-8/scale);}
  }
  function point(e){const r=canvas.getBoundingClientRect();return {x:(e.clientX-r.left)*canvas.width/r.width/scale,y:(e.clientY-r.top)*canvas.height/r.height/scale};}
