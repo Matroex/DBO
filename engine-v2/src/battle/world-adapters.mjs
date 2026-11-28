@@ -1,3 +1,4 @@
+import {requireEncounterAccess} from './world-access.mjs';
 import {loadWorldGroup} from './world-group.mjs';
 import {loadWorldSettings} from './world-settings.mjs';
 import {WorldService} from './world-service.mjs';
@@ -9,11 +10,12 @@ import {validateCombatRules} from '../../dist/domain/combat.js';
 import {validateTechniqueRules} from '../../dist/domain/techniques.js';
 import {heroInterval,enemyInterval,WORLD_CLOCK} from '../../dist/domain/world-clock.js';
 // Internal staging only: callers must enforce map access and encounter availability.
-export async function buildWorldStart(c,{characterId,encounterId},now=Date.now()){
+export async function buildWorldStart(c,{characterId,encounterId},now=Date.now(),{enforceAccess=false}={}){
  const revisionId=(await c.query("SELECT id FROM content_revisions WHERE status='published'")).rows[0]?.id;
  if(!revisionId)throw Error('No published content');
  const group=await loadWorldGroup(c,revisionId,encounterId);
  const e=group[0].enemy;
+ if(enforceAccess)await requireEncounterAccess(c,characterId,e);
  const settings=await loadWorldSettings(c,characterId);
  const guardian=e.id==='forestedge:boss';
  const state={started:now,processedThrough:now,status:'running',mode:e.mode,guardian,generation:0,kills:0,
