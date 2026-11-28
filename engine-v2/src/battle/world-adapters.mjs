@@ -13,9 +13,9 @@ import {heroInterval,enemyInterval,WORLD_CLOCK} from '../../dist/domain/world-cl
 export async function buildWorldStart(c,{characterId,encounterId},now=Date.now(),{enforceAccess=false,loadMap}={}){
  const revisionId=(await c.query("SELECT id FROM content_revisions WHERE status='published'")).rows[0]?.id;
  if(!revisionId)throw Error('No published content');
- const group=await loadWorldGroup(c,revisionId,encounterId);
+ const group=await loadWorldGroup(c,revisionId,encounterId,{loadMap:enforceAccess?loadMap:undefined});
  const e=group[0].enemy;
- if(enforceAccess)await requireEncounterAccess(c,characterId,e,{loadMap});
+ if(enforceAccess)for(const {enemy} of group)await requireEncounterAccess(c,characterId,enemy,{loadMap});
  const settings=await loadWorldSettings(c,characterId);
  const guardian=e.id==='forestedge:boss';
  const state={started:now,processedThrough:now,status:'running',mode:e.mode,guardian,generation:0,kills:0,
