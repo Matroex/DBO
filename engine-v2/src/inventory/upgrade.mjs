@@ -3,7 +3,7 @@ import {quoteUpgrade,resolveUpgrade} from '../../dist/domain/upgrade.js';
 import {validateItemScalingRules} from '../../dist/domain/item-scaling.js';
 import {resolveSmithBonuses} from '../../dist/domain/smith-bonuses.js';
 import {smithProfessionProgress,smithProfessionV1} from '../../dist/domain/smith-profession.js';
-import {quoteQuality} from '../../dist/domain/quality-upgrade.js';
+import {quoteQuality,validateQualityRecipes,defaultQualityRecipes} from '../../dist/domain/quality-upgrade.js';
 import {recordSmithExperience} from './smith-experience.mjs';
 import {changeWallet} from '../economy/wallet.mjs';
 
@@ -46,7 +46,7 @@ async function loadContext(db,characterId,race,bonuses){
  const {rows:[revision]}=await db.query("SELECT id FROM content_revisions WHERE status='published'");
  if(!revision)throw Error('Missing published content');
  const {rows:content}=await db.query(
-  "SELECT kind,definition_id,data FROM content_definitions WHERE revision_id=$1 AND (kind='item' OR (kind='combat_rules' AND definition_id IN ('item_scaling','sign_bonuses')) OR (kind='recipe' AND definition_id='equipment-upgrades'))",[revision.id]);
+  "SELECT kind,definition_id,data FROM content_definitions WHERE revision_id=$1 AND (kind='item' OR (kind='combat_rules' AND definition_id IN ('item_scaling','sign_bonuses')) OR (kind='recipe' AND definition_id='equipment-upgrades') OR (kind='quality_rules' AND definition_id='equipment-quality'))",[revision.id]);
  const {definitions,catalog}=readCatalog(content.filter(row=>row.kind==='item'));
  const scaling=validateItemScalingRules(content.find(row=>row.definition_id==='item_scaling'&&row.kind==='combat_rules')?.data);
  let profession;
@@ -70,7 +70,9 @@ async function loadContext(db,characterId,race,bonuses){
   bonuses={smithRank:progress.rank,smithCheckpoint:profession.upgradeBonus,...equipmentBonuses,qualityBonus};
  }
  const overrides=content.find(row=>row.kind==='recipe')?.data;
- return {revision,definitions,scaling,profession,context:{race,catalog,bonuses,overrides}};
+ const qualityRules=content.find(row=>row.kind==='quality_rules')?.data;
+ const qualityRecipes=qualityRules?validateQualityRecipes(qualityRules.recipes):defaultQualityRecipes;
+ return {revision,definitions,scaling,profession,context:{race,catalog,bonuses,overrides,qualityRecipes}};
 }
 
 function itemQuality(source,row,scaling){
@@ -97,7 +99,7 @@ export async function listBagUpgrades(pool,{accountId,characterId,kind='upgrade'
    const source=definitions.get(row.definition_id);
    const quality=itemQuality(source,row,scaling);
    if(BigInt(row.quantity)!==1n||quality<0)continue;
-   const quote=kind==='quality'?quoteQuality(source,quality,context.bonuses.qualityBonus):
+   const quote=kind==='quality'?quoteQuality(source,quality,context.bonuses.qualityBonus,context.qualityRecipes):
     quoteUpgrade(row.definition_id,row.upgrade_level,context);
    if(!quote||quote.requiresReforge&&!quote.targetId)continue;
    items.push({id:row.id,name:source.name??row.definition_id,level:row.upgrade_level,qualityId:row.quality_id,quote,quoteKey:quoteKey(revision,row,quote),
@@ -135,7 +137,7 @@ export async function upgradeBagItem(pool,{accountId,characterId,itemId,operatio
   const instance={id:row.id,definitionId:row.definition_id,quality,level:row.upgrade_level,bagSlot:row.bag_slot,
    attributes:row.attributes,inheritance:row.attributes.inheritance??{}};
   const roll=randomInt(1_000_000_000)/1_000_000_000;
-  const outcome=kind==='quality'?resolveQuality(source,instance,context.bonuses.qualityBonus??0,roll):
+  const outcome=kind==='quality'?resolveQuality(source,instance,context.bonuses.qualityBonus??0,roll,context.qualityRecipes):
    resolveUpgrade(instance,context,scaling,roll);
   if(!outcome)throw Error('Upgrade unavailable');
   const {quote,success,item}=outcome;
@@ -170,8 +172,8 @@ export async function upgradeBagItem(pool,{accountId,characterId,itemId,operatio
  }finally{db.release();}
 }
 
-function resolveQuality(source,instance,bonus,roll){
- const quote=quoteQuality(source,instance.quality,bonus);
+function resolveQuality(source,instance,bonus,roll,recipes){
+ const quote=quoteQuality(source,instance.quality,bonus,recipes);
  if(!quote)return null;
  const success=roll*100<quote.chance;
  return {quote,success,item:success?{...instance,quality:instance.quality+1}:instance};
