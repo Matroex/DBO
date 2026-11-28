@@ -40,7 +40,10 @@ const worldLabAssets=new Map([
 const worldLiveLabAssets=new Map([
  ['/world-live-lab',['../public/world-live-lab.html','text/html; charset=utf-8']],
  ['/world-live-lab.mjs',['../public/world-live-lab.mjs','text/javascript; charset=utf-8']],
- ['/world-lab/api.mjs',['./client/world-api.mjs','text/javascript; charset=utf-8']]
+ ['/world-lab/api.mjs',['./client/world-api.mjs','text/javascript; charset=utf-8']],
+ ['/world-lab/tower-session.mjs',['./client/tower-session.mjs','text/javascript; charset=utf-8']],
+ ['/world-lab/tower-physics.mjs',['./battle/tower-climb.mjs','text/javascript; charset=utf-8']],
+ ['/world-lab/tower-dialog.mjs',['./client/tower-dialog.mjs','text/javascript; charset=utf-8']]
 ]);
 const worldEditorAssets=new Map([
  ['/content-studio',['../public/content-studio.html','text/html; charset=utf-8']],
