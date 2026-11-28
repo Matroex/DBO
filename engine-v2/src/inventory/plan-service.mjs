@@ -1,5 +1,5 @@
 import {randomInt} from 'node:crypto';
-import {quotePlanOperation,resolvePlanOperation} from './plan-rules.mjs';
+import {quotePlanOperation,resolvePlanOperation,loadPlanConfig} from './plan-rules.mjs';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const secureRandom=()=>randomInt(1000000000)/1000000000;
 export async function applyInventoryPlan(pool,{accountId,characterId,operationId,sourceItemId,targetItemId},random=secureRandom){
@@ -16,15 +16,16 @@ export async function applyInventoryPlan(pool,{accountId,characterId,operationId
   }
   const {rows:[revision]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
   if(!revision)throw Error('content_revision_missing');
+  const config=await loadPlanConfig(c,revision.id);
   const {rows}=await c.query(`SELECT i.id,i.definition_id,i.quantity,i.bag_slot,i.attributes,d.data FROM inventory_items i
    JOIN content_definitions d ON d.revision_id=$3 AND d.kind='item' AND d.definition_id=i.definition_id
    WHERE i.character_id=$1 AND i.id=ANY($2::uuid[]) AND i.bag_slot IS NOT NULL ORDER BY i.id FOR UPDATE OF i`,[characterId,[sourceItemId,targetItemId],revision.id]);
   const source=rows.find(r=>r.id===sourceItemId.toLowerCase()),target=rows.find(r=>r.id===targetItemId.toLowerCase());
   if(!source||!target||BigInt(source.quantity)<1n||BigInt(target.quantity)!==1n||target.data.stackable!==false)throw Error('plan_item_unavailable');
   const item={id:target.definition_id,slot:target.data.slot,attributes:target.attributes??{}};
-  const quote=quotePlanOperation(item,source.definition_id);
+  const quote=quotePlanOperation(item,source.definition_id,config);
   if(!quote)throw Error('plan_unavailable');
-  const outcome=resolvePlanOperation(item,source.definition_id,random);
+  const outcome=resolvePlanOperation(item,source.definition_id,random,config);
   if(outcome.success)await c.query('UPDATE inventory_items SET attributes=$3::jsonb WHERE character_id=$1 AND id=$2',[characterId,target.id,JSON.stringify(outcome.attributes)]);
   if(BigInt(source.quantity)===1n)await c.query('DELETE FROM inventory_items WHERE character_id=$1 AND id=$2',[characterId,source.id]);
   else await c.query('UPDATE inventory_items SET quantity=quantity-1 WHERE character_id=$1 AND id=$2',[characterId,source.id]);
@@ -42,6 +43,7 @@ export async function listInventoryPlans(pool,{accountId,characterId}){
   if(!owner.rowCount)throw Error('character_missing');
   const {rows:[revision]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
   if(!revision)throw Error('content_revision_missing');
+  const config=await loadPlanConfig(c,revision.id);
   const {rows}=await c.query(`SELECT i.id,i.definition_id,i.quantity,i.bag_slot,i.attributes,i.quality_id,i.upgrade_level,d.data FROM inventory_items i
    JOIN content_definitions d ON d.revision_id=$2 AND d.kind='item' AND d.definition_id=i.definition_id
    WHERE i.character_id=$1 AND i.bag_slot IS NOT NULL ORDER BY i.bag_slot`,[characterId,revision.id]);
@@ -50,7 +52,7 @@ export async function listInventoryPlans(pool,{accountId,characterId}){
   const available=[...new Set(sources.map(s=>s.definitionId))];
   const targets=rows.filter(r=>r.data.stackable===false&&BigInt(r.quantity)===1n&&!types.includes(r.definition_id)).flatMap(r=>{
    const item={id:r.definition_id,slot:r.data.slot,attributes:r.attributes??{}};
-   const operations=available.flatMap(sourceId=>{const q=quotePlanOperation(item,sourceId);return q?[{sourceId,chance:q.chance,count:q.count,pool:q.pool}]:[];});
+   const operations=available.flatMap(sourceId=>{const q=quotePlanOperation(item,sourceId,config);return q?[{sourceId,chance:q.chance,count:q.count,pool:q.pool}]:[];});
    return operations.length?[{id:r.id,name:r.data.name??r.definition_id,bagSlot:r.bag_slot,qualityId:r.quality_id,level:r.upgrade_level,attributes:item.attributes,operations}]:[];
   });
   await c.query('COMMIT');return {sources,targets};
