@@ -4,8 +4,8 @@ export const spiritDurations=Object.freeze([1,5,30,60,120]);
 
 // Caller must hold the character row lock and own the transaction.
 // All time and modifiers are supplied by trusted server code, never the client.
-export async function settleSpiritJob(c,characterId,{cancel=false,modifiers,random=Math.random}={}){
- const {rows:[job]}=await c.query("SELECT id,parameters,LEAST(ends_at,clock_timestamp()) AS cutoff,starts_at,ends_at FROM training_jobs WHERE character_id=$1 AND kind='spirit' AND status='active' FOR UPDATE",[characterId]);
+export async function settleSpiritJob(c,characterId,{cancel=false,onlyExpired=false,modifiers,random=Math.random}={}){
+ const {rows:[job]}=await c.query("SELECT id,parameters,LEAST(ends_at,clock_timestamp()) AS cutoff,starts_at,ends_at FROM training_jobs WHERE character_id=$1 AND kind='spirit' AND status='active' AND (NOT $2::boolean OR ends_at<=clock_timestamp()) FOR UPDATE",[characterId,onlyExpired]);
  if(!job)return null;
  const processed=job.parameters.processed??0;
  const duration=(new Date(job.ends_at)-new Date(job.starts_at))/60000;
@@ -22,7 +22,7 @@ export async function settleSpiritJob(c,characterId,{cancel=false,modifiers,rand
  const status=elapsed===duration?'completed':cancel?'cancelled':'active';
  await c.query('UPDATE character_spirit_progress SET level=$2,points=$3,bonuses=$4 WHERE character_id=$1',[characterId,state.level,state.points,JSON.stringify(state.bonuses)]);
  await c.query('UPDATE training_jobs SET status=$2,parameters=jsonb_set(parameters,\'{processed}\',to_jsonb($3::integer),true) WHERE id=$1',[job.id,status,elapsed]);
- return {state,advances,processed:elapsed,status};
+ return {id:job.id,starts_at:job.starts_at,ends_at:job.ends_at,state,advances,processed:elapsed,status};
 }
 
 export class SpiritService{
