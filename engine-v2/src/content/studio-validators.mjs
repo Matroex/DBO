@@ -1,3 +1,4 @@
+import {validateSmithProfessionRules} from '../../dist/domain/smith-profession.js';
 import {validateUpgradeCatalog,validateQualityCatalog} from './upgrade-definition.mjs';
 import {validateCraftCatalog} from './craft-definition.mjs';
 import {validateItemDefinition} from './item-definition.mjs';
@@ -59,6 +60,7 @@ export function validateStudioDefinition(kind,data,definitionId){
  }else if(kind==='loot_table'){drops(data.entries);}
  else if(kind==='quest'){quest(data);}
  else if(kind==='recipe'){if(definitionId==='equipment-upgrades')validateUpgradeCatalog(data);else validateCraftCatalog(data);}
+ else if(kind==='smith_rules'){validateSmithProfessionRules(data);}
  else if(kind==='quality_rules'){validateQualityCatalog(data);}
  else if(kind==='item'){validateItemDefinition(data);}
  else if(kind==='plan_rules'){validatePlanConfig(data);}
@@ -67,4 +69,4 @@ export function validateStudioDefinition(kind,data,definitionId){
  else throw Error('unsupported_content_kind');
  return structuredClone(data);
 }
-export const editableStudioKinds=Object.freeze(['starter_rules','enemy','loot_table','quest','technique','pickup','plan_rules','item','recipe','quality_rules']);
+export const editableStudioKinds=Object.freeze(['starter_rules','enemy','loot_table','quest','technique','pickup','plan_rules','item','recipe','quality_rules','smith_rules']);
