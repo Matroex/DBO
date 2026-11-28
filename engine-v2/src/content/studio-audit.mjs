@@ -7,7 +7,7 @@ export function auditStudioContent(definitions,maps){
   if(d.kind==='quest')quests.set(d.id,d.data);
   if(d.kind==='item')items.add(d.id);
   if(d.kind==='enemy')enemies.add(d.id);
-  if(d.kind==='technique')techniques.add(d.id);
+  if(d.kind==='technique'){techniques.add(d.id);if(d.data?.id!==d.id)add(d.id,null,'identity_mismatch',d.data?.id);}
   if(editableStudioKinds.includes(d.kind))try{validateStudioDefinition(d.kind,d.data);}catch{add(d.id,null,'invalid_definition',d.kind);}
  }
  const edges=new Map();
