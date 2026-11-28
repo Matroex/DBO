@@ -15,14 +15,27 @@ const errors = {
   inventory_full: 'Brakuje miejsca w plecaku. Przedmiot nadal czeka na odbiór.',
   upgrade_unavailable: 'Ulepszanie tego przedmiotu jest niedostępne.',
   not_found: 'Postać lub przedmiot są niedostępne.',
+  plan_unavailable: 'Operacja nie jest już dostępna dla tego przedmiotu.',
+  plan_item_unavailable: 'Materiał lub wyposażenie nie jest już dostępne.',
+  operation_conflict: 'Identyfikator operacji został już użyty dla innej próby.',
   rate_limited: 'Odczekaj minutę przed następną próbą logowania.'
 };
 let token, view, pending, busy = false;
 const endpoint = () => '/api/v1/characters/' + character.value + '/' + operation.value;
 const qualityMode = () => operation.value === 'quality';
 const craftMode = () => operation.value === 'crafting';
+const planMode = () => operation.value === 'plans';
+const planSource = find('plan-source');
+const chosenSource = () => view?.sources?.find(s => s.id === planSource.value);
+const chosenPlan = () => selection()?.operations?.find(o => o.sourceId === chosenSource()?.definitionId);
+function filterPlanTargets(previous = item.value) {
+  const source = chosenSource();
+  view.items = (view.targets ?? []).filter(t => t.operations.some(o => o.sourceId === source?.definitionId));
+  item.replaceChildren(...view.items.map(t => new Option(t.name + ' +' + t.level + ' · ' + (qualityNames[t.qualityId] ?? t.qualityId) + ' · slot ' + (t.bagSlot+1),t.id)));
+  if (view.items.some(t=>t.id===previous)) item.value=previous;
+}
 const qualityNames = {common:'Pospolity',uncommon:'Zwyczajny',rare:'Rzadki',epic:'Epicki',legendary:'Legendarny'};
-const selection = () => view?.items.find(entry => entry.id === item.value);
+const selection = () => view?.items?.find(entry => entry.id === item.value);
 const number = new Intl.NumberFormat('pl-PL');
 
 async function request(path, method = 'GET', data) {
@@ -49,6 +62,23 @@ function render() {
   find('crafted-item').textContent = crafted ? 'Czeka na odbiór: ' + crafted.name : '';
   find('claim').disabled = find('discard').disabled = busy || Boolean(pending);
   area.replaceChildren();
+  find('plan-source-label').hidden = !planMode();
+  planSource.disabled = busy || Boolean(pending) || !view?.sources?.length;
+  if(planMode()) {
+    character.disabled = busy || Boolean(pending) || !character.options.length;
+    operation.disabled = busy || Boolean(pending);
+    item.disabled = busy || Boolean(pending) || !view?.items?.length;
+    const source=chosenSource(), quote=chosenPlan();
+    upgrade.textContent=pending?'Sprawdź wynik próby':source?.definitionId==='change-scroll'||source?.definitionId==='updating-chip'?'Zmień bonusy':'Dodaj bonus';
+    upgrade.disabled=busy||(!pending&&(!entry||!source||!quote));
+    if(entry&&quote&&source){
+      area.append(text('p','Szansa powodzenia: '+quote.chance+'%'),text('p','Zajęte miejsca: '+quote.count+' / 4'),text('p','Koszt: 1 × '+source.name+' (posiadane: '+source.quantity+')'));
+      const current=entry.attributes?.plans??[];
+      if(current.length||entry.attributes?.reinforced){const list=document.createElement('ul');if(entry.attributes?.reinforced)list.append(text('li','Wzmocnienie: +5 wszystkich statystyk'));for(const p of current)if(Array.isArray(p))list.append(text('li',p[0]+': '+p.slice(1).join(' / ')));area.append(text('p','Obecne bonusy:'),list);}
+      const list=document.createElement('ul');for(const k of quote.pool)list.append(text('li',k));area.append(text('p','Możliwe bonusy:'),list);
+    }else area.append(text('p','Brak pasujących materiałów lub wyposażenia.'));
+    return;
+  }
   character.disabled = busy || Boolean(pending) || !character.options.length;
   operation.disabled = busy || Boolean(pending);
   item.disabled = busy || Boolean(pending) || !view?.items.length;
@@ -72,6 +102,15 @@ function render() {
 async function refresh() {
   const previous = item.value;
   view = character.value ? await request(endpoint()) : {items: [], gold: '0', smithRank: 0};
+  if(planMode()){
+    const previousSource=planSource.value;
+    view.sources??=[];view.targets??=[];
+    planSource.replaceChildren(...view.sources.map(s=>new Option(s.name+' × '+s.quantity+' · slot '+(s.bagSlot+1),s.id)));
+    if(view.sources.some(s=>s.id===previousSource))planSource.value=previousSource;
+    filterPlanTargets(previous);
+    for(const id of ['gold','rank','profession'])find(id).textContent='';
+    return;
+  }
   if (craftMode() && view.recipes) view.items = view.recipes.map(recipe => ({...recipe,quote:recipe}));
   item.replaceChildren(...view.items.map(entry => new Option(craftMode() ? entry.name + ' · poz. ' + entry.level :
     entry.name + ' +' + entry.level + (qualityMode() ? ' · ' + (qualityNames[entry.qualityId] ?? entry.qualityId) : ''), entry.id)));
@@ -132,9 +171,13 @@ const refreshSelection = () => run(async () => {
 character.addEventListener('change', refreshSelection);
 operation.addEventListener('change', refreshSelection);
 item.addEventListener('change', render);
+planSource.addEventListener('change',()=>{if(planMode()&&view&&!pending&&!busy){filterPlanTargets();render();}});
 upgrade.addEventListener('click', () => run(async () => {
   const entry = selection();
-  pending ??= {[craftMode()?'recipeId':'itemId']: entry.id, operationId: crypto.randomUUID(), expectedQuote: entry.quoteKey};
+  if(planMode()){
+    if(!pending&&(!entry||!chosenSource()||!chosenPlan()))return;
+    pending ??= {operationId:crypto.randomUUID(),sourceItemId:chosenSource().id,targetItemId:entry.id};
+  }else pending ??= {[craftMode()?'recipeId':'itemId']: entry.id, operationId: crypto.randomUUID(), expectedQuote: entry.quoteKey};
   let outcome;
   try { outcome = await request(endpoint(), 'POST', pending); }
   catch (error) {
@@ -146,7 +189,7 @@ upgrade.addEventListener('click', () => run(async () => {
   }
   pending = undefined;
   view = undefined;
-  const result = (outcome.success ? craftMode() ? 'Wytworzono: ' + outcome.name + '. Odbierz przedmiot.' : qualityMode() ?
+  const result = planMode() ? (outcome.success ? 'Bonusy zapisane na serwerze. Materiał zużyty.' : 'Próba nieudana. Materiał zużyty.') : (outcome.success ? craftMode() ? 'Wytworzono: ' + outcome.name + '. Odbierz przedmiot.' : qualityMode() ?
     'Nowa jakość: ' + (qualityNames[outcome.qualityId] ?? outcome.qualityId) + '.' :
     'Ulepszenie udane. Poziom +' + outcome.level + '.' :
     'Próba nieudana. Koszt został pobrany.') +
