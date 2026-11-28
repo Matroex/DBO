@@ -66,7 +66,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldEdit
  const studio=editor?contentStudioHandler(service,new ContentStudioRepository(pool),{publication:new StudioPublication(pool),loadMaps:async(c=pool)=>{
   const row=await new WorldEditorRepository(c).current();
   const snapshot=row?.snapshot??await worldEditorInitial();
-  return snapshot.maps.map(m=>({id:m.id,name:m.name,npc:(m.npc??[]).map(n=>({id:n.id??n.npcId??null,label:n.label??n.name??'',x:n.x,y:n.y,questId:n.questId??null}))}));
+  return snapshot.maps.map(m=>({id:m.id,name:m.name,sizeX:m.sizeX,sizeY:m.sizeY,art:m.art??null,npc:(m.npc??[]).map(n=>({id:n.id??n.npcId??null,label:n.label??n.name??'',x:n.x,y:n.y,questId:n.questId??null}))}));
  }}):null;
  const quests=testWorld?questHandler(service,new QuestService(pool,{loadMap:worldTestAdapters.loadMap})):null;
  const combatLayouts=testWorld?combatLayoutHandler(service,pool):null;
