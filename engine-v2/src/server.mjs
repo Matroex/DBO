@@ -43,6 +43,7 @@ const worldLiveLabAssets=new Map([
  ['/world-lab/api.mjs',['./client/world-api.mjs','text/javascript; charset=utf-8']],
  ['/world-lab/tower-session.mjs',['./client/tower-session.mjs','text/javascript; charset=utf-8']],
  ['/world-lab/tower-physics.mjs',['./battle/tower-climb.mjs','text/javascript; charset=utf-8']],
+ ['/world-lab/map-pickup-session.mjs',['./client/map-pickup-session.mjs','text/javascript; charset=utf-8']],
  ['/world-lab/tower-dialog.mjs',['./client/tower-dialog.mjs','text/javascript; charset=utf-8']]
 ]);
 const worldEditorAssets=new Map([
