@@ -13,7 +13,13 @@ const smithAssets=new Map([
  ['/smith',['smith.html','text/html; charset=utf-8']],
  ['/smith.mjs',['smith.mjs','text/javascript; charset=utf-8']]
 ]);
-export function makeServer({pool}={}) {
+const worldLabAssets=new Map([
+ ['/world-lab',['../public/world-lab.html','text/html; charset=utf-8']],
+ ['/world-lab.mjs',['../public/world-lab.mjs','text/javascript; charset=utf-8']],
+ ['/world-lab/session.mjs',['./client/world-session.mjs','text/javascript; charset=utf-8']],
+ ['/world-lab/adapter.mjs',['./client/world-ui-adapter.mjs','text/javascript; charset=utf-8']]
+]);
+export function makeServer({pool,worldLab=false}={}) {
  const service=pool?new AuthService(pool):null;
  const auth=service?authHandler(service):null;
  const characters=service?characterHandler(service,new CharacterService(pool)):null;
@@ -23,10 +29,11 @@ export function makeServer({pool}={}) {
   let result;
   try{
    const path=new URL(req.url??'/','http://localhost').pathname;
-   const asset=smithAssets.get(path);
+   const labAsset=worldLab?worldLabAssets.get(path):null;
+   const asset=labAsset??smithAssets.get(path);
    if(asset&&req.method==='GET'){
     const [file,type]=asset;
-    const body=await readFile(new URL('../public/'+file,import.meta.url));
+    const body=await readFile(new URL(labAsset?file:'../public/'+file,import.meta.url));
     res.writeHead(200,{'Content-Type':type,'X-Content-Type-Options':'nosniff','Cache-Control':'no-store',
      'Content-Security-Policy':"default-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"});
     res.end(body);
@@ -48,8 +55,8 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   connectionString:process.env.DATABASE_URL,max:10,connectionTimeoutMillis:3000,statement_timeout:5000
  }):undefined;
  pool?.on('error',()=>console.error('Database pool error'));
- const server=makeServer({pool});
  const host=process.env.DBO_BIND_HOST??'127.0.0.1';
+ const server=makeServer({pool,worldLab:process.env.DBO_WORLD_LAB==='1'&&['127.0.0.1','::1'].includes(host)});
  server.listen(port,host,()=>console.log('DBOidle API listening on '+host+':'+port));
  for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>server.close(async()=>{await pool?.end();}));
 }
