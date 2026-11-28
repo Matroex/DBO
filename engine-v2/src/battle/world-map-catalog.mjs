@@ -1,3 +1,4 @@
+import {mountainLakeGeometry,mountainTownGeometry} from './world-water-geometry.mjs';
 import {legacyBaseGeometry} from './world-legacy-geometry.mjs';
 import {lagoonGeometry} from './world-starter-geometry.mjs';
 import {legacyMapDefinitions} from './world-legacy-maps.mjs';
@@ -11,7 +12,7 @@ export function createWorldMapCatalog(pack){
  const originals=legacyMapDefinitions(),builtin=new Set(originals.map(m=>m.id));
  const maps=new Map(originals.map(m=>[m.id,{...m,portals:structuredClone(m.portals??(m.portal?[m.portal]:[]))}]));
  const geometry=new Map();
- for(const m of originals){const g=m.id==='laguna'?lagoonGeometry():legacyBaseGeometry(m);if(g)geometry.set(m.id,g);}
+ for(const m of originals){const g=m.id==='laguna'?lagoonGeometry():m.id==='mountainLake'?mountainLakeGeometry():m.id==='mountainTown'?mountainTownGeometry():legacyBaseGeometry(m);if(g)geometry.set(m.id,g);}
  for(const raw of pack.maps){
   if(!raw||typeof raw.id!=='string'||!raw.id||maps.has(raw.id))throw Error('duplicate_or_invalid_map_id');
   const m=structuredClone(raw);
