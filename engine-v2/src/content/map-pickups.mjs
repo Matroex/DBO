@@ -1,0 +1,31 @@
+import {grantItem,defaultBagCapacity} from '../inventory/repository.mjs';
+
+export function validatePickup(p,id){
+ if(!p||p.id!==id||typeof id!=='string'||!/^[a-z0-9][a-z0-9_.:-]{0,127}$/.test(id)||typeof p.mapId!=='string'||!p.mapId||typeof p.itemId!=='string'||!p.itemId||![p.x,p.y].every(n=>Number.isFinite(n)&&n>=0)||!Number.isSafeInteger(p.amount)||p.amount<1||p.amount>100||!['always','accepted','after','complete'].includes(p.when))throw Error('invalid_pickup_definition');
+ if(p.when!=='always'&&(typeof p.questId!=='string'||!p.questId||(p.when!=='complete'&&(!Number.isSafeInteger(p.stage)||p.stage<0))))throw Error('invalid_pickup_definition');
+ return p;
+}
+export function pickupEligible(p,progress){
+ if(p.when==='always')return true;
+ if(!progress)return false;
+ if(p.when==='complete')return progress.completed===true;
+ if(p.when==='after')return progress.step_index>p.stage;
+ if(p.when==='accepted')return !progress.completed&&progress.step_index===p.stage;
+ return false;
+}
+// Caller owns character transaction and verifies account and activity state.
+export async function collectMapPickup(c,{characterId,revisionId,pickupId}){
+ const {rows:[def]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='pickup' AND definition_id=$2",[revisionId,pickupId]);
+ if(!def)throw Error('pickup_missing');
+ const p=validatePickup(def.data,pickupId);
+ const {rows:[location]}=await c.query('SELECT map_id,position_x,position_y FROM character_world_location WHERE character_id=$1',[characterId]);
+ if(!location||location.map_id!==p.mapId||location.position_x==null||location.position_y==null||!Number.isFinite(Number(location.position_x))||!Number.isFinite(Number(location.position_y))||Math.hypot(Number(location.position_x)-p.x,Number(location.position_y)-p.y)>42)throw Error('pickup_out_of_range');
+ const progress=p.when==='always'?null:(await c.query('SELECT step_index,completed FROM character_quest_progress WHERE character_id=$1 AND quest_id=$2',[characterId,p.questId])).rows[0];
+ if(!pickupEligible(p,progress))throw Error('pickup_unavailable');
+ const {rows:[item]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=$2",[revisionId,p.itemId]);
+ const qualityId=item?.data?.qualityIds?.[0];if(!qualityId)throw Error('invalid_pickup_definition');
+ const reserved=await c.query('INSERT INTO character_map_pickup_claims(character_id,pickup_id,revision_id) VALUES($1,$2,$3) ON CONFLICT(character_id,pickup_id) DO NOTHING RETURNING pickup_id',[characterId,pickupId,revisionId]);
+ if(!reserved.rowCount)throw Error('pickup_already_claimed');
+ await grantItem(c,{characterId,revisionId,definitionId:p.itemId,qualityId,quantity:p.amount,capacity:defaultBagCapacity});
+ return {pickupId,itemId:p.itemId,amount:p.amount};
+}
