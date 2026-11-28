@@ -1,7 +1,9 @@
+import {terrainPalette,newTerrainMap} from './world-editor-terrain.mjs';
 import {createMapCanvas} from '/world-editor-canvas.mjs';
 const el=id=>document.getElementById(id),root='/api/v1/gm/world-editor';
+el('tile').replaceChildren(...terrainPalette.map(t=>new Option(t.name+(t.blocked?' • kolizja':''),String(t.id))));
 let token=null,project=null,revisionId=null,publicationId=null,publishedRevision=null,selected=null,dirty=false,fieldDirty=false,busy=false;
-const visual=createMapCanvas(el('mapCanvas'),el('canvasInfo'),{getTool:()=>({mode:el('tool').value,kind:el('kind').value,label:el('markerLabel').value,to:el('targetMap').value,portalId:crypto.randomUUID()}),canRemove:(map,marker)=>{
+const visual=createMapCanvas(el('mapCanvas'),el('canvasInfo'),{getTool:()=>({mode:el('tool').value,tile:Number(el('tile').value),kind:el('kind').value,label:el('markerLabel').value,to:el('targetMap').value,portalId:crypto.randomUUID()}),canRemove:(map,marker)=>{
  if(marker.kind==='portals'){
   const p=map.portals[marker.index],id=p.portalId||('xy:'+p.x+':'+p.y);
   if(project.maps.some(m=>m.portals?.some(t=>t.to===map.id&&t.targetPortalId===id))){status('Portal jest powiązany z innym portalem. Najpierw usuń powiązanie.');return false;}
@@ -20,7 +22,7 @@ function controls(){
  visual.setDisabled(busy||fieldDirty||!project);
  el('workspace').hidden=!project;el('logout').hidden=!token;
  for(const input of el('login').elements)input.disabled=busy||!!token;
- for(const id of ['search','maps','history','definition','logout','tool','kind','markerLabel','targetMap'])el(id).disabled=busy;
+ for(const id of ['search','maps','history','definition','logout','tool','kind','markerLabel','targetMap','tile','newId','newName','newWidth','newHeight','newMap'])el(id).disabled=busy;
  el('apply').disabled=busy||!selected||!fieldDirty;el('revert').disabled=busy||!fieldDirty;
  el('save').disabled=busy||!dirty||fieldDirty;
  el('reload').disabled=busy;
@@ -50,6 +52,10 @@ async function load(){
 async function run(fn){if(busy)return;busy=true;controls();status('');try{await fn();}catch(e){status(e.status===409?'Konflikt wersji. Zachowano lokalne zmiany; skopiuj je przed ponownym wczytaniem.':e.message);}finally{busy=false;controls();}}
 el('login').addEventListener('submit',e=>{e.preventDefault();void run(async()=>{try{const password=el('password').value;el('password').value='';token=(await request('/api/v1/auth/login',{login:el('user').value,password})).token;await load();status('Zalogowano.');}catch(e){if(token)try{await request('/api/v1/auth/logout',{});}catch{}token=null;project=null;throw e;}});});
 el('logout').addEventListener('click',()=>{if((dirty||fieldDirty)&&!confirm('Odrzucić niezapisane zmiany?'))return;void run(async()=>{try{await request('/api/v1/auth/logout',{});}finally{token=null;project=null;revisionId=null;publicationId=null;publishedRevision=null;selected=null;dirty=false;fieldDirty=false;el('definition').value='';el('maps').replaceChildren();el('history').replaceChildren();}});});
+el('newMap').addEventListener('click',()=>{
+ if(busy||!project||fieldDirty)return;
+ try{const id=el('newId').value.trim();if(project.maps.some(m=>m.id===id))throw Error('ID już istnieje');const m=newTerrainMap({id,name:el('newName').value.trim(),sizeX:Number(el('newWidth').value),sizeY:Number(el('newHeight').value),tile:Number(el('tile').value)});project.maps.push(m);selected=id;dirty=true;listMaps();renderMap();status('Utworzono mapę w szkicu.');}catch(e){status(e.message);}controls();
+});
 el('search').addEventListener('input',listMaps);
 el('maps').addEventListener('change',()=>{if(fieldDirty&&!confirm('Odrzucić niezastosowaną edycję pola?')){el('maps').value=selected;return;}selected=el('maps').value;renderMap();controls();});
 el('history').addEventListener('change',controls);
