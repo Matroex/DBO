@@ -12,6 +12,7 @@ import {worldStatusHandler} from './battle/world-status-http.mjs';
 import {worldCommandHandler,createGuardedWorldService} from './battle/world-command-http.mjs';
 import {worldPositionHandler,createPositionService} from './battle/world-position-http.mjs';
 import {worldEditorHandler} from './battle/world-editor-http.mjs';
+import {WorldEditorPublication} from './battle/world-editor-publication.mjs';
 import {WorldEditorRepository} from './battle/world-editor-repository.mjs';
 import {readFile} from 'node:fs/promises';
 const smithAssets=new Map([
@@ -37,7 +38,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldEdit
  const inventory=service?inventoryHandler(service,pool):null;
  // Explicit programmatic test opt-in only; no CLI or production configuration enables these routes.
  const testWorld=worldLab&&service&&worldTestAdapters;
- const editor=worldLab&&service&&worldEditorInitial?worldEditorHandler(service,new WorldEditorRepository(pool),{initialSnapshot:worldEditorInitial}):null;
+ const editor=worldLab&&service&&worldEditorInitial?worldEditorHandler(service,new WorldEditorRepository(pool),{initialSnapshot:worldEditorInitial,publication:new WorldEditorPublication(pool)}):null;
  const worldStatus=testWorld?worldStatusHandler(service,pool):null;
  const worldCommands=testWorld?worldCommandHandler(service,createGuardedWorldService(pool,{loadMap:worldTestAdapters.loadMap})):null;
  const worldPosition=testWorld?worldPositionHandler(service,createPositionService(pool,worldTestAdapters.movement,worldTestAdapters.portals)):null;
