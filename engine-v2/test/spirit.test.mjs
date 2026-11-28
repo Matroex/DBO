@@ -1,8 +1,33 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {spiritBonuses,spiritRewardModifiers} from '../src/character/spirit.mjs';
+import {spiritBonuses,spiritRewardModifiers,spiritMinute,spiritRequirements} from '../src/character/spirit.mjs';
 test('spirit ranks and legacy multipliers',()=>{
  assert.equal(spiritBonuses({stats:9}).stats,5);
  assert.equal(spiritBonuses({stats:-1}).stats,0);
  assert.deepEqual(spiritRewardModifiers({exp:2,gold:3,attack:5,stats:1}),{expPct:40,goldPct:60,dropPct:0,bossRespawnMinutes:0,trainingPct:0,upgradePct:0,attackPct:2.5,statPct:1});
+});
+
+test('spirit progression preserves legacy thresholds and first guaranteed bonus',()=>{
+ assert.equal(spiritRequirements.length,35);
+ assert.equal(spiritRequirements[34],170);
+ const initial={level:1,points:4,bonuses:{}};
+ const result=spiritMinute(initial,{random:()=>0});
+ assert.equal(result.state.level,2);
+ assert.equal(result.state.points,0);
+ assert.equal(result.state.bonuses.stats,1);
+ assert.deepEqual(result.advances,[{level:2,bonus:'stats'}]);
+ assert.equal(initial.points,4);
+});
+test('spirit progression applies point bonus and extra point roll',()=>{
+ const {state}=spiritMinute({level:3,points:0,bonuses:{progress:2}},{extraPointChancePct:100,random:()=>0});
+ assert.equal(state.points,3);
+});
+test('failed rolls and maximum level do not grant points',()=>{
+ assert.equal(spiritMinute({level:20,points:2},{random:()=>.99}).state.points,2);
+ assert.equal(spiritMinute({level:36,points:0},{random:()=>{throw Error('unexpected roll')}}).state.points,0);
+});
+test('level 36 clears remaining points',()=>{
+ const result=spiritMinute({level:35,points:169,bonuses:{}},{random:()=>0});
+ assert.equal(result.state.level,36);
+ assert.equal(result.state.points,0);
 });
