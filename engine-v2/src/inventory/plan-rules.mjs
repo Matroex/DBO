@@ -1,0 +1,55 @@
+import {resolveStoredPlans,planRollBounds,validPair} from '../battle/stored-plans.mjs';
+const attrs=['strength','speed','endurance','intelligence','ki'].map(k=>k+'Pct');
+const races=['earthling','namekian','frostDemon','majin'];
+const damage=races.map(k=>'raceDamage_'+k),reduction=races.map(k=>'raceReduction_'+k);
+const plans={
+ opaska:[...attrs,'bleedChance','stunResistance','doubleMobDropChance','defense','hp','critDamage',...reduction],
+ naszyjnik:['maxHpPct','maxKiPct','allStatsPct',...attrs,'defense','hpRegenPct','kiRegenPct','hp','maxKi'],
+ kolczyki:['pvmAttackPct','techniqueValuePct','critChance','armorPenetration',...attrs],
+ zbroja:['maxHpPct','defensePct','attackPair','criticalDamageReduction','techniqueReductionPct','moveSpeedPct','gloryBonus','spiritualPointChancePct',...reduction],
+ bron:['attackValuePct','attackPair','critChance','critDamage','techniqueCritChance','techniqueCritDamage','techniqueValuePct','allStatsPct','attackSpeedPct',...damage],
+ pierscien:['mobExpPct','doublePvmExpPct','trainingBaseBonusPercent','bossRespawnMinutes','allStatsPct','dropChancePct',...damage.map(k=>'fixed_'+k)],
+ pas:['mobExpPct','doublePvmExpPct','trainingBaseBonusPercent','allStatsPct','dropChancePct',...damage,'defense',...reduction],
+ rekawice:['upgradeChancePct','hpRegenPct','kiRegenPct','defense',...damage,'attackValuePct','attackSpeedPct','mobExpPct','doublePvmExpPct'],
+ buty:['mobExpPct','allStatsPct','critChance','techniqueCritChance','hp','maxKi','attackValuePct',...reduction]
+};
+const chips={
+ 'smith-chi-1':['chipDropChancePct','upgradeChancePct','combineChancePct','qualityChancePct','upgradeMaterialDiscount','doubleMobDropChance','runeChancePct','merchantDiscountPct'],
+ 'czarna-chi':['attackPair','allStatsPct','techniqueValuePct','critChance','techniqueCritChance','critDamage','techniqueCritDamage',...damage],
+ symbol:['expBonusPct','chipDoublePvmExpPct','battleGoldBonusPct','dropChancePct','doubleMobDropChance','doubleBossRewardsChance','battlePointsBonus','bossRespawnMinutes'],
+ stroj:['chipTrainingBasePct','trainingResultPct','spiritualEarnChancePct','adventureChancePct','dungeonEntries'],
+ esencja:['essenceAttackPair',...attrs,'techniqueDamageBonusPct','attackSpeedPct','techniqueCritDamage','critDamage','armorPenetration'],
+ scouter:['enemyStatsReductionPct','bossRespawnMinutes','bossDamageReductionPct','monsterDamageReductionPct','dropChancePct','doubleBossRewardsChance','doubleMobDropChance','mobGoldPct','smithDropChancePct','battlePointsBonus']
+};
+const averages=['averageDamagePct','averageTechniqueDamagePct'];
+const pairs=[];for(let a=-30;a<=60;a++)for(let b=-30;b<=60;b++)if(validPair(a,b))pairs.push([a,b]);
+const pick=(list,random)=>{const n=random();if(!Number.isFinite(n)||n<0||n>=1||!list.length)throw Error('invalid_plan_roll');return list[Math.floor(n*list.length)];};
+function roll(key,random){const {min,max,scale}=planRollBounds(key);const n=random();if(!Number.isFinite(n)||n<0||n>=1)throw Error('invalid_plan_roll');const value=(min*scale+Math.floor(n*(max*scale-min*scale+1)))/scale;return [key,value,key==='attackPair'?Math.ceil(value/2):key==='essenceAttackPair'?value:0];}
+export function quotePlanOperation(item,sourceId){
+ const add=['reinforcement-plans','addition-chip'].includes(sourceId),reroll=['change-scroll','updating-chip'].includes(sourceId);
+ if(!add&&!reroll)return null;
+ const isChip=['addition-chip','updating-chip'].includes(sourceId);
+ const key=isChip&&item.slot==='chi'?item.id:item.slot;
+ const catalog=isChip?chips:plans;
+ let pool=Object.hasOwn(catalog,key)?[...catalog[key]]:[];
+ if(!pool.length)return null;
+ const current=resolveStoredPlans({},item.slot,item.attributes).planBonuses;
+ const reinforced=item.attributes?.reinforced===true&&Object.hasOwn(plans,item.slot);
+ const count=current.length+Number(reinforced);
+ if(add){pool=pool.filter(k=>!current.some(([used])=>used===k));if(count>=4||!pool.length)return null;}
+ else{if(!count||pool.length<count)return null;if(isChip&&item.slot==='esencja')pool.push(...averages);}
+ return {add,pool,count,current,chance:add?[100,80,70,50][count]:100};
+}
+export function resolvePlanOperation(item,sourceId,random){
+ const q=quotePlanOperation(item,sourceId);if(!q)throw Error('plan_unavailable');
+ if(q.chance<100){const n=random();if(!Number.isFinite(n)||n<0||n>=1)throw Error('invalid_plan_roll');if(n*100>=q.chance)return {success:false,attributes:item.attributes};}
+ if(q.add)return {success:true,attributes:{...item.attributes,plans:[...q.current,roll(pick(q.pool,random),random)]}};
+ let remaining=q.pool.slice(),result=[];
+ while(result.length<q.count){
+  if(q.count-result.length===1)remaining=remaining.filter(k=>!averages.includes(k));
+  const key=pick(remaining,random);
+  if(averages.includes(key)){const pair=pick(pairs,random);for(const k of [key,...averages.filter(k=>k!==key)])result.push([k,pair[averages.indexOf(k)],0]);remaining=remaining.filter(k=>!averages.includes(k));}
+  else{result.push(roll(key,random));remaining=remaining.filter(k=>k!==key);}
+ }
+ return {success:true,attributes:{...item.attributes,reinforced:false,plans:result}};
+}
