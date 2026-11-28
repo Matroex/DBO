@@ -1,9 +1,10 @@
+import {MapPickupSession} from '/world-lab/map-pickup-session.mjs';
 import {openTowerDialog} from '/world-lab/tower-dialog.mjs';
 import {createWorldApi} from '/world-lab/api.mjs';
 import {createWorldSession} from '/world-lab/session.mjs';
 import {createWorldUiAdapter} from '/world-lab/adapter.mjs';
 const el=id=>document.getElementById(id);
-let token=null,ui=null,authBusy=false;
+let token=null,ui=null,authBusy=false,pickupSession=null;
 const api=createWorldApi({getToken:()=>token});
 async function request(path,body){
  const res=await fetch(path,{method:body===undefined?'GET':'POST',headers:{...(token?{Authorization:'Bearer '+token}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)}),cache:'no-store'});
@@ -13,13 +14,14 @@ function error(e){el('error').textContent=e.message;}
 function render(v){
  el('state').textContent=JSON.stringify(v?.state??null,null,2);
  for(const [id,enabled] of Object.entries({recover:v&&!v.busy,start:v?.canStart,tick:v?.canStop,stop:v?.canStop,claim:v?.canClaim}))el(id).disabled=!enabled;
+ renderPickups();
  el('towerStart').disabled=authBusy||!token||!el('character').value||!!v?.busy;
  el('connect').disabled=authBusy||!token||!el('character').value||!!v?.busy;
  el('character').disabled=authBusy||!token||!!v?.busy;
  el('logout').disabled=authBusy||!token||!!v?.busy;
  for(const input of el('login').elements)input.disabled=authBusy||!!token;
 }
-function disconnect(){ui?.dispose();ui=null;render(null);}
+function disconnect(){pickupSession?.dispose();pickupSession=null;ui?.dispose();ui=null;render(null);}
 el('login').addEventListener('submit',async e=>{
  e.preventDefault();if(authBusy||token)return;
  const login=el('user').value,password=el('password').value;el('password').value='';
@@ -32,7 +34,7 @@ el('login').addEventListener('submit',async e=>{
 });
 el('connect').addEventListener('click',()=>{
  if(authBusy||!token||!el('character').value||ui?.view().busy)return;
- disconnect();ui=createWorldUiAdapter(createWorldSession(api,el('character').value),{render,onError:error});void ui.recover();
+ disconnect();ui=createWorldUiAdapter(createWorldSession(api,el('character').value),{render,onError:error});void ui.recover();void refreshPickups();
 });
 el('character').addEventListener('change',disconnect);
 el('logout').addEventListener('click',async()=>{
@@ -52,3 +54,34 @@ el('towerStart').onclick=async()=>{
  el('error').textContent='';
  try{await openTowerDialog(api,{characterId:el('character').value,questId,expectedStep,onClear:()=>{el('error').textContent='Wspinaczka zaliczona przez serwer.';}});}catch(e){error(e);}
 };
+
+function renderPickups(){
+ const p=pickupSession?.position,items=pickupSession?.pickups??[],nearest=pickupSession?.nearest(),busy=authBusy||!!pickupSession?.busy||!!ui?.view().busy;
+ el('pickupRefresh').disabled=busy||!token||!el('character').value;
+ el('pickupCollect').disabled=busy||!nearest;
+ el('pickupHint').textContent=nearest?'Naciśnij E, aby podnieść: '+nearest.name+' ×'+nearest.amount:p?'Mapa: '+p.mapId+' — brak przedmiotów w zasięgu.':'Odśwież pozycję postaci.';
+ el('pickupList').replaceChildren(...items.map(item=>{const li=document.createElement('li');li.textContent=item.name+' ×'+item.amount+' ('+item.x+', '+item.y+')';return li;}));
+ const canvas=el('pickupWorld'),ctx=canvas.getContext('2d'),cx=canvas.width/2,cy=canvas.height/2;
+ ctx.fillStyle='#203746';ctx.fillRect(0,0,canvas.width,canvas.height);
+ if(!p)return;
+ ctx.strokeStyle='#557584';ctx.beginPath();ctx.arc(cx,cy,42,0,Math.PI*2);ctx.stroke();
+ for(const item of items){const x=cx+item.x-p.x,y=cy+item.y-p.y;ctx.fillStyle=item.id===nearest?.id?'#ffc45c':'#b9c8d2';ctx.fillRect(x-4,y-4,8,8);}
+ ctx.fillStyle='#70dbba';ctx.beginPath();ctx.arc(cx,cy,6,0,Math.PI*2);ctx.fill();
+}
+async function refreshPickups(){
+ if(!token||authBusy||ui?.view().busy)return;
+ const id=el('character').value;if(!id)return;
+ if(!pickupSession||pickupSession.characterId!==id){pickupSession?.dispose();pickupSession=new MapPickupSession(api,id);}
+ const s=pickupSession;
+ try{const pending=s.refresh();renderPickups();await pending;}catch(e){if(pickupSession===s)error(e);}finally{renderPickups();}
+}
+async function collectPickup(){
+ const s=pickupSession;if(!s||authBusy||ui?.view().busy||s.busy)return;
+ try{await s.refresh();if(pickupSession!==s)return;const pending=s.collect();renderPickups();const result=await pending;if(result&&pickupSession===s)el('error').textContent='Podniesiono: '+result.itemId+' ×'+result.amount;}catch(e){if(pickupSession===s)error(e);}finally{renderPickups();}
+}
+el('pickupRefresh').onclick=()=>void refreshPickups();
+el('pickupCollect').onclick=()=>void collectPickup();
+document.addEventListener('keydown',e=>{
+ if(e.key.toLowerCase()!=='e'||e.repeat||e.shiftKey||e.ctrlKey||e.altKey||e.metaKey||document.querySelector('dialog[open]')||e.target.closest?.('input,textarea,select,[contenteditable]')||el('pickupCollect').disabled)return;
+ e.preventDefault();void collectPickup();
+});
