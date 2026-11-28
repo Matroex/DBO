@@ -46,7 +46,7 @@ export function removeMapMarker(map,marker){
 export function editMapRectangle(map,a,b,erase=false){
  const next=structuredClone(map),w=map.sizeX*32,h=map.sizeY*32;
  if(![a.x,a.y,b.x,b.y,w,h].every(Number.isFinite)||w<=0||h<=0)throw Error('Nieprawidłowa geometria');
- if(!next.geometry)throw Error('Brak bazowej geometrii; importuj ją przed edycją');
+ if(!next.geometry){if(erase)throw Error('Brak kolizji');next.geometry={width:w,height:h,blocked:[],complete:false};}
  const g=next.geometry;
  if(erase){
   // Delete only one selected rectangle; other shapes and original terrain are retained.
@@ -60,6 +60,24 @@ export function editMapRectangle(map,a,b,erase=false){
   g.blocked.push(r);
  }
  g.complete=false;return next;
+}
+export function editCircle(map,a,b,erase=false){
+ const next=structuredClone(map);
+ if(!next.geometry)next.geometry={width:map.sizeX*32,height:map.sizeY*32,blocked:[],complete:false};
+ const g=next.geometry,circles=g.circles??=[];
+ if(![a.x,a.y,b.x,b.y].every(Number.isFinite))throw Error('Nieprawidłowa pozycja');
+ if(erase){const i=circles.findLastIndex(c=>Math.hypot(a.x-c.x,a.y-c.y)<=c.r);if(i<0)throw Error('Brak okrągłej kolizji');circles.splice(i,1);}
+ else {const r=Math.hypot(b.x-a.x,b.y-a.y);if(r<1)throw Error('Przeciągnij od środka do krawędzi');circles.push({x:a.x,y:a.y,r,closed:true});}
+ g.complete=false;return next;
+}
+export function updateMarkerProperties(map,marker,patch){
+ const next=structuredClone(map),p=marker.index===null?next[marker.kind]:next[marker.kind]?.[marker.index];
+ if(!p)throw Error('Brak elementu');
+ if(typeof patch.label!=='string'||patch.label.length>90||!['','fire','campfire','smoke','fireflies','ripple','waterfall'].includes(patch.effect))throw Error('Nieprawidłowe właściwości');
+ p.label=patch.label;
+ if(marker.kind==='scenery'){if(patch.effect)p.effect=patch.effect;else delete p.effect;}
+ if(next.geometry)next.geometry.complete=false;
+ return next;
 }
 export function transformMapObject(map,marker,options){
  if(!['npc','scenery'].includes(marker?.kind))throw Error('Wybierz NPC lub obiekt');
@@ -149,6 +167,8 @@ export function createMapCanvas(canvas,info,{onChange,getTool=()=>({mode:'move'}
    if(tool.mode==='move')next=moveMapMarker(map,marker,q.x,q.y);
    else if(tool.mode==='add')next=addMapMarker(map,tool.kind,q.x,q.y,tool);
    else if(tool.mode==='remove'){if(!marker)throw Error('Wskaż znacznik');if(!canRemove(map,marker))return;next=removeMapMarker(map,marker);}
+   else if(tool.mode==='properties'){if(!marker)throw Error('Wskaż element');next=updateMarkerProperties(map,marker,tool);}
+   else if(tool.mode==='circle'||tool.mode==='circleErase')next=editCircle(map,p,q,tool.mode==='circleErase');
    else if(tool.mode==='transform')next=transformMapObject(map,marker,tool);
    else if(tool.mode==='duplicate')next=duplicateMapObject(map,marker,q.x,q.y);
    else if(tool.mode==='overlay'||tool.mode==='overlayErase')next=paintLegacyOverlay(map,p,q,tool.tile,{mode:tool.brushMode,radius:tool.brushRadius,erase:tool.mode==='overlayErase'});
