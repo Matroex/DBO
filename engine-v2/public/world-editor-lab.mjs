@@ -10,7 +10,7 @@ const undoStack=[],redoStack=[];
 function checkpoint(){undoStack.push({project:structuredClone(project),selected});if(undoStack.length>30)undoStack.shift();redoStack.length=0;}
 function clearHistory(){undoStack.length=0;redoStack.length=0;}
 function travel(from,to){if(busy||fieldDirty||!from.length)return;to.push({project:structuredClone(project),selected});const state=from.pop();project=state.project;selected=state.selected;dirty=true;listMaps();renderMap();controls();}
-const visual=createMapCanvas(el('mapCanvas'),el('canvasInfo'),{getTool:()=>({mode:el('tool').value,width:Number(el('objectWidth').value),height:Number(el('objectHeight').value),rotation:Number(el('objectRotation').value),layer:Number(el('objectLayer').value),asset:el('asset').value===''?null:assets[Number(el('asset').value)],tile:Number(el('tile').value),kind:el('kind').value,label:el('markerLabel').value,to:el('targetMap').value,portalId:crypto.randomUUID()}),canRemove:(map,marker)=>{
+const visual=createMapCanvas(el('mapCanvas'),el('canvasInfo'),{getTool:()=>({mode:el('tool').value,brushMode:el('brushMode').value,brushRadius:Number(el('brushRadius').value),width:Number(el('objectWidth').value),height:Number(el('objectHeight').value),rotation:Number(el('objectRotation').value),layer:Number(el('objectLayer').value),asset:el('asset').value===''?null:assets[Number(el('asset').value)],tile:Number(el('tile').value),kind:el('kind').value,label:el('markerLabel').value,to:el('targetMap').value,portalId:crypto.randomUUID()}),canRemove:(map,marker)=>{
  if(marker.kind==='portals'){
   const p=map.portals[marker.index],id=p.portalId||('xy:'+p.x+':'+p.y);
   if(project.maps.some(m=>m.portals?.some(t=>t.to===map.id&&t.targetPortalId===id))){status('Portal jest powiązany z innym portalem. Najpierw usuń powiązanie.');return false;}
@@ -29,7 +29,7 @@ function controls(){
  visual.setDisabled(busy||fieldDirty||!project);
  el('workspace').hidden=!project;el('logout').hidden=!token;
  for(const input of el('login').elements)input.disabled=busy||!!token;
- for(const id of ['search','maps','history','definition','logout','tool','kind','markerLabel','targetMap','tile','asset','newId','newName','newWidth','newHeight','newMap','objectWidth','objectHeight','objectRotation','objectLayer'])el(id).disabled=busy;
+ for(const id of ['search','maps','history','definition','logout','tool','kind','markerLabel','targetMap','tile','asset','newId','newName','newWidth','newHeight','newMap','objectWidth','objectHeight','objectRotation','objectLayer','brushMode','brushRadius','zoom','animation'])el(id).disabled=busy;
  el('undo').disabled=busy||fieldDirty||!undoStack.length;
  el('redo').disabled=busy||fieldDirty||!redoStack.length;
  el('apply').disabled=busy||!selected||!fieldDirty;el('revert').disabled=busy||!fieldDirty;
@@ -60,7 +60,7 @@ async function load(){
 }
 async function run(fn){if(busy)return;busy=true;controls();status('');try{await fn();}catch(e){status(e.status===409?'Konflikt wersji. Zachowano lokalne zmiany; skopiuj je przed ponownym wczytaniem.':e.message);}finally{busy=false;controls();}}
 el('login').addEventListener('submit',e=>{e.preventDefault();void run(async()=>{try{const password=el('password').value;el('password').value='';token=(await request('/api/v1/auth/login',{login:el('user').value,password})).token;await load();status('Zalogowano.');}catch(e){if(token)try{await request('/api/v1/auth/logout',{});}catch{}token=null;project=null;throw e;}});});
-el('logout').addEventListener('click',()=>{if((dirty||fieldDirty)&&!confirm('Odrzucić niezapisane zmiany?'))return;void run(async()=>{try{await request('/api/v1/auth/logout',{});}finally{clearHistory();token=null;project=null;revisionId=null;publicationId=null;publishedRevision=null;selected=null;dirty=false;fieldDirty=false;el('definition').value='';el('maps').replaceChildren();el('history').replaceChildren();}});});
+el('logout').addEventListener('click',()=>{if((dirty||fieldDirty)&&!confirm('Odrzucić niezapisane zmiany?'))return;void run(async()=>{try{await request('/api/v1/auth/logout',{});}finally{clearHistory();visual.setMap(null);token=null;project=null;revisionId=null;publicationId=null;publishedRevision=null;selected=null;dirty=false;fieldDirty=false;el('definition').value='';el('maps').replaceChildren();el('history').replaceChildren();}});});
 el('newMap').addEventListener('click',()=>{
  if(busy||!project||fieldDirty)return;
  try{const id=el('newId').value.trim();if(project.maps.some(m=>m.id===id))throw Error('ID już istnieje');const m=newTerrainMap({id,name:el('newName').value.trim(),sizeX:Number(el('newWidth').value),sizeY:Number(el('newHeight').value),tile:Number(el('tile').value)});checkpoint();project.maps.push(m);selected=id;dirty=true;listMaps();renderMap();status('Utworzono mapę w szkicu.');}catch(e){status(e.message);}controls();
@@ -71,6 +71,8 @@ el('history').addEventListener('change',controls);
 el('definition').addEventListener('input',()=>{fieldDirty=true;controls();});
 el('revert').addEventListener('click',()=>{renderMap();controls();});
 el('apply').addEventListener('click',()=>{try{const map=JSON.parse(el('definition').value);if(map?.id!==selected||typeof map.name!=='string'||!map.name.trim())throw Error('Nie zmieniaj identyfikatora mapy; nazwa jest wymagana.');if(map.geometry)map.geometry.complete=false;checkpoint();project.maps[project.maps.findIndex(m=>m.id===selected)]=map;dirty=true;renderMap();listMaps();status('Zastosowano lokalnie. Zapisz szkic.');}catch(e){status(e.message);}controls();});
+el('zoom').addEventListener('input',()=>visual.setZoom(Number(el('zoom').value)));
+el('animation').addEventListener('change',()=>visual.setAnimation(el('animation').checked));
 el('undo').addEventListener('click',()=>travel(undoStack,redoStack));
 el('redo').addEventListener('click',()=>travel(redoStack,undoStack));
 el('save').addEventListener('click',()=>void run(async()=>{const r=await request(root+'/save',{expectedRevisionId:revisionId,snapshot:project});revisionId=r.revisionId;project=r.snapshot;dirty=false;clearHistory();renderMap();listMaps();status('Zapisano szkic.');const history=await request(root+'/history');el('history').replaceChildren(...history.revisions.map(r=>new Option(new Date(r.created_at).toLocaleString('pl-PL')+' • '+r.id.slice(0,8),r.id)));}));
