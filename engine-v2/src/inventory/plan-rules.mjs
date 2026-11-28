@@ -1,4 +1,4 @@
-import {resolveStoredPlans,planRollBounds,validPair} from '../battle/stored-plans.mjs';
+import {resolveStoredPlans,planRollBounds,validPair,planBonusCatalog} from '../battle/stored-plans.mjs';
 const attrs=['strength','speed','endurance','intelligence','ki'].map(k=>k+'Pct');
 const races=['earthling','namekian','frostDemon','majin'];
 const damage=races.map(k=>'raceDamage_'+k),reduction=races.map(k=>'raceReduction_'+k);
@@ -24,7 +24,7 @@ const chips={
 const averages=['averageDamagePct','averageTechniqueDamagePct'];
 const pairs=[];for(let a=-30;a<=60;a++)for(let b=-30;b<=60;b++)if(validPair(a,b))pairs.push([a,b]);
 const pick=(list,random)=>{const n=random();if(!Number.isFinite(n)||n<0||n>=1||!list.length)throw Error('invalid_plan_roll');return list[Math.floor(n*list.length)];};
-function roll(key,random){const {min,max,scale}=planRollBounds(key);const n=random();if(!Number.isFinite(n)||n<0||n>=1)throw Error('invalid_plan_roll');const value=(min*scale+Math.floor(n*(max*scale-min*scale+1)))/scale;return [key,value,key==='attackPair'?Math.ceil(value/2):key==='essenceAttackPair'?value:0];}
+function roll(key,random,config){const {min,max,scale}={...planRollBounds(key),...config.ranges?.[key]};const n=random();if(!Number.isFinite(n)||n<0||n>=1)throw Error('invalid_plan_roll');const value=(min*scale+Math.floor(n*(max*scale-min*scale+1)))/scale;return [key,value,key==='attackPair'?Math.ceil(value/2):key==='essenceAttackPair'?value:0];}
 export const defaultPlanConfig=()=>({id:'equipment-plans',chances:[100,80,70,50],plans:structuredClone(plans),chips:structuredClone(chips)});
 export function validatePlanConfig(data){
  if(!data||data.id!=='equipment-plans'||!Array.isArray(data.chances)||data.chances.length!==4||data.chances.some(n=>typeof n!=='number'||!Number.isFinite(n)||n<0||n>100))throw Error('invalid_content_definition');
@@ -36,6 +36,13 @@ export function validatePlanConfig(data){
    if(!Array.isArray(pool)||pool.length>100||new Set(pool).size!==pool.length)throw Error('invalid_content_definition');
    for(const bonus of pool){if(typeof bonus!=='string'||bonus==='averageDamagePair'||averages.includes(bonus))throw Error('invalid_content_definition');try{planRollBounds(bonus);}catch{throw Error('invalid_content_definition');}}
   }
+ }
+ const catalog=planBonusCatalog();
+ const ranges=data.ranges??{};
+ if(!ranges||typeof ranges!=='object'||Array.isArray(ranges))throw Error('invalid_content_definition');
+ for(const [key,range] of Object.entries(ranges)){
+  const d=Object.hasOwn(catalog,key)?catalog[key]:null;
+  if(!d||!range||Object.keys(range).length!==2||!['min','max'].every(k=>typeof range[k]==='number'&&Number.isFinite(range[k])&&range[k]>=0&&range[k]<=1000000&&Number.isInteger(range[k]*d.scale))||range.min>range.max)throw Error('invalid_content_definition');
  }
  return structuredClone(data);
 }
@@ -62,13 +69,13 @@ export function quotePlanOperation(item,sourceId,config=defaultPlanConfig()){
 export function resolvePlanOperation(item,sourceId,random,config=defaultPlanConfig()){
  const q=quotePlanOperation(item,sourceId,config);if(!q)throw Error('plan_unavailable');
  if(q.chance<100){const n=random();if(!Number.isFinite(n)||n<0||n>=1)throw Error('invalid_plan_roll');if(n*100>=q.chance)return {success:false,attributes:item.attributes};}
- if(q.add)return {success:true,attributes:{...item.attributes,plans:[...q.current,roll(pick(q.pool,random),random)]}};
+ if(q.add)return {success:true,attributes:{...item.attributes,plans:[...q.current,roll(pick(q.pool,random),random,config)]}};
  let remaining=q.pool.slice(),result=[];
  while(result.length<q.count){
   if(q.count-result.length===1)remaining=remaining.filter(k=>!averages.includes(k));
   const key=pick(remaining,random);
   if(averages.includes(key)){const pair=pick(pairs,random);for(const k of [key,...averages.filter(k=>k!==key)])result.push([k,pair[averages.indexOf(k)],0]);remaining=remaining.filter(k=>!averages.includes(k));}
-  else{result.push(roll(key,random));remaining=remaining.filter(k=>k!==key);}
+  else{result.push(roll(key,random,config));remaining=remaining.filter(k=>k!==key);}
  }
  return {success:true,attributes:{...item.attributes,reinforced:false,plans:result}};
 }
