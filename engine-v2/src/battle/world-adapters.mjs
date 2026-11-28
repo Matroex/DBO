@@ -19,7 +19,7 @@ export async function buildWorldStart(c,{characterId,encounterId},now=Date.now()
  const settings=await loadWorldSettings(c,characterId);
  const guardian=e.id==='forestedge:boss';
  const state={started:now,processedThrough:now,status:'running',mode:e.mode,guardian,generation:0,kills:0,
-  hero:{hp:0,ki:0,nextWaveAt:now,waveEnabled:settings.waveEnabled,nextGreenAt:now,greenUntil:0},
+  hero:{hp:0,ki:0,nextWaveAt:now,waveEnabled:settings.waveEnabled,techniqueId:settings.techniqueId??'fala_uderzeniowa',nextGreenAt:now,greenUntil:0},
   enemies:group.map(({enemy,slot})=>({...worldEnemyState(enemy,now,enemyInterval(enemy.stats.speed,enemy.mode==='boss')),slot})),
   nextRegen:now+WORLD_CLOCK.regenMs,nextZenUse:now+WORLD_CLOCK.beanCheckMs,nextBossRegen:guardian?now+3000:null};
  await refreshWorldPlayer(c,state,{character_id:characterId,revision_id:revisionId});
