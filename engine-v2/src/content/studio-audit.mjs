@@ -10,6 +10,19 @@ export function auditStudioContent(definitions,maps){
   if(d.kind==='technique'){techniques.add(d.id);if(d.data?.id!==d.id)add(d.id,null,'identity_mismatch',d.data?.id);}
   if(editableStudioKinds.includes(d.kind))try{validateStudioDefinition(d.kind,d.data);}catch{add(d.id,null,'invalid_definition',d.kind);}
  }
+ for(const d of definitions.filter(d=>d.kind==='pickup')){
+  const p=d.data;
+  if(p?.id!==d.id)add(d.id,null,'identity_mismatch',p?.id);
+  if(!mapIds.has(p?.mapId))add(d.id,null,'missing_map',p?.mapId);
+  if(!items.has(p?.itemId))add(d.id,null,'missing_item',p?.itemId);
+  const map=maps.find(m=>m.id===p?.mapId);
+  if(map&&Number.isFinite(map.sizeX)&&Number.isFinite(map.sizeY)&&(p.x>map.sizeX*32||p.y>map.sizeY*32))add(d.id,null,'pickup_outside_map',p.mapId);
+  if(p&&p.when!=='always'){
+   const q=quests.get(p.questId);
+   if(!q)add(d.id,null,'missing_quest',p.questId);
+   else if(p.when!=='complete'&&!q.steps?.[p.stage])add(d.id,null,'missing_pickup_step',p.questId+':'+p.stage);
+  }
+ }
  const edges=new Map();
  for(const [id,q] of quests){
   if(q?.id!==id)add(id,null,'identity_mismatch',q?.id);
