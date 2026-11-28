@@ -102,11 +102,11 @@ export class QuestService{
 }
 // Trusted battle settlement only, called inside existing character transaction.
 // No client endpoint accepts counters or kill reports.
-export async function recordQuestKill(c,{characterId,mapId,enemyName,bossId=null}){
+export async function recordQuestKill(c,{characterId,mapId,enemyName,bossId=null,variant}){
  const {rows}=await c.query("SELECT p.*,d.data FROM character_quest_progress p JOIN content_definitions d ON d.revision_id=p.revision_id AND d.kind='quest' AND d.definition_id=p.quest_id WHERE p.character_id=$1 AND NOT p.completed",[characterId]);
  for(const p of rows){
   const s=p.data.steps[p.step_index];
-  if(!s||s.mapId!==mapId||s.killVariants?.length)continue;
+  if(!s||s.mapId!==mapId||(s.killVariants?.length&&!s.killVariants.includes(variant-1)))continue;
   if(!(s.requirement==='kill'&&s.target===enemyName||s.requirement==='boss'&&bossId&&s.target===bossId))continue;
   await c.query('INSERT INTO character_quest_step_counters(character_id,quest_id,step_index,counter) VALUES($1,$2,$3,1) ON CONFLICT(character_id,quest_id,step_index) DO UPDATE SET counter=LEAST(character_quest_step_counters.counter+1,$4::bigint)',[characterId,p.quest_id,p.step_index,s.count]);
  }
