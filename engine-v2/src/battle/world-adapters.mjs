@@ -1,0 +1,35 @@
+import {WorldService} from './world-service.mjs';
+import {loadWorldEnemy,worldEnemyState} from './world-enemy.mjs';
+import {refreshWorldPlayer} from './world-player.mjs';
+import {worldHitInputs} from './world-hit-input.mjs';
+import {calculateWorldKill} from './world-rewards.mjs';
+import {validateCombatRules} from '../../dist/domain/combat.js';
+import {validateTechniqueRules} from '../../dist/domain/techniques.js';
+import {heroInterval,enemyInterval,WORLD_CLOCK} from '../../dist/domain/world-clock.js';
+// Internal staging only: callers must enforce map access and encounter availability.
+export async function buildWorldStart(c,{characterId,encounterId},now=Date.now()){
+ const revisionId=(await c.query("SELECT id FROM content_revisions WHERE status='published'")).rows[0]?.id;
+ if(!revisionId)throw Error('No published content');
+ const e=await loadWorldEnemy(c,revisionId,encounterId);
+ const guardian=e.id==='forestedge:boss';
+ const state={started:now,processedThrough:now,status:'running',mode:e.mode,guardian,generation:0,kills:0,
+  hero:{hp:0,ki:0,nextWaveAt:now,waveEnabled:false,nextGreenAt:now,greenUntil:0},
+  enemies:[worldEnemyState(e,now,enemyInterval(e.stats.speed,e.mode==='boss'))],
+  nextRegen:now+WORLD_CLOCK.regenMs,nextZenUse:now+WORLD_CLOCK.beanCheckMs,nextBossRegen:guardian?now+3000:null};
+ await refreshWorldPlayer(c,state,{character_id:characterId,revision_id:revisionId});
+ state.hero.hp=state.hero.maxHp;state.hero.ki=state.hero.maxKi;
+ state.nextHeroAttack=now+heroInterval(state.hero.speed,state.hero.attackSpeedPct,false);
+ return {revisionId,state};
+}
+export async function buildWorldContext(c,state,row,random=Math.random){
+ const p=await refreshWorldPlayer(c,state,row);
+ const defs=(await c.query("SELECT definition_id,data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id IN ('hit','techniques')",[row.revision_id])).rows;
+ const rules=Object.fromEntries(defs.map(d=>[d.definition_id,d.data]));
+ const enemies=new Map();
+ for(const e of state.enemies)if(!enemies.has(e.id))enemies.set(e.id,worldHitInputs(p.snapshot,await loadWorldEnemy(c,row.revision_id,e.id),random));
+ const hit=e=>{const h=enemies.get(e.id);if(!h)throw Error('Unknown battle enemy');return h;};
+ return {combat:validateCombatRules(rules.hit),techniques:validateTechniqueRules(rules.techniques),beans:{red:false,blue:false,green:false},regen:p.regen,monsterReductionPct:p.monsterReductionPct,bossReductionPct:p.bossReductionPct,outgoing:(e,w)=>hit(e).outgoing(w),incoming:e=>hit(e).incoming(),random};
+}
+export function createStagingWorldService(pool){
+ return new WorldService(pool,{buildStart:buildWorldStart,buildContext:buildWorldContext,calculateKill:calculateWorldKill});
+}
