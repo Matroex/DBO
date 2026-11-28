@@ -1,3 +1,4 @@
+import {loadSmithRules} from '../inventory/smith-experience.mjs';
 import {trainingReward,trainingAttributes,trainingHours} from './training.mjs';
 import {settleSpiritJob} from './spirit-session.mjs';
 import {loadPlayerSnapshot} from '../battle/player-snapshot.mjs';
@@ -7,10 +8,10 @@ import {characterBonus} from '../../dist/domain/equipment-bonuses.js';
 export async function loadTrainingModifiers(c,id,revision){
  const snapshot=await loadPlayerSnapshot(c,id,revision);
  const {rows:[smith]}=await c.query('SELECT experience FROM character_smith_progress WHERE character_id=$1',[id]);
- const rank=smithProfessionProgress(Number(smith?.experience??0)).level;
+ const profession=smithProfessionProgress(Number(smith?.experience??0),await loadSmithRules(c,revision));
  const stats=Object.fromEntries((await c.query('SELECT stat_id,value FROM character_stats WHERE character_id=$1',[id])).rows.map(r=>[r.stat_id,Number(r.value)]));
  const gear=key=>characterBonus([stats],snapshot.equipment,[key]);
- return {skillBase:snapshot.skills.trainingBase,skillResult:snapshot.skills.trainingResult,smithBase:rank>=25?5:0,smithResult:rank>=5?5:0,spirit:snapshot.spirit.training,guild:snapshot.guild.training,gearBase:gear('trainingBaseBonusPercent'),chipBase:gear('chipTrainingBasePct'),gearResult:gear('trainingResultPct')};
+ return {skillBase:snapshot.skills.trainingBase,skillResult:snapshot.skills.trainingResult,smithBase:profession.trainingBaseBonus,smithResult:profession.trainingResultBonus,spirit:snapshot.spirit.training,guild:snapshot.guild.training,gearBase:gear('trainingBaseBonusPercent'),chipBase:gear('chipTrainingBasePct'),gearResult:gear('trainingResultPct')};
 }
 export class TrainingService{
  constructor(pool,{loadModifiers=loadTrainingModifiers}={}){this.pool=pool;this.loadModifiers=loadModifiers;}
