@@ -1,5 +1,15 @@
 // Legacy profession ranks require 10 × the current level to advance.
-export const smithProfessionV1 = {
+type ExperienceReward = readonly [success: number, failure: number];
+export interface SmithProfessionRules {
+ maxLevel:number; experiencePerLevel:number;
+ upgradeCheckpoint:{level:number;chance:number};
+ qualityCheckpoint:{level:number;chance:number};
+ experienceCheckpoint:{level:number;bonus:number};
+ rewardBandLevels:readonly number[];
+ craftExperience:readonly Readonly<Partial<Record<number,ExperienceReward>>>[];
+ qualityExperience:readonly (readonly ExperienceReward[])[];
+}
+export const smithProfessionV1:SmithProfessionRules = {
   maxLevel: 30,
   experiencePerLevel: 10,
   upgradeCheckpoint: {level: 20, chance: 10},
@@ -18,17 +28,23 @@ export const smithProfessionV1 = {
   ] as const
 } as const;
 
-type ExperienceReward = readonly [success: number, failure: number];
 export type SmithProfessionAttempt =
   | {kind: 'craft'; tier: number; success: boolean}
   | {kind: 'quality'; tier: 0|1|2|3; success: boolean};
 
-const maxExperience = smithProfessionV1.experiencePerLevel *
-  smithProfessionV1.maxLevel * (smithProfessionV1.maxLevel - 1) / 2;
+export const smithMaxExperience=(rules:SmithProfessionRules)=>rules.experiencePerLevel*rules.maxLevel*(rules.maxLevel-1)/2;
+export function validateSmithProfessionRules(value:unknown):SmithProfessionRules{
+ const r=value as SmithProfessionRules;
+ const int=(v:number,min:number,max:number)=>Number.isInteger(v)&&v>=min&&v<=max;
+ const pair=(v:unknown)=>Array.isArray(v)&&v.length===2&&v.every(n=>int(n,0,10000));
+ const checkpoint=(v:{level:number;chance:number})=>v&&int(v.level,1,r.maxLevel)&&Number.isFinite(v.chance)&&v.chance>=0&&v.chance<=100;
+ if(!r||!int(r.maxLevel,1,100)||!int(r.experiencePerLevel,1,10000)||!checkpoint(r.upgradeCheckpoint)||!checkpoint(r.qualityCheckpoint)||!r.experienceCheckpoint||!int(r.experienceCheckpoint.level,1,r.maxLevel)||!int(r.experienceCheckpoint.bonus,0,10000)||!Array.isArray(r.rewardBandLevels)||r.rewardBandLevels.length!==2||!r.rewardBandLevels.every(n=>int(n,1,r.maxLevel))||r.rewardBandLevels[0]!>=r.rewardBandLevels[1]!||!Array.isArray(r.craftExperience)||r.craftExperience.length!==3||!r.craftExperience.every(b=>b&&[1,100,250,500].every(t=>pair(b[t])))||!Array.isArray(r.qualityExperience)||r.qualityExperience.length!==3||!r.qualityExperience.every(b=>Array.isArray(b)&&b.length===4&&b.every(pair)))throw Error('invalid_content_definition');
+ return r;
+}
 
-export function smithProfessionProgress(total: number) {
-  const {maxLevel, experiencePerLevel, upgradeCheckpoint} = smithProfessionV1;
-  if (!Number.isSafeInteger(total) || total < 0 || total > maxExperience) throw Error('Invalid smith experience');
+export function smithProfessionProgress(total: number,rules:SmithProfessionRules=smithProfessionV1) {
+  const {maxLevel, experiencePerLevel, upgradeCheckpoint} = rules;
+  if (!Number.isSafeInteger(total) || total < 0 || total > 2147483647) throw Error('Invalid smith experience');
   let level = 1;
   let experience = total;
   while (level < maxLevel && experience >= level * experiencePerLevel) {
@@ -42,19 +58,19 @@ export function smithProfessionProgress(total: number) {
   };
 }
 
-export function smithProfessionExperience(total: number, attempt: SmithProfessionAttempt) {
-  const {level} = smithProfessionProgress(total);
+export function smithProfessionExperience(total: number, attempt: SmithProfessionAttempt,rules:SmithProfessionRules=smithProfessionV1) {
+  const {level} = smithProfessionProgress(total,rules);
   const {kind,tier,success} = attempt;
   if ((kind !== 'craft' && kind !== 'quality') || !Number.isSafeInteger(tier) ||
       tier < (kind === 'craft' ? 1 : 0) || (kind === 'quality' && tier > 3) || typeof success !== 'boolean') {
     throw Error('Invalid smith attempt');
   }
-  const {craftExperience,qualityExperience,experienceCheckpoint,rewardBandLevels} = smithProfessionV1;
+  const {craftExperience,qualityExperience,experienceCheckpoint,rewardBandLevels} = rules;
   const [middle,upper] = rewardBandLevels;
-  const band = level < middle ? 0 : level < upper ? 1 : 2;
-  const reward = kind === 'craft' ? craftExperience[band]?.[tier] : qualityExperience[band][tier];
+  const band = level < middle! ? 0 : level < upper! ? 1 : 2;
+  const reward = kind === 'craft' ? craftExperience[band]?.[tier] : qualityExperience[band]?.[tier];
   const base = reward?.[success ? 0 : 1] ?? 0;
   const bonus = base > 0 && level >= experienceCheckpoint.level ? experienceCheckpoint.bonus : 0;
-  const gained = Math.min(maxExperience - total,base + bonus);
-  return {gained,progress:smithProfessionProgress(total + gained)};
+  const gained = Math.max(0,Math.min(smithMaxExperience(rules) - total,base + bonus));
+  return {gained,progress:smithProfessionProgress(total + gained,rules)};
 }
