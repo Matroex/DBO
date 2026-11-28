@@ -7,9 +7,9 @@ export async function refreshWorldPlayer(c,state,row){
  const gear=(...keys)=>sumEquipment(p.equipment,keys);
  const h=state.hero;
  Object.assign(h,{maxHp:p.maxHp,maxKi:p.maxKi,speed:p.attributes.speed,attack:p.attack.min,attackMax:p.attack.max,
-  attackSpeedPct:gear('attackSpeedPct','attackSpeed'),techniqueKi:p.attributes.ki,
+  attackSpeedPct:gear('attackSpeedPct','attackSpeed')+p.questBonuses.attackSpeedPct,techniqueKi:p.attributes.ki,
   techniquePvm:p.skills.techniqueAttack+gear('techniqueAttack','techniquePower'),
-  techniqueValuePct:gear('techniqueValuePct'),techniqueDamagePct:gear('techniqueDamageBonusPct'),
+  techniqueValuePct:gear('techniqueValuePct'),techniqueDamagePct:gear('techniqueDamageBonusPct')+p.questBonuses.techniqueDamagePct,
   stunPct:p.bonuses.stunChance,bleedPct:p.bonuses.bleedChance,bossDamagePct:gear('bossDamageBonusPct','bossDamagePct')});
  h.hp=Math.max(0,Math.min(h.hp,h.maxHp));h.ki=Math.max(0,Math.min(h.ki,h.maxKi));
  return {snapshot:p,regen:regeneration(p.character.level,p.guild.regen,gear('hpRegenPct'),gear('kiRegenPct')),
