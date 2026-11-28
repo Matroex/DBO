@@ -1,0 +1,1 @@
+Persistent spirit rank storage and read adapter. Missing rows are zero bonuses. Snapshot applies legacy stat and attack multipliers; reward modifier helper is not yet wired to settlement. Session processing, quest unlock, random advancement, legacy import, content editor and mutation API remain pending. No public gameplay changes.

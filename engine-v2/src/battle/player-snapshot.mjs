@@ -1,3 +1,4 @@
+import {loadSpiritBonuses} from '../character/spirit.mjs';
 import {passiveSkillBonuses} from './passive-skills.mjs';
 import {resolveStoredPlans} from './stored-plans.mjs';
 import {validateAttributeRules,effectiveAttribute,pvmAttackRange,defense,modifiedVitals} from '../../dist/domain/attributes.js';
@@ -10,6 +11,7 @@ export async function loadPlayerSnapshot(c,characterId,revisionId){
  if(!character)throw Error('Character missing');
  const stats=Object.fromEntries((await c.query('SELECT stat_id,value FROM character_stats WHERE character_id=$1',[characterId])).rows.map(x=>[x.stat_id,Number(x.value)]));
  const skills=passiveSkillBonuses(Object.fromEntries((await c.query('SELECT skill_id,level FROM character_skills WHERE character_id=$1',[characterId])).rows.map(x=>[x.skill_id,x.level])));
+ const spirit=await loadSpiritBonuses(c,characterId);
  const rules=Object.fromEntries((await c.query("SELECT definition_id,data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id IN ('attributes','vitals','item_scaling','sign_bonuses')",[revisionId])).rows.map(x=>[x.definition_id,x.data]));
  const a=validateAttributeRules(rules.attributes),v=validateVitalRules(rules.vitals),scaling=validateItemScalingRules(rules.item_scaling);
  const worn=(await c.query("SELECT i.definition_id,i.quality_id,i.upgrade_level,i.attributes,d.data FROM inventory_items i LEFT JOIN content_definitions d ON d.revision_id=$2 AND d.kind='item' AND d.definition_id=i.definition_id WHERE i.character_id=$1 AND i.equipment_slot LIKE 'main:%' ORDER BY i.equipment_slot",[characterId,revisionId])).rows;
@@ -21,10 +23,10 @@ export async function loadPlayerSnapshot(c,characterId,revisionId){
   return resolveStoredPlans({...base,...sign},d.slot,i.attributes);
  });
  const gear=(...keys)=>sumEquipment(items,keys);
- const attributes=Object.fromEntries(['strength','speed','endurance','intelligence','ki'].map(k=>[k,effectiveAttribute(stats[k]??0,planAttributeMultiplier(items,k),0,gear(k)+gear('allStats'),skills.stats,0,0)]));
- const attack=pvmAttackRange(a,attributes.strength,gear('attackValuePct','attackBonusPct','attackPct','attackPowerPct','physicalAttackPct','bonusAttackPct')+gear('pvmAttackPct'),0,stats.attack??0,0,0,skills.attack,items.map(i=>({flat:i.attack??i.physicalAttack??i.attackPower??0,min:i.attackMin,max:i.attackMax,range:i.attackRange,planPvm:i.planAttackPvm})));
+ const attributes=Object.fromEntries(['strength','speed','endurance','intelligence','ki'].map(k=>[k,effectiveAttribute(stats[k]??0,planAttributeMultiplier(items,k),spirit.stats,gear(k)+gear('allStats'),skills.stats,0,0)]));
+ const attack=pvmAttackRange(a,attributes.strength,gear('attackValuePct','attackBonusPct','attackPct','attackPowerPct','physicalAttackPct','bonusAttackPct')+gear('pvmAttackPct'),spirit.attack,stats.attack??0,0,0,skills.attack,items.map(i=>({flat:i.attack??i.physicalAttack??i.attackPower??0,min:i.attackMin,max:i.attackMax,range:i.attackRange,planPvm:i.planAttackPvm})));
  const armor=defense(a,attributes.endurance,skills.defense,gear('defense'),0,gear('defensePct'),0);
  const mods=(flat,pct,skillFlat=0)=>({gearFlat:flat,gmPlanFlat:0,skillFlat,questFlat:0,gearPct:pct,guildPct:0,guildFlat:0});
  const vitals=modifiedVitals(v,attributes.endurance,attributes.intelligence,mods(gear('hp','maxHp','health'),gear('hpPct','maxHpPct'),skills.hp),mods(gear('kiPoints','maxKi','maxMp','mana','ki'),gear('kiPct','maxKiPct')),'pvm');
- return {character,attributes,attack,armor,...vitals,bonuses:combatBonuses([stats],items,skills),skills,equipment:items};
+ return {character,attributes,attack,armor,...vitals,bonuses:combatBonuses([stats],items,skills),skills,spirit,equipment:items};
 }
