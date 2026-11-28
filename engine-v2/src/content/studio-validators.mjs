@@ -7,7 +7,7 @@ const id=v=>typeof v==='string'&&/^[a-z0-9][a-z0-9_.:-]{0,127}$/i.test(v);
 const need=(ok)=>{if(!ok)throw Error('invalid_content_definition');};
 const stats=['strength','speed','endurance','intelligence','ki'];
 function drops(rows){need(Array.isArray(rows)&&rows.length<=1000);for(const r of rows)need(record(r)&&id(r.itemId)&&integer(r.quantity,1)&&number(r.chancePct,0,100));}
-const rewardKinds=['none','item','stat-all','exp','gold'];
+const rewardKinds=['none','item','stat-all','stat-defense','exp','gold'];
 function reward(type,item,amount){
  need(rewardKinds.includes(type)&&integer(amount,0));
  if(type==='item')need(id(item)&&amount>0);
@@ -16,8 +16,8 @@ function quest(data){
  need(id(data.id)&&label(data.name)&&id(data.mapId)&&Array.isArray(data.steps)&&data.steps.length>0&&data.steps.length<=500);
  for(const s of data.steps){
   need(record(s)&&id(s.mapId)&&typeof s.dialog==='string'&&s.dialog.length<=20000&&label(s.button));
-  need(['none','story','level','kill','item','upgrade','quest'].includes(s.requirement)&&integer(s.count,1));
-  if(s.requirement==='item')need(id(s.target));
+  need(['none','story','level','kill','boss','item','upgrade','quest'].includes(s.requirement)&&integer(s.count,1));
+  if(['item','boss'].includes(s.requirement))need(id(s.target));
   if(s.requirement==='kill')need(label(s.target));
   if(s.requirement==='quest')need(id(s.requiredQuestId)&&s.requiredQuestId!==data.id);
   if(s.requirement==='story')validateStudioDefinition('enemy',{...s.enemy,mode:'story',mapId:s.mapId,questId:data.id,stepIndex:0});
