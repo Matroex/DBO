@@ -1,0 +1,113 @@
+import {grantExperience} from '../character/progression.mjs';
+import {changeWallet} from '../economy/wallet.mjs';
+import {randomUUID} from 'node:crypto';
+// All mutations serialize on the character row. Unsupported legacy mechanics fail closed.
+const attrs=['strength','speed','endurance','intelligence','ki'];
+async function definition(c,revisionId,questId){
+ const {rows:[r]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='quest' AND definition_id=$2",[revisionId,questId]);
+ if(!r?.data?.steps?.length)throw Error('quest_missing');return r.data;
+}
+async function locked(pool,accountId,characterId,fn){
+ if(!accountId)throw Error('unauthorized');
+ const c=await pool.connect();
+ try{
+  await c.query('BEGIN');
+  const {rows:[hero]}=await c.query('SELECT id,level FROM characters WHERE id=$1 AND account_id=$2 FOR UPDATE',[characterId,accountId]);
+  if(!hero)throw Error('character_missing');
+  const result=await fn(c,hero);
+  await c.query('COMMIT');return result;
+ }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+}
+async function progress(c,characterId,questId){
+ return (await c.query('SELECT * FROM character_quest_progress WHERE character_id=$1 AND quest_id=$2 FOR UPDATE',[characterId,questId])).rows[0];
+}
+async function checkLocation(c,characterId,mapId){
+ const {rows:[r]}=await c.query('SELECT map_id FROM character_world_location WHERE character_id=$1',[characterId]);
+ if(r?.map_id!==mapId)throw Error('quest_wrong_map');
+}
+async function checkIdle(c,characterId){
+ const battle=await c.query("SELECT 1 FROM active_world_battles WHERE character_id=$1 AND status='running'",[characterId]);
+ if(battle.rowCount)throw Error('quest_busy');
+}
+async function prerequisite(c,characterId,q){
+ if(!q.legacyPrerequisite)return;
+ const p=await progress(c,characterId,q.legacyPrerequisite.kind);
+ if(!p?.completed)throw Error('quest_requirement_unmet');
+ if(q.legacyPrerequisite.stage!==undefined&&p.step_index!==q.legacyPrerequisite.stage)throw Error('quest_requirement_unmet');
+}
+async function counter(c,p,index=p.step_index){
+ const {rows:[r]}=await c.query('SELECT counter FROM character_quest_step_counters WHERE character_id=$1 AND quest_id=$2 AND step_index=$3',[p.character_id,p.quest_id,index]);
+ return BigInt(r?.counter??0);
+}
+async function checkRequirement(c,p,s,hero){
+ if(s.requirement==='none')return;
+ if(s.requirement==='level'&&hero.level>=s.count)return;
+ if(['kill','boss','story'].includes(s.requirement)&&await counter(c,p)>=BigInt(s.count))return;
+ if(s.requirement==='quest'){
+  const other=await progress(c,p.character_id,s.requiredQuestId);if(other?.completed)return;
+ }
+ if(s.requirement==='quest-victory'){
+  const other=await progress(c,p.character_id,s.requiredQuestId);
+  if(other&&await counter(c,other,s.requiredStepIndex)>0n)return;
+ }
+ if(!['none','level','kill','boss','story','quest','quest-victory'].includes(s.requirement))throw Error('quest_requirement_unsupported');
+ throw Error('quest_requirement_unmet');
+}
+async function grant(c,p,reward){
+ const {type,amount}=reward;
+ if(!Number.isSafeInteger(amount)||amount<0)throw Error('quest_reward_unsupported');
+ if(type==='none')return;
+ if(type==='exp'){await grantExperience(c,p.character_id,p.revision_id,BigInt(amount));return;}
+ if(['gold','dragon-coins','premium'].includes(type)){
+  if(amount)await changeWallet(c,{characterId:p.character_id,currencyId:{gold:'gold','dragon-coins':'dragon_coin',premium:'zeni'}[type],delta:BigInt(amount),operationId:randomUUID(),reason:'quest_reward'});return;
+ }
+ if(type==='stat-all'||type==='stat-ki'){
+  for(const stat of type==='stat-all'?attrs:['ki']){
+   const r=await c.query('UPDATE character_stats SET value=value+$3 WHERE character_id=$1 AND stat_id=$2',[p.character_id,stat,amount]);
+   if(r.rowCount!==1)throw Error('quest_stat_missing');
+  }return;
+ }
+ throw Error('quest_reward_unsupported');
+}
+export class QuestService{
+ constructor(pool){this.pool=pool;}
+ async list(accountId,characterId){
+  return locked(this.pool,accountId,characterId,async c=>(await c.query('SELECT quest_id,revision_id,step_index,completed FROM character_quest_progress WHERE character_id=$1 ORDER BY started_at,quest_id',[characterId])).rows);
+ }
+ async start(accountId,characterId,questId){
+  return locked(this.pool,accountId,characterId,async c=>{
+   const existing=await progress(c,characterId,questId);if(existing)return existing;
+   const {rows:[r]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
+   if(!r)throw Error('quest_missing');
+   const q=await definition(c,r.id,questId);
+   await checkIdle(c,characterId);await checkLocation(c,characterId,q.mapId);await prerequisite(c,characterId,q);
+   return (await c.query('INSERT INTO character_quest_progress(character_id,quest_id,revision_id) VALUES($1,$2,$3) RETURNING *',[characterId,questId,r.id])).rows[0];
+  });
+ }
+ async claim(accountId,characterId,questId,expectedStep){
+  return locked(this.pool,accountId,characterId,async(c,hero)=>{
+   const p=await progress(c,characterId,questId);if(!p)throw Error('quest_not_started');
+   if(p.completed||p.step_index!==expectedStep)throw Error('quest_step_conflict');
+   const q=await definition(c,p.revision_id,questId),s=q.steps[p.step_index];if(!s)throw Error('quest_missing');
+   // Special side effects cannot be silently discarded.
+   if(s.teleport||s.scriptedDefeat||s.additionalItems?.length||s.legacyPickup||s.climb)throw Error('quest_step_unsupported');
+   await checkIdle(c,characterId);await checkLocation(c,characterId,s.mapId);await checkRequirement(c,p,s,hero);
+   const rewards=s.rewards??[{type:s.rewardType??'none',item:s.rewardItem,amount:s.rewardAmount??0}];
+   await c.query('INSERT INTO character_quest_step_claims(character_id,quest_id,step_index) VALUES($1,$2,$3)',[characterId,questId,expectedStep]);
+   for(const r of rewards)await grant(c,p,r);
+   const next=expectedStep+1;
+   return (await c.query('UPDATE character_quest_progress SET step_index=$3,completed=$4,updated_at=now() WHERE character_id=$1 AND quest_id=$2 RETURNING *',[characterId,questId,next,next===q.steps.length])).rows[0];
+  });
+ }
+}
+// Trusted battle settlement only, called inside existing character transaction.
+// No client endpoint accepts counters or kill reports.
+export async function recordQuestKill(c,{characterId,mapId,enemyName,bossId=null}){
+ const {rows}=await c.query("SELECT p.*,d.data FROM character_quest_progress p JOIN content_definitions d ON d.revision_id=p.revision_id AND d.kind='quest' AND d.definition_id=p.quest_id WHERE p.character_id=$1 AND NOT p.completed",[characterId]);
+ for(const p of rows){
+  const s=p.data.steps[p.step_index];
+  if(!s||s.mapId!==mapId||s.killVariants?.length)continue;
+  if(!(s.requirement==='kill'&&s.target===enemyName||s.requirement==='boss'&&bossId&&s.target===bossId))continue;
+  await c.query('INSERT INTO character_quest_step_counters(character_id,quest_id,step_index,counter) VALUES($1,$2,$3,1) ON CONFLICT(character_id,quest_id,step_index) DO UPDATE SET counter=LEAST(character_quest_step_counters.counter+1,$4::bigint)',[characterId,p.quest_id,p.step_index,s.count]);
+ }
+}
