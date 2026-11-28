@@ -1,3 +1,5 @@
+import {loadSmithRules} from '../inventory/smith-experience.mjs';
+import {smithProfessionProgress} from '../../dist/domain/smith-profession.js';
 import {recordQuestKill} from '../content/quest-service.mjs';
 import {loadPlayerSnapshot} from './player-snapshot.mjs';
 import {loadWorldEnemy} from './world-enemy.mjs';
@@ -18,7 +20,9 @@ export async function calculateWorldKill(c,row,kill,random=Math.random){
  const goldValue=Math.floor(goldBase*(1+(gear('goldBonusPct','battleGoldBonusPct')+20*p.spirit.gold+(boss?0:p.skills.mobGold+gear('mobGoldPct')))/100));
  if(!Number.isSafeInteger(goldValue)||goldValue<0)throw Error('Invalid world gold');
  const bonuses={gearPct:gear('mobDropChancePct','mobDropChance'),chipPct:0,spiritPct:p.spirit.drop,doublePct:gear('doubleMobDropChance')};
- const drops=boss?rollLoot(e.drops??[],{gearPct:0,chipPct:0,spiritPct:0,doublePct:p.skills.doubleBossDrop+gear('doubleBossRewardsChance')},random):rollWorldMobLoot(tables,{mapId:e.mapId,name:e.name,playerLevel:kill.playerLevel,smithBonusPct:0,bonuses,customRows:e.drops},random);
+ const smith=boss?null:(await c.query('SELECT experience FROM character_smith_progress WHERE character_id=$1',[row.character_id])).rows[0];
+ const smithBonusPct=boss?0:smithProfessionProgress(Number(smith?.experience??0),await loadSmithRules(c,row.revision_id)).smithDropBonus;
+ const drops=boss?rollLoot(e.drops??[],{gearPct:0,chipPct:0,spiritPct:0,doublePct:p.skills.doubleBossDrop+gear('doubleBossRewardsChance')},random):rollWorldMobLoot(tables,{mapId:e.mapId,name:e.name,playerLevel:kill.playerLevel,smithBonusPct,bonuses,customRows:e.drops},random);
  const items=[];
  for(const d of drops){
   const item=(await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=$2",[row.revision_id,d.itemId])).rows[0]?.data;
