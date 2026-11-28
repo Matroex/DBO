@@ -1,0 +1,37 @@
+// Browser-side input queue. Only server-confirmed state may mark a climb as cleared.
+export class TowerSession {
+ constructor(api,{characterId,questId,expectedStep,onState=()=>{}}){
+  Object.assign(this,{api,characterId,questId,expectedStep,onState});
+  this.session=null;this.queue=[];this.busy=false;this.failed=false;
+ }
+ async start(){
+  if(this.busy)throw Error('climb_busy');
+  this.busy=true;this.session=null;this.queue=[];this.failed=false;
+  try{
+   const {session}=await this.api.climbStart(this.characterId,this.questId,this.expectedStep);
+   this.session=session;this.onState(session.state);return session.state;
+  }catch(e){this.failed=true;throw e;}finally{this.busy=false;}
+ }
+ enqueue(input){
+  if(!Number.isInteger(input)||input<0||input>7)throw Error('invalid_climb_input');
+  if(!this.session||this.session.state.cleared||this.failed)return false;
+  if(this.queue.length>=100)throw Error('climb_queue_full');
+  this.queue.push(input);return true;
+ }
+ async flush(){
+  if(this.busy||this.failed||!this.session||!this.queue.length||this.session.state.cleared)return null;
+  this.busy=true;
+  const inputs=this.queue.slice(0,100),previous=this.session;
+  try{
+   const {session}=await this.api.climbTick(this.characterId,this.questId,this.expectedStep,previous.sessionId,previous.state.tick,inputs);
+   if(session.sessionId!==previous.sessionId||session.state.tick<previous.state.tick||session.state.tick>previous.state.tick+inputs.length)throw Error('invalid_climb_response');
+   if(!session.state.cleared&&session.state.tick!==previous.state.tick+inputs.length)throw Error('invalid_climb_response');
+   this.session=session;this.queue.splice(0,inputs.length);
+   if(session.state.cleared)this.queue=[];
+   this.onState(session.state);return session.state;
+  }catch(e){
+   // Never blindly replay a batch after an ambiguous network failure.
+   this.failed=true;throw e;
+  }finally{this.busy=false;}
+ }
+}
