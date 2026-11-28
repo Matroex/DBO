@@ -1,9 +1,10 @@
 import {spiritMinute,spiritBonuses} from './spirit.mjs';
+import {loadSpiritModifiers} from './spirit-modifiers.mjs';
 export const spiritDurations=Object.freeze([1,5,30,60,120]);
 
 // Caller must hold the character row lock and own the transaction.
 // All time and modifiers are supplied by trusted server code, never the client.
-export async function settleSpiritJob(c,characterId,{cancel=false,modifiers={},random=Math.random}={}){
+export async function settleSpiritJob(c,characterId,{cancel=false,modifiers,random=Math.random}={}){
  const {rows:[job]}=await c.query("SELECT id,parameters,LEAST(ends_at,clock_timestamp()) AS cutoff,starts_at,ends_at FROM training_jobs WHERE character_id=$1 AND kind='spirit' AND status='active' FOR UPDATE",[characterId]);
  if(!job)return null;
  const processed=job.parameters.processed??0;
@@ -13,6 +14,7 @@ export async function settleSpiritJob(c,characterId,{cancel=false,modifiers={},r
  await c.query('INSERT INTO character_spirit_progress(character_id) VALUES($1) ON CONFLICT DO NOTHING',[characterId]);
  const {rows:[row]}=await c.query('SELECT level,points,bonuses FROM character_spirit_progress WHERE character_id=$1 FOR UPDATE',[characterId]);
  let state={level:row.level,points:Number(row.points),bonuses:spiritBonuses(row.bonuses)};
+ if(elapsed>processed&&modifiers===undefined)modifiers=await loadSpiritModifiers(c,characterId);
  const advances=[];
  for(let i=processed;i<elapsed;i++){
   const result=spiritMinute(state,{...modifiers,random});state=result.state;advances.push(...result.advances);
@@ -24,7 +26,7 @@ export async function settleSpiritJob(c,characterId,{cancel=false,modifiers={},r
 }
 
 export class SpiritService{
- constructor(pool,{loadModifiers=async()=>({}),random=Math.random}={}){this.pool=pool;this.loadModifiers=loadModifiers;this.random=random;}
+ constructor(pool,{loadModifiers,random=Math.random}={}){this.pool=pool;this.loadModifiers=loadModifiers;this.random=random;}
  async locked(accountId,characterId,fn){
   if(!accountId)throw Error('unauthorized');
   const c=await this.pool.connect();
@@ -37,7 +39,7 @@ export class SpiritService{
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  }
  async settle(c,characterId,cancel=false){
-  return settleSpiritJob(c,characterId,{cancel,modifiers:await this.loadModifiers(c,characterId),random:this.random});
+  return settleSpiritJob(c,characterId,{cancel,modifiers:this.loadModifiers?await this.loadModifiers(c,characterId):undefined,random:this.random});
  }
  async status(accountId,characterId){
   return this.locked(accountId,characterId,async c=>{
