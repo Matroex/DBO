@@ -33,3 +33,26 @@ export async function applyInventoryPlan(pool,{accountId,characterId,operationId
   await c.query('COMMIT');return result;
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
+
+export async function listInventoryPlans(pool,{accountId,characterId}){
+ const c=await pool.connect();
+ try{
+  await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+  const owner=await c.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2',[characterId,accountId]);
+  if(!owner.rowCount)throw Error('character_missing');
+  const {rows:[revision]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
+  if(!revision)throw Error('content_revision_missing');
+  const {rows}=await c.query(`SELECT i.id,i.definition_id,i.quantity,i.bag_slot,i.attributes,i.quality_id,i.upgrade_level,d.data FROM inventory_items i
+   JOIN content_definitions d ON d.revision_id=$2 AND d.kind='item' AND d.definition_id=i.definition_id
+   WHERE i.character_id=$1 AND i.bag_slot IS NOT NULL ORDER BY i.bag_slot`,[characterId,revision.id]);
+  const types=['reinforcement-plans','change-scroll','addition-chip','updating-chip'];
+  const sources=rows.filter(r=>types.includes(r.definition_id)&&BigInt(r.quantity)>0n).map(r=>({id:r.id,definitionId:r.definition_id,name:r.data.name??r.definition_id,quantity:String(r.quantity),bagSlot:r.bag_slot}));
+  const available=[...new Set(sources.map(s=>s.definitionId))];
+  const targets=rows.filter(r=>r.data.stackable===false&&BigInt(r.quantity)===1n&&!types.includes(r.definition_id)).flatMap(r=>{
+   const item={id:r.definition_id,slot:r.data.slot,attributes:r.attributes??{}};
+   const operations=available.flatMap(sourceId=>{const q=quotePlanOperation(item,sourceId);return q?[{sourceId,chance:q.chance,count:q.count,pool:q.pool}]:[];});
+   return operations.length?[{id:r.id,name:r.data.name??r.definition_id,bagSlot:r.bag_slot,qualityId:r.quality_id,level:r.upgrade_level,attributes:item.attributes,operations}]:[];
+  });
+  await c.query('COMMIT');return {sources,targets};
+ }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+}
