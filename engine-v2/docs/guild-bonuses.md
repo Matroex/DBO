@@ -1,0 +1,1 @@
+Minimal shared guild and membership persistence; server reads guild level and building ranks, applies legacy flat and percentage bonuses to player snapshot. Other calculated bonuses are exposed for future reward/combat adapters. No guild management API, permissions, legacy import, or content editor integration yet. No public gameplay changes.
