@@ -1,3 +1,4 @@
+let craftSelected=null,craftWorking=null,craftDirty=false;
 let itemArtCatalog=[];
 let itemWorking=null,itemSelected=null,itemDirty=false;
 let planCatalog={},planWorking=null,planDirty=false;
@@ -92,6 +93,7 @@ function renderLocation(){
 function lockedStructure(){return definitions.some(d=>d.kind==='quest'&&d.data.steps?.some(s=>s.requirement==='quest-victory'&&s.requiredQuestId===selected))||definitions.some(d=>d.kind==='quest'&&d.data.legacyPrerequisite?.kind===selected&&d.data.legacyPrerequisite.stage!==undefined);}
 
 function controls(){
+ craftControls();
  itemControls();
  planControls();
  pickupControls();
@@ -99,8 +101,8 @@ function controls(){
  el('workspace').hidden=!revision;el('logout').hidden=!token;el('login').hidden=!!token;
  for(const n of el('login').elements)n.disabled=busy;
  for(const id of ['draft','resume','resumeId','search','quests','steps','logout'])el(id).disabled=busy;
- el('audit').disabled=busy||!revision||dirty||rawDirty||techniqueDirty||pickupDirty||planDirty||itemDirty;
- const reviewed=review?.revisionId===revision?.id&&review?.ok&&typeof review.fingerprint==='string'&&!dirty&&!rawDirty&&!techniqueDirty&&!pickupDirty&&!planDirty&&!itemDirty&&!el('auditPanel').hidden;
+ el('audit').disabled=busy||!revision||dirty||rawDirty||techniqueDirty||pickupDirty||planDirty||itemDirty||craftDirty;
+ const reviewed=review?.revisionId===revision?.id&&review?.ok&&typeof review.fingerprint==='string'&&!dirty&&!rawDirty&&!techniqueDirty&&!pickupDirty&&!planDirty&&!itemDirty&&!craftDirty&&!el('auditPanel').hidden;
  el('publish').disabled=busy||!reviewed||!editable()||!publishedId;
  el('restore').disabled=busy||!reviewed||revision?.status!=='archived'||!publishedId;
  el('history').disabled=busy||!revision;
@@ -130,11 +132,11 @@ function render(){
  el('raw').value=JSON.stringify(s,null,2);rawDirty=false;renderSpecial();controls();
 }
 function select(id){el('auditPanel').hidden=true;const d=definitions.find(d=>d.kind==='quest'&&d.id===id);selected=d?.id??null;working=d?structuredClone(d.data):null;index=0;dirty=false;rawDirty=false;list();render();controls();}
-function load(data,isDraft=false){review=null;revision={...data.revision,status:data.revision.status??(isDraft?'draft':'published')};if(revision.status==='published')publishedId=revision.id;definitions=data.definitions;loadItems();loadPlanRules();loadTechniques();loadPickups();el('itemOptions').replaceChildren(...definitions.filter(d=>d.kind==='item').map(d=>new Option(d.data.name??d.id,d.id)));select(definitions.find(d=>d.kind==='quest')?.id);}
+function load(data,isDraft=false){review=null;revision={...data.revision,status:data.revision.status??(isDraft?'draft':'published')};if(revision.status==='published')publishedId=revision.id;definitions=data.definitions;loadItems();loadCrafts();loadPlanRules();loadTechniques();loadPickups();el('itemOptions').replaceChildren(...definitions.filter(d=>d.kind==='item').map(d=>new Option(d.data.name??d.id,d.id)));select(definitions.find(d=>d.kind==='quest')?.id);}
 async function run(fn){if(busy)return;busy=true;controls();try{await fn();}catch(e){status('Błąd: '+e.message);}finally{busy=false;controls();}}
-const discard=()=>!(dirty||rawDirty||techniqueDirty||pickupDirty||planDirty||itemDirty)||confirm('Odrzucić niezapisane zmiany?');
+const discard=()=>!(dirty||rawDirty||techniqueDirty||pickupDirty||planDirty||itemDirty||craftDirty)||confirm('Odrzucić niezapisane zmiany?');
 el('login').addEventListener('submit',e=>{e.preventDefault();void run(async()=>{try{const password=el('password').value;el('password').value='';token=(await request('/api/v1/auth/login',{login:el('username').value,password})).token;const [data,catalog]=await Promise.all([request(root),request(root+'/catalog')]);maps=catalog.maps;planCatalog=catalog.planBonuses??{};itemArtCatalog=Array.isArray(catalog.itemArt)?catalog.itemArt:[];el('mapOptions').replaceChildren(...maps.map(m=>new Option(m.name,m.id)));load(data);status('Zalogowano.');}catch(e){if(token)try{await request('/api/v1/auth/logout',{});}catch{}token=null;revision=null;throw e;}});});
-el('logout').onclick=()=>{if(discard())void run(async()=>{try{await request('/api/v1/auth/logout',{});}finally{token=null;revision=null;review=null;publishedId=null;el('historyPanel').hidden=true;definitions=[];itemSelected=null;itemWorking=null;itemDirty=false;loadItems();planWorking=null;planDirty=false;loadPlanRules();pickupDirty=false;pickupId=null;techniqueDirty=false;techniqueId=null;working=null;el('auditPanel').hidden=true;dirty=false;rawDirty=false;el('raw').value='';}});};
+el('logout').onclick=()=>{if(discard())void run(async()=>{try{await request('/api/v1/auth/logout',{});}finally{token=null;revision=null;review=null;publishedId=null;el('historyPanel').hidden=true;definitions=[];craftSelected=null;craftWorking=null;craftDirty=false;loadCrafts();itemSelected=null;itemWorking=null;itemDirty=false;loadItems();planWorking=null;planDirty=false;loadPlanRules();pickupDirty=false;pickupId=null;techniqueDirty=false;techniqueId=null;working=null;el('auditPanel').hidden=true;dirty=false;rawDirty=false;el('raw').value='';}});};
 el('draft').onclick=()=>void run(async()=>{load(await request(root+'/draft',{expectedPublishedId:revision.id}),true);status('Utworzono szkic.');});
 el('resume').onclick=()=>{if(discard())void run(async()=>{load(await request(root+'/revision/'+encodeURIComponent(el('resumeId').value.trim())));status('Otwarto wersję.');});};
 el('search').oninput=list;
@@ -160,7 +162,7 @@ el('removeStep').onclick=()=>{if(mutable()&&!lockedStructure()&&working.steps.le
 el('addReward').onclick=()=>{if(!mutable())return;const s=working.steps[index];if(!Array.isArray(s.rewards)){s.rewards=s.rewardType&&s.rewardType!=='none'?[{type:s.rewardType,item:s.rewardItem,amount:s.rewardAmount}]:[];delete s.rewardType;delete s.rewardItem;delete s.rewardAmount;}if(s.rewards.length>=100)return;s.rewards.push({type:'none',amount:0});changed();renderSpecial();};
 const issueLabels={invalid_definition:'Nieprawidłowa definicja',identity_mismatch:'Niezgodne ID',missing_map:'Brak mapy',missing_teleport_map:'Brak mapy docelowej',missing_item:'Brak przedmiotu',missing_reward_item:'Brak przedmiotu nagrody',missing_boss:'Brak bossa',missing_technique:'Brak techniki',missing_quest:'Brak wymaganej misji',missing_story_step:'Brak wymaganej walki',legacy_stage_mismatch:'Niezgodna liczba etapów',dependency_cycle:'Zapętlona zależność'};
 el('audit').onclick=()=>void run(async()=>{
- if(!revision||dirty||rawDirty||planDirty||itemDirty)return;
+ if(!revision||dirty||rawDirty||planDirty||itemDirty||craftDirty)return;
  el('auditPanel').hidden=true;
  const report=await request(root+'/audit/'+encodeURIComponent(revision.id));
  review={...report,revisionId:revision.id};
@@ -181,7 +183,7 @@ el('history').onclick=()=>void run(showHistory);
 el('historyList').onchange=controls;
 el('openHistory').onclick=()=>{if(discard())void run(async()=>{load(await request(root+'/revision/'+encodeURIComponent(el('historyList').value)));status('Otwarto wersję historyczną.');});};
 async function activate(action){
- if(!review?.ok||review.revisionId!==revision.id||dirty||rawDirty||planDirty||itemDirty||el('auditPanel').hidden)throw Error('Najpierw sprawdź zapisaną wersję.');
+ if(!review?.ok||review.revisionId!==revision.id||dirty||rawDirty||planDirty||itemDirty||craftDirty||el('auditPanel').hidden)throw Error('Najpierw sprawdź zapisaną wersję.');
  if(!confirm(action==='restore'?'Przywrócić tę wersję w laboratorium? Postępy postaci nie zostaną cofnięte.':'Opublikować sprawdzoną wersję w laboratorium?'))return;
  const payload={revisionId:revision.id,expectedPublishedId:publishedId,expectedFingerprint:review.fingerprint};
  try{await request(root+'/'+action,payload);}catch(e){review=null;el('auditPanel').hidden=true;throw e;}
@@ -237,7 +239,7 @@ el('techniqueSave').onclick=()=>void run(async()=>{
  const result=await request(root+'/edit',{revisionId:revision.id,kind:'technique',id:d.id,expectedData:d.data,data});
  d.data=result.definition.data;loadTechniques();status('Zapisano technikę w szkicu.');
 });
-window.addEventListener('beforeunload',e=>{if(dirty||rawDirty||techniqueDirty||pickupDirty||planDirty||itemDirty){e.preventDefault();e.returnValue='';}});
+window.addEventListener('beforeunload',e=>{if(dirty||rawDirty||techniqueDirty||pickupDirty||planDirty||itemDirty||craftDirty){e.preventDefault();e.returnValue='';}});
 const pickupFields=['pickupMap','pickupItem','pickupX','pickupY','pickupAmount','pickupWhen','pickupQuest','pickupStage'];
 function loadPickups(){
  const rows=definitions.filter(d=>d.kind==='pickup');
@@ -471,7 +473,7 @@ el('itemSave').onclick=()=>void run(async()=>{
  const previous=itemOriginal();
  const result=await request(root+(previous?'/edit':'/create'),{revisionId:revision.id,kind:'item',id,...(previous?{expectedData:previous.data}:{}),data:itemWorking});
  if(previous)previous.data=result.definition.data;else definitions.push(result.definition);
- itemSelected=id;itemWorking=structuredClone(result.definition.data);itemDirty=false;refreshItemOptions();itemList();renderItemEditor();status('Zapisano przedmiot w szkicu.');
+ itemSelected=id;itemWorking=structuredClone(result.definition.data);itemDirty=false;refreshItemOptions();itemList();renderItemEditor();renderCraftRows();status('Zapisano przedmiot w szkicu.');
 });
 
 
@@ -520,6 +522,94 @@ el('itemPreviewRun').onclick=()=>void run(async()=>{
  const tbody=table.createTBody(),keys=[...new Set([...Object.keys(result.base),...Object.keys(result.resolved)])];
  for(const key of keys){const row=tbody.insertRow();for(const value of [itemBasicBonuses[key]??planCatalog[key]?.label??key,result.base[key]??0,result.resolved[key]??0])row.insertCell().textContent=String(value);}
  host.append(table);
+});
+
+
+function craftDefinition(){return definitions.find(d=>d.kind==='recipe'&&d.id==='smith-crafting');}
+function craftCatalog(){return craftDefinition()?.data??{};}
+function craftChanged(){craftDirty=true;review=null;el('auditPanel').hidden=true;craftSummary();controls();}
+function craftList(){
+ const q=el('craftSearch').value.trim().toLowerCase(),select=el('craftSelect');
+ select.replaceChildren(new Option('Wybierz recepturę',''),...Object.entries(craftCatalog()).filter(([id,r])=>!q||(id+' '+r.name).toLowerCase().includes(q)).map(([id,r])=>new Option(r.name+' · poz. '+r.level+' ['+id+']',id)));
+ select.value=craftSelected??'';
+}
+function loadCrafts(){
+ const race=el('craftRace');race.replaceChildren(new Option('Dowolna',''),...definitions.filter(d=>d.kind==='race').map(d=>new Option(d.data.name??d.id,d.id)));
+ const catalog=craftCatalog();craftSelected=Object.hasOwn(catalog,craftSelected??'')?craftSelected:Object.keys(catalog)[0]??null;
+ craftWorking=craftSelected?structuredClone(catalog[craftSelected]):null;craftDirty=false;craftList();renderCraft();
+}
+function renderCraft(){
+ const r=craftWorking;
+ for(const [id,value] of Object.entries({craftId:craftSelected??'',craftName:r?.name??'',craftLevel:r?.level??1,craftRace:r?.race??'',craftGold:r?.gold??0,craftChance:r?.chance??90}))el(id).value=value;
+ renderCraftRows();
+}
+function craftOutputCompatible(d){
+ return d.data.stackable===false&&d.data.requiredLevel===craftWorking?.level&&d.data.qualityIds?.includes('common')&&(!d.data.requiredRace||d.data.requiredRace===craftWorking?.race);
+}
+function craftSummary(){
+ const r=craftWorking;
+ el('craftSummary').textContent=r?'Koszt: '+r.gold+' złota · szansa: '+r.chance+'% · składniki: '+r.materials.length+' · wyniki: '+r.outputs.length+(r.outputs.length?' · szansa na konkretny wynik w jednej próbie: '+(r.chance/r.outputs.length).toFixed(3)+'%':''):'';
+}
+function renderCraftRows(){
+ const mh=el('craftMaterials'),oh=el('craftOutputs');mh.replaceChildren();oh.replaceChildren();
+ const r=craftWorking,items=itemRows(),name=id=>items.find(d=>d.id===id)?.data.name??id;
+ const mp=el('craftMaterialPicker'),op=el('craftOutputPicker');
+ mp.replaceChildren();op.replaceChildren();
+ if(!r){craftSummary();return;}
+ for(const [i,m] of r.materials.entries()){
+  const row=document.createElement('div');row.className='bar';
+  const label=document.createElement('label');label.textContent=name(m.id)+' ['+m.id+']';
+  const input=document.createElement('input');input.type='number';input.min='1';input.max='4000';input.step='1';input.value=m.count;input.oninput=()=>{m.count=input.valueAsNumber;craftChanged();};
+  const remove=document.createElement('button');remove.textContent='Usuń';remove.type='button';remove.onclick=()=>{r.materials.splice(i,1);renderCraftRows();craftChanged();};
+  label.append(input);row.append(label,remove);mh.append(row);
+ }
+ for(const [i,id] of r.outputs.entries()){
+  const row=document.createElement('div');row.className='bar';const label=document.createElement('span'),d=items.find(x=>x.id===id);
+  label.textContent=name(id)+' ['+id+']'+(!d||!craftOutputCompatible(d)?' — niezgodny z recepturą':'');
+  const remove=document.createElement('button');remove.type='button';remove.textContent='Usuń';remove.onclick=()=>{r.outputs.splice(i,1);renderCraftRows();craftChanged();};row.append(label,remove);oh.append(row);
+ }
+ const used=new Set([...r.materials.map(m=>m.id),...r.outputs]);
+ for(const d of items.filter(d=>!used.has(d.id)))mp.append(new Option(d.data.name+' ['+d.id+']',d.id));
+ for(const d of items.filter(d=>!used.has(d.id)&&craftOutputCompatible(d)))op.append(new Option(d.data.name+' ['+d.id+']',d.id));
+ craftSummary();craftControls();
+}
+function craftControls(){
+ const locked=busy||!editable()||!craftWorking;
+ for(const id of ['craftSearch','craftSelect'])el(id).disabled=busy;
+ el('craftNew').disabled=busy||!editable()||!craftDefinition();
+ for(const id of ['craftId','craftName','craftLevel','craftRace','craftGold','craftChance','craftMaterialPicker','craftOutputPicker','craftAddMaterial','craftAddOutput'])el(id).disabled=locked||(id==='craftId'&&!!craftSelected);
+ el('craftAddMaterial').disabled=locked||!el('craftMaterialPicker').value||(craftWorking?.materials.length??0)>=30;
+ el('craftAddOutput').disabled=locked||!el('craftOutputPicker').value||(craftWorking?.outputs.length??0)>=100;
+ for(const input of el('craftMaterials').querySelectorAll('input,button'))input.disabled=locked;
+ for(const input of el('craftOutputs').querySelectorAll('button'))input.disabled=locked;
+ el('craftSave').disabled=locked||!craftDirty;el('craftDiscard').disabled=busy||!craftDirty;
+}
+el('craftSearch').oninput=craftList;
+el('craftSelect').onchange=()=>{
+ if(craftDirty&&!confirm('Odrzucić zmiany receptury?')){el('craftSelect').value=craftSelected??'';return;}
+ craftSelected=el('craftSelect').value||null;craftWorking=craftSelected?structuredClone(craftCatalog()[craftSelected]):null;craftDirty=false;renderCraft();controls();
+};
+el('craftNew').onclick=()=>{
+ if(craftDirty&&!confirm('Odrzucić zmiany receptury?'))return;
+ craftSelected=null;craftWorking={name:'',level:1,gold:10000,chance:90,materials:[],outputs:[]};el('craftSelect').value='';renderCraft();craftChanged();
+};
+for(const [id,key] of [['craftName','name'],['craftLevel','level'],['craftRace','race'],['craftGold','gold'],['craftChance','chance']])el(id).oninput=()=>{
+ if(!craftWorking)return;
+ const value=['level','gold','chance'].includes(key)?Number(el(id).value):el(id).value;
+ if(key==='race'&&!value)delete craftWorking.race;else craftWorking[key]=value;
+ if(key==='level'||key==='race')renderCraftRows();craftChanged();
+};
+el('craftId').oninput=craftChanged;
+el('craftAddMaterial').onclick=()=>{const id=el('craftMaterialPicker').value;if(!craftWorking||!id)return;craftWorking.materials.push({id,count:1});renderCraftRows();craftChanged();};
+el('craftAddOutput').onclick=()=>{const id=el('craftOutputPicker').value;if(!craftWorking||!id)return;craftWorking.outputs.push(id);renderCraftRows();craftChanged();};
+el('craftDiscard').onclick=()=>{craftWorking=craftSelected?structuredClone(craftCatalog()[craftSelected]):null;craftDirty=false;renderCraft();controls();};
+el('craftSave').onclick=()=>void run(async()=>{
+ const d=craftDefinition(),r=craftWorking,id=craftSelected??el('craftId').value.trim();
+ if(!editable()||!d||!r)return;
+ if(!/^[a-z0-9][a-z0-9_-]{0,127}$/.test(id)||(!craftSelected&&Object.hasOwn(d.data,id))||!r.name.trim()||!Number.isSafeInteger(r.gold)||r.gold<0||!Number.isFinite(r.chance)||r.chance<=0||r.chance>100||!r.outputs.length||r.materials.some(m=>!Number.isInteger(m.count)||m.count<1||m.count>4000))throw Error('Sprawdź ID, nazwę, koszt, szansę, składniki i wyniki.');
+ const data={...structuredClone(d.data),[id]:structuredClone(r)};
+ const result=await request(root+'/edit',{revisionId:revision.id,kind:'recipe',id:d.id,expectedData:d.data,data});
+ d.data=result.definition.data;craftSelected=id;craftWorking=structuredClone(d.data[id]);craftDirty=false;craftList();renderCraft();status('Zapisano recepturę w szkicu.');
 });
 
 controls();
