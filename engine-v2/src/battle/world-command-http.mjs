@@ -22,8 +22,8 @@ async function body(req){
  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
 // Not registered in public server. Production movement and recovery are not ready.
-export function createGuardedWorldService(pool){
- return new WorldService(pool,{buildStart:(c,args)=>buildWorldStart(c,args,Date.now(),{enforceAccess:true}),buildContext:buildWorldContext,calculateKill:calculateWorldKill});
+export function createGuardedWorldService(pool,{loadMap}={}){
+ return new WorldService(pool,{buildStart:(c,args)=>buildWorldStart(c,args,Date.now(),{enforceAccess:true,loadMap}),buildContext:buildWorldContext,calculateKill:calculateWorldKill});
 }
 export function worldCommandHandler(auth,service){
  return async(req,path)=>{
