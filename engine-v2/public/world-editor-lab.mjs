@@ -1,11 +1,17 @@
+import {createMapCanvas} from '/world-editor-canvas.mjs';
 const el=id=>document.getElementById(id),root='/api/v1/gm/world-editor';
 let token=null,project=null,revisionId=null,publicationId=null,publishedRevision=null,selected=null,dirty=false,fieldDirty=false,busy=false;
+const visual=createMapCanvas(el('mapCanvas'),el('canvasInfo'),{onChange:map=>{
+ if(busy||fieldDirty||map.id!==selected)return;
+ project.maps[project.maps.findIndex(m=>m.id===selected)]=map;dirty=true;renderMap();controls();
+}});
 async function request(path,payload){
  const res=await fetch(path,{method:payload===undefined?'GET':'POST',headers:{...(token?{Authorization:'Bearer '+token}:{}),...(payload===undefined?{}:{'Content-Type':'application/json'})},...(payload===undefined?{}:{body:JSON.stringify(payload)}),cache:'no-store'});
  const data=await res.json();if(!res.ok){const e=Error(data.error??'request_failed');e.status=res.status;throw e;}return data;
 }
 function status(message){el('status').textContent=message;}
 function controls(){
+ visual.setDisabled(busy||fieldDirty||!project);
  el('workspace').hidden=!project;el('logout').hidden=!token;
  for(const input of el('login').elements)input.disabled=busy||!!token;
  for(const id of ['search','maps','history','definition','logout'])el(id).disabled=busy;
@@ -19,7 +25,7 @@ function controls(){
 function renderMap(){
  const map=project?.maps.find(m=>m.id===selected);
  el('mapTitle').textContent=map?map.name+' ['+map.id+']':'Wybierz mapę';
- el('definition').value=map?JSON.stringify(map,null,2):'';fieldDirty=false;
+ el('definition').value=map?JSON.stringify(map,null,2):'';fieldDirty=false;visual.setMap(map??null);
 }
 function listMaps(){
  const q=el('search').value.trim().toLowerCase();
