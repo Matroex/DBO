@@ -38,7 +38,7 @@ export function worldEditorHandler(auth,repository,{initialSnapshot,publication=
   }catch(e){
    if(e.message==='editor_revision_conflict')return reply(409,{error:e.message});
    if(e.message==='editor_revision_missing')return reply(404,{error:e.message});
-   if(['invalid_editable_world','invalid_editable_map','invalid_map_portals','invalid_map_geometry','invalid_world_geometry','missing_portal_destination'].includes(e.message))return reply(400,{error:e.message});
+   if(['invalid_editable_world','invalid_editable_map','invalid_map_portals','invalid_map_geometry','invalid_world_geometry','missing_portal_destination','invalid_encounter_marker'].includes(e.message))return reply(400,{error:e.message});
    throw e;
   }
  };
