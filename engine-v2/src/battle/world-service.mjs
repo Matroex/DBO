@@ -22,6 +22,11 @@ export class WorldService {
   if(typeof battleId!=='string'||!uuid.test(battleId))throw Error('not_found');
   return settleWorldBattle(this.pool,{characterId,battleId,accountId},this.buildContext,this.calculateKill);
  }
+ async stop(accountId,characterId,battleId){
+  await requireWorldCharacter(this.pool,accountId,characterId);
+  if(typeof battleId!=='string'||!uuid.test(battleId))throw Error('not_found');
+  return settleWorldBattle(this.pool,{characterId,battleId,accountId,stop:true},this.buildContext,this.calculateKill);
+ }
  async claim(accountId,characterId,battleId,sell=[]){
   await requireWorldCharacter(this.pool,accountId,characterId);
   if(typeof battleId!=='string'||!uuid.test(battleId))throw Error('not_found');
