@@ -1,3 +1,4 @@
+import {terrainPalette,paintTerrain} from './world-editor-terrain.mjs';
 // Schematic visual editor. Coordinates are world pixels, independent of canvas size.
 export function mapMarkers(map){
  const rows=[];
@@ -76,6 +77,7 @@ export function createMapCanvas(canvas,info,{onChange,getTool=()=>({mode:'move'}
   canvas.width=Math.max(1,Math.ceil(w*scale));canvas.height=Math.max(1,Math.ceil(h*scale));
   ctx.setTransform(scale,0,0,scale,0,0);ctx.fillStyle='#293b35';ctx.fillRect(0,0,w,h);
   const background=imageFor(map.art);if(background&&!map.terrain)ctx.drawImage(background,0,0,w,h);
+  if(map.terrain?.tiles?.length===map.sizeX*map.sizeY)for(let y=0;y<map.sizeY;y++)for(let x=0;x<map.sizeX;x++){ctx.fillStyle=terrainPalette[map.terrain.tiles[y*map.sizeX+x]]?.color??'#555';ctx.fillRect(x*32,y*32,32,32);}
   ctx.strokeStyle='#ffffff18';ctx.lineWidth=1/scale;
   ctx.beginPath();for(let x=0;x<w;x+=32){ctx.moveTo(x,0);ctx.lineTo(x,h);}for(let y=0;y<h;y+=32){ctx.moveTo(0,y);ctx.lineTo(w,y);}ctx.stroke();
   ctx.fillStyle='#ef52594d';for(const r of map.geometry?.blocked??[])ctx.fillRect(r[0],r[1],r[2]-r[0],r[3]-r[1]);
@@ -103,6 +105,7 @@ export function createMapCanvas(canvas,info,{onChange,getTool=()=>({mode:'move'}
    if(tool.mode==='move')next=moveMapMarker(map,marker,q.x,q.y);
    else if(tool.mode==='add')next=addMapMarker(map,tool.kind,q.x,q.y,tool);
    else if(tool.mode==='remove'){if(!marker)throw Error('Wskaż znacznik');if(!canRemove(map,marker))return;next=removeMapMarker(map,marker);}
+   else if(tool.mode==='paint')next=paintTerrain(map,p,q,tool.tile);
    else if(tool.mode==='rectangle'||tool.mode==='erase')next=editMapRectangle(map,p,q,tool.mode==='erase');
    else return;
    onChange(next);info.textContent='Zmieniono szkic mapy.';
