@@ -36,7 +36,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null}={}) {
  // Explicit programmatic test opt-in only; no CLI or production configuration enables these routes.
  const testWorld=worldLab&&service&&worldTestAdapters;
  const worldStatus=testWorld?worldStatusHandler(service,pool):null;
- const worldCommands=testWorld?worldCommandHandler(service,createGuardedWorldService(pool)):null;
+ const worldCommands=testWorld?worldCommandHandler(service,createGuardedWorldService(pool,{loadMap:worldTestAdapters.loadMap})):null;
  const worldPosition=testWorld?worldPositionHandler(service,createPositionService(pool,worldTestAdapters.movement,worldTestAdapters.portals)):null;
  return createServer({requestTimeout:15000,headersTimeout:10000},async(req,res)=>{
   let result;
