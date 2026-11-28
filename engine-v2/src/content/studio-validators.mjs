@@ -1,3 +1,4 @@
+import {validateItemDefinition} from './item-definition.mjs';
 import {validatePlanConfig} from '../inventory/plan-rules.mjs';
 import {validatePickup} from './map-pickups.mjs';
 import {validateTechniqueDefinition} from '../character/technique-catalog.mjs';
@@ -55,10 +56,11 @@ export function validateStudioDefinition(kind,data){
   }else need(false);
  }else if(kind==='loot_table'){drops(data.entries);}
  else if(kind==='quest'){quest(data);}
+ else if(kind==='item'){validateItemDefinition(data);}
  else if(kind==='plan_rules'){validatePlanConfig(data);}
  else if(kind==='pickup'){validatePickup(data,data.id);}
  else if(kind==='technique'){validateTechniqueDefinition(data,data.id);}
  else throw Error('unsupported_content_kind');
  return structuredClone(data);
 }
-export const editableStudioKinds=Object.freeze(['starter_rules','enemy','loot_table','quest','technique','pickup','plan_rules']);
+export const editableStudioKinds=Object.freeze(['starter_rules','enemy','loot_table','quest','technique','pickup','plan_rules','item']);
