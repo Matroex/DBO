@@ -21,7 +21,7 @@ try{
  const migration=await pool.query("SELECT 1 FROM schema_migrations WHERE version IN ('037_world_coordinates','038_world_editor_revisions','039_world_editor_publications','049_content_studio_publication_log','050_character_quest_progress','051_quest_permanent_bonuses','052_character_techniques','053_technique_catalog')");
  if(migration.rowCount!==8)throw Error('Apply lab migrations first');
  // Missing map adapters fail closed; no fake movement in the real API lab.
- const worldTestAdapters={loadMap:(c,id)=>publishedCatalog.loadMap(c,id),movement:{loadGeometry:async()=>null,loadMoveSpeedPct:async()=>0,maxElapsedMs:100},portals:{resolvePortal:async()=>null}};
+ const worldTestAdapters={loadMap:(c,id)=>publishedCatalog.loadMap(c,id),movement:{loadGeometry:(c,id)=>publishedCatalog.loadGeometry(c,id),loadMoveSpeedPct:async()=>0,maxElapsedMs:100},portals:{resolvePortal:async()=>null}};
  const pack=JSON.parse(await readFile(new URL('../../data/gm-world-published.json',import.meta.url),'utf8'));
  const initial=validateEditableWorld(await exportEditableWorld(createWorldMapCatalog(pack)));
  const publishedCatalog=createPublishedWorldCatalog(pool,async()=>structuredClone(initial));
