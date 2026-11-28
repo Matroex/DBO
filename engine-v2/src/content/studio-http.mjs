@@ -1,3 +1,4 @@
+import {previewItem} from './item-preview.mjs';
 import {planBonusCatalog} from '../battle/stored-plans.mjs';
 import {auditStudioContent} from './studio-audit.mjs';
 const root='/api/v1/gm/content-studio';
@@ -11,13 +12,13 @@ async function body(req){
  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
 // Lab-only endpoints; activation requires explicit publication service and admin role.
-export function contentStudioHandler(auth,repository,{loadMaps=async()=>[],publication=null}={}){
+export function contentStudioHandler(auth,repository,{loadMaps=async()=>[],loadItemArt=async()=>[],publication=null}={}){
  return async(req,path)=>{
   const suffix=path===root?'':path.startsWith(root+'/')?path.slice(root.length):null;
   if(suffix===null)return null;
   const match=/^\/revision\/([^/]+)$/.exec(suffix);
   const audit=/^\/audit\/([^/]+)$/.exec(suffix);
-  const method=suffix===''||suffix==='/catalog'||match||audit||(publication&&suffix==='/history')?'GET':['/draft','/edit','/create'].includes(suffix)||(publication&&['/publish','/restore'].includes(suffix))?'POST':null;
+  const method=suffix===''||suffix==='/catalog'||match||audit||(publication&&suffix==='/history')?'GET':['/draft','/edit','/create','/item-preview'].includes(suffix)||(publication&&['/publish','/restore'].includes(suffix))?'POST':null;
   if(!method)return reply(404,{error:'not_found'});
   if(req.method!==method)return {...reply(405,{error:'method_not_allowed'}),headers:{Allow:method}};
   const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
@@ -26,7 +27,7 @@ export function contentStudioHandler(auth,repository,{loadMaps=async()=>[],publi
   if(!Array.isArray(account.roles)||!account.roles.some(r=>r==='gm'||r==='admin'))return reply(403,{error:'forbidden'});
   try{
    if(publication&&suffix==='/history')return reply(200,{revisions:await publication.history()});
-   if(suffix==='/catalog')return reply(200,{maps:await loadMaps(),planBonuses:planBonusCatalog()});
+   if(suffix==='/catalog')return reply(200,{maps:await loadMaps(),planBonuses:planBonusCatalog(),itemArt:await loadItemArt()});
    if(suffix===''){const revision=await repository.published();return reply(200,{revision,definitions:await repository.definitions(revision.id)});}
    if(audit){if(!uuid(audit[1]))return reply(400,{error:'invalid_request'});await repository.revision(audit[1]);return reply(200,publication?await publication.review(audit[1],loadMaps):auditStudioContent(await repository.definitions(audit[1]),await loadMaps()));}
    if(match){if(!uuid(match[1]))return reply(400,{error:'invalid_request'});const revision=await repository.revision(match[1]);return reply(200,{revision,definitions:await repository.definitions(revision.id)});}
@@ -35,6 +36,11 @@ export function contentStudioHandler(auth,repository,{loadMaps=async()=>[],publi
     if(!account.roles.includes('admin'))return reply(403,{error:'forbidden'});
     if(!exact(x,['revisionId','expectedPublishedId','expectedFingerprint'])||!uuid(x.revisionId)||!uuid(x.expectedPublishedId)||typeof x.expectedFingerprint!=='string'||! /^[a-f0-9]{64}$/.test(x.expectedFingerprint))return reply(400,{error:'invalid_request'});
     return reply(200,await publication.activate({...x,actorAccountId:account.id,loadMaps,restore:suffix==='/restore'}));
+   }
+   if(suffix==='/item-preview'){
+    if(!exact(x,['revisionId','id','data','qualityId','level'])||!uuid(x.revisionId))return reply(400,{error:'invalid_request'});
+    await repository.revision(x.revisionId);
+    return reply(200,previewItem(await repository.definitions(x.revisionId),x));
    }
    if(suffix==='/draft'){
     if(!exact(x,['expectedPublishedId'])||!uuid(x.expectedPublishedId))return reply(400,{error:'invalid_request'});
