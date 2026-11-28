@@ -170,13 +170,14 @@ function renderTechnique(){
  el('techniqueName').value=d?.data.name??'';
  el('techniqueCost').value=d?.data.cost??'';
  el('techniqueDamage').value=d?.data.baseDamage??'';
+ el('techniqueCooldown').value=d?(d.data.cooldownMs??20000)/1000:'';
  techniqueDirty=false;
 }
 function techniqueControls(){
- for(const id of ['newTechniqueId','newTechniqueName','newTechniqueCost','newTechniqueDamage','createTechnique'])el(id).disabled=busy||!editable()||techniqueDirty;
+ for(const id of ['newTechniqueId','newTechniqueName','newTechniqueCost','newTechniqueDamage','newTechniqueCooldown','createTechnique'])el(id).disabled=busy||!editable()||techniqueDirty;
  const disabled=busy||!editable()||!techniqueId;
  el('techniqueSelect').disabled=busy||!techniqueId;
- for(const id of ['techniqueName','techniqueCost','techniqueDamage'])el(id).disabled=disabled;
+ for(const id of ['techniqueName','techniqueCost','techniqueDamage','techniqueCooldown'])el(id).disabled=disabled;
  el('techniqueSave').disabled=disabled||!techniqueDirty;
  el('techniqueDiscard').disabled=busy||!techniqueDirty;
 }
@@ -184,20 +185,20 @@ el('techniqueSelect').onchange=()=>{
  if(techniqueDirty&&!confirm('Odrzucić niezapisane zmiany techniki?')){el('techniqueSelect').value=techniqueId;return;}
  techniqueId=el('techniqueSelect').value;renderTechnique();controls();
 };
-for(const id of ['techniqueName','techniqueCost','techniqueDamage'])el(id).oninput=()=>{techniqueDirty=true;review=null;el('auditPanel').hidden=true;controls();};
+for(const id of ['techniqueName','techniqueCost','techniqueDamage','techniqueCooldown'])el(id).oninput=()=>{techniqueDirty=true;review=null;el('auditPanel').hidden=true;controls();};
 el('techniqueDiscard').onclick=()=>{renderTechnique();controls();};
 el('createTechnique').onclick=()=>void run(async()=>{
- const id=el('newTechniqueId').value.trim(),name=el('newTechniqueName').value.trim(),cost=el('newTechniqueCost').valueAsNumber,baseDamage=el('newTechniqueDamage').valueAsNumber;
- if(!/^[a-z0-9][a-z0-9_.:-]{0,127}$/.test(id)||!name||!Number.isSafeInteger(cost)||cost<0||!Number.isFinite(baseDamage)||baseDamage<0)throw Error('Nieprawidłowa definicja techniki.');
- const result=await request(root+'/create',{revisionId:revision.id,kind:'technique',id,data:{id,name,cost,baseDamage}});
+ const id=el('newTechniqueId').value.trim(),name=el('newTechniqueName').value.trim(),cost=el('newTechniqueCost').valueAsNumber,baseDamage=el('newTechniqueDamage').valueAsNumber,cooldownMs= Math.round(el('newTechniqueCooldown').valueAsNumber*1000);
+ if(!/^[a-z0-9][a-z0-9_.:-]{0,127}$/.test(id)||!name||!Number.isSafeInteger(cost)||cost<0||!Number.isFinite(baseDamage)||baseDamage<0||!Number.isSafeInteger(cooldownMs)||cooldownMs<0||cooldownMs>86400000)throw Error('Nieprawidłowa definicja techniki.');
+ const result=await request(root+'/create',{revisionId:revision.id,kind:'technique',id,data:{id,name,cost,baseDamage,cooldownMs}});
  definitions.push(result.definition);techniqueId=id;loadTechniques();review=null;el('auditPanel').hidden=true;
  el('newTechniqueId').value='';el('newTechniqueName').value='';status('Dodano technikę do szkicu.');
 });
 el('techniqueSave').onclick=()=>void run(async()=>{
  const d=definitions.find(d=>d.kind==='technique'&&d.id===techniqueId);
- const name=el('techniqueName').value.trim(),cost=el('techniqueCost').valueAsNumber,baseDamage=el('techniqueDamage').valueAsNumber;
- if(!name||!Number.isSafeInteger(cost)||cost<0||!Number.isFinite(baseDamage)||baseDamage<0)throw Error('Nieprawidłowe parametry techniki.');
- const result=await request(root+'/edit',{revisionId:revision.id,kind:'technique',id:d.id,expectedData:d.data,data:{...d.data,name,cost,baseDamage}});
+ const name=el('techniqueName').value.trim(),cost=el('techniqueCost').valueAsNumber,baseDamage=el('techniqueDamage').valueAsNumber,cooldownMs=Math.round(el('techniqueCooldown').valueAsNumber*1000);
+ if(!name||!Number.isSafeInteger(cost)||cost<0||!Number.isFinite(baseDamage)||baseDamage<0||!Number.isSafeInteger(cooldownMs)||cooldownMs<0||cooldownMs>86400000)throw Error('Nieprawidłowe parametry techniki.');
+ const result=await request(root+'/edit',{revisionId:revision.id,kind:'technique',id:d.id,expectedData:d.data,data:{...d.data,name,cost,baseDamage,cooldownMs}});
  d.data=result.definition.data;loadTechniques();status('Zapisano technikę w szkicu.');
 });
 window.addEventListener('beforeunload',e=>{if(dirty||rawDirty||techniqueDirty){e.preventDefault();e.returnValue='';}});
