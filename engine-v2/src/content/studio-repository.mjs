@@ -7,6 +7,10 @@ export class ContentStudioRepository{
   const {rows:[revision]}=await this.pool.query("SELECT id,revision,schema_version FROM content_revisions WHERE status='published'");
   if(!revision)throw Error('content_revision_missing');return revision;
  }
+ async revision(id){
+  const {rows:[row]}=await this.pool.query('SELECT id,revision,status,parent_revision_id FROM content_revisions WHERE id=$1',[id]);
+  if(!row)throw Error('content_revision_missing');return row;
+ }
  async definitions(revisionId){
   const {rows}=await this.pool.query('SELECT kind,definition_id AS id,data FROM content_definitions WHERE revision_id=$1 ORDER BY kind,definition_id',[revisionId]);return rows;
  }
@@ -25,6 +29,7 @@ export class ContentStudioRepository{
   if(!editableStudioKinds.includes(kind))throw Error('unsupported_content_kind');
   if(typeof id!=='string'||!/^[a-z0-9][a-z0-9_.:-]{0,127}$/.test(id))throw Error('invalid_content_identity');
   const value=validateStudioDefinition(kind,data);
+  if(kind==='quest'&&value.id!==id)throw Error('invalid_content_identity');
   const c=await this.pool.connect();
   try{
    await c.query('BEGIN');
