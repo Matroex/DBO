@@ -22,3 +22,46 @@ export async function settleSpiritJob(c,characterId,{cancel=false,modifiers={},r
  await c.query('UPDATE training_jobs SET status=$2,parameters=jsonb_set(parameters,\'{processed}\',to_jsonb($3::integer),true) WHERE id=$1',[job.id,status,elapsed]);
  return {state,advances,processed:elapsed,status};
 }
+
+export class SpiritService{
+ constructor(pool,{loadModifiers=async()=>({}),random=Math.random}={}){this.pool=pool;this.loadModifiers=loadModifiers;this.random=random;}
+ async locked(accountId,characterId,fn){
+  if(!accountId)throw Error('unauthorized');
+  const c=await this.pool.connect();
+  try{
+   await c.query('BEGIN');
+   const {rows:[hero]}=await c.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2 FOR UPDATE',[characterId,accountId]);
+   if(!hero)throw Error('character_missing');
+   const result=await fn(c);
+   await c.query('COMMIT');return result;
+  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+ }
+ async settle(c,characterId,cancel=false){
+  return settleSpiritJob(c,characterId,{cancel,modifiers:await this.loadModifiers(c,characterId),random:this.random});
+ }
+ async status(accountId,characterId){
+  return this.locked(accountId,characterId,async c=>{
+   const session=await this.settle(c,characterId);
+   const {rows:[row]}=await c.query('SELECT level,points,bonuses FROM character_spirit_progress WHERE character_id=$1',[characterId]);
+   const {rows:[gate]}=await c.query("SELECT step_index FROM character_quest_progress WHERE character_id=$1 AND quest_id='forest-roshi'",[characterId]);
+   return {unlocked:(gate?.step_index??0)>=1,state:{level:row?.level??1,points:Number(row?.points??0),bonuses:spiritBonuses(row?.bonuses)},session};
+  });
+ }
+ async start(accountId,characterId,minutes){
+  if(!spiritDurations.includes(minutes))throw Error('invalid_spirit_duration');
+  return this.locked(accountId,characterId,async c=>{
+   await this.settle(c,characterId);
+   const {rows:[gate]}=await c.query("SELECT step_index FROM character_quest_progress WHERE character_id=$1 AND quest_id='forest-roshi'",[characterId]);
+   if((gate?.step_index??0)<1)throw Error('spirit_locked');
+   const {rows:[state]}=await c.query('SELECT level FROM character_spirit_progress WHERE character_id=$1',[characterId]);
+   if(state?.level>=36)throw Error('spirit_max_level');
+   const busy=await c.query("SELECT 1 FROM training_jobs WHERE character_id=$1 AND status='active' UNION ALL SELECT 1 FROM active_world_battles WHERE character_id=$1 AND status='running'",[characterId]);
+   if(busy.rowCount)throw Error('spirit_busy');
+   const {rows:[job]}=await c.query("INSERT INTO training_jobs(character_id,kind,starts_at,ends_at,status,parameters) SELECT $1,'spirit',t,t+($2::integer*interval '1 minute'),'active','{\"processed\":0}'::jsonb FROM (SELECT clock_timestamp() AS t) AS stamp RETURNING id,starts_at,ends_at,status",[characterId,minutes]);
+   return job;
+  });
+ }
+ async cancel(accountId,characterId){
+  return this.locked(accountId,characterId,async c=>this.settle(c,characterId,true));
+ }
+}
