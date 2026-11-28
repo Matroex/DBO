@@ -13,7 +13,9 @@ test('catalog imports published maps and preserves original encounter definition
  const map=await catalog.loadMap(null,'nowa-mapa-3');
  assert.equal(map.portals[0].to,'nowa-mapa-4');
  assert.equal((await catalog.loadGeometry(null,map.id)).complete,false);
- assert.equal(await catalog.loadGeometry(null,'forest'),null);
+ assert.equal((await catalog.loadGeometry(null,'forest')).complete,false);
+ assert.equal((await catalog.loadGeometry(null,'laguna')).width,1536);
+ assert.equal(await catalog.loadGeometry(null,'island'),null);
  forest.mobs.x=0;assert.equal((await catalog.loadMap(null,'forest')).mobs.x,736);
  assert.equal(await catalog.loadMap(null,'missing'),null);
 });
