@@ -41,7 +41,7 @@ export class ContentStudioRepository{
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  }
  async edit({revisionId,kind,id,expectedData,data}){
-  if(!editableStudioKinds.includes(kind))throw Error('unsupported_content_kind');
+  if(!editableStudioKinds.includes(kind)||(kind==='recipe'&&id!=='smith-crafting'))throw Error('unsupported_content_kind');
   if(typeof id!=='string'||!/^[a-z0-9][a-z0-9_.:-]{0,127}$/.test(id))throw Error('invalid_content_identity');
   const value=validateStudioDefinition(kind,data);
   if(kind==='item')validateItemEdit(expectedData,value);
