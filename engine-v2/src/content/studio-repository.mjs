@@ -1,0 +1,38 @@
+import {validateStudioDefinition,editableStudioKinds} from './studio-validators.mjs';
+// Use existing versioned content tables, not parallel copies of gameplay definitions.
+// Draft access is internal; HTTP authorization and publication are separate.
+export class ContentStudioRepository{
+ constructor(pool){this.pool=pool;}
+ async published(){
+  const {rows:[revision]}=await this.pool.query("SELECT id,revision,schema_version FROM content_revisions WHERE status='published'");
+  if(!revision)throw Error('content_revision_missing');return revision;
+ }
+ async definitions(revisionId){
+  const {rows}=await this.pool.query('SELECT kind,definition_id AS id,data FROM content_definitions WHERE revision_id=$1 ORDER BY kind,definition_id',[revisionId]);return rows;
+ }
+ async createDraft(expectedPublishedId){
+  const c=await this.pool.connect();
+  try{
+   await c.query('BEGIN');await c.query('SELECT pg_advisory_xact_lock(21472040)');
+   const {rows:[base]}=await c.query("SELECT id,schema_version FROM content_revisions WHERE status='published' FOR UPDATE");
+   if(!base||base.id!==expectedPublishedId)throw Error('content_revision_conflict');
+   const {rows:[draft]}=await c.query('INSERT INTO content_revisions(schema_version,parent_revision_id) VALUES($1,$2) RETURNING id,revision,schema_version',[base.schema_version,base.id]);
+   await c.query('INSERT INTO content_definitions(revision_id,kind,definition_id,data) SELECT $1,kind,definition_id,data FROM content_definitions WHERE revision_id=$2',[draft.id,base.id]);
+   await c.query('COMMIT');return draft;
+  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+ }
+ async edit({revisionId,kind,id,expectedData,data}){
+  if(!editableStudioKinds.includes(kind))throw Error('unsupported_content_kind');
+  if(typeof id!=='string'||!/^[a-z0-9][a-z0-9_.:-]{0,127}$/.test(id))throw Error('invalid_content_identity');
+  const value=validateStudioDefinition(kind,data);
+  const c=await this.pool.connect();
+  try{
+   await c.query('BEGIN');
+   const {rows:[draft]}=await c.query('SELECT status FROM content_revisions WHERE id=$1 FOR UPDATE',[revisionId]);
+   if(draft?.status!=='draft')throw Error('content_not_draft');
+   const {rows:[row]}=await c.query('UPDATE content_definitions SET data=$1::jsonb WHERE revision_id=$2 AND kind=$3 AND definition_id=$4 AND data=$5::jsonb RETURNING kind,definition_id AS id,data',[JSON.stringify(value),revisionId,kind,id,JSON.stringify(expectedData)]);
+   if(!row)throw Error('content_definition_conflict');
+   await c.query('COMMIT');return row;
+  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+ }
+}
