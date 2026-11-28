@@ -43,6 +43,14 @@ export function auditStudioContent(definitions,maps){
    for(const m of Array.isArray(r?.materials)?r.materials:[])if(!items.has(m?.id))add(d.id,null,'missing_recipe_material',m?.id);
   }
  }
+ for(const d of definitions.filter(d=>d.kind==='enemy'&&['mob','boss'].includes(d.data?.mode))){
+  if(!mapIds.has(d.data.mapId))add(d.id,null,'missing_map',d.data.mapId);
+  for(const drop of Array.isArray(d.data.drops)?d.data.drops:[])if(!items.has(drop?.itemId))add(d.id,null,'missing_drop_item',drop?.itemId);
+ }
+ for(const d of definitions.filter(d=>d.kind==='loot_table')){
+  const rows=d.data?.rows??d.data?.entries;
+  for(const drop of Array.isArray(rows)?rows:[])if(!items.has(drop?.itemId))add(d.id,null,'missing_drop_item',drop?.itemId);
+ }
  const edges=new Map();
  for(const [id,q] of quests){
   if(q?.id!==id)add(id,null,'identity_mismatch',q?.id);
