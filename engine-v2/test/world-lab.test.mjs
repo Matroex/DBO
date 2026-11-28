@@ -32,3 +32,18 @@ test('explicit lab opt-in serves only allowlisted local assets with security hea
   const denied=await fetch(base+'/world-lab/private.mjs');assert.equal(denied.status,404);await denied.text();
  });
 });
+
+test('database world API requires both lab and explicit test adapters',async()=>{
+ const id='11111111-1111-4111-8111-111111111111';
+ const paths=['/api/v1/characters/'+id+'/world-position','/api/v1/characters/'+id+'/world-battle'];
+ const pool={query:async()=>{throw Error('unexpected database query');}};
+ const worldTestAdapters={movement:{},portals:{}};
+ for(const options of [{pool},{pool,worldLab:true},{pool,worldTestAdapters}]){
+  await withServer(options,async base=>{
+   for(const path of paths){const r=await fetch(base+path);assert.equal(r.status,404);await r.text();}
+  });
+ }
+ await withServer({pool,worldLab:true,worldTestAdapters},async base=>{
+  for(const path of paths){const r=await fetch(base+path);assert.equal(r.status,401);await r.text();}
+ });
+});
