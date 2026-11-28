@@ -2,6 +2,7 @@ const el=id=>document.getElementById(id),root='/api/v1/gm/content-studio';
 const requirements=['none','story','level','kill','boss','item','upgrade','quest','climb','quest-victory','spirit-point','white-belt'];
 el('requirement').replaceChildren(...requirements.map(v=>new Option(v,v)));
 let maps=[],review=null,publishedId=null;
+let techniqueId=null,techniqueDirty=false;
 let token=null,revision=null,definitions=[],selected=null,working=null,index=0,busy=false,dirty=false,rawDirty=false;
 const status=s=>el('status').textContent=s;
 async function request(path,payload){
@@ -63,11 +64,12 @@ function renderLocation(){
 function lockedStructure(){return definitions.some(d=>d.kind==='quest'&&d.data.steps?.some(s=>s.requirement==='quest-victory'&&s.requiredQuestId===selected))||definitions.some(d=>d.kind==='quest'&&d.data.legacyPrerequisite?.kind===selected&&d.data.legacyPrerequisite.stage!==undefined);}
 
 function controls(){
+ techniqueControls();
  el('workspace').hidden=!revision;el('logout').hidden=!token;el('login').hidden=!!token;
  for(const n of el('login').elements)n.disabled=busy;
  for(const id of ['draft','resume','resumeId','search','quests','steps','logout'])el(id).disabled=busy;
- el('audit').disabled=busy||!revision||dirty||rawDirty;
- const reviewed=review?.revisionId===revision?.id&&review?.ok&&typeof review.fingerprint==='string'&&!dirty&&!rawDirty&&!el('auditPanel').hidden;
+ el('audit').disabled=busy||!revision||dirty||rawDirty||techniqueDirty;
+ const reviewed=review?.revisionId===revision?.id&&review?.ok&&typeof review.fingerprint==='string'&&!dirty&&!rawDirty&&!techniqueDirty&&!el('auditPanel').hidden;
  el('publish').disabled=busy||!reviewed||!editable()||!publishedId;
  el('restore').disabled=busy||!reviewed||revision?.status!=='archived'||!publishedId;
  el('history').disabled=busy||!revision;
@@ -97,11 +99,11 @@ function render(){
  el('raw').value=JSON.stringify(s,null,2);rawDirty=false;renderSpecial();controls();
 }
 function select(id){el('auditPanel').hidden=true;const d=definitions.find(d=>d.kind==='quest'&&d.id===id);selected=d?.id??null;working=d?structuredClone(d.data):null;index=0;dirty=false;rawDirty=false;list();render();controls();}
-function load(data,isDraft=false){review=null;revision={...data.revision,status:data.revision.status??(isDraft?'draft':'published')};if(revision.status==='published')publishedId=revision.id;definitions=data.definitions;el('itemOptions').replaceChildren(...definitions.filter(d=>d.kind==='item').map(d=>new Option(d.data.name??d.id,d.id)));select(definitions.find(d=>d.kind==='quest')?.id);}
+function load(data,isDraft=false){review=null;revision={...data.revision,status:data.revision.status??(isDraft?'draft':'published')};if(revision.status==='published')publishedId=revision.id;definitions=data.definitions;loadTechniques();el('itemOptions').replaceChildren(...definitions.filter(d=>d.kind==='item').map(d=>new Option(d.data.name??d.id,d.id)));select(definitions.find(d=>d.kind==='quest')?.id);}
 async function run(fn){if(busy)return;busy=true;controls();try{await fn();}catch(e){status('Błąd: '+e.message);}finally{busy=false;controls();}}
-const discard=()=>!(dirty||rawDirty)||confirm('Odrzucić niezapisane zmiany?');
+const discard=()=>!(dirty||rawDirty||techniqueDirty)||confirm('Odrzucić niezapisane zmiany?');
 el('login').addEventListener('submit',e=>{e.preventDefault();void run(async()=>{try{const password=el('password').value;el('password').value='';token=(await request('/api/v1/auth/login',{login:el('username').value,password})).token;const [data,catalog]=await Promise.all([request(root),request(root+'/catalog')]);maps=catalog.maps;el('mapOptions').replaceChildren(...maps.map(m=>new Option(m.name,m.id)));load(data);status('Zalogowano.');}catch(e){if(token)try{await request('/api/v1/auth/logout',{});}catch{}token=null;revision=null;throw e;}});});
-el('logout').onclick=()=>{if(discard())void run(async()=>{try{await request('/api/v1/auth/logout',{});}finally{token=null;revision=null;review=null;publishedId=null;el('historyPanel').hidden=true;definitions=[];working=null;el('auditPanel').hidden=true;dirty=false;rawDirty=false;el('raw').value='';}});};
+el('logout').onclick=()=>{if(discard())void run(async()=>{try{await request('/api/v1/auth/logout',{});}finally{token=null;revision=null;review=null;publishedId=null;el('historyPanel').hidden=true;definitions=[];techniqueDirty=false;techniqueId=null;working=null;el('auditPanel').hidden=true;dirty=false;rawDirty=false;el('raw').value='';}});};
 el('draft').onclick=()=>void run(async()=>{load(await request(root+'/draft',{expectedPublishedId:revision.id}),true);status('Utworzono szkic.');});
 el('resume').onclick=()=>{if(discard())void run(async()=>{load(await request(root+'/revision/'+encodeURIComponent(el('resumeId').value.trim())));status('Otwarto wersję.');});};
 el('search').oninput=list;
@@ -156,5 +158,39 @@ async function activate(action){
 }
 el('publish').onclick=()=>void run(()=>activate('publish'));
 el('restore').onclick=()=>void run(()=>activate('restore'));
-window.addEventListener('beforeunload',e=>{if(dirty||rawDirty){e.preventDefault();e.returnValue='';}});
+function loadTechniques(){
+ const rows=definitions.filter(d=>d.kind==='technique');
+ el('techniqueSelect').replaceChildren(...rows.map(d=>new Option(d.data.name+' ['+d.id+']',d.id)));
+ techniqueId=rows.some(d=>d.id===techniqueId)?techniqueId:rows[0]?.id??null;
+ renderTechnique();
+}
+function renderTechnique(){
+ const d=definitions.find(d=>d.kind==='technique'&&d.id===techniqueId);
+ el('techniqueSelect').value=techniqueId??'';
+ el('techniqueName').value=d?.data.name??'';
+ el('techniqueCost').value=d?.data.cost??'';
+ el('techniqueDamage').value=d?.data.baseDamage??'';
+ techniqueDirty=false;
+}
+function techniqueControls(){
+ const disabled=busy||!editable()||!techniqueId;
+ el('techniqueSelect').disabled=busy||!techniqueId;
+ for(const id of ['techniqueName','techniqueCost','techniqueDamage'])el(id).disabled=disabled;
+ el('techniqueSave').disabled=disabled||!techniqueDirty;
+ el('techniqueDiscard').disabled=busy||!techniqueDirty;
+}
+el('techniqueSelect').onchange=()=>{
+ if(techniqueDirty&&!confirm('Odrzucić niezapisane zmiany techniki?')){el('techniqueSelect').value=techniqueId;return;}
+ techniqueId=el('techniqueSelect').value;renderTechnique();controls();
+};
+for(const id of ['techniqueName','techniqueCost','techniqueDamage'])el(id).oninput=()=>{techniqueDirty=true;review=null;el('auditPanel').hidden=true;controls();};
+el('techniqueDiscard').onclick=()=>{renderTechnique();controls();};
+el('techniqueSave').onclick=()=>void run(async()=>{
+ const d=definitions.find(d=>d.kind==='technique'&&d.id===techniqueId);
+ const name=el('techniqueName').value.trim(),cost=el('techniqueCost').valueAsNumber,baseDamage=el('techniqueDamage').valueAsNumber;
+ if(!name||!Number.isSafeInteger(cost)||cost<0||!Number.isFinite(baseDamage)||baseDamage<0)throw Error('Nieprawidłowe parametry techniki.');
+ const result=await request(root+'/edit',{revisionId:revision.id,kind:'technique',id:d.id,expectedData:d.data,data:{...d.data,name,cost,baseDamage}});
+ d.data=result.definition.data;loadTechniques();status('Zapisano technikę w szkicu.');
+});
+window.addEventListener('beforeunload',e=>{if(dirty||rawDirty||techniqueDirty){e.preventDefault();e.returnValue='';}});
 controls();
