@@ -17,13 +17,54 @@ export function moveMapMarker(map,marker,x,y){
  if(next.geometry)next.geometry.complete=false;
  return next;
 }
+export function addMapMarker(map,kind,x,y,options={}){
+ if(!['spawn','mobs','boss','dungeon','city','npc','scenery','portals'].includes(kind))throw Error('Nieznany rodzaj elementu');
+ if(![x,y].every(Number.isFinite)||x<0||y<0||x>=map.sizeX*32||y>=map.sizeY*32)throw Error('Pozycja poza mapą');
+ const next=structuredClone(map),p={x,y,label:String(options.label||kind).slice(0,90)};
+ if(kind==='portals'){
+  if(!options.to||options.to===map.id)throw Error('Wybierz mapę docelową');
+  Object.assign(p,{to:options.to,portalId:options.portalId,arrivalMode:'spawn'});
+  if(!p.portalId)throw Error('Brak ID portalu');
+ }
+ if(kind==='scenery')Object.assign(p,{width:32,height:32,placementTool:'object'});
+ if(['npc','scenery','portals'].includes(kind))(next[kind]??=[]).push(p);
+ else {if(next[kind])throw Error('Element już istnieje; przesuń istniejący znacznik');next[kind]=p;}
+ if(next.geometry)next.geometry.complete=false;
+ return next;
+}
+export function removeMapMarker(map,marker){
+ const next=structuredClone(map),p=marker.index===null?next[marker.kind]:next[marker.kind]?.[marker.index];
+ if(!p)throw Error('Brak elementu');
+ if(marker.kind==='scenery'&&p.edgeTile===true&&p.edgeBlock===true)throw Error('Najpierw usuń powiązaną kolizję');
+ if(marker.index===null)delete next[marker.kind];else next[marker.kind].splice(marker.index,1);
+ if(next.geometry)next.geometry.complete=false;
+ return next;
+}
+export function editMapRectangle(map,a,b,erase=false){
+ const next=structuredClone(map),w=map.sizeX*32,h=map.sizeY*32;
+ if(![a.x,a.y,b.x,b.y,w,h].every(Number.isFinite)||w<=0||h<=0)throw Error('Nieprawidłowa geometria');
+ if(!next.geometry)throw Error('Brak bazowej geometrii; importuj ją przed edycją');
+ const g=next.geometry;
+ if(erase){
+  // Delete only one selected rectangle; other shapes and original terrain are retained.
+  const index=g.blocked.findLastIndex(r=>a.x>=r[0]&&a.x<=r[2]&&a.y>=r[1]&&a.y<=r[3]);
+  if(index<0)throw Error('Nie znaleziono prostokątnej kolizji');
+  g.blocked.splice(index,1);
+ }else{
+  const clamp=(v,max)=>Math.max(0,Math.min(max,v));
+  const r=[clamp(Math.min(a.x,b.x),w),clamp(Math.min(a.y,b.y),h),clamp(Math.max(a.x,b.x),w),clamp(Math.max(a.y,b.y),h)].map(v=>Math.round(v*10)/10);
+  if(r[2]-r[0]<1||r[3]-r[1]<1)throw Error('Przeciągnij, aby narysować prostokąt');
+  g.blocked.push(r);
+ }
+ g.complete=false;return next;
+}
 const colors={spawn:'#f8db70',mobs:'#f17464',boss:'#df77e7',dungeon:'#e09b57',city:'#a2b5ec',npc:'#66d2ed',scenery:'#b4c0aa',portals:'#86e38b'};
-export function createMapCanvas(canvas,info,{onChange}){
- const ctx=canvas.getContext('2d');let map=null,active=null,disabled=false,scale=1;
+export function createMapCanvas(canvas,info,{onChange,getTool=()=>({mode:'move'}),canRemove=()=>true}){
+ const ctx=canvas.getContext('2d');let map=null,active=null,disabled=false,scale=1,gesture=null;
  function draw(){
-  if(!map)return;
+  if(!map){ctx.clearRect(0,0,canvas.width,canvas.height);return;}
   const w=map.sizeX*32,h=map.sizeY*32;
-  if(!Number.isFinite(w)||!Number.isFinite(h)||w<=0||h<=0)return;
+  if(!Number.isFinite(w)||!Number.isFinite(h)||w<=0||h<=0||w>3200||h>3200)return;
   scale=Math.min(900/w,560/h,1);
   canvas.width=Math.max(1,Math.ceil(w*scale));canvas.height=Math.max(1,Math.ceil(h*scale));
   ctx.setTransform(scale,0,0,scale,0,0);ctx.fillStyle='#293b35';ctx.fillRect(0,0,w,h);
@@ -35,8 +76,29 @@ export function createMapCanvas(canvas,info,{onChange}){
   for(const m of mapMarkers(map)){ctx.fillStyle=colors[m.kind];ctx.beginPath();ctx.arc(m.x,m.y,6/scale,0,Math.PI*2);ctx.fill();ctx.font=(11/scale)+'px system-ui';ctx.fillText(m.label,m.x+9/scale,m.y-8/scale);}
  }
  function point(e){const r=canvas.getBoundingClientRect();return {x:(e.clientX-r.left)*canvas.width/r.width/scale,y:(e.clientY-r.top)*canvas.height/r.height/scale};}
- canvas.addEventListener('pointerdown',e=>{if(disabled||!map||e.button!==0)return;const p=point(e);active=mapMarkers(map).filter(m=>Math.hypot(m.x-p.x,m.y-p.y)*scale<=12).sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0]??null;if(active){canvas.setPointerCapture(e.pointerId);info.textContent='Przesuń: '+active.label;}});
- canvas.addEventListener('pointerup',e=>{if(!active||disabled)return;const marker=active;active=null;const p=point(e);try{const next=moveMapMarker(map,marker,Math.max(0,Math.min(map.sizeX*32-.1,p.x)),Math.max(0,Math.min(map.sizeY*32-.1,p.y)));onChange(next);info.textContent='Przesunięto: '+marker.label;}catch(e){info.textContent=e.message;}});
- canvas.addEventListener('pointercancel',()=>{active=null;});
- return {setMap(next){map=next;active=null;draw();},setDisabled(value){disabled=value;if(value)active=null;}};
+ const hit=p=>mapMarkers(map).filter(m=>Math.hypot(m.x-p.x,m.y-p.y)*scale<=12).sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0]??null;
+ const bounded=p=>({x:Math.max(0,Math.min(map.sizeX*32-.1,p.x)),y:Math.max(0,Math.min(map.sizeY*32-.1,p.y))});
+ canvas.addEventListener('pointerdown',e=>{
+  if(disabled||!map||e.button!==0||gesture)return;
+  const p=bounded(point(e)),tool=getTool();active=hit(p);
+  if(tool.mode==='move'&&!active)return;
+  gesture={p,tool,pointerId:e.pointerId};canvas.setPointerCapture(e.pointerId);
+  info.textContent=tool.mode==='move'?'Przesuń: '+active.label:'Narzędzie: '+tool.mode;
+ });
+ canvas.addEventListener('pointerup',e=>{
+  if(!gesture||gesture.pointerId!==e.pointerId||disabled)return;
+  const {p,tool}=gesture,marker=active;gesture=null;active=null;
+  const q=bounded(point(e));
+  try{
+   let next;
+   if(tool.mode==='move')next=moveMapMarker(map,marker,q.x,q.y);
+   else if(tool.mode==='add')next=addMapMarker(map,tool.kind,q.x,q.y,tool);
+   else if(tool.mode==='remove'){if(!marker)throw Error('Wskaż znacznik');if(!canRemove(map,marker))return;next=removeMapMarker(map,marker);}
+   else if(tool.mode==='rectangle'||tool.mode==='erase')next=editMapRectangle(map,p,q,tool.mode==='erase');
+   else return;
+   onChange(next);info.textContent='Zmieniono szkic mapy.';
+  }catch(e){info.textContent=e.message;}
+ });
+ canvas.addEventListener('pointercancel',()=>{active=null;gesture=null;});
+ return {setMap(next){map=next;active=null;gesture=null;draw();},setDisabled(value){disabled=value;if(value){active=null;gesture=null;}}};
 }
