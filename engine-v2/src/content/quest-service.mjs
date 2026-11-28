@@ -58,6 +58,12 @@ async function consumeQuestItem(c,characterId,itemId,count,{upgrade=null}={}){
 async function checkRequirement(c,p,s,hero){
  if(s.requirement==='item'){await consumeQuestItem(c,p.character_id,s.target,s.count);return;}
  if(s.requirement==='white-belt'){await consumeQuestItem(c,p.character_id,'starter-white-belt',1,{upgrade:0});return;}
+ if(s.requirement==='spirit-point'){
+  const {rows:[state]}=await c.query('SELECT level,points,bonuses FROM character_spirit_progress WHERE character_id=$1',[p.character_id]);
+  // Legacy considers a spent point earned as well (level or bonus advancement).
+  if(state&&(Number(state.points)>=s.count||Number(state.level)>1||Object.values(state.bonuses??{}).some(rank=>Number(rank)>0)))return;
+  throw Error('quest_requirement_unmet');
+ }
  if(s.requirement==='none')return;
  if(s.requirement==='level'&&hero.level>=s.count)return;
  if(['kill','boss','story'].includes(s.requirement)&&await counter(c,p)>=BigInt(s.count))return;
