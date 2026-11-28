@@ -1,0 +1,1 @@
+Adds race-specific outgoing/incoming hit modifiers for known race IDs and legacy Polish labels; unknown enemy race gives no player race bonus. Corrects bossDamageBonusPct alias from legacy world.js. Existing stun, bleed and guardian special behavior retained; guardian coincident attack timing and full legacy race/bonus parity remain open. No public wiring.

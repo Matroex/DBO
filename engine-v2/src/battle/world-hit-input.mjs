@@ -7,11 +7,14 @@ export function sampleAttack(range,random){
  const n=random();if(!Number.isFinite(n)||n<0||n>=1)throw Error('Invalid random sample');
  return min+n*(max-min);
 }
+const raceKey=value=>({saiyan:'saiyan',sayan:'saiyan',ziemianin:'earthling',earthling:'earthling',człowiek:'earthling',nameczanin:'namekian',namekian:'namekian','demon mrozu':'frostDemon',frostdemon:'frostDemon',majin:'majin'})[String(value??'').trim().toLowerCase()];
 export function worldHitInputs(player,enemy,random){
  const e=enemy.stats,b=player.bonuses;
  const gear=(...keys)=>sumEquipment(player.equipment,keys);
+ const enemyRace=raceKey(e.race??enemy.race),playerRace=raceKey(player.character?.race_id);
+ const raceBonus=(prefix,key)=>key?gear(prefix+key):0;
  return {
- outgoing(wave){return {...base,attack:wave?0:sampleAttack(player.attack,random),armor:e.defense,attackerSpeed:player.attributes.speed,defenderSpeed:e.speed,technique:wave,penetrationPct:b.armorPenetration,criticalChancePct:wave?b.techniqueCritChance:b.critChance,criticalBonusPct:wave?b.techniqueCritDamage:b.critDamage,criticalReductionPct:e.criticalDamageReduction??0,averageDamagePct:gear(wave?'averageTechniqueDamagePct':'averageDamagePct'),techniqueReductionPct:e.techniqueReductionPct??0};},
- incoming(){return {...base,attack:e.attack,armor:player.armor,attackerSpeed:e.speed,defenderSpeed:player.attributes.speed,penetrationPct:e.armorPenetration??0,criticalChancePct:e.critChance??0,criticalBonusPct:e.critDamage??0,criticalReductionPct:b.criticalDamageReduction};}
+ outgoing(wave){return {...base,attack:wave?0:sampleAttack(player.attack,random),armor:e.defense,attackerSpeed:player.attributes.speed,defenderSpeed:e.speed,technique:wave,penetrationPct:b.armorPenetration,criticalChancePct:wave?b.techniqueCritChance:b.critChance,criticalBonusPct:wave?b.techniqueCritDamage:b.critDamage,criticalReductionPct:e.criticalDamageReduction??0,averageDamagePct:gear(wave?'averageTechniqueDamagePct':'averageDamagePct'),techniqueReductionPct:e.techniqueReductionPct??0,outgoingRacePct:raceBonus('raceDamage_',enemyRace),incomingRacePct:playerRace?e['raceReduction_'+playerRace]??0:0};},
+ incoming(){return {...base,attack:e.attack,armor:player.armor,attackerSpeed:e.speed,defenderSpeed:player.attributes.speed,penetrationPct:e.armorPenetration??0,criticalChancePct:e.critChance??0,criticalBonusPct:e.critDamage??0,criticalReductionPct:b.criticalDamageReduction,outgoingRacePct:playerRace?e['raceDamage_'+playerRace]??0:0,incomingRacePct:raceBonus('raceReduction_',enemyRace)};}
  };
 }

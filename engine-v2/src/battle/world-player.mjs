@@ -10,7 +10,7 @@ export async function refreshWorldPlayer(c,state,row){
   attackSpeedPct:gear('attackSpeedPct','attackSpeed'),techniqueKi:p.attributes.ki,
   techniquePvm:p.skills.techniqueAttack+gear('techniqueAttack','techniquePower'),
   techniqueValuePct:gear('techniqueValuePct'),techniqueDamagePct:gear('techniqueDamageBonusPct'),
-  stunPct:p.bonuses.stunChance,bleedPct:p.bonuses.bleedChance,bossDamagePct:gear('bossDamagePct')});
+  stunPct:p.bonuses.stunChance,bleedPct:p.bonuses.bleedChance,bossDamagePct:gear('bossDamageBonusPct','bossDamagePct')});
  h.hp=Math.max(0,Math.min(h.hp,h.maxHp));h.ki=Math.max(0,Math.min(h.ki,h.maxKi));
  return {snapshot:p,regen:regeneration(p.character.level,p.guild.regen,gear('hpRegenPct'),gear('kiRegenPct')),
   monsterReductionPct:gear('monsterDamageReductionPct'),bossReductionPct:gear('bossDamageReductionPct')};
