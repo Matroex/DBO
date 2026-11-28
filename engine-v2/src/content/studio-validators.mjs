@@ -77,6 +77,7 @@ export function validateStudioDefinition(kind,data,definitionId){
  }
  else if(kind==='quest'){quest(data);}
  else if(kind==='recipe'){if(definitionId==='equipment-upgrades')validateUpgradeCatalog(data);else validateCraftCatalog(data);}
+ else if(kind==='combat_rules'&&definitionId==='boss_daily'){need(integer(data.maxWins,1,1000)&&data.timeZone==='Europe/Warsaw');}
  else if(kind==='smith_rules'){validateSmithProfessionRules(data);}
  else if(kind==='quality_rules'){validateQualityCatalog(data);}
  else if(kind==='item'){validateItemDefinition(data);}
@@ -86,4 +87,4 @@ export function validateStudioDefinition(kind,data,definitionId){
  else throw Error('unsupported_content_kind');
  return structuredClone(data);
 }
-export const editableStudioKinds=Object.freeze(['starter_rules','enemy','loot_table','quest','technique','pickup','plan_rules','item','recipe','quality_rules','smith_rules']);
+export const editableStudioKinds=Object.freeze(['starter_rules','enemy','loot_table','quest','technique','pickup','plan_rules','item','recipe','quality_rules','smith_rules','combat_rules']);
