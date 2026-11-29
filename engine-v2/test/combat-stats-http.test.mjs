@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {combatStatsHandler} from '../src/character/combat-stats-http.mjs';
+const id='11111111-1111-4111-8111-111111111111',path='/api/v1/characters/'+id+'/combat-stats';
+const req={method:'GET',headers:{authorization:'Bearer '+'a'.repeat(43)}};
+test('combat stats expose authoritative derived values only to owner',async()=>{
+ let loaded=0,released=0,owned=true;
+ const c={query:async(sql,args)=>{if(sql.startsWith('SELECT id FROM characters')){assert.deepEqual(args,[id,'owner']);return {rowCount:Number(owned)};}if(sql.includes('content_revisions'))return {rows:[{id:'rev'}]};return {};},release(){released++;}};
+ const handler=combatStatsHandler({authenticate:async()=>({id:'owner'})},{connect:async()=>c},{loadSnapshot:async(_c,character,revision)=>{loaded++;assert.equal(character,id);assert.equal(revision,'rev');return {attributes:{strength:50},attack:{min:10,max:12},armor:5,maxHp:300,maxKi:500,secret:'private'};},restore:async(_c,_id,v)=>{v.hp=200;}});
+ assert.equal((await handler({...req,headers:{}},path)).status,401);
+ owned=false;assert.equal((await handler(req,path)).status,404);assert.equal(loaded,0);
+ owned=true;const r=await handler(req,path);assert.equal(r.status,200);assert.deepEqual(r.body,{attributes:{strength:50},attack:{min:10,max:12},armor:5,vitals:{hp:200,ki:500,maxHp:300,maxKi:500}});assert.equal(released,2);
+});

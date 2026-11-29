@@ -22,7 +22,7 @@ function render(){
  renderLayout();
  renderActivityClock();
  const {profile:p,inventory,training:t,spirit:s}=view;
- lines('profile',[p.name+' · poziom '+p.level,'EXP: '+p.experience,...Object.entries(p.stats).map(([k,v])=>(labels[k]??k)+': '+v),...Object.entries(p.baseVitals??{}).map(([k,v])=>k+': '+v),...Object.entries(p.wallets).map(([k,v])=>(labels[k]??k)+': '+v)]);
+ lines('profile',[p.name+' · poziom '+p.level,'EXP: '+p.experience,...Object.entries(p.stats).map(([k,v])=>(labels[k]??k)+': '+v),...Object.entries(p.baseVitals??{}).map(([k,v])=>'Bazowe '+k+': '+v),...(view.combat?['HP: '+view.combat.vitals.hp+'/'+view.combat.vitals.maxHp,'KI: '+view.combat.vitals.ki+'/'+view.combat.vitals.maxKi,'Atak: '+view.combat.attack.min+'–'+view.combat.attack.max,'Obrona: '+view.combat.armor,...Object.entries(view.combat.attributes).map(([k,v])=>(labels[k]??k)+' (łącznie): '+v)]:[]),...Object.entries(p.wallets).map(([k,v])=>(labels[k]??k)+': '+v)]);
  const items=inventory.items??[],previous=$('item').value;
  const describe=i=>i.definition_id+' +'+i.upgrade_level+' · '+(quality[i.quality_id]??i.quality_id)+' ×'+i.quantity+' · '+(i.equipment_slot??'slot '+(i.bag_slot+1));
  options('item',items.filter(i=>i.bag_slot!==null).map(i=>[i.id,describe(i)]));if([...$('item').options].some(o=>o.value===previous))$('item').value=previous;
@@ -185,7 +185,7 @@ setInterval(()=>{
  void run(async()=>{
   const character=id();
   const [training,spirit]=await Promise.all([api.training(character),api.spirit(character)]);
-  const profile=await api.profile(character);
-  if(id()===character&&view)view={...view,training:training.job,spirit,profile};
+  const [profile,combat]=await Promise.all([api.profile(character),api.combatStats(character)]);
+  if(id()===character&&view)view={...view,training:training.job,spirit,profile,combat};
  });
 },1000);

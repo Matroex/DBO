@@ -23,6 +23,7 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch}={}){
   characters:()=>request('/characters'),
   create:(name,raceId,childCode='')=>post('/characters',{name,raceId,childCode}),
   profile:id=>request(character(id)),
+  combatStats:id=>request(character(id,'/combat-stats')),
   inventory:id=>request(character(id,'/inventory')),
   move:(id,itemId,destination)=>post(character(id,'/inventory'),{action:'move',itemId,destination}),
   equip:(id,itemId,set,slot)=>post(character(id,'/inventory'),{action:'equip',itemId,set,slot}),
@@ -67,6 +68,6 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch}={}){
     return {available:false,battle,position:null,quests:[]};
    }
   },
-  async snapshot(id){const [profile,inventory,training,spirit]=await Promise.all([this.profile(id),this.inventory(id),this.training(id),this.spirit(id)]);return {profile,inventory,training:training.job,spirit};}
+  async snapshot(id){const [profile,inventory,training,spirit]=await Promise.all([this.profile(id),this.inventory(id),this.training(id),this.spirit(id)]);const combat=await this.combatStats(id);return {profile,inventory,training:training.job,spirit,combat};}
  };
 }
