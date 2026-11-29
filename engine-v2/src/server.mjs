@@ -27,6 +27,7 @@ import {questHandler} from './content/quest-http.mjs';
 import {SpiritService} from './character/spirit-session.mjs';
 import {spiritHandler} from './character/spirit-http.mjs';
 import {TrainingService} from './character/training-service.mjs';
+import {techniqueHandler} from './character/technique-http.mjs';
 import {combatLayoutHandler} from './battle/combat-layout-http.mjs';
 import {trainingHandler} from './character/training-http.mjs';
 import {ContentStudioRepository} from './content/studio-repository.mjs';
@@ -102,6 +103,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
   return snapshot.maps.map(m=>({id:m.id,name:m.name,sizeX:m.sizeX,sizeY:m.sizeY,art:m.art??null,npc:(m.npc??[]).map(n=>({id:n.id??n.npcId??null,label:n.label??n.name??'',x:n.x,y:n.y,questId:n.questId??null}))}));
  }}):null;
  const quests=worldAdapters?questHandler(service,new QuestService(pool,{loadMap:worldAdapters.loadMap})):null;
+ const techniques=service?techniqueHandler(service,pool):null;
  const combatLayouts=service?combatLayoutHandler(service,pool):null;
  // These character services do not require world geometry adapters.
  const training=service?trainingHandler(service,new TrainingService(pool)):null;
@@ -155,7 +157,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
    }
    if(path==='/api/v1/ready'&&req.method==='GET'){
     result=await databaseReady(pool)?{status:200,body:{status:'ready'}}:{status:503,body:{status:'not_ready'}};
-   }else result=(auth?await auth(req,path):null)??(characters?await characters(req,path):null)??(skills?await skills(req,path):null)??(combatStats?await combatStats(req,path):null)??(inventory?await inventory(req,path):null)??(plans?await plans(req,path):null)??(upgrades?await upgrades(req,path):null)??(worldStatus?await worldStatus(req,path):null)??(worldCommands?await worldCommands(req,path):null)??(worldPosition?await worldPosition(req,path):null)??(worldMap?await worldMap(req,path):null)??(editor?await editor(req,path):null)??(quests?await quests(req,path):null)??(spirit?await spirit(req,path):null)??(combatLayouts?await combatLayouts(req,path):null)??(training?await training(req,path):null)??(studio?await studio(req,path):null)??route(req.method??'',path);
+   }else result=(auth?await auth(req,path):null)??(characters?await characters(req,path):null)??(skills?await skills(req,path):null)??(combatStats?await combatStats(req,path):null)??(inventory?await inventory(req,path):null)??(plans?await plans(req,path):null)??(upgrades?await upgrades(req,path):null)??(worldStatus?await worldStatus(req,path):null)??(worldCommands?await worldCommands(req,path):null)??(worldPosition?await worldPosition(req,path):null)??(worldMap?await worldMap(req,path):null)??(editor?await editor(req,path):null)??(quests?await quests(req,path):null)??(spirit?await spirit(req,path):null)??(techniques?await techniques(req,path):null)??(combatLayouts?await combatLayouts(req,path):null)??(training?await training(req,path):null)??(studio?await studio(req,path):null)??route(req.method??'',path);
   }catch(error){
    // Optional trusted diagnostic hook; never expose internal errors to clients.
    try{onInternalError?.(error,{method:req.method});}catch{}
