@@ -84,3 +84,12 @@ test('quest and teleport coordinates are checked against their respective map di
  report=auditStudioContent([q],world);
  assert.equal(report.ok,true);
 });
+
+test('quest audit rejects enhancement rewards for stackable items',()=>{
+ const item={kind:'item',id:'material',data:{name:'Material',slot:'materiał',stackable:true,qualityIds:['common']}};
+ const q=quest('reward',{rewards:[{type:'item',item:'material',amount:1,enhancement:1}]});
+ const check=()=>auditStudioContent([q,item],maps).issues.some(i=>i.code==='invalid_reward_enhancement');
+ assert.equal(check(),true);
+ q.data.steps[0].rewards[0].enhancement=0;assert.equal(check(),false);
+ q.data.steps[0].rewards[0].enhancement=1;item.data.stackable=false;assert.equal(check(),false);
+});

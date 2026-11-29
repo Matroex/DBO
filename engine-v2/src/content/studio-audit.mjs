@@ -93,6 +93,7 @@ export function auditStudioContent(definitions,maps){
    const rewards=Array.isArray(s.rewards)?s.rewards:[{type:s.rewardType,item:s.rewardItem}];
    for(const r of rewards){
     if(r?.type==='item'&&!items.has(r.item))add(id,i,'missing_reward_item',r.item);
+    if(r?.type==='item'&&r.enhancement>0&&itemCatalog.get(r.item)?.stackable===true)add(id,i,'invalid_reward_enhancement',r.item);
     if(r?.type==='technique-unlock'&&!techniques.has(r.item))add(id,i,'missing_technique',r.item);
    }
   }
