@@ -17,12 +17,48 @@ let busy=false,view=null,world=null,upgradeSelection=null,layout=null,lastActivi
 const selectedQuest=()=>world?.catalog?.find(q=>q.id===$('questId').value);
 const id=()=>$('character').value;
 function lines(target,values){$(target).replaceChildren(...values.map(value=>{const p=document.createElement('p');p.textContent=value;return p;}));}
+const menuGroups=[['ŚWIAT',[['Mapa świata','world'],['Przedmioty na mapie','pickups']]],['POSTAĆ',[['Pulpit','dashboard'],['Statystyki','dashboard'],['Profil Postaci','dashboard'],['Walka','world'],['Ekwipunek','inventory'],['Misje','quests']]],['AKTYWNOŚCI',[['Trening','training'],['Rozwój Duchowy','spirit']]],['WZMOCNIENIA',[['Techniki','techniques'],['Umiejętności','skills'],['Ulepszanie','smith'],['Kowalstwo','smith']]]];
+let currentPage='dashboard',currentLabel='Pulpit';
+function showPage(page,label){
+ currentPage=page;currentLabel=label;
+ for(const section of document.querySelectorAll('#pageBody > section[data-page]'))section.hidden=section.dataset.page!==page;
+ $('breadcrumb').textContent=label;
+ for(const button of $('nav').querySelectorAll('button[data-page]')){
+  if(button.dataset.page===page&&button.textContent===label)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
+ }
+}
+for(const [group,entries] of menuGroups){
+ const details=document.createElement('details'),summary=document.createElement('summary');
+ summary.textContent=group;details.append(summary);details.open=group==='POSTAĆ';
+ for(const [label,page] of entries){const button=document.createElement('button');button.type='button';button.dataset.page=page;button.textContent=label;button.onclick=()=>showPage(page,label);details.append(button);}
+ $('nav').append(details);
+}
+for(const name of ['SPOŁECZNOŚĆ','GILDIA','POCZTA','BAZA WIEDZY']){
+ const button=document.createElement('button');button.type='button';button.textContent=name;button.dataset.pending='1';button.disabled=true;button.title='Moduł oczekuje na integrację z serwerem';$('nav').append(button);
+}
+function renderHud(){
+ const p=view.profile,v=view.combat?.vitals;
+ $('name').textContent=p.name;$('level').textContent=p.level;$('hudAvatar').textContent=Array.from(p.name)[0]??'';
+ for(const [key,cur,max] of [['Hp',v?.hp,v?.maxHp],['Ki',v?.ki,v?.maxKi]]){
+  const meter=$('atlas'+key);meter.max=Math.max(1,Number(max)||1);meter.value=Math.max(0,Number(cur)||0);$('atlas'+key+'Value').textContent=cur==null?'—':cur+' / '+max;
+ }
+ for(const [suffix,key] of [['Gold','gold'],['Dragon','dragon_coin'],['Premium','zeni']]){
+  const raw=p.wallets?.[key]??'0';let value=String(raw);try{value=BigInt(raw).toLocaleString('pl-PL');}catch{}
+  $('dbiHeader'+suffix).textContent=value;$('dbiHeader'+suffix+'Full').textContent=value;
+ }
+ const required=Number(p.progression?.required),xp=Number(p.experience),ratio=p.progression?.capped?1:required>0?Math.min(1,xp/required):0;
+ $('balls').replaceChildren(...Array.from({length:7},(_,i)=>{const ball=document.createElement('span');ball.className='ball'+(ratio>=(i+1)/7?' filled':'');ball.textContent='★';return ball;}));
+ $('expText').textContent=p.progression?.capped?'Maksymalny poziom':'EXP: '+p.experience+(p.progression?.required?' / '+p.progression.required:'');
+ showPage(currentPage,currentLabel);
+}
 function render(){
  $('auth').hidden=api.authenticated();$('roster').hidden=!api.authenticated()||!!id();$('game').hidden=!api.authenticated()||!id()||!view;
- for(const b of document.querySelectorAll('button'))b.disabled=busy;
+ for(const b of document.querySelectorAll('button'))b.disabled=busy||b.dataset.pending==='1';
  $('storyBattleClose').disabled=false;
  $('character').disabled=busy;
+ $('diagnosticHeader').hidden=!!view;$('engineRoot').classList.toggle('playing',!!view&&!!id()&&api.authenticated());
  if(!view)return;
+ renderHud();
  renderWorld();
  renderLayout();
  renderActivityClock();
@@ -188,7 +224,7 @@ async function roster(){
  const add=el('button','add-card');add.type='button';add.append(el('span','plus','+'),el('strong','','Nowa postać'));add.onclick=()=>{$('createError').textContent='';$('createDialog').showModal();};cards.append(add);
  await refresh();if(id())void showTrainingPreview();
 }
-async function run(fn){if(busy)return;busy=true;render();$('status').textContent='';try{await fn();}catch(e){$('status').textContent='Błąd: '+e.message;$('rosterStatus').textContent='Błąd: '+e.message;if(!api.authenticated()){view=world=null;options('character',[]);}}finally{busy=false;render();}}
+async function run(fn){if(busy)return;busy=true;render();$('status').textContent='';$('gameStatus').textContent='';try{await fn();}catch(e){$('status').textContent='Błąd: '+e.message;$('rosterStatus').textContent='Błąd: '+e.message;$('gameStatus').textContent='Błąd: '+e.message;if(!api.authenticated()){view=world=null;options('character',[]);}}finally{busy=false;render();}}
 let registering=false;
 function authMode(value){
  registering=value;
