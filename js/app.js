@@ -4507,7 +4507,9 @@ function dbiFindQuestWhiteBelt(){
 }
 // Jednorazowa nagroda mistrza, zapisywana dla konkretnej postaci.
 function dbiGrantStatReward(rewardId,keys,amount,claim=null,grants=[]){
- if(!Number.isFinite(amount)||amount<=0||!Array.isArray(grants)||grants.some(id=>!itemById(id)))return false;
+ if(typeof rewardId!=='string'||!rewardId||!Array.isArray(keys)||!keys.length||
+  new Set(keys).size!==keys.length||keys.some(stat=>!['strength','speed','endurance','intelligence','ki'].includes(stat))||
+  !Number.isFinite(amount)||amount<=0||!Array.isArray(grants)||grants.some(id=>!itemById(id)))return false;
  if(!dbiActive?.id||dbiCharacterIndex<0)return false;
  const key='dboidle_characters_v1_'+dbiSession.name.toLowerCase();
  try{
@@ -4520,7 +4522,9 @@ function dbiGrantStatReward(rewardId,keys,amount,claim=null,grants=[]){
   for(const stat of keys){
    const current=dbiStatNumber(c.stats,[stat]);
    const fallback=dbiStatNumber(c,[stat]);
-   c.stats[stat]=(current??fallback??0)+amount;
+   const next=(current??fallback??0)+amount;
+   if(!Number.isFinite(next))return false;
+   c.stats[stat]=next;
   }
   flags[rewardId]=true;c.questRewards=flags;
   if(claim){
@@ -4663,20 +4667,7 @@ function dbiGrantWandererDefense(){
 }
 // Jednorazowe +50 KI z zadania na Górze Króla Lasu; bez dublowania nagrody.
 function dbiGrantMountainKi(){
- if(!dbiActive?.id||dbiCharacterIndex<0)return false;
- const key='dboidle_characters_v1_'+dbiSession.name.toLowerCase();
- try{
-  const list=JSON.parse(localStorage.getItem(key)||'[]');
-  const index=Array.isArray(list)?list.findIndex(c=>c.id===dbiActive.id):-1;
-  if(index<0)return false;
-  const c=list[index],flags={...(c.questRewards||{})};
-  if(flags['mountain-roshi-ki-v1'])return true;
-  c.stats={...(c.stats||{})};
-  c.stats.ki=Number(c.stats.ki??c.ki??0)+50;
-  flags['mountain-roshi-ki-v1']=true;c.questRewards=flags;
-  localStorage.setItem(key,JSON.stringify(list));dbiCharacters[index]=c;
-  return true;
- }catch{return false}
+ return dbiGrantStatReward('mountain-roshi-ki-v1',['ki'],50);
 }
 // Nagroda za 10 kukieł: przedmiot + 10 do pięciu atrybutów, jednorazowo.
 function dbiGrantTrainingDummyQuestReward(){
