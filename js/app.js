@@ -1038,17 +1038,24 @@ function dbiArenaBattlePlaceholder(opponent){
    const next=dbiArenaState();
    next.fights=Math.min(DBI_ARENA_DAILY_FIGHTS,next.fights+1);
    // Cooldown jest zapisywany już w chwili rozpoczęcia pojedynku.
-   dbiArenaSave(next);
    // Remis nie zmienia slawy. Wygrana ze znacznie slabszym kosztuje
    // punkty wedlug istniejacego przelicznika, zamiast dawac +10.
-   // Zmiana jest transferem 1:1 pomiedzy dwiema postaciami.
    const change=outcome==='draw'?0:outcome==='loss'?-10:cost>0?-cost:10;
    const gloryBonus=outcome==='win'?playerStats.gloryBonus:0;
-   if(change!==0||gloryBonus){
-    window.DBIPulpit?.setFame?.(self.id,myFame+change+gloryBonus);
-    window.DBIPulpit?.setFame?.(opponent.id,enemyFame-change);
+   const writes=[[dbiArenaKey(),next]];
+   if(change!==0||gloryBonus||outcome==='win'){
+    const own=window.DBIPulpit.read(self.id),enemy=window.DBIPulpit.read(opponent.id);
+    if(change!==0||gloryBonus){
+     own.fame=Math.trunc(myFame+change+gloryBonus);
+     enemy.fame=Math.trunc(enemyFame-change);
+     if(!Number.isFinite(own.fame)||!Number.isFinite(enemy.fame))return 0;
+     writes.push(['dboidle_dashboard_v1_'+opponent.id,enemy]);
+    }
+    if(outcome==='win')own.pvpWins=Math.trunc(Number(own.pvpWins)||0)+1;
+    writes.push(['dboidle_dashboard_v1_'+self.id,own]);
    }
-   if(outcome==='win')window.DBIPulpit?.add?.(self.id,'pvpWins',1);
+   try{window.DBILocalPost.write(writes)}
+   catch(error){console.error('Zapis wyniku PvP:',error);alert('Nie udało się zapisać wyniku pojedynku.');return 0;}
    if(document.querySelector('.dbi-arena'))renderBattlefield();
    return change+gloryBonus;
   }
