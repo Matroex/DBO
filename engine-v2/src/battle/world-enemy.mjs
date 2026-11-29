@@ -11,5 +11,5 @@ export async function loadWorldEnemy(c,revisionId,enemyId){
  return {...e,id:enemyId,stats};
 }
 export function worldEnemyState(e,at,nextAttack){
- return {id:e.id,hp:e.stats.hp,max:e.stats.hp,speed:e.stats.speed,intelligence:e.stats.intelligence,stunResistancePct:e.stats.stunResistancePct??0,stunnedUntil:0,bleedTicks:0,bleedDamage:0,nextBleedAt:null,nextAttack:at+nextAttack,rewarded:false};
+ return {id:e.id,name:e.name,level:e.level,hp:e.stats.hp,max:e.stats.hp,speed:e.stats.speed,intelligence:e.stats.intelligence,stunResistancePct:e.stats.stunResistancePct??0,stunnedUntil:0,bleedTicks:0,bleedDamage:0,nextBleedAt:null,nextAttack:at+nextAttack,rewarded:false};
 }
