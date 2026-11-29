@@ -40,6 +40,7 @@ for(const [group,entries] of menuGroups){
 }
 const guildButton=document.createElement('button');guildButton.type='button';guildButton.dataset.page='guild';guildButton.textContent='GILDIA';guildButton.onclick=()=>{showPage('guild','GILDIA');if(currentPage==='guild')void refreshGuild();};$('nav').append(guildButton);
 function clearGuildText(){
+ $('guildEconomyPanel').hidden=true;$('guildEconomyRows').replaceChildren();$('guildPlanetBuy').hidden=true;
  $('guildRecruit').hidden=true;$('guildInvites').replaceChildren();$('guildInviteStatus').textContent='';
  $('guildTextPanels').hidden=true;
  for(const key of ['Notes','Message']){$('guild'+key).value='';$('guild'+key).readOnly=true;$('guild'+key+'Save').hidden=true;}
@@ -68,11 +69,22 @@ async function refreshGuild(){
   if(guild){
    $('guildMemberStatus').textContent='Pobieranie członków…';
    $('guildPlanetStatus').textContent='Pobieranie danych planety…';
-   const [{members},{planet},texts]=await Promise.all([api.guildMembers(character),api.guildPlanet(character),api.guildNotes(character)]);if(!current())return;
+   const [{members},{planet},texts,{economy}]=await Promise.all([api.guildMembers(character),api.guildPlanet(character),api.guildNotes(character),api.guildEconomy(character)]);if(!current())return;
    $('guildTextPanels').hidden=texts.notes===null;
    for(const [key,value] of [['Notes',texts.notes],['Message',texts.message]]){$('guild'+key).value=value??'';$('guild'+key).readOnly=!texts.editable;$('guild'+key+'Save').hidden=!texts.editable;}
-   const buildingNames={pantry:'Spiżarnia',spirit:'Rozwój duchowy',arena:'Arena',training:'Trening',education:'Edukacja',smith:'Kuźnia',beds:'Regeneracja',wars:'Wojny',command:'Centrum dowodzenia'};
-   statRows('guildBuildings',Object.entries(planet?.buildings??{}).map(([key,level])=>[buildingNames[key]??key,'LV '+level+' / '+(key==='wars'?5:50)]));
+   const buildingNames={hq:'Kwatera główna',pantry:'Spiżarnia',spirit:'Rozwój duchowy',arena:'Arena',training:'Trening',education:'Edukacja',smith:'Kuźnia',beds:'Regeneracja',wars:'Wojny',command:'Centrum dowodzenia'};
+   statRows('guildBuildings',Object.entries(economy?.buildings??planet?.buildings??{}).map(([key,level])=>[buildingNames[key]??key,'LV '+level+' / '+(key==='wars'?5:50)]));
+   if(economy){
+    $('guildEconomyPanel').hidden=false;
+    const planetNames={ziemia:'Ziemia',vegeta:'Vegeta',namek:'Namek','mrozny-przyladek':'Mroźny Przylądek','demoniczny-krag':'Demoniczny Krąg'};
+    statRows('guildEconomyRows',[['Saldo gildii (Zeni)',economy.zeni],['EXP planety',economy.exp],['Twoje wpłaty Zeni',economy.personalZeni],['Twoje wpłaty EXP',economy.personalExp],['Planeta',planetNames[economy.planet]??'Nie zakupiono']]);
+    $('guildPlanetBuy').hidden=!!economy.planet||!economy.canUpgrade;
+    if(economy.planet&&economy.canUpgrade)Object.entries(economy.buildings).forEach(([key,level],i)=>{
+     if(level>=(key==='wars'?5:50))return;
+     const b=document.createElement('button');b.type='button';b.textContent='Ulepsz – 20 Zeni';
+     b.onclick=()=>{if(current()&&!busy&&window.confirm('Ulepszyć '+buildingNames[key]+' za 20 Zeni z depozytu?'))void submitGuildEconomy({action:'upgrade_building',building:key,expectedLevel:level});};$('guildBuildings').children[i].append(b);
+    });
+   }
    $('guildPlanetStatus').textContent=planet?'Poziomy budynków gildii':'Brak danych planety.';
    const races={saiyan:'Saiyan',ziemianin:'Ziemianin','demon-mrozu':'Demon mrozu',nameczanin:'Nameczanin',majin:'Majin'};
    const host=$('guildMembers');host.replaceChildren();
@@ -99,6 +111,22 @@ async function refreshGuild(){
  }catch(e){if(current()){$('guildStatus').textContent='Nie udało się pobrać danych gildii: '+e.message;$('guildMemberStatus').textContent='';$('guildPlanetStatus').textContent='';}}
 }
 $('guildRefresh').onclick=()=>void refreshGuild();
+let pendingGuildDeposit=null;
+async function submitGuildEconomy(input){
+ if(busy||currentPage!=='guild'||!id()||$('guildEconomyPanel').hidden)return;
+ const character=id();let saved=false;
+ await run(async()=>{await api.changeGuildEconomy(character,input);saved=true;if(input.action.startsWith('deposit_')){pendingGuildDeposit=null;$('guildDepositAmount').value='';}await refresh();});
+ if(saved&&character===id()&&currentPage==='guild')await refreshGuild();
+}
+$('guildDeposit').onsubmit=e=>{
+ e.preventDefault();if(busy||$('guildEconomyPanel').hidden)return;
+ const amount=$('guildDepositAmount').value.trim(),action='deposit_'+$('guildDepositCurrency').value;
+ if(!/^[1-9][0-9]{0,39}$/.test(amount))return;
+ const key=id()+':'+action+':'+amount;
+ if(pendingGuildDeposit?.key!==key)pendingGuildDeposit={key,operationId:crypto.randomUUID()};
+ if(window.confirm('Przekazać '+amount+' '+(action==='deposit_exp'?'EXP':'Zeni')+' do gildii?'))void submitGuildEconomy({action,amount,operationId:pendingGuildDeposit.operationId});
+};
+$('guildPlanetBuy').onsubmit=e=>{e.preventDefault();if(!busy&&!$('guildPlanetBuy').hidden&&window.confirm('Kupić planetę za 200 Zeni z depozytu?'))void submitGuildEconomy({action:'buy_planet',planet:$('guildPlanetChoice').value});};
 async function submitGuildMember(action,targetId,permissions){
  if(busy||currentPage!=='guild'||!id())return;
  const character=id();let saved=false;
