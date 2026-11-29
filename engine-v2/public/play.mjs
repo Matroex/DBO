@@ -124,7 +124,6 @@ function renderTraining(t,s){
  renderActivityClock();
 }
 const spiritLabels={stats:'Wszystkie statystyki',training:'Bazowa wartość treningu',exp:'Zdobywane doświadczenie',upgrade:'Szansa ulepszenia przedmiotu',battlePoints:'Punkty walki',adventure:'Pozytywne ukończenie przygody',drop:'Szansa na drop',progress:'Punkty postępu duchowego',gold:'Złoto z walk',boss:'Czas odrodzenia bossa',dungeon:'Limit wejść do dungeonu',attack:'Wartość ataku',combine:'Połączenie przedmiotów',rune:'Osadzenie runy',merchant:'Ceny u handlarzy'};
-let spiritHistoryCharacter=null,spiritHistory=[];
 function renderSpirit(s,t){
  const active=s.session?.status==='active',max=s.progress?.maxLevel??36,done=s.state.level>=max,required=s.progress?.required;
  $('spLevel').textContent='LV '+s.state.level+' / '+max;
@@ -140,13 +139,9 @@ function renderSpirit(s,t){
   const row=document.createElement('div'),name=document.createElement('span'),rank=document.createElement('strong');
   row.className='dbi-sp-stat';name.textContent=label;rank.textContent=(s.state.bonuses?.[key]??0)+'/5';row.append(name,rank);grid.append(row);
  }
- if(spiritHistoryCharacter!==id()){spiritHistoryCharacter=id();spiritHistory=[];}
- for(const advance of s.session?.advances??[]){
-  const text='LV '+advance.level+': '+(spiritLabels[advance.bonus]??advance.bonus)+' +1';
-  if(!spiritHistory.includes(text))spiritHistory.unshift(text);
- }
+ const live=(s.history??[]).map(advance=>'LV '+advance.level+': '+(spiritLabels[advance.bonus]??advance.bonus)+' +1');
  const archive=Array.isArray(s.legacyHistory)?s.legacyHistory.filter(entry=>typeof entry==='string'):[];
- const history=[...spiritHistory,...archive].slice(0,15);
+ const history=[...live,...archive].slice(0,15);
  $('spHistory').textContent=history.length?history.join(' • '):'Brak zapisanych awansów duchowych.';
 }
 function renderSkills(){
