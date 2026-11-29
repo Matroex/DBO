@@ -1,4 +1,4 @@
-import {skillTree,spendSkill} from './skill-tree.mjs';
+import {skillTree,spendSkill,validateSkillRules,legacySkillRules} from './skill-tree.mjs';
 import {passiveSkillBonuses} from '../battle/passive-skills.mjs';
 const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/skills$/i;
 export function skillsHandler(auth,pool){
@@ -18,9 +18,9 @@ export function skillsHandler(auth,pool){
    try{const result=await spendSkill(pool,account.id,id,x.skillId,x.expectedRank);return {status:200,body:{...result,bonuses:passiveSkillBonuses(result.ranks)}};}
    catch(e){if(['skill_rank_conflict','skill_unavailable','not_found'].includes(e.message))return {status:e.message==='not_found'?404:409,body:{error:e.message}};throw e;}
   }
-  const {rows}=await pool.query('SELECT c.id,c.level AS character_level,s.skill_id,s.level FROM characters c LEFT JOIN character_skills s ON s.character_id=c.id WHERE c.id=$1 AND c.account_id=$2 ORDER BY s.skill_id',[id,account.id]);
+  const {rows}=await pool.query('SELECT c.id,c.level AS character_level,s.skill_id,s.level,(SELECT d.data FROM content_revisions r JOIN content_definitions d ON d.revision_id=r.id WHERE r.status=\'published\' AND d.kind=\'combat_rules\' AND d.definition_id=\'skills\') AS skill_rules FROM characters c LEFT JOIN character_skills s ON s.character_id=c.id WHERE c.id=$1 AND c.account_id=$2 ORDER BY s.skill_id',[id,account.id]);
   if(!rows.length)return {status:404,body:{error:'not_found'}};
   const ranks=Object.fromEntries(rows.filter(r=>r.skill_id!==null).map(r=>[r.skill_id,r.level]));
-  return {status:200,body:{ranks,...skillTree(rows[0].character_level??1,ranks),bonuses:passiveSkillBonuses(ranks)}};
+  return {status:200,body:{ranks,...skillTree(rows[0].character_level??1,ranks,validateSkillRules(rows[0].skill_rules??legacySkillRules)),bonuses:passiveSkillBonuses(ranks)}};
  };
 }

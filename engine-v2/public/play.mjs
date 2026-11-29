@@ -39,6 +39,7 @@ function renderSkills(){
  const names={medytacja:'Mistrz medytacji',trening:'Trening ponad wszystko',kowalstwo:'Podstawowe Kowalstwo',kowalstwo2:'Zaawansowane kowalstwo',ogluszenie:'Ogłuszenie',bron:'Broń się',uderzenie:'Uderzenie KI',krwawe:'Krwawe uderzenie'};
  const labels={stats:'Wszystkie statystyki',attack:'Atak',trainingBase:'Podstawa treningu (%)',trainingResult:'Wynik treningu (%)',upgrade:'Szansa ulepszenia (%)',materialDiscount:'Redukcja składnika',quality:'Szansa podniesienia jakości (%)',addBonus:'Szansa dodania bonusu (%)',critDamage:'Obrażenia krytyczne (%)',techCritDamage:'Krytyczne obrażenia technik (%)',techniqueAttack:'Atak technik',techCritChance:'Szansa krytyczna technik (%)',hp:'HP',defense:'Obrona',doubleBossDrop:'Podwójny drop bossa (%)',mobGold:'Złoto z mobów (%)',mobExp:'EXP z mobów (%)',doublePvmExp:'Podwójne EXP PvM (%)'};
  $('skillPoints').textContent='Dostępne punkty: '+(view.skills?.points??0);
+ $('skillPointRate').textContent='1 punkt za każde '+(view.skills?.levelsPerPoint??5)+' poziomów. Wydanie punktu jest nieodwracalne.';
  const nodes=view.skills?.nodes??[],host=$('skillRanks');host.replaceChildren();
  for(const node of nodes){
   const button=document.createElement('button');button.textContent=node.name+' · '+node.rank+'/10';
