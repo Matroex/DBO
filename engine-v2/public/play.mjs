@@ -20,10 +20,12 @@ function lines(target,values){$(target).replaceChildren(...values.map(value=>{co
 const menuGroups=[['ŚWIAT',[['Mapa świata','world'],['Przedmioty na mapie','pickups']]],['POSTAĆ',[['Pulpit','dashboard'],['Statystyki','stats'],['Profil Postaci','profile'],['Walka','combat'],['Ekwipunek','inventory'],['Misje','quests']]],['AKTYWNOŚCI',[['Trening','training'],['Rozwój Duchowy','spirit']]],['WZMOCNIENIA',[['Techniki','techniques'],['Umiejętności','skills'],['Ulepszanie','smith'],['Kowalstwo','smith']]]];
 let currentPage='dashboard',currentLabel='Pulpit';
 function showPage(page,label){
+ if(currentPage==='smith'&&smithLocked()&&(page!==currentPage||label!==currentLabel)){ $('gameStatus').textContent='Najpierw zakończ lub odzyskaj wynik operacji kowalskiej.';return; }
  if(currentPage!==page)clearMovement();
  currentPage=page;currentLabel=label;
  for(const section of document.querySelectorAll('#pageBody > section[data-page]'))section.hidden=section.dataset.page!==page;
  $('breadcrumb').textContent=label;
+ if(page==='smith')mountSmith();
  if((page==='combat'||page==='techniques')&&view&&!busy&&!layout)queueMicrotask(()=>{if(!busy&&!layout&&id())$('layoutLoad').click();});
  for(const button of $('nav').querySelectorAll('button[data-page]')){
   if(button.dataset.page===page&&button.textContent===label)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
@@ -58,6 +60,7 @@ function render(){
  for(const b of document.querySelectorAll('button'))b.disabled=busy||b.dataset.pending==='1';
  $('storyBattleClose').disabled=false;
  $('character').disabled=busy;
+ $('switchCharacter').disabled=$('logout').disabled=busy||smithLocked();
  $('diagnosticHeader').hidden=!!view;$('engineRoot').classList.toggle('playing',!!view&&!!id()&&api.authenticated());
  if(!view)return;
  renderHud();
@@ -539,8 +542,8 @@ $('login').onsubmit=e=>{
 };
 $('createCancel').onclick=()=>$('createDialog').close();
 $('create').onsubmit=e=>{e.preventDefault();const {name,raceId}=Object.fromEntries(new FormData(e.currentTarget));run(async()=>{try{if(!raceId)throw Error('Wybierz dostępną rasę.');await api.create(name,raceId);$('createDialog').close();$('create').reset();await roster();}catch(error){$('createError').textContent=error.message==='character_unavailable'?'Nazwa zajęta lub osiągnięto limit postaci.':'Błąd: '+error.message;throw error;}});};
-$('switchCharacter').onclick=()=>run(async()=>{$('character').value='';view=world=null;layout=null;lootRecovery=lootReceipt=null;await roster();});
-$('logout').onclick=()=>run(async()=>{try{await api.logout();}finally{layout=null;lootRecovery=lootReceipt=null;view=world=null;options('character',[]);}});
+$('switchCharacter').onclick=()=>{if(smithLocked())return;resetSmith();return run(async()=>{$('character').value='';view=world=null;layout=null;lootRecovery=lootReceipt=null;await roster();});};
+$('logout').onclick=()=>{if(smithLocked())return;resetSmith();return run(async()=>{try{await api.logout();}finally{layout=null;lootRecovery=lootReceipt=null;view=world=null;options('character',[]);}});};
 $('character').onchange=()=>{inventoryPage=1;layout=null;lootRecovery=lootReceipt=null;view=world=null;run(refresh);};$('refresh').onclick=()=>run(roster);
 const command=fn=>()=>run(async()=>{await fn();await refresh();});
 $('bagPrev').onclick=()=>{if(!busy&&view){inventoryPage--;renderInventory();}};
@@ -641,39 +644,44 @@ setInterval(()=>{
  });
 },1000);
 
-// Same-origin embedded smith panel shares only narrowly scoped commands, not credentials.
-let smithCharacter=null,smithRequests=0;
+// Keep the same-origin workstation mounted for the current character, including uncertain operation IDs.
+let smithCharacter=null,smithRequests=0,smithLocalBusy=false,smithPending=false,smithMode='upgrades';
+function smithLocked(){return smithRequests>0||smithLocalBusy||smithPending;}
+function mountSmith(){
+ if(!id()||!api.authenticated()||!view)return;
+ const mode=currentLabel==='Kowalstwo'?'crafting':'upgrades';
+ if(smithCharacter!==id()){
+  smithCharacter=id();smithMode=mode;$('smithFrame').src='/smith?embedded=1';
+ }else if(smithMode!==mode&&!smithLocked()){
+  smithMode=mode;$('smithFrame').contentWindow.postMessage({type:'dbo-smith-mode',mode},location.origin);
+ }
+}
+function resetSmith(){
+ smithCharacter=null;smithLocalBusy=false;smithPending=false;$('smithFrame').src='about:blank';
+}
 window.dboSmithRequest=async(character,path,method,data)=>{
  if(!smithCharacter||character!==smithCharacter||character!==id()||!api.authenticated())throw Object.assign(Error('unauthorized'),{status:401});
  const prefix='/api/v1/characters/'+character+'/';
  if(typeof path!=='string'||!path.startsWith(prefix)||!['GET','POST'].includes(method))throw Error('invalid_smith_request');
  const resource=path.slice(prefix.length);
  if(!['upgrades','quality','crafting','plans'].includes(resource))throw Error('invalid_smith_request');
+ if(method==='POST'&&(currentPage!=='smith'||busy))throw Object.assign(Error('activity_busy'),{status:409});
  smithRequests++;
  try{return await api.smith(character,resource,method,data);}finally{smithRequests--;}
 };
-$('smithOpen').onclick=()=>{
- if(busy||!id()||!api.authenticated())return;
- smithCharacter=id();$('smithFrame').src='/smith?embedded=1';$('smithDialog').showModal();
-};
 window.addEventListener('message',event=>{
  if(event.origin!==location.origin||event.source!==$('smithFrame').contentWindow||!smithCharacter)return;
- if(event.data?.type==='dbo-smith-ready')event.source.postMessage({type:'dbo-smith-connect',characterId:smithCharacter},location.origin);
- if(event.data?.type==='dbo-smith-expired')$('smithDialog').close();
+ if(event.data?.type==='dbo-smith-ready')event.source.postMessage({type:'dbo-smith-connect',characterId:smithCharacter,mode:smithMode},location.origin);
+ if(event.data?.type==='dbo-smith-state'){smithLocalBusy=event.data.busy===true;smithPending=event.data.pending===true;$('switchCharacter').disabled=busy||smithLocked();$('logout').disabled=busy||smithLocked();}
+ if(event.data?.type==='dbo-smith-changed'&&api.authenticated()&&!busy)void run(refresh);
+ if(event.data?.type==='dbo-smith-expired'){resetSmith();void run(async()=>{await api.logout();view=world=null;options('character',[]);});}
 });
-$('smithClose').onclick=()=>{if(!smithRequests)$('smithDialog').close();};
-$('smithDialog').addEventListener('cancel',event=>{if(smithRequests)event.preventDefault();});
-$('smithDialog').addEventListener('close',()=>{
- smithCharacter=null;$('smithFrame').src='about:blank';
- if(api.authenticated())void run(refresh);else{view=world=null;render();}
-});
-
 // Keyboard and touch travel use only server-confirmed positions; at most one request in flight.
 const movementKeys=new Set(),movementPointers=new Map();
 const directions={arrowup:'up',w:'up',arrowdown:'down',s:'down',arrowleft:'left',a:'left',arrowright:'right',d:'right'};
 let moving=false,lastMoveCompleted=0;
 function clearMovement(){movementKeys.clear();movementPointers.clear();}
-function movementAllowed(){return currentPage==='world'&&api.authenticated()&&view&&world?.available&&world.map?.geometryApproved&&world.position&&!busy&&!smithCharacter&&!document.hidden&&!view.training&&view.spirit?.session?.status!=='active'&&world.battle?.status!=='running'&&!document.querySelector('dialog[open]');}
+function movementAllowed(){return currentPage==='world'&&api.authenticated()&&view&&world?.available&&world.map?.geometryApproved&&world.position&&!busy&&!document.hidden&&!view.training&&view.spirit?.session?.status!=='active'&&world.battle?.status!=='running'&&!document.querySelector('dialog[open]');}
 document.addEventListener('keydown',e=>{const key=directions[e.key.toLowerCase()];if(!key||e.ctrlKey||e.altKey||e.metaKey||e.target.closest?.('input,select,textarea,[contenteditable]')||!movementAllowed())return;e.preventDefault();movementKeys.add(key);});
 document.addEventListener('keyup',e=>{const key=directions[e.key.toLowerCase()];if(key)movementKeys.delete(key);});
 window.addEventListener('blur',clearMovement);
