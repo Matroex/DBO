@@ -91,3 +91,15 @@ test('recipe costs preserve distinct crafting, enhancement and evolution rules',
  assert.equal(content.validRecipeCost({...valid,materials:[...materials,...materials]},hasItem),false);
  assert.equal(content.validRecipeCost({...valid,materials:[{id:'missing',count:1}]},hasItem),false);
 });
+test('raw storage transaction preserves existing encoding and rolls back failed writes',()=>{
+ const {post,localStorage}=setup();
+ post.writeRaw([['gold','42'],['inventory','["ore"]']]);
+ assert.equal(localStorage.getItem('gold'),'42');
+ assert.equal(localStorage.getItem('inventory'),'["ore"]');
+ const original=localStorage.setItem;
+ localStorage.setItem=(key,value)=>{if(key==='positions')throw Error('quota');original(key,value)};
+ assert.throws(()=>post.writeRaw([['gold','12'],['inventory','[]'],['positions','[]']]),/quota/);
+ assert.equal(localStorage.getItem('gold'),'42');
+ assert.equal(localStorage.getItem('inventory'),'["ore"]');
+ assert.equal(localStorage.getItem('positions'),null);
+});
