@@ -44,6 +44,7 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch}={}){
   inbox:id=>request(character(id,'/mail')),
   markMailRead:(id,messageId)=>post(character(id,'/mail/'+encodeURIComponent(messageId)+'/read'),{}),
   claimMail:(id,messageId)=>post(character(id,'/mail/'+encodeURIComponent(messageId)+'/claim'),{}),
+  sendGuildGroupMail:(id,subject,body)=>post(character(id,'/guild/group'),{subject,body}),
   guildActivity:id=>request(character(id,'/guild/activity')),
   guildEconomy:id=>request(character(id,'/guild/economy')),
   changeGuildEconomy:(id,input)=>post(character(id,'/guild/economy'),input),
