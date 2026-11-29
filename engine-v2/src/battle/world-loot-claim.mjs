@@ -19,6 +19,7 @@ export async function claimWorldLoot(pool,{characterId,battleId,sell=[],accountI
   const items=[];
   const {rows:occupied}=await c.query('SELECT bag_slot FROM inventory_items WHERE character_id=$1 AND bag_slot>=0 AND bag_slot<$2',[characterId,defaultBagCapacity]);
   let freeSlots=defaultBagCapacity-occupied.length;
+  const grants=[];
   for(const [index,item] of loot.entries()){
    if(!Number.isSafeInteger(item.quantity)||item.quantity<1)throw Error('Invalid pending loot quantity');
    if(selected.has(index)){
@@ -34,6 +35,10 @@ export async function claimWorldLoot(pool,{characterId,battleId,sell=[],accountI
    const needed=definition.data.stackable?Math.ceil(item.quantity/1000000):item.quantity;
    if(needed>freeSlots)throw Error('Inventory full');
    freeSlots-=needed;
+   grants.push(item);
+  }
+  // Validate the entire claim before performing any inventory inserts.
+  for(const item of grants){
    let remaining=item.quantity;
    while(remaining>0){
     const quantity=Math.min(remaining,1000000);
