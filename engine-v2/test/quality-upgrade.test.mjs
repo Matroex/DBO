@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {quoteQuality} from '../dist/domain/quality-upgrade.js';
+import {quoteQuality,qualityRecipeTier} from '../dist/domain/quality-upgrade.js';
 
 test('quality tiers preserve legacy costs and the five excluded categories',()=>{
  const qualityIds=['common','uncommon','rare','epic','legendary'];
@@ -25,4 +25,11 @@ test('restricted quality lists use actual tier costs and never skip a tier',()=>
  assert.equal(quoteQuality(gear,1,0).gold,1000000);
  assert.equal(quoteQuality(gear,2,0),null);
  assert.equal(quoteQuality({slot:'bron',qualityIds:['common','epic']},0,0),null);
+});
+
+test('smith experience tier follows actual quality, not position in a restricted list',()=>{
+ const restricted=['rare','epic','legendary'];
+ assert.equal(qualityRecipeTier(restricted[0]),2);
+ assert.equal(qualityRecipeTier(restricted[1]),3);
+ assert.equal(qualityRecipeTier('unknown'),-1);
 });

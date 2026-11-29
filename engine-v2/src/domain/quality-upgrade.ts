@@ -12,10 +12,11 @@ export function validateQualityRecipes(value:unknown):readonly QualityRecipe[]{
  return value as QualityRecipe[];
 }
 const slots=new Set(['opaska','bron','naszyjnik','kolczyki','zbroja','pierscien','pas','rekawice','energia','buty']);
+export function qualityRecipeTier(qualityId:string):number{return ['common','uncommon','rare','epic','legendary'].indexOf(qualityId);}
 export function quoteQuality(definition:{slot:string;qualityIds:readonly string[]},quality:number,bonus:number,recipes=defaultQualityRecipes) {
  if (!slots.has(definition.slot) || !standardUpgradeAllowed(definition.slot)) return null;
  const tiers=['common','uncommon','rare','epic','legendary'];
- const current=tiers.indexOf(definition.qualityIds[quality]??'');
+ const current=qualityRecipeTier(definition.qualityIds[quality]??'');
  const qualityId=definition.qualityIds[quality+1];
  // A restricted quality list must not turn an uncommon or rare item into a cheap common-tier upgrade.
  if(current<0||tiers[current+1]!==qualityId)return null;

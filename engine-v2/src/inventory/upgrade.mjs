@@ -3,7 +3,7 @@ import {quoteUpgrade,resolveUpgrade} from '../../dist/domain/upgrade.js';
 import {validateItemScalingRules} from '../../dist/domain/item-scaling.js';
 import {resolveSmithBonuses} from '../../dist/domain/smith-bonuses.js';
 import {smithProfessionProgress} from '../../dist/domain/smith-profession.js';
-import {quoteQuality,validateQualityRecipes,defaultQualityRecipes} from '../../dist/domain/quality-upgrade.js';
+import {quoteQuality,qualityRecipeTier,validateQualityRecipes,defaultQualityRecipes} from '../../dist/domain/quality-upgrade.js';
 import {recordSmithExperience,loadSmithRules} from './smith-experience.mjs';
 import {changeWallet} from '../economy/wallet.mjs';
 
@@ -159,7 +159,7 @@ export async function upgradeBagItem(pool,{accountId,characterId,itemId,operatio
   }
   const result={success,quote,itemId:row.id,definitionId:item.definitionId,qualityId,level:item.level,bagSlot:item.bagSlot};
   if(kind==='quality'){
-   const award=await recordSmithExperience(db,{characterId,operationId,kind,tier:quality,success,revisionId:revision.id,rules:context.smithRules});
+   const award=await recordSmithExperience(db,{characterId,operationId,kind,tier:qualityRecipeTier(row.quality_id),success,revisionId:revision.id,rules:context.smithRules});
    if(award.replayed)throw Error('Upgrade operation conflict');
    result.experienceGained=award.gained;
   }
