@@ -29,10 +29,17 @@ function render(){
  const {profile:p,inventory,training:t,spirit:s}=view;
  lines('profile',[p.name+' · poziom '+p.level,'EXP: '+p.experience,...Object.entries(p.stats).map(([k,v])=>(labels[k]??k)+': '+v),...Object.entries(p.baseVitals??{}).map(([k,v])=>'Bazowe '+k+': '+v),...(view.combat?['HP: '+view.combat.vitals.hp+'/'+view.combat.vitals.maxHp,'KI: '+view.combat.vitals.ki+'/'+view.combat.vitals.maxKi,'Atak: '+view.combat.attack.min+'–'+view.combat.attack.max,'Obrona: '+view.combat.armor,...Object.entries(view.combat.attributes).map(([k,v])=>(labels[k]??k)+' (łącznie): '+v)]:[]),...Object.entries(p.wallets).map(([k,v])=>(labels[k]??k)+': '+v)]);
  renderInventory();
+ renderSkills();
  lines('training',t?[labels[t.parameters.attribute]??t.parameters.attribute,'Koniec: '+new Date(t.ends_at).toLocaleString('pl-PL'),'Nagroda: '+t.parameters.reward]:['Brak aktywnego treningu']);
  $('train').disabled=busy||!!t||s.session?.status==='active'||world?.battle?.status==='running';$('claim').disabled=busy||!t?.ready;$('cancelTraining').disabled=busy||!t||t.ready;
  lines('spirit',['Poziom '+s.state.level+' · punkty: '+s.state.points,s.unlocked?'Odblokowany':'Wymagane zadanie Genialnego Żółwia',...Object.entries(s.state.bonuses).map(([k,v])=>k+': '+v+'/5'),...(s.session?.status==='active'?['Koniec: '+new Date(s.session.ends_at).toLocaleString('pl-PL')]:[])]);
  $('learn').disabled=busy||!s.unlocked||s.state.level>=36||s.session?.status==='active'||!!t||world?.battle?.status==='running';$('cancelSpirit').disabled=busy||s.session?.status!=='active';
+}
+function renderSkills(){
+ const names={medytacja:'Mistrz medytacji',trening:'Trening ponad wszystko',kowalstwo:'Podstawowe Kowalstwo',kowalstwo2:'Zaawansowane kowalstwo',ogluszenie:'Ogłuszenie',bron:'Broń się',uderzenie:'Uderzenie KI',krwawe:'Krwawe uderzenie'};
+ const labels={stats:'Wszystkie statystyki',attack:'Atak',trainingBase:'Podstawa treningu (%)',trainingResult:'Wynik treningu (%)',upgrade:'Szansa ulepszenia (%)',materialDiscount:'Redukcja składnika',quality:'Szansa podniesienia jakości (%)',addBonus:'Szansa dodania bonusu (%)',critDamage:'Obrażenia krytyczne (%)',techCritDamage:'Krytyczne obrażenia technik (%)',techniqueAttack:'Atak technik',techCritChance:'Szansa krytyczna technik (%)',hp:'HP',defense:'Obrona',doubleBossDrop:'Podwójny drop bossa (%)',mobGold:'Złoto z mobów (%)',mobExp:'EXP z mobów (%)',doublePvmExp:'Podwójne EXP PvM (%)'};
+ lines('skillRanks',Object.entries(view.skills?.ranks??{}).map(([k,v])=>(names[k]??k)+' · '+v+'/10'));
+ lines('skillBonuses',Object.entries(view.skills?.bonuses??{}).filter(([,v])=>v!==0).map(([k,v])=>(labels[k]??k)+': +'+v));
 }
 function renderInventory(){
  const {inventory,profile}=view,items=inventory.items??[];

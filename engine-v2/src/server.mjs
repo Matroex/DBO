@@ -11,6 +11,7 @@ import {CharacterService} from './character/service.mjs';
 import {characterHandler} from './character/http.mjs';
 import {upgradeHandler} from './inventory/upgrade-http.mjs';
 import {planHandler} from './inventory/plan-http.mjs';
+import {skillsHandler} from './character/skills-http.mjs';
 import {combatStatsHandler} from './character/combat-stats-http.mjs';
 import {inventoryHandler} from './inventory/inventory-http.mjs';
 import {worldStatusHandler} from './battle/world-status-http.mjs';
@@ -82,6 +83,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
  const upgrades=service?upgradeHandler(service,pool):null;
  const inventory=service?inventoryHandler(service,pool):null;
  const combatStats=service?combatStatsHandler(service,pool):null;
+ const skills=service?skillsHandler(service,pool):null;
  const plans=service?planHandler(service,pool):null;
  // Laboratory assets remain isolated; runtime gameplay requires trusted server adapters.
  const testWorld=worldLab&&service&&worldTestAdapters;
@@ -136,7 +138,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
    }
    if(path==='/api/v1/ready'&&req.method==='GET'){
     result=await databaseReady(pool)?{status:200,body:{status:'ready'}}:{status:503,body:{status:'not_ready'}};
-   }else result=(auth?await auth(req,path):null)??(characters?await characters(req,path):null)??(combatStats?await combatStats(req,path):null)??(inventory?await inventory(req,path):null)??(plans?await plans(req,path):null)??(upgrades?await upgrades(req,path):null)??(worldStatus?await worldStatus(req,path):null)??(worldCommands?await worldCommands(req,path):null)??(worldPosition?await worldPosition(req,path):null)??(worldMap?await worldMap(req,path):null)??(editor?await editor(req,path):null)??(quests?await quests(req,path):null)??(spirit?await spirit(req,path):null)??(combatLayouts?await combatLayouts(req,path):null)??(training?await training(req,path):null)??(studio?await studio(req,path):null)??route(req.method??'',path);
+   }else result=(auth?await auth(req,path):null)??(characters?await characters(req,path):null)??(skills?await skills(req,path):null)??(combatStats?await combatStats(req,path):null)??(inventory?await inventory(req,path):null)??(plans?await plans(req,path):null)??(upgrades?await upgrades(req,path):null)??(worldStatus?await worldStatus(req,path):null)??(worldCommands?await worldCommands(req,path):null)??(worldPosition?await worldPosition(req,path):null)??(worldMap?await worldMap(req,path):null)??(editor?await editor(req,path):null)??(quests?await quests(req,path):null)??(spirit?await spirit(req,path):null)??(combatLayouts?await combatLayouts(req,path):null)??(training?await training(req,path):null)??(studio?await studio(req,path):null)??route(req.method??'',path);
   }catch(error){
    // Optional trusted diagnostic hook; never expose internal errors to clients.
    try{onInternalError?.(error,{method:req.method});}catch{}

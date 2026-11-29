@@ -25,6 +25,7 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch}={}){
   profile:id=>request(character(id)),
   smith:(id,resource,method='GET',body)=>{if(!['upgrades','quality','crafting','plans'].includes(resource)||!['GET','POST'].includes(method))throw Error('invalid_smith_request');return request(character(id,'/'+resource),{method,...(method==='POST'?{body}:{})});},
   combatStats:id=>request(character(id,'/combat-stats')),
+  skills:id=>request(character(id,'/skills')),
   inventory:id=>request(character(id,'/inventory')),
   move:(id,itemId,destination)=>post(character(id,'/inventory'),{action:'move',itemId,destination}),
   equip:(id,itemId,set,slot)=>post(character(id,'/inventory'),{action:'equip',itemId,set,slot}),
@@ -69,6 +70,6 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch}={}){
     return {available:false,battle,position:null,quests:[]};
    }
   },
-  async snapshot(id){const [profile,inventory,training,spirit]=await Promise.all([this.profile(id),this.inventory(id),this.training(id),this.spirit(id)]);const combat=await this.combatStats(id);return {profile,inventory,training:training.job,spirit,combat};}
+  async snapshot(id){const [profile,inventory,training,spirit]=await Promise.all([this.profile(id),this.inventory(id),this.training(id),this.spirit(id)]);const [combat,skills]=await Promise.all([this.combatStats(id),this.skills(id)]);return {profile,inventory,training:training.job,spirit,combat,skills};}
  };
 }
