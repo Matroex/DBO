@@ -15,3 +15,19 @@ export async function setGmStat(pool,{actorId,characterId,stat,value}){
   await c.query('COMMIT');return {stat,value};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
+
+export async function getGmStats(pool,actorId,characterId){
+ if(typeof characterId!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(characterId))throw Error('invalid_request');
+ const c=await pool.connect();
+ try{
+  await c.query('BEGIN');
+  const roles=await c.query("SELECT role FROM account_roles WHERE account_id=$1 AND role IN ('gm','admin') FOR SHARE",[actorId]);
+  if(!roles.rowCount)throw Error('Forbidden');
+  const {rows:[character]}=await c.query('SELECT id,name,level,race_id FROM characters WHERE id=$1 FOR SHARE',[characterId]);
+  if(!character)throw Error('Character missing');
+  const {rows}=await c.query('SELECT stat_id,value::text FROM character_stats WHERE character_id=$1 AND stat_id=ANY($2::text[])',[characterId,[...allowed]]);
+  const stats=Object.fromEntries([...allowed].map(key=>[key,null]));
+  for(const row of rows)stats[row.stat_id]=row.value;
+  await c.query('COMMIT');return {character,stats};
+ }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+}
