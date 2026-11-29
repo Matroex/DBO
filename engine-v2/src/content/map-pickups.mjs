@@ -13,6 +13,11 @@ export function pickupEligible(p,progress){
  if(p.when==='accepted')return !progress.completed&&progress.step_index===p.stage;
  return false;
 }
+export function pickupItemQuality(item){
+ const qualityId=item?.defaultQualityId??item?.qualityIds?.[0];
+ if(!qualityId||!Array.isArray(item?.qualityIds)||!item.qualityIds.includes(qualityId))throw Error('invalid_pickup_definition');
+ return qualityId;
+}
 // Caller owns character transaction and verifies account and activity state.
 export async function collectMapPickup(c,{characterId,revisionId,pickupId}){
  const {rows:[def]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='pickup' AND definition_id=$2",[revisionId,pickupId]);
@@ -23,7 +28,7 @@ export async function collectMapPickup(c,{characterId,revisionId,pickupId}){
  const progress=p.when==='always'?null:(await c.query('SELECT step_index,completed FROM character_quest_progress WHERE character_id=$1 AND quest_id=$2',[characterId,p.questId])).rows[0];
  if(!pickupEligible(p,progress))throw Error('pickup_unavailable');
  const {rows:[item]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=$2",[revisionId,p.itemId]);
- const qualityId=item?.data?.qualityIds?.[0];if(!qualityId)throw Error('invalid_pickup_definition');
+ const qualityId=pickupItemQuality(item?.data);
  const reserved=await c.query('INSERT INTO character_map_pickup_claims(character_id,pickup_id,revision_id) VALUES($1,$2,$3) ON CONFLICT(character_id,pickup_id) DO NOTHING RETURNING pickup_id',[characterId,pickupId,revisionId]);
  if(!reserved.rowCount)throw Error('pickup_already_claimed');
  await grantItem(c,{characterId,revisionId,definitionId:p.itemId,qualityId,quantity:p.amount,capacity:defaultBagCapacity});
