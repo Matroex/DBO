@@ -21,7 +21,7 @@ const menuGroups=[['ŚWIAT',[['Mapa świata','world'],['Przedmioty na mapie','pi
 let currentPage='dashboard',currentLabel='Pulpit',guildRequest=0;
 function showPage(page,label){
  if(currentPage==='smith'&&smithLocked()&&(page!==currentPage||label!==currentLabel)){ $('gameStatus').textContent='Najpierw zakończ lub odzyskaj wynik operacji kowalskiej.';return; }
- if(currentPage!==page){clearMovement();if(currentPage==='ranking'){rankingRequest++;closeRankingProfile();}}
+ if(currentPage!==page){clearMovement();if(currentPage==='market')marketRequest++;if(currentPage==='ranking'){rankingRequest++;closeRankingProfile();}}
  currentPage=page;currentLabel=label;
  if(page!=='mail')clearMailView();
  if(page!=='guild'){guildRequest++;clearGuildText();$('guildCreate').hidden=true;$('guildRows').replaceChildren();$('guildMembers').replaceChildren();$('guildBuildings').replaceChildren();$('guildPlanetStatus').textContent='';$('guildMemberStatus').textContent='';$('guildStatus').textContent='Odśwież dane gildii.';}
@@ -53,6 +53,7 @@ for(const [key,label] of Object.entries(guildTabLabels)){
  $('guildTabs').append(button);
 }
 function resetGuildView(){
+ clearMarket();
  closeRankingProfile();rankingRequest++;
  clearMailView();
  guildTab='home';guildHasMembership=false;renderGuildTabs();
@@ -397,7 +398,80 @@ $('rankingNext').onclick=()=>void refreshRanking(rankingPage+1);
 const communityMenu=document.createElement('details'),communityTitle=document.createElement('summary'),rankingButton=document.createElement('button');
 communityTitle.textContent='SPOŁECZNOŚĆ';rankingButton.type='button';rankingButton.dataset.page='ranking';rankingButton.textContent='Ranking';
 rankingButton.onclick=()=>{showPage('ranking','Ranking');if(currentPage==='ranking')void refreshRanking(1);};
-communityMenu.append(communityTitle,rankingButton);$('nav').append(communityMenu);
+let marketRequest=0,marketPage=1,marketSnapshot=null;
+const marketPending=new Map();
+const marketQuality={common:'Pospolity',uncommon:'Zwyczajny',rare:'Rzadki',epic:'Epicki',legendary:'Legendarny'};
+const marketNumber=v=>{try{return BigInt(v).toLocaleString('pl-PL');}catch{return String(v??'—');}};
+function marketItemName(item){return item.name+' · '+(marketQuality[item.quality_id]??item.quality_id)+(item.upgrade_level?' +'+item.upgrade_level:'')+' × '+marketNumber(item.quantity);}
+function clearMarket(){
+ marketRequest++;marketPage=1;marketSnapshot=null;marketPending.clear();
+ for(const key of ['marketOffers','marketOwn','marketHistory','marketItem'])$(key).replaceChildren();
+ $('marketStatus').textContent='';$('marketGold').textContent='—';$('marketPage').textContent='';
+ $('marketPrev').hidden=$('marketNext').hidden=true;$('marketListForm').reset();marketFeePreview();
+}
+function marketFeePreview(){
+ const price=Number($('marketPrice').value);
+ $('marketFee').textContent=Number.isSafeInteger(price)&&price>0&&price<=999999999999?'Prowizja: '+marketNumber(Math.ceil(price/10))+' · Otrzymasz: '+marketNumber(price-Math.ceil(price/10))+' złota':'Prowizja: 10%';
+}
+function marketRows(target,rows,kind,character){
+ const host=$(target);host.replaceChildren();
+ if(!rows.length){host.textContent='Brak ofert.';return;}
+ for(const offer of rows){
+  const line=document.createElement('div');line.className='dbi-stat-row';
+  const info=document.createElement('span');info.textContent=marketItemName(offer)+' · '+marketNumber(offer.price)+' złota · '+(kind==='history'?(offer.seller_id===character?'Sprzedano: '+offer.buyer_name:'Kupiono od: '+offer.seller_name):offer.seller_name);
+  line.append(info);
+  if(kind!=='history'){
+   const own=offer.seller_id===character,button=document.createElement('button');button.type='button';button.textContent=own?'Anuluj':'Kup';
+   button.onclick=()=>{if(busy||currentPage!=='market'||id()!==character)return;if(window.confirm((own?'Anulować ofertę: ':'Kupić: ')+marketItemName(offer)+'?'))void submitMarket({action:own?'cancel':'buy',offerId:offer.id});};
+   line.append(button);
+  }
+  host.append(line);
+ }
+}
+async function refreshMarket(page=marketPage){
+ if(currentPage!=='market'||!api.authenticated()||!id())return;
+ const character=id(),request=++marketRequest;
+ $('marketStatus').textContent='Pobieranie ofert…';$('marketPrev').hidden=$('marketNext').hidden=true;
+ const current=()=>request===marketRequest&&currentPage==='market'&&id()===character&&api.authenticated();
+ try{
+  const data=await api.market(character,page);if(!current())return;
+  const pages=Math.max(1,Math.ceil(Number(data.total)/data.pageSize));
+  if(page>pages){await refreshMarket(pages);return;}
+  marketSnapshot=data;marketPage=page;
+  $('marketGold').textContent=marketNumber(data.gold);
+  const selected=$('marketItem').value;
+  $('marketItem').replaceChildren(...data.items.map(item=>{const option=document.createElement('option');option.value=item.id;option.textContent=marketItemName(item)+' · Pole '+(item.bag_slot+1);return option;}));
+  if(data.items.some(item=>item.id===selected))$('marketItem').value=selected;
+  marketQuantityLimit();
+  marketRows('marketOffers',data.offers,'offers',character);marketRows('marketOwn',data.ownOffers,'own',character);marketRows('marketHistory',data.history,'history',character);
+  $('marketStatus').textContent='Dostępne oferty: '+data.total;
+  $('marketPage').textContent='Strona '+page+' / '+pages;$('marketPrev').hidden=page<=1;$('marketNext').hidden=page>=pages;
+ }catch(e){if(current()){marketSnapshot=null;for(const key of ['marketOffers','marketOwn','marketHistory','marketItem'])$(key).replaceChildren();$('marketStatus').textContent='Błąd: '+e.message;}}
+}
+function marketQuantityLimit(){
+ const item=marketSnapshot?.items.find(x=>x.id===$('marketItem').value),max=Math.min(4000,Number(item?.quantity??1));
+ $('marketQuantity').max=String(max);if(Number($('marketQuantity').value)>max)$('marketQuantity').value=String(max);
+}
+async function submitMarket(payload){
+ if(busy||currentPage!=='market'||!id())return;
+ const character=id(),key=character+':'+JSON.stringify(payload);
+ if(!marketPending.has(key))marketPending.set(key,crypto.randomUUID());
+ const operationId=marketPending.get(key);let result;
+ await run(async()=>{result=await api.changeMarket(character,{...payload,operationId});marketPending.delete(key);await refresh();});
+ if(currentPage!=='market'||id()!==character)return;
+ if(result){if(payload.action==='list'){$('marketPrice').value='';$('marketQuantity').value='1';marketFeePreview();}await refreshMarket(marketPage);}
+ else $('marketStatus').textContent=$('gameStatus').textContent||'Nie potwierdzono operacji. Ponowienie zachowa identyfikator.';
+}
+$('marketItem').onchange=marketQuantityLimit;$('marketPrice').oninput=marketFeePreview;
+$('marketListForm').onsubmit=e=>{
+ e.preventDefault();const itemId=$('marketItem').value,quantity=Number($('marketQuantity').value),price=Number($('marketPrice').value),item=marketSnapshot?.items.find(x=>x.id===itemId);
+ if(!item||!Number.isSafeInteger(quantity)||quantity<1||quantity>4000||quantity>Number(item.quantity)||!Number.isSafeInteger(price)||price<1||price>999999999999)return;
+ if(window.confirm('Wystawić '+quantity+' × '+item.name+' za '+marketNumber(price)+' złota?'))void submitMarket({action:'list',itemId,quantity,price});
+};
+$('marketRefresh').onclick=()=>void refreshMarket();$('marketPrev').onclick=()=>{if(marketPage>1)void refreshMarket(marketPage-1);};$('marketNext').onclick=()=>void refreshMarket(marketPage+1);
+const marketButton=document.createElement('button');marketButton.type='button';marketButton.dataset.page='market';marketButton.textContent='Handel';
+marketButton.onclick=()=>{showPage('market','Handel');if(currentPage==='market')void refreshMarket(1);};
+communityMenu.append(communityTitle,rankingButton,marketButton);$('nav').append(communityMenu);
 for(const name of ['BAZA WIEDZY']){
  const button=document.createElement('button');button.type='button';button.textContent=name;button.dataset.pending='1';button.disabled=true;button.title='Moduł oczekuje na integrację z serwerem';$('nav').append(button);
 }
