@@ -1,0 +1,56 @@
+import {createHash} from 'node:crypto';
+import {defaultBagCapacity} from '../inventory/repository.mjs';
+import {changeWallet} from '../economy/wallet.mjs';
+const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const validId=v=>typeof v==='string'&&uuid.test(v);
+const tradeable=(id,d)=>!!d&&!id.startsWith('quest-')&&!['quest','questitem','fabularny'].includes(String(d.slot).toLowerCase())&&!d.questItem&&d.tradeable!==false;
+export async function changeMarket(pool,accountId,characterId,input){
+ if(!input||!['list','buy','cancel'].includes(input.action)||!validId(input.operationId)||!validId(input.action==='list'?input.itemId:input.offerId))throw Error('invalid_request');
+ const listing=input.action==='list';
+ if(listing&&(!Number.isSafeInteger(input.quantity)||input.quantity<1||input.quantity>4000||!Number.isSafeInteger(input.price)||input.price<1||input.price>999999999999))throw Error('invalid_request');
+ const hash=createHash('sha256').update(JSON.stringify(listing?[input.action,input.itemId,input.quantity,input.price]:[input.action,input.offerId])).digest('hex');
+ const c=await pool.connect();
+ try{
+  await c.query('BEGIN');
+  const own=await c.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2',[characterId,accountId]);
+  if(!own.rowCount)throw Error('not_found');
+  const seller=listing?null:(await c.query('SELECT seller_id FROM market_offers WHERE id=$1',[input.offerId])).rows[0]?.seller_id;
+  await c.query('SELECT id FROM characters WHERE id=ANY($1::uuid[]) ORDER BY id FOR UPDATE',[seller?[characterId,seller]:[characterId]]);
+  if(!(await c.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2',[characterId,accountId])).rowCount)throw Error('not_found');
+  const {rows:[previous]}=await c.query('SELECT request_hash,result FROM market_operations WHERE character_id=$1 AND operation_id=$2',[characterId,input.operationId]);
+  if(previous){if(previous.request_hash!==hash)throw Error('operation_conflict');await c.query('COMMIT');return {...previous.result,replayed:true};}
+  let result;
+  if(listing){
+   const {rows:[item]}=await c.query("SELECT i.*,d.data FROM inventory_items i JOIN content_revisions r ON r.status='published' JOIN content_definitions d ON d.revision_id=r.id AND d.kind='item' AND d.definition_id=i.definition_id WHERE i.id=$1 AND i.character_id=$2 AND i.bag_slot IS NOT NULL FOR UPDATE OF i",[input.itemId,characterId]);
+   if(!item||!tradeable(item.definition_id,item.data)||!item.data.qualityIds?.includes(item.quality_id)||BigInt(item.quantity)<BigInt(input.quantity)||(!item.data.stackable&&input.quantity!==1))throw Error('market_invalid_item');
+   const {rows:[offer]}=await c.query('INSERT INTO market_offers(seller_id,definition_id,quality_id,upgrade_level,quantity,attributes,price) VALUES($1,$2,$3,$4,$5,$6::jsonb,$7) RETURNING id',[characterId,item.definition_id,item.quality_id,item.upgrade_level,input.quantity,JSON.stringify(item.attributes),input.price]);
+   if(BigInt(item.quantity)===BigInt(input.quantity))await c.query('DELETE FROM inventory_items WHERE id=$1',[item.id]);
+   else await c.query('UPDATE inventory_items SET quantity=quantity-$2 WHERE id=$1',[item.id,input.quantity]);
+   result={offerId:offer.id,status:'open'};
+  }else{
+   const {rows:[offer]}=await c.query('SELECT * FROM market_offers WHERE id=$1 FOR UPDATE',[input.offerId]);
+   if(!offer||offer.status!=='open')throw Error('market_unavailable');
+   const cancel=input.action==='cancel';
+   if(cancel!==(offer.seller_id===characterId))throw Error('market_forbidden');
+   if(!cancel){
+    const {rows:[def]}=await c.query("SELECT d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='item' AND d.definition_id=$1",[offer.definition_id]);
+    if(!tradeable(offer.definition_id,def?.data)||!def.data.qualityIds?.includes(offer.quality_id))throw Error('market_invalid_item');
+   }
+   const used=new Set((await c.query('SELECT bag_slot FROM inventory_items WHERE character_id=$1 AND bag_slot IS NOT NULL',[characterId])).rows.map(x=>x.bag_slot));
+   let slot=0;while(slot<defaultBagCapacity&&used.has(slot))slot++;
+   if(slot===defaultBagCapacity)throw Error('Inventory full');
+   const price=BigInt(offer.price),fee=(price+9n)/10n,net=price-fee;
+   if(!cancel){
+    const debit=await changeWallet(c,{characterId,currencyId:'gold',delta:-price,operationId:offer.id,reason:'market_buy'});
+    if(debit.replayed)throw Error('operation_conflict');
+    if(net>0n){const credit=await changeWallet(c,{characterId:offer.seller_id,currencyId:'gold',delta:net,operationId:offer.id,reason:'market_sell'});if(credit.replayed)throw Error('operation_conflict');}
+   }
+   const {rows:[item]}=await c.query('INSERT INTO inventory_items(character_id,definition_id,quality_id,upgrade_level,quantity,attributes,bag_slot) VALUES($1,$2,$3,$4,$5,$6::jsonb,$7) RETURNING id',[characterId,offer.definition_id,offer.quality_id,offer.upgrade_level,offer.quantity,JSON.stringify(offer.attributes),slot]);
+   const status=cancel?'cancelled':'sold';
+   await c.query('UPDATE market_offers SET status=$2,buyer_id=$3,settled_at=now() WHERE id=$1',[offer.id,status,cancel?null:characterId]);
+   result={offerId:offer.id,itemId:item.id,status,fee:cancel?'0':fee.toString(),net:cancel?'0':net.toString()};
+  }
+  await c.query('INSERT INTO market_operations(character_id,operation_id,request_hash,result) VALUES($1,$2,$3,$4::jsonb)',[characterId,input.operationId,hash,JSON.stringify(result)]);
+  await c.query('COMMIT');return result;
+ }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+}
