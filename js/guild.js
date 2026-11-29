@@ -14,7 +14,7 @@ const current=()=>({id:String(dbiActive?.id||''),name:String(dbiCharacters?.[dbi
 const goldKey=id=>'dboidle_gold_v1_'+id;
 const zeniIcon='<img class="dbi-zeni-icon" src="assets/ui/zeni.png" alt="">';
 const premiumKey=id=>'dboidle_premium_v1_'+id;
-const wallet=(id,key)=>Math.max(0,Number(localStorage.getItem(key(id)))||0);
+const wallet=(id,key)=>{const n=Number(localStorage.getItem(key(id)));return Number.isSafeInteger(n)&&n>=0?n:0};
 const findMine=(guilds,id)=>guilds.find(g=>g.members.some(m=>m.id===id));
 const stamp=()=>new Date().toLocaleString('pl-PL');
 const log=(g,msg)=>{g.log.unshift({time:stamp(),text:msg});g.log=g.log.slice(0,35)};
@@ -132,7 +132,7 @@ const buildings=[
  ['beds','Sypialnie',50,1,'HP na cykl regeneracji'],
  ['arena','Arena walki',50,0.1,'% do wszystkich statystyk']
 ];
-const balance=g=>Number(g.premiumBalance)||0;
+const balance=g=>{const n=Number(g.premiumBalance??0);return Number.isSafeInteger(n)&&n>=0?n:0};
 const boundedLevel=(value,max,min=0)=>{const n=Number(value);return Number.isFinite(n)?Math.max(min,Math.min(max,Math.trunc(n))):min};
 const buildingLevel=(g,key)=>boundedLevel(g.buildings?.[key],buildings.find(b=>b[0]===key)?.[2]??0);
 const capacity=g=>50+2*buildingLevel(g,'hq');
@@ -193,15 +193,17 @@ function treasury(g){
 function bindEconomy(root,shown){
  if(!shown)return;
  function transact(action){
+  const actor=current().id;
   const run=()=>{
    try{
-    const all=read(),id=current().id,g=findMine(all,id);
+    if(!actor||current().id!==actor)return flash('Zmieniono aktywną postać.',true);
+    const all=read(),id=actor,g=findMine(all,id);
     if(!g||g.id!==shown.id)return flash('Zmieniło się członkostwo gildii.',true);
     const msg=action(g,id,(extra=[])=>write(all,extra));
     window.DBIRefreshWallet?.();flash(msg);
    }catch(err){flash(err.message,true)}
   };
-  if(navigator.locks)navigator.locks.request('dboidle-guild-economy',run);else run();
+  window.DBILocalPost.lock(run).catch(err=>flash(err.message,true));
  }
  root.querySelectorAll('[data-deposit]').forEach(form=>form.onsubmit=e=>{
   e.preventDefault();
@@ -419,7 +421,7 @@ function render(){
   member.permissions=Object.keys(rights).filter(key=>allowed(guild,me.id,key)?selected.includes(key):allowed(guild,id,key));
   write(all);flash('Zapisano uprawnienia członka.');
  });
- root.querySelectorAll('[data-promote]').forEach(b=>b.onclick=()=>{const all=read(),mine=findMine(all,me.id);if(mine?.leaderId!==me.id)return;mine.leaderId=b.dataset.promote;log(mine,'Przekazano przywództwo postaci '+(mine.members.find(m=>m.id===mine.leaderId)?.name||'')+'.');write(all);flash('Przekazano przywództwo.')});
+ root.querySelectorAll('[data-promote]').forEach(b=>b.onclick=()=>{const all=read(),mine=findMine(all,me.id);if(mine?.leaderId!==me.id||!mine.members.some(m=>m.id===b.dataset.promote))return;mine.leaderId=b.dataset.promote;log(mine,'Przekazano przywództwo postaci '+(mine.members.find(m=>m.id===mine.leaderId)?.name||'')+'.');write(all);flash('Przekazano przywództwo.')});
  root.querySelectorAll('[data-kick]').forEach(b=>b.onclick=()=>{const all=read(),mine=findMine(all,me.id);if(!mine||!allowed(mine,me.id,'manage')||[me.id,mine.leaderId].includes(b.dataset.kick))return;const kicked=mine.members.find(m=>m.id===b.dataset.kick);mine.members=mine.members.filter(m=>m.id!==b.dataset.kick);log(mine,'Usunięto członka '+(kicked?.name||'')+'.');write(all);flash('Usunięto członka.')});
  for(const [selector,field] of [['#dbiGuildNotes','notes'],['#dbiGuildMessage','message']]){
   root.querySelector(selector)?.addEventListener('submit',e=>{
