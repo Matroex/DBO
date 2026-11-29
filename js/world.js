@@ -3534,7 +3534,15 @@ function start(container,id){stop();const turtleDropKey='dboidle_turtle_first_dr
   }
   syncLootSelection();
  }
- function collectBattle(){
+ let collectingBattle=false;
+ async function collectBattle(){
+  if(collectingBattle||!battle||battle.status!=='finished')return;
+  collectingBattle=true;
+  try{await window.DBILocalPost.lock(()=>collectBattleLocked())}
+  catch(error){const result=battleEl.querySelector('#worldResult');if(result)result.textContent='Nie udało się rozliczyć walki. Spróbuj ponownie.';console.error('Rozliczenie walki:',error)}
+  finally{collectingBattle=false}
+ }
+ function collectBattleLocked(){
   if(!battle||battle.status!=='finished')return;
   const sold=battle.loot.filter((_,i)=>sellSelection.has(i)),kept=battle.loot.filter((_,i)=>!sellSelection.has(i));
   const bridge=window.DBIWorldInventory;const ids=kept.map(x=>x.id);
