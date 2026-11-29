@@ -66,7 +66,7 @@ export function inventoryHandler(auth,pool){
    const byId=new Map(definitions.map(d=>[d.definition_id,d.data]));
    for(const item of items){
     const d=byId.get(item.definition_id);
-    if(d)item.definition={name:d.name,slot:d.slot,stackable:d.stackable,requiredLevel:d.requiredLevel??1,requiredRace:d.requiredRace??null};
+    if(d)item.definition={name:d.name,slot:d.slot,stackable:d.stackable,requiredLevel:d.requiredLevel??1,requiredRace:d.requiredRace??null,image:typeof d.image==='string'?d.image:null,description:typeof d.description==='string'?d.description:''};
    }
    await db.query('COMMIT');
    return reply(200,{capacity:defaultBagCapacity,items});
