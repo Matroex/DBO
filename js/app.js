@@ -485,17 +485,21 @@ function dbiTournamentAward(date,category,state){
  if(!Array.isArray(inv))return;
  const gold=Math.max(0,Number(localStorage.getItem(goldKey))||0);
  const premium=Math.max(0,Number(localStorage.getItem(premiumKey))||0);
- inv.push(reward.chest);
- localStorage.setItem(invKey,JSON.stringify(inv));
- localStorage.setItem(goldKey,String(gold+50000));
- localStorage.setItem(premiumKey,String(premium+reward.premium));
- // Synchronizacja ekwipunku w pamięci, gdy zwycięzca jest aktywną postacią.
+ const writes=[[goldKey,String(gold+50000)],[premiumKey,String(premium+reward.premium)],
+  [dbiTournamentKey(date,category.id),JSON.stringify({...state,rewardGranted:true})]];
  if(String(dbiActive?.id)===id){
-  inventory.push(reward.chest);inventoryPlacement.push(null);
-  dbiSaveInventory();dbiRefreshHeaderWallet();
+  if(!dbiSaveInventoryTransaction([...inventory,reward.chest],[...inventoryPlacement,null],writes))return;
+  dbiRefreshHeaderWallet();
+ }else{
+  const posKey='dboidle_inventory_positions_v1_'+id;
+  const layout=dbiRankRead(posKey,null);
+  const positions=Array.isArray(layout?.items)&&Array.isArray(layout?.positions)&&layout.items.length===inv.length&&layout.items.every((ref,i)=>ref===inv[i])
+   ?inv.map((_,i)=>layout.positions[i]??null):inv.map(()=>null);
+  const items=[...inv,reward.chest];
+  try{window.DBILocalPost.writeRaw([[invKey,JSON.stringify(items)],[posKey,JSON.stringify({items,positions:[...positions,null]})],...writes])}
+  catch{return}
  }
  state.rewardGranted=true;
- dbiTournamentWrite(date,category.id,state);
 }
 
 const dbiTournamentDate=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
@@ -4871,12 +4875,10 @@ window.DBIWorldInventory={
    if(!itemById('starter-white-belt'))return false;
    const found=dbiFindQuestWhiteBelt();
    if(!found)return false;
-   inventory.splice(found.index,1);
-   inventoryPlacement.splice(found.index,1);
-   inventory.push('starter-white-belt~1');
-   inventoryPlacement.push(null);
-   dbiSaveInventory();
-   return true;
+   const items=inventory.slice(),positions=inventoryPlacement.slice();
+   items.splice(found.index,1);positions.splice(found.index,1);
+   items.push('starter-white-belt~1');positions.push(null);
+   return dbiSaveInventoryTransaction(items,positions,[]);
   },
   choices:()=>catalog.filter(x=>x&&x.id&&x.name).slice(0,24).map(x=>({id:x.id,name:x.name,icon:x.icon||'✦'})),
   grant:(ids)=>{
