@@ -249,7 +249,7 @@ $('gmGrantItem').onclick=async()=>{
 };
 let gmStatsSnapshot=null;
 function clearGmStats(){
- gmStatsSnapshot=null;$('gmHistoryRows').replaceChildren();$('gmStatCurrent').replaceChildren();$('gmStatValue').value='';
+ clearGmInventory();gmStatsSnapshot=null;$('gmHistoryRows').replaceChildren();$('gmStatCurrent').replaceChildren();$('gmStatValue').value='';
 }
 $('gmMailRecipient').addEventListener('change',clearGmStats);
 $('gmStatKey').onchange=()=>{$('gmStatValue').value=gmStatsSnapshot?.stats?.[$('gmStatKey').value]??'';};
@@ -269,10 +269,42 @@ $('gmHistoryLoad').onclick=()=>{
  if(!characterId){$('gmHistoryRows').textContent='Wybierz postać.';return;}
  void run(async()=>{const {history}=await api.getGmHistory(characterId);
   if(!api.authenticated()||characterId!==$('gmMailRecipient').value)return;
-  const labels={'character.stat.set':'Zmiana statystyki','character.inventory.grant':'Przyznanie przedmiotów','character.mail.send':'Wysłanie poczty'};
-  $('gmHistoryRows').replaceChildren(...history.map(entry=>{const article=document.createElement('article'),header=document.createElement('p'),detail=document.createElement('p');header.textContent=new Date(entry.created_at).toLocaleString('pl-PL')+' · '+entry.actor+' · '+(labels[entry.action]??entry.action);const d=entry.details??{};detail.textContent=entry.action==='character.stat.set'?d.stat+': '+(d.old??'—')+' → '+(d.value??'wartość standardowa'):entry.action==='character.inventory.grant'?d.definitionId+' · '+d.qualityId+' × '+d.quantity:d.subject+(d.attachment?' · '+d.attachment.definitionId+' × '+d.attachment.quantity:'');article.append(header,detail);return article;}));
+  const labels={'character.stat.set':'Zmiana statystyki','character.inventory.grant':'Przyznanie przedmiotów','character.inventory.edit':'Edycja przedmiotu','character.mail.send':'Wysłanie poczty'};
+  $('gmHistoryRows').replaceChildren(...history.map(entry=>{const article=document.createElement('article'),header=document.createElement('p'),detail=document.createElement('p');header.textContent=new Date(entry.created_at).toLocaleString('pl-PL')+' · '+entry.actor+' · '+(labels[entry.action]??entry.action);const d=entry.details??{};detail.textContent=entry.action==='character.stat.set'?d.stat+': '+(d.old??'—')+' → '+(d.value??'wartość standardowa'):entry.action==='character.inventory.grant'?d.definitionId+' · '+d.qualityId+' × '+d.quantity:entry.action==='character.inventory.edit'?d.definitionId+' · '+d.old.qualityId+' +'+d.old.upgradeLevel+' → '+d.value.qualityId+' +'+d.value.upgradeLevel:d.subject+(d.attachment?' · '+d.attachment.definitionId+' × '+d.attachment.quantity:'');article.append(header,detail);return article;}));
   if(!history.length)$('gmHistoryRows').textContent='Brak operacji administracyjnych.';
  });
+};
+let gmInventorySnapshot=null;
+const gmQualityLabels={common:'Pospolity',uncommon:'Zwyczajny',rare:'Rzadki',epic:'Epicki',legendary:'Legendarny'};
+function clearGmInventory(){
+ gmInventorySnapshot=null;$('gmInventoryItem').replaceChildren(new Option('Wybierz przedmiot',''));$('gmInventoryQuality').replaceChildren();$('gmInventoryUpgrade').value='';$('gmInventoryDetails').textContent='';$('gmInventoryStatus').textContent='';
+}
+function selectedGmInventoryItem(){return gmInventorySnapshot?.items.find(i=>i.id===$('gmInventoryItem').value);}
+$('gmInventoryItem').onchange=()=>{
+ const item=selectedGmInventoryItem();
+ $('gmInventoryQuality').replaceChildren(...(item?.qualities??[]).map(q=>new Option(gmQualityLabels[q]??q,q)));
+ $('gmInventoryQuality').value=item?.quality_id??'';
+ $('gmInventoryUpgrade').value=item?.upgrade_level??'';$('gmInventoryUpgrade').readOnly=!item?.canEditUpgrade;
+ $('gmInventoryDetails').textContent=item?item.name+' · '+(item.equipment_slot??('Pole '+(item.bag_slot+1)))+' · Ilość: '+item.quantity:'';
+};
+async function loadGmInventory(selected=''){
+ const characterId=$('gmMailRecipient').value;
+ clearGmInventory();
+ if(!characterId){$('gmInventoryStatus').textContent='Wybierz postać.';return;}
+ const data=await api.getGmInventory(characterId);
+ if(!api.authenticated()||characterId!==$('gmMailRecipient').value)return;
+ gmInventorySnapshot=data;
+ $('gmInventoryItem').replaceChildren(new Option('Wybierz przedmiot',''),...data.items.map(i=>new Option(i.name+' +'+i.upgrade_level+' · '+(gmQualityLabels[i.quality_id]??i.quality_id)+' · '+(i.equipment_slot??('Pole '+(i.bag_slot+1))),i.id)));
+ $('gmInventoryItem').value=data.items.some(i=>i.id===selected)?selected:'';
+ $('gmInventoryItem').onchange();$('gmInventoryStatus').textContent='Przedmioty: '+data.items.length;
+}
+$('gmInventoryLoad').onclick=()=>{if(!busy&&gmMailAllowed&&currentPage==='gm-mail')void run(()=>loadGmInventory());};
+$('gmInventoryForm').onsubmit=e=>{
+ e.preventDefault();if(busy||!gmMailAllowed||currentPage!=='gm-mail'||!api.authenticated())return;
+ const characterId=$('gmMailRecipient').value,item=selectedGmInventoryItem(),qualityId=$('gmInventoryQuality').value,upgradeLevel=Number($('gmInventoryUpgrade').value);
+ if(!item||gmInventorySnapshot.character.id!==characterId||!item.qualities.includes(qualityId)||!Number.isInteger(upgradeLevel)||upgradeLevel<0||upgradeLevel>10||(!item.canEditUpgrade&&upgradeLevel!==item.upgrade_level)){$('gmInventoryStatus').textContent='Wybierz poprawne parametry przedmiotu.';return;}
+ if(!window.confirm('Zmienić '+item.name+' na +'+upgradeLevel+' / '+(gmQualityLabels[qualityId]??qualityId)+'?'))return;
+ void run(async()=>{await api.editGmInventory({characterId,itemId:item.id,qualityId,upgradeLevel,expectedQualityId:item.quality_id,expectedUpgradeLevel:item.upgrade_level});await loadGmInventory(item.id);$('gmInventoryStatus').textContent='Zapisano zmiany.';if(characterId===id())await refresh();});
 };
 async function submitGmStat(reset=false){
  if(busy||!gmMailAllowed||!api.authenticated()||currentPage!=='gm-mail')return;
