@@ -239,6 +239,14 @@ for(const [kind,queryId,buttonId] of [['characters','gmMailCharacterQuery','gmMa
   });
  };
 }
+$('gmGrantItem').onclick=async()=>{
+ if(busy||!gmMailAllowed||!api.authenticated()||currentPage!=='gm-mail')return;
+ const recipientId=$('gmMailRecipient').value,definitionId=$('gmMailItem').value,qualityId=$('gmMailQuality').value,quantity=Number($('gmMailQuantity').value);
+ if(!recipientId||!definitionId||!qualityId||!Number.isSafeInteger(quantity)||quantity<1||quantity>4000){$('gmMailStatus').textContent='Wybierz odbiorcę, przedmiot, jakość i prawidłową ilość.';return;}
+ const recipient=$('gmMailRecipient').selectedOptions[0].textContent,item=$('gmMailItem').selectedOptions[0].textContent;
+ if(!window.confirm('Dodać '+quantity+' × '+item+' ('+qualityId+') do ekwipunku '+recipient+'?'))return;
+ await run(async()=>{await api.grantGmItem({recipientId,definitionId,qualityId,quantity});$('gmMailStatus').textContent='Przedmioty dodane do ekwipunku.';if(recipientId===id())await refresh();});
+};
 $('gmMailForm').onsubmit=async e=>{
  e.preventDefault();if(busy||!gmMailAllowed||!api.authenticated()||currentPage!=='gm-mail')return;
  const recipientId=$('gmMailRecipient').value.trim(),subject=$('gmMailSubject').value.trim(),body=$('gmMailBody').value,definitionId=$('gmMailItem').value.trim(),qualityId=$('gmMailQuality').value.trim(),quantity=Number($('gmMailQuantity').value);
