@@ -780,8 +780,8 @@ function dbiCombatLayoutRead(){
  try{const value=JSON.parse(localStorage.getItem(dbiCombatLayoutKey())||'{}');return value&&typeof value==='object'&&!Array.isArray(value)?value:{}}catch{return {}}
 }
 function dbiCombatLayoutAvailable(){
- const skills=dbiSkillRead();
- const techniques=DBI_TECHNIQUES.filter(t=>dbiTechniqueUnlocked(t)).map(t=>({id:'tech:'+t.id,name:t.name,image:t.images[dbiTechniqueRank(dbiTechniqueState(),t.id)-1],kind:'Technika'}));
+ const skills=dbiSkillRead(),state=dbiTechniqueState();
+ const techniques=DBI_TECHNIQUES.filter(t=>dbiTechniqueUnlocked(t)).map(t=>({id:'tech:'+t.id,name:t.name,image:t.images[dbiTechniqueRank(state,t.id)-1],kind:'Technika'}));
  const active=DBI_SKILL_NODES.filter(n=>n.type==='active'&&dbiSkillRank(skills,n.id)>=1).map(n=>({id:'skill:'+n.id,name:n.name,image:'assets/skills/'+n.id+'.png',kind:'Umiejętność'}));
  return {techniques,active,all:[...techniques,...active]};
 }
@@ -797,13 +797,13 @@ function dbiCombatNormalizeMoves(raw,allowed){
 }
 function dbiCombatLayoutGet(mode){
  const raw=dbiCombatLayoutRead()[mode];
- return dbiCombatNormalizeMoves(raw);
+ return dbiCombatNormalizeMoves(raw,new Set(dbiCombatLayoutAvailable().all.map(item=>item.id)));
 }
 function dbiCombatLayoutSet(mode,index,id){
  if(!dbiActive?.id||!['story','pvp'].includes(mode)||!Number.isInteger(index)||index<0||index>=21)return false;
  const available=dbiCombatLayoutAvailable().all;
  if(id!==null&&!available.some(x=>x.id===id))return false;
- const data=dbiCombatLayoutRead(),moves=dbiCombatNormalizeMoves(data[mode]);
+ const data=dbiCombatLayoutRead(),moves=dbiCombatNormalizeMoves(data[mode],new Set(available.map(item=>item.id)));
  if(!dbiCombatCanPlace(moves,index,id))return false;
  moves[index]=id;data[mode]=moves;
  try{window.DBILocalPost.write([[dbiCombatLayoutKey(),data]]);return true}catch{return false}
