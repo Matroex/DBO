@@ -23,7 +23,7 @@ export async function changeGuildEconomy(pool,accountId,id,input){
   if(!g)throw Error('guild_forbidden');
   if(input.action==='deposit_exp'){
    const amount=BigInt(input.amount);
-   const {rows:[old]}=await c.query('SELECT guild_id,currency,amount,credited FROM guild_deposit_ledger WHERE character_id=$1 AND operation_id=$2',[id,input.operationId]);
+   const {rows:[old]}=await c.query('SELECT guild_id,currency,amount,credited FROM guild_deposit_receipts WHERE character_id=$1 AND operation_id=$2',[id,input.operationId]);
    if(old){if(old.guild_id!==g.id||old.currency!=='exp'||BigInt(old.amount)!==amount)throw Error('operation_conflict');await c.query('COMMIT');return {ok:true,replayed:true,credited:old.credited};}
    if(BigInt(own.rows[0].experience)<amount)throw Error('insufficient_exp');
    const credited=amount+amount*BigInt(level(g,'command'))/100n;
@@ -33,7 +33,7 @@ export async function changeGuildEconomy(pool,accountId,id,input){
    await c.query("INSERT INTO guild_deposit_ledger(guild_id,character_id,operation_id,currency,amount,credited) VALUES($1,$2,$3,'exp',$4,$5)",[g.id,id,input.operationId,amount.toString(),credited.toString()]);
   }else if(input.action==='deposit_zeni'){
    const amount=BigInt(input.amount);
-   const {rows:[old]}=await c.query('SELECT guild_id,currency,amount FROM guild_deposit_ledger WHERE character_id=$1 AND operation_id=$2',[id,input.operationId]);
+   const {rows:[old]}=await c.query('SELECT guild_id,currency,amount FROM guild_deposit_receipts WHERE character_id=$1 AND operation_id=$2',[id,input.operationId]);
    if(old){if(old.guild_id!==g.id||old.currency!=='zeni'||BigInt(old.amount)!==amount)throw Error('operation_conflict');await c.query('COMMIT');return {ok:true,replayed:true};}
    if((BigInt(g.zeni_balance)+amount).toString().length>40)throw Error('wallet_overflow');
    const debit=await changeWallet(c,{characterId:id,currencyId:'zeni',delta:-amount,operationId:input.operationId,reason:'guild_deposit'});
@@ -53,6 +53,7 @@ export async function changeGuildEconomy(pool,accountId,id,input){
     await c.query('UPDATE guilds SET buildings=jsonb_set(buildings,ARRAY[$2::text],to_jsonb($3::integer),true),zeni_balance=zeni_balance-20 WHERE id=$1',[g.id,input.building,input.expectedLevel+1]);
    }
   }
+  if(input.action.startsWith('deposit_'))await c.query('INSERT INTO guild_deposit_receipts(character_id,operation_id,guild_id,currency,amount,credited) SELECT character_id,operation_id,guild_id,currency,amount,credited FROM guild_deposit_ledger WHERE character_id=$1 AND operation_id=$2',[id,input.operationId]);
   await recordGuildActivity(c,g.id,id,input.action,input.action.startsWith('deposit_')?{amount:input.amount}:input.action==='buy_planet'?{planet:input.planet}:{building:input.building,level:input.expectedLevel+1});
   await c.query('COMMIT');return {ok:true};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
