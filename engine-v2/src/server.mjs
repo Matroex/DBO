@@ -105,7 +105,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
  // Read-only owned battle recovery is independent of map adapters.
  const worldStatus=service?worldStatusHandler(service,pool):null;
  const worldCommands=worldAdapters?worldCommandHandler(service,createGuardedWorldService(pool,{loadMap:worldAdapters.loadMap})):null;
- const worldMap=worldAdapters?.inspectMap?worldMapHandler(service,pool,worldAdapters.inspectMap):null;
+ const worldMap=worldAdapters?.inspectMap?worldMapHandler(service,pool,worldAdapters.inspectMap,worldAdapters.movement?.loadMovementRules?worldAdapters.movement:null):null;
  const worldPosition=worldAdapters?worldPositionHandler(service,createPositionService(pool,worldAdapters.movement,worldAdapters.portals)):null;
  return createServer({requestTimeout:15000,headersTimeout:10000},async(req,res)=>{
   let result;

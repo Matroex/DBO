@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {movementTarget,nearbyPortals,mapMarkers} from '../src/client/movement-input.mjs';
+import {movementTarget,nearbyPortals,mapMarkers,movementDistance} from '../src/client/movement-input.mjs';
 const map={id:'a',width:100,height:100,geometryApproved:true},p={mapId:'a',x:50,y:50};
 test('diagonal input has the same travel distance as straight movement',()=>{
  const target=movementTarget(p,map,new Set(['right','up']));
@@ -21,4 +21,12 @@ test('portal range matches strict server boundary and current map',()=>{
 test('map markers exclude off-map pickups and invalid coordinates',()=>{
  const world={map:{...map,portals:[{x:10,y:10,to:'b'},{x:100,y:0}]},position:p,pickups:[{mapId:'b',x:20,y:20},{mapId:'a',x:20,y:20,name:'Stone'}]};
  assert.deepEqual(mapMarkers(world).map(p=>p.kind),['portal','pickup','player']);
+});
+
+test('movement distance follows published speed and elapsed cap with safety margin',()=>{
+ assert.equal(movementDistance({pixelsPerSecond:200,maxElapsedMs:100},1000),18);
+ assert.equal(movementDistance({pixelsPerSecond:50,maxElapsedMs:100},1000),4.5);
+ assert.equal(movementDistance({pixelsPerSecond:200,maxElapsedMs:100},50),9);
+ assert.equal(movementDistance({pixelsPerSecond:0,maxElapsedMs:100},50),0);
+ assert.equal(movementDistance(null,100),8);
 });

@@ -1,5 +1,5 @@
 // Read-only public map metadata for the owned character's current map.
-export function worldMapHandler(auth,pool,loadMap){
+export function worldMapHandler(auth,pool,loadMap,movement=null){
  return async(req,path)=>{
   const m=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/world-map$/i.exec(path);if(!m)return null;
   const reply=(status,body)=>({status,body});
@@ -16,7 +16,9 @@ export function worldMapHandler(auth,pool,loadMap){
    const {rows:enemies}=await c.query("SELECT d.definition_id AS id,d.data->>'name' AS name,d.data->>'mode' AS mode FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='enemy' AND d.data->>'mapId'=$1 ORDER BY d.definition_id",[map.id]);
    const portals=(map.portals??[]).map(p=>({id:p.portalId||('xy:'+p.x+':'+p.y),to:p.to,x:p.x,y:p.y}));
    const encounters=enemies.filter(e=>{const marker=e.mode==='boss'?map.boss:e.mode==='mob'?map.mobs:null;return marker&&(!marker.encounterIds||marker.encounterIds.includes(e.id));});
-   const result={id:map.id,name:map.name,width:map.sizeX*32,height:map.sizeY*32,geometryApproved:map.geometry?.complete===true,portals,encounters};
+   let movementPolicy=null;
+   if(movement){const rules=await movement.loadMovementRules(c),pct=await movement.loadMoveSpeedPct(c,m[1]);const pixelsPerSecond=rules.basePixelsPerSecond*(1+pct/100);if(!Number.isFinite(pixelsPerSecond)||pixelsPerSecond<=0)throw Error('invalid_movement_speed');movementPolicy={pixelsPerSecond,maxElapsedMs:movement.maxElapsedMs};}
+   const result={movementPolicy,id:map.id,name:map.name,width:map.sizeX*32,height:map.sizeY*32,geometryApproved:map.geometry?.complete===true,portals,encounters};
    await c.query('COMMIT');return reply(200,{map:result});
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  };

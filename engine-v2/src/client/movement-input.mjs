@@ -18,3 +18,12 @@ export function mapMarkers(world){
  const points=[...(map.portals??[]).map(p=>({...p,kind:'portal',label:p.to})),...(world.pickups??[]).filter(p=>p.mapId===map.id).map(p=>({...p,kind:'pickup',label:p.name})),...(world.position?.mapId===map.id?[{...world.position,kind:'player',label:'Postać'}]:[])];
  return points.filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=0&&p.y>=0&&p.x<map.width&&p.y<map.height);
 }
+
+// Derive a conservative intent from the same server-provided speed and capped time window.
+export function movementDistance(policy,elapsedMs){
+ if(!Number.isFinite(elapsedMs)||elapsedMs<=0)return 0;
+ if(!policy)return 8;
+ const {pixelsPerSecond,maxElapsedMs}=policy;
+ if(!Number.isFinite(pixelsPerSecond)||pixelsPerSecond<=0||!Number.isFinite(maxElapsedMs)||maxElapsedMs<=0)return 0;
+ return pixelsPerSecond*Math.min(elapsedMs,maxElapsedMs)/1000*.9;
+}

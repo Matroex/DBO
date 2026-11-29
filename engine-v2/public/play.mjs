@@ -1,6 +1,6 @@
 import {createPlayerApi} from '/player-api.mjs';
 import {storyBattleView} from '/story-battle-view.mjs';
-import {movementTarget,nearbyPortals,mapMarkers} from '/movement-input.mjs';
+import {movementTarget,nearbyPortals,mapMarkers,movementDistance} from '/movement-input.mjs';
 import {bagPage,canEquip} from '/inventory-view.mjs';
 let inventoryPage=1;
 import {pendingLootBattle,receiveBattleLoot} from '/loot-receipt.mjs';
@@ -287,7 +287,7 @@ $('smithDialog').addEventListener('close',()=>{
 // Keyboard and touch travel use only server-confirmed positions; at most one request in flight.
 const movementKeys=new Set(),movementPointers=new Map();
 const directions={arrowup:'up',w:'up',arrowdown:'down',s:'down',arrowleft:'left',a:'left',arrowright:'right',d:'right'};
-let moving=false;
+let moving=false,lastMoveCompleted=0;
 function clearMovement(){movementKeys.clear();movementPointers.clear();}
 function movementAllowed(){return api.authenticated()&&view&&world?.available&&world.map?.geometryApproved&&world.position&&!busy&&!smithCharacter&&!document.hidden&&!view.training&&view.spirit?.session?.status!=='active'&&world.battle?.status!=='running'&&!document.querySelector('dialog[open]');}
 document.addEventListener('keydown',e=>{const key=directions[e.key.toLowerCase()];if(!key||e.ctrlKey||e.altKey||e.metaKey||e.target.closest?.('input,select,textarea,[contenteditable]')||!movementAllowed())return;e.preventDefault();movementKeys.add(key);});
@@ -303,13 +303,14 @@ setInterval(async()=>{
  if(moving)return;
  if(!movementAllowed()){clearMovement();return;}
  const keys=new Set([...movementKeys,...movementPointers.values()]);
- const target=movementTarget(world.position,world.map,keys);if(!target)return;
+ const distance=movementDistance(world.map.movementPolicy,lastMoveCompleted?performance.now()-lastMoveCompleted:140);
+ const target=movementTarget(world.position,world.map,keys,distance);if(!target)return;
  moving=true;busy=true;
  try{
   const {position}=await api.moveWorld(id(),target.x,target.y);
   world={...world,position};renderWorld();
  }catch(e){
   clearMovement();$('status').textContent='Ruch: '+e.message;
-  try{const {position}=await api.position(id());world={...world,position};}catch{}
- }finally{moving=false;busy=false;render();}
+  try{const [{position},{map}]=await Promise.all([api.position(id()),api.worldMap(id())]);world={...world,position,map};}catch{}
+ }finally{lastMoveCompleted=performance.now();moving=false;busy=false;render();}
 },140);
