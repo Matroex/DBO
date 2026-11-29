@@ -14,7 +14,7 @@ export class StudioPublication{
   const {rows:[revision]}=await this.pool.query('SELECT id FROM content_revisions WHERE id=$1',[revisionId]);
   if(!revision)throw Error('content_revision_missing');
   const rows=await readDefinitions(this.pool,revisionId),maps=await loadMaps();
-  return {...auditStudioContent(rows,maps),fingerprint:hash([rows,maps])};
+  return {...auditStudioContent(rows,maps),fingerprint:hash([revisionId,rows,maps])};
  }
  async activate({revisionId,expectedPublishedId,expectedFingerprint,actorAccountId,loadMaps,restore=false}){
   if(!actorAccountId)throw Error('content_actor_required');
@@ -31,7 +31,7 @@ export class StudioPublication{
    if(target.status!==(restore?'archived':'draft'))throw Error('content_revision_conflict');
    if(!restore&&target.parent_revision_id!==base.id)throw Error('content_revision_conflict');
    const rows=await readDefinitions(c,revisionId),maps=await loadMaps(c);
-   if(hash([rows,maps])!==expectedFingerprint)throw Error('content_review_conflict');
+   if(hash([revisionId,rows,maps])!==expectedFingerprint)throw Error('content_review_conflict');
    const report=auditStudioContent(rows,maps);
    if(!report.ok)throw Error('content_audit_failed');
    await c.query("UPDATE content_revisions SET status='archived' WHERE id=$1",[base.id]);

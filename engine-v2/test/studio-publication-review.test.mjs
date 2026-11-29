@@ -36,3 +36,10 @@ test('publication fingerprint ignores object key order but detects array order a
  data={b:[3,2],a:1};assert.notEqual(await read(),original);
  data={b:[2,3],a:2};assert.notEqual(await read(),original);
 });
+
+test('identical content in different revisions has distinct review fingerprints',async()=>{
+ const studio=new StudioPublication({query:async(sql,args)=>({rows:sql.includes('FROM content_revisions')?[{id:args[0]}]:[]})});
+ const a=await studio.review('revision-a',async()=>[]);
+ const b=await studio.review('revision-b',async()=>[]);
+ assert.notEqual(a.fingerprint,b.fingerprint);
+});
