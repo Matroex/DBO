@@ -26,6 +26,9 @@ test('guild lifecycle preserves ownership, permissions, treasury and replay safe
   await pool.query("UPDATE wallets SET balance=300 WHERE character_id=$1 AND currency_id='zeni'",[leader.id]);
   const g=await createGuild(pool,a.id,leader.id,create);
   await assert.rejects(createGuild(pool,a.id,leader.id,create),/already_member/);
+  await assert.rejects(changeGuildInvite(pool,b.id,leader.id,{action:'invite',targetId:'Missing '+suffix}),/not_found/);
+  await assert.rejects(changeGuildInvite(pool,b.id,member.id,{action:'invite',targetId:'Missing '+suffix}),/guild_forbidden/);
+  await assert.rejects(changeGuildInvite(pool,a.id,leader.id,{action:'invite',targetId:'Missing '+suffix}),/invalid_request/);
   await changeGuildInvite(pool,a.id,leader.id,{action:'invite',targetId:member.name});
   assert.equal((await guildInvites(pool,b.id,member.id)).invites[0].guild_id,g.id);
   assert.equal((await guildInvites(pool,a.id,leader.id)).outgoing[0].character_id,member.id);
@@ -43,6 +46,7 @@ test('guild lifecycle preserves ownership, permissions, treasury and replay safe
   const guildPath='/api/v1/characters/'+leader.id+'/guild';
   const noteView=await readGuild(request,guildPath+'/notes');
   assert.equal(noteView.body.notes,'Shared note');assert.equal(noteView.body.message,'Shared note');
+  await assert.rejects(changeGuildInvite(pool,b.id,member.id,{action:'invite',targetId:'Missing '+suffix}),/guild_forbidden/);
   const groupMessage={subject:'Spotkanie gildii',body:'Wiadomość testowa'};
   await assert.rejects(sendGuildGroupMail(pool,b.id,leader.id,groupMessage),/not_found/);
   await assert.rejects(sendGuildGroupMail(pool,b.id,member.id,groupMessage),/guild_forbidden/);
