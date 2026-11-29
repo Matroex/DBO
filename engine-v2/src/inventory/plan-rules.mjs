@@ -63,7 +63,7 @@ export function quotePlanOperation(item,sourceId,config=defaultPlanConfig()){
  const reinforced=item.attributes?.reinforced===true&&Object.hasOwn(plans,item.slot);
  const count=current.length+Number(reinforced);
  if(add){pool=pool.filter(k=>!current.some(([used])=>used===k));if(count>=4||!pool.length)return null;}
- else{if(!count||pool.length<count)return null;if(isChip&&item.slot==='esencja')pool.push(...averages);}
+ else{if(isChip&&item.slot==='esencja')pool.push(...averages);if(!count||pool.length<count||pool.every(k=>averages.includes(k))&&count%2!==0)return null;}
  return {add,pool,count,current,chance:add?config.chances[count]:100};
 }
 export function resolvePlanOperation(item,sourceId,random,config=defaultPlanConfig()){

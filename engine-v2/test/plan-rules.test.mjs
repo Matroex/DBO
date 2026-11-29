@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {quotePlanOperation,resolvePlanOperation} from '../src/inventory/plan-rules.mjs';
+import {defaultPlanConfig,quotePlanOperation,resolvePlanOperation} from '../src/inventory/plan-rules.mjs';
 import {validPair,resolveStoredPlans} from '../src/battle/stored-plans.mjs';
 const rolls=[['critChance',2,0],['critDamage',3,0],['attackSpeedPct',4,0],['attackValuePct',5,0]];
 const sword=(count,reinforced=false)=>({id:'sword',slot:'bron',attributes:{plans:rolls.slice(0,count),reinforced,inheritance:{attack:20}}});
@@ -40,4 +40,13 @@ test('essence reroll may generate valid paired averages using two slots',()=>{
  assert.equal(result.attributes.plans.length,2);
  assert.ok(validPair(values.averageDamagePct,values.averageTechniqueDamagePct));
  assert.equal(resolveStoredPlans({},'esencja',result.attributes).planBonuses.length,2);
+});
+
+test('essence reroll counts the paired average bonuses in edited pools',()=>{
+ const config=defaultPlanConfig();config.chips.esencja=['strengthPct'];
+ const item={id:'essence',slot:'esencja',attributes:{plans:[['strengthPct',2,0],['speedPct',3,0],['critDamage',4,0]]}};
+ assert.equal(quotePlanOperation(item,'updating-chip',config).pool.length,3);
+ const result=resolvePlanOperation(item,'updating-chip',()=>.999,config);
+ assert.equal(result.attributes.plans.length,3);
+ assert.equal(resolveStoredPlans({},'esencja',result.attributes).planBonuses.length,3);
 });
