@@ -2135,10 +2135,12 @@ function dbiOpenUsableItem(index){
  if(item.id!=='quest-starter-gift')return renderEquipment('Ten przedmiot nie ma jeszcze określonej zawartości.'),false;
  if(!DBI_STARTER_GIFT_CONTENTS.every(id=>!!itemById(id)))return renderEquipment('Nie znaleziono wszystkich przedmiotów upominku w katalogu.'),false;
  // Zmieniamy inwentarz jedną operacją: zużywamy tylko jedną sztukę stosu.
- inventory.splice(index,1);
- inventoryPlacement.splice(index,1);
- for(const id of DBI_STARTER_GIFT_CONTENTS){inventory.push(id);inventoryPlacement.push(null)}
- dbiSaveInventory();
+ const items=inventory.slice(),positions=inventoryPlacement.slice();
+ items.splice(index,1);positions.splice(index,1);
+ for(const id of DBI_STARTER_GIFT_CONTENTS){items.push(id);positions.push(null)}
+ if(!dbiSaveInventoryTransaction(items,positions,[])){
+  renderEquipment('Nie udało się zapisać otwarcia upominku.');return false;
+ }
  hideItemPopups();
  renderEquipment('Otwarto Upominek Startowy: Białe Kimono +0, Magiczny Czerwony Kij +0, Biały Pas +0, Białe Skórzane Buty +0 oraz 2 Torebki Fasolek Senzu.');
  return true;
@@ -4712,8 +4714,9 @@ function dbiZenCounts(){
 function dbiAutoUseRedZen(){
  const index=inventory.findIndex(ref=>dbiDecodeItemRef(ref).id==='zen-bean-red');
  if(index<0)return false;
- inventory.splice(index,1);inventoryPlacement.splice(index,1);
- dbiSaveInventory();return true;
+ const items=inventory.slice(),positions=inventoryPlacement.slice();
+ items.splice(index,1);positions.splice(index,1);
+ return dbiSaveInventoryTransaction(items,positions,[]);
 }
 window.DBIWorldTechniques=()=>DBI_TECHNIQUES.filter(d=>dbiTechniqueUnlocked(d)).map(d=>({id:d.id,name:d.name,image:d.images[Math.max(0,Math.min(4,Number(dbiTechniqueState()[d.id]||1)-1))],mana:d.useMana,damage:dbiTechniquePower(d.baseDamage,'pvm'),damagePvp:dbiTechniquePower(d.baseDamage,'pvp'),baseDamage:d.baseDamage}));
 // GM: rozlicz wszystkie nagrody etapu razem z ekwipunkiem i postępem.
