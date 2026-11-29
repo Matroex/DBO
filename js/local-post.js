@@ -7,18 +7,23 @@ window.DBILocalPost=(()=>{
   const value=localStorage.getItem(key);
   return value===null?fallback:JSON.parse(value);
  }
- function write(entries){
+ function writeRaw(entries){
   const originals=entries.map(([key])=>[key,localStorage.getItem(key)]);
   let saved=0;
   try{
-   for(const [key,value] of entries){localStorage.setItem(key,JSON.stringify(value));saved++}
+   for(const [key,value] of entries){localStorage.setItem(key,value);saved++}
   }catch(error){
    for(const [key,value] of originals.slice(0,saved).reverse()){
-    if(value===null)localStorage.removeItem(key);
-    else localStorage.setItem(key,value);
+    try{
+     if(value===null)localStorage.removeItem(key);
+     else localStorage.setItem(key,value);
+    }catch(rollbackError){console.error('Przywrócenie zapisu:',rollbackError)}
    }
    throw error;
   }
+ }
+ function write(entries){
+  return writeRaw(entries.map(([key,value])=>[key,JSON.stringify(value)]));
  }
  const inbox=id=>read(mailKey(id),[]);
  const history=()=>read(historyKey,[]);
@@ -82,5 +87,5 @@ window.DBILocalPost=(()=>{
   pendingTransaction=result.then(()=>undefined,()=>undefined);
   return result;
  };
- return {read,write,inbox,history,log,dispatch,markRead,claim,inventoryGrant,mailKey,inventoryKey,positionsKey,lock};
+ return {read,write,writeRaw,inbox,history,log,dispatch,markRead,claim,inventoryGrant,mailKey,inventoryKey,positionsKey,lock};
 })();
