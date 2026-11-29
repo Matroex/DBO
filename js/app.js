@@ -1600,34 +1600,27 @@ for(const x of catalog)if(x.id.startsWith('royal-500-'))x.quality='Pospolity';
 dbiSaveCatalog(catalog);
 
 const DBI_INV_KEY='dboidle_inventory_v1_'+String(dbiActive?.id||'test');
-let inventory=[]; // Nowa postać zaczyna z pustym ekwipunkiem.
-try{const stored=JSON.parse(localStorage.getItem(DBI_INV_KEY)||'null');if(Array.isArray(stored))inventory=stored.filter(id=>typeof id==='string'&&!dbiIsRemovedItemRef(id)).map(id=>id==='starter-white-belt-plus-one'?'starter-white-belt~1':id);}catch{}
-// Migracja starych kul Bulmy do istniejącego przedmiotu z grafiką.
-if(inventory.includes('quest-small-dragon-ball')){
- inventory=inventory.map(id=>id==='quest-small-dragon-ball'?'small-dragon-balls':id);
- localStorage.setItem(DBI_INV_KEY,JSON.stringify(inventory));
-}
-// Zachowaj kapsuły otrzymane wcześniej w zadaniu Bulmy.
-if(inventory.includes('quest-capsule-special')){
- inventory=inventory.map(id=>id==='quest-capsule-special'?'special-cc-capsule':id);
- localStorage.setItem(DBI_INV_KEY,JSON.stringify(inventory));
-}
-// Konwersja starych nagród z zachowaniem poziomu ulepszenia i układu ekwipunku.
-if(inventory.some(ref=>dbiMigrateTurtleOutfitRef(ref)!==ref)){
- inventory=inventory.map(dbiMigrateTurtleOutfitRef);
- localStorage.setItem(DBI_INV_KEY,JSON.stringify(inventory));
- const posKey='dboidle_inventory_positions_v1_'+String(dbiActive?.id||'test');
- try{
-  const placement=JSON.parse(localStorage.getItem(posKey)||'null');
-  if(placement&&Array.isArray(placement.items)){
-   placement.items=placement.items.map(dbiMigrateTurtleOutfitRef);
-   localStorage.setItem(posKey,JSON.stringify(placement));
-  }
- }catch{}
-}
-// Utrwal oczyszczenie ekwipunku po usunięciu testowych przedmiotów.
-localStorage.setItem(DBI_INV_KEY,JSON.stringify(inventory));
 const DBI_INV_POS_KEY='dboidle_inventory_positions_v1_'+String(dbiActive?.id||'test');
+const dbiMigrateInventoryRef=ref=>dbiMigrateTurtleOutfitRef(({ 'starter-white-belt-plus-one':'starter-white-belt~1','quest-small-dragon-ball':'small-dragon-balls','quest-capsule-special':'special-cc-capsule'})[ref]||ref);
+let inventory=[];
+try{
+ const stored=JSON.parse(localStorage.getItem(DBI_INV_KEY)||'null');
+ if(Array.isArray(stored)){
+  inventory=stored.filter(ref=>typeof ref==='string'&&!dbiIsRemovedItemRef(ref)).map(dbiMigrateInventoryRef);
+  const writes=[[DBI_INV_KEY,JSON.stringify(inventory)]];
+  let placement=null;
+  try{placement=JSON.parse(localStorage.getItem(DBI_INV_POS_KEY)||'null')}catch{}
+  if(Array.isArray(placement?.items)&&Array.isArray(placement.positions)){
+   const items=[],positions=[];
+   placement.items.forEach((ref,i)=>{
+    if(typeof ref!=='string'||dbiIsRemovedItemRef(ref))return;
+    items.push(dbiMigrateInventoryRef(ref));positions.push(placement.positions[i]??null);
+   });
+   writes.push([DBI_INV_POS_KEY,JSON.stringify({items,positions})]);
+  }
+  window.DBILocalPost.writeRaw(writes);
+ }
+}catch(error){console.error('Migracja ekwipunku:',error)}
 let inventoryPlacement=inventory.map(()=>null);
 // Centralny mechanizm pamiętania pozycji: pracuje na identyfikatorach zapisanych przedmiotów,
 // a nie na z góry zdefiniowanych typach (działa również dla nowych przedmiotów dodanych do katalogu).
