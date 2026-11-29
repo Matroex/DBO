@@ -49,3 +49,10 @@ test('quest catalog and upgrade candidates use authenticated server routes',asyn
  assert.ok(calls[2][0].endsWith('/quests/upgrade-candidates'));assert.deepEqual(JSON.parse(calls[2][1].body),{questId:'forest-roshi',expectedStep:2});
  assert.equal(calls[2][1].headers.Authorization,'Bearer '+token);
 });
+
+test('map pickups use owned character routes and send only pickup id',async()=>{
+ const calls=[],api=createPlayerApi({fetchImpl:async(url,opts)=>{calls.push([url,opts]);return {ok:true,json:async()=>url.endsWith('/login')?{token}:url.endsWith('/pickups')?{pickups:[]}:{pickup:{pickupId:'forest-stone'}}};}});
+ await api.login('test','password');assert.deepEqual(await api.pickups(id),{pickups:[]});await api.pickup(id,'forest-stone');
+ assert.ok(calls[1][0].endsWith('/quests/pickups'));assert.equal(calls[1][1].method,'GET');
+ assert.ok(calls[2][0].endsWith('/quests/pickup'));assert.deepEqual(JSON.parse(calls[2][1].body),{pickupId:'forest-stone'});assert.equal(calls[2][1].headers.Authorization,'Bearer '+token);
+});
