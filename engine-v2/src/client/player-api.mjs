@@ -27,6 +27,7 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch}={}){
   smith:(id,resource,method='GET',body)=>{if(!['upgrades','quality','crafting','plans'].includes(resource)||!['GET','POST'].includes(method))throw Error('invalid_smith_request');return request(character(id,'/'+resource),{method,...(method==='POST'?{body}:{})});},
   combatStats:id=>request(character(id,'/combat-stats')),
   guild:id=>request(character(id,'/guild')),
+  guildMembers:id=>request(character(id,'/guild/members')),
   skills:id=>request(character(id,'/skills')),
   spendSkill:(id,skillId,expectedRank)=>post(character(id,'/skills'),{skillId,expectedRank}),
   inventory:id=>request(character(id,'/inventory')),
