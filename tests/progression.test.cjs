@@ -46,3 +46,12 @@ test('skill ranks, spent points and prerequisites use the same limits',()=>{
 test('skill bonuses retain level six thresholds',()=>{
  assert.deepEqual(skillRun('[5,6,10].map(rank=>{const b=dbiSkillBonuses({medytacja:rank,trening:rank,kowalstwo:rank});return [b.stats,b.attack,b.trainingBase,b.trainingResult,b.upgrade,b.materialDiscount]})'),[[250,0,5,0,5,0],[300,5,6,1,6,1],[500,25,10,5,10,1]]);
 });
+
+test('technique ranks are consistent for legacy and malformed saves',()=>{
+ const start=source.indexOf('function dbiTechniqueRank(');
+ const end=source.indexOf('function dbiTechniqueUnlocked(',start);
+ assert.ok(start>=0&&end>start);
+ const ctx=vm.createContext({});
+ vm.runInContext(source.slice(start,end),ctx);
+ assert.equal(vm.runInContext('JSON.stringify([undefined,null,0,1,2.9,5,9,Infinity,"bad"].map(value=>dbiTechniqueRank({t:value},"t")))',ctx),'[1,1,1,1,2,5,5,1,1]');
+});
