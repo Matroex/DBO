@@ -883,7 +883,7 @@ function recordBossVictory(id,location,now){
  const used=bossDailyUsed(ledger[location],day);
  if(used>=bossDailyLimit)return false;
  ledger[location]={day,used:used+1,lastWin:now};
- localStorage.setItem(bossDailyKey(id),JSON.stringify({byBoss:ledger}));
+ window.DBILocalPost.write([[bossDailyKey(id),{byBoss:ledger}]]);
  return true;
 }
 const starterMobs={
@@ -928,7 +928,7 @@ function dungeonLimit(characterId){
 }
 function gmSetDungeonLimit(characterId,limit){
  if(!window.DBIGmAccess?.hasSession()||!characterId||!Number.isSafeInteger(limit)||limit<0)return false;
- try{localStorage.setItem(dungeonLimitKey(characterId),String(limit));return true}
+ try{window.DBILocalPost.writeRaw([[dungeonLimitKey(characterId),String(limit)]]);return true}
  catch{return false}
 }
 function gmTeleport(characterId,locationId){
@@ -1059,7 +1059,7 @@ function start(container,id){stop();const turtleDropKey='dboidle_turtle_first_dr
  let turtleAlreadyDropped=false;
  try{turtleAlreadyDropped=localStorage.getItem(turtleDropKey)==='1'||JSON.parse(localStorage.getItem(turtleInventoryKey)||'[]').some(ref=>ref==='quest-turtle-stone'||ref.startsWith('quest-turtle-stone~'));}catch{}
  try{const pending=JSON.parse(localStorage.getItem('dboidle_battle_v1_'+String(id||'test'))||'null');if(pending?.loot?.some(item=>item.id==='quest-turtle-stone'))turtleAlreadyDropped=true;}catch{}
- if(turtleAlreadyDropped)try{localStorage.setItem(turtleDropKey,'1')}catch{}
+ if(turtleAlreadyDropped)try{window.DBILocalPost.writeRaw([[turtleDropKey,'1']])}catch{}
  const key='dboidle_world_v1_'+String(id||'test');let saved;try{saved=JSON.parse(localStorage.getItem(key)||'null')}catch{}
  const player={x:SPAWN.x,y:SPAWN.y,dir:'down',location:'laguna'};
  if(saved&&(saved.location==='island'||extraMap(saved.location))){const spawn=DBI_WORLD_LOCATIONS.find(l=>l.id===saved.location)?.spawn;
@@ -1139,11 +1139,11 @@ function start(container,id){stop();const turtleDropKey='dboidle_turtle_first_dr
  let townTreasures=readTownTreasures(id);
  function advanceTownJourney(next,won=townJourney.won){
   const value={stage:next,won};
-  try{localStorage.setItem(townJourneyKey(id),JSON.stringify(value));townJourney=value;return true}catch{return false}
+  try{window.DBILocalPost.write([[townJourneyKey(id),value]]);townJourney=value;return true}catch{return false}
  }
  function advanceTownTreasures(next){
   const value={stage:next};
-  try{localStorage.setItem(townTreasuresKey(id),JSON.stringify(value));townTreasures=value;return true}catch{return false}
+  try{window.DBILocalPost.write([[townTreasuresKey(id),value]]);townTreasures=value;return true}catch{return false}
  }
 
 
@@ -1160,7 +1160,7 @@ function start(container,id){stop();const turtleDropKey='dboidle_turtle_first_dr
  };
  function updateTowerJourney(stage,cleared=false){
   const next={stage,cleared,version:3};
-  try{localStorage.setItem(highTowerJourneyKey(id),JSON.stringify(next))}catch{return false}
+  try{window.DBILocalPost.write([[highTowerJourneyKey(id),next]])}catch{return false}
   Object.assign(towerQuest,next);
   return true;
  }
@@ -1265,7 +1265,7 @@ function start(container,id){stop();const turtleDropKey='dboidle_turtle_first_dr
  const nearNorthQuest=()=>nearby(journeySpot())?'journey':nearby(huntSpot())?'hunt':'';
  function saveNorth(kind,state,change){
   const next={...state,...change};
-  try{localStorage.setItem(northQuestKey(kind,id),JSON.stringify(next))}catch{return false}
+  try{window.DBILocalPost.write([[northQuestKey(kind,id),next]])}catch{return false}
   Object.assign(state,next);return true;
  }
  function countNorthernKill(target){
@@ -1406,7 +1406,7 @@ function start(container,id){stop();const turtleDropKey='dboidle_turtle_first_dr
   if(!dungeonPending())return;
   try{
    if(window.DBIWorldInventory?.grant?.([dungeonChest.id])!==1)return 'Brak miejsca na Skrzynię Wysokiej Wieży. Zwolnij miejsce i odbierz ją przy wejściu.';
-   localStorage.removeItem(dungeonPendingKey);
+   window.DBILocalPost.writeRaw([[dungeonPendingKey,null]]);
    return 'Odebrano Skrzynię Wysokiej Wieży.';
   }catch{return 'Nie udało się zapisać odbioru skrzyni.'}
  }
@@ -1445,7 +1445,7 @@ function start(container,id){stop();const turtleDropKey='dboidle_turtle_first_dr
    }
    if(e.data==='dboidle:dungeon-won'&&!completed){
     try{
-     localStorage.setItem(dungeonPendingKey,'1');
+     window.DBILocalPost.writeRaw([[dungeonPendingKey,'1']]);
      completed=true;
      const message=claimDungeonChest();
      iframe.contentWindow.postMessage({type:'dboidle:dungeon-result',message},'*');
@@ -1650,7 +1650,7 @@ function start(container,id){stop();const turtleDropKey='dboidle_turtle_first_dr
  const masterCampKey='dboidle_quest_master_camp_v1_'+String(id||'test');
  const readStage=(key)=>{try{return localStorage.getItem(key)||'available'}catch{return 'available'}};
  let masterKrillin=readStage(masterKrillinKey),masterCamp=readStage(masterCampKey);
- const saveStage=(key,state)=>{try{localStorage.setItem(key,state)}catch{}};
+ const saveStage=(key,state)=>{try{window.DBILocalPost.writeRaw([[key,state]])}catch{}};
  const masterKrillinReady=()=>krillinQuest.state==='won'||krillinQuest.state==='completed';
  const characterLevel=()=>Math.max(1,Number(window.DBIWorldInventory?.character?.()?.level)||1);
  function goToForest(){
@@ -1883,7 +1883,7 @@ function start(container,id){stop();const turtleDropKey='dboidle_turtle_first_dr
   if(battle?.status==='running')return;
   player.location='island';player.x=ISLAND_SPAWN.x;player.y=ISLAND_SPAWN.y;player.dir='up';
   camX=player.x;camY=player.y;questOpen=false;keys.clear();lastSide='';
-  transferDone=true;localStorage.setItem(transferKey,'completed');save();updateSide(true);
+  transferDone=true;window.DBILocalPost.writeRaw([[transferKey,'completed']]);save();updateSide(true);
  }
  let questOpen=false;
  let bossOpen=false;
@@ -3067,16 +3067,10 @@ function start(container,id){stop();const turtleDropKey='dboidle_turtle_first_dr
    nextHeroAttack:now+500,nextRegen:now+REGEN_MS,nextZenUse:now+1000,heroHits:0,heroDamageTaken:0,pveOptions:pveSettings(),nextWaveAt:now,nextGreenAt:now};
   if(isDungeon){
    nextBattle.dungeonStage=0;nextBattle.dungeonLayout=2;
-   const previousEntry=localStorage.getItem(dungeonDayKey);
-   if(!reserveDungeonEntry())return;
-   try{window.DBILocalPost.write([[battleKey,nextBattle]])}
-   catch{
-    try{
-     if(previousEntry===null)localStorage.removeItem(dungeonDayKey);
-     else localStorage.setItem(dungeonDayKey,previousEntry);
-    }catch{}
-    return;
-   }
+   const {day,used,limit}=dungeonEntries();
+   if(used>=limit)return;
+   try{window.DBILocalPost.write([[dungeonDayKey,{day,used:used+1}],[battleKey,nextBattle]])}
+   catch{return;}
   }
   battle=nextBattle;
   selected.clear();sellSelection.clear();keys.clear();uiBattle=null;persistBattle();updateSide(true);showBattle();
@@ -3552,9 +3546,9 @@ function start(container,id){stop();const turtleDropKey='dboidle_turtle_first_dr
   if(count!==ids.length){result.textContent='Nie wszystkie przedmioty trafiły do ekwipunku. Sprawdź stan postaci.';return}
   const earned=sold.reduce((a,x)=>a+x.sell,0)+battle.gold;
   const goldKey='dboidle_gold_v1_'+String(id||'test');
-  try{localStorage.setItem(goldKey,String((Number(localStorage.getItem(goldKey))||0)+earned));window.DBIRefreshWallet?.()}catch{result.textContent='Błąd zapisu złota. Nie zamykam podsumowania.';return}
+  try{window.DBILocalPost.writeRaw([[goldKey,String((Number(localStorage.getItem(goldKey))||0)+earned)]]);window.DBIRefreshWallet?.()}catch{result.textContent='Błąd zapisu złota. Nie zamykam podsumowania.';return}
   if(!battle.expCredited)bridge?.grantExp?.(battle.exp||0);
-  battle=null;uiBattle=null;sellSelection.clear();localStorage.removeItem(battleKey);hideBattle();lastSide='';updateSide(true);
+  battle=null;uiBattle=null;sellSelection.clear();window.DBILocalPost.writeRaw([[battleKey,null]]);hideBattle();lastSide='';updateSide(true);
   side.insertAdjacentHTML('afterbegin','<p class="world-success">Odebrano '+count+' przedmiotów, sprzedano '+sold.length+'. Zysk: <img class="dbi-gold-icon" src="assets/ui/gold.png" alt="" width="16" height="16">'+earned+' złota.</p>');
  }
  function useZen(type){
