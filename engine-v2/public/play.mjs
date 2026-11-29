@@ -145,7 +145,9 @@ function renderSpirit(s,t){
   const text='LV '+advance.level+': '+(spiritLabels[advance.bonus]??advance.bonus)+' +1';
   if(!spiritHistory.includes(text))spiritHistory.unshift(text);
  }
- $('spHistory').textContent=spiritHistory.length?spiritHistory.slice(0,15).join(' • '):'Brak nowych awansów w tej sesji interfejsu. Starsza historia nie jest jeszcze udostępniana.';
+ const archive=Array.isArray(s.legacyHistory)?s.legacyHistory.filter(entry=>typeof entry==='string'):[];
+ const history=[...spiritHistory,...archive].slice(0,15);
+ $('spHistory').textContent=history.length?history.join(' • '):'Brak zapisanych awansów duchowych.';
 }
 function renderSkills(){
  const names={medytacja:'Mistrz medytacji',trening:'Trening ponad wszystko',kowalstwo:'Podstawowe Kowalstwo',kowalstwo2:'Zaawansowane kowalstwo',ogluszenie:'Ogłuszenie',bron:'Broń się',uderzenie:'Uderzenie KI',krwawe:'Krwawe uderzenie'};
