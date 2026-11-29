@@ -12,16 +12,23 @@ export function spiritRewardModifiers(ranks){
 }
 
 export const spiritRequirements=Object.freeze([5,8,12,16,20,25,30,35,40,45,50,55,60,65,70,...Array.from({length:20},(_,i)=>75+i*5)]);
-export function spiritMinute(state,{signChancePct=0,earnChancePct=0,extraPointChancePct=0,random=Math.random}={}){
+export const legacySpiritRules=Object.freeze({initialChancePct:100,chanceLossPerLevelPct:5,minimumChancePct:30,basePoints:1,progressRankPoints:.5});
+export function validateSpiritRules(r){
+ const keys=Object.keys(legacySpiritRules);
+ if(!r||typeof r!=='object'||Array.isArray(r)||Object.keys(r).length!==keys.length||!keys.every(k=>typeof r[k]==='number'&&Number.isFinite(r[k])&&r[k]>=0&&r[k]<=100)||r.minimumChancePct>r.initialChancePct)throw Error('invalid_content_definition');
+ return {...r};
+}
+export function spiritMinute(state,{signChancePct=0,earnChancePct=0,extraPointChancePct=0,random=Math.random,rules=legacySpiritRules}={}){
+ rules=validateSpiritRules(rules);
  const level=state.level,points=Number(state.points);
  if(!Number.isInteger(level)||level<1||level>36||!Number.isFinite(points)||points<0)throw Error('invalid_spirit_state');
  for(const n of [signChancePct,earnChancePct,extraPointChancePct])if(!Number.isFinite(n))throw Error('invalid_spirit_modifier');
  const next={level,points,bonuses:spiritBonuses(state.bonuses)},advances=[];
  const roll=()=>{const n=random();if(!Number.isFinite(n)||n<0||n>=1)throw Error('invalid_random');return n;};
  if(level===36)return {state:{...next,points:0},advances};
- const chance=Math.min(1,Math.max(.3,1-(level-1)*.05)+(signChancePct+earnChancePct)/100);
+ const chance=Math.min(1,Math.max(rules.minimumChancePct/100,rules.initialChancePct/100-(level-1)*rules.chanceLossPerLevelPct/100)+(signChancePct+earnChancePct)/100);
  if(roll()<chance){
-  next.points+=1+.5*next.bonuses.progress;
+  next.points+=rules.basePoints+rules.progressRankPoints*next.bonuses.progress;
   if(extraPointChancePct>0&&roll()*100<extraPointChancePct)next.points++;
   while(next.level<36&&next.points>=spiritRequirements[next.level-1]){
    next.points-=spiritRequirements[next.level-1];next.level++;

@@ -1,3 +1,4 @@
+import {validateSpiritRules} from '../character/spirit.mjs';
 import {validateTrainingRules} from '../character/training.mjs';
 import {validateExperienceRules} from '../../dist/domain/progression.js';
 import {validateStarterRules} from '../../dist/domain/content.js';
@@ -89,6 +90,7 @@ export function validateStudioDefinition(kind,data,definitionId){
  else if(kind==='recipe'){if(definitionId==='equipment-upgrades')validateUpgradeCatalog(data);else validateCraftCatalog(data);}
  else if(kind==='combat_rules'&&['vitals','attributes'].includes(definitionId)){try{(definitionId==='vitals'?validateVitalRules:validateAttributeRules)(data);}catch{throw Error('invalid_content_definition');}}
  else if(kind==='combat_rules'&&['hit','techniques','duel'].includes(definitionId)){try{({hit:validateCombatRules,techniques:validateTechniqueRules,duel:validateDuelRules}[definitionId])(data);}catch{throw Error('invalid_content_definition');}}
+ else if(kind==='combat_rules'&&definitionId==='spirit'){validateSpiritRules(data);}
  else if(kind==='combat_rules'&&definitionId==='training'){validateTrainingRules(data);}
  else if(kind==='combat_rules'&&definitionId==='experience'){try{validateExperienceRules(data);}catch{throw Error('invalid_content_definition');}}
  else if(kind==='combat_rules'&&definitionId==='boss_daily'){need(integer(data.maxWins,1,1000)&&data.timeZone==='Europe/Warsaw');}

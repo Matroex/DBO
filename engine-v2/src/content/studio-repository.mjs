@@ -24,6 +24,7 @@ export class ContentStudioRepository{
    const {rows:[draft]}=await c.query('INSERT INTO content_revisions(schema_version,parent_revision_id) VALUES($1,$2) RETURNING id,revision,schema_version',[base.schema_version,base.id]);
    await c.query('INSERT INTO content_definitions(revision_id,kind,definition_id,data) SELECT $1,kind,definition_id,data FROM content_definitions WHERE revision_id=$2',[draft.id,base.id]);
    await c.query("INSERT INTO content_definitions(revision_id,kind,definition_id,data) VALUES($1,'combat_rules','training',$2::jsonb) ON CONFLICT DO NOTHING",[draft.id,JSON.stringify({bodyBase:2,soulBase:0,levelFactor:1,hourMultiplier:1.5})]);
+   await c.query("INSERT INTO content_definitions(revision_id,kind,definition_id,data) VALUES($1,'combat_rules','spirit',$2::jsonb) ON CONFLICT DO NOTHING",[draft.id,JSON.stringify({initialChancePct:100,chanceLossPerLevelPct:5,minimumChancePct:30,basePoints:1,progressRankPoints:.5})]);
    await c.query('COMMIT');return draft;
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  }
@@ -43,7 +44,7 @@ export class ContentStudioRepository{
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  }
  async edit({revisionId,kind,id,expectedData,data}){
-  if((kind==='starter_rules'&&id!=='default')||!editableStudioKinds.includes(kind)||(kind==='recipe'&&!['smith-crafting','equipment-upgrades'].includes(id))||(kind==='quality_rules'&&id!=='equipment-quality')||(kind==='smith_rules'&&id!=='profession')||(kind==='combat_rules'&&!['boss_daily','vitals','attributes','hit','techniques','duel','experience','training'].includes(id)))throw Error('unsupported_content_kind');
+  if((kind==='starter_rules'&&id!=='default')||!editableStudioKinds.includes(kind)||(kind==='recipe'&&!['smith-crafting','equipment-upgrades'].includes(id))||(kind==='quality_rules'&&id!=='equipment-quality')||(kind==='smith_rules'&&id!=='profession')||(kind==='combat_rules'&&!['boss_daily','vitals','attributes','hit','techniques','duel','experience','training','spirit'].includes(id)))throw Error('unsupported_content_kind');
   if(typeof id!=='string'||!/^[a-z0-9][a-z0-9_.:-]{0,127}$/.test(id))throw Error('invalid_content_identity');
   const value=validateStudioDefinition(kind,data,id);
   if(!expectedData||typeof expectedData!=='object'||Array.isArray(expectedData))throw Error('content_definition_conflict');

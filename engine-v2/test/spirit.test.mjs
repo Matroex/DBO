@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {spiritBonuses,spiritRewardModifiers,spiritMinute,spiritRequirements} from '../src/character/spirit.mjs';
+import {spiritBonuses,spiritRewardModifiers,spiritMinute,spiritRequirements,legacySpiritRules,validateSpiritRules} from '../src/character/spirit.mjs';
 test('spirit ranks and legacy multipliers',()=>{
  assert.equal(spiritBonuses({stats:9}).stats,5);
  assert.equal(spiritBonuses({stats:-1}).stats,0);
@@ -30,4 +30,12 @@ test('level 36 clears remaining points',()=>{
  const result=spiritMinute({level:35,points:169,bonuses:{}},{random:()=>0});
  assert.equal(result.state.level,36);
  assert.equal(result.state.points,0);
+});
+
+test('published spirit settings can change chance and point gain without changing rank thresholds',()=>{
+ const state={level:3,points:0,bonuses:{progress:2}};
+ const rules={...legacySpiritRules,initialChancePct:50,chanceLossPerLevelPct:0,minimumChancePct:20,basePoints:2,progressRankPoints:1};
+ assert.equal(spiritMinute(state,{rules,random:()=>.49}).state.points,4);
+ assert.equal(spiritMinute(state,{rules,random:()=>.5}).state.points,0);
+ assert.throws(()=>validateSpiritRules({...rules,minimumChancePct:60}),/invalid_content_definition/);
 });

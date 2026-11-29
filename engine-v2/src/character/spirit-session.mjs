@@ -1,4 +1,4 @@
-import {spiritMinute,spiritBonuses} from './spirit.mjs';
+import {spiritMinute,spiritBonuses,legacySpiritRules,validateSpiritRules} from './spirit.mjs';
 import {loadSpiritModifiers} from './spirit-modifiers.mjs';
 export const spiritDurations=Object.freeze([1,5,30,60,120]);
 
@@ -15,9 +15,10 @@ export async function settleSpiritJob(c,characterId,{cancel=false,onlyExpired=fa
  const {rows:[row]}=await c.query('SELECT level,points,bonuses FROM character_spirit_progress WHERE character_id=$1 FOR UPDATE',[characterId]);
  let state={level:row.level,points:Number(row.points),bonuses:spiritBonuses(row.bonuses)};
  if(elapsed>processed&&modifiers===undefined)modifiers=await loadSpiritModifiers(c,characterId);
+ const rules=validateSpiritRules(job.parameters.rules??legacySpiritRules);
  const advances=[];
  for(let i=processed;i<elapsed;i++){
-  const result=spiritMinute(state,{...modifiers,random});state=result.state;advances.push(...result.advances);
+  const result=spiritMinute(state,{...modifiers,random,rules});state=result.state;advances.push(...result.advances);
  }
  const status=elapsed===duration?'completed':cancel?'cancelled':'active';
  await c.query('UPDATE character_spirit_progress SET level=$2,points=$3,bonuses=$4 WHERE character_id=$1',[characterId,state.level,state.points,JSON.stringify(state.bonuses)]);
@@ -59,7 +60,10 @@ export class SpiritService{
    if(state?.level>=36)throw Error('spirit_max_level');
    const busy=await c.query("SELECT 1 FROM training_jobs WHERE character_id=$1 AND status='active' UNION ALL SELECT 1 FROM active_world_battles WHERE character_id=$1 AND status='running'",[characterId]);
    if(busy.rowCount)throw Error('spirit_busy');
-   const {rows:[job]}=await c.query("INSERT INTO training_jobs(character_id,kind,starts_at,ends_at,status,parameters) SELECT $1,'spirit',t,t+($2::integer*interval '1 minute'),'active','{\"processed\":0}'::jsonb FROM (SELECT clock_timestamp() AS t) AS stamp RETURNING id,starts_at,ends_at,status",[characterId,minutes]);
+   const {rows:[config]}=await c.query("SELECT r.id,d.data FROM content_revisions r LEFT JOIN content_definitions d ON d.revision_id=r.id AND d.kind='combat_rules' AND d.definition_id='spirit' WHERE r.status='published'");
+   if(!config)throw Error('missing_content');
+   const rules=validateSpiritRules(config.data??legacySpiritRules);
+   const {rows:[job]}=await c.query("INSERT INTO training_jobs(character_id,revision_id,kind,starts_at,ends_at,status,parameters) SELECT $1,$3,'spirit',t,t+($2::integer*interval '1 minute'),'active',$4::jsonb FROM (SELECT clock_timestamp() AS t) AS stamp RETURNING id,starts_at,ends_at,status",[characterId,minutes,config.id,JSON.stringify({processed:0,rules})]);
    return job;
   });
  }
