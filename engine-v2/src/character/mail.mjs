@@ -1,0 +1,20 @@
+const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+export async function characterInbox(pool,accountId,id){
+ const {rows:[own]}=await pool.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2',[id,accountId]);
+ if(!own)throw Error('not_found');
+ const {rows:messages}=await pool.query('SELECT m.id,m.sender_label,m.subject,m.body,m.created_at,m.read_at,m.claimed_at,m.attachment FROM character_mail m JOIN characters c ON c.id=m.recipient_id WHERE c.id=$1 AND c.account_id=$2 ORDER BY m.created_at DESC,m.id DESC LIMIT 100',[id,accountId]);
+ return {messages};
+}
+export async function markMailRead(pool,accountId,id,messageId){
+ if(typeof messageId!=='string'||!uuid.test(messageId))throw Error('invalid_request');
+ const result=await pool.query('UPDATE character_mail m SET read_at=COALESCE(m.read_at,now()) FROM characters c WHERE m.recipient_id=c.id AND c.id=$1 AND c.account_id=$2 AND m.id=$3 RETURNING m.id,m.read_at',[id,accountId,messageId]);
+ if(!result.rowCount)throw Error('not_found');
+ return {message:result.rows[0]};
+}
+// Internal server operation. The caller is responsible for authorizing the sender and validating attachment definitions.
+export async function deliverMail(client,{recipientId,senderId=null,senderLabel,subject,body,attachment=null}){
+ if(typeof recipientId!=='string'||!uuid.test(recipientId)||typeof senderLabel!=='string'||senderLabel.length<1||senderLabel.length>64||typeof subject!=='string'||!subject.trim()||subject.length>200||typeof body!=='string'||body.length>10000)throw Error('invalid_request');
+ if(senderId!==null&&(typeof senderId!=='string'||!uuid.test(senderId)))throw Error('invalid_request');
+ const {rows:[message]}=await client.query('INSERT INTO character_mail(recipient_id,sender_id,sender_label,subject,body,attachment) VALUES($1,$2,$3,$4,$5,$6::jsonb) RETURNING id,created_at',[recipientId,senderId,senderLabel,subject,body,attachment===null?null:JSON.stringify(attachment)]);
+ return message;
+}
