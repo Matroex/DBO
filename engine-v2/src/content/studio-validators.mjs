@@ -11,7 +11,7 @@ import {validateSkillRules} from '../character/skill-tree.mjs';
 import {validateSpiritRules} from '../character/spirit.mjs';
 import {validateTrainingRules} from '../character/training.mjs';
 import {validateExperienceRules} from '../../dist/domain/progression.js';
-import {validateStarterRules} from '../../dist/domain/content.js';
+import {raceIds,validateStarterRules} from '../../dist/domain/content.js';
 import {validateCombatRules} from '../../dist/domain/combat.js';
 import {validateTechniqueRules} from '../../dist/domain/techniques.js';
 import {validateDuelRules} from '../../dist/domain/duel.js';
@@ -64,7 +64,8 @@ function quest(data){
 }
 export function validateStudioDefinition(kind,data,definitionId){
  need(record(data));
- if(kind==='starter_rules'){
+ if(kind==='race'){need(raceIds.includes(definitionId)&&label(data.name)&&typeof data.creationEnabled==='boolean');}
+ else if(kind==='starter_rules'){
   try{validateStarterRules(data);}catch{throw Error('invalid_content_definition');}
   need(record(data.stats)&&Object.keys(data.stats).length===5&&stats.every(k=>integer(data.stats[k])));
   need(integer(data.level,1,2147483647)&&integer(data.maxSlots,5,10)&&integer(data.slots,5,data.maxSlots)&&integer(data.slotCost));
@@ -125,4 +126,4 @@ export function validateStudioDefinition(kind,data,definitionId){
  else throw Error('unsupported_content_kind');
  return structuredClone(data);
 }
-export const editableStudioKinds=Object.freeze(['starter_rules','enemy','loot_table','quest','technique','pickup','plan_rules','item','recipe','quality_rules','smith_rules','combat_rules']);
+export const editableStudioKinds=Object.freeze(['race','starter_rules','enemy','loot_table','quest','technique','pickup','plan_rules','item','recipe','quality_rules','smith_rules','combat_rules']);

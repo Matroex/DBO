@@ -57,6 +57,7 @@ export class ContentStudioRepository{
   if(typeof id!=='string'||!/^[a-z0-9][a-z0-9_.:-]{0,127}$/.test(id))throw Error('invalid_content_identity');
   const value=validateStudioDefinition(kind,data,id);
   if(!expectedData||typeof expectedData!=='object'||Array.isArray(expectedData))throw Error('content_definition_conflict');
+  if(kind==='race'){const before=structuredClone(expectedData),after=structuredClone(value);delete before.creationEnabled;delete after.creationEnabled;if(JSON.stringify(Object.entries(before).sort(([a],[b])=>a.localeCompare(b)))!==JSON.stringify(Object.entries(after).sort(([a],[b])=>a.localeCompare(b))))throw Error('invalid_content_identity');}
   if(kind==='item')validateItemEdit(expectedData,value);
   if(kind==='enemy'&&(expectedData.mode!==value.mode||expectedData.mapId!==value.mapId))throw Error('invalid_content_identity');
   if(['quest','technique','pickup','plan_rules'].includes(kind)&&value.id!==id)throw Error('invalid_content_identity');
