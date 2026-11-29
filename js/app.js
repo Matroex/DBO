@@ -296,7 +296,7 @@ function renderTechniques(){
  host.innerHTML=`<section class="dbi-techniques">
  <h2>Techniki</h2><div class="dbi-techniques-divider"></div>
  <div id="dbiTechList">${visibleTechniques.length?visibleTechniques.map(t=>{
-  const rank=Math.max(1,Math.min(5,Math.floor(Number(state[t.id])||1)));
+  const rank=dbiTechniqueRank(state,t.id);
   const unlocked=dbiTechniqueUnlocked(t),step=t.upgrades[rank-1];
   return `<article class="dbi-tech-card">
    <div class="dbi-tech-art"><img src="${esc(t.images[rank-1])}" alt="Fala uderzeniowa — poziom ${rank}"></div>
@@ -781,8 +781,8 @@ function dbiCombatLayoutRead(){
 }
 function dbiCombatLayoutAvailable(){
  const skills=dbiSkillRead();
- const techniques=DBI_TECHNIQUES.filter(t=>dbiTechniqueUnlocked(t)).map(t=>({id:'tech:'+t.id,name:t.name,image:t.images[Math.max(0,Math.min(4,Number(dbiTechniqueState()[t.id]||1)-1))],kind:'Technika'}));
- const active=DBI_SKILL_NODES.filter(n=>n.type==='active'&&Number(skills[n.id])>=1).map(n=>({id:'skill:'+n.id,name:n.name,image:'assets/skills/'+n.id+'.png',kind:'Umiejętność'}));
+ const techniques=DBI_TECHNIQUES.filter(t=>dbiTechniqueUnlocked(t)).map(t=>({id:'tech:'+t.id,name:t.name,image:t.images[dbiTechniqueRank(dbiTechniqueState(),t.id)-1],kind:'Technika'}));
+ const active=DBI_SKILL_NODES.filter(n=>n.type==='active'&&dbiSkillRank(skills,n.id)>=1).map(n=>({id:'skill:'+n.id,name:n.name,image:'assets/skills/'+n.id+'.png',kind:'Umiejętność'}));
  return {techniques,active,all:[...techniques,...active]};
 }
 function dbiCombatLayoutGet(mode){
@@ -4732,7 +4732,7 @@ function dbiAutoUseRedZen(){
  items.splice(index,1);positions.splice(index,1);
  return dbiSaveInventoryTransaction(items,positions,[]);
 }
-window.DBIWorldTechniques=()=>DBI_TECHNIQUES.filter(d=>dbiTechniqueUnlocked(d)).map(d=>({id:d.id,name:d.name,image:d.images[Math.max(0,Math.min(4,Number(dbiTechniqueState()[d.id]||1)-1))],mana:d.useMana,damage:dbiTechniquePower(d.baseDamage,'pvm'),damagePvp:dbiTechniquePower(d.baseDamage,'pvp'),baseDamage:d.baseDamage}));
+window.DBIWorldTechniques=()=>DBI_TECHNIQUES.filter(d=>dbiTechniqueUnlocked(d)).map(d=>({id:d.id,name:d.name,image:d.images[dbiTechniqueRank(dbiTechniqueState(),d.id)-1],mana:d.useMana,damage:dbiTechniquePower(d.baseDamage,'pvm'),damagePvp:dbiTechniquePower(d.baseDamage,'pvp'),baseDamage:d.baseDamage}));
 // GM: rozlicz wszystkie nagrody etapu razem z ekwipunkiem i postępem.
 // Quest upgrade uses the existing equipment encoding and never creates an extra copy.
 function dbiEditorUpgradeValid(item,from,to){
