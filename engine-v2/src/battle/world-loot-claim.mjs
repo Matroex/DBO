@@ -31,7 +31,7 @@ export async function claimWorldLoot(pool,{characterId,battleId,sell=[],accountI
    // Reject impossible non-stackable claims before allocating a large batch.
    const {rows:[definition]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=$2",[row.revision_id,item.definitionId]);
    if(!definition)throw Error('Missing loot item definition');
-   if(typeof definition.data.stackable!=='boolean')throw Error('Invalid item definition or quality');
+   if(typeof definition.data.stackable!=='boolean'||!Array.isArray(definition.data.qualityIds)||!definition.data.qualityIds.includes(item.qualityId))throw Error('Invalid item definition or quality');
    const needed=definition.data.stackable?Math.ceil(item.quantity/1000000):item.quantity;
    if(needed>freeSlots)throw Error('Inventory full');
    freeSlots-=needed;
