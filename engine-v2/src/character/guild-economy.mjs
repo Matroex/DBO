@@ -36,7 +36,8 @@ export async function changeGuildEconomy(pool,accountId,id,input){
    const {rows:[old]}=await c.query('SELECT guild_id,currency,amount FROM guild_deposit_ledger WHERE character_id=$1 AND operation_id=$2',[id,input.operationId]);
    if(old){if(old.guild_id!==g.id||old.currency!=='zeni'||BigInt(old.amount)!==amount)throw Error('operation_conflict');await c.query('COMMIT');return {ok:true,replayed:true};}
    if((BigInt(g.zeni_balance)+amount).toString().length>40)throw Error('wallet_overflow');
-   await changeWallet(c,{characterId:id,currencyId:'zeni',delta:-amount,operationId:input.operationId,reason:'guild_deposit'});
+   const debit=await changeWallet(c,{characterId:id,currencyId:'zeni',delta:-amount,operationId:input.operationId,reason:'guild_deposit'});
+   if(debit.replayed)throw Error('operation_conflict');
    await c.query('UPDATE guilds SET zeni_balance=zeni_balance+$2 WHERE id=$1',[g.id,amount.toString()]);
    await c.query("INSERT INTO guild_deposit_ledger(guild_id,character_id,operation_id,currency,amount,credited) VALUES($1,$2,$3,'zeni',$4,$4)",[g.id,id,input.operationId,amount.toString()]);
   }else{
