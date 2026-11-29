@@ -77,6 +77,11 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch}={}){
     return {available:false,battle,position:null,quests:[]};
    }
   },
-  async snapshot(id){const [profile,inventory,training,spirit]=await Promise.all([this.profile(id),this.inventory(id),this.training(id),this.spirit(id)]);const [combat,skills]=await Promise.all([this.combatStats(id),this.skills(id)]);return {profile,inventory,training:training.job,spirit,combat,skills};}
+  async snapshot(id){
+   // Spirit status can settle elapsed learning and mutate persisted bonuses. Read other panels afterwards.
+   const spirit=await this.spirit(id);
+   const [profile,inventory,training,combat,skills]=await Promise.all([this.profile(id),this.inventory(id),this.training(id),this.combatStats(id),this.skills(id)]);
+   return {profile,inventory,training:training.job,spirit,combat,skills};
+  }
  };
 }
