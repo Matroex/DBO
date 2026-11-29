@@ -26,6 +26,7 @@ export function contentStudioHandler(auth,repository,{loadMaps=async()=>[],loadI
   const account=token?await auth.authenticate(token):null;
   if(!account)return reply(401,{error:'unauthorized'});
   if(!Array.isArray(account.roles)||!account.roles.some(r=>r==='gm'||r==='admin'))return reply(403,{error:'forbidden'});
+  if(publication&&['/publish','/restore'].includes(suffix)&&!account.roles.includes('admin'))return reply(403,{error:'forbidden'});
   try{
    if(publication&&suffix==='/history')return reply(200,{revisions:await publication.history()});
    if(suffix==='/catalog')return reply(200,{maps:await loadMaps(),planBonuses:planBonusCatalog(),reforgeTargetLevel:upgradeRulesV1.reforgeLevel+1,itemArt:await loadItemArt()});
@@ -34,7 +35,6 @@ export function contentStudioHandler(auth,repository,{loadMaps=async()=>[],loadI
    if(match){if(!uuid(match[1]))return reply(400,{error:'invalid_request'});const revision=await repository.revision(match[1]);return reply(200,{revision,definitions:await repository.definitions(revision.id)});}
    let x;try{x=await body(req);}catch{return reply(400,{error:'invalid_request'});}
    if(publication&&['/publish','/restore'].includes(suffix)){
-    if(!account.roles.includes('admin'))return reply(403,{error:'forbidden'});
     if(!exact(x,['revisionId','expectedPublishedId','expectedFingerprint'])||!uuid(x.revisionId)||!uuid(x.expectedPublishedId)||typeof x.expectedFingerprint!=='string'||! /^[a-f0-9]{64}$/.test(x.expectedFingerprint))return reply(400,{error:'invalid_request'});
     return reply(200,await publication.activate({...x,actorAccountId:account.id,loadMaps,restore:suffix==='/restore'}));
    }
@@ -52,7 +52,7 @@ export function contentStudioHandler(auth,repository,{loadMaps=async()=>[],loadI
     if(!exact(x,['revisionId','kind','id','data'])||!uuid(x.revisionId)||!['quest','technique','pickup','item','enemy'].includes(x.kind)||typeof x.id!=='string')return reply(400,{error:'invalid_request'});
     return reply(201,{definition:await repository.create(x)});
    }
-   if(!exact(x,['revisionId','kind','id','expectedData','data'])||!uuid(x.revisionId)||typeof x.kind!=='string'||typeof x.id!=='string'||!x.expectedData||typeof x.expectedData!=='object')return reply(400,{error:'invalid_request'});
+   if(!exact(x,['revisionId','kind','id','expectedData','data'])||!uuid(x.revisionId)||typeof x.kind!=='string'||typeof x.id!=='string'||!x.expectedData||typeof x.expectedData!=='object'||Array.isArray(x.expectedData))return reply(400,{error:'invalid_request'});
    return reply(200,{definition:await repository.edit(x)});
   }catch(e){
    if(e.message==='content_revision_missing')return reply(404,{error:e.message});
