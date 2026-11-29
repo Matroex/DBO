@@ -1,4 +1,5 @@
 import {createPlayerApi} from '/player-api.mjs';
+import {openTowerDialog} from '/tower-dialog.mjs';
 const api=createPlayerApi(),$=id=>document.getElementById(id);
 const labels={strength:'Siła',speed:'Szybkość',endurance:'Wytrzymałość',intelligence:'Inteligencja',ki:'KI',gold:'Złoto',zeni:'Zeni',dragon_coin:'Smocze monety'};
 const quality={common:'Pospolity',uncommon:'Zwyczajny',rare:'Rzadki',epic:'Epicki',legendary:'Legendarny'};
@@ -68,6 +69,8 @@ function renderQuest(){
  preserveOptions('questItem',loaded?upgradeSelection.items.map(i=>[i.id,i.name+' +'+i.from+' → +'+i.to]):[]);
  $('questStart').disabled=blocked||!q||q.started;
  $('questFight').disabled=blocked||!q?.started||q.requirement!=='story';
+ $('questClimb').hidden=q?.requirement!=='climb';
+ $('questClimb').disabled=blocked||!q?.started||q.requirement!=='climb';
  $('questClaim').disabled=blocked||!q?.started||(upgrade&&(!$('questItem').value||!loaded));
  $('questClaim').textContent=q?.button||'Odbierz etap';
 }
@@ -99,5 +102,11 @@ $('pickupCollect').onclick=command(()=>api.pickup(id(),$('pickupId').value));
 $('questId').onchange=()=>{upgradeSelection=null;renderQuest();};
 $('questCandidates').onclick=()=>run(async()=>{const q=selectedQuest();if(!q?.started||q.requirement!=='upgrade')return;const {items}=await api.questUpgradeCandidates(id(),q.id,q.stepIndex);upgradeSelection={character:id(),quest:q.id,step:q.stepIndex,items};});
 $('questStart').onclick=command(()=>api.startQuest(id(),selectedQuest().id));
+$('questClimb').onclick=()=>{
+ const q=selectedQuest();if(busy||!q?.started||q.requirement!=='climb')return;
+ const characterId=id();busy=true;render();$('status').textContent='';
+ const finish=async()=>{try{await refresh();}catch(e){$('status').textContent='Błąd: '+e.message;}finally{busy=false;render();}};
+ void openTowerDialog(api,{characterId,questId:q.id,expectedStep:q.stepIndex,onClose:()=>void finish()}).catch(e=>{$('status').textContent='Błąd: '+e.message;busy=false;render();});
+};
 $('questFight').onclick=command(()=>{const q=selectedQuest();return api.fightQuest(id(),q.id,q.stepIndex);});
 $('questClaim').onclick=command(()=>{const q=selectedQuest();return api.claimQuest(id(),q.id,q.stepIndex,q.requirement==='upgrade'?$('questItem').value:undefined);});

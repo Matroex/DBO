@@ -1,5 +1,5 @@
-import {TowerSession} from '/world-lab/tower-session.mjs';
-import {advanceTower,TOWER_TICK_MS,TOWER_SUMMIT} from '/world-lab/tower-physics.mjs';
+import {TowerSession} from './tower-session.mjs';
+import {advanceTower,TOWER_TICK_MS,TOWER_SUMMIT} from './tower-physics.mjs';
 
 // A self-contained test dialog. Prediction is visual only; completion comes from the server.
 export async function openTowerDialog(api,options){
@@ -11,10 +11,10 @@ export async function openTowerDialog(api,options){
  let closed=false,timer,frame,last=0,acc=0,predicted=null,confirmed=null;
  const session=new TowerSession(api,{...options,onState:s=>{
   confirmed=s;predicted=session.queue.reduce((state,input)=>advanceTower(state,input),s);
-  if(s.cleared){clearInterval(timer);status.textContent='Szczyt osiągnięty! Serwer potwierdził nagrodę.';options.onClear?.(s);}
+  if(s.cleared&&!closed){clearInterval(timer);status.textContent='Szczyt osiągnięty! Serwer potwierdził ukończenie wspinaczki.';options.onClear?.(s);}
  }});
  function clear(){keys.clear();pointers.clear();}
- function close(){if(closed)return;closed=true;clearInterval(timer);cancelAnimationFrame(frame);window.removeEventListener('blur',clear);dialog.remove();}
+ function close(){if(closed)return;closed=true;clearInterval(timer);cancelAnimationFrame(frame);window.removeEventListener('blur',clear);dialog.remove();options.onClose?.();}
  dialog.querySelector('[data-close]').onclick=close;
  dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
  dialog.addEventListener('keydown',e=>{if(map[e.key.toLowerCase()]){e.preventDefault();keys.add(e.key.toLowerCase());}});

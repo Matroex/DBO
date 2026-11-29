@@ -56,3 +56,10 @@ test('map pickups use owned character routes and send only pickup id',async()=>{
  assert.ok(calls[1][0].endsWith('/quests/pickups'));assert.equal(calls[1][1].method,'GET');
  assert.ok(calls[2][0].endsWith('/quests/pickup'));assert.deepEqual(JSON.parse(calls[2][1].body),{pickupId:'forest-stone'});assert.equal(calls[2][1].headers.Authorization,'Bearer '+token);
 });
+
+test('tower transport sends only quest identity and input ticks',async()=>{
+ const calls=[],api=createPlayerApi({fetchImpl:async(url,opts)=>{calls.push([url,opts]);return {ok:true,json:async()=>url.endsWith('/login')?{token}:{session:{}}};}});
+ await api.login('test','password');await api.climbStart(id,'tower',2);await api.climbTick(id,'tower',2,id,0,[1,3]);
+ assert.ok(calls[1][0].endsWith('/quests/climb-start'));assert.deepEqual(JSON.parse(calls[1][1].body),{questId:'tower',expectedStep:2});
+ assert.ok(calls[2][0].endsWith('/quests/climb-tick'));assert.deepEqual(JSON.parse(calls[2][1].body),{questId:'tower',expectedStep:2,sessionId:id,expectedTick:0,inputs:[1,3]});
+});
