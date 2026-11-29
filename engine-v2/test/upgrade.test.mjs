@@ -153,3 +153,15 @@ test('blocks special slots and preserves the browser name check on source armor'
   assert.equal(quoteUpgrade('starter-blue-kimono', 9, earth).targetId, 'earth-100-zbroja');
   assert.equal(quoteUpgrade('earth-100-zbroja', 0, earth), null);
 });
+
+test('explicit null evolution target disables the default destination; omitted target retains it',()=>{
+ const id='starter-red-staff',key='saiyan:'+id;
+ const context={race:'saiyan',catalog,bonuses:{smithRank:1}};
+ const disabled={...context,overrides:{evolutions:{[key]:{gold:0,materials:[],target:null}}}};
+ assert.equal(quoteUpgrade(id,9,disabled).targetId,null);
+ assert.equal(resolveUpgrade(starter,disabled,scaling,0),null);
+ const inherited={...context,overrides:{evolutions:{[key]:{gold:0,materials:[]}}}};
+ assert.equal(quoteUpgrade(id,9,inherited).targetId,'sayan-50-miecz');
+ const explicit={...disabled,overrides:{...disabled.overrides,upgradeRecipes:{[key+':10']:{chance:100,materials:[],target:'sayan-50-miecz'}}}};
+ assert.equal(quoteUpgrade(id,9,explicit).targetId,'sayan-50-miecz');
+});

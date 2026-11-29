@@ -64,7 +64,7 @@ export function quoteUpgrade(itemId: string, level: number, context: UpgradeCont
   const defaultTarget = recipeBook && Object.hasOwn(recipeBook, itemId) ? recipeBook[itemId] : undefined;
   const evolution = level === reforgeLevel ? overrides?.evolutions?.[key] : undefined;
   const custom = overrides?.upgradeRecipes?.[key + ':' + (level + 1)];
-  const targetId = custom && Object.hasOwn(custom, 'target') ? custom.target : evolution?.target ?? defaultTarget;
+  const targetId = custom && Object.hasOwn(custom, 'target') ? custom.target : evolution && Object.hasOwn(evolution, 'target') ? evolution.target : defaultTarget;
   const target = level === reforgeLevel && !itemId.startsWith('earth-500-') && targetId ? catalog.get(targetId) : undefined;
   const destination = target && target.id !== itemId && target.slot === item.slot &&
     standardUpgradeAllowed(target.slot) &&
