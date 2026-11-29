@@ -311,8 +311,26 @@ function renderWorld(){
  const receipt=lootReceipt?.characterId===id()?lootReceipt:null;
  $('lootReceipt').textContent=recovery?'Odbiór niepotwierdzony. Sprawdź wynik tej samej operacji.':receipt?'Serwer potwierdził odbiór łupu'+(receipt.replayed?' (odzyskano potwierdzenie)':'')+'. Pozycje ekwipunku: '+receipt.items.length+'. Sprzedaż: '+displayNumber(receipt.soldGold)+' złota.':' ';
  $('battleAutoStatus').textContent=b?.status==='running'?(battlePollPaused?'Automatyczna synchronizacja wstrzymana — odśwież stan walki.':'Automatyczna synchronizacja aktywna'):(b?.status==='finished'?'Wynik: '+(b.outcome??'—'):'');
- renderBattlePanel(w);
+ renderBattlePanel(w);renderBeanSettings();
 }
+let beanSettingsCharacter=null,beanTechniqueId=null;
+function renderBeanSettings(){
+ $('beanOptions').disabled=busy||beanSettingsCharacter!==id();
+ $('beanLoad').disabled=busy||!id();
+ const items=view?.inventory?.items??[];
+ $('beanStock').textContent=['red','blue','green'].map((color,i)=>['Czerwone','Niebieskie','Zielone'][i]+': '+items.filter(x=>x.definition_id==='zen-bean-'+color&&x.bag_slot!=null).reduce((sum,x)=>sum+BigInt(x.quantity),0n).toLocaleString('pl-PL')).join(' · ');
+}
+function applyBeanSettings(settings){
+ beanSettingsCharacter=id();beanTechniqueId=settings.techniqueId??null;
+ for(const [field,key] of [['Red','red'],['Blue','blue'],['Green','green']])$('bean'+field).checked=settings.beans[key];
+ $('beanRedAt').value=settings.beans.redAt;$('beanBlueAt').value=settings.beans.blueAt;$('beanGreenMinutes').value=settings.beans.greenMinutes;$('beanWave').checked=settings.waveEnabled;
+}
+$('beanLoad').onclick=()=>run(async()=>{const {settings}=await api.worldSettings(id());applyBeanSettings(settings);$('beanStatus').textContent='Wczytano ustawienia.';});
+$('beanSave').onclick=()=>run(async()=>{
+ if(beanSettingsCharacter!==id())return;
+ const beans={red:$('beanRed').checked,redAt:Number($('beanRedAt').value),blue:$('beanBlue').checked,blueAt:Number($('beanBlueAt').value),green:$('beanGreen').checked,greenMinutes:Number($('beanGreenMinutes').value)};
+ const {settings}=await api.saveWorldSettings(id(),{waveEnabled:$('beanWave').checked,beans,...(beanTechniqueId?{techniqueId:beanTechniqueId}:{})});applyBeanSettings(settings);$('beanStatus').textContent='Zapisano. Zmiany obowiązują od następnej walki.';
+});
 let hiddenBattleId=null,shownBattleId=null,lootSelection=new Set();
 function battleMeter(label,value,max,kind){
  const row=document.createElement('div'),caption=document.createElement('span'),bar=document.createElement('progress');row.className='engine-battle-meter '+kind;
@@ -325,7 +343,7 @@ function renderBattlePanel(w){
  $('battleShow').hidden=!hasBattle||hiddenBattleId!==b?.id;
  if(!b)return;
  $('battleLocation').textContent=w.map?.name??'Świat';
- const outcomes={victory:'Zwycięstwo',defeat:'Porażka',stopped:'Walka przerwana'};
+ const outcomes={win:'Zwycięstwo',loss:'Porażka',expired:'Czas walki upłynął',stopped:'Walka przerwana'};
  $('battleTitle').textContent=b.status==='running'?'Trwająca walka':outcomes[b.outcome]??'Walka zakończona';
  const hero=$('battleHero');hero.replaceChildren();
  const name=document.createElement('strong');name.textContent=view?.profile?.name??'Wojownik';hero.append(name,battleMeter('HP',b.hero.hp,b.hero.maxHp,'hp'),battleMeter('KI',b.hero.ki,b.hero.maxKi,'ki'));
