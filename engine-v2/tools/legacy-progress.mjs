@@ -1,6 +1,7 @@
 import {validateCombatLayout,resolveCombatLayout} from '../src/battle/combat-layout.mjs';
 import {validateTechniqueDefinition} from '../src/character/technique-catalog.mjs';
-export const progressKeys={skills:'dboidle_skills_v1_',smith:'dboidle_smith_exp_v1_',techniques:'dboidle_techniques_v1_',unlocks:'dboidle_technique_quest_unlock_v1_',layout:'dboidle_combat_layout_v1_'};
+import {spiritKeys,spiritRequirements} from '../src/character/spirit.mjs';
+export const progressKeys={skills:'dboidle_skills_v1_',smith:'dboidle_smith_exp_v1_',techniques:'dboidle_techniques_v1_',unlocks:'dboidle_technique_quest_unlock_v1_',layout:'dboidle_combat_layout_v1_',spirit:'dboidle_spiritual_v1_'};
 const req={medytacja:[],trening:['medytacja'],ogluszenie:['medytacja'],kowalstwo:['medytacja'],mistrz:['trening','ki'],ki:['trening','ogluszenie','kowalstwo'],kowalstwo2:['kowalstwo','ki'],postawa:['ki'],bron:['postawa'],uderzenie:['postawa'],wszystko:['postawa'],pogromca:['wszystko'],krwawe:['pogromca']};
 const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 function read(save,key){
@@ -28,5 +29,12 @@ export function legacyProgress(save,level,definitions){
   resolveCombatLayout(normalized,skills,techniques);
   return {mode,moves:normalized};
  });
- return {skills,smith,techniques,layouts};
+ const spirit=Object.hasOwn(save,progressKeys.spirit)?read(save,progressKeys.spirit):null;
+ if(spirit!==null){
+  const {level:lv,points,bonuses,session,log}=spirit;
+  if(Object.keys(spirit).some(k=>!['level','points','bonuses','session','log'].includes(k))||!Number.isInteger(lv)||lv<1||lv>36||typeof points!=='number'||!Number.isFinite(points)||points<0||!Number.isInteger(points*2)||(lv===36?points!==0:points>=spiritRequirements[lv-1])||!record(bonuses)||Object.entries(bonuses).some(([k,v])=>!spiritKeys.includes(k)||!Number.isInteger(v)||v<0||v>5)||Object.values(bonuses).reduce((a,b)=>a+b,0)!==lv-1||(lv>1&&!(bonuses.stats>=1)))throw Error('legacy_spirit_invalid');
+  if(session!==null&&session!==undefined)throw Error('legacy_spirit_session_requires_settlement');
+  if(log!==undefined&&(!Array.isArray(log)||log.length>15||log.some(x=>typeof x!=='string'||x.length>1000)))throw Error('legacy_spirit_history_invalid');
+ }
+ return {skills,smith,techniques,layouts,spirit};
 }

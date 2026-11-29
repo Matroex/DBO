@@ -13,3 +13,11 @@ test('migration rejects locked moves, missing prerequisites and invalid smith ex
  assert.throws(()=>legacyProgress({[k.layout]:JSON.stringify({story:['tech:wave',...Array(20).fill(null)]})},10,defs),/technique_locked/);
  assert.throws(()=>legacyProgress({[k.techniques]:'{"wave":2}'},10,defs),/legacy_techniques_invalid/);
 });
+
+test('settled spiritual progress preserves half points and original history',()=>{
+ const state={level:3,points:2.5,bonuses:{stats:1,progress:1},session:null,log:['LV 3']};
+ assert.deepEqual(legacyProgress({[k.spirit]:JSON.stringify(state)},10,defs).spirit,state);
+ assert.throws(()=>legacyProgress({[k.spirit]:JSON.stringify({...state,session:{start:0,end:60000}})},10,defs),/legacy_spirit_session_requires_settlement/);
+ assert.throws(()=>legacyProgress({[k.spirit]:JSON.stringify({...state,bonuses:{stats:5}})},10,defs),/legacy_spirit_invalid/);
+ assert.throws(()=>legacyProgress({[k.spirit]:JSON.stringify({...state,points:12})},10,defs),/legacy_spirit_invalid/);
+});

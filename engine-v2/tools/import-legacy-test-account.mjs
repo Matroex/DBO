@@ -99,6 +99,11 @@ export async function importLegacyTestAccount(pool,{bundle,legacyLogin,accountId
    if(entry.progress.smith>0)await c.query('INSERT INTO character_smith_progress(character_id,experience) VALUES($1,$2)',[hero.id,entry.progress.smith]);
    for(const technique of entry.progress.techniques)await c.query('INSERT INTO character_techniques(character_id,technique_id,level) VALUES($1,$2,$3)',[hero.id,technique.id,technique.level]);
    for(const layout of entry.progress.layouts)await c.query('INSERT INTO character_combat_layouts(character_id,mode,moves) VALUES($1,$2,$3::jsonb)',[hero.id,layout.mode,JSON.stringify(layout.moves)]);
+   if(entry.progress.spirit){
+    const {level,points,bonuses,log=[]}=entry.progress.spirit;
+    await c.query('INSERT INTO character_spirit_progress(character_id,level,points,bonuses) VALUES($1,$2,$3,$4::jsonb)',[hero.id,level,points,JSON.stringify(bonuses)]);
+    await c.query('INSERT INTO legacy_test_spirit_history(character_id,entries) VALUES($1,$2::jsonb)',[hero.id,JSON.stringify(log)]);
+   }
    await c.query("INSERT INTO character_world_location(character_id,map_id,position_x,position_y,position_at) VALUES($1,'laguna',720,550.4,clock_timestamp())",[hero.id]);
    await c.query('INSERT INTO legacy_test_imports(legacy_id,account_id,character_id,source_hash) VALUES($1,$2,$3,$4)',[entry.legacyId,accountId,hero.id,entry.hash]);created++;
   }
