@@ -539,7 +539,7 @@ function validEditorEnemy(unit){
  if(!c||typeof c!=='object'||Array.isArray(c)||!integer(unit.level??1,1,999999))return false;
  if(c.stats!==undefined&&(!c.stats||typeof c.stats!=='object'||Array.isArray(c.stats)||Object.entries(c.stats).some(([k,v])=>!['strength','speed','endurance','intelligence','ki','attack','defense','hp'].includes(k)||!integer(v,k==='hp'?1:0,999999999))))return false;
  if([c.gold,c.exp].some(v=>v!==undefined&&!integer(v,0,999999999)))return false;
- return c.drops===undefined||(Array.isArray(c.drops)&&c.drops.length<=30&&c.drops.every(row=>row&&typeof row.id==='string'&&row.id.length>0&&row.id.length<=150&&Number.isFinite(row.chance)&&row.chance>=0&&row.chance<=100&&integer(row.qty,1,100)));
+ return c.drops===undefined||(Array.isArray(c.drops)&&c.drops.length<=30&&c.drops.every(row=>window.DBIContent.validLootRow(row)&&row.id.length<=150&&row.qty<=100));
 }
 // Stable project portal IDs; legacy maps without IDs are addressed by their original coordinates.
 const dbiPortalKey=p=>p?.portalId||('xy:'+p?.x+':'+p?.y);
