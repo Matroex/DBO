@@ -157,12 +157,19 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  pool?.on('error',()=>console.error('Database pool error'));
  const host=process.env.DBO_BIND_HOST??'127.0.0.1';
  const local=['127.0.0.1','::1'].includes(host);
- let worldRuntimeAdapters=null;
- if(process.env.DBO_WORLD_RUNTIME==='staging'){
-  if(!local||!pool||!await databaseReady(pool))throw Error('World staging requires loopback, database and all migrations');
-  worldRuntimeAdapters=(await createWorldRuntime(pool)).adapters;
+ // Docker's loopback-published development profile explicitly opts in to container binding.
+ // Never enable this flag on a public deployment.
+ const localDocker=host==='0.0.0.0'&&process.env.DBO_LOCAL_DOCKER==='1';
+ const privateTest=local||localDocker;
+ const worldLab=process.env.DBO_WORLD_LAB==='1'&&privateTest;
+ let worldRuntimeAdapters=null,worldEditorInitial=null;
+ if(process.env.DBO_WORLD_RUNTIME==='staging'||worldLab){
+  if(!privateTest||!pool||!await databaseReady(pool))throw Error('World staging requires private test binding, database and all migrations');
+  const runtime=await createWorldRuntime(pool);
+  worldRuntimeAdapters=runtime.adapters;
+  if(worldLab)worldEditorInitial=runtime.initialSnapshot;
  }
- const server=makeServer({pool,worldRuntimeAdapters,worldLab:process.env.DBO_WORLD_LAB==='1'&&local});
+ const server=makeServer({pool,worldRuntimeAdapters,worldLab,worldEditorInitial});
  server.listen(port,host,()=>console.log('DBOidle API listening on '+host+':'+port));
  for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>server.close(async()=>{await pool?.end();}));
 }
