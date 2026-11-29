@@ -1,0 +1,85 @@
+import {readFile} from 'node:fs/promises';
+import {pathToFileURL} from 'node:url';
+import pg from 'pg';
+import {qualityOrder,defaultItemQuality,isEquipmentSlot} from '../src/content/item-definition.mjs';
+const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+const attributes=['strength','speed','endurance','intelligence','ki'];
+const raceIds=new Map([['Saiyan','saiyan'],['Ziemianin','ziemianin']]);
+const decimal=x=>typeof x==='number'&&Number.isSafeInteger(x)&&x>=0?String(x):typeof x==='string'&&/^\d{1,40}$/.test(x)?BigInt(x).toString():null;
+const knownKeys={inventory:'dboidle_inventory_v1_',positions:'dboidle_inventory_positions_v1_',equipment:'dboidle_equipped_v1_',gold:'dboidle_gold_v1_',zeni:'dboidle_premium_v1_',dragon:'dboidle_dragon_wallet_v1_'};
+function decode(ref){
+ if(typeof ref!=='string'||!ref.length||ref.length>4096)return null;
+ const value=ref==='starter-white-belt-plus-one'?'starter-white-belt~1':ref;
+ const m=/^([a-z0-9][a-z0-9_.:-]{0,127})(?:~(\d+)(?:~q([0-4]))?)?((?:~r[^~]+)?(?:~p)?(?:~b[^~]+)?)$/i.exec(value);
+ if(!m||!Number.isSafeInteger(Number(m[2]??0)))return null;
+ return {id:m[1],level:Number(m[2]??0),quality:m[3]===undefined?null:qualityOrder[Number(m[3])],hasModifiers:!!m[4]};
+}
+// Dry run only: do not import browser-supplied balances, privileges, credentials or state.
+export function previewLegacyImport(bundle,definitions){
+ if(!record(bundle)||bundle.format!=='dboidle-test-export-v1'||!Array.isArray(bundle.accounts)||!bundle.accounts.length||!Array.isArray(bundle.catalog))throw Error('invalid_export');
+ const items=new Map(definitions.filter(d=>d.kind==='item').map(d=>[d.id,d.data]));
+ const names=new Set(),ids=new Set(),logins=new Set(),rows=[];
+ for(const account of bundle.accounts){
+  if(!record(account)||typeof account.login!=='string'||!account.login.trim()||!Array.isArray(account.characters)||!account.characters.length)throw Error('invalid_export_account');
+  const login=account.login.trim().toLowerCase();if(logins.has(login))throw Error('duplicate_export_account');logins.add(login);
+  for(const entry of account.characters){
+   if(!record(entry)||!record(entry.character)||!record(entry.save))throw Error('invalid_export_character');
+   const c=entry.character,save=entry.save;
+   if(typeof c.id!=='string'||!c.id||ids.has(c.id)||typeof c.name!=='string'||!c.name.trim())throw Error('invalid_export_identity');
+   ids.add(c.id);
+   const issues=new Set(),unmappedFields=Object.keys(save).filter(k=>!Object.values(knownKeys).includes(k)).sort();
+   const name=c.name.trim().toLowerCase();if(names.has(name))issues.add('duplicate_character_name');names.add(name);
+   if(c.name.trim().length<3||c.name.trim().length>64)issues.add('invalid_character_name');
+   if(!raceIds.has(c.race))issues.add('unsupported_race');
+   if(!Number.isSafeInteger(c.level)||c.level<1||c.level>2147483647)issues.add('invalid_level');
+   if(c.exp!==undefined&&decimal(c.exp)===null)issues.add('invalid_experience');
+   if(!record(c.stats)||attributes.some(k=>decimal(c.stats[k])===null))issues.add('invalid_attributes');
+   const read=(key,fallback)=>{
+    if(!Object.hasOwn(save,key))return fallback;
+    if(typeof save[key]!=='string'){issues.add('invalid_save_field:'+key);return fallback;}
+    try{return JSON.parse(save[key]);}catch{issues.add('invalid_save_field:'+key);return fallback;}
+   };
+   const bag=read(knownKeys.inventory,[]),layout=read(knownKeys.positions,null),equipment=read(knownKeys.equipment,{});
+   let itemCount=0;
+   const checkRef=(ref,slot)=>{
+    itemCount++;
+    const x=decode(ref);if(!x){issues.add('invalid_item_reference');return;}
+    const d=items.get(x.id);
+    if(!d){issues.add('missing_item_definition:'+x.id);return;}
+    const q=x.quality??defaultItemQuality(d);
+    if(!q||!d.qualityIds?.includes(q))issues.add('unsupported_item_quality:'+x.id);
+    if(x.hasModifiers)issues.add('item_modifier_mapping_required:'+x.id);
+    if(x.level>2147483647||x.level>0&&(d.stackable||!isEquipmentSlot(d.slot)))issues.add('invalid_item_level:'+x.id);
+    if(slot!==undefined&&(d.slot!==slot||d.stackable||!isEquipmentSlot(slot)))issues.add('equipment_slot_mapping_required:'+x.id);
+   };
+   if(!Array.isArray(bag)||bag.length>6000)issues.add('invalid_inventory');
+   else{
+    for(const ref of bag)checkRef(ref);
+    if(layout!==null){
+     if(!record(layout)||!Array.isArray(layout.items)||!Array.isArray(layout.positions)||layout.items.length!==bag.length||layout.positions.length!==bag.length||layout.items.some((ref,i)=>ref!==bag[i]))issues.add('inventory_layout_mapping_required');
+     else for(const pos of layout.positions)if(pos!==null&&(!record(pos)||!Number.isInteger(pos.page)||pos.page<0||pos.page>=100||!Number.isInteger(pos.cell)||pos.cell<0||pos.cell>=60))issues.add('invalid_inventory_position');
+    }
+   }
+   if(!record(equipment))issues.add('invalid_equipment');
+   else for(const [set,slots] of Object.entries(equipment)){
+    if(!['Główny','PvP'].includes(set)||!record(slots)){issues.add('invalid_equipment_set');continue;}
+    for(const [slot,ref] of Object.entries(slots))if(ref!=null&&ref!=='')checkRef(ref,slot);
+   }
+   for(const field of [knownKeys.gold,knownKeys.zeni])if(Object.hasOwn(save,field)&&decimal(save[field])===null)issues.add('invalid_currency:'+field);
+   const dragon=read(knownKeys.dragon,{coins:0});
+   if(!record(dragon)||decimal(dragon.coins)===null)issues.add('invalid_currency:'+knownKeys.dragon);
+   rows.push({index:rows.length+1,itemCount,issues:[...issues].sort(),unmappedFields});
+  }
+ }
+ return {mode:'read_only_preview',importImplemented:false,accounts:bundle.accounts.length,characters:rows.length,requiresManualReview:rows.filter(r=>r.issues.length||r.unmappedFields.length).length,rows};
+}
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+ if(!process.argv[2]||!process.env.DATABASE_URL)throw Error('Usage: DATABASE_URL=... node tools/preview-legacy-import.mjs export.json');
+ const bundle=JSON.parse(await readFile(process.argv[2],'utf8'));
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL,max:1,connectionTimeoutMillis:5000});
+ try{
+  const {rows}=await pool.query("SELECT d.kind,d.definition_id AS id,d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='item'");
+  if(!rows.length)throw Error('missing_published_catalog');
+  console.log(JSON.stringify(previewLegacyImport(bundle,rows),null,2));
+ }finally{await pool.end();}
+}

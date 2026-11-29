@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {previewLegacyImport} from '../tools/preview-legacy-import.mjs';
+const definitions=[{kind:'item',id:'sword',data:{slot:'bron',stackable:false,qualityIds:['common','rare'],defaultQualityId:'rare'}}];
+const bundle=(save={})=>({format:'dboidle-test-export-v1',catalog:[],accounts:[{login:'tester',characters:[{character:{id:'legacy-1',name:'Tester',race:'Saiyan',level:1,stats:{strength:4,speed:5,endurance:6,intelligence:2,ki:2}},save}]}]});
+test('legacy migration dry run validates references without exposing private data or writing',()=>{
+ const data=bundle({'dboidle_inventory_v1_':'["sword","sword~2~q2"]','dboidle_equipped_v1_':'{"Główny":{"bron":"sword"}}','dboidle_gold_v1_':'99999999999999999999'});
+ const report=previewLegacyImport(data,definitions);
+ assert.equal(report.importImplemented,false);assert.equal(report.characters,1);assert.equal(report.rows[0].itemCount,3);assert.deepEqual(report.rows[0].issues,[]);
+ assert.ok(!JSON.stringify(report).includes('99999999999999999999'));assert.ok(!JSON.stringify(report).includes('Tester'));
+});
+test('preview identifies unknown items, unsupported modifiers, invalid values and unmapped progression',()=>{
+ const report=previewLegacyImport(bundle({'dboidle_inventory_v1_':'["missing","sword~1~q4","sword~p"]','dboidle_gold_v1_':'-1','dboidle_training_v1_':'{}'}),definitions);
+ assert.deepEqual(report.rows[0].issues,['invalid_currency:dboidle_gold_v1_','item_modifier_mapping_required:sword','missing_item_definition:missing','unsupported_item_quality:sword']);
+ assert.deepEqual(report.rows[0].unmappedFields,['dboidle_training_v1_']);assert.equal(report.requiresManualReview,1);
+});
+test('preview rejects duplicate character identities and unsupported bundles',()=>{
+ const data=bundle();data.accounts[0].characters.push(data.accounts[0].characters[0]);
+ assert.throws(()=>previewLegacyImport(data,definitions),/duplicate_export_identity/);
+ assert.throws(()=>previewLegacyImport({},definitions),/invalid_export/);
+});

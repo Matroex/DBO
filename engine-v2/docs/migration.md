@@ -30,3 +30,13 @@ Poniższe zasady są wymaganiami projektowymi, nie potwierdzonym stanem kodu.
 Przed ekstrakcją każdego modułu: odczytać kod, spisać dokładne reguły,
 zbudować fixture i porównać wyniki. Rozbieżności oznaczyć i uzgodnić;
 nie zmieniać balansu w ramach refaktoryzacji.
+
+## Podgląd migracji do Engine v2
+
+Po zbudowaniu silnika (`npm run build`) uruchom lokalnie:
+
+```sh
+DATABASE_URL=... node tools/preview-legacy-import.mjs /prywatna/sciezka/DBOidle_Postacie_Testowe.json
+```
+
+Narzędzie tylko odczytuje opublikowany katalog PostgreSQL i analizuje eksport: podstawowe dane postaci, referencje wyposażenia, jakość, poziomy ulepszeń, waluty i układ plecaka. Raport nie zawiera nazw kont, postaci ani kwot. Pola wymagające dalszego mapowania są oznaczone jawnie. To nie jest importer; w szczególności nie zatwierdza prawdziwości lokalnych zapisów ani przeniesienia bonusów planów, postępów, gildii i poczty. Nie przesyłać prywatnych eksportów do repozytorium.
