@@ -45,3 +45,7 @@ docker compose --profile staging up -d --build --wait engine
 ```
 
 Panel jest pod `http://127.0.0.1:3000/smith`. Instancja nasłuchuje tylko lokalnie. Oddzielne konta i postacie korzystają ze wspólnej bazy, a test CI sprawdza izolację ich plecaków.
+
+## Lokalna integracja świata (bez laboratorium)
+
+W katalogu `engine-v2`, po migracji osobnej bazy testowej oraz `npm run build`, uruchom `DBO_WORLD_RUNTIME=staging npm start` z ustawionym `DATABASE_URL` i adresem nasłuchu 127.0.0.1. Wymaga pełnej kopii repozytorium (katalog `data`). Udostępnia API świata i fabuły, ale nie panele laboratoryjne ani publikację administracyjną. Mapy bez zweryfikowanej geometrii pozostają niedostępne. Nie jest to tryb produkcyjny ani pełna integracja interfejsu legacy.

@@ -23,3 +23,16 @@ test('normal runtime still denies world mutations without trusted adapters',asyn
   }
  }finally{await new Promise(resolve=>server.close(resolve));}
 });
+
+test('explicit trusted runtime exposes world commands and positions without lab assets',async()=>{
+ const pool={query:async()=>{throw Error('unexpected database access');}};
+ const worldRuntimeAdapters={loadMap:async()=>null,movement:{},portals:{}};
+ const server=makeServer({pool,worldRuntimeAdapters}).listen(0,'127.0.0.1');await once(server,'listening');
+ try{
+  const root='http://127.0.0.1:'+server.address().port;
+  const base=root+'/api/v1/characters/12345678-1234-1234-1234-123456789012';
+  assert.equal((await fetch(base+'/world-position')).status,401);
+  assert.equal((await fetch(base+'/world-battle/start',{method:'POST'})).status,401);
+  for(const path of ['/world-live-lab','/world-editor-lab','/content-studio'])assert.equal((await fetch(root+path)).status,404);
+ }finally{await new Promise(resolve=>server.close(resolve));}
+});

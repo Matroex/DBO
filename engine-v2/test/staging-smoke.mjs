@@ -31,3 +31,10 @@ await Promise.all([
 const crafting=await request('/api/v1/characters/'+first.id+'/crafting',{token:first.token});
 assert.equal(crafting.recipes.length,5);
 assert.equal((await fetch(new URL('/smith',base))).status,200);
+
+// Character services are available in the normal runtime, independent of world lab.
+for(const suffix of ['/training','/spirit','/combat-layout/story','/combat-layout/pvp','/world-battle']){
+ const firstPath='/api/v1/characters/'+first.id+suffix;
+ await request(firstPath,{token:first.token});
+ await request(firstPath,{token:second.token,status:404});
+}

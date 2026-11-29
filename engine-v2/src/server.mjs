@@ -1,4 +1,6 @@
 import { createServer } from 'node:http';
+import {createWorldRuntime} from './battle/world-runtime.mjs';
+import {databaseReady} from './readiness.mjs';
 import { route } from '../dist/application/api.js';
 import { pathToFileURL } from 'node:url';
 import { AuthService } from './auth/service.mjs';
@@ -57,15 +59,16 @@ const worldEditorAssets=new Map([
  ['/world-map-graph.mjs',['../public/world-map-graph.mjs','text/javascript; charset=utf-8']],
  ['/world-editor-lab.mjs',['../public/world-editor-lab.mjs','text/javascript; charset=utf-8']]
 ]);
-export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldEditorInitial=null,onInternalError=null}={}) {
+export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRuntimeAdapters=null,worldEditorInitial=null,onInternalError=null}={}) {
  const service=pool?new AuthService(pool):null;
  const auth=service?authHandler(service):null;
  const characters=service?characterHandler(service,new CharacterService(pool)):null;
  const upgrades=service?upgradeHandler(service,pool):null;
  const inventory=service?inventoryHandler(service,pool):null;
  const plans=service?planHandler(service,pool):null;
- // Explicit programmatic test opt-in only; no CLI or production configuration enables these routes.
+ // Laboratory assets remain isolated; runtime gameplay requires trusted server adapters.
  const testWorld=worldLab&&service&&worldTestAdapters;
+ const worldAdapters=service&&(worldRuntimeAdapters||testWorld);
  const editor=worldLab&&service&&worldEditorInitial?worldEditorHandler(service,new WorldEditorRepository(pool),{initialSnapshot:worldEditorInitial,publication:new WorldEditorPublication(pool)}):null;
  const studio=editor?contentStudioHandler(service,new ContentStudioRepository(pool),{publication:new StudioPublication(pool),loadItemArt:async()=>{
   const root=new URL('../../assets/items/',import.meta.url);
@@ -75,15 +78,15 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldEdit
   const snapshot=row?.snapshot??await worldEditorInitial();
   return snapshot.maps.map(m=>({id:m.id,name:m.name,sizeX:m.sizeX,sizeY:m.sizeY,art:m.art??null,npc:(m.npc??[]).map(n=>({id:n.id??n.npcId??null,label:n.label??n.name??'',x:n.x,y:n.y,questId:n.questId??null}))}));
  }}):null;
- const quests=testWorld?questHandler(service,new QuestService(pool,{loadMap:worldTestAdapters.loadMap})):null;
+ const quests=worldAdapters?questHandler(service,new QuestService(pool,{loadMap:worldAdapters.loadMap})):null;
  const combatLayouts=service?combatLayoutHandler(service,pool):null;
  // These character services do not require world geometry adapters.
  const training=service?trainingHandler(service,new TrainingService(pool)):null;
  const spirit=service?spiritHandler(service,new SpiritService(pool)):null;
  // Read-only owned battle recovery is independent of map adapters.
  const worldStatus=service?worldStatusHandler(service,pool):null;
- const worldCommands=testWorld?worldCommandHandler(service,createGuardedWorldService(pool,{loadMap:worldTestAdapters.loadMap})):null;
- const worldPosition=testWorld?worldPositionHandler(service,createPositionService(pool,worldTestAdapters.movement,worldTestAdapters.portals)):null;
+ const worldCommands=worldAdapters?worldCommandHandler(service,createGuardedWorldService(pool,{loadMap:worldAdapters.loadMap})):null;
+ const worldPosition=worldAdapters?worldPositionHandler(service,createPositionService(pool,worldAdapters.movement,worldAdapters.portals)):null;
  return createServer({requestTimeout:15000,headersTimeout:10000},async(req,res)=>{
   let result;
   try{
@@ -114,8 +117,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldEdit
     return;
    }
    if(path==='/api/v1/ready'&&req.method==='GET'){
-    if(!pool)result={status:503,body:{status:'not_ready'}};
-    else{try{await pool.query('SELECT 1 FROM schema_migrations WHERE version=$1',['023_smith_crafting']).then(r=>{if(!r.rowCount)throw Error('migration missing');});result={status:200,body:{status:'ready'}};}catch{result={status:503,body:{status:'not_ready'}};}}
+    result=await databaseReady(pool)?{status:200,body:{status:'ready'}}:{status:503,body:{status:'not_ready'}};
    }else result=(auth?await auth(req,path):null)??(characters?await characters(req,path):null)??(inventory?await inventory(req,path):null)??(plans?await plans(req,path):null)??(upgrades?await upgrades(req,path):null)??(worldStatus?await worldStatus(req,path):null)??(worldCommands?await worldCommands(req,path):null)??(worldPosition?await worldPosition(req,path):null)??(editor?await editor(req,path):null)??(quests?await quests(req,path):null)??(spirit?await spirit(req,path):null)??(combatLayouts?await combatLayouts(req,path):null)??(training?await training(req,path):null)??(studio?await studio(req,path):null)??route(req.method??'',path);
   }catch(error){
    // Optional trusted diagnostic hook; never expose internal errors to clients.
@@ -134,7 +136,13 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  }):undefined;
  pool?.on('error',()=>console.error('Database pool error'));
  const host=process.env.DBO_BIND_HOST??'127.0.0.1';
- const server=makeServer({pool,worldLab:process.env.DBO_WORLD_LAB==='1'&&['127.0.0.1','::1'].includes(host)});
+ const local=['127.0.0.1','::1'].includes(host);
+ let worldRuntimeAdapters=null;
+ if(process.env.DBO_WORLD_RUNTIME==='staging'){
+  if(!local||!pool||!await databaseReady(pool))throw Error('World staging requires loopback, database and all migrations');
+  worldRuntimeAdapters=(await createWorldRuntime(pool)).adapters;
+ }
+ const server=makeServer({pool,worldRuntimeAdapters,worldLab:process.env.DBO_WORLD_LAB==='1'&&local});
  server.listen(port,host,()=>console.log('DBOidle API listening on '+host+':'+port));
  for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>server.close(async()=>{await pool?.end();}));
 }
