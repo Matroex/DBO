@@ -9,6 +9,8 @@ export class StudioPublication{
   return (await this.pool.query("SELECT id,revision,status,parent_revision_id,published_at FROM content_revisions WHERE status IN ('published','archived') ORDER BY revision DESC LIMIT 100")).rows;
  }
  async review(revisionId,loadMaps){
+  const {rows:[revision]}=await this.pool.query('SELECT id FROM content_revisions WHERE id=$1',[revisionId]);
+  if(!revision)throw Error('content_revision_missing');
   const rows=await readDefinitions(this.pool,revisionId),maps=await loadMaps();
   return {...auditStudioContent(rows,maps),fingerprint:hash([rows,maps])};
  }
