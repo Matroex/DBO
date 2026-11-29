@@ -10,6 +10,16 @@ export function publicWorldStatus(row){
   enemies:s.enemies.map(e=>({id:e.id,slot:e.slot??null,hp:e.hp,maxHp:e.max,...(typeof e.name==='string'?{name:e.name}:{}),...(Number.isSafeInteger(e.level)?{level:e.level}:{})})),
   earnedXp:s.earnedXp??'0',earnedGold:s.earnedGold??'0',lootClaimed:s.lootClaimed===true,pendingLoot:s.status==='finished'?(s.pendingLoot??[]).map((x,index)=>({index,definitionId:x.definitionId,qualityId:x.qualityId,quantity:x.quantity})):[]};
 }
+export async function enrichWorldLoot(pool,row,status){
+ if(!status?.pendingLoot?.length)return status;
+ const ids=[...new Set(status.pendingLoot.map(i=>i.definitionId))];
+ const {rows}=await pool.query("SELECT definition_id,data FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=ANY($2::text[])",[row.revision_id,ids]);
+ const defs=new Map(rows.map(r=>[r.definition_id,r.data]));
+ return {...status,pendingLoot:status.pendingLoot.map(i=>{
+  const d=defs.get(i.definitionId),sellable=!!d&&d.sellable!==false&&i.definitionId!=='quest-turtle-stone'&&Number.isSafeInteger(d.sell)&&d.sell>0;
+  return {...i,name:typeof d?.name==='string'?d.name:i.definitionId,image:typeof d?.image==='string'?d.image:null,sellable,saleGold:sellable?(BigInt(d.sell)*BigInt(i.quantity)).toString():'0'};
+ })};
+}
 export function worldStatusHandler(auth,pool){
  return async(req,path)=>{
   const characterId=pathPattern.exec(path)?.[1];
@@ -19,8 +29,8 @@ export function worldStatusHandler(auth,pool){
   const account=token?await auth.authenticate(token):null;
   if(!account)return reply(401,{error:'unauthorized'});
   // One statement ensures ownership and battle selection use the same database snapshot.
-  const {rows:[row]}=await pool.query("SELECT b.id,b.encounter_id,b.status,b.version,b.state FROM characters c LEFT JOIN LATERAL (SELECT id,encounter_id,status,version,state FROM active_world_battles WHERE character_id=c.id ORDER BY (status='running') DESC, (status='finished' AND state->'lootClaimed' IS DISTINCT FROM 'true'::jsonb AND CASE WHEN jsonb_typeof(state->'pendingLoot')='array' THEN jsonb_array_length(state->'pendingLoot')>0 ELSE false END) DESC,created_at DESC,id DESC LIMIT 1) b ON true WHERE c.id=$1 AND c.account_id=$2",[characterId,account.id]);
+  const {rows:[row]}=await pool.query("SELECT b.id,b.encounter_id,b.status,b.version,b.state,b.revision_id FROM characters c LEFT JOIN LATERAL (SELECT id,encounter_id,status,version,state,revision_id FROM active_world_battles WHERE character_id=c.id ORDER BY (status='running') DESC, (status='finished' AND state->'lootClaimed' IS DISTINCT FROM 'true'::jsonb AND CASE WHEN jsonb_typeof(state->'pendingLoot')='array' THEN jsonb_array_length(state->'pendingLoot')>0 ELSE false END) DESC,created_at DESC,id DESC LIMIT 1) b ON true WHERE c.id=$1 AND c.account_id=$2",[characterId,account.id]);
   if(!row)return reply(404,{error:'not_found'});
-  return reply(200,{battle:publicWorldStatus(row.id?row:null)});
+  return reply(200,{battle:await enrichWorldLoot(pool,row,publicWorldStatus(row.id?row:null))});
  };
 }
