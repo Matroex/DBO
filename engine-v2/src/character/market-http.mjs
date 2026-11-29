@@ -1,0 +1,42 @@
+import {changeMarket} from './market.mjs';
+const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/market(?:\/(\d{1,7}))?$/i;
+export async function marketView(pool,accountId,id,page=1){
+ if(!Number.isSafeInteger(page)||page<1||page>1000000)throw Error('invalid_request');
+ const c=await pool.connect();
+ try{
+  await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+  if(!(await c.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2',[id,accountId])).rowCount)throw Error('not_found');
+  const {rows:[count]}=await c.query("SELECT count(*)::text AS total FROM market_offers WHERE status='open'");
+  const columns="o.id,o.seller_id,s.name AS seller_name,o.buyer_id,b.name AS buyer_name,o.definition_id,o.quality_id,o.upgrade_level,o.quantity,o.attributes,o.price,o.status,o.created_at,o.settled_at,COALESCE(d.data->>'name',o.definition_id) AS name";
+  const joins=" FROM market_offers o JOIN characters s ON s.id=o.seller_id LEFT JOIN characters b ON b.id=o.buyer_id LEFT JOIN content_revisions r ON r.status='published' LEFT JOIN content_definitions d ON d.revision_id=r.id AND d.kind='item' AND d.definition_id=o.definition_id";
+  const {rows:offers}=await c.query("SELECT "+columns+joins+" WHERE o.status='open' ORDER BY o.created_at DESC,o.id DESC LIMIT 20 OFFSET $1",[(page-1)*20]);
+  const {rows:ownOffers}=await c.query("SELECT "+columns+joins+" WHERE o.status='open' AND o.seller_id=$1 ORDER BY o.created_at DESC,o.id DESC",[id]);
+  const {rows:history}=await c.query("SELECT "+columns+joins+" WHERE o.status='sold' AND (o.seller_id=$1 OR o.buyer_id=$1) ORDER BY o.settled_at DESC,o.id DESC LIMIT 100",[id]);
+  const {rows:items}=await c.query("SELECT i.id,i.definition_id,i.quality_id,i.upgrade_level,i.quantity,i.bag_slot,COALESCE(d.data->>'name',i.definition_id) AS name FROM inventory_items i JOIN content_revisions r ON r.status='published' JOIN content_definitions d ON d.revision_id=r.id AND d.kind='item' AND d.definition_id=i.definition_id WHERE i.character_id=$1 AND i.bag_slot IS NOT NULL AND i.definition_id NOT LIKE 'quest-%' AND lower(d.data->>'slot') NOT IN ('quest','questitem','fabularny') AND COALESCE(d.data->'tradeable','true'::jsonb)<>'false'::jsonb AND COALESCE(d.data->'questItem','false'::jsonb)='false'::jsonb ORDER BY i.bag_slot",[id]);
+  const {rows:[wallet]}=await c.query("SELECT balance FROM wallets WHERE character_id=$1 AND currency_id='gold'",[id]);
+  await c.query('COMMIT');return {offers,ownOffers,history,items,gold:wallet?.balance??'0',total:count.total,page,pageSize:20};
+ }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+}
+export function marketHandler(auth,pool){
+ return async(req,path)=>{
+  const match=pattern.exec(path);if(!match)return null;
+  const [,id,page]=match;
+  if(req.method!=='GET'&&(req.method!=='POST'||page!==undefined))return {status:405,headers:{Allow:page?'GET':'GET, POST'},body:{error:'method_not_allowed'}};
+  const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
+  const account=token?await auth.authenticate(token):null;if(!account)return {status:401,body:{error:'unauthorized'}};
+  try{
+   if(req.method==='GET')return {status:200,body:await marketView(pool,account.id,id,page===undefined?1:Number(page))};
+   let input;
+   try{
+    if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']??''))throw Error();
+    const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>4096)throw Error();chunks.push(chunk);}
+    input=JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!(input.action==='list'?['action','operationId','itemId','quantity','price']:['action','operationId','offerId']).includes(k)))throw Error();
+   }catch{return {status:400,body:{error:'invalid_request'}};}
+   return {status:200,body:await changeMarket(pool,account.id,id,input)};
+  }catch(e){
+   const errors={invalid_request:400,not_found:404,market_forbidden:403,market_invalid_item:409,market_unavailable:409,operation_conflict:409,'Inventory full':409,'Insufficient funds':409,'Wallet overflow':409,'Operation conflict':409};
+   if(Object.hasOwn(errors,e.message))return {status:errors[e.message],body:{error:e.message}};throw e;
+  }
+ };
+}
