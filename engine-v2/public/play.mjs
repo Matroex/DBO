@@ -219,12 +219,32 @@ $('mailClaim').onclick=async()=>{if(busy||currentPage!=='mail'||!mailSelected||$
 const mailButton=document.createElement('button');mailButton.type='button';mailButton.dataset.page='mail';mailButton.textContent='POCZTA';mailButton.onclick=()=>{showPage('mail','POCZTA');if(currentPage==='mail')void refreshMail();};$('nav').append(mailButton);
 let gmMailAllowed=false;
 const gmMailButton=document.createElement('button');gmMailButton.type='button';gmMailButton.dataset.page='gm-mail';gmMailButton.textContent='GM – POCZTA';gmMailButton.hidden=true;gmMailButton.onclick=()=>{if(gmMailAllowed&&api.authenticated())showPage('gm-mail','GM – POCZTA');};$('nav').append(gmMailButton);
+let gmMailItems=[];
+function resetGmMailChoices(){
+ gmMailItems=[];$('gmMailRecipient').replaceChildren(new Option('Wybierz postać',''));$('gmMailItem').replaceChildren(new Option('Bez załącznika',''));$('gmMailQuality').replaceChildren(new Option('Wybierz jakość',''));
+}
+$('gmMailItem').onchange=()=>{
+ const item=gmMailItems.find(x=>x.id===$('gmMailItem').value);
+ $('gmMailQuality').replaceChildren(new Option('Wybierz jakość',''),...(item?.qualities??[]).map(q=>new Option(q,q)));
+ if(item?.qualities?.length===1)$('gmMailQuality').value=item.qualities[0];
+};
+for(const [kind,queryId,buttonId] of [['characters','gmMailCharacterQuery','gmMailCharacterSearch'],['items','gmMailItemQuery','gmMailItemSearch']]){
+ $(buttonId).onclick=async()=>{
+  if(busy||!gmMailAllowed||currentPage!=='gm-mail')return;
+  const query=$(queryId).value.trim();if(query.length<2){$('gmMailStatus').textContent='Wpisz przynajmniej 2 znaki.';return;}
+  await run(async()=>{const {results}=await api.searchGmMail(kind,query);
+   if(kind==='characters')$('gmMailRecipient').replaceChildren(new Option('Wybierz postać',''),...results.map(x=>new Option(x.name+' · LV '+x.level,x.id)));
+   else{gmMailItems=results;$('gmMailItem').replaceChildren(new Option('Bez załącznika',''),...results.map(x=>new Option(x.name+' ('+x.id+')',x.id)));$('gmMailItem').onchange();}
+   $('gmMailStatus').textContent='Wyniki: '+results.length;
+  });
+ };
+}
 $('gmMailForm').onsubmit=async e=>{
  e.preventDefault();if(busy||!gmMailAllowed||!api.authenticated()||currentPage!=='gm-mail')return;
  const recipientId=$('gmMailRecipient').value.trim(),subject=$('gmMailSubject').value.trim(),body=$('gmMailBody').value,definitionId=$('gmMailItem').value.trim(),qualityId=$('gmMailQuality').value.trim(),quantity=Number($('gmMailQuantity').value);
  if((definitionId||qualityId)&&(!definitionId||!qualityId||!Number.isInteger(quantity)||quantity<1||quantity>4000)){$('gmMailStatus').textContent='Uzupełnij poprawnie wszystkie dane załącznika.';return;}
  if(!window.confirm('Wysłać wiadomość GM do postaci '+recipientId+'?'))return;
- await run(async()=>{const result=await api.sendGmMail({recipientId,subject,body,...(definitionId?{attachment:{definitionId,qualityId,quantity}}:{})});$('gmMailStatus').textContent='Wysłano wiadomość: '+result.message.id;$('gmMailForm').reset();});
+ await run(async()=>{const result=await api.sendGmMail({recipientId,subject,body,...(definitionId?{attachment:{definitionId,qualityId,quantity}}:{})});$('gmMailStatus').textContent='Wysłano wiadomość: '+result.message.id;$('gmMailForm').reset();resetGmMailChoices();});
 };
 for(const name of ['SPOŁECZNOŚĆ','BAZA WIEDZY']){
  const button=document.createElement('button');button.type='button';button.textContent=name;button.dataset.pending='1';button.disabled=true;button.title='Moduł oczekuje na integrację z serwerem';$('nav').append(button);
@@ -245,7 +265,7 @@ function renderHud(){
  showPage(currentPage,currentLabel);
 }
 function render(){
- if(!api.authenticated()){gmMailAllowed=false;gmMailButton.hidden=true;$('gmMailForm').reset();$('gmMailStatus').textContent='';}
+ if(!api.authenticated()){gmMailAllowed=false;gmMailButton.hidden=true;$('gmMailForm').reset();resetGmMailChoices();$('gmMailStatus').textContent='';}
  $('auth').hidden=api.authenticated();$('roster').hidden=!api.authenticated()||!!id();$('game').hidden=!api.authenticated()||!id()||!view;
  for(const b of document.querySelectorAll('button'))b.disabled=busy||b.dataset.pending==='1';
  $('storyBattleClose').disabled=false;
