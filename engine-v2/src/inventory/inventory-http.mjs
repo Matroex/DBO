@@ -1,3 +1,4 @@
+import {settleSpiritJob} from '../character/spirit-session.mjs';
 import {defaultBagCapacity,listInventory,moveBagItem} from './repository.mjs';
 import {equipItem,unequipItem} from './equipment.mjs';
 
@@ -51,6 +52,8 @@ export function inventoryHandler(auth,pool){
     return reply(404,{error:'not_found'});
    }
    if(input){
+    // Account ownership and character lock already verified. Settle elapsed learning with the old equipment before changing it.
+    if(input.action!=='move')await settleSpiritJob(db,characterId);
     const args={...input,characterId,capacity:defaultBagCapacity};
     if(input.action==='move')await moveBagItem(db,args);
     else if(input.action==='unequip')await unequipItem(db,args);
