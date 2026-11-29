@@ -1,0 +1,39 @@
+const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+export async function guildInvites(pool,accountId,id){
+ const {rows:[row]}=await pool.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2',[id,accountId]);
+ if(!row)throw Error('not_found');
+ const {rows:invites}=await pool.query('SELECT g.id AS guild_id,g.name,g.tag,i.created_at FROM guild_invites i JOIN guilds g ON g.id=i.guild_id JOIN characters c ON c.id=i.character_id WHERE i.character_id=$1 AND c.account_id=$2 ORDER BY i.created_at,g.id',[id,accountId]);
+ return {invites};
+}
+export async function changeGuildInvite(pool,accountId,id,input){
+ if(!input||!['invite','accept','decline'].includes(input.action)||typeof input.targetId!=='string'||!uuid.test(input.targetId))throw Error('invalid_request');
+ const c=await pool.connect();
+ try{
+  await c.query('BEGIN');
+  const ids=input.action==='invite'?[id,input.targetId]:[id];
+  await c.query('SELECT id FROM characters WHERE id=ANY($1::uuid[]) ORDER BY id FOR UPDATE',[ids]);
+  if(!(await c.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2',[id,accountId])).rowCount)throw Error('not_found');
+  const {rows:[member]}=await c.query('SELECT guild_id,permissions FROM guild_members WHERE character_id=$1',[id]);
+  if(input.action==='invite'){
+   if(!member)throw Error('guild_forbidden');
+   const {rows:[g]}=await c.query('SELECT id,leader_id FROM guilds WHERE id=$1 FOR UPDATE',[member.guild_id]);
+   if(!g||(g.leader_id!==id&&!member.permissions.includes('recruit')))throw Error('guild_forbidden');
+   if(input.targetId===id||!(await c.query('SELECT id FROM characters WHERE id=$1',[input.targetId])).rowCount)throw Error('invalid_request');
+   if((await c.query('SELECT 1 FROM guild_members WHERE character_id=$1',[input.targetId])).rowCount)throw Error('already_member');
+   const result=await c.query('INSERT INTO guild_invites(guild_id,character_id,invited_by) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[g.id,input.targetId,id]);
+   if(!result.rowCount)throw Error('invite_exists');
+  }else{
+   const {rows:[g]}=await c.query('SELECT id,buildings FROM guilds WHERE id=$1 FOR UPDATE',[input.targetId]);
+   if(!g||!(await c.query('SELECT 1 FROM guild_invites WHERE guild_id=$1 AND character_id=$2',[g.id,id])).rowCount)throw Error('invite_missing');
+   if(input.action==='accept'){
+    if(member)throw Error('already_member');
+    const capacity=50+2*Math.max(0,Math.min(50,Math.trunc(Number(g.buildings?.hq)||0)));
+    const {rows:[count]}=await c.query('SELECT count(*) FROM guild_members WHERE guild_id=$1',[g.id]);
+    if(Number(count.count)>=capacity)throw Error('guild_full');
+    await c.query('INSERT INTO guild_members(character_id,guild_id) VALUES($1,$2)',[id,g.id]);
+    await c.query('DELETE FROM guild_invites WHERE character_id=$1',[id]);
+   }else await c.query('DELETE FROM guild_invites WHERE guild_id=$1 AND character_id=$2',[g.id,id]);
+  }
+  await c.query('COMMIT');return {ok:true};
+ }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+}
