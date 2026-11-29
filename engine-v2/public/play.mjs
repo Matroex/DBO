@@ -47,7 +47,7 @@ async function refreshGuild(){
  try{
   const {guild}=await api.guild(character);
   if(!current())return;
-  $('guildStatus').textContent=guild?'Poziom gildii: '+guild.level+' · Członkowie: '+guild.memberCount:'Nie należysz do gildii.';
+  $('guildStatus').textContent=guild?guild.name+' · Poziom gildii: '+guild.level+' · Członkowie: '+guild.memberCount:'Nie należysz do gildii.';
   const names={hp:'HP',ki:'KI',stats:'Statystyki',attack:'Atak',hpPct:'HP (%)',kiPct:'KI (%)',statsPct:'Statystyki (%)',damagePct:'Obrażenia (%)',defensePct:'Obrona (%)',mobLevel:'Poziom mobów',training:'Trening',education:'Edukacja',smith:'Kowalstwo',regen:'Regeneracja',warLimitBonus:'Limit wojen',depositExpPct:'EXP depozytu (%)'};
   if(guild)statRows('guildRows',Object.entries(guild.bonuses??{}).filter(([,v])=>v!==0).map(([k,v])=>[names[k]??k,v]));
   if(guild){
