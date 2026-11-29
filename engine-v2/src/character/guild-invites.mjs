@@ -4,7 +4,8 @@ export async function guildInvites(pool,accountId,id){
  const {rows:[row]}=await pool.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2',[id,accountId]);
  if(!row)throw Error('not_found');
  const {rows:invites}=await pool.query('SELECT g.id AS guild_id,g.name,g.tag,i.created_at FROM guild_invites i JOIN guilds g ON g.id=i.guild_id JOIN characters c ON c.id=i.character_id WHERE i.character_id=$1 AND c.account_id=$2 ORDER BY i.created_at,g.id',[id,accountId]);
- return {invites};
+ const {rows:outgoing}=await pool.query('SELECT c.name,c.id AS character_id,i.created_at FROM guild_invites i JOIN characters c ON c.id=i.character_id JOIN guild_members m ON m.guild_id=i.guild_id JOIN characters own ON own.id=m.character_id WHERE own.id=$1 AND own.account_id=$2 ORDER BY i.created_at,c.id',[id,accountId]);
+ return {invites,outgoing};
 }
 export async function changeGuildInvite(pool,accountId,id,input){
  if(!input||!['invite','accept','decline'].includes(input.action)||typeof input.targetId!=='string'||(input.action==='invite'?(input.targetId.trim().length<1||input.targetId.trim().length>64):!uuid.test(input.targetId)))throw Error('invalid_request');
@@ -20,11 +21,12 @@ export async function changeGuildInvite(pool,accountId,id,input){
   const ids=input.action==='invite'?[id,targetId]:[id];
   await c.query('SELECT id FROM characters WHERE id=ANY($1::uuid[]) ORDER BY id FOR UPDATE',[ids]);
   if(!(await c.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2',[id,accountId])).rowCount)throw Error('not_found');
-  const {rows:[member]}=await c.query('SELECT guild_id,permissions FROM guild_members WHERE character_id=$1',[id]);
+  const {rows:[member]}=await c.query('SELECT guild_id FROM guild_members WHERE character_id=$1',[id]);
   if(input.action==='invite'){
    if(!member)throw Error('guild_forbidden');
    const {rows:[g]}=await c.query('SELECT id,leader_id FROM guilds WHERE id=$1 FOR UPDATE',[member.guild_id]);
-   if(!g||(g.leader_id!==id&&!member.permissions.includes('recruit')))throw Error('guild_forbidden');
+   const {rows:[actor]}=await c.query('SELECT permissions FROM guild_members WHERE character_id=$1 AND guild_id=$2',[id,member.guild_id]);
+   if(!g||!actor||(g.leader_id!==id&&!actor.permissions.includes('recruit')))throw Error('guild_forbidden');
    if(targetId===id||!(await c.query('SELECT id FROM characters WHERE id=$1',[targetId])).rowCount)throw Error('invalid_request');
    if((await c.query('SELECT 1 FROM guild_members WHERE character_id=$1',[targetId])).rowCount)throw Error('already_member');
    const result=await c.query('INSERT INTO guild_invites(guild_id,character_id,invited_by) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[g.id,targetId,id]);
