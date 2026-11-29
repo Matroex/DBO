@@ -1,3 +1,4 @@
+import {recordGuildActivity} from './guild-activity.mjs';
 export async function updateGuildText(pool,accountId,characterId,input){
  if(!input||!['notes','message'].includes(input.field)||typeof input.text!=='string'||input.text.length>2000)throw Error('invalid_request');
  const c=await pool.connect();
@@ -9,6 +10,7 @@ export async function updateGuildText(pool,accountId,characterId,input){
   if(!member||member.leader_id!==characterId&&!member.permissions.includes('notes'))throw Error('guild_forbidden');
   const field=input.field==='notes'?'notes':'message';
   await c.query('UPDATE guilds SET '+field+'=$2 WHERE id=$1',[member.guild_id,input.text]);
+  await recordGuildActivity(c,member.guild_id,characterId,'update_'+field);
   await c.query('COMMIT');return {field,text:input.text};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
