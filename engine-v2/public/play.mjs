@@ -17,7 +17,7 @@ let busy=false,view=null,world=null,upgradeSelection=null,layout=null,lastActivi
 const selectedQuest=()=>world?.catalog?.find(q=>q.id===$('questId').value);
 const id=()=>$('character').value;
 function lines(target,values){$(target).replaceChildren(...values.map(value=>{const p=document.createElement('p');p.textContent=value;return p;}));}
-const menuGroups=[['ŚWIAT',[['Mapa świata','world'],['Przedmioty na mapie','pickups']]],['POSTAĆ',[['Pulpit','dashboard'],['Statystyki','dashboard'],['Profil Postaci','dashboard'],['Walka','world'],['Ekwipunek','inventory'],['Misje','quests']]],['AKTYWNOŚCI',[['Trening','training'],['Rozwój Duchowy','spirit']]],['WZMOCNIENIA',[['Techniki','techniques'],['Umiejętności','skills'],['Ulepszanie','smith'],['Kowalstwo','smith']]]];
+const menuGroups=[['ŚWIAT',[['Mapa świata','world'],['Przedmioty na mapie','pickups']]],['POSTAĆ',[['Pulpit','dashboard'],['Statystyki','stats'],['Profil Postaci','profile'],['Walka','world'],['Ekwipunek','inventory'],['Misje','quests']]],['AKTYWNOŚCI',[['Trening','training'],['Rozwój Duchowy','spirit']]],['WZMOCNIENIA',[['Techniki','techniques'],['Umiejętności','skills'],['Ulepszanie','smith'],['Kowalstwo','smith']]]];
 let currentPage='dashboard',currentLabel='Pulpit';
 function showPage(page,label){
  currentPage=page;currentLabel=label;
@@ -63,12 +63,38 @@ function render(){
  renderLayout();
  renderActivityClock();
  const {profile:p,inventory,training:t,spirit:s}=view;
- lines('profile',[p.name+' · poziom '+p.level,'EXP: '+p.experience+(p.progression&&!p.progression.capped?' / '+p.progression.required:''),...(p.progression?.capped?['Maksymalny poziom']:p.progression?.pendingLevelUp?['Zgromadzone EXP wystarcza na awans — rozliczenie przy następnej nagrodzie']:p.progression?['EXP do kolejnego poziomu: '+p.progression.remaining]:[]),...Object.entries(p.stats).map(([k,v])=>(labels[k]??k)+': '+v),...Object.entries(p.baseVitals??{}).map(([k,v])=>'Bazowe '+k+': '+v),...(view.combat?['HP: '+view.combat.vitals.hp+'/'+view.combat.vitals.maxHp,'KI: '+view.combat.vitals.ki+'/'+view.combat.vitals.maxKi,'Atak: '+view.combat.attack.min+'–'+view.combat.attack.max,'Obrona: '+view.combat.armor,...Object.entries(view.combat.attributes).map(([k,v])=>(labels[k]??k)+' (łącznie): '+v)]:[]),...Object.entries(p.wallets).map(([k,v])=>(labels[k]??k)+': '+v)]);
+ renderCharacterPanels();
  renderInventory();
  renderSkills();
  renderTraining(t,s);
  renderSpirit(s,t);
 }
+const displayNumber=value=>value==null?'—':typeof value==='string'&&/^-?\d+$/.test(value)?BigInt(value).toLocaleString('pl-PL'):typeof value==='number'?value.toLocaleString('pl-PL',{maximumFractionDigits:2}):String(value);
+function statRows(target,rows,cls='dbi-stat-row'){
+ $(target).replaceChildren(...rows.map(([label,value])=>{const row=document.createElement('div'),name=document.createElement('span'),amount=document.createElement('strong');row.className=cls;name.textContent=label;amount.textContent=displayNumber(value);row.append(name,amount);return row;}));
+}
+function renderCharacterPanels(){
+ const p=view.profile,c=view.combat,v=c?.vitals;
+ const attributes=Object.keys(labels).slice(0,5).map(key=>[labels[key],c?.attributes?.[key]??null]);
+ $('dashName').textContent=p.name;$('profileName').textContent=p.name;$('profileLevel').textContent='Poziom '+p.level;$('profileAvatar').textContent=Array.from(p.name)[0]?.toUpperCase()??'';
+ statRows('dashboardRows',[['Poziom',p.level],['Doświadczenie',p.experience],['Rasa',p.race_id],['Złoto',p.wallets?.gold],['Smocze monety',p.wallets?.dragon_coin],['Zeni',p.wallets?.zeni],...['Punkty walki','Wygrane turnieje','Wygrane pojedynki PvP','Punkty sławy','Tytuł','Pokonane bossy','Zebrane smocze kule','Zdobyte medale','Osiągnięcia'].map(label=>[label,'Niedostępne w API'])],'dbi-dash-row');
+ statRows('statsBase',attributes);
+ const bonusLabels={bleedChance:'Szansa na wywołanie krwawienia',stunChance:'Szansa na ogłuszenie',stunResistance:'Odporność na omdlenia',criticalDamageReduction:'Redukcja obrażeń krytycznych',critChance:'Szansa na trafienie krytyczne',critDamage:'Premia do obrażeń krytycznych',techniqueCritChance:'Szansa na krytyczne obrażenia techniki',techniqueCritDamage:'Premia do obrażeń krytycznych technik',armorPenetration:'Redukcja pancerza wroga'};
+ statRows('statsActive',[['Wartość ataku',c?.attack?displayNumber(c.attack.min)+'–'+displayNumber(c.attack.max):null],['Obrona',c?.armor],['Punkty życia',v?.maxHp],['Punkty KI',v?.maxKi],...Object.entries(bonusLabels).filter(([k])=>Number(c?.bonuses?.[k])!==0&&c?.bonuses?.[k]!=null).map(([k,label])=>[label,displayNumber(c.bonuses[k])+'%'])]);
+ statRows('statsPassive',Object.entries(view.spirit?.state?.bonuses??{}).filter(([,rank])=>rank>0).map(([k,rank])=>[(spiritLabels[k]??k)+' — ranga',rank+'/5']));
+ if(!$('statsPassive').children.length)$('statsPassive').textContent='Brak aktywnych bonusów duchowych.';
+ statRows('profile',attributes,'profile-attribute');
+ statRows('profileSkills',(view.skills?.nodes??[]).filter(n=>n.rank>0).map(n=>[n.name,n.rank+'/10']),'profile-attribute');
+ const equipment=$('profileEquipment');equipment.replaceChildren();
+ for(const slot of slots){const item=(view.inventory.items??[]).find(i=>i.equipment_slot==='main:'+slot),wrap=document.createElement('div'),caption=document.createElement('small');caption.textContent=equipmentNames[slot]??slot;const cell=inventoryCell(item,item?.definition?.name??caption.textContent);cell.onclick=()=>showPage('inventory','Ekwipunek');wrap.append(cell,caption);equipment.append(wrap);}
+}
+$('profileEquipmentLink').onclick=()=>showPage('inventory','Ekwipunek');
+const dashSprite=new Image(),dashDirections=[[0,'Przód'],[3,'Prawo'],[1,'Tył'],[2,'Lewo']];let dashDirection=0;
+function drawDash(){const canvas=$('dbiDashSprite'),ctx=canvas.getContext('2d');ctx.clearRect(0,0,240,280);ctx.imageSmoothingEnabled=false;if(dashSprite.naturalWidth)ctx.drawImage(dashSprite,0,dashDirections[dashDirection][0]*96,80,96,30,12,180,252);else{ctx.fillStyle='#d2a95c';ctx.textAlign='center';ctx.fillText('Model niedostępny',120,140);}$('dbiDashDirection').textContent=dashDirections[dashDirection][1];}
+function rotateDash(delta){dashDirection=(dashDirection+delta+4)%4;drawDash();}
+dashSprite.onload=drawDash;dashSprite.onerror=drawDash;dashSprite.src='/engine-art/goku-walk.png';
+$('dbiDashLeft').onclick=()=>rotateDash(-1);$('dbiDashRight').onclick=()=>rotateDash(1);
+$('dbiDashSprite').onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();e.stopPropagation();rotateDash(e.key==='ArrowLeft'?-1:1);}};
 const trainingNotes=['Rozwijaj siłę fizyczną wojownika.','Trenuj szybkość swojej postaci.','Zwiększaj wytrzymałość wojownika.','Rozwijaj inteligencję swojej postaci.','Trenuj energię KI.'];
 function buildTrainingChoices(){
  for(const [i,[key,label]] of Object.entries(Object.entries(labels).slice(0,5))){
