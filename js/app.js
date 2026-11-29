@@ -235,7 +235,11 @@ const DBI_TECHNIQUES=[{
  ]
 }];
 const dbiTechKey=()=>`dboidle_techniques_v1_${dbiActive.id}`;
-function dbiTechniqueState(){try{return JSON.parse(localStorage.getItem(dbiTechKey())||'{}')||{}}catch{return {}}}
+function dbiTechniqueState(){try{const state=JSON.parse(localStorage.getItem(dbiTechKey())||'{}');return state&&typeof state==='object'&&!Array.isArray(state)?state:{}}catch{return {}}}
+function dbiTechniqueRank(state,id){
+ const value=Number(state?.[id]);
+ return Number.isFinite(value)?Math.max(1,Math.min(5,Math.floor(value))):1;
+}
 function dbiTechniqueUnlocked(def){
  // Quest odblokowujący zostanie dodany później; obecnie żadna akcja w UI nie ustawia tej flagi.
  try{const data=JSON.parse(localStorage.getItem('dboidle_technique_quest_unlock_v1_'+dbiActive.id)||'{}');return data?.[def.id]===true}catch{return false}
@@ -257,17 +261,16 @@ function dbiTechniqueLevelReached(code){
 }
 function dbiTechniqueUpgrade(def){
  if(!dbiTechniqueUnlocked(def))return {ok:false,reason:'Technika zablokowana. Odblokujesz ją później przez zadanie.'};
- const state=dbiTechniqueState(),rank=Math.max(1,Math.min(5,Math.floor(Number(state[def.id])||1)));
+ const state=dbiTechniqueState(),rank=dbiTechniqueRank(state,def.id);
  const step=def.upgrades[rank-1];
  if(!step)return {ok:false,reason:'Technika osiągnęła maksymalny poziom.'};
  if(!dbiTechniqueLevelReached(step.level))return {ok:false,reason:'Wymagany poziom postaci: '+step.level+'.'};
  if(dbiTechniqueKiStat()<step.kiStat)return {ok:false,reason:'Za niska statystyka KI.'};
  const walletKey='dboidle_gold_v1_'+dbiActive.id;
  const gold=Number(localStorage.getItem(walletKey))||0;
- if(gold<step.gold)return {ok:false,reason:'Za mało złota.'};
- localStorage.setItem(walletKey,String(gold-step.gold));
- state[def.id]=rank+1;
- localStorage.setItem(dbiTechKey(),JSON.stringify(state));
+ if(!Number.isFinite(gold)||gold<step.gold)return {ok:false,reason:'Za mało złota.'};
+ try{window.DBILocalPost.writeRaw([[walletKey,String(gold-step.gold)],[dbiTechKey(),JSON.stringify({...state,[def.id]:rank+1})]])}
+ catch{return {ok:false,reason:'Nie udało się zapisać ulepszenia. Spróbuj ponownie.'}}
  dbiRefreshHeaderWallet();
  return {ok:true};
 }
