@@ -5,6 +5,7 @@ function fixture({owned=true,busy=false,complete=true,position=true,basePixelsPe
  const calls=[];
  const c={release(){calls.push('release');},async query(sql,args){
  calls.push(sql);
+ if(sql.startsWith('SELECT id,revision_id,parameters'))return {rows:[]};
  if(sql.startsWith('SELECT id FROM characters'))return {rowCount:owned?1:0};
  if(sql.startsWith('SELECT EXISTS'))return {rows:[{busy}]};
  if(sql.startsWith('SELECT map_id'))return {rows:position?[{map_id:'forest',position_x:10,position_y:10,position_at:new Date(1000)}]:[]};
@@ -48,4 +49,12 @@ test('published speed rule changes server movement allowance without bypassing t
  const fast=fixture({basePixelsPerSecond:200});
  assert.equal((await fast.move()).x,20);
  await assert.rejects(fast.move({x:31,y:10}),/world_step_too_far/);
+});
+
+test('expired spirit settlement is checked after ownership and before movement activity gate',async()=>{
+ const f=fixture();await f.move();
+ const own=f.calls.findIndex(s=>s.startsWith('SELECT id FROM characters'));
+ const settle=f.calls.findIndex(s=>s.startsWith('SELECT id,revision_id,parameters'));
+ const busy=f.calls.findIndex(s=>s.startsWith('SELECT EXISTS'));
+ assert.ok(own>=0&&settle>own&&busy>settle);
 });
