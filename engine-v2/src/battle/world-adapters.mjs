@@ -1,3 +1,4 @@
+import {legacyBeanRules,validateBeanRules} from '../../dist/domain/world-effects.js';
 import {requireEncounterAccess} from './world-access.mjs';
 import {loadWorldGroup} from './world-group.mjs';
 import {loadWorldSettings} from './world-settings.mjs';
@@ -30,12 +31,12 @@ export async function buildWorldStart(c,{characterId,encounterId},now=Date.now()
 }
 export async function buildWorldContext(c,state,row,random=Math.random){
  const p=await refreshWorldPlayer(c,state,row);
- const defs=(await c.query("SELECT definition_id,data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id IN ('hit','techniques')",[row.revision_id])).rows;
+ const defs=(await c.query("SELECT definition_id,data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id IN ('hit','techniques','world_beans')",[row.revision_id])).rows;
  const rules=Object.fromEntries(defs.map(d=>[d.definition_id,d.data]));
  const enemies=new Map();
  for(const e of state.enemies)if(!enemies.has(e.id))enemies.set(e.id,worldHitInputs(p.snapshot,await loadWorldEnemy(c,row.revision_id,e.id),random));
  const hit=e=>{const h=enemies.get(e.id);if(!h)throw Error('Unknown battle enemy');return h;};
- return {combat:validateCombatRules(rules.hit),techniques:validateTechniqueRules(rules.techniques),beans:state.settings?.beans??{red:false,blue:false,green:false},regen:p.regen,monsterReductionPct:p.monsterReductionPct,bossReductionPct:p.bossReductionPct,outgoing:(e,w)=>hit(e).outgoing(w),incoming:e=>hit(e).incoming(),random};
+ return {combat:validateCombatRules(rules.hit),techniques:validateTechniqueRules(rules.techniques),beanRules:validateBeanRules(rules.world_beans??legacyBeanRules),beans:state.settings?.beans??{red:false,blue:false,green:false},regen:p.regen,monsterReductionPct:p.monsterReductionPct,bossReductionPct:p.bossReductionPct,outgoing:(e,w)=>hit(e).outgoing(w),incoming:e=>hit(e).incoming(),random};
 }
 export function createStagingWorldService(pool){
  return new WorldService(pool,{buildStart:buildWorldStart,buildContext:buildWorldContext,calculateKill:calculateWorldKill});

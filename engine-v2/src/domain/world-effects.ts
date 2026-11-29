@@ -29,14 +29,22 @@ export function tickBleed(e:BleedingEnemy,at:number){
 }
 export interface BeanState extends Vitals {nextGreenAt:number;greenUntil:number}
 export interface BeanOptions {green?:boolean;greenMinutes?:number;red?:boolean;redAt?:number;blue?:boolean;blueAt?:number}
-export function autoBeans(v:BeanState,at:number,o:BeanOptions,consume:(color:'green'|'red'|'blue')=>boolean){
+export const legacyBeanRules=Object.freeze({"redRestorePct":10,"blueRestorePct":100,"greenDurationMs":600000});
+export interface BeanRules {redRestorePct:number;blueRestorePct:number;greenDurationMs:number}
+export function validateBeanRules(input:unknown):BeanRules{
+ if(!input||typeof input!=='object'||Array.isArray(input))throw Error('invalid_content_definition');
+ const d=input as Record<string,unknown>;
+ if(Object.keys(d).length!==3||!['redRestorePct','blueRestorePct'].every(k=>typeof d[k]==='number'&&Number.isFinite(d[k])&&(d[k] as number)>0&&(d[k] as number)<=100)||typeof d.greenDurationMs!=='number'||!Number.isSafeInteger(d.greenDurationMs)||d.greenDurationMs<1000||d.greenDurationMs>86400000)throw Error('invalid_content_definition');
+ return {redRestorePct:d.redRestorePct as number,blueRestorePct:d.blueRestorePct as number,greenDurationMs:d.greenDurationMs};
+}
+export function autoBeans(v:BeanState,at:number,o:BeanOptions,consume:(color:'green'|'red'|'blue')=>boolean,rules:BeanRules=legacyBeanRules){
  const used:string[]=[];
  if(v.hp<=0)return used;
  if(o.green===true&&at>=v.nextGreenAt){
-  if(at>=v.greenUntil&&consume('green')){v.greenUntil=at+600000;v.nextGreenAt=at+(o.greenMinutes||10)*60000;used.push('green');}
+  if(at>=v.greenUntil&&consume('green')){v.greenUntil=at+rules.greenDurationMs;v.nextGreenAt=at+(o.greenMinutes||10)*60000;used.push('green');}
   else v.nextGreenAt=at+10000;
  }
- if(o.red!==false&&v.hp<=((o.redAt??80)/100)*v.maxHp&&consume('red')){v.hp=round(Math.min(v.maxHp,v.hp+.1*v.maxHp));used.push('red');}
- if(o.blue!==false&&v.maxKi>0&&v.ki<=((o.blueAt??40)/100)*v.maxKi&&consume('blue')){v.ki=v.maxKi;used.push('blue');}
+ if(o.red!==false&&v.hp<=((o.redAt??80)/100)*v.maxHp&&consume('red')){v.hp=round(Math.min(v.maxHp,v.hp+rules.redRestorePct/100*v.maxHp));used.push('red');}
+ if(o.blue!==false&&v.maxKi>0&&v.ki<=((o.blueAt??40)/100)*v.maxKi&&consume('blue')){v.ki=round(Math.min(v.maxKi,v.ki+rules.blueRestorePct/100*v.maxKi));used.push('blue');}
  return used;
 }
