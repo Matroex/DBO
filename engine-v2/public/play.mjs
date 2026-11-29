@@ -75,12 +75,36 @@ async function refreshGuild(){
    statRows('guildBuildings',Object.entries(planet?.buildings??{}).map(([key,level])=>[buildingNames[key]??key,'LV '+level+' / '+(key==='wars'?5:50)]));
    $('guildPlanetStatus').textContent=planet?'Poziomy budynków gildii':'Brak danych planety.';
    const races={saiyan:'Saiyan',ziemianin:'Ziemianin','demon-mrozu':'Demon mrozu',nameczanin:'Nameczanin',majin:'Majin'};
-   statRows('guildMembers',members.map(m=>[m.name,'LV '+m.level+' · '+(races[m.race_id]??m.race_id)]));
+   const host=$('guildMembers');host.replaceChildren();
+   const leader=guild.leaderId===character,allowed=key=>leader||(guild.permissions??[]).includes(key);
+   const rights={grant:'Nadawanie uprawnień',notes:'Edytowanie notatek',upgrade:'Ulepszanie',group:'Wiadomości grupowe',war:'Wypowiadanie wojen',recruit:'Rekrutacja',manage:'Zarządzanie członkami'};
+   for(const m of members){
+    const row=document.createElement('div'),label=document.createElement('span');row.className='dbi-stat-row';label.textContent=m.name+' · LV '+m.level+' · '+(races[m.race_id]??m.race_id)+(m.id===guild.leaderId?' · Przywódca':' · Członek');row.append(label);
+    const actionButton=(title,action,question)=>{const b=document.createElement('button');b.type='button';b.textContent=title;b.disabled=busy;b.onclick=()=>{if(current()&&!busy&&window.confirm(question))void submitGuildMember(action,m.id);};row.append(b);};
+    if(m.id!==character&&m.id!==guild.leaderId){
+     if(allowed('manage'))actionButton('Usuń','kick','Usunąć '+m.name+' z gildii?');
+     if(leader)actionButton('Przekaż przywództwo','promote','Przekazać przywództwo postaci '+m.name+'?');
+     if(allowed('grant')){
+      const form=document.createElement('form'),checks=[];
+      for(const [key,title] of Object.entries(rights)){const l=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.checked=(m.permissions??[]).includes(key);input.disabled=!allowed(key);checks.push([key,input]);l.append(input,document.createTextNode(title));form.append(l);}
+      const save=document.createElement('button');save.type='submit';save.textContent='Zapisz uprawnienia';form.append(save);
+      form.onsubmit=e=>{e.preventDefault();if(current()&&!busy)void submitGuildMember('permissions',m.id,checks.filter(([,input])=>input.checked).map(([key])=>key));};row.append(form);
+     }
+    }
+    if(m.id===character&&(!leader||members.length===1))actionButton('Opuść gildię','leave',leader?'Rozwiązać gildię?':'Opuścić gildię?');
+    host.append(row);
+   }
    $('guildMemberStatus').textContent=members.length?'Lista członków: '+members.length:'Brak członków do wyświetlenia.';
   }
  }catch(e){if(current()){$('guildStatus').textContent='Nie udało się pobrać danych gildii: '+e.message;$('guildMemberStatus').textContent='';$('guildPlanetStatus').textContent='';}}
 }
 $('guildRefresh').onclick=()=>void refreshGuild();
+async function submitGuildMember(action,targetId,permissions){
+ if(busy||currentPage!=='guild'||!id())return;
+ const character=id();let saved=false;
+ await run(async()=>{await api.changeGuildMember(character,action,targetId,permissions);saved=true;if(action==='leave')await refresh();});
+ if(saved&&character===id()&&currentPage==='guild')await refreshGuild();
+}
 async function submitGuildInvite(action,targetId){
  if(busy||currentPage!=='guild'||!id())return;
  const character=id();let saved=false;
