@@ -30,6 +30,8 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch}={}){
   createGuild:(id,name,tag,currency)=>post(character(id,'/guild'),{name,tag,currency}),
   guildMembers:id=>request(character(id,'/guild/members')),
   guildPlanet:id=>request(character(id,'/guild/planet')),
+  guildNotes:id=>request(character(id,'/guild/notes')),
+  saveGuildText:(id,field,text)=>post(character(id,'/guild/notes'),{field,text}),
   skills:id=>request(character(id,'/skills')),
   spendSkill:(id,skillId,expectedRank)=>post(character(id,'/skills'),{skillId,expectedRank}),
   inventory:id=>request(character(id,'/inventory')),
