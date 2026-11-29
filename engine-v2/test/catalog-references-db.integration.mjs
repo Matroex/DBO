@@ -25,8 +25,9 @@ test('published loot and quest reward catalogs reference existing items',async()
     for(const m of r.materials??[])check(id,m.id);
     for(const output of r.outputs??[])check(id,output);
    }
-   if(d.kind==='recipe'&&d.id==='equipment-upgrades')for(const [key,r] of Object.entries(d.data.upgradeRecipes??{})){
-    check(key,key.split(':')[1]);for(const m of r.materials??[])check(key,m.id);
+   if(d.kind==='recipe'&&d.id==='equipment-upgrades')for(const kind of ['upgradeRecipes','evolutions'])for(const [key,r] of Object.entries(d.data[kind]??{})){
+    check(key,key.split(':')[1]);if(r.target)check(key,r.target);
+    for(const m of r.materials??[])check(key,m.id);
    }
    if(d.kind==='quality_rules')for(const r of d.data.recipes??[])for(const m of r.materials??[])check(d.id,m.id);
   }
