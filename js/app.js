@@ -777,7 +777,7 @@ const dbiCombatCanPlace=(moves,index,id)=>!id||moves.every((existing,i)=>existin
 let dbiCombatLayoutMode='story';
 const dbiCombatLayoutKey=()=>`dboidle_combat_layout_v1_${dbiActive?.id||'none'}`;
 function dbiCombatLayoutRead(){
- try{const value=JSON.parse(localStorage.getItem(dbiCombatLayoutKey())||'{}');return value&&typeof value==='object'?value:{}}catch{return {}}
+ try{const value=JSON.parse(localStorage.getItem(dbiCombatLayoutKey())||'{}');return value&&typeof value==='object'&&!Array.isArray(value)?value:{}}catch{return {}}
 }
 function dbiCombatLayoutAvailable(){
  const skills=dbiSkillRead();
@@ -785,18 +785,21 @@ function dbiCombatLayoutAvailable(){
  const active=DBI_SKILL_NODES.filter(n=>n.type==='active'&&dbiSkillRank(skills,n.id)>=1).map(n=>({id:'skill:'+n.id,name:n.name,image:'assets/skills/'+n.id+'.png',kind:'Umiejętność'}));
  return {techniques,active,all:[...techniques,...active]};
 }
+function dbiCombatNormalizeMoves(raw){
+ return Array.from({length:21},(_,i)=>Array.isArray(raw)&&typeof raw[i]==='string'&&raw[i]?raw[i]:null);
+}
 function dbiCombatLayoutGet(mode){
  const raw=dbiCombatLayoutRead()[mode];
- return Array.from({length:21},(_,i)=>typeof raw?.[i]==='string'?raw[i]:null);
+ return dbiCombatNormalizeMoves(raw);
 }
 function dbiCombatLayoutSet(mode,index,id){
- if(!['story','pvp'].includes(mode)||index<0||index>=21)return false;
+ if(!dbiActive?.id||!['story','pvp'].includes(mode)||!Number.isInteger(index)||index<0||index>=21)return false;
  const available=dbiCombatLayoutAvailable().all;
  if(id!==null&&!available.some(x=>x.id===id))return false;
- const data=dbiCombatLayoutRead(),moves=dbiCombatLayoutGet(mode);
+ const data=dbiCombatLayoutRead(),moves=dbiCombatNormalizeMoves(data[mode]);
  if(!dbiCombatCanPlace(moves,index,id))return false;
  moves[index]=id;data[mode]=moves;
- localStorage.setItem(dbiCombatLayoutKey(),JSON.stringify(data));return true;
+ try{window.DBILocalPost.write([[dbiCombatLayoutKey(),data]]);return true}catch{return false}
 }
 function renderCombatLayout(){
  hideItemPopups();
@@ -1011,7 +1014,7 @@ function dbiCombatFighterTechniques(character,mode){
  if(!id)return {moves:Array(21).fill(null),unlocked:[]};
  const layout=dbiRankRead('dboidle_combat_layout_v1_'+id,{});
  const unlock=dbiRankRead('dboidle_technique_quest_unlock_v1_'+id,{});
- const moves=Array.from({length:21},(_,i)=>typeof layout?.[mode]?.[i]==='string'?layout[mode][i]:null);
+ const moves=dbiCombatNormalizeMoves(layout?.[mode]);
  return {moves,unlocked:DBI_TECHNIQUES.filter(t=>unlock?.[t.id]===true).map(t=>({id:t.id,name:t.name,baseDamage:t.baseDamage,mana:t.useMana}))};
 }
 function dbiArenaPvpStats(character,isSelf){
