@@ -1,3 +1,4 @@
+import {legacySpiritRules} from '../character/spirit.mjs';
 import {validateItemEdit} from './item-definition.mjs';
 import {validateStudioDefinition,editableStudioKinds} from './studio-validators.mjs';
 // Use existing versioned content tables, not parallel copies of gameplay definitions.
@@ -24,7 +25,7 @@ export class ContentStudioRepository{
    const {rows:[draft]}=await c.query('INSERT INTO content_revisions(schema_version,parent_revision_id) VALUES($1,$2) RETURNING id,revision,schema_version',[base.schema_version,base.id]);
    await c.query('INSERT INTO content_definitions(revision_id,kind,definition_id,data) SELECT $1,kind,definition_id,data FROM content_definitions WHERE revision_id=$2',[draft.id,base.id]);
    await c.query("INSERT INTO content_definitions(revision_id,kind,definition_id,data) VALUES($1,'combat_rules','training',$2::jsonb) ON CONFLICT DO NOTHING",[draft.id,JSON.stringify({bodyBase:2,soulBase:0,levelFactor:1,hourMultiplier:1.5})]);
-   await c.query("INSERT INTO content_definitions(revision_id,kind,definition_id,data) VALUES($1,'combat_rules','spirit',$2::jsonb) ON CONFLICT DO NOTHING",[draft.id,JSON.stringify({initialChancePct:100,chanceLossPerLevelPct:5,minimumChancePct:30,basePoints:1,progressRankPoints:.5})]);
+   await c.query("INSERT INTO content_definitions(revision_id,kind,definition_id,data) VALUES($1,'combat_rules','spirit',$2::jsonb) ON CONFLICT DO NOTHING",[draft.id,JSON.stringify(legacySpiritRules)]);
    await c.query("INSERT INTO content_definitions(revision_id,kind,definition_id,data) VALUES($1,'combat_rules','skills',$2::jsonb) ON CONFLICT DO NOTHING",[draft.id,JSON.stringify({levelsPerPoint:5})]);
    await c.query("INSERT INTO content_definitions(revision_id,kind,definition_id,data) VALUES($1,'combat_rules','movement',$2::jsonb) ON CONFLICT DO NOTHING",[draft.id,JSON.stringify({basePixelsPerSecond:145})]);
    await c.query("INSERT INTO content_definitions(revision_id,kind,definition_id,data) VALUES($1,'combat_rules','passive_skills',$2::jsonb) ON CONFLICT DO NOTHING",[draft.id,JSON.stringify({"stats":50,"attack":5,"trainingBase":1,"trainingResult":1,"critDamage":0.1,"techCritDamage":0.5,"techniqueAttack":10,"techCritChance":0.5,"hp":100,"defense":20,"doubleBossDrop":0.5,"mobGold":10,"mobExp":10,"doublePvmExp":1,"upgrade":1,"quality":1,"materialDiscount":1,"addBonus":1})]);

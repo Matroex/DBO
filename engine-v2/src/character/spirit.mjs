@@ -12,11 +12,13 @@ export function spiritRewardModifiers(ranks){
 }
 
 export const spiritRequirements=Object.freeze([5,8,12,16,20,25,30,35,40,45,50,55,60,65,70,...Array.from({length:20},(_,i)=>75+i*5)]);
-export const legacySpiritRules=Object.freeze({initialChancePct:100,chanceLossPerLevelPct:5,minimumChancePct:30,basePoints:1,progressRankPoints:.5});
+export const legacySpiritRules=Object.freeze({initialChancePct:100,chanceLossPerLevelPct:5,minimumChancePct:30,basePoints:1,progressRankPoints:.5,requirements:spiritRequirements});
 export function validateSpiritRules(r){
- const keys=Object.keys(legacySpiritRules);
- if(!r||typeof r!=='object'||Array.isArray(r)||Object.keys(r).length!==keys.length||!keys.every(k=>typeof r[k]==='number'&&Number.isFinite(r[k])&&r[k]>=0&&r[k]<=100)||r.minimumChancePct>r.initialChancePct)throw Error('invalid_content_definition');
- return {...r};
+ const keys=Object.keys(legacySpiritRules).filter(k=>k!=='requirements');
+ if(!r||typeof r!=='object'||Array.isArray(r)||Object.keys(r).some(k=>!keys.includes(k)&&k!=='requirements')||!keys.every(k=>typeof r[k]==='number'&&Number.isFinite(r[k])&&r[k]>=0&&r[k]<=100)||r.minimumChancePct>r.initialChancePct)throw Error('invalid_content_definition');
+ const requirements=Object.hasOwn(r,'requirements')?r.requirements:spiritRequirements;
+ if(!Array.isArray(requirements)||requirements.length!==35||requirements.some(n=>!Number.isSafeInteger(n)||n<1||n>1000000))throw Error('invalid_content_definition');
+ return {...r,requirements:[...requirements]};
 }
 export function spiritMinute(state,{signChancePct=0,earnChancePct=0,extraPointChancePct=0,random=Math.random,rules=legacySpiritRules}={}){
  rules=validateSpiritRules(rules);
@@ -30,8 +32,8 @@ export function spiritMinute(state,{signChancePct=0,earnChancePct=0,extraPointCh
  if(roll()<chance){
   next.points+=rules.basePoints+rules.progressRankPoints*next.bonuses.progress;
   if(extraPointChancePct>0&&roll()*100<extraPointChancePct)next.points++;
-  while(next.level<36&&next.points>=spiritRequirements[next.level-1]){
-   next.points-=spiritRequirements[next.level-1];next.level++;
+  while(next.level<36&&next.points>=rules.requirements[next.level-1]){
+   next.points-=rules.requirements[next.level-1];next.level++;
    const pool=next.level===2?['stats']:spiritKeys.filter(k=>next.bonuses[k]<5);
    const key=pool[Math.floor(roll()*pool.length)];
    if(key){next.bonuses[key]++;advances.push({level:next.level,bonus:key});}

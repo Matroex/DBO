@@ -39,3 +39,15 @@ test('published spirit settings can change chance and point gain without changin
  assert.equal(spiritMinute(state,{rules,random:()=>.5}).state.points,0);
  assert.throws(()=>validateSpiritRules({...rules,minimumChancePct:60}),/invalid_content_definition/);
 });
+
+test('all 35 spirit thresholds are editable and previous sessions retain legacy defaults',()=>{
+ const requirements=[...spiritRequirements];requirements[0]=2;
+ const rules=validateSpiritRules({...legacySpiritRules,requirements});
+ const initial={level:1,points:1,bonuses:{}};
+ assert.equal(spiritMinute(initial,{rules,random:()=>0}).state.level,2);
+ const old={...legacySpiritRules};delete old.requirements;
+ assert.equal(spiritMinute(initial,{rules:old,random:()=>0}).state.level,1);
+ assert.throws(()=>validateSpiritRules({...rules,requirements:[1]}),/invalid_content_definition/);
+ assert.throws(()=>validateSpiritRules({...rules,requirements:Array(35).fill(0)}),/invalid_content_definition/);
+ assert.throws(()=>validateSpiritRules({...rules,requirements:null}),/invalid_content_definition/);
+});
