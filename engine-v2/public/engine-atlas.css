@@ -754,3 +754,72 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 
 
 #game #pageBody>section.dbi-skill-panel{border:16px solid transparent;border-image:url('/engine-art/ui/dojo-controls/planner-frame-clean.webp') 16 stretch;background:linear-gradient(150deg,#192d44,#0b192c);padding:9px 18px 15px}#game .dbi-skill-node{margin:0}#game .dbi-tech-card{grid-template-columns:1fr;min-height:0}#layoutRounds{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px}#layoutRounds label{margin:0;padding:8px;border:1px solid #536777;background:#10263b}#layoutRounds select{width:100%}
+
+.dbi-combat-panel{color:#e4e9ef;max-width:1200px;margin:auto}.dbi-combat-head{text-align:center;border-bottom:1px solid #657585;margin-bottom:18px;padding-bottom:10px}.dbi-combat-head h2{margin:0 0 6px;color:#edcb86}.dbi-combat-head p{margin:0;color:#b8c8d4;font-size:13px}.dbi-combat-layout{display:grid;grid-template-columns:minmax(165px,1fr) minmax(300px,2.5fr) minmax(165px,1fr);gap:16px;align-items:stretch}.dbi-combat-side{border:1px solid #7a6c50;border-radius:5px;background:#111e2a;min-height:590px}.dbi-combat-side h3{font-size:14px;text-align:center;margin:0;padding:12px;background:#243442;color:#efcb85;border-bottom:1px solid #7a6c50}.dbi-combat-sources{padding:10px;display:grid;align-content:start;gap:9px}.dbi-combat-source{display:flex;align-items:center;gap:9px;padding:8px;border:1px solid #54677a;border-radius:5px;background:#1c3040;cursor:grab;min-height:66px;font-size:12px}.dbi-combat-source:hover,.dbi-combat-source.chosen{border-color:#edc76d;box-shadow:0 0 0 1px #edc76d}.dbi-combat-source img{width:50px;height:50px;object-fit:cover;border-radius:4px}.dbi-combat-empty{color:#98a9b9;font-size:13px;text-align:center;padding:15px 6px}.dbi-combat-center{min-width:0}.dbi-combat-tabs{display:flex;gap:10px;margin-bottom:15px}.dbi-combat-tabs button{flex:1;padding:11px;border:1px solid #66778a;background:#182a3a;color:#c4d2df;cursor:pointer;border-radius:4px}.dbi-combat-tabs button.selected{background:#71562e;border-color:#e0b763;color:#fff4d7;font-weight:700}.dbi-combat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}.dbi-combat-slot{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:74px;padding:8px 3px 4px;border:1px solid #62778b;background:#182b3a;color:#e3eaf1;border-radius:5px;cursor:pointer;overflow:hidden}.dbi-combat-slot:hover,.dbi-combat-slot.drop-target{border-color:#eac277;background:#304258}.dbi-combat-slot.filled{border-color:#c5a15c;background:#263747}.dbi-combat-order{position:absolute;top:4px;left:6px;color:#8fa6b7;font-size:10px}.dbi-combat-normal{font-size:12px;font-weight:600}.dbi-combat-slot img{width:38px;height:38px;object-fit:cover;border-radius:3px}.dbi-combat-slot-label{font-size:10px;text-align:center;line-height:1.2;margin-top:3px;max-width:100%;overflow-wrap:anywhere}.dbi-combat-feedback{font-size:12px;color:#b4c6d4;min-height:38px;margin-top:12px}.dbi-combat-foot{font-size:12px;color:#a9b9c7;margin:20px 0 0}.dbi-combat-source:focus-visible,.dbi-combat-slot:focus-visible{outline:2px solid #f3c66b;outline-offset:2px}@media(max-width:760px){.dbi-combat-layout{grid-template-columns:1fr 1fr}.dbi-combat-center{grid-column:1/-1;grid-row:2}.dbi-combat-side{min-height:160px}.dbi-combat-grid{gap:8px}.dbi-combat-slot{min-height:65px}} 
+.game.atlas-app .atlas-view #pageBody>.dbi-combat-panel{
+  box-sizing:border-box;
+  max-width:none;
+  margin:0;
+  padding:clamp(7px,.8vw,14px);
+  color:#e8f0f7;
+  background:radial-gradient(ellipse at 26% 3%,#24446530,transparent 53%),#081624;
+}
+.game.atlas-app .atlas-view .dbi-combat-head{
+  position:relative;
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:6px 20px;
+  min-height:64px;
+  padding:8px clamp(12px,1.7vw,26px) 15px;
+  margin:0 0 11px;
+  border:0;
+  border-bottom:1px solid #465c75;
+  text-align:left;
+  background:linear-gradient(100deg,#081523e9,#101f35ed 60%,#091a2bf5);
+}
+.game.atlas-app .atlas-view .dbi-combat-head h2{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  margin:0;
+  color:#fff2d7;
+  font:italic 700 clamp(27px,2.3vw,41px)/1.1 Georgia,serif;
+  text-shadow:none;
+  white-space:nowrap;
+}
+.game.atlas-app .atlas-view .dbi-combat-head h2::before{
+  content:'';
+  display:block;
+  flex:none;
+  width:clamp(30px,2.8vw,44px);
+  height:clamp(32px,2.8vw,44px);
+  background:url('/engine-art/ui/dojo-controls/battle.png') center/contain no-repeat;
+  filter:drop-shadow(0 1px 2px #0008);
+}
+.game.atlas-app .atlas-view .dbi-combat-head::after{
+  content:'';
+  position:absolute;
+  left:clamp(12px,1.7vw,26px);
+  bottom:5px;
+  height:4px;
+  width:clamp(160px,18vw,270px);
+  background:linear-gradient(90deg,#f78625,#ffb351 55%,transparent);
+  transform:skew(-29deg);
+  pointer-events:none;
+}
+.game.atlas-app .atlas-view .dbi-combat-head p{
+  margin:0;
+  max-width:580px;
+  color:#d8e2ef;
+  font:clamp(11px,.89vw,14px)/1.32 Georgia,serif;
+}
+.game.atlas-app .atlas-view .dbi-combat-layout{
+  display:grid;
+  grid-template-columns:minmax(175px,1fr) minmax(330px,2.3fr) minmax(175px,1fr);
+  gap:clamp(7px,.9vw,13px);
+  align-items:stretch;
+  min-width:0;
+}
+
+#game #layoutRounds.dbi-combat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}#game .dbi-combat-source[aria-pressed=true]{border-color:#edc76d;box-shadow:0 0 0 1px #edc76d}#game .dbi-combat-source{margin:0;width:100%;text-align:left}#game .dbi-combat-slot{margin:0;min-width:0}#game .dbi-tech-card{grid-template-columns:minmax(100px,170px) minmax(0,1fr)}
