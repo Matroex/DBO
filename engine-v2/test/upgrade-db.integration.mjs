@@ -170,6 +170,14 @@ test('upgrade charges once, rolls back incomplete payment and preserves a reforg
   const post=input=>fetch(path,{method:'POST',headers,body:JSON.stringify(input)});
   const probe=view.items.find(item=>item.id===probeId);
   assert.equal(probe.quote.chance,37);
+  await pool.query("INSERT INTO character_spirit_progress(character_id,level,bonuses) VALUES($1,4,'{\"upgrade\":2,\"stats\":1}'::jsonb)",[characterId]);
+  const spiritualProbe=(await (await fetch(path,{headers})).json()).items.find(item=>item.id===probeId);
+  assert.equal(spiritualProbe.quote.chance,39);
+  assert.notEqual(spiritualProbe.quoteKey,probe.quoteKey);
+  const beforeSpirit=await post({itemId:probeId,operationId:randomUUID(),expectedQuote:probe.quoteKey});
+  assert.equal(beforeSpirit.status,409);
+  assert.deepEqual(await beforeSpirit.json(),{error:'quote_changed'});
+  await pool.query('DELETE FROM character_spirit_progress WHERE character_id=$1',[characterId]);
   assert.deepEqual(probe.quote.materials.map(material=>material.count),[1,1,1]);
   await pool.query("UPDATE inventory_items SET upgrade_level=4 WHERE character_id=$1 AND equipment_slot='main:symbol'",[characterId]);
   const changed=await post({itemId:probeId,operationId:randomUUID(),expectedQuote:probe.quoteKey});
