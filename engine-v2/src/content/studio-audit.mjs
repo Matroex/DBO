@@ -11,7 +11,7 @@ export function auditStudioContent(definitions,maps){
   if(d.kind==='item')items.add(d.id);
   if(d.kind==='plan_rules'&&d.data?.id!==d.id)add(d.id,null,'identity_mismatch',d.data?.id);
   if(d.kind==='technique'){techniques.add(d.id);if(d.data?.id!==d.id)add(d.id,null,'identity_mismatch',d.data?.id);}
-  if(editableStudioKinds.includes(d.kind)&&(d.kind!=='combat_rules'||['boss_daily','vitals','attributes','hit','techniques','duel','experience','training','spirit','skills','movement','item_scaling'].includes(d.id))&&(d.kind!=='recipe'||['smith-crafting','equipment-upgrades'].includes(d.id)))try{validateStudioDefinition(d.kind,d.data,d.id);}catch{add(d.id,null,'invalid_definition',d.kind);}
+  if(editableStudioKinds.includes(d.kind)&&(d.kind!=='combat_rules'||['boss_daily','vitals','attributes','hit','techniques','duel','experience','training','spirit','skills','movement','item_scaling','sign_bonuses'].includes(d.id))&&(d.kind!=='recipe'||['smith-crafting','equipment-upgrades'].includes(d.id)))try{validateStudioDefinition(d.kind,d.data,d.id);}catch{add(d.id,null,'invalid_definition',d.kind);}
  }
  for(const d of definitions.filter(d=>d.kind==='pickup')){
   const p=d.data;
@@ -26,6 +26,7 @@ export function auditStudioContent(definitions,maps){
    else if(p.when!=='complete'&&!q.steps?.[p.stage])add(d.id,null,'missing_pickup_step',p.questId+':'+p.stage);
   }
  }
+ for(const d of definitions.filter(d=>d.kind==='combat_rules'&&d.id==='sign_bonuses'))for(const key of Object.keys(d.data??{}))if(!items.has(key))add(d.id,null,'missing_sign_item',key);
  const itemCatalog=new Map(definitions.filter(d=>d.kind==='item').map(d=>[d.id,d.data]));
  const races=new Set(definitions.filter(d=>d.kind==='race').map(d=>d.id));
  for(const d of definitions.filter(d=>d.kind==='recipe'&&d.id==='smith-crafting')){
