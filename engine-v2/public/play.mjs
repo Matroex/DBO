@@ -85,7 +85,7 @@ async function refreshGuild(){
    for(const [action,title] of [['accept','Akceptuj'],['decline','Odrzuć']]){if(action==='accept'&&guild)continue;const b=document.createElement('button');b.type='button';b.textContent=title;b.onclick=()=>{if(current())void submitGuildInvite(action,invite.guild_id);};row.append(b);}
    $('guildInvites').append(row);
   }
-  $('guildStatus').textContent=guild?guild.name+(guild.tag?' ['+guild.tag+']':'')+' · Poziom gildii: '+guild.level+' · Członkowie: '+guild.memberCount:'Nie należysz do gildii.';
+  $('guildStatus').textContent=guild?guild.name+(guild.tag?' ['+guild.tag+']':'')+' · Poziom gildii: '+guild.level+' · Członkowie: '+guild.memberCount+' / '+guild.capacity:'Nie należysz do gildii.';
   const names={hp:'HP',ki:'KI',stats:'Statystyki',attack:'Atak',hpPct:'HP (%)',kiPct:'KI (%)',statsPct:'Statystyki (%)',damagePct:'Obrażenia (%)',defensePct:'Obrona (%)',mobLevel:'Poziom mobów',training:'Trening',education:'Edukacja',smith:'Kowalstwo',regen:'Regeneracja',warLimitBonus:'Limit wojen',depositExpPct:'EXP depozytu (%)'};
   if(guild)statRows('guildRows',Object.entries(guild.bonuses??{}).filter(([,v])=>v!==0).map(([k,v])=>[names[k]??k,v]));
   if(guild){
@@ -123,6 +123,7 @@ async function refreshGuild(){
    const rights={grant:'Nadawanie uprawnień',notes:'Edytowanie notatek',upgrade:'Ulepszanie',group:'Wiadomości grupowe',war:'Wypowiadanie wojen',recruit:'Rekrutacja',manage:'Zarządzanie członkami'};
    for(const m of members){
     const row=document.createElement('div'),label=document.createElement('span');row.className='dbi-stat-row';label.textContent=m.name+' · LV '+m.level+' · '+(races[m.race_id]??m.race_id)+(m.id===guild.leaderId?' · Przywódca':' · Członek');row.append(label);
+    const contribution=document.createElement('span');contribution.textContent='Wkład: '+String(m.contributed_zeni??'0')+' Zeni · '+String(m.contributed_exp??'0')+' EXP';row.append(contribution);
     const actionButton=(title,action,question)=>{const b=document.createElement('button');b.type='button';b.textContent=title;b.disabled=busy;b.onclick=()=>{if(current()&&!busy&&window.confirm(question))void submitGuildMember(action,m.id);};row.append(b);};
     if(m.id!==character&&m.id!==guild.leaderId){
      if(allowed('manage'))actionButton('Usuń','kick','Usunąć '+m.name+' z gildii?');
@@ -137,7 +138,7 @@ async function refreshGuild(){
     if(m.id===character&&(!leader||members.length===1))actionButton('Opuść gildię','leave',leader?'Rozwiązać gildię?':'Opuścić gildię?');
     host.append(row);
    }
-   $('guildMemberStatus').textContent=members.length?'Lista członków: '+members.length:'Brak członków do wyświetlenia.';
+   $('guildMemberStatus').textContent=members.length?'Lista członków: '+members.length+' / '+guild.capacity:'Brak członków do wyświetlenia.';
   }
  }catch(e){if(current()){$('guildStatus').textContent='Nie udało się pobrać danych gildii: '+e.message;$('guildMemberStatus').textContent='';$('guildPlanetStatus').textContent='';}}
 }
