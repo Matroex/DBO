@@ -336,23 +336,42 @@ function battleMeter(label,value,max,kind){
  const row=document.createElement('div'),caption=document.createElement('span'),bar=document.createElement('progress');row.className='engine-battle-meter '+kind;
  caption.textContent=label+': '+displayNumber(value)+' / '+displayNumber(max);bar.max=Math.max(1,Number(max)||1);bar.value=Math.max(0,Math.min(bar.max,Number(value)||0));bar.setAttribute('aria-label',caption.textContent);row.append(caption,bar);return row;
 }
+let previousBattleVitals=null;
+function battleEffects(target,effects){
+ const row=document.createElement('div');row.className='engine-battle-effects';
+ for(const [label,kind] of effects){const tag=document.createElement('span');tag.className='engine-effect '+kind;tag.textContent=label;row.append(tag);}
+ if(row.children.length)target.append(row);
+}
+function battleHpChange(target,previous,current){
+ if(!Number.isFinite(previous)||!Number.isFinite(current)||previous===current)return;
+ const delta=current-previous,tag=document.createElement('span');tag.className='engine-hp-change '+(delta<0?'damage':'heal');
+ tag.textContent=(delta>0?'+':'−')+displayNumber(Math.abs(delta));tag.title='Zmiana HP od ostatniej synchronizacji';target.append(tag);
+}
 function renderBattlePanel(w){
  const b=w?.battle,hasBattle=!!b;
  if(b?.id!==shownBattleId){shownBattleId=b?.id??null;hiddenBattleId=null;lootSelection.clear();}
  $('engineBattlePanel').hidden=!hasBattle||hiddenBattleId===b?.id;
  $('battleShow').hidden=!hasBattle||hiddenBattleId!==b?.id;
- if(!b)return;
+ if(!b){previousBattleVitals=null;return;}
+ const previous=previousBattleVitals?.id===b.id?previousBattleVitals:null;
+ const changed=previous&&previous.version!==b.version;
  $('battleLocation').textContent=w.map?.name??'Świat';
  const outcomes={win:'Zwycięstwo',loss:'Porażka',expired:'Czas walki upłynął',stopped:'Walka przerwana'};
  $('battleTitle').textContent=b.status==='running'?'Trwająca walka':outcomes[b.outcome]??'Walka zakończona';
  const hero=$('battleHero');hero.replaceChildren();
  const name=document.createElement('strong');name.textContent=view?.profile?.name??'Wojownik';hero.append(name,battleMeter('HP',b.hero.hp,b.hero.maxHp,'hp'),battleMeter('KI',b.hero.ki,b.hero.maxKi,'ki'));
+ if(b.status==='running'&&b.hero.greenRemainingMs>0)battleEffects(hero,[['Zielona fasolka · '+Math.ceil(b.hero.greenRemainingMs/1000)+' s','green']]);
+ if(changed)battleHpChange(hero,previous.heroHp,b.hero.hp);
  const enemies=$('battleEnemies');enemies.replaceChildren();enemies.style.setProperty('--enemy-count',String(Math.max(1,Math.min(3,b.enemies.length))));
  for(const enemy of b.enemies){
   const card=document.createElement('article'),title=document.createElement('strong'),level=document.createElement('small');
   card.className='world-enemy'+(enemy.hp<=0?' defeated':'');title.textContent=enemy.name??w.map?.encounters?.find(e=>e.id===enemy.id)?.name??enemy.id;level.textContent=enemy.level?'Poziom '+enemy.level:enemy.hp<=0?'Pokonany':'';
-  card.append(title,level,battleMeter('HP',enemy.hp,enemy.maxHp,'enemy'));enemies.append(card);
+  card.append(title,level,battleMeter('HP',enemy.hp,enemy.maxHp,'enemy'));
+  const effects=[];if(b.status==='running'&&enemy.hp>0){if(enemy.stunRemainingMs>0)effects.push(['Ogłuszenie · '+Math.ceil(enemy.stunRemainingMs/1000)+' s','stun']);if(enemy.bleedTicks>0)effects.push(['Krwawienie · '+enemy.bleedTicks,'bleed']);}
+  battleEffects(card,effects);
+  if(changed)battleHpChange(card,previous.enemies.get(enemy.slot??enemy.id),enemy.hp);enemies.append(card);
  }
+ previousBattleVitals={id:b.id,version:b.version,heroHp:b.hero.hp,enemies:new Map(b.enemies.map(e=>[e.slot??e.id,e.hp]))};
  statRows('battleTotals',[['Pokonani przeciwnicy',b.kills],['Zdobyte doświadczenie',b.earnedXp],['Zdobyte złoto',b.earnedGold]]);
  const loot=$('battleLoot');loot.replaceChildren();
  const selectable=(b.pendingLoot??[]).filter(i=>i.sellable===true);const valid=new Set(selectable.map(i=>i.index));for(const index of lootSelection)if(!valid.has(index))lootSelection.delete(index);
