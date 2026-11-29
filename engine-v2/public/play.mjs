@@ -225,7 +225,7 @@ function renderActivityClock(){
  if(t){const start=new Date(t.starts_at).getTime(),end=new Date(t.ends_at).getTime();$('trainingProgress').value=end>start?Math.max(0,Math.min(1,(Date.now()-start)/(end-start))):0;}
  $('spiritClock').textContent=s?.status==='active'?'Pozostały czas: '+formatRemaining(remainingSeconds(s.ends_at)):'Pozostały czas: —';
 }
-let selectedCombatAction=null;
+let selectedCombatAction=null,techniqueCatalog=null;
 const combatSkillNames={ogluszenie:'Ogłuszający Cios',bron:'Mistrz obrony',uderzenie:'Uderzenie KI',krwawe:'Krwawe Uderzenie'};
 function combatArt(action){
  const img=document.createElement('img');img.alt='';img.draggable=false;
@@ -243,14 +243,16 @@ function renderLayout(){
  $('layoutReset').disabled=busy||!loaded;
  if(!loaded){for(const key of ['layoutRounds','layoutTechniques','combatTechniqueSources','combatSkillSources'])$(key).replaceChildren();$('layoutTechniques').textContent='Wczytaj techniki.';return;}
  const {techniques,skills,moves}=layout;
- $('layoutTechniques').replaceChildren(...techniques.map(t=>{
+ const catalog=techniqueCatalog?.character===id()?techniqueCatalog.techniques:techniques;
+ $('layoutTechniques').replaceChildren(...catalog.map(t=>{
   const card=document.createElement('article'),art=document.createElement('div'),details=document.createElement('div'),heading=document.createElement('h3');
   card.className='dbi-tech-card';art.className='dbi-tech-art';details.className='dbi-tech-details';const img=combatArt('tech:'+t.id);if(img)art.append(img);
   heading.textContent=t.name+' · poziom '+t.level+'/5';details.append(heading);
   for(const text of ['Koszt użycia: '+t.cost+' KI','Bazowe obrażenia: '+t.baseDamage,'Odnowienie: '+t.cooldownMs/1000+' s']){const p=document.createElement('p');p.textContent=text;details.append(p);}
+  if(t.upgrade){const q=t.upgrade,p=document.createElement('p'),button=document.createElement('button');p.className='dbi-tech-requirements';p.textContent='Poziom '+q.to+': '+q.gold.toLocaleString('pl-PL')+' złota · KI '+q.kiStat.toLocaleString('pl-PL')+' · poziom '+q.level;details.append(p);button.className='dbi-tech-upgrade';button.textContent='Ulepsz';button.disabled=busy||!q.available||!!layout.dirty;button.title=({rebirth_required:'Wymagane odrodzenie',required_level:'Za niski poziom',required_ki:'Za niska statystyka KI',insufficient_gold:'Za mało złota'})[q.reason]??'';button.onclick=()=>run(async()=>{await api.upgradeTechnique(id(),t.id,t.level);await refresh();await loadCombatAndTechniques();});details.append(button);}
   card.append(art,details);return card;
  }));
- if(!techniques.length)$('layoutTechniques').textContent='Nie masz jeszcze odblokowanych technik bojowych.';
+ if(!catalog.length)$('layoutTechniques').textContent='Nie masz jeszcze odblokowanych technik bojowych.';
  const actions=[...techniques.map(t=>({id:'tech:'+t.id,name:t.name})),...skills.map(s=>({id:'skill:'+s.id,name:combatSkillNames[s.id]??s.id}))];
  const lookup=new Map(actions.map(x=>[x.id,x]));
  if(!lookup.has(selectedCombatAction))selectedCombatAction=null;
@@ -431,7 +433,8 @@ render();
 
 $('layoutMode').onchange=()=>{if(layout?.dirty){$('layoutMode').value=layout.mode;return;}layout=null;selectedCombatAction=null;$('layoutLoad').click();};
 $('techniqueRefresh').onclick=()=> $('layoutLoad').click();
-$('layoutLoad').onclick=()=>run(async()=>{const character=id(),mode=$('layoutMode').value;acceptLayout(await api.combatLayout(character,mode),character,mode);});
+async function loadCombatAndTechniques(){const character=id(),mode=$('layoutMode').value;const [data,catalog]=await Promise.all([api.combatLayout(character,mode),api.techniques(character)]);if(id()!==character)return;acceptLayout(data,character,mode);techniqueCatalog={character,techniques:catalog.techniques};}
+$('layoutLoad').onclick=()=>run(loadCombatAndTechniques);
 $('layoutReset').onclick=()=>{if(busy||!layout)return;layout.moves=Array(21).fill(null);layout.dirty=true;renderLayout();};
 $('layoutSave').onclick=()=>run(async()=>{if(!layout?.dirty||layout.character!==id()||layout.mode!==$('layoutMode').value)return;const {character,mode,moves}=layout;acceptLayout(await api.saveCombatLayout(character,mode,moves),character,mode);});
 $('worldMove').onclick=command(()=>api.moveWorld(id(),Number($('worldX').value),Number($('worldY').value)));
