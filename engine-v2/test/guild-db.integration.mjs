@@ -61,6 +61,9 @@ test('guild lifecycle preserves ownership, permissions, treasury and replay safe
   await assert.rejects(changeGuildEconomy(pool,a.id,leader.id,deposit),/operation_conflict/);
   assert.equal((await guildEconomy(pool,a.id,leader.id)).economy.zeni,'0');
   assert.equal((await pool.query("SELECT balance FROM wallets WHERE character_id=$1 AND currency_id='zeni'",[leader.id])).rows[0].balance,'270');
+  await assert.rejects(changeGuildEconomy(pool,a.id,leader.id,xp),/operation_conflict/);
+  assert.equal((await guildEconomy(pool,a.id,leader.id)).economy.exp,'0');
+  assert.equal((await pool.query('SELECT experience FROM characters WHERE id=$1',[leader.id])).rows[0].experience,'900');
   assert.notEqual(next.id,g.id);
  }finally{await pool.end();}
 });
