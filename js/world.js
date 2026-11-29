@@ -2383,7 +2383,7 @@ function start(container,id){stop();const turtleDropKey='dboidle_turtle_first_dr
  }
  const overrides=window.DBIContent?.read().enemies||{};
  for(const [loc,boss] of Object.entries(bossTypes)){
-  const change=overrides[loc+':boss'];
+  const change=window.DBIContent.enemyOverride(overrides[loc+':boss']);
   if(change)bossTypes[loc]={...boss,...change,stats:{...boss.stats,...change.stats}};
  }
  const battleBoss=()=>battle.bossConfig||bossTypes[battle.location]||bossTypes.centralForest;
@@ -2464,7 +2464,7 @@ function start(container,id){stop();const turtleDropKey='dboidle_turtle_first_dr
  const rosterByMap={...starterMobs,...Object.fromEntries(Object.entries(EXTRA_MAPS).map(([loc,map])=>[loc,map.mobNames]))};
  const mobsByMap=Object.fromEntries(Object.entries(rosterByMap).map(([loc,units])=>{
   const configured=units.map((unit,index)=>{
-   const change=overrides[loc+':mob:'+index];
+   const change=window.DBIContent.enemyOverride(overrides[loc+':mob:'+index]);
    if(!change)return unit;
    return {...unit,level:change.level??unit.level,combat:{...unit.combat,
     stats:{...unit.combat?.stats,...change.stats},drops:change.drops??unit.combat?.drops,gold:change.gold??unit.combat?.gold,exp:change.exp??unit.combat?.exp}};
