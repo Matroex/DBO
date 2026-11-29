@@ -28,6 +28,7 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch}={}){
   combatStats:id=>request(character(id,'/combat-stats')),
   guild:id=>request(character(id,'/guild')),
   guildMembers:id=>request(character(id,'/guild/members')),
+  guildPlanet:id=>request(character(id,'/guild/planet')),
   skills:id=>request(character(id,'/skills')),
   spendSkill:(id,skillId,expectedRank)=>post(character(id,'/skills'),{skillId,expectedRank}),
   inventory:id=>request(character(id,'/inventory')),
