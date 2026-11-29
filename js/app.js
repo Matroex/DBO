@@ -661,10 +661,13 @@ const DBI_SKILL_EFFECT_TEXT={
 function dbiSkillSpent(data){return DBI_SKILL_NODES.reduce((a,n)=>a+dbiSkillRank(data,n.id),0)}
 function dbiSkillCanUnlock(node,data){return node.req.every(id=>dbiSkillRank(data,id)>=1)}
 function dbiSkillSpend(id){
- const node=DBI_SKILL_BY_ID[id];if(!node)return;
+ const node=Object.hasOwn(DBI_SKILL_BY_ID,id)?DBI_SKILL_BY_ID[id]:null;
+ if(!node||!dbiActive?.id||!Number.isFinite(level))return;
  const data=dbiSkillRead(),current=dbiSkillRank(data,id);
  if(current>=10||!dbiSkillCanUnlock(node,data)||dbiSkillSpent(data)>=Math.floor(level/5))return;
- data[id]=current+1;localStorage.setItem(dbiSkillKey(),JSON.stringify(data));renderSkillTree();
+ try{window.DBILocalPost.write([[dbiSkillKey(),{...data,[id]:current+1}]])}
+ catch{alert('Nie udało się zapisać punktu umiejętności. Spróbuj ponownie.');return}
+ renderSkillTree();
 }
 function dbiSkillTooltipValues(id,rank){
  if(!rank)return ['Brak aktywnego efektu'];
