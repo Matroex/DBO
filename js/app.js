@@ -3185,17 +3185,8 @@ function dbiSaveInventoryTransaction(items,positions,extraWrites){
  const stablePositions=dbiInventoryKeepPositions(items,positions);
  const positionSave=JSON.stringify({items,positions:stablePositions});
  const writes=[[DBI_INV_KEY,JSON.stringify(items)],[DBI_INV_POS_KEY,positionSave],...extraWrites];
- const before=writes.map(([key])=>[key,localStorage.getItem(key)]);
- let written=0;
- try{
-  for(const [key,value] of writes){localStorage.setItem(key,value);written++}
- }catch(error){
-  for(const [key,value] of before.slice(0,written).reverse()){
-   try{if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,value)}
-   catch(rollbackError){console.error('Przywrócenie zapisu inwentarza:',rollbackError)}
-  }
-  return false;
- }
+ try{window.DBILocalPost.writeRaw(writes)}
+ catch(error){return false}
  inventory=items;inventoryPlacement=stablePositions;dbiLastPositionSave=positionSave;
  return true;
 }
