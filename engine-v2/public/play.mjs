@@ -217,6 +217,15 @@ async function refreshMail(selected=null){
 $('mailRefresh').onclick=()=>void refreshMail(mailSelected);
 $('mailClaim').onclick=async()=>{if(busy||currentPage!=='mail'||!mailSelected||$('mailClaim').hidden)return;const character=id(),message=mailSelected;let saved=false;await run(async()=>{await api.claimMail(character,message);saved=true;await refresh();});if(saved&&id()===character&&currentPage==='mail')await refreshMail(message);};
 const mailButton=document.createElement('button');mailButton.type='button';mailButton.dataset.page='mail';mailButton.textContent='POCZTA';mailButton.onclick=()=>{showPage('mail','POCZTA');if(currentPage==='mail')void refreshMail();};$('nav').append(mailButton);
+let gmMailAllowed=false;
+const gmMailButton=document.createElement('button');gmMailButton.type='button';gmMailButton.dataset.page='gm-mail';gmMailButton.textContent='GM – POCZTA';gmMailButton.hidden=true;gmMailButton.onclick=()=>{if(gmMailAllowed&&api.authenticated())showPage('gm-mail','GM – POCZTA');};$('nav').append(gmMailButton);
+$('gmMailForm').onsubmit=async e=>{
+ e.preventDefault();if(busy||!gmMailAllowed||!api.authenticated()||currentPage!=='gm-mail')return;
+ const recipientId=$('gmMailRecipient').value.trim(),subject=$('gmMailSubject').value.trim(),body=$('gmMailBody').value,definitionId=$('gmMailItem').value.trim(),qualityId=$('gmMailQuality').value.trim(),quantity=Number($('gmMailQuantity').value);
+ if((definitionId||qualityId)&&(!definitionId||!qualityId||!Number.isInteger(quantity)||quantity<1||quantity>4000)){$('gmMailStatus').textContent='Uzupełnij poprawnie wszystkie dane załącznika.';return;}
+ if(!window.confirm('Wysłać wiadomość GM do postaci '+recipientId+'?'))return;
+ await run(async()=>{const result=await api.sendGmMail({recipientId,subject,body,...(definitionId?{attachment:{definitionId,qualityId,quantity}}:{})});$('gmMailStatus').textContent='Wysłano wiadomość: '+result.message.id;$('gmMailForm').reset();});
+};
 for(const name of ['SPOŁECZNOŚĆ','BAZA WIEDZY']){
  const button=document.createElement('button');button.type='button';button.textContent=name;button.dataset.pending='1';button.disabled=true;button.title='Moduł oczekuje na integrację z serwerem';$('nav').append(button);
 }
@@ -236,6 +245,7 @@ function renderHud(){
  showPage(currentPage,currentLabel);
 }
 function render(){
+ if(!api.authenticated()){gmMailAllowed=false;gmMailButton.hidden=true;$('gmMailForm').reset();$('gmMailStatus').textContent='';}
  $('auth').hidden=api.authenticated();$('roster').hidden=!api.authenticated()||!!id();$('game').hidden=!api.authenticated()||!id()||!view;
  for(const b of document.querySelectorAll('button'))b.disabled=busy||b.dataset.pending==='1';
  $('storyBattleClose').disabled=false;
@@ -678,7 +688,8 @@ function renderQuest(){
 }
 async function refresh(){upgradeSelection=null;if(!id()){view=world=null;return;}const character=id();const next=await api.snapshot(character);const nextWorld=await api.worldSnapshot(character);if(id()!==character)return;view=next;world=nextWorld;lastActivityRefresh=Date.now();lastBattleAttempt=Date.now();battlePollPaused=false;}
 async function roster(){
- const previous=id(),[characters,raceCatalog]=await Promise.all([api.characters(),api.races()]);
+ const previous=id(),[characters,raceCatalog,account]=await Promise.all([api.characters(),api.races(),api.me()]);
+ gmMailAllowed=account.roles?.some(r=>r==='gm'||r==='admin')===true;gmMailButton.hidden=!gmMailAllowed;
  const raceSelect=$('create').elements.raceId,previousRace=raceSelect.value;
  raceSelect.replaceChildren(...raceCatalog.races.map(r=>{const option=new Option(r.name+(r.creationEnabled?'':' — wkrótce'),r.id);option.disabled=!r.creationEnabled;return option;}));
  const enabled=raceCatalog.races.filter(r=>r.creationEnabled);
