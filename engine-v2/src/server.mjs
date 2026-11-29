@@ -116,7 +116,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
    const url=new URL(req.url??'/','http://localhost'),path=url.pathname;
    if(service&&req.method==='GET'&&path.startsWith('/engine-art/')){
     const relative=path.slice('/engine-art/'.length);
-    const allowed=new Set(['login-background.png','ui/hud-night.webp','ui/rail-dojo.webp','ui/attr-4.webp','ui/gold.png','ui/dragon-coin.png','ui/zeni.png']);
+    const allowed=new Set(['login-background.png','ui/hud-night.webp','ui/rail-dojo.webp','ui/attr-4.webp','ui/gold.png','ui/dragon-coin.png','ui/zeni.png','ui/dojo-controls/planner-frame-clean.webp','ui/spiritual/spiritual-focus-art.png']);
     if(allowed.has(relative)||/^items\/[A-Za-z0-9_.-]+\.(png|webp|jpe?g|gif)$/i.test(relative)){
      try{
       const root=await realpath(fileURLToPath(new URL('../../assets/',import.meta.url)));
