@@ -29,6 +29,21 @@ export function gainExperience(r:ExperienceRules,level:number,experience:bigint,
  }
  return {level,experience,accepted:amount-remaining};
 }
+export function reconcileExperience(r:ExperienceRules,level:number,experience:bigint,amount:bigint){
+ if(!Number.isSafeInteger(level)||level<1||experience<0n||amount<0n)throw Error('Invalid progression state');
+ if(level>=r.maxLevel)return {level,experience,accepted:0n};
+ if(experience<requiredExperience(r,level))return gainExperience(r,level,experience,amount);
+ // Banked XP is consumed first under a changed curve; retain any remainder at the cap.
+ let bank=experience,remaining=amount;
+ while(level<r.maxLevel){
+  const need=requiredExperience(r,level);
+  if(bank>=need){bank-=need;level++;continue;}
+  const room=need-bank;
+  if(remaining<room){bank+=remaining;remaining=0n;break;}
+  remaining-=room;bank=0n;level++;
+ }
+ return {level,experience:bank,accepted:amount-remaining};
+}
 export function mobExperience(mobLevel:number,playerLevel:number,quality:1|2|3){
  if(!Number.isSafeInteger(mobLevel)||mobLevel<1||!Number.isSafeInteger(playerLevel)||playerLevel<1||![1,2,3].includes(quality))throw Error('Invalid mob experience input');
  const diff=mobLevel-playerLevel;

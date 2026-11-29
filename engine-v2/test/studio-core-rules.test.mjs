@@ -33,3 +33,10 @@ test('starter rules validate all five integer attributes and starting level',()=
  assert.throws(()=>validateStudioDefinition('starter_rules',{...starter,level:0},'default'),/invalid_content_definition/);
  assert.equal(auditStudioContent([{kind:'starter_rules',id:'default',data:starter}],[]).ok,true);
 });
+
+test('experience curve editing rejects invalid order and overflowing thresholds',()=>{
+ const curve={maxLevel:500,firstEnd:50,secondEnd:100,thirdEnd:200,firstStep:1000,secondBase:50000,secondStep:2000,thirdBase:150000,thirdStep:5000,exponentialBase:650000,exponentialGrowth:1.05};
+ assert.deepEqual(validateStudioDefinition('combat_rules',curve,'experience'),curve);
+ assert.throws(()=>validateStudioDefinition('combat_rules',{...curve,firstEnd:101},'experience'),/invalid_content_definition/);
+ assert.equal(auditStudioContent([{kind:'combat_rules',id:'experience',data:{...curve,exponentialGrowth:10}}],[]).ok,false);
+});
