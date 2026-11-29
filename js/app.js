@@ -28,16 +28,22 @@ function dbiExpMultiplier(){
 }
 // Shared progression calculation: no UI, storage or global state mutations.
 function dbiAdvanceProgress(currentLevel,currentExp,amount){
- let nextLevel=currentLevel,nextExp=currentExp;
+ let nextLevel=Number.isFinite(currentLevel)?Math.max(1,Math.min(DBI_MAX_LEVEL,Math.floor(currentLevel))):1;
+ let nextExp=Number.isFinite(currentExp)?Math.max(0,currentExp):0;
+ // Normalize existing progress independently of the newly awarded EXP.
+ while(nextLevel<DBI_MAX_LEVEL&&nextExp>=dbiRequiredExp(nextLevel)){
+  nextExp-=dbiRequiredExp(nextLevel);nextLevel++;
+ }
  let remaining=Number.isFinite(amount)?Math.max(0,amount):0;
- const gained=remaining;
+ let accepted=0;
  while(remaining>0&&nextLevel<DBI_MAX_LEVEL){
   const room=dbiRequiredExp(nextLevel)-nextExp;
-  if(remaining<room){nextExp+=remaining;remaining=0;break}
-  remaining-=room;nextExp=0;nextLevel++;
+  const used=Math.min(room,remaining);
+  accepted+=used;remaining-=used;nextExp+=used;
+  if(nextExp>=dbiRequiredExp(nextLevel)){nextExp=0;nextLevel++}
  }
  if(nextLevel>=DBI_MAX_LEVEL)nextExp=0;
- return {level:nextLevel,exp:nextExp,accepted:gained-remaining};
+ return {level:nextLevel,exp:nextExp,accepted};
 }
 function dbiGainExp(amount,pvm=false){
  const base=Math.max(0,Math.floor((Number(amount)||0)*dbiExpMultiplier()));
