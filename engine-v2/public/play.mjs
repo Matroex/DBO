@@ -55,10 +55,11 @@ for(const [key,label] of Object.entries(guildTabLabels)){
 function resetGuildView(){
  clearMailView();
  guildTab='home';guildHasMembership=false;renderGuildTabs();
- guildRequest++;clearGuildText();$('guildCreate').hidden=true;$('guildRows').replaceChildren();$('guildMembers').replaceChildren();$('guildBuildings').replaceChildren();$('guildPlanetStatus').textContent='';$('guildMemberStatus').textContent='';$('guildStatus').textContent='Odśwież dane gildii.';$('guildDepositAmount').value='';$('guildRecruit').reset();$('guildCreate').reset();
+ guildRequest++;clearGuildText();$('guildCreate').hidden=true;$('guildRows').replaceChildren();$('guildMembers').replaceChildren();$('guildBuildings').replaceChildren();$('guildPlanetStatus').textContent='';$('guildMemberStatus').textContent='';$('guildStatus').textContent='Odśwież dane gildii.';$('guildDepositAmount').value='';$('guildGroupForm').reset();$('guildRecruit').reset();$('guildCreate').reset();
  currentPage='dashboard';currentLabel='Pulpit';
 }
 function clearGuildText(){
+ $('guildGroupForm').hidden=true;$('guildGroupAccess').textContent='';$('guildGroupStatus').textContent='';
  guildHasMembership=false;renderGuildTabs();$('guildEconomySummary').replaceChildren();
  $('guildActivityPanel').hidden=true;$('guildActivityRows').replaceChildren();$('guildAnnouncement').textContent='';
  $('guildEconomyPanel').hidden=true;$('guildEconomyRows').replaceChildren();$('guildPlanetBuy').hidden=true;
@@ -77,6 +78,8 @@ async function refreshGuild(){
   const [{guild},{invites,outgoing}]=await Promise.all([api.guild(character),api.guildInvites(character)]);
   if(!current())return;
   guildHasMembership=!!guild;renderGuildTabs();
+  const canGroup=!!guild&&(guild.leaderId===character||(guild.permissions??[]).includes('group'));
+  $('guildGroupForm').hidden=!canGroup;$('guildGroupAccess').textContent=canGroup?'Wiadomość otrzymają pozostali członkowie gildii w swojej poczcie.':'Nie masz uprawnień do wysyłania wiadomości grupowych.';
   $('guildCreate').hidden=!!guild;
   $('guildRecruit').hidden=!guild?.canRecruit;
   $('guildOutgoingPanel').hidden=!guild;
@@ -96,10 +99,10 @@ async function refreshGuild(){
    const [{members},{planet},texts,{economy},{activity}]=await Promise.all([api.guildMembers(character),api.guildPlanet(character),api.guildNotes(character),api.guildEconomy(character),api.guildActivity(character)]);if(!current())return;
    $('guildActivityPanel').hidden=false;
    $('guildAnnouncement').textContent=texts.message??'';
-   const actions={create:'założył(a) gildię',invite:'wysłał(a) zaproszenie',join:'dołączył(a) do gildii',leave:'opuścił(a) gildię',kick:'usunął(-ęła) członka',promote:'przekazał(a) przywództwo',permissions:'zmienił(a) uprawnienia',update_notes:'zmienił(a) notatki',update_message:'zmienił(a) ogłoszenie',deposit_zeni:'wpłacił(a) Zeni',deposit_exp:'przekazał(a) EXP',buy_planet:'kupił(a) planetę',upgrade_building:'rozbudował(a) budynek'};
+   const actions={create:'założył(a) gildię',invite:'wysłał(a) zaproszenie',join:'dołączył(a) do gildii',leave:'opuścił(a) gildię',kick:'usunął(-ęła) członka',promote:'przekazał(a) przywództwo',permissions:'zmienił(a) uprawnienia',update_notes:'zmienił(a) notatki',update_message:'zmienił(a) ogłoszenie',deposit_zeni:'wpłacił(a) Zeni',deposit_exp:'przekazał(a) EXP',buy_planet:'kupił(a) planetę',upgrade_building:'rozbudował(a) budynek',group_mail:'wysłał(a) wiadomość grupową'};
    const memberNames=new Map(members.map(m=>[m.id,m.name]));
    lines('guildActivityRows',activity.length?activity.map(a=>{
-    const d=a.details??{},target=memberNames.get(d.targetId),detail=d.amount?' · '+d.amount:d.building?' · '+d.building+' LV '+d.level:d.planet?' · '+d.planet:target?' · '+target:'';
+    const d=a.details??{},target=memberNames.get(d.targetId),detail=d.recipientCount!==undefined?' · Odbiorcy: '+d.recipientCount:d.amount?' · '+d.amount:d.building?' · '+d.building+' LV '+d.level:d.planet?' · '+d.planet:target?' · '+target:'';
     return new Date(a.created_at).toLocaleString('pl-PL')+' · '+a.actor+' '+(actions[a.action]??a.action)+detail;
    }):['Brak wpisów.']);
    $('guildTextPanels').hidden=texts.notes===null;
@@ -145,6 +148,17 @@ async function refreshGuild(){
  }catch(e){if(current()){$('guildStatus').textContent='Nie udało się pobrać danych gildii: '+e.message;$('guildMemberStatus').textContent='';$('guildPlanetStatus').textContent='';}}
 }
 $('guildRefresh').onclick=()=>void refreshGuild();
+$('guildGroupForm').onsubmit=async e=>{
+ e.preventDefault();
+ if(busy||currentPage!=='guild'||guildTab!=='group'||$('guildGroupForm').hidden||!id())return;
+ const character=id(),subject=$('guildGroupSubject').value.trim(),body=$('guildGroupBody').value;
+ if(!subject||!body.trim())return;
+ if(!window.confirm('Wysłać wiadomość do pozostałych członków gildii?'))return;
+ let result=null;
+ await run(async()=>{result=await api.sendGuildGroupMail(character,subject,body);$('guildGroupForm').reset();});
+ if(result&&character===id()&&currentPage==='guild'){await refreshGuild();if(character===id()&&currentPage==='guild')$('guildGroupStatus').textContent='Wysłano do '+result.recipientCount+' członków.';}
+};
+
 let pendingGuildDeposit=null;
 async function submitGuildEconomy(input){
  if(busy||currentPage!=='guild'||!id()||$('guildEconomyPanel').hidden)return;
