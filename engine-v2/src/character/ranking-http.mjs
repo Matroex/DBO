@@ -10,12 +10,21 @@ export async function characterRanking(pool,{category='exp',query='',page=1}={})
   await c.query('COMMIT');return {category,page,pageSize:20,...counts,rows};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
+export async function publicCharacterProfile(pool,id){
+ if(typeof id!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id))throw Error('invalid_request');
+ const {rows:[profile]}=await pool.query("SELECT c.id,c.name,c.race_id,c.level,c.experience::text,g.name AS guild_name,g.tag AS guild_tag,COALESCE(s.level,1) AS spirit_level,(SELECT count(*)::text FROM battle_records b WHERE b.character_id=c.id AND b.mode='boss' AND b.outcome='win') AS boss_wins,(SELECT count(*)::text FROM battle_records b WHERE b.character_id=c.id AND b.mode='pvp' AND b.outcome='win') AS pvp_wins FROM characters c LEFT JOIN guild_members m ON m.character_id=c.id LEFT JOIN guilds g ON g.id=m.guild_id LEFT JOIN character_spirit_progress s ON s.character_id=c.id WHERE c.id=$1",[id]);
+ if(!profile)throw Error('not_found');
+ return {profile};
+}
 export function rankingHandler(auth,pool){
  return async(req,path)=>{
-  if(path!=='/api/v1/community/ranking')return null;
-  if(req.method!=='POST')return {status:405,headers:{Allow:'POST'},body:{error:'method_not_allowed'}};
+  const profileMatch=/^\/api\/v1\/community\/profile\/([0-9a-f-]{36})$/i.exec(path);
+  if(path!=='/api/v1/community/ranking'&&!profileMatch)return null;
+  const method=profileMatch?'GET':'POST';
+  if(req.method!==method)return {status:405,headers:{Allow:method},body:{error:'method_not_allowed'}};
   const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
   if(!token||!await auth.authenticate(token))return {status:401,body:{error:'unauthorized'}};
+  if(profileMatch){try{return {status:200,body:await publicCharacterProfile(pool,profileMatch[1])};}catch(e){if(e.message==='not_found')return {status:404,body:{error:e.message}};if(e.message==='invalid_request')return {status:400,body:{error:e.message}};throw e;}}
   let input;
   try{
    if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']??''))throw Error();
