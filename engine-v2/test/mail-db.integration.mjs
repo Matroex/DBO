@@ -6,6 +6,7 @@ import {CharacterService} from '../src/character/service.mjs';
 import {sendGmMail,gmMailCatalog} from '../src/character/gm-mail.mjs';
 import {characterInbox,markMailRead,claimMailAttachment} from '../src/character/mail.mjs';
 import {grantGmItem} from '../src/character/gm-items.mjs';
+import {getGmHistory,getGmStats,setGmStat} from '../src/character/gm-stats.mjs';
 import {mailHandler} from '../src/character/mail-http.mjs';
 test('GM mail authorization, private inbox and concurrent attachment claims',async()=>{
  const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
@@ -49,6 +50,14 @@ test('GM mail authorization, private inbox and concurrent attachment claims',asy
   assert.equal(directResult.items.length,1);assert.equal(directResult.items[0].quantity,'3');
   assert.equal((await characterInbox(pool,player.id,hero.id)).messages.length,1);
   assert.equal((await pool.query("SELECT count(*)::text AS n FROM admin_audit WHERE actor_id=$1 AND action='character.inventory.grant' AND target_id=$2",[gm.id,hero.id])).rows[0].n,'1');
+  await assert.rejects(getGmHistory(pool,player.id,hero.id),/Forbidden/);
+  await assert.rejects(setGmStat(pool,{actorId:player.id,characterId:hero.id,stat:'strength',value:99}),/Forbidden/);
+  await setGmStat(pool,{actorId:gm.id,characterId:hero.id,stat:'strength',value:99});
+  assert.equal(Number((await getGmStats(pool,gm.id,hero.id)).stats.strength),99);
+  const history=(await getGmHistory(pool,gm.id,hero.id)).history;
+  assert.equal(history.length,3);
+  assert.ok(history.every(x=>x.actor===gm.login));
+  assert.ok(history.some(x=>x.action==='character.stat.set'&&x.details.value===99));
   const plain=await sendGmMail(pool,gm.id,{recipientId:hero.id,subject:'Bez załącznika',body:''});
   await assert.rejects(claimMailAttachment(pool,player.id,hero.id,plain.message.id),/mail_no_attachment/);
   const handler=mailHandler({authenticate:async()=>({id:player.id,roles:['player']})},pool);
