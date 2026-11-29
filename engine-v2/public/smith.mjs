@@ -113,6 +113,7 @@ function smithArt(path){
  if(typeof path!=='string'||!/^assets\/items\/[A-Za-z0-9_.-]+\.(png|webp|jpe?g|gif)$/i.test(path))return null;
  const img=document.createElement('img');img.src='/engine-art/'+path.slice(7);img.alt='';img.onerror=()=>img.remove();return img;
 }
+let smithVisual=null;
 function renderWorkstation(){
  const entry=selection(),locked=busy||Boolean(pending);
  for(const button of find('smithTabs').children){button.disabled=locked;button.setAttribute('aria-pressed',String(button.dataset.operation===operation.value));}
@@ -120,13 +121,25 @@ function renderWorkstation(){
  find('smithXp').max=p?.needed||1;find('smithXp').value=p?(p.needed?Math.min(p.needed,p.experience):1):0;
  find('smithMilestones').replaceChildren();
  // Checkpoint levels are from the legacy layout; configured levels are provided when available.
- for(const level of view?.checkpointLevels??[]){const badge=text('span',String(level));badge.className=p?.level>=level?'earned':'';find('smithMilestones').append(badge);}
+ for(const checkpoint of view?.checkpoints??[]){
+  const badge=text('button',String(checkpoint.level));badge.type='button';badge.className=p?.level>=checkpoint.level?'earned':'';
+  const description=checkpoint.label+': +'+checkpoint.bonus+checkpoint.unit;
+  badge.title=description;badge.setAttribute('aria-label','Poziom '+checkpoint.level+' — '+description);
+  badge.onclick=()=>{find('smithCheckpointHint').textContent=description;};
+  badge.onfocus=()=>{find('smithCheckpointHint').textContent=description;};
+  badge.onmouseenter=()=>{find('smithCheckpointHint').textContent=description;};
+  find('smithMilestones').append(badge);
+ }
  const grid=find('smithItems'),capsule=find('smithCapsule');grid.replaceChildren();capsule.replaceChildren();grid.hidden=planMode();capsule.hidden=planMode();
  if(!planMode()){
   for(const candidate of view?.items??[]){
-   const tile=text('button',candidate.name+(craftMode()?' · poz. ':' +')+candidate.level);tile.type='button';tile.className='plan-tile';tile.dataset.quality=candidate.qualityId??'';tile.disabled=locked;tile.setAttribute('aria-pressed',String(candidate.id===item.value));const art=smithArt(candidate.image);if(art)tile.prepend(art);tile.onclick=()=>{item.value=candidate.id;render();};grid.append(tile);
+   const tile=text('button',candidate.name+(craftMode()?' · poz. ':' +')+candidate.level);tile.type='button';tile.className='plan-tile';tile.dataset.quality=candidate.qualityId??'';tile.disabled=locked;tile.setAttribute('aria-pressed',String(candidate.id===item.value));const art=smithArt(candidate.image);if(art)tile.prepend(art);tile.onclick=()=>{smithVisual=null;item.value=candidate.id;render();};grid.append(tile);
   }
-  capsule.dataset.quality=entry?.qualityId??'';const art=smithArt(entry?.image);if(art)capsule.append(art);capsule.append(text('strong',entry?.name??'Wybierz przedmiot lub recepturę'));
+  const visual=smithVisual?.operation===operation.value&&smithVisual?.character===character.value?smithVisual:null;
+  capsule.dataset.quality=visual?.quality??entry?.qualityId??'';capsule.dataset.result=visual?.result??'';
+  const art=smithArt(visual?.image??entry?.image);if(art)capsule.append(art);
+  capsule.append(text('strong',visual?.name??entry?.name??'Wybierz przedmiot lub recepturę'));if(visual?.result)capsule.append(text('small',visual.result==='success'?'Powodzenie':visual.result==='failure'?'Niepowodzenie':'Oczekiwanie na serwer'));
+
  }
 }
 for(const button of find('smithTabs').children)button.onclick=()=>{if(busy||pending||operation.value===button.dataset.operation)return;operation.value=button.dataset.operation;operation.dispatchEvent(new Event('change'));};
@@ -205,7 +218,7 @@ async function refresh() {
 
 function reset() {
   clearPlanDrag();
-  token = view = pending = undefined;
+  smithVisual=null;token = view = pending = undefined;
   find('smith').hidden = true;
   login.hidden = false;
   login.reset();
@@ -245,13 +258,13 @@ login.addEventListener('submit', event => {
   });
 });
 const refreshSelection = () => run(async () => {
-  view = undefined;
+  smithVisual=null;view = undefined;
   await refresh();
   if (!view.items.length) status.textContent = craftMode() ? 'Brak dostępnych receptur.' : 'Brak przedmiotów do ulepszenia w plecaku.';
 });
 character.addEventListener('change', refreshSelection);
 operation.addEventListener('change', refreshSelection);
-item.addEventListener('change', render);
+item.addEventListener('change',()=>{smithVisual=null;render();});
 planSource.addEventListener('change',()=>{if(planMode()&&view&&!pending&&!busy){filterPlanTargets();render();}});
 upgrade.addEventListener('click', () => run(async () => {
   const entry = selection();
@@ -260,8 +273,10 @@ upgrade.addEventListener('click', () => run(async () => {
     pending ??= {operationId:crypto.randomUUID(),sourceItemId:chosenSource().id,targetItemId:entry.id};
   }else pending ??= {[craftMode()?'recipeId':'itemId']: entry.id, operationId: crypto.randomUUID(), expectedQuote: entry.quoteKey};
   let outcome;
+  smithVisual={operation:operation.value,character:character.value,name:entry?.name,image:entry?.image,quality:entry?.qualityId,result:'pending'};renderWorkstation();
   try { outcome = await request(endpoint(), 'POST', pending); }
   catch (error) {
+    smithVisual=null;
     if (error.status && error.status < 500) {
       pending = undefined;
       if (error.status === 409 || error.status === 404) await refresh();
@@ -269,6 +284,7 @@ upgrade.addEventListener('click', () => run(async () => {
     throw error;
   }
   pending = undefined;
+  smithVisual={...smithVisual,result:outcome.success?'success':'failure',quality:outcome.success?(outcome.qualityId??entry?.qualityId):entry?.qualityId,name:outcome.name??entry?.name};
   view = undefined;
   const result = planMode() ? (outcome.success ? 'Bonusy zapisane na serwerze. Materiał zużyty.' : 'Próba nieudana. Materiał zużyty.') : (outcome.success ? craftMode() ? 'Wytworzono: ' + outcome.name + '. Odbierz przedmiot.' : qualityMode() ?
     'Nowa jakość: ' + (qualityNames[outcome.qualityId] ?? outcome.qualityId) + '.' :
