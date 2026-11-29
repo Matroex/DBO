@@ -1,4 +1,4 @@
-import {analyzeMapGraph} from '/world-map-graph.mjs';
+import {analyzeMapGraph,linkReturnPortal} from '/world-map-graph.mjs';
 import {terrainPalette,newTerrainMap} from './world-editor-terrain.mjs';
 import {createMapCanvas} from '/world-editor-canvas.mjs';
 const el=id=>document.getElementById(id),root='/api/v1/gm/world-editor';
@@ -28,6 +28,7 @@ async function request(path,payload){
 }
 function status(message){el('status').textContent=message;}
 function controls(){
+ linkControls();
  portalControls();
  el('geometryReview').disabled=busy||!publicationId;
  el('geometryApprove').disabled=busy||!publicationId||geometryReview?.publicationId!==publicationId||!geometryReview?.maps?.some(m=>m.ok);
@@ -234,6 +235,7 @@ el('portalPreviewCanvas').addEventListener('pointerup',e=>{
 
 
 function renderWorldGraph(){
+ renderLinkSources();
  const maps=project?.maps??[],picker=el('graphStart'),previous=picker.value;
  picker.replaceChildren(...maps.map(m=>new Option(m.name,m.id)));
  picker.value=maps.some(m=>m.id===previous)?previous:maps.some(m=>m.id==='laguna')?'laguna':maps[0]?.id??'';
@@ -252,5 +254,40 @@ function renderWorldGraph(){
  for(const [label,values] of [['Odizolowane',graph.isolated],['Nieosiągalne ze startu',graph.unreachable],['Bez drogi powrotnej',graph.noReturn],['Brakujący cel',graph.missing.map(l=>l.from+' → '+l.to)]]){const p=document.createElement('p');p.textContent=label+': '+(values.length?values.map(id=>names.get(id)??id).join(', '):'brak');warnings.append(p);}
 }
 el('graphRefresh').onclick=renderWorldGraph;el('graphStart').onchange=renderWorldGraph;
+
+
+function selectOptions(id,options){
+ const select=el(id),old=select.value;select.replaceChildren(...options.map(([value,label])=>new Option(label,value)));
+ if(options.some(([value])=>value===old))select.value=old;
+}
+function linkSource(){return project?.maps.find(m=>m.id===el('linkSource').value);}
+function linkOutbound(){return linkSource()?.portals?.find(p=>portalKey(p)===el('linkOutbound').value);}
+function renderLinkSources(){
+ selectOptions('linkSource',(project?.maps??[]).map(m=>[m.id,m.name]));renderLinkOutbound();
+}
+function renderLinkOutbound(){
+ selectOptions('linkOutbound',(linkSource()?.portals??[]).map(p=>[portalKey(p),(p.label??p.to)+' — '+p.x+', '+p.y]));renderLinkReturns();
+}
+function renderLinkReturns(){
+ const dest=project?.maps.find(m=>m.id===linkOutbound()?.to);
+ selectOptions('linkReturn',[['','Utwórz nowy portal'],...(dest?.portals??[]).filter(p=>p.to===linkSource()?.id).map(p=>[portalKey(p),p.x+', '+p.y])]);
+ el('linkInfo').textContent=dest?'Mapa docelowa: '+dest.name+' • '+dest.sizeX*32+' × '+dest.sizeY*32+' px.':'Brak mapy docelowej.';
+ linkControls();
+}
+function linkControls(){
+ const locked=busy||fieldDirty||!project;
+ for(const id of ['linkSource','linkOutbound','linkReturn'])el(id).disabled=locked;
+ for(const id of ['linkX','linkY'])el(id).disabled=locked||!!el('linkReturn').value;
+ el('linkApply').disabled=locked||!linkOutbound();
+}
+el('linkSource').onchange=renderLinkOutbound;el('linkOutbound').onchange=renderLinkReturns;el('linkReturn').onchange=linkControls;
+el('linkApply').onclick=()=>{
+ if(busy||fieldDirty||!project)return;
+ try{
+  const maps=linkReturnPortal(project.maps,{sourceId:el('linkSource').value,portalId:el('linkOutbound').value,targetPortalId:el('linkReturn').value,x:el('linkX').valueAsNumber,y:el('linkY').valueAsNumber,newId:crypto.randomUUID()});
+  if(!confirm('Powiązać oba portale? Dotychczasowe miejsca przybycia zostaną zastąpione.'))return;
+  checkpoint();project.maps=maps;dirty=true;renderMap();controls();status('Połączono portale w szkicu.');
+ }catch(e){status(e.message);}
+};
 
 controls();
