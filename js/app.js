@@ -4527,17 +4527,23 @@ function dbiGrantStatReward(rewardId,keys,amount,claim=null,grants=[]){
    c.stats[stat]=next;
   }
   flags[rewardId]=true;c.questRewards=flags;
-  if(claim){
+  const writes=[[key,JSON.stringify(list)]];
+  if(claim||grants.length){
    const remove=new Set();
-   if(claim.item){
-    for(let i=0;i<inventory.length&&remove.size<claim.need;i++)if(dbiDecodeItemRef(inventory[i]).id===claim.item)remove.add(i);
-    if(remove.size!==claim.need)return false;
+   if(claim){
+    if(typeof claim.key!=='string'||!claim.key||claim.key===key||!Number.isSafeInteger(claim.stage)||claim.stage<0)return false;
+    if(claim.item){
+     if(!Number.isSafeInteger(claim.need)||claim.need<1)return false;
+     for(let i=0;i<inventory.length&&remove.size<claim.need;i++)if(dbiDecodeItemRef(inventory[i]).id===claim.item)remove.add(i);
+     if(remove.size!==claim.need)return false;
+    }
+    writes.push([claim.key,JSON.stringify({stage:claim.stage+1,kills:0})]);
    }
    const keep=(_,i)=>!remove.has(i);
-   if(!dbiSaveInventoryTransaction(inventory.filter(keep),inventoryPlacement.filter(keep),[[key,JSON.stringify(list)],[claim.key,JSON.stringify({stage:claim.stage+1,kills:0})]]))return false;
-  }else if(grants.length){
-   if(!dbiSaveInventoryTransaction([...inventory,...grants],[...inventoryPlacement,...grants.map(()=>null)],[[key,JSON.stringify(list)]]))return false;
-  }else localStorage.setItem(key,JSON.stringify(list));
+   const items=[...inventory.filter(keep),...grants];
+   const positions=[...inventoryPlacement.filter(keep),...grants.map(()=>null)];
+   if(!dbiSaveInventoryTransaction(items,positions,writes))return false;
+  }else window.DBILocalPost.writeRaw(writes);
   dbiCharacters[index]=c;
   return true;
  }catch{return false}
