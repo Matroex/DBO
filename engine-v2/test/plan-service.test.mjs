@@ -11,7 +11,7 @@ function fixture({quantity=2,owned=true,fail=false}={}){
   if(sql.startsWith('SELECT id FROM characters'))return {rowCount:owned?1:0};
   if(sql.startsWith('SELECT source_item_id'))return {rows:receipt?[receipt]:[]};
   if(sql.includes('FROM content_revisions'))return {rows:[{id:'rev'}]};
-  if(sql.includes('FROM inventory_items'))return {rows:[{id:sourceItemId,definition_id:'reinforcement-plans',quantity,data:{}},{id:targetItemId,definition_id:'sword',quantity:1,bag_slot:7,attributes:attrs,data:{slot:'bron',stackable:false}}]};
+  if(sql.startsWith('SELECT')&&sql.includes('FROM inventory_items'))return {rows:[{id:sourceItemId,definition_id:'reinforcement-plans',quantity,data:{}},{id:targetItemId,definition_id:'sword',quantity:1,bag_slot:7,attributes:attrs,data:{slot:'bron',stackable:false}}]};
   if(sql.startsWith('UPDATE inventory_items SET attributes'))attrs=JSON.parse(params[2]);
   if(sql.includes('quantity=quantity-1'))quantity--;
   if(sql.startsWith('DELETE FROM inventory_items'))quantity=0;
