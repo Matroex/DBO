@@ -17,12 +17,13 @@ let busy=false,view=null,world=null,upgradeSelection=null,layout=null,lastActivi
 const selectedQuest=()=>world?.catalog?.find(q=>q.id===$('questId').value);
 const id=()=>$('character').value;
 function lines(target,values){$(target).replaceChildren(...values.map(value=>{const p=document.createElement('p');p.textContent=value;return p;}));}
-const menuGroups=[['ŚWIAT',[['Mapa świata','world'],['Przedmioty na mapie','pickups']]],['POSTAĆ',[['Pulpit','dashboard'],['Statystyki','stats'],['Profil Postaci','profile'],['Walka','world'],['Ekwipunek','inventory'],['Misje','quests']]],['AKTYWNOŚCI',[['Trening','training'],['Rozwój Duchowy','spirit']]],['WZMOCNIENIA',[['Techniki','techniques'],['Umiejętności','skills'],['Ulepszanie','smith'],['Kowalstwo','smith']]]];
+const menuGroups=[['ŚWIAT',[['Mapa świata','world'],['Przedmioty na mapie','pickups']]],['POSTAĆ',[['Pulpit','dashboard'],['Statystyki','stats'],['Profil Postaci','profile'],['Walka','combat'],['Ekwipunek','inventory'],['Misje','quests']]],['AKTYWNOŚCI',[['Trening','training'],['Rozwój Duchowy','spirit']]],['WZMOCNIENIA',[['Techniki','techniques'],['Umiejętności','skills'],['Ulepszanie','smith'],['Kowalstwo','smith']]]];
 let currentPage='dashboard',currentLabel='Pulpit';
 function showPage(page,label){
  currentPage=page;currentLabel=label;
  for(const section of document.querySelectorAll('#pageBody > section[data-page]'))section.hidden=section.dataset.page!==page;
  $('breadcrumb').textContent=label;
+ if((page==='combat'||page==='techniques')&&view&&!busy&&!layout)queueMicrotask(()=>{if(!busy&&!layout&&id())$('layoutLoad').click();});
  for(const button of $('nav').querySelectorAll('button[data-page]')){
   if(button.dataset.page===page&&button.textContent===label)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
  }
@@ -224,30 +225,61 @@ function renderActivityClock(){
  if(t){const start=new Date(t.starts_at).getTime(),end=new Date(t.ends_at).getTime();$('trainingProgress').value=end>start?Math.max(0,Math.min(1,(Date.now()-start)/(end-start))):0;}
  $('spiritClock').textContent=s?.status==='active'?'Pozostały czas: '+formatRemaining(remainingSeconds(s.ends_at)):'Pozostały czas: —';
 }
+let selectedCombatAction=null;
+const combatSkillNames={ogluszenie:'Ogłuszający Cios',bron:'Mistrz obrony',uderzenie:'Uderzenie KI',krwawe:'Krwawe Uderzenie'};
+function combatArt(action){
+ const img=document.createElement('img');img.alt='';img.draggable=false;
+ if(action.startsWith('skill:'))img.src='/engine-art/skills/'+action.slice(6)+'.png';
+ else if(action==='tech:fala_uderzeniowa')img.src='/engine-art/techniques/fala_uderzeniowa_'+Math.max(1,Math.min(5,Number(layout?.techniques.find(t=>t.id==='fala_uderzeniowa')?.level)||1))+'.png';
+ else return null;
+ img.onerror=()=>img.remove();return img;
+}
 function renderLayout(){
  const loaded=layout?.character===id()&&layout.mode===$('layoutMode').value;
- $('layoutMode').disabled=busy;
- $('layoutLoad').disabled=busy||!id();
+ $('layoutMode').disabled=busy||!!layout?.dirty;
+ $('layoutLoad').disabled=busy||!id()||!!layout?.dirty;
+ $('techniqueRefresh').disabled=busy||!id()||!!layout?.dirty;
  $('layoutSave').disabled=busy||!loaded||!layout.dirty;
  $('layoutReset').disabled=busy||!loaded;
- if(!loaded){$('layoutRounds').replaceChildren();$('layoutTechniques').replaceChildren();return;}
+ if(!loaded){for(const key of ['layoutRounds','layoutTechniques','combatTechniqueSources','combatSkillSources'])$(key).replaceChildren();$('layoutTechniques').textContent='Wczytaj techniki.';return;}
  const {techniques,skills,moves}=layout;
- $('layoutTechniques').replaceChildren(...techniques.map(t=>{const card=document.createElement('article'),details=document.createElement('div'),heading=document.createElement('h3');card.className='dbi-tech-card';details.className='dbi-tech-details';heading.textContent=t.name+' · poziom '+t.level+'/5';details.append(heading);for(const text of ['Koszt użycia: '+t.cost+' KI','Bazowe obrażenia: '+t.baseDamage,'Odnowienie: '+t.cooldownMs/1000+' s']){const p=document.createElement('p');p.textContent=text;details.append(p);}card.append(details);return card;}));if(!techniques.length)$('layoutTechniques').textContent='Nie masz jeszcze odblokowanych technik bojowych.';
- const names={ogluszenie:'Ogłuszenie',bron:'Broń się',uderzenie:'Uderzenie KI',krwawe:'Krwawe uderzenie'};
- const choices=[['','Atak zwykły'],...techniques.map(t=>['tech:'+t.id,t.name]),...skills.map(s=>['skill:'+s.id,(names[s.id]??s.id)+' (poz. '+s.rank+')'])];
+ $('layoutTechniques').replaceChildren(...techniques.map(t=>{
+  const card=document.createElement('article'),art=document.createElement('div'),details=document.createElement('div'),heading=document.createElement('h3');
+  card.className='dbi-tech-card';art.className='dbi-tech-art';details.className='dbi-tech-details';const img=combatArt('tech:'+t.id);if(img)art.append(img);
+  heading.textContent=t.name+' · poziom '+t.level+'/5';details.append(heading);
+  for(const text of ['Koszt użycia: '+t.cost+' KI','Bazowe obrażenia: '+t.baseDamage,'Odnowienie: '+t.cooldownMs/1000+' s']){const p=document.createElement('p');p.textContent=text;details.append(p);}
+  card.append(art,details);return card;
+ }));
+ if(!techniques.length)$('layoutTechniques').textContent='Nie masz jeszcze odblokowanych technik bojowych.';
+ const actions=[...techniques.map(t=>({id:'tech:'+t.id,name:t.name})),...skills.map(s=>({id:'skill:'+s.id,name:combatSkillNames[s.id]??s.id}))];
+ const lookup=new Map(actions.map(x=>[x.id,x]));
+ if(!lookup.has(selectedCombatAction))selectedCombatAction=null;
+ function assign(index,action){
+  if(busy||!loaded||action!==null&&!lookup.has(action))return;
+  layout.moves[index]=action;layout.dirty=true;renderLayout();
+  $('combatFeedback').textContent='Zmieniono ruch '+(index+1)+'. Zapisz układ, aby zatwierdzić zmiany.';
+ }
+ for(const [target,prefix] of [['combatTechniqueSources','tech:'],['combatSkillSources','skill:']]){
+  const host=$(target);host.replaceChildren();
+  for(const action of actions.filter(a=>a.id.startsWith(prefix))){
+   const button=document.createElement('button');button.type='button';button.className='dbi-combat-source';button.disabled=busy;button.draggable=!busy;button.setAttribute('aria-pressed',String(selectedCombatAction===action.id));
+   const img=combatArt(action.id);if(img)button.append(img);const span=document.createElement('span');span.textContent=action.name;button.append(span);
+   button.onclick=()=>{selectedCombatAction=selectedCombatAction===action.id?null:action.id;renderLayout();};
+   button.ondragstart=e=>{e.dataTransfer.setData('application/x-dbo-combat',action.id);e.dataTransfer.effectAllowed='copy';};host.append(button);
+  }
+  if(!host.children.length)host.textContent='Brak odblokowanych zdolności.';
+ }
  $('layoutRounds').replaceChildren(...moves.map((move,i)=>{
-  const label=document.createElement('label'),select=document.createElement('select');
-  label.textContent='Runda '+(i+1);
-  select.replaceChildren(...choices.map(([v,n])=>new Option(n,v)));
-  if(move&&!choices.some(([v])=>v===move))select.add(new Option('Niedostępna akcja: '+move,move));
-  select.value=move??'';select.disabled=busy;
-  select.onchange=()=>{layout.moves[i]=select.value||null;layout.dirty=true;$('layoutSave').disabled=false;};
-  label.append(select);return label;
+  const button=document.createElement('button'),order=document.createElement('span'),label=document.createElement('span');button.type='button';button.className='dbi-combat-slot'+(move?' filled':'');button.disabled=busy;order.className='dbi-combat-order';order.textContent=i+1;button.append(order);
+  const img=move?combatArt(move):null;if(img)button.append(img);label.className=move?'dbi-combat-slot-label':'dbi-combat-normal';label.textContent=move?(lookup.get(move)?.name??'Niedostępna akcja'):'Atak';button.append(label);button.setAttribute('aria-label','Ruch '+(i+1)+': '+label.textContent);
+  button.onclick=()=>assign(i,selectedCombatAction);
+  button.ondragover=e=>{if(!busy&&e.dataTransfer.types.includes('application/x-dbo-combat'))e.preventDefault();};
+  button.ondrop=e=>{e.preventDefault();const action=e.dataTransfer.getData('application/x-dbo-combat');if(lookup.has(action))assign(i,action);};return button;
  }));
 }
 function acceptLayout(data,character,mode){
  if(!Array.isArray(data.moves)||data.moves.length!==21||!Array.isArray(data.techniques)||!Array.isArray(data.skills))throw Error('invalid_combat_layout');
- layout={...data,character,mode,dirty:false};
+ layout={...data,character,mode,dirty:false};selectedCombatAction=null;
 }
 function renderWorld(){
  const w=world,b=w?.battle,p=w?.position;
@@ -397,7 +429,8 @@ $('learn').onclick=command(()=>api.startSpirit(id(),Number($('minutes').value)))
 $('cancelSpirit').onclick=command(()=>api.cancelSpirit(id()));
 render();
 
-$('layoutMode').onchange=()=>{layout=null;renderLayout();};
+$('layoutMode').onchange=()=>{if(layout?.dirty){$('layoutMode').value=layout.mode;return;}layout=null;selectedCombatAction=null;$('layoutLoad').click();};
+$('techniqueRefresh').onclick=()=> $('layoutLoad').click();
 $('layoutLoad').onclick=()=>run(async()=>{const character=id(),mode=$('layoutMode').value;acceptLayout(await api.combatLayout(character,mode),character,mode);});
 $('layoutReset').onclick=()=>{if(busy||!layout)return;layout.moves=Array(21).fill(null);layout.dirty=true;renderLayout();};
 $('layoutSave').onclick=()=>run(async()=>{if(!layout?.dirty||layout.character!==id()||layout.mode!==$('layoutMode').value)return;const {character,mode,moves}=layout;acceptLayout(await api.saveCombatLayout(character,mode,moves),character,mode);});
