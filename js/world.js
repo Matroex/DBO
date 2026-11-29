@@ -2399,7 +2399,10 @@ function start(container,id){stop();const turtleDropKey='dboidle_turtle_first_dr
  const dropRoll=baseChance=>Math.random()<dropChance(baseChance);
  function lootItems(rows,roll){
   const catalog=window.DBIWorldInventory?.editorItems?.()||[],result=[];
-  for(const row of rows){
+  for(const row of Array.isArray(rows)?rows:[]){
+   // Imported reward tables must not generate invalid or unbounded item grants.
+   if(!row||typeof row.id!=='string'||!Number.isFinite(row.chance)||row.chance<0||row.chance>100||
+    !Number.isSafeInteger(row.qty)||row.qty<1||row.qty>4000)continue;
    const item=catalog.find(x=>x.id===row.id);
    if(!item||row.chance<=0||roll&&!dropRoll(row.chance/100))continue;
    if(roll){for(let i=0;i<row.qty;i++)result.push({...item,sell:0,sellable:false})}
