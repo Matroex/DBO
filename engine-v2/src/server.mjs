@@ -39,6 +39,7 @@ const playerAssets=new Map([
  ['/play.css',['play.css','text/css; charset=utf-8']],
  ['/engine-login.css',['engine-login.css','text/css; charset=utf-8']],
  ['/engine-roster.css',['engine-roster.css','text/css; charset=utf-8']],
+ ['/engine-atlas.css',['engine-atlas.css','text/css; charset=utf-8']],
  ['/player-api.mjs',['../src/client/player-api.mjs','text/javascript; charset=utf-8']],
  ['/story-battle-view.mjs',['../src/client/story-battle-view.mjs','text/javascript; charset=utf-8']],
  ['/movement-input.mjs',['../src/client/movement-input.mjs','text/javascript; charset=utf-8']],
@@ -113,11 +114,16 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
   let result;
   try{
    const url=new URL(req.url??'/','http://localhost'),path=url.pathname;
-   if(service&&req.method==='GET'&&path==='/engine-art/login-background.png'){
-    try{
-     const image=await readFile(new URL('../../assets/login-background.png',import.meta.url));
-     res.writeHead(200,{'Content-Type':'image/png','X-Content-Type-Options':'nosniff','Cache-Control':'no-store'});res.end(image);return;
-    }catch{res.writeHead(404,{'Content-Type':'application/json'});res.end(JSON.stringify({error:'asset_not_found'}));return;}
+   if(service&&req.method==='GET'&&path.startsWith('/engine-art/')){
+    const relative=path.slice('/engine-art/'.length);
+    const allowed=new Set(['login-background.png','ui/hud-night.webp','ui/rail-dojo.webp','ui/attr-4.webp','ui/gold.png','ui/dragon-coin.png','ui/zeni.png']);
+    if(allowed.has(relative)){
+     try{
+      const image=await readFile(new URL('../../assets/'+relative,import.meta.url));
+      res.writeHead(200,{'Content-Type':relative.endsWith('.webp')?'image/webp':'image/png','X-Content-Type-Options':'nosniff','Cache-Control':'no-store'});res.end(image);return;
+     }catch{}
+    }
+    res.writeHead(404,{'Content-Type':'application/json'});res.end(JSON.stringify({error:'asset_not_found'}));return;
    }
    if(editor&&req.method==='GET'&&path.startsWith('/world-editor-art/')){
     const relative=path.slice('/world-editor-art/'.length);
