@@ -942,7 +942,7 @@ function gmTeleport(characterId,locationId){
  state={...state,location:destination.id,x:destination.spawn.x,y:destination.spawn.y,dir:'down'};
  if(destination.id==='mountain')state.gmMountainArrival=true;
  else delete state.gmMountainArrival;
- try{localStorage.setItem(key,JSON.stringify(state));return {ok:true,message:'Przeniesiono do: '+destination.name+'.'}}
+ try{window.DBILocalPost.write([[key,state]]);return {ok:true,message:'Przeniesiono do: '+destination.name+'.'}}
  catch{return {ok:false,message:'Nie udało się zapisać pozycji postaci.'}}
 }
 
@@ -1072,7 +1072,7 @@ function start(container,id){stop();const turtleDropKey='dboidle_turtle_first_dr
  const keys=new Set();let raf=0,last=0,lastSave=0,camX=player.x,camY=player.y,closed=false;
  const save=()=>{
   const state=player.location==='mountain'&&saved?.gmMountainArrival===true?{...player,gmMountainArrival:true}:player;
-  try{localStorage.setItem(key,JSON.stringify(state))}catch{}
+  try{window.DBILocalPost.write([[key,state]])}catch{}
  };
  function setMapText(node,text){if(node.textContent!==text)node.textContent=text}
  function resize(){
@@ -1151,7 +1151,7 @@ function start(container,id){stop();const turtleDropKey='dboidle_turtle_first_dr
  const woodcutterKey='dboidle_central_woodcutter_v1_'+String(id||'test');
  let woodcutter={stage:0,won:false,rewarded:false};
  try{const old=JSON.parse(localStorage.getItem(woodcutterKey)||'null');if(old&&Number.isInteger(old.stage))woodcutter={stage:clamp(old.stage,0,4),won:!!old.won,rewarded:!!old.rewarded}}catch{}
- const saveWoodcutter=()=>{try{localStorage.setItem(woodcutterKey,JSON.stringify(woodcutter))}catch{}};
+ const saveWoodcutter=()=>{try{window.DBILocalPost.write([[woodcutterKey,woodcutter]])}catch{}};
  const towerQuest=readHighTowerJourney(id);
  const towerMarker=()=>woodcutter.stage===4&&towerQuest.stage<21?highTowerProps[towerQuest.stage<3?0:towerQuest.stage<10||towerQuest.stage>=17?1:2]:null;
  const nearTowerQuest=()=>{
@@ -1398,7 +1398,7 @@ function start(container,id){stop();const turtleDropKey='dboidle_turtle_first_dr
  function reserveDungeonEntry(){
   const {day,used,limit}=dungeonEntries();
   if(used>=limit)return false;
-  try{localStorage.setItem(dungeonDayKey,JSON.stringify({day,used:used+1}));return true}
+  try{window.DBILocalPost.write([[dungeonDayKey,{day,used:used+1}]]);return true}
   catch{return false}
  }
  const dungeonPending=()=>localStorage.getItem(dungeonPendingKey)==='1';
@@ -1553,7 +1553,7 @@ function start(container,id){stop();const turtleDropKey='dboidle_turtle_first_dr
   else if(woodcutter.stage===1){if(!woodcutter.won){beginSoldierBattle();return}woodcutter.stage=2;saveWoodcutter()}
   else if(woodcutter.stage===2){
    if(!woodcutter.rewarded){
-    try{const key='dboidle_dragon_wallet_v1_'+String(id||'test');const wallet=JSON.parse(localStorage.getItem(key)||'{}')||{};wallet.coins=Math.max(0,Number(wallet.coins)||0)+5;localStorage.setItem(key,JSON.stringify(wallet));woodcutter.rewarded=true;saveWoodcutter();window.DBIRefreshWallet?.()}catch{side.insertAdjacentHTML('beforeend','<p class="world-quest-error">Nie udało się przyznać Smoczych Monet.</p>');return}
+    try{const key='dboidle_dragon_wallet_v1_'+String(id||'test');const wallet=JSON.parse(localStorage.getItem(key)||'{}')||{};wallet.coins=Math.max(0,Number(wallet.coins)||0)+5;const next={...woodcutter,rewarded:true};window.DBILocalPost.write([[key,wallet],[woodcutterKey,next]]);woodcutter.rewarded=true;window.DBIRefreshWallet?.()}catch{side.insertAdjacentHTML('beforeend','<p class="world-quest-error">Nie udało się przyznać Smoczych Monet.</p>');return}
    }
    woodcutter.stage=3;saveWoodcutter();
   }else if(woodcutter.stage===3){woodcutter.stage=4;saveWoodcutter();questOpen=false;window.DBIDaily?.record('quests',1)}
@@ -1563,7 +1563,7 @@ function start(container,id){stop();const turtleDropKey='dboidle_turtle_first_dr
  const fatherKey='dboidle_central_lost_father_v1_'+String(id||'test');
  let father={stage:0,rewarded:false};
  try{const saved=JSON.parse(localStorage.getItem(fatherKey)||'null');if(saved&&Number.isInteger(saved.stage))father={stage:clamp(saved.stage,0,3),rewarded:!!saved.rewarded}}catch{}
- const saveFather=()=>{try{localStorage.setItem(fatherKey,JSON.stringify(father))}catch{}};
+ const saveFather=()=>{try{window.DBILocalPost.write([[fatherKey,father]])}catch{}};
  function fatherMarkup(){
   const title='<h2>📜 Zaginiony Ojciec</h2>';
   const close='<button class="world-action secondary" id="fatherClose">Zamknij</button>';
@@ -1592,7 +1592,7 @@ function start(container,id){stop();const turtleDropKey='dboidle_turtle_first_dr
  const fishermanKey='dboidle_central_fisherman_v1_'+String(id||'test');
  let fisherman={stage:0,kills:0,bossKills:0};
  try{const old=JSON.parse(localStorage.getItem(fishermanKey)||'null');if(old&&Number.isInteger(old.stage))fisherman={stage:clamp(old.stage,0,4),kills:clamp(Math.floor(Number(old.kills)||0),0,fishermanRules.kills),bossKills:clamp(Math.floor(Number(old.bossKills)||0),0,1)}}catch{}
- const saveFisherman=()=>{try{localStorage.setItem(fishermanKey,JSON.stringify(fisherman))}catch{}};
+ const saveFisherman=()=>{try{window.DBILocalPost.write([[fishermanKey,fisherman]])}catch{}};
  function fishermanMarkup(){
   const title='<h2>📜 Zagubiona pamiątka rodzinna</h2>';
   const close='<button class="world-action secondary" id="fishermanClose">Zamknij</button>';
@@ -1624,15 +1624,15 @@ function start(container,id){stop();const turtleDropKey='dboidle_turtle_first_dr
  const questKey='dboidle_quest_laguna_v1_'+String(id||'test');
  let quest={state:'available',kills:0};
  try{const stored=JSON.parse(localStorage.getItem(questKey)||'null');if(stored&&['available','accepted','completed'].includes(stored.state))quest={state:stored.state,kills:Math.min(lagoonRules.kills,Math.max(0,Number(stored.kills)||0))};}catch{}
- const saveQuest=()=>{try{localStorage.setItem(questKey,JSON.stringify(quest))}catch{}};
+ const saveQuest=()=>{try{window.DBILocalPost.write([[questKey,quest]])}catch{}};
  const quest2Key='dboidle_quest_laguna_belt_v1_'+String(id||'test');
  let quest2={state:'available'};
  try{const old=JSON.parse(localStorage.getItem(quest2Key)||'null');if(['available','accepted','dialog','completed'].includes(old?.state))quest2=old;}catch{}
- const saveQuest2=()=>{try{localStorage.setItem(quest2Key,JSON.stringify(quest2))}catch{}};
+ const saveQuest2=()=>{try{window.DBILocalPost.write([[quest2Key,quest2]])}catch{}};
  const krillinQuestKey='dboidle_quest_island_krillin_v1_'+String(id||'test');
  let krillinQuest={state:'available'};
  try{const old=JSON.parse(localStorage.getItem(krillinQuestKey)||'null');if(['available','won','completed'].includes(old?.state))krillinQuest=old;}catch{}
- const saveKrillinQuest=()=>{try{localStorage.setItem(krillinQuestKey,JSON.stringify(krillinQuest))}catch{}};
+ const saveKrillinQuest=()=>{try{window.DBILocalPost.write([[krillinQuestKey,krillinQuest]])}catch{}};
  const krillinQuestCompleted=()=>krillinQuest.state==='completed';
  const krillinStats={level:3,race:'Człowiek',strength:4,speed:3,endurance:8,intelligence:2,ki:5,attack:4,defense:Math.round(8*.1),maxHp:20,maxKi:5,power:4+3+8+2+5};
  function krillinQuestMarkup(){
@@ -1645,7 +1645,7 @@ function start(container,id){stop();const turtleDropKey='dboidle_turtle_first_dr
  const islandQuestKey='dboidle_quest_island_students_v1_'+String(id||'test');
  let islandQuest={state:'available',kills:0};
  try{const old=JSON.parse(localStorage.getItem(islandQuestKey)||'null');if(old&&['available','accepted','completed'].includes(old.state))islandQuest={state:old.state,kills:clamp(Number(old.kills)||0,0,masterRules.kills)}}catch{}
- const saveIslandQuest=()=>{try{localStorage.setItem(islandQuestKey,JSON.stringify(islandQuest))}catch{}};
+ const saveIslandQuest=()=>{try{window.DBILocalPost.write([[islandQuestKey,islandQuest]])}catch{}};
  const masterKrillinKey='dboidle_quest_master_krillin_v1_'+String(id||'test');
  const masterCampKey='dboidle_quest_master_camp_v1_'+String(id||'test');
  const readStage=(key)=>{try{return localStorage.getItem(key)||'available'}catch{return 'available'}};
@@ -1665,7 +1665,7 @@ function start(container,id){stop();const turtleDropKey='dboidle_turtle_first_dr
  const stadiumQuestKey='dboidle_stadium_tournament_v1_'+String(id||'test');
  let stadiumQuest={stage:0,wins:{}};
  try{const st=JSON.parse(localStorage.getItem(stadiumQuestKey)||'null');if(st&&Number.isInteger(st.stage))stadiumQuest={stage:Math.max(0,Math.min(6,st.stage)),wins:st.wins&&typeof st.wins==='object'?st.wins:{}}}catch{}
- const saveStadiumQuest=()=>localStorage.setItem(stadiumQuestKey,JSON.stringify(stadiumQuest));
+ const saveStadiumQuest=()=>window.DBILocalPost.write([[stadiumQuestKey,stadiumQuest]]);
  const stadiumFighters=[
   {name:'Giran',strength:20,speed:15,endurance:35,intelligence:8,ki:0},
   {name:'Nam',strength:40,speed:60,endurance:60,intelligence:40,ki:0},
@@ -1716,7 +1716,7 @@ function start(container,id){stop();const turtleDropKey='dboidle_turtle_first_dr
  const mountainRoshiKey='dboidle_mountain_roshi_v1_'+String(id||'test');
  let mountainRoshi={stage:0};
  try{const old=JSON.parse(localStorage.getItem(mountainRoshiKey)||'{}');if(Number.isInteger(old.stage))mountainRoshi.stage=Math.max(0,Math.min(8,old.stage))}catch{}
- const saveMountainRoshi=()=>localStorage.setItem(mountainRoshiKey,JSON.stringify(mountainRoshi));
+ const saveMountainRoshi=()=>window.DBILocalPost.write([[mountainRoshiKey,mountainRoshi]]);
  // Postacie, które ukończyły już ostatni quest w poprzedniej wersji, przenieś na Stadion 1.
  if(mountainRoshi.stage>=4&&player.location==='mountain'&&saved?.gmMountainArrival!==true){const dest=EXTRA_MAPS.stadium.spawn;player.location='stadium';player.x=dest.x;player.y=dest.y;player.dir='down';camX=player.x;camY=player.y;save();}
  function mountainRoshiMarkup(){
@@ -1739,7 +1739,7 @@ function start(container,id){stop();const turtleDropKey='dboidle_turtle_first_dr
   else if(stage===1){if(!window.DBIWorldInventory?.grantMountainKi?.())return;mountainRoshi.stage=2}
   else if(stage===2){
    const key='dboidle_technique_quest_unlock_v1_'+String(id||'test');
-   try{const state=JSON.parse(localStorage.getItem(key)||'{}')||{};state.fala_uderzeniowa=true;localStorage.setItem(key,JSON.stringify(state))}catch{return}
+   try{const state=JSON.parse(localStorage.getItem(key)||'{}')||{};state.fala_uderzeniowa=true;window.DBILocalPost.write([[key,state]])}catch{return}
    mountainRoshi.stage=3;
   }else if(stage===3){if(characterLevel()<25)return;mountainRoshi.stage=4;const dest=EXTRA_MAPS.stadium.spawn;player.location='stadium';player.x=dest.x;player.y=dest.y;player.dir='down';camX=player.x;camY=player.y;questOpen=false;keys.clear();save()}
   else return;
@@ -1749,7 +1749,7 @@ function start(container,id){stop();const turtleDropKey='dboidle_turtle_first_dr
  const wandererKey='dboidle_mountain_wanderer_v1_'+String(id||'test');
  let wandererQuest={state:'available',kills:0};
  try{const data=JSON.parse(localStorage.getItem(wandererKey)||'null');if(data&&['available','accepted','completed','bean-available','bean-accepted','bean-completed'].includes(data.state))wandererQuest={state:data.state,kills:Math.max(0,Math.min(wandererRules.kills,Math.floor(Number(data.kills)||0)))}}catch{}
- const saveWanderer=()=>localStorage.setItem(wandererKey,JSON.stringify(wandererQuest));
+ const saveWanderer=()=>window.DBILocalPost.write([[wandererKey,wandererQuest]]);
  // Zgodność ze starszą wersją questa: 'completed' oznacza odebraną pierwszą
  // nagrodę, nie koniec całej historii. Nie cofamy postępu testowych postaci.
  const wandererRewards=window.DBIWorldInventory;
@@ -1795,7 +1795,7 @@ function start(container,id){stop();const turtleDropKey='dboidle_turtle_first_dr
  const forestBulmaKey='dboidle_forest_bulma_v1_'+String(id||'test');
  const readForest=(key,initial)=>{try{return {...initial,...JSON.parse(localStorage.getItem(key)||'{}')}}catch{return {...initial}}};
  let roshi=readForest(forestRoshiKey,{stage:0,kills:0}),bulma=readForest(forestBulmaKey,{stage:0});
- const saveForest=()=>{localStorage.setItem(forestRoshiKey,JSON.stringify(roshi));localStorage.setItem(forestBulmaKey,JSON.stringify(bulma))};
+ const saveForest=()=>{window.DBILocalPost.write([[forestRoshiKey,roshi],[forestBulmaKey,bulma]])};
  const itemCount=(key)=>window.DBIWorldInventory?.countQuestItem?.(key)||0;
  const spiritPoint=()=>window.DBISpiritual?.hasEarnedPoint?.()===true;
  function forestNpcMarkup(index){
@@ -2489,7 +2489,7 @@ function start(container,id){stop();const turtleDropKey='dboidle_turtle_first_dr
    }
   }
  }catch{}
- function persistBattle(){try{localStorage.setItem(battleKey,JSON.stringify(battle))}catch{}}
+ function persistBattle(){try{window.DBILocalPost.write([[battleKey,battle]])}catch{}}
  function inTent(){return player.location==='laguna'&&Math.abs(player.x-TENT.x)<36&&Math.abs(player.y-TENT.y)<35}
  function inTraining(){return nearTraining()||nearExtraMobs()}
  // Zasilany pełnym snapshotem postaci z bieżącego serwera; x/y to numery pól.
@@ -2661,7 +2661,7 @@ function start(container,id){stop();const turtleDropKey='dboidle_turtle_first_dr
  }
  function finishEditorTeleport(destination,questId){
   const nextState={...destination,...(destination.location==='mountain'?{gmMountainArrival:true}:{})};
-  try{localStorage.setItem(key,JSON.stringify(nextState))}catch{return false}
+  try{window.DBILocalPost.write([[key,nextState]])}catch{return false}
   Object.assign(player,destination);saved=nextState;camX=player.x;camY=player.y;
   questOpen=false;bossOpen=false;openSceneryQuest=null;openEditorQuest=null;keys.clear();groundCacheTime=-Infinity;lastSide='';
   const next=nearbyEditorPoints().find(p=>p.questId===questId);
@@ -3016,7 +3016,7 @@ function start(container,id){stop();const turtleDropKey='dboidle_turtle_first_dr
    const val=sel=>Math.max(1,Math.min(100,Math.trunc(Number(backdrop.querySelector(sel).value)||1)));
    const enabled=color=>backdrop.querySelector(`[data-prep-toggle="${color}"]`).getAttribute('aria-pressed')==='true';
    const s={red:enabled('red'),blue:enabled('blue'),green:enabled('green'),greenMinutes:Number(backdrop.querySelector('[data-prep-greenminutes]').value),redAt:val('[data-prep-redat]'),blueAt:val('[data-prep-blueat]'),techniques:[...backdrop.querySelectorAll('[data-prep-tech][aria-pressed="true"]')].map(x=>x.dataset.prepTech)};
-   localStorage.setItem(pveSettingsKey,JSON.stringify(s));close();if(isBoss)beginBossBattle();else beginBattle(isDungeon);
+   window.DBILocalPost.write([[pveSettingsKey,s]]);close();if(isBoss)beginBossBattle();else beginBattle(isDungeon);
   };
  }
  function beginBossBattle(){
@@ -3024,7 +3024,7 @@ function start(container,id){stop();const turtleDropKey='dboidle_turtle_first_dr
   if(battle?.status==='running'||!canFightBoss())return;
   const now=Date.now(),ch=hero(),{level,name,stats,portrait}=bossTypes[player.location];
   const nextBattle={location:player.location,bossConfig:bossTypes[player.location],nextBossRegen:player.location==='forestEdge'?now+3000:null,boss:true,combatVersion:2,status:'running',started:now,updated:now,round:0,kills:0,gold:0,exp:0,totalDamage:0,loot:[],log:[],enemies:[{id:0,level,name,portrait,hp:stats.hp,max:stats.hp,nextAttack:now+bossInterval(stats.speed*enemyStatFactor())}],hp:ch.maxHp??50,maxHp:ch.maxHp??50,ki:ch.maxKi??100,maxKi:ch.maxKi??100,nextHeroAttack:now+500,nextRegen:now+REGEN_MS,nextZenUse:now+1000,heroHits:0,heroDamageTaken:0,pveOptions:pveSettings(),nextWaveAt:now,nextGreenAt:now};
-  try{localStorage.setItem(battleKey,JSON.stringify(nextBattle))}
+  try{window.DBILocalPost.write([[battleKey,nextBattle]])}
   catch{
    const counter=side.querySelector('#forestBossAttempts');
    if(counter)counter.textContent='Nie udało się zapisać walki.';
@@ -3069,7 +3069,7 @@ function start(container,id){stop();const turtleDropKey='dboidle_turtle_first_dr
    nextBattle.dungeonStage=0;nextBattle.dungeonLayout=2;
    const previousEntry=localStorage.getItem(dungeonDayKey);
    if(!reserveDungeonEntry())return;
-   try{localStorage.setItem(battleKey,JSON.stringify(nextBattle))}
+   try{window.DBILocalPost.write([[battleKey,nextBattle]])}
    catch{
     try{
      if(previousEntry===null)localStorage.removeItem(dungeonDayKey);
@@ -3581,7 +3581,7 @@ function start(container,id){stop();const turtleDropKey='dboidle_turtle_first_dr
   try{
    const saved=JSON.parse(localStorage.getItem(key)||'null');
    if(!restoreZen(saved,type))return false;
-   localStorage.setItem(key,JSON.stringify(saved));
+   window.DBILocalPost.write([[key,saved]]);
    return true;
   }catch{return false}
  }
