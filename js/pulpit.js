@@ -17,7 +17,8 @@
     if (!id) return {};
     let data = {};
     try { data = JSON.parse(localStorage.getItem(keyFor(id))||'{}')||{}; } catch {}
-    if (!Object.prototype.hasOwnProperty.call(data,'fame')) {
+    if (!data || typeof data !== 'object' || Array.isArray(data)) data = {};
+    if (data.fame === undefined || data.fame === null || data.fame === '' || !Number.isFinite(Number(data.fame))) {
       data.fame = 500;
       try { localStorage.setItem(keyFor(id),JSON.stringify(data)); } catch {}
     }
@@ -29,7 +30,10 @@
     const value=Number(amount);
     if (!Number.isFinite(value)) return;
     const data=read(id);
-    data[field]=Math.trunc(Number(data[field])||0)+Math.trunc(value);
+    const previous=Number(data[field]);
+    const next=Math.trunc(Number.isFinite(previous)?previous:0)+Math.trunc(value);
+    if (!Number.isFinite(next)) return;
+    data[field]=next;
     try { localStorage.setItem(keyFor(id),JSON.stringify(data)); } catch {}
   }
   // Do przyszłego systemu Pole Bitwy: DBIPulpit.setFame(id, punkty).
