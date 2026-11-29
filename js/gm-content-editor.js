@@ -60,7 +60,19 @@ window.DBIGmContentEditor=(()=>{
   thumbnail(root.querySelector('.gm-thumbnail'),item);
  }
  const fields=definitions=>definitions.map(([id,label])=>`<label>${label}<input name="${id}" type="number" min="${['hp','level'].includes(id)?1:0}" max="999999999" step="1"></label>`).join('');
- const numbers=(form,definitions)=>Object.fromEntries(definitions.filter(([id])=>form.elements[id].value!=='').map(([id])=>[id,form.elements[id].valueAsNumber]));
+ function numbers(form,definitions){
+  const values={};
+  for(const [id,label] of definitions){
+   const field=form.elements[id];
+   if(field.validity.badInput)throw Error('Nieprawidłowa wartość: '+label);
+   if(field.value==='')continue;
+   const value=field.valueAsNumber,min=['hp','level'].includes(id)?1:0;
+   if(!Number.isSafeInteger(value)||value<min||value>999999999)
+    throw Error(label+': podaj liczbę całkowitą od '+min+' do 999999999.');
+   values[id]=value;
+  }
+  return values;
+ }
  function lootEditor(form,items,initial,ownId){
   const list=form.querySelector('.gm-content-rows');
   const catalog=new Map(items.filter(item=>item.id!==ownId).map(item=>[item.id,item]));
