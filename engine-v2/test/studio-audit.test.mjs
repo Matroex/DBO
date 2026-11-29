@@ -93,3 +93,8 @@ test('quest audit rejects enhancement rewards for stackable items',()=>{
  q.data.steps[0].rewards[0].enhancement=0;assert.equal(check(),false);
  q.data.steps[0].rewards[0].enhancement=1;item.data.stackable=false;assert.equal(check(),false);
 });
+
+test('plan rules identity mismatch is reported before publication',()=>{
+ const result=auditStudioContent([{kind:'plan_rules',id:'plans',data:{id:'different'}}],maps);
+ assert.ok(result.issues.some(i=>i.id==='plans'&&i.code==='identity_mismatch'));
+});
