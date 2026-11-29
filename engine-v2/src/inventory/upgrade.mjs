@@ -13,7 +13,7 @@ function readCatalog(rows){
   definitions.set(id,data);
   const {slot,name=id,qualityIds,defaultQualityId=qualityIds?.[0],requiredRace,base={}}=data;
   // qualityIds are ordered by the scaling rules, from lowest to highest.
-  const quality=Array.isArray(qualityIds)?qualityIds.indexOf(defaultQualityId):-1;
+  const quality=Array.isArray(qualityIds)?qualityIds.includes(defaultQualityId)?qualityRecipeTier(defaultQualityId):-1:-1;
   catalog.set(id,{id,slot,name,quality,requiredRace,base});
  }
  return {definitions,catalog};
@@ -78,7 +78,7 @@ async function loadContext(db,characterId,race,bonuses){
 
 function itemQuality(source,row,scaling){
  if(source?.stackable!==false||typeof source.slot!=='string'||!Array.isArray(source.qualityIds))return -1;
- const quality=source.qualityIds.indexOf(row.quality_id);
+ const quality=source.qualityIds.includes(row.quality_id)?qualityRecipeTier(row.quality_id):-1;
  return quality<scaling.qualityMultipliers.length?quality:-1;
 }
 const quoteKey=(revision,row,quote)=>createHash('sha256')
@@ -100,7 +100,7 @@ export async function listBagUpgrades(pool,{accountId,characterId,kind='upgrade'
    const source=definitions.get(row.definition_id);
    const quality=itemQuality(source,row,scaling);
    if(BigInt(row.quantity)!==1n||quality<0)continue;
-   const quote=kind==='quality'?quoteQuality(source,quality,context.bonuses.qualityBonus,context.qualityRecipes):
+   const quote=kind==='quality'?quoteQuality(source,source.qualityIds.indexOf(row.quality_id),context.bonuses.qualityBonus,context.qualityRecipes):
     quoteUpgrade(row.definition_id,row.upgrade_level,context);
    if(!quote||quote.requiresReforge&&!quote.targetId)continue;
    items.push({id:row.id,name:source.name??row.definition_id,level:row.upgrade_level,qualityId:row.quality_id,quote,quoteKey:quoteKey(revision,row,quote),
@@ -144,8 +144,8 @@ export async function upgradeBagItem(pool,{accountId,characterId,itemId,operatio
   const {quote,success,item}=outcome;
   if(expectedQuote!==undefined&&expectedQuote!==quoteKey(revision,row,quote))throw Error('Upgrade item changed');
   const target=definitions.get(item.definitionId);
-  const qualityId=target?.qualityIds?.[item.quality];
-  if(target?.stackable!==false||!qualityId||item.level>2147483647)throw Error('Invalid upgrade result');
+  const qualityId=['common','uncommon','rare','epic','legendary'][item.quality];
+  if(target?.stackable!==false||!target.qualityIds?.includes(qualityId)||item.level>2147483647)throw Error('Invalid upgrade result');
   if(quote.gold){
    const debit=await changeWallet(db,{characterId,currencyId:'gold',delta:-BigInt(quote.gold),operationId,
     reason:kind==='quality'?'equipment_quality':'equipment_upgrade'});
@@ -174,7 +174,8 @@ export async function upgradeBagItem(pool,{accountId,characterId,itemId,operatio
 }
 
 function resolveQuality(source,instance,bonus,roll,recipes){
- const quote=quoteQuality(source,instance.quality,bonus,recipes);
+ const current=source.qualityIds.findIndex(id=>qualityRecipeTier(id)===instance.quality);
+ const quote=quoteQuality(source,current,bonus,recipes);
  if(!quote)return null;
  const success=roll*100<quote.chance;
  return {quote,success,item:success?{...instance,quality:instance.quality+1}:instance};
