@@ -36,6 +36,7 @@ const playerAssets=new Map([
  ['/play.mjs',['play.mjs','text/javascript; charset=utf-8']],
  ['/play.css',['play.css','text/css; charset=utf-8']],
  ['/player-api.mjs',['../src/client/player-api.mjs','text/javascript; charset=utf-8']],
+ ['/activity-clock.mjs',['../src/client/activity-clock.mjs','text/javascript; charset=utf-8']],
  ['/tower-dialog.mjs',['../src/client/tower-dialog.mjs','text/javascript; charset=utf-8']],
  ['/tower-session.mjs',['../src/client/tower-session.mjs','text/javascript; charset=utf-8']],
  ['/tower-physics.mjs',['../src/battle/tower-climb.mjs','text/javascript; charset=utf-8']]

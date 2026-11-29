@@ -1,5 +1,6 @@
 import {createPlayerApi} from '/player-api.mjs';
 import {openTowerDialog} from '/tower-dialog.mjs';
+import {remainingSeconds,formatRemaining,activityRefreshDue} from '/activity-clock.mjs';
 const api=createPlayerApi(),$=id=>document.getElementById(id);
 const labels={strength:'Siła',speed:'Szybkość',endurance:'Wytrzymałość',intelligence:'Inteligencja',ki:'KI',gold:'Złoto',zeni:'Zeni',dragon_coin:'Smocze monety'};
 const quality={common:'Pospolity',uncommon:'Zwyczajny',rare:'Rzadki',epic:'Epicki',legendary:'Legendarny'};
@@ -7,7 +8,7 @@ const slots=['bron','opaska','kolczyki','naszyjnik','zbroja','rekawice','pas','p
 const options=(id,values)=>$(id).replaceChildren(...values.map(([value,label])=>new Option(label,value)));
 function preserveOptions(id,values){const previous=$(id).value;options(id,values);if(values.some(([value])=>value===previous))$(id).value=previous;}
 options('attribute',Object.entries(labels).slice(0,5));options('hours',[1,2,3,4,5,6].map(n=>[n,n]));options('minutes',[1,5,30,60,120].map(n=>[n,n]));options('slot',slots.map(s=>[s,s]));
-let busy=false,view=null,world=null,upgradeSelection=null,layout=null;
+let busy=false,view=null,world=null,upgradeSelection=null,layout=null,lastActivityRefresh=0;
 const selectedQuest=()=>world?.catalog?.find(q=>q.id===$('questId').value);
 const id=()=>$('character').value;
 function lines(target,values){$(target).replaceChildren(...values.map(value=>{const p=document.createElement('p');p.textContent=value;return p;}));}
@@ -18,6 +19,7 @@ function render(){
  if(!view)return;
  renderWorld();
  renderLayout();
+ renderActivityClock();
  const {profile:p,inventory,training:t,spirit:s}=view;
  lines('profile',[p.name+' · poziom '+p.level,'EXP: '+p.experience,...Object.entries(p.stats).map(([k,v])=>(labels[k]??k)+': '+v),...Object.entries(p.baseVitals??{}).map(([k,v])=>k+': '+v),...Object.entries(p.wallets).map(([k,v])=>(labels[k]??k)+': '+v)]);
  const items=inventory.items??[],previous=$('item').value;
@@ -28,6 +30,11 @@ function render(){
  $('train').disabled=busy||!!t||s.session?.status==='active'||world?.battle?.status==='running';$('claim').disabled=busy||!t?.ready;$('cancelTraining').disabled=busy||!t||t.ready;
  lines('spirit',['Poziom '+s.state.level+' · punkty: '+s.state.points,s.unlocked?'Odblokowany':'Wymagane zadanie Genialnego Żółwia',...Object.entries(s.state.bonuses).map(([k,v])=>k+': '+v+'/5'),...(s.session?.status==='active'?['Koniec: '+new Date(s.session.ends_at).toLocaleString('pl-PL')]:[])]);
  $('learn').disabled=busy||!s.unlocked||s.state.level>=36||s.session?.status==='active'||!!t||world?.battle?.status==='running';$('cancelSpirit').disabled=busy||s.session?.status!=='active';
+}
+function renderActivityClock(){
+ const t=view?.training,s=view?.spirit?.session;
+ $('trainingClock').textContent=t?(t.ready?'Gotowe do odbioru':'Pozostało: '+formatRemaining(remainingSeconds(t.ends_at))):'';
+ $('spiritClock').textContent=s?.status==='active'?'Pozostało: '+formatRemaining(remainingSeconds(s.ends_at)):'';
 }
 function renderLayout(){
  const loaded=layout?.character===id()&&layout.mode===$('layoutMode').value;
@@ -100,7 +107,7 @@ function renderQuest(){
  $('questClaim').disabled=blocked||!q?.started||(upgrade&&(!$('questItem').value||!loaded));
  $('questClaim').textContent=q?.button||'Odbierz etap';
 }
-async function refresh(){upgradeSelection=null;if(!id()){view=world=null;return;}const next=await api.snapshot(id());const nextWorld=await api.worldSnapshot(id());view=next;world=nextWorld;}
+async function refresh(){upgradeSelection=null;if(!id()){view=world=null;return;}const next=await api.snapshot(id());const nextWorld=await api.worldSnapshot(id());view=next;world=nextWorld;lastActivityRefresh=Date.now();}
 async function roster(){const previous=id(),characters=await api.characters();options('character',characters.map(c=>[c.id,c.name+' · '+c.level]));if(characters.some(c=>c.id===previous))$('character').value=previous;await refresh();}
 async function run(fn){if(busy)return;busy=true;render();$('status').textContent='';try{await fn();}catch(e){$('status').textContent='Błąd: '+e.message;if(!api.authenticated()){view=world=null;options('character',[]);}}finally{busy=false;render();}}
 $('login').onsubmit=e=>{e.preventDefault();const {login,password}=Object.fromEntries(new FormData(e.currentTarget)),register=e.submitter?.value==='register';e.currentTarget.reset();run(async()=>{if(register)await api.register(login,password);await api.login(login,password);await roster();});};
@@ -140,3 +147,17 @@ $('questClimb').onclick=()=>{
 };
 $('questFight').onclick=command(()=>{const q=selectedQuest();return api.fightQuest(id(),q.id,q.stepIndex);});
 $('questClaim').onclick=command(()=>{const q=selectedQuest();return api.claimQuest(id(),q.id,q.stepIndex,q.requirement==='upgrade'?$('questItem').value:undefined);});
+
+// Refresh only activity state; preserve selected quest, equipment and unsaved combat layout.
+setInterval(()=>{
+ if(!api.authenticated()||!view||busy||document.hidden)return;
+ renderActivityClock();
+ if(!activityRefreshDue(view,Date.now(),lastActivityRefresh))return;
+ lastActivityRefresh=Date.now();
+ void run(async()=>{
+  const character=id();
+  const [training,spirit]=await Promise.all([api.training(character),api.spirit(character)]);
+  const profile=await api.profile(character);
+  if(id()===character&&view)view={...view,training:training.job,spirit,profile};
+ });
+},1000);
