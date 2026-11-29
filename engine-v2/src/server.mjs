@@ -80,7 +80,8 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldEdit
  // These character services do not require world geometry adapters.
  const training=service?trainingHandler(service,new TrainingService(pool)):null;
  const spirit=service?spiritHandler(service,new SpiritService(pool)):null;
- const worldStatus=testWorld?worldStatusHandler(service,pool):null;
+ // Read-only owned battle recovery is independent of map adapters.
+ const worldStatus=service?worldStatusHandler(service,pool):null;
  const worldCommands=testWorld?worldCommandHandler(service,createGuardedWorldService(pool,{loadMap:worldTestAdapters.loadMap})):null;
  const worldPosition=testWorld?worldPositionHandler(service,createPositionService(pool,worldTestAdapters.movement,worldTestAdapters.portals)):null;
  return createServer({requestTimeout:15000,headersTimeout:10000},async(req,res)=>{
