@@ -61,10 +61,20 @@ window.DBIContent=(()=>{
   if(id==='człowiek')return 'ziemianin';
   return ['sayan','saiyanin','sayanin'].includes(id)?'saiyan':id;
  }
+ function validLootRow(row){
+  return !!row&&typeof row.id==='string'&&row.id.length>0&&
+   Number.isFinite(row.chance)&&row.chance>=0&&row.chance<=100&&
+   Number.isSafeInteger(row.qty)&&row.qty>=1&&row.qty<=4000;
+ }
+ function validLootTable(rows,ownId){
+  return Array.isArray(rows)&&rows.length<=50&&
+   rows.every(row=>validLootRow(row)&&row.id!==ownId)&&
+   rows.reduce((sum,row)=>sum+row.qty,0)<=4000;
+ }
  function validMaterials(rows,hasItem){
   return Array.isArray(rows)&&rows.length<=30&&new Set(rows.map(row=>row?.id)).size===rows.length&&
    rows.every(row=>row&&hasItem(row.id)&&Number.isSafeInteger(row.count)&&row.count>=1&&row.count<=4000);
  }
  const embeddedImage=value=>typeof value==='string'&&value.length<=400000&&/^data:image\/(?:png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value);
- return {read,save,chests,normalDrops,races,chiPairs,raceId,validMaterials,embeddedImage};
+ return {read,save,chests,normalDrops,races,chiPairs,raceId,validMaterials,validLootRow,validLootTable,embeddedImage};
 })();
