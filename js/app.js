@@ -2094,8 +2094,11 @@ function dbiOpenUsableItem(index){
   if(!itemById('george')){renderEquipment('Nie znaleziono przedmiotu George w katalogu.');return false}
   // Zamiana jednej skrzyni na jednego George'a w tym samym miejscu ekwipunku.
   // Zachowuje pozycję i nie wymaga wolnego dodatkowego slotu.
-  inventory[index]='george';
-  dbiSaveInventory();hideItemPopups();
+  const items=inventory.slice();items[index]='george';
+  if(!dbiSaveInventoryTransaction(items,inventoryPlacement.slice(),[])){
+   renderEquipment('Nie udało się zapisać otwarcia skrzyni.');return false;
+  }
+  hideItemPopups();
   renderEquipment('Otwarto Skrzynię Leśnego Wojownika: zdobyto George ×1.');
   return true;
  }
@@ -2121,9 +2124,13 @@ function dbiOpenUsableItem(index){
   const newStacks=DBI_SENZU_BAG_ITEMS.filter(([id])=>!currentDistinct.has(id)).length;
   // Otwarcie zwalnia miejsce zajmowane przez ostatnią torebkę.
   if(currentDistinct.size+newStacks>400){renderEquipment('Brak miejsca w ekwipunku na fasolki.');return false}
-  inventory.splice(index,1);inventoryPlacement.splice(index,1);
-  for(const [id,count] of DBI_SENZU_BAG_ITEMS)for(let i=0;i<count;i++){inventory.push(id);inventoryPlacement.push(null)}
-  dbiSaveInventory();hideItemPopups();renderEquipment('Otwarto Torebkę Fasolek Senzu: +600 czerwonych, +100 niebieskich, +50 fioletowych i +50 zielonych Fasolek Zen.');return true;
+  const items=inventory.slice(),positions=inventoryPlacement.slice();
+  items.splice(index,1);positions.splice(index,1);
+  for(const [id,count] of DBI_SENZU_BAG_ITEMS)for(let i=0;i<count;i++){items.push(id);positions.push(null)}
+  if(!dbiSaveInventoryTransaction(items,positions,[])){
+   renderEquipment('Nie udało się zapisać otwarcia torebki.');return false;
+  }
+  hideItemPopups();renderEquipment('Otwarto Torebkę Fasolek Senzu: +600 czerwonych, +100 niebieskich, +50 fioletowych i +50 zielonych Fasolek Zen.');return true;
  }
  if(item.id!=='quest-starter-gift')return renderEquipment('Ten przedmiot nie ma jeszcze określonej zawartości.'),false;
  if(!DBI_STARTER_GIFT_CONTENTS.every(id=>!!itemById(id)))return renderEquipment('Nie znaleziono wszystkich przedmiotów upominku w katalogu.'),false;
@@ -4691,12 +4698,10 @@ function dbiGrantTrainingDummyQuestReward(){
    stats[attr]=old+10;
   }
   const updated={...character,stats,questRewards:{...flags,[rewardId]:true}};
-  // Najpierw zapisz statystyki; w razie błędu nie przyznawaj przedmiotu.
+  // Commit the quest flag, stats and item reward together.
   saved[index]=updated;
-  localStorage.setItem(key,JSON.stringify(saved));
+  if(!dbiSaveInventoryTransaction([...inventory,'quest-starter-gift'],[...inventoryPlacement,null],[[key,JSON.stringify(saved)]]))return false;
   dbiCharacters[index]=updated;
-  inventory.push('quest-starter-gift');inventoryPlacement.push(null);
-  dbiSaveInventory();
   return true;
  }catch{return false}
 }
