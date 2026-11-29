@@ -15,7 +15,7 @@ function fixture(row,members=[]){
 test('guild endpoints reject unauthorized access and other accounts',async()=>{
  const {handler,calls}=fixture(null);
  assert.equal((await handler({...req,headers:{}},path)).status,401);
- assert.equal((await handler({...req,method:'POST'},path)).status,405);
+ assert.equal((await handler({...req,method:'POST'},path+'/members')).status,405);
  assert.equal(calls.length,0);
  for(const suffix of ['','/members','/planet'])assert.equal((await handler(req,path+suffix)).status,404);
  assert.equal(calls.length,3);
