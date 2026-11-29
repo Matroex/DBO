@@ -309,18 +309,18 @@ function renderWorld(){
  $('battleClaim').disabled=busy||!!recovery||!pendingLootBattle(w);
  $('lootRecover').hidden=!recovery;$('lootRecover').disabled=busy||!recovery;
  const receipt=lootReceipt?.characterId===id()?lootReceipt:null;
- $('lootReceipt').textContent=recovery?'Odbiór niepotwierdzony. Sprawdź wynik tej samej operacji.':receipt?'Serwer potwierdził odbiór łupu'+(receipt.replayed?' (odzyskano potwierdzenie)':'')+'. Pozycje ekwipunku: '+receipt.items.length+'.':' ';
+ $('lootReceipt').textContent=recovery?'Odbiór niepotwierdzony. Sprawdź wynik tej samej operacji.':receipt?'Serwer potwierdził odbiór łupu'+(receipt.replayed?' (odzyskano potwierdzenie)':'')+'. Pozycje ekwipunku: '+receipt.items.length+'. Sprzedaż: '+displayNumber(receipt.soldGold)+' złota.':' ';
  $('battleAutoStatus').textContent=b?.status==='running'?(battlePollPaused?'Automatyczna synchronizacja wstrzymana — odśwież stan walki.':'Automatyczna synchronizacja aktywna'):(b?.status==='finished'?'Wynik: '+(b.outcome??'—'):'');
  renderBattlePanel(w);
 }
-let hiddenBattleId=null,shownBattleId=null;
+let hiddenBattleId=null,shownBattleId=null,lootSelection=new Set();
 function battleMeter(label,value,max,kind){
  const row=document.createElement('div'),caption=document.createElement('span'),bar=document.createElement('progress');row.className='engine-battle-meter '+kind;
  caption.textContent=label+': '+displayNumber(value)+' / '+displayNumber(max);bar.max=Math.max(1,Number(max)||1);bar.value=Math.max(0,Math.min(bar.max,Number(value)||0));bar.setAttribute('aria-label',caption.textContent);row.append(caption,bar);return row;
 }
 function renderBattlePanel(w){
  const b=w?.battle,hasBattle=!!b;
- if(b?.id!==shownBattleId){shownBattleId=b?.id??null;hiddenBattleId=null;}
+ if(b?.id!==shownBattleId){shownBattleId=b?.id??null;hiddenBattleId=null;lootSelection.clear();}
  $('engineBattlePanel').hidden=!hasBattle||hiddenBattleId===b?.id;
  $('battleShow').hidden=!hasBattle||hiddenBattleId!==b?.id;
  if(!b)return;
@@ -337,15 +337,24 @@ function renderBattlePanel(w){
  }
  statRows('battleTotals',[['Pokonani przeciwnicy',b.kills],['Zdobyte doświadczenie',b.earnedXp],['Zdobyte złoto',b.earnedGold]]);
  const loot=$('battleLoot');loot.replaceChildren();
+ const selectable=(b.pendingLoot??[]).filter(i=>i.sellable===true);const valid=new Set(selectable.map(i=>i.index));for(const index of lootSelection)if(!valid.has(index))lootSelection.delete(index);
+ const recovering=!!lootRecovery&&lootRecovery.character===id();
+ $('battleSaleControls').hidden=b.status!=='finished'||b.lootClaimed||!b.pendingLoot.length;
+ $('lootKeepAll').disabled=busy||recovering;$('lootSellAll').disabled=busy||recovering||!selectable.length;
+ const saleTotal=selectable.filter(i=>lootSelection.has(i.index)).reduce((sum,i)=>sum+BigInt(i.saleGold),0n);
+ $('lootSaleSummary').textContent='Sprzedaż: '+displayNumber(saleTotal.toString())+' złota · reszta trafi do plecaka.';
  for(const item of b.pendingLoot??[]){
   const known=(view.inventory.items??[]).find(i=>i.definition_id===item.definitionId)?.definition;
   const tile=document.createElement('div'),name=document.createElement('span'),quantity=document.createElement('strong');tile.className='engine-battle-loot quality-'+item.qualityId;
-  const art=itemArt({definition:known});if(art)tile.append(art);
-  name.textContent=known?.name??item.definitionId;quantity.textContent='×'+item.quantity;tile.append(name,quantity);loot.append(tile);
+  const art=itemArt({definition:item.image?{image:item.image}:known});if(art)tile.append(art);
+  name.textContent=item.name??known?.name??item.definitionId;quantity.textContent='×'+item.quantity;tile.append(name,quantity);
+  if(item.sellable){const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=lootSelection.has(item.index);check.disabled=busy||recovering;check.onchange=()=>{if(check.checked)lootSelection.add(item.index);else lootSelection.delete(item.index);renderBattlePanel(w);};label.append(check,document.createTextNode('Sprzedaj · '+displayNumber(item.saleGold)+' złota'));tile.append(label);}else{const note=document.createElement('small');note.textContent='Zachowaj';tile.append(note);}loot.append(tile);
  }
  if(!loot.children.length)loot.textContent=b.status==='running'?'Łup zostanie udostępniony po zakończeniu walki.':b.lootClaimed?'Łup odebrany.':'Brak łupu.';
  $('battleStop').hidden=b.status!=='running';$('battleSettle').hidden=b.status!=='running'||!battlePollPaused;$('battleClaim').hidden=b.status!=='finished'||b.lootClaimed||!b.pendingLoot.length;
 }
+$('lootKeepAll').onclick=()=>{lootSelection.clear();renderBattlePanel(world);};
+$('lootSellAll').onclick=()=>{lootSelection=new Set((world?.battle?.pendingLoot??[]).filter(i=>i.sellable===true).map(i=>i.index));renderBattlePanel(world);};
 $('battleHide').onclick=()=>{hiddenBattleId=world?.battle?.id??null;renderBattlePanel(world);};
 $('battleShow').onclick=()=>{hiddenBattleId=null;renderBattlePanel(world);};
 const worldArtCache=new Map();
@@ -535,15 +544,15 @@ $('portal').onclick=command(()=>api.portal(id(),$('portalId').value));
 $('battleStart').onclick=command(()=>api.startBattle(id(),$('encounter').value));
 $('battleSettle').onclick=command(()=>api.settleBattle(id(),world.battle.id));
 $('battleStop').onclick=command(()=>api.stopBattle(id(),world.battle.id));
-async function claimLoot(battleId){
+async function claimLoot(battleId,sell=[]){
  const character=id();
- lootRecovery={character,battleId};lootReceipt=null;
- const receipt=await receiveBattleLoot(api,character,battleId);
+ lootRecovery={character,battleId,sell:[...sell]};lootReceipt=null;
+ const receipt=await receiveBattleLoot(api,character,battleId,sell);
  lootReceipt=receipt;lootRecovery=null;
  await refresh();
 }
-$('battleClaim').onclick=()=>run(async()=>{const battleId=pendingLootBattle(world);if(battleId&&!lootRecovery)await claimLoot(battleId);});
-$('lootRecover').onclick=()=>run(async()=>{if(lootRecovery?.character===id())await claimLoot(lootRecovery.battleId);});
+$('battleClaim').onclick=()=>run(async()=>{const battleId=pendingLootBattle(world);if(battleId&&!lootRecovery)await claimLoot(battleId,[...lootSelection]);});
+$('lootRecover').onclick=()=>run(async()=>{if(lootRecovery?.character===id())await claimLoot(lootRecovery.battleId,lootRecovery.sell??[]);});
 $('pickupCollect').onclick=command(()=>api.pickup(id(),$('pickupId').value));
 $('questId').onchange=()=>{upgradeSelection=null;renderQuest();};
 $('questCandidates').onclick=()=>run(async()=>{const q=selectedQuest();if(!q?.started||q.requirement!=='upgrade')return;const {items}=await api.questUpgradeCandidates(id(),q.id,q.stepIndex);upgradeSelection={character:id(),quest:q.id,step:q.stepIndex,items};});
