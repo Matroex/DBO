@@ -1405,8 +1405,7 @@ function start(container,id){stop();const turtleDropKey='dboidle_turtle_first_dr
  function claimDungeonChest(){
   if(!dungeonPending())return;
   try{
-   if(window.DBIWorldInventory?.grant?.([dungeonChest.id])!==1)return 'Brak miejsca na Skrzynię Wysokiej Wieży. Zwolnij miejsce i odbierz ją przy wejściu.';
-   window.DBILocalPost.writeRaw([[dungeonPendingKey,null]]);
+   if(window.DBIWorldInventory?.grant?.([dungeonChest.id],[[dungeonPendingKey,null]])!==1)return 'Nie udało się odebrać Skrzyni Wysokiej Wieży. Sprawdź miejsce i spróbuj ponownie.';
    return 'Odebrano Skrzynię Wysokiej Wieży.';
   }catch{return 'Nie udało się zapisać odbioru skrzyni.'}
  }
@@ -3540,15 +3539,13 @@ function start(container,id){stop();const turtleDropKey='dboidle_turtle_first_dr
   const sold=battle.loot.filter((_,i)=>sellSelection.has(i)),kept=battle.loot.filter((_,i)=>!sellSelection.has(i));
   const bridge=window.DBIWorldInventory;const ids=kept.map(x=>x.id);
   const result=battleEl.querySelector('#worldResult');
-  if(ids.length&&!bridge?.grant){result.textContent='Nie można połączyć z ekwipunkiem. Łupy pozostają do odbioru.';return}
-  // Zapis rozliczenia dopiero po sprawdzeniu dostępności ekwipunku.
-  const count=bridge?.grant(ids)||0;
-  if(count!==ids.length){result.textContent='Nie wszystkie przedmioty trafiły do ekwipunku. Sprawdź stan postaci.';return}
   const earned=sold.reduce((a,x)=>a+x.sell,0)+battle.gold;
-  const goldKey='dboidle_gold_v1_'+String(id||'test');
-  try{window.DBILocalPost.writeRaw([[goldKey,String((Number(localStorage.getItem(goldKey))||0)+earned)]]);window.DBIRefreshWallet?.()}catch{result.textContent='Błąd zapisu złota. Nie zamykam podsumowania.';return}
-  if(!battle.expCredited)bridge?.grantExp?.(battle.exp||0);
-  battle=null;uiBattle=null;sellSelection.clear();window.DBILocalPost.writeRaw([[battleKey,null]]);hideBattle();lastSide='';updateSide(true);
+  if(!bridge?.settleBattleRewards?.(ids,earned,battleKey,battle.expCredited?0:battle.exp||0)){
+   result.textContent='Nie udało się zapisać nagród. Łupy pozostają do odbioru.';return;
+  }
+  const count=ids.length;
+  window.DBIRefreshWallet?.();
+  battle=null;uiBattle=null;sellSelection.clear();hideBattle();lastSide='';updateSide(true);
   side.insertAdjacentHTML('afterbegin','<p class="world-success">Odebrano '+count+' przedmiotów, sprzedano '+sold.length+'. Zysk: <img class="dbi-gold-icon" src="assets/ui/gold.png" alt="" width="16" height="16">'+earned+' złota.</p>');
  }
  function useZen(type){
