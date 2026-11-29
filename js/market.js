@@ -39,10 +39,7 @@ window.DBIMarket=(()=>{
     tx.oncomplete=()=>resolve(result);
     tx.onabort=()=>{
      try{
-      for(const [name,value] of originals){
-       if(value===null)localStorage.removeItem(name);
-       else localStorage.setItem(name,value);
-      }
+      post.writeRaw(originals);
      }finally{reject(failure||tx.error||Error('Nie udało się zapisać transakcji.'))}
     };
    });
