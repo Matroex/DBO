@@ -2465,7 +2465,7 @@ function start(container,id){stop();const turtleDropKey='dboidle_turtle_first_dr
    const change=overrides[loc+':mob:'+index];
    if(!change)return unit;
    return {...unit,level:change.level??unit.level,combat:{...unit.combat,
-    stats:{...unit.combat?.stats,...change.stats},drops:change.drops??unit.combat?.drops,gold:change.gold,exp:change.exp}};
+    stats:{...unit.combat?.stats,...change.stats},drops:change.drops??unit.combat?.drops,gold:change.gold??unit.combat?.gold,exp:change.exp??unit.combat?.exp}};
   });
   return [loc,configured.length?Array.from({length:MOB_COUNT},(_,i)=>({id:i,...configured[i%configured.length]})):[]];
  }));
