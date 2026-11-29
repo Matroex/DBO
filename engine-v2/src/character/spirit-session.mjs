@@ -20,6 +20,7 @@ export async function settleSpiritJob(c,characterId,{cancel=false,onlyExpired=fa
  for(let i=processed;i<elapsed;i++){
   const result=spiritMinute(state,{...modifiers,random,rules});state=result.state;advances.push(...result.advances);
  }
+ for(const advance of advances)await c.query('INSERT INTO character_spirit_advancements(character_id,level,bonus_id) VALUES($1,$2,$3)',[characterId,advance.level,advance.bonus]);
  const status=elapsed===duration?'completed':cancel?'cancelled':'active';
  await c.query('UPDATE character_spirit_progress SET level=$2,points=$3,bonuses=$4 WHERE character_id=$1',[characterId,state.level,state.points,JSON.stringify(state.bonuses)]);
  await c.query('UPDATE training_jobs SET status=$2,parameters=jsonb_set(parameters,\'{processed}\',to_jsonb($3::integer),true) WHERE id=$1',[job.id,status,elapsed]);
@@ -51,7 +52,8 @@ export class SpiritService{
    const {rows:[config]}=await c.query("SELECT d.data FROM content_revisions r LEFT JOIN content_definitions d ON d.revision_id=r.id AND d.kind='combat_rules' AND d.definition_id='spirit' WHERE r.status='published'");
    const progress=session?.status==='active'?session.progress:spiritProgressView(state,config?.data??legacySpiritRules);
    const {rows:[archive]}=await c.query('SELECT entries FROM legacy_test_spirit_history WHERE character_id=$1',[characterId]);
-   return {unlocked:(gate?.step_index??0)>=1,state,session,progress,legacyHistory:archive?.entries??[]};
+   const {rows:history}=await c.query('SELECT level,bonus_id AS bonus FROM character_spirit_advancements WHERE character_id=$1 ORDER BY level DESC LIMIT 15',[characterId]);
+   return {unlocked:(gate?.step_index??0)>=1,state,session,progress,history,legacyHistory:archive?.entries??[]};
   });
  }
  async start(accountId,characterId,minutes){
