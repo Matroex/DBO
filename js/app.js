@@ -4168,7 +4168,9 @@ function renderGM(message='',activeSection='items',selectedItem=null){
  document.querySelector('#gmMoneyForm').onsubmit=e=>{
   e.preventDefault();const f=new FormData(e.currentTarget),values=['gold','dragon','premium'].map(k=>Number(f.get(k)));
   if(values.some(n=>!Number.isSafeInteger(n)||n<0||n>999999999999)){document.querySelector('#gmMoneyInfo').textContent='Podaj poprawne liczby całkowite.';return}
-  localStorage.setItem(gmKeys.gold,String(values[0]));const w=gmWallet();w.coins=values[1];localStorage.setItem(gmKeys.dragon,JSON.stringify(w));localStorage.setItem(gmKeys.premium,String(values[2]));
+  const w=gmWallet();w.coins=values[1];
+  try{window.DBILocalPost.writeRaw([[gmKeys.gold,String(values[0])],[gmKeys.dragon,JSON.stringify(w)],[gmKeys.premium,String(values[2])]])}
+  catch(error){document.querySelector('#gmMoneyInfo').textContent='Nie udało się zapisać walut.';return}
   dbiRefreshHeaderWallet();document.querySelector('#gmMoneyInfo').textContent='Zapisano trzy waluty.';
  };
  document.querySelector('#gmVitalsForm').onsubmit=e=>{
@@ -4964,21 +4966,7 @@ window.DBIWorldInventory={
    const missing=ids.filter(id=>!itemById(id));
    if(missing.length){console.error('Nieznane przedmioty dropu:',missing);return 0}
    if(!ids.length)return 0;
-   const before=inventory.length;
-   inventory.push(...ids);
-   inventoryPlacement.push(...ids.map(()=>null));
-   try{
-    const serialized=JSON.stringify(inventory);
-    localStorage.setItem(DBI_INV_KEY,serialized);
-    if(localStorage.getItem(DBI_INV_KEY)!==serialized)throw Error('Nie udało się potwierdzić zapisu ekwipunku');
-    dbiSaveInventoryPositions();
-    return ids.length;
-   }catch(error){
-    inventory.splice(before);
-    inventoryPlacement.splice(before);
-    console.error('Błąd zapisu łupów:',error);
-    return 0;
-   }
+   return dbiSaveInventoryTransaction([...inventory,...ids],[...inventoryPlacement,...ids.map(()=>null)],[])?ids.length:0;
   },
   grantExp:dbiGainExp,
   grantMobKills:dbiGrantMobKills,
