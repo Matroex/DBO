@@ -785,8 +785,15 @@ function dbiCombatLayoutAvailable(){
  const active=DBI_SKILL_NODES.filter(n=>n.type==='active'&&dbiSkillRank(skills,n.id)>=1).map(n=>({id:'skill:'+n.id,name:n.name,image:'assets/skills/'+n.id+'.png',kind:'Umiejętność'}));
  return {techniques,active,all:[...techniques,...active]};
 }
-function dbiCombatNormalizeMoves(raw){
- return Array.from({length:21},(_,i)=>Array.isArray(raw)&&typeof raw[i]==='string'&&raw[i]?raw[i]:null);
+function dbiCombatNormalizeMoves(raw,allowed){
+ const moves=Array(21).fill(null);
+ if(!Array.isArray(raw))return moves;
+ for(let i=0;i<moves.length;i++){
+  const id=raw[i];
+  if(typeof id!=='string'||!id||(allowed&&!allowed.has(id)))continue;
+  if(dbiCombatCanPlace(moves,i,id))moves[i]=id;
+ }
+ return moves;
 }
 function dbiCombatLayoutGet(mode){
  const raw=dbiCombatLayoutRead()[mode];
@@ -1014,8 +1021,11 @@ function dbiCombatFighterTechniques(character,mode){
  if(!id)return {moves:Array(21).fill(null),unlocked:[]};
  const layout=dbiRankRead('dboidle_combat_layout_v1_'+id,{});
  const unlock=dbiRankRead('dboidle_technique_quest_unlock_v1_'+id,{});
- const moves=dbiCombatNormalizeMoves(layout?.[mode]);
- return {moves,unlocked:DBI_TECHNIQUES.filter(t=>unlock?.[t.id]===true).map(t=>({id:t.id,name:t.name,baseDamage:t.baseDamage,mana:t.useMana}))};
+ const unlocked=DBI_TECHNIQUES.filter(t=>unlock?.[t.id]===true).map(t=>({id:t.id,name:t.name,baseDamage:t.baseDamage,mana:t.useMana}));
+ const skills=dbiRankRead('dboidle_skills_v1_'+id,{});
+ const allowed=new Set([...unlocked.map(t=>'tech:'+t.id),...DBI_SKILL_NODES.filter(n=>n.type==='active'&&dbiSkillRank(skills,n.id)>0).map(n=>'skill:'+n.id)]);
+ const moves=dbiCombatNormalizeMoves(layout?.[mode],allowed);
+ return {moves,unlocked};
 }
 function dbiArenaPvpStats(character,isSelf){
  const source=character?.stats||{};
