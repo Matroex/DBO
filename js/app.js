@@ -4964,8 +4964,10 @@ window.DBIWorldInventory={
    if(!ids.length)return 0;
    return dbiSaveInventoryTransaction([...inventory,...ids],[...inventoryPlacement,...ids.map(()=>null)],extraWrites)?ids.length:0;
   },
-  settleBattleRewards:(ids,earned,battleKey,uncreditedExp=0)=>{
+  settleBattleRewards:(ids,earned,battleKey,uncreditedExp=0,expectedStarted)=>{
    if(!Array.isArray(ids)||ids.some(id=>!itemById(id))||!Number.isFinite(earned)||earned<0)return false;
+   if(battleKey!=='dboidle_battle_v1_'+String(dbiActive?.id||'test'))return false;
+   try{const saved=window.DBILocalPost.read(battleKey,null);if(saved?.status!=='finished'||saved.started!==expectedStarted)return false}catch{return false}
    const goldKey='dboidle_gold_v1_'+String(dbiActive?.id||'test');
    const writes=[[goldKey,String((Number(localStorage.getItem(goldKey))||0)+earned)],[battleKey,null]];
    let progress=null,all=null;
