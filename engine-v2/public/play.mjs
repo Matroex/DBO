@@ -85,19 +85,53 @@ function renderSkills(){
  }
  lines('skillBonuses',Object.entries(view.skills?.bonuses??{}).filter(([,v])=>v!==0).map(([k,v])=>(labels[k]??k)+': +'+v));
 }
+const equipmentNames={bron:'Broń',opaska:'Opaska',kolczyki:'Kolczyki',naszyjnik:'Naszyjnik',zbroja:'Zbroja',rekawice:'Rękawice',pas:'Pas',pierscien:'Pierścień',buty:'Buty',chi:'Chi',symbol:'Symbol',stroj:'Strój treningowy',esencja:'Esencja',scouter:'Scouter'};
+function itemArt(item){
+ const path=item?.definition?.image;
+ if(typeof path!=='string'||!/^assets\/items\/[A-Za-z0-9_.-]+\.(png|webp|jpe?g|gif)$/i.test(path))return null;
+ const img=document.createElement('img');img.src='/engine-art/'+path.slice(7);img.alt='';img.draggable=false;img.onerror=()=>{img.remove();};return img;
+}
+function inventoryCell(item,label){
+ const button=document.createElement('button');button.type='button';button.className='engine-cell'+(item?' quality-'+item.quality_id:' empty');
+ button.setAttribute('aria-label',label);button.title=label;button.disabled=busy;
+ if(item){const art=itemArt(item);if(art)button.append(art);else button.textContent=item.definition?.name??item.definition_id;
+  if(Number(item.quantity)>1){const count=document.createElement('b');count.className='engine-count';count.textContent='×'+item.quantity;button.append(count);}
+  if(Number(item.upgrade_level)>0){const level=document.createElement('span');level.className='engine-upgrade';level.textContent='+'+item.upgrade_level;button.append(level);}
+ }
+ return button;
+}
 function renderInventory(){
  const {inventory,profile}=view,items=inventory.items??[];
  const page=bagPage(items,inventoryPage,inventory.capacity);inventoryPage=page.page;
- const describe=i=>(i.definition?.name??i.definition_id)+' +'+i.upgrade_level+' · '+(quality[i.quality_id]??i.quality_id)+' ×'+i.quantity+' · '+(i.equipment_slot??'slot '+(i.bag_slot+1));
- preserveOptions('item',page.items.map(i=>[i.id,describe(i)]));
- lines('items',page.items.map(describe));
- lines('equippedItems',items.filter(i=>i.equipment_slot?.startsWith($('set').value+':')).map(describe));
- $('bagPage').textContent=page.page+' / '+page.maxPage;
- $('bagPrev').disabled=busy||page.page===1;$('bagNext').disabled=busy||page.page===page.maxPage;
+ const describe=i=>(i.definition?.name??i.definition_id)+' +'+i.upgrade_level+' · '+(quality[i.quality_id]??i.quality_id)+' ×'+i.quantity;
+ preserveOptions('item',[['','Wybierz przedmiot'],...page.items.map(i=>[i.id,describe(i)])]);
  const selected=page.items.find(i=>i.id===$('item').value);
+ const bySlot=new Map(page.items.map(i=>[i.bag_slot,i]));
+ const bag=$('items');bag.replaceChildren();
+ for(let index=0;index<Math.min(60,inventory.capacity-page.start);index++){
+  const position=page.start+index,item=bySlot.get(position),cell=inventoryCell(item,item?describe(item):'Puste miejsce '+(position+1));
+  cell.setAttribute('aria-pressed',String(!!item&&selected?.id===item.id));
+  cell.onclick=()=>{if(item){$('item').value=item.id;if(slots.includes(item.definition?.slot))$('slot').value=item.definition.slot;}else $('bagSlot').value=position+1;renderInventory();};
+  if(item){cell.draggable=!busy;cell.ondragstart=e=>{e.dataTransfer.setData('application/x-dbo-item',item.id);e.dataTransfer.effectAllowed='move';};}
+  cell.ondragover=e=>{if(!busy&&e.dataTransfer.types.includes('application/x-dbo-item')){e.preventDefault();e.dataTransfer.dropEffect='move';}};
+  cell.ondrop=e=>{e.preventDefault();const itemId=e.dataTransfer.getData('application/x-dbo-item');if(!busy&&page.items.some(i=>i.id===itemId))void run(async()=>{await api.move(id(),itemId,position);await refresh();});};
+  bag.append(cell);
+ }
+ const eq=$('equippedItems');eq.replaceChildren();
+ for(const slot of slots){
+  const item=items.find(i=>i.equipment_slot===$('set').value+':'+slot),wrap=document.createElement('div'),caption=document.createElement('small');
+  caption.textContent=equipmentNames[slot]??slot;const cell=inventoryCell(item,item?describe(item):caption.textContent+' — puste');
+  cell.setAttribute('aria-pressed',String($('slot').value===slot));cell.onclick=()=>{$('slot').value=slot;renderInventory();};wrap.append(cell,caption);eq.append(wrap);
+ }
+ const equipped=items.find(i=>i.equipment_slot===$('set').value+':'+$('slot').value);
+ const detail=selected??equipped;
+ lines('itemDetail',detail?[describe(detail),detail.definition?.description??'', 'Wymagany poziom: '+(detail.definition?.requiredLevel??1),...(detail.definition?.requiredRace?['Wymagana rasa: '+detail.definition.requiredRace]:[])]:['Wybierz przedmiot.']);
+ $('bagPage').textContent=page.page+' / '+page.maxPage;
+ $('bagSlot').max=inventory.capacity;
+ $('bagPrev').disabled=busy||page.page===1;$('bagNext').disabled=busy||page.page===page.maxPage;
  $('move').disabled=busy||!selected;
  $('equip').disabled=busy||!canEquip(selected,profile,$('set').value,$('slot').value,items);
- $('unequip').disabled=busy||!items.some(i=>i.equipment_slot===$('set').value+':'+$('slot').value);
+ $('unequip').disabled=busy||!equipped;
 }
 function renderActivityClock(){
  const t=view?.training,s=view?.spirit?.session;
