@@ -25,6 +25,10 @@ export async function claimWorldLoot(pool,{characterId,battleId,sell=[],accountI
     if(!d||d.sellable===false||item.definitionId==='quest-turtle-stone'||!Number.isSafeInteger(d.sell)||d.sell<=0)throw Error('Item cannot be sold');
     soldGold+=BigInt(d.sell)*BigInt(item.quantity);continue;
    }
+   // Reject impossible non-stackable claims before allocating a large batch.
+   const {rows:[definition]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=$2",[row.revision_id,item.definitionId]);
+   if(!definition)throw Error('Missing loot item definition');
+   if(definition.data.stackable===false&&item.quantity>defaultBagCapacity)throw Error('Inventory full');
    let remaining=item.quantity;
    while(remaining>0){
     const quantity=Math.min(remaining,1000000);
