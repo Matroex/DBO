@@ -1,9 +1,10 @@
+import {grantGmItem} from './gm-items.mjs';
 import {sendGmMail,gmMailCatalog} from './gm-mail.mjs';
 import {characterInbox,markMailRead,claimMailAttachment} from './mail.mjs';
 const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/mail(?:\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/(read|claim))?$/i;
 export function mailHandler(auth,pool){
  return async(req,path)=>{
-  if(path==='/api/v1/gm/mail'||path==='/api/v1/gm/mail/search'){
+  if(path==='/api/v1/gm/mail'||path==='/api/v1/gm/mail/search'||path==='/api/v1/gm/items/grant'){
    if(req.method!=='POST')return {status:405,headers:{Allow:'POST'},body:{error:'method_not_allowed'}};
    const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
    const account=token?await auth.authenticate(token):null;
@@ -15,10 +16,10 @@ export function mailHandler(auth,pool){
     const chunks=[];let size=0;
     for await(const chunk of req){size+=chunk.length;if(size>65536)throw Error();chunks.push(chunk);}
     input=JSON.parse(Buffer.concat(chunks).toString('utf8'));
-    if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!(path.endsWith('/search')?['kind','query']:['recipientId','subject','body','attachment']).includes(k)))throw Error();
+    if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!(path.endsWith('/search')?['kind','query']:path.endsWith('/grant')?['recipientId','definitionId','qualityId','quantity']:['recipientId','subject','body','attachment']).includes(k)))throw Error();
    }catch{return {status:400,body:{error:'invalid_request'}};}
-   try{return path.endsWith('/search')?{status:200,body:await gmMailCatalog(pool,account.id,input)}:{status:201,body:await sendGmMail(pool,account.id,input)};}
-   catch(e){const status={invalid_request:400,forbidden:403,not_found:404,mail_invalid_attachment:409}[e.message];if(status)return {status,body:{error:e.message}};throw e;}
+   try{return path.endsWith('/grant')?{status:201,body:await grantGmItem(pool,account.id,input)}:path.endsWith('/search')?{status:200,body:await gmMailCatalog(pool,account.id,input)}:{status:201,body:await sendGmMail(pool,account.id,input)};}
+   catch(e){if(e.message==='Inventory full')return {status:409,body:{error:'inventory_full'}};if(['Unknown item','Invalid item definition or quality','invalid_item'].includes(e.message))return {status:409,body:{error:'invalid_item'}};const status={invalid_request:400,forbidden:403,not_found:404,mail_invalid_attachment:409}[e.message];if(status)return {status,body:{error:e.message}};throw e;}
   }
   const match=pattern.exec(path);if(!match)return null;
   const [,id,messageId,rawAction]=match,action=rawAction?.toLowerCase();
