@@ -73,6 +73,14 @@ window.DBILocalPost=(()=>{
   write([...inventoryGrant(id,ref,count,itemByRef),[mailKey(id),entries]]);
   return true;
  }
- const lock=operation=>navigator.locks?navigator.locks.request('dboidle-local-gm-mail',operation):Promise.resolve().then(operation);
+ // Serialize local transactions even in browsers without Web Locks.
+ // A rejected operation must not block subsequent writes in this tab.
+ let pendingTransaction=Promise.resolve();
+ const lock=operation=>{
+  if(navigator.locks?.request)return navigator.locks.request('dboidle-local-gm-mail',operation);
+  const result=pendingTransaction.then(()=>operation());
+  pendingTransaction=result.then(()=>undefined,()=>undefined);
+  return result;
+ };
  return {read,write,inbox,history,log,dispatch,markRead,claim,inventoryGrant,mailKey,inventoryKey,positionsKey,lock};
 })();
