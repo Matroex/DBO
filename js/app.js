@@ -345,12 +345,14 @@ function dbiRankCharacters(){
    ids.add(c.id);
    const dash=dbiRankRead('dboidle_dashboard_v1_'+c.id,{});
    const spirit=dbiRankRead('dboidle_spiritual_v1_'+c.id,{});
-   const metrics={exp:Number(c.exp)||0,level:Number(c.level)||1,
-    battlePoints:Number(dash.battlePoints)||0,pvpWins:Number(dash.pvpWins)||0,
-    tournaments:Number(dash.tournaments)||0,fame:Number(dash.fame??500)||0,
-    bosses:Number(dash.bosses)||0,dragonBalls:Number(dash.dragonBalls)||0,
-    medals:Number(dash.medals)||0,achievements:Number(dash.achievements)||0,
-    spirit:Number(spirit.level)||1};
+   const finite=(value,fallback=0)=>Number.isFinite(Number(value))?Number(value):fallback;
+   const count=value=>Math.max(0,Math.trunc(finite(value)));
+   const metrics={exp:count(c.exp),level:Math.max(1,count(c.level)),
+    battlePoints:count(dash.battlePoints),pvpWins:count(dash.pvpWins),
+    tournaments:count(dash.tournaments),fame:finite(dash.fame??500,500),
+    bosses:count(dash.bosses),dragonBalls:count(dash.dragonBalls),
+    medals:count(dash.medals),achievements:count(dash.achievements),
+    spirit:Math.max(1,Math.min(36,count(spirit.level)))};
    result.push({character:c,metrics});
   }
  }
