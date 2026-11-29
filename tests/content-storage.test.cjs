@@ -116,3 +116,29 @@ test('dashboard normalizes damaged saves while preserving negative fame',()=>{
  assert.equal(dashboard.read('hero').fame,-20);
  assert.equal(dashboard.read('hero').pvpWins,1);
 });
+
+test('guild bonuses preserve level thresholds, building caps and cache isolation',()=>{
+ const {context,values}=setup();
+ vm.runInContext("window.addEventListener=()=>{};var document={addEventListener(){},createElement(){return {}},head:{append(){}}};var setInterval=()=>0;",context);
+ vm.runInContext(fs.readFileSync(path.join(__dirname,'../js/guild.js'),'utf8'),context);
+ const guild=context.window.DBIGuild;
+ const key='dboidle_guilds_v1';
+ const record={id:'g1',name:'Guild',tag:'G',members:[{id:'hero',name:'Hero'}],level:39,buildings:{training:7,wars:99}};
+ values.set(key,JSON.stringify([null,record]));
+ let b=guild.bonusesFor('hero');
+ assert.equal(b.hp,770);
+ assert.equal(b.training,7);
+ assert.equal(b.warLimitBonus,5);
+ b.training=999;
+ assert.equal(guild.bonusesFor('hero').training,7);
+ record.level=40;
+ values.set(key,JSON.stringify([record]));
+ b=guild.bonusesFor('hero');
+ assert.equal(b.hp,0);
+ assert.equal(b.hpPct,1);
+ assert.equal(b.statsPct,1);
+ record.level=50;
+ values.set(key,JSON.stringify([record]));
+ assert.equal(guild.bonusesFor('hero').mobLevel,120);
+ assert.equal(guild.bonusesFor('unknown').training,0);
+});
