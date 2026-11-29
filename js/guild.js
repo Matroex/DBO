@@ -434,26 +434,52 @@ function render(){
  });
  root.querySelectorAll('.guild-right-form').forEach(form=>form.onsubmit=e=>{
   e.preventDefault();
-  const all=read(),guild=findMine(all,me.id),id=form.dataset.member;
-  if(!guild || !allowed(guild,me.id,'grant') || id===me.id || id===guild.leaderId)return;
-  const member=guild.members.find(m=>m.id===id);
-  if(!member)return;
-  const selected=new FormData(form).getAll('permission');
-  member.permissions=Object.keys(rights).filter(key=>allowed(guild,me.id,key)?selected.includes(key):allowed(guild,id,key));
-  write(all);flash('Zapisano uprawnienia członka.');
+  const id=form.dataset.member,selected=new FormData(form).getAll('permission');
+  if(current().id!==me.id)return;
+  guildMutation(()=>{
+   const all=read(),guild=findMine(all,me.id);
+   if(!guild||guild.id!==g?.id||!allowed(guild,me.id,'grant')||id===me.id||id===guild.leaderId)return;
+   const member=guild.members.find(m=>m.id===id);
+   if(!member)return;
+   member.permissions=Object.keys(rights).filter(key=>allowed(guild,me.id,key)?selected.includes(key):allowed(guild,id,key));
+   write(all);flash('Zapisano uprawnienia członka.');
+  });
  });
- root.querySelectorAll('[data-promote]').forEach(b=>b.onclick=()=>{const all=read(),mine=findMine(all,me.id);if(mine?.leaderId!==me.id||!mine.members.some(m=>m.id===b.dataset.promote))return;mine.leaderId=b.dataset.promote;log(mine,'Przekazano przywództwo postaci '+(mine.members.find(m=>m.id===mine.leaderId)?.name||'')+'.');write(all);flash('Przekazano przywództwo.')});
- root.querySelectorAll('[data-kick]').forEach(b=>b.onclick=()=>{const all=read(),mine=findMine(all,me.id);if(!mine||!allowed(mine,me.id,'manage')||[me.id,mine.leaderId].includes(b.dataset.kick))return;const kicked=mine.members.find(m=>m.id===b.dataset.kick);mine.members=mine.members.filter(m=>m.id!==b.dataset.kick);log(mine,'Usunięto członka '+(kicked?.name||'')+'.');write(all);flash('Usunięto członka.')});
+ root.querySelectorAll('[data-promote]').forEach(b=>b.onclick=()=>{
+  const id=b.dataset.promote;
+  if(current().id!==me.id)return;
+  guildMutation(()=>{
+   const all=read(),mine=findMine(all,me.id);
+   if(mine?.id!==g?.id||mine?.leaderId!==me.id||!mine.members.some(m=>m.id===id))return;
+   mine.leaderId=id;log(mine,'Przekazano przywództwo postaci '+(mine.members.find(m=>m.id===id)?.name||'')+'.');
+   write(all);flash('Przekazano przywództwo.');
+  });
+ });
+ root.querySelectorAll('[data-kick]').forEach(b=>b.onclick=()=>{
+  const id=b.dataset.kick;
+  if(current().id!==me.id)return;
+  guildMutation(()=>{
+   const all=read(),mine=findMine(all,me.id);
+   if(!mine||mine.id!==g?.id||!allowed(mine,me.id,'manage')||[me.id,mine.leaderId].includes(id))return;
+   const kicked=mine.members.find(m=>m.id===id);
+   if(!kicked)return;
+   mine.members=mine.members.filter(m=>m.id!==id);log(mine,'Usunięto członka '+kicked.name+'.');
+   write(all);flash('Usunięto członka.');
+  });
+ });
  for(const [selector,field] of [['#dbiGuildNotes','notes'],['#dbiGuildMessage','message']]){
   root.querySelector(selector)?.addEventListener('submit',e=>{
    e.preventDefault();
-   const guilds=read(),guild=findMine(guilds,me.id);
-   if(!guild || !allowed(guild,me.id,'notes'))return;
    const text=e.currentTarget.elements[field].value;
-   guild.notes=text;
-   guild.message=text;
-   write(guilds);
-   flash(text?'Zapisano ogłoszenie gildii.':'Wyczyszczono ogłoszenie gildii.');
+   if(current().id!==me.id)return;
+   guildMutation(()=>{
+    const guilds=read(),guild=findMine(guilds,me.id);
+    if(!guild||guild.id!==g?.id||!allowed(guild,me.id,'notes'))return;
+    guild.notes=text;
+    guild.message=text;
+    write(guilds);
+    flash(text?'Zapisano ogłoszenie gildii.':'Wyczyszczono ogłoszenie gildii.');
+   });
   });
  }
 }
