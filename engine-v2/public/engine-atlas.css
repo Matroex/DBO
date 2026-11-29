@@ -383,3 +383,61 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 
 
 #game #pageBody>section.dbi-spiritual{border:16px solid transparent;border-image:url('/engine-art/ui/dojo-controls/planner-frame-clean.webp') 16 stretch;background:linear-gradient(145deg,#19283d,#0b1727 72%,#142438);padding:7px 18px 15px;min-height:0}#game #spFill{display:block;width:calc(100% - 16px);max-width:none;appearance:none}#spFill::-webkit-progress-bar{background:#061322}#spFill::-webkit-progress-value{background:linear-gradient(#ffe0a3,#f6ae48,#d8751d)}#spFill::-moz-progress-bar{background:#f6ae48}
+
+.character-profile-layout{display:grid;grid-template-columns:minmax(140px,.8fr) minmax(300px,2fr) minmax(300px,1.6fr);gap:14px;align-items:stretch}
+.character-profile-card{background:linear-gradient(155deg,#112a3d,#091824);border:1px solid #38556c;border-radius:6px;padding:15px;min-width:0}
+.character-profile-card h2{color:#f0c782;font-size:15px;margin:0 0 14px}
+.profile-portrait .character-portrait-frame{height:220px;border:1px solid #60788c;background:radial-gradient(circle at center,#1b4055,#08141f);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.character-portrait-frame img{width:100%;height:100%;object-fit:contain}
+.character-avatar-fallback{font-size:68px;color:#e8c27e}
+.profile-portrait p{color:#91adbd;font-size:11px;line-height:1.5}
+.profile-details-head{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #526778;gap:8px}
+.profile-details-head h2{margin:0 0 12px}
+.profile-details-head span{color:#e8c88c;font-size:12px;white-space:nowrap}
+.profile-attributes{margin-top:14px}
+.profile-attribute{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #405366;min-height:49px;color:#c8dbe5;font-size:13px}
+.profile-attribute strong{color:#f3d399}
+.profile-skills{margin-top:24px;border:1px solid #546d80;padding:12px}
+.profile-skills h3{margin:0 0 14px;color:#f0c782;font-size:14px}
+.profile-skill-slots{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.profile-skill-slot{aspect-ratio:1;background:#071724;border:1px solid #5a7284;border-radius:3px}
+.profile-worn .eq-doll{min-height:0;padding:9px}
+.profile-worn .eq-slots{grid-template-rows:repeat(6,55px);gap:4px}
+.profile-worn .eq-slot{min-height:0;height:auto;padding:2px}
+.profile-worn .eq-slot .slot-name{font-size:8px}
+.profile-worn .eq-slot .slot-art{width:100%;height:100%;max-height:90%;display:flex;align-items:center;justify-content:center}
+.profile-worn .eq-slot .dbi-item-image{width:100%;height:100%;object-fit:contain}
+.profile-equipment-link{display:block;margin-top:12px;width:100%;padding:10px;border:1px solid #c3995a;background:#6f5432;color:#fff1d3;border-radius:4px;cursor:pointer}
+@media(max-width:1100px){.character-profile-layout{grid-template-columns:minmax(130px,.8fr) minmax(260px,1.5fr)}.profile-worn{grid-column:1/-1}.profile-worn .eq-doll{max-width:440px;margin:auto}}
+@media(max-width:650px){.character-profile-layout{grid-template-columns:1fr}.profile-worn{grid-column:auto}.profile-worn .eq-doll{max-width:100%}}
+
+/* v2.23 — Statystyki według układu z Painta */
+.dbi-stat-panel{width:min(100%,760px);margin:0 auto;background:linear-gradient(150deg,#10273a,#091723);border:1px solid #46647b;border-radius:5px;overflow:hidden}
+.dbi-stat-header{font-size:16px;font-weight:800;color:#efc985;padding:17px 20px;border-bottom:2px solid #b58a4d}
+.dbi-stat-group{padding:12px 20px 22px}
+.dbi-stat-group h2{font-size:13px;color:#efc985;margin:0 0 8px;padding:10px 2px;border-bottom:1px solid #8b7858}
+.dbi-stat-row{min-height:39px;display:flex;align-items:center;justify-content:space-between;gap:15px;border-bottom:1px solid #38536a;color:#c9dbe8;font-size:13px}
+.dbi-stat-row strong{color:#f3e0b4;font-weight:600;font-variant-numeric:tabular-nums}
+.dbi-stat-empty{color:#8197a7;font-size:12px;margin:15px 0 5px;font-style:italic}
+
+
+.dbi-dash{display:grid;grid-template-columns:minmax(215px,30%) minmax(0,1fr);gap:18px;align-items:stretch;color:#e9e3d5}
+.dbi-dash-figure,.dbi-dash-details{border:1px solid #695633;border-radius:8px;background:linear-gradient(145deg,#19242c,#111a21);padding:18px}
+.dbi-dash-figure{display:flex;flex-direction:column;align-items:center;gap:12px}
+.dbi-dash-caption,.dbi-dash-head span{color:#d6b46c;font-size:12px;font-weight:800;letter-spacing:1.5px}
+.dbi-dash-stage{width:100%;min-height:290px;display:flex;align-items:center;justify-content:center;border:1px solid #3d4c52;border-radius:6px;background:radial-gradient(ellipse at center,#30464b 0%,#17242b 65%,#11191e 100%)}
+#dbiDashSprite{width:min(100%,240px);height:auto;image-rendering:pixelated;cursor:grab;touch-action:none;outline-offset:4px}
+#dbiDashSprite:active{cursor:grabbing}
+.dbi-dash-turn{display:flex;align-items:center;justify-content:center;gap:16px;width:100%}
+.dbi-dash-turn button{border:1px solid #826839;border-radius:5px;background:#293039;color:#f0d391;padding:7px 12px;cursor:pointer}
+.dbi-dash-turn span{min-width:55px;text-align:center}
+.dbi-dash-change{width:100%;padding:12px;border-radius:5px;border:1px solid #585b60;background:#333940;color:#aaa;cursor:not-allowed;opacity:.65}
+.dbi-dash-hint{color:#8d9ca5;text-align:center}
+.dbi-dash-details{display:flex;flex-direction:column}
+.dbi-dash-head{display:flex;justify-content:space-between;gap:10px;align-items:center;padding-bottom:14px;border-bottom:1px solid #6c5632}
+.dbi-dash-head strong{font-size:20px;color:#f5e5c2}
+.dbi-dash-row{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 8px;border-bottom:1px solid #34414a}
+.dbi-dash-row strong{text-align:right;color:#f1d38d}
+@media(max-width:700px){.dbi-dash{grid-template-columns:1fr}.dbi-dash-stage{min-height:240px}.dbi-dash-row{padding:12px 4px}}
+
+#game #pageBody>section.dbi-dash:not([hidden]){display:grid}#game .dbi-dash-banner{grid-column:1/-1;padding:10px;border-bottom:2px solid #b58a4d}#game .dbi-dash-banner h2{margin:0;color:#efc985}#game .dbi-dash-banner p{margin:5px 0}#game #pageBody>section.dbi-stat-panel{padding:0;min-height:0}#game .profile-worn .engine-cell{position:relative;width:100%;aspect-ratio:1;overflow:hidden;margin:0;background:#081725;border:1px solid #536777}#game .profile-worn .engine-cell img{width:100%;height:100%;object-fit:contain}#game .profile-worn .quality-epic{border-color:#e44343}#game .profile-worn .engine-count,#game .profile-worn .engine-upgrade{position:absolute}#game .profile-worn small{color:#c8d4df}
