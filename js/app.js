@@ -138,6 +138,8 @@ function dbiSaveProgress(){
   if(i<0)return;
   all[i]={...all[i],level,exp};
   localStorage.setItem(key,JSON.stringify(all));
+  // Keep the active in-memory character synchronized with persisted progression.
+  dbiCharacters[dbiCharacterIndex]={...dbiCharacters[dbiCharacterIndex],level,exp};
 }
 
 // Liczniki w nagłówku odczytują istniejące zapisy, bez nadpisywania walut.
