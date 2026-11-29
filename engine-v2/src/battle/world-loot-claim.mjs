@@ -17,6 +17,8 @@ export async function claimWorldLoot(pool,{characterId,battleId,sell=[],accountI
   if(!Array.isArray(sell)||sell.some(i=>!Number.isSafeInteger(i)||i<0||i>=loot.length)||new Set(sell).size!==sell.length)throw Error('Invalid sale selection');
   const selected=new Set(sell);let soldGold=0n;
   const items=[];
+  const {rows:occupied}=await c.query('SELECT bag_slot FROM inventory_items WHERE character_id=$1 AND bag_slot>=0 AND bag_slot<$2',[characterId,defaultBagCapacity]);
+  let freeSlots=defaultBagCapacity-occupied.length;
   for(const [index,item] of loot.entries()){
    if(!Number.isSafeInteger(item.quantity)||item.quantity<1)throw Error('Invalid pending loot quantity');
    if(selected.has(index)){
@@ -28,7 +30,10 @@ export async function claimWorldLoot(pool,{characterId,battleId,sell=[],accountI
    // Reject impossible non-stackable claims before allocating a large batch.
    const {rows:[definition]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=$2",[row.revision_id,item.definitionId]);
    if(!definition)throw Error('Missing loot item definition');
-   if(definition.data.stackable===false&&item.quantity>defaultBagCapacity)throw Error('Inventory full');
+   if(typeof definition.data.stackable!=='boolean')throw Error('Invalid item definition or quality');
+   const needed=definition.data.stackable?Math.ceil(item.quantity/1000000):item.quantity;
+   if(needed>freeSlots)throw Error('Inventory full');
+   freeSlots-=needed;
    let remaining=item.quantity;
    while(remaining>0){
     const quantity=Math.min(remaining,1000000);
