@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto';
 import {auditStudioContent} from './studio-audit.mjs';
 // JSON object property order is not a content change. Array order remains significant.
-const canonical=value=>Array.isArray(value)?value.map(canonical):value!==null&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
+const canonical=value=>value instanceof Date?value.toJSON():Array.isArray(value)?value.map(canonical):value!==null&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
 const hash=rows=>createHash('sha256').update(JSON.stringify(canonical(rows))).digest('hex');
 // Map catalog order is incidental; preserve ordering within each map definition.
 const fingerprint=(revisionId,rows,maps)=>hash([revisionId,rows,[...maps].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0)]);

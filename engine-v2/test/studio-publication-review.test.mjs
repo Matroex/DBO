@@ -52,3 +52,11 @@ test('review fingerprint ignores map catalog order but detects map geometry chan
  assert.equal(await read([a,b]),await read([b,a]));
  assert.notEqual(await read([a,b]),await read([a,{...b,sizeX:21}]));
 });
+
+test('review fingerprint preserves timestamp values returned by database map loaders',async()=>{
+ const studio=new StudioPublication({query:async(sql)=>({rows:sql.includes('FROM content_revisions')?[{id:'existing'}]:[]})});
+ const read=async(updatedAt)=>(await studio.review('existing',async()=>[{id:'map',updatedAt}])).fingerprint;
+ const date=new Date('2026-01-01T00:00:00Z');
+ assert.equal(await read(date),await read(date.toJSON()));
+ assert.notEqual(await read(date),await read(new Date('2026-01-02T00:00:00Z')));
+});
