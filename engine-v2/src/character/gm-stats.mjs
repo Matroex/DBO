@@ -31,3 +31,17 @@ export async function getGmStats(pool,actorId,characterId){
   await c.query('COMMIT');return {character,stats};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
+
+export async function getGmHistory(pool,actorId,characterId){
+ if(typeof characterId!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(characterId))throw Error('invalid_request');
+ const c=await pool.connect();
+ try{
+  await c.query('BEGIN');
+  const roles=await c.query("SELECT role FROM account_roles WHERE account_id=$1 AND role IN ('gm','admin') FOR SHARE",[actorId]);
+  if(!roles.rowCount)throw Error('Forbidden');
+  const target=await c.query('SELECT id FROM characters WHERE id=$1',[characterId]);
+  if(!target.rowCount)throw Error('Character missing');
+  const {rows:history}=await c.query("SELECT a.id,u.login AS actor,a.action,a.details,a.created_at FROM admin_audit a JOIN accounts u ON u.id=a.actor_id WHERE a.target_id=$1 AND a.action IN ('character.stat.set','character.inventory.grant','character.mail.send') ORDER BY a.created_at DESC,a.id DESC LIMIT 100",[characterId]);
+  await c.query('COMMIT');return {history};
+ }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+}
