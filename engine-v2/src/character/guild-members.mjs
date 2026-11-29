@@ -1,3 +1,4 @@
+import {recordGuildActivity} from './guild-activity.mjs';
 const rights=['grant','notes','upgrade','group','war','recruit','manage'];
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export async function changeGuildMember(pool,accountId,id,input){
@@ -38,6 +39,7 @@ export async function changeGuildMember(pool,accountId,id,input){
    if(changed.some(p=>!allowed(p)))throw Error('guild_forbidden');
    await c.query('UPDATE guild_members SET permissions=$3 WHERE character_id=$1 AND guild_id=$2',[target,g.id,input.permissions]);
   }
+  if(action!=='leave'||!leader)await recordGuildActivity(c,g.id,id,action,{targetId:target});
   await c.query('COMMIT');return {ok:true};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
