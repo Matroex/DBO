@@ -9,9 +9,9 @@ test('smith profession uses legacy costs, bonus threshold and level cap',()=>{
   [4349,29,289,290,10],[4350,30,0,0,10]
  ];
  for(const [total,level,experience,needed,upgradeBonus] of cases){
-  assert.deepEqual(smithProfessionProgress(total),{total,level,experience,needed,upgradeBonus});
+  assert.deepEqual(smithProfessionProgress(total),{total,level,experience,needed,upgradeBonus,trainingResultBonus:level>=5?5:0,smithDropBonus:level>=10?1:0,trainingBaseBonus:level>=25?5:0});
  }
- for(const total of [-1,1.5,4351,NaN])assert.throws(()=>smithProfessionProgress(total),/Invalid smith experience/);
+ for(const total of [-1,1.5,2147483648,NaN])assert.throws(()=>smithProfessionProgress(total),/Invalid smith experience/);
 });
 
 test('craft and quality award the exact legacy experience across all three bands',()=>{
