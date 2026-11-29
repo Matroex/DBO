@@ -37,6 +37,7 @@ const playerAssets=new Map([
  ['/play.mjs',['play.mjs','text/javascript; charset=utf-8']],
  ['/play.css',['play.css','text/css; charset=utf-8']],
  ['/player-api.mjs',['../src/client/player-api.mjs','text/javascript; charset=utf-8']],
+ ['/story-battle-view.mjs',['../src/client/story-battle-view.mjs','text/javascript; charset=utf-8']],
  ['/movement-input.mjs',['../src/client/movement-input.mjs','text/javascript; charset=utf-8']],
  ['/inventory-view.mjs',['../src/client/inventory-view.mjs','text/javascript; charset=utf-8']],
  ['/loot-receipt.mjs',['../src/client/loot-receipt.mjs','text/javascript; charset=utf-8']],

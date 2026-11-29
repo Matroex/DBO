@@ -1,4 +1,5 @@
 import {createPlayerApi} from '/player-api.mjs';
+import {storyBattleView} from '/story-battle-view.mjs';
 import {movementTarget,nearbyPortals,mapMarkers} from '/movement-input.mjs';
 import {bagPage,canEquip} from '/inventory-view.mjs';
 let inventoryPage=1;
@@ -19,6 +20,7 @@ function lines(target,values){$(target).replaceChildren(...values.map(value=>{co
 function render(){
  $('auth').hidden=api.authenticated();$('roster').hidden=!api.authenticated();$('game').hidden=!api.authenticated()||!view;
  for(const b of document.querySelectorAll('button'))b.disabled=busy;
+ $('storyBattleClose').disabled=false;
  $('character').disabled=busy;
  if(!view)return;
  renderWorld();
@@ -192,7 +194,17 @@ $('questClimb').onclick=()=>{
  const finish=async()=>{try{await refresh();}catch(e){$('status').textContent='Błąd: '+e.message;}finally{busy=false;render();}};
  void openTowerDialog(api,{characterId,questId:q.id,expectedStep:q.stepIndex,onClose:()=>void finish()}).catch(e=>{$('status').textContent='Błąd: '+e.message;busy=false;render();});
 };
-$('questFight').onclick=command(()=>{const q=selectedQuest();return api.fightQuest(id(),q.id,q.stepIndex);});
+$('questFight').onclick=()=>run(async()=>{
+ const q=selectedQuest();if(!q?.started||q.requirement!=='story'||q.counterReady===true||q.scriptedDefeat)return;
+ const {battle}=await api.fightQuest(id(),q.id,q.stepIndex);
+ const result=storyBattleView(battle);
+ $('storyBattleTitle').textContent=result.summary;
+ lines('storyBattleVitals',[result.player,result.enemy]);
+ lines('storyBattleLog',result.turns);
+ $('storyBattleDialog').showModal();
+ await refresh();
+});
+$('storyBattleClose').onclick=()=>$('storyBattleDialog').close();
 $('questClaim').onclick=command(()=>{const q=selectedQuest();return api.claimQuest(id(),q.id,q.stepIndex,q.requirement==='upgrade'?$('questItem').value:undefined);});
 
 // Refresh only activity state; preserve selected quest, equipment and unsaved combat layout.
