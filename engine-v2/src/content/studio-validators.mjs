@@ -1,3 +1,5 @@
+import {validateVitalRules} from '../../dist/domain/vitals.js';
+import {validateAttributeRules} from '../../dist/domain/attributes.js';
 import {validateSmithProfessionRules} from '../../dist/domain/smith-profession.js';
 import {validateUpgradeCatalog,validateQualityCatalog} from './upgrade-definition.mjs';
 import {validateCraftCatalog} from './craft-definition.mjs';
@@ -78,6 +80,7 @@ export function validateStudioDefinition(kind,data,definitionId){
  }
  else if(kind==='quest'){quest(data);if(definitionId!==undefined)need(data.id===definitionId);}
  else if(kind==='recipe'){if(definitionId==='equipment-upgrades')validateUpgradeCatalog(data);else validateCraftCatalog(data);}
+ else if(kind==='combat_rules'&&['vitals','attributes'].includes(definitionId)){try{(definitionId==='vitals'?validateVitalRules:validateAttributeRules)(data);}catch{throw Error('invalid_content_definition');}}
  else if(kind==='combat_rules'&&definitionId==='boss_daily'){need(integer(data.maxWins,1,1000)&&data.timeZone==='Europe/Warsaw');}
  else if(kind==='smith_rules'){validateSmithProfessionRules(data);}
  else if(kind==='quality_rules'){validateQualityCatalog(data);}

@@ -1,4 +1,4 @@
-let bossDailyDirty=false;
+let bossDailyDirty=false,coreRulesDirty=false;
 let enemySelected=null,enemyWorking=null,enemyDirty=false;
 let smithWorking=null,smithDirty=false;
 let upWorking=null,upSelection=null,upDirty=false,reforgeTargetLevel=null;
@@ -97,7 +97,7 @@ function renderLocation(){
 function lockedStructure(){return definitions.some(d=>d.kind==='quest'&&d.data.steps?.some(s=>s.requirement==='quest-victory'&&s.requiredQuestId===selected))||definitions.some(d=>d.kind==='quest'&&d.data.legacyPrerequisite?.kind===selected&&d.data.legacyPrerequisite.stage!==undefined);}
 
 function controls(){
- bossDailyControls();
+ bossDailyControls();coreRulesControls();
  enemyControls();
  smithControls();
  upControls();
@@ -109,8 +109,8 @@ function controls(){
  el('workspace').hidden=!revision;el('logout').hidden=!token;el('login').hidden=!!token;
  for(const n of el('login').elements)n.disabled=busy;
  for(const id of ['draft','resume','resumeId','search','quests','steps','logout'])el(id).disabled=busy;
- el('audit').disabled=busy||!revision||dirty||rawDirty||techniqueDirty||pickupDirty||planDirty||itemDirty||craftDirty||upDirty||smithDirty||enemyDirty||bossDailyDirty;
- const reviewed=review?.revisionId===revision?.id&&review?.ok&&typeof review.fingerprint==='string'&&!dirty&&!rawDirty&&!techniqueDirty&&!pickupDirty&&!planDirty&&!itemDirty&&!craftDirty&&!upDirty&&!smithDirty&&!enemyDirty&&!bossDailyDirty&&!el('auditPanel').hidden;
+ el('audit').disabled=busy||!revision||dirty||rawDirty||techniqueDirty||pickupDirty||planDirty||itemDirty||craftDirty||upDirty||smithDirty||enemyDirty||bossDailyDirty||coreRulesDirty;
+ const reviewed=review?.revisionId===revision?.id&&review?.ok&&typeof review.fingerprint==='string'&&!dirty&&!rawDirty&&!techniqueDirty&&!pickupDirty&&!planDirty&&!itemDirty&&!craftDirty&&!upDirty&&!smithDirty&&!enemyDirty&&!bossDailyDirty&&!coreRulesDirty&&!el('auditPanel').hidden;
  el('publish').disabled=busy||!reviewed||!editable()||!publishedId;
  el('restore').disabled=busy||!reviewed||revision?.status!=='archived'||!publishedId;
  el('history').disabled=busy||!revision;
@@ -140,11 +140,11 @@ function render(){
  el('raw').value=JSON.stringify(s,null,2);rawDirty=false;renderSpecial();controls();
 }
 function select(id){el('auditPanel').hidden=true;const d=definitions.find(d=>d.kind==='quest'&&d.id===id);selected=d?.id??null;working=d?structuredClone(d.data):null;index=0;dirty=false;rawDirty=false;list();render();controls();}
-function load(data,isDraft=false){review=null;revision={...data.revision,status:data.revision.status??(isDraft?'draft':'published')};if(revision.status==='published')publishedId=revision.id;definitions=data.definitions;loadBossDaily();loadEnemyEditor();loadSmithEditor();loadItems();loadCrafts();loadUpgrades();loadPlanRules();loadTechniques();loadPickups();el('itemOptions').replaceChildren(...definitions.filter(d=>d.kind==='item').map(d=>new Option(d.data.name??d.id,d.id)));select(definitions.find(d=>d.kind==='quest')?.id);}
+function load(data,isDraft=false){review=null;revision={...data.revision,status:data.revision.status??(isDraft?'draft':'published')};if(revision.status==='published')publishedId=revision.id;definitions=data.definitions;loadBossDaily();loadCoreRules();loadEnemyEditor();loadSmithEditor();loadItems();loadCrafts();loadUpgrades();loadPlanRules();loadTechniques();loadPickups();el('itemOptions').replaceChildren(...definitions.filter(d=>d.kind==='item').map(d=>new Option(d.data.name??d.id,d.id)));select(definitions.find(d=>d.kind==='quest')?.id);}
 async function run(fn){if(busy)return;busy=true;controls();try{await fn();}catch(e){status('Błąd: '+e.message);}finally{busy=false;controls();}}
-const discard=()=>!(dirty||rawDirty||techniqueDirty||pickupDirty||planDirty||itemDirty||craftDirty||upDirty||smithDirty||enemyDirty||bossDailyDirty)||confirm('Odrzucić niezapisane zmiany?');
+const discard=()=>!(dirty||rawDirty||techniqueDirty||pickupDirty||planDirty||itemDirty||craftDirty||upDirty||smithDirty||enemyDirty||bossDailyDirty||coreRulesDirty)||confirm('Odrzucić niezapisane zmiany?');
 el('login').addEventListener('submit',e=>{e.preventDefault();void run(async()=>{try{const password=el('password').value;el('password').value='';token=(await request('/api/v1/auth/login',{login:el('username').value,password})).token;const [data,catalog]=await Promise.all([request(root),request(root+'/catalog')]);maps=catalog.maps;reforgeTargetLevel=catalog.reforgeTargetLevel;planCatalog=catalog.planBonuses??{};itemArtCatalog=Array.isArray(catalog.itemArt)?catalog.itemArt:[];el('mapOptions').replaceChildren(...maps.map(m=>new Option(m.name,m.id)));load(data);status('Zalogowano.');}catch(e){if(token)try{await request('/api/v1/auth/logout',{});}catch{}token=null;revision=null;throw e;}});});
-el('logout').onclick=()=>{if(discard())void run(async()=>{try{await request('/api/v1/auth/logout',{});}finally{token=null;revision=null;review=null;publishedId=null;el('historyPanel').hidden=true;definitions=[];loadBossDaily();loadEnemyEditor();loadSmithEditor();upWorking=null;upSelection=null;upDirty=false;loadUpgrades();craftSelected=null;craftWorking=null;craftDirty=false;loadCrafts();itemSelected=null;itemWorking=null;itemDirty=false;loadItems();planWorking=null;planDirty=false;loadPlanRules();pickupDirty=false;pickupId=null;techniqueDirty=false;techniqueId=null;working=null;el('auditPanel').hidden=true;dirty=false;rawDirty=false;el('raw').value='';}});};
+el('logout').onclick=()=>{if(discard())void run(async()=>{try{await request('/api/v1/auth/logout',{});}finally{token=null;revision=null;review=null;publishedId=null;el('historyPanel').hidden=true;definitions=[];loadBossDaily();loadCoreRules();loadEnemyEditor();loadSmithEditor();upWorking=null;upSelection=null;upDirty=false;loadUpgrades();craftSelected=null;craftWorking=null;craftDirty=false;loadCrafts();itemSelected=null;itemWorking=null;itemDirty=false;loadItems();planWorking=null;planDirty=false;loadPlanRules();pickupDirty=false;pickupId=null;techniqueDirty=false;techniqueId=null;working=null;el('auditPanel').hidden=true;dirty=false;rawDirty=false;el('raw').value='';}});};
 el('draft').onclick=()=>void run(async()=>{load(await request(root+'/draft',{expectedPublishedId:revision.id}),true);status('Utworzono szkic.');});
 el('resume').onclick=()=>{if(discard())void run(async()=>{load(await request(root+'/revision/'+encodeURIComponent(el('resumeId').value.trim())));status('Otwarto wersję.');});};
 el('search').oninput=list;
@@ -170,7 +170,7 @@ el('removeStep').onclick=()=>{if(mutable()&&!lockedStructure()&&working.steps.le
 el('addReward').onclick=()=>{if(!mutable())return;const s=working.steps[index];if(!Array.isArray(s.rewards)){s.rewards=s.rewardType&&s.rewardType!=='none'?[{type:s.rewardType,item:s.rewardItem,amount:s.rewardAmount}]:[];delete s.rewardType;delete s.rewardItem;delete s.rewardAmount;}if(s.rewards.length>=100)return;s.rewards.push({type:'none',amount:0});changed();renderSpecial();};
 const issueLabels={invalid_definition:'Nieprawidłowa definicja',identity_mismatch:'Niezgodne ID',missing_map:'Brak mapy',missing_teleport_map:'Brak mapy docelowej',missing_item:'Brak przedmiotu',missing_reward_item:'Brak przedmiotu nagrody',missing_boss:'Brak bossa',missing_technique:'Brak techniki',missing_quest:'Brak wymaganej misji',missing_story_step:'Brak wymaganej walki',legacy_stage_mismatch:'Niezgodna liczba etapów',dependency_cycle:'Zapętlona zależność'};
 el('audit').onclick=()=>void run(async()=>{
- if(!revision||dirty||rawDirty||planDirty||itemDirty||craftDirty||upDirty||smithDirty||enemyDirty||bossDailyDirty)return;
+ if(!revision||dirty||rawDirty||planDirty||itemDirty||craftDirty||upDirty||smithDirty||enemyDirty||bossDailyDirty||coreRulesDirty)return;
  el('auditPanel').hidden=true;
  const report=await request(root+'/audit/'+encodeURIComponent(revision.id));
  review={...report,revisionId:revision.id};
@@ -191,7 +191,7 @@ el('history').onclick=()=>void run(showHistory);
 el('historyList').onchange=controls;
 el('openHistory').onclick=()=>{if(discard())void run(async()=>{load(await request(root+'/revision/'+encodeURIComponent(el('historyList').value)));status('Otwarto wersję historyczną.');});};
 async function activate(action){
- if(!review?.ok||review.revisionId!==revision.id||dirty||rawDirty||planDirty||itemDirty||craftDirty||upDirty||smithDirty||enemyDirty||bossDailyDirty||el('auditPanel').hidden)throw Error('Najpierw sprawdź zapisaną wersję.');
+ if(!review?.ok||review.revisionId!==revision.id||dirty||rawDirty||planDirty||itemDirty||craftDirty||upDirty||smithDirty||enemyDirty||bossDailyDirty||coreRulesDirty||el('auditPanel').hidden)throw Error('Najpierw sprawdź zapisaną wersję.');
  if(!confirm(action==='restore'?'Przywrócić tę wersję w laboratorium? Postępy postaci nie zostaną cofnięte.':'Opublikować sprawdzoną wersję w laboratorium?'))return;
  const payload={revisionId:revision.id,expectedPublishedId:publishedId,expectedFingerprint:review.fingerprint};
  try{await request(root+'/'+action,payload);}catch(e){review=null;el('auditPanel').hidden=true;throw e;}
@@ -247,7 +247,7 @@ el('techniqueSave').onclick=()=>void run(async()=>{
  const result=await request(root+'/edit',{revisionId:revision.id,kind:'technique',id:d.id,expectedData:d.data,data});
  d.data=result.definition.data;loadTechniques();status('Zapisano technikę w szkicu.');
 });
-window.addEventListener('beforeunload',e=>{if(dirty||rawDirty||techniqueDirty||pickupDirty||planDirty||itemDirty||craftDirty||upDirty||smithDirty||enemyDirty||bossDailyDirty){e.preventDefault();e.returnValue='';}});
+window.addEventListener('beforeunload',e=>{if(dirty||rawDirty||techniqueDirty||pickupDirty||planDirty||itemDirty||craftDirty||upDirty||smithDirty||enemyDirty||bossDailyDirty||coreRulesDirty){e.preventDefault();e.returnValue='';}});
 const pickupFields=['pickupMap','pickupItem','pickupX','pickupY','pickupAmount','pickupWhen','pickupQuest','pickupStage'];
 function loadPickups(){
  const rows=definitions.filter(d=>d.kind==='pickup');
@@ -908,5 +908,37 @@ el('bossDailySave').onclick=()=>void run(async()=>{
  const result=await request(root+'/edit',{revisionId:revision.id,kind:d.kind,id:d.id,expectedData:d.data,data:{...d.data,maxWins}});
  d.data=result.definition.data;loadBossDaily();status('Zapisano limit bossów w szkicu.');
 });
+
+const coreFields={vitals:{baseHp:'Bazowe HP',baseKi:'Bazowe KI',hpPerEndurance:'HP za punkt wytrzymałości',kiPerIntelligence:'KI za punkt inteligencji'},attributes:{attackPerStrength:'Atak za punkt siły',defensePerEndurance:'Obrona za punkt wytrzymałości',spiritAttackFactor:'Współczynnik premii duchowej do ataku'}};
+const coreDefinition=()=>definitions.find(d=>d.kind==='combat_rules'&&d.id===el('coreRuleSelect').value);
+function loadCoreRules(){
+ coreRulesDirty=false;
+ const d=coreDefinition(),host=el('coreRuleFields');host.replaceChildren();
+ for(const [key,label] of Object.entries(coreFields[el('coreRuleSelect').value]??{})){
+  const node=document.createElement('label');node.textContent=label;
+  const input=document.createElement('input');input.type='number';input.min=key==='baseHp'?'1':'0';input.max=d?.id==='vitals'?'1000000000000':'1000000';input.step='any';input.dataset.key=key;input.value=d?.data[key]??'';
+  input.oninput=()=>{coreRulesDirty=true;review=null;el('auditPanel').hidden=true;controls();};
+  node.append(input);host.append(node);
+ }
+}
+function coreRulesControls(){
+ const locked=busy||!editable()||!coreDefinition();
+ el('coreRuleSelect').disabled=busy||coreRulesDirty;
+ for(const input of el('coreRuleFields').querySelectorAll('input'))input.disabled=locked;
+ el('coreRuleSave').disabled=locked||!coreRulesDirty;el('coreRuleDiscard').disabled=busy||!coreRulesDirty;
+}
+el('coreRuleSelect').onchange=()=>{loadCoreRules();controls();};
+el('coreRuleDiscard').onclick=()=>{loadCoreRules();controls();};
+el('coreRuleSave').onclick=()=>void run(async()=>{
+ const d=coreDefinition();if(!d||!editable())return;
+ const data={...d.data};
+ for(const input of el('coreRuleFields').querySelectorAll('input')){
+  if(!input.checkValidity()||!Number.isFinite(input.valueAsNumber))throw Error('Nieprawidłowa wartość parametru.');
+  data[input.dataset.key]=input.valueAsNumber;
+ }
+ const result=await request(root+'/edit',{revisionId:revision.id,kind:d.kind,id:d.id,expectedData:d.data,data});
+ d.data=result.definition.data;loadCoreRules();status('Zapisano parametry postaci w szkicu.');
+});
+loadCoreRules();
 
 controls();
