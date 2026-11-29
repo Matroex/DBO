@@ -71,10 +71,28 @@ window.DBIContent=(()=>{
    rows.every(row=>validLootRow(row)&&row.id!==ownId)&&
    rows.reduce((sum,row)=>sum+row.qty,0)<=4000;
  }
+ // Only supported enemy fields may override a runtime definition.
+ function enemyOverride(value){
+  if(!isContentRoot(value))return null;
+  const result={};
+  for(const key of ['level','gold','exp']){
+   const n=value[key];
+   if(Number.isSafeInteger(n)&&n>=(key==='level'?1:0)&&n<=999999999)result[key]=n;
+  }
+  if(isContentRoot(value.stats)){
+   result.stats={};
+   for(const key of ['strength','speed','endurance','intelligence','ki','attack','defense','hp']){
+    const n=value.stats[key];
+    if(Number.isSafeInteger(n)&&n>=(key==='hp'?1:0)&&n<=999999999)result.stats[key]=n;
+   }
+  }
+  if(validLootTable(value.drops))result.drops=value.drops;
+  return result;
+ }
  function validMaterials(rows,hasItem){
   return Array.isArray(rows)&&rows.length<=30&&new Set(rows.map(row=>row?.id)).size===rows.length&&
    rows.every(row=>row&&hasItem(row.id)&&Number.isSafeInteger(row.count)&&row.count>=1&&row.count<=4000);
  }
  const embeddedImage=value=>typeof value==='string'&&value.length<=400000&&/^data:image\/(?:png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value);
- return {read,save,chests,normalDrops,races,chiPairs,raceId,validMaterials,validLootRow,validLootTable,embeddedImage};
+ return {read,save,chests,normalDrops,races,chiPairs,raceId,validMaterials,validLootRow,validLootTable,enemyOverride,embeddedImage};
 })();
