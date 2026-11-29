@@ -871,3 +871,5 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 #game .engine-battle-loot.quality-legendary{border-color:#e7b34a}
 #game .world-battle-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:10px;margin-top:16px}
 @media(max-width:650px){#game .world-enemies{grid-template-columns:1fr}}
+
+#game #battleSaleControls{padding:10px 0;color:#dfcb9f}#game .engine-battle-loot:has(input:checked){background:#49381d;outline:1px solid #eac46f}#game .engine-battle-loot label{display:flex;align-items:center;gap:4px;margin:0;font-size:11px}#game .engine-battle-loot input{accent-color:#eac46f}#game .engine-battle-loot small{color:#a6b9cc}
