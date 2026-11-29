@@ -6,8 +6,9 @@ const id='11111111-1111-4111-8111-111111111111';
 const account='22222222-2222-4222-8222-222222222222';
 function fixture({owned=true,counts={boss_wins:'3',pvp_wins:'2',tournament_battle_wins:'7'}}={}){
  const calls=[];
- const pool={query:async(sql,args)=>{
+ const client={release(){calls.push({sql:'release'});},query:async(sql,args)=>{
   calls.push({sql,args});
+  if(sql.startsWith('BEGIN')||sql==='COMMIT'||sql==='ROLLBACK')return {rows:[]};
   if(sql.includes('FROM characters WHERE account_id'))return {rows:owned?[{id,name:'Test',level:1,experience:'0'}]:[]};
   if(sql.includes('FROM character_stats'))return {rows:[{stat_id:'endurance',value:'10'},{stat_id:'intelligence',value:'10'}]};
   if(sql.includes("definition_id='vitals'"))return {rows:[{data:{baseHp:300,baseKi:500,hpPerEndurance:.1,kiPerIntelligence:.01}}]};
@@ -16,12 +17,14 @@ function fixture({owned=true,counts={boss_wins:'3',pvp_wins:'2',tournament_battl
   if(sql.includes('FROM battle_records'))return {rows:[counts]};
   throw Error('Unexpected query: '+sql);
  }};
- return {service:new CharacterService(pool),calls};
+ return {service:new CharacterService({connect:async()=>client}),calls};
 }
 test('profile exposes owned server-recorded victories without conflating tournament matches and tournaments',async()=>{
  const {service,calls}=fixture();
  const result=await service.get(account,id);
  assert.deepEqual(result.battleStats,{bossWins:'3',pvpWins:'2',tournamentBattleWins:'7'});
+ assert.equal(calls[0].sql,'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+ assert.deepEqual(calls.slice(-2).map(x=>x.sql),['COMMIT','release']);
  const query=calls.find(x=>x.sql.includes('FROM battle_records'));
  assert.deepEqual(query.args,[id]);
  assert.match(query.sql,/WHERE character_id=\$1/);
@@ -31,8 +34,8 @@ test('profile exposes owned server-recorded victories without conflating tournam
 test('unowned profile does not read battle records',async()=>{
  const {service,calls}=fixture({owned:false});
  assert.equal(await service.get(account,id),null);
- assert.equal(calls.length,1);
- assert.deepEqual(calls[0].args,[account,id]);
+ assert.deepEqual(calls.map(x=>x.sql),['BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY','SELECT id,name,race_id,slot,level,experience FROM characters WHERE account_id=$1 AND id=$2','COMMIT','release']);
+ assert.deepEqual(calls[1].args,[account,id]);
 });
 test('zero victories are preserved as exact database counts',async()=>{
  const {service}=fixture({counts:{boss_wins:'0',pvp_wins:'0',tournament_battle_wins:'0'}});
