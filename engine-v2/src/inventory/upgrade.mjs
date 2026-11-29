@@ -1,3 +1,4 @@
+import {settleSpiritJob} from '../character/spirit-session.mjs';
 import {loadSpiritBonuses,spiritRewardModifiers} from '../character/spirit.mjs';
 import {loadGuildBonuses} from '../character/guild-bonuses.mjs';
 import {passiveSkillBonuses} from '../battle/passive-skills.mjs';
@@ -93,9 +94,10 @@ const quoteKey=(revision,row,quote)=>createHash('sha256')
 export async function listBagUpgrades(pool,{accountId,characterId,kind='upgrade'}){
  const db=await pool.connect();
  try{
-  await db.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
-  const {rows:[character]}=await db.query('SELECT race_id FROM characters WHERE id=$1 AND account_id=$2',[characterId,accountId]);
+  await db.query('BEGIN');
+  const {rows:[character]}=await db.query('SELECT race_id FROM characters WHERE id=$1 AND account_id=$2 FOR UPDATE',[characterId,accountId]);
   if(!character)throw Error('Character missing');
+  await settleSpiritJob(db,characterId);
   const {revision,definitions,scaling,profession,context}=await loadContext(db,characterId,character.race_id);
   const {rows}=await db.query('SELECT id,definition_id,upgrade_level,quality_id,quantity FROM inventory_items WHERE character_id=$1 AND bag_slot IS NOT NULL ORDER BY bag_slot',[characterId]);
   const {rows:[wallet]}=await db.query("SELECT balance FROM wallets WHERE character_id=$1 AND currency_id='gold'",[characterId]);
@@ -137,6 +139,7 @@ export async function upgradeBagItem(pool,{accountId,characterId,itemId,operatio
   const {rows:[row]}=await db.query(
    'SELECT * FROM inventory_items WHERE character_id=$1 AND id=$2 AND bag_slot IS NOT NULL AND quantity=1 FOR UPDATE',[characterId,itemId]);
   if(!row)throw Error('Upgrade item unavailable');
+  await settleSpiritJob(db,characterId);
   const {revision,definitions,scaling,context}=await loadContext(db,characterId,character.race_id,bonuses);
   const source=definitions.get(row.definition_id);
   const quality=itemQuality(source,row,scaling);
