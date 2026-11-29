@@ -1,0 +1,46 @@
+import {changeWallet} from '../economy/wallet.mjs';
+const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const planets=['ziemia','vegeta','namek','mrozny-przyladek','demoniczny-krag'];
+const buildings=['hq','command','wars','training','education','smith','pantry','spirit','beds','arena'];
+const level=(g,key)=>Math.max(0,Math.min(key==='wars'?5:50,Math.trunc(Number(g.buildings?.[key])||0)));
+export async function guildEconomy(pool,accountId,id){
+ const {rows:[r]}=await pool.query("SELECT c.id,g.id AS guild_id,g.zeni_balance,g.deposited_exp,g.planet_key,g.buildings,g.leader_id,m.permissions,(SELECT COALESCE(sum(amount),0)::text FROM guild_deposit_ledger d WHERE d.guild_id=g.id AND d.character_id=c.id AND currency='zeni') AS personal_zeni,(SELECT COALESCE(sum(amount),0)::text FROM guild_deposit_ledger d WHERE d.guild_id=g.id AND d.character_id=c.id AND currency='exp') AS personal_exp FROM characters c LEFT JOIN guild_members m ON m.character_id=c.id LEFT JOIN guilds g ON g.id=m.guild_id WHERE c.id=$1 AND c.account_id=$2",[id,accountId]);
+ if(!r)throw Error('not_found');
+ return {economy:r.guild_id?{zeni:r.zeni_balance,exp:r.deposited_exp,personalZeni:r.personal_zeni,personalExp:r.personal_exp,planet:r.planet_key,buildings:Object.fromEntries(buildings.map(k=>[k,level(r,k)])),canUpgrade:r.leader_id===r.id||r.permissions.includes('upgrade')}:null};
+}
+export async function changeGuildEconomy(pool,accountId,id,input){
+ if(!input||!['deposit_zeni','buy_planet','upgrade_building'].includes(input.action))throw Error('invalid_request');
+ if(input.action==='deposit_zeni'&&(typeof input.amount!=='string'||!/^[1-9][0-9]{0,39}$/.test(input.amount)||typeof input.operationId!=='string'||!uuid.test(input.operationId)))throw Error('invalid_request');
+ if(input.action==='buy_planet'&&!planets.includes(input.planet))throw Error('invalid_request');
+ if(input.action==='upgrade_building'&&(!buildings.includes(input.building)||!Number.isInteger(input.expectedLevel)||input.expectedLevel<0||input.expectedLevel>= (input.building==='wars'?5:50)))throw Error('invalid_request');
+ const c=await pool.connect();
+ try{
+  await c.query('BEGIN');
+  const own=await c.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2 FOR UPDATE',[id,accountId]);
+  if(!own.rowCount)throw Error('not_found');
+  const {rows:[g]}=await c.query('SELECT g.*,m.permissions FROM guild_members m JOIN guilds g ON g.id=m.guild_id WHERE m.character_id=$1 FOR UPDATE OF g,m',[id]);
+  if(!g)throw Error('guild_forbidden');
+  if(input.action==='deposit_zeni'){
+   const amount=BigInt(input.amount);
+   const {rows:[old]}=await c.query('SELECT guild_id,currency,amount FROM guild_deposit_ledger WHERE character_id=$1 AND operation_id=$2',[id,input.operationId]);
+   if(old){if(old.guild_id!==g.id||old.currency!=='zeni'||BigInt(old.amount)!==amount)throw Error('operation_conflict');await c.query('COMMIT');return {ok:true,replayed:true};}
+   if((BigInt(g.zeni_balance)+amount).toString().length>40)throw Error('wallet_overflow');
+   await changeWallet(c,{characterId:id,currencyId:'zeni',delta:-amount,operationId:input.operationId,reason:'guild_deposit'});
+   await c.query('UPDATE guilds SET zeni_balance=zeni_balance+$2 WHERE id=$1',[g.id,amount.toString()]);
+   await c.query("INSERT INTO guild_deposit_ledger(guild_id,character_id,operation_id,currency,amount,credited) VALUES($1,$2,$3,'zeni',$4,$4)",[g.id,id,input.operationId,amount.toString()]);
+  }else{
+   if(g.leader_id!==id&&!g.permissions.includes('upgrade'))throw Error('guild_forbidden');
+   if(input.action==='buy_planet'){
+    if(g.planet_key)throw Error('guild_planet_owned');
+    if(BigInt(g.zeni_balance)<200n)throw Error('insufficient_funds');
+    await c.query('UPDATE guilds SET planet_key=$2,zeni_balance=zeni_balance-200 WHERE id=$1',[g.id,input.planet]);
+   }else{
+    if(!g.planet_key)throw Error('guild_planet_required');
+    if(level(g,input.building)!==input.expectedLevel)throw Error('guild_level_conflict');
+    if(BigInt(g.zeni_balance)<20n)throw Error('insufficient_funds');
+    await c.query('UPDATE guilds SET buildings=jsonb_set(buildings,ARRAY[$2::text],to_jsonb($3::integer),true),zeni_balance=zeni_balance-20 WHERE id=$1',[g.id,input.building,input.expectedLevel+1]);
+   }
+  }
+  await c.query('COMMIT');return {ok:true};
+ }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+}
