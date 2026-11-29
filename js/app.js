@@ -1633,8 +1633,7 @@ function dbiSaveInventoryPositions(){
  }catch{}
 }
 function dbiSaveInventory(){
- try{localStorage.setItem(DBI_INV_KEY,JSON.stringify(inventory))}catch{}
- dbiSaveInventoryPositions();
+ return dbiSaveInventoryTransaction(inventory.slice(),inventoryPlacement.slice(),[]);
 }
 let inventoryTab=0,equipmentSet='Główny',selectedSlot=null;
 const QUALITY=['Pospolity','Zwyczajny','Rzadki','Epicki','Legendarny'];
@@ -3852,7 +3851,9 @@ function dbiEquipmentRequirement(item){
 }
 function renderEquipment(message='Kliknij przedmiot w inwentarzu, aby go założyć.'){
  hideItemPopups();
- dbiSaveInventory();dbiSaveEquipped();
+ if(!dbiSaveInventoryTransaction(inventory.slice(),inventoryPlacement.slice(),[[DBI_EQUIP_KEY,JSON.stringify(equipped)]])){
+  message='Nie udało się zapisać ekwipunku.';
+ }
  document.querySelector('#breadcrumb').textContent='POSTAĆ / EKWIPUNEK';
  const current=equipped[equipmentSet], worn=Object.values(current).map(itemById).filter(Boolean),stats=sums(worn);
  document.querySelector('#pageBody').innerHTML=`<div class="equipment-layout astral-equipment">
