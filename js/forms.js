@@ -29,7 +29,7 @@ window.DBIForms = (() => {
   const next=forms.find(f=>f.id===id);
   if(next===active)return;
   previous=active;active=next;pending=!!active;
-  try{if(active)localStorage.setItem(owner,active.id);else localStorage.removeItem(owner)}catch{}
+  try{window.DBILocalPost.writeRaw([[owner,active?.id??null]])}catch{}
  }
  function sheet(form){
   if(form?.sheet&&!form.image){
