@@ -3,6 +3,8 @@ import {auditStudioContent} from './studio-audit.mjs';
 // JSON object property order is not a content change. Array order remains significant.
 const canonical=value=>Array.isArray(value)?value.map(canonical):value!==null&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
 const hash=rows=>createHash('sha256').update(JSON.stringify(canonical(rows))).digest('hex');
+// Map catalog order is incidental; preserve ordering within each map definition.
+const fingerprint=(revisionId,rows,maps)=>hash([revisionId,rows,[...maps].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0)]);
 const readDefinitions=async(c,id)=>(await c.query('SELECT kind,definition_id AS id,data FROM content_definitions WHERE revision_id=$1 ORDER BY kind,definition_id',[id])).rows;
 // Only for the disposable lab. Never connect this to production before runtime compatibility review.
 export class StudioPublication{
@@ -14,7 +16,7 @@ export class StudioPublication{
   const {rows:[revision]}=await this.pool.query('SELECT id FROM content_revisions WHERE id=$1',[revisionId]);
   if(!revision)throw Error('content_revision_missing');
   const rows=await readDefinitions(this.pool,revisionId),maps=await loadMaps();
-  return {...auditStudioContent(rows,maps),fingerprint:hash([revisionId,rows,maps])};
+  return {...auditStudioContent(rows,maps),fingerprint:fingerprint(revisionId,rows,maps)};
  }
  async activate({revisionId,expectedPublishedId,expectedFingerprint,actorAccountId,loadMaps,restore=false}){
   if(!actorAccountId)throw Error('content_actor_required');
@@ -31,7 +33,7 @@ export class StudioPublication{
    if(target.status!==(restore?'archived':'draft'))throw Error('content_revision_conflict');
    if(!restore&&target.parent_revision_id!==base.id)throw Error('content_revision_conflict');
    const rows=await readDefinitions(c,revisionId),maps=await loadMaps(c);
-   if(hash([revisionId,rows,maps])!==expectedFingerprint)throw Error('content_review_conflict');
+   if(fingerprint(revisionId,rows,maps)!==expectedFingerprint)throw Error('content_review_conflict');
    const report=auditStudioContent(rows,maps);
    if(!report.ok)throw Error('content_audit_failed');
    await c.query("UPDATE content_revisions SET status='archived' WHERE id=$1",[base.id]);

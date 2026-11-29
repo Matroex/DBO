@@ -43,3 +43,12 @@ test('identical content in different revisions has distinct review fingerprints'
  const b=await studio.review('revision-b',async()=>[]);
  assert.notEqual(a.fingerprint,b.fingerprint);
 });
+
+test('review fingerprint ignores map catalog order but detects map geometry changes',async()=>{
+ const studio=new StudioPublication({query:async()=>({rows:[]})});
+ studio.pool.query=async(sql)=>({rows:sql.includes('FROM content_revisions')?[{id:'existing'}]:[]});
+ const a={id:'a',sizeX:10,sizeY:10},b={id:'b',sizeX:20,sizeY:20};
+ const read=async(maps)=>(await studio.review('existing',async()=>maps)).fingerprint;
+ assert.equal(await read([a,b]),await read([b,a]));
+ assert.notEqual(await read([a,b]),await read([a,{...b,sizeX:21}]));
+});
