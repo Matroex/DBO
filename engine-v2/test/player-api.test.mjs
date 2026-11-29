@@ -69,3 +69,23 @@ test('combat layout transport validates mode and sends only the 21 selected move
  await api.login('test','password');await api.combatLayout(id,'story');const moves=Array(21).fill(null);moves[0]='skill:bron';await api.saveCombatLayout(id,'pvp',moves);
  assert.ok(calls[1][0].endsWith('/combat-layout/story'));assert.equal(calls[1][1].method,'GET');assert.ok(calls[2][0].endsWith('/combat-layout/pvp'));assert.deepEqual(JSON.parse(calls[2][1].body),{moves});assert.throws(()=>api.combatLayout(id,'invalid'),/invalid_combat_mode/);
 });
+
+test('character snapshot waits for spiritual settlement before reading other panels',async()=>{
+ let finishSpirit;const calls=[];
+ const pending=new Promise(resolve=>{finishSpirit=resolve;});
+ const api=createPlayerApi({fetchImpl:async url=>{
+  calls.push(url);
+  if(url.endsWith('/login'))return {ok:true,json:async()=>({token})};
+  if(url.endsWith('/spirit'))await pending;
+  return {ok:true,json:async()=>url.endsWith('/training')?{job:null}:{}};
+ }});
+ await api.login('test','password');
+ const snapshot=api.snapshot(id);
+ assert.equal(calls.length,2);
+ assert.ok(calls[1].endsWith('/spirit'));
+ finishSpirit();
+ const view=await snapshot;
+ assert.equal(calls.length,7);
+ assert.equal(view.training,null);
+ assert.ok(calls.some(url=>url.endsWith('/combat-stats')));
+});
