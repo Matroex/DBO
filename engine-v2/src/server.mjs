@@ -57,7 +57,7 @@ const worldEditorAssets=new Map([
  ['/world-map-graph.mjs',['../public/world-map-graph.mjs','text/javascript; charset=utf-8']],
  ['/world-editor-lab.mjs',['../public/world-editor-lab.mjs','text/javascript; charset=utf-8']]
 ]);
-export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldEditorInitial=null}={}) {
+export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldEditorInitial=null,onInternalError=null}={}) {
  const service=pool?new AuthService(pool):null;
  const auth=service?authHandler(service):null;
  const characters=service?characterHandler(service,new CharacterService(pool)):null;
@@ -115,7 +115,11 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldEdit
     if(!pool)result={status:503,body:{status:'not_ready'}};
     else{try{await pool.query('SELECT 1 FROM schema_migrations WHERE version=$1',['023_smith_crafting']).then(r=>{if(!r.rowCount)throw Error('migration missing');});result={status:200,body:{status:'ready'}};}catch{result={status:503,body:{status:'not_ready'}};}}
    }else result=(auth?await auth(req,path):null)??(characters?await characters(req,path):null)??(inventory?await inventory(req,path):null)??(plans?await plans(req,path):null)??(upgrades?await upgrades(req,path):null)??(worldStatus?await worldStatus(req,path):null)??(worldCommands?await worldCommands(req,path):null)??(worldPosition?await worldPosition(req,path):null)??(editor?await editor(req,path):null)??(quests?await quests(req,path):null)??(spirit?await spirit(req,path):null)??(combatLayouts?await combatLayouts(req,path):null)??(training?await training(req,path):null)??(studio?await studio(req,path):null)??route(req.method??'',path);
-  }catch{result={status:500,body:{error:'internal_error'}};}
+  }catch(error){
+   // Optional trusted diagnostic hook; never expose internal errors to clients.
+   try{onInternalError?.(error,{method:req.method});}catch{}
+   result={status:500,body:{error:'internal_error'}};
+  }
   res.writeHead(result.status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...result.headers});
   res.end(JSON.stringify(result.body));
  });
