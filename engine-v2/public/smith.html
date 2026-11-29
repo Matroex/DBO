@@ -28,6 +28,12 @@
  .plan-tile[data-quality=epic] { border-left:4px solid #d84444 }
  .plan-tile[data-quality=legendary] { border-left:4px solid #e6b969 }
  .plan-tile[data-quality=rare] { border-left:4px solid #55a96a }
+
+ :root{background:#0b192a;color:#e7eff8}body{padding:12px}main{max-width:1200px}h1{font:700 28px Georgia,serif;color:#ffd078;margin:0 0 12px}
+ #smith{background:linear-gradient(135deg,#192d44,#091827);border:1px solid #68839d;padding:16px}#smithTabs{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}#smithTabs button{flex:1;background:#152b41;color:#ebd4a3;border-color:#7793ae}#smithTabs button[aria-pressed=true]{background:#79501e;border-color:#ffce7b;color:#fff3d4}
+ .smith-work{display:grid;grid-template-columns:minmax(180px,1fr) minmax(220px,1fr);gap:12px}.smith-station{background:#061b2b;border:1px solid #7891a4;padding:12px;border-radius:5px}#smithCapsule{min-height:130px;display:grid;place-items:center;text-align:center;padding:10px;border:1px solid #6b9db4;border-radius:40px;background:radial-gradient(ellipse,#35617c,#0b2033 72%);color:#ffdfac}#smithCapsule img{width:82px;height:82px;object-fit:contain}#smithCapsule[data-quality=epic]{border-color:#e44343}#smithCapsule[data-quality=rare]{border-color:#55a96a}#smithCapsule[data-quality=legendary]{border-color:#e6b969}
+ .smith-progress{padding:12px;border:1px solid #6b8195;background:#0c2033;margin:12px 0}.smith-progress progress{width:100%;accent-color:#efba59}#smithMilestones{display:flex;justify-content:space-between;gap:5px;margin-top:10px}#smithMilestones span{border:1px solid #a77d3b;padding:5px 8px;color:#efca86}#smithMilestones .earned{background:#e6b969;color:#221908}
+ @media(max-width:620px){.smith-work{grid-template-columns:1fr}}[hidden]{display:none!important}
 </style>
 <main>
  <h1>Kowalstwo</h1>
@@ -41,7 +47,7 @@
   <p id="gold"></p>
   <p id="rank"></p>
   <p id="profession"></p>
-  <label>Operacja <select id="operation"><option value="upgrades">Ulepszanie poziomu</option><option value="quality">Podnoszenie jakości</option><option value="crafting">Wytwarzanie</option><option value="plans">Dodawanie i zmiana bonusów</option></select></label>
+  <nav id="smithTabs" aria-label="Operacje kowalskie"><button type="button" data-operation="upgrades">Ulepszanie</button><button type="button" data-operation="crafting">Wytwarzanie</button><button type="button" data-operation="quality">Podnoszenie jakości</button><button type="button" data-operation="plans">Bonusy</button></nav><div class="smith-progress"><strong id="smithLevel"></strong><progress id="smithXp" max="1" value="0"></progress><div id="smithMilestones"></div></div><label hidden>Operacja <select id="operation"><option value="upgrades">Ulepszanie poziomu</option><option value="quality">Podnoszenie jakości</option><option value="crafting">Wytwarzanie</option><option value="plans">Dodawanie i zmiana bonusów</option></select></label>
   <label id="plan-source-label" hidden>Materiał <select id="plan-source"></select></label>
   <label><span id="selection-label">Przedmiot</span> <select id="item"></select></label>
   <div id="plan-board" hidden>
@@ -51,7 +57,7 @@
    <div id="plan-target-grid" class="plan-grid" aria-label="Wyposażenie"></div>
    <p id="plan-drag-hint" aria-live="polite"></p>
   </div>
-  <div id="quote"></div>
+  <div class="smith-work"><div id="smithItems" class="plan-grid"></div><div class="smith-station"><div id="smithCapsule" aria-label="Wybrany przedmiot"></div><div id="quote"></div></div></div>
   <button id="upgrade" disabled>Ulepsz przedmiot</button>
   <div id="craft-result" hidden>
    <p id="crafted-item"></p>
