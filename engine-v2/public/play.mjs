@@ -148,10 +148,23 @@ function renderSkills(){
  $('skillPoints').textContent='Dostępne punkty: '+(view.skills?.points??0);
  $('skillPointRate').textContent='1 punkt za każde '+(view.skills?.levelsPerPoint??5)+' poziomów. Wydanie punktu jest nieodwracalne.';
  const nodes=view.skills?.nodes??[],host=$('skillRanks');host.replaceChildren();
+ const positions={medytacja:[50,5],trening:[25,17],ogluszenie:[50,17],kowalstwo:[75,17],mistrz:[25,30],ki:[50,30],kowalstwo2:[75,30],postawa:[50,43],bron:[30,56],uderzenie:[70,56],wszystko:[50,68],pogromca:[50,81],krwawe:[50,94]};
+ const active=new Set(['ogluszenie','bron','uderzenie','krwawe']);
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 100 100');svg.setAttribute('preserveAspectRatio','none');svg.setAttribute('class','dbi-skill-paths');svg.setAttribute('aria-hidden','true');
+ for(const node of nodes){const pos=positions[node.id];if(!pos)continue;for(const req of node.requires){const from=positions[req];if(!from)continue;const line=document.createElementNS(svg.namespaceURI,'line');for(const [key,value] of Object.entries({x1:from[0],y1:from[1],x2:pos[0],y2:pos[1]}))line.setAttribute(key,value);line.setAttribute('class','dbi-skill-line'+(nodes.find(n=>n.id===req)?.rank?' lit':''));svg.append(line);}}
+ host.append(svg);
  for(const node of nodes){
-  const button=document.createElement('button');button.textContent=node.name+' · '+node.rank+'/10';
-  button.disabled=busy||!node.available;button.title=node.requires.map(id=>nodes.find(n=>n.id===id)?.name??id).join(', ');
-  button.onclick=()=>run(async()=>{await api.spendSkill(id(),node.id,node.rank);layout=null;await refresh();void showTrainingPreview();});
+  const pos=positions[node.id];if(!pos)continue;
+  const unlocked=node.requires.every(req=>nodes.some(n=>n.id===req&&n.rank>0));
+  const button=document.createElement('button'),art=document.createElement('span'),img=document.createElement('img'),rank=document.createElement('span'),label=document.createElement('span');
+  button.type='button';button.className='dbi-skill-node'+(node.rank?' learned':'')+(unlocked?' accessible':' locked')+(node.available?' spendable':'');
+  button.style.setProperty('--sx',pos[0]+'%');button.style.setProperty('--sy',pos[1]+'%');
+  button.setAttribute('aria-disabled',String(busy||!node.available));button.setAttribute('aria-label',node.name+' · poziom '+node.rank+'/10');
+  art.className='dbi-skill-art';img.src='/engine-art/skills/'+node.id+'.png';img.alt='';img.draggable=false;rank.className='dbi-skill-level';rank.textContent=node.rank===10?'Max.':node.rank;art.append(img,rank);
+  label.className='dbi-skill-label';label.textContent=node.name;if(active.has(node.id)){const small=document.createElement('small');small.textContent='(Aktywne)';label.append(small);}button.append(art,label);
+  const preview=Object.entries(view.skills?.previews?.[node.id]??{}).map(([k,v])=>(labels[k]??k)+': +'+v);
+  button.title=[node.name+' · '+node.rank+'/10',...preview,...(node.requires.length?['Wymagania: '+node.requires.map(id=>nodes.find(n=>n.id===id)?.name??id).join(', ')]:[])].join('\n');
+  button.onclick=()=>{if(!busy&&node.available)void run(async()=>{await api.spendSkill(id(),node.id,node.rank);layout=null;await refresh();void showTrainingPreview();});};
   host.append(button);
  }
  lines('skillBonuses',Object.entries(view.skills?.bonuses??{}).filter(([,v])=>v!==0).map(([k,v])=>(labels[k]??k)+': +'+v));
@@ -219,7 +232,7 @@ function renderLayout(){
  $('layoutReset').disabled=busy||!loaded;
  if(!loaded){$('layoutRounds').replaceChildren();$('layoutTechniques').replaceChildren();return;}
  const {techniques,skills,moves}=layout;
- lines('layoutTechniques',techniques.map(t=>t.name+' · KI: '+t.cost+' · obrażenia: '+t.baseDamage+' · odnowienie: '+t.cooldownMs/1000+' s'));
+ $('layoutTechniques').replaceChildren(...techniques.map(t=>{const card=document.createElement('article'),details=document.createElement('div'),heading=document.createElement('h3');card.className='dbi-tech-card';details.className='dbi-tech-details';heading.textContent=t.name+' · poziom '+t.level+'/5';details.append(heading);for(const text of ['Koszt użycia: '+t.cost+' KI','Bazowe obrażenia: '+t.baseDamage,'Odnowienie: '+t.cooldownMs/1000+' s']){const p=document.createElement('p');p.textContent=text;details.append(p);}card.append(details);return card;}));if(!techniques.length)$('layoutTechniques').textContent='Nie masz jeszcze odblokowanych technik bojowych.';
  const names={ogluszenie:'Ogłuszenie',bron:'Broń się',uderzenie:'Uderzenie KI',krwawe:'Krwawe uderzenie'};
  const choices=[['','Atak zwykły'],...techniques.map(t=>['tech:'+t.id,t.name]),...skills.map(s=>['skill:'+s.id,(names[s.id]??s.id)+' (poz. '+s.rank+')'])];
  $('layoutRounds').replaceChildren(...moves.map((move,i)=>{
