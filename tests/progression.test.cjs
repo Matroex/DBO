@@ -31,3 +31,18 @@ test('invalid and legacy progress is normalized',()=>{
 test('mob experience quality and level difference',()=>{
  assert.deepEqual(run('[dbiMobExp(10,10),dbiMobExp(10,10,"(silny)"),dbiMobExp(10,10,"(super)"),dbiMobExp(10,15),dbiMobExp(10,1)]'),[60,110,160,1,66]);
 });
+
+const skillStart=source.indexOf('const DBI_SKILL_NODES=');
+const skillEnd=source.indexOf('function dbiSkillSpend(',skillStart);
+assert.ok(skillStart>=0&&skillEnd>skillStart);
+const skillContext=vm.createContext({});
+vm.runInContext(source.slice(skillStart,skillEnd),skillContext);
+const skillRun=expression=>JSON.parse(vm.runInContext('JSON.stringify('+expression+')',skillContext));
+test('skill ranks, spent points and prerequisites use the same limits',()=>{
+ assert.deepEqual(skillRun('[dbiSkillRank({medytacja:Infinity},"medytacja"),dbiSkillRank({medytacja:11},"medytacja"),dbiSkillRank({medytacja:2.9},"medytacja"),dbiSkillSpent({medytacja:6,trening:2,unknown:10})]'),[0,10,2,8]);
+ assert.equal(skillRun('dbiSkillCanUnlock(DBI_SKILL_BY_ID.trening,{medytacja:1})'),true);
+ assert.equal(skillRun('dbiSkillCanUnlock(DBI_SKILL_BY_ID.trening,{medytacja:Infinity})'),false);
+});
+test('skill bonuses retain level six thresholds',()=>{
+ assert.deepEqual(skillRun('[5,6,10].map(rank=>{const b=dbiSkillBonuses({medytacja:rank,trening:rank,kowalstwo:rank});return [b.stats,b.attack,b.trainingBase,b.trainingResult,b.upgrade,b.materialDiscount]})'),[[250,0,5,0,5,0],[300,5,6,1,6,1],[500,25,10,5,10,1]]);
+});
