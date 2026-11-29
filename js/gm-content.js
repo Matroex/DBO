@@ -3,12 +3,17 @@ window.DBIContent=(()=>{
   const pack=window.DBI_GM_WORLD_DATA;
   return 'dboidle_gm_content_v1'+(pack?.gmContent?':'+pack.revision:'');
  }
+ // Content packs and local overrides must share the same object-shaped root.
+ function isContentRoot(value){
+  return value!==null&&typeof value==='object'&&!Array.isArray(value);
+ }
  function read(){
   try{
    const local=JSON.parse(localStorage.getItem(key()));
-   if(local)return local;
+   if(isContentRoot(local))return local;
   }catch{}
-  return structuredClone(window.DBI_GM_WORLD_DATA?.gmContent||{});
+  const published=window.DBI_GM_WORLD_DATA?.gmContent;
+  return structuredClone(isContentRoot(published)?published:{});
  }
  function save(change){
   return window.DBILocalPost.lock(()=>{
