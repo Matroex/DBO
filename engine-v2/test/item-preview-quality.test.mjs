@@ -8,3 +8,9 @@ test('preview uses canonical quality multipliers even when earlier tiers are una
   assert.equal(previewItem(definitions,{id:'test',data,qualityId,level:0}).resolved.attack,attack);
  }
 });
+
+test('stackable items cannot be previewed as upgraded equipment',()=>{
+ const data={name:'Test',slot:'bron',stackable:true,qualityIds:['common','epic'],base:{attack:100}};
+ assert.equal(previewItem(definitions,{id:'test',data,qualityId:'epic',level:0}).resolved.attack,100);
+ assert.throws(()=>previewItem(definitions,{id:'test',data,qualityId:'epic',level:1}),/invalid_content_definition/);
+});
