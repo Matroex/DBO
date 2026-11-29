@@ -453,7 +453,11 @@ function dbiArenaState(id=dbiActive?.id){
  lastFight:time(raw.lastFight),
  opponentCooldowns:Object.fromEntries(Object.entries(cooldowns).filter(([,value])=>time(value)>0).map(([key,value])=>[key,time(value)]))};
 }
-function dbiArenaSave(state){localStorage.setItem(dbiArenaKey(),JSON.stringify(state))}
+function dbiArenaSave(state,id=dbiActive?.id){
+ if(!id)return false;
+ try{window.DBILocalPost.write([[dbiArenaKey(id),state]]);return true}
+ catch(error){console.error('Zapis Pola Bitwy:',error);return false}
+}
 function dbiArenaFame(c){const value=Number(dbiRankRead('dboidle_dashboard_v1_'+c.id,{})?.fame??c.fame??500);return Number.isFinite(value)?value:500}
 function dbiArenaShuffle(a){const x=[...a];for(let i=x.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[x[i],x[j]]=[x[j],x[i]]}return x}
 function dbiArenaDraw(){
@@ -528,7 +532,6 @@ function dbiTournamentRead(date,cat){
  const winner=raw.winner&&typeof raw.winner.id==='string'&&raw.winner.id&&typeof raw.winner.name==='string'?raw.winner:null;
  return {...raw,entrants,rounds:Array.isArray(raw.rounds)?raw.rounds:[],winner,finished:raw.finished===true&&!!winner};
 }
-function dbiTournamentWrite(date,cat,data){localStorage.setItem(dbiTournamentKey(date,cat),JSON.stringify(data))}
 const dbiTournamentWindow=()=>{const d=new Date(),minute=d.getHours()*60+d.getMinutes();return minute<900?'before':minute<1080?'open':'closed'};
 function dbiTournamentEscape(s){return esc(String(s??''))}
 function dbiTournamentStats(c){
@@ -1004,7 +1007,9 @@ function renderBattlefield(){
  if(!state.opponents.length){state.opponents=dbiArenaDraw();dbiArenaSave(state)}
  document.querySelector('#dbiArenaRefresh').onclick=()=>{
   const next=dbiArenaState();if(next.refreshes>=DBI_ARENA_REFRESH_LIMIT)return;
-  next.refreshes++;next.opponents=dbiArenaDraw();dbiArenaSave(next);refresh();
+  next.refreshes++;next.opponents=dbiArenaDraw();
+  if(!dbiArenaSave(next)){alert('Nie udało się odświeżyć przeciwników.');return}
+  refresh();
  };
  refresh();
  // Zegar odświeża się co sekundę, tylko kiedy widoczna jest ta sama plansza.
@@ -1107,10 +1112,10 @@ function dbiArenaBattlePlaceholder(opponent){
  if(!started){alert('Nie można uruchomić pojedynku PvP.');return;}
  // Rozpoczęcie odliczania dokładnie po kliknięciu Walcz, a nie po Zamknij.
  const startedAt=Date.now();
- const next=dbiArenaState();
+ const next=dbiArenaState(self.id);
  next.lastFight=startedAt;
  next.opponentCooldowns[opponent.id]=startedAt;
- dbiArenaSave(next);
+ if(!dbiArenaSave(next,self.id))alert('Nie udało się zapisać czasu odnowienia pojedynku.');
  if(document.querySelector('.dbi-arena'))renderBattlefield();
 }
 
