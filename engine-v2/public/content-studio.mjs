@@ -909,15 +909,15 @@ el('bossDailySave').onclick=()=>void run(async()=>{
  d.data=result.definition.data;loadBossDaily();status('Zapisano limit bossów w szkicu.');
 });
 
-const coreFields={vitals:{baseHp:'Bazowe HP',baseKi:'Bazowe KI',hpPerEndurance:'HP za punkt wytrzymałości',kiPerIntelligence:'KI za punkt inteligencji'},attributes:{attackPerStrength:'Atak za punkt siły',defensePerEndurance:'Obrona za punkt wytrzymałości',spiritAttackFactor:'Współczynnik premii duchowej do ataku'},hit:{normalCritPct:'Bazowy krytyk zwykły (%)',techniqueCritPct:'Bazowy krytyk techniki (%)',dodgeThreshold:'Próg procentowego porównania szybkości',speedPerDodgePct:'Różnica szybkości za 1% uniku',techniqueArmorPct:'Pancerz uwzględniany przez technikę (%)',minimumDamagePct:'Minimalne obrażenia (%)',armorDivisor:'Dzielnik pancerza'},techniques:{kiAttackFactor:'Współczynnik KI do obrażeń',intelligenceReductionFactor:'Współczynnik redukcji od inteligencji (ułamek)',maxIntelligenceReduction:'Maksymalna redukcja od inteligencji (ułamek)',cooldownRounds:'Odnowienie techniki (rundy)'},duel:{maxRounds:'Maksymalna liczba rund'}};
-const coreDefinition=()=>definitions.find(d=>d.kind==='combat_rules'&&d.id===el('coreRuleSelect').value);
-const coreBounds={baseHp:[1,1e12],baseKi:[0,1e12],hpPerEndurance:[0,1e12],kiPerIntelligence:[0,1e12],dodgeThreshold:[1,1e12],speedPerDodgePct:[1,1e12],techniqueArmorPct:[0,100],minimumDamagePct:[0,100],armorDivisor:[.000001,1e6],intelligenceReductionFactor:[0,1],maxIntelligenceReduction:[0,1],cooldownRounds:[0,100000,1],maxRounds:[1,10000,1]};
+const coreFields={starter:{'stats.strength':'Początkowa siła','stats.speed':'Początkowa szybkość','stats.endurance':'Początkowa wytrzymałość','stats.intelligence':'Początkowa inteligencja','stats.ki':'Początkowe KI',level:'Poziom początkowy'},vitals:{baseHp:'Bazowe HP',baseKi:'Bazowe KI',hpPerEndurance:'HP za punkt wytrzymałości',kiPerIntelligence:'KI za punkt inteligencji'},attributes:{attackPerStrength:'Atak za punkt siły',defensePerEndurance:'Obrona za punkt wytrzymałości',spiritAttackFactor:'Współczynnik premii duchowej do ataku'},hit:{normalCritPct:'Bazowy krytyk zwykły (%)',techniqueCritPct:'Bazowy krytyk techniki (%)',dodgeThreshold:'Próg procentowego porównania szybkości',speedPerDodgePct:'Różnica szybkości za 1% uniku',techniqueArmorPct:'Pancerz uwzględniany przez technikę (%)',minimumDamagePct:'Minimalne obrażenia (%)',armorDivisor:'Dzielnik pancerza'},techniques:{kiAttackFactor:'Współczynnik KI do obrażeń',intelligenceReductionFactor:'Współczynnik redukcji od inteligencji (ułamek)',maxIntelligenceReduction:'Maksymalna redukcja od inteligencji (ułamek)',cooldownRounds:'Odnowienie techniki (rundy)'},duel:{maxRounds:'Maksymalna liczba rund'}};
+const coreDefinition=()=>el('coreRuleSelect').value==='starter'?definitions.find(d=>d.kind==='starter_rules'&&d.id==='default'):definitions.find(d=>d.kind==='combat_rules'&&d.id===el('coreRuleSelect').value);
+const coreBounds={level:[1,2147483647,1],baseHp:[1,1e12],baseKi:[0,1e12],hpPerEndurance:[0,1e12],kiPerIntelligence:[0,1e12],dodgeThreshold:[1,1e12],speedPerDodgePct:[1,1e12],techniqueArmorPct:[0,100],minimumDamagePct:[0,100],armorDivisor:[.000001,1e6],intelligenceReductionFactor:[0,1],maxIntelligenceReduction:[0,1],cooldownRounds:[0,100000,1],maxRounds:[1,10000,1]};
 function loadCoreRules(){
  coreRulesDirty=false;
  const d=coreDefinition(),host=el('coreRuleFields');host.replaceChildren();
  for(const [key,label] of Object.entries(coreFields[el('coreRuleSelect').value]??{})){
   const node=document.createElement('label');node.textContent=label;
-  const input=document.createElement('input');input.type='number';const [min,max,step='any']=coreBounds[key]??[0,1e6];input.min=String(min);input.max=String(max);input.step=String(step);input.dataset.key=key;input.value=d?.data[key]??'';
+  const input=document.createElement('input');input.type='number';const [min,max,step='any']=key.startsWith('stats.')?[0,Number.MAX_SAFE_INTEGER,1]:(coreBounds[key]??[0,1e6]);input.min=String(min);input.max=String(max);input.step=String(step);input.dataset.key=key;input.value=(key.startsWith('stats.')?d?.data.stats?.[key.slice(6)]:d?.data[key])??'';
   input.oninput=()=>{coreRulesDirty=true;review=null;el('auditPanel').hidden=true;controls();};
   node.append(input);host.append(node);
  }
@@ -932,10 +932,11 @@ el('coreRuleSelect').onchange=()=>{loadCoreRules();controls();};
 el('coreRuleDiscard').onclick=()=>{loadCoreRules();controls();};
 el('coreRuleSave').onclick=()=>void run(async()=>{
  const d=coreDefinition();if(!d||!editable())return;
- const data={...d.data};
+ const data=structuredClone(d.data);
  for(const input of el('coreRuleFields').querySelectorAll('input')){
   if(!input.checkValidity()||!Number.isFinite(input.valueAsNumber))throw Error('Nieprawidłowa wartość parametru.');
-  data[input.dataset.key]=input.valueAsNumber;
+  const key=input.dataset.key;
+  if(key.startsWith('stats.'))data.stats[key.slice(6)]=input.valueAsNumber;else data[key]=input.valueAsNumber;
  }
  const result=await request(root+'/edit',{revisionId:revision.id,kind:d.kind,id:d.id,expectedData:d.data,data});
  d.data=result.definition.data;loadCoreRules();status('Zapisano parametry postaci w szkicu.');

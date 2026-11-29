@@ -25,3 +25,11 @@ test('GM combat rule edits respect runtime bounds and preserve legacy critical m
  assert.equal(auditStudioContent([{kind:'combat_rules',id:'duel',data:{maxRounds:0}}],[]).ok,false);
  assert.equal(auditStudioContent([{kind:'combat_rules',id:'duel',data:{maxRounds:21}}],[]).ok,true);
 });
+
+test('starter rules validate all five integer attributes and starting level',()=>{
+ const starter={stats:{strength:4,speed:5,endurance:6,intelligence:2,ki:2},level:1,slots:5,maxSlots:10,slotCost:50};
+ assert.deepEqual(validateStudioDefinition('starter_rules',starter,'default'),starter);
+ assert.throws(()=>validateStudioDefinition('starter_rules',{...starter,stats:{...starter.stats,ki:-1}},'default'),/invalid_content_definition/);
+ assert.throws(()=>validateStudioDefinition('starter_rules',{...starter,level:0},'default'),/invalid_content_definition/);
+ assert.equal(auditStudioContent([{kind:'starter_rules',id:'default',data:starter}],[]).ok,true);
+});
