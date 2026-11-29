@@ -29,3 +29,13 @@ export async function authorizeWorldPortal(c,{characterId,portal}){
  }
  return true;
 }
+
+export const legacyMovementRules=Object.freeze({basePixelsPerSecond:145});
+export function validateMovementRules(r){
+ if(!r||typeof r!=='object'||Array.isArray(r)||Object.keys(r).length!==1||typeof r.basePixelsPerSecond!=='number'||!Number.isFinite(r.basePixelsPerSecond)||r.basePixelsPerSecond<1||r.basePixelsPerSecond>10000)throw Error('invalid_content_definition');
+ return {basePixelsPerSecond:r.basePixelsPerSecond};
+}
+export async function loadMovementRules(c){
+ const {rows:[row]}=await c.query("SELECT d.data FROM content_revisions r JOIN content_definitions d ON d.revision_id=r.id WHERE r.status='published' AND d.kind='combat_rules' AND d.definition_id='movement'");
+ return validateMovementRules(row?.data??legacyMovementRules);
+}

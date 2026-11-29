@@ -1,5 +1,5 @@
 import {readFile} from 'node:fs/promises';
-import {loadWorldMoveSpeedPct,authorizeWorldPortal} from './world-travel-policy.mjs';
+import {loadWorldMoveSpeedPct,authorizeWorldPortal,loadMovementRules} from './world-travel-policy.mjs';
 import {createPortalResolver} from './world-portal-catalog.mjs';
 import {createPublishedWorldCatalog} from './world-published-catalog.mjs';
 import {createWorldMapCatalog} from './world-map-catalog.mjs';
@@ -24,7 +24,7 @@ export async function createWorldRuntime(pool,{pack,requireReviewedGeometry=true
    if(requireReviewedGeometry&&map?.geometry?.complete!==true)return null;
    return map;
   },
-  movement:{loadGeometry:(c,id)=>catalog.loadGeometry(c,id),loadMoveSpeedPct:loadWorldMoveSpeedPct,maxElapsedMs:100},
+  movement:{loadGeometry:(c,id)=>catalog.loadGeometry(c,id),loadMoveSpeedPct:loadWorldMoveSpeedPct,loadMovementRules,maxElapsedMs:100},
   portals:{resolvePortal}
  }};
 }

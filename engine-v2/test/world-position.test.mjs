@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {moveVerifiedWorldPosition,readVerifiedWorldPosition} from '../src/battle/world-position.mjs';
-function fixture({owned=true,busy=false,complete=true,position=true}={}){
+function fixture({owned=true,busy=false,complete=true,position=true,basePixelsPerSecond=145}={}){
  const calls=[];
  const c={release(){calls.push('release');},async query(sql,args){
  calls.push(sql);
@@ -13,7 +13,7 @@ function fixture({owned=true,busy=false,complete=true,position=true}={}){
  return {};
  }};
  const pool={connect:async()=>c};
- const adapters={loadGeometry:async()=>({width:500,height:500,blocked:[[40,0,50,100]],complete}),loadMoveSpeedPct:async()=>0,maxElapsedMs:100};
+ const adapters={loadGeometry:async()=>({width:500,height:500,blocked:[[40,0,50,100]],complete}),loadMoveSpeedPct:async()=>0,loadMovementRules:async()=>({basePixelsPerSecond}),maxElapsedMs:100};
  return {calls,move:(to={x:20,y:10})=>moveVerifiedWorldPosition(pool,{accountId:'owner',characterId:'hero',to},adapters)};
 }
 test('valid movement commits and clears stale encounter zone',async()=>{
@@ -40,4 +40,12 @@ test('position recovery is read only, ownership scoped and never invents a spawn
  assert.deepEqual(await readVerifiedWorldPosition(pool,input),{mapId:'forest',x:25,y:35,positionAt:position_at});
  assert.equal(await readVerifiedWorldPosition({query:async()=>({rows:[{position_x:null}]})},input),null);
  await assert.rejects(readVerifiedWorldPosition({query:async()=>({rows:[]})},input),/not_found/);
+});
+
+test('published speed rule changes server movement allowance without bypassing time limit',async()=>{
+ const slow=fixture({basePixelsPerSecond:50});
+ await assert.rejects(slow.move(),/world_step_too_far/);
+ const fast=fixture({basePixelsPerSecond:200});
+ assert.equal((await fast.move()).x,20);
+ await assert.rejects(fast.move({x:31,y:10}),/world_step_too_far/);
 });
