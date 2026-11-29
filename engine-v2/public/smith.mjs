@@ -242,9 +242,10 @@ function reset() {
   login.reset();
 }
 
+function notifySmithState(){if(embedded)window.parent.postMessage({type:'dbo-smith-state',busy,pending:Boolean(pending)},location.origin);}
 async function run(action) {
   if (busy) return;
-  busy = true;
+  busy = true;notifySmithState();
   status.textContent = '';
   login.querySelector('button').disabled = true;
   render();
@@ -254,7 +255,7 @@ async function run(action) {
     if (error.status === 401 && embedded) window.parent.postMessage({type:'dbo-smith-expired'},location.origin);
     status.textContent = error.status ? error.message : 'Brak odpowiedzi serwera. Spróbuj ponownie.';
   } finally {
-    busy = false;
+    busy = false;notifySmithState();
     login.querySelector('button').disabled = false;
     render();
   }
@@ -312,12 +313,14 @@ upgrade.addEventListener('click', () => run(async () => {
     (outcome.experienceGained ? ' +' + outcome.experienceGained + ' EXP kowalstwa.' : '');
   try { await refresh(); status.textContent = result; }
   catch { status.textContent = result + ' Nie udało się odświeżyć plecaka.'; }
+  if(embedded)window.parent.postMessage({type:'dbo-smith-changed'},location.origin);
 }));
 for (const action of ['claim','discard']) find(action).addEventListener('click', () => run(async () => {
   await request(endpoint(),'POST',{operationId:view.pending.operationId,action});
   const result=action==='claim'?'Przedmiot trafił do plecaka.':'Przedmiot odrzucony.';
   try { await refresh(); status.textContent=result; }
   catch { status.textContent=result+' Nie udało się odświeżyć panelu.'; }
+  if(embedded)window.parent.postMessage({type:'dbo-smith-changed'},location.origin);
 }));
 find('logout').addEventListener('click', () => run(async () => {
   await request('/api/v1/auth/logout', 'POST');
@@ -327,10 +330,13 @@ find('logout').addEventListener('click', () => run(async () => {
 // Embedded mode uses the parent's authenticated transport without exposing the bearer token.
 if(new URLSearchParams(location.search).get('embedded')==='1'&&window.parent!==window){
  window.addEventListener('message',event=>{
-  if(event.origin!==location.origin||event.source!==window.parent||event.data?.type!=='dbo-smith-connect'||embedded)return;
+  if(event.origin!==location.origin||event.source!==window.parent)return;
+  if(event.data?.type==='dbo-smith-mode'&&embedded&&!busy&&!pending&&['upgrades','crafting'].includes(event.data.mode)){operation.value=event.data.mode;operation.dispatchEvent(new Event('change'));return;}
+  if(event.data?.type!=='dbo-smith-connect'||embedded)return;
   const id=event.data.characterId;
   if(typeof id!=='string'||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id))return;
-  embedded=true;
+  embedded=true;document.documentElement.classList.add('embedded');
+  if(['upgrades','crafting'].includes(event.data.mode))operation.value=event.data.mode;
   sharedRequest=(path,method,data)=>window.parent.dboSmithRequest(id,path,method,data);
   login.hidden=true;find('logout').hidden=true;
   character.replaceChildren(new Option('Aktualna postać',id));
