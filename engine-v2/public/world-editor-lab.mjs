@@ -1,3 +1,4 @@
+import {analyzeMapGraph} from '/world-map-graph.mjs';
 import {terrainPalette,newTerrainMap} from './world-editor-terrain.mjs';
 import {createMapCanvas} from '/world-editor-canvas.mjs';
 const el=id=>document.getElementById(id),root='/api/v1/gm/world-editor';
@@ -50,7 +51,7 @@ function renderMap(){
  const map=project?.maps.find(m=>m.id===selected);
  el('mapTitle').textContent=map?map.name+' ['+map.id+']':'Wybierz mapę';
  el('definition').value=map?JSON.stringify(map,null,2):'';fieldDirty=false;visual.setMap(map??null);
- const oldTarget=el('targetMap').value;el('targetMap').replaceChildren(new Option('Wybierz mapę',''),...(project?.maps??[]).filter(m=>m.id!==selected).map(m=>new Option(m.name,m.id)));el('targetMap').value=oldTarget;renderEncounterPicker();renderPortalEditor();
+ const oldTarget=el('targetMap').value;el('targetMap').replaceChildren(new Option('Wybierz mapę',''),...(project?.maps??[]).filter(m=>m.id!==selected).map(m=>new Option(m.name,m.id)));el('targetMap').value=oldTarget;renderEncounterPicker();renderPortalEditor();renderWorldGraph();
 }
 function listMaps(){
  const q=el('search').value.trim().toLowerCase();
@@ -230,5 +231,26 @@ el('portalPreviewCanvas').addEventListener('pointerup',e=>{
  const y=Math.max(0,Math.min(h-.1,Math.round((e.clientY-rect.top)/rect.height*h*10)/10));
  el('portalX').value=String(x);el('portalY').value=String(y);drawPortalPreview();
 });
+
+
+function renderWorldGraph(){
+ const maps=project?.maps??[],picker=el('graphStart'),previous=picker.value;
+ picker.replaceChildren(...maps.map(m=>new Option(m.name,m.id)));
+ picker.value=maps.some(m=>m.id===previous)?previous:maps.some(m=>m.id==='laguna')?'laguna':maps[0]?.id??'';
+ const svg=el('graphCanvas'),warnings=el('graphWarnings');svg.replaceChildren();warnings.replaceChildren();
+ if(!maps.length){el('graphSummary').textContent='Brak map.';return;}
+ const graph=analyzeMapGraph(maps,picker.value),names=new Map(maps.map(m=>[m.id,m.name]));
+ const ns='http://www.w3.org/2000/svg',make=(tag,attrs={},label)=>{const n=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(label!==undefined)n.textContent=label;return n;};
+ const positions=new Map(),cols=4,w=880;let row=0;
+ for(const group of graph.components){group.forEach((id,i)=>positions.set(id,{x:110+(i%cols)*220,y:55+(row+Math.floor(i/cols))*110}));row+=Math.ceil(group.length/cols);}
+ svg.setAttribute('width',w);svg.setAttribute('height',Math.max(120,row*110));svg.setAttribute('viewBox','0 0 '+w+' '+Math.max(120,row*110));
+ const defs=make('defs'),arrow=make('marker',{id:'worldGraphArrow',markerWidth:8,markerHeight:8,refX:7,refY:4,orient:'auto-start-reverse'});arrow.append(make('path',{d:'M0 0 L8 4 L0 8 Z',fill:'#94a3b8'}));defs.append(arrow);svg.append(defs);
+ for(const l of graph.links){const a=positions.get(l.from),b=positions.get(l.to);if(!a||!b)continue;const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(!len)continue;
+ const line=make('line',{x1:a.x+dx/len*28,y1:a.y+dy/len*28,x2:b.x-dx/len*28,y2:b.y-dy/len*28,stroke:l.gated?'#d6a84c':'#94a3b8','stroke-width':2,'stroke-dasharray':l.gated?'6 4':'none','marker-end':'url(#worldGraphArrow)'});line.append(make('title',{},l.from+' → '+l.to));svg.append(line);}
+ for(const [id,p] of positions){const node=make('g');node.append(make('rect',{x:p.x-86,y:p.y-22,width:172,height:44,rx:7,fill:graph.isolated.includes(id)?'#713b3b':id===picker.value?'#345e45':'#293b50',stroke:'#94a3b8'}));node.append(make('text',{x:p.x,y:p.y+4,'text-anchor':'middle','font-size':11,fill:'#fff'},(names.get(id)??id).slice(0,25)));node.append(make('title',{},names.get(id)??id));svg.append(node);}
+ el('graphSummary').textContent=maps.length+' map • '+graph.links.length+' portali • '+graph.components.length+' grup połączeń. Linie przerywane: wymagania. Analiza pomija kolizje i dostęp fabularny.';
+ for(const [label,values] of [['Odizolowane',graph.isolated],['Nieosiągalne ze startu',graph.unreachable],['Bez drogi powrotnej',graph.noReturn],['Brakujący cel',graph.missing.map(l=>l.from+' → '+l.to)]]){const p=document.createElement('p');p.textContent=label+': '+(values.length?values.map(id=>names.get(id)??id).join(', '):'brak');warnings.append(p);}
+}
+el('graphRefresh').onclick=renderWorldGraph;el('graphStart').onchange=renderWorldGraph;
 
 controls();
