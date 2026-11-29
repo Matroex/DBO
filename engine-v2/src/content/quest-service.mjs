@@ -1,3 +1,4 @@
+import {projectQuestCatalog} from './quest-catalog.mjs';
 import {unlockQuestTechnique,loadOwnedTechniques} from '../character/technique-catalog.mjs';
 import {applyQuestUpgrade,listQuestUpgradeItems} from './quest-upgrade.mjs';
 import {collectMapPickup,listMapPickups} from './map-pickups.mjs';
@@ -168,16 +169,14 @@ export class QuestService{
  async catalog(accountId,characterId){
   return locked(this.pool,accountId,characterId,async c=>{
    const {rows:[loc]}=await c.query('SELECT map_id FROM character_world_location WHERE character_id=$1',[characterId]);
-   const {rows}=await c.query(`SELECT d.definition_id AS id,d.data,p.step_index,p.completed,p.quest_id
+   const {rows}=await c.query(`SELECT d.definition_id AS id,d.data,p.step_index,p.completed,p.quest_id,k.counter,pre.completed AS prerequisite_completed,pre.step_index AS prerequisite_step
     FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id
     LEFT JOIN character_quest_progress p ON p.character_id=$1 AND p.quest_id=d.definition_id
+    LEFT JOIN character_quest_step_counters k ON k.character_id=p.character_id AND k.quest_id=p.quest_id AND k.step_index=p.step_index
+    LEFT JOIN character_quest_progress pre ON pre.character_id=$1 AND pre.quest_id=d.data->'legacyPrerequisite'->>'kind'
     WHERE d.kind='quest' AND ((p.quest_id IS NULL AND r.status='published') OR p.revision_id=d.revision_id)
     ORDER BY d.definition_id`,[characterId]);
-   return rows.flatMap(row=>{
-    const q=row.data,index=row.step_index??0,s=q.steps?.[index];
-    if(row.completed||!s||(row.quest_id?s.mapId:q.mapId)!==loc?.map_id)return [];
-    return [{id:row.id,name:q.name,started:!!row.quest_id,stepIndex:index,dialog:s.dialog??'',button:s.button??'',requirement:s.requirement,target:s.target??'',count:s.count??0}];
-   });
+   return projectQuestCatalog(rows,loc?.map_id);
   });
  }
  async list(accountId,characterId){

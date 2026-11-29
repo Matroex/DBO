@@ -131,16 +131,16 @@ function renderPickups(){
 }
 function renderQuest(){
  const q=selectedQuest(),blocked=busy||!world?.available||world?.battle?.status==='running'||!!view?.training;
- $('questDialog').textContent=q?[q.dialog,q.requirement!=='none'?[q.requirement,q.target,q.count].filter(Boolean).join(' · '):''].filter(Boolean).join('\n\n'):'Brak zadań na tej mapie';
+ $('questDialog').textContent=q?[q.dialog,q.requirement!=='none'?[q.requirement,q.target,q.counterReady!==null&&q.counterReady!==undefined?q.counter+'/'+q.count:q.count].filter(Boolean).join(' · '):''].filter(Boolean).join('\n\n'):'Brak zadań na tej mapie';
  const upgrade=q?.started&&q.requirement==='upgrade',loaded=upgrade&&upgradeSelection?.character===id()&&upgradeSelection.quest===q.id&&upgradeSelection.step===q.stepIndex;
  $('questItemLabel').hidden=!upgrade; $('questCandidates').hidden=!upgrade;
  $('questCandidates').disabled=blocked;
  preserveOptions('questItem',loaded?upgradeSelection.items.map(i=>[i.id,i.name+' +'+i.from+' → +'+i.to]):[]);
  $('questStart').disabled=blocked||!q||q.started;
- $('questFight').disabled=blocked||!q?.started||q.requirement!=='story';
+ $('questFight').disabled=blocked||!q?.started||q.requirement!=='story'||q.scriptedDefeat||q.counterReady===true;
  $('questClimb').hidden=q?.requirement!=='climb';
- $('questClimb').disabled=blocked||!q?.started||q.requirement!=='climb';
- $('questClaim').disabled=blocked||!q?.started||(upgrade&&(!$('questItem').value||!loaded));
+ $('questClimb').disabled=blocked||!q?.started||q.requirement!=='climb'||q.counterReady===true;
+ $('questClaim').disabled=blocked||!q?.started||q.counterReady===false||(upgrade&&(!$('questItem').value||!loaded));
  $('questClaim').textContent=q?.button||'Odbierz etap';
 }
 async function refresh(){upgradeSelection=null;if(!id()){view=world=null;return;}const next=await api.snapshot(id());const nextWorld=await api.worldSnapshot(id());view=next;world=nextWorld;lastActivityRefresh=Date.now();lastBattleAttempt=Date.now();battlePollPaused=false;}
