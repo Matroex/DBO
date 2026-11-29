@@ -153,6 +153,7 @@ function renderPortalFields(){
  el('portalY').value=p?.destinationArrival?.y??'';
 }
 function portalControls(){
+ drawPortalPreview();
  const locked=busy||fieldDirty||!currentPortal(),mode=el('portalArrivalMode').value;
  el('portalEdit').disabled=busy||fieldDirty||!project;
  for(const id of ['portalLevel','portalQuest','portalArrivalMode','portalApply'])el(id).disabled=locked;
@@ -162,6 +163,7 @@ function portalControls(){
 }
 el('portalEdit').onchange=()=>{renderPortalFields();controls();};
 el('portalArrivalMode').onchange=controls;
+el('portalX').oninput=drawPortalPreview;el('portalY').oninput=drawPortalPreview;
 el('portalQuest').onchange=()=>{if(!el('portalQuest').value)el('portalStep').value='';controls();};
 el('portalApply').onclick=()=>{
  try{
@@ -179,5 +181,54 @@ el('portalApply').onclick=()=>{
   checkpoint();map.portals[map.portals.indexOf(p)]=patch;if(map.geometry)map.geometry.complete=false;dirty=true;renderMap();controls();status('Zastosowano konfigurację portalu w szkicu.');
  }catch(e){status(e.message);}
 };
+
+
+const portalImages=new Map();
+function portalPreviewImage(art){
+ if(typeof art!=='string'||!art.startsWith('assets/'))return null;
+ const relative=art.slice(7);
+ if(!/\.(png|webp|jpe?g)$/i.test(relative)||!relative.split('/').every(p=>/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/.test(p)))return null;
+ if(!portalImages.has(relative)){
+  const img=new Image();img.onload=()=>drawPortalPreview();img.src='/world-editor-art/'+relative;portalImages.set(relative,img);
+ }
+ const img=portalImages.get(relative);return img.complete&&img.naturalWidth?img:null;
+}
+function drawPortalPreview(){
+ const p=currentPortal(),dest=project?.maps.find(m=>m.id===p?.to);
+ const visible=!!dest&&el('portalArrivalMode').value==='point';
+ el('portalDestinationPreview').hidden=!visible;
+ if(!visible)return;
+ const canvas=el('portalPreviewCanvas'),ctx=canvas.getContext('2d'),w=dest.sizeX*32,h=dest.sizeY*32;
+ if(!Number.isFinite(w)||!Number.isFinite(h)||w<=0||h<=0||w>3200||h>3200)return;
+ const scale=Math.min(1,640/w,380/h);
+ canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
+ ctx.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);
+ ctx.fillStyle='#293b35';ctx.fillRect(0,0,w,h);
+ const art=portalPreviewImage(dest.art);if(art&&!dest.terrain)ctx.drawImage(art,0,0,w,h);
+ if(dest.terrain?.tiles?.length===dest.sizeX*dest.sizeY&&!globalThis.DBIEditorTerrain.draw(ctx,dest)){
+  for(let y=0;y<dest.sizeY;y++)for(let x=0;x<dest.sizeX;x++){
+   ctx.fillStyle=terrainPalette[dest.terrain.tiles[y*dest.sizeX+x]]?.color??'#555';ctx.fillRect(x*32,y*32,32,32);
+  }
+ }
+ ctx.fillStyle='#ef525966';
+ for(const r of dest.geometry?.blocked??[])ctx.fillRect(r[0],r[1],r[2]-r[0],r[3]-r[1]);
+ for(const circle of dest.geometry?.circles??[]){if(![circle.x,circle.y,circle.r].every(Number.isFinite)||circle.r<=0)continue;ctx.beginPath();ctx.arc(circle.x,circle.y,circle.r,0,Math.PI*2);ctx.fill();}
+ for(const poly of dest.geometry?.polygons??[]){if(!Array.isArray(poly)||!poly.length)continue;ctx.beginPath();poly.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();}
+ for(const marker of [dest.spawn,...(dest.portals??[])]){if(!marker||![marker.x,marker.y].every(Number.isFinite))continue;ctx.fillStyle='#86e38b';ctx.beginPath();ctx.arc(marker.x,marker.y,5/scale,0,Math.PI*2);ctx.fill();}
+ const x=el('portalX').valueAsNumber,y=el('portalY').valueAsNumber;
+ if([x,y].every(Number.isFinite)&&x>=0&&y>=0&&x<w&&y<h){
+  ctx.strokeStyle='#f8db70';ctx.lineWidth=2/scale;ctx.beginPath();ctx.arc(x,y,8/scale,0,Math.PI*2);ctx.moveTo(x-12/scale,y);ctx.lineTo(x+12/scale,y);ctx.moveTo(x,y-12/scale);ctx.lineTo(x,y+12/scale);ctx.stroke();
+  el('portalPreviewInfo').textContent=dest.name+' • X: '+x+' • Y: '+y+' • Czerwone obszary: kolizje; ostateczny audyt po publikacji.';
+ }else el('portalPreviewInfo').textContent=dest.name+' • Wybierz punkt przybycia.';
+}
+el('portalPreviewCanvas').addEventListener('pointerup',e=>{
+ if(busy||fieldDirty||el('portalArrivalMode').value!=='point')return;
+ const p=currentPortal(),dest=project?.maps.find(m=>m.id===p?.to);if(!dest)return;
+ const rect=el('portalPreviewCanvas').getBoundingClientRect();if(!rect.width||!rect.height)return;
+ const w=dest.sizeX*32,h=dest.sizeY*32;
+ const x=Math.max(0,Math.min(w-.1,Math.round((e.clientX-rect.left)/rect.width*w*10)/10));
+ const y=Math.max(0,Math.min(h-.1,Math.round((e.clientY-rect.top)/rect.height*h*10)/10));
+ el('portalX').value=String(x);el('portalY').value=String(y);drawPortalPreview();
+});
 
 controls();
