@@ -18,12 +18,12 @@ const selectedQuest=()=>world?.catalog?.find(q=>q.id===$('questId').value);
 const id=()=>$('character').value;
 function lines(target,values){$(target).replaceChildren(...values.map(value=>{const p=document.createElement('p');p.textContent=value;return p;}));}
 const menuGroups=[['ŚWIAT',[['Mapa świata','world'],['Przedmioty na mapie','pickups']]],['POSTAĆ',[['Pulpit','dashboard'],['Statystyki','stats'],['Profil Postaci','profile'],['Walka','combat'],['Ekwipunek','inventory'],['Misje','quests']]],['AKTYWNOŚCI',[['Trening','training'],['Rozwój Duchowy','spirit']]],['WZMOCNIENIA',[['Techniki','techniques'],['Umiejętności','skills'],['Ulepszanie','smith'],['Kowalstwo','smith']]]];
-let currentPage='dashboard',currentLabel='Pulpit';
+let currentPage='dashboard',currentLabel='Pulpit',guildRequest=0;
 function showPage(page,label){
  if(currentPage==='smith'&&smithLocked()&&(page!==currentPage||label!==currentLabel)){ $('gameStatus').textContent='Najpierw zakończ lub odzyskaj wynik operacji kowalskiej.';return; }
  if(currentPage!==page)clearMovement();
  currentPage=page;currentLabel=label;
- if(page!=='guild'){$('guildRows').replaceChildren();$('guildStatus').textContent='Odśwież dane gildii.';}
+ if(page!=='guild'){guildRequest++;$('guildRows').replaceChildren();$('guildMembers').replaceChildren();$('guildMemberStatus').textContent='';$('guildStatus').textContent='Odśwież dane gildii.';}
  for(const section of document.querySelectorAll('#pageBody > section[data-page]'))section.hidden=section.dataset.page!==page;
  $('breadcrumb').textContent=label;
  if(page==='smith')mountSmith();
@@ -38,17 +38,26 @@ for(const [group,entries] of menuGroups){
  for(const [label,page] of entries){const button=document.createElement('button');button.type='button';button.dataset.page=page;button.textContent=label;button.onclick=()=>showPage(page,label);details.append(button);}
  $('nav').append(details);
 }
-const guildButton=document.createElement('button');guildButton.type='button';guildButton.dataset.page='guild';guildButton.textContent='GILDIA';guildButton.onclick=()=>{showPage('guild','GILDIA');void refreshGuild();};$('nav').append(guildButton);
+const guildButton=document.createElement('button');guildButton.type='button';guildButton.dataset.page='guild';guildButton.textContent='GILDIA';guildButton.onclick=()=>{showPage('guild','GILDIA');if(currentPage==='guild')void refreshGuild();};$('nav').append(guildButton);
 async function refreshGuild(){
- const character=id();if(!character||busy)return;
+ const character=id();if(!character||busy||currentPage!=='guild')return;
+ const request=++guildRequest;const current=()=>request===guildRequest&&character===id()&&currentPage==='guild'&&api.authenticated();
+ $('guildMembers').replaceChildren();$('guildMemberStatus').textContent='';
  $('guildStatus').textContent='Pobieranie danych gildii…';$('guildRows').replaceChildren();
  try{
   const {guild}=await api.guild(character);
-  if(character!==id())return;
-  $('guildStatus').textContent=guild?'Poziom gildii: '+guild.level:'Nie należysz do gildii.';
+  if(!current())return;
+  $('guildStatus').textContent=guild?'Poziom gildii: '+guild.level+' · Członkowie: '+guild.memberCount:'Nie należysz do gildii.';
   const names={hp:'HP',ki:'KI',stats:'Statystyki',attack:'Atak',hpPct:'HP (%)',kiPct:'KI (%)',statsPct:'Statystyki (%)',damagePct:'Obrażenia (%)',defensePct:'Obrona (%)',mobLevel:'Poziom mobów',training:'Trening',education:'Edukacja',smith:'Kowalstwo',regen:'Regeneracja',warLimitBonus:'Limit wojen',depositExpPct:'EXP depozytu (%)'};
   if(guild)statRows('guildRows',Object.entries(guild.bonuses??{}).filter(([,v])=>v!==0).map(([k,v])=>[names[k]??k,v]));
- }catch(e){if(character===id())$('guildStatus').textContent='Nie udało się pobrać gildii: '+e.message;}
+  if(guild){
+   $('guildMemberStatus').textContent='Pobieranie członków…';
+   const {members}=await api.guildMembers(character);if(!current())return;
+   const races={saiyan:'Saiyan',ziemianin:'Ziemianin','demon-mrozu':'Demon mrozu',nameczanin:'Nameczanin',majin:'Majin'};
+   statRows('guildMembers',members.map(m=>[m.name,'LV '+m.level+' · '+(races[m.race_id]??m.race_id)]));
+   $('guildMemberStatus').textContent=members.length?'Lista członków: '+members.length:'Brak członków do wyświetlenia.';
+  }
+ }catch(e){if(current()){$('guildStatus').textContent='Nie udało się pobrać danych gildii: '+e.message;$('guildMemberStatus').textContent='';}}
 }
 $('guildRefresh').onclick=()=>void refreshGuild();
 for(const name of ['SPOŁECZNOŚĆ','POCZTA','BAZA WIEDZY']){
