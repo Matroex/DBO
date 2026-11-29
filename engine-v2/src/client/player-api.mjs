@@ -46,9 +46,16 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch}={}){
   claimQuest:(id,questId,expectedStep,itemId)=>post(character(id,'/quests/claim'),{questId,expectedStep,...(itemId?{itemId}:{})}),
   fightQuest:(id,questId,expectedStep)=>post(character(id,'/quests/fight'),{questId,expectedStep}),
   async worldSnapshot(id){
-   const battle=await this.battle(id);
-   try{const [position,quests]=await Promise.all([this.position(id),this.quests(id)]);const map=await this.worldMap(id);return {available:true,battle:battle.battle,position:position.position,quests:quests.quests,map:map.map};}
-   catch(e){if(e.status!==404)throw e;return {available:false,battle:battle.battle,position:null,quests:[]};}
+   let battle=null;
+   try{
+    battle=(await this.battle(id)).battle;
+    const [position,quests]=await Promise.all([this.position(id),this.quests(id)]);
+    const map=await this.worldMap(id);
+    return {available:true,battle,position:position.position,quests:quests.quests,map:map.map};
+   }catch(e){
+    if(e.status!==404)throw e;
+    return {available:false,battle,position:null,quests:[]};
+   }
   },
   async snapshot(id){const [profile,inventory,training,spirit]=await Promise.all([this.profile(id),this.inventory(id),this.training(id),this.spirit(id)]);return {profile,inventory,training:training.job,spirit};}
  };
