@@ -43,6 +43,8 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch}={}){
   upgradeTechnique:(id,techniqueId,expectedRank)=>post(character(id,'/techniques'),{techniqueId,expectedRank}),
   combatLayout:(id,mode)=>request(character(id,'/combat-layout/'+combatMode(mode))),
   saveCombatLayout:(id,mode,moves)=>post(character(id,'/combat-layout/'+combatMode(mode)),{moves}),
+  worldSettings:id=>request(character(id,'/world-settings')),
+  saveWorldSettings:(id,settings)=>post(character(id,'/world-settings'),settings),
   battle:id=>request(character(id,'/world-battle')),
   startBattle:(id,encounterId)=>post(character(id,'/world-battle/start'),{encounterId}),
   settleBattle:(id,battleId)=>post(character(id,'/world-battle/settle'),{battleId}),
