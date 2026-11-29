@@ -1,4 +1,5 @@
 import {createPlayerApi} from '/player-api.mjs';
+import {pendingLootBattle,receiveBattleLoot} from '/loot-receipt.mjs';
 import {openTowerDialog} from '/tower-dialog.mjs';
 import {remainingSeconds,formatRemaining,activityRefreshDue,battleRefreshDue} from '/activity-clock.mjs';
 const api=createPlayerApi(),$=id=>document.getElementById(id);
@@ -8,7 +9,7 @@ const slots=['bron','opaska','kolczyki','naszyjnik','zbroja','rekawice','pas','p
 const options=(id,values)=>$(id).replaceChildren(...values.map(([value,label])=>new Option(label,value)));
 function preserveOptions(id,values){const previous=$(id).value;options(id,values);if(values.some(([value])=>value===previous))$(id).value=previous;}
 options('attribute',Object.entries(labels).slice(0,5));options('hours',[1,2,3,4,5,6].map(n=>[n,n]));options('minutes',[1,5,30,60,120].map(n=>[n,n]));options('slot',slots.map(s=>[s,s]));
-let busy=false,view=null,world=null,upgradeSelection=null,layout=null,lastActivityRefresh=0,lastBattleAttempt=0,battlePollPaused=false;
+let busy=false,view=null,world=null,upgradeSelection=null,layout=null,lastActivityRefresh=0,lastBattleAttempt=0,battlePollPaused=false,lootRecovery=null,lootReceipt=null;
 const selectedQuest=()=>world?.catalog?.find(q=>q.id===$('questId').value);
 const id=()=>$('character').value;
 function lines(target,values){$(target).replaceChildren(...values.map(value=>{const p=document.createElement('p');p.textContent=value;return p;}));}
@@ -80,7 +81,11 @@ function renderWorld(){
  $('portal').disabled=movementBlocked||!$('portalId').value;
  $('battleStart').disabled=busy||!w?.map?.geometryApproved||!$('encounter').value||!!view?.training||view?.spirit?.session?.status==='active'||b?.status==='running'||(b?.status==='finished'&&!b.lootClaimed&&b.pendingLoot.length>0);
  $('battleSettle').disabled=$('battleStop').disabled=busy||!w?.available||b?.status!=='running';
- $('battleClaim').disabled=busy||!w?.available||b?.status!=='finished'||b.lootClaimed||!b.pendingLoot.length;
+ const recovery=lootRecovery?.character===id()?lootRecovery:null;
+ $('battleClaim').disabled=busy||!!recovery||!pendingLootBattle(w);
+ $('lootRecover').hidden=!recovery;$('lootRecover').disabled=busy||!recovery;
+ const receipt=lootReceipt?.characterId===id()?lootReceipt:null;
+ $('lootReceipt').textContent=recovery?'Odbiór niepotwierdzony. Sprawdź wynik tej samej operacji.':receipt?'Serwer potwierdził odbiór łupu'+(receipt.replayed?' (odzyskano potwierdzenie)':'')+'. Pozycje ekwipunku: '+receipt.items.length+'.':' ';
  $('battleAutoStatus').textContent=b?.status==='running'?(battlePollPaused?'Automatyczna synchronizacja wstrzymana — odśwież stan walki.':'Automatyczna synchronizacja aktywna'):(b?.status==='finished'?'Wynik: '+(b.outcome??'—'):'');
  lines('battleEnemies',(b?.enemies??[]).map(e=>e.id+' · HP: '+e.hp+'/'+e.maxHp));
 }
@@ -114,8 +119,8 @@ async function roster(){const previous=id(),characters=await api.characters();op
 async function run(fn){if(busy)return;busy=true;render();$('status').textContent='';try{await fn();}catch(e){$('status').textContent='Błąd: '+e.message;if(!api.authenticated()){view=world=null;options('character',[]);}}finally{busy=false;render();}}
 $('login').onsubmit=e=>{e.preventDefault();const {login,password}=Object.fromEntries(new FormData(e.currentTarget)),register=e.submitter?.value==='register';e.currentTarget.reset();run(async()=>{if(register)await api.register(login,password);await api.login(login,password);await roster();});};
 $('create').onsubmit=e=>{e.preventDefault();const {name,raceId}=Object.fromEntries(new FormData(e.currentTarget));run(async()=>{await api.create(name,raceId);await roster();});};
-$('logout').onclick=()=>run(async()=>{try{await api.logout();}finally{layout=null;view=world=null;options('character',[]);}});
-$('character').onchange=()=>{layout=null;view=world=null;run(refresh);};$('refresh').onclick=()=>run(refresh);
+$('logout').onclick=()=>run(async()=>{try{await api.logout();}finally{layout=null;lootRecovery=lootReceipt=null;view=world=null;options('character',[]);}});
+$('character').onchange=()=>{layout=null;lootRecovery=lootReceipt=null;view=world=null;run(refresh);};$('refresh').onclick=()=>run(refresh);
 const command=fn=>()=>run(async()=>{await fn();await refresh();});
 $('move').onclick=command(()=>api.move(id(),$('item').value,Number($('bagSlot').value)-1));
 $('equip').onclick=command(()=>api.equip(id(),$('item').value,$('set').value,$('slot').value));
@@ -136,7 +141,15 @@ $('portal').onclick=command(()=>api.portal(id(),$('portalId').value));
 $('battleStart').onclick=command(()=>api.startBattle(id(),$('encounter').value));
 $('battleSettle').onclick=command(()=>api.settleBattle(id(),world.battle.id));
 $('battleStop').onclick=command(()=>api.stopBattle(id(),world.battle.id));
-$('battleClaim').onclick=command(()=>api.claimBattle(id(),world.battle.id));
+async function claimLoot(battleId){
+ const character=id();
+ lootRecovery={character,battleId};lootReceipt=null;
+ const receipt=await receiveBattleLoot(api,character,battleId);
+ lootReceipt=receipt;lootRecovery=null;
+ await refresh();
+}
+$('battleClaim').onclick=()=>run(async()=>{const battleId=pendingLootBattle(world);if(battleId&&!lootRecovery)await claimLoot(battleId);});
+$('lootRecover').onclick=()=>run(async()=>{if(lootRecovery?.character===id())await claimLoot(lootRecovery.battleId);});
 $('pickupCollect').onclick=command(()=>api.pickup(id(),$('pickupId').value));
 $('questId').onchange=()=>{upgradeSelection=null;renderQuest();};
 $('questCandidates').onclick=()=>run(async()=>{const q=selectedQuest();if(!q?.started||q.requirement!=='upgrade')return;const {items}=await api.questUpgradeCandidates(id(),q.id,q.stepIndex);upgradeSelection={character:id(),quest:q.id,step:q.stepIndex,items};});
