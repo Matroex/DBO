@@ -42,3 +42,13 @@ for(const suffix of ['/training','/spirit','/combat-layout/story','/combat-layou
 for(const path of ['/play','/play.mjs','/play.css','/player-api.mjs']){
  const response=await fetch(new URL(path,base));assert.equal(response.status,200,path);assert.equal(response.headers.get('x-content-type-options'),'nosniff');await response.text();
 }
+
+// The local Docker profile includes the GM pages, but player accounts cannot use their APIs.
+for(const path of ['/content-studio','/world-editor-lab']){
+ const response=await fetch(new URL(path,base));assert.equal(response.status,200,path);
+ assert.match(response.headers.get('content-type')??'',/text\/html/);
+}
+for(const path of ['/api/v1/gm/world-editor','/api/v1/gm/content-studio']){
+ await request(path,{status:401});
+ await request(path,{token:first.token,status:403});
+}
