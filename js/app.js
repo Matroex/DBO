@@ -2258,7 +2258,7 @@ function dbiTrainingReward(attribute,hours,characterLevel){
  const gearBonus=dbiMainBonus('trainingBaseBonusPercent');
  return Math.max(1,Math.floor(value*(1+.01*(spiritualBonus+gearBonus+dbiMainBonus('chipTrainingBasePct')))*(1+(dbiGuildBonus().training+skills.trainingResult+dbiSmithCheckpointBonus('trainingResult')+dbiMainBonus('trainingResultPct'))/100)));
 }
-function dbiTrainingGrant(session,remaining){
+function dbiTrainingGrant(session,groupKey){
  const key=DBI_TRAINING_ATTR_KEYS[session.attribute];
  if(!key||!dbiActive?.id||!Number.isFinite(session.endsAt)||session.endsAt>Date.now())return false;
  const reward=Number(session.reward)||dbiTrainingReward(session.attribute,session.hours,session.levelAtStart||level);
@@ -2271,6 +2271,10 @@ function dbiTrainingGrant(session,remaining){
   const current=Number(saved[i].stats?.[key]??saved[i][key]??0);
   if(!Number.isFinite(current)||!Number.isFinite(current+reward))return false;
   saved[i]={...saved[i],stats:{...(saved[i].stats||{}),[key]:current+reward}};
+  // Re-read the session before granting: a stale panel must not claim it twice.
+  const fresh=dbiTrainingRead(),active=fresh[groupKey];
+  if(!active||active.startedAt!==session.startedAt||active.endsAt!==session.endsAt||active.attribute!==session.attribute||active.reward!==session.reward)return false;
+  const remaining={...fresh};delete remaining[groupKey];
   window.DBILocalPost.write([[storageKey,saved],[DBI_TRAINING_KEY,remaining]]);
   dbiCharacters[dbiCharacterIndex]=saved[i];
   return true;
@@ -2367,8 +2371,7 @@ function renderTraining(){
      });
      return;
     }
-    const remaining={...data};delete remaining[key];
-    if(!dbiTrainingGrant(session,remaining))return;
+    if(!dbiTrainingGrant(session,key))return renderTraining();
     renderTraining();return;
    }else{
     // Jeden aktywny trening na postać, niezależnie od zakładki.
