@@ -2639,16 +2639,14 @@ let dbiUpgradeSelected=null,dbiUpgradeTab=0,dbiUpgradeMessage='';
 try{const saved=JSON.parse(localStorage.getItem(DBI_UPGRADE_SLOT_KEY)||'null');
  if(saved&&typeof saved.ref==='string'&&itemById(saved.ref))dbiUpgradeSelected=saved;
 }catch{}
-function dbiSaveUpgradeSlot(){
- try{if(dbiUpgradeSelected)localStorage.setItem(DBI_UPGRADE_SLOT_KEY,JSON.stringify(dbiUpgradeSelected));
- else localStorage.removeItem(DBI_UPGRADE_SLOT_KEY)}catch{}
-}
 function dbiUpgradeReturn(){
  if(!dbiUpgradeSelected)return;
  const {ref,position}=dbiUpgradeSelected;
- inventory.push(ref);inventoryPlacement.push(position||null);
+ if(!dbiSaveInventoryTransaction([...inventory,ref],[...inventoryPlacement,position||null],[[DBI_UPGRADE_SLOT_KEY,'null']])){
+  dbiUpgradeMessage='Nie udało się zwrócić przedmiotu. Spróbuj ponownie.';
+  renderUpgradePanel();return;
+ }
  dbiUpgradeSelected=null;
- dbiSaveUpgradeSlot();dbiSaveInventory();
  dbiUpgradeMessage='Przedmiot wrócił do inwentarza.';
  renderUpgradePanel();
 }
@@ -2661,10 +2659,15 @@ function dbiUpgradePick(index){
  // Wymiana przedmiotu zwraca poprzedni do tego samego inwentarza.
  const old=dbiUpgradeSelected;
  const position=inventoryPlacement[index]||null;
- inventory.splice(index,1);inventoryPlacement.splice(index,1);
- if(old){inventory.push(old.ref);inventoryPlacement.push(old.position||null)}
- dbiUpgradeSelected={ref,position};
- dbiSaveUpgradeSlot();dbiSaveInventory();
+ const items=inventory.slice(),positions=inventoryPlacement.slice();
+ items.splice(index,1);positions.splice(index,1);
+ if(old){items.push(old.ref);positions.push(old.position||null)}
+ const next={ref,position};
+ if(!dbiSaveInventoryTransaction(items,positions,[[DBI_UPGRADE_SLOT_KEY,JSON.stringify(next)]])){
+  dbiUpgradeMessage='Nie udało się przenieść przedmiotu. Spróbuj ponownie.';
+  renderUpgradePanel();return;
+ }
+ dbiUpgradeSelected=next;
  dbiUpgradeMessage='Przedmiot przeniesiono do okienka ulepszania.';
  renderUpgradePanel();
 }
