@@ -1,8 +1,17 @@
 const round=(n:number)=>Math.round(n*100000)/100000;
-export function regeneration(level:number,guildRegen:number,hpPct:number,kiPct:number){
+export const legacyRegenRules=Object.freeze({"regenBase":1,"regenLevelStep":100,"hpRegenFactor":1,"kiRegenFactor":0.5});
+export interface RegenRules {regenBase:number;regenLevelStep:number;hpRegenFactor:number;kiRegenFactor:number}
+export function validateRegenRules(input:unknown):RegenRules{
+ if(!input||typeof input!=='object'||Array.isArray(input))throw Error('invalid_content_definition');
+ const d=input as Record<string,unknown>,keys=Object.keys(legacyRegenRules);
+ if(Object.keys(d).length!==keys.length||!keys.every(k=>{const n=d[k];return typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=1000000&&(k!=='regenLevelStep'||Number.isInteger(n)&&n>=1);}))throw Error('invalid_content_definition');
+ return {...d} as unknown as RegenRules;
+}
+export function regeneration(level:number,guildRegen:number,hpPct:number,kiPct:number,rules:RegenRules=legacyRegenRules){
+ rules=validateRegenRules(rules);
  if(![level,guildRegen,hpPct,kiPct].every(Number.isFinite))throw Error('Invalid regeneration');
- const m=1+Math.floor(Math.max(1,level)/100);
- return {hp:(m+guildRegen)*(1+hpPct/100),ki:m*.5*(1+kiPct/100)};
+ const m=rules.regenBase+Math.floor(Math.max(1,level)/rules.regenLevelStep);
+ return {hp:(m*rules.hpRegenFactor+guildRegen)*(1+hpPct/100),ki:m*rules.kiRegenFactor*(1+kiPct/100)};
 }
 export interface Vitals {hp:number;ki:number;maxHp:number;maxKi:number}
 export function applyRegeneration(v:Vitals,amount:{hp:number;ki:number}){

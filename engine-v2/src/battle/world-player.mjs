@@ -2,7 +2,7 @@ import {resolveTechniqueBonuses} from './technique-bonuses.mjs';
 import {loadOwnedTechniques} from '../character/technique-catalog.mjs';
 import {loadPlayerSnapshot} from './player-snapshot.mjs';
 import {sumEquipment,characterBonus} from '../../dist/domain/equipment-bonuses.js';
-import {regeneration} from '../../dist/domain/world-effects.js';
+import {regeneration,legacyRegenRules,validateRegenRules} from '../../dist/domain/world-effects.js';
 // Apply authoritative character state without resetting damage, cooldowns or consumed KI.
 export async function refreshWorldPlayer(c,state,row){
  const p=await loadPlayerSnapshot(c,row.character_id,row.revision_id);
@@ -16,6 +16,8 @@ export async function refreshWorldPlayer(c,state,row){
   ...resolveTechniqueBonuses(p),
   stunPct:p.bonuses.stunChance,bleedPct:p.bonuses.bleedChance,bossDamagePct:gear('bossDamageBonusPct','bossDamagePct')});
  h.hp=Math.max(0,Math.min(h.hp,h.maxHp));h.ki=Math.max(0,Math.min(h.ki,h.maxKi));
- return {snapshot:p,regen:regeneration(p.character.level,p.guild.regen,gear('hpRegenPct'),gear('kiRegenPct')),
+ const {rows:[regenConfig]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id='world_regeneration'",[row.revision_id]);
+ const regenRules=validateRegenRules(regenConfig?.data??legacyRegenRules);
+ return {snapshot:p,regen:regeneration(p.character.level,p.guild.regen,gear('hpRegenPct'),gear('kiRegenPct'),regenRules),
   monsterReductionPct:gear('monsterDamageReductionPct'),bossReductionPct:gear('bossDamageReductionPct')};
 }
