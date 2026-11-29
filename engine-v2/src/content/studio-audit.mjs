@@ -3,12 +3,11 @@ import {validateCraftCatalog,craftReferenceIssues} from './craft-definition.mjs'
 import {validateStudioDefinition,editableStudioKinds} from './studio-validators.mjs';
 // Read-only preflight. Catalogs must come from the server, not the browser.
 export function auditStudioContent(definitions,maps){
- const issues=[],quests=new Map(),items=new Set(),enemies=new Set(),techniques=new Set(),mapIds=new Set(maps.map(m=>m.id));
+ const issues=[],quests=new Map(),items=new Set(),techniques=new Set(),mapIds=new Set(maps.map(m=>m.id));
  const add=(id,step,code,target)=>issues.push({id,step,code,target});
  for(const d of definitions){
   if(d.kind==='quest')quests.set(d.id,d.data);
   if(d.kind==='item')items.add(d.id);
-  if(d.kind==='enemy')enemies.add(d.id);
   if(d.kind==='technique'){techniques.add(d.id);if(d.data?.id!==d.id)add(d.id,null,'identity_mismatch',d.data?.id);}
   if(editableStudioKinds.includes(d.kind)&&(d.kind!=='combat_rules'||d.id==='boss_daily')&&(d.kind!=='recipe'||['smith-crafting','equipment-upgrades'].includes(d.id)))try{validateStudioDefinition(d.kind,d.data,d.id);}catch{add(d.id,null,'invalid_definition',d.kind);}
  }
@@ -71,7 +70,7 @@ export function auditStudioContent(definitions,maps){
    if(!mapIds.has(s.mapId))add(id,i,'missing_map',s.mapId);
    if(s.teleport&&!mapIds.has(s.teleport.mapId))add(id,i,'missing_teleport_map',s.teleport.mapId);
    if(['item','white-belt'].includes(s.requirement)&&!items.has(s.target)&&!isDeferredQuestItem(id,i,s.target))add(id,i,'missing_item',s.target);
-   if(s.requirement==='boss'&&!enemies.has(s.target))add(id,i,'missing_boss',s.target);
+   if(s.requirement==='boss'&&!definitions.some(d=>d.kind==='enemy'&&d.id===s.target&&d.data?.mode==='boss'&&d.data.mapId===s.mapId))add(id,i,'missing_boss',s.target);
    // Kill counters use the displayed enemy name and map, not the definition ID.
    if(s.requirement==='kill'&&!definitions.some(d=>d.kind==='enemy'&&d.data?.mode==='mob'&&d.data.name===s.target&&d.data.mapId===s.mapId))add(id,i,'missing_kill_enemy',s.target);
    if(s.requirement==='quest'||s.requirement==='quest-victory')dependency(s.requiredQuestId,i,s.requirement==='quest-victory'?s.requiredStepIndex:undefined);

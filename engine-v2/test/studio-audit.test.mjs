@@ -35,3 +35,12 @@ test('kill requirements resolve enemy names on the correct map rather than defin
  q.data.steps[0].target='Leśny wojownik';mob.data.mapId='other';
  assert.ok(issues().some(i=>i.code==='missing_kill_enemy'));
 });
+
+test('boss quest requires a boss definition on the same map',()=>{
+ const boss={kind:'enemy',id:'boss-1',data:{mode:'boss',name:'Boss',mapId:'laguna'}};
+ const q=quest('hunt',{requirement:'boss',target:'boss-1'});
+ const missing=()=>auditStudioContent([q,boss],maps).issues.some(i=>i.code==='missing_boss');
+ assert.equal(missing(),false);
+ boss.data.mode='mob';assert.equal(missing(),true);
+ boss.data.mode='boss';boss.data.mapId='other';assert.equal(missing(),true);
+});
