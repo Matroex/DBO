@@ -5,7 +5,7 @@ export const spiritDurations=Object.freeze([1,5,30,60,120]);
 // Caller must hold the character row lock and own the transaction.
 // All time and modifiers are supplied by trusted server code, never the client.
 export async function settleSpiritJob(c,characterId,{cancel=false,onlyExpired=false,modifiers,random=Math.random}={}){
- const {rows:[job]}=await c.query("SELECT id,parameters,LEAST(ends_at,clock_timestamp()) AS cutoff,starts_at,ends_at FROM training_jobs WHERE character_id=$1 AND kind='spirit' AND status='active' AND (NOT $2::boolean OR ends_at<=clock_timestamp()) FOR UPDATE",[characterId,onlyExpired]);
+ const {rows:[job]}=await c.query("SELECT id,revision_id,parameters,LEAST(ends_at,clock_timestamp()) AS cutoff,starts_at,ends_at FROM training_jobs WHERE character_id=$1 AND kind='spirit' AND status='active' AND (NOT $2::boolean OR ends_at<=clock_timestamp()) FOR UPDATE",[characterId,onlyExpired]);
  if(!job)return null;
  const processed=job.parameters.processed??0;
  const duration=(new Date(job.ends_at)-new Date(job.starts_at))/60000;
@@ -14,7 +14,7 @@ export async function settleSpiritJob(c,characterId,{cancel=false,onlyExpired=fa
  await c.query('INSERT INTO character_spirit_progress(character_id) VALUES($1) ON CONFLICT DO NOTHING',[characterId]);
  const {rows:[row]}=await c.query('SELECT level,points,bonuses FROM character_spirit_progress WHERE character_id=$1 FOR UPDATE',[characterId]);
  let state={level:row.level,points:Number(row.points),bonuses:spiritBonuses(row.bonuses)};
- if(elapsed>processed&&modifiers===undefined)modifiers=await loadSpiritModifiers(c,characterId);
+ if(elapsed>processed&&modifiers===undefined)modifiers=await loadSpiritModifiers(c,characterId,job.revision_id);
  const rules=validateSpiritRules(job.parameters.rules??legacySpiritRules);
  const advances=[];
  for(let i=processed;i<elapsed;i++){
