@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import pg from 'pg';
 import {AuthService} from '../src/auth/service.mjs';
 import {CharacterService} from '../src/character/service.mjs';
-import {sendGmMail} from '../src/character/gm-mail.mjs';
+import {sendGmMail,gmMailCatalog} from '../src/character/gm-mail.mjs';
 import {characterInbox,markMailRead,claimMailAttachment} from '../src/character/mail.mjs';
 import {mailHandler} from '../src/character/mail-http.mjs';
 test('GM mail authorization, private inbox and concurrent attachment claims',async()=>{
@@ -17,7 +17,13 @@ test('GM mail authorization, private inbox and concurrent attachment claims',asy
   const attachment={definitionId:def.definition_id,qualityId:def.data.qualityIds[0],quantity:3};
   const input={recipientId:hero.id,subject:'Nagroda testowa',body:'Wiadomość',attachment};
   await assert.rejects(sendGmMail(pool,player.id,input),/forbidden/);
+  await assert.rejects(gmMailCatalog(pool,player.id,{kind:'characters',query:'Mail hero'}),/forbidden/);
   await pool.query("INSERT INTO account_roles(account_id,role) VALUES($1,'gm')",[gm.id]);
+  const found=await gmMailCatalog(pool,gm.id,{kind:'characters',query:suffix});
+  assert.ok(found.results.some(x=>x.id===hero.id&&x.name===hero.name));
+  const catalog=await gmMailCatalog(pool,gm.id,{kind:'items',query:def.definition_id});
+  assert.ok(catalog.results.some(x=>x.id===def.definition_id&&x.qualities.includes(attachment.qualityId)));
+  await assert.rejects(gmMailCatalog(pool,gm.id,{kind:'characters',query:'a'}),/invalid_request/);
   await assert.rejects(sendGmMail(pool,gm.id,{...input,attachment:{...attachment,qualityId:'invalid'}}),/mail_invalid_attachment/);
   const {message}=await sendGmMail(pool,gm.id,input);
   await assert.rejects(characterInbox(pool,gm.id,hero.id),/not_found/);
@@ -41,5 +47,6 @@ test('GM mail authorization, private inbox and concurrent attachment claims',asy
   assert.equal((await handler({method:'POST',headers:{authorization:'Bearer '+'a'.repeat(43)}},'/api/v1/gm/mail')).status,403);
   await pool.query("DELETE FROM account_roles WHERE account_id=$1 AND role='gm'",[gm.id]);
   await assert.rejects(sendGmMail(pool,gm.id,input),/forbidden/);
+  await assert.rejects(gmMailCatalog(pool,gm.id,{kind:'items',query:'test'}),/forbidden/);
  }finally{await pool.end();}
 });
