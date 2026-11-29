@@ -84,3 +84,21 @@ test('training recovery retains valid finished sessions and rejects malformed se
  raw=JSON.stringify({body:{...valid,attribute:'KI'},soul:{...valid,attribute:'KI',endsAt:0}});
  assert.equal(vm.runInContext('JSON.stringify(dbiTrainingRead())',ctx),'{}');
 });
+
+test('experience grants restore previous progress when persistence fails',()=>{
+ const begin=source.indexOf('function dbiGainExp(');
+ const finish=source.indexOf('// v2.0',begin);
+ assert.ok(begin>=0&&finish>begin);
+ const ctx=vm.createContext({level:1,exp:900,DBI_MAX_LEVEL:500,dbiExpMultiplier:()=>1,dbiSkillBonuses:()=>({mobExp:0,doublePvmExp:0}),dbiMainBonus:()=>0,dbiAdvanceProgress:(l,e,a)=>({level:l+Math.floor((e+a)/1000),exp:(e+a)%1000,accepted:a}),dbiSaveProgress:()=>false,renderExp:()=>{throw Error('HUD updated before save')}});
+ vm.runInContext(source.slice(begin,finish),ctx);
+ assert.equal(vm.runInContext('dbiGainExp(200)',ctx),0);
+ assert.equal(vm.runInContext('dbiGrantMobKills(3,1)',ctx),0);
+ assert.equal(ctx.level,1);
+ assert.equal(ctx.exp,900);
+ assert.equal(vm.runInContext('dbiGrantMobKills(Infinity)',ctx),0);
+ ctx.dbiSaveProgress=()=>true;
+ ctx.renderExp=()=>{};
+ assert.equal(vm.runInContext('dbiGainExp(200)',ctx),200);
+ assert.equal(ctx.level,2);
+ assert.equal(ctx.exp,100);
+});
