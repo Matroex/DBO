@@ -218,7 +218,7 @@ $('mailRefresh').onclick=()=>void refreshMail(mailSelected);
 $('mailClaim').onclick=async()=>{if(busy||currentPage!=='mail'||!mailSelected||$('mailClaim').hidden)return;const character=id(),message=mailSelected;let saved=false;await run(async()=>{await api.claimMail(character,message);saved=true;await refresh();});if(saved&&id()===character&&currentPage==='mail')await refreshMail(message);};
 const mailButton=document.createElement('button');mailButton.type='button';mailButton.dataset.page='mail';mailButton.textContent='POCZTA';mailButton.onclick=()=>{showPage('mail','POCZTA');if(currentPage==='mail')void refreshMail();};$('nav').append(mailButton);
 let gmMailAllowed=false;
-const gmMailButton=document.createElement('button');gmMailButton.type='button';gmMailButton.dataset.page='gm-mail';gmMailButton.textContent='GM – POCZTA';gmMailButton.hidden=true;gmMailButton.onclick=()=>{if(gmMailAllowed&&api.authenticated())showPage('gm-mail','GM – POCZTA');};$('nav').append(gmMailButton);
+const gmMailButton=document.createElement('button');gmMailButton.type='button';gmMailButton.dataset.page='gm-mail';gmMailButton.textContent='GM';gmMailButton.hidden=true;gmMailButton.onclick=()=>{if(gmMailAllowed&&api.authenticated())showPage('gm-mail','GM');};$('nav').append(gmMailButton);
 let gmMailItems=[];
 function resetGmMailChoices(){
  gmMailItems=[];$('gmMailRecipient').replaceChildren(new Option('Wybierz postać',''));$('gmMailItem').replaceChildren(new Option('Bez załącznika',''));$('gmMailQuality').replaceChildren(new Option('Wybierz jakość',''));
@@ -247,6 +247,16 @@ $('gmGrantItem').onclick=async()=>{
  if(!window.confirm('Dodać '+quantity+' × '+item+' ('+qualityId+') do ekwipunku '+recipient+'?'))return;
  await run(async()=>{await api.grantGmItem({recipientId,definitionId,qualityId,quantity});$('gmMailStatus').textContent='Przedmioty dodane do ekwipunku.';if(recipientId===id())await refresh();});
 };
+async function submitGmStat(reset=false){
+ if(busy||!gmMailAllowed||!api.authenticated()||currentPage!=='gm-mail')return;
+ const characterId=$('gmMailRecipient').value,stat=$('gmStatKey').value,raw=$('gmStatValue').value;
+ const value=reset?null:Number(raw);
+ if(!characterId||(reset?!['gmMaxHp','gmMaxKi'].includes(stat):!raw||!Number.isSafeInteger(value)||value<0)){$('gmStatStatus').textContent='Wybierz postać i poprawną wartość statystyki.';return;}
+ if(!window.confirm('Zmienić '+$('gmStatKey').selectedOptions[0].textContent+' postaci '+$('gmMailRecipient').selectedOptions[0].textContent+' na '+(reset?'wartość wynikającą z zasad gry':value)+'?'))return;
+ await run(async()=>{await api.setGmStat({characterId,stat,value});$('gmStatStatus').textContent='Zapisano zmianę statystyki.';if(characterId===id())await refresh();});
+}
+$('gmStatForm').onsubmit=e=>{e.preventDefault();void submitGmStat();};
+$('gmStatReset').onclick=()=>void submitGmStat(true);
 $('gmMailForm').onsubmit=async e=>{
  e.preventDefault();if(busy||!gmMailAllowed||!api.authenticated()||currentPage!=='gm-mail')return;
  const recipientId=$('gmMailRecipient').value.trim(),subject=$('gmMailSubject').value.trim(),body=$('gmMailBody').value,definitionId=$('gmMailItem').value.trim(),qualityId=$('gmMailQuality').value.trim(),quantity=Number($('gmMailQuantity').value);
@@ -273,7 +283,7 @@ function renderHud(){
  showPage(currentPage,currentLabel);
 }
 function render(){
- if(!api.authenticated()){gmMailAllowed=false;gmMailButton.hidden=true;$('gmMailForm').reset();resetGmMailChoices();$('gmMailStatus').textContent='';}
+ if(!api.authenticated()){gmMailAllowed=false;gmMailButton.hidden=true;$('gmMailForm').reset();resetGmMailChoices();$('gmMailStatus').textContent='';$('gmStatForm').reset();$('gmStatStatus').textContent='';}
  $('auth').hidden=api.authenticated();$('roster').hidden=!api.authenticated()||!!id();$('game').hidden=!api.authenticated()||!id()||!view;
  for(const b of document.querySelectorAll('button'))b.disabled=busy||b.dataset.pending==='1';
  $('storyBattleClose').disabled=false;
