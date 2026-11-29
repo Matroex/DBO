@@ -49,6 +49,7 @@ export class CharacterService {
   if(!xpConfig)throw Error('missing_experience_rules');
   const progression=experienceProgress(validateExperienceRules(xpConfig.data),character.level,BigInt(character.experience));
   const {rows:wallets}=await this.pool.query('SELECT currency_id,balance FROM wallets WHERE character_id=$1 ORDER BY currency_id',[id]);
-  return {...character,stats,baseVitals:vitals,progression,wallets:Object.fromEntries(wallets.map(r=>[r.currency_id,r.balance]))};
+  const {rows:[battleStats]}=await this.pool.query("SELECT count(*) FILTER (WHERE mode='boss' AND outcome='win')::text AS boss_wins, count(*) FILTER (WHERE mode='pvp' AND outcome='win')::text AS pvp_wins, count(*) FILTER (WHERE mode='tournament' AND outcome='win')::text AS tournament_battle_wins FROM battle_records WHERE character_id=$1",[id]);
+  return {...character,stats,baseVitals:vitals,progression,wallets:Object.fromEntries(wallets.map(r=>[r.currency_id,r.balance])),battleStats:{bossWins:battleStats.boss_wins,pvpWins:battleStats.pvp_wins,tournamentBattleWins:battleStats.tournament_battle_wins}};
  }
 }
