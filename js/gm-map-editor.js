@@ -183,10 +183,10 @@
   if(!p||!Number.isFinite(x)||!Number.isFinite(y)||Math.hypot(p.x-x,p.y-y)>42||!pickupAvailable(p,id))return {ok:false,message:'Przedmiot nie jest już dostępny.'};
   const inv=window.DBIWorldInventory;
   if(String(inv?.character?.()?.id)!==String(id))return {ok:false,message:'Nieprawidłowa postać.'};
-  // Reserve first, release the reservation if the inventory write fails.
-  const key=pickupKey(id,p.id);try{localStorage.setItem(key,'1')}catch{return {ok:false,message:'Nie udało się zapisać podniesienia.'}}
-  let granted=0;try{granted=inv?.grant?.(Array(p.amount).fill(p.itemId))||0}catch{}
-  if(granted!==p.amount){try{localStorage.removeItem(key)}catch{}return {ok:false,message:'Nie udało się dodać przedmiotu do ekwipunku.'}}
+  // Persist the pickup marker and the inventory in the same transaction.
+  const key=pickupKey(id,p.id);
+  let granted=0;try{granted=inv?.grant?.(Array(p.amount).fill(p.itemId),[[key,'1']])||0}catch{}
+  if(granted!==p.amount)return {ok:false,message:'Nie udało się dodać przedmiotu do ekwipunku.'};
   return {ok:true,message:'Podniesiono: '+pickupName(p)+' ×'+p.amount};
  }
  function needsAcceptance(q,stage){return pickups().some(p=>p.when==='accepted'&&p.questId===q.id&&p.stage===stage)}
@@ -288,7 +288,7 @@
   if(needsAcceptance(quest,state.stage)&&state.accepted!==true){
    side.innerHTML='<div class="dbi-quest-panel"><header class="dbi-quest-title">'+esc(quest.name)+'</header><section class="dbi-quest-story">'+dialogMarkup(step.dialog,characterId)+'</section><div class="dbi-quest-buttons"><button type="button" class="world-action" data-gme-accept>Zaakceptuj zadanie</button><button type="button" class="world-action secondary" data-gme-close>Zamknij</button></div><p role="status" data-gme-error class="world-quest-error" hidden></p></div>';
    $(side,'[data-gme-close]').onclick=onClose;
-   $(side,'[data-gme-accept]').onclick=()=>{const latest=getQuestProgress(characterId,quest.id);if(latest.stage!==state.stage)return onChange();try{localStorage.setItem(questProgressKey(characterId,quest.id),JSON.stringify({...latest,accepted:true}));onChange()}catch{const node=$(side,'[data-gme-error]');if(node){node.hidden=false;node.textContent='Nie udało się zaakceptować zadania.'}}};return true;
+   $(side,'[data-gme-accept]').onclick=()=>{const latest=getQuestProgress(characterId,quest.id);if(latest.stage!==state.stage)return onChange();try{window.DBILocalPost.write([[questProgressKey(characterId,quest.id),{...latest,accepted:true}]]);onChange()}catch{const node=$(side,'[data-gme-error]');if(node){node.hidden=false;node.textContent='Nie udało się zaakceptować zadania.'}}};return true;
   }
   const inventory=window.DBIWorldInventory;
   const quantity=requirementProgress(step,state,characterId);
@@ -319,7 +319,7 @@
     if(!canFight()||window.DBIStoryCombat?.isRunning?.())return;
     window.DBIStoryCombat?.open({characterId,playerName:document.querySelector('#name')?.textContent||'Wojownik',opponentName:enemy.name,opponentStats:{...enemy,maxHp:enemy.hp,maxKi:enemy.maxKi},opponentArt:enemy.art,onFinish:result=>{
      const current=getQuestProgress(characterId,quest.id);
-     if(result==='win'&&current.stage===state.stage){try{localStorage.setItem(questProgressKey(characterId,quest.id),JSON.stringify({...current,won:true}))}catch{}}
+     if(result==='win'&&current.stage===state.stage){try{window.DBILocalPost.write([[questProgressKey(characterId,quest.id),{...current,won:true}]])}catch{}}
      onChange();
     }});return;
    }
@@ -356,7 +356,7 @@
    const state=getQuestProgress(charId,q.id),step=q.steps?.[state.stage];
    if(step?.requirement!=='kill'||stepMap(q,step)!==mapId||!selectedKillNames(q,step).includes(mobName))continue;
    state.kills=Math.min(requiredAmount(step),Math.max(0,Number(state.kills)||0)+1);
-   try{localStorage.setItem(questProgressKey(charId,q.id),JSON.stringify(state))}catch{}
+   try{window.DBILocalPost.write([[questProgressKey(charId,q.id),state]])}catch{}
   }
  }
  // Rejestr misji: korzysta z tych samych stanów co NPC.
@@ -411,7 +411,7 @@
  }
  function saveDraft(){
   if(!state)return false;
-  try{ensurePortalIds(state.pack);localStorage.setItem(DRAFT_KEY,JSON.stringify(state.pack));setStatus('Projekt zapisany lokalnie.');return true}
+  try{ensurePortalIds(state.pack);window.DBILocalPost.write([[DRAFT_KEY,state.pack]]);setStatus('Projekt zapisany lokalnie.');return true}
   catch(e){setStatus('Nie udało się zapisać. Sprawdź limit pamięci przeglądarki.');return false}
  }
  function setStatus(text){lastStatus=text;const node=state?.root?.querySelector('[data-gme-status]');if(node)node.textContent=text}
@@ -2829,7 +2829,7 @@
   // A native-only attachment needs an installed script; points are data-driven.
   if(Object.keys(state.pack.nativeEdits||{}).length&&!confirm('Włączyć questy i nowe mapy w bieżącej grze? Zmiany kodu starych map i questów wymagają osobnego ZIP. Punkty etapów działają niezależnie.'))return;
   if(!saveDraft())return;
-  try{const p=publicationData();p.baseRevision=window.DBIWorldProjectSignature(window.DBI_GM_WORLD_DATA);localStorage.setItem(PUBLISHED_KEY,JSON.stringify(p));runtimeQuests=undefined;runtimePickups=undefined;
+  try{const p=publicationData();p.baseRevision=window.DBIWorldProjectSignature(window.DBI_GM_WORLD_DATA);window.DBILocalPost.write([[PUBLISHED_KEY,p]]);runtimeQuests=undefined;runtimePickups=undefined;
    if(!confirm('Włączono lokalnie '+p.quests.length+' questów. Odświeżyć grę teraz?')){setStatus('Opublikowano lokalnie. Odśwież grę, aby wczytać także mapy.');return}
    location.reload();
   }catch(e){setStatus('Nie udało się opublikować: '+e.message)}
@@ -3469,7 +3469,7 @@
    if(!m?.spawn)return setStatus('Ta mapa nie ma startu. Testuj ją przez ustawiony portal lub quest.');
    if(Object.keys(state.pack.nativeEdits||{}).length)return publishOriginals(name);
    const errors=validate(state.pack);if(errors.length)return publicationError(errors);
-   try{const p=publicationData();p.baseRevision=window.DBIWorldProjectSignature(window.DBI_GM_WORLD_DATA);localStorage.setItem(PUBLISHED_KEY,JSON.stringify(p))}catch{return setStatus('Nie udało się zapisać publikacji lokalnej.')}
+   try{const p=publicationData();p.baseRevision=window.DBIWorldProjectSignature(window.DBI_GM_WORLD_DATA);window.DBILocalPost.write([[PUBLISHED_KEY,p]])}catch{return setStatus('Nie udało się zapisać publikacji lokalnej.')}
    {
     if(!m)return setStatus('Wybierz mapę do testowania.');
     let active=null;try{active=JSON.parse(sessionStorage.getItem(charKey)||'null')}catch{}
@@ -3477,7 +3477,7 @@
     try{
      const key='dboidle_battle_v1_'+active.id,battle=JSON.parse(localStorage.getItem(key)||'null');if(battle?.status==='running')return setStatus('Najpierw zakończ walkę.');
      const worldKey='dboidle_world_v1_'+active.id,world=JSON.parse(localStorage.getItem(worldKey)||'{}');
-     localStorage.setItem(worldKey,JSON.stringify({...world,location:m.id,x:m.spawn.x,y:m.spawn.y,dir:'down'}));
+     window.DBILocalPost.write([[worldKey,{...world,location:m.id,x:m.spawn.x,y:m.spawn.y,dir:'down'}]]);
      sessionStorage.setItem('dboidle_last_page_'+active.id,JSON.stringify({title:'Mapa świata',section:'ŚWIAT'}));
      location.reload();
     }catch{return setStatus('Nie udało się rozpocząć testu mapy.')}
@@ -3746,7 +3746,7 @@
     try{const data=JSON.parse(await file.text());if(data.version!==1||!Array.isArray(data.maps)||!Array.isArray(data.quests))throw Error('Nieprawidłowy format projektu.');
      if(data.maps.length>50||data.quests.length>200||file.size>8_000_000)throw Error('Zbyt duży projekt.');
      const errors=validate(data);if(errors.length)throw Error(errors[0]);
-     localStorage.setItem(DRAFT_KEY,JSON.stringify(data));
+     window.DBILocalPost.write([[DRAFT_KEY,data]]);
      state.pack=clone(data);state.mapId=state.pack.maps[0]?.id||legacyCatalog().maps[0]?.id||null;state.questId=state.pack.quests[0]?.id||null;state.selection=null;state.undo=[];state.redo=[];saveDraft();draw();setStatus('Zaimportowano projekt JSON.');
     }catch(error){setStatus('Błąd importu: '+error.message)}
    }
