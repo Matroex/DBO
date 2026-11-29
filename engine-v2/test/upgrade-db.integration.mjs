@@ -8,6 +8,7 @@ import {newSession} from '../src/auth/credentials.mjs';
 import {makeServer} from '../src/server.mjs';
 import {upgradeRulesV1 as rules} from '../dist/domain/upgrade-rules-v1.js';
 import {quoteUpgrade} from '../dist/domain/upgrade.js';
+import {qualityRecipeTier} from '../dist/domain/quality-upgrade.js';
 import {validateBonusMap} from '../dist/domain/equipment-bonuses.js';
 import {recordSmithExperience} from '../src/inventory/smith-experience.mjs';
 import {changeWallet} from '../src/economy/wallet.mjs';
@@ -20,7 +21,8 @@ test('published smith catalog covers both race trees and every default ingredien
   const catalog=new Map();
   for(const [id,data] of definitions){
    assert.ok(data.name,id);
-   const quality=data.qualityIds.indexOf(data.defaultQualityId);
+   assert.ok(data.qualityIds.includes(data.defaultQualityId),id);
+   const quality=qualityRecipeTier(data.defaultQualityId);
    assert.ok(quality>=0,id);
    catalog.set(id,{id,...data,quality,base:validateBonusMap(data.base)});
   }
@@ -237,6 +239,26 @@ test('upgrade charges once, rolls back incomplete payment and preserves a reforg
   const lost=await failQuality.json();
   assert.deepEqual([lost.success,lost.qualityId,lost.experienceGained,await balance()],[false,'uncommon',0,'0']);
   assert.equal((await pool.query('SELECT experience FROM character_smith_progress WHERE character_id=$1',[characterId])).rows[0].experience,1903);
+  // Restricted quality lists must preserve canonical tier in the paid operation.
+  await pool.query("UPDATE content_definitions SET data=jsonb_set(jsonb_set(data,'{qualityIds}','[\"rare\",\"epic\",\"legendary\"]'::jsonb),'{defaultQualityId}','\"rare\"'::jsonb) WHERE revision_id=$1 AND kind='item' AND definition_id='sayan-50-miecz'",[revisionId]);
+  await pool.query("UPDATE inventory_items SET quality_id='rare' WHERE id=$1",[itemId]);
+  await pool.query("UPDATE wallets SET balance=100000 WHERE character_id=$1 AND currency_id='gold'",[characterId]);
+  await pool.query("UPDATE character_stats SET value=100 WHERE character_id=$1 AND stat_id='qualityChancePct'",[characterId]);
+  await add('smith-upgrade-1',4,30);
+  await add('smith-upgrade-2',5,30);
+  await add('smith-quality-epic',6,2);
+  const rare=await getQuality();
+  assert.equal(rare.quote.gold,100000);
+  assert.equal(rare.quote.chance,100);
+  const epicResponse=await qualityPost({itemId,operationId:randomUUID(),expectedQuote:rare.quoteKey});
+  assert.equal(epicResponse.status,200);
+  const epic=await epicResponse.json();
+  assert.deepEqual([epic.success,epic.qualityId,epic.bagSlot,epic.experienceGained,await balance()],[true,'epic',0,7,'0']);
+  assert.equal((await pool.query('SELECT quality_id FROM inventory_items WHERE id=$1',[itemId])).rows[0].quality_id,'epic');
+  await pool.query("UPDATE content_definitions SET data=jsonb_set(jsonb_set(data,'{qualityIds}','[\"common\",\"uncommon\",\"rare\",\"epic\",\"legendary\"]'::jsonb),'{defaultQualityId}','\"common\"'::jsonb) WHERE revision_id=$1 AND kind='item' AND definition_id='sayan-50-miecz'",[revisionId]);
+  await pool.query("UPDATE inventory_items SET quality_id='uncommon' WHERE id=$1",[itemId]);
+  await pool.query("UPDATE character_stats SET value=-100 WHERE character_id=$1 AND stat_id='qualityChancePct'",[characterId]);
+  await pool.query('UPDATE character_smith_progress SET experience=1903 WHERE character_id=$1',[characterId]);
   const craftPath=base+'/api/v1/characters/'+characterId+'/crafting';
   const craftPost=data=>fetch(craftPath,{method:'POST',headers,body:JSON.stringify(data)});
   const craftView=async()=> (await fetch(craftPath,{headers})).json();
