@@ -29,6 +29,9 @@ export function auditStudioContent(definitions,maps){
  for(const d of definitions.filter(d=>d.kind==='combat_rules'&&d.id==='sign_bonuses'))for(const key of Object.keys(d.data??{}))if(!items.has(key))add(d.id,null,'missing_sign_item',key);
  const itemCatalog=new Map(definitions.filter(d=>d.kind==='item').map(d=>[d.id,d.data]));
  const races=new Set(definitions.filter(d=>d.kind==='race').map(d=>d.id));
+ const raceDefinitions=definitions.filter(d=>d.kind==='race');
+ if(raceDefinitions.length&&!raceDefinitions.some(d=>d.data?.creationEnabled===true))add('race',null,'no_enabled_creation_race',null);
+ for(const d of definitions.filter(d=>d.kind==='item'))if(d.data?.requiredRace&&!races.has(d.data.requiredRace))add(d.id,null,'missing_item_race',d.data.requiredRace);
  for(const d of definitions.filter(d=>d.kind==='recipe'&&d.id==='smith-crafting')){
   let catalog;try{catalog=validateCraftCatalog(d.data);}catch{continue;}
   for(const [id,recipe] of Object.entries(catalog))for(const issue of craftReferenceIssues(recipe,itemCatalog,races))add(id,null,issue.code,issue.target);
