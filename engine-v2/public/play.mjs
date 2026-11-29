@@ -221,7 +221,7 @@ let gmMailAllowed=false;
 const gmMailButton=document.createElement('button');gmMailButton.type='button';gmMailButton.dataset.page='gm-mail';gmMailButton.textContent='GM';gmMailButton.hidden=true;gmMailButton.onclick=()=>{if(gmMailAllowed&&api.authenticated())showPage('gm-mail','GM');};$('nav').append(gmMailButton);
 let gmMailItems=[];
 function resetGmMailChoices(){
- gmMailItems=[];$('gmMailRecipient').replaceChildren(new Option('Wybierz postać',''));$('gmMailItem').replaceChildren(new Option('Bez załącznika',''));$('gmMailQuality').replaceChildren(new Option('Wybierz jakość',''));
+ clearGmStats();gmMailItems=[];$('gmMailRecipient').replaceChildren(new Option('Wybierz postać',''));$('gmMailItem').replaceChildren(new Option('Bez załącznika',''));$('gmMailQuality').replaceChildren(new Option('Wybierz jakość',''));
 }
 $('gmMailItem').onchange=()=>{
  const item=gmMailItems.find(x=>x.id===$('gmMailItem').value);
@@ -233,7 +233,7 @@ for(const [kind,queryId,buttonId] of [['characters','gmMailCharacterQuery','gmMa
   if(busy||!gmMailAllowed||currentPage!=='gm-mail')return;
   const query=$(queryId).value.trim();if(query.length<2){$('gmMailStatus').textContent='Wpisz przynajmniej 2 znaki.';return;}
   await run(async()=>{const {results}=await api.searchGmMail(kind,query);
-   if(kind==='characters')$('gmMailRecipient').replaceChildren(new Option('Wybierz postać',''),...results.map(x=>new Option(x.name+' · LV '+x.level,x.id)));
+   if(kind==='characters'){clearGmStats();$('gmMailRecipient').replaceChildren(new Option('Wybierz postać',''),...results.map(x=>new Option(x.name+' · LV '+x.level,x.id)));}
    else{gmMailItems=results;$('gmMailItem').replaceChildren(new Option('Bez załącznika',''),...results.map(x=>new Option(x.name+' ('+x.id+')',x.id)));$('gmMailItem').onchange();}
    $('gmMailStatus').textContent='Wyniki: '+results.length;
   });
@@ -247,13 +247,29 @@ $('gmGrantItem').onclick=async()=>{
  if(!window.confirm('Dodać '+quantity+' × '+item+' ('+qualityId+') do ekwipunku '+recipient+'?'))return;
  await run(async()=>{await api.grantGmItem({recipientId,definitionId,qualityId,quantity});$('gmMailStatus').textContent='Przedmioty dodane do ekwipunku.';if(recipientId===id())await refresh();});
 };
+let gmStatsSnapshot=null;
+function clearGmStats(){
+ gmStatsSnapshot=null;$('gmStatCurrent').replaceChildren();$('gmStatValue').value='';
+}
+$('gmMailRecipient').addEventListener('change',clearGmStats);
+$('gmStatKey').onchange=()=>{$('gmStatValue').value=gmStatsSnapshot?.stats?.[$('gmStatKey').value]??'';};
+async function loadGmStats(){
+ const characterId=$('gmMailRecipient').value;
+ if(!characterId){clearGmStats();$('gmStatStatus').textContent='Wybierz postać.';return;}
+ const data=await api.getGmStats(characterId);
+ if(!api.authenticated()||characterId!==$('gmMailRecipient').value)return;
+ gmStatsSnapshot=data;
+ $('gmStatCurrent').replaceChildren(...Array.from($('gmStatKey').options,o=>{const p=document.createElement('p');p.textContent=o.textContent+': '+(data.stats[o.value]??'—');return p;}));
+ $('gmStatKey').onchange();
+}
+$('gmStatLoad').onclick=()=>{if(!busy&&gmMailAllowed&&currentPage==='gm-mail')void run(loadGmStats);};
 async function submitGmStat(reset=false){
  if(busy||!gmMailAllowed||!api.authenticated()||currentPage!=='gm-mail')return;
  const characterId=$('gmMailRecipient').value,stat=$('gmStatKey').value,raw=$('gmStatValue').value;
  const value=reset?null:Number(raw);
  if(!characterId||(reset?!['gmMaxHp','gmMaxKi'].includes(stat):!raw||!Number.isSafeInteger(value)||value<0)){$('gmStatStatus').textContent='Wybierz postać i poprawną wartość statystyki.';return;}
  if(!window.confirm('Zmienić '+$('gmStatKey').selectedOptions[0].textContent+' postaci '+$('gmMailRecipient').selectedOptions[0].textContent+' na '+(reset?'wartość wynikającą z zasad gry':value)+'?'))return;
- await run(async()=>{await api.setGmStat({characterId,stat,value});$('gmStatStatus').textContent='Zapisano zmianę statystyki.';if(characterId===id())await refresh();});
+ await run(async()=>{await api.setGmStat({characterId,stat,value});$('gmStatStatus').textContent='Zapisano zmianę statystyki.';if(characterId===id())await refresh();await loadGmStats();});
 }
 $('gmStatForm').onsubmit=e=>{e.preventDefault();void submitGmStat();};
 $('gmStatReset').onclick=()=>void submitGmStat(true);
