@@ -4539,24 +4539,7 @@ function dbiGrantMasterStats(rewardId){
 
 // Jednorazowa nagroda Wędrowca: +50 do pięciu statystyk.
 function dbiGrantWandererStats(){
- if(!dbiActive?.id||dbiCharacterIndex<0)return false;
- const key='dboidle_characters_v1_'+dbiSession.name.toLowerCase();
- try{
-  const list=JSON.parse(localStorage.getItem(key)||'[]');
-  const index=Array.isArray(list)?list.findIndex(c=>c.id===dbiActive.id):-1;
-  if(index<0)return false;
-  const c=list[index],flags={...(c.questRewards||{})};
-  if(flags['mountain-wanderer-stats-v1'])return true;
-  c.stats={...(c.stats||{})};
-  for(const stat of ['strength','speed','endurance','intelligence','ki']){
-   const current=dbiStatNumber(c.stats,[stat]);
-   const fallback=dbiStatNumber(c,[stat]);
-   c.stats[stat]=(current??fallback??0)+50;
-  }
-  flags['mountain-wanderer-stats-v1']=true;c.questRewards=flags;
-  localStorage.setItem(key,JSON.stringify(list));dbiCharacters[index]=c;
-  return true;
- }catch{return false}
+ return dbiGrantStatReward('mountain-wanderer-stats-v1',['strength','speed','endurance','intelligence','ki'],50);
 }
 const DBI_NORTH_QUEST_REWARDS={
  'north-pickup-ball':{give:['quest-three-star-ball']},
