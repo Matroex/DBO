@@ -50,7 +50,8 @@ export class SpiritService{
    const state={level:row?.level??1,points:Number(row?.points??0),bonuses:spiritBonuses(row?.bonuses)};
    const {rows:[config]}=await c.query("SELECT d.data FROM content_revisions r LEFT JOIN content_definitions d ON d.revision_id=r.id AND d.kind='combat_rules' AND d.definition_id='spirit' WHERE r.status='published'");
    const progress=session?.status==='active'?session.progress:spiritProgressView(state,config?.data??legacySpiritRules);
-   return {unlocked:(gate?.step_index??0)>=1,state,session,progress};
+   const {rows:[archive]}=await c.query('SELECT entries FROM legacy_test_spirit_history WHERE character_id=$1',[characterId]);
+   return {unlocked:(gate?.step_index??0)>=1,state,session,progress,legacyHistory:archive?.entries??[]};
   });
  }
  async start(accountId,characterId,minutes){
