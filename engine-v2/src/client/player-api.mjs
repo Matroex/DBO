@@ -1,5 +1,6 @@
 // Server-authoritative player transport. Never stores credentials or progression in browser storage.
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const combatMode=mode=>{if(!['story','pvp'].includes(mode))throw Error('invalid_combat_mode');return mode;};
 export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch}={}){
  let token=null;
  async function request(path,{method='GET',body,authenticated=true}={}){
@@ -32,6 +33,8 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch}={}){
   spirit:id=>request(character(id,'/spirit')),
   startSpirit:(id,minutes)=>post(character(id,'/spirit/start'),{minutes}),
   cancelSpirit:id=>post(character(id,'/spirit/cancel'),{}),
+  combatLayout:(id,mode)=>request(character(id,'/combat-layout/'+combatMode(mode))),
+  saveCombatLayout:(id,mode,moves)=>post(character(id,'/combat-layout/'+combatMode(mode)),{moves}),
   battle:id=>request(character(id,'/world-battle')),
   startBattle:(id,encounterId)=>post(character(id,'/world-battle/start'),{encounterId}),
   settleBattle:(id,battleId)=>post(character(id,'/world-battle/settle'),{battleId}),

@@ -7,7 +7,7 @@ const slots=['bron','opaska','kolczyki','naszyjnik','zbroja','rekawice','pas','p
 const options=(id,values)=>$(id).replaceChildren(...values.map(([value,label])=>new Option(label,value)));
 function preserveOptions(id,values){const previous=$(id).value;options(id,values);if(values.some(([value])=>value===previous))$(id).value=previous;}
 options('attribute',Object.entries(labels).slice(0,5));options('hours',[1,2,3,4,5,6].map(n=>[n,n]));options('minutes',[1,5,30,60,120].map(n=>[n,n]));options('slot',slots.map(s=>[s,s]));
-let busy=false,view=null,world=null,upgradeSelection=null;
+let busy=false,view=null,world=null,upgradeSelection=null,layout=null;
 const selectedQuest=()=>world?.catalog?.find(q=>q.id===$('questId').value);
 const id=()=>$('character').value;
 function lines(target,values){$(target).replaceChildren(...values.map(value=>{const p=document.createElement('p');p.textContent=value;return p;}));}
@@ -17,6 +17,7 @@ function render(){
  $('character').disabled=busy;
  if(!view)return;
  renderWorld();
+ renderLayout();
  const {profile:p,inventory,training:t,spirit:s}=view;
  lines('profile',[p.name+' · poziom '+p.level,'EXP: '+p.experience,...Object.entries(p.stats).map(([k,v])=>(labels[k]??k)+': '+v),...Object.entries(p.baseVitals??{}).map(([k,v])=>k+': '+v),...Object.entries(p.wallets).map(([k,v])=>(labels[k]??k)+': '+v)]);
  const items=inventory.items??[],previous=$('item').value;
@@ -27,6 +28,31 @@ function render(){
  $('train').disabled=busy||!!t||s.session?.status==='active'||world?.battle?.status==='running';$('claim').disabled=busy||!t?.ready;$('cancelTraining').disabled=busy||!t||t.ready;
  lines('spirit',['Poziom '+s.state.level+' · punkty: '+s.state.points,s.unlocked?'Odblokowany':'Wymagane zadanie Genialnego Żółwia',...Object.entries(s.state.bonuses).map(([k,v])=>k+': '+v+'/5'),...(s.session?.status==='active'?['Koniec: '+new Date(s.session.ends_at).toLocaleString('pl-PL')]:[])]);
  $('learn').disabled=busy||!s.unlocked||s.state.level>=36||s.session?.status==='active'||!!t||world?.battle?.status==='running';$('cancelSpirit').disabled=busy||s.session?.status!=='active';
+}
+function renderLayout(){
+ const loaded=layout?.character===id()&&layout.mode===$('layoutMode').value;
+ $('layoutMode').disabled=busy;
+ $('layoutLoad').disabled=busy||!id();
+ $('layoutSave').disabled=busy||!loaded||!layout.dirty;
+ $('layoutReset').disabled=busy||!loaded;
+ if(!loaded){$('layoutRounds').replaceChildren();$('layoutTechniques').replaceChildren();return;}
+ const {techniques,skills,moves}=layout;
+ lines('layoutTechniques',techniques.map(t=>t.name+' · KI: '+t.cost+' · obrażenia: '+t.baseDamage+' · odnowienie: '+t.cooldownMs/1000+' s'));
+ const names={ogluszenie:'Ogłuszenie',bron:'Broń się',uderzenie:'Uderzenie KI',krwawe:'Krwawe uderzenie'};
+ const choices=[['','Atak zwykły'],...techniques.map(t=>['tech:'+t.id,t.name]),...skills.map(s=>['skill:'+s.id,(names[s.id]??s.id)+' (poz. '+s.rank+')'])];
+ $('layoutRounds').replaceChildren(...moves.map((move,i)=>{
+  const label=document.createElement('label'),select=document.createElement('select');
+  label.textContent='Runda '+(i+1);
+  select.replaceChildren(...choices.map(([v,n])=>new Option(n,v)));
+  if(move&&!choices.some(([v])=>v===move))select.add(new Option('Niedostępna akcja: '+move,move));
+  select.value=move??'';select.disabled=busy;
+  select.onchange=()=>{layout.moves[i]=select.value||null;layout.dirty=true;$('layoutSave').disabled=false;};
+  label.append(select);return label;
+ }));
+}
+function acceptLayout(data,character,mode){
+ if(!Array.isArray(data.moves)||data.moves.length!==21||!Array.isArray(data.techniques)||!Array.isArray(data.skills))throw Error('invalid_combat_layout');
+ layout={...data,character,mode,dirty:false};
 }
 function renderWorld(){
  const w=world,b=w?.battle,p=w?.position;
@@ -79,8 +105,8 @@ async function roster(){const previous=id(),characters=await api.characters();op
 async function run(fn){if(busy)return;busy=true;render();$('status').textContent='';try{await fn();}catch(e){$('status').textContent='Błąd: '+e.message;if(!api.authenticated()){view=world=null;options('character',[]);}}finally{busy=false;render();}}
 $('login').onsubmit=e=>{e.preventDefault();const {login,password}=Object.fromEntries(new FormData(e.currentTarget)),register=e.submitter?.value==='register';e.currentTarget.reset();run(async()=>{if(register)await api.register(login,password);await api.login(login,password);await roster();});};
 $('create').onsubmit=e=>{e.preventDefault();const {name,raceId}=Object.fromEntries(new FormData(e.currentTarget));run(async()=>{await api.create(name,raceId);await roster();});};
-$('logout').onclick=()=>run(async()=>{try{await api.logout();}finally{view=null;options('character',[]);}});
-$('character').onchange=()=>{view=world=null;run(refresh);};$('refresh').onclick=()=>run(refresh);
+$('logout').onclick=()=>run(async()=>{try{await api.logout();}finally{layout=null;view=world=null;options('character',[]);}});
+$('character').onchange=()=>{layout=null;view=world=null;run(refresh);};$('refresh').onclick=()=>run(refresh);
 const command=fn=>()=>run(async()=>{await fn();await refresh();});
 $('move').onclick=command(()=>api.move(id(),$('item').value,Number($('bagSlot').value)-1));
 $('equip').onclick=command(()=>api.equip(id(),$('item').value,$('set').value,$('slot').value));
@@ -92,6 +118,10 @@ $('learn').onclick=command(()=>api.startSpirit(id(),Number($('minutes').value)))
 $('cancelSpirit').onclick=command(()=>api.cancelSpirit(id()));
 render();
 
+$('layoutMode').onchange=()=>{layout=null;renderLayout();};
+$('layoutLoad').onclick=()=>run(async()=>{const character=id(),mode=$('layoutMode').value;acceptLayout(await api.combatLayout(character,mode),character,mode);});
+$('layoutReset').onclick=()=>{if(busy||!layout)return;layout.moves=Array(21).fill(null);layout.dirty=true;renderLayout();};
+$('layoutSave').onclick=()=>run(async()=>{if(!layout?.dirty||layout.character!==id()||layout.mode!==$('layoutMode').value)return;const {character,mode,moves}=layout;acceptLayout(await api.saveCombatLayout(character,mode,moves),character,mode);});
 $('worldMove').onclick=command(()=>api.moveWorld(id(),Number($('worldX').value),Number($('worldY').value)));
 $('portal').onclick=command(()=>api.portal(id(),$('portalId').value));
 $('battleStart').onclick=command(()=>api.startBattle(id(),$('encounter').value));

@@ -63,3 +63,9 @@ test('tower transport sends only quest identity and input ticks',async()=>{
  assert.ok(calls[1][0].endsWith('/quests/climb-start'));assert.deepEqual(JSON.parse(calls[1][1].body),{questId:'tower',expectedStep:2});
  assert.ok(calls[2][0].endsWith('/quests/climb-tick'));assert.deepEqual(JSON.parse(calls[2][1].body),{questId:'tower',expectedStep:2,sessionId:id,expectedTick:0,inputs:[1,3]});
 });
+
+test('combat layout transport validates mode and sends only the 21 selected moves',async()=>{
+ const calls=[],api=createPlayerApi({fetchImpl:async(url,opts)=>{calls.push([url,opts]);return {ok:true,json:async()=>url.endsWith('/login')?{token}:{moves:Array(21).fill(null),techniques:[],skills:[]}};}});
+ await api.login('test','password');await api.combatLayout(id,'story');const moves=Array(21).fill(null);moves[0]='skill:bron';await api.saveCombatLayout(id,'pvp',moves);
+ assert.ok(calls[1][0].endsWith('/combat-layout/story'));assert.equal(calls[1][1].method,'GET');assert.ok(calls[2][0].endsWith('/combat-layout/pvp'));assert.deepEqual(JSON.parse(calls[2][1].body),{moves});assert.throws(()=>api.combatLayout(id,'invalid'),/invalid_combat_mode/);
+});
