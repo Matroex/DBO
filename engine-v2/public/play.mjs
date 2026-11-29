@@ -18,7 +18,7 @@ const selectedQuest=()=>world?.catalog?.find(q=>q.id===$('questId').value);
 const id=()=>$('character').value;
 function lines(target,values){$(target).replaceChildren(...values.map(value=>{const p=document.createElement('p');p.textContent=value;return p;}));}
 function render(){
- $('auth').hidden=api.authenticated();$('roster').hidden=!api.authenticated();$('game').hidden=!api.authenticated()||!view;
+ $('auth').hidden=api.authenticated();$('roster').hidden=!api.authenticated()||!!id();$('game').hidden=!api.authenticated()||!id()||!view;
  for(const b of document.querySelectorAll('button'))b.disabled=busy;
  $('storyBattleClose').disabled=false;
  $('character').disabled=busy;
@@ -168,8 +168,27 @@ function renderQuest(){
  if(q?.started&&q.requirementReady===false)$('questDialog').textContent+='\n\nWymagania etapu nie zostały jeszcze spełnione.';
 }
 async function refresh(){upgradeSelection=null;if(!id()){view=world=null;return;}const next=await api.snapshot(id());const nextWorld=await api.worldSnapshot(id());view=next;world=nextWorld;lastActivityRefresh=Date.now();lastBattleAttempt=Date.now();battlePollPaused=false;}
-async function roster(){const previous=id(),[characters,raceCatalog]=await Promise.all([api.characters(),api.races()]);const raceSelect=$('create').elements.raceId,previousRace=raceSelect.value;raceSelect.replaceChildren(...raceCatalog.races.map(r=>{const option=new Option(r.name+(r.creationEnabled?'':' — wkrótce'),r.id);option.disabled=!r.creationEnabled;return option;}));const enabled=raceCatalog.races.filter(r=>r.creationEnabled);raceSelect.value=enabled.some(r=>r.id===previousRace)?previousRace:enabled[0]?.id??'';raceSelect.disabled=!enabled.length;options('character',characters.map(c=>[c.id,c.name+' · '+c.level]));if(characters.some(c=>c.id===previous))$('character').value=previous;await refresh();void showTrainingPreview();}
-async function run(fn){if(busy)return;busy=true;render();$('status').textContent='';try{await fn();}catch(e){$('status').textContent='Błąd: '+e.message;if(!api.authenticated()){view=world=null;options('character',[]);}}finally{busy=false;render();}}
+async function roster(){
+ const previous=id(),[characters,raceCatalog]=await Promise.all([api.characters(),api.races()]);
+ const raceSelect=$('create').elements.raceId,previousRace=raceSelect.value;
+ raceSelect.replaceChildren(...raceCatalog.races.map(r=>{const option=new Option(r.name+(r.creationEnabled?'':' — wkrótce'),r.id);option.disabled=!r.creationEnabled;return option;}));
+ const enabled=raceCatalog.races.filter(r=>r.creationEnabled);
+ raceSelect.value=enabled.some(r=>r.id===previousRace)?previousRace:enabled[0]?.id??'';raceSelect.disabled=!enabled.length;
+ options('character',[['',''],...characters.map(c=>[c.id,c.name])]);
+ $('character').value=characters.some(c=>c.id===previous)?previous:'';
+ $('counter').textContent='Liczba aktywnych postaci: '+characters.length;
+ const el=(tag,cls,txt)=>{const n=document.createElement(tag);n.className=cls;if(txt!==undefined)n.textContent=txt;return n;};
+ const cards=$('cards');cards.replaceChildren();
+ for(const character of characters){
+  const card=el('article','character-card'),avatar=el('div','portrait','✦');
+  const enter=el('button','enter','Wejdź do gry');enter.type='button';
+  enter.onclick=()=>run(async()=>{$('character').value=character.id;inventoryPage=1;layout=null;view=world=null;try{await refresh();}catch(error){$('character').value='';throw error;}void showTrainingPreview();});
+  card.append(avatar,el('strong','',character.name),el('span','meta',raceCatalog.races.find(r=>r.id===character.race_id)?.name??character.race_id),el('span','meta','Poziom '+character.level),enter);cards.append(card);
+ }
+ const add=el('button','add-card');add.type='button';add.append(el('span','plus','+'),el('strong','','Nowa postać'));add.onclick=()=>{$('createError').textContent='';$('createDialog').showModal();};cards.append(add);
+ await refresh();if(id())void showTrainingPreview();
+}
+async function run(fn){if(busy)return;busy=true;render();$('status').textContent='';try{await fn();}catch(e){$('status').textContent='Błąd: '+e.message;$('rosterStatus').textContent='Błąd: '+e.message;if(!api.authenticated()){view=world=null;options('character',[]);}}finally{busy=false;render();}}
 let registering=false;
 function authMode(value){
  registering=value;
@@ -189,9 +208,11 @@ $('login').onsubmit=e=>{
  run(async()=>{try{if(register)await api.register(login,password);await api.login(login,password);await roster();}
  catch(error){$('message').textContent=({invalid_credentials:'Nieprawidłowy login lub hasło.',registration_unavailable:'Login jest niedostępny.',rate_limited:'Zbyt wiele prób. Spróbuj później.'})[error.message]??'Błąd: '+error.message;throw error;}});
 };
-$('create').onsubmit=e=>{e.preventDefault();const {name,raceId}=Object.fromEntries(new FormData(e.currentTarget));run(async()=>{if(!raceId||e.currentTarget?.elements?.raceId?.selectedOptions?.[0]?.disabled)throw Error('Wybierz dostępną rasę.');await api.create(name,raceId);await roster();});};
+$('createCancel').onclick=()=>$('createDialog').close();
+$('create').onsubmit=e=>{e.preventDefault();const {name,raceId}=Object.fromEntries(new FormData(e.currentTarget));run(async()=>{try{if(!raceId)throw Error('Wybierz dostępną rasę.');await api.create(name,raceId);$('createDialog').close();$('create').reset();await roster();}catch(error){$('createError').textContent=error.message==='character_unavailable'?'Nazwa zajęta lub osiągnięto limit postaci.':'Błąd: '+error.message;throw error;}});};
+$('switchCharacter').onclick=()=>run(async()=>{$('character').value='';view=world=null;layout=null;lootRecovery=lootReceipt=null;await roster();});
 $('logout').onclick=()=>run(async()=>{try{await api.logout();}finally{layout=null;lootRecovery=lootReceipt=null;view=world=null;options('character',[]);}});
-$('character').onchange=()=>{inventoryPage=1;layout=null;lootRecovery=lootReceipt=null;view=world=null;run(refresh);};$('refresh').onclick=()=>run(refresh);
+$('character').onchange=()=>{inventoryPage=1;layout=null;lootRecovery=lootReceipt=null;view=world=null;run(refresh);};$('refresh').onclick=()=>run(roster);
 const command=fn=>()=>run(async()=>{await fn();await refresh();});
 $('bagPrev').onclick=()=>{if(!busy&&view){inventoryPage--;renderInventory();}};
 $('bagNext').onclick=()=>{if(!busy&&view){inventoryPage++;renderInventory();}};
