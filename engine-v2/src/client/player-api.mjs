@@ -32,6 +32,8 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch}={}){
   changeGuildInvite:(id,action,targetId)=>post(character(id,'/guild/invites'),{action,targetId}),
   guildMembers:id=>request(character(id,'/guild/members')),
   changeGuildMember:(id,action,targetId,permissions)=>post(character(id,'/guild/members'),{action,...(targetId?{targetId}:{}),...(permissions?{permissions}:{})}),
+  guildEconomy:id=>request(character(id,'/guild/economy')),
+  changeGuildEconomy:(id,input)=>post(character(id,'/guild/economy'),input),
   guildPlanet:id=>request(character(id,'/guild/planet')),
   guildNotes:id=>request(character(id,'/guild/notes')),
   saveGuildText:(id,field,text)=>post(character(id,'/guild/notes'),{field,text}),
