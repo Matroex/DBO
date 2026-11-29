@@ -4664,10 +4664,10 @@ function dbiGrantWandererDefense(){
   if(beanIndex<0)return false;
   const updated={...c,stats:{...(c.stats||{}),questDefenseBonus:(Number(c.stats?.questDefenseBonus)||0)+50},questRewards:{...(c.questRewards||{}),[flag]:true}};
   list[index]=updated;
-  localStorage.setItem(key,JSON.stringify(list));
+  const items=inventory.slice(),positions=inventoryPlacement.slice();
+  items.splice(beanIndex,1);positions.splice(beanIndex,1);
+  if(!dbiSaveInventoryTransaction(items,positions,[[key,JSON.stringify(list)]]))return false;
   dbiCharacters[index]=updated;
-  inventory.splice(beanIndex,1);inventoryPlacement.splice(beanIndex,1);
-  dbiSaveInventory();
   return true;
  }catch{return false}
 }
