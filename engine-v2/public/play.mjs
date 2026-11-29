@@ -21,7 +21,7 @@ const menuGroups=[['ŚWIAT',[['Mapa świata','world'],['Przedmioty na mapie','pi
 let currentPage='dashboard',currentLabel='Pulpit',guildRequest=0;
 function showPage(page,label){
  if(currentPage==='smith'&&smithLocked()&&(page!==currentPage||label!==currentLabel)){ $('gameStatus').textContent='Najpierw zakończ lub odzyskaj wynik operacji kowalskiej.';return; }
- if(currentPage!==page)clearMovement();
+ if(currentPage!==page){clearMovement();if(currentPage==='ranking')rankingRequest++;}
  currentPage=page;currentLabel=label;
  if(page!=='mail')clearMailView();
  if(page!=='guild'){guildRequest++;clearGuildText();$('guildCreate').hidden=true;$('guildRows').replaceChildren();$('guildMembers').replaceChildren();$('guildBuildings').replaceChildren();$('guildPlanetStatus').textContent='';$('guildMemberStatus').textContent='';$('guildStatus').textContent='Odśwież dane gildii.';}
@@ -346,7 +346,37 @@ $('gmMailForm').onsubmit=async e=>{
  if(!window.confirm('Wysłać wiadomość GM do postaci '+recipientId+'?'))return;
  await run(async()=>{const op=gmOperation('mail',{recipientId,subject,body,...(definitionId?{attachment:{definitionId,qualityId,quantity}}:{})});const result=await api.sendGmMail(op.input);pendingGmOperations.delete(op.key);$('gmMailStatus').textContent='Wysłano wiadomość: '+result.message.id;$('gmMailForm').reset();resetGmMailChoices();});
 };
-for(const name of ['SPOŁECZNOŚĆ','BAZA WIEDZY']){
+let rankingRequest=0,rankingPage=1,rankingFilter={category:'exp',query:''};
+async function refreshRanking(page=1){
+ if(currentPage!=='ranking'||!api.authenticated()||!id())return;
+ const request=++rankingRequest,character=id(),filter={...rankingFilter};
+ $('rankingStatus').textContent='Pobieranie rankingu…';$('rankingPrev').hidden=true;$('rankingNext').hidden=true;
+ const current=()=>request===rankingRequest&&currentPage==='ranking'&&character===id()&&api.authenticated();
+ try{
+  const data=await api.ranking(filter.category,filter.query,page);if(!current())return;
+  const pages=Math.max(1,Math.ceil(Number(data.filtered)/data.pageSize));
+  if(page>pages){await refreshRanking(pages);return;}
+  rankingPage=page;
+  $('rankingRows').replaceChildren(...data.rows.map(entry=>{
+   const tr=document.createElement('tr');
+   for(const value of [entry.rank,entry.name,entry.guild_name?entry.guild_name+(entry.guild_tag?' ['+entry.guild_tag+']':''):'—',entry.level,entry.value]){
+    const td=document.createElement('td');td.textContent=String(value);tr.append(td);
+   }
+   return tr;
+  }));
+  $('rankingStatus').textContent='Znaleziono: '+data.filtered+' · Wszystkie postacie: '+data.total;
+  $('rankingPage').textContent='Strona '+page+' / '+pages;$('rankingPrev').hidden=page<=1;$('rankingNext').hidden=page>=pages;
+ }catch(e){if(current()){$('rankingRows').replaceChildren();$('rankingPage').textContent='';$('rankingStatus').textContent='Nie udało się pobrać rankingu: '+e.message;}}
+}
+$('rankingSearchForm').onsubmit=e=>{e.preventDefault();rankingFilter={category:$('rankingCategory').value,query:$('rankingQuery').value.trim()};void refreshRanking(1);};
+$('rankingCategory').onchange=()=>{rankingFilter={category:$('rankingCategory').value,query:$('rankingQuery').value.trim()};void refreshRanking(1);};
+$('rankingPrev').onclick=()=>{if(rankingPage>1)void refreshRanking(rankingPage-1);};
+$('rankingNext').onclick=()=>void refreshRanking(rankingPage+1);
+const communityMenu=document.createElement('details'),communityTitle=document.createElement('summary'),rankingButton=document.createElement('button');
+communityTitle.textContent='SPOŁECZNOŚĆ';rankingButton.type='button';rankingButton.dataset.page='ranking';rankingButton.textContent='Ranking';
+rankingButton.onclick=()=>{showPage('ranking','Ranking');if(currentPage==='ranking')void refreshRanking(1);};
+communityMenu.append(communityTitle,rankingButton);$('nav').append(communityMenu);
+for(const name of ['BAZA WIEDZY']){
  const button=document.createElement('button');button.type='button';button.textContent=name;button.dataset.pending='1';button.disabled=true;button.title='Moduł oczekuje na integrację z serwerem';$('nav').append(button);
 }
 function renderHud(){
