@@ -39,6 +39,10 @@ for(const [group,entries] of menuGroups){
  $('nav').append(details);
 }
 const guildButton=document.createElement('button');guildButton.type='button';guildButton.dataset.page='guild';guildButton.textContent='GILDIA';guildButton.onclick=()=>{showPage('guild','GILDIA');if(currentPage==='guild')void refreshGuild();};$('nav').append(guildButton);
+function resetGuildView(){
+ guildRequest++;clearGuildText();$('guildCreate').hidden=true;$('guildRows').replaceChildren();$('guildMembers').replaceChildren();$('guildBuildings').replaceChildren();$('guildPlanetStatus').textContent='';$('guildMemberStatus').textContent='';$('guildStatus').textContent='Odśwież dane gildii.';$('guildDepositAmount').value='';$('guildRecruit').reset();$('guildCreate').reset();
+ currentPage='dashboard';currentLabel='Pulpit';
+}
 function clearGuildText(){
  $('guildActivityPanel').hidden=true;$('guildActivityRows').replaceChildren();$('guildAnnouncement').textContent='';
  $('guildEconomyPanel').hidden=true;$('guildEconomyRows').replaceChildren();$('guildPlanetBuy').hidden=true;
@@ -666,9 +670,9 @@ $('login').onsubmit=e=>{
 };
 $('createCancel').onclick=()=>$('createDialog').close();
 $('create').onsubmit=e=>{e.preventDefault();const {name,raceId}=Object.fromEntries(new FormData(e.currentTarget));run(async()=>{try{if(!raceId)throw Error('Wybierz dostępną rasę.');await api.create(name,raceId);$('createDialog').close();$('create').reset();await roster();}catch(error){$('createError').textContent=error.message==='character_unavailable'?'Nazwa zajęta lub osiągnięto limit postaci.':'Błąd: '+error.message;throw error;}});};
-$('switchCharacter').onclick=()=>{if(smithLocked())return;resetSmith();return run(async()=>{$('character').value='';view=world=null;layout=null;lootRecovery=lootReceipt=null;await roster();});};
-$('logout').onclick=()=>{if(smithLocked())return;resetSmith();return run(async()=>{try{await api.logout();}finally{layout=null;lootRecovery=lootReceipt=null;view=world=null;options('character',[]);}});};
-$('character').onchange=()=>{inventoryPage=1;layout=null;lootRecovery=lootReceipt=null;view=world=null;run(refresh);};$('refresh').onclick=()=>run(roster);
+$('switchCharacter').onclick=()=>{if(smithLocked())return;resetGuildView();resetSmith();return run(async()=>{$('character').value='';view=world=null;layout=null;lootRecovery=lootReceipt=null;await roster();});};
+$('logout').onclick=()=>{if(smithLocked())return;resetGuildView();resetSmith();return run(async()=>{try{await api.logout();}finally{layout=null;lootRecovery=lootReceipt=null;view=world=null;options('character',[]);}});};
+$('character').onchange=()=>{resetGuildView();inventoryPage=1;layout=null;lootRecovery=lootReceipt=null;view=world=null;run(refresh);};$('refresh').onclick=()=>run(roster);
 const command=fn=>()=>run(async()=>{await fn();await refresh();});
 $('bagPrev').onclick=()=>{if(!busy&&view){inventoryPage--;renderInventory();}};
 $('bagNext').onclick=()=>{if(!busy&&view){inventoryPage++;renderInventory();}};
