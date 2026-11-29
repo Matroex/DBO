@@ -1,0 +1,59 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+function setup(){
+ const values=new Map();
+ const localStorage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,String(v)),removeItem:k=>values.delete(k)};
+ const context=vm.createContext({window:{},localStorage,navigator:{},structuredClone});
+ for(const file of ['local-post.js','gm-content.js'])
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'../js',file),'utf8'),context);
+ return {context,values,localStorage,post:context.window.DBILocalPost,content:context.window.DBIContent};
+}
+const plain=x=>JSON.parse(JSON.stringify(x));
+test('invalid local content falls back to published data',()=>{
+ const {context,values,content}=setup();
+ context.window.DBI_GM_WORLD_DATA={revision:'r1',gmContent:{enemies:{wolf:{level:5}}}};
+ for(const invalid of ['null','[]','42','{']){
+  values.set('dboidle_gm_content_v1:r1',invalid);
+  assert.deepEqual(plain(content.read()),{enemies:{wolf:{level:5}}});
+ }
+});
+test('damaged section does not discard other overrides',()=>{
+ const {context,values,content}=setup();
+ context.window.DBI_GM_WORLD_DATA={revision:'r1',gmContent:{enemies:{wolf:{level:5}}}};
+ values.set('dboidle_gm_content_v1:r1',JSON.stringify({enemies:[],chests:{box:[]}}));
+ assert.deepEqual(plain(content.read()),{enemies:{wolf:{level:5}},chests:{box:[]}});
+});
+test('GM save requires an authorized session',async()=>{
+ const {context,content,values}=setup();
+ await assert.rejects(content.save(()=>{}),/Game Master/);
+ context.window.DBIGmAccess={hasSession:()=>true};
+ await content.save(data=>{data.enemies={wolf:{level:7}}});
+ assert.deepEqual(JSON.parse(values.get('dboidle_gm_content_v1')),{enemies:{wolf:{level:7}}});
+});
+test('transaction rollback restores earlier keys',()=>{
+ const {post,localStorage}=setup();
+ localStorage.setItem('a','old');
+ const original=localStorage.setItem;
+ localStorage.setItem=(key,value)=>{if(key==='b')throw Error('quota');original(key,value)};
+ assert.throws(()=>post.write([['a',1],['b',2]]),/quota/);
+ assert.equal(localStorage.getItem('a'),'old');
+ assert.equal(localStorage.getItem('b'),null);
+});
+test('fallback lock serializes async work and survives rejection',async()=>{
+ const {post}=setup();
+ const order=[];
+ let release;
+ const gate=new Promise(resolve=>{release=resolve});
+ const first=post.lock(async()=>{order.push('first');await gate;throw Error('failure')});
+ const second=post.lock(()=>{order.push('second');return 2});
+ const rejected=assert.rejects(first,/failure/);
+ await Promise.resolve();
+ assert.deepEqual(order,['first']);
+ release();
+ await rejected;
+ assert.equal(await second,2);
+ assert.deepEqual(order,['first','second']);
+});
