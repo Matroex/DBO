@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {Readable} from 'node:stream';
+import pg from 'pg';
+import {AuthService} from '../src/auth/service.mjs';
+import {CharacterService} from '../src/character/service.mjs';
+import {characterRanking,publicCharacterProfile,rankingHandler} from '../src/character/ranking-http.mjs';
+test('global rankings preserve numeric ordering, global positions and public profile privacy',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ try{
+  const suffix=randomUUID().slice(0,8),auth=new AuthService(pool),chars=new CharacterService(pool);
+  const accounts=await Promise.all(['a','b','c'].map(k=>auth.register('rank_'+k+'_'+suffix,'test-password')));
+  const [a,b,c]=await Promise.all(accounts.map((account,i)=>chars.create(account.id,{name:'Rank '+suffix+' '+i,raceId:'saiyan'})));
+  await pool.query('UPDATE characters SET experience=$2,level=$3 WHERE id=$1',[a.id,'100000000000000000001',3]);
+  await pool.query('UPDATE characters SET experience=$2,level=$3 WHERE id=$1',[b.id,'100000000000000000000',5]);
+  await pool.query('UPDATE characters SET experience=$2,level=$3 WHERE id=$1',[c.id,'9',2]);
+  await pool.query('INSERT INTO character_spirit_progress(character_id,level) VALUES($1,8) ON CONFLICT(character_id) DO UPDATE SET level=8',[b.id]);
+  const {rows:[revision]}=await pool.query("SELECT id FROM content_revisions WHERE status='published'");
+  await pool.query("INSERT INTO battle_records(character_id,revision_id,mode,outcome,rounds,result) VALUES($1,$3,'boss','win',1,'{}'),($1,$3,'boss','loss',1,'{}'),($2,$3,'pvp','win',1,'{}')",[a.id,c.id,revision.id]);
+  const exp=await characterRanking(pool,{category:'exp',query:suffix});
+  assert.deepEqual(exp.rows.map(x=>x.id),[a.id,b.id,c.id]);
+  assert.equal(exp.filtered,'3');assert.equal(exp.rows[0].value,'100000000000000000001');
+  const filtered=await characterRanking(pool,{category:'exp',query:b.name});
+  assert.equal(filtered.rows[0].rank,exp.rows[1].rank);
+  assert.equal((await characterRanking(pool,{category:'level',query:suffix})).rows[0].id,b.id);
+  assert.equal((await characterRanking(pool,{category:'spirit',query:suffix})).rows[0].id,b.id);
+  assert.equal((await characterRanking(pool,{category:'bosses',query:suffix})).rows[0].id,a.id);
+  assert.equal((await characterRanking(pool,{category:'pvpWins',query:suffix})).rows[0].id,c.id);
+  assert.equal((await characterRanking(pool,{query:suffix,page:2})).rows.length,0);
+  await assert.rejects(characterRanking(pool,{category:'constructor'}),/invalid_request/);
+  await assert.rejects(characterRanking(pool,{page:0}),/invalid_request/);
+  const {profile}=await publicCharacterProfile(pool,a.id);
+  assert.equal(profile.boss_wins,'1');assert.equal(profile.spirit_level,1);
+  assert.deepEqual(Object.keys(profile).sort(),['id','name','race_id','level','experience','guild_name','guild_tag','spirit_level','boss_wins','pvp_wins'].sort());
+  await assert.rejects(publicCharacterProfile(pool,randomUUID()),/not_found/);
+  const handler=rankingHandler({authenticate:async()=>({id:accounts[1].id})},pool);
+  const headers={authorization:'Bearer '+'a'.repeat(43),'content-type':'application/json'};
+  const path='/api/v1/community/profile/'+a.id;
+  assert.equal((await handler({method:'GET',headers:{}},path)).status,401);
+  assert.equal((await handler({method:'GET',headers},path)).body.profile.id,a.id);
+  const req=Readable.from([Buffer.from(JSON.stringify({category:'exp',query:suffix,page:1}))]);req.method='POST';req.headers=headers;
+  assert.equal((await handler(req,'/api/v1/community/ranking')).body.filtered,'3');
+ }finally{await pool.end();}
+});
