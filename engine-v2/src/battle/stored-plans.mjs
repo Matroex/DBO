@@ -44,8 +44,8 @@ const defs={
  mobGoldPct:['Premia do złota z mobów',1,10,'%'],
  smithDropChancePct:['Szansa na drop materiałów kowalskich',1,10,'%']
 };
-for(const k of ['strength','speed','endurance','intelligence','ki'])defs[k+'Pct']=['',1,10,'%'];
-for(const r of ['earthling','namekian','frostDemon','majin']){defs['raceDamage_'+r]=['',1,10,'%'];defs['raceReduction_'+r]=['',1,10,'%'];defs['fixed_raceDamage_'+r]=['',1,1,'%'];}
+for(const [k,label] of Object.entries({strength:'Siła',speed:'Szybkość',endurance:'Wytrzymałość',intelligence:'Inteligencja',ki:'KI'}))defs[k+'Pct']=[label,1,10,'%'];
+for(const [r,[against,from]] of Object.entries({earthling:['Ziemianinowi','Ziemianina'],namekian:['Nameczaninowi','Nameczanina'],frostDemon:['Demonowi Mrozu','Demona Mrozu'],majin:['Majinowi','Majina']})){defs['raceDamage_'+r]=['Obrażenia przeciwko '+against,1,10,'%'];defs['raceReduction_'+r]=['Redukcja obrażeń od '+from,1,10,'%'];defs['fixed_raceDamage_'+r]=['Obrażenia przeciwko '+against,1,1,'%'];}
 const aliases={
     hp:['hp','maxHp','health'],maxKi:['kiPoints','maxKi','maxMp','mana','ki'],
     stunResistance:['stunResistance','faintResistance'],critChance:['critChance','criticalChance'],

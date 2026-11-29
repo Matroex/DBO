@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {scaleItem,reforgeInheritance} from '../dist/domain/item-scaling.js';
-import {resolveStoredPlans} from '../src/battle/stored-plans.mjs';
+import {resolveStoredPlans,planBonusCatalog} from '../src/battle/stored-plans.mjs';
 const rules={qualityMultipliers:[1,1.1,1.25,1.5,2],flatGrowth:1.5,percentTarget:5,percentTargetLevel:9,maxUpgrade:10};
 test('plans and reinforcement are added after inherited base and quality scaling',()=>{
  const base=scaleItem(rules,{attack:100,critChance:1},4,1,true,true,{attack:20});
@@ -23,4 +23,12 @@ test('essence signed average pair retains both values and rejects invalid combin
  const item=resolveStoredPlans({},'esencja',{plans:[['averageDamagePct',-30],['averageTechniqueDamagePct',60]]});
  assert.equal(item.averageDamagePct,-30);assert.equal(item.averageTechniqueDamagePct,60);
  assert.equal(resolveStoredPlans({},'esencja',{plans:[['averageDamagePct',60],['averageTechniqueDamagePct',60]]}).planBonuses.length,0);
+});
+
+test('editor catalog exposes Polish labels for attributes and race bonuses without changing ranges',()=>{
+ const c=planBonusCatalog();
+ assert.deepEqual(c.strengthPct,{label:'Siła',min:1,max:10,scale:1});
+ assert.equal(c.raceReduction_frostDemon.label,'Redukcja obrażeń od Demona Mrozu');
+ assert.deepEqual(c.fixed_raceDamage_earthling,{label:'Obrażenia przeciwko Ziemianinowi',min:1,max:1,scale:1});
+ for(const [key,value] of Object.entries(c))assert.notEqual(value.label,key);
 });
