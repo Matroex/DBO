@@ -26,8 +26,9 @@ export async function calculateWorldKill(c,row,kill,random=Math.random){
  const items=[];
  for(const d of drops){
   const item=(await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=$2",[row.revision_id,d.itemId])).rows[0]?.data;
-  if(!Array.isArray(item?.qualityIds)||!item.qualityIds.length)throw Error('Missing loot item '+d.itemId);
-  items.push({definitionId:d.itemId,qualityId:item.qualityIds[0],quantity:d.quantity});
+  const qualityId=item?.defaultQualityId??item?.qualityIds?.[0];
+  if(!Array.isArray(item?.qualityIds)||!qualityId||!item.qualityIds.includes(qualityId))throw Error('Missing or invalid loot item '+d.itemId);
+  items.push({definitionId:d.itemId,qualityId,quantity:d.quantity});
  }
  await recordQuestKill(c,{characterId:row.character_id,mapId:e.mapId,enemyName:e.name,bossId:boss?e.id:null,variant:e.variant});
  return {xp,gold:BigInt(goldValue),items};
