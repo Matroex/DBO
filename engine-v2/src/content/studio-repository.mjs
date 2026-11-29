@@ -27,7 +27,7 @@ export class ContentStudioRepository{
    await c.query("INSERT INTO content_definitions(revision_id,kind,definition_id,data) VALUES($1,'combat_rules','spirit',$2::jsonb) ON CONFLICT DO NOTHING",[draft.id,JSON.stringify({initialChancePct:100,chanceLossPerLevelPct:5,minimumChancePct:30,basePoints:1,progressRankPoints:.5})]);
    await c.query("INSERT INTO content_definitions(revision_id,kind,definition_id,data) VALUES($1,'combat_rules','skills',$2::jsonb) ON CONFLICT DO NOTHING",[draft.id,JSON.stringify({levelsPerPoint:5})]);
    await c.query("INSERT INTO content_definitions(revision_id,kind,definition_id,data) VALUES($1,'combat_rules','movement',$2::jsonb) ON CONFLICT DO NOTHING",[draft.id,JSON.stringify({basePixelsPerSecond:145})]);
-   await c.query("INSERT INTO content_definitions(revision_id,kind,definition_id,data) VALUES($1,'combat_rules','passive_skills',$2::jsonb) ON CONFLICT DO NOTHING",[draft.id,JSON.stringify({"stats":50,"attack":5,"trainingBase":1,"trainingResult":1,"critDamage":0.1,"techCritDamage":0.5,"techniqueAttack":10,"techCritChance":0.5,"hp":100,"defense":20,"doubleBossDrop":0.5,"mobGold":10,"mobExp":10,"doublePvmExp":1})]);
+   await c.query("INSERT INTO content_definitions(revision_id,kind,definition_id,data) VALUES($1,'combat_rules','passive_skills',$2::jsonb) ON CONFLICT DO NOTHING",[draft.id,JSON.stringify({"stats":50,"attack":5,"trainingBase":1,"trainingResult":1,"critDamage":0.1,"techCritDamage":0.5,"techniqueAttack":10,"techCritChance":0.5,"hp":100,"defense":20,"doubleBossDrop":0.5,"mobGold":10,"mobExp":10,"doublePvmExp":1,"upgrade":1,"quality":1,"materialDiscount":1,"addBonus":1})]);
    await c.query('COMMIT');return draft;
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  }

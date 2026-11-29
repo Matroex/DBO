@@ -12,6 +12,8 @@ export interface UpgradeOverrides {
 export interface UpgradeBonuses {
   guild?: number;
   smithRank?: number;
+  smithChanceBonus?: number;
+  smithMaterialDiscount?: number;
   smithCheckpoint?: number;
   main?: number;
   spiritual?: number;
@@ -72,7 +74,7 @@ export function quoteUpgrade(itemId: string, level: number, context: UpgradeCont
   const requiresReforge = level === reforgeLevel && (!endless || destination !== null);
 
   const rank = smithRank(bonuses);
-  const bonus = (bonuses.guild ?? 0) + rank + (bonuses.smithCheckpoint ?? 0) +
+  const bonus = (bonuses.guild ?? 0) + (bonuses.smithChanceBonus ?? rank) + (bonuses.smithCheckpoint ?? 0) +
     (bonuses.main ?? 0) + Math.max(0, bonuses.spiritual ?? 0);
   const baseline = rules.chances[Math.min(level, 8)]!;
   const penalty = endless ? Math.max(0, level - 8) * rules.endlessPenaltyPerStep : 0;
@@ -97,7 +99,7 @@ export function quoteUpgrade(itemId: string, level: number, context: UpgradeCont
   const overrideMaterials = customMaterials ?? evolutionMaterials;
   if (overrideMaterials) return {...quote, materials: overrideMaterials.map(({id, count}) => ({id, count}))};
 
-  const discount = Number(rank >= rules.smithDiscountRank) + (bonuses.mainMaterialDiscount ?? 0);
+  const discount = (bonuses.smithMaterialDiscount ?? Number(rank >= rules.smithDiscountRank)) + (bonuses.mainMaterialDiscount ?? 0);
   const scale = (count: number) => {
     const basic = Math.ceil(count * 1.5);
     return tier?.powder === 'common' ? basic : Math.ceil(basic * 1.25);

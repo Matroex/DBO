@@ -1,3 +1,4 @@
+import {passiveSkillBonuses} from '../battle/passive-skills.mjs';
 import {createHash,randomInt} from 'node:crypto';
 import {quoteUpgrade,resolveUpgrade} from '../../dist/domain/upgrade.js';
 import {validateItemScalingRules} from '../../dist/domain/item-scaling.js';
@@ -46,7 +47,7 @@ async function loadContext(db,characterId,race,bonuses){
  const {rows:[revision]}=await db.query("SELECT id FROM content_revisions WHERE status='published'");
  if(!revision)throw Error('Missing published content');
  const {rows:content}=await db.query(
-  "SELECT kind,definition_id,data FROM content_definitions WHERE revision_id=$1 AND (kind='item' OR (kind='combat_rules' AND definition_id IN ('item_scaling','sign_bonuses')) OR (kind='recipe' AND definition_id='equipment-upgrades') OR (kind='quality_rules' AND definition_id='equipment-quality'))",[revision.id]);
+  "SELECT kind,definition_id,data FROM content_definitions WHERE revision_id=$1 AND (kind='item' OR (kind='combat_rules' AND definition_id IN ('item_scaling','sign_bonuses','passive_skills')) OR (kind='recipe' AND definition_id='equipment-upgrades') OR (kind='quality_rules' AND definition_id='equipment-quality'))",[revision.id]);
  const {definitions,catalog}=readCatalog(content.filter(row=>row.kind==='item'));
  const scaling=validateItemScalingRules(content.find(row=>row.definition_id==='item_scaling'&&row.kind==='combat_rules')?.data);
  const smithRules=await loadSmithRules(db,revision.id);
@@ -66,9 +67,10 @@ async function loadContext(db,characterId,race,bonuses){
   const signs=content.find(row=>row.definition_id==='sign_bonuses'&&row.kind==='combat_rules')?.data??{};
   const equipmentBonuses=resolveSmithBonuses(scaling,signs,Object.fromEntries(stats.map(row=>[row.stat_id,Number(row.value)])),equipment);
   const checkpoint=smithRules.qualityCheckpoint;
-  const qualityBonus=Math.min(10,progress.quality_rank)+equipmentBonuses.qualityChance+
+  const skill=passiveSkillBonuses({kowalstwo:progress.rank,kowalstwo2:progress.quality_rank},content.find(row=>row.definition_id==='passive_skills'&&row.kind==='combat_rules')?.data);
+  const qualityBonus=skill.quality+equipmentBonuses.qualityChance+
    (profession.level>=checkpoint.level?checkpoint.chance:0);
-  bonuses={smithRank:progress.rank,smithCheckpoint:profession.upgradeBonus,...equipmentBonuses,qualityBonus};
+  bonuses={smithRank:progress.rank,smithChanceBonus:skill.upgrade,smithMaterialDiscount:skill.materialDiscount,smithCheckpoint:profession.upgradeBonus,...equipmentBonuses,qualityBonus};
  }
  const overrides=content.find(row=>row.kind==='recipe')?.data;
  const qualityRules=content.find(row=>row.kind==='quality_rules')?.data;

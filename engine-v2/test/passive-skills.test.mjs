@@ -13,3 +13,11 @@ test('editable passive bonuses keep rank gates and smith rules intact',()=>{
  assert.equal(b.stats,600);assert.equal(b.attack,8);assert.equal(b.trainingBase,12);assert.equal(b.upgrade,6);assert.equal(b.materialDiscount,1);
  assert.throws(()=>validatePassiveRules({...legacyPassiveRules,hp:-1}),/invalid_content_definition/);
 });
+
+test('smith skill coefficients are separate from ranks and old content remains compatible',()=>{
+ const old={...legacyPassiveRules};for(const k of ['upgrade','quality','materialDiscount','addBonus'])delete old[k];
+ assert.equal(passiveSkillBonuses({kowalstwo:6},old).upgrade,6);
+ const b=passiveSkillBonuses({kowalstwo:6,kowalstwo2:7},{...legacyPassiveRules,upgrade:2,quality:3,materialDiscount:2});
+ assert.equal(b.upgrade,12);assert.equal(b.quality,21);assert.equal(b.materialDiscount,2);
+ assert.throws(()=>validatePassiveRules({...legacyPassiveRules,materialDiscount:.5}),/invalid_content_definition/);
+});

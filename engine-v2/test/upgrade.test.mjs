@@ -165,3 +165,12 @@ test('explicit null evolution target disables the default destination; omitted t
  const explicit={...disabled,overrides:{...disabled.overrides,upgradeRecipes:{[key+':10']:{chance:100,materials:[],target:'sayan-50-miecz'}}}};
  assert.equal(quoteUpgrade(id,9,explicit).targetId,'sayan-50-miecz');
 });
+
+test('editable smith bonus does not replace the learned-rank unlock',()=>{
+ const context={race:'saiyan',catalog,bonuses:{smithRank:1,smithChanceBonus:4,smithMaterialDiscount:1}};
+ const q=quoteUpgrade('starter-red-staff',8,context);
+ assert.equal(q.chance,34);
+ assert.equal(q.materials.find(m=>m.id==='dragon-ball-dust').count,1);
+ assert.equal(q.materials.find(m=>m.id==='red-ribbon-badge').count,1);
+ assert.equal(resolveUpgrade({...starter,level:8},{...context,bonuses:{...context.bonuses,smithRank:0}},scaling,0),null);
+});
