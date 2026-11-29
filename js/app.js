@@ -2252,22 +2252,23 @@ function dbiTrainingReward(attribute,hours,characterLevel){
  const gearBonus=dbiMainBonus('trainingBaseBonusPercent');
  return Math.max(1,Math.floor(value*(1+.01*(spiritualBonus+gearBonus+dbiMainBonus('chipTrainingBasePct')))*(1+(dbiGuildBonus().training+skills.trainingResult+dbiSmithCheckpointBonus('trainingResult')+dbiMainBonus('trainingResultPct'))/100)));
 }
-function dbiTrainingGrant(session){
- const character=dbiCharacters[dbiCharacterIndex];
+function dbiTrainingGrant(session,remaining){
  const key=DBI_TRAINING_ATTR_KEYS[session.attribute];
- if(!character||!key)return false;
+ if(!key||!dbiActive?.id||!Number.isFinite(session.endsAt)||session.endsAt>Date.now())return false;
  const reward=Number(session.reward)||dbiTrainingReward(session.attribute,session.hours,session.levelAtStart||level);
- const current=Number(character.stats?.[key]??character[key]??0);
- if(!character.stats||typeof character.stats!=='object')character.stats={};
- character.stats[key]=current+reward;
+ if(!Number.isFinite(reward)||reward<=0)return false;
  const storageKey='dboidle_characters_v1_'+dbiSession.name.toLowerCase();
- let saved=[];try{saved=JSON.parse(localStorage.getItem(storageKey)||'[]')}catch{}
- if(!Array.isArray(saved))return false;
- const i=saved.findIndex(c=>c.id===dbiActive.id);
- if(i<0)return false;
- saved[i]={...saved[i],stats:{...(saved[i].stats||{}),[key]:current+reward}};
- localStorage.setItem(storageKey,JSON.stringify(saved));
- return true;
+ try{
+  const saved=JSON.parse(localStorage.getItem(storageKey)||'[]');
+  const i=Array.isArray(saved)?saved.findIndex(c=>c.id===dbiActive.id):-1;
+  if(i<0)return false;
+  const current=Number(saved[i].stats?.[key]??saved[i][key]??0);
+  if(!Number.isFinite(current)||!Number.isFinite(current+reward))return false;
+  saved[i]={...saved[i],stats:{...(saved[i].stats||{}),[key]:current+reward}};
+  window.DBILocalPost.write([[storageKey,saved],[DBI_TRAINING_KEY,remaining]]);
+  dbiCharacters[dbiCharacterIndex]=saved[i];
+  return true;
+ }catch{return false}
 }
 let dbiTrainingTicker=null;
 function dbiTrainingTime(ms){
@@ -2360,8 +2361,9 @@ function renderTraining(){
      });
      return;
     }
-    if(!dbiTrainingGrant(session))return;
-    delete data[key];
+    const remaining={...data};delete remaining[key];
+    if(!dbiTrainingGrant(session,remaining))return;
+    renderTraining();return;
    }else{
     // Jeden aktywny trening na postać, niezależnie od zakładki.
     if(dbiMobBattleBlocksTraining()||window.DBISpiritual.isActive()||Object.values(data).some(active=>active?.endsAt>Date.now()))return renderTraining();
