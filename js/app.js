@@ -2218,8 +2218,10 @@ function itemActions(event,index){
  document.body.append(menu);positionPopup(menu,event.clientX,event.clientY);
  menu.querySelector('[data-action="open"]')?.addEventListener('click',()=>dbiOpenUsableItem(index));
  menu.querySelector('[data-action="destroy"]').onclick=()=>{
-  inventory.splice(index,1);inventoryPlacement.splice(index,1);
-  dbiSaveInventory();hideItemPopups();if(document.querySelector('.dbi-upgrade'))renderUpgradePanel();else renderEquipment('Zniszczono: '+item.name);
+  const items=inventory.slice(),positions=inventoryPlacement.slice();
+  items.splice(index,1);positions.splice(index,1);
+  if(!dbiSaveInventoryTransaction(items,positions,[])){hideItemPopups();alert('Nie udało się zapisać usunięcia przedmiotu.');return}
+  hideItemPopups();if(document.querySelector('.dbi-upgrade'))renderUpgradePanel();else renderEquipment('Zniszczono: '+item.name);
  };
 }
 
@@ -4864,17 +4866,20 @@ window.DBIWorldInventory={
    if(dbiZenActive('green'))return false;
    const index=inventory.findIndex(ref=>dbiDecodeItemRef(ref).id==='zen-bean-green');
    if(index<0)return false;
-   inventory.splice(index,1);inventoryPlacement.splice(index,1);
-   dbiZenEffects.green=Date.now()+10*60*1000;
-   dbiSaveZenEffects();dbiSaveInventory();return true;
+   const items=inventory.slice(),positions=inventoryPlacement.slice();
+   items.splice(index,1);positions.splice(index,1);
+   const effects={...dbiZenEffects,green:Date.now()+10*60*1000};
+   if(!dbiSaveInventoryTransaction(items,positions,[[DBI_ZEN_KEY,JSON.stringify(effects)]]))return false;
+   dbiZenEffects=effects;return true;
   },
   grantTrainingDummyQuestReward:dbiGrantTrainingDummyQuestReward,
   countQuestItem:(itemId)=>inventory.filter(ref=>dbiDecodeItemRef(ref).id===itemId).length,
   consumeQuestItem:(itemId,count=1)=>{
    const indexes=[];for(let i=0;i<inventory.length;i++)if(dbiDecodeItemRef(inventory[i]).id===itemId)indexes.push(i);
-   if(indexes.length<count)return false;
-   for(const i of indexes.slice(0,count).reverse()){inventory.splice(i,1);inventoryPlacement.splice(i,1)}
-   dbiSaveInventory();return true;
+   if(!Number.isSafeInteger(count)||count<1||indexes.length<count)return false;
+   const items=inventory.slice(),positions=inventoryPlacement.slice();
+   for(const i of indexes.slice(0,count).reverse()){items.splice(i,1);positions.splice(i,1)}
+   return dbiSaveInventoryTransaction(items,positions,[]);
   },
   grantHighTowerReward:dbiGrantHighTowerReward,
   editorItems:()=>catalog.map(({id,name,image,icon,slot})=>({id,name,image,icon,slot,upgradeable:DBI_SLOTS.some(([,s])=>s===slot)})),
