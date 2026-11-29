@@ -6,8 +6,8 @@ const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const attributes=['strength','speed','endurance','intelligence','ki'];
 const raceIds=new Map([['Saiyan','saiyan'],['Ziemianin','ziemianin']]);
 const decimal=x=>typeof x==='number'&&Number.isSafeInteger(x)&&x>=0?String(x):typeof x==='string'&&/^\d{1,40}$/.test(x)?BigInt(x).toString():null;
-const knownKeys={inventory:'dboidle_inventory_v1_',positions:'dboidle_inventory_positions_v1_',equipment:'dboidle_equipped_v1_',gold:'dboidle_gold_v1_',zeni:'dboidle_premium_v1_',dragon:'dboidle_dragon_wallet_v1_'};
-function decode(ref){
+export const knownKeys={inventory:'dboidle_inventory_v1_',positions:'dboidle_inventory_positions_v1_',equipment:'dboidle_equipped_v1_',gold:'dboidle_gold_v1_',zeni:'dboidle_premium_v1_',dragon:'dboidle_dragon_wallet_v1_'};
+export function decodeLegacyItemRef(ref){
  if(typeof ref!=='string'||!ref.length||ref.length>4096)return null;
  const value=ref==='starter-white-belt-plus-one'?'starter-white-belt~1':ref;
  const m=/^([a-z0-9][a-z0-9_.:-]{0,127})(?:~(\d+)(?:~q([0-4]))?)?((?:~r[^~]+)?(?:~p)?(?:~b[^~]+)?)$/i.exec(value);
@@ -44,7 +44,7 @@ export function previewLegacyImport(bundle,definitions){
    let itemCount=0;
    const checkRef=(ref,slot)=>{
     itemCount++;
-    const x=decode(ref);if(!x){issues.add('invalid_item_reference');return;}
+    const x=decodeLegacyItemRef(ref);if(!x){issues.add('invalid_item_reference');return;}
     const d=items.get(x.id);
     if(!d){issues.add('missing_item_definition:'+x.id);return;}
     const q=x.quality??defaultItemQuality(d);

@@ -40,3 +40,13 @@ DATABASE_URL=... node tools/preview-legacy-import.mjs /prywatna/sciezka/DBOidle_
 ```
 
 Narzędzie tylko odczytuje opublikowany katalog PostgreSQL i analizuje eksport: podstawowe dane postaci, referencje wyposażenia, jakość, poziomy ulepszeń, waluty i układ plecaka. Raport nie zawiera nazw kont, postaci ani kwot. Pola wymagające dalszego mapowania są oznaczone jawnie. To nie jest importer; w szczególności nie zatwierdza prawdziwości lokalnych zapisów ani przeniesienia bonusów planów, postępów, gildii i poczty. Nie przesyłać prywatnych eksportów do repozytorium.
+
+## Ograniczony import testowy
+
+Po migracji osobnej lokalnej bazy `dboidle_import_lab`, utworzeniu nowego konta i zbudowaniu silnika:
+
+```sh
+DBO_IMPORT_CONFIRM=disposable DATABASE_URL=... node tools/import-legacy-test-account.mjs eksport.json stary_login nowe_uuid_konta
+```
+
+Import jest atomowy, zachowuje identyfikatory definicji, jakości, ulepszenia, obsługiwane pozycje plecaka i dokładne salda. Nie przenosi haseł, sesji, uprawnień ani definicji z eksportu. Powtórzenie identycznego importu nie duplikuje postaci. Konflikt, nierozpoznane pole lub nieobsługiwane postępy zatrzymują cały import; nie tracimy po cichu danych. Nie jest to pełna migracja produkcyjna. Postaci bez zapisanego stanu świata zaczynają w Lagunie.

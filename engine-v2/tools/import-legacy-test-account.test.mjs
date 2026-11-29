@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {buildLegacyImportPlan,importLegacyTestAccount} from '../tools/import-legacy-test-account.mjs';
+const definitions=[
+ {kind:'combat_rules',id:'item_scaling',data:{qualityMultipliers:[1,1.1,1.25,1.5,2],flatGrowth:1.5,percentTarget:5,percentTargetLevel:9,maxUpgrade:10}},
+ {kind:'item',id:'sword',data:{slot:'bron',stackable:false,qualityIds:['common','rare'],defaultQualityId:'rare'}},
+ {kind:'item',id:'material',data:{slot:'materiał',stackable:true,qualityIds:['common']}}
+];
+const bundle=()=>({format:'dboidle-test-export-v1',catalog:[],accounts:[{login:'legacy',characters:[{character:{id:'old',name:'Tester',race:'Saiyan',level:1,stats:{strength:4,speed:5,endurance:6,intelligence:2,ki:2}},save:{'dboidle_inventory_v1_':'["sword~2~q2","material","material"]','dboidle_inventory_positions_v1_':JSON.stringify({items:['sword~2~q2','material','material'],positions:[{page:2,cell:5},{page:0,cell:3},null]}),'dboidle_gold_v1_':'99999999999999999999'}}]}]});
+test('import plan preserves enhanced quality, bag positions, stack counts and exact money',()=>{
+ const [p]=buildLegacyImportPlan(bundle(),definitions,'legacy');
+ assert.deepEqual(p.items.map(x=>[x.definitionId,x.qualityId,x.level,x.quantity,x.bagSlot]),[['sword','rare',2,1,125],['material','common',0,2,3]]);
+ assert.equal(p.wallets.gold,'99999999999999999999');
+});
+test('import refuses unmapped progression instead of silently losing data',()=>{
+ const b=bundle();b.accounts[0].characters[0].save.dboidle_training_v1_='{}';
+ assert.throws(()=>buildLegacyImportPlan(b,definitions,'legacy'),/legacy_import_review_required/);
+});
+test('import cannot write to a normal game database',async()=>{
+ const calls=[];const client={query:async(sql)=>{calls.push(sql);return {rows:[{name:'dboidle'}]};},release(){}};
+ await assert.rejects(importLegacyTestAccount({connect:async()=>client},{bundle:bundle(),legacyLogin:'legacy',accountId:'x'}),/legacy_import_requires_disposable_database/);
+ assert.deepEqual(calls,['BEGIN','SELECT current_database() AS name','ROLLBACK']);
+});

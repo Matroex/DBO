@@ -1,0 +1,110 @@
+import {createHash,randomUUID} from 'node:crypto';
+import {readFile} from 'node:fs/promises';
+import {pathToFileURL} from 'node:url';
+import pg from 'pg';
+import {previewLegacyImport,knownKeys,decodeLegacyItemRef} from './preview-legacy-import.mjs';
+import {defaultItemQuality,isEquipmentSlot} from '../src/content/item-definition.mjs';
+import {validateItemScalingRules,isEndlessEquipment} from '../dist/domain/item-scaling.js';
+import {changeWallet} from '../src/economy/wallet.mjs';
+const stats=['strength','speed','endurance','intelligence','ki'];
+const raceIds={Saiyan:'saiyan',Ziemianin:'ziemianin'};
+const json=(save,key,fallback)=>Object.hasOwn(save,key)?JSON.parse(save[key]):fallback;
+const canonical=x=>Array.isArray(x)?x.map(canonical):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canonical(x[k])])):x;
+const fingerprint=x=>createHash('sha256').update(JSON.stringify(canonical(x))).digest('hex');
+// Import only explicitly supported state. Refuse the entire selected account on any unmapped data.
+export function buildLegacyImportPlan(bundle,definitions,legacyLogin){
+ const accounts=bundle?.accounts?.filter(a=>typeof a.login==='string'&&a.login.toLowerCase()===legacyLogin.toLowerCase())??[];
+ if(accounts.length!==1)throw Error('legacy_account_missing_or_ambiguous');
+ const selected={...bundle,accounts};
+ const preview=previewLegacyImport(selected,definitions);
+ if(preview.requiresManualReview)throw Error('legacy_import_review_required');
+ const items=new Map(definitions.filter(d=>d.kind==='item').map(d=>[d.id,d.data]));
+ const scaling=validateItemScalingRules(definitions.find(d=>d.kind==='combat_rules'&&d.id==='item_scaling')?.data);
+ return accounts[0].characters.map(({character:c,save})=>{
+  const allowed=new Set(['id','name','race','level','stats','exp','childCode']);
+  if(Object.keys(c).some(k=>!allowed.has(k))||Object.keys(c.stats).some(k=>!stats.includes(k)))throw Error('legacy_character_fields_unmapped');
+  if(c.childCode!==undefined&&(typeof c.childCode!=='string'||c.childCode.length>256))throw Error('invalid_legacy_child_code');
+  const inventory=json(save,knownKeys.inventory,[]),layout=json(save,knownKeys.positions,null),equipment=json(save,knownKeys.equipment,{});
+  const occupied=new Set(),bag=[];
+  const convert=(ref,bagSlot,equipmentSlot)=>{
+   const x=decodeLegacyItemRef(ref),d=items.get(x.id);
+   if(x.level>(isEndlessEquipment(x.id)?2147483647:scaling.maxUpgrade))throw Error('legacy_item_level_unsupported');
+   if(equipmentSlot&&(!isEquipmentSlot(d.slot)||(d.requiredLevel??1)>c.level||d.requiredRace&&d.requiredRace!==raceIds[c.race]))throw Error('legacy_equipment_requirements');
+   return {definitionId:x.id,qualityId:x.quality??defaultItemQuality(d),level:x.level,quantity:1,bagSlot,equipmentSlot};
+  };
+  // Duplicate legacy refs may share a visual anchor. Stackable identical refs are coalesced;
+  // individual equipment instances must occupy distinct cells.
+  const stackGroups=new Map(),pending=[];
+  for(const [i,ref] of inventory.entries()){
+   const item=convert(ref,null,null),d=items.get(item.definitionId),pos=layout?.positions[i];
+   const cell=pos?pos.page*60+pos.cell:null;
+   if(d.stackable&&stackGroups.has(ref)){
+    const previous=stackGroups.get(ref);previous.item.quantity++;
+    if(cell!==null&&previous.cell!==null&&cell!==previous.cell)throw Error('legacy_stack_positions_conflict');
+    if(previous.cell===null)previous.cell=cell;
+    continue;
+   }
+   const row={item,cell};pending.push(row);if(d.stackable)stackGroups.set(ref,row);
+  }
+  for(const row of pending)if(row.cell!==null){
+   if(occupied.has(row.cell))throw Error('legacy_inventory_position_conflict');
+   occupied.add(row.cell);row.item.bagSlot=row.cell;
+  }
+  let free=0;
+  for(const row of pending){
+   if(row.item.bagSlot===null){
+    while(occupied.has(free))free++;
+    if(free>=6000)throw Error('legacy_inventory_full');
+    row.item.bagSlot=free;occupied.add(free++);
+   }
+   bag.push(row.item);
+  }
+  for(const [set,slots] of Object.entries(equipment))for(const [slot,ref] of Object.entries(slots)){
+   if(ref==null||ref==='')continue;
+   bag.push(convert(ref,null,(set==='Główny'?'main':'pvp')+':'+slot));
+  }
+  return {legacyId:c.id,hash:fingerprint({character:c,save}),name:c.name.trim(),raceId:raceIds[c.race],level:c.level,experience:String(c.exp??0),childCode:c.childCode??'',stats:c.stats,items:bag,wallets:{gold:save[knownKeys.gold]??'0',zeni:save[knownKeys.zeni]??'0',dragon_coin:String(json(save,knownKeys.dragon,{coins:0}).coins)}};
+ });
+}
+// No HTTP route. Only a dedicated, explicitly named disposable database can be mutated.
+export async function importLegacyTestAccount(pool,{bundle,legacyLogin,accountId}){
+ const c=await pool.connect();
+ try{
+  await c.query('BEGIN');
+  const {rows:[database]}=await c.query('SELECT current_database() AS name');
+  if(database?.name!=='dboidle_import_lab')throw Error('legacy_import_requires_disposable_database');
+  await c.query('SELECT pg_advisory_xact_lock(21472040)');
+  const {rows:[account]}=await c.query('SELECT id,character_limit FROM accounts WHERE id=$1 FOR UPDATE',[accountId]);
+  if(!account)throw Error('legacy_target_account_missing');
+  const {rows:[revision]}=await c.query("SELECT id FROM content_revisions WHERE status='published' FOR SHARE");
+  if(!revision)throw Error('missing_published_catalog');
+  const {rows:definitions}=await c.query("SELECT kind,definition_id AS id,data FROM content_definitions WHERE revision_id=$1",[revision.id]);
+  const plan=buildLegacyImportPlan(bundle,definitions,legacyLogin);
+  const {rows:used}=await c.query('SELECT slot FROM characters WHERE account_id=$1',[accountId]);
+  const slots=new Set(used.map(r=>r.slot));let created=0,replayed=0;
+  for(const entry of plan){
+   const {rows:[previous]}=await c.query('SELECT account_id,source_hash FROM legacy_test_imports WHERE legacy_id=$1',[entry.legacyId]);
+   if(previous){if(previous.account_id!==accountId||previous.source_hash!==entry.hash)throw Error('legacy_import_conflict');replayed++;continue;}
+   let slot=0;while(slots.has(slot))slot++;
+   if(slot>=account.character_limit)throw Error('legacy_account_slots_full');slots.add(slot);
+   const {rows:[hero]}=await c.query('INSERT INTO characters(account_id,name,race_id,slot,level,experience,child_code,creation_revision_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id',[accountId,entry.name,entry.raceId,slot,entry.level,entry.experience,entry.childCode,revision.id]);
+   for(const [key,value] of Object.entries(entry.stats))await c.query('INSERT INTO character_stats(character_id,stat_id,value) VALUES($1,$2,$3)',[hero.id,key,value]);
+   for(const [currency,balance] of Object.entries(entry.wallets)){
+    await c.query('INSERT INTO wallets(character_id,currency_id,balance) VALUES($1,$2,0)',[hero.id,currency]);
+    if(BigInt(balance)>0n)await changeWallet(c,{characterId:hero.id,currencyId:currency,delta:BigInt(balance),operationId:randomUUID(),reason:'disposable legacy test import'});
+   }
+   for(const item of entry.items)await c.query('INSERT INTO inventory_items(character_id,definition_id,quality_id,upgrade_level,quantity,bag_slot,equipment_slot) VALUES($1,$2,$3,$4,$5,$6,$7)',[hero.id,item.definitionId,item.qualityId,item.level,item.quantity,item.bagSlot,item.equipmentSlot]);
+   await c.query("INSERT INTO character_world_location(character_id,map_id,position_x,position_y,position_at) VALUES($1,'laguna',720,550.4,clock_timestamp())",[hero.id]);
+   await c.query('INSERT INTO legacy_test_imports(legacy_id,account_id,character_id,source_hash) VALUES($1,$2,$3,$4)',[entry.legacyId,accountId,hero.id,entry.hash]);created++;
+  }
+  await c.query('COMMIT');return {created,replayed};
+ }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+}
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+ const [file,legacyLogin,accountId]=process.argv.slice(2),raw=process.env.DATABASE_URL;
+ if(process.env.DBO_IMPORT_CONFIRM!=='disposable'||!raw||!file||!legacyLogin||!accountId)throw Error('Explicit disposable import confirmation, file, legacy login and new account UUID required');
+ const url=new URL(raw);
+ if(!['postgres:','postgresql:'].includes(url.protocol)||!['localhost','127.0.0.1','[::1]'].includes(url.hostname)||url.pathname!=='/dboidle_import_lab'||url.search||url.hash)throw Error('Only local dboidle_import_lab database permitted');
+ const pool=new pg.Pool({connectionString:raw,max:1,connectionTimeoutMillis:5000});
+ try{console.log(JSON.stringify(await importLegacyTestAccount(pool,{bundle:JSON.parse(await readFile(file,'utf8')),legacyLogin,accountId})));}finally{await pool.end();}
+}
