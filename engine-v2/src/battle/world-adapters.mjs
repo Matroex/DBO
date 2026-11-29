@@ -9,11 +9,13 @@ import {worldHitInputs} from './world-hit-input.mjs';
 import {calculateWorldKill} from './world-rewards.mjs';
 import {validateCombatRules} from '../../dist/domain/combat.js';
 import {validateTechniqueRules} from '../../dist/domain/techniques.js';
-import {heroInterval,enemyInterval,WORLD_CLOCK} from '../../dist/domain/world-clock.js';
+import {heroInterval,enemyInterval,legacyWorldClockRules,validateWorldClockRules} from '../../dist/domain/world-clock.js';
 // Internal staging only: callers must enforce map access and encounter availability.
 export async function buildWorldStart(c,{characterId,encounterId},now=Date.now(),{enforceAccess=false,loadMap}={}){
  const revisionId=(await c.query("SELECT id FROM content_revisions WHERE status='published'")).rows[0]?.id;
  if(!revisionId)throw Error('No published content');
+ const clockRow=(await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id='world_clock'",[revisionId])).rows[0];
+ const clockRules=validateWorldClockRules(clockRow?.data??legacyWorldClockRules);
  const group=await loadWorldGroup(c,revisionId,encounterId,{loadMap:enforceAccess?loadMap:undefined});
  const e=group[0].enemy;
  if(enforceAccess)for(const {enemy} of group)await requireEncounterAccess(c,characterId,enemy,{loadMap});
@@ -22,13 +24,13 @@ export async function buildWorldStart(c,{characterId,encounterId},now=Date.now()
  const special=e.mode==='boss'?e.special??{}:{};
  const bossSpecial={healAmount:special.healAmount??(guardian?2000:0),healIntervalMs:special.healIntervalMs??3000,firstHalfHpAttackMultiplier:special.firstHalfHpAttackMultiplier??(guardian?3:1)};
  if(!Number.isSafeInteger(bossSpecial.healAmount)||bossSpecial.healAmount<0||!Number.isSafeInteger(bossSpecial.healIntervalMs)||bossSpecial.healIntervalMs<100||bossSpecial.healIntervalMs>86400000||!Number.isFinite(bossSpecial.firstHalfHpAttackMultiplier)||bossSpecial.firstHalfHpAttackMultiplier<1||bossSpecial.firstHalfHpAttackMultiplier>100)throw Error('Invalid boss special rules');
- const state={started:now,processedThrough:now,status:'running',mode:e.mode,guardian,bossSpecial,generation:0,kills:0,
+ const state={started:now,processedThrough:now,status:'running',mode:e.mode,guardian,bossSpecial,clockRules,generation:0,kills:0,
   hero:{hp:0,ki:0,nextWaveAt:now,waveEnabled:settings.waveEnabled,techniqueId:settings.techniqueId??'fala_uderzeniowa',nextGreenAt:now,greenUntil:0},
-  enemies:group.map(({enemy,slot})=>({...worldEnemyState(enemy,now,enemyInterval(enemy.stats.speed,enemy.mode==='boss')),slot})),
-  nextRegen:now+WORLD_CLOCK.regenMs,nextZenUse:now+WORLD_CLOCK.beanCheckMs,nextBossRegen:bossSpecial.healAmount>0?now+bossSpecial.healIntervalMs:null};
+  enemies:group.map(({enemy,slot})=>({...worldEnemyState(enemy,now,enemyInterval(enemy.stats.speed,enemy.mode==='boss',clockRules)),slot})),
+  nextRegen:now+clockRules.regenMs,nextZenUse:now+clockRules.beanCheckMs,nextBossRegen:bossSpecial.healAmount>0?now+bossSpecial.healIntervalMs:null};
  await refreshWorldPlayer(c,state,{character_id:characterId,revision_id:revisionId});
  state.hero.hp=state.hero.maxHp;state.hero.ki=state.hero.maxKi;
- state.nextHeroAttack=now+heroInterval(state.hero.speed,state.hero.attackSpeedPct,false);
+ state.nextHeroAttack=now+heroInterval(state.hero.speed,state.hero.attackSpeedPct,false,clockRules);
  state.settings=settings;
  return {revisionId,state};
 }

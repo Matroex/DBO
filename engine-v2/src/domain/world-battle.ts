@@ -1,4 +1,4 @@
-import {advanceWorldClock,enemyInterval,heroInterval,WORLD_CLOCK,type WorldClock} from './world-clock.js';
+import {advanceWorldClock,enemyInterval,heroInterval,WORLD_CLOCK,legacyWorldClockRules,type WorldClock} from './world-clock.js';
 import {applyRegeneration,autoBeans,tickBleed,type BeanState,type BeanOptions,type BeanRules,type WorldStatusRules} from './world-effects.js';
 import {heroWorldAttack,enemyWorldAttack,type WorldAttackHero,type WorldAttackEnemy} from './world-attacks.js';
 import {type CombatRules} from './combat.js';
@@ -14,7 +14,7 @@ export interface BattleContext {
  onKill:(enemy:Enemy,at:number)=>void;random:()=>number;
 }
 export function advanceWorldBattle(s:Battle,now:number,c:BattleContext,maxEvents:number=WORLD_CLOCK.maxEventsPerBatch){
- const boss=s.mode==='boss';
+ const boss=s.mode==='boss',clock=s.clockRules??legacyWorldClockRules;
  const specialRules=s.bossSpecial??{healAmount:s.guardian?2000:0,healIntervalMs:3000,firstHalfHpAttackMultiplier:s.guardian?3:1};
  const halfStrike=s.guardian||specialRules.firstHalfHpAttackMultiplier>1;
  const finish=(outcome:'win'|'loss')=>{s.status='finished';s.outcome=outcome;};
@@ -22,32 +22,32 @@ export function advanceWorldBattle(s:Battle,now:number,c:BattleContext,maxEvents
  const reward=(e:Enemy,at:number)=>{if(e.hp>0||e.rewarded)return;e.rewarded=true;s.kills++;c.onKill(e,at);if(boss)finish('win');};
  const result=advanceWorldClock(s,now,(_clock,at)=>{
   if(s.nextBossRegen!=null&&s.nextBossRegen<=at){const e=s.enemies[0];if(e&&e.hp>0)e.hp=Math.min(e.max,e.hp+specialRules.healAmount);s.nextBossRegen+=Math.max(100,specialRules.healIntervalMs);}
-  if(s.nextRegen<=at){applyRegeneration(s.hero,c.regen);s.nextRegen+=WORLD_CLOCK.regenMs;}
+  if(s.nextRegen<=at){applyRegeneration(s.hero,c.regen);s.nextRegen+=clock.regenMs;}
   for(const e of s.enemies){tickBleed(e,at,c.statusRules);threshold(e);reward(e,at);if(s.status!=='running')return;}
   if(s.nextHeroAttack<=at){
    const living=s.enemies.filter(e=>e.hp>0);
    if(!living.length){
     if(boss){finish('win');return;}
-    for(const e of s.enemies){e.hp=e.max;e.rewarded=false;e.stunnedUntil=0;e.nextBleedAt=null;e.bleedTicks=0;e.nextAttack=at+enemyInterval(e.speed);}
+    for(const e of s.enemies){e.hp=e.max;e.rewarded=false;e.stunnedUntil=0;e.nextBleedAt=null;e.bleedTicks=0;e.nextAttack=at+enemyInterval(e.speed,false,clock);}
     s.generation++;
    }else{
     heroWorldAttack(c.combat,c.techniques,s.hero,living,at,(e,w)=>c.outgoing(e as Enemy,w),c.random,{boss,storySoldier:false,guardian:halfStrike&&specialRules.firstHalfHpAttackMultiplier>1,statusRules:c.statusRules});
     for(const e of living){reward(e,at);if(s.status!=='running')return;}
    }
-   s.nextHeroAttack+=heroInterval(s.hero.speed,s.hero.attackSpeedPct,at<s.hero.greenUntil);
+   s.nextHeroAttack+=heroInterval(s.hero.speed,s.hero.attackSpeedPct,at<s.hero.greenUntil,clock);
   }
   for(const e of s.enemies){
    if(e.hp<=0)continue;
    const special=!!e.halfStrikePending&&e.stunnedUntil<=at;
    if(!special&&e.nextAttack>at)continue;
-   if(special){e.halfStrikePending=false;}else e.nextAttack+=enemyInterval(e.speed,boss);
+   if(special){e.halfStrikePending=false;}else e.nextAttack+=enemyInterval(e.speed,boss,clock);
    // A special strike does not consume the ordinary attack; advance a coincident ordinary clock on the next event.
-   if(special&&e.nextAttack<=at)e.nextAttack=at+enemyInterval(e.speed,boss);
+   if(special&&e.nextAttack<=at)e.nextAttack=at+enemyInterval(e.speed,boss,clock);
    if(e.stunnedUntil>at)continue;
    enemyWorldAttack(c.combat,s.hero,c.incoming(e),c.random,{boss,monsterReductionPct:c.monsterReductionPct,bossReductionPct:c.bossReductionPct,special,specialMultiplier:specialRules.firstHalfHpAttackMultiplier});
    if(s.hero.hp<=0){finish('loss');return;}
   }
-  if(s.nextZenUse<=at){autoBeans(s.hero,at,c.beans,c.consume,c.beanRules);s.nextZenUse+=WORLD_CLOCK.beanCheckMs;}
+  if(s.nextZenUse<=at){autoBeans(s.hero,at,c.beans,c.consume,c.beanRules);s.nextZenUse+=clock.beanCheckMs;}
  },maxEvents);
  if(s.status==='finished'&&!s.outcome)s.outcome='expired';
  return {...result,outcome:s.outcome};
