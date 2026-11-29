@@ -1,3 +1,4 @@
+import {beginGmReceipt,saveGmReceipt} from './gm-receipt.mjs';
 import {deliverMail} from './mail.mjs';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export async function sendGmMail(pool,actorId,input){
@@ -9,6 +10,8 @@ export async function sendGmMail(pool,actorId,input){
   await c.query('BEGIN');
   const roles=await c.query("SELECT role FROM account_roles WHERE account_id=$1 AND role IN ('gm','admin') FOR SHARE",[actorId]);
   if(!roles.rowCount)throw Error('forbidden');
+  const receipt=await beginGmReceipt(c,actorId,input.operationId,'mail',[input.recipientId,input.subject.trim(),input.body,a&&[a.definitionId,a.qualityId,a.quantity]]);
+  if(receipt?.previous){await c.query('COMMIT');return {...receipt.previous,replayed:true};}
   const target=await c.query('SELECT id FROM characters WHERE id=$1 FOR UPDATE',[input.recipientId]);
   if(!target.rowCount)throw Error('not_found');
   if(a){
@@ -17,6 +20,7 @@ export async function sendGmMail(pool,actorId,input){
   }
   const message=await deliverMail(c,{recipientId:input.recipientId,senderLabel:'GM',subject:input.subject.trim(),body:input.body,attachment:a});
   await c.query("INSERT INTO admin_audit(actor_id,action,target_id,details) VALUES($1,'character.mail.send',$2,$3::jsonb)",[actorId,input.recipientId,JSON.stringify({messageId:message.id,subject:input.subject.trim(),attachment:a})]);
+  await saveGmReceipt(c,actorId,receipt,{message});
   await c.query('COMMIT');return {message};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
