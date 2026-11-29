@@ -28,3 +28,17 @@ export async function recordSmithExperience(db,{characterId,operationId,kind,tie
   [characterId,operationId,kind,tier,success,result.gained,result.progress.total]);
  return {...result,replayed:false};
 }
+
+export function smithCheckpoints(rules){
+ return [
+ ['trainingResultCheckpoint','Wynik treningu','chance','%'],
+ ['smithDropCheckpoint','Szansa na drop materiałów kowalskich','chance','%'],
+ ['experienceCheckpoint','Doświadczenie kowalstwa (gdy przyznawane EXP > 0)','bonus',''],
+ ['upgradeCheckpoint','Szansa ulepszenia','chance','%'],
+ ['trainingBaseCheckpoint','Baza treningu','chance','%'],
+ ['qualityCheckpoint','Szansa podniesienia jakości','chance','%']
+ ].flatMap(([key,label,field,unit])=>{
+  const checkpoint=rules[key]??smithProfessionV1[key];
+  return checkpoint?[{level:checkpoint.level,label,bonus:checkpoint[field],unit}]:[];
+ }).sort((a,b)=>a.level-b.level);
+}
