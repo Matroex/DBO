@@ -50,3 +50,23 @@ test('essence reroll counts the paired average bonuses in edited pools',()=>{
  assert.equal(result.attributes.plans.length,3);
  assert.equal(resolveStoredPlans({},'esencja',result.attributes).planBonuses.length,3);
 });
+
+test('edited essence pools never produce incomplete average pairs or impossible rolls',()=>{
+ for(let size=0;size<=4;size++){
+  const config=defaultPlanConfig();config.chips.esencja=config.chips.esencja.slice(0,size);
+  for(let count=0;count<=4;count++){
+   const item={id:'essence',slot:'esencja',attributes:{plans:[['strengthPct',2,0],['speedPct',3,0],['critDamage',4,0],['armorPenetration',5,0]].slice(0,count)}};
+   const q=quotePlanOperation(item,'updating-chip',config);
+   assert.equal(Boolean(q),size>0&&count>0&&count<=size+2);
+   if(!q)continue;
+   for(const sample of [0,.1,.5,.9,.999]){
+    const result=resolvePlanOperation(item,'updating-chip',()=>sample,config);
+    const accepted=resolveStoredPlans({},'esencja',result.attributes).planBonuses;
+    assert.equal(accepted.length,count);
+    const values=Object.fromEntries(accepted.map(([k,v])=>[k,v]));
+    assert.equal(Object.hasOwn(values,'averageDamagePct'),Object.hasOwn(values,'averageTechniqueDamagePct'));
+    if(Object.hasOwn(values,'averageDamagePct'))assert.ok(validPair(values.averageDamagePct,values.averageTechniqueDamagePct));
+   }
+  }
+ }
+});
