@@ -58,3 +58,21 @@ test('invalid direct combat inputs cannot produce negative damage',()=>{
  near(hit(100,0,{},false,2).damage,0);
  near(hit(100,0,{},false,0,{},-2).damage,100);
 });
+
+test('combat layout validates unlocked moves and cooldown spacing',()=>{
+ const app=fs.readFileSync(path.join(__dirname,'../js/app.js'),'utf8');
+ const start=app.indexOf('const DBI_COMBAT_COOLDOWNS=');
+ const end=app.indexOf('function dbiCombatLayoutGet(',start);
+ assert.ok(start>=0&&end>start);
+ const ctx=vm.createContext({});
+ vm.runInContext(app.slice(start,end),ctx);
+ const result=vm.runInContext(`(()=>{
+  const raw=Array(25).fill(null);
+  raw[0]='tech:fala_uderzeniowa';raw[13]=raw[0];raw[14]=raw[0];
+  raw[1]='skill:bron';raw[2]=raw[1];raw[3]=raw[1];
+  raw[4]='tech:locked';raw[22]='skill:bron';
+  const moves=dbiCombatNormalizeMoves(raw,new Set([raw[0],raw[1]]));
+  return JSON.stringify([moves.length,moves.map((id,i)=>id?i:null).filter(i=>i!==null),dbiCombatNormalizeMoves({0:raw[0]}).every(id=>id===null)]);
+ })()`,ctx);
+ assert.deepEqual(JSON.parse(result),[21,[0,1,3,14],true]);
+});
