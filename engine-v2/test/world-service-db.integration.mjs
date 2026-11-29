@@ -35,6 +35,21 @@ test('world battle settles server-derived rewards and claims once',async()=>{
  await pool.query("UPDATE active_world_battles SET state=jsonb_set(state,'{pendingLoot}', '[{\"definitionId\":\"fixture\",\"qualityId\":\"fixture\",\"quantity\":1}]'::jsonb) WHERE id=$1",[battle.id]);
  await assert.rejects(service.start(owner,id,'forest:mob:0'),/world_loot_pending/);
  await pool.query('UPDATE active_world_battles SET state=$2::jsonb WHERE id=$1',[battle.id,JSON.stringify(row.state)]);
+ // Failed preflight must leave both inventory and pending loot untouched.
+ const originalInventory=(await pool.query('SELECT id,quantity FROM inventory_items WHERE character_id=$1 ORDER BY id',[id])).rows;
+ const originalGold=(await pool.query("SELECT balance FROM wallets WHERE character_id=$1 AND currency_id='gold'",[id])).rows[0].balance;
+ for(const [loot,error] of [
+  [[{definitionId:'dragon-ball-dust',qualityId:'common',quantity:1},{definitionId:'dragon-ball-dust',qualityId:'invalid-quality',quantity:1}],/Invalid item definition or quality/],
+  [[{definitionId:'dragon-ball-dust',qualityId:'common',quantity:6000000001}],/Inventory full/]
+ ]){
+  const pending={...row.state,pendingLoot:loot,lootClaimed:false};
+  await pool.query('UPDATE active_world_battles SET state=$2::jsonb WHERE id=$1',[battle.id,JSON.stringify(pending)]);
+  await assert.rejects(service.claim(owner,id,battle.id),error);
+  assert.deepEqual((await pool.query('SELECT state FROM active_world_battles WHERE id=$1',[battle.id])).rows[0].state,pending);
+  assert.deepEqual((await pool.query('SELECT id,quantity FROM inventory_items WHERE character_id=$1 ORDER BY id',[id])).rows,originalInventory);
+  assert.equal((await pool.query("SELECT balance FROM wallets WHERE character_id=$1 AND currency_id='gold'",[id])).rows[0].balance,originalGold);
+ }
+ await pool.query('UPDATE active_world_battles SET state=$2::jsonb WHERE id=$1',[battle.id,JSON.stringify(row.state)]);
  const claims=await Promise.all([service.claim(owner,id,battle.id),service.claim(owner,id,battle.id)]);
  assert.equal(claims.filter(x=>x.replayed).length,1);
  assert.deepEqual(claims[0].items,claims[1].items);
