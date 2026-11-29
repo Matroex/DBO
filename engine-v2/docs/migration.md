@@ -53,4 +53,4 @@ Import jest atomowy, zachowuje identyfikatory definicji, jakości, ulepszenia, o
 
 Import testowy obsługuje również rangi umiejętności, doświadczenie kowalstwa, odblokowane techniki i zapisane układy walki. Weryfikuje budżet punktów umiejętności, wymagania drzewa i własność technik. Nieobsługiwane sesje oraz postępy fabularne nadal blokują import.
 
-Rozwój duchowy: import zachowuje zakończony stan, rangi bonusów, punkty ułamkowe i archiwalną historię awansów. Aktywne lub nierozliczone sesje nauki wymagają rozliczenia przed eksportem. Historia pozostaje w osobnej tabeli archiwalnej, nie jest jeszcze wyświetlana w interfejsie.
+Rozwój duchowy: import zachowuje zakończony stan, rangi bonusów, punkty ułamkowe i archiwalną historię awansów. Aktywne lub nierozliczone sesje nauki wymagają rozliczenia przed eksportem. Historia importowana pozostaje w osobnej tabeli archiwalnej. Migracja 070 dodaje trwały zapis nowych awansów w tej samej transakcji co rozliczenie nauki. API właściciela postaci zwraca oba źródła, a panel wyświetla maksymalnie 15 najnowszych wpisów. Awansów sprzed migracji 070, których nie ma w archiwum, nie rekonstruujemy.
