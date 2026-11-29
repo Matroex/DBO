@@ -256,13 +256,19 @@ for(const [kind,queryId,buttonId] of [['characters','gmMailCharacterQuery','gmMa
   });
  };
 }
+const pendingGmOperations=new Map();
+function gmOperation(action,payload){
+ const key=action+':'+JSON.stringify(payload);
+ if(!pendingGmOperations.has(key))pendingGmOperations.set(key,crypto.randomUUID());
+ return {key,input:{...payload,operationId:pendingGmOperations.get(key)}};
+}
 $('gmGrantItem').onclick=async()=>{
  if(busy||!gmMailAllowed||!api.authenticated()||currentPage!=='gm-mail')return;
  const recipientId=$('gmMailRecipient').value,definitionId=$('gmMailItem').value,qualityId=$('gmMailQuality').value,quantity=Number($('gmMailQuantity').value);
  if(!recipientId||!definitionId||!qualityId||!Number.isSafeInteger(quantity)||quantity<1||quantity>4000){$('gmMailStatus').textContent='Wybierz odbiorcę, przedmiot, jakość i prawidłową ilość.';return;}
  const recipient=$('gmMailRecipient').selectedOptions[0].textContent,item=$('gmMailItem').selectedOptions[0].textContent;
  if(!window.confirm('Dodać '+quantity+' × '+item+' ('+qualityId+') do ekwipunku '+recipient+'?'))return;
- await run(async()=>{await api.grantGmItem({recipientId,definitionId,qualityId,quantity});$('gmMailStatus').textContent='Przedmioty dodane do ekwipunku.';if(recipientId===id())await refresh();});
+ await run(async()=>{const op=gmOperation('grant',{recipientId,definitionId,qualityId,quantity});await api.grantGmItem(op.input);pendingGmOperations.delete(op.key);$('gmMailStatus').textContent='Przedmioty dodane do ekwipunku.';if(recipientId===id())await refresh();});
 };
 let gmStatsSnapshot=null;
 function clearGmStats(){
@@ -338,7 +344,7 @@ $('gmMailForm').onsubmit=async e=>{
  const recipientId=$('gmMailRecipient').value.trim(),subject=$('gmMailSubject').value.trim(),body=$('gmMailBody').value,definitionId=$('gmMailItem').value.trim(),qualityId=$('gmMailQuality').value.trim(),quantity=Number($('gmMailQuantity').value);
  if((definitionId||qualityId)&&(!definitionId||!qualityId||!Number.isInteger(quantity)||quantity<1||quantity>4000)){$('gmMailStatus').textContent='Uzupełnij poprawnie wszystkie dane załącznika.';return;}
  if(!window.confirm('Wysłać wiadomość GM do postaci '+recipientId+'?'))return;
- await run(async()=>{const result=await api.sendGmMail({recipientId,subject,body,...(definitionId?{attachment:{definitionId,qualityId,quantity}}:{})});$('gmMailStatus').textContent='Wysłano wiadomość: '+result.message.id;$('gmMailForm').reset();resetGmMailChoices();});
+ await run(async()=>{const op=gmOperation('mail',{recipientId,subject,body,...(definitionId?{attachment:{definitionId,qualityId,quantity}}:{})});const result=await api.sendGmMail(op.input);pendingGmOperations.delete(op.key);$('gmMailStatus').textContent='Wysłano wiadomość: '+result.message.id;$('gmMailForm').reset();resetGmMailChoices();});
 };
 for(const name of ['SPOŁECZNOŚĆ','BAZA WIEDZY']){
  const button=document.createElement('button');button.type='button';button.textContent=name;button.dataset.pending='1';button.disabled=true;button.title='Moduł oczekuje na integrację z serwerem';$('nav').append(button);
@@ -359,7 +365,7 @@ function renderHud(){
  showPage(currentPage,currentLabel);
 }
 function render(){
- if(!api.authenticated()){gmMailAllowed=false;gmMailButton.hidden=true;$('gmMailForm').reset();resetGmMailChoices();$('gmMailStatus').textContent='';$('gmStatForm').reset();$('gmStatStatus').textContent='';}
+ if(!api.authenticated()){pendingGmOperations.clear();gmMailAllowed=false;gmMailButton.hidden=true;$('gmMailForm').reset();resetGmMailChoices();$('gmMailStatus').textContent='';$('gmStatForm').reset();$('gmStatStatus').textContent='';}
  $('auth').hidden=api.authenticated();$('roster').hidden=!api.authenticated()||!!id();$('game').hidden=!api.authenticated()||!id()||!view;
  for(const b of document.querySelectorAll('button'))b.disabled=busy||b.dataset.pending==='1';
  $('storyBattleClose').disabled=false;
