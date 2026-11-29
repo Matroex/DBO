@@ -39,6 +39,8 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch}={}){
   spirit:id=>request(character(id,'/spirit')),
   startSpirit:(id,minutes)=>post(character(id,'/spirit/start'),{minutes}),
   cancelSpirit:id=>post(character(id,'/spirit/cancel'),{}),
+  techniques:id=>request(character(id,'/techniques')),
+  upgradeTechnique:(id,techniqueId,expectedRank)=>post(character(id,'/techniques'),{techniqueId,expectedRank}),
   combatLayout:(id,mode)=>request(character(id,'/combat-layout/'+combatMode(mode))),
   saveCombatLayout:(id,mode,moves)=>post(character(id,'/combat-layout/'+combatMode(mode)),{moves}),
   battle:id=>request(character(id,'/world-battle')),
