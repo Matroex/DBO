@@ -25,7 +25,8 @@ export function previewLegacyImport(bundle,definitions){
   for(const entry of account.characters){
    if(!record(entry)||!record(entry.character)||!record(entry.save))throw Error('invalid_export_character');
    const c=entry.character,save=entry.save;
-   if(typeof c.id!=='string'||!c.id||ids.has(c.id)||typeof c.name!=='string'||!c.name.trim())throw Error('invalid_export_identity');
+   if(typeof c.id!=='string'||!c.id||typeof c.name!=='string'||!c.name.trim())throw Error('invalid_export_identity');
+   if(ids.has(c.id))throw Error('duplicate_export_identity');
    ids.add(c.id);
    const issues=new Set(),unmappedFields=Object.keys(save).filter(k=>!Object.values(knownKeys).includes(k)).sort();
    const name=c.name.trim().toLowerCase();if(names.has(name))issues.add('duplicate_character_name');names.add(name);
