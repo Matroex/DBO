@@ -311,8 +311,43 @@ function renderWorld(){
  const receipt=lootReceipt?.characterId===id()?lootReceipt:null;
  $('lootReceipt').textContent=recovery?'Odbiór niepotwierdzony. Sprawdź wynik tej samej operacji.':receipt?'Serwer potwierdził odbiór łupu'+(receipt.replayed?' (odzyskano potwierdzenie)':'')+'. Pozycje ekwipunku: '+receipt.items.length+'.':' ';
  $('battleAutoStatus').textContent=b?.status==='running'?(battlePollPaused?'Automatyczna synchronizacja wstrzymana — odśwież stan walki.':'Automatyczna synchronizacja aktywna'):(b?.status==='finished'?'Wynik: '+(b.outcome??'—'):'');
- lines('battleEnemies',(b?.enemies??[]).map(e=>e.id+' · HP: '+e.hp+'/'+e.maxHp));
+ renderBattlePanel(w);
 }
+let hiddenBattleId=null,shownBattleId=null;
+function battleMeter(label,value,max,kind){
+ const row=document.createElement('div'),caption=document.createElement('span'),bar=document.createElement('progress');row.className='engine-battle-meter '+kind;
+ caption.textContent=label+': '+displayNumber(value)+' / '+displayNumber(max);bar.max=Math.max(1,Number(max)||1);bar.value=Math.max(0,Math.min(bar.max,Number(value)||0));bar.setAttribute('aria-label',caption.textContent);row.append(caption,bar);return row;
+}
+function renderBattlePanel(w){
+ const b=w?.battle,hasBattle=!!b;
+ if(b?.id!==shownBattleId){shownBattleId=b?.id??null;hiddenBattleId=null;}
+ $('engineBattlePanel').hidden=!hasBattle||hiddenBattleId===b?.id;
+ $('battleShow').hidden=!hasBattle||hiddenBattleId!==b?.id;
+ if(!b)return;
+ $('battleLocation').textContent=w.map?.name??'Świat';
+ const outcomes={victory:'Zwycięstwo',defeat:'Porażka',stopped:'Walka przerwana'};
+ $('battleTitle').textContent=b.status==='running'?'Trwająca walka':outcomes[b.outcome]??'Walka zakończona';
+ const hero=$('battleHero');hero.replaceChildren();
+ const name=document.createElement('strong');name.textContent=view?.profile?.name??'Wojownik';hero.append(name,battleMeter('HP',b.hero.hp,b.hero.maxHp,'hp'),battleMeter('KI',b.hero.ki,b.hero.maxKi,'ki'));
+ const enemies=$('battleEnemies');enemies.replaceChildren();enemies.style.setProperty('--enemy-count',String(Math.max(1,Math.min(3,b.enemies.length))));
+ for(const enemy of b.enemies){
+  const card=document.createElement('article'),title=document.createElement('strong'),level=document.createElement('small');
+  card.className='world-enemy'+(enemy.hp<=0?' defeated':'');title.textContent=enemy.name??w.map?.encounters?.find(e=>e.id===enemy.id)?.name??enemy.id;level.textContent=enemy.level?'Poziom '+enemy.level:enemy.hp<=0?'Pokonany':'';
+  card.append(title,level,battleMeter('HP',enemy.hp,enemy.maxHp,'enemy'));enemies.append(card);
+ }
+ statRows('battleTotals',[['Pokonani przeciwnicy',b.kills],['Zdobyte doświadczenie',b.earnedXp],['Zdobyte złoto',b.earnedGold]]);
+ const loot=$('battleLoot');loot.replaceChildren();
+ for(const item of b.pendingLoot??[]){
+  const known=(view.inventory.items??[]).find(i=>i.definition_id===item.definitionId)?.definition;
+  const tile=document.createElement('div'),name=document.createElement('span'),quantity=document.createElement('strong');tile.className='engine-battle-loot quality-'+item.qualityId;
+  const art=itemArt({definition:known});if(art)tile.append(art);
+  name.textContent=known?.name??item.definitionId;quantity.textContent='×'+item.quantity;tile.append(name,quantity);loot.append(tile);
+ }
+ if(!loot.children.length)loot.textContent=b.status==='running'?'Łup zostanie udostępniony po zakończeniu walki.':b.lootClaimed?'Łup odebrany.':'Brak łupu.';
+ $('battleStop').hidden=b.status!=='running';$('battleSettle').hidden=b.status!=='running'||!battlePollPaused;$('battleClaim').hidden=b.status!=='finished'||b.lootClaimed||!b.pendingLoot.length;
+}
+$('battleHide').onclick=()=>{hiddenBattleId=world?.battle?.id??null;renderBattlePanel(world);};
+$('battleShow').onclick=()=>{hiddenBattleId=null;renderBattlePanel(world);};
 const worldArtCache=new Map();
 function worldImage(path){
  if(typeof path!=='string'||!/^assets\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.(png|webp|jpe?g|gif)$/i.test(path))return null;
