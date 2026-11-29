@@ -4,10 +4,16 @@ services:
     build: .
     environment:
       DBO_BIND_HOST: 0.0.0.0
+      DBO_LOCAL_DOCKER: '1'
+      DBO_WORLD_RUNTIME: staging
+      DBO_WORLD_LAB: '1'
       PGHOST: postgres
       PGDATABASE: dboidle
       PGUSER: dboidle
       PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in local .env}
+    volumes:
+      - ../data:/data:ro
+      - ../assets:/assets:ro
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:
