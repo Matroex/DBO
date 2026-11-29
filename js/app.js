@@ -553,15 +553,17 @@ function dbiTournamentResolve(date,category){
  }
  state.rounds=rounds;state.winner={id:current[0].id,name:current[0].name,npc:!!current[0].npc};
  state.finished=true;state.finishedAt=Date.now();
- dbiTournamentWrite(date,category.id,state);
- dbiTournamentAward(date,category,state);
- // Licznik zwycięstw aktualizujemy tylko raz dla zwycięzcy turnieju.
+ // Wynik i licznik zwycięstw zapisujemy razem, przed przyznaniem nagrody.
+ const writes=[[dbiTournamentKey(date,category.id),state]];
  if(!state.winner.npc){
   const key='dboidle_dashboard_v1_'+state.winner.id;
   const dashboard=dbiRankRead(key,{});
   dashboard.tournaments=Math.max(0,Math.trunc(Number(dashboard.tournaments)||0))+1;
-  localStorage.setItem(key,JSON.stringify(dashboard));
+  writes.push([key,dashboard]);
  }
+ try{window.DBILocalPost.write(writes)}
+ catch(error){console.error('Zapis wyniku turnieju:',error);return dbiTournamentRead(date,category.id)}
+ dbiTournamentAward(date,category,state);
  return state;
 }
 function dbiTournamentEnroll(category,date){
