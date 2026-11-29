@@ -823,3 +823,5 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 }
 
 #game #layoutRounds.dbi-combat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}#game .dbi-combat-source[aria-pressed=true]{border-color:#edc76d;box-shadow:0 0 0 1px #edc76d}#game .dbi-combat-source{margin:0;width:100%;text-align:left}#game .dbi-combat-slot{margin:0;min-width:0}#game .dbi-tech-card{grid-template-columns:minmax(100px,170px) minmax(0,1fr)}
+
+#game .engine-world #worldOverview{display:block;width:100%;height:auto;max-height:78vh;object-fit:contain;background:#091320;border:1px solid #69839e;image-rendering:pixelated;cursor:crosshair}#game .engine-world #worldCommands{border:1px solid #69839e;background:#12263a;padding:12px}#game .engine-world .world-legend{font-size:12px;color:#bdd0df}
