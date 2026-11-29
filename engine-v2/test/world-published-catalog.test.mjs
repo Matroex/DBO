@@ -48,3 +48,21 @@ test('map and approved geometry are read together from the same publication',asy
  assert.equal((await catalog.loadMapWithGeometry(null,'b')).geometry.complete,false);
  assert.equal(await catalog.loadMapWithGeometry(null,'missing'),null);
 });
+
+test('geometry review accepts interaction near a blocked portal marker without relocating it',()=>{
+ const world=snapshot();
+ world.maps[0].portals.push({portalId:'p',x:100,y:100,to:'b',arrivalMode:'spawn'});
+ world.maps[0].geometry.blocked.push([90,90,110,110]);
+ assert.equal(reviewWorldGeometry(world).maps[0].ok,true);
+ world.maps[0].geometry.blocked.push([40,40,160,160]);
+ assert.ok(reviewWorldGeometry(world).maps[0].issues.includes('blocked_portal:p'));
+});
+test('linked portal only map does not need an invented spawn',()=>{
+ const world=snapshot();
+ delete world.maps[1].spawn;
+ world.maps[0].portals.push({portalId:'a',x:100,y:100,to:'b',arrivalMode:'portal',targetPortalId:'b'});
+ world.maps[1].portals.push({portalId:'b',x:100,y:100,to:'a',arrivalMode:'portal',targetPortalId:'a'});
+ assert.equal(reviewWorldGeometry(world).ok,true);
+ world.maps[0].portals[0]={portalId:'a',x:100,y:100,to:'b',arrivalMode:'spawn'};
+ assert.ok(reviewWorldGeometry(world).maps[1].issues.includes('blocked_or_missing_spawn'));
+});

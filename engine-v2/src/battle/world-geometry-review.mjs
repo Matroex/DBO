@@ -20,13 +20,25 @@ export function reviewWorldGeometry(snapshot){
   if(g.terrace&&(![g.terrace.x,g.terrace.y,g.terrace.r].every(finite)||g.terrace.r<=0||!Array.isArray(g.terrace.cells)||!g.terrace.cells.every(rect)))return false;
   return true;
  };
+ // A portal is usable within 58px, not necessarily on its marker.
+ // Sample actual walkable points conservatively; this is not a full connectivity proof.
+ const portalReachable=(g,p)=>{
+  if(point(g,p))return true;
+  for(let r=4;r<58;r+=4)for(let i=0;i<32;i++){
+   const angle=i*Math.PI/16;
+   if(point(g,{x:p.x+r*Math.cos(angle),y:p.y+r*Math.sin(angle)}))return true;
+  }
+  return false;
+ };
  const rows=pack.maps.map(m=>{
   const issues=[],g=m.geometry;
   if(!validGeometry(g))issues.push('invalid_geometry');
   else{
-   if(!point(g,m.spawn))issues.push('blocked_or_missing_spawn');
+   const incoming=pack.maps.flatMap(src=>src.portals.filter(p=>p.to===m.id));
+   const linkedOnly=m.spawn==null&&incoming.length>0&&incoming.every(p=>p.arrivalMode==='portal');
+   if(!linkedOnly&&!point(g,m.spawn))issues.push('blocked_or_missing_spawn');
    for(const p of m.portals){
-    if(!point(g,p))issues.push('blocked_portal:'+ (p.portalId??p.to));
+    if(!portalReachable(g,p))issues.push('blocked_portal:'+ (p.portalId??p.to));
     const dest=maps.get(p.to),dg=dest?.geometry;
     if(!validGeometry(dg)){issues.push('missing_destination_geometry:'+p.to);continue;}
     let arrival;
