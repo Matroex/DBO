@@ -12,7 +12,7 @@ test('authenticated world HTTP lifecycle restores position, battle and rewards',
  const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
  // Deliberately deny movement and portals until production map adapters exist.
  const worldTestAdapters={movement:{loadGeometry:async()=>null,loadMoveSpeedPct:async()=>0,maxElapsedMs:100},portals:{resolvePortal:async()=>null}};
- const server=makeServer({pool,worldLab:true,worldTestAdapters}).listen(0,'127.0.0.1');
+ const server=makeServer({pool,worldLab:true,worldTestAdapters,onInternalError:error=>console.error('World integration internal error:',error.stack??error.message)}).listen(0,'127.0.0.1');
  try{
  await once(server,'listening');
  const baseUrl='http://127.0.0.1:'+server.address().port;
