@@ -4,7 +4,11 @@
 const KEY='dboidle_guilds_v1';
 const TABS=['Główna','Członkowie','Planeta','Wojny','Zaproszenia','Depozyt','Grupowa','Notatki','Ekonomia','Ustawienia'];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const read=()=>{try{const d=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(d)?d:[]}catch{return []}};
+const read=()=>{try{
+ const d=JSON.parse(localStorage.getItem(KEY)||'[]');
+ if(!Array.isArray(d))return [];
+ return d.filter(g=>g&&typeof g.id==='string'&&typeof g.name==='string'&&typeof g.tag==='string'&&Array.isArray(g.members)).map(g=>({...g,members:g.members.filter(m=>m&&typeof m.id==='string'&&typeof m.name==='string'),invites:Array.isArray(g.invites)?g.invites:[],log:Array.isArray(g.log)?g.log:[]}));
+}catch{return []}};
 const write=(d,extra=[])=>window.DBILocalPost.writeRaw([[KEY,JSON.stringify(d)],...extra]);
 const current=()=>({id:String(dbiActive?.id||''),name:String(dbiCharacters?.[dbiCharacterIndex]?.name||'Postać'),account:String(dbiSession?.name||'').toLowerCase()});
 const goldKey=id=>'dboidle_gold_v1_'+id;
@@ -129,7 +133,8 @@ const buildings=[
  ['arena','Arena walki',50,0.1,'% do wszystkich statystyk']
 ];
 const balance=g=>Number(g.premiumBalance)||0;
-const buildingLevel=(g,key)=>Math.max(0,Math.min(buildings.find(b=>b[0]===key)[2],Math.trunc(g.buildings?.[key])||0));
+const boundedLevel=(value,max,min=0)=>{const n=Number(value);return Number.isFinite(n)?Math.max(min,Math.min(max,Math.trunc(n))):min};
+const buildingLevel=(g,key)=>boundedLevel(g.buildings?.[key],buildings.find(b=>b[0]===key)?.[2]??0);
 const capacity=g=>50+2*buildingLevel(g,'hq');
 function treasury(g){
  // Wyłącznie układ Depozytu. Saldo i obsługa obu wpłat pozostają w bindEconomy().
@@ -215,7 +220,9 @@ function bindEconomy(root,shown){
    if(amount>before)throw Error('Za mało Zeni na postaci.');
    if(!Number.isSafeInteger(balance(g)+amount))throw Error('Przekroczono limit salda.');
    const member=g.members.find(m=>m.id===id);
-   member.contributions={...member.contributions,premium:(member.contributions?.premium||0)+amount};
+   const contributed=Number(member.contributions?.premium??0);
+   if(!Number.isSafeInteger(contributed)||contributed<0||!Number.isSafeInteger(contributed+amount))throw Error('Nieprawidłowy licznik wkładu członka.');
+   member.contributions={...member.contributions,premium:contributed+amount};
    g.premiumBalance=balance(g)+amount;
    if(!Number.isSafeInteger(before))throw Error('Nieprawidłowe saldo.');
    save([[key,String(before-amount)]]);
@@ -243,7 +250,7 @@ function bindEconomy(root,shown){
 }
 
 function guildBonuses(level){
- const n=Math.max(0,Math.min(50,Math.trunc(Number(level)||0)));
+ const n=boundedLevel(level,50);
  const percent=n>=40;
  const extra=Math.max(0,n-40);
  return {
@@ -256,7 +263,7 @@ function guildBonuses(level){
   defensePct:percent?1+extra*.5:0,mobLevel:n===50?120:0,training:0,education:0,smith:0,regen:0,warLimitBonus:0,depositExpPct:0
  };
 }
-const clanLevel=g=>g?Math.max(1,Math.min(50,Math.trunc(Number(g.level)||1))):0;
+const clanLevel=g=>g?boundedLevel(g.level,50,1):0;
 let savedGuilds,memberBonuses=new Map();
 function bonusesFor(id){
  const raw=localStorage.getItem(KEY);
