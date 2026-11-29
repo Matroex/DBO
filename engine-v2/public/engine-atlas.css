@@ -845,3 +845,29 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 #game #storyBattleDialog{background:#10243a;color:#e9eef5;border:1px solid #ba985b;border-radius:8px;padding:20px}
 #game #storyBattleDialog::backdrop{background:#000b}
 @media(max-width:800px){#game .engine-mission-layout{grid-template-columns:1fr}}
+
+#game .world-battle{margin:14px 0;padding:18px;border:1px solid #8c754c;background:linear-gradient(145deg,#1b3047,#0b192b);color:#e8e1d4}
+#game .world-battle-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border-bottom:1px solid #8c754c;padding-bottom:12px}
+#game .world-battle-top h2{font:700 25px Georgia,serif;color:#f1d49a;margin:5px 0}
+#game .world-enemies{display:grid;grid-template-columns:repeat(var(--enemy-count,1),minmax(0,1fr));gap:12px;margin:18px 0}
+#game .world-enemy,#game .engine-battle-hero{padding:14px;background:#102336;border:1px solid #536d85;border-radius:5px;min-width:0}
+#game .world-enemy strong,#game .engine-battle-hero>strong{display:block;color:#f5d49c;margin-bottom:9px}
+#game .world-enemy small{display:block;color:#b7c9d9;margin:4px 0}
+#game .world-enemy.defeated{opacity:.55}
+#game .engine-battle-meter{display:grid;gap:5px;margin:9px 0;font-size:12px;font-variant-numeric:tabular-nums}
+#game .engine-battle-meter progress{width:100%;height:11px;appearance:none;border:1px solid #4d6378;background:#081320;border-radius:4px;overflow:hidden}
+#game .engine-battle-meter progress::-webkit-progress-bar{background:#081320}
+#game .engine-battle-meter.hp progress::-webkit-progress-value{background:linear-gradient(90deg,#9c263c,#ed4762)}
+#game .engine-battle-meter.ki progress::-webkit-progress-value{background:linear-gradient(90deg,#12669a,#31b3eb)}
+#game .engine-battle-meter.enemy progress::-webkit-progress-value{background:linear-gradient(90deg,#6c258c,#b65ad1)}
+#game .engine-battle-meter.hp progress::-moz-progress-bar{background:#ed4762}
+#game .engine-battle-meter.ki progress::-moz-progress-bar{background:#31b3eb}
+#game .engine-battle-meter.enemy progress::-moz-progress-bar{background:#b65ad1}
+#game .world-loot-grid{display:flex;flex-wrap:wrap;gap:8px}
+#game .engine-battle-loot{display:grid;justify-items:center;gap:4px;width:100px;padding:8px;background:#0b1929;border:1px solid #8191a2;overflow-wrap:anywhere;text-align:center;font-size:11px}
+#game .engine-battle-loot img{width:48px;height:48px;object-fit:contain}
+#game .engine-battle-loot.quality-rare{border-color:#53b66f}
+#game .engine-battle-loot.quality-epic{border-color:#e44343}
+#game .engine-battle-loot.quality-legendary{border-color:#e7b34a}
+#game .world-battle-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:10px;margin-top:16px}
+@media(max-width:650px){#game .world-enemies{grid-template-columns:1fr}}
