@@ -58,9 +58,11 @@ export function listCrafts(pool,input){
   const {rows:[wallet]}=await db.query("SELECT balance FROM wallets WHERE character_id=$1 AND currency_id='gold'",[characterId]);
   const {rows:stock}=await db.query('SELECT definition_id,sum(quantity)::text AS quantity FROM inventory_items WHERE character_id=$1 AND bag_slot IS NOT NULL GROUP BY definition_id',[characterId]);
   const counts=new Map(stock.map(row=>[row.definition_id,row.quantity]));
-  return {profession,checkpoints:smithCheckpoints(rules),gold:wallet?.balance??'0',pending:pending?{operationId:pending.operation_id,...pending.result}:null,
+  return {race,profession,checkpoints:smithCheckpoints(rules),gold:wallet?.balance??'0',pending:pending?{operationId:pending.operation_id,...pending.result}:null,
    recipes:[...recipes].map(([id,recipe])=>({id,...recipe,
     outputs:recipe.outputs.map(id=>items.get(id).name),
+    outputSlots:[...new Set(recipe.outputs.map(id=>items.get(id).slot).filter(s=>typeof s==='string'))],
+    image:items.get(recipe.outputs[0])?.image??null,
     materials:recipe.materials.map(row=>({...row,name:items.get(row.id).name,image:items.get(row.id).image??null,available:counts.get(row.id)??'0'}))}))};
  });
 }
