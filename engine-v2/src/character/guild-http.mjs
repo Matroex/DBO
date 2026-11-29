@@ -50,14 +50,14 @@ export function guildHandler(auth,pool){
   if(resource==='notes')return {status:200,body:{notes:row.guild_id?row.notes:null,message:row.guild_id?row.message:null,editable:!!row.guild_id&&(row.leader_id===id||row.permissions?.includes('notes')===true)}};
   if(resource==='planet'){
    if(!row.guild_id)return {status:200,body:{planet:null}};
-   const buildings=Object.fromEntries(['pantry','spirit','arena','training','education','smith','beds','wars','command'].map(key=>[key,Math.max(0,Math.min(key==='wars'?5:50,Math.trunc(Number(row.buildings?.[key])||0)))]));
+   const buildings=Object.fromEntries(['hq','pantry','spirit','arena','training','education','smith','beds','wars','command'].map(key=>[key,Math.max(0,Math.min(key==='wars'?5:50,Math.trunc(Number(row.buildings?.[key])||0)))]));
    return {status:200,body:{planet:{buildings}}};
   }
   if(resource){
    if(!row.guild_id)return {status:200,body:{members:[]}};
-   const {rows:members}=await pool.query('SELECT c.id,c.name,c.level,c.race_id,m.permissions FROM guild_members m JOIN characters c ON c.id=m.character_id WHERE m.guild_id=$1 AND EXISTS (SELECT 1 FROM guild_members own JOIN characters owner ON owner.id=own.character_id WHERE own.guild_id=m.guild_id AND owner.id=$2 AND owner.account_id=$3) ORDER BY c.level DESC,c.name,c.id',[row.guild_id,id,account.id]);
+   const {rows:members}=await pool.query('SELECT c.id,c.name,c.level,c.race_id,m.permissions,(SELECT COALESCE(sum(d.amount),0)::text FROM guild_deposit_ledger d WHERE d.guild_id=m.guild_id AND d.character_id=c.id AND d.currency=\'zeni\') AS contributed_zeni,(SELECT COALESCE(sum(d.amount),0)::text FROM guild_deposit_ledger d WHERE d.guild_id=m.guild_id AND d.character_id=c.id AND d.currency=\'exp\') AS contributed_exp FROM guild_members m JOIN characters c ON c.id=m.character_id WHERE m.guild_id=$1 AND EXISTS (SELECT 1 FROM guild_members own JOIN characters owner ON owner.id=own.character_id WHERE own.guild_id=m.guild_id AND owner.id=$2 AND owner.account_id=$3) ORDER BY c.level DESC,c.name,c.id',[row.guild_id,id,account.id]);
    return {status:200,body:{members}};
   }
-  return {status:200,body:{guild:row.guild_id?{id:row.guild_id,name:row.guild_name,tag:row.tag??null,leaderId:row.leader_id??null,canRecruit:row.leader_id===row.id||row.permissions?.includes('recruit')===true,permissions:row.permissions??[],level:row.level,memberCount:row.member_count,bonuses:guildBonuses(row.level,row.buildings)}:null}};
+  return {status:200,body:{guild:row.guild_id?{id:row.guild_id,name:row.guild_name,tag:row.tag??null,leaderId:row.leader_id??null,canRecruit:row.leader_id===row.id||row.permissions?.includes('recruit')===true,permissions:row.permissions??[],level:row.level,memberCount:row.member_count,capacity:50+2*Math.max(0,Math.min(50,Math.trunc(Number(row.buildings?.hq)||0))),bonuses:guildBonuses(row.level,row.buildings)}:null}};
  };
 }
