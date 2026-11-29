@@ -99,10 +99,10 @@ if (!dbiSession?.name) {
       if(!existing){character.stats[key]=defaultValue;upgraded=true}
     }
     if(upgraded)localStorage.setItem(dbiCharactersKey,JSON.stringify(dbiCharacters));
-    level=Math.max(1,Math.min(DBI_MAX_LEVEL,Math.floor(Number(character.level)||1)));
-    exp=Math.max(0,Number(character.exp)||0);
-    if(level>=DBI_MAX_LEVEL)exp=0;
-    else {while(level<DBI_MAX_LEVEL&&exp>=dbiRequiredExp(level)){exp-=dbiRequiredExp(level);level++}}
+    const savedLevel=Number(character.level),savedExp=Number(character.exp);
+    const initialLevel=Number.isFinite(savedLevel)?Math.max(1,Math.min(DBI_MAX_LEVEL,Math.floor(savedLevel))):1;
+    const progress=dbiAdvanceProgress(initialLevel,0,Number.isFinite(savedExp)?Math.max(0,savedExp):0);
+    level=progress.level;exp=progress.exp;
     document.querySelector('#name').textContent=character.name;
     const avatarBox=document.getElementById('hudAvatar');
     avatarBox.textContent=Array.from(character.name.trim())[0]?.toLocaleUpperCase('pl')||'?';
