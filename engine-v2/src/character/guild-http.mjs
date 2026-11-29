@@ -7,8 +7,8 @@ export function guildHandler(auth,pool){
   const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
   const account=token?await auth.authenticate(token):null;
   if(!account)return {status:401,body:{error:'unauthorized'}};
-  const {rows:[row]}=await pool.query('SELECT c.id,m.guild_id,g.level,g.buildings FROM characters c LEFT JOIN guild_members m ON m.character_id=c.id LEFT JOIN guilds g ON g.id=m.guild_id WHERE c.id=$1 AND c.account_id=$2',[id,account.id]);
+  const {rows:[row]}=await pool.query('SELECT c.id,m.guild_id,g.level,g.buildings,(SELECT count(*)::text FROM guild_members gm WHERE gm.guild_id=m.guild_id) AS member_count FROM characters c LEFT JOIN guild_members m ON m.character_id=c.id LEFT JOIN guilds g ON g.id=m.guild_id WHERE c.id=$1 AND c.account_id=$2',[id,account.id]);
   if(!row)return {status:404,body:{error:'not_found'}};
-  return {status:200,body:{guild:row.guild_id?{id:row.guild_id,level:row.level,bonuses:guildBonuses(row.level,row.buildings)}:null}};
+  return {status:200,body:{guild:row.guild_id?{id:row.guild_id,level:row.level,memberCount:row.member_count,bonuses:guildBonuses(row.level,row.buildings)}:null}};
  };
 }
