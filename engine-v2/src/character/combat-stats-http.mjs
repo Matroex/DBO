@@ -19,7 +19,7 @@ export function combatStatsHandler(auth,pool,{loadSnapshot=loadPlayerSnapshot,re
    const vitals={hp:p.maxHp,ki:p.maxKi,maxHp:p.maxHp,maxKi:p.maxKi};
    await restore(c,id,vitals);
    await c.query('COMMIT');
-   return reply(200,{attributes:p.attributes,attack:p.attack,armor:p.armor,vitals});
+   return reply(200,{attributes:p.attributes,attack:p.attack,armor:p.armor,vitals,bonuses:p.bonuses??{}});
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  };
 }
