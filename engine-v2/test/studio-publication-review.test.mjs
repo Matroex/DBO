@@ -27,3 +27,12 @@ test('activation rejects missing or malformed review fingerprints before opening
  for(const expectedFingerprint of [undefined,null,'','invalid','a'.repeat(63),123])await assert.rejects(studio.activate({revisionId:'draft',actorAccountId:'actor',expectedFingerprint}),/content_review_conflict/);
  assert.equal(connections,0);
 });
+
+test('publication fingerprint ignores object key order but detects array order and value changes',async()=>{
+ let data={a:1,b:[2,3]};
+ const studio=new StudioPublication({query:async(sql)=>({rows:sql.includes('FROM content_revisions')?[{id:'existing'}]:[{kind:'other',id:'example',data}]})});
+ const read=async()=>(await studio.review('existing',async()=>[])).fingerprint;
+ const original=await read();data={b:[2,3],a:1};assert.equal(await read(),original);
+ data={b:[3,2],a:1};assert.notEqual(await read(),original);
+ data={b:[2,3],a:2};assert.notEqual(await read(),original);
+});

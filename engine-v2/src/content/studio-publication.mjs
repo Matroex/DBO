@@ -1,6 +1,8 @@
 import {createHash} from 'node:crypto';
 import {auditStudioContent} from './studio-audit.mjs';
-const hash=rows=>createHash('sha256').update(JSON.stringify(rows)).digest('hex');
+// JSON object property order is not a content change. Array order remains significant.
+const canonical=value=>Array.isArray(value)?value.map(canonical):value!==null&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
+const hash=rows=>createHash('sha256').update(JSON.stringify(canonical(rows))).digest('hex');
 const readDefinitions=async(c,id)=>(await c.query('SELECT kind,definition_id AS id,data FROM content_definitions WHERE revision_id=$1 ORDER BY kind,definition_id',[id])).rows;
 // Only for the disposable lab. Never connect this to production before runtime compatibility review.
 export class StudioPublication{
