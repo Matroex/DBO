@@ -3540,7 +3540,7 @@ function start(container,id){stop();const turtleDropKey='dboidle_turtle_first_dr
   const bridge=window.DBIWorldInventory;const ids=kept.map(x=>x.id);
   const result=battleEl.querySelector('#worldResult');
   const earned=sold.reduce((a,x)=>a+x.sell,0)+battle.gold;
-  if(!bridge?.settleBattleRewards?.(ids,earned,battleKey,battle.expCredited?0:battle.exp||0)){
+  if(!bridge?.settleBattleRewards?.(ids,earned,battleKey,battle.expCredited?0:battle.exp||0,battle.started)){
    result.textContent='Nie udało się zapisać nagród. Łupy pozostają do odbioru.';return;
   }
   const count=ids.length;
