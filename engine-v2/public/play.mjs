@@ -66,9 +66,31 @@ function render(){
  lines('profile',[p.name+' · poziom '+p.level,'EXP: '+p.experience+(p.progression&&!p.progression.capped?' / '+p.progression.required:''),...(p.progression?.capped?['Maksymalny poziom']:p.progression?.pendingLevelUp?['Zgromadzone EXP wystarcza na awans — rozliczenie przy następnej nagrodzie']:p.progression?['EXP do kolejnego poziomu: '+p.progression.remaining]:[]),...Object.entries(p.stats).map(([k,v])=>(labels[k]??k)+': '+v),...Object.entries(p.baseVitals??{}).map(([k,v])=>'Bazowe '+k+': '+v),...(view.combat?['HP: '+view.combat.vitals.hp+'/'+view.combat.vitals.maxHp,'KI: '+view.combat.vitals.ki+'/'+view.combat.vitals.maxKi,'Atak: '+view.combat.attack.min+'–'+view.combat.attack.max,'Obrona: '+view.combat.armor,...Object.entries(view.combat.attributes).map(([k,v])=>(labels[k]??k)+' (łącznie): '+v)]:[]),...Object.entries(p.wallets).map(([k,v])=>(labels[k]??k)+': '+v)]);
  renderInventory();
  renderSkills();
- lines('training',t?[labels[t.parameters.attribute]??t.parameters.attribute,'Koniec: '+new Date(t.ends_at).toLocaleString('pl-PL'),'Nagroda: '+t.parameters.reward]:['Brak aktywnego treningu']);
- $('train').disabled=busy||!!t||s.session?.status==='active'||world?.battle?.status==='running';$('claim').disabled=busy||!t?.ready;$('cancelTraining').disabled=busy||!t||t.ready;
+ renderTraining(t,s);
  renderSpirit(s,t);
+}
+const trainingNotes=['Rozwijaj siłę fizyczną wojownika.','Trenuj szybkość swojej postaci.','Zwiększaj wytrzymałość wojownika.','Rozwijaj inteligencję swojej postaci.','Trenuj energię KI.'];
+function buildTrainingChoices(){
+ for(const [i,[key,label]] of Object.entries(Object.entries(labels).slice(0,5))){
+  const button=document.createElement('button'),img=document.createElement('img'),span=document.createElement('span'),name=document.createElement('b'),note=document.createElement('small');
+  button.type='button';button.dataset.attr=key;img.src='/engine-art/ui/attr-'+i+'.webp';img.alt='';name.textContent=label;note.textContent=trainingNotes[i];span.append(name,note);button.append(img,span,document.createElement('i'));
+  button.onclick=()=>{$('attribute').value=key;renderTraining(view.training,view.spirit);void showTrainingPreview();};$('trainingAttributes').append(button);
+ }
+ for(let n=1;n<=6;n++){const button=document.createElement('button');button.type='button';button.dataset.hours=String(n);button.textContent=n+' h';button.onclick=()=>{$('hours').value=String(n);renderTraining(view.training,view.spirit);void showTrainingPreview();};$('trainingHours').append(button);}
+}
+buildTrainingChoices();
+function renderTraining(t,s){
+ if(t){$('attribute').value=t.parameters.attribute;$('hours').value=String(t.parameters.hours);$('trainingPreview').textContent=(labels[t.parameters.attribute]??t.parameters.attribute)+' +'+t.parameters.reward;}
+ for(const button of $('trainingAttributes').children){button.disabled=busy||!!t;button.setAttribute('aria-pressed',String(button.dataset.attr===$('attribute').value));}
+ for(const button of $('trainingHours').children){button.disabled=busy||!!t;button.setAttribute('aria-pressed',String(button.dataset.hours===$('hours').value));}
+ $('train').hidden=!!t;$('claim').hidden=!t?.ready;$('cancelTraining').hidden=!t||!!t.ready;
+ $('train').disabled=busy||!!t||s.session?.status==='active'||world?.battle?.status==='running';
+ $('claim').disabled=busy||!t?.ready;$('cancelTraining').disabled=busy||!t||t.ready;
+ $('training').textContent=t?(t.ready?'Trening zakończony':'Trening w toku'):'Status treningu';
+ $('trainingSessionAttr').textContent=t?labels[t.parameters.attribute]??t.parameters.attribute:'';
+ $('trainingSessionHours').textContent=t?'('+t.parameters.hours+' h)':'';
+ $('trainingStatusMessage').textContent=t?(t.ready?'Odbierz wynik.':'Pozostały czas:'):world?.battle?.status==='running'?'Najpierw zakończ walkę z potworami.':s.session?.status==='active'?'Trwa rozwój duchowy.':'Wybierz atrybut i czas treningu.';
+ renderActivityClock();
 }
 const spiritLabels={stats:'Wszystkie statystyki',training:'Bazowa wartość treningu',exp:'Zdobywane doświadczenie',upgrade:'Szansa ulepszenia przedmiotu',battlePoints:'Punkty walki',adventure:'Pozytywne ukończenie przygody',drop:'Szansa na drop',progress:'Punkty postępu duchowego',gold:'Złoto z walk',boss:'Czas odrodzenia bossa',dungeon:'Limit wejść do dungeonu',attack:'Wartość ataku',combine:'Połączenie przedmiotów',rune:'Osadzenie runy',merchant:'Ceny u handlarzy'};
 let spiritHistoryCharacter=null,spiritHistory=[];
@@ -158,7 +180,9 @@ function renderInventory(){
 }
 function renderActivityClock(){
  const t=view?.training,s=view?.spirit?.session;
- $('trainingClock').textContent=t?(t.ready?'Gotowe do odbioru':'Pozostało: '+formatRemaining(remainingSeconds(t.ends_at))):'';
+ $('trainingClock').textContent=t?(t.ready?'00:00:00':formatRemaining(remainingSeconds(t.ends_at))):'';
+ $('trainingProgress').hidden=!t;
+ if(t){const start=new Date(t.starts_at).getTime(),end=new Date(t.ends_at).getTime();$('trainingProgress').value=end>start?Math.max(0,Math.min(1,(Date.now()-start)/(end-start))):0;}
  $('spiritClock').textContent=s?.status==='active'?'Pozostały czas: '+formatRemaining(remainingSeconds(s.ends_at)):'Pozostały czas: —';
 }
 function renderLayout(){
@@ -316,17 +340,20 @@ $('unequip').onclick=command(()=>api.unequip(id(),$('set').value,$('slot').value
 let previewSerial=0;
 async function showTrainingPreview(){
  const serial=++previewSerial,character=id(),attribute=$('attribute').value,hours=Number($('hours').value),host=$('trainingPreview');
- host.textContent='';
- if(!character||!api.authenticated()||!attribute||!hours)return;
- try{const {preview}=await api.previewTraining(character,attribute,hours);if(serial===previewSerial&&id()===character)host.textContent='Przewidywana nagroda: '+preview.reward+' (przeliczana przy rozpoczęciu)';}
+ if(view?.training)return;
+ host.textContent='—';
+ if(!character||!api.authenticated()||!attribute||!hours||view?.training)return;
+ try{const {preview}=await api.previewTraining(character,attribute,hours);if(serial===previewSerial&&id()===character&&!view?.training)host.textContent=(labels[attribute]??attribute)+' +'+preview.reward;}
  catch{if(serial===previewSerial)host.textContent='Podgląd nagrody niedostępny.';}
 }
 $('attribute').addEventListener('change',showTrainingPreview);
 $('hours').addEventListener('change',showTrainingPreview);
 $('character').addEventListener('change',()=>{void showTrainingPreview();});
 $('train').onclick=command(()=>api.startTraining(id(),$('attribute').value,Number($('hours').value)));
-$('claim').onclick=command(()=>api.finishTraining(id(),view.training.id));
-$('cancelTraining').onclick=command(()=>api.finishTraining(id(),view.training.id,true));
+$('claim').onclick=()=>run(async()=>{await api.finishTraining(id(),view.training.id);await refresh();void showTrainingPreview();});
+$('cancelTraining').onclick=()=>$('trainingCancelDialog').showModal();
+$('trainingCancelBack').onclick=()=>$('trainingCancelDialog').close();
+$('trainingCancelConfirm').onclick=()=>{$('trainingCancelDialog').close();if(view?.training&&!view.training.ready)void run(async()=>{await api.finishTraining(id(),view.training.id,true);await refresh();void showTrainingPreview();});};
 $('learn').onclick=command(()=>api.startSpirit(id(),Number($('minutes').value)));
 $('cancelSpirit').onclick=command(()=>api.cancelSpirit(id()));
 render();
