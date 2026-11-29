@@ -41,6 +41,7 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch}={}){
   changeGuildInvite:(id,action,targetId)=>post(character(id,'/guild/invites'),{action,targetId}),
   guildMembers:id=>request(character(id,'/guild/members')),
   changeGuildMember:(id,action,targetId,permissions)=>post(character(id,'/guild/members'),{action,...(targetId?{targetId}:{}),...(permissions?{permissions}:{})}),
+  ranking:(category,query,page=1)=>post('/community/ranking',{category,query,page}),
   inbox:(id,page=1)=>request(character(id,'/mail/page/'+encodeURIComponent(page))),
   markMailRead:(id,messageId)=>post(character(id,'/mail/'+encodeURIComponent(messageId)+'/read'),{}),
   claimMail:(id,messageId)=>post(character(id,'/mail/'+encodeURIComponent(messageId)+'/claim'),{}),
