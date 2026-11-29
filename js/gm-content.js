@@ -89,10 +89,15 @@ window.DBIContent=(()=>{
   if(validLootTable(value.drops))result.drops=value.drops;
   return result;
  }
+ function validRecipeCost(entry,hasItem,{requireGold=true,allowZeroChance=false,requireChance=true}={}){
+  return !!entry&&(!requireGold||Number.isSafeInteger(entry.gold)&&entry.gold>=0)&&
+   (!requireChance||Number.isFinite(entry.chance)&&entry.chance>=(allowZeroChance?0:Number.MIN_VALUE)&&entry.chance<=100)&&
+   validMaterials(entry.materials,hasItem);
+ }
  function validMaterials(rows,hasItem){
   return Array.isArray(rows)&&rows.length<=30&&new Set(rows.map(row=>row?.id)).size===rows.length&&
    rows.every(row=>row&&hasItem(row.id)&&Number.isSafeInteger(row.count)&&row.count>=1&&row.count<=4000);
  }
  const embeddedImage=value=>typeof value==='string'&&value.length<=400000&&/^data:image\/(?:png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value);
- return {read,save,chests,normalDrops,races,chiPairs,raceId,validMaterials,validLootRow,validLootTable,enemyOverride,embeddedImage};
+ return {read,save,chests,normalDrops,races,chiPairs,raceId,validMaterials,validRecipeCost,validLootRow,validLootTable,enemyOverride,embeddedImage};
 })();
