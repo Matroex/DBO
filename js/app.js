@@ -2697,12 +2697,10 @@ function dbiUpgradeRequirements(level,item,race=dbiCharacterRace(),editing=false
  if(!item||!Number.isSafeInteger(level)||level<0||level>=Number.MAX_SAFE_INTEGER||(!endless&&level>=10))return null;
  const content=window.DBIContent.read();
  const custom=content.upgradeRecipes?.[race+':'+item.id+':'+(level+1)];
- const hasCustom=Number.isFinite(custom?.chance)&&custom.chance>=0&&custom.chance<=100&&
-  window.DBIContent.validMaterials(custom.materials,id=>id!==item.id&&!!itemById(id));
+ const hasCustom=window.DBIContent.validRecipeCost(custom,id=>id!==item.id&&!!itemById(id),{requireGold:false,allowZeroChance:true});
  const evolution=level===9?content.evolutions?.[race+':'+item.id]:null;
  const reforging=level===9&&(!endless||!!dbiReforgeTarget(item,race,content));
- const legacyCost=reforging&&Number.isSafeInteger(evolution?.gold)&&evolution.gold>=0&&
-  window.DBIContent.validMaterials(evolution.materials,id=>id!==item.id&&!!itemById(id));
+ const legacyCost=reforging&&window.DBIContent.validRecipeCost(evolution,id=>id!==item.id&&!!itemById(id),{requireChance:false});
  const skills=dbiSkillBonuses();
  const bonus=editing?0:dbiGuildBonus().smith+skills.upgrade+dbiSmithCheckpointBonus('upgrade')+dbiMainBonus('upgradeChancePct')+Math.max(0,Number(window.DBISpiritual?.currentBonuses?.()?.upgrade)||0);
  const baseline=DBI_UPGRADE_CHANCES[Math.min(level,8)];
@@ -3223,8 +3221,7 @@ function dbiCraftOptions(config){
  });
 }
 function dbiValidCraftCost(entry){
- return entry&&Number.isSafeInteger(entry.gold)&&entry.gold>=0&&Number.isFinite(entry.chance)&&entry.chance>0&&entry.chance<=100&&
-  window.DBIContent.validMaterials(entry.materials,id=>!!itemById(id));
+ return window.DBIContent.validRecipeCost(entry,id=>!!itemById(id));
 }
 function dbiActiveCraftRecipe(config,options){
  if(!dbiCraftSelection.race)return null;
