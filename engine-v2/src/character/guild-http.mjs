@@ -1,14 +1,32 @@
+import {createGuild} from './guild-create.mjs';
 import {guildBonuses} from './guild-bonuses.mjs';
 const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/guild(?:\/(members|planet))?$/i;
 export function guildHandler(auth,pool){
  return async(req,path)=>{
   const match=pattern.exec(path);if(!match)return null;
   const [,id,resource]=match;
-  if(req.method!=='GET')return {status:405,headers:{Allow:'GET'},body:{error:'method_not_allowed'}};
+  if(req.method!=='GET'&&(resource||req.method!=='POST'))return {status:405,headers:{Allow:resource?'GET':'GET, POST'},body:{error:'method_not_allowed'}};
   const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
   const account=token?await auth.authenticate(token):null;
   if(!account)return {status:401,body:{error:'unauthorized'}};
-  const {rows:[row]}=await pool.query('SELECT c.id,m.guild_id,g.name AS guild_name,g.level,g.buildings,(SELECT count(*)::text FROM guild_members gm WHERE gm.guild_id=m.guild_id) AS member_count FROM characters c LEFT JOIN guild_members m ON m.character_id=c.id LEFT JOIN guilds g ON g.id=m.guild_id WHERE c.id=$1 AND c.account_id=$2',[id,account.id]);
+  if(req.method==='POST'){
+   let input;
+   try{
+    if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']??''))throw Error();
+    const chunks=[];let size=0;
+    for await(const chunk of req){size+=chunk.length;if(size>4096)throw Error();chunks.push(chunk);}
+    input=JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!['name','tag','currency'].includes(k)))throw Error();
+   }catch{return {status:400,body:{error:'invalid_request'}};}
+   try{return {status:201,body:{guild:await createGuild(pool,account.id,id,input)}};}
+   catch(e){
+    if(e.message==='invalid_request')return {status:400,body:{error:e.message}};
+    if(e.message==='not_found')return {status:404,body:{error:e.message}};
+    if(['already_member','guild_name_taken','Insufficient funds'].includes(e.message))return {status:409,body:{error:e.message==='Insufficient funds'?'insufficient_funds':e.message}};
+    throw e;
+   }
+  }
+  const {rows:[row]}=await pool.query('SELECT c.id,m.guild_id,g.name AS guild_name,g.tag,g.leader_id,g.level,g.buildings,(SELECT count(*)::text FROM guild_members gm WHERE gm.guild_id=m.guild_id) AS member_count FROM characters c LEFT JOIN guild_members m ON m.character_id=c.id LEFT JOIN guilds g ON g.id=m.guild_id WHERE c.id=$1 AND c.account_id=$2',[id,account.id]);
   if(!row)return {status:404,body:{error:'not_found'}};
   if(resource?.toLowerCase()==='planet'){
    if(!row.guild_id)return {status:200,body:{planet:null}};
@@ -20,6 +38,6 @@ export function guildHandler(auth,pool){
    const {rows:members}=await pool.query('SELECT c.id,c.name,c.level,c.race_id FROM guild_members m JOIN characters c ON c.id=m.character_id WHERE m.guild_id=$1 AND EXISTS (SELECT 1 FROM guild_members own JOIN characters owner ON owner.id=own.character_id WHERE own.guild_id=m.guild_id AND owner.id=$2 AND owner.account_id=$3) ORDER BY c.level DESC,c.name,c.id',[row.guild_id,id,account.id]);
    return {status:200,body:{members}};
   }
-  return {status:200,body:{guild:row.guild_id?{id:row.guild_id,name:row.guild_name,level:row.level,memberCount:row.member_count,bonuses:guildBonuses(row.level,row.buildings)}:null}};
+  return {status:200,body:{guild:row.guild_id?{id:row.guild_id,name:row.guild_name,tag:row.tag??null,leaderId:row.leader_id??null,level:row.level,memberCount:row.member_count,bonuses:guildBonuses(row.level,row.buildings)}:null}};
  };
 }
