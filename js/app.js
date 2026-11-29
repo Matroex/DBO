@@ -4506,7 +4506,8 @@ function dbiFindQuestWhiteBelt(){
  return invIndex===-1?null:{kind:'inventory',index:invIndex};
 }
 // Jednorazowa nagroda mistrza, zapisywana dla konkretnej postaci.
-function dbiGrantStatReward(rewardId,keys,amount,claim=null){
+function dbiGrantStatReward(rewardId,keys,amount,claim=null,grants=[]){
+ if(!Number.isFinite(amount)||amount<=0||!Array.isArray(grants)||grants.some(id=>!itemById(id)))return false;
  if(!dbiActive?.id||dbiCharacterIndex<0)return false;
  const key='dboidle_characters_v1_'+dbiSession.name.toLowerCase();
  try{
@@ -4530,6 +4531,8 @@ function dbiGrantStatReward(rewardId,keys,amount,claim=null){
    }
    const keep=(_,i)=>!remove.has(i);
    if(!dbiSaveInventoryTransaction(inventory.filter(keep),inventoryPlacement.filter(keep),[[key,JSON.stringify(list)],[claim.key,JSON.stringify({stage:claim.stage+1,kills:0})]]))return false;
+  }else if(grants.length){
+   if(!dbiSaveInventoryTransaction([...inventory,...grants],[...inventoryPlacement,...grants.map(()=>null)],[[key,JSON.stringify(list)]]))return false;
   }else localStorage.setItem(key,JSON.stringify(list));
   dbiCharacters[index]=c;
   return true;
@@ -4677,29 +4680,7 @@ function dbiGrantMountainKi(){
 }
 // Nagroda za 10 kukieł: przedmiot + 10 do pięciu atrybutów, jednorazowo.
 function dbiGrantTrainingDummyQuestReward(){
- if(!dbiActive?.id||dbiCharacterIndex<0||!itemById('quest-starter-gift'))return false;
- const key='dboidle_characters_v1_'+dbiSession.name.toLowerCase();
- try{
-  const saved=JSON.parse(localStorage.getItem(key)||'[]');
-  if(!Array.isArray(saved))return false;
-  const index=saved.findIndex(c=>c.id===dbiActive.id);
-  if(index<0)return false;
-  const character=saved[index];
-  const flags={...(character.questRewards||{})};
-  const rewardId='lagoon-training-dummies-10-v1';
-  if(flags[rewardId])return true;
-  const stats={...(character.stats||{})};
-  for(const attr of ['strength','speed','endurance','intelligence','ki']){
-   const old=dbiStatNumber(stats,[attr])??dbiStatNumber(character,[attr])??0;
-   stats[attr]=old+10;
-  }
-  const updated={...character,stats,questRewards:{...flags,[rewardId]:true}};
-  // Commit the quest flag, stats and item reward together.
-  saved[index]=updated;
-  if(!dbiSaveInventoryTransaction([...inventory,'quest-starter-gift'],[...inventoryPlacement,null],[[key,JSON.stringify(saved)]]))return false;
-  dbiCharacters[index]=updated;
-  return true;
- }catch{return false}
+ return dbiGrantStatReward('lagoon-training-dummies-10-v1',['strength','speed','endurance','intelligence','ki'],10,null,['quest-starter-gift']);
 }
 // Publiczny interfejs dla panelu fasolek podczas farmienia.
 function dbiZenCounts(){
