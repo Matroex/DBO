@@ -42,6 +42,8 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch}={}){
   moveWorld:(id,x,y)=>post(character(id,'/world-position/move'),{x,y}),
   portal:(id,portalId)=>post(character(id,'/world-position/portal'),{portalId}),
   quests:id=>request(character(id,'/quests')),
+  questCatalog:id=>request(character(id,'/quests/catalog')),
+  questUpgradeCandidates:(id,questId,expectedStep)=>post(character(id,'/quests/upgrade-candidates'),{questId,expectedStep}),
   startQuest:(id,questId)=>post(character(id,'/quests/start'),{questId}),
   claimQuest:(id,questId,expectedStep,itemId)=>post(character(id,'/quests/claim'),{questId,expectedStep,...(itemId?{itemId}:{})}),
   fightQuest:(id,questId,expectedStep)=>post(character(id,'/quests/fight'),{questId,expectedStep}),
@@ -51,7 +53,8 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch}={}){
     battle=(await this.battle(id)).battle;
     const [position,quests]=await Promise.all([this.position(id),this.quests(id)]);
     const map=await this.worldMap(id);
-    return {available:true,battle,position:position.position,quests:quests.quests,map:map.map};
+    const catalog=await this.questCatalog(id);
+    return {available:true,battle,position:position.position,quests:quests.quests,map:map.map,catalog:catalog.catalog??[]};
    }catch(e){
     if(e.status!==404)throw e;
     return {available:false,battle,position:null,quests:[]};

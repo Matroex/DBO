@@ -6,7 +6,8 @@ const slots=['bron','opaska','kolczyki','naszyjnik','zbroja','rekawice','pas','p
 const options=(id,values)=>$(id).replaceChildren(...values.map(([value,label])=>new Option(label,value)));
 function preserveOptions(id,values){const previous=$(id).value;options(id,values);if(values.some(([value])=>value===previous))$(id).value=previous;}
 options('attribute',Object.entries(labels).slice(0,5));options('hours',[1,2,3,4,5,6].map(n=>[n,n]));options('minutes',[1,5,30,60,120].map(n=>[n,n]));options('slot',slots.map(s=>[s,s]));
-let busy=false,view=null,world=null;
+let busy=false,view=null,world=null,upgradeSelection=null;
+const selectedQuest=()=>world?.catalog?.find(q=>q.id===$('questId').value);
 const id=()=>$('character').value;
 function lines(target,values){$(target).replaceChildren(...values.map(value=>{const p=document.createElement('p');p.textContent=value;return p;}));}
 function render(){
@@ -35,6 +36,8 @@ function renderWorld(){
  }
  lines('questState',w?.quests.map(q=>q.quest_id+' · etap '+q.step_index+(q.completed?' · zakończone':''))??[]);
  $('worldCommands').disabled=$('questCommands').disabled=busy||!w?.available;
+ preserveOptions('questId',(w?.catalog??[]).map(q=>[q.id,q.name+(q.started?' · etap '+(q.stepIndex+1):' · nowe')]));
+ renderQuest();
  preserveOptions('portalId',(w?.map?.portals??[]).map(p=>[p.id,p.to+' · '+p.x+', '+p.y]));
  preserveOptions('encounter',(w?.map?.encounters??[]).map(e=>[e.id,e.name+' · '+e.mode]));
  const movementBlocked=busy||!w?.map?.geometryApproved||b?.status==='running'||!!view?.training;
@@ -44,7 +47,19 @@ function renderWorld(){
  $('battleSettle').disabled=$('battleStop').disabled=busy||!w?.available||b?.status!=='running';
  $('battleClaim').disabled=busy||!w?.available||b?.status!=='finished'||b.lootClaimed||!b.pendingLoot.length;
 }
-async function refresh(){if(!id()){view=world=null;return;}const next=await api.snapshot(id());const nextWorld=await api.worldSnapshot(id());view=next;world=nextWorld;}
+function renderQuest(){
+ const q=selectedQuest(),blocked=busy||!world?.available||world?.battle?.status==='running'||!!view?.training;
+ $('questDialog').textContent=q?[q.dialog,q.requirement!=='none'?[q.requirement,q.target,q.count].filter(Boolean).join(' · '):''].filter(Boolean).join('\n\n'):'Brak zadań na tej mapie';
+ const upgrade=q?.started&&q.requirement==='upgrade',loaded=upgrade&&upgradeSelection?.character===id()&&upgradeSelection.quest===q.id&&upgradeSelection.step===q.stepIndex;
+ $('questItemLabel').hidden=!upgrade; $('questCandidates').hidden=!upgrade;
+ $('questCandidates').disabled=blocked;
+ preserveOptions('questItem',loaded?upgradeSelection.items.map(i=>[i.id,i.name+' +'+i.from+' → +'+i.to]):[]);
+ $('questStart').disabled=blocked||!q||q.started;
+ $('questFight').disabled=blocked||!q?.started||q.requirement!=='story';
+ $('questClaim').disabled=blocked||!q?.started||(upgrade&&(!$('questItem').value||!loaded));
+ $('questClaim').textContent=q?.button||'Odbierz etap';
+}
+async function refresh(){upgradeSelection=null;if(!id()){view=world=null;return;}const next=await api.snapshot(id());const nextWorld=await api.worldSnapshot(id());view=next;world=nextWorld;}
 async function roster(){const previous=id(),characters=await api.characters();options('character',characters.map(c=>[c.id,c.name+' · '+c.level]));if(characters.some(c=>c.id===previous))$('character').value=previous;await refresh();}
 async function run(fn){if(busy)return;busy=true;render();$('status').textContent='';try{await fn();}catch(e){$('status').textContent='Błąd: '+e.message;if(!api.authenticated()){view=world=null;options('character',[]);}}finally{busy=false;render();}}
 $('login').onsubmit=e=>{e.preventDefault();const {login,password}=Object.fromEntries(new FormData(e.currentTarget)),register=e.submitter?.value==='register';e.currentTarget.reset();run(async()=>{if(register)await api.register(login,password);await api.login(login,password);await roster();});};
@@ -68,6 +83,8 @@ $('battleStart').onclick=command(()=>api.startBattle(id(),$('encounter').value))
 $('battleSettle').onclick=command(()=>api.settleBattle(id(),world.battle.id));
 $('battleStop').onclick=command(()=>api.stopBattle(id(),world.battle.id));
 $('battleClaim').onclick=command(()=>api.claimBattle(id(),world.battle.id));
-$('questStart').onclick=command(()=>api.startQuest(id(),$('questId').value));
-$('questFight').onclick=command(()=>api.fightQuest(id(),$('questId').value,Number($('questStep').value)));
-$('questClaim').onclick=command(()=>api.claimQuest(id(),$('questId').value,Number($('questStep').value),$('questItem').value));
+$('questId').onchange=()=>{upgradeSelection=null;renderQuest();};
+$('questCandidates').onclick=()=>run(async()=>{const q=selectedQuest();if(!q?.started||q.requirement!=='upgrade')return;const {items}=await api.questUpgradeCandidates(id(),q.id,q.stepIndex);upgradeSelection={character:id(),quest:q.id,step:q.stepIndex,items};});
+$('questStart').onclick=command(()=>api.startQuest(id(),selectedQuest().id));
+$('questFight').onclick=command(()=>{const q=selectedQuest();return api.fightQuest(id(),q.id,q.stepIndex);});
+$('questClaim').onclick=command(()=>{const q=selectedQuest();return api.claimQuest(id(),q.id,q.stepIndex,q.requirement==='upgrade'?$('questItem').value:undefined);});

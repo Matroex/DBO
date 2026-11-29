@@ -41,3 +41,11 @@ test('world snapshot propagates unexpected server failures',async()=>{
  await api.login('test','password');
  await assert.rejects(api.worldSnapshot(id),e=>e.status===500);
 });
+
+test('quest catalog and upgrade candidates use authenticated server routes',async()=>{
+ const calls=[],api=createPlayerApi({fetchImpl:async(url,opts)=>{calls.push([url,opts]);return {ok:true,json:async()=>url.endsWith('/login')?{token}:url.endsWith('/catalog')?{catalog:[]}:{items:[]}};}});
+ await api.login('test','password');await api.questCatalog(id);await api.questUpgradeCandidates(id,'forest-roshi',2);
+ assert.ok(calls[1][0].endsWith('/quests/catalog'));assert.equal(calls[1][1].method,'GET');
+ assert.ok(calls[2][0].endsWith('/quests/upgrade-candidates'));assert.deepEqual(JSON.parse(calls[2][1].body),{questId:'forest-roshi',expectedStep:2});
+ assert.equal(calls[2][1].headers.Authorization,'Bearer '+token);
+});
