@@ -60,7 +60,7 @@ function clearGuildText(){
  guildHasMembership=false;renderGuildTabs();$('guildEconomySummary').replaceChildren();
  $('guildActivityPanel').hidden=true;$('guildActivityRows').replaceChildren();$('guildAnnouncement').textContent='';
  $('guildEconomyPanel').hidden=true;$('guildEconomyRows').replaceChildren();$('guildPlanetBuy').hidden=true;
- $('guildRecruit').hidden=true;$('guildInvites').replaceChildren();$('guildInviteStatus').textContent='';
+ $('guildOutgoingPanel').hidden=true;$('guildOutgoing').replaceChildren();$('guildRecruit').hidden=true;$('guildInvites').replaceChildren();$('guildInviteStatus').textContent='';
  $('guildTextPanels').hidden=true;
  for(const key of ['Notes','Message']){$('guild'+key).value='';$('guild'+key).readOnly=true;$('guild'+key+'Save').hidden=true;}
 }
@@ -72,11 +72,13 @@ async function refreshGuild(){
  $('guildMembers').replaceChildren();$('guildBuildings').replaceChildren();$('guildPlanetStatus').textContent='';$('guildMemberStatus').textContent='';
  $('guildStatus').textContent='Pobieranie danych gildii…';$('guildRows').replaceChildren();
  try{
-  const [{guild},{invites}]=await Promise.all([api.guild(character),api.guildInvites(character)]);
+  const [{guild},{invites,outgoing}]=await Promise.all([api.guild(character),api.guildInvites(character)]);
   if(!current())return;
   guildHasMembership=!!guild;renderGuildTabs();
   $('guildCreate').hidden=!!guild;
   $('guildRecruit').hidden=!guild?.canRecruit;
+  $('guildOutgoingPanel').hidden=!guild;
+  lines('guildOutgoing',outgoing?.length?outgoing.map(i=>i.name+' · '+new Date(i.created_at).toLocaleString('pl-PL')):['Brak wysłanych zaproszeń.']);
   $('guildInviteStatus').textContent=invites.length?'Oczekujące zaproszenia: '+invites.length:'Brak oczekujących zaproszeń.';
   for(const invite of invites){
    const row=document.createElement('div'),label=document.createElement('span');row.className='dbi-stat-row';label.textContent=invite.name+(invite.tag?' ['+invite.tag+']':'');row.append(label);
