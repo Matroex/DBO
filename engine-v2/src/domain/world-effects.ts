@@ -18,14 +18,23 @@ export function applyRegeneration(v:Vitals,amount:{hp:number;ki:number}){
  v.hp=round(Math.min(v.maxHp,v.hp+amount.hp));v.ki=round(Math.min(v.maxKi,v.ki+amount.ki));
 }
 export interface BleedingEnemy {hp:number;bleedTicks:number;bleedDamage:number;nextBleedAt:number|null}
-export function startBleed(e:BleedingEnemy,at:number){
- if(e.hp<=0||e.nextBleedAt!==null)return false;
- e.bleedTicks=10;e.bleedDamage=e.hp*.01;e.nextBleedAt=at+1000;return true;
+export const legacyWorldStatusRules=Object.freeze({"bleedTicks":10,"bleedDamagePct":1,"bleedIntervalMs":1000,"stunDurationMs":3000});
+export interface WorldStatusRules {bleedTicks:number;bleedDamagePct:number;bleedIntervalMs:number;stunDurationMs:number}
+export function validateWorldStatusRules(input:unknown):WorldStatusRules{
+ if(!input||typeof input!=='object'||Array.isArray(input))throw Error('invalid_content_definition');
+ const d=input as Record<string,unknown>;
+ const read=(k:string,min:number,max:number,integer=false)=>{const n=d[k];if(typeof n!=='number'||!Number.isFinite(n)||n<min||n>max||(integer&&!Number.isSafeInteger(n)))throw Error('invalid_content_definition');return n;};
+ if(Object.keys(d).length!==4)throw Error('invalid_content_definition');
+ return {bleedTicks:read('bleedTicks',1,1000,true),bleedDamagePct:read('bleedDamagePct',0,100),bleedIntervalMs:read('bleedIntervalMs',100,600000,true),stunDurationMs:read('stunDurationMs',0,600000,true)};
 }
-export function tickBleed(e:BleedingEnemy,at:number){
+export function startBleed(e:BleedingEnemy,at:number,rules:WorldStatusRules=legacyWorldStatusRules){
+ if(e.hp<=0||e.nextBleedAt!==null)return false;
+ e.bleedTicks=rules.bleedTicks;e.bleedDamage=e.hp*(rules.bleedDamagePct/100);e.nextBleedAt=at+rules.bleedIntervalMs;return true;
+}
+export function tickBleed(e:BleedingEnemy,at:number,rules:WorldStatusRules=legacyWorldStatusRules){
  if(e.hp<=0||e.nextBleedAt===null||e.nextBleedAt>at)return 0;
  const damage=Math.min(e.hp,e.bleedDamage);e.hp=round(Math.max(0,e.hp-damage));
- e.bleedTicks--;e.nextBleedAt=e.bleedTicks>0?e.nextBleedAt+1000:null;return damage;
+ e.bleedTicks--;e.nextBleedAt=e.bleedTicks>0?e.nextBleedAt+rules.bleedIntervalMs:null;return damage;
 }
 export interface BeanState extends Vitals {nextGreenAt:number;greenUntil:number}
 export interface BeanOptions {green?:boolean;greenMinutes?:number;red?:boolean;redAt?:number;blue?:boolean;blueAt?:number}

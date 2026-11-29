@@ -1,5 +1,5 @@
 import {advanceWorldClock,enemyInterval,heroInterval,WORLD_CLOCK,type WorldClock} from './world-clock.js';
-import {applyRegeneration,autoBeans,tickBleed,type BeanState,type BeanOptions,type BeanRules} from './world-effects.js';
+import {applyRegeneration,autoBeans,tickBleed,type BeanState,type BeanOptions,type BeanRules,type WorldStatusRules} from './world-effects.js';
 import {heroWorldAttack,enemyWorldAttack,type WorldAttackHero,type WorldAttackEnemy} from './world-attacks.js';
 import {type CombatRules} from './combat.js';
 import {type TechniqueRules} from './techniques.js';
@@ -8,7 +8,7 @@ export interface Enemy extends WorldAttackEnemy {id:string;speed:number;nextAtta
 export interface Hero extends BeanState,WorldAttackHero {speed:number;attackSpeedPct:number}
 export interface Battle extends WorldClock {hero:Hero;enemies:Enemy[];mode:'mob'|'boss'|'dungeon';guardian:boolean;generation:number;kills:number;outcome?:'win'|'loss'|'expired'|'stopped'}
 export interface BattleContext {
- combat:CombatRules;techniques:TechniqueRules;beans:BeanOptions;beanRules?:BeanRules;regen:{hp:number;ki:number};monsterReductionPct:number;bossReductionPct:number;
+ combat:CombatRules;techniques:TechniqueRules;beans:BeanOptions;beanRules?:BeanRules;statusRules?:WorldStatusRules;regen:{hp:number;ki:number};monsterReductionPct:number;bossReductionPct:number;
  outgoing:(enemy:Enemy,wave:boolean)=>HitInput;incoming:(enemy:Enemy)=>HitInput;consume:(color:'green'|'red'|'blue')=>boolean;
  onKill:(enemy:Enemy,at:number)=>void;random:()=>number;
 }
@@ -20,7 +20,7 @@ export function advanceWorldBattle(s:Battle,now:number,c:BattleContext,maxEvents
  const result=advanceWorldClock(s,now,(_clock,at)=>{
   if(s.nextBossRegen!=null&&s.nextBossRegen<=at){const e=s.enemies[0];if(e&&e.hp>0)e.hp=Math.min(e.max,e.hp+2000);s.nextBossRegen+=3000;}
   if(s.nextRegen<=at){applyRegeneration(s.hero,c.regen);s.nextRegen+=WORLD_CLOCK.regenMs;}
-  for(const e of s.enemies){tickBleed(e,at);threshold(e);reward(e,at);if(s.status!=='running')return;}
+  for(const e of s.enemies){tickBleed(e,at,c.statusRules);threshold(e);reward(e,at);if(s.status!=='running')return;}
   if(s.nextHeroAttack<=at){
    const living=s.enemies.filter(e=>e.hp>0);
    if(!living.length){
@@ -28,7 +28,7 @@ export function advanceWorldBattle(s:Battle,now:number,c:BattleContext,maxEvents
     for(const e of s.enemies){e.hp=e.max;e.rewarded=false;e.stunnedUntil=0;e.nextBleedAt=null;e.bleedTicks=0;e.nextAttack=at+enemyInterval(e.speed);}
     s.generation++;
    }else{
-    heroWorldAttack(c.combat,c.techniques,s.hero,living,at,(e,w)=>c.outgoing(e as Enemy,w),c.random,{boss,storySoldier:false,guardian:s.guardian});
+    heroWorldAttack(c.combat,c.techniques,s.hero,living,at,(e,w)=>c.outgoing(e as Enemy,w),c.random,{boss,storySoldier:false,guardian:s.guardian,statusRules:c.statusRules});
     for(const e of living){reward(e,at);if(s.status!=='running')return;}
    }
    s.nextHeroAttack+=heroInterval(s.hero.speed,s.hero.attackSpeedPct,at<s.hero.greenUntil);

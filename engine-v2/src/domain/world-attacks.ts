@@ -1,12 +1,13 @@
 import {resolveHit,stunChance,type HitInput} from './hit.js';
 import {type CombatRules} from './combat.js';
 import {techniqueAttack,intelligenceReduction,type TechniqueRules} from './techniques.js';
-import {startBleed,type BleedingEnemy} from './world-effects.js';
+import {startBleed,legacyWorldStatusRules,type WorldStatusRules,type BleedingEnemy} from './world-effects.js';
 const round=(n:number)=>Math.round(n*100000)/100000;
 const roll=(pct:number,random:()=>number)=>{if(!Number.isFinite(pct))throw Error('Invalid chance');if(pct<=0)return false;const n=random();if(!Number.isFinite(n)||n<0||n>=1)throw Error('Invalid random sample');return n*100<Math.min(100,pct);};
 export interface WorldAttackHero {ki:number;nextWaveAt:number;waveEnabled:boolean;techniqueId?:string;waveDefinition?:{cost:number;baseDamage:number;cooldownMs?:number}|null;attack:number;attackMax?:number;techniquePvm:number;techniqueKi:number;techniqueValuePct:number;techniqueDamagePct:number;stunPct:number;bleedPct:number;bossDamagePct:number}
 export interface WorldAttackEnemy extends BleedingEnemy {intelligence:number;stunResistancePct:number;stunnedUntil:number;max:number;halfStrikeTriggered?:boolean;halfStrikePending?:boolean}
-export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero,targets:WorldAttackEnemy[],at:number,hitInput:(e:WorldAttackEnemy,technique:boolean)=>HitInput,random:()=>number,opts:{boss:boolean;storySoldier:boolean;guardian:boolean}){
+export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero,targets:WorldAttackEnemy[],at:number,hitInput:(e:WorldAttackEnemy,technique:boolean)=>HitInput,random:()=>number,opts:{boss:boolean;storySoldier:boolean;guardian:boolean;statusRules?:WorldStatusRules}){
+ const status=opts.statusRules??legacyWorldStatusRules;
  const definition=h.waveDefinition;
  const wave=!!definition&&h.waveEnabled&&at>=h.nextWaveAt&&h.ki>=definition.cost;
  if(wave&&definition){h.ki=round(h.ki-definition.cost);h.nextWaveAt=at+(definition.cooldownMs??20000);}
@@ -20,8 +21,8 @@ export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero
   e.hp=round(Math.max(0,e.hp-actual));
   if(opts.guardian&&e.hp>0&&e.hp<=e.max/2&&!e.halfStrikeTriggered){e.halfStrikeTriggered=true;e.halfStrikePending=true;}
   if(!hit.dodged&&!opts.storySoldier&&e.hp>0){
-   if(roll(stunChance(h.stunPct,e.stunResistancePct),random))e.stunnedUntil=at+3000;
-   if(e.nextBleedAt===null&&roll(h.bleedPct,random))startBleed(e,at);
+   if(roll(stunChance(h.stunPct,e.stunResistancePct),random))e.stunnedUntil=at+status.stunDurationMs;
+   if(e.nextBleedAt===null&&roll(h.bleedPct,random))startBleed(e,at,status);
   }
   results.push({...hit,actual,defeated:e.hp<=0});
  }
