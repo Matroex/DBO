@@ -23,7 +23,7 @@ function showPage(page,label){
  if(currentPage==='smith'&&smithLocked()&&(page!==currentPage||label!==currentLabel)){ $('gameStatus').textContent='Najpierw zakończ lub odzyskaj wynik operacji kowalskiej.';return; }
  if(currentPage!==page)clearMovement();
  currentPage=page;currentLabel=label;
- if(page!=='guild'){guildRequest++;$('guildCreate').hidden=true;$('guildRows').replaceChildren();$('guildMembers').replaceChildren();$('guildBuildings').replaceChildren();$('guildPlanetStatus').textContent='';$('guildMemberStatus').textContent='';$('guildStatus').textContent='Odśwież dane gildii.';}
+ if(page!=='guild'){guildRequest++;clearGuildText();$('guildCreate').hidden=true;$('guildRows').replaceChildren();$('guildMembers').replaceChildren();$('guildBuildings').replaceChildren();$('guildPlanetStatus').textContent='';$('guildMemberStatus').textContent='';$('guildStatus').textContent='Odśwież dane gildii.';}
  for(const section of document.querySelectorAll('#pageBody > section[data-page]'))section.hidden=section.dataset.page!==page;
  $('breadcrumb').textContent=label;
  if(page==='smith')mountSmith();
@@ -39,9 +39,14 @@ for(const [group,entries] of menuGroups){
  $('nav').append(details);
 }
 const guildButton=document.createElement('button');guildButton.type='button';guildButton.dataset.page='guild';guildButton.textContent='GILDIA';guildButton.onclick=()=>{showPage('guild','GILDIA');if(currentPage==='guild')void refreshGuild();};$('nav').append(guildButton);
+function clearGuildText(){
+ $('guildTextPanels').hidden=true;
+ for(const key of ['Notes','Message']){$('guild'+key).value='';$('guild'+key).readOnly=true;$('guild'+key+'Save').hidden=true;}
+}
 async function refreshGuild(){
  const character=id();if(!character||busy||currentPage!=='guild')return;
  $('guildCreate').hidden=true;
+ clearGuildText();
  const request=++guildRequest;const current=()=>request===guildRequest&&character===id()&&currentPage==='guild'&&api.authenticated();
  $('guildMembers').replaceChildren();$('guildBuildings').replaceChildren();$('guildPlanetStatus').textContent='';$('guildMemberStatus').textContent='';
  $('guildStatus').textContent='Pobieranie danych gildii…';$('guildRows').replaceChildren();
@@ -55,7 +60,9 @@ async function refreshGuild(){
   if(guild){
    $('guildMemberStatus').textContent='Pobieranie członków…';
    $('guildPlanetStatus').textContent='Pobieranie danych planety…';
-   const [{members},{planet}]=await Promise.all([api.guildMembers(character),api.guildPlanet(character)]);if(!current())return;
+   const [{members},{planet},texts]=await Promise.all([api.guildMembers(character),api.guildPlanet(character),api.guildNotes(character)]);if(!current())return;
+   $('guildTextPanels').hidden=texts.notes===null;
+   for(const [key,value] of [['Notes',texts.notes],['Message',texts.message]]){$('guild'+key).value=value??'';$('guild'+key).readOnly=!texts.editable;$('guild'+key+'Save').hidden=!texts.editable;}
    const buildingNames={pantry:'Spiżarnia',spirit:'Rozwój duchowy',arena:'Arena',training:'Trening',education:'Edukacja',smith:'Kuźnia',beds:'Regeneracja',wars:'Wojny',command:'Centrum dowodzenia'};
    statRows('guildBuildings',Object.entries(planet?.buildings??{}).map(([key,level])=>[buildingNames[key]??key,'LV '+level+' / '+(key==='wars'?5:50)]));
    $('guildPlanetStatus').textContent=planet?'Poziomy budynków gildii':'Brak danych planety.';
@@ -66,6 +73,15 @@ async function refreshGuild(){
  }catch(e){if(current()){$('guildStatus').textContent='Nie udało się pobrać danych gildii: '+e.message;$('guildMemberStatus').textContent='';$('guildPlanetStatus').textContent='';}}
 }
 $('guildRefresh').onclick=()=>void refreshGuild();
+for(const [key,field] of [['Notes','notes'],['Message','message']]){
+ $('guild'+key+'Form').onsubmit=async event=>{
+  event.preventDefault();if(busy||currentPage!=='guild'||$('guild'+key).readOnly||$('guildTextPanels').hidden)return;
+  const character=id(),value=$('guild'+key).value;
+  let saved=false;
+  await run(async()=>{await api.saveGuildText(character,field,value);saved=true;});
+  if(saved&&character===id()&&currentPage==='guild')await refreshGuild();
+ };
+}
 $('guildCreate').onsubmit=async event=>{
  event.preventDefault();if(busy||currentPage!=='guild'||$('guildCreate').hidden)return;
  const character=id(),name=$('guildName').value,tag=$('guildTag').value,currency=$('guildCurrency').value;
