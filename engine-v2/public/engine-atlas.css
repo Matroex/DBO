@@ -873,3 +873,15 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 @media(max-width:650px){#game .world-enemies{grid-template-columns:1fr}}
 
 #game #battleSaleControls{padding:10px 0;color:#dfcb9f}#game .engine-battle-loot:has(input:checked){background:#49381d;outline:1px solid #eac46f}#game .engine-battle-loot label{display:flex;align-items:center;gap:4px;margin:0;font-size:11px}#game .engine-battle-loot input{accent-color:#eac46f}#game .engine-battle-loot small{color:#a6b9cc}
+
+#game .engine-battle-hero,#game .world-enemy{position:relative}
+#game .engine-battle-effects{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px}
+#game .engine-effect{padding:5px 8px;border:1px solid currentColor;border-radius:4px;font-size:11px;font-weight:700}
+#game .engine-effect.green{color:#87dda1;background:#153a2a}
+#game .engine-effect.stun{color:#ffd77a;background:#48391c}
+#game .engine-effect.bleed{color:#ff9c9c;background:#48232e}
+#game .engine-hp-change{position:absolute;right:12px;top:12px;font-weight:800;font-size:21px;pointer-events:none;animation:engine-hp-float 1.2s ease-out both;text-shadow:0 1px 3px #000}
+#game .engine-hp-change.damage{color:#ff8989}
+#game .engine-hp-change.heal{color:#85efa0}
+@keyframes engine-hp-float{0%{opacity:1;transform:translateY(0)}70%{opacity:1}100%{opacity:0;transform:translateY(-26px)}}
+@media(prefers-reduced-motion:reduce){#game .engine-hp-change{animation:none;position:static;display:block;font-size:14px}}
