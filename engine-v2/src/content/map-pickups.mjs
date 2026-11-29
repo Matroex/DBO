@@ -1,3 +1,4 @@
+import {defaultItemQuality} from './item-definition.mjs';
 import {grantItem,defaultBagCapacity} from '../inventory/repository.mjs';
 
 export function validatePickup(p,id){
@@ -14,8 +15,8 @@ export function pickupEligible(p,progress){
  return false;
 }
 export function pickupItemQuality(item){
- const qualityId=item?.defaultQualityId??item?.qualityIds?.[0];
- if(!qualityId||!Array.isArray(item?.qualityIds)||!item.qualityIds.includes(qualityId))throw Error('invalid_pickup_definition');
+ const qualityId=defaultItemQuality(item);
+ if(!qualityId)throw Error('invalid_pickup_definition');
  return qualityId;
 }
 // Caller owns character transaction and verifies account and activity state.

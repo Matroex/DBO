@@ -22,3 +22,9 @@ export function validateItemEdit(previous,next){
  if(previous.slot!==next.slot||previous.stackable!==next.stackable||!previous.qualityIds.every(q=>next.qualityIds.includes(q)))throw Error('item_structure_conflict');
  return next;
 }
+
+// Shared default for item acquisition paths without an explicit quality.
+export function defaultItemQuality(item){
+ const qualityId=item?.defaultQualityId??item?.qualityIds?.[0];
+ return Array.isArray(item?.qualityIds)&&qualityOrder.includes(qualityId)&&item.qualityIds.includes(qualityId)?qualityId:null;
+}

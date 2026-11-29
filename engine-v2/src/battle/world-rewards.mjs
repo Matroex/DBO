@@ -1,3 +1,4 @@
+import {defaultItemQuality} from '../content/item-definition.mjs';
 import {loadSmithRules} from '../inventory/smith-experience.mjs';
 import {smithProfessionProgress} from '../../dist/domain/smith-profession.js';
 import {recordQuestKill} from '../content/quest-service.mjs';
@@ -26,8 +27,8 @@ export async function calculateWorldKill(c,row,kill,random=Math.random){
  const items=[];
  for(const d of drops){
   const item=(await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=$2",[row.revision_id,d.itemId])).rows[0]?.data;
-  const qualityId=item?.defaultQualityId??item?.qualityIds?.[0];
-  if(!Array.isArray(item?.qualityIds)||!qualityId||!item.qualityIds.includes(qualityId))throw Error('Missing or invalid loot item '+d.itemId);
+  const qualityId=defaultItemQuality(item);
+  if(!qualityId)throw Error('Missing or invalid loot item '+d.itemId);
   items.push({definitionId:d.itemId,qualityId,quantity:d.quantity});
  }
  await recordQuestKill(c,{characterId:row.character_id,mapId:e.mapId,enemyName:e.name,bossId:boss?e.id:null,variant:e.variant});
