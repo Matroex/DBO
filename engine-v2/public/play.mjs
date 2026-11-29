@@ -23,6 +23,7 @@ function showPage(page,label){
  if(currentPage==='smith'&&smithLocked()&&(page!==currentPage||label!==currentLabel)){ $('gameStatus').textContent='Najpierw zakończ lub odzyskaj wynik operacji kowalskiej.';return; }
  if(currentPage!==page)clearMovement();
  currentPage=page;currentLabel=label;
+ if(page!=='guild'){$('guildRows').replaceChildren();$('guildStatus').textContent='Odśwież dane gildii.';}
  for(const section of document.querySelectorAll('#pageBody > section[data-page]'))section.hidden=section.dataset.page!==page;
  $('breadcrumb').textContent=label;
  if(page==='smith')mountSmith();
@@ -37,7 +38,20 @@ for(const [group,entries] of menuGroups){
  for(const [label,page] of entries){const button=document.createElement('button');button.type='button';button.dataset.page=page;button.textContent=label;button.onclick=()=>showPage(page,label);details.append(button);}
  $('nav').append(details);
 }
-for(const name of ['SPOŁECZNOŚĆ','GILDIA','POCZTA','BAZA WIEDZY']){
+const guildButton=document.createElement('button');guildButton.type='button';guildButton.dataset.page='guild';guildButton.textContent='GILDIA';guildButton.onclick=()=>{showPage('guild','GILDIA');void refreshGuild();};$('nav').append(guildButton);
+async function refreshGuild(){
+ const character=id();if(!character||busy)return;
+ $('guildStatus').textContent='Pobieranie danych gildii…';$('guildRows').replaceChildren();
+ try{
+  const {guild}=await api.guild(character);
+  if(character!==id())return;
+  $('guildStatus').textContent=guild?'Poziom gildii: '+guild.level:'Nie należysz do gildii.';
+  const names={hp:'HP',ki:'KI',stats:'Statystyki',attack:'Atak',hpPct:'HP (%)',kiPct:'KI (%)',statsPct:'Statystyki (%)',damagePct:'Obrażenia (%)',defensePct:'Obrona (%)',mobLevel:'Poziom mobów',training:'Trening',education:'Edukacja',smith:'Kowalstwo',regen:'Regeneracja',warLimitBonus:'Limit wojen',depositExpPct:'EXP depozytu (%)'};
+  if(guild)statRows('guildRows',Object.entries(guild.bonuses??{}).filter(([,v])=>v!==0).map(([k,v])=>[names[k]??k,v]));
+ }catch(e){if(character===id())$('guildStatus').textContent='Nie udało się pobrać gildii: '+e.message;}
+}
+$('guildRefresh').onclick=()=>void refreshGuild();
+for(const name of ['SPOŁECZNOŚĆ','POCZTA','BAZA WIEDZY']){
  const button=document.createElement('button');button.type='button';button.textContent=name;button.dataset.pending='1';button.disabled=true;button.title='Moduł oczekuje na integrację z serwerem';$('nav').append(button);
 }
 function renderHud(){
