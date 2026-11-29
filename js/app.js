@@ -68,6 +68,8 @@ function dbiDoublePvmExp(exp,skills){
  return chance>0&&Math.random()*100<chance?exp*2:exp;
 }
 function dbiGrantMobKills(count,mobLevel=1,mobName=''){
+ if(!Number.isSafeInteger(count)||count<=0)return 0;
+ const previous={level,exp};
  const skills=dbiSkillBonuses();
  let gained=0;
  for(let i=0;i<count&&level<DBI_MAX_LEVEL;i++){
@@ -77,7 +79,8 @@ function dbiGrantMobKills(count,mobLevel=1,mobName=''){
   level=progress.level;exp=progress.exp;
  }
  if(level>=DBI_MAX_LEVEL)exp=0;
- if(count>0){renderExp();dbiSaveProgress()}
+ if(!dbiSaveProgress()){level=previous.level;exp=previous.exp;return 0}
+ renderExp();
  return gained;
 }
 // v2.0 — wspólna sesja konta i aktywna postać.
