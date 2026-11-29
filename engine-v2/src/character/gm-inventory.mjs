@@ -1,3 +1,4 @@
+import {settleSpiritJob} from './spirit-session.mjs';
 import {listInventory} from '../inventory/repository.mjs';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export async function getGmInventory(pool,actorId,characterId){
@@ -19,5 +20,25 @@ export async function getGmInventory(pool,actorId,characterId){
    item.qualities=def?.qualityIds??[];
   }
   await c.query('COMMIT');return {character,items};
+ }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+}
+
+export async function editGmInventory(pool,actorId,input){
+ if(!input||typeof input.characterId!=='string'||!uuid.test(input.characterId)||typeof input.itemId!=='string'||!uuid.test(input.itemId)||typeof input.qualityId!=='string'||typeof input.expectedQualityId!=='string'||!Number.isSafeInteger(input.expectedUpgradeLevel)||!Number.isSafeInteger(input.upgradeLevel)||input.upgradeLevel<0||input.upgradeLevel>10)throw Error('invalid_request');
+ const c=await pool.connect();
+ try{
+  await c.query('BEGIN');
+  const roles=await c.query("SELECT role FROM account_roles WHERE account_id=$1 AND role IN ('gm','admin') FOR SHARE",[actorId]);
+  if(!roles.rowCount)throw Error('forbidden');
+  const target=await c.query('SELECT id FROM characters WHERE id=$1 FOR UPDATE',[input.characterId]);
+  if(!target.rowCount)throw Error('not_found');
+  const {rows:[item]}=await c.query("SELECT i.*,d.data FROM inventory_items i JOIN content_revisions r ON r.status='published' JOIN content_definitions d ON d.revision_id=r.id AND d.kind='item' AND d.definition_id=i.definition_id WHERE i.id=$1 AND i.character_id=$2 FOR UPDATE OF i",[input.itemId,input.characterId]);
+  if(!item)throw Error('not_found');
+  if(item.quality_id!==input.expectedQualityId||item.upgrade_level!==input.expectedUpgradeLevel)throw Error('item_changed');
+  if(!item.data.qualityIds?.includes(input.qualityId)||input.upgradeLevel!==item.upgrade_level&&(item.data.stackable||['materiał','uzytkowy','quest','chi','symbol','stroj','esencja','scouter'].includes(item.data.slot)))throw Error('invalid_item');
+  if(item.equipment_slot)await settleSpiritJob(c,input.characterId);
+  await c.query('UPDATE inventory_items SET quality_id=$2,upgrade_level=$3 WHERE id=$1',[item.id,input.qualityId,input.upgradeLevel]);
+  await c.query("INSERT INTO admin_audit(actor_id,action,target_id,details) VALUES($1,'character.inventory.edit',$2,$3::jsonb)",[actorId,input.characterId,JSON.stringify({itemId:item.id,definitionId:item.definition_id,old:{qualityId:item.quality_id,upgradeLevel:item.upgrade_level},value:{qualityId:input.qualityId,upgradeLevel:input.upgradeLevel}})]);
+  await c.query('COMMIT');return {itemId:item.id,qualityId:input.qualityId,upgradeLevel:input.upgradeLevel};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
