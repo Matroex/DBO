@@ -1,7 +1,7 @@
 let bossDailyDirty=false;
 let enemySelected=null,enemyWorking=null,enemyDirty=false;
 let smithWorking=null,smithDirty=false;
-let upWorking=null,upSelection=null,upDirty=false;
+let upWorking=null,upSelection=null,upDirty=false,reforgeTargetLevel=null;
 let craftSelected=null,craftWorking=null,craftDirty=false;
 let itemArtCatalog=[];
 let itemWorking=null,itemSelected=null,itemDirty=false;
@@ -143,7 +143,7 @@ function select(id){el('auditPanel').hidden=true;const d=definitions.find(d=>d.k
 function load(data,isDraft=false){review=null;revision={...data.revision,status:data.revision.status??(isDraft?'draft':'published')};if(revision.status==='published')publishedId=revision.id;definitions=data.definitions;loadBossDaily();loadEnemyEditor();loadSmithEditor();loadItems();loadCrafts();loadUpgrades();loadPlanRules();loadTechniques();loadPickups();el('itemOptions').replaceChildren(...definitions.filter(d=>d.kind==='item').map(d=>new Option(d.data.name??d.id,d.id)));select(definitions.find(d=>d.kind==='quest')?.id);}
 async function run(fn){if(busy)return;busy=true;controls();try{await fn();}catch(e){status('Błąd: '+e.message);}finally{busy=false;controls();}}
 const discard=()=>!(dirty||rawDirty||techniqueDirty||pickupDirty||planDirty||itemDirty||craftDirty||upDirty||smithDirty||enemyDirty||bossDailyDirty)||confirm('Odrzucić niezapisane zmiany?');
-el('login').addEventListener('submit',e=>{e.preventDefault();void run(async()=>{try{const password=el('password').value;el('password').value='';token=(await request('/api/v1/auth/login',{login:el('username').value,password})).token;const [data,catalog]=await Promise.all([request(root),request(root+'/catalog')]);maps=catalog.maps;planCatalog=catalog.planBonuses??{};itemArtCatalog=Array.isArray(catalog.itemArt)?catalog.itemArt:[];el('mapOptions').replaceChildren(...maps.map(m=>new Option(m.name,m.id)));load(data);status('Zalogowano.');}catch(e){if(token)try{await request('/api/v1/auth/logout',{});}catch{}token=null;revision=null;throw e;}});});
+el('login').addEventListener('submit',e=>{e.preventDefault();void run(async()=>{try{const password=el('password').value;el('password').value='';token=(await request('/api/v1/auth/login',{login:el('username').value,password})).token;const [data,catalog]=await Promise.all([request(root),request(root+'/catalog')]);maps=catalog.maps;reforgeTargetLevel=catalog.reforgeTargetLevel;planCatalog=catalog.planBonuses??{};itemArtCatalog=Array.isArray(catalog.itemArt)?catalog.itemArt:[];el('mapOptions').replaceChildren(...maps.map(m=>new Option(m.name,m.id)));load(data);status('Zalogowano.');}catch(e){if(token)try{await request('/api/v1/auth/logout',{});}catch{}token=null;revision=null;throw e;}});});
 el('logout').onclick=()=>{if(discard())void run(async()=>{try{await request('/api/v1/auth/logout',{});}finally{token=null;revision=null;review=null;publishedId=null;el('historyPanel').hidden=true;definitions=[];loadBossDaily();loadEnemyEditor();loadSmithEditor();upWorking=null;upSelection=null;upDirty=false;loadUpgrades();craftSelected=null;craftWorking=null;craftDirty=false;loadCrafts();itemSelected=null;itemWorking=null;itemDirty=false;loadItems();planWorking=null;planDirty=false;loadPlanRules();pickupDirty=false;pickupId=null;techniqueDirty=false;techniqueId=null;working=null;el('auditPanel').hidden=true;dirty=false;rawDirty=false;el('raw').value='';}});};
 el('draft').onclick=()=>void run(async()=>{load(await request(root+'/draft',{expectedPublishedId:revision.id}),true);status('Utworzono szkic.');});
 el('resume').onclick=()=>{if(discard())void run(async()=>{load(await request(root+'/revision/'+encodeURIComponent(el('resumeId').value.trim())));status('Otwarto wersję.');});};
@@ -673,7 +673,7 @@ function upControls(){
  for(const id of ['upMode','upRace','upItem','upLevel','upQuality','upLoad'])el(id).disabled=busy||upDirty||(id==='upRace'||id==='upItem'?mode==='quality':id==='upLevel'?mode!=='upgradeRecipes':id==='upQuality'?mode!=='quality':false);
  el('upChance').disabled=locked||upSelection?.mode==='evolutions';
  el('upGold').disabled=locked;
- el('upTarget').disabled=locked||!(upSelection?.mode==='evolutions'||upSelection?.mode==='upgradeRecipes'&&upSelection.level===11);
+ el('upTarget').disabled=locked||!(upSelection?.mode==='evolutions'||upSelection?.mode==='upgradeRecipes'&&upSelection.level===reforgeTargetLevel);
  el('upMaterialPicker').disabled=locked;
  el('upAdd').disabled=locked||!el('upMaterialPicker').value||(upWorking?.materials.length??0)>=30;
  for(const node of el('upMaterials').querySelectorAll('input,button'))node.disabled=locked;
