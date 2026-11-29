@@ -441,3 +441,316 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 @media(max-width:700px){.dbi-dash{grid-template-columns:1fr}.dbi-dash-stage{min-height:240px}.dbi-dash-row{padding:12px 4px}}
 
 #game #pageBody>section.dbi-dash:not([hidden]){display:grid}#game .dbi-dash-banner{grid-column:1/-1;padding:10px;border-bottom:2px solid #b58a4d}#game .dbi-dash-banner h2{margin:0;color:#efc985}#game .dbi-dash-banner p{margin:5px 0}#game #pageBody>section.dbi-stat-panel{padding:0;min-height:0}#game .profile-worn .engine-cell{position:relative;width:100%;aspect-ratio:1;overflow:hidden;margin:0;background:#081725;border:1px solid #536777}#game .profile-worn .engine-cell img{width:100%;height:100%;object-fit:contain}#game .profile-worn .quality-epic{border-color:#e44343}#game .profile-worn .engine-count,#game .profile-worn .engine-upgrade{position:absolute}#game .profile-worn small{color:#c8d4df}
+
+.dbi-skill-panel{
+  width:100%;
+  min-width:0;
+  margin:0;
+  padding:9px clamp(8px,1.3vw,20px) 15px;
+  border:16px solid transparent;
+  border-image:url('/engine-art/ui/dojo-controls/planner-frame-clean.webp') 16 stretch;
+  background:radial-gradient(ellipse at 50% -10%,#36557c2a,transparent 52%),linear-gradient(150deg,#192d44,#0b192c 70%,#12253a);
+  box-shadow:none;
+  color:#e8f1fa;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-skill-head{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  grid-template-areas:'title points' 'description points';
+  align-items:center;
+  column-gap:20px;
+  row-gap:6px;
+  padding:5px 4px 17px;
+  margin:0 0 13px;
+  border:0;
+  background:linear-gradient(90deg,#ef963a,#ae7842 40%,transparent 86%) left bottom/100% 3px no-repeat;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-skill-head h2{
+  grid-area:title;
+  display:flex;
+  align-items:center;
+  gap:12px;
+  min-width:0;
+  margin:0;
+  color:#ffe7ba;
+  font:italic 700 clamp(27px,2.3vw,41px)/1.13 Georgia,serif;
+  text-shadow:none;
+  letter-spacing:0;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-skill-head h2::before{
+  content:'';
+  flex:0 0 auto;
+  display:block;
+  width:clamp(35px,3vw,48px);
+  height:clamp(35px,3vw,48px);
+  background:url('/engine-art/skills/ki.png') center/contain no-repeat;
+  filter:drop-shadow(0 2px 4px #0007) drop-shadow(0 0 7px #f2a14b55);
+}
+.game.atlas-app .atlas-view #pageBody .dbi-skill-head p{
+  grid-area:description;
+  max-width:680px;
+  margin:0 0 0 clamp(47px,3.8vw,60px);
+  color:#c7d8e9;
+  font:clamp(12px,.92vw,14px)/1.42 system-ui,sans-serif;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-skill-points{
+  grid-area:points;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:12px;
+  min-width:205px;
+  min-height:59px;
+  padding:8px 13px;
+  border:1px solid #cc914b;
+  border-radius:6px;
+  background:linear-gradient(110deg,#3c3229,#1b2a3b 55%,#12263c);
+  box-shadow:inset 0 0 0 1px #775633,0 0 14px #eba04a12;
+  color:#e9e5dd;
+  font:700 clamp(12px,.98vw,15px)/1.18 Georgia,serif;
+  white-space:nowrap;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-skill-points strong{
+  display:grid;
+  place-items:center;
+  flex:0 0 auto;
+  min-width:38px;
+  height:36px;
+  padding:5px 9px;
+  border:1px solid #ffbf67;
+  border-radius:5px;
+  background:linear-gradient(180deg,#db8c2e,#a55418);
+  color:#fff8e8;
+  box-shadow:inset 0 0 0 1px #ecad55;
+  font:700 21px/1 Georgia,serif;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-skill-scroll{
+  width:100%;
+  min-width:0;
+  overflow-x:auto;
+  overflow-y:hidden;
+  padding-bottom:105px;
+  scrollbar-color:#657f9b #091a2d;
+  scrollbar-width:thin;
+  border:12px solid transparent;
+  border-image:url('/engine-art/ui/dojo-controls/planner-frame-clean.webp') 16 stretch;
+  border-radius:0;
+  background:linear-gradient(145deg,#142b45,#091827 80%);
+  box-shadow:none;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-skill-canvas{
+  position:relative;
+  height:1080px;
+  width:100%;
+  max-width:990px;
+  min-width:710px;
+  margin:0 auto;
+  isolation:isolate;
+  background:
+    radial-gradient(ellipse at 50% 24%,#254d7344,transparent 45%),
+    radial-gradient(ellipse at 50% 75%,#2250742e,transparent 40%),
+    linear-gradient(90deg,#06132255,transparent 15%,transparent 85%,#06132255),
+    repeating-linear-gradient(0deg,transparent 0 106px,#6b99c00a 107px,#6b99c00a 108px),
+    linear-gradient(180deg,#102640,#091929 95%);
+}
+.game.atlas-app .atlas-view #pageBody .dbi-skill-canvas::before{
+  content:'';
+  position:absolute;
+  inset:0;
+  z-index:0;
+  background:
+    radial-gradient(circle at 50% 20%,#f4b8680c,transparent 25%),
+    linear-gradient(90deg,transparent 48.8%,#7fb3e108 49.9%,#7fb3e108 50.1%,transparent 51.2%);
+  pointer-events:none;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-skill-paths{
+  position:absolute;
+  inset:0;
+  z-index:1;
+  width:100%;
+  height:100%;
+  overflow:visible;
+  pointer-events:none;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-skill-line{
+  stroke:#5a7899;
+  stroke-width:2.3px;
+  stroke-linecap:round;
+  vector-effect:non-scaling-stroke;
+  opacity:.75;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-skill-line.lit{
+  stroke:#f6a64b;
+  stroke-width:3px;
+  opacity:1;
+  filter:drop-shadow(0 0 4px #e9953788);
+}
+.game.atlas-app .atlas-view #pageBody .dbi-skill-node{
+  --icon-size:76px;
+  position:absolute;
+  z-index:2;
+  inset:var(--sy) auto auto var(--sx);
+  transform:translate(-50%,calc(var(--icon-size) / -2));
+  display:grid;
+  justify-items:center;
+  align-content:start;
+  gap:7px;
+  width:clamp(112px,19.3%,168px);
+  padding:0;
+  border:0;
+  background:transparent;
+  color:#e6eef7;
+  text-align:center;
+  outline-offset:4px;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-skill-art{
+  position:relative;
+  display:grid;
+  place-items:center;
+  width:var(--icon-size);
+  height:var(--icon-size);
+  padding:5px;
+  border:2px solid #7189a2;
+  border-radius:10px;
+  background:linear-gradient(145deg,#223c56,#0c1b30 82%);
+  box-shadow:inset 0 0 0 2px #0b1c30,0 5px 13px #0009;
+  transition:border-color .14s,box-shadow .14s,background .14s;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-skill-art::after{
+  content:'';
+  position:absolute;
+  inset:3px;
+  border:1px solid #bbd3e91c;
+  border-radius:5px;
+  pointer-events:none;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-skill-art img{
+  display:block;
+  width:100%;
+  height:100%;
+  object-fit:contain;
+  border:0;
+  border-radius:4px;
+  user-select:none;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-skill-node.locked .dbi-skill-art{
+  border-color:#52647a;
+  background:linear-gradient(160deg,#1a2c3f,#091626);
+  box-shadow:inset 0 0 0 2px #071320,0 4px 8px #0008;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-skill-node.locked img{filter:grayscale(1) brightness(.6)}
+.game.atlas-app .atlas-view #pageBody .dbi-skill-node.learned .dbi-skill-art{
+  border-color:#e9ad54;
+  background:linear-gradient(135deg,#674522,#1b293b 65%,#0b1a2c);
+  box-shadow:inset 0 0 0 2px #633d16,0 0 13px #f3a64665,0 5px 10px #0008;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-skill-node.spendable .dbi-skill-art{
+  border-color:#ffc36b;
+  box-shadow:inset 0 0 0 2px #8a5221,0 0 16px #ed9b426b,0 4px 11px #0009;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-skill-node.spendable:hover .dbi-skill-art,
+.game.atlas-app .atlas-view #pageBody .dbi-skill-node.spendable:focus-visible .dbi-skill-art{
+  border-color:#fff0ba;
+  background:linear-gradient(145deg,#75512c,#20364e 75%);
+  box-shadow:inset 0 0 0 2px #c17c2a,0 0 22px #f7a73ba8,0 5px 13px #000b;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-skill-node:focus-visible{outline:2px solid #ffd891}
+.game.atlas-app .atlas-view #pageBody .dbi-skill-level{
+  position:absolute;
+  z-index:2;
+  right:-8px;
+  bottom:-7px;
+  min-width:23px;
+  min-height:22px;
+  padding:4px 5px;
+  border:1px solid #6b859f;
+  border-radius:4px;
+  background:#0c1c2f;
+  color:#d8e3ef;
+  box-shadow:0 2px 7px #000b;
+  font:700 11px/1 Georgia,serif;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-skill-node.learned .dbi-skill-level{
+  border-color:#f4b45a;
+  background:linear-gradient(#a85f21,#673719);
+  color:#fff0cf;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-skill-label{
+  display:block;
+  width:100%;
+  min-height:33px;
+  padding:6px 7px;
+  border:1px solid #5a7590;
+  border-radius:5px;
+  background:linear-gradient(180deg,#1a3149ed,#0c1d31f5);
+  box-shadow:inset 0 0 0 1px #0a1828,0 4px 8px #0007;
+  color:#f5f0e8;
+  font:700 clamp(11px,.94vw,14px)/1.16 Georgia,serif;
+  text-shadow:0 1px 2px #0008;
+  overflow-wrap:anywhere;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-skill-node.locked .dbi-skill-label{
+  color:#9eb1c3;
+  border-color:#3f566e;
+  background:linear-gradient(#16283ae0,#0d1b2ce8);
+}
+.game.atlas-app .atlas-view #pageBody .dbi-skill-node.learned .dbi-skill-label{border-color:#c18a43}
+.game.atlas-app .atlas-view #pageBody .dbi-skill-label small{
+  display:block;
+  margin-top:3px;
+  color:#ffc779;
+  font:700 10px/1.1 system-ui,sans-serif;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-skill-foot{
+  display:block;
+  margin:13px 2px 0;
+  padding:11px 14px;
+  border:1px solid #506c88;
+  border-radius:5px;
+  background:linear-gradient(105deg,#1b334a,#0e2136);
+  color:#b6cadc;
+  font:clamp(11px,.82vw,13px)/1.45 system-ui,sans-serif;
+}
+@media(max-width:750px){
+  .game.atlas-app .atlas-view #pageBody .dbi-skill-head{
+    grid-template-columns:minmax(0,1fr);
+    grid-template-areas:'title' 'description' 'points';
+    gap:8px;
+    padding:2px 4px 14px;
+  }
+  .game.atlas-app .atlas-view #pageBody .dbi-skill-head p{margin-left:0}
+  .game.atlas-app .atlas-view #pageBody .dbi-skill-points{justify-self:start;min-height:42px;min-width:0;padding:5px 8px}
+  .game.atlas-app .atlas-view #pageBody .dbi-skill-points strong{height:30px;min-width:31px;font-size:17px}
+}
+@media(max-width:540px){
+  .game.atlas-app .atlas-view #pageBody .dbi-skill-panel{border-width:12px;padding:6px 5px 10px}
+  .game.atlas-app .atlas-view #pageBody .dbi-skill-head h2{font-size:27px}
+  .game.atlas-app .atlas-view #pageBody .dbi-skill-head h2::before{width:33px;height:33px}
+  .game.atlas-app .atlas-view #pageBody .dbi-skill-scroll{border-width:9px}
+  .game.atlas-app .atlas-view #pageBody .dbi-skill-foot{padding:9px 10px}
+}
+
+
+
+.dbi-techniques{min-height:460px;border:1px solid #826c45;border-radius:8px;padding:24px;background:#15212a;color:#e9e2d4}
+.dbi-techniques h2{text-align:center;margin:0 0 15px;color:#e8c782}
+.dbi-techniques-divider{height:1px;background:#9b855a;margin-bottom:18px}
+.dbi-tech-card{display:grid;grid-template-columns:170px minmax(0,1fr) 95px;gap:15px;align-items:start;position:relative;padding:12px;border:1px solid #746344;margin-bottom:12px;min-height:185px;background:#1b2933}
+.dbi-tech-art{height:155px;border:1px solid #776f61;background:#101a22;display:flex;align-items:center;justify-content:center;color:#9eabb4;text-align:center;font-size:12px}
+.dbi-tech-art img{width:100%;height:100%;object-fit:contain}
+.dbi-tech-details h3{margin:0 0 10px;color:#efcf8e}
+.dbi-tech-details p{margin:5px 0;font-size:13px}
+.dbi-tech-requirements{color:#cdb781}
+.dbi-tech-upgrade{align-self:end;padding:9px 12px;border:1px solid #a88b50;background:#31424b;color:#f5e2b8;cursor:pointer}
+.dbi-tech-upgrade:disabled{opacity:.45;cursor:not-allowed}
+.dbi-tech-empty{border:1px dashed #706143;padding:32px 20px;text-align:center;color:#b7c3c8;line-height:1.7}
+.dbi-tech-note{font-size:12px;color:#a9b8c2;margin-top:18px}
+@media(max-width:650px){.dbi-techniques{padding:12px}.dbi-tech-card{grid-template-columns:105px 1fr}.dbi-tech-art{height:105px}.dbi-tech-upgrade{grid-column:2;justify-self:end}}
+
+.dbi-tech-level{font-size:12px;color:#b5c5d0;font-weight:normal;margin-left:8px}
+.dbi-tech-description{max-width:610px;line-height:1.5}
+.dbi-tech-lock{color:#e0b56b;font-weight:700}
+.dbi-tech-art img{object-fit:contain}
+
+
+#game #pageBody>section.dbi-skill-panel{border:16px solid transparent;border-image:url('/engine-art/ui/dojo-controls/planner-frame-clean.webp') 16 stretch;background:linear-gradient(150deg,#192d44,#0b192c);padding:9px 18px 15px}#game .dbi-skill-node{margin:0}#game .dbi-tech-card{grid-template-columns:1fr;min-height:0}#layoutRounds{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px}#layoutRounds label{margin:0;padding:8px;border:1px solid #536777;background:#10263b}#layoutRounds select{width:100%}
