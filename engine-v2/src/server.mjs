@@ -117,10 +117,12 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
    if(service&&req.method==='GET'&&path.startsWith('/engine-art/')){
     const relative=path.slice('/engine-art/'.length);
     const allowed=new Set(['login-background.png','ui/hud-night.webp','ui/rail-dojo.webp','ui/attr-4.webp','ui/gold.png','ui/dragon-coin.png','ui/zeni.png']);
-    if(allowed.has(relative)){
+    if(allowed.has(relative)||/^items\/[A-Za-z0-9_.-]+\.(png|webp|jpe?g|gif)$/i.test(relative)){
      try{
-      const image=await readFile(new URL('../../assets/'+relative,import.meta.url));
-      res.writeHead(200,{'Content-Type':relative.endsWith('.webp')?'image/webp':'image/png','X-Content-Type-Options':'nosniff','Cache-Control':'no-store'});res.end(image);return;
+      const root=await realpath(fileURLToPath(new URL('../../assets/',import.meta.url)));
+      const target=await realpath(resolve(root,relative));if(!target.startsWith(root+sep))throw Error('outside assets');
+      const image=await readFile(target);
+      res.writeHead(200,{'Content-Type':({'.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.gif':'image/gif'})[extname(relative).toLowerCase()],'X-Content-Type-Options':'nosniff','Cache-Control':'no-store'});res.end(image);return;
      }catch{}
     }
     res.writeHead(404,{'Content-Type':'application/json'});res.end(JSON.stringify({error:'asset_not_found'}));return;
