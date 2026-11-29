@@ -6,7 +6,7 @@ const assets=globalThis.DBIEditorTerrain.props;
  const groups=new Map();for(const [index,a] of assets.entries()){const group=a.group||'Inne';if(!groups.has(group)){const opt=document.createElement('optgroup');opt.label=group;groups.set(group,opt);}groups.get(group).append(new Option(a.name,String(index)));}
  el('asset').replaceChildren(new Option('Bez grafiki',''),...groups.values());
  let token=null,project=null,revisionId=null,publicationId=null,publishedRevision=null,selected=null,dirty=false,fieldDirty=false,busy=false;
-let encounterCatalog=[],geometryReview=null;
+let encounterCatalog=[],questCatalog=[],geometryReview=null;
 const undoStack=[],redoStack=[];
 function checkpoint(){undoStack.push({project:structuredClone(project),selected});if(undoStack.length>30)undoStack.shift();redoStack.length=0;}
 function clearHistory(){undoStack.length=0;redoStack.length=0;}
@@ -27,6 +27,7 @@ async function request(path,payload){
 }
 function status(message){el('status').textContent=message;}
 function controls(){
+ portalControls();
  el('geometryReview').disabled=busy||!publicationId;
  el('geometryApprove').disabled=busy||!publicationId||geometryReview?.publicationId!==publicationId||!geometryReview?.maps?.some(m=>m.ok);
  visual.setDisabled(busy||fieldDirty||!project);
@@ -49,7 +50,7 @@ function renderMap(){
  const map=project?.maps.find(m=>m.id===selected);
  el('mapTitle').textContent=map?map.name+' ['+map.id+']':'Wybierz mapę';
  el('definition').value=map?JSON.stringify(map,null,2):'';fieldDirty=false;visual.setMap(map??null);
- const oldTarget=el('targetMap').value;el('targetMap').replaceChildren(new Option('Wybierz mapę',''),...(project?.maps??[]).filter(m=>m.id!==selected).map(m=>new Option(m.name,m.id)));el('targetMap').value=oldTarget;renderEncounterPicker();
+ const oldTarget=el('targetMap').value;el('targetMap').replaceChildren(new Option('Wybierz mapę',''),...(project?.maps??[]).filter(m=>m.id!==selected).map(m=>new Option(m.name,m.id)));el('targetMap').value=oldTarget;renderEncounterPicker();renderPortalEditor();
 }
 function listMaps(){
  const q=el('search').value.trim().toLowerCase();
@@ -59,6 +60,7 @@ function listMaps(){
 }
 async function load(){
  const [draft,published,history,content]=await Promise.all([request(root),request(root+'/published'),request(root+'/history'),request('/api/v1/gm/content-studio')]);
+ questCatalog=content.definitions.filter(d=>d.kind==='quest');
  encounterCatalog=content.definitions.filter(d=>d.kind==='enemy'&&['mob','boss'].includes(d.data.mode));
  project=draft.snapshot;revisionId=draft.revisionId;publicationId=published.publicationId;publishedRevision=published.revisionId;resetGeometryReview();
  selected=project.maps.some(m=>m.id===selected)?selected:project.maps[0]?.id??null;
@@ -67,7 +69,7 @@ async function load(){
 }
 async function run(fn){if(busy)return;busy=true;controls();status('');try{await fn();}catch(e){status(e.status===409?'Konflikt wersji. Zachowano lokalne zmiany; skopiuj je przed ponownym wczytaniem.':e.message);}finally{busy=false;controls();}}
 el('login').addEventListener('submit',e=>{e.preventDefault();void run(async()=>{try{const password=el('password').value;el('password').value='';token=(await request('/api/v1/auth/login',{login:el('user').value,password})).token;await load();status('Zalogowano.');}catch(e){if(token)try{await request('/api/v1/auth/logout',{});}catch{}token=null;project=null;throw e;}});});
-el('logout').addEventListener('click',()=>{if((dirty||fieldDirty)&&!confirm('Odrzucić niezapisane zmiany?'))return;void run(async()=>{try{await request('/api/v1/auth/logout',{});}finally{clearHistory();visual.setMap(null);token=null;project=null;encounterCatalog=[];resetGeometryReview();revisionId=null;publicationId=null;publishedRevision=null;selected=null;dirty=false;fieldDirty=false;el('definition').value='';el('maps').replaceChildren();el('history').replaceChildren();}});});
+el('logout').addEventListener('click',()=>{if((dirty||fieldDirty)&&!confirm('Odrzucić niezapisane zmiany?'))return;void run(async()=>{try{await request('/api/v1/auth/logout',{});}finally{clearHistory();visual.setMap(null);token=null;project=null;encounterCatalog=[];questCatalog=[];resetGeometryReview();revisionId=null;publicationId=null;publishedRevision=null;selected=null;dirty=false;fieldDirty=false;el('definition').value='';el('maps').replaceChildren();el('history').replaceChildren();}});});
 el('newMap').addEventListener('click',()=>{
  if(busy||!project||fieldDirty)return;
  try{const id=el('newId').value.trim();if(project.maps.some(m=>m.id===id))throw Error('ID już istnieje');const m=newTerrainMap({id,name:el('newName').value.trim(),sizeX:Number(el('newWidth').value),sizeY:Number(el('newHeight').value),tile:Number(el('tile').value)});checkpoint();project.maps.push(m);selected=id;dirty=true;listMaps();renderMap();status('Utworzono mapę w szkicu.');}catch(e){status(e.message);}controls();
@@ -126,6 +128,56 @@ el('geometryReview').onclick=()=>void run(async()=>{
 el('geometryApprove').onclick=()=>{
  if(!geometryReview||geometryReview.publicationId!==publicationId||!confirm('Zatwierdzić poprawne mapy w aktualnej publikacji testowej?'))return;
  void run(async()=>{const result=await request(root+'/geometry-approve',{publicationId});geometryReview=result.review;geometryReview.publicationId=result.publicationId;renderGeometryReview(geometryReview,result.approvedMapIds);status('Zatwierdzono geometrię publikacji testowej.');});
+};
+
+
+function portalKey(p){return p.portalId||('xy:'+p.x+':'+p.y);}
+function currentPortal(){return project?.maps.find(m=>m.id===selected)?.portals?.find(p=>portalKey(p)===el('portalEdit').value);}
+function renderPortalEditor(){
+ const map=project?.maps.find(m=>m.id===selected),picker=el('portalEdit'),old=picker.value;
+ picker.replaceChildren(new Option('Wybierz portal',''),...(map?.portals??[]).map(p=>new Option((p.label??p.to)+' — '+p.x+', '+p.y,portalKey(p))));
+ if([...picker.options].some(o=>o.value===old))picker.value=old;
+ renderPortalFields();
+}
+function renderPortalFields(){
+ const p=currentPortal(),dest=project?.maps.find(m=>m.id===p?.to);
+ el('portalLevel').value=p?.requiredLevel??'';
+ el('portalQuest').replaceChildren(new Option('Bez wymagań',''),...questCatalog.map(q=>new Option(q.data.name??q.id,q.id)));
+ if(p?.requiredQuestId&&!questCatalog.some(q=>q.id===p.requiredQuestId))el('portalQuest').append(new Option(p.requiredQuestId+' (brak w katalogu)',p.requiredQuestId));
+ el('portalQuest').value=p?.requiredQuestId??'';
+ el('portalStep').value=p?.requiredQuestStep??'';
+ el('portalArrivalMode').value=p?.arrivalMode==='portal'?'portal':p?.arrivalMode==='spawn'?'spawn':p?.destinationArrival?'point':'legacy';
+ el('portalTarget').replaceChildren(new Option('Wybierz portal',''),...(dest?.portals??[]).map(t=>new Option((t.label??t.to)+' — '+t.x+', '+t.y,portalKey(t))));
+ el('portalTarget').value=p?.targetPortalId??'';
+ el('portalX').value=p?.destinationArrival?.x??'';
+ el('portalY').value=p?.destinationArrival?.y??'';
+}
+function portalControls(){
+ const locked=busy||fieldDirty||!currentPortal(),mode=el('portalArrivalMode').value;
+ el('portalEdit').disabled=busy||fieldDirty||!project;
+ for(const id of ['portalLevel','portalQuest','portalArrivalMode','portalApply'])el(id).disabled=locked;
+ el('portalStep').disabled=locked||!el('portalQuest').value;
+ el('portalTarget').disabled=locked||mode!=='portal';
+ for(const id of ['portalX','portalY'])el(id).disabled=locked||mode!=='point';
+}
+el('portalEdit').onchange=()=>{renderPortalFields();controls();};
+el('portalArrivalMode').onchange=controls;
+el('portalQuest').onchange=()=>{if(!el('portalQuest').value)el('portalStep').value='';controls();};
+el('portalApply').onclick=()=>{
+ try{
+  const p=currentPortal(),map=project?.maps.find(m=>m.id===selected),dest=project?.maps.find(m=>m.id===p?.to);
+  if(busy||fieldDirty||!p||!dest)return;
+  const patch=structuredClone(p),level=el('portalLevel').value,quest=el('portalQuest').value,step=el('portalStep').value,mode=el('portalArrivalMode').value;
+  delete patch.requiredLevel;delete patch.requiredQuestId;delete patch.requiredQuestStep;
+  if(level!==''){const n=Number(level);if(!Number.isSafeInteger(n)||n<1||n>2147483647)throw Error('Nieprawidłowy poziom.');patch.requiredLevel=n;}
+  if(quest){patch.requiredQuestId=quest;if(step!==''){const n=Number(step),q=questCatalog.find(q=>q.id===quest);if(!Number.isInteger(n)||n<0||n>500||(q&&n>q.data.steps.length))throw Error('Nieprawidłowy etap questa.');patch.requiredQuestStep=n;}}
+  if(mode!=='legacy'){delete patch.arrivalMode;delete patch.targetPortalId;delete patch.destinationArrival;
+   if(mode==='portal'){const key=el('portalTarget').value;if(!dest.portals?.some(t=>portalKey(t)===key))throw Error('Wybierz portal docelowy.');patch.arrivalMode='portal';patch.targetPortalId=key;}
+   else if(mode==='spawn')patch.arrivalMode='spawn';
+   else {const x=el('portalX').valueAsNumber,y=el('portalY').valueAsNumber;if(![x,y].every(Number.isFinite)||x<0||y<0||x>=dest.sizeX*32||y>=dest.sizeY*32)throw Error('Punkt docelowy poza mapą.');patch.destinationArrival={x,y};}
+  }else{delete patch.arrivalMode;delete patch.targetPortalId;delete patch.destinationArrival;}
+  checkpoint();map.portals[map.portals.indexOf(p)]=patch;if(map.geometry)map.geometry.complete=false;dirty=true;renderMap();controls();status('Zastosowano konfigurację portalu w szkicu.');
+ }catch(e){status(e.message);}
 };
 
 controls();
