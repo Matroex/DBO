@@ -1,3 +1,4 @@
+import {recordGuildActivity} from './guild-activity.mjs';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export async function guildInvites(pool,accountId,id){
  const {rows:[row]}=await pool.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2',[id,accountId]);
@@ -28,6 +29,7 @@ export async function changeGuildInvite(pool,accountId,id,input){
    if((await c.query('SELECT 1 FROM guild_members WHERE character_id=$1',[targetId])).rowCount)throw Error('already_member');
    const result=await c.query('INSERT INTO guild_invites(guild_id,character_id,invited_by) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[g.id,targetId,id]);
    if(!result.rowCount)throw Error('invite_exists');
+   await recordGuildActivity(c,g.id,id,'invite',{targetId});
   }else{
    const {rows:[g]}=await c.query('SELECT id,buildings FROM guilds WHERE id=$1 FOR UPDATE',[targetId]);
    if(!g||!(await c.query('SELECT 1 FROM guild_invites WHERE guild_id=$1 AND character_id=$2',[g.id,id])).rowCount)throw Error('invite_missing');
@@ -38,6 +40,7 @@ export async function changeGuildInvite(pool,accountId,id,input){
     if(Number(count.count)>=capacity)throw Error('guild_full');
     await c.query('INSERT INTO guild_members(character_id,guild_id) VALUES($1,$2)',[id,g.id]);
     await c.query('DELETE FROM guild_invites WHERE character_id=$1',[id]);
+    await recordGuildActivity(c,g.id,id,'join');
    }else await c.query('DELETE FROM guild_invites WHERE guild_id=$1 AND character_id=$2',[g.id,id]);
   }
   await c.query('COMMIT');return {ok:true};
