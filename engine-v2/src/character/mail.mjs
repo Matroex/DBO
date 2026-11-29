@@ -2,11 +2,15 @@ import {grantItem,defaultBagCapacity} from '../inventory/repository.mjs';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export async function characterInbox(pool,accountId,id,page=1){
  if(!Number.isSafeInteger(page)||page<1||page>1000000)throw Error('invalid_request');
- const {rows:[own]}=await pool.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2',[id,accountId]);
+ const c=await pool.connect();
+ try{
+  await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+ const {rows:[own]}=await c.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2',[id,accountId]);
  if(!own)throw Error('not_found');
- const {rows:[counts]}=await pool.query('SELECT count(*)::text AS total,count(*) FILTER (WHERE m.read_at IS NULL)::text AS unread FROM character_mail m JOIN characters c ON c.id=m.recipient_id WHERE c.id=$1 AND c.account_id=$2',[id,accountId]);
- const {rows:messages}=await pool.query('SELECT m.id,m.sender_label,m.subject,m.body,m.created_at,m.read_at,m.claimed_at,m.attachment FROM character_mail m JOIN characters c ON c.id=m.recipient_id WHERE c.id=$1 AND c.account_id=$2 ORDER BY m.created_at DESC,m.id DESC LIMIT 100 OFFSET $3',[id,accountId,(page-1)*100]);
- return {messages,page,pageSize:100,total:counts.total,unread:counts.unread};
+ const {rows:[counts]}=await c.query('SELECT count(*)::text AS total,count(*) FILTER (WHERE m.read_at IS NULL)::text AS unread FROM character_mail m JOIN characters c ON c.id=m.recipient_id WHERE c.id=$1 AND c.account_id=$2',[id,accountId]);
+ const {rows:messages}=await c.query('SELECT m.id,m.sender_label,m.subject,m.body,m.created_at,m.read_at,m.claimed_at,m.attachment FROM character_mail m JOIN characters c ON c.id=m.recipient_id WHERE c.id=$1 AND c.account_id=$2 ORDER BY m.created_at DESC,m.id DESC LIMIT 100 OFFSET $3',[id,accountId,(page-1)*100]);
+ await c.query('COMMIT');return {messages,page,pageSize:100,total:counts.total,unread:counts.unread};
+ }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
 export async function markMailRead(pool,accountId,id,messageId){
  if(typeof messageId!=='string'||!uuid.test(messageId))throw Error('invalid_request');
