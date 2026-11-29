@@ -24,3 +24,14 @@ test('only the intentionally unreleased fisherman requirement is exempt from mis
  q.data.steps[3].target='another-missing-item';
  assert.ok(auditStudioContent([q],maps).issues.some(i=>i.id===q.id&&i.step===3&&i.code==='missing_item'));
 });
+
+test('kill requirements resolve enemy names on the correct map rather than definition IDs',()=>{
+ const mob={kind:'enemy',id:'mob-1',data:{mode:'mob',name:'Leśny wojownik',mapId:'laguna'}};
+ const q=quest('hunt',{requirement:'kill',target:'Leśny wojownik'});
+ const issues=()=>auditStudioContent([q,mob],maps).issues;
+ assert.ok(!issues().some(i=>i.code==='missing_kill_enemy'));
+ q.data.steps[0].target='mob-1';
+ assert.ok(issues().some(i=>i.code==='missing_kill_enemy'));
+ q.data.steps[0].target='Leśny wojownik';mob.data.mapId='other';
+ assert.ok(issues().some(i=>i.code==='missing_kill_enemy'));
+});

@@ -72,6 +72,8 @@ export function auditStudioContent(definitions,maps){
    if(s.teleport&&!mapIds.has(s.teleport.mapId))add(id,i,'missing_teleport_map',s.teleport.mapId);
    if(['item','white-belt'].includes(s.requirement)&&!items.has(s.target)&&!isDeferredQuestItem(id,i,s.target))add(id,i,'missing_item',s.target);
    if(s.requirement==='boss'&&!enemies.has(s.target))add(id,i,'missing_boss',s.target);
+   // Kill counters use the displayed enemy name and map, not the definition ID.
+   if(s.requirement==='kill'&&!definitions.some(d=>d.kind==='enemy'&&d.data?.mode==='mob'&&d.data.name===s.target&&d.data.mapId===s.mapId))add(id,i,'missing_kill_enemy',s.target);
    if(s.requirement==='quest'||s.requirement==='quest-victory')dependency(s.requiredQuestId,i,s.requirement==='quest-victory'?s.requiredStepIndex:undefined);
    for(const r of Array.isArray(s.additionalItems)?s.additionalItems:[])if(!items.has(r?.itemId))add(id,i,'missing_item',r?.itemId);
    const rewards=Array.isArray(s.rewards)?s.rewards:[{type:s.rewardType,item:s.rewardItem}];
