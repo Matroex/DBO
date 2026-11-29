@@ -109,8 +109,8 @@ async function grant(c,p,reward){
  }
  if(type==='item'){
   const {rows:[def]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=$2",[p.revision_id,reward.item]);
-  const qualityId=def?.data?.qualityIds?.[0];
-  if(!qualityId||amount<1)throw Error('quest_reward_unsupported');
+  const qualityId=def?.data?.defaultQualityId??def?.data?.qualityIds?.[0];
+  if(!qualityId||!Array.isArray(def?.data?.qualityIds)||!def.data.qualityIds.includes(qualityId)||amount<1)throw Error('quest_reward_unsupported');
   const enhancement=reward.enhancement??0;
   if(!Number.isSafeInteger(enhancement)||enhancement<0||enhancement>10||(enhancement&&def.data.stackable))throw Error('quest_reward_unsupported');
   const items=await grantItem(c,{characterId:p.character_id,revisionId:p.revision_id,definitionId:reward.item,qualityId,quantity:amount,capacity:defaultBagCapacity});
