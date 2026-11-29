@@ -9,18 +9,28 @@ export async function guildEconomy(pool,accountId,id){
  return {economy:r.guild_id?{zeni:r.zeni_balance,exp:r.deposited_exp,personalZeni:r.personal_zeni,personalExp:r.personal_exp,planet:r.planet_key,buildings:Object.fromEntries(buildings.map(k=>[k,level(r,k)])),canUpgrade:r.leader_id===r.id||r.permissions.includes('upgrade')}:null};
 }
 export async function changeGuildEconomy(pool,accountId,id,input){
- if(!input||!['deposit_zeni','buy_planet','upgrade_building'].includes(input.action))throw Error('invalid_request');
- if(input.action==='deposit_zeni'&&(typeof input.amount!=='string'||!/^[1-9][0-9]{0,39}$/.test(input.amount)||typeof input.operationId!=='string'||!uuid.test(input.operationId)))throw Error('invalid_request');
+ if(!input||!['deposit_zeni','deposit_exp','buy_planet','upgrade_building'].includes(input.action))throw Error('invalid_request');
+ if(['deposit_zeni','deposit_exp'].includes(input.action)&&(typeof input.amount!=='string'||!/^[1-9][0-9]{0,39}$/.test(input.amount)||typeof input.operationId!=='string'||!uuid.test(input.operationId)))throw Error('invalid_request');
  if(input.action==='buy_planet'&&!planets.includes(input.planet))throw Error('invalid_request');
  if(input.action==='upgrade_building'&&(!buildings.includes(input.building)||!Number.isInteger(input.expectedLevel)||input.expectedLevel<0||input.expectedLevel>= (input.building==='wars'?5:50)))throw Error('invalid_request');
  const c=await pool.connect();
  try{
   await c.query('BEGIN');
-  const own=await c.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2 FOR UPDATE',[id,accountId]);
+  const own=await c.query('SELECT id,experience FROM characters WHERE id=$1 AND account_id=$2 FOR UPDATE',[id,accountId]);
   if(!own.rowCount)throw Error('not_found');
   const {rows:[g]}=await c.query('SELECT g.*,m.permissions FROM guild_members m JOIN guilds g ON g.id=m.guild_id WHERE m.character_id=$1 FOR UPDATE OF g,m',[id]);
   if(!g)throw Error('guild_forbidden');
-  if(input.action==='deposit_zeni'){
+  if(input.action==='deposit_exp'){
+   const amount=BigInt(input.amount);
+   const {rows:[old]}=await c.query('SELECT guild_id,currency,amount,credited FROM guild_deposit_ledger WHERE character_id=$1 AND operation_id=$2',[id,input.operationId]);
+   if(old){if(old.guild_id!==g.id||old.currency!=='exp'||BigInt(old.amount)!==amount)throw Error('operation_conflict');await c.query('COMMIT');return {ok:true,replayed:true,credited:old.credited};}
+   if(BigInt(own.rows[0].experience)<amount)throw Error('insufficient_exp');
+   const credited=amount+amount*BigInt(level(g,'command'))/100n;
+   if((BigInt(g.deposited_exp)+credited).toString().length>40)throw Error('wallet_overflow');
+   await c.query('UPDATE characters SET experience=experience-$2,state_version=state_version+1 WHERE id=$1',[id,amount.toString()]);
+   await c.query('UPDATE guilds SET deposited_exp=deposited_exp+$2 WHERE id=$1',[g.id,credited.toString()]);
+   await c.query("INSERT INTO guild_deposit_ledger(guild_id,character_id,operation_id,currency,amount,credited) VALUES($1,$2,$3,'exp',$4,$5)",[g.id,id,input.operationId,amount.toString(),credited.toString()]);
+  }else if(input.action==='deposit_zeni'){
    const amount=BigInt(input.amount);
    const {rows:[old]}=await c.query('SELECT guild_id,currency,amount FROM guild_deposit_ledger WHERE character_id=$1 AND operation_id=$2',[id,input.operationId]);
    if(old){if(old.guild_id!==g.id||old.currency!=='zeni'||BigInt(old.amount)!==amount)throw Error('operation_conflict');await c.query('COMMIT');return {ok:true,replayed:true};}
