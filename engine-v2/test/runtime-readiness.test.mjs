@@ -12,10 +12,15 @@ test('readiness rejects databases missing any installed migration',async()=>{
 test('staging world uses trusted initial map catalog and denies incomplete geometry',async()=>{
  const pool={query:async()=>({rows:[]})};
  const runtime=await createWorldRuntime(pool,{pack:{version:1,maps:[]}});
- assert.equal((await runtime.adapters.loadMap(pool,'laguna')).id,'laguna');
+ assert.equal(await runtime.adapters.loadMap(pool,'laguna'),null);
  assert.equal(await runtime.adapters.loadMap(pool,'forest'),null);
  assert.equal(await runtime.adapters.loadMap(pool,'missing'),null);
  const snapshot=await runtime.initialSnapshot();
+ pool.query=async()=>({rows:[{id:'approved-publication',snapshot,approved_map_ids:['laguna']}]});
+ assert.equal((await runtime.adapters.loadMap(pool,'laguna')).id,'laguna');
+ assert.equal(await runtime.adapters.loadMap(pool,'forest'),null);
+ assert.equal((await runtime.adapters.movement.loadGeometry(pool,'laguna')).complete,true);
+ assert.equal((await runtime.adapters.movement.loadGeometry(pool,'forest')).complete,false);
  snapshot.maps.length=0;
  assert.ok((await runtime.initialSnapshot()).maps.length>0);
 });
