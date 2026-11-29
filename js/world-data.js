@@ -3,6 +3,16 @@
  function accept(text){
   const p=JSON.parse(text);
   if(!p||p.version!==1||!Array.isArray(p.maps)||!Array.isArray(p.quests))throw Error('Nieprawidłowy format danych świata.');
+  // Reject malformed records before the runtime replaces the legacy world.
+  for(const [label,records] of [['map',p.maps],['quest',p.quests]]){
+   const ids=new Set();
+   for(const record of records){
+    if(!record||typeof record!=='object'||Array.isArray(record)||
+       typeof record.id!=='string'||!record.id.trim()||ids.has(record.id))
+     throw Error('Nieprawidłowe lub powtórzone ID: '+label);
+    ids.add(record.id);
+   }
+  }
   window.DBI_GM_WORLD_DATA=p;
  }
  try{
