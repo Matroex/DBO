@@ -26,20 +26,27 @@ function dbiExpMultiplier(){
  const gear=dbiMainBonus('expBonusPct','experienceBonusPct');
  return 1+(dbiGuildBonus().education+gear+20*(window.DBISpiritual?.currentBonuses()?.exp||0))/100;
 }
+// Shared progression calculation: no UI, storage or global state mutations.
+function dbiAdvanceProgress(currentLevel,currentExp,amount){
+ let nextLevel=currentLevel,nextExp=currentExp;
+ let remaining=Number.isFinite(amount)?Math.max(0,amount):0;
+ const gained=remaining;
+ while(remaining>0&&nextLevel<DBI_MAX_LEVEL){
+  const room=dbiRequiredExp(nextLevel)-nextExp;
+  if(remaining<room){nextExp+=remaining;remaining=0;break}
+  remaining-=room;nextExp=0;nextLevel++;
+ }
+ if(nextLevel>=DBI_MAX_LEVEL)nextExp=0;
+ return {level:nextLevel,exp:nextExp,accepted:gained-remaining};
+}
 function dbiGainExp(amount,pvm=false){
  const base=Math.max(0,Math.floor((Number(amount)||0)*dbiExpMultiplier()));
- let remaining=pvm?dbiDoublePvmExp(base,dbiSkillBonuses()):base;
+ const reward=pvm?dbiDoublePvmExp(base,dbiSkillBonuses()):base;
  if(level>=DBI_MAX_LEVEL)return 0;
- const gained=remaining;
- while(remaining>0&&level<DBI_MAX_LEVEL){
-  const need=dbiRequiredExp(level);
-  const room=need-exp;
-  if(remaining<room){exp+=remaining;remaining=0;break}
-  remaining-=room;exp=0;level++;
- }
- if(level>=DBI_MAX_LEVEL)exp=0;
+ const progress=dbiAdvanceProgress(level,exp,reward);
+ level=progress.level;exp=progress.exp;
  renderExp();dbiSaveProgress();
- return gained-remaining;
+ return progress.accepted;
 }
 function dbiMobExp(mobLevel,playerLevel,mobName=''){
  const quality=/\(super\)/i.test(mobName)?3:/\(silny\)/i.test(mobName)?2:1;
@@ -57,10 +64,9 @@ function dbiGrantMobKills(count,mobLevel=1,mobName=''){
  let gained=0;
  for(let i=0;i<count&&level<DBI_MAX_LEVEL;i++){
   const reward=dbiDoublePvmExp(Math.max(1,Math.floor(dbiMobExp(mobLevel,level,mobName)*(dbiExpMultiplier()+(skills.mobExp+dbiMainBonus('mobExpPct'))/100))),skills);
-  gained+=reward;exp+=reward;
-  while(level<DBI_MAX_LEVEL&&exp>=dbiRequiredExp(level)){
-   exp-=dbiRequiredExp(level);level++;
-  }
+  gained+=reward;
+  const progress=dbiAdvanceProgress(level,exp,reward);
+  level=progress.level;exp=progress.exp;
  }
  if(level>=DBI_MAX_LEVEL)exp=0;
  if(count>0){renderExp();dbiSaveProgress()}
