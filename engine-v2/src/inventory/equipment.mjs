@@ -1,3 +1,5 @@
+import {itemSlots} from '../content/item-definition.mjs';
+const equipmentSlots=new Set(itemSlots.filter(slot=>!['materiał','uzytkowy','quest'].includes(slot)));
 // Internal helpers; all mutations require a caller-owned transaction.
 async function lock(c,id){
  const q=await c.query('SELECT level,race_id FROM characters WHERE id=$1 FOR UPDATE',[id]);
@@ -8,7 +10,9 @@ function key(set,slot){
  return set+':'+slot;
 }
 export async function equipItem(c,{characterId,itemId,revisionId,set,slot}){
- const character=await lock(c,characterId),destination=key(set,slot);
+ const destination=key(set,slot);
+ if(!equipmentSlots.has(slot))throw Error('Wrong equipment slot');
+ const character=await lock(c,characterId);
  const q=await c.query("SELECT i.quantity,d.data FROM inventory_items i JOIN content_definitions d ON d.revision_id=$3 AND d.kind='item' AND d.definition_id=i.definition_id WHERE i.id=$1 AND i.character_id=$2 AND i.bag_slot IS NOT NULL FOR UPDATE OF i",[itemId,characterId,revisionId]);
  if(!q.rowCount)throw Error('Item not available');
  const d=q.rows[0].data;
