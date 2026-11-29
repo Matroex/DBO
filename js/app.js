@@ -126,14 +126,14 @@ const dbiIsGameMaster=()=>dbiCharacterIndex>=0&&window.DBIGmAccess.hasSession()&
 if(dbiIsGameMaster())menus.push({name:'GM',page:'Panel GM'});
 window.DBIGuildDonateExp=(amount,saveGuild)=>{
  if(!Number.isSafeInteger(amount)||amount<=0||amount>exp)throw Error('Za mało EXP na bieżącym poziomie.');
+ if(!dbiActive?.id||!dbiSession?.name||typeof saveGuild!=='function')throw Error('Brak aktywnej postaci.');
  const key='dboidle_characters_v1_'+dbiSession.name.toLowerCase();
- const old=localStorage.getItem(key),records=JSON.parse(old||'[]');
- const character=records.find(c=>c.id===dbiActive.id);
- if(!character||Number(character.exp)!==exp||Number(character.level)!==level)throw Error('Odśwież dane postaci.');
+ const records=JSON.parse(localStorage.getItem(key)||'[]');
+ const character=Array.isArray(records)?records.find(c=>c?.id===dbiActive.id):null;
+ if(!character||!Number.isSafeInteger(exp)||Number(character.exp)!==exp||Number(character.level)!==level)throw Error('Odśwież dane postaci.');
  character.exp=exp-amount;
- localStorage.setItem(key,JSON.stringify(records));
- try{saveGuild()}catch(err){localStorage.setItem(key,old);throw err}
- exp-=amount;dbiCharacters[dbiCharacterIndex].exp=exp;renderExp();
+ saveGuild([[key,JSON.stringify(records)]]);
+ exp=character.exp;dbiCharacters[dbiCharacterIndex]={...dbiCharacters[dbiCharacterIndex],exp};renderExp();
 };
 function dbiSaveProgress(){
   if(!dbiSession?.name||dbiCharacterIndex<0)return;
