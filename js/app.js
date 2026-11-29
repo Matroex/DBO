@@ -625,7 +625,8 @@ const DBI_SKILL_BY_ID=Object.fromEntries(DBI_SKILL_NODES.map(n=>[n.id,n]));
 const dbiSkillKey=()=>`dboidle_skills_v1_${dbiActive?.id||'none'}`;
 function dbiSkillRead(){try{const x=JSON.parse(localStorage.getItem(dbiSkillKey())||'{}');return x&&typeof x==='object'&&!Array.isArray(x)?x:{}}catch{return {}}}
 function dbiSkillRank(data,id){
- return Math.max(0,Math.min(10,Math.trunc(Number(data[id])||0)));
+ const value=Number(data?.[id]);
+ return Number.isFinite(value)?Math.max(0,Math.min(10,Math.trunc(value))):0;
 }
 function dbiSkillBonuses(data=dbiSkillRead()){
  const rank=id=>dbiSkillRank(data,id);
@@ -657,11 +658,11 @@ const DBI_SKILL_EFFECT_TEXT={
  uderzenie:'Pewny krytyk: 110% na 1. poziomie · +0,5% za każdy kolejny poziom',
  krwawe:'1% szansy krwawienia / poziom · 3 tury'
 };
-function dbiSkillSpent(data){return DBI_SKILL_NODES.reduce((a,n)=>a+Math.max(0,Math.min(10,Math.trunc(Number(data[n.id])||0))),0)}
-function dbiSkillCanUnlock(node,data){return node.req.every(id=>Number(data[id])>=1)}
+function dbiSkillSpent(data){return DBI_SKILL_NODES.reduce((a,n)=>a+dbiSkillRank(data,n.id),0)}
+function dbiSkillCanUnlock(node,data){return node.req.every(id=>dbiSkillRank(data,id)>=1)}
 function dbiSkillSpend(id){
  const node=DBI_SKILL_BY_ID[id];if(!node)return;
- const data=dbiSkillRead(),current=Math.max(0,Math.min(10,Math.trunc(Number(data[id])||0)));
+ const data=dbiSkillRead(),current=dbiSkillRank(data,id);
  if(current>=10||!dbiSkillCanUnlock(node,data)||dbiSkillSpent(data)>=Math.floor(level/5))return;
  data[id]=current+1;localStorage.setItem(dbiSkillKey(),JSON.stringify(data));renderSkillTree();
 }
@@ -704,11 +705,11 @@ function renderSkillTree(){
  const points=Math.max(0,Math.floor(level/5)-dbiSkillSpent(data));
  const links=DBI_SKILL_NODES.flatMap(node=>node.req.map(req=>{
   const source=DBI_SKILL_BY_ID[req];
-  const active=Number(data[req])>=1;
+  const active=dbiSkillRank(data,req)>=1;
   return `<line x1="${source.x}" y1="${source.y}" x2="${node.x}" y2="${node.y}" class="dbi-skill-line${active?' lit':''}"/>`;
  })).join('');
  const nodes=DBI_SKILL_NODES.map((node,i)=>{
-  const lv=Math.max(0,Math.min(10,Math.trunc(Number(data[node.id])||0)));
+  const lv=dbiSkillRank(data,node.id);
   const unlocked=dbiSkillCanUnlock(node,data),available=unlocked&&lv<10&&points>0;
   return `<button type="button" class="dbi-skill-node${lv?' learned':''}${unlocked?' accessible':' locked'}${available?' spendable':''}" style="--sx:${node.x}%;--sy:${node.y}%;${available?'':'cursor:default'}" data-skill="${node.id}" aria-label="${esc(node.name)} · poziom ${lv}/10" aria-disabled="${!available}">
   <span class="dbi-skill-art"><img src="assets/skills/${node.id}.png" alt="" draggable="false"><span class="dbi-skill-level">${lv===10?'Max.':lv}</span></span>
