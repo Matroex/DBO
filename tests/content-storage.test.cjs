@@ -103,3 +103,16 @@ test('raw storage transaction preserves existing encoding and rolls back failed 
  assert.equal(localStorage.getItem('inventory'),'["ore"]');
  assert.equal(localStorage.getItem('positions'),null);
 });
+test('dashboard normalizes damaged saves while preserving negative fame',()=>{
+ const {context,values}=setup();
+ vm.runInContext(fs.readFileSync(path.join(__dirname,'../js/pulpit.js'),'utf8'),context);
+ const dashboard=context.window.DBIPulpit,key='dboidle_dashboard_v1_hero';
+ for(const raw of ['42','[]','null','{"fame":"Infinity"}']){
+  values.set(key,raw);
+  assert.equal(dashboard.read('hero').fame,500);
+ }
+ dashboard.setFame('hero',-20);
+ dashboard.add('hero','pvpWins',1);
+ assert.equal(dashboard.read('hero').fame,-20);
+ assert.equal(dashboard.read('hero').pvpWins,1);
+});
