@@ -1695,9 +1695,10 @@ function dbiSaveInventoryPositions(){
  try{
   const draft=JSON.stringify({items:inventory,positions:inventoryPlacement});
   if(draft===dbiLastPositionSave)return;
-  inventoryPlacement=dbiInventoryKeepPositions(inventory,inventoryPlacement);
-  const value=JSON.stringify({items:inventory,positions:inventoryPlacement});
-  if(value!==dbiLastPositionSave){localStorage.setItem(DBI_INV_POS_KEY,value);dbiLastPositionSave=value}
+  const positions=dbiInventoryKeepPositions(inventory,inventoryPlacement);
+  const value=JSON.stringify({items:inventory,positions});
+  if(value!==dbiLastPositionSave){window.DBILocalPost.writeRaw([[DBI_INV_POS_KEY,value]]);dbiLastPositionSave=value}
+  inventoryPlacement=positions;
  }catch{}
 }
 function dbiSaveInventory(){
@@ -4183,9 +4184,9 @@ function renderGM(message='',activeSection='items',selectedItem=null){
   const i=Array.isArray(saved)?saved.findIndex(c=>c.id===dbiActive.id):-1;
   if(i<0){info.textContent='Nie znaleziono postaci.';return}
   saved[i].stats={...(saved[i].stats||{}),gmMaxHp:hp,gmMaxKi:ki};
-  localStorage.setItem(key,JSON.stringify(saved));
+  try{window.DBILocalPost.write([[key,saved]])}catch{info.textContent='Nie udało się zapisać HP i KI.';return}
   // Aktualizuj również dane postaci w pamięci: walki odczytują je bez ponownego logowania.
-  dbiCharacters[i].stats=saved[i].stats;
+  dbiCharacters[dbiCharacterIndex].stats=saved[i].stats;
   gmChar.stats=saved[i].stats;
   info.textContent='Zapisano maksymalne HP i KI.';
  };
@@ -4196,7 +4197,9 @@ function renderGM(message='',activeSection='items',selectedItem=null){
   const i=Array.isArray(saved)?saved.findIndex(c=>c.id===dbiActive.id):-1;
   if(i<0){document.querySelector('#gmStatInfo').textContent='Nie znaleziono postaci.';return}
   const stats={...(saved[i].stats||{})};for(const [k,v] of entries)stats[k]=v;
-  saved[i]={...saved[i],stats};localStorage.setItem(key,JSON.stringify(saved));gmChar.stats=stats;
+  saved[i]={...saved[i],stats};
+  try{window.DBILocalPost.write([[key,saved]])}catch{document.querySelector('#gmStatInfo').textContent='Nie udało się zapisać statystyk.';return}
+  dbiCharacters[dbiCharacterIndex].stats=stats;gmChar.stats=stats;
   document.querySelector('#gmStatInfo').textContent='Zapisano statystyki.';
  };
 
