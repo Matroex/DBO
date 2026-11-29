@@ -1,4 +1,5 @@
 import {createPlayerApi} from '/player-api.mjs';
+import {movementTarget} from '/movement-input.mjs';
 import {bagPage,canEquip} from '/inventory-view.mjs';
 let inventoryPage=1;
 import {pendingLootBattle,receiveBattleLoot} from '/loot-receipt.mjs';
@@ -91,6 +92,7 @@ function renderWorld(){
  preserveOptions('encounter',(w?.map?.encounters??[]).map(e=>[e.id,e.name+' · '+e.mode]));
  const movementBlocked=busy||!w?.map?.geometryApproved||b?.status==='running'||!!view?.training;
  $('worldMove').disabled=movementBlocked;
+ for(const button of $('movementPad').querySelectorAll('button'))button.disabled=movementBlocked||!p;
  $('portal').disabled=movementBlocked||!$('portalId').value;
  $('battleStart').disabled=busy||!w?.map?.geometryApproved||!$('encounter').value||!!view?.training||view?.spirit?.session?.status==='active'||b?.status==='running'||(b?.status==='finished'&&!b.lootClaimed&&b.pendingLoot.length>0);
  $('battleSettle').disabled=$('battleStop').disabled=busy||!w?.available||b?.status!=='running';
@@ -232,3 +234,33 @@ $('smithDialog').addEventListener('close',()=>{
  smithCharacter=null;$('smithFrame').src='about:blank';
  if(api.authenticated())void run(refresh);else{view=world=null;render();}
 });
+
+// Keyboard and touch travel use only server-confirmed positions; at most one request in flight.
+const movementKeys=new Set(),movementPointers=new Map();
+const directions={arrowup:'up',w:'up',arrowdown:'down',s:'down',arrowleft:'left',a:'left',arrowright:'right',d:'right'};
+let moving=false;
+function clearMovement(){movementKeys.clear();movementPointers.clear();}
+function movementAllowed(){return api.authenticated()&&view&&world?.available&&world.map?.geometryApproved&&world.position&&!busy&&!smithCharacter&&!document.hidden&&!view.training&&view.spirit?.session?.status!=='active'&&world.battle?.status!=='running'&&!document.querySelector('dialog[open]');}
+document.addEventListener('keydown',e=>{const key=directions[e.key.toLowerCase()];if(!key||e.ctrlKey||e.altKey||e.metaKey||e.target.closest?.('input,select,textarea,[contenteditable]')||!movementAllowed())return;e.preventDefault();movementKeys.add(key);});
+document.addEventListener('keyup',e=>{const key=directions[e.key.toLowerCase()];if(key)movementKeys.delete(key);});
+window.addEventListener('blur',clearMovement);
+document.addEventListener('visibilitychange',clearMovement);
+for(const button of $('movementPad').querySelectorAll('button')){
+ button.style.touchAction='none';
+ button.onpointerdown=e=>{if(!movementAllowed())return;e.preventDefault();button.setPointerCapture(e.pointerId);movementPointers.set(e.pointerId,button.dataset.direction);};
+ button.onpointerup=button.onpointercancel=button.onlostpointercapture=e=>movementPointers.delete(e.pointerId);
+}
+setInterval(async()=>{
+ if(!movementAllowed()){clearMovement();return;}
+ if(moving)return;
+ const keys=new Set([...movementKeys,...movementPointers.values()]);
+ const target=movementTarget(world.position,world.map,keys);if(!target)return;
+ moving=true;busy=true;
+ try{
+  const {position}=await api.moveWorld(id(),target.x,target.y);
+  world={...world,position};renderWorld();
+ }catch(e){
+  clearMovement();$('status').textContent='Ruch: '+e.message;
+  try{const {position}=await api.position(id());world={...world,position};}catch{}
+ }finally{moving=false;busy=false;render();}
+},140);
