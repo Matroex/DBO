@@ -1,3 +1,4 @@
+import {validateItemScalingRules} from '../../dist/domain/item-scaling.js';
 import {validateMovementRules} from '../battle/world-travel-policy.mjs';
 import {validateSkillRules} from '../character/skill-tree.mjs';
 import {validateSpiritRules} from '../character/spirit.mjs';
@@ -92,6 +93,7 @@ export function validateStudioDefinition(kind,data,definitionId){
  else if(kind==='recipe'){if(definitionId==='equipment-upgrades')validateUpgradeCatalog(data);else validateCraftCatalog(data);}
  else if(kind==='combat_rules'&&['vitals','attributes'].includes(definitionId)){try{(definitionId==='vitals'?validateVitalRules:validateAttributeRules)(data);}catch{throw Error('invalid_content_definition');}}
  else if(kind==='combat_rules'&&['hit','techniques','duel'].includes(definitionId)){try{({hit:validateCombatRules,techniques:validateTechniqueRules,duel:validateDuelRules}[definitionId])(data);}catch{throw Error('invalid_content_definition');}}
+ else if(kind==='combat_rules'&&definitionId==='item_scaling'){try{validateItemScalingRules(data);}catch{throw Error('invalid_content_definition');}}
  else if(kind==='combat_rules'&&definitionId==='movement'){validateMovementRules(data);}
  else if(kind==='combat_rules'&&definitionId==='skills'){validateSkillRules(data);}
  else if(kind==='combat_rules'&&definitionId==='spirit'){validateSpiritRules(data);}

@@ -46,7 +46,7 @@ export class ContentStudioRepository{
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  }
  async edit({revisionId,kind,id,expectedData,data}){
-  if((kind==='starter_rules'&&id!=='default')||!editableStudioKinds.includes(kind)||(kind==='recipe'&&!['smith-crafting','equipment-upgrades'].includes(id))||(kind==='quality_rules'&&id!=='equipment-quality')||(kind==='smith_rules'&&id!=='profession')||(kind==='combat_rules'&&!['boss_daily','vitals','attributes','hit','techniques','duel','experience','training','spirit','skills','movement'].includes(id)))throw Error('unsupported_content_kind');
+  if((kind==='starter_rules'&&id!=='default')||!editableStudioKinds.includes(kind)||(kind==='recipe'&&!['smith-crafting','equipment-upgrades'].includes(id))||(kind==='quality_rules'&&id!=='equipment-quality')||(kind==='smith_rules'&&id!=='profession')||(kind==='combat_rules'&&!['boss_daily','vitals','attributes','hit','techniques','duel','experience','training','spirit','skills','movement','item_scaling'].includes(id)))throw Error('unsupported_content_kind');
   if(typeof id!=='string'||!/^[a-z0-9][a-z0-9_.:-]{0,127}$/.test(id))throw Error('invalid_content_identity');
   const value=validateStudioDefinition(kind,data,id);
   if(!expectedData||typeof expectedData!=='object'||Array.isArray(expectedData))throw Error('content_definition_conflict');

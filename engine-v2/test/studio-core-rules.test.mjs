@@ -40,3 +40,11 @@ test('experience curve editing rejects invalid order and overflowing thresholds'
  assert.throws(()=>validateStudioDefinition('combat_rules',{...curve,firstEnd:101},'experience'),/invalid_content_definition/);
  assert.equal(auditStudioContent([{kind:'combat_rules',id:'experience',data:{...curve,exponentialGrowth:10}}],[]).ok,false);
 });
+
+test('equipment scaling editor validates all five quality tiers and enhancement parameters',()=>{
+ const scaling={qualityMultipliers:[1,1.1,1.2,1.3,1.5],flatGrowth:1.1,percentTarget:10,percentTargetLevel:10,maxUpgrade:10};
+ assert.deepEqual(validateStudioDefinition('combat_rules',scaling,'item_scaling'),scaling);
+ assert.throws(()=>validateStudioDefinition('combat_rules',{...scaling,qualityMultipliers:[1,2]},'item_scaling'),/invalid_content_definition/);
+ assert.throws(()=>validateStudioDefinition('combat_rules',{...scaling,flatGrowth:0},'item_scaling'),/invalid_content_definition/);
+ assert.equal(auditStudioContent([{kind:'combat_rules',id:'item_scaling',data:scaling}],[]).ok,true);
+});
