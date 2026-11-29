@@ -4964,6 +4964,27 @@ window.DBIWorldInventory={
    if(!ids.length)return 0;
    return dbiSaveInventoryTransaction([...inventory,...ids],[...inventoryPlacement,...ids.map(()=>null)],extraWrites)?ids.length:0;
   },
+  settleBattleRewards:(ids,earned,battleKey,uncreditedExp=0)=>{
+   if(!Array.isArray(ids)||ids.some(id=>!itemById(id))||!Number.isFinite(earned)||earned<0)return false;
+   const goldKey='dboidle_gold_v1_'+String(dbiActive?.id||'test');
+   const writes=[[goldKey,String((Number(localStorage.getItem(goldKey))||0)+earned)],[battleKey,null]];
+   let progress=null,all=null;
+   if(uncreditedExp>0&&level<DBI_MAX_LEVEL){
+    if(!dbiSession?.name||!dbiActive?.id||dbiCharacterIndex<0)return false;
+    const key='dboidle_characters_v1_'+dbiSession.name.toLowerCase();
+    try{
+     all=window.DBILocalPost.read(key,[]);
+     const index=Array.isArray(all)?all.findIndex(c=>c?.id===dbiActive.id):-1;
+     if(index<0)return false;
+     progress=dbiAdvanceProgress(level,exp,Math.max(0,Math.floor((Number(uncreditedExp)||0)*dbiExpMultiplier())));
+     all[index]={...all[index],level:progress.level,exp:progress.exp};
+     writes.push([key,JSON.stringify(all)]);
+    }catch{return false}
+   }
+   if(!dbiSaveInventoryTransaction([...inventory,...ids],[...inventoryPlacement,...ids.map(()=>null)],writes))return false;
+   if(progress){level=progress.level;exp=progress.exp;dbiCharacters[dbiCharacterIndex]=all.find(c=>c.id===dbiActive.id);renderExp()}
+   return true;
+  },
   grantExp:dbiGainExp,
   grantMobKills:dbiGrantMobKills,
   character:()=>{
