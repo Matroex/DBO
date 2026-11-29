@@ -54,6 +54,7 @@ const worldEditorAssets=new Map([
  ['/world-editor-renderer.mjs',['../public/world-editor-renderer.mjs','text/javascript; charset=utf-8']],
  ['/world-editor-terrain.mjs',['../public/world-editor-terrain.mjs','text/javascript; charset=utf-8']],
  ['/world-editor-canvas.mjs',['../public/world-editor-canvas.mjs','text/javascript; charset=utf-8']],
+ ['/world-map-graph.mjs',['../public/world-map-graph.mjs','text/javascript; charset=utf-8']],
  ['/world-editor-lab.mjs',['../public/world-editor-lab.mjs','text/javascript; charset=utf-8']]
 ]);
 export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldEditorInitial=null}={}) {
