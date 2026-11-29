@@ -1,0 +1,26 @@
+import {techniqueUpgradeService} from './technique-upgrade.mjs';
+const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/techniques$/i;
+const reply=(status,body)=>({status,body});
+export function techniqueHandler(auth,pool){
+ return async(req,path)=>{
+  const id=pattern.exec(path)?.[1];if(!id)return null;
+  if(!['GET','POST'].includes(req.method))return {...reply(405,{error:'method_not_allowed'}),headers:{Allow:'GET, POST'}};
+  const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
+  const account=token?await auth.authenticate(token):null;if(!account)return reply(401,{error:'unauthorized'});
+  let input=null;
+  if(req.method==='POST'){
+   try{
+    if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']??''))throw Error();
+    const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>1024)throw Error();chunks.push(chunk);}
+    input=JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    if(!input||Object.keys(input).length!==2||typeof input.techniqueId!=='string'||! /^[a-z0-9][a-z0-9_.:-]{0,127}$/.test(input.techniqueId)||!Number.isInteger(input.expectedRank)||input.expectedRank<1||input.expectedRank>4)throw Error();
+   }catch{return reply(400,{error:'invalid_request'});}
+  }
+  try{return reply(200,await techniqueUpgradeService(pool,account.id,id,input));}
+  catch(e){
+   if(e.message==='not_found')return reply(404,{error:e.message});
+   if(['technique_locked','technique_rank_conflict','technique_upgrade_unavailable','rebirth_required','required_level','required_ki','insufficient_gold','Insufficient funds'].includes(e.message))return reply(409,{error:e.message==='Insufficient funds'?'insufficient_gold':e.message});
+   throw e;
+  }
+ };
+}
