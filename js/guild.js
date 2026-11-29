@@ -78,13 +78,20 @@ function memberPanel(g,people,actor){
 
 function flash(message,isError=false){notice=isError?'':message;error=isError?message:'';render()}
 function create(form){
+ const actor=current().id;
+ const input={name:form.elements.guildName.value.trim(),tag:form.elements.guildTag.value.trim().toUpperCase(),pay:form.elements.guildPayment.value};
+ return window.DBILocalPost.lock(()=>{
+  if(!actor||current().id!==actor)return flash('Zmieniono aktywną postać.',true);
+  return createGuild(input);
+ }).catch(err=>flash(err.message,true));
+}
+function createGuild(input){
  const me=current(),guilds=read();
  if(findMine(guilds,me.id))return flash('Ta postać już należy do gildii.',true);
- const name=form.elements.guildName.value.trim(),tag=form.elements.guildTag.value.trim().toUpperCase();
+ const {name,tag,pay}=input;
  if(name.length<3||name.length>30)return flash('Nazwa gildii musi mieć od 3 do 30 znaków.',true);
  if(!/^[\p{L}0-9]{1,5}$/u.test(tag))return flash('Skrót musi mieć 1–5 liter lub cyfr, bez spacji.',true);
  if(guilds.some(g=>g.name.toLocaleLowerCase('pl')===name.toLocaleLowerCase('pl')||g.tag===tag))return flash('Nazwa lub skrót gildii jest już zajęty.',true);
- const pay=form.elements.guildPayment.value;
  const key=pay==='premium'?premiumKey:goldKey,cost=pay==='premium'?30:10000000;
  const before=wallet(me.id,key);
  if(!me.id||!Number.isSafeInteger(before)||before<cost)return flash('Nie masz wystarczającej ilości waluty.',true);
@@ -286,7 +293,7 @@ function bonusesFor(id){
   }
   savedGuilds=raw;
  }
- return memberBonuses.get(String(id))||guildBonuses(0);
+ return {...(memberBonuses.get(String(id))||guildBonuses(0))};
 }
 const planetTypes=[
  ['ziemia','Ziemia'],['vegeta','Vegeta'],['namek','Namek'],
