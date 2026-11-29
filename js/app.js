@@ -2111,9 +2111,15 @@ function dbiOpenUsableItem(index){
    message=kind==='red'?'Odzyskano 10% maksymalnego HP.':'Odnowiono całe brakujące KI.';
   }else if(kind==='green'||kind==='purple'){
    const duration=kind==='green'?10*60*1000:60*60*1000;
-   dbiZenEffects[kind]=Date.now()+duration;
-   dbiSaveZenEffects();
+   const effects={...dbiZenEffects,[kind]:Date.now()+duration};
+   const items=inventory.slice(),positions=inventoryPlacement.slice();
+   items.splice(index,1);positions.splice(index,1);
+   if(!dbiSaveInventoryTransaction(items,positions,[[DBI_ZEN_KEY,JSON.stringify(effects)]])){
+    renderEquipment('Nie udało się zapisać użycia fasolki.');return false;
+   }
+   dbiZenEffects=effects;
    message=kind==='green'?'Szybkość ataku +100% przez 10 minut.':'Szybkość ruchu +50% przez 1 godzinę.';
+   hideItemPopups();renderEquipment(message);return true;
   }else return false;
   inventory.splice(index,1);inventoryPlacement.splice(index,1);
   dbiSaveInventory();hideItemPopups();renderEquipment(message);return true;
@@ -5031,13 +5037,15 @@ function dbiBuySenzuBag(event){
  if(!itemById('senzu-bean-bag'))return;
  const currentDistinct=new Set(inventory.map(ref=>dbiDecodeItemRef(ref).id));
  if(currentDistinct.size>=400&&!currentDistinct.has('senzu-bean-bag')){alert('Brak miejsca w ekwipunku.');return}
+ const nextWallet={...wallet,coins:Number(wallet.coins)-1};
+ if(!Number.isSafeInteger(nextWallet.coins)||nextWallet.coins<0)return;
+ if(!dbiSaveInventoryTransaction([...inventory,'senzu-bean-bag'],[...inventoryPlacement,null],[[DBI_WALLET_KEY,JSON.stringify(nextWallet)]])){
+  alert('Nie udało się zapisać zakupu. Spróbuj ponownie.');return;
+ }
+ dbiRefreshHeaderWallet();
  if(button){button.dataset.buying='1';button.disabled=true;button.classList.add('dbi-senzu-purchase-success');button.textContent='Kupiono ✓';}
- // Krótki efekt potwierdzenia przed odświeżeniem kafelka sklepu.
+ // Delay only the visual refresh, never the payment or item grant.
  window.setTimeout(()=>{
-  inventory.push('senzu-bean-bag');inventoryPlacement.push(null);
-  dbiSaveInventory();wallet.coins=Number(wallet.coins)-1;
-  localStorage.setItem(DBI_WALLET_KEY,JSON.stringify(wallet));
-  dbiRefreshHeaderWallet();
   if(document.querySelector('[data-buy-senzu]')===button)renderDailyActivities();
  },360);
 }
