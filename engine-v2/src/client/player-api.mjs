@@ -42,6 +42,8 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch}={}){
   guildMembers:id=>request(character(id,'/guild/members')),
   changeGuildMember:(id,action,targetId,permissions)=>post(character(id,'/guild/members'),{action,...(targetId?{targetId}:{}),...(permissions?{permissions}:{})}),
   publicProfile:id=>request('/community/profile/'+encodeURIComponent(id)),
+  market:(id,page=1)=>request(character(id,'/market/'+encodeURIComponent(page))),
+  changeMarket:(id,input)=>post(character(id,'/market'),input),
   ranking:(category,query,page=1)=>post('/community/ranking',{category,query,page}),
   inbox:(id,page=1)=>request(character(id,'/mail/page/'+encodeURIComponent(page))),
   markMailRead:(id,messageId)=>post(character(id,'/mail/'+encodeURIComponent(messageId)+'/read'),{}),
