@@ -2291,9 +2291,20 @@ const DBI_TRAINING_TYPES={
 };
 const DBI_TRAINING_KEY='dboidle_training_v1_'+String(dbiActive?.id||'test');
 function dbiTrainingRead(){
- try{const v=JSON.parse(localStorage.getItem(DBI_TRAINING_KEY)||'{}');return v&&typeof v==='object'?v:{}}catch{return {}}
+ try{
+  const raw=JSON.parse(localStorage.getItem(DBI_TRAINING_KEY)||'{}'),data={};
+  for(const [group,type] of Object.entries(DBI_TRAINING_TYPES)){
+   const session=raw?.[group];
+   if(!session||!type.attributes.includes(session.attribute)||!Number.isInteger(session.hours)||session.hours<1||session.hours>6||!Number.isFinite(session.endsAt)||!Number.isFinite(session.startedAt)||session.endsAt<=session.startedAt)continue;
+   data[group]=session;
+  }
+  return data;
+ }catch{return {}}
 }
-function dbiTrainingWrite(data){try{localStorage.setItem(DBI_TRAINING_KEY,JSON.stringify(data))}catch{}}
+function dbiTrainingWrite(data){
+ try{window.DBILocalPost.write([[DBI_TRAINING_KEY,data]]);return true}
+ catch{alert('Nie udało się zapisać treningu. Spróbuj ponownie.');return false}
+}
 const DBI_TRAINING_ATTR_KEYS={'Siła':'strength','Szybkość':'speed','Wytrzymałość':'endurance','Inteligencja':'intelligence','KI':'ki'};
 function dbiTrainingReward(attribute,hours,characterLevel){
  let value=Math.max(1,Number(characterLevel)||1)+(DBI_TRAINING_TYPES.body.attributes.includes(attribute)?2:0);
@@ -2410,7 +2421,7 @@ function renderTraining(){
     if(session.endsAt>Date.now()){
      dbiTrainingConfirm(()=>{
       const fresh=dbiTrainingRead();
-      if(!fresh[key])return renderTraining();
+      if(!fresh[key]||fresh[key].startedAt!==session.startedAt||fresh[key].endsAt!==session.endsAt)return renderTraining();
       // Jeśli czas dobiegł końca podczas potwierdzania, nie usuwamy nagrody.
       if(fresh[key].endsAt<=Date.now())return renderTraining();
       delete fresh[key];dbiTrainingWrite(fresh);renderTraining();
