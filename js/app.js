@@ -493,6 +493,7 @@ function dbiTournamentAward(date,category,state){
  if(!Array.isArray(inv))return;
  const gold=Math.max(0,Number(localStorage.getItem(goldKey))||0);
  const premium=Math.max(0,Number(localStorage.getItem(premiumKey))||0);
+ if(!Number.isSafeInteger(gold+50000)||!Number.isSafeInteger(premium+reward.premium))return;
  const writes=[[goldKey,String(gold+50000)],[premiumKey,String(premium+reward.premium)],
   [dbiTournamentKey(date,category.id),JSON.stringify({...state,rewardGranted:true})]];
  if(String(dbiActive?.id)===id){
@@ -576,8 +577,9 @@ function dbiTournamentResolve(date,category){
  const writes=[[dbiTournamentKey(date,category.id),state]];
  if(!state.winner.npc){
   const key='dboidle_dashboard_v1_'+state.winner.id;
-  const dashboard=dbiRankRead(key,{});
-  dashboard.tournaments=Math.max(0,Math.trunc(Number(dashboard.tournaments)||0))+1;
+  const dashboard=window.DBIPulpit.read(state.winner.id);
+  const wins=Number(dashboard.tournaments);
+  dashboard.tournaments=Math.min(Number.MAX_SAFE_INTEGER,Math.max(0,Math.trunc(Number.isFinite(wins)?wins:0))+1);
   writes.push([key,dashboard]);
  }
  try{window.DBILocalPost.write(writes)}
