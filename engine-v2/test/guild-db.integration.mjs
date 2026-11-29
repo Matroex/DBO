@@ -25,8 +25,12 @@ test('guild lifecycle preserves ownership, permissions, treasury and replay safe
   await assert.rejects(createGuild(pool,a.id,leader.id,create),/already_member/);
   await changeGuildInvite(pool,a.id,leader.id,{action:'invite',targetId:member.name});
   assert.equal((await guildInvites(pool,b.id,member.id)).invites[0].guild_id,g.id);
+  assert.equal((await guildInvites(pool,a.id,leader.id)).outgoing[0].character_id,member.id);
+  assert.deepEqual((await guildInvites(pool,b.id,member.id)).outgoing,[]);
+  await assert.rejects(guildInvites(pool,b.id,leader.id),/not_found/);
   await changeGuildInvite(pool,b.id,member.id,{action:'accept',targetId:g.id});
   assert.equal((await guildInvites(pool,b.id,member.id)).invites.length,0);
+  assert.equal((await guildInvites(pool,a.id,leader.id)).outgoing.length,0);
   await assert.rejects(updateGuildText(pool,b.id,member.id,{field:'notes',text:'Forbidden'}),/guild_forbidden/);
   await assert.rejects(changeGuildMember(pool,a.id,leader.id,{action:'leave'}),/guild_transfer_required/);
   await changeGuildMember(pool,a.id,leader.id,{action:'permissions',targetId:member.id,permissions:['notes']});
