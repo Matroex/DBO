@@ -2070,6 +2070,12 @@ function dbiOpenUsableItem(index){
  if(!dbiIsUsableItem(item))return false;
  const contents=window.DBIContent?.read().chests?.[item.id];
  if(Array.isArray(contents)){
+  if(contents.length>50||contents.some(row=>!row||typeof row.id!=='string'||row.id===item.id||
+   !Number.isFinite(row.chance)||row.chance<0||row.chance>100||
+   !Number.isSafeInteger(row.qty)||row.qty<1||row.qty>4000)||
+   contents.reduce((sum,row)=>sum+row.qty,0)>4000){
+   renderEquipment('Nieprawidłowa konfiguracja skrzyni. Przedmiot nie został zużyty.');return false;
+  }
   if(contents.some(row=>!itemById(row.id))){
    renderEquipment('Brakuje definicji jednej z nagród skrzyni.');return false;
   }
