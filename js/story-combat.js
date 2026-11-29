@@ -20,6 +20,9 @@ function combatRaceKey(race){
  return ({ziemianin:'earthling',człowiek:'earthling',nameczanin:'namekian',namek:'namekian','demon mrozu':'frostDemon',majin:'majin'})[name];
 }
 function hit(attack,defense,attacker,technique=false,intelligenceReduction=0,defender={},forcedCriticalMultiplier=0){
+ attack=number(attack);defense=number(defense);
+ intelligenceReduction=Math.min(1,number(intelligenceReduction));
+ forcedCriticalMultiplier=number(forcedCriticalMultiplier);
  if(roll(dodgeChance(defender,attacker)))return {damage:0,critical:false,dodged:true};
  const penetration=Math.min(100,number(attacker.armorPenetration));
  const armor=defense*(technique ? 0.2 : 1)*(1-penetration/100);
@@ -35,7 +38,7 @@ function hit(attack,defense,attacker,technique=false,intelligenceReduction=0,def
  const bonus=number(technique?attacker.techniqueCritDamage:attacker.critDamage);
  const criticalMultiplier=forcedCriticalMultiplier||((technique ? 2 : 1.2)+bonus/100);
  const reduction=Math.min(100,number(defender.criticalDamageReduction))/100;
- const guard=defender.guardTurns>0?defender.guardReduction:0;
+ const guard=defender.guardTurns>0?Math.min(1,number(defender.guardReduction)):0;
  return {damage:(critical?base*criticalMultiplier*(1-reduction):base)*(1-guard),critical};
 }
 window.DBICombatHit=hit;
@@ -60,7 +63,7 @@ function resolveTurn(attacker,defender,round,mode){
  const messages=[];
  if(attacker.bleedTurns>0){
   attacker.bleedTurns--;
-  const guard=attacker.guardTurns>0?attacker.guardReduction:0;
+  const guard=attacker.guardTurns>0?Math.min(1,number(attacker.guardReduction)):0;
   const damage=Math.min(attacker.hp,attacker.bleedDamage*(1-guard));
   attacker.hp-=damage;
   defender.normal+=damage;
