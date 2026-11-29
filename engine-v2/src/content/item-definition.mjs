@@ -19,7 +19,7 @@ export function validateItemDefinition(d){
 // Structural changes require a dedicated inventory migration, not a balance edit.
 export function validateItemEdit(previous,next){
  validateItemDefinition(next);
- if(previous.slot!==next.slot||previous.stackable!==next.stackable||!previous.qualityIds.every(q=>next.qualityIds.includes(q)))throw Error('item_structure_conflict');
+ if(!previous||!Array.isArray(previous.qualityIds)||previous.slot!==next.slot||previous.stackable!==next.stackable||!previous.qualityIds.every(q=>next.qualityIds.includes(q)))throw Error('item_structure_conflict');
  return next;
 }
 
