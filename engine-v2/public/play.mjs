@@ -203,18 +203,19 @@ $('guildCreate').onsubmit=async event=>{
  await run(async()=>{await api.createGuild(character,name,tag,currency);$('guildCreate').hidden=true;$('guildCreate').reset();await refresh();});
  if(character===id()&&currentPage==='guild')await refreshGuild();
 };
-let mailRequest=0,mailSelected=null;
+let mailRequest=0,mailSelected=null,mailPage=1;
 function clearMailView(){
- mailRequest++;mailSelected=null;$('mailRows').replaceChildren();$('mailDetail').hidden=true;$('mailClaim').hidden=true;$('mailStatus').textContent='';for(const key of ['Subject','Sender','Body','Attachment'])$('mail'+key).textContent='';
+ mailRequest++;mailSelected=null;$('mailPrev').hidden=true;$('mailNext').hidden=true;$('mailPage').textContent='';$('mailRows').replaceChildren();$('mailDetail').hidden=true;$('mailClaim').hidden=true;$('mailStatus').textContent='';for(const key of ['Subject','Sender','Body','Attachment'])$('mail'+key).textContent='';
 }
-async function refreshMail(selected=null){
+async function refreshMail(selected=null,page=mailPage){
  const character=id();if(!character||busy||currentPage!=='mail')return;
  clearMailView();const request=mailRequest;
  const current=()=>request===mailRequest&&character===id()&&currentPage==='mail'&&api.authenticated();
  $('mailStatus').textContent='Pobieranie poczty…';
  try{
-  const {messages}=await api.inbox(character);if(!current())return;
-  $('mailStatus').textContent=messages.length?'Wiadomości: '+messages.length+' · Nieprzeczytane: '+messages.filter(m=>!m.read_at).length:'Brak wiadomości.';
+  const {messages,total,unread,pageSize}=await api.inbox(character,page);if(!current())return;
+  const pages=Math.max(1,Math.ceil(Number(total)/pageSize));if(page>pages){await refreshMail(null,pages);return;}mailPage=page;$('mailPage').textContent=page+' / '+pages;$('mailPrev').hidden=page<=1;$('mailNext').hidden=page>=pages;
+  $('mailStatus').textContent=Number(total)>0?'Wiadomości: '+total+' · Nieprzeczytane: '+unread:'Brak wiadomości.';
   const open=m=>{
    if(!current())return;mailSelected=m.id;$('mailDetail').hidden=false;
    $('mailSubject').textContent=m.subject;$('mailSender').textContent=m.sender_label+' · '+new Date(m.created_at).toLocaleString('pl-PL');$('mailBody').textContent=m.body;
@@ -229,8 +230,10 @@ async function refreshMail(selected=null){
  }catch(e){if(current())$('mailStatus').textContent='Błąd pobierania poczty: '+e.message;}
 }
 $('mailRefresh').onclick=()=>void refreshMail(mailSelected);
+$('mailPrev').onclick=()=>{if(mailPage>1)void refreshMail(null,mailPage-1);};
+$('mailNext').onclick=()=>void refreshMail(null,mailPage+1);
 $('mailClaim').onclick=async()=>{if(busy||currentPage!=='mail'||!mailSelected||$('mailClaim').hidden)return;const character=id(),message=mailSelected;let saved=false;await run(async()=>{await api.claimMail(character,message);saved=true;await refresh();});if(saved&&id()===character&&currentPage==='mail')await refreshMail(message);};
-const mailButton=document.createElement('button');mailButton.type='button';mailButton.dataset.page='mail';mailButton.textContent='POCZTA';mailButton.onclick=()=>{showPage('mail','POCZTA');if(currentPage==='mail')void refreshMail();};$('nav').append(mailButton);
+const mailButton=document.createElement('button');mailButton.type='button';mailButton.dataset.page='mail';mailButton.textContent='POCZTA';mailButton.onclick=()=>{showPage('mail','POCZTA');if(currentPage==='mail')void refreshMail(null,1);};$('nav').append(mailButton);
 let gmMailAllowed=false;
 const gmMailButton=document.createElement('button');gmMailButton.type='button';gmMailButton.dataset.page='gm-mail';gmMailButton.textContent='GM';gmMailButton.hidden=true;gmMailButton.onclick=()=>{if(gmMailAllowed&&api.authenticated())showPage('gm-mail','GM');};$('nav').append(gmMailButton);
 let gmMailItems=[];
