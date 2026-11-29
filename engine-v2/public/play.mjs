@@ -21,7 +21,7 @@ const menuGroups=[['ŚWIAT',[['Mapa świata','world'],['Przedmioty na mapie','pi
 let currentPage='dashboard',currentLabel='Pulpit',guildRequest=0;
 function showPage(page,label){
  if(currentPage==='smith'&&smithLocked()&&(page!==currentPage||label!==currentLabel)){ $('gameStatus').textContent='Najpierw zakończ lub odzyskaj wynik operacji kowalskiej.';return; }
- if(currentPage!==page){clearMovement();if(currentPage==='ranking')rankingRequest++;}
+ if(currentPage!==page){clearMovement();if(currentPage==='ranking'){rankingRequest++;closeRankingProfile();}}
  currentPage=page;currentLabel=label;
  if(page!=='mail')clearMailView();
  if(page!=='guild'){guildRequest++;clearGuildText();$('guildCreate').hidden=true;$('guildRows').replaceChildren();$('guildMembers').replaceChildren();$('guildBuildings').replaceChildren();$('guildPlanetStatus').textContent='';$('guildMemberStatus').textContent='';$('guildStatus').textContent='Odśwież dane gildii.';}
@@ -53,6 +53,7 @@ for(const [key,label] of Object.entries(guildTabLabels)){
  $('guildTabs').append(button);
 }
 function resetGuildView(){
+ closeRankingProfile();rankingRequest++;
  clearMailView();
  guildTab='home';guildHasMembership=false;renderGuildTabs();
  guildRequest++;clearGuildText();$('guildCreate').hidden=true;$('guildRows').replaceChildren();$('guildMembers').replaceChildren();$('guildBuildings').replaceChildren();$('guildPlanetStatus').textContent='';$('guildMemberStatus').textContent='';$('guildStatus').textContent='Odśwież dane gildii.';$('guildDepositAmount').value='';$('guildGroupForm').reset();$('guildRecruit').reset();$('guildCreate').reset();
@@ -346,6 +347,27 @@ $('gmMailForm').onsubmit=async e=>{
  if(!window.confirm('Wysłać wiadomość GM do postaci '+recipientId+'?'))return;
  await run(async()=>{const op=gmOperation('mail',{recipientId,subject,body,...(definitionId?{attachment:{definitionId,qualityId,quantity}}:{})});const result=await api.sendGmMail(op.input);pendingGmOperations.delete(op.key);$('gmMailStatus').textContent='Wysłano wiadomość: '+result.message.id;$('gmMailForm').reset();resetGmMailChoices();});
 };
+let rankingProfileRequest=0;
+function closeRankingProfile(){
+ rankingProfileRequest++;
+ const dialog=$('rankingProfile');if(dialog.open)dialog.close();
+ $('rankingProfileRows').replaceChildren();$('rankingProfileStatus').textContent='';
+}
+$('rankingProfile').addEventListener('close',()=>{if(!$('rankingProfile').open){rankingProfileRequest++;$('rankingProfileRows').replaceChildren();$('rankingProfileStatus').textContent='';}});
+async function openRankingProfile(entry){
+ if(currentPage!=='ranking'||!api.authenticated())return;
+ const request=++rankingProfileRequest,character=id(),dialog=$('rankingProfile');
+ $('rankingProfileName').textContent=entry.name;$('rankingProfileRows').replaceChildren();$('rankingProfileStatus').textContent='Pobieranie profilu…';
+ if(!dialog.open)dialog.showModal();
+ const current=()=>request===rankingProfileRequest&&dialog.open&&currentPage==='ranking'&&character===id()&&api.authenticated();
+ try{
+  const {profile:p}=await api.publicProfile(entry.id);if(!current())return;
+  const races={saiyan:'Saiyan',ziemianin:'Ziemianin',nameczanin:'Nameczanin','demon-mrozu':'Demon mrozu',majin:'Majin'};
+  $('rankingProfileName').textContent=p.name;
+  statRows('rankingProfileRows',[['Rasa',races[p.race_id]??p.race_id],['Poziom',p.level],['Doświadczenie',p.experience],['Gildia',p.guild_name?p.guild_name+(p.guild_tag?' ['+p.guild_tag+']':''):'—'],['Rozwój Duchowy',p.spirit_level],['Pokonane bossy',p.boss_wins],['Wygrane PvP',p.pvp_wins]]);
+  $('rankingProfileStatus').textContent='';
+ }catch(e){if(current())$('rankingProfileStatus').textContent='Nie udało się pobrać profilu: '+e.message;}
+}
 let rankingRequest=0,rankingPage=1,rankingFilter={category:'exp',query:''};
 async function refreshRanking(page=1){
  if(currentPage!=='ranking'||!api.authenticated()||!id())return;
@@ -359,8 +381,8 @@ async function refreshRanking(page=1){
   rankingPage=page;
   $('rankingRows').replaceChildren(...data.rows.map(entry=>{
    const tr=document.createElement('tr');
-   for(const value of [entry.rank,entry.name,entry.guild_name?entry.guild_name+(entry.guild_tag?' ['+entry.guild_tag+']':''):'—',entry.level,entry.value]){
-    const td=document.createElement('td');td.textContent=String(value);tr.append(td);
+   for(const [index,value] of [entry.rank,entry.name,entry.guild_name?entry.guild_name+(entry.guild_tag?' ['+entry.guild_tag+']':''):'—',entry.level,entry.value].entries()){
+    const td=document.createElement('td');if(index===1){const button=document.createElement('button');button.type='button';button.textContent=entry.name;button.onclick=()=>void openRankingProfile(entry);td.append(button);}else td.textContent=String(value);tr.append(td);
    }
    return tr;
   }));
