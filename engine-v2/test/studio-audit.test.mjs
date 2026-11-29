@@ -64,3 +64,12 @@ test('quest upgrade requires at least one eligible catalog item',()=>{
  q.data.steps[0].upgradePolicy.slots=['buty'];assert.equal(missing(),true);
  q.data.steps[0].upgradePolicy.slots=['bron'];item.data.stackable=true;assert.equal(missing(),true);
 });
+
+test('malformed quest restrictions are reported rather than crashing publication audit',()=>{
+ const mob={kind:'enemy',id:'laguna:mob:0',data:{mode:'mob',name:'Wojownik',mapId:'laguna',variant:1,level:1}};
+ const hunt=quest('hunt',{requirement:'kill',target:'Wojownik',killVariants:{length:1}});
+ const smith=quest('smith',{requirement:'upgrade',upgradePolicy:{selection:'any',mode:'relative',slots:42,value:1}});
+ const report=auditStudioContent([hunt,smith,mob],maps);
+ assert.equal(report.ok,false);
+ for(const id of ['hunt','smith'])assert.ok(report.issues.some(i=>i.id===id&&i.code==='invalid_definition'));
+});

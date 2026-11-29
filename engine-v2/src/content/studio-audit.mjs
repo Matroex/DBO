@@ -18,7 +18,7 @@ export function auditStudioContent(definitions,maps){
   if(!mapIds.has(p?.mapId))add(d.id,null,'missing_map',p?.mapId);
   if(!items.has(p?.itemId))add(d.id,null,'missing_item',p?.itemId);
   const map=maps.find(m=>m.id===p?.mapId);
-  if(map&&Number.isFinite(map.sizeX)&&Number.isFinite(map.sizeY)&&(p.x>map.sizeX*32||p.y>map.sizeY*32))add(d.id,null,'pickup_outside_map',p.mapId);
+  if(map&&Number.isFinite(map.sizeX)&&Number.isFinite(map.sizeY)&&(p?.x>map.sizeX*32||p?.y>map.sizeY*32))add(d.id,null,'pickup_outside_map',p.mapId);
   if(p&&p.when!=='always'){
    const q=quests.get(p.questId);
    if(!q)add(d.id,null,'missing_quest',p.questId);
@@ -76,11 +76,11 @@ export function auditStudioContent(definitions,maps){
    if(s.requirement==='kill'){
     const candidates=definitions.filter(d=>d.kind==='enemy'&&d.data?.mode==='mob'&&d.data.name===s.target&&d.data.mapId===s.mapId);
     if(!candidates.length)add(id,i,'missing_kill_enemy',s.target);
-    else if(s.killVariants?.length&&!candidates.some(d=>s.killVariants.includes(d.data.variant-1)))add(id,i,'missing_kill_variant',s.target);
+    else if(Array.isArray(s.killVariants)&&s.killVariants.length&&!candidates.some(d=>s.killVariants.includes(d.data.variant-1)))add(id,i,'missing_kill_variant',s.target);
    }
    if(s.requirement==='upgrade'){
     const candidates=s.upgradePolicy?.selection==='any'?[...itemCatalog]:[[s.target,itemCatalog.get(s.target)]];
-    if(!candidates.some(([itemId,data])=>data&&Array.from({length:10},(_,level)=>level).some(level=>questUpgradeDestination(s,{...data,id:itemId},level)!==null)))add(id,i,'missing_upgrade_candidate',s.upgradePolicy?.selection==='any'?s.upgradePolicy.slots?.join(','):s.target);
+    if(!candidates.some(([itemId,data])=>data&&Array.from({length:10},(_,level)=>level).some(level=>questUpgradeDestination(s,{...data,id:itemId},level)!==null)))add(id,i,'missing_upgrade_candidate',s.upgradePolicy?.selection==='any'?(Array.isArray(s.upgradePolicy.slots)?s.upgradePolicy.slots.join(','):null):s.target);
    }
    if(s.requirement==='quest'||s.requirement==='quest-victory')dependency(s.requiredQuestId,i,s.requirement==='quest-victory'?s.requiredStepIndex:undefined);
    for(const r of Array.isArray(s.additionalItems)?s.additionalItems:[])if(!items.has(r?.itemId))add(id,i,'missing_item',r?.itemId);
