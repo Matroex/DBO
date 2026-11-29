@@ -16,3 +16,11 @@ test('expired authentication clears session',async()=>{
  const api=createPlayerApi({fetchImpl:async url=>url.endsWith('/login')?{ok:true,json:async()=>({token})}:{ok:false,status:401,json:async()=>({error:'unauthorized'})}});
  await api.login('test','password');await assert.rejects(api.characters(),/unauthorized/);assert.equal(api.authenticated(),false);
 });
+
+test('world commands send only server-recognized inputs and unavailable staging routes do not block core UI',async()=>{
+ const calls=[],api=createPlayerApi({fetchImpl:async(url,opts)=>{calls.push([url,opts]);return url.endsWith('/login')?{ok:true,json:async()=>({token})}:url.endsWith('/world-position')||url.endsWith('/quests')?{ok:false,status:404,json:async()=>({error:'not_found'})}:{ok:true,json:async()=>({battle:null})};}});
+ await api.login('test','password');await api.startBattle(id,'forest:mob:0');await api.claimQuest(id,'forest-roshi',1);
+ assert.deepEqual(JSON.parse(calls[1][1].body),{encounterId:'forest:mob:0'});
+ assert.deepEqual(JSON.parse(calls[2][1].body),{questId:'forest-roshi',expectedStep:1});
+ assert.deepEqual(await api.worldSnapshot(id),{available:false,battle:null,position:null,quests:[]});
+});

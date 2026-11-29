@@ -32,6 +32,23 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch}={}){
   spirit:id=>request(character(id,'/spirit')),
   startSpirit:(id,minutes)=>post(character(id,'/spirit/start'),{minutes}),
   cancelSpirit:id=>post(character(id,'/spirit/cancel'),{}),
+  battle:id=>request(character(id,'/world-battle')),
+  startBattle:(id,encounterId)=>post(character(id,'/world-battle/start'),{encounterId}),
+  settleBattle:(id,battleId)=>post(character(id,'/world-battle/settle'),{battleId}),
+  stopBattle:(id,battleId)=>post(character(id,'/world-battle/stop'),{battleId}),
+  claimBattle:(id,battleId,sell=[])=>post(character(id,'/world-battle/claim'),{battleId,sell}),
+  position:id=>request(character(id,'/world-position')),
+  moveWorld:(id,x,y)=>post(character(id,'/world-position/move'),{x,y}),
+  portal:(id,portalId)=>post(character(id,'/world-position/portal'),{portalId}),
+  quests:id=>request(character(id,'/quests')),
+  startQuest:(id,questId)=>post(character(id,'/quests/start'),{questId}),
+  claimQuest:(id,questId,expectedStep,itemId)=>post(character(id,'/quests/claim'),{questId,expectedStep,...(itemId?{itemId}:{})}),
+  fightQuest:(id,questId,expectedStep)=>post(character(id,'/quests/fight'),{questId,expectedStep}),
+  async worldSnapshot(id){
+   const battle=await this.battle(id);
+   try{const [position,quests]=await Promise.all([this.position(id),this.quests(id)]);return {available:true,battle:battle.battle,position:position.position,quests:quests.quests};}
+   catch(e){if(e.status!==404)throw e;return {available:false,battle:battle.battle,position:null,quests:[]};}
+  },
   async snapshot(id){const [profile,inventory,training,spirit]=await Promise.all([this.profile(id),this.inventory(id),this.training(id),this.spirit(id)]);return {profile,inventory,training:training.job,spirit};}
  };
 }

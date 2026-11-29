@@ -5,7 +5,7 @@ const quality={common:'Pospolity',uncommon:'Zwyczajny',rare:'Rzadki',epic:'Epick
 const slots=['bron','opaska','kolczyki','naszyjnik','zbroja','rekawice','pas','pierscien','buty','chi','symbol','stroj','esencja','scouter'];
 const options=(id,values)=>$(id).replaceChildren(...values.map(([value,label])=>new Option(label,value)));
 options('attribute',Object.entries(labels).slice(0,5));options('hours',[1,2,3,4,5,6].map(n=>[n,n]));options('minutes',[1,5,30,60,120].map(n=>[n,n]));options('slot',slots.map(s=>[s,s]));
-let busy=false,view=null;
+let busy=false,view=null,world=null;
 const id=()=>$('character').value;
 function lines(target,values){$(target).replaceChildren(...values.map(value=>{const p=document.createElement('p');p.textContent=value;return p;}));}
 function render(){
@@ -13,6 +13,7 @@ function render(){
  for(const b of document.querySelectorAll('button'))b.disabled=busy;
  $('character').disabled=busy;
  if(!view)return;
+ renderWorld();
  const {profile:p,inventory,training:t,spirit:s}=view;
  lines('profile',[p.name+' · poziom '+p.level,'EXP: '+p.experience,...Object.entries(p.stats).map(([k,v])=>(labels[k]??k)+': '+v),...Object.entries(p.baseVitals??{}).map(([k,v])=>k+': '+v),...Object.entries(p.wallets).map(([k,v])=>(labels[k]??k)+': '+v)]);
  const items=inventory.items??[],previous=$('item').value;
@@ -24,13 +25,22 @@ function render(){
  lines('spirit',['Poziom '+s.state.level+' · punkty: '+s.state.points,s.unlocked?'Odblokowany':'Wymagane zadanie Genialnego Żółwia',...Object.entries(s.state.bonuses).map(([k,v])=>k+': '+v+'/5'),...(s.session?.status==='active'?['Koniec: '+new Date(s.session.ends_at).toLocaleString('pl-PL')]:[])]);
  $('learn').disabled=busy||!s.unlocked||s.state.level>=36||s.session?.status==='active'||!!t;$('cancelSpirit').disabled=busy||s.session?.status!=='active';
 }
-async function refresh(){view=id()?await api.snapshot(id()):null;}
+function renderWorld(){
+ const w=world,b=w?.battle,p=w?.position;
+ lines('worldState',[w?.available?(p.mapId+' · '+p.x+', '+p.y):'API świata niedostępne w tym trybie',...(b?['Walka: '+b.status+' · '+b.encounterId,'HP: '+b.hero.hp+'/'+b.hero.maxHp,'Pokonani: '+b.kills,'EXP: '+b.earnedXp+' · złoto: '+b.earnedGold,...b.pendingLoot.map(i=>i.definitionId+' ×'+i.quantity)]:[])]);
+ lines('questState',w?.quests.map(q=>q.quest_id+' · etap '+q.step_index+(q.completed?' · zakończone':''))??[]);
+ $('worldCommands').disabled=$('questCommands').disabled=busy||!w?.available;
+ $('battleStart').disabled=busy||!w?.available||b?.status==='running'||(b?.status==='finished'&&!b.lootClaimed&&b.pendingLoot.length>0);
+ $('battleSettle').disabled=$('battleStop').disabled=busy||!w?.available||b?.status!=='running';
+ $('battleClaim').disabled=busy||!w?.available||b?.status!=='finished'||b.lootClaimed||!b.pendingLoot.length;
+}
+async function refresh(){if(!id()){view=world=null;return;}const next=await api.snapshot(id());const nextWorld=await api.worldSnapshot(id());view=next;world=nextWorld;}
 async function roster(){const previous=id(),characters=await api.characters();options('character',characters.map(c=>[c.id,c.name+' · '+c.level]));if(characters.some(c=>c.id===previous))$('character').value=previous;await refresh();}
-async function run(fn){if(busy)return;busy=true;render();$('status').textContent='';try{await fn();}catch(e){$('status').textContent='Błąd: '+e.message;if(!api.authenticated()){view=null;options('character',[]);}}finally{busy=false;render();}}
+async function run(fn){if(busy)return;busy=true;render();$('status').textContent='';try{await fn();}catch(e){$('status').textContent='Błąd: '+e.message;if(!api.authenticated()){view=world=null;options('character',[]);}}finally{busy=false;render();}}
 $('login').onsubmit=e=>{e.preventDefault();const {login,password}=Object.fromEntries(new FormData(e.currentTarget)),register=e.submitter?.value==='register';e.currentTarget.reset();run(async()=>{if(register)await api.register(login,password);await api.login(login,password);await roster();});};
 $('create').onsubmit=e=>{e.preventDefault();const {name,raceId}=Object.fromEntries(new FormData(e.currentTarget));run(async()=>{await api.create(name,raceId);await roster();});};
 $('logout').onclick=()=>run(async()=>{try{await api.logout();}finally{view=null;options('character',[]);}});
-$('character').onchange=()=>{view=null;run(refresh);};$('refresh').onclick=()=>run(refresh);
+$('character').onchange=()=>{view=world=null;run(refresh);};$('refresh').onclick=()=>run(refresh);
 const command=fn=>()=>run(async()=>{await fn();await refresh();});
 $('move').onclick=command(()=>api.move(id(),$('item').value,Number($('bagSlot').value)-1));
 $('equip').onclick=command(()=>api.equip(id(),$('item').value,$('set').value,$('slot').value));
@@ -41,3 +51,13 @@ $('cancelTraining').onclick=command(()=>api.finishTraining(id(),view.training.id
 $('learn').onclick=command(()=>api.startSpirit(id(),Number($('minutes').value)));
 $('cancelSpirit').onclick=command(()=>api.cancelSpirit(id()));
 render();
+
+$('worldMove').onclick=command(()=>api.moveWorld(id(),Number($('worldX').value),Number($('worldY').value)));
+$('portal').onclick=command(()=>api.portal(id(),$('portalId').value));
+$('battleStart').onclick=command(()=>api.startBattle(id(),$('encounter').value));
+$('battleSettle').onclick=command(()=>api.settleBattle(id(),world.battle.id));
+$('battleStop').onclick=command(()=>api.stopBattle(id(),world.battle.id));
+$('battleClaim').onclick=command(()=>api.claimBattle(id(),world.battle.id));
+$('questStart').onclick=command(()=>api.startQuest(id(),$('questId').value));
+$('questFight').onclick=command(()=>api.fightQuest(id(),$('questId').value,Number($('questStep').value)));
+$('questClaim').onclick=command(()=>api.claimQuest(id(),$('questId').value,Number($('questStep').value),$('questItem').value));
