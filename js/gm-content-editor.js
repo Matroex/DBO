@@ -91,6 +91,7 @@ window.DBIGmContentEditor=(()=>{
     return {id:row.querySelector('select').value,chance:chance.valueAsNumber,qty:qty.valueAsNumber};
    });
    if(result.some(row=>!catalog.has(row.id)))throw Error('Wybierz nagrody dostępne w katalogu.');
+   if(result.some(row=>!Number.isFinite(row.chance)||row.chance<0||row.chance>100||!Number.isSafeInteger(row.qty)||row.qty<1||row.qty>4000))throw Error('Podaj prawidłową szansę 0–100% i całkowitą liczbę sztuk 1–4000.');
    if(result.length>50||result.reduce((sum,row)=>sum+row.qty,0)>4000)throw Error('Maksymalnie 50 pozycji i 4000 sztuk łącznie.');
    if(new Set(result.map(row=>row.id)).size!==result.length)throw Error('Każdy przedmiot dodaj w jednym wierszu.');
    return result;
