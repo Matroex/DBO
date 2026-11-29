@@ -1,3 +1,4 @@
+import {loadGuildBonuses} from './guild-bonuses.mjs';
 import {loadResolvedEquipment} from '../battle/player-snapshot.mjs';
 import {validateItemScalingRules} from '../../dist/domain/item-scaling.js';
 import {characterBonus} from '../../dist/domain/equipment-bonuses.js';
@@ -15,5 +16,7 @@ export async function loadSpiritModifiers(c,characterId,revisionId){
  const rules=Object.fromEntries(rows.map(r=>[r.definition_id,r.data]));
  const items=await loadResolvedEquipment(c,characterId,revisionId,validateItemScalingRules(rules.item_scaling),rules.sign_bonuses);
  const stats=Object.fromEntries((await c.query('SELECT stat_id,value FROM character_stats WHERE character_id=$1',[characterId])).rows.map(r=>[r.stat_id,Number(r.value)]));
- return spiritEquipmentModifiers(items,stats);
+ const modifiers=spiritEquipmentModifiers(items,stats);
+ const guild=await loadGuildBonuses(c,characterId);
+ return {...modifiers,earnChancePct:modifiers.earnChancePct+guild.education};
 }
