@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import pg from 'pg';
+import {randomUUID} from 'node:crypto';
 import {AuthService} from '../src/auth/service.mjs';
 import {CharacterService} from '../src/character/service.mjs';
 import {sendGmMail,gmMailCatalog} from '../src/character/gm-mail.mjs';
@@ -28,7 +29,12 @@ test('GM mail authorization, private inbox and concurrent attachment claims',asy
   assert.ok(catalog.results.some(x=>x.id===def.definition_id&&x.qualities.includes(attachment.qualityId)));
   await assert.rejects(gmMailCatalog(pool,gm.id,{kind:'characters',query:'a'}),/invalid_request/);
   await assert.rejects(sendGmMail(pool,gm.id,{...input,attachment:{...attachment,qualityId:'invalid'}}),/mail_invalid_attachment/);
-  const {message}=await sendGmMail(pool,gm.id,input);
+  const mailOperation={...input,operationId:randomUUID()};
+  const mailResults=await Promise.all([sendGmMail(pool,gm.id,mailOperation),sendGmMail(pool,gm.id,mailOperation)]);
+  assert.equal(mailResults.filter(x=>x.replayed===true).length,1);
+  const {message}=mailResults[0];
+  assert.equal(mailResults[1].message.id,message.id);
+  await assert.rejects(sendGmMail(pool,gm.id,{...mailOperation,subject:'Inny temat'}),/operation_conflict/);
   await assert.rejects(characterInbox(pool,gm.id,hero.id),/not_found/);
   await assert.rejects(markMailRead(pool,gm.id,hero.id,message.id),/not_found/);
   await assert.rejects(claimMailAttachment(pool,gm.id,hero.id,message.id),/not_found/);
@@ -47,7 +53,13 @@ test('GM mail authorization, private inbox and concurrent attachment claims',asy
   const direct={recipientId:hero.id,...attachment};
   await assert.rejects(grantGmItem(pool,player.id,direct),/forbidden/);
   await assert.rejects(grantGmItem(pool,gm.id,{...direct,qualityId:'invalid'}),/Invalid item definition or quality/);
-  const directResult=await grantGmItem(pool,gm.id,direct);
+  const grantOperation={...direct,operationId:randomUUID()};
+  const grantResults=await Promise.all([grantGmItem(pool,gm.id,grantOperation),grantGmItem(pool,gm.id,grantOperation)]);
+  assert.equal(grantResults.filter(x=>x.replayed===true).length,1);
+  const directResult=grantResults[0];
+  assert.deepEqual(grantResults[1].items,directResult.items);
+  await assert.rejects(grantGmItem(pool,gm.id,{...grantOperation,quantity:4}),/operation_conflict/);
+  await assert.rejects(grantGmItem(pool,gm.id,{...direct,operationId:mailOperation.operationId}),/operation_conflict/);
   assert.equal(directResult.items.length,1);assert.equal(directResult.items[0].quantity,'3');
   assert.equal((await characterInbox(pool,player.id,hero.id)).messages.length,1);
   assert.equal((await pool.query("SELECT count(*)::text AS n FROM admin_audit WHERE actor_id=$1 AND action='character.inventory.grant' AND target_id=$2",[gm.id,hero.id])).rows[0].n,'1');
@@ -102,6 +114,8 @@ test('GM mail authorization, private inbox and concurrent attachment claims',asy
   await assert.rejects(sendGmMail(pool,gm.id,input),/forbidden/);
   await assert.rejects(gmMailCatalog(pool,gm.id,{kind:'items',query:'test'}),/forbidden/);
   await assert.rejects(grantGmItem(pool,gm.id,direct),/forbidden/);
+  await assert.rejects(grantGmItem(pool,gm.id,grantOperation),/forbidden/);
+  await assert.rejects(sendGmMail(pool,gm.id,mailOperation),/forbidden/);
   await assert.rejects(getGmInventory(pool,gm.id,hero.id),/forbidden/);
   await assert.rejects(editGmInventory(pool,gm.id,edit),/forbidden/);
  }finally{await pool.end();}
