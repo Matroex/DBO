@@ -109,7 +109,7 @@ if (!dbiSession?.name) {
       const existing=[character.stats,character.attributes,character.baseStats,character].some(src=>src&&statAliases[key].some(alias=>src[alias]!==undefined&&src[alias]!==null));
       if(!existing){character.stats[key]=defaultValue;upgraded=true}
     }
-    if(upgraded)localStorage.setItem(dbiCharactersKey,JSON.stringify(dbiCharacters));
+    if(upgraded)window.DBILocalPost.write([[dbiCharactersKey,dbiCharacters]]);
     const savedLevel=Number(character.level),savedExp=Number(character.exp);
     const initialLevel=Number.isFinite(savedLevel)?Math.max(1,Math.min(DBI_MAX_LEVEL,Math.floor(savedLevel))):1;
     const progress=dbiAdvanceProgress(initialLevel,0,Number.isFinite(savedExp)?Math.max(0,savedExp):0);
@@ -1718,8 +1718,8 @@ for(const set of ['Główny','PvP']){
   delete equipped[set].skuter;
  }
 }
-localStorage.setItem(DBI_EQUIP_KEY,JSON.stringify(equipped));
-function dbiSaveEquipped(){try{localStorage.setItem(DBI_EQUIP_KEY,JSON.stringify(equipped))}catch{}}
+window.DBILocalPost.write([[DBI_EQUIP_KEY,equipped]]);
+function dbiSaveEquipped(){try{window.DBILocalPost.write([[DBI_EQUIP_KEY,equipped]])}catch{}}
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const DBI_ENHANCEMENT_MAX=9;
@@ -2122,7 +2122,7 @@ const DBI_STARTER_GIFT_CONTENTS=['starter-blue-kimono','starter-red-staff','star
 const DBI_ZEN_KEY='dboidle_zen_effects_v1_'+String(dbiActive?.id||'test');
 let dbiZenEffects={};
 try{const saved=JSON.parse(localStorage.getItem(DBI_ZEN_KEY)||'{}');if(saved&&typeof saved==='object')dbiZenEffects=saved}catch{}
-function dbiSaveZenEffects(){try{localStorage.setItem(DBI_ZEN_KEY,JSON.stringify(dbiZenEffects))}catch{}}
+function dbiSaveZenEffects(){try{window.DBILocalPost.write([[DBI_ZEN_KEY,dbiZenEffects]])}catch{}}
 function dbiZenActive(type){return Number(dbiZenEffects[type]||0)>Date.now()}
 window.DBIZen={active:dbiZenActive,expiry:type=>Number(dbiZenEffects[type]||0),consumeInBattle:type=>window.DBIWorld?.useZen?.(type,dbiActive?.id)};
 
@@ -5193,7 +5193,7 @@ function dbiGmCatalogKey(){
  return Array.isArray(pack?.gmCatalog)?DBI_KEY+':'+pack.revision:DBI_KEY;
 }
 function dbiSaveGmCatalog(items=catalog){
- localStorage.setItem(dbiGmCatalogKey(),JSON.stringify(items));
+ window.DBILocalPost.write([[dbiGmCatalogKey(),items]]);
 }
 window.DBIGmPublicationCatalog=()=>catalog;
 
