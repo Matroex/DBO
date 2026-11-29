@@ -11,7 +11,7 @@ window.DBILocalPost=(()=>{
   const originals=entries.map(([key])=>[key,localStorage.getItem(key)]);
   let saved=0;
   try{
-   for(const [key,value] of entries){localStorage.setItem(key,value);saved++}
+   for(const [key,value] of entries){if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,value);saved++}
   }catch(error){
    for(const [key,value] of originals.slice(0,saved).reverse()){
     try{
