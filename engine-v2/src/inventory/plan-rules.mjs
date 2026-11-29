@@ -72,8 +72,13 @@ export function resolvePlanOperation(item,sourceId,random,config=defaultPlanConf
  if(q.add)return {success:true,attributes:{...item.attributes,plans:[...q.current,roll(pick(q.pool,random),random,config)]}};
  let remaining=q.pool.slice(),result=[];
  while(result.length<q.count){
-  if(q.count-result.length===1)remaining=remaining.filter(k=>!averages.includes(k));
-  const key=pick(remaining,random);
+  const needed=q.count-result.length;
+  // If ordinary bonuses alone cannot fill the remaining slots, select the pair
+  // before a single roll could leave one slot with only paired bonuses.
+  const ordinary=remaining.filter(k=>!averages.includes(k));
+  const hasPair=remaining.filter(k=>averages.includes(k)).length===2;
+  const eligible=needed===1?ordinary:needed===2&&hasPair&&ordinary.length===0?remaining:needed===2&&hasPair&&ordinary.length===1?remaining.filter(k=>averages.includes(k)):remaining;
+  const key=pick(eligible,random);
   if(averages.includes(key)){const pair=pick(pairs,random);for(const k of [key,...averages.filter(k=>k!==key)])result.push([k,pair[averages.indexOf(k)],0]);remaining=remaining.filter(k=>!averages.includes(k));}
   else{result.push(roll(key,random,config));remaining=remaining.filter(k=>k!==key);}
  }
