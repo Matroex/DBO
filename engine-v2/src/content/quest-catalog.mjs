@@ -1,5 +1,29 @@
 // Read model only: mutation endpoints independently recheck every requirement.
-export function projectQuestCatalog(rows,mapId){
+function requirementStatus(s,counter,context){
+ if(!context)return null;
+ const {level,inventory=[],progress=[],counters=[],spirit}=context;
+ const count=s.count??0;
+ const quantity=(id,upgrade)=>inventory.filter(i=>i.definition_id===id&&(upgrade===undefined||i.upgrade_level===upgrade)).reduce((n,i)=>n+BigInt(i.quantity),0n);
+ let ready=null;
+ switch(s.requirement){
+ case 'none':ready=true;break;
+ case 'level':ready=Number(level)>=count;break;
+ case 'kill':case 'boss':case 'story':case 'climb':ready=counter>=BigInt(count);break;
+ case 'item':ready=quantity(s.target)>=BigInt(count);break;
+ case 'white-belt':ready=quantity('starter-white-belt',0)>=1n;break;
+ case 'spirit-point':ready=!!spirit&&(Number(spirit.points)>=count||Number(spirit.level)>1||Object.values(spirit.bonuses??{}).some(v=>Number(v)>0));break;
+ case 'quest':ready=progress.some(q=>q.quest_id===s.requiredQuestId&&q.completed===true);break;
+ case 'quest-victory':ready=counters.some(q=>q.quest_id===s.requiredQuestId&&q.step_index===s.requiredStepIndex&&BigInt(q.counter)>0n);break;
+ }
+ // Additional item costs may overlap the primary requirement. Sum them before comparison.
+ const costs=new Map();
+ if(s.requirement==='item')costs.set(s.target,BigInt(count));
+ for(const i of s.additionalItems??[])costs.set(i.itemId,(costs.get(i.itemId)??0n)+BigInt(i.quantity));
+ if(s.requirement==='white-belt'&&costs.has('starter-white-belt'))costs.set('starter-white-belt',costs.get('starter-white-belt')+1n);
+ if([...costs].some(([id,n])=>quantity(id)<n))ready=false;
+ return ready;
+}
+export function projectQuestCatalog(rows,mapId,context){
  return rows.flatMap(row=>{
   const q=row.data,index=row.step_index??0,s=q.steps?.[index];
   if(row.completed||!s||(row.quest_id?s.mapId:q.mapId)!==mapId)return [];
@@ -7,6 +31,6 @@ export function projectQuestCatalog(rows,mapId){
   if(!row.quest_id&&pre&&(!row.prerequisite_completed||(pre.stage!==undefined&&row.prerequisite_step!==pre.stage)))return [];
   const count=s.count??0,counter=BigInt(row.counter??0);
   const counted=['kill','boss','story','climb'].includes(s.requirement);
-  return [{id:row.id,name:q.name,started:!!row.quest_id,stepIndex:index,dialog:s.dialog??'',button:s.button??'',requirement:s.requirement,target:s.target??'',count,counter:counter.toString(),counterReady:counted?counter>=BigInt(count):null,scriptedDefeat:s.scriptedDefeat===true}];
+  return [{id:row.id,name:q.name,started:!!row.quest_id,stepIndex:index,dialog:s.dialog??'',button:s.button??'',requirement:s.requirement,target:s.target??'',count,counter:counter.toString(),counterReady:counted?counter>=BigInt(count):null,scriptedDefeat:s.scriptedDefeat===true,requirementReady:requirementStatus(s,counter,context)}];
  });
 }

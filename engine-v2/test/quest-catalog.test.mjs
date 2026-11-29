@@ -16,3 +16,17 @@ test('catalog projects authoritative counters and hides completed or distant que
  assert.deepEqual(projectQuestCatalog([{...started,completed:true}],'a'),[]);
  assert.deepEqual(projectQuestCatalog([started],'b'),[]);
 });
+
+test('readiness checks item costs together and never counts equipped items in the supplied bag totals',()=>{
+ const gated={...row,quest_id:'q',data:{...row.data,steps:[{mapId:'a',requirement:'item',target:'stone',count:2,additionalItems:[{itemId:'stone',quantity:1}]}]}};
+ const ctx={inventory:[{definition_id:'stone',upgrade_level:0,quantity:'2'}]};
+ assert.equal(projectQuestCatalog([gated],'a',ctx)[0].requirementReady,false);
+ ctx.inventory[0].quantity='3';
+ assert.equal(projectQuestCatalog([gated],'a',ctx)[0].requirementReady,true);
+});
+test('spent spirit points and prior quest victories satisfy matching requirements',()=>{
+ const make=s=>({...row,data:{...row.data,steps:[{mapId:'a',...s}]}});
+ assert.equal(projectQuestCatalog([make({requirement:'spirit-point',count:1})],'a',{spirit:{level:2,points:0}})[0].requirementReady,true);
+ const victory=make({requirement:'quest-victory',requiredQuestId:'old',requiredStepIndex:2});
+ assert.equal(projectQuestCatalog([victory],'a',{counters:[{quest_id:'old',step_index:2,counter:'1'}]})[0].requirementReady,true);
+});

@@ -132,7 +132,7 @@ function renderPickups(){
  $('pickupCollect').disabled=busy||!world?.available||!$('pickupId').value||world?.battle?.status==='running'||!!view?.training;
 }
 function renderQuest(){
- const q=selectedQuest(),blocked=busy||!world?.available||world?.battle?.status==='running'||!!view?.training;
+ const q=selectedQuest(),blocked=busy||!world?.available||world?.battle?.status==='running'||!!view?.training||view?.spirit?.session?.status==='active';
  $('questDialog').textContent=q?[q.dialog,q.requirement!=='none'?[q.requirement,q.target,q.counterReady!==null&&q.counterReady!==undefined?q.counter+'/'+q.count:q.count].filter(Boolean).join(' · '):''].filter(Boolean).join('\n\n'):'Brak zadań na tej mapie';
  const upgrade=q?.started&&q.requirement==='upgrade',loaded=upgrade&&upgradeSelection?.character===id()&&upgradeSelection.quest===q.id&&upgradeSelection.step===q.stepIndex;
  $('questItemLabel').hidden=!upgrade; $('questCandidates').hidden=!upgrade;
@@ -142,8 +142,9 @@ function renderQuest(){
  $('questFight').disabled=blocked||!q?.started||q.requirement!=='story'||q.scriptedDefeat||q.counterReady===true;
  $('questClimb').hidden=q?.requirement!=='climb';
  $('questClimb').disabled=blocked||!q?.started||q.requirement!=='climb'||q.counterReady===true;
- $('questClaim').disabled=blocked||!q?.started||q.counterReady===false||(upgrade&&(!$('questItem').value||!loaded));
+ $('questClaim').disabled=blocked||!q?.started||q.counterReady===false||q.requirementReady===false||(upgrade&&(!$('questItem').value||!loaded));
  $('questClaim').textContent=q?.button||'Odbierz etap';
+ if(q?.started&&q.requirementReady===false)$('questDialog').textContent+='\n\nWymagania etapu nie zostały jeszcze spełnione.';
 }
 async function refresh(){upgradeSelection=null;if(!id()){view=world=null;return;}const next=await api.snapshot(id());const nextWorld=await api.worldSnapshot(id());view=next;world=nextWorld;lastActivityRefresh=Date.now();lastBattleAttempt=Date.now();battlePollPaused=false;}
 async function roster(){const previous=id(),characters=await api.characters();options('character',characters.map(c=>[c.id,c.name+' · '+c.level]));if(characters.some(c=>c.id===previous))$('character').value=previous;await refresh();}
@@ -230,6 +231,7 @@ setInterval(()=>{
   const character=id();
   const [training,spirit]=await Promise.all([api.training(character),api.spirit(character)]);
   const [profile,combat]=await Promise.all([api.profile(character),api.combatStats(character)]);
+ if(world?.available){const {catalog}=await api.questCatalog(character);world={...world,catalog};}
   if(id()===character&&view)view={...view,training:training.job,spirit,profile,combat};
  });
 },1000);
