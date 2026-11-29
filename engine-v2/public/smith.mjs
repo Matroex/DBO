@@ -39,7 +39,7 @@ const selection = () => view?.items?.find(entry => entry.id === item.value);
 const number = new Intl.NumberFormat('pl-PL');
 
 async function request(path, method = 'GET', data) {
-  if(embedded)return sharedRequest(path,method,data);
+  if(embedded){try{return await sharedRequest(path,method,data);}catch(e){throw Object.assign(Error(errors[e.message]??e.message),{status:e.status});}}
   const headers = token ? {Authorization: 'Bearer ' + token} : {};
   if (data) headers['Content-Type'] = 'application/json';
   const response = await fetch(path, {method, headers, body: data ? JSON.stringify(data) : undefined});
@@ -178,7 +178,7 @@ async function refresh() {
   const profession = view.profession;
   find('profession').textContent = profession ? 'Profesja kowalstwa · poziom ' + profession.level +
     (profession.needed ? ' · ' + number.format(profession.experience) + ' / ' + number.format(profession.needed) + ' EXP' : ' · maksymalny poziom') +
-    (profession.upgradeBonus ? ' · +' + profession.upgradeBonus + ' pkt proc. do szansy ulepszenia' : '') : '';
+    (profession.upgradeBonus ? ' · +' + profession.upgradeBonus + '% do szansy ulepszenia' : '') : '';
 }
 
 function reset() {

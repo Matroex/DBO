@@ -207,14 +207,15 @@ setInterval(()=>{
 },1000);
 
 // Same-origin embedded smith panel shares only narrowly scoped commands, not credentials.
-let smithCharacter=null;
+let smithCharacter=null,smithRequests=0;
 window.dboSmithRequest=async(character,path,method,data)=>{
  if(!smithCharacter||character!==smithCharacter||character!==id()||!api.authenticated())throw Object.assign(Error('unauthorized'),{status:401});
  const prefix='/api/v1/characters/'+character+'/';
  if(typeof path!=='string'||!path.startsWith(prefix)||!['GET','POST'].includes(method))throw Error('invalid_smith_request');
  const resource=path.slice(prefix.length);
  if(!['upgrades','quality','crafting','plans'].includes(resource))throw Error('invalid_smith_request');
- return api.smith(character,resource,method,data);
+ smithRequests++;
+ try{return await api.smith(character,resource,method,data);}finally{smithRequests--;}
 };
 $('smithOpen').onclick=()=>{
  if(busy||!id()||!api.authenticated())return;
@@ -225,7 +226,8 @@ window.addEventListener('message',event=>{
  if(event.data?.type==='dbo-smith-ready')event.source.postMessage({type:'dbo-smith-connect',characterId:smithCharacter},location.origin);
  if(event.data?.type==='dbo-smith-expired')$('smithDialog').close();
 });
-$('smithClose').onclick=()=>$('smithDialog').close();
+$('smithClose').onclick=()=>{if(!smithRequests)$('smithDialog').close();};
+$('smithDialog').addEventListener('cancel',event=>{if(smithRequests)event.preventDefault();});
 $('smithDialog').addEventListener('close',()=>{
  smithCharacter=null;$('smithFrame').src='about:blank';
  if(api.authenticated())void run(refresh);else{view=world=null;render();}

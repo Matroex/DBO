@@ -106,7 +106,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
  return createServer({requestTimeout:15000,headersTimeout:10000},async(req,res)=>{
   let result;
   try{
-   const path=new URL(req.url??'/','http://localhost').pathname;
+   const url=new URL(req.url??'/','http://localhost'),path=url.pathname;
    if(editor&&req.method==='GET'&&path.startsWith('/world-editor-art/')){
     const relative=path.slice('/world-editor-art/'.length);
     const types={'.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.jpeg':'image/jpeg','.gif':'image/gif'};
@@ -128,7 +128,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
     const [file,type]=asset;
     const body=await readFile(new URL(labAsset?file:'../public/'+file,import.meta.url));
     res.writeHead(200,{'Content-Type':type,'X-Content-Type-Options':'nosniff','Cache-Control':'no-store',
-     'Content-Security-Policy':"default-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"});
+     'Content-Security-Policy':"default-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors "+(path==='/smith'&&service&&url.searchParams.get('embedded')==='1'?"'self'":"'none'")+"; form-action 'none'"});
     res.end(body);
     return;
    }
