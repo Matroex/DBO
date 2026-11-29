@@ -38,3 +38,23 @@ test('simulated combat ends in victory or a bounded draw',()=>{
  assert.equal(draw.outcome,'draw');
  assert.equal(draw.log.length,42);
 });
+test('faster fighter acts first and a lethal attack ends the round',()=>{
+ const {DBIStoryCombat:combat}=setup();
+ const result=combat.simulate({name:'P',speed:1,attack:100,maxHp:10},{name:'E',speed:2,attack:100,maxHp:10});
+ assert.equal(result.outcome,'loss');
+ assert.equal(result.log.length,1);
+ assert.match(result.log[0],/^Runda 1: E:/);
+});
+test('equal speed retains player priority',()=>{
+ const {DBIStoryCombat:combat}=setup();
+ const result=combat.simulate({name:'P',speed:1,attack:100,maxHp:10},{name:'E',speed:1,attack:100,maxHp:10});
+ assert.equal(result.outcome,'win');
+ assert.equal(result.log.length,1);
+});
+test('invalid direct combat inputs cannot produce negative damage',()=>{
+ const {DBICombatHit:hit}=setup();
+ near(hit(Infinity,0,{}).damage,0);
+ near(hit(100,0,{},false,0,{guardTurns:2,guardReduction:2}).damage,0);
+ near(hit(100,0,{},false,2).damage,0);
+ near(hit(100,0,{},false,0,{},-2).damage,100);
+});
