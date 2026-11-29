@@ -509,7 +509,18 @@ function dbiTournamentAward(date,category,state){
 
 const dbiTournamentDate=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
 const dbiTournamentKey=(date,cat)=>`dboidle_tournament_v1_${date}_${cat}`;
-const dbiTournamentRead=(date,cat)=>dbiRankRead(dbiTournamentKey(date,cat),{entrants:[],rounds:[],winner:null,finished:false});
+function dbiTournamentRead(date,cat){
+ const fallback={entrants:[],rounds:[],winner:null,finished:false};
+ const raw=dbiRankRead(dbiTournamentKey(date,cat),fallback);
+ if(!raw||typeof raw!=='object'||Array.isArray(raw))return fallback;
+ const ids=new Set();
+ const entrants=(Array.isArray(raw.entrants)?raw.entrants:[]).filter(entry=>{
+  if(!entry||typeof entry.id!=='string'||!entry.id||typeof entry.name!=='string'||entry.npc||ids.has(entry.id))return false;
+  ids.add(entry.id);return true;
+ }).slice(0,32);
+ const winner=raw.winner&&typeof raw.winner.id==='string'&&typeof raw.winner.name==='string'?raw.winner:null;
+ return {...raw,entrants,rounds:Array.isArray(raw.rounds)?raw.rounds:[],winner,finished:raw.finished===true&&!!winner};
+}
 function dbiTournamentWrite(date,cat,data){localStorage.setItem(dbiTournamentKey(date,cat),JSON.stringify(data))}
 const dbiTournamentWindow=()=>{const d=new Date(),minute=d.getHours()*60+d.getMinutes();return minute<900?'before':minute<1080?'open':'closed'};
 function dbiTournamentEscape(s){return esc(String(s??''))}
