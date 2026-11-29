@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import pg from 'pg';
+import {AuthService} from '../src/auth/service.mjs';
+import {CharacterService} from '../src/character/service.mjs';
+import {sendGmMail} from '../src/character/gm-mail.mjs';
+import {characterInbox,markMailRead,claimMailAttachment} from '../src/character/mail.mjs';
+import {mailHandler} from '../src/character/mail-http.mjs';
+test('GM mail authorization, private inbox and concurrent attachment claims',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ try{
+  const auth=new AuthService(pool),chars=new CharacterService(pool),suffix=Date.now().toString(36);
+  const gm=await auth.register('mail_gm_'+suffix,'test-password'),player=await auth.register('mail_p_'+suffix,'test-password');
+  const hero=await chars.create(player.id,{name:'Mail hero '+suffix,raceId:'saiyan'});
+  const {rows:[def]}=await pool.query("SELECT d.definition_id,d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='item' AND d.data->>'stackable'='true' AND jsonb_array_length(d.data->'qualityIds')>0 ORDER BY d.definition_id LIMIT 1");
+  assert.ok(def);
+  const attachment={definitionId:def.definition_id,qualityId:def.data.qualityIds[0],quantity:3};
+  const input={recipientId:hero.id,subject:'Nagroda testowa',body:'Wiadomość',attachment};
+  await assert.rejects(sendGmMail(pool,player.id,input),/forbidden/);
+  await pool.query("INSERT INTO account_roles(account_id,role) VALUES($1,'gm')",[gm.id]);
+  await assert.rejects(sendGmMail(pool,gm.id,{...input,attachment:{...attachment,qualityId:'invalid'}}),/mail_invalid_attachment/);
+  const {message}=await sendGmMail(pool,gm.id,input);
+  await assert.rejects(characterInbox(pool,gm.id,hero.id),/not_found/);
+  await assert.rejects(markMailRead(pool,gm.id,hero.id,message.id),/not_found/);
+  await assert.rejects(claimMailAttachment(pool,gm.id,hero.id,message.id),/not_found/);
+  let inbox=await characterInbox(pool,player.id,hero.id);
+  assert.equal(inbox.messages.length,1);assert.equal(inbox.messages[0].read_at,null);
+  const first=await markMailRead(pool,player.id,hero.id,message.id);
+  const second=await markMailRead(pool,player.id,hero.id,message.id);
+  assert.deepEqual(first,second);
+  const results=await Promise.all([claimMailAttachment(pool,player.id,hero.id,message.id),claimMailAttachment(pool,player.id,hero.id,message.id)]);
+  assert.equal(results.filter(x=>x.replayed===true).length,1);
+  const granted=results.find(x=>x.items).items;
+  assert.equal(granted.length,1);assert.equal(granted[0].quantity,'3');
+  inbox=await characterInbox(pool,player.id,hero.id);
+  assert.ok(inbox.messages[0].claimed_at);
+  assert.equal((await pool.query("SELECT count(*)::text AS n FROM admin_audit WHERE actor_id=$1 AND action='character.mail.send' AND target_id=$2",[gm.id,hero.id])).rows[0].n,'1');
+  const plain=await sendGmMail(pool,gm.id,{recipientId:hero.id,subject:'Bez załącznika',body:''});
+  await assert.rejects(claimMailAttachment(pool,player.id,hero.id,plain.message.id),/mail_no_attachment/);
+  const handler=mailHandler({authenticate:async()=>({id:player.id,roles:['player']})},pool);
+  assert.equal((await handler({method:'POST',headers:{authorization:'Bearer '+'a'.repeat(43)}},'/api/v1/gm/mail')).status,403);
+  await pool.query("DELETE FROM account_roles WHERE account_id=$1 AND role='gm'",[gm.id]);
+  await assert.rejects(sendGmMail(pool,gm.id,input),/forbidden/);
+ }finally{await pool.end();}
+});
