@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Readable} from 'node:stream';
-import {trainingReward,trainingAttributes} from '../src/character/training.mjs';
+import {trainingReward,trainingAttributes,legacyTrainingRules,validateTrainingRules} from '../src/character/training.mjs';
 import {trainingHandler} from '../src/character/training-http.mjs';
 test('legacy body training grants two more base points than soul training',()=>{
  for(const attr of trainingAttributes)assert.equal(trainingReward(attr,1,100),['strength','speed','endurance'].includes(attr)?102:100);
@@ -46,4 +46,11 @@ test('premature claim and completed cancellation report conflicts',async()=>{
   service.finish=async()=>{throw Error(error);};
   assert.deepEqual(await handle(req('POST',{jobId}),base+'/claim'),{status:409,body:{error}});
  }
+});
+
+test('training rules preserve defaults and allow independently edited base and hourly growth',()=>{
+ assert.equal(trainingReward('strength',3,100,{},legacyTrainingRules),230);
+ assert.equal(trainingReward('strength',2,100,{}, {...legacyTrainingRules,bodyBase:10,hourMultiplier:2}),220);
+ assert.equal(trainingReward('ki',1,100,{}, {...legacyTrainingRules,levelFactor:2}),200);
+ assert.throws(()=>validateTrainingRules({...legacyTrainingRules,hourMultiplier:0}),/invalid_content_definition/);
 });

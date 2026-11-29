@@ -1,5 +1,5 @@
 import {loadSmithRules} from '../inventory/smith-experience.mjs';
-import {trainingReward,trainingAttributes,trainingHours} from './training.mjs';
+import {trainingReward,trainingAttributes,trainingHours,legacyTrainingRules,validateTrainingRules} from './training.mjs';
 import {settleSpiritJob} from './spirit-session.mjs';
 import {loadPlayerSnapshot} from '../battle/player-snapshot.mjs';
 import {smithProfessionProgress} from '../../dist/domain/smith-profession.js';
@@ -33,7 +33,9 @@ export class TrainingService{
    if(busy.rowCount)throw Error('training_busy');
    const {rows:[revision]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
    if(!revision)throw Error('missing_content');
-   const reward=trainingReward(attribute,hours,hero.level,await this.loadModifiers(c,id,revision.id));
+   const {rows:[trainingConfig]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id='training'",[revision.id]);
+   const rules=trainingConfig?validateTrainingRules(trainingConfig.data):legacyTrainingRules;
+   const reward=trainingReward(attribute,hours,hero.level,await this.loadModifiers(c,id,revision.id),rules);
    const params=JSON.stringify({attribute,hours,reward,levelAtStart:hero.level});
    const {rows:[job]}=await c.query("INSERT INTO training_jobs(character_id,revision_id,kind,starts_at,ends_at,status,parameters) SELECT $1,$2,'attribute',t,t+($3::integer*interval '1 hour'),'active',$4::jsonb FROM (SELECT clock_timestamp() AS t) AS stamp RETURNING *",[id,revision.id,hours,params]);
    return job;
