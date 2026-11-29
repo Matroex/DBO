@@ -55,3 +55,32 @@ test('technique ranks are consistent for legacy and malformed saves',()=>{
  vm.runInContext(source.slice(start,end),ctx);
  assert.equal(vm.runInContext('JSON.stringify([undefined,null,0,1,2.9,5,9,Infinity,"bad"].map(value=>dbiTechniqueRank({t:value},"t")))',ctx),'[1,1,1,1,2,5,5,1,1]');
 });
+
+test('daily progress resets on date change and normalizes corrupted counters',()=>{
+ const start=source.indexOf('function dbiDailyCount(');
+ const end=source.indexOf('function dbiDailyRecord(',start);
+ assert.ok(start>=0&&end>start);
+ const values=new Map();
+ const ctx=vm.createContext({localStorage:{getItem:key=>values.get(key)??null},DBI_DAILY_KEY:'daily',DBI_WALLET_KEY:'wallet',dbiToday:()=> '2026-11-29'});
+ vm.runInContext(source.slice(start,end),ctx);
+ const run=expr=>JSON.parse(vm.runInContext('JSON.stringify('+expr+')',ctx));
+ values.set('daily',JSON.stringify({day:'2026-11-29',kills:15.9,bosses:-1,quests:'Infinity',claimed:[true,false,true,true]}));
+ assert.deepEqual(run('dbiDailyRead()'),{day:'2026-11-29',kills:15,bosses:0,quests:0,claimed:[true,false,true],points:0});
+ values.set('daily',JSON.stringify({day:'2026-11-28',kills:100,claimed:[true,true,true]}));
+ assert.deepEqual(run('dbiDailyRead()'),{day:'2026-11-29',kills:0,bosses:0,quests:0,claimed:[false,false,false],points:0});
+ values.set('wallet',JSON.stringify({coins:'12',activityPoints:-5,signs:null,extra:'keep'}));
+ assert.deepEqual(run('dbiWalletRead()'),{coins:12,activityPoints:0,signs:[],extra:'keep'});
+});
+test('training recovery retains valid finished sessions and rejects malformed sessions',()=>{
+ const start=source.indexOf('const DBI_TRAINING_TYPES=');
+ const end=source.indexOf('function dbiTrainingWrite(',start);
+ assert.ok(start>=0&&end>start);
+ let raw='{}';
+ const ctx=vm.createContext({dbiActive:{id:'hero'},localStorage:{getItem:()=>raw}});
+ vm.runInContext(source.slice(start,end),ctx);
+ const valid={attribute:'Siła',hours:1,startedAt:1000,endsAt:3601000,reward:25};
+ raw=JSON.stringify({body:valid,soul:{...valid,attribute:'KI',hours:999}});
+ assert.deepEqual(JSON.parse(vm.runInContext('JSON.stringify(dbiTrainingRead())',ctx)),{body:valid});
+ raw=JSON.stringify({body:{...valid,attribute:'KI'},soul:{...valid,attribute:'KI',endsAt:0}});
+ assert.equal(vm.runInContext('JSON.stringify(dbiTrainingRead())',ctx),'{}');
+});
