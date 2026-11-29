@@ -1,7 +1,25 @@
+import {sendGmMail} from './gm-mail.mjs';
 import {characterInbox,markMailRead,claimMailAttachment} from './mail.mjs';
 const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/mail(?:\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/(read|claim))?$/i;
 export function mailHandler(auth,pool){
  return async(req,path)=>{
+  if(path==='/api/v1/gm/mail'){
+   if(req.method!=='POST')return {status:405,headers:{Allow:'POST'},body:{error:'method_not_allowed'}};
+   const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
+   const account=token?await auth.authenticate(token):null;
+   if(!account)return {status:401,body:{error:'unauthorized'}};
+   if(!account.roles?.some(role=>role==='gm'||role==='admin'))return {status:403,body:{error:'forbidden'}};
+   let input;
+   try{
+    if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']??''))throw Error();
+    const chunks=[];let size=0;
+    for await(const chunk of req){size+=chunk.length;if(size>65536)throw Error();chunks.push(chunk);}
+    input=JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!['recipientId','subject','body','attachment'].includes(k)))throw Error();
+   }catch{return {status:400,body:{error:'invalid_request'}};}
+   try{return {status:201,body:await sendGmMail(pool,account.id,input)};}
+   catch(e){const status={invalid_request:400,forbidden:403,not_found:404,mail_invalid_attachment:409}[e.message];if(status)return {status,body:{error:e.message}};throw e;}
+  }
   const match=pattern.exec(path);if(!match)return null;
   const [,id,messageId,rawAction]=match,action=rawAction?.toLowerCase();
   const method=action?'POST':'GET';
