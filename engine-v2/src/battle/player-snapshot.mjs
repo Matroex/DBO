@@ -26,10 +26,11 @@ export async function loadPlayerSnapshot(c,characterId,revisionId,{mode='pvm'}={
  const stats=Object.fromEntries((await c.query('SELECT stat_id,value FROM character_stats WHERE character_id=$1',[characterId])).rows.map(x=>[x.stat_id,Number(x.value)]));
  const questBonuses=Object.fromEntries((await c.query('SELECT bonus_id,value FROM character_quest_bonuses WHERE character_id=$1',[characterId])).rows.map(x=>[x.bonus_id,Number(x.value)]));
  for(const [key,value] of Object.entries(questBonuses))stats[key]=(stats[key]??0)+value;
- const skills=passiveSkillBonuses(Object.fromEntries((await c.query('SELECT skill_id,level FROM character_skills WHERE character_id=$1',[characterId])).rows.map(x=>[x.skill_id,x.level])));
+ const skillRanks=Object.fromEntries((await c.query('SELECT skill_id,level FROM character_skills WHERE character_id=$1',[characterId])).rows.map(x=>[x.skill_id,x.level]));
  const guild=await loadGuildBonuses(c,characterId);
  const spirit=await loadSpiritBonuses(c,characterId);
- const rules=Object.fromEntries((await c.query("SELECT definition_id,data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id IN ('attributes','vitals','item_scaling','sign_bonuses')",[revisionId])).rows.map(x=>[x.definition_id,x.data]));
+ const rules=Object.fromEntries((await c.query("SELECT definition_id,data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id IN ('attributes','vitals','item_scaling','sign_bonuses','passive_skills')",[revisionId])).rows.map(x=>[x.definition_id,x.data]));
+ const skills=passiveSkillBonuses(skillRanks,rules.passive_skills);
  const a=validateAttributeRules(rules.attributes),v=validateVitalRules(rules.vitals),scaling=validateItemScalingRules(rules.item_scaling);
  const items=(await loadResolvedEquipment(c,characterId,revisionId,scaling,rules.sign_bonuses,mode==='pvp'?'pvp':'main')).map(i=>i.resolved);
  const gear=(...keys)=>sumEquipment(items,keys);

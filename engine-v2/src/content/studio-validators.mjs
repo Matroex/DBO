@@ -1,3 +1,4 @@
+import {validatePassiveRules} from '../battle/passive-skills.mjs';
 import {validateSignBonuses} from '../../dist/domain/signs.js';
 import {validateItemScalingRules} from '../../dist/domain/item-scaling.js';
 import {validateMovementRules} from '../battle/world-travel-policy.mjs';
@@ -96,6 +97,7 @@ export function validateStudioDefinition(kind,data,definitionId){
  else if(kind==='combat_rules'&&['hit','techniques','duel'].includes(definitionId)){try{({hit:validateCombatRules,techniques:validateTechniqueRules,duel:validateDuelRules}[definitionId])(data);}catch{throw Error('invalid_content_definition');}}
  else if(kind==='combat_rules'&&definitionId==='sign_bonuses'){need(Object.keys(data).length<=10000);for(const [key,rows] of Object.entries(data)){need(id(key)&&!['constructor','prototype','__proto__'].includes(key));try{validateSignBonuses(rows);}catch{throw Error('invalid_content_definition');}}}
  else if(kind==='combat_rules'&&definitionId==='item_scaling'){try{validateItemScalingRules(data);}catch{throw Error('invalid_content_definition');}}
+ else if(kind==='combat_rules'&&definitionId==='passive_skills'){validatePassiveRules(data);}
  else if(kind==='combat_rules'&&definitionId==='movement'){validateMovementRules(data);}
  else if(kind==='combat_rules'&&definitionId==='skills'){validateSkillRules(data);}
  else if(kind==='combat_rules'&&definitionId==='spirit'){validateSpiritRules(data);}
