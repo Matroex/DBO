@@ -1,3 +1,4 @@
+import {settleSpiritJob} from './spirit-session.mjs';
 import {loadPlayerSnapshot} from '../battle/player-snapshot.mjs';
 import {restoreVitals} from './current-vitals.mjs';
 const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/combat-stats$/i;
@@ -10,9 +11,10 @@ export function combatStatsHandler(auth,pool,{loadSnapshot=loadPlayerSnapshot,re
   const account=token?await auth.authenticate(token):null;if(!account)return reply(401,{error:'unauthorized'});
   const c=await pool.connect();
   try{
-   await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
-   const own=await c.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2',[id,account.id]);
+   await c.query('BEGIN');
+   const own=await c.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2 FOR UPDATE',[id,account.id]);
    if(!own.rowCount){await c.query('ROLLBACK');return reply(404,{error:'not_found'});}
+   await settleSpiritJob(c,id);
    const {rows:[revision]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
    if(!revision)throw Error('missing_content');
    const p=await loadSnapshot(c,id,revision.id);
