@@ -14,7 +14,12 @@ export function validateQualityRecipes(value:unknown):readonly QualityRecipe[]{
 const slots=new Set(['opaska','bron','naszyjnik','kolczyki','zbroja','pierscien','pas','rekawice','energia','buty']);
 export function quoteQuality(definition:{slot:string;qualityIds:readonly string[]},quality:number,bonus:number,recipes=defaultQualityRecipes) {
  if (!slots.has(definition.slot) || !standardUpgradeAllowed(definition.slot)) return null;
- const recipe=recipes[quality],qualityId=definition.qualityIds[quality+1];
+ const tiers=['common','uncommon','rare','epic','legendary'];
+ const current=tiers.indexOf(definition.qualityIds[quality]??'');
+ const qualityId=definition.qualityIds[quality+1];
+ // A restricted quality list must not turn an uncommon or rare item into a cheap common-tier upgrade.
+ if(current<0||tiers[current+1]!==qualityId)return null;
+ const recipe=recipes[current];
  if(!recipe||!qualityId)return null;
  return {version:1,qualityId,gold:recipe.gold,chance:Math.max(0,Math.min(100,recipe.chance+bonus)),materials:recipe.materials.map(m=>({...m}))};
 }

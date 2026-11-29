@@ -17,3 +17,12 @@ test('quality tiers preserve legacy costs and the five excluded categories',()=>
   assert.equal(quoteQuality({...gear,slot},0,0),null);
  }
 });
+
+test('restricted quality lists use actual tier costs and never skip a tier',()=>{
+ const gear={slot:'bron',qualityIds:['rare','epic','legendary']};
+ assert.equal(quoteQuality(gear,0,0).gold,100000);
+ assert.equal(quoteQuality(gear,0,0).chance,40);
+ assert.equal(quoteQuality(gear,1,0).gold,1000000);
+ assert.equal(quoteQuality(gear,2,0),null);
+ assert.equal(quoteQuality({slot:'bron',qualityIds:['common','epic']},0,0),null);
+});
