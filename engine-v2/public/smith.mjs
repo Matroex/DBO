@@ -113,9 +113,27 @@ function smithArt(path){
  if(typeof path!=='string'||!/^assets\/items\/[A-Za-z0-9_.-]+\.(png|webp|jpe?g|gif)$/i.test(path))return null;
  const img=document.createElement('img');img.src='/engine-art/'+path.slice(7);img.alt='';img.onerror=()=>img.remove();return img;
 }
+const craftTypeNames={chi:'Chi',symbol:'Symbol',stroj:'Strój treningowy',esencja:'Esencja',scouter:'Scouter'};
+const craftRaceNames={saiyan:'Saiyan',human:'Ziemianin',earthling:'Ziemianin',namekian:'Nameczanin',majin:'Majin',frost:'Demon mrozu'};
+function applyCraftFilters(previous=item.value){
+ const recipes=view?.recipes??[];
+ const type=find('craftType').value,level=find('craftLevel').value;
+ view.items=recipes.filter(r=>(!type||r.outputSlots?.includes(type))&&(!level||String(r.level)===level)).map(r=>({...r,quote:r}));
+ item.replaceChildren(...view.items.map(r=>new Option(r.name+' · poz. '+r.level,r.id)));
+ if(view.items.some(r=>r.id===previous))item.value=previous;
+}
+function configureCraftFilters(){
+ const recipes=view.recipes??[];
+ for(const [key,values,label] of [['craftType',[...new Set(recipes.flatMap(r=>r.outputSlots??[]))],v=>craftTypeNames[v]??v],['craftLevel',[...new Set(recipes.map(r=>r.level))].sort((a,b)=>a-b).map(String),v=>v]]){
+  const select=find(key),previous=select.value;select.replaceChildren(new Option('Wszystkie',''),...values.map(v=>new Option(label(v),v)));if(values.includes(previous))select.value=previous;
+ }
+ find('craftRace').textContent=craftRaceNames[view.race]??view.race??'Aktualna postać';
+}
+for(const key of ['craftType','craftLevel'])find(key).onchange=()=>{if(!busy&&!pending&&craftMode()&&view){smithVisual=null;applyCraftFilters();render();}};
 let smithVisual=null;
 function renderWorkstation(){
  const entry=selection(),locked=busy||Boolean(pending);
+ find('craftFilters').hidden=!craftMode();for(const key of ['craftType','craftLevel'])find(key).disabled=locked;
  for(const button of find('smithTabs').children){button.disabled=locked;button.setAttribute('aria-pressed',String(button.dataset.operation===operation.value));}
  const p=view?.profession;find('smithLevel').textContent=p?'Poziom kowalstwa: '+p.level:'Profesja kowalstwa';
  find('smithXp').max=p?.needed||1;find('smithXp').value=p?(p.needed?Math.min(p.needed,p.experience):1):0;
@@ -138,7 +156,7 @@ function renderWorkstation(){
   const visual=smithVisual?.operation===operation.value&&smithVisual?.character===character.value?smithVisual:null;
   capsule.dataset.quality=visual?.quality??entry?.qualityId??'';capsule.dataset.result=visual?.result??'';
   const art=smithArt(visual?.image??entry?.image);if(art)capsule.append(art);
-  capsule.append(text('strong',visual?.name??entry?.name??'Wybierz przedmiot lub recepturę'));if(visual?.result)capsule.append(text('small',visual.result==='success'?'Powodzenie':visual.result==='failure'?'Niepowodzenie':'Oczekiwanie na serwer'));
+  capsule.append(text('strong',visual?.name??entry?.name??'Wybierz przedmiot lub recepturę'));if(visual?.result==='pending'&&!craftMode()){const hammer=document.createElement('div');hammer.className='smith-hammer';hammer.setAttribute('aria-hidden','true');capsule.append(hammer);}if(visual?.result)capsule.append(text('small',visual.result==='success'?'Powodzenie':visual.result==='failure'?'Niepowodzenie':'Oczekiwanie na serwer'));
 
  }
 }
@@ -203,7 +221,7 @@ async function refresh() {
     for(const id of ['gold','rank','profession'])find(id).textContent='';
     return;
   }
-  if (craftMode() && view.recipes) view.items = view.recipes.map(recipe => ({...recipe,quote:recipe}));
+  if(craftMode()&&view.recipes){configureCraftFilters();applyCraftFilters(previous);}
   item.replaceChildren(...view.items.map(entry => new Option(craftMode() ? entry.name + ' · poz. ' + entry.level :
     entry.name + ' +' + entry.level + (qualityMode() ? ' · ' + (qualityNames[entry.qualityId] ?? entry.qualityId) : ''), entry.id)));
   if (view.items.some(entry => entry.id === previous)) item.value = previous;
@@ -274,7 +292,8 @@ upgrade.addEventListener('click', () => run(async () => {
   }else pending ??= {[craftMode()?'recipeId':'itemId']: entry.id, operationId: crypto.randomUUID(), expectedQuote: entry.quoteKey};
   let outcome;
   smithVisual={operation:operation.value,character:character.value,name:entry?.name,image:entry?.image,quality:entry?.qualityId,result:'pending'};renderWorkstation();
-  try { outcome = await request(endpoint(), 'POST', pending); }
+  try { const animation=(!planMode()&&!craftMode()&&!matchMedia('(prefers-reduced-motion: reduce)').matches)?new Promise(resolve=>setTimeout(resolve,1260)):Promise.resolve();
+   [outcome]=await Promise.all([request(endpoint(),'POST',pending),animation]); }
   catch (error) {
     smithVisual=null;
     if (error.status && error.status < 500) {
