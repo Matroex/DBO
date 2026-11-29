@@ -33,6 +33,7 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch}={}){
   equip:(id,itemId,set,slot)=>post(character(id,'/inventory'),{action:'equip',itemId,set,slot}),
   unequip:(id,set,slot)=>post(character(id,'/inventory'),{action:'unequip',set,slot}),
   training:id=>request(character(id,'/training')),
+  previewTraining:(id,attribute,hours)=>post(character(id,'/training/preview'),{attribute,hours}),
   startTraining:(id,attribute,hours)=>post(character(id,'/training/start'),{attribute,hours}),
   finishTraining:(id,jobId,cancel=false)=>post(character(id,'/training/'+(cancel?'cancel':'claim')),{jobId}),
   spirit:id=>request(character(id,'/spirit')),

@@ -25,6 +25,16 @@ export class TrainingService{
    const result=await fn(c,hero);await c.query('COMMIT');return result;
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  }
+ async preview(accountId,id,attribute,hours){
+  if(!trainingAttributes.includes(attribute)||!trainingHours.includes(hours))throw Error('invalid_training');
+  return this.locked(accountId,id,async(c,hero)=>{
+   const {rows:[revision]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
+   if(!revision)throw Error('missing_content');
+   const {rows:[config]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id='training'",[revision.id]);
+   const rules=validateTrainingRules(config?.data??legacyTrainingRules);
+   return {attribute,hours,level:hero.level,reward:trainingReward(attribute,hours,hero.level,await this.loadModifiers(c,id,revision.id),rules),revisionId:revision.id};
+  });
+ }
  async start(accountId,id,attribute,hours){
   if(!trainingAttributes.includes(attribute)||!trainingHours.includes(hours))throw Error('invalid_training');
   return this.locked(accountId,id,async(c,hero)=>{

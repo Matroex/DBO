@@ -54,3 +54,11 @@ test('training rules preserve defaults and allow independently edited base and h
  assert.equal(trainingReward('ki',1,100,{}, {...legacyTrainingRules,levelFactor:2}),200);
  assert.throws(()=>validateTrainingRules({...legacyTrainingRules,hourMultiplier:0}),/invalid_content_definition/);
 });
+
+test('training preview accepts only the attribute and duration and forwards authenticated identity',async()=>{
+ const {handle,service,calls}=fixture();
+ service.preview=async(...args)=>{calls.push(args);return {reward:123};};
+ assert.deepEqual(await handle(req('POST',{attribute:'ki',hours:2}),base+'/preview'),{status:200,body:{preview:{reward:123}}});
+ assert.equal((await handle(req('POST',{attribute:'ki',hours:2,reward:999}),base+'/preview')).status,400);
+ assert.deepEqual(calls,[['account',id,'ki',2]]);
+});

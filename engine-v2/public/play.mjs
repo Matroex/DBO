@@ -44,7 +44,7 @@ function renderSkills(){
  for(const node of nodes){
   const button=document.createElement('button');button.textContent=node.name+' · '+node.rank+'/10';
   button.disabled=busy||!node.available;button.title=node.requires.map(id=>nodes.find(n=>n.id===id)?.name??id).join(', ');
-  button.onclick=()=>run(async()=>{await api.spendSkill(id(),node.id,node.rank);layout=null;await refresh();});
+  button.onclick=()=>run(async()=>{await api.spendSkill(id(),node.id,node.rank);layout=null;await refresh();void showTrainingPreview();});
   host.append(button);
  }
  lines('skillBonuses',Object.entries(view.skills?.bonuses??{}).filter(([,v])=>v!==0).map(([k,v])=>(labels[k]??k)+': +'+v));
@@ -181,6 +181,17 @@ for(const key of ['item','set','slot'])$(key).onchange=()=>{if(view&&!busy)rende
 $('move').onclick=command(()=>api.move(id(),$('item').value,Number($('bagSlot').value)-1));
 $('equip').onclick=command(()=>api.equip(id(),$('item').value,$('set').value,$('slot').value));
 $('unequip').onclick=command(()=>api.unequip(id(),$('set').value,$('slot').value));
+let previewSerial=0;
+async function showTrainingPreview(){
+ const serial=++previewSerial,character=id(),attribute=$('attribute').value,hours=Number($('hours').value),host=$('trainingPreview');
+ host.textContent='';
+ if(!character||!api.authenticated()||!attribute||!hours)return;
+ try{const {preview}=await api.previewTraining(character,attribute,hours);if(serial===previewSerial&&id()===character)host.textContent='Przewidywana nagroda: '+preview.reward+' (przeliczana przy rozpoczęciu)';}
+ catch{if(serial===previewSerial)host.textContent='Podgląd nagrody niedostępny.';}
+}
+$('attribute').addEventListener('change',showTrainingPreview);
+$('hours').addEventListener('change',showTrainingPreview);
+$('character').addEventListener('change',()=>{void showTrainingPreview();});
 $('train').onclick=command(()=>api.startTraining(id(),$('attribute').value,Number($('hours').value)));
 $('claim').onclick=command(()=>api.finishTraining(id(),view.training.id));
 $('cancelTraining').onclick=command(()=>api.finishTraining(id(),view.training.id,true));
