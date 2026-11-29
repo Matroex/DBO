@@ -7,13 +7,25 @@ window.DBIContent=(()=>{
  function isContentRoot(value){
   return value!==null&&typeof value==='object'&&!Array.isArray(value);
  }
+ // Invalid sections must not prevent the other editable systems from loading.
+ const contentSections=['enemies','chests','craftRecipes','evolutions','upgradeRecipes'];
+ function normalizeContent(value,fallback={}){
+  const result=isContentRoot(value)?{...value}:{};
+  for(const section of contentSections){
+   if(Object.hasOwn(result,section)&&!isContentRoot(result[section])){
+    if(isContentRoot(fallback[section]))result[section]=structuredClone(fallback[section]);
+    else delete result[section];
+   }
+  }
+  return result;
+ }
  function read(){
+  const published=normalizeContent(structuredClone(window.DBI_GM_WORLD_DATA?.gmContent||{}));
   try{
    const local=JSON.parse(localStorage.getItem(key()));
-   if(isContentRoot(local))return local;
+   if(isContentRoot(local))return normalizeContent(local,published);
   }catch{}
-  const published=window.DBI_GM_WORLD_DATA?.gmContent;
-  return structuredClone(isContentRoot(published)?published:{});
+  return published;
  }
  function save(change){
   return window.DBILocalPost.lock(()=>{
