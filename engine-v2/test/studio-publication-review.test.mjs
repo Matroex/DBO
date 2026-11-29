@@ -17,6 +17,13 @@ test('publication without a current published revision fails with a controlled c
  const queries=[];
  const client={query:async(sql)=>{queries.push(sql);return {rows:[]};},release:()=>{queries.push('RELEASE');}};
  const studio=new StudioPublication({connect:async()=>client});
- await assert.rejects(studio.activate({revisionId:'draft',actorAccountId:'actor',loadMaps:async()=>{throw Error('unexpected map read');}}),/content_revision_conflict/);
+ await assert.rejects(studio.activate({revisionId:'draft',actorAccountId:'actor',expectedFingerprint:'a'.repeat(64),loadMaps:async()=>{throw Error('unexpected map read');}}),/content_revision_conflict/);
  assert.ok(queries.includes('ROLLBACK'));assert.equal(queries.at(-1),'RELEASE');
+});
+
+test('activation rejects missing or malformed review fingerprints before opening a transaction',async()=>{
+ let connections=0;
+ const studio=new StudioPublication({connect:async()=>{connections++;throw Error('unexpected connection');}});
+ for(const expectedFingerprint of [undefined,null,'','invalid','a'.repeat(63),123])await assert.rejects(studio.activate({revisionId:'draft',actorAccountId:'actor',expectedFingerprint}),/content_review_conflict/);
+ assert.equal(connections,0);
 });

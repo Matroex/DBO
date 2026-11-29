@@ -16,6 +16,7 @@ export class StudioPublication{
  }
  async activate({revisionId,expectedPublishedId,expectedFingerprint,actorAccountId,loadMaps,restore=false}){
   if(!actorAccountId)throw Error('content_actor_required');
+  if(typeof expectedFingerprint!=='string'||!/^[a-f0-9]{64}$/.test(expectedFingerprint))throw Error('content_review_conflict');
   const c=await this.pool.connect();
   try{
    await c.query('BEGIN');
