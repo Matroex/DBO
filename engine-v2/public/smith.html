@@ -53,6 +53,12 @@
 @keyframes smith-float{0%,100%{transform:translateY(4px)}50%{transform:translateY(-7px)}}
 @keyframes smith-pulse{50%{filter:brightness(1.35)}}
 @media(prefers-reduced-motion:reduce){#smithCapsule,#smithCapsule img{animation:none!important}}
+
+#craftFilters:not([hidden]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}#craftRace{display:block;padding:10px;color:#eacb93}
+.smith-hammer{position:absolute;right:15%;top:10%;width:20px;height:66px;background:linear-gradient(90deg,#946137,#e0b073,#946137);border-radius:5px;transform-origin:50% 90%;animation:smith-strike .42s ease-in-out 3;pointer-events:none}
+.smith-hammer:before{content:'';position:absolute;top:0;left:-15px;width:50px;height:22px;border-radius:5px;background:linear-gradient(#c4d0da,#596676);border:1px solid #b8c3cb}
+@keyframes smith-strike{0%,100%{transform:rotate(40deg)}55%{transform:rotate(-70deg)}}
+@media(prefers-reduced-motion:reduce){.smith-hammer{display:none}}
 </style>
 <main>
  <h1>Kowalstwo</h1>
@@ -68,7 +74,7 @@
   <p id="profession"></p>
   <nav id="smithTabs" aria-label="Operacje kowalskie"><button type="button" data-operation="upgrades">Ulepszanie</button><button type="button" data-operation="crafting">Wytwarzanie</button><button type="button" data-operation="quality">Podnoszenie jakości</button><button type="button" data-operation="plans">Bonusy</button></nav><div class="smith-progress"><strong id="smithLevel"></strong><progress id="smithXp" max="1" value="0"></progress><div id="smithMilestones"></div><p id="smithCheckpointHint" aria-live="polite">Wybierz punkt kontrolny, aby zobaczyć bonus.</p></div><label hidden>Operacja <select id="operation"><option value="upgrades">Ulepszanie poziomu</option><option value="quality">Podnoszenie jakości</option><option value="crafting">Wytwarzanie</option><option value="plans">Dodawanie i zmiana bonusów</option></select></label>
   <label id="plan-source-label" hidden>Materiał <select id="plan-source"></select></label>
-  <label><span id="selection-label">Przedmiot</span> <select id="item"></select></label>
+  <div id="craftFilters" hidden><label>Rodzaj<select id="craftType"></select></label><label>Poziom<select id="craftLevel"></select></label><label>Dla kogo<output id="craftRace"></output></label></div><label><span id="selection-label">Przedmiot</span> <select id="item"></select></label>
   <div id="plan-board" hidden>
    <h3>Materiały w plecaku</h3><p>Przeciągnij materiał na wyposażenie lub wybierz oba elementy przyciskami.</p>
    <div id="plan-material-grid" class="plan-grid" aria-label="Materiały"></div>
