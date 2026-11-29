@@ -17,5 +17,17 @@ test('grant distinct equipment, swap slots and reject full bag',async()=>{
  await assert.rejects(grantItem(c,{...input,quantity:1}),/Inventory full/);
  await moveBagItem(c,{characterId:id,itemId:items[0].id,destination:1,capacity:2});
  const list=await listInventory(c,id);assert.equal(list[0].id,items[1].id);assert.equal(list[1].id,items[0].id);
+ // Batch allocation preserves the first free slots and distinct item identities.
+ await c.query("INSERT INTO content_definitions(revision_id,kind,definition_id,data) VALUES($1,'item','test-material',$2)",[rev,{qualityIds:['common'],stackable:true}]);
+ const batch=await grantItem(c,{...input,quantity:100,capacity:103});
+ assert.deepEqual(batch.map(item=>item.bag_slot),Array.from({length:100},(_,i)=>i+2));
+ assert.equal(new Set(batch.map(item=>item.id)).size,100);
+ assert.ok(batch.every(item=>item.quantity==='1'));
+ const stack=await grantItem(c,{...input,definitionId:'test-material',quantity:1000000,capacity:103});
+ assert.equal(stack.length,1);
+ assert.equal(stack[0].bag_slot,102);
+ assert.equal(stack[0].quantity,'1000000');
+ await assert.rejects(grantItem(c,{...input,quantity:2,capacity:103}),/Inventory full/);
+ assert.equal((await listInventory(c,id)).length,103);
  }finally{await c.query('ROLLBACK');c.release();await pool.end();}
 });
