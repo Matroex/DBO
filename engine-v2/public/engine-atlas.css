@@ -825,3 +825,23 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 #game #layoutRounds.dbi-combat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}#game .dbi-combat-source[aria-pressed=true]{border-color:#edc76d;box-shadow:0 0 0 1px #edc76d}#game .dbi-combat-source{margin:0;width:100%;text-align:left}#game .dbi-combat-slot{margin:0;min-width:0}#game .dbi-tech-card{grid-template-columns:minmax(100px,170px) minmax(0,1fr)}
 
 #game .engine-world #worldOverview{display:block;width:100%;height:auto;max-height:78vh;object-fit:contain;background:#091320;border:1px solid #69839e;image-rendering:pixelated;cursor:crosshair}#game .engine-world #worldCommands{border:1px solid #69839e;background:#12263a;padding:12px}#game .engine-world .world-legend{font-size:12px;color:#bdd0df}
+
+#game .engine-mission-layout{display:grid;grid-template-columns:minmax(220px,1fr) minmax(0,2fr);gap:16px}
+#game .engine-mission-layout>aside,#game .engine-npc-panel{min-width:0;background:linear-gradient(145deg,#192e44,#0b192a);border:1px solid #607d99;padding:16px}
+#game .engine-mission-layout h3{color:#efc985;margin:8px 0 14px}
+#game .engine-quest-journal-row{padding:10px 6px;border-bottom:1px solid #405d76;color:#c6d9e8}
+#game .engine-quest-card{display:block;width:100%;margin:6px 0;text-align:left;padding:12px;background:#152b41;border:1px solid #607d99;color:#e8edf5}
+#game .engine-quest-card[aria-pressed=true]{border-color:#e5b36b;background:linear-gradient(105deg,#5e3c24,#14283b);color:#ffe3ac}
+#game #questCommands{border:1px solid #8e764f;padding:18px;min-width:0}
+#game #questTitle{font:700 22px Georgia,serif;color:#f5d295;padding:0 9px}
+#game #questStage{color:#d3b77e;font-size:13px}
+#game #questPortrait:not([hidden]){display:flex;align-items:center;gap:14px;color:#f6d39a}
+#game #questPortrait img{width:88px;height:88px;object-fit:contain}
+#game #questDialog{line-height:1.65;color:#ecf0f5;padding:18px;background:#0b1b2c;border:1px solid #49667f;overflow-wrap:anywhere;margin-bottom:14px}
+#game .world-quest-progress{font-weight:700;margin:18px 0 0;padding:12px;border:1px solid currentColor;border-radius:4px}
+#game .world-quest-progress.pending{color:#ff9797;background:#a62b281a}
+#game .world-quest-progress.done{color:#76e1a2;background:#239f531a}
+#game #questRewardsPanel,#game #questCostsPanel{padding:12px;margin:10px 0;border:1px solid #786747;background:#142437}
+#game #storyBattleDialog{background:#10243a;color:#e9eef5;border:1px solid #ba985b;border-radius:8px;padding:20px}
+#game #storyBattleDialog::backdrop{background:#000b}
+@media(max-width:800px){#game .engine-mission-layout{grid-template-columns:1fr}}
