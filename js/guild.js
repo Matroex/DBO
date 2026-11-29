@@ -100,8 +100,19 @@ function createGuild(input){
  try{write(guilds,[[key(me.id),String(before-cost)]])}catch{return flash('Nie udało się zapisać gildii.',true)}
  tab='Główna';notice='Gildia została utworzona.';error='';window.DBIRefreshWallet?.();render();
 }
+function guildMutation(action){
+ const actor=current().id;
+ return window.DBILocalPost.lock(()=>{
+  if(!actor||current().id!==actor)return flash('Zmieniono aktywną postać.',true);
+  return action();
+ }).catch(err=>flash(err.message,true));
+}
 function invite(form){
- const id=form.elements.invitee.value,me=current(),guilds=read(),g=findMine(guilds,me.id);
+ const id=form.elements.invitee.value;
+ return guildMutation(()=>inviteMember(id));
+}
+function inviteMember(id){
+ const me=current(),guilds=read(),g=findMine(guilds,me.id);
  if(!g||!allowed(g,me.id,'recruit'))return flash('Brak uprawnienia do rekrutacji.',true);
  const target=allCharacters().find(c=>c.id===id);
  if(!target||target.id===me.id)return flash('Wybierz inną postać.',true);
@@ -109,7 +120,8 @@ function invite(form){
  if(g.invites.includes(id))return flash('Zaproszenie już oczekuje.',true);
  g.invites.push(id);log(g,'Wysłano zaproszenie do '+target.name+'.');write(guilds);flash('Zaproszenie wysłane do '+target.name+'.');
 }
-function accept(guildId,yes){
+function accept(guildId,yes){return guildMutation(()=>acceptInvitation(guildId,yes))}
+function acceptInvitation(guildId,yes){
  const me=current(),guilds=read(),g=guilds.find(g=>g.id===guildId&&g.invites.includes(me.id));
  if(!g)return flash('Zaproszenie nie jest już dostępne.',true);
  g.invites=g.invites.filter(id=>id!==me.id);
@@ -117,10 +129,12 @@ function accept(guildId,yes){
   if(g.members.length>=capacity(g))return flash('Gildia osiągnęła limit członków.',true);
   if(findMine(guilds,me.id))return flash('Postać już należy do gildii.',true);
   g.members.push(me);log(g,me.name+' dołączył(a) do gildii.');tab='Główna';
+  for(const other of guilds)other.invites=other.invites.filter(id=>id!==me.id);
  }
  write(guilds);flash(yes?'Dołączono do gildii.':'Odrzucono zaproszenie.');
 }
-function leave(){
+function leave(){return guildMutation(leaveGuild)}
+function leaveGuild(){
  const me=current(),guilds=read(),g=findMine(guilds,me.id);if(!g)return;
  if(g.leaderId===me.id&&g.members.length>1)return flash('Przywódca musi najpierw przekazać przywództwo lub usunąć pozostałych członków.',true);
  if(g.leaderId===me.id){write(guilds.filter(x=>x.id!==g.id))}
