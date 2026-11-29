@@ -134,7 +134,13 @@ function renderPickups(){
 function renderQuest(){
  const q=selectedQuest(),blocked=busy||!world?.available||world?.battle?.status==='running'||!!view?.training||view?.spirit?.session?.status==='active';
  $('questDialog').textContent=q?[q.dialog,q.requirement!=='none'?[q.requirement,q.target,q.counterReady!==null&&q.counterReady!==undefined?q.counter+'/'+q.count:q.count].filter(Boolean).join(' · '):''].filter(Boolean).join('\n\n'):'Brak zadań na tej mapie';
+ const rewardLabels={'missing-exp-pct':'Brakujące EXP (%)','stat-defense':'Obrona','max-hp':'Maks. HP','attack-speed-pct':'Szybkość ataku (%)','technique-damage-pct':'Obrażenia technik (%)','exp':'EXP','gold':'Złoto','dragon-coins':'Smocze monety','premium':'Zeni','stat-all':'Wszystkie statystyki','stat-ki':'KI'};
+ lines('questRewards',q?.rewards?.length?q.rewards.map(r=>r.type==='item'?(r.item??'Przedmiot')+(r.enhancement?' +'+r.enhancement:'')+' ×'+r.amount:r.type==='technique-unlock'?'Odblokowanie techniki: '+r.item:(rewardLabels[r.type]??r.type)+': '+(r.amount>0?'+':'')+r.amount):[]);
+ $('questRewardTiming').textContent=q?.rewardOnClear?'Nagrody są przyznawane po zaliczeniu wspinaczki.':'';
+ lines('questCosts',(q?.additionalItems??[]).map(i=>i.itemId+' ×'+i.quantity));
  const upgrade=q?.started&&q.requirement==='upgrade',loaded=upgrade&&upgradeSelection?.character===id()&&upgradeSelection.quest===q.id&&upgradeSelection.step===q.stepIndex;
+ $('questRewardsPanel').hidden=!q?.rewards?.length;
+ $('questCostsPanel').hidden=!q?.additionalItems?.length;
  $('questItemLabel').hidden=!upgrade; $('questCandidates').hidden=!upgrade;
  $('questCandidates').disabled=blocked;
  preserveOptions('questItem',loaded?upgradeSelection.items.map(i=>[i.id,i.name+' +'+i.from+' → +'+i.to]):[]);
