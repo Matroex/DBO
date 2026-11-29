@@ -4,6 +4,7 @@ const labels={strength:'Siła',speed:'Szybkość',endurance:'Wytrzymałość',in
 const quality={common:'Pospolity',uncommon:'Zwyczajny',rare:'Rzadki',epic:'Epicki',legendary:'Legendarny'};
 const slots=['bron','opaska','kolczyki','naszyjnik','zbroja','rekawice','pas','pierscien','buty','chi','symbol','stroj','esencja','scouter'];
 const options=(id,values)=>$(id).replaceChildren(...values.map(([value,label])=>new Option(label,value)));
+function preserveOptions(id,values){const previous=$(id).value;options(id,values);if(values.some(([value])=>value===previous))$(id).value=previous;}
 options('attribute',Object.entries(labels).slice(0,5));options('hours',[1,2,3,4,5,6].map(n=>[n,n]));options('minutes',[1,5,30,60,120].map(n=>[n,n]));options('slot',slots.map(s=>[s,s]));
 let busy=false,view=null,world=null;
 const id=()=>$('character').value;
@@ -21,9 +22,9 @@ function render(){
  options('item',items.filter(i=>i.bag_slot!==null).map(i=>[i.id,describe(i)]));if([...$('item').options].some(o=>o.value===previous))$('item').value=previous;
  lines('items',items.map(describe));$('move').disabled=$('equip').disabled=busy||!$('item').value;
  lines('training',t?[labels[t.parameters.attribute]??t.parameters.attribute,'Koniec: '+new Date(t.ends_at).toLocaleString('pl-PL'),'Nagroda: '+t.parameters.reward]:['Brak aktywnego treningu']);
- $('train').disabled=busy||!!t||s.session?.status==='active';$('claim').disabled=busy||!t?.ready;$('cancelTraining').disabled=busy||!t||t.ready;
+ $('train').disabled=busy||!!t||s.session?.status==='active'||world?.battle?.status==='running';$('claim').disabled=busy||!t?.ready;$('cancelTraining').disabled=busy||!t||t.ready;
  lines('spirit',['Poziom '+s.state.level+' · punkty: '+s.state.points,s.unlocked?'Odblokowany':'Wymagane zadanie Genialnego Żółwia',...Object.entries(s.state.bonuses).map(([k,v])=>k+': '+v+'/5'),...(s.session?.status==='active'?['Koniec: '+new Date(s.session.ends_at).toLocaleString('pl-PL')]:[])]);
- $('learn').disabled=busy||!s.unlocked||s.state.level>=36||s.session?.status==='active'||!!t;$('cancelSpirit').disabled=busy||s.session?.status!=='active';
+ $('learn').disabled=busy||!s.unlocked||s.state.level>=36||s.session?.status==='active'||!!t||world?.battle?.status==='running';$('cancelSpirit').disabled=busy||s.session?.status!=='active';
 }
 function renderWorld(){
  const w=world,b=w?.battle,p=w?.position;
@@ -34,8 +35,12 @@ function renderWorld(){
  }
  lines('questState',w?.quests.map(q=>q.quest_id+' · etap '+q.step_index+(q.completed?' · zakończone':''))??[]);
  $('worldCommands').disabled=$('questCommands').disabled=busy||!w?.available;
- $('worldMove').disabled=$('portal').disabled=busy||!w?.map?.geometryApproved;
- $('battleStart').disabled=busy||!w?.map?.geometryApproved||b?.status==='running'||(b?.status==='finished'&&!b.lootClaimed&&b.pendingLoot.length>0);
+ preserveOptions('portalId',(w?.map?.portals??[]).map(p=>[p.id,p.to+' · '+p.x+', '+p.y]));
+ preserveOptions('encounter',(w?.map?.encounters??[]).map(e=>[e.id,e.name+' · '+e.mode]));
+ const movementBlocked=busy||!w?.map?.geometryApproved||b?.status==='running'||!!view?.training;
+ $('worldMove').disabled=movementBlocked;
+ $('portal').disabled=movementBlocked||!$('portalId').value;
+ $('battleStart').disabled=busy||!w?.map?.geometryApproved||!$('encounter').value||!!view?.training||view?.spirit?.session?.status==='active'||b?.status==='running'||(b?.status==='finished'&&!b.lootClaimed&&b.pendingLoot.length>0);
  $('battleSettle').disabled=$('battleStop').disabled=busy||!w?.available||b?.status!=='running';
  $('battleClaim').disabled=busy||!w?.available||b?.status!=='finished'||b.lootClaimed||!b.pendingLoot.length;
 }
