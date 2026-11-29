@@ -46,7 +46,7 @@ function status(id,banned){
 }
 function heartbeat(){
  if(typeof dbiActive==='undefined'||!dbiActive?.id)return;
- if(document.visibilityState==='visible')localStorage.setItem(presenceKey(dbiActive.id),String(Date.now()));
+ if(document.visibilityState==='visible')window.DBILocalPost.writeRaw([[presenceKey(dbiActive.id),String(Date.now())]]);
  document.querySelectorAll('[data-member-status]').forEach(dot=>{
   const [state,label]=status(dot.dataset.memberStatus,dot.dataset.ban==='true');
   dot.dataset.state=state;dot.title=label;dot.setAttribute('aria-label',label);
