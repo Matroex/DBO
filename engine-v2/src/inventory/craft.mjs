@@ -3,7 +3,7 @@ import {changeWallet} from '../economy/wallet.mjs';
 import {defaultBagCapacity,grantItem} from './repository.mjs';
 import {consumeMaterials} from './upgrade.mjs';
 import {smithProfessionProgress} from '../../dist/domain/smith-profession.js';
-import {recordSmithExperience,loadSmithRules} from './smith-experience.mjs';
+import {recordSmithExperience,loadSmithRules,smithCheckpoints} from './smith-experience.mjs';
 
 async function transaction(pool,input,mutate,fn){
  const db=await pool.connect();
@@ -58,7 +58,7 @@ export function listCrafts(pool,input){
   const {rows:[wallet]}=await db.query("SELECT balance FROM wallets WHERE character_id=$1 AND currency_id='gold'",[characterId]);
   const {rows:stock}=await db.query('SELECT definition_id,sum(quantity)::text AS quantity FROM inventory_items WHERE character_id=$1 AND bag_slot IS NOT NULL GROUP BY definition_id',[characterId]);
   const counts=new Map(stock.map(row=>[row.definition_id,row.quantity]));
-  return {profession,gold:wallet?.balance??'0',pending:pending?{operationId:pending.operation_id,...pending.result}:null,
+  return {profession,checkpoints:smithCheckpoints(rules),gold:wallet?.balance??'0',pending:pending?{operationId:pending.operation_id,...pending.result}:null,
    recipes:[...recipes].map(([id,recipe])=>({id,...recipe,
     outputs:recipe.outputs.map(id=>items.get(id).name),
     materials:recipe.materials.map(row=>({...row,name:items.get(row.id).name,image:items.get(row.id).image??null,available:counts.get(row.id)??'0'}))}))};
