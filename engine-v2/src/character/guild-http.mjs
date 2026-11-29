@@ -1,3 +1,4 @@
+import {sendGuildGroupMail} from './guild-group.mjs';
 import {guildActivity} from './guild-activity.mjs';
 import {guildEconomy,changeGuildEconomy} from './guild-economy.mjs';
 import {changeGuildMember} from './guild-members.mjs';
@@ -5,12 +6,12 @@ import {guildInvites,changeGuildInvite} from './guild-invites.mjs';
 import {updateGuildText} from './guild-notes.mjs';
 import {createGuild} from './guild-create.mjs';
 import {guildBonuses} from './guild-bonuses.mjs';
-const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/guild(?:\/(members|planet|notes|invites|economy|activity))?$/i;
+const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/guild(?:\/(members|planet|notes|invites|economy|activity|group))?$/i;
 export function guildHandler(auth,pool){
  return async(req,path)=>{
   const match=pattern.exec(path);if(!match)return null;
   const [,id,rawResource]=match,resource=rawResource?.toLowerCase();
-  if(req.method!=='GET'&&((resource&&!['notes','invites','members','economy'].includes(resource))||req.method!=='POST'))return {status:405,headers:{Allow:resource&&!['notes','invites','members','economy'].includes(resource)?'GET':'GET, POST'},body:{error:'method_not_allowed'}};
+  if(req.method!=='GET'&&((resource&&!['notes','invites','members','economy','group'].includes(resource))||req.method!=='POST'))return {status:405,headers:{Allow:resource&&!['notes','invites','members','economy','group'].includes(resource)?'GET':'GET, POST'},body:{error:'method_not_allowed'}};
   const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
   const account=token?await auth.authenticate(token):null;
   if(!account)return {status:401,body:{error:'unauthorized'}};
@@ -21,9 +22,10 @@ export function guildHandler(auth,pool){
     const chunks=[];let size=0;
     for await(const chunk of req){size+=chunk.length;if(size>16000)throw Error();chunks.push(chunk);}
     input=JSON.parse(Buffer.concat(chunks).toString('utf8'));
-    if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!(resource==='notes'?['field','text']:resource==='invites'?['action','targetId']:resource==='members'?['action','targetId','permissions']:resource==='economy'?['action','amount','operationId','planet','building','expectedLevel']:['name','tag','currency']).includes(k)))throw Error();
+    if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!(resource==='group'?['subject','body']:resource==='notes'?['field','text']:resource==='invites'?['action','targetId']:resource==='members'?['action','targetId','permissions']:resource==='economy'?['action','amount','operationId','planet','building','expectedLevel']:['name','tag','currency']).includes(k)))throw Error();
    }catch{return {status:400,body:{error:'invalid_request'}};}
-   try{if(resource==='economy')return {status:200,body:await changeGuildEconomy(pool,account.id,id,input)};
+   try{if(resource==='group')return {status:200,body:await sendGuildGroupMail(pool,account.id,id,input)};
+    if(resource==='economy')return {status:200,body:await changeGuildEconomy(pool,account.id,id,input)};
     if(resource==='members')return {status:200,body:await changeGuildMember(pool,account.id,id,input)};
     if(resource==='invites')return {status:200,body:await changeGuildInvite(pool,account.id,id,input)};
     if(resource==='notes')return {status:200,body:await updateGuildText(pool,account.id,id,input)};
@@ -36,6 +38,7 @@ export function guildHandler(auth,pool){
     throw e;
    }
   }
+  if(resource==='group')return {status:405,headers:{Allow:'POST'},body:{error:'method_not_allowed'}};
   if(resource==='activity'){
    try{return {status:200,body:await guildActivity(pool,account.id,id)};}catch(e){if(e.message==='not_found')return {status:404,body:{error:'not_found'}};throw e;}
   }
