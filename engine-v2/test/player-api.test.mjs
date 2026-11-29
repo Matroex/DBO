@@ -29,3 +29,15 @@ test('world snapshot includes current server map when available',async()=>{
  const api=createPlayerApi({fetchImpl:async url=>({ok:true,json:async()=>url.endsWith('/login')?{token}:url.endsWith('/world-map')?{map:{id:'laguna',geometryApproved:false}}:url.endsWith('/world-position')?{position:null}:url.endsWith('/quests')?{quests:[]}:{battle:null}})});
  await api.login('test','password');assert.equal((await api.worldSnapshot(id)).map.id,'laguna');
 });
+
+test('missing world battle route does not prevent core player UI from loading',async()=>{
+ const api=createPlayerApi({fetchImpl:async url=>url.endsWith('/login')?{ok:true,json:async()=>({token})}:{ok:false,status:404,json:async()=>({error:'not_found'})}});
+ await api.login('test','password');
+ assert.deepEqual(await api.worldSnapshot(id),{available:false,battle:null,position:null,quests:[]});
+ assert.equal(api.authenticated(),true);
+});
+test('world snapshot propagates unexpected server failures',async()=>{
+ const api=createPlayerApi({fetchImpl:async url=>url.endsWith('/login')?{ok:true,json:async()=>({token})}:{ok:false,status:500,json:async()=>({error:'internal_error'})}});
+ await api.login('test','password');
+ await assert.rejects(api.worldSnapshot(id),e=>e.status===500);
+});
