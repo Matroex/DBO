@@ -909,14 +909,15 @@ el('bossDailySave').onclick=()=>void run(async()=>{
  d.data=result.definition.data;loadBossDaily();status('Zapisano limit bossów w szkicu.');
 });
 
-const coreFields={vitals:{baseHp:'Bazowe HP',baseKi:'Bazowe KI',hpPerEndurance:'HP za punkt wytrzymałości',kiPerIntelligence:'KI za punkt inteligencji'},attributes:{attackPerStrength:'Atak za punkt siły',defensePerEndurance:'Obrona za punkt wytrzymałości',spiritAttackFactor:'Współczynnik premii duchowej do ataku'}};
+const coreFields={vitals:{baseHp:'Bazowe HP',baseKi:'Bazowe KI',hpPerEndurance:'HP za punkt wytrzymałości',kiPerIntelligence:'KI za punkt inteligencji'},attributes:{attackPerStrength:'Atak za punkt siły',defensePerEndurance:'Obrona za punkt wytrzymałości',spiritAttackFactor:'Współczynnik premii duchowej do ataku'},hit:{normalCritPct:'Bazowy krytyk zwykły (%)',techniqueCritPct:'Bazowy krytyk techniki (%)',dodgeThreshold:'Próg procentowego porównania szybkości',speedPerDodgePct:'Różnica szybkości za 1% uniku',techniqueArmorPct:'Pancerz uwzględniany przez technikę (%)',minimumDamagePct:'Minimalne obrażenia (%)',armorDivisor:'Dzielnik pancerza'},techniques:{kiAttackFactor:'Współczynnik KI do obrażeń',intelligenceReductionFactor:'Współczynnik redukcji od inteligencji (ułamek)',maxIntelligenceReduction:'Maksymalna redukcja od inteligencji (ułamek)',cooldownRounds:'Odnowienie techniki (rundy)'},duel:{maxRounds:'Maksymalna liczba rund'}};
 const coreDefinition=()=>definitions.find(d=>d.kind==='combat_rules'&&d.id===el('coreRuleSelect').value);
+const coreBounds={baseHp:[1,1e12],baseKi:[0,1e12],hpPerEndurance:[0,1e12],kiPerIntelligence:[0,1e12],dodgeThreshold:[1,1e12],speedPerDodgePct:[1,1e12],techniqueArmorPct:[0,100],minimumDamagePct:[0,100],armorDivisor:[.000001,1e6],intelligenceReductionFactor:[0,1],maxIntelligenceReduction:[0,1],cooldownRounds:[0,100000,1],maxRounds:[1,10000,1]};
 function loadCoreRules(){
  coreRulesDirty=false;
  const d=coreDefinition(),host=el('coreRuleFields');host.replaceChildren();
  for(const [key,label] of Object.entries(coreFields[el('coreRuleSelect').value]??{})){
   const node=document.createElement('label');node.textContent=label;
-  const input=document.createElement('input');input.type='number';input.min=key==='baseHp'?'1':'0';input.max=d?.id==='vitals'?'1000000000000':'1000000';input.step='any';input.dataset.key=key;input.value=d?.data[key]??'';
+  const input=document.createElement('input');input.type='number';const [min,max,step='any']=coreBounds[key]??[0,1e6];input.min=String(min);input.max=String(max);input.step=String(step);input.dataset.key=key;input.value=d?.data[key]??'';
   input.oninput=()=>{coreRulesDirty=true;review=null;el('auditPanel').hidden=true;controls();};
   node.append(input);host.append(node);
  }
