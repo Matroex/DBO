@@ -38,18 +38,23 @@ export class CharacterService {
  }
  async get(accountId,id){
   if(typeof id!=='string'||! /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id))return null;
-  const {rows:[character]}=await this.pool.query('SELECT id,name,race_id,slot,level,experience FROM characters WHERE account_id=$1 AND id=$2',[accountId,id]);
-  if(!character)return null;
-  const {rows}=await this.pool.query('SELECT stat_id,value FROM character_stats WHERE character_id=$1',[id]);
+  const db=await this.pool.connect();
+  try{
+  await db.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+  const {rows:[character]}=await db.query('SELECT id,name,race_id,slot,level,experience FROM characters WHERE account_id=$1 AND id=$2',[accountId,id]);
+  if(!character){await db.query('COMMIT');return null;}
+  const {rows}=await db.query('SELECT stat_id,value FROM character_stats WHERE character_id=$1',[id]);
   const stats=Object.fromEntries(rows.map(r=>[r.stat_id,r.value]));
-  const {rows:[config]}=await this.pool.query("SELECT d.data FROM content_revisions r JOIN content_definitions d ON d.revision_id=r.id WHERE r.status='published' AND d.kind='combat_rules' AND d.definition_id='vitals'");
+  const {rows:[config]}=await db.query("SELECT d.data FROM content_revisions r JOIN content_definitions d ON d.revision_id=r.id WHERE r.status='published' AND d.kind='combat_rules' AND d.definition_id='vitals'");
   if(!config)throw Error('missing_vital_rules');
   const vitals=baseVitals(validateVitalRules(config.data),Number(stats.endurance),Number(stats.intelligence));
-  const {rows:[xpConfig]}=await this.pool.query("SELECT d.data FROM content_revisions r JOIN content_definitions d ON d.revision_id=r.id WHERE r.status='published' AND d.kind='combat_rules' AND d.definition_id='experience'");
+  const {rows:[xpConfig]}=await db.query("SELECT d.data FROM content_revisions r JOIN content_definitions d ON d.revision_id=r.id WHERE r.status='published' AND d.kind='combat_rules' AND d.definition_id='experience'");
   if(!xpConfig)throw Error('missing_experience_rules');
   const progression=experienceProgress(validateExperienceRules(xpConfig.data),character.level,BigInt(character.experience));
-  const {rows:wallets}=await this.pool.query('SELECT currency_id,balance FROM wallets WHERE character_id=$1 ORDER BY currency_id',[id]);
-  const {rows:[battleStats]}=await this.pool.query("SELECT count(*) FILTER (WHERE mode='boss' AND outcome='win')::text AS boss_wins, count(*) FILTER (WHERE mode='pvp' AND outcome='win')::text AS pvp_wins, count(*) FILTER (WHERE mode='tournament' AND outcome='win')::text AS tournament_battle_wins FROM battle_records WHERE character_id=$1",[id]);
+  const {rows:wallets}=await db.query('SELECT currency_id,balance FROM wallets WHERE character_id=$1 ORDER BY currency_id',[id]);
+  const {rows:[battleStats]}=await db.query("SELECT count(*) FILTER (WHERE mode='boss' AND outcome='win')::text AS boss_wins, count(*) FILTER (WHERE mode='pvp' AND outcome='win')::text AS pvp_wins, count(*) FILTER (WHERE mode='tournament' AND outcome='win')::text AS tournament_battle_wins FROM battle_records WHERE character_id=$1",[id]);
+  await db.query('COMMIT');
   return {...character,stats,baseVitals:vitals,progression,wallets:Object.fromEntries(wallets.map(r=>[r.currency_id,r.balance])),battleStats:{bossWins:battleStats.boss_wins,pvpWins:battleStats.pvp_wins,tournamentBattleWins:battleStats.tournament_battle_wins}};
+  }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
  }
 }
