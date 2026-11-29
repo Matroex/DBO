@@ -1,11 +1,12 @@
+import {updateGuildText} from './guild-notes.mjs';
 import {createGuild} from './guild-create.mjs';
 import {guildBonuses} from './guild-bonuses.mjs';
-const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/guild(?:\/(members|planet))?$/i;
+const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/guild(?:\/(members|planet|notes))?$/i;
 export function guildHandler(auth,pool){
  return async(req,path)=>{
   const match=pattern.exec(path);if(!match)return null;
-  const [,id,resource]=match;
-  if(req.method!=='GET'&&(resource||req.method!=='POST'))return {status:405,headers:{Allow:resource?'GET':'GET, POST'},body:{error:'method_not_allowed'}};
+  const [,id,rawResource]=match,resource=rawResource?.toLowerCase();
+  if(req.method!=='GET'&&((resource&&resource!=='notes')||req.method!=='POST'))return {status:405,headers:{Allow:resource&&resource!=='notes'?'GET':'GET, POST'},body:{error:'method_not_allowed'}};
   const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
   const account=token?await auth.authenticate(token):null;
   if(!account)return {status:401,body:{error:'unauthorized'}};
@@ -14,21 +15,24 @@ export function guildHandler(auth,pool){
    try{
     if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']??''))throw Error();
     const chunks=[];let size=0;
-    for await(const chunk of req){size+=chunk.length;if(size>4096)throw Error();chunks.push(chunk);}
+    for await(const chunk of req){size+=chunk.length;if(size>16000)throw Error();chunks.push(chunk);}
     input=JSON.parse(Buffer.concat(chunks).toString('utf8'));
-    if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!['name','tag','currency'].includes(k)))throw Error();
+    if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!(resource==='notes'?['field','text']:['name','tag','currency']).includes(k)))throw Error();
    }catch{return {status:400,body:{error:'invalid_request'}};}
-   try{return {status:201,body:{guild:await createGuild(pool,account.id,id,input)}};}
+   try{if(resource==='notes')return {status:200,body:await updateGuildText(pool,account.id,id,input)};
+    return {status:201,body:{guild:await createGuild(pool,account.id,id,input)}};}
    catch(e){
     if(e.message==='invalid_request')return {status:400,body:{error:e.message}};
+    if(e.message==='guild_forbidden')return {status:403,body:{error:e.message}};
     if(e.message==='not_found')return {status:404,body:{error:e.message}};
     if(['already_member','guild_name_taken','Insufficient funds'].includes(e.message))return {status:409,body:{error:e.message==='Insufficient funds'?'insufficient_funds':e.message}};
     throw e;
    }
   }
-  const {rows:[row]}=await pool.query('SELECT c.id,m.guild_id,g.name AS guild_name,g.tag,g.leader_id,g.level,g.buildings,(SELECT count(*)::text FROM guild_members gm WHERE gm.guild_id=m.guild_id) AS member_count FROM characters c LEFT JOIN guild_members m ON m.character_id=c.id LEFT JOIN guilds g ON g.id=m.guild_id WHERE c.id=$1 AND c.account_id=$2',[id,account.id]);
+  const {rows:[row]}=await pool.query('SELECT c.id,m.guild_id,g.name AS guild_name,g.tag,g.leader_id,g.notes,g.message,m.permissions,g.level,g.buildings,(SELECT count(*)::text FROM guild_members gm WHERE gm.guild_id=m.guild_id) AS member_count FROM characters c LEFT JOIN guild_members m ON m.character_id=c.id LEFT JOIN guilds g ON g.id=m.guild_id WHERE c.id=$1 AND c.account_id=$2',[id,account.id]);
   if(!row)return {status:404,body:{error:'not_found'}};
-  if(resource?.toLowerCase()==='planet'){
+  if(resource==='notes')return {status:200,body:{notes:row.guild_id?row.notes:null,message:row.guild_id?row.message:null,editable:!!row.guild_id&&(row.leader_id===id||row.permissions?.includes('notes')===true)}};
+  if(resource==='planet'){
    if(!row.guild_id)return {status:200,body:{planet:null}};
    const buildings=Object.fromEntries(['pantry','spirit','arena','training','education','smith','beds','wars','command'].map(key=>[key,Math.max(0,Math.min(key==='wars'?5:50,Math.trunc(Number(row.buildings?.[key])||0)))]));
    return {status:200,body:{planet:{buildings}}};
