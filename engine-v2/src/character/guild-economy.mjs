@@ -1,3 +1,4 @@
+import {recordGuildActivity} from './guild-activity.mjs';
 import {changeWallet} from '../economy/wallet.mjs';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const planets=['ziemia','vegeta','namek','mrozny-przyladek','demoniczny-krag'];
@@ -51,6 +52,7 @@ export async function changeGuildEconomy(pool,accountId,id,input){
     await c.query('UPDATE guilds SET buildings=jsonb_set(buildings,ARRAY[$2::text],to_jsonb($3::integer),true),zeni_balance=zeni_balance-20 WHERE id=$1',[g.id,input.building,input.expectedLevel+1]);
    }
   }
+  await recordGuildActivity(c,g.id,id,input.action,input.action.startsWith('deposit_')?{amount:input.amount}:input.action==='buy_planet'?{planet:input.planet}:{building:input.building,level:input.expectedLevel+1});
   await c.query('COMMIT');return {ok:true};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
