@@ -119,7 +119,7 @@ test('upgrade charges once, rolls back incomplete payment and preserves a reforg
    const old=(await setup.query("SELECT id FROM content_revisions WHERE status='published'")).rows[0].id;
    revisionId=(await setup.query("INSERT INTO content_revisions(schema_version,parent_revision_id) VALUES(1,$1) RETURNING id",[old])).rows[0].id;
    await setup.query("INSERT INTO content_definitions(revision_id,kind,definition_id,data) SELECT $1,kind,definition_id,data FROM content_definitions WHERE revision_id=$2",[revisionId,old]);
-   await setup.query("INSERT INTO content_definitions(revision_id,kind,definition_id,data) VALUES($1,'recipe','equipment-upgrades',$2)",
+   await setup.query("INSERT INTO content_definitions(revision_id,kind,definition_id,data) VALUES($1,'recipe','equipment-upgrades',$2) ON CONFLICT(revision_id,kind,definition_id) DO UPDATE SET data=excluded.data",
     [revisionId,{upgradeRecipes:{'saiyan:sayan-50-miecz:1':{chance:0,materials:[]}}}]);
    await setup.query("UPDATE content_definitions SET data=jsonb_set(data,'{esencja,chance}','100') WHERE revision_id=$1 AND kind='recipe' AND definition_id='smith-crafting'",[revisionId]);
    await setup.query("UPDATE content_revisions SET status='archived' WHERE id=$1",[old]);
@@ -161,7 +161,7 @@ test('upgrade charges once, rolls back incomplete payment and preserves a reforg
   const view=await (await fetch(path,{headers})).json();
   const entry=view.items.find(item=>item.id===itemId);
   assert.equal(view.smithRank,1);
-  assert.deepEqual(view.profession,{total:0,level:1,experience:0,needed:10,upgradeBonus:0});
+  assert.deepEqual(view.profession,{total:0,level:1,experience:0,needed:10,upgradeBonus:0,trainingResultBonus:0,smithDropBonus:0,trainingBaseBonus:0});
   assert.equal(entry.quote.gold,50000);
   const body={itemId,operationId:request.operationId,expectedQuote:entry.quoteKey};
   const post=input=>fetch(path,{method:'POST',headers,body:JSON.stringify(input)});
@@ -175,11 +175,11 @@ test('upgrade charges once, rolls back incomplete payment and preserves a reforg
   await pool.query('INSERT INTO character_smith_progress(character_id,experience) VALUES($1,1899)',[characterId]);
   const before=(await (await fetch(path,{headers})).json());
   const beforeProbe=before.items.find(item=>item.id===probeId);
-  assert.deepEqual(before.profession,{total:1899,level:19,experience:189,needed:190,upgradeBonus:0});
+  assert.deepEqual(before.profession,{total:1899,level:19,experience:189,needed:190,upgradeBonus:0,trainingResultBonus:5,smithDropBonus:1,trainingBaseBonus:0});
   assert.equal(beforeProbe.quote.chance,36);
   await pool.query('UPDATE character_smith_progress SET experience=1900 WHERE character_id=$1',[characterId]);
   const after=(await (await fetch(path,{headers})).json());
-  assert.deepEqual(after.profession,{total:1900,level:20,experience:0,needed:200,upgradeBonus:10});
+  assert.deepEqual(after.profession,{total:1900,level:20,experience:0,needed:200,upgradeBonus:10,trainingResultBonus:5,smithDropBonus:1,trainingBaseBonus:0});
   assert.equal(after.items.find(item=>item.id===probeId).quote.chance,46);
   const beforeCheckpoint=await post({itemId:probeId,operationId:randomUUID(),expectedQuote:beforeProbe.quoteKey});
   assert.equal(beforeCheckpoint.status,409);
