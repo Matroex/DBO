@@ -24,6 +24,9 @@ export function validateEditableWorld(pack){
   for(const p of m.portals){
    const id=p.portalId||('xy:'+p.x+':'+p.y);
    if(keys.has(id)||typeof p.to!=='string'||![p.x,p.y].every(Number.isFinite))throw Error('invalid_map_portals');
+   if(p.requiredLevel!==undefined&&(!Number.isSafeInteger(p.requiredLevel)||p.requiredLevel<1||p.requiredLevel>2147483647))throw Error('invalid_portal_requirements');
+   if(p.requiredQuestId!==undefined&&(typeof p.requiredQuestId!=='string'||!/^[a-z0-9][a-z0-9_.:-]{0,127}$/.test(p.requiredQuestId)))throw Error('invalid_portal_requirements');
+   if(p.requiredQuestStep!==undefined&&(!p.requiredQuestId||!Number.isSafeInteger(p.requiredQuestStep)||p.requiredQuestStep<0||p.requiredQuestStep>500))throw Error('invalid_portal_requirements');
    keys.add(id);
   }
   if(m.geometry!==null){
@@ -33,7 +36,18 @@ export function validateEditableWorld(pack){
    try{validateWorldStep(g,{x:0,y:0},{x:0,y:0},1);}catch(e){if(e.message!=='world_path_blocked')throw e;}
   }
  }
- for(const m of pack.maps)for(const p of m.portals)if(!ids.has(p.to))throw Error('missing_portal_destination');
+ const mapsById=new Map(pack.maps.map(m=>[m.id,m]));
+ for(const m of pack.maps)for(const p of m.portals){
+  const dest=mapsById.get(p.to);
+  if(!dest)throw Error('missing_portal_destination');
+  if(p.arrivalMode==='portal'){
+   if(typeof p.targetPortalId!=='string'||dest.portals.filter(t=>(t.portalId||('xy:'+t.x+':'+t.y))===p.targetPortalId).length!==1)throw Error('invalid_portal_destination');
+  }
+  if(p.destinationArrival!==undefined){
+   const a=p.destinationArrival;
+   if(!a||![a.x,a.y].every(Number.isFinite)||a.x<0||a.y<0||a.x>=dest.sizeX*32||a.y>=dest.sizeY*32)throw Error('invalid_portal_destination');
+  }
+ }
  return structuredClone(pack);
 }
 // Drafts never enable movement automatically. Publication is a separate trusted operation.
