@@ -5025,19 +5025,20 @@ function dbiDailyRead(){
 function dbiDailyBossWins(data){
  const characterId=String(dbiActive?.id||'test');
  const day=data.day.split('-').map(Number).join('-');
- const wins=window.DBIWorld?.dailyBossWins(characterId,day)||0;
- return Math.max(Number(data.bosses)||0,wins);
+ const wins=dbiDailyCount(window.DBIWorld?.dailyBossWins(characterId,day));
+ return Math.max(dbiDailyCount(data.bosses),wins);
 }
-function dbiDailySave(data){localStorage.setItem(DBI_DAILY_KEY,JSON.stringify(data))}
+function dbiDailySave(data){try{window.DBILocalPost.write([[DBI_DAILY_KEY,data]]);return true}catch(error){console.error('Zapis aktywności:',error);return false}}
 function dbiWalletRead(){
  let raw;try{raw=JSON.parse(localStorage.getItem(DBI_WALLET_KEY)||'null')}catch{}
  const wallet=raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{};
  return {...wallet,coins:dbiDailyCount(wallet.coins),activityPoints:dbiDailyCount(wallet.activityPoints),signs:Array.isArray(wallet.signs)?wallet.signs:[]};
 }
 function dbiDailyRecord(type,amount=1){
- const data=dbiDailyRead();if(!['kills','bosses','quests'].includes(type))return;
+ if(!dbiActive?.id||!['kills','bosses','quests'].includes(type))return false;
+ const data=dbiDailyRead();
  data[type]=dbiDailyCount(data[type]+dbiDailyCount(amount));
- dbiDailySave(data);
+ return dbiDailySave(data);
 }
 window.DBIDaily={record:dbiDailyRecord,refresh:()=>{if(document.querySelector('.dbi-daily'))renderDailyActivities()}};
 function dbiDailyObjectives(data){return [
@@ -5046,6 +5047,7 @@ function dbiDailyObjectives(data){return [
  {title:'Wyzwanie wojownika',conditions:[['Pokonani bossowie',dbiDailyBossWins(data),3],['Pokonane potwory',data.kills,15]]}
 ]}
 function dbiDailyClaim(index){
+ if(!dbiActive?.id||!Number.isInteger(index)||index<0||index>=3)return;
  const data=dbiDailyRead(),tasks=dbiDailyObjectives(data),task=tasks[index];
  if(!task||data.claimed[index]||task.conditions.some(([,value,goal])=>value<goal))return;
  const fragment=itemById(DBI_DAILY_REWARD_ITEM);
@@ -5054,8 +5056,9 @@ function dbiDailyClaim(index){
  const count=data.claimed.filter(Boolean).length;
  data.points=Math.floor(count/3);
  const wallet=dbiWalletRead();
- wallet.coins=Math.max(0,Number(wallet.coins)||0)+1;
- if(count===3)wallet.activityPoints=Math.max(0,Number(wallet.activityPoints)||0)+1;
+ if(wallet.coins>=Number.MAX_SAFE_INTEGER||(count===3&&wallet.activityPoints>=Number.MAX_SAFE_INTEGER)){renderDailyActivities('Nie można zwiększyć salda.');return}
+ wallet.coins+=1;
+ if(count===3)wallet.activityPoints+=1;
  if(!dbiSaveInventoryTransaction([...inventory,fragment.id],[...inventoryPlacement,null],[
   [DBI_DAILY_KEY,JSON.stringify(data)],[DBI_WALLET_KEY,JSON.stringify(wallet)]
  ])){
