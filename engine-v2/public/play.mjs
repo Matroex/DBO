@@ -23,6 +23,7 @@ function showPage(page,label){
  if(currentPage==='smith'&&smithLocked()&&(page!==currentPage||label!==currentLabel)){ $('gameStatus').textContent='Najpierw zakończ lub odzyskaj wynik operacji kowalskiej.';return; }
  if(currentPage!==page)clearMovement();
  currentPage=page;currentLabel=label;
+ if(page!=='mail')clearMailView();
  if(page!=='guild'){guildRequest++;clearGuildText();$('guildCreate').hidden=true;$('guildRows').replaceChildren();$('guildMembers').replaceChildren();$('guildBuildings').replaceChildren();$('guildPlanetStatus').textContent='';$('guildMemberStatus').textContent='';$('guildStatus').textContent='Odśwież dane gildii.';}
  for(const section of document.querySelectorAll('#pageBody > section[data-page]'))section.hidden=section.dataset.page!==page;
  $('breadcrumb').textContent=label;
@@ -52,6 +53,7 @@ for(const [key,label] of Object.entries(guildTabLabels)){
  $('guildTabs').append(button);
 }
 function resetGuildView(){
+ clearMailView();
  guildTab='home';guildHasMembership=false;renderGuildTabs();
  guildRequest++;clearGuildText();$('guildCreate').hidden=true;$('guildRows').replaceChildren();$('guildMembers').replaceChildren();$('guildBuildings').replaceChildren();$('guildPlanetStatus').textContent='';$('guildMemberStatus').textContent='';$('guildStatus').textContent='Odśwież dane gildii.';$('guildDepositAmount').value='';$('guildRecruit').reset();$('guildCreate').reset();
  currentPage='dashboard';currentLabel='Pulpit';
@@ -187,7 +189,35 @@ $('guildCreate').onsubmit=async event=>{
  await run(async()=>{await api.createGuild(character,name,tag,currency);$('guildCreate').hidden=true;$('guildCreate').reset();await refresh();});
  if(character===id()&&currentPage==='guild')await refreshGuild();
 };
-for(const name of ['SPOŁECZNOŚĆ','POCZTA','BAZA WIEDZY']){
+let mailRequest=0,mailSelected=null;
+function clearMailView(){
+ mailRequest++;mailSelected=null;$('mailRows').replaceChildren();$('mailDetail').hidden=true;$('mailClaim').hidden=true;$('mailStatus').textContent='';for(const key of ['Subject','Sender','Body','Attachment'])$('mail'+key).textContent='';
+}
+async function refreshMail(selected=null){
+ const character=id();if(!character||busy||currentPage!=='mail')return;
+ clearMailView();const request=mailRequest;
+ const current=()=>request===mailRequest&&character===id()&&currentPage==='mail'&&api.authenticated();
+ $('mailStatus').textContent='Pobieranie poczty…';
+ try{
+  const {messages}=await api.inbox(character);if(!current())return;
+  $('mailStatus').textContent=messages.length?'Wiadomości: '+messages.length+' · Nieprzeczytane: '+messages.filter(m=>!m.read_at).length:'Brak wiadomości.';
+  const open=m=>{
+   if(!current())return;mailSelected=m.id;$('mailDetail').hidden=false;
+   $('mailSubject').textContent=m.subject;$('mailSender').textContent=m.sender_label+' · '+new Date(m.created_at).toLocaleString('pl-PL');$('mailBody').textContent=m.body;
+   const a=m.attachment;$('mailAttachment').textContent=a?'Załącznik: '+a.definitionId+' × '+a.quantity+' ('+a.qualityId+')'+(m.claimed_at?' · Odebrano':''):'Brak załącznika.';
+   $('mailClaim').hidden=!a||!!m.claimed_at;
+  };
+  for(const m of messages){
+   const b=document.createElement('button');b.type='button';b.textContent=(m.read_at?'':'● ')+m.subject+' · '+m.sender_label;
+   b.onclick=async()=>{if(!current()||busy)return;open(m);if(!m.read_at){let saved=false;await run(async()=>{await api.markMailRead(character,m.id);saved=true;});if(saved&&current())await refreshMail(m.id);}};
+   $('mailRows').append(b);if(m.id===selected)open(m);
+  }
+ }catch(e){if(current())$('mailStatus').textContent='Błąd pobierania poczty: '+e.message;}
+}
+$('mailRefresh').onclick=()=>void refreshMail(mailSelected);
+$('mailClaim').onclick=async()=>{if(busy||currentPage!=='mail'||!mailSelected||$('mailClaim').hidden)return;const character=id(),message=mailSelected;let saved=false;await run(async()=>{await api.claimMail(character,message);saved=true;await refresh();});if(saved&&id()===character&&currentPage==='mail')await refreshMail(message);};
+const mailButton=document.createElement('button');mailButton.type='button';mailButton.dataset.page='mail';mailButton.textContent='POCZTA';mailButton.onclick=()=>{showPage('mail','POCZTA');if(currentPage==='mail')void refreshMail();};$('nav').append(mailButton);
+for(const name of ['SPOŁECZNOŚĆ','BAZA WIEDZY']){
  const button=document.createElement('button');button.type='button';button.textContent=name;button.dataset.pending='1';button.disabled=true;button.title='Moduł oczekuje na integrację z serwerem';$('nav').append(button);
 }
 function renderHud(){
