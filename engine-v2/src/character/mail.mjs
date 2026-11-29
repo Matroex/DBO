@@ -1,3 +1,4 @@
+import {grantItem,defaultBagCapacity} from '../inventory/repository.mjs';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export async function characterInbox(pool,accountId,id){
  const {rows:[own]}=await pool.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2',[id,accountId]);
@@ -17,4 +18,25 @@ export async function deliverMail(client,{recipientId,senderId=null,senderLabel,
  if(senderId!==null&&(typeof senderId!=='string'||!uuid.test(senderId)))throw Error('invalid_request');
  const {rows:[message]}=await client.query('INSERT INTO character_mail(recipient_id,sender_id,sender_label,subject,body,attachment) VALUES($1,$2,$3,$4,$5,$6::jsonb) RETURNING id,created_at',[recipientId,senderId,senderLabel,subject,body,attachment===null?null:JSON.stringify(attachment)]);
  return message;
+}
+
+export async function claimMailAttachment(pool,accountId,id,messageId){
+ if(typeof messageId!=='string'||!uuid.test(messageId))throw Error('invalid_request');
+ const c=await pool.connect();
+ try{
+  await c.query('BEGIN');
+  const own=await c.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2 FOR UPDATE',[id,accountId]);
+  if(!own.rowCount)throw Error('not_found');
+  const {rows:[m]}=await c.query('SELECT attachment,claimed_at FROM character_mail WHERE id=$1 AND recipient_id=$2 FOR UPDATE',[messageId,id]);
+  if(!m)throw Error('not_found');
+  if(!m.attachment)throw Error('mail_no_attachment');
+  if(m.claimed_at){await c.query('COMMIT');return {ok:true,replayed:true};}
+  const a=m.attachment;
+  if(typeof a.definitionId!=='string'||typeof a.qualityId!=='string'||!Number.isSafeInteger(a.quantity)||a.quantity<1||a.quantity>4000)throw Error('mail_invalid_attachment');
+  const {rows:[revision]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
+  if(!revision)throw Error('mail_invalid_attachment');
+  const items=await grantItem(c,{characterId:id,revisionId:revision.id,definitionId:a.definitionId,qualityId:a.qualityId,quantity:a.quantity,capacity:defaultBagCapacity});
+  await c.query('UPDATE character_mail SET claimed_at=now(),read_at=COALESCE(read_at,now()) WHERE id=$1',[messageId]);
+  await c.query('COMMIT');return {ok:true,items};
+ }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
