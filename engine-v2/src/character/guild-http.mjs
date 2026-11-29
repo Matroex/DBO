@@ -1,3 +1,4 @@
+import {changeGuildMember} from './guild-members.mjs';
 import {guildInvites,changeGuildInvite} from './guild-invites.mjs';
 import {updateGuildText} from './guild-notes.mjs';
 import {createGuild} from './guild-create.mjs';
@@ -7,7 +8,7 @@ export function guildHandler(auth,pool){
  return async(req,path)=>{
   const match=pattern.exec(path);if(!match)return null;
   const [,id,rawResource]=match,resource=rawResource?.toLowerCase();
-  if(req.method!=='GET'&&((resource&&!['notes','invites'].includes(resource))||req.method!=='POST'))return {status:405,headers:{Allow:resource&&!['notes','invites'].includes(resource)?'GET':'GET, POST'},body:{error:'method_not_allowed'}};
+  if(req.method!=='GET'&&((resource&&!['notes','invites','members'].includes(resource))||req.method!=='POST'))return {status:405,headers:{Allow:resource&&!['notes','invites','members'].includes(resource)?'GET':'GET, POST'},body:{error:'method_not_allowed'}};
   const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
   const account=token?await auth.authenticate(token):null;
   if(!account)return {status:401,body:{error:'unauthorized'}};
@@ -18,16 +19,17 @@ export function guildHandler(auth,pool){
     const chunks=[];let size=0;
     for await(const chunk of req){size+=chunk.length;if(size>16000)throw Error();chunks.push(chunk);}
     input=JSON.parse(Buffer.concat(chunks).toString('utf8'));
-    if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!(resource==='notes'?['field','text']:resource==='invites'?['action','targetId']:['name','tag','currency']).includes(k)))throw Error();
+    if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!(resource==='notes'?['field','text']:resource==='invites'?['action','targetId']:resource==='members'?['action','targetId','permissions']:['name','tag','currency']).includes(k)))throw Error();
    }catch{return {status:400,body:{error:'invalid_request'}};}
-   try{if(resource==='invites')return {status:200,body:await changeGuildInvite(pool,account.id,id,input)};
+   try{if(resource==='members')return {status:200,body:await changeGuildMember(pool,account.id,id,input)};
+    if(resource==='invites')return {status:200,body:await changeGuildInvite(pool,account.id,id,input)};
     if(resource==='notes')return {status:200,body:await updateGuildText(pool,account.id,id,input)};
     return {status:201,body:{guild:await createGuild(pool,account.id,id,input)}};}
    catch(e){
     if(e.message==='invalid_request')return {status:400,body:{error:e.message}};
     if(e.message==='guild_forbidden')return {status:403,body:{error:e.message}};
     if(e.message==='not_found')return {status:404,body:{error:e.message}};
-    if(['already_member','guild_name_taken','Insufficient funds','invite_exists','invite_missing','guild_full'].includes(e.message))return {status:409,body:{error:e.message==='Insufficient funds'?'insufficient_funds':e.message}};
+    if(['already_member','guild_name_taken','Insufficient funds','invite_exists','invite_missing','guild_full','guild_transfer_required'].includes(e.message))return {status:409,body:{error:e.message==='Insufficient funds'?'insufficient_funds':e.message}};
     throw e;
    }
   }
@@ -44,9 +46,9 @@ export function guildHandler(auth,pool){
   }
   if(resource){
    if(!row.guild_id)return {status:200,body:{members:[]}};
-   const {rows:members}=await pool.query('SELECT c.id,c.name,c.level,c.race_id FROM guild_members m JOIN characters c ON c.id=m.character_id WHERE m.guild_id=$1 AND EXISTS (SELECT 1 FROM guild_members own JOIN characters owner ON owner.id=own.character_id WHERE own.guild_id=m.guild_id AND owner.id=$2 AND owner.account_id=$3) ORDER BY c.level DESC,c.name,c.id',[row.guild_id,id,account.id]);
+   const {rows:members}=await pool.query('SELECT c.id,c.name,c.level,c.race_id,m.permissions FROM guild_members m JOIN characters c ON c.id=m.character_id WHERE m.guild_id=$1 AND EXISTS (SELECT 1 FROM guild_members own JOIN characters owner ON owner.id=own.character_id WHERE own.guild_id=m.guild_id AND owner.id=$2 AND owner.account_id=$3) ORDER BY c.level DESC,c.name,c.id',[row.guild_id,id,account.id]);
    return {status:200,body:{members}};
   }
-  return {status:200,body:{guild:row.guild_id?{id:row.guild_id,name:row.guild_name,tag:row.tag??null,leaderId:row.leader_id??null,canRecruit:row.leader_id===row.id||row.permissions?.includes('recruit')===true,level:row.level,memberCount:row.member_count,bonuses:guildBonuses(row.level,row.buildings)}:null}};
+  return {status:200,body:{guild:row.guild_id?{id:row.guild_id,name:row.guild_name,tag:row.tag??null,leaderId:row.leader_id??null,canRecruit:row.leader_id===row.id||row.permissions?.includes('recruit')===true,permissions:row.permissions??[],level:row.level,memberCount:row.member_count,bonuses:guildBonuses(row.level,row.buildings)}:null}};
  };
 }
