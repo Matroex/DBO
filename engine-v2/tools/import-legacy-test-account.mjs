@@ -5,6 +5,7 @@ import pg from 'pg';
 import {previewLegacyImport,knownKeys,decodeLegacyItemRef} from './preview-legacy-import.mjs';
 import {defaultItemQuality,isEquipmentSlot} from '../src/content/item-definition.mjs';
 import {validateItemScalingRules,isEndlessEquipment} from '../dist/domain/item-scaling.js';
+import {legacyProgress} from './legacy-progress.mjs';
 import {changeWallet} from '../src/economy/wallet.mjs';
 const stats=['strength','speed','endurance','intelligence','ki'];
 const raceIds={Saiyan:'saiyan',Ziemianin:'ziemianin'};
@@ -63,7 +64,7 @@ export function buildLegacyImportPlan(bundle,definitions,legacyLogin){
    if(ref==null||ref==='')continue;
    bag.push(convert(ref,null,(set==='Główny'?'main':'pvp')+':'+slot));
   }
-  return {legacyId:c.id,hash:fingerprint({character:c,save}),name:c.name.trim(),raceId:raceIds[c.race],level:c.level,experience:String(c.exp??0),childCode:c.childCode??'',stats:c.stats,items:bag,wallets:{gold:save[knownKeys.gold]??'0',zeni:save[knownKeys.zeni]??'0',dragon_coin:String(json(save,knownKeys.dragon,{coins:0}).coins)}};
+  return {legacyId:c.id,hash:fingerprint({character:c,save}),name:c.name.trim(),raceId:raceIds[c.race],level:c.level,experience:String(c.exp??0),childCode:c.childCode??'',stats:c.stats,progress:legacyProgress(save,c.level,definitions),items:bag,wallets:{gold:save[knownKeys.gold]??'0',zeni:save[knownKeys.zeni]??'0',dragon_coin:String(json(save,knownKeys.dragon,{coins:0}).coins)}};
  });
 }
 // No HTTP route. Only a dedicated, explicitly named disposable database can be mutated.
@@ -94,6 +95,10 @@ export async function importLegacyTestAccount(pool,{bundle,legacyLogin,accountId
     if(BigInt(balance)>0n)await changeWallet(c,{characterId:hero.id,currencyId:currency,delta:BigInt(balance),operationId:randomUUID(),reason:'disposable legacy test import'});
    }
    for(const item of entry.items)await c.query('INSERT INTO inventory_items(character_id,definition_id,quality_id,upgrade_level,quantity,bag_slot,equipment_slot) VALUES($1,$2,$3,$4,$5,$6,$7)',[hero.id,item.definitionId,item.qualityId,item.level,item.quantity,item.bagSlot,item.equipmentSlot]);
+   for(const [skill,rank] of Object.entries(entry.progress.skills))if(rank>0)await c.query('INSERT INTO character_skills(character_id,skill_id,level) VALUES($1,$2,$3)',[hero.id,skill,rank]);
+   if(entry.progress.smith>0)await c.query('INSERT INTO character_smith_progress(character_id,experience) VALUES($1,$2)',[hero.id,entry.progress.smith]);
+   for(const technique of entry.progress.techniques)await c.query('INSERT INTO character_techniques(character_id,technique_id,level) VALUES($1,$2,$3)',[hero.id,technique.id,technique.level]);
+   for(const layout of entry.progress.layouts)await c.query('INSERT INTO character_combat_layouts(character_id,mode,moves) VALUES($1,$2,$3::jsonb)',[hero.id,layout.mode,JSON.stringify(layout.moves)]);
    await c.query("INSERT INTO character_world_location(character_id,map_id,position_x,position_y,position_at) VALUES($1,'laguna',720,550.4,clock_timestamp())",[hero.id]);
    await c.query('INSERT INTO legacy_test_imports(legacy_id,account_id,character_id,source_hash) VALUES($1,$2,$3,$4)',[entry.legacyId,accountId,hero.id,entry.hash]);created++;
   }

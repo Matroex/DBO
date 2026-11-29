@@ -50,3 +50,5 @@ DBO_IMPORT_CONFIRM=disposable DATABASE_URL=... node tools/import-legacy-test-acc
 ```
 
 Import jest atomowy, zachowuje identyfikatory definicji, jakości, ulepszenia, obsługiwane pozycje plecaka i dokładne salda. Nie przenosi haseł, sesji, uprawnień ani definicji z eksportu. Powtórzenie identycznego importu nie duplikuje postaci. Konflikt, nierozpoznane pole lub nieobsługiwane postępy zatrzymują cały import; nie tracimy po cichu danych. Nie jest to pełna migracja produkcyjna. Postaci bez zapisanego stanu świata zaczynają w Lagunie.
+
+Import testowy obsługuje również rangi umiejętności, doświadczenie kowalstwa, odblokowane techniki i zapisane układy walki. Weryfikuje budżet punktów umiejętności, wymagania drzewa i własność technik. Nieobsługiwane sesje oraz postępy fabularne nadal blokują import.
