@@ -68,3 +68,13 @@ test('shared loot schema enforces probability, quantity and chest limits',()=>{
   assert.equal(content.validLootRow(bad),false);
  }
 });
+test('enemy overrides retain zero values and reject unsupported fields',()=>{
+ const {content}=setup();
+ assert.deepEqual(plain(content.enemyOverride({level:0,gold:0,exp:42,name:'bad',stats:{hp:0,attack:12,speed:-1,defense:0,unknown:9},drops:[]})),{gold:0,exp:42,stats:{attack:12,defense:0},drops:[]});
+ assert.equal(content.enemyOverride(null),null);
+ assert.equal(content.enemyOverride([]),null);
+});
+test('invalid enemy loot does not erase default loot',()=>{
+ const {content}=setup();
+ assert.deepEqual(plain(content.enemyOverride({level:12,drops:[{id:'x',chance:101,qty:1}]})),{level:12});
+});
