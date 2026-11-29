@@ -23,7 +23,8 @@ export function mailHandler(auth,pool){
    try{if(path==='/api/v1/gm/inventory/edit')return {status:200,body:await editGmInventory(pool,account.id,input)};if(path==='/api/v1/gm/inventory/read')return {status:200,body:await getGmInventory(pool,account.id,input.characterId)};if(path.endsWith('/history'))return {status:200,body:await getGmHistory(pool,account.id,input.characterId)};if(path.endsWith('/read'))return {status:200,body:await getGmStats(pool,account.id,input.characterId)};if(path.endsWith('/set')){if(typeof input.characterId!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(input.characterId))return {status:400,body:{error:'invalid_request'}};return {status:200,body:await setGmStat(pool,{actorId:account.id,...input})};}return path.endsWith('/grant')?{status:201,body:await grantGmItem(pool,account.id,input)}:path.endsWith('/search')?{status:200,body:await gmMailCatalog(pool,account.id,input)}:{status:201,body:await sendGmMail(pool,account.id,input)};}
    catch(e){if(e.message==='Invalid stat')return {status:400,body:{error:'invalid_stat'}};if(e.message==='Forbidden')return {status:403,body:{error:'forbidden'}};if(e.message==='Character missing')return {status:404,body:{error:'not_found'}};if(e.message==='Inventory full')return {status:409,body:{error:'inventory_full'}};if(['Unknown item','Invalid item definition or quality','invalid_item'].includes(e.message))return {status:409,body:{error:'invalid_item'}};const status={invalid_request:400,forbidden:403,not_found:404,mail_invalid_attachment:409,item_changed:409}[e.message];if(status)return {status,body:{error:e.message}};throw e;}
   }
-  const match=pattern.exec(path);if(!match)return null;
+  const pageMatch=/^(.+\/mail)\/page\/(\d{1,7})$/.exec(path);
+  const match=pattern.exec(pageMatch?pageMatch[1]:path);if(!match)return null;
   const [,id,messageId,rawAction]=match,action=rawAction?.toLowerCase();
   const method=action?'POST':'GET';
   if(req.method!==method)return {status:405,headers:{Allow:method},body:{error:'method_not_allowed'}};
@@ -31,7 +32,7 @@ export function mailHandler(auth,pool){
   const account=token?await auth.authenticate(token):null;
   if(!account)return {status:401,body:{error:'unauthorized'}};
   try{
-   const body=action==='read'?await markMailRead(pool,account.id,id,messageId):action==='claim'?await claimMailAttachment(pool,account.id,id,messageId):await characterInbox(pool,account.id,id);
+   const body=action==='read'?await markMailRead(pool,account.id,id,messageId):action==='claim'?await claimMailAttachment(pool,account.id,id,messageId):await characterInbox(pool,account.id,id,pageMatch?Number(pageMatch[2]):1);
    return {status:200,body};
   }catch(e){
    if(e.message==='not_found')return {status:404,body:{error:'not_found'}};
