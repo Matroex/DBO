@@ -7,6 +7,7 @@ import {sendGmMail,gmMailCatalog} from '../src/character/gm-mail.mjs';
 import {characterInbox,markMailRead,claimMailAttachment} from '../src/character/mail.mjs';
 import {grantGmItem} from '../src/character/gm-items.mjs';
 import {getGmHistory,getGmStats,setGmStat} from '../src/character/gm-stats.mjs';
+import {getGmInventory,editGmInventory} from '../src/character/gm-inventory.mjs';
 import {mailHandler} from '../src/character/mail-http.mjs';
 test('GM mail authorization, private inbox and concurrent attachment claims',async()=>{
  const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
@@ -58,6 +59,27 @@ test('GM mail authorization, private inbox and concurrent attachment claims',asy
   assert.equal(history.length,3);
   assert.ok(history.every(x=>x.actor===gm.login));
   assert.ok(history.some(x=>x.action==='character.stat.set'&&x.details.value===99));
+  const {rows:[equipment]}=await pool.query("SELECT d.definition_id,d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='item' AND d.data->>'stackable'='false' AND d.data->>'slot'='bron' AND jsonb_array_length(d.data->'qualityIds')>0 ORDER BY d.definition_id LIMIT 1");
+  assert.ok(equipment);
+  const {items:[weapon]}=await grantGmItem(pool,gm.id,{recipientId:hero.id,definitionId:equipment.definition_id,qualityId:equipment.data.qualityIds[0],quantity:1});
+  await assert.rejects(getGmInventory(pool,player.id,hero.id),/forbidden/);
+  const before=(await getGmInventory(pool,gm.id,hero.id)).items.find(i=>i.id===weapon.id);
+  assert.equal(before.canEditUpgrade,true);
+  const edit={characterId:hero.id,itemId:weapon.id,expectedQualityId:before.quality_id,expectedUpgradeLevel:before.upgrade_level,qualityId:equipment.data.qualityIds.at(-1),upgradeLevel:1};
+  await assert.rejects(editGmInventory(pool,player.id,edit),/forbidden/);
+  await assert.rejects(editGmInventory(pool,gm.id,{...edit,qualityId:'invalid'}),/invalid_item/);
+  await editGmInventory(pool,gm.id,edit);
+  await assert.rejects(editGmInventory(pool,gm.id,edit),/item_changed/);
+  const after=(await getGmInventory(pool,gm.id,hero.id)).items.find(i=>i.id===weapon.id);
+  assert.equal(after.bag_slot,before.bag_slot);
+  assert.equal(after.definition_id,before.definition_id);
+  assert.equal(after.quality_id,edit.qualityId);
+  assert.equal(after.upgrade_level,1);
+  const material=(await getGmInventory(pool,gm.id,hero.id)).items.find(i=>i.id===directResult.items[0].id);
+  assert.equal(material.canEditUpgrade,false);
+  await assert.rejects(editGmInventory(pool,gm.id,{characterId:hero.id,itemId:material.id,expectedQualityId:material.quality_id,expectedUpgradeLevel:material.upgrade_level,qualityId:material.quality_id,upgradeLevel:1}),/invalid_item/);
+  const edits=(await getGmHistory(pool,gm.id,hero.id)).history.filter(x=>x.action==='character.inventory.edit');
+  assert.equal(edits.length,1);assert.equal(edits[0].details.itemId,weapon.id);
   const plain=await sendGmMail(pool,gm.id,{recipientId:hero.id,subject:'Bez załącznika',body:''});
   await assert.rejects(claimMailAttachment(pool,player.id,hero.id,plain.message.id),/mail_no_attachment/);
   const handler=mailHandler({authenticate:async()=>({id:player.id,roles:['player']})},pool);
@@ -66,5 +88,7 @@ test('GM mail authorization, private inbox and concurrent attachment claims',asy
   await assert.rejects(sendGmMail(pool,gm.id,input),/forbidden/);
   await assert.rejects(gmMailCatalog(pool,gm.id,{kind:'items',query:'test'}),/forbidden/);
   await assert.rejects(grantGmItem(pool,gm.id,direct),/forbidden/);
+  await assert.rejects(getGmInventory(pool,gm.id,hero.id),/forbidden/);
+  await assert.rejects(editGmInventory(pool,gm.id,edit),/forbidden/);
  }finally{await pool.end();}
 });
