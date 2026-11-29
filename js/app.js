@@ -4957,12 +4957,12 @@ window.DBIWorldInventory={
    return dbiSaveInventoryTransaction(items,positions,[]);
   },
   choices:()=>catalog.filter(x=>x&&x.id&&x.name).slice(0,24).map(x=>({id:x.id,name:x.name,icon:x.icon||'✦'})),
-  grant:(ids)=>{
+  grant:(ids,extraWrites=[])=>{
    if(!Array.isArray(ids))return 0;
    const missing=ids.filter(id=>!itemById(id));
    if(missing.length){console.error('Nieznane przedmioty dropu:',missing);return 0}
    if(!ids.length)return 0;
-   return dbiSaveInventoryTransaction([...inventory,...ids],[...inventoryPlacement,...ids.map(()=>null)],[])?ids.length:0;
+   return dbiSaveInventoryTransaction([...inventory,...ids],[...inventoryPlacement,...ids.map(()=>null)],extraWrites)?ids.length:0;
   },
   grantExp:dbiGainExp,
   grantMobKills:dbiGrantMobKills,
