@@ -1,4 +1,5 @@
 import {validateItemDefinition,itemSlots} from './item-definition.mjs';
+import {qualityRecipeTier} from '../../dist/domain/quality-upgrade.js';
 import {validateItemScalingRules,scaleItem,isEndlessEquipment} from '../../dist/domain/item-scaling.js';
 import {resolveSignBonuses} from '../../dist/domain/signs.js';
 export function previewItem(definitions,{id,data,qualityId,level}){
@@ -8,7 +9,7 @@ export function previewItem(definitions,{id,data,qualityId,level}){
  const signs=definitions.find(d=>d.kind==='combat_rules'&&d.id==='sign_bonuses')?.data??{};
  const equippable=itemSlots.includes(data.slot)&&!['materiał','uzytkowy','quest'].includes(data.slot);
  if(!equippable&&level!==0||level>(isEndlessEquipment(id)?2147483647:rules.maxUpgrade))throw Error('invalid_content_definition');
- const scaled=scaleItem(rules,data.base??{},data.qualityIds.indexOf(qualityId),level,equippable,equippable,{},isEndlessEquipment(id));
+ const scaled=scaleItem(rules,data.base??{},qualityRecipeTier(qualityId),level,equippable,equippable,{},isEndlessEquipment(id));
  const sign=Object.hasOwn(signs,id)?resolveSignBonuses(rules,signs[id],level):{};
  return {base:data.base??{},resolved:{...scaled,...sign},qualityId,level};
 }
