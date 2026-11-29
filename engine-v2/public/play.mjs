@@ -1,4 +1,6 @@
 import {createPlayerApi} from '/player-api.mjs';
+import {bagPage,canEquip} from '/inventory-view.mjs';
+let inventoryPage=1;
 import {pendingLootBattle,receiveBattleLoot} from '/loot-receipt.mjs';
 import {openTowerDialog} from '/tower-dialog.mjs';
 import {remainingSeconds,formatRemaining,activityRefreshDue,battleRefreshDue} from '/activity-clock.mjs';
@@ -23,14 +25,25 @@ function render(){
  renderActivityClock();
  const {profile:p,inventory,training:t,spirit:s}=view;
  lines('profile',[p.name+' · poziom '+p.level,'EXP: '+p.experience,...Object.entries(p.stats).map(([k,v])=>(labels[k]??k)+': '+v),...Object.entries(p.baseVitals??{}).map(([k,v])=>'Bazowe '+k+': '+v),...(view.combat?['HP: '+view.combat.vitals.hp+'/'+view.combat.vitals.maxHp,'KI: '+view.combat.vitals.ki+'/'+view.combat.vitals.maxKi,'Atak: '+view.combat.attack.min+'–'+view.combat.attack.max,'Obrona: '+view.combat.armor,...Object.entries(view.combat.attributes).map(([k,v])=>(labels[k]??k)+' (łącznie): '+v)]:[]),...Object.entries(p.wallets).map(([k,v])=>(labels[k]??k)+': '+v)]);
- const items=inventory.items??[],previous=$('item').value;
- const describe=i=>i.definition_id+' +'+i.upgrade_level+' · '+(quality[i.quality_id]??i.quality_id)+' ×'+i.quantity+' · '+(i.equipment_slot??'slot '+(i.bag_slot+1));
- options('item',items.filter(i=>i.bag_slot!==null).map(i=>[i.id,describe(i)]));if([...$('item').options].some(o=>o.value===previous))$('item').value=previous;
- lines('items',items.map(describe));$('move').disabled=$('equip').disabled=busy||!$('item').value;
+ renderInventory();
  lines('training',t?[labels[t.parameters.attribute]??t.parameters.attribute,'Koniec: '+new Date(t.ends_at).toLocaleString('pl-PL'),'Nagroda: '+t.parameters.reward]:['Brak aktywnego treningu']);
  $('train').disabled=busy||!!t||s.session?.status==='active'||world?.battle?.status==='running';$('claim').disabled=busy||!t?.ready;$('cancelTraining').disabled=busy||!t||t.ready;
  lines('spirit',['Poziom '+s.state.level+' · punkty: '+s.state.points,s.unlocked?'Odblokowany':'Wymagane zadanie Genialnego Żółwia',...Object.entries(s.state.bonuses).map(([k,v])=>k+': '+v+'/5'),...(s.session?.status==='active'?['Koniec: '+new Date(s.session.ends_at).toLocaleString('pl-PL')]:[])]);
  $('learn').disabled=busy||!s.unlocked||s.state.level>=36||s.session?.status==='active'||!!t||world?.battle?.status==='running';$('cancelSpirit').disabled=busy||s.session?.status!=='active';
+}
+function renderInventory(){
+ const {inventory,profile}=view,items=inventory.items??[];
+ const page=bagPage(items,inventoryPage,inventory.capacity);inventoryPage=page.page;
+ const describe=i=>(i.definition?.name??i.definition_id)+' +'+i.upgrade_level+' · '+(quality[i.quality_id]??i.quality_id)+' ×'+i.quantity+' · '+(i.equipment_slot??'slot '+(i.bag_slot+1));
+ preserveOptions('item',page.items.map(i=>[i.id,describe(i)]));
+ lines('items',page.items.map(describe));
+ lines('equippedItems',items.filter(i=>i.equipment_slot?.startsWith($('set').value+':')).map(describe));
+ $('bagPage').textContent=page.page+' / '+page.maxPage;
+ $('bagPrev').disabled=busy||page.page===1;$('bagNext').disabled=busy||page.page===page.maxPage;
+ const selected=page.items.find(i=>i.id===$('item').value);
+ $('move').disabled=busy||!selected;
+ $('equip').disabled=busy||!canEquip(selected,profile,$('set').value,$('slot').value,items);
+ $('unequip').disabled=busy||!items.some(i=>i.equipment_slot===$('set').value+':'+$('slot').value);
 }
 function renderActivityClock(){
  const t=view?.training,s=view?.spirit?.session;
@@ -120,8 +133,11 @@ async function run(fn){if(busy)return;busy=true;render();$('status').textContent
 $('login').onsubmit=e=>{e.preventDefault();const {login,password}=Object.fromEntries(new FormData(e.currentTarget)),register=e.submitter?.value==='register';e.currentTarget.reset();run(async()=>{if(register)await api.register(login,password);await api.login(login,password);await roster();});};
 $('create').onsubmit=e=>{e.preventDefault();const {name,raceId}=Object.fromEntries(new FormData(e.currentTarget));run(async()=>{await api.create(name,raceId);await roster();});};
 $('logout').onclick=()=>run(async()=>{try{await api.logout();}finally{layout=null;lootRecovery=lootReceipt=null;view=world=null;options('character',[]);}});
-$('character').onchange=()=>{layout=null;lootRecovery=lootReceipt=null;view=world=null;run(refresh);};$('refresh').onclick=()=>run(refresh);
+$('character').onchange=()=>{inventoryPage=1;layout=null;lootRecovery=lootReceipt=null;view=world=null;run(refresh);};$('refresh').onclick=()=>run(refresh);
 const command=fn=>()=>run(async()=>{await fn();await refresh();});
+$('bagPrev').onclick=()=>{if(!busy&&view){inventoryPage--;renderInventory();}};
+$('bagNext').onclick=()=>{if(!busy&&view){inventoryPage++;renderInventory();}};
+for(const key of ['item','set','slot'])$(key).onchange=()=>{if(view&&!busy)renderInventory();};
 $('move').onclick=command(()=>api.move(id(),$('item').value,Number($('bagSlot').value)-1));
 $('equip').onclick=command(()=>api.equip(id(),$('item').value,$('set').value,$('slot').value));
 $('unequip').onclick=command(()=>api.unequip(id(),$('set').value,$('slot').value));

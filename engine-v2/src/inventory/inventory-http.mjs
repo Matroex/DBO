@@ -61,6 +61,13 @@ export function inventoryHandler(auth,pool){
     }
    }
    const items=await listInventory(db,characterId);
+   const ids=[...new Set(items.map(i=>i.definition_id))];
+   const definitions=ids.length?(await db.query("SELECT d.definition_id,d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='item' AND d.definition_id=ANY($1::text[])",[ids])).rows:[];
+   const byId=new Map(definitions.map(d=>[d.definition_id,d.data]));
+   for(const item of items){
+    const d=byId.get(item.definition_id);
+    if(d)item.definition={name:d.name,slot:d.slot,stackable:d.stackable,requiredLevel:d.requiredLevel??1,requiredRace:d.requiredRace??null};
+   }
    await db.query('COMMIT');
    return reply(200,{capacity:defaultBagCapacity,items});
   }catch(error){
