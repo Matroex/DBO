@@ -20,7 +20,7 @@
     if (!data || typeof data !== 'object' || Array.isArray(data)) data = {};
     if (data.fame === undefined || data.fame === null || data.fame === '' || !Number.isFinite(Number(data.fame))) {
       data.fame = 500;
-      try { localStorage.setItem(keyFor(id),JSON.stringify(data)); } catch {}
+      try { window.DBILocalPost.write([[keyFor(id),data]]); } catch {}
     }
     return data;
   }
@@ -34,14 +34,14 @@
     const next=Math.trunc(Number.isFinite(previous)?previous:0)+Math.trunc(value);
     if (!Number.isFinite(next)) return;
     data[field]=next;
-    try { localStorage.setItem(keyFor(id),JSON.stringify(data)); } catch {}
+    try { window.DBILocalPost.write([[keyFor(id),data]]); } catch {}
   }
   // Do przyszłego systemu Pole Bitwy: DBIPulpit.setFame(id, punkty).
   function setFame(id, value) {
     if (!id || !Number.isFinite(Number(value))) return;
     const data=read(id);
     data.fame=Math.trunc(Number(value));
-    try { localStorage.setItem(keyFor(id),JSON.stringify(data)); } catch {}
+    try { window.DBILocalPost.write([[keyFor(id),data]]); } catch {}
   }
 
 
