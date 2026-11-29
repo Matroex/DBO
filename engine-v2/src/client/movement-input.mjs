@@ -27,3 +27,18 @@ export function movementDistance(policy,elapsedMs){
  if(!Number.isFinite(pixelsPerSecond)||pixelsPerSecond<=0||!Number.isFinite(maxElapsedMs)||maxElapsedMs<=0)return 0;
  return pixelsPerSecond*Math.min(elapsedMs,maxElapsedMs)/1000*.9;
 }
+
+// Camera is presentation only: the authoritative coordinates never change.
+export function worldCamera(map,position,width,height,zoom=1.5){
+ if(!map||![map.width,map.height,width,height,zoom].every(n=>Number.isFinite(n)&&n>0))return null;
+ const scale=Math.max(Math.min(width/map.width,height/map.height),zoom);
+ const axis=(length,viewport,center)=>length*scale<=viewport?(viewport-length*scale)/2:Math.max(viewport-length*scale,Math.min(0,viewport/2-center*scale));
+ const p=position?.mapId===map.id?position:null;
+ return {scale,ox:axis(map.width,width,Number.isFinite(p?.x)?p.x:map.width/2),oy:axis(map.height,height,Number.isFinite(p?.y)?p.y:map.height/2),mapId:map.id};
+}
+export function spriteDirection(previous,next,fallback=0){
+ if(!previous||!next||previous.mapId!==next.mapId)return fallback;
+ const dx=next.x-previous.x,dy=next.y-previous.y;
+ if(!dx&&!dy)return fallback;
+ return Math.abs(dx)>Math.abs(dy)?(dx>0?3:2):(dy>0?0:1);
+}
