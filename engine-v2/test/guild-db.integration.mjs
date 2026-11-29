@@ -83,5 +83,10 @@ test('guild lifecycle preserves ownership, permissions, treasury and replay safe
   assert.equal((await guildEconomy(pool,a.id,leader.id)).economy.exp,'0');
   assert.equal((await pool.query('SELECT experience FROM characters WHERE id=$1',[leader.id])).rows[0].experience,'900');
   assert.notEqual(next.id,g.id);
+  await changeGuildInvite(pool,a.id,leader.id,{action:'invite',targetId:member.name});
+  await pool.query("UPDATE wallets SET balance=30 WHERE character_id=$1 AND currency_id='zeni'",[member.id]);
+  await createGuild(pool,b.id,member.id,{name:'Own Guild '+suffix,tag:'O'+suffix.slice(-4).toUpperCase(),currency:'zeni'});
+  assert.deepEqual((await guildInvites(pool,b.id,member.id)).invites,[]);
+  assert.deepEqual((await guildInvites(pool,a.id,leader.id)).outgoing,[]);
  }finally{await pool.end();}
 });
