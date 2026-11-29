@@ -13,9 +13,9 @@ async function body(req){
 export function worldEditorHandler(auth,repository,{initialSnapshot,publication=null}){
  return async(req,path)=>{
   const actions=new Map([[root,'current'],[root+'/history','history'],[root+'/save','save'],[root+'/restore','restore']]);
-  if(publication){actions.set(root+'/published','published');actions.set(root+'/publish','publish');}
+  if(publication){actions.set(root+'/published','published');actions.set(root+'/publish','publish');actions.set(root+'/geometry-review','geometry-review');actions.set(root+'/geometry-approve','geometry-approve');}
   const action=actions.get(path);if(!action)return null;
-  const method=['save','restore','publish'].includes(action)?'POST':'GET';
+  const method=['save','restore','publish','geometry-review','geometry-approve'].includes(action)?'POST':'GET';
   if(req.method!==method)return {...reply(405,{error:'method_not_allowed'}),headers:{Allow:method}};
   const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
   const account=token?await auth.authenticate(token):null;
@@ -25,6 +25,16 @@ export function worldEditorHandler(auth,repository,{initialSnapshot,publication=
   if(action==='history')return reply(200,{revisions:await repository.history()});
   if(action==='published'){const row=await publication.current();return reply(200,{publicationId:row?.id??null,revisionId:row?.revision_id??null});}
   let x;try{x=await body(req);}catch{return reply(400,{error:'invalid_request'});}
+  if(action==='geometry-review'||action==='geometry-approve'){
+   if(Object.keys(x).length!==1||typeof x.publicationId!=='string'||!uuid.test(x.publicationId))return reply(400,{error:'invalid_request'});
+   if(action==='geometry-approve'&&!account.roles.includes('admin'))return reply(403,{error:'forbidden'});
+   try{return reply(200,action==='geometry-review'?await publication.review(x.publicationId):await publication.approveGeometry({...x,actorAccountId:account.id}));}
+   catch(e){
+    if(e.message==='editor_publication_conflict')return reply(409,{error:e.message});
+    if(e.message==='geometry_review_failed')return reply(422,{error:e.message});
+    throw e;
+   }
+  }
   if(action==='publish'){
    if(Object.keys(x).length!==2||typeof x.revisionId!=='string'||!uuid.test(x.revisionId)||!Object.hasOwn(x,'expectedPublicationId')||!(x.expectedPublicationId===null||typeof x.expectedPublicationId==='string'&&uuid.test(x.expectedPublicationId)))return reply(400,{error:'invalid_request'});
    try{const row=await publication.publish({...x,actorAccountId:account.id});return reply(200,{publicationId:row.id,revisionId:row.revision_id});}
