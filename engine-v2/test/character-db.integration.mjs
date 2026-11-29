@@ -18,7 +18,16 @@ test('character creation uses published content and isolates accounts',async()=>
   assert.deepEqual(saved.baseVitals,{maxHp:300.6,maxKi:500.02});
   assert.deepEqual(saved.wallets,{gold:'0',zeni:'0',dragon_coin:'0'});
   assert.equal(await service.get(b.id,c.id),null);
-  assert.deepEqual(await service.list(b.id),[]);
+  assert.deepEqual(saved.battleStats,{bossWins:'0',pvpWins:'0',tournamentBattleWins:'0'});
+  const {rows:[revision]}=await pool.query("SELECT id FROM content_revisions WHERE status='published'");
+  const other=await service.create(b.id,{name:'Other '+suffix,raceId:'saiyan'});
+  for(const [hero,mode,outcome] of [[c.id,'boss','win'],[c.id,'boss','loss'],[c.id,'pvp','win'],[c.id,'pvp','draw'],[c.id,'tournament','win'],[other.id,'boss','win']]){
+   await pool.query("INSERT INTO battle_records(character_id,revision_id,mode,outcome,rounds,result) VALUES($1,$2,$3,$4,1,'{}'::jsonb)",[hero,revision.id,mode,outcome]);
+  }
+  assert.deepEqual((await service.get(a.id,c.id)).battleStats,{bossWins:'1',pvpWins:'1',tournamentBattleWins:'1'});
+  assert.deepEqual((await service.get(b.id,other.id)).battleStats,{bossWins:'1',pvpWins:'0',tournamentBattleWins:'0'});
+
+  assert.equal((await service.list(b.id)).length,1);
   await assert.rejects(service.create(a.id,{name:'Invalid',raceId:'unknown'}));
   await assert.rejects(service.create(a.id,{name:'warrior',raceId:'ziemianin'}));
   for(const raceId of ['majin','nameczanin','demon-mrozu'])await assert.rejects(service.create(a.id,{name:'Locked',raceId}),/invalid_character/);
