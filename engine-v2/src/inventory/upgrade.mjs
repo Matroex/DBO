@@ -5,7 +5,7 @@ import {validateItemScalingRules} from '../../dist/domain/item-scaling.js';
 import {resolveSmithBonuses} from '../../dist/domain/smith-bonuses.js';
 import {smithProfessionProgress} from '../../dist/domain/smith-profession.js';
 import {quoteQuality,qualityRecipeTier,validateQualityRecipes,defaultQualityRecipes} from '../../dist/domain/quality-upgrade.js';
-import {recordSmithExperience,loadSmithRules} from './smith-experience.mjs';
+import {recordSmithExperience,loadSmithRules,smithCheckpoints} from './smith-experience.mjs';
 import {changeWallet} from '../economy/wallet.mjs';
 
 function readCatalog(rows){
@@ -111,7 +111,7 @@ export async function listBagUpgrades(pool,{accountId,characterId,kind='upgrade'
      available:((quantityById.get(entry.id)??0n)-(entry.id===row.definition_id?BigInt(row.quantity):0n)).toString()}))});
   }
   await db.query('COMMIT');
-  return {smithRank:context.bonuses.smithRank,profession,gold:wallet?.balance??'0',items};
+  return {smithRank:context.bonuses.smithRank,profession,checkpoints:smithCheckpoints(context.smithRules),gold:wallet?.balance??'0',items};
  }catch(error){await db.query('ROLLBACK');throw error;}finally{db.release();}
 }
 
