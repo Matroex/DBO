@@ -20,7 +20,7 @@ function read(){
  else a.processed=Math.max(0,Math.min(a.minutes,Math.floor(finite(a.processed))));
  return s;
 }
-function save(s){localStorage.setItem(key(),JSON.stringify(s))}
+function save(s){window.DBILocalPost.write([[key(),s]])}
 const chance=lv=>Math.min(1,Math.max(.3,1-(lv-1)*.05)+((Number(window.DBIMasterSignBonus?.('spiritualPointChancePct'))||0)+(Number(window.DBIWorldInventory?.bonus?.('spiritualEarnChancePct'))||0))/100),needed=lv=>lv>=36?0:requirements[lv-1];
 function settle(){const s=read(),a=s.session;if(!a)return s;const until=Math.min(Date.now(),a.end);const complete=Math.max(0,Math.min(a.minutes,Math.floor((until-a.start)/60000)));let done=a.processed;if(done>=complete&&until<a.end)return s;while(done<complete){done++;if(s.level<36&&Math.random()<chance(s.level)){s.points+=1+.5*s.bonuses.progress;const extraChance=Number(window.DBIWorldInventory?.bonus?.('spiritualPointChancePct'))||0;if(extraChance>0&&Math.random()*100<extraChance)s.points+=1;while(s.level<36&&s.points>=needed(s.level)){s.points-=needed(s.level);s.level++;const pool=s.level===2&&s.bonuses.stats<5?['stats']:bonuses.map(b=>b[0]).filter(k=>s.bonuses[k]<5);const pick=pool[Math.floor(Math.random()*pool.length)];if(pick){s.bonuses[pick]++;s.log.unshift(`LV ${s.level}: ${bonuses.find(b=>b[0]===pick)[1]} +1`)}}if(s.level===36)s.points=0}}a.processed=done;if(until>=a.end){s.session=null;s.log.unshift(`Zakończono naukę ${a.minutes} min.`)}s.log=s.log.slice(0,15);save(s);return s}
 function isActive(){const s=settle();return !!s.session&&s.session.end>Date.now()}
