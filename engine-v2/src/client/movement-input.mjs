@@ -7,3 +7,14 @@ export function movementTarget(position,map,keys,distance=8){
  const y=Math.max(0,Math.min(map.height-0.001,position.y+dy*distance/length));
  return x===position.x&&y===position.y?null:{x,y};
 }
+
+export function nearbyPortals(position,map,radius=58){
+ if(!position||!map?.geometryApproved||position.mapId!==map.id||![position.x,position.y,radius].every(Number.isFinite)||radius<=0)return [];
+ return (map.portals??[]).filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)&&Math.hypot(position.x-p.x,position.y-p.y)<radius);
+}
+export function mapMarkers(world){
+ const map=world?.map;
+ if(!map||![map.width,map.height].every(n=>Number.isFinite(n)&&n>0))return [];
+ const points=[...(map.portals??[]).map(p=>({...p,kind:'portal',label:p.to})),...(world.pickups??[]).filter(p=>p.mapId===map.id).map(p=>({...p,kind:'pickup',label:p.name})),...(world.position?.mapId===map.id?[{...world.position,kind:'player',label:'Postać'}]:[])];
+ return points.filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=0&&p.y>=0&&p.x<map.width&&p.y<map.height);
+}

@@ -1,5 +1,5 @@
 import {createPlayerApi} from '/player-api.mjs';
-import {movementTarget} from '/movement-input.mjs';
+import {movementTarget,nearbyPortals,mapMarkers} from '/movement-input.mjs';
 import {bagPage,canEquip} from '/inventory-view.mjs';
 let inventoryPage=1;
 import {pendingLootBattle,receiveBattleLoot} from '/loot-receipt.mjs';
@@ -88,9 +88,10 @@ function renderWorld(){
  preserveOptions('questId',(w?.catalog??[]).map(q=>[q.id,q.name+(q.started?' · etap '+(q.stepIndex+1):' · nowe')]));
  renderQuest();
  renderPickups();
- preserveOptions('portalId',(w?.map?.portals??[]).map(p=>[p.id,p.to+' · '+p.x+', '+p.y]));
+ preserveOptions('portalId',nearbyPortals(p,w?.map).map(p=>[p.id,p.to+' · '+p.x+', '+p.y]));
+ renderWorldOverview();
  preserveOptions('encounter',(w?.map?.encounters??[]).map(e=>[e.id,e.name+' · '+e.mode]));
- const movementBlocked=busy||!w?.map?.geometryApproved||b?.status==='running'||!!view?.training;
+ const movementBlocked=busy||!w?.map?.geometryApproved||b?.status==='running'||!!view?.training||view?.spirit?.session?.status==='active';
  $('worldMove').disabled=movementBlocked;
  for(const button of $('movementPad').querySelectorAll('button'))button.disabled=movementBlocked||!p;
  $('portal').disabled=movementBlocked||!$('portalId').value;
@@ -103,6 +104,19 @@ function renderWorld(){
  $('lootReceipt').textContent=recovery?'Odbiór niepotwierdzony. Sprawdź wynik tej samej operacji.':receipt?'Serwer potwierdził odbiór łupu'+(receipt.replayed?' (odzyskano potwierdzenie)':'')+'. Pozycje ekwipunku: '+receipt.items.length+'.':' ';
  $('battleAutoStatus').textContent=b?.status==='running'?(battlePollPaused?'Automatyczna synchronizacja wstrzymana — odśwież stan walki.':'Automatyczna synchronizacja aktywna'):(b?.status==='finished'?'Wynik: '+(b.outcome??'—'):'');
  lines('battleEnemies',(b?.enemies??[]).map(e=>e.id+' · HP: '+e.hp+'/'+e.maxHp));
+}
+function renderWorldOverview(){
+ const canvas=$('worldOverview'),ctx=canvas.getContext('2d'),map=world?.map;
+ ctx.clearRect(0,0,canvas.width,canvas.height);
+ ctx.fillStyle='#152b38';ctx.fillRect(0,0,canvas.width,canvas.height);
+ if(!map||!Number.isFinite(map.width)||!Number.isFinite(map.height)||map.width<=0||map.height<=0)return;
+ const scale=Math.min(canvas.width/map.width,canvas.height/map.height),ox=(canvas.width-map.width*scale)/2,oy=(canvas.height-map.height*scale)/2;
+ ctx.fillStyle='#29454a';ctx.fillRect(ox,oy,map.width*scale,map.height*scale);
+ ctx.strokeStyle='#58717b';ctx.strokeRect(ox,oy,map.width*scale,map.height*scale);
+ for(const point of mapMarkers(world)){
+  ctx.fillStyle=point.kind==='player'?'#fff1ad':point.kind==='portal'?'#71c6ff':'#69d4a0';
+  ctx.beginPath();ctx.arc(ox+point.x*scale,oy+point.y*scale,point.kind==='player'?5:3,0,Math.PI*2);ctx.fill();
+ }
 }
 function nearbyPickups(){
  const p=world?.position;
@@ -251,8 +265,8 @@ for(const button of $('movementPad').querySelectorAll('button')){
  button.onpointerup=button.onpointercancel=button.onlostpointercapture=e=>movementPointers.delete(e.pointerId);
 }
 setInterval(async()=>{
- if(!movementAllowed()){clearMovement();return;}
  if(moving)return;
+ if(!movementAllowed()){clearMovement();return;}
  const keys=new Set([...movementKeys,...movementPointers.values()]);
  const target=movementTarget(world.position,world.map,keys);if(!target)return;
  moving=true;busy=true;
