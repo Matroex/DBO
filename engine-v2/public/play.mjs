@@ -496,7 +496,7 @@ function renderQuest(){
  $('questClaim').textContent=q?.button||'Odbierz etap';
  if(q?.started&&q.requirementReady===false)$('questDialog').textContent+='\n\nWymagania etapu nie zostały jeszcze spełnione.';
 }
-async function refresh(){upgradeSelection=null;if(!id()){view=world=null;return;}const next=await api.snapshot(id());const nextWorld=await api.worldSnapshot(id());view=next;world=nextWorld;lastActivityRefresh=Date.now();lastBattleAttempt=Date.now();battlePollPaused=false;}
+async function refresh(){upgradeSelection=null;if(!id()){view=world=null;return;}const character=id();const next=await api.snapshot(character);const nextWorld=await api.worldSnapshot(character);if(id()!==character)return;view=next;world=nextWorld;lastActivityRefresh=Date.now();lastBattleAttempt=Date.now();battlePollPaused=false;}
 async function roster(){
  const previous=id(),[characters,raceCatalog]=await Promise.all([api.characters(),api.races()]);
  const raceSelect=$('create').elements.raceId,previousRace=raceSelect.value;
@@ -634,8 +634,8 @@ setInterval(()=>{
  lastActivityRefresh=Date.now();
  void run(async()=>{
   const character=id();
-  const [training,spirit]=await Promise.all([api.training(character),api.spirit(character)]);
-  const [profile,combat]=await Promise.all([api.profile(character),api.combatStats(character)]);
+  const spirit=await api.spirit(character);
+  const [training,profile,combat]=await Promise.all([api.training(character),api.profile(character),api.combatStats(character)]);
  if(world?.available){const {catalog}=await api.questCatalog(character);world={...world,catalog};}
   if(id()===character&&view)view={...view,training:training.job,spirit,profile,combat};
  });
