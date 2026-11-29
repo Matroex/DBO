@@ -40,6 +40,7 @@ for(const [group,entries] of menuGroups){
 }
 const guildButton=document.createElement('button');guildButton.type='button';guildButton.dataset.page='guild';guildButton.textContent='GILDIA';guildButton.onclick=()=>{showPage('guild','GILDIA');if(currentPage==='guild')void refreshGuild();};$('nav').append(guildButton);
 function clearGuildText(){
+ $('guildActivityPanel').hidden=true;$('guildActivityRows').replaceChildren();$('guildAnnouncement').textContent='';
  $('guildEconomyPanel').hidden=true;$('guildEconomyRows').replaceChildren();$('guildPlanetBuy').hidden=true;
  $('guildRecruit').hidden=true;$('guildInvites').replaceChildren();$('guildInviteStatus').textContent='';
  $('guildTextPanels').hidden=true;
@@ -69,7 +70,15 @@ async function refreshGuild(){
   if(guild){
    $('guildMemberStatus').textContent='Pobieranie członków…';
    $('guildPlanetStatus').textContent='Pobieranie danych planety…';
-   const [{members},{planet},texts,{economy}]=await Promise.all([api.guildMembers(character),api.guildPlanet(character),api.guildNotes(character),api.guildEconomy(character)]);if(!current())return;
+   const [{members},{planet},texts,{economy},{activity}]=await Promise.all([api.guildMembers(character),api.guildPlanet(character),api.guildNotes(character),api.guildEconomy(character),api.guildActivity(character)]);if(!current())return;
+   $('guildActivityPanel').hidden=false;
+   $('guildAnnouncement').textContent=texts.message??'';
+   const actions={create:'założył(a) gildię',invite:'wysłał(a) zaproszenie',join:'dołączył(a) do gildii',leave:'opuścił(a) gildię',kick:'usunął(-ęła) członka',promote:'przekazał(a) przywództwo',permissions:'zmienił(a) uprawnienia',update_notes:'zmienił(a) notatki',update_message:'zmienił(a) ogłoszenie',deposit_zeni:'wpłacił(a) Zeni',deposit_exp:'przekazał(a) EXP',buy_planet:'kupił(a) planetę',upgrade_building:'rozbudował(a) budynek'};
+   const memberNames=new Map(members.map(m=>[m.id,m.name]));
+   lines('guildActivityRows',activity.length?activity.map(a=>{
+    const d=a.details??{},target=memberNames.get(d.targetId),detail=d.amount?' · '+d.amount:d.building?' · '+d.building+' LV '+d.level:d.planet?' · '+d.planet:target?' · '+target:'';
+    return new Date(a.created_at).toLocaleString('pl-PL')+' · '+a.actor+' '+(actions[a.action]??a.action)+detail;
+   }):['Brak wpisów.']);
    $('guildTextPanels').hidden=texts.notes===null;
    for(const [key,value] of [['Notes',texts.notes],['Message',texts.message]]){$('guild'+key).value=value??'';$('guild'+key).readOnly=!texts.editable;$('guild'+key+'Save').hidden=!texts.editable;}
    const buildingNames={hq:'Kwatera główna',pantry:'Spiżarnia',spirit:'Rozwój duchowy',arena:'Arena',training:'Trening',education:'Edukacja',smith:'Kuźnia',beds:'Regeneracja',wars:'Wojny',command:'Centrum dowodzenia'};
