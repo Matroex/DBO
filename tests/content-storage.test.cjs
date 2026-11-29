@@ -57,3 +57,14 @@ test('fallback lock serializes async work and survives rejection',async()=>{
  assert.equal(await second,2);
  assert.deepEqual(order,['first','second']);
 });
+test('shared loot schema enforces probability, quantity and chest limits',()=>{
+ const {content}=setup();
+ const row={id:'reward',chance:100,qty:4000};
+ assert.equal(content.validLootTable([row],'box'),true);
+ assert.equal(content.validLootTable([row],'reward'),false);
+ assert.equal(content.validLootTable([row,{id:'other',chance:1,qty:1}]),false);
+ assert.equal(content.validLootTable([]),true);
+ for(const bad of [null,{...row,chance:101},{...row,qty:1.5},{...row,id:''}]){
+  assert.equal(content.validLootRow(bad),false);
+ }
+});
