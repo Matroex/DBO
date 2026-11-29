@@ -1,10 +1,11 @@
+import {guildActivity} from './guild-activity.mjs';
 import {guildEconomy,changeGuildEconomy} from './guild-economy.mjs';
 import {changeGuildMember} from './guild-members.mjs';
 import {guildInvites,changeGuildInvite} from './guild-invites.mjs';
 import {updateGuildText} from './guild-notes.mjs';
 import {createGuild} from './guild-create.mjs';
 import {guildBonuses} from './guild-bonuses.mjs';
-const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/guild(?:\/(members|planet|notes|invites|economy))?$/i;
+const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/guild(?:\/(members|planet|notes|invites|economy|activity))?$/i;
 export function guildHandler(auth,pool){
  return async(req,path)=>{
   const match=pattern.exec(path);if(!match)return null;
@@ -34,6 +35,9 @@ export function guildHandler(auth,pool){
     if(['already_member','guild_name_taken','Insufficient funds','invite_exists','invite_missing','guild_full','guild_transfer_required','insufficient_funds','insufficient_exp','operation_conflict','wallet_overflow','guild_planet_owned','guild_planet_required','guild_level_conflict'].includes(e.message))return {status:409,body:{error:e.message==='Insufficient funds'?'insufficient_funds':e.message}};
     throw e;
    }
+  }
+  if(resource==='activity'){
+   try{return {status:200,body:await guildActivity(pool,account.id,id)};}catch(e){if(e.message==='not_found')return {status:404,body:{error:'not_found'}};throw e;}
   }
   if(resource==='economy'){
    try{return {status:200,body:await guildEconomy(pool,account.id,id)};}catch(e){if(e.message==='not_found')return {status:404,body:{error:'not_found'}};throw e;}
