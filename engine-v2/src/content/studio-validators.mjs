@@ -22,6 +22,7 @@ function reward(type,item,amount){
 }
 function quest(data){
  need(id(data.id)&&label(data.name)&&id(data.mapId)&&Array.isArray(data.steps)&&data.steps.length>0&&data.steps.length<=500);
+ if(data.legacyPrerequisite!==undefined&&data.legacyPrerequisite!==null){const p=data.legacyPrerequisite;need(record(p)&&id(p.kind)&&p.kind!==data.id&&(p.stage===undefined||integer(p.stage,1,500)));}
  for(const s of data.steps){
   need(record(s)&&id(s.mapId)&&typeof s.dialog==='string'&&s.dialog.length<=20000&&label(s.button));
   need(['none','story','level','kill','boss','item','upgrade','quest','climb','quest-victory','spirit-point','white-belt'].includes(s.requirement)&&integer(s.count,1));
