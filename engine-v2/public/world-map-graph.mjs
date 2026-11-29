@@ -14,3 +14,25 @@ export function analyzeMapGraph(maps,startId){
  const returnable=ids.has(startId)?walk(startId,id=>incoming.get(id)):new Set();
  return {links:links.map(l=>({...l,bidirectional:out.get(l.to).has(l.from)})),missing,components,isolated:[...ids].filter(id=>!out.get(id).size&&!incoming.get(id).size),unreachable:[...ids].filter(id=>!reachable.has(id)),noReturn:[...reachable].filter(id=>!returnable.has(id))};
 }
+
+export function linkReturnPortal(maps,{sourceId,portalId,targetPortalId,x,y,newId}){
+ const next=structuredClone(maps),source=next.find(m=>m.id===sourceId);
+ const key=p=>p.portalId||('xy:'+p.x+':'+p.y);
+ const portal=source?.portals?.find(p=>key(p)===portalId);
+ const dest=next.find(m=>m.id===portal?.to);
+ if(!portal||!dest||dest===source)throw Error('Nieprawidłowe połączenie.');
+ let back;
+ if(targetPortalId){
+  back=dest.portals.find(p=>key(p)===targetPortalId);
+  if(!back||back.to!==sourceId)throw Error('Portal powrotny musi prowadzić do mapy źródłowej.');
+ }else{
+  if(![x,y].every(Number.isFinite)||x<0||y<0||x>=dest.sizeX*32||y>=dest.sizeY*32)throw Error('Punkt portalu poza mapą.');
+  if(typeof newId!=='string'||!newId||dest.portals.some(p=>key(p)===newId||Math.hypot(p.x-x,p.y-y)<1))throw Error('Portal już istnieje w tym miejscu.');
+  back={portalId:newId,x,y,to:sourceId};dest.portals.push(back);
+ }
+ for(const [p,target] of [[portal,back],[back,portal]]){
+  p.arrivalMode='portal';p.targetPortalId=key(target);delete p.destinationArrival;
+ }
+ for(const m of [source,dest])if(m.geometry)m.geometry.complete=false;
+ return next;
+}
