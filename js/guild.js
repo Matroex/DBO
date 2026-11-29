@@ -205,7 +205,9 @@ function bindEconomy(root,shown){
   transact((g,id,save)=>{
    if(form.dataset.deposit==='exp'){
     const credit=amount+Math.floor(amount*buildingLevel(g,'command')/100);
-    g.depositedExp=(g.depositedExp||0)+credit;
+    const deposited=Number(g.depositedExp??0);
+    if(!Number.isSafeInteger(deposited)||deposited<0||!Number.isSafeInteger(credit)||!Number.isSafeInteger(deposited+credit))throw Error('Przekroczono limit depozytu EXP.');
+    g.depositedExp=deposited+credit;
     window.DBIGuildDonateExp(amount,save);
     return 'Przekazano '+credit+' EXP do depozytu.';
    }
