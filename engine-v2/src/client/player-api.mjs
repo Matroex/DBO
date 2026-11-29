@@ -22,6 +22,7 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch}={}){
   async logout(){try{if(token)await request('/auth/logout',{method:'POST'});}finally{token=null;}},
   me:()=>request('/auth/me'),
   searchGmMail:(kind,query)=>post('/gm/mail/search',{kind,query}),
+  grantGmItem:input=>post('/gm/items/grant',input),
   sendGmMail:input=>post('/gm/mail',input),
   characters:()=>request('/characters'),
   races:()=>request('/characters/races'),
