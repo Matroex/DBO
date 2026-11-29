@@ -106,7 +106,7 @@ export async function listBagUpgrades(pool,{accountId,characterId,kind='upgrade'
    items.push({id:row.id,name:source.name??row.definition_id,level:row.upgrade_level,qualityId:row.quality_id,quote,quoteKey:quoteKey(revision,row,quote),
     targetName:quote.targetId?(definitions.get(quote.targetId)?.name??quote.targetId):null,
     materials:quote.materials.map(entry=>({...entry,name:definitions.get(entry.id)?.name??entry.id,
-     available:(quantityById.get(entry.id)??0n).toString()}))});
+     available:((quantityById.get(entry.id)??0n)-(entry.id===row.definition_id?BigInt(row.quantity):0n)).toString()}))});
   }
   await db.query('COMMIT');
   return {smithRank:context.bonuses.smithRank,profession,gold:wallet?.balance??'0',items};
