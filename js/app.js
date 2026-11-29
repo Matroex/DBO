@@ -435,15 +435,15 @@ function dbiOpenRankProfile(character){
 // Arena PvP: jedynie prawdziwe postacie z lokalnego zapisu.
 // Rozstrzyganie pojedynków i naliczanie sławy zostaną podłączone do przyszłego silnika PvP.
 const DBI_ARENA_REFRESH_LIMIT=2,DBI_ARENA_DAILY_FIGHTS=10,DBI_ARENA_COOLDOWN=30*60*1000;
-const dbiArenaKey=()=>`dboidle_arena_v1_${dbiActive?.id||'unknown'}`;
+const dbiArenaKey=(id=dbiActive?.id)=>`dboidle_arena_v1_${id||'unknown'}`;
 const dbiArenaToday=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
-function dbiArenaState(){
- const raw=dbiRankRead(dbiArenaKey(),{}),today=dbiArenaToday();
+function dbiArenaState(id=dbiActive?.id){
+ const stored=dbiRankRead(dbiArenaKey(id),{}),raw=stored&&typeof stored==='object'&&!Array.isArray(stored)?stored:{},today=dbiArenaToday();
  return {day:today,refreshes:raw.day===today?Math.min(2,Math.max(0,Number(raw.refreshes)||0)):0,
  fights:raw.day===today?Math.min(10,Math.max(0,Number(raw.fights)||0)):0,
  opponents:raw.day===today&&Array.isArray(raw.opponents)?raw.opponents:[],
  lastFight:Number(raw.lastFight)||0,
- opponentCooldowns:raw.opponentCooldowns&&typeof raw.opponentCooldowns==='object'?raw.opponentCooldowns:{}};
+ opponentCooldowns:raw.opponentCooldowns&&typeof raw.opponentCooldowns==='object'&&!Array.isArray(raw.opponentCooldowns)?raw.opponentCooldowns:{}};
 }
 function dbiArenaSave(state){localStorage.setItem(dbiArenaKey(),JSON.stringify(state))}
 function dbiArenaFame(c){return Number(dbiRankRead('dboidle_dashboard_v1_'+c.id,{})?.fame??c.fame??500)||0}
@@ -1029,25 +1029,27 @@ function dbiArenaBattlePlaceholder(opponent){
  const myFame=dbiArenaFame(self),enemyFame=dbiArenaFame(opponent);
  const cost=dbiArenaFameLoss(myFame,enemyFame);
  const playerStats=dbiArenaPvpStats(self,true);
+ let settled=false;
  const started=window.DBIStoryCombat?.open?.({
   mode:'pvp',playerName:self.name,playerRace:self.race||'Wojownik',
   playerStats,
   opponentName:opponent.name,
   opponentStats:dbiArenaPvpStats(opponent,false),
   onFinish:(outcome)=>{
-   const next=dbiArenaState();
+   if(settled||!['win','loss','draw'].includes(outcome))return 0;
+   const next=dbiArenaState(self.id);
    next.fights=Math.min(DBI_ARENA_DAILY_FIGHTS,next.fights+1);
    // Cooldown jest zapisywany już w chwili rozpoczęcia pojedynku.
    // Remis nie zmienia slawy. Wygrana ze znacznie slabszym kosztuje
    // punkty wedlug istniejacego przelicznika, zamiast dawac +10.
    const change=outcome==='draw'?0:outcome==='loss'?-10:cost>0?-cost:10;
    const gloryBonus=outcome==='win'?playerStats.gloryBonus:0;
-   const writes=[[dbiArenaKey(),next]];
+   const writes=[[dbiArenaKey(self.id),next]];
    if(change!==0||gloryBonus||outcome==='win'){
     const own=window.DBIPulpit.read(self.id),enemy=window.DBIPulpit.read(opponent.id);
     if(change!==0||gloryBonus){
-     own.fame=Math.trunc(myFame+change+gloryBonus);
-     enemy.fame=Math.trunc(enemyFame-change);
+     own.fame=Math.trunc(Number(own.fame)+change+gloryBonus);
+     enemy.fame=Math.trunc(Number(enemy.fame)-change);
      if(!Number.isFinite(own.fame)||!Number.isFinite(enemy.fame))return 0;
      writes.push(['dboidle_dashboard_v1_'+opponent.id,enemy]);
     }
@@ -1056,6 +1058,7 @@ function dbiArenaBattlePlaceholder(opponent){
    }
    try{window.DBILocalPost.write(writes)}
    catch(error){console.error('Zapis wyniku PvP:',error);alert('Nie udało się zapisać wyniku pojedynku.');return 0;}
+   settled=true;
    if(document.querySelector('.dbi-arena'))renderBattlefield();
    return change+gloryBonus;
   }
