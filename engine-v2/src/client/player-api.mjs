@@ -23,6 +23,8 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch}={}){
   me:()=>request('/auth/me'),
   searchGmMail:(kind,query)=>post('/gm/mail/search',{kind,query}),
   grantGmItem:input=>post('/gm/items/grant',input),
+  getGmInventory:characterId=>post('/gm/inventory/read',{characterId}),
+  editGmInventory:input=>post('/gm/inventory/edit',input),
   getGmHistory:characterId=>post('/gm/history',{characterId}),
   getGmStats:characterId=>post('/gm/stats/read',{characterId}),
   setGmStat:input=>post('/gm/stats/set',input),
