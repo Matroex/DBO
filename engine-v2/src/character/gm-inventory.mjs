@@ -18,6 +18,7 @@ export async function getGmInventory(pool,actorId,characterId){
    const def=byId.get(item.definition_id);
    item.name=def?.name??item.definition_id;
    item.qualities=def?.qualityIds??[];
+   item.canEditUpgrade=!!def&&!def.stackable&&!['materiał','uzytkowy','quest','chi','symbol','stroj','esencja','scouter'].includes(def.slot);
   }
   await c.query('COMMIT');return {character,items};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
