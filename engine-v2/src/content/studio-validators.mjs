@@ -83,8 +83,8 @@ export function validateStudioDefinition(kind,data,definitionId){
  else if(kind==='quality_rules'){validateQualityCatalog(data);}
  else if(kind==='item'){validateItemDefinition(data);}
  else if(kind==='plan_rules'){validatePlanConfig(data);}
- else if(kind==='pickup'){validatePickup(data,data.id);}
- else if(kind==='technique'){validateTechniqueDefinition(data,data.id);}
+ else if(kind==='pickup'){validatePickup(data,definitionId??data.id);}
+ else if(kind==='technique'){validateTechniqueDefinition(data,definitionId??data.id);}
  else throw Error('unsupported_content_kind');
  return structuredClone(data);
 }
