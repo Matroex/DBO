@@ -40,6 +40,7 @@ for(const [group,entries] of menuGroups){
 }
 const guildButton=document.createElement('button');guildButton.type='button';guildButton.dataset.page='guild';guildButton.textContent='GILDIA';guildButton.onclick=()=>{showPage('guild','GILDIA');if(currentPage==='guild')void refreshGuild();};$('nav').append(guildButton);
 function clearGuildText(){
+ $('guildRecruit').hidden=true;$('guildInvites').replaceChildren();$('guildInviteStatus').textContent='';
  $('guildTextPanels').hidden=true;
  for(const key of ['Notes','Message']){$('guild'+key).value='';$('guild'+key).readOnly=true;$('guild'+key+'Save').hidden=true;}
 }
@@ -51,9 +52,16 @@ async function refreshGuild(){
  $('guildMembers').replaceChildren();$('guildBuildings').replaceChildren();$('guildPlanetStatus').textContent='';$('guildMemberStatus').textContent='';
  $('guildStatus').textContent='Pobieranie danych gildii…';$('guildRows').replaceChildren();
  try{
-  const {guild}=await api.guild(character);
+  const [{guild},{invites}]=await Promise.all([api.guild(character),api.guildInvites(character)]);
   if(!current())return;
   $('guildCreate').hidden=!!guild;
+  $('guildRecruit').hidden=!guild?.canRecruit;
+  $('guildInviteStatus').textContent=invites.length?'Oczekujące zaproszenia: '+invites.length:'Brak oczekujących zaproszeń.';
+  for(const invite of invites){
+   const row=document.createElement('div'),label=document.createElement('span');row.className='dbi-stat-row';label.textContent=invite.name+(invite.tag?' ['+invite.tag+']':'');row.append(label);
+   for(const [action,title] of [['accept','Akceptuj'],['decline','Odrzuć']]){if(action==='accept'&&guild)continue;const b=document.createElement('button');b.type='button';b.textContent=title;b.onclick=()=>{if(current())void submitGuildInvite(action,invite.guild_id);};row.append(b);}
+   $('guildInvites').append(row);
+  }
   $('guildStatus').textContent=guild?guild.name+(guild.tag?' ['+guild.tag+']':'')+' · Poziom gildii: '+guild.level+' · Członkowie: '+guild.memberCount:'Nie należysz do gildii.';
   const names={hp:'HP',ki:'KI',stats:'Statystyki',attack:'Atak',hpPct:'HP (%)',kiPct:'KI (%)',statsPct:'Statystyki (%)',damagePct:'Obrażenia (%)',defensePct:'Obrona (%)',mobLevel:'Poziom mobów',training:'Trening',education:'Edukacja',smith:'Kowalstwo',regen:'Regeneracja',warLimitBonus:'Limit wojen',depositExpPct:'EXP depozytu (%)'};
   if(guild)statRows('guildRows',Object.entries(guild.bonuses??{}).filter(([,v])=>v!==0).map(([k,v])=>[names[k]??k,v]));
@@ -73,6 +81,13 @@ async function refreshGuild(){
  }catch(e){if(current()){$('guildStatus').textContent='Nie udało się pobrać danych gildii: '+e.message;$('guildMemberStatus').textContent='';$('guildPlanetStatus').textContent='';}}
 }
 $('guildRefresh').onclick=()=>void refreshGuild();
+async function submitGuildInvite(action,targetId){
+ if(busy||currentPage!=='guild'||!id())return;
+ const character=id();let saved=false;
+ await run(async()=>{await api.changeGuildInvite(character,action,targetId);saved=true;if(action==='invite')$('guildRecruit').reset();if(action==='accept')await refresh();});
+ if(saved&&character===id()&&currentPage==='guild')await refreshGuild();
+}
+$('guildRecruit').onsubmit=event=>{event.preventDefault();if(!$('guildRecruit').hidden)void submitGuildInvite('invite',$('guildRecruitName').value.trim());};
 for(const [key,field] of [['Notes','notes'],['Message','message']]){
  $('guild'+key+'Form').onsubmit=async event=>{
   event.preventDefault();if(busy||currentPage!=='guild'||$('guild'+key).readOnly||$('guildTextPanels').hidden)return;
