@@ -170,7 +170,25 @@ function renderQuest(){
 async function refresh(){upgradeSelection=null;if(!id()){view=world=null;return;}const next=await api.snapshot(id());const nextWorld=await api.worldSnapshot(id());view=next;world=nextWorld;lastActivityRefresh=Date.now();lastBattleAttempt=Date.now();battlePollPaused=false;}
 async function roster(){const previous=id(),[characters,raceCatalog]=await Promise.all([api.characters(),api.races()]);const raceSelect=$('create').elements.raceId,previousRace=raceSelect.value;raceSelect.replaceChildren(...raceCatalog.races.map(r=>{const option=new Option(r.name+(r.creationEnabled?'':' — wkrótce'),r.id);option.disabled=!r.creationEnabled;return option;}));const enabled=raceCatalog.races.filter(r=>r.creationEnabled);raceSelect.value=enabled.some(r=>r.id===previousRace)?previousRace:enabled[0]?.id??'';raceSelect.disabled=!enabled.length;options('character',characters.map(c=>[c.id,c.name+' · '+c.level]));if(characters.some(c=>c.id===previous))$('character').value=previous;await refresh();void showTrainingPreview();}
 async function run(fn){if(busy)return;busy=true;render();$('status').textContent='';try{await fn();}catch(e){$('status').textContent='Błąd: '+e.message;if(!api.authenticated()){view=world=null;options('character',[]);}}finally{busy=false;render();}}
-$('login').onsubmit=e=>{e.preventDefault();const {login,password}=Object.fromEntries(new FormData(e.currentTarget)),register=e.submitter?.value==='register';e.currentTarget.reset();run(async()=>{if(register)await api.register(login,password);await api.login(login,password);await roster();});};
+let registering=false;
+function authMode(value){
+ registering=value;
+ $('tabLogin').classList.toggle('selected',!value);$('tabRegister').classList.toggle('selected',value);
+ $('confirmGroup').hidden=!value;$('confirm').required=value;
+ $('password').autocomplete=value?'new-password':'current-password';
+ $('submitButton').textContent=value?'Zarejestruj':'Zaloguj';$('otherButton').textContent=value?'Zaloguj':'Zarejestruj';
+ $('message').textContent='';
+}
+$('tabLogin').onclick=()=>authMode(false);$('tabRegister').onclick=()=>authMode(true);
+$('otherButton').onclick=()=>authMode(!registering);
+$('showPassword').onclick=()=>{$('password').type=$('password').type==='password'?'text':'password';};
+$('login').onsubmit=e=>{
+ e.preventDefault();const {login,password,confirm}=Object.fromEntries(new FormData(e.currentTarget)),register=registering;
+ if(register&&password!==confirm){$('message').textContent='Hasła nie są identyczne.';return;}
+ $('message').textContent='';e.currentTarget.reset();
+ run(async()=>{try{if(register)await api.register(login,password);await api.login(login,password);await roster();}
+ catch(error){$('message').textContent=({invalid_credentials:'Nieprawidłowy login lub hasło.',registration_unavailable:'Login jest niedostępny.',rate_limited:'Zbyt wiele prób. Spróbuj później.'})[error.message]??'Błąd: '+error.message;throw error;}});
+};
 $('create').onsubmit=e=>{e.preventDefault();const {name,raceId}=Object.fromEntries(new FormData(e.currentTarget));run(async()=>{if(!raceId||e.currentTarget?.elements?.raceId?.selectedOptions?.[0]?.disabled)throw Error('Wybierz dostępną rasę.');await api.create(name,raceId);await roster();});};
 $('logout').onclick=()=>run(async()=>{try{await api.logout();}finally{layout=null;lootRecovery=lootReceipt=null;view=world=null;options('character',[]);}});
 $('character').onchange=()=>{inventoryPage=1;layout=null;lootRecovery=lootReceipt=null;view=world=null;run(refresh);};$('refresh').onclick=()=>run(refresh);
