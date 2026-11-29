@@ -1,3 +1,4 @@
+import {questUpgradeDestination} from './quest-upgrade.mjs';
 import {isDeferredQuestItem} from './deferred-quest-items.mjs';
 import {validateCraftCatalog,craftReferenceIssues} from './craft-definition.mjs';
 import {validateStudioDefinition,editableStudioKinds} from './studio-validators.mjs';
@@ -76,6 +77,10 @@ export function auditStudioContent(definitions,maps){
     const candidates=definitions.filter(d=>d.kind==='enemy'&&d.data?.mode==='mob'&&d.data.name===s.target&&d.data.mapId===s.mapId);
     if(!candidates.length)add(id,i,'missing_kill_enemy',s.target);
     else if(s.killVariants?.length&&!candidates.some(d=>s.killVariants.includes(d.data.variant-1)))add(id,i,'missing_kill_variant',s.target);
+   }
+   if(s.requirement==='upgrade'){
+    const candidates=s.upgradePolicy?.selection==='any'?[...itemCatalog]:[[s.target,itemCatalog.get(s.target)]];
+    if(!candidates.some(([itemId,data])=>data&&Array.from({length:10},(_,level)=>level).some(level=>questUpgradeDestination(s,{...data,id:itemId},level)!==null)))add(id,i,'missing_upgrade_candidate',s.upgradePolicy?.selection==='any'?s.upgradePolicy.slots?.join(','):s.target);
    }
    if(s.requirement==='quest'||s.requirement==='quest-victory')dependency(s.requiredQuestId,i,s.requirement==='quest-victory'?s.requiredStepIndex:undefined);
    for(const r of Array.isArray(s.additionalItems)?s.additionalItems:[])if(!items.has(r?.itemId))add(id,i,'missing_item',r?.itemId);

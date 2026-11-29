@@ -53,3 +53,14 @@ test('kill variant restrictions must allow at least one matching enemy',()=>{
  q.data.steps[0].killVariants=[0,1];assert.equal(missing(),false);
  q.data.steps[0].killVariants=[];assert.equal(missing(),false);
 });
+
+test('quest upgrade requires at least one eligible catalog item',()=>{
+ const item={kind:'item',id:'sword',data:{name:'Sword',slot:'bron',stackable:false,qualityIds:['common']}};
+ const q=quest('smith',{requirement:'upgrade',target:'sword',upgradeFrom:0,upgradeTo:1});
+ const missing=()=>auditStudioContent([q,item],maps).issues.some(i=>i.code==='missing_upgrade_candidate');
+ assert.equal(missing(),false);
+ q.data.steps[0].target='missing';assert.equal(missing(),true);
+ q.data.steps[0].upgradePolicy={selection:'any',mode:'relative',slots:['bron'],value:1};assert.equal(missing(),false);
+ q.data.steps[0].upgradePolicy.slots=['buty'];assert.equal(missing(),true);
+ q.data.steps[0].upgradePolicy.slots=['bron'];item.data.stackable=true;assert.equal(missing(),true);
+});
