@@ -30,6 +30,15 @@ export function linkReturnPortal(maps,{sourceId,portalId,targetPortalId,x,y,newI
   if(typeof newId!=='string'||!newId||dest.portals.some(p=>key(p)===newId||Math.hypot(p.x-x,p.y-y)<1))throw Error('Portal już istnieje w tym miejscu.');
   back={portalId:newId,x,y,to:sourceId};dest.portals.push(back);
  }
+ // Reject conflicting inbound references and existing links instead of silently
+ // orphaning a third portal. A repeated request for the same pair is safe.
+ for(const [owner,p,targetOwner,target] of [[source,portal,dest,back],[dest,back,source,portal]]){
+  if(p.arrivalMode==='portal'&&p.targetPortalId!==key(target))throw Error('Portal posiada inne powiązanie. Najpierw je usuń.');
+  for(const m of next)for(const q of m.portals??[]){
+   if(q===target&&m===targetOwner)continue;
+   if(q.to===owner.id&&q.arrivalMode==='portal'&&q.targetPortalId===key(p))throw Error('Inny portal już wskazuje to połączenie.');
+  }
+ }
  for(const [p,target] of [[portal,back],[back,portal]]){
   p.arrivalMode='portal';p.targetPortalId=key(target);delete p.destinationArrival;
  }
