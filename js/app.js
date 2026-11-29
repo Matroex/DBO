@@ -5000,11 +5000,16 @@ const DBI_WALLET_KEY='dboidle_dragon_wallet_v1_'+String(dbiActive?.id||'test');
 const DBI_DAILY_REWARD_ITEM='smith-symbol';
 const DBI_DRAGON_COIN_ICON='<img class="dbi-dragon-coin-icon" src="assets/ui/dragon-coin.png" alt="" width="16" height="16">';
 function dbiToday(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
+function dbiDailyCount(value){
+ const number=Number(value);
+ return Number.isFinite(number)?Math.min(Number.MAX_SAFE_INTEGER,Math.max(0,Math.floor(number))):0;
+}
 function dbiDailyRead(){
  const day=dbiToday();
  let data=null;try{data=JSON.parse(localStorage.getItem(DBI_DAILY_KEY)||'null')}catch{}
- if(!data||data.day!==day)data={day,kills:0,bosses:0,quests:0,claimed:[false,false,false],points:0};
- return data;
+ if(!data||typeof data!=='object'||Array.isArray(data)||data.day!==day)return {day,kills:0,bosses:0,quests:0,claimed:[false,false,false],points:0};
+ const claimed=Array.from({length:3},(_,i)=>data.claimed?.[i]===true);
+ return {...data,day,kills:dbiDailyCount(data.kills),bosses:dbiDailyCount(data.bosses),quests:dbiDailyCount(data.quests),claimed,points:Math.floor(claimed.filter(Boolean).length/3)};
 }
 function dbiDailyBossWins(data){
  const characterId=String(dbiActive?.id||'test');
@@ -5013,10 +5018,14 @@ function dbiDailyBossWins(data){
  return Math.max(Number(data.bosses)||0,wins);
 }
 function dbiDailySave(data){localStorage.setItem(DBI_DAILY_KEY,JSON.stringify(data))}
-function dbiWalletRead(){try{const v=JSON.parse(localStorage.getItem(DBI_WALLET_KEY)||'null');return v&&typeof v==='object'?v:{coins:0,signs:[]}}catch{return {coins:0,signs:[]}}}
+function dbiWalletRead(){
+ let raw;try{raw=JSON.parse(localStorage.getItem(DBI_WALLET_KEY)||'null')}catch{}
+ const wallet=raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{};
+ return {...wallet,coins:dbiDailyCount(wallet.coins),activityPoints:dbiDailyCount(wallet.activityPoints),signs:Array.isArray(wallet.signs)?wallet.signs:[]};
+}
 function dbiDailyRecord(type,amount=1){
  const data=dbiDailyRead();if(!['kills','bosses','quests'].includes(type))return;
- data[type]=Math.max(0,Number(data[type]||0)+Math.max(0,Math.floor(Number(amount)||0)));
+ data[type]=dbiDailyCount(data[type]+dbiDailyCount(amount));
  dbiDailySave(data);
 }
 window.DBIDaily={record:dbiDailyRecord,refresh:()=>{if(document.querySelector('.dbi-daily'))renderDailyActivities()}};
