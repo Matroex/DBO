@@ -350,7 +350,7 @@ window.DBIGmContentEditor=(()=>{
    }
    try{
     if(!removeEntry){
-     if(data.materials&&!service.validMaterials(data.materials,itemId=>catalog.has(itemId)&&(!(evolution||upgrades)||itemId!==source)))throw Error('Wybierz odrębne składniki z katalogu.');
+     if(data.materials&&!service.validRecipeCost(data,itemId=>catalog.has(itemId)&&(!(evolution||upgrades)||itemId!==source),{requireGold:!upgrades,requireChance:!evolution,allowZeroChance:upgrades}))throw Error('Sprawdź koszty, szansę powodzenia i odrębne składniki z katalogu.');
      const required=service.raceId(catalog.get(evolution||upgrades&&data.target?data.target:source)?.requiredRace);
      if(required&&required!==(evolution||upgrades?race.value:data.race))throw Error('Rasa receptury musi odpowiadać rasie przedmiotu wynikowego.');
     }
