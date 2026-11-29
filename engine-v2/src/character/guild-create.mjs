@@ -1,3 +1,4 @@
+import {recordGuildActivity} from './guild-activity.mjs';
 import {randomUUID} from 'node:crypto';
 import {changeWallet} from '../economy/wallet.mjs';
 export async function createGuild(pool,accountId,characterId,input){
@@ -16,6 +17,7 @@ export async function createGuild(pool,accountId,characterId,input){
   const {rows:[guild]}=await c.query('INSERT INTO guilds(name,tag,leader_id) VALUES($1,$2,$3) RETURNING id,name,tag,level,leader_id',[name,tag,characterId]);
   await changeWallet(c,{characterId,currencyId:input.currency,delta:input.currency==='gold'?-10000000n:-30n,operationId:randomUUID(),reason:'guild_creation'});
   await c.query('INSERT INTO guild_members(character_id,guild_id) VALUES($1,$2)',[characterId,guild.id]);
+  await recordGuildActivity(c,guild.id,characterId,'create');
   await c.query('COMMIT');
   return guild;
  }catch(e){await c.query('ROLLBACK');if(e.code==='23505')throw Error('guild_name_taken');throw e;}finally{c.release();}
