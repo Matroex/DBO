@@ -28,6 +28,8 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch}={}){
   combatStats:id=>request(character(id,'/combat-stats')),
   guild:id=>request(character(id,'/guild')),
   createGuild:(id,name,tag,currency)=>post(character(id,'/guild'),{name,tag,currency}),
+  guildInvites:id=>request(character(id,'/guild/invites')),
+  changeGuildInvite:(id,action,targetId)=>post(character(id,'/guild/invites'),{action,targetId}),
   guildMembers:id=>request(character(id,'/guild/members')),
   guildPlanet:id=>request(character(id,'/guild/planet')),
   guildNotes:id=>request(character(id,'/guild/notes')),
