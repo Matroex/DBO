@@ -165,6 +165,21 @@ export class QuestService{
    return collectMapPickup(c,{characterId,revisionId:r.id,pickupId});
   });
  }
+ async catalog(accountId,characterId){
+  return locked(this.pool,accountId,characterId,async c=>{
+   const {rows:[loc]}=await c.query('SELECT map_id FROM character_world_location WHERE character_id=$1',[characterId]);
+   const {rows}=await c.query(`SELECT d.definition_id AS id,d.data,p.step_index,p.completed,p.quest_id
+    FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id
+    LEFT JOIN character_quest_progress p ON p.character_id=$1 AND p.quest_id=d.definition_id
+    WHERE d.kind='quest' AND ((p.quest_id IS NULL AND r.status='published') OR p.revision_id=d.revision_id)
+    ORDER BY d.definition_id`,[characterId]);
+   return rows.flatMap(row=>{
+    const q=row.data,index=row.step_index??0,s=q.steps?.[index];
+    if(row.completed||!s||(row.quest_id?s.mapId:q.mapId)!==loc?.map_id)return [];
+    return [{id:row.id,name:q.name,started:!!row.quest_id,stepIndex:index,dialog:s.dialog??'',button:s.button??'',requirement:s.requirement,target:s.target??'',count:s.count??0}];
+   });
+  });
+ }
  async list(accountId,characterId){
   return locked(this.pool,accountId,characterId,async c=>(await c.query('SELECT quest_id,revision_id,step_index,completed FROM character_quest_progress WHERE character_id=$1 ORDER BY started_at,quest_id',[characterId])).rows);
  }
