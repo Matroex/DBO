@@ -14,6 +14,7 @@ import {planHandler} from './inventory/plan-http.mjs';
 import {skillsHandler} from './character/skills-http.mjs';
 import {combatStatsHandler} from './character/combat-stats-http.mjs';
 import {inventoryHandler} from './inventory/inventory-http.mjs';
+import {worldSettingsHandler} from './battle/world-settings-http.mjs';
 import {worldStatusHandler} from './battle/world-status-http.mjs';
 import {worldCommandHandler,createGuardedWorldService} from './battle/world-command-http.mjs';
 import {worldPositionHandler,createPositionService} from './battle/world-position-http.mjs';
@@ -109,6 +110,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
  const training=service?trainingHandler(service,new TrainingService(pool)):null;
  const spirit=service?spiritHandler(service,new SpiritService(pool)):null;
  // Read-only owned battle recovery is independent of map adapters.
+ const worldSettings=service?worldSettingsHandler(service,pool):null;
  const worldStatus=service?worldStatusHandler(service,pool):null;
  const worldCommands=worldAdapters?worldCommandHandler(service,createGuardedWorldService(pool,{loadMap:worldAdapters.loadMap})):null;
  const worldMap=worldAdapters?.inspectMap?worldMapHandler(service,pool,worldAdapters.inspectMap,worldAdapters.movement?.loadMovementRules?worldAdapters.movement:null):null;
@@ -157,7 +159,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
    }
    if(path==='/api/v1/ready'&&req.method==='GET'){
     result=await databaseReady(pool)?{status:200,body:{status:'ready'}}:{status:503,body:{status:'not_ready'}};
-   }else result=(auth?await auth(req,path):null)??(characters?await characters(req,path):null)??(skills?await skills(req,path):null)??(combatStats?await combatStats(req,path):null)??(inventory?await inventory(req,path):null)??(plans?await plans(req,path):null)??(upgrades?await upgrades(req,path):null)??(worldStatus?await worldStatus(req,path):null)??(worldCommands?await worldCommands(req,path):null)??(worldPosition?await worldPosition(req,path):null)??(worldMap?await worldMap(req,path):null)??(editor?await editor(req,path):null)??(quests?await quests(req,path):null)??(spirit?await spirit(req,path):null)??(techniques?await techniques(req,path):null)??(combatLayouts?await combatLayouts(req,path):null)??(training?await training(req,path):null)??(studio?await studio(req,path):null)??route(req.method??'',path);
+   }else result=(auth?await auth(req,path):null)??(characters?await characters(req,path):null)??(skills?await skills(req,path):null)??(combatStats?await combatStats(req,path):null)??(inventory?await inventory(req,path):null)??(plans?await plans(req,path):null)??(upgrades?await upgrades(req,path):null)??(worldSettings?await worldSettings(req,path):null)??(worldStatus?await worldStatus(req,path):null)??(worldCommands?await worldCommands(req,path):null)??(worldPosition?await worldPosition(req,path):null)??(worldMap?await worldMap(req,path):null)??(editor?await editor(req,path):null)??(quests?await quests(req,path):null)??(spirit?await spirit(req,path):null)??(techniques?await techniques(req,path):null)??(combatLayouts?await combatLayouts(req,path):null)??(training?await training(req,path):null)??(studio?await studio(req,path):null)??route(req.method??'',path);
   }catch(error){
    // Optional trusted diagnostic hook; never expose internal errors to clients.
    try{onInternalError?.(error,{method:req.method});}catch{}
