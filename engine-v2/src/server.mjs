@@ -77,8 +77,9 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldEdit
  }}):null;
  const quests=testWorld?questHandler(service,new QuestService(pool,{loadMap:worldTestAdapters.loadMap})):null;
  const combatLayouts=testWorld?combatLayoutHandler(service,pool):null;
- const training=testWorld?trainingHandler(service,new TrainingService(pool)):null;
- const spirit=testWorld?spiritHandler(service,new SpiritService(pool)):null;
+ // These character services do not require world geometry adapters.
+ const training=service?trainingHandler(service,new TrainingService(pool)):null;
+ const spirit=service?spiritHandler(service,new SpiritService(pool)):null;
  const worldStatus=testWorld?worldStatusHandler(service,pool):null;
  const worldCommands=testWorld?worldCommandHandler(service,createGuardedWorldService(pool,{loadMap:worldTestAdapters.loadMap})):null;
  const worldPosition=testWorld?worldPositionHandler(service,createPositionService(pool,worldTestAdapters.movement,worldTestAdapters.portals)):null;
