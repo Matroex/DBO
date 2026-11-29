@@ -70,6 +70,12 @@ export function auditStudioContent(definitions,maps){
    if(!s||typeof s!=='object')continue;
    if(!mapIds.has(s.mapId))add(id,i,'missing_map',s.mapId);
    if(s.teleport&&!mapIds.has(s.teleport.mapId))add(id,i,'missing_teleport_map',s.teleport.mapId);
+   const outside=(point,mapId)=>{
+    const map=maps.find(m=>m.id===mapId);
+    return point&&map&&Number.isFinite(map.sizeX)&&Number.isFinite(map.sizeY)&&(point.x<0||point.y<0||point.x>map.sizeX*32||point.y>map.sizeY*32);
+   };
+   if(outside(s.point,s.mapId))add(id,i,'quest_point_outside_map',s.mapId);
+   if(outside(s.teleport,s.teleport?.mapId))add(id,i,'teleport_outside_map',s.teleport.mapId);
    if(['item','white-belt'].includes(s.requirement)&&!items.has(s.target)&&!isDeferredQuestItem(id,i,s.target))add(id,i,'missing_item',s.target);
    if(s.requirement==='boss'&&!definitions.some(d=>d.kind==='enemy'&&d.id===s.target&&d.data?.mode==='boss'&&d.data.mapId===s.mapId))add(id,i,'missing_boss',s.target);
    // Kill counters use the displayed enemy name and map, not the definition ID.

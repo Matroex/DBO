@@ -73,3 +73,14 @@ test('malformed quest restrictions are reported rather than crashing publication
  assert.equal(report.ok,false);
  for(const id of ['hunt','smith'])assert.ok(report.issues.some(i=>i.id===id&&i.code==='invalid_definition'));
 });
+
+test('quest and teleport coordinates are checked against their respective map dimensions',()=>{
+ const world=[{id:'laguna',sizeX:10,sizeY:20},{id:'town',sizeX:20,sizeY:10}];
+ const q=quest('travel',{point:{x:321,y:100},teleport:{mapId:'town',mode:'spawn',x:500,y:321}});
+ let report=auditStudioContent([q],world);
+ assert.ok(report.issues.some(i=>i.code==='quest_point_outside_map'));
+ assert.ok(report.issues.some(i=>i.code==='teleport_outside_map'));
+ q.data.steps[0].point.x=300;q.data.steps[0].teleport.y=300;
+ report=auditStudioContent([q],world);
+ assert.equal(report.ok,true);
+});
