@@ -1,0 +1,22 @@
+import {randomUUID} from 'node:crypto';
+import {changeWallet} from '../economy/wallet.mjs';
+export async function createGuild(pool,accountId,characterId,input){
+ if(!input||typeof input.name!=='string'||typeof input.tag!=='string'||!['gold','zeni'].includes(input.currency))throw Error('invalid_request');
+ const name=input.name.trim(),tag=input.tag.trim().toUpperCase();
+ if(name.length<3||name.length>30||!/^[\p{L}0-9]{1,5}$/u.test(tag))throw Error('invalid_request');
+ const c=await pool.connect();
+ try{
+  await c.query('BEGIN');
+  const own=await c.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2 FOR UPDATE',[characterId,accountId]);
+  if(!own.rowCount)throw Error('not_found');
+  const membership=await c.query('SELECT guild_id FROM guild_members WHERE character_id=$1',[characterId]);
+  if(membership.rowCount)throw Error('already_member');
+  const duplicate=await c.query('SELECT id FROM guilds WHERE lower(name)=lower($1) OR lower(tag)=lower($2)',[name,tag]);
+  if(duplicate.rowCount)throw Error('guild_name_taken');
+  const {rows:[guild]}=await c.query('INSERT INTO guilds(name,tag,leader_id) VALUES($1,$2,$3) RETURNING id,name,tag,level,leader_id',[name,tag,characterId]);
+  await changeWallet(c,{characterId,currencyId:input.currency,delta:input.currency==='gold'?-10000000n:-30n,operationId:randomUUID(),reason:'guild_creation'});
+  await c.query('INSERT INTO guild_members(character_id,guild_id) VALUES($1,$2)',[characterId,guild.id]);
+  await c.query('COMMIT');
+  return guild;
+ }catch(e){await c.query('ROLLBACK');if(e.code==='23505')throw Error('guild_name_taken');throw e;}finally{c.release();}
+}
