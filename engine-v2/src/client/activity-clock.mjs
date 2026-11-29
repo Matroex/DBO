@@ -12,3 +12,8 @@ export function activityRefreshDue(view,now,lastRefresh){
  const t=view.training,s=view.spirit?.session;
  return !!(t&&!t.ready&&remainingSeconds(t.ends_at,now)===0||s?.status==='active'&&now-lastRefresh>=15000||s?.status==='active'&&remainingSeconds(s.ends_at,now)===0);
 }
+
+// Polling never invents battle events; only the settlement endpoint advances combat.
+export function battleRefreshDue(world,now,lastAttempt){
+ return world?.available===true&&world.battle?.status==='running'&&Number.isFinite(now)&&Number.isFinite(lastAttempt)&&now-lastAttempt>=3000;
+}

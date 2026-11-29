@@ -1,6 +1,6 @@
 import {createPlayerApi} from '/player-api.mjs';
 import {openTowerDialog} from '/tower-dialog.mjs';
-import {remainingSeconds,formatRemaining,activityRefreshDue} from '/activity-clock.mjs';
+import {remainingSeconds,formatRemaining,activityRefreshDue,battleRefreshDue} from '/activity-clock.mjs';
 const api=createPlayerApi(),$=id=>document.getElementById(id);
 const labels={strength:'Siła',speed:'Szybkość',endurance:'Wytrzymałość',intelligence:'Inteligencja',ki:'KI',gold:'Złoto',zeni:'Zeni',dragon_coin:'Smocze monety'};
 const quality={common:'Pospolity',uncommon:'Zwyczajny',rare:'Rzadki',epic:'Epicki',legendary:'Legendarny'};
@@ -8,7 +8,7 @@ const slots=['bron','opaska','kolczyki','naszyjnik','zbroja','rekawice','pas','p
 const options=(id,values)=>$(id).replaceChildren(...values.map(([value,label])=>new Option(label,value)));
 function preserveOptions(id,values){const previous=$(id).value;options(id,values);if(values.some(([value])=>value===previous))$(id).value=previous;}
 options('attribute',Object.entries(labels).slice(0,5));options('hours',[1,2,3,4,5,6].map(n=>[n,n]));options('minutes',[1,5,30,60,120].map(n=>[n,n]));options('slot',slots.map(s=>[s,s]));
-let busy=false,view=null,world=null,upgradeSelection=null,layout=null,lastActivityRefresh=0;
+let busy=false,view=null,world=null,upgradeSelection=null,layout=null,lastActivityRefresh=0,lastBattleAttempt=0,battlePollPaused=false;
 const selectedQuest=()=>world?.catalog?.find(q=>q.id===$('questId').value);
 const id=()=>$('character').value;
 function lines(target,values){$(target).replaceChildren(...values.map(value=>{const p=document.createElement('p');p.textContent=value;return p;}));}
@@ -81,6 +81,8 @@ function renderWorld(){
  $('battleStart').disabled=busy||!w?.map?.geometryApproved||!$('encounter').value||!!view?.training||view?.spirit?.session?.status==='active'||b?.status==='running'||(b?.status==='finished'&&!b.lootClaimed&&b.pendingLoot.length>0);
  $('battleSettle').disabled=$('battleStop').disabled=busy||!w?.available||b?.status!=='running';
  $('battleClaim').disabled=busy||!w?.available||b?.status!=='finished'||b.lootClaimed||!b.pendingLoot.length;
+ $('battleAutoStatus').textContent=b?.status==='running'?(battlePollPaused?'Automatyczna synchronizacja wstrzymana — odśwież stan walki.':'Automatyczna synchronizacja aktywna'):(b?.status==='finished'?'Wynik: '+(b.outcome??'—'):'');
+ lines('battleEnemies',(b?.enemies??[]).map(e=>e.id+' · HP: '+e.hp+'/'+e.maxHp));
 }
 function nearbyPickups(){
  const p=world?.position;
@@ -107,7 +109,7 @@ function renderQuest(){
  $('questClaim').disabled=blocked||!q?.started||(upgrade&&(!$('questItem').value||!loaded));
  $('questClaim').textContent=q?.button||'Odbierz etap';
 }
-async function refresh(){upgradeSelection=null;if(!id()){view=world=null;return;}const next=await api.snapshot(id());const nextWorld=await api.worldSnapshot(id());view=next;world=nextWorld;lastActivityRefresh=Date.now();}
+async function refresh(){upgradeSelection=null;if(!id()){view=world=null;return;}const next=await api.snapshot(id());const nextWorld=await api.worldSnapshot(id());view=next;world=nextWorld;lastActivityRefresh=Date.now();lastBattleAttempt=Date.now();battlePollPaused=false;}
 async function roster(){const previous=id(),characters=await api.characters();options('character',characters.map(c=>[c.id,c.name+' · '+c.level]));if(characters.some(c=>c.id===previous))$('character').value=previous;await refresh();}
 async function run(fn){if(busy)return;busy=true;render();$('status').textContent='';try{await fn();}catch(e){$('status').textContent='Błąd: '+e.message;if(!api.authenticated()){view=world=null;options('character',[]);}}finally{busy=false;render();}}
 $('login').onsubmit=e=>{e.preventDefault();const {login,password}=Object.fromEntries(new FormData(e.currentTarget)),register=e.submitter?.value==='register';e.currentTarget.reset();run(async()=>{if(register)await api.register(login,password);await api.login(login,password);await roster();});};
@@ -152,6 +154,19 @@ $('questClaim').onclick=command(()=>{const q=selectedQuest();return api.claimQue
 setInterval(()=>{
  if(!api.authenticated()||!view||busy||document.hidden)return;
  renderActivityClock();
+ if(!battlePollPaused&&battleRefreshDue(world,Date.now(),lastBattleAttempt)){
+  lastBattleAttempt=Date.now();
+  void run(async()=>{
+   const character=id(),battleId=world.battle.id;
+   try{
+    const {battle}=await api.settleBattle(character,battleId);
+    if(!battle||battle.id!==battleId)throw Error('invalid_battle_response');
+    world={...world,battle};
+    await refresh();
+   }catch(e){battlePollPaused=true;throw e;}
+  });
+  return;
+ }
  if(!activityRefreshDue(view,Date.now(),lastActivityRefresh))return;
  lastActivityRefresh=Date.now();
  void run(async()=>{
