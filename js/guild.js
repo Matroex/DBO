@@ -5,7 +5,7 @@ const KEY='dboidle_guilds_v1';
 const TABS=['Główna','Członkowie','Planeta','Wojny','Zaproszenia','Depozyt','Grupowa','Notatki','Ekonomia','Ustawienia'];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const read=()=>{try{const d=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(d)?d:[]}catch{return []}};
-const write=d=>localStorage.setItem(KEY,JSON.stringify(d));
+const write=(d,extra=[])=>window.DBILocalPost.writeRaw([[KEY,JSON.stringify(d)],...extra]);
 const current=()=>({id:String(dbiActive?.id||''),name:String(dbiCharacters?.[dbiCharacterIndex]?.name||'Postać'),account:String(dbiSession?.name||'').toLowerCase()});
 const goldKey=id=>'dboidle_gold_v1_'+id;
 const zeniIcon='<img class="dbi-zeni-icon" src="assets/ui/zeni.png" alt="">';
@@ -82,10 +82,12 @@ function create(form){
  if(guilds.some(g=>g.name.toLocaleLowerCase('pl')===name.toLocaleLowerCase('pl')||g.tag===tag))return flash('Nazwa lub skrót gildii jest już zajęty.',true);
  const pay=form.elements.guildPayment.value;
  const key=pay==='premium'?premiumKey:goldKey,cost=pay==='premium'?30:10000000;
- if(wallet(me.id,key)<cost)return flash('Nie masz wystarczającej ilości waluty.',true);
- localStorage.setItem(key(me.id),String(wallet(me.id,key)-cost));
+ const before=wallet(me.id,key);
+ if(!me.id||!Number.isSafeInteger(before)||before<cost)return flash('Nie masz wystarczającej ilości waluty.',true);
  const g={id:'guild_'+Date.now()+'_'+Math.random().toString(36).slice(2,8),name,tag,leaderId:me.id,members:[me],invites:[],message:'Witajcie w naszej gildii!',notes:'',log:[]};
- log(g,me.name+' założył(a) gildię.');guilds.push(g);write(guilds);tab='Główna';notice='Gildia została utworzona.';error='';window.DBIRefreshWallet?.();render();
+ log(g,me.name+' założył(a) gildię.');guilds.push(g);
+ try{write(guilds,[[key(me.id),String(before-cost)]])}catch{return flash('Nie udało się zapisać gildii.',true)}
+ tab='Główna';notice='Gildia została utworzona.';error='';window.DBIRefreshWallet?.();render();
 }
 function invite(form){
  const id=form.elements.invitee.value,me=current(),guilds=read(),g=findMine(guilds,me.id);
@@ -190,7 +192,7 @@ function bindEconomy(root,shown){
    try{
     const all=read(),id=current().id,g=findMine(all,id);
     if(!g||g.id!==shown.id)return flash('Zmieniło się członkostwo gildii.',true);
-    const msg=action(g,id,()=>write(all));
+    const msg=action(g,id,(extra=[])=>write(all,extra));
     window.DBIRefreshWallet?.();flash(msg);
    }catch(err){flash(err.message,true)}
   };
@@ -213,8 +215,8 @@ function bindEconomy(root,shown){
    const member=g.members.find(m=>m.id===id);
    member.contributions={...member.contributions,premium:(member.contributions?.premium||0)+amount};
    g.premiumBalance=balance(g)+amount;
-   localStorage.setItem(key,String(before-amount));
-   try{save()}catch(err){localStorage.setItem(key,String(before));throw err}
+   if(!Number.isSafeInteger(before))throw Error('Nieprawidłowe saldo.');
+   save([[key,String(before-amount)]]);
    return 'Wpłacono '+amount+' Zeni.';
   });
  });
