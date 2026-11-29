@@ -109,6 +109,27 @@ function renderPlanBoard(){
  }
 }
 
+function smithArt(path){
+ if(typeof path!=='string'||!/^assets\/items\/[A-Za-z0-9_.-]+\.(png|webp|jpe?g|gif)$/i.test(path))return null;
+ const img=document.createElement('img');img.src='/engine-art/'+path.slice(7);img.alt='';img.onerror=()=>img.remove();return img;
+}
+function renderWorkstation(){
+ const entry=selection(),locked=busy||Boolean(pending);
+ for(const button of find('smithTabs').children){button.disabled=locked;button.setAttribute('aria-pressed',String(button.dataset.operation===operation.value));}
+ const p=view?.profession;find('smithLevel').textContent=p?'Poziom kowalstwa: '+p.level:'Profesja kowalstwa';
+ find('smithXp').max=p?.needed||1;find('smithXp').value=p?(p.needed?Math.min(p.needed,p.experience):1):0;
+ find('smithMilestones').replaceChildren();
+ // Checkpoint levels are from the legacy layout; configured levels are provided when available.
+ for(const level of view?.checkpointLevels??[]){const badge=text('span',String(level));badge.className=p?.level>=level?'earned':'';find('smithMilestones').append(badge);}
+ const grid=find('smithItems'),capsule=find('smithCapsule');grid.replaceChildren();capsule.replaceChildren();grid.hidden=planMode();capsule.hidden=planMode();
+ if(!planMode()){
+  for(const candidate of view?.items??[]){
+   const tile=text('button',candidate.name+(craftMode()?' · poz. ':' +')+candidate.level);tile.type='button';tile.className='plan-tile';tile.dataset.quality=candidate.qualityId??'';tile.disabled=locked;tile.setAttribute('aria-pressed',String(candidate.id===item.value));const art=smithArt(candidate.image);if(art)tile.prepend(art);tile.onclick=()=>{item.value=candidate.id;render();};grid.append(tile);
+  }
+  capsule.dataset.quality=entry?.qualityId??'';const art=smithArt(entry?.image);if(art)capsule.append(art);capsule.append(text('strong',entry?.name??'Wybierz przedmiot lub recepturę'));
+ }
+}
+for(const button of find('smithTabs').children)button.onclick=()=>{if(busy||pending||operation.value===button.dataset.operation)return;operation.value=button.dataset.operation;operation.dispatchEvent(new Event('change'));};
 function render() {
   const entry = selection();
   const area = find('quote');
@@ -121,6 +142,7 @@ function render() {
   find('plan-source-label').hidden = !planMode();
   planSource.disabled = busy || Boolean(pending) || !view?.sources?.length;
   renderPlanBoard();
+  renderWorkstation();
   if(planMode()) {
     character.disabled = busy || Boolean(pending) || !character.options.length;
     operation.disabled = busy || Boolean(pending);
