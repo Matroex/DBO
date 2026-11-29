@@ -22,7 +22,7 @@ export class StudioPublication{
    await c.query('SELECT pg_advisory_xact_lock(21472040)');
    await c.query('SELECT pg_advisory_xact_lock(21472038)');
    const {rows:[base]}=await c.query("SELECT id FROM content_revisions WHERE status='published' FOR UPDATE");
-   if(base?.id!==expectedPublishedId||revisionId===base.id)throw Error('content_revision_conflict');
+   if(!base||base.id!==expectedPublishedId||revisionId===base.id)throw Error('content_revision_conflict');
    const {rows:[target]}=await c.query('SELECT id,status,parent_revision_id FROM content_revisions WHERE id=$1 FOR UPDATE',[revisionId]);
    if(!target)throw Error('content_revision_missing');
    if(target.status!==(restore?'archived':'draft'))throw Error('content_revision_conflict');

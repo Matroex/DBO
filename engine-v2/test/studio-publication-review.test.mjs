@@ -12,3 +12,11 @@ test('review returns a fingerprint for an existing revision',async()=>{
  const result=await studio.review('existing',async()=>[]);
  assert.equal(result.ok,true);assert.match(result.fingerprint,/^[a-f0-9]{64}$/);
 });
+
+test('publication without a current published revision fails with a controlled conflict',async()=>{
+ const queries=[];
+ const client={query:async(sql)=>{queries.push(sql);return {rows:[]};},release:()=>{queries.push('RELEASE');}};
+ const studio=new StudioPublication({connect:async()=>client});
+ await assert.rejects(studio.activate({revisionId:'draft',actorAccountId:'actor',loadMaps:async()=>{throw Error('unexpected map read');}}),/content_revision_conflict/);
+ assert.ok(queries.includes('ROLLBACK'));assert.equal(queries.at(-1),'RELEASE');
+});
