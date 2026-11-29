@@ -439,14 +439,17 @@ const dbiArenaKey=(id=dbiActive?.id)=>`dboidle_arena_v1_${id||'unknown'}`;
 const dbiArenaToday=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 function dbiArenaState(id=dbiActive?.id){
  const stored=dbiRankRead(dbiArenaKey(id),{}),raw=stored&&typeof stored==='object'&&!Array.isArray(stored)?stored:{},today=dbiArenaToday();
- return {day:today,refreshes:raw.day===today?Math.min(2,Math.max(0,Number(raw.refreshes)||0)):0,
- fights:raw.day===today?Math.min(10,Math.max(0,Number(raw.fights)||0)):0,
- opponents:raw.day===today&&Array.isArray(raw.opponents)?raw.opponents:[],
- lastFight:Number(raw.lastFight)||0,
- opponentCooldowns:raw.opponentCooldowns&&typeof raw.opponentCooldowns==='object'&&!Array.isArray(raw.opponentCooldowns)?raw.opponentCooldowns:{}};
+ const count=(value,max)=>Number.isFinite(Number(value))?Math.min(max,Math.max(0,Math.floor(Number(value)))):0;
+ const time=value=>Number.isFinite(Number(value))?Math.max(0,Number(value)):0;
+ const cooldowns=raw.opponentCooldowns&&typeof raw.opponentCooldowns==='object'&&!Array.isArray(raw.opponentCooldowns)?raw.opponentCooldowns:{};
+ return {day:today,refreshes:raw.day===today?count(raw.refreshes,DBI_ARENA_REFRESH_LIMIT):0,
+ fights:raw.day===today?count(raw.fights,DBI_ARENA_DAILY_FIGHTS):0,
+ opponents:raw.day===today&&Array.isArray(raw.opponents)?[...new Set(raw.opponents.filter(value=>typeof value==='string'&&value&&value!==id))]:[],
+ lastFight:time(raw.lastFight),
+ opponentCooldowns:Object.fromEntries(Object.entries(cooldowns).filter(([,value])=>time(value)>0).map(([key,value])=>[key,time(value)]))};
 }
 function dbiArenaSave(state){localStorage.setItem(dbiArenaKey(),JSON.stringify(state))}
-function dbiArenaFame(c){return Number(dbiRankRead('dboidle_dashboard_v1_'+c.id,{})?.fame??c.fame??500)||0}
+function dbiArenaFame(c){const value=Number(dbiRankRead('dboidle_dashboard_v1_'+c.id,{})?.fame??c.fame??500);return Number.isFinite(value)?value:500}
 function dbiArenaShuffle(a){const x=[...a];for(let i=x.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[x[i],x[j]]=[x[j],x[i]]}return x}
 function dbiArenaDraw(){
  const self=dbiRankCharacters().find(x=>x.character.id===dbiActive?.id)?.character;
