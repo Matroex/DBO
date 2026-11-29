@@ -249,7 +249,7 @@ $('gmGrantItem').onclick=async()=>{
 };
 let gmStatsSnapshot=null;
 function clearGmStats(){
- gmStatsSnapshot=null;$('gmStatCurrent').replaceChildren();$('gmStatValue').value='';
+ gmStatsSnapshot=null;$('gmHistoryRows').replaceChildren();$('gmStatCurrent').replaceChildren();$('gmStatValue').value='';
 }
 $('gmMailRecipient').addEventListener('change',clearGmStats);
 $('gmStatKey').onchange=()=>{$('gmStatValue').value=gmStatsSnapshot?.stats?.[$('gmStatKey').value]??'';};
@@ -263,6 +263,17 @@ async function loadGmStats(){
  $('gmStatKey').onchange();
 }
 $('gmStatLoad').onclick=()=>{if(!busy&&gmMailAllowed&&currentPage==='gm-mail')void run(loadGmStats);};
+$('gmHistoryLoad').onclick=()=>{
+ if(busy||!gmMailAllowed||currentPage!=='gm-mail')return;
+ const characterId=$('gmMailRecipient').value;
+ if(!characterId){$('gmHistoryRows').textContent='Wybierz postać.';return;}
+ void run(async()=>{const {history}=await api.getGmHistory(characterId);
+  if(!api.authenticated()||characterId!==$('gmMailRecipient').value)return;
+  const labels={'character.stat.set':'Zmiana statystyki','character.inventory.grant':'Przyznanie przedmiotów','character.mail.send':'Wysłanie poczty'};
+  $('gmHistoryRows').replaceChildren(...history.map(entry=>{const article=document.createElement('article'),header=document.createElement('p'),detail=document.createElement('p');header.textContent=new Date(entry.created_at).toLocaleString('pl-PL')+' · '+entry.actor+' · '+(labels[entry.action]??entry.action);const d=entry.details??{};detail.textContent=entry.action==='character.stat.set'?d.stat+': '+(d.old??'—')+' → '+(d.value??'wartość standardowa'):entry.action==='character.inventory.grant'?d.definitionId+' · '+d.qualityId+' × '+d.quantity:d.subject+(d.attachment?' · '+d.attachment.definitionId+' × '+d.attachment.quantity:'');article.append(header,detail);return article;}));
+  if(!history.length)$('gmHistoryRows').textContent='Brak operacji administracyjnych.';
+ });
+};
 async function submitGmStat(reset=false){
  if(busy||!gmMailAllowed||!api.authenticated()||currentPage!=='gm-mail')return;
  const characterId=$('gmMailRecipient').value,stat=$('gmStatKey').value,raw=$('gmStatValue').value;
