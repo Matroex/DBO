@@ -53,3 +53,333 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 
 /* Inventory: original six-column bag layout; server positions are authoritative. */
 .engine-inventory{display:grid;grid-template-columns:minmax(185px,1fr) minmax(240px,1.5fr) minmax(185px,1fr);gap:16px;align-items:start}.engine-inventory>div{min-width:0;border:1px solid #536777;background:linear-gradient(145deg,#152d43,#0c1b2c);border-radius:6px;padding:12px}.engine-inventory h3{margin:0 0 12px;color:#edc778}.engine-bag-grid,.engine-equip-grid{display:grid;gap:4px}.engine-bag-grid{grid-template-columns:repeat(6,minmax(0,1fr))}.engine-equip-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.engine-equip-grid>div{min-width:0;text-align:center}.engine-equip-grid small{display:block;font-size:10px;overflow-wrap:anywhere;color:#c8d4df}.engine-inventory .engine-cell{display:grid;place-items:center;position:relative;overflow:hidden;width:100%;aspect-ratio:1;margin:0;padding:3px;border:1px solid #536777;border-radius:3px;background:#081725;color:#e7ebef;font-size:10px;overflow-wrap:anywhere}.engine-cell img{width:100%;height:100%;min-height:0;object-fit:contain;pointer-events:none}.engine-cell.quality-common{border-color:#b8b8b8}.engine-cell.quality-uncommon{border-color:#b0b7c4}.engine-cell.quality-rare{border-color:#53b66f}.engine-cell.quality-epic{border-color:#e44343;box-shadow:inset 0 0 9px #e4434333}.engine-cell.quality-legendary{border-color:#e7b34a}.engine-inventory .engine-cell[aria-pressed=true]{outline:2px solid #ffcf78;outline-offset:-2px}.engine-cell .engine-count,.engine-cell .engine-upgrade{position:absolute;font-weight:700;text-shadow:0 1px 3px #000;background:#071320b0;padding:1px 3px}.engine-count{bottom:2px;right:2px}.engine-upgrade{top:2px;left:2px;color:#ffcc77}.engine-bag-pages{display:flex;justify-content:center;align-items:center;gap:8px;margin-top:8px}.engine-item-detail label{display:flex;margin-right:0}.engine-item-detail p{overflow-wrap:anywhere}#game #items.engine-bag-grid{max-height:none;overflow:visible}@media(max-width:1100px){.engine-inventory{grid-template-columns:1fr 1.4fr}.engine-item-detail{grid-column:1/-1}}@media(max-width:680px){.engine-inventory{grid-template-columns:1fr}.engine-item-detail{grid-column:auto}}
+
+.game.atlas-app .atlas-view #pageBody > .dbi-spiritual{
+  box-sizing:border-box;
+  width:100%;
+  max-width:none;
+  min-width:0;
+  min-height:0;
+  padding:7px clamp(10px,1.3vw,21px) 15px;
+  margin:0;
+  border:16px solid transparent;
+  border-image:url('/engine-art/ui/dojo-controls/planner-frame-clean.webp') 16 stretch;
+  border-radius:0;
+  background:radial-gradient(ellipse at 35% -10%,#2a527134,transparent 50%),linear-gradient(145deg,#19283d,#0b1727 72%,#142438);
+  color:#e7eef8;
+  box-shadow:none;
+  overflow-wrap:anywhere;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-spiritual,
+.game.atlas-app .atlas-view #pageBody .dbi-spiritual *,
+.game.atlas-app .atlas-view #pageBody .dbi-spiritual *::before,
+.game.atlas-app .atlas-view #pageBody .dbi-spiritual *::after{box-sizing:border-box}
+/* Panel rozwoju: dekoracyjny medalion, tytuł, opis, wybór czasu i poziom. */
+.game.atlas-app .atlas-view #pageBody .dbi-sp-top{
+  display:grid;
+  grid-template-columns:clamp(94px,11vw,155px) minmax(0,1fr) minmax(84px,auto);
+  align-items:center;
+  gap:clamp(12px,1.6vw,24px);
+  min-width:0;
+  padding:5px 5px 17px;
+  margin:0 0 12px;
+  border:0;
+  background:linear-gradient(90deg,#f4a446,#ac7842 45%,transparent 87%) left bottom/100% 2px no-repeat;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-sp-art{
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  justify-content:flex-end;
+  align-items:center;
+  isolation:isolate;
+  gap:6px;
+  width:100%;
+  height:auto;
+  aspect-ratio:1;
+  min-height:0;
+  padding:10px 8px 9px;
+  border:1px solid #6a8ba8;
+  border-radius:10px;
+  background:
+    linear-gradient(180deg,rgba(7,18,32,.16),rgba(7,18,32,.38) 52%,rgba(7,18,32,.72)),
+    url('/engine-art/ui/spiritual/spiritual-focus-art.png') center/cover no-repeat,
+    radial-gradient(ellipse at 50% 41%,#2b4b6c 0%,#122942 48%,#081524 82%);
+  box-shadow:inset 0 0 0 2px #09172a,inset 0 0 23px #0e93ff12;
+  color:#eabf74;
+  overflow:hidden;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-sp-art::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  background:radial-gradient(circle at 50% 18%,rgba(255,217,147,.12),transparent 32%),linear-gradient(180deg,rgba(255,204,112,.06),transparent 35%,rgba(8,18,31,.04));
+  pointer-events:none;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-sp-art::after{
+  content:"";
+  position:absolute;
+  inset:auto 12px 8px;
+  height:38px;
+  border-radius:10px;
+  background:linear-gradient(180deg,rgba(7,18,30,0),rgba(7,18,30,.78) 35%,rgba(7,18,30,.92));
+  pointer-events:none;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-sp-orb{display:none}
+.game.atlas-app .atlas-view #pageBody .dbi-sp-art small{
+  position:relative;
+  z-index:1;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  max-width:calc(100% - 8px);
+  padding:4px 8px;
+  border:1px solid rgba(255,199,112,.5);
+  border-radius:999px;
+  background:linear-gradient(180deg,rgba(24,45,68,.92),rgba(10,23,38,.95));
+  color:#fae1ad;
+  font:700 clamp(9px,.66vw,11px)/1.1 system-ui,sans-serif;
+  letter-spacing:.45px;
+  text-align:center;
+  text-shadow:0 1px 2px #000;
+  box-shadow:0 3px 12px rgba(0,0,0,.28), inset 0 0 0 1px rgba(255,255,255,.06);
+}
+.game.atlas-app .atlas-view #pageBody .dbi-sp-main{min-width:0}
+.game.atlas-app .atlas-view #pageBody .dbi-sp-main h2{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  margin:0 0 8px;
+  color:#fff1d4;
+  font:italic 700 clamp(26px,2.3vw,40px)/1.13 Georgia,serif;
+  text-shadow:none;
+  letter-spacing:0;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-sp-main h2::before{
+  content:"✧";
+  display:inline-block;
+  flex:0 0 auto;
+  color:#ffb956;
+  font:normal 36px/.85 Georgia,serif;
+  text-shadow:0 0 9px #d8873666;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-sp-main>p:not(#spStatus){
+  max-width:720px;
+  margin:0 0 15px;
+  color:#c9d7e6;
+  font:clamp(12px,.96vw,15px)/1.45 system-ui,sans-serif;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-sp-actions{
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:9px;
+  margin:0;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-sp-actions select{
+  min-width:155px;
+  min-height:43px;
+  padding:9px 12px;
+  border:1px solid #66829e;
+  border-radius:6px;
+  background:linear-gradient(180deg,#243e59,#11263a);
+  color:#fff0d6;
+  font:700 13px/1.2 Georgia,serif;
+  cursor:pointer;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-sp-actions select option{background:#12273c;color:#f2e9d8}
+.game.atlas-app .atlas-view #pageBody .dbi-sp-actions button{
+  min-width:150px;
+  min-height:43px;
+  padding:9px 23px;
+  border:1px solid #ffbd6c;
+  border-radius:6px;
+  background:linear-gradient(180deg,#eda145,#c06a1b 72%,#9a440f);
+  color:#fff7e8;
+  font:700 16px/1 Georgia,serif;
+  text-shadow:0 1px 2px #6b3310;
+  box-shadow:inset 0 0 0 1px #f6c170,0 2px 8px #0006;
+  cursor:pointer;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-sp-actions button:not(:disabled):hover{filter:brightness(1.1)}
+.game.atlas-app .atlas-view #pageBody .dbi-sp-actions :is(button,select):focus-visible{outline:2px solid #ffd990;outline-offset:3px}
+.game.atlas-app .atlas-view #pageBody .dbi-sp-actions :is(button,select):disabled{
+  opacity:.52;
+  filter:saturate(.45);
+  cursor:default;
+  box-shadow:none;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-sp-main #spStatus{
+  min-height:0;
+  margin:10px 0 0;
+  padding:0;
+  color:#b9ccdc;
+  font:500 clamp(11px,.86vw,13px)/1.35 system-ui,sans-serif;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-sp-level{
+  align-self:start;
+  justify-self:end;
+  white-space:nowrap;
+  margin:4px 0 0;
+  padding:9px 14px;
+  border:1px solid #cda06a;
+  border-radius:6px;
+  background:linear-gradient(145deg,#51402b,#2e2b2b 72%,#162439);
+  color:#ffd286;
+  font:700 clamp(14px,1.15vw,19px)/1 Georgia,serif;
+  text-shadow:none;
+  box-shadow:inset 0 0 0 1px #8c5f2a,0 0 12px #e58e2d1b;
+}
+/* Postęp ducha — zachowuje dokładne wartości i zasilanie poprzez spFill. */
+.game.atlas-app .atlas-view #pageBody .dbi-sp-track-label{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:8px 16px;
+  margin:0 0 9px;
+  padding:0 8px;
+  color:#c9dae7;
+  font:700 clamp(11px,.91vw,14px)/1.3 system-ui,sans-serif;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-sp-track-label>span:nth-child(2){color:#e1b778}
+.game.atlas-app .atlas-view #pageBody .dbi-sp-track-label #spCount{
+  color:#ffce83;
+  font:700 clamp(13px,1.01vw,16px)/1.1 Georgia,serif;
+  font-variant-numeric:tabular-nums;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-sp-track{
+  position:relative;
+  height:17px;
+  margin:0 8px 16px;
+  border:1px solid #6d879e;
+  border-radius:8px;
+  background:linear-gradient(#061322,#112740);
+  box-shadow:inset 0 2px 5px #000a,0 0 0 1px #0b1b2d;
+  overflow:hidden;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-sp-track #spFill{
+  height:100%;
+  max-width:100%;
+  border-radius:7px;
+  background:linear-gradient(180deg,#ffe0a3,#f6ae48 46%,#d8751d);
+  box-shadow:inset 0 1px 0 #fff8e1aa,0 0 13px #f99a35a1;
+}
+/* Osobna ozdobna karta bonusów, bez zmiany ich kolejności ani struktury. */
+.game.atlas-app .atlas-view #pageBody .dbi-sp-stats{
+  box-sizing:border-box;
+  min-width:0;
+  margin:0 0 11px;
+  padding:8px clamp(8px,.9vw,14px) 15px;
+  border:12px solid transparent;
+  border-image:url('/engine-art/ui/dojo-controls/planner-frame-clean.webp') 16 stretch;
+  border-radius:0;
+  background:linear-gradient(145deg,#182f47,#0c1f33 70%,#0d2235);
+  box-shadow:none;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-sp-stats h3,
+.game.atlas-app .atlas-view #pageBody .dbi-sp-history h3{
+  display:flex;
+  align-items:center;
+  gap:9px;
+  margin:0 0 12px;
+  padding:2px 4px 11px;
+  color:#fff0d6;
+  font:700 clamp(18px,1.55vw,26px)/1.12 Georgia,serif;
+  text-shadow:none;
+  background:linear-gradient(90deg,#f2a24a,#ad7845 43%,transparent 85%) left bottom/100% 2px no-repeat;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-sp-stats h3::before{content:'✦';color:#ffc069;font:normal 23px/1 Georgia,serif}
+.game.atlas-app .atlas-view #pageBody .dbi-sp-grid{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:8px 10px;
+  min-width:0;
+  margin:0;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-sp-stat{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:9px;
+  min-width:0;
+  min-height:59px;
+  padding:9px 11px;
+  border:1px solid #607d99;
+  border-radius:5px;
+  background:linear-gradient(110deg,#213952,#172b42 55%,#102338);
+  box-shadow:inset 0 0 0 1px #091b2e;
+  color:#e7eef7;
+  font:600 clamp(12px,.91vw,14px)/1.2 system-ui,sans-serif;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-sp-stat>span{min-width:0;overflow-wrap:anywhere}
+.game.atlas-app .atlas-view #pageBody .dbi-sp-stat small{
+  display:block;
+  margin:4px 0 0;
+  color:#9fb6cb;
+  font:500 clamp(10px,.8vw,12px)/1.1 system-ui,sans-serif;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-sp-stat strong{
+  display:grid;
+  place-items:center;
+  flex:0 0 auto;
+  min-width:44px;
+  min-height:30px;
+  padding:4px 7px;
+  border:1px solid #ac8251;
+  border-radius:4px;
+  background:linear-gradient(105deg,#483825,#332c2c);
+  color:#ffd08d;
+  font:700 clamp(13px,1vw,16px)/1 Georgia,serif;
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+}
+/* Historia również korzysta z autentycznej ramki z oczyszczonymi narożnikami. */
+.game.atlas-app .atlas-view #pageBody .dbi-sp-history{
+  min-width:0;
+  margin:0;
+  padding:7px 13px 11px;
+  border:12px solid transparent;
+  border-image:url('/engine-art/ui/dojo-controls/planner-frame-clean.webp') 16 stretch;
+  border-radius:0;
+  background:linear-gradient(125deg,#1a3047,#0c1d30 80%);
+  color:#d9e5ef;
+  box-shadow:none;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-sp-history h3{margin-bottom:7px;font-size:clamp(17px,1.4vw,23px)}
+.game.atlas-app .atlas-view #pageBody .dbi-sp-history h3::before{content:'◷';color:#ffc16e;font:normal 22px/1 Georgia,serif}
+.game.atlas-app .atlas-view #pageBody .dbi-sp-history #spHistory{
+  margin:0;
+  color:#c5d5e3;
+  font:clamp(11px,.89vw,13px)/1.5 system-ui,sans-serif;
+  overflow-wrap:anywhere;
+}
+@media(max-width:1120px){
+ .game.atlas-app .atlas-view #pageBody .dbi-sp-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .game.atlas-app .atlas-view #pageBody .dbi-sp-top{grid-template-columns:115px minmax(0,1fr) auto;gap:11px}
+}
+@media(max-width:700px){
+ .game.atlas-app .atlas-view #pageBody > .dbi-spiritual{border-width:12px;border-image-slice:16;padding:7px 8px 12px}
+ .game.atlas-app .atlas-view #pageBody .dbi-sp-top{grid-template-columns:78px minmax(0,1fr);gap:10px;padding-bottom:13px}
+ .game.atlas-app .atlas-view #pageBody .dbi-sp-art{align-self:start;min-height:78px;padding:5px 4px 7px;background-size:cover}
+ .game.atlas-app .atlas-view #pageBody .dbi-sp-orb{font-size:49px}
+ .game.atlas-app .atlas-view #pageBody .dbi-sp-art small{font-size:8px}
+ .game.atlas-app .atlas-view #pageBody .dbi-sp-main h2{font-size:clamp(22px,5vw,30px)}
+ .game.atlas-app .atlas-view #pageBody .dbi-sp-main h2::before{font-size:25px}
+ .game.atlas-app .atlas-view #pageBody .dbi-sp-level{grid-column:1/-1;justify-self:start;margin:0;padding:7px 11px}
+ .game.atlas-app .atlas-view #pageBody .dbi-sp-actions select,.game.atlas-app .atlas-view #pageBody .dbi-sp-actions button{flex:1 1 135px;min-width:0}
+ .game.atlas-app .atlas-view #pageBody .dbi-sp-grid{grid-template-columns:minmax(0,1fr);gap:7px}
+ .game.atlas-app .atlas-view #pageBody .dbi-sp-stat{min-height:52px}
+ .game.atlas-app .atlas-view #pageBody .dbi-sp-track-label>span:nth-child(2){display:none}
+ .game.atlas-app .atlas-view #pageBody .dbi-sp-history{padding:6px 8px 9px}
+}
+@media(max-width:400px){
+ .game.atlas-app .atlas-view #pageBody .dbi-sp-top{grid-template-columns:minmax(0,1fr)}
+ .game.atlas-app .atlas-view #pageBody .dbi-sp-art{max-width:92px;justify-self:center}
+ .game.atlas-app .atlas-view #pageBody .dbi-sp-main h2{justify-content:center;text-align:center}
+ .game.atlas-app .atlas-view #pageBody .dbi-sp-main>p:not(#spStatus){text-align:center}
+}
+
+
+
+#game #pageBody>section.dbi-spiritual{border:16px solid transparent;border-image:url('/engine-art/ui/dojo-controls/planner-frame-clean.webp') 16 stretch;background:linear-gradient(145deg,#19283d,#0b1727 72%,#142438);padding:7px 18px 15px;min-height:0}#game #spFill{display:block;width:calc(100% - 16px);max-width:none;appearance:none}#spFill::-webkit-progress-bar{background:#061322}#spFill::-webkit-progress-value{background:linear-gradient(#ffe0a3,#f6ae48,#d8751d)}#spFill::-moz-progress-bar{background:#f6ae48}
