@@ -34,6 +34,25 @@
  .smith-work{display:grid;grid-template-columns:minmax(180px,1fr) minmax(220px,1fr);gap:12px}.smith-station{background:#061b2b;border:1px solid #7891a4;padding:12px;border-radius:5px}#smithCapsule{min-height:130px;display:grid;place-items:center;text-align:center;padding:10px;border:1px solid #6b9db4;border-radius:40px;background:radial-gradient(ellipse,#35617c,#0b2033 72%);color:#ffdfac}#smithCapsule img{width:82px;height:82px;object-fit:contain}#smithCapsule[data-quality=epic]{border-color:#e44343}#smithCapsule[data-quality=rare]{border-color:#55a96a}#smithCapsule[data-quality=legendary]{border-color:#e6b969}
  .smith-progress{padding:12px;border:1px solid #6b8195;background:#0c2033;margin:12px 0}.smith-progress progress{width:100%;accent-color:#efba59}#smithMilestones{display:flex;justify-content:space-between;gap:5px;margin-top:10px}#smithMilestones span{border:1px solid #a77d3b;padding:5px 8px;color:#efca86}#smithMilestones .earned{background:#e6b969;color:#221908}
  @media(max-width:620px){.smith-work{grid-template-columns:1fr}}[hidden]{display:none!important}
+
+#smithMilestones button{background:#0b2033;color:#efca86;border:1px solid #a77d3b;padding:5px 8px;min-width:35px}
+#smithMilestones button.earned{background:#e6b969;color:#221908;box-shadow:0 0 9px #e6b96966}
+#smithCheckpointHint{min-height:2em;font-size:12px;color:#d9c498}
+#smithCapsule{position:relative;overflow:hidden}
+#smithCapsule img{animation:smith-float 2.4s ease-in-out infinite}
+#smithItems img{display:block;width:54px;height:54px;object-fit:contain;margin:auto}
+#smithCapsule[data-result=pending]{animation:smith-pulse 1s ease-in-out infinite}
+#smithCapsule[data-result=success]{box-shadow:inset 0 0 30px var(--quality-glow,#e1ad58),0 0 16px var(--quality-glow,#e1ad58)}
+#smithCapsule[data-quality=common]{--quality-glow:#b2a89a}
+#smithCapsule[data-quality=uncommon]{--quality-glow:#c2c7d0}
+#smithCapsule[data-quality=rare]{--quality-glow:#55a96a}
+#smithCapsule[data-quality=epic]{--quality-glow:#e44343}
+#smithCapsule[data-quality=legendary]{--quality-glow:#e6b969}
+#smithCapsule[data-result=failure]{box-shadow:inset 0 0 24px #962a30}
+#smithCapsule[data-result=failure] small{color:#ffaaaa}
+@keyframes smith-float{0%,100%{transform:translateY(4px)}50%{transform:translateY(-7px)}}
+@keyframes smith-pulse{50%{filter:brightness(1.35)}}
+@media(prefers-reduced-motion:reduce){#smithCapsule,#smithCapsule img{animation:none!important}}
 </style>
 <main>
  <h1>Kowalstwo</h1>
@@ -47,7 +66,7 @@
   <p id="gold"></p>
   <p id="rank"></p>
   <p id="profession"></p>
-  <nav id="smithTabs" aria-label="Operacje kowalskie"><button type="button" data-operation="upgrades">Ulepszanie</button><button type="button" data-operation="crafting">Wytwarzanie</button><button type="button" data-operation="quality">Podnoszenie jakości</button><button type="button" data-operation="plans">Bonusy</button></nav><div class="smith-progress"><strong id="smithLevel"></strong><progress id="smithXp" max="1" value="0"></progress><div id="smithMilestones"></div></div><label hidden>Operacja <select id="operation"><option value="upgrades">Ulepszanie poziomu</option><option value="quality">Podnoszenie jakości</option><option value="crafting">Wytwarzanie</option><option value="plans">Dodawanie i zmiana bonusów</option></select></label>
+  <nav id="smithTabs" aria-label="Operacje kowalskie"><button type="button" data-operation="upgrades">Ulepszanie</button><button type="button" data-operation="crafting">Wytwarzanie</button><button type="button" data-operation="quality">Podnoszenie jakości</button><button type="button" data-operation="plans">Bonusy</button></nav><div class="smith-progress"><strong id="smithLevel"></strong><progress id="smithXp" max="1" value="0"></progress><div id="smithMilestones"></div><p id="smithCheckpointHint" aria-live="polite">Wybierz punkt kontrolny, aby zobaczyć bonus.</p></div><label hidden>Operacja <select id="operation"><option value="upgrades">Ulepszanie poziomu</option><option value="quality">Podnoszenie jakości</option><option value="crafting">Wytwarzanie</option><option value="plans">Dodawanie i zmiana bonusów</option></select></label>
   <label id="plan-source-label" hidden>Materiał <select id="plan-source"></select></label>
   <label><span id="selection-label">Przedmiot</span> <select id="item"></select></label>
   <div id="plan-board" hidden>
