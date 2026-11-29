@@ -44,3 +44,12 @@ test('boss quest requires a boss definition on the same map',()=>{
  boss.data.mode='mob';assert.equal(missing(),true);
  boss.data.mode='boss';boss.data.mapId='other';assert.equal(missing(),true);
 });
+
+test('kill variant restrictions must allow at least one matching enemy',()=>{
+ const mob={kind:'enemy',id:'laguna:mob:1',data:{mode:'mob',name:'Wojownik',mapId:'laguna',variant:2,level:1}};
+ const q=quest('hunt',{requirement:'kill',target:'Wojownik',killVariants:[0,2]});
+ const missing=()=>auditStudioContent([q,mob],maps).issues.some(i=>i.code==='missing_kill_variant');
+ assert.equal(missing(),true);
+ q.data.steps[0].killVariants=[0,1];assert.equal(missing(),false);
+ q.data.steps[0].killVariants=[];assert.equal(missing(),false);
+});

@@ -72,7 +72,11 @@ export function auditStudioContent(definitions,maps){
    if(['item','white-belt'].includes(s.requirement)&&!items.has(s.target)&&!isDeferredQuestItem(id,i,s.target))add(id,i,'missing_item',s.target);
    if(s.requirement==='boss'&&!definitions.some(d=>d.kind==='enemy'&&d.id===s.target&&d.data?.mode==='boss'&&d.data.mapId===s.mapId))add(id,i,'missing_boss',s.target);
    // Kill counters use the displayed enemy name and map, not the definition ID.
-   if(s.requirement==='kill'&&!definitions.some(d=>d.kind==='enemy'&&d.data?.mode==='mob'&&d.data.name===s.target&&d.data.mapId===s.mapId))add(id,i,'missing_kill_enemy',s.target);
+   if(s.requirement==='kill'){
+    const candidates=definitions.filter(d=>d.kind==='enemy'&&d.data?.mode==='mob'&&d.data.name===s.target&&d.data.mapId===s.mapId);
+    if(!candidates.length)add(id,i,'missing_kill_enemy',s.target);
+    else if(s.killVariants?.length&&!candidates.some(d=>s.killVariants.includes(d.data.variant-1)))add(id,i,'missing_kill_variant',s.target);
+   }
    if(s.requirement==='quest'||s.requirement==='quest-victory')dependency(s.requiredQuestId,i,s.requirement==='quest-victory'?s.requiredStepIndex:undefined);
    for(const r of Array.isArray(s.additionalItems)?s.additionalItems:[])if(!items.has(r?.itemId))add(id,i,'missing_item',r?.itemId);
    const rewards=Array.isArray(s.rewards)?s.rewards:[{type:s.rewardType,item:s.rewardItem}];
