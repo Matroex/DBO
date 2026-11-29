@@ -50,8 +50,10 @@ function dbiGainExp(amount,pvm=false){
  const reward=pvm?dbiDoublePvmExp(base,dbiSkillBonuses()):base;
  if(level>=DBI_MAX_LEVEL)return 0;
  const progress=dbiAdvanceProgress(level,exp,reward);
+ const previous={level,exp};
  level=progress.level;exp=progress.exp;
- renderExp();dbiSaveProgress();
+ if(!dbiSaveProgress()){level=previous.level;exp=previous.exp;return 0}
+ renderExp();
  return progress.accepted;
 }
 function dbiMobExp(mobLevel,playerLevel,mobName=''){
@@ -136,16 +138,17 @@ window.DBIGuildDonateExp=(amount,saveGuild)=>{
  exp=character.exp;dbiCharacters[dbiCharacterIndex]={...dbiCharacters[dbiCharacterIndex],exp};renderExp();
 };
 function dbiSaveProgress(){
-  if(!dbiSession?.name||dbiCharacterIndex<0)return;
+  if(!dbiSession?.name||!dbiActive?.id||dbiCharacterIndex<0)return false;
   const key='dboidle_characters_v1_'+dbiSession.name.toLowerCase();
-  let all=[];
-  try {const data=JSON.parse(localStorage.getItem(key)||'[]');all=Array.isArray(data)?data:[]}catch{}
-  const i=all.findIndex(c=>c.id===dbiActive.id);
-  if(i<0)return;
-  all[i]={...all[i],level,exp};
-  localStorage.setItem(key,JSON.stringify(all));
-  // Keep the active in-memory character synchronized with persisted progression.
-  dbiCharacters[dbiCharacterIndex]={...dbiCharacters[dbiCharacterIndex],level,exp};
+  try{
+   const all=JSON.parse(localStorage.getItem(key)||'[]');
+   const i=Array.isArray(all)?all.findIndex(c=>c?.id===dbiActive.id):-1;
+   if(i<0)return false;
+   all[i]={...all[i],level,exp};
+   window.DBILocalPost.write([[key,all]]);
+   dbiCharacters[dbiCharacterIndex]=all[i];
+   return true;
+  }catch(error){console.error('Zapis doświadczenia:',error);return false}
 }
 
 // Liczniki w nagłówku odczytują istniejące zapisy, bez nadpisywania walut.
