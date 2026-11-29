@@ -17,6 +17,13 @@ export function validateExperienceRules(input:unknown):ExperienceRules{
  for(let l=1;l<r.maxLevel;l++)requiredExperience(r,l);
  return r;
 }
+// Read-only view: publication of a new curve must not mutate character progression.
+export function experienceProgress(r:ExperienceRules,level:number,experience:bigint){
+ if(experience<0n)throw Error('Invalid progression state');
+ const required=requiredExperience(r,level),capped=level>=r.maxLevel;
+ const remaining=capped||experience>=required?0n:required-experience;
+ return {required:required.toString(),remaining:remaining.toString(),maxLevel:r.maxLevel,capped,pendingLevelUp:!capped&&experience>=required};
+}
 export function gainExperience(r:ExperienceRules,level:number,experience:bigint,amount:bigint){
  if(!Number.isSafeInteger(level)||level<1||experience<0n||amount<0n)throw Error('Invalid progression state');
  if(level>=r.maxLevel)return {level,experience:0n,accepted:0n};

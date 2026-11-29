@@ -1,3 +1,4 @@
+import {experienceProgress,validateExperienceRules} from '../../dist/domain/progression.js';
 import {validateStarterRules} from '../../dist/domain/content.js';
 import {baseVitals,validateVitalRules} from '../../dist/domain/vitals.js';
 export class CharacterService {
@@ -44,7 +45,10 @@ export class CharacterService {
   const {rows:[config]}=await this.pool.query("SELECT d.data FROM content_revisions r JOIN content_definitions d ON d.revision_id=r.id WHERE r.status='published' AND d.kind='combat_rules' AND d.definition_id='vitals'");
   if(!config)throw Error('missing_vital_rules');
   const vitals=baseVitals(validateVitalRules(config.data),Number(stats.endurance),Number(stats.intelligence));
+  const {rows:[xpConfig]}=await this.pool.query("SELECT d.data FROM content_revisions r JOIN content_definitions d ON d.revision_id=r.id WHERE r.status='published' AND d.kind='combat_rules' AND d.definition_id='experience'");
+  if(!xpConfig)throw Error('missing_experience_rules');
+  const progression=experienceProgress(validateExperienceRules(xpConfig.data),character.level,BigInt(character.experience));
   const {rows:wallets}=await this.pool.query('SELECT currency_id,balance FROM wallets WHERE character_id=$1 ORDER BY currency_id',[id]);
-  return {...character,stats,baseVitals:vitals,wallets:Object.fromEntries(wallets.map(r=>[r.currency_id,r.balance]))};
+  return {...character,stats,baseVitals:vitals,progression,wallets:Object.fromEntries(wallets.map(r=>[r.currency_id,r.balance]))};
  }
 }
