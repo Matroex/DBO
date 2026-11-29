@@ -8,6 +8,9 @@ export function isNearWorldEncounter(map,position,mode){
   const {left,right,top,bottom}=marker.interactionBounds;
   return [left,right,top,bottom].every(Number.isFinite)&&left<=right&&top<=bottom&&x>=left&&x<=right&&y>=top&&y<=bottom;
  }
+ // Starter encounters use the original tent rectangle and island radius.
+ if(mode==='mob'&&map.id==='laguna')return Math.abs(x)<36&&Math.abs(y)<35;
+ if(mode==='mob'&&map.id==='island')return Math.hypot(x,y)<52;
  if(mode==='mob'&&map.id==='mountain'){
   const tileX=x/32+17,tileY=y/32+4;
   return tileX>=14.8&&tileX<=18.6&&tileY>=1.4&&tileY<=3.9;

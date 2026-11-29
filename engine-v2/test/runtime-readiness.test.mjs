@@ -17,7 +17,10 @@ test('staging world uses trusted initial map catalog and denies incomplete geome
  assert.equal(await runtime.adapters.loadMap(pool,'missing'),null);
  const snapshot=await runtime.initialSnapshot();
  pool.query=async()=>({rows:[{id:'approved-publication',snapshot,approved_map_ids:['laguna']}]});
- assert.equal((await runtime.adapters.loadMap(pool,'laguna')).id,'laguna');
+ const starter=await runtime.adapters.loadMap(pool,'laguna');
+ assert.equal(starter.id,'laguna');
+ assert.equal(starter.geometry.complete,true);
+ assert.equal(starter.mobs.x,6.2*32);
  assert.equal(await runtime.adapters.loadMap(pool,'forest'),null);
  assert.equal((await runtime.adapters.movement.loadGeometry(pool,'laguna')).complete,true);
  assert.equal((await runtime.adapters.movement.loadGeometry(pool,'forest')).complete,false);

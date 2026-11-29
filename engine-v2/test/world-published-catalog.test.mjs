@@ -37,3 +37,14 @@ test('geometry review detects unsafe arrival on another map',()=>{
  world.maps[1].geometry.blocked.push([140,140,160,160]);
  assert.deepEqual(reviewWorldGeometry(world).maps[0].issues,['blocked_or_missing_arrival:b']);
 });
+
+test('map and approved geometry are read together from the same publication',async()=>{
+ let queries=0;
+ const world=snapshot();
+ const catalog=createPublishedWorldCatalog({query:async()=>{queries++;return {rows:[{id:'publication',snapshot:world,approved_map_ids:['a']}]};}},async()=>snapshot());
+ const a=await catalog.loadMapWithGeometry(null,'a');assert.equal(queries,1);assert.equal(a.geometry.complete,true);
+ a.geometry.blocked.push([0,0,30,30]);
+ assert.equal((await catalog.loadMapWithGeometry(null,'a')).geometry.blocked.length,0);
+ assert.equal((await catalog.loadMapWithGeometry(null,'b')).geometry.complete,false);
+ assert.equal(await catalog.loadMapWithGeometry(null,'missing'),null);
+});

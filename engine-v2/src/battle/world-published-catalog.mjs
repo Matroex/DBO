@@ -10,21 +10,22 @@ export function createPublishedWorldCatalog(pool,initial){
   if(cachedId===id&&cachedCatalog)return cachedCatalog;
   const snapshot=validateEditableWorld(row?.snapshot??await initial());
   const maps=new Map(snapshot.maps.map(({geometry,...map})=>[map.id,{map,geometry}]));
+  const geometryFor=id=>{
+   const g=maps.get(id)?.geometry;
+   return g?{...structuredClone(g),complete:row?(row.approved_map_ids??[]).includes(id):g.complete===true}:null;
+  };
   const next={
    loadMaps:async()=>structuredClone([...maps.values()].map(v=>v.map)),
    loadMap:async(_c,id)=>structuredClone(maps.get(id)?.map??null),
-   loadGeometry:async(_c,id)=>{
-    const g=maps.get(id)?.geometry;
-    // Initial trusted geometry may retain its completeness. Edited publications
-    // require separate review; never trust a completeness flag from a draft.
-    return g?{...structuredClone(g),complete:row?(row.approved_map_ids??[]).includes(id):g.complete===true}:null;
-   }
+   loadGeometry:async(_c,id)=>geometryFor(id),
+   loadMapWithGeometry:async(_c,id)=>maps.has(id)?{...structuredClone(maps.get(id).map),geometry:geometryFor(id)}:null
   };
   cachedId=id;cachedCatalog=next;return next;
  }
  return {
   loadMaps:async(c)=>(await catalog(c)).loadMaps(),
   loadMap:async(c,id)=>(await catalog(c)).loadMap(c,id),
+  loadMapWithGeometry:async(c,id)=>(await catalog(c)).loadMapWithGeometry(c,id),
   // Only explicitly approved maps in the current publication enable movement.
   loadGeometry:async(c,id)=>(await catalog(c)).loadGeometry(c,id)
  };

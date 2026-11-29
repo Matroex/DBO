@@ -19,8 +19,9 @@ export async function createWorldRuntime(pool,{pack,requireReviewedGeometry=true
  });
  return {initialSnapshot,adapters:{
   loadMap:async(c,id)=>{
-   if(requireReviewedGeometry&&(await catalog.loadGeometry(c,id))?.complete!==true)return null;
-   return catalog.loadMap(c,id);
+   const map=await catalog.loadMapWithGeometry(c,id);
+   if(requireReviewedGeometry&&map?.geometry?.complete!==true)return null;
+   return map;
   },
   movement:{loadGeometry:(c,id)=>catalog.loadGeometry(c,id),loadMoveSpeedPct:loadWorldMoveSpeedPct,maxElapsedMs:100},
   portals:{resolvePortal}
