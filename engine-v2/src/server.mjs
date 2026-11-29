@@ -117,7 +117,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
    const url=new URL(req.url??'/','http://localhost'),path=url.pathname;
    if(service&&req.method==='GET'&&path.startsWith('/engine-art/')){
     const relative=path.slice('/engine-art/'.length);
-    const allowed=new Set(['login-background.png','ui/hud-night.webp','ui/rail-dojo.webp','ui/attr-4.webp','ui/gold.png','ui/dragon-coin.png','ui/zeni.png','ui/dojo-controls/planner-frame-clean.webp','ui/spiritual/spiritual-focus-art.png','ui/trening-dojo.webp','ui/dojo-controls/reward.webp','ui/dojo-controls/action.webp','ui/dojo-controls/status.webp','ui/dojo-controls/training.png','ui/dojo-controls/planner-frame.webp','ui/dojo-controls/calendar.webp','ui/dojo-controls/clock.webp','ui/dojo-controls/reward-bars.webp','ui/dojo-controls/chosen-frame.webp','ui/attr-0.webp','ui/attr-1.webp','ui/attr-2.webp','ui/attr-3.webp']);
+    const allowed=new Set(['login-background.png','goku-walk.png','ui/hud-night.webp','ui/rail-dojo.webp','ui/attr-4.webp','ui/gold.png','ui/dragon-coin.png','ui/zeni.png','ui/dojo-controls/planner-frame-clean.webp','ui/spiritual/spiritual-focus-art.png','ui/trening-dojo.webp','ui/dojo-controls/reward.webp','ui/dojo-controls/action.webp','ui/dojo-controls/status.webp','ui/dojo-controls/training.png','ui/dojo-controls/planner-frame.webp','ui/dojo-controls/calendar.webp','ui/dojo-controls/clock.webp','ui/dojo-controls/reward-bars.webp','ui/dojo-controls/chosen-frame.webp','ui/attr-0.webp','ui/attr-1.webp','ui/attr-2.webp','ui/attr-3.webp']);
     if(allowed.has(relative)||/^items\/[A-Za-z0-9_.-]+\.(png|webp|jpe?g|gif)$/i.test(relative)){
      try{
       const root=await realpath(fileURLToPath(new URL('../../assets/',import.meta.url)));
