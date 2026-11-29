@@ -12,8 +12,8 @@ export async function settleWorldBattle(pool,{characterId,battleId,accountId,sto
   const inventory=(await c.query('SELECT id,definition_id,quantity FROM inventory_items WHERE character_id=$1 AND bag_slot IS NOT NULL AND definition_id=ANY($2::text[]) ORDER BY bag_slot FOR UPDATE',[characterId,Object.values(beanIds)])).rows;
   const used=new Map();let kills=[];
   const consume=color=>{
-   const item=inventory.find(i=>i.definition_id===beanIds[color]&&Number(i.quantity)>0);
-   if(!item)return false;item.quantity=Number(item.quantity)-1;used.set(item.id,item.quantity);return true;
+   const item=inventory.find(i=>i.definition_id===beanIds[color]&&BigInt(i.quantity)>0n);
+   if(!item)return false;item.quantity=(BigInt(item.quantity)-1n).toString();used.set(item.id,item.quantity);return true;
   };
   let xp=0n,gold=0n;
   const loot=Array.isArray(state.pendingLoot)?state.pendingLoot:[];
@@ -48,7 +48,7 @@ export async function settleWorldBattle(pool,{characterId,battleId,accountId,sto
   }
   if(state.status==='running'&&state.stopRequestedAt!=null&&state.processedThrough>=state.stopRequestedAt){state.status='finished';state.outcome='stopped';}
   for(const [id,qty] of used){
-   if(qty===0)await c.query('DELETE FROM inventory_items WHERE id=$1 AND character_id=$2',[id,characterId]);
+   if(qty==='0')await c.query('DELETE FROM inventory_items WHERE id=$1 AND character_id=$2',[id,characterId]);
    else await c.query('UPDATE inventory_items SET quantity=$2 WHERE id=$1 AND character_id=$3',[id,qty,characterId]);
   }
   if(gold>0n)await changeWallet(c,{characterId,currencyId:'gold',delta:gold,operationId:randomUUID(),reason:'world_battle_reward'});
