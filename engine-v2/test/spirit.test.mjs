@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {spiritBonuses,spiritRewardModifiers,spiritMinute,spiritRequirements,legacySpiritRules,validateSpiritRules} from '../src/character/spirit.mjs';
+import {spiritProgressView,spiritBonuses,spiritRewardModifiers,spiritMinute,spiritRequirements,legacySpiritRules,validateSpiritRules} from '../src/character/spirit.mjs';
 test('spirit ranks and legacy multipliers',()=>{
  assert.equal(spiritBonuses({stats:9}).stats,5);
  assert.equal(spiritBonuses({stats:-1}).stats,0);
@@ -50,4 +50,11 @@ test('all 35 spirit thresholds are editable and previous sessions retain legacy 
  assert.throws(()=>validateSpiritRules({...rules,requirements:[1]}),/invalid_content_definition/);
  assert.throws(()=>validateSpiritRules({...rules,requirements:Array(35).fill(0)}),/invalid_content_definition/);
  assert.throws(()=>validateSpiritRules({...rules,requirements:null}),/invalid_content_definition/);
+});
+
+test('spirit progress view follows published thresholds and handles maximum level',()=>{
+ const requirements=[...spiritRequirements];requirements[0]=20;
+ assert.deepEqual(spiritProgressView({level:1,points:3},{...legacySpiritRules,requirements}),{required:20,remaining:17,maxLevel:36});
+ assert.deepEqual(spiritProgressView({level:36,points:0}),{required:null,remaining:0,maxLevel:36});
+ assert.equal(spiritProgressView({level:1,points:30}).remaining,0);
 });

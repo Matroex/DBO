@@ -1,4 +1,4 @@
-import {spiritMinute,spiritBonuses,legacySpiritRules,validateSpiritRules} from './spirit.mjs';
+import {spiritProgressView,spiritMinute,spiritBonuses,legacySpiritRules,validateSpiritRules} from './spirit.mjs';
 import {loadSpiritModifiers} from './spirit-modifiers.mjs';
 export const spiritDurations=Object.freeze([1,5,30,60,120]);
 
@@ -23,7 +23,7 @@ export async function settleSpiritJob(c,characterId,{cancel=false,onlyExpired=fa
  const status=elapsed===duration?'completed':cancel?'cancelled':'active';
  await c.query('UPDATE character_spirit_progress SET level=$2,points=$3,bonuses=$4 WHERE character_id=$1',[characterId,state.level,state.points,JSON.stringify(state.bonuses)]);
  await c.query('UPDATE training_jobs SET status=$2,parameters=jsonb_set(parameters,\'{processed}\',to_jsonb($3::integer),true) WHERE id=$1',[job.id,status,elapsed]);
- return {id:job.id,starts_at:job.starts_at,ends_at:job.ends_at,state,advances,processed:elapsed,status};
+ return {id:job.id,starts_at:job.starts_at,ends_at:job.ends_at,state,advances,processed:elapsed,status,progress:spiritProgressView(state,rules)};
 }
 
 export class SpiritService{
@@ -47,7 +47,10 @@ export class SpiritService{
    const session=await this.settle(c,characterId);
    const {rows:[row]}=await c.query('SELECT level,points,bonuses FROM character_spirit_progress WHERE character_id=$1',[characterId]);
    const {rows:[gate]}=await c.query("SELECT step_index FROM character_quest_progress WHERE character_id=$1 AND quest_id='forest-roshi'",[characterId]);
-   return {unlocked:(gate?.step_index??0)>=1,state:{level:row?.level??1,points:Number(row?.points??0),bonuses:spiritBonuses(row?.bonuses)},session};
+   const state={level:row?.level??1,points:Number(row?.points??0),bonuses:spiritBonuses(row?.bonuses)};
+   const {rows:[config]}=await c.query("SELECT d.data FROM content_revisions r LEFT JOIN content_definitions d ON d.revision_id=r.id AND d.kind='combat_rules' AND d.definition_id='spirit' WHERE r.status='published'");
+   const progress=session?.status==='active'?session.progress:spiritProgressView(state,config?.data??legacySpiritRules);
+   return {unlocked:(gate?.step_index??0)>=1,state,session,progress};
   });
  }
  async start(accountId,characterId,minutes){

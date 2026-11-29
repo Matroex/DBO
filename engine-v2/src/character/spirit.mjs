@@ -20,6 +20,12 @@ export function validateSpiritRules(r){
  if(!Array.isArray(requirements)||requirements.length!==35||requirements.some(n=>!Number.isSafeInteger(n)||n<1||n>1000000))throw Error('invalid_content_definition');
  return {...r,requirements:[...requirements]};
 }
+export function spiritProgressView(state,rules=legacySpiritRules){
+ rules=validateSpiritRules(rules);
+ if(!Number.isSafeInteger(state.level)||state.level<1||state.level>36||!Number.isFinite(state.points)||state.points<0)throw Error('invalid_spirit_state');
+ const required=state.level===36?null:rules.requirements[state.level-1];
+ return {required,remaining:required===null?0:Math.max(0,required-state.points),maxLevel:36};
+}
 export function spiritMinute(state,{signChancePct=0,earnChancePct=0,extraPointChancePct=0,random=Math.random,rules=legacySpiritRules}={}){
  rules=validateSpiritRules(rules);
  const level=state.level,points=Number(state.points);
