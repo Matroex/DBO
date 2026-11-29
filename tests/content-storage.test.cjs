@@ -78,3 +78,16 @@ test('invalid enemy loot does not erase default loot',()=>{
  const {content}=setup();
  assert.deepEqual(plain(content.enemyOverride({level:12,drops:[{id:'x',chance:101,qty:1}]})),{level:12});
 });
+test('recipe costs preserve distinct crafting, enhancement and evolution rules',()=>{
+ const {content}=setup();
+ const hasItem=id=>id==='ore';
+ const materials=[{id:'ore',count:1}];
+ const valid={gold:0,chance:100,materials};
+ assert.equal(content.validRecipeCost(valid,hasItem),true);
+ assert.equal(content.validRecipeCost({...valid,chance:0},hasItem),false);
+ assert.equal(content.validRecipeCost({chance:0,materials},hasItem,{requireGold:false,allowZeroChance:true}),true);
+ assert.equal(content.validRecipeCost({gold:0,materials},hasItem,{requireChance:false}),true);
+ assert.equal(content.validRecipeCost({...valid,gold:-1},hasItem),false);
+ assert.equal(content.validRecipeCost({...valid,materials:[...materials,...materials]},hasItem),false);
+ assert.equal(content.validRecipeCost({...valid,materials:[{id:'missing',count:1}]},hasItem),false);
+});
