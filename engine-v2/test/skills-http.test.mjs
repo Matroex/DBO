@@ -6,7 +6,7 @@ test('skills endpoint scopes ownership and derives bonuses from stored ranks',as
  let rows=[{skill_id:'medytacja',level:6}],calls=0;
  const handler=skillsHandler({authenticate:async()=>({id:'owner'})},{query:async(sql,args)=>{calls++;assert.deepEqual(args,[id,'owner']);assert.match(sql,/c.account_id=\$2/);return {rows};}});
  assert.equal((await handler({...req,headers:{}},path)).status,401);
- assert.equal((await handler({...req,method:'POST'},path)).status,405);
+ assert.equal((await handler({...req,method:'DELETE'},path)).status,405);
  assert.equal(calls,0);
  const result=await handler(req,path);assert.equal(result.body.bonuses.stats,300);assert.equal(result.body.bonuses.attack,5);
  rows=[];assert.equal((await handler(req,path)).status,404);

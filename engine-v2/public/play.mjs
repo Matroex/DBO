@@ -38,7 +38,14 @@ function render(){
 function renderSkills(){
  const names={medytacja:'Mistrz medytacji',trening:'Trening ponad wszystko',kowalstwo:'Podstawowe Kowalstwo',kowalstwo2:'Zaawansowane kowalstwo',ogluszenie:'Ogłuszenie',bron:'Broń się',uderzenie:'Uderzenie KI',krwawe:'Krwawe uderzenie'};
  const labels={stats:'Wszystkie statystyki',attack:'Atak',trainingBase:'Podstawa treningu (%)',trainingResult:'Wynik treningu (%)',upgrade:'Szansa ulepszenia (%)',materialDiscount:'Redukcja składnika',quality:'Szansa podniesienia jakości (%)',addBonus:'Szansa dodania bonusu (%)',critDamage:'Obrażenia krytyczne (%)',techCritDamage:'Krytyczne obrażenia technik (%)',techniqueAttack:'Atak technik',techCritChance:'Szansa krytyczna technik (%)',hp:'HP',defense:'Obrona',doubleBossDrop:'Podwójny drop bossa (%)',mobGold:'Złoto z mobów (%)',mobExp:'EXP z mobów (%)',doublePvmExp:'Podwójne EXP PvM (%)'};
- lines('skillRanks',Object.entries(view.skills?.ranks??{}).map(([k,v])=>(names[k]??k)+' · '+v+'/10'));
+ $('skillPoints').textContent='Dostępne punkty: '+(view.skills?.points??0);
+ const nodes=view.skills?.nodes??[],host=$('skillRanks');host.replaceChildren();
+ for(const node of nodes){
+  const button=document.createElement('button');button.textContent=node.name+' · '+node.rank+'/10';
+  button.disabled=busy||!node.available;button.title=node.requires.map(id=>nodes.find(n=>n.id===id)?.name??id).join(', ');
+  button.onclick=()=>run(async()=>{await api.spendSkill(id(),node.id,node.rank);layout=null;await refresh();});
+  host.append(button);
+ }
  lines('skillBonuses',Object.entries(view.skills?.bonuses??{}).filter(([,v])=>v!==0).map(([k,v])=>(labels[k]??k)+': +'+v));
 }
 function renderInventory(){
