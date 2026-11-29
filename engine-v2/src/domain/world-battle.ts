@@ -31,7 +31,7 @@ export function advanceWorldBattle(s:Battle,now:number,c:BattleContext,maxEvents
     for(const e of s.enemies){e.hp=e.max;e.rewarded=false;e.stunnedUntil=0;e.nextBleedAt=null;e.bleedTicks=0;e.nextAttack=at+enemyInterval(e.speed,false,clock);}
     s.generation++;
    }else{
-    heroWorldAttack(c.combat,c.techniques,s.hero,living,at,(e,w)=>c.outgoing(e as Enemy,w),c.random,{boss,storySoldier:false,guardian:halfStrike&&specialRules.firstHalfHpAttackMultiplier>1,statusRules:c.statusRules});
+    heroWorldAttack(c.combat,c.techniques,s.hero,living,at,(e,w)=>c.outgoing(e as Enemy,w),c.random,{boss,storySoldier:false,guardian:halfStrike&&specialRules.firstHalfHpAttackMultiplier>1,...(c.statusRules===undefined?{}:{statusRules:c.statusRules})});
     for(const e of living){reward(e,at);if(s.status!=='running')return;}
    }
    s.nextHeroAttack+=heroInterval(s.hero.speed,s.hero.attackSpeedPct,at<s.hero.greenUntil,clock);
