@@ -8,6 +8,7 @@ export function characterHandler(auth,characters){
   if(!account)return reply(401,{error:'unauthorized'});
   if(req.method==='GET'){
    if(!match[1])return reply(200,await characters.list(account.id));
+   if(match[1]==='races')return reply(200,{races:await characters.races()});
    const character=await characters.get(account.id,match[1]);
    return character?reply(200,character):reply(404,{error:'not_found'});
   }

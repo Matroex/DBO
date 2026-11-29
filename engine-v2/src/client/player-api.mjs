@@ -21,6 +21,7 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch}={}){
   async login(login,password){token=null;const data=await request('/auth/login',{method:'POST',body:{login,password},authenticated:false});if(typeof data.token!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(data.token))throw Error('invalid_session');token=data.token;},
   async logout(){try{if(token)await request('/auth/logout',{method:'POST'});}finally{token=null;}},
   characters:()=>request('/characters'),
+  races:()=>request('/characters/races'),
   create:(name,raceId,childCode='')=>post('/characters',{name,raceId,childCode}),
   profile:id=>request(character(id)),
   smith:(id,resource,method='GET',body)=>{if(!['upgrades','quality','crafting','plans'].includes(resource)||!['GET','POST'].includes(method))throw Error('invalid_smith_request');return request(character(id,'/'+resource),{method,...(method==='POST'?{body}:{})});},

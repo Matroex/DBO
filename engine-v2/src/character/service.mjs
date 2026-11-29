@@ -2,6 +2,10 @@ import {validateStarterRules} from '../../dist/domain/content.js';
 import {baseVitals,validateVitalRules} from '../../dist/domain/vitals.js';
 export class CharacterService {
  constructor(pool){this.pool=pool;}
+ async races(){
+  const {rows}=await this.pool.query("SELECT d.definition_id,d.data FROM content_revisions r JOIN content_definitions d ON d.revision_id=r.id WHERE r.status='published' AND d.kind='race' ORDER BY d.definition_id");
+  return rows.map(r=>({id:r.definition_id,name:typeof r.data?.name==='string'?r.data.name:r.definition_id,creationEnabled:r.data?.creationEnabled===true}));
+ }
  async list(accountId){
   const {rows}=await this.pool.query('SELECT id,name,race_id,slot,level,experience FROM characters WHERE account_id=$1 ORDER BY slot',[accountId]);
   return rows;
