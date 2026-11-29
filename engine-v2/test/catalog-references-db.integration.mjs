@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import pg from 'pg';
+import {isDeferredQuestItem} from '../src/content/deferred-quest-items.mjs';
 
 test('published loot and quest reward catalogs reference existing items',async()=>{
  const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
@@ -15,7 +16,7 @@ test('published loot and quest reward catalogs reference existing items',async()
    if(d.kind==='pickup')check(d.id,d.data.itemId);
    if(d.kind==='quest')for(const [i,s] of (d.data.steps??[]).entries()){
     // The final fisherman step intentionally references unreleased content.
-    const deferredHeirloom=d.id==='central-forest-fisherman'&&i===3&&s.target==='stara-pamiatka-rodzinna';
+    const deferredHeirloom=isDeferredQuestItem(d.id,i,s.target);
     if(['item','white-belt'].includes(s.requirement)&&!deferredHeirloom)check(d.id+':'+i,s.target);
     for(const r of s.additionalItems??[])check(d.id+':'+i,r.itemId);
     for(const r of s.rewards??[{type:s.rewardType,item:s.rewardItem}])if(r.type==='item')check(d.id+':'+i,r.item);

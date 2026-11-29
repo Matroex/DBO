@@ -1,3 +1,4 @@
+import {isDeferredQuestItem} from './deferred-quest-items.mjs';
 import {validateCraftCatalog,craftReferenceIssues} from './craft-definition.mjs';
 import {validateStudioDefinition,editableStudioKinds} from './studio-validators.mjs';
 // Read-only preflight. Catalogs must come from the server, not the browser.
@@ -69,7 +70,7 @@ export function auditStudioContent(definitions,maps){
    if(!s||typeof s!=='object')continue;
    if(!mapIds.has(s.mapId))add(id,i,'missing_map',s.mapId);
    if(s.teleport&&!mapIds.has(s.teleport.mapId))add(id,i,'missing_teleport_map',s.teleport.mapId);
-   if(['item','white-belt'].includes(s.requirement)&&!items.has(s.target))add(id,i,'missing_item',s.target);
+   if(['item','white-belt'].includes(s.requirement)&&!items.has(s.target)&&!isDeferredQuestItem(id,i,s.target))add(id,i,'missing_item',s.target);
    if(s.requirement==='boss'&&!enemies.has(s.target))add(id,i,'missing_boss',s.target);
    if(s.requirement==='quest'||s.requirement==='quest-victory')dependency(s.requiredQuestId,i,s.requirement==='quest-victory'?s.requiredStepIndex:undefined);
    for(const r of Array.isArray(s.additionalItems)?s.additionalItems:[])if(!items.has(r?.itemId))add(id,i,'missing_item',r?.itemId);
