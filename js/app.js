@@ -485,7 +485,10 @@ const DBI_TOURNAMENT_REWARDS={
 };
 function dbiTournamentAward(date,category,state){
  if(!state.finished||!state.winner||state.winner.npc||state.rewardGranted)return;
- const id=String(state.winner.id),reward=DBI_TOURNAMENT_REWARDS[category.id];
+ const persisted=dbiTournamentRead(date,category.id);
+ if(!persisted.finished||persisted.winner?.id!==state.winner.id||persisted.winner.npc)return;
+ if(persisted.rewardGranted){state.rewardGranted=true;return}
+ const id=String(persisted.winner.id),reward=DBI_TOURNAMENT_REWARDS[category.id];
  if(!reward)return;
  // Nagrody zapisujemy dla zwycięskiej postaci, nie dla aktualnie wybranej.
  const goldKey='dboidle_gold_v1_'+id,premiumKey='dboidle_premium_v1_'+id,invKey='dboidle_inventory_v1_'+id;
@@ -495,7 +498,7 @@ function dbiTournamentAward(date,category,state){
  const premium=Math.max(0,Number(localStorage.getItem(premiumKey))||0);
  if(!Number.isSafeInteger(gold+50000)||!Number.isSafeInteger(premium+reward.premium))return;
  const writes=[[goldKey,String(gold+50000)],[premiumKey,String(premium+reward.premium)],
-  [dbiTournamentKey(date,category.id),JSON.stringify({...state,rewardGranted:true})]];
+  [dbiTournamentKey(date,category.id),JSON.stringify({...persisted,rewardGranted:true})]];
  if(String(dbiActive?.id)===id){
   if(!dbiSaveInventoryTransaction([...inventory,reward.chest],[...inventoryPlacement,null],writes))return;
   dbiRefreshHeaderWallet();
@@ -522,7 +525,7 @@ function dbiTournamentRead(date,cat){
   if(!entry||typeof entry.id!=='string'||!entry.id||typeof entry.name!=='string'||entry.npc||ids.has(entry.id))return false;
   ids.add(entry.id);return true;
  }).slice(0,32);
- const winner=raw.winner&&typeof raw.winner.id==='string'&&typeof raw.winner.name==='string'?raw.winner:null;
+ const winner=raw.winner&&typeof raw.winner.id==='string'&&raw.winner.id&&typeof raw.winner.name==='string'?raw.winner:null;
  return {...raw,entrants,rounds:Array.isArray(raw.rounds)?raw.rounds:[],winner,finished:raw.finished===true&&!!winner};
 }
 function dbiTournamentWrite(date,cat,data){localStorage.setItem(dbiTournamentKey(date,cat),JSON.stringify(data))}
