@@ -18,7 +18,11 @@ export function worldMapHandler(auth,pool,loadMap,movement=null){
    const encounters=enemies.filter(e=>{const marker=e.mode==='boss'?map.boss:e.mode==='mob'?map.mobs:null;return marker&&(!marker.encounterIds||marker.encounterIds.includes(e.id));});
    let movementPolicy=null;
    if(movement){const rules=await movement.loadMovementRules(c),pct=await movement.loadMoveSpeedPct(c,m[1]);const pixelsPerSecond=rules.basePixelsPerSecond*(1+pct/100);if(!Number.isFinite(pixelsPerSecond)||pixelsPerSecond<=0)throw Error('invalid_movement_speed');movementPolicy={pixelsPerSecond,maxElapsedMs:movement.maxElapsedMs};}
-   const result={movementPolicy,id:map.id,name:map.name,width:map.sizeX*32,height:map.sizeY*32,geometryApproved:map.geometry?.complete===true,portals,encounters};
+   const safeArt=value=>typeof value==='string'&&/^assets\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.(png|webp|jpe?g|gif)$/i.test(value)?value:null;
+   const marker=(p,kind)=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=0&&p.y>=0&&p.x<map.sizeX*32&&p.y<map.sizeY*32?{kind,x:p.x,y:p.y,label:String(p.label??''),art:safeArt(p.art),questId:typeof p.questId==='string'?p.questId:null,...(Array.isArray(p.source)&&p.source.length===4&&p.source.every(Number.isFinite)?{source:p.source}:{})}:null;
+   const markers=[...(map.npc??[]).map(p=>marker(p,'npc')),marker(map.mobs,'mob'),marker(map.boss,'boss'),marker(map.dungeon,'dungeon')].filter(Boolean);
+   const scenery=(map.scenery??[]).filter(p=>[p.x,p.y,p.width,p.height].every(Number.isFinite)&&p.width>0&&p.height>0&&safeArt(p.art)).map(p=>({x:p.x,y:p.y,width:p.width,height:p.height,art:safeArt(p.art)}));
+   const result={art:safeArt(map.art),markers,scenery,movementPolicy,id:map.id,name:map.name,width:map.sizeX*32,height:map.sizeY*32,geometryApproved:map.geometry?.complete===true,portals,encounters};
    await c.query('COMMIT');return reply(200,{map:result});
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  };
