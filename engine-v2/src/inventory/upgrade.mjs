@@ -1,3 +1,5 @@
+import {loadSpiritBonuses,spiritRewardModifiers} from '../character/spirit.mjs';
+import {loadGuildBonuses} from '../character/guild-bonuses.mjs';
 import {passiveSkillBonuses} from '../battle/passive-skills.mjs';
 import {createHash,randomInt} from 'node:crypto';
 import {quoteUpgrade,resolveUpgrade} from '../../dist/domain/upgrade.js';
@@ -70,7 +72,9 @@ async function loadContext(db,characterId,race,bonuses){
   const skill=passiveSkillBonuses({kowalstwo:progress.rank,kowalstwo2:progress.quality_rank},content.find(row=>row.definition_id==='passive_skills'&&row.kind==='combat_rules')?.data);
   const qualityBonus=skill.quality+equipmentBonuses.qualityChance+
    (profession.level>=checkpoint.level?checkpoint.chance:0);
-  bonuses={smithRank:progress.rank,smithChanceBonus:skill.upgrade,smithMaterialDiscount:skill.materialDiscount,smithCheckpoint:profession.upgradeBonus,...equipmentBonuses,qualityBonus};
+  const spiritual=spiritRewardModifiers(await loadSpiritBonuses(db,characterId)).upgradePct;
+  const guild=(await loadGuildBonuses(db,characterId)).smith;
+  bonuses={smithRank:progress.rank,smithChanceBonus:skill.upgrade,smithMaterialDiscount:skill.materialDiscount,smithCheckpoint:profession.upgradeBonus,...equipmentBonuses,qualityBonus,spiritual,guild};
  }
  const overrides=content.find(row=>row.kind==='recipe')?.data;
  const qualityRules=content.find(row=>row.kind==='quality_rules')?.data;
