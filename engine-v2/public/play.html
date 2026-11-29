@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DBOidle — Engine v2</title><link rel="stylesheet" href="/play.css"><script type="module" src="/play.mjs"></script></head>
+<body><main><header><h1>DBOidle <small>Engine v2 · środowisko testowe</small></h1><p>Postęp zapisuje serwer. Ten panel nie zastępuje jeszcze właściwej gry.</p></header>
+<p id="status" role="status" aria-live="polite"></p>
+<section id="auth"><h2>Konto</h2><form id="login"><label>Login<input name="login" required pattern="[A-Za-z0-9_]{3,32}" autocomplete="username"></label><label>Hasło<input name="password" type="password" required minlength="8" autocomplete="current-password"></label><button type="submit" value="login">Zaloguj</button><button type="submit" value="register">Utwórz konto</button></form></section>
+<section id="roster" hidden><h2>Postacie</h2><label>Wybierz postać<select id="character"></select></label><button id="refresh">Odśwież</button><button id="logout">Wyloguj</button><form id="create"><label>Nazwa<input name="name" minlength="3" maxlength="64" required></label><label>Rasa<select name="raceId"><option value="saiyan">Saiyan</option><option value="ziemianin">Ziemianin</option></select></label><button>Utwórz postać</button></form></section>
+<div id="game" hidden>
+<section><h2>Statystyki i waluty</h2><div id="profile"></div></section>
+<section><h2>Ekwipunek</h2><label>Przedmiot<select id="item"></select></label><label>Slot plecaka (1–6000)<input id="bagSlot" type="number" min="1" max="6000" value="1"></label><button id="move">Przenieś</button><label>Zestaw<select id="set"><option value="main">Główny</option><option value="pvp">PvP</option></select></label><label>Kategoria<select id="slot"></select></label><button id="equip">Załóż</button><button id="unequip">Zdejmij</button><div id="items"></div></section>
+<section><h2>Trening</h2><div id="training"></div><label>Atrybut<select id="attribute"></select></label><label>Godziny<select id="hours"></select></label><button id="train">Rozpocznij</button><button id="claim">Odbierz</button><button id="cancelTraining">Przerwij</button></section>
+<section><h2>Rozwój duchowy</h2><div id="spirit"></div><label>Minuty<select id="minutes"></select></label><button id="learn">Ucz się</button><button id="cancelSpirit">Przerwij</button></section>
+<section><h2>Kowalstwo</h2><a href="/smith">Otwórz panel kowalstwa (osobne logowanie)</a></section>
+</div></main></body></html>

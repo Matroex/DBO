@@ -30,6 +30,12 @@ import {ContentStudioRepository} from './content/studio-repository.mjs';
 import {readFile,realpath,readdir} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {resolve,sep,extname} from 'node:path';
+const playerAssets=new Map([
+ ['/play',['play.html','text/html; charset=utf-8']],
+ ['/play.mjs',['play.mjs','text/javascript; charset=utf-8']],
+ ['/play.css',['play.css','text/css; charset=utf-8']],
+ ['/player-api.mjs',['../src/client/player-api.mjs','text/javascript; charset=utf-8']]
+]);
 const smithAssets=new Map([
  ['/smith',['smith.html','text/html; charset=utf-8']],
  ['/smith.mjs',['smith.mjs','text/javascript; charset=utf-8']]
@@ -107,7 +113,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
     res.writeHead(404,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify({error:'asset_not_found'}));return;
    }
    const labAsset=(editor?worldEditorAssets.get(path):null)??(testWorld?worldLiveLabAssets.get(path):null)??(worldLab?worldLabAssets.get(path):null);
-   const asset=labAsset??smithAssets.get(path);
+   const asset=labAsset??smithAssets.get(path)??(service?playerAssets.get(path):null);
    if(asset&&req.method==='GET'){
     const [file,type]=asset;
     const body=await readFile(new URL(labAsset?file:'../public/'+file,import.meta.url));

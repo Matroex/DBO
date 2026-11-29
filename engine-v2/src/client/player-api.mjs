@@ -1,0 +1,37 @@
+// Server-authoritative player transport. Never stores credentials or progression in browser storage.
+const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch}={}){
+ let token=null;
+ async function request(path,{method='GET',body,authenticated=true}={}){
+  if(authenticated&&!token)throw Object.assign(Error('unauthorized'),{status:401});
+  const response=await fetchImpl(baseUrl.replace(/\/$/,'')+'/api/v1'+path,{method,cache:'no-store',headers:{...(authenticated?{Authorization:'Bearer '+token}:{}),...(body!==undefined?{'Content-Type':'application/json'}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{})});
+  const data=await response.json();
+  if(!response.ok){
+   if(authenticated&&response.status===401)token=null;
+   throw Object.assign(Error(data.error??'request_failed'),{status:response.status});
+  }
+  return data;
+ }
+ const character=(id,suffix='')=>{if(typeof id!=='string'||!uuid.test(id))throw Error('invalid_character');return '/characters/'+id+suffix;};
+ const post=(path,body)=>request(path,{method:'POST',body});
+ return {
+  authenticated:()=>!!token,
+  register:(login,password)=>request('/auth/register',{method:'POST',body:{login,password},authenticated:false}),
+  async login(login,password){token=null;const data=await request('/auth/login',{method:'POST',body:{login,password},authenticated:false});if(typeof data.token!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(data.token))throw Error('invalid_session');token=data.token;},
+  async logout(){try{if(token)await request('/auth/logout',{method:'POST'});}finally{token=null;}},
+  characters:()=>request('/characters'),
+  create:(name,raceId,childCode='')=>post('/characters',{name,raceId,childCode}),
+  profile:id=>request(character(id)),
+  inventory:id=>request(character(id,'/inventory')),
+  move:(id,itemId,destination)=>post(character(id,'/inventory'),{action:'move',itemId,destination}),
+  equip:(id,itemId,set,slot)=>post(character(id,'/inventory'),{action:'equip',itemId,set,slot}),
+  unequip:(id,set,slot)=>post(character(id,'/inventory'),{action:'unequip',set,slot}),
+  training:id=>request(character(id,'/training')),
+  startTraining:(id,attribute,hours)=>post(character(id,'/training/start'),{attribute,hours}),
+  finishTraining:(id,jobId,cancel=false)=>post(character(id,'/training/'+(cancel?'cancel':'claim')),{jobId}),
+  spirit:id=>request(character(id,'/spirit')),
+  startSpirit:(id,minutes)=>post(character(id,'/spirit/start'),{minutes}),
+  cancelSpirit:id=>post(character(id,'/spirit/cancel'),{}),
+  async snapshot(id){const [profile,inventory,training,spirit]=await Promise.all([this.profile(id),this.inventory(id),this.training(id),this.spirit(id)]);return {profile,inventory,training:training.job,spirit};}
+ };
+}

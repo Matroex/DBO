@@ -38,3 +38,7 @@ for(const suffix of ['/training','/spirit','/combat-layout/story','/combat-layou
  await request(firstPath,{token:first.token});
  await request(firstPath,{token:second.token,status:404});
 }
+
+for(const path of ['/play','/play.mjs','/play.css','/player-api.mjs']){
+ const response=await fetch(new URL(path,base));assert.equal(response.status,200,path);assert.equal(response.headers.get('x-content-type-options'),'nosniff');await response.text();
+}
