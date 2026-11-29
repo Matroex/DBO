@@ -105,9 +105,9 @@ export async function listBagUpgrades(pool,{accountId,characterId,kind='upgrade'
    const quote=kind==='quality'?quoteQuality(source,source.qualityIds.indexOf(row.quality_id),context.bonuses.qualityBonus,context.qualityRecipes):
     quoteUpgrade(row.definition_id,row.upgrade_level,context);
    if(!quote||quote.requiresReforge&&!quote.targetId)continue;
-   items.push({id:row.id,name:source.name??row.definition_id,level:row.upgrade_level,qualityId:row.quality_id,quote,quoteKey:quoteKey(revision,row,quote),
+   items.push({id:row.id,name:source.name??row.definition_id,image:source.image??null,level:row.upgrade_level,qualityId:row.quality_id,quote,quoteKey:quoteKey(revision,row,quote),
     targetName:quote.targetId?(definitions.get(quote.targetId)?.name??quote.targetId):null,
-    materials:quote.materials.map(entry=>({...entry,name:definitions.get(entry.id)?.name??entry.id,
+    materials:quote.materials.map(entry=>({...entry,name:definitions.get(entry.id)?.name??entry.id,image:definitions.get(entry.id)?.image??null,
      available:((quantityById.get(entry.id)??0n)-(entry.id===row.definition_id?BigInt(row.quantity):0n)).toString()}))});
   }
   await db.query('COMMIT');
