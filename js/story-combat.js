@@ -126,15 +126,26 @@ function weakenOpponents(first,second,firstReduction,secondReduction){
   }
  }
 }
+// One round scheduler for both instant simulations and animated combat.
+function battleSequence(p,e,mode){
+ const order=p.speed>=e.speed?[['p',p,e],['e',e,p]]:[['e',e,p],['p',p,e]];
+ let round=1,step=0,outcome=null;
+ return {next(){
+  if(outcome)return null;
+  const [side,attacker,defender]=order[step];
+  const event={round,side,first:step===0,message:turnAttack(attacker,defender,round,mode)};
+  if(p.hp<=0||e.hp<=0)outcome=p.hp>0?'win':'loss';
+  else if(++step===2){step=0;if(round===21)outcome='draw';else round++}
+  return {...event,outcome};
+ }};
+}
 function simulate(player,enemy,mode='pvp'){
  const p=stats(player.name||'Gracz','',player.level||1,player),e=stats(enemy.name||'Przeciwnik','',enemy.level||1,enemy),log=[];
  weakenOpponents(p,e,player.enemyStatsReductionPct,enemy.enemyStatsReductionPct);
- const order=p.speed>=e.speed?[[p,e],[e,p]]:[[e,p],[p,e]];
- for(let round=1;round<=21;round++){
-  for(const [attacker,defender] of order){
-   log.push('Runda '+round+': '+turnAttack(attacker,defender,round,mode));
-   if(p.hp<=0||e.hp<=0)return {outcome:p.hp>0?'win':'loss',log};
-  }
+ const battle=battleSequence(p,e,mode);
+ for(let event=battle.next();event;event=battle.next()){
+  log.push('Runda '+event.round+': '+event.message);
+  if(event.outcome)return {outcome:event.outcome,log};
  }
  return {outcome:'draw',log};
 }
@@ -155,8 +166,8 @@ function open({characterId='test',playerName='Wojownik',playerRace='Wojownik',op
  // Statystyki przeciwnika są tymczasowe do czasu zatwierdzenia parametrów Krillina.
  const e=stats(opponentName,'Człowiek',3,opponentStats||{speed:3,attack:2,defense:1,maxHp:20,maxKi:5});
  weakenOpponents(p,e,source.enemyStatsReductionPct,opponentStats?.enemyStatsReductionPct);
- const order=p.speed>=e.speed?[['p',p,e],['e',e,p]]:[['e',e,p],['p',p,e]];
- let round=1,step=0,result=null;running=true;
+ const battle=battleSequence(p,e,mode);
+ let round=1,result=null;running=true;
  const shade=document.createElement('div');shade.className='story-shade';shade.setAttribute('role','dialog');shade.setAttribute('aria-modal','true');shade.setAttribute('aria-label',mode==='pvp'?'Walka PvP':'Walka fabularna');
  const inspection=mode==='story'?`<details class="story-inspection"><summary aria-label="Pokaż statystyki przeciwnika" title="Statystyki przeciwnika">🔍</summary><div>${[['Poziom',e.level],['Atak',e.attack],['Obrona',e.defense],['Szybkość',e.speed],['Maks. HP',e.maxHp],['Maks. KI',e.maxKi]].map(([label,value])=>`<div>${label}: <b>${value}</b></div>`).join('')}</div></details>`:'';
  const fighter=(f,key)=>`<div class="story-fighter"><div class="story-avatar">${key==='e'&&mode==='story'&&window.DBIWorld?.enemyPortraitImg?window.DBIWorld.enemyPortraitImg(f.name,opponentArt,'style="width:100%;height:100%;object-fit:cover"'):safe(f.name.slice(0,1).toUpperCase())}</div><div class="story-info">${key==='e'?inspection:''}Poziom ${f.level}<br>${safe(f.race)}<br>Moc: ${Math.round(f.power??(f.attack+f.defense+f.speed))}</div><div class="story-info">HP <span id="story-${key}-hptext"></span></div><div class="story-bar"><div class="story-fill" id="story-${key}-hp" style="background:#d94b55"></div></div><div class="story-info">KI <span id="story-${key}-kitext"></span></div><div class="story-bar"><div class="story-fill" id="story-${key}-ki" style="background:#3189e6"></div></div><div class="story-stat"><span class="story-result" id="story-${key}-result">Walka trwa</span></div>${[['normal','Zadane obrażenia'],['tech','Zadane obrażenia technik'],['crit','Obrażenia krytyczne'],['techCrit','Obrażenia krytyczne technik']].map(([k,label])=>`<div class="story-stat">${label}<strong id="story-${key}-${k}">0</strong></div>`).join('')}<div class="story-stat">Łącznie zadanych obrażeń<strong id="story-${key}-total">0</strong></div></div>`;
@@ -165,7 +176,7 @@ function open({characterId='test',playerName='Wojownik',playerRace='Wojownik',op
  const render=()=>{get('round').textContent=`${Math.min(21,round)} / 21`;for(const [k,f] of [['p',p],['e',e]]){get(k+'-hptext').textContent=`${Math.ceil(f.hp)} / ${Math.ceil(f.maxHp)}`;get(k+'-kitext').textContent=`${Math.ceil(f.ki)} / ${Math.ceil(f.maxKi)}`;get(k+'-hp').style.width=(f.hp/f.maxHp*100)+'%';get(k+'-ki').style.width=(f.maxKi?f.ki/f.maxKi*100:0)+'%';for(const field of ['normal','tech','crit','techCrit'])get(k+'-'+field).textContent=Math.round(f[field]);get(k+'-total').textContent=Math.round(f.normal+f.tech+f.crit+f.techCrit);}};
  const log=(side,message)=>{const previous=scroll.scrollTop;const div=document.createElement('div');div.className='story-line '+(side==='p'?'player':'enemy');div.textContent=message;scroll.append(div);scroll.scrollTop=previous;};
  const end=outcome=>{result=outcome;clearInterval(timer);for(const [k,status] of [['p',outcome],['e',outcome==='win'?'loss':outcome==='loss'?'win':'draw']]){const el=get(k+'-result');el.className='story-result '+status;el.textContent=status==='win'?'ZWYCIĘSTWO':status==='loss'?'PORAŻKA':'REMIS';}get('title').innerHTML='<button type="button" class="story-close" id="story-finish">Zamknij</button>';if(mode==='pvp'){const change=Number(onFinish?.(outcome))||0;const reward=get('pvp-reward');reward.hidden=false;reward.className='story-pvp-reward '+(change>0?'win':change<0?'loss':'draw');reward.textContent=change>0?'Gratulacje! Zdobyłeś '+change+' sławy':change<0?'Niestety! Straciłeś '+Math.abs(change)+' sławy':'Remis! Bez zmian punktów sławy';}const closeFight=()=>{shade.remove();running=false;if(mode!=='pvp')onFinish?.(outcome);};get('finish').onclick=closeFight;shade.addEventListener('click',event=>{if(event.target===shade)closeFight();});render();};
- const timer=setInterval(()=>{if(result)return;const [side,attacker,defender]=order[step];if(step===0){const label=document.createElement('div');label.className='story-round';label.textContent='Runda '+round;scroll.append(label);}log(side,turnAttack(attacker,defender,round,mode));render();if(p.hp<=0||e.hp<=0){end(p.hp>0?'win':'loss');return;}step++;if(step===2){step=0;if(round===21){end('draw');return;}round++;}},500);
+ const timer=setInterval(()=>{if(result)return;const event=battle.next();if(!event)return;round=event.round;if(event.first){const label=document.createElement('div');label.className='story-round';label.textContent='Runda '+round;scroll.append(label);}log(event.side,event.message);render();if(event.outcome)end(event.outcome);},500);
  render();return true;
 }
 window.DBIStoryCombat={open,simulate,isRunning:()=>running};
