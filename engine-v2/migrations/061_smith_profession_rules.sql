@@ -2,7 +2,7 @@ ALTER TABLE character_smith_progress DROP CONSTRAINT character_smith_progress_ex
 ALTER TABLE character_smith_progress ADD CHECK(experience>=0);
 ALTER TABLE smith_experience_awards DROP CONSTRAINT smith_experience_awards_gained_check;
 -- PostgreSQL names a multi-column CHECK at table level; locate the exact legacy rule.
-DO $
+DO $$
 DECLARE constraint_name text;
 BEGIN
  SELECT conname INTO STRICT constraint_name FROM pg_constraint
@@ -10,7 +10,7 @@ BEGIN
  AND pg_get_constraintdef(oid) LIKE '%total_after%'
  AND pg_get_constraintdef(oid) LIKE '%4350%';
  EXECUTE format('ALTER TABLE smith_experience_awards DROP CONSTRAINT %I',constraint_name);
-END $;
+END $$;
 ALTER TABLE smith_experience_awards ADD CHECK(gained>=0);
 ALTER TABLE smith_experience_awards ADD CHECK(total_after>=gained);
 DO $$
