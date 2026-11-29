@@ -1,3 +1,4 @@
+import {validateWorldMobRules} from '../../dist/domain/world-mob.js';
 import {validateMobXpRules} from '../../dist/domain/mob-rewards.js';
 import {validateActiveSkillRules} from '../../dist/domain/turn.js';
 import {validatePassiveRules} from '../battle/passive-skills.mjs';
@@ -99,6 +100,7 @@ export function validateStudioDefinition(kind,data,definitionId){
  else if(kind==='combat_rules'&&['hit','techniques','duel'].includes(definitionId)){try{({hit:validateCombatRules,techniques:validateTechniqueRules,duel:validateDuelRules}[definitionId])(data);}catch{throw Error('invalid_content_definition');}}
  else if(kind==='combat_rules'&&definitionId==='sign_bonuses'){need(Object.keys(data).length<=10000);for(const [key,rows] of Object.entries(data)){need(id(key)&&!['constructor','prototype','__proto__'].includes(key));try{validateSignBonuses(rows);}catch{throw Error('invalid_content_definition');}}}
  else if(kind==='combat_rules'&&definitionId==='item_scaling'){try{validateItemScalingRules(data);}catch{throw Error('invalid_content_definition');}}
+ else if(kind==='combat_rules'&&definitionId==='world_mob_stats'){validateWorldMobRules(data);}
  else if(kind==='combat_rules'&&definitionId==='mob_xp'){try{validateMobXpRules(data);}catch{throw Error('invalid_content_definition');}}
  else if(kind==='combat_rules'&&definitionId==='active_skills'){validateActiveSkillRules(data);}
  else if(kind==='combat_rules'&&definitionId==='passive_skills'){validatePassiveRules(data);}
