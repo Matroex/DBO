@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import {worldMapHandler} from './battle/world-map-http.mjs';
 import {createWorldRuntime} from './battle/world-runtime.mjs';
 import {databaseReady} from './readiness.mjs';
 import { route } from '../dist/application/api.js';
@@ -92,6 +93,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
  // Read-only owned battle recovery is independent of map adapters.
  const worldStatus=service?worldStatusHandler(service,pool):null;
  const worldCommands=worldAdapters?worldCommandHandler(service,createGuardedWorldService(pool,{loadMap:worldAdapters.loadMap})):null;
+ const worldMap=worldAdapters?.inspectMap?worldMapHandler(service,pool,worldAdapters.inspectMap):null;
  const worldPosition=worldAdapters?worldPositionHandler(service,createPositionService(pool,worldAdapters.movement,worldAdapters.portals)):null;
  return createServer({requestTimeout:15000,headersTimeout:10000},async(req,res)=>{
   let result;
@@ -124,7 +126,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
    }
    if(path==='/api/v1/ready'&&req.method==='GET'){
     result=await databaseReady(pool)?{status:200,body:{status:'ready'}}:{status:503,body:{status:'not_ready'}};
-   }else result=(auth?await auth(req,path):null)??(characters?await characters(req,path):null)??(inventory?await inventory(req,path):null)??(plans?await plans(req,path):null)??(upgrades?await upgrades(req,path):null)??(worldStatus?await worldStatus(req,path):null)??(worldCommands?await worldCommands(req,path):null)??(worldPosition?await worldPosition(req,path):null)??(editor?await editor(req,path):null)??(quests?await quests(req,path):null)??(spirit?await spirit(req,path):null)??(combatLayouts?await combatLayouts(req,path):null)??(training?await training(req,path):null)??(studio?await studio(req,path):null)??route(req.method??'',path);
+   }else result=(auth?await auth(req,path):null)??(characters?await characters(req,path):null)??(inventory?await inventory(req,path):null)??(plans?await plans(req,path):null)??(upgrades?await upgrades(req,path):null)??(worldStatus?await worldStatus(req,path):null)??(worldCommands?await worldCommands(req,path):null)??(worldPosition?await worldPosition(req,path):null)??(worldMap?await worldMap(req,path):null)??(editor?await editor(req,path):null)??(quests?await quests(req,path):null)??(spirit?await spirit(req,path):null)??(combatLayouts?await combatLayouts(req,path):null)??(training?await training(req,path):null)??(studio?await studio(req,path):null)??route(req.method??'',path);
   }catch(error){
    // Optional trusted diagnostic hook; never expose internal errors to clients.
    try{onInternalError?.(error,{method:req.method});}catch{}

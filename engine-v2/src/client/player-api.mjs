@@ -37,6 +37,7 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch}={}){
   settleBattle:(id,battleId)=>post(character(id,'/world-battle/settle'),{battleId}),
   stopBattle:(id,battleId)=>post(character(id,'/world-battle/stop'),{battleId}),
   claimBattle:(id,battleId,sell=[])=>post(character(id,'/world-battle/claim'),{battleId,sell}),
+  worldMap:id=>request(character(id,'/world-map')),
   position:id=>request(character(id,'/world-position')),
   moveWorld:(id,x,y)=>post(character(id,'/world-position/move'),{x,y}),
   portal:(id,portalId)=>post(character(id,'/world-position/portal'),{portalId}),
@@ -46,7 +47,7 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch}={}){
   fightQuest:(id,questId,expectedStep)=>post(character(id,'/quests/fight'),{questId,expectedStep}),
   async worldSnapshot(id){
    const battle=await this.battle(id);
-   try{const [position,quests]=await Promise.all([this.position(id),this.quests(id)]);return {available:true,battle:battle.battle,position:position.position,quests:quests.quests};}
+   try{const [position,quests]=await Promise.all([this.position(id),this.quests(id)]);const map=await this.worldMap(id);return {available:true,battle:battle.battle,position:position.position,quests:quests.quests,map:map.map};}
    catch(e){if(e.status!==404)throw e;return {available:false,battle:battle.battle,position:null,quests:[]};}
   },
   async snapshot(id){const [profile,inventory,training,spirit]=await Promise.all([this.profile(id),this.inventory(id),this.training(id),this.spirit(id)]);return {profile,inventory,training:training.job,spirit};}

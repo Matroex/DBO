@@ -1,0 +1,23 @@
+// Read-only public map metadata for the owned character's current map.
+export function worldMapHandler(auth,pool,loadMap){
+ return async(req,path)=>{
+  const m=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/world-map$/i.exec(path);if(!m)return null;
+  const reply=(status,body)=>({status,body});
+  if(req.method!=='GET')return {...reply(405,{error:'method_not_allowed'}),headers:{Allow:'GET'}};
+  const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
+  const account=token?await auth.authenticate(token):null;if(!account)return reply(401,{error:'unauthorized'});
+  const c=await pool.connect();
+  try{
+   await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+   const {rows:[loc]}=await c.query('SELECT l.map_id FROM characters h LEFT JOIN character_world_location l ON l.character_id=h.id WHERE h.id=$1 AND h.account_id=$2',[m[1],account.id]);
+   if(!loc){await c.query('ROLLBACK');return reply(404,{error:'not_found'});}
+   const map=loc.map_id?await loadMap(c,loc.map_id):null;
+   if(!map){await c.query('COMMIT');return reply(200,{map:null});}
+   const {rows:enemies}=await c.query("SELECT d.definition_id AS id,d.data->>'name' AS name,d.data->>'mode' AS mode FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='enemy' AND d.data->>'mapId'=$1 ORDER BY d.definition_id",[map.id]);
+   const portals=(map.portals??[]).map(p=>({id:p.portalId||('xy:'+p.x+':'+p.y),to:p.to,x:p.x,y:p.y}));
+   const encounters=enemies.filter(e=>{const marker=e.mode==='boss'?map.boss:e.mode==='mob'?map.mobs:null;return marker&&(!marker.encounterIds||marker.encounterIds.includes(e.id));});
+   const result={id:map.id,name:map.name,width:map.sizeX*32,height:map.sizeY*32,geometryApproved:map.geometry?.complete===true,portals,encounters};
+   await c.query('COMMIT');return reply(200,{map:result});
+  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+ };
+}

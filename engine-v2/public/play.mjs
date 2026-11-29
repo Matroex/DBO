@@ -27,10 +27,15 @@ function render(){
 }
 function renderWorld(){
  const w=world,b=w?.battle,p=w?.position;
- lines('worldState',[w?.available?(p.mapId+' · '+p.x+', '+p.y):'API świata niedostępne w tym trybie',...(b?['Walka: '+b.status+' · '+b.encounterId,'HP: '+b.hero.hp+'/'+b.hero.maxHp,'Pokonani: '+b.kills,'EXP: '+b.earnedXp+' · złoto: '+b.earnedGold,...b.pendingLoot.map(i=>i.definitionId+' ×'+i.quantity)]:[])]);
+ lines('worldState',[w?.available?(p?(p.mapId+' · '+p.x+', '+p.y):'Brak pozycji postaci'):'API świata niedostępne w tym trybie',...(b?['Walka: '+b.status+' · '+b.encounterId,'HP: '+b.hero.hp+'/'+b.hero.maxHp,'Pokonani: '+b.kills,'EXP: '+b.earnedXp+' · złoto: '+b.earnedGold,...b.pendingLoot.map(i=>i.definitionId+' ×'+i.quantity)]:[])]);
+ if(w?.map){
+  const m=w.map;
+  lines('worldState',[m.name,m.geometryApproved?'Geometria zatwierdzona':'Geometria niezatwierdzona — ruch zablokowany',...(p?[p.x+', '+p.y]:[]),...m.portals.map(p=>'Portal '+p.id+' → '+p.to),...m.encounters.map(e=>e.name+' · '+e.id),...(b?['Walka: '+b.status+' · '+b.encounterId,'HP: '+b.hero.hp+'/'+b.hero.maxHp,'Pokonani: '+b.kills,...b.pendingLoot.map(i=>i.definitionId+' ×'+i.quantity)]:[])]);
+ }
  lines('questState',w?.quests.map(q=>q.quest_id+' · etap '+q.step_index+(q.completed?' · zakończone':''))??[]);
  $('worldCommands').disabled=$('questCommands').disabled=busy||!w?.available;
- $('battleStart').disabled=busy||!w?.available||b?.status==='running'||(b?.status==='finished'&&!b.lootClaimed&&b.pendingLoot.length>0);
+ $('worldMove').disabled=$('portal').disabled=busy||!w?.map?.geometryApproved;
+ $('battleStart').disabled=busy||!w?.map?.geometryApproved||b?.status==='running'||(b?.status==='finished'&&!b.lootClaimed&&b.pendingLoot.length>0);
  $('battleSettle').disabled=$('battleStop').disabled=busy||!w?.available||b?.status!=='running';
  $('battleClaim').disabled=busy||!w?.available||b?.status!=='finished'||b.lootClaimed||!b.pendingLoot.length;
 }

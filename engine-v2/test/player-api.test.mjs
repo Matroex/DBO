@@ -24,3 +24,8 @@ test('world commands send only server-recognized inputs and unavailable staging 
  assert.deepEqual(JSON.parse(calls[2][1].body),{questId:'forest-roshi',expectedStep:1});
  assert.deepEqual(await api.worldSnapshot(id),{available:false,battle:null,position:null,quests:[]});
 });
+
+test('world snapshot includes current server map when available',async()=>{
+ const api=createPlayerApi({fetchImpl:async url=>({ok:true,json:async()=>url.endsWith('/login')?{token}:url.endsWith('/world-map')?{map:{id:'laguna',geometryApproved:false}}:url.endsWith('/world-position')?{position:null}:url.endsWith('/quests')?{quests:[]}:{battle:null}})});
+ await api.login('test','password');assert.equal((await api.worldSnapshot(id)).map.id,'laguna');
+});

@@ -18,6 +18,7 @@ export async function createWorldRuntime(pool,{pack,requireReviewedGeometry=true
   authorize:async(c,args)=>(await catalog.loadGeometry(c,args.source.id))?.complete===true&&await authorizeWorldPortal(c,args)
  });
  return {initialSnapshot,adapters:{
+  inspectMap:(c,id)=>catalog.loadMapWithGeometry(c,id),
   loadMap:async(c,id)=>{
    const map=await catalog.loadMapWithGeometry(c,id);
    if(requireReviewedGeometry&&map?.geometry?.complete!==true)return null;
