@@ -23,6 +23,7 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch}={}){
   characters:()=>request('/characters'),
   create:(name,raceId,childCode='')=>post('/characters',{name,raceId,childCode}),
   profile:id=>request(character(id)),
+  smith:(id,resource,method='GET',body)=>{if(!['upgrades','quality','crafting','plans'].includes(resource)||!['GET','POST'].includes(method))throw Error('invalid_smith_request');return request(character(id,'/'+resource),{method,...(method==='POST'?{body}:{})});},
   combatStats:id=>request(character(id,'/combat-stats')),
   inventory:id=>request(character(id,'/inventory')),
   move:(id,itemId,destination)=>post(character(id,'/inventory'),{action:'move',itemId,destination}),

@@ -20,7 +20,7 @@ const errors = {
   operation_conflict: 'Identyfikator operacji został już użyty dla innej próby.',
   rate_limited: 'Odczekaj minutę przed następną próbą logowania.'
 };
-let token, view, pending, busy = false;
+let token, view, pending, busy = false, embedded = false, sharedRequest = null;
 const endpoint = () => '/api/v1/characters/' + character.value + '/' + operation.value;
 const qualityMode = () => operation.value === 'quality';
 const craftMode = () => operation.value === 'crafting';
@@ -39,6 +39,7 @@ const selection = () => view?.items?.find(entry => entry.id === item.value);
 const number = new Intl.NumberFormat('pl-PL');
 
 async function request(path, method = 'GET', data) {
+  if(embedded)return sharedRequest(path,method,data);
   const headers = token ? {Authorization: 'Bearer ' + token} : {};
   if (data) headers['Content-Type'] = 'application/json';
   const response = await fetch(path, {method, headers, body: data ? JSON.stringify(data) : undefined});
@@ -197,6 +198,7 @@ async function run(action) {
   try { await action(); }
   catch (error) {
     if (error.status === 401 && token) reset();
+    if (error.status === 401 && embedded) window.parent.postMessage({type:'dbo-smith-expired'},location.origin);
     status.textContent = error.status ? error.message : 'Brak odpowiedzi serwera. Spróbuj ponownie.';
   } finally {
     busy = false;
@@ -264,3 +266,20 @@ find('logout').addEventListener('click', () => run(async () => {
   await request('/api/v1/auth/logout', 'POST');
   reset();
 }));
+
+// Embedded mode uses the parent's authenticated transport without exposing the bearer token.
+if(new URLSearchParams(location.search).get('embedded')==='1'&&window.parent!==window){
+ window.addEventListener('message',event=>{
+  if(event.origin!==location.origin||event.source!==window.parent||event.data?.type!=='dbo-smith-connect'||embedded)return;
+  const id=event.data.characterId;
+  if(typeof id!=='string'||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id))return;
+  embedded=true;
+  sharedRequest=(path,method,data)=>window.parent.dboSmithRequest(id,path,method,data);
+  login.hidden=true;find('logout').hidden=true;
+  character.replaceChildren(new Option('Aktualna postać',id));
+  character.closest('label').hidden=true;
+  find('smith').hidden=false;
+  void run(refresh);
+ });
+ window.parent.postMessage({type:'dbo-smith-ready'},location.origin);
+}
