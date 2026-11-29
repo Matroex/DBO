@@ -6,7 +6,8 @@ import {type TechniqueRules} from './techniques.js';
 import {type HitInput} from './hit.js';
 export interface Enemy extends WorldAttackEnemy {id:string;speed:number;nextAttack:number;rewarded:boolean}
 export interface Hero extends BeanState,WorldAttackHero {speed:number;attackSpeedPct:number}
-export interface Battle extends WorldClock {hero:Hero;enemies:Enemy[];mode:'mob'|'boss'|'dungeon';guardian:boolean;generation:number;kills:number;outcome?:'win'|'loss'|'expired'|'stopped'}
+export interface BossSpecial {healAmount:number;healIntervalMs:number;firstHalfHpAttackMultiplier:number}
+export interface Battle extends WorldClock {hero:Hero;enemies:Enemy[];mode:'mob'|'boss'|'dungeon';guardian:boolean;bossSpecial?:BossSpecial;generation:number;kills:number;outcome?:'win'|'loss'|'expired'|'stopped'}
 export interface BattleContext {
  combat:CombatRules;techniques:TechniqueRules;beans:BeanOptions;beanRules?:BeanRules;statusRules?:WorldStatusRules;regen:{hp:number;ki:number};monsterReductionPct:number;bossReductionPct:number;
  outgoing:(enemy:Enemy,wave:boolean)=>HitInput;incoming:(enemy:Enemy)=>HitInput;consume:(color:'green'|'red'|'blue')=>boolean;
@@ -14,11 +15,13 @@ export interface BattleContext {
 }
 export function advanceWorldBattle(s:Battle,now:number,c:BattleContext,maxEvents:number=WORLD_CLOCK.maxEventsPerBatch){
  const boss=s.mode==='boss';
+ const specialRules=s.bossSpecial??{healAmount:s.guardian?2000:0,healIntervalMs:3000,firstHalfHpAttackMultiplier:s.guardian?3:1};
+ const halfStrike=s.guardian||specialRules.firstHalfHpAttackMultiplier>1;
  const finish=(outcome:'win'|'loss')=>{s.status='finished';s.outcome=outcome;};
- const threshold=(e:Enemy)=>{if(s.guardian&&e.hp>0&&e.hp<=e.max/2&&!e.halfStrikeTriggered){e.halfStrikeTriggered=true;e.halfStrikePending=true;}};
+ const threshold=(e:Enemy)=>{if(halfStrike&&specialRules.firstHalfHpAttackMultiplier>1&&e.hp>0&&e.hp<=e.max/2&&!e.halfStrikeTriggered){e.halfStrikeTriggered=true;e.halfStrikePending=true;}};
  const reward=(e:Enemy,at:number)=>{if(e.hp>0||e.rewarded)return;e.rewarded=true;s.kills++;c.onKill(e,at);if(boss)finish('win');};
  const result=advanceWorldClock(s,now,(_clock,at)=>{
-  if(s.nextBossRegen!=null&&s.nextBossRegen<=at){const e=s.enemies[0];if(e&&e.hp>0)e.hp=Math.min(e.max,e.hp+2000);s.nextBossRegen+=3000;}
+  if(s.nextBossRegen!=null&&s.nextBossRegen<=at){const e=s.enemies[0];if(e&&e.hp>0)e.hp=Math.min(e.max,e.hp+specialRules.healAmount);s.nextBossRegen+=Math.max(100,specialRules.healIntervalMs);}
   if(s.nextRegen<=at){applyRegeneration(s.hero,c.regen);s.nextRegen+=WORLD_CLOCK.regenMs;}
   for(const e of s.enemies){tickBleed(e,at,c.statusRules);threshold(e);reward(e,at);if(s.status!=='running')return;}
   if(s.nextHeroAttack<=at){
@@ -28,7 +31,7 @@ export function advanceWorldBattle(s:Battle,now:number,c:BattleContext,maxEvents
     for(const e of s.enemies){e.hp=e.max;e.rewarded=false;e.stunnedUntil=0;e.nextBleedAt=null;e.bleedTicks=0;e.nextAttack=at+enemyInterval(e.speed);}
     s.generation++;
    }else{
-    heroWorldAttack(c.combat,c.techniques,s.hero,living,at,(e,w)=>c.outgoing(e as Enemy,w),c.random,{boss,storySoldier:false,guardian:s.guardian,statusRules:c.statusRules});
+    heroWorldAttack(c.combat,c.techniques,s.hero,living,at,(e,w)=>c.outgoing(e as Enemy,w),c.random,{boss,storySoldier:false,guardian:halfStrike&&specialRules.firstHalfHpAttackMultiplier>1,statusRules:c.statusRules});
     for(const e of living){reward(e,at);if(s.status!=='running')return;}
    }
    s.nextHeroAttack+=heroInterval(s.hero.speed,s.hero.attackSpeedPct,at<s.hero.greenUntil);
@@ -41,7 +44,7 @@ export function advanceWorldBattle(s:Battle,now:number,c:BattleContext,maxEvents
    // A special strike does not consume the ordinary attack; advance a coincident ordinary clock on the next event.
    if(special&&e.nextAttack<=at)e.nextAttack=at+enemyInterval(e.speed,boss);
    if(e.stunnedUntil>at)continue;
-   enemyWorldAttack(c.combat,s.hero,c.incoming(e),c.random,{boss,monsterReductionPct:c.monsterReductionPct,bossReductionPct:c.bossReductionPct,special});
+   enemyWorldAttack(c.combat,s.hero,c.incoming(e),c.random,{boss,monsterReductionPct:c.monsterReductionPct,bossReductionPct:c.bossReductionPct,special,specialMultiplier:specialRules.firstHalfHpAttackMultiplier});
    if(s.hero.hp<=0){finish('loss');return;}
   }
   if(s.nextZenUse<=at){autoBeans(s.hero,at,c.beans,c.consume,c.beanRules);s.nextZenUse+=WORLD_CLOCK.beanCheckMs;}

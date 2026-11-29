@@ -7,3 +7,21 @@ const battle=()=>({started:0,processedThrough:0,nextHeroAttack:3000,nextRegen:50
 const context=(onKill)=>({combat:{normalCritPct:120,techniqueCritPct:200,dodgeThreshold:1000000,speedPerDodgePct:10000,techniqueArmorPct:20,minimumDamagePct:10,armorDivisor:2},techniques:{kiAttackFactor:.01,intelligenceReductionFactor:.00001,maxIntelligenceReduction:.5,cooldownRounds:13},beans:{red:false,blue:false},regen:{hp:0,ki:0},monsterReductionPct:0,bossReductionPct:0,outgoing:()=>hit,incoming:()=>({...hit,attack:0}),consume:()=>false,onKill,random:()=>.5});
 test('group respawns only after all members die and each kill rewards once',()=>{const s=battle(),kills=[];const c=context(e=>kills.push(e.id));advanceWorldBattle(s,3000,c);assert.deepEqual(s.enemies.map(e=>e.hp),[0,50]);advanceWorldBattle(s,6000,c);assert.deepEqual(kills,['a','b']);assert.equal(s.generation,0);advanceWorldBattle(s,9000,c);assert.deepEqual(s.enemies.map(e=>e.hp),[50,150]);assert.equal(s.generation,1);});
 test('boss victory stops battle without respawn',()=>{const s=battle();s.mode='boss';s.enemies=[enemy('boss',50)];advanceWorldBattle(s,3000,context(()=>{}));assert.equal(s.outcome,'win');assert.equal(s.kills,1);assert.equal(s.generation,0);});
+
+test('boss special healing and half-health attack use pinned encounter parameters',()=>{
+ const s=battle();s.mode='boss';s.enemies=[enemy('boss',400)];s.enemies[0].hp=200;
+ s.bossSpecial={healAmount:50,healIntervalMs:1000,firstHalfHpAttackMultiplier:2};
+ s.nextBossRegen=1000;
+ const c={...context(()=>{}),incoming:()=>({...hit,attack:10})};
+ advanceWorldBattle(s,1000,c);
+ assert.equal(s.enemies[0].hp,250);
+ assert.equal(s.nextBossRegen,2000);
+ // Start a fresh encounter at half health with no healing.
+ const q=battle();q.mode='boss';q.enemies=[enemy('boss',400)];q.enemies[0].hp=200;
+ q.bossSpecial={healAmount:0,healIntervalMs:1000,firstHalfHpAttackMultiplier:2};
+ advanceWorldBattle(q,1000,c);
+ assert.equal(q.hero.hp,980);
+ assert.equal(q.enemies[0].halfStrikeTriggered,true);
+ advanceWorldBattle(q,2000,c);
+ assert.equal(q.hero.hp,980);
+});
