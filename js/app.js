@@ -571,12 +571,12 @@ function dbiTournamentEnroll(category,date){
  const state=dbiTournamentRead(date,category.id);
  if(state.finished||state.entrants.some(x=>x.id===c.id)||state.entrants.length>=32)return;
  const key='dboidle_gold_v1_'+c.id,gold=Number(localStorage.getItem(key))||0;
- if(gold<DBI_TOURNAMENT_FEE){alert('Potrzebujesz 10 000 złota, aby zapisać się na turniej.');return}
- // Pobranie opłaty i zapis tylko po walidacji limitu miejsc.
- localStorage.setItem(key,String(gold-DBI_TOURNAMENT_FEE));
- state.entrants.push({id:c.id,name:c.name,level,stats:{...(c.stats||{})},
-  snapshot:{...c,level,stats:{...(c.stats||{})}}});
- dbiTournamentWrite(date,category.id,state);
+ if(!Number.isFinite(gold)||gold<DBI_TOURNAMENT_FEE){alert('Potrzebujesz 10 000 złota, aby zapisać się na turniej.');return}
+ // Opłata i zgłoszenie muszą zostać zapisane razem.
+ const next={...state,entrants:[...state.entrants,{id:c.id,name:c.name,level,stats:{...(c.stats||{})},
+  snapshot:{...c,level,stats:{...(c.stats||{})}}}]};
+ try{window.DBILocalPost.writeRaw([[key,String(gold-DBI_TOURNAMENT_FEE)],[dbiTournamentKey(date,category.id),JSON.stringify(next)]])}
+ catch{alert('Nie udało się zapisać zgłoszenia. Spróbuj ponownie.');return}
  dbiRefreshHeaderWallet();
  renderTournament();
 }
