@@ -76,7 +76,7 @@ export function validateStudioDefinition(kind,data,definitionId){
   if(definitionId?.startsWith('world_')){drops(data.rows);if(data.minimumPlayerLevel!==undefined)need(integer(data.minimumPlayerLevel,1,2147483647));}
   else drops(data.entries);
  }
- else if(kind==='quest'){quest(data);}
+ else if(kind==='quest'){quest(data);if(definitionId!==undefined)need(data.id===definitionId);}
  else if(kind==='recipe'){if(definitionId==='equipment-upgrades')validateUpgradeCatalog(data);else validateCraftCatalog(data);}
  else if(kind==='combat_rules'&&definitionId==='boss_daily'){need(integer(data.maxWins,1,1000)&&data.timeZone==='Europe/Warsaw');}
  else if(kind==='smith_rules'){validateSmithProfessionRules(data);}

@@ -12,3 +12,8 @@ test('pickup draft cannot change the identity of the selected definition',()=>{
  assert.doesNotThrow(()=>validateStudioDefinition('pickup',pickup,'pickup-a'));
  assert.throws(()=>validateStudioDefinition('pickup',pickup,'pickup-b'),/invalid_pickup_definition/);
 });
+
+test('quest draft cannot change the selected definition identity',()=>{
+ assert.doesNotThrow(()=>validateStudioDefinition('quest',q,'quest-a'));
+ assert.throws(()=>validateStudioDefinition('quest',q,'quest-b'),/invalid_content_definition/);
+});
