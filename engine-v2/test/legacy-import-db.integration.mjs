@@ -12,11 +12,17 @@ test('disposable legacy import persists once, preserves exact wallet and rolls b
   const account=await auth.register(login,'test-password');
   const legacyId=randomUUID(),character={id:legacyId,name:'Imported',race:'Saiyan',level:15,stats:{strength:4,speed:5,endurance:6,intelligence:2,ki:2}};
   const save={dboidle_inventory_v1_:JSON.stringify(['dragon-ball-dust','dragon-ball-dust']),dboidle_inventory_positions_v1_:JSON.stringify({items:['dragon-ball-dust','dragon-ball-dust'],positions:[{page:1,cell:3},null]}),dboidle_gold_v1_:'99999999999999999999',dboidle_spiritual_v1_:JSON.stringify({level:2,points:1.5,bonuses:{stats:1},session:null,log:['LV 2: Wszystkie statystyki +1']}),dboidle_smith_exp_v1_:'100',dboidle_skills_v1_:JSON.stringify({medytacja:1,ogluszenie:1,kowalstwo:1}),dboidle_technique_quest_unlock_v1_:JSON.stringify({fala_uderzeniowa:true}),dboidle_techniques_v1_:JSON.stringify({fala_uderzeniowa:2}),dboidle_combat_layout_v1_:JSON.stringify({story:['tech:fala_uderzeniowa','skill:ogluszenie',...Array(19).fill(null)]})};
+  save.dboidle_world_v1_=JSON.stringify({location:'laguna',x:725,y:552,dir:'right'});
+  save.dboidle_pve_settings_v1_=JSON.stringify({red:true,redAt:55,blue:false,blueAt:35,green:true,greenMinutes:20,techniques:['fala_uderzeniowa']});
   const bundle={format:'dboidle-test-export-v1',catalog:[],accounts:[{login:'old',characters:[{character,save}]}]};
   const input={bundle,legacyLogin:'old',accountId:account.id};
   assert.deepEqual(await importLegacyTestAccount(pool,input),{created:1,replayed:0});
   assert.deepEqual(await importLegacyTestAccount(pool,input),{created:0,replayed:1});
   const {rows:[hero]}=await pool.query('SELECT id FROM characters WHERE account_id=$1',[account.id]);
+  const {rows:[location]}=await pool.query('SELECT map_id,position_x,position_y FROM character_world_location WHERE character_id=$1',[hero.id]);
+  assert.equal(location.map_id,'laguna');assert.equal(Number(location.position_x),725);assert.equal(Number(location.position_y),552);
+  const {rows:[settings]}=await pool.query('SELECT settings FROM character_world_settings WHERE character_id=$1',[hero.id]);
+  assert.deepEqual(settings.settings,{waveEnabled:true,techniqueId:'fala_uderzeniowa',beans:{red:true,redAt:55,blue:false,blueAt:35,green:true,greenMinutes:20}});
   const {rows:[wallet]}=await pool.query("SELECT balance FROM wallets WHERE character_id=$1 AND currency_id='gold'",[hero.id]);
   assert.equal(wallet.balance,'99999999999999999999');
   const {rows:items}=await pool.query('SELECT definition_id,quality_id,quantity,bag_slot FROM inventory_items WHERE character_id=$1',[hero.id]);

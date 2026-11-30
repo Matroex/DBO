@@ -1,4 +1,5 @@
-import {starterWorldPosition} from '../src/battle/world-starter-position.mjs';
+import {legacyWorld,legacyImportMaps} from './legacy-world.mjs';
+import {saveWorldSettings} from '../src/battle/world-settings.mjs';
 import {createHash,randomUUID} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
@@ -14,11 +15,11 @@ const json=(save,key,fallback)=>Object.hasOwn(save,key)?JSON.parse(save[key]):fa
 const canonical=x=>Array.isArray(x)?x.map(canonical):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canonical(x[k])])):x;
 const fingerprint=x=>createHash('sha256').update(JSON.stringify(canonical(x))).digest('hex');
 // Import only explicitly supported state. Refuse the entire selected account on any unmapped data.
-export function buildLegacyImportPlan(bundle,definitions,legacyLogin){
+export function buildLegacyImportPlan(bundle,definitions,legacyLogin,{maps=[]}={}){
  const accounts=bundle?.accounts?.filter(a=>typeof a.login==='string'&&a.login.toLowerCase()===legacyLogin.toLowerCase())??[];
  if(accounts.length!==1)throw Error('legacy_account_missing_or_ambiguous');
  const selected={...bundle,accounts};
- const preview=previewLegacyImport(selected,definitions);
+ const preview=previewLegacyImport(selected,definitions,{maps});
  if(preview.requiresManualReview)throw Error('legacy_import_review_required');
  const items=new Map(definitions.filter(d=>d.kind==='item').map(d=>[d.id,d.data]));
  const scaling=validateItemScalingRules(definitions.find(d=>d.kind==='combat_rules'&&d.id==='item_scaling')?.data);
@@ -65,7 +66,8 @@ export function buildLegacyImportPlan(bundle,definitions,legacyLogin){
    if(ref==null||ref==='')continue;
    bag.push(convert(ref,null,(set==='Główny'?'main':'pvp')+':'+slot));
   }
-  return {legacyId:c.id,hash:fingerprint({character:c,save}),name:c.name.trim(),raceId:raceIds[c.race],level:c.level,experience:String(c.exp??0),childCode:c.childCode??'',stats:c.stats,progress:legacyProgress(save,c.level,definitions),items:bag,wallets:{gold:save[knownKeys.gold]??'0',zeni:save[knownKeys.zeni]??'0',dragon_coin:String(json(save,knownKeys.dragon,{coins:0}).coins)}};
+  const progress=legacyProgress(save,c.level,definitions),world=legacyWorld(save,progress,maps);
+  return {world,legacyId:c.id,hash:fingerprint({character:c,save}),name:c.name.trim(),raceId:raceIds[c.race],level:c.level,experience:String(c.exp??0),childCode:c.childCode??'',stats:c.stats,progress,items:bag,wallets:{gold:save[knownKeys.gold]??'0',zeni:save[knownKeys.zeni]??'0',dragon_coin:String(json(save,knownKeys.dragon,{coins:0}).coins)}};
  });
 }
 // No HTTP route. Only a dedicated, explicitly named disposable database can be mutated.
@@ -81,7 +83,10 @@ export async function importLegacyTestAccount(pool,{bundle,legacyLogin,accountId
   const {rows:[revision]}=await c.query("SELECT id FROM content_revisions WHERE status='published' FOR SHARE");
   if(!revision)throw Error('missing_published_catalog');
   const {rows:definitions}=await c.query("SELECT kind,definition_id AS id,data FROM content_definitions WHERE revision_id=$1",[revision.id]);
-  const plan=buildLegacyImportPlan(bundle,definitions,legacyLogin);
+  // Prevent map publication from changing the trusted geometry during this import.
+  await c.query('SELECT pg_advisory_xact_lock(21472038)');
+  const maps=await legacyImportMaps(c,{accounts:bundle.accounts.filter(a=>typeof a.login==='string'&&a.login.toLowerCase()===legacyLogin.toLowerCase())});
+  const plan=buildLegacyImportPlan(bundle,definitions,legacyLogin,{maps});
   const {rows:used}=await c.query('SELECT slot FROM characters WHERE account_id=$1',[accountId]);
   const slots=new Set(used.map(r=>r.slot));let created=0,replayed=0;
   for(const entry of plan){
@@ -105,7 +110,8 @@ export async function importLegacyTestAccount(pool,{bundle,legacyLogin,accountId
     await c.query('INSERT INTO character_spirit_progress(character_id,level,points,bonuses) VALUES($1,$2,$3,$4::jsonb)',[hero.id,level,points,JSON.stringify(bonuses)]);
     await c.query('INSERT INTO legacy_test_spirit_history(character_id,entries) VALUES($1,$2::jsonb)',[hero.id,JSON.stringify(log)]);
    }
-   await c.query("INSERT INTO character_world_location(character_id,map_id,position_x,position_y,position_at) VALUES($1,$2,$3,$4,clock_timestamp())",[hero.id,starterWorldPosition.mapId,starterWorldPosition.x,starterWorldPosition.y]);
+   await c.query("INSERT INTO character_world_location(character_id,map_id,position_x,position_y,position_at) VALUES($1,$2,$3,$4,clock_timestamp())",[hero.id,entry.world.position.mapId,entry.world.position.x,entry.world.position.y]);
+   if(entry.world.settings)await saveWorldSettings(c,hero.id,entry.world.settings);
    await c.query('INSERT INTO legacy_test_imports(legacy_id,account_id,character_id,source_hash) VALUES($1,$2,$3,$4)',[entry.legacyId,accountId,hero.id,entry.hash]);created++;
   }
   await c.query('COMMIT');return {created,replayed};

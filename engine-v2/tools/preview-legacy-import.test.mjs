@@ -19,3 +19,10 @@ test('preview rejects duplicate character identities and unsupported bundles',()
  assert.throws(()=>previewLegacyImport(data,definitions),/duplicate_export_identity/);
  assert.throws(()=>previewLegacyImport({},definitions),/invalid_export/);
 });
+
+test('world preview rejects unverified coordinates without exposing player names',()=>{
+ const data=bundle({'dboidle_world_v1_':JSON.stringify({location:'forest',x:50,y:50,dir:'down'})});
+ const maps=[{id:'forest',geometry:{width:100,height:100,blocked:[[40,40,60,60]]}}];
+ assert.deepEqual(previewLegacyImport(data,definitions,{maps}).rows[0].issues,['legacy_world_position_invalid']);
+ assert.deepEqual(previewLegacyImport(data,definitions).rows[0].issues,['legacy_world_map_unavailable']);
+});

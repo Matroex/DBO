@@ -21,3 +21,15 @@ test('import cannot write to a normal game database',async()=>{
  await assert.rejects(importLegacyTestAccount({connect:async()=>client},{bundle:bundle(),legacyLogin:'legacy',accountId:'x'}),/legacy_import_requires_disposable_database/);
  assert.deepEqual(calls,['BEGIN','SELECT current_database() AS name','ROLLBACK']);
 });
+
+test('import plan keeps exact world coordinates and combat preferences',()=>{
+ const b=bundle(),save=b.accounts[0].characters[0].save;
+ save.dboidle_world_v1_=JSON.stringify({location:'forest',x:23.5,y:20,dir:'left'});
+ save.dboidle_pve_settings_v1_=JSON.stringify({red:true,redAt:55,blue:false,blueAt:30,green:true,greenMinutes:20,techniques:[]});
+ const maps=[{id:'forest',geometry:{width:100,height:100,blocked:[]}}];
+ const [p]=buildLegacyImportPlan(b,definitions,'legacy',{maps});
+ assert.deepEqual(p.world.position,{mapId:'forest',x:23.5,y:20});
+ assert.deepEqual(p.world.settings,{waveEnabled:false,beans:{red:true,redAt:55,blue:false,blueAt:30,green:true,greenMinutes:20}});
+ save.dboidle_world_v1_=JSON.stringify({location:'forest',x:23.5,y:20,gmMountainArrival:true});
+ assert.throws(()=>buildLegacyImportPlan(b,definitions,'legacy',{maps}),/legacy_import_review_required/);
+});

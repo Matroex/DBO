@@ -1,3 +1,4 @@
+import {worldKeys,legacyWorld,legacyImportMaps} from './legacy-world.mjs';
 import {readFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
 import pg from 'pg';
@@ -7,7 +8,7 @@ const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const attributes=['strength','speed','endurance','intelligence','ki'];
 const raceIds=new Map([['Saiyan','saiyan'],['Ziemianin','ziemianin']]);
 const decimal=x=>typeof x==='number'&&Number.isSafeInteger(x)&&x>=0?String(x):typeof x==='string'&&/^\d{1,40}$/.test(x)?BigInt(x).toString():null;
-export const knownKeys={...progressKeys,inventory:'dboidle_inventory_v1_',positions:'dboidle_inventory_positions_v1_',equipment:'dboidle_equipped_v1_',gold:'dboidle_gold_v1_',zeni:'dboidle_premium_v1_',dragon:'dboidle_dragon_wallet_v1_'};
+export const knownKeys={...progressKeys,...worldKeys,inventory:'dboidle_inventory_v1_',positions:'dboidle_inventory_positions_v1_',equipment:'dboidle_equipped_v1_',gold:'dboidle_gold_v1_',zeni:'dboidle_premium_v1_',dragon:'dboidle_dragon_wallet_v1_'};
 export function decodeLegacyItemRef(ref){
  if(typeof ref!=='string'||!ref.length||ref.length>4096)return null;
  const value=ref==='starter-white-belt-plus-one'?'starter-white-belt~1':ref;
@@ -16,7 +17,7 @@ export function decodeLegacyItemRef(ref){
  return {id:m[1],level:Number(m[2]??0),quality:m[3]===undefined?null:qualityOrder[Number(m[3])],hasModifiers:!!m[4]};
 }
 // Dry run only: do not import browser-supplied balances, privileges, credentials or state.
-export function previewLegacyImport(bundle,definitions){
+export function previewLegacyImport(bundle,definitions,{maps=[]}={}){
  if(!record(bundle)||bundle.format!=='dboidle-test-export-v1'||!Array.isArray(bundle.accounts)||!bundle.accounts.length||!Array.isArray(bundle.catalog))throw Error('invalid_export');
  const items=new Map(definitions.filter(d=>d.kind==='item').map(d=>[d.id,d.data]));
  const names=new Set(),ids=new Set(),logins=new Set(),rows=[];
@@ -70,7 +71,8 @@ export function previewLegacyImport(bundle,definitions){
    for(const field of [knownKeys.gold,knownKeys.zeni])if(Object.hasOwn(save,field)&&decimal(save[field])===null)issues.add('invalid_currency:'+field);
    const dragon=read(knownKeys.dragon,{coins:0});
    if(!record(dragon)||decimal(dragon.coins)===null)issues.add('invalid_currency:'+knownKeys.dragon);
-   try{legacyProgress(save,c.level,definitions);}catch{issues.add('legacy_progress_mapping_invalid');}
+   let progress;try{progress=legacyProgress(save,c.level,definitions);}catch{issues.add('legacy_progress_mapping_invalid');}
+   if(progress)try{legacyWorld(save,progress,maps);}catch(e){issues.add(e.message);}
    rows.push({index:rows.length+1,itemCount,issues:[...issues].sort(),unmappedFields});
   }
  }
@@ -83,6 +85,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  try{
   const {rows}=await pool.query("SELECT d.kind,d.definition_id AS id,d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind IN ('item','technique')");
   if(!rows.some(d=>d.kind==='item'))throw Error('missing_published_catalog');
-  console.log(JSON.stringify(previewLegacyImport(bundle,rows),null,2));
+  const maps=await legacyImportMaps(pool,bundle);
+  console.log(JSON.stringify(previewLegacyImport(bundle,rows,{maps}),null,2));
  }finally{await pool.end();}
 }
