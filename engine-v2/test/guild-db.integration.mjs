@@ -47,10 +47,13 @@ test('guild lifecycle preserves ownership, permissions, treasury and replay safe
   const noteView=await readGuild(request,guildPath+'/notes');
   assert.equal(noteView.body.notes,'Shared note');assert.equal(noteView.body.message,'Shared note');
   await assert.rejects(changeGuildInvite(pool,b.id,member.id,{action:'invite',targetId:'Missing '+suffix}),/guild_forbidden/);
-  const groupMessage={subject:'Spotkanie gildii',body:'Wiadomość testowa'};
+  const groupMessage={subject:'Spotkanie gildii',body:'Wiadomość testowa',operationId:randomUUID()};
   await assert.rejects(sendGuildGroupMail(pool,b.id,leader.id,groupMessage),/not_found/);
   await assert.rejects(sendGuildGroupMail(pool,b.id,member.id,groupMessage),/guild_forbidden/);
-  assert.equal((await sendGuildGroupMail(pool,a.id,leader.id,groupMessage)).recipientCount,1);
+  const deliveries=await Promise.all([sendGuildGroupMail(pool,a.id,leader.id,groupMessage),sendGuildGroupMail(pool,a.id,leader.id,groupMessage)]);
+  assert.equal(deliveries.filter(x=>x.replayed).length,1);
+  assert.ok(deliveries.every(x=>x.recipientCount===1));
+  await assert.rejects(sendGuildGroupMail(pool,a.id,leader.id,{...groupMessage,body:'Inna wiadomość'}),/operation_conflict/);
   const received=(await characterInbox(pool,b.id,member.id)).messages;
   assert.equal(received.length,1);
   assert.equal(received[0].subject,groupMessage.subject);
@@ -95,7 +98,8 @@ test('guild lifecycle preserves ownership, permissions, treasury and replay safe
   await changeGuildMember(pool,a.id,leader.id,{action:'leave'});
   assert.equal((await guildEconomy(pool,a.id,leader.id)).economy,null);
   assert.deepEqual((await guildActivity(pool,a.id,leader.id)).activity,[]);
-  await assert.rejects(sendGuildGroupMail(pool,a.id,leader.id,groupMessage),/guild_forbidden/);
+  assert.equal((await sendGuildGroupMail(pool,a.id,leader.id,groupMessage)).replayed,true);
+  await assert.rejects(sendGuildGroupMail(pool,a.id,leader.id,{...groupMessage,operationId:randomUUID()}),/guild_forbidden/);
   assert.equal((await characterInbox(pool,a.id,leader.id)).messages.length,1);
   await changeGuildMember(pool,b.id,member.id,{action:'leave'});
   assert.equal((await pool.query('SELECT id FROM guilds WHERE id=$1',[g.id])).rowCount,0);
