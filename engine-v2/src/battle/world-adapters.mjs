@@ -12,7 +12,9 @@ import {calculateWorldKill} from './world-rewards.mjs';
 import {validateCombatRules} from '../../dist/domain/combat.js';
 import {validateTechniqueRules} from '../../dist/domain/techniques.js';
 import {heroInterval,enemyInterval,legacyWorldClockRules,validateWorldClockRules} from '../../dist/domain/world-clock.js';
-import {highTowerDungeon,hasDungeonCatalog,loadDungeonWaves,reserveDungeonEntry} from './high-tower-dungeon.mjs';
+import {initialManualTower} from './manual-high-tower.mjs';
+import {techniqueAttack} from '../../dist/domain/techniques.js';
+import {highTowerDungeon,manualHighTowerDungeonId,hasDungeonCatalog,loadDungeonWaves,reserveDungeonEntry} from './high-tower-dungeon.mjs';
 // Internal staging only: callers must enforce map access and encounter availability.
 export async function buildWorldStart(c,{characterId,encounterId},now=Date.now(),{enforceAccess=false,loadMap}={}){
  if(enforceAccess)await lockWorldGameplay(c);
@@ -20,7 +22,8 @@ export async function buildWorldStart(c,{characterId,encounterId},now=Date.now()
  if(!revisionId)throw Error('No published content');
  const clockRow=(await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id='world_clock'",[revisionId])).rows[0];
  const clockRules=validateWorldClockRules(clockRow?.data??legacyWorldClockRules);
- const dungeon=encounterId===highTowerDungeon.id;
+ const manualDungeon=encounterId===manualHighTowerDungeonId;
+ const dungeon=manualDungeon||encounterId===highTowerDungeon.id;
  if(dungeon&&(!enforceAccess||!loadMap))throw Error('encounter_access_denied');
  const group=dungeon?[]:await loadWorldGroup(c,revisionId,encounterId,{loadMap:enforceAccess?loadMap:undefined});
  const e=dungeon?highTowerDungeon:group[0].enemy;
@@ -29,7 +32,7 @@ export async function buildWorldStart(c,{characterId,encounterId},now=Date.now()
   if(!await hasDungeonCatalog(c,revisionId))throw Error('encounter_access_denied');
   await reserveDungeonEntry(c,characterId);
  }else if(enforceAccess)for(const {enemy} of group)await requireEncounterAccess(c,characterId,enemy,{loadMap});
- const dungeonWaves=dungeon?await loadDungeonWaves(c,revisionId,clockRules):null;
+ const dungeonWaves=dungeon&&!manualDungeon?await loadDungeonWaves(c,revisionId,clockRules):null;
  const settings=await loadWorldSettings(c,characterId);
  const greenUntil=activeZenExpiry(await readZenEffects(c,characterId),'green',now);
  const guardian=e.id==='forestedge:boss';
@@ -41,7 +44,13 @@ export async function buildWorldStart(c,{characterId,encounterId},now=Date.now()
   ...(dungeon?{dungeonStage:0}:{}),
   enemies:dungeonWaves?dungeonWaves.wave(0,now):group.map(({enemy,slot})=>({...worldEnemyState(enemy,now,enemyInterval(enemy.stats.speed,enemy.mode==='boss',clockRules)),slot})),
   nextRegen:now+clockRules.regenMs,nextZenUse:now+clockRules.beanCheckMs,nextBossRegen:bossSpecial.healAmount>0?now+bossSpecial.healIntervalMs:null};
- await refreshWorldPlayer(c,state,{character_id:characterId,revision_id:revisionId});
+ const {snapshot}=await refreshWorldPlayer(c,state,{character_id:characterId,revision_id:revisionId});
+ if(manualDungeon){
+  const {rows:[rule]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id='techniques'",[revisionId]);
+  const h=state.hero;
+  const technique=techniqueAttack(validateTechniqueRules(rule?.data),50,h.techniquePvm,h.techniqueKi,h.techniqueValuePct,h.techniqueDamagePct);
+  state.manualTower=initialManualTower({hp:h.maxHp,ki:h.maxKi,attack:h.attack,technique,defense:snapshot.armor,speed:h.speed,attackSpeed:h.attackSpeedPct});
+ }
  state.hero.hp=state.hero.maxHp;state.hero.ki=state.hero.maxKi;
  state.nextHeroAttack=now+(dungeon?500:heroInterval(state.hero.speed,state.hero.attackSpeedPct,greenUntil>now,clockRules));
  state.settings=settings;

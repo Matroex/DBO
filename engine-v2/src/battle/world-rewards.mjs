@@ -11,6 +11,14 @@ import {sumEquipment} from '../../dist/domain/equipment-bonuses.js';
 import {mobRewardXp,validateMobXpRules} from '../../dist/domain/mob-rewards.js';
 import {rollWorldMobLoot} from '../../dist/domain/world-loot.js';
 import {rollLoot} from '../../dist/domain/loot.js';
+export function mergeWorldLoot(loot,items){
+ for(const item of items){
+  if(typeof item.definitionId!=='string'||typeof item.qualityId!=='string'||!Number.isSafeInteger(item.quantity)||item.quantity<1)throw Error('Invalid world loot');
+  const old=loot.find(x=>x.definitionId===item.definitionId&&x.qualityId===item.qualityId);
+  if(old){old.quantity+=item.quantity;if(!Number.isSafeInteger(old.quantity))throw Error('Loot overflow');}
+  else loot.push({definitionId:item.definitionId,qualityId:item.qualityId,quantity:item.quantity});
+ }
+}
 const noLootBonuses={gearPct:0,chipPct:0,spiritPct:0,doublePct:0};
 async function materializeWorldLoot(c,row,drops){
  const items=[];

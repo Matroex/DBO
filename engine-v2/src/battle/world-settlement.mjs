@@ -4,6 +4,7 @@ import {registerBossVictory} from './boss-victories.mjs';
 import {randomUUID} from 'node:crypto';
 import {advanceWorldBattle} from '../../dist/domain/world-battle.js';
 import {updateWorldBattle} from './world-repository.mjs';
+import {mergeWorldLoot} from './world-rewards.mjs';
 import {grantExperience} from '../character/progression.mjs';
 import {changeWallet} from '../economy/wallet.mjs';
 const beanIds={red:'zen-bean-red',blue:'zen-bean-blue',green:'zen-bean-green',purple:'zen-bean-purple'};
@@ -18,6 +19,10 @@ export async function settleWorldBattle(pool,{characterId,battleId,accountId,sto
   return old?.result??null;
  };
  const rowResult=await updateWorldBattle(pool,{characterId,battleId,accountId},async(c,state,row)=>{
+  if(state.manualTower){
+   if(stop){state.status='finished';state.outcome='stopped';}
+   return state;
+  }
   if(manual&&await receipt(c))return state;
   let context=await buildContext(c,state,row);
   const initialGreenUntil=state.hero.greenUntil;
@@ -43,12 +48,7 @@ export async function settleWorldBattle(pool,{characterId,battleId,accountId,sto
    if(typeof plan.xp!=='bigint'||plan.xp<0n||typeof plan.gold!=='bigint'||plan.gold<0n||!Array.isArray(plan.items))throw Error('Invalid world reward plan');
    if(plan.xp>0n){const next=await grantExperience(c,characterId,row.revision_id,plan.xp);leveled ||= next.level!==current.level;}
    xp+=plan.xp;gold+=plan.gold;
-   for(const item of plan.items){
-    if(typeof item.definitionId!=='string'||typeof item.qualityId!=='string'||!Number.isSafeInteger(item.quantity)||item.quantity<1)throw Error('Invalid world loot');
-    const old=loot.find(x=>x.definitionId===item.definitionId&&x.qualityId===item.qualityId);
-    if(old){old.quantity+=item.quantity;if(!Number.isSafeInteger(old.quantity))throw Error('Loot overflow');}
-    else loot.push({definitionId:item.definitionId,qualityId:item.qualityId,quantity:item.quantity});
-   }
+   mergeWorldLoot(loot,plan.items);
   }
    if(state.mode==='boss'&&state.outcome==='win'){
     if(kills.length!==1)throw Error('Invalid boss victory');

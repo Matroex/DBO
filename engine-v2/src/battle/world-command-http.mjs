@@ -3,14 +3,15 @@ import {WorldService} from './world-service.mjs';
 import {buildWorldStart,buildWorldContext} from './world-adapters.mjs';
 import {calculateWorldKill} from './world-rewards.mjs';
 const uuid='[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
-const pathPattern=new RegExp('^/api/v1/characters/('+uuid+')/world-battle/(start|settle|stop|claim|bean)$','i');
+const pathPattern=new RegExp('^/api/v1/characters/('+uuid+')/world-battle/(start|settle|stop|claim|bean|dungeon-step)$','i');
 const idPattern=new RegExp('^'+uuid+'$','i');
 const reply=(status,body)=>({status,body});
 export function parseWorldCommand(action,x){
  if(!x||typeof x!=='object'||Array.isArray(x))throw Error('invalid_request');
  const keys=Object.keys(x);
- if(action==='start'&&keys.length===1&&typeof x.encounterId==='string'&&/^[a-z0-9_-]+:(?:boss|dungeon|mob:[0-9]+|group:[0-9]+(?:,[0-9]+){0,2})$/.test(x.encounterId)&&x.encounterId.length<=128)return x;
+ if(action==='start'&&keys.length===1&&typeof x.encounterId==='string'&&/^[a-z0-9_-]+:(?:boss|dungeon(?:-manual)?|mob:[0-9]+|group:[0-9]+(?:,[0-9]+){0,2})$/.test(x.encounterId)&&x.encounterId.length<=128)return x;
  if(typeof x.battleId!=='string'||!idPattern.test(x.battleId))throw Error('invalid_request');
+ if(action==='dungeon-step'&&keys.length===3&&Number.isSafeInteger(x.expectedTick)&&x.expectedTick>=0&&Array.isArray(x.inputs)&&x.inputs.length>=1&&x.inputs.length<=40&&x.inputs.every(n=>Number.isInteger(n)&&n>=0&&n<=7))return x;
  if((action==='settle'||action==='stop')&&keys.length===1)return x;
  if(action==='bean'&&keys.length===3&&['red','blue','green','purple'].includes(x.color)&&typeof x.operationId==='string'&&idPattern.test(x.operationId))return x;
  if(action==='claim'&&keys.every(k=>['battleId','sell'].includes(k))&&(x.sell===undefined||(Array.isArray(x.sell)&&x.sell.length<=1000&&x.sell.every(n=>Number.isSafeInteger(n)&&n>=0)&&new Set(x.sell).size===x.sell.length)))return x;
@@ -35,6 +36,7 @@ export function worldCommandHandler(auth,service){
  const [,characterId,raw]=m,action=raw.toLowerCase();let x;
  try{x=parseWorldCommand(action,await body(req));}catch{return reply(400,{error:'invalid_request'});}
  try{
+ if(action==='dungeon-step')return reply(200,{battle:publicWorldStatus(await service.stepTower(account.id,characterId,x))});
  if(action==='bean'){const result=await service.useBean(account.id,characterId,x.battleId,{color:x.color,operationId:x.operationId});return reply(200,{battle:publicWorldStatus(result.row),receipt:result.receipt,reason:result.reason});}
  if(action==='claim')return reply(200,await service.claim(account.id,characterId,x.battleId,x.sell??[]));
  const row=action==='start'?await service.start(account.id,characterId,x.encounterId):action==='stop'?await service.stop(account.id,characterId,x.battleId):await service.settle(account.id,characterId,x.battleId);
@@ -47,7 +49,7 @@ export function worldCommandHandler(auth,service){
  if(e.message==='invalid_request')return reply(400,{error:e.message});
  if(e.message==='world_publication_busy')return reply(409,{error:e.message});
  if(e.message==='activity_busy')return reply(409,{error:'activity_busy'});
- if(['dungeon_level_required','dungeon_daily_limit'].includes(e.message))return reply(409,{error:e.message});
+ if(['dungeon_level_required','dungeon_daily_limit','dungeon_tick_conflict'].includes(e.message))return reply(409,{error:e.message});
  if(e.message==='world_loot_pending')return reply(409,{error:'world_loot_pending'});
  if(e.code==='23505'||['Daily boss victory limit','Character has no HP','Battle still running','Inventory full','Item cannot be sold'].includes(e.message))return reply(409,{error:'battle_conflict'});
  throw e;

@@ -899,15 +899,16 @@ function renderWorld(){
  for(const button of $('movementPad').querySelectorAll('button'))button.disabled=movementBlocked||!p;
  $('portal').disabled=movementBlocked||!$('portalId').value;
  $('battleStart').disabled=busy||!w?.map?.geometryApproved||!$('encounter').value||!!view?.training||view?.spirit?.session?.status==='active'||b?.status==='running'||(b?.status==='finished'&&!b.lootClaimed&&b.pendingLoot.length>0);
- $('battleSettle').disabled=$('battleStop').disabled=busy||!w?.available||b?.status!=='running';
- $('battleBeans').hidden=b?.status!=='running';
+ $('battleStop').disabled=busy||!w?.available||b?.status!=='running';
+ $('battleSettle').disabled=$('battleStop').disabled||!!b?.manualTower;
+ $('battleBeans').hidden=b?.status!=='running'||!!b?.manualTower;
  for(const button of $('battleBeans').querySelectorAll('button')){const color=button.dataset.bean;const stock=(view?.inventory?.items??[]).filter(i=>i.definition_id==='zen-bean-'+color&&i.bag_slot!=null).reduce((n,i)=>n+BigInt(i.quantity),0n);button.disabled=busy||b?.status!=='running'||stock===0n;button.textContent=({red:'Czerwona',blue:'Niebieska',green:'Zielona',purple:'Fioletowa'})[color]+' ×'+stock;}
  const recovery=lootRecovery?.character===id()?lootRecovery:null;
  $('battleClaim').disabled=busy||!!recovery||!pendingLootBattle(w);
  $('lootRecover').hidden=!recovery;$('lootRecover').disabled=busy||!recovery;
  const receipt=lootReceipt?.characterId===id()?lootReceipt:null;
  $('lootReceipt').textContent=recovery?'Odbiór niepotwierdzony. Sprawdź wynik tej samej operacji.':receipt?'Serwer potwierdził odbiór łupu'+(receipt.replayed?' (odzyskano potwierdzenie)':'')+'. Pozycje ekwipunku: '+receipt.items.length+'. Sprzedaż: '+displayNumber(receipt.soldGold)+' złota.':' ';
- $('battleAutoStatus').textContent=b?.status==='running'?(battlePollPaused?'Automatyczna synchronizacja wstrzymana — odśwież stan walki.':'Automatyczna synchronizacja aktywna'):(b?.status==='finished'?'Wynik: '+(b.outcome??'—'):'');
+ $('battleAutoStatus').textContent=b?.status==='running'?(b.manualTower?'Sterowanie ręczne':battlePollPaused?'Automatyczna synchronizacja wstrzymana — odśwież stan walki.':'Automatyczna synchronizacja aktywna'):(b?.status==='finished'?'Wynik: '+(b.outcome??'—'):'');
  renderBattlePanel(w);renderBeanSettings();
 }
 let beanSettingsCharacter=null,beanTechniqueId=null;
@@ -949,14 +950,16 @@ function renderBattlePanel(w){
  if(b?.id!==shownBattleId){shownBattleId=b?.id??null;hiddenBattleId=null;lootSelection.clear();}
  $('engineBattlePanel').hidden=!hasBattle||hiddenBattleId===b?.id;
  $('battleShow').hidden=!hasBattle||hiddenBattleId!==b?.id;
+ $('manualTower').hidden=!b?.manualTower;$('battleEnemies').hidden=!!b?.manualTower;
  if(!b){previousBattleVitals=null;return;}
  const previous=previousBattleVitals?.id===b.id?previousBattleVitals:null;
  const changed=previous&&previous.version!==b.version;
- $('battleLocation').textContent=b.dungeon?'Wysoka Wieża · piętro '+b.dungeon.floor+'/'+b.dungeon.floors+' · fala '+b.dungeon.wave+'/'+b.dungeon.waves:w.map?.name??'Świat';
+ $('battleLocation').textContent=b.manualTower?'Wysoka Wieża · piętro '+b.manualTower.floor+'/5':b.dungeon?'Wysoka Wieża · piętro '+b.dungeon.floor+'/'+b.dungeon.floors+' · fala '+b.dungeon.wave+'/'+b.dungeon.waves:w.map?.name??'Świat';
  const outcomes={win:'Zwycięstwo',loss:'Porażka',expired:'Czas walki upłynął',stopped:'Walka przerwana'};
  $('battleTitle').textContent=b.status==='running'?'Trwająca walka':outcomes[b.outcome]??'Walka zakończona';
  const hero=$('battleHero');hero.replaceChildren();
- const name=document.createElement('strong');name.textContent=view?.profile?.name??'Wojownik';hero.append(name,battleMeter('HP',b.hero.hp,b.hero.maxHp,'hp'),battleMeter('KI',b.hero.ki,b.hero.maxKi,'ki'));
+ const name=document.createElement('strong');name.textContent=view?.profile?.name??'Wojownik';const vitals=b.manualTower??b.hero;hero.append(name,battleMeter('HP',vitals.hp,vitals.maxHp,'hp'),battleMeter('KI',vitals.ki,vitals.maxKi,'ki'));
+ if(b.manualTower)renderManualTower(b.manualTower,b.status==='running');
  if(b.status==='running'&&b.hero.greenRemainingMs>0)battleEffects(hero,[['Zielona fasolka · '+Math.ceil(b.hero.greenRemainingMs/1000)+' s','green']]);
  if(changed)battleHpChange(hero,previous.heroHp,b.hero.hp);
  const enemies=$('battleEnemies');enemies.replaceChildren();enemies.style.setProperty('--enemy-count',String(Math.max(1,Math.min(3,b.enemies.length))));
@@ -1247,7 +1250,7 @@ $('questClaim').onclick=command(()=>{const q=selectedQuest();return api.claimQue
 setInterval(()=>{
  if(!api.authenticated()||!view||busy||document.hidden)return;
  renderActivityClock();
- if(!battlePollPaused&&battleRefreshDue(world,Date.now(),lastBattleAttempt)){
+ if(!world?.battle?.manualTower&&!battlePollPaused&&battleRefreshDue(world,Date.now(),lastBattleAttempt)){
   lastBattleAttempt=Date.now();
   void run(async()=>{
    const character=id(),battleId=world.battle.id;
@@ -1366,5 +1369,66 @@ async function refreshDaily(claim=null){
 }
 $('dailyRefresh').onclick=()=>void refreshDaily();
 $('buySenzu').onclick=()=>void refreshDaily({buy:true});
+
+function renderManualTower(tower,running){
+ const canvas=$('manualTowerScene'),ctx=canvas.getContext('2d');
+ const project=z=>{const scale=108/(108+Math.max(0,z-tower.position));return {scale,y:80+180*scale};};
+ const polygon=(points,color)=>{ctx.fillStyle=color;ctx.beginPath();points.forEach(([x,y],index)=>index?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();};
+ ctx.fillStyle='#111923';ctx.fillRect(0,0,760,280);
+ polygon([[380,80],[0,280],[760,280]],'#303f4c');
+ const walls=['#263746','#3e2f43','#253d43','#40323b','#472b36'];
+ polygon([[0,0],[380,80],[0,280]],walls[tower.floor-1]);
+ polygon([[760,0],[380,80],[760,280]],walls[tower.floor-1]);
+ const target=tower.foes.find(foe=>foe.hp>0);
+ const gate=project(565);
+ ctx.fillStyle=target?'#141c25':'#8c7243';
+ ctx.fillRect(380-32*gate.scale,gate.y-94*gate.scale,64*gate.scale,94*gate.scale);
+ const knight=worldImage('assets/ui/moby/straznik-wiezy.webp');
+ for(const foe of [...tower.foes].reverse()){
+  if(!foe.hp)continue;
+  const {scale,y}=project(foe.z-(foe.attacking?13:0)),size=(foe.boss?150:112)*scale;
+  if(knight)ctx.drawImage(knight,380-size/2,y-size,size,size);
+  else{ctx.fillStyle=foe.boss?'#df7869':'#c4ac89';ctx.fillRect(380-size/4,y-size/2,size/2,size/2);}
+ }
+ if(dashSprite.complete&&dashSprite.naturalWidth)ctx.drawImage(dashSprite,0,96,80,96,342,175,76,91);
+ $('manualTowerTarget').textContent=target?target.name+' · '+target.hp+'/'+target.max+' HP':'Brama otwarta';
+ $('manualTowerWalk').disabled=$('manualTowerAttack').disabled=$('manualTowerWave').disabled=!running;
+}
+
+const manualWalkKeys=new Set();let manualWalkPointer=false,manualAction=0,manualTickAt=0,manualBattleId=null;
+function resetManualControls(){manualWalkKeys.clear();manualWalkPointer=false;manualAction=0;}
+function manualBattleVisible(){return currentPage==='world'&&world?.battle?.manualTower&&world.battle.status==='running'&&hiddenBattleId!==world.battle.id&&!document.hidden;}
+document.addEventListener('keydown',event=>{
+ if(!manualBattleVisible()||event.target?.closest?.('input,select,textarea,[contenteditable],dialog'))return;
+ const key=event.key.toLowerCase();
+ if(key==='w'||key==='arrowup'){manualWalkKeys.add(key);event.preventDefault();}
+ if((key==='j'||key==='k')&&!event.repeat){manualAction=key==='j'?2:4;event.preventDefault();}
+});
+document.addEventListener('keyup',event=>{manualWalkKeys.delete(event.key.toLowerCase());});
+window.addEventListener('blur',resetManualControls);
+document.addEventListener('visibilitychange',resetManualControls);
+$('manualTowerWalk').onpointerdown=event=>{event.currentTarget.setPointerCapture(event.pointerId);manualWalkPointer=true;};
+$('manualTowerWalk').onpointerup=$('manualTowerWalk').onpointercancel=$('manualTowerWalk').onlostpointercapture=()=>{manualWalkPointer=false;};
+$('manualTowerAttack').onclick=()=>{manualAction=2;};
+$('manualTowerWave').onclick=()=>{manualAction=4;};
+setInterval(async()=>{
+ if(!manualBattleVisible()){manualBattleId=null;resetManualControls();return;}
+ const battle=world.battle;
+ if(manualBattleId!==battle.id){manualBattleId=battle.id;manualTickAt=performance.now();return;}
+ if(busy)return;
+ const ticks=Math.min(8,Math.floor((performance.now()-manualTickAt)/25));
+ if(ticks<1)return;
+ const inputs=Array(ticks).fill(manualWalkPointer||manualWalkKeys.size?1:0);
+ inputs[0]|=manualAction;manualAction=0;busy=true;
+ try{
+  const data=await api.stepManualTower(id(),battle.id,battle.manualTower.tick,inputs);
+  manualTickAt+=ticks*25;world={...world,battle:data.battle};
+  if(data.battle.status==='finished')await refresh();
+ }catch(error){
+  try{await refresh();}catch{}
+  if(error.message!=='dungeon_tick_conflict')$('gameStatus').textContent='Wysoka Wieża: '+error.message;
+  manualTickAt=performance.now();
+ }finally{busy=false;renderWorld();}
+},125);
 
 render();

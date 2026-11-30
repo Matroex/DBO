@@ -4,6 +4,7 @@ import {enemyInterval} from '../../dist/domain/world-clock.js';
 import {worldEnemyState} from './world-enemy.mjs';
 
 export const highTowerDungeon={id:'mountainlake:dungeon',mapId:'mountainLake',mode:'dungeon',name:'Wyzwanie Wysokiej Wieży'};
+export const manualHighTowerDungeonId='mountainlake:dungeon-manual';
 export const dungeonMinimumLevel=50;
 const names=['Rycerz wieży','Rycerz elity','Strażnik wieży'];
 const waves=Array.from({length:5},(_,floor)=>Array.from({length:4+floor},(_,wave)=>({floor,wave,commander:wave===3+floor}))).flat();

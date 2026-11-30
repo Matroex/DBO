@@ -62,7 +62,7 @@ test('authenticated world HTTP lifecycle restores position, battle and rewards',
  }finally{await new Promise(resolve=>server.close(resolve));await pool.end();}
 });
 
-test('High Tower dungeon reserves one daily entry and grants one chest after all 30 waves',async()=>{
+test('both modes of High Tower share one daily entry and grant a single chest on victory',async()=>{
  const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
  const map={id:'mountainLake',name:'Północna część Lasu',sizeX:50,sizeY:30,dungeon:{x:1497.6,y:150.4,label:'Dungeon'}};
  const loadMap=async(_db,id)=>id===map.id?map:null;
@@ -114,5 +114,36 @@ test('High Tower dungeon reserves one daily entry and grants one chest after all
   assert.deepEqual(receipts.map(r=>r.replayed).sort(),[false,true]);
   assert.equal((await pool.query("SELECT 1 FROM inventory_items WHERE character_id=$1 AND definition_id='high-tower-chest'",[id])).rowCount,1);
   assert.equal((await start()).error,'dungeon_daily_limit');
+  const startManual=()=>request(root+'/world-battle/start',{encounterId:'mountainlake:dungeon-manual'});
+  assert.equal((await startManual()).error,'dungeon_daily_limit');
+
+  // Move the earned entry to yesterday in this fixture. Both modes use the same ledger.
+  await pool.query('UPDATE character_high_tower_entries SET entry_day=entry_day-1 WHERE character_id=$1',[id]);
+  const manualStarted=await startManual();
+  assert.equal(manualStarted.status,200);
+  let manual=manualStarted.battle;
+  assert.equal(manual.manualTower.floor,1);
+  assert.equal((await start()).error,'dungeon_daily_limit');
+  const tick=(expectedTick,inputs)=>request(root+'/world-battle/dungeon-step',{battleId:manual.id,expectedTick,inputs});
+  assert.equal((await tick(5,[1])).error,'dungeon_tick_conflict');
+  assert.equal((await tick(0,[8])).status,400);
+  const result=await pool.query("SELECT state FROM active_world_battles WHERE id=$1",[manual.id]);
+  const manualState=result.rows[0].state;
+  manualState.started-=480000;manualState.processedThrough-=480000;
+  await pool.query('UPDATE active_world_battles SET state=$2::jsonb WHERE id=$1',[manual.id,JSON.stringify(manualState)]);
+  for(let attempt=0;attempt<180&&manual.status==='running';attempt++){
+   const stepped=await tick(manual.manualTower.tick,Array(40).fill(3));
+   assert.equal(stepped.status,200);
+   manual=stepped.battle;
+  }
+  assert.equal(manual.outcome,'win');
+  assert.equal(manual.manualTower.floor,5);
+  assert.equal(manual.kills,30);
+  assert.equal((await tick(0,[1])).battle.manualTower.tick,manual.manualTower.tick);
+  const manualLoot=await request(root+'/world-battle');
+  assert.equal(manualLoot.battle.pendingLoot.find(i=>i.definitionId==='high-tower-chest').quantity,1);
+  const manualClaim=await request(root+'/world-battle/claim',{battleId:manual.id});
+  assert.equal(manualClaim.replayed,false);
+  assert.equal((await pool.query("SELECT 1 FROM inventory_items WHERE character_id=$1 AND definition_id='high-tower-chest'",[id])).rowCount,2);
  }finally{await new Promise(resolve=>server.close(resolve));await pool.end();}
 });
