@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import pg from 'pg';
+import {AuthService} from '../src/auth/service.mjs';
+import {CharacterService} from '../src/character/service.mjs';
+import {enrollTournament} from '../src/battle/tournament-enrollment.mjs';
+import {settleTournament} from '../src/battle/tournament-settlement.mjs';
+import {tournamentView,tournamentHandler} from '../src/battle/tournament-http.mjs';
+import {readDashboardMetrics} from '../src/character/dashboard-metrics.mjs';
+test('tournament enrollment and championship rewards are atomic and replay-safe',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ try{
+  const auth=new AuthService(pool),chars=new CharacterService(pool),suffix=randomUUID().slice(0,8);
+  const a=await auth.register('tour_a_'+suffix,'test-password'),b=await auth.register('tour_b_'+suffix,'test-password');
+  const hero=await chars.create(a.id,{name:'Tour '+suffix,raceId:'saiyan'});
+  // Isolate this test's tournament from the actual daily schedule.
+  const day='2099-01-01',clock=phase=>async()=>({day,phase});
+  const balance=async currency=>(await pool.query('SELECT balance::text FROM wallets WHERE character_id=$1 AND currency_id=$2',[hero.id,currency])).rows[0].balance;
+  await assert.rejects(enrollTournament(pool,b.id,hero.id,'1-20',{clock:clock('open')}),/not_found/);
+  await assert.rejects(enrollTournament(pool,a.id,hero.id,'1-20',{clock:clock('before')}),/registration_closed/);
+  await assert.rejects(enrollTournament(pool,a.id,hero.id,'21-50',{clock:clock('open')}),/tournament_level/);
+  await assert.rejects(enrollTournament(pool,a.id,hero.id,'1-20',{clock:clock('open')}),/Insufficient funds/);
+  await pool.query("UPDATE wallets SET balance=10000 WHERE character_id=$1 AND currency_id='gold'",[hero.id]);
+  await pool.query("UPDATE character_stats SET value=100000 WHERE character_id=$1 AND stat_id IN ('strength','speed','endurance')",[hero.id]);
+  const enroll=()=>enrollTournament(pool,a.id,hero.id,'1-20',{clock:clock('open')});
+  const entries=await Promise.all([enroll(),enroll()]);
+  assert.equal(entries[0].tournamentId,entries[1].tournamentId);
+  assert.equal(entries.filter(x=>x.replayed).length,1);
+  assert.equal(await balance('gold'),'0');
+  await assert.rejects(settleTournament(pool,day,'1-20',{clock:clock('open')}),/tournament_not_closed/);
+  // Verify the pinned snapshot rather than current stats is used.
+  await pool.query("UPDATE character_stats SET value=1 WHERE character_id=$1 AND stat_id IN ('strength','speed','endurance')",[hero.id]);
+  const settle=()=>settleTournament(pool,day,'1-20',{clock:clock('closed'),random:()=>.5});
+  const results=await Promise.all([settle(),settle()]);
+  assert.equal(results.filter(x=>x.replayed).length,1);
+  assert.deepEqual(results[0].result,results[1].result);
+  assert.equal(results[0].result.start.length,32);
+  assert.deepEqual(results[0].result.rounds.map(r=>r.length),[16,8,4,2,1]);
+  assert.equal(results[0].result.winner.id,hero.id);
+  assert.equal(await balance('gold'),'50000');
+  assert.equal(await balance('dragon_coin'),'5');
+  assert.equal((await readDashboardMetrics(pool,hero.id)).tournaments,'1');
+  assert.equal((await pool.query("SELECT sum(quantity)::text AS n FROM inventory_items WHERE character_id=$1 AND definition_id='turniej-skrzynka-mala'",[hero.id])).rows[0].n,'1');
+  const view=await tournamentView(pool,a.id,hero.id);
+  assert.equal(view.history.find(x=>x.id===entries[0].tournamentId).winner.id,hero.id);
+  const handler=tournamentHandler({authenticate:async()=>b},pool);
+  const path='/api/v1/characters/'+hero.id+'/tournament';
+  assert.equal((await handler({method:'GET',headers:{}},path)).status,401);
+  assert.equal((await handler({method:'GET',headers:{authorization:'Bearer '+'a'.repeat(43)}},path)).status,404);
+ }finally{await pool.end();}
+});
