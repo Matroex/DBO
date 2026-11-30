@@ -1,3 +1,4 @@
+import {settleSpiritJob} from './spirit-session.mjs';
 import {recordGuildActivity} from './guild-activity.mjs';
 import {changeWallet} from '../economy/wallet.mjs';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -10,13 +11,21 @@ export async function guildEconomy(pool,accountId,id){
  return {economy:r.guild_id?{zeni:r.zeni_balance,exp:r.deposited_exp,personalZeni:r.personal_zeni,personalExp:r.personal_exp,planet:r.planet_key,buildings:Object.fromEntries(buildings.map(k=>[k,level(r,k)])),canUpgrade:r.leader_id===r.id||r.permissions.includes('upgrade')}:null};
 }
 export async function changeGuildEconomy(pool,accountId,id,input){
- if(!input||!['deposit_zeni','deposit_exp','buy_planet','upgrade_building'].includes(input.action))throw Error('invalid_request');
+ if(typeof id!=='string'||!uuid.test(id)||!input||!['deposit_zeni','deposit_exp','buy_planet','upgrade_building'].includes(input.action))throw Error('invalid_request');
  if(['deposit_zeni','deposit_exp'].includes(input.action)&&(typeof input.amount!=='string'||!/^[1-9][0-9]{0,39}$/.test(input.amount)||typeof input.operationId!=='string'||!uuid.test(input.operationId)))throw Error('invalid_request');
  if(input.action==='buy_planet'&&!planets.includes(input.planet))throw Error('invalid_request');
  if(input.action==='upgrade_building'&&(!buildings.includes(input.building)||!Number.isInteger(input.expectedLevel)||input.expectedLevel<0||input.expectedLevel>= (input.building==='wars'?5:50)))throw Error('invalid_request');
+ id=id.toLowerCase();
  const c=await pool.connect();
  try{
   await c.query('BEGIN');
+  let affected=[id];
+  if(input.action==='upgrade_building'&&input.building==='education'){
+   if(!(await c.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2',[id,accountId])).rowCount)throw Error('not_found');
+   const {rows}=await c.query('SELECT m.character_id FROM guild_members own JOIN guild_members m ON m.guild_id=own.guild_id WHERE own.character_id=$1',[id]);
+   affected=[...new Set([id,...rows.map(r=>r.character_id)])];
+   await c.query('SELECT id FROM characters WHERE id=ANY($1::uuid[]) ORDER BY id FOR UPDATE',[affected]);
+  }
   const own=await c.query('SELECT id,experience FROM characters WHERE id=$1 AND account_id=$2 FOR UPDATE',[id,accountId]);
   if(!own.rowCount)throw Error('not_found');
   const {rows:[g]}=await c.query('SELECT g.*,m.permissions FROM guild_members m JOIN guilds g ON g.id=m.guild_id WHERE m.character_id=$1 FOR UPDATE OF g,m',[id]);
@@ -50,6 +59,11 @@ export async function changeGuildEconomy(pool,accountId,id,input){
     if(!g.planet_key)throw Error('guild_planet_required');
     if(level(g,input.building)!==input.expectedLevel)throw Error('guild_level_conflict');
     if(BigInt(g.zeni_balance)<20n)throw Error('insufficient_funds');
+    if(input.building==='education'){
+     const {rows}=await c.query('SELECT character_id FROM guild_members WHERE guild_id=$1 ORDER BY character_id',[g.id]);
+     if(rows.some(r=>!affected.includes(r.character_id)))throw Error('guild_members_changed');
+     for(const row of rows)await settleSpiritJob(c,row.character_id);
+    }
     await c.query('UPDATE guilds SET buildings=jsonb_set(buildings,ARRAY[$2::text],to_jsonb($3::integer),true),zeni_balance=zeni_balance-20 WHERE id=$1',[g.id,input.building,input.expectedLevel+1]);
    }
   }
