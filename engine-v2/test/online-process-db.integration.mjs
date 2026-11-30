@@ -1,5 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {spawn} from 'node:child_process';
+import {spawn,execFile} from 'node:child_process';
+import {promisify} from 'node:util';
 import {setTimeout as sleep} from 'node:timers/promises';
 import {createServer} from 'node:net';
 import {once} from 'node:events';
@@ -9,7 +10,7 @@ import {WorldEditorRepository} from '../src/battle/world-editor-repository.mjs';
 import {WorldEditorPublication} from '../src/battle/world-editor-publication.mjs';
 import {createWorldRuntime} from '../src/battle/world-runtime.mjs';
 import {onlineWorldReady} from '../src/online-runtime.mjs';
-test('actual online process boots with original published world and supports two accounts',{timeout:120000},async()=>{
+test('actual online process boots with original published world and supports two accounts',{timeout:300000},async()=>{
  const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});let child;
  try{
   assert.equal((await pool.query('SELECT current_database() AS name')).rows[0].name,'dboidle_online_lab');
@@ -19,8 +20,30 @@ test('actual online process boots with original published world and supports two
   const auth=new AuthService(pool),admin=await auth.register('online_admin','private-test-only');
   await pool.query("INSERT INTO account_roles(account_id,role) VALUES($1,'admin')",[admin.id]);
   const editor=new WorldEditorRepository(pool),pub=new WorldEditorPublication(pool);
-  const draft=await editor.save({snapshot,actorAccountId:admin.id});
-  const candidate=await pub.publish({revisionId:draft.id,actorAccountId:admin.id});
+  const ordinary=await auth.register('online_ordinary','private-test-only');
+  assert.ok(ordinary.id);
+  await assert.rejects(pub.prepareInitial({snapshot,login:'online_ordinary'}),/Existing administrator account required/);
+  assert.equal(await editor.current(),null);
+  // A conflicting gameplay transaction prevents candidate publication. The initial draft must roll back too.
+  const blocker=await pool.connect();
+  try{
+   await blocker.query('BEGIN');
+   await blocker.query('LOCK TABLE character_world_location IN ROW EXCLUSIVE MODE');
+   await assert.rejects(pub.prepareInitial({snapshot,login:'online_admin'}),/editor_runtime_busy/);
+   assert.equal(await editor.current(),null);
+   assert.equal(await pub.current(),null);
+   assert.equal((await pool.query('SELECT count(*)::int AS n FROM world_editor_revisions')).rows[0].n,0);
+  }finally{await blocker.query('ROLLBACK');blocker.release();}
+  const runCli=promisify(execFile);
+  const cli=await runCli(process.execPath,['tools/prepare-world.mjs','prepare','online_admin'],{timeout:90000,maxBuffer:8*1024*1024});
+  const receipt=JSON.parse(cli.stdout.split('\n')[0]);
+  const draft=await editor.current(),candidate=await pub.current();
+  assert.equal(receipt.revisionId,draft.id);assert.equal(receipt.candidate,candidate.id);
+  assert.equal(receipt.approved,false);
+  assert.equal(await onlineWorldReady(pool),false);
+  await assert.rejects(runCli(process.execPath,['tools/prepare-world.mjs','prepare','online_admin'],{timeout:90000,maxBuffer:8*1024*1024}),/Existing world found/);
+  assert.equal((await editor.current()).id,draft.id);
+  assert.equal((await pub.current()).id,candidate.id);
   const result=await pub.approveGeometry({publicationId:candidate.id,actorAccountId:admin.id});
   console.log('ONLINE_WORLD_APPROVAL '+JSON.stringify({maps:snapshot.maps.length,approved:result.approvedMapIds,blocked:result.review.maps.filter(m=>!m.ok)}));
   assert.ok(result.approvedMapIds.includes('laguna'));
