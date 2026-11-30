@@ -67,3 +67,6 @@ Publikacja świata chroni również stały punkt startu nowych postaci w Lagunie
 
 ### Aktywności dzienne
 Serwer zapisuje dzienne liczniki mobów, bossów i zadań według strefy Europe/Warsaw; rozliczenie walki używa czasu zdarzenia. Odbiór nagrody jest transakcyjny i odporny na powtórzenia: Fragment Symbolu i jedna smocza moneta za każdą z trzech aktywności, jeden punkt postępu za komplet. Stare daty nie pozwalają odebrać nagrody po resecie. Panel dostępny w Aktywności → Aktywności dzienne. Sklep i pozostałe szczególne momenty zaliczania starych rozdziałów wymagają jeszcze weryfikacji.
+
+### Przedmioty użytkowe i sklep
+Sklep aktywności pozwala kupić torebkę Senzu za 1 smoczą monetę bez limitu. Ekwipunek obsługuje otwieranie upominku, torebki i skrzyni Leśnego Wojownika. Operacje zapisują transakcyjne potwierdzenia UUID, nie powtarzają nagród przy ponowieniu żądania; nieudana operacja cofa zużycie przedmiotu i waluty. Zwykłe stosy są łączone, George zastępuje pojedynczą skrzynię w jej slocie. Pozostałe skrzynie i aktywne efekty wymagają dalszego portowania, a stałe zawartości nie są jeszcze edytowalne przez Studio.

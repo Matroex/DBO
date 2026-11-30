@@ -1,3 +1,4 @@
+import {openUsableItem,canOpenItem,operationPattern} from './usable-items.mjs';
 import {settleSpiritJob} from '../character/spirit-session.mjs';
 import {defaultBagCapacity,listInventory,moveBagItem} from './repository.mjs';
 import {equipItem,unequipItem} from './equipment.mjs';
@@ -6,7 +7,7 @@ const uuid='[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
 const id=new RegExp('^'+uuid+'$','i');
 const pathPattern=new RegExp('^/api/v1/characters/('+uuid+')/inventory$','i');
 const errors=new Map([
- ['Item not available','item_unavailable'],['Item not in bag','item_unavailable'],
+ ['item_not_usable','item_not_usable'],['item_operation_conflict','item_operation_conflict'],['item_reward_unavailable','item_reward_unavailable'],['Item not available','item_unavailable'],['Item not in bag','item_unavailable'],
  ['Equipment slot empty','slot_empty'],['Equipment slot occupied','slot_occupied'],
  ['Required race','required_race'],['Required level','required_level'],
  ['Wrong equipment slot','wrong_slot'],['Inventory full','inventory_full']
@@ -24,6 +25,7 @@ async function readAction(req){
  const validItem=typeof itemId==='string'&&id.test(itemId);
  if(action==='move'&&keys===3&&validItem&&Number.isSafeInteger(destination)&&destination>=0&&destination<defaultBagCapacity)
   return {action,itemId,destination};
+ if(action==='open'&&keys===3&&validItem&&typeof input.operationId==='string'&&operationPattern.test(input.operationId))return {action,itemId,operationId:input.operationId};
  const validSlot=['main','pvp'].includes(set)&&typeof slot==='string'&&/^[a-z0-9_-]{1,64}$/i.test(slot);
  if(action==='equip'&&keys===4&&validItem&&validSlot)return {action,itemId,set,slot};
  if(action==='unequip'&&keys===3&&validSlot)return {action,set,slot};
@@ -51,11 +53,13 @@ export function inventoryHandler(auth,pool){
     await db.query('ROLLBACK');
     return reply(404,{error:'not_found'});
    }
+   let receipt;
    if(input){
     // Account ownership and character lock already verified. Settle elapsed learning with the old equipment before changing it.
-    if(input.action!=='move')await settleSpiritJob(db,characterId);
+    if(['equip','unequip'].includes(input.action))await settleSpiritJob(db,characterId);
     const args={...input,characterId,capacity:defaultBagCapacity};
     if(input.action==='move')await moveBagItem(db,args);
+    else if(input.action==='open')receipt=await openUsableItem(db,args);
     else if(input.action==='unequip')await unequipItem(db,args);
     else{
      const {rows:[revision]}=await db.query("SELECT id FROM content_revisions WHERE status='published'");
@@ -69,10 +73,10 @@ export function inventoryHandler(auth,pool){
    const byId=new Map(definitions.map(d=>[d.definition_id,d.data]));
    for(const item of items){
     const d=byId.get(item.definition_id);
-    if(d)item.definition={name:d.name,slot:d.slot,stackable:d.stackable,requiredLevel:d.requiredLevel??1,requiredRace:d.requiredRace??null,image:typeof d.image==='string'?d.image:null,description:typeof d.description==='string'?d.description:''};
+    if(d)item.definition={usable:canOpenItem(item.definition_id),name:d.name,slot:d.slot,stackable:d.stackable,requiredLevel:d.requiredLevel??1,requiredRace:d.requiredRace??null,image:typeof d.image==='string'?d.image:null,description:typeof d.description==='string'?d.description:''};
    }
    await db.query('COMMIT');
-   return reply(200,{capacity:defaultBagCapacity,items});
+   return reply(200,{capacity:defaultBagCapacity,items,...(receipt?{receipt}:{})});
   }catch(error){
    await db.query('ROLLBACK');
    if(errors.has(error.message))return reply(409,{error:errors.get(error.message)});

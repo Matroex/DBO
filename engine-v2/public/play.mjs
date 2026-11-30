@@ -800,6 +800,7 @@ function renderInventory(){
  $('bagSlot').max=inventory.capacity;
  $('bagPrev').disabled=busy||page.page===1;$('bagNext').disabled=busy||page.page===page.maxPage;
  $('move').disabled=busy||!selected;
+ $('openItem').hidden=!selected?.definition?.usable;$('openItem').disabled=busy||!selected?.definition?.usable;
  $('equip').disabled=busy||!canEquip(selected,profile,$('set').value,$('slot').value,items);
  $('unequip').disabled=busy||!equipped;
 }
@@ -1132,6 +1133,8 @@ $('bagPrev').onclick=()=>{if(!busy&&view){inventoryPage--;renderInventory();}};
 $('bagNext').onclick=()=>{if(!busy&&view){inventoryPage++;renderInventory();}};
 for(const key of ['item','set','slot'])$(key).onchange=()=>{if(view&&!busy)renderInventory();};
 $('move').onclick=command(()=>api.move(id(),$('item').value,Number($('bagSlot').value)-1));
+const pendingOpenOps=new Map();
+$('openItem').onclick=command(async()=>{const character=id(),item=$('item').value,key=character+':'+item;const operationId=pendingOpenOps.get(key)??crypto.randomUUID();pendingOpenOps.set(key,operationId);await api.openItem(character,item,operationId);pendingOpenOps.delete(key);});
 $('equip').onclick=command(()=>api.equip(id(),$('item').value,$('set').value,$('slot').value));
 $('unequip').onclick=command(()=>api.unequip(id(),$('set').value,$('slot').value));
 let previewSerial=0;
@@ -1289,13 +1292,17 @@ setInterval(async()=>{
  }finally{lastMoveCompleted=performance.now();moving=false;busy=false;render();}
 },140);
 
-let dailyRequest=0,dailyPending=false;
+let dailyRequest=0,dailyPending=false;const pendingSenzuOps=new Map();
 async function refreshDaily(claim=null){
  const character=id();if(!character||!api.authenticated()||currentPage!=='daily'||dailyPending)return;
  const seq=++dailyRequest,current=()=>seq===dailyRequest&&character===id()&&currentPage==='daily'&&api.authenticated();
- dailyPending=true;$('dailyRefresh').disabled=true;$('dailyTasks').replaceChildren();$('dailyStatus').textContent='Pobieranie aktywności…';
+ dailyPending=true;$('dailyRefresh').disabled=true;$('buySenzu').disabled=true;$('dailyTasks').replaceChildren();$('dailyStatus').textContent='Pobieranie aktywności…';
  try{
-  const data=claim?await api.claimDaily(character,claim.day,claim.taskId):await api.daily(character);
+  const buying=claim?.buy===true;
+  const operationId=buying?(pendingSenzuOps.get(character)??crypto.randomUUID()):null;
+  if(buying)pendingSenzuOps.set(character,operationId);
+  const data=buying?await api.buySenzu(character,operationId):claim?await api.claimDaily(character,claim.day,claim.taskId):await api.daily(character);
+  if(buying)pendingSenzuOps.delete(character);
   if(!current())return;
   $('dailySummary').textContent=data.day+' · '+data.points+'/30 pkt · '+data.coins+' smoczych monet · reset o 00:00 (Polska)';
   const names={kills:'Pokonane potwory',bosses:'Pokonani bossowie',quests:'Wykonane zadania'};
@@ -1306,9 +1313,11 @@ async function refreshDaily(claim=null){
    const button=document.createElement('button');button.type='button';button.disabled=task.claimed||!task.ready;button.textContent=task.claimed?'Odebrano':'Odbierz';button.onclick=()=>void refreshDaily({day:data.day,taskId:task.id});section.append(button);
    $('dailyTasks').append(section);
   }
-  $('dailyStatus').textContent=claim?'Nagroda rozliczona.':'';
+  $('buySenzu').disabled=BigInt(data.coins)<1n;
+  $('dailyStatus').textContent=buying?'Kupiono torebkę Senzu.':claim?'Nagroda rozliczona.':'';
   if(claim)await refresh();
  }catch(e){if(current())$('dailyStatus').textContent='Nie udało się pobrać lub odebrać aktywności: '+e.message;}
  finally{dailyPending=false;$('dailyRefresh').disabled=false;}
 }
 $('dailyRefresh').onclick=()=>void refreshDaily();
+$('buySenzu').onclick=()=>void refreshDaily({buy:true});

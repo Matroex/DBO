@@ -64,6 +64,8 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch}={}){
   skills:id=>request(character(id,'/skills')),
   spendSkill:(id,skillId,expectedRank)=>post(character(id,'/skills'),{skillId,expectedRank}),
   inventory:id=>request(character(id,'/inventory')),
+  openItem:(id,itemId,operationId)=>post(character(id,'/inventory'),{action:'open',itemId,operationId}),
+  buySenzu:(id,operationId)=>post(character(id,'/daily/buy'),{operationId}),
   move:(id,itemId,destination)=>post(character(id,'/inventory'),{action:'move',itemId,destination}),
   equip:(id,itemId,set,slot)=>post(character(id,'/inventory'),{action:'equip',itemId,set,slot}),
   unequip:(id,set,slot)=>post(character(id,'/inventory'),{action:'unequip',set,slot}),

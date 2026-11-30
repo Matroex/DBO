@@ -1,3 +1,4 @@
+import {buySenzuBag} from '../inventory/usable-items.mjs';
 import {randomUUID} from 'node:crypto';
 import {changeWallet} from '../economy/wallet.mjs';
 import {defaultItemQuality} from '../content/item-definition.mjs';
@@ -45,6 +46,7 @@ export class DailyActivityService{
   const {rows:[wallet]}=await c.query("SELECT balance::text FROM wallets WHERE character_id=$1 AND currency_id='dragon_coin'",[id]);
   return {day,timeZone:dailyTimeZone,points:total?.points??'0',coins:wallet?.balance??'0',tasks:dailyTasks(row)};
  }
+ buy(accountId,id,operationId){return this.access(accountId,id,async(c,day)=>{const receipt=await buySenzuBag(c,{characterId:id,operationId});return {...await this.read(c,id,day),receipt};});}
  status(accountId,id){return this.access(accountId,id,(c,day)=>this.read(c,id,day));}
  claim(accountId,id,expectedDay,taskId){
   if(!Number.isInteger(taskId)||taskId<0||taskId>=dailyGoals.length||typeof expectedDay!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(expectedDay))throw Error('invalid_request');
