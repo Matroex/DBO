@@ -57,3 +57,6 @@ Rozwój duchowy: import zachowuje zakończony stan, rangi bonusów, punkty ułam
 
 ## Pozycja świata i przygotowanie PvE
 Importer testowy przenosi zapisane ID mapy i dokładne współrzędne po sprawdzeniu kolizji w zaufanym katalogu serwera. Nie zatwierdza geometrii ani nie odblokowuje niedostępnych map. Brak pozycji w eksporcie oznacza dotychczasowy start w Lagunie; błędna pozycja lub nieznana mapa zatrzymuje import. Kierunek sprite'a nie jest obecnie zapisywany w V2. Flagi teleportacji GM i inne nieobsługiwane pola wymagają ręcznego przeglądu. Ustawienia PvE zachowują progi HP/KI, fasolki, odstępy oraz maksymalnie jedną odblokowaną technikę, zgodnie z możliwościami V2. Niezgodne ustawienia blokują import, zamiast być resetowane. Nadal wyłącznie baza dboidle_import_lab.
+
+## Migracja pierwszych etapów fabuły
+Obsługiwane zapisy: Opiekun Laguny (kukły, pas i podróż), Krillin, trening uczniów Mistrza wraz z obozem, Genialny Żółw na Górze Króla Lasu oraz pierwszy turniej. Import rekonstruuje indeks etapu, potwierdzenia odbioru i liczniki; nie wypłaca ponownie nagród ani nie tworzy fikcyjnych rekordów walk. Wymaga zgodnej sekwencji wymagań w katalogu i odblokowanej Fali Uderzeniowej po odpowiednim etapie. Inne misje, niezgodne liczniki i zmienione struktury pozostają do ręcznej weryfikacji. Wyłącznie import testowy.
