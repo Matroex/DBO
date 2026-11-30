@@ -1,4 +1,4 @@
-import {questKeys,legacyQuests} from './legacy-quests.mjs';
+import {questKeys,legacyQuests,legacyQuestBonuses} from './legacy-quests.mjs';
 import {worldKeys,legacyWorld,legacyImportMaps} from './legacy-world.mjs';
 import {readFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
@@ -73,7 +73,7 @@ export function previewLegacyImport(bundle,definitions,{maps=[]}={}){
    const dragon=read(knownKeys.dragon,{coins:0});
    if(!record(dragon)||decimal(dragon.coins)===null)issues.add('invalid_currency:'+knownKeys.dragon);
    let progress;try{progress=legacyProgress(save,c.level,definitions);}catch{issues.add('legacy_progress_mapping_invalid');}
-   if(progress){try{legacyWorld(save,progress,maps);}catch(e){issues.add(e.message);}try{legacyQuests(save,definitions,progress);}catch(e){issues.add(e.message);}}
+   if(progress){try{legacyWorld(save,progress,maps);}catch(e){issues.add(e.message);}try{legacyQuestBonuses(c,legacyQuests(save,definitions,progress));}catch(e){issues.add(e.message);}}
    rows.push({index:rows.length+1,itemCount,issues:[...issues].sort(),unmappedFields});
   }
  }

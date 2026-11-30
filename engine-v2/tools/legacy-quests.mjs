@@ -2,6 +2,7 @@
 export const questKeys={
  lagoon:'dboidle_quest_laguna_v1_',belt:'dboidle_quest_laguna_belt_v1_',transfer:'dboidle_quest_turtle_island_v1_',
  krillin:'dboidle_quest_island_krillin_v1_',students:'dboidle_quest_island_students_v1_',master:'dboidle_quest_master_krillin_v1_',camp:'dboidle_quest_master_camp_v1_',
+ forestRoshi:'dboidle_forest_roshi_v1_',forestBulma:'dboidle_forest_bulma_v1_',wanderer:'dboidle_mountain_wanderer_v1_',woodcutter:'dboidle_central_woodcutter_v1_',
  mountain:'dboidle_mountain_roshi_v1_',stadium:'dboidle_stadium_tournament_v1_'
 };
 const fail=()=>{throw Error('legacy_quest_mapping_invalid');};
@@ -53,6 +54,23 @@ export function legacyQuests(save,definitions,progress){
  if(islandIndex>=4)require(krillinIndex>0);
  if(camp!=='available'){require(islandIndex===4);islandIndex=camp==='accepted'?5:6;}
  add('island-master-training',islandIndex,[['none'],['kill',20],['none'],['quest-victory',1],['none'],['level',5]],islandIndex?{1:students.kills}:{});
+ const forest=read(save,questKeys.forestRoshi,['stage','kills'],{stage:0,kills:0});
+ require(Number.isInteger(forest.stage)&&forest.stage>=0&&forest.stage<=4&&Number.isInteger(forest.kills)&&forest.kills>=0&&forest.kills<=30);
+ require(forest.stage>=2||forest.kills===0);require(forest.stage<3||forest.kills===30);
+ if(forest.stage>=2)require(progress.spirit&&(progress.spirit.level>1||progress.spirit.points>=1));
+ add('forest-roshi',forest.stage,[['item',1],['spirit-point',1],['kill',30],['level',10]],forest.stage>=2?{2:forest.kills}:{});
+ const bulma=read(save,questKeys.forestBulma,['stage'],{stage:0});
+ require(Number.isInteger(bulma.stage)&&bulma.stage>=0&&bulma.stage<=3);
+ add('forest-bulma',bulma.stage,[['none'],['item',7],['none']]);
+ const wanderer=read(save,questKeys.wanderer,['state','kills'],{state:'available',kills:0});
+ const wandererIndex={available:0,accepted:1,completed:2,'bean-available':2,'bean-accepted':3,'bean-completed':4}[wanderer.state];
+ require(Number.isInteger(wandererIndex)&&Number.isInteger(wanderer.kills)&&wanderer.kills>=0&&wanderer.kills<=50);
+ require(wandererIndex!==0||wanderer.kills===0);require(wandererIndex<2||wanderer.kills===50);
+ add('mountain-wanderer',wandererIndex,[['none'],['kill',50],['none'],['item',1]],wandererIndex?{1:wanderer.kills}:{});
+ const wood=read(save,questKeys.woodcutter,['stage','won','rewarded'],{stage:0,won:false,rewarded:false});
+ require(Number.isInteger(wood.stage)&&wood.stage>=0&&wood.stage<=4&&typeof wood.won==='boolean'&&typeof wood.rewarded==='boolean');
+ require(!wood.won||wood.stage>=1);require(wood.stage<2||wood.won);require(wood.rewarded===(wood.stage>=3));
+ add('central-forest-woodcutter',wood.stage,[['none'],['story',1],['none'],['none']],wood.won?{1:1}:{});
  const mountain=read(save,questKeys.mountain,['stage'],{stage:0});
  require(Number.isInteger(mountain.stage)&&mountain.stage>=0&&mountain.stage<=4);
  if(mountain.stage>=3)require(progress.techniques.some(t=>t.id==='fala_uderzeniowa'));
@@ -69,6 +87,37 @@ export function legacyQuests(save,definitions,progress){
  }
  add('stadium-first-tournament',stadium.stage,[['none'],['story',1],['story',1],['story',1],['none'],['item',1]],counters);
  return result;
+}
+// Legacy reward flags are stored on the character, not in localStorage save fields.
+// Validate them against imported progress. Base attribute rewards are already in c.stats.
+export function legacyQuestBonuses(character,quests){
+ const stage=id=>quests.find(q=>q.id===id)?.stepIndex??0;
+ const flags=character.questRewards;
+ const expected={
+  'lagoon-training-dummies-10-v1':stage('lagoon-training-dummies')>=2,
+  'master-krillin-v1':stage('island-master-training')>=4,
+  'mountain-roshi-ki-v1':stage('mountain-roshi')>=2,
+  'mountain-wanderer-stats-v1':stage('mountain-wanderer')>=2,
+  'mountain-wanderer-defense-v1':stage('mountain-wanderer')>=4
+ };
+ if(flags!==undefined){
+  require(flags&&typeof flags==='object'&&!Array.isArray(flags));
+  require(Object.entries(flags).every(([k,v])=>Object.hasOwn(expected,k)&&typeof v==='boolean'&&v===expected[k]));
+  for(const [key,claimed] of Object.entries(expected))if(claimed)require(flags[key]===true);
+ }
+ const bonuses={};
+ const base=character.stats??{};
+ for(const key of ['questDefenseBonus','questMaxHp','questAttackSpeedPct','questTechniqueDamagePct']){
+  const n=base[key]??0;
+  require(Number.isSafeInteger(n));
+  // Other bonus-bearing chains are not mapped yet. Do not discard their effects.
+  if(key==='questDefenseBonus'){
+   const wanted=expected['mountain-wanderer-defense-v1']?50:0;
+   require(n===wanted);
+  }else require(n===0);
+  if(n!==0)bonuses[key]=n;
+ }
+ return bonuses;
 }
 export async function persistLegacyQuests(c,characterId,revisionId,quests){
  for(const q of quests){

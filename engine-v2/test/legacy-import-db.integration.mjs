@@ -12,6 +12,9 @@ test('disposable legacy import persists once, preserves exact wallet and rolls b
   const account=await auth.register(login,'test-password');
   const legacyId=randomUUID(),character={id:legacyId,name:'Imported',race:'Saiyan',level:15,stats:{strength:4,speed:5,endurance:6,intelligence:2,ki:2}};
   const save={dboidle_inventory_v1_:JSON.stringify(['dragon-ball-dust','dragon-ball-dust']),dboidle_inventory_positions_v1_:JSON.stringify({items:['dragon-ball-dust','dragon-ball-dust'],positions:[{page:1,cell:3},null]}),dboidle_gold_v1_:'99999999999999999999',dboidle_spiritual_v1_:JSON.stringify({level:2,points:1.5,bonuses:{stats:1},session:null,log:['LV 2: Wszystkie statystyki +1']}),dboidle_smith_exp_v1_:'100',dboidle_skills_v1_:JSON.stringify({medytacja:1,ogluszenie:1,kowalstwo:1}),dboidle_technique_quest_unlock_v1_:JSON.stringify({fala_uderzeniowa:true}),dboidle_techniques_v1_:JSON.stringify({fala_uderzeniowa:2}),dboidle_combat_layout_v1_:JSON.stringify({story:['tech:fala_uderzeniowa','skill:ogluszenie',...Array(19).fill(null)]})};
+  character.stats.questDefenseBonus=50;
+  character.questRewards={'lagoon-training-dummies-10-v1':true,'mountain-wanderer-stats-v1':true,'mountain-wanderer-defense-v1':true};
+  save.dboidle_mountain_wanderer_v1_=JSON.stringify({state:'bean-completed',kills:50});
   save.dboidle_quest_laguna_v1_=JSON.stringify({state:'completed',kills:10});
   save.dboidle_quest_laguna_belt_v1_=JSON.stringify({state:'dialog'});
   save.dboidle_world_v1_=JSON.stringify({location:'laguna',x:725,y:552,dir:'right'});
@@ -26,8 +29,9 @@ test('disposable legacy import persists once, preserves exact wallet and rolls b
   const {rows:[settings]}=await pool.query('SELECT settings FROM character_world_settings WHERE character_id=$1',[hero.id]);
   assert.deepEqual(settings.settings,{waveEnabled:true,techniqueId:'fala_uderzeniowa',beans:{red:true,redAt:55,blue:false,blueAt:35,green:true,greenMinutes:20}});
   const {rows:quests}=await pool.query('SELECT quest_id,step_index,completed FROM character_quest_progress WHERE character_id=$1 ORDER BY quest_id',[hero.id]);
-  assert.deepEqual(quests,[{quest_id:'lagoon-training-dummies',step_index:2,completed:true},{quest_id:'lagoon-white-belt',step_index:2,completed:false}]);
-  assert.equal((await pool.query('SELECT count(*)::int AS n FROM character_quest_step_claims WHERE character_id=$1',[hero.id])).rows[0].n,4);
+  assert.deepEqual(quests,[{quest_id:'lagoon-training-dummies',step_index:2,completed:true},{quest_id:'lagoon-white-belt',step_index:2,completed:false},{quest_id:'mountain-wanderer',step_index:4,completed:true}]);
+  assert.equal((await pool.query("SELECT value::text FROM character_quest_bonuses WHERE character_id=$1 AND bonus_id='questDefenseBonus'",[hero.id])).rows[0].value,'50');
+  assert.equal((await pool.query('SELECT count(*)::int AS n FROM character_quest_step_claims WHERE character_id=$1',[hero.id])).rows[0].n,8);
   assert.equal((await pool.query('SELECT counter FROM character_quest_step_counters WHERE character_id=$1 AND quest_id=$2 AND step_index=1',[hero.id,'lagoon-training-dummies'])).rows[0].counter,'10');
   const {rows:[wallet]}=await pool.query("SELECT balance FROM wallets WHERE character_id=$1 AND currency_id='gold'",[hero.id]);
   assert.equal(wallet.balance,'99999999999999999999');

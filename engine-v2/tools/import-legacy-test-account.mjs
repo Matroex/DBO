@@ -1,4 +1,4 @@
-import {legacyQuests,persistLegacyQuests} from './legacy-quests.mjs';
+import {legacyQuests,persistLegacyQuests,legacyQuestBonuses} from './legacy-quests.mjs';
 import {legacyWorld,legacyImportMaps} from './legacy-world.mjs';
 import {saveWorldSettings} from '../src/battle/world-settings.mjs';
 import {createHash,randomUUID} from 'node:crypto';
@@ -25,8 +25,8 @@ export function buildLegacyImportPlan(bundle,definitions,legacyLogin,{maps=[]}={
  const items=new Map(definitions.filter(d=>d.kind==='item').map(d=>[d.id,d.data]));
  const scaling=validateItemScalingRules(definitions.find(d=>d.kind==='combat_rules'&&d.id==='item_scaling')?.data);
  return accounts[0].characters.map(({character:c,save})=>{
-  const allowed=new Set(['id','name','race','level','stats','exp','childCode']);
-  if(Object.keys(c).some(k=>!allowed.has(k))||Object.keys(c.stats).some(k=>!stats.includes(k)))throw Error('legacy_character_fields_unmapped');
+  const allowed=new Set(['id','name','race','level','stats','exp','childCode','questRewards']);
+  if(Object.keys(c).some(k=>!allowed.has(k))||Object.keys(c.stats).some(k=>![...stats,'questDefenseBonus','questMaxHp','questAttackSpeedPct','questTechniqueDamagePct'].includes(k)))throw Error('legacy_character_fields_unmapped');
   if(c.childCode!==undefined&&(typeof c.childCode!=='string'||c.childCode.length>256))throw Error('invalid_legacy_child_code');
   const inventory=json(save,knownKeys.inventory,[]),layout=json(save,knownKeys.positions,null),equipment=json(save,knownKeys.equipment,{});
   const occupied=new Set(),bag=[];
@@ -68,7 +68,8 @@ export function buildLegacyImportPlan(bundle,definitions,legacyLogin,{maps=[]}={
    bag.push(convert(ref,null,(set==='Główny'?'main':'pvp')+':'+slot));
   }
   const progress=legacyProgress(save,c.level,definitions),world=legacyWorld(save,progress,maps);
-  return {world,quests:legacyQuests(save,definitions,progress),legacyId:c.id,hash:fingerprint({character:c,save}),name:c.name.trim(),raceId:raceIds[c.race],level:c.level,experience:String(c.exp??0),childCode:c.childCode??'',stats:c.stats,progress,items:bag,wallets:{gold:save[knownKeys.gold]??'0',zeni:save[knownKeys.zeni]??'0',dragon_coin:String(json(save,knownKeys.dragon,{coins:0}).coins)}};
+  const quests=legacyQuests(save,definitions,progress),questBonuses=legacyQuestBonuses(c,quests);
+  return {world,quests,questBonuses,legacyId:c.id,hash:fingerprint({character:c,save}),name:c.name.trim(),raceId:raceIds[c.race],level:c.level,experience:String(c.exp??0),childCode:c.childCode??'',stats:Object.fromEntries(stats.map(k=>[k,c.stats[k]])),progress,items:bag,wallets:{gold:save[knownKeys.gold]??'0',zeni:save[knownKeys.zeni]??'0',dragon_coin:String(json(save,knownKeys.dragon,{coins:0}).coins)}};
  });
 }
 // No HTTP route. Only a dedicated, explicitly named disposable database can be mutated.
@@ -114,6 +115,7 @@ export async function importLegacyTestAccount(pool,{bundle,legacyLogin,accountId
    await c.query("INSERT INTO character_world_location(character_id,map_id,position_x,position_y,position_at) VALUES($1,$2,$3,$4,clock_timestamp())",[hero.id,entry.world.position.mapId,entry.world.position.x,entry.world.position.y]);
    if(entry.world.settings)await saveWorldSettings(c,hero.id,entry.world.settings);
    await persistLegacyQuests(c,hero.id,revision.id,entry.quests);
+   for(const [key,value] of Object.entries(entry.questBonuses))await c.query('INSERT INTO character_quest_bonuses(character_id,bonus_id,value) VALUES($1,$2,$3)',[hero.id,key,value]);
    await c.query('INSERT INTO legacy_test_imports(legacy_id,account_id,character_id,source_hash) VALUES($1,$2,$3,$4)',[entry.legacyId,accountId,hero.id,entry.hash]);created++;
   }
   await c.query('COMMIT');return {created,replayed};
