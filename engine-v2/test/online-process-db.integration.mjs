@@ -41,14 +41,26 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.locator('#username').fill('online_player_1');
   await page.locator('#password').fill('private-test-only');
   await page.locator('#submitButton').click();
-  await page.getByRole('button',{name:'Wejdź do gry',exact:true}).click();
+  const enter=page.getByRole('button',{name:'Wejdź do gry',exact:true});
+  await page.route('**/world-map',async route=>{
+   try{
+    assert.equal(await page.locator('#roster').isVisible(),true,'Roster remains visible while game data loads');
+    await route.fulfill({status:503,json:{error:'test_unavailable'}});
+   }catch(error){
+    await route.abort();
+    errors.push(error.message);
+   }
+  },{times:1});
+  await enter.click();
+  await page.locator('#rosterStatus').getByText('Błąd: test_unavailable',{exact:true}).waitFor();
+  await enter.click();
   await page.locator('#game').waitFor({state:'visible'});
   assert.match(await page.locator('.dbi-dash-figure').evaluate(el=>getComputedStyle(el).borderImageSource),/planner-frame-clean/);
   const activity=page.getByRole('button',{name:'Aktywności',exact:true});
   await activity.click();
   await page.locator('#dbiNavFlyout').waitFor({state:'visible'});
   const [railBox,flyoutBox]=await Promise.all([page.locator('.atlas-rail').boundingBox(),page.locator('#dbiNavFlyout').boundingBox()]);
-  assert.ok(flyoutBox.x>=railBox.x+railBox.width,'Desktop submenu must open to the right');
+  assert.ok(flyoutBox.x>=railBox.x+railBox.width,`Desktop submenu overlaps the rail (${flyoutBox.x} < ${railBox.x+railBox.width})`);
   await page.keyboard.press('Escape');
   await page.locator('#dbiNavFlyout').waitFor({state:'hidden'});
   await page.getByRole('button',{name:'Postać',exact:true}).click();

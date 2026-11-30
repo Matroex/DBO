@@ -657,7 +657,10 @@ function renderHud(){
 }
 function render(){
  if(!api.authenticated()){pendingGmOperations.clear();gmMailAllowed=false;gmMailButton.hidden=true;$('gmMailForm').reset();resetGmMailChoices();$('gmMailStatus').textContent='';$('gmStatForm').reset();$('gmStatStatus').textContent='';}
- $('auth').hidden=api.authenticated();$('roster').hidden=!api.authenticated()||!!id();$('game').hidden=!api.authenticated()||!id()||!view;
+ const authenticated=api.authenticated(),playing=authenticated&&Boolean(id()&&view);
+ $('auth').hidden=authenticated;
+ $('roster').hidden=!authenticated||playing;
+ $('game').hidden=!playing;
  for(const b of document.querySelectorAll('button'))b.disabled=busy||b.dataset.pending==='1';
  $('storyBattleClose').disabled=false;
  $('character').disabled=busy;
@@ -1498,7 +1501,7 @@ function closeRailFlyout(restoreFocus=false){
 }
 function positionRailFlyout(){
  if(!openRailButton)return;
- const anchor=openRailButton.getBoundingClientRect(),menu=rail.getBoundingClientRect();
+ const anchor=openRailButton.getBoundingClientRect(),menu=rail.parentElement.getBoundingClientRect();
  if(anchor.bottom<=menu.top||anchor.top>=menu.bottom){closeRailFlyout();return;}
  const width=Math.min(246,window.innerWidth-16),maxHeight=window.innerHeight-16;
  const right=menu.right+6+width<=window.innerWidth-8;
