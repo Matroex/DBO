@@ -18,6 +18,10 @@ test('global rankings preserve numeric ordering, global positions and public pro
   await pool.query('INSERT INTO character_spirit_progress(character_id,level) VALUES($1,8) ON CONFLICT(character_id) DO UPDATE SET level=8',[b.id]);
   const {rows:[revision]}=await pool.query("SELECT id FROM content_revisions WHERE status='published'");
   await pool.query("INSERT INTO battle_records(character_id,revision_id,mode,outcome,rounds,result) VALUES($1,$3,'boss','win',1,'{}'),($1,$3,'boss','loss',1,'{}'),($2,$3,'pvp','win',1,'{}')",[a.id,c.id,revision.id]);
+  await pool.query("INSERT INTO character_dashboard_metrics(character_id,metric,value) VALUES($1,'battlePoints',10),($2,'battlePoints',9)",[c.id,a.id]);
+  const points=await characterRanking(pool,{category:'battlePoints',query:suffix});
+  assert.deepEqual(points.rows.map(x=>x.id),[c.id,a.id,b.id]);
+  assert.deepEqual(points.rows.map(x=>x.value),['10','9','0']);
   const exp=await characterRanking(pool,{category:'exp',query:suffix});
   assert.deepEqual(exp.rows.map(x=>x.id),[a.id,b.id,c.id]);
   assert.equal(exp.filtered,'3');assert.equal(exp.rows[0].value,'100000000000000000001');
