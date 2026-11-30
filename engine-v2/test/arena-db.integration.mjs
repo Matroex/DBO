@@ -14,6 +14,7 @@ test('legacy arena fame transfer',()=>{
  assert.deepEqual(arenaFameChange(701n,500n,'win'),{player:-20n,opponent:20n});
  assert.deepEqual(arenaFameChange(500n,500n,'loss',3n),{player:-10n,opponent:10n});
  assert.deepEqual(arenaFameChange(500n,500n,'draw',3n),{player:0n,opponent:0n});
+ assert.deepEqual(arenaFameChange(701n,500n,'win',0n,{fameBand:50,fameTransfer:3}),{player:-12n,opponent:12n});
 });
 test('arena selection, match authorization, replay and limits',async()=>{
  const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});

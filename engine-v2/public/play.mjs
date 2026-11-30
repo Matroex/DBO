@@ -437,14 +437,14 @@ function renderTournamentBracket(){
 function renderTournament(){
  if(!tournamentData||currentPage!=='tournament')return;
  const t=tournamentData,phase={before:'Zapisy od 15:00',open:'Zapisy otwarte do 18:00',closed:'Zapisy zakończone'};
- statRows('tournamentStats',[['Data',t.day],['Status',phase[t.phase]],['Poziom',t.level],['Złoto',t.gold],['Wpisowe',t.fee],['Zapis',t.enrollment??'Brak']]);
+ statRows('tournamentStats',[['Data',t.day],['Status',phase[t.phase]],['Poziom',t.level],['Złoto',t.gold],['Wpisowe','Według kategorii'],['Zapis',t.enrollment??'Brak']]);
  const host=$('tournamentCategories');host.replaceChildren();
  for(const cat of t.categories){
   const section=document.createElement('div'),title=document.createElement('h3'),info=document.createElement('p'),button=document.createElement('button');
   title.textContent='Poziom '+cat.category;
-  info.textContent=cat.entrants.length+' / '+t.capacity+' uczestników · nagroda: '+t.goldReward+' złota, '+cat.premium+' Smoczych Monet i skrzynka';
-  button.type='button';button.textContent=t.enrollment===cat.category?'Zapisano':'Zapisz się';button.disabled=busy||!cat.canEnroll||BigInt(t.gold)<BigInt(t.fee);
-  button.onclick=()=>{if(!busy&&window.confirm('Zapisać się na turniej za '+t.fee+' złota?'))void submitTournament(cat.category);};
+  info.textContent=cat.entrants.length+' / '+t.capacity+' uczestników · wpisowe: '+cat.fee+' złota · nagroda: '+cat.goldReward+' złota, '+cat.premium+' Smoczych Monet i skrzynka';
+  button.type='button';button.textContent=t.enrollment===cat.category?'Zapisano':'Zapisz się';button.disabled=busy||!cat.canEnroll||BigInt(t.gold)<BigInt(cat.fee);
+  button.onclick=()=>{if(!busy&&window.confirm('Zapisać się na turniej za '+cat.fee+' złota?'))void submitTournament(cat.category,cat.revisionId);};
   const entrants=document.createElement('details'),summary=document.createElement('summary');summary.textContent='Uczestnicy';entrants.append(summary);
   for(const p of cat.entrants){const line=document.createElement('p');line.textContent=p.name+' · poziom '+p.level;entrants.append(line);}
   section.append(title,info,button,entrants);host.append(section);
@@ -461,9 +461,9 @@ async function refreshTournament(){
   tournamentData=data;tournamentLoadedAt=Date.now();$('tournamentStatus').textContent='';renderTournament();
  }catch(e){if(current())$('tournamentStatus').textContent='Błąd: '+e.message;}
 }
-async function submitTournament(category){
+async function submitTournament(category,expectedRevisionId){
  const character=id();let enrolled=false;
- await run(async()=>{await api.enrollTournament(character,category);enrolled=true;await refresh();});
+ await run(async()=>{await api.enrollTournament(character,category,expectedRevisionId);enrolled=true;await refresh();});
  if(currentPage!=='tournament'||id()!==character)return;
  await refreshTournament();if(!enrolled)$('tournamentStatus').textContent=$('gameStatus').textContent;
 }

@@ -29,8 +29,9 @@ export async function auditPersistedIdentities(c,revisionId){
  // A restored catalog must still be able to represent the reward when granted.
 export async function auditPendingTournamentRewards(c,revisionId){
  const {rows}=await c.query(`WITH rewards AS (
- SELECT t.id,r.definition_id,t.revision_id
- FROM tournaments t JOIN jsonb_each_text($2::jsonb) AS r(category,definition_id) ON r.category=t.category WHERE t.finished_at IS NULL
+ SELECT t.id,COALESCE(cfg.data->'tournament'->'categories'->t.category->>'chest',r.definition_id) AS definition_id,t.revision_id
+ FROM tournaments t JOIN jsonb_each_text($2::jsonb) AS r(category,definition_id) ON r.category=t.category
+ LEFT JOIN content_definitions cfg ON cfg.revision_id=t.revision_id AND cfg.kind='combat_rules' AND cfg.definition_id='competitive_rules' WHERE t.finished_at IS NULL
  ), pinned AS (
  SELECT r.definition_id,COALESCE(old.data->>'defaultQualityId',old.data->'qualityIds'->>0) AS quality_id
  FROM rewards r LEFT JOIN content_definitions old ON old.revision_id=r.revision_id AND old.kind='item' AND old.definition_id=r.definition_id

@@ -1,3 +1,4 @@
+import {loadCompetitiveRules} from '../content/competitive-rules.mjs';
 import {settleSpiritJob} from '../character/spirit-session.mjs';
 import {resolveRecordedDuel} from './duel-service.mjs';
 import {arenaAdmission,recordArenaMatch} from './arena-admission.mjs';
@@ -11,11 +12,13 @@ export async function fightArena(pool,accountId,characterId,{opponentId,operatio
  const c=await pool.connect();
  try{
   await c.query('BEGIN');
+  await c.query('SELECT pg_advisory_xact_lock_shared(21472040)');
   if(!(await c.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2',[characterId,accountId])).rowCount)throw Error('not_found');
   const locked=await c.query('SELECT id FROM characters WHERE id=ANY($1::uuid[]) ORDER BY id FOR UPDATE',[[characterId,opponentId]]);
   if(locked.rowCount!==2)throw Error('not_found');
   if(!(await c.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2',[characterId,accountId])).rowCount)throw Error('not_found');
-  const admission=await arenaAdmission(c,characterId,opponentId,operationId);
+  const {arena:rules}=await loadCompetitiveRules(c);
+  const admission=await arenaAdmission(c,characterId,opponentId,operationId,rules);
   if(admission.previous){
    const p=admission.previous;
    const {rows:[battle]}=await c.query('SELECT result FROM battle_records WHERE id=$1',[p.battle_id]);
@@ -31,7 +34,7 @@ export async function fightArena(pool,accountId,characterId,{opponentId,operatio
   const bonus=Math.trunc(sumEquipment(player.equipment,['gloryBonus']));
   if(!Number.isSafeInteger(bonus))throw Error('invalid_arena_bonus');
   const battle=await resolveRecordedDuel(c,{characterId,revisionId:revision.id,mode:'pvp',enemyCharacterId:opponentId});
-  const fame=await settleArenaFame(c,{characterId,enemyCharacterId:opponentId,battleId:battle.battleId,outcome:battle.outcome,gloryBonus:BigInt(bonus)});
+  const fame=await settleArenaFame(c,{characterId,enemyCharacterId:opponentId,battleId:battle.battleId,outcome:battle.outcome,gloryBonus:BigInt(bonus),rules});
   await recordArenaMatch(c,{battleId:battle.battleId,characterId,opponentId,operationId,fame,instant:admission.instant});
   await c.query('COMMIT');return {...battle,fame,remaining:admission.remaining-1};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}

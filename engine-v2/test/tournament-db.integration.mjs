@@ -23,7 +23,11 @@ test('tournament enrollment and championship rewards are atomic and replay-safe'
   await assert.rejects(enrollTournament(pool,a.id,hero.id,'1-20',{clock:clock('open')}),/Insufficient funds/);
   await pool.query("UPDATE wallets SET balance=10000 WHERE character_id=$1 AND currency_id='gold'",[hero.id]);
   await pool.query("UPDATE character_stats SET value=100000 WHERE character_id=$1 AND stat_id IN ('strength','speed','endurance')",[hero.id]);
-  const enroll=()=>enrollTournament(pool,a.id,hero.id,'1-20',{clock:clock('open')});
+  const before=await tournamentView(pool,a.id,hero.id,{clock:clock('open')});
+  const quote=before.categories.find(x=>x.category==='1-20');assert.equal(quote.fee,'10000');assert.equal(quote.goldReward,'50000');
+  await assert.rejects(enrollTournament(pool,a.id,hero.id,'1-20',{clock:clock('open'),expectedRevisionId:randomUUID()}),/tournament_revision_conflict/);
+  assert.equal(await balance('gold'),'10000');
+  const enroll=()=>enrollTournament(pool,a.id,hero.id,'1-20',{clock:clock('open'),expectedRevisionId:quote.revisionId});
   const entries=await Promise.all([enroll(),enroll()]);
   assert.equal(entries[0].tournamentId,entries[1].tournamentId);
   assert.equal(entries.filter(x=>x.replayed).length,1);
@@ -44,7 +48,7 @@ test('tournament enrollment and championship rewards are atomic and replay-safe'
   assert.equal((await pool.query("SELECT sum(quantity)::text AS n FROM inventory_items WHERE character_id=$1 AND definition_id='turniej-skrzynka-mala'",[hero.id])).rows[0].n,'1');
   const view=await tournamentView(pool,a.id,hero.id,{clock:clock('closed')});
   const category=view.categories.find(x=>x.category==='1-20');
-  assert.equal(category.entrants.length,1);
+  assert.equal(category.entrants.length,1);assert.equal(category.revisionId,quote.revisionId);assert.equal(category.goldReward,'50000');
   assert.deepEqual(category.result,results[0].result);
   assert.equal(category.canEnroll,false);
   assert.equal(view.enrollment,'1-20');
