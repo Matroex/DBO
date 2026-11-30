@@ -1,3 +1,4 @@
+import {loadUsableRules} from '../content/usable-rules.mjs';
 import {openUsableItem,canOpenItem,operationPattern} from './usable-items.mjs';
 import {settleSpiritJob} from '../character/spirit-session.mjs';
 import {defaultBagCapacity,listInventory,moveBagItem} from './repository.mjs';
@@ -71,9 +72,10 @@ export function inventoryHandler(auth,pool){
    const ids=[...new Set(items.map(i=>i.definition_id))];
    const definitions=ids.length?(await db.query("SELECT d.definition_id,d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='item' AND d.definition_id=ANY($1::text[])",[ids])).rows:[];
    const byId=new Map(definitions.map(d=>[d.definition_id,d.data]));
+   const usableRules=ids.length?await loadUsableRules(db):null;
    for(const item of items){
     const d=byId.get(item.definition_id);
-    if(d)item.definition={usable:canOpenItem(item.definition_id),name:d.name,slot:d.slot,stackable:d.stackable,requiredLevel:d.requiredLevel??1,requiredRace:d.requiredRace??null,image:typeof d.image==='string'?d.image:null,description:typeof d.description==='string'?d.description:''};
+    if(d)item.definition={usable:canOpenItem(item.definition_id,usableRules),name:d.name,slot:d.slot,stackable:d.stackable,requiredLevel:d.requiredLevel??1,requiredRace:d.requiredRace??null,image:typeof d.image==='string'?d.image:null,description:typeof d.description==='string'?d.description:''};
    }
    await db.query('COMMIT');
    return reply(200,{capacity:defaultBagCapacity,items,...(receipt?{receipt}:{})});

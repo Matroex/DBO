@@ -926,6 +926,10 @@ function loadCoreRules(){
  for(const race of definitions.filter(d=>d.kind==='race'))select.add(new Option('Dostępność rasy: '+(race.data.name??race.id),'race:'+race.id));
  if([...select.options].some(o=>o.value===previous))select.value=previous;
  const d=coreDefinition(),host=el('coreRuleFields');host.replaceChildren();
+ if(d?.id==='usable_items'){
+  const node=document.createElement('label');node.textContent='Zawartość skrzyń: containers → ID skrzyni → lista {itemId, quantity}. Sklep: shop.enabled i shop.price (Smocze Monety). Usuń wpis, aby wyłączyć otwieranie. Nagrody są gwarantowane, bez losowania.';
+  const input=document.createElement('textarea');input.id='usableRulesJson';input.rows=24;input.value=JSON.stringify(d.data,null,2);input.oninput=()=>{coreRulesDirty=true;review=null;el('auditPanel').hidden=true;controls();};node.append(input);host.append(node);return;
+ }
  if(d?.kind==='race'){
   const node=document.createElement('label');node.textContent='Zezwól na tworzenie nowych postaci (nie zmienia istniejących postaci)';
   const input=document.createElement('input');input.type='checkbox';input.dataset.key='creationEnabled';input.checked=d.data.creationEnabled===true;input.onchange=()=>{coreRulesDirty=true;review=null;el('auditPanel').hidden=true;controls();};node.append(input);host.append(node);return;
@@ -940,14 +944,14 @@ function loadCoreRules(){
 function coreRulesControls(){
  const locked=busy||!editable()||!coreDefinition();
  el('coreRuleSelect').disabled=busy||coreRulesDirty||signRulesDirty;
- for(const input of el('coreRuleFields').querySelectorAll('input'))input.disabled=locked;
+ for(const input of el('coreRuleFields').querySelectorAll('input,textarea'))input.disabled=locked;
  el('coreRuleSave').disabled=locked||!coreRulesDirty;el('coreRuleDiscard').disabled=busy||!coreRulesDirty;
 }
 el('coreRuleSelect').onchange=()=>{loadCoreRules();controls();};
 el('coreRuleDiscard').onclick=()=>{loadCoreRules();controls();};
 el('coreRuleSave').onclick=()=>void run(async()=>{
  const d=coreDefinition();if(!d||!editable())return;
- const data=structuredClone(d.data);
+ const data=d.id==='usable_items'?JSON.parse(el('usableRulesJson').value):structuredClone(d.data);
  for(const input of el('coreRuleFields').querySelectorAll('input')){
   if(d.kind==='race'&&input.dataset.key==='creationEnabled'){data.creationEnabled=input.checked;continue;}
   if(!input.checkValidity()||!Number.isFinite(input.valueAsNumber))throw Error('Nieprawidłowa wartość parametru.');

@@ -14,13 +14,13 @@ export function dailyHandler(auth,service){
    x=JSON.parse(Buffer.concat(chunks).toString('utf8'));
    if(!x||Array.isArray(x)||typeof x!=='object')throw Error();
    if(claim&&(Object.keys(x).length!==2||typeof x.day!=='string'||!Number.isInteger(x.taskId)))throw Error();
-   if(buy&&(Object.keys(x).length!==1||typeof x.operationId!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(x.operationId)))throw Error();
+   if(buy&&(Object.keys(x).length!==2||!Number.isSafeInteger(x.expectedPrice)||x.expectedPrice<1||typeof x.operationId!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(x.operationId)))throw Error();
   }catch{return reply(400,{error:'invalid_request'});}}
-  try{return reply(200,claim?await service.claim(account.id,m[1],x.day,x.taskId):buy?await service.buy(account.id,m[1],x.operationId):await service.status(account.id,m[1]));}
+  try{return reply(200,claim?await service.claim(account.id,m[1],x.day,x.taskId):buy?await service.buy(account.id,m[1],x.operationId,x.expectedPrice):await service.status(account.id,m[1]));}
   catch(e){
    if(e.message==='character_missing')return reply(404,{error:e.message});
    if(e.message==='invalid_request')return reply(400,{error:e.message});
-   if(['daily_day_conflict','daily_not_ready','daily_reward_unavailable','Inventory full','Insufficient funds','item_operation_conflict','item_reward_unavailable'].includes(e.message))return reply(409,{error:e.message==='Inventory full'?'inventory_full':e.message==='Insufficient funds'?'insufficient_funds':e.message});
+   if(['daily_day_conflict','daily_not_ready','daily_reward_unavailable','Inventory full','Insufficient funds','item_operation_conflict','item_reward_unavailable','shop_unavailable','shop_price_conflict'].includes(e.message))return reply(409,{error:e.message==='Inventory full'?'inventory_full':e.message==='Insufficient funds'?'insufficient_funds':e.message});
    throw e;
   }
  };

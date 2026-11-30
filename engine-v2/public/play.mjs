@@ -1303,16 +1303,16 @@ setInterval(async()=>{
  }finally{lastMoveCompleted=performance.now();moving=false;busy=false;render();}
 },140);
 
-let dailyRequest=0,dailyPending=false;const pendingSenzuOps=new Map();
+let dailyRequest=0,dailyPending=false;const pendingSenzuOps=new Map();let senzuQuote=null;
 async function refreshDaily(claim=null){
  const character=id();if(!character||!api.authenticated()||currentPage!=='daily'||dailyPending)return;
  const seq=++dailyRequest,current=()=>seq===dailyRequest&&character===id()&&currentPage==='daily'&&api.authenticated();
  dailyPending=true;$('dailyRefresh').disabled=true;$('buySenzu').disabled=true;$('dailyTasks').replaceChildren();$('dailyStatus').textContent='Pobieranie aktywności…';
  try{
   const buying=claim?.buy===true;
-  const operationId=buying?(pendingSenzuOps.get(character)??crypto.randomUUID()):null;
-  if(buying)pendingSenzuOps.set(character,operationId);
-  const data=buying?await api.buySenzu(character,operationId):claim?await api.claimDaily(character,claim.day,claim.taskId):await api.daily(character);
+  const pending=buying?(pendingSenzuOps.get(character)??{id:crypto.randomUUID(),price:senzuQuote?.price}):null;
+  if(buying)pendingSenzuOps.set(character,pending);
+  const data=buying?await api.buySenzu(character,pending.id,pending.price):claim?await api.claimDaily(character,claim.day,claim.taskId):await api.daily(character);
   if(buying)pendingSenzuOps.delete(character);
   if(!current())return;
   $('dailySummary').textContent=data.day+' · '+data.points+'/30 pkt · '+data.coins+' smoczych monet · reset o 00:00 (Polska)';
@@ -1324,10 +1324,13 @@ async function refreshDaily(claim=null){
    const button=document.createElement('button');button.type='button';button.disabled=task.claimed||!task.ready;button.textContent=task.claimed?'Odebrano':'Odbierz';button.onclick=()=>void refreshDaily({day:data.day,taskId:task.id});section.append(button);
    $('dailyTasks').append(section);
   }
-  $('buySenzu').disabled=BigInt(data.coins)<1n;
+  senzuQuote=data.shop;
+  const beanNames={'zen-bean-red':'Czerwona fasolka','zen-bean-blue':'Niebieska fasolka','zen-bean-green':'Zielona fasolka','zen-bean-purple':'Fioletowa fasolka'};
+  $('senzuOffer').textContent=data.shop.enabled?'Torebka Fasolek Senzu · koszt: '+data.shop.price+' Smoczych Monet · '+data.shop.contents.map(r=>(beanNames[r.itemId]??r.itemId)+' ×'+r.quantity).join(', ')+' · bez limitu zakupów':'Oferta niedostępna.';
+  $('buySenzu').disabled=!data.shop.enabled||BigInt(data.coins)<BigInt(data.shop.price);
   $('dailyStatus').textContent=buying?'Kupiono torebkę Senzu.':claim?'Nagroda rozliczona.':'';
   if(claim)await refresh();
- }catch(e){if(current())$('dailyStatus').textContent='Nie udało się pobrać lub odebrać aktywności: '+e.message;}
+ }catch(e){if(['shop_price_conflict','shop_unavailable','insufficient_funds','inventory_full'].includes(e.message))pendingSenzuOps.delete(character);if(current())$('dailyStatus').textContent='Nie udało się pobrać lub odebrać aktywności: '+e.message;}
  finally{dailyPending=false;$('dailyRefresh').disabled=false;}
 }
 $('dailyRefresh').onclick=()=>void refreshDaily();

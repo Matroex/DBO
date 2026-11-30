@@ -1,3 +1,4 @@
+import {validateUsableRules} from './usable-rules.mjs';
 import {validateWorldClockRules} from '../../dist/domain/world-clock.js';
 import {validateWorldStatusRules,validateBeanRules,validateRegenRules} from '../../dist/domain/world-effects.js';
 import {validateWorldMobRules} from '../../dist/domain/world-mob.js';
@@ -103,6 +104,7 @@ export function validateStudioDefinition(kind,data,definitionId){
  else if(kind==='combat_rules'&&['hit','techniques','duel'].includes(definitionId)){try{({hit:validateCombatRules,techniques:validateTechniqueRules,duel:validateDuelRules}[definitionId])(data);}catch{throw Error('invalid_content_definition');}}
  else if(kind==='combat_rules'&&definitionId==='sign_bonuses'){need(Object.keys(data).length<=10000);for(const [key,rows] of Object.entries(data)){need(id(key)&&!['constructor','prototype','__proto__'].includes(key));try{validateSignBonuses(rows);}catch{throw Error('invalid_content_definition');}}}
  else if(kind==='combat_rules'&&definitionId==='item_scaling'){try{validateItemScalingRules(data);}catch{throw Error('invalid_content_definition');}}
+ else if(kind==='combat_rules'&&definitionId==='usable_items'){validateUsableRules(data);}
  else if(kind==='combat_rules'&&definitionId==='world_clock'){validateWorldClockRules(data);}
  else if(kind==='combat_rules'&&definitionId==='world_status_effects'){validateWorldStatusRules(data);}
  else if(kind==='combat_rules'&&definitionId==='world_beans'){validateBeanRules(data);}

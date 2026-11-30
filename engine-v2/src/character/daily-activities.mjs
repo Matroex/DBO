@@ -1,3 +1,4 @@
+import {loadUsableRules} from '../content/usable-rules.mjs';
 import {buySenzuBag} from '../inventory/usable-items.mjs';
 import {randomUUID} from 'node:crypto';
 import {changeWallet} from '../economy/wallet.mjs';
@@ -44,9 +45,10 @@ export class DailyActivityService{
   const {rows:[row]}=await c.query('SELECT kills,bosses,quests,claimed_mask FROM character_daily_activities WHERE character_id=$1 AND activity_day=$2',[id,day]);
   const {rows:[total]}=await c.query('SELECT points::text FROM character_daily_activity_totals WHERE character_id=$1',[id]);
   const {rows:[wallet]}=await c.query("SELECT balance::text FROM wallets WHERE character_id=$1 AND currency_id='dragon_coin'",[id]);
-  return {day,timeZone:dailyTimeZone,points:total?.points??'0',coins:wallet?.balance??'0',tasks:dailyTasks(row)};
+  const rules=await loadUsableRules(c),contents=rules.containers['senzu-bean-bag']??[];
+  return {day,timeZone:dailyTimeZone,points:total?.points??'0',coins:wallet?.balance??'0',tasks:dailyTasks(row),shop:{enabled:rules.shop.enabled&&contents.length>0,price:rules.shop.price,contents}};
  }
- buy(accountId,id,operationId){return this.access(accountId,id,async(c,day)=>{const receipt=await buySenzuBag(c,{characterId:id,operationId});return {...await this.read(c,id,day),receipt};});}
+ buy(accountId,id,operationId,expectedPrice=null){return this.access(accountId,id,async(c,day)=>{const receipt=await buySenzuBag(c,{characterId:id,operationId,expectedPrice});return {...await this.read(c,id,day),receipt};});}
  status(accountId,id){return this.access(accountId,id,(c,day)=>this.read(c,id,day));}
  claim(accountId,id,expectedDay,taskId){
   if(!Number.isInteger(taskId)||taskId<0||taskId>=dailyGoals.length||typeof expectedDay!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(expectedDay))throw Error('invalid_request');

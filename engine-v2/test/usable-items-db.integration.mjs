@@ -12,6 +12,8 @@ test('shop and chest receipts preserve exact rewards and debit once',async()=>{
   const {rows:[rev]}=await pool.query("SELECT id FROM content_revisions WHERE status='published'");
   const {rows:[hero]}=await pool.query("INSERT INTO characters(account_id,name,race_id,slot,level,experience,creation_revision_id) VALUES($1,$2,'saiyan',0,1,0,$3) RETURNING id",[account.id,'Usable '+randomUUID().slice(0,8),rev.id]);
   const daily=new DailyActivityService(pool),operationId=randomUUID();
+  const status=await daily.status(account.id,hero.id);assert.equal(status.shop.price,1);assert.equal(status.shop.contents.length,4);
+  await assert.rejects(daily.buy(account.id,hero.id,randomUUID(),2),/shop_price_conflict/);
   await assert.rejects(daily.buy(account.id,hero.id,operationId),/Insufficient funds/);
   await pool.query("INSERT INTO wallets(character_id,currency_id,balance) VALUES($1,'dragon_coin',2)",[hero.id]);
   const [a,b]=await Promise.all([daily.buy(account.id,hero.id,operationId),daily.buy(account.id,hero.id,operationId)]);

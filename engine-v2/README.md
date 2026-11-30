@@ -76,3 +76,6 @@ Zielona fasolka działa przez 10 minut według domyślnych reguł i daje +100% s
 
 ### Ręczne fasolki podczas PvE
 Panel walki obsługuje cztery kolory. Polecenie serwera rozlicza zaległe zdarzenia przed aktywacją; jeżeli limit partii nie wystarczy, nie zużywa fasolki i zwraca informację o konieczności ponowienia. Czerwona/niebieska wymagają brakującego HP/KI. Zielona odnawia czas efektu, fioletowa zachowuje czas ruchu. Potwierdzenie UUID zapobiega powielaniu operacji nawet po zakończeniu walki. Ręczne użycie poza panelem podczas walki pozostaje zablokowane; klient nie podaje wartości leczenia ani czasu efektu.
+
+### Edytowalne skrzynie i sklep
+Content Studio → Parametry → Skrzynie i Sklep Smoczych Monet: reguła `combat_rules/usable_items` zawiera mapę `containers` (gwarantowane nagrody z ilościami) oraz `shop` (dostępność i cena torebki Senzu). Można skonfigurować kolejne przedmioty użytkowe, w tym istniejące skrzynki turniejowe, bez ustalania ich nagród w kodzie. Walidacja odrzuca błędne źródła, brakujące nagrody, duplikaty i cykle. Rozgrywka korzysta wyłącznie z opublikowanej rewizji; cena sklepu i opis zawartości pochodzą z serwera, a zmieniona cena wymaga ponownego odświeżenia oferty. Stare rewizje bez reguły zachowują domyślne wartości. Edycja jest formularzem JSON, nie wizualnym edytorem pozycji.

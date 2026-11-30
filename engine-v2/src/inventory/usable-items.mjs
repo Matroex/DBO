@@ -1,14 +1,9 @@
+import {loadUsableRules,legacyUsableRules} from '../content/usable-rules.mjs';
 import {applyManualZen} from '../character/zen-effects.mjs';
 import {changeWallet} from '../economy/wallet.mjs';
 import {defaultItemQuality} from '../content/item-definition.mjs';
 import {grantItem,defaultBagCapacity} from './repository.mjs';
-// Original fixed rewards. Unknown/custom chests are not opened until their rules are imported.
-export const usableContents=Object.freeze({
- 'quest-starter-gift':Object.freeze([['starter-blue-kimono',1],['starter-red-staff',1],['starter-white-belt',1],['starter-black-boots',1],['senzu-bean-bag',2]]),
- 'senzu-bean-bag':Object.freeze([['zen-bean-red',600],['zen-bean-blue',100],['zen-bean-purple',50],['zen-bean-green',50]]),
- 'skrzynia-lesnego-wojownika':Object.freeze([['george',1]])
-});
-export const canOpenItem=id=>Object.hasOwn(usableContents,id)||['zen-bean-green','zen-bean-purple'].includes(id);
+export const canOpenItem=(id,rules=legacyUsableRules())=>Object.hasOwn(rules.containers,id)||['zen-bean-green','zen-bean-purple'].includes(id);
 export const operationPattern=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 async function once(c,{characterId,operationId,action,target},run){
  if(typeof operationId!=='string'||!operationPattern.test(operationId))throw Error('invalid_request');
@@ -49,25 +44,28 @@ export async function openUsableItem(c,{characterId,itemId,operationId}){
  return once(c,{characterId,operationId,action:'open',target:itemId},async()=>{
   const {rows:[item]}=await c.query('SELECT id,definition_id,quantity,bag_slot,upgrade_level,attributes FROM inventory_items WHERE id=$1 AND character_id=$2 AND bag_slot IS NOT NULL FOR UPDATE',[itemId,characterId]);
   if(!item)throw Error('Item not available');
-  if(!canOpenItem(item.definition_id)||item.upgrade_level!==0||Object.keys(item.attributes??{}).length)throw Error('item_not_usable');
-  const revisionId=await published(c),contents=usableContents[item.definition_id];
+  const revisionId=await published(c),rules=await loadUsableRules(c,revisionId);
+  if(!canOpenItem(item.definition_id,rules)||item.upgrade_level!==0||Object.keys(item.attributes??{}).length)throw Error('item_not_usable');
+  const contents=Object.hasOwn(rules.containers,item.definition_id)?rules.containers[item.definition_id]:null;
   const effect=contents?null:await applyManualZen(c,{characterId,color:item.definition_id.slice('zen-bean-'.length),revisionId});
   const remaining=BigInt(item.quantity)-1n;
   if(remaining===0n)await c.query('DELETE FROM inventory_items WHERE id=$1',[itemId]);
   else await c.query('UPDATE inventory_items SET quantity=$2 WHERE id=$1',[itemId,remaining.toString()]);
   if(effect)return {rewards:[],effect};
-  for(const [definitionId,quantity] of contents){
-   const preferred=item.definition_id==='skrzynia-lesnego-wojownika'&&remaining===0n?item.bag_slot:null;
+  for(const {itemId:definitionId,quantity} of contents){
+   const preferred=item.definition_id==='skrzynia-lesnego-wojownika'&&remaining===0n&&contents.length===1&&quantity===1?item.bag_slot:null;
    await add(c,characterId,revisionId,definitionId,quantity,preferred);
   }
-  return {rewards:contents.map(([definitionId,quantity])=>({definitionId,quantity}))};
+  return {rewards:contents.map(({itemId:definitionId,quantity})=>({definitionId,quantity}))};
  });
 }
-export async function buySenzuBag(c,{characterId,operationId}){
+export async function buySenzuBag(c,{characterId,operationId,expectedPrice=null}){
  return once(c,{characterId,operationId,action:'buy_senzu',target:'senzu-bean-bag'},async()=>{
-  const revisionId=await published(c);
-  await changeWallet(c,{characterId,currencyId:'dragon_coin',delta:-1n,operationId,reason:'dragon_shop:senzu-bean-bag'});
+  const revisionId=await published(c),rules=await loadUsableRules(c,revisionId);
+  if(!rules.shop.enabled||!Object.hasOwn(rules.containers,'senzu-bean-bag'))throw Error('shop_unavailable');
+  if(expectedPrice!==null&&expectedPrice!==rules.shop.price)throw Error('shop_price_conflict');
+  await changeWallet(c,{characterId,currencyId:'dragon_coin',delta:-BigInt(rules.shop.price),operationId,reason:'dragon_shop:senzu-bean-bag'});
   await add(c,characterId,revisionId,'senzu-bean-bag',1);
-  return {rewards:[{definitionId:'senzu-bean-bag',quantity:1}]};
+  return {price:rules.shop.price,rewards:[{definitionId:'senzu-bean-bag',quantity:1}]};
  });
 }
