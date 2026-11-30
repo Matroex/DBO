@@ -19,7 +19,14 @@ test('database-backed account lifecycle',async()=>{
   const {token}=await r.json();
   const me=()=>fetch(base+'/auth/me',{headers:{Authorization:'Bearer '+token}});
   assert.deepEqual((await (await me()).json()).roles,['player']);
-  assert.equal((await post('/auth/logout',{},token)).status,200);
+  const {id}=await (await me()).json();
+  await pool.query("UPDATE sessions SET expires_at=now()-interval '1 second' WHERE account_id=$1",[id]);
+  assert.equal((await me()).status,401);
+  const renewed=await post('/auth/login',{login,password:'test-password'});assert.equal(renewed.status,200);
+  const fresh=(await renewed.json()).token;
+  assert.equal((await pool.query('SELECT count(*)::int AS n FROM sessions WHERE account_id=$1',[id])).rows[0].n,1);
+  assert.equal((await post('/auth/logout',{},fresh)).status,200);
+  assert.equal((await fetch(base+'/auth/me',{headers:{Authorization:'Bearer '+fresh}})).status,401);
   assert.equal((await me()).status,401);
  }finally{await new Promise(resolve=>server.close(resolve));await pool.end();}
 });
