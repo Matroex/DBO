@@ -17,11 +17,11 @@ let busy=false,view=null,world=null,upgradeSelection=null,layout=null,lastActivi
 const selectedQuest=()=>world?.catalog?.find(q=>q.id===$('questId').value);
 const id=()=>$('character').value;
 function lines(target,values){$(target).replaceChildren(...values.map(value=>{const p=document.createElement('p');p.textContent=value;return p;}));}
-const menuGroups=[['ŚWIAT',[['Mapa świata','world'],['Przedmioty na mapie','pickups']]],['POSTAĆ',[['Pulpit','dashboard'],['Statystyki','stats'],['Profil Postaci','profile'],['Walka','combat'],['Ekwipunek','inventory'],['Misje','quests']]],['AKTYWNOŚCI',[['Trening','training'],['Rozwój Duchowy','spirit']]],['WZMOCNIENIA',[['Techniki','techniques'],['Umiejętności','skills'],['Ulepszanie','smith'],['Kowalstwo','smith']]]];
+const menuGroups=[['ŚWIAT',[['Mapa świata','world'],['Przedmioty na mapie','pickups']]],['POSTAĆ',[['Pulpit','dashboard'],['Statystyki','stats'],['Profil Postaci','profile'],['Walka','combat'],['Ekwipunek','inventory'],['Misje','quests']]],['AKTYWNOŚCI',[['Trening','training'],['Rozwój Duchowy','spirit'],['Pole Bitwy','arena']]],['WZMOCNIENIA',[['Techniki','techniques'],['Umiejętności','skills'],['Ulepszanie','smith'],['Kowalstwo','smith']]]];
 let currentPage='dashboard',currentLabel='Pulpit',guildRequest=0;
 function showPage(page,label){
  if(currentPage==='smith'&&smithLocked()&&(page!==currentPage||label!==currentLabel)){ $('gameStatus').textContent='Najpierw zakończ lub odzyskaj wynik operacji kowalskiej.';return; }
- if(currentPage!==page){clearMovement();if(currentPage==='market')marketRequest++;if(currentPage==='ranking'){rankingRequest++;closeRankingProfile();}}
+ if(currentPage!==page){clearMovement();if(currentPage==='arena')arenaRequest++;if(currentPage==='market')marketRequest++;if(currentPage==='ranking'){rankingRequest++;closeRankingProfile();}}
  currentPage=page;currentLabel=label;
  if(page!=='mail')clearMailView();
  if(page!=='guild'){guildRequest++;clearGuildText();$('guildCreate').hidden=true;$('guildRows').replaceChildren();$('guildMembers').replaceChildren();$('guildBuildings').replaceChildren();$('guildPlanetStatus').textContent='';$('guildMemberStatus').textContent='';$('guildStatus').textContent='Odśwież dane gildii.';}
@@ -36,7 +36,7 @@ function showPage(page,label){
 for(const [group,entries] of menuGroups){
  const details=document.createElement('details'),summary=document.createElement('summary');
  summary.textContent=group;details.append(summary);details.open=group==='POSTAĆ';
- for(const [label,page] of entries){const button=document.createElement('button');button.type='button';button.dataset.page=page;button.textContent=label;button.onclick=()=>showPage(page,label);details.append(button);}
+ for(const [label,page] of entries){const button=document.createElement('button');button.type='button';button.dataset.page=page;button.textContent=label;button.onclick=()=>{showPage(page,label);if(page==='arena'&&currentPage==='arena')void refreshArena();};details.append(button);}
  $('nav').append(details);
 }
 const guildButton=document.createElement('button');guildButton.type='button';guildButton.dataset.page='guild';guildButton.textContent='GILDIA';guildButton.onclick=()=>{showPage('guild','GILDIA');if(currentPage==='guild')void refreshGuild();};$('nav').append(guildButton);
@@ -53,6 +53,7 @@ for(const [key,label] of Object.entries(guildTabLabels)){
  $('guildTabs').append(button);
 }
 function resetGuildView(){
+ clearArena();
  clearMarket();
  closeRankingProfile();rankingRequest++;
  clearMailView();
@@ -398,6 +399,53 @@ $('rankingNext').onclick=()=>void refreshRanking(rankingPage+1);
 const communityMenu=document.createElement('details'),communityTitle=document.createElement('summary'),rankingButton=document.createElement('button');
 communityTitle.textContent='SPOŁECZNOŚĆ';rankingButton.type='button';rankingButton.dataset.page='ranking';rankingButton.textContent='Ranking';
 rankingButton.onclick=()=>{showPage('ranking','Ranking');if(currentPage==='ranking')void refreshRanking(1);};
+let arenaRequest=0,arenaData=null,arenaLoadedAt=0;
+const arenaPending=new Map();
+function clearArena(){
+ arenaRequest++;arenaData=null;arenaPending.clear();
+ for(const key of ['arenaStats','arenaOpponents','arenaResult','arenaStatus'])$(key).replaceChildren();
+}
+function renderArena(){
+ if(!arenaData||currentPage!=='arena')return;
+ const a=arenaData,elapsed=Math.floor((Date.now()-arenaLoadedAt)/1000);
+ statRows('arenaStats',[['Ranking',a.self.rank],['Sława',a.self.fame],['Losowania',a.refreshes+' / '+a.refreshLimit],['Pojedynki',a.fights+' / '+a.fightLimit]]);
+ $('arenaDraw').disabled=busy||a.refreshes>=a.refreshLimit;
+ const host=$('arenaOpponents');host.replaceChildren();
+ if(!a.opponents.length)host.textContent='Brak dostępnych przeciwników.';
+ for(const o of a.opponents){
+  const row=document.createElement('div');row.className='dbi-stat-row';
+  const name=document.createElement('span');name.textContent=o.name+' · poz. '+o.level+' · #'+o.rank+' · sława '+o.fame+(o.cost!=='0'?' · koszt '+o.cost:'');
+  const button=document.createElement('button');button.type='button';
+  const seconds=Math.max(0,o.cooldown_seconds-elapsed);
+  button.textContent=seconds?formatRemaining(seconds):'Walcz';button.disabled=busy||seconds>0||a.fights>=a.fightLimit;
+  button.onclick=()=>{if(!busy&&window.confirm('Rozpocząć pojedynek z '+o.name+'?'))void submitArenaFight(o.id);};
+  row.append(name,button);host.append(row);
+ }
+}
+async function refreshArena(draw=false){
+ if(currentPage!=='arena'||!id()||!api.authenticated())return;
+ const character=id(),request=++arenaRequest;
+ const current=()=>request===arenaRequest&&currentPage==='arena'&&id()===character&&api.authenticated();
+ try{
+  const data=draw?await api.refreshArena(character):await api.arena(character);
+  if(!current())return;arenaData=data;arenaLoadedAt=Date.now();$('arenaStatus').textContent='';renderArena();
+ }catch(e){if(current())$('arenaStatus').textContent='Błąd: '+e.message;}
+}
+async function submitArenaFight(opponentId){
+ if(busy||currentPage!=='arena'||!id())return;
+ const character=id(),key=character+':'+opponentId;
+ if(!arenaPending.has(key))arenaPending.set(key,crypto.randomUUID());
+ let battle;
+ await run(async()=>{battle=await api.fightArena(character,opponentId,arenaPending.get(key));arenaPending.delete(key);await refresh();});
+ if(currentPage!=='arena'||id()!==character)return;
+ if(!battle){$('arenaStatus').textContent=$('gameStatus').textContent;return;}
+ const result=storyBattleView(battle);
+ lines('arenaResult',[result.summary,'Zmiana sławy: '+battle.fame.player,'Zmiana sławy przeciwnika: '+battle.fame.opponent,result.player,result.enemy,...result.turns]);
+ await refreshArena();
+}
+$('arenaReload').onclick=()=>{if(!busy)void refreshArena();};
+$('arenaDraw').onclick=()=>{if(!busy)void run(()=>refreshArena(true));};
+setInterval(()=>{if(currentPage==='arena'&&arenaData&&!busy&&api.authenticated())renderArena();},1000);
 let marketRequest=0,marketPage=1,marketSnapshot=null;
 const marketPending=new Map();
 const marketQuality={common:'Pospolity',uncommon:'Zwyczajny',rare:'Rzadki',epic:'Epicki',legendary:'Legendarny'};
