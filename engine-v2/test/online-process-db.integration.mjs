@@ -67,7 +67,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.getByRole('button',{name:'Ekwipunek',exact:true}).click();
   await page.locator('#equippedItems .eq-slot[data-slot="bron"]').waitFor({state:'visible'});
   assert.equal(await page.locator('#items .inv-cell').count(),60);
-  assert.match(await page.locator('.eq-doll').evaluate(el=>getComputedStyle(el).backgroundImage),/equipment-stage-v3/);
+  assert.match(await page.locator('section[data-page="inventory"] .eq-doll').evaluate(el=>getComputedStyle(el).backgroundImage),/equipment-stage-v3/);
   await page.getByRole('button',{name:'Zestaw PvP',exact:true}).click();
   assert.equal(await page.locator('#set').inputValue(),'pvp');
   await page.getByRole('button',{name:'Postać',exact:true}).click();
@@ -135,6 +135,30 @@ async function checkBrowser(base,snapshot,pool,playerId){
   assert.equal(draft.snapshot.maps.find(m=>m.id===map.id).name,map.name+' — szkic testowy');
   await page.locator('#status').getByText('Zapisano szkic.',{exact:true}).waitFor({state:'visible'});
   assert.deepEqual(errors,[],'Map editor raised a browser error');
+
+  await page.goto(base+'/content-studio');
+  await page.locator('#username').fill('online_admin');
+  await page.locator('#password').fill('private-test-only');
+  await page.locator('#login button[type="submit"], #login button:not([type])').click();
+  await page.locator('#workspace').waitFor({state:'visible'});
+  await page.locator('#draft').click();
+  await page.locator('#status').getByText('Utworzono szkic.',{exact:true}).waitFor();
+  await page.locator('#newId').fill('online-quest-fixture');
+  await page.locator('#newName').fill('Misja sprawdzająca publikację');
+  await page.locator('#newMap').fill('laguna');
+  await page.locator('#createQuest').click();
+  await page.locator('#status').getByText('Dodano misję do szkicu.',{exact:true}).waitFor();
+  await page.locator('#dialog').fill('Witaj w Lagunie.');
+  await page.locator('#save').click();
+  await page.locator('#status').getByText('Zapisano szkic misji.',{exact:true}).waitFor();
+  const reviewResponse=page.waitForResponse(response=>new URL(response.url()).pathname.includes('/content-studio/audit/'));
+  await page.locator('#audit').click();
+  const review=await (await reviewResponse).json();
+  assert.equal(review.ok,true,JSON.stringify(review.issues??review));
+  page.once('dialog',dialog=>dialog.accept());
+  await page.locator('#publish').click();
+  await page.locator('#status').getByText('Opublikowano wersję katalogu.',{exact:true}).waitFor();
+  assert.deepEqual(errors,[],'Content Studio raised a browser error');
  }finally{await browser.close();}
 }
 test('actual online process boots with original published world and supports two accounts',{timeout:300000},async()=>{
