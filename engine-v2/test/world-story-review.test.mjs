@@ -34,3 +34,9 @@ test('unsupported legacy gate, missing teleport and explicit level cap are repor
 test('missing start is inconclusive, not a successful audit',()=>{
  assert.equal(reviewStoryProgression([m('other')],[]).status,'inconclusive');
 });
+
+test('editor quest start follows the first stage map even when the associated map is unreachable',()=>{
+ const report=reviewStoryProgression([m('laguna'),m('later')],[q('collector','later',[step('laguna')])]);
+ assert.equal(report.completedQuests,1);
+ assert.ok(!report.warnings.some(w=>w.id==='collector'));
+});

@@ -26,7 +26,7 @@ function requirementStatus(s,counter,context){
 export function projectQuestCatalog(rows,mapId,context){
  return rows.flatMap(row=>{
   const q=row.data,index=row.step_index??0,s=q.steps?.[index];
-  if(row.completed||!s||(row.quest_id?s.mapId:q.mapId)!==mapId)return [];
+  if(row.completed||!s||(s.mapId??q.mapId)!==mapId)return [];
   const pre=q.legacyPrerequisite;
   if(!row.quest_id&&pre&&(!row.prerequisite_completed||(pre.stage!==undefined&&row.prerequisite_step!==pre.stage)))return [];
   const count=s.count??0,counter=BigInt(row.counter??0);

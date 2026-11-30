@@ -197,7 +197,7 @@ export class QuestService{
    const {rows:[r]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
    if(!r)throw Error('quest_missing');
    const q=await definition(c,r.id,questId);
-   await checkIdle(c,characterId);await checkLocation(c,characterId,q.mapId);await prerequisite(c,characterId,q);
+   await checkIdle(c,characterId);await checkLocation(c,characterId,q.steps?.[0]?.mapId??q.mapId);await prerequisite(c,characterId,q);
    return (await c.query('INSERT INTO character_quest_progress(character_id,quest_id,revision_id) VALUES($1,$2,$3) RETURNING *',[characterId,questId,r.id])).rows[0];
   });
  }

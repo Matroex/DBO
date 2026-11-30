@@ -42,3 +42,9 @@ test('legacy reward fields remain visible in catalog preview',()=>{
  const q={...row,data:{...row.data,steps:[{mapId:'a',requirement:'none',rewardType:'gold',rewardAmount:500}]}};
  assert.equal(projectQuestCatalog([q],'a')[0].rewards[0].amount,500);
 });
+
+test('unstarted editor quest appears on its first stage map rather than its associated map',()=>{
+ const collector={id:'nowy-quest-3',data:{name:'Wyzwanie Zbieracza',mapId:'nowa-mapa-5',steps:[{mapId:'armyBase',requirement:'item',target:'quest-turtle-stone',count:50}]}};
+ assert.equal(projectQuestCatalog([collector],'armyBase')[0].id,collector.id);
+ assert.deepEqual(projectQuestCatalog([collector],'nowa-mapa-5'),[]);
+});

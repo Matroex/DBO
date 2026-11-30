@@ -27,7 +27,7 @@ export function reviewStoryProgression(maps,definitions,{starterMapId='laguna',m
   return null;
  }
  function startBlock(q){
-  if(!reached.has(q.mapId))return 'quest_start_map_unreachable';
+  if(!reached.has(q.steps[0]?.mapId??q.mapId))return 'quest_start_map_unreachable';
   const p=q.legacyPrerequisite;
   if(p&&(!complete(p.kind)||(p.stage!==undefined&&progress.get(p.kind)!==p.stage)))return 'quest_prerequisite_unreachable';
   return null;
@@ -73,7 +73,7 @@ export function reviewStoryProgression(maps,definitions,{starterMapId='laguna',m
  if(limited)warn('story_analysis_budget_exhausted',starterMapId);
  else{
   for(const [id,q] of quests){
-   if(!progress.has(id)){const code=startBlock(q);warn(code??'quest_start_unreachable',id,null,code==='quest_prerequisite_unreachable'?q.legacyPrerequisite?.kind:q.mapId);continue;}
+   if(!progress.has(id)){const code=startBlock(q);warn(code??'quest_start_unreachable',id,null,code==='quest_prerequisite_unreachable'?q.legacyPrerequisite?.kind:(q.steps[0]?.mapId??q.mapId));continue;}
    const i=progress.get(id);if(i>=q.steps.length)continue;
    const step=q.steps[i],code=stepBlock(step)??'quest_step_unreachable';
    warn(code,id,i,code==='quest_teleport_unavailable'?step?.teleport?.mapId:step?.requiredQuestId??step?.mapId??null);
