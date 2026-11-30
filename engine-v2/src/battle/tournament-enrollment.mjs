@@ -2,6 +2,7 @@ import {tournamentClock,tournamentCategory,tournamentFee,tournamentCapacity} fro
 import {loadPlayerSnapshot} from './player-snapshot.mjs';
 import {loadCombatLayoutMoves} from './combat-layout.mjs';
 import {loadDuelTechniqueMoves} from './duel-techniques.mjs';
+import {defaultItemQuality} from '../content/item-definition.mjs';
 import {changeWallet} from '../economy/wallet.mjs';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 // Internal clock injection for database tests; never exposed through HTTP.
@@ -21,7 +22,8 @@ export async function enrollTournament(pool,accountId,characterId,category,{cloc
    if(existing.category!==category)throw Error('tournament_already_enrolled');
    await c.query('COMMIT');return {tournamentId:existing.id,category,replayed:true};
   }
-  if(time.phase!=='open')throw Error('tournament_registration_closed');
+  const admitted=await clock(c);
+  if(admitted.day!==time.day||admitted.phase!=='open')throw Error('tournament_registration_closed');
   if(character.level<rules.min||character.level>rules.max)throw Error('tournament_level');
   const {rows:[revision]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
   if(!revision)throw Error('missing_content');
@@ -30,6 +32,8 @@ export async function enrollTournament(pool,accountId,characterId,category,{cloc
   if(t.finished_at)throw Error('tournament_registration_closed');
   const {rows:[count]}=await c.query('SELECT count(*)::int AS n FROM tournament_entrants WHERE tournament_id=$1',[t.id]);
   if(count.n>=tournamentCapacity)throw Error('tournament_full');
+  const {rows:[reward]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=$2",[t.revision_id,rules.chest]);
+  if(!defaultItemQuality(reward?.data)||typeof reward.data.stackable!=='boolean')throw Error('missing_content');
   const snapshot=await loadPlayerSnapshot(c,characterId,t.revision_id,{mode:'pvp'});
   const layout=await loadCombatLayoutMoves(c,characterId,t.revision_id,'pvp');
   const moves=await loadDuelTechniqueMoves(c,characterId,t.revision_id,layout);
