@@ -1,3 +1,4 @@
+import {reviewWorldConnectivity} from './world-connectivity-review.mjs';
 import {starterWorldPosition} from './world-starter-position.mjs';
 import {validateWorldStep} from './world-movement.mjs';
 import {reviewWorldGeometry} from './world-geometry-review.mjs';
@@ -75,11 +76,13 @@ export function reviewWorldDependencies(snapshot,locations,definitions,{starter=
  }
  return {ok:geometry.ok&&issues.length===0,maps:geometry.maps,issues,publicationBlocked:issues.some(i=>i.code.startsWith('occupied_')||i.code.startsWith('active_quest_')||i.code.startsWith('starter_')||i.code==='active_map_regression')};
 }
-export async function auditWorldDependencies(c,snapshot,activation={}){
+export async function auditWorldDependencies(c,snapshot,{checkConnectivity=false,...activation}={}){
  const {rows:locations}=await c.query('SELECT map_id,position_x,position_y FROM character_world_location');
  const {rows:definitions}=await c.query("SELECT d.kind,d.definition_id AS id,d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id AND r.status='published' WHERE d.kind IN ('quest','enemy','pickup') ORDER BY d.kind,d.definition_id");
  const {rows:pending}=await c.query(`SELECT p.quest_id AS id,p.revision_id,min(p.step_index) AS step_index,d.data
  FROM character_quest_progress p LEFT JOIN content_definitions d ON d.revision_id=p.revision_id AND d.kind='quest' AND d.definition_id=p.quest_id
  WHERE NOT p.completed GROUP BY p.quest_id,p.revision_id,d.data ORDER BY p.quest_id,p.revision_id`);
- return reviewWorldDependencies(snapshot,locations,definitions,{...activation,starter:starterWorldPosition,pendingQuests:pending.map(q=>({id:q.id,stepIndex:Number(q.step_index),steps:q.data?.steps}))});
+ const options={...activation,starter:starterWorldPosition,pendingQuests:pending.map(q=>({id:q.id,stepIndex:Number(q.step_index),steps:q.data?.steps}))};
+ const report=reviewWorldDependencies(snapshot,locations,definitions,options);
+ return checkConnectivity?{...report,connectivity:reviewWorldConnectivity(snapshot,definitions,options)}:report;
 }

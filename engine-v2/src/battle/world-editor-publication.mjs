@@ -16,14 +16,15 @@ export class WorldEditorPublication {
    await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
    const {rows:[row]}=await c.query('SELECT r.snapshot FROM world_editor_head h JOIN world_editor_revisions r ON r.id=h.revision_id WHERE h.singleton=true AND r.id=$1',[revisionId]);
    if(!row)throw Error('editor_revision_conflict');
-   const report=await auditWorldDependencies(c,row.snapshot);
+   const report=await auditWorldDependencies(c,row.snapshot,{checkConnectivity:true});
    await c.query('COMMIT');return {revisionId,...report};
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  }
  async review(publicationId){
   const {rows:[row]}=await this.pool.query('SELECT p.id,r.snapshot FROM world_editor_publications p JOIN world_editor_revisions r ON r.id=p.revision_id JOIN world_editor_publication_head h ON h.publication_id=p.id WHERE p.id=$1',[publicationId]);
   if(!row)throw Error('editor_publication_conflict');
-  return {publicationId,...reviewWorldGeometry(row.snapshot)};
+  const report=await auditWorldDependencies(this.pool,row.snapshot,{checkConnectivity:true});
+  return {publicationId,...report};
  }
  async approveGeometry({publicationId,actorAccountId}){
   if(!actorAccountId)throw Error('editor_actor_required');

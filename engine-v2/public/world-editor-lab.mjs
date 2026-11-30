@@ -90,6 +90,14 @@ el('redo').addEventListener('click',()=>travel(redoStack,undoStack));
 el('save').addEventListener('click',()=>void run(async()=>{const r=await request(root+'/save',{expectedRevisionId:revisionId,snapshot:project});revisionId=r.revisionId;project=r.snapshot;dirty=false;clearHistory();renderMap();listMaps();status('Zapisano szkic.');const history=await request(root+'/history');el('history').replaceChildren(...history.revisions.map(r=>new Option(new Date(r.created_at).toLocaleString('pl-PL')+' • '+r.id.slice(0,8),r.id)));}));
 el('reload').addEventListener('click',()=>{if((dirty||fieldDirty)&&!confirm('Odrzucić niezapisane zmiany?'))return;void run(load);});
 el('restore').addEventListener('click',()=>{if(!confirm('Przywrócić wybraną wersję jako nowy szkic?'))return;void run(async()=>{const r=await request(root+'/restore',{revisionId:el('history').value,expectedRevisionId:revisionId});project=r.snapshot;revisionId=r.revisionId;dirty=false;selected=project.maps.some(m=>m.id===selected)?selected:project.maps[0]?.id??null;listMaps();renderMap();await load();status('Przywrócono szkic.');});});
+function renderConnectivity(host,report){
+ if(!report)return;
+ const p=document.createElement('p');p.textContent='Przechodniość (siatka '+report.step+' px): '+report.mapResults.filter(m=>m.status==='sampled').length+'/'+report.mapResults.length+' map, '+report.targetsChecked+' punktów, '+report.warningCount+' ostrzeżeń.';host.append(p);
+ const note=document.createElement('p');note.textContent='Brak znalezionej trasy nie dowodzi blokady. Wąskie przejścia wymagają ręcznej kontroli; trasy portalowe pomijają bramki poziomu, misji i teleporty fabularne. Punkty misji są informacyjne.';host.append(note);
+ const labels={entry_path_not_found:'Nie znaleziono połączenia od miejsca wejścia',portal_path_not_found_from_entry:'Nie znaleziono drogi do portalu od co najmniej jednego wejścia',portal_interaction_not_found:'Nie znaleziono dostępnego punktu portalu',connectivity_budget_exhausted:'Przekroczono limit analizy',no_sampled_portal_route_from_starter:'Nie znaleziono trasy portalowej od startu'};
+ for(const w of report.warnings){const line=document.createElement('p');line.textContent=(labels[w.code]??w.code)+' · '+w.mapId+(w.target?' · '+w.target:'');host.append(line);}
+ if(report.truncated){const p=document.createElement('p');p.textContent='Raport ograniczony przez limit analizy lub liczby ostrzeżeń.';host.append(p);}
+}
 el('draftReview').onclick=()=>void run(async()=>{
  const report=await request(root+'/draft-review',{revisionId});
  el('draftReport').replaceChildren();
@@ -98,6 +106,7 @@ el('draftReview').onclick=()=>void run(async()=>{
  el('draftReport').append(summary);
  for(const m of report.maps.filter(m=>!m.ok))for(const issue of m.issues){const p=document.createElement('p');p.textContent=m.mapId+' · '+issue;el('draftReport').append(p);}
  for(const issue of report.issues){const p=document.createElement('p');p.textContent=issue.code+' · '+issue.mapId+(issue.target?' · '+issue.target:'')+(issue.affected?' · postaci: '+issue.affected:'');el('draftReport').append(p);}
+ renderConnectivity(el('draftReport'),report.connectivity);
  status('Sprawdzono zapisany szkic. Wyniki nie zatwierdzają geometrii.');
 });
 el('publish').addEventListener('click',()=>{if(!confirm('Zapisać kandydata do publikacji testowej? Aktywny świat zmieni się dopiero po zatwierdzeniu geometrii przez administratora.'))return;void run(async()=>{const r=await request(root+'/publish',{revisionId,expectedPublicationId:publicationId});publicationId=r.publicationId;publishedRevision=r.revisionId;resetGeometryReview();status('Zapisano kandydata. Aktywny świat pozostaje bez zmian.');});});
@@ -136,7 +145,7 @@ function renderGeometryReview(review,approved=null){
  }
 }
 el('geometryReview').onclick=()=>void run(async()=>{
- resetGeometryReview();geometryReview=await request(root+'/geometry-review',{publicationId});renderGeometryReview(geometryReview);
+ resetGeometryReview();geometryReview=await request(root+'/geometry-review',{publicationId});renderGeometryReview(geometryReview);renderConnectivity(el('geometryReport'),geometryReview.connectivity);
 });
 el('geometryApprove').onclick=()=>{
  if(!geometryReview||geometryReview.publicationId!==publicationId||!confirm('Aktywować zatwierdzone mapy? Serwer ponownie sprawdzi pozycje graczy i aktywne zadania.'))return;
