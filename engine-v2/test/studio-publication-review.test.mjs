@@ -116,3 +116,19 @@ test('activation refuses missing learned techniques even when all persisted item
  assert.ok(queries.includes('ROLLBACK'));
  assert.equal(queries.at(-1),'RELEASE');
 });
+
+test('publication rolls back immediately when audited gameplay tables are busy',async()=>{
+ const queries=[];
+ const client={query:async(sql)=>{
+  queries.push(sql);
+  if(sql.includes("status='published' FOR UPDATE"))return {rows:[{id:'base'}]};
+  if(sql.includes('status,parent_revision_id'))return {rows:[{id:'draft',status:'draft',parent_revision_id:'base'}]};
+  if(sql.startsWith('LOCK TABLE'))throw Object.assign(Error('lock unavailable'),{code:'55P03'});
+  return {rows:[]};
+ },release:()=>queries.push('RELEASE')};
+ const studio=new StudioPublication({connect:async()=>client});
+ await assert.rejects(studio.activate({revisionId:'draft',expectedPublishedId:'base',expectedFingerprint:'a'.repeat(64),actorAccountId:'admin',loadMaps:async()=>{throw Error('unexpected map read');}}),/content_runtime_busy/);
+ assert.ok(queries.some(sql=>sql.includes('IN SHARE MODE NOWAIT')));
+ assert.ok(!queries.some(sql=>sql.startsWith('UPDATE content_revisions')));
+ assert.deepEqual(queries.slice(-2),['ROLLBACK','RELEASE']);
+});
