@@ -1,3 +1,4 @@
+import {auditPersistedItems} from './studio-runtime-compatibility.mjs';
 import {createHash} from 'node:crypto';
 import {auditStudioContent} from './studio-audit.mjs';
 // JSON object property order is not a content change. Array order remains significant.
@@ -36,6 +37,8 @@ export class StudioPublication{
    if(fingerprint(revisionId,rows,maps)!==expectedFingerprint)throw Error('content_review_conflict');
    const report=auditStudioContent(rows,maps);
    if(!report.ok)throw Error('content_audit_failed');
+   const compatibility=await auditPersistedItems(c,revisionId);
+   if(!compatibility.ok)throw Error('content_runtime_conflict');
    await c.query("UPDATE content_revisions SET status='archived' WHERE id=$1",[base.id]);
    await c.query("UPDATE content_revisions SET status='published' WHERE id=$1",[target.id]);
    await c.query('INSERT INTO content_studio_publication_log(previous_revision_id,revision_id,actor_account_id,action) VALUES($1,$2,$3,$4)',[base.id,target.id,actorAccountId,restore?'restore':'publish']);
