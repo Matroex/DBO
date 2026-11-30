@@ -23,7 +23,7 @@ export function worldEditorHandler(auth,repository,{initialSnapshot,publication=
   if(!Array.isArray(account.roles)||!account.roles.some(r=>r==='gm'||r==='admin'))return reply(403,{error:'forbidden'});
   if(action==='current'){const row=await repository.current();return reply(200,{revisionId:row?.id??null,snapshot:row?.snapshot??await initialSnapshot()});}
   if(action==='history')return reply(200,{revisions:await repository.history()});
-  if(action==='published'){const row=await publication.current();return reply(200,{publicationId:row?.id??null,revisionId:row?.revision_id??null});}
+  if(action==='published'){const row=await publication.current(),active=await publication.active();return reply(200,{publicationId:row?.id??null,revisionId:row?.revision_id??null,activePublicationId:active?.id??null,activeRevisionId:active?.revision_id??null});}
   let x;try{x=await body(req);}catch{return reply(400,{error:'invalid_request'});}
   if(action==='draft-review'){
    if(Object.keys(x).length!==1||typeof x.revisionId!=='string'||!uuid.test(x.revisionId))return reply(400,{error:'invalid_request'});
@@ -35,7 +35,7 @@ export function worldEditorHandler(auth,repository,{initialSnapshot,publication=
    if(action==='geometry-approve'&&!account.roles.includes('admin'))return reply(403,{error:'forbidden'});
    try{return reply(200,action==='geometry-review'?await publication.review(x.publicationId):await publication.approveGeometry({...x,actorAccountId:account.id}));}
    catch(e){
-    if(e.message==='editor_publication_conflict')return reply(409,{error:e.message});
+    if(['editor_publication_conflict','editor_occupied_map_conflict','editor_required_world_conflict','editor_runtime_busy'].includes(e.message))return reply(409,{error:e.message});
     if(e.message==='geometry_review_failed')return reply(422,{error:e.message});
     throw e;
    }

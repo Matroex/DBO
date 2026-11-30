@@ -1,13 +1,15 @@
+import {readActiveWorldPublication} from './world-published-catalog.mjs';
 import {reviewWorldGeometry} from './world-geometry-review.mjs';
 import {randomUUID} from 'node:crypto';
 import {auditWorldDependencies} from './world-publication-audit.mjs';
-// Staging publication pointer only. Production gameplay must not consume it yet.
+// Staging: publish a candidate, then atomically activate after geometry approval.
 export class WorldEditorPublication {
  constructor(pool){this.pool=pool;}
  async current(){
   const {rows:[row]}=await this.pool.query('SELECT p.*,r.snapshot FROM world_editor_publication_head h JOIN world_editor_publications p ON p.id=h.publication_id JOIN world_editor_revisions r ON r.id=p.revision_id WHERE h.singleton=true');
   return row??null;
  }
+ async active(){return readActiveWorldPublication(this.pool);}
  async reviewDraft(revisionId){
   const c=await this.pool.connect();
   try{
@@ -31,13 +33,21 @@ export class WorldEditorPublication {
    await c.query('SELECT pg_advisory_xact_lock(21472038)');
    const {rows:[row]}=await c.query('SELECT p.id,r.snapshot FROM world_editor_publication_head h JOIN world_editor_publications p ON p.id=h.publication_id JOIN world_editor_revisions r ON r.id=p.revision_id WHERE h.singleton=true AND p.id=$1',[publicationId]);
    if(!row)throw Error('editor_publication_conflict');
+   const {rows:[existing]}=await c.query('SELECT approved_map_ids FROM world_geometry_approvals WHERE publication_id=$1',[publicationId]);
    const review=reviewWorldGeometry(row.snapshot);
+   if(existing){await c.query('COMMIT');return {publicationId,approvedMapIds:existing.approved_map_ids,review,replayed:true};}
+   // Players may have moved after candidate publication. Recheck at activation, not just staging.
+   await c.query('LOCK TABLE character_quest_progress, character_world_location IN SHARE MODE NOWAIT');
    const approvedMapIds=review.maps.filter(m=>m.ok).map(m=>m.mapId);
    if(!approvedMapIds.length)throw Error('geometry_review_failed');
+   const active=await readActiveWorldPublication(c);
+   const compatibility=await auditWorldDependencies(c,row.snapshot,{approvedMapIds,previouslyApprovedMapIds:active?.approved_map_ids??[]});
+   if(compatibility.issues.some(i=>i.code.startsWith('occupied_')))throw Error('editor_occupied_map_conflict');
+   if(compatibility.publicationBlocked)throw Error('editor_required_world_conflict');
    await c.query('INSERT INTO world_geometry_approvals(publication_id,actor_account_id,approved_map_ids) VALUES($1,$2,$3) ON CONFLICT(publication_id) DO NOTHING',[publicationId,actorAccountId,approvedMapIds]);
    await c.query('COMMIT');
-   return {publicationId,approvedMapIds,review};
-  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+   return {publicationId,approvedMapIds,review,replayed:false};
+  }catch(e){await c.query('ROLLBACK');if(e.code==='55P03')throw Error('editor_runtime_busy');throw e;}finally{c.release();}
  }
  async publish({revisionId,expectedPublicationId=null,actorAccountId}){
   if(!actorAccountId)throw Error('editor_actor_required');

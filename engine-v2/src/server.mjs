@@ -1,3 +1,4 @@
+import {readActiveWorldPublication} from './battle/world-published-catalog.mjs';
 import {dailyHandler} from './character/daily-http.mjs';
 import {DailyActivityService} from './character/daily-activities.mjs';
 import { createServer } from 'node:http';
@@ -116,7 +117,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
   const root=new URL('../../assets/items/',import.meta.url);
   return (await readdir(root,{withFileTypes:true})).filter(e=>e.isFile()&&/^[A-Za-z0-9_.-]+\.(png|webp|jpe?g|gif)$/i.test(e.name)).map(e=>'assets/items/'+e.name).sort();
  },loadMaps:async(c=pool)=>{
-  const row=await new WorldEditorRepository(c).current();
+  const row=await readActiveWorldPublication(c);
   const snapshot=row?.snapshot??await worldEditorInitial();
   return snapshot.maps.map(m=>({id:m.id,name:m.name,sizeX:m.sizeX,sizeY:m.sizeY,art:m.art??null,npc:(m.npc??[]).map(n=>({id:n.id??n.npcId??null,label:n.label??n.name??'',x:n.x,y:n.y,questId:n.questId??null}))}));
  }}):null;

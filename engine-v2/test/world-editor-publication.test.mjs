@@ -33,3 +33,33 @@ test('publication cannot remove the starter map even with no existing characters
  await assert.rejects(f.service.publish({revisionId:'r1',actorAccountId:'gm'}),{message:'editor_required_world_conflict'});
  assert.equal(f.queries.at(-1),'ROLLBACK');assert.ok(!f.queries.some(q=>q.startsWith('INSERT')));
 });
+
+function approvalFixture({locations=[],maps=[starter],active=null,existing=null,busy=false}={}){
+ const queries=[],client={async query(sql,args){
+  queries.push(sql);
+  if(sql.includes('h.singleton=true AND p.id=$1'))return {rows:[{id:'p2',snapshot:{version:2,maps}}]};
+  if(sql.startsWith('SELECT approved_map_ids'))return {rows:existing?[{approved_map_ids:existing}]:[]};
+  if(sql.startsWith('LOCK TABLE')&&busy)throw Object.assign(Error('busy'),{code:'55P03'});
+  if(sql.startsWith('WITH RECURSIVE'))return {rows:active?[active]:[]};
+  if(sql.startsWith('SELECT map_id'))return {rows:locations};
+  return {rows:[]};
+ },release(){}};
+ return {service:new WorldEditorPublication({connect:async()=>client}),queries};
+}
+test('activation rechecks moved characters, preserves approved maps and rejects busy runtime',async()=>{
+ const blocked={...starter,geometry:{...starter.geometry,blocked:[[800,800,900,900]]}};
+ for(const [options,message] of [
+  [{maps:[blocked],locations:[{map_id:'laguna',position_x:850,position_y:850}]},'editor_occupied_map_conflict'],
+  [{active:{id:'p1',approved_map_ids:['old-map']}},'editor_required_world_conflict'],
+  [{busy:true},'editor_runtime_busy']
+ ]){
+  const f=approvalFixture(options);
+  await assert.rejects(f.service.approveGeometry({publicationId:'p2',actorAccountId:'admin'}),{message});
+  assert.equal(f.queries.at(-1),'ROLLBACK');assert.ok(!f.queries.some(q=>q.startsWith('INSERT INTO world_geometry_approvals')));
+ }
+ const f=approvalFixture(),result=await f.service.approveGeometry({publicationId:'p2',actorAccountId:'admin'});
+ assert.deepEqual(result.approvedMapIds,['laguna']);
+ assert.ok(f.queries.findIndex(q=>q.startsWith('LOCK TABLE'))<f.queries.findIndex(q=>q.startsWith('SELECT map_id')));
+ assert.equal(f.queries.at(-1),'COMMIT');
+ const retry=approvalFixture({existing:['laguna'],busy:true});assert.equal((await retry.service.approveGeometry({publicationId:'p2',actorAccountId:'admin'})).replayed,true);
+});

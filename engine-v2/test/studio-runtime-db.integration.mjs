@@ -143,3 +143,25 @@ test('world publication and gameplay transactions exclude each other without blo
   await a.query('BEGIN');await lockWorldGameplay(a);await a.query('COMMIT');
  }finally{for(const c of [a,b,p]){try{await c.query('ROLLBACK');}finally{c.release();}}await pool.end();}
 });
+
+test('active world SQL follows approved ancestry and ignores unapproved candidates',async()=>{
+ const {readActiveWorldPublication}=await import('../src/battle/world-published-catalog.mjs');
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL}),c=await pool.connect();
+ try{
+  await c.query('BEGIN');
+  await c.query('CREATE TEMP TABLE world_editor_publication_head(singleton boolean,publication_id uuid) ON COMMIT DROP');
+  await c.query('CREATE TEMP TABLE world_editor_publications(id uuid,revision_id uuid,previous_id uuid) ON COMMIT DROP');
+  await c.query('CREATE TEMP TABLE world_editor_revisions(id uuid,snapshot jsonb) ON COMMIT DROP');
+  await c.query('CREATE TEMP TABLE world_geometry_approvals(publication_id uuid,approved_map_ids text[]) ON COMMIT DROP');
+  const ids=Array.from({length:8},()=>randomUUID()),[p1,p2,p3,other,r1,r2,r3,r4]=ids;
+  await c.query("INSERT INTO world_editor_revisions VALUES($1,'{}'),($2,'{}'),($3,'{}'),($4,'{}')",[r1,r2,r3,r4]);
+  await c.query('INSERT INTO world_editor_publications VALUES($1,$5,NULL),($2,$6,$1),($3,$7,$2),($4,$8,NULL)',ids);
+  await c.query('INSERT INTO world_editor_publication_head VALUES(true,$1)',[p3]);
+  await c.query("INSERT INTO world_geometry_approvals VALUES($1,ARRAY['laguna']),($2,ARRAY['unrelated'])",[p1,other]);
+  assert.equal((await readActiveWorldPublication(c)).id,p1);
+  await c.query("INSERT INTO world_geometry_approvals VALUES($1,ARRAY['laguna','forest'])",[p3]);
+  assert.equal((await readActiveWorldPublication(c)).id,p3);
+  await c.query('DELETE FROM world_geometry_approvals WHERE publication_id=ANY($1::uuid[])',[[p1,p3]]);
+  assert.equal(await readActiveWorldPublication(c),null);
+ }finally{await c.query('ROLLBACK');c.release();await pool.end();}
+});

@@ -4,14 +4,15 @@ import {reviewWorldGeometry} from './world-geometry-review.mjs';
 
 // Review the candidate map set against live locations and published definitions.
 // Reports contain only map and definition identities, never player/account data.
-export function reviewWorldDependencies(snapshot,locations,definitions,{starter=null,pendingQuests=[]}={}){
+export function reviewWorldDependencies(snapshot,locations,definitions,{starter=null,pendingQuests=[],approvedMapIds=null,previouslyApprovedMapIds=[]}={}){
  const geometry=reviewWorldGeometry(snapshot),maps=new Map(snapshot.maps.map(m=>[m.id,m]));
- const issues=[],occupied=new Map();
+ const issues=[],occupied=new Map(),approved=approvedMapIds===null?null:new Set(approvedMapIds);
  const issue=(code,mapId,target=null)=>issues.push({code,mapId,target});
  for(const loc of locations){
   const m=maps.get(loc.map_id);
   let code=null;
   if(!m)code='occupied_map_missing';
+  else if(approved&&!approved.has(loc.map_id))code='occupied_map_unapproved';
   else if(loc.position_x!=null&&loc.position_y!=null){
    try{const p={x:Number(loc.position_x),y:Number(loc.position_y)};validateWorldStep(m.geometry,p,p,1);}
    catch{code='occupied_position_blocked';}
@@ -22,6 +23,10 @@ export function reviewWorldDependencies(snapshot,locations,definitions,{starter=
  // Starter placement is independent of whether the database currently has players.
  const walkable=(map,p)=>{try{validateWorldStep(map?.geometry,p,p,1);return true;}catch{return false;}};
  if(starter&&!walkable(maps.get(starter.mapId),starter))issue('starter_position_blocked',starter.mapId);
+ if(approved){
+  if(starter&&!approved.has(starter.mapId))issue('starter_map_unapproved',starter.mapId);
+  for(const id of previouslyApprovedMapIds)if(!approved.has(id))issue('active_map_regression',id);
+ }
  // Active quests retain their original revision even after content publication.
  // Only remaining stages matter; never report character identities.
  for(const q of pendingQuests){
@@ -29,9 +34,11 @@ export function reviewWorldDependencies(snapshot,locations,definitions,{starter=
   for(const [i,step] of q.steps.entries()){
    if(i<q.stepIndex)continue;
    if(!maps.has(step.mapId))issue('active_quest_map_missing',step.mapId,q.id+':'+i);
+   else if(approved&&!approved.has(step.mapId))issue('active_quest_map_unapproved',step.mapId,q.id+':'+i);
    if(step.teleport){
     const m=maps.get(step.teleport.mapId);
     if(!walkable(m,m?.spawn))issue('active_quest_arrival_blocked',step.teleport.mapId,q.id+':'+i);
+    else if(approved&&!approved.has(step.teleport.mapId))issue('active_quest_arrival_unapproved',step.teleport.mapId,q.id+':'+i);
    }
   }
  }
@@ -66,13 +73,13 @@ export function reviewWorldDependencies(snapshot,locations,definitions,{starter=
    if(!e||e.mapId!==m.id||e.mode!==(kind==='mobs'?'mob':'boss'))issue('encounter_missing',m.id,id);
   }
  }
- return {ok:geometry.ok&&issues.length===0,maps:geometry.maps,issues,publicationBlocked:issues.some(i=>i.code.startsWith('occupied_')||i.code.startsWith('active_quest_')||i.code==='starter_position_blocked')};
+ return {ok:geometry.ok&&issues.length===0,maps:geometry.maps,issues,publicationBlocked:issues.some(i=>i.code.startsWith('occupied_')||i.code.startsWith('active_quest_')||i.code.startsWith('starter_')||i.code==='active_map_regression')};
 }
-export async function auditWorldDependencies(c,snapshot){
+export async function auditWorldDependencies(c,snapshot,activation={}){
  const {rows:locations}=await c.query('SELECT map_id,position_x,position_y FROM character_world_location');
  const {rows:definitions}=await c.query("SELECT d.kind,d.definition_id AS id,d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id AND r.status='published' WHERE d.kind IN ('quest','enemy','pickup') ORDER BY d.kind,d.definition_id");
  const {rows:pending}=await c.query(`SELECT p.quest_id AS id,p.revision_id,min(p.step_index) AS step_index,d.data
  FROM character_quest_progress p LEFT JOIN content_definitions d ON d.revision_id=p.revision_id AND d.kind='quest' AND d.definition_id=p.quest_id
  WHERE NOT p.completed GROUP BY p.quest_id,p.revision_id,d.data ORDER BY p.quest_id,p.revision_id`);
- return reviewWorldDependencies(snapshot,locations,definitions,{starter:starterWorldPosition,pendingQuests:pending.map(q=>({id:q.id,stepIndex:Number(q.step_index),steps:q.data?.steps}))});
+ return reviewWorldDependencies(snapshot,locations,definitions,{...activation,starter:starterWorldPosition,pendingQuests:pending.map(q=>({id:q.id,stepIndex:Number(q.step_index),steps:q.data?.steps}))});
 }

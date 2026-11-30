@@ -6,7 +6,7 @@ el('tile').replaceChildren(...terrainPalette.map(t=>new Option(t.name+(t.blocked
 const assets=globalThis.DBIEditorTerrain.props;
  const groups=new Map();for(const [index,a] of assets.entries()){const group=a.group||'Inne';if(!groups.has(group)){const opt=document.createElement('optgroup');opt.label=group;groups.set(group,opt);}groups.get(group).append(new Option(a.name,String(index)));}
  el('asset').replaceChildren(new Option('Bez grafiki',''),...groups.values());
- let token=null,project=null,revisionId=null,publicationId=null,publishedRevision=null,selected=null,dirty=false,fieldDirty=false,busy=false;
+ let token=null,project=null,revisionId=null,publicationId=null,publishedRevision=null,activeRevision=null,selected=null,dirty=false,fieldDirty=false,busy=false;
 let encounterCatalog=[],questCatalog=[],geometryReview=null;
 const undoStack=[],redoStack=[];
 function checkpoint(){undoStack.push({project:structuredClone(project),selected});if(undoStack.length>30)undoStack.shift();redoStack.length=0;}
@@ -47,7 +47,7 @@ function controls(){
  el('restore').disabled=busy||!el('history').value||dirty||fieldDirty;
  el('publish').disabled=busy||dirty||fieldDirty||!revisionId||revisionId===publishedRevision;
  el('draftReview').disabled=busy||dirty||fieldDirty||!revisionId;
- el('revision').textContent='Szkic: '+(revisionId??'początkowy')+' • Publikacja testowa: '+(publishedRevision??'brak')+(dirty||fieldDirty?' • Niezapisane zmiany':'');
+ el('revision').textContent='Szkic: '+(revisionId??'początkowy')+' • Kandydat: '+(publishedRevision??'brak')+' • Aktywny świat: '+(activeRevision??'początkowy')+(dirty||fieldDirty?' • Niezapisane zmiany':'');
 }
 function renderMap(){
  const map=project?.maps.find(m=>m.id===selected);
@@ -65,14 +65,14 @@ async function load(){
  const [draft,published,history,content]=await Promise.all([request(root),request(root+'/published'),request(root+'/history'),request('/api/v1/gm/content-studio')]);
  questCatalog=content.definitions.filter(d=>d.kind==='quest');
  encounterCatalog=content.definitions.filter(d=>d.kind==='enemy'&&['mob','boss'].includes(d.data.mode));
- project=draft.snapshot;revisionId=draft.revisionId;publicationId=published.publicationId;publishedRevision=published.revisionId;resetGeometryReview();
+ project=draft.snapshot;revisionId=draft.revisionId;publicationId=published.publicationId;publishedRevision=published.revisionId;activeRevision=published.activeRevisionId;resetGeometryReview();
  selected=project.maps.some(m=>m.id===selected)?selected:project.maps[0]?.id??null;
  dirty=false;clearHistory();listMaps();renderMap();
  el('history').replaceChildren(...history.revisions.map(r=>new Option(new Date(r.created_at).toLocaleString('pl-PL')+' • '+r.id.slice(0,8),r.id)));
 }
 async function run(fn){if(busy)return;busy=true;controls();status('');try{await fn();}catch(e){status(e.status===409?'Konflikt wersji. Zachowano lokalne zmiany; skopiuj je przed ponownym wczytaniem.':e.message);}finally{busy=false;controls();}}
 el('login').addEventListener('submit',e=>{e.preventDefault();void run(async()=>{try{const password=el('password').value;el('password').value='';token=(await request('/api/v1/auth/login',{login:el('user').value,password})).token;await load();status('Zalogowano.');}catch(e){if(token)try{await request('/api/v1/auth/logout',{});}catch{}token=null;project=null;throw e;}});});
-el('logout').addEventListener('click',()=>{if((dirty||fieldDirty)&&!confirm('Odrzucić niezapisane zmiany?'))return;void run(async()=>{try{await request('/api/v1/auth/logout',{});}finally{clearHistory();visual.setMap(null);token=null;project=null;encounterCatalog=[];questCatalog=[];resetGeometryReview();revisionId=null;publicationId=null;publishedRevision=null;selected=null;dirty=false;fieldDirty=false;el('definition').value='';el('maps').replaceChildren();el('history').replaceChildren();}});});
+el('logout').addEventListener('click',()=>{if((dirty||fieldDirty)&&!confirm('Odrzucić niezapisane zmiany?'))return;void run(async()=>{try{await request('/api/v1/auth/logout',{});}finally{clearHistory();visual.setMap(null);token=null;project=null;encounterCatalog=[];questCatalog=[];resetGeometryReview();revisionId=null;publicationId=null;publishedRevision=null;activeRevision=null;selected=null;dirty=false;fieldDirty=false;el('definition').value='';el('maps').replaceChildren();el('history').replaceChildren();}});});
 el('newMap').addEventListener('click',()=>{
  if(busy||!project||fieldDirty)return;
  try{const id=el('newId').value.trim();if(project.maps.some(m=>m.id===id))throw Error('ID już istnieje');const m=newTerrainMap({id,name:el('newName').value.trim(),sizeX:Number(el('newWidth').value),sizeY:Number(el('newHeight').value),tile:Number(el('tile').value)});checkpoint();project.maps.push(m);selected=id;dirty=true;listMaps();renderMap();status('Utworzono mapę w szkicu.');}catch(e){status(e.message);}controls();
@@ -100,7 +100,7 @@ el('draftReview').onclick=()=>void run(async()=>{
  for(const issue of report.issues){const p=document.createElement('p');p.textContent=issue.code+' · '+issue.mapId+(issue.target?' · '+issue.target:'')+(issue.affected?' · postaci: '+issue.affected:'');el('draftReport').append(p);}
  status('Sprawdzono zapisany szkic. Wyniki nie zatwierdzają geometrii.');
 });
-el('publish').addEventListener('click',()=>{if(!confirm('Zatwierdzić zapisany szkic do publikacji testowej? Publiczna gra nie zmieni się.'))return;void run(async()=>{const r=await request(root+'/publish',{revisionId,expectedPublicationId:publicationId});publicationId=r.publicationId;publishedRevision=r.revisionId;resetGeometryReview();status('Zatwierdzono publikację testową.');});});
+el('publish').addEventListener('click',()=>{if(!confirm('Zapisać kandydata do publikacji testowej? Aktywny świat zmieni się dopiero po zatwierdzeniu geometrii przez administratora.'))return;void run(async()=>{const r=await request(root+'/publish',{revisionId,expectedPublicationId:publicationId});publicationId=r.publicationId;publishedRevision=r.revisionId;resetGeometryReview();status('Zapisano kandydata. Aktywny świat pozostaje bez zmian.');});});
 
 function selectedEncounterIds(){return Array.from(el('encounterPicker').selectedOptions,o=>o.value);}
 function renderEncounterPicker(){
@@ -139,8 +139,8 @@ el('geometryReview').onclick=()=>void run(async()=>{
  resetGeometryReview();geometryReview=await request(root+'/geometry-review',{publicationId});renderGeometryReview(geometryReview);
 });
 el('geometryApprove').onclick=()=>{
- if(!geometryReview||geometryReview.publicationId!==publicationId||!confirm('Zatwierdzić poprawne mapy w aktualnej publikacji testowej?'))return;
- void run(async()=>{const result=await request(root+'/geometry-approve',{publicationId});geometryReview=result.review;geometryReview.publicationId=result.publicationId;renderGeometryReview(geometryReview,result.approvedMapIds);status('Zatwierdzono geometrię publikacji testowej.');});
+ if(!geometryReview||geometryReview.publicationId!==publicationId||!confirm('Aktywować zatwierdzone mapy? Serwer ponownie sprawdzi pozycje graczy i aktywne zadania.'))return;
+ void run(async()=>{const result=await request(root+'/geometry-approve',{publicationId});geometryReview=result.review;geometryReview.publicationId=result.publicationId;renderGeometryReview(geometryReview,result.approvedMapIds);activeRevision=publishedRevision;status('Aktywowano zatwierdzoną publikację testową.');});
 };
 
 

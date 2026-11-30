@@ -94,3 +94,6 @@ Content Studio → Parametry → Gildie i ekonomia planety. Koszty założenia g
 
 ### Bonusy poziomu gildii i gospodarka rynku
 Reguła gildii zawiera `levelBonuses`: progi i stawki płaskich i procentowych bonusów oraz premię poziomu mobów na 50. Rynek posiada odrębne `combat_rules/market_rules` (prowizja w punktach bazowych, limity ceny i ilości). Prowizja zapisuje się przy wystawieniu, istniejące oferty zachowują 10%; klient potwierdza aktualną prowizję przed wystawieniem. Limity można zmniejszyć do granic dotychczasowego schematu, bez anulowania otwartych ofert. Formularz JSON.
+
+### Bezpieczna aktywacja map
+Publikacja szkicu zapisuje kandydata, ale rozgrywka nadal używa najbliższej zatwierdzonej publikacji w jego historii (lub początkowego zaufanego pakietu). Dopiero zatwierdzenie geometrii przez administratora aktywuje nowy świat. Aktywacja ponownie blokuje zapisy pozycji i postępu zadań na czas kontroli, nie wyłącza zajętych map, mapy startowej, map wymaganych przez aktywne zadania ani wcześniej zatwierdzonych map. Konflikt wymaga poprawy kandydata lub ponowienia; wycofanie działającej mapy wymaga osobnej procedury. Content Studio ocenia powiązania z aktywnym światem, a nie nieopublikowanym szkicem. Geometria strukturalna nie dowodzi pełnej osiągalności wszystkich miejsc, dlatego ręczna weryfikacja map pozostaje wymagana. Nadal tryb staging, nie produkcja.
