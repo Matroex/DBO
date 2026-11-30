@@ -5,6 +5,7 @@ import {setTimeout as sleep} from 'node:timers/promises';
 import {createServer} from 'node:net';
 import {once} from 'node:events';
 import pg from 'pg';
+import {PNG} from 'pngjs';
 import {AuthService} from '../src/auth/service.mjs';
 import {WorldEditorRepository} from '../src/battle/world-editor-repository.mjs';
 import {WorldEditorPublication} from '../src/battle/world-editor-publication.mjs';
@@ -59,6 +60,9 @@ test('actual online process boots with original published world and supports two
   const manifest=await req('/api/v1/runtime');assert.equal(manifest.mode,'online');assert.equal(manifest.modules.worldPresence,'enabled');assert.equal(manifest.modules.contentStudio,'enabled');
   const adminSession=await req('/api/v1/auth/login',{login:'online_admin',password:'private-test-only'});
   await req('/api/v1/gm/content-studio',undefined,adminSession.token);
+  const image=new PNG({width:3,height:2});image.data.fill(255);
+  const {asset}=await req('/api/v1/gm/assets',{name:'Recovery fixture',base64:PNG.sync.write(image).toString('base64')},adminSession.token,201);
+  assert.equal((await fetch(base+'/engine-art/'+asset.path.slice(7))).status,200);
   const players=[];
   for(const i of [1,2]){const login='online_player_'+i,password='private-test-only';await req('/api/v1/auth/register',{login,password},null,201);const {token}=await req('/api/v1/auth/login',{login,password});const {id}=await req('/api/v1/characters',{name:'Online player '+i,raceId:'saiyan'},token,201);players.push({id,token});}
   const [a,b]=players,root=p=>'/api/v1/characters/'+p.id;
