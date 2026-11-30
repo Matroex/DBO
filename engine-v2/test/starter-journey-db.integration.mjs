@@ -1,3 +1,5 @@
+import {findTestWalk} from './helpers/journey-walk.mjs';
+import {isNearWorldEncounter} from '../src/battle/world-encounter-geometry.mjs';
 import {loadIslandRaster} from '../src/battle/world-island-raster.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,7 +14,7 @@ import {WorldEditorRepository} from '../src/battle/world-editor-repository.mjs';
 import {WorldEditorPublication} from '../src/battle/world-editor-publication.mjs';
 import {islandGeometry} from '../src/battle/world-starter-geometry.mjs';
 
-test('new player earns starter quest rewards and travels to the island through authenticated HTTP',{timeout:120000},async()=>{
+test('new player earns starter quest rewards and travels to the island through authenticated HTTP',{timeout:240000},async()=>{
  const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
  let server;
  try{
@@ -21,7 +23,7 @@ test('new player earns starter quest rewards and travels to the island through a
   const editor=new WorldEditorRepository(pool),publication=new WorldEditorPublication(pool);
   const admin=await new AuthService(pool).register('journey_fixture_admin','test-password');
   const snapshot=await runtime.initialSnapshot();
-  snapshot.maps=snapshot.maps.filter(m=>['laguna','island'].includes(m.id));
+  snapshot.maps=snapshot.maps.filter(m=>['laguna','island','forest','mountain','stadium','centralForest'].includes(m.id));
   for(const m of snapshot.maps)m.portals=m.portals.filter(p=>snapshot.maps.some(d=>d.id===p.to));
   const island=snapshot.maps.find(m=>m.id==='island');
   assert.equal(island.geometry,null,'Original island geometry still needs a real raster review');
@@ -29,7 +31,7 @@ test('new player earns starter quest rewards and travels to the island through a
   const candidate=await publication.publish({revisionId:first.id,actorAccountId:admin.id});
   assert.equal(await publication.active(),null);
   const approval=await publication.approveGeometry({publicationId:candidate.id,actorAccountId:admin.id});
-  assert.deepEqual(approval.approvedMapIds,['laguna']);
+  assert.ok(approval.approvedMapIds.includes('laguna'));assert.ok(approval.approvedMapIds.includes('forest'));assert.ok(approval.approvedMapIds.includes('stadium'));assert.ok(!approval.approvedMapIds.includes('island'));
   server=makeServer({pool,worldRuntimeAdapters:runtime.adapters,worldLab:true,worldEditorInitial:runtime.initialSnapshot,onInternalError:e=>console.error(e.stack??e)}).listen(0,'127.0.0.1');
   await once(server,'listening');
   const base='http://127.0.0.1:'+server.address().port;
@@ -47,6 +49,18 @@ test('new player earns starter quest rewards and travels to the island through a
   const get=path=>request(root+path);
   const start=questId=>post('/quests/start',{questId});
   const claim=(questId,expectedStep,status=200)=>post('/quests/claim',{questId,expectedStep},status);
+  // Accelerate only elapsed combat time, not statistics, rewards or character location.
+  async function advanceAndStop(battleId,offset){
+    const {rows:[stored]}=await pool.query('SELECT state FROM active_world_battles WHERE id=$1',[battleId]);
+    const state=stored.state;
+    for(const k of ['started','processedThrough','nextHeroAttack','nextRegen','nextZenUse','nextBossRegen'])if(typeof state[k]==='number')state[k]-=offset;
+    for(const e of state.enemies)for(const k of ['nextAttack','nextBleedAt','stunnedUntil'])if(typeof e[k]==='number'&&e[k]>0)e[k]-=offset;
+    for(const k of ['nextWaveAt','nextGreenAt','greenUntil'])if(typeof state.hero[k]==='number'&&state.hero[k]>0)state.hero[k]-=offset;
+    await pool.query('UPDATE active_world_battles SET state=$2::jsonb WHERE id=$1',[battleId,JSON.stringify(state)]);
+    let stopped=(await post('/world-battle/stop',{battleId})).battle;
+    for(let i=0;i<20&&stopped.status==='running';i++)stopped=(await post('/world-battle/settle',{battleId})).battle;
+    assert.equal(stopped.status,'finished');return stopped;
+    }
   const initial=(await get('/world-position')).position;
   assert.equal(initial.mapId,'laguna');assert.equal(initial.x,720);
   assert.equal((await get('/world-map')).map.geometryApproved,true);
@@ -67,14 +81,7 @@ test('new player earns starter quest rewards and travels to the island through a
   assert.ok(Math.hypot(marker.x-pos.x,marker.y-pos.y)<=15,'walk reached tent');
   const {battle}=await post('/world-battle/start',{encounterId:'laguna:mob:0'});
   assert.equal((await claim(quest,1,409)).error,'quest_busy');
-  // Test-only acceleration: shift every active event clock together, not rewards, stats or kills.
-  const {rows:[stored]}=await pool.query('SELECT state FROM active_world_battles WHERE id=$1',[battle.id]);
-  const state=stored.state,offset=300000;
-  for(const k of ['started','processedThrough','nextHeroAttack','nextRegen','nextZenUse','nextBossRegen'])if(typeof state[k]==='number')state[k]-=offset;
-  for(const e of state.enemies)for(const k of ['nextAttack','nextBleedAt','stunnedUntil'])if(typeof e[k]==='number'&&e[k]>0)e[k]-=offset;
-  for(const k of ['nextWaveAt','nextGreenAt','greenUntil'])if(typeof state.hero[k]==='number'&&state.hero[k]>0)state.hero[k]-=offset;
-  await pool.query('UPDATE active_world_battles SET state=$2::jsonb WHERE id=$1',[battle.id,JSON.stringify(state)]);
-  const stopped=(await post('/world-battle/stop',{battleId:battle.id})).battle;
+  const stopped=await advanceAndStop(battle.id,300000);
   assert.equal(stopped.status,'finished');assert.ok(stopped.kills>=10,'Actual combat kills: '+stopped.kills);
   assert.ok(BigInt(stopped.earnedXp)>0n);
   await post('/world-battle/claim',{battleId:battle.id,sell:[]});
@@ -121,5 +128,47 @@ test('new player earns starter quest rewards and travels to the island through a
   assert.equal((await get('/world-position')).position.mapId,'island');
   assert.equal((await get('/quests/catalog')).catalog.some(q=>q.id==='island-krillin'),false);
   assert.equal((await get('/quests')).quests.find(q=>q.quest_id==='island-krillin').completed,true);
+  // Continue the original master chapter. Equip only items earned in the journey.
+  for(const item of (await inventory()).items.filter(i=>['starter-blue-kimono','starter-red-staff','starter-white-belt','starter-black-boots','quest-white-headband'].includes(i.definition_id)&&i.bag_slot!=null)){
+   if(item.definition.requiredLevel<=(await get('')).level)await post('/inventory',{action:'equip',itemId:item.id,set:'main',slot:item.definition.slot});
+  }
+  const bag=(await inventory()).items.find(i=>i.definition_id==='senzu-bean-bag');assert.ok(bag);
+  await post('/inventory',{action:'open',itemId:bag.id,operationId:randomUUID()});
+  const master='island-master-training';
+  await start(master);await claim(master,0);
+  assert.equal((await claim(master,1,409)).error,'quest_requirement_unmet');
+  const islandPos=(await get('/world-position')).position;
+  const path=findTestWalk(island.geometry,islandPos,p=>isNearWorldEncounter(island,{...p,mapId:'island'},'mob'));
+  assert.ok(path,'A real collision-checked route to island training must exist');
+  for(const p of path){await sleep(105);await post('/world-position/move',p);}
+  let trained=0;
+  // Real XP curve: stop as soon as the existing level and kill requirements are met.
+  for(let attempt=0;attempt<8;attempt++){
+   const b=(await post('/world-battle/start',{encounterId:'island:mob:0'})).battle;
+   const result=await advanceAndStop(b.id,600000);
+   trained+=result.kills;
+   await post('/world-battle/claim',{battleId:b.id,sell:[]});
+   if(trained>=20&&(await get('')).level>=5)break;
+  }
+  assert.ok(trained>=20,'Master training requires 20 actual kills; got '+trained);
+  const masterReady=(await get('/quests/catalog')).catalog.find(q=>q.id===master);assert.equal(masterReady.counter,'20');
+  await claim(master,1);await claim(master,2);
+  const beforeMaster=await get('');
+  await claim(master,3);
+  assert.equal(Number((await get('')).stats.strength),Number(beforeMaster.stats.strength)+20);
+  await claim(master,4);
+  assert.ok((await get('')).level>=5,'Earn required level using combat');
+  assert.equal((await claim(master,5)).progress.completed,true);
+  const forestPos=(await get('/world-position')).position;
+  assert.equal(forestPos.mapId,'forest');
+  const forest=snapshot.maps.find(m=>m.id==='forest');
+  assert.equal(forestPos.x,forest.spawn.x);assert.equal(forestPos.y,forest.spawn.y);
+  assert.equal((await get('/world-map')).map.geometryApproved,true);
+  // Bulma consumes the seven balls earned from the belt tutorial, not a fixture grant.
+  await start('forest-bulma');await claim('forest-bulma',0);await claim('forest-bulma',1);await claim('forest-bulma',2);
+  assert.ok((await inventory()).items.some(i=>i.definition_id==='special-cc-capsule'));
+  assert.ok((await inventory()).items.some(i=>i.definition_id==='white-ring'));
+  await start('forest-roshi');
+  assert.equal((await claim('forest-roshi',0,409)).error,'quest_requirement_unmet');
  }finally{if(server)await new Promise(resolve=>server.close(resolve));await pool.end();}
 });
