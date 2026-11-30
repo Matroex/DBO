@@ -152,6 +152,7 @@ async function refreshGuild(){
  }catch(e){if(current()){$('guildStatus').textContent='Nie udało się pobrać danych gildii: '+e.message;$('guildMemberStatus').textContent='';$('guildPlanetStatus').textContent='';}}
 }
 $('guildRefresh').onclick=()=>void refreshGuild();
+let pendingGuildGroup=null;
 $('guildGroupForm').onsubmit=async e=>{
  e.preventDefault();
  if(busy||currentPage!=='guild'||guildTab!=='group'||$('guildGroupForm').hidden||!id())return;
@@ -159,7 +160,9 @@ $('guildGroupForm').onsubmit=async e=>{
  if(!subject||!body.trim())return;
  if(!window.confirm('Wysłać wiadomość do pozostałych członków gildii?'))return;
  let result=null;
- await run(async()=>{result=await api.sendGuildGroupMail(character,subject,body);$('guildGroupForm').reset();});
+ const key=JSON.stringify([character,subject,body]);
+ if(pendingGuildGroup?.key!==key)pendingGuildGroup={key,operationId:crypto.randomUUID()};
+ await run(async()=>{result=await api.sendGuildGroupMail(character,subject,body,pendingGuildGroup.operationId);pendingGuildGroup=null;$('guildGroupForm').reset();});
  if(result&&character===id()&&currentPage==='guild'){await refreshGuild();if(character===id()&&currentPage==='guild')$('guildGroupStatus').textContent='Wysłano do '+result.recipientCount+' członków.';}
 };
 
