@@ -19,7 +19,14 @@ export class AuthService {
   const valid=await verifyPassword(password,account?.password_hash??dummy);
   if(!account||!valid)return null;
   const {token,hash}=newSession();
-  await this.pool.query("INSERT INTO sessions(token_hash,account_id,expires_at) VALUES($1,$2,now()+interval '24 hours')",[hash,account.id]);
+  const db=await this.pool.connect();
+  try{
+   await db.query('BEGIN');
+   await db.query('SELECT id FROM accounts WHERE id=$1 FOR UPDATE',[account.id]);
+   await db.query('DELETE FROM sessions WHERE account_id=$1 AND expires_at<=now()',[account.id]);
+   await db.query("INSERT INTO sessions(token_hash,account_id,expires_at) VALUES($1,$2,now()+interval '24 hours')",[hash,account.id]);
+   await db.query('COMMIT');
+  }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
   return token;
  }
  async authenticate(token){
