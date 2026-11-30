@@ -33,6 +33,7 @@ export function createPortalResolver({loadMaps,loadGeometry,authorize}){
    arrival=portal.destinationArrival||back?.arrival||destination.spawn;
   }
   if(!point(arrival))return null;
+  try{validateWorldStep(geometry,arrival,arrival,1);}catch(e){if(['invalid_world_position','world_path_blocked'].includes(e.message))return null;throw e;}
   return {id:portalId,authorized:true,sourceMapId:source.id,destinationMapId:destination.id,x:portal.x,y:portal.y,arrival:{x:arrival.x,y:arrival.y},geometry};
  };
 }
