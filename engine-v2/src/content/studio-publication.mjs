@@ -6,6 +6,12 @@ const canonical=value=>value instanceof Date?value.toJSON():Array.isArray(value)
 const hash=rows=>createHash('sha256').update(JSON.stringify(canonical(rows))).digest('hex');
 // Map catalog order is incidental; preserve ordering within each map definition.
 const fingerprint=(revisionId,rows,maps)=>hash([revisionId,rows,[...maps].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0)]);
+const runtimeAudits=[auditPersistedItems,auditPersistedIdentities,auditPendingTournamentRewards,auditActiveBattleCatalogs,auditPendingQuestRewards];
+async function auditRuntime(c,id){
+ const issues=[];
+ for(const audit of runtimeAudits)issues.push(...(await audit(c,id)).issues);
+ return {ok:issues.length===0,issues};
+}
 const readDefinitions=async(c,id)=>(await c.query('SELECT kind,definition_id AS id,data FROM content_definitions WHERE revision_id=$1 ORDER BY kind,definition_id',[id])).rows;
 // Only for the disposable lab. Never connect this to production before runtime compatibility review.
 export class StudioPublication{
@@ -18,11 +24,8 @@ export class StudioPublication{
   if(!revision)throw Error('content_revision_missing');
   const rows=await readDefinitions(this.pool,revisionId),maps=await loadMaps();
   const report=auditStudioContent(rows,maps);
-  const items=await auditPersistedItems(this.pool,revisionId),identities=await auditPersistedIdentities(this.pool,revisionId);
-  const rewards=await auditPendingTournamentRewards(this.pool,revisionId);
-  const battles=await auditActiveBattleCatalogs(this.pool,revisionId);
-  const quests=await auditPendingQuestRewards(this.pool,revisionId);
-  return {...report,ok:report.ok&&items.ok&&identities.ok&&rewards.ok&&battles.ok&&quests.ok,runtimeIssues:[...items.issues,...identities.issues,...rewards.issues,...battles.issues,...quests.issues],fingerprint:fingerprint(revisionId,rows,maps)};
+  const runtime=await auditRuntime(this.pool,revisionId);
+  return {...report,ok:report.ok&&runtime.ok,runtimeIssues:runtime.issues,fingerprint:fingerprint(revisionId,rows,maps)};
  }
  async activate({revisionId,expectedPublishedId,expectedFingerprint,actorAccountId,loadMaps,restore=false}){
   if(!actorAccountId)throw Error('content_actor_required');
@@ -42,13 +45,7 @@ export class StudioPublication{
    if(fingerprint(revisionId,rows,maps)!==expectedFingerprint)throw Error('content_review_conflict');
    const report=auditStudioContent(rows,maps);
    if(!report.ok)throw Error('content_audit_failed');
-   const compatibility=await auditPersistedItems(c,revisionId);
-   if(!compatibility.ok)throw Error('content_runtime_conflict');
-   const identities=await auditPersistedIdentities(c,revisionId);
-   if(!identities.ok)throw Error('content_runtime_conflict');
-   if(!(await auditPendingTournamentRewards(c,revisionId)).ok)throw Error('content_runtime_conflict');
-   if(!(await auditActiveBattleCatalogs(c,revisionId)).ok)throw Error('content_runtime_conflict');
-   if(!(await auditPendingQuestRewards(c,revisionId)).ok)throw Error('content_runtime_conflict');
+   if(!(await auditRuntime(c,revisionId)).ok)throw Error('content_runtime_conflict');
    await c.query("UPDATE content_revisions SET status='archived' WHERE id=$1",[base.id]);
    await c.query("UPDATE content_revisions SET status='published' WHERE id=$1",[target.id]);
    await c.query('INSERT INTO content_studio_publication_log(previous_revision_id,revision_id,actor_account_id,action) VALUES($1,$2,$3,$4)',[base.id,target.id,actorAccountId,restore?'restore':'publish']);
