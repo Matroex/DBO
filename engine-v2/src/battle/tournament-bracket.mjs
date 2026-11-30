@@ -15,7 +15,10 @@ export function buildTournamentBracket(category,entrants,config,random=secureRan
  tournamentCategory(category);
  if(!Array.isArray(entrants)||entrants.length>tournamentCapacity)throw Error('invalid_tournament_entrants');
  const hit=validateCombatRules(config.hit),techniques=validateTechniqueRules(config.techniques),duel=validateDuelRules(config.duel),active=validateActiveSkillRules(config.active_skills??legacyActiveSkillRules);
- const players=entrants.map(e=>({id:e.character_id,name:e.name,level:e.level,npc:false,...e.participant}));
+ const players=entrants.map(e=>{
+  if(!e||typeof e.character_id!=='string'||typeof e.name!=='string'||!Number.isInteger(e.level)||!e.participant?.snapshot||!Array.isArray(e.participant.moves))throw Error('invalid_tournament_entrants');
+  return {id:e.character_id,name:e.name,level:e.level,npc:false,snapshot:e.participant.snapshot,moves:e.participant.moves};
+ });
  if(new Set(players.map(p=>p.id)).size!==players.length)throw Error('invalid_tournament_entrants');
  while(players.length<tournamentCapacity)players.push({id:'npc-'+category+'-'+players.length,name:'Zawodnik Turnieju',level:1,npc:true,snapshot:npcSnapshot(),moves:[]});
  const draw=()=>{const value=random();if(!Number.isFinite(value)||value<0||value>=1)throw Error('invalid_random');return value;};
