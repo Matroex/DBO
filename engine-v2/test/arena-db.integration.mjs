@@ -6,7 +6,8 @@ import {AuthService} from '../src/auth/service.mjs';
 import {CharacterService} from '../src/character/service.mjs';
 import {arenaSelection} from '../src/battle/arena-selection.mjs';
 import {fightArena} from '../src/battle/arena-service.mjs';
-import {arenaFameChange} from '../src/battle/arena-fame.mjs';
+import {arenaAdmission} from '../src/battle/arena-admission.mjs';
+import {arenaFameChange,settleArenaFame} from '../src/battle/arena-fame.mjs';
 import {readDashboardMetrics} from '../src/character/dashboard-metrics.mjs';
 test('legacy arena fame transfer',()=>{
  assert.deepEqual(arenaFameChange(500n,400n,'win',3n),{player:13n,opponent:-10n});
@@ -42,7 +43,20 @@ test('arena selection, match authorization, replay and limits',async()=>{
   assert.equal((await readDashboardMetrics(pool,b.id)).fame,(500n+BigInt(results[0].fame.opponent)).toString());
   await assert.rejects(fightArena(pool,accounts[0].id,a.id,{...input,operationId:randomUUID()}),/arena_opponent_cooldown/);
   await assert.rejects(fightArena(pool,accounts[0].id,a.id,{...input,opponentId:d.id}),/operation_conflict/);
+  const client=await pool.connect();
+  try{
+   await client.query('BEGIN');
+   const settled=await settleArenaFame(client,{characterId:a.id,enemyCharacterId:b.id,battleId:results[0].battleId,outcome:results[0].outcome});
+   assert.deepEqual(settled,results[0].fame);
+   await assert.rejects(settleArenaFame(client,{characterId:a.id,enemyCharacterId:d.id,battleId:results[0].battleId,outcome:results[0].outcome}),/operation_conflict/);
+   await client.query('COMMIT');
+  }catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();}
+  assert.equal((await readDashboardMetrics(pool,a.id)).fame,(500n+BigInt(results[0].fame.player)).toString());
   const after=await arenaSelection(pool,accounts[0].id,a.id);
   assert.equal(after.fights,1);assert.ok(after.opponents[0].cooldown_seconds>0);
+  const {rows:[revision]}=await pool.query("SELECT id FROM content_revisions WHERE status='published'");
+  await pool.query("WITH battles AS (INSERT INTO battle_records(character_id,revision_id,mode,outcome,rounds,result) SELECT $1,$2,'pvp','draw',1,'{}'::jsonb FROM generate_series(1,9) RETURNING id) INSERT INTO arena_matches(battle_id,character_id,opponent_id,operation_id,started_at,player_fame_delta,opponent_fame_delta) SELECT id,$1,$3,gen_random_uuid(),clock_timestamp(),0,0 FROM battles",[a.id,revision.id,d.id]);
+  await assert.rejects(arenaAdmission(pool,a.id,b.id,randomUUID()),/arena_daily_limit/);
+  assert.equal((await arenaSelection(pool,accounts[0].id,a.id)).fights,10);
  }finally{await pool.end();}
 });
