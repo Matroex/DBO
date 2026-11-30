@@ -65,7 +65,10 @@ test('GM mail authorization, private inbox and concurrent attachment claims',asy
   assert.equal((await pool.query("SELECT count(*)::text AS n FROM admin_audit WHERE actor_id=$1 AND action='character.inventory.grant' AND target_id=$2",[gm.id,hero.id])).rows[0].n,'1');
   await assert.rejects(getGmHistory(pool,player.id,hero.id),/Forbidden/);
   await assert.rejects(setGmStat(pool,{actorId:player.id,characterId:hero.id,stat:'strength',value:99}),/Forbidden/);
-  await setGmStat(pool,{actorId:gm.id,characterId:hero.id,stat:'strength',value:99});
+  const statEdit={actorId:gm.id,characterId:hero.id,stat:'strength',value:99,operationId:randomUUID()};
+  const statResults=await Promise.all([setGmStat(pool,statEdit),setGmStat(pool,statEdit)]);
+  assert.equal(statResults.filter(x=>x.replayed).length,1);
+  await assert.rejects(setGmStat(pool,{...statEdit,value:100}),/operation_conflict/);
   assert.equal(Number((await getGmStats(pool,gm.id,hero.id)).stats.strength),99);
   const history=(await getGmHistory(pool,gm.id,hero.id)).history;
   assert.equal(history.length,3);
@@ -80,7 +83,10 @@ test('GM mail authorization, private inbox and concurrent attachment claims',asy
   const edit={characterId:hero.id,itemId:weapon.id,expectedQualityId:before.quality_id,expectedUpgradeLevel:before.upgrade_level,qualityId:equipment.data.qualityIds.at(-1),upgradeLevel:1};
   await assert.rejects(editGmInventory(pool,player.id,edit),/forbidden/);
   await assert.rejects(editGmInventory(pool,gm.id,{...edit,qualityId:'invalid'}),/invalid_item/);
-  await editGmInventory(pool,gm.id,edit);
+  const editOp={...edit,operationId:randomUUID()};
+  const edited=await Promise.all([editGmInventory(pool,gm.id,editOp),editGmInventory(pool,gm.id,editOp)]);
+  assert.equal(edited.filter(x=>x.replayed).length,1);
+  await assert.rejects(editGmInventory(pool,gm.id,{...editOp,upgradeLevel:editOp.upgradeLevel===10?9:10}),/operation_conflict/);
   await assert.rejects(editGmInventory(pool,gm.id,edit),/item_changed/);
   const after=(await getGmInventory(pool,gm.id,hero.id)).items.find(i=>i.id===weapon.id);
   assert.equal(after.bag_slot,before.bag_slot);
