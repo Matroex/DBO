@@ -58,28 +58,42 @@
  </div>
 </div><div id="battleTotals" class="engine-battle-totals"></div><h3>Zdobyty łup</h3><div id="battleSaleControls" hidden><button id="lootKeepAll" type="button">Zostaw wszystko</button><button id="lootSellAll" type="button">Sprzedaj dostępne</button><p id="lootSaleSummary" role="status"></p></div><div id="battleLoot" class="world-loot-grid"></div><div class="world-battle-actions"><button id="battleSettle">Synchronizuj</button><button id="battleStop">Zakończ walkę</button><button id="battleClaim">Odbierz łup</button><button id="lootRecover" hidden>Sprawdź odbiór</button></div><p id="lootReceipt" role="status"></p></section><button id="battleShow" hidden>Otwórz okno walki</button></section>
 <section data-page="pickups"><h2>Przedmioty na mapie</h2><div id="pickupState"></div><label>Przedmiot<select id="pickupId"></select></label><button id="pickupCollect">Podnieś</button></section>
-<section data-page="fast-travel" class="engine-fast-travel" hidden>
-  <h2>Szybka podróż</h2>
-  <div class="engine-travel-layout">
-    <figure class="engine-travel-map">
-      <img src="/engine-art/ui/fast-travel/mapa-przejsc.webp" alt="Mapa szlaków między Wioską Ryūen, Doliną Sosen, Klasztorem Niebiańskiej Pięści i Ruinami Astralnymi" loading="lazy">
-    </figure>
-    <aside class="engine-travel-detail" aria-label="Punkty podróży">
-      <h3>Punkty podróży</h3>
-      <ul class="engine-travel-destinations">
-        <li>Wioska Ryūen</li>
-        <li class="engine-travel-highlight">Dolina Sosen</li>
-        <li>Klasztor Niebiańskiej Pięści</li>
-        <li>Ruiny Astralne</li>
-      </ul>
-      <img src="/engine-art/ui/fast-travel/dolina-sosen.webp" alt="Zalesiona Dolina Sosen" loading="lazy">
-      <fieldset disabled>
-        <button type="button" disabled>Rozpocznij podróż</button>
-      </fieldset>
-      <p>Podróż jest jeszcze niedostępna.</p>
-    </aside>
+<section data-page="fast-travel" class="dbi-fast-travel" hidden aria-label="Szybka podróż — podgląd interfejsu">
+  <header class="dbi-ft-top">
+   <div class="dbi-ft-title">
+    <img src="/engine-art/ui/dojo-controls/map.png" alt="" aria-hidden="true">
+    <div><span class="dbi-ft-overline">MAPA SZLAKÓW</span><h2>Szybka podróż</h2></div>
+   </div>
+   <p>Przegląd miejsc i punktów podróży świata wojowników.</p>
+   <span class="dbi-ft-tag">PODGLĄD SYSTEMU</span>
+  </header>
+  <div class="dbi-ft-layout">
+   <section class="dbi-ft-map-panel" aria-label="Mapa szlaków">
+    <header class="dbi-ft-section-title"><span class="dbi-ft-decor">✦</span><h3>Mapa świata</h3><small>Szlaki i lokalizacje</small></header>
+    <div class="dbi-ft-map-illustration">
+     <img src="/engine-art/ui/fast-travel/mapa-przejsc.webp" alt="Ilustracja mapy z Wioską Ryūen, Doliną Sosen, Ruinami Astralnymi i Klasztorem Niebiańskiej Pięści. Trasy i znaczniki są częścią ilustracji, nie są interaktywne.">
+     <div class="dbi-ft-map-badge">✦ Zaznaczona: Dolina Sosen</div>
+    </div>
+    <div class="dbi-ft-map-legend"><span><i class="dbi-ft-dot dbi-ft-dot-current"></i> Wybrana na makiecie</span><span><i class="dbi-ft-dot"></i> Pozostałe miejsca</span><span class="dbi-ft-muted">Mapa poglądowa</span></div>
+   </section>
+   <aside class="dbi-ft-side" aria-label="Lista punktów szybkiej podróży">
+    <div class="dbi-ft-section-title"><span class="dbi-ft-decor">✧</span><h3>Punkty podróży</h3></div>
+    <p class="dbi-ft-side-info">Przykładowe miejsca docelowe. Wybór i teleportacja nie są jeszcze dostępne.</p>
+    <div class="dbi-ft-destinations" aria-label="Miejsca z mapy">
+     <div class="dbi-ft-destination" aria-disabled="true"><span class="dbi-ft-location-icon">⌂</span><div><strong>Wioska Ryūen</strong><small>Osada wojowników</small></div><span class="dbi-ft-destination-mark">◇</span></div>
+     <div class="dbi-ft-destination is-preview" aria-disabled="true"><span class="dbi-ft-location-icon">♠</span><div><strong>Dolina Sosen</strong><small>Leśna dolina</small></div><span class="dbi-ft-destination-mark">◆</span></div>
+     <div class="dbi-ft-destination" aria-disabled="true"><span class="dbi-ft-location-icon">✧</span><div><strong>Klasztor Niebiańskiej Pięści</strong><small>Górskie sanktuarium</small></div><span class="dbi-ft-destination-mark">◇</span></div>
+     <div class="dbi-ft-destination" aria-disabled="true"><span class="dbi-ft-location-icon">♜</span><div><strong>Ruiny Astralne</strong><small>Starożytne ruiny</small></div><span class="dbi-ft-destination-mark">◇</span></div>
+    </div>
+    <div class="dbi-ft-detail">
+      <img src="/engine-art/ui/fast-travel/dolina-sosen.webp" alt="Widok leśnej Doliny Sosen">
+      <div class="dbi-ft-detail-caption"><span>WYBRANY CEL — PODGLĄD</span><strong>Dolina Sosen</strong><p>Spokojna dolina pośród sosen i górskich szlaków.</p></div>
+    </div>
+    <button class="dbi-ft-travel-btn" type="button" data-pending="1" disabled aria-label="Rozpocznij podróż — funkcja niedostępna">✦ Rozpocznij podróż</button>
+    <p class="dbi-ft-inactive">Przycisk demonstracyjny — podróż nie została jeszcze zaimplementowana.</p>
+   </aside>
   </div>
-</section>
+ </section>
 <section data-page="quests" class="dbi-missions"><h2>Misje</h2><div class="engine-mission-layout"><aside><h3>Dziennik misji</h3><div id="questState"></div><h3>Zadania w lokacji</h3><div id="questCards"></div></aside><div class="engine-npc-panel"><fieldset id="questCommands"><legend id="questTitle">Rozmowa</legend><div id="questPortrait" hidden></div><p id="questStage"></p><label>Zadanie<select id="questId"></select></label><div id="questDialog" style="white-space:pre-wrap"></div><div id="questRewardsPanel" hidden><h3>Nagrody i skutki etapu</h3><div id="questRewards"></div><p id="questRewardTiming"></p></div><div id="questCostsPanel" hidden><h3>Dodatkowe wymagane przedmioty</h3><div id="questCosts"></div></div><dialog id="storyBattleDialog" style="max-width:min(650px,90vw);max-height:85vh"><h2 id="storyBattleTitle"></h2><div id="storyBattleVitals"></div><div id="storyBattleLog" style="max-height:45vh;overflow:auto"></div><button id="storyBattleClose">Zamknij</button></dialog><label id="questItemLabel" hidden>Przedmiot do ulepszenia<select id="questItem"></select></label><button id="questCandidates" hidden>Wybierz przedmiot</button><button id="questStart">Rozpocznij</button><button id="questFight">Walcz</button><button id="questClimb" hidden>Wspinaj się</button><button id="questClaim">Odbierz etap</button><button id="questReturn" type="button">Wróć na mapę</button></fieldset></div></div></section>
 <section data-page="gm-mail" class="dbi-stat-panel" hidden><header class="dbi-stat-header">Panel GM</header><nav id="gmEditorLinks" class="dbi-stat-group" aria-label="Kreatory GM" hidden><a id="gmStudioLink" href="/content-studio" target="_blank" rel="noopener" hidden>Kreator zawartości</a> <a id="gmMapsLink" href="/world-editor-lab" target="_blank" rel="noopener" hidden>Kreator map</a></nav><div class="dbi-stat-group"><form id="gmMailForm"><label>Szukaj postaci<input id="gmMailCharacterQuery" maxlength="64"></label><button id="gmMailCharacterSearch" type="button">Szukaj postaci</button><select id="gmMailRecipient" required aria-label="Odbiorca"><option value="">Wybierz postać</option></select><label>Temat<input id="gmMailSubject" required maxlength="200"></label><label>Treść<textarea id="gmMailBody" maxlength="10000" rows="6"></textarea></label><h3>Opcjonalny załącznik</h3><label>Szukaj przedmiotu<input id="gmMailItemQuery" maxlength="64"></label><button id="gmMailItemSearch" type="button">Szukaj przedmiotu</button><label>Przedmiot<select id="gmMailItem"><option value="">Bez załącznika</option></select></label><label>Jakość<select id="gmMailQuality"><option value="">Wybierz jakość</option></select></label><label>Ulepszenie +<input id="gmMailUpgrade" type="number" min="0" max="10" step="1" value="0" disabled></label><label>Ilość<input id="gmMailQuantity" type="number" min="1" max="4000" step="1" value="1"></label><button type="submit">Wyślij wiadomość</button><button type="button" id="gmGrantItem">Dodaj bezpośrednio do ekwipunku</button></form><p id="gmMailStatus" role="status"></p><h3>Edycja statystyk wybranej postaci</h3><button type="button" id="gmStatLoad">Pobierz aktualne statystyki</button><div id="gmStatCurrent"></div><form id="gmStatForm"><label>Statystyka<select id="gmStatKey"><option value="strength">Siła</option><option value="speed">Szybkość</option><option value="endurance">Wytrzymałość</option><option value="intelligence">Inteligencja</option><option value="ki">KI</option><option value="attack">Atak</option><option value="attackMin">Atak minimalny</option><option value="attackMax">Atak maksymalny</option><option value="gmMaxHp">Maksymalne HP (nadpisanie)</option><option value="gmMaxKi">Maksymalne KI (nadpisanie)</option></select></label><label>Nowa wartość<input id="gmStatValue" type="number" min="0" step="1" required></label><button type="submit">Zapisz statystykę</button><button type="button" id="gmStatReset">Usuń nadpisanie HP/KI</button></form><p id="gmStatStatus" role="status"></p><h3>Poziomy i lokacja wybranej postaci</h3>
 <form id="gmLevelsForm"><label>Liczba poziomów<input id="gmLevelCount" type="number" min="1" step="1" value="1" required></label><button type="submit">Dodaj poziomy</button></form>

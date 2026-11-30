@@ -716,12 +716,27 @@ function renderHud(){
   const meter=$('atlas'+key);meter.max=Math.max(1,Number(max)||1);meter.value=Math.max(0,Number(cur)||0);$('atlas'+key+'Value').textContent=cur==null?'—':cur+' / '+max;
  }
  for(const [suffix,key] of [['Gold','gold'],['Dragon','dragon_coin'],['Premium','zeni']]){
-  const raw=p.wallets?.[key]??'0';let value=String(raw);try{value=BigInt(raw).toLocaleString('pl-PL');}catch{}
-  $('dbiHeader'+suffix).textContent=value;$('dbiHeader'+suffix+'Full').textContent=value;
+  const amount=BigInt(p.wallets?.[key]??0),value=amount.toLocaleString('pl-PL');
+  const units=(amount/1000000n).toLocaleString('pl-PL');
+  const fraction=String((amount%1000000n)/10000n).padStart(2,'0').replace(/0+$/,'');
+  const counter=$('dbiHeader'+suffix);
+  counter.textContent=amount<1000000n?value:units+(fraction?','+fraction:'')+'kk';
+  counter.parentElement.title=value;
+  $('dbiHeader'+suffix+'Full').textContent=value;
  }
- const required=Number(p.progression?.required),xp=Number(p.experience),ratio=p.progression?.capped?1:required>0?Math.min(1,xp/required):0;
- $('balls').replaceChildren(...Array.from({length:7},(_,i)=>{const ball=document.createElement('span');ball.className='ball'+(ratio>=(i+1)/7?' filled':'');ball.textContent='★';return ball;}));
- $('expText').textContent=p.progression?.capped?'Maksymalny poziom':'EXP: '+p.experience+(p.progression?.required?' / '+p.progression.required:'');
+ const progression=p.progression;
+ const needed=BigInt(progression?.required??0),earned=BigInt(p.experience??0),ballCount=10;
+ $('balls').replaceChildren(...Array.from({length:ballCount},(_,i)=>{
+  const ball=document.createElement('span');
+  const filled=progression?.capped||(needed>0n&&earned*BigInt(ballCount)>=needed*BigInt(i+1));
+  ball.className=filled?'ball active':'ball';
+  ball.setAttribute('aria-hidden','true');
+  ball.textContent='★';
+  return ball;
+ }));
+ const formatExp=value=>BigInt(value??0).toLocaleString('pl-PL');
+ $('expText').textContent=progression?.capped?'Maksymalny poziom ('+progression.maxLevel+')':
+  formatExp(earned)+' / '+formatExp(needed)+' EXP · Brakuje '+formatExp(progression?.remaining)+' EXP';
  showPage(currentPage,currentLabel);
 }
 function render(){

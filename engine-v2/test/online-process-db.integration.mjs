@@ -64,6 +64,20 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await enter.click();
   await page.locator('#game').waitFor({state:'visible'});
   assert.match(await page.locator('.dbi-dash-figure').evaluate(el=>getComputedStyle(el).borderImageSource),/planner-frame-clean/);
+  const hp=page.locator('#atlasHp');
+  assert.equal(await hp.evaluate(meter=>getComputedStyle(meter).appearance),'none');
+  const pixels=PNG.sync.read(await hp.screenshot());
+  const center=(Math.floor(pixels.height/2)*pixels.width+Math.floor(pixels.width/2))*4;
+  assert.ok(pixels.data[center]>150&&pixels.data[center]>pixels.data[center+1]*1.6,'HP is rendered red');
+  assert.equal(await page.locator('#balls .ball').count(),10);
+  const wallet=page.locator('.sk-wallet');
+  const [walletBox,hudBox]=await Promise.all([wallet.boundingBox(),page.locator('.sketch-hud').boundingBox()]);
+  assert.ok(walletBox.x>hudBox.x+hudBox.width/2,'Currencies sit on the right');
+  assert.equal(await wallet.locator('.wallet-detail:visible').count(),0,'Full balances stay hidden until opened');
+  await wallet.getByRole('button',{name:/Złoto/}).click();
+  await wallet.locator('#balance-dbiHeaderGold').waitFor({state:'visible'});
+  await page.keyboard.press('Escape');
+  await wallet.locator('#balance-dbiHeaderGold').waitFor({state:'hidden'});
   const activity=page.getByRole('button',{name:'Aktywności',exact:true});
   await activity.click();
   await page.locator('#dbiNavFlyout').waitFor({state:'visible'});
@@ -97,7 +111,8 @@ async function checkBrowser(base,snapshot,pool,playerId){
   const travel=page.locator('section[data-page="fast-travel"]');
   await travel.waitFor({state:'visible'});
   await page.locator('#dbiNavFlyout').waitFor({state:'hidden'});
-  assert.equal(await travel.getByRole('button',{name:'Rozpocznij podróż'}).isDisabled(),true);
+  assert.equal(await travel.getByRole('button',{name:/Rozpocznij podróż/}).isDisabled(),true);
+  assert.match(await travel.locator('.dbi-ft-map-panel').evaluate(panel=>getComputedStyle(panel).borderImageSource),/planner-frame-clean/);
 
   const tower=snapshot.maps.find(m=>m.id==='mountainLake').dungeon;
   await pool.query('UPDATE characters SET level=50 WHERE id=$1',[playerId]);

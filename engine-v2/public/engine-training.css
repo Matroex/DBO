@@ -72,4 +72,4 @@
 .dojo-planner .dojo-instruction{font:clamp(13px,1.05vw,17px)/1.3 Georgia,serif}
 @media(max-width:800px){.atlas-view .dojo-screen .dojo-planner{margin:8px 0}}
 
-#game #pageBody>section.engine-training-page{margin:0;padding:0;border:0;background:none}#game .engine-training-page .dojo-screen{min-height:0;grid-template-rows:auto auto}#game .engine-training-page .dojo-planner{margin:10px;padding:8px}#game .engine-training-page .dojo-footer{margin:0 8px 8px}#game .engine-training-page .dojo-attributes button,#game .engine-training-page .dojo-hours button{margin:0}#trainingCancelDialog{background:#142635;color:#f4efe5;border:1px solid #cda06a;border-radius:8px}#trainingCancelDialog::backdrop{background:#000a}
+#game #pageBody>section.engine-training-page{margin:0;padding:0;border:0;background:none}#game .engine-training-page .dojo-attributes button,#game .engine-training-page .dojo-hours button{margin:0}#trainingCancelDialog{background:#142635;color:#f4efe5;border:1px solid #cda06a;border-radius:8px}#trainingCancelDialog::backdrop{background:#000a}
