@@ -142,6 +142,13 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.getByRole('button',{name:'Poczta',exact:true}).click();
   await page.locator('.dbi-mail-message').waitFor({state:'visible'});
 
+  await page.getByRole('button',{name:'Wzmocnienia',exact:true}).click();
+  await page.locator('#dbiNavFlyout').getByRole('button',{name:'Kowalstwo',exact:true}).click();
+  const forge=page.frameLocator('iframe[src*="/smith"]');
+  await forge.locator('#smithHeading').getByText('Kowalstwo',{exact:true}).waitFor();
+  assert.match(await forge.locator('#smithCapsule').evaluate(panel=>getComputedStyle(panel,'::before').backgroundImage),/forge-capsule/);
+  assert.match(await forge.locator('#smithCapsule').evaluate(panel=>getComputedStyle(panel).backgroundImage),/forge-laboratory/);
+
   const tower=snapshot.maps.find(m=>m.id==='mountainLake').dungeon;
   await pool.query('UPDATE characters SET level=50 WHERE id=$1',[playerId]);
   await pool.query("UPDATE character_world_location SET map_id='mountainLake',position_x=$2,position_y=$3 WHERE character_id=$1",[playerId,tower.x,tower.y]);

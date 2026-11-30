@@ -133,6 +133,12 @@ for(const key of ['craftType','craftLevel'])find(key).onchange=()=>{if(!busy&&!p
 let smithVisual=null;
 function renderWorkstation(){
  const entry=selection(),locked=busy||Boolean(pending);
+ find('smith').dataset.operation=operation.value;
+ find('smithHeading').textContent=operation.value==='upgrades'?'Ulepszanie':'Kowalstwo';
+ find('smithSubtitle').textContent=operation.value==='upgrades'?'Ulepszanie wyposażenia':operation.value==='plans'?'Dodawanie i zmiana bonusów':'Wytwarzanie przedmiotów i podnoszenie ich jakości';
+ find('smithSettingsTitle').textContent=craftMode()?'Wybierz specyfikację':qualityMode()?'Podnoszenie jakości':'Wybierz przedmiot';
+ find('smithInventory').hidden=planMode();
+ find('smithInventoryTitle').textContent=craftMode()?'Receptury':'Ekwipunek';
  find('craftFilters').hidden=!craftMode();for(const key of ['craftType','craftLevel'])find(key).disabled=locked;
  for(const button of find('smithTabs').children){button.disabled=locked;button.setAttribute('aria-pressed',String(button.dataset.operation===operation.value));}
  const p=view?.profession;find('smithLevel').textContent=p?'Poziom kowalstwa: '+p.level:'Profesja kowalstwa';
