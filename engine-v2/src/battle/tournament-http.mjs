@@ -1,12 +1,12 @@
 import {tournamentClock,tournamentCategories,tournamentCapacity,tournamentFee,tournamentGoldReward} from './tournament-rules.mjs';
 import {enrollTournament} from './tournament-enrollment.mjs';
-export async function tournamentView(pool,accountId,id){
+export async function tournamentView(pool,accountId,id,{clock:tournamentTime=tournamentClock}={}){
  const c=await pool.connect();
  try{
   await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
   const {rows:[self]}=await c.query('SELECT id,level FROM characters WHERE id=$1 AND account_id=$2',[id,accountId]);
   if(!self)throw Error('not_found');
-  const clock=await tournamentClock(c);
+  const clock=await tournamentTime(c);
   const {rows}=await c.query('SELECT id,category,result,finished_at FROM tournaments WHERE day=$1 ORDER BY category',[clock.day]);
   const {rows:entrantsToday}=await c.query('SELECT t.category,e.character_id,e.name,e.level FROM tournament_entrants e JOIN tournaments t ON t.id=e.tournament_id WHERE t.day=$1 ORDER BY t.category,e.enrolled_at,e.character_id',[clock.day]);
   const enrollment=entrantsToday.find(r=>r.character_id===self.id)?.category??null;
