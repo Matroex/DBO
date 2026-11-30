@@ -242,3 +242,29 @@ test('quest pickup listing and collection use the accepted revision even after a
   await assert.rejects(collectMapPickup(c,{...input,pickupId:'old-pickup'}),/pickup_unavailable/);
  }finally{await c.query('ROLLBACK');c.release();await pool.end();}
 });
+
+test('pickup promise audit includes future and completed-quest rewards but ignores claimed and expired receipts',async()=>{
+ const {readPendingPickupPromises,reviewPendingPickupContent}=await import('../src/content/pending-pickup-promises.mjs');
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL}),c=await pool.connect();
+ try{
+  await c.query('BEGIN');
+  await c.query('CREATE TEMP TABLE content_definitions(revision_id uuid,kind text,definition_id text,data jsonb) ON COMMIT DROP');
+  await c.query('CREATE TEMP TABLE character_quest_progress(character_id uuid,revision_id uuid,quest_id text,step_index integer,completed boolean) ON COMMIT DROP');
+  await c.query('CREATE TEMP TABLE character_map_pickup_claims(character_id uuid,pickup_id text,revision_id uuid) ON COMMIT DROP');
+  const old=randomUUID(),a=randomUUID(),b=randomUUID(),done=randomUUID();
+  const item={slot:'quest',stackable:true,qualityIds:['common','rare'],defaultQualityId:'rare'};
+  await c.query("INSERT INTO content_definitions VALUES($1,'item','ball',$2)",[old,JSON.stringify(item)]);
+  for(const [id,when,stage] of [['future','accepted',2],['expired','accepted',0],['after','after',0],['complete','complete',0]]){
+   const pickup={id,mapId:'forest',itemId:'ball',x:20,y:30,amount:1,when,questId:'old-quest',stage};
+   await c.query("INSERT INTO content_definitions VALUES($1,'pickup',$2,$3)",[old,id,JSON.stringify(pickup)]);
+  }
+  await c.query("INSERT INTO character_quest_progress VALUES($1,$4,'old-quest',1,false),($2,$4,'old-quest',2,false),($3,$4,'old-quest',3,true)",[a,b,done,old]);
+  await c.query("INSERT INTO character_map_pickup_claims VALUES($1,'future',$3),($2,'after',$3)",[a,done,old]);
+  const promises=await readPendingPickupPromises(c);
+  assert.deepEqual(promises.map(r=>[r.pickup.id,r.affected]).sort(),[['after','2'],['complete','3'],['future','1']]);
+  assert.equal(reviewPendingPickupContent(promises,[{kind:'item',id:'ball',data:item}],[{id:'forest'}]).ok,true);
+  assert.equal(reviewPendingPickupContent(promises,[],[{id:'forest'}]).issues.length,3);
+  await c.query("INSERT INTO character_map_pickup_claims VALUES($1,'future',$2)",[b,old]);
+  assert.ok(!(await readPendingPickupPromises(c)).some(r=>r.pickup.id==='future'));
+ }finally{await c.query('ROLLBACK');c.release();await pool.end();}
+});
