@@ -18,11 +18,11 @@ test('market escrow, concurrent purchase, exact commission and cancellation',asy
   const list={action:'list',itemId:item.id,quantity:3,price:101,operationId:randomUUID()};
   await assert.rejects(changeMarket(pool,players[1].id,seller.id,list),/not_found/);
   const offer=await changeMarket(pool,players[0].id,seller.id,list);
-  assert.equal((await changeMarket(pool,players[0].id,seller.id,list)).replayed,true);
+  assert.equal((await changeMarket(pool,players[0].id,seller.id.toUpperCase(),{...list,itemId:list.itemId.toUpperCase(),operationId:list.operationId.toUpperCase()})).replayed,true);
   assert.equal((await pool.query('SELECT quantity FROM inventory_items WHERE id=$1',[item.id])).rows[0].quantity,'2');
   await assert.rejects(changeMarket(pool,players[0].id,seller.id,{...list,price:102}),/operation_conflict/);
   const buy={action:'buy',offerId:offer.offerId,operationId:randomUUID()};
-  await assert.rejects(changeMarket(pool,players[0].id,seller.id,buy),/market_forbidden/);
+  await assert.rejects(changeMarket(pool,players[0].id,seller.id.toUpperCase(),buy),/market_forbidden/);
   await assert.rejects(changeMarket(pool,players[1].id,buyer.id,{...buy,action:'cancel'}),/market_forbidden/);
   await assert.rejects(changeMarket(pool,players[1].id,buyer.id,buy),/Insufficient funds/);
   assert.equal((await marketView(pool,players[0].id,seller.id)).ownOffers[0].id,offer.offerId);
@@ -40,7 +40,7 @@ test('market escrow, concurrent purchase, exact commission and cancellation',asy
   assert.equal((await marketView(pool,players[winner].id,hero.id)).history[0].id,offer.offerId);
   const second=await changeMarket(pool,players[0].id,seller.id,{...list,quantity:2,operationId:randomUUID()});
   const cancel={action:'cancel',offerId:second.offerId,operationId:randomUUID()};
-  const returned=await changeMarket(pool,players[0].id,seller.id,cancel);
+  const returned=await changeMarket(pool,players[0].id,seller.id.toUpperCase(),{...cancel,offerId:cancel.offerId.toUpperCase()});
   assert.equal((await changeMarket(pool,players[0].id,seller.id,cancel)).replayed,true);
   assert.equal((await pool.query('SELECT quantity FROM inventory_items WHERE id=$1',[returned.itemId])).rows[0].quantity,'2');
   assert.deepEqual((await marketView(pool,players[0].id,seller.id)).ownOffers,[]);
