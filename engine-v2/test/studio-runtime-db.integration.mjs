@@ -213,3 +213,32 @@ test('pending objective audit checks pinned quest steps against the proposed rev
   assert.deepEqual(await auditPendingQuestObjectives(c,next),{ok:true,issues:[]});
  }finally{await c.query('ROLLBACK');c.release();await pool.end();}
 });
+
+test('quest pickup listing and collection use the accepted revision even after a catalog replacement',async()=>{
+ const {listMapPickups,collectMapPickup}=await import('../src/content/map-pickups.mjs');
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL}),c=await pool.connect();
+ try{
+  await c.query('BEGIN');
+  await c.query('CREATE TEMP TABLE content_definitions(revision_id uuid,kind text,definition_id text,data jsonb) ON COMMIT DROP');
+  await c.query('CREATE TEMP TABLE character_quest_progress(character_id uuid,revision_id uuid,quest_id text,step_index integer,completed boolean) ON COMMIT DROP');
+  await c.query('CREATE TEMP TABLE character_world_location(character_id uuid,map_id text,position_x numeric,position_y numeric) ON COMMIT DROP');
+  await c.query('CREATE TEMP TABLE character_map_pickup_claims(character_id uuid,pickup_id text,revision_id uuid,PRIMARY KEY(character_id,pickup_id)) ON COMMIT DROP');
+  const old=randomUUID(),next=randomUUID(),hero=randomUUID();
+  const pickup={id:'old-pickup',mapId:'forest',itemId:'old-ball',x:20,y:30,amount:1,when:'accepted',questId:'old-quest',stage:2};
+  const item={name:'Historical ball',qualityIds:['common'],defaultQualityId:'common'};
+  await c.query("INSERT INTO content_definitions VALUES($1,'pickup','old-pickup',$3),($1,'item','old-ball',$4),($2,'pickup','old-pickup',$5),($2,'item','old-ball',$4)",[old,next,JSON.stringify(pickup),JSON.stringify(item),JSON.stringify({...pickup,x:90,amount:5,when:'always'})]);
+  await c.query("INSERT INTO character_quest_progress VALUES($1,$2,'old-quest',2,false)",[hero,old]);
+  await c.query("INSERT INTO character_world_location VALUES($1,'forest',90,30)",[hero]);
+  const input={characterId:hero,revisionId:next};
+  assert.deepEqual(await listMapPickups(c,input),[{id:'old-pickup',mapId:'forest',itemId:'old-ball',name:'Historical ball',x:20,y:30,amount:1}]);
+  await assert.rejects(collectMapPickup(c,{...input,pickupId:'old-pickup'}),/pickup_out_of_range/);
+  await c.query("UPDATE character_world_location SET position_x=20 WHERE character_id=$1",[hero]);
+  await c.query("INSERT INTO character_map_pickup_claims VALUES($1,'old-pickup',$2)",[hero,old]);
+  assert.deepEqual(await listMapPickups(c,input),[]);
+  await assert.rejects(collectMapPickup(c,{...input,pickupId:'old-pickup'}),/pickup_already_claimed/);
+  await c.query("DELETE FROM character_map_pickup_claims WHERE character_id=$1",[hero]);
+  await c.query("UPDATE character_quest_progress SET step_index=1 WHERE character_id=$1",[hero]);
+  assert.deepEqual(await listMapPickups(c,input),[]);
+  await assert.rejects(collectMapPickup(c,{...input,pickupId:'old-pickup'}),/pickup_unavailable/);
+ }finally{await c.query('ROLLBACK');c.release();await pool.end();}
+});
