@@ -60,3 +60,22 @@ test('review fingerprint preserves timestamp values returned by database map loa
  assert.equal(await read(date),await read(date.toJSON()));
  assert.notEqual(await read(date),await read(new Date('2026-01-02T00:00:00Z')));
 });
+
+test('activation refuses incompatible persisted items before updating published content',async()=>{
+ const queries=[];
+ const client={query:async(sql,args)=>{
+  queries.push(sql);
+  if(sql.includes("status='published' FOR UPDATE"))return {rows:[{id:'base'}]};
+  if(sql.includes('status,parent_revision_id'))return {rows:[{id:'draft',status:'draft',parent_revision_id:'base'}]};
+  if(sql.includes('WITH used AS'))return {rows:[{source:'inventory',definition_id:'missing-item',quality_id:'common',reason:'missing_definition',affected:'1'}]};
+  return {rows:[]};
+ },release:()=>queries.push('RELEASE')};
+ const studio=new StudioPublication({query:async(sql)=>({rows:sql.includes('FROM content_revisions')?[{id:'draft'}]:[]}),connect:async()=>client});
+ const loadMaps=async()=>[];
+ const review=await studio.review('draft',loadMaps);
+ await assert.rejects(studio.activate({revisionId:'draft',expectedPublishedId:'base',expectedFingerprint:review.fingerprint,actorAccountId:'admin',loadMaps}),/content_runtime_conflict/);
+ assert.ok(queries.some(sql=>sql.includes('WITH used AS')));
+ assert.ok(!queries.some(sql=>sql.startsWith('UPDATE content_revisions')));
+ assert.ok(queries.includes('ROLLBACK'));
+ assert.equal(queries.at(-1),'RELEASE');
+});
