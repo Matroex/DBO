@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import pg from 'pg';
-import {auditPersistedItems,auditPersistedIdentities,auditPendingTournamentRewards} from '../src/content/studio-runtime-compatibility.mjs';
+import {auditPersistedItems,auditPersistedIdentities,auditPendingTournamentRewards,auditActiveBattleCatalogs} from '../src/content/studio-runtime-compatibility.mjs';
 test('runtime compatibility SQL recognizes both equipment sets and missing content',async()=>{
  const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
  const c=await pool.connect();
@@ -54,5 +54,26 @@ test('pending tournament chest quality must survive catalog restoration',async()
   assert.deepEqual(report.issues,[{source:'tournament',definition_id:chest,quality_id:'rare',reason:'missing_pending_reward',affected:'1'}]);
   await c.query("UPDATE tournaments SET finished_at=now()");
   assert.deepEqual(await auditPendingTournamentRewards(c,next),{ok:true,issues:[]});
+ }finally{await c.query('ROLLBACK');c.release();await pool.end();}
+});
+
+test('active battles preserve pinned item catalogs across revision changes',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ const c=await pool.connect();
+ try{
+  await c.query('BEGIN');
+  await c.query('CREATE TEMP TABLE active_world_battles(revision_id uuid,status text) ON COMMIT DROP');
+  await c.query('CREATE TEMP TABLE content_definitions(revision_id uuid,kind text,definition_id text,data jsonb) ON COMMIT DROP');
+  const old=randomUUID(),next=randomUUID();
+  const item={slot:'materiał',stackable:true,qualityIds:['common','rare'],defaultQualityId:'rare'};
+  await c.query("INSERT INTO content_definitions VALUES($1,'item','loot',$3),($2,'item','loot',$3),($1,'enemy','mob','{}')",[old,next,JSON.stringify(item)]);
+  await c.query("INSERT INTO active_world_battles VALUES($1,'running'),($1,'running')",[old]);
+  assert.deepEqual(await auditActiveBattleCatalogs(c,next),{ok:true,issues:[]});
+  await c.query("UPDATE content_definitions SET data=$2 WHERE revision_id=$1",[next,JSON.stringify({...item,qualityIds:['common'],defaultQualityId:'common'})]);
+  assert.deepEqual(await auditActiveBattleCatalogs(c,next),{ok:false,issues:[{source:'active_battle',definition_id:'loot',quality_id:'rare',reason:'missing_pinned_item',affected:'1'}]});
+  await c.query("DELETE FROM content_definitions WHERE revision_id=$1",[next]);
+  assert.equal((await auditActiveBattleCatalogs(c,next)).ok,false);
+  await c.query("UPDATE active_world_battles SET status='finished'");
+  assert.deepEqual(await auditActiveBattleCatalogs(c,next),{ok:true,issues:[]});
  }finally{await c.query('ROLLBACK');c.release();await pool.end();}
 });
