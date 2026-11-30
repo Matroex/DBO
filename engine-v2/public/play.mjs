@@ -593,9 +593,36 @@ $('marketRefresh').onclick=()=>void refreshMarket();$('marketPrev').onclick=()=>
 const marketButton=document.createElement('button');marketButton.type='button';marketButton.dataset.page='market';marketButton.textContent='Handel';
 marketButton.onclick=()=>{showPage('market','Handel');if(currentPage==='market')void refreshMarket(1);};
 communityMenu.append(communityTitle,rankingButton,marketButton);$('nav').append(communityMenu);
-for(const name of ['BAZA WIEDZY']){
- const button=document.createElement('button');button.type='button';button.textContent=name;button.dataset.pending='1';button.disabled=true;button.title='Moduł oczekuje na integrację z serwerem';$('nav').append(button);
+let knowledgeRequest=0,knowledgePage=1;
+const knowledgeKinds={item:'Przedmiot',race:'Rasa',technique:'Technika',enemy:'Przeciwnik'};
+const qualityNames={common:'Pospolity',uncommon:'Zwyczajny',rare:'Rzadki',epic:'Epicki',legendary:'Legendarny'};
+async function refreshKnowledge(page=1){
+ if(currentPage!=='knowledge'||!id())return;
+ const request=++knowledgeRequest,character=id(),kind=$('knowledgeKind').value,q=$('knowledgeQuery').value;
+ const current=()=>request===knowledgeRequest&&currentPage==='knowledge'&&id()===character;
+ $('knowledgeStatus').textContent='Ładowanie…';$('knowledgeRows').replaceChildren();$('knowledgePrev').hidden=$('knowledgeNext').hidden=true;
+ try{
+  const result=await api.knowledge(kind,q,page);if(!current())return;
+  knowledgePage=result.page;
+  for(const entry of result.entries){
+   const row=document.createElement('tr'),name=document.createElement('td'),details=document.createElement('td');
+   name.textContent=entry.name;
+   const fields=[knowledgeKinds[entry.kind]];
+   if(entry.kind==='item'){fields.push(entry.slot,'Poziom '+entry.requiredLevel);if(entry.requiredRace)fields.push(entry.requiredRace);fields.push(entry.qualities.map(x=>qualityNames[x]??x).join(', '));}
+   if(entry.kind==='race')fields.push(entry.creationEnabled?'Dostępna':'Wkrótce');
+   if(entry.kind==='enemy')fields.push(entry.mode==='boss'?'Boss':'Mob','Poziom '+entry.level);
+   details.textContent=fields.filter(Boolean).join(' · ');row.append(name,details);$('knowledgeRows').append(row);
+  }
+  $('knowledgeStatus').textContent=result.entries.length?'Strona '+result.page:'Brak wyników';
+  $('knowledgePrev').hidden=result.page===1;$('knowledgeNext').hidden=!result.hasNext;
+ }catch(e){if(current())$('knowledgeStatus').textContent='Nie udało się pobrać katalogu: '+e.message;}
 }
+$('knowledgeForm').onsubmit=e=>{e.preventDefault();void refreshKnowledge(1);};
+$('knowledgeKind').onchange=()=>void refreshKnowledge(1);
+$('knowledgePrev').onclick=()=>void refreshKnowledge(Math.max(1,knowledgePage-1));
+$('knowledgeNext').onclick=()=>void refreshKnowledge(knowledgePage+1);
+const knowledgeButton=document.createElement('button');knowledgeButton.type='button';knowledgeButton.dataset.page='knowledge';knowledgeButton.textContent='BAZA WIEDZY';
+knowledgeButton.onclick=()=>{showPage('knowledge','BAZA WIEDZY');if(currentPage==='knowledge')void refreshKnowledge(1);};$('nav').append(knowledgeButton);
 function renderHud(){
  const p=view.profile,v=view.combat?.vitals;
  $('name').textContent=p.name;$('level').textContent=p.level;$('hudAvatar').textContent=Array.from(p.name)[0]??'';

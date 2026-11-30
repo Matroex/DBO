@@ -28,6 +28,7 @@ import {worldPositionHandler,createPositionService} from './battle/world-positio
 import {worldEditorHandler} from './battle/world-editor-http.mjs';
 import {WorldEditorPublication} from './battle/world-editor-publication.mjs';
 import {WorldEditorRepository} from './battle/world-editor-repository.mjs';
+import {knowledgeHandler} from './content/knowledge-http.mjs';
 import {contentStudioHandler} from './content/studio-http.mjs';
 import {StudioPublication} from './content/studio-publication.mjs';
 import {QuestService} from './content/quest-service.mjs';
@@ -102,6 +103,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
  const market=service?marketHandler(service,pool):null;
  const arena=service?arenaHandler(service,pool):null;
  const tournament=service?tournamentHandler(service,pool):null;
+ const knowledge=service?knowledgeHandler(service,pool):null;
  const skills=service?skillsHandler(service,pool):null;
  const plans=service?planHandler(service,pool):null;
  // Laboratory assets remain isolated; runtime gameplay requires trusted server adapters.
@@ -172,7 +174,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
    }
    if(path==='/api/v1/ready'&&req.method==='GET'){
     result=await databaseReady(pool)?{status:200,body:{status:'ready'}}:{status:503,body:{status:'not_ready'}};
-   }else result=(auth?await auth(req,path):null)??(characters?await characters(req,path):null)??(guild?await guild(req,path):null)??(mail?await mail(req,path):null)??(ranking?await ranking(req,path):null)??(market?await market(req,path):null)??(arena?await arena(req,path):null)??(tournament?await tournament(req,path):null)??(skills?await skills(req,path):null)??(combatStats?await combatStats(req,path):null)??(inventory?await inventory(req,path):null)??(plans?await plans(req,path):null)??(upgrades?await upgrades(req,path):null)??(worldSettings?await worldSettings(req,path):null)??(worldStatus?await worldStatus(req,path):null)??(worldCommands?await worldCommands(req,path):null)??(worldPosition?await worldPosition(req,path):null)??(worldMap?await worldMap(req,path):null)??(editor?await editor(req,path):null)??(quests?await quests(req,path):null)??(spirit?await spirit(req,path):null)??(techniques?await techniques(req,path):null)??(combatLayouts?await combatLayouts(req,path):null)??(training?await training(req,path):null)??(studio?await studio(req,path):null)??route(req.method??'',path);
+   }else result=(auth?await auth(req,path):null)??(characters?await characters(req,path):null)??(guild?await guild(req,path):null)??(mail?await mail(req,path):null)??(ranking?await ranking(req,path):null)??(market?await market(req,path):null)??(arena?await arena(req,path):null)??(tournament?await tournament(req,path):null)??(knowledge?await knowledge(req,path):null)??(skills?await skills(req,path):null)??(combatStats?await combatStats(req,path):null)??(inventory?await inventory(req,path):null)??(plans?await plans(req,path):null)??(upgrades?await upgrades(req,path):null)??(worldSettings?await worldSettings(req,path):null)??(worldStatus?await worldStatus(req,path):null)??(worldCommands?await worldCommands(req,path):null)??(worldPosition?await worldPosition(req,path):null)??(worldMap?await worldMap(req,path):null)??(editor?await editor(req,path):null)??(quests?await quests(req,path):null)??(spirit?await spirit(req,path):null)??(techniques?await techniques(req,path):null)??(combatLayouts?await combatLayouts(req,path):null)??(training?await training(req,path):null)??(studio?await studio(req,path):null)??route(req.method??'',path);
   }catch(error){
    // Optional trusted diagnostic hook; never expose internal errors to clients.
    try{onInternalError?.(error,{method:req.method});}catch{}

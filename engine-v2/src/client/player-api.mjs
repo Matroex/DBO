@@ -31,6 +31,7 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch}={}){
   sendGmMail:input=>post('/gm/mail',input),
   characters:()=>request('/characters'),
   races:()=>request('/characters/races'),
+  knowledge:(kind,q='',page=1)=>request('/knowledge?'+new URLSearchParams({kind,q,page:String(page)})),
   create:(name,raceId,childCode='')=>post('/characters',{name,raceId,childCode}),
   profile:id=>request(character(id)),
   smith:(id,resource,method='GET',body)=>{if(!['upgrades','quality','crafting','plans'].includes(resource)||!['GET','POST'].includes(method))throw Error('invalid_smith_request');return request(character(id,'/'+resource),{method,...(method==='POST'?{body}:{})});},
