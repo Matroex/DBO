@@ -17,6 +17,7 @@ export async function auditPersistedIdentities(c,revisionId){
  const {rows}=await c.query(`WITH used AS (
  SELECT 'technique' AS kind,technique_id AS definition_id FROM character_techniques
  UNION ALL SELECT 'race',race_id FROM characters
+ UNION ALL SELECT 'quest',quest_id FROM character_quest_progress
  ) SELECT u.kind,u.definition_id,count(*)::text AS affected FROM used u
  LEFT JOIN content_definitions d ON d.revision_id=$1 AND d.kind=u.kind AND d.definition_id=u.definition_id
  WHERE d.definition_id IS NULL GROUP BY u.kind,u.definition_id ORDER BY u.kind,u.definition_id`,[revisionId]);
