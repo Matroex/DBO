@@ -60,3 +60,5 @@ Nie pokazuje szkiców, przedmiotów questowych ani przeciwników fabularnych.
 
 ## Audyt szkicu świata
 W World Editor zapisz szkic i użyj **Sprawdź szkic przed publikacją**. Raport pokazuje błędy geometrii, zapisane pozycje postaci (tylko liczby), powiązania misji, pickupów, przeciwników i portali z opublikowanym katalogiem. Publikacja testowa odmawia usunięcia zajętej mapy lub zablokowania zapisanej pozycji i może wymagać ponowienia podczas równoczesnego ruchu. Pozostałe problemy katalogu raportuje do przeglądu; nadal wymagane jest osobne zatwierdzenie geometrii.
+
+Ruch, portale, teleporty fabularne i rozpoczynanie walk blokują publikację map na czas odczytu geometrii oraz rozliczenia transakcji. Równoległa publikacja zwraca konflikt `world_publication_busy` zamiast wykonywać operację na nieaktualnym świecie. Blokady nie serializują zwykłych operacji różnych graczy.

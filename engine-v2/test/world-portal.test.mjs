@@ -5,6 +5,7 @@ function fixture(overrides={},options={}){
  const calls=[];
  const c={release(){calls.push('release');},async query(sql,args){
  calls.push(sql);
+ if(sql.startsWith('LOCK TABLE')&&options.publicationBusy)throw Object.assign(Error('lock unavailable'),{code:'55P03'});
  if(sql.startsWith('SELECT id,revision_id,parameters'))return {rows:[]};
  if(sql.startsWith('SELECT id'))return {rowCount:options.denied?0:1};
  if(sql.startsWith('SELECT EXISTS'))return {rows:[{busy:!!options.busy}]};
@@ -36,4 +37,11 @@ test('expired spirit settlement is checked after ownership and before movement a
  const settle=f.calls.findIndex(s=>s.startsWith('SELECT id,revision_id,parameters'));
  const busy=f.calls.findIndex(s=>s.startsWith('SELECT EXISTS'));
  assert.ok(own>=0&&settle>own&&busy>settle);
+});
+
+test('portal rejects concurrent publication before resolving a destination',async()=>{
+ const f=fixture({}, {publicationBusy:true});await assert.rejects(f.run(),/world_publication_busy/);
+ assert.ok(!f.calls.some(s=>s.startsWith('SELECT map_id')||s.startsWith('UPDATE')));
+ assert.deepEqual(f.calls.slice(-2),['ROLLBACK','release']);
+ const ok=fixture();await ok.run();assert.ok(ok.calls.findIndex(s=>s.startsWith('LOCK TABLE'))<ok.calls.findIndex(s=>s.startsWith('SELECT map_id')));
 });

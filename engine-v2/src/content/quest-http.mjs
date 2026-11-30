@@ -30,7 +30,7 @@ export function questHandler(auth,service){
   }catch(e){
    if(e.message==='invalid_climb_input')return reply(400,{error:e.message});
    if(['character_missing','quest_missing','quest_not_started','pickup_missing'].includes(e.message))return reply(404,{error:e.message});
-   if(['quest_wrong_map','quest_busy','quest_requirement_unmet','quest_step_conflict','technique_locked','skill_locked','climb_session_conflict','climb_tick_conflict','pickup_out_of_range','pickup_unavailable','pickup_already_claimed','quest_upgrade_selection_required','quest_upgrade_item_unavailable'].includes(e.message))return reply(409,{error:e.message});
+   if(['world_publication_busy','quest_wrong_map','quest_busy','quest_requirement_unmet','quest_step_conflict','technique_locked','skill_locked','climb_session_conflict','climb_tick_conflict','pickup_out_of_range','pickup_unavailable','pickup_already_claimed','quest_upgrade_selection_required','quest_upgrade_item_unavailable'].includes(e.message))return reply(409,{error:e.message});
    if(['quest_requirement_unsupported','quest_reward_unsupported','quest_step_unsupported'].includes(e.message))return reply(503,{error:e.message});
    throw e;
   }

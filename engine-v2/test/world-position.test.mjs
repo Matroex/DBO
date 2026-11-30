@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {moveVerifiedWorldPosition,readVerifiedWorldPosition} from '../src/battle/world-position.mjs';
-function fixture({owned=true,busy=false,complete=true,position=true,basePixelsPerSecond=145}={}){
+function fixture({owned=true,busy=false,complete=true,position=true,basePixelsPerSecond=145,publicationBusy=false}={}){
  const calls=[];
  const c={release(){calls.push('release');},async query(sql,args){
  calls.push(sql);
+ if(sql.startsWith('LOCK TABLE')&&publicationBusy)throw Object.assign(Error('lock unavailable'),{code:'55P03'});
  if(sql.startsWith('SELECT id,revision_id,parameters'))return {rows:[]};
  if(sql.startsWith('SELECT id FROM characters'))return {rowCount:owned?1:0};
  if(sql.startsWith('SELECT EXISTS'))return {rows:[{busy}]};
@@ -57,4 +58,13 @@ test('expired spirit settlement is checked after ownership and before movement a
  const settle=f.calls.findIndex(s=>s.startsWith('SELECT id,revision_id,parameters'));
  const busy=f.calls.findIndex(s=>s.startsWith('SELECT EXISTS'));
  assert.ok(own>=0&&settle>own&&busy>settle);
+});
+
+test('movement cannot read stale geometry during publication',async()=>{
+ const f=fixture({publicationBusy:true});
+ await assert.rejects(f.move(),/world_publication_busy/);
+ assert.ok(!f.calls.some(s=>s.startsWith('SELECT map_id')||s.startsWith('UPDATE')));
+ assert.deepEqual(f.calls.slice(-2),['ROLLBACK','release']);
+ const ok=fixture();await ok.move();
+ assert.ok(ok.calls.findIndex(s=>s.startsWith('LOCK TABLE'))<ok.calls.findIndex(s=>s.startsWith('SELECT map_id')));
 });

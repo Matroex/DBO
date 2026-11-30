@@ -1,3 +1,4 @@
+import {lockWorldGameplay} from './world-gameplay-lock.mjs';
 import {legacyBeanRules,validateBeanRules,legacyWorldStatusRules,validateWorldStatusRules} from '../../dist/domain/world-effects.js';
 import {requireEncounterAccess} from './world-access.mjs';
 import {loadWorldGroup} from './world-group.mjs';
@@ -12,6 +13,7 @@ import {validateTechniqueRules} from '../../dist/domain/techniques.js';
 import {heroInterval,enemyInterval,legacyWorldClockRules,validateWorldClockRules} from '../../dist/domain/world-clock.js';
 // Internal staging only: callers must enforce map access and encounter availability.
 export async function buildWorldStart(c,{characterId,encounterId},now=Date.now(),{enforceAccess=false,loadMap}={}){
+ if(enforceAccess)await lockWorldGameplay(c);
  const revisionId=(await c.query("SELECT id FROM content_revisions WHERE status='published'")).rows[0]?.id;
  if(!revisionId)throw Error('No published content');
  const clockRow=(await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id='world_clock'",[revisionId])).rows[0];

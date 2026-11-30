@@ -1,3 +1,4 @@
+import {lockWorldGameplay} from '../src/battle/world-gameplay-lock.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
@@ -125,4 +126,20 @@ test('publication table lock fails immediately during concurrent gameplay writes
   await writer.query('ROLLBACK');await publisher.query('ROLLBACK');
   writer.release();publisher.release();await pool.end();
  }
+});
+
+test('world publication and gameplay transactions exclude each other without blocking other players',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ const a=await pool.connect(),b=await pool.connect(),p=await pool.connect();
+ try{
+  await a.query('BEGIN');await lockWorldGameplay(a);
+  await b.query('BEGIN');await lockWorldGameplay(b);
+  await p.query('BEGIN');
+  await assert.rejects(p.query('LOCK TABLE character_world_location IN SHARE MODE NOWAIT'),e=>e.code==='55P03');
+  await p.query('ROLLBACK');await a.query('COMMIT');await b.query('COMMIT');
+  await p.query('BEGIN');await p.query('LOCK TABLE character_world_location IN SHARE MODE NOWAIT');
+  await a.query('BEGIN');await assert.rejects(lockWorldGameplay(a),{message:'world_publication_busy'});
+  await a.query('ROLLBACK');await p.query('COMMIT');
+  await a.query('BEGIN');await lockWorldGameplay(a);await a.query('COMMIT');
+ }finally{for(const c of [a,b,p]){try{await c.query('ROLLBACK');}finally{c.release();}}await pool.end();}
 });

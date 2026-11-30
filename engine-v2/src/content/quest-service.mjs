@@ -1,3 +1,4 @@
+import {lockWorldGameplay} from '../battle/world-gameplay-lock.mjs';
 import {projectQuestCatalog} from './quest-catalog.mjs';
 import {unlockQuestTechnique,loadOwnedTechniques} from '../character/technique-catalog.mjs';
 import {applyQuestUpgrade,listQuestUpgradeItems} from './quest-upgrade.mjs';
@@ -262,6 +263,7 @@ export class QuestService{
    if(s.requirement!=='climb'||s.climb?.rewardOnClear!==true)for(const r of rewards)await grant(c,p,r);
    if(s.scriptedDefeat)await recordBattle(c,{characterId,revisionId:p.revision_id,mode:'story',outcome:'loss',rounds:0,result:{scriptedDefeat:true,questId,stepIndex:expectedStep,outcome:'loss'}});
    if(s.teleport){
+    await lockWorldGameplay(c);
     const t=s.teleport,map=await this.loadMap(c,t.mapId);
     if(!map||map.id!==t.mapId||t.mode!=='spawn'||map.geometry?.complete!==true)throw Error('quest_step_unsupported');
     // Prefer the canonical spawn; legacy zero coordinates are placeholders, not arrivals.

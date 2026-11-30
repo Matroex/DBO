@@ -36,7 +36,7 @@ export function worldPositionHandler(auth,service){
   if(e.message==='not_found')return reply(404,{error:'not_found'});
   if(e.message==='portal_access_denied')return reply(403,{error:e.message});
   if(['invalid_world_position','invalid_portal'].includes(e.message))return reply(400,{error:e.message});
-  if(['world_movement_busy','world_position_missing','world_step_too_far','world_path_blocked','world_movement_too_soon','portal_out_of_range'].includes(e.message))return reply(409,{error:e.message});
+  if(['world_publication_busy','world_movement_busy','world_position_missing','world_step_too_far','world_path_blocked','world_movement_too_soon','portal_out_of_range'].includes(e.message))return reply(409,{error:e.message});
   if(e.message==='world_geometry_incomplete')return reply(503,{error:e.message});
   throw e;
  }

@@ -1,3 +1,4 @@
+import {lockWorldGameplay} from './world-gameplay-lock.mjs';
 import {settleSpiritJob} from '../character/spirit-session.mjs';
 import {validateWorldStep} from './world-movement.mjs';
 // Internal transaction boundary. Geometry, speed and time window are server adapters only.
@@ -8,6 +9,7 @@ export async function moveVerifiedWorldPosition(pool,{accountId,characterId,to},
   await c.query('BEGIN');
   const own=await c.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2 FOR UPDATE',[characterId,accountId]);
   if(!own.rowCount)throw Error('not_found');
+  await lockWorldGameplay(c);
   await settleSpiritJob(c,characterId,{onlyExpired:true});
   const active=await c.query("SELECT EXISTS(SELECT 1 FROM active_world_battles WHERE character_id=$1 AND status='running') OR EXISTS(SELECT 1 FROM training_jobs WHERE character_id=$1 AND status='active') AS busy",[characterId]);
   if(active.rows[0].busy)throw Error('world_movement_busy');
