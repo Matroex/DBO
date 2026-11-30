@@ -232,12 +232,12 @@ test('actual online process boots with original published world and supports two
   await req(gmRoot+'destinations',undefined,a.token,403);
   const {maps}=await req(gmRoot+'destinations',undefined,adminSession.token);
   assert.ok(maps.some(map=>map.id==='island'));
-  const grant={characterId:b.id,count:3,operationId:randomUUID()};
-  await req(gmRoot+'levels',grant,a.token,403);
-  const leveled=await req(gmRoot+'levels',grant,adminSession.token);
+  const levelGrant={characterId:b.id,count:3,operationId:randomUUID()};
+  await req(gmRoot+'levels',levelGrant,a.token,403);
+  const leveled=await req(gmRoot+'levels',levelGrant,adminSession.token);
   assert.deepEqual(leveled,{previousLevel:1,level:4,levelsGranted:3});
-  assert.equal((await req(gmRoot+'levels',grant,adminSession.token)).replayed,true);
-  await req(gmRoot+'levels',{...grant,count:5},adminSession.token,409);
+  assert.equal((await req(gmRoot+'levels',levelGrant,adminSession.token)).replayed,true);
+  await req(gmRoot+'levels',{...levelGrant,count:5},adminSession.token,409);
   const travel={characterId:b.id,mapId:'island',operationId:randomUUID()};
   await req(gmRoot+'teleport',travel,a.token,403);
   await req(gmRoot+'teleport',{...travel,mapId:'unknown-map'},adminSession.token,409);
