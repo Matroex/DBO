@@ -22,7 +22,8 @@ export function guildHandler(auth,pool){
     const chunks=[];let size=0;
     for await(const chunk of req){size+=chunk.length;if(size>16000)throw Error();chunks.push(chunk);}
     input=JSON.parse(Buffer.concat(chunks).toString('utf8'));
-    if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!(resource==='group'?['subject','body']:resource==='notes'?['field','text']:resource==='invites'?['action','targetId']:resource==='members'?['action','targetId','permissions']:resource==='economy'?['action','amount','operationId','planet','building','expectedLevel']:['name','tag','currency']).includes(k)))throw Error();
+    if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!(resource==='group'?['subject','body','operationId']:resource==='notes'?['field','text']:resource==='invites'?['action','targetId']:resource==='members'?['action','targetId','permissions']:resource==='economy'?['action','amount','operationId','planet','building','expectedLevel']:['name','tag','currency']).includes(k)))throw Error();
+    if(resource==='group'&&typeof input.operationId!=='string')throw Error();
    }catch{return {status:400,body:{error:'invalid_request'}};}
    try{if(resource==='group')return {status:200,body:await sendGuildGroupMail(pool,account.id,id,input)};
     if(resource==='economy')return {status:200,body:await changeGuildEconomy(pool,account.id,id,input)};
