@@ -219,6 +219,23 @@ function renderTechnique(){
  el('techniqueDamage').value=d?.data.baseDamage??'';
  el('techniqueCooldown').value=d?(d.data.cooldownMs??20000)/1000:'';
  el('techniqueRounds').value=d?.data.cooldownRounds??'';
+ const host=el('techniqueUpgradeRows');host.replaceChildren();
+ const defaults=[{"to":2,"gold":5000,"kiStat":200,"level":250},{"to":3,"gold":15000,"kiStat":10000,"level":500},{"to":4,"gold":50000,"kiStat":1000000,"level":"G200"},{"to":5,"gold":1000000,"kiStat":100000000,"level":"B50"}];
+ const configured=d?.data.upgrades??(d?.id==='fala_uderzeniowa'?defaults:[]);
+ for(let rank=2;rank<=5;rank++){
+  const saved=configured.find(r=>r.to===rank),section=document.createElement('div');section.className='fields';section.dataset.rank=String(rank);
+  for(const [key,label,type,value] of [
+   ['enabled','Poziom '+rank+' — dostępne ulepszenie','checkbox',!!saved],
+   ['gold','Koszt złota','number',saved?.gold??0],
+   ['kiStat','Wymagana statystyka KI','number',saved?.kiStat??0],
+   ['level',rank>=4?'Wymagane odrodzenie (zablokowane w V2)':'Wymagany poziom',rank>=4?'text':'number',saved?.level??(rank===4?'G200':rank===5?'B50':1)]
+  ]){
+   const wrapper=document.createElement('label');wrapper.textContent=label;const input=document.createElement('input');
+   input.type=type;input.dataset.key=key;if(type==='checkbox')input.checked=value;else{input.value=value;if(type==='number'){input.min=key==='level'?'1':'0';input.max=key==='level'?'2147483647':String(Number.MAX_SAFE_INTEGER);input.step='1';}else input.maxLength=10;}
+   input.oninput=()=>{techniqueDirty=true;review=null;el('auditPanel').hidden=true;controls();};wrapper.append(input);section.append(wrapper);
+  }
+  host.append(section);
+ }
  techniqueDirty=false;
 }
 function techniqueControls(){
@@ -226,6 +243,7 @@ function techniqueControls(){
  const disabled=busy||!editable()||!techniqueId;
  el('techniqueSelect').disabled=busy||!techniqueId;
  for(const id of ['techniqueName','techniqueCost','techniqueDamage','techniqueCooldown','techniqueRounds'])el(id).disabled=disabled;
+ for(const input of el('techniqueUpgradeRows').querySelectorAll('input'))input.disabled=disabled;
  el('techniqueSave').disabled=disabled||!techniqueDirty;
  el('techniqueDiscard').disabled=busy||!techniqueDirty;
 }
@@ -248,7 +266,14 @@ el('techniqueSave').onclick=()=>void run(async()=>{
  const name=el('techniqueName').value.trim(),cost=el('techniqueCost').valueAsNumber,baseDamage=el('techniqueDamage').valueAsNumber,cooldownMs=Math.round(el('techniqueCooldown').valueAsNumber*1000);
  if(!name||!Number.isSafeInteger(cost)||cost<0||!Number.isFinite(baseDamage)||baseDamage<0||!Number.isSafeInteger(cooldownMs)||cooldownMs<0||cooldownMs>86400000)throw Error('Nieprawidłowe parametry techniki.');
  const cooldownRounds=readRounds('techniqueRounds');
- const data={...d.data,name,cost,baseDamage,cooldownMs};delete data.cooldownRounds;if(cooldownRounds!==undefined)data.cooldownRounds=cooldownRounds;
+ const upgrades=[];
+ for(const row of el('techniqueUpgradeRows').children){
+  if(!row.querySelector('[data-key=enabled]').checked)continue;
+  const to=Number(row.dataset.rank),gold=row.querySelector('[data-key=gold]').valueAsNumber,kiStat=row.querySelector('[data-key=kiStat]').valueAsNumber,raw=row.querySelector('[data-key=level]'),level=to>=4?raw.value.trim():raw.valueAsNumber;
+  if(to!==upgrades.length+2||!Number.isSafeInteger(gold)||gold<0||!Number.isSafeInteger(kiStat)||kiStat<0||(to<=3?(!Number.isSafeInteger(level)||level<1||level>2147483647):!(to===4?/^G[1-9][0-9]{0,8}$/:/^B[1-9][0-9]{0,8}$/).test(level)))throw Error('Uzupełnij kolejne poziomy techniki bez przerw i podaj poprawne wymagania.');
+  upgrades.push({to,gold,kiStat,level});
+ }
+ const data={...d.data,name,cost,baseDamage,cooldownMs,upgrades};delete data.cooldownRounds;if(cooldownRounds!==undefined)data.cooldownRounds=cooldownRounds;
  const result=await request(root+'/edit',{revisionId:revision.id,kind:'technique',id:d.id,expectedData:d.data,data});
  d.data=result.definition.data;loadTechniques();status('Zapisano technikę w szkicu.');
 });

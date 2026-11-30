@@ -82,3 +82,6 @@ Content Studio → Parametry → Skrzynie i Sklep Smoczych Monet: reguła `comba
 
 ### Edytowalne aktywności dzienne
 Content Studio → Parametry → Aktywności dzienne i nagrody: edycja trzech stabilnych identyfikatorów, nazw, wymagań, nagród w monetach i przedmiotach, punktów za komplet i wyświetlanego celu. Dzień ma wspólny przypięty zestaw reguł i rewizję katalogu; zmiana publikacji nie zmienia wcześniejszej obietnicy. Audyt publikacji uwzględnia nagrody aktualnego dnia i ich jakość. Importowane zapisy zachowują oryginalne wymagania legacy. Reset nadal Europe/Warsaw. Na razie trzy zadania (maska 3-bitowa), formularz JSON.
+
+### Edytowalne ulepszanie technik
+Content Studio → Techniki specjalne → Ulepszanie techniki: osobne pola dla każdej rangi (2–5), kosztu złota, bazowej statystyki KI i poziomu/odrodzenia. Zachowano istniejące koszty Fali Uderzeniowej. Własne techniki mogą uzyskać kolejne rangi; brak konfiguracji oznacza brak ulepszeń (dla starszej Fali zachowano domyślne wartości). Rangi 4 i 5 nadal wymagają niezaimplementowanych odrodzeń G/B. Żądanie ulepszenia zawiera oczekiwaną rewizję i rangę; zmiana publikacji wymaga odświeżenia oferty. Statystyki dziesiętne PostgreSQL są porównywane bez utraty precyzji. Konfiguracja nie zmienia wzoru obrażeń technik ani istniejących rang postaci.

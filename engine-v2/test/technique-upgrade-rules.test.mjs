@@ -18,3 +18,20 @@ test('rebirth gates and max rank remain locked',()=>{
  assert.equal(quote(5,hero),null);
  assert.equal(techniqueUpgradeQuote({id:'other',level:1},hero),null);
 });
+
+import {validateTechniqueUpgrades,meetsTechniqueKi} from '../src/character/technique-upgrade-rules.mjs';
+import {validateTechniqueDefinition} from '../src/character/technique-catalog.mjs';
+test('edited catalog governs upgrades and explicit empty rules disable them',()=>{
+ const hero={level:250,ki:'200.00000000',gold:'5000'};
+ const t={id:'new-tech',level:1,upgrades:[{to:2,gold:0,kiStat:200,level:250}]};
+ assert.equal(techniqueUpgradeQuote(t,hero).available,true);assert.equal(techniqueUpgradeQuote(t,hero).gold,0);
+ assert.equal(techniqueUpgradeQuote({...t,upgrades:[]},hero),null);
+ assert.equal(quote(1,{...hero,ki:'199.99999999'}).reason,'required_ki');
+ assert.equal(meetsTechniqueKi('10000000000000000000.00000001',200),true);
+ assert.deepEqual(validateTechniqueDefinition({id:t.id,name:'Test',cost:1,baseDamage:1,upgrades:t.upgrades},t.id).upgrades,t.upgrades);
+});
+test('rank sequences cannot skip levels or bypass rebirth locks',()=>{
+ const d=[{to:2,gold:1,kiStat:1,level:1},{to:3,gold:1,kiStat:1,level:1},{to:4,gold:1,kiStat:1,level:'G200'}];
+ assert.deepEqual(validateTechniqueUpgrades(d),d);
+ for(const invalid of [[d[1]], [{...d[0],gold:-1}], [{...d[0],kiStat:1.5}], [...d.slice(0,2),{...d[2],level:200}], [...d,{to:5,gold:1,kiStat:1,level:'G50'}]])assert.throws(()=>validateTechniqueUpgrades(invalid),/invalid_technique_definition/);
+});

@@ -13,13 +13,13 @@ export function techniqueHandler(auth,pool){
     if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']??''))throw Error();
     const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>1024)throw Error();chunks.push(chunk);}
     input=JSON.parse(Buffer.concat(chunks).toString('utf8'));
-    if(!input||Object.keys(input).length!==2||typeof input.techniqueId!=='string'||! /^[a-z0-9][a-z0-9_.:-]{0,127}$/.test(input.techniqueId)||!Number.isInteger(input.expectedRank)||input.expectedRank<1||input.expectedRank>4)throw Error();
+    if(!input||Object.keys(input).length!==3||typeof input.expectedRevisionId!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(input.expectedRevisionId)||typeof input.techniqueId!=='string'||! /^[a-z0-9][a-z0-9_.:-]{0,127}$/.test(input.techniqueId)||!Number.isInteger(input.expectedRank)||input.expectedRank<1||input.expectedRank>4)throw Error();
    }catch{return reply(400,{error:'invalid_request'});}
   }
   try{return reply(200,await techniqueUpgradeService(pool,account.id,id,input));}
   catch(e){
    if(e.message==='not_found')return reply(404,{error:e.message});
-   if(['technique_locked','technique_rank_conflict','technique_upgrade_unavailable','rebirth_required','required_level','required_ki','insufficient_gold','Insufficient funds'].includes(e.message))return reply(409,{error:e.message==='Insufficient funds'?'insufficient_gold':e.message});
+   if(['technique_locked','technique_rank_conflict','technique_revision_conflict','technique_upgrade_unavailable','rebirth_required','required_level','required_ki','insufficient_gold','Insufficient funds'].includes(e.message))return reply(409,{error:e.message==='Insufficient funds'?'insufficient_gold':e.message});
    throw e;
   }
  };

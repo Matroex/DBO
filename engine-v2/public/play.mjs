@@ -835,7 +835,7 @@ function renderLayout(){
   card.className='dbi-tech-card';art.className='dbi-tech-art';details.className='dbi-tech-details';const img=combatArt('tech:'+t.id);if(img)art.append(img);
   heading.textContent=t.name+' · poziom '+t.level+'/5';details.append(heading);
   for(const text of ['Koszt użycia: '+t.cost+' KI','Bazowe obrażenia: '+t.baseDamage,'Odnowienie: '+t.cooldownMs/1000+' s']){const p=document.createElement('p');p.textContent=text;details.append(p);}
-  if(t.upgrade){const q=t.upgrade,p=document.createElement('p'),button=document.createElement('button');p.className='dbi-tech-requirements';p.textContent='Poziom '+q.to+': '+q.gold.toLocaleString('pl-PL')+' złota · KI '+q.kiStat.toLocaleString('pl-PL')+' · poziom '+q.level;details.append(p);button.className='dbi-tech-upgrade';button.textContent='Ulepsz';button.disabled=busy||!q.available||!!layout.dirty;button.title=({rebirth_required:'Wymagane odrodzenie',required_level:'Za niski poziom',required_ki:'Za niska statystyka KI',insufficient_gold:'Za mało złota'})[q.reason]??'';button.onclick=()=>run(async()=>{await api.upgradeTechnique(id(),t.id,t.level);await refresh();await loadCombatAndTechniques();});details.append(button);}
+  if(t.upgrade){const q=t.upgrade,p=document.createElement('p'),button=document.createElement('button');p.className='dbi-tech-requirements';p.textContent='Poziom '+q.to+': '+q.gold.toLocaleString('pl-PL')+' złota · KI '+q.kiStat.toLocaleString('pl-PL')+' · poziom '+q.level;details.append(p);button.className='dbi-tech-upgrade';button.textContent='Ulepsz';button.disabled=busy||!q.available||!!layout.dirty||techniqueCatalog?.character!==id()||!techniqueCatalog?.revisionId;button.title=({rebirth_required:'Wymagane odrodzenie',required_level:'Za niski poziom',required_ki:'Za niska statystyka KI',insufficient_gold:'Za mało złota'})[q.reason]??'';button.onclick=()=>run(async()=>{await api.upgradeTechnique(id(),t.id,t.level,techniqueCatalog?.revisionId);await refresh();await loadCombatAndTechniques();});details.append(button);}
   card.append(art,details);return card;
  }));
  if(!catalog.length)$('layoutTechniques').textContent='Nie masz jeszcze odblokowanych technik bojowych.';
@@ -1162,7 +1162,7 @@ render();
 
 $('layoutMode').onchange=()=>{if(layout?.dirty){$('layoutMode').value=layout.mode;return;}layout=null;selectedCombatAction=null;$('layoutLoad').click();};
 $('techniqueRefresh').onclick=()=> $('layoutLoad').click();
-async function loadCombatAndTechniques(){const character=id(),mode=$('layoutMode').value;const [data,catalog]=await Promise.all([api.combatLayout(character,mode),api.techniques(character)]);if(id()!==character)return;acceptLayout(data,character,mode);techniqueCatalog={character,techniques:catalog.techniques};}
+async function loadCombatAndTechniques(){const character=id(),mode=$('layoutMode').value;const [data,catalog]=await Promise.all([api.combatLayout(character,mode),api.techniques(character)]);if(id()!==character)return;acceptLayout(data,character,mode);techniqueCatalog={character,revisionId:catalog.revisionId,techniques:catalog.techniques};}
 $('layoutLoad').onclick=()=>run(loadCombatAndTechniques);
 $('layoutReset').onclick=()=>{if(busy||!layout)return;layout.moves=Array(21).fill(null);layout.dirty=true;renderLayout();};
 $('layoutSave').onclick=()=>run(async()=>{if(!layout?.dirty||layout.character!==id()||layout.mode!==$('layoutMode').value)return;const {character,mode,moves}=layout;acceptLayout(await api.saveCombatLayout(character,mode,moves),character,mode);});
