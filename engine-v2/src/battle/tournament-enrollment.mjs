@@ -1,3 +1,4 @@
+import {settleSpiritJob} from '../character/spirit-session.mjs';
 import {tournamentClock,tournamentCategory,tournamentFee,tournamentCapacity} from './tournament-rules.mjs';
 import {loadPlayerSnapshot} from './player-snapshot.mjs';
 import {loadCombatLayoutMoves} from './combat-layout.mjs';
@@ -34,6 +35,7 @@ export async function enrollTournament(pool,accountId,characterId,category,{cloc
   if(count.n>=tournamentCapacity)throw Error('tournament_full');
   const {rows:[reward]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=$2",[t.revision_id,rules.chest]);
   if(!defaultItemQuality(reward?.data)||typeof reward.data.stackable!=='boolean')throw Error('missing_content');
+  await settleSpiritJob(c,characterId);
   const snapshot=await loadPlayerSnapshot(c,characterId,t.revision_id,{mode:'pvp'});
   const layout=await loadCombatLayoutMoves(c,characterId,t.revision_id,'pvp');
   const moves=await loadDuelTechniqueMoves(c,characterId,t.revision_id,layout);
