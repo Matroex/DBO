@@ -1,3 +1,4 @@
+import {tournamentCategories} from '../battle/tournament-rules.mjs';
 // Read-only compatibility check for persisted items before activating a revision.
 // Publication remains restricted to the disposable lab.
 export async function auditPersistedItems(c,revisionId){
@@ -28,14 +29,14 @@ export async function auditPersistedIdentities(c,revisionId){
  // A restored catalog must still be able to represent the reward when granted.
 export async function auditPendingTournamentRewards(c,revisionId){
  const {rows}=await c.query(`WITH rewards AS (
- SELECT t.id,CASE t.category WHEN '1-20' THEN 'turniej-skrzynka-mala' WHEN '21-50' THEN 'turniej-skrzynka-srednia' WHEN '51-100' THEN 'turniej-skrzynka-duza' END AS definition_id,t.revision_id
- FROM tournaments t WHERE t.finished_at IS NULL
+ SELECT t.id,r.definition_id,t.revision_id
+ FROM tournaments t JOIN jsonb_each_text($2::jsonb) AS r(category,definition_id) ON r.category=t.category WHERE t.finished_at IS NULL
  ), pinned AS (
  SELECT r.definition_id,COALESCE(old.data->>'defaultQualityId',old.data->'qualityIds'->>0) AS quality_id
  FROM rewards r LEFT JOIN content_definitions old ON old.revision_id=r.revision_id AND old.kind='item' AND old.definition_id=r.definition_id
  ) SELECT 'tournament' AS source,p.definition_id,p.quality_id,'missing_pending_reward' AS reason,count(*)::text AS affected FROM pinned p
  LEFT JOIN content_definitions d ON d.revision_id=$1 AND d.kind='item' AND d.definition_id=p.definition_id
- WHERE d.definition_id IS NULL OR NOT COALESCE((d.data->'qualityIds') ? p.quality_id,false)
- GROUP BY p.definition_id,p.quality_id ORDER BY p.definition_id,p.quality_id`,[revisionId]);
+ WHERE d.definition_id IS NULL OR jsonb_typeof(d.data->'qualityIds') IS DISTINCT FROM 'array' OR jsonb_typeof(d.data->'stackable') IS DISTINCT FROM 'boolean' OR NOT COALESCE((d.data->'qualityIds') ? p.quality_id,false)
+ GROUP BY p.definition_id,p.quality_id ORDER BY p.definition_id,p.quality_id`,[revisionId,JSON.stringify(Object.fromEntries(Object.entries(tournamentCategories).map(([category,rules])=>[category,rules.chest])))]);
  return {ok:rows.length===0,issues:rows};
 }
