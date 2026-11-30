@@ -1,5 +1,5 @@
 // Read model only: mutation endpoints independently recheck every requirement.
-function requirementStatus(s,counter,context){
+function requirementStatus(s,counter,context,questId){
  if(!context)return null;
  const {level,inventory=[],progress=[],counters=[],spirit}=context;
  const count=s.count??0;
@@ -10,6 +10,7 @@ function requirementStatus(s,counter,context){
  case 'level':ready=Number(level)>=count;break;
  case 'kill':case 'boss':case 'story':case 'climb':ready=counter>=BigInt(count);break;
  case 'item':ready=quantity(s.target)>=BigInt(count);break;
+ case 'upgrade':ready=context.upgradeReady?.get(questId)??null;break;
  case 'white-belt':ready=quantity('starter-white-belt',0)>=1n;break;
  case 'spirit-point':ready=!!spirit&&(Number(spirit.points)>=count||Number(spirit.level)>1||Object.values(spirit.bonuses??{}).some(v=>Number(v)>0));break;
  case 'quest':ready=progress.some(q=>q.quest_id===s.requiredQuestId&&q.completed===true);break;
@@ -31,6 +32,6 @@ export function projectQuestCatalog(rows,mapId,context){
   if(!row.quest_id&&pre&&(!row.prerequisite_completed||(pre.stage!==undefined&&row.prerequisite_step!==pre.stage)))return [];
   const count=s.count??0,counter=BigInt(row.counter??0);
   const counted=['kill','boss','story','climb'].includes(s.requirement);
-  return [{id:row.id,name:q.name,started:!!row.quest_id,stepIndex:index,dialog:s.dialog??'',button:s.button??'',requirement:s.requirement,target:s.target??'',count,counter:counter.toString(),counterReady:counted?counter>=BigInt(count):null,scriptedDefeat:s.scriptedDefeat===true,requirementReady:requirementStatus(s,counter,context),rewards:(s.rewards??[{type:s.rewardType??'none',item:s.rewardItem,amount:s.rewardAmount??0}]).filter(r=>r.type!=='none').map(r=>({type:r.type,item:r.item??null,amount:r.amount,enhancement:r.enhancement??0})),rewardOnClear:s.requirement==='climb'&&s.climb?.rewardOnClear===true,additionalItems:(s.additionalItems??[]).map(i=>({itemId:i.itemId,quantity:i.quantity}))}];
+  return [{id:row.id,name:q.name,started:!!row.quest_id,stepIndex:index,dialog:s.dialog??'',button:s.button??'',requirement:s.requirement,target:s.target??'',count,counter:counter.toString(),counterReady:counted?counter>=BigInt(count):null,scriptedDefeat:s.scriptedDefeat===true,requirementReady:requirementStatus(s,counter,context,row.id),rewards:(s.rewards??[{type:s.rewardType??'none',item:s.rewardItem,amount:s.rewardAmount??0}]).filter(r=>r.type!=='none').map(r=>({type:r.type,item:r.item??null,amount:r.amount,enhancement:r.enhancement??0})),rewardOnClear:s.requirement==='climb'&&s.climb?.rewardOnClear===true,additionalItems:(s.additionalItems??[]).map(i=>({itemId:i.itemId,quantity:i.quantity}))}];
  });
 }

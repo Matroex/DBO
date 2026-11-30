@@ -48,3 +48,12 @@ test('unstarted editor quest appears on its first stage map rather than its asso
  assert.equal(projectQuestCatalog([collector],'armyBase')[0].id,collector.id);
  assert.deepEqual(projectQuestCatalog([collector],'nowa-mapa-5'),[]);
 });
+
+test('scripted upgrade readiness reflects actual eligible inventory instances and additional costs',()=>{
+ const q={...row,quest_id:'q',data:{...row.data,steps:[{mapId:'a',requirement:'upgrade',count:1,additionalItems:[{itemId:'fee',quantity:1}]}]}};
+ const inventory=[{definition_id:'fee',upgrade_level:0,quantity:'1'}];
+ assert.equal(projectQuestCatalog([q],'a',{inventory})[0].requirementReady,null);
+ assert.equal(projectQuestCatalog([q],'a',{inventory,upgradeReady:new Map([['q',false]])})[0].requirementReady,false);
+ assert.equal(projectQuestCatalog([q],'a',{inventory,upgradeReady:new Map([['q',true]])})[0].requirementReady,true);
+ assert.equal(projectQuestCatalog([q],'a',{inventory:[],upgradeReady:new Map([['q',true]])})[0].requirementReady,false);
+});

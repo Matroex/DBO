@@ -206,6 +206,7 @@ test('collector quest consumes exact materials and upgrades selected item once, 
    assert.equal(await qty(item),1);
    await assert.rejects(service.claim(...args,step),/quest_step_conflict/);
   }
+  assert.equal((await service.catalog(account.id,hero.id)).find(q=>q.id===id).requirementReady,true);
   const candidates=await service.upgradeCandidates(...args,4),selected=candidates.find(i=>i.from===2&&i.to===9);
   assert.ok(selected);
   assert.ok(!candidates.some(i=>i.from>=9));

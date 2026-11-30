@@ -173,7 +173,7 @@ export class QuestService{
  async catalog(accountId,characterId){
   return locked(this.pool,accountId,characterId,async (c,hero)=>{
    const {rows:[loc]}=await c.query('SELECT map_id FROM character_world_location WHERE character_id=$1',[characterId]);
-   const {rows}=await c.query(`SELECT d.definition_id AS id,d.data,p.step_index,p.completed,p.quest_id,k.counter,pre.completed AS prerequisite_completed,pre.step_index AS prerequisite_step
+   const {rows}=await c.query(`SELECT d.definition_id AS id,d.revision_id,d.data,p.step_index,p.completed,p.quest_id,k.counter,pre.completed AS prerequisite_completed,pre.step_index AS prerequisite_step
     FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id
     LEFT JOIN character_quest_progress p ON p.character_id=$1 AND p.quest_id=d.definition_id
     LEFT JOIN character_quest_step_counters k ON k.character_id=p.character_id AND k.quest_id=p.quest_id AND k.step_index=p.step_index
@@ -184,7 +184,17 @@ export class QuestService{
    const progress=(await c.query('SELECT quest_id,completed FROM character_quest_progress WHERE character_id=$1',[characterId])).rows;
    const counters=(await c.query('SELECT quest_id,step_index,counter FROM character_quest_step_counters WHERE character_id=$1',[characterId])).rows;
    const spirit=(await c.query('SELECT level,points,bonuses FROM character_spirit_progress WHERE character_id=$1',[characterId])).rows[0];
-   return projectQuestCatalog(rows,loc?.map_id,{level:hero.level,inventory,progress,counters,spirit});
+   // A scripted upgrade is ready only when a compatible bag instance exists.
+   // Use the same pinned revision and candidate policy as the mutation endpoint.
+   const upgradeReady=new Map();
+   for(const row of rows){
+    const step=row.data?.steps?.[row.step_index??0];
+    if(row.quest_id&&!row.completed&&step?.requirement==='upgrade'&&step.mapId===loc?.map_id){
+     const candidates=await listQuestUpgradeItems(c,{characterId,revisionId:row.revision_id,step});
+     upgradeReady.set(row.id,candidates.length>0);
+    }
+   }
+   return projectQuestCatalog(rows,loc?.map_id,{level:hero.level,inventory,progress,counters,spirit,upgradeReady});
   });
  }
  async list(accountId,characterId){
