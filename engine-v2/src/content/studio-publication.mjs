@@ -1,4 +1,4 @@
-import {auditPersistedItems,auditPersistedIdentities,auditPendingTournamentRewards,auditActiveBattleCatalogs} from './studio-runtime-compatibility.mjs';
+import {auditPersistedItems,auditPersistedIdentities,auditPendingTournamentRewards,auditActiveBattleCatalogs,auditPendingQuestRewards} from './studio-runtime-compatibility.mjs';
 import {createHash} from 'node:crypto';
 import {auditStudioContent} from './studio-audit.mjs';
 // JSON object property order is not a content change. Array order remains significant.
@@ -21,7 +21,8 @@ export class StudioPublication{
   const items=await auditPersistedItems(this.pool,revisionId),identities=await auditPersistedIdentities(this.pool,revisionId);
   const rewards=await auditPendingTournamentRewards(this.pool,revisionId);
   const battles=await auditActiveBattleCatalogs(this.pool,revisionId);
-  return {...report,ok:report.ok&&items.ok&&identities.ok&&rewards.ok&&battles.ok,runtimeIssues:[...items.issues,...identities.issues,...rewards.issues,...battles.issues],fingerprint:fingerprint(revisionId,rows,maps)};
+  const quests=await auditPendingQuestRewards(this.pool,revisionId);
+  return {...report,ok:report.ok&&items.ok&&identities.ok&&rewards.ok&&battles.ok&&quests.ok,runtimeIssues:[...items.issues,...identities.issues,...rewards.issues,...battles.issues,...quests.issues],fingerprint:fingerprint(revisionId,rows,maps)};
  }
  async activate({revisionId,expectedPublishedId,expectedFingerprint,actorAccountId,loadMaps,restore=false}){
   if(!actorAccountId)throw Error('content_actor_required');
@@ -47,6 +48,7 @@ export class StudioPublication{
    if(!identities.ok)throw Error('content_runtime_conflict');
    if(!(await auditPendingTournamentRewards(c,revisionId)).ok)throw Error('content_runtime_conflict');
    if(!(await auditActiveBattleCatalogs(c,revisionId)).ok)throw Error('content_runtime_conflict');
+   if(!(await auditPendingQuestRewards(c,revisionId)).ok)throw Error('content_runtime_conflict');
    await c.query("UPDATE content_revisions SET status='archived' WHERE id=$1",[base.id]);
    await c.query("UPDATE content_revisions SET status='published' WHERE id=$1",[target.id]);
    await c.query('INSERT INTO content_studio_publication_log(previous_revision_id,revision_id,actor_account_id,action) VALUES($1,$2,$3,$4)',[base.id,target.id,actorAccountId,restore?'restore':'publish']);
