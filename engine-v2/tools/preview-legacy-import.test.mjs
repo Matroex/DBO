@@ -10,9 +10,9 @@ test('legacy migration dry run validates references without exposing private dat
  assert.ok(!JSON.stringify(report).includes('99999999999999999999'));assert.ok(!JSON.stringify(report).includes('Tester'));
 });
 test('preview identifies unknown items, unsupported modifiers, invalid values and unmapped progression',()=>{
- const report=previewLegacyImport(bundle({'dboidle_inventory_v1_':'["missing","sword~1~q4","sword~bcritChance:999:0"]','dboidle_gold_v1_':'-1','dboidle_training_v1_':'{}'}),definitions);
+ const report=previewLegacyImport(bundle({'dboidle_inventory_v1_':'["missing","sword~1~q4","sword~bcritChance:999:0"]','dboidle_gold_v1_':'-1','dboidle_craft_pending_v1_':'{}'}),definitions);
  assert.deepEqual(report.rows[0].issues,['invalid_currency:dboidle_gold_v1_','item_modifier_mapping_required:sword','missing_item_definition:missing','unsupported_item_quality:sword']);
- assert.deepEqual(report.rows[0].unmappedFields,['dboidle_training_v1_']);assert.equal(report.requiresManualReview,1);
+ assert.deepEqual(report.rows[0].unmappedFields,['dboidle_craft_pending_v1_']);assert.equal(report.requiresManualReview,1);
 });
 test('preview rejects duplicate character identities and unsupported bundles',()=>{
  const data=bundle();data.accounts[0].characters.push(data.accounts[0].characters[0]);

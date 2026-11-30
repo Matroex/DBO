@@ -70,3 +70,6 @@ Import testowy obsługuje stare wzmocnienie `~p`, dokładnie zapisane bonusy pla
 
 ## Liczniki pulpitu i bossów
 Import zachowuje sławę (również ujemną), punkty walki, turnieje, smocze kule, medale i osiągnięcia. Historyczne zwycięstwa PvP/bossów przechowywane są osobno od autentycznych rekordów serwera i sumowane w profilu. Dzienne wykorzystanie limitu bossów z legacy jest doliczane przy starcie i rozliczaniu walki; nie tworzymy fikcyjnych walk ani nagród. Niejednoznaczne mapy bossów, niezgodne daty/strefy czasowe i nieobsługiwane tytuły zatrzymują import. Import wciąż wyłącznie w bazie testowej.
+
+## Trening i przedmiot w oknie ulepszania
+Import odtwarza pojedynczy trening atrybutu z oryginalnym czasem rozpoczęcia/zakończenia i utrwaloną nagrodą. Trening zakończony pozostaje do odbioru, a nie jest przyznawany automatycznie. Dwa nieodebrane treningi, sesje duchowe i aktywne walki wymagają rozliczenia przed importem. Przedmiot z okna ulepszania wraca do plecaka (pierwotna pozycja, a gdy zajęta – pierwsza wolna), zachowując jakość, ulepszenia i atrybuty. Wygasłe efekty zielonych/fioletowych fasolek nie blokują importu, aktywne wymagają zakończenia efektu, ponieważ V2 nie obsługuje jeszcze ich trwałego stanu między walkami. Aktywności dzienne oraz nierozliczone wytwarzanie nadal wymagają odrębnej implementacji.

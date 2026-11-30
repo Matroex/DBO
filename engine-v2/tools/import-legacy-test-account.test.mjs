@@ -13,7 +13,7 @@ test('import plan preserves enhanced quality, bag positions, stack counts and ex
  assert.equal(p.wallets.gold,'99999999999999999999');
 });
 test('import refuses unmapped progression instead of silently losing data',()=>{
- const b=bundle();b.accounts[0].characters[0].save.dboidle_training_v1_='{}';
+ const b=bundle();b.accounts[0].characters[0].save.dboidle_craft_pending_v1_='{}';
  assert.throws(()=>buildLegacyImportPlan(b,definitions,'legacy'),/legacy_import_review_required/);
 });
 test('import cannot write to a normal game database',async()=>{
@@ -45,4 +45,14 @@ test('bag and worn loadouts retain exact attributes and original positions',()=>
  assert.equal(p.items[0].bagSlot,125);
  assert.deepEqual(p.items.at(-1).attributes,{plans:[['critDamage',7,0]]});
  assert.equal(p.items.at(-1).equipmentSlot,'pvp:bron');
+});
+
+test('upgrade window item returns to its original free cell, with its exact bonuses',()=>{
+ const b=bundle(),save=b.accounts[0].characters[0].save;
+ save.dboidle_upgrade_slot_v1_=JSON.stringify({ref:'sword~3~p~bcritChance:5:0',position:{page:2,cell:6}});
+ let [p]=buildLegacyImportPlan(b,definitions,'legacy');
+ assert.equal(p.items.length,3);assert.equal(p.items.at(-1).bagSlot,126);
+ assert.deepEqual(p.items.at(-1).attributes,{reinforced:true,plans:[['critChance',5,0]]});
+ save.dboidle_upgrade_slot_v1_=JSON.stringify({ref:'sword~3',position:{page:2,cell:5}});
+ [p]=buildLegacyImportPlan(b,definitions,'legacy');assert.equal(p.items.at(-1).bagSlot,0);assert.equal(p.items[0].bagSlot,125);
 });

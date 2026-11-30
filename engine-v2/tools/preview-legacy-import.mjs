@@ -1,3 +1,4 @@
+import {sessionKeys,legacyTraining,legacyUpgradeSlot,reviewLegacyZen} from './legacy-sessions.mjs';
 import {activityKeys,legacyActivities} from './legacy-activities.mjs';
 import {legacyItemAttributes} from './legacy-item-attributes.mjs';
 import {questKeys,legacyQuests,legacyQuestBonuses} from './legacy-quests.mjs';
@@ -11,7 +12,7 @@ const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const attributes=['strength','speed','endurance','intelligence','ki'];
 const raceIds=new Map([['Saiyan','saiyan'],['Ziemianin','ziemianin']]);
 const decimal=x=>typeof x==='number'&&Number.isSafeInteger(x)&&x>=0?String(x):typeof x==='string'&&/^\d{1,40}$/.test(x)?BigInt(x).toString():null;
-export const knownKeys={...progressKeys,...worldKeys,...questKeys,...activityKeys,inventory:'dboidle_inventory_v1_',positions:'dboidle_inventory_positions_v1_',equipment:'dboidle_equipped_v1_',gold:'dboidle_gold_v1_',zeni:'dboidle_premium_v1_',dragon:'dboidle_dragon_wallet_v1_'};
+export const knownKeys={...progressKeys,...worldKeys,...questKeys,...activityKeys,...sessionKeys,inventory:'dboidle_inventory_v1_',positions:'dboidle_inventory_positions_v1_',equipment:'dboidle_equipped_v1_',gold:'dboidle_gold_v1_',zeni:'dboidle_premium_v1_',dragon:'dboidle_dragon_wallet_v1_'};
 export function decodeLegacyItemRef(ref){
  if(typeof ref!=='string'||!ref.length||ref.length>4096)return null;
  const value=ref==='starter-white-belt-plus-one'?'starter-white-belt~1':ref;
@@ -66,6 +67,15 @@ export function previewLegacyImport(bundle,definitions,{maps=[]}={}){
      else for(const pos of layout.positions)if(pos!==null&&(!record(pos)||!Number.isInteger(pos.page)||pos.page<0||pos.page>=100||!Number.isInteger(pos.cell)||pos.cell<0||pos.cell>=60))issues.add('invalid_inventory_position');
     }
    }
+   try{
+    const selected=legacyUpgradeSlot(save);
+    if(selected){
+     const d=items.get(decodeLegacyItemRef(selected.ref)?.id);
+     checkRef(selected.ref);
+     if(!d||d.stackable!==false||!isEquipmentSlot(d.slot))issues.add('legacy_upgrade_slot_invalid');
+     if(Array.isArray(bag)&&bag.length>=6000)issues.add('invalid_inventory');
+    }
+   }catch(e){issues.add(e.message);}
    if(!record(equipment))issues.add('invalid_equipment');
    else for(const [set,slots] of Object.entries(equipment)){
     if(!['Główny','PvP'].includes(set)||!record(slots)){issues.add('invalid_equipment_set');continue;}
@@ -74,6 +84,8 @@ export function previewLegacyImport(bundle,definitions,{maps=[]}={}){
    for(const field of [knownKeys.gold,knownKeys.zeni])if(Object.hasOwn(save,field)&&decimal(save[field])===null)issues.add('invalid_currency:'+field);
    const dragon=read(knownKeys.dragon,{coins:0});
    if(!record(dragon)||decimal(dragon.coins)===null)issues.add('invalid_currency:'+knownKeys.dragon);
+   try{legacyTraining(save,c.level);}catch(e){issues.add(e.message);}
+   try{reviewLegacyZen(save);}catch(e){issues.add(e.message);}
    try{legacyActivities(save,definitions);}catch(e){issues.add(e.message);}
    let progress;try{progress=legacyProgress(save,c.level,definitions);}catch{issues.add('legacy_progress_mapping_invalid');}
    if(progress){try{legacyWorld(save,progress,maps);}catch(e){issues.add(e.message);}try{legacyQuestBonuses(c,legacyQuests(save,definitions,progress));}catch(e){issues.add(e.message);}}

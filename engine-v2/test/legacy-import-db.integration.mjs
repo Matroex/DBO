@@ -1,3 +1,4 @@
+import {TrainingService} from '../src/character/training-service.mjs';
 import {CharacterService} from '../src/character/service.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,6 +18,9 @@ test('disposable legacy import persists once, preserves exact wallet and rolls b
   character.questRewards={'lagoon-training-dummies-10-v1':true,'mountain-wanderer-stats-v1':true,'mountain-wanderer-defense-v1':true};
   save.dboidle_mountain_wanderer_v1_=JSON.stringify({state:'bean-completed',kills:50});
   save.dboidle_equipped_v1_=JSON.stringify({'Główny':{pas:'starter-white-belt~1~p~bdefense:100:0'}});
+  const startedAt=Date.now()-7200000;
+  save.dboidle_training_v1_=JSON.stringify({body:{attribute:'Siła',hours:1,levelAtStart:15,reward:17,startedAt,endsAt:startedAt+3600000}});
+  save.dboidle_upgrade_slot_v1_=JSON.stringify({ref:'starter-white-belt~2',position:{page:1,cell:4}});
   save.dboidle_dashboard_v1_=JSON.stringify({battlePoints:1234,fame:-20,bosses:5,pvpWins:7,tournaments:2});
   save.dboidle_forest_boss_wins_daily_v1_=JSON.stringify({byBoss:{centralForest:{day:'2026-11-30',used:3,lastWin:Date.parse('2026-11-30T12:00:00Z')}}});
   save.dboidle_quest_laguna_v1_=JSON.stringify({state:'completed',kills:10});
@@ -33,6 +37,11 @@ test('disposable legacy import persists once, preserves exact wallet and rolls b
   assert.equal(profile.dashboardMetrics.tournaments,'2');assert.equal(profile.battleStats.bossWins,'5');assert.equal(profile.battleStats.pvpWins,'7');
   assert.equal((await pool.query('SELECT count(*)::int AS n FROM battle_records WHERE character_id=$1',[hero.id])).rows[0].n,0);
   assert.deepEqual((await pool.query('SELECT boss_id,used,victory_day::text AS day FROM legacy_boss_daily_usage WHERE character_id=$1',[hero.id])).rows,[{boss_id:'centralforest:boss',used:3,day:'2026-11-30'}]);
+  const trainer=new TrainingService(pool),job=await trainer.status(account.id,hero.id);
+  assert.equal(job.ready,true);assert.deepEqual(job.parameters,{attribute:'strength',hours:1,levelAtStart:15,reward:17});
+  assert.equal((await pool.query("SELECT value::text FROM character_stats WHERE character_id=$1 AND stat_id='strength'",[hero.id])).rows[0].value,'4');
+  await trainer.finish(account.id,hero.id,job.id);await trainer.finish(account.id,hero.id,job.id);
+  assert.equal((await pool.query("SELECT value::text FROM character_stats WHERE character_id=$1 AND stat_id='strength'",[hero.id])).rows[0].value,'21');
   const {rows:[location]}=await pool.query('SELECT map_id,position_x,position_y FROM character_world_location WHERE character_id=$1',[hero.id]);
   assert.equal(location.map_id,'laguna');assert.equal(Number(location.position_x),725);assert.equal(Number(location.position_y),552);
   const {rows:[settings]}=await pool.query('SELECT settings FROM character_world_settings WHERE character_id=$1',[hero.id]);
@@ -44,8 +53,8 @@ test('disposable legacy import persists once, preserves exact wallet and rolls b
   assert.equal((await pool.query('SELECT counter FROM character_quest_step_counters WHERE character_id=$1 AND quest_id=$2 AND step_index=1',[hero.id,'lagoon-training-dummies'])).rows[0].counter,'10');
   const {rows:[wallet]}=await pool.query("SELECT balance FROM wallets WHERE character_id=$1 AND currency_id='gold'",[hero.id]);
   assert.equal(wallet.balance,'99999999999999999999');
-  const {rows:items}=await pool.query('SELECT definition_id,quality_id,quantity,bag_slot FROM inventory_items WHERE character_id=$1 AND bag_slot IS NOT NULL',[hero.id]);
-  assert.deepEqual(items,[{definition_id:'dragon-ball-dust',quality_id:'common',quantity:'2',bag_slot:63}]);
+  const {rows:items}=await pool.query('SELECT definition_id,quality_id,quantity,bag_slot FROM inventory_items WHERE character_id=$1 AND bag_slot IS NOT NULL ORDER BY bag_slot',[hero.id]);
+  assert.equal(items.length,2);assert.deepEqual(items[0],{definition_id:'dragon-ball-dust',quality_id:'common',quantity:'2',bag_slot:63});assert.equal(items[1].definition_id,'starter-white-belt');assert.equal(items[1].bag_slot,64);
   const {rows:[worn]}=await pool.query("SELECT definition_id,upgrade_level,attributes FROM inventory_items WHERE character_id=$1 AND equipment_slot='main:pas'",[hero.id]);
   assert.deepEqual(worn,{definition_id:'starter-white-belt',upgrade_level:1,attributes:{reinforced:true,plans:[['defense',100,0]]}});
   assert.equal((await pool.query('SELECT experience FROM character_smith_progress WHERE character_id=$1',[hero.id])).rows[0].experience,100);
