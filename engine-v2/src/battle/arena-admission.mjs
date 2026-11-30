@@ -1,0 +1,17 @@
+// Internal admission helpers. Caller owns the transaction and locks both participants.
+export const arenaDailyLimit=10;
+export const arenaCooldownMinutes=30;
+export async function arenaAdmission(c,characterId,opponentId,operationId){
+ const {rows:[previous]}=await c.query('SELECT battle_id,opponent_id,player_fame_delta::text,opponent_fame_delta::text FROM arena_matches WHERE character_id=$1 AND operation_id=$2',[characterId,operationId]);
+ if(previous){
+  if(previous.opponent_id!==opponentId)throw Error('operation_conflict');
+  return {previous};
+ }
+ const {rows:[limits]}=await c.query("SELECT count(*) FILTER (WHERE (started_at AT TIME ZONE 'Europe/Warsaw')::date=(now() AT TIME ZONE 'Europe/Warsaw')::date)::int AS used,COALESCE(bool_or(opponent_id=$2 AND started_at>now()-interval '30 minutes'),false) AS cooldown FROM arena_matches WHERE character_id=$1 AND (started_at>=date_trunc('day',now() AT TIME ZONE 'Europe/Warsaw') AT TIME ZONE 'Europe/Warsaw' OR started_at>now()-interval '30 minutes')",[characterId,opponentId]);
+ if(limits.used>=arenaDailyLimit)throw Error('arena_daily_limit');
+ if(limits.cooldown)throw Error('arena_opponent_cooldown');
+ return {remaining:arenaDailyLimit-limits.used};
+}
+export async function recordArenaMatch(c,{battleId,characterId,opponentId,operationId,fame}){
+ await c.query('INSERT INTO arena_matches(battle_id,character_id,opponent_id,operation_id,player_fame_delta,opponent_fame_delta) VALUES($1,$2,$3,$4,$5,$6)',[battleId,characterId,opponentId,operationId,fame.player,fame.opponent]);
+}
