@@ -42,11 +42,21 @@ async function checkBrowser(base,mapCount){
   await page.getByRole('button',{name:'Zaloguj GM'}).click();
   await page.locator('#workspace').waitFor({state:'visible'});
   assert.equal(await page.locator('#maps option').count(),mapCount);
+  await page.getByText('Definicja JSON',{exact:true}).click();
   const definition=page.locator('#definition');
   const map=JSON.parse(await definition.inputValue());
   await definition.fill(JSON.stringify({...map,npc:[null]}));
   await page.locator('#apply').click();
   assert.match(await page.locator('#status').textContent(),/pozycje w granicach mapy/);
+  await definition.fill(JSON.stringify({...map,name:map.name+' — szkic testowy'}));
+  await page.locator('#apply').click();
+  const saved=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/v1/gm/world-editor/save');
+  await page.locator('#save').click();
+  const response=await saved;
+  assert.equal(response.status(),200);
+  const draft=await response.json();
+  assert.equal(draft.snapshot.maps.find(m=>m.id===map.id).name,map.name+' — szkic testowy');
+  await page.locator('#status').getByText('Zapisano szkic.',{exact:true}).waitFor({state:'visible'});
   assert.deepEqual(errors,[],'Map editor raised a browser error');
  }finally{await browser.close();}
 }
