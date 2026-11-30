@@ -1,3 +1,5 @@
+import {findTowerInputs} from './helpers/journey-tower.mjs';
+import {TOWER_TICK_MS} from '../src/battle/tower-climb.mjs';
 import {findTestWalk} from './helpers/journey-walk.mjs';
 import {isNearWorldEncounter} from '../src/battle/world-encounter-geometry.mjs';
 import {loadIslandRaster} from '../src/battle/world-island-raster.mjs';
@@ -23,7 +25,7 @@ test('new player earns starter quest rewards and travels to the island through a
   const editor=new WorldEditorRepository(pool),publication=new WorldEditorPublication(pool);
   const admin=await new AuthService(pool).register('journey_fixture_admin','test-password');
   const snapshot=await runtime.initialSnapshot();
-  snapshot.maps=snapshot.maps.filter(m=>['laguna','island','forest','mountain','stadium','centralForest'].includes(m.id));
+  snapshot.maps=snapshot.maps.filter(m=>['laguna','island','forest','mountain','stadium','centralForest','highTowerForest','mountainLake'].includes(m.id));
   for(const m of snapshot.maps)m.portals=m.portals.filter(p=>snapshot.maps.some(d=>d.id===p.to));
   const island=snapshot.maps.find(m=>m.id==='island');
   assert.equal(island.geometry,null,'Original island geometry still needs a real raster review');
@@ -31,7 +33,7 @@ test('new player earns starter quest rewards and travels to the island through a
   const candidate=await publication.publish({revisionId:first.id,actorAccountId:admin.id});
   assert.equal(await publication.active(),null);
   const approval=await publication.approveGeometry({publicationId:candidate.id,actorAccountId:admin.id});
-  assert.ok(approval.approvedMapIds.includes('laguna'));assert.ok(approval.approvedMapIds.includes('forest'));assert.ok(approval.approvedMapIds.includes('stadium'));assert.ok(!approval.approvedMapIds.includes('island'));
+  assert.ok(approval.approvedMapIds.includes('laguna'));assert.ok(approval.approvedMapIds.includes('forest'));assert.ok(approval.approvedMapIds.includes('stadium'));assert.ok(approval.approvedMapIds.includes('centralForest'));assert.ok(approval.approvedMapIds.includes('highTowerForest'));assert.ok(!approval.approvedMapIds.includes('island'));
   server=makeServer({pool,worldRuntimeAdapters:runtime.adapters,worldLab:true,worldEditorInitial:runtime.initialSnapshot,onInternalError:e=>console.error(e.stack??e)}).listen(0,'127.0.0.1');
   await once(server,'listening');
   const base='http://127.0.0.1:'+server.address().port;
@@ -310,7 +312,89 @@ test('new player earns starter quest rewards and travels to the island through a
    assert.equal((await get('/world-map')).map.geometryApproved,true);
    await start('central-forest-woodcutter');
    await claim('central-forest-woodcutter',0);
-   assert.equal((await claim('central-forest-woodcutter',1,409)).error,'quest_requirement_unmet');
+   const woodcutter='central-forest-woodcutter',tower='high-tower-journey';
+   assert.equal((await claim(woodcutter,1,409)).error,'quest_requirement_unmet');
+   // Train using earned levels; no changes to the published combat or enemy stats.
+   for(const attribute of ['strength','speed','endurance','intelligence','ki'])await train(attribute,6);
+   const victory=await post('/quests/fight',{questId:woodcutter,expectedStep:1});
+   assert.equal(victory.battle.outcome,'win');await claim(woodcutter,1);
+   const coinsBefore=BigInt((await get('')).wallets.dragon_coin??0);
+   await claim(woodcutter,2);
+   assert.equal(BigInt((await get('')).wallets.dragon_coin),coinsBefore+5n);
+   assert.equal((await claim(woodcutter,3)).progress.completed,true);
+   const portal=central.portals.find(p=>p.to==='highTowerForest');assert.ok(portal);
+   const portalId=portal.portalId??('xy:'+portal.x+':'+portal.y);
+   assert.equal((await post('/world-position/portal',{portalId},409)).error,'portal_out_of_range');
+   const portalWalk=findTestWalk(central.geometry,centralPos,p=>Math.hypot(p.x-portal.x,p.y-portal.y)<50);
+   assert.ok(portalWalk,'Route to tower forest portal');
+   for(const p of portalWalk){await sleep(105);await post('/world-position/move',p);}
+   const entered=(await post('/world-position/portal',{portalId})).position;
+   assert.equal(entered.mapId,'highTowerForest');
+   assert.equal((await get('/world-map')).map.geometryApproved,true);
+   assert.equal((await start(tower)).progress.step_index,0);
+   await claim(tower,0);
+   assert.equal((await claim(tower,1,409)).error,'quest_requirement_unmet');
+   assert.equal((await post('/quests/fight',{questId:tower,expectedStep:1})).battle.outcome,'win');
+   await claim(tower,1);for(const step of [2,3,4])await claim(tower,step);
+   assert.equal((await post('/quests/fight',{questId:tower,expectedStep:5})).battle.outcome,'win');
+   const parts=async()=> (await inventory()).items.filter(i=>i.definition_id==='smith-upgrade-2').reduce((n,i)=>n+Number(i.quantity),0);
+   const partsBefore=await parts(),xpBefore=await get('');
+   await claim(tower,5);
+   assert.equal(await parts(),partsBefore+2);
+   assert.ok((await get('')).level>xpBefore.level||BigInt((await get('')).experience)>BigInt(xpBefore.experience));
+   await claim(tower,6);
+   const bonus=async key=>Number((await pool.query('SELECT value FROM character_quest_bonuses WHERE character_id=$1 AND bonus_id=$2',[hero.id,key])).rows[0]?.value??0);
+   const hpBefore=await bonus('questMaxHp');
+   await claim(tower,7);
+   assert.equal(await bonus('questMaxHp'),hpBefore-20);
+   assert.equal((await claim(tower,7,409)).error,'quest_step_conflict');
+   assert.equal(await bonus('questMaxHp'),hpBefore-20);
+   const scripted=(await pool.query("SELECT count(*)::int AS n FROM battle_records WHERE character_id=$1 AND mode='story' AND outcome='loss' AND result->>'scriptedDefeat'='true' AND result->>'questId'=$2",[hero.id,tower])).rows[0];
+   assert.equal(scripted.n,1);
+   await claim(tower,8);await claim(tower,9);
+   const inputs=findTowerInputs();assert.ok(inputs?.length);
+   const strength=async()=>Number((await get('')).stats.strength);
+   const speedBefore=await bonus('questAttackSpeedPct'),strengthBefore=await strength();
+   async function climb(step,checkReward){
+    assert.equal((await claim(tower,step,409)).error,'quest_requirement_unmet');
+    const initial=(await post('/quests/climb-start',{questId:tower,expectedStep:step})).session;
+    const session=(await post('/quests/climb-start',{questId:tower,expectedStep:step})).session;
+    assert.notEqual(initial.sessionId,session.sessionId);
+    const tick=(sessionId,expectedTick,values,status=200)=>post('/quests/climb-tick',{questId:tower,expectedStep:step,sessionId,expectedTick,inputs:values},status);
+    assert.equal((await tick(initial.sessionId,0,[1],409)).error,'climb_session_conflict');
+    assert.equal((await tick(session.sessionId,0,Array(100).fill(1),409)).error,'climb_tick_conflict');
+    // Allow only the elapsed time, not a cleared state. Real inputs go through
+    // the server's collision and tick checks; the test never writes state.
+    await pool.query("UPDATE character_tower_sessions SET started_at=clock_timestamp()-($2::int*interval '1 millisecond') WHERE session_id=$1",[session.sessionId,(inputs.length+100)*TOWER_TICK_MS]);
+    let state=session.state;
+    for(let i=0;i<inputs.length;i+=100){
+     const response=await tick(session.sessionId,state.tick,inputs.slice(i,i+100));
+     state=response.session.state;
+     if(i===0&&!state.cleared)assert.equal((await tick(session.sessionId,0,[1],409)).error,'climb_tick_conflict');
+    }
+    assert.equal(state.cleared,true);await checkReward();
+    assert.equal((await tick(session.sessionId,state.tick,[1])).session.state.cleared,true);
+    await checkReward();
+    await claim(tower,step);await checkReward();
+    assert.equal((await claim(tower,step,409)).error,'quest_step_conflict');
+   }
+   await climb(10,async()=>assert.equal(await strength(),strengthBefore+50));
+   await claim(tower,11);await claim(tower,12);
+   await climb(13,async()=>assert.equal(await bonus('questAttackSpeedPct'),speedBefore+10));
+   await claim(tower,14);
+   await climb(15,async()=>assert.equal(await strength(),strengthBefore+100));
+   const bagsBefore=(await inventory()).items.filter(i=>i.definition_id==='senzu-bean-bag').reduce((n,i)=>n+Number(i.quantity),0);
+   await claim(tower,16);
+   assert.equal((await inventory()).items.filter(i=>i.definition_id==='senzu-bean-bag').reduce((n,i)=>n+Number(i.quantity),0),bagsBefore+1);
+   const redBeans=(await inventory()).items.filter(i=>i.definition_id==='zen-bean-red').reduce((n,i)=>n+Number(i.quantity),0);
+   if(!redBeans){const bag=(await inventory()).items.find(i=>i.definition_id==='senzu-bean-bag');await post('/inventory',{action:'open',itemId:bag.id,operationId:randomUUID()});}
+   await claim(tower,17);
+   assert.equal(await bonus('questMaxHp'),hpBefore+30);
+   if((await get('')).level<35)assert.equal((await claim(tower,18,409)).error,'quest_requirement_unmet');
+   await request('/api/v1/auth/logout',{});
+   token=(await request('/api/v1/auth/login',credentials)).token;
+   assert.equal((await get('/world-position')).position.mapId,'highTowerForest');
+   assert.equal((await get('/quests')).quests.find(q=>q.quest_id===tower).step_index,18);
   }finally{Math.random=originalRandom;}
  }finally{if(server)await new Promise(resolve=>server.close(resolve));await pool.end();}
 });
