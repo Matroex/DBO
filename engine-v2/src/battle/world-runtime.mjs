@@ -1,3 +1,4 @@
+import {loadIslandRaster} from './world-island-raster.mjs';
 import {readFile} from 'node:fs/promises';
 import {loadWorldMoveSpeedPct,authorizeWorldPortal,loadMovementRules} from './world-travel-policy.mjs';
 import {createPortalResolver} from './world-portal-catalog.mjs';
@@ -6,10 +7,11 @@ import {createWorldMapCatalog} from './world-map-catalog.mjs';
 import {exportEditableWorld,validateEditableWorld} from './world-map-editor.mjs';
 
 // Only the trusted server chooses the source of map definitions. Drafts are never read by gameplay.
-export async function createWorldRuntime(pool,{pack,requireReviewedGeometry=true}={}){
+export async function createWorldRuntime(pool,{pack,islandRaster,requireReviewedGeometry=true}={}){
  if(!pool)throw Error('World runtime requires database');
  const source=pack??JSON.parse(await readFile(new URL('../../../data/gm-world-published.json',import.meta.url),'utf8'));
- const initial=validateEditableWorld(await exportEditableWorld(createWorldMapCatalog(source)));
+ const raster=islandRaster===undefined&&!pack?await loadIslandRaster():islandRaster;
+ const initial=validateEditableWorld(await exportEditableWorld(createWorldMapCatalog(source,{islandRaster:raster})));
  const initialSnapshot=async()=>structuredClone(initial);
  const catalog=createPublishedWorldCatalog(pool,initialSnapshot);
  const resolvePortal=createPortalResolver({

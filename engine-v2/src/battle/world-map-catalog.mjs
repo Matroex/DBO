@@ -1,18 +1,18 @@
 import {mountainLakeGeometry,mountainTownGeometry} from './world-water-geometry.mjs';
 import {legacyBaseGeometry} from './world-legacy-geometry.mjs';
-import {lagoonGeometry} from './world-starter-geometry.mjs';
+import {lagoonGeometry,islandGeometry} from './world-starter-geometry.mjs';
 import {legacyMapDefinitions} from './world-legacy-maps.mjs';
 import {creatorTerrainGeometry} from './world-terrain-geometry.mjs';
 import {creatorRectangleGeometry} from './world-creator-geometry.mjs';
 const portalKey=p=>p.portalId||('xy:'+p.x+':'+p.y);
 const point=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y);
 const inMap=(p,m)=>point(p)&&p.x>=0&&p.y>=0&&p.x<m.sizeX*32&&p.y<m.sizeY*32;
-export function createWorldMapCatalog(pack){
+export function createWorldMapCatalog(pack,{islandRaster=null}={}){
  if(pack?.version!==1||!Array.isArray(pack.maps))throw Error('invalid_world_publication');
  const originals=legacyMapDefinitions(),builtin=new Set(originals.map(m=>m.id));
  const maps=new Map(originals.map(m=>[m.id,{...m,portals:structuredClone(m.portals??(m.portal?[m.portal]:[]))}]));
  const geometry=new Map();
- for(const m of originals){const g=m.id==='laguna'?lagoonGeometry():m.id==='mountainLake'?mountainLakeGeometry():m.id==='mountainTown'?mountainTownGeometry():legacyBaseGeometry(m);if(g)geometry.set(m.id,g);}
+ for(const m of originals){const g=m.id==='laguna'?lagoonGeometry():m.id==='island'&&islandRaster?islandGeometry(islandRaster.rgba):m.id==='mountainLake'?mountainLakeGeometry():m.id==='mountainTown'?mountainTownGeometry():legacyBaseGeometry(m);if(g)geometry.set(m.id,g);}
  for(const raw of pack.maps){
   if(!raw||typeof raw.id!=='string'||!raw.id||maps.has(raw.id))throw Error('duplicate_or_invalid_map_id');
   const m=structuredClone(raw);

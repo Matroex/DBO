@@ -8,12 +8,16 @@ export function lagoonGeometry(){
 export function islandGeometry(rgba){
  if(!rgba||rgba.length!==900||!Array.from(rgba).every(v=>Number.isInteger(v)&&v>=0&&v<=255))throw Error('invalid_island_raster');
  const blocked=[];
- for(let y=0;y<15;y++)for(let x=0;x<15;x++){
+ const water=(x,y)=>{
   const i=(y*15+x)*4,r=rgba[i],g=rgba[i+1],b=rgba[i+2];
-  if(x<1||y<1||x>=14||y>=14||(b>r*1.18&&b>g*1.10&&b>90)){
-   // Each of the four legacy foot samples is offset by ±9 pixels.
-   for(const ox of [-9,9])for(const oy of [-9,9])blocked.push([x*32-ox,y*32-oy,(x+1)*32-ox,(y+1)*32-oy]);
-  }
+  return x<1||y<1||x>=14||y>=14||(b>r*1.18&&b>g*1.10&&b>90);
+ };
+ // The four shifted 32px rectangles overlap (18px separation), so their
+ // union is one rectangle expanded by 9px. Merge consecutive blocked cells.
+ for(let y=0;y<15;y++)for(let x=0;x<15;){
+  if(!water(x,y)){x++;continue;}
+  const start=x++;while(x<15&&water(x,y))x++;
+  blocked.push([start*32-9,y*32-9,x*32+9,(y+1)*32+9]);
  }
  return {width:480,height:480,blocked,complete:false};
 }

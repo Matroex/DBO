@@ -1,3 +1,4 @@
+import {loadIslandRaster} from '../src/battle/world-island-raster.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
@@ -78,7 +79,7 @@ test('new player earns starter quest rewards and travels to the island through a
   assert.ok(BigInt(stopped.earnedXp)>0n);
   await post('/world-battle/claim',{battleId:battle.id,sell:[]});
   assert.equal((await post('/world-battle/claim',{battleId:battle.id,sell:[]})).replayed,true);
-  const ready=(await get('/quests')).quests.find(q=>q.id===quest);assert.equal(ready.counter,'10');assert.equal(ready.requirementReady,true);
+  const ready=(await get('/quests/catalog')).catalog.find(q=>q.id===quest);assert.ok(ready);assert.equal(ready.counter,'10');assert.equal(ready.requirementReady,true);
   const before=await get('');
   assert.equal((await claim(quest,1)).progress.completed,true);
   const after=await get('');assert.equal(Number(after.stats.strength),Number(before.stats.strength)+10);
@@ -99,9 +100,10 @@ test('new player earns starter quest rewards and travels to the island through a
   // Unapproved island must refuse the teleport and leave progress intact.
   assert.equal((await claim(belt,3,503)).error,'quest_step_unsupported');
   assert.equal((await get('/world-position')).position.mapId,'laguna');
-  assert.equal((await get('/quests')).quests.find(q=>q.id===belt).stepIndex,3);
-  // Deliberately synthetic geometry for the integration test, never production content.
-  island.geometry=islandGeometry(Array(900).fill(0));
+  assert.equal((await get('/quests')).quests.find(q=>q.quest_id===belt).step_index,3);
+  // Decode the original asset from the checkout, not an invented walkable raster.
+  const raster=await loadIslandRaster();assert.ok(raster,'Original island PNG is required');
+  island.geometry=islandGeometry(raster.rgba);
   const second=await editor.save({snapshot,expectedRevisionId:first.id,actorAccountId:admin.id});
   const next=await publication.publish({revisionId:second.id,expectedPublicationId:candidate.id,actorAccountId:admin.id});
   assert.equal((await publication.active()).id,candidate.id);
@@ -117,6 +119,7 @@ test('new player earns starter quest rewards and travels to the island through a
   await request('/api/v1/auth/logout',{});
   token=(await request('/api/v1/auth/login',credentials)).token;
   assert.equal((await get('/world-position')).position.mapId,'island');
-  assert.equal((await get('/quests')).quests.some(q=>q.id==='island-krillin'),false);
+  assert.equal((await get('/quests/catalog')).catalog.some(q=>q.id==='island-krillin'),false);
+  assert.equal((await get('/quests')).quests.find(q=>q.quest_id==='island-krillin').completed,true);
  }finally{if(server)await new Promise(resolve=>server.close(resolve));await pool.end();}
 });

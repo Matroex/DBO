@@ -22,3 +22,15 @@ test('catalog imports published maps and preserves original encounter definition
 test('publication cannot overwrite a built-in or duplicate an ID',()=>{
  assert.throws(()=>createWorldMapCatalog({version:1,maps:[{id:'forest'}]}),/duplicate_or_invalid_map_id/);
 });
+
+import {loadIslandRaster} from '../src/battle/world-island-raster.mjs';
+import {validateWorldStep} from '../src/battle/world-movement.mjs';
+test('trusted original island raster yields a candidate, not automatically approved geometry',async()=>{
+ const raster=await loadIslandRaster();assert.ok(raster,'original PNG must be present in checkout');
+ assert.match(raster.sourceSha256,/^[a-f0-9]{64}$/);assert.equal(raster.rgba.length,900);
+ const catalog=createWorldMapCatalog({version:1,maps:[]},{islandRaster:raster});
+ const map=await catalog.loadMap(null,'island'),g=await catalog.loadGeometry(null,'island');
+ assert.equal(g.complete,false);assert.equal(g.width,480);assert.equal(g.height,480);
+ assert.ok(g.blocked.length>0);assert.ok(g.blocked.length<=225);
+ assert.deepEqual(validateWorldStep(g,map.spawn,map.spawn,1),map.spawn);
+});
