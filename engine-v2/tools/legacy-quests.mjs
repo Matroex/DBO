@@ -1,10 +1,11 @@
+import {validatePickup} from '../src/content/map-pickups.mjs';
 // Exact mappings from js/world.js and migrations 045, 046, 047, 048.
 export const questKeys={
  lagoon:'dboidle_quest_laguna_v1_',belt:'dboidle_quest_laguna_belt_v1_',transfer:'dboidle_quest_turtle_island_v1_',
  krillin:'dboidle_quest_island_krillin_v1_',students:'dboidle_quest_island_students_v1_',master:'dboidle_quest_master_krillin_v1_',camp:'dboidle_quest_master_camp_v1_',
  forestRoshi:'dboidle_forest_roshi_v1_',forestBulma:'dboidle_forest_bulma_v1_',wanderer:'dboidle_mountain_wanderer_v1_',woodcutter:'dboidle_central_woodcutter_v1_',
  father:'dboidle_central_lost_father_v1_',fisherman:'dboidle_central_fisherman_v1_',tower:'dboidle_high_tower_journey_v1_',north:'dboidle_north_journey_v1_',hunt:'dboidle_north_hunt_v1_',town:'dboidle_town_journey_v1_',treasures:'dboidle_town_treasures_v1_',
- mountain:'dboidle_mountain_roshi_v1_',stadium:'dboidle_stadium_tournament_v1_',editor:'dboidle_gm_quest_v1_'
+ mountain:'dboidle_mountain_roshi_v1_',stadium:'dboidle_stadium_tournament_v1_',editor:'dboidle_gm_quest_v1_',editorPickups:'dboidle_gm_pickup_v1_'
 };
 const fail=()=>{throw Error('legacy_quest_mapping_invalid');};
 const require=(ok)=>{if(!ok)fail();};
@@ -136,18 +137,19 @@ export function legacyQuests(save,definitions,progress){
   require(x&&Number.isInteger(x.stage)&&x.stage>=0&&x.stage<=shape.length);
   require(Number.isInteger(x.kills)&&x.kills>=0);
   require(x.won===undefined||typeof x.won==='boolean');
-  // Accepted-state pickups require their own migration; never discard that flag.
-  require(x.accepted===undefined||x.accepted===false);
+  require(x.accepted===undefined||typeof x.accepted==='boolean');
+  // V2 represents acceptance as a started quest at the current stage.
+  if(x.accepted===true)require(x.stage<shape.length&&definitions.some(d=>d.kind==='pickup'&&d.id!=='north-pickup-ball'&&d.data?.questId===id&&d.data.when==='accepted'&&d.data.stage===x.stage));
   const step=shape[x.stage],kind=step?.[0];
   require(kind==='kill'?x.kills<=step[1]:x.kills===0);
   require(x.won!==true||kind==='story');
-  if(id==='pierwsza-podroz-kontynuacja'&&(x.stage||x.won||x.kills))require(town.stage===5);
+  if(id==='pierwsza-podroz-kontynuacja'&&(x.stage||x.won||x.kills||x.accepted))require(town.stage===5);
   if(id==='nowy-quest-4'&&x.stage>=2)require(result.some(q=>q.id==='pierwsza-podroz-kontynuacja'&&q.completed));
   const counts={};
   for(let i=0;i<x.stage;i++)if(['kill','story'].includes(shape[i][0]))counts[i]=shape[i][1];
   if(kind==='kill')counts[x.stage]=x.kills;
   if(kind==='story'&&x.won)counts[x.stage]=1;
-  add(id,x.stage,shape,counts,!!x.won||x.kills>0);
+  add(id,x.stage,shape,counts,!!x.won||x.kills>0||x.accepted===true);
  }
  return result;
 }
@@ -216,12 +218,45 @@ export function legacyPickupClaims(character,quests,definitions,save){
   require(!hasBall||flag===true);
  }
  require(flag!==true||stage>=3);
- if(stage<4&&flag!==true)return [];
+ const claims=legacyEditorPickupClaims(save,quests,definitions);
+ if(stage<4&&flag!==true)return claims;
  const p=definitions.find(d=>d.kind==='pickup'&&d.id==='north-pickup-ball')?.data;
  const expected={id:'north-pickup-ball',mapId:'mountainLake',itemId:'quest-three-star-ball',x:720,y:784,amount:1,when:'accepted',questId:'north-journey',stage:3};
  require(p&&Object.entries(expected).every(([k,v])=>p[k]===v));
  require(definitions.some(d=>d.kind==='item'&&d.id===expected.itemId));
- return [expected.id];
+ return [...claims,expected.id];
+}
+// Stable pickup IDs suppress future collection only. Never grant inventory
+// based on a client receipt, and never accept unknown or native receipt IDs.
+export function legacyEditorPickupClaims(save,quests,definitions){
+ const defs=definitions.filter(d=>d.kind==='pickup'&&d.id!=='north-pickup-ball');
+ const receipts=read(save,questKeys.editorPickups,defs.map(d=>d.id),{});
+ const result=[];
+ for(const [id,value] of Object.entries(receipts)){
+  require(value==='1');
+  const matches=defs.filter(d=>d.id===id);
+  require(matches.length===1);
+  let p;try{p=validatePickup(matches[0].data,id);}catch{fail();}
+  require(definitions.some(d=>d.kind==='item'&&d.id===p.itemId));
+  if(p.when!=='always'){
+   const def=definitions.find(d=>d.kind==='quest'&&d.id===p.questId)?.data;
+   const progress=quests.find(q=>q.id===p.questId);
+   require(def&&Array.isArray(def.steps)&&progress);
+   require(p.when==='complete'||p.stage<def.steps.length);
+   if(p.when==='complete')require(progress.completed);
+   else if(p.when==='after')require(progress.stepIndex>p.stage);
+   else{
+    require(progress.stepIndex>=p.stage);
+    if(progress.stepIndex===p.stage){
+     const editor=read(save,questKeys.editor,['pierwsza-podroz-kontynuacja','nowy-quest-2','nowy-quest-3','nowy-quest-4'],{});
+     const state=read(editor,p.questId,['stage','kills','won','accepted'],null);
+     require(state?.accepted===true&&state.stage===p.stage);
+    }
+   }
+  }
+  result.push(id);
+ }
+ return result.sort();
 }
 export async function persistLegacyPickupClaims(c,characterId,revisionId,claims){
  for(const pickupId of claims)await c.query('INSERT INTO character_map_pickup_claims(character_id,pickup_id,revision_id) VALUES($1,$2,$3)',[characterId,pickupId,revisionId]);

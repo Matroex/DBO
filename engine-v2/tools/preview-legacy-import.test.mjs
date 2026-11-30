@@ -32,12 +32,21 @@ test('preview accepts preserved legacy reinforcement and valid rolled bonuses',(
  assert.deepEqual(report.rows[0].issues,[]);assert.equal(report.requiresManualReview,0);
 });
 
-test('preview blocks unknown editor quest definitions and unmapped pickup claims',()=>{
+test('preview blocks unknown editor quest definitions and unknown pickup claims',()=>{
  const report=previewLegacyImport(bundle({
   dboidle_gm_quest_v1_:JSON.stringify({'unknown-quest':JSON.stringify({stage:1,kills:0})}),
   dboidle_gm_pickup_v1_:JSON.stringify({'unknown-pickup':'1'})
  }),definitions);
  assert.ok(report.rows[0].issues.includes('legacy_quest_mapping_invalid'));
- assert.deepEqual(report.rows[0].unmappedFields,['dboidle_gm_pickup_v1_']);
+ assert.deepEqual(report.rows[0].unmappedFields,[]);
  assert.equal(report.requiresManualReview,1);
+});
+
+test('preview distinguishes known editor pickup receipts from unknown ones',()=>{
+ const pickup={kind:'pickup',id:'ground-material',data:{id:'ground-material',mapId:'laguna',itemId:'sword',x:20,y:20,amount:1,when:'always'}};
+ const known=previewLegacyImport(bundle({dboidle_gm_pickup_v1_:JSON.stringify({'ground-material':'1'})}),[...definitions,pickup]);
+ assert.equal(known.requiresManualReview,0);
+ const unknown=previewLegacyImport(bundle({dboidle_gm_pickup_v1_:JSON.stringify({'unknown':'1'})}),[...definitions,pickup]);
+ assert.equal(unknown.requiresManualReview,1);
+ assert.deepEqual(unknown.rows[0].issues,['legacy_quest_mapping_invalid']);
 });

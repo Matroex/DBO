@@ -89,3 +89,7 @@ Importer testowy rozpoznaje cztery istniejące zadania (kontynuacja Pierwszej Po
 ### Jednorazowy odbiór północnej Smoczej Kuli
 
 Importer odtwarza potwierdzenie odbioru `north-pickup-ball` w tej samej transakcji co ekwipunek i zadania. Na etapie 3 wymaga zgodności flagi z faktycznym przedmiotem w plecaku; po zakończeniu etapu zapisuje potwierdzenie bez ponownego nadania przedmiotu. Definicja musi odpowiadać oryginalnemu pickupowi. Niezgodności i niestandardowe pickupy nadal wymagają przeglądu.
+
+### Potwierdzenia odbioru przedmiotów kreatora
+
+Import testowy obsługuje również zapisane potwierdzenia `dboidle_gm_pickup_v1_` dla identyfikatorów istniejących w zaufanej opublikowanej definicji V2. Sprawdza typ flagi, przedmiot w katalogu i zgodność warunku z postępem zadania. Nie przyznaje przedmiotów na podstawie potwierdzeń — ekwipunek importowany jest osobno. Przyjęty etap znanego zadania wymagający podniesienia przedmiotu zachowuje stan rozpoczęcia. Nieznane identyfikatory, niespójny etap lub zmienione definicje wymagają ręcznego przeglądu. Sama zgodność ID nie dowodzi identyczności historycznej definicji; import pozostaje ograniczony do bazy testowej.
