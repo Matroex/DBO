@@ -29,6 +29,7 @@ function showPage(page,label){
  if(page!=='guild'){guildRequest++;clearGuildText();$('guildCreate').hidden=true;$('guildRows').replaceChildren();$('guildMembers').replaceChildren();$('guildBuildings').replaceChildren();$('guildPlanetStatus').textContent='';$('guildMemberStatus').textContent='';$('guildStatus').textContent='Odśwież dane gildii.';}
  for(const section of document.querySelectorAll('#pageBody > section[data-page]'))section.hidden=section.dataset.page!==page;
  $('breadcrumb').textContent=label;
+ $('game').classList.toggle('equipment-view',page==='inventory');
  if(page==='world')queueMicrotask(()=>{void refreshPresence();});
  if(page==='smith')mountSmith();
  if((page==='combat'||page==='techniques')&&view&&!busy&&!layout)queueMicrotask(()=>{if(!busy&&!layout&&id())$('layoutLoad').click();});
@@ -65,6 +66,7 @@ function resetGuildView(){
  closeRailFlyout();updateRailSelection();
  for(const section of document.querySelectorAll('#pageBody > section[data-page]'))section.hidden=section.dataset.page!==currentPage;
  $('breadcrumb').textContent=currentLabel;
+ $('game').classList.remove('equipment-view');
 }
 function clearGuildText(){
  $('guildGroupForm').hidden=true;$('guildGroupAccess').textContent='';$('guildGroupStatus').textContent='';
@@ -796,18 +798,42 @@ function renderInventory(){
   if(item){cell.draggable=!busy;cell.ondragstart=e=>{e.dataTransfer.setData('application/x-dbo-item',item.id);e.dataTransfer.effectAllowed='move';};}
   cell.ondragover=e=>{if(!busy&&e.dataTransfer.types.includes('application/x-dbo-item')){e.preventDefault();e.dataTransfer.dropEffect='move';}};
   cell.ondrop=e=>{e.preventDefault();const itemId=e.dataTransfer.getData('application/x-dbo-item');if(!busy&&page.items.some(i=>i.id===itemId))void run(async()=>{await api.move(id(),itemId,position);await refresh();});};
+  cell.classList.add('inv-cell');
+  cell.classList.toggle('has-item',!!item);
   bag.append(cell);
  }
  const eq=$('equippedItems');eq.replaceChildren();
+ const loadout=$('set').value,worn=items.filter(i=>i.equipment_slot?.startsWith(loadout+':'));
+ $('wornCount').textContent=worn.length+' / '+slots.length+' założonych przedmiotów · '+(loadout==='main'?'Główny':'PvP');
+ for(const button of document.querySelectorAll('[data-loadout]')){
+  const active=button.dataset.loadout===loadout;
+  button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active));button.disabled=busy;
+  button.onclick=()=>{$('set').value=button.dataset.loadout;renderInventory();};
+ }
  for(const slot of slots){
-  const item=items.find(i=>i.equipment_slot===$('set').value+':'+slot),wrap=document.createElement('div'),caption=document.createElement('small');
-  caption.textContent=equipmentNames[slot]??slot;const cell=inventoryCell(item,item?describe(item):caption.textContent+' — puste');
-  cell.setAttribute('aria-pressed',String($('slot').value===slot));cell.onclick=()=>{$('slot').value=slot;renderInventory();};wrap.append(cell,caption);eq.append(wrap);
+  const item=worn.find(i=>i.equipment_slot===loadout+':'+slot),caption=equipmentNames[slot]??slot;
+  const cell=inventoryCell(item,item?describe(item):caption+' — puste');
+  cell.dataset.slot=slot;cell.classList.add('eq-slot');
+  const art=document.createElement('span');art.className='slot-art';art.append(...cell.childNodes);cell.append(art);
+  if(!item){const name=document.createElement('span');name.className='slot-name';name.textContent=caption;cell.append(name);}
+  cell.classList.toggle('occupied',!!item);
+  cell.classList.toggle('active',$('slot').value===slot);
+  cell.setAttribute('aria-pressed',String($('slot').value===slot));
+  cell.onclick=()=>{$('slot').value=slot;renderInventory();};eq.append(cell);
  }
  const equipped=items.find(i=>i.equipment_slot===$('set').value+':'+$('slot').value);
  const detail=selected??equipped;
  lines('itemDetail',detail?[describe(detail),detail.definition?.description??'', 'Wymagany poziom: '+(detail.definition?.requiredLevel??1),...(detail.definition?.requiredRace?['Wymagana rasa: '+detail.definition.requiredRace]:[])]:['Wybierz przedmiot.']);
- $('bagPage').textContent=page.page+' / '+page.maxPage;
+ $('bagPage').textContent='Strona '+page.page+' / '+page.maxPage;
+ const first=Math.floor((page.page-1)/6)*6+1,roman=['I','II','III','IV','V','VI'];
+ $('bagTabs').replaceChildren(...Array.from({length:Math.min(6,page.maxPage-first+1)},(_,offset)=>{
+  const number=first+offset,button=document.createElement('button');
+  button.type='button';button.className='inv-tab'+(number===page.page?' active':'');
+  button.textContent=roman[number-1]??number;button.setAttribute('aria-label','Strona '+number);
+  button.setAttribute('aria-pressed',String(number===page.page));button.disabled=busy;
+  button.onclick=()=>{inventoryPage=number;renderInventory();$('bagTabs').children[offset]?.focus();};
+  return button;
+ }));
  $('bagSlot').max=inventory.capacity;
  $('bagPrev').disabled=busy||page.page===1;$('bagNext').disabled=busy||page.page===page.maxPage;
  $('move').disabled=busy||!selected;

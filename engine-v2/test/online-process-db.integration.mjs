@@ -34,6 +34,16 @@ async function checkBrowser(base,snapshot,pool,playerId){
   assert.ok(flyoutBox.x>=railBox.x+railBox.width,'Desktop submenu must open to the right');
   await page.keyboard.press('Escape');
   await page.locator('#dbiNavFlyout').waitFor({state:'hidden'});
+  await page.getByRole('button',{name:'Postać',exact:true}).click();
+  await page.getByRole('button',{name:'Ekwipunek',exact:true}).click();
+  await page.locator('#equippedItems .eq-slot[data-slot="bron"]').waitFor({state:'visible'});
+  assert.equal(await page.locator('#items .inv-cell').count(),60);
+  assert.match(await page.locator('.eq-doll').evaluate(el=>getComputedStyle(el).backgroundImage),/equipment-stage-v3/);
+  await page.getByRole('button',{name:'Zestaw PvP',exact:true}).click();
+  assert.equal(await page.locator('#set').inputValue(),'pvp');
+  await page.getByRole('button',{name:'Postać',exact:true}).click();
+  await page.getByRole('button',{name:'Statystyki',exact:true}).click();
+  await page.locator('#statsBase .dbi-stat-row').first().waitFor({state:'visible'});
   await page.keyboard.press('e');
   await page.locator('section[data-page="quests"]').waitFor({state:'visible'});
   assert.ok(await page.locator('#questCards button').count(),'Starter quest missing from the journal');
