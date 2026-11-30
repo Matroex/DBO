@@ -57,3 +57,13 @@ test('scripted upgrade readiness reflects actual eligible inventory instances an
  assert.equal(projectQuestCatalog([q],'a',{inventory,upgradeReady:new Map([['q',true]])})[0].requirementReady,true);
  assert.equal(projectQuestCatalog([q],'a',{inventory:[],upgradeReady:new Map([['q',true]])})[0].requirementReady,false);
 });
+
+test('catalog exposes the actual current stage map and validated editor marker, not later stages',()=>{
+ const q={...row,quest_id:'q',step_index:1,data:{...row.data,steps:[{mapId:'a',requirement:'none',point:{x:1,y:2}},{mapId:'b',requirement:'none',point:{x:30,y:40,label:'NPC',targetKind:'npc',ignored:true}}]}};
+ assert.deepEqual(projectQuestCatalog([q],'a'),[]);
+ const result=projectQuestCatalog([q],'b')[0];
+ assert.equal(result.mapId,'b');
+ assert.deepEqual(result.point,{x:30,y:40,label:'NPC',targetKind:'npc'});
+ q.data.steps[1].point.x=-1;
+ assert.equal(projectQuestCatalog([q],'b')[0].point,null);
+});

@@ -2,7 +2,7 @@ import '/world-renderer.mjs';
 import {drawWorldGround,drawWorldScenery} from '/world-visual.mjs';
 import {createPlayerApi} from '/player-api.mjs';
 import {storyBattleView} from '/story-battle-view.mjs';
-import {movementTarget,nearbyPortals,mapMarkers,movementDistance,worldCamera,spriteDirection} from '/movement-input.mjs';
+import {movementTarget,nearbyPortals,mapMarkers,questMapMarkers,movementDistance,worldCamera,spriteDirection} from '/movement-input.mjs';
 import {bagPage,canEquip} from '/inventory-view.mjs';
 let inventoryPage=1;
 import {pendingLootBattle,receiveBattleLoot} from '/loot-receipt.mjs';
@@ -1029,6 +1029,9 @@ function renderWorldOverview(){
  drawWorldScenery(ctx,map,worldImage,renderer,performance.now());
  for(const point of [...(map.markers??[]),...visiblePeers().map(p=>({kind:'peer',x:p.x,y:p.y,label:p.name+' · '+p.level})),...mapMarkers(world)]){
   const art=worldImage(point.art),player=point.kind==='player',size=player?40:36;
+  if(point.kind==='quest'){
+   ctx.save();ctx.translate(point.x,point.y-38);ctx.fillStyle=point.ready?'#7ce4a6':'#ffdc72';ctx.strokeStyle='#101820';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,9,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.font='bold 14px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#18212b';ctx.fillText(point.ready?'?':'!',0,0);ctx.restore();continue;
+  }
   if((player||point.kind==='peer')&&dashSprite.complete&&dashSprite.naturalWidth){const frame=player&&performance.now()<worldWalkUntil?Math.floor(performance.now()/145)%4:0;ctx.drawImage(dashSprite,frame*80,(player?worldFacing:0)*96,80,96,point.x-20,point.y-34,40,50);}
   else if(art){const w=point.width??size,h=point.height??size;ctx.save();ctx.translate(point.x,point.y-h/2);ctx.rotate((point.rotation??0)*Math.PI/180);if(point.source)ctx.drawImage(art,...point.source,-w/2,-h/2,w,h);else ctx.drawImage(art,-w/2,-h/2,w,h);ctx.restore();}
   else{ctx.fillStyle=({player:'#fff1ad',portal:'#71c6ff',pickup:'#69d4a0',npc:'#ffe09a',mob:'#ff9566',boss:'#ef5050',dungeon:'#c79cff'})[point.kind]??'#fff';ctx.beginPath();ctx.arc(point.x,point.y,player?7:6,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#091320';ctx.lineWidth=2;ctx.stroke();}
@@ -1045,6 +1048,11 @@ $('worldOverview').addEventListener('click',event=>{
  if(portal){$('portalId').value=portal.id;if(!$('portal').disabled)$('portal').click();return;}
  const pickup=nearbyPickups().find(p=>Math.hypot(p.x-x,p.y-y)<=32);
  if(pickup){$('pickupId').value=pickup.id;if(!$('pickupCollect').disabled)$('pickupCollect').click();return;}
+ const questMarkers=questMapMarkers(world).filter(p=>Math.min(Math.hypot(p.x-x,p.y-y),Math.hypot(p.x-x,p.y-38-y))<=22).sort((a,b)=>Math.min(Math.hypot(a.x-x,a.y-y),Math.hypot(a.x-x,a.y-38-y))-Math.min(Math.hypot(b.x-x,b.y-y),Math.hypot(b.x-x,b.y-38-y)));
+ if(questMarkers.length){
+  // Several quests may share an NPC. Open the list rather than hiding alternatives.
+  $('questId').value=questMarkers[0].questId;upgradeSelection=null;showPage('quests','Misje');renderQuest();return;
+ }
  const marker=(map.markers??[]).filter(m=>Math.hypot(m.x-x,m.y-y)<=40).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0];
  if(marker?.kind==='npc'){const quest=(world.catalog??[]).find(q=>q.id===marker.questId);if(quest){$('questId').value=quest.id;showPage('quests','Misje');renderQuest();}else $('gameStatus').textContent=marker.label+' — brak przypisanego dostępnego zadania.';}
  else if(marker?.kind==='mob'||marker?.kind==='boss'){const encounter=map.encounters.find(e=>e.mode===marker.kind);if(encounter){$('encounter').value=encounter.id;renderWorld();$('battleStart').focus();}}

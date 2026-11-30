@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {movementTarget,nearbyPortals,mapMarkers,movementDistance} from '../src/client/movement-input.mjs';
+import {movementTarget,nearbyPortals,mapMarkers,questMapMarkers,movementDistance} from '../src/client/movement-input.mjs';
 const map={id:'a',width:100,height:100,geometryApproved:true},p={mapId:'a',x:50,y:50};
 test('diagonal input has the same travel distance as straight movement',()=>{
  const target=movementTarget(p,map,new Set(['right','up']));
@@ -29,4 +29,17 @@ test('movement distance follows published speed and elapsed cap with safety marg
  assert.equal(movementDistance({pixelsPerSecond:200,maxElapsedMs:100},50),9);
  assert.equal(movementDistance({pixelsPerSecond:0,maxElapsedMs:100},50),0);
  assert.equal(movementDistance(null,100),8);
+});
+
+test('quest markers follow available stages, fall back to linked NPCs and reject invalid positions',()=>{
+ const world={map:{...map,markers:[{kind:'npc',questId:'legacy',x:10,y:15,label:'Master'},{kind:'npc',questId:'edited',x:12,y:15}]},catalog:[
+  {id:'edited',name:'Quest',mapId:'a',point:{x:40,y:50,label:'New NPC'},started:true,requirementReady:true},
+  {id:'legacy',name:'Old',mapId:'a'},
+  {id:'far',mapId:'b',point:{x:20,y:20}},
+  {id:'outside',mapId:'a',point:{x:100,y:0}},
+  {id:'absent',mapId:'a'}]};
+ assert.deepEqual(questMapMarkers(world),[
+  {kind:'quest',questId:'edited',x:40,y:50,label:'New NPC',started:true,ready:true},
+  {kind:'quest',questId:'legacy',x:10,y:15,label:'Master',started:false,ready:false}]);
+ assert.equal(mapMarkers(world).length,2);
 });

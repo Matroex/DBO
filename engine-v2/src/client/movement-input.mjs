@@ -12,10 +12,24 @@ export function nearbyPortals(position,map,radius=58){
  if(!position||!map?.geometryApproved||position.mapId!==map.id||![position.x,position.y,radius].every(Number.isFinite)||radius<=0)return [];
  return (map.portals??[]).filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)&&Math.hypot(position.x-p.x,position.y-p.y)<radius);
 }
+// Quest markers are presentation only. Only currently available stages from
+// the server catalog are exposed, with explicit editor positions taking priority.
+export function questMapMarkers(world){
+ const map=world?.map;
+ if(!map||![map.width,map.height].every(n=>Number.isFinite(n)&&n>0))return [];
+ const valid=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=0&&p.y>=0&&p.x<map.width&&p.y<map.height;
+ return (world.catalog??[]).flatMap(q=>{
+  if(q.mapId!==undefined&&q.mapId!==map.id)return [];
+  const fallback=(map.markers??[]).find(m=>m.kind==='npc'&&m.questId===q.id);
+  const p=q.point??fallback;
+  if(!valid(p))return [];
+  return [{kind:'quest',questId:q.id,x:p.x,y:p.y,label:p.label||q.name,started:q.started===true,ready:q.requirementReady===true}];
+ });
+}
 export function mapMarkers(world){
  const map=world?.map;
  if(!map||![map.width,map.height].every(n=>Number.isFinite(n)&&n>0))return [];
- const points=[...(map.portals??[]).map(p=>({...p,kind:'portal',label:p.to})),...(world.pickups??[]).filter(p=>p.mapId===map.id).map(p=>({...p,kind:'pickup',label:p.name})),...(world.position?.mapId===map.id?[{...world.position,kind:'player',label:'Postać'}]:[])];
+ const points=[...(map.portals??[]).map(p=>({...p,kind:'portal',label:p.to})),...(world.pickups??[]).filter(p=>p.mapId===map.id).map(p=>({...p,kind:'pickup',label:p.name})),...questMapMarkers(world),...(world.position?.mapId===map.id?[{...world.position,kind:'player',label:'Postać'}]:[])];
  return points.filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=0&&p.y>=0&&p.x<map.width&&p.y<map.height);
 }
 
