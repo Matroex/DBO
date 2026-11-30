@@ -73,7 +73,7 @@ function arrival(source,p,dest){
  return p.arrivalMode==='spawn'?dest.spawn:p.destinationArrival??dest.portals.find(t=>t.to===source.id)?.arrival??dest.spawn;
 }
 const any=(a,b)=>[...a].some(x=>b.has(x));
-export function reviewWorldConnectivity(snapshot,definitions=[],{starter=null,pendingQuests=[]}={}){
+export function reviewWorldConnectivity(snapshot,definitions=[],{starter=null,pendingQuests=[],pendingPickups=[]}={}){
  const maps=new Map(snapshot.maps.map(m=>[m.id,m])),indices=new Map(),mapResults=[],warnings=[],worldBudget={remaining:MAX_WORLD_WORK};
  let warningCount=0,targetsChecked=0,truncated=false;
  const warn=(code,mapId,target=null)=>{warningCount++;if(warnings.length<MAX_ISSUES)warnings.push({code,mapId,target});else truncated=true;};
@@ -97,6 +97,7 @@ export function reviewWorldConnectivity(snapshot,definitions=[],{starter=null,pe
   if(d.kind==='pickup'&&finite(d.data))addTarget(d.data.mapId,{id:d.id,point:d.data,radius:42,kind:'pickup'});
   if(d.kind==='quest')for(const [i,step] of (d.data?.steps??[]).entries())if(finite(step.point))addTarget(step.mapId,{id:d.id+':'+i,point:step.point,radius:42,kind:'quest_marker'});
  }
+ for(const {pickup:p} of pendingPickups)if(finite(p))addTarget(p.mapId,{id:p.id,point:p,radius:42,kind:'active_pickup'});
  for(const q of pendingQuests)for(const [i,step] of (q.steps??[]).entries())if(i>=q.stepIndex&&finite(step.point))addTarget(step.mapId,{id:q.id+':'+i,point:step.point,radius:42,kind:'active_quest_marker'});
  for(const m of snapshot.maps){
   try{
@@ -134,7 +135,7 @@ export function reviewWorldConnectivity(snapshot,definitions=[],{starter=null,pe
  for(let i=0;i<queue.length;i++)for(const dest of edges.get(queue[i])??[])enqueue(dest);
  if(starter&&queue.length)for(const [id,{roots,checked}] of indices){
   if(!roots.some(r=>[...r.components].some(c=>reached.has(key(id,c)))))warn('no_sampled_portal_route_from_starter',id);
-  for(const t of checked.filter(t=>['pickup','quest_marker','active_quest_marker'].includes(t.kind)))if(![...t.components].some(c=>reached.has(key(id,c))))warn('no_sampled_portal_route_to_'+t.kind,id,t.id);
+  for(const t of checked.filter(t=>['pickup','active_pickup','quest_marker','active_quest_marker'].includes(t.kind)))if(![...t.components].some(c=>reached.has(key(id,c))))warn('no_sampled_portal_route_to_'+t.kind,id,t.id);
  }
  // Quest transitions are not evaluated for eligibility, only map/marker reachability.
  return {method:'sampled_collision_paths',step:STEP,mapResults,warnings,warningCount,truncated,targetsChecked,portalReachableMaps:new Set([...reached].map(k=>JSON.parse(k)[0])).size,limitations:'Sampling can miss narrow passages. Portal routes ignore level/quest gates and quest teleports. Quest markers are advisory: current quest commands enforce map, not marker proximity.'};

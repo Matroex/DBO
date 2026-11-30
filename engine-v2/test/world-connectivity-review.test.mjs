@@ -26,3 +26,12 @@ test('analysis is bounded and reports unavailable or over-budget geometry',()=>{
  const result=reviewWorldConnectivity(pack(a,map('b')) ,[],{starter:start});
  assert.equal(result.mapResults[0].status,'inconclusive');assert.ok(result.warnings.some(w=>w.code==='connectivity_budget_exhausted'));
 });
+
+test('archived unclaimed pickups are included in connectivity diagnostics even after removal from live catalog',()=>{
+ const a=map('a',[[155,0,165,320]]);
+ const pendingPickups=[{pickup:{id:'old-pickup',mapId:'a',x:270,y:200},affected:'2'}];
+ const report=reviewWorldConnectivity(pack(a),[],{starter:start,pendingPickups});
+ assert.ok(report.warnings.some(w=>w.code==='active_pickup_path_not_found_from_entry'&&w.target==='old-pickup'));
+ assert.ok(report.warnings.some(w=>w.code==='no_sampled_portal_route_to_active_pickup'));
+ assert.equal(report.targetsChecked,1);
+});

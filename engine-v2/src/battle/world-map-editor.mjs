@@ -1,5 +1,5 @@
 import {validateCreatorTerrain} from './world-terrain-geometry.mjs';
-import {validateWorldStep} from './world-movement.mjs';
+import {validGeometry} from './world-geometry-structure.mjs';
 // Editor drafts contain full map definitions, including original maps. Stable IDs survive edits.
 export async function exportEditableWorld(catalog){
  const maps=await catalog.loadMaps();
@@ -25,8 +25,11 @@ export function validateEditableWorld(pack){
   if(!Array.isArray(m.portals))throw Error('invalid_map_portals');
   const keys=new Set();
   for(const p of m.portals){
+   if(!p||typeof p!=='object'||typeof p.to!=='string'||!p.to||![p.x,p.y].every(Number.isFinite)||p.x<0||p.y<0||p.x>=m.sizeX*32||p.y>=m.sizeY*32)throw Error('invalid_map_portals');
+   if(p.portalId!==undefined&&(typeof p.portalId!=='string'||!p.portalId.trim()||p.portalId.length>128))throw Error('invalid_map_portals');
    const id=p.portalId||('xy:'+p.x+':'+p.y);
-   if(keys.has(id)||typeof p.to!=='string'||![p.x,p.y].every(Number.isFinite))throw Error('invalid_map_portals');
+   if(keys.has(id))throw Error('invalid_map_portals');
+   if(p.arrivalMode!==undefined&&!['portal','spawn'].includes(p.arrivalMode))throw Error('invalid_portal_destination');
    if(p.requiredLevel!==undefined&&(!Number.isSafeInteger(p.requiredLevel)||p.requiredLevel<1||p.requiredLevel>2147483647))throw Error('invalid_portal_requirements');
    if(p.requiredQuestId!==undefined&&(typeof p.requiredQuestId!=='string'||!/^[a-z0-9][a-z0-9_.:-]{0,127}$/.test(p.requiredQuestId)))throw Error('invalid_portal_requirements');
    if(p.requiredQuestStep!==undefined&&(!p.requiredQuestId||!Number.isSafeInteger(p.requiredQuestStep)||p.requiredQuestStep<0||p.requiredQuestStep>500))throw Error('invalid_portal_requirements');
@@ -35,8 +38,7 @@ export function validateEditableWorld(pack){
   if(m.geometry!==null){
    const g=m.geometry;
    if(!g||g.width!==m.sizeX*32||g.height!==m.sizeY*32||!Array.isArray(g.blocked))throw Error('invalid_map_geometry');
-   // Validate geometry structure independently of whether the sample point is blocked.
-   try{validateWorldStep(g,{x:0,y:0},{x:0,y:0},1);}catch(e){if(e.message!=='world_path_blocked')throw e;}
+   if(!validGeometry(g))throw Error('invalid_map_geometry');
   }
  }
  const mapsById=new Map(pack.maps.map(m=>[m.id,m]));
