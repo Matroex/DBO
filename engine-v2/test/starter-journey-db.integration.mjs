@@ -14,7 +14,7 @@ import {WorldEditorRepository} from '../src/battle/world-editor-repository.mjs';
 import {WorldEditorPublication} from '../src/battle/world-editor-publication.mjs';
 import {islandGeometry} from '../src/battle/world-starter-geometry.mjs';
 
-test('new player earns starter quest rewards and travels to the island through authenticated HTTP',{timeout:240000},async()=>{
+test('new player earns starter quest rewards and travels to the island through authenticated HTTP',{timeout:360000},async()=>{
  const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
  let server;
  try{
@@ -169,6 +169,71 @@ test('new player earns starter quest rewards and travels to the island through a
   assert.ok((await inventory()).items.some(i=>i.definition_id==='special-cc-capsule'));
   assert.ok((await inventory()).items.some(i=>i.definition_id==='white-ring'));
   await start('forest-roshi');
-  assert.equal((await claim('forest-roshi',0,409)).error,'quest_requirement_unmet');
+  const roshi='forest-roshi';
+  assert.equal((await claim(roshi,0,409)).error,'quest_requirement_unmet');
+  assert.equal((await get('/spirit')).unlocked,false);
+  assert.equal((await post('/spirit/start',{minutes:1},409)).error,'spirit_locked');
+  const settings=(await get('/world-settings')).settings;
+  await post('/world-settings',{...settings,beans:{...settings.beans,red:true,blue:true,green:true}});
+  const forestWalk=findTestWalk(forest.geometry,forestPos,p=>isNearWorldEncounter(forest,{...p,mapId:'forest'},'mob'));
+  assert.ok(forestWalk,'Route to wild animals on original forest map');
+  for(const p of forestWalk){await sleep(105);await post('/world-position/move',p);}
+  // Use seeded draws solely in this isolated test process. All loot probabilities,
+  // combat formulas, XP and quest checks stay the original published rules.
+  const originalRandom=Math.random;let seed=0x6d2b79f5;
+  Math.random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+  try{
+   async function hunt(encounterId,offset=600000){
+    const {battle}=await post('/world-battle/start',{encounterId});
+    const result=await advanceAndStop(battle.id,offset);
+    assert.ok(result.kills>0,'Battle failed to earn kills: '+JSON.stringify(result));
+    await post('/world-battle/claim',{battleId:battle.id,sell:[]});
+    return result;
+   }
+   // Stone is a 1% drop: earn it through settlement, never inject a reward.
+   for(let attempt=0;attempt<12;attempt++){
+    if((await inventory()).items.some(i=>i.definition_id==='quest-turtle-stone'))break;
+    await hunt('forest:mob:0');
+   }
+   assert.ok((await inventory()).items.some(i=>i.definition_id==='quest-turtle-stone'),'Stone must be earned');
+   await claim(roshi,0);
+   assert.equal((await get('/spirit')).unlocked,true);
+   assert.equal((await claim(roshi,1,409)).error,'quest_requirement_unmet');
+   const spirit=await post('/spirit/start',{minutes:1});
+   assert.equal(spirit.session.status,'active');
+   assert.equal((await post('/world-battle/start',{encounterId:'forest:mob:0'},409)).error,'activity_busy');
+   // Advance the session clock only, preserving its original one-minute duration.
+   await pool.query("UPDATE training_jobs SET starts_at=starts_at-interval '65 seconds',ends_at=ends_at-interval '65 seconds' WHERE id=$1 AND character_id=$2 AND kind='spirit' AND status='active'",[spirit.session.id,hero.id]);
+   const learned=await get('/spirit');
+   assert.equal(learned.session.status,'completed');assert.equal(learned.session.processed,1);
+   assert.ok(learned.state.points>=1||learned.state.level>1);
+   await claim(roshi,1);
+   assert.equal((await claim(roshi,2,409)).error,'quest_requirement_unmet');
+   for(let attempt=0;attempt<8;attempt++){
+    const stage=(await get('/quests/catalog')).catalog.find(q=>q.id===roshi);
+    if(stage.counterReady)break;
+    await hunt('forest:mob:0');
+   }
+   const counted=(await get('/quests/catalog')).catalog.find(q=>q.id===roshi);
+   assert.equal(counted.counter,'30');
+   const staff=(await inventory()).items.find(i=>i.definition_id==='starter-red-staff');assert.ok(staff);
+   if(staff.bag_slot==null)await post('/inventory',{action:'unequip',set:'main',slot:staff.definition.slot});
+   await claim(roshi,2);
+   const upgraded=(await inventory()).items.find(i=>i.definition_id==='starter-red-staff'&&i.upgrade_level===4);assert.ok(upgraded);
+   await post('/inventory',{action:'equip',itemId:upgraded.id,set:'main',slot:upgraded.definition.slot});
+   // Earn the level gate with progressively stronger published wild animals.
+   for(let attempt=0;attempt<12&&(await get('')).level<10;attempt++){
+    await hunt('forest:mob:2');
+   }
+   assert.ok((await get('')).level>=10,'Level 10 must be earned');
+   assert.equal((await claim(roshi,3)).progress.completed,true);
+   const mountainPos=(await get('/world-position')).position;
+   const mountain=snapshot.maps.find(m=>m.id==='mountain');
+   assert.deepEqual({mapId:mountainPos.mapId,x:mountainPos.x,y:mountainPos.y},{mapId:'mountain',...mountain.spawn});
+   assert.ok((await inventory()).items.some(i=>i.definition_id==='white-amulet'));
+   assert.equal((await get('/world-map')).map.geometryApproved,true);
+   await start('mountain-roshi');
+   if((await get('')).level<20)assert.equal((await claim('mountain-roshi',0,409)).error,'quest_requirement_unmet');
+  }finally{Math.random=originalRandom;}
  }finally{if(server)await new Promise(resolve=>server.close(resolve));await pool.end();}
 });

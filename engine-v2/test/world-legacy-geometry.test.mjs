@@ -14,8 +14,8 @@ test('legacy forest, mountain and central forest base obstacles',()=>{
 });
 test('stadium arena and tower outpost retain legacy bounds',()=>{
  const s=geometry('stadium');allowed(s,160,160);denied(s,110,160);denied(s,160,225);
- // Legacy spawn sits on the excluded bottom edge; do not silently relocate it.
- assert.equal(maps.get('stadium').spawn.y,224);
+ // Candidate spawn moved 16px inward to avoid the excluded bottom edge.
+ assert.equal(maps.get('stadium').spawn.y,208);allowed(s,160,208);denied(s,160,224);
  const h=geometry('highTowerForest');denied(h,544,400);allowed(h,544,370);
 });
 test('explicit map rectangles take priority and support fractional dimensions',()=>{
