@@ -1,3 +1,4 @@
+import {loadGuildRules} from '../content/guild-rules.mjs';
 import {recordGuildActivity} from './guild-activity.mjs';
 import {randomUUID} from 'node:crypto';
 import {changeWallet} from '../economy/wallet.mjs';
@@ -8,6 +9,9 @@ export async function createGuild(pool,accountId,characterId,input){
  const c=await pool.connect();
  try{
   await c.query('BEGIN');
+  await c.query('SELECT pg_advisory_xact_lock_shared(21472040)');
+  const rules=await loadGuildRules(c),cost=rules.creation[input.currency];
+  if(input.expectedCost!==undefined&&input.expectedCost!==cost)throw Error('guild_price_conflict');
   const own=await c.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2 FOR UPDATE',[characterId,accountId]);
   if(!own.rowCount)throw Error('not_found');
   const membership=await c.query('SELECT guild_id FROM guild_members WHERE character_id=$1',[characterId]);
@@ -15,7 +19,7 @@ export async function createGuild(pool,accountId,characterId,input){
   const duplicate=await c.query('SELECT id FROM guilds WHERE lower(name)=lower($1) OR lower(tag)=lower($2)',[name,tag]);
   if(duplicate.rowCount)throw Error('guild_name_taken');
   const {rows:[guild]}=await c.query('INSERT INTO guilds(name,tag,leader_id) VALUES($1,$2,$3) RETURNING id,name,tag,level,leader_id',[name,tag,characterId]);
-  await changeWallet(c,{characterId,currencyId:input.currency,delta:input.currency==='gold'?-10000000n:-30n,operationId:randomUUID(),reason:'guild_creation'});
+  if(cost>0)await changeWallet(c,{characterId,currencyId:input.currency,delta:-BigInt(cost),operationId:randomUUID(),reason:'guild_creation'});
   await c.query('INSERT INTO guild_members(character_id,guild_id) VALUES($1,$2)',[characterId,guild.id]);
   await c.query('DELETE FROM guild_invites WHERE character_id=$1',[characterId]);
   await recordGuildActivity(c,guild.id,characterId,'create');

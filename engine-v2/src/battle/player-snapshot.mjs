@@ -27,7 +27,7 @@ export async function loadPlayerSnapshot(c,characterId,revisionId,{mode='pvm'}={
  const questBonuses=Object.fromEntries((await c.query('SELECT bonus_id,value FROM character_quest_bonuses WHERE character_id=$1',[characterId])).rows.map(x=>[x.bonus_id,Number(x.value)]));
  for(const [key,value] of Object.entries(questBonuses))stats[key]=(stats[key]??0)+value;
  const skillRanks=Object.fromEntries((await c.query('SELECT skill_id,level FROM character_skills WHERE character_id=$1',[characterId])).rows.map(x=>[x.skill_id,x.level]));
- const guild=await loadGuildBonuses(c,characterId);
+ const guild=await loadGuildBonuses(c,characterId,revisionId);
  const spirit=await loadSpiritBonuses(c,characterId);
  const rules=Object.fromEntries((await c.query("SELECT definition_id,data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id IN ('attributes','vitals','item_scaling','sign_bonuses','passive_skills')",[revisionId])).rows.map(x=>[x.definition_id,x.data]));
  const skills=passiveSkillBonuses(skillRanks,rules.passive_skills);

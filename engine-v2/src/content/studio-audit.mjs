@@ -14,7 +14,7 @@ export function auditStudioContent(definitions,maps){
   if(d.kind==='item')items.add(d.id);
   if(d.kind==='plan_rules'&&d.data?.id!==d.id)add(d.id,null,'identity_mismatch',d.data?.id);
   if(d.kind==='technique'){techniques.add(d.id);if(d.data?.id!==d.id)add(d.id,null,'identity_mismatch',d.data?.id);}
-  if(editableStudioKinds.includes(d.kind)&&(d.kind!=='combat_rules'||['boss_daily','vitals','attributes','hit','techniques','duel','experience','training','spirit','skills','movement','item_scaling','sign_bonuses','passive_skills','active_skills','mob_xp','world_mob_stats','world_regeneration','world_beans','world_status_effects','world_clock','usable_items','daily_activities','competitive_rules'].includes(d.id))&&(d.kind!=='recipe'||['smith-crafting','equipment-upgrades'].includes(d.id)))try{validateStudioDefinition(d.kind,d.data,d.id);}catch{add(d.id,null,'invalid_definition',d.kind);}
+  if(editableStudioKinds.includes(d.kind)&&(d.kind!=='combat_rules'||['boss_daily','vitals','attributes','hit','techniques','duel','experience','training','spirit','skills','movement','item_scaling','sign_bonuses','passive_skills','active_skills','mob_xp','world_mob_stats','world_regeneration','world_beans','world_status_effects','world_clock','usable_items','daily_activities','competitive_rules','guild_rules'].includes(d.id))&&(d.kind!=='recipe'||['smith-crafting','equipment-upgrades'].includes(d.id)))try{validateStudioDefinition(d.kind,d.data,d.id);}catch{add(d.id,null,'invalid_definition',d.kind);}
  }
  for(const d of definitions.filter(d=>d.kind==='pickup')){
   const p=d.data;

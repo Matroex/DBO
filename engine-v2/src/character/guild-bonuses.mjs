@@ -1,18 +1,19 @@
-export function guildBonuses(level=0,buildings={}){
+import {legacyGuildRules,validateGuildRules,guildBuildingLevel} from '../content/guild-rules.mjs';
+export function guildBonuses(level=0,buildings={},rules=legacyGuildRules()){
  const n=Math.max(0,Math.min(50,Math.trunc(Number(level)||0)));
  const percent=n>=40,extra=Math.max(0,n-40);
- const b=(key,max=50)=>n?Math.max(0,Math.min(max,Math.trunc(Number(buildings?.[key])||0))):0;
+ const b=key=>n?guildBuildingLevel(buildings,key)*rules.buildings[key].bonus:0;
  return {
  hp:!percent&&n?10+20*(n-1):0,stats:percent?0:10*Math.max(0,n-10),
  attack:percent?0:Math.max(0,n-20),ki:!percent&&n>=31?100+50*(n-31):0,
- hpPct:(percent?1+extra:0)+b('pantry')/10,kiPct:(percent?1+extra:0)+b('spirit')/10,
- statsPct:(percent?1+extra*.5:0)+b('arena')/10,damagePct:percent?1+extra*.5:0,
+ hpPct:(percent?1+extra:0)+b('pantry'),kiPct:(percent?1+extra:0)+b('spirit'),
+ statsPct:(percent?1+extra*.5:0)+b('arena'),damagePct:percent?1+extra*.5:0,
  defensePct:percent?1+extra*.5:0,mobLevel:n===50?120:0,
- training:b('training'),education:10*b('education'),smith:b('smith'),regen:b('beds'),
- warLimitBonus:b('wars',5),depositExpPct:b('command')
+ training:b('training'),education:b('education'),smith:b('smith'),regen:b('beds'),
+ warLimitBonus:b('wars'),depositExpPct:b('command')
  };
 }
-export async function loadGuildBonuses(c,characterId){
- const {rows:[g]}=await c.query('SELECT g.level,g.buildings FROM guild_members m JOIN guilds g ON g.id=m.guild_id WHERE m.character_id=$1',[characterId]);
- return guildBonuses(g?.level,g?.buildings);
+export async function loadGuildBonuses(c,characterId,revisionId=null){
+ const {rows:[g]}=await c.query("SELECT g.level,g.buildings,d.data AS guild_rules FROM guild_members m JOIN guilds g ON g.id=m.guild_id LEFT JOIN content_revisions r ON (($2::uuid IS NULL AND r.status='published') OR r.id=$2) LEFT JOIN content_definitions d ON d.revision_id=r.id AND d.kind='combat_rules' AND d.definition_id='guild_rules' WHERE m.character_id=$1",[characterId,revisionId]);
+ return guildBonuses(g?.level,g?.buildings,validateGuildRules(g?.guild_rules??legacyGuildRules()));
 }

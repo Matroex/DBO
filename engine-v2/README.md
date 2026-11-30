@@ -88,3 +88,6 @@ Content Studio → Techniki specjalne → Ulepszanie techniki: osobne pola dla k
 
 ### Konfiguracja areny i turniejów
 Content Studio → Parametry → Arena i turnieje (`combat_rules/competitive_rules`). Arena: dzienny limit walk i losowań, czas blokady przeciwnika, przedziały i transfer sławy. Zmiany areny obowiązują po publikacji bez resetowania liczników. Turniej: wpisowe, nagroda w złocie i monetach, ID skrzyni dla każdej z trzech kategorii. Każdy rozpoczęty turniej zachowuje przypiętą rewizję, a zapis wymaga zgodności oferty. Audyt sprawdza również skrzynie obiecane w nierozliczonych turniejach. Zasady domyślne pozostają identyczne; godziny 15–18, trzy przedziały poziomów, 32 miejsca i liczba losowanych przeciwników pozostają stałe. Formularz JSON; ekonomia gildii nie została zmieniona.
+
+### Edytowalna ekonomia gildii
+Content Studio → Parametry → Gildie i ekonomia planety. Koszty założenia gildii, planety i poszczególnych budynków, ograniczenia kolejnych ulepszeń, bazowa pojemność i bonusy budynków na poziom są edytowalne. Zmniejszenie limitu nie cofa już kupionych poziomów ani członkostwa. Oferty zakupów wymagają zgodnej ceny, a sesje duchowe i kalkulacje walk korzystają z przypiętej rewizji. Progi bonusów samego poziomu gildii (1–50) oraz wojny nie zostały zmienione. Formularz JSON.

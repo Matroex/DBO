@@ -1,3 +1,4 @@
+import {loadGuildRules,guildCapacity} from '../content/guild-rules.mjs';
 import {settleSpiritJob} from './spirit-session.mjs';
 import {recordGuildActivity} from './guild-activity.mjs';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -14,6 +15,7 @@ export async function changeGuildInvite(pool,accountId,id,input){
  const c=await pool.connect();
  try{
   await c.query('BEGIN');
+  await c.query('SELECT pg_advisory_xact_lock_shared(21472040)');
   let targetId=input.action==='invite'?input.targetId:input.targetId.toLowerCase();
   if(input.action==='invite'){
    const {rows:[precheck]}=await c.query('SELECT c.id,m.permissions,g.leader_id FROM characters c LEFT JOIN guild_members m ON m.character_id=c.id LEFT JOIN guilds g ON g.id=m.guild_id WHERE c.id=$1 AND c.account_id=$2',[id,accountId]);
@@ -42,7 +44,7 @@ export async function changeGuildInvite(pool,accountId,id,input){
    if(!g||!(await c.query('SELECT 1 FROM guild_invites WHERE guild_id=$1 AND character_id=$2',[g.id,id])).rowCount)throw Error('invite_missing');
    if(input.action==='accept'){
     if(member)throw Error('already_member');
-    const capacity=50+2*Math.max(0,Math.min(50,Math.trunc(Number(g.buildings?.hq)||0)));
+    const capacity=guildCapacity(g.buildings,await loadGuildRules(c));
     const {rows:[count]}=await c.query('SELECT count(*) FROM guild_members WHERE guild_id=$1',[g.id]);
     if(Number(count.count)>=capacity)throw Error('guild_full');
     await settleSpiritJob(c,id);

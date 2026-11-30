@@ -1,3 +1,4 @@
+import {loadGuildRules,guildCapacity} from '../content/guild-rules.mjs';
 import {sendGuildGroupMail} from './guild-group.mjs';
 import {guildActivity} from './guild-activity.mjs';
 import {guildEconomy,changeGuildEconomy} from './guild-economy.mjs';
@@ -22,8 +23,9 @@ export function guildHandler(auth,pool){
     const chunks=[];let size=0;
     for await(const chunk of req){size+=chunk.length;if(size>16000)throw Error();chunks.push(chunk);}
     input=JSON.parse(Buffer.concat(chunks).toString('utf8'));
-    if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!(resource==='group'?['subject','body','operationId']:resource==='notes'?['field','text']:resource==='invites'?['action','targetId']:resource==='members'?['action','targetId','permissions']:resource==='economy'?['action','amount','operationId','planet','building','expectedLevel']:['name','tag','currency']).includes(k)))throw Error();
+    if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!(resource==='group'?['subject','body','operationId']:resource==='notes'?['field','text']:resource==='invites'?['action','targetId']:resource==='members'?['action','targetId','permissions']:resource==='economy'?['action','amount','operationId','planet','building','expectedLevel','expectedCost']:['name','tag','currency','expectedCost']).includes(k)))throw Error();
     if(resource==='group'&&typeof input.operationId!=='string')throw Error();
+    if((!resource||resource==='economy'&&['buy_planet','upgrade_building'].includes(input.action))&&(!Number.isSafeInteger(input.expectedCost)||input.expectedCost<0))throw Error();
    }catch{return {status:400,body:{error:'invalid_request'}};}
    try{if(resource==='group')return {status:200,body:await sendGuildGroupMail(pool,account.id,id,input)};
     if(resource==='economy')return {status:200,body:await changeGuildEconomy(pool,account.id,id,input)};
@@ -35,7 +37,7 @@ export function guildHandler(auth,pool){
     if(e.message==='invalid_request')return {status:400,body:{error:e.message}};
     if(e.message==='guild_forbidden')return {status:403,body:{error:e.message}};
     if(e.message==='not_found')return {status:404,body:{error:e.message}};
-    if(['already_member','guild_name_taken','Insufficient funds','invite_exists','invite_missing','guild_full','guild_transfer_required','insufficient_funds','insufficient_exp','operation_conflict','wallet_overflow','guild_planet_owned','guild_planet_required','guild_level_conflict','guild_members_changed'].includes(e.message))return {status:409,body:{error:e.message==='Insufficient funds'?'insufficient_funds':e.message}};
+    if(['already_member','guild_name_taken','Insufficient funds','invite_exists','invite_missing','guild_full','guild_transfer_required','insufficient_funds','insufficient_exp','operation_conflict','wallet_overflow','guild_planet_owned','guild_planet_required','guild_level_conflict','guild_members_changed','guild_price_conflict','guild_building_max'].includes(e.message))return {status:409,body:{error:e.message==='Insufficient funds'?'insufficient_funds':e.message}};
     throw e;
    }
   }
@@ -62,6 +64,7 @@ export function guildHandler(auth,pool){
    const {rows:members}=await pool.query('SELECT c.id,c.name,c.level,c.race_id,m.permissions,(SELECT COALESCE(sum(d.amount),0)::text FROM guild_deposit_ledger d WHERE d.guild_id=m.guild_id AND d.character_id=c.id AND d.currency=\'zeni\') AS contributed_zeni,(SELECT COALESCE(sum(d.amount),0)::text FROM guild_deposit_ledger d WHERE d.guild_id=m.guild_id AND d.character_id=c.id AND d.currency=\'exp\') AS contributed_exp FROM guild_members m JOIN characters c ON c.id=m.character_id WHERE m.guild_id=$1 AND EXISTS (SELECT 1 FROM guild_members own JOIN characters owner ON owner.id=own.character_id WHERE own.guild_id=m.guild_id AND owner.id=$2 AND owner.account_id=$3) ORDER BY c.level DESC,c.name,c.id',[row.guild_id,id,account.id]);
    return {status:200,body:{members}};
   }
-  return {status:200,body:{guild:row.guild_id?{id:row.guild_id,name:row.guild_name,tag:row.tag??null,leaderId:row.leader_id??null,canRecruit:row.leader_id===row.id||row.permissions?.includes('recruit')===true,permissions:row.permissions??[],level:row.level,memberCount:row.member_count,capacity:50+2*Math.max(0,Math.min(50,Math.trunc(Number(row.buildings?.hq)||0))),bonuses:guildBonuses(row.level,row.buildings)}:null}};
+  const rules=await loadGuildRules(pool);
+  return {status:200,body:{creationCosts:rules.creation,guild:row.guild_id?{id:row.guild_id,name:row.guild_name,tag:row.tag??null,leaderId:row.leader_id??null,canRecruit:row.leader_id===row.id||row.permissions?.includes('recruit')===true,permissions:row.permissions??[],level:row.level,memberCount:row.member_count,capacity:guildCapacity(row.buildings,rules),bonuses:guildBonuses(row.level,row.buildings,rules)}:null}};
  };
 }
