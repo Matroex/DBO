@@ -1,3 +1,4 @@
+import {legacyTowerKeys,legacyHighTower} from './legacy-high-tower.mjs';
 import {sessionKeys,legacyTraining,legacyUpgradeSlot,reviewLegacyZen,legacyPendingCraft} from './legacy-sessions.mjs';
 import {activityKeys,legacyActivities} from './legacy-activities.mjs';
 import {legacyItemAttributes} from './legacy-item-attributes.mjs';
@@ -10,9 +11,10 @@ import {progressKeys,legacyProgress} from './legacy-progress.mjs';
 import {qualityOrder,defaultItemQuality,isEquipmentSlot} from '../src/content/item-definition.mjs';
 const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const attributes=['strength','speed','endurance','intelligence','ki'];
-const raceIds=new Map([['Saiyan','saiyan'],['Ziemianin','ziemianin']]);
+const raceIds=new Map([['saiyan','saiyan'],['ziemianin','ziemianin'],['demon mrozu','demon-mrozu'],['nameczanin','nameczanin'],['majin','majin']]);
+export const legacyRaceId=name=>typeof name==='string'?raceIds.get(name.trim().toLowerCase()):undefined;
 const decimal=x=>typeof x==='number'&&Number.isSafeInteger(x)&&x>=0?String(x):typeof x==='string'&&/^\d{1,40}$/.test(x)?BigInt(x).toString():null;
-export const knownKeys={...progressKeys,...worldKeys,...questKeys,...activityKeys,...sessionKeys,inventory:'dboidle_inventory_v1_',positions:'dboidle_inventory_positions_v1_',equipment:'dboidle_equipped_v1_',gold:'dboidle_gold_v1_',zeni:'dboidle_premium_v1_',dragon:'dboidle_dragon_wallet_v1_'};
+export const knownKeys={...progressKeys,...worldKeys,...questKeys,...activityKeys,...sessionKeys,...legacyTowerKeys,inventory:'dboidle_inventory_v1_',positions:'dboidle_inventory_positions_v1_',equipment:'dboidle_equipped_v1_',gold:'dboidle_gold_v1_',zeni:'dboidle_premium_v1_',dragon:'dboidle_dragon_wallet_v1_'};
 export function decodeLegacyItemRef(ref){
  if(typeof ref!=='string'||!ref.length||ref.length>4096)return null;
  const value=ref==='starter-white-belt-plus-one'?'starter-white-belt~1':ref;
@@ -37,7 +39,7 @@ export function previewLegacyImport(bundle,definitions,{maps=[]}={}){
    const issues=new Set(),unmappedFields=Object.keys(save).filter(k=>!Object.values(knownKeys).includes(k)).sort();
    const name=c.name.trim().toLowerCase();if(names.has(name))issues.add('duplicate_character_name');names.add(name);
    if(c.name.trim().length<3||c.name.trim().length>64)issues.add('invalid_character_name');
-   if(!raceIds.has(c.race))issues.add('unsupported_race');
+   if(!legacyRaceId(c.race))issues.add('unsupported_race');
    if(!Number.isSafeInteger(c.level)||c.level<1||c.level>2147483647)issues.add('invalid_level');
    if(c.exp!==undefined&&decimal(c.exp)===null)issues.add('invalid_experience');
    if(!record(c.stats)||attributes.some(k=>decimal(c.stats[k])===null))issues.add('invalid_attributes');
@@ -84,10 +86,11 @@ export function previewLegacyImport(bundle,definitions,{maps=[]}={}){
    for(const field of [knownKeys.gold,knownKeys.zeni])if(Object.hasOwn(save,field)&&decimal(save[field])===null)issues.add('invalid_currency:'+field);
    const dragon=read(knownKeys.dragon,{coins:0});
    if(!record(dragon)||decimal(dragon.coins)===null)issues.add('invalid_currency:'+knownKeys.dragon);
-   try{if(legacyPendingCraft(save,definitions,raceIds.get(c.race)))itemCount++;}catch(e){issues.add(e.message);}
+   try{if(legacyPendingCraft(save,definitions,legacyRaceId(c.race)))itemCount++;}catch(e){issues.add(e.message);}
    try{legacyTraining(save,c.level);}catch(e){issues.add(e.message);}
    try{reviewLegacyZen(save);}catch(e){issues.add(e.message);}
    try{legacyActivities(save,definitions);}catch(e){issues.add(e.message);}
+   try{legacyHighTower(save,c.level,definitions);}catch(e){issues.add(e.message);}
    let progress;try{progress=legacyProgress(save,c.level,definitions);}catch{issues.add('legacy_progress_mapping_invalid');}
    if(progress){try{legacyWorld(save,progress,maps);}catch(e){issues.add(e.message);}try{const quests=legacyQuests(save,definitions,progress);legacyQuestBonuses(c,quests);legacyPickupClaims(c,quests,definitions,save);}catch(e){issues.add(e.message);}}
    rows.push({index:rows.length+1,itemCount,issues:[...issues].sort(),unmappedFields});

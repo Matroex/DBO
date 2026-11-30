@@ -3881,6 +3881,8 @@ const DBI_TEST_SAVE_PREFIXES = [
  "dboidle_forest_roshi_v1_",
  "dboidle_gold_v1_",
  "dboidle_high_tower_journey_v1_",
+ "dboidle_high_tower_entry_day_v1_",
+ "dboidle_high_tower_pending_v1_",
  "dboidle_north_journey_v1_",
  "dboidle_north_hunt_v1_",
  "dboidle_town_journey_v1_",

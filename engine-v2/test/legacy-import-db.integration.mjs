@@ -6,7 +6,7 @@ import pg from 'pg';
 import {randomUUID} from 'node:crypto';
 import {SpiritService} from '../src/character/spirit-session.mjs';
 import {AuthService} from '../src/auth/service.mjs';
-import {importLegacyTestAccount} from '../tools/import-legacy-test-account.mjs';
+import {importLegacyTestAccount,importLegacyAccount} from '../tools/import-legacy-test-account.mjs';
 test('disposable legacy import persists once, preserves exact wallet and rolls back conflicts',async()=>{
  const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
  try{
@@ -230,5 +230,32 @@ test('collector quest consumes exact materials and upgrades selected item once, 
   await assert.rejects(service.claim(...args,5),/quest_step_conflict/);
   assert.equal(await qty('upgrade-reforger'),reforge+1);
   assert.equal((await pool.query("SELECT balance::text FROM wallets WHERE character_id=$1 AND currency_id='gold'",[hero.id])).rows[0].balance,'10000');
+ }finally{await pool.end();}
+});
+
+test('operator rehearsal rolls back and apply preserves historical race, dungeon entry and unclaimed chest',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ try{
+  const auth=new AuthService(pool);
+  const account=await auth.register('import_work_'+randomUUID().slice(0,8),'test-password');
+  const [{name:targetDatabase}]=(await pool.query('SELECT current_database() AS name')).rows;
+  const character={id:randomUUID(),name:'Tower migrant',race:'Nameczanin',level:50,
+   stats:{strength:4,speed:5,endurance:6,intelligence:2,ki:2}};
+  const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Warsaw'}).format(new Date());
+  const save={dboidle_high_tower_entry_day_v1_:JSON.stringify({day,used:1}),dboidle_high_tower_pending_v1_:'1'};
+  const bundle={format:'dboidle-test-export-v1',catalog:[],accounts:[{login:'old',characters:[{character,save}]}]};
+  const input={bundle,legacyLogin:'old',accountId:account.id};
+  await assert.rejects(importLegacyAccount(pool,input,{targetDatabase:'different_database'}),/legacy_import_database_mismatch/);
+  assert.deepEqual(await importLegacyAccount(pool,input,{targetDatabase,dryRun:true}),{created:1,replayed:0});
+  assert.equal((await pool.query('SELECT 1 FROM characters WHERE account_id=$1',[account.id])).rowCount,0);
+  assert.deepEqual(await importLegacyAccount(pool,input,{targetDatabase}),{created:1,replayed:0});
+  assert.deepEqual(await importLegacyAccount(pool,input,{targetDatabase}),{created:0,replayed:1});
+  const {rows:[hero]}=await pool.query('SELECT id,race_id FROM characters WHERE account_id=$1',[account.id]);
+  assert.equal(hero.race_id,'nameczanin');
+  assert.equal((await pool.query('SELECT entry_day::text AS day FROM character_high_tower_entries WHERE character_id=$1',[hero.id])).rows[0].day,day);
+  const {rows:[battle]}=await pool.query('SELECT status,state FROM active_world_battles WHERE character_id=$1',[hero.id]);
+  assert.equal(battle.status,'finished');
+  assert.deepEqual(battle.state.pendingLoot,[{definitionId:'high-tower-chest',qualityId:'uncommon',quantity:1}]);
+  assert.equal((await pool.query('SELECT 1 FROM battle_records WHERE character_id=$1',[hero.id])).rowCount,0);
  }finally{await pool.end();}
 });

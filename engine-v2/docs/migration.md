@@ -97,3 +97,18 @@ Import testowy obsługuje również zapisane potwierdzenia `dboidle_gm_pickup_v1
 ### Wytworzony przedmiot oczekujący na odbiór
 
 Pusty zapis wyniku kowalstwa nie wymaga migracji. Udana próba zapisana jako `id~0~q0` jest przenoszona do oczekującej operacji V2, jeżeli aktualny zaufany katalog zawiera zgodny przedmiot i recepturę dla rasy. Gracz nadal może odebrać lub usunąć wynik. Nie losujemy jakości ani wyniku ponownie, nie pobieramy materiałów i złota, nie dodajemy doświadczenia kowalstwa. Oryginalny identyfikator receptury oraz XP tej jednej próby nie były zapisywane, dlatego potwierdzenie jest oznaczone `legacy-import` i nie tworzy fikcyjnej historii wydatków. Nieznane wyniki blokują import testowy.
+
+
+## Przenoszenie wybranej postaci do bazy roboczej V2
+
+W przykładzie `export.json` to prywatny plik wyeksportowany z dotychczasowej gry, a ostatni parametr to UUID istniejącego konta w V2. Do konta docelowego można przypisać wyłącznie konkretne konto z eksportu. Ustaw `DATABASE_URL` na bazę roboczą V2 z aktualnymi migracjami i zatwierdzonym światem. Uruchom w katalogu `engine-v2` po zbudowaniu silnika.
+
+```sh
+node tools/preview-legacy-import.mjs export.json
+node tools/import-legacy-account.mjs export.json stary_login uuid_konta_v2
+node tools/import-legacy-account.mjs --apply export.json stary_login uuid_konta_v2
+```
+
+Pierwsze polecenie zwraca wykaz nierozpoznanych pól lub referencji. Drugie wykonuje pełną próbę importu i wycofuje transakcję. Trzecie zapisuje cały wybrany zestaw postaci w jednej transakcji. Powtórzenie identycznego importu korzysta z zapisanych potwierdzeń, a konflikt przerywa operację. Operację poprzedź kopią bazy i weryfikacją własności eksportu.
+
+Zachowywany jest ostatni zapis wykorzystania wejścia do Wysokiej Wieży i skrzynia oczekująca na odbiór. Import nie tworzy wygranych walk na podstawie samej skrzyni. Instancje postaci wszystkich pięciu ras można przenieść ze starszych zapisów. Nowe postacie można tworzyć zgodnie z opublikowaną dostępnością ras.
