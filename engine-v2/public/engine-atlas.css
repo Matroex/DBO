@@ -4355,3 +4355,30 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 #game .atlas-view:has(.engine-smith-page:not([hidden])) > .atlas-path{display:none}
 #game .engine-smith-page{padding:0;border:0;background:none}
 #smithFrame{display:block}
+
+#game #worldSide .encounter-heading{
+ display:flex;align-items:center;gap:7px;margin:0;padding:13px 10px;color:#ffe9bc;
+ font:700 clamp(20px,1.8vw,30px)/1.12 Georgia,serif;border-bottom:1px solid #ad8448;
+ background:linear-gradient(90deg,#0d1a2a 30%,#0c1829aa 74%,transparent),var(--region-art,linear-gradient(#1b2c43,#142237)) right center/cover;
+}
+#game #worldSide[data-region="mountainLake"] .encounter-heading{background:linear-gradient(90deg,#0d1a2a 35%,transparent 86%),url('/engine-art/ui/mapa/jaskinia.webp') right center/auto 100% no-repeat}
+#game #worldSide .encounter-heading::before{content:"";width:1.55em;height:1.05em;flex:none;background:url('/engine-art/ui/mapa/gory.webp') center/contain no-repeat;mix-blend-mode:lighten}
+#game #worldSide #worldCommands{margin:0 0 6px;padding:6px;border:0;background:none;min-width:0}
+#game #worldSide .world-mobs{display:grid;gap:6px}
+#game #worldSide .world-mob-select{
+ display:flex;width:100%;margin:0;padding:4px;gap:8px;align-items:center;min-height:70px;text-align:left;
+ border:1px solid #62748c;border-radius:7px 2px;background:linear-gradient(130deg,#1d3046,#0b1728);
+ color:#fff3dc;
+}
+#game #worldSide .world-mob-select.selected{background:linear-gradient(110deg,#5b391d,#352318);border-color:#ffbf59;box-shadow:inset 0 0 6px #f58b27}
+#game #worldSide .encounter-portrait{
+ display:grid;place-items:center;flex:0 0 34%;height:62px;border:1px solid #a68d65;border-radius:6px;
+ background:linear-gradient(#0b1c2b55,#13263b99),var(--region-art,linear-gradient(#233d56,#112237)) center/cover;
+ color:#ffdf92;font-size:27px;
+}
+#game #worldSide .encounter-name{font:700 clamp(14px,1.1vw,19px)/1.12 Georgia,serif;overflow-wrap:anywhere}
+#game #worldSide .encounter-name small{display:block;color:#ffcf74;font:600 14px Georgia,serif;margin-top:6px}
+#game #worldSide #battleStart{width:100%;margin:0}
+#game #worldSide .world-side-actions{padding:4px 0}
+#game #worldCoords{font-size:11px}
+@media(any-pointer:fine) and (hover:hover){#game #movementPad{display:none}}

@@ -1038,10 +1038,35 @@ function acceptLayout(data,character,mode){
  if(!Array.isArray(data.moves)||data.moves.length!==21||!Array.isArray(data.techniques)||!Array.isArray(data.skills))throw Error('invalid_combat_layout');
  layout={...data,character,mode,dirty:false};selectedCombatAction=null;
 }
+function renderEncounterCards(map){
+ const select=$('encounter'),host=$('encounterCards');
+ host.replaceChildren();
+ for(const encounter of map?.encounters??[]){
+  const button=document.createElement('button');button.type='button';button.className='world-mob world-mob-select';
+  button.dataset.encounterId=encounter.id;
+  const selected=select.value===encounter.id;
+  button.classList.toggle('selected',selected);button.setAttribute('aria-pressed',String(selected));
+  const portrait=document.createElement('span');portrait.className='encounter-portrait';portrait.setAttribute('aria-hidden','true');
+  portrait.textContent=encounter.mode==='boss'?'♛':encounter.requiredLevel?'◆':'⚔';
+  const name=document.createElement('span');name.className='encounter-name';name.textContent=encounter.name;
+  if(encounter.requiredLevel){const details=document.createElement('small');details.textContent='Od poziomu '+encounter.requiredLevel+' · wejścia '+encounter.entriesRemaining+'/1';name.append(details);}
+  button.append(portrait,name);
+  button.onclick=()=>{
+   select.value=encounter.id;
+   for(const choice of host.children){const active=choice===button;choice.classList.toggle('selected',active);choice.setAttribute('aria-pressed',String(active));}
+  };
+  host.append(button);
+ }
+}
 function renderWorld(){
  const w=world,b=w?.battle,p=w?.position;
  $('worldRegionTitle').textContent=w?.map?.name??'Mapa świata';
- $('worldCoords').textContent=p?Math.round(p.x)+', '+Math.round(p.y):'—';
+ $('worldCoords').textContent='Pozycja: '+(p?Math.round(p.x)+', '+Math.round(p.y):'—');
+ const worldSide=$('worldSide'),art=w?.map?.art;
+ worldSide.dataset.region=w?.map?.id??'';
+ if(typeof art==='string'&&/^assets\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.(?:png|webp|jpe?g|gif)$/i.test(art)){
+  worldSide.style.setProperty('--region-art','url("/engine-art/'+art.slice(7)+'")');
+ }else worldSide.style.removeProperty('--region-art');
  lines('worldState',[w?.available?(p?(p.mapId+' · '+p.x+', '+p.y):'Brak pozycji postaci'):'API świata niedostępne w tym trybie',...(b?['Walka: '+b.status+' · '+b.encounterId,'HP: '+b.hero.hp+'/'+b.hero.maxHp,'Pokonani: '+b.kills,'EXP: '+b.earnedXp+' · złoto: '+b.earnedGold,...b.pendingLoot.map(i=>i.definitionId+' ×'+i.quantity)]:[])]);
  if(w?.map){
   const m=w.map;
@@ -1055,6 +1080,7 @@ function renderWorld(){
  preserveOptions('portalId',nearbyPortals(p,w?.map).map(p=>[p.id,p.to+' · '+p.x+', '+p.y]));
  renderWorldOverview();
  preserveOptions('encounter',(w?.map?.encounters??[]).map(e=>[e.id,e.name+(e.requiredLevel?' · od poziomu '+e.requiredLevel+' · wejścia '+e.entriesRemaining+'/1':' · '+e.mode)]));
+ renderEncounterCards(w?.map);
  const movementBlocked=busy||!w?.map?.geometryApproved||b?.status==='running'||!!view?.training||view?.spirit?.session?.status==='active';
  $('worldMove').disabled=movementBlocked;
  for(const button of $('movementPad').querySelectorAll('button'))button.disabled=movementBlocked||!p;

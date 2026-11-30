@@ -161,7 +161,10 @@ async function checkBrowser(base,snapshot,pool,playerId){
   const [mapBox,sideBox]=await Promise.all([page.locator('.world-shell').boundingBox(),page.locator('.world-side').boundingBox()]);
   assert.ok(sideBox.x>=mapBox.x+mapBox.width,'World interaction panel belongs beside the map');
   assert.equal(await page.locator('.world-diagnostics').getAttribute('open'),null);
-  await page.locator('#encounter').selectOption('mountainlake:dungeon-manual');
+  const dungeonChoice=page.locator('[data-encounter-id="mountainlake:dungeon-manual"]');
+  await dungeonChoice.click();
+  assert.equal(await dungeonChoice.getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('#encounter').inputValue(),'mountainlake:dungeon-manual');
   await page.locator('#battleStart').click();
   await page.locator('#manualTowerScene').waitFor({state:'visible'});
   const moving=page.waitForResponse(async response=>response.url().endsWith('/world-battle/dungeon-step')&&response.ok()&&(await response.json()).battle.manualTower.position>0);
