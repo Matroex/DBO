@@ -3911,6 +3911,22 @@ const DBI_TEST_SAVE_PREFIXES = [
  "dboidle_world_v1_",
  "dboidle_zen_effects_v1_"
 ];
+// Editor quest and pickup keys put the character ID before the definition ID.
+ // Preserve them separately from the fixed-prefix saves, including unknown definitions.
+function dbiCollectEditorQuestSaves(storage,characterId){
+ const result={};
+ for(const prefix of ['dboidle_gm_quest_v1_','dboidle_gm_pickup_v1_']){
+  const values=Object.create(null),start=prefix+characterId+'_';
+  for(let i=0;i<storage.length;i++){
+   const key=storage.key(i);
+   if(!key?.startsWith(start))continue;
+   const raw=storage.getItem(key);
+   if(raw!==null)values[key.slice(start.length)]=raw;
+  }
+  if(Object.keys(values).length)result[prefix]=JSON.stringify(values);
+ }
+ return result;
+}
 function dbiBuildTestExport(){
  const accounts=[],seen=new Set();
  for(let i=0;i<localStorage.length;i++){
@@ -3927,6 +3943,7 @@ function dbiBuildTestExport(){
     const raw=localStorage.getItem(field+character.id);
     if(raw!==null)save[field]=raw;
    }
+   Object.assign(save,dbiCollectEditorQuestSaves(localStorage,character.id));
    return {character,save};
   });
   if(characters.length)accounts.push({login,characters});

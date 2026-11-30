@@ -31,3 +31,13 @@ test('preview accepts preserved legacy reinforcement and valid rolled bonuses',(
  const report=previewLegacyImport(bundle({'dboidle_inventory_v1_':'["sword~2~q2~rattack:20.5~p~bcritChance:5:0,attackPair:21:11"]'}),definitions);
  assert.deepEqual(report.rows[0].issues,[]);assert.equal(report.requiresManualReview,0);
 });
+
+test('preview blocks unknown editor quest definitions and unmapped pickup claims',()=>{
+ const report=previewLegacyImport(bundle({
+  dboidle_gm_quest_v1_:JSON.stringify({'unknown-quest':JSON.stringify({stage:1,kills:0})}),
+  dboidle_gm_pickup_v1_:JSON.stringify({'unknown-pickup':'1'})
+ }),definitions);
+ assert.ok(report.rows[0].issues.includes('legacy_quest_mapping_invalid'));
+ assert.deepEqual(report.rows[0].unmappedFields,['dboidle_gm_pickup_v1_']);
+ assert.equal(report.requiresManualReview,1);
+});

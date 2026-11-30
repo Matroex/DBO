@@ -4,7 +4,7 @@ export const questKeys={
  krillin:'dboidle_quest_island_krillin_v1_',students:'dboidle_quest_island_students_v1_',master:'dboidle_quest_master_krillin_v1_',camp:'dboidle_quest_master_camp_v1_',
  forestRoshi:'dboidle_forest_roshi_v1_',forestBulma:'dboidle_forest_bulma_v1_',wanderer:'dboidle_mountain_wanderer_v1_',woodcutter:'dboidle_central_woodcutter_v1_',
  father:'dboidle_central_lost_father_v1_',fisherman:'dboidle_central_fisherman_v1_',tower:'dboidle_high_tower_journey_v1_',north:'dboidle_north_journey_v1_',hunt:'dboidle_north_hunt_v1_',town:'dboidle_town_journey_v1_',treasures:'dboidle_town_treasures_v1_',
- mountain:'dboidle_mountain_roshi_v1_',stadium:'dboidle_stadium_tournament_v1_'
+ mountain:'dboidle_mountain_roshi_v1_',stadium:'dboidle_stadium_tournament_v1_',editor:'dboidle_gm_quest_v1_'
 };
 const fail=()=>{throw Error('legacy_quest_mapping_invalid');};
 const require=(ok)=>{if(!ok)fail();};
@@ -121,6 +121,34 @@ export function legacyQuests(save,definitions,progress){
  const treasures=read(save,questKeys.treasures,['stage'],{stage:0});
  require(Number.isInteger(treasures.stage)&&treasures.stage>=0&&treasures.stage<=8);
  add('mountain-town-treasures',treasures.stage,[['none'],...Array.from({length:6},()=>['item',1]),['level',600]]);
+ // Dynamic editor quests use the current stage, a single kill counter and
+ // an optional pending story victory. Only known, unchanged sequences are mapped.
+ const editorShapes={
+  'pierwsza-podroz-kontynuacja':[['none',1],['story',1],['story',1],['story',1],['story',1],['none',1],['level',70],['story',1],['none',1],['kill',1000],['none',1],['story',1],['none',1],['level',75]],
+  'nowy-quest-2':[['level',65],['kill',1000],['story',1],['none',1]],
+  'nowy-quest-3':[['item',50],['item',20],['item',50],['item',50],['upgrade',1],['none',1]],
+  'nowy-quest-4':[['none',1],['quest',1],['none',1],['none',1],['none',1],['story',1],['story',1],['story',1],['none',1],['none',1],['none',1]]
+ };
+ const editor=read(save,questKeys.editor,Object.keys(editorShapes),{});
+ for(const [id,shape] of Object.entries(editorShapes)){
+  if(!Object.hasOwn(editor,id))continue;
+  const x=read(editor,id,['stage','kills','won','accepted'],null);
+  require(x&&Number.isInteger(x.stage)&&x.stage>=0&&x.stage<=shape.length);
+  require(Number.isInteger(x.kills)&&x.kills>=0);
+  require(x.won===undefined||typeof x.won==='boolean');
+  // Accepted-state pickups require their own migration; never discard that flag.
+  require(x.accepted===undefined||x.accepted===false);
+  const step=shape[x.stage],kind=step?.[0];
+  require(kind==='kill'?x.kills<=step[1]:x.kills===0);
+  require(x.won!==true||kind==='story');
+  if(id==='pierwsza-podroz-kontynuacja'&&(x.stage||x.won||x.kills))require(town.stage===5);
+  if(id==='nowy-quest-4'&&x.stage>=2)require(result.some(q=>q.id==='pierwsza-podroz-kontynuacja'&&q.completed));
+  const counts={};
+  for(let i=0;i<x.stage;i++)if(['kill','story'].includes(shape[i][0]))counts[i]=shape[i][1];
+  if(kind==='kill')counts[x.stage]=x.kills;
+  if(kind==='story'&&x.won)counts[x.stage]=1;
+  add(id,x.stage,shape,counts,!!x.won||x.kills>0);
+ }
  return result;
 }
 // Legacy reward flags are stored on the character, not in localStorage save fields.
@@ -140,7 +168,9 @@ export function legacyQuestBonuses(character,quests){
   ...Object.fromEntries(Object.entries({'stats-first':10,'attack-speed':13,'stats-last':15}).map(([k,i])=>['high-tower-journey-'+k,cleared('high-tower-journey',i)])),
   ...Object.fromEntries(Object.entries({'north-return-ball':3,'north-village-bag':6,'north-lord-stats':10,'north-rescue':11,'north-village-ball':13,'north-village-materials':14}).map(([k,i])=>['high-tower-journey-'+k,done('north-journey',i)])),
   ...Object.fromEntries(Object.entries({'north-hunt-first':1,'north-hunt-second':2,'north-hunt-third':3}).map(([k,i])=>['high-tower-journey-'+k,done('north-forester',i)])),
-  'high-tower-journey-north-pickup-ball':stage('north-journey')>3
+  'high-tower-journey-north-pickup-ball':stage('north-journey')>3,
+  'gm-quest:pierwsza-podroz-kontynuacja:9':done('pierwsza-podroz-kontynuacja',9),
+  'gm-quest:nowy-quest-2:1':done('nowy-quest-2',1)
  };
  if(flags!==undefined){
   require(flags&&typeof flags==='object'&&!Array.isArray(flags));

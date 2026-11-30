@@ -52,3 +52,29 @@ test('side quests retain boss victory and completed kill counters',()=>{
  const q=legacyQuests({[k.fisherman]:json({stage:2,kills:100,bossKills:1}),[k.hunt]:json({stage:3,kills:125,won:false})},extra,progress);
  assert.deepEqual(q.map(x=>x.counters),[{1:100,2:1},{1:100,2:200,3:125}]);
 });
+
+const editorDefs=[
+ def('nowy-quest-2',[['level',65],['kill',1000],['story'],['none']]),
+ def('nowy-quest-3',[['item',50],['item',20],['item',50],['item',50],['upgrade'],['none']])
+];
+test('editor quest import retains partially completed hunts and unclaimed victories',async()=>{
+ const save={[k.editor]:json({'nowy-quest-2':json({stage:2,kills:0,won:true}),'nowy-quest-3':json({stage:4,kills:0})})};
+ const q=legacyQuests(save,editorDefs,progress);
+ assert.deepEqual(q,[{id:'nowy-quest-2',stepIndex:2,completed:false,counters:{1:1000,2:1}},{id:'nowy-quest-3',stepIndex:4,completed:false,counters:{}}]);
+ assert.deepEqual(legacyQuestBonuses({stats:{},questRewards:{'gm-quest:nowy-quest-2:1':true}},q),{});
+ const calls=[];await persistLegacyQuests({query:async(...a)=>calls.push(a)},'hero','rev',q);
+ assert.equal(calls.filter(([sql])=>sql.includes('step_claims')).length,6);
+ assert.ok(calls.every(([sql])=>sql.startsWith('INSERT INTO character_quest_')));
+ save[k.editor]=json({'nowy-quest-2':json({stage:1,kills:321})});
+ assert.deepEqual(legacyQuests(save,editorDefs,progress)[0].counters,{1:321});
+});
+test('editor quest import rejects unknown, altered, or unsupported state instead of resetting it',()=>{
+ for(const value of [
+  {'custom-quest':json({stage:1,kills:0})},
+  {'nowy-quest-2':json({stage:1,kills:1001})},
+  {'nowy-quest-2':json({stage:1,kills:0,won:true})},
+  {'nowy-quest-2':json({stage:1,kills:0,accepted:true})},
+  {'nowy-quest-2':json({stage:5,kills:0})}
+ ])assert.throws(()=>legacyQuests({[k.editor]:json(value)},editorDefs,progress),/legacy_quest_mapping_invalid/);
+ assert.throws(()=>legacyQuests({[k.editor]:json({'nowy-quest-2':json({stage:1,kills:0})})},[def('nowy-quest-2',[['level',65],['kill',999],['story'],['none']])],progress),/legacy_quest_mapping_invalid/);
+});
