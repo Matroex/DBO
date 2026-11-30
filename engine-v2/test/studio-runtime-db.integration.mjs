@@ -186,3 +186,30 @@ test('content publication preserves already paid crafting results',async()=>{
   assert.deepEqual(await auditPendingCraftRewards(c,next),{ok:true,issues:[]});
  }finally{await c.query('ROLLBACK');c.release();await pool.end();}
 });
+
+test('pending objective audit checks pinned quest steps against the proposed revision',async()=>{
+ const {auditPendingQuestObjectives}=await import('../src/content/studio-quest-objectives.mjs');
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL}),c=await pool.connect();
+ try{
+  await c.query('BEGIN');
+  await c.query('CREATE TEMP TABLE character_quest_progress(revision_id uuid,quest_id text,step_index integer,completed boolean) ON COMMIT DROP');
+  await c.query('CREATE TEMP TABLE content_definitions(revision_id uuid,kind text,definition_id text,data jsonb) ON COMMIT DROP');
+  const old=randomUUID(),next=randomUUID();
+  const oldQuest={steps:[{requirement:'item',target:'past-item'},{requirement:'item',target:'needed-item'},{requirement:'kill',target:'Najemnik',mapId:'armyBase',killVariants:[0,1,2]}]};
+  const nextQuest={steps:[{requirement:'none'},{requirement:'none'},{requirement:'none'}]};
+  await c.query("INSERT INTO content_definitions VALUES($1,'quest','quest',$3),($2,'quest','quest',$4),($2,'item','needed-item','{}')",[old,next,JSON.stringify(oldQuest),JSON.stringify(nextQuest)]);
+  for(const [i,name] of ['Najemnik','Najemnik (Silny)','Najemnik (Super)'].entries()){
+   await c.query("INSERT INTO content_definitions VALUES($1,'enemy',$2,$3)",[next,'armybase:mob:'+i,JSON.stringify({name,variant:i+1,mapId:'armyBase',mode:'mob'})]);
+  }
+  await c.query("INSERT INTO character_quest_progress VALUES($1,'quest',1,false),($1,'quest',2,false),($1,'quest',3,true)",[old]);
+  assert.deepEqual(await auditPendingQuestObjectives(c,next),{ok:true,issues:[]});
+  await c.query("DELETE FROM content_definitions WHERE revision_id=$1 AND definition_id IN ('needed-item','armybase:mob:2')",[next]);
+  const report=await auditPendingQuestObjectives(c,next);
+  assert.deepEqual(report.issues,[
+   {source:'quest_objective',quest_id:'quest',step_index:1,reason:'missing_required_item',definition_id:'needed-item',affected:'1'},
+   {source:'quest_objective',quest_id:'quest',step_index:2,reason:'missing_required_enemy_variant',definition_id:'Najemnik:2',affected:'2'}
+  ]);
+  await c.query("UPDATE character_quest_progress SET completed=true");
+  assert.deepEqual(await auditPendingQuestObjectives(c,next),{ok:true,issues:[]});
+ }finally{await c.query('ROLLBACK');c.release();await pool.end();}
+});
