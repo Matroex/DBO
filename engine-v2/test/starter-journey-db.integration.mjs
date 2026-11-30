@@ -540,8 +540,24 @@ test('new player earns starter quest rewards and travels to the island through a
    const beforeSuper=Number((await catalogQuest(warrior)).counter);
    const superMob=await hunt('armybase:mob:2',600000);
    assert.equal(Number((await catalogQuest(warrior)).counter),Math.min(1000,beforeSuper+superMob.kills));
-   for(let attempt=0;attempt<60&&(await get('')).level<70;attempt++)await hunt('armybase:mob:0',600000);
+   const collector='nowy-quest-3';
+   assert.equal((await catalogQuest(collector)).started,false);
+   await start(collector);
+   if(await quantity('quest-turtle-stone')<50)assert.equal((await claim(collector,0,409)).error,'quest_requirement_unmet');
+   // Finish the warrior challenge before leaving the Red Ribbon base.
+   for(let attempt=0;attempt<120&&(!(await catalogQuest(warrior)).counterReady||(await get('')).level<70);attempt++)await hunt('armybase:mob:0',600000);
    assert.ok((await get('')).level>=70,'Earn level 70');
+   assert.equal((await catalogQuest(warrior)).counter,'1000');
+   const warriorStats=(await get('')).stats;
+   await claim(warrior,1);
+   const rewardedStats=(await get('')).stats;
+   for(const key of ['strength','speed','endurance','intelligence','ki'])assert.equal(Number(rewardedStats[key]),Number(warriorStats[key])+500);
+   assert.equal((await claim(warrior,1,409)).error,'quest_step_conflict');
+   const warriorItems=['small-dragon-balls','red-ribbon-badge','dragon-radar','quest-turtle-stone'];
+   const warriorQuantities=await Promise.all(warriorItems.map(quantity));
+   await winStory(warrior,2);await claim(warrior,2);
+   for(let i=0;i<warriorItems.length;i++)assert.equal(await quantity(warriorItems[i]),warriorQuantities[i]+20);
+   assert.equal((await claim(warrior,3)).progress.completed,true);
    await claim(chapter,6);
    const sector=snapshot.maps.find(m=>m.id==='centralSector'),sectorPos=(await get('/world-position')).position;
    assert.deepEqual({mapId:sectorPos.mapId,x:sectorPos.x,y:sectorPos.y},{mapId:'centralSector',...sector.spawn});
