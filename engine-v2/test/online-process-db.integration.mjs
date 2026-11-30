@@ -22,15 +22,24 @@ async function checkBrowser(base,snapshot,pool,playerId){
    await failedStartup.route('**/player-api.mjs',route=>route.abort());
    await failedStartup.goto(base+'/play');
    await failedStartup.getByText('Nie udało się uruchomić gry. Odśwież stronę, aby spróbować ponownie.',{exact:true}).waitFor();
-   assert.equal(await failedStartup.locator('#login').evaluate(form=>form.inert),true);
+   assert.equal(await failedStartup.locator('#login').isVisible(),false);
    await failedStartup.unroute('**/player-api.mjs');
    await failedStartup.reload();
    await failedStartup.locator('#playStartup').waitFor({state:'hidden'});
-   assert.equal(await failedStartup.locator('#login').evaluate(form=>form.inert),false);
+   assert.equal(await failedStartup.locator('#login').isVisible(),true);
   }finally{await failedStartup.close();}
   const page=await browser.newPage();
   page.setDefaultTimeout(12000);
   page.on('pageerror',error=>errors.push(error.message));
+  async function logInPlayer(){
+   await page.locator('#login').waitFor({state:'visible'});
+   await page.locator('#username').fill('online_player_1');
+   await page.locator('#password').fill('private-test-only');
+   const loginResponse=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/v1/auth/login');
+   await page.locator('#submitButton').click();
+   const response=await loginResponse;
+   assert.equal(response.status(),200, 'Player login returned HTTP '+response.status());
+  }
   await page.goto(base+'/play');
   assert.ok(await page.locator('link[href="/engine-atlas.css"]').evaluate(link=>Boolean(link.sheet)),'Game styles must load under the document CSP');
   for(const art of ['dojo-controls/nav.webp','dojo-controls/inventory-bag.svg','equipment-stage-v3.webp','mapa/ornament.webp','profile-gold-silhouette.webp','guild/orbital-guild-banner.webp']){
@@ -39,9 +48,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
    if(art.endsWith('.svg'))assert.equal(artwork.headers()['content-type'],'image/svg+xml');
   }
   assert.deepEqual(errors,[],'Game startup raised a browser error');
-  await page.locator('#username').fill('online_player_1');
-  await page.locator('#password').fill('private-test-only');
-  await page.locator('#submitButton').click();
+  await logInPlayer();
   const enter=page.getByRole('button',{name:'Wejdź do gry',exact:true});
   await page.route('**/world-map',async route=>{
    try{
@@ -96,9 +103,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await pool.query('UPDATE characters SET level=50 WHERE id=$1',[playerId]);
   await pool.query("UPDATE character_world_location SET map_id='mountainLake',position_x=$2,position_y=$3 WHERE character_id=$1",[playerId,tower.x,tower.y]);
   await page.goto(base+'/play');
-  await page.locator('#username').fill('online_player_1');
-  await page.locator('#password').fill('private-test-only');
-  await page.locator('#submitButton').click();
+  await logInPlayer();
   await page.getByRole('button',{name:'Wejdź do gry',exact:true}).click();
   await page.getByRole('button',{name:'Świat',exact:true}).click();
   await page.getByRole('button',{name:'Mapa świata',exact:true}).click();

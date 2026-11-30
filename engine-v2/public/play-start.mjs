@@ -2,7 +2,7 @@ const status = document.getElementById('playStartup');
 
 try {
  await import('/play.mjs');
- document.getElementById('login').inert = false;
+ document.getElementById('login').hidden = false;
  status.hidden = true;
 } catch (error) {
  status.textContent = 'Nie udało się uruchomić gry. Odśwież stronę, aby spróbować ponownie.';
