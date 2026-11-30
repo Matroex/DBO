@@ -65,8 +65,13 @@ jobs:
       - run: node tools/migrate.mjs
         env:
           DATABASE_URL: postgresql://dboidle:ci-disposable-only@127.0.0.1:5432/dboidle_online_lab
+      - name: Install Chromium for browser regression checks
+        run: |
+          npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          npx playwright install --with-deps chromium
       - run: node --test test/online-process-db.integration.mjs
         env:
+          DBO_TEST_BROWSER: '1'
           DATABASE_URL: postgresql://dboidle:ci-disposable-only@127.0.0.1:5432/dboidle_online_lab
       - name: Restore actual online fixture into a fresh database
         run: |

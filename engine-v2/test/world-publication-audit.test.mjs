@@ -12,7 +12,7 @@ test('removed maps and blocked coordinates prevent publication without exposing 
  assert.equal(result.publicationBlocked,true);assert.equal(result.issues.find(i=>i.code==='occupied_position_blocked').affected,2);assert.ok(!JSON.stringify(result).includes('private'));
 });
 test('draft review flags dangling content without inventing geometry approval',()=>{
- const result=reviewWorldDependencies({version:2,maps:[{...map,npc:[{questId:'missing'}]}]},[],[{id:'pickup',kind:'pickup',data:{mapId:'a',x:320,y:1}},{id:'enemy',kind:'enemy',data:{mode:'mob',mapId:'b'}}]);
+ const result=reviewWorldDependencies({version:2,maps:[{...map,npc:[{x:24,y:20,questId:'missing'}]}]},[],[{id:'pickup',kind:'pickup',data:{mapId:'a',x:320,y:1}},{id:'enemy',kind:'enemy',data:{mode:'mob',mapId:'b'}}]);
  assert.equal(result.ok,false);assert.equal(result.publicationBlocked,false);assert.deepEqual(result.issues.map(i=>i.code).sort(),['content_map_missing','content_point_outside','npc_quest_missing']);
 });
 

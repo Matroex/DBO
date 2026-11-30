@@ -11,6 +11,40 @@ import {WorldEditorRepository} from '../src/battle/world-editor-repository.mjs';
 import {WorldEditorPublication} from '../src/battle/world-editor-publication.mjs';
 import {createWorldRuntime} from '../src/battle/world-runtime.mjs';
 import {onlineWorldReady} from '../src/online-runtime.mjs';
+async function checkBrowser(base,mapCount){
+ const {chromium}=await import('playwright');
+ const browser=await chromium.launch();
+ const errors=[];
+ try{
+  const page=await browser.newPage();
+  page.setDefaultTimeout(12000);
+  page.on('pageerror',error=>errors.push(error.message));
+  await page.goto(base+'/play');
+  assert.deepEqual(errors,[],'Game startup raised a browser error');
+  await page.locator('#username').fill('online_player_1');
+  await page.locator('#password').fill('private-test-only');
+  await page.locator('#submitButton').click();
+  await page.getByRole('button',{name:'Wejdź do gry',exact:true}).click();
+  await page.locator('#game').waitFor({state:'visible'});
+  await page.keyboard.press('e');
+  await page.locator('section[data-page="quests"]').waitFor({state:'visible'});
+  assert.ok(await page.locator('#questCards button').count(),'Starter quest missing from the journal');
+  assert.deepEqual(errors,[],'Game raised a browser error after login');
+
+  await page.goto(base+'/world-editor-lab');
+  await page.locator('#user').fill('online_admin');
+  await page.locator('#password').fill('private-test-only');
+  await page.getByRole('button',{name:'Zaloguj GM'}).click();
+  await page.locator('#workspace').waitFor({state:'visible'});
+  assert.equal(await page.locator('#maps option').count(),mapCount);
+  const definition=page.locator('#definition');
+  const map=JSON.parse(await definition.inputValue());
+  await definition.fill(JSON.stringify({...map,npc:[null]}));
+  await page.locator('#apply').click();
+  assert.match(await page.locator('#status').textContent(),/pozycje w granicach mapy/);
+  assert.deepEqual(errors,[],'Map editor raised a browser error');
+ }finally{await browser.close();}
+}
 test('actual online process boots with original published world and supports two accounts',{timeout:300000},async()=>{
  const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});let child;
  try{
@@ -76,5 +110,6 @@ test('actual online process boots with original published world and supports two
   assert.equal((await fetch(base+'/world-lab')).status,404);
   assert.equal((await fetch(base+'/world-renderer.mjs')).status,200);
   assert.equal((await fetch(base+'/engine-art/ui/map-editor/terrain-v411.png')).status,200);
+  if(process.env.DBO_TEST_BROWSER==='1')await checkBrowser(base,snapshot.maps.length);
  }finally{if(child&&child.exitCode===null){const done=once(child,'exit');child.kill('SIGTERM');await Promise.race([done,sleep(3000)]);if(child.exitCode===null)child.kill('SIGKILL');}await pool.end();}
 });

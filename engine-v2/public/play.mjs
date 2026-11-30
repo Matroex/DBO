@@ -1189,7 +1189,6 @@ $('trainingCancelBack').onclick=()=>$('trainingCancelDialog').close();
 $('trainingCancelConfirm').onclick=()=>{$('trainingCancelDialog').close();if(view?.training&&!view.training.ready)void run(async()=>{await api.finishTraining(id(),view.training.id,true);await refresh();void showTrainingPreview();});};
 $('learn').onclick=command(()=>api.startSpirit(id(),Number($('minutes').value)));
 $('cancelSpirit').onclick=command(()=>api.cancelSpirit(id()));
-render();
 
 $('layoutMode').onchange=()=>{if(layout?.dirty){$('layoutMode').value=layout.mode;return;}layout=null;selectedCombatAction=null;$('layoutLoad').click();};
 $('techniqueRefresh').onclick=()=> $('layoutLoad').click();
@@ -1367,3 +1366,5 @@ async function refreshDaily(claim=null){
 }
 $('dailyRefresh').onclick=()=>void refreshDaily();
 $('buySenzu').onclick=()=>void refreshDaily({buy:true});
+
+render();
