@@ -40,3 +40,18 @@ export async function auditPendingTournamentRewards(c,revisionId){
  GROUP BY p.definition_id,p.quality_id ORDER BY p.definition_id,p.quality_id`,[revisionId,JSON.stringify(Object.fromEntries(Object.entries(tournamentCategories).map(([category,rules])=>[category,rules.chest])))]);
  return {ok:rows.length===0,issues:rows};
 }
+
+ // Running battles can still award items from an older immutable revision.
+ // Conservatively retain item identities and their default qualities for that revision.
+export async function auditActiveBattleCatalogs(c,revisionId){
+ const {rows}=await c.query(`WITH active AS (
+ SELECT DISTINCT revision_id FROM active_world_battles WHERE status='running'
+ ), pinned AS (
+ SELECT DISTINCT old.definition_id,COALESCE(old.data->>'defaultQualityId',old.data->'qualityIds'->>0) AS quality_id
+ FROM active a JOIN content_definitions old ON old.revision_id=a.revision_id AND old.kind='item'
+ ) SELECT 'active_battle' AS source,p.definition_id,p.quality_id,'missing_pinned_item' AS reason,count(*)::text AS affected FROM pinned p
+ LEFT JOIN content_definitions d ON d.revision_id=$1 AND d.kind='item' AND d.definition_id=p.definition_id
+ WHERE d.definition_id IS NULL OR jsonb_typeof(d.data->'qualityIds') IS DISTINCT FROM 'array' OR jsonb_typeof(d.data->'stackable') IS DISTINCT FROM 'boolean' OR NOT COALESCE((d.data->'qualityIds') ? p.quality_id,false)
+ GROUP BY p.definition_id,p.quality_id ORDER BY p.definition_id,p.quality_id`,[revisionId]);
+ return {ok:rows.length===0,issues:rows};
+}
