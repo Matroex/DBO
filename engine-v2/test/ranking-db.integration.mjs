@@ -23,6 +23,10 @@ test('global rankings preserve numeric ordering, global positions and public pro
   const fame=await characterRanking(pool,{category:'fame',query:suffix});
   assert.deepEqual(fame.rows.map(x=>x.id),[c.id,b.id,a.id]);
   assert.deepEqual(fame.rows.map(x=>x.value),['900','500','-20']);
+  await pool.query("INSERT INTO character_dashboard_metrics(character_id,metric,value) VALUES($1,'tournaments',2),($2,'tournaments',1)",[a.id,c.id]);
+  const tournaments=await characterRanking(pool,{category:'tournaments',query:suffix});
+  assert.deepEqual(tournaments.rows.map(x=>x.id),[a.id,c.id,b.id]);
+  assert.deepEqual(tournaments.rows.map(x=>x.value),['2','1','0']);
   const points=await characterRanking(pool,{category:'battlePoints',query:suffix});
   assert.deepEqual(points.rows.map(x=>x.id),[c.id,a.id,b.id]);
   assert.deepEqual(points.rows.map(x=>x.value),['10','9','0']);
