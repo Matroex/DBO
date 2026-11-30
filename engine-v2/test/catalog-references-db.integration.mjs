@@ -1,3 +1,5 @@
+import {tournamentCategories} from '../src/battle/tournament-rules.mjs';
+import {defaultItemQuality} from '../src/content/item-definition.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import pg from 'pg';
@@ -32,5 +34,15 @@ test('published loot and quest reward catalogs reference existing items',async()
    if(d.kind==='quality_rules')for(const r of d.data.recipes??[])for(const m of r.materials??[])check(d.id,m.id);
   }
   assert.deepEqual([...new Set(missing)].sort(),[],'Missing catalog item references');
+ }finally{await pool.end();}
+});
+
+test('published tournament prizes are valid catalog items for all categories',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ try{
+  for(const {chest} of Object.values(tournamentCategories)){
+   const {rows:[row]}=await pool.query("SELECT d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='item' AND d.definition_id=$1",[chest]);
+   assert.ok(row,chest);assert.equal(defaultItemQuality(row.data),'common');assert.equal(row.data.stackable,true);
+  }
  }finally{await pool.end();}
 });

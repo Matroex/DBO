@@ -15,6 +15,7 @@ function fixture({owned=true,counts={boss_wins:'3',pvp_wins:'2',tournament_battl
   if(sql.includes("definition_id='experience'"))return {rows:[{data:legacyExperienceRules}]};
   if(sql.includes('FROM wallets'))return {rows:[]};
   if(sql.includes('FROM battle_records'))return {rows:[counts]};
+  if(sql.includes('FROM character_dashboard_metrics')){assert.deepEqual(args,[id]);return {rows:[]};}
   throw Error('Unexpected query: '+sql);
  }};
  return {service:new CharacterService({connect:async()=>client}),calls};
