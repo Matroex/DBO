@@ -20,8 +20,22 @@ const player=async(index,raceId)=>{
  return {token,id};
 };
 await request('/api/v1/ready');
+const runtime=await request('/api/v1/runtime');
+assert.equal(runtime.databaseReady,true);
+assert.equal(runtime.mode,'lab');
+for(const name of ['accounts','characters','knowledge','worldMap','worldPosition','worldBattle','quests','contentStudio','worldEditor'])assert.equal(runtime.modules[name],'enabled',name);
+const home=await fetch(new URL('/',base),{redirect:'manual'});
+assert.equal(home.status,302);assert.equal(home.headers.get('location'),'/play');
 const [first,second]=await Promise.all([player(1,'saiyan'),player(2,'ziemianin')]);
 const path=player=>'/api/v1/characters/'+player.id+'/inventory';
+await request('/api/v1/knowledge',{status:401});
+const knowledge=await request('/api/v1/knowledge?kind=race',{token:first.token});
+assert.equal(knowledge.page,1);
+assert.ok(knowledge.entries.some(r=>r.id==='saiyan'&&r.creationEnabled===true));
+assert.ok(knowledge.entries.some(r=>r.id==='majin'&&r.creationEnabled===false));
+const otherKnowledge=await request('/api/v1/knowledge?kind=race',{token:second.token});
+assert.deepEqual(otherKnowledge,knowledge);
+await request('/api/v1/knowledge?kind=quest',{token:first.token,status:400});
 await Promise.all([
  request(path(first),{token:first.token}),
  request(path(second),{token:second.token}),

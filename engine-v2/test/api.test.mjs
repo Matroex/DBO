@@ -24,3 +24,18 @@ test('HTTP integration',async()=>{
     assert.equal((await r.json()).database,'not_connected');
   } finally { await new Promise((resolve,reject)=>server.close(e=>e?reject(e):resolve())); }
 });
+
+test('runtime manifest fails closed without database and rejects unsupported methods',async()=>{
+ const server=makeServer().listen(0,'127.0.0.1');
+ try{
+  await once(server,'listening');
+  const base='http://127.0.0.1:'+server.address().port;
+  const response=await fetch(base+'/api/v1/runtime');
+  assert.equal(response.status,200);
+  const runtime=await response.json();
+  assert.equal(runtime.mode,'core');assert.equal(runtime.databaseReady,false);
+  assert.ok(Object.values(runtime.modules).every(s=>s==='disabled'));
+  assert.equal((await fetch(base+'/api/v1/runtime',{method:'POST'})).status,405);
+  assert.equal((await fetch(base+'/',{redirect:'manual'})).status,404);
+ }finally{await new Promise(resolve=>server.close(resolve));}
+});

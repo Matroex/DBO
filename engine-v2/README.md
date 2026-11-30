@@ -49,3 +49,11 @@ Panel jest pod `http://127.0.0.1:3000/smith`. Instancja nasłuchuje tylko lokaln
 ## Lokalna integracja świata (bez laboratorium)
 
 W katalogu `engine-v2`, po migracji osobnej bazy testowej oraz `npm run build`, uruchom `DBO_WORLD_RUNTIME=staging npm start` z ustawionym `DATABASE_URL` i adresem nasłuchu 127.0.0.1. Wymaga pełnej kopii repozytorium (katalog `data`). Udostępnia API świata i fabuły, ale nie panele laboratoryjne ani publikację administracyjną. Mapy bez zweryfikowanej geometrii pozostają niedostępne. Nie jest to tryb produkcyjny ani pełna integracja interfejsu legacy.
+
+## Wejście do gry i diagnostyka integracji
+
+Po uruchomieniu lokalnego serwera otwórz `http://127.0.0.1:3000/` (przekierowanie do `/play`).
+Baza wiedzy w menu gracza korzysta z bieżącej opublikowanej wersji katalogu: przedmioty, rasy, techniki, moby i bossowie.
+Nie pokazuje szkiców, przedmiotów questowych ani przeciwników fabularnych.
+
+`GET /api/v1/runtime` zwraca tryb uruchomienia, gotowość migracji oraz dostępność podłączonych modułów. `enabled` oznacza podłączony handler i gotową bazę, a nie potwierdzenie pełnej zgodności mechanik ani geometrii każdej mapy. Nie zastępuje testów rozgrywki. Tryb laboratoryjny nadal jest ograniczony do prywatnego środowiska.

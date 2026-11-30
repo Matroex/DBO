@@ -172,7 +172,17 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
     res.end(body);
     return;
    }
-   if(path==='/api/v1/ready'&&req.method==='GET'){
+   if(path==='/'&&service&&req.method==='GET'){
+    res.writeHead(302,{'Location':'/play','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end();return;
+   }
+   if(path==='/api/v1/runtime'){
+    if(req.method!=='GET')result={status:405,body:{error:'method_not_allowed'},headers:{Allow:'GET'}};
+    else {
+     const ready=await databaseReady(pool);
+     const handlers={accounts:auth,characters,inventory,stats:combatStats,skills,techniques,training,spirit,smith:upgrades,plans,guild,mail,market,ranking,arena,tournament,knowledge,worldMap,worldPosition,worldBattle:worldCommands,quests,contentStudio:studio,worldEditor:editor};
+     result={status:200,body:{databaseReady:ready,mode:worldLab?'lab':worldRuntimeAdapters?'staging':'core',modules:Object.fromEntries(Object.entries(handlers).map(([name,handler])=>[name,handler?(ready?'enabled':'database_not_ready'):'disabled']))}};
+    }
+   }else if(path==='/api/v1/ready'&&req.method==='GET'){
     result=await databaseReady(pool)?{status:200,body:{status:'ready'}}:{status:503,body:{status:'not_ready'}};
    }else result=(auth?await auth(req,path):null)??(characters?await characters(req,path):null)??(guild?await guild(req,path):null)??(mail?await mail(req,path):null)??(ranking?await ranking(req,path):null)??(market?await market(req,path):null)??(arena?await arena(req,path):null)??(tournament?await tournament(req,path):null)??(knowledge?await knowledge(req,path):null)??(skills?await skills(req,path):null)??(combatStats?await combatStats(req,path):null)??(inventory?await inventory(req,path):null)??(plans?await plans(req,path):null)??(upgrades?await upgrades(req,path):null)??(worldSettings?await worldSettings(req,path):null)??(worldStatus?await worldStatus(req,path):null)??(worldCommands?await worldCommands(req,path):null)??(worldPosition?await worldPosition(req,path):null)??(worldMap?await worldMap(req,path):null)??(editor?await editor(req,path):null)??(quests?await quests(req,path):null)??(spirit?await spirit(req,path):null)??(techniques?await techniques(req,path):null)??(combatLayouts?await combatLayouts(req,path):null)??(training?await training(req,path):null)??(studio?await studio(req,path):null)??route(req.method??'',path);
   }catch(error){
