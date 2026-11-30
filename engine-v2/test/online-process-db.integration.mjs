@@ -26,14 +26,23 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.locator('#submitButton').click();
   await page.getByRole('button',{name:'Wejdź do gry',exact:true}).click();
   await page.locator('#game').waitFor({state:'visible'});
+  assert.match(await page.locator('.dbi-dash-figure').evaluate(el=>getComputedStyle(el).borderImageSource),/planner-frame-clean/);
+  const activity=page.getByRole('button',{name:'Aktywności',exact:true});
+  await activity.click();
+  await page.locator('#dbiNavFlyout').waitFor({state:'visible'});
+  const [railBox,flyoutBox]=await Promise.all([page.locator('.atlas-rail').boundingBox(),page.locator('#dbiNavFlyout').boundingBox()]);
+  assert.ok(flyoutBox.x>=railBox.x+railBox.width,'Desktop submenu must open to the right');
+  await page.keyboard.press('Escape');
+  await page.locator('#dbiNavFlyout').waitFor({state:'hidden'});
   await page.keyboard.press('e');
   await page.locator('section[data-page="quests"]').waitFor({state:'visible'});
   assert.ok(await page.locator('#questCards button').count(),'Starter quest missing from the journal');
   assert.deepEqual(errors,[],'Game raised a browser error after login');
-  await page.locator('summary').filter({hasText:/^AKTYWNOŚCI$/}).click();
+  await page.getByRole('button',{name:'Aktywności',exact:true}).click();
   await page.getByRole('button',{name:'Szybka podróż',exact:true}).click();
   const travel=page.locator('section[data-page="fast-travel"]');
   await travel.waitFor({state:'visible'});
+  await page.locator('#dbiNavFlyout').waitFor({state:'hidden'});
   assert.equal(await travel.getByRole('button',{name:'Rozpocznij podróż'}).isDisabled(),true);
 
   const tower=snapshot.maps.find(m=>m.id==='mountainLake').dungeon;
@@ -44,8 +53,12 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.locator('#password').fill('private-test-only');
   await page.locator('#submitButton').click();
   await page.getByRole('button',{name:'Wejdź do gry',exact:true}).click();
-  await page.locator('summary').filter({hasText:/^ŚWIAT$/}).click();
+  await page.getByRole('button',{name:'Świat',exact:true}).click();
   await page.getByRole('button',{name:'Mapa świata',exact:true}).click();
+  await page.locator('.world-frame #worldOverview').waitFor({state:'visible'});
+  const [mapBox,sideBox]=await Promise.all([page.locator('.world-shell').boundingBox(),page.locator('.world-side').boundingBox()]);
+  assert.ok(sideBox.x>=mapBox.x+mapBox.width,'World interaction panel belongs beside the map');
+  assert.equal(await page.locator('.world-diagnostics').getAttribute('open'),null);
   await page.locator('#encounter').selectOption('mountainlake:dungeon-manual');
   await page.locator('#battleStart').click();
   await page.locator('#manualTowerScene').waitFor({state:'visible'});

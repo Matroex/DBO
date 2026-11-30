@@ -32,9 +32,7 @@ function showPage(page,label){
  if(page==='world')queueMicrotask(()=>{void refreshPresence();});
  if(page==='smith')mountSmith();
  if((page==='combat'||page==='techniques')&&view&&!busy&&!layout)queueMicrotask(()=>{if(!busy&&!layout&&id())$('layoutLoad').click();});
- for(const button of $('nav').querySelectorAll('button[data-page]')){
-  if(button.dataset.page===page&&button.textContent===label)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
- }
+ updateRailSelection();
 }
 for(const [group,entries] of menuGroups){
  const details=document.createElement('details'),summary=document.createElement('summary');
@@ -64,6 +62,9 @@ function resetGuildView(){
  guildTab='home';guildHasMembership=false;renderGuildTabs();
  guildRequest++;clearGuildText();$('guildCreate').hidden=true;$('guildRows').replaceChildren();$('guildMembers').replaceChildren();$('guildBuildings').replaceChildren();$('guildPlanetStatus').textContent='';$('guildMemberStatus').textContent='';$('guildStatus').textContent='Odśwież dane gildii.';$('guildDepositAmount').value='';$('guildGroupForm').reset();$('guildRecruit').reset();$('guildCreate').reset();
  currentPage='dashboard';currentLabel='Pulpit';
+ closeRailFlyout();updateRailSelection();
+ for(const section of document.querySelectorAll('#pageBody > section[data-page]'))section.hidden=section.dataset.page!==currentPage;
+ $('breadcrumb').textContent=currentLabel;
 }
 function clearGuildText(){
  $('guildGroupForm').hidden=true;$('guildGroupAccess').textContent='';$('guildGroupStatus').textContent='';
@@ -881,6 +882,8 @@ function acceptLayout(data,character,mode){
 }
 function renderWorld(){
  const w=world,b=w?.battle,p=w?.position;
+ $('worldRegionTitle').textContent=w?.map?.name??'Mapa świata';
+ $('worldCoords').textContent=p?Math.round(p.x)+', '+Math.round(p.y):'—';
  lines('worldState',[w?.available?(p?(p.mapId+' · '+p.x+', '+p.y):'Brak pozycji postaci'):'API świata niedostępne w tym trybie',...(b?['Walka: '+b.status+' · '+b.encounterId,'HP: '+b.hero.hp+'/'+b.hero.maxHp,'Pokonani: '+b.kills,'EXP: '+b.earnedXp+' · złoto: '+b.earnedGold,...b.pendingLoot.map(i=>i.definitionId+' ×'+i.quantity)]:[])]);
  if(w?.map){
   const m=w.map;
@@ -1430,5 +1433,96 @@ setInterval(async()=>{
   manualTickAt=performance.now();
  }finally{busy=false;renderWorld();}
 },125);
+
+const rail=$('nav'),railFlyout=$('dbiNavFlyout');
+const railEntries=new Map();
+let openRailButton=null;
+const navIcons={ 'ŚWIAT':'map','POSTAĆ':'hero','AKTYWNOŚCI':'training','WZMOCNIENIA':'battle','SPOŁECZNOŚĆ':'♟','GILDIA':'guild','POCZTA':'✉','BAZA WIEDZY':'quests','GM':'⚙' };
+function updateRailSelection(){
+ for(const [button,entries] of railEntries){
+  const active=entries.some(entry=>entry.dataset.page===currentPage&&entry.textContent===currentLabel);
+  button.classList.toggle('rail-current',active);
+  for(const entry of entries)entry.toggleAttribute('data-active',entry.dataset.page===currentPage&&entry.textContent===currentLabel);
+ }
+ for(const button of rail.querySelectorAll('button[data-page]')){
+  if(button.dataset.page===currentPage)button.setAttribute('aria-current','page');
+  else button.removeAttribute('aria-current');
+ }
+ for(const entry of railFlyout.querySelectorAll('button')){
+  if(entry.hasAttribute('data-active'))entry.setAttribute('aria-current','page');
+  else entry.removeAttribute('aria-current');
+ }
+}
+function closeRailFlyout(restoreFocus=false){
+ if(!openRailButton)return;
+ const button=openRailButton;
+ openRailButton=null;
+ railFlyout.hidden=true;railFlyout.replaceChildren();
+ button.setAttribute('aria-expanded','false');
+ if(restoreFocus)button.focus();
+}
+function positionRailFlyout(){
+ if(!openRailButton)return;
+ const anchor=openRailButton.getBoundingClientRect(),menu=rail.getBoundingClientRect();
+ if(anchor.bottom<=menu.top||anchor.top>=menu.bottom){closeRailFlyout();return;}
+ const width=Math.min(246,window.innerWidth-16),maxHeight=window.innerHeight-16;
+ const right=menu.right+6+width<=window.innerWidth-8;
+ Object.assign(railFlyout.style,{width:width+'px',maxHeight:maxHeight+'px',left:(right?menu.right+6:Math.max(8,Math.min(anchor.left,window.innerWidth-width-8)))+'px'});
+ const top=right?anchor.top:anchor.bottom+6;
+ railFlyout.style.top=Math.max(8,Math.min(top,window.innerHeight-railFlyout.offsetHeight-8))+'px';
+ railFlyout.classList.toggle('dbi-nav-flyout-below',!right);
+}
+function openRailFlyout(button,label){
+ const same=openRailButton===button;closeRailFlyout();
+ if(same)return;
+ openRailButton=button;button.setAttribute('aria-expanded','true');
+ railFlyout.setAttribute('aria-label','Podkategorie: '+label);
+ railFlyout.append(...railEntries.get(button));railFlyout.hidden=false;
+ updateRailSelection();positionRailFlyout();
+}
+function decorateRailButton(button,label){
+ const icon=navIcons[label],isGraphic=/^[a-z]+$/.test(icon??'');
+ const art=document.createElement(isGraphic?'img':'span'),caption=document.createElement('span');
+ art.className=isGraphic?'rail-icon':'rail-symbol';
+ art.setAttribute('aria-hidden','true');
+ if(isGraphic){art.alt='';art.src='/engine-art/ui/dojo-controls/'+icon+'.png';}
+ else art.textContent=icon??'';
+ caption.className='rail-caption';
+ caption.textContent=label==='GM'?label:label[0]+label.slice(1).toLocaleLowerCase('pl');
+ button.replaceChildren(art,caption);
+}
+for(const item of [...rail.children]){
+ if(item.tagName!=='DETAILS'){decorateRailButton(item,item.textContent);continue;}
+ const label=item.querySelector('summary').textContent,entries=[...item.querySelectorAll('button')];
+ const button=document.createElement('button');button.type='button';
+ decorateRailButton(button,label);button.setAttribute('aria-controls',railFlyout.id);button.setAttribute('aria-expanded','false');
+ railEntries.set(button,entries);
+ for(const entry of entries){
+  const choose=entry.onclick;
+  entry.onclick=()=>{closeRailFlyout(true);choose();};
+ }
+ button.onclick=()=>openRailFlyout(button,label);
+ item.replaceWith(button);
+}
+rail.insertBefore([...railEntries.keys()].at(-1),guildButton);
+updateRailSelection();
+document.addEventListener('pointerdown',event=>{
+ if(!railFlyout.contains(event.target)&&!rail.contains(event.target))closeRailFlyout();
+});
+document.addEventListener('keydown',event=>{
+ if(event.key==='Escape'&&openRailButton){event.preventDefault();closeRailFlyout(true);}
+});
+rail.addEventListener('scroll',positionRailFlyout,{passive:true});
+window.addEventListener('scroll',positionRailFlyout,{passive:true,capture:true});
+window.addEventListener('resize',positionRailFlyout,{passive:true});
+
+const worldFrame=$('worldFrame'),worldCanvas=$('worldOverview');
+new ResizeObserver(()=>{
+ if(currentPage!=='world'||!worldFrame.clientWidth||!worldFrame.clientHeight)return;
+ const scale=Math.min(window.devicePixelRatio||1,1.5);
+ const width=Math.round(worldFrame.clientWidth*scale),height=Math.round(worldFrame.clientHeight*scale);
+ if(worldCanvas.width===width&&worldCanvas.height===height)return;
+ worldCanvas.width=width;worldCanvas.height=height;renderWorldOverview();
+}).observe(worldFrame);
 
 render();
