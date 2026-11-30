@@ -30,6 +30,8 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch}={}){
   setGmStat:input=>post('/gm/stats/set',input),
   gmDestinations:()=>request('/gm/character-tools/destinations'),
   grantGmLevels:input=>post('/gm/character-tools/levels',input),
+  setGmProgress:input=>post('/gm/character-tools/progress',input),
+  setGmBalance:input=>post('/gm/character-tools/wallet',input),
   gmTeleport:input=>post('/gm/character-tools/teleport',input),
   sendGmMail:input=>post('/gm/mail',input),
   characters:()=>request('/characters'),

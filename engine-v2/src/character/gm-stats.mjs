@@ -32,12 +32,15 @@ export async function getGmStats(pool,actorId,characterId){
   await c.query('BEGIN');
   const roles=await c.query("SELECT role FROM account_roles WHERE account_id=$1 AND role IN ('gm','admin') FOR SHARE",[actorId]);
   if(!roles.rowCount)throw Error('Forbidden');
-  const {rows:[character]}=await c.query('SELECT id,name,level,race_id FROM characters WHERE id=$1 FOR SHARE',[characterId]);
+  const {rows:[character]}=await c.query('SELECT id,name,level,race_id,experience FROM characters WHERE id=$1 FOR SHARE',[characterId]);
   if(!character)throw Error('Character missing');
   const {rows}=await c.query('SELECT stat_id,value::text FROM character_stats WHERE character_id=$1 AND stat_id=ANY($2::text[])',[characterId,[...allowed]]);
   const stats=Object.fromEntries([...allowed].map(key=>[key,null]));
   for(const row of rows)stats[row.stat_id]=row.value;
-  await c.query('COMMIT');return {character,stats};
+  const wallets={gold:'0',zeni:'0',dragon_coin:'0'};
+  const {rows:balances}=await c.query('SELECT currency_id,balance FROM wallets WHERE character_id=$1',[characterId]);
+  for(const {currency_id,balance} of balances)if(Object.hasOwn(wallets,currency_id))wallets[currency_id]=balance;
+  await c.query('COMMIT');return {character,stats,wallets};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
 
@@ -50,7 +53,7 @@ export async function getGmHistory(pool,actorId,characterId){
   if(!roles.rowCount)throw Error('Forbidden');
   const target=await c.query('SELECT id FROM characters WHERE id=$1',[characterId]);
   if(!target.rowCount)throw Error('Character missing');
-  const {rows:history}=await c.query("SELECT a.id,u.login AS actor,a.action,a.details,a.created_at FROM admin_audit a JOIN accounts u ON u.id=a.actor_id WHERE a.target_id=$1 AND a.action IN ('character.stat.set','character.inventory.grant','character.mail.send','character.inventory.edit','character.levels.grant','character.world.teleport') ORDER BY a.created_at DESC,a.id DESC LIMIT 100",[characterId]);
+  const {rows:history}=await c.query("SELECT a.id,u.login AS actor,a.action,a.details,a.created_at FROM admin_audit a JOIN accounts u ON u.id=a.actor_id WHERE a.target_id=$1 AND a.action IN ('character.stat.set','character.inventory.grant','character.mail.send','character.inventory.edit','character.levels.grant','character.progress.set','character.wallet.set','character.world.teleport') ORDER BY a.created_at DESC,a.id DESC LIMIT 100",[characterId]);
   await c.query('COMMIT');return {history};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
