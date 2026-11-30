@@ -11,7 +11,7 @@ const EXTRA_MAPS={
  mountainLake:{name:'Północna część Lasu',sizeX:50,sizeY:30,art:'assets/jezioro-pod-gorami.png',spawn:{x:3.5*TILE,y:14.2*TILE},npc:[],
   mobs:{x:24*TILE,y:9.55*TILE,label:'Wejście do jaskini',interactionBounds:{left:-78,right:72,top:-49,bottom:23}},
   mobNames:[{name:'Wojownik gór',level:55},{name:'Wojownik gór (Silny)',level:65},{name:'Wojownik gór (Super)',level:85}],
-  dungeon:{x:46.8*TILE,y:4.7*TILE,label:'Dungeon'},
+  dungeon:{x:46.8*TILE,y:4.7*TILE,label:'Wyzwanie Wysokiej Wieży',art:'assets/world/polnocna-wieza.png',width:34,height:72,source:[320,77,558,1165]},
   portal:{x:.95*TILE,y:14.55*TILE,to:'highTowerForest',arrival:{x:3.5*TILE,y:14.2*TILE},arrivalDirection:'right'}},
  mountainTown:{name:'Miasto pod Górami',sizeX:50,sizeY:28,art:'assets/miasto-pod-gorami.png',
   spawn:{x:4*TILE,y:4*TILE},

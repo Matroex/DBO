@@ -61,3 +61,58 @@ test('authenticated world HTTP lifecycle restores position, battle and rewards',
  assert.equal(final.position.x,100);
  }finally{await new Promise(resolve=>server.close(resolve));await pool.end();}
 });
+
+test('High Tower dungeon reserves one daily entry and grants one chest after all 30 waves',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ const map={id:'mountainLake',name:'Północna część Lasu',sizeX:50,sizeY:30,dungeon:{x:1497.6,y:150.4,label:'Dungeon'}};
+ const loadMap=async(_db,id)=>id===map.id?map:null;
+ const server=makeServer({pool,worldRuntimeAdapters:{loadMap,inspectMap:loadMap,movement:{loadGeometry:async()=>null,loadMoveSpeedPct:async()=>0,maxElapsedMs:100},portals:{resolvePortal:async()=>null}},onInternalError:error=>console.error(error.stack)}).listen(0,'127.0.0.1');
+ try{
+  await once(server,'listening');
+  const base='http://127.0.0.1:'+server.address().port;
+  const auth=new AuthService(pool),login='tower_'+randomUUID().replaceAll('-','').slice(0,20),password='test-password';
+  await auth.register(login,password);
+  const token=await auth.login(login,password);
+  const request=async(path,payload)=>{
+   const response=await fetch(base+'/api/v1/characters'+path,{method:payload===undefined?'GET':'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:payload===undefined?undefined:JSON.stringify(payload)});
+   return {status:response.status,...await response.json()};
+  };
+  const created=await request('',{name:'High Tower Test',raceId:'saiyan'});
+  assert.equal(created.status,201);
+  const id=created.id,root='/'+id,start=()=>request(root+'/world-battle/start',{encounterId:'mountainlake:dungeon'});
+  assert.equal((await start()).error,'encounter_access_denied');
+  await pool.query("UPDATE character_world_location SET map_id='mountainLake',position_x=$2,position_y=$3,position_at=now() WHERE character_id=$1",[id,map.dungeon.x,map.dungeon.y]);
+  const world=await request(root+'/world-map');
+  assert.equal(world.map.encounters.find(e=>e.id==='mountainlake:dungeon').requiredLevel,50);
+  assert.equal((await start()).error,'dungeon_level_required');
+  assert.equal((await pool.query('SELECT 1 FROM character_high_tower_entries WHERE character_id=$1',[id])).rowCount,0);
+  await pool.query('UPDATE characters SET level=50 WHERE id=$1',[id]);
+  await pool.query('UPDATE character_stats SET value=100000 WHERE character_id=$1',[id]);
+  const starts=await Promise.all([start(),start()]);
+  assert.deepEqual(starts.map(x=>x.status).sort(),[200,409]);
+  assert.equal(starts.find(x=>x.status===409).error,'dungeon_daily_limit');
+  const battle=starts.find(x=>x.status===200).battle;
+  assert.deepEqual(battle.dungeon,{floor:1,wave:1,waves:4,floors:5});
+  const {rows:[row]}=await pool.query('SELECT state FROM active_world_battles WHERE id=$1',[battle.id]);
+  const state=row.state,offset=480000;
+  for(const key of ['started','processedThrough','nextHeroAttack','nextRegen','nextZenUse'])state[key]-=offset;
+  for(const enemy of state.enemies)enemy.nextAttack-=offset;
+  await pool.query('UPDATE active_world_battles SET state=$2::jsonb WHERE id=$1',[battle.id,JSON.stringify(state)]);
+  const settled=await request(root+'/world-battle/settle',{battleId:battle.id});
+  assert.equal(settled.status,200);
+  assert.equal(settled.battle.outcome,'win');
+  assert.equal(settled.battle.kills,80);
+  assert.deepEqual(settled.battle.dungeon,{floor:5,wave:8,waves:8,floors:5});
+  assert.equal(settled.battle.earnedXp,'0');
+  assert.equal(settled.battle.earnedGold,'0');
+  assert.equal((await start()).error,'world_loot_pending');
+  const loot=await request(root+'/world-battle');
+  const chest=loot.battle.pendingLoot.find(i=>i.definitionId==='high-tower-chest');
+  assert.equal(chest.quantity,1);assert.equal(chest.sellable,false);
+  const claim=()=>request(root+'/world-battle/claim',{battleId:battle.id});
+  const receipts=await Promise.all([claim(),claim()]);
+  assert.deepEqual(receipts.map(r=>r.replayed).sort(),[false,true]);
+  assert.equal((await pool.query("SELECT 1 FROM inventory_items WHERE character_id=$1 AND definition_id='high-tower-chest'",[id])).rowCount,1);
+  assert.equal((await start()).error,'dungeon_daily_limit');
+ }finally{await new Promise(resolve=>server.close(resolve));await pool.end();}
+});

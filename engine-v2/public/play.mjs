@@ -893,7 +893,7 @@ function renderWorld(){
  renderPickups();
  preserveOptions('portalId',nearbyPortals(p,w?.map).map(p=>[p.id,p.to+' · '+p.x+', '+p.y]));
  renderWorldOverview();
- preserveOptions('encounter',(w?.map?.encounters??[]).map(e=>[e.id,e.name+' · '+e.mode]));
+ preserveOptions('encounter',(w?.map?.encounters??[]).map(e=>[e.id,e.name+(e.requiredLevel?' · od poziomu '+e.requiredLevel+' · wejścia '+e.entriesRemaining+'/1':' · '+e.mode)]));
  const movementBlocked=busy||!w?.map?.geometryApproved||b?.status==='running'||!!view?.training||view?.spirit?.session?.status==='active';
  $('worldMove').disabled=movementBlocked;
  for(const button of $('movementPad').querySelectorAll('button'))button.disabled=movementBlocked||!p;
@@ -952,7 +952,7 @@ function renderBattlePanel(w){
  if(!b){previousBattleVitals=null;return;}
  const previous=previousBattleVitals?.id===b.id?previousBattleVitals:null;
  const changed=previous&&previous.version!==b.version;
- $('battleLocation').textContent=w.map?.name??'Świat';
+ $('battleLocation').textContent=b.dungeon?'Wysoka Wieża · piętro '+b.dungeon.floor+'/'+b.dungeon.floors+' · fala '+b.dungeon.wave+'/'+b.dungeon.waves:w.map?.name??'Świat';
  const outcomes={win:'Zwycięstwo',loss:'Porażka',expired:'Czas walki upłynął',stopped:'Walka przerwana'};
  $('battleTitle').textContent=b.status==='running'?'Trwająca walka':outcomes[b.outcome]??'Walka zakończona';
  const hero=$('battleHero');hero.replaceChildren();
@@ -1055,7 +1055,7 @@ $('worldOverview').addEventListener('click',event=>{
  }
  const marker=(map.markers??[]).filter(m=>Math.hypot(m.x-x,m.y-y)<=40).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0];
  if(marker?.kind==='npc'){const quest=(world.catalog??[]).find(q=>q.id===marker.questId);if(quest){$('questId').value=quest.id;showPage('quests','Misje');renderQuest();}else $('gameStatus').textContent=marker.label+' — brak przypisanego dostępnego zadania.';}
- else if(marker?.kind==='mob'||marker?.kind==='boss'){const encounter=map.encounters.find(e=>e.mode===marker.kind);if(encounter){$('encounter').value=encounter.id;renderWorld();$('battleStart').focus();}}
+ else if(marker?.kind==='mob'||marker?.kind==='boss'||marker?.kind==='dungeon'){const encounter=map.encounters.find(e=>e.mode===marker.kind);if(encounter){$('encounter').value=encounter.id;renderWorld();$('battleStart').focus();}}
 });
 function nearbyPickups(){
  const p=world?.position;
@@ -1136,7 +1136,7 @@ async function roster(){
  const add=el('button','add-card');add.type='button';add.append(el('span','plus','+'),el('strong','','Nowa postać'));add.onclick=()=>{$('createError').textContent='';$('createDialog').showModal();};cards.append(add);
  await refresh();if(id())void showTrainingPreview();
 }
-async function run(fn){if(busy)return;busy=true;render();$('status').textContent='';$('gameStatus').textContent='';try{await fn();}catch(e){$('status').textContent='Błąd: '+e.message;$('rosterStatus').textContent='Błąd: '+e.message;$('gameStatus').textContent='Błąd: '+e.message;if(!api.authenticated()){view=world=null;options('character',[]);}}finally{busy=false;render();}}
+async function run(fn){if(busy)return;busy=true;render();$('status').textContent='';$('gameStatus').textContent='';try{await fn();}catch(e){$('status').textContent='Błąd: '+e.message;$('rosterStatus').textContent='Błąd: '+e.message;$('gameStatus').textContent=({dungeon_level_required:'Wyzwanie Wysokiej Wieży jest dostępne od 50. poziomu.',dungeon_daily_limit:'Dzisiejsze wejście do Wysokiej Wieży zostało wykorzystane.'})[e.message]??'Błąd: '+e.message;if(!api.authenticated()){view=world=null;options('character',[]);}}finally{busy=false;render();}}
 let registering=false;
 function authMode(value){
  registering=value;

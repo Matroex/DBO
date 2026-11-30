@@ -25,3 +25,18 @@ test('boss special healing and half-health attack use pinned encounter parameter
  advanceWorldBattle(q,2000,c);
  assert.equal(q.hero.hp,980);
 });
+
+test('dungeon advances to a new wave and wins only after clearing the last commander',()=>{
+ const s=battle(),kills=[],c=context(e=>kills.push(e.id));
+ s.mode='dungeon';s.dungeonStage=0;
+ c.nextDungeonWave=(stage,at)=>stage===1?[{...enemy('commander',50),nextAttack:at+3000}]:null;
+ advanceWorldBattle(s,6000,c);
+ assert.equal(s.status,'running');
+ assert.equal(s.dungeonStage,1);
+ assert.deepEqual(s.enemies.map(e=>e.id),['commander']);
+ assert.deepEqual(kills,['a','b']);
+ advanceWorldBattle(s,9000,c);
+ assert.equal(s.outcome,'win');
+ assert.equal(s.kills,3);
+ assert.deepEqual(kills,['a','b','commander']);
+});

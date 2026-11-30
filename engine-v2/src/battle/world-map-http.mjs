@@ -1,3 +1,4 @@
+import {highTowerDungeon,dungeonMinimumLevel,hasDungeonCatalog,dungeonEntriesRemaining} from './high-tower-dungeon.mjs';
 import {projectWorldVisual} from './world-visual.mjs';
 // Read-only public map metadata for the owned character's current map.
 export function worldMapHandler(auth,pool,loadMap,movement=null){
@@ -17,6 +18,9 @@ export function worldMapHandler(auth,pool,loadMap,movement=null){
    const {rows:enemies}=await c.query("SELECT d.definition_id AS id,d.data->>'name' AS name,d.data->>'mode' AS mode FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='enemy' AND d.data->>'mapId'=$1 ORDER BY d.definition_id",[map.id]);
    const portals=(map.portals??[]).map(p=>({id:p.portalId||('xy:'+p.x+':'+p.y),to:p.to,x:p.x,y:p.y}));
    const encounters=enemies.filter(e=>{const marker=e.mode==='boss'?map.boss:e.mode==='mob'?map.mobs:null;return marker&&(!marker.encounterIds||marker.encounterIds.includes(e.id));});
+   if(map.id===highTowerDungeon.mapId&&map.dungeon&&await hasDungeonCatalog(c)){
+    encounters.push({id:highTowerDungeon.id,name:highTowerDungeon.name,mode:highTowerDungeon.mode,requiredLevel:dungeonMinimumLevel,entriesRemaining:await dungeonEntriesRemaining(c,m[1])});
+   }
    let movementPolicy=null;
    if(movement){const rules=await movement.loadMovementRules(c),pct=await movement.loadMoveSpeedPct(c,m[1]);const pixelsPerSecond=rules.basePixelsPerSecond*(1+pct/100);if(!Number.isFinite(pixelsPerSecond)||pixelsPerSecond<=0)throw Error('invalid_movement_speed');movementPolicy={pixelsPerSecond,maxElapsedMs:movement.maxElapsedMs};}
    const safeArt=value=>typeof value==='string'&&/^assets\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.(png|webp|jpe?g|gif)$/i.test(value)?value:null;

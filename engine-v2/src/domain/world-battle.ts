@@ -7,10 +7,11 @@ import {type HitInput} from './hit.js';
 export interface Enemy extends WorldAttackEnemy {id:string;speed:number;nextAttack:number;rewarded:boolean}
 export interface Hero extends BeanState,WorldAttackHero {speed:number;attackSpeedPct:number}
 export interface BossSpecial {healAmount:number;healIntervalMs:number;firstHalfHpAttackMultiplier:number}
-export interface Battle extends WorldClock {hero:Hero;enemies:Enemy[];mode:'mob'|'boss'|'dungeon';guardian:boolean;bossSpecial?:BossSpecial;generation:number;kills:number;outcome?:'win'|'loss'|'expired'|'stopped'}
+export interface Battle extends WorldClock {hero:Hero;enemies:Enemy[];mode:'mob'|'boss'|'dungeon';guardian:boolean;dungeonStage?:number;bossSpecial?:BossSpecial;generation:number;kills:number;outcome?:'win'|'loss'|'expired'|'stopped'}
 export interface BattleContext {
  combat:CombatRules;techniques:TechniqueRules;beans:BeanOptions;beanRules?:BeanRules;statusRules?:WorldStatusRules;regen:{hp:number;ki:number};monsterReductionPct:number;bossReductionPct:number;
  outgoing:(enemy:Enemy,wave:boolean)=>HitInput;incoming:(enemy:Enemy)=>HitInput;consume:(color:'green'|'red'|'blue')=>boolean;
+ nextDungeonWave?:(stage:number,at:number)=>Enemy[]|null;
  onKill:(enemy:Enemy,at:number)=>void;random:()=>number;
 }
 export function advanceWorldBattle(s:Battle,now:number,c:BattleContext,maxEvents:number=WORLD_CLOCK.maxEventsPerBatch){
@@ -19,7 +20,16 @@ export function advanceWorldBattle(s:Battle,now:number,c:BattleContext,maxEvents
  const halfStrike=s.guardian||specialRules.firstHalfHpAttackMultiplier>1;
  const finish=(outcome:'win'|'loss')=>{s.status='finished';s.outcome=outcome;};
  const threshold=(e:Enemy)=>{if(halfStrike&&specialRules.firstHalfHpAttackMultiplier>1&&e.hp>0&&e.hp<=e.max/2&&!e.halfStrikeTriggered){e.halfStrikeTriggered=true;e.halfStrikePending=true;}};
- const reward=(e:Enemy,at:number)=>{if(e.hp>0||e.rewarded)return;e.rewarded=true;s.kills++;c.onKill(e,at);if(boss)finish('win');};
+ const reward=(e:Enemy,at:number)=>{
+  if(e.hp>0||e.rewarded)return;
+  e.rewarded=true;s.kills++;c.onKill(e,at);
+  if(boss){finish('win');return;}
+  if(s.mode!=='dungeon'||s.enemies.some(enemy=>!enemy.rewarded))return;
+  if(s.dungeonStage===undefined||!c.nextDungeonWave)throw Error('Invalid dungeon battle');
+  const next=c.nextDungeonWave(s.dungeonStage+1,at);
+  if(next===null){finish('win');return;}
+  s.dungeonStage++;s.generation++;s.enemies=next;
+ };
  const result=advanceWorldClock(s,now,(_clock,at)=>{
   if(s.nextBossRegen!=null&&s.nextBossRegen<=at){const e=s.enemies[0];if(e&&e.hp>0)e.hp=Math.min(e.max,e.hp+specialRules.healAmount);s.nextBossRegen+=Math.max(100,specialRules.healIntervalMs);}
   if(s.nextRegen<=at){applyRegeneration(s.hero,c.regen);s.nextRegen+=clock.regenMs;}

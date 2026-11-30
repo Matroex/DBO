@@ -12,6 +12,7 @@ import {calculateWorldKill} from './world-rewards.mjs';
 import {validateCombatRules} from '../../dist/domain/combat.js';
 import {validateTechniqueRules} from '../../dist/domain/techniques.js';
 import {heroInterval,enemyInterval,legacyWorldClockRules,validateWorldClockRules} from '../../dist/domain/world-clock.js';
+import {highTowerDungeon,hasDungeonCatalog,loadDungeonWaves,reserveDungeonEntry} from './high-tower-dungeon.mjs';
 // Internal staging only: callers must enforce map access and encounter availability.
 export async function buildWorldStart(c,{characterId,encounterId},now=Date.now(),{enforceAccess=false,loadMap}={}){
  if(enforceAccess)await lockWorldGameplay(c);
@@ -19,9 +20,16 @@ export async function buildWorldStart(c,{characterId,encounterId},now=Date.now()
  if(!revisionId)throw Error('No published content');
  const clockRow=(await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id='world_clock'",[revisionId])).rows[0];
  const clockRules=validateWorldClockRules(clockRow?.data??legacyWorldClockRules);
- const group=await loadWorldGroup(c,revisionId,encounterId,{loadMap:enforceAccess?loadMap:undefined});
- const e=group[0].enemy;
- if(enforceAccess)for(const {enemy} of group)await requireEncounterAccess(c,characterId,enemy,{loadMap});
+ const dungeon=encounterId===highTowerDungeon.id;
+ if(dungeon&&(!enforceAccess||!loadMap))throw Error('encounter_access_denied');
+ const group=dungeon?[]:await loadWorldGroup(c,revisionId,encounterId,{loadMap:enforceAccess?loadMap:undefined});
+ const e=dungeon?highTowerDungeon:group[0].enemy;
+ if(dungeon){
+  await requireEncounterAccess(c,characterId,e,{loadMap});
+  if(!await hasDungeonCatalog(c,revisionId))throw Error('encounter_access_denied');
+  await reserveDungeonEntry(c,characterId);
+ }else if(enforceAccess)for(const {enemy} of group)await requireEncounterAccess(c,characterId,enemy,{loadMap});
+ const dungeonWaves=dungeon?await loadDungeonWaves(c,revisionId,clockRules):null;
  const settings=await loadWorldSettings(c,characterId);
  const greenUntil=activeZenExpiry(await readZenEffects(c,characterId),'green',now);
  const guardian=e.id==='forestedge:boss';
@@ -30,11 +38,12 @@ export async function buildWorldStart(c,{characterId,encounterId},now=Date.now()
  if(!Number.isSafeInteger(bossSpecial.healAmount)||bossSpecial.healAmount<0||!Number.isSafeInteger(bossSpecial.healIntervalMs)||bossSpecial.healIntervalMs<100||bossSpecial.healIntervalMs>86400000||!Number.isFinite(bossSpecial.firstHalfHpAttackMultiplier)||bossSpecial.firstHalfHpAttackMultiplier<1||bossSpecial.firstHalfHpAttackMultiplier>100)throw Error('Invalid boss special rules');
  const state={started:now,processedThrough:now,status:'running',mode:e.mode,guardian,bossSpecial,clockRules,generation:0,kills:0,
   hero:{hp:0,ki:0,nextWaveAt:now,waveEnabled:settings.waveEnabled,techniqueId:settings.techniqueId??'fala_uderzeniowa',nextGreenAt:now,greenUntil},
-  enemies:group.map(({enemy,slot})=>({...worldEnemyState(enemy,now,enemyInterval(enemy.stats.speed,enemy.mode==='boss',clockRules)),slot})),
+  ...(dungeon?{dungeonStage:0}:{}),
+  enemies:dungeonWaves?dungeonWaves.wave(0,now):group.map(({enemy,slot})=>({...worldEnemyState(enemy,now,enemyInterval(enemy.stats.speed,enemy.mode==='boss',clockRules)),slot})),
   nextRegen:now+clockRules.regenMs,nextZenUse:now+clockRules.beanCheckMs,nextBossRegen:bossSpecial.healAmount>0?now+bossSpecial.healIntervalMs:null};
  await refreshWorldPlayer(c,state,{character_id:characterId,revision_id:revisionId});
  state.hero.hp=state.hero.maxHp;state.hero.ki=state.hero.maxKi;
- state.nextHeroAttack=now+heroInterval(state.hero.speed,state.hero.attackSpeedPct,greenUntil>now,clockRules);
+ state.nextHeroAttack=now+(dungeon?500:heroInterval(state.hero.speed,state.hero.attackSpeedPct,greenUntil>now,clockRules));
  state.settings=settings;
  return {revisionId,state};
 }
@@ -42,10 +51,13 @@ export async function buildWorldContext(c,state,row,random=Math.random){
  const p=await refreshWorldPlayer(c,state,row);
  const defs=(await c.query("SELECT definition_id,data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id IN ('hit','techniques','world_beans','world_status_effects')",[row.revision_id])).rows;
  const rules=Object.fromEntries(defs.map(d=>[d.definition_id,d.data]));
+ const dungeon=state.mode==='dungeon'?await loadDungeonWaves(c,row.revision_id,state.clockRules):null;
  const enemies=new Map();
- for(const e of state.enemies)if(!enemies.has(e.id))enemies.set(e.id,worldHitInputs(p.snapshot,await loadWorldEnemy(c,row.revision_id,e.id),random));
+ for(const e of dungeon?.enemies??state.enemies){
+  if(!enemies.has(e.id))enemies.set(e.id,worldHitInputs(p.snapshot,dungeon?e:await loadWorldEnemy(c,row.revision_id,e.id),random));
+ }
  const hit=e=>{const h=enemies.get(e.id);if(!h)throw Error('Unknown battle enemy');return h;};
- return {combat:validateCombatRules(rules.hit),techniques:validateTechniqueRules(rules.techniques),statusRules:validateWorldStatusRules(rules.world_status_effects??legacyWorldStatusRules),beanRules:validateBeanRules(rules.world_beans??legacyBeanRules),beans:state.settings?.beans??{red:false,blue:false,green:false},regen:p.regen,monsterReductionPct:p.monsterReductionPct,bossReductionPct:p.bossReductionPct,outgoing:(e,w)=>hit(e).outgoing(w),incoming:e=>hit(e).incoming(),random};
+ return {nextDungeonWave:dungeon?.wave,combat:validateCombatRules(rules.hit),techniques:validateTechniqueRules(rules.techniques),statusRules:validateWorldStatusRules(rules.world_status_effects??legacyWorldStatusRules),beanRules:validateBeanRules(rules.world_beans??legacyBeanRules),beans:state.settings?.beans??{red:false,blue:false,green:false},regen:p.regen,monsterReductionPct:p.monsterReductionPct,bossReductionPct:p.bossReductionPct,outgoing:(e,w)=>hit(e).outgoing(w),incoming:e=>hit(e).incoming(),random};
 }
 export function createStagingWorldService(pool){
  return new WorldService(pool,{buildStart:buildWorldStart,buildContext:buildWorldContext,calculateKill:calculateWorldKill});

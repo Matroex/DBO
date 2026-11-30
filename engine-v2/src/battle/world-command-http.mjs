@@ -9,7 +9,7 @@ const reply=(status,body)=>({status,body});
 export function parseWorldCommand(action,x){
  if(!x||typeof x!=='object'||Array.isArray(x))throw Error('invalid_request');
  const keys=Object.keys(x);
- if(action==='start'&&keys.length===1&&typeof x.encounterId==='string'&&/^[a-z0-9_-]+:(?:boss|mob:[0-9]+|group:[0-9]+(?:,[0-9]+){0,2})$/.test(x.encounterId)&&x.encounterId.length<=128)return x;
+ if(action==='start'&&keys.length===1&&typeof x.encounterId==='string'&&/^[a-z0-9_-]+:(?:boss|dungeon|mob:[0-9]+|group:[0-9]+(?:,[0-9]+){0,2})$/.test(x.encounterId)&&x.encounterId.length<=128)return x;
  if(typeof x.battleId!=='string'||!idPattern.test(x.battleId))throw Error('invalid_request');
  if((action==='settle'||action==='stop')&&keys.length===1)return x;
  if(action==='bean'&&keys.length===3&&['red','blue','green','purple'].includes(x.color)&&typeof x.operationId==='string'&&idPattern.test(x.operationId))return x;
@@ -47,6 +47,7 @@ export function worldCommandHandler(auth,service){
  if(e.message==='invalid_request')return reply(400,{error:e.message});
  if(e.message==='world_publication_busy')return reply(409,{error:e.message});
  if(e.message==='activity_busy')return reply(409,{error:'activity_busy'});
+ if(['dungeon_level_required','dungeon_daily_limit'].includes(e.message))return reply(409,{error:e.message});
  if(e.message==='world_loot_pending')return reply(409,{error:'world_loot_pending'});
  if(e.code==='23505'||['Daily boss victory limit','Character has no HP','Battle still running','Inventory full','Item cannot be sold'].includes(e.message))return reply(409,{error:'battle_conflict'});
  throw e;

@@ -11,7 +11,36 @@ import {sumEquipment} from '../../dist/domain/equipment-bonuses.js';
 import {mobRewardXp,validateMobXpRules} from '../../dist/domain/mob-rewards.js';
 import {rollWorldMobLoot} from '../../dist/domain/world-loot.js';
 import {rollLoot} from '../../dist/domain/loot.js';
+const noLootBonuses={gearPct:0,chipPct:0,spiritPct:0,doublePct:0};
+async function materializeWorldLoot(c,row,drops){
+ const items=[];
+ for(const d of drops){
+  const item=(await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=$2",[row.revision_id,d.itemId])).rows[0]?.data;
+  const qualityId=defaultItemQuality(item);
+  if(!qualityId)throw Error('Missing or invalid loot item '+d.itemId);
+  items.push({definitionId:d.itemId,qualityId,quantity:d.quantity});
+ }
+ return items;
+}
+async function calculateDungeonKill(c,row,kill,random){
+ if(kill.enemy.dungeonCommander&&!kill.enemy.dungeonFinal)return {xp:0n,gold:0n,items:[]};
+ const p=await loadPlayerSnapshot(c,row.character_id,row.revision_id);
+ const {rows}=await c.query("SELECT definition_id,data FROM content_definitions WHERE revision_id=$1 AND kind='loot_table' AND definition_id IN ('world_dungeon','world_hidden','world_dungeon_completion')",[row.revision_id]);
+ const tables=new Map(rows.map(d=>[d.definition_id,d.data]));
+ const get=id=>{const table=tables.get(id);if(!table)throw Error('Missing loot table '+id);return table;};
+ let drops;
+ if(kill.enemy.dungeonFinal){
+  drops=rollLoot(get('world_dungeon_completion').rows,noLootBonuses,random);
+ }else{
+  const hidden=get('world_hidden');
+  const bonuses={...noLootBonuses,gearPct:sumEquipment(p.equipment,['dropChancePct']),spiritPct:p.spirit.drop};
+  drops=rollLoot(get('world_dungeon').rows,bonuses,random);
+  if(kill.playerLevel>=(hidden.minimumPlayerLevel??100))drops.push(...rollLoot(hidden.rows,noLootBonuses,random));
+ }
+ return {xp:0n,gold:0n,items:await materializeWorldLoot(c,row,drops)};
+}
 export async function calculateWorldKill(c,row,kill,random=Math.random){
+ if(row.state?.mode==='dungeon')return calculateDungeonKill(c,row,kill,random);
  const p=await loadPlayerSnapshot(c,row.character_id,row.revision_id);
  const e=await loadWorldEnemy(c,row.revision_id,kill.enemy.id);
  const gear=(...keys)=>sumEquipment(p.equipment,keys);
@@ -27,13 +56,7 @@ export async function calculateWorldKill(c,row,kill,random=Math.random){
  const smith=boss?null:(await c.query('SELECT experience FROM character_smith_progress WHERE character_id=$1',[row.character_id])).rows[0];
  const smithBonusPct=boss?0:smithProfessionProgress(Number(smith?.experience??0),await loadSmithRules(c,row.revision_id)).smithDropBonus;
  const drops=boss?rollLoot(e.drops??[],{gearPct:0,chipPct:0,spiritPct:0,doublePct:p.skills.doubleBossDrop+gear('doubleBossRewardsChance')},random):rollWorldMobLoot(tables,{mapId:e.mapId,name:e.name,playerLevel:kill.playerLevel,smithBonusPct,bonuses,customRows:e.drops},random);
- const items=[];
- for(const d of drops){
-  const item=(await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=$2",[row.revision_id,d.itemId])).rows[0]?.data;
-  const qualityId=defaultItemQuality(item);
-  if(!qualityId)throw Error('Missing or invalid loot item '+d.itemId);
-  items.push({definitionId:d.itemId,qualityId,quantity:d.quantity});
- }
+ const items=await materializeWorldLoot(c,row,drops);
  if(!boss){
   const points=Math.trunc(1+p.spirit.battlePoints+gear('battlePointsBonus'));
   if(!Number.isSafeInteger(points)||points<0)throw Error('Invalid battle points reward');
