@@ -1,3 +1,4 @@
+import {reviewStoryProgression} from '../battle/world-story-review.mjs';
 import {auditPersistedItems,auditPersistedIdentities,auditPendingTournamentRewards,auditActiveBattleCatalogs,auditPendingQuestRewards,auditPendingDailyRewards} from './studio-runtime-compatibility.mjs';
 import {createHash} from 'node:crypto';
 import {auditStudioContent} from './studio-audit.mjs';
@@ -25,7 +26,8 @@ export class StudioPublication{
   const rows=await readDefinitions(this.pool,revisionId),maps=await loadMaps();
   const report=auditStudioContent(rows,maps);
   const runtime=await auditRuntime(this.pool,revisionId);
-  return {...report,ok:report.ok&&runtime.ok,runtimeIssues:runtime.issues,fingerprint:fingerprint(revisionId,rows,maps)};
+  const story=reviewStoryProgression(maps,rows);
+  return {...report,story,ok:report.ok&&runtime.ok,runtimeIssues:runtime.issues,fingerprint:fingerprint(revisionId,rows,maps)};
  }
  async activate({revisionId,expectedPublishedId,expectedFingerprint,actorAccountId,loadMaps,restore=false}){
   if(!actorAccountId)throw Error('content_actor_required');

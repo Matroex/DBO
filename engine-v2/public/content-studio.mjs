@@ -184,6 +184,12 @@ el('audit').onclick=()=>void run(async()=>{
   node.textContent='Dane graczy: '+(issue.source??issue.kind)+' / '+issue.definition_id+(issue.quality_id?' / '+issue.quality_id:'')+' — '+(issue.reason??'brak definicji')+' (liczba zapisów: '+issue.affected+')';
   el('auditIssues').append(node);
  }
+ if(report.story){
+  const summary=document.createElement('li');summary.textContent='Fabuła (symulacja logiczna): '+report.story.completedQuests+'/'+report.story.questCount+' misji potencjalnie ukończalnych, '+report.story.warningCount+' ostrzeżeń. Nie jest to pełny test rozgrywki.';el('auditIssues').append(summary);
+  for(const w of report.story.warnings){
+   const node=document.createElement('li');node.textContent='Ostrzeżenie fabuły: '+w.id+(w.step===null?'':' · etap '+(w.step+1))+' — '+w.code+(w.target?' ['+w.target+']':'');el('auditIssues').append(node);
+  }
+ }
  el('auditPanel').hidden=false;status('Zakończono kontrolę zapisanej wersji.');
 });
 async function showHistory(){

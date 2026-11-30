@@ -1,3 +1,4 @@
+import {reviewStoryProgression} from './world-story-review.mjs';
 import {reviewWorldConnectivity} from './world-connectivity-review.mjs';
 import {starterWorldPosition} from './world-starter-position.mjs';
 import {validateWorldStep} from './world-movement.mjs';
@@ -84,5 +85,5 @@ export async function auditWorldDependencies(c,snapshot,{checkConnectivity=false
  WHERE NOT p.completed GROUP BY p.quest_id,p.revision_id,d.data ORDER BY p.quest_id,p.revision_id`);
  const options={...activation,starter:starterWorldPosition,pendingQuests:pending.map(q=>({id:q.id,stepIndex:Number(q.step_index),steps:q.data?.steps}))};
  const report=reviewWorldDependencies(snapshot,locations,definitions,options);
- return checkConnectivity?{...report,connectivity:reviewWorldConnectivity(snapshot,definitions,options)}:report;
+ return checkConnectivity?{...report,connectivity:reviewWorldConnectivity(snapshot,definitions,options),story:reviewStoryProgression(snapshot.maps,definitions,{starterMapId:starterWorldPosition.mapId})}:report;
 }
