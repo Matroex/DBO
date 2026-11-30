@@ -17,11 +17,11 @@ let busy=false,view=null,world=null,upgradeSelection=null,layout=null,lastActivi
 const selectedQuest=()=>world?.catalog?.find(q=>q.id===$('questId').value);
 const id=()=>$('character').value;
 function lines(target,values){$(target).replaceChildren(...values.map(value=>{const p=document.createElement('p');p.textContent=value;return p;}));}
-const menuGroups=[['ŚWIAT',[['Mapa świata','world'],['Przedmioty na mapie','pickups']]],['POSTAĆ',[['Pulpit','dashboard'],['Statystyki','stats'],['Profil Postaci','profile'],['Walka','combat'],['Ekwipunek','inventory'],['Misje','quests']]],['AKTYWNOŚCI',[['Trening','training'],['Rozwój Duchowy','spirit'],['Pole Bitwy','arena']]],['WZMOCNIENIA',[['Techniki','techniques'],['Umiejętności','skills'],['Ulepszanie','smith'],['Kowalstwo','smith']]]];
+const menuGroups=[['ŚWIAT',[['Mapa świata','world'],['Przedmioty na mapie','pickups']]],['POSTAĆ',[['Pulpit','dashboard'],['Statystyki','stats'],['Profil Postaci','profile'],['Walka','combat'],['Ekwipunek','inventory'],['Misje','quests']]],['AKTYWNOŚCI',[['Trening','training'],['Rozwój Duchowy','spirit'],['Pole Bitwy','arena'],['Turnieje','tournament']]],['WZMOCNIENIA',[['Techniki','techniques'],['Umiejętności','skills'],['Ulepszanie','smith'],['Kowalstwo','smith']]]];
 let currentPage='dashboard',currentLabel='Pulpit',guildRequest=0;
 function showPage(page,label){
  if(currentPage==='smith'&&smithLocked()&&(page!==currentPage||label!==currentLabel)){ $('gameStatus').textContent='Najpierw zakończ lub odzyskaj wynik operacji kowalskiej.';return; }
- if(currentPage!==page){clearMovement();if(currentPage==='arena')arenaRequest++;if(currentPage==='market')marketRequest++;if(currentPage==='ranking'){rankingRequest++;closeRankingProfile();}}
+ if(currentPage!==page){clearMovement();if(currentPage==='arena')arenaRequest++;if(currentPage==='tournament')tournamentRequest++;if(currentPage==='market')marketRequest++;if(currentPage==='ranking'){rankingRequest++;closeRankingProfile();}}
  currentPage=page;currentLabel=label;
  if(page!=='mail')clearMailView();
  if(page!=='guild'){guildRequest++;clearGuildText();$('guildCreate').hidden=true;$('guildRows').replaceChildren();$('guildMembers').replaceChildren();$('guildBuildings').replaceChildren();$('guildPlanetStatus').textContent='';$('guildMemberStatus').textContent='';$('guildStatus').textContent='Odśwież dane gildii.';}
@@ -36,7 +36,7 @@ function showPage(page,label){
 for(const [group,entries] of menuGroups){
  const details=document.createElement('details'),summary=document.createElement('summary');
  summary.textContent=group;details.append(summary);details.open=group==='POSTAĆ';
- for(const [label,page] of entries){const button=document.createElement('button');button.type='button';button.dataset.page=page;button.textContent=label;button.onclick=()=>{showPage(page,label);if(page==='arena'&&currentPage==='arena')void refreshArena();};details.append(button);}
+ for(const [label,page] of entries){const button=document.createElement('button');button.type='button';button.dataset.page=page;button.textContent=label;button.onclick=()=>{showPage(page,label);if(page==='arena'&&currentPage==='arena')void refreshArena();if(page==='tournament'&&currentPage==='tournament')void refreshTournament();};details.append(button);}
  $('nav').append(details);
 }
 const guildButton=document.createElement('button');guildButton.type='button';guildButton.dataset.page='guild';guildButton.textContent='GILDIA';guildButton.onclick=()=>{showPage('guild','GILDIA');if(currentPage==='guild')void refreshGuild();};$('nav').append(guildButton);
@@ -53,6 +53,7 @@ for(const [key,label] of Object.entries(guildTabLabels)){
  $('guildTabs').append(button);
 }
 function resetGuildView(){
+ clearTournament();
  clearArena();
  clearMarket();
  closeRankingProfile();rankingRequest++;
@@ -399,6 +400,73 @@ $('rankingNext').onclick=()=>void refreshRanking(rankingPage+1);
 const communityMenu=document.createElement('details'),communityTitle=document.createElement('summary'),rankingButton=document.createElement('button');
 communityTitle.textContent='SPOŁECZNOŚĆ';rankingButton.type='button';rankingButton.dataset.page='ranking';rankingButton.textContent='Ranking';
 rankingButton.onclick=()=>{showPage('ranking','Ranking');if(currentPage==='ranking')void refreshRanking(1);};
+let tournamentRequest=0,tournamentData=null,tournamentLoadedAt=0;
+function clearTournament(){
+ tournamentRequest++;tournamentData=null;
+ for(const k of ['tournamentStats','tournamentCategories','tournamentBracket','tournamentHistory','tournamentStatus'])$(k).replaceChildren();
+}
+function renderTournamentBracket(){
+ const host=$('tournamentBracket');host.replaceChildren();
+ const category=tournamentData?.categories.find(c=>c.category===$('tournamentCategory').value);
+ if(!category)return;
+ if(!category.result){host.textContent=category.entrants.length+' zapisanych uczestników. Drabinka po zakończeniu zapisów.';return;}
+ const result=category.result;
+ const winner=document.createElement('h3');winner.textContent='Zwycięzca: '+result.winner.name;host.append(winner);
+ const start=document.createElement('details'),startTitle=document.createElement('summary');startTitle.textContent='Pozycje startowe (32)';start.append(startTitle);
+ for(const p of result.start){const line=document.createElement('p');line.textContent=p.position+'. '+p.name+' · poziom '+p.level;start.append(line);}host.append(start);
+ const stages=['1/16 finału','1/8 finału','Ćwierćfinał','Półfinał','Finał'];
+ result.rounds.forEach((matches,i)=>{
+  const heading=document.createElement('h3');heading.textContent=stages[i];host.append(heading);
+  for(const m of matches){
+   const row=document.createElement('details'),summary=document.createElement('summary');
+   const won=m.winnerId===m.a.id?m.a:m.b;
+   summary.textContent=m.a.name+' — '+m.b.name+' · wygrywa '+won.name+(m.draw?' (losowanie po remisie)':'');row.append(summary);
+   row.addEventListener('toggle',()=>{
+    if(!row.open||row.childElementCount>1)return;
+    const log=document.createElement('pre');log.style.whiteSpace='pre-wrap';
+    log.textContent=m.log.map(t=>'Runda '+t.round+' · '+(t.side==='player'?m.a.name:m.b.name)+' · '+t.events.map(e=>JSON.stringify(e)).join(' / ')).join('\n');
+    row.append(log);
+   });
+   host.append(row);
+  }
+ });
+}
+function renderTournament(){
+ if(!tournamentData||currentPage!=='tournament')return;
+ const t=tournamentData,phase={before:'Zapisy od 15:00',open:'Zapisy otwarte do 18:00',closed:'Zapisy zakończone'};
+ statRows('tournamentStats',[['Data',t.day],['Status',phase[t.phase]],['Poziom',t.level],['Złoto',t.gold],['Wpisowe',t.fee],['Zapis',t.enrollment??'Brak']]);
+ const host=$('tournamentCategories');host.replaceChildren();
+ for(const cat of t.categories){
+  const section=document.createElement('div'),title=document.createElement('h3'),info=document.createElement('p'),button=document.createElement('button');
+  title.textContent='Poziom '+cat.category;
+  info.textContent=cat.entrants.length+' / '+t.capacity+' uczestników · nagroda: '+t.goldReward+' złota, '+cat.premium+' Smoczych Monet i skrzynka';
+  button.type='button';button.textContent=t.enrollment===cat.category?'Zapisano':'Zapisz się';button.disabled=busy||!cat.canEnroll||BigInt(t.gold)<BigInt(t.fee);
+  button.onclick=()=>{if(!busy&&window.confirm('Zapisać się na turniej za '+t.fee+' złota?'))void submitTournament(cat.category);};
+  const entrants=document.createElement('details'),summary=document.createElement('summary');summary.textContent='Uczestnicy';entrants.append(summary);
+  for(const p of cat.entrants){const line=document.createElement('p');line.textContent=p.name+' · poziom '+p.level;entrants.append(line);}
+  section.append(title,info,button,entrants);host.append(section);
+ }
+ lines('tournamentHistory',t.history.length?t.history.map(h=>h.day+' · '+h.category+' · '+(h.winner?.id===id()?'Zwycięstwo':'Zwycięzca: '+(h.winner?.name??'—'))):['Brak zakończonych turniejów.']);
+ renderTournamentBracket();
+}
+async function refreshTournament(){
+ if(currentPage!=='tournament'||!id()||!api.authenticated())return;
+ const character=id(),request=++tournamentRequest;
+ const current=()=>request===tournamentRequest&&currentPage==='tournament'&&id()===character&&api.authenticated();
+ try{
+  const data=await api.tournament(character);if(!current())return;
+  tournamentData=data;tournamentLoadedAt=Date.now();$('tournamentStatus').textContent='';renderTournament();
+ }catch(e){if(current())$('tournamentStatus').textContent='Błąd: '+e.message;}
+}
+async function submitTournament(category){
+ const character=id();let enrolled=false;
+ await run(async()=>{await api.enrollTournament(character,category);enrolled=true;await refresh();});
+ if(currentPage!=='tournament'||id()!==character)return;
+ await refreshTournament();if(!enrolled)$('tournamentStatus').textContent=$('gameStatus').textContent;
+}
+$('tournamentReload').onclick=()=>{if(!busy)void refreshTournament();};
+$('tournamentCategory').onchange=renderTournamentBracket;
+setInterval(()=>{if(currentPage==='tournament'&&!busy&&api.authenticated()&&Date.now()-tournamentLoadedAt>=30000)void refreshTournament();},30000);
 let arenaRequest=0,arenaData=null,arenaLoadedAt=0;
 const arenaPending=new Map();
 function clearArena(){
