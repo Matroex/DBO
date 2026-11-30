@@ -11,11 +11,11 @@ export async function enrollTournament(pool,accountId,characterId,category,{cloc
  const c=await pool.connect();
  try{
   await c.query('BEGIN');
+  const time=await clock(c);
+  // Day lock precedes character locks in both enrollment and resolution.
+  await c.query("SELECT pg_advisory_xact_lock(hashtextextended('tournament:'||$1,0))",[time.day]);
   const {rows:[character]}=await c.query('SELECT id,name,level FROM characters WHERE id=$1 AND account_id=$2 FOR UPDATE',[characterId,accountId]);
   if(!character)throw Error('not_found');
-  const time=await clock(c);
-  // Serialize all categories for this day before enrollment or resolution.
-  await c.query("SELECT pg_advisory_xact_lock(hashtextextended('tournament:'||$1,0))",[time.day]);
   const {rows:[existing]}=await c.query('SELECT t.id,t.category FROM tournament_entrants e JOIN tournaments t ON t.id=e.tournament_id WHERE e.character_id=$1 AND t.day=$2',[characterId,time.day]);
   if(existing){
    if(existing.category!==category)throw Error('tournament_already_enrolled');
