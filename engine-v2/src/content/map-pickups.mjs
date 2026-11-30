@@ -20,54 +20,68 @@ export function pickupItemQuality(item){
  if(!qualityId)throw Error('invalid_pickup_definition');
  return qualityId;
 }
+// A quest-bound pickup belongs to the revision at which the quest was
+// accepted. Global pickups use the current catalog. Historical IDs take
+// precedence even while unavailable, so publishing cannot repurpose a
+// promised pickup for the same character.
+export function choosePickupDefinitions(current,pinned){
+ const chosen=new Map(),historical=new Map(),ambiguous=new Set();
+ for(const row of pinned){
+  if(historical.has(row.data.id)){ambiguous.add(row.data.id);continue;}
+  historical.set(row.data.id,row);
+ }
+ for(const row of current){
+  if(historical.has(row.data.id))continue;
+  if(row.data.when!=='always'&&row.progress&&row.progress.revision_id!==row.revisionId)continue;
+  chosen.set(row.data.id,row);
+ }
+ for(const [id,row] of historical)if(!ambiguous.has(id))chosen.set(id,row);
+ return chosen;
+}
+const fromRow=r=>({data:validatePickup(r.data,r.definition_id),revisionId:r.revision_id,item:r.item,progress:r.step_index==null?null:{revision_id:r.quest_revision_id,step_index:r.step_index,completed:r.completed}});
+async function pickupDefinitions(c,characterId,revisionId){
+ const {rows:current}=await c.query(`SELECT d.definition_id,d.data,d.revision_id,q.revision_id AS quest_revision_id,q.step_index,q.completed,i.data AS item
+ FROM content_definitions d
+ LEFT JOIN character_quest_progress q ON q.character_id=$1 AND q.quest_id=d.data->>'questId'
+ LEFT JOIN content_definitions i ON i.revision_id=d.revision_id AND i.kind='item' AND i.definition_id=d.data->>'itemId'
+ WHERE d.revision_id=$2 AND d.kind='pickup'`,[characterId,revisionId]);
+ const {rows:pinned}=await c.query(`SELECT d.definition_id,d.data,d.revision_id,q.revision_id AS quest_revision_id,q.step_index,q.completed,i.data AS item
+ FROM character_quest_progress q
+ JOIN content_definitions d ON d.revision_id=q.revision_id AND d.kind='pickup' AND d.data->>'questId'=q.quest_id AND d.data->>'when'<>'always'
+ LEFT JOIN content_definitions i ON i.revision_id=d.revision_id AND i.kind='item' AND i.definition_id=d.data->>'itemId'
+ WHERE q.character_id=$1`,[characterId]);
+ const historical=pinned.map(fromRow);
+ // Compatibility for northern quests accepted before pickups became definitions.
+ if(!historical.some(r=>r.data.id==='north-pickup-ball')){
+  const {rows:[q]}=await c.query(`SELECT p.revision_id,p.step_index,p.completed,d.data AS quest,i.data AS item
+ FROM character_quest_progress p
+ JOIN content_definitions d ON d.revision_id=p.revision_id AND d.kind='quest' AND d.definition_id=p.quest_id
+ LEFT JOIN content_definitions i ON i.revision_id=p.revision_id AND i.kind='item' AND i.definition_id='quest-three-star-ball'
+ WHERE p.character_id=$1 AND p.quest_id='north-journey'`,[characterId]);
+  const data=q&&northPickupForLegacyQuest(q.quest);
+  if(data)historical.push({data,revisionId:q.revision_id,progress:q,item:q.item});
+ }
+ return choosePickupDefinitions(current.map(fromRow),historical);
+}
 // Caller owns character transaction and verifies account and activity state.
 export async function collectMapPickup(c,{characterId,revisionId,pickupId}){
- const {rows:[def]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='pickup' AND definition_id=$2",[revisionId,pickupId]);
- const pinned=pickupId==='north-pickup-ball'?await pinnedNorthPickup(c,characterId):null;
- if(!def&&!pinned)throw Error('pickup_missing');
- const p=validatePickup(pinned?.data??def.data,pickupId);
- revisionId=pinned?.revisionId??revisionId;
+ const row=(await pickupDefinitions(c,characterId,revisionId)).get(pickupId);
+ if(!row)throw Error('pickup_missing');
+ const p=row.data;
+ revisionId=row.revisionId;
  const {rows:[location]}=await c.query('SELECT map_id,position_x,position_y FROM character_world_location WHERE character_id=$1',[characterId]);
  if(!location||location.map_id!==p.mapId||location.position_x==null||location.position_y==null||!Number.isFinite(Number(location.position_x))||!Number.isFinite(Number(location.position_y))||Math.hypot(Number(location.position_x)-p.x,Number(location.position_y)-p.y)>42)throw Error('pickup_out_of_range');
- const progress=p.when==='always'?null:(await c.query('SELECT step_index,completed FROM character_quest_progress WHERE character_id=$1 AND quest_id=$2',[characterId,p.questId])).rows[0];
- if(!pickupEligible(p,progress))throw Error('pickup_unavailable');
- const {rows:[item]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=$2",[revisionId,p.itemId]);
- const qualityId=pickupItemQuality(item?.data);
+ if(!pickupEligible(p,row.progress))throw Error('pickup_unavailable');
+ const qualityId=pickupItemQuality(row.item);
  const reserved=await c.query('INSERT INTO character_map_pickup_claims(character_id,pickup_id,revision_id) VALUES($1,$2,$3) ON CONFLICT(character_id,pickup_id) DO NOTHING RETURNING pickup_id',[characterId,pickupId,revisionId]);
  if(!reserved.rowCount)throw Error('pickup_already_claimed');
  await grantItem(c,{characterId,revisionId,definitionId:p.itemId,qualityId,quantity:p.amount,capacity:defaultBagCapacity});
  return {pickupId,itemId:p.itemId,amount:p.amount};
 }
-
-async function pinnedNorthPickup(c,characterId){
- const {rows:[q]}=await c.query(`SELECT p.revision_id,p.step_index,p.completed,d.data AS quest,k.data AS pickup,i.data AS item
- FROM character_quest_progress p JOIN content_definitions d ON d.revision_id=p.revision_id AND d.kind='quest' AND d.definition_id=p.quest_id
- LEFT JOIN content_definitions k ON k.revision_id=p.revision_id AND k.kind='pickup' AND k.definition_id='north-pickup-ball'
- LEFT JOIN content_definitions i ON i.revision_id=p.revision_id AND i.kind='item' AND i.definition_id=COALESCE(k.data->>'itemId','quest-three-star-ball')
- WHERE p.character_id=$1 AND p.quest_id='north-journey'`,[characterId]);
- if(!q)return null;
- const data=q.pickup??northPickupForLegacyQuest(q.quest);
- return data?{data,revisionId:q.revision_id,progress:q,item:q.item}:null;
-}
 export async function listMapPickups(c,{characterId,revisionId}){
- const {rows}=await c.query(`SELECT d.definition_id,d.data,q.step_index,q.completed,i.data AS item
- FROM character_world_location l
- JOIN content_definitions d ON d.revision_id=$2 AND d.kind='pickup' AND d.data->>'mapId'=l.map_id
- JOIN content_definitions i ON i.revision_id=d.revision_id AND i.kind='item' AND i.definition_id=d.data->>'itemId'
- LEFT JOIN character_quest_progress q ON q.character_id=l.character_id AND q.quest_id=d.data->>'questId'
- LEFT JOIN character_map_pickup_claims a ON a.character_id=l.character_id AND a.pickup_id=d.definition_id
- WHERE l.character_id=$1 AND a.pickup_id IS NULL ORDER BY d.definition_id`,[characterId,revisionId]);
- const result=rows.flatMap(r=>{
-  const p=validatePickup(r.data,r.definition_id);
-  if(!pickupEligible(p,r.step_index==null?null:r))return [];
-  return [{id:p.id,mapId:p.mapId,itemId:p.itemId,name:r.item.name??p.itemId,x:p.x,y:p.y,amount:p.amount}];
- });
- const pinned=await pinnedNorthPickup(c,characterId);
- if(!pinned)return result;
- const {data:p,progress,item}=pinned;
- const other=result.filter(x=>x.id!==p.id);
+ const definitions=await pickupDefinitions(c,characterId,revisionId);
  const {rows:[loc]}=await c.query('SELECT map_id FROM character_world_location WHERE character_id=$1',[characterId]);
- const claimed=await c.query('SELECT 1 FROM character_map_pickup_claims WHERE character_id=$1 AND pickup_id=$2',[characterId,p.id]);
- if(item&&loc?.map_id===p.mapId&&pickupEligible(p,progress)&&!claimed.rowCount)other.push({id:p.id,mapId:p.mapId,itemId:p.itemId,name:item.name??p.itemId,x:p.x,y:p.y,amount:p.amount});
- return other;
+ const {rows:claims}=await c.query('SELECT pickup_id FROM character_map_pickup_claims WHERE character_id=$1',[characterId]);
+ const claimed=new Set(claims.map(r=>r.pickup_id));
+ return [...definitions.values()].filter(r=>r.item&&r.data.mapId===loc?.map_id&&!claimed.has(r.data.id)&&pickupEligible(r.data,r.progress)).map(({data:p,item})=>({id:p.id,mapId:p.mapId,itemId:p.itemId,name:item.name??p.itemId,x:p.x,y:p.y,amount:p.amount})).sort((a,b)=>a.id.localeCompare(b.id));
 }
