@@ -1,3 +1,4 @@
+import {beginGmReceipt,saveGmReceipt} from './gm-receipt.mjs';
 import {settleSpiritJob} from './spirit-session.mjs';
 import {listInventory} from '../inventory/repository.mjs';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -31,6 +32,9 @@ export async function editGmInventory(pool,actorId,input){
   await c.query('BEGIN');
   const roles=await c.query("SELECT role FROM account_roles WHERE account_id=$1 AND role IN ('gm','admin') FOR SHARE",[actorId]);
   if(!roles.rowCount)throw Error('forbidden');
+  input={...input,characterId:input.characterId.toLowerCase(),itemId:input.itemId.toLowerCase()};
+  const receipt=await beginGmReceipt(c,actorId,input.operationId,'inventory.edit',[input.characterId,input.itemId,input.expectedQualityId,input.expectedUpgradeLevel,input.qualityId,input.upgradeLevel]);
+  if(receipt?.previous){await c.query('COMMIT');return {...receipt.previous,replayed:true};}
   const target=await c.query('SELECT id FROM characters WHERE id=$1 FOR UPDATE',[input.characterId]);
   if(!target.rowCount)throw Error('not_found');
   const {rows:[item]}=await c.query("SELECT i.*,d.data FROM inventory_items i JOIN content_revisions r ON r.status='published' JOIN content_definitions d ON d.revision_id=r.id AND d.kind='item' AND d.definition_id=i.definition_id WHERE i.id=$1 AND i.character_id=$2 FOR UPDATE OF i",[input.itemId,input.characterId]);
@@ -40,6 +44,7 @@ export async function editGmInventory(pool,actorId,input){
   if(item.equipment_slot)await settleSpiritJob(c,input.characterId);
   await c.query('UPDATE inventory_items SET quality_id=$2,upgrade_level=$3 WHERE id=$1',[item.id,input.qualityId,input.upgradeLevel]);
   await c.query("INSERT INTO admin_audit(actor_id,action,target_id,details) VALUES($1,'character.inventory.edit',$2,$3::jsonb)",[actorId,input.characterId,JSON.stringify({itemId:item.id,definitionId:item.definition_id,old:{qualityId:item.quality_id,upgradeLevel:item.upgrade_level},value:{qualityId:input.qualityId,upgradeLevel:input.upgradeLevel}})]);
-  await c.query('COMMIT');return {itemId:item.id,qualityId:input.qualityId,upgradeLevel:input.upgradeLevel};
+  const result={itemId:item.id,qualityId:input.qualityId,upgradeLevel:input.upgradeLevel};await saveGmReceipt(c,actorId,receipt,result);
+  await c.query('COMMIT');return result;
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
