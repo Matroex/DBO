@@ -79,3 +79,40 @@ test('activation refuses incompatible persisted items before updating published 
  assert.ok(queries.includes('ROLLBACK'));
  assert.equal(queries.at(-1),'RELEASE');
 });
+
+test('review exposes incompatible player items and identities without changing the content fingerprint',async()=>{
+ let incompatible=false;
+ const studio=new StudioPublication({query:async(sql)=>{
+  if(sql.includes('FROM content_revisions'))return {rows:[{id:'draft'}]};
+  if(incompatible&&sql.includes('FROM inventory_items'))return {rows:[{source:'mail',definition_id:'lost-item',quality_id:'common',reason:'missing_definition',affected:'2'}]};
+  if(incompatible&&sql.includes('FROM character_techniques'))return {rows:[{kind:'technique',definition_id:'lost-technique',affected:'1'}]};
+  return {rows:[]};
+ }});
+ const clean=await studio.review('draft',async()=>[]);
+ assert.equal(clean.ok,true);
+ assert.deepEqual(clean.runtimeIssues,[]);
+ incompatible=true;
+ const conflict=await studio.review('draft',async()=>[]);
+ assert.equal(conflict.ok,false);
+ assert.equal(conflict.fingerprint,clean.fingerprint);
+ assert.equal(conflict.runtimeIssues.length,2);
+ assert.equal(conflict.runtimeIssues[0].source,'mail');
+ assert.equal(conflict.runtimeIssues[1].kind,'technique');
+});
+test('activation refuses missing learned techniques even when all persisted items are compatible',async()=>{
+ const queries=[];
+ const client={query:async(sql)=>{
+  queries.push(sql);
+  if(sql.includes("status='published' FOR UPDATE"))return {rows:[{id:'base'}]};
+  if(sql.includes('status,parent_revision_id'))return {rows:[{id:'draft',status:'draft',parent_revision_id:'base'}]};
+  if(sql.includes('FROM character_techniques'))return {rows:[{kind:'technique',definition_id:'lost-technique',affected:'1'}]};
+  return {rows:[]};
+ },release:()=>queries.push('RELEASE')};
+ const studio=new StudioPublication({query:async(sql)=>({rows:sql.includes('FROM content_revisions')?[{id:'draft'}]:[]}),connect:async()=>client});
+ const loadMaps=async()=>[];
+ const review=await studio.review('draft',loadMaps);
+ await assert.rejects(studio.activate({revisionId:'draft',expectedPublishedId:'base',expectedFingerprint:review.fingerprint,actorAccountId:'admin',loadMaps}),/content_runtime_conflict/);
+ assert.ok(!queries.some(sql=>sql.startsWith('UPDATE content_revisions')));
+ assert.ok(queries.includes('ROLLBACK'));
+ assert.equal(queries.at(-1),'RELEASE');
+});
