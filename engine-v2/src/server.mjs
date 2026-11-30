@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { AuthService } from './auth/service.mjs';
 import { authHandler } from './auth/http.mjs';
 import pg from 'pg';
+import {startTournamentWorker} from './battle/tournament-worker.mjs';
 import {arenaHandler} from './battle/arena-http.mjs';
 import {marketHandler} from './character/market-http.mjs';
 import {rankingHandler} from './character/ranking-http.mjs';
@@ -201,6 +202,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   if(worldLab)worldEditorInitial=runtime.initialSnapshot;
  }
  const server=makeServer({pool,worldRuntimeAdapters,worldLab,worldEditorInitial});
+ const stopTournaments=pool?startTournamentWorker(pool,{onError:(error,row)=>console.error('Tournament settlement failed',row?.day??'',row?.category??'',error.message)}):async()=>{};
  server.listen(port,host,()=>console.log('DBOidle API listening on '+host+':'+port));
- for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>server.close(async()=>{await pool?.end();}));
+ for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>server.close(async()=>{await stopTournaments();await pool?.end();}));
 }
