@@ -56,3 +56,7 @@ export function spriteDirection(previous,next,fallback=0){
  if(!dx&&!dy)return fallback;
  return Math.abs(dx)>Math.abs(dy)?(dx>0?3:2):(dy>0?0:1);
 }
+
+export function isQuestShortcut(event){
+ return typeof event?.key==='string'&&event.key.toLowerCase()==='e'&&!event.repeat&&!event.ctrlKey&&!event.altKey&&!event.metaKey&&!event.shiftKey&&!event.target?.closest?.('input,select,textarea,[contenteditable],dialog');
+}

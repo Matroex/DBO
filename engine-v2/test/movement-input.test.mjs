@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {movementTarget,nearbyPortals,mapMarkers,questMapMarkers,movementDistance} from '../src/client/movement-input.mjs';
+import {movementTarget,nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,movementDistance} from '../src/client/movement-input.mjs';
 const map={id:'a',width:100,height:100,geometryApproved:true},p={mapId:'a',x:50,y:50};
 test('diagonal input has the same travel distance as straight movement',()=>{
  const target=movementTarget(p,map,new Set(['right','up']));
@@ -42,4 +42,10 @@ test('quest markers follow available stages, fall back to linked NPCs and reject
   {kind:'quest',questId:'edited',x:40,y:50,label:'New NPC',started:true,ready:true},
   {kind:'quest',questId:'legacy',x:10,y:15,label:'Master',started:false,ready:false}]);
  assert.equal(mapMarkers(world).length,2);
+});
+
+test('E opens quest journal without intercepting text entry, dialogs or modified keys',()=>{
+ assert.equal(isQuestShortcut({key:'e'}),true);
+ assert.equal(isQuestShortcut({key:'E'}),true);
+ for(const event of [{key:'w'},{key:'e',repeat:true},{key:'e',ctrlKey:true},{key:'e',altKey:true},{key:'e',metaKey:true},{key:'e',shiftKey:true},{key:'e',target:{closest:()=>({})}}])assert.equal(isQuestShortcut(event),false);
 });

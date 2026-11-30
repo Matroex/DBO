@@ -2,7 +2,7 @@ import '/world-renderer.mjs';
 import {drawWorldGround,drawWorldScenery} from '/world-visual.mjs';
 import {createPlayerApi} from '/player-api.mjs';
 import {storyBattleView} from '/story-battle-view.mjs';
-import {movementTarget,nearbyPortals,mapMarkers,questMapMarkers,movementDistance,worldCamera,spriteDirection} from '/movement-input.mjs';
+import {movementTarget,nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,movementDistance,worldCamera,spriteDirection} from '/movement-input.mjs';
 import {bagPage,canEquip} from '/inventory-view.mjs';
 let inventoryPage=1;
 import {pendingLootBattle,receiveBattleLoot} from '/loot-receipt.mjs';
@@ -1073,13 +1073,13 @@ function renderQuestJournal(w){
  const journal=$('questState');journal.replaceChildren();
  for(const q of w?.quests??[]){
   const row=document.createElement('div');row.className='engine-quest-journal-row';const catalog=w.catalog?.find(x=>x.id===q.quest_id);
-  row.textContent=(catalog?.name??q.quest_id)+' · '+(q.completed?'Zakończone':'Etap '+(q.step_index+1));journal.append(row);
+  row.textContent=(q.name??catalog?.name??q.quest_id)+' · '+(q.completed?'Zakończone':'Etap '+(q.step_index+1)+(q.total_steps?'/'+q.total_steps:''));if(!q.completed&&q.map_id&&q.map_id!==w?.map?.id)row.title='Etap w innej lokacji';journal.append(row);
  }
  if(!journal.children.length)journal.textContent='Nie rozpoczęto żadnej misji.';
  const cards=$('questCards');cards.replaceChildren();
  for(const q of w?.catalog??[]){
   const button=document.createElement('button');button.type='button';button.className='engine-quest-card';button.disabled=busy;
-  button.setAttribute('aria-pressed',String(q.id===$('questId').value));button.textContent=q.name+' · '+(q.started?'Etap '+(q.stepIndex+1):'Nowa misja');
+  button.dataset.questId=q.id;button.setAttribute('aria-pressed',String(q.id===$('questId').value));button.textContent=q.name+' · '+(q.started?'Etap '+(q.stepIndex+1):'Nowa misja');
   button.onclick=()=>{$('questId').value=q.id;upgradeSelection=null;renderQuest();};cards.append(button);
  }
  if(!cards.children.length)cards.textContent='Brak dostępnych zadań w tej lokacji.';
@@ -1093,7 +1093,7 @@ function renderQuest(){
  if(npc){const label=document.createElement('strong');label.textContent=npc.label;portrait.append(label);if(npc.art&&/^assets\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.(png|webp|jpe?g|gif)$/i.test(npc.art)&&!npc.source){const image=document.createElement('img');image.src='/engine-art/'+npc.art.slice(7);image.alt='';image.onerror=()=>image.remove();portrait.prepend(image);}}
  $('questDialog').textContent=q?.dialog??'Brak zadań na tej mapie';
  if(q&&q.requirement!=='none'){const goal=document.createElement('div');goal.className='world-quest-progress '+(q.requirementReady===true?'done':'pending');goal.textContent=[questRequirementLabels[q.requirement]??q.requirement,q.target,q.counterReady!=null?q.counter+'/'+q.count:q.count||null].filter(Boolean).join(' · ');$('questDialog').append(goal);}
- for(const button of $('questCards').children)button.setAttribute('aria-pressed',String(button.textContent.startsWith((q?.name??'')+' · ')));
+ for(const button of $('questCards').children)button.setAttribute('aria-pressed',String(button.dataset.questId===q?.id));
  const rewardLabels={'missing-exp-pct':'Brakujące EXP (%)','stat-defense':'Obrona','max-hp':'Maks. HP','attack-speed-pct':'Szybkość ataku (%)','technique-damage-pct':'Obrażenia technik (%)','exp':'EXP','gold':'Złoto','dragon-coins':'Smocze monety','premium':'Zeni','stat-all':'Wszystkie statystyki','stat-ki':'KI'};
  lines('questRewards',q?.rewards?.length?q.rewards.map(r=>r.type==='item'?(r.item??'Przedmiot')+(r.enhancement?' +'+r.enhancement:'')+' ×'+r.amount:r.type==='technique-unlock'?'Odblokowanie techniki: '+r.item:(rewardLabels[r.type]??r.type)+': '+(r.amount>0?'+':'')+r.amount):[]);
  $('questRewardTiming').textContent=q?.rewardOnClear?'Nagrody są przyznawane po zaliczeniu wspinaczki.':'';
@@ -1112,7 +1112,7 @@ function renderQuest(){
  $('questClaim').hidden=!q?.started;
  $('questClaim').disabled=blocked||!q?.started||q.counterReady===false||q.requirementReady===false||(upgrade&&(!$('questItem').value||!loaded));
  $('questClaim').textContent=q?.button||'Odbierz etap';
- if(q?.started&&q.requirementReady===false)$('questDialog').textContent+='\n\nWymagania etapu nie zostały jeszcze spełnione.';
+ if(q?.started&&q.requirementReady===false){const note=document.createElement('p');note.textContent='Wymagania etapu nie zostały jeszcze spełnione.';$('questDialog').append(note);}
 }
 async function refresh(){upgradeSelection=null;if(!id()){view=world=null;return;}const character=id();const next=await api.snapshot(character);const nextWorld=await api.worldSnapshot(character);if(id()!==character)return;view=next;world=nextWorld;lastActivityRefresh=Date.now();lastBattleAttempt=Date.now();battlePollPaused=false;}
 async function roster(){
@@ -1222,6 +1222,7 @@ $('battleClaim').onclick=()=>run(async()=>{const battleId=pendingLootBattle(worl
 $('lootRecover').onclick=()=>run(async()=>{if(lootRecovery?.character===id())await claimLoot(lootRecovery.battleId,lootRecovery.sell??[]);});
 $('pickupCollect').onclick=command(()=>api.pickup(id(),$('pickupId').value));
 $('questId').onchange=()=>{upgradeSelection=null;renderQuest();};
+$('questItem').onchange=renderQuest;
 $('questCandidates').onclick=()=>run(async()=>{const q=selectedQuest();if(!q?.started||q.requirement!=='upgrade')return;const {items}=await api.questUpgradeCandidates(id(),q.id,q.stepIndex);upgradeSelection={character:id(),quest:q.id,step:q.stepIndex,items};});
 $('questStart').onclick=command(()=>api.startQuest(id(),selectedQuest().id));
 $('questClimb').onclick=()=>{
@@ -1309,7 +1310,7 @@ const directions={arrowup:'up',w:'up',arrowdown:'down',s:'down',arrowleft:'left'
 let moving=false,lastMoveCompleted=0;
 function clearMovement(){movementKeys.clear();movementPointers.clear();}
 function movementAllowed(){return currentPage==='world'&&api.authenticated()&&view&&world?.available&&world.map?.geometryApproved&&world.position&&!busy&&!document.hidden&&!view.training&&view.spirit?.session?.status!=='active'&&world.battle?.status!=='running'&&!document.querySelector('dialog[open]');}
-document.addEventListener('keydown',e=>{const key=directions[e.key.toLowerCase()];if(!key||e.ctrlKey||e.altKey||e.metaKey||e.target.closest?.('input,select,textarea,[contenteditable]')||!movementAllowed())return;e.preventDefault();movementKeys.add(key);});
+document.addEventListener('keydown',e=>{if(isQuestShortcut(e)&&api.authenticated()&&view&&id()&&!busy&&!document.querySelector('dialog[open]')){e.preventDefault();showPage('quests','Misje');return;}const key=directions[e.key.toLowerCase()];if(!key||e.ctrlKey||e.altKey||e.metaKey||e.target.closest?.('input,select,textarea,[contenteditable]')||!movementAllowed())return;e.preventDefault();movementKeys.add(key);});
 document.addEventListener('keyup',e=>{const key=directions[e.key.toLowerCase()];if(key)movementKeys.delete(key);});
 window.addEventListener('blur',clearMovement);
 document.addEventListener('visibilitychange',clearMovement);

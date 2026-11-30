@@ -199,6 +199,8 @@ test('collector quest consumes exact materials and upgrades selected item once, 
   await pool.query("UPDATE character_world_location SET map_id='armyBase',position_x=1144,position_y=65 WHERE character_id=$1",[hero.id]);
   assert.ok((await service.catalog(account.id,hero.id)).some(q=>q.id===id&&!q.started));
   assert.equal((await service.start(...args)).step_index,0);
+  const journal=(await service.list(account.id,hero.id)).find(q=>q.quest_id===id);
+  assert.equal(journal.name,'Wyzwanie Zbieracza');assert.equal(journal.total_steps,6);assert.equal(journal.map_id,'armyBase');
   const qty=async item=>(await pool.query('SELECT COALESCE(sum(quantity),0)::int AS n FROM inventory_items WHERE character_id=$1 AND definition_id=$2',[hero.id,item])).rows[0].n;
   for(const [step,[item,n]] of materials.entries()){
    assert.equal(await qty(item),n+1);
@@ -222,6 +224,8 @@ test('collector quest consumes exact materials and upgrades selected item once, 
   for(const key of ['id','definition_id','bag_slot','quality_id','quantity','attributes'])assert.deepEqual(after[key],before[key]);
   const reforge=await qty('upgrade-reforger');
   assert.equal((await service.claim(...args,5)).completed,true);
+  const completed=(await service.list(account.id,hero.id)).find(q=>q.quest_id===id);
+  assert.equal(completed.name,'Wyzwanie Zbieracza');assert.equal(completed.completed,true);assert.equal(completed.map_id,null);
   assert.equal(await qty('upgrade-reforger'),reforge+1);
   await assert.rejects(service.claim(...args,5),/quest_step_conflict/);
   assert.equal(await qty('upgrade-reforger'),reforge+1);
