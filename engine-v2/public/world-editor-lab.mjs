@@ -1,11 +1,13 @@
+import {uploadPng} from '/asset-upload.mjs';
 import {analyzeMapGraph,linkReturnPortal} from '/world-map-graph.mjs';
 import {terrainPalette,newTerrainMap} from './world-editor-terrain.mjs';
 import {createMapCanvas} from '/world-editor-canvas.mjs';
 const el=id=>document.getElementById(id),root='/api/v1/gm/world-editor';
 el('tile').replaceChildren(...terrainPalette.map(t=>new Option(t.name+(t.blocked?' • kolizja':''),String(t.id))));
-const assets=globalThis.DBIEditorTerrain.props;
- const groups=new Map();for(const [index,a] of assets.entries()){const group=a.group||'Inne';if(!groups.has(group)){const opt=document.createElement('optgroup');opt.label=group;groups.set(group,opt);}groups.get(group).append(new Option(a.name,String(index)));}
- el('asset').replaceChildren(new Option('Bez grafiki',''),...groups.values());
+const builtInAssets=globalThis.DBIEditorTerrain.props,assets=[...builtInAssets];
+ function renderAssets(){const groups=new Map();for(const [index,a] of assets.entries()){const group=a.group||'Inne';if(!groups.has(group)){const opt=document.createElement('optgroup');opt.label=group;groups.set(group,opt);}groups.get(group).append(new Option(a.name,String(index)));}el('asset').replaceChildren(new Option('Bez grafiki',''),...groups.values());}
+ function includeAsset(a){if(assets.some(v=>v.art===a.path))return;const scale=Math.min(1,3200/Math.max(a.width,a.height));assets.push({key:a.path,name:a.name,group:'Własne grafiki',art:a.path,width:Math.max(1,Math.round(a.width*scale)),height:Math.max(1,Math.round(a.height*scale))});}
+ renderAssets();
  let token=null,project=null,revisionId=null,publicationId=null,publishedRevision=null,activeRevision=null,selected=null,dirty=false,fieldDirty=false,busy=false;
 let encounterCatalog=[],questCatalog=[],geometryReview=null;
 const undoStack=[],redoStack=[];
@@ -35,7 +37,7 @@ function controls(){
  visual.setDisabled(busy||fieldDirty||!project);
  el('workspace').hidden=!project;el('logout').hidden=!token;
  for(const input of el('login').elements)input.disabled=busy||!!token;
- for(const id of ['search','maps','history','definition','logout','tool','kind','markerLabel','targetMap','tile','asset','newId','newName','newWidth','newHeight','newMap','objectWidth','objectHeight','objectRotation','objectLayer','brushMode','brushRadius','zoom','animation','objectEffect','encounterPicker','bindEncounter'])el(id).disabled=busy;
+ for(const id of ['search','maps','history','definition','logout','tool','kind','markerLabel','targetMap','tile','asset','newId','newName','newWidth','newHeight','newMap','objectWidth','objectHeight','objectRotation','objectLayer','brushMode','brushRadius','zoom','animation','objectEffect','encounterPicker','bindEncounter','mapArtFile','mapArtUpload'])el(id).disabled=busy;
  const kind=el('kind').value,map=project?.maps.find(m=>m.id===selected);
  el('encounterPicker').disabled=busy||fieldDirty||!['mobs','boss'].includes(kind);
  el('bindEncounter').disabled=busy||fieldDirty||!map?.[kind]||!['mobs','boss'].includes(kind)||!selectedEncounterIds().length;
@@ -62,7 +64,8 @@ function listMaps(){
  el('maps').value=selected??'';el('count').textContent=project.maps.length+' map';
 }
 async function load(){
- const [draft,published,history,content]=await Promise.all([request(root),request(root+'/published'),request(root+'/history'),request('/api/v1/gm/content-studio')]);
+ const [draft,published,history,content,custom]=await Promise.all([request(root),request(root+'/published'),request(root+'/history'),request('/api/v1/gm/content-studio'),request('/api/v1/gm/assets')]);
+ assets.splice(0,assets.length,...builtInAssets);for(const a of custom.assets)includeAsset(a);renderAssets();
  questCatalog=content.definitions.filter(d=>d.kind==='quest');
  encounterCatalog=content.definitions.filter(d=>d.kind==='enemy'&&['mob','boss'].includes(d.data.mode));
  project=draft.snapshot;revisionId=draft.revisionId;publicationId=published.publicationId;publishedRevision=published.revisionId;activeRevision=published.activeRevisionId;resetGeometryReview();
@@ -71,6 +74,7 @@ async function load(){
  el('history').replaceChildren(...history.revisions.map(r=>new Option(new Date(r.created_at).toLocaleString('pl-PL')+' • '+r.id.slice(0,8),r.id)));
 }
 async function run(fn){if(busy)return;busy=true;controls();status('');try{await fn();}catch(e){status(e.status===409?'Konflikt wersji. Zachowano lokalne zmiany; skopiuj je przed ponownym wczytaniem.':e.message);}finally{busy=false;controls();}}
+el('mapArtUpload').onclick=()=>void run(async()=>{const a=await uploadPng(el('mapArtFile').files[0],token);includeAsset(a);renderAssets();el('asset').value=String(assets.findIndex(v=>v.art===a.path));el('mapArtFile').value='';status('Grafika gotowa do umieszczenia na mapie.');});
 el('login').addEventListener('submit',e=>{e.preventDefault();void run(async()=>{try{const password=el('password').value;el('password').value='';token=(await request('/api/v1/auth/login',{login:el('user').value,password})).token;await load();status('Zalogowano.');}catch(e){if(token)try{await request('/api/v1/auth/logout',{});}catch{}token=null;project=null;throw e;}});});
 el('logout').addEventListener('click',()=>{if((dirty||fieldDirty)&&!confirm('Odrzucić niezapisane zmiany?'))return;void run(async()=>{try{await request('/api/v1/auth/logout',{});}finally{clearHistory();visual.setMap(null);token=null;project=null;encounterCatalog=[];questCatalog=[];resetGeometryReview();revisionId=null;publicationId=null;publishedRevision=null;activeRevision=null;selected=null;dirty=false;fieldDirty=false;el('definition').value='';el('maps').replaceChildren();el('history').replaceChildren();}});});
 el('newMap').addEventListener('click',()=>{

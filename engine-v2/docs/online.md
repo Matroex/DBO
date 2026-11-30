@@ -13,3 +13,6 @@
 Wykonaj regularnie `docker compose -f compose.online.yaml exec -T postgres pg_dump -U dboidle -d dboidle -Fc > dboidle.dump`; przechowuj szyfrowaną kopię poza hostem. Zweryfikuj odtworzenie w oddzielnej bazie, nigdy bezpośrednio na żywej produkcji. Nie przechowuj haseł, dumpów ani .env w Git.
 ## Ograniczenia
 Nie wykonano faktycznego publicznego wdrożenia, testu obciążenia Internetowego ani porównania całego UI ze starym silnikiem. Ten tryb nie zawiera jeszcze synchronicznych pojedynków PvP w czasie rzeczywistym. Nie wystawiaj publicznie przed weryfikacją uprawnień, kopii i map.
+
+## Dodawanie własnej grafiki
+W Content Studio i kreatorze map można wczytać PNG bez dostępu do Git. Serwer sprawdza rolę GM/admin, dekoduje i ponownie zapisuje obraz bez metadanych, deduplikuje po SHA-256. Limit wejścia 4 MiB, 4096 px na bok, 8 mln pikseli, limit biblioteki 1 GiB; dane znajdują się w bazie i kopii pg_dump. Grafiki mają niezmienną ścieżkę `assets/custom/<sha256>.png`; nie usuwaj ręcznie rekordów używanych przez historyczne rewizje. Pliki są publicznie odczytywalne pod ich adresami, dlatego przesyłaj wyłącznie grafiki gry, nie dokumenty prywatne. Mapa kafelkowa i nakładka PNG są renderowane przez ten sam renderer w grze i kreatorze; istniejące grafiki pozostają bez zmian.

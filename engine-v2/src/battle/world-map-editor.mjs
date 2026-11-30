@@ -1,3 +1,4 @@
+import {validateCreatorTerrain} from './world-terrain-geometry.mjs';
 import {validateWorldStep} from './world-movement.mjs';
 // Editor drafts contain full map definitions, including original maps. Stable IDs survive edits.
 export async function exportEditableWorld(catalog){
@@ -10,6 +11,8 @@ export function validateEditableWorld(pack){
  for(const m of pack.maps){
   if(typeof m?.id!=='string'||!m.id||ids.has(m.id)||typeof m.name!=='string'||!m.name.trim()||!Number.isFinite(m.sizeX)||!Number.isFinite(m.sizeY)||m.sizeX<=0||m.sizeY<=0||m.sizeX>100||m.sizeY>100)throw Error('invalid_editable_map');
   ids.add(m.id);
+  if(m.terrain)validateCreatorTerrain(m);
+  if(m.editorOverlay!==undefined){const o=m.editorOverlay;if(o?.version!==1||!o.cells||typeof o.cells!=='object'||Array.isArray(o.cells)||!Number.isInteger(m.sizeX)||!Number.isInteger(m.sizeY)||Object.entries(o.cells).some(([k,v])=>!/^\d+$/.test(k)||Number(k)>=m.sizeX*m.sizeY||!Number.isInteger(v)||v<0||v>=80))throw Error('invalid_editable_map');}
   for(const kind of ['mobs','boss','dungeon']){
    const p=m[kind];if(p==null)continue;
    if(typeof p!=='object'||![p.x,p.y].every(Number.isFinite)||p.x<0||p.y<0||p.x>=m.sizeX*32||p.y>=m.sizeY*32)throw Error('invalid_encounter_marker');

@@ -1,3 +1,5 @@
+import '/world-renderer.mjs';
+import {drawWorldGround,drawWorldScenery} from '/world-visual.mjs';
 import {createPlayerApi} from '/player-api.mjs';
 import {storyBattleView} from '/story-battle-view.mjs';
 import {movementTarget,nearbyPortals,mapMarkers,movementDistance,worldCamera,spriteDirection} from '/movement-input.mjs';
@@ -766,7 +768,7 @@ function renderSkills(){
 const equipmentNames={bron:'Broń',opaska:'Opaska',kolczyki:'Kolczyki',naszyjnik:'Naszyjnik',zbroja:'Zbroja',rekawice:'Rękawice',pas:'Pas',pierscien:'Pierścień',buty:'Buty',chi:'Chi',symbol:'Symbol',stroj:'Strój treningowy',esencja:'Esencja',scouter:'Scouter'};
 function itemArt(item){
  const path=item?.definition?.image;
- if(typeof path!=='string'||!/^assets\/items\/[A-Za-z0-9_.-]+\.(png|webp|jpe?g|gif)$/i.test(path))return null;
+ if(typeof path!=='string'||!/^assets\/(?:items\/[A-Za-z0-9_.-]+\.(?:png|webp|jpe?g|gif)|custom\/[a-f0-9]{64}\.png)$/i.test(path))return null;
  const img=document.createElement('img');img.src='/engine-art/'+path.slice(7);img.alt='';img.draggable=false;img.onerror=()=>{img.remove();};return img;
 }
 function inventoryCell(item,label){
@@ -1022,18 +1024,20 @@ function renderWorldOverview(){
  worldCanvasTransform=worldCamera(map,position,canvas.width,canvas.height);
  const {scale,ox,oy}=worldCanvasTransform;
  ctx.save();ctx.translate(ox,oy);ctx.scale(scale,scale);ctx.beginPath();ctx.rect(0,0,map.width,map.height);ctx.clip();ctx.imageSmoothingEnabled=false;
- const background=worldImage(map.art);if(background)ctx.drawImage(background,0,0,map.width,map.height);else{ctx.fillStyle='#29454a';ctx.fillRect(0,0,map.width,map.height);}
- for(const p of map.scenery??[]){const art=worldImage(p.art);if(art)ctx.drawImage(art,p.x,p.y,p.width,p.height);}
+ const renderer=globalThis.DBIEditorTerrain;
+ drawWorldGround(ctx,map,worldImage,renderer,performance.now());
+ drawWorldScenery(ctx,map,worldImage,renderer,performance.now());
  for(const point of [...(map.markers??[]),...visiblePeers().map(p=>({kind:'peer',x:p.x,y:p.y,label:p.name+' · '+p.level})),...mapMarkers(world)]){
   const art=worldImage(point.art),player=point.kind==='player',size=player?40:36;
   if((player||point.kind==='peer')&&dashSprite.complete&&dashSprite.naturalWidth){const frame=player&&performance.now()<worldWalkUntil?Math.floor(performance.now()/145)%4:0;ctx.drawImage(dashSprite,frame*80,(player?worldFacing:0)*96,80,96,point.x-20,point.y-34,40,50);}
-  else if(art){if(point.source)ctx.drawImage(art,...point.source,point.x-size/2,point.y-size,size,size);else ctx.drawImage(art,point.x-size/2,point.y-size,size,size);}
+  else if(art){const w=point.width??size,h=point.height??size;ctx.save();ctx.translate(point.x,point.y-h/2);ctx.rotate((point.rotation??0)*Math.PI/180);if(point.source)ctx.drawImage(art,...point.source,-w/2,-h/2,w,h);else ctx.drawImage(art,-w/2,-h/2,w,h);ctx.restore();}
   else{ctx.fillStyle=({player:'#fff1ad',portal:'#71c6ff',pickup:'#69d4a0',npc:'#ffe09a',mob:'#ff9566',boss:'#ef5050',dungeon:'#c79cff'})[point.kind]??'#fff';ctx.beginPath();ctx.arc(point.x,point.y,player?7:6,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#091320';ctx.lineWidth=2;ctx.stroke();}
   if(point.label&&!player){ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#081320';ctx.fillStyle='#fff4d5';ctx.strokeText(point.label,point.x,point.y-40);ctx.fillText(point.label,point.x,point.y-40);}
  }
  ctx.restore();
 }
-setInterval(()=>{if(currentPage==='world'&&world?.map&&!document.hidden&&worldWalkUntil>0){renderWorldOverview();if(performance.now()>=worldWalkUntil)worldWalkUntil=0;}},80);
+globalThis.DBIEditorTerrain.onReady(()=>{if(world?.map&&currentPage==='world')renderWorldOverview();});
+setInterval(()=>{if(currentPage==='world'&&world?.map&&!document.hidden&&(worldWalkUntil>0||world.map.terrain||world.map.scenery?.some(p=>p.effect))){renderWorldOverview();if(performance.now()>=worldWalkUntil)worldWalkUntil=0;}},120);
 $('worldOverview').addEventListener('click',event=>{
  const map=world?.map,t=worldCanvasTransform,canvas=$('worldOverview');if(!map||!t||t.mapId!==map.id||busy)return;
  const rect=canvas.getBoundingClientRect(),x=((event.clientX-rect.left)*canvas.width/rect.width-t.ox)/t.scale,y=((event.clientY-rect.top)*canvas.height/rect.height-t.oy)/t.scale;

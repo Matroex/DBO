@@ -1,0 +1,49 @@
+import {createHash} from 'node:crypto';
+import {PNG} from 'pngjs';
+const MAX_INPUT=4*1024*1024,MAX_OUTPUT=8*1024*1024,MAX_PIXELS=8000000,MAX_LIBRARY=1073741824;
+const signature=Buffer.from([137,80,78,71,13,10,26,10]);
+const reply=(status,body)=>({status,body});
+const pathFor=sha=>'assets/custom/'+sha+'.png';
+const project=a=>({path:pathFor(a.sha256),name:a.name,width:a.width,height:a.height});
+export function sanitizeGamePng(base64){
+ if(typeof base64!=='string'||base64.length>Math.ceil(MAX_INPUT/3)*4||! /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(base64))throw Error('invalid_asset');
+ const input=Buffer.from(base64,'base64');
+ if(input.length<33||input.length>MAX_INPUT||!input.subarray(0,8).equals(signature)||input.toString('ascii',12,16)!=='IHDR')throw Error('invalid_asset');
+ const width=input.readUInt32BE(16),height=input.readUInt32BE(20);
+ if(!width||!height||width>4096||height>4096||width*height>MAX_PIXELS)throw Error('invalid_asset');
+ let png,bytes;try{png=PNG.sync.read(input,{checkCRC:true});bytes=PNG.sync.write({width:png.width,height:png.height,data:png.data});}catch{throw Error('invalid_asset');}
+ if(bytes.length>MAX_OUTPUT)throw Error('invalid_asset');
+ return {sha256:createHash('sha256').update(bytes).digest('hex'),width,height,bytes};
+}
+export async function readCustomAsset(pool,sha){
+ if(!/^[a-f0-9]{64}$/.test(sha))return null;
+ return (await pool.query('SELECT bytes FROM custom_game_assets WHERE sha256=$1',[sha])).rows[0]?.bytes??null;
+}
+export function customAssetHandler(auth,pool){
+ return async(req,path)=>{
+  if(path!=='/api/v1/gm/assets')return null;
+  if(!['GET','POST'].includes(req.method))return {...reply(405,{error:'method_not_allowed'}),headers:{Allow:'GET, POST'}};
+  const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1],account=token?await auth.authenticate(token):null;
+  if(!account)return reply(401,{error:'unauthorized'});
+  if(!account.roles?.some(r=>r==='admin'||r==='gm'))return reply(403,{error:'forbidden'});
+  if(req.method==='GET'){const {rows}=await pool.query('SELECT sha256,name,width,height FROM custom_game_assets ORDER BY created_at DESC,sha256 LIMIT 10000');return reply(200,{assets:rows.map(project)});}
+  let data,png;try{
+   if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']??''))throw Error();
+   let size=0;const chunks=[];for await(const chunk of req){size+=chunk.length;if(size>6*1024*1024)throw Error();chunks.push(chunk);}
+   data=JSON.parse(Buffer.concat(chunks).toString('utf8'));
+   if(!data||typeof data!=='object'||Array.isArray(data)||Object.keys(data).length!==2||typeof data.name!=='string'||!data.name.trim()||data.name.length>120||/[\x00-\x1f]/.test(data.name))throw Error();
+   png=sanitizeGamePng(data.base64);
+  }catch{return reply(400,{error:'invalid_asset'});}
+  const c=await pool.connect();try{
+   await c.query('BEGIN');await c.query('SELECT pg_advisory_xact_lock(21472043)');
+   let {rows:[row]}=await c.query('SELECT sha256,name,width,height FROM custom_game_assets WHERE sha256=$1',[png.sha256]);
+   if(!row){
+    const {rows:[quota]}=await c.query('SELECT COALESCE(sum(octet_length(bytes)),0)::text AS bytes,count(*)::int AS count FROM custom_game_assets');
+    if(BigInt(quota.bytes)+BigInt(png.bytes.length)>BigInt(MAX_LIBRARY)||quota.count>=10000){await c.query('ROLLBACK');return reply(409,{error:'asset_library_full'});}
+    ({rows:[row]}=await c.query('INSERT INTO custom_game_assets(sha256,name,width,height,bytes,actor_account_id) VALUES($1,$2,$3,$4,$5,$6) RETURNING sha256,name,width,height',[png.sha256,data.name.trim(),png.width,png.height,png.bytes,account.id]));
+    await c.query("INSERT INTO admin_audit(actor_id,action,target_id,details) VALUES($1,'upload_game_asset',$2,$3::jsonb)",[account.id,png.sha256,JSON.stringify({name:row.name,width:row.width,height:row.height})]);
+   }
+   await c.query('COMMIT');return reply(201,{asset:project(row)});
+  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+ };
+}

@@ -1,3 +1,4 @@
+import {customAssetHandler,readCustomAsset} from './content/custom-assets.mjs';
 import {worldPresenceHandler} from './battle/world-presence.mjs';
 import {onlineWorldReady,readRuntimeOptions,requestClientIp} from './online-runtime.mjs';
 import {readActiveWorldPublication} from './battle/world-published-catalog.mjs';
@@ -51,6 +52,9 @@ import {resolve,sep,extname} from 'node:path';
 const playerAssets=new Map([
  ['/play',['play.html','text/html; charset=utf-8']],
  ['/play.mjs',['play.mjs','text/javascript; charset=utf-8']],
+ ['/world-renderer.mjs',['world-editor-renderer.mjs','text/javascript; charset=utf-8']],
+ ['/world-visual.mjs',['../src/client/world-visual.mjs','text/javascript; charset=utf-8']],
+ ['/asset-upload.mjs',['../src/client/asset-upload.mjs','text/javascript; charset=utf-8']],
  ['/play.css',['play.css','text/css; charset=utf-8']],
  ['/engine-login.css',['engine-login.css','text/css; charset=utf-8']],
  ['/engine-roster.css',['engine-roster.css','text/css; charset=utf-8']],
@@ -123,6 +127,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
   const snapshot=row?.snapshot??await worldEditorInitial();
   return snapshot.maps.map(m=>({id:m.id,name:m.name,sizeX:m.sizeX,sizeY:m.sizeY,spawn:m.spawn??null,portals:m.portals??[],art:m.art??null,npc:(m.npc??[]).map(n=>({id:n.id??n.npcId??null,label:n.label??n.name??'',x:n.x,y:n.y,questId:n.questId??null}))}));
  }}):null;
+ const customAssets=editor?customAssetHandler(service,pool):null;
  const quests=worldAdapters?questHandler(service,new QuestService(pool,{loadMap:worldAdapters.loadMap})):null;
  const techniques=service?techniqueHandler(service,pool):null;
  const combatLayouts=service?combatLayoutHandler(service,pool):null;
@@ -141,6 +146,11 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
   let result;
   try{
    const url=new URL(req.url??'/','http://localhost'),path=url.pathname;
+   if(service&&req.method==='GET'&&/^\/(?:engine-art|world-editor-art)\/custom\/[a-f0-9]{64}\.png$/.test(path)){
+    const asset=await readCustomAsset(pool,path.split('/').at(-1).slice(0,-4));
+    if(!asset){res.writeHead(404,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify({error:'asset_not_found'}));return;}
+    res.writeHead(200,{'Content-Type':'image/png','Content-Length':asset.length,'X-Content-Type-Options':'nosniff','Cache-Control':'public, max-age=31536000, immutable'});res.end(asset);return;
+   }
    if(service&&req.method==='GET'&&path.startsWith('/engine-art/')){
     const relative=path.slice('/engine-art/'.length);
     const allowed=new Set(['login-background.png','goku-walk.png','laguna-mapa.png','wyspa-genialnego-zolwia.png','dziki-las.png','gora-krola-lasu.png','stadion-1.png','las-wysokiej-wiezy.png','jezioro-pod-gorami.png','miasto-pod-gorami.png','las-centralny.png','wedrowiec-npc.png','ui/hud-night.webp','ui/rail-dojo.webp','ui/attr-4.webp','ui/gold.png','ui/dragon-coin.png','ui/zeni.png','ui/dojo-controls/planner-frame-clean.webp','ui/spiritual/spiritual-focus-art.png','ui/trening-dojo.webp','ui/dojo-controls/reward.webp','ui/dojo-controls/action.webp','ui/dojo-controls/status.webp','ui/dojo-controls/training.png','ui/dojo-controls/planner-frame.webp','ui/dojo-controls/calendar.webp','ui/dojo-controls/clock.webp','ui/dojo-controls/reward-bars.webp','ui/dojo-controls/chosen-frame.webp','ui/attr-0.webp','ui/attr-1.webp','ui/attr-2.webp','ui/attr-3.webp']);
@@ -186,12 +196,12 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
     if(req.method!=='GET')result={status:405,body:{error:'method_not_allowed'},headers:{Allow:'GET'}};
     else {
      const ready=await databaseReady(pool)&&(!online||await onlineWorldReady(pool));
-     const handlers={accounts:auth,characters,inventory,stats:combatStats,skills,techniques,training,daily,spirit,smith:upgrades,plans,guild,mail,market,ranking,arena,tournament,knowledge,worldMap,worldPosition,worldBattle:worldCommands,worldPresence:presence,quests,contentStudio:studio,worldEditor:editor};
+     const handlers={accounts:auth,characters,inventory,stats:combatStats,skills,techniques,training,daily,spirit,smith:upgrades,plans,guild,mail,market,ranking,arena,tournament,knowledge,worldMap,worldPosition,worldBattle:worldCommands,worldPresence:presence,quests,contentStudio:studio,customAssets,worldEditor:editor};
      result={status:200,body:{databaseReady:ready,mode:online?'online':worldLab?'lab':worldRuntimeAdapters?'staging':'core',modules:Object.fromEntries(Object.entries(handlers).map(([name,handler])=>[name,handler?(ready?'enabled':'database_not_ready'):'disabled']))}};
     }
    }else if(path==='/api/v1/ready'&&req.method==='GET'){
     result=await databaseReady(pool)&&(!online||await onlineWorldReady(pool))?{status:200,body:{status:'ready'}}:{status:503,body:{status:'not_ready'}};
-   }else result=(auth?await auth(req,path):null)??(characters?await characters(req,path):null)??(guild?await guild(req,path):null)??(mail?await mail(req,path):null)??(ranking?await ranking(req,path):null)??(market?await market(req,path):null)??(arena?await arena(req,path):null)??(tournament?await tournament(req,path):null)??(knowledge?await knowledge(req,path):null)??(skills?await skills(req,path):null)??(combatStats?await combatStats(req,path):null)??(inventory?await inventory(req,path):null)??(plans?await plans(req,path):null)??(upgrades?await upgrades(req,path):null)??(worldSettings?await worldSettings(req,path):null)??(worldStatus?await worldStatus(req,path):null)??(worldCommands?await worldCommands(req,path):null)??(worldPosition?await worldPosition(req,path):null)??(presence?await presence(req,path):null)??(worldMap?await worldMap(req,path):null)??(editor?await editor(req,path):null)??(quests?await quests(req,path):null)??(spirit?await spirit(req,path):null)??(techniques?await techniques(req,path):null)??(combatLayouts?await combatLayouts(req,path):null)??(daily?await daily(req,path):null)??(training?await training(req,path):null)??(studio?await studio(req,path):null)??route(req.method??'',path);
+   }else result=(auth?await auth(req,path):null)??(characters?await characters(req,path):null)??(guild?await guild(req,path):null)??(mail?await mail(req,path):null)??(ranking?await ranking(req,path):null)??(market?await market(req,path):null)??(arena?await arena(req,path):null)??(tournament?await tournament(req,path):null)??(knowledge?await knowledge(req,path):null)??(skills?await skills(req,path):null)??(combatStats?await combatStats(req,path):null)??(inventory?await inventory(req,path):null)??(plans?await plans(req,path):null)??(upgrades?await upgrades(req,path):null)??(worldSettings?await worldSettings(req,path):null)??(worldStatus?await worldStatus(req,path):null)??(worldCommands?await worldCommands(req,path):null)??(worldPosition?await worldPosition(req,path):null)??(presence?await presence(req,path):null)??(worldMap?await worldMap(req,path):null)??(editor?await editor(req,path):null)??(quests?await quests(req,path):null)??(spirit?await spirit(req,path):null)??(techniques?await techniques(req,path):null)??(combatLayouts?await combatLayouts(req,path):null)??(daily?await daily(req,path):null)??(training?await training(req,path):null)??(studio?await studio(req,path):null)??(customAssets?await customAssets(req,path):null)??route(req.method??'',path);
   }catch(error){
    // Optional trusted diagnostic hook; never expose internal errors to clients.
    try{onInternalError?.(error,{method:req.method});}catch{}

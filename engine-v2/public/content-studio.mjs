@@ -1,3 +1,4 @@
+import {uploadPng} from '/asset-upload.mjs';
 let bossDailyDirty=false,coreRulesDirty=false,signRulesDirty=false;
 let enemySelected=null,enemyWorking=null,enemyDirty=false;
 let smithWorking=null,smithDirty=false;
@@ -143,7 +144,7 @@ function select(id){el('auditPanel').hidden=true;const d=definitions.find(d=>d.k
 function load(data,isDraft=false){review=null;revision={...data.revision,status:data.revision.status??(isDraft?'draft':'published')};if(revision.status==='published')publishedId=revision.id;definitions=data.definitions;loadBossDaily();loadCoreRules();loadSignRules();loadEnemyEditor();loadSmithEditor();loadItems();loadCrafts();loadUpgrades();loadPlanRules();loadTechniques();loadPickups();el('itemOptions').replaceChildren(...definitions.filter(d=>d.kind==='item').map(d=>new Option(d.data.name??d.id,d.id)));select(definitions.find(d=>d.kind==='quest')?.id);}
 async function run(fn){if(busy)return;busy=true;controls();try{await fn();}catch(e){status('Błąd: '+e.message);}finally{busy=false;controls();}}
 const discard=()=>!(dirty||rawDirty||techniqueDirty||pickupDirty||planDirty||itemDirty||craftDirty||upDirty||smithDirty||enemyDirty||bossDailyDirty||coreRulesDirty||signRulesDirty)||confirm('Odrzucić niezapisane zmiany?');
-el('login').addEventListener('submit',e=>{e.preventDefault();void run(async()=>{try{const password=el('password').value;el('password').value='';token=(await request('/api/v1/auth/login',{login:el('username').value,password})).token;const [data,catalog]=await Promise.all([request(root),request(root+'/catalog')]);maps=catalog.maps;reforgeTargetLevel=catalog.reforgeTargetLevel;planCatalog=catalog.planBonuses??{};itemArtCatalog=Array.isArray(catalog.itemArt)?catalog.itemArt:[];el('mapOptions').replaceChildren(...maps.map(m=>new Option(m.name,m.id)));load(data);status('Zalogowano.');}catch(e){if(token)try{await request('/api/v1/auth/logout',{});}catch{}token=null;revision=null;throw e;}});});
+el('login').addEventListener('submit',e=>{e.preventDefault();void run(async()=>{try{const password=el('password').value;el('password').value='';token=(await request('/api/v1/auth/login',{login:el('username').value,password})).token;const [data,catalog]=await Promise.all([request(root),request(root+'/catalog')]);maps=catalog.maps;reforgeTargetLevel=catalog.reforgeTargetLevel;planCatalog=catalog.planBonuses??{};itemArtCatalog=Array.isArray(catalog.itemArt)?catalog.itemArt:[];const uploaded=await request('/api/v1/gm/assets');itemArtCatalog=[...uploaded.assets.map(a=>a.path),...itemArtCatalog];el('mapOptions').replaceChildren(...maps.map(m=>new Option(m.name,m.id)));load(data);status('Zalogowano.');}catch(e){if(token)try{await request('/api/v1/auth/logout',{});}catch{}token=null;revision=null;throw e;}});});
 el('logout').onclick=()=>{if(discard())void run(async()=>{try{await request('/api/v1/auth/logout',{});}finally{token=null;revision=null;review=null;publishedId=null;el('historyPanel').hidden=true;definitions=[];loadBossDaily();loadCoreRules();loadSignRules();loadEnemyEditor();loadSmithEditor();upWorking=null;upSelection=null;upDirty=false;loadUpgrades();craftSelected=null;craftWorking=null;craftDirty=false;loadCrafts();itemSelected=null;itemWorking=null;itemDirty=false;loadItems();planWorking=null;planDirty=false;loadPlanRules();pickupDirty=false;pickupId=null;techniqueDirty=false;techniqueId=null;working=null;el('auditPanel').hidden=true;dirty=false;rawDirty=false;el('raw').value='';}});};
 el('draft').onclick=()=>void run(async()=>{load(await request(root+'/draft',{expectedPublishedId:revision.id}),true);status('Utworzono szkic.');});
 el('resume').onclick=()=>{if(discard())void run(async()=>{load(await request(root+'/revision/'+encodeURIComponent(el('resumeId').value.trim())));status('Otwarto wersję.');});};
@@ -483,7 +484,7 @@ function itemControls(){
  for(const id of ['editItemId','editItemName','editItemSlot','editItemStack','editItemLevel','editItemRace','editItemImage','editItemDescription','editItemDefaultQuality','editItemBonusKey','editItemAddBonus'])el(id).disabled=locked||(['editItemId','editItemSlot','editItemStack'].includes(id)&&!!itemSelected);
  for(const input of el('editItemQualities').querySelectorAll('input'))input.disabled=locked||input.dataset.fixed==='true';
  for(const input of el('editItemBonuses').querySelectorAll('input,button'))input.disabled=locked;
- el('itemArtSearch').disabled=busy;for(const button of el('itemArtGrid').querySelectorAll('button'))button.disabled=locked;
+ el('itemArtFile').disabled=locked;el('itemArtUpload').disabled=locked;el('itemArtSearch').disabled=busy;for(const button of el('itemArtGrid').querySelectorAll('button'))button.disabled=locked;
  for(const id of ['itemPreviewQuality','itemPreviewLevel','itemPreviewRun'])el(id).disabled=busy||!itemWorking||!revision;
  el('itemSave').disabled=locked||!itemDirty;el('itemDiscard').disabled=busy||!itemDirty;
 }
@@ -551,6 +552,7 @@ function renderItemArtGrid(){
 }
 function invalidateItemPreview(){el('itemPreviewResult').textContent='Wybierz jakość i poziom, a następnie przelicz statystyki.';}
 el('itemArtSearch').oninput=renderItemArtGrid;
+el('itemArtUpload').onclick=()=>void run(async()=>{if(!editable()||!itemWorking)return;const file=el('itemArtFile').files[0];const asset=await uploadPng(file,token);if(!itemArtCatalog.includes(asset.path))itemArtCatalog.unshift(asset.path);itemWorking.image=asset.path;el('editItemImage').value=asset.path;el('itemArtFile').value='';itemChanged();renderItemArtGrid();status('Grafika zapisana w bibliotece. Zapisz przedmiot w szkicu.');});
 el('itemArtPreview').onerror=()=>{el('itemArtPreview').hidden=true;};
 el('itemPreviewQuality').onchange=invalidateItemPreview;
 el('itemPreviewLevel').oninput=invalidateItemPreview;

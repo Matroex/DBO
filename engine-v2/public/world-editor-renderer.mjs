@@ -1565,7 +1565,7 @@
 ];
  const atlas=new Image();let ready=false;const listeners=new Set(),cache=new Map();
  atlas.addEventListener('load',()=>{ready=atlas.naturalWidth===COLS*ATLAS_TILE&&atlas.naturalHeight===3328;cache.clear();for(const fn of listeners)try{fn()}catch(e){console.warn(e)}});
- atlas.src='/world-editor-art/ui/map-editor/terrain-v411.png';
+ atlas.src='/engine-art/ui/map-editor/terrain-v411.png';
  const hdAtlas=new Image(),detailAtlas=new Image();let hdReady=false,detailReady=false;
  const hdMaterials=new Set([0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 25, 26, 27, 29, 30, 31, 37, 40, 41, 42, 43, 44, 45, 46, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 70, 71, 72, 73, 74, 76, 77, 78, 79]);
  const naturalGroups=new Set(['grass','ground','path','sand','forest','rock','planet','namekGrass','namekGround','namekRock']);
@@ -1575,7 +1575,7 @@
  function signal(){for(const fn of listeners)try{fn()}catch(e){console.warn(e)}}
  hdAtlas.addEventListener('load',()=>{hdReady=hdAtlas.naturalWidth===2048&&hdAtlas.naturalHeight===2560;hdCache.clear();signal()});
  detailAtlas.addEventListener('load',()=>{detailReady=detailAtlas.naturalWidth===256&&detailAtlas.naturalHeight===32;signal()});
- hdAtlas.src='/world-editor-art/ui/map-editor/terrain-v452.webp';detailAtlas.src='/world-editor-art/ui/map-editor/terrain-details-v452.png';
+ hdAtlas.src='/engine-art/ui/map-editor/terrain-v452.webp';detailAtlas.src='/engine-art/ui/map-editor/terrain-details-v452.png';
  const mod=(n,m)=>((n%m)+m)%m;
  function hdSwatch(id){return hdMaterials.has(id)?{x:((id%8)*256+96)/(2048-32)*100,y:(Math.floor(id/8)*256+96)/(2560-32)*100}:null}
  function texture(ctx,id,x,y,px=x*TILE,py=y*TILE){
@@ -1664,7 +1664,7 @@
    if(cache.size>=768)cache.clear();cache.set(key,c);
   }ctx.drawImage(c,px,py);
  }
- const marble=new Image();marble.src='/world-editor-art/ui/map-editor/palace49/marble.png';
+ const marble=new Image();marble.src='/engine-art/ui/map-editor/palace49/marble.png';
  marble.addEventListener('load',()=>{for(const redraw of listeners)redraw()});
  function marbleRect(ctx,x,y,w,h){
   if(marble.complete&&marble.naturalWidth===128)ctx.drawImage(marble,x%128,y%128,w,h,x,y,w,h);
