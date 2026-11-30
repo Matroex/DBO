@@ -36,3 +36,19 @@ test('wanderer permanent defense is preserved once; woodcutter keeps unclaimed v
  assert.throws(()=>legacyQuestBonuses({...character,stats:{questDefenseBonus:51}},q),/legacy_quest_mapping_invalid/);
  assert.throws(()=>legacyQuestBonuses({...character,questRewards:{unknown:true}},q),/legacy_quest_mapping_invalid/);
 });
+
+test('advanced chapters restore completed fights and climbs without repeating rewards',()=>{
+ const extra=[...defs,def('central-forest-woodcutter',[['none'],['story'],['none'],['none']]),def('high-tower-journey',[['none'],['story'],['none'],['none'],['none'],['story'],['none'],['none'],['none'],['none'],['climb'],['none'],['none'],['climb'],['none'],['climb'],['none'],['item'],['level',35],['story'],['none']]),def('north-journey',[['none'],['none'],['none'],['item'],['none'],['none'],['kill',200],['none'],['story'],['none'],['story'],['story'],['none'],['item'],['none'],['level',50]]),def('mountain-town-journey',[['story'],['none'],['none'],['level',60],['none']])];
+ const save={[k.woodcutter]:json({stage:4,won:true,rewarded:true}),[k.tower]:json({stage:13,cleared:true,version:3})};
+ const q=legacyQuests(save,extra,progress);
+ assert.deepEqual(q.at(-1).counters,{1:1,5:1,10:1,13:1});
+ assert.deepEqual(legacyQuestBonuses({stats:{questMaxHp:-20,questAttackSpeedPct:10}},q),{questMaxHp:-20,questAttackSpeedPct:10});
+ save[k.tower]=json({stage:21,cleared:false,version:3});save[k.north]=json({stage:16,kills:0,won:false});save[k.town]=json({stage:0,won:true});
+ const all=legacyQuests(save,extra,progress);assert.equal(all.at(-1).stepIndex,0);assert.deepEqual(all.at(-1).counters,{0:1});
+ assert.deepEqual(legacyQuestBonuses({stats:{questMaxHp:30,questAttackSpeedPct:10,questDefenseBonus:100}},all),{questDefenseBonus:100,questMaxHp:30,questAttackSpeedPct:10});
+});
+test('side quests retain boss victory and completed kill counters',()=>{
+ const extra=[...defs,def('central-forest-fisherman',[['none'],['kill',100],['boss'],['item']]),def('north-forester',[['none'],['kill',100],['kill',200],['kill',500],['none']])];
+ const q=legacyQuests({[k.fisherman]:json({stage:2,kills:100,bossKills:1}),[k.hunt]:json({stage:3,kills:125,won:false})},extra,progress);
+ assert.deepEqual(q.map(x=>x.counters),[{1:100,2:1},{1:100,2:200,3:125}]);
+});

@@ -3,6 +3,7 @@ export const questKeys={
  lagoon:'dboidle_quest_laguna_v1_',belt:'dboidle_quest_laguna_belt_v1_',transfer:'dboidle_quest_turtle_island_v1_',
  krillin:'dboidle_quest_island_krillin_v1_',students:'dboidle_quest_island_students_v1_',master:'dboidle_quest_master_krillin_v1_',camp:'dboidle_quest_master_camp_v1_',
  forestRoshi:'dboidle_forest_roshi_v1_',forestBulma:'dboidle_forest_bulma_v1_',wanderer:'dboidle_mountain_wanderer_v1_',woodcutter:'dboidle_central_woodcutter_v1_',
+ father:'dboidle_central_lost_father_v1_',fisherman:'dboidle_central_fisherman_v1_',tower:'dboidle_high_tower_journey_v1_',north:'dboidle_north_journey_v1_',hunt:'dboidle_north_hunt_v1_',town:'dboidle_town_journey_v1_',treasures:'dboidle_town_treasures_v1_',
  mountain:'dboidle_mountain_roshi_v1_',stadium:'dboidle_stadium_tournament_v1_'
 };
 const fail=()=>{throw Error('legacy_quest_mapping_invalid');};
@@ -86,6 +87,40 @@ export function legacyQuests(save,definitions,progress){
   if(won)counters[step]=1;
  }
  add('stadium-first-tournament',stadium.stage,[['none'],['story',1],['story',1],['story',1],['none'],['item',1]],counters);
+ const father=read(save,questKeys.father,['stage','rewarded'],{stage:0,rewarded:false});
+ require(Number.isInteger(father.stage)&&father.stage>=0&&father.stage<=3&&father.rewarded===(father.stage===3));
+ add('central-forest-lost-father',father.stage,[['none'],['item',1],['none']]);
+ const fish=read(save,questKeys.fisherman,['stage','kills','bossKills'],{stage:0,kills:0,bossKills:0});
+ require(Number.isInteger(fish.stage)&&fish.stage>=0&&fish.stage<=4&&Number.isInteger(fish.kills)&&fish.kills>=0&&fish.kills<=100&&[0,1].includes(fish.bossKills));
+ require(fish.stage>0||fish.kills===0);require(fish.stage<2||fish.kills===100);require(fish.stage>=2||fish.bossKills===0);require(fish.stage<3||fish.bossKills===1);
+ add('central-forest-fisherman',fish.stage,[['none'],['kill',100],['boss',1],['item',1]],fish.stage?{1:fish.kills,...(fish.stage>=2?{2:fish.bossKills}:{})}:{});
+ const tower=read(save,questKeys.tower,['stage','cleared','version'],{stage:0,cleared:false,version:3});
+ require(Number.isInteger(tower.stage)&&tower.stage>=0&&tower.stage<=21&&typeof tower.cleared==='boolean'&&tower.version===3);
+ const towerShape=[['none'],['story',1],['none'],['none'],['none'],['story',1],['none'],['none'],['none'],['none'],['climb',1],['none'],['none'],['climb',1],['none'],['climb',1],['none'],['item',1],['level',35],['story',1],['none']];
+ const towerCount={};
+ const towerCounted=[1,5,10,13,15,19];
+ require(!tower.cleared||towerCounted.includes(tower.stage));require(!tower.stage||wood.stage===4);
+ for(const i of towerCounted)if(tower.stage>i||tower.stage===i&&tower.cleared)towerCount[i]=1;
+ add('high-tower-journey',tower.stage,towerShape,towerCount);
+ const north=read(save,questKeys.north,['stage','kills','won'],{stage:0,kills:0,won:false});
+ require(Number.isInteger(north.stage)&&north.stage>=0&&north.stage<=16&&Number.isInteger(north.kills)&&north.kills>=0&&north.kills<=200&&typeof north.won==='boolean');
+ require(north.stage===6||north.kills===0);require(!north.won||[8,10,11].includes(north.stage));require(!north.stage||tower.stage===21);
+ const northCount={};
+ if(north.stage>=6)northCount[6]=north.stage>6?200:north.kills;
+ for(const i of [8,10,11])if(north.stage>i||north.stage===i&&north.won)northCount[i]=1;
+ add('north-journey',north.stage,[['none'],['none'],['none'],['item',1],['none'],['none'],['kill',200],['none'],['story',1],['none'],['story',1],['story',1],['none'],['item',1],['none'],['level',50]],northCount);
+ const hunt=read(save,questKeys.hunt,['stage','kills','won'],{stage:0,kills:0,won:false});
+ const goals=[0,100,200,500,0,0];
+ require(Number.isInteger(hunt.stage)&&hunt.stage>=0&&hunt.stage<=5&&Number.isInteger(hunt.kills)&&hunt.kills>=0&&hunt.kills<=goals[hunt.stage]&&hunt.won===false);
+ const huntCount={};for(const i of [1,2,3])if(hunt.stage>=i)huntCount[i]=hunt.stage>i?goals[i]:hunt.kills;
+ add('north-forester',hunt.stage,[['none'],['kill',100],['kill',200],['kill',500],['none']],huntCount);
+ const town=read(save,questKeys.town,['stage','won'],{stage:0,won:false});
+ require(Number.isInteger(town.stage)&&town.stage>=0&&town.stage<=5&&typeof town.won==='boolean');
+ require(!(town.stage||town.won)||north.stage===16);require(town.stage===0||town.won);
+ add('mountain-town-journey',town.stage,[['story',1],['none'],['none'],['level',60],['none']],town.won?{0:1}:{},town.won);
+ const treasures=read(save,questKeys.treasures,['stage'],{stage:0});
+ require(Number.isInteger(treasures.stage)&&treasures.stage>=0&&treasures.stage<=8);
+ add('mountain-town-treasures',treasures.stage,[['none'],...Array.from({length:6},()=>['item',1]),['level',600]]);
  return result;
 }
 // Legacy reward flags are stored on the character, not in localStorage save fields.
@@ -93,12 +128,19 @@ export function legacyQuests(save,definitions,progress){
 export function legacyQuestBonuses(character,quests){
  const stage=id=>quests.find(q=>q.id===id)?.stepIndex??0;
  const flags=character.questRewards;
+ const done=(id,i)=>stage(id)>i;
+ const cleared=(id,i)=>done(id,i)||(stage(id)===i&&quests.find(q=>q.id===id)?.counters[i]===1);
  const expected={
   'lagoon-training-dummies-10-v1':stage('lagoon-training-dummies')>=2,
   'master-krillin-v1':stage('island-master-training')>=4,
   'mountain-roshi-ki-v1':stage('mountain-roshi')>=2,
   'mountain-wanderer-stats-v1':stage('mountain-wanderer')>=2,
-  'mountain-wanderer-defense-v1':stage('mountain-wanderer')>=4
+  'mountain-wanderer-defense-v1':stage('mountain-wanderer')>=4,
+  ...Object.fromEntries(Object.entries({'general':5,'injury':7,'bag':16,'heal':17,'quest-red-staff':19}).map(([k,i])=>['high-tower-journey-'+k,done('high-tower-journey',i)])),
+  ...Object.fromEntries(Object.entries({'stats-first':10,'attack-speed':13,'stats-last':15}).map(([k,i])=>['high-tower-journey-'+k,cleared('high-tower-journey',i)])),
+  ...Object.fromEntries(Object.entries({'north-return-ball':3,'north-village-bag':6,'north-lord-stats':10,'north-rescue':11,'north-village-ball':13,'north-village-materials':14}).map(([k,i])=>['high-tower-journey-'+k,done('north-journey',i)])),
+  ...Object.fromEntries(Object.entries({'north-hunt-first':1,'north-hunt-second':2,'north-hunt-third':3}).map(([k,i])=>['high-tower-journey-'+k,done('north-forester',i)])),
+  'high-tower-journey-north-pickup-ball':stage('north-journey')>3
  };
  if(flags!==undefined){
   require(flags&&typeof flags==='object'&&!Array.isArray(flags));
@@ -110,11 +152,13 @@ export function legacyQuestBonuses(character,quests){
  for(const key of ['questDefenseBonus','questMaxHp','questAttackSpeedPct','questTechniqueDamagePct']){
   const n=base[key]??0;
   require(Number.isSafeInteger(n));
-  // Other bonus-bearing chains are not mapped yet. Do not discard their effects.
-  if(key==='questDefenseBonus'){
-   const wanted=expected['mountain-wanderer-defense-v1']?50:0;
-   require(n===wanted);
-  }else require(n===0);
+  const wanted={
+   questDefenseBonus:(expected['mountain-wanderer-defense-v1']?50:0)+(done('north-journey',11)?100:0)+(done('north-forester',3)?100:0),
+   questMaxHp:(done('high-tower-journey',7)?-20:0)+(done('high-tower-journey',17)?50:0),
+   questAttackSpeedPct:cleared('high-tower-journey',13)?10:0,
+   questTechniqueDamagePct:done('mountain-town-treasures',3)?1:0
+  };
+  require(n===wanted[key]);
   if(n!==0)bonuses[key]=n;
  }
  return bonuses;
