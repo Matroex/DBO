@@ -1,3 +1,4 @@
+import {legacyMarketRules} from './market-rules.mjs';
 import {legacyGuildRules} from './guild-rules.mjs';
 import {legacyCompetitiveRules} from './competitive-rules.mjs';
 import {legacyDailyRules} from './daily-rules.mjs';
@@ -42,6 +43,7 @@ export class ContentStudioRepository{
    await c.query("INSERT INTO content_definitions(revision_id,kind,definition_id,data) VALUES($1,'combat_rules','daily_activities',$2::jsonb) ON CONFLICT DO NOTHING",[draft.id,JSON.stringify(legacyDailyRules())]);
    await c.query("INSERT INTO content_definitions(revision_id,kind,definition_id,data) VALUES($1,'combat_rules','competitive_rules',$2::jsonb) ON CONFLICT DO NOTHING",[draft.id,JSON.stringify(legacyCompetitiveRules())]);
    await c.query("INSERT INTO content_definitions(revision_id,kind,definition_id,data) VALUES($1,'combat_rules','guild_rules',$2::jsonb) ON CONFLICT DO NOTHING",[draft.id,JSON.stringify(legacyGuildRules())]);
+   await c.query("INSERT INTO content_definitions(revision_id,kind,definition_id,data) VALUES($1,'combat_rules','market_rules',$2::jsonb) ON CONFLICT DO NOTHING",[draft.id,JSON.stringify(legacyMarketRules())]);
    await c.query('COMMIT');return draft;
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  }
@@ -61,7 +63,7 @@ export class ContentStudioRepository{
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  }
  async edit({revisionId,kind,id,expectedData,data}){
-  if((kind==='starter_rules'&&id!=='default')||!editableStudioKinds.includes(kind)||(kind==='recipe'&&!['smith-crafting','equipment-upgrades'].includes(id))||(kind==='quality_rules'&&id!=='equipment-quality')||(kind==='smith_rules'&&id!=='profession')||(kind==='combat_rules'&&!['boss_daily','vitals','attributes','hit','techniques','duel','experience','training','spirit','skills','movement','item_scaling','sign_bonuses','passive_skills','active_skills','mob_xp','world_mob_stats','world_regeneration','world_beans','world_status_effects','world_clock','usable_items','daily_activities','competitive_rules','guild_rules'].includes(id)))throw Error('unsupported_content_kind');
+  if((kind==='starter_rules'&&id!=='default')||!editableStudioKinds.includes(kind)||(kind==='recipe'&&!['smith-crafting','equipment-upgrades'].includes(id))||(kind==='quality_rules'&&id!=='equipment-quality')||(kind==='smith_rules'&&id!=='profession')||(kind==='combat_rules'&&!['boss_daily','vitals','attributes','hit','techniques','duel','experience','training','spirit','skills','movement','item_scaling','sign_bonuses','passive_skills','active_skills','mob_xp','world_mob_stats','world_regeneration','world_beans','world_status_effects','world_clock','usable_items','daily_activities','competitive_rules','guild_rules','market_rules'].includes(id)))throw Error('unsupported_content_kind');
   if(typeof id!=='string'||!/^[a-z0-9][a-z0-9_.:-]{0,127}$/.test(id))throw Error('invalid_content_identity');
   const value=validateStudioDefinition(kind,data,id);
   if(!expectedData||typeof expectedData!=='object'||Array.isArray(expectedData))throw Error('content_definition_conflict');

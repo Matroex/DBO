@@ -17,7 +17,8 @@ test('market escrow, concurrent purchase, exact commission and cancellation',asy
   const {rows:[item]}=await pool.query("INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,bag_slot,attributes) VALUES($1,$2,$3,5,0,'{\"marketTest\":true}') RETURNING id",[seller.id,def.definition_id,def.data.qualityIds[0]]);
   const list={action:'list',itemId:item.id,quantity:3,price:101,operationId:randomUUID()};
   await assert.rejects(changeMarket(pool,players[1].id,seller.id,list),/not_found/);
-  const offer=await changeMarket(pool,players[0].id,seller.id,list);
+  await assert.rejects(changeMarket(pool,players[0].id,seller.id,{...list,expectedCommissionBps:999}),/market_commission_conflict/);
+  const offer=await changeMarket(pool,players[0].id,seller.id,list);assert.equal(offer.commissionBps,1000);
   assert.equal((await changeMarket(pool,players[0].id,seller.id.toUpperCase(),{...list,itemId:list.itemId.toUpperCase(),operationId:list.operationId.toUpperCase()})).replayed,true);
   assert.equal((await pool.query('SELECT quantity FROM inventory_items WHERE id=$1',[item.id])).rows[0].quantity,'2');
   await assert.rejects(changeMarket(pool,players[0].id,seller.id,{...list,price:102}),/operation_conflict/);
@@ -25,7 +26,7 @@ test('market escrow, concurrent purchase, exact commission and cancellation',asy
   await assert.rejects(changeMarket(pool,players[0].id,seller.id.toUpperCase(),buy),/market_forbidden/);
   await assert.rejects(changeMarket(pool,players[1].id,buyer.id,{...buy,action:'cancel'}),/market_forbidden/);
   await assert.rejects(changeMarket(pool,players[1].id,buyer.id,buy),/Insufficient funds/);
-  assert.equal((await marketView(pool,players[0].id,seller.id)).ownOffers[0].id,offer.offerId);
+  const view=await marketView(pool,players[0].id,seller.id);assert.equal(view.ownOffers[0].id,offer.offerId);assert.equal(view.ownOffers[0].commission_bps,1000);assert.equal(view.rules.commissionBps,1000);
   await pool.query("UPDATE wallets SET balance=200 WHERE currency_id='gold' AND character_id=ANY($1::uuid[])",[[buyer.id,other.id]]);
   const attempts=await Promise.allSettled([changeMarket(pool,players[1].id,buyer.id,buy),changeMarket(pool,players[2].id,other.id,buy)]);
   assert.equal(attempts.filter(x=>x.status==='fulfilled').length,1);

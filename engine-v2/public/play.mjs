@@ -535,7 +535,10 @@ function clearMarket(){
 }
 function marketFeePreview(){
  const price=Number($('marketPrice').value);
- $('marketFee').textContent=Number.isSafeInteger(price)&&price>0&&price<=999999999999?'Prowizja: '+marketNumber(Math.ceil(price/10))+' · Otrzymasz: '+marketNumber(price-Math.ceil(price/10))+' złota':'Prowizja: 10%';
+ const rules=marketSnapshot?.rules;
+ if(!rules){$('marketFee').textContent='Pobierz aktualną prowizję.';return;}
+ const valid=Number.isSafeInteger(price)&&price>0&&price<=rules.maxPrice,fee=valid?(BigInt(price)*BigInt(rules.commissionBps)+9999n)/10000n:0n;
+ $('marketFee').textContent=valid?'Prowizja: '+marketNumber(fee.toString())+' · Otrzymasz: '+marketNumber((BigInt(price)-fee).toString())+' złota':'Prowizja: '+(rules.commissionBps/100).toLocaleString('pl-PL')+'%';
 }
 function marketRows(target,rows,kind,character){
  const host=$(target);host.replaceChildren();
@@ -543,6 +546,7 @@ function marketRows(target,rows,kind,character){
  for(const offer of rows){
   const line=document.createElement('div');line.className='dbi-stat-row';
   const info=document.createElement('span');info.textContent=marketItemName(offer)+' · '+marketNumber(offer.price)+' złota · '+(kind==='history'?(offer.seller_id===character?'Sprzedano: '+offer.buyer_name:'Kupiono od: '+offer.seller_name):offer.seller_name);
+  if(offer.seller_id===character)info.textContent+=' · prowizja '+(offer.commission_bps/100).toLocaleString('pl-PL')+'%';
   line.append(info);
   if(kind!=='history'){
    const own=offer.seller_id===character,button=document.createElement('button');button.type='button';button.textContent=own?'Anuluj':'Kup';
@@ -561,7 +565,7 @@ async function refreshMarket(page=marketPage){
   const data=await api.market(character,page);if(!current())return;
   const pages=Math.max(1,Math.ceil(Number(data.total)/data.pageSize));
   if(page>pages){await refreshMarket(pages);return;}
-  marketSnapshot=data;marketPage=page;
+  marketSnapshot=data;marketPage=page;$('marketPrice').max=String(data.rules.maxPrice);marketFeePreview();
   $('marketGold').textContent=marketNumber(data.gold);
   const selected=$('marketItem').value;
   $('marketItem').replaceChildren(...data.items.map(item=>{const option=document.createElement('option');option.value=item.id;option.textContent=marketItemName(item)+' · Pole '+(item.bag_slot+1);return option;}));
@@ -573,7 +577,7 @@ async function refreshMarket(page=marketPage){
  }catch(e){if(current()){marketSnapshot=null;for(const key of ['marketOffers','marketOwn','marketHistory','marketItem'])$(key).replaceChildren();$('marketStatus').textContent='Błąd: '+e.message;}}
 }
 function marketQuantityLimit(){
- const item=marketSnapshot?.items.find(x=>x.id===$('marketItem').value),max=Math.min(4000,Number(item?.quantity??1));
+ const item=marketSnapshot?.items.find(x=>x.id===$('marketItem').value),max=Math.min(marketSnapshot?.rules?.maxQuantity??1,Number(item?.quantity??1));
  $('marketQuantity').max=String(max);if(Number($('marketQuantity').value)>max)$('marketQuantity').value=String(max);
 }
 async function submitMarket(payload){
@@ -589,8 +593,8 @@ async function submitMarket(payload){
 $('marketItem').onchange=marketQuantityLimit;$('marketPrice').oninput=marketFeePreview;
 $('marketListForm').onsubmit=e=>{
  e.preventDefault();const itemId=$('marketItem').value,quantity=Number($('marketQuantity').value),price=Number($('marketPrice').value),item=marketSnapshot?.items.find(x=>x.id===itemId);
- if(!item||!Number.isSafeInteger(quantity)||quantity<1||quantity>4000||quantity>Number(item.quantity)||!Number.isSafeInteger(price)||price<1||price>999999999999)return;
- if(window.confirm('Wystawić '+quantity+' × '+item.name+' za '+marketNumber(price)+' złota?'))void submitMarket({action:'list',itemId,quantity,price});
+ if(!item||!Number.isSafeInteger(quantity)||quantity<1||quantity>marketSnapshot.rules.maxQuantity||quantity>Number(item.quantity)||!Number.isSafeInteger(price)||price<1||price>marketSnapshot.rules.maxPrice)return;
+ if(window.confirm('Wystawić '+quantity+' × '+item.name+' za '+marketNumber(price)+' złota?'))void submitMarket({action:'list',itemId,quantity,price,expectedCommissionBps:marketSnapshot.rules.commissionBps});
 };
 $('marketRefresh').onclick=()=>void refreshMarket();$('marketPrev').onclick=()=>{if(marketPage>1)void refreshMarket(marketPage-1);};$('marketNext').onclick=()=>void refreshMarket(marketPage+1);
 const marketButton=document.createElement('button');marketButton.type='button';marketButton.dataset.page='market';marketButton.textContent='Handel';

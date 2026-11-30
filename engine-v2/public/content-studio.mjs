@@ -951,8 +951,12 @@ function loadCoreRules(){
  for(const race of definitions.filter(d=>d.kind==='race'))select.add(new Option('Dostępność rasy: '+(race.data.name??race.id),'race:'+race.id));
  if([...select.options].some(o=>o.value===previous))select.value=previous;
  const d=coreDefinition(),host=el('coreRuleFields');host.replaceChildren();
+ if(d?.id==='market_rules'){
+  const node=document.createElement('label');node.textContent='Rynek: commissionBps (1000 = 10%), maxQuantity, maxPrice. Prowizja jest zapamiętywana w ofercie przy wystawieniu.';
+  const input=document.createElement('textarea');input.id='marketRulesJson';input.rows=8;input.value=JSON.stringify(d.data,null,2);input.oninput=()=>{coreRulesDirty=true;review=null;el('auditPanel').hidden=true;controls();};node.append(input);host.append(node);return;
+ }
  if(d?.id==='guild_rules'){
-  const node=document.createElement('label');node.textContent='Gildia: koszty utworzenia, zakupu planety, bazowa pojemność oraz cost, maxLevel i bonus na poziom każdego budynku. Obniżenie limitu nie usuwa kupionych poziomów. Sesje duchowe zachowują rewizję.';
+  const node=document.createElement('label');node.textContent='Gildia: koszty utworzenia, zakupu planety, bazowa pojemność oraz cost, maxLevel i bonus na poziom każdego budynku. levelBonuses: progi i stawki bonusów poziomu gildii. Obniżenie limitu nie usuwa kupionych poziomów. Sesje duchowe zachowują rewizję.';
   const input=document.createElement('textarea');input.id='guildRulesJson';input.rows=30;input.value=JSON.stringify(d.data,null,2);input.oninput=()=>{coreRulesDirty=true;review=null;el('auditPanel').hidden=true;controls();};node.append(input);host.append(node);return;
  }
  if(d?.id==='competitive_rules'){
@@ -988,7 +992,7 @@ el('coreRuleSelect').onchange=()=>{loadCoreRules();controls();};
 el('coreRuleDiscard').onclick=()=>{loadCoreRules();controls();};
 el('coreRuleSave').onclick=()=>void run(async()=>{
  const d=coreDefinition();if(!d||!editable())return;
- const data=d.id==='usable_items'?JSON.parse(el('usableRulesJson').value):d.id==='daily_activities'?JSON.parse(el('dailyRulesJson').value):d.id==='competitive_rules'?JSON.parse(el('competitiveRulesJson').value):d.id==='guild_rules'?JSON.parse(el('guildRulesJson').value):structuredClone(d.data);
+ const data=d.id==='usable_items'?JSON.parse(el('usableRulesJson').value):d.id==='daily_activities'?JSON.parse(el('dailyRulesJson').value):d.id==='competitive_rules'?JSON.parse(el('competitiveRulesJson').value):d.id==='guild_rules'?JSON.parse(el('guildRulesJson').value):d.id==='market_rules'?JSON.parse(el('marketRulesJson').value):structuredClone(d.data);
  for(const input of el('coreRuleFields').querySelectorAll('input')){
   if(d.kind==='race'&&input.dataset.key==='creationEnabled'){data.creationEnabled=input.checked;continue;}
   if(!input.checkValidity()||!Number.isFinite(input.valueAsNumber))throw Error('Nieprawidłowa wartość parametru.');

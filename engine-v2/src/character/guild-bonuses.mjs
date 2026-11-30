@@ -1,14 +1,14 @@
-import {legacyGuildRules,validateGuildRules,guildBuildingLevel} from '../content/guild-rules.mjs';
+import {legacyGuildRules,legacyGuildLevelRules,validateGuildRules,guildBuildingLevel} from '../content/guild-rules.mjs';
 export function guildBonuses(level=0,buildings={},rules=legacyGuildRules()){
  const n=Math.max(0,Math.min(50,Math.trunc(Number(level)||0)));
- const percent=n>=40,extra=Math.max(0,n-40);
+ const l=rules.levelBonuses??legacyGuildLevelRules(),percent=n>=l.percentFrom,extra=Math.max(0,n-l.percentFrom);
  const b=key=>n?guildBuildingLevel(buildings,key)*rules.buildings[key].bonus:0;
  return {
- hp:!percent&&n?10+20*(n-1):0,stats:percent?0:10*Math.max(0,n-10),
- attack:percent?0:Math.max(0,n-20),ki:!percent&&n>=31?100+50*(n-31):0,
- hpPct:(percent?1+extra:0)+b('pantry'),kiPct:(percent?1+extra:0)+b('spirit'),
- statsPct:(percent?1+extra*.5:0)+b('arena'),damagePct:percent?1+extra*.5:0,
- defensePct:percent?1+extra*.5:0,mobLevel:n===50?120:0,
+ hp:!percent&&n?l.hpStart+l.hpPerLevel*(n-1):0,stats:percent?0:l.statsPerLevel*Math.max(0,n-l.statsAfter),
+ attack:percent?0:l.attackPerLevel*Math.max(0,n-l.attackAfter),ki:!percent&&n>=l.kiFrom?l.kiStart+l.kiPerLevel*(n-l.kiFrom):0,
+ hpPct:(percent?l.hpPctStart+extra*l.hpPctPerLevel:0)+b('pantry'),kiPct:(percent?l.kiPctStart+extra*l.kiPctPerLevel:0)+b('spirit'),
+ statsPct:(percent?l.statsPctStart+extra*l.statsPctPerLevel:0)+b('arena'),damagePct:percent?l.damagePctStart+extra*l.damagePctPerLevel:0,
+ defensePct:percent?l.defensePctStart+extra*l.defensePctPerLevel:0,mobLevel:n===50?l.mobLevelAt50:0,
  training:b('training'),education:b('education'),smith:b('smith'),regen:b('beds'),
  warLimitBonus:b('wars'),depositExpPct:b('command')
  };

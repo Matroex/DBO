@@ -1,3 +1,4 @@
+import {loadMarketRules,marketCommission} from '../content/market-rules.mjs';
 import {createHash} from 'node:crypto';
 import {defaultBagCapacity} from '../inventory/repository.mjs';
 import {changeWallet} from '../economy/wallet.mjs';
@@ -14,6 +15,7 @@ export async function changeMarket(pool,accountId,characterId,input){
  const c=await pool.connect();
  try{
   await c.query('BEGIN');
+  await c.query('SELECT pg_advisory_xact_lock_shared(21472040)');
   const own=await c.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2',[characterId,accountId]);
   if(!own.rowCount)throw Error('not_found');
   const seller=listing?null:(await c.query('SELECT seller_id FROM market_offers WHERE id=$1',[input.offerId])).rows[0]?.seller_id;
@@ -23,12 +25,15 @@ export async function changeMarket(pool,accountId,characterId,input){
   if(previous){if(previous.request_hash!==hash)throw Error('operation_conflict');await c.query('COMMIT');return {...previous.result,replayed:true};}
   let result;
   if(listing){
+   const rules=await loadMarketRules(c);
+   if(input.expectedCommissionBps!==undefined&&input.expectedCommissionBps!==rules.commissionBps)throw Error('market_commission_conflict');
+   if(input.quantity>rules.maxQuantity||input.price>rules.maxPrice)throw Error('market_listing_limit');
    const {rows:[item]}=await c.query("SELECT i.*,d.data FROM inventory_items i JOIN content_revisions r ON r.status='published' JOIN content_definitions d ON d.revision_id=r.id AND d.kind='item' AND d.definition_id=i.definition_id WHERE i.id=$1 AND i.character_id=$2 AND i.bag_slot IS NOT NULL FOR UPDATE OF i",[input.itemId,characterId]);
    if(!item||!tradeable(item.definition_id,item.data)||typeof item.data.stackable!=='boolean'||!item.data.qualityIds?.includes(item.quality_id)||BigInt(item.quantity)<BigInt(input.quantity)||(!item.data.stackable&&input.quantity!==1))throw Error('market_invalid_item');
-   const {rows:[offer]}=await c.query('INSERT INTO market_offers(seller_id,definition_id,quality_id,upgrade_level,quantity,attributes,price) VALUES($1,$2,$3,$4,$5,$6::jsonb,$7) RETURNING id',[characterId,item.definition_id,item.quality_id,item.upgrade_level,input.quantity,JSON.stringify(item.attributes),input.price]);
+   const {rows:[offer]}=await c.query('INSERT INTO market_offers(seller_id,definition_id,quality_id,upgrade_level,quantity,attributes,price,commission_bps) VALUES($1,$2,$3,$4,$5,$6::jsonb,$7,$8) RETURNING id',[characterId,item.definition_id,item.quality_id,item.upgrade_level,input.quantity,JSON.stringify(item.attributes),input.price,rules.commissionBps]);
    if(BigInt(item.quantity)===BigInt(input.quantity))await c.query('DELETE FROM inventory_items WHERE id=$1',[item.id]);
    else await c.query('UPDATE inventory_items SET quantity=quantity-$2 WHERE id=$1',[item.id,input.quantity]);
-   result={offerId:offer.id,status:'open'};
+   result={offerId:offer.id,status:'open',commissionBps:rules.commissionBps};
   }else{
    const {rows:[offer]}=await c.query('SELECT * FROM market_offers WHERE id=$1 FOR UPDATE',[input.offerId]);
    if(!offer||offer.status!=='open')throw Error('market_unavailable');
@@ -41,7 +46,7 @@ export async function changeMarket(pool,accountId,characterId,input){
    const used=new Set((await c.query('SELECT bag_slot FROM inventory_items WHERE character_id=$1 AND bag_slot IS NOT NULL',[characterId])).rows.map(x=>x.bag_slot));
    let slot=0;while(slot<defaultBagCapacity&&used.has(slot))slot++;
    if(slot===defaultBagCapacity)throw Error('Inventory full');
-   const price=BigInt(offer.price),fee=(price+9n)/10n,net=price-fee;
+   const price=BigInt(offer.price),fee=marketCommission(price,offer.commission_bps),net=price-fee;
    if(!cancel){
     const debit=await changeWallet(c,{characterId,currencyId:'gold',delta:-price,operationId:offer.id,reason:'market_buy'});
     if(debit.replayed)throw Error('operation_conflict');

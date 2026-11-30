@@ -91,3 +91,6 @@ Content Studio → Parametry → Arena i turnieje (`combat_rules/competitive_rul
 
 ### Edytowalna ekonomia gildii
 Content Studio → Parametry → Gildie i ekonomia planety. Koszty założenia gildii, planety i poszczególnych budynków, ograniczenia kolejnych ulepszeń, bazowa pojemność i bonusy budynków na poziom są edytowalne. Zmniejszenie limitu nie cofa już kupionych poziomów ani członkostwa. Oferty zakupów wymagają zgodnej ceny, a sesje duchowe i kalkulacje walk korzystają z przypiętej rewizji. Progi bonusów samego poziomu gildii (1–50) oraz wojny nie zostały zmienione. Formularz JSON.
+
+### Bonusy poziomu gildii i gospodarka rynku
+Reguła gildii zawiera `levelBonuses`: progi i stawki płaskich i procentowych bonusów oraz premię poziomu mobów na 50. Rynek posiada odrębne `combat_rules/market_rules` (prowizja w punktach bazowych, limity ceny i ilości). Prowizja zapisuje się przy wystawieniu, istniejące oferty zachowują 10%; klient potwierdza aktualną prowizję przed wystawieniem. Limity można zmniejszyć do granic dotychczasowego schematu, bez anulowania otwartych ofert. Formularz JSON.
