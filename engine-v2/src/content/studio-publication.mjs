@@ -17,7 +17,9 @@ export class StudioPublication{
   const {rows:[revision]}=await this.pool.query('SELECT id FROM content_revisions WHERE id=$1',[revisionId]);
   if(!revision)throw Error('content_revision_missing');
   const rows=await readDefinitions(this.pool,revisionId),maps=await loadMaps();
-  return {...auditStudioContent(rows,maps),fingerprint:fingerprint(revisionId,rows,maps)};
+  const report=auditStudioContent(rows,maps);
+  const items=await auditPersistedItems(this.pool,revisionId),identities=await auditPersistedIdentities(this.pool,revisionId);
+  return {...report,ok:report.ok&&items.ok&&identities.ok,runtimeIssues:[...items.issues,...identities.issues],fingerprint:fingerprint(revisionId,rows,maps)};
  }
  async activate({revisionId,expectedPublishedId,expectedFingerprint,actorAccountId,loadMaps,restore=false}){
   if(!actorAccountId)throw Error('content_actor_required');
