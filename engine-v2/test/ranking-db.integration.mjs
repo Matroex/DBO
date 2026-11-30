@@ -19,6 +19,10 @@ test('global rankings preserve numeric ordering, global positions and public pro
   const {rows:[revision]}=await pool.query("SELECT id FROM content_revisions WHERE status='published'");
   await pool.query("INSERT INTO battle_records(character_id,revision_id,mode,outcome,rounds,result) VALUES($1,$3,'boss','win',1,'{}'),($1,$3,'boss','loss',1,'{}'),($2,$3,'pvp','win',1,'{}')",[a.id,c.id,revision.id]);
   await pool.query("INSERT INTO character_dashboard_metrics(character_id,metric,value) VALUES($1,'battlePoints',10),($2,'battlePoints',9)",[c.id,a.id]);
+  await pool.query("INSERT INTO character_dashboard_metrics(character_id,metric,value) VALUES($1,'fame',-20),($2,'fame',900)",[a.id,c.id]);
+  const fame=await characterRanking(pool,{category:'fame',query:suffix});
+  assert.deepEqual(fame.rows.map(x=>x.id),[c.id,b.id,a.id]);
+  assert.deepEqual(fame.rows.map(x=>x.value),['900','500','-20']);
   const points=await characterRanking(pool,{category:'battlePoints',query:suffix});
   assert.deepEqual(points.rows.map(x=>x.id),[c.id,a.id,b.id]);
   assert.deepEqual(points.rows.map(x=>x.value),['10','9','0']);
