@@ -42,7 +42,12 @@ test('tournament enrollment and championship rewards are atomic and replay-safe'
   assert.equal(await balance('dragon_coin'),'5');
   assert.equal((await readDashboardMetrics(pool,hero.id)).tournaments,'1');
   assert.equal((await pool.query("SELECT sum(quantity)::text AS n FROM inventory_items WHERE character_id=$1 AND definition_id='turniej-skrzynka-mala'",[hero.id])).rows[0].n,'1');
-  const view=await tournamentView(pool,a.id,hero.id);
+  const view=await tournamentView(pool,a.id,hero.id,{clock:clock('closed')});
+  const category=view.categories.find(x=>x.category==='1-20');
+  assert.equal(category.entrants.length,1);
+  assert.deepEqual(category.result,results[0].result);
+  assert.equal(category.canEnroll,false);
+  assert.equal(view.enrollment,'1-20');
   assert.equal(view.history.find(x=>x.id===entries[0].tournamentId).winner.id,hero.id);
   const handler=tournamentHandler({authenticate:async()=>b},pool);
   const path='/api/v1/characters/'+hero.id+'/tournament';
