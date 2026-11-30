@@ -89,6 +89,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.getByRole('button',{name:'Ekwipunek',exact:true}).click();
   await page.locator('#equippedItems .eq-slot[data-slot="bron"]').waitFor({state:'visible'});
   assert.equal(await page.locator('#items .inv-cell').count(),60);
+  assert.equal(await page.locator('#inventoryActions').evaluate(panel=>panel.open),false);
   assert.match(await page.locator('section[data-page="inventory"] .eq-doll').evaluate(el=>getComputedStyle(el).backgroundImage),/equipment-stage-v3/);
   await page.getByRole('button',{name:'Zestaw PvP',exact:true}).click();
   assert.equal(await page.locator('#set').inputValue(),'pvp');
@@ -128,6 +129,18 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.locator('#dbiNavFlyout').getByRole('button',{name:'Turniej',exact:true}).click();
   await page.locator('.dbi-tournament-table tbody tr').first().waitFor({state:'visible'});
   assert.equal(await page.locator('.dbi-tournament-table tbody tr').count(),3);
+
+  await page.getByRole('button',{name:'Społeczność',exact:true}).click();
+  await page.locator('#dbiNavFlyout').getByRole('button',{name:'Ranking',exact:true}).click();
+  await page.locator('.dbi-ranking-table tbody tr').first().waitFor({state:'visible'});
+  await page.getByRole('button',{name:'Społeczność',exact:true}).click();
+  await page.locator('#dbiNavFlyout').getByRole('button',{name:'Handel',exact:true}).click();
+  await page.locator('.market-tabs').getByRole('button',{name:'Wystaw',exact:true}).click();
+  await page.locator('#marketListForm').waitFor({state:'visible'});
+  await page.locator('.market-tabs').getByRole('button',{name:'Moje oferty',exact:true}).click();
+  await page.locator('#marketHistory').waitFor({state:'visible'});
+  await page.getByRole('button',{name:'Poczta',exact:true}).click();
+  await page.locator('.dbi-mail-message').waitFor({state:'visible'});
 
   const tower=snapshot.maps.find(m=>m.id==='mountainLake').dungeon;
   await pool.query('UPDATE characters SET level=50 WHERE id=$1',[playerId]);

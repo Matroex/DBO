@@ -61,6 +61,7 @@ function resetGuildView(){
  clearTournament();
  clearArena();
  clearMarket();
+ $('inventoryActions').open=false;
  closeRankingProfile();rankingRequest++;
  clearMailView();
  guildTab='home';guildHasMembership=false;renderGuildTabs();
@@ -225,7 +226,7 @@ $('guildCreate').onsubmit=async event=>{
 };
 let mailRequest=0,mailSelected=null,mailPage=1;
 function clearMailView(){
- mailRequest++;mailSelected=null;$('mailPrev').hidden=true;$('mailNext').hidden=true;$('mailPage').textContent='';$('mailRows').replaceChildren();$('mailDetail').hidden=true;$('mailClaim').hidden=true;$('mailStatus').textContent='';for(const key of ['Subject','Sender','Body','Attachment'])$('mail'+key).textContent='';
+ mailRequest++;mailSelected=null;$('mailPrev').hidden=true;$('mailNext').hidden=true;$('mailPage').textContent='';$('mailRows').replaceChildren();$('mailDetail').hidden=true;$('mailPrompt').hidden=false;$('mailClaim').hidden=true;$('mailStatus').textContent='';for(const key of ['Subject','Sender','Body','Attachment'])$('mail'+key).textContent='';
 }
 async function refreshMail(selected=null,page=mailPage){
  const character=id();if(!character||busy||currentPage!=='mail')return;
@@ -237,15 +238,18 @@ async function refreshMail(selected=null,page=mailPage){
   const pages=Math.max(1,Math.ceil(Number(total)/pageSize));if(page>pages){await refreshMail(null,pages);return;}mailPage=page;$('mailPage').textContent=page+' / '+pages;$('mailPrev').hidden=page<=1;$('mailNext').hidden=page>=pages;
   $('mailStatus').textContent=Number(total)>0?'Wiadomości: '+total+' · Nieprzeczytane: '+unread:'Brak wiadomości.';
   const open=m=>{
-   if(!current())return;mailSelected=m.id;$('mailDetail').hidden=false;
+   if(!current())return;mailSelected=m.id;$('mailPrompt').hidden=true;$('mailDetail').hidden=false;
+   for(const button of $('mailRows').querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.dataset.messageId===m.id));
    $('mailSubject').textContent=m.subject;$('mailSender').textContent=m.sender_label+' · '+new Date(m.created_at).toLocaleString('pl-PL');$('mailBody').textContent=m.body;
    const a=m.attachment;$('mailAttachment').textContent=a?'Załącznik: '+a.definitionId+(a.upgradeLevel?' +'+a.upgradeLevel:'')+' × '+a.quantity+' ('+a.qualityId+')'+(m.claimed_at?' · Odebrano':''):'Brak załącznika.';
    $('mailClaim').hidden=!a||!!m.claimed_at;
   };
   for(const m of messages){
-   const b=document.createElement('button');b.type='button';b.textContent=(m.read_at?'':'● ')+m.subject+' · '+m.sender_label;
+   const b=document.createElement('button'),entry=document.createElement('li'),date=document.createElement('small');
+   b.type='button';b.dataset.messageId=m.id;b.classList.toggle('is-new',!m.read_at);b.setAttribute('aria-pressed',String(m.id===selected));
+   date.textContent=m.sender_label+' · '+new Date(m.created_at).toLocaleString('pl-PL');b.append(m.subject,document.createElement('br'),date);entry.append(b);
    b.onclick=async()=>{if(!current()||busy)return;open(m);if(!m.read_at){let saved=false;await run(async()=>{await api.markMailRead(character,m.id);saved=true;});if(saved&&current())await refreshMail(m.id);}};
-   $('mailRows').append(b);if(m.id===selected)open(m);
+   $('mailRows').append(entry);if(m.id===selected)open(m);
   }
  }catch(e){if(current())$('mailStatus').textContent='Błąd pobierania poczty: '+e.message;}
 }
@@ -467,10 +471,11 @@ async function refreshRanking(page=1){
   const pages=Math.max(1,Math.ceil(Number(data.filtered)/data.pageSize));
   if(page>pages){await refreshRanking(pages);return;}
   rankingPage=page;
+  $('rankingMetric').textContent=$('rankingCategory').selectedOptions[0].textContent;
   $('rankingRows').replaceChildren(...data.rows.map(entry=>{
    const tr=document.createElement('tr');
    for(const [index,value] of [entry.rank,entry.name,entry.guild_name?entry.guild_name+(entry.guild_tag?' ['+entry.guild_tag+']':''):'—',entry.level,entry.value].entries()){
-    const td=document.createElement('td');if(index===1){const button=document.createElement('button');button.type='button';button.textContent=entry.name;button.onclick=()=>void openRankingProfile(entry);td.append(button);}else td.textContent=String(value);tr.append(td);
+    const td=document.createElement('td');if(index===1){const button=document.createElement('button');button.type='button';button.className='dbi-ranking-name';button.textContent=entry.name;button.onclick=()=>void openRankingProfile(entry);td.append(button);}else td.textContent=String(value);tr.append(td);
    }
    return tr;
   }));
@@ -637,20 +642,33 @@ function marketFeePreview(){
  const valid=Number.isSafeInteger(price)&&price>0&&price<=rules.maxPrice,fee=valid?(BigInt(price)*BigInt(rules.commissionBps)+9999n)/10000n:0n;
  $('marketFee').textContent=valid?'Prowizja: '+marketNumber(fee.toString())+' · Otrzymasz: '+marketNumber((BigInt(price)-fee).toString())+' złota':'Prowizja: '+(rules.commissionBps/100).toLocaleString('pl-PL')+'%';
 }
+for(const tab of document.querySelectorAll('[data-market-tab]'))tab.onclick=()=>{
+ const selected=tab.dataset.marketTab;
+ for(const button of document.querySelectorAll('[data-market-tab]'))button.setAttribute('aria-pressed',String(button===tab));
+ for(const panel of document.querySelectorAll('[data-market-panel]'))panel.hidden=panel.dataset.marketPanel!==selected;
+};
 function marketRows(target,rows,kind,character){
  const host=$(target);host.replaceChildren();
- if(!rows.length){host.textContent='Brak ofert.';return;}
+ if(!rows.length){const empty=document.createElement('p');empty.className='market-empty';empty.textContent='Brak ofert.';host.append(empty);return;}
  for(const offer of rows){
-  const line=document.createElement('div');line.className='dbi-stat-row';
-  const info=document.createElement('span');info.textContent=marketItemName(offer)+' · '+marketNumber(offer.price)+' złota · '+(kind==='history'?(offer.seller_id===character?'Sprzedano: '+offer.buyer_name:'Kupiono od: '+offer.seller_name):offer.seller_name);
-  if(offer.seller_id===character)info.textContent+=' · prowizja '+(offer.commission_bps/100).toLocaleString('pl-PL')+'%';
-  line.append(info);
+  const line=document.createElement('article');line.className='market-offer';
+  const icon=document.createElement('span');icon.className='market-art';
+  if(offer.image){const art=itemArt({definition:offer});if(art)icon.append(art);}
+  if(!icon.children.length)icon.textContent='◇';
+  const info=document.createElement('div'),name=document.createElement('strong'),seller=document.createElement('small');
+  info.className='market-offer-copy';name.textContent=marketItemName(offer);
+  seller.textContent=kind==='history'?(offer.seller_id===character?'Sprzedano: '+offer.buyer_name:'Kupiono od: '+offer.seller_name):offer.seller_name;
+  if(offer.seller_id===character)seller.textContent+=' · prowizja '+(offer.commission_bps/100).toLocaleString('pl-PL')+'%';
+  info.append(name,seller);
+  const actions=document.createElement('div'),price=document.createElement('strong');
+  actions.className='market-offer-actions';price.textContent=marketNumber(offer.price)+' złota';actions.append(price);
   if(kind!=='history'){
-   const own=offer.seller_id===character,button=document.createElement('button');button.type='button';button.textContent=own?'Anuluj':'Kup';
+   const own=offer.seller_id===character,button=document.createElement('button');
+   button.type='button';button.textContent=own?'Anuluj':'Kup';button.classList.toggle('market-primary',!own);
    button.onclick=()=>{if(busy||currentPage!=='market'||id()!==character)return;if(window.confirm((own?'Anulować ofertę: ':'Kupić: ')+marketItemName(offer)+'?'))void submitMarket({action:own?'cancel':'buy',offerId:offer.id});};
-   line.append(button);
+   actions.append(button);
   }
-  host.append(line);
+  line.append(icon,info,actions);host.append(line);
  }
 }
 async function refreshMarket(page=marketPage){
@@ -912,7 +930,7 @@ function renderInventory(){
  for(let index=0;index<Math.min(60,inventory.capacity-page.start);index++){
   const position=page.start+index,item=bySlot.get(position),cell=inventoryCell(item,item?describe(item):'Puste miejsce '+(position+1));
   cell.setAttribute('aria-pressed',String(!!item&&selected?.id===item.id));
-  cell.onclick=()=>{if(item){$('item').value=item.id;if(slots.includes(item.definition?.slot))$('slot').value=item.definition.slot;}else $('bagSlot').value=position+1;renderInventory();};
+  cell.onclick=()=>{if(item){$('inventoryActions').open=true;$('item').value=item.id;if(slots.includes(item.definition?.slot))$('slot').value=item.definition.slot;}else $('bagSlot').value=position+1;renderInventory();};
   if(item){cell.draggable=!busy;cell.ondragstart=e=>{e.dataTransfer.setData('application/x-dbo-item',item.id);e.dataTransfer.effectAllowed='move';};}
   cell.ondragover=e=>{if(!busy&&e.dataTransfer.types.includes('application/x-dbo-item')){e.preventDefault();e.dataTransfer.dropEffect='move';}};
   cell.ondrop=e=>{e.preventDefault();const itemId=e.dataTransfer.getData('application/x-dbo-item');if(!busy&&page.items.some(i=>i.id===itemId))void run(async()=>{await api.move(id(),itemId,position);await refresh();});};
@@ -933,7 +951,7 @@ function renderInventory(){
   const cell=wornItemCell(item,slot,item?describe(item):caption+' — puste');
   cell.classList.toggle('active',$('slot').value===slot);
   cell.setAttribute('aria-pressed',String($('slot').value===slot));
-  cell.onclick=()=>{$('slot').value=slot;renderInventory();};eq.append(cell);
+  cell.onclick=()=>{$('slot').value=slot;if(item)$('inventoryActions').open=true;renderInventory();};eq.append(cell);
  }
  const equipped=items.find(i=>i.equipment_slot===$('set').value+':'+$('slot').value);
  const detail=selected??equipped;
