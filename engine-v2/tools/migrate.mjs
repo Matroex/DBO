@@ -18,6 +18,8 @@ try {
     await db.query('CREATE TABLE IF NOT EXISTS schema_migrations (version text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())');
     const {rows} = await db.query('SELECT version FROM schema_migrations');
     const applied = new Set(rows.map(row=>row.version));
+    const known=new Set(files.map(file=>file.slice(0,-4)));
+    if([...applied].some(version=>!known.has(version)))throw Error('Database contains migrations unknown to this engine; refusing downgrade.');
     for (const file of files) {
       const version = file.slice(0,-4);
       if (applied.has(version)) continue;
