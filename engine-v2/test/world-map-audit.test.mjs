@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {loadIslandRaster} from '../src/battle/world-island-raster.mjs';
 import {createWorldMapCatalog} from '../src/battle/world-map-catalog.mjs';
 import {auditWorldMaps} from '../src/battle/world-map-audit.mjs';
 test('audit identifies missing geometry and blocked spawn without certifying drafts',async()=>{
@@ -31,4 +33,22 @@ test('draft collision audit reports blocked points and does not mutate approval'
  assert.equal(rows[0].portals[0].geometryComplete,false);
  assert.equal(rows[1].geometry,'draft');
  assert.equal(geometry.complete,false);
+});
+
+test('audit covers every repository map including the real island raster without approving drafts',async t=>{
+ const pack=JSON.parse(await readFile(new URL('../../data/gm-world-published.json',import.meta.url),'utf8'));
+ const islandRaster=await loadIslandRaster();
+ assert.ok(islandRaster,'the original island PNG must be available');
+ const catalog=createWorldMapCatalog(pack,{islandRaster});
+ const maps=await catalog.loadMaps();
+ const rows=await auditWorldMaps(catalog);
+ assert.equal(rows.length,14+pack.maps.length);
+ assert.deepEqual(rows.map(row=>row.id),maps.map(map=>map.id));
+ assert.equal(rows.filter(row=>row.geometry==='missing').length,0);
+ assert.equal(rows.filter(row=>row.geometry==='complete').length,0);
+ assert.equal(rows.find(row=>row.id==='island').geometry,'draft');
+ assert.ok(rows.every((row,i)=>row.portals.length===maps[i].portals.length));
+ const spawnReview=rows.filter(row=>row.spawn!=='walkable').map(({id,spawn})=>({id,spawn}));
+ const portalReview=rows.flatMap(row=>row.portals.filter(p=>p.source!=='walkable'||p.arrival!=='walkable').map(p=>({mapId:row.id,...p})));
+ t.diagnostic(JSON.stringify({maps:rows.length,draftGeometry:rows.length,approvedGeometry:0,spawnReview,portalReview}));
 });
