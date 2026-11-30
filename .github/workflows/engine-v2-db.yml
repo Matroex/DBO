@@ -3,6 +3,7 @@ on:
   push:
     branches: [engine-v2]
     paths: ['engine-v2/**','.github/workflows/engine-v2-db.yml']
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -20,10 +21,19 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --ignore-scripts --no-audit --no-fund
-      - run: npm run build
+      - run: npm test
       - run: docker compose up -d --wait
       - run: node tools/migrate.mjs
       - run: sh tools/migrate.sh
+      - name: Reject incompatible future schema
+        run: |
+          docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U dboidle -d dboidle -c "INSERT INTO schema_migrations(version) VALUES('999_future')"
+          if node tools/migrate.mjs; then
+            echo "Unexpected migration success"
+            exit 1
+          fi
+          docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U dboidle -d dboidle -c "DELETE FROM schema_migrations WHERE version='999_future'"
+          node tools/migrate.mjs
       - run: docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U dboidle -d dboidle < test/schema.sql
       - run: docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U dboidle -d dboidle < test/character-compat.sql
       - run: docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U dboidle -d dboidle < test/content-schema.sql
