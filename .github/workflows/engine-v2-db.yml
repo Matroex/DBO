@@ -58,5 +58,16 @@ jobs:
       - run: node --test test/online-process-db.integration.mjs
         env:
           DATABASE_URL: postgresql://dboidle:ci-disposable-only@127.0.0.1:5432/dboidle_online_lab
+      - name: Restore actual online fixture into a fresh database
+        run: |
+          docker compose exec -T postgres pg_dump -U dboidle -d dboidle_online_lab -Fc > "$RUNNER_TEMP/dboidle-online.dump"
+          docker compose exec -T postgres createdb -U dboidle dboidle_restore_lab
+          docker compose exec -T postgres pg_restore -U dboidle -d dboidle_restore_lab --exit-on-error --single-transaction < "$RUNNER_TEMP/dboidle-online.dump"
+      - run: node --test test/backup-restore-db.integration.mjs
+        env:
+          DATABASE_URL: postgresql://dboidle:ci-disposable-only@127.0.0.1:5432/dboidle_online_lab
+          RESTORED_DATABASE_URL: postgresql://dboidle:ci-disposable-only@127.0.0.1:5432/dboidle_restore_lab
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/dboidle-online.dump"
       - if: always()
         run: docker compose --profile staging down -v
