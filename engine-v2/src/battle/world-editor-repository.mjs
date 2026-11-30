@@ -11,20 +11,25 @@ export class WorldEditorRepository {
   const {rows}=await this.pool.query('SELECT id,parent_id,actor_account_id,created_at FROM world_editor_revisions ORDER BY created_at DESC,id DESC LIMIT 100');
   return rows;
  }
- async save({expectedRevisionId=null,actorAccountId,snapshot}){
+ // Caller owns the transaction; the advisory lock also serializes an initial bootstrap.
+ async saveInTransaction(c,{expectedRevisionId=null,actorAccountId,snapshot}){
   if(!actorAccountId)throw Error('editor_actor_required');
   const data=validateEditableWorld(snapshot);
   for(const m of data.maps)if(m.geometry)m.geometry.complete=false;
+  await c.query('SELECT pg_advisory_xact_lock(21472038)');
+  const {rows:[head]}=await c.query('SELECT revision_id FROM world_editor_head WHERE singleton=true FOR UPDATE');
+  if((head?.revision_id??null)!==expectedRevisionId)throw Error('editor_revision_conflict');
+  if((await auditCustomAssetReferences(c,data.maps)).length)throw Error('missing_custom_asset');
+  const id=randomUUID();
+  const {rows:[row]}=await c.query('INSERT INTO world_editor_revisions(id,parent_id,actor_account_id,snapshot) VALUES($1,$2,$3,$4::jsonb) RETURNING *',[id,expectedRevisionId,actorAccountId,JSON.stringify(data)]);
+  await c.query('INSERT INTO world_editor_head(singleton,revision_id) VALUES(true,$1) ON CONFLICT(singleton) DO UPDATE SET revision_id=excluded.revision_id',[id]);
+  return row;
+ }
+ async save(options){
   const c=await this.pool.connect();
   try{
    await c.query('BEGIN');
-   await c.query('SELECT pg_advisory_xact_lock(21472038)');
-   const {rows:[head]}=await c.query('SELECT revision_id FROM world_editor_head WHERE singleton=true FOR UPDATE');
-   if((head?.revision_id??null)!==expectedRevisionId)throw Error('editor_revision_conflict');
-   if((await auditCustomAssetReferences(c,data.maps)).length)throw Error('missing_custom_asset');
-   const id=randomUUID();
-   const {rows:[row]}=await c.query('INSERT INTO world_editor_revisions(id,parent_id,actor_account_id,snapshot) VALUES($1,$2,$3,$4::jsonb) RETURNING *',[id,expectedRevisionId,actorAccountId,JSON.stringify(data)]);
-   await c.query('INSERT INTO world_editor_head(singleton,revision_id) VALUES(true,$1) ON CONFLICT(singleton) DO UPDATE SET revision_id=excluded.revision_id',[id]);
+   const row=await this.saveInTransaction(c,options);
    await c.query('COMMIT');return row;
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  }
