@@ -1,3 +1,4 @@
+import {settleSpiritJob} from '../character/spirit-session.mjs';
 import {resolveRecordedDuel} from './duel-service.mjs';
 import {arenaAdmission,recordArenaMatch} from './arena-admission.mjs';
 import {settleArenaFame} from './arena-fame.mjs';
@@ -25,6 +26,7 @@ export async function fightArena(pool,accountId,characterId,{opponentId,operatio
   if(!selected.rowCount)throw Error('arena_opponent_not_selected');
   const {rows:[revision]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
   if(!revision)throw Error('missing_content');
+  for(const row of locked.rows)await settleSpiritJob(c,row.id);
   const player=await loadPlayerSnapshot(c,characterId,revision.id,{mode:'pvp'});
   const bonus=Math.trunc(sumEquipment(player.equipment,['gloryBonus']));
   if(!Number.isSafeInteger(bonus))throw Error('invalid_arena_bonus');
