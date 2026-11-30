@@ -174,11 +174,16 @@ el('audit').onclick=()=>void run(async()=>{
  el('auditPanel').hidden=true;
  const report=await request(root+'/audit/'+encodeURIComponent(revision.id));
  review={...report,revisionId:revision.id};
- el('auditSummary').textContent='Sprawdzone misje: '+report.questCount+' · Błędy: '+report.issues.length+' · '+(report.ok?'Brak wykrytych błędów':'Wymagana korekta');
+ el('auditSummary').textContent='Sprawdzone misje: '+report.questCount+' · Błędy: '+(report.issues.length+(report.runtimeIssues?.length??0))+' · '+(report.ok?'Brak wykrytych błędów':'Wymagana korekta');
  el('auditIssues').replaceChildren(...report.issues.map(issue=>{
   const li=document.createElement('li');li.textContent=issue.id+(issue.step===null?'':' · etap '+(issue.step+1))+' — '+(issueLabels[issue.code]??issue.code)+' ['+(issue.target??'')+']';
   if(definitions.some(d=>d.kind==='quest'&&d.id===issue.id)){const b=document.createElement('button');b.textContent='Otwórz misję';b.onclick=()=>{if(!busy&&discard()){select(issue.id);if(Number.isInteger(issue.step)&&working.steps[issue.step]){index=issue.step;render();}}};li.append(' ',b);}return li;
  }));
+ for(const issue of report.runtimeIssues??[]){
+  const node=document.createElement('li');
+  node.textContent='Dane graczy: '+(issue.source??issue.kind)+' / '+issue.definition_id+(issue.quality_id?' / '+issue.quality_id:'')+' — '+(issue.reason??'brak definicji')+' (liczba zapisów: '+issue.affected+')';
+  el('auditIssues').append(node);
+ }
  el('auditPanel').hidden=false;status('Zakończono kontrolę zapisanej wersji.');
 });
 async function showHistory(){
