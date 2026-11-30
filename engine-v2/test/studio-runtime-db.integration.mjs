@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import pg from 'pg';
-import {auditPersistedItems,auditPersistedIdentities} from '../src/content/studio-runtime-compatibility.mjs';
+import {auditPersistedItems,auditPersistedIdentities,auditPendingTournamentRewards} from '../src/content/studio-runtime-compatibility.mjs';
 test('runtime compatibility SQL recognizes both equipment sets and missing content',async()=>{
  const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
  const c=await pool.connect();
@@ -32,5 +32,27 @@ test('runtime compatibility SQL recognizes both equipment sets and missing conte
   assert.equal(items.ok,false);
   assert.deepEqual(items.issues.map(i=>i.reason).sort(),['invalid_equipment_slot','invalid_quantity','missing_quality']);
   assert.deepEqual((await auditPersistedIdentities(c,revision)).issues,[{kind:'technique',definition_id:'missing-beam',affected:'1'}]);
+ }finally{await c.query('ROLLBACK');c.release();await pool.end();}
+});
+
+test('pending tournament chest quality must survive catalog restoration',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ const c=await pool.connect();
+ try{
+  await c.query('BEGIN');
+  await c.query('CREATE TEMP TABLE tournaments(id uuid,category text,revision_id uuid,finished_at timestamptz) ON COMMIT DROP');
+  await c.query('CREATE TEMP TABLE content_definitions(revision_id uuid,kind text,definition_id text,data jsonb) ON COMMIT DROP');
+  const old=randomUUID(),next=randomUUID();
+  const chest='turniej-skrzynka-mala';
+  const item={slot:'uzytkowy',stackable:true,qualityIds:['common','rare'],defaultQualityId:'rare'};
+  await c.query("INSERT INTO content_definitions VALUES($1,'item',$3,$4),($2,'item',$3,$4)",[old,next,chest,JSON.stringify(item)]);
+  await c.query("INSERT INTO tournaments VALUES($1,'1-20',$2,NULL),($3,'51-100',$2,now())",[randomUUID(),old,randomUUID()]);
+  assert.deepEqual(await auditPendingTournamentRewards(c,next),{ok:true,issues:[]});
+  await c.query("UPDATE content_definitions SET data=$2 WHERE revision_id=$1",[next,JSON.stringify({...item,qualityIds:['common'],defaultQualityId:'common'})]);
+  const report=await auditPendingTournamentRewards(c,next);
+  assert.equal(report.ok,false);
+  assert.deepEqual(report.issues,[{source:'tournament',definition_id:chest,quality_id:'rare',reason:'missing_pending_reward',affected:'1'}]);
+  await c.query("UPDATE tournaments SET finished_at=now()");
+  assert.deepEqual(await auditPendingTournamentRewards(c,next),{ok:true,issues:[]});
  }finally{await c.query('ROLLBACK');c.release();await pool.end();}
 });
