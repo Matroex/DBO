@@ -21,7 +21,7 @@ export async function fightArena(pool,accountId,characterId,{opponentId,operatio
    await c.query('COMMIT');return {battleId:p.battle_id,...battle.result,fame:{player:p.player_fame_delta,opponent:p.opponent_fame_delta},replayed:true};
   }
   // The opponent must belong to the server-generated daily selection.
-  const selected=await c.query("SELECT 1 FROM arena_selections WHERE character_id=$1 AND day=(now() AT TIME ZONE 'Europe/Warsaw')::date AND $2::uuid=ANY(opponents)",[characterId,opponentId]);
+  const selected=await c.query("SELECT 1 FROM arena_selections WHERE character_id=$1 AND day=($3::timestamptz AT TIME ZONE 'Europe/Warsaw')::date AND $2::uuid=ANY(opponents)",[characterId,opponentId,admission.instant]);
   if(!selected.rowCount)throw Error('arena_opponent_not_selected');
   const {rows:[revision]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
   if(!revision)throw Error('missing_content');
@@ -30,7 +30,7 @@ export async function fightArena(pool,accountId,characterId,{opponentId,operatio
   if(!Number.isSafeInteger(bonus))throw Error('invalid_arena_bonus');
   const battle=await resolveRecordedDuel(c,{characterId,revisionId:revision.id,mode:'pvp',enemyCharacterId:opponentId});
   const fame=await settleArenaFame(c,{characterId,enemyCharacterId:opponentId,battleId:battle.battleId,outcome:battle.outcome,gloryBonus:BigInt(bonus)});
-  await recordArenaMatch(c,{battleId:battle.battleId,characterId,opponentId,operationId,fame});
+  await recordArenaMatch(c,{battleId:battle.battleId,characterId,opponentId,operationId,fame,instant:admission.instant});
   await c.query('COMMIT');return {...battle,fame,remaining:admission.remaining-1};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
