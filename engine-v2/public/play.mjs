@@ -239,7 +239,7 @@ async function refreshMail(selected=null,page=mailPage){
   const open=m=>{
    if(!current())return;mailSelected=m.id;$('mailDetail').hidden=false;
    $('mailSubject').textContent=m.subject;$('mailSender').textContent=m.sender_label+' · '+new Date(m.created_at).toLocaleString('pl-PL');$('mailBody').textContent=m.body;
-   const a=m.attachment;$('mailAttachment').textContent=a?'Załącznik: '+a.definitionId+' × '+a.quantity+' ('+a.qualityId+')'+(m.claimed_at?' · Odebrano':''):'Brak załącznika.';
+   const a=m.attachment;$('mailAttachment').textContent=a?'Załącznik: '+a.definitionId+(a.upgradeLevel?' +'+a.upgradeLevel:'')+' × '+a.quantity+' ('+a.qualityId+')'+(m.claimed_at?' · Odebrano':''):'Brak załącznika.';
    $('mailClaim').hidden=!a||!!m.claimed_at;
   };
   for(const m of messages){
@@ -258,10 +258,13 @@ let gmMailAllowed=false;
 const gmMailButton=document.createElement('button');gmMailButton.type='button';gmMailButton.dataset.page='gm-mail';gmMailButton.textContent='GM';gmMailButton.hidden=true;gmMailButton.onclick=()=>{if(gmMailAllowed&&api.authenticated()){showPage('gm-mail','GM');if(currentPage==='gm-mail')void run(loadGmDestinations);}};$('nav').append(gmMailButton);
 let gmMailItems=[];
 function resetGmMailChoices(){
+ $('gmMailUpgrade').value='0';$('gmMailUpgrade').disabled=true;
  clearGmStats();gmMailItems=[];$('gmMailRecipient').replaceChildren(new Option('Wybierz postać',''));$('gmMailItem').replaceChildren(new Option('Bez załącznika',''));$('gmMailQuality').replaceChildren(new Option('Wybierz jakość',''));
 }
 $('gmMailItem').onchange=()=>{
  const item=gmMailItems.find(x=>x.id===$('gmMailItem').value);
+ $('gmMailUpgrade').value='0';
+ $('gmMailUpgrade').disabled=!item?.canSetUpgrade;
  $('gmMailQuality').replaceChildren(new Option('Wybierz jakość',''),...(item?.qualities??[]).map(q=>new Option(q,q)));
  if(item?.qualities?.length===1)$('gmMailQuality').value=item.qualities[0];
 };
@@ -286,9 +289,11 @@ $('gmGrantItem').onclick=async()=>{
  if(busy||!gmMailAllowed||!api.authenticated()||currentPage!=='gm-mail')return;
  const recipientId=$('gmMailRecipient').value,definitionId=$('gmMailItem').value,qualityId=$('gmMailQuality').value,quantity=Number($('gmMailQuantity').value);
  if(!recipientId||!definitionId||!qualityId||!Number.isSafeInteger(quantity)||quantity<1||quantity>4000){$('gmMailStatus').textContent='Wybierz odbiorcę, przedmiot, jakość i prawidłową ilość.';return;}
+ const upgradeLevel=$('gmMailUpgrade').valueAsNumber;
+ if(!Number.isInteger(upgradeLevel)||upgradeLevel<0||upgradeLevel>10){$('gmMailStatus').textContent='Wpisz poprawny poziom ulepszenia.';return;}
  const recipient=$('gmMailRecipient').selectedOptions[0].textContent,item=$('gmMailItem').selectedOptions[0].textContent;
  if(!window.confirm('Dodać '+quantity+' × '+item+' ('+qualityId+') do ekwipunku '+recipient+'?'))return;
- await run(async()=>{const op=gmOperation('grant',{recipientId,definitionId,qualityId,quantity});await api.grantGmItem(op.input);pendingGmOperations.delete(op.key);$('gmMailStatus').textContent='Przedmioty dodane do ekwipunku.';if(recipientId===id())await refresh();});
+ await run(async()=>{const op=gmOperation('grant',{recipientId,definitionId,qualityId,quantity,upgradeLevel});await api.grantGmItem(op.input);pendingGmOperations.delete(op.key);$('gmMailStatus').textContent='Przedmioty dodane do ekwipunku.';if(recipientId===id())await refresh();});
 };
 let gmStatsSnapshot=null;
 function clearGmStats(){
@@ -317,7 +322,7 @@ $('gmHistoryLoad').onclick=()=>{
  void run(async()=>{const {history}=await api.getGmHistory(characterId);
   if(!api.authenticated()||characterId!==$('gmMailRecipient').value)return;
   const labels={'character.stat.set':'Zmiana statystyki','character.inventory.grant':'Przyznanie przedmiotów','character.inventory.edit':'Edycja przedmiotu','character.mail.send':'Wysłanie poczty','character.levels.grant':'Dodanie poziomów','character.progress.set':'Zmiana postępu','character.wallet.set':'Zmiana salda','character.world.teleport':'Teleportacja'};
-  $('gmHistoryRows').replaceChildren(...history.map(entry=>{const article=document.createElement('article'),header=document.createElement('p'),detail=document.createElement('p');header.textContent=new Date(entry.created_at).toLocaleString('pl-PL')+' · '+entry.actor+' · '+(labels[entry.action]??entry.action);const d=entry.details??{};detail.textContent=entry.action==='character.stat.set'?d.stat+': '+(d.old??'—')+' → '+(d.value??'wartość standardowa'):entry.action==='character.inventory.grant'?d.definitionId+' · '+d.qualityId+' × '+d.quantity:entry.action==='character.inventory.edit'?d.definitionId+' · '+d.old.qualityId+' +'+d.old.upgradeLevel+' → '+d.value.qualityId+' +'+d.value.upgradeLevel:entry.action==='character.levels.grant'?d.previousLevel+' → '+d.level:entry.action==='character.progress.set'?'Poz. '+d.previousLevel+' → '+d.level+' · EXP '+d.previousExperience+' → '+d.experience:entry.action==='character.wallet.set'?(labels[d.currencyId]??d.currencyId)+': '+d.previousBalance+' → '+d.balance:entry.action==='character.world.teleport'?d.previousMapId+' → '+d.name:d.subject+(d.attachment?' · '+d.attachment.definitionId+' × '+d.attachment.quantity:'');article.append(header,detail);return article;}));
+  $('gmHistoryRows').replaceChildren(...history.map(entry=>{const article=document.createElement('article'),header=document.createElement('p'),detail=document.createElement('p');header.textContent=new Date(entry.created_at).toLocaleString('pl-PL')+' · '+entry.actor+' · '+(labels[entry.action]??entry.action);const d=entry.details??{};detail.textContent=entry.action==='character.stat.set'?d.stat+': '+(d.old??'—')+' → '+(d.value??'wartość standardowa'):entry.action==='character.inventory.grant'?d.definitionId+(d.upgradeLevel?' +'+d.upgradeLevel:'')+' · '+d.qualityId+' × '+d.quantity:entry.action==='character.inventory.edit'?d.definitionId+' · '+d.old.qualityId+' +'+d.old.upgradeLevel+' → '+d.value.qualityId+' +'+d.value.upgradeLevel:entry.action==='character.levels.grant'?d.previousLevel+' → '+d.level:entry.action==='character.progress.set'?'Poz. '+d.previousLevel+' → '+d.level+' · EXP '+d.previousExperience+' → '+d.experience:entry.action==='character.wallet.set'?(labels[d.currencyId]??d.currencyId)+': '+d.previousBalance+' → '+d.balance:entry.action==='character.world.teleport'?d.previousMapId+' → '+d.name:d.subject+(d.attachment?' · '+d.attachment.definitionId+(d.attachment.upgradeLevel?' +'+d.attachment.upgradeLevel:'')+' × '+d.attachment.quantity:'');article.append(header,detail);return article;}));
   if(!history.length)$('gmHistoryRows').textContent='Brak operacji administracyjnych.';
  });
 };
@@ -420,9 +425,11 @@ $('gmTeleportForm').onsubmit=event=>{
 $('gmMailForm').onsubmit=async e=>{
  e.preventDefault();if(busy||!gmMailAllowed||!api.authenticated()||currentPage!=='gm-mail')return;
  const recipientId=$('gmMailRecipient').value.trim(),subject=$('gmMailSubject').value.trim(),body=$('gmMailBody').value,definitionId=$('gmMailItem').value.trim(),qualityId=$('gmMailQuality').value.trim(),quantity=Number($('gmMailQuantity').value);
+ const upgradeLevel=$('gmMailUpgrade').valueAsNumber;
+ if(definitionId&&(!Number.isInteger(upgradeLevel)||upgradeLevel<0||upgradeLevel>10)){$('gmMailStatus').textContent='Wpisz poprawny poziom ulepszenia.';return;}
  if((definitionId||qualityId)&&(!definitionId||!qualityId||!Number.isInteger(quantity)||quantity<1||quantity>4000)){$('gmMailStatus').textContent='Uzupełnij poprawnie wszystkie dane załącznika.';return;}
  if(!window.confirm('Wysłać wiadomość GM do postaci '+recipientId+'?'))return;
- await run(async()=>{const op=gmOperation('mail',{recipientId,subject,body,...(definitionId?{attachment:{definitionId,qualityId,quantity}}:{})});const result=await api.sendGmMail(op.input);pendingGmOperations.delete(op.key);$('gmMailStatus').textContent='Wysłano wiadomość: '+result.message.id;$('gmMailForm').reset();resetGmMailChoices();});
+ await run(async()=>{const op=gmOperation('mail',{recipientId,subject,body,...(definitionId?{attachment:{definitionId,qualityId,quantity,upgradeLevel}}:{})});const result=await api.sendGmMail(op.input);pendingGmOperations.delete(op.key);$('gmMailStatus').textContent='Wysłano wiadomość: '+result.message.id;$('gmMailForm').reset();resetGmMailChoices();});
 };
 let rankingProfileRequest=0;
 function closeRankingProfile(){

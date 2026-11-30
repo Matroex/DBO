@@ -1,6 +1,6 @@
 import {beginGmReceipt,saveGmReceipt} from './gm-receipt.mjs';
 import {settleSpiritJob} from './spirit-session.mjs';
-import {listInventory} from '../inventory/repository.mjs';
+import {listInventory,canSetInventoryUpgrade} from '../inventory/repository.mjs';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export async function getGmInventory(pool,actorId,characterId){
  if(typeof characterId!=='string'||!uuid.test(characterId))throw Error('invalid_request');
@@ -19,7 +19,7 @@ export async function getGmInventory(pool,actorId,characterId){
    const def=byId.get(item.definition_id);
    item.name=def?.name??item.definition_id;
    item.qualities=def?.qualityIds??[];
-   item.canEditUpgrade=!!def&&!def.stackable&&!['materiał','uzytkowy','quest','chi','symbol','stroj','esencja','scouter'].includes(def.slot);
+   item.canEditUpgrade=canSetInventoryUpgrade(def);
   }
   await c.query('COMMIT');return {character,items};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
@@ -40,7 +40,7 @@ export async function editGmInventory(pool,actorId,input){
   const {rows:[item]}=await c.query("SELECT i.*,d.data FROM inventory_items i JOIN content_revisions r ON r.status='published' JOIN content_definitions d ON d.revision_id=r.id AND d.kind='item' AND d.definition_id=i.definition_id WHERE i.id=$1 AND i.character_id=$2 FOR UPDATE OF i",[input.itemId,input.characterId]);
   if(!item)throw Error('not_found');
   if(item.quality_id!==input.expectedQualityId||item.upgrade_level!==input.expectedUpgradeLevel)throw Error('item_changed');
-  if(!item.data.qualityIds?.includes(input.qualityId)||input.upgradeLevel!==item.upgrade_level&&(item.data.stackable||['materiał','uzytkowy','quest','chi','symbol','stroj','esencja','scouter'].includes(item.data.slot)))throw Error('invalid_item');
+  if(!item.data.qualityIds?.includes(input.qualityId)||input.upgradeLevel!==item.upgrade_level&&!canSetInventoryUpgrade(item.data))throw Error('invalid_item');
   if(item.equipment_slot)await settleSpiritJob(c,input.characterId);
   await c.query('UPDATE inventory_items SET quality_id=$2,upgrade_level=$3 WHERE id=$1',[item.id,input.qualityId,input.upgradeLevel]);
   await c.query("INSERT INTO admin_audit(actor_id,action,target_id,details) VALUES($1,'character.inventory.edit',$2,$3::jsonb)",[actorId,input.characterId,JSON.stringify({itemId:item.id,definitionId:item.definition_id,old:{qualityId:item.quality_id,upgradeLevel:item.upgrade_level},value:{qualityId:input.qualityId,upgradeLevel:input.upgradeLevel}})]);
