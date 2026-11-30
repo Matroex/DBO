@@ -15,3 +15,12 @@ test('catalog denies missing links, ambiguous maps, incomplete geometry and ques
  assert.equal(await resolve({loadMaps:async()=>[maps[0],maps[1],maps[1]]}),null);
  assert.equal(await resolve({loadMaps:async()=>[maps[0],{...maps[1],portals:[]}]}),null);
 });
+
+test('spawn and explicit arrivals must be walkable and within bounds',async()=>{
+ for(const arrivalMode of ['spawn','explicit']){
+  const loadMaps=async()=>[{...maps[0],portals:[{...maps[0].portals[0],arrivalMode,destinationArrival:{x:10,y:10}}]},maps[1]];
+  assert.deepEqual((await resolve({loadMaps})).arrival,{x:10,y:10});
+  assert.equal(await resolve({loadMaps,loadGeometry:async()=>({...geometry,blocked:[[0,0,20,20]]})}),null);
+  assert.equal(await resolve({loadMaps,loadGeometry:async()=>({...geometry,width:5})}),null);
+ }
+});
