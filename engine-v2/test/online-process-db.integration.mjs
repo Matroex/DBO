@@ -86,7 +86,12 @@ test('actual online process boots with original published world and supports two
   const runtime=await createWorldRuntime(pool),snapshot=await runtime.initialSnapshot();
   assert.ok(snapshot.maps.length>=15,'Use full original world, not test subset');
   const auth=new AuthService(pool),admin=await auth.register('online_admin','private-test-only');
-  await pool.query("INSERT INTO account_roles(account_id,role) VALUES($1,'admin')",[admin.id]);
+  const runCli=promisify(execFile);
+  const grant=()=>runCli(process.execPath,['tools/grant-admin.mjs','online_admin'],{timeout:15000});
+  assert.match((await grant()).stdout,/Administrator role granted/);
+  assert.match((await grant()).stdout,/Already administrator/);
+  const {rows:[audit]}=await pool.query("SELECT actor_id,target_id FROM admin_audit WHERE actor_id=$1 AND action='local_admin_bootstrap'",[admin.id]);
+  assert.deepEqual(audit,{actor_id:admin.id,target_id:admin.id});
   const editor=new WorldEditorRepository(pool),pub=new WorldEditorPublication(pool);
   const ordinary=await auth.register('online_ordinary','private-test-only');
   assert.ok(ordinary.id);
@@ -102,7 +107,6 @@ test('actual online process boots with original published world and supports two
    assert.equal(await pub.current(),null);
    assert.equal((await pool.query('SELECT count(*)::int AS n FROM world_editor_revisions')).rows[0].n,0);
   }finally{await blocker.query('ROLLBACK');blocker.release();}
-  const runCli=promisify(execFile);
   const cli=await runCli(process.execPath,['tools/prepare-world.mjs','prepare','online_admin'],{timeout:90000,maxBuffer:8*1024*1024});
   const receipt=JSON.parse(cli.stdout.split('\n')[0]);
   const draft=await editor.current(),candidate=await pub.current();
