@@ -395,6 +395,43 @@ test('new player earns starter quest rewards and travels to the island through a
    token=(await request('/api/v1/auth/login',credentials)).token;
    assert.equal((await get('/world-position')).position.mapId,'highTowerForest');
    assert.equal((await get('/quests')).quests.find(q=>q.quest_id===tower).step_index,18);
+   const towerMap=snapshot.maps.find(m=>m.id==='highTowerForest');
+   const northPortal=towerMap.portals.find(p=>p.to==='mountainLake');assert.ok(northPortal);
+   const northId=northPortal.portalId??('xy:'+northPortal.x+':'+northPortal.y);
+   async function walkTo(map,goal){
+    const from=(await get('/world-position')).position;assert.equal(from.mapId,map.id);
+    const path=findTestWalk(map.geometry,from,goal);assert.ok(path,'Walk on '+map.id);
+    for(const p of path){await sleep(105);await post('/world-position/move',p);}
+   }
+   for(const attribute of ['strength','speed','endurance','intelligence','ki'])await train(attribute,6);
+   await walkTo(towerMap,p=>isNearWorldEncounter(towerMap,{...p,mapId:towerMap.id},'mob'));
+   for(let attempt=0;attempt<40&&(await get('')).level<35;attempt++)await hunt('hightowerforest:mob:0',600000);
+   assert.ok((await get('')).level>=35,'Earn level 35');
+   await claim(tower,18);
+   assert.equal((await claim(tower,19,409)).error,'quest_requirement_unmet');
+   assert.equal((await post('/quests/fight',{questId:tower,expectedStep:19})).battle.outcome,'win');
+   await claim(tower,19);
+   assert.ok((await inventory()).items.some(i=>i.definition_id==='quest-red-staff'));
+   assert.equal((await claim(tower,20)).progress.completed,true);
+   await walkTo(towerMap,p=>Math.hypot(p.x-northPortal.x,p.y-northPortal.y)<50);
+   assert.equal((await post('/world-position/portal',{portalId:northId})).position.mapId,'mountainLake');
+   const north='north-journey',lake=snapshot.maps.find(m=>m.id==='mountainLake');
+   assert.equal((await get('/world-map')).map.geometryApproved,true);
+   assert.ok(!(await get('/quests/pickups')).pickups.some(p=>p.id==='north-pickup-ball'));
+   await start(north);for(const step of [0,1,2])await claim(north,step);
+   const pickup=(await get('/quests/pickups')).pickups.find(p=>p.id==='north-pickup-ball');assert.ok(pickup);
+   assert.equal((await claim(north,3,409)).error,'quest_requirement_unmet');
+   assert.equal((await post('/quests/pickup',{pickupId:pickup.id},409)).error,'pickup_out_of_range');
+   await walkTo(lake,p=>Math.hypot(p.x-pickup.x,p.y-pickup.y)<=35);
+   const collected=await post('/quests/pickup',{pickupId:pickup.id});assert.equal(collected.pickup.itemId,'quest-three-star-ball');
+   assert.equal((await post('/quests/pickup',{pickupId:pickup.id},409)).error,'pickup_already_claimed');
+   assert.ok(!(await get('/quests/pickups')).pickups.some(p=>p.id===pickup.id));
+   await claim(north,3);assert.ok(!(await inventory()).items.some(i=>i.definition_id==='quest-three-star-ball'));
+   await claim(north,4);await claim(north,5);
+   assert.equal((await claim(north,6,409)).error,'quest_requirement_unmet');
+   // Confirm the next story objective is now active. Long forest hunts and
+   // castle rescue remain a separate chapter of the journey test.
+   assert.equal((await get('/quests/catalog')).catalog.find(q=>q.id===north).count,200);
   }finally{Math.random=originalRandom;}
  }finally{if(server)await new Promise(resolve=>server.close(resolve));await pool.end();}
 });
