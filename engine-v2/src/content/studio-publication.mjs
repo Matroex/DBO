@@ -1,4 +1,4 @@
-import {auditPersistedItems,auditPersistedIdentities} from './studio-runtime-compatibility.mjs';
+import {auditPersistedItems,auditPersistedIdentities,auditPendingTournamentRewards} from './studio-runtime-compatibility.mjs';
 import {createHash} from 'node:crypto';
 import {auditStudioContent} from './studio-audit.mjs';
 // JSON object property order is not a content change. Array order remains significant.
@@ -19,7 +19,8 @@ export class StudioPublication{
   const rows=await readDefinitions(this.pool,revisionId),maps=await loadMaps();
   const report=auditStudioContent(rows,maps);
   const items=await auditPersistedItems(this.pool,revisionId),identities=await auditPersistedIdentities(this.pool,revisionId);
-  return {...report,ok:report.ok&&items.ok&&identities.ok,runtimeIssues:[...items.issues,...identities.issues],fingerprint:fingerprint(revisionId,rows,maps)};
+  const rewards=await auditPendingTournamentRewards(this.pool,revisionId);
+  return {...report,ok:report.ok&&items.ok&&identities.ok&&rewards.ok,runtimeIssues:[...items.issues,...identities.issues,...rewards.issues],fingerprint:fingerprint(revisionId,rows,maps)};
  }
  async activate({revisionId,expectedPublishedId,expectedFingerprint,actorAccountId,loadMaps,restore=false}){
   if(!actorAccountId)throw Error('content_actor_required');
@@ -43,6 +44,7 @@ export class StudioPublication{
    if(!compatibility.ok)throw Error('content_runtime_conflict');
    const identities=await auditPersistedIdentities(c,revisionId);
    if(!identities.ok)throw Error('content_runtime_conflict');
+   if(!(await auditPendingTournamentRewards(c,revisionId)).ok)throw Error('content_runtime_conflict');
    await c.query("UPDATE content_revisions SET status='archived' WHERE id=$1",[base.id]);
    await c.query("UPDATE content_revisions SET status='published' WHERE id=$1",[target.id]);
    await c.query('INSERT INTO content_studio_publication_log(previous_revision_id,revision_id,actor_account_id,action) VALUES($1,$2,$3,$4)',[base.id,target.id,actorAccountId,restore?'restore':'publish']);
