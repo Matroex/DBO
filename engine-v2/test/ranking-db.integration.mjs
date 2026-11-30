@@ -27,6 +27,12 @@ test('global rankings preserve numeric ordering, global positions and public pro
   const tournaments=await characterRanking(pool,{category:'tournaments',query:suffix});
   assert.deepEqual(tournaments.rows.map(x=>x.id),[a.id,c.id,b.id]);
   assert.deepEqual(tournaments.rows.map(x=>x.value),['2','1','0']);
+  for(const category of ['dragonBalls','medals','achievements']){
+   await pool.query('INSERT INTO character_dashboard_metrics(character_id,metric,value) VALUES($1,$3,12),($2,$3,2)',[c.id,a.id,category]);
+   const result=await characterRanking(pool,{category,query:suffix});
+   assert.deepEqual(result.rows.map(x=>x.id),[c.id,a.id,b.id]);
+   assert.deepEqual(result.rows.map(x=>x.value),['12','2','0']);
+  }
   const points=await characterRanking(pool,{category:'battlePoints',query:suffix});
   assert.deepEqual(points.rows.map(x=>x.id),[c.id,a.id,b.id]);
   assert.deepEqual(points.rows.map(x=>x.value),['10','9','0']);
