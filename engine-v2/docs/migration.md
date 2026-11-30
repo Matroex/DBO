@@ -73,3 +73,6 @@ Import zachowuje sławę (również ujemną), punkty walki, turnieje, smocze kul
 
 ## Trening i przedmiot w oknie ulepszania
 Import odtwarza pojedynczy trening atrybutu z oryginalnym czasem rozpoczęcia/zakończenia i utrwaloną nagrodą. Trening zakończony pozostaje do odbioru, a nie jest przyznawany automatycznie. Dwa nieodebrane treningi, sesje duchowe i aktywne walki wymagają rozliczenia przed importem. Przedmiot z okna ulepszania wraca do plecaka (pierwotna pozycja, a gdy zajęta – pierwsza wolna), zachowując jakość, ulepszenia i atrybuty. Wygasłe efekty zielonych/fioletowych fasolek nie blokują importu, aktywne wymagają zakończenia efektu, ponieważ V2 nie obsługuje jeszcze ich trwałego stanu między walkami. Aktywności dzienne oraz nierozliczone wytwarzanie nadal wymagają odrębnej implementacji.
+
+## Migracja aktywności dziennych
+Import przenosi postęp, maskę odebranych nagród, skumulowane punkty aktywności oraz saldo smoczych monet. Licznik bossów uzgadniany jest z historycznym limitem przez maksimum, nie sumę. Nie powstają dodatkowe nagrody ani punkty za dni już rozliczone. Niezgodne liczniki i niestandardowe zdobyte znaki wymagają weryfikacji. Strefa resetu V2 to Europe/Warsaw.

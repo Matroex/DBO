@@ -25,7 +25,8 @@ export async function recordDailyActivity(c,{characterId,kind,at=null}){
 // Original combined quest chains have intermediate completion milestones.
 export function countsDailyQuest(id,step,completed){
  if(completed)return true;
- return ({'lagoon-white-belt':[1],'island-master-training':[1,3],'mountain-wanderer':[1]})[id]?.includes(step)??false;
+ const milestones={'lagoon-white-belt':[1],'island-master-training':[1,3],'mountain-wanderer':[1]};
+ return Object.hasOwn(milestones,id)&&milestones[id].includes(step);
 }
 export class DailyActivityService{
  constructor(pool){this.pool=pool;}

@@ -15,3 +15,16 @@ test('legacy single-boss timestamp and old unpadded date map to original forest 
 test('invalid historical data cannot silently reset the daily allowance',()=>{
  for(const save of [{[k.dashboard]:'{"bosses":-1}'},{[k.dashboard]:'{"title":"Champion"}'},{[k.bossDaily]:'{"day":"2026-2-30","used":2}'},{[k.bossDaily]:'{"day":"2026-1-2","used":4}'},{[k.dashboard]:'{"bosses":1}',[k.bossDaily]:'{"day":"2026-1-2","used":2}'}])assert.throws(()=>legacyActivities(save,defs),/legacy_activity_mapping_invalid/);
 });
+
+test('daily migration preserves already claimed rewards and merges boss ledger without duplication',()=>{
+ const day='2026-11-30',now=Date.parse(day+'T12:00:00Z'),save={
+  [k.daily]:JSON.stringify({day,kills:15,bosses:1,quests:1,claimed:[true,true,true],points:1}),
+  [k.bossDaily]:JSON.stringify({day,used:3}),
+  dboidle_dragon_wallet_v1_:JSON.stringify({coins:7,activityPoints:4,signs:[]})
+ };
+ const a=legacyActivities(save,defs,{now});
+ assert.equal(a.activityPoints,'4');assert.deepEqual(a.activityDays,[{day,kills:'15',bosses:'3',quests:'1',claimedMask:7}]);
+ const invalid=structuredClone(save);invalid[k.daily]=JSON.stringify({day,kills:0,bosses:1,quests:1,claimed:[true,false,false],points:0});
+ assert.throws(()=>legacyActivities(invalid,defs,{now}),/legacy_activity_mapping_invalid/);
+ assert.throws(()=>legacyActivities(save,defs,{now:now-86400000}),/legacy_activity_mapping_invalid/);
+});

@@ -21,6 +21,8 @@ test('disposable legacy import persists once, preserves exact wallet and rolls b
   const startedAt=Date.now()-7200000;
   save.dboidle_training_v1_=JSON.stringify({body:{attribute:'Siła',hours:1,levelAtStart:15,reward:17,startedAt,endsAt:startedAt+3600000}});
   save.dboidle_upgrade_slot_v1_=JSON.stringify({ref:'starter-white-belt~2',position:{page:1,cell:4}});
+  save.dboidle_daily_v1_=JSON.stringify({day:'2026-01-01',kills:15,bosses:3,quests:1,claimed:[true,true,true],points:1});
+  save.dboidle_dragon_wallet_v1_=JSON.stringify({coins:12,activityPoints:7,signs:[]});
   save.dboidle_dashboard_v1_=JSON.stringify({battlePoints:1234,fame:-20,bosses:5,pvpWins:7,tournaments:2});
   save.dboidle_forest_boss_wins_daily_v1_=JSON.stringify({byBoss:{centralForest:{day:'2026-11-30',used:3,lastWin:Date.parse('2026-11-30T12:00:00Z')}}});
   save.dboidle_quest_laguna_v1_=JSON.stringify({state:'completed',kills:10});
@@ -33,6 +35,9 @@ test('disposable legacy import persists once, preserves exact wallet and rolls b
   assert.deepEqual(await importLegacyTestAccount(pool,input),{created:0,replayed:1});
   const {rows:[hero]}=await pool.query('SELECT id FROM characters WHERE account_id=$1',[account.id]);
   const profile=await new CharacterService(pool).get(account.id,hero.id);
+  assert.equal(profile.wallets.dragon_coin,'12');
+  assert.equal((await pool.query('SELECT points::text FROM character_daily_activity_totals WHERE character_id=$1',[hero.id])).rows[0].points,'7');
+  assert.equal((await pool.query("SELECT claimed_mask FROM character_daily_activities WHERE character_id=$1 AND activity_day='2026-01-01'",[hero.id])).rows[0].claimed_mask,7);
   assert.equal(profile.dashboardMetrics.battlePoints,'1234');assert.equal(profile.dashboardMetrics.fame,'-20');
   assert.equal(profile.dashboardMetrics.tournaments,'2');assert.equal(profile.battleStats.bossWins,'5');assert.equal(profile.battleStats.pvpWins,'7');
   assert.equal((await pool.query('SELECT count(*)::int AS n FROM battle_records WHERE character_id=$1',[hero.id])).rows[0].n,0);
