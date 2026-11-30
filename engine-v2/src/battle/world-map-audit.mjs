@@ -4,7 +4,7 @@ const portalKey=p=>p.portalId||('xy:'+p.x+':'+p.y);
 function checkPoint(g,p){
  if(!p)return 'missing_point';
  if(!g)return 'missing_geometry';
- try{validateWorldStep(g,p,p,1);return 'walkable';}
+ try{validateWorldStep({...g,complete:true},p,p,1);return 'walkable';}
  catch(e){if(['invalid_world_position','world_path_blocked'].includes(e.message))return e.message;throw e;}
 }
 // Diagnostic only: incomplete geometry is never approved by this report.
