@@ -101,3 +101,28 @@ test('remaining quest rewards retain pinned qualities and technique identities',
   assert.deepEqual(await auditPendingQuestRewards(c,next),{ok:true,issues:[]});
  }finally{await c.query('ROLLBACK');c.release();await pool.end();}
 });
+
+test('publication table lock fails immediately during concurrent gameplay writes and can be retried',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ const writer=await pool.connect(),publisher=await pool.connect();
+ try{
+  await writer.query('BEGIN');
+  await writer.query('LOCK TABLE inventory_items IN ROW EXCLUSIVE MODE');
+  await publisher.query('BEGIN');
+  await assert.rejects(publisher.query('LOCK TABLE inventory_items IN SHARE MODE NOWAIT'),e=>e.code==='55P03');
+  await publisher.query('ROLLBACK');
+  await writer.query('ROLLBACK');
+  await publisher.query('BEGIN');
+  await publisher.query('LOCK TABLE inventory_items IN SHARE MODE NOWAIT');
+  await writer.query('BEGIN');
+  await assert.rejects(writer.query('LOCK TABLE inventory_items IN ROW EXCLUSIVE MODE NOWAIT'),e=>e.code==='55P03');
+  await writer.query('ROLLBACK');
+  await publisher.query('COMMIT');
+  await writer.query('BEGIN');
+  await writer.query('LOCK TABLE inventory_items IN ROW EXCLUSIVE MODE NOWAIT');
+  await writer.query('COMMIT');
+ }finally{
+  await writer.query('ROLLBACK');await publisher.query('ROLLBACK');
+  writer.release();publisher.release();await pool.end();
+ }
+});
