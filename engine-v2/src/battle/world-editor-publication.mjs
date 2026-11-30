@@ -1,3 +1,4 @@
+import {WorldEditorRepository} from './world-editor-repository.mjs';
 import {readActiveWorldPublication} from './world-published-catalog.mjs';
 import {reviewWorldGeometry} from './world-geometry-review.mjs';
 import {randomUUID} from 'node:crypto';
@@ -50,28 +51,46 @@ export class WorldEditorPublication {
    return {publicationId,approvedMapIds,review,replayed:false};
   }catch(e){await c.query('ROLLBACK');if(e.code==='55P03')throw Error('editor_runtime_busy');throw e;}finally{c.release();}
  }
- async publish({revisionId,expectedPublicationId=null,actorAccountId}){
+ // Caller owns the transaction. Keep all validation and locking identical for CLI and editor.
+ async publishInTransaction(c,{revisionId,expectedPublicationId=null,actorAccountId}){
   if(!actorAccountId)throw Error('editor_actor_required');
+  await c.query('SELECT pg_advisory_xact_lock(21472038)');
+  const {rows:[draft]}=await c.query('SELECT revision_id FROM world_editor_head WHERE singleton=true FOR UPDATE');
+  if(draft?.revision_id!==revisionId)throw Error('editor_revision_conflict');
+  const {rows:[head]}=await c.query('SELECT publication_id FROM world_editor_publication_head WHERE singleton=true FOR UPDATE');
+  if((head?.publication_id??null)!==expectedPublicationId)throw Error('editor_publication_conflict');
+  await c.query('LOCK TABLE character_quest_progress, character_world_location IN SHARE MODE NOWAIT');
+  const {rows:[candidate]}=await c.query('SELECT snapshot FROM world_editor_revisions WHERE id=$1',[revisionId]);
+  if(!candidate)throw Error('editor_revision_conflict');
+  const compatibility=await auditWorldDependencies(c,candidate.snapshot);
+  if(compatibility.issues.some(i=>i.code.startsWith('occupied_')))throw Error('editor_occupied_map_conflict');
+  if(compatibility.publicationBlocked)throw Error('editor_required_world_conflict');
+  const id=randomUUID();
+  const {rows:[row]}=await c.query('INSERT INTO world_editor_publications(id,revision_id,previous_id,actor_account_id) VALUES($1,$2,$3,$4) RETURNING *',[id,revisionId,expectedPublicationId,actorAccountId]);
+  await c.query('INSERT INTO world_editor_publication_head(singleton,publication_id) VALUES(true,$1) ON CONFLICT(singleton) DO UPDATE SET publication_id=excluded.publication_id',[id]);
+  return row;
+ }
+ async publish(options){
   const c=await this.pool.connect();
   try{
    await c.query('BEGIN');
-   // Same lock as draft saves: ensure the reviewed draft has not changed.
-   await c.query('SELECT pg_advisory_xact_lock(21472038)');
-   const {rows:[draft]}=await c.query('SELECT revision_id FROM world_editor_head WHERE singleton=true FOR UPDATE');
-   if(draft?.revision_id!==revisionId)throw Error('editor_revision_conflict');
-   const {rows:[head]}=await c.query('SELECT publication_id FROM world_editor_publication_head WHERE singleton=true FOR UPDATE');
-   if((head?.publication_id??null)!==expectedPublicationId)throw Error('editor_publication_conflict');
-   // Freeze location writes during the check; refuse instead of waiting behind gameplay.
-   await c.query('LOCK TABLE character_quest_progress, character_world_location IN SHARE MODE NOWAIT');
-   const {rows:[candidate]}=await c.query('SELECT snapshot FROM world_editor_revisions WHERE id=$1',[revisionId]);
-   if(!candidate)throw Error('editor_revision_conflict');
-   const compatibility=await auditWorldDependencies(c,candidate.snapshot);
-   if(compatibility.issues.some(i=>i.code.startsWith('occupied_')))throw Error('editor_occupied_map_conflict');
-   if(compatibility.publicationBlocked)throw Error('editor_required_world_conflict');
-   const id=randomUUID();
-   const {rows:[row]}=await c.query('INSERT INTO world_editor_publications(id,revision_id,previous_id,actor_account_id) VALUES($1,$2,$3,$4) RETURNING *',[id,revisionId,expectedPublicationId,actorAccountId]);
-   await c.query('INSERT INTO world_editor_publication_head(singleton,publication_id) VALUES(true,$1) ON CONFLICT(singleton) DO UPDATE SET publication_id=excluded.publication_id',[id]);
+   const row=await this.publishInTransaction(c,options);
    await c.query('COMMIT');return row;
+  }catch(e){await c.query('ROLLBACK');if(e.code==='55P03')throw Error('editor_runtime_busy');throw e;}finally{c.release();}
+ }
+ // First-time setup only. A failed publication must never leave a stranded draft.
+ async prepareInitial({snapshot,login}){
+  const c=await this.pool.connect();
+  try{
+   await c.query('BEGIN');
+   await c.query('SELECT pg_advisory_xact_lock(21472038)');
+   const {rows:[admin]}=await c.query("SELECT a.id FROM accounts a JOIN account_roles r ON r.account_id=a.id AND r.role='admin' WHERE lower(a.login)=lower($1) FOR SHARE OF a,r",[login]);
+   if(!admin)throw Error('Existing administrator account required');
+   const {rows:[state]}=await c.query('SELECT EXISTS(SELECT 1 FROM world_editor_head) OR EXISTS(SELECT 1 FROM world_editor_publication_head) AS occupied');
+   if(state.occupied)throw Error('Existing world found: use editor; no automatic overwrite');
+   const draft=await new WorldEditorRepository(this.pool).saveInTransaction(c,{snapshot,actorAccountId:admin.id});
+   const candidate=await this.publishInTransaction(c,{revisionId:draft.id,actorAccountId:admin.id});
+   await c.query('COMMIT');return {draft,candidate};
   }catch(e){await c.query('ROLLBACK');if(e.code==='55P03')throw Error('editor_runtime_busy');throw e;}finally{c.release();}
  }
 }
