@@ -468,16 +468,16 @@ $('tournamentReload').onclick=()=>{if(!busy)void refreshTournament();};
 $('tournamentCategory').onchange=renderTournamentBracket;
 setInterval(()=>{if(currentPage==='tournament'&&!busy&&api.authenticated()&&Date.now()-tournamentLoadedAt>=30000)void refreshTournament();},30000);
 let arenaRequest=0,arenaData=null,arenaLoadedAt=0;
-const arenaPending=new Map();
+const arenaPending=new Map(),arenaRefreshPending=new Map();
 function clearArena(){
- arenaRequest++;arenaData=null;arenaPending.clear();
+ arenaRequest++;arenaData=null;arenaPending.clear();arenaRefreshPending.clear();
  for(const key of ['arenaStats','arenaOpponents','arenaResult','arenaStatus'])$(key).replaceChildren();
 }
 function renderArena(){
  if(!arenaData||currentPage!=='arena')return;
  const a=arenaData,elapsed=Math.floor((Date.now()-arenaLoadedAt)/1000);
  statRows('arenaStats',[['Ranking',a.self.rank],['Sława',a.self.fame],['Losowania',a.refreshes+' / '+a.refreshLimit],['Pojedynki',a.fights+' / '+a.fightLimit]]);
- $('arenaDraw').disabled=busy||a.refreshes>=a.refreshLimit;
+ $('arenaDraw').disabled=busy||(a.refreshes>=a.refreshLimit&&!arenaRefreshPending.has(id()));
  const host=$('arenaOpponents');host.replaceChildren();
  if(!a.opponents.length)host.textContent='Brak dostępnych przeciwników.';
  for(const o of a.opponents){
@@ -495,9 +495,11 @@ async function refreshArena(draw=false){
  const character=id(),request=++arenaRequest;
  const current=()=>request===arenaRequest&&currentPage==='arena'&&id()===character&&api.authenticated();
  try{
-  const data=draw?await api.refreshArena(character):await api.arena(character);
+  if(draw&&!arenaRefreshPending.has(character))arenaRefreshPending.set(character,crypto.randomUUID());
+  const data=draw?await api.refreshArena(character,arenaRefreshPending.get(character)):await api.arena(character);
+  if(draw)arenaRefreshPending.delete(character);
   if(!current())return;arenaData=data;arenaLoadedAt=Date.now();$('arenaStatus').textContent='';renderArena();
- }catch(e){if(current())$('arenaStatus').textContent='Błąd: '+e.message;}
+ }catch(e){if(draw&&/arena_refresh_(expired|limit)/.test(e.message))arenaRefreshPending.delete(character);if(current())$('arenaStatus').textContent='Błąd: '+e.message;}
 }
 async function submitArenaFight(opponentId){
  if(busy||currentPage!=='arena'||!id())return;
