@@ -56,3 +56,19 @@ test('upgrade window item returns to its original free cell, with its exact bonu
  save.dboidle_upgrade_slot_v1_=JSON.stringify({ref:'sword~3',position:{page:2,cell:5}});
  [p]=buildLegacyImportPlan(b,definitions,'legacy');assert.equal(p.items.at(-1).bagSlot,0);assert.equal(p.items[0].bagSlot,125);
 });
+
+test('import preserves a paid pending craft without adding an item or recalculating gold or XP',()=>{
+ const b=bundle(),save=b.accounts[0].characters[0].save;
+ const defs=[...definitions,{kind:'item',id:'crafted-chi',data:{name:'Chi',slot:'chi',requiredLevel:1,stackable:false,qualityIds:['common']}},{kind:'recipe',id:'smith-crafting',data:{chi:{level:1,outputs:['crafted-chi']}}}];
+ save.dboidle_craft_pending_v1_='crafted-chi~0~q0';
+ const [p]=buildLegacyImportPlan(b,defs,'legacy');
+ assert.deepEqual(p.pendingCraft,{success:true,definitionId:'crafted-chi',name:'Chi',experienceGained:0,legacyImported:true});
+ assert.equal(p.wallets.gold,'99999999999999999999');
+ assert.ok(!p.items.some(x=>x.definitionId==='crafted-chi'));
+ for(const invalid of ['crafted-chi~0~q1','crafted-chi~1~q0','crafted-chi~0~q0~p','unknown~0~q0']){
+  save.dboidle_craft_pending_v1_=invalid;
+  assert.throws(()=>buildLegacyImportPlan(b,defs,'legacy'),/legacy_import_review_required/);
+ }
+ save.dboidle_craft_pending_v1_='';
+ assert.equal(buildLegacyImportPlan(b,defs,'legacy')[0].pendingCraft,null);
+});

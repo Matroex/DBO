@@ -1,4 +1,4 @@
-import {sessionKeys,legacyTraining,legacyUpgradeSlot,reviewLegacyZen} from './legacy-sessions.mjs';
+import {sessionKeys,legacyTraining,legacyUpgradeSlot,reviewLegacyZen,legacyPendingCraft} from './legacy-sessions.mjs';
 import {activityKeys,legacyActivities} from './legacy-activities.mjs';
 import {legacyItemAttributes} from './legacy-item-attributes.mjs';
 import {questKeys,legacyQuests,legacyQuestBonuses,legacyPickupClaims} from './legacy-quests.mjs';
@@ -84,6 +84,7 @@ export function previewLegacyImport(bundle,definitions,{maps=[]}={}){
    for(const field of [knownKeys.gold,knownKeys.zeni])if(Object.hasOwn(save,field)&&decimal(save[field])===null)issues.add('invalid_currency:'+field);
    const dragon=read(knownKeys.dragon,{coins:0});
    if(!record(dragon)||decimal(dragon.coins)===null)issues.add('invalid_currency:'+knownKeys.dragon);
+   try{if(legacyPendingCraft(save,definitions,raceIds.get(c.race)))itemCount++;}catch(e){issues.add(e.message);}
    try{legacyTraining(save,c.level);}catch(e){issues.add(e.message);}
    try{reviewLegacyZen(save);}catch(e){issues.add(e.message);}
    try{legacyActivities(save,definitions);}catch(e){issues.add(e.message);}
@@ -99,7 +100,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  const bundle=JSON.parse(await readFile(process.argv[2],'utf8'));
  const pool=new pg.Pool({connectionString:process.env.DATABASE_URL,max:1,connectionTimeoutMillis:5000});
  try{
-  const {rows}=await pool.query("SELECT d.kind,d.definition_id AS id,d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND (d.kind IN ('item','technique','quest','enemy','pickup') OR (d.kind='combat_rules' AND d.definition_id='boss_daily'))");
+  const {rows}=await pool.query("SELECT d.kind,d.definition_id AS id,d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND (d.kind IN ('item','technique','quest','enemy','pickup','recipe') OR (d.kind='combat_rules' AND d.definition_id='boss_daily'))");
   if(!rows.some(d=>d.kind==='item'))throw Error('missing_published_catalog');
   const maps=await legacyImportMaps(pool,bundle);
   console.log(JSON.stringify(previewLegacyImport(bundle,rows,{maps}),null,2));

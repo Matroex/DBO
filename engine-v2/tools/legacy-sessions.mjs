@@ -1,5 +1,6 @@
+import {isEquipmentSlot} from '../src/content/item-definition.mjs';
 import {trainingHours} from '../src/character/training.mjs';
-export const sessionKeys={training:'dboidle_training_v1_',upgradeSlot:'dboidle_upgrade_slot_v1_',zenEffects:'dboidle_zen_effects_v1_'};
+export const sessionKeys={training:'dboidle_training_v1_',upgradeSlot:'dboidle_upgrade_slot_v1_',zenEffects:'dboidle_zen_effects_v1_',craftPending:'dboidle_craft_pending_v1_'};
 const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const fail=code=>{throw Error(code);};
 function read(save,key,fallback,code){
@@ -38,4 +39,23 @@ export function reviewLegacyZen(save,{now=Date.now()}={}){
  const limits={green:600000,purple:3600000};
  if(Object.entries(x).some(([k,v])=>v>now+limits[k]))fail(code);
  return Object.fromEntries(Object.entries(x).filter(([,v])=>v>now));
+}
+
+// Legacy already consumed materials, gold and awarded smith XP before writing
+// this raw reference. Do not execute a second attempt or reroll its outcome.
+export function legacyPendingCraft(save,definitions,race){
+ const code='legacy_craft_pending_invalid',raw=save[sessionKeys.craftPending];
+ if(!Object.hasOwn(save,sessionKeys.craftPending)||raw==='')return null;
+ const match=typeof raw==='string'&&/^([a-z0-9][a-z0-9_-]{0,127})~0~q0$/.exec(raw);
+ if(!match)fail(code);
+ const definitionId=match[1];
+ const item=definitions.find(d=>d.kind==='item'&&d.id===definitionId)?.data;
+ if(!item||item.stackable!==false||!['chi','symbol','stroj','esencja','scouter'].includes(item.slot)||!isEquipmentSlot(item.slot)||!item.qualityIds?.includes('common')||item.requiredRace&&item.requiredRace!==race)fail(code);
+ const recipes=definitions.find(d=>d.kind==='recipe'&&d.id==='smith-crafting')?.data;
+ if(!recipes||!Object.values(recipes).some(r=>r?.outputs?.includes(definitionId)&&r.level===item.requiredLevel&&(!r.race||r.race===race)))fail(code);
+ // Original recipe and awarded XP are not recorded in the old result.
+ return {success:true,definitionId,name:item.name,experienceGained:0,legacyImported:true};
+}
+export async function persistLegacyPendingCraft(c,characterId,revisionId,operationId,result){
+ if(result)await c.query('INSERT INTO craft_attempts(character_id,operation_id,revision_id,recipe_id,status,result) VALUES($1,$2,$3,$4,$5,$6::jsonb)',[characterId,operationId,revisionId,'legacy-import','pending',JSON.stringify(result)]);
 }

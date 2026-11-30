@@ -93,3 +93,7 @@ Importer odtwarza potwierdzenie odbioru `north-pickup-ball` w tej samej transakc
 ### Potwierdzenia odbioru przedmiotów kreatora
 
 Import testowy obsługuje również zapisane potwierdzenia `dboidle_gm_pickup_v1_` dla identyfikatorów istniejących w zaufanej opublikowanej definicji V2. Sprawdza typ flagi, przedmiot w katalogu i zgodność warunku z postępem zadania. Nie przyznaje przedmiotów na podstawie potwierdzeń — ekwipunek importowany jest osobno. Przyjęty etap znanego zadania wymagający podniesienia przedmiotu zachowuje stan rozpoczęcia. Nieznane identyfikatory, niespójny etap lub zmienione definicje wymagają ręcznego przeglądu. Sama zgodność ID nie dowodzi identyczności historycznej definicji; import pozostaje ograniczony do bazy testowej.
+
+### Wytworzony przedmiot oczekujący na odbiór
+
+Pusty zapis wyniku kowalstwa nie wymaga migracji. Udana próba zapisana jako `id~0~q0` jest przenoszona do oczekującej operacji V2, jeżeli aktualny zaufany katalog zawiera zgodny przedmiot i recepturę dla rasy. Gracz nadal może odebrać lub usunąć wynik. Nie losujemy jakości ani wyniku ponownie, nie pobieramy materiałów i złota, nie dodajemy doświadczenia kowalstwa. Oryginalny identyfikator receptury oraz XP tej jednej próby nie były zapisywane, dlatego potwierdzenie jest oznaczone `legacy-import` i nie tworzy fikcyjnej historii wydatków. Nieznane wyniki blokują import testowy.

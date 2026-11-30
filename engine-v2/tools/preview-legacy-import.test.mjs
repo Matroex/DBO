@@ -11,8 +11,8 @@ test('legacy migration dry run validates references without exposing private dat
 });
 test('preview identifies unknown items, unsupported modifiers, invalid values and unmapped progression',()=>{
  const report=previewLegacyImport(bundle({'dboidle_inventory_v1_':'["missing","sword~1~q4","sword~bcritChance:999:0"]','dboidle_gold_v1_':'-1','dboidle_craft_pending_v1_':'{}'}),definitions);
- assert.deepEqual(report.rows[0].issues,['invalid_currency:dboidle_gold_v1_','item_modifier_mapping_required:sword','missing_item_definition:missing','unsupported_item_quality:sword']);
- assert.deepEqual(report.rows[0].unmappedFields,['dboidle_craft_pending_v1_']);assert.equal(report.requiresManualReview,1);
+ assert.deepEqual(report.rows[0].issues,['invalid_currency:dboidle_gold_v1_','item_modifier_mapping_required:sword','legacy_craft_pending_invalid','missing_item_definition:missing','unsupported_item_quality:sword']);
+ assert.deepEqual(report.rows[0].unmappedFields,[]);assert.equal(report.requiresManualReview,1);
 });
 test('preview rejects duplicate character identities and unsupported bundles',()=>{
  const data=bundle();data.accounts[0].characters.push(data.accounts[0].characters[0]);
@@ -49,4 +49,10 @@ test('preview distinguishes known editor pickup receipts from unknown ones',()=>
  const unknown=previewLegacyImport(bundle({dboidle_gm_pickup_v1_:JSON.stringify({'unknown':'1'})}),[...definitions,pickup]);
  assert.equal(unknown.requiresManualReview,1);
  assert.deepEqual(unknown.rows[0].issues,['legacy_quest_mapping_invalid']);
+});
+
+test('preview distinguishes an empty craft slot from an invalid or unknown pending craft',()=>{
+ const key='dboidle_craft_pending_v1_';
+ assert.equal(previewLegacyImport(bundle({[key]:''}),definitions).requiresManualReview,0);
+ for(const value of ['sword','sword~0~q0','sword~1~q0','sword~0~q1','{}'])assert.ok(previewLegacyImport(bundle({[key]:value}),definitions).rows[0].issues.includes('legacy_craft_pending_invalid'));
 });
