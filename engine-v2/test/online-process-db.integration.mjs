@@ -33,7 +33,11 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.addInitScript(()=>{
    const original=CanvasRenderingContext2D.prototype.drawImage;
    CanvasRenderingContext2D.prototype.drawImage=function(image,...args){
-    if(this.canvas.id==='worldOverview'&&image.src?.endsWith('/engine-art/opiekun-laguny.png'))window.lagoonGuardianDraw=args;
+    if(this.canvas.id==='worldOverview'&&image.src?.endsWith('/engine-art/opiekun-laguny.png')){
+     window.lagoonGuardianDraw=args;
+     const transform=this.getTransform();
+     window.lagoonGuardianClick={x:transform.e*this.canvas.clientWidth/this.canvas.width,y:transform.f*this.canvas.clientHeight/this.canvas.height};
+    }
     return original.call(this,image,...args);
    };
   });
@@ -75,6 +79,10 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.locator('#dbiNavFlyout').getByRole('button',{name:'Mapa świata',exact:true}).click();
   await page.waitForFunction(()=>Array.isArray(window.lagoonGuardianDraw));
   assert.deepEqual(await page.evaluate(()=>window.lagoonGuardianDraw),[-23,-31,46,62],'Original guardian artwork is drawn at the original size');
+  await page.locator('#worldOverview').click({position:await page.evaluate(()=>window.lagoonGuardianClick)});
+  await page.locator('#worldSide #questPanel').waitFor({state:'visible'});
+  await page.locator('#worldSide #questReturn').click();
+  await page.locator('#worldInteraction').waitFor({state:'visible'});
   await page.getByRole('button',{name:'Postać',exact:true}).click();
   await page.locator('#dbiNavFlyout').getByRole('button',{name:'Pulpit',exact:true}).click();
   const hp=page.locator('#atlasHp');

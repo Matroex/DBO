@@ -53,10 +53,12 @@ export function mapBadge(ctx,label,x,y){
  ctx.restore();
 }
 
+export const questMarkerHeight=map=>map.id==='laguna'?91:68;
+
 export function drawWorldMarker(ctx,point,map,worldImage,time){
  const {x,y,kind}=point;
  if(kind==='quest'){
-  ctx.save();ctx.translate(x,y-(map.id==='laguna'?91:68)+Math.sin(time/260)*2);ctx.rotate(Math.PI/4);
+  ctx.save();ctx.translate(x,y-questMarkerHeight(map)+Math.sin(time/260)*2);ctx.rotate(Math.PI/4);
   ctx.fillStyle='#63391e';ctx.strokeStyle='#ffc45d';ctx.lineWidth=1.5;
   ctx.fillRect(-6,-6,12,12);ctx.strokeRect(-6,-6,12,12);
   ctx.rotate(-Math.PI/4);ctx.font='bold 13px Georgia';ctx.textAlign='center';

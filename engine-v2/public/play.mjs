@@ -1,5 +1,5 @@
 import '/world-renderer.mjs';
-import {drawWorldGround,drawWorldScenery,drawWorldMarker,mapBadge} from '/world-visual.mjs';
+import {drawWorldGround,drawWorldScenery,drawWorldMarker,mapBadge,questMarkerHeight} from '/world-visual.mjs';
 import {createPlayerApi} from '/player-api.mjs';
 import {storyBattleView} from '/story-battle-view.mjs';
 import {movementTarget,nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,movementDistance,worldCamera,spriteDirection} from '/movement-input.mjs';
@@ -20,10 +20,26 @@ const selectedQuest=()=>world?.catalog?.find(q=>q.id===$('questId').value);
 const id=()=>$('character').value;
 function lines(target,values){$(target).replaceChildren(...values.map(value=>{const p=document.createElement('p');p.textContent=value;return p;}));}
 const menuGroups=[['ŚWIAT',[['Mapa świata','world'],['Przedmioty na mapie','pickups']]],['POSTAĆ',[['Pulpit','dashboard'],['Statystyki','stats'],['Profil Postaci','profile'],['Walka','combat'],['Ekwipunek','inventory'],['Misje','quests'],['Aktywności','daily']]],['AKTYWNOŚCI',[['Turniej','tournament'],['Pole bitwy','arena'],['Trening','training'],['Rozwój Duchowy','spirit'],['Szybka podróż','fast-travel']]],['WZMOCNIENIA',[['Techniki','techniques'],['Umiejętności','skills'],['Ulepszanie','smith'],['Kowalstwo','smith']]]];
-let currentPage='dashboard',currentLabel='Pulpit',guildRequest=0;
+let currentPage='dashboard',currentLabel='Pulpit',guildRequest=0,worldQuestId=null;
+
+function setWorldQuest(id=null){
+ worldQuestId=id;
+ const panel=$('questPanel'),host=id?$('worldSide'):$('questPanelHost');
+ if(panel.parentElement!==host)host.append(panel);
+ $('worldInteraction').hidden=Boolean(id);
+ $('questReturn').textContent=id?'Zamknij':'Wróć na mapę';
+}
+
+function openWorldQuest(id){
+ $('questId').value=id;
+ upgradeSelection=null;
+ setWorldQuest(id);
+ renderQuest();
+}
 function showPage(page,label){
  if(currentPage==='smith'&&smithLocked()&&(page!==currentPage||label!==currentLabel)){ $('gameStatus').textContent='Najpierw zakończ lub odzyskaj wynik operacji kowalskiej.';return; }
  if(currentPage!==page){clearMovement();if(currentPage==='arena')arenaRequest++;if(currentPage==='tournament')tournamentRequest++;if(currentPage==='market')marketRequest++;if(currentPage==='ranking'){rankingRequest++;closeRankingProfile();}}
+ if(page!=='world'&&worldQuestId)setWorldQuest();
  currentPage=page;currentLabel=label;
  if(page!=='mail')clearMailView();
  if(page!=='guild'){guildRequest++;clearGuildText();$('guildCreate').hidden=true;$('guildRows').replaceChildren();$('guildMembers').replaceChildren();$('guildBuildings').replaceChildren();$('guildPlanetStatus').textContent='';$('guildMemberStatus').textContent='';$('guildStatus').textContent='Odśwież dane gildii.';$('guildHeroName').textContent='Gildia';$('guildSetup').hidden=true;}
@@ -1244,13 +1260,22 @@ $('worldOverview').addEventListener('click',event=>{
  if(portal){$('portalId').value=portal.id;if(!$('portal').disabled)$('portal').click();return;}
  const pickup=nearbyPickups().find(p=>Math.hypot(p.x-x,p.y-y)<=32);
  if(pickup){$('pickupId').value=pickup.id;if(!$('pickupCollect').disabled)$('pickupCollect').click();return;}
- const questMarkers=questMapMarkers(world).filter(p=>Math.min(Math.hypot(p.x-x,p.y-y),Math.hypot(p.x-x,p.y-38-y))<=22).sort((a,b)=>Math.min(Math.hypot(a.x-x,a.y-y),Math.hypot(a.x-x,a.y-38-y))-Math.min(Math.hypot(b.x-x,b.y-y),Math.hypot(b.x-x,b.y-38-y)));
- if(questMarkers.length){
-  // Several quests may share an NPC. Open the list rather than hiding alternatives.
-  $('questId').value=questMarkers[0].questId;upgradeSelection=null;showPage('quests','Misje');renderQuest();return;
+ const markerHeight=questMarkerHeight(map);
+ const distanceToQuest=p=>Math.min(Math.hypot(p.x-x,p.y-y),Math.hypot(p.x-x,p.y-markerHeight-y));
+ const nearbyQuests=questMapMarkers(world).filter(p=>distanceToQuest(p)<=22).sort((a,b)=>distanceToQuest(a)-distanceToQuest(b));
+ if(nearbyQuests.length){openWorldQuest(nearbyQuests[0].questId);return;}
+ const matchesMarker=m=>{
+  if(Math.hypot(m.x-x,m.y-y)<=40)return true;
+  if(m.kind!=='npc'||!m.art)return false;
+  const bottom=m.y+(m.offsetY??0);
+  return x>=m.x-(m.width??34)/2&&x<=m.x+(m.width??34)/2&&y>=bottom-(m.height??49)&&y<=bottom;
+ };
+ const marker=(map.markers??[]).filter(matchesMarker).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0];
+ if(marker?.kind==='npc'){
+  const quest=(world.catalog??[]).find(q=>q.id===marker.questId);
+  if(quest)openWorldQuest(quest.id);
+  else $('gameStatus').textContent=marker.label+' — brak przypisanego dostępnego zadania.';
  }
- const marker=(map.markers??[]).filter(m=>Math.hypot(m.x-x,m.y-y)<=40).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0];
- if(marker?.kind==='npc'){const quest=(world.catalog??[]).find(q=>q.id===marker.questId);if(quest){$('questId').value=quest.id;showPage('quests','Misje');renderQuest();}else $('gameStatus').textContent=marker.label+' — brak przypisanego dostępnego zadania.';}
  else if(marker?.kind==='mob'||marker?.kind==='boss'||marker?.kind==='dungeon'){const encounter=map.encounters.find(e=>e.mode===marker.kind);if(encounter){$('encounter').value=encounter.id;renderWorld();$('battleStart').focus();}}
 });
 function nearbyPickups(){
@@ -1286,9 +1311,11 @@ function renderQuestJournal(w){
  }
  if(!cards.children.length)cards.textContent='Brak dostępnych zadań w tej lokacji.';
 }
-$('questReturn').onclick=()=>showPage('world','Mapa świata');
+$('questReturn').onclick=()=>{if(worldQuestId)setWorldQuest();else showPage('world','Mapa świata');};
 function renderQuest(){
- const q=selectedQuest(),blocked=busy||!world?.available||world?.battle?.status==='running'||!!view?.training||view?.spirit?.session?.status==='active';
+ const q=selectedQuest();
+ if(worldQuestId&&q?.id!==worldQuestId)setWorldQuest();
+ const blocked=busy||!world?.available||world?.battle?.status==='running'||!!view?.training||view?.spirit?.session?.status==='active';
  $('questTitle').textContent=q?.name??'Rozmowa';$('questStage').textContent=q?(q.started?'Etap '+(q.stepIndex+1):'Nowa misja'):'';
  const npc=(world?.map?.markers??[]).find(m=>m.kind==='npc'&&m.questId===q?.id);
  const portrait=$('questPortrait');portrait.replaceChildren();portrait.hidden=!npc;
