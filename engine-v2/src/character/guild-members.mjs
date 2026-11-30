@@ -1,3 +1,4 @@
+import {settleSpiritJob} from './spirit-session.mjs';
 import {recordGuildActivity} from './guild-activity.mjs';
 const rights=['grant','notes','upgrade','group','war','recruit','manage'];
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -27,10 +28,12 @@ export async function changeGuildMember(pool,accountId,id,input){
     const {rows:[count]}=await c.query('SELECT count(*) FROM guild_members WHERE guild_id=$1',[g.id]);
     if(Number(count.count)>1)throw Error('guild_transfer_required');
    }
+   await settleSpiritJob(c,id);
    await c.query('DELETE FROM guild_members WHERE character_id=$1 AND guild_id=$2',[id,g.id]);
    if(leader)await c.query('DELETE FROM guilds WHERE id=$1',[g.id]);
   }else if(action==='kick'){
    if(!allowed('manage')||target===g.leader_id)throw Error('guild_forbidden');
+   await settleSpiritJob(c,target);
    await c.query('DELETE FROM guild_members WHERE character_id=$1 AND guild_id=$2',[target,g.id]);
   }else if(action==='promote'){
    if(!leader)throw Error('guild_forbidden');
