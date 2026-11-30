@@ -14,7 +14,7 @@ import {WorldEditorRepository} from '../src/battle/world-editor-repository.mjs';
 import {WorldEditorPublication} from '../src/battle/world-editor-publication.mjs';
 import {islandGeometry} from '../src/battle/world-starter-geometry.mjs';
 
-test('new player earns starter quest rewards and travels to the island through authenticated HTTP',{timeout:360000},async()=>{
+test('new player earns starter quest rewards and travels to the island through authenticated HTTP',{timeout:720000},async()=>{
  const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
  let server;
  try{
@@ -233,7 +233,84 @@ test('new player earns starter quest rewards and travels to the island through a
    assert.ok((await inventory()).items.some(i=>i.definition_id==='white-amulet'));
    assert.equal((await get('/world-map')).map.geometryApproved,true);
    await start('mountain-roshi');
-   if((await get('')).level<20)assert.equal((await claim('mountain-roshi',0,409)).error,'quest_requirement_unmet');
+   const mountainQuest='mountain-roshi';
+   if((await get('')).level<20)assert.equal((await claim(mountainQuest,0,409)).error,'quest_requirement_unmet');
+   const moves=Array(21).fill(null);moves[0]='tech:fala_uderzeniowa';
+   assert.equal((await post('/combat-layout/story',{moves},409)).error,'technique_locked');
+   assert.equal((await get('/techniques')).techniques.some(t=>t.id==='fala_uderzeniowa'),false);
+   for(const item of (await inventory()).items.filter(i=>['white-amulet','white-ring'].includes(i.definition_id)&&i.bag_slot!=null)){
+    if(item.definition.requiredLevel<=(await get('')).level)await post('/inventory',{action:'equip',itemId:item.id,set:'main',slot:item.definition.slot});
+   }
+   // Strengthen the character through real training claims, not direct stat writes.
+   async function train(attribute,hours){
+    const before=Number((await get('')).stats[attribute]);
+    const preview=(await post('/training/preview',{attribute,hours})).preview;
+    const {job}=await post('/training/start',{attribute,hours});
+    assert.equal(job.parameters.reward,preview.reward);
+    assert.equal((await post('/training/claim',{jobId:job.id},409)).error,'training_not_ready');
+    assert.equal((await post('/world-battle/start',{encounterId:'mountain:mob:0'},409)).error,'activity_busy');
+    await pool.query("UPDATE training_jobs SET starts_at=starts_at-($3::int*interval '1 hour'),ends_at=ends_at-($3::int*interval '1 hour') WHERE id=$1 AND character_id=$2 AND status='active'",[job.id,hero.id,hours+1]);
+    assert.equal((await post('/training/claim',{jobId:job.id})).job.status,'completed');
+    assert.equal(Number((await get('')).stats[attribute]),before+preview.reward);
+    await post('/training/claim',{jobId:job.id});
+    assert.equal(Number((await get('')).stats[attribute]),before+preview.reward,'Repeated claim cannot grant training twice');
+   }
+   for(const attribute of ['strength','endurance','speed','intelligence','ki'])await train(attribute,6);
+   const route=findTestWalk(mountain.geometry,mountainPos,p=>isNearWorldEncounter(mountain,{...p,mapId:'mountain'},'mob'));
+   assert.ok(route,'Collision-checked route to mountain encounter');
+   for(const p of route){await sleep(105);await post('/world-position/move',p);}
+   // The second earned bag provides beans for the longer mountain chapter.
+   const remainingBag=(await inventory()).items.find(i=>i.definition_id==='senzu-bean-bag');
+   if(remainingBag)await post('/inventory',{action:'open',itemId:remainingBag.id,operationId:randomUUID()});
+   await start('mountain-wanderer');await claim('mountain-wanderer',0);
+   await hunt('mountain:mob:0',600000);
+   for(let attempt=0;attempt<5;attempt++){
+    if((await get('/quests/catalog')).catalog.find(q=>q.id==='mountain-wanderer').counterReady)break;
+    await hunt('mountain:mob:0',600000);
+   }
+   const defenseBefore=Number((await get('')).stats.strength);
+   await claim('mountain-wanderer',1);
+   assert.equal(Number((await get('')).stats.strength),defenseBefore+50);
+   await claim('mountain-wanderer',2);
+   assert.ok((await inventory()).items.some(i=>i.definition_id==='zen-bean-red'));
+   assert.equal((await claim('mountain-wanderer',3)).progress.completed,true);
+   for(let attempt=0;attempt<30&&(await get('')).level<20;attempt++)await hunt('mountain:mob:2',600000);
+   assert.ok((await get('')).level>=20,'Level 20 must be earned by real combat');
+   await claim(mountainQuest,0);
+   const kiBefore=Number((await get('')).stats.ki);
+   await claim(mountainQuest,1);assert.equal(Number((await get('')).stats.ki),kiBefore+50);
+   await claim(mountainQuest,2);
+   const technique=(await get('/techniques')).techniques.find(t=>t.id==='fala_uderzeniowa');
+   assert.equal(technique.level,1);assert.equal(technique.upgrade.reason,'required_level');
+   assert.deepEqual((await post('/combat-layout/story',{moves})).moves,moves);
+   assert.deepEqual((await get('/combat-layout/story')).moves,moves);
+   const waveSettings=(await get('/world-settings')).settings;
+   await post('/world-settings',{...waveSettings,waveEnabled:true,techniqueId:'fala_uderzeniowa'});
+   if((await get('')).level<25)assert.equal((await claim(mountainQuest,3,409)).error,'quest_requirement_unmet');
+   for(let attempt=0;attempt<30&&(await get('')).level<25;attempt++)await hunt('mountain:mob:2',600000);
+   assert.ok((await get('')).level>=25,'Level 25 must be earned by real combat');
+   assert.equal((await claim(mountainQuest,3)).progress.completed,true);
+   const stadiumPos=(await get('/world-position')).position;
+   assert.equal(stadiumPos.mapId,'stadium');assert.equal(stadiumPos.y,208);
+   assert.equal((await get('/world-map')).map.geometryApproved,true);
+   const stadium='stadium-first-tournament';await start(stadium);await claim(stadium,0);
+   assert.ok((await inventory()).items.some(i=>i.definition_id==='stroj-001'));
+   for(const step of [1,2,3]){
+    assert.equal((await claim(stadium,step,409)).error,'quest_requirement_unmet');
+    const fight=await post('/quests/fight',{questId:stadium,expectedStep:step});
+    assert.equal(fight.battle.outcome,'win','Stadium fight '+step);
+    assert.equal((await post('/quests/fight',{questId:stadium,expectedStep:step},409)).error,'quest_step_conflict');
+    await claim(stadium,step);
+   }
+   const trophy=(await inventory()).items.find(i=>i.definition_id==='quest-glory-belt');assert.ok(trophy);
+   await claim(stadium,4);assert.equal((await claim(stadium,5)).progress.completed,true);
+   assert.equal((await inventory()).items.some(i=>i.id===trophy.id),false);
+   const centralPos=(await get('/world-position')).position,central=snapshot.maps.find(m=>m.id==='centralForest');
+   assert.deepEqual({mapId:centralPos.mapId,x:centralPos.x,y:centralPos.y},{mapId:'centralForest',...central.spawn});
+   assert.equal((await get('/world-map')).map.geometryApproved,true);
+   await start('central-forest-woodcutter');
+   await claim('central-forest-woodcutter',0);
+   assert.equal((await claim('central-forest-woodcutter',1,409)).error,'quest_requirement_unmet');
   }finally{Math.random=originalRandom;}
  }finally{if(server)await new Promise(resolve=>server.close(resolve));await pool.end();}
 });
