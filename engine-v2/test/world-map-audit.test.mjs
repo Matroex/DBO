@@ -48,7 +48,29 @@ test('audit covers every repository map including the real island raster without
  assert.equal(rows.filter(row=>row.geometry==='complete').length,0);
  assert.equal(rows.find(row=>row.id==='island').geometry,'draft');
  assert.ok(rows.every((row,i)=>row.portals.length===maps[i].portals.length));
- const spawnReview=rows.filter(row=>row.spawn!=='walkable').map(({id,spawn})=>({id,spawn}));
- const portalReview=rows.flatMap(row=>row.portals.filter(p=>p.source!=='walkable'||p.arrival!=='walkable').map(p=>({mapId:row.id,...p})));
- t.diagnostic(JSON.stringify({maps:rows.length,draftGeometry:rows.length,approvedGeometry:0,spawnReview,portalReview}));
+ const spawnReview=rows.filter(row=>row.spawn!=='walkable'&&row.entry!=='linked_portal_only').map(({id,spawn})=>({id,spawn}));
+ const portalReview=rows.flatMap(row=>row.portals.filter(p=>p.interaction!=='walkable_sample'||p.arrival!=='walkable').map(p=>({mapId:row.id,...p})));
+ const linkedOnly=rows.filter(row=>row.entry==='linked_portal_only').map(row=>row.id);
+ const blockedMarkers=rows.flatMap(row=>row.portals.filter(p=>p.source!=='walkable').map(p=>({mapId:row.id,...p})));
+ t.diagnostic(JSON.stringify({maps:rows.length,draftGeometry:rows.length,approvedGeometry:0,spawnReview,portalReview,linkedOnly,blockedMarkers}));
+});
+
+test('audit separates portal marker collision from the actual interaction range',async()=>{
+ const maps=[{id:'a',spawn:{x:10,y:10},portals:[{x:100,y:100,to:'b',arrivalMode:'portal',targetPortalId:'b-return'}]},{id:'b',spawn:null,portals:[{portalId:'b-return',x:200,y:200,to:'a',arrivalMode:'spawn'}]}];
+ const small={width:320,height:320,blocked:[[95,95,105,105]],complete:false};
+ const large={...small,blocked:[[40,40,160,160]]};
+ const c=g=>({loadMaps:async()=>maps,loadGeometry:async(_c,id)=>id==='a'?g:{...small,blocked:[]}});
+ let rows=await auditWorldMaps(c(small));
+ assert.equal(rows[0].portals[0].source,'world_path_blocked');
+ assert.equal(rows[0].portals[0].interaction,'walkable_sample');
+ assert.equal(rows[0].portals[0].arrival,'walkable');
+ assert.equal(rows[1].entry,'linked_portal_only');
+ assert.equal(rows[1].spawn,'missing_point');
+ assert.equal(rows[0].portals[0].geometryComplete,false);
+ rows=await auditWorldMaps(c(large));
+ assert.equal(rows[0].portals[0].interaction,'no_walkable_sample');
+ maps[0].portals[0].arrivalMode='spawn';
+ rows=await auditWorldMaps(c(small));
+ assert.equal(rows[1].entry,'spawn');
+ assert.equal(rows[0].portals[0].arrival,'missing_point');
 });

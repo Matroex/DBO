@@ -1,5 +1,6 @@
 import {validateWorldStep} from './world-movement.mjs';
 import {linkedPortalArrival} from './world-portal-catalog.mjs';
+import {hasWalkablePortalInteraction,usesLinkedPortalEntryOnly} from './world-portal-interaction.mjs';
 const portalKey=p=>p.portalId||('xy:'+p.x+':'+p.y);
 function checkPoint(g,p){
  if(!p)return 'missing_point';
@@ -30,9 +31,9 @@ export async function auditWorldMaps(catalog){
     }
    }else if(p.arrivalMode==='spawn')arrival=destination.spawn;
    else arrival=p.destinationArrival??destination.portals?.find(t=>t.to===m.id)?.arrival??destination.spawn;
-   portals.push({id:portalKey(p),to:p.to,source:checkPoint(g,p),arrival:issue??checkPoint(dg,arrival),geometryComplete:dg?.complete===true});
+   portals.push({id:portalKey(p),to:p.to,source:checkPoint(g,p),interaction:g?(hasWalkablePortalInteraction(g,p)?'walkable_sample':'no_walkable_sample'):'missing_geometry',arrival:issue??checkPoint(dg,arrival),geometryComplete:dg?.complete===true});
   }
-  rows.push({id:m.id,geometry:g?.complete===true?'complete':g?'draft':'missing',spawn:checkPoint(g,m.spawn),portals});
+  rows.push({id:m.id,geometry:g?.complete===true?'complete':g?'draft':'missing',spawn:checkPoint(g,m.spawn),entry:usesLinkedPortalEntryOnly(m,maps)?'linked_portal_only':'spawn',portals});
  }
  return rows;
 }
