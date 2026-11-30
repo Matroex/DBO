@@ -1,3 +1,5 @@
+import {legacyItemId} from './legacy-item-id.mjs';
+import {legacyCombatKeys,legacyArena,legacyFinishedBattle} from './legacy-combat.mjs';
 import {legacyTowerKeys,legacyHighTower} from './legacy-high-tower.mjs';
 import {sessionKeys,legacyTraining,legacyUpgradeSlot,reviewLegacyZen,legacyPendingCraft} from './legacy-sessions.mjs';
 import {activityKeys,legacyActivities} from './legacy-activities.mjs';
@@ -14,13 +16,13 @@ const attributes=['strength','speed','endurance','intelligence','ki'];
 const raceIds=new Map([['saiyan','saiyan'],['ziemianin','ziemianin'],['demon mrozu','demon-mrozu'],['nameczanin','nameczanin'],['majin','majin']]);
 export const legacyRaceId=name=>typeof name==='string'?raceIds.get(name.trim().toLowerCase()):undefined;
 const decimal=x=>typeof x==='number'&&Number.isSafeInteger(x)&&x>=0?String(x):typeof x==='string'&&/^\d{1,40}$/.test(x)?BigInt(x).toString():null;
-export const knownKeys={...progressKeys,...worldKeys,...questKeys,...activityKeys,...sessionKeys,...legacyTowerKeys,inventory:'dboidle_inventory_v1_',positions:'dboidle_inventory_positions_v1_',equipment:'dboidle_equipped_v1_',gold:'dboidle_gold_v1_',zeni:'dboidle_premium_v1_',dragon:'dboidle_dragon_wallet_v1_'};
+export const knownKeys={...progressKeys,...worldKeys,...questKeys,...activityKeys,...sessionKeys,...legacyTowerKeys,...legacyCombatKeys,inventory:'dboidle_inventory_v1_',positions:'dboidle_inventory_positions_v1_',equipment:'dboidle_equipped_v1_',gold:'dboidle_gold_v1_',zeni:'dboidle_premium_v1_',dragon:'dboidle_dragon_wallet_v1_'};
 export function decodeLegacyItemRef(ref){
  if(typeof ref!=='string'||!ref.length||ref.length>4096)return null;
  const value=ref==='starter-white-belt-plus-one'?'starter-white-belt~1':ref;
  const m=/^([a-z0-9][a-z0-9_.:-]{0,127})(?:~(\d+)(?:~q([0-4]))?)?((?:~r[^~]+)?(?:~p)?(?:~b[^~]+)?)$/i.exec(value);
  if(!m||!Number.isSafeInteger(Number(m[2]??0)))return null;
- return {id:m[1],level:Number(m[2]??0),quality:m[3]===undefined?null:qualityOrder[Number(m[3])],hasModifiers:!!m[4],modifiers:m[4]};
+ return {id:legacyItemId(m[1]),level:Number(m[2]??0),quality:m[3]===undefined?null:qualityOrder[Number(m[3])],hasModifiers:!!m[4],modifiers:m[4]};
 }
 // Dry run only: do not import browser-supplied balances, privileges, credentials or state.
 export function previewLegacyImport(bundle,definitions,{maps=[]}={}){
@@ -91,6 +93,8 @@ export function previewLegacyImport(bundle,definitions,{maps=[]}={}){
    try{reviewLegacyZen(save);}catch(e){issues.add(e.message);}
    try{legacyActivities(save,definitions);}catch(e){issues.add(e.message);}
    try{legacyHighTower(save,c.level,definitions);}catch(e){issues.add(e.message);}
+   try{legacyArena(save,c.id);}catch(e){issues.add(e.message);}
+   try{legacyFinishedBattle(save,definitions);}catch(e){issues.add(e.message);}
    let progress;try{progress=legacyProgress(save,c.level,definitions);}catch{issues.add('legacy_progress_mapping_invalid');}
    if(progress){try{legacyWorld(save,progress,maps);}catch(e){issues.add(e.message);}try{const quests=legacyQuests(save,definitions,progress);legacyQuestBonuses(c,quests);legacyPickupClaims(c,quests,definitions,save);}catch(e){issues.add(e.message);}}
    rows.push({index:rows.length+1,itemCount,issues:[...issues].sort(),unmappedFields});

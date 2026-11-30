@@ -112,3 +112,5 @@ node tools/import-legacy-account.mjs --apply export.json stary_login uuid_konta_
 Pierwsze polecenie zwraca wykaz nierozpoznanych pól lub referencji. Drugie wykonuje pełną próbę importu i wycofuje transakcję. Trzecie zapisuje cały wybrany zestaw postaci w jednej transakcji. Powtórzenie identycznego importu korzysta z zapisanych potwierdzeń, a konflikt przerywa operację. Operację poprzedź kopią bazy i weryfikacją własności eksportu.
 
 Zachowywany jest ostatni zapis wykorzystania wejścia do Wysokiej Wieży i skrzynia oczekująca na odbiór. Import nie tworzy wygranych walk na podstawie samej skrzyni. Instancje postaci wszystkich pięciu ras można przenieść ze starszych zapisów. Nowe postacie można tworzyć zgodnie z opublikowaną dostępnością ras.
+
+Import przenosi także dzienne wykorzystanie walk i odświeżeń areny. Wylosowani przeciwnicy oraz ich blokady są powiązani po przeniesieniu odpowiednich postaci do V2. Zakończona walka ze starego zapisu zachowuje oczekujący łup oraz rozlicza złoto i jeszcze nieprzyznane doświadczenie. Przed eksportem zakończ aktywną walkę w starej grze.

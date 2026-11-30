@@ -1,3 +1,5 @@
+import {arenaSelection} from '../src/battle/arena-selection.mjs';
+import {fightArena} from '../src/battle/arena-service.mjs';
 import {TrainingService} from '../src/character/training-service.mjs';
 import {CharacterService} from '../src/character/service.mjs';
 import test from 'node:test';
@@ -239,10 +241,17 @@ test('operator rehearsal rolls back and apply preserves historical race, dungeon
   const auth=new AuthService(pool);
   const account=await auth.register('import_work_'+randomUUID().slice(0,8),'test-password');
   const [{name:targetDatabase}]=(await pool.query('SELECT current_database() AS name')).rows;
+  const opponent=await auth.register('import_peer_'+randomUUID().slice(0,8),'test-password');
+  const legacyOpponent=randomUUID();
   const character={id:randomUUID(),name:'Tower migrant',race:'Nameczanin',level:50,
    stats:{strength:4,speed:5,endurance:6,intelligence:2,ki:2}};
   const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Warsaw'}).format(new Date());
-  const save={dboidle_high_tower_entry_day_v1_:JSON.stringify({day,used:1}),dboidle_high_tower_pending_v1_:'1'};
+  const rival={...character,id:legacyOpponent,name:'Tower rival'};
+  await importLegacyAccount(pool,{bundle:{format:'dboidle-test-export-v1',catalog:[],accounts:[{login:'peer',characters:[{character:rival,save:{}}]}]},legacyLogin:'peer',accountId:opponent.id},{targetDatabase});
+  const save={dboidle_high_tower_entry_day_v1_:JSON.stringify({day,used:1}),dboidle_high_tower_pending_v1_:'1',
+   dboidle_arena_v1_:JSON.stringify({day,fights:4,refreshes:1,opponents:[legacyOpponent],opponentCooldowns:{[legacyOpponent]:Date.now()}}),
+   dboidle_battle_v1_:JSON.stringify({status:'finished',exp:99,expCredited:true,gold:87,kills:1,loot:[{id:'dragon-ball-dust'},{id:'dragon-ball-dust'}]}),
+   dboidle_turtle_first_drop_v1_:'1'};
   const bundle={format:'dboidle-test-export-v1',catalog:[],accounts:[{login:'old',characters:[{character,save}]}]};
   const input={bundle,legacyLogin:'old',accountId:account.id};
   await assert.rejects(importLegacyAccount(pool,input,{targetDatabase:'different_database'}),/legacy_import_database_mismatch/);
@@ -253,9 +262,20 @@ test('operator rehearsal rolls back and apply preserves historical race, dungeon
   const {rows:[hero]}=await pool.query('SELECT id,race_id FROM characters WHERE account_id=$1',[account.id]);
   assert.equal(hero.race_id,'nameczanin');
   assert.equal((await pool.query('SELECT entry_day::text AS day FROM character_high_tower_entries WHERE character_id=$1',[hero.id])).rows[0].day,day);
-  const {rows:[battle]}=await pool.query('SELECT status,state FROM active_world_battles WHERE character_id=$1',[hero.id]);
+  const {rows:[battle]}=await pool.query("SELECT status,state FROM active_world_battles WHERE character_id=$1 AND encounter_id='mountainlake:dungeon'",[hero.id]);
   assert.equal(battle.status,'finished');
   assert.deepEqual(battle.state.pendingLoot,[{definitionId:'high-tower-chest',qualityId:'uncommon',quantity:1}]);
+  const {rows:[legacy]}=await pool.query("SELECT state FROM active_world_battles WHERE character_id=$1 AND encounter_id='legacy:finished'",[hero.id]);
+  assert.deepEqual(legacy.state.pendingLoot,[{definitionId:'dragon-ball-dust',qualityId:'common',quantity:2}]);
+  assert.equal((await new CharacterService(pool).get(account.id,hero.id)).wallets.gold,'87');
+  assert.equal((await pool.query('SELECT experience::text FROM characters WHERE id=$1',[hero.id])).rows[0].experience,'0');
+  const selected=await arenaSelection(pool,account.id,hero.id);
+  assert.equal(selected.fights,4);
+  assert.equal(selected.refreshes,1);
+  assert.equal(selected.opponents.length,1);
+  assert.equal(selected.opponents[0].name,'Tower rival');
+  assert.ok(selected.opponents[0].cooldown_seconds>0);
+  await assert.rejects(fightArena(pool,account.id,hero.id,{opponentId:selected.opponents[0].id,operationId:randomUUID()}),/arena_opponent_cooldown/);
   assert.equal((await pool.query('SELECT 1 FROM battle_records WHERE character_id=$1',[hero.id])).rowCount,0);
  }finally{await pool.end();}
 });

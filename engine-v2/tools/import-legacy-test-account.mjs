@@ -1,3 +1,4 @@
+import {legacyArena,legacyFinishedBattle,persistLegacyCombat} from './legacy-combat.mjs';
 import {legacyHighTower,persistLegacyHighTower} from './legacy-high-tower.mjs';
 import {saveZenExpiry} from '../src/character/zen-effects.mjs';
 import {legacyTraining,legacyUpgradeSlot,reviewLegacyZen,legacyPendingCraft,persistLegacyPendingCraft} from './legacy-sessions.mjs';
@@ -81,7 +82,7 @@ export function buildLegacyImportPlan(bundle,definitions,legacyLogin,{maps=[]}={
   }
   const progress=legacyProgress(save,c.level,definitions),world=legacyWorld(save,progress,maps);
   const quests=legacyQuests(save,definitions,progress),questBonuses=legacyQuestBonuses(c,quests);
-  return {world,quests,questBonuses,highTower:legacyHighTower(save,c.level,definitions),pendingCraft:legacyPendingCraft(save,definitions,legacyRaceId(c.race)),pickupClaims:legacyPickupClaims(c,quests,definitions,save),training:legacyTraining(save,c.level),zenEffects:reviewLegacyZen(save),activity:legacyActivities(save,definitions),legacyId:c.id,hash:fingerprint({character:c,save}),name:c.name.trim(),raceId:legacyRaceId(c.race),level:c.level,experience:String(c.exp??0),childCode:c.childCode??'',stats:Object.fromEntries(stats.map(k=>[k,c.stats[k]])),progress,items:bag,wallets:{gold:save[knownKeys.gold]??'0',zeni:save[knownKeys.zeni]??'0',dragon_coin:String(json(save,knownKeys.dragon,{coins:0}).coins)}};
+  return {world,quests,questBonuses,arena:legacyArena(save,c.id),finishedBattle:legacyFinishedBattle(save,definitions),highTower:legacyHighTower(save,c.level,definitions),pendingCraft:legacyPendingCraft(save,definitions,legacyRaceId(c.race)),pickupClaims:legacyPickupClaims(c,quests,definitions,save),training:legacyTraining(save,c.level),zenEffects:reviewLegacyZen(save),activity:legacyActivities(save,definitions),legacyId:c.id,hash:fingerprint({character:c,save}),name:c.name.trim(),raceId:legacyRaceId(c.race),level:c.level,experience:String(c.exp??0),childCode:c.childCode??'',stats:Object.fromEntries(stats.map(k=>[k,c.stats[k]])),progress,items:bag,wallets:{gold:save[knownKeys.gold]??'0',zeni:save[knownKeys.zeni]??'0',dragon_coin:String(json(save,knownKeys.dragon,{coins:0}).coins)}};
  });
 }
 export function importLegacyTestAccount(pool,input){
@@ -138,6 +139,7 @@ export async function importLegacyAccount(pool,{bundle,legacyLogin,accountId},{t
    for(const [color,expiresAt] of Object.entries(entry.zenEffects))await saveZenExpiry(c,hero.id,color,expiresAt);
    if(entry.training)await c.query("INSERT INTO training_jobs(character_id,revision_id,kind,starts_at,ends_at,status,parameters) VALUES($1,$2,'attribute',$3,$4,'active',$5::jsonb)",[hero.id,revision.id,entry.training.startsAt,entry.training.endsAt,JSON.stringify(entry.training.parameters)]);
    for(const [key,value] of Object.entries(entry.questBonuses))await c.query('INSERT INTO character_quest_bonuses(character_id,bonus_id,value) VALUES($1,$2,$3)',[hero.id,key,value]);
+   await persistLegacyCombat(c,hero.id,revision.id,entry.arena,entry.finishedBattle);
    await persistLegacyHighTower(c,hero.id,revision.id,entry.highTower);
    await c.query('INSERT INTO legacy_test_imports(legacy_id,account_id,character_id,source_hash) VALUES($1,$2,$3,$4)',[entry.legacyId,accountId,hero.id,entry.hash]);created++;
   }

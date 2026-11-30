@@ -10,7 +10,10 @@ export async function arenaAdmission(c,characterId,opponentId,operationId,rules=
  }
  rules??=(await loadCompetitiveRules(c)).arena;
  const {rows:[clock]}=await c.query("SELECT clock_timestamp()::text AS instant");
- const {rows:[limits]}=await c.query("SELECT count(*) FILTER (WHERE (started_at AT TIME ZONE 'Europe/Warsaw')::date=($3::timestamptz AT TIME ZONE 'Europe/Warsaw')::date)::int AS used,COALESCE(bool_or(opponent_id=$2 AND started_at>$3::timestamptz-($4::int * interval '1 minute')),false) AS cooldown FROM arena_matches WHERE character_id=$1 AND (started_at>=date_trunc('day',$3::timestamptz AT TIME ZONE 'Europe/Warsaw') AT TIME ZONE 'Europe/Warsaw' OR started_at>$3::timestamptz-($4::int * interval '1 minute'))",[characterId,opponentId,clock.instant,rules.cooldownMinutes]);
+ const {rows:[limits]}=await c.query(`SELECT count(*) FILTER (WHERE (started_at AT TIME ZONE 'Europe/Warsaw')::date=($3::timestamptz AT TIME ZONE 'Europe/Warsaw')::date)::int+COALESCE((SELECT fights FROM legacy_arena_state WHERE character_id=$1 AND day=($3::timestamptz AT TIME ZONE 'Europe/Warsaw')::date),0) AS used,COALESCE(bool_or(opponent_id=$2 AND started_at>$3::timestamptz-($4::int * interval '1 minute')),false) OR EXISTS(
+ SELECT 1 FROM legacy_arena_state l JOIN legacy_test_imports i ON i.character_id=$2
+ WHERE l.character_id=$1 AND (l.cooldowns->>i.legacy_id)::bigint > extract(epoch FROM ($3::timestamptz-($4::int * interval '1 minute')))*1000
+ ) AS cooldown FROM arena_matches WHERE character_id=$1 AND (started_at>=date_trunc('day',$3::timestamptz AT TIME ZONE 'Europe/Warsaw') AT TIME ZONE 'Europe/Warsaw' OR started_at>$3::timestamptz-($4::int * interval '1 minute'))`,[characterId,opponentId,clock.instant,rules.cooldownMinutes]);
  if(limits.used>=rules.fightLimit)throw Error('arena_daily_limit');
  if(limits.cooldown)throw Error('arena_opponent_cooldown');
  return {remaining:rules.fightLimit-limits.used,instant:clock.instant};
