@@ -26,7 +26,7 @@ function showPage(page,label){
  if(currentPage!==page){clearMovement();if(currentPage==='arena')arenaRequest++;if(currentPage==='tournament')tournamentRequest++;if(currentPage==='market')marketRequest++;if(currentPage==='ranking'){rankingRequest++;closeRankingProfile();}}
  currentPage=page;currentLabel=label;
  if(page!=='mail')clearMailView();
- if(page!=='guild'){guildRequest++;clearGuildText();$('guildCreate').hidden=true;$('guildRows').replaceChildren();$('guildMembers').replaceChildren();$('guildBuildings').replaceChildren();$('guildPlanetStatus').textContent='';$('guildMemberStatus').textContent='';$('guildStatus').textContent='Odśwież dane gildii.';}
+ if(page!=='guild'){guildRequest++;clearGuildText();$('guildCreate').hidden=true;$('guildRows').replaceChildren();$('guildMembers').replaceChildren();$('guildBuildings').replaceChildren();$('guildPlanetStatus').textContent='';$('guildMemberStatus').textContent='';$('guildStatus').textContent='Odśwież dane gildii.';$('guildHeroName').textContent='Gildia';$('guildSetup').hidden=true;}
  for(const section of document.querySelectorAll('#pageBody > section[data-page]'))section.hidden=section.dataset.page!==page;
  $('breadcrumb').textContent=label;
  $('game').classList.toggle('equipment-view',page==='inventory');
@@ -47,7 +47,10 @@ let guildTab='home',guildHasMembership=false;
 function renderGuildTabs(){
  $('guildTabs').hidden=!guildHasMembership;
  for(const panel of document.querySelectorAll('[data-guild-panel]'))panel.hidden=guildHasMembership?panel.dataset.guildPanel!==guildTab:panel.dataset.guildPanel!=='invites';
- for(const button of $('guildTabs').querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.dataset.guildTab===guildTab));
+ for(const button of $('guildTabs').querySelectorAll('button')){
+  const active=button.dataset.guildTab===guildTab;
+  button.setAttribute('aria-pressed',String(active));button.classList.toggle('active',active);
+ }
 }
 for(const [key,label] of Object.entries(guildTabLabels)){
  const button=document.createElement('button');button.type='button';button.textContent=label;button.dataset.guildTab=key;
@@ -90,7 +93,8 @@ async function refreshGuild(){
   guildHasMembership=!!guild;renderGuildTabs();
   const canGroup=!!guild&&(guild.leaderId===character||(guild.permissions??[]).includes('group'));
   $('guildGroupForm').hidden=!canGroup;$('guildGroupAccess').textContent=canGroup?'Wiadomość otrzymają pozostali członkowie gildii w swojej poczcie.':'Nie masz uprawnień do wysyłania wiadomości grupowych.';
-  $('guildCreate').hidden=!!guild;
+  $('guildCreate').hidden=$('guildSetup').hidden=!!guild;
+  $('guildHeroName').textContent=guild?.name??'Gildia';
   for(const option of $('guildCurrency').options){const cost=creationCosts[option.value];option.dataset.cost=String(cost);option.textContent=cost.toLocaleString('pl-PL')+(option.value==='gold'?' złota':' Zeni');}
   $('guildRecruit').hidden=!guild?.canRecruit;
   $('guildOutgoingPanel').hidden=!guild;
@@ -688,7 +692,9 @@ function renderCharacterPanels(){
  statRows('profile',attributes,'profile-attribute');
  statRows('profileSkills',(view.skills?.nodes??[]).filter(n=>n.rank>0).map(n=>[n.name,n.rank+'/10']),'profile-attribute');
  const equipment=$('profileEquipment');equipment.replaceChildren();
- for(const slot of slots){const item=(view.inventory.items??[]).find(i=>i.equipment_slot==='main:'+slot),wrap=document.createElement('div'),caption=document.createElement('small');caption.textContent=equipmentNames[slot]??slot;const cell=inventoryCell(item,item?.definition?.name??caption.textContent);cell.onclick=()=>showPage('inventory','Ekwipunek');wrap.append(cell,caption);equipment.append(wrap);}
+ for(const slot of slots){const item=(view.inventory.items??[]).find(i=>i.equipment_slot==='main:'+slot),caption=equipmentNames[slot]??slot;
+  const cell=wornItemCell(item,slot,item?.definition?.name??caption);
+  cell.classList.add('profile-eq-slot');cell.onclick=()=>showPage('inventory','Ekwipunek');equipment.append(cell);}
 }
 $('profileEquipmentLink').onclick=()=>showPage('inventory','Ekwipunek');
 const dashSprite=new Image(),dashDirections=[[0,'Przód'],[3,'Prawo'],[1,'Tył'],[2,'Lewo']];let dashDirection=0;
@@ -783,6 +789,13 @@ function inventoryCell(item,label){
  }
  return button;
 }
+function wornItemCell(item,slot,label){
+ const cell=inventoryCell(item,label),art=document.createElement('span');art.className='slot-art';
+ cell.dataset.slot=slot;cell.classList.add('eq-slot');cell.classList.toggle('occupied',!!item);
+ art.append(...cell.childNodes);cell.append(art);
+ if(!item){const name=document.createElement('span');name.className='slot-name';name.textContent=equipmentNames[slot]??slot;cell.append(name);}
+ return cell;
+}
 function renderInventory(){
  const {inventory,profile}=view,items=inventory.items??[];
  const page=bagPage(items,inventoryPage,inventory.capacity);inventoryPage=page.page;
@@ -812,11 +825,7 @@ function renderInventory(){
  }
  for(const slot of slots){
   const item=worn.find(i=>i.equipment_slot===loadout+':'+slot),caption=equipmentNames[slot]??slot;
-  const cell=inventoryCell(item,item?describe(item):caption+' — puste');
-  cell.dataset.slot=slot;cell.classList.add('eq-slot');
-  const art=document.createElement('span');art.className='slot-art';art.append(...cell.childNodes);cell.append(art);
-  if(!item){const name=document.createElement('span');name.className='slot-name';name.textContent=caption;cell.append(name);}
-  cell.classList.toggle('occupied',!!item);
+  const cell=wornItemCell(item,slot,item?describe(item):caption+' — puste');
   cell.classList.toggle('active',$('slot').value===slot);
   cell.setAttribute('aria-pressed',String($('slot').value===slot));
   cell.onclick=()=>{$('slot').value=slot;renderInventory();};eq.append(cell);

@@ -20,6 +20,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   page.setDefaultTimeout(12000);
   page.on('pageerror',error=>errors.push(error.message));
   await page.goto(base+'/play');
+  assert.ok(await page.locator('link[href="/engine-atlas.css"]').evaluate(link=>Boolean(link.sheet)),'Game styles must load under the document CSP');
   assert.deepEqual(errors,[],'Game startup raised a browser error');
   await page.locator('#username').fill('online_player_1');
   await page.locator('#password').fill('private-test-only');
@@ -44,6 +45,13 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.getByRole('button',{name:'Postać',exact:true}).click();
   await page.getByRole('button',{name:'Statystyki',exact:true}).click();
   await page.locator('#statsBase .dbi-stat-row').first().waitFor({state:'visible'});
+  await page.getByRole('button',{name:'Postać',exact:true}).click();
+  await page.getByRole('button',{name:'Profil Postaci',exact:true}).click();
+  await page.locator('#profileEquipment .profile-eq-slot').first().waitFor({state:'visible'});
+  assert.match(await page.locator('.profile-worn .eq-doll').evaluate(el=>getComputedStyle(el).backgroundImage),/profile-gold-silhouette/);
+  await page.getByRole('button',{name:'Gildia',exact:true}).click();
+  await page.locator('#guildCreate').waitFor({state:'visible'});
+  assert.match(await page.locator('.dbi-guild-top').evaluate(el=>getComputedStyle(el).backgroundImage),/orbital-guild-banner/);
   await page.keyboard.press('e');
   await page.locator('section[data-page="quests"]').waitFor({state:'visible'});
   assert.ok(await page.locator('#questCards button').count(),'Starter quest missing from the journal');
