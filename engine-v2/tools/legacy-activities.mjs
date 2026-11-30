@@ -1,3 +1,4 @@
+import {legacyDailyRules} from '../src/content/daily-rules.mjs';
 import {dailyTasks,dailyTimeZone} from '../src/character/daily-activities.mjs';
 import {dashboardDefaults,changeDashboardMetric} from '../src/character/dashboard-metrics.mjs';
 import {randomUUID} from 'node:crypto';
@@ -83,7 +84,7 @@ export function legacyActivities(save,definitions,{now=Date.now()}={}){
  if(Object.keys(state).length&&date(state.day)>today)fail();
  return {metrics,victories,daily,activityPoints,activityDays:[...days.values()]};
 }
-export async function persistLegacyActivities(c,characterId,activity){
+export async function persistLegacyActivities(c,characterId,activity,revisionId){
  for(const [metric,value] of Object.entries(activity.metrics)){
   const delta=BigInt(value)-BigInt(dashboardDefaults[metric]);
   if(delta!==0n)await changeDashboardMetric(c,{characterId,metric,delta,operationId:randomUUID()});
@@ -91,5 +92,5 @@ export async function persistLegacyActivities(c,characterId,activity){
  if(BigInt(activity.victories.boss)||BigInt(activity.victories.pvp))await c.query('INSERT INTO legacy_character_victories(character_id,boss_wins,pvp_wins) VALUES($1,$2,$3)',[characterId,activity.victories.boss,activity.victories.pvp]);
  for(const row of activity.daily)await c.query('INSERT INTO legacy_boss_daily_usage(character_id,boss_id,victory_day,used,last_win) VALUES($1,$2,$3,$4,$5)',[characterId,row.bossId,row.day,row.used,row.lastWin]);
  if(BigInt(activity.activityPoints)>0n)await c.query('INSERT INTO character_daily_activity_totals(character_id,points) VALUES($1,$2)',[characterId,activity.activityPoints]);
- for(const row of activity.activityDays)await c.query('INSERT INTO character_daily_activities(character_id,activity_day,kills,bosses,quests,claimed_mask) VALUES($1,$2,$3,$4,$5,$6)',[characterId,row.day,row.kills,row.bosses,row.quests,row.claimedMask]);
+ for(const row of activity.activityDays)await c.query('INSERT INTO character_daily_activities(character_id,activity_day,kills,bosses,quests,claimed_mask,reward_revision_id,rules) VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb)',[characterId,row.day,row.kills,row.bosses,row.quests,row.claimedMask,revisionId,JSON.stringify(legacyDailyRules())]);
 }

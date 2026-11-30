@@ -79,3 +79,6 @@ Panel walki obsługuje cztery kolory. Polecenie serwera rozlicza zaległe zdarze
 
 ### Edytowalne skrzynie i sklep
 Content Studio → Parametry → Skrzynie i Sklep Smoczych Monet: reguła `combat_rules/usable_items` zawiera mapę `containers` (gwarantowane nagrody z ilościami) oraz `shop` (dostępność i cena torebki Senzu). Można skonfigurować kolejne przedmioty użytkowe, w tym istniejące skrzynki turniejowe, bez ustalania ich nagród w kodzie. Walidacja odrzuca błędne źródła, brakujące nagrody, duplikaty i cykle. Rozgrywka korzysta wyłącznie z opublikowanej rewizji; cena sklepu i opis zawartości pochodzą z serwera, a zmieniona cena wymaga ponownego odświeżenia oferty. Stare rewizje bez reguły zachowują domyślne wartości. Edycja jest formularzem JSON, nie wizualnym edytorem pozycji.
+
+### Edytowalne aktywności dzienne
+Content Studio → Parametry → Aktywności dzienne i nagrody: edycja trzech stabilnych identyfikatorów, nazw, wymagań, nagród w monetach i przedmiotach, punktów za komplet i wyświetlanego celu. Dzień ma wspólny przypięty zestaw reguł i rewizję katalogu; zmiana publikacji nie zmienia wcześniejszej obietnicy. Audyt publikacji uwzględnia nagrody aktualnego dnia i ich jakość. Importowane zapisy zachowują oryginalne wymagania legacy. Reset nadal Europe/Warsaw. Na razie trzy zadania (maska 3-bitowa), formularz JSON.

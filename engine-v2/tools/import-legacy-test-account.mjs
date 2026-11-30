@@ -127,7 +127,7 @@ export async function importLegacyTestAccount(pool,{bundle,legacyLogin,accountId
    await c.query("INSERT INTO character_world_location(character_id,map_id,position_x,position_y,position_at) VALUES($1,$2,$3,$4,clock_timestamp())",[hero.id,entry.world.position.mapId,entry.world.position.x,entry.world.position.y]);
    if(entry.world.settings)await saveWorldSettings(c,hero.id,entry.world.settings);
    await persistLegacyQuests(c,hero.id,revision.id,entry.quests);
-   await persistLegacyActivities(c,hero.id,entry.activity);
+   await persistLegacyActivities(c,hero.id,entry.activity,revision.id);
    for(const [color,expiresAt] of Object.entries(entry.zenEffects))await saveZenExpiry(c,hero.id,color,expiresAt);
    if(entry.training)await c.query("INSERT INTO training_jobs(character_id,revision_id,kind,starts_at,ends_at,status,parameters) VALUES($1,$2,'attribute',$3,$4,'active',$5::jsonb)",[hero.id,revision.id,entry.training.startsAt,entry.training.endsAt,JSON.stringify(entry.training.parameters)]);
    for(const [key,value] of Object.entries(entry.questBonuses))await c.query('INSERT INTO character_quest_bonuses(character_id,bonus_id,value) VALUES($1,$2,$3)',[hero.id,key,value]);

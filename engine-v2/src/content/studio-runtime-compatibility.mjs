@@ -78,3 +78,23 @@ export async function auditPendingQuestRewards(c,revisionId){
  GROUP BY p.definition_id,p.quality_id ORDER BY p.definition_id,p.quality_id`,[revisionId]);
  return {ok:rows.length===0,issues:rows};
 }
+
+// Only today's promises can still be claimed; previous days are closed.
+export async function auditPendingDailyRewards(c,revisionId){
+ const {rows}=await c.query(`WITH promises AS (
+ SELECT revision_id,rules FROM daily_activity_day_rules WHERE activity_day=(now() AT TIME ZONE 'Europe/Warsaw')::date
+ UNION
+ SELECT reward_revision_id,rules FROM character_daily_activities WHERE activity_day=(now() AT TIME ZONE 'Europe/Warsaw')::date AND claimed_mask<>7
+ ), rewards AS (
+ SELECT DISTINCT p.revision_id,i->>'itemId' AS definition_id FROM promises p
+ CROSS JOIN LATERAL jsonb_array_elements(p.rules->'tasks') t
+ CROSS JOIN LATERAL jsonb_array_elements(t->'reward'->'items') i
+ ), pinned AS (
+ SELECT r.definition_id,COALESCE(old.data->>'defaultQualityId',old.data->'qualityIds'->>0) AS quality_id,old.data->>'stackable' AS stackable,old.data->>'slot' AS slot
+ FROM rewards r LEFT JOIN content_definitions old ON old.revision_id=r.revision_id AND old.kind='item' AND old.definition_id=r.definition_id
+ ) SELECT 'daily_reward' AS source,p.definition_id,p.quality_id,'missing_pending_reward' AS reason,count(*)::text AS affected FROM pinned p
+ LEFT JOIN content_definitions d ON d.revision_id=$1 AND d.kind='item' AND d.definition_id=p.definition_id
+ WHERE d.definition_id IS NULL OR p.quality_id IS NULL OR NOT COALESCE((d.data->'qualityIds') ? p.quality_id,false) OR d.data->>'stackable' IS DISTINCT FROM p.stackable OR d.data->>'slot' IS DISTINCT FROM p.slot
+ GROUP BY p.definition_id,p.quality_id ORDER BY p.definition_id,p.quality_id`,[revisionId]);
+ return {ok:rows.length===0,issues:rows};
+}

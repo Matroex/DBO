@@ -1315,12 +1315,12 @@ async function refreshDaily(claim=null){
   const data=buying?await api.buySenzu(character,pending.id,pending.price):claim?await api.claimDaily(character,claim.day,claim.taskId):await api.daily(character);
   if(buying)pendingSenzuOps.delete(character);
   if(!current())return;
-  $('dailySummary').textContent=data.day+' · '+data.points+'/30 pkt · '+data.coins+' smoczych monet · reset o 00:00 (Polska)';
+  $('dailySummary').textContent=data.day+' · '+data.points+'/'+data.displayTarget+' pkt · '+data.coins+' smoczych monet · za komplet: '+data.completePoints+' pkt · reset o 00:00 (Polska)';
   const names={kills:'Pokonane potwory',bosses:'Pokonani bossowie',quests:'Wykonane zadania'};
   for(const task of data.tasks){
    const section=document.createElement('section'),title=document.createElement('h3');title.textContent=task.title;section.append(title);
    for(const goal of task.conditions){const p=document.createElement('p');p.textContent=names[goal.key]+': '+goal.value+'/'+goal.goal;section.append(p);}
-   const reward=document.createElement('p');reward.textContent='Nagroda: 1 Smocza Moneta + 1 Fragment Symbolu';section.append(reward);
+   const reward=document.createElement('p');reward.textContent='Nagroda: '+[...(task.reward.coins?[task.reward.coins+' Smoczych Monet']:[]),...task.reward.items.map(i=>i.name+' ×'+i.quantity)].join(' + ');section.append(reward);
    const button=document.createElement('button');button.type='button';button.disabled=task.claimed||!task.ready;button.textContent=task.claimed?'Odebrano':'Odbierz';button.onclick=()=>void refreshDaily({day:data.day,taskId:task.id});section.append(button);
    $('dailyTasks').append(section);
   }

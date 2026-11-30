@@ -1,4 +1,4 @@
-import {auditPersistedItems,auditPersistedIdentities,auditPendingTournamentRewards,auditActiveBattleCatalogs,auditPendingQuestRewards} from './studio-runtime-compatibility.mjs';
+import {auditPersistedItems,auditPersistedIdentities,auditPendingTournamentRewards,auditActiveBattleCatalogs,auditPendingQuestRewards,auditPendingDailyRewards} from './studio-runtime-compatibility.mjs';
 import {createHash} from 'node:crypto';
 import {auditStudioContent} from './studio-audit.mjs';
 // JSON object property order is not a content change. Array order remains significant.
@@ -6,7 +6,7 @@ const canonical=value=>value instanceof Date?value.toJSON():Array.isArray(value)
 const hash=rows=>createHash('sha256').update(JSON.stringify(canonical(rows))).digest('hex');
 // Map catalog order is incidental; preserve ordering within each map definition.
 const fingerprint=(revisionId,rows,maps)=>hash([revisionId,rows,[...maps].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0)]);
-const runtimeAudits=[auditPersistedItems,auditPersistedIdentities,auditPendingTournamentRewards,auditActiveBattleCatalogs,auditPendingQuestRewards];
+const runtimeAudits=[auditPersistedItems,auditPersistedIdentities,auditPendingTournamentRewards,auditActiveBattleCatalogs,auditPendingQuestRewards,auditPendingDailyRewards];
 async function auditRuntime(c,id){
  const issues=[];
  for(const audit of runtimeAudits)issues.push(...(await audit(c,id)).issues);
@@ -43,7 +43,7 @@ export class StudioPublication{
    if(!restore&&target.parent_revision_id!==base.id)throw Error('content_revision_conflict');
    // In the disposable lab, refuse publication while any audited gameplay table
    // is being modified. NOWAIT avoids deadlocks with character-first transactions.
-   await c.query("LOCK TABLE active_world_battles, character_mail, character_quest_progress, character_techniques, characters, inventory_items, market_offers, tournaments IN SHARE MODE NOWAIT");
+   await c.query("LOCK TABLE active_world_battles, daily_activity_day_rules, character_daily_activities, character_mail, character_quest_progress, character_techniques, characters, inventory_items, market_offers, tournaments IN SHARE MODE NOWAIT");
    const rows=await readDefinitions(c,revisionId),maps=await loadMaps(c);
    if(fingerprint(revisionId,rows,maps)!==expectedFingerprint)throw Error('content_review_conflict');
    const report=auditStudioContent(rows,maps);
