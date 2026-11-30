@@ -3,6 +3,7 @@ import {deliverMail} from './mail.mjs';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export async function sendGmMail(pool,actorId,input){
  if(!input||typeof input.recipientId!=='string'||!uuid.test(input.recipientId)||typeof input.subject!=='string'||!input.subject.trim()||input.subject.length>200||typeof input.body!=='string'||input.body.length>10000)throw Error('invalid_request');
+ input={...input,recipientId:input.recipientId.toLowerCase()};
  const a=input.attachment??null;
  if(a!==null&&(!a||typeof a!=='object'||Array.isArray(a)||Object.keys(a).some(k=>!['definitionId','qualityId','quantity'].includes(k))||typeof a.definitionId!=='string'||typeof a.qualityId!=='string'||!Number.isSafeInteger(a.quantity)||a.quantity<1||a.quantity>4000))throw Error('invalid_request');
  const c=await pool.connect();
