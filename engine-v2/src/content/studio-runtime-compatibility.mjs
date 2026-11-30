@@ -55,3 +55,26 @@ export async function auditActiveBattleCatalogs(c,revisionId){
  GROUP BY p.definition_id,p.quality_id ORDER BY p.definition_id,p.quality_id`,[revisionId]);
  return {ok:rows.length===0,issues:rows};
 }
+
+ // Incomplete quests are pinned to their acceptance revision. Preserve rewards
+ // from remaining steps, including the legacy single-reward format.
+export async function auditPendingQuestRewards(c,revisionId){
+ const {rows}=await c.query(`WITH remaining AS (
+ SELECT p.revision_id,s.step
+ FROM character_quest_progress p
+ JOIN content_definitions q ON q.revision_id=p.revision_id AND q.kind='quest' AND q.definition_id=p.quest_id
+ CROSS JOIN LATERAL jsonb_array_elements(q.data->'steps') WITH ORDINALITY s(step,n)
+ WHERE NOT p.completed AND s.n>p.step_index
+ ), rewards AS (
+ SELECT DISTINCT r.revision_id,x.reward->>'type' AS kind,x.reward->>'item' AS definition_id
+ FROM remaining r CROSS JOIN LATERAL jsonb_array_elements(COALESCE(r.step->'rewards',jsonb_build_array(jsonb_build_object('type',r.step->>'rewardType','item',r.step->>'rewardItem')))) x(reward)
+ WHERE x.reward->>'type' IN ('item','technique-unlock')
+ ), pinned AS (
+ SELECT r.kind,r.definition_id,CASE WHEN r.kind='item' THEN COALESCE(old.data->>'defaultQualityId',old.data->'qualityIds'->>0) END AS quality_id
+ FROM rewards r LEFT JOIN content_definitions old ON old.revision_id=r.revision_id AND old.kind='item' AND old.definition_id=r.definition_id
+ ) SELECT 'quest_reward' AS source,p.definition_id,p.quality_id,'missing_pending_reward' AS reason,count(*)::text AS affected
+ FROM pinned p LEFT JOIN content_definitions d ON d.revision_id=$1 AND d.kind=CASE WHEN p.kind='item' THEN 'item' ELSE 'technique' END AND d.definition_id=p.definition_id
+ WHERE d.definition_id IS NULL OR (p.kind='item' AND (jsonb_typeof(d.data->'qualityIds') IS DISTINCT FROM 'array' OR jsonb_typeof(d.data->'stackable') IS DISTINCT FROM 'boolean' OR NOT COALESCE((d.data->'qualityIds') ? p.quality_id,false)))
+ GROUP BY p.definition_id,p.quality_id ORDER BY p.definition_id,p.quality_id`,[revisionId]);
+ return {ok:rows.length===0,issues:rows};
+}
