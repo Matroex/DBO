@@ -154,13 +154,47 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
    }
    if(service&&req.method==='GET'&&path.startsWith('/engine-art/')){
     const relative=path.slice('/engine-art/'.length);
-    const allowed=new Set(['login-background.png','goku-walk.png','laguna-mapa.png','wyspa-genialnego-zolwia.png','dziki-las.png','gora-krola-lasu.png','stadion-1.png','las-wysokiej-wiezy.png','jezioro-pod-gorami.png','miasto-pod-gorami.png','las-centralny.png','wedrowiec-npc.png','ui/hud-night.webp','ui/rail-dojo.webp','ui/attr-4.webp','ui/gold.png','ui/dragon-coin.png','ui/zeni.png','ui/dojo-controls/planner-frame-clean.webp','ui/spiritual/spiritual-focus-art.png','ui/trening-dojo.webp','ui/dojo-controls/reward.webp','ui/dojo-controls/action.webp','ui/dojo-controls/status.webp','ui/dojo-controls/training.png','ui/dojo-controls/planner-frame.webp','ui/dojo-controls/calendar.webp','ui/dojo-controls/clock.webp','ui/dojo-controls/reward-bars.webp','ui/dojo-controls/chosen-frame.webp','ui/attr-0.webp','ui/attr-1.webp','ui/attr-2.webp','ui/attr-3.webp']);
+    const allowed=new Set(['login-background.png','goku-walk.png','laguna-mapa.png','wyspa-genialnego-zolwia.png','dziki-las.png','gora-krola-lasu.png','stadion-1.png','las-wysokiej-wiezy.png','jezioro-pod-gorami.png','miasto-pod-gorami.png','las-centralny.png','wedrowiec-npc.png','ui/hud-night.webp','ui/rail-dojo.webp','ui/attr-4.webp','ui/gold.png','ui/dragon-coin.png','ui/zeni.png','ui/dojo-controls/planner-frame-clean.webp','ui/spiritual/spiritual-focus-art.png','ui/trening-dojo.webp','ui/dojo-controls/reward.webp','ui/dojo-controls/action.webp','ui/dojo-controls/status.webp','ui/dojo-controls/training.png','ui/dojo-controls/planner-frame.webp','ui/dojo-controls/calendar.webp','ui/dojo-controls/clock.webp','ui/dojo-controls/reward-bars.webp','ui/dojo-controls/chosen-frame.webp','ui/attr-0.webp','ui/attr-1.webp','ui/attr-2.webp','ui/attr-3.webp',
+     'ui/dojo-controls/active.webp',
+     'ui/dojo-controls/battle.png',
+     'ui/dojo-controls/guild.png',
+     'ui/dojo-controls/hero.png',
+     'ui/dojo-controls/inventory-bag.svg',
+     'ui/dojo-controls/map.png',
+     'ui/dojo-controls/nav.webp',
+     'ui/dojo-controls/quests.png',
+     'ui/equipment-stage-v3.webp',
+     'ui/fast-travel/dolina-sosen.webp',
+     'ui/fast-travel/mapa-przejsc.webp',
+     'ui/guild/guild-world.webp',
+     'ui/guild/inset-rim.png',
+     'ui/guild/orbital-guild-banner.webp',
+     'ui/guild/panel-heading.webp',
+     'ui/guild/panel-rim.png',
+     'ui/guild/planet-badge.png',
+     'ui/guild/tabs/icon-deposit.svg',
+     'ui/guild/tabs/icon-economy.svg',
+     'ui/guild/tabs/icon-group.svg',
+     'ui/guild/tabs/icon-home.svg',
+     'ui/guild/tabs/icon-invites.svg',
+     'ui/guild/tabs/icon-members.svg',
+     'ui/guild/tabs/icon-notes.svg',
+     'ui/guild/tabs/icon-settings.svg',
+     'ui/guild/tabs/icon-war.svg',
+     'ui/guild/tabs/plate-active.png',
+     'ui/guild/tabs/plate-metal.png',
+     'ui/mapa/gory.webp',
+     'ui/mapa/ornament.webp',
+     'ui/mapa/pejzaz.webp',
+     'ui/profile-gold-silhouette.webp',
+     'ui/realm-valley.webp'
+    ]);
     if((worldAdapters&&/^(?:world\/|ui\/map-editor\/)[A-Za-z0-9_./-]+\.(png|webp|jpe?g|gif)$/i.test(relative)&&relative.split('/').every(p=>/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/.test(p)))||allowed.has(relative)||/^techniques\/fala_uderzeniowa_[1-5]\.png$/.test(relative)||/^skills\/(medytacja|trening|ogluszenie|kowalstwo|mistrz|ki|kowalstwo2|postawa|bron|uderzenie|wszystko|pogromca|krwawe)\.png$/.test(relative)||/^items\/[A-Za-z0-9_.-]+\.(png|webp|jpe?g|gif)$/i.test(relative)){
      try{
       const root=await realpath(fileURLToPath(new URL('../../assets/',import.meta.url)));
       const target=await realpath(resolve(root,relative));if(!target.startsWith(root+sep))throw Error('outside assets');
       const image=await readFile(target);
-      res.writeHead(200,{'Content-Type':({'.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.gif':'image/gif'})[extname(relative).toLowerCase()],'X-Content-Type-Options':'nosniff','Cache-Control':'no-store'});res.end(image);return;
+      res.writeHead(200,{'Content-Type':({'.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.gif':'image/gif','.svg':'image/svg+xml'})[extname(relative).toLowerCase()],'X-Content-Type-Options':'nosniff','Cache-Control':'no-store'});res.end(image);return;
      }catch{}
     }
     res.writeHead(404,{'Content-Type':'application/json'});res.end(JSON.stringify({error:'asset_not_found'}));return;

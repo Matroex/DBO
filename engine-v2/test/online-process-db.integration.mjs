@@ -21,6 +21,11 @@ async function checkBrowser(base,snapshot,pool,playerId){
   page.on('pageerror',error=>errors.push(error.message));
   await page.goto(base+'/play');
   assert.ok(await page.locator('link[href="/engine-atlas.css"]').evaluate(link=>Boolean(link.sheet)),'Game styles must load under the document CSP');
+  for(const art of ['dojo-controls/nav.webp','dojo-controls/inventory-bag.svg','equipment-stage-v3.webp','mapa/ornament.webp','profile-gold-silhouette.webp','guild/orbital-guild-banner.webp']){
+   const artwork=await page.request.get(base+'/engine-art/ui/'+art);
+   assert.equal(artwork.status(),200,art);
+   if(art.endsWith('.svg'))assert.equal(artwork.headers()['content-type'],'image/svg+xml');
+  }
   assert.deepEqual(errors,[],'Game startup raised a browser error');
   await page.locator('#username').fill('online_player_1');
   await page.locator('#password').fill('private-test-only');
