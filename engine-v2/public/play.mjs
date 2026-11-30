@@ -334,7 +334,7 @@ $('gmInventoryForm').onsubmit=e=>{
  const characterId=$('gmMailRecipient').value,item=selectedGmInventoryItem(),qualityId=$('gmInventoryQuality').value,upgradeLevel=Number($('gmInventoryUpgrade').value);
  if(!item||gmInventorySnapshot.character.id!==characterId||!item.qualities.includes(qualityId)||!Number.isInteger(upgradeLevel)||upgradeLevel<0||upgradeLevel>10||(!item.canEditUpgrade&&upgradeLevel!==item.upgrade_level)){$('gmInventoryStatus').textContent='Wybierz poprawne parametry przedmiotu.';return;}
  if(!window.confirm('Zmienić '+item.name+' na +'+upgradeLevel+' / '+(gmQualityLabels[qualityId]??qualityId)+'?'))return;
- void run(async()=>{await api.editGmInventory({characterId,itemId:item.id,qualityId,upgradeLevel,expectedQualityId:item.quality_id,expectedUpgradeLevel:item.upgrade_level});await loadGmInventory(item.id);$('gmInventoryStatus').textContent='Zapisano zmiany.';if(characterId===id())await refresh();});
+ void run(async()=>{const op=gmOperation('inventory.edit',{characterId,itemId:item.id,qualityId,upgradeLevel,expectedQualityId:item.quality_id,expectedUpgradeLevel:item.upgrade_level});await api.editGmInventory(op.input);pendingGmOperations.delete(op.key);await loadGmInventory(item.id);$('gmInventoryStatus').textContent='Zapisano zmiany.';if(characterId===id())await refresh();});
 };
 async function submitGmStat(reset=false){
  if(busy||!gmMailAllowed||!api.authenticated()||currentPage!=='gm-mail')return;
@@ -342,7 +342,7 @@ async function submitGmStat(reset=false){
  const value=reset?null:Number(raw);
  if(!characterId||(reset?!['gmMaxHp','gmMaxKi'].includes(stat):!raw||!Number.isSafeInteger(value)||value<0)){$('gmStatStatus').textContent='Wybierz postać i poprawną wartość statystyki.';return;}
  if(!window.confirm('Zmienić '+$('gmStatKey').selectedOptions[0].textContent+' postaci '+$('gmMailRecipient').selectedOptions[0].textContent+' na '+(reset?'wartość wynikającą z zasad gry':value)+'?'))return;
- await run(async()=>{await api.setGmStat({characterId,stat,value});$('gmStatStatus').textContent='Zapisano zmianę statystyki.';if(characterId===id())await refresh();await loadGmStats();});
+ await run(async()=>{const op=gmOperation('stat.set',{characterId,stat,value});await api.setGmStat(op.input);pendingGmOperations.delete(op.key);$('gmStatStatus').textContent='Zapisano zmianę statystyki.';if(characterId===id())await refresh();await loadGmStats();});
 }
 $('gmStatForm').onsubmit=e=>{e.preventDefault();void submitGmStat();};
 $('gmStatReset').onclick=()=>void submitGmStat(true);
