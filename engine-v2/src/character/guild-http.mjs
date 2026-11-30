@@ -10,7 +10,7 @@ const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{
 export function guildHandler(auth,pool){
  return async(req,path)=>{
   const match=pattern.exec(path);if(!match)return null;
-  const [,id,rawResource]=match,resource=rawResource?.toLowerCase();
+  const [,rawId,rawResource]=match,id=rawId.toLowerCase(),resource=rawResource?.toLowerCase();
   if(req.method!=='GET'&&((resource&&!['notes','invites','members','economy','group'].includes(resource))||req.method!=='POST'))return {status:405,headers:{Allow:resource&&!['notes','invites','members','economy','group'].includes(resource)?'GET':'GET, POST'},body:{error:'method_not_allowed'}};
   const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
   const account=token?await auth.authenticate(token):null;
@@ -35,7 +35,7 @@ export function guildHandler(auth,pool){
     if(e.message==='invalid_request')return {status:400,body:{error:e.message}};
     if(e.message==='guild_forbidden')return {status:403,body:{error:e.message}};
     if(e.message==='not_found')return {status:404,body:{error:e.message}};
-    if(['already_member','guild_name_taken','Insufficient funds','invite_exists','invite_missing','guild_full','guild_transfer_required','insufficient_funds','insufficient_exp','operation_conflict','wallet_overflow','guild_planet_owned','guild_planet_required','guild_level_conflict'].includes(e.message))return {status:409,body:{error:e.message==='Insufficient funds'?'insufficient_funds':e.message}};
+    if(['already_member','guild_name_taken','Insufficient funds','invite_exists','invite_missing','guild_full','guild_transfer_required','insufficient_funds','insufficient_exp','operation_conflict','wallet_overflow','guild_planet_owned','guild_planet_required','guild_level_conflict','guild_members_changed'].includes(e.message))return {status:409,body:{error:e.message==='Insufficient funds'?'insufficient_funds':e.message}};
     throw e;
    }
   }
