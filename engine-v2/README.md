@@ -70,3 +70,6 @@ Serwer zapisuje dzienne liczniki mobów, bossów i zadań według strefy Europe/
 
 ### Przedmioty użytkowe i sklep
 Sklep aktywności pozwala kupić torebkę Senzu za 1 smoczą monetę bez limitu. Ekwipunek obsługuje otwieranie upominku, torebki i skrzyni Leśnego Wojownika. Operacje zapisują transakcyjne potwierdzenia UUID, nie powtarzają nagród przy ponowieniu żądania; nieudana operacja cofa zużycie przedmiotu i waluty. Zwykłe stosy są łączone, George zastępuje pojedynczą skrzynię w jej slocie. Pozostałe skrzynie i aktywne efekty wymagają dalszego portowania, a stałe zawartości nie są jeszcze edytowalne przez Studio.
+
+### Efekty Zen między walkami
+Zielona fasolka działa przez 10 minut według domyślnych reguł i daje +100% szybkości ataku; automatyczne zużycie zapisuje wygaśnięcie w tej samej transakcji co walka. Następna walka odczytuje pozostały czas. Fioletowa daje +50% szybkości ruchu przez godzinę, sprawdzane przez serwer. Oba efekty można aktywować z plecaka poza walką; ręczne używanie podczas aktywnej walki pozostaje zablokowane do wdrożenia bezpiecznej synchronizacji czasu walki. Czerwone/niebieskie nadal działają automatycznie w PvE. Nie zmienia to reguł automatycznego użycia.

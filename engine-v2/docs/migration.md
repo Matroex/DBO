@@ -76,3 +76,6 @@ Import odtwarza pojedynczy trening atrybutu z oryginalnym czasem rozpoczęcia/za
 
 ## Migracja aktywności dziennych
 Import przenosi postęp, maskę odebranych nagród, skumulowane punkty aktywności oraz saldo smoczych monet. Licznik bossów uzgadniany jest z historycznym limitem przez maksimum, nie sumę. Nie powstają dodatkowe nagrody ani punkty za dni już rozliczone. Niezgodne liczniki i niestandardowe zdobyte znaki wymagają weryfikacji. Strefa resetu V2 to Europe/Warsaw.
+
+### Trwałe efekty Zen
+Import zachowuje oryginalne znaczniki wygaśnięcia aktywnych zielonych i fioletowych fasolek, ograniczone do ich maksymalnego oryginalnego czasu działania. Wygasłe efekty są pomijane; nie przyznajemy nowych fasolek ani nie przedłużamy efektu przy imporcie. To zastępuje wcześniejszą blokadę aktywnych efektów.

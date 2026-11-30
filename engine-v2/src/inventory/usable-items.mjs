@@ -1,3 +1,4 @@
+import {applyManualZen} from '../character/zen-effects.mjs';
 import {changeWallet} from '../economy/wallet.mjs';
 import {defaultItemQuality} from '../content/item-definition.mjs';
 import {grantItem,defaultBagCapacity} from './repository.mjs';
@@ -7,7 +8,7 @@ export const usableContents=Object.freeze({
  'senzu-bean-bag':Object.freeze([['zen-bean-red',600],['zen-bean-blue',100],['zen-bean-purple',50],['zen-bean-green',50]]),
  'skrzynia-lesnego-wojownika':Object.freeze([['george',1]])
 });
-export const canOpenItem=id=>Object.hasOwn(usableContents,id);
+export const canOpenItem=id=>Object.hasOwn(usableContents,id)||['zen-bean-green','zen-bean-purple'].includes(id);
 export const operationPattern=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 async function once(c,{characterId,operationId,action,target},run){
  if(typeof operationId!=='string'||!operationPattern.test(operationId))throw Error('invalid_request');
@@ -50,9 +51,11 @@ export async function openUsableItem(c,{characterId,itemId,operationId}){
   if(!item)throw Error('Item not available');
   if(!canOpenItem(item.definition_id)||item.upgrade_level!==0||Object.keys(item.attributes??{}).length)throw Error('item_not_usable');
   const revisionId=await published(c),contents=usableContents[item.definition_id];
+  const effect=contents?null:await applyManualZen(c,{characterId,color:item.definition_id.slice('zen-bean-'.length),revisionId});
   const remaining=BigInt(item.quantity)-1n;
   if(remaining===0n)await c.query('DELETE FROM inventory_items WHERE id=$1',[itemId]);
   else await c.query('UPDATE inventory_items SET quantity=$2 WHERE id=$1',[itemId,remaining.toString()]);
+  if(effect)return {rewards:[],effect};
   for(const [definitionId,quantity] of contents){
    const preferred=item.definition_id==='skrzynia-lesnego-wojownika'&&remaining===0n?item.bag_slot:null;
    await add(c,characterId,revisionId,definitionId,quantity,preferred);

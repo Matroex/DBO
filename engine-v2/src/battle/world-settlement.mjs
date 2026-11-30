@@ -1,3 +1,4 @@
+import {saveZenExpiry} from '../character/zen-effects.mjs';
 import {registerBossVictory} from './boss-victories.mjs';
 import {randomUUID} from 'node:crypto';
 import {advanceWorldBattle} from '../../dist/domain/world-battle.js';
@@ -9,6 +10,7 @@ const beanIds={red:'zen-bean-red',blue:'zen-bean-blue',green:'zen-bean-green'};
 export async function settleWorldBattle(pool,{characterId,battleId,accountId,stop=false},buildContext,calculateKill){
  return updateWorldBattle(pool,{characterId,battleId,accountId},async(c,state,row)=>{
   let context=await buildContext(c,state,row);
+  const initialGreenUntil=state.hero.greenUntil;
   const inventory=(await c.query('SELECT id,definition_id,quantity FROM inventory_items WHERE character_id=$1 AND bag_slot IS NOT NULL AND definition_id=ANY($2::text[]) ORDER BY bag_slot FOR UPDATE',[characterId,Object.values(beanIds)])).rows;
   const used=new Map();let kills=[];
   const consume=color=>{
@@ -51,6 +53,7 @@ export async function settleWorldBattle(pool,{characterId,battleId,accountId,sto
    if(qty==='0')await c.query('DELETE FROM inventory_items WHERE id=$1 AND character_id=$2',[id,characterId]);
    else await c.query('UPDATE inventory_items SET quantity=$2 WHERE id=$1 AND character_id=$3',[id,qty,characterId]);
   }
+  if(state.hero.greenUntil!==initialGreenUntil)await saveZenExpiry(c,characterId,'green',state.hero.greenUntil);
   if(gold>0n)await changeWallet(c,{characterId,currencyId:'gold',delta:gold,operationId:randomUUID(),reason:'world_battle_reward'});
   state.pendingLoot=loot;state.earnedXp=(BigInt(state.earnedXp??'0')+xp).toString();state.earnedGold=(BigInt(state.earnedGold??'0')+gold).toString();
   return state;

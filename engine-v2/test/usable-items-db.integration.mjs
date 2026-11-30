@@ -23,5 +23,13 @@ test('shop and chest receipts preserve exact rewards and debit once',async()=>{
   assert.deepEqual(Object.fromEntries(rows.map(x=>[x.definition_id,x.quantity])),{'zen-bean-red':'600','zen-bean-blue':'100','zen-bean-purple':'50','zen-bean-green':'50'});
   await assert.rejects(open(bag.id,randomUUID()),/Item not available/);
   await assert.rejects(open(bag.id,operationId),/item_operation_conflict/);
+  const {rows:[green]}=await pool.query("SELECT id FROM inventory_items WHERE character_id=$1 AND definition_id='zen-bean-green'",[hero.id]);
+  const greenOp=randomUUID(),receipt=await open(green.id,greenOp);
+  assert.equal(receipt.effect.color,'green');assert.ok(receipt.effect.expiresAt>Date.now());
+  assert.deepEqual((await open(green.id,greenOp)).effect,receipt.effect);
+  const {rows:[saved]}=await pool.query("SELECT expires_at FROM character_zen_effects WHERE character_id=$1 AND color='green'",[hero.id]);assert.equal(saved.expires_at.getTime(),receipt.effect.expiresAt);
+  assert.equal((await pool.query('SELECT quantity FROM inventory_items WHERE id=$1',[green.id])).rows[0].quantity,'49');
+  const {rows:[purple]}=await pool.query("SELECT id FROM inventory_items WHERE character_id=$1 AND definition_id='zen-bean-purple'",[hero.id]);
+  const p=await open(purple.id,randomUUID());assert.equal(p.effect.color,'purple');assert.ok(p.effect.expiresAt>Date.now()+3500000);
  }finally{await pool.end();}
 });

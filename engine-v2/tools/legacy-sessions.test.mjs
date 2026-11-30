@@ -18,5 +18,6 @@ test('upgrade slot validates position and expired effects are safe to ignore',()
  assert.deepEqual(legacyUpgradeSlot({[k.upgradeSlot]:'{"ref":"sword~3","position":{"page":2,"cell":4}}'}),{ref:'sword~3',position:{page:2,cell:4}});
  assert.throws(()=>legacyUpgradeSlot({[k.upgradeSlot]:'{"ref":"sword","position":{"page":-1,"cell":4}}'}),/legacy_upgrade_slot_invalid/);
  assert.doesNotThrow(()=>reviewLegacyZen({[k.zenEffects]:JSON.stringify({green:now-1,purple:now})},{now}));
- assert.throws(()=>reviewLegacyZen({[k.zenEffects]:JSON.stringify({green:now+1})},{now}),/legacy_zen_effect_active/);
+ assert.deepEqual(reviewLegacyZen({[k.zenEffects]:JSON.stringify({green:now+1,purple:now+3600000})},{now}),{green:now+1,purple:now+3600000});
+ assert.throws(()=>reviewLegacyZen({[k.zenEffects]:JSON.stringify({green:now+600001})},{now}),/legacy_zen_effect_invalid/);
 });

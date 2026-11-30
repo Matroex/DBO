@@ -1,3 +1,4 @@
+import {readZenEffects,activeZenExpiry} from '../character/zen-effects.mjs';
 import {lockWorldGameplay} from './world-gameplay-lock.mjs';
 import {legacyBeanRules,validateBeanRules,legacyWorldStatusRules,validateWorldStatusRules} from '../../dist/domain/world-effects.js';
 import {requireEncounterAccess} from './world-access.mjs';
@@ -22,17 +23,18 @@ export async function buildWorldStart(c,{characterId,encounterId},now=Date.now()
  const e=group[0].enemy;
  if(enforceAccess)for(const {enemy} of group)await requireEncounterAccess(c,characterId,enemy,{loadMap});
  const settings=await loadWorldSettings(c,characterId);
+ const greenUntil=activeZenExpiry(await readZenEffects(c,characterId),'green',now);
  const guardian=e.id==='forestedge:boss';
  const special=e.mode==='boss'?e.special??{}:{};
  const bossSpecial={healAmount:special.healAmount??(guardian?2000:0),healIntervalMs:special.healIntervalMs??3000,firstHalfHpAttackMultiplier:special.firstHalfHpAttackMultiplier??(guardian?3:1)};
  if(!Number.isSafeInteger(bossSpecial.healAmount)||bossSpecial.healAmount<0||!Number.isSafeInteger(bossSpecial.healIntervalMs)||bossSpecial.healIntervalMs<100||bossSpecial.healIntervalMs>86400000||!Number.isFinite(bossSpecial.firstHalfHpAttackMultiplier)||bossSpecial.firstHalfHpAttackMultiplier<1||bossSpecial.firstHalfHpAttackMultiplier>100)throw Error('Invalid boss special rules');
  const state={started:now,processedThrough:now,status:'running',mode:e.mode,guardian,bossSpecial,clockRules,generation:0,kills:0,
-  hero:{hp:0,ki:0,nextWaveAt:now,waveEnabled:settings.waveEnabled,techniqueId:settings.techniqueId??'fala_uderzeniowa',nextGreenAt:now,greenUntil:0},
+  hero:{hp:0,ki:0,nextWaveAt:now,waveEnabled:settings.waveEnabled,techniqueId:settings.techniqueId??'fala_uderzeniowa',nextGreenAt:now,greenUntil},
   enemies:group.map(({enemy,slot})=>({...worldEnemyState(enemy,now,enemyInterval(enemy.stats.speed,enemy.mode==='boss',clockRules)),slot})),
   nextRegen:now+clockRules.regenMs,nextZenUse:now+clockRules.beanCheckMs,nextBossRegen:bossSpecial.healAmount>0?now+bossSpecial.healIntervalMs:null};
  await refreshWorldPlayer(c,state,{character_id:characterId,revision_id:revisionId});
  state.hero.hp=state.hero.maxHp;state.hero.ki=state.hero.maxKi;
- state.nextHeroAttack=now+heroInterval(state.hero.speed,state.hero.attackSpeedPct,false,clockRules);
+ state.nextHeroAttack=now+heroInterval(state.hero.speed,state.hero.attackSpeedPct,greenUntil>now,clockRules);
  state.settings=settings;
  return {revisionId,state};
 }

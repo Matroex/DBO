@@ -35,6 +35,7 @@ export function reviewLegacyZen(save,{now=Date.now()}={}){
  const code='legacy_zen_effect_invalid';
  const x=read(save,sessionKeys.zenEffects,{},code);
  if(!record(x)||Object.entries(x).some(([k,v])=>!['green','purple'].includes(k)||!safeTime(v)))fail(code);
- // No persistent cross-encounter effects exist in V2 yet. Never silently discard a live buff.
- if(Object.values(x).some(v=>v>now))fail('legacy_zen_effect_active');
+ const limits={green:600000,purple:3600000};
+ if(Object.entries(x).some(([k,v])=>v>now+limits[k]))fail(code);
+ return Object.fromEntries(Object.entries(x).filter(([,v])=>v>now));
 }

@@ -7,7 +7,7 @@ const uuid='[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
 const id=new RegExp('^'+uuid+'$','i');
 const pathPattern=new RegExp('^/api/v1/characters/('+uuid+')/inventory$','i');
 const errors=new Map([
- ['item_not_usable','item_not_usable'],['item_operation_conflict','item_operation_conflict'],['item_reward_unavailable','item_reward_unavailable'],['Item not available','item_unavailable'],['Item not in bag','item_unavailable'],
+ ['zen_battle_active','zen_battle_active'],['item_not_usable','item_not_usable'],['item_operation_conflict','item_operation_conflict'],['item_reward_unavailable','item_reward_unavailable'],['Item not available','item_unavailable'],['Item not in bag','item_unavailable'],
  ['Equipment slot empty','slot_empty'],['Equipment slot occupied','slot_occupied'],
  ['Required race','required_race'],['Required level','required_level'],
  ['Wrong equipment slot','wrong_slot'],['Inventory full','inventory_full']

@@ -1,3 +1,4 @@
+import {readZenEffects,activeZenExpiry,purpleMoveSpeedPct} from '../character/zen-effects.mjs';
 import {loadPlayerSnapshot} from './player-snapshot.mjs';
 import {characterBonus} from '../../dist/domain/equipment-bonuses.js';
 
@@ -5,7 +6,8 @@ export async function loadWorldMoveSpeedPct(c,characterId){
  const {rows:[revision]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
  if(!revision)throw Error('No published content');
  const snapshot=await loadPlayerSnapshot(c,characterId,revision.id);
- return characterBonus([snapshot.stats],snapshot.equipment,['moveSpeedPct']);
+ const effects=await readZenEffects(c,characterId);
+ return characterBonus([snapshot.stats],snapshot.equipment,['moveSpeedPct'])+(activeZenExpiry(effects,'purple',Date.now())?purpleMoveSpeedPct:0);
 }
 
 export function validatePortalRequirements(portal){
