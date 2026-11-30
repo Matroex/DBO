@@ -75,6 +75,24 @@ jobs:
         env:
           DATABASE_URL: postgresql://dboidle:ci-disposable-only@127.0.0.1:5432/dboidle_online_lab
           RESTORED_DATABASE_URL: postgresql://dboidle:ci-disposable-only@127.0.0.1:5432/dboidle_restore_lab
+      - name: Start production Compose from the recovered world and check HTTPS
+        env:
+          DBO_PUBLIC_HOST: localhost
+        run: |
+          docker compose -p dboidle-online-ci -f compose.online.yaml up -d --wait postgres
+          docker compose -p dboidle-online-ci -f compose.online.yaml exec -T postgres pg_restore -U dboidle -d dboidle --exit-on-error --single-transaction < "$RUNNER_TEMP/dboidle-online.dump"
+          docker compose -p dboidle-online-ci -f compose.online.yaml up -d --build --wait --wait-timeout 180
+          for attempt in {1..10}; do
+            if docker compose -p dboidle-online-ci -f compose.online.yaml cp proxy:/data/caddy/pki/authorities/local/root.crt "$RUNNER_TEMP/dboidle-ca.crt"; then
+              break
+            fi
+            sleep 2
+          done
+          curl --silent --show-error --fail --retry 10 --retry-all-errors --retry-delay 2 --cacert "$RUNNER_TEMP/dboidle-ca.crt" https://localhost/api/v1/ready
+          curl --silent --show-error --fail --cacert "$RUNNER_TEMP/dboidle-ca.crt" https://localhost/api/v1/runtime |
+            jq -e '.mode == "online" and .databaseReady and .modules.worldPresence == "enabled" and .modules.worldEditor == "enabled" and .modules.contentStudio == "enabled"'
+          curl --silent --show-error --fail --location --cacert "$RUNNER_TEMP/dboidle-ca.crt" https://localhost/ | grep -F 'id="playStartup"'
+          curl --silent --show-error --fail --cacert "$RUNNER_TEMP/dboidle-ca.crt" https://localhost/engine-art/ui/equipment-stage-v3.webp --output /dev/null
       - run: docker compose exec -T postgres createdb -U dboidle dboidle_journey_lab
       - run: node tools/migrate.mjs
         env:
@@ -83,6 +101,10 @@ jobs:
         env:
           DATABASE_URL: postgresql://dboidle:ci-disposable-only@127.0.0.1:5432/dboidle_journey_lab
       - if: always()
-        run: rm -f "$RUNNER_TEMP/dboidle-online.dump"
+        env:
+          DBO_PUBLIC_HOST: localhost
+        run: docker compose -p dboidle-online-ci -f compose.online.yaml down -v
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/dboidle-online.dump" "$RUNNER_TEMP/dboidle-ca.crt"
       - if: always()
         run: docker compose --profile staging down -v

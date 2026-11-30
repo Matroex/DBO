@@ -3,11 +3,19 @@
 - Wspólny PostgreSQL, sesje, serwerowa walka, ekwipunek, gospodarka, gildie, ranking i obecność na mapie.
 - Tryb online wymaga migracji i zatwierdzonej mapy startowej. Nadal konieczna weryfikacja pozostałych map oraz zgodności interfejsu z legacy; nie obiecujemy pełnej zgodności.
 - Caddy zapewnia HTTPS przy poprawnym DNS i dostępnych portach 80/443. Nie wystawiaj portów 3000 ani 5432 na Internet. Zaufanie do X-Real-IP działa tylko w tej izolowanej topologii; nie dodawaj innych niezaufanych usług do sieci proxy/database.
+## Wymagania hosta
+
+Na start wystarczy jeden host z Linuksem i Docker Compose v2. Na tym samym serwerze działają silnik, PostgreSQL i Caddy. Trwałe dane PostgreSQL i certyfikaty trafiają do wolumenów Compose. Sklonuj całe repozytorium i wybierz sprawdzony commit z `engine-v2`. Uruchamiaj polecenia z katalogu `engine-v2`, ponieważ konfiguracja montuje także katalogi `assets` i `data` z poziomu repozytorium.
+
+Pierwsze wdrożenie wymaga nazwy domeny, dostępu do ustawień DNS oraz publicznych portów 80 i 443. Do przygotowania świata na zdalnym VPS dostęp do prywatnego portu staging możesz uzyskać przez tunel `ssh -L 3000:127.0.0.1:3000 użytkownik@serwer` i stronę `http://localhost:3000/play` na swoim komputerze. Produkcyjny Compose publikuje wyłącznie porty Caddy.
+
+Test wdrożeniowy CI podnosi ten sam `compose.online.yaml` na osobnych wolumenach, odtwarza bazę z zatwierdzonym światem oraz sprawdza uwierzytelnione TLS z lokalnym certyfikatem Caddy, gotowość, widok logowania i dostępność grafiki. Publiczny DNS i wydanie certyfikatu przez urząd certyfikacji można sprawdzić po wyborze hosta.
+
 ## Przygotowanie
 1. Na prywatnej instancji staging wykonaj migracje. Załóż własne konto, nadaj rolę admin narzędziem `node tools/grant-admin.mjs LOGIN` z połączeniem do bazy ustawionym w środowisku. Nie ma domyślnego konta admin.
 2. W kreatorze map zapisz, sprawdź, opublikuj i zatwierdź geometrię; przejrzyj wszystkie ostrzeżenia. Sprawdź logowanie i podstawową rozgrywkę. Zrób kopię bazy.
 3. Zatrzymaj staging bez usuwania wolumenów (`docker compose --profile staging down`). Na dedykowanym hoście z tym samym katalogiem/projektem Compose (lub odtworzoną bazą) ustaw mocne hasło i `DBO_PUBLIC_HOST` w .env. Skieruj DNS na host.
-4. `docker compose -f compose.online.yaml up -d --build`. Migracje wykonuje jednorazowy kontener. Nie używaj `down -v`. Otwórz https na swojej domenie. `/api/v1/ready` sprawdza migracje i zatwierdzony start, `/api/v1/runtime` pokazuje moduły.
+4. `docker compose -f compose.online.yaml up -d --build --wait`. Migracje wykonuje jednorazowy kontener. Nie używaj `down -v`. Otwórz https na swojej domenie. `/api/v1/ready` sprawdza migracje i zatwierdzony start, `/api/v1/runtime` pokazuje moduły.
 5. Edytory `/content-studio` i `/world-editor-lab` (historyczna nazwa) korzystają z ról i audytu. Laboratoryjne symulatory nie są dostępne online. Przed zmianą zawartości utwórz kopię, sprawdź szkic i publikuj jako admin.
 ## Kopie
 Wykonaj regularnie `docker compose -f compose.online.yaml exec -T postgres pg_dump -U dboidle -d dboidle -Fc > dboidle.dump`; przechowuj szyfrowaną kopię poza hostem. Zweryfikuj odtworzenie w oddzielnej bazie, nigdy bezpośrednio na żywej produkcji. Nie przechowuj haseł, dumpów ani .env w Git.
