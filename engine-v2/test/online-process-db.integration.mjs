@@ -30,6 +30,11 @@ async function checkBrowser(base,mapCount){
   await page.locator('section[data-page="quests"]').waitFor({state:'visible'});
   assert.ok(await page.locator('#questCards button').count(),'Starter quest missing from the journal');
   assert.deepEqual(errors,[],'Game raised a browser error after login');
+  await page.locator('summary').filter({hasText:/^AKTYWNOŚCI$/}).click();
+  await page.getByRole('button',{name:'Szybka podróż',exact:true}).click();
+  const travel=page.locator('section[data-page="fast-travel"]');
+  await travel.waitFor({state:'visible'});
+  assert.equal(await travel.getByRole('button',{name:'Rozpocznij podróż'}).isDisabled(),true);
 
   await page.goto(base+'/world-editor-lab');
   await page.locator('#user').fill('online_admin');
