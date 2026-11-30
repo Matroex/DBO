@@ -43,9 +43,10 @@ export function movementDistance(policy,elapsedMs){
 }
 
 // Camera is presentation only: the authoritative coordinates never change.
-export function worldCamera(map,position,width,height,zoom=1.5){
- if(!map||![map.width,map.height,width,height,zoom].every(n=>Number.isFinite(n)&&n>0))return null;
- const scale=Math.max(Math.min(width/map.width,height/map.height),zoom);
+export function worldCamera(map,position,width,height,pixelRatio=1){
+ if(!map||![map.width,map.height,width,height,pixelRatio].every(n=>Number.isFinite(n)&&n>0))return null;
+ const fit=Math.min(width/map.width,height/map.height);
+ const scale=map.id==='stadium'?fit:map.terrain?Math.max(fit,pixelRatio):pixelRatio;
  const axis=(length,viewport,center)=>length*scale<=viewport?(viewport-length*scale)/2:Math.max(viewport-length*scale,Math.min(0,viewport/2-center*scale));
  const p=position?.mapId===map.id?position:null;
  return {scale,ox:axis(map.width,width,Number.isFinite(p?.x)?p.x:map.width/2),oy:axis(map.height,height,Number.isFinite(p?.y)?p.y:map.height/2),mapId:map.id};

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {createPublishedWorldCatalog} from '../src/battle/world-published-catalog.mjs';
 import {createWorldMapCatalog} from '../src/battle/world-map-catalog.mjs';
 test('catalog imports published maps and preserves original encounter definitions',async()=>{
  const pack=JSON.parse(await readFile(new URL('../../data/gm-world-published.json',import.meta.url),'utf8'));
@@ -33,4 +34,18 @@ test('trusted original island raster yields a candidate, not automatically appro
  assert.equal(g.complete,false);assert.equal(g.width,480);assert.equal(g.height,480);
  assert.ok(g.blocked.length>0);assert.ok(g.blocked.length<=225);
  assert.deepEqual(validateWorldStep(g,map.spawn,map.spawn,1),map.spawn);
+});
+
+test('original art also works with older approved snapshots while custom art is preserved',async()=>{
+ const catalog=createWorldMapCatalog({version:1,maps:[]});
+ const lagoon=await catalog.loadMap(null,'laguna');
+ const {art,width,height,offsetY,...savedNpc}=lagoon.npc[0];
+ assert.equal(art,'assets/opiekun-laguny.png');
+ const snapshot={version:2,maps:[{...lagoon,npc:[savedNpc,{...savedNpc,x:500,art:'assets/custom-guardian.png'}]}]};
+ const db={query:async()=>({rows:[{id:'old-revision',snapshot,approved_map_ids:['laguna']}]})};
+ const live=createPublishedWorldCatalog(db,async()=>assert.fail('expected existing publication'));
+ const [restored,custom]=(await live.loadMap(db,'laguna')).npc;
+ assert.deepEqual(restored,{...savedNpc,art,width,height,offsetY});
+ assert.equal(custom.art,'assets/custom-guardian.png');
+ assert.equal(snapshot.maps[0].npc[0].art,undefined);
 });

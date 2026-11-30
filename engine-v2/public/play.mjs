@@ -1,5 +1,5 @@
 import '/world-renderer.mjs';
-import {drawWorldGround,drawWorldScenery} from '/world-visual.mjs';
+import {drawWorldGround,drawWorldScenery,drawWorldMarker,mapBadge} from '/world-visual.mjs';
 import {createPlayerApi} from '/player-api.mjs';
 import {storyBattleView} from '/story-battle-view.mjs';
 import {movementTarget,nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,movementDistance,worldCamera,spriteDirection} from '/movement-input.mjs';
@@ -1211,22 +1211,28 @@ function renderWorldOverview(){
  if(worldLastPosition?.mapId!==position?.mapId){worldFacing=0;worldWalkUntil=0;}
  else if(position&&(position.x!==worldLastPosition?.x||position.y!==worldLastPosition?.y)){worldFacing=spriteDirection(worldLastPosition,position,worldFacing);worldWalkUntil=performance.now()+220;}
  worldLastPosition=position?{...position}:null;
- worldCanvasTransform=worldCamera(map,position,canvas.width,canvas.height);
+ worldCanvasTransform=worldCamera(map,position,canvas.width,canvas.height,canvas.clientWidth?canvas.width/canvas.clientWidth:1);
  const {scale,ox,oy}=worldCanvasTransform;
  ctx.save();ctx.translate(ox,oy);ctx.scale(scale,scale);ctx.beginPath();ctx.rect(0,0,map.width,map.height);ctx.clip();ctx.imageSmoothingEnabled=false;
- const renderer=globalThis.DBIEditorTerrain;
- drawWorldGround(ctx,map,worldImage,renderer,performance.now());
- drawWorldScenery(ctx,map,worldImage,renderer,performance.now());
- for(const point of [...(map.markers??[]),...visiblePeers().map(p=>({kind:'peer',x:p.x,y:p.y,label:p.name+' · '+p.level})),...mapMarkers(world)]){
-  const art=worldImage(point.art),player=point.kind==='player',size=player?40:36;
-  if(point.kind==='quest'){
-   ctx.save();ctx.translate(point.x,point.y-38);ctx.fillStyle=point.ready?'#7ce4a6':'#ffdc72';ctx.strokeStyle='#101820';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,9,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.font='bold 14px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#18212b';ctx.fillText(point.ready?'?':'!',0,0);ctx.restore();continue;
-  }
-  if((player||point.kind==='peer')&&dashSprite.complete&&dashSprite.naturalWidth){const frame=player&&performance.now()<worldWalkUntil?Math.floor(performance.now()/145)%4:0;ctx.drawImage(dashSprite,frame*80,(player?worldFacing:0)*96,80,96,point.x-20,point.y-34,40,50);}
-  else if(art){const w=point.width??size,h=point.height??size;ctx.save();ctx.translate(point.x,point.y-h/2);ctx.rotate((point.rotation??0)*Math.PI/180);if(point.source)ctx.drawImage(art,...point.source,-w/2,-h/2,w,h);else ctx.drawImage(art,-w/2,-h/2,w,h);ctx.restore();}
-  else{ctx.fillStyle=({player:'#fff1ad',portal:'#71c6ff',pickup:'#69d4a0',npc:'#ffe09a',mob:'#ff9566',boss:'#ef5050',dungeon:'#c79cff'})[point.kind]??'#fff';ctx.beginPath();ctx.arc(point.x,point.y,player?7:6,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#091320';ctx.lineWidth=2;ctx.stroke();}
-  if(point.label&&!player){ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#081320';ctx.fillStyle='#fff4d5';ctx.strokeText(point.label,point.x,point.y-40);ctx.fillText(point.label,point.x,point.y-40);}
+ const renderer=globalThis.DBIEditorTerrain,time=performance.now(),points=mapMarkers(world);
+ drawWorldGround(ctx,map,worldImage,renderer,time);
+ drawWorldScenery(ctx,map,worldImage,renderer,time);
+ for(const point of [...(map.markers??[]),...points.filter(point=>point.kind!=='player'&&point.kind!=='quest')]){
+  drawWorldMarker(ctx,point,map,worldImage,time);
  }
+ const characters=[...visiblePeers().map(p=>({...p,kind:'peer'})),...points.filter(point=>point.kind==='player')];
+ for(const point of characters){
+  const player=point.kind==='player';
+  if(dashSprite.complete&&dashSprite.naturalWidth){
+   const frame=player&&time<worldWalkUntil?Math.floor(time/145)%4:0;
+   ctx.fillStyle='#14241c88';ctx.beginPath();ctx.ellipse(point.x,point.y+13,11,4,0,0,Math.PI*2);ctx.fill();
+   ctx.drawImage(dashSprite,frame*80,(player?worldFacing:0)*96,80,96,Math.round(point.x)-20,Math.round(point.y)-34,40,50);
+  }
+  if(!player)mapBadge(ctx,point.name+' · '+point.level,point.x,point.y-40);
+ }
+ drawWorldScenery(ctx,map,worldImage,renderer,time,true);
+ for(const point of points.filter(point=>point.kind==='quest'))drawWorldMarker(ctx,point,map,worldImage,time);
+
  ctx.restore();
 }
 globalThis.DBIEditorTerrain.onReady(()=>{if(world?.map&&currentPage==='world')renderWorldOverview();});
@@ -1738,7 +1744,7 @@ window.addEventListener('resize',positionRailFlyout,{passive:true});
 const worldFrame=$('worldFrame'),worldCanvas=$('worldOverview');
 new ResizeObserver(()=>{
  if(currentPage!=='world'||!worldFrame.clientWidth||!worldFrame.clientHeight)return;
- const scale=Math.min(window.devicePixelRatio||1,1.5);
+ const scale=Math.min(window.devicePixelRatio||1,2);
  const width=Math.round(worldFrame.clientWidth*scale),height=Math.round(worldFrame.clientHeight*scale);
  if(worldCanvas.width===width&&worldCanvas.height===height)return;
  worldCanvas.width=width;worldCanvas.height=height;renderWorldOverview();

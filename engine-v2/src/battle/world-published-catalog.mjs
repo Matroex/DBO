@@ -1,3 +1,4 @@
+import {withLegacyMapArt} from './world-legacy-art.mjs';
 import {validateEditableWorld} from './world-map-editor.mjs';
 
 
@@ -17,7 +18,7 @@ export function createPublishedWorldCatalog(pool,initial){
   const id=row?row.id+':'+JSON.stringify(row.approved_map_ids??[]):'initial';
   if(cachedId===id&&cachedCatalog)return cachedCatalog;
   const snapshot=validateEditableWorld(row?.snapshot??await initial());
-  const maps=new Map(snapshot.maps.map(({geometry,...map})=>[map.id,{map,geometry}]));
+  const maps=new Map(snapshot.maps.map(({geometry,...map})=>[map.id,{map:withLegacyMapArt(map),geometry}]));
   const geometryFor=id=>{
    const g=maps.get(id)?.geometry;
    return g?{...structuredClone(g),complete:row?(row.approved_map_ids??[]).includes(id):g.complete===true}:null;

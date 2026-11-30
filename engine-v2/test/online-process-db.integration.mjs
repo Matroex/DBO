@@ -30,6 +30,13 @@ async function checkBrowser(base,snapshot,pool,playerId){
   }finally{await failedStartup.close();}
   const page=await browser.newPage();
   page.setDefaultTimeout(12000);
+  await page.addInitScript(()=>{
+   const original=CanvasRenderingContext2D.prototype.drawImage;
+   CanvasRenderingContext2D.prototype.drawImage=function(image,...args){
+    if(this.canvas.id==='worldOverview'&&image.src?.endsWith('/engine-art/opiekun-laguny.png'))window.lagoonGuardianDraw=args;
+    return original.call(this,image,...args);
+   };
+  });
   page.on('pageerror',error=>errors.push(error.message));
   async function logInPlayer(login='online_player_1'){
    await page.locator('#login').waitFor({state:'visible'});
@@ -42,7 +49,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   }
   await page.goto(base+'/play');
   assert.ok(await page.locator('link[href="/engine-atlas.css"]').evaluate(link=>Boolean(link.sheet)),'Game styles must load under the document CSP');
-  for(const art of ['dojo-controls/nav.webp','dojo-controls/inventory-bag.svg','equipment-stage-v3.webp','mapa/ornament.webp','profile-gold-silhouette.webp','guild/orbital-guild-banner.webp']){
+  for(const art of ['dojo-controls/nav.webp','dojo-controls/inventory-bag.svg','equipment-stage-v3.webp','mapa/ornament.webp','profile-gold-silhouette.webp','guild/orbital-guild-banner.webp','forge/forge-laboratory.webp','forge/forge-capsule.webp','forge/quality-hammer.webp','mapa/jaskinia.webp']){
    const artwork=await page.request.get(base+'/engine-art/ui/'+art);
    assert.equal(artwork.status(),200,art);
    if(art.endsWith('.svg'))assert.equal(artwork.headers()['content-type'],'image/svg+xml');
@@ -64,6 +71,12 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await enter.click();
   await page.locator('#game').waitFor({state:'visible'});
   assert.match(await page.locator('.dbi-dash-figure').evaluate(el=>getComputedStyle(el).borderImageSource),/planner-frame-clean/);
+  await page.getByRole('button',{name:'Świat',exact:true}).click();
+  await page.locator('#dbiNavFlyout').getByRole('button',{name:'Mapa świata',exact:true}).click();
+  await page.waitForFunction(()=>Array.isArray(window.lagoonGuardianDraw));
+  assert.deepEqual(await page.evaluate(()=>window.lagoonGuardianDraw),[-23,-31,46,62],'Original guardian artwork is drawn at the original size');
+  await page.getByRole('button',{name:'Postać',exact:true}).click();
+  await page.locator('#dbiNavFlyout').getByRole('button',{name:'Pulpit',exact:true}).click();
   const hp=page.locator('#atlasHp');
   assert.equal(await hp.evaluate(meter=>getComputedStyle(meter).appearance),'none');
   const pixels=PNG.sync.read(await hp.screenshot());
@@ -310,7 +323,15 @@ test('actual online process boots with original published world and supports two
   for(const i of [1,2]){const login='online_player_'+i,password='private-test-only';await req('/api/v1/auth/register',{login,password},null,201);const {token}=await req('/api/v1/auth/login',{login,password});const {id}=await req('/api/v1/characters',{name:'Online player '+i,raceId:'saiyan'},token,201);players.push({id,token});}
   const [a,b]=players,root=p=>'/api/v1/characters/'+p.id;
   await req('/api/v1/gm/content-studio',undefined,a.token,403);
-  assert.equal((await req(root(a)+'/world-map',undefined,a.token)).map.geometryApproved,true);
+  const initialMap=(await req(root(a)+'/world-map',undefined,a.token)).map;
+  assert.equal(initialMap.geometryApproved,true);
+  const guardian=initialMap.markers.find(marker=>marker.label==='Opiekun Laguny');
+  assert.deepEqual([guardian.art,guardian.width,guardian.height,guardian.offsetY,guardian.questId],['assets/opiekun-laguny.png',46,62,3,'lagoon-training-dummies']);
+  for(const image of ['opiekun-laguny.png','krillin-npc.png','roshi-npc.png','bulma-npc.png','drwal.png','rybak.png','zagubiona-kobieta.png','portal-uniwersalny.png','lesny-wojownik-boss.png','posterunek-czerwonej-wstegi.png','world/wysoka-wieza-mundurowi.png','world/wysoka-wieza-oboz.png','world/wysoka-wieza.png','world/polnocna-jaskinia.png']){
+   const resource=await fetch(base+'/engine-art/'+image);
+   assert.equal(resource.status,200,image);
+   assert.equal(resource.headers.get('content-type'),'image/png',image);
+  }
   await req(root(a)+'/world-presence',{},a.token);
   assert.ok((await req(root(b)+'/world-presence',{},b.token)).peers.some(p=>p.id===a.id));
   await sleep(110);const pos=(await req(root(a)+'/world-position',undefined,a.token)).position;
