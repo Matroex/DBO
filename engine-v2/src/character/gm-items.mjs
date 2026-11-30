@@ -3,6 +3,7 @@ import {grantItem,defaultBagCapacity} from '../inventory/repository.mjs';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export async function grantGmItem(pool,actorId,input){
  if(!input||typeof input.recipientId!=='string'||!uuid.test(input.recipientId)||typeof input.definitionId!=='string'||typeof input.qualityId!=='string'||!Number.isSafeInteger(input.quantity)||input.quantity<1||input.quantity>4000)throw Error('invalid_request');
+ input={...input,recipientId:input.recipientId.toLowerCase()};
  const c=await pool.connect();
  try{
   await c.query('BEGIN');
