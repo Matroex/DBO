@@ -22,3 +22,18 @@ test('future character spawn and remaining pinned quest stages must survive worl
  const valid=reviewWorldDependencies({version:2,maps:[map]},[],[],{starter:{mapId:'a',x:20,y:20},pendingQuests:[{id:'old',stepIndex:1,steps:[{mapId:'removed-completed-map'},{mapId:'a',teleport:{mapId:'a'}}]}]});
  assert.equal(valid.publicationBlocked,false);
 });
+
+test('unclaimed historical pickups prevent removal of their maps and interaction area',()=>{
+ const pickup={id:'old-pickup',mapId:'a',x:160,y:160};
+ const options={pendingPickups:[{pickup,affected:'2'}]};
+ const clean=reviewWorldDependencies({version:2,maps:[map]},[],[],options);
+ assert.equal(clean.publicationBlocked,false);
+ const removed=reviewWorldDependencies({version:2,maps:[]},[],[],options);
+ assert.deepEqual(removed.issues,[{code:'active_pickup_map_missing',mapId:'a',target:pickup.id,affected:2}]);
+ assert.equal(removed.publicationBlocked,true);
+ const blocked={...map,geometry:{...map.geometry,blocked:[[110,110,210,210]]}};
+ assert.equal(reviewWorldDependencies({version:2,maps:[blocked]},[],[],options).issues[0].code,'active_pickup_interaction_blocked');
+ const markerOnly={...map,geometry:{...map.geometry,blocked:[[155,155,165,165]]}};
+ assert.equal(reviewWorldDependencies({version:2,maps:[markerOnly]},[],[],options).publicationBlocked,false);
+ assert.equal(reviewWorldDependencies({version:2,maps:[map]},[],[],{...options,approvedMapIds:[]}).issues[0].code,'active_pickup_map_unapproved');
+});

@@ -1,3 +1,4 @@
+import {readPendingPickupPromises,hasPickupInteraction} from '../content/pending-pickup-promises.mjs';
 import {reviewStoryProgression} from './world-story-review.mjs';
 import {reviewWorldConnectivity} from './world-connectivity-review.mjs';
 import {starterWorldPosition} from './world-starter-position.mjs';
@@ -6,7 +7,7 @@ import {reviewWorldGeometry} from './world-geometry-review.mjs';
 
 // Review the candidate map set against live locations and published definitions.
 // Reports contain only map and definition identities, never player/account data.
-export function reviewWorldDependencies(snapshot,locations,definitions,{starter=null,pendingQuests=[],approvedMapIds=null,previouslyApprovedMapIds=[]}={}){
+export function reviewWorldDependencies(snapshot,locations,definitions,{starter=null,pendingQuests=[],pendingPickups=[],approvedMapIds=null,previouslyApprovedMapIds=[]}={}){
  const geometry=reviewWorldGeometry(snapshot),maps=new Map(snapshot.maps.map(m=>[m.id,m]));
  const issues=[],occupied=new Map(),approved=approvedMapIds===null?null:new Set(approvedMapIds);
  const issue=(code,mapId,target=null)=>issues.push({code,mapId,target});
@@ -44,6 +45,15 @@ export function reviewWorldDependencies(snapshot,locations,definitions,{starter=
    }
   }
  }
+ for(const {pickup:p,affected} of pendingPickups){
+  const m=maps.get(p.mapId);
+  let code=null;
+  if(!m)code='active_pickup_map_missing';
+  else if(approved&&!approved.has(p.mapId))code='active_pickup_map_unapproved';
+  else if(p.x<0||p.y<0||p.x>=m.sizeX*32||p.y>=m.sizeY*32)code='active_pickup_outside_map';
+  else if(!hasPickupInteraction(m.geometry,p))code='active_pickup_interaction_blocked';
+  if(code)issues.push({code,mapId:p.mapId,target:p.id,affected:Number(affected)});
+ }
  const quests=new Map(definitions.filter(d=>d.kind==='quest').map(d=>[d.id,d.data]));
  const enemies=new Map(definitions.filter(d=>d.kind==='enemy').map(d=>[d.id,d.data]));
  const point=(mapId,p,id)=>{
@@ -75,7 +85,7 @@ export function reviewWorldDependencies(snapshot,locations,definitions,{starter=
    if(!e||e.mapId!==m.id||e.mode!==(kind==='mobs'?'mob':'boss'))issue('encounter_missing',m.id,id);
   }
  }
- return {ok:geometry.ok&&issues.length===0,maps:geometry.maps,issues,publicationBlocked:issues.some(i=>i.code.startsWith('occupied_')||i.code.startsWith('active_quest_')||i.code.startsWith('starter_')||i.code==='active_map_regression')};
+ return {ok:geometry.ok&&issues.length===0,maps:geometry.maps,issues,publicationBlocked:issues.some(i=>i.code.startsWith('occupied_')||i.code.startsWith('active_quest_')||i.code.startsWith('active_pickup_')||i.code.startsWith('starter_')||i.code==='active_map_regression')};
 }
 export async function auditWorldDependencies(c,snapshot,{checkConnectivity=false,...activation}={}){
  const {rows:locations}=await c.query('SELECT map_id,position_x,position_y FROM character_world_location');
@@ -83,7 +93,7 @@ export async function auditWorldDependencies(c,snapshot,{checkConnectivity=false
  const {rows:pending}=await c.query(`SELECT p.quest_id AS id,p.revision_id,min(p.step_index) AS step_index,d.data
  FROM character_quest_progress p LEFT JOIN content_definitions d ON d.revision_id=p.revision_id AND d.kind='quest' AND d.definition_id=p.quest_id
  WHERE NOT p.completed GROUP BY p.quest_id,p.revision_id,d.data ORDER BY p.quest_id,p.revision_id`);
- const options={...activation,starter:starterWorldPosition,pendingQuests:pending.map(q=>({id:q.id,stepIndex:Number(q.step_index),steps:q.data?.steps}))};
+ const options={...activation,pendingPickups:await readPendingPickupPromises(c),starter:starterWorldPosition,pendingQuests:pending.map(q=>({id:q.id,stepIndex:Number(q.step_index),steps:q.data?.steps}))};
  const report=reviewWorldDependencies(snapshot,locations,definitions,options);
  return checkConnectivity?{...report,connectivity:reviewWorldConnectivity(snapshot,definitions,options),story:reviewStoryProgression(snapshot.maps,definitions,{starterMapId:starterWorldPosition.mapId})}:report;
 }

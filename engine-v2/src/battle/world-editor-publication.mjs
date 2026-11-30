@@ -39,7 +39,7 @@ export class WorldEditorPublication {
    const review=reviewWorldGeometry(row.snapshot);
    if(existing){await c.query('COMMIT');return {publicationId,approvedMapIds:existing.approved_map_ids,review,replayed:true};}
    // Players may have moved after candidate publication. Recheck at activation, not just staging.
-   await c.query('LOCK TABLE character_quest_progress, character_world_location IN SHARE MODE NOWAIT');
+   await c.query('LOCK TABLE character_map_pickup_claims, character_quest_progress, character_world_location IN SHARE MODE NOWAIT');
    const approvedMapIds=review.maps.filter(m=>m.ok).map(m=>m.mapId);
    if(!approvedMapIds.length)throw Error('geometry_review_failed');
    const active=await readActiveWorldPublication(c);
@@ -59,7 +59,7 @@ export class WorldEditorPublication {
   if(draft?.revision_id!==revisionId)throw Error('editor_revision_conflict');
   const {rows:[head]}=await c.query('SELECT publication_id FROM world_editor_publication_head WHERE singleton=true FOR UPDATE');
   if((head?.publication_id??null)!==expectedPublicationId)throw Error('editor_publication_conflict');
-  await c.query('LOCK TABLE character_quest_progress, character_world_location IN SHARE MODE NOWAIT');
+  await c.query('LOCK TABLE character_map_pickup_claims, character_quest_progress, character_world_location IN SHARE MODE NOWAIT');
   const {rows:[candidate]}=await c.query('SELECT snapshot FROM world_editor_revisions WHERE id=$1',[revisionId]);
   if(!candidate)throw Error('editor_revision_conflict');
   const compatibility=await auditWorldDependencies(c,candidate.snapshot);

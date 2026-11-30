@@ -1,3 +1,4 @@
+import {readPendingPickupPromises,reviewPendingPickupContent} from './pending-pickup-promises.mjs';
 import {auditPendingQuestObjectives} from './studio-quest-objectives.mjs';
 import {auditCustomAssetReferences} from './custom-assets.mjs';
 import {reviewStoryProgression} from '../battle/world-story-review.mjs';
@@ -10,10 +11,11 @@ const hash=rows=>createHash('sha256').update(JSON.stringify(canonical(rows))).di
 // Map catalog order is incidental; preserve ordering within each map definition.
 const fingerprint=(revisionId,rows,maps)=>hash([revisionId,rows,[...maps].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0)]);
 const runtimeAudits=[auditPersistedItems,auditPersistedIdentities,auditPendingTournamentRewards,auditActiveBattleCatalogs,auditPendingQuestRewards,auditPendingDailyRewards,auditPendingCraftRewards];
-async function auditRuntime(c,id,definitions){
+async function auditRuntime(c,id,definitions,maps){
  const issues=[];
  for(const audit of runtimeAudits)issues.push(...(await audit(c,id)).issues);
  issues.push(...(await auditPendingQuestObjectives(c,id,definitions)).issues);
+ issues.push(...reviewPendingPickupContent(await readPendingPickupPromises(c),definitions,maps).issues);
  return {ok:issues.length===0,issues};
 }
 const readDefinitions=async(c,id)=>(await c.query('SELECT kind,definition_id AS id,data FROM content_definitions WHERE revision_id=$1 ORDER BY kind,definition_id',[id])).rows;
@@ -29,7 +31,7 @@ export class StudioPublication{
   const rows=await readDefinitions(this.pool,revisionId),maps=await loadMaps();
   const report=auditStudioContent(rows,maps);
   const artIssues=await auditCustomAssetReferences(this.pool,rows.map(r=>r.data));report.issues.push(...artIssues);report.ok=report.ok&&!artIssues.length;
-  const runtime=await auditRuntime(this.pool,revisionId,rows);
+  const runtime=await auditRuntime(this.pool,revisionId,rows,maps);
   const story=reviewStoryProgression(maps,rows);
   return {...report,story,ok:report.ok&&runtime.ok,runtimeIssues:runtime.issues,fingerprint:fingerprint(revisionId,rows,maps)};
  }
@@ -49,12 +51,12 @@ export class StudioPublication{
    if(!restore&&target.parent_revision_id!==base.id)throw Error('content_revision_conflict');
    // In the disposable lab, refuse publication while any audited gameplay table
    // is being modified. NOWAIT avoids deadlocks with character-first transactions.
-   await c.query("LOCK TABLE active_world_battles, daily_activity_day_rules, character_daily_activities, character_mail, character_quest_progress, character_techniques, characters, craft_attempts, inventory_items, market_offers, tournaments IN SHARE MODE NOWAIT");
+   await c.query("LOCK TABLE active_world_battles, daily_activity_day_rules, character_daily_activities, character_mail, character_map_pickup_claims, character_quest_progress, character_techniques, characters, craft_attempts, inventory_items, market_offers, tournaments IN SHARE MODE NOWAIT");
    const rows=await readDefinitions(c,revisionId),maps=await loadMaps(c);
    if(fingerprint(revisionId,rows,maps)!==expectedFingerprint)throw Error('content_review_conflict');
    const report=auditStudioContent(rows,maps);
    if(!report.ok||(await auditCustomAssetReferences(c,rows.map(r=>r.data))).length)throw Error('content_audit_failed');
-   if(!(await auditRuntime(c,revisionId,rows)).ok)throw Error('content_runtime_conflict');
+   if(!(await auditRuntime(c,revisionId,rows,maps)).ok)throw Error('content_runtime_conflict');
    await c.query("UPDATE content_revisions SET status='archived' WHERE id=$1",[base.id]);
    await c.query("UPDATE content_revisions SET status='published' WHERE id=$1",[target.id]);
    await c.query('INSERT INTO content_studio_publication_log(previous_revision_id,revision_id,actor_account_id,action) VALUES($1,$2,$3,$4)',[base.id,target.id,actorAccountId,restore?'restore':'publish']);
