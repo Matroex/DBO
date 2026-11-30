@@ -99,3 +99,16 @@ export async function auditPendingDailyRewards(c,revisionId){
  GROUP BY p.definition_id,p.quality_id ORDER BY p.definition_id,p.quality_id`,[revisionId]);
  return {ok:rows.length===0,issues:rows};
 }
+
+ // Already-paid crafting results must remain deliverable after a content update.
+export async function auditPendingCraftRewards(c,revisionId){
+ const {rows}=await c.query(`WITH pending AS (
+ SELECT a.result->>'definitionId' AS definition_id,old.data AS pinned
+ FROM craft_attempts a LEFT JOIN content_definitions old ON old.revision_id=a.revision_id AND old.kind='item' AND old.definition_id=a.result->>'definitionId'
+ WHERE a.status='pending'
+ ) SELECT 'craft_reward' AS source,p.definition_id,'common' AS quality_id,'missing_pending_reward' AS reason,count(*)::text AS affected
+ FROM pending p LEFT JOIN content_definitions d ON d.revision_id=$1 AND d.kind='item' AND d.definition_id=p.definition_id
+ WHERE p.pinned IS NULL OR d.definition_id IS NULL OR d.data->'stackable' IS DISTINCT FROM 'false'::jsonb OR d.data->>'slot' IS DISTINCT FROM p.pinned->>'slot' OR NOT COALESCE((d.data->'qualityIds') ? 'common',false)
+ GROUP BY p.definition_id ORDER BY p.definition_id`,[revisionId]);
+ return {ok:rows.length===0,issues:rows};
+}

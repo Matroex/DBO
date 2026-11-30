@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import pg from 'pg';
-import {auditPersistedItems,auditPersistedIdentities,auditPendingTournamentRewards,auditActiveBattleCatalogs,auditPendingQuestRewards} from '../src/content/studio-runtime-compatibility.mjs';
+import {auditPersistedItems,auditPersistedIdentities,auditPendingTournamentRewards,auditActiveBattleCatalogs,auditPendingQuestRewards,auditPendingCraftRewards} from '../src/content/studio-runtime-compatibility.mjs';
 test('runtime compatibility SQL recognizes both equipment sets and missing content',async()=>{
  const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
  const c=await pool.connect();
@@ -163,5 +163,26 @@ test('active world SQL follows approved ancestry and ignores unapproved candidat
   assert.equal((await readActiveWorldPublication(c)).id,p3);
   await c.query('DELETE FROM world_geometry_approvals WHERE publication_id=ANY($1::uuid[])',[[p1,p3]]);
   assert.equal(await readActiveWorldPublication(c),null);
+ }finally{await c.query('ROLLBACK');c.release();await pool.end();}
+});
+
+test('content publication preserves already paid crafting results',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL}),c=await pool.connect();
+ try{
+  await c.query('BEGIN');
+  await c.query('CREATE TEMP TABLE craft_attempts(revision_id uuid,status text,result jsonb) ON COMMIT DROP');
+  await c.query('CREATE TEMP TABLE content_definitions(revision_id uuid,kind text,definition_id text,data jsonb) ON COMMIT DROP');
+  const old=randomUUID(),next=randomUUID(),item={slot:'chi',stackable:false,qualityIds:['common','rare']};
+  await c.query("INSERT INTO content_definitions VALUES($1,'item','chi',$3),($2,'item','chi',$3)",[old,next,JSON.stringify(item)]);
+  await c.query("INSERT INTO craft_attempts VALUES($1,'pending',$2),($1,'discarded',$3)",[old,JSON.stringify({definitionId:'chi'}),JSON.stringify({definitionId:'absent'})]);
+  assert.deepEqual(await auditPendingCraftRewards(c,next),{ok:true,issues:[]});
+  for(const incompatible of [{...item,qualityIds:['rare']},{...item,stackable:true},{...item,slot:'bron'}]){
+   await c.query('UPDATE content_definitions SET data=$2 WHERE revision_id=$1',[next,JSON.stringify(incompatible)]);
+   assert.deepEqual((await auditPendingCraftRewards(c,next)).issues,[{source:'craft_reward',definition_id:'chi',quality_id:'common',reason:'missing_pending_reward',affected:'1'}]);
+  }
+  await c.query('DELETE FROM content_definitions WHERE revision_id=$1',[next]);
+  assert.equal((await auditPendingCraftRewards(c,next)).ok,false);
+  await c.query("UPDATE craft_attempts SET status='claimed'");
+  assert.deepEqual(await auditPendingCraftRewards(c,next),{ok:true,issues:[]});
  }finally{await c.query('ROLLBACK');c.release();await pool.end();}
 });

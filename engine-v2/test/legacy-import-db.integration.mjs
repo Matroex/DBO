@@ -151,3 +151,31 @@ test('native northern pickup import preserves the pending ball and blocks duplic
   assert.equal((await pool.query("SELECT quantity::text FROM inventory_items WHERE character_id=$1 AND definition_id='quest-three-star-ball'",[hero.id])).rows[0].quantity,'1');
  }finally{await pool.end();}
 });
+
+test('legacy pending crafting can be claimed or discarded exactly once without charging again',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ try{
+  const {listCrafts,finishCraft}=await import('../src/inventory/craft.mjs');
+  const suffix=randomUUID().slice(0,8),account=await new AuthService(pool).register('craftimport_'+suffix,'test-password');
+  const characters=['claim','discard'].map(action=>({character:{id:randomUUID(),name:action+' '+suffix,race:'Saiyan',level:10,stats:{strength:4,speed:5,endurance:6,intelligence:2,ki:2}},save:{dboidle_craft_pending_v1_:'smith-chi-1~0~q0',dboidle_gold_v1_:'12345',dboidle_smith_exp_v1_:'100'}}));
+  const bundle={format:'dboidle-test-export-v1',catalog:[],accounts:[{login:'old-craft',characters}]};
+  const input={bundle,legacyLogin:'old-craft',accountId:account.id};
+  assert.deepEqual(await importLegacyTestAccount(pool,input),{created:2,replayed:0});
+  assert.deepEqual(await importLegacyTestAccount(pool,input),{created:0,replayed:2});
+  const {rows:heroes}=await pool.query('SELECT id,name FROM characters WHERE account_id=$1',[account.id]);
+  for(const hero of heroes){
+   const action=hero.name.startsWith('claim')?'claim':'discard',ctx={accountId:account.id,characterId:hero.id};
+   const before=await listCrafts(pool,ctx);
+   assert.equal(before.pending.definitionId,'smith-chi-1');
+   assert.equal(before.pending.legacyImported,true);
+   const request={...ctx,operationId:before.pending.operationId,action};
+   const first=await finishCraft(pool,request);
+   assert.equal(first.status,action==='claim'?'claimed':'discarded');
+   assert.deepEqual(await finishCraft(pool,request),first);
+   assert.equal((await listCrafts(pool,ctx)).pending,null);
+   assert.equal((await pool.query("SELECT count(*)::int AS n FROM inventory_items WHERE character_id=$1 AND definition_id='smith-chi-1' AND quality_id='common'",[hero.id])).rows[0].n,action==='claim'?1:0);
+   assert.equal((await pool.query("SELECT balance::text FROM wallets WHERE character_id=$1 AND currency_id='gold'",[hero.id])).rows[0].balance,'12345');
+   assert.equal((await pool.query('SELECT experience FROM character_smith_progress WHERE character_id=$1',[hero.id])).rows[0].experience,100);
+  }
+ }finally{await pool.end();}
+});
