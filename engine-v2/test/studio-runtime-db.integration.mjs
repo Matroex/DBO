@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import pg from 'pg';
-import {auditPersistedItems,auditPersistedIdentities,auditPendingTournamentRewards,auditActiveBattleCatalogs} from '../src/content/studio-runtime-compatibility.mjs';
+import {auditPersistedItems,auditPersistedIdentities,auditPendingTournamentRewards,auditActiveBattleCatalogs,auditPendingQuestRewards} from '../src/content/studio-runtime-compatibility.mjs';
 test('runtime compatibility SQL recognizes both equipment sets and missing content',async()=>{
  const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
  const c=await pool.connect();
@@ -75,5 +75,29 @@ test('active battles preserve pinned item catalogs across revision changes',asyn
   assert.equal((await auditActiveBattleCatalogs(c,next)).ok,false);
   await c.query("UPDATE active_world_battles SET status='finished'");
   assert.deepEqual(await auditActiveBattleCatalogs(c,next),{ok:true,issues:[]});
+ }finally{await c.query('ROLLBACK');c.release();await pool.end();}
+});
+
+test('remaining quest rewards retain pinned qualities and technique identities',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ const c=await pool.connect();
+ try{
+  await c.query('BEGIN');
+  await c.query('CREATE TEMP TABLE character_quest_progress(revision_id uuid,quest_id text,step_index integer,completed boolean) ON COMMIT DROP');
+  await c.query('CREATE TEMP TABLE content_definitions(revision_id uuid,kind text,definition_id text,data jsonb) ON COMMIT DROP');
+  const old=randomUUID(),next=randomUUID();
+  const item={slot:'materiał',stackable:true,qualityIds:['common','rare'],defaultQualityId:'rare'};
+  const quest={steps:[{rewardType:'item',rewardItem:'already-claimed'},{rewards:[{type:'item',item:'future-item',amount:1},{type:'technique-unlock',item:'future-beam',amount:1}]},{rewardType:'item',rewardItem:'legacy-reward',rewardAmount:1}]};
+  await c.query("INSERT INTO content_definitions VALUES($1,'quest','journey',$3),($1,'item','future-item',$4),($2,'item','future-item',$4),($1,'item','legacy-reward',$4),($2,'item','legacy-reward',$4),($2,'technique','future-beam','{}')",[old,next,JSON.stringify(quest),JSON.stringify(item)]);
+  await c.query("INSERT INTO character_quest_progress VALUES($1,'journey',1,false)",[old]);
+  assert.deepEqual(await auditPendingQuestRewards(c,next),{ok:true,issues:[]});
+  await c.query("DELETE FROM content_definitions WHERE revision_id=$1 AND definition_id IN ('future-beam','legacy-reward')",[next]);
+  await c.query("UPDATE content_definitions SET data=$2 WHERE revision_id=$1 AND definition_id='future-item'",[next,JSON.stringify({...item,qualityIds:['common'],defaultQualityId:'common'})]);
+  const result=await auditPendingQuestRewards(c,next);
+  assert.equal(result.ok,false);
+  assert.deepEqual(result.issues.map(r=>[r.definition_id,r.quality_id]),[['future-beam',null],['future-item','rare'],['legacy-reward','rare']]);
+  assert.ok(result.issues.every(r=>r.source==='quest_reward'&&r.reason==='missing_pending_reward'));
+  await c.query("UPDATE character_quest_progress SET completed=true");
+  assert.deepEqual(await auditPendingQuestRewards(c,next),{ok:true,issues:[]});
  }finally{await c.query('ROLLBACK');c.release();await pool.end();}
 });
