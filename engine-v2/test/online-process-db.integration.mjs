@@ -114,6 +114,21 @@ async function checkBrowser(base,snapshot,pool,playerId){
   assert.equal(await travel.getByRole('button',{name:/Rozpocznij podróż/}).isDisabled(),true);
   assert.match(await travel.locator('.dbi-ft-map-panel').evaluate(panel=>getComputedStyle(panel).borderImageSource),/planner-frame-clean/);
 
+  await page.getByRole('button',{name:'Postać',exact:true}).click();
+  await page.locator('#dbiNavFlyout').getByRole('button',{name:'Aktywności',exact:true}).click();
+  const daily=page.locator('section[data-page="daily"]');
+  await daily.locator('.dbi-daily-card').first().waitFor({state:'visible'});
+  assert.equal(await daily.locator('.dbi-daily-card').count(),3);
+  assert.match(await daily.locator('.dbi-daily-card').first().evaluate(panel=>getComputedStyle(panel).borderImageSource),/planner-frame-clean/);
+  await page.getByRole('button',{name:'Aktywności',exact:true}).click();
+  await page.locator('#dbiNavFlyout').getByRole('button',{name:'Pole bitwy',exact:true}).click();
+  await page.locator('.dbi-arena-table tbody tr').first().waitFor({state:'visible'});
+  assert.equal(await page.locator('.dbi-arena-table th').count(),4);
+  await page.getByRole('button',{name:'Aktywności',exact:true}).click();
+  await page.locator('#dbiNavFlyout').getByRole('button',{name:'Turniej',exact:true}).click();
+  await page.locator('.dbi-tournament-table tbody tr').first().waitFor({state:'visible'});
+  assert.equal(await page.locator('.dbi-tournament-table tbody tr').count(),3);
+
   const tower=snapshot.maps.find(m=>m.id==='mountainLake').dungeon;
   await pool.query('UPDATE characters SET level=50 WHERE id=$1',[playerId]);
   await pool.query("UPDATE character_world_location SET map_id='mountainLake',position_x=$2,position_y=$3 WHERE character_id=$1",[playerId,tower.x,tower.y]);

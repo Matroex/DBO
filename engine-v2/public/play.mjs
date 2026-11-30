@@ -19,7 +19,7 @@ let busy=false,view=null,world=null,upgradeSelection=null,layout=null,lastActivi
 const selectedQuest=()=>world?.catalog?.find(q=>q.id===$('questId').value);
 const id=()=>$('character').value;
 function lines(target,values){$(target).replaceChildren(...values.map(value=>{const p=document.createElement('p');p.textContent=value;return p;}));}
-const menuGroups=[['ŚWIAT',[['Mapa świata','world'],['Przedmioty na mapie','pickups']]],['POSTAĆ',[['Pulpit','dashboard'],['Statystyki','stats'],['Profil Postaci','profile'],['Walka','combat'],['Ekwipunek','inventory'],['Misje','quests']]],['AKTYWNOŚCI',[['Aktywności dzienne','daily'],['Trening','training'],['Rozwój Duchowy','spirit'],['Pole Bitwy','arena'],['Turnieje','tournament'],['Szybka podróż','fast-travel']]],['WZMOCNIENIA',[['Techniki','techniques'],['Umiejętności','skills'],['Ulepszanie','smith'],['Kowalstwo','smith']]]];
+const menuGroups=[['ŚWIAT',[['Mapa świata','world'],['Przedmioty na mapie','pickups']]],['POSTAĆ',[['Pulpit','dashboard'],['Statystyki','stats'],['Profil Postaci','profile'],['Walka','combat'],['Ekwipunek','inventory'],['Misje','quests'],['Aktywności','daily']]],['AKTYWNOŚCI',[['Turniej','tournament'],['Pole bitwy','arena'],['Trening','training'],['Rozwój Duchowy','spirit'],['Szybka podróż','fast-travel']]],['WZMOCNIENIA',[['Techniki','techniques'],['Umiejętności','skills'],['Ulepszanie','smith'],['Kowalstwo','smith']]]];
 let currentPage='dashboard',currentLabel='Pulpit',guildRequest=0;
 function showPage(page,label){
  if(currentPage==='smith'&&smithLocked()&&(page!==currentPage||label!==currentLabel)){ $('gameStatus').textContent='Najpierw zakończ lub odzyskaj wynik operacji kowalskiej.';return; }
@@ -519,17 +519,25 @@ function renderTournamentBracket(){
 function renderTournament(){
  if(!tournamentData||currentPage!=='tournament')return;
  const t=tournamentData,phase={before:'Zapisy od 15:00',open:'Zapisy otwarte do 18:00',closed:'Zapisy zakończone'};
- statRows('tournamentStats',[['Data',t.day],['Status',phase[t.phase]],['Poziom',t.level],['Złoto',t.gold],['Wpisowe','Według kategorii'],['Zapis',t.enrollment??'Brak']]);
+ const stats=$('tournamentStats');stats.replaceChildren();
+ for(const value of ['🕒 Zapisy: 15:00–18:00','👥 '+t.capacity+' uczestników w kategorii','📅 '+t.day]){
+  const label=document.createElement('span');label.textContent=value;stats.append(label);
+ }
  const host=$('tournamentCategories');host.replaceChildren();
  for(const cat of t.categories){
-  const section=document.createElement('div'),title=document.createElement('h3'),info=document.createElement('p'),button=document.createElement('button');
-  title.textContent='Poziom '+cat.category;
-  info.textContent=cat.entrants.length+' / '+t.capacity+' uczestników · wpisowe: '+cat.fee+' złota · nagroda: '+cat.goldReward+' złota, '+cat.premium+' Smoczych Monet i skrzynka';
-  button.type='button';button.textContent=t.enrollment===cat.category?'Zapisano':'Zapisz się';button.disabled=busy||!cat.canEnroll||BigInt(t.gold)<BigInt(cat.fee);
+  const row=host.insertRow();
+  const range=document.createElement('strong');range.textContent=cat.category+' LVL';row.insertCell().append(range);
+  const seats=document.createElement('strong');seats.textContent=cat.entrants.length+' / '+t.capacity;row.insertCell().append(seats);
+  const status=document.createElement('span');status.className='dbi-tournament-status';
+  status.textContent=cat.result?'Rozstrzygnięty':cat.entrants.length>=t.capacity?'Komplet uczestników':phase[t.phase];
+  row.insertCell().append(status);
+  const enrollment=row.insertCell(),button=document.createElement('button');
+  button.type='button';button.textContent=t.enrollment===cat.category?'✓ Zapisano':'Zapisz się · '+BigInt(cat.fee).toLocaleString('pl-PL')+' złota';
+  button.disabled=busy||!cat.canEnroll||BigInt(t.gold)<BigInt(cat.fee);
   button.onclick=()=>{if(!busy&&window.confirm('Zapisać się na turniej za '+cat.fee+' złota?'))void submitTournament(cat.category,cat.revisionId);};
   const entrants=document.createElement('details'),summary=document.createElement('summary');summary.textContent='Uczestnicy';entrants.append(summary);
   for(const p of cat.entrants){const line=document.createElement('p');line.textContent=p.name+' · poziom '+p.level;entrants.append(line);}
-  section.append(title,info,button,entrants);host.append(section);
+  enrollment.append(button,entrants);
  }
  lines('tournamentHistory',t.history.length?t.history.map(h=>h.day+' · '+h.category+' · '+(h.winner?.id===id()?'Zwycięstwo':'Zwycięzca: '+(h.winner?.name??'—'))):['Brak zakończonych turniejów.']);
  renderTournamentBracket();
@@ -556,23 +564,33 @@ let arenaRequest=0,arenaData=null,arenaLoadedAt=0;
 const arenaPending=new Map(),arenaRefreshPending=new Map();
 function clearArena(){
  arenaRequest++;arenaData=null;arenaPending.clear();arenaRefreshPending.clear();
- for(const key of ['arenaStats','arenaOpponents','arenaResult','arenaStatus'])$(key).replaceChildren();
+ for(const key of ['arenaStats','arenaOpponents','arenaResult','arenaStatus','arenaRefreshInfo','arenaFightCount'])$(key).replaceChildren();
 }
 function renderArena(){
  if(!arenaData||currentPage!=='arena')return;
  const a=arenaData,elapsed=Math.floor((Date.now()-arenaLoadedAt)/1000);
- statRows('arenaStats',[['Ranking',a.self.rank],['Sława',a.self.fame],['Losowania',a.refreshes+' / '+a.refreshLimit],['Pojedynki',a.fights+' / '+a.fightLimit]]);
+ const stats=$('arenaStats');stats.replaceChildren();
+ for(const [label,value] of [['Aktualny ranking',a.self.rank==null?'—':'#'+a.self.rank],['Aktualna sława',a.self.fame]]){
+  const card=document.createElement('div'),caption=document.createElement('small'),number=document.createElement('strong');
+  caption.textContent=label;number.textContent=value;card.append(caption,number);stats.append(card);
+ }
+ $('arenaRefreshInfo').textContent='Odświeżenia: '+a.refreshes+' / '+a.refreshLimit+' dzisiaj';
+ $('arenaFightCount').textContent='Limit pojedynków: '+a.fights+' / '+a.fightLimit;
  $('arenaDraw').disabled=busy||(a.refreshes>=a.refreshLimit&&!arenaRefreshPending.has(id()));
  const host=$('arenaOpponents');host.replaceChildren();
- if(!a.opponents.length)host.textContent='Brak dostępnych przeciwników.';
+ if(!a.opponents.length){
+  const cell=host.insertRow().insertCell();cell.colSpan=4;cell.className='dbi-arena-empty';cell.textContent='Brak dostępnych przeciwników.';
+ }
  for(const o of a.opponents){
-  const row=document.createElement('div');row.className='dbi-stat-row';
-  const name=document.createElement('span');name.textContent=o.name+' · poz. '+o.level+' · #'+o.rank+' · sława '+o.fame+(o.cost!=='0'?' · koszt '+o.cost:'');
-  const button=document.createElement('button');button.type='button';
+  const row=host.insertRow();
+  for(const value of [o.name+' · poz. '+o.level,'#'+o.rank,o.fame])row.insertCell().textContent=value;
+  const fight=row.insertCell();
+  if(o.cost!=='0'){const cost=document.createElement('small');cost.className='dbi-arena-warning';cost.textContent='Koszt sławy: '+o.cost;fight.append(cost);}
+  const button=document.createElement('button');button.type='button';button.className='dbi-arena-fight';
   const seconds=Math.max(0,o.cooldown_seconds-elapsed);
   button.textContent=seconds?formatRemaining(seconds):'Walcz';button.disabled=busy||seconds>0||a.fights>=a.fightLimit;
   button.onclick=()=>{if(!busy&&window.confirm('Rozpocząć pojedynek z '+o.name+'?'))void submitArenaFight(o.id);};
-  row.append(name,button);host.append(row);
+  fight.append(button);
  }
 }
 async function refreshArena(draw=false){
@@ -1200,10 +1218,16 @@ const questRequirementLabels={none:'Rozmowa',level:'Osiągnij poziom',kill:'Poko
 function renderQuestJournal(w){
  const journal=$('questState');journal.replaceChildren();
  for(const q of w?.quests??[]){
-  const row=document.createElement('div');row.className='engine-quest-journal-row';const catalog=w.catalog?.find(x=>x.id===q.quest_id);
-  row.textContent=(q.name??catalog?.name??q.quest_id)+' · '+(q.completed?'Zakończone':'Etap '+(q.step_index+1)+(q.total_steps?'/'+q.total_steps:''));if(!q.completed&&q.map_id&&q.map_id!==w?.map?.id)row.title='Etap w innej lokacji';journal.append(row);
+  const row=document.createElement('article');row.className='dbi-mission-entry';
+  const headline=document.createElement('div');headline.className='dbi-mission-top';
+  const copy=document.createElement('div'),name=document.createElement('h3'),state=document.createElement('span'),count=document.createElement('strong');
+  const catalog=w.catalog?.find(x=>x.id===q.quest_id);
+  name.textContent=q.name??catalog?.name??q.quest_id;
+  state.textContent=q.completed?'Zakończone':q.map_id&&q.map_id!==w?.map?.id?'Etap w innej lokacji':'Zadanie aktywne';
+  count.textContent=q.completed?'✓':(q.step_index+1)+(q.total_steps?' / '+q.total_steps:'');
+  copy.append(name,state);headline.append(copy,count);row.append(headline);journal.append(row);
  }
- if(!journal.children.length)journal.textContent='Nie rozpoczęto żadnej misji.';
+ if(!journal.children.length){const empty=document.createElement('div');empty.className='dbi-missions-empty';empty.textContent='Nie rozpoczęto żadnej misji.';journal.append(empty);}
  const cards=$('questCards');cards.replaceChildren();
  for(const q of w?.catalog??[]){
   const button=document.createElement('button');button.type='button';button.className='engine-quest-card';button.disabled=busy;
@@ -1474,19 +1498,46 @@ async function refreshDaily(claim=null){
   const data=buying?await api.buySenzu(character,pending.id,pending.price):claim?await api.claimDaily(character,claim.day,claim.taskId):await api.daily(character);
   if(buying)pendingSenzuOps.delete(character);
   if(!current())return;
-  $('dailySummary').textContent=data.day+' · '+data.points+'/'+data.displayTarget+' pkt · '+data.coins+' smoczych monet · za komplet: '+data.completePoints+' pkt · reset o 00:00 (Polska)';
+  $('dailySummary').textContent='Postęp: '+data.points+' / '+data.displayTarget+' pkt · '+data.completePoints+' pkt za komplet';
+  $('dailyProgress').style.width=Math.min(100,Number(data.points)/data.displayTarget*100)+'%';
+  const track=$('dailyProgress').parentElement;
+  for(const old of track.querySelectorAll('.dbi-daily-milestone'))old.remove();
+  for(const value of [...new Set([7,14,21,data.displayTarget].filter(value=>value<=data.displayTarget))]){
+   const milestone=document.createElement('span');milestone.className='dbi-daily-milestone';
+   milestone.textContent=value;milestone.style.left=value/data.displayTarget*100+'%';track.append(milestone);
+  }
+  $('dailyCount').textContent='Licznik dziennych aktywności: '+data.tasks.filter(task=>task.claimed).length+' / '+data.tasks.length+' · Reset o 00:00';
+  $('dailyCoins').textContent=BigInt(data.coins).toLocaleString('pl-PL');
   const names={kills:'Pokonane potwory',bosses:'Pokonani bossowie',quests:'Wykonane zadania'};
   for(const task of data.tasks){
-   const section=document.createElement('section'),title=document.createElement('h3');title.textContent=task.title;section.append(title);
-   for(const goal of task.conditions){const p=document.createElement('p');p.textContent=names[goal.key]+': '+goal.value+'/'+goal.goal;section.append(p);}
-   const reward=document.createElement('p');reward.textContent='Nagroda: '+[...(task.reward.coins?[task.reward.coins+' Smoczych Monet']:[]),...task.reward.items.map(i=>i.name+' ×'+i.quantity)].join(' + ');section.append(reward);
-   const button=document.createElement('button');button.type='button';button.disabled=task.claimed||!task.ready;button.textContent=task.claimed?'Odebrano':'Odbierz';button.onclick=()=>void refreshDaily({day:data.day,taskId:task.id});section.append(button);
+   const section=$('dailyTaskTemplate').content.firstElementChild.cloneNode(true);
+   section.querySelector('h3').textContent=task.title;
+   const conditions=section.querySelector('.dbi-daily-conditions');
+   for(const goal of task.conditions){
+    const row=$('dailyConditionTemplate').content.firstElementChild.cloneNode(true);
+    row.querySelector('span').textContent=names[goal.key]??goal.key;
+    row.querySelector('b').textContent=Math.min(goal.value,goal.goal)+' / '+goal.goal;
+    row.querySelector('.dbi-daily-bar>div').style.width=Math.min(100,goal.value/goal.goal*100)+'%';
+    conditions.append(row);
+   }
+   section.querySelector('.dbi-daily-reward').textContent='Nagroda: '+[...(task.reward.coins?[task.reward.coins+' Smoczych Monet']:[]),...task.reward.items.map(i=>i.name+' ×'+i.quantity)].join(' + ');
+   const button=section.querySelector('button');
+   button.disabled=task.claimed||!task.ready;button.dataset.pending=button.disabled?'1':'0';
+   button.textContent=task.claimed?'Odebrano':'Odbierz';button.onclick=()=>void refreshDaily({day:data.day,taskId:task.id});
    $('dailyTasks').append(section);
   }
   senzuQuote=data.shop;
-  const beanNames={'zen-bean-red':'Czerwona fasolka','zen-bean-blue':'Niebieska fasolka','zen-bean-green':'Zielona fasolka','zen-bean-purple':'Fioletowa fasolka'};
-  $('senzuOffer').textContent=data.shop.enabled?'Torebka Fasolek Senzu · koszt: '+data.shop.price+' Smoczych Monet · '+data.shop.contents.map(r=>(beanNames[r.itemId]??r.itemId)+' ×'+r.quantity).join(', ')+' · bez limitu zakupów':'Oferta niedostępna.';
+  const beans={'zen-bean-red':['Czerwona fasolka','red'],'zen-bean-blue':['Niebieska fasolka','blue'],'zen-bean-green':['Zielona fasolka','green'],'zen-bean-purple':['Fioletowa fasolka','purple']};
+  $('senzuOffer').textContent=data.shop.enabled?data.shop.price+' Smoczych Monet':'Oferta niedostępna';
+  const contents=$('senzuContents');contents.replaceChildren();
+  for(const reward of data.shop.contents){
+   const row=document.createElement('div');row.className='dbi-senzu-bag-row';
+   const bean=beans[reward.itemId];
+   if(bean){const icon=new Image();icon.src='/engine-art/items/fasolka-zen-'+bean[1]+'.png';icon.alt='';row.append(icon);}
+   row.append((bean?.[0]??reward.itemId)+' ×'+reward.quantity); contents.append(row);
+  }
   $('buySenzu').disabled=!data.shop.enabled||BigInt(data.coins)<BigInt(data.shop.price);
+  $('buySenzu').dataset.pending=$('buySenzu').disabled?'1':'0';
   $('dailyStatus').textContent=buying?'Kupiono torebkę Senzu.':claim?'Nagroda rozliczona.':'';
   if(claim)await refresh();
  }catch(e){if(['shop_price_conflict','shop_unavailable','insufficient_funds','inventory_full'].includes(e.message))pendingSenzuOps.delete(character);if(current())$('dailyStatus').textContent='Nie udało się pobrać lub odebrać aktywności: '+e.message;}
