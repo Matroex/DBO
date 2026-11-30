@@ -1,3 +1,4 @@
+import {recordDailyActivity,countsDailyQuest} from '../character/daily-activities.mjs';
 import {lockWorldGameplay} from '../battle/world-gameplay-lock.mjs';
 import {projectQuestCatalog} from './quest-catalog.mjs';
 import {unlockQuestTechnique,loadOwnedTechniques} from '../character/technique-catalog.mjs';
@@ -275,6 +276,7 @@ export class QuestService{
     if(moved.rowCount!==1)throw Error('quest_wrong_map');
    }
    const next=expectedStep+1;
+   if(countsDailyQuest(questId,expectedStep,next===q.steps.length))await recordDailyActivity(c,{characterId,kind:'quests'});
    return (await c.query('UPDATE character_quest_progress SET step_index=$3,completed=$4,updated_at=now() WHERE character_id=$1 AND quest_id=$2 RETURNING *',[characterId,questId,next,next===q.steps.length])).rows[0];
   });
  }

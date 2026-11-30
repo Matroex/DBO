@@ -23,7 +23,7 @@ await request('/api/v1/ready');
 const runtime=await request('/api/v1/runtime');
 assert.equal(runtime.databaseReady,true);
 assert.equal(runtime.mode,'lab');
-for(const name of ['accounts','characters','knowledge','worldMap','worldPosition','worldBattle','quests','contentStudio','worldEditor'])assert.equal(runtime.modules[name],'enabled',name);
+for(const name of ['accounts','characters','daily','knowledge','worldMap','worldPosition','worldBattle','quests','contentStudio','worldEditor'])assert.equal(runtime.modules[name],'enabled',name);
 const home=await fetch(new URL('/',base),{redirect:'manual'});
 assert.equal(home.status,302);assert.equal(home.headers.get('location'),'/play');
 const [first,second]=await Promise.all([player(1,'saiyan'),player(2,'ziemianin')]);

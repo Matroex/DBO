@@ -67,6 +67,8 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch}={}){
   move:(id,itemId,destination)=>post(character(id,'/inventory'),{action:'move',itemId,destination}),
   equip:(id,itemId,set,slot)=>post(character(id,'/inventory'),{action:'equip',itemId,set,slot}),
   unequip:(id,set,slot)=>post(character(id,'/inventory'),{action:'unequip',set,slot}),
+  daily:id=>request(character(id,'/daily')),
+  claimDaily:(id,day,taskId)=>post(character(id,'/daily/claim'),{day,taskId}),
   training:id=>request(character(id,'/training')),
   previewTraining:(id,attribute,hours)=>post(character(id,'/training/preview'),{attribute,hours}),
   startTraining:(id,attribute,hours)=>post(character(id,'/training/start'),{attribute,hours}),

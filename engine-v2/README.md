@@ -64,3 +64,6 @@ W World Editor zapisz szkic i użyj **Sprawdź szkic przed publikacją**. Raport
 Ruch, portale, teleporty fabularne i rozpoczynanie walk blokują publikację map na czas odczytu geometrii oraz rozliczenia transakcji. Równoległa publikacja zwraca konflikt `world_publication_busy` zamiast wykonywać operację na nieaktualnym świecie. Blokady nie serializują zwykłych operacji różnych graczy.
 
 Publikacja świata chroni również stały punkt startu nowych postaci w Lagunie oraz mapy i punkty teleportacji wymagane przez nierozliczone etapy misji przypiętych do poprzednich wersji zawartości. Usunięcie ukończonego etapu samo w sobie nie blokuje publikacji. Konflikty wymagają poprawienia szkicu; serwer nie przenosi postaci ani nie resetuje postępów automatycznie.
+
+### Aktywności dzienne
+Serwer zapisuje dzienne liczniki mobów, bossów i zadań według strefy Europe/Warsaw; rozliczenie walki używa czasu zdarzenia. Odbiór nagrody jest transakcyjny i odporny na powtórzenia: Fragment Symbolu i jedna smocza moneta za każdą z trzech aktywności, jeden punkt postępu za komplet. Stare daty nie pozwalają odebrać nagrody po resecie. Panel dostępny w Aktywności → Aktywności dzienne. Sklep, import wcześniejszych liczników i pozostałe szczególne momenty zaliczania starych rozdziałów wymagają jeszcze weryfikacji.

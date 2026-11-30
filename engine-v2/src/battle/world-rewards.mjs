@@ -1,3 +1,4 @@
+import {recordDailyActivity} from '../character/daily-activities.mjs';
 import {randomUUID} from 'node:crypto';
 import {changeDashboardMetric} from '../character/dashboard-metrics.mjs';
 import {defaultItemQuality} from '../content/item-definition.mjs';
@@ -38,6 +39,7 @@ export async function calculateWorldKill(c,row,kill,random=Math.random){
   if(!Number.isSafeInteger(points)||points<0)throw Error('Invalid battle points reward');
   if(points>0)await changeDashboardMetric(c,{characterId:row.character_id,metric:'battlePoints',delta:BigInt(points),operationId:randomUUID()});
  }
+ await recordDailyActivity(c,{characterId:row.character_id,kind:boss?'bosses':'kills',at:new Date(kill.at)});
  await recordQuestKill(c,{characterId:row.character_id,mapId:e.mapId,enemyName:e.name,bossId:boss?e.id:null,variant:e.variant});
  return {xp,gold:BigInt(goldValue),items};
 }

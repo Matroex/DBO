@@ -1,3 +1,5 @@
+import {dailyHandler} from './character/daily-http.mjs';
+import {DailyActivityService} from './character/daily-activities.mjs';
 import { createServer } from 'node:http';
 import {worldMapHandler} from './battle/world-map-http.mjs';
 import {createWorldRuntime} from './battle/world-runtime.mjs';
@@ -122,6 +124,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
  const techniques=service?techniqueHandler(service,pool):null;
  const combatLayouts=service?combatLayoutHandler(service,pool):null;
  // These character services do not require world geometry adapters.
+ const daily=service?dailyHandler(service,new DailyActivityService(pool)):null;
  const training=service?trainingHandler(service,new TrainingService(pool)):null;
  const spirit=service?spiritHandler(service,new SpiritService(pool)):null;
  // Read-only owned battle recovery is independent of map adapters.
@@ -179,12 +182,12 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
     if(req.method!=='GET')result={status:405,body:{error:'method_not_allowed'},headers:{Allow:'GET'}};
     else {
      const ready=await databaseReady(pool);
-     const handlers={accounts:auth,characters,inventory,stats:combatStats,skills,techniques,training,spirit,smith:upgrades,plans,guild,mail,market,ranking,arena,tournament,knowledge,worldMap,worldPosition,worldBattle:worldCommands,quests,contentStudio:studio,worldEditor:editor};
+     const handlers={accounts:auth,characters,inventory,stats:combatStats,skills,techniques,training,daily,spirit,smith:upgrades,plans,guild,mail,market,ranking,arena,tournament,knowledge,worldMap,worldPosition,worldBattle:worldCommands,quests,contentStudio:studio,worldEditor:editor};
      result={status:200,body:{databaseReady:ready,mode:worldLab?'lab':worldRuntimeAdapters?'staging':'core',modules:Object.fromEntries(Object.entries(handlers).map(([name,handler])=>[name,handler?(ready?'enabled':'database_not_ready'):'disabled']))}};
     }
    }else if(path==='/api/v1/ready'&&req.method==='GET'){
     result=await databaseReady(pool)?{status:200,body:{status:'ready'}}:{status:503,body:{status:'not_ready'}};
-   }else result=(auth?await auth(req,path):null)??(characters?await characters(req,path):null)??(guild?await guild(req,path):null)??(mail?await mail(req,path):null)??(ranking?await ranking(req,path):null)??(market?await market(req,path):null)??(arena?await arena(req,path):null)??(tournament?await tournament(req,path):null)??(knowledge?await knowledge(req,path):null)??(skills?await skills(req,path):null)??(combatStats?await combatStats(req,path):null)??(inventory?await inventory(req,path):null)??(plans?await plans(req,path):null)??(upgrades?await upgrades(req,path):null)??(worldSettings?await worldSettings(req,path):null)??(worldStatus?await worldStatus(req,path):null)??(worldCommands?await worldCommands(req,path):null)??(worldPosition?await worldPosition(req,path):null)??(worldMap?await worldMap(req,path):null)??(editor?await editor(req,path):null)??(quests?await quests(req,path):null)??(spirit?await spirit(req,path):null)??(techniques?await techniques(req,path):null)??(combatLayouts?await combatLayouts(req,path):null)??(training?await training(req,path):null)??(studio?await studio(req,path):null)??route(req.method??'',path);
+   }else result=(auth?await auth(req,path):null)??(characters?await characters(req,path):null)??(guild?await guild(req,path):null)??(mail?await mail(req,path):null)??(ranking?await ranking(req,path):null)??(market?await market(req,path):null)??(arena?await arena(req,path):null)??(tournament?await tournament(req,path):null)??(knowledge?await knowledge(req,path):null)??(skills?await skills(req,path):null)??(combatStats?await combatStats(req,path):null)??(inventory?await inventory(req,path):null)??(plans?await plans(req,path):null)??(upgrades?await upgrades(req,path):null)??(worldSettings?await worldSettings(req,path):null)??(worldStatus?await worldStatus(req,path):null)??(worldCommands?await worldCommands(req,path):null)??(worldPosition?await worldPosition(req,path):null)??(worldMap?await worldMap(req,path):null)??(editor?await editor(req,path):null)??(quests?await quests(req,path):null)??(spirit?await spirit(req,path):null)??(techniques?await techniques(req,path):null)??(combatLayouts?await combatLayouts(req,path):null)??(daily?await daily(req,path):null)??(training?await training(req,path):null)??(studio?await studio(req,path):null)??route(req.method??'',path);
   }catch(error){
    // Optional trusted diagnostic hook; never expose internal errors to clients.
    try{onInternalError?.(error,{method:req.method});}catch{}

@@ -39,9 +39,9 @@ test('disposable legacy import persists once, preserves exact wallet and rolls b
   assert.deepEqual((await pool.query('SELECT boss_id,used,victory_day::text AS day FROM legacy_boss_daily_usage WHERE character_id=$1',[hero.id])).rows,[{boss_id:'centralforest:boss',used:3,day:'2026-11-30'}]);
   const trainer=new TrainingService(pool),job=await trainer.status(account.id,hero.id);
   assert.equal(job.ready,true);assert.deepEqual(job.parameters,{attribute:'strength',hours:1,levelAtStart:15,reward:17});
-  assert.equal((await pool.query("SELECT value::text FROM character_stats WHERE character_id=$1 AND stat_id='strength'",[hero.id])).rows[0].value,'4');
+  assert.equal((await pool.query("SELECT value::text FROM character_stats WHERE character_id=$1 AND stat_id='strength'",[hero.id])).rows[0].value,'4.00000000');
   await trainer.finish(account.id,hero.id,job.id);await trainer.finish(account.id,hero.id,job.id);
-  assert.equal((await pool.query("SELECT value::text FROM character_stats WHERE character_id=$1 AND stat_id='strength'",[hero.id])).rows[0].value,'21');
+  assert.equal((await pool.query("SELECT value::text FROM character_stats WHERE character_id=$1 AND stat_id='strength'",[hero.id])).rows[0].value,'21.00000000');
   const {rows:[location]}=await pool.query('SELECT map_id,position_x,position_y FROM character_world_location WHERE character_id=$1',[hero.id]);
   assert.equal(location.map_id,'laguna');assert.equal(Number(location.position_x),725);assert.equal(Number(location.position_y),552);
   const {rows:[settings]}=await pool.query('SELECT settings FROM character_world_settings WHERE character_id=$1',[hero.id]);

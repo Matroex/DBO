@@ -17,7 +17,7 @@ let busy=false,view=null,world=null,upgradeSelection=null,layout=null,lastActivi
 const selectedQuest=()=>world?.catalog?.find(q=>q.id===$('questId').value);
 const id=()=>$('character').value;
 function lines(target,values){$(target).replaceChildren(...values.map(value=>{const p=document.createElement('p');p.textContent=value;return p;}));}
-const menuGroups=[['ŚWIAT',[['Mapa świata','world'],['Przedmioty na mapie','pickups']]],['POSTAĆ',[['Pulpit','dashboard'],['Statystyki','stats'],['Profil Postaci','profile'],['Walka','combat'],['Ekwipunek','inventory'],['Misje','quests']]],['AKTYWNOŚCI',[['Trening','training'],['Rozwój Duchowy','spirit'],['Pole Bitwy','arena'],['Turnieje','tournament']]],['WZMOCNIENIA',[['Techniki','techniques'],['Umiejętności','skills'],['Ulepszanie','smith'],['Kowalstwo','smith']]]];
+const menuGroups=[['ŚWIAT',[['Mapa świata','world'],['Przedmioty na mapie','pickups']]],['POSTAĆ',[['Pulpit','dashboard'],['Statystyki','stats'],['Profil Postaci','profile'],['Walka','combat'],['Ekwipunek','inventory'],['Misje','quests']]],['AKTYWNOŚCI',[['Aktywności dzienne','daily'],['Trening','training'],['Rozwój Duchowy','spirit'],['Pole Bitwy','arena'],['Turnieje','tournament']]],['WZMOCNIENIA',[['Techniki','techniques'],['Umiejętności','skills'],['Ulepszanie','smith'],['Kowalstwo','smith']]]];
 let currentPage='dashboard',currentLabel='Pulpit',guildRequest=0;
 function showPage(page,label){
  if(currentPage==='smith'&&smithLocked()&&(page!==currentPage||label!==currentLabel)){ $('gameStatus').textContent='Najpierw zakończ lub odzyskaj wynik operacji kowalskiej.';return; }
@@ -36,7 +36,7 @@ function showPage(page,label){
 for(const [group,entries] of menuGroups){
  const details=document.createElement('details'),summary=document.createElement('summary');
  summary.textContent=group;details.append(summary);details.open=group==='POSTAĆ';
- for(const [label,page] of entries){const button=document.createElement('button');button.type='button';button.dataset.page=page;button.textContent=label;button.onclick=()=>{showPage(page,label);if(page==='arena'&&currentPage==='arena')void refreshArena();if(page==='tournament'&&currentPage==='tournament')void refreshTournament();};details.append(button);}
+ for(const [label,page] of entries){const button=document.createElement('button');button.type='button';button.dataset.page=page;button.textContent=label;button.onclick=()=>{showPage(page,label);if(page==='arena'&&currentPage==='arena')void refreshArena();if(page==='tournament'&&currentPage==='tournament')void refreshTournament();if(page==='daily'&&currentPage==='daily')void refreshDaily();};details.append(button);}
  $('nav').append(details);
 }
 const guildButton=document.createElement('button');guildButton.type='button';guildButton.dataset.page='guild';guildButton.textContent='GILDIA';guildButton.onclick=()=>{showPage('guild','GILDIA');if(currentPage==='guild')void refreshGuild();};$('nav').append(guildButton);
@@ -1288,3 +1288,27 @@ setInterval(async()=>{
   try{const [{position},{map}]=await Promise.all([api.position(id()),api.worldMap(id())]);world={...world,position,map};}catch{}
  }finally{lastMoveCompleted=performance.now();moving=false;busy=false;render();}
 },140);
+
+let dailyRequest=0,dailyPending=false;
+async function refreshDaily(claim=null){
+ const character=id();if(!character||!api.authenticated()||currentPage!=='daily'||dailyPending)return;
+ const seq=++dailyRequest,current=()=>seq===dailyRequest&&character===id()&&currentPage==='daily'&&api.authenticated();
+ dailyPending=true;$('dailyRefresh').disabled=true;$('dailyTasks').replaceChildren();$('dailyStatus').textContent='Pobieranie aktywności…';
+ try{
+  const data=claim?await api.claimDaily(character,claim.day,claim.taskId):await api.daily(character);
+  if(!current())return;
+  $('dailySummary').textContent=data.day+' · '+data.points+'/30 pkt · '+data.coins+' smoczych monet · reset o 00:00 (Polska)';
+  const names={kills:'Pokonane potwory',bosses:'Pokonani bossowie',quests:'Wykonane zadania'};
+  for(const task of data.tasks){
+   const section=document.createElement('section'),title=document.createElement('h3');title.textContent=task.title;section.append(title);
+   for(const goal of task.conditions){const p=document.createElement('p');p.textContent=names[goal.key]+': '+goal.value+'/'+goal.goal;section.append(p);}
+   const reward=document.createElement('p');reward.textContent='Nagroda: 1 Smocza Moneta + 1 Fragment Symbolu';section.append(reward);
+   const button=document.createElement('button');button.type='button';button.disabled=task.claimed||!task.ready;button.textContent=task.claimed?'Odebrano':'Odbierz';button.onclick=()=>void refreshDaily({day:data.day,taskId:task.id});section.append(button);
+   $('dailyTasks').append(section);
+  }
+  $('dailyStatus').textContent=claim?'Nagroda rozliczona.':'';
+  if(claim)await refresh();
+ }catch(e){if(current())$('dailyStatus').textContent='Nie udało się pobrać lub odebrać aktywności: '+e.message;}
+ finally{dailyPending=false;$('dailyRefresh').disabled=false;}
+}
+$('dailyRefresh').onclick=()=>void refreshDaily();
