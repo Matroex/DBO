@@ -1523,7 +1523,9 @@ function decorateRailButton(button,label){
  if(isGraphic){art.alt='';art.src='/engine-art/ui/dojo-controls/'+icon+'.png';}
  else art.textContent=icon??'';
  caption.className='rail-caption';
- caption.textContent=label==='GM'?label:label[0]+label.slice(1).toLocaleLowerCase('pl');
+ const title=label==='GM'?label:label[0]+label.slice(1).toLocaleLowerCase('pl');
+ caption.textContent=title;
+ button.setAttribute('aria-label',title);
  button.replaceChildren(art,caption);
 }
 for(const item of [...rail.children]){
