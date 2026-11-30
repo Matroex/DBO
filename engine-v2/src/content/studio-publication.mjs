@@ -1,3 +1,4 @@
+import {auditPendingQuestObjectives} from './studio-quest-objectives.mjs';
 import {auditCustomAssetReferences} from './custom-assets.mjs';
 import {reviewStoryProgression} from '../battle/world-story-review.mjs';
 import {auditPersistedItems,auditPersistedIdentities,auditPendingTournamentRewards,auditActiveBattleCatalogs,auditPendingQuestRewards,auditPendingDailyRewards,auditPendingCraftRewards} from './studio-runtime-compatibility.mjs';
@@ -9,9 +10,10 @@ const hash=rows=>createHash('sha256').update(JSON.stringify(canonical(rows))).di
 // Map catalog order is incidental; preserve ordering within each map definition.
 const fingerprint=(revisionId,rows,maps)=>hash([revisionId,rows,[...maps].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0)]);
 const runtimeAudits=[auditPersistedItems,auditPersistedIdentities,auditPendingTournamentRewards,auditActiveBattleCatalogs,auditPendingQuestRewards,auditPendingDailyRewards,auditPendingCraftRewards];
-async function auditRuntime(c,id){
+async function auditRuntime(c,id,definitions){
  const issues=[];
  for(const audit of runtimeAudits)issues.push(...(await audit(c,id)).issues);
+ issues.push(...(await auditPendingQuestObjectives(c,id,definitions)).issues);
  return {ok:issues.length===0,issues};
 }
 const readDefinitions=async(c,id)=>(await c.query('SELECT kind,definition_id AS id,data FROM content_definitions WHERE revision_id=$1 ORDER BY kind,definition_id',[id])).rows;
@@ -27,7 +29,7 @@ export class StudioPublication{
   const rows=await readDefinitions(this.pool,revisionId),maps=await loadMaps();
   const report=auditStudioContent(rows,maps);
   const artIssues=await auditCustomAssetReferences(this.pool,rows.map(r=>r.data));report.issues.push(...artIssues);report.ok=report.ok&&!artIssues.length;
-  const runtime=await auditRuntime(this.pool,revisionId);
+  const runtime=await auditRuntime(this.pool,revisionId,rows);
   const story=reviewStoryProgression(maps,rows);
   return {...report,story,ok:report.ok&&runtime.ok,runtimeIssues:runtime.issues,fingerprint:fingerprint(revisionId,rows,maps)};
  }
@@ -52,7 +54,7 @@ export class StudioPublication{
    if(fingerprint(revisionId,rows,maps)!==expectedFingerprint)throw Error('content_review_conflict');
    const report=auditStudioContent(rows,maps);
    if(!report.ok||(await auditCustomAssetReferences(c,rows.map(r=>r.data))).length)throw Error('content_audit_failed');
-   if(!(await auditRuntime(c,revisionId)).ok)throw Error('content_runtime_conflict');
+   if(!(await auditRuntime(c,revisionId,rows)).ok)throw Error('content_runtime_conflict');
    await c.query("UPDATE content_revisions SET status='archived' WHERE id=$1",[base.id]);
    await c.query("UPDATE content_revisions SET status='published' WHERE id=$1",[target.id]);
    await c.query('INSERT INTO content_studio_publication_log(previous_revision_id,revision_id,actor_account_id,action) VALUES($1,$2,$3,$4)',[base.id,target.id,actorAccountId,restore?'restore':'publish']);
