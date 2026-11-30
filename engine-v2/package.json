@@ -8,10 +8,11 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "npm run build && node --test test/*.test.mjs tools/*.test.mjs",
+    "test": "npm run check:syntax && npm run build && node --test test/*.test.mjs tools/*.test.mjs",
     "start": "node src/server.mjs",
     "world:review": "node tools/prepare-world.mjs review",
-    "world:prepare": "node tools/prepare-world.mjs prepare"
+    "world:prepare": "node tools/prepare-world.mjs prepare",
+    "check:syntax": "node tools/check-syntax.mjs"
   },
   "dependencies": {
     "pg": "8.16.3",
