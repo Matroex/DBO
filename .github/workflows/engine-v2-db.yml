@@ -51,5 +51,12 @@ jobs:
       - run: docker compose --profile staging up -d --build --wait engine
       - run: node test/staging-smoke.mjs
       - run: node --test test/online-runtime-db.integration.mjs
+      - run: docker compose exec -T postgres createdb -U dboidle dboidle_online_lab
+      - run: node tools/migrate.mjs
+        env:
+          DATABASE_URL: postgresql://dboidle:ci-disposable-only@127.0.0.1:5432/dboidle_online_lab
+      - run: node --test test/online-process-db.integration.mjs
+        env:
+          DATABASE_URL: postgresql://dboidle:ci-disposable-only@127.0.0.1:5432/dboidle_online_lab
       - if: always()
         run: docker compose --profile staging down -v

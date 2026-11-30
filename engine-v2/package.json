@@ -9,7 +9,9 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "npm run build && node --test test/*.test.mjs tools/*.test.mjs",
-    "start": "node src/server.mjs"
+    "start": "node src/server.mjs",
+    "world:review": "node tools/prepare-world.mjs review",
+    "world:prepare": "node tools/prepare-world.mjs prepare"
   },
   "dependencies": {
     "pg": "8.16.3",

@@ -6,8 +6,8 @@ const reply=(status,body)=>({status,body});
 const pathFor=sha=>'assets/custom/'+sha+'.png';
 const project=a=>({path:pathFor(a.sha256),name:a.name,width:a.width,height:a.height});
 export function sanitizeGamePng(base64){
- if(typeof base64!=='string'||base64.length>Math.ceil(MAX_INPUT/3)*4||! /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(base64))throw Error('invalid_asset');
- const input=Buffer.from(base64,'base64');
+ if(typeof base64!=='string'||base64.length>Math.ceil(MAX_INPUT/3)*4||base64.length%4!==0||! /^[A-Za-z0-9+/]+={0,2}$/.test(base64))throw Error('invalid_asset');
+ const input=Buffer.from(base64,'base64');if(input.toString('base64')!==base64)throw Error('invalid_asset');
  if(input.length<33||input.length>MAX_INPUT||!input.subarray(0,8).equals(signature)||input.toString('ascii',12,16)!=='IHDR')throw Error('invalid_asset');
  const width=input.readUInt32BE(16),height=input.readUInt32BE(20);
  if(!width||!height||width>4096||height>4096||width*height>MAX_PIXELS)throw Error('invalid_asset');
@@ -46,4 +46,18 @@ export function customAssetHandler(auth,pool){
    await c.query('COMMIT');return reply(201,{asset:project(row)});
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  };
+}
+
+// Uploaded assets are immutable; all references must exist before activation.
+export async function auditCustomAssetReferences(c,values){
+ const wanted=new Set(),queue=[...values];
+ while(queue.length){
+  const v=queue.pop();
+  if(typeof v==='string'){const m=/^assets\/custom\/([a-f0-9]{64})\.png$/.exec(v);if(m)wanted.add(m[1]);}
+  else if(v&&typeof v==='object')for(const x of Object.values(v))queue.push(x);
+ }
+ if(!wanted.size)return [];
+ const {rows}=await c.query('SELECT sha256 FROM custom_game_assets WHERE sha256=ANY($1::text[])',[[...wanted]]);
+ const found=new Set(rows.map(r=>r.sha256));
+ return [...wanted].filter(sha=>!found.has(sha)).sort().map(sha=>({id:'custom_asset',step:null,code:'missing_custom_asset',target:pathFor(sha)}));
 }

@@ -1,8 +1,9 @@
 export function authHandler(auth,{clientIp=req=>req.socket.remoteAddress??'unknown'}={}){
- const attempts=new Map();
+ const attempts=new Map();let inFlight=0,lastSweep=0;
  function limited(ip){
   const now=Date.now();
-  for(const [key,v] of attempts)if(v.until<=now)attempts.delete(key);
+  if(now-lastSweep>=1000){for(const [key,v] of attempts)if(v.until<=now)attempts.delete(key);lastSweep=now;}
+  if(attempts.get(ip)?.until<=now)attempts.delete(ip);
   if(!attempts.has(ip)&&attempts.size>=10000)return true;
   const v=attempts.get(ip)??{count:0,until:now+60000};
   v.count++;attempts.set(ip,v);return v.count>10;
@@ -23,12 +24,16 @@ export function authHandler(auth,{clientIp=req=>req.socket.remoteAddress??'unkno
    if(limited(clientIp(req)))return reply(429,{error:'rate_limited'});
    let v;try{v=await body(req);}catch{return reply(400,{error:'invalid_request'});}
    if(typeof v.login!=='string'||typeof v.password!=='string')return reply(400,{error:'invalid_request'});
-   if(path.endsWith('/register')){
-    if(!/^[a-zA-Z0-9_]{3,32}$/.test(v.login)||v.password.length<8||Buffer.byteLength(v.password)>256)return reply(400,{error:'invalid_request'});
-    try{return reply(201,await auth.register(v.login,v.password));}catch(e){if(e.code==='23505')return reply(409,{error:'registration_unavailable'});throw e;}
-   }
-   const t=await auth.login(v.login,v.password);
-   return t?reply(200,{token:t}):reply(401,{error:'invalid_credentials'});
+   if(inFlight>=4)return {...reply(429,{error:'rate_limited'}),headers:{'Retry-After':'2'}};
+   inFlight++;
+   try{
+    if(path.endsWith('/register')){
+     if(!/^[a-zA-Z0-9_]{3,32}$/.test(v.login)||v.password.length<8||Buffer.byteLength(v.password)>256)return reply(400,{error:'invalid_request'});
+     try{return reply(201,await auth.register(v.login,v.password));}catch(e){if(e.code==='23505')return reply(409,{error:'registration_unavailable'});throw e;}
+    }
+    const t=await auth.login(v.login,v.password);
+    return t?reply(200,{token:t}):reply(401,{error:'invalid_credentials'});
+   }finally{inFlight--;}
   }
   const t=token(req);
   if(!t)return reply(401,{error:'unauthorized'});

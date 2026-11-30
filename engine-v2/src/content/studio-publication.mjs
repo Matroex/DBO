@@ -1,3 +1,4 @@
+import {auditCustomAssetReferences} from './custom-assets.mjs';
 import {reviewStoryProgression} from '../battle/world-story-review.mjs';
 import {auditPersistedItems,auditPersistedIdentities,auditPendingTournamentRewards,auditActiveBattleCatalogs,auditPendingQuestRewards,auditPendingDailyRewards} from './studio-runtime-compatibility.mjs';
 import {createHash} from 'node:crypto';
@@ -25,6 +26,7 @@ export class StudioPublication{
   if(!revision)throw Error('content_revision_missing');
   const rows=await readDefinitions(this.pool,revisionId),maps=await loadMaps();
   const report=auditStudioContent(rows,maps);
+  const artIssues=await auditCustomAssetReferences(this.pool,rows.map(r=>r.data));report.issues.push(...artIssues);report.ok=report.ok&&!artIssues.length;
   const runtime=await auditRuntime(this.pool,revisionId);
   const story=reviewStoryProgression(maps,rows);
   return {...report,story,ok:report.ok&&runtime.ok,runtimeIssues:runtime.issues,fingerprint:fingerprint(revisionId,rows,maps)};
@@ -49,7 +51,7 @@ export class StudioPublication{
    const rows=await readDefinitions(c,revisionId),maps=await loadMaps(c);
    if(fingerprint(revisionId,rows,maps)!==expectedFingerprint)throw Error('content_review_conflict');
    const report=auditStudioContent(rows,maps);
-   if(!report.ok)throw Error('content_audit_failed');
+   if(!report.ok||(await auditCustomAssetReferences(c,rows.map(r=>r.data))).length)throw Error('content_audit_failed');
    if(!(await auditRuntime(c,revisionId)).ok)throw Error('content_runtime_conflict');
    await c.query("UPDATE content_revisions SET status='archived' WHERE id=$1",[base.id]);
    await c.query("UPDATE content_revisions SET status='published' WHERE id=$1",[target.id]);

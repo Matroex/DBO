@@ -1,3 +1,4 @@
+import {auditCustomAssetReferences} from '../content/custom-assets.mjs';
 import {randomUUID} from 'node:crypto';
 import {validateEditableWorld} from './world-map-editor.mjs';
 export class WorldEditorRepository {
@@ -20,6 +21,7 @@ export class WorldEditorRepository {
    await c.query('SELECT pg_advisory_xact_lock(21472038)');
    const {rows:[head]}=await c.query('SELECT revision_id FROM world_editor_head WHERE singleton=true FOR UPDATE');
    if((head?.revision_id??null)!==expectedRevisionId)throw Error('editor_revision_conflict');
+   if((await auditCustomAssetReferences(c,data.maps)).length)throw Error('missing_custom_asset');
    const id=randomUUID();
    const {rows:[row]}=await c.query('INSERT INTO world_editor_revisions(id,parent_id,actor_account_id,snapshot) VALUES($1,$2,$3,$4::jsonb) RETURNING *',[id,expectedRevisionId,actorAccountId,JSON.stringify(data)]);
    await c.query('INSERT INTO world_editor_head(singleton,revision_id) VALUES(true,$1) ON CONFLICT(singleton) DO UPDATE SET revision_id=excluded.revision_id',[id]);

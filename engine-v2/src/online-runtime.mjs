@@ -1,3 +1,4 @@
+import {starterWorldPosition} from './battle/world-starter-position.mjs';
 import {isIP} from 'node:net';
 import {readActiveWorldPublication} from './battle/world-published-catalog.mjs';
 import {validateWorldStep} from './battle/world-movement.mjs';
@@ -22,10 +23,10 @@ export async function onlineWorldReady(pool){
  if(!pool)return false;
  try{
   const row=await readActiveWorldPublication(pool);
-  if(!row?.approved_map_ids?.includes('laguna'))return false;
-  const map=validateEditableWorld(row.snapshot).maps.find(m=>m.id==='laguna');
+  if(!row?.approved_map_ids?.includes(starterWorldPosition.mapId))return false;
+  const map=validateEditableWorld(row.snapshot).maps.find(m=>m.id===starterWorldPosition.mapId);
   if(!map?.geometry)return false;
-  validateWorldStep(map.geometry,{x:720,y:550.4},{x:720,y:550.4},1);
+  validateWorldStep(map.geometry,starterWorldPosition,starterWorldPosition,1);
   return true;
  }catch{return false;}
 }

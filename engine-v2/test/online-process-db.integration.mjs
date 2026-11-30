@@ -1,0 +1,53 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {setTimeout as sleep} from 'node:timers/promises';
+import {createServer} from 'node:net';
+import {once} from 'node:events';
+import pg from 'pg';
+import {AuthService} from '../src/auth/service.mjs';
+import {WorldEditorRepository} from '../src/battle/world-editor-repository.mjs';
+import {WorldEditorPublication} from '../src/battle/world-editor-publication.mjs';
+import {createWorldRuntime} from '../src/battle/world-runtime.mjs';
+import {onlineWorldReady} from '../src/online-runtime.mjs';
+test('actual online process boots with original published world and supports two accounts',{timeout:120000},async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});let child;
+ try{
+  assert.equal((await pool.query('SELECT current_database() AS name')).rows[0].name,'dboidle_online_lab');
+  assert.equal(await onlineWorldReady(pool),false);
+  const runtime=await createWorldRuntime(pool),snapshot=await runtime.initialSnapshot();
+  assert.ok(snapshot.maps.length>=15,'Use full original world, not test subset');
+  const auth=new AuthService(pool),admin=await auth.register('online_admin','private-test-only');
+  await pool.query("INSERT INTO account_roles(account_id,role) VALUES($1,'admin')",[admin.id]);
+  const editor=new WorldEditorRepository(pool),pub=new WorldEditorPublication(pool);
+  const draft=await editor.save({snapshot,actorAccountId:admin.id});
+  const candidate=await pub.publish({revisionId:draft.id,actorAccountId:admin.id});
+  const result=await pub.approveGeometry({publicationId:candidate.id,actorAccountId:admin.id});
+  console.log('ONLINE_WORLD_APPROVAL '+JSON.stringify({maps:snapshot.maps.length,approved:result.approvedMapIds,blocked:result.review.maps.filter(m=>!m.ok)}));
+  assert.ok(result.approvedMapIds.includes('laguna'));
+  assert.equal(await onlineWorldReady(pool),true);
+  const probe=createServer().listen(0,'127.0.0.1');await once(probe,'listening');const port=probe.address().port;await new Promise(r=>probe.close(r));
+  const env={...process.env,PORT:String(port),DBO_WORLD_RUNTIME:'online',DBO_BIND_HOST:'127.0.0.1',DBO_WORLD_LAB:'0',DBO_LOCAL_DOCKER:'0',DBO_ADMIN_EDITORS:'1',DBO_TRUST_PROXY:'0'};
+  child=spawn(process.execPath,['src/server.mjs'],{env,stdio:['ignore','pipe','pipe']});let log='';
+  child.stdout.on('data',b=>log=(log+b).slice(-10000));child.stderr.on('data',b=>log=(log+b).slice(-10000));
+  const base='http://127.0.0.1:'+port;let ready=false;
+  for(let i=0;i<100;i++){if(child.exitCode!==null)break;try{ready=(await fetch(base+'/api/v1/ready')).ok;if(ready)break;}catch{}await sleep(100);}
+  assert.ok(ready,'Online process failed to start: '+log);
+  async function req(path,body,token,status=200){const r=await fetch(base+path,{method:body===undefined?'GET':'POST',headers:{...(token?{Authorization:'Bearer '+token}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},body:body===undefined?undefined:JSON.stringify(body)});assert.equal(r.status,status,path+' '+await r.clone().text());return r.json();}
+  const manifest=await req('/api/v1/runtime');assert.equal(manifest.mode,'online');assert.equal(manifest.modules.worldPresence,'enabled');assert.equal(manifest.modules.contentStudio,'enabled');
+  const adminSession=await req('/api/v1/auth/login',{login:'online_admin',password:'private-test-only'});
+  await req('/api/v1/gm/content-studio',undefined,adminSession.token);
+  const players=[];
+  for(const i of [1,2]){const login='online_player_'+i,password='private-test-only';await req('/api/v1/auth/register',{login,password},null,201);const {token}=await req('/api/v1/auth/login',{login,password});const {id}=await req('/api/v1/characters',{name:'Online player '+i,raceId:'saiyan'},token,201);players.push({id,token});}
+  const [a,b]=players,root=p=>'/api/v1/characters/'+p.id;
+  await req('/api/v1/gm/content-studio',undefined,a.token,403);
+  assert.equal((await req(root(a)+'/world-map',undefined,a.token)).map.geometryApproved,true);
+  await req(root(a)+'/world-presence',{},a.token);
+  assert.ok((await req(root(b)+'/world-presence',{},b.token)).peers.some(p=>p.id===a.id));
+  await sleep(110);const pos=(await req(root(a)+'/world-position',undefined,a.token)).position;
+  const moved=(await req(root(a)+'/world-position/move',{x:pos.x-5,y:pos.y},a.token)).position;
+  assert.ok((await req(root(b)+'/world-presence',{},b.token)).peers.some(p=>p.id===a.id&&p.x===moved.x));
+  assert.equal((await fetch(base+'/world-lab')).status,404);
+  assert.equal((await fetch(base+'/world-renderer.mjs')).status,200);
+  assert.equal((await fetch(base+'/engine-art/ui/map-editor/terrain-v411.png')).status,200);
+ }finally{if(child&&child.exitCode===null){const done=once(child,'exit');child.kill('SIGTERM');await Promise.race([done,sleep(3000)]);if(child.exitCode===null)child.kill('SIGKILL');}await pool.end();}
+});
