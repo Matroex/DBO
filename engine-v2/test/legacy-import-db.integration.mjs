@@ -89,3 +89,30 @@ test('disposable legacy import persists once, preserves exact wallet and rolls b
   assert.equal((await pool.query('SELECT id FROM characters WHERE account_id=$1',[account.id])).rowCount,1);
  }finally{await pool.end();}
 });
+
+test('editor quest progress is imported once from the published catalog without paying historical rewards',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ try{
+  const suffix=randomUUID().slice(0,8);
+  const account=await new AuthService(pool).register('editorimport_'+suffix,'test-password');
+  const character={id:randomUUID(),name:'Editor '+suffix,race:'Saiyan',level:65,stats:{strength:504,speed:505,endurance:506,intelligence:502,ki:502},questRewards:{'gm-quest:nowy-quest-2:1':true}};
+  const save={dboidle_gm_quest_v1_:JSON.stringify({'nowy-quest-2':JSON.stringify({stage:2,kills:0,won:true}),'nowy-quest-3':JSON.stringify({stage:4,kills:0})})};
+  const bundle={format:'dboidle-test-export-v1',catalog:[],accounts:[{login:'old-editor',characters:[{character,save}]}]};
+  const input={bundle,legacyLogin:'old-editor',accountId:account.id};
+  assert.deepEqual(await importLegacyTestAccount(pool,input),{created:1,replayed:0});
+  assert.deepEqual(await importLegacyTestAccount(pool,input),{created:0,replayed:1});
+  const {rows:[hero]}=await pool.query('SELECT id FROM characters WHERE account_id=$1',[account.id]);
+  assert.deepEqual((await pool.query('SELECT quest_id,step_index,completed FROM character_quest_progress WHERE character_id=$1 ORDER BY quest_id',[hero.id])).rows,[
+   {quest_id:'nowy-quest-2',step_index:2,completed:false},
+   {quest_id:'nowy-quest-3',step_index:4,completed:false}
+  ]);
+  assert.deepEqual((await pool.query('SELECT quest_id,step_index,counter::text FROM character_quest_step_counters WHERE character_id=$1 ORDER BY quest_id,step_index',[hero.id])).rows,[
+   {quest_id:'nowy-quest-2',step_index:1,counter:'1000'},
+   {quest_id:'nowy-quest-2',step_index:2,counter:'1'}
+  ]);
+  assert.equal((await pool.query('SELECT count(*)::int AS n FROM character_quest_step_claims WHERE character_id=$1',[hero.id])).rows[0].n,6);
+  assert.equal((await pool.query("SELECT value::text FROM character_stats WHERE character_id=$1 AND stat_id='strength'",[hero.id])).rows[0].value,'504.00000000');
+  assert.equal((await pool.query('SELECT count(*)::int AS n FROM battle_records WHERE character_id=$1',[hero.id])).rows[0].n,0);
+  assert.equal((await pool.query("SELECT count(*)::int AS n FROM inventory_items WHERE character_id=$1 AND definition_id IN ('small-dragon-balls','red-ribbon-badge','dragon-radar','quest-turtle-stone')",[hero.id])).rows[0].n,0);
+ }finally{await pool.end();}
+});
