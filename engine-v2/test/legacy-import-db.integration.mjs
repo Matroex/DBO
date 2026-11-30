@@ -179,3 +179,51 @@ test('legacy pending crafting can be claimed or discarded exactly once without c
   }
  }finally{await pool.end();}
 });
+
+test('collector quest consumes exact materials and upgrades selected item once, including imported progress',async()=>{
+ const {QuestService}=await import('../src/content/quest-service.mjs');
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ try{
+  assert.equal((await pool.query('SELECT current_database() AS name')).rows[0].name,'dboidle_import_lab');
+  const auth=new AuthService(pool),suffix=randomUUID().slice(0,8),account=await auth.register('collector_'+suffix,'test-password'),stranger=await auth.register('collector_other_'+suffix,'test-password');
+  // Explicit disposable inventory fixture, not an end-to-end loot simulation.
+  const materials=[['quest-turtle-stone',50],['small-dragon-balls',20],['red-ribbon-badge',50],['dragon-radar',50]];
+  const inventory=materials.flatMap(([id,n])=>Array(n+1).fill(id));
+  inventory.push('starter-white-belt~2','starter-white-belt~9');
+  const character={id:randomUUID(),name:'Collector '+suffix,race:'Saiyan',level:65,stats:{strength:4,speed:5,endurance:6,intelligence:2,ki:2}};
+  const bundle={format:'dboidle-test-export-v1',catalog:[],accounts:[{login:'old-collector',characters:[{character,save:{dboidle_inventory_v1_:JSON.stringify(inventory),dboidle_gold_v1_:'10000'}}]}]};
+  await importLegacyTestAccount(pool,{bundle,legacyLogin:'old-collector',accountId:account.id});
+  const {rows:[hero]}=await pool.query('SELECT id FROM characters WHERE account_id=$1',[account.id]);
+  const service=new QuestService(pool),id='nowy-quest-3',args=[account.id,hero.id,id];
+  await assert.rejects(service.start(...args),/quest_wrong_map/);
+  await pool.query("UPDATE character_world_location SET map_id='armyBase',position_x=1144,position_y=65 WHERE character_id=$1",[hero.id]);
+  assert.ok((await service.catalog(account.id,hero.id)).some(q=>q.id===id&&!q.started));
+  assert.equal((await service.start(...args)).step_index,0);
+  const qty=async item=>(await pool.query('SELECT COALESCE(sum(quantity),0)::int AS n FROM inventory_items WHERE character_id=$1 AND definition_id=$2',[hero.id,item])).rows[0].n;
+  for(const [step,[item,n]] of materials.entries()){
+   assert.equal(await qty(item),n+1);
+   assert.equal((await service.claim(...args,step)).step_index,step+1);
+   assert.equal(await qty(item),1);
+   await assert.rejects(service.claim(...args,step),/quest_step_conflict/);
+  }
+  const candidates=await service.upgradeCandidates(...args,4),selected=candidates.find(i=>i.from===2&&i.to===9);
+  assert.ok(selected);
+  assert.ok(!candidates.some(i=>i.from>=9));
+  await assert.rejects(service.claim(...args,4),/quest_upgrade_selection_required/);
+  await assert.rejects(service.claim(...args,4,randomUUID()),/quest_upgrade_item_unavailable/);
+  await assert.rejects(service.claim(stranger.id,hero.id,id,4,selected.id),/character_missing/);
+  const before=(await pool.query('SELECT * FROM inventory_items WHERE id=$1',[selected.id])).rows[0];
+  const outcomes=await Promise.allSettled([service.claim(...args,4,selected.id),service.claim(...args,4,selected.id)]);
+  assert.equal(outcomes.filter(r=>r.status==='fulfilled').length,1);
+  assert.equal(outcomes.filter(r=>r.status==='rejected'&&r.reason.message==='quest_step_conflict').length,1);
+  const after=(await pool.query('SELECT * FROM inventory_items WHERE id=$1',[selected.id])).rows[0];
+  assert.equal(after.upgrade_level,9);
+  for(const key of ['id','definition_id','bag_slot','quality_id','quantity','attributes'])assert.deepEqual(after[key],before[key]);
+  const reforge=await qty('upgrade-reforger');
+  assert.equal((await service.claim(...args,5)).completed,true);
+  assert.equal(await qty('upgrade-reforger'),reforge+1);
+  await assert.rejects(service.claim(...args,5),/quest_step_conflict/);
+  assert.equal(await qty('upgrade-reforger'),reforge+1);
+  assert.equal((await pool.query("SELECT balance::text FROM wallets WHERE character_id=$1 AND currency_id='gold'",[hero.id])).rows[0].balance,'10000');
+ }finally{await pool.end();}
+});
