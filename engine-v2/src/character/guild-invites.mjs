@@ -1,3 +1,4 @@
+import {settleSpiritJob} from './spirit-session.mjs';
 import {recordGuildActivity} from './guild-activity.mjs';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export async function guildInvites(pool,accountId,id){
@@ -44,6 +45,7 @@ export async function changeGuildInvite(pool,accountId,id,input){
     const capacity=50+2*Math.max(0,Math.min(50,Math.trunc(Number(g.buildings?.hq)||0)));
     const {rows:[count]}=await c.query('SELECT count(*) FROM guild_members WHERE guild_id=$1',[g.id]);
     if(Number(count.count)>=capacity)throw Error('guild_full');
+    await settleSpiritJob(c,id);
     await c.query('INSERT INTO guild_members(character_id,guild_id) VALUES($1,$2)',[id,g.id]);
     await c.query('DELETE FROM guild_invites WHERE character_id=$1',[id]);
     await recordGuildActivity(c,g.id,id,'join');
