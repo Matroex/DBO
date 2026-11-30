@@ -42,6 +42,8 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch}={}){
   guildMembers:id=>request(character(id,'/guild/members')),
   changeGuildMember:(id,action,targetId,permissions)=>post(character(id,'/guild/members'),{action,...(targetId?{targetId}:{}),...(permissions?{permissions}:{})}),
   publicProfile:id=>request('/community/profile/'+encodeURIComponent(id)),
+  tournament:id=>request(character(id,'/tournament')),
+  enrollTournament:(id,category)=>post(character(id,'/tournament/enroll'),{category}),
   arena:id=>request(character(id,'/arena')),
   refreshArena:id=>post(character(id,'/arena/refresh'),{}),
   fightArena:(id,opponentId,operationId)=>post(character(id,'/arena/fight'),{opponentId,operationId}),
