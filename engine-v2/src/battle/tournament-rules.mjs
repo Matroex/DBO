@@ -7,7 +7,7 @@ export const tournamentFee=10000n;
 export const tournamentGoldReward=50000n;
 export const tournamentCapacity=32;
 export async function tournamentClock(c){
- const {rows:[clock]}=await c.query("SELECT (now() AT TIME ZONE 'Europe/Warsaw')::date::text AS day, CASE WHEN (now() AT TIME ZONE 'Europe/Warsaw')::time<time '15:00' THEN 'before' WHEN (now() AT TIME ZONE 'Europe/Warsaw')::time<time '18:00' THEN 'open' ELSE 'closed' END AS phase");
+ const {rows:[clock]}=await c.query("SELECT local_time::date::text AS day, CASE WHEN local_time::time<time '15:00' THEN 'before' WHEN local_time::time<time '18:00' THEN 'open' ELSE 'closed' END AS phase FROM (SELECT clock_timestamp() AT TIME ZONE 'Europe/Warsaw' AS local_time) clock");
  return clock;
 }
 export function tournamentCategory(id){
