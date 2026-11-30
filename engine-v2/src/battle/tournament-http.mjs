@@ -7,11 +7,12 @@ export async function tournamentView(pool,accountId,id){
   const {rows:[self]}=await c.query('SELECT id,level FROM characters WHERE id=$1 AND account_id=$2',[id,accountId]);
   if(!self)throw Error('not_found');
   const clock=await tournamentClock(c);
-  const {rows}=await c.query('SELECT t.id,t.category,t.result,t.finished_at,e.character_id,e.name,e.level FROM tournaments t LEFT JOIN tournament_entrants e ON e.tournament_id=t.id WHERE t.day=$1 ORDER BY t.category,e.enrolled_at,e.character_id',[clock.day]);
-  const enrollment=rows.find(r=>r.character_id===self.id)?.category??null;
+  const {rows}=await c.query('SELECT id,category,result,finished_at FROM tournaments WHERE day=$1 ORDER BY category',[clock.day]);
+  const {rows:entrantsToday}=await c.query('SELECT t.category,e.character_id,e.name,e.level FROM tournament_entrants e JOIN tournaments t ON t.id=e.tournament_id WHERE t.day=$1 ORDER BY t.category,e.enrolled_at,e.character_id',[clock.day]);
+  const enrollment=entrantsToday.find(r=>r.character_id===self.id)?.category??null;
   const categories=Object.entries(tournamentCategories).map(([category,rules])=>{
-   const group=rows.filter(r=>r.category===category),t=group[0];
-   const entrants=group.filter(r=>r.character_id).map(r=>({id:r.character_id,name:r.name,level:r.level}));
+   const t=rows.find(r=>r.category===category);
+   const entrants=entrantsToday.filter(r=>r.category===category).map(r=>({id:r.character_id,name:r.name,level:r.level}));
    return {category,...rules,id:t?.id??null,entrants,result:t?.result??null,finishedAt:t?.finished_at??null,canEnroll:clock.phase==='open'&&!enrollment&&!t?.finished_at&&self.level>=rules.min&&self.level<=rules.max&&entrants.length<tournamentCapacity};
   });
   const {rows:history}=await c.query('SELECT t.day::text,t.category,t.id,t.result->\'winner\' AS winner,t.finished_at FROM tournaments t JOIN tournament_entrants e ON e.tournament_id=t.id WHERE e.character_id=$1 AND t.finished_at IS NOT NULL ORDER BY t.day DESC LIMIT 30',[id]);
