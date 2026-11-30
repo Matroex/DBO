@@ -45,7 +45,7 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch}={}){
   tournament:id=>request(character(id,'/tournament')),
   enrollTournament:(id,category)=>post(character(id,'/tournament/enroll'),{category}),
   arena:id=>request(character(id,'/arena')),
-  refreshArena:id=>post(character(id,'/arena/refresh'),{}),
+  refreshArena:(id,operationId)=>post(character(id,'/arena/refresh'),{operationId}),
   fightArena:(id,opponentId,operationId)=>post(character(id,'/arena/fight'),{opponentId,operationId}),
   market:(id,page=1)=>request(character(id,'/market/'+encodeURIComponent(page))),
   changeMarket:(id,input)=>post(character(id,'/market'),input),
