@@ -16,6 +16,17 @@ async function checkBrowser(base,snapshot,pool,playerId){
  const browser=await chromium.launch();
  const errors=[];
  try{
+  const failedStartup=await browser.newPage();
+  try{
+   await failedStartup.route('**/player-api.mjs',route=>route.abort());
+   await failedStartup.goto(base+'/play');
+   await failedStartup.getByText('Nie udało się uruchomić gry. Odśwież stronę, aby spróbować ponownie.',{exact:true}).waitFor();
+   assert.equal(await failedStartup.locator('#login').evaluate(form=>form.inert),true);
+   await failedStartup.unroute('**/player-api.mjs');
+   await failedStartup.reload();
+   await failedStartup.locator('#playStartup').waitFor({state:'hidden'});
+   assert.equal(await failedStartup.locator('#login').evaluate(form=>form.inert),false);
+  }finally{await failedStartup.close();}
   const page=await browser.newPage();
   page.setDefaultTimeout(12000);
   page.on('pageerror',error=>errors.push(error.message));

@@ -51,6 +51,7 @@ import {fileURLToPath} from 'node:url';
 import {resolve,sep,extname} from 'node:path';
 const playerAssets=new Map([
  ['/play',['play.html','text/html; charset=utf-8']],
+ ['/play-start.mjs',['play-start.mjs','text/javascript; charset=utf-8']],
  ['/play.mjs',['play.mjs','text/javascript; charset=utf-8']],
  ['/world-renderer.mjs',['world-editor-renderer.mjs','text/javascript; charset=utf-8']],
  ['/world-visual.mjs',['../src/client/world-visual.mjs','text/javascript; charset=utf-8']],
