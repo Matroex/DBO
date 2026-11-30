@@ -1,4 +1,5 @@
 import {tournamentCategories} from '../src/battle/tournament-rules.mjs';
+import {usableReferenceIssues,validateUsableRules} from '../src/content/usable-rules.mjs';
 import {defaultItemQuality} from '../src/content/item-definition.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,10 +10,11 @@ test('published loot and quest reward catalogs reference existing items',async()
  const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
  try{
   const {rows}=await pool.query("SELECT d.kind,d.definition_id AS id,d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published'");
-  const items=new Set(rows.filter(d=>d.kind==='item').map(d=>d.id));
+  const items=new Map(rows.filter(d=>d.kind==='item').map(d=>[d.id,d.data]));
   const missing=[];
   const check=(owner,id)=>{if(typeof id!=='string'||!items.has(id))missing.push(owner+' -> '+String(id));};
   for(const d of rows){
+   if(d.kind==='combat_rules'&&d.id==='usable_items')for(const issue of usableReferenceIssues(validateUsableRules(d.data),items))missing.push(d.id+' -> '+issue.target+' ('+issue.code+')');
    if(d.kind==='loot_table')for(const drop of d.data.rows??d.data.entries??[])check(d.id,drop.itemId);
    if(d.kind==='enemy')for(const drop of d.data.drops??[])check(d.id,drop.itemId);
    if(d.kind==='pickup')check(d.id,d.data.itemId);
