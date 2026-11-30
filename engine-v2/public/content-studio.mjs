@@ -199,7 +199,7 @@ async function activate(action){
  if(!review?.ok||review.revisionId!==revision.id||dirty||rawDirty||planDirty||itemDirty||craftDirty||upDirty||smithDirty||enemyDirty||bossDailyDirty||coreRulesDirty||signRulesDirty||el('auditPanel').hidden)throw Error('Najpierw sprawdź zapisaną wersję.');
  if(!confirm(action==='restore'?'Przywrócić tę wersję w laboratorium? Postępy postaci nie zostaną cofnięte.':'Opublikować sprawdzoną wersję w laboratorium?'))return;
  const payload={revisionId:revision.id,expectedPublishedId:publishedId,expectedFingerprint:review.fingerprint};
- try{await request(root+'/'+action,payload);}catch(e){review=null;el('auditPanel').hidden=true;throw e;}
+ try{await request(root+'/'+action,payload);}catch(e){if(e.message==='content_runtime_busy'){status('Trwa zapis danych graczy. Publikacja nie nastąpiła. Spróbuj ponownie.');return;}review=null;el('auditPanel').hidden=true;throw e;}
  load(await request(root));await showHistory();status(action==='restore'?'Przywrócono wersję testową.':'Opublikowano wersję testową.');
 }
 el('publish').onclick=()=>void run(()=>activate('publish'));
