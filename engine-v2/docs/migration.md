@@ -85,3 +85,7 @@ Import zachowuje oryginalne znaczniki wygaśnięcia aktywnych zielonych i fiolet
 Eksport w gałęzi engine-v2 zachowuje dynamiczne klucze zadań i pickupów jako osobne słowniki `dboidle_gm_quest_v1_` i `dboidle_gm_pickup_v1_` z identyfikatorem definicji jako kluczem. Starszy eksport nie zawiera tych danych; ponowny eksport z poprawionego klienta jest konieczny, jeżeli postać wykonywała zadania z kreatora.
 
 Importer testowy rozpoznaje cztery istniejące zadania (kontynuacja Pierwszej Podróży, Wyzwanie Wojownika, zadanie materiałów/ulepszenia i turniej). Weryfikuje liczbę etapów i typy wymagań, zachowuje ukończone etapy, liczniki i nieodebrane zwycięstwo. Nie wypłaca nagród ponownie. Nieznane zadania, zmieniona sekwencja wymagań, przyjęcie wymagające pickupów oraz zapisy pickupów pozostają do ręcznej weryfikacji. Nie jest to migracja publiczna.
+
+### Jednorazowy odbiór północnej Smoczej Kuli
+
+Importer odtwarza potwierdzenie odbioru `north-pickup-ball` w tej samej transakcji co ekwipunek i zadania. Na etapie 3 wymaga zgodności flagi z faktycznym przedmiotem w plecaku; po zakończeniu etapu zapisuje potwierdzenie bez ponownego nadania przedmiotu. Definicja musi odpowiadać oryginalnemu pickupowi. Niezgodności i niestandardowe pickupy nadal wymagają przeglądu.

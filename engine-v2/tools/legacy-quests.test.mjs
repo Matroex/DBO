@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {legacyQuests,questKeys as k,persistLegacyQuests,legacyQuestBonuses} from '../tools/legacy-quests.mjs';
+import {legacyQuests,questKeys as k,persistLegacyQuests,legacyQuestBonuses,legacyPickupClaims,persistLegacyPickupClaims} from '../tools/legacy-quests.mjs';
 const def=(id,requirements)=>({kind:'quest',id,data:{steps:requirements.map(([requirement,count=1])=>({requirement,count}))}});
 const defs=[def('lagoon-training-dummies',[['none'],['kill',10]]),def('lagoon-white-belt',[['none'],['white-belt'],['none'],['none']]),def('island-krillin',[['story'],['none']]),def('island-master-training',[['none'],['kill',20],['none'],['quest-victory'],['none'],['level',5]]),def('mountain-roshi',[['level',20],['none'],['none'],['level',25]]),def('stadium-first-tournament',[['none'],['story'],['story'],['story'],['none'],['item']])];
 const progress={techniques:[{id:'fala_uderzeniowa'}]},json=JSON.stringify;
@@ -77,4 +77,23 @@ test('editor quest import rejects unknown, altered, or unsupported state instead
   {'nowy-quest-2':json({stage:5,kills:0})}
  ])assert.throws(()=>legacyQuests({[k.editor]:json(value)},editorDefs,progress),/legacy_quest_mapping_invalid/);
  assert.throws(()=>legacyQuests({[k.editor]:json({'nowy-quest-2':json({stage:1,kills:0})})},[def('nowy-quest-2',[['level',65],['kill',999],['story'],['none']])],progress),/legacy_quest_mapping_invalid/);
+});
+
+test('native north pickup receipt prevents a second reward and keeps the pending hand-in',async()=>{
+ const pickup={id:'north-pickup-ball',mapId:'mountainLake',itemId:'quest-three-star-ball',x:720,y:784,amount:1,when:'accepted',questId:'north-journey',stage:3};
+ const definitions=[{kind:'pickup',id:pickup.id,data:pickup},{kind:'item',id:pickup.itemId,data:{}}];
+ const q=stepIndex=>[{id:'north-journey',stepIndex,counters:{}}];
+ const flag='high-tower-journey-north-pickup-ball';
+ const hero={questRewards:{[flag]:true}};
+ const save={dboidle_inventory_v1_:json([pickup.itemId])};
+ assert.deepEqual(legacyPickupClaims(hero,q(3),definitions,save),[pickup.id]);
+ assert.deepEqual(legacyPickupClaims({},q(3),definitions,{}),[]);
+ assert.deepEqual(legacyPickupClaims({},q(4),definitions,{}),[pickup.id]);
+ assert.throws(()=>legacyPickupClaims(hero,q(2),definitions,save),/legacy_quest_mapping_invalid/);
+ assert.throws(()=>legacyPickupClaims(hero,q(3),definitions,{}),/legacy_quest_mapping_invalid/);
+ assert.throws(()=>legacyPickupClaims({},q(3),definitions,save),/legacy_quest_mapping_invalid/);
+ assert.throws(()=>legacyPickupClaims(hero,q(3),[],save),/legacy_quest_mapping_invalid/);
+ assert.throws(()=>legacyPickupClaims(hero,q(3),[{...definitions[0],data:{...pickup,amount:2}},definitions[1]],save),/legacy_quest_mapping_invalid/);
+ const calls=[];await persistLegacyPickupClaims({query:async(...a)=>calls.push(a)},'hero','rev',[pickup.id]);
+ assert.deepEqual(calls,[['INSERT INTO character_map_pickup_claims(character_id,pickup_id,revision_id) VALUES($1,$2,$3)',['hero',pickup.id,'rev']]]);
 });

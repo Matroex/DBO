@@ -168,7 +168,7 @@ export function legacyQuestBonuses(character,quests){
   ...Object.fromEntries(Object.entries({'stats-first':10,'attack-speed':13,'stats-last':15}).map(([k,i])=>['high-tower-journey-'+k,cleared('high-tower-journey',i)])),
   ...Object.fromEntries(Object.entries({'north-return-ball':3,'north-village-bag':6,'north-lord-stats':10,'north-rescue':11,'north-village-ball':13,'north-village-materials':14}).map(([k,i])=>['high-tower-journey-'+k,done('north-journey',i)])),
   ...Object.fromEntries(Object.entries({'north-hunt-first':1,'north-hunt-second':2,'north-hunt-third':3}).map(([k,i])=>['high-tower-journey-'+k,done('north-forester',i)])),
-  'high-tower-journey-north-pickup-ball':stage('north-journey')>3,
+  'high-tower-journey-north-pickup-ball':stage('north-journey')>3||(stage('north-journey')===3&&flags?.['high-tower-journey-north-pickup-ball']===true),
   'gm-quest:pierwsza-podroz-kontynuacja:9':done('pierwsza-podroz-kontynuacja',9),
   'gm-quest:nowy-quest-2:1':done('nowy-quest-2',1)
  };
@@ -199,4 +199,30 @@ export async function persistLegacyQuests(c,characterId,revisionId,quests){
   for(let i=0;i<q.stepIndex;i++)await c.query('INSERT INTO character_quest_step_claims(character_id,quest_id,step_index) VALUES($1,$2,$3)',[characterId,q.id,i]);
   for(const [i,n] of Object.entries(q.counters))if(n)await c.query('INSERT INTO character_quest_step_counters(character_id,quest_id,step_index,counter) VALUES($1,$2,$3,$4)',[characterId,q.id,Number(i),n]);
  }
+}
+
+// The native legacy pickup used a reward flag, not an editor pickup key.
+// A completed hand-in also proves the one-time pickup must not be reissued.
+export function legacyPickupClaims(character,quests,definitions,save){
+ const stage=quests.find(q=>q.id==='north-journey')?.stepIndex??0;
+ const flag=character.questRewards?.['high-tower-journey-north-pickup-ball'];
+ const raw=save.dboidle_inventory_v1_;
+ let bag=[];
+ if(raw!==undefined){try{bag=JSON.parse(raw);}catch{fail();}require(Array.isArray(bag));}
+ const hasBall=bag.includes('quest-three-star-ball');
+ if(stage===3){
+  // The pending native hand-in must retain its actual item and its receipt.
+  require(flag!==true||hasBall);
+  require(!hasBall||flag===true);
+ }
+ require(flag!==true||stage>=3);
+ if(stage<4&&flag!==true)return [];
+ const p=definitions.find(d=>d.kind==='pickup'&&d.id==='north-pickup-ball')?.data;
+ const expected={id:'north-pickup-ball',mapId:'mountainLake',itemId:'quest-three-star-ball',x:720,y:784,amount:1,when:'accepted',questId:'north-journey',stage:3};
+ require(p&&Object.entries(expected).every(([k,v])=>p[k]===v));
+ require(definitions.some(d=>d.kind==='item'&&d.id===expected.itemId));
+ return [expected.id];
+}
+export async function persistLegacyPickupClaims(c,characterId,revisionId,claims){
+ for(const pickupId of claims)await c.query('INSERT INTO character_map_pickup_claims(character_id,pickup_id,revision_id) VALUES($1,$2,$3)',[characterId,pickupId,revisionId]);
 }
