@@ -25,8 +25,12 @@ test('arena selection, match authorization, replay and limits',async()=>{
   assert.equal(selection.refreshes,0);assert.equal(selection.self.fame,'500');
   assert.ok(selection.opponents.length<=7);assert.ok(selection.opponents.every(o=>o.id!==a.id));
   assert.deepEqual((await arenaSelection(pool,accounts[0].id,a.id)).opponents.map(o=>o.id),selection.opponents.map(o=>o.id));
-  await arenaSelection(pool,accounts[0].id,a.id,{refresh:true});
-  assert.equal((await arenaSelection(pool,accounts[0].id,a.id,{refresh:true})).refreshes,2);
+  const operationId=randomUUID(),draw=()=>arenaSelection(pool,accounts[0].id,a.id,{refresh:true,operationId});
+  const draws=await Promise.all([draw(),draw()]);
+  assert.equal(draws[0].refreshes,1);assert.equal(draws[1].refreshes,1);
+  assert.deepEqual(draws[0].opponents.map(o=>o.id),draws[1].opponents.map(o=>o.id));
+  assert.equal((await arenaSelection(pool,accounts[0].id,a.id,{refresh:true,operationId:randomUUID()})).refreshes,2);
+  assert.equal((await draw()).refreshes,2);
   await assert.rejects(arenaSelection(pool,accounts[0].id,a.id,{refresh:true}),/arena_refresh_limit/);
   await pool.query('UPDATE arena_selections SET opponents=$2::uuid[] WHERE character_id=$1 AND day=$3',[a.id,[b.id],selection.day]);
   const input={opponentId:b.id,operationId:randomUUID()};
