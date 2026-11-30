@@ -1,3 +1,4 @@
+import {readFile} from 'node:fs/promises';
 import {findTowerInputs} from './helpers/journey-tower.mjs';
 import {TOWER_TICK_MS} from '../src/battle/tower-climb.mjs';
 import {findTestWalk} from './helpers/journey-walk.mjs';
@@ -21,11 +22,12 @@ test('new player earns starter quest rewards and travels to the island through a
  let server;
  try{
   assert.equal((await pool.query('SELECT current_database() AS name')).rows[0].name,'dboidle_journey_lab','Refuse fixture changes outside dedicated disposable database');
-  const runtime=await createWorldRuntime(pool,{pack:{version:1,maps:[]}});
+  const pack=JSON.parse(await readFile(new URL('../../data/gm-world-published.json',import.meta.url),'utf8'));
+  const runtime=await createWorldRuntime(pool,{pack,islandRaster:null});
   const editor=new WorldEditorRepository(pool),publication=new WorldEditorPublication(pool);
   const admin=await new AuthService(pool).register('journey_fixture_admin','test-password');
   const snapshot=await runtime.initialSnapshot();
-  snapshot.maps=snapshot.maps.filter(m=>['laguna','island','forest','mountain','stadium','centralForest','highTowerForest','mountainLake','mountainTown','armyBase','forestEdge','centralSector','banditLand'].includes(m.id));
+  snapshot.maps=snapshot.maps.filter(m=>['laguna','island','forest','mountain','stadium','centralForest','highTowerForest','mountainLake','mountainTown','armyBase','forestEdge','centralSector','banditLand','nowa-mapa-5'].includes(m.id));
   for(const m of snapshot.maps)m.portals=m.portals.filter(p=>snapshot.maps.some(d=>d.id===p.to));
   const island=snapshot.maps.find(m=>m.id==='island');
   assert.equal(island.geometry,null,'Original island geometry still needs a real raster review');
@@ -545,6 +547,55 @@ test('new player earns starter quest rewards and travels to the island through a
    assert.deepEqual({mapId:sectorPos.mapId,x:sectorPos.x,y:sectorPos.y},{mapId:'centralSector',...sector.spawn});
    assert.equal((await catalogQuest(chapter)).stepIndex,7);
    assert.equal((await get('/world-map')).map.geometryApproved,true);
+   // Continue beyond level 70 using real combat, movement and rewards.
+   await winStory(chapter,7);await claim(chapter,7);await claim(chapter,8);
+   assert.equal((await catalogQuest(chapter)).counter,'0');
+   assert.equal((await claim(chapter,9,409)).error,'quest_requirement_unmet');
+   for(let i=0;i<2;i++)for(const attribute of ['strength','speed','endurance','intelligence','ki'])await train(attribute,6);
+   await walkTo(sector,p=>isNearWorldEncounter(sector,{...p,mapId:sector.id},'mob'));
+   let sectorKills=0;
+   for(let attempt=0;attempt<120&&(!(await catalogQuest(chapter)).counterReady||(await get('')).level<75);attempt++){
+    const result=await hunt('centralsector:mob:0',600000);sectorKills+=result.kills;
+   }
+   assert.ok(sectorKills>=1000,'Earn 1000 real Opryszek kills, got '+sectorKills);
+   assert.equal((await catalogQuest(chapter)).counter,'1000');
+   assert.ok((await get('')).level>=75,'Earn level 75');
+   const statKeys=['strength','speed','endurance','intelligence','ki'];
+   const beforeSectorReward=(await get('')).stats;
+   await claim(chapter,9);
+   const afterSectorReward=(await get('')).stats;
+   for(const key of statKeys)assert.equal(Number(afterSectorReward[key]),Number(beforeSectorReward[key])+1000);
+   assert.equal((await claim(chapter,9,409)).error,'quest_step_conflict');
+   await claim(chapter,10);
+   assert.equal((await post('/quests/fight',{questId:chapter,expectedStep:11},409)).error,'quest_wrong_map');
+   const banditPortal=sector.portals.find(p=>p.to==='banditLand');assert.ok(banditPortal);
+   await walkTo(sector,p=>Math.hypot(p.x-banditPortal.x,p.y-banditPortal.y)<50);
+   assert.equal((await post('/world-position/portal',{portalId:banditPortal.portalId??('xy:'+banditPortal.x+':'+banditPortal.y)})).position.mapId,'banditLand');
+   await winStory(chapter,11);await claim(chapter,11);
+   const beforeStaff=await quantity('quest-old-staff');
+   await claim(chapter,12);assert.equal(await quantity('quest-old-staff'),beforeStaff+1);
+   assert.equal((await claim(chapter,12,409)).error,'quest_step_conflict');
+   assert.equal((await claim(chapter,13)).progress.completed,true);
+   const stadium2=snapshot.maps.find(m=>m.id==='nowa-mapa-5'),atStadium=(await get('/world-position')).position;
+   assert.deepEqual({mapId:atStadium.mapId,x:atStadium.x,y:atStadium.y},{mapId:stadium2.id,...stadium2.spawn});
+   assert.equal((await get('/world-map')).map.geometryApproved,true);
+   const tournament='nowy-quest-4';await start(tournament);
+   for(const step of [0,1,2,3,4])await claim(tournament,step);
+   // Stronger opponents still require legitimate character preparation.
+   for(let i=0;i<5;i++)for(const attribute of statKeys)await train(attribute,6);
+   for(const step of [5,6,7]){
+    assert.equal((await claim(tournament,step,409)).error,'quest_requirement_unmet');
+    await winStory(tournament,step);await claim(tournament,step);
+   }
+   await claim(tournament,8);await claim(tournament,9);
+   assert.equal((await claim(tournament,10)).progress.completed,true);
+   await request('/api/v1/auth/logout',{});
+   token=(await request('/api/v1/auth/login',credentials)).token;
+   const progress=(await get('/quests')).quests;
+   assert.equal(progress.find(q=>q.quest_id===chapter).completed,true);
+   assert.equal(progress.find(q=>q.quest_id===tournament).completed,true);
+   assert.equal((await get('/world-position')).position.mapId,'nowa-mapa-5');
+
   }finally{Math.random=originalRandom;}
  }finally{if(server)await new Promise(resolve=>server.close(resolve));await pool.end();}
 });
