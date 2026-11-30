@@ -1,4 +1,16 @@
 services:
+  migrate:
+    profiles: [staging]
+    build: .
+    command: ["node", "tools/migrate.mjs"]
+    environment: &database
+      PGHOST: postgres
+      PGDATABASE: dboidle
+      PGUSER: dboidle
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in local .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
   engine:
     profiles: [staging]
     build: .
@@ -7,18 +19,15 @@ services:
       DBO_LOCAL_DOCKER: '1'
       DBO_WORLD_RUNTIME: staging
       DBO_WORLD_LAB: '1'
-      PGHOST: postgres
-      PGDATABASE: dboidle
-      PGUSER: dboidle
-      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in local .env}
+      <<: *database
     volumes:
       - ../data:/data:ro
       - ../assets:/assets:ro
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 3s

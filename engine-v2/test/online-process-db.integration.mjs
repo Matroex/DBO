@@ -11,7 +11,7 @@ import {WorldEditorRepository} from '../src/battle/world-editor-repository.mjs';
 import {WorldEditorPublication} from '../src/battle/world-editor-publication.mjs';
 import {createWorldRuntime} from '../src/battle/world-runtime.mjs';
 import {onlineWorldReady} from '../src/online-runtime.mjs';
-async function checkBrowser(base,mapCount){
+async function checkBrowser(base,snapshot,pool,playerId){
  const {chromium}=await import('playwright');
  const browser=await chromium.launch();
  const errors=[];
@@ -36,12 +36,30 @@ async function checkBrowser(base,mapCount){
   await travel.waitFor({state:'visible'});
   assert.equal(await travel.getByRole('button',{name:'Rozpocznij podróż'}).isDisabled(),true);
 
+  const tower=snapshot.maps.find(m=>m.id==='mountainLake').dungeon;
+  await pool.query('UPDATE characters SET level=50 WHERE id=$1',[playerId]);
+  await pool.query("UPDATE character_world_location SET map_id='mountainLake',position_x=$2,position_y=$3 WHERE character_id=$1",[playerId,tower.x,tower.y]);
+  await page.goto(base+'/play');
+  await page.locator('#username').fill('online_player_1');
+  await page.locator('#password').fill('private-test-only');
+  await page.locator('#submitButton').click();
+  await page.getByRole('button',{name:'Wejdź do gry',exact:true}).click();
+  await page.locator('summary').filter({hasText:/^ŚWIAT$/}).click();
+  await page.getByRole('button',{name:'Mapa świata',exact:true}).click();
+  await page.locator('#encounter').selectOption('mountainlake:dungeon-manual');
+  await page.locator('#battleStart').click();
+  await page.locator('#manualTowerScene').waitFor({state:'visible'});
+  const moving=page.waitForResponse(async response=>response.url().endsWith('/world-battle/dungeon-step')&&response.ok()&&(await response.json()).battle.manualTower.position>0);
+  await page.keyboard.down('w');
+  try{await moving;}finally{await page.keyboard.up('w');}
+  await page.locator('#battleStop').click();
+
   await page.goto(base+'/world-editor-lab');
   await page.locator('#user').fill('online_admin');
   await page.locator('#password').fill('private-test-only');
   await page.getByRole('button',{name:'Zaloguj GM'}).click();
   await page.locator('#workspace').waitFor({state:'visible'});
-  assert.equal(await page.locator('#maps option').count(),mapCount);
+  assert.equal(await page.locator('#maps option').count(),snapshot.maps.length);
   await page.getByText('Definicja JSON',{exact:true}).click();
   const definition=page.locator('#definition');
   const map=JSON.parse(await definition.inputValue());
@@ -125,6 +143,6 @@ test('actual online process boots with original published world and supports two
   assert.equal((await fetch(base+'/world-lab')).status,404);
   assert.equal((await fetch(base+'/world-renderer.mjs')).status,200);
   assert.equal((await fetch(base+'/engine-art/ui/map-editor/terrain-v411.png')).status,200);
-  if(process.env.DBO_TEST_BROWSER==='1')await checkBrowser(base,snapshot.maps.length);
+  if(process.env.DBO_TEST_BROWSER==='1')await checkBrowser(base,snapshot,pool,a.id);
  }finally{if(child&&child.exitCode===null){const done=once(child,'exit');child.kill('SIGTERM');await Promise.race([done,sleep(3000)]);if(child.exitCode===null)child.kill('SIGKILL');}await pool.end();}
 });

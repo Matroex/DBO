@@ -34,17 +34,23 @@ Po uruchomieniu serwera Engine v2 otwórz `http://127.0.0.1:3000/smith` i zalogu
 
 Panel pobiera warunki próby z serwera i odświeża plecak po jej rozstrzygnięciu. Gdy warunki się zmienią, serwer wymaga akceptacji nowego kosztu. W razie utraty odpowiedzi przycisk sprawdzenia wyniku ponawia tę samą operację.
 
-## Lokalna instancja testowa
+## Lokalny warsztat DBO
 
-Ustaw `POSTGRES_PASSWORD` w pliku `.env` w katalogu Engine v2. Następnie uruchom poniższe polecenia w tym katalogu z Docker Compose i powłoką POSIX.
+W katalogu `engine-v2` wpisz własne hasło PostgreSQL jako `POSTGRES_PASSWORD` w pliku `.env`, a następnie uruchom Docker Compose. Te same polecenia działają w PowerShell.
 
 ```sh
-docker compose up -d --wait postgres
-sh tools/migrate.sh
-docker compose --profile staging up -d --build --wait engine
+docker compose --profile staging up -d --build --wait
 ```
 
-Panel jest pod `http://127.0.0.1:3000/smith`. Instancja nasłuchuje tylko lokalnie. Oddzielne konta i postacie korzystają ze wspólnej bazy, a test CI sprawdza izolację ich plecaków.
+Compose uruchamia PostgreSQL, wykonuje migracje i czeka na gotowość gry. Otwórz [DBOidle](http://127.0.0.1:3000/play) i zarejestruj konto. Aby nadać istniejącemu kontu dostęp do edytorów, użyj jego loginu w poleceniu:
+
+```sh
+docker compose --profile staging exec engine node tools/grant-admin.mjs TWOJ_LOGIN
+```
+
+[Content Studio](http://127.0.0.1:3000/content-studio) edytuje statystyki, zadania, przeciwników i łup. [Kreator map](http://127.0.0.1:3000/world-editor-lab) pozwala zapisywać szkice, sprawdzać je, publikować i zatwierdzać geometrię. Istniejący świat zachowuje ostatnią zatwierdzoną wersję podczas edycji.
+
+[Przenoszenie starszych postaci](docs/migration.md#przenoszenie-wybranej-postaci-do-bazy-roboczej-v2) opisuje próbę migracji i zapis do bazy roboczej. Zasady [Wyzwania Wysokiej Wieży](docs/high-tower.md) obejmują tryb ręczny i automatyczny.
 
 ## Lokalna integracja świata (bez laboratorium)
 
