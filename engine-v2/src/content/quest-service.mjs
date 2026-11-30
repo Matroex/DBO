@@ -1,3 +1,4 @@
+import {matchesQuestEnemyName} from './quest-enemy-name.mjs';
 import {recordDailyActivity,countsDailyQuest} from '../character/daily-activities.mjs';
 import {lockWorldGameplay} from '../battle/world-gameplay-lock.mjs';
 import {projectQuestCatalog} from './quest-catalog.mjs';
@@ -288,7 +289,7 @@ export async function recordQuestKill(c,{characterId,mapId,enemyName,bossId=null
  for(const p of rows){
   const s=p.data.steps[p.step_index];
   if(!s||s.mapId!==mapId||(s.killVariants?.length&&!s.killVariants.includes(variant-1)))continue;
-  if(!(s.requirement==='kill'&&s.target===enemyName||s.requirement==='boss'&&bossId&&s.target===bossId))continue;
+  if(!(s.requirement==='kill'&&matchesQuestEnemyName(s.target,enemyName)||s.requirement==='boss'&&bossId&&s.target===bossId))continue;
   await c.query('INSERT INTO character_quest_step_counters(character_id,quest_id,step_index,counter) VALUES($1,$2,$3,1) ON CONFLICT(character_id,quest_id,step_index) DO UPDATE SET counter=LEAST(character_quest_step_counters.counter+1,$4::bigint)',[characterId,p.quest_id,p.step_index,s.count]);
  }
 }

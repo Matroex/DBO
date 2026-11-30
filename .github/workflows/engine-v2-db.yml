@@ -41,6 +41,13 @@ jobs:
       - run: node --test test/legacy-import-db.integration.mjs
         env:
           DATABASE_URL: postgresql://dboidle:ci-disposable-only@127.0.0.1:5432/dboidle_import_lab
+      - run: docker compose exec -T postgres createdb -U dboidle dboidle_journey_lab
+      - run: node tools/migrate.mjs
+        env:
+          DATABASE_URL: postgresql://dboidle:ci-disposable-only@127.0.0.1:5432/dboidle_journey_lab
+      - run: node --test test/starter-journey-db.integration.mjs
+        env:
+          DATABASE_URL: postgresql://dboidle:ci-disposable-only@127.0.0.1:5432/dboidle_journey_lab
       - run: docker compose --profile staging up -d --build --wait engine
       - run: node test/staging-smoke.mjs
       - if: always()
