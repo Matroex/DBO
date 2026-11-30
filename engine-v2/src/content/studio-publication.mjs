@@ -41,6 +41,9 @@ export class StudioPublication{
    if(!target)throw Error('content_revision_missing');
    if(target.status!==(restore?'archived':'draft'))throw Error('content_revision_conflict');
    if(!restore&&target.parent_revision_id!==base.id)throw Error('content_revision_conflict');
+   // In the disposable lab, refuse publication while any audited gameplay table
+   // is being modified. NOWAIT avoids deadlocks with character-first transactions.
+   await c.query("LOCK TABLE active_world_battles, character_mail, character_quest_progress, character_techniques, characters, inventory_items, market_offers, tournaments IN SHARE MODE NOWAIT");
    const rows=await readDefinitions(c,revisionId),maps=await loadMaps(c);
    if(fingerprint(revisionId,rows,maps)!==expectedFingerprint)throw Error('content_review_conflict');
    const report=auditStudioContent(rows,maps);
@@ -50,6 +53,6 @@ export class StudioPublication{
    await c.query("UPDATE content_revisions SET status='published' WHERE id=$1",[target.id]);
    await c.query('INSERT INTO content_studio_publication_log(previous_revision_id,revision_id,actor_account_id,action) VALUES($1,$2,$3,$4)',[base.id,target.id,actorAccountId,restore?'restore':'publish']);
    await c.query('COMMIT');return {revisionId:target.id,previousRevisionId:base.id};
-  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+  }catch(e){await c.query('ROLLBACK');if(e.code==='55P03')throw Error('content_runtime_busy');throw e;}finally{c.release();}
  }
 }
