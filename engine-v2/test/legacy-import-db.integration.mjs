@@ -1,3 +1,4 @@
+import {CharacterService} from '../src/character/service.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import pg from 'pg';
@@ -16,6 +17,8 @@ test('disposable legacy import persists once, preserves exact wallet and rolls b
   character.questRewards={'lagoon-training-dummies-10-v1':true,'mountain-wanderer-stats-v1':true,'mountain-wanderer-defense-v1':true};
   save.dboidle_mountain_wanderer_v1_=JSON.stringify({state:'bean-completed',kills:50});
   save.dboidle_equipped_v1_=JSON.stringify({'Główny':{pas:'starter-white-belt~1~p~bdefense:100:0'}});
+  save.dboidle_dashboard_v1_=JSON.stringify({battlePoints:1234,fame:-20,bosses:5,pvpWins:7,tournaments:2});
+  save.dboidle_forest_boss_wins_daily_v1_=JSON.stringify({byBoss:{centralForest:{day:'2026-11-30',used:3,lastWin:Date.parse('2026-11-30T12:00:00Z')}}});
   save.dboidle_quest_laguna_v1_=JSON.stringify({state:'completed',kills:10});
   save.dboidle_quest_laguna_belt_v1_=JSON.stringify({state:'dialog'});
   save.dboidle_world_v1_=JSON.stringify({location:'laguna',x:725,y:552,dir:'right'});
@@ -25,6 +28,11 @@ test('disposable legacy import persists once, preserves exact wallet and rolls b
   assert.deepEqual(await importLegacyTestAccount(pool,input),{created:1,replayed:0});
   assert.deepEqual(await importLegacyTestAccount(pool,input),{created:0,replayed:1});
   const {rows:[hero]}=await pool.query('SELECT id FROM characters WHERE account_id=$1',[account.id]);
+  const profile=await new CharacterService(pool).get(account.id,hero.id);
+  assert.equal(profile.dashboardMetrics.battlePoints,'1234');assert.equal(profile.dashboardMetrics.fame,'-20');
+  assert.equal(profile.dashboardMetrics.tournaments,'2');assert.equal(profile.battleStats.bossWins,'5');assert.equal(profile.battleStats.pvpWins,'7');
+  assert.equal((await pool.query('SELECT count(*)::int AS n FROM battle_records WHERE character_id=$1',[hero.id])).rows[0].n,0);
+  assert.deepEqual((await pool.query('SELECT boss_id,used,victory_day::text AS day FROM legacy_boss_daily_usage WHERE character_id=$1',[hero.id])).rows,[{boss_id:'centralforest:boss',used:3,day:'2026-11-30'}]);
   const {rows:[location]}=await pool.query('SELECT map_id,position_x,position_y FROM character_world_location WHERE character_id=$1',[hero.id]);
   assert.equal(location.map_id,'laguna');assert.equal(Number(location.position_x),725);assert.equal(Number(location.position_y),552);
   const {rows:[settings]}=await pool.query('SELECT settings FROM character_world_settings WHERE character_id=$1',[hero.id]);

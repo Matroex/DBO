@@ -1,3 +1,4 @@
+import {activityKeys,legacyActivities} from './legacy-activities.mjs';
 import {legacyItemAttributes} from './legacy-item-attributes.mjs';
 import {questKeys,legacyQuests,legacyQuestBonuses} from './legacy-quests.mjs';
 import {worldKeys,legacyWorld,legacyImportMaps} from './legacy-world.mjs';
@@ -10,7 +11,7 @@ const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const attributes=['strength','speed','endurance','intelligence','ki'];
 const raceIds=new Map([['Saiyan','saiyan'],['Ziemianin','ziemianin']]);
 const decimal=x=>typeof x==='number'&&Number.isSafeInteger(x)&&x>=0?String(x):typeof x==='string'&&/^\d{1,40}$/.test(x)?BigInt(x).toString():null;
-export const knownKeys={...progressKeys,...worldKeys,...questKeys,inventory:'dboidle_inventory_v1_',positions:'dboidle_inventory_positions_v1_',equipment:'dboidle_equipped_v1_',gold:'dboidle_gold_v1_',zeni:'dboidle_premium_v1_',dragon:'dboidle_dragon_wallet_v1_'};
+export const knownKeys={...progressKeys,...worldKeys,...questKeys,...activityKeys,inventory:'dboidle_inventory_v1_',positions:'dboidle_inventory_positions_v1_',equipment:'dboidle_equipped_v1_',gold:'dboidle_gold_v1_',zeni:'dboidle_premium_v1_',dragon:'dboidle_dragon_wallet_v1_'};
 export function decodeLegacyItemRef(ref){
  if(typeof ref!=='string'||!ref.length||ref.length>4096)return null;
  const value=ref==='starter-white-belt-plus-one'?'starter-white-belt~1':ref;
@@ -73,6 +74,7 @@ export function previewLegacyImport(bundle,definitions,{maps=[]}={}){
    for(const field of [knownKeys.gold,knownKeys.zeni])if(Object.hasOwn(save,field)&&decimal(save[field])===null)issues.add('invalid_currency:'+field);
    const dragon=read(knownKeys.dragon,{coins:0});
    if(!record(dragon)||decimal(dragon.coins)===null)issues.add('invalid_currency:'+knownKeys.dragon);
+   try{legacyActivities(save,definitions);}catch(e){issues.add(e.message);}
    let progress;try{progress=legacyProgress(save,c.level,definitions);}catch{issues.add('legacy_progress_mapping_invalid');}
    if(progress){try{legacyWorld(save,progress,maps);}catch(e){issues.add(e.message);}try{legacyQuestBonuses(c,legacyQuests(save,definitions,progress));}catch(e){issues.add(e.message);}}
    rows.push({index:rows.length+1,itemCount,issues:[...issues].sort(),unmappedFields});
@@ -85,7 +87,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  const bundle=JSON.parse(await readFile(process.argv[2],'utf8'));
  const pool=new pg.Pool({connectionString:process.env.DATABASE_URL,max:1,connectionTimeoutMillis:5000});
  try{
-  const {rows}=await pool.query("SELECT d.kind,d.definition_id AS id,d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind IN ('item','technique','quest')");
+  const {rows}=await pool.query("SELECT d.kind,d.definition_id AS id,d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND (d.kind IN ('item','technique','quest','enemy') OR (d.kind='combat_rules' AND d.definition_id='boss_daily'))");
   if(!rows.some(d=>d.kind==='item'))throw Error('missing_published_catalog');
   const maps=await legacyImportMaps(pool,bundle);
   console.log(JSON.stringify(previewLegacyImport(bundle,rows,{maps}),null,2));

@@ -21,7 +21,7 @@ export async function startWorldBattle(pool,{characterId,revisionId,encounterId,
  const defs=await c.query("SELECT definition_id,data FROM content_definitions WHERE revision_id=$1 AND ((kind='enemy' AND definition_id=$2) OR (kind='combat_rules' AND definition_id='boss_daily'))",[revisionId,encounterId]);
  const data=Object.fromEntries(defs.rows.map(x=>[x.definition_id,x.data]));const rules=data.boss_daily;
  if(data[encounterId]?.mode!=='boss'||!Number.isSafeInteger(rules?.maxWins)||rules.maxWins<1||typeof rules.timeZone!=='string')throw Error('Invalid boss rules');
- const used=Number((await c.query("SELECT count(*) FROM boss_victories WHERE character_id=$1 AND boss_id=$2 AND victory_day=(now() AT TIME ZONE $3)::date",[characterId,encounterId,rules.timeZone])).rows[0].count);
+ const used=Number((await c.query("SELECT count(*)+COALESCE((SELECT used FROM legacy_boss_daily_usage WHERE character_id=$1 AND boss_id=$2 AND victory_day=(now() AT TIME ZONE $3)::date),0) AS count FROM boss_victories WHERE character_id=$1 AND boss_id=$2 AND victory_day=(now() AT TIME ZONE $3)::date",[characterId,encounterId,rules.timeZone])).rows[0].count);
  if(used>=rules.maxWins)throw Error('Daily boss victory limit');
  }
  const q=await c.query("INSERT INTO active_world_battles(character_id,revision_id,encounter_id,state) VALUES($1,$2,$3,$4::jsonb) RETURNING *",[characterId,revisionId,encounterId,JSON.stringify(state)]);

@@ -13,7 +13,7 @@ export async function registerBossVictory(c,{characterId,battleId}){
  const prior=await c.query('SELECT battle_id FROM boss_victories WHERE battle_id=$1',[battleId]);
  if(prior.rowCount)return {replayed:true};
  const day=(await c.query('SELECT ($1::timestamptz AT TIME ZONE $2)::date::text AS day',[battle.created_at,rules.timeZone])).rows[0].day;
- const used=Number((await c.query('SELECT count(*) FROM boss_victories WHERE character_id=$1 AND boss_id=$2 AND victory_day=$3',[characterId,bossId,day])).rows[0].count);
+ const used=Number((await c.query('SELECT count(*)+COALESCE((SELECT used FROM legacy_boss_daily_usage WHERE character_id=$1 AND boss_id=$2 AND victory_day=$3),0) AS count FROM boss_victories WHERE character_id=$1 AND boss_id=$2 AND victory_day=$3',[characterId,bossId,day])).rows[0].count);
  if(used>=rules.maxWins)throw Error('Daily boss victory limit');
  await c.query('INSERT INTO boss_victories(battle_id,character_id,boss_id,victory_day) VALUES($1,$2,$3,$4)',[battleId,characterId,bossId,day]);
  return {replayed:false,used:used+1,limit:rules.maxWins};

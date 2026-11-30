@@ -67,3 +67,6 @@ Obsługiwane są również Zaginiony Ojciec, Rybak, Wysoka Wieża (format zapisu
 
 ## Atrybuty wyposażenia
 Import testowy obsługuje stare wzmocnienie `~p`, dokładnie zapisane bonusy planów/czipów `~b` i dziedziczone statystyki po przekuciu `~r`. Zachowuje je w `inventory_items.attributes` dla plecaka oraz obu zestawów wyposażenia. Nie losuje ponownie bonusów. Wartości sprawdzane są według oryginalnych zakresów, maksymalnie czterech miejsc na bonusy oraz zgodności z przelicznikiem V2; nietypowe historyczne wartości wymagają przeglądu. Nie zmienia aktualnego balansu ani szans wzmocnień. Nie importuje nierozliczonego przedmiotu pozostawionego w oknie ulepszania.
+
+## Liczniki pulpitu i bossów
+Import zachowuje sławę (również ujemną), punkty walki, turnieje, smocze kule, medale i osiągnięcia. Historyczne zwycięstwa PvP/bossów przechowywane są osobno od autentycznych rekordów serwera i sumowane w profilu. Dzienne wykorzystanie limitu bossów z legacy jest doliczane przy starcie i rozliczaniu walki; nie tworzymy fikcyjnych walk ani nagród. Niejednoznaczne mapy bossów, niezgodne daty/strefy czasowe i nieobsługiwane tytuły zatrzymują import. Import wciąż wyłącznie w bazie testowej.

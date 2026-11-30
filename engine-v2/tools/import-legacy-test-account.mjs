@@ -1,3 +1,4 @@
+import {legacyActivities,persistLegacyActivities} from './legacy-activities.mjs';
 import {legacyItemAttributes} from './legacy-item-attributes.mjs';
 import {legacyQuests,persistLegacyQuests,legacyQuestBonuses} from './legacy-quests.mjs';
 import {legacyWorld,legacyImportMaps} from './legacy-world.mjs';
@@ -70,7 +71,7 @@ export function buildLegacyImportPlan(bundle,definitions,legacyLogin,{maps=[]}={
   }
   const progress=legacyProgress(save,c.level,definitions),world=legacyWorld(save,progress,maps);
   const quests=legacyQuests(save,definitions,progress),questBonuses=legacyQuestBonuses(c,quests);
-  return {world,quests,questBonuses,legacyId:c.id,hash:fingerprint({character:c,save}),name:c.name.trim(),raceId:raceIds[c.race],level:c.level,experience:String(c.exp??0),childCode:c.childCode??'',stats:Object.fromEntries(stats.map(k=>[k,c.stats[k]])),progress,items:bag,wallets:{gold:save[knownKeys.gold]??'0',zeni:save[knownKeys.zeni]??'0',dragon_coin:String(json(save,knownKeys.dragon,{coins:0}).coins)}};
+  return {world,quests,questBonuses,activity:legacyActivities(save,definitions),legacyId:c.id,hash:fingerprint({character:c,save}),name:c.name.trim(),raceId:raceIds[c.race],level:c.level,experience:String(c.exp??0),childCode:c.childCode??'',stats:Object.fromEntries(stats.map(k=>[k,c.stats[k]])),progress,items:bag,wallets:{gold:save[knownKeys.gold]??'0',zeni:save[knownKeys.zeni]??'0',dragon_coin:String(json(save,knownKeys.dragon,{coins:0}).coins)}};
  });
 }
 // No HTTP route. Only a dedicated, explicitly named disposable database can be mutated.
@@ -116,6 +117,7 @@ export async function importLegacyTestAccount(pool,{bundle,legacyLogin,accountId
    await c.query("INSERT INTO character_world_location(character_id,map_id,position_x,position_y,position_at) VALUES($1,$2,$3,$4,clock_timestamp())",[hero.id,entry.world.position.mapId,entry.world.position.x,entry.world.position.y]);
    if(entry.world.settings)await saveWorldSettings(c,hero.id,entry.world.settings);
    await persistLegacyQuests(c,hero.id,revision.id,entry.quests);
+   await persistLegacyActivities(c,hero.id,entry.activity);
    for(const [key,value] of Object.entries(entry.questBonuses))await c.query('INSERT INTO character_quest_bonuses(character_id,bonus_id,value) VALUES($1,$2,$3)',[hero.id,key,value]);
    await c.query('INSERT INTO legacy_test_imports(legacy_id,account_id,character_id,source_hash) VALUES($1,$2,$3,$4)',[entry.legacyId,accountId,hero.id,entry.hash]);created++;
   }
