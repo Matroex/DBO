@@ -14,7 +14,7 @@ export async function changeDashboardMetric(c,{characterId,metric,delta,operatio
  const value=BigInt(current?.value??dashboardDefaults[metric]);
  if(previous){if(BigInt(previous.delta)!==delta)throw Error('operation_conflict');return {value:value.toString(),replayed:true};}
  const next=value+delta;
- if(next<0n||next.toString().length>40)throw Error('dashboard_metric_range');
+ if((metric!=='fame'&&next<0n)||next.toString().replace('-','').length>40)throw Error('dashboard_metric_range');
  await c.query('INSERT INTO character_dashboard_metrics(character_id,metric,value) VALUES($1,$2,$3) ON CONFLICT(character_id,metric) DO UPDATE SET value=EXCLUDED.value',[characterId,metric,next.toString()]);
  await c.query('INSERT INTO character_dashboard_events(character_id,metric,operation_id,delta) VALUES($1,$2,$3,$4)',[characterId,metric,operationId,delta.toString()]);
  return {value:next.toString(),replayed:false};
