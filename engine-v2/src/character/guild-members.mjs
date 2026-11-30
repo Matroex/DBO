@@ -2,13 +2,15 @@ import {recordGuildActivity} from './guild-activity.mjs';
 const rights=['grant','notes','upgrade','group','war','recruit','manage'];
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export async function changeGuildMember(pool,accountId,id,input){
- if(!input||!['leave','kick','promote','permissions'].includes(input.action))throw Error('invalid_request');
- const action=input.action,target=action==='leave'?id:input.targetId;
+ if(typeof id!=='string'||!uuid.test(id)||!input||!['leave','kick','promote','permissions'].includes(input.action))throw Error('invalid_request');
+ id=id.toLowerCase();
+ const action=input.action,target=action==='leave'?id:typeof input.targetId==='string'?input.targetId.toLowerCase():input.targetId;
  if(typeof target!=='string'||!uuid.test(target)||action!=='leave'&&target===id)throw Error('invalid_request');
  if(action==='permissions'&&(!Array.isArray(input.permissions)||input.permissions.some(p=>!rights.includes(p))||new Set(input.permissions).size!==input.permissions.length))throw Error('invalid_request');
  const c=await pool.connect();
  try{
   await c.query('BEGIN');
+  if(!(await c.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2',[id,accountId])).rowCount)throw Error('not_found');
   await c.query('SELECT id FROM characters WHERE id=ANY($1::uuid[]) ORDER BY id FOR UPDATE',[[id,target]]);
   const own=await c.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2',[id,accountId]);
   if(!own.rowCount)throw Error('not_found');
