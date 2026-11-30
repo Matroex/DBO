@@ -12,7 +12,7 @@ export async function auditPersistedItems(c,revisionId){
  return {ok:rows.length===0,issues:rows};
 }
 
- // Owned techniques and character races are resolved from the current catalog.
+// Owned techniques and character races are resolved from the current catalog.
 export async function auditPersistedIdentities(c,revisionId){
  const {rows}=await c.query(`WITH used AS (
  SELECT 'technique' AS kind,technique_id AS definition_id FROM character_techniques
@@ -21,5 +21,21 @@ export async function auditPersistedIdentities(c,revisionId){
  ) SELECT u.kind,u.definition_id,count(*)::text AS affected FROM used u
  LEFT JOIN content_definitions d ON d.revision_id=$1 AND d.kind=u.kind AND d.definition_id=u.definition_id
  WHERE d.definition_id IS NULL GROUP BY u.kind,u.definition_id ORDER BY u.kind,u.definition_id`,[revisionId]);
+ return {ok:rows.length===0,issues:rows};
+}
+
+ // Pending tournament rewards are pinned to the revision at enrollment.
+ // A restored catalog must still be able to represent the reward when granted.
+export async function auditPendingTournamentRewards(c,revisionId){
+ const {rows}=await c.query(`WITH rewards AS (
+ SELECT t.id,CASE t.category WHEN '1-20' THEN 'turniej-skrzynka-mala' WHEN '21-50' THEN 'turniej-skrzynka-srednia' WHEN '51-100' THEN 'turniej-skrzynka-duza' END AS definition_id,t.revision_id
+ FROM tournaments t WHERE t.finished_at IS NULL
+ ), pinned AS (
+ SELECT r.definition_id,COALESCE(old.data->>'defaultQualityId',old.data->'qualityIds'->>0) AS quality_id
+ FROM rewards r LEFT JOIN content_definitions old ON old.revision_id=r.revision_id AND old.kind='item' AND old.definition_id=r.definition_id
+ ) SELECT 'tournament' AS source,p.definition_id,p.quality_id,'missing_pending_reward' AS reason,count(*)::text AS affected FROM pinned p
+ LEFT JOIN content_definitions d ON d.revision_id=$1 AND d.kind='item' AND d.definition_id=p.definition_id
+ WHERE d.definition_id IS NULL OR NOT COALESCE((d.data->'qualityIds') ? p.quality_id,false)
+ GROUP BY p.definition_id,p.quality_id ORDER BY p.definition_id,p.quality_id`,[revisionId]);
  return {ok:rows.length===0,issues:rows};
 }
