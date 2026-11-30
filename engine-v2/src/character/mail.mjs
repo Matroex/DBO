@@ -1,7 +1,7 @@
 import {grantItem,defaultBagCapacity} from '../inventory/repository.mjs';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export async function characterInbox(pool,accountId,id,page=1){
- if(!Number.isSafeInteger(page)||page<1||page>1000000)throw Error('invalid_request');
+ if(typeof id!=='string'||!uuid.test(id)||!Number.isSafeInteger(page)||page<1||page>1000000)throw Error('invalid_request');
  const c=await pool.connect();
  try{
   await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
@@ -13,7 +13,7 @@ export async function characterInbox(pool,accountId,id,page=1){
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
 export async function markMailRead(pool,accountId,id,messageId){
- if(typeof messageId!=='string'||!uuid.test(messageId))throw Error('invalid_request');
+ if(typeof id!=='string'||!uuid.test(id)||typeof messageId!=='string'||!uuid.test(messageId))throw Error('invalid_request');
  const result=await pool.query('UPDATE character_mail m SET read_at=COALESCE(m.read_at,now()) FROM characters c WHERE m.recipient_id=c.id AND c.id=$1 AND c.account_id=$2 AND m.id=$3 RETURNING m.id,m.read_at',[id,accountId,messageId]);
  if(!result.rowCount)throw Error('not_found');
  return {message:result.rows[0]};
@@ -27,7 +27,7 @@ export async function deliverMail(client,{recipientId,senderId=null,senderLabel,
 }
 
 export async function claimMailAttachment(pool,accountId,id,messageId){
- if(typeof messageId!=='string'||!uuid.test(messageId))throw Error('invalid_request');
+ if(typeof id!=='string'||!uuid.test(id)||typeof messageId!=='string'||!uuid.test(messageId))throw Error('invalid_request');
  const c=await pool.connect();
  try{
   await c.query('BEGIN');
