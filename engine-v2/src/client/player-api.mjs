@@ -91,6 +91,7 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch}={}){
   stopBattle:(id,battleId)=>post(character(id,'/world-battle/stop'),{battleId}),
   claimBattle:(id,battleId,sell=[])=>post(character(id,'/world-battle/claim'),{battleId,sell}),
   worldMap:id=>request(character(id,'/world-map')),
+  worldPresence:id=>post(character(id,'/world-presence'),{}),
   position:id=>request(character(id,'/world-position')),
   moveWorld:(id,x,y)=>post(character(id,'/world-position/move'),{x,y}),
   portal:(id,portalId)=>post(character(id,'/world-position/portal'),{portalId}),

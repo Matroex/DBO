@@ -1,4 +1,4 @@
-export function authHandler(auth){
+export function authHandler(auth,{clientIp=req=>req.socket.remoteAddress??'unknown'}={}){
  const attempts=new Map();
  function limited(ip){
   const now=Date.now();
@@ -20,7 +20,7 @@ export function authHandler(auth){
   if(!['/api/v1/auth/register','/api/v1/auth/login','/api/v1/auth/logout','/api/v1/auth/me'].includes(path))return null;
   if(req.method!==(path.endsWith('/me')?'GET':'POST'))return reply(405,{error:'method_not_allowed'});
   if(path.endsWith('/register')||path.endsWith('/login')){
-   if(limited(req.socket.remoteAddress??'unknown'))return reply(429,{error:'rate_limited'});
+   if(limited(clientIp(req)))return reply(429,{error:'rate_limited'});
    let v;try{v=await body(req);}catch{return reply(400,{error:'invalid_request'});}
    if(typeof v.login!=='string'||typeof v.password!=='string')return reply(400,{error:'invalid_request'});
    if(path.endsWith('/register')){

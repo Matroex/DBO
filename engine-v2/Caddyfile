@@ -1,0 +1,11 @@
+{$DBO_PUBLIC_HOST} {
+ header {
+  Strict-Transport-Security "max-age=31536000"
+  X-Content-Type-Options nosniff
+  Referrer-Policy no-referrer
+  -Server
+ }
+ reverse_proxy engine:3000 {
+  header_up X-Real-IP {remote_host}
+ }
+}

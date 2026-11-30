@@ -1,3 +1,5 @@
+import {worldPresenceHandler} from './battle/world-presence.mjs';
+import {onlineWorldReady,readRuntimeOptions,requestClientIp} from './online-runtime.mjs';
 import {readActiveWorldPublication} from './battle/world-published-catalog.mjs';
 import {dailyHandler} from './character/daily-http.mjs';
 import {DailyActivityService} from './character/daily-activities.mjs';
@@ -93,9 +95,9 @@ const worldEditorAssets=new Map([
  ['/world-map-graph.mjs',['../public/world-map-graph.mjs','text/javascript; charset=utf-8']],
  ['/world-editor-lab.mjs',['../public/world-editor-lab.mjs','text/javascript; charset=utf-8']]
 ]);
-export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRuntimeAdapters=null,worldEditorInitial=null,onInternalError=null}={}) {
+export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRuntimeAdapters=null,worldEditorInitial=null,online=false,adminEditors=false,trustProxy=false,onInternalError=null}={}) {
  const service=pool?new AuthService(pool):null;
- const auth=service?authHandler(service):null;
+ const auth=service?authHandler(service,{clientIp:req=>requestClientIp(req,trustProxy)}):null;
  const characters=service?characterHandler(service,new CharacterService(pool)):null;
  const upgrades=service?upgradeHandler(service,pool):null;
  const inventory=service?inventoryHandler(service,pool):null;
@@ -112,7 +114,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
  // Laboratory assets remain isolated; runtime gameplay requires trusted server adapters.
  const testWorld=worldLab&&service&&worldTestAdapters;
  const worldAdapters=service&&(worldRuntimeAdapters||testWorld);
- const editor=worldLab&&service&&worldEditorInitial?worldEditorHandler(service,new WorldEditorRepository(pool),{initialSnapshot:worldEditorInitial,publication:new WorldEditorPublication(pool)}):null;
+ const editor=(worldLab||adminEditors)&&service&&worldEditorInitial?worldEditorHandler(service,new WorldEditorRepository(pool),{initialSnapshot:worldEditorInitial,publication:new WorldEditorPublication(pool)}):null;
  const studio=editor?contentStudioHandler(service,new ContentStudioRepository(pool),{publication:new StudioPublication(pool),loadItemArt:async()=>{
   const root=new URL('../../assets/items/',import.meta.url);
   return (await readdir(root,{withFileTypes:true})).filter(e=>e.isFile()&&/^[A-Za-z0-9_.-]+\.(png|webp|jpe?g|gif)$/i.test(e.name)).map(e=>'assets/items/'+e.name).sort();
@@ -133,6 +135,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
  const worldStatus=service?worldStatusHandler(service,pool):null;
  const worldCommands=worldAdapters?worldCommandHandler(service,createGuardedWorldService(pool,{loadMap:worldAdapters.loadMap})):null;
  const worldMap=worldAdapters?.inspectMap?worldMapHandler(service,pool,worldAdapters.inspectMap,worldAdapters.movement?.loadMovementRules?worldAdapters.movement:null):null;
+ const presence=worldAdapters?worldPresenceHandler(service,pool):null;
  const worldPosition=worldAdapters?worldPositionHandler(service,createPositionService(pool,worldAdapters.movement,worldAdapters.portals)):null;
  return createServer({requestTimeout:15000,headersTimeout:10000},async(req,res)=>{
   let result;
@@ -182,13 +185,13 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
    if(path==='/api/v1/runtime'){
     if(req.method!=='GET')result={status:405,body:{error:'method_not_allowed'},headers:{Allow:'GET'}};
     else {
-     const ready=await databaseReady(pool);
-     const handlers={accounts:auth,characters,inventory,stats:combatStats,skills,techniques,training,daily,spirit,smith:upgrades,plans,guild,mail,market,ranking,arena,tournament,knowledge,worldMap,worldPosition,worldBattle:worldCommands,quests,contentStudio:studio,worldEditor:editor};
-     result={status:200,body:{databaseReady:ready,mode:worldLab?'lab':worldRuntimeAdapters?'staging':'core',modules:Object.fromEntries(Object.entries(handlers).map(([name,handler])=>[name,handler?(ready?'enabled':'database_not_ready'):'disabled']))}};
+     const ready=await databaseReady(pool)&&(!online||await onlineWorldReady(pool));
+     const handlers={accounts:auth,characters,inventory,stats:combatStats,skills,techniques,training,daily,spirit,smith:upgrades,plans,guild,mail,market,ranking,arena,tournament,knowledge,worldMap,worldPosition,worldBattle:worldCommands,worldPresence:presence,quests,contentStudio:studio,worldEditor:editor};
+     result={status:200,body:{databaseReady:ready,mode:online?'online':worldLab?'lab':worldRuntimeAdapters?'staging':'core',modules:Object.fromEntries(Object.entries(handlers).map(([name,handler])=>[name,handler?(ready?'enabled':'database_not_ready'):'disabled']))}};
     }
    }else if(path==='/api/v1/ready'&&req.method==='GET'){
-    result=await databaseReady(pool)?{status:200,body:{status:'ready'}}:{status:503,body:{status:'not_ready'}};
-   }else result=(auth?await auth(req,path):null)??(characters?await characters(req,path):null)??(guild?await guild(req,path):null)??(mail?await mail(req,path):null)??(ranking?await ranking(req,path):null)??(market?await market(req,path):null)??(arena?await arena(req,path):null)??(tournament?await tournament(req,path):null)??(knowledge?await knowledge(req,path):null)??(skills?await skills(req,path):null)??(combatStats?await combatStats(req,path):null)??(inventory?await inventory(req,path):null)??(plans?await plans(req,path):null)??(upgrades?await upgrades(req,path):null)??(worldSettings?await worldSettings(req,path):null)??(worldStatus?await worldStatus(req,path):null)??(worldCommands?await worldCommands(req,path):null)??(worldPosition?await worldPosition(req,path):null)??(worldMap?await worldMap(req,path):null)??(editor?await editor(req,path):null)??(quests?await quests(req,path):null)??(spirit?await spirit(req,path):null)??(techniques?await techniques(req,path):null)??(combatLayouts?await combatLayouts(req,path):null)??(daily?await daily(req,path):null)??(training?await training(req,path):null)??(studio?await studio(req,path):null)??route(req.method??'',path);
+    result=await databaseReady(pool)&&(!online||await onlineWorldReady(pool))?{status:200,body:{status:'ready'}}:{status:503,body:{status:'not_ready'}};
+   }else result=(auth?await auth(req,path):null)??(characters?await characters(req,path):null)??(guild?await guild(req,path):null)??(mail?await mail(req,path):null)??(ranking?await ranking(req,path):null)??(market?await market(req,path):null)??(arena?await arena(req,path):null)??(tournament?await tournament(req,path):null)??(knowledge?await knowledge(req,path):null)??(skills?await skills(req,path):null)??(combatStats?await combatStats(req,path):null)??(inventory?await inventory(req,path):null)??(plans?await plans(req,path):null)??(upgrades?await upgrades(req,path):null)??(worldSettings?await worldSettings(req,path):null)??(worldStatus?await worldStatus(req,path):null)??(worldCommands?await worldCommands(req,path):null)??(worldPosition?await worldPosition(req,path):null)??(presence?await presence(req,path):null)??(worldMap?await worldMap(req,path):null)??(editor?await editor(req,path):null)??(quests?await quests(req,path):null)??(spirit?await spirit(req,path):null)??(techniques?await techniques(req,path):null)??(combatLayouts?await combatLayouts(req,path):null)??(daily?await daily(req,path):null)??(training?await training(req,path):null)??(studio?await studio(req,path):null)??route(req.method??'',path);
   }catch(error){
    // Optional trusted diagnostic hook; never expose internal errors to clients.
    try{onInternalError?.(error,{method:req.method});}catch{}
@@ -205,22 +208,19 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   connectionString:process.env.DATABASE_URL,max:10,connectionTimeoutMillis:3000,statement_timeout:5000
  }):undefined;
  pool?.on('error',()=>console.error('Database pool error'));
- const host=process.env.DBO_BIND_HOST??'127.0.0.1';
- const local=['127.0.0.1','::1'].includes(host);
- // Docker's loopback-published development profile explicitly opts in to container binding.
- // Never enable this flag on a public deployment.
- const localDocker=host==='0.0.0.0'&&process.env.DBO_LOCAL_DOCKER==='1';
- const privateTest=local||localDocker;
- const worldLab=process.env.DBO_WORLD_LAB==='1'&&privateTest;
+ const {host,worldLab,online,adminEditors,trustProxy,privateTest}=readRuntimeOptions(process.env);
  let worldRuntimeAdapters=null,worldEditorInitial=null;
- if(process.env.DBO_WORLD_RUNTIME==='staging'||worldLab){
-  if(!privateTest||!pool||!await databaseReady(pool))throw Error('World staging requires private test binding, database and all migrations');
+ if(process.env.DBO_WORLD_RUNTIME==='staging'||worldLab||online){
+  if((!online&&!privateTest)||!pool||!await databaseReady(pool))throw Error('World runtime requires authorized binding, database and all migrations');
+  if(online&&!await onlineWorldReady(pool))throw Error('Online startup requires approved starter world; prepare in private staging first');
   const runtime=await createWorldRuntime(pool);
   worldRuntimeAdapters=runtime.adapters;
-  if(worldLab)worldEditorInitial=runtime.initialSnapshot;
+  if(worldLab||adminEditors)worldEditorInitial=runtime.initialSnapshot;
  }
- const server=makeServer({pool,worldRuntimeAdapters,worldLab,worldEditorInitial});
+ const server=makeServer({pool,worldRuntimeAdapters,worldLab,worldEditorInitial,online,adminEditors,trustProxy,onInternalError:error=>console.error('Request failed:',error.code??error.name)});
+ const cleanup=pool?setInterval(()=>{void pool.query('DELETE FROM sessions WHERE expires_at<=now()').catch(()=>console.error('Session cleanup failed'));},60000):null;
+ cleanup?.unref();
  const stopTournaments=pool?startTournamentWorker(pool,{onError:(error,row)=>console.error('Tournament settlement failed',row?.day??'',row?.category??'',error.message)}):async()=>{};
  server.listen(port,host,()=>console.log('DBOidle API listening on '+host+':'+port));
- for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>server.close(async()=>{await stopTournaments();await pool?.end();}));
+ for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>server.close(async()=>{if(cleanup)clearInterval(cleanup);await stopTournaments();await pool?.end();}));
 }

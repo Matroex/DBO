@@ -27,6 +27,7 @@ function showPage(page,label){
  if(page!=='guild'){guildRequest++;clearGuildText();$('guildCreate').hidden=true;$('guildRows').replaceChildren();$('guildMembers').replaceChildren();$('guildBuildings').replaceChildren();$('guildPlanetStatus').textContent='';$('guildMemberStatus').textContent='';$('guildStatus').textContent='Odśwież dane gildii.';}
  for(const section of document.querySelectorAll('#pageBody > section[data-page]'))section.hidden=section.dataset.page!==page;
  $('breadcrumb').textContent=label;
+ if(page==='world')queueMicrotask(()=>{void refreshPresence();});
  if(page==='smith')mountSmith();
  if((page==='combat'||page==='techniques')&&view&&!busy&&!layout)queueMicrotask(()=>{if(!busy&&!layout&&id())$('layoutLoad').click();});
  for(const button of $('nav').querySelectorAll('button[data-page]')){
@@ -998,6 +999,17 @@ function worldImage(path){
  const image=worldArtCache.get(path);return image?.complete&&image.naturalWidth?image:null;
 }
 let worldCanvasTransform=null,worldFacing=0,worldWalkUntil=0;
+let presenceView=null,presencePending=false;
+function visiblePeers(){return presenceView&&presenceView.character===id()&&presenceView.mapId===world?.map?.id&&performance.now()-presenceView.received<10000?presenceView.peers:[];}
+async function refreshPresence(){
+ const character=id(),mapId=world?.map?.id;
+ if(presencePending||!character||!mapId||!api.authenticated()||document.hidden||currentPage!=='world')return;
+ presencePending=true;
+ try{const data=await api.worldPresence(character);if(character===id()&&mapId===world?.map?.id&&data.mapId===mapId&&currentPage==='world')presenceView={character,mapId,peers:data.peers,received:performance.now()};}
+ catch{presenceView=null;}
+ finally{presencePending=false;if(currentPage==='world'&&world?.map)renderWorldOverview();}
+}
+setInterval(()=>{void refreshPresence();},1500);
 let worldLastPosition=null;
 function renderWorldOverview(){
  const canvas=$('worldOverview'),ctx=canvas.getContext('2d'),map=world?.map;
@@ -1012,9 +1024,9 @@ function renderWorldOverview(){
  ctx.save();ctx.translate(ox,oy);ctx.scale(scale,scale);ctx.beginPath();ctx.rect(0,0,map.width,map.height);ctx.clip();ctx.imageSmoothingEnabled=false;
  const background=worldImage(map.art);if(background)ctx.drawImage(background,0,0,map.width,map.height);else{ctx.fillStyle='#29454a';ctx.fillRect(0,0,map.width,map.height);}
  for(const p of map.scenery??[]){const art=worldImage(p.art);if(art)ctx.drawImage(art,p.x,p.y,p.width,p.height);}
- for(const point of [...(map.markers??[]),...mapMarkers(world)]){
+ for(const point of [...(map.markers??[]),...visiblePeers().map(p=>({kind:'peer',x:p.x,y:p.y,label:p.name+' · '+p.level})),...mapMarkers(world)]){
   const art=worldImage(point.art),player=point.kind==='player',size=player?40:36;
-  if(player&&dashSprite.complete&&dashSprite.naturalWidth){const frame=performance.now()<worldWalkUntil?Math.floor(performance.now()/145)%4:0;ctx.drawImage(dashSprite,frame*80,worldFacing*96,80,96,point.x-20,point.y-34,40,50);}
+  if((player||point.kind==='peer')&&dashSprite.complete&&dashSprite.naturalWidth){const frame=player&&performance.now()<worldWalkUntil?Math.floor(performance.now()/145)%4:0;ctx.drawImage(dashSprite,frame*80,(player?worldFacing:0)*96,80,96,point.x-20,point.y-34,40,50);}
   else if(art){if(point.source)ctx.drawImage(art,...point.source,point.x-size/2,point.y-size,size,size);else ctx.drawImage(art,point.x-size/2,point.y-size,size,size);}
   else{ctx.fillStyle=({player:'#fff1ad',portal:'#71c6ff',pickup:'#69d4a0',npc:'#ffe09a',mob:'#ff9566',boss:'#ef5050',dungeon:'#c79cff'})[point.kind]??'#fff';ctx.beginPath();ctx.arc(point.x,point.y,player?7:6,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#091320';ctx.lineWidth=2;ctx.stroke();}
   if(point.label&&!player){ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#081320';ctx.fillStyle='#fff4d5';ctx.strokeText(point.label,point.x,point.y-40);ctx.fillText(point.label,point.x,point.y-40);}

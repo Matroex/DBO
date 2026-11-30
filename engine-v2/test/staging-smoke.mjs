@@ -23,7 +23,7 @@ await request('/api/v1/ready');
 const runtime=await request('/api/v1/runtime');
 assert.equal(runtime.databaseReady,true);
 assert.equal(runtime.mode,'lab');
-for(const name of ['accounts','characters','daily','knowledge','worldMap','worldPosition','worldBattle','quests','contentStudio','worldEditor'])assert.equal(runtime.modules[name],'enabled',name);
+for(const name of ['accounts','characters','daily','knowledge','worldMap','worldPosition','worldBattle','worldPresence','quests','contentStudio','worldEditor'])assert.equal(runtime.modules[name],'enabled',name);
 const home=await fetch(new URL('/',base),{redirect:'manual'});
 assert.equal(home.status,302);assert.equal(home.headers.get('location'),'/play');
 const [first,second]=await Promise.all([player(1,'saiyan'),player(2,'ziemianin')]);
@@ -66,3 +66,14 @@ for(const path of ['/api/v1/gm/world-editor','/api/v1/gm/content-studio']){
  await request(path,{status:401});
  await request(path,{token:first.token,status:403});
 }
+
+// Presence is tied to an authenticated session and authoritative map position.
+const presencePath=p=>'/api/v1/characters/'+p.id+'/world-presence';
+await request(presencePath(first),{body:{},status:401});
+await request(presencePath(first),{token:second.token,body:{},status:404});
+await request(presencePath(first),{token:first.token,body:{x:1,y:2},status:400});
+assert.equal((await request(presencePath(first),{token:first.token,body:{}})).peers.length,0);
+const nearby=await request(presencePath(second),{token:second.token,body:{}});
+assert.ok(nearby.peers.some(p=>p.id===first.id&&p.x===720&&p.y===550.4));
+await request('/api/v1/auth/logout',{token:first.token,body:{}});
+assert.ok(!(await request(presencePath(second),{token:second.token,body:{}})).peers.some(p=>p.id===first.id));

@@ -1,6 +1,6 @@
-# DBOidle Engine 2.0 — Foundation 0.1
+# DBOidle Engine 2.0
 
-Status: przygotowanie i audyt; nie jest to jeszcze serwer gry.
+Status: działający backend z trybem lokalnym oraz przygotowaną konfiguracją online. Nie oznacza to zatwierdzenia publicznego wdrożenia ani pełnej zgodności z legacy. Aktualne warunki uruchomienia: [wdrożenie online](docs/online.md).
 Punkt odniesienia: 19f44c3bd615fe5a22bac68591cf30d616d462ee.
 Gałąź produkcyjna: main. Gałąź zabezpieczająca: backup/pre-engine-v2.
 Kod legacy pozostaje nienaruszony.
@@ -130,3 +130,6 @@ Test podróży przygotowuje bohatera do końcowego pojedynku z Kryminatorem prze
 
 ### Baza Armii Czerwonej Wstęgi
 Test podróży obejmuje zdobywanie poziomu 60, zakończenie rozdziału miasta, przejście przez rzeczywisty portal do bazy, walki z Generałem Żółtym, Czerwonym, Czarnym i jego maszyną, trzy kule jako nagrodę oraz przejście do Sektora Centralnego po poziomie 70. Testuje także zaliczanie silnych i super najemników do zadania Wojownika. Dla jawnie skonfigurowanych `killVariants` warianty z kanonicznej rodziny mobów mogą dopasować podstawową nazwę z rewizji walki; zadania bez konfiguracji pozostają przy dopasowaniu konkretnej nazwy. Audyt korzysta z tej samej reguły i sprawdza wszystkie wymagane warianty. Balans pozostaje niezmieniony. Pełne 1000 zabójstw Wojownika i dalsze misje nie są jeszcze objęte tym scenariuszem.
+
+### Wspólny świat online
+Gracze widzą inne aktywne postacie w promieniu 640 px, do 50 najbliższych, na podstawie pozycji zapisanej przez serwer. Heartbeat wysyłany co 1,5 s z widoku świata, wygasa po 15 s; wylogowanie unieważnia widoczność. Dane są współdzielone w PostgreSQL, bez potrzeby osobnego serwera WebSocket. Nie jest to synchroniczna walka PvP w czasie rzeczywistym. Tryb `online` wymaga zatwierdzonej Laguny i migracji; kreatory są dostępne na jawne życzenie administratora, bez stron laboratoryjnych. Szczegóły: docs/online.md.
