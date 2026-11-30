@@ -1,3 +1,4 @@
+import {starterWorldPosition} from '../src/battle/world-starter-position.mjs';
 import {createHash,randomUUID} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
@@ -104,7 +105,7 @@ export async function importLegacyTestAccount(pool,{bundle,legacyLogin,accountId
     await c.query('INSERT INTO character_spirit_progress(character_id,level,points,bonuses) VALUES($1,$2,$3,$4::jsonb)',[hero.id,level,points,JSON.stringify(bonuses)]);
     await c.query('INSERT INTO legacy_test_spirit_history(character_id,entries) VALUES($1,$2::jsonb)',[hero.id,JSON.stringify(log)]);
    }
-   await c.query("INSERT INTO character_world_location(character_id,map_id,position_x,position_y,position_at) VALUES($1,'laguna',720,550.4,clock_timestamp())",[hero.id]);
+   await c.query("INSERT INTO character_world_location(character_id,map_id,position_x,position_y,position_at) VALUES($1,$2,$3,$4,clock_timestamp())",[hero.id,starterWorldPosition.mapId,starterWorldPosition.x,starterWorldPosition.y]);
    await c.query('INSERT INTO legacy_test_imports(legacy_id,account_id,character_id,source_hash) VALUES($1,$2,$3,$4)',[entry.legacyId,accountId,hero.id,entry.hash]);created++;
   }
   await c.query('COMMIT');return {created,replayed};

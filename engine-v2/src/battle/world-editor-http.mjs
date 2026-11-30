@@ -43,7 +43,7 @@ export function worldEditorHandler(auth,repository,{initialSnapshot,publication=
   if(action==='publish'){
    if(Object.keys(x).length!==2||typeof x.revisionId!=='string'||!uuid.test(x.revisionId)||!Object.hasOwn(x,'expectedPublicationId')||!(x.expectedPublicationId===null||typeof x.expectedPublicationId==='string'&&uuid.test(x.expectedPublicationId)))return reply(400,{error:'invalid_request'});
    try{const row=await publication.publish({...x,actorAccountId:account.id});return reply(200,{publicationId:row.id,revisionId:row.revision_id});}
-   catch(e){if(['editor_revision_conflict','editor_publication_conflict','editor_occupied_map_conflict','editor_runtime_busy'].includes(e.message))return reply(409,{error:e.message});throw e;}
+   catch(e){if(['editor_revision_conflict','editor_publication_conflict','editor_occupied_map_conflict','editor_required_world_conflict','editor_runtime_busy'].includes(e.message))return reply(409,{error:e.message});throw e;}
   }
   const key=action==='save'?'snapshot':'revisionId';
   if(Object.keys(x).length!==2||!Object.hasOwn(x,'expectedRevisionId')||!Object.hasOwn(x,key)||!(x.expectedRevisionId===null||typeof x.expectedRevisionId==='string'&&uuid.test(x.expectedRevisionId))||(action==='restore'&&(typeof x.revisionId!=='string'||!uuid.test(x.revisionId))))return reply(400,{error:'invalid_request'});

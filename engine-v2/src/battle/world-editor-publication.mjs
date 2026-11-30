@@ -51,11 +51,12 @@ export class WorldEditorPublication {
    const {rows:[head]}=await c.query('SELECT publication_id FROM world_editor_publication_head WHERE singleton=true FOR UPDATE');
    if((head?.publication_id??null)!==expectedPublicationId)throw Error('editor_publication_conflict');
    // Freeze location writes during the check; refuse instead of waiting behind gameplay.
-   await c.query('LOCK TABLE character_world_location IN SHARE MODE NOWAIT');
+   await c.query('LOCK TABLE character_quest_progress, character_world_location IN SHARE MODE NOWAIT');
    const {rows:[candidate]}=await c.query('SELECT snapshot FROM world_editor_revisions WHERE id=$1',[revisionId]);
    if(!candidate)throw Error('editor_revision_conflict');
    const compatibility=await auditWorldDependencies(c,candidate.snapshot);
-   if(compatibility.publicationBlocked)throw Error('editor_occupied_map_conflict');
+   if(compatibility.issues.some(i=>i.code.startsWith('occupied_')))throw Error('editor_occupied_map_conflict');
+   if(compatibility.publicationBlocked)throw Error('editor_required_world_conflict');
    const id=randomUUID();
    const {rows:[row]}=await c.query('INSERT INTO world_editor_publications(id,revision_id,previous_id,actor_account_id) VALUES($1,$2,$3,$4) RETURNING *',[id,revisionId,expectedPublicationId,actorAccountId]);
    await c.query('INSERT INTO world_editor_publication_head(singleton,publication_id) VALUES(true,$1) ON CONFLICT(singleton) DO UPDATE SET publication_id=excluded.publication_id',[id]);

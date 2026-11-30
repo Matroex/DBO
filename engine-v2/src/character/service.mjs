@@ -1,3 +1,4 @@
+import {starterWorldPosition} from '../battle/world-starter-position.mjs';
 import {readDashboardMetrics} from './dashboard-metrics.mjs';
 import {experienceProgress,validateExperienceRules} from '../../dist/domain/progression.js';
 import {validateStarterRules} from '../../dist/domain/content.js';
@@ -33,7 +34,7 @@ export class CharacterService {
    const {rows:[character]}=await db.query('INSERT INTO characters(account_id,name,race_id,slot,level,child_code,creation_revision_id) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,name,race_id,slot,level,experience',[accountId,name,input.raceId,slot,rules.level,childCode,config.id]);
    for(const [key,value] of Object.entries(rules.stats))await db.query('INSERT INTO character_stats(character_id,stat_id,value) VALUES($1,$2,$3)',[character.id,key,value]);
    for(const currency of ['gold','zeni','dragon_coin'])await db.query('INSERT INTO wallets(character_id,currency_id,balance) VALUES($1,$2,0)',[character.id,currency]);
-   await db.query("INSERT INTO character_world_location(character_id,map_id,position_x,position_y,position_at) VALUES($1,'laguna',720,550.4,clock_timestamp())",[character.id]);
+   await db.query("INSERT INTO character_world_location(character_id,map_id,position_x,position_y,position_at) VALUES($1,$2,$3,$4,clock_timestamp())",[character.id,starterWorldPosition.mapId,starterWorldPosition.x,starterWorldPosition.y]);
    await db.query('COMMIT');return character;
   }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
  }

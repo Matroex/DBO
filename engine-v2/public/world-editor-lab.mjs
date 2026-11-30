@@ -94,7 +94,7 @@ el('draftReview').onclick=()=>void run(async()=>{
  const report=await request(root+'/draft-review',{revisionId});
  el('draftReport').replaceChildren();
  const summary=document.createElement('p');
- summary.textContent='Geometria: '+report.maps.filter(m=>m.ok).length+' / '+report.maps.length+'; powiązania: '+report.issues.length+'; '+(report.publicationBlocked?'publikacja zablokowana przez zapisane pozycje.':'brak konfliktu zapisanych pozycji.');
+ summary.textContent='Geometria: '+report.maps.filter(m=>m.ok).length+' / '+report.maps.length+'; powiązania: '+report.issues.length+'; '+(report.publicationBlocked?'publikacja zablokowana przez pozycje, start postaci lub aktywne misje.':'brak blokujących konfliktów świata.');
  el('draftReport').append(summary);
  for(const m of report.maps.filter(m=>!m.ok))for(const issue of m.issues){const p=document.createElement('p');p.textContent=m.mapId+' · '+issue;el('draftReport').append(p);}
  for(const issue of report.issues){const p=document.createElement('p');p.textContent=issue.code+' · '+issue.mapId+(issue.target?' · '+issue.target:'')+(issue.affected?' · postaci: '+issue.affected:'');el('draftReport').append(p);}

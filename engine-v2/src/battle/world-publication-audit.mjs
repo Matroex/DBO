@@ -1,9 +1,10 @@
+import {starterWorldPosition} from './world-starter-position.mjs';
 import {validateWorldStep} from './world-movement.mjs';
 import {reviewWorldGeometry} from './world-geometry-review.mjs';
 
 // Review the candidate map set against live locations and published definitions.
 // Reports contain only map and definition identities, never player/account data.
-export function reviewWorldDependencies(snapshot,locations,definitions){
+export function reviewWorldDependencies(snapshot,locations,definitions,{starter=null,pendingQuests=[]}={}){
  const geometry=reviewWorldGeometry(snapshot),maps=new Map(snapshot.maps.map(m=>[m.id,m]));
  const issues=[],occupied=new Map();
  const issue=(code,mapId,target=null)=>issues.push({code,mapId,target});
@@ -18,6 +19,22 @@ export function reviewWorldDependencies(snapshot,locations,definitions){
   if(code){const key=JSON.stringify([code,loc.map_id]);occupied.set(key,(occupied.get(key)??0)+1);}
  }
  for(const [key,affected] of occupied){const [code,mapId]=JSON.parse(key);issues.push({code,mapId,target:null,affected});}
+ // Starter placement is independent of whether the database currently has players.
+ const walkable=(map,p)=>{try{validateWorldStep(map?.geometry,p,p,1);return true;}catch{return false;}};
+ if(starter&&!walkable(maps.get(starter.mapId),starter))issue('starter_position_blocked',starter.mapId);
+ // Active quests retain their original revision even after content publication.
+ // Only remaining stages matter; never report character identities.
+ for(const q of pendingQuests){
+  if(!Array.isArray(q.steps)){issue('active_quest_definition_missing',null,q.id);continue;}
+  for(const [i,step] of q.steps.entries()){
+   if(i<q.stepIndex)continue;
+   if(!maps.has(step.mapId))issue('active_quest_map_missing',step.mapId,q.id+':'+i);
+   if(step.teleport){
+    const m=maps.get(step.teleport.mapId);
+    if(!walkable(m,m?.spawn))issue('active_quest_arrival_blocked',step.teleport.mapId,q.id+':'+i);
+   }
+  }
+ }
  const quests=new Map(definitions.filter(d=>d.kind==='quest').map(d=>[d.id,d.data]));
  const enemies=new Map(definitions.filter(d=>d.kind==='enemy').map(d=>[d.id,d.data]));
  const point=(mapId,p,id)=>{
@@ -49,10 +66,13 @@ export function reviewWorldDependencies(snapshot,locations,definitions){
    if(!e||e.mapId!==m.id||e.mode!==(kind==='mobs'?'mob':'boss'))issue('encounter_missing',m.id,id);
   }
  }
- return {ok:geometry.ok&&issues.length===0,maps:geometry.maps,issues,publicationBlocked:issues.some(i=>i.code==='occupied_map_missing'||i.code==='occupied_position_blocked')};
+ return {ok:geometry.ok&&issues.length===0,maps:geometry.maps,issues,publicationBlocked:issues.some(i=>i.code.startsWith('occupied_')||i.code.startsWith('active_quest_')||i.code==='starter_position_blocked')};
 }
 export async function auditWorldDependencies(c,snapshot){
  const {rows:locations}=await c.query('SELECT map_id,position_x,position_y FROM character_world_location');
  const {rows:definitions}=await c.query("SELECT d.kind,d.definition_id AS id,d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id AND r.status='published' WHERE d.kind IN ('quest','enemy','pickup') ORDER BY d.kind,d.definition_id");
- return reviewWorldDependencies(snapshot,locations,definitions);
+ const {rows:pending}=await c.query(`SELECT p.quest_id AS id,p.revision_id,min(p.step_index) AS step_index,d.data
+ FROM character_quest_progress p LEFT JOIN content_definitions d ON d.revision_id=p.revision_id AND d.kind='quest' AND d.definition_id=p.quest_id
+ WHERE NOT p.completed GROUP BY p.quest_id,p.revision_id,d.data ORDER BY p.quest_id,p.revision_id`);
+ return reviewWorldDependencies(snapshot,locations,definitions,{starter:starterWorldPosition,pendingQuests:pending.map(q=>({id:q.id,stepIndex:Number(q.step_index),steps:q.data?.steps}))});
 }

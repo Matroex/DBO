@@ -189,6 +189,7 @@ export class QuestService{
  }
  async start(accountId,characterId,questId){
   return locked(this.pool,accountId,characterId,async c=>{
+   await lockWorldGameplay(c);
    const existing=await progress(c,characterId,questId);if(existing)return existing;
    const {rows:[r]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
    if(!r)throw Error('quest_missing');
