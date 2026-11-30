@@ -1,3 +1,4 @@
+import {settleSpiritJob} from './spirit-session.mjs';
 import {beginGmReceipt,saveGmReceipt} from './gm-receipt.mjs';
 const allowed=new Set(['strength','speed','endurance','intelligence','ki','gmMaxHp','gmMaxKi','attack','attackMin','attackMax']);
 export async function setGmStat(pool,{actorId,characterId,stat,value,operationId}){
@@ -13,6 +14,8 @@ export async function setGmStat(pool,{actorId,characterId,stat,value,operationId
   if(receipt?.previous){await c.query('COMMIT');return {...receipt.previous,replayed:true};}
   const char=await c.query('SELECT id FROM characters WHERE id=$1 FOR UPDATE',[characterId]);
   if(!char.rowCount)throw Error('Character missing');
+  // Apply elapsed spirit progress with the old character modifiers first.
+  await settleSpiritJob(c,characterId);
   const old=(await c.query('SELECT value FROM character_stats WHERE character_id=$1 AND stat_id=$2',[characterId,stat])).rows[0]?.value??null;
   if(value===null)await c.query('DELETE FROM character_stats WHERE character_id=$1 AND stat_id=$2',[characterId,stat]);
   else await c.query('INSERT INTO character_stats(character_id,stat_id,value) VALUES($1,$2,$3) ON CONFLICT(character_id,stat_id) DO UPDATE SET value=EXCLUDED.value',[characterId,stat,value]);
