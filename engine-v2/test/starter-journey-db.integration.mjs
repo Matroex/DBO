@@ -25,7 +25,7 @@ test('new player earns starter quest rewards and travels to the island through a
   const editor=new WorldEditorRepository(pool),publication=new WorldEditorPublication(pool);
   const admin=await new AuthService(pool).register('journey_fixture_admin','test-password');
   const snapshot=await runtime.initialSnapshot();
-  snapshot.maps=snapshot.maps.filter(m=>['laguna','island','forest','mountain','stadium','centralForest','highTowerForest','mountainLake'].includes(m.id));
+  snapshot.maps=snapshot.maps.filter(m=>['laguna','island','forest','mountain','stadium','centralForest','highTowerForest','mountainLake','mountainTown'].includes(m.id));
   for(const m of snapshot.maps)m.portals=m.portals.filter(p=>snapshot.maps.some(d=>d.id===p.to));
   const island=snapshot.maps.find(m=>m.id==='island');
   assert.equal(island.geometry,null,'Original island geometry still needs a real raster review');
@@ -409,7 +409,20 @@ test('new player earns starter quest rewards and travels to the island through a
    assert.ok((await get('')).level>=35,'Earn level 35');
    await claim(tower,18);
    assert.equal((await claim(tower,19,409)).error,'quest_requirement_unmet');
-   assert.equal((await post('/quests/fight',{questId:tower,expectedStep:19})).battle.outcome,'win');
+   // Level 35 alone is not sufficient to guarantee a win: prepare through
+   // the normal training interface, and handle a real loss by training again.
+   async function winStory(questId,expectedStep){
+    let last;
+    for(let attempt=0;attempt<4;attempt++){
+     last=(await post('/quests/fight',{questId,expectedStep})).battle;
+     if(last.outcome==='win')return last;
+     assert.equal((await claim(questId,expectedStep,409)).error,'quest_requirement_unmet');
+     for(const attribute of ['strength','speed','endurance','intelligence','ki'])await train(attribute,6);
+    }
+    assert.fail('Story duel '+questId+':'+expectedStep+' ended '+last?.outcome+' at level '+(await get('')).level);
+   }
+   for(let i=0;i<3;i++)for(const attribute of ['strength','speed','endurance','intelligence','ki'])await train(attribute,6);
+   await winStory(tower,19);
    await claim(tower,19);
    assert.ok((await inventory()).items.some(i=>i.definition_id==='quest-red-staff'));
    assert.equal((await claim(tower,20)).progress.completed,true);
@@ -429,9 +442,70 @@ test('new player earns starter quest rewards and travels to the island through a
    await claim(north,3);assert.ok(!(await inventory()).items.some(i=>i.definition_id==='quest-three-star-ball'));
    await claim(north,4);await claim(north,5);
    assert.equal((await claim(north,6,409)).error,'quest_requirement_unmet');
-   // Confirm the next story objective is now active. Long forest hunts and
-   // castle rescue remain a separate chapter of the journey test.
    assert.equal((await get('/quests/catalog')).catalog.find(q=>q.id===north).count,200);
+   const forester='north-forester';
+   await start(forester);await claim(forester,0);
+   assert.equal((await claim(forester,1,409)).error,'quest_requirement_unmet');
+   const quantity=async id=>(await inventory()).items.filter(i=>i.definition_id===id).reduce((n,i)=>n+Number(i.quantity),0);
+   // Use earned beans and train normally before entering the higher-level exp zone.
+   for(const attribute of ['strength','speed','endurance','intelligence','ki'])await train(attribute,6);
+   const earnedBag=(await inventory()).items.find(i=>i.definition_id==='senzu-bean-bag');
+   if(earnedBag)await post('/inventory',{action:'open',itemId:earnedBag.id,operationId:randomUUID()});
+   await walkTo(lake,p=>isNearWorldEncounter(lake,{...p,mapId:lake.id},'mob'));
+   const catalogQuest=async id=>(await get('/quests/catalog')).catalog.find(q=>q.id===id);
+   let kills=0;
+   for(let attempt=0;attempt<40;attempt++){
+    if((await catalogQuest(north)).counterReady)break;
+    const old=await catalogQuest(forester);
+    const result=await hunt('mountainlake:mob:0',600000);kills+=result.kills;
+    if(old?.stepIndex===1&&(await catalogQuest(forester)).counterReady){
+     assert.equal((await catalogQuest(forester)).counter,'100');
+     const before=await strength();await claim(forester,1);assert.equal(await strength(),before+100);
+     assert.equal((await catalogQuest(forester)).counter,'0');
+    }
+   }
+   assert.ok(kills>=200,'200 actual northern kills required');
+   assert.equal((await catalogQuest(north)).counter,'200');
+   const beforeVillageBag=await quantity('senzu-bean-bag');
+   await claim(north,6);assert.equal(await quantity('senzu-bean-bag'),beforeVillageBag+1);
+   await claim(north,7);
+   await winStory(north,8);await claim(north,8);
+   await claim(north,9);
+   await winStory(north,10);
+   const rescueStrength=await strength();await claim(north,10);assert.equal(await strength(),rescueStrength+100);
+   await winStory(north,11);
+   const rescueDefense=await bonus('questDefenseBonus');await claim(north,11);
+   assert.equal(await bonus('questDefenseBonus'),rescueDefense+100);
+   assert.equal(await quantity('quest-chief-daughter'),1);
+   await claim(north,12);await claim(north,13);
+   assert.equal(await quantity('quest-chief-daughter'),0);
+   assert.equal(await quantity('quest-three-star-ball'),1);
+   const materials=['smith-scouter','smith-ki','smith-ore'];
+   const beforeMaterials=await Promise.all(materials.map(quantity));await claim(north,14);
+   for(let i=0;i<materials.length;i++)assert.equal(await quantity(materials[i]),beforeMaterials[i]+1);
+   if((await get('')).level<50)assert.equal((await claim(north,15,409)).error,'quest_requirement_unmet');
+   const villageBag=(await inventory()).items.find(i=>i.definition_id==='senzu-bean-bag');
+   if(villageBag)await post('/inventory',{action:'open',itemId:villageBag.id,operationId:randomUUID()});
+   for(let attempt=0;attempt<60&&(await get('')).level<50;attempt++){
+    await hunt('mountainlake:mob:0',600000);
+    const stage=await catalogQuest(forester);
+    if(stage?.stepIndex===2&&stage.counterReady){
+     assert.equal(stage.counter,'200');
+     const before=await strength();await claim(forester,2);assert.equal(await strength(),before+100);
+    }
+   }
+   assert.ok((await get('')).level>=50,'Earn level 50 using original northern mobs');
+   assert.equal((await claim(north,15)).progress.completed,true);
+   const townPos=(await get('/world-position')).position,town=snapshot.maps.find(m=>m.id==='mountainTown');
+   assert.deepEqual({mapId:townPos.mapId,x:townPos.x,y:townPos.y},{mapId:'mountainTown',...town.spawn});
+   assert.equal((await get('/world-map')).map.geometryApproved,true);
+   const traveler='mountain-town-journey';await start(traveler);
+   await winStory(traveler,0);await claim(traveler,0);await claim(traveler,1);
+   const zeniBefore=BigInt((await get('')).wallets.zeni??0);
+   await claim(traveler,2);assert.equal(BigInt((await get('')).wallets.zeni),zeniBefore+10n);
+   if((await get('')).level<60)assert.equal((await claim(traveler,3,409)).error,'quest_requirement_unmet');
+   await start('mountain-town-treasures');await claim('mountain-town-treasures',0);
+   assert.equal((await claim('mountain-town-treasures',1,409)).error,'quest_requirement_unmet');
   }finally{Math.random=originalRandom;}
  }finally{if(server)await new Promise(resolve=>server.close(resolve));await pool.end();}
 });
