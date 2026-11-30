@@ -1,3 +1,4 @@
+import {validateMapMarkers} from '/world-map-markers.mjs';
 import {uploadPng} from '/asset-upload.mjs';
 import {analyzeMapGraph,linkReturnPortal} from '/world-map-graph.mjs';
 import {terrainPalette,newTerrainMap} from './world-editor-terrain.mjs';
@@ -28,7 +29,10 @@ async function request(path,payload){
  const res=await fetch(path,{method:payload===undefined?'GET':'POST',headers:{...(token?{Authorization:'Bearer '+token}:{}),...(payload===undefined?{}:{'Content-Type':'application/json'})},...(payload===undefined?{}:{body:JSON.stringify(payload)}),cache:'no-store'});
  const data=await res.json();if(!res.ok){const e=Error(data.error??'request_failed');e.status=res.status;throw e;}return data;
 }
-function status(message){el('status').textContent=message;}
+function status(message){
+ const validationMessages={invalid_map_npcs:'Sprawdź listę NPC i ich pozycje w granicach mapy.',invalid_map_scenery:'Sprawdź listę dekoracji, ich pozycje i wymiary.'};
+ el('status').textContent=validationMessages[message]??message;
+}
 function controls(){
  linkControls();
  portalControls();
@@ -86,7 +90,7 @@ el('maps').addEventListener('change',()=>{if(fieldDirty&&!confirm('Odrzucić nie
 el('history').addEventListener('change',controls);
 el('definition').addEventListener('input',()=>{fieldDirty=true;controls();});
 el('revert').addEventListener('click',()=>{renderMap();controls();});
-el('apply').addEventListener('click',()=>{try{const map=JSON.parse(el('definition').value);if(map?.id!==selected||typeof map.name!=='string'||!map.name.trim())throw Error('Nie zmieniaj identyfikatora mapy; nazwa jest wymagana.');if(map.geometry)map.geometry.complete=false;checkpoint();project.maps[project.maps.findIndex(m=>m.id===selected)]=map;dirty=true;renderMap();listMaps();status('Zastosowano lokalnie. Zapisz szkic.');}catch(e){status(e.message);}controls();});
+el('apply').addEventListener('click',()=>{try{const map=JSON.parse(el('definition').value);if(map?.id!==selected||typeof map.name!=='string'||!map.name.trim())throw Error('Nie zmieniaj identyfikatora mapy; nazwa jest wymagana.');validateMapMarkers(map);if(map.geometry)map.geometry.complete=false;checkpoint();project.maps[project.maps.findIndex(m=>m.id===selected)]=map;dirty=true;renderMap();listMaps();status('Zastosowano lokalnie. Zapisz szkic.');}catch(e){status(e.message);}controls();});
 el('zoom').addEventListener('input',()=>visual.setZoom(Number(el('zoom').value)));
 el('animation').addEventListener('change',()=>visual.setAnimation(el('animation').checked));
 el('undo').addEventListener('click',()=>travel(undoStack,redoStack));

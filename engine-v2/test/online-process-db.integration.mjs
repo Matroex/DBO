@@ -47,7 +47,7 @@ test('actual online process boots with original published world and supports two
   assert.equal((await pub.current()).id,candidate.id);
   const result=await pub.approveGeometry({publicationId:candidate.id,actorAccountId:admin.id});
   console.log('ONLINE_WORLD_APPROVAL '+JSON.stringify({maps:snapshot.maps.length,approved:result.approvedMapIds,blocked:result.review.maps.filter(m=>!m.ok)}));
-  assert.ok(result.approvedMapIds.includes('laguna'));
+  assert.deepEqual(result.approvedMapIds,snapshot.maps.map(m=>m.id),'Every repository map must pass geometry review');
   assert.equal(await onlineWorldReady(pool),true);
   const probe=createServer().listen(0,'127.0.0.1');await once(probe,'listening');const port=probe.address().port;await new Promise(r=>probe.close(r));
   const env={...process.env,PORT:String(port),DBO_WORLD_RUNTIME:'online',DBO_BIND_HOST:'127.0.0.1',DBO_WORLD_LAB:'0',DBO_LOCAL_DOCKER:'0',DBO_ADMIN_EDITORS:'1',DBO_TRUST_PROXY:'0'};

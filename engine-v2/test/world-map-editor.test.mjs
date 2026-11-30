@@ -63,3 +63,18 @@ test('map drafts reject off-map portal sources, invalid modes and hidden malform
  }
  assert.equal(validateEditableWorld(pack({...map,portals:[{x:319.9,y:0,to:'a',arrivalMode:'spawn'}]})).maps.length,1);
 });
+
+test('map drafts reject malformed NPCs and scenery before runtime loads them',()=>{
+ const map={id:'a',name:'A',sizeX:10,sizeY:10,portals:[],geometry:null};
+ const validate=patch=>validateEditableWorld({version:2,maps:[{...map,...patch}]});
+ for(const npc of [{},'npc',[null],[{x:320,y:2}],[{x:'16',y:4}]]){
+  assert.throws(()=>validate({npc}),{message:'invalid_map_npcs'});
+ }
+ for(const scenery of [{},'scenery',[null],[{x:2,y:3,width:4,height:0}]]){
+  assert.throws(()=>validate({scenery}),{message:'invalid_map_scenery'});
+ }
+ const npc=[{x:0,y:319.5,label:'NPC'}],scenery=[{x:-8,y:300,width:32,height:32}];
+ const result=validate({npc,scenery}).maps[0];
+ assert.deepEqual(result.npc,npc);
+ assert.deepEqual(result.scenery,scenery);
+});
