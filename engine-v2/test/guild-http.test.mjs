@@ -8,6 +8,7 @@ function fixture(row,members=[]){
  const calls=[];
  const handler=guildHandler({authenticate:async()=>({id:'owner'})},{query:async(sql,args)=>{
   calls.push({sql,args});
+  if(sql.includes("definition_id='guild_rules'"))return {rows:[]};
   return {rows:sql.includes('LEFT JOIN guild_members')?(row?[row]:[]):members};
  }});
  return {handler,calls};
@@ -23,10 +24,10 @@ test('guild endpoints reject unauthorized access and other accounts',async()=>{
 });
 test('character without membership receives empty guild views',async()=>{
  const {handler,calls}=fixture({id,guild_id:null});
- assert.deepEqual((await handler(req,path)).body,{guild:null});
+ assert.deepEqual((await handler(req,path)).body,{guild:null,creationCosts:{gold:10000000,zeni:30}});
  assert.deepEqual((await handler(req,path+'/members')).body,{members:[]});
  assert.deepEqual((await handler(req,path+'/planet')).body,{planet:null});
- assert.equal(calls.length,3);
+ assert.equal(calls.length,4);
 });
 test('guild overview and planet expose persisted values and bounded bonuses',async()=>{
  const row={id,guild_id:'guild',guild_name:'Test Guild',level:20,member_count:'2',buildings:{smith:3,wars:99,education:2}};

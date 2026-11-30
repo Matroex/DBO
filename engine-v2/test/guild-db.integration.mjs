@@ -71,8 +71,10 @@ test('guild lifecycle preserves ownership, permissions, treasury and replay safe
   await changeGuildEconomy(pool,a.id,leader.id,deposit);
   assert.equal((await changeGuildEconomy(pool,a.id,leader.id,deposit)).replayed,true);
   await assert.rejects(changeGuildEconomy(pool,b.id,member.id,{action:'buy_planet',planet:'ziemia'}),/guild_forbidden/);
-  await changeGuildEconomy(pool,a.id,leader.id,{action:'buy_planet',planet:'ziemia'});
-  await changeGuildEconomy(pool,a.id,leader.id,{action:'upgrade_building',building:'command',expectedLevel:0});
+  await assert.rejects(changeGuildEconomy(pool,a.id,leader.id,{action:'buy_planet',planet:'ziemia',expectedCost:199}),/guild_price_conflict/);
+  await changeGuildEconomy(pool,a.id,leader.id,{action:'buy_planet',planet:'ziemia',expectedCost:200});
+  await assert.rejects(changeGuildEconomy(pool,a.id,leader.id,{action:'upgrade_building',building:'command',expectedLevel:0,expectedCost:19}),/guild_price_conflict/);
+  await changeGuildEconomy(pool,a.id,leader.id,{action:'upgrade_building',building:'command',expectedLevel:0,expectedCost:20});
   await assert.rejects(changeGuildEconomy(pool,a.id,leader.id,{action:'upgrade_building',building:'command',expectedLevel:0}),/guild_level_conflict/);
   await pool.query('UPDATE characters SET experience=1000 WHERE id=$1',[leader.id]);
   const xp={action:'deposit_exp',amount:'100',operationId:randomUUID()};
@@ -80,6 +82,7 @@ test('guild lifecycle preserves ownership, permissions, treasury and replay safe
   assert.equal((await changeGuildEconomy(pool,a.id,leader.id,xp)).replayed,true);
   const {economy}=await guildEconomy(pool,a.id,leader.id);
   assert.equal(economy.zeni,'30');assert.equal(economy.exp,'101');
+  assert.equal(economy.planetCost,200);assert.deepEqual(economy.buildingRules.command,{cost:20,maxLevel:50,bonus:1});
   assert.equal(economy.personalZeni,'250');assert.equal(economy.personalExp,'100');
   const overview=await readGuild(request,guildPath);
   assert.equal(overview.body.guild.capacity,50);assert.equal(overview.body.guild.memberCount,'2');

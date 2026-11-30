@@ -14,6 +14,7 @@ export function guildBonuses(level=0,buildings={},rules=legacyGuildRules()){
  };
 }
 export async function loadGuildBonuses(c,characterId,revisionId=null){
- const {rows:[g]}=await c.query("SELECT g.level,g.buildings,d.data AS guild_rules FROM guild_members m JOIN guilds g ON g.id=m.guild_id LEFT JOIN content_revisions r ON (($2::uuid IS NULL AND r.status='published') OR r.id=$2) LEFT JOIN content_definitions d ON d.revision_id=r.id AND d.kind='combat_rules' AND d.definition_id='guild_rules' WHERE m.character_id=$1",[characterId,revisionId]);
+ const catalog=revisionId?'$2::uuid':"(SELECT id FROM content_revisions WHERE status='published')";
+ const {rows:[g]}=await c.query(`SELECT g.level,g.buildings,d.data AS guild_rules FROM guild_members m JOIN guilds g ON g.id=m.guild_id LEFT JOIN content_definitions d ON d.revision_id=${catalog} AND d.kind='combat_rules' AND d.definition_id='guild_rules' WHERE m.character_id=$1`,revisionId?[characterId,revisionId]:[characterId]);
  return guildBonuses(g?.level,g?.buildings,validateGuildRules(g?.guild_rules??legacyGuildRules()));
 }
