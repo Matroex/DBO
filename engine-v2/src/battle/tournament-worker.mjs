@@ -4,7 +4,7 @@ export async function settleDueTournaments(pool,{onError=()=>{}}={}){
  const {rows}=await pool.query("SELECT day::text AS day,category FROM tournaments WHERE finished_at IS NULL AND (day<(now() AT TIME ZONE 'Europe/Warsaw')::date OR (day=(now() AT TIME ZONE 'Europe/Warsaw')::date AND (now() AT TIME ZONE 'Europe/Warsaw')::time>=time '18:00')) ORDER BY day,category");
  let settled=0;
  for(const row of rows){
-  try{await settleTournament(pool,row.day,row.category);settled++;}
+  try{const result=await settleTournament(pool,row.day,row.category);if(result.result&&!result.replayed)settled++;}
   catch(error){onError(error,row);}
  }
  return settled;
