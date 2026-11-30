@@ -1,0 +1,23 @@
+import {readDashboardMetrics,changeDashboardMetric} from '../character/dashboard-metrics.mjs';
+// Exact integer version of the legacy arena fame transfer.
+export function arenaFameChange(myFame,enemyFame,outcome,gloryBonus=0n){
+ if(typeof myFame!=='bigint'||typeof enemyFame!=='bigint'||typeof gloryBonus!=='bigint'||!['win','loss','draw'].includes(outcome))throw Error('invalid_arena_result');
+ const diff=myFame-enemyFame;
+ const cost=diff>100n?(diff/100n)*10n:0n;
+ const transfer=outcome==='draw'?0n:outcome==='loss'?-10n:cost>0n?-cost:10n;
+ return {player:transfer+(outcome==='win'?gloryBonus:0n),opponent:-transfer};
+}
+// Internal only. Call in the same transaction as a verified, newly recorded arena result.
+// Lock both participants in deterministic order before applying either side.
+export async function settleArenaFame(c,{characterId,enemyCharacterId,battleId,outcome,gloryBonus=0n}){
+ if(characterId===enemyCharacterId)throw Error('invalid_duel_opponent');
+ const locked=await c.query('SELECT id FROM characters WHERE id=ANY($1::uuid[]) ORDER BY id FOR UPDATE',[[characterId,enemyCharacterId]]);
+ if(locked.rowCount!==2)throw Error('not_found');
+ const {rows:[battle]}=await c.query("SELECT outcome FROM battle_records WHERE id=$1 AND character_id=$2 AND mode='pvp'",[battleId,characterId]);
+ if(!battle||battle.outcome!==outcome)throw Error('invalid_arena_result');
+ const a=await readDashboardMetrics(c,characterId),b=await readDashboardMetrics(c,enemyCharacterId);
+ const changes=arenaFameChange(BigInt(a.fame),BigInt(b.fame),outcome,gloryBonus);
+ if(changes.player!==0n)await changeDashboardMetric(c,{characterId,metric:'fame',delta:changes.player,operationId:battleId});
+ if(changes.opponent!==0n)await changeDashboardMetric(c,{characterId:enemyCharacterId,metric:'fame',delta:changes.opponent,operationId:battleId});
+ return {player:changes.player.toString(),opponent:changes.opponent.toString()};
+}
