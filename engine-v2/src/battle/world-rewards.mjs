@@ -1,3 +1,5 @@
+import {randomUUID} from 'node:crypto';
+import {changeDashboardMetric} from '../character/dashboard-metrics.mjs';
 import {defaultItemQuality} from '../content/item-definition.mjs';
 import {loadSmithRules} from '../inventory/smith-experience.mjs';
 import {smithProfessionProgress} from '../../dist/domain/smith-profession.js';
@@ -30,6 +32,11 @@ export async function calculateWorldKill(c,row,kill,random=Math.random){
   const qualityId=defaultItemQuality(item);
   if(!qualityId)throw Error('Missing or invalid loot item '+d.itemId);
   items.push({definitionId:d.itemId,qualityId,quantity:d.quantity});
+ }
+ if(!boss){
+  const points=Math.trunc(1+p.spirit.battlePoints+gear('battlePointsBonus'));
+  if(!Number.isSafeInteger(points)||points<0)throw Error('Invalid battle points reward');
+  if(points>0)await changeDashboardMetric(c,{characterId:row.character_id,metric:'battlePoints',delta:BigInt(points),operationId:randomUUID()});
  }
  await recordQuestKill(c,{characterId:row.character_id,mapId:e.mapId,enemyName:e.name,bossId:boss?e.id:null,variant:e.variant});
  return {xp,gold:BigInt(goldValue),items};
