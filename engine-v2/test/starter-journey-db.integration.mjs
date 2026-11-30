@@ -421,7 +421,7 @@ test('new player earns starter quest rewards and travels to the island through a
      assert.equal((await claim(questId,expectedStep,409)).error,'quest_requirement_unmet');
      for(const attribute of ['strength','speed','endurance','intelligence','ki'])await train(attribute,6);
     }
-    assert.fail('Story duel '+questId+':'+expectedStep+' ended '+last?.outcome+' at level '+(await get('')).level);
+    assert.fail('Story duel '+questId+':'+expectedStep+' ended '+last?.outcome+' at level '+(await get('')).level+'; final combat: '+JSON.stringify({player:{hp:last?.player?.hp,attack:last?.player?.attack,armor:last?.player?.armor},enemy:{hp:last?.enemy?.hp,attack:last?.enemy?.attack,armor:last?.enemy?.armor},rounds:last?.rounds}));
    }
    for(let i=0;i<3;i++)for(const attribute of ['strength','speed','endurance','intelligence','ki'])await train(attribute,6);
    await winStory(tower,19);
@@ -601,6 +601,15 @@ test('new player earns starter quest rewards and travels to the island through a
    for(let i=0;i<5;i++)for(const attribute of statKeys)await train(attribute,6);
    for(const step of [5,6,7]){
     assert.equal((await claim(tournament,step,409)).error,'quest_requirement_unmet');
+    if(step===7){
+     // The first complete journey reached the final but lost to TenShin.
+     // Build sufficient attack and survival via ordinary paid-in-time training.
+     // Do not change published combat rules, equipment, levels or enemy stats.
+     for(const [attribute,target] of [['strength',32000],['endurance',50000],['speed',5000]]){
+      for(let attempt=0;attempt<120&&Number((await get('')).stats[attribute])<target;attempt++)await train(attribute,6);
+      assert.ok(Number((await get('')).stats[attribute])>=target,'Final preparation: '+attribute);
+     }
+    }
     await winStory(tournament,step);await claim(tournament,step);
    }
    await claim(tournament,8);await claim(tournament,9);
