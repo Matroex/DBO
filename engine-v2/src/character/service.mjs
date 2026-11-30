@@ -1,3 +1,4 @@
+import {readDashboardMetrics} from './dashboard-metrics.mjs';
 import {experienceProgress,validateExperienceRules} from '../../dist/domain/progression.js';
 import {validateStarterRules} from '../../dist/domain/content.js';
 import {baseVitals,validateVitalRules} from '../../dist/domain/vitals.js';
@@ -53,8 +54,9 @@ export class CharacterService {
   const progression=experienceProgress(validateExperienceRules(xpConfig.data),character.level,BigInt(character.experience));
   const {rows:wallets}=await db.query('SELECT currency_id,balance FROM wallets WHERE character_id=$1 ORDER BY currency_id',[id]);
   const {rows:[battleStats]}=await db.query("SELECT count(*) FILTER (WHERE mode='boss' AND outcome='win')::text AS boss_wins, count(*) FILTER (WHERE mode='pvp' AND outcome='win')::text AS pvp_wins, count(*) FILTER (WHERE mode='tournament' AND outcome='win')::text AS tournament_battle_wins FROM battle_records WHERE character_id=$1",[id]);
+  const dashboardMetrics=await readDashboardMetrics(db,id);
   await db.query('COMMIT');
-  return {...character,stats,baseVitals:vitals,progression,wallets:Object.fromEntries(wallets.map(r=>[r.currency_id,r.balance])),battleStats:{bossWins:battleStats.boss_wins,pvpWins:battleStats.pvp_wins,tournamentBattleWins:battleStats.tournament_battle_wins}};
+  return {...character,stats,baseVitals:vitals,progression,dashboardMetrics,wallets:Object.fromEntries(wallets.map(r=>[r.currency_id,r.balance])),battleStats:{bossWins:battleStats.boss_wins,pvpWins:battleStats.pvp_wins,tournamentBattleWins:battleStats.tournament_battle_wins}};
   }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
  }
 }
