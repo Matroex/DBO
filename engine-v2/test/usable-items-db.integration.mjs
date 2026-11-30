@@ -33,5 +33,12 @@ test('shop and chest receipts preserve exact rewards and debit once',async()=>{
   assert.equal((await pool.query('SELECT quantity FROM inventory_items WHERE id=$1',[green.id])).rows[0].quantity,'49');
   const {rows:[purple]}=await pool.query("SELECT id FROM inventory_items WHERE character_id=$1 AND definition_id='zen-bean-purple'",[hero.id]);
   const p=await open(purple.id,randomUUID());assert.equal(p.effect.color,'purple');assert.ok(p.effect.expiresAt>Date.now()+3500000);
+  const {rows:[chest]}=await pool.query("INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,bag_slot) VALUES($1,'skrzynia-lesnego-wojownika','common',1,10) RETURNING id",[hero.id]);
+  const chestOperation=randomUUID();
+  const forestReward=await open(chest.id,chestOperation);
+  assert.deepEqual(forestReward.rewards,[{definitionId:'george',quantity:1}]);
+  assert.equal((await open(chest.id,chestOperation)).replayed,true);
+  const {rows:collected}=await pool.query("SELECT definition_id,quality_id,quantity,bag_slot FROM inventory_items WHERE character_id=$1 AND definition_id IN ('skrzynia-lesnego-wojownika','george')",[hero.id]);
+  assert.deepEqual(collected,[{definition_id:'george',quality_id:'common',quantity:'1',bag_slot:10}]);
  }finally{await pool.end();}
 });

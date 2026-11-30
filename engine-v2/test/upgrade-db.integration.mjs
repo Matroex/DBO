@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {once} from 'node:events';
 import pg from 'pg';
+import {defaultItemQuality} from '../src/content/item-definition.mjs';
 import {upgradeBagItem} from '../src/inventory/upgrade.mjs';
 import {newSession} from '../src/auth/credentials.mjs';
 import {makeServer} from '../src/server.mjs';
@@ -21,8 +22,9 @@ test('published smith catalog covers both race trees and every default ingredien
   const catalog=new Map();
   for(const [id,data] of definitions){
    assert.ok(data.name,id);
-   assert.ok(data.qualityIds.includes(data.defaultQualityId),id);
-   const quality=qualityRecipeTier(data.defaultQualityId);
+   const defaultQualityId=defaultItemQuality(data);
+   assert.ok(defaultQualityId,id);
+   const quality=qualityRecipeTier(defaultQualityId);
    assert.ok(quality>=0,id);
    catalog.set(id,{id,...data,quality,base:validateBonusMap(data.base)});
   }
