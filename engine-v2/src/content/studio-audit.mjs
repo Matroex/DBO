@@ -1,4 +1,4 @@
-import {matchesQuestEnemyName} from './quest-enemy-name.mjs';
+import {matchesQuestEnemyName,matchesQuestKill,baseMobId} from './quest-enemy-name.mjs';
 import {validateCompetitiveRules,competitiveReferenceIssues} from './competitive-rules.mjs';
 import {validateDailyRules,dailyReferenceIssues} from './daily-rules.mjs';
 import {validateUsableRules,usableReferenceIssues} from './usable-rules.mjs';
@@ -103,7 +103,11 @@ export function auditStudioContent(definitions,maps){
    if(s.requirement==='kill'){
     const candidates=definitions.filter(d=>d.kind==='enemy'&&d.data?.mode==='mob'&&matchesQuestEnemyName(s.target,d.data.name)&&d.data.mapId===s.mapId);
     if(!candidates.length)add(id,i,'missing_kill_enemy',s.target);
-    else if(Array.isArray(s.killVariants)&&s.killVariants.length&&!candidates.some(d=>s.killVariants.includes(d.data.variant-1)))add(id,i,'missing_kill_variant',s.target);
+    else if(Array.isArray(s.killVariants)&&s.killVariants.length){
+     const base=candidates.find(d=>d.data.variant===1&&baseMobId(d.id,d.data.mapId,1)===d.id);
+     const matching=definitions.filter(d=>d.kind==='enemy'&&d.data?.mode==='mob'&&matchesQuestKill(s,{...d.data,baseName:base&&baseMobId(d.id,d.data.mapId,d.data.variant)===base.id?base.data.name:undefined}));
+     for(const v of new Set(s.killVariants))if(!matching.some(d=>d.data.variant===v+1))add(id,i,'missing_kill_variant',s.target+':'+v);
+    }
    }
    if(s.requirement==='upgrade'){
     const candidates=s.upgradePolicy?.selection==='any'?[...itemCatalog]:[[s.target,itemCatalog.get(s.target)]];

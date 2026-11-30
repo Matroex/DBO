@@ -16,7 +16,7 @@ import {WorldEditorRepository} from '../src/battle/world-editor-repository.mjs';
 import {WorldEditorPublication} from '../src/battle/world-editor-publication.mjs';
 import {islandGeometry} from '../src/battle/world-starter-geometry.mjs';
 
-test('new player earns starter quest rewards and travels to the island through authenticated HTTP',{timeout:720000},async()=>{
+test('new player earns starter quest rewards and travels to the island through authenticated HTTP',{timeout:1200000},async()=>{
  const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
  let server;
  try{
@@ -25,7 +25,7 @@ test('new player earns starter quest rewards and travels to the island through a
   const editor=new WorldEditorRepository(pool),publication=new WorldEditorPublication(pool);
   const admin=await new AuthService(pool).register('journey_fixture_admin','test-password');
   const snapshot=await runtime.initialSnapshot();
-  snapshot.maps=snapshot.maps.filter(m=>['laguna','island','forest','mountain','stadium','centralForest','highTowerForest','mountainLake','mountainTown'].includes(m.id));
+  snapshot.maps=snapshot.maps.filter(m=>['laguna','island','forest','mountain','stadium','centralForest','highTowerForest','mountainLake','mountainTown','armyBase','forestEdge','centralSector','banditLand'].includes(m.id));
   for(const m of snapshot.maps)m.portals=m.portals.filter(p=>snapshot.maps.some(d=>d.id===p.to));
   const island=snapshot.maps.find(m=>m.id==='island');
   assert.equal(island.geometry,null,'Original island geometry still needs a real raster review');
@@ -506,6 +506,45 @@ test('new player earns starter quest rewards and travels to the island through a
    if((await get('')).level<60)assert.equal((await claim(traveler,3,409)).error,'quest_requirement_unmet');
    await start('mountain-town-treasures');await claim('mountain-town-treasures',0);
    assert.equal((await claim('mountain-town-treasures',1,409)).error,'quest_requirement_unmet');
+   for(const attribute of ['strength','speed','endurance','intelligence','ki'])await train(attribute,6);
+   await walkTo(town,p=>isNearWorldEncounter(town,{...p,mapId:town.id},'mob'));
+   for(let attempt=0;attempt<60&&(await get('')).level<60;attempt++)await hunt('mountaintown:mob:0',600000);
+   assert.ok((await get('')).level>=60,'Earn level 60');
+   await claim(traveler,3);assert.equal((await claim(traveler,4)).progress.completed,true);
+   const armyPortal=town.portals.find(p=>p.to==='armyBase');assert.ok(armyPortal);
+   await walkTo(town,p=>Math.hypot(p.x-armyPortal.x,p.y-armyPortal.y)<50);
+   const armyId=armyPortal.portalId??('xy:'+armyPortal.x+':'+armyPortal.y);
+   assert.equal((await post('/world-position/portal',{portalId:armyId})).position.mapId,'armyBase');
+   const army=snapshot.maps.find(m=>m.id==='armyBase'),chapter='pierwsza-podroz-kontynuacja',warrior='nowy-quest-2';
+   assert.equal((await get('/world-map')).map.geometryApproved,true);
+   await start(chapter);await claim(chapter,0);
+   for(let i=0;i<4;i++)for(const attribute of ['strength','speed','endurance','intelligence','ki'])await train(attribute,6);
+   const ballsBefore=await quantity('quest-three-star-ball');
+   for(const step of [1,2,3,4]){
+    assert.equal((await claim(chapter,step,409)).error,'quest_requirement_unmet');
+    await winStory(chapter,step);await claim(chapter,step);
+   }
+   assert.equal(await quantity('quest-three-star-ball'),ballsBefore+2);
+   await claim(chapter,5);assert.equal(await quantity('quest-three-star-ball'),ballsBefore+3);
+   if((await get('')).level<70)assert.equal((await claim(chapter,6,409)).error,'quest_requirement_unmet');
+   await walkTo(army,p=>isNearWorldEncounter(army,{...p,mapId:army.id},'mob'));
+   for(let attempt=0;attempt<60&&(await get('')).level<65;attempt++)await hunt('armybase:mob:0',600000);
+   assert.ok((await get('')).level>=65,'Earn level 65');
+   await start(warrior);await claim(warrior,0);
+   assert.equal((await catalogQuest(warrior)).counter,'0');
+   const strong=await hunt('armybase:mob:1',600000);
+   assert.ok(strong.kills>0);
+   assert.equal(Number((await catalogQuest(warrior)).counter),Math.min(1000,strong.kills));
+   const beforeSuper=Number((await catalogQuest(warrior)).counter);
+   const superMob=await hunt('armybase:mob:2',600000);
+   assert.equal(Number((await catalogQuest(warrior)).counter),Math.min(1000,beforeSuper+superMob.kills));
+   for(let attempt=0;attempt<60&&(await get('')).level<70;attempt++)await hunt('armybase:mob:0',600000);
+   assert.ok((await get('')).level>=70,'Earn level 70');
+   await claim(chapter,6);
+   const sector=snapshot.maps.find(m=>m.id==='centralSector'),sectorPos=(await get('/world-position')).position;
+   assert.deepEqual({mapId:sectorPos.mapId,x:sectorPos.x,y:sectorPos.y},{mapId:'centralSector',...sector.spawn});
+   assert.equal((await catalogQuest(chapter)).stepIndex,7);
+   assert.equal((await get('/world-map')).map.geometryApproved,true);
   }finally{Math.random=originalRandom;}
  }finally{if(server)await new Promise(resolve=>server.close(resolve));await pool.end();}
 });

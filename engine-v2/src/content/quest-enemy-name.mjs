@@ -4,3 +4,17 @@ const key=value=>typeof value==='string'?value.normalize('NFC').toLocaleLowerCas
 export function matchesQuestEnemyName(target,actual){
  const a=key(target),b=key(actual);return a!==null&&a.length>0&&a===b;
 }
+
+// Only canonical variant IDs identify a common mob family. Never strip a
+// suffix from an arbitrary custom enemy label or trust a client-supplied name.
+export function baseMobId(enemyId,mapId,variant){
+ if(typeof mapId!=='string'||!Number.isInteger(variant)||variant<1||variant>3)return null;
+ const prefix=mapId.toLowerCase()+':mob:';
+ return enemyId===prefix+(variant-1)?prefix+'0':null;
+}
+export function matchesQuestKill(step,{mapId,name,variant,baseName}){
+ if(step?.requirement!=='kill'||step.mapId!==mapId)return false;
+ const allowed=step.killVariants;
+ if(allowed?.length&&!allowed.includes(variant-1))return false;
+ return matchesQuestEnemyName(step.target,name)||!!allowed?.length&&matchesQuestEnemyName(step.target,baseName);
+}

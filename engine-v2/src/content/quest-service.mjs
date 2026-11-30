@@ -1,5 +1,5 @@
 import {isMigratedNorthPickup} from './north-pickup.mjs';
-import {matchesQuestEnemyName} from './quest-enemy-name.mjs';
+import {matchesQuestKill,baseMobId} from './quest-enemy-name.mjs';
 import {recordDailyActivity,countsDailyQuest} from '../character/daily-activities.mjs';
 import {lockWorldGameplay} from '../battle/world-gameplay-lock.mjs';
 import {projectQuestCatalog} from './quest-catalog.mjs';
@@ -285,12 +285,21 @@ export class QuestService{
 }
 // Trusted battle settlement only, called inside existing character transaction.
 // No client endpoint accepts counters or kill reports.
-export async function recordQuestKill(c,{characterId,mapId,enemyName,bossId=null,variant}){
+export async function recordQuestKill(c,{characterId,mapId,enemyName,bossId=null,variant,enemyId,battleRevisionId}){
  const {rows}=await c.query("SELECT p.*,d.data FROM character_quest_progress p JOIN content_definitions d ON d.revision_id=p.revision_id AND d.kind='quest' AND d.definition_id=p.quest_id WHERE p.character_id=$1 AND NOT p.completed",[characterId]);
+ let baseName,baseLoaded=false;
  for(const p of rows){
   const s=p.data.steps[p.step_index];
   if(!s||s.mapId!==mapId||(s.killVariants?.length&&!s.killVariants.includes(variant-1)))continue;
-  if(!(s.requirement==='kill'&&matchesQuestEnemyName(s.target,enemyName)||s.requirement==='boss'&&bossId&&s.target===bossId))continue;
+  if(s.requirement==='kill'&&!bossId&&s.killVariants?.length&&variant>1&&!baseLoaded){
+   baseLoaded=true;
+   const base=baseMobId(enemyId,mapId,variant);
+   if(base&&battleRevisionId){
+    const {rows:[family]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='enemy' AND definition_id=$2",[battleRevisionId,base]);
+    if(family?.data?.mode==='mob'&&family.data.mapId===mapId&&family.data.variant===1)baseName=family.data.name;
+   }
+  }
+  if(!(!bossId&&matchesQuestKill(s,{mapId,name:enemyName,variant,baseName})||s.requirement==='boss'&&bossId&&s.target===bossId))continue;
   await c.query('INSERT INTO character_quest_step_counters(character_id,quest_id,step_index,counter) VALUES($1,$2,$3,1) ON CONFLICT(character_id,quest_id,step_index) DO UPDATE SET counter=LEAST(character_quest_step_counters.counter+1,$4::bigint)',[characterId,p.quest_id,p.step_index,s.count]);
  }
 }
