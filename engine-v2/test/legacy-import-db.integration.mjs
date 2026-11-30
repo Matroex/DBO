@@ -15,6 +15,7 @@ test('disposable legacy import persists once, preserves exact wallet and rolls b
   character.stats.questDefenseBonus=50;
   character.questRewards={'lagoon-training-dummies-10-v1':true,'mountain-wanderer-stats-v1':true,'mountain-wanderer-defense-v1':true};
   save.dboidle_mountain_wanderer_v1_=JSON.stringify({state:'bean-completed',kills:50});
+  save.dboidle_equipped_v1_=JSON.stringify({'Główny':{pas:'starter-white-belt~1~p~bdefense:100:0'}});
   save.dboidle_quest_laguna_v1_=JSON.stringify({state:'completed',kills:10});
   save.dboidle_quest_laguna_belt_v1_=JSON.stringify({state:'dialog'});
   save.dboidle_world_v1_=JSON.stringify({location:'laguna',x:725,y:552,dir:'right'});
@@ -35,8 +36,10 @@ test('disposable legacy import persists once, preserves exact wallet and rolls b
   assert.equal((await pool.query('SELECT counter FROM character_quest_step_counters WHERE character_id=$1 AND quest_id=$2 AND step_index=1',[hero.id,'lagoon-training-dummies'])).rows[0].counter,'10');
   const {rows:[wallet]}=await pool.query("SELECT balance FROM wallets WHERE character_id=$1 AND currency_id='gold'",[hero.id]);
   assert.equal(wallet.balance,'99999999999999999999');
-  const {rows:items}=await pool.query('SELECT definition_id,quality_id,quantity,bag_slot FROM inventory_items WHERE character_id=$1',[hero.id]);
+  const {rows:items}=await pool.query('SELECT definition_id,quality_id,quantity,bag_slot FROM inventory_items WHERE character_id=$1 AND bag_slot IS NOT NULL',[hero.id]);
   assert.deepEqual(items,[{definition_id:'dragon-ball-dust',quality_id:'common',quantity:'2',bag_slot:63}]);
+  const {rows:[worn]}=await pool.query("SELECT definition_id,upgrade_level,attributes FROM inventory_items WHERE character_id=$1 AND equipment_slot='main:pas'",[hero.id]);
+  assert.deepEqual(worn,{definition_id:'starter-white-belt',upgrade_level:1,attributes:{reinforced:true,plans:[['defense',100,0]]}});
   assert.equal((await pool.query('SELECT experience FROM character_smith_progress WHERE character_id=$1',[hero.id])).rows[0].experience,100);
   assert.equal((await pool.query('SELECT * FROM character_skills WHERE character_id=$1',[hero.id])).rowCount,3);
   assert.equal((await pool.query('SELECT level FROM character_techniques WHERE character_id=$1',[hero.id])).rows[0].level,2);

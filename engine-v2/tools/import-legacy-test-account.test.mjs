@@ -33,3 +33,16 @@ test('import plan keeps exact world coordinates and combat preferences',()=>{
  save.dboidle_world_v1_=JSON.stringify({location:'forest',x:23.5,y:20,gmMountainArrival:true});
  assert.throws(()=>buildLegacyImportPlan(b,definitions,'legacy',{maps}),/legacy_import_review_required/);
 });
+
+test('bag and worn loadouts retain exact attributes and original positions',()=>{
+ const b=bundle(),save=b.accounts[0].characters[0].save;
+ const ref='sword~2~q2~rattack:20.5~p~bcritChance:5:0,attackPair:21:11';
+ save.dboidle_inventory_v1_=JSON.stringify([ref,'material','material']);
+ save.dboidle_inventory_positions_v1_=JSON.stringify({items:[ref,'material','material'],positions:[{page:2,cell:5},{page:0,cell:3},null]});
+ save.dboidle_equipped_v1_=JSON.stringify({'PvP':{bron:'sword~bcritDamage:7:0'}});
+ const [p]=buildLegacyImportPlan(b,definitions,'legacy');
+ assert.deepEqual(p.items[0].attributes,{inheritance:{attack:20.5},reinforced:true,plans:[['critChance',5,0],['attackPair',21,11]]});
+ assert.equal(p.items[0].bagSlot,125);
+ assert.deepEqual(p.items.at(-1).attributes,{plans:[['critDamage',7,0]]});
+ assert.equal(p.items.at(-1).equipmentSlot,'pvp:bron');
+});

@@ -1,3 +1,4 @@
+import {legacyItemAttributes} from './legacy-item-attributes.mjs';
 import {legacyQuests,persistLegacyQuests,legacyQuestBonuses} from './legacy-quests.mjs';
 import {legacyWorld,legacyImportMaps} from './legacy-world.mjs';
 import {saveWorldSettings} from '../src/battle/world-settings.mjs';
@@ -34,7 +35,7 @@ export function buildLegacyImportPlan(bundle,definitions,legacyLogin,{maps=[]}={
    const x=decodeLegacyItemRef(ref),d=items.get(x.id);
    if(x.level>(isEndlessEquipment(x.id)?2147483647:scaling.maxUpgrade))throw Error('legacy_item_level_unsupported');
    if(equipmentSlot&&(!isEquipmentSlot(d.slot)||(d.requiredLevel??1)>c.level||d.requiredRace&&d.requiredRace!==raceIds[c.race]))throw Error('legacy_equipment_requirements');
-   return {definitionId:x.id,qualityId:x.quality??defaultItemQuality(d),level:x.level,quantity:1,bagSlot,equipmentSlot};
+   return {definitionId:x.id,qualityId:x.quality??defaultItemQuality(d),level:x.level,quantity:1,bagSlot,equipmentSlot,attributes:legacyItemAttributes(x,d)};
   };
   // Duplicate legacy refs may share a visual anchor. Stackable identical refs are coalesced;
   // individual equipment instances must occupy distinct cells.
@@ -102,7 +103,7 @@ export async function importLegacyTestAccount(pool,{bundle,legacyLogin,accountId
     await c.query('INSERT INTO wallets(character_id,currency_id,balance) VALUES($1,$2,0)',[hero.id,currency]);
     if(BigInt(balance)>0n)await changeWallet(c,{characterId:hero.id,currencyId:currency,delta:BigInt(balance),operationId:randomUUID(),reason:'disposable legacy test import'});
    }
-   for(const item of entry.items)await c.query('INSERT INTO inventory_items(character_id,definition_id,quality_id,upgrade_level,quantity,bag_slot,equipment_slot) VALUES($1,$2,$3,$4,$5,$6,$7)',[hero.id,item.definitionId,item.qualityId,item.level,item.quantity,item.bagSlot,item.equipmentSlot]);
+   for(const item of entry.items)await c.query('INSERT INTO inventory_items(character_id,definition_id,quality_id,upgrade_level,quantity,bag_slot,equipment_slot,attributes) VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb)',[hero.id,item.definitionId,item.qualityId,item.level,item.quantity,item.bagSlot,item.equipmentSlot,JSON.stringify(item.attributes)]);
    for(const [skill,rank] of Object.entries(entry.progress.skills))if(rank>0)await c.query('INSERT INTO character_skills(character_id,skill_id,level) VALUES($1,$2,$3)',[hero.id,skill,rank]);
    if(entry.progress.smith>0)await c.query('INSERT INTO character_smith_progress(character_id,experience) VALUES($1,$2)',[hero.id,entry.progress.smith]);
    for(const technique of entry.progress.techniques)await c.query('INSERT INTO character_techniques(character_id,technique_id,level) VALUES($1,$2,$3)',[hero.id,technique.id,technique.level]);

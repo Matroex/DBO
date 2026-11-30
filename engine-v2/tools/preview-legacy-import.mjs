@@ -1,3 +1,4 @@
+import {legacyItemAttributes} from './legacy-item-attributes.mjs';
 import {questKeys,legacyQuests,legacyQuestBonuses} from './legacy-quests.mjs';
 import {worldKeys,legacyWorld,legacyImportMaps} from './legacy-world.mjs';
 import {readFile} from 'node:fs/promises';
@@ -15,7 +16,7 @@ export function decodeLegacyItemRef(ref){
  const value=ref==='starter-white-belt-plus-one'?'starter-white-belt~1':ref;
  const m=/^([a-z0-9][a-z0-9_.:-]{0,127})(?:~(\d+)(?:~q([0-4]))?)?((?:~r[^~]+)?(?:~p)?(?:~b[^~]+)?)$/i.exec(value);
  if(!m||!Number.isSafeInteger(Number(m[2]??0)))return null;
- return {id:m[1],level:Number(m[2]??0),quality:m[3]===undefined?null:qualityOrder[Number(m[3])],hasModifiers:!!m[4]};
+ return {id:m[1],level:Number(m[2]??0),quality:m[3]===undefined?null:qualityOrder[Number(m[3])],hasModifiers:!!m[4],modifiers:m[4]};
 }
 // Dry run only: do not import browser-supplied balances, privileges, credentials or state.
 export function previewLegacyImport(bundle,definitions,{maps=[]}={}){
@@ -52,7 +53,7 @@ export function previewLegacyImport(bundle,definitions,{maps=[]}={}){
     if(!d){issues.add('missing_item_definition:'+x.id);return;}
     const q=x.quality??defaultItemQuality(d);
     if(!q||!d.qualityIds?.includes(q))issues.add('unsupported_item_quality:'+x.id);
-    if(x.hasModifiers)issues.add('item_modifier_mapping_required:'+x.id);
+    if(x.hasModifiers)try{legacyItemAttributes(x,d);}catch{issues.add('item_modifier_mapping_required:'+x.id);}
     if(x.level>2147483647||x.level>0&&(d.stackable||!isEquipmentSlot(d.slot)))issues.add('invalid_item_level:'+x.id);
     if(slot!==undefined&&(d.slot!==slot||d.stackable||!isEquipmentSlot(slot)))issues.add('equipment_slot_mapping_required:'+x.id);
    };

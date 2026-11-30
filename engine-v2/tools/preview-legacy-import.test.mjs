@@ -10,7 +10,7 @@ test('legacy migration dry run validates references without exposing private dat
  assert.ok(!JSON.stringify(report).includes('99999999999999999999'));assert.ok(!JSON.stringify(report).includes('Tester'));
 });
 test('preview identifies unknown items, unsupported modifiers, invalid values and unmapped progression',()=>{
- const report=previewLegacyImport(bundle({'dboidle_inventory_v1_':'["missing","sword~1~q4","sword~p"]','dboidle_gold_v1_':'-1','dboidle_training_v1_':'{}'}),definitions);
+ const report=previewLegacyImport(bundle({'dboidle_inventory_v1_':'["missing","sword~1~q4","sword~bcritChance:999:0"]','dboidle_gold_v1_':'-1','dboidle_training_v1_':'{}'}),definitions);
  assert.deepEqual(report.rows[0].issues,['invalid_currency:dboidle_gold_v1_','item_modifier_mapping_required:sword','missing_item_definition:missing','unsupported_item_quality:sword']);
  assert.deepEqual(report.rows[0].unmappedFields,['dboidle_training_v1_']);assert.equal(report.requiresManualReview,1);
 });
@@ -25,4 +25,9 @@ test('world preview rejects unverified coordinates without exposing player names
  const maps=[{id:'forest',geometry:{width:100,height:100,blocked:[[40,40,60,60]]}}];
  assert.deepEqual(previewLegacyImport(data,definitions,{maps}).rows[0].issues,['legacy_world_position_invalid']);
  assert.deepEqual(previewLegacyImport(data,definitions).rows[0].issues,['legacy_world_map_unavailable']);
+});
+
+test('preview accepts preserved legacy reinforcement and valid rolled bonuses',()=>{
+ const report=previewLegacyImport(bundle({'dboidle_inventory_v1_':'["sword~2~q2~rattack:20.5~p~bcritChance:5:0,attackPair:21:11"]'}),definitions);
+ assert.deepEqual(report.rows[0].issues,[]);assert.equal(report.requiresManualReview,0);
 });
