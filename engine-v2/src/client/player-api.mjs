@@ -28,6 +28,7 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch}={}){
   getGmHistory:characterId=>post('/gm/history',{characterId}),
   getGmStats:characterId=>post('/gm/stats/read',{characterId}),
   setGmStat:input=>post('/gm/stats/set',input),
+  runtime:()=>request('/runtime',{authenticated:false}),
   gmDestinations:()=>request('/gm/character-tools/destinations'),
   grantGmLevels:input=>post('/gm/character-tools/levels',input),
   setGmProgress:input=>post('/gm/character-tools/progress',input),

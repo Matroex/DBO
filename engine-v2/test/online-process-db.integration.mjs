@@ -31,9 +31,9 @@ async function checkBrowser(base,snapshot,pool,playerId){
   const page=await browser.newPage();
   page.setDefaultTimeout(12000);
   page.on('pageerror',error=>errors.push(error.message));
-  async function logInPlayer(){
+  async function logInPlayer(login='online_player_1'){
    await page.locator('#login').waitFor({state:'visible'});
-   await page.locator('#username').fill('online_player_1');
+   await page.locator('#username').fill(login);
    await page.locator('#password').fill('private-test-only');
    const loginResponse=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/v1/auth/login');
    await page.locator('#submitButton').click();
@@ -140,6 +140,18 @@ async function checkBrowser(base,snapshot,pool,playerId){
   const draft=await response.json();
   assert.equal(draft.snapshot.maps.find(m=>m.id===map.id).name,map.name+' — szkic testowy');
   await page.locator('#status').getByText('Zapisano szkic.',{exact:true}).waitFor({state:'visible'});
+  page.once('dialog',dialog=>dialog.accept());
+  await page.locator('#publish').click();
+  await page.locator('#status').getByText('Zapisano kandydata. Aktywny świat pozostaje bez zmian.',{exact:true}).waitFor();
+  await page.locator('#geometryReview').click();
+  page.once('dialog',dialog=>dialog.accept());
+  const approval=page.waitForResponse(response=>new URL(response.url()).pathname.endsWith('/geometry-approve'));
+  await page.locator('#geometryApprove').click();
+  const approvalResponse=await approval;
+  const approved=await approvalResponse.json();
+  assert.equal(approvalResponse.status(),200,JSON.stringify(approved));
+  assert.deepEqual(approved.approvedMapIds,snapshot.maps.map(map=>map.id));
+  await page.locator('#status').getByText('Aktywowano zatwierdzoną wersję map.',{exact:true}).waitFor();
   assert.deepEqual(errors,[],'Map editor raised a browser error');
 
   await page.goto(base+'/content-studio');
@@ -165,6 +177,24 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.locator('#publish').click();
   await page.locator('#status').getByText('Opublikowano wersję katalogu.',{exact:true}).waitFor();
   assert.deepEqual(errors,[],'Content Studio raised a browser error');
+
+  await page.goto(base+'/play');
+  await logInPlayer('online_admin');
+  await page.getByRole('button',{name:'Wejdź do gry',exact:true}).click();
+  await page.getByRole('button',{name:'GM',exact:true}).click();
+  await page.getByRole('link',{name:'Kreator zawartości',exact:true}).waitFor({state:'visible'});
+  await page.getByRole('link',{name:'Kreator map',exact:true}).waitFor({state:'visible'});
+  await page.locator('#gmMailCharacterQuery').fill('Online player 2');
+  await page.locator('#gmMailCharacterSearch').click();
+  const target=page.locator('#gmMailRecipient');
+  const recipient=target.locator('option').filter({hasText:'Online player 2'});
+  await recipient.waitFor({state:'attached'});
+  await target.selectOption({value:await recipient.getAttribute('value')});
+  await page.locator('#gmLevelCount').fill('2');
+  page.once('dialog',dialog=>dialog.accept());
+  await page.getByRole('button',{name:'Dodaj poziomy',exact:true}).click();
+  await page.locator('#gmCharacterStatus').getByText('Dodano poziomy: 2 · Poziom postaci: 7',{exact:true}).waitFor();
+  assert.deepEqual(errors,[],'GM panel raised a browser error');
  }finally{await browser.close();}
 }
 test('actual online process boots with original published world and supports two accounts',{timeout:300000},async()=>{
@@ -268,6 +298,9 @@ test('actual online process boots with original published world and supports two
   assert.equal((await fetch(base+'/world-lab')).status,404);
   assert.equal((await fetch(base+'/world-renderer.mjs')).status,200);
   assert.equal((await fetch(base+'/engine-art/ui/map-editor/terrain-v411.png')).status,200);
-  if(process.env.DBO_TEST_BROWSER==='1')await checkBrowser(base,snapshot,pool,a.id);
+  if(process.env.DBO_TEST_BROWSER==='1'){
+   await req('/api/v1/characters',{name:'Online Game Master',raceId:'ziemianin'},adminSession.token,201);
+   await checkBrowser(base,snapshot,pool,a.id);
+  }
  }finally{if(child&&child.exitCode===null){const done=once(child,'exit');child.kill('SIGTERM');await Promise.race([done,sleep(3000)]);if(child.exitCode===null)child.kill('SIGKILL');}await pool.end();}
 });

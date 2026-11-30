@@ -370,7 +370,11 @@ $('gmStatForm').onsubmit=e=>{e.preventDefault();void submitGmStat();};
 $('gmStatReset').onclick=()=>void submitGmStat(true);
 async function loadGmDestinations(){
  options('gmDestination',[['','Wybierz lokację']]);
- const {maps}=await api.gmDestinations();
+ $('gmEditorLinks').hidden=true;
+ const [{maps},runtime]=await Promise.all([api.gmDestinations(),api.runtime()]);
+ $('gmStudioLink').hidden=runtime.modules.contentStudio!=='enabled';
+ $('gmMapsLink').hidden=runtime.modules.worldEditor!=='enabled';
+ $('gmEditorLinks').hidden=$('gmStudioLink').hidden&&$('gmMapsLink').hidden;
  options('gmDestination',[['',maps.length?'Wybierz lokację':'Brak zatwierdzonych lokacji'],...maps.map(map=>[map.id,map.name])]);
 }
 $('gmLevelsForm').onsubmit=event=>{
