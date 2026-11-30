@@ -198,7 +198,7 @@ export class QuestService{
   });
  }
  async list(accountId,characterId){
-  return locked(this.pool,accountId,characterId,async c=>(await c.query('SELECT p.quest_id,p.revision_id,p.step_index,p.completed,d.data->>'name' AS name,jsonb_array_length(d.data->'steps') AS total_steps,CASE WHEN NOT p.completed THEN d.data->'steps'->p.step_index->>'mapId' END AS map_id FROM character_quest_progress p LEFT JOIN content_definitions d ON d.revision_id=p.revision_id AND d.kind='quest' AND d.definition_id=p.quest_id WHERE p.character_id=$1 ORDER BY p.started_at,p.quest_id',[characterId])).rows);
+  return locked(this.pool,accountId,characterId,async c=>(await c.query(`SELECT p.quest_id,p.revision_id,p.step_index,p.completed,d.data->>'name' AS name,jsonb_array_length(d.data->'steps') AS total_steps,CASE WHEN NOT p.completed THEN d.data->'steps'->p.step_index->>'mapId' END AS map_id FROM character_quest_progress p LEFT JOIN content_definitions d ON d.revision_id=p.revision_id AND d.kind='quest' AND d.definition_id=p.quest_id WHERE p.character_id=$1 ORDER BY p.started_at,p.quest_id`,[characterId])).rows);
  }
  async start(accountId,characterId,questId){
   return locked(this.pool,accountId,characterId,async c=>{
