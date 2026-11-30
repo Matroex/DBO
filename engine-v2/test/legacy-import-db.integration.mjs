@@ -116,3 +116,38 @@ test('editor quest progress is imported once from the published catalog without 
   assert.equal((await pool.query("SELECT count(*)::int AS n FROM inventory_items WHERE character_id=$1 AND definition_id IN ('small-dragon-balls','red-ribbon-badge','dragon-radar','quest-turtle-stone')",[hero.id])).rows[0].n,0);
  }finally{await pool.end();}
 });
+
+test('native northern pickup import preserves the pending ball and blocks duplicate pickup receipts',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ try{
+  const suffix=randomUUID().slice(0,8);
+  const account=await new AuthService(pool).register('northimport_'+suffix,'test-password');
+  const character={id:randomUUID(),name:'North '+suffix,race:'Saiyan',level:35,stats:{strength:504,speed:505,endurance:506,intelligence:502,ki:502,questMaxHp:30,questAttackSpeedPct:10},questRewards:Object.fromEntries(['general','injury','stats-first','attack-speed','stats-last','bag','heal','quest-red-staff','north-pickup-ball'].map(key=>['high-tower-journey-'+key,true]))};
+  const save={
+   dboidle_central_woodcutter_v1_:JSON.stringify({stage:4,won:true,rewarded:true}),
+   dboidle_high_tower_journey_v1_:JSON.stringify({stage:21,cleared:false,version:3}),
+   dboidle_north_journey_v1_:JSON.stringify({stage:3,kills:0,won:false}),
+   dboidle_inventory_v1_:JSON.stringify(['quest-three-star-ball'])
+  };
+  const bundle={format:'dboidle-test-export-v1',catalog:[],accounts:[{login:'old-north',characters:[{character,save}]}]};
+  const input={bundle,legacyLogin:'old-north',accountId:account.id};
+  assert.deepEqual(await importLegacyTestAccount(pool,input),{created:1,replayed:0});
+  assert.deepEqual(await importLegacyTestAccount(pool,input),{created:0,replayed:1});
+  const {rows:[hero]}=await pool.query('SELECT id FROM characters WHERE account_id=$1',[account.id]);
+  assert.deepEqual((await pool.query('SELECT pickup_id FROM character_map_pickup_claims WHERE character_id=$1',[hero.id])).rows,[{pickup_id:'north-pickup-ball'}]);
+  assert.equal((await pool.query("SELECT quantity::text FROM inventory_items WHERE character_id=$1 AND definition_id='quest-three-star-ball'",[hero.id])).rows[0].quantity,'1');
+  assert.equal((await pool.query("SELECT step_index FROM character_quest_progress WHERE character_id=$1 AND quest_id='north-journey'",[hero.id])).rows[0].step_index,3);
+  const {rows:[rev]}=await pool.query("SELECT id FROM content_revisions WHERE status='published'");
+  // Isolated fixture: place the imported character at the pickup to exercise
+  // the normal receipt gate, independently from world traversal testing.
+  await pool.query("UPDATE character_world_location SET map_id='mountainLake',position_x=720,position_y=784 WHERE character_id=$1",[hero.id]);
+  const {collectMapPickup,listMapPickups}=await import('../src/content/map-pickups.mjs');
+  const c=await pool.connect();
+  try{
+   await c.query('BEGIN');
+   assert.ok(!(await listMapPickups(c,{characterId:hero.id,revisionId:rev.id})).some(p=>p.id==='north-pickup-ball'));
+   await assert.rejects(collectMapPickup(c,{characterId:hero.id,revisionId:rev.id,pickupId:'north-pickup-ball'}),/pickup_already_claimed/);
+  }finally{await c.query('ROLLBACK');c.release();}
+  assert.equal((await pool.query("SELECT quantity::text FROM inventory_items WHERE character_id=$1 AND definition_id='quest-three-star-ball'",[hero.id])).rows[0].quantity,'1');
+ }finally{await pool.end();}
+});
