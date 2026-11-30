@@ -1,14 +1,24 @@
-import {saveZenExpiry} from '../character/zen-effects.mjs';
+import {applyBattleBean,validBattleBean} from './manual-beans.mjs';
+import {saveZenExpiry,purpleDurationMs} from '../character/zen-effects.mjs';
 import {registerBossVictory} from './boss-victories.mjs';
 import {randomUUID} from 'node:crypto';
 import {advanceWorldBattle} from '../../dist/domain/world-battle.js';
 import {updateWorldBattle} from './world-repository.mjs';
 import {grantExperience} from '../character/progression.mjs';
 import {changeWallet} from '../economy/wallet.mjs';
-const beanIds={red:'zen-bean-red',blue:'zen-bean-blue',green:'zen-bean-green'};
+const beanIds={red:'zen-bean-red',blue:'zen-bean-blue',green:'zen-bean-green',purple:'zen-bean-purple'};
 // Internal only. Context and reward plans must be derived from trusted server data.
-export async function settleWorldBattle(pool,{characterId,battleId,accountId,stop=false},buildContext,calculateKill){
- return updateWorldBattle(pool,{characterId,battleId,accountId},async(c,state,row)=>{
+export async function settleWorldBattle(pool,{characterId,battleId,accountId,stop=false,manual=null},buildContext,calculateKill){
+ if(manual&&!validBattleBean(manual))throw Error('invalid_request');
+ let reason='battle_finished';
+ const target=manual?battleId+':'+manual.color:null;
+ const receipt=async c=>{
+  const {rows:[old]}=await c.query('SELECT action,target,result FROM character_item_operation_receipts WHERE character_id=$1 AND operation_id=$2',[characterId,manual.operationId]);
+  if(old&&(old.action!=='battle_bean'||old.target!==target))throw Error('item_operation_conflict');
+  return old?.result??null;
+ };
+ const rowResult=await updateWorldBattle(pool,{characterId,battleId,accountId},async(c,state,row)=>{
+  if(manual&&await receipt(c))return state;
   let context=await buildContext(c,state,row);
   const initialGreenUntil=state.hero.greenUntil;
   const inventory=(await c.query('SELECT id,definition_id,quantity FROM inventory_items WHERE character_id=$1 AND bag_slot IS NOT NULL AND definition_id=ANY($2::text[]) ORDER BY bag_slot FOR UPDATE',[characterId,Object.values(beanIds)])).rows;
@@ -49,6 +59,18 @@ export async function settleWorldBattle(pool,{characterId,battleId,accountId,sto
    if(!step.pending||step.events===0)break;
   }
   if(state.status==='running'&&state.stopRequestedAt!=null&&state.processedThrough>=state.stopRequestedAt){state.status='finished';state.outcome='stopped';}
+  if(manual&&state.status==='running'){
+   if(state.stopRequestedAt!=null||state.processedThrough<until)reason='battle_catchup_pending';
+   else{
+    const effect=applyBattleBean(state.hero,manual.color,until,context.beanRules,()=>consume(manual.color));
+    if(!effect.applied)reason=effect.reason;
+    else{
+     if(manual.color==='purple')await saveZenExpiry(c,characterId,'purple',until+purpleDurationMs);
+     const result={color:manual.color,at:until};
+     await c.query("INSERT INTO character_item_operation_receipts(character_id,operation_id,action,target,result) VALUES($1,$2,'battle_bean',$3,$4::jsonb)",[characterId,manual.operationId,target,JSON.stringify(result)]);
+    }
+   }
+  }
   for(const [id,qty] of used){
    if(qty==='0')await c.query('DELETE FROM inventory_items WHERE id=$1 AND character_id=$2',[id,characterId]);
    else await c.query('UPDATE inventory_items SET quantity=$2 WHERE id=$1 AND character_id=$3',[id,qty,characterId]);
@@ -58,4 +80,8 @@ export async function settleWorldBattle(pool,{characterId,battleId,accountId,sto
   state.pendingLoot=loot;state.earnedXp=(BigInt(state.earnedXp??'0')+xp).toString();state.earnedGold=(BigInt(state.earnedGold??'0')+gold).toString();
   return state;
  });
+ if(!manual)return rowResult;
+ // A finished battle can still return a previous successful receipt. No new debit is possible.
+ const confirmed=await receipt(pool);
+ return {row:rowResult,receipt:confirmed,reason:confirmed?null:reason};
 }

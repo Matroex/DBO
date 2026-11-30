@@ -29,3 +29,8 @@ test('stop command authenticates and accepts only the battle ID',async()=>{
  assert.equal(result.status,200);
  assert.equal(result.body.battle.outcome,'stopped');
 });
+
+test('manual bean command accepts only color and operation id, not supplied effects',()=>{
+ const input={battleId:id,color:'red',operationId:id};assert.deepEqual(parseWorldCommand('bean',input),input);
+ for(const x of [{...input,hp:999},{...input,color:'gold'},{...input,operationId:'invalid'}])assert.throws(()=>parseWorldCommand('bean',x));
+});

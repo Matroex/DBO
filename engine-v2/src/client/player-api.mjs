@@ -86,6 +86,7 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch}={}){
   saveWorldSettings:(id,settings)=>post(character(id,'/world-settings'),settings),
   battle:id=>request(character(id,'/world-battle')),
   startBattle:(id,encounterId)=>post(character(id,'/world-battle/start'),{encounterId}),
+  useBattleBean:(id,battleId,color,operationId)=>post(character(id,'/world-battle/bean'),{battleId,color,operationId}),
   settleBattle:(id,battleId)=>post(character(id,'/world-battle/settle'),{battleId}),
   stopBattle:(id,battleId)=>post(character(id,'/world-battle/stop'),{battleId}),
   claimBattle:(id,battleId,sell=[])=>post(character(id,'/world-battle/claim'),{battleId,sell}),

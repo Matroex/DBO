@@ -3,7 +3,7 @@ import {WorldService} from './world-service.mjs';
 import {buildWorldStart,buildWorldContext} from './world-adapters.mjs';
 import {calculateWorldKill} from './world-rewards.mjs';
 const uuid='[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
-const pathPattern=new RegExp('^/api/v1/characters/('+uuid+')/world-battle/(start|settle|stop|claim)$','i');
+const pathPattern=new RegExp('^/api/v1/characters/('+uuid+')/world-battle/(start|settle|stop|claim|bean)$','i');
 const idPattern=new RegExp('^'+uuid+'$','i');
 const reply=(status,body)=>({status,body});
 export function parseWorldCommand(action,x){
@@ -12,6 +12,7 @@ export function parseWorldCommand(action,x){
  if(action==='start'&&keys.length===1&&typeof x.encounterId==='string'&&/^[a-z0-9_-]+:(?:boss|mob:[0-9]+|group:[0-9]+(?:,[0-9]+){0,2})$/.test(x.encounterId)&&x.encounterId.length<=128)return x;
  if(typeof x.battleId!=='string'||!idPattern.test(x.battleId))throw Error('invalid_request');
  if((action==='settle'||action==='stop')&&keys.length===1)return x;
+ if(action==='bean'&&keys.length===3&&['red','blue','green','purple'].includes(x.color)&&typeof x.operationId==='string'&&idPattern.test(x.operationId))return x;
  if(action==='claim'&&keys.every(k=>['battleId','sell'].includes(k))&&(x.sell===undefined||(Array.isArray(x.sell)&&x.sell.length<=1000&&x.sell.every(n=>Number.isSafeInteger(n)&&n>=0)&&new Set(x.sell).size===x.sell.length)))return x;
  throw Error('invalid_request');
 }
@@ -34,6 +35,7 @@ export function worldCommandHandler(auth,service){
  const [,characterId,raw]=m,action=raw.toLowerCase();let x;
  try{x=parseWorldCommand(action,await body(req));}catch{return reply(400,{error:'invalid_request'});}
  try{
+ if(action==='bean'){const result=await service.useBean(account.id,characterId,x.battleId,{color:x.color,operationId:x.operationId});return reply(200,{battle:publicWorldStatus(result.row),receipt:result.receipt,reason:result.reason});}
  if(action==='claim')return reply(200,await service.claim(account.id,characterId,x.battleId,x.sell??[]));
  const row=action==='start'?await service.start(account.id,characterId,x.encounterId):action==='stop'?await service.stop(account.id,characterId,x.battleId):await service.settle(account.id,characterId,x.battleId);
  return reply(200,{battle:publicWorldStatus(row)});
@@ -41,6 +43,8 @@ export function worldCommandHandler(auth,service){
  if(['not_found','Character missing','Battle missing'].includes(e.message))return reply(404,{error:'not_found'});
  if(e.message==='encounter_access_denied')return reply(403,{error:'encounter_access_denied'});
  if(['Invalid encounter group','Unknown world enemy','invalid_encounter','Invalid sale selection'].includes(e.message))return reply(400,{error:'invalid_request'});
+ if(e.message==='item_operation_conflict')return reply(409,{error:e.message});
+ if(e.message==='invalid_request')return reply(400,{error:e.message});
  if(e.message==='world_publication_busy')return reply(409,{error:e.message});
  if(e.message==='activity_busy')return reply(409,{error:'activity_busy'});
  if(e.message==='world_loot_pending')return reply(409,{error:'world_loot_pending'});

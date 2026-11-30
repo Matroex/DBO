@@ -73,3 +73,6 @@ Sklep aktywności pozwala kupić torebkę Senzu za 1 smoczą monetę bez limitu.
 
 ### Efekty Zen między walkami
 Zielona fasolka działa przez 10 minut według domyślnych reguł i daje +100% szybkości ataku; automatyczne zużycie zapisuje wygaśnięcie w tej samej transakcji co walka. Następna walka odczytuje pozostały czas. Fioletowa daje +50% szybkości ruchu przez godzinę, sprawdzane przez serwer. Oba efekty można aktywować z plecaka poza walką; ręczne używanie podczas aktywnej walki pozostaje zablokowane do wdrożenia bezpiecznej synchronizacji czasu walki. Czerwone/niebieskie nadal działają automatycznie w PvE. Nie zmienia to reguł automatycznego użycia.
+
+### Ręczne fasolki podczas PvE
+Panel walki obsługuje cztery kolory. Polecenie serwera rozlicza zaległe zdarzenia przed aktywacją; jeżeli limit partii nie wystarczy, nie zużywa fasolki i zwraca informację o konieczności ponowienia. Czerwona/niebieska wymagają brakującego HP/KI. Zielona odnawia czas efektu, fioletowa zachowuje czas ruchu. Potwierdzenie UUID zapobiega powielaniu operacji nawet po zakończeniu walki. Ręczne użycie poza panelem podczas walki pozostaje zablokowane; klient nie podaje wartości leczenia ani czasu efektu.

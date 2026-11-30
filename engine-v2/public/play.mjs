@@ -890,6 +890,8 @@ function renderWorld(){
  $('portal').disabled=movementBlocked||!$('portalId').value;
  $('battleStart').disabled=busy||!w?.map?.geometryApproved||!$('encounter').value||!!view?.training||view?.spirit?.session?.status==='active'||b?.status==='running'||(b?.status==='finished'&&!b.lootClaimed&&b.pendingLoot.length>0);
  $('battleSettle').disabled=$('battleStop').disabled=busy||!w?.available||b?.status!=='running';
+ $('battleBeans').hidden=b?.status!=='running';
+ for(const button of $('battleBeans').querySelectorAll('button')){const color=button.dataset.bean;const stock=(view?.inventory?.items??[]).filter(i=>i.definition_id==='zen-bean-'+color&&i.bag_slot!=null).reduce((n,i)=>n+BigInt(i.quantity),0n);button.disabled=busy||b?.status!=='running'||stock===0n;button.textContent=({red:'Czerwona',blue:'Niebieska',green:'Zielona',purple:'Fioletowa'})[color]+' ×'+stock;}
  const recovery=lootRecovery?.character===id()?lootRecovery:null;
  $('battleClaim').disabled=busy||!!recovery||!pendingLootBattle(w);
  $('lootRecover').hidden=!recovery;$('lootRecover').disabled=busy||!recovery;
@@ -1167,6 +1169,15 @@ $('layoutSave').onclick=()=>run(async()=>{if(!layout?.dirty||layout.character!==
 $('worldMove').onclick=command(()=>api.moveWorld(id(),Number($('worldX').value),Number($('worldY').value)));
 $('portal').onclick=command(()=>api.portal(id(),$('portalId').value));
 $('battleStart').onclick=command(()=>api.startBattle(id(),$('encounter').value));
+const pendingBattleBeans=new Map();
+for(const button of $('battleBeans').querySelectorAll('button'))button.onclick=()=>run(async()=>{
+ const character=id(),battleId=world?.battle?.id,color=button.dataset.bean;if(!battleId)return;
+ const key=character+':'+battleId+':'+color,operationId=pendingBattleBeans.get(key)??crypto.randomUUID();pendingBattleBeans.set(key,operationId);
+ const result=await api.useBattleBean(character,battleId,color,operationId);
+ if(result.receipt||result.reason!=='battle_catchup_pending')pendingBattleBeans.delete(key);
+ await refresh();
+ $('battleBeanStatus').textContent=result.receipt?'Użyto fasolki.':({battle_catchup_pending:'Rozliczono część zaległej walki. Ponów użycie fasolki.',battle_finished:'Walka zakończona.',bean_not_needed:'HP lub KI jest pełne.',bean_unavailable:'Brak fasolki.'})[result.reason]??'Nie użyto fasolki.';
+});
 $('battleSettle').onclick=command(()=>api.settleBattle(id(),world.battle.id));
 $('battleStop').onclick=command(()=>api.stopBattle(id(),world.battle.id));
 async function claimLoot(battleId,sell=[]){
