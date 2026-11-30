@@ -24,3 +24,11 @@ test('editor maps revision conflicts without silently overwriting changes',async
  const handler=worldEditorHandler({authenticate:async()=>({id:'admin',roles:['admin']})},{save:async()=>{throw Error('editor_revision_conflict');}},{});
  assert.equal((await handler(req('POST',{expectedRevisionId:null,snapshot:{}}),root+'/save')).status,409);
 });
+
+test('draft review requires GM authorization and exact revision identity',async()=>{
+ const id='12345678-1234-1234-1234-123456789abc';let roles=['player'],calls=0;
+ const h=worldEditorHandler({authenticate:async()=>({id:'gm',roles})},{},{publication:{reviewDraft:async revisionId=>{calls++;assert.equal(revisionId,id);return {revisionId,maps:[],issues:[]};}}});
+ assert.equal((await h(req('POST',{revisionId:id}),root+'/draft-review')).status,403);
+ roles=['gm'];assert.equal((await h(req('POST',{revisionId:id,extra:true}),root+'/draft-review')).status,400);
+ assert.equal((await h(req('POST',{revisionId:id}),root+'/draft-review')).status,200);assert.equal(calls,1);
+});

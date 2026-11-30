@@ -1,11 +1,22 @@
 import {reviewWorldGeometry} from './world-geometry-review.mjs';
 import {randomUUID} from 'node:crypto';
+import {auditWorldDependencies} from './world-publication-audit.mjs';
 // Staging publication pointer only. Production gameplay must not consume it yet.
 export class WorldEditorPublication {
  constructor(pool){this.pool=pool;}
  async current(){
   const {rows:[row]}=await this.pool.query('SELECT p.*,r.snapshot FROM world_editor_publication_head h JOIN world_editor_publications p ON p.id=h.publication_id JOIN world_editor_revisions r ON r.id=p.revision_id WHERE h.singleton=true');
   return row??null;
+ }
+ async reviewDraft(revisionId){
+  const c=await this.pool.connect();
+  try{
+   await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+   const {rows:[row]}=await c.query('SELECT r.snapshot FROM world_editor_head h JOIN world_editor_revisions r ON r.id=h.revision_id WHERE h.singleton=true AND r.id=$1',[revisionId]);
+   if(!row)throw Error('editor_revision_conflict');
+   const report=await auditWorldDependencies(c,row.snapshot);
+   await c.query('COMMIT');return {revisionId,...report};
+  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  }
  async review(publicationId){
   const {rows:[row]}=await this.pool.query('SELECT p.id,r.snapshot FROM world_editor_publications p JOIN world_editor_revisions r ON r.id=p.revision_id JOIN world_editor_publication_head h ON h.publication_id=p.id WHERE p.id=$1',[publicationId]);
@@ -39,10 +50,16 @@ export class WorldEditorPublication {
    if(draft?.revision_id!==revisionId)throw Error('editor_revision_conflict');
    const {rows:[head]}=await c.query('SELECT publication_id FROM world_editor_publication_head WHERE singleton=true FOR UPDATE');
    if((head?.publication_id??null)!==expectedPublicationId)throw Error('editor_publication_conflict');
+   // Freeze location writes during the check; refuse instead of waiting behind gameplay.
+   await c.query('LOCK TABLE character_world_location IN SHARE MODE NOWAIT');
+   const {rows:[candidate]}=await c.query('SELECT snapshot FROM world_editor_revisions WHERE id=$1',[revisionId]);
+   if(!candidate)throw Error('editor_revision_conflict');
+   const compatibility=await auditWorldDependencies(c,candidate.snapshot);
+   if(compatibility.publicationBlocked)throw Error('editor_occupied_map_conflict');
    const id=randomUUID();
    const {rows:[row]}=await c.query('INSERT INTO world_editor_publications(id,revision_id,previous_id,actor_account_id) VALUES($1,$2,$3,$4) RETURNING *',[id,revisionId,expectedPublicationId,actorAccountId]);
    await c.query('INSERT INTO world_editor_publication_head(singleton,publication_id) VALUES(true,$1) ON CONFLICT(singleton) DO UPDATE SET publication_id=excluded.publication_id',[id]);
    await c.query('COMMIT');return row;
-  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+  }catch(e){await c.query('ROLLBACK');if(e.code==='55P03')throw Error('editor_runtime_busy');throw e;}finally{c.release();}
  }
 }

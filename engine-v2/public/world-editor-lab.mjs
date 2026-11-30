@@ -46,6 +46,7 @@ function controls(){
  el('reload').disabled=busy;
  el('restore').disabled=busy||!el('history').value||dirty||fieldDirty;
  el('publish').disabled=busy||dirty||fieldDirty||!revisionId||revisionId===publishedRevision;
+ el('draftReview').disabled=busy||dirty||fieldDirty||!revisionId;
  el('revision').textContent='Szkic: '+(revisionId??'początkowy')+' • Publikacja testowa: '+(publishedRevision??'brak')+(dirty||fieldDirty?' • Niezapisane zmiany':'');
 }
 function renderMap(){
@@ -89,6 +90,16 @@ el('redo').addEventListener('click',()=>travel(redoStack,undoStack));
 el('save').addEventListener('click',()=>void run(async()=>{const r=await request(root+'/save',{expectedRevisionId:revisionId,snapshot:project});revisionId=r.revisionId;project=r.snapshot;dirty=false;clearHistory();renderMap();listMaps();status('Zapisano szkic.');const history=await request(root+'/history');el('history').replaceChildren(...history.revisions.map(r=>new Option(new Date(r.created_at).toLocaleString('pl-PL')+' • '+r.id.slice(0,8),r.id)));}));
 el('reload').addEventListener('click',()=>{if((dirty||fieldDirty)&&!confirm('Odrzucić niezapisane zmiany?'))return;void run(load);});
 el('restore').addEventListener('click',()=>{if(!confirm('Przywrócić wybraną wersję jako nowy szkic?'))return;void run(async()=>{const r=await request(root+'/restore',{revisionId:el('history').value,expectedRevisionId:revisionId});project=r.snapshot;revisionId=r.revisionId;dirty=false;selected=project.maps.some(m=>m.id===selected)?selected:project.maps[0]?.id??null;listMaps();renderMap();await load();status('Przywrócono szkic.');});});
+el('draftReview').onclick=()=>void run(async()=>{
+ const report=await request(root+'/draft-review',{revisionId});
+ el('draftReport').replaceChildren();
+ const summary=document.createElement('p');
+ summary.textContent='Geometria: '+report.maps.filter(m=>m.ok).length+' / '+report.maps.length+'; powiązania: '+report.issues.length+'; '+(report.publicationBlocked?'publikacja zablokowana przez zapisane pozycje.':'brak konfliktu zapisanych pozycji.');
+ el('draftReport').append(summary);
+ for(const m of report.maps.filter(m=>!m.ok))for(const issue of m.issues){const p=document.createElement('p');p.textContent=m.mapId+' · '+issue;el('draftReport').append(p);}
+ for(const issue of report.issues){const p=document.createElement('p');p.textContent=issue.code+' · '+issue.mapId+(issue.target?' · '+issue.target:'')+(issue.affected?' · postaci: '+issue.affected:'');el('draftReport').append(p);}
+ status('Sprawdzono zapisany szkic. Wyniki nie zatwierdzają geometrii.');
+});
 el('publish').addEventListener('click',()=>{if(!confirm('Zatwierdzić zapisany szkic do publikacji testowej? Publiczna gra nie zmieni się.'))return;void run(async()=>{const r=await request(root+'/publish',{revisionId,expectedPublicationId:publicationId});publicationId=r.publicationId;publishedRevision=r.revisionId;resetGeometryReview();status('Zatwierdzono publikację testową.');});});
 
 function selectedEncounterIds(){return Array.from(el('encounterPicker').selectedOptions,o=>o.value);}

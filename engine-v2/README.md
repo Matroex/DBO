@@ -57,3 +57,6 @@ Baza wiedzy w menu gracza korzysta z bieżącej opublikowanej wersji katalogu: p
 Nie pokazuje szkiców, przedmiotów questowych ani przeciwników fabularnych.
 
 `GET /api/v1/runtime` zwraca tryb uruchomienia, gotowość migracji oraz dostępność podłączonych modułów. `enabled` oznacza podłączony handler i gotową bazę, a nie potwierdzenie pełnej zgodności mechanik ani geometrii każdej mapy. Nie zastępuje testów rozgrywki. Tryb laboratoryjny nadal jest ograniczony do prywatnego środowiska.
+
+## Audyt szkicu świata
+W World Editor zapisz szkic i użyj **Sprawdź szkic przed publikacją**. Raport pokazuje błędy geometrii, zapisane pozycje postaci (tylko liczby), powiązania misji, pickupów, przeciwników i portali z opublikowanym katalogiem. Publikacja testowa odmawia usunięcia zajętej mapy lub zablokowania zapisanej pozycji i może wymagać ponowienia podczas równoczesnego ruchu. Pozostałe problemy katalogu raportuje do przeglądu; nadal wymagane jest osobne zatwierdzenie geometrii.
