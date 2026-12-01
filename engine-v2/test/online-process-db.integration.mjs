@@ -136,6 +136,11 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.keyboard.press('e');
   await page.locator('section[data-page="quests"]').waitFor({state:'visible'});
   assert.ok(await page.locator('#questCards button').count(),'Starter quest missing from the journal');
+  assert.equal(await page.locator('#questPanelHost').isVisible(),false);
+  await page.locator('#questCards button').first().click();
+  await page.locator('#questPanelHost #questPanel').waitFor({state:'visible'});
+  await page.locator('#questJournalReturn').click();
+  await page.locator('#questCards button').first().waitFor({state:'visible'});
   assert.deepEqual(errors,[],'Game raised a browser error after login');
   await page.getByRole('button',{name:'Aktywności',exact:true}).click();
   await page.getByRole('button',{name:'Szybka podróż',exact:true}).click();

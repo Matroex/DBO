@@ -23,6 +23,11 @@ const id=()=>$('character').value;
 function lines(target,values){$(target).replaceChildren(...values.map(value=>{const p=document.createElement('p');p.textContent=value;return p;}));}
 const menuGroups=[['ŚWIAT',[['Mapa świata','world'],['Przedmioty na mapie','pickups']]],['POSTAĆ',[['Pulpit','dashboard'],['Statystyki','stats'],['Profil Postaci','profile'],['Walka','combat'],['Ekwipunek','inventory'],['Misje','quests'],['Aktywności','daily']]],['AKTYWNOŚCI',[['Turniej','tournament'],['Pole bitwy','arena'],['Trening','training'],['Rozwój Duchowy','spirit'],['Szybka podróż','fast-travel']]],['WZMOCNIENIA',[['Techniki','techniques'],['Umiejętności','skills'],['Ulepszanie','smith'],['Kowalstwo','smith']]]];
 let currentPage='dashboard',currentLabel='Pulpit',guildRequest=0,worldQuestId=null;
+function setJournalDetail(open=false){
+ $('questJournal').hidden=open;
+ $('questPanelHost').hidden=!open;
+}
+$('questJournalReturn').onclick=()=>setJournalDetail();
 
 function setWorldQuest(id=null){
  worldQuestId=id;
@@ -45,6 +50,7 @@ function showPage(page,label){
  if(currentPage==='smith'&&smithLocked()&&(page!==currentPage||label!==currentLabel)){ $('gameStatus').textContent='Najpierw zakończ lub odzyskaj wynik operacji kowalskiej.';return; }
  if(currentPage!==page){clearMovement();if(currentPage==='arena')arenaRequest++;if(currentPage==='tournament')tournamentRequest++;if(currentPage==='market')marketRequest++;if(currentPage==='ranking'){rankingRequest++;closeRankingProfile();}}
  if(page!=='world'&&worldQuestId)setWorldQuest();
+ if(page==='quests'&&currentPage!==page)setJournalDetail();
  currentPage=page;currentLabel=label;
  if(page!=='mail')clearMailView();
  if(page!=='guild'){guildRequest++;clearGuildText();$('guildCreate').hidden=true;$('guildRows').replaceChildren();$('guildMembers').replaceChildren();$('guildBuildings').replaceChildren();$('guildPlanetStatus').textContent='';$('guildMemberStatus').textContent='';$('guildStatus').textContent='Odśwież dane gildii.';$('guildHeroName').textContent='Gildia';$('guildSetup').hidden=true;}
@@ -1420,25 +1426,37 @@ function renderPickups(){
 }
 const questRequirementLabels={none:'Rozmowa',level:'Osiągnij poziom',kill:'Pokonaj przeciwników',boss:'Pokonaj bossa',story:'Pokonaj przeciwnika fabularnego',climb:'Ukończ wspinaczkę',item:'Zdobądź przedmiot','white-belt':'Zdobądź biały pas','spirit-point':'Zdobądź punkt rozwoju ducha',quest:'Ukończ zadanie','quest-victory':'Wygraj walkę fabularną',upgrade:'Ulepsz przedmiot'};
 function renderQuestJournal(w){
- const journal=$('questState');journal.replaceChildren();
+ const journal=$('questState'),cards=$('questCards');
+ journal.replaceChildren();cards.replaceChildren();
+ const openQuest=q=>{$('questId').value=q.id;upgradeSelection=null;setJournalDetail(true);renderQuest();};
  for(const q of w?.quests??[]){
   const row=document.createElement('article');row.className='dbi-mission-entry';
   const headline=document.createElement('div');headline.className='dbi-mission-top';
   const copy=document.createElement('div'),name=document.createElement('h3'),state=document.createElement('span'),count=document.createElement('strong');
   const catalog=w.catalog?.find(x=>x.id===q.quest_id);
-  name.textContent=q.name??catalog?.name??q.quest_id;
+  if(catalog)continue;
+  name.textContent=q.name??q.quest_id;
   state.textContent=q.completed?'Zakończone':q.map_id&&q.map_id!==w?.map?.id?'Etap w innej lokacji':'Zadanie aktywne';
   count.textContent=q.completed?'✓':(q.step_index+1)+(q.total_steps?' / '+q.total_steps:'');
   copy.append(name,state);headline.append(copy,count);row.append(headline);journal.append(row);
  }
- if(!journal.children.length){const empty=document.createElement('div');empty.className='dbi-missions-empty';empty.textContent='Nie rozpoczęto żadnej misji.';journal.append(empty);}
- const cards=$('questCards');cards.replaceChildren();
  for(const q of w?.catalog??[]){
-  const button=document.createElement('button');button.type='button';button.className='engine-quest-card';button.disabled=busy;
-  button.dataset.questId=q.id;button.setAttribute('aria-pressed',String(q.id===$('questId').value));button.textContent=q.name+' · '+(q.started?'Etap '+(q.stepIndex+1):'Nowa misja');
-  button.onclick=()=>{$('questId').value=q.id;upgradeSelection=null;renderQuest();};cards.append(button);
+  const button=document.createElement('button');button.type='button';button.className='dbi-mission-entry engine-quest-card';button.disabled=busy;
+  const headline=document.createElement('span'),copy=document.createElement('span'),name=document.createElement('strong'),meta=document.createElement('small'),state=document.createElement('span');
+  headline.className='engine-mission-card-head';copy.className='engine-mission-card-name';state.className='engine-mission-card-state';
+  name.textContent=q.name;meta.textContent=w.map?.name??'';state.textContent=q.started?(q.requirementReady===true?'Gotowe':'Etap '+(q.stepIndex+1)):'Nowa misja';
+  state.classList.toggle('ready',q.started&&q.requirementReady===true);
+  copy.append(name,meta);headline.append(copy,state);button.append(headline);
+  if(q.started&&Number.isFinite(q.counter)&&Number.isFinite(q.count)&&q.count>0){
+   const progress=document.createElement('progress');progress.max=q.count;progress.value=Math.min(q.count,q.counter);
+   progress.setAttribute('aria-label','Postęp '+q.counter+' / '+q.count);button.append(progress);
+   const detail=document.createElement('small');detail.textContent=(questRequirementLabels[q.requirement]??q.requirement)+' · '+q.counter+' / '+q.count;button.append(detail);
+  }
+  button.dataset.questId=q.id;button.onclick=()=>openQuest(q);cards.append(button);
  }
- if(!cards.children.length)cards.textContent='Brak dostępnych zadań w tej lokacji.';
+ journal.hidden=!journal.children.length;
+ cards.hidden=!cards.children.length&&Boolean(journal.children.length);
+ if(!cards.children.length&&!journal.children.length)cards.textContent='Brak dostępnych misji.';
 }
 $('questReturn').onclick=()=>{if(worldQuestId)setWorldQuest();else showPage('world','Mapa świata');};
 function renderQuest(){
@@ -1453,7 +1471,7 @@ function renderQuest(){
  if(npc){const label=document.createElement('strong');label.textContent=npc.label;portrait.append(label);if(npc.art&&/^assets\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.(png|webp|jpe?g|gif)$/i.test(npc.art)&&!npc.source){const image=document.createElement('img');image.src='/engine-art/'+npc.art.slice(7);image.alt='';image.onerror=()=>image.remove();portrait.prepend(image);}}
  $('questDialog').textContent=q?.dialog??'Brak zadań na tej mapie';
  if(q&&q.requirement!=='none'){const goal=document.createElement('div');goal.className='world-quest-progress '+(q.requirementReady===true?'done':'pending');goal.textContent=[questRequirementLabels[q.requirement]??q.requirement,q.target,q.counterReady!=null?q.counter+'/'+q.count:q.count||null].filter(Boolean).join(' · ');$('questDialog').append(goal);}
- for(const button of $('questCards').children)button.setAttribute('aria-pressed',String(button.dataset.questId===q?.id));
+ 
  const rewardLabels={'missing-exp-pct':'Brakujące EXP (%)','stat-defense':'Obrona','max-hp':'Maks. HP','attack-speed-pct':'Szybkość ataku (%)','technique-damage-pct':'Obrażenia technik (%)','exp':'EXP','gold':'Złoto','dragon-coins':'Smocze monety','premium':'Zeni','stat-all':'Wszystkie statystyki','stat-ki':'KI'};
  lines('questRewards',q?.rewards?.length?q.rewards.map(r=>r.type==='item'?(r.item??'Przedmiot')+(r.enhancement?' +'+r.enhancement:'')+' ×'+r.amount:r.type==='technique-unlock'?'Odblokowanie techniki: '+r.item:(rewardLabels[r.type]??r.type)+': '+(r.amount>0?'+':'')+r.amount):[]);
  $('questRewardTiming').textContent=q?.rewardOnClear?'Nagrody są przyznawane po zaliczeniu wspinaczki.':'';
