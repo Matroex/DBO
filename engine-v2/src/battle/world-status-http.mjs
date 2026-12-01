@@ -9,6 +9,7 @@ export function publicWorldStatus(row){
  return {id:row.id,encounterId:row.encounter_id,status:row.status,version:String(row.version),
   ...(s.manualTower?{manualTower:manualTowerView(s.manualTower)}:s.mode==='dungeon'?{dungeon:dungeonProgress(s.dungeonStage)}:{}),
   started:s.started,processedThrough:s.processedThrough,outcome:s.outcome??null,kills:s.kills,
+  lootCount:(s.pendingLoot??[]).reduce((sum,item)=>sum+(Number.isSafeInteger(item.quantity)&&item.quantity>0?item.quantity:0),0),
   hero:{hp:s.hero.hp,ki:s.hero.ki,maxHp:s.hero.maxHp,maxKi:s.hero.maxKi,...(Number.isFinite(s.hero.greenUntil)?{greenRemainingMs:Math.max(0,s.hero.greenUntil-s.processedThrough)}:{})},
   enemies:s.enemies.map(e=>({id:e.id,slot:e.slot??null,hp:e.hp,maxHp:e.max,...(Number.isFinite(e.stunnedUntil)?{stunRemainingMs:Math.max(0,e.stunnedUntil-s.processedThrough)}:{}),...(Number.isFinite(e.bleedTicks)?{bleedTicks:Math.max(0,e.bleedTicks)}:{}),...(typeof e.name==='string'?{name:e.name}:{}),...(Number.isSafeInteger(e.level)?{level:e.level}:{})})),
   earnedXp:s.earnedXp??'0',earnedGold:s.earnedGold??'0',lootClaimed:s.lootClaimed===true,pendingLoot:s.status==='finished'?(s.pendingLoot??[]).map((x,index)=>({index,definitionId:x.definitionId,qualityId:x.qualityId,quantity:x.quantity})):[]};

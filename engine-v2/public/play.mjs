@@ -60,6 +60,7 @@ function showPage(page,label){
  for(const section of document.querySelectorAll('#pageBody > section[data-page]'))section.hidden=section.dataset.page!==page;
  $('breadcrumb').textContent=label;
  $('game').classList.toggle('equipment-view',page==='inventory');
+ syncWorldBattleWindow(world?.battle);
  if(page==='world')queueMicrotask(()=>{void refreshPresence();});
  if(page==='smith')mountSmith();
  if((page==='combat'||page==='techniques')&&view&&!busy&&!layout)queueMicrotask(()=>{if(!busy&&!layout&&id())$('techniqueRefresh').click();});
@@ -885,6 +886,7 @@ function renderHud(){
 function render(){
  if(!api.authenticated()){pendingGmOperations.clear();gmMailAllowed=false;resetGmStudio();gmMailButton.hidden=true;$('gmMailForm').reset();resetGmMailChoices();$('gmMailStatus').textContent='';$('gmStatForm').reset();$('gmStatStatus').textContent='';}
  const authenticated=api.authenticated(),playing=authenticated&&Boolean(id()&&view);
+ if(!playing&&$('engineBattlePanel').open)$('engineBattlePanel').close();
  $('auth').hidden=authenticated;
  $('roster').hidden=!authenticated||playing;
  $('game').hidden=!playing;
@@ -1420,6 +1422,13 @@ $('worldPrepStart').onclick=()=>run(async()=>{
  worldPrep.close();await refresh();
 });
 let hiddenBattleId=null,shownBattleId=null,lootSelection=new Set();
+function syncWorldBattleWindow(battle){
+ const dialog=$('engineBattlePanel');
+ const visible=currentPage==='world'&&!$('game').hidden&&battle&&hiddenBattleId!==battle.id;
+ if(visible&&!dialog.open&&!document.querySelector('dialog[open]'))dialog.showModal();
+ else if(!visible&&dialog.open)dialog.close();
+ $('battleShow').hidden=!battle||hiddenBattleId!==battle.id;
+}
 function battleMeter(label,value,max,kind){
  const row=document.createElement('div'),caption=document.createElement('span'),bar=document.createElement('progress');row.className='engine-battle-meter '+kind;
  caption.textContent=label+': '+displayNumber(value)+' / '+displayNumber(max);bar.max=Math.max(1,Number(max)||1);bar.value=Math.max(0,Math.min(bar.max,Number(value)||0));bar.setAttribute('aria-label',caption.textContent);row.append(caption,bar);return row;
@@ -1436,10 +1445,9 @@ function battleHpChange(target,previous,current){
  tag.textContent=(delta>0?'+':'−')+displayNumber(Math.abs(delta));tag.title='Zmiana HP od ostatniej synchronizacji';target.append(tag);
 }
 function renderBattlePanel(w){
- const b=w?.battle,hasBattle=!!b;
+ const b=w?.battle;
  if(b?.id!==shownBattleId){shownBattleId=b?.id??null;hiddenBattleId=null;lootSelection.clear();}
- $('engineBattlePanel').hidden=!hasBattle||hiddenBattleId===b?.id;
- $('battleShow').hidden=!hasBattle||hiddenBattleId!==b?.id;
+ syncWorldBattleWindow(b);
  $('manualTower').hidden=!b?.manualTower;$('battleEnemies').hidden=!!b?.manualTower;
  if(!b){previousBattleVitals=null;return;}
  const previous=previousBattleVitals?.id===b.id?previousBattleVitals:null;
@@ -1448,7 +1456,10 @@ function renderBattlePanel(w){
  const outcomes={win:'Zwycięstwo',loss:'Porażka',expired:'Czas walki upłynął',stopped:'Walka przerwana'};
  $('battleTitle').textContent=b.status==='running'?'Trwająca walka':outcomes[b.outcome]??'Walka zakończona';
  const hero=$('battleHero');hero.replaceChildren();
- const name=document.createElement('strong');name.textContent=view?.profile?.name??'Wojownik';const vitals=b.manualTower??b.hero;hero.append(name,battleMeter('HP',vitals.hp,vitals.maxHp,'hp'),battleMeter('KI',vitals.ki,vitals.maxKi,'ki'));
+ const name=document.createElement('strong'),meters=document.createElement('div');
+ name.className='world-character-name';name.textContent=view?.profile?.name??'Wojownik';meters.className='world-hero-grid';
+ const vitals=b.manualTower??b.hero;
+ meters.append(battleMeter('Twoje HP',vitals.hp,vitals.maxHp,'hp'),battleMeter('Twoje KI',vitals.ki,vitals.maxKi,'ki'));hero.append(name,meters);
  if(b.manualTower)renderManualTower(b.manualTower,b.status==='running');
  if(b.status==='running'&&b.hero.greenRemainingMs>0)battleEffects(hero,[['Zielona fasolka · '+Math.ceil(b.hero.greenRemainingMs/1000)+' s','green']]);
  if(changed)battleHpChange(hero,previous.heroHp,b.hero.hp);
@@ -1462,7 +1473,11 @@ function renderBattlePanel(w){
   if(changed)battleHpChange(card,previous.enemies.get(enemy.slot??enemy.id),enemy.hp);enemies.append(card);
  }
  previousBattleVitals={id:b.id,version:b.version,heroHp:b.hero.hp,enemies:new Map(b.enemies.map(e=>[e.slot??e.id,e.hp]))};
- statRows('battleTotals',[['Pokonani przeciwnicy',b.kills],['Zdobyte doświadczenie',b.earnedXp],['Zdobyte złoto',b.earnedGold]]);
+ const totals=$('battleTotals');
+ totals.replaceChildren(...[['Pokonane potwory',b.kills],['Zdobyte złoto',b.earnedGold],['Zdobyte przedmioty',b.lootCount??b.pendingLoot.reduce((sum,item)=>sum+item.quantity,0)],['Zdobyte doświadczenie',b.earnedXp]].map(([label,value])=>{
+  const card=document.createElement('div'),amount=document.createElement('strong'),caption=document.createElement('small');
+  amount.textContent=displayNumber(value);caption.textContent=label;card.append(amount,caption);return card;
+ }));
  const loot=$('battleLoot');loot.replaceChildren();
  const selectable=(b.pendingLoot??[]).filter(i=>i.sellable===true);const valid=new Set(selectable.map(i=>i.index));for(const index of lootSelection)if(!valid.has(index))lootSelection.delete(index);
  const recovering=!!lootRecovery&&lootRecovery.character===id();
@@ -1483,6 +1498,10 @@ function renderBattlePanel(w){
 $('lootKeepAll').onclick=()=>{lootSelection.clear();renderBattlePanel(world);};
 $('lootSellAll').onclick=()=>{lootSelection=new Set((world?.battle?.pendingLoot??[]).filter(i=>i.sellable===true).map(i=>i.index));renderBattlePanel(world);};
 $('battleHide').onclick=()=>{hiddenBattleId=world?.battle?.id??null;renderBattlePanel(world);};
+$('engineBattlePanel').addEventListener('cancel',event=>{event.preventDefault();$('battleHide').click();});
+$('engineBattlePanel').addEventListener('click',event=>{if(event.target!==$('engineBattlePanel'))return;const rect=event.target.getBoundingClientRect();
+ if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)$('battleHide').click();
+});
 $('battleShow').onclick=()=>{hiddenBattleId=null;renderBattlePanel(world);};
 const worldArtCache=new Map();
 function worldImage(path){
@@ -2109,9 +2128,9 @@ function renderManualTower(tower,running){
 
 const manualWalkKeys=new Set();let manualWalkPointer=false,manualAction=0,manualTickAt=0,manualBattleId=null;
 function resetManualControls(){manualWalkKeys.clear();manualWalkPointer=false;manualAction=0;}
-function manualBattleVisible(){return currentPage==='world'&&world?.battle?.manualTower&&world.battle.status==='running'&&hiddenBattleId!==world.battle.id&&!document.hidden;}
+function manualBattleVisible(){return currentPage==='world'&&world?.battle?.manualTower&&world.battle.status==='running'&&hiddenBattleId!==world.battle.id&&$('engineBattlePanel').open&&!document.hidden;}
 document.addEventListener('keydown',event=>{
- if(!manualBattleVisible()||event.target?.closest?.('input,select,textarea,[contenteditable],dialog'))return;
+ if(!manualBattleVisible()||event.target?.closest?.('input,select,textarea,[contenteditable]')||event.target?.closest?.('dialog:not(#engineBattlePanel)'))return;
  const key=event.key.toLowerCase();
  if(key==='w'||key==='arrowup'){manualWalkKeys.add(key);event.preventDefault();}
  if((key==='j'||key==='k')&&!event.repeat){manualAction=key==='j'?2:4;event.preventDefault();}

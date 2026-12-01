@@ -311,6 +311,11 @@ async function checkBrowser(base,snapshot,pool,playerId){
   assert.equal(await page.locator('#encounter').inputValue(),'mountainlake:dungeon-manual');
   await page.locator('#battleStart').click();
   await page.locator('#manualTowerScene').waitFor({state:'visible'});
+  assert.equal(await page.locator('#engineBattlePanel').evaluate(dialog=>dialog.open),true);
+  await page.locator('#battleHide').click();
+  assert.equal(await page.locator('#engineBattlePanel').isVisible(),false);
+  await page.locator('#battleShow').click();
+  await page.locator('#manualTowerScene').waitFor({state:'visible'});
   const moving=page.waitForResponse(async response=>response.url().endsWith('/world-battle/dungeon-step')&&response.ok()&&(await response.json()).battle.manualTower.position>0);
   await page.keyboard.down('w');
   try{await moving;}finally{await page.keyboard.up('w');}

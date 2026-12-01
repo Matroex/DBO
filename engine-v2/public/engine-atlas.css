@@ -4586,3 +4586,39 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 #game #worldPreparation small{display:block}
 #game #worldPreparation [type="range"]{padding:0}
 #worldPrepStatus:empty{display:none}
+
+.world-modal{width:min(1400px,96vw);max-height:calc(100vh - 44px);overflow:auto;margin:0;box-shadow:0 25px 90px #000e;border-color:#a58247}
+.world-modal{background:#202426;padding:20px 22px;border:2px solid #a0834e}
+.world-hero-grid{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin:15px 0 40px}
+.world-hero-grid strong{color:#e8cf92}
+.world-summary-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:22px 0}
+.world-summary-grid>div{min-height:75px;border:1px solid #5e5035;background:#171819;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:7px}
+.world-summary-grid strong{color:#e8cf92;font-size:21px;font-weight:400}
+.world-summary-grid small{color:#9e9688;font-size:10px;letter-spacing:.05em}
+.world-modal{width:min(1460px,97vw);padding:16px 22px}
+.world-hero-grid{margin:8px 0 30px;gap:40px}
+.world-live-stats{margin:18px 0 22px;gap:12px 24px}
+.world-live-stats>div{min-height:57px;gap:5px}
+.world-live-stats strong{font-size:16px}
+.world-live-stats small{font-size:10px}
+.world-summary-grid{gap:10px 16px}
+.world-summary-grid>div{min-height:62px}
+.world-summary-grid strong{font-size:18px}
+.world-character-name{color:#e8cf92;font-weight:700;margin:4px 0 12px}
+.world-hero-grid{align-items:start;margin-top:0}
+.world-hero-grid>div{min-width:0}
+.world-hero-grid .world-vital-label{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 7px;min-height:18px;line-height:18px}
+.world-hero-grid .world-health{margin:0 0 10px;height:9px;box-sizing:border-box}
+#game #engineBattlePanel.world-modal{
+ box-sizing:border-box;margin:auto;width:min(1460px,97vw);max-height:calc(100vh - 44px);overflow:auto;
+ color:#f1eee8;background:#202426;border:2px solid #a0834e;padding:16px 22px
+}
+#game #engineBattlePanel::backdrop{background:rgba(0,0,0,.72);backdrop-filter:blur(3px)}
+#game #engineBattlePanel .engine-battle-hero{background:none;border:0;padding:0}
+#game #engineBattlePanel .world-hero-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:8px}
+#game #engineBattlePanel .world-enemies{margin:20px 0 28px;gap:24px}
+#game #engineBattlePanel .world-enemy{background:#181c1f;border-color:#554937;padding:10px 12px}
+#game #engineBattlePanel .world-enemy>.realm-mob-face{height:clamp(90px,18vh,180px);object-position:center}
+#game #engineBattlePanel .world-summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+#game #engineBattlePanel .world-summary-grid>div{background:#181c1f;border:1px solid #554937;border-radius:4px;padding:8px 10px;text-align:center}
+@media(max-width:680px){#game #engineBattlePanel.world-modal{padding:10px;max-height:94vh}#game #engineBattlePanel .world-enemies{gap:6px}}
