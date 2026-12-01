@@ -668,6 +668,7 @@ async function refreshArena(draw=false){
 async function submitArenaFight(opponentId){
  if(busy||currentPage!=='arena'||!id())return;
  const character=id(),key=character+':'+opponentId;
+ const opponent=arenaData?.opponents?.find(row=>row.id===opponentId);
  if(!arenaPending.has(key))arenaPending.set(key,crypto.randomUUID());
  let battle;
  await run(async()=>{battle=await api.fightArena(character,opponentId,arenaPending.get(key));arenaPending.delete(key);await refresh();});
@@ -675,6 +676,7 @@ async function submitArenaFight(opponentId){
  if(!battle){$('arenaStatus').textContent=$('gameStatus').textContent;return;}
  const result=storyBattleView(battle);
  lines('arenaResult',[result.summary,'Zmiana sławy: '+battle.fame.player,'Zmiana sławy przeciwnika: '+battle.fame.opponent,result.player,result.enemy,...result.turns]);
+ openDuelReplay(battle,opponent);
  await refreshArena();
 }
 $('arenaReload').onclick=()=>{if(!busy)void refreshArena();};
@@ -1665,13 +1667,86 @@ $('questClimb').onclick=()=>{
 $('questFight').onclick=()=>run(async()=>{
  const q=selectedQuest();if(!q?.started||q.requirement!=='story'||q.counterReady===true||q.scriptedDefeat)return;
  const {battle}=await api.fightQuest(id(),q.id,q.stepIndex);
- const result=storyBattleView(battle);
- $('storyBattleTitle').textContent=result.summary;
- lines('storyBattleVitals',[result.player,result.enemy]);
- lines('storyBattleLog',result.turns);
- $('storyBattleDialog').showModal();
+ openDuelReplay(battle,battle.opponent);
  await refresh();
 });
+let duelReplayTimer=null;
+function openDuelReplay(battle,opponent){
+ const result=storyBattleView(battle),dialog=$('storyBattleDialog'),log=$('storyBattleLog'),close=$('storyBattleClose');
+ const replay=Boolean(battle.start&&battle.log.every(turn=>turn.vitals));
+ const start=replay?battle.start:{player:battle.player,enemy:battle.enemy};
+ const labels=['Zadane obrażenia','Zadane obrażenia technik','Obrażenia krytyczne','Obrażenia krytyczne technik','Łącznie zadanych obrażeń'];
+ const outcomes={win:'ZWYCIĘSTWO',loss:'PORAŻKA',draw:'REMIS'};
+ function fighter(host,side,meta,state){
+  const name=meta?.name??(side==='enemy'?'Przeciwnik':'Gracz');
+  const portrait=document.createElement('span');portrait.className='story-avatar';
+  if(side==='enemy'&&!battle.fame)portrait.append(enemyPortrait(name,''));
+  else portrait.textContent=name.slice(0,1).toUpperCase();
+  const info=document.createElement('div');info.className='story-info';
+  info.textContent=[meta?.level!=null?'Poziom '+meta.level:null,meta?.race,Number.isFinite(state.power)?'Moc: '+displayNumber(Math.round(state.power)):null].filter(Boolean).join(' · ');
+  const vitals=document.createElement('div');vitals.className='story-info';
+  const meters=['hp','ki'].map(kind=>{
+   const label=document.createElement('label'),bar=document.createElement('progress'),value=document.createElement('span');
+   bar.className=kind;bar.max=Math.max(1,start[side][kind]);label.append(value,bar);vitals.append(label);
+   return {kind,bar,value};
+  });
+  const status=document.createElement('div');status.className='story-stat story-result';status.textContent='Walka trwa';
+  const totals=[0,0,0,0];
+  const values=labels.map(label=>{
+   const row=document.createElement('div'),value=document.createElement('strong');row.className='story-stat';
+   row.append(label,value);value.textContent='0';return {row,value};
+  });
+  host.replaceChildren(portrait,info,vitals,status,...values.map(entry=>entry.row));
+  return {name,setVitals(current){for(const {kind,bar,value} of meters){
+   bar.value=current[kind];value.textContent=kind.toUpperCase()+' '+Math.ceil(current[kind])+' / '+Math.ceil(start[side][kind]);
+  }},damage(event){
+   const type=(event.kind==='technique'?1:0)+(event.critical?2:0);
+   totals[type]+=event.damage;values[type].value.textContent=displayNumber(Math.round(totals[type]));
+   values[4].value.textContent=displayNumber(Math.round(totals.reduce((sum,n)=>sum+n,0)));
+  },end(outcome){status.classList.add(outcome);status.textContent=outcomes[outcome];}};
+ }
+ const player=fighter($('storyPlayer'),'player',{name:view?.profile?.name,level:view?.profile?.level},battle.player);
+ const enemy=fighter($('storyEnemy'),'enemy',opponent,battle.enemy);
+ $('storyPlayerName').textContent=player.name;$('storyEnemyName').textContent=enemy.name;
+ const title=$('storyBattleTitle'),fame=$('storyFame'),round=$('storyRound');
+ dialog.setAttribute('aria-label',battle.fame?'Walka PvP':'Walka fabularna');
+ title.textContent='Przebieg walki';log.replaceChildren();fame.hidden=true;close.hidden=true;
+ $('storyBattleNote').textContent=(battle.fame?'Walka PvP':'Walka fabularna')+' · automatyczna'+(replay?' · 0,5 s między atakami':'');
+ const setRound=n=>{round.textContent=n+' / '+(battle.maxRounds??21);};
+ player.setVitals(start.player);enemy.setVitals(start.enemy);setRound(battle.rounds?1:0);
+ let index=0,lastRound=0;
+ function step(){
+  const turn=battle.log[index];
+  if(turn.round!==lastRound){
+   lastRound=turn.round;const heading=document.createElement('div');heading.className='story-round';heading.textContent='Runda '+lastRound;log.append(heading);setRound(lastRound);
+  }
+  const line=document.createElement('div');line.className='story-line '+turn.side;
+  line.textContent=result.turns[index];log.append(line);
+  for(const event of turn.events)if(Number.isFinite(event.damage)){
+   const receivesCredit=event.kind==='bleedTick'?turn.side!=='player':turn.side==='player';
+   (receivesCredit?player:enemy).damage(event);
+  }
+  if(turn.vitals){player.setVitals(turn.vitals.player);enemy.setVitals(turn.vitals.enemy);}
+  index++;
+ }
+ function finish(){
+  clearInterval(duelReplayTimer);duelReplayTimer=null;
+  player.setVitals(battle.player);enemy.setVitals(battle.enemy);
+  player.end(battle.outcome);enemy.end(battle.outcome==='win'?'loss':battle.outcome==='loss'?'win':'draw');
+  title.textContent=result.summary;close.hidden=false;
+  if(battle.fame){
+   const change=Number(battle.fame.player);fame.hidden=false;
+   fame.className='story-pvp-reward '+(change>0?'win':change<0?'loss':'draw');
+   fame.textContent=change>0?'Zdobywasz '+change+' sławy':change<0?'Tracisz '+Math.abs(change)+' sławy':'Bez zmian punktów sławy';
+  }
+ }
+ clearInterval(duelReplayTimer);
+ if(!dialog.open)dialog.showModal();
+ if(!replay||!battle.log.length){while(index<battle.log.length)step();finish();return;}
+ duelReplayTimer=setInterval(()=>{step();if(index===battle.log.length)finish();},500);
+}
+$('storyBattleDialog').addEventListener('cancel',event=>{if(duelReplayTimer!==null)event.preventDefault();});
+$('storyBattleDialog').addEventListener('close',()=>{clearInterval(duelReplayTimer);duelReplayTimer=null;});
 $('storyBattleClose').onclick=()=>$('storyBattleDialog').close();
 $('questClaim').onclick=command(()=>{const q=selectedQuest();return api.claimQuest(id(),q.id,q.stepIndex,q.requirement==='upgrade'?$('questItem').value:undefined);});
 

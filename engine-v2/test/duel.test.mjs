@@ -27,3 +27,12 @@ test('unknown power remains unknown rather than altering damage',()=>{
  assert.equal(result.player.power,null);
  assert.equal(result.enemy.power,undefined);
 });
+
+test('duel replay records original health and exact remaining vitals after each turn',()=>{
+ const x=duel(participant({attack:35}),participant({attack:44}));
+ assert.deepEqual(x.start,{player:{hp:100,ki:100},enemy:{hp:100,ki:100}});
+ assert.deepEqual(x.log[0].vitals,{player:{hp:100,ki:100},enemy:{hp:65,ki:100}});
+ assert.deepEqual(x.log[1].vitals,{player:{hp:56,ki:100},enemy:{hp:65,ki:100}});
+ assert.equal(x.log.at(-1).vitals.player.hp,x.player.hp);
+ assert.equal(x.log.at(-1).vitals.enemy.hp,x.enemy.hp);
+});

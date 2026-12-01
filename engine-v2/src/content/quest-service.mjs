@@ -260,7 +260,7 @@ export class QuestService{
    const participants=await loadStoryParticipants(c,{characterId,revisionId:p.revision_id,step:s});
    const result=await resolveRecordedDuel(c,{characterId,revisionId:p.revision_id,mode:'story',...participants});
    if(result.outcome==='win')await c.query('INSERT INTO character_quest_step_counters(character_id,quest_id,step_index,counter) VALUES($1,$2,$3,1) ON CONFLICT(character_id,quest_id,step_index) DO UPDATE SET counter=LEAST(character_quest_step_counters.counter+1,$4::bigint)',[characterId,questId,expectedStep,s.count]);
-   return result;
+   return {...result,opponent:{name:s.enemy.name,race:s.enemy.race,level:s.enemy.level}};
   });
  }
  async claim(accountId,characterId,questId,expectedStep,itemId=null){

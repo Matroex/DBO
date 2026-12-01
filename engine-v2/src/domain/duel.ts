@@ -3,7 +3,9 @@ import type {TechniqueRules} from './techniques.js';
 import {resolveTurn,legacyActiveSkillRules,validateActiveSkillRules,type ActiveSkillRules,type Fighter,type Move,type TurnEvent} from './turn.js';
 export interface DuelRules {maxRounds:number}
 export interface DuelParticipant {fighter:Fighter;moves:readonly Move[];enemyStatsReductionPct:number}
-export interface DuelLog {round:number;side:'player'|'enemy';events:TurnEvent[]}
+const vitals=(fighter:Fighter)=>({hp:fighter.hp,ki:fighter.ki});
+type DuelVitals={player:ReturnType<typeof vitals>;enemy:ReturnType<typeof vitals>};
+export interface DuelLog {round:number;side:'player'|'enemy';events:TurnEvent[];vitals:DuelVitals}
 export function validateDuelRules(input:unknown):DuelRules{
  const n=(input as Partial<DuelRules>|null)?.maxRounds;
  if(typeof n!=='number'||!Number.isInteger(n)||n<1||n>10000)throw Error('Invalid duel rounds');
@@ -20,7 +22,9 @@ export function simulateDuel(r:CombatRules,t:TechniqueRules,rules:DuelRules,play
  let p=weaken(player.fighter,enemy.enemyStatsReductionPct),e=weaken(enemy.fighter,player.enemyStatsReductionPct);
  const order:('player'|'enemy')[]=p.speed>=e.speed?['player','enemy']:['enemy','player'];
  const log:DuelLog[]=[];
- const finish=(outcome:'win'|'loss'|'draw',rounds:number)=>({outcome,rounds,player:p,enemy:e,log});
+ const frame=():DuelVitals=>({player:vitals(p),enemy:vitals(e)});
+ const start=frame();
+ const finish=(outcome:'win'|'loss'|'draw',rounds:number)=>({outcome,rounds,maxRounds,start,player:p,enemy:e,log});
  if(p.hp<=0||e.hp<=0)return finish(p.hp>0?'win':'loss',0);
  for(let round=1;round<=maxRounds;round++){
   for(const side of order){
@@ -28,7 +32,7 @@ export function simulateDuel(r:CombatRules,t:TechniqueRules,rules:DuelRules,play
    const move=(isPlayer?player.moves:enemy.moves)[round-1]??{kind:'normal'};
    const result=resolveTurn(r,t,isPlayer?p:e,isPlayer?e:p,move,round,mode,random,active);
    if(isPlayer){p=result.actor;e=result.target;}else{e=result.actor;p=result.target;}
-   log.push({round,side,events:result.events});
+   log.push({round,side,events:result.events,vitals:frame()});
    if(p.hp<=0||e.hp<=0)return finish(p.hp>0?'win':'loss',round);
   }
  }

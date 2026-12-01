@@ -172,6 +172,30 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.locator('#dbiNavFlyout').getByRole('button',{name:'Pole bitwy',exact:true}).click();
   await page.locator('.dbi-arena-table tbody tr').first().waitFor({state:'visible'});
   assert.equal(await page.locator('.dbi-arena-table th').count(),4);
+  const duelOpponent={id:'ab028926-1d3d-4c42-895d-28152c39fae1',name:'Rywal testowy',level:10,rank:2,fame:'500',cost:'0',cooldown_seconds:0};
+  await page.route('**/arena',route=>route.fulfill({json:{self:{rank:1,fame:'500'},refreshes:0,refreshLimit:5,fights:0,fightLimit:10,opponents:[duelOpponent]}}));
+  await page.route('**/arena/fight',route=>route.fulfill({json:{
+   outcome:'win',rounds:2,maxRounds:21,fame:{player:'5',opponent:'-5'},
+   start:{player:{hp:300,ki:500},enemy:{hp:200,ki:300}},
+   player:{hp:250,ki:480},enemy:{hp:0,ki:300},
+   log:[
+    {round:1,side:'enemy',events:[{kind:'hit',damage:50}],vitals:{player:{hp:250,ki:500},enemy:{hp:200,ki:300}}},
+    {round:2,side:'player',events:[{kind:'technique',damage:200}],vitals:{player:{hp:250,ki:480},enemy:{hp:0,ki:300}}}
+   ]
+  }}),{times:1});
+  await page.locator('#arenaReload').click();
+  await page.locator('#arenaOpponents').getByText('Rywal testowy',{exact:false}).waitFor();
+  page.once('dialog',dialog=>dialog.accept());
+  await page.locator('#arenaOpponents').getByRole('button',{name:'Walcz',exact:true}).click();
+  const match=page.getByRole('dialog',{name:'Walka PvP'});
+  await match.waitFor({state:'visible'});
+  assert.equal(await match.locator('.story-fighter').count(),2);
+  await match.getByRole('button',{name:'Zamknij',exact:true}).waitFor({state:'visible'});
+  assert.equal(await match.locator('.story-line').count(),2);
+  assert.match(await match.locator('#storyPlayer').textContent(),/HP 250 \/ 300/);
+  assert.match(await match.locator('#storyFame').textContent(),/5 sławy/);
+  await match.getByRole('button',{name:'Zamknij',exact:true}).click();
+  await page.unroute('**/arena');
   await page.getByRole('button',{name:'Aktywności',exact:true}).click();
   await page.locator('#dbiNavFlyout').getByRole('button',{name:'Turniej',exact:true}).click();
   await page.locator('.dbi-tournament-table tbody tr').first().waitFor({state:'visible'});
