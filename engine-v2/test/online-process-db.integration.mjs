@@ -53,7 +53,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   }
   await page.goto(base+'/play');
   assert.ok(await page.locator('link[href="/engine-atlas.css"]').evaluate(link=>Boolean(link.sheet)),'Game styles must load under the document CSP');
-  for(const art of ['dojo-controls/nav.webp','dojo-controls/inventory-bag.svg','equipment-stage-v3.webp','mapa/ornament.webp','profile-gold-silhouette.webp','guild/orbital-guild-banner.webp','forge/forge-laboratory.webp','forge/forge-capsule.webp','forge/quality-hammer.webp','mapa/jaskinia.webp','moby/kukla-treningowa.webp','moby/przeciwnik-domyslny.webp']){
+  for(const art of ['dojo-controls/nav.webp','dojo-controls/inventory-bag.svg','equipment-stage-v3.webp','mapa/ornament.webp','profile-gold-silhouette.webp','guild/orbital-guild-banner.webp','forge/forge-laboratory.webp','forge/forge-capsule.webp','forge/quality-hammer.webp','forge/button-craft-premium.svg','forge/button-quality-premium.svg','upgrade/astral-capsule-premium.webp','upgrade/upgrade-laboratory.webp','mapa/jaskinia.webp','moby/kukla-treningowa.webp','moby/przeciwnik-domyslny.webp']){
    const artwork=await page.request.get(base+'/engine-art/ui/'+art);
    assert.equal(artwork.status(),200,art);
    if(art.endsWith('.svg'))assert.equal(artwork.headers()['content-type'],'image/svg+xml');
@@ -179,6 +179,8 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await forge.locator('#smithHeading').getByText('Kowalstwo',{exact:true}).waitFor();
   assert.match(await forge.locator('#smithCapsule').evaluate(panel=>getComputedStyle(panel,'::before').backgroundImage),/forge-capsule/);
   assert.match(await forge.locator('#smithCapsule').evaluate(panel=>getComputedStyle(panel).backgroundImage),/forge-laboratory/);
+  assert.equal(await forge.locator('#smithInventoryTitle').textContent(),'Ekwipunek');
+  assert.equal(await forge.locator('#smithItems .smith-bag-tile').count(),60);
 
   const tower=snapshot.maps.find(m=>m.id==='mountainLake').dungeon;
   await pool.query('UPDATE characters SET level=50 WHERE id=$1',[playerId]);

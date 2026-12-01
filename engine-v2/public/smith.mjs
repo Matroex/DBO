@@ -1,3 +1,4 @@
+import {bagPage} from '/inventory-view.mjs';
 const find = id => document.getElementById(id);
 const login = find('login');
 const character = find('character');
@@ -130,7 +131,34 @@ function configureCraftFilters(){
  find('craftRace').textContent=craftRaceNames[view.race]??view.race??'Aktualna postać';
 }
 for(const key of ['craftType','craftLevel'])find(key).onchange=()=>{if(!busy&&!pending&&craftMode()&&view){smithVisual=null;applyCraftFilters();render();}};
-let smithVisual=null;
+let smithVisual=null,inventory=null,inventoryPage=1,inventoryCharacter=null;
+function renderSmithBag(locked){
+ const grid=find('smithItems'),page=bagPage(inventory?.items??[],inventoryPage,inventory?.capacity??60);
+ inventoryPage=page.page;
+ const bySlot=new Map(page.items.map(row=>[row.bag_slot,row]));
+ const eligible=new Map((view?.items??[]).map(row=>[row.id,row]));
+ for(let i=0;i<Math.min(60,(inventory?.capacity??60)-page.start);i++){
+  const row=bySlot.get(page.start+i);
+  if(!row){const cell=document.createElement('span');cell.className='smith-bag-tile empty';cell.setAttribute('aria-hidden','true');grid.append(cell);continue;}
+  const entry=eligible.get(row.id);
+  const title=(row.definition?.name??row.definition_id)+(row.upgrade_level?' +'+row.upgrade_level:'')+' · '+(qualityNames[row.quality_id]??row.quality_id);
+  const tile=document.createElement('button');tile.type='button';tile.className='smith-bag-tile';tile.dataset.quality=row.quality_id;
+  tile.title=title;tile.setAttribute('aria-label',title);tile.setAttribute('aria-pressed',String(row.id===item.value));tile.disabled=locked||craftMode()||!entry;
+  const art=smithArt(row.definition?.image);
+  if(art)tile.append(art);else tile.textContent=(row.definition?.name??row.definition_id).slice(0,2);
+  if(Number(row.quantity)>1)tile.append(text('small','×'+row.quantity));
+  tile.onclick=()=>{smithVisual=null;item.value=row.id;render();};
+  grid.append(tile);
+ }
+ find('smithBagPage').textContent=page.page+' / '+page.maxPage;
+ find('smithBagPrev').disabled=locked||page.page===1;
+ find('smithBagNext').disabled=locked||page.page===page.maxPage;
+}
+find('smithBagPrev').onclick=()=>{inventoryPage--;render();};
+find('smithBagNext').onclick=()=>{inventoryPage++;render();};
+function quoteGroup(title,body){
+ const group=document.createElement('section');group.className='smith-quote-group';group.append(text('h4',title),body);return group;
+}
 function renderWorkstation(){
  const entry=selection(),locked=busy||Boolean(pending);
  find('smith').dataset.operation=operation.value;
@@ -138,7 +166,7 @@ function renderWorkstation(){
  find('smithSubtitle').textContent=operation.value==='upgrades'?'Ulepszanie wyposażenia':operation.value==='plans'?'Dodawanie i zmiana bonusów':'Wytwarzanie przedmiotów i podnoszenie ich jakości';
  find('smithSettingsTitle').textContent=craftMode()?'Wybierz specyfikację':qualityMode()?'Podnoszenie jakości':'Wybierz przedmiot';
  find('smithInventory').hidden=planMode();
- find('smithInventoryTitle').textContent=craftMode()?'Receptury':'Ekwipunek';
+ find('smithInventoryTitle').textContent='Ekwipunek';
  find('craftFilters').hidden=!craftMode();for(const key of ['craftType','craftLevel'])find(key).disabled=locked;
  for(const button of find('smithTabs').children){button.disabled=locked;button.setAttribute('aria-pressed',String(button.dataset.operation===operation.value));}
  const p=view?.profession;find('smithLevel').textContent=p?'Poziom kowalstwa: '+p.level:'Profesja kowalstwa';
@@ -156,9 +184,7 @@ function renderWorkstation(){
  }
  const grid=find('smithItems'),capsule=find('smithCapsule');grid.replaceChildren();capsule.replaceChildren();grid.hidden=planMode();capsule.hidden=planMode();
  if(!planMode()){
-  for(const candidate of view?.items??[]){
-   const tile=text('button',candidate.name+(craftMode()?' · poz. ':' +')+candidate.level);tile.type='button';tile.className='plan-tile';tile.dataset.quality=candidate.qualityId??'';tile.disabled=locked;tile.setAttribute('aria-pressed',String(candidate.id===item.value));const art=smithArt(candidate.image);if(art)tile.prepend(art);tile.onclick=()=>{smithVisual=null;item.value=candidate.id;render();};grid.append(tile);
-  }
+  renderSmithBag(locked);
   const visual=smithVisual?.operation===operation.value&&smithVisual?.character===character.value?smithVisual:null;
   capsule.dataset.quality=visual?.quality??entry?.qualityId??'';capsule.dataset.result=visual?.result??'';
   const art=smithArt(visual?.image??entry?.image);if(art)capsule.append(art);
@@ -201,23 +227,38 @@ function render() {
   upgrade.textContent = pending ? 'Sprawdź wynik próby' : craftMode() ? 'Wytwórz' : qualityMode() ? 'Podnieś jakość' : 'Ulepsz przedmiot';
   upgrade.disabled = busy || !entry || (!pending && (Boolean(crafted) || ((!craftMode() && !qualityMode()) && !view.smithRank) || BigInt(view.gold) < BigInt(entry.quote.gold) ||
     entry.materials.some(material => BigInt(material.available) < BigInt(material.count))));
-  if (!entry) return;
+  if (!entry) {
+    if(operation.value==='upgrades')area.append(
+      quoteGroup('Parametry',text('p','Wybierz wyposażenie z plecaka.')),
+      quoteGroup('Szansa powodzenia',text('p','—')),
+      quoteGroup('Koszt ulepszenia',text('p','—')),
+      quoteGroup('Wymagane materiały',text('p','—'))
+    );
+    return;
+  }
   const {quote, materials} = entry;
   const target = craftMode() ? 'Możliwe wyniki: ' + entry.outputs.join(', ') : qualityMode() ? (qualityNames[quote.qualityId] ?? quote.qualityId) :
     entry.targetName ? entry.targetName + ' +0' : entry.name + ' +' + (entry.level + 1);
-  area.append(text('p', target +
-    ' · ' + number.format(quote.chance) + '% szansy'), text('p', 'Koszt złota: ' + number.format(quote.gold)));
-  if (materials.length) {
-    const list = document.createElement('ul');
-    for (const material of materials) list.append(text('li', material.name + ' — ' +
-      number.format(material.count) + ' z ' + number.format(BigInt(material.available)) + ' dostępnych'));
-    area.append(list);
-  }
+  area.append(
+    quoteGroup(craftMode()?'Wynik wytwarzania':'Parametry',text('p',target)),
+    quoteGroup('Szansa powodzenia',text('p',number.format(quote.chance)+'%')),
+    quoteGroup(craftMode()?'Koszt wytworzenia':'Koszt ulepszenia',text('p',number.format(quote.gold)+' złota'))
+  );
+  const list=document.createElement('ul');
+  for(const material of materials)list.append(text('li',material.name+' — '+number.format(material.count)+' / '+number.format(BigInt(material.available))));
+  area.append(quoteGroup('Wymagane materiały',list.children.length?list:text('p','Brak wymaganych materiałów.')));
 }
 
 async function refresh() {
   const previous = item.value;
-  view = character.value ? await request(endpoint()) : {items: [], gold: '0', smithRank: 0};
+  const characterId=character.value;
+  if(inventoryCharacter!==characterId){inventoryCharacter=characterId;inventoryPage=1;inventory=null;}
+  const [next,nextInventory]=characterId?await Promise.all([
+    request(endpoint()),
+    planMode()?null:request('/api/v1/characters/'+characterId+'/inventory')
+  ]):[{items:[],gold:'0',smithRank:0},null];
+  view=next;
+  if(nextInventory)inventory=nextInventory;
   if(planMode()){
     const previousSource=planSource.value;
     view.sources??=[];view.targets??=[];
