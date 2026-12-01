@@ -1670,10 +1670,11 @@ window.dboSmithRequest=async(character,path,method,data)=>{
  const prefix='/api/v1/characters/'+character+'/';
  if(typeof path!=='string'||!path.startsWith(prefix)||!['GET','POST'].includes(method))throw Error('invalid_smith_request');
  const resource=path.slice(prefix.length);
- if(!['upgrades','quality','crafting','plans'].includes(resource))throw Error('invalid_smith_request');
+ const inventoryRead=method==='GET'&&resource==='inventory';
+ if(!inventoryRead&&!['upgrades','quality','crafting','plans'].includes(resource))throw Error('invalid_smith_request');
  if(method==='POST'&&(currentPage!=='smith'||busy))throw Object.assign(Error('activity_busy'),{status:409});
  smithRequests++;
- try{return await api.smith(character,resource,method,data);}finally{smithRequests--;}
+ try{return await (inventoryRead?api.inventory(character):api.smith(character,resource,method,data));}finally{smithRequests--;}
 };
 window.addEventListener('message',event=>{
  if(event.origin!==location.origin||event.source!==$('smithFrame').contentWindow||!smithCharacter)return;

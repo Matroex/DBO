@@ -183,7 +183,9 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.locator('.dbi-mail-message').waitFor({state:'visible'});
 
   await page.getByRole('button',{name:'Wzmocnienia',exact:true}).click();
+  const forgeInventory=page.waitForResponse(response=>response.request().method()==='GET'&&new URL(response.url()).pathname.endsWith('/inventory'));
   await page.locator('#dbiNavFlyout').getByRole('button',{name:'Kowalstwo',exact:true}).click();
+  assert.equal((await forgeInventory).status(),200,'The embedded forge reads the actual player inventory');
   const forge=page.frameLocator('iframe[src*="/smith"]');
   await forge.locator('#smithHeading').getByText('Kowalstwo',{exact:true}).waitFor();
   assert.match(await forge.locator('#smithCapsule').evaluate(panel=>getComputedStyle(panel,'::before').backgroundImage),/forge-capsule/);
