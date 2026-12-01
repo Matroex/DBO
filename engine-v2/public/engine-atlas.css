@@ -4372,9 +4372,12 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 }
 #game #worldSide .world-mob-select.selected{background:linear-gradient(110deg,#5b391d,#352318);border-color:#ffbf59;box-shadow:inset 0 0 6px #f58b27}
 #game #worldSide .encounter-portrait{
- display:grid;place-items:center;flex:0 0 34%;height:62px;border:1px solid #a68d65;border-radius:6px;
- background:linear-gradient(#0b1c2b55,#13263b99),var(--region-art,linear-gradient(#233d56,#112237)) center/cover;
- color:#ffdf92;font-size:27px;
+ flex:0 0 34%;width:34%;height:62px;object-fit:cover;object-position:center 30%;
+ border:1px solid #a68d65;border-radius:6px;background:#102336;
+}
+#game #battleEnemies .realm-mob-face{
+ display:block;width:100%;height:clamp(72px,12vw,160px);object-fit:cover;object-position:center 30%;
+ border:1px solid #536d85;border-radius:5px;margin-bottom:8px;
 }
 #game #worldSide .encounter-name{font:700 clamp(14px,1.1vw,19px)/1.12 Georgia,serif;overflow-wrap:anywhere}
 #game #worldSide .encounter-name small{display:block;color:#ffcf74;font:600 14px Georgia,serif;margin-top:6px}

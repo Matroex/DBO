@@ -53,7 +53,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   }
   await page.goto(base+'/play');
   assert.ok(await page.locator('link[href="/engine-atlas.css"]').evaluate(link=>Boolean(link.sheet)),'Game styles must load under the document CSP');
-  for(const art of ['dojo-controls/nav.webp','dojo-controls/inventory-bag.svg','equipment-stage-v3.webp','mapa/ornament.webp','profile-gold-silhouette.webp','guild/orbital-guild-banner.webp','forge/forge-laboratory.webp','forge/forge-capsule.webp','forge/quality-hammer.webp','mapa/jaskinia.webp']){
+  for(const art of ['dojo-controls/nav.webp','dojo-controls/inventory-bag.svg','equipment-stage-v3.webp','mapa/ornament.webp','profile-gold-silhouette.webp','guild/orbital-guild-banner.webp','forge/forge-laboratory.webp','forge/forge-capsule.webp','forge/quality-hammer.webp','mapa/jaskinia.webp','moby/kukla-treningowa.webp','moby/przeciwnik-domyslny.webp']){
    const artwork=await page.request.get(base+'/engine-art/ui/'+art);
    assert.equal(artwork.status(),200,art);
    if(art.endsWith('.svg'))assert.equal(artwork.headers()['content-type'],'image/svg+xml');

@@ -702,6 +702,7 @@ async function refreshMarket(page=marketPage){
   $('marketItem').replaceChildren(new Option('Wybierz przedmiot',''),...data.items.map(item=>{const option=document.createElement('option');option.value=item.id;option.textContent=marketItemName(item)+' · Pole '+(item.bag_slot+1);return option;}));
   if(data.items.some(item=>item.id===selected))$('marketItem').value=selected;
   marketQuantityLimit();
+  if($('marketInventory').open)renderMarketBag();
   marketRows('marketOffers',data.offers,'offers',character);marketRows('marketOwn',data.ownOffers,'own',character);marketRows('marketHistory',data.history,'history',character);
   $('marketStatus').textContent='Dostępne oferty: '+data.total;
   $('marketPage').textContent='Strona '+page+' / '+pages;$('marketPrev').hidden=page<=1;$('marketNext').hidden=page>=pages;
@@ -1098,6 +1099,17 @@ function acceptLayout(data,character,mode){
  if(!Array.isArray(data.moves)||data.moves.length!==21||!Array.isArray(data.techniques)||!Array.isArray(data.skills))throw Error('invalid_combat_layout');
  layout={...data,character,mode,dirty:false};selectedCombatAction=null;
 }
+function enemyPortrait(name,className){
+ const defaultPortrait='/engine-art/ui/moby/przeciwnik-domyslny.webp';
+ const label=name==='Dowódca piętra'?'Dowódca piętra 1':name;
+ const key=String(label??'').toLowerCase().replace(/ł/g,'l').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+ const image=document.createElement('img');image.className=className;image.alt='';image.decoding='async';
+ if(key){
+  image.addEventListener('error',()=>{if(image.getAttribute('src')!==defaultPortrait)image.src=defaultPortrait;},{once:true});
+  image.src='/engine-art/ui/moby/'+key+'.webp';
+ }else image.src=defaultPortrait;
+ return image;
+}
 function renderEncounterCards(map){
  const select=$('encounter'),host=$('encounterCards');
  host.replaceChildren();
@@ -1106,8 +1118,7 @@ function renderEncounterCards(map){
   button.dataset.encounterId=encounter.id;
   const selected=select.value===encounter.id;
   button.classList.toggle('selected',selected);button.setAttribute('aria-pressed',String(selected));
-  const portrait=document.createElement('span');portrait.className='encounter-portrait';portrait.setAttribute('aria-hidden','true');
-  portrait.textContent=encounter.mode==='boss'?'♛':encounter.requiredLevel?'◆':'⚔';
+  const portrait=enemyPortrait(encounter.name,'encounter-portrait');
   const name=document.createElement('span');name.className='encounter-name';name.textContent=encounter.name;
   if(encounter.requiredLevel){const details=document.createElement('small');details.textContent='Od poziomu '+encounter.requiredLevel+' · wejścia '+encounter.entriesRemaining+'/1';name.append(details);}
   button.append(portrait,name);
@@ -1213,7 +1224,7 @@ function renderBattlePanel(w){
  for(const enemy of b.enemies){
   const card=document.createElement('article'),title=document.createElement('strong'),level=document.createElement('small');
   card.className='world-enemy'+(enemy.hp<=0?' defeated':'');title.textContent=enemy.name??w.map?.encounters?.find(e=>e.id===enemy.id)?.name??enemy.id;level.textContent=enemy.level?'Poziom '+enemy.level:enemy.hp<=0?'Pokonany':'';
-  card.append(title,level,battleMeter('HP',enemy.hp,enemy.maxHp,'enemy'));
+  card.append(enemyPortrait(title.textContent,'realm-mob-face'),title,level,battleMeter('HP',enemy.hp,enemy.maxHp,'enemy'));
   const effects=[];if(b.status==='running'&&enemy.hp>0){if(enemy.stunRemainingMs>0)effects.push(['Ogłuszenie · '+Math.ceil(enemy.stunRemainingMs/1000)+' s','stun']);if(enemy.bleedTicks>0)effects.push(['Krwawienie · '+enemy.bleedTicks,'bleed']);}
   battleEffects(card,effects);
   if(changed)battleHpChange(card,previous.enemies.get(enemy.slot??enemy.id),enemy.hp);enemies.append(card);
