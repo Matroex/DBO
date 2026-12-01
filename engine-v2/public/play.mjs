@@ -291,7 +291,27 @@ $('mailPrev').onclick=()=>{if(mailPage>1)void refreshMail(null,mailPage-1);};
 $('mailNext').onclick=()=>void refreshMail(null,mailPage+1);
 $('mailClaim').onclick=async()=>{if(busy||currentPage!=='mail'||!mailSelected||$('mailClaim').hidden)return;const character=id(),message=mailSelected;let saved=false;await run(async()=>{await api.claimMail(character,message);saved=true;await refresh();});if(saved&&id()===character&&currentPage==='mail')await refreshMail(message);};
 const mailButton=document.createElement('button');mailButton.type='button';mailButton.dataset.page='mail';mailButton.textContent='POCZTA';mailButton.onclick=()=>{showPage('mail','POCZTA');if(currentPage==='mail')void refreshMail(null,1);};$('nav').append(mailButton);
-let gmMailAllowed=false;
+let gmMailAllowed=false,gmStudioAvailable=false,gmPanelSelected='tools';
+function selectGmPanel(panel){
+ gmPanelSelected=panel==='studio'&&gmStudioAvailable?'studio':'tools';
+ const embedded=gmPanelSelected==='studio',frame=$('gmStudioFrame');
+ if(embedded&&!frame.hasAttribute('src'))frame.src='/content-studio?embedded=1';
+ frame.hidden=!embedded;
+ $('gmTools').hidden=embedded;
+ $('gmStudioLink').setAttribute('aria-pressed',String(embedded));
+ $('gmToolsTab').setAttribute('aria-pressed',String(!embedded));
+}
+function resetGmStudio(){
+ gmStudioAvailable=false;selectGmPanel('tools');
+ if($('gmStudioFrame').hasAttribute('src'))$('gmStudioFrame').removeAttribute('src');
+ $('gmEditorLinks').hidden=true;
+}
+$('gmStudioLink').onclick=()=>selectGmPanel('studio');
+$('gmToolsTab').onclick=()=>selectGmPanel('tools');
+window.dboContentStudioRequest=(path,payload)=>{
+ if(!gmMailAllowed||!gmStudioAvailable||!api.authenticated())throw Error('unauthorized');
+ return api.gmStudioRequest(path,payload);
+};
 const gmMailButton=document.createElement('button');gmMailButton.type='button';gmMailButton.dataset.page='gm-mail';gmMailButton.textContent='GM';gmMailButton.hidden=true;gmMailButton.onclick=()=>{if(gmMailAllowed&&api.authenticated()){showPage('gm-mail','GM');if(currentPage==='gm-mail')void run(loadGmDestinations);}};$('nav').append(gmMailButton);
 let gmMailItems=[];
 function resetGmMailChoices(){
@@ -409,7 +429,10 @@ async function loadGmDestinations(){
  options('gmDestination',[['','Wybierz lokację']]);
  $('gmEditorLinks').hidden=true;
  const [{maps},runtime]=await Promise.all([api.gmDestinations(),api.runtime()]);
- $('gmStudioLink').hidden=runtime.modules.contentStudio!=='enabled';
+ const studioWasAvailable=gmStudioAvailable;
+ gmStudioAvailable=runtime.modules.contentStudio==='enabled';
+ $('gmStudioLink').hidden=!gmStudioAvailable;
+ if(!studioWasAvailable||!gmStudioAvailable)selectGmPanel(gmStudioAvailable?'studio':'tools');
  $('gmMapsLink').hidden=runtime.modules.worldEditor!=='enabled';
  $('gmEditorLinks').hidden=$('gmStudioLink').hidden&&$('gmMapsLink').hidden;
  options('gmDestination',[['',maps.length?'Wybierz lokację':'Brak zatwierdzonych lokacji'],...maps.map(map=>[map.id,map.name])]);
@@ -854,7 +877,7 @@ function renderHud(){
  showPage(currentPage,currentLabel);
 }
 function render(){
- if(!api.authenticated()){pendingGmOperations.clear();gmMailAllowed=false;gmMailButton.hidden=true;$('gmMailForm').reset();resetGmMailChoices();$('gmMailStatus').textContent='';$('gmStatForm').reset();$('gmStatStatus').textContent='';}
+ if(!api.authenticated()){pendingGmOperations.clear();gmMailAllowed=false;resetGmStudio();gmMailButton.hidden=true;$('gmMailForm').reset();resetGmMailChoices();$('gmMailStatus').textContent='';$('gmStatForm').reset();$('gmStatStatus').textContent='';}
  const authenticated=api.authenticated(),playing=authenticated&&Boolean(id()&&view);
  $('auth').hidden=authenticated;
  $('roster').hidden=!authenticated||playing;
@@ -1526,7 +1549,7 @@ function renderQuest(){
 async function refresh(){upgradeSelection=null;if(!id()){view=world=null;return;}const character=id();const next=await api.snapshot(character);const nextWorld=await api.worldSnapshot(character);if(id()!==character)return;view=next;world=nextWorld;lastActivityRefresh=Date.now();lastBattleAttempt=Date.now();battlePollPaused=false;}
 async function roster(){
  const previous=id(),[characters,raceCatalog,account]=await Promise.all([api.characters(),api.races(),api.me()]);
- gmMailAllowed=account.roles?.some(r=>r==='gm'||r==='admin')===true;gmMailButton.hidden=!gmMailAllowed;
+ gmMailAllowed=account.roles?.some(r=>r==='gm'||r==='admin')===true;gmMailButton.hidden=!gmMailAllowed;if(!gmMailAllowed)resetGmStudio();
  const raceSelect=$('create').elements.raceId,previousRace=raceSelect.value;
  raceSelect.replaceChildren(...raceCatalog.races.map(r=>{const option=new Option(r.name+(r.creationEnabled?'':' — wkrótce'),r.id);option.disabled=!r.creationEnabled;return option;}));
  const enabled=raceCatalog.races.filter(r=>r.creationEnabled);

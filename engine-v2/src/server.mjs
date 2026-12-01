@@ -233,7 +233,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
     const [file,type]=asset;
     const body=await readFile(new URL(labAsset?file:'../public/'+file,import.meta.url));
     res.writeHead(200,{'Content-Type':type,'X-Content-Type-Options':'nosniff','Cache-Control':'no-store',
-     'Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; frame-ancestors "+(path==='/smith'&&service&&url.searchParams.get('embedded')==='1'?"'self'":"'none'")+"; form-action 'none'"});
+     'Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; frame-ancestors "+(service&&['/smith','/content-studio'].includes(path)&&url.searchParams.get('embedded')==='1'?"'self'":"'none'")+"; form-action 'none'"});
     res.end(body);
     return;
    }

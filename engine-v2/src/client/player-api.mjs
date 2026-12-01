@@ -29,6 +29,14 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch}={}){
   getGmStats:characterId=>post('/gm/stats/read',{characterId}),
   setGmStat:input=>post('/gm/stats/set',input),
   runtime:()=>request('/runtime',{authenticated:false}),
+  gmStudioRequest:(path,payload)=>{
+   const base='/api/v1';
+   if(typeof path!=='string'||!path.startsWith(base))throw Error('invalid_studio_request');
+   const resource=path.slice(base.length);
+   const studio=/^\/gm\/content-studio(?:\/[a-z0-9-]+)*$/i.test(resource);
+   if(!studio&&resource!=='/gm/assets'&&(resource!=='/auth/me'||payload!==undefined))throw Error('invalid_studio_request');
+   return payload===undefined?request(resource):post(resource,payload);
+  },
   gmDestinations:()=>request('/gm/character-tools/destinations'),
   grantGmLevels:input=>post('/gm/character-tools/levels',input),
   setGmProgress:input=>post('/gm/character-tools/progress',input),

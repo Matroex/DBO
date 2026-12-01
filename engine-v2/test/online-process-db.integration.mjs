@@ -307,7 +307,14 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await logInPlayer('online_admin');
   await page.getByRole('button',{name:'Wejdź do gry',exact:true}).click();
   await page.getByRole('button',{name:'GM',exact:true}).click();
-  await page.getByRole('link',{name:'Kreator zawartości',exact:true}).waitFor({state:'visible'});
+  await page.getByRole('button',{name:'Kreator zawartości',exact:true}).waitFor({state:'visible'});
+  const gmStudio=page.frameLocator('#gmStudioFrame');
+  await gmStudio.locator('#itemSelect option').first().waitFor({state:'attached'});
+  assert.equal(await gmStudio.locator('#login').isVisible(),false);
+  await gmStudio.getByRole('button',{name:'Misje fabularne',exact:true}).click();
+  await gmStudio.locator('#questEditor').waitFor({state:'visible'});
+  await page.getByRole('button',{name:'Narzędzia postaci',exact:true}).click();
+  await page.locator('#gmTools').waitFor({state:'visible'});
   await page.getByRole('link',{name:'Kreator map',exact:true}).waitFor({state:'visible'});
   assert.equal(await page.locator('.gm-layout .gm-column').count(),2);
   await page.locator('#gmMailCharacterQuery').fill('Online player 2');
