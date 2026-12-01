@@ -65,6 +65,18 @@ async function checkBrowser(base,snapshot,pool,playerId){
   }
   assert.deepEqual(errors,[],'Game startup raised a browser error');
   await logInPlayer();
+  await page.locator('#counter').getByText('Liczba aktywnych postaci 1/5',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Nowa postać',exact:false}).click();
+  const creator=page.getByRole('dialog',{name:'Wybierz rasę wojownika'});
+  await creator.waitFor();
+  assert.deepEqual(await creator.locator('.race img').evaluateAll(images=>images.map(img=>new URL(img.src).pathname.split('/').pop())),['saiyan.webp','ziemianin.webp','demon-mrozu.webp','nameczanin.webp','majin.webp']);
+  await page.waitForFunction(()=>[...document.querySelectorAll('#creatorRaces img')].every(img=>img.complete&&img.naturalWidth>0));
+  assert.equal(await creator.locator('.race button:disabled').count(),3);
+  assert.equal(await creator.locator('#creatorName').getAttribute('maxlength'),'20');
+  await creator.getByRole('button',{name:'Wybierz Saiyan',exact:true}).click();
+  assert.equal(await creator.getByRole('button',{name:'Wybierz Saiyan',exact:true}).getAttribute('aria-pressed'),'true');
+  await creator.getByRole('button',{name:'Anuluj',exact:true}).click();
+  await creator.waitFor({state:'hidden'});
   const enter=page.getByRole('button',{name:'Wejdź do gry',exact:true});
   await page.route('**/world-map',async route=>{
    try{

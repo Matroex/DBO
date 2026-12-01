@@ -6,3 +6,54 @@
 #roster .slot-purchase label{margin:0}
 #roster .slot-purchase .gold{display:inline-flex;align-items:center;gap:6px;margin:0}
 #roster #slotHint{flex-basis:100%;color:#e6c795}
+
+#roster #createDialog .background{position:fixed;inset:-3%;background:linear-gradient(#07101e55,#07101ec9),url('/engine-art/login-background.png') center/cover;animation:creatorDrift 24s ease-in-out infinite alternate;z-index:-1}
+#roster #createDialog .creator{width:min(1220px,100%);padding:clamp(18px,3vw,35px);border:1px solid #b88840;border-radius:15px;background:linear-gradient(135deg,#101c30f5,#10121deF);box-shadow:0 15px 70px #000b,0 0 35px #b77b2a25}
+#roster #createDialog header{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap;margin-bottom:25px}
+#roster #createDialog header span{font-size:12px;letter-spacing:2px;color:#d8a95e}
+#roster #createDialog header strong{font-size:23px}
+#roster #createDialog header small{color:#a9bdce}
+#roster #createDialog .races{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:13px}
+#roster #createDialog .race{min-width:0;background:linear-gradient(#343b48,#171e2a);border:2px solid #64717f;border-radius:12px;padding:12px 9px 13px;display:flex;flex-direction:column;align-items:center;gap:10px;transition:border-color .22s,background .22s,box-shadow .22s,transform .22s;cursor:pointer}
+#roster #createDialog .race:hover{border-color:#f6be65;background:linear-gradient(#444a56,#242838);box-shadow:0 0 22px #f0aa483e;transform:translateY(-3px)}
+#roster #createDialog .race.selected{border-color:#ffbe55;background:linear-gradient(#59422d,#252331);box-shadow:0 0 0 1px #f7a936,0 0 28px #e7a43e65}
+#roster #createDialog .race h2{font-size:clamp(12px,1.4vw,17px);margin:2px 0 0;text-align:center}
+#roster #createDialog .figure{height:clamp(160px,23vw,275px);width:100%;display:flex;justify-content:center;align-items:center;overflow:hidden;position:relative}
+#roster #createDialog .figure:before{content:'';position:absolute;width:75%;height:68%;background:radial-gradient(ellipse,#e6a64745,transparent 70%);animation:creatorPulse 2.7s ease-in-out infinite}
+#roster #createDialog .figure img{position:relative;width:100%;height:100%;object-fit:contain;animation:creatorFloat 3.2s ease-in-out infinite;filter:drop-shadow(0 10px 9px #0007)}
+#roster #createDialog .race:nth-child(2) img{animation-delay:-.5s}
+#roster #createDialog .race:nth-child(3) img{animation-delay:-1s}
+#roster #createDialog .race:nth-child(4) img{animation-delay:-1.5s}
+#roster #createDialog .race:nth-child(5) img{animation-delay:-2s}
+#roster #createDialog .race button,#roster #createDialog .actions button{cursor:pointer;border:1px solid #8796a9;color:#f4f5f8;border-radius:6px;background:#2b374a;padding:11px 15px;font-weight:800}
+#roster #createDialog .race button{width:90%}
+#roster #createDialog .race.selected button,#roster #createDialog .actions .primary{background:linear-gradient(#f8cb75,#d78c2b);border-color:#ffe0a0;color:#1d1820}
+#roster #createDialog form{width:min(390px,100%);margin:32px auto 0;display:flex;flex-direction:column;gap:9px}
+#roster #createDialog label{font-size:12px;color:#bdc9d8}
+#roster #createDialog input{width:100%;border:1px solid #597084;border-radius:6px;background:#091827;color:white;padding:13px;font:inherit;outline:none}
+#roster #createDialog input:focus{border-color:#f4b75e;box-shadow:0 0 0 2px #e7a43d30}
+#roster #createDialog .actions{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin-top:7px}
+#roster #createDialog #createError{color:#ff9b95;min-height:17px;font-size:12px;margin:0}
+#roster #createDialog .note{text-align:center;color:#8295a9;font-size:11px;margin:20px 0 0}
+@media(max-width:780px){#roster #createDialog .races{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:480px){#roster #createDialog .races{grid-template-columns:repeat(2,minmax(0,1fr))}
+#roster #createDialog .figure{height:175px}}
+@media(prefers-reduced-motion:reduce){#roster #createDialog *,#roster #createDialog *:before{animation:none!important;transition:none!important}}
+#roster #createDialog .figure{height:clamp(205px,24vw,300px);border-radius:8px;background:#101927;isolation:isolate}
+#roster #createDialog .figure img{width:100%;height:100%;object-fit:cover;object-position:center;transition:filter .25s ease;filter:grayscale(.62) saturate(.7) brightness(.82)}
+#roster #createDialog .race:hover .figure img,#roster #createDialog .race.selected .figure img{filter:grayscale(0) saturate(1.08) brightness(1.04)}
+#roster #createDialog .figure:before{z-index:1;pointer-events:none;opacity:.32}
+@media(max-width:480px){#roster #createDialog .figure{height:225px}}
+
+#roster #createDialog{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:32px 14px;overflow:auto;isolation:isolate;border:0;border-radius:0;color:#f5f1e9;background:radial-gradient(ellipse at 75% 0%,#283e57,transparent 58%),#08111e;font:inherit}
+#roster #createDialog[open]{display:grid;place-items:safe center}
+#roster #createDialog :is(header,form){background:linear-gradient(145deg,#1d3046,#0c1929 70%);border:1px solid #866b42;border-radius:7px}
+#roster #createDialog header strong{font-family:Georgia,'Times New Roman',serif;color:#ffe2ae}
+#roster #createDialog button.primary{background:linear-gradient(#db8431,#914013);color:#fff3d4;border:1px solid #efb961;border-radius:5px}
+#roster #createDialog label,#roster #createDialog input{margin:0}
+#roster #createDialog h2{color:inherit}
+#roster #createDialog .race:has(button[data-pending]){cursor:default}
+#roster #createDialog :is(button,input,[tabindex]):focus-visible{outline:2px solid #ffca7d;outline-offset:2px}
+@keyframes creatorDrift{to{transform:scale(1.055) translateY(-10px)}}
+@keyframes creatorFloat{50%{transform:translateY(-8px)}}
+@keyframes creatorPulse{50%{opacity:.45;transform:scale(1.15)}}

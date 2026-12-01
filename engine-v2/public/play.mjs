@@ -1727,14 +1727,39 @@ $('slotPurchase').onsubmit=event=>{
   }
  });
 };
+const creatorRaceOrder=['saiyan','ziemianin','demon-mrozu','nameczanin','majin'];
+let selectedCreatorRace=null;
+function selectCreatorRace(raceId){
+ selectedCreatorRace=raceId;
+ for(const card of $('creatorRaces').children){
+  const button=card.querySelector('button'),selected=button.value===raceId;
+  card.classList.toggle('selected',selected);
+  button.setAttribute('aria-pressed',String(selected));
+  if(!button.dataset.pending)button.textContent=selected?'Wybrano':'Wybierz';
+ }
+}
+function renderCreatorRaces(races){
+ const container=$('creatorRaces');
+ container.replaceChildren();
+ for(const raceId of creatorRaceOrder){
+  const race=races.find(entry=>entry.id===raceId);
+  if(!race)continue;
+  const card=document.createElement('article'),title=document.createElement('h2'),figure=document.createElement('div'),image=document.createElement('img'),button=document.createElement('button');
+  card.className='race';title.textContent=race.name;figure.className='figure';
+  image.src='/engine-art/'+race.id+'.webp';image.alt='Wojownik rasy '+race.name;image.draggable=false;
+  button.type='button';button.value=race.id;button.setAttribute('aria-label',(race.creationEnabled?'Wybierz ':'Wkrótce: ')+race.name);
+  if(!race.creationEnabled){button.disabled=true;button.dataset.pending='1';button.textContent='Wkrótce';}
+  else card.onclick=()=>{if(!busy)selectCreatorRace(race.id);};
+  figure.append(image);card.append(title,figure,button);container.append(card);
+ }
+ selectCreatorRace(null);
+}
 async function roster(){
  const previous=id(),[characters,raceCatalog,account,slots]=await Promise.all([api.characters(),api.races(),api.me(),api.characterSlots()]);
  characterSlots=slots;
  gmMailAllowed=account.roles?.some(r=>r==='gm'||r==='admin')===true;gmMailButton.hidden=!gmMailAllowed;if(!gmMailAllowed)resetGmStudio();
- const raceSelect=$('create').elements.raceId,previousRace=raceSelect.value;
- raceSelect.replaceChildren(...raceCatalog.races.map(r=>{const option=new Option(r.name+(r.creationEnabled?'':' — wkrótce'),r.id);option.disabled=!r.creationEnabled;return option;}));
- const enabled=raceCatalog.races.filter(r=>r.creationEnabled);
- raceSelect.value=enabled.some(r=>r.id===previousRace)?previousRace:enabled[0]?.id??'';raceSelect.disabled=!enabled.length;
+ renderCreatorRaces(raceCatalog.races);
+ $('creatorLimit').textContent='Postacie na koncie: '+characters.length+'/'+slots.limit;
  options('character',[['',''],...characters.map(c=>[c.id,c.name])]);
  $('character').value=characters.some(c=>c.id===previous)?previous:'';
  $('counter').textContent='Liczba aktywnych postaci '+characters.length+'/'+slots.limit;
@@ -1749,12 +1774,13 @@ async function roster(){
  const cards=$('cards');cards.replaceChildren();
  for(const character of characters){
   const card=el('article','character-card'),avatar=el('div','portrait','✦');
+  avatar.setAttribute('aria-label','Awatar postaci');
   const enter=el('button','enter','Wejdź do gry');enter.type='button';
   enter.onclick=()=>run(async()=>{$('character').value=character.id;inventoryPage=1;layout=null;view=world=null;try{await refresh();}catch(error){$('character').value='';throw error;}void showTrainingPreview();});
   card.append(avatar,el('strong','',character.name),el('span','meta',raceCatalog.races.find(r=>r.id===character.race_id)?.name??character.race_id),el('span','meta','Poziom '+character.level),enter);cards.append(card);
  }
  if(characters.length<slots.limit){
-  const add=el('button','add-card');add.type='button';add.append(el('span','plus','+'),el('strong','','Nowa postać'));add.onclick=()=>{$('createError').textContent='';$('createDialog').showModal();};cards.append(add);
+  const add=el('button','add-card');add.type='button';add.append(el('span','plus','+'),el('strong','','Nowa postać'));add.onclick=()=>{$('create').reset();selectCreatorRace(null);$('createError').textContent='';$('createDialog').showModal();};cards.append(add);
  }
  await refresh();if(id())void showTrainingPreview();
 }
@@ -1779,7 +1805,25 @@ $('login').onsubmit=e=>{
  catch(error){$('message').textContent=({invalid_credentials:'Nieprawidłowy login lub hasło.',registration_unavailable:'Login jest niedostępny.',rate_limited:'Zbyt wiele prób. Spróbuj później.'})[error.message]??'Błąd: '+error.message;throw error;}});
 };
 $('createCancel').onclick=()=>$('createDialog').close();
-$('create').onsubmit=e=>{e.preventDefault();const {name,raceId}=Object.fromEntries(new FormData(e.currentTarget));run(async()=>{try{if(!raceId)throw Error('Wybierz dostępną rasę.');await api.create(name,raceId);$('createDialog').close();$('create').reset();await roster();}catch(error){$('createError').textContent=error.message==='character_unavailable'?'Nazwa zajęta lub osiągnięto limit postaci.':'Błąd: '+error.message;throw error;}});};
+$('create').onsubmit=event=>{
+ event.preventDefault();
+ if(busy)return;
+ const errorOutput=$('createError');
+ if(!selectedCreatorRace){errorOutput.textContent='Najpierw wybierz rasę.';return;}
+ const {name,childCode}=Object.fromEntries(new FormData(event.currentTarget));
+ if(name.trim().length<3){errorOutput.textContent='Nazwa musi mieć co najmniej 3 znaki.';return;}
+ errorOutput.textContent='';
+ run(async()=>{
+  try{
+   await api.create(name.trim(),selectedCreatorRace,childCode.trim());
+   $('createDialog').close();
+   await roster();
+  }catch(error){
+   errorOutput.textContent=error.message==='character_unavailable'?'Nazwa zajęta lub osiągnięto limit postaci.':'Błąd: '+error.message;
+   throw error;
+  }
+ });
+};
 $('switchCharacter').onclick=()=>{if(smithLocked())return;resetGuildView();resetSmith();return run(async()=>{$('character').value='';view=world=null;layout=null;lootRecovery=lootReceipt=null;await roster();});};
 $('logout').onclick=()=>{if(smithLocked())return;resetGuildView();resetSmith();return run(async()=>{try{await api.logout();}finally{layout=null;lootRecovery=lootReceipt=null;view=world=null;options('character',[]);}});};
 $('character').onchange=()=>{resetGuildView();inventoryPage=1;layout=null;lootRecovery=lootReceipt=null;view=world=null;run(refresh);};
