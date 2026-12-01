@@ -917,7 +917,7 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 .atlas-rail .rail-symbol{display:grid;place-items:center;width:clamp(25px,2.7vw,46px);color:#e2d9c6}
 .atlas-rail #nav>button[aria-expanded]::after{content:'▾';position:static;transform:none;width:auto;height:auto;border:0;margin-left:auto;font-size:12px}
 .atlas-rail #nav>button[aria-expanded=true]::after{content:'▴'}
-.atlas-rail #nav>button:is([aria-expanded=true],.rail-current){background:linear-gradient(100deg,#75401e,#492b20 75%,#9a5520);color:#fff4d8;border:1px solid #ffc575;border-radius:4px}
+.atlas-rail #nav>button:is([aria-expanded=true],.rail-current,[data-page="world"][aria-current="page"]){background:linear-gradient(100deg,#75401e,#492b20 75%,#9a5520);color:#fff4d8;border:1px solid #ffc575;border-radius:4px}
 .atlas-rail #nav>button:disabled{opacity:.55}
 
 .atlas-rail #nav>button{
@@ -4526,3 +4526,5 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 #game .dbi-map-form button[aria-pressed=true]{color:var(--energy);border-color:var(--energy);box-shadow:inset 0 -2px var(--energy)}
 #game .dbi-map-form button:focus-visible{outline:2px solid #fff;outline-offset:1px}
 #game .dbi-map-form button{min-height:26px;margin:0;padding:3px 8px;font-size:12px}
+
+#game .world-map-controls #worldPickupControls:not([hidden]){display:flex;align-items:center;gap:6px;max-width:100%}

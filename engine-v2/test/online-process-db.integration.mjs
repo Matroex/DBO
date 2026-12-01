@@ -79,8 +79,13 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await enter.click();
   await page.locator('#game').waitFor({state:'visible'});
   assert.match(await page.locator('.dbi-dash-figure').evaluate(el=>getComputedStyle(el).borderImageSource),/planner-frame-clean/);
-  await page.getByRole('button',{name:'Świat',exact:true}).click();
-  await page.locator('#dbiNavFlyout').getByRole('button',{name:'Mapa świata',exact:true}).click();
+  const worldButton=page.getByRole('button',{name:'Świat',exact:true});
+  await worldButton.click();
+  await page.locator('#worldOverview').waitFor({state:'visible'});
+  assert.equal(await worldButton.getAttribute('aria-current'),'page');
+  assert.equal(await page.locator('#dbiNavFlyout').isVisible(),false,'Świat opens the current map directly');
+  assert.equal(await page.locator('section[data-page="pickups"]').count(),0);
+  assert.equal(await page.locator('#worldPickupControls').isVisible(),false);
   await page.waitForFunction(()=>Array.isArray(window.lagoonGuardianDraw));
   assert.deepEqual(await page.evaluate(()=>window.lagoonGuardianDraw),[-23,-31,46,62],'Original guardian artwork is drawn at the original size');
   await page.locator('#worldOverview').click({position:await page.evaluate(()=>window.lagoonGuardianClick)});
@@ -205,7 +210,6 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.getByRole('button',{name:'Zmień postać',exact:true}).click();
   await page.getByRole('button',{name:'Wejdź do gry',exact:true}).click();
   await page.getByRole('button',{name:'Świat',exact:true}).click();
-  await page.getByRole('button',{name:'Mapa świata',exact:true}).click();
   await page.locator('#worldEncounterHeading').getByText('Namiot treningowy',{exact:true}).waitFor();
   const tentCards=page.locator('#encounterCards [data-mob-slot]');
   assert.equal(await tentCards.count(),15);
@@ -220,7 +224,6 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.getByRole('button',{name:'Zmień postać',exact:true}).click();
   await page.getByRole('button',{name:'Wejdź do gry',exact:true}).click();
   await page.getByRole('button',{name:'Świat',exact:true}).click();
-  await page.getByRole('button',{name:'Mapa świata',exact:true}).click();
   await page.locator('.world-frame #worldOverview').waitFor({state:'visible'});
   const [mapBox,sideBox]=await Promise.all([page.locator('.world-shell').boundingBox(),page.locator('.world-side').boundingBox()]);
   assert.ok(sideBox.x>=mapBox.x+mapBox.width,'World interaction panel belongs beside the map');
@@ -385,6 +388,28 @@ test('actual online process boots with original published world and supports two
    const resource=await fetch(base+'/engine-art/'+image);
    assert.equal(resource.status,200,image);
    assert.equal(resource.headers.get('content-type'),'image/png',image);
+  }
+  const startingPosition=(await req(root(b)+'/world-position',undefined,b.token)).position;
+  const backdropUrls=new Set();
+  try{
+   for(const definition of snapshot.maps){
+    await pool.query('UPDATE character_world_location SET map_id=$1,position_x=$2,position_y=$3 WHERE character_id=$4',[definition.id,definition.spawn.x,definition.spawn.y,b.id]);
+    const {map}=await req(root(b)+'/world-map',undefined,b.token);
+    assert.equal(map.id,definition.id);
+    assert.equal(map.name,definition.name);
+    assert.equal(map.geometryApproved,true,definition.name);
+    assert.deepEqual([map.width,map.height],[definition.sizeX*32,definition.sizeY*32],definition.name);
+    assert.ok(map.terrain||map.art,definition.name+' has map artwork or terrain');
+    if(!map.terrain&&map.art)backdropUrls.add(map.art);
+   }
+  }finally{
+   await pool.query('UPDATE character_world_location SET map_id=$1,position_x=$2,position_y=$3 WHERE character_id=$4',[startingPosition.mapId,startingPosition.x,startingPosition.y,b.id]);
+  }
+  for(const art of backdropUrls){
+   const image=await fetch(base+'/engine-art/'+art.slice(7));
+   assert.equal(image.status,200,art);
+   assert.match(image.headers.get('content-type'),/^image\//,art);
+   await image.body.cancel();
   }
   await req(root(a)+'/world-presence',{},a.token);
   assert.ok((await req(root(b)+'/world-presence',{},b.token)).peers.some(p=>p.id===a.id));

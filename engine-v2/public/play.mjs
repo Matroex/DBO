@@ -24,7 +24,7 @@ let busy=false,view=null,world=null,upgradeSelection=null,layout=null,lastActivi
 const selectedQuest=()=>world?.catalog?.find(q=>q.id===$('questId').value);
 const id=()=>$('character').value;
 function lines(target,values){$(target).replaceChildren(...values.map(value=>{const p=document.createElement('p');p.textContent=value;return p;}));}
-const menuGroups=[['ŚWIAT',[['Mapa świata','world'],['Przedmioty na mapie','pickups']]],['POSTAĆ',[['Pulpit','dashboard'],['Statystyki','stats'],['Profil Postaci','profile'],['Walka','combat'],['Ekwipunek','inventory'],['Misje','quests'],['Aktywności','daily']]],['AKTYWNOŚCI',[['Turniej','tournament'],['Pole bitwy','arena'],['Trening','training'],['Rozwój Duchowy','spirit'],['Szybka podróż','fast-travel']]],['WZMOCNIENIA',[['Techniki','techniques'],['Umiejętności','skills'],['Ulepszanie','smith'],['Kowalstwo','smith']]]];
+const menuGroups=[['POSTAĆ',[['Pulpit','dashboard'],['Statystyki','stats'],['Profil Postaci','profile'],['Walka','combat'],['Ekwipunek','inventory'],['Misje','quests'],['Aktywności','daily']]],['AKTYWNOŚCI',[['Turniej','tournament'],['Pole bitwy','arena'],['Trening','training'],['Rozwój Duchowy','spirit'],['Szybka podróż','fast-travel']]],['WZMOCNIENIA',[['Techniki','techniques'],['Umiejętności','skills'],['Ulepszanie','smith'],['Kowalstwo','smith']]]];
 let currentPage='dashboard',currentLabel='Pulpit',guildRequest=0,worldQuestId=null;
 function setJournalDetail(open=false){
  $('questJournal').hidden=open;
@@ -65,6 +65,10 @@ function showPage(page,label){
  if((page==='combat'||page==='techniques')&&view&&!busy&&!layout)queueMicrotask(()=>{if(!busy&&!layout&&id())$('layoutLoad').click();});
  updateRailSelection();
 }
+const worldButton=document.createElement('button');
+worldButton.type='button';worldButton.dataset.page='world';worldButton.textContent='ŚWIAT';
+worldButton.onclick=()=>{closeRailFlyout();showPage('world','Mapa świata');};
+$('nav').append(worldButton);
 for(const [group,entries] of menuGroups){
  const details=document.createElement('details'),summary=document.createElement('summary');
  summary.textContent=group;details.append(summary);details.open=group==='POSTAĆ';
@@ -1429,8 +1433,8 @@ function nearbyPickups(){
  return (world.pickups??[]).filter(i=>i.mapId===p.mapId&&Number.isFinite(i.x)&&Number.isFinite(i.y)&&Math.hypot(i.x-p.x,i.y-p.y)<=42);
 }
 function renderPickups(){
- const all=world?.pickups??[],near=nearbyPickups();
- lines('pickupState',all.length?all.map(i=>i.name+' ×'+i.amount+' · '+i.x+', '+i.y+(near.some(n=>n.id===i.id)?' · w zasięgu':'')):['Brak dostępnych przedmiotów na mapie']);
+ const near=nearbyPickups();
+ $('worldPickupControls').hidden=!near.length;
  preserveOptions('pickupId',near.map(i=>[i.id,i.name+' ×'+i.amount]));
  $('pickupCollect').disabled=busy||!world?.available||!$('pickupId').value||world?.battle?.status==='running'||!!view?.training;
 }
