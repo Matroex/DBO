@@ -231,6 +231,9 @@ async function checkBrowser(base,snapshot,pool,playerId){
   assert.equal(await page.locator('#worldRegionOverview').isVisible(),false);
   assert.equal(await page.locator('#battleStart').isDisabled(),true,'First select an encounter');
   const dungeonChoice=page.locator('[data-encounter-id="mountainlake:dungeon-manual"]');
+  await page.locator('#worldPrompt').getByText('Dungeon · E — wybór wejścia',{exact:true}).waitFor();
+  await page.keyboard.press('e');
+  assert.equal(await page.locator('[data-encounter-id]:focus').count(),1,'E focuses the dungeon choices');
   await dungeonChoice.click();
   assert.equal(await dungeonChoice.getAttribute('aria-pressed'),'true');
   assert.equal(await page.locator('#encounter').inputValue(),'mountainlake:dungeon-manual');

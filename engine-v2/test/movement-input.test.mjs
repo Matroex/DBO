@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {movementTarget,nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,movementDistance} from '../src/client/movement-input.mjs';
+import {movementTarget,nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,movementDistance,worldInteraction} from '../src/client/movement-input.mjs';
 const map={id:'a',width:100,height:100,geometryApproved:true},p={mapId:'a',x:50,y:50};
 test('diagonal input has the same travel distance as straight movement',()=>{
  const target=movementTarget(p,map,new Set(['right','up']));
@@ -48,4 +48,16 @@ test('E opens quest journal without intercepting text entry, dialogs or modified
  assert.equal(isQuestShortcut({key:'e'}),true);
  assert.equal(isQuestShortcut({key:'E'}),true);
  for(const event of [{key:'w'},{key:'e',repeat:true},{key:'e',ctrlKey:true},{key:'e',altKey:true},{key:'e',metaKey:true},{key:'e',shiftKey:true},{key:'e',target:{closest:()=>({})}}])assert.equal(isQuestShortcut(event),false);
+});
+
+test('map E follows the original interaction order and Shift+E skips ground items',()=>{
+ const portal={id:'road'},pickup={id:'ball'},quest={questId:'guardian'},marked={questId:'tower',targetKind:'dungeon'};
+ const station={kind:'dungeon'};
+ const all={portals:[portal],pickups:[pickup],quests:[marked,quest],station};
+ assert.deepEqual(worldInteraction(all),{kind:'quest',target:marked});
+ assert.deepEqual(worldInteraction({...all,quests:[quest]}),{kind:'portal',target:portal});
+ assert.deepEqual(worldInteraction({...all,quests:[quest],portals:[]}),{kind:'dungeon',target:station});
+ assert.deepEqual(worldInteraction({pickups:[pickup],quests:[quest]}),{kind:'pickup',target:pickup});
+ assert.deepEqual(worldInteraction({pickups:[pickup],quests:[quest]},true),{kind:'quest',target:quest});
+ assert.equal(isQuestShortcut({key:'E',shiftKey:true},{allowShift:true}),true);
 });

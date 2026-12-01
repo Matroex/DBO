@@ -23,7 +23,7 @@ export function questMapMarkers(world){
   const fallback=(map.markers??[]).find(m=>m.kind==='npc'&&m.questId===q.id);
   const p=q.point??fallback;
   if(!valid(p))return [];
-  return [{kind:'quest',questId:q.id,x:p.x,y:p.y,label:p.label||q.name,started:q.started===true,ready:q.requirementReady===true}];
+  return [{kind:'quest',questId:q.id,x:p.x,y:p.y,label:p.label||q.name,...(p.targetKind?{targetKind:p.targetKind}:{}),started:q.started===true,ready:q.requirementReady===true}];
  });
 }
 export function mapMarkers(world){
@@ -58,6 +58,14 @@ export function spriteDirection(previous,next,fallback=0){
  return Math.abs(dx)>Math.abs(dy)?(dx>0?3:2):(dy>0?0:1);
 }
 
-export function isQuestShortcut(event){
- return typeof event?.key==='string'&&event.key.toLowerCase()==='e'&&!event.repeat&&!event.ctrlKey&&!event.altKey&&!event.metaKey&&!event.shiftKey&&!event.target?.closest?.('input,select,textarea,[contenteditable],dialog');
+export function worldInteraction({quests=[],portals=[],pickups=[],station=null},skipPickups=false){
+ const marked=!skipPickups&&quests.find(q=>['portal','boss','dungeon'].includes(q.targetKind));
+ if(marked)return {kind:'quest',target:marked};
+ if(portals.length)return {kind:'portal',target:portals[0]};
+ if(station?.kind==='dungeon'||station?.kind==='boss')return {kind:station.kind,target:station};
+ if(!skipPickups&&pickups.length)return {kind:'pickup',target:pickups[0]};
+ return quests.length?{kind:'quest',target:quests[0]}:null;
+}
+export function isQuestShortcut(event,{allowShift=false}={}){
+ return typeof event?.key==='string'&&event.key.toLowerCase()==='e'&&!event.repeat&&!event.ctrlKey&&!event.altKey&&!event.metaKey&&(allowShift||!event.shiftKey)&&!event.target?.closest?.('input,select,textarea,[contenteditable],dialog');
 }

@@ -2,7 +2,7 @@ import '/world-renderer.mjs';
 import {drawWorldGround,drawWorldScenery,drawWorldMarker,mapBadge,questMarkerHeight} from '/world-visual.mjs';
 import {createPlayerApi} from '/player-api.mjs';
 import {storyBattleView} from '/story-battle-view.mjs';
-import {movementTarget,nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,movementDistance,worldCamera,spriteDirection} from '/movement-input.mjs';
+import {movementTarget,nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,worldInteraction,movementDistance,worldCamera,spriteDirection} from '/movement-input.mjs';
 import {bagPage,canEquip} from '/inventory-view.mjs';
 import {isNearWorldEncounter} from '/world-encounter-geometry.mjs';
 import {createWorldForms} from '/world-forms.mjs';
@@ -39,8 +39,7 @@ function setWorldQuest(id=null){
  $('worldInteraction').hidden=Boolean(id);
  $('questReturn').textContent=id?'Zamknij':'Wróć na mapę';
  $('questPicker').hidden=Boolean(id);
- if(id)$('worldPrompt').hidden=true;
- else if(currentPage==='world')$('worldPrompt').hidden=!nearbyWorldQuest();
+ if(currentPage==='world')renderWorldPrompt();
 }
 
 function openWorldQuest(id){
@@ -1160,10 +1159,26 @@ function renderEncounterCards(encounters){
  renderEncounterSelection();
 }
 let encounterStation=null;
-function nearbyWorldQuest(){
- const p=world?.position;
- if(!p||p.mapId!==world?.map?.id)return null;
- return questMapMarkers(world).map(q=>({q,distance:Math.hypot(q.x-p.x,q.y-p.y)})).filter(({distance})=>distance<=44).sort((a,b)=>a.distance-b.distance)[0]?.q??null;
+function nearbyWorldInteraction(skipPickups=false){
+ const p=world?.position,map=world?.map;
+ if(!p||p.mapId!==map?.id)return null;
+ const quests=questMapMarkers(world).map(q=>({q,distance:Math.hypot(q.x-p.x,q.y-p.y)}))
+  .filter(({distance})=>distance<=44).sort((a,b)=>a.distance-b.distance).map(({q})=>q);
+ const station=(map.markers??[]).find(marker=>encounterStation===map.id+':'+marker.kind);
+ return worldInteraction({quests,portals:nearbyPortals(p,map),pickups:nearbyPickups(),station},skipPickups);
+}
+function renderWorldPrompt(){
+ const interaction=nearbyWorldInteraction(),prompt=$('worldPrompt');
+ prompt.hidden=!interaction||Boolean(worldQuestId)||world?.battle?.status==='running'||!!view?.training||view?.spirit?.session?.status==='active';
+ if(!interaction)return;
+ const {kind,target}=interaction;
+ switch(kind){
+  case 'portal':prompt.textContent='Naciśnij E, aby przejść do następnej lokacji';break;
+  case 'pickup':prompt.textContent='Naciśnij E, aby podnieść: '+target.name+' ×'+target.amount;break;
+  case 'dungeon':prompt.textContent='Dungeon · E — wybór wejścia';break;
+  case 'boss':prompt.textContent='Naciśnij E — '+target.label;break;
+  case 'quest':prompt.textContent='Naciśnij E, aby porozmawiać: '+target.label;break;
+ }
 }
 function renderWorldRegistry(){
  const map=world?.map,p=world?.position,players=$('worldRegistryPlayers');
@@ -1235,11 +1250,9 @@ function renderWorld(){
  preserveOptions('portalId',portals.map(p=>[p.id,p.to]));
  $('worldPortalControls').hidden=!portals.length;
  $('beanSettings').hidden=!w?.available;
- const nearbyQuest=nearbyWorldQuest();
- $('worldPrompt').hidden=!nearbyQuest||Boolean(worldQuestId);
- $('worldPrompt').textContent=nearbyQuest?'Naciśnij E, aby porozmawiać z '+nearbyQuest.label:'';
  renderWorldOverview();
  renderWorldStation(w?.map,p);
+ renderWorldPrompt();
  const movementBlocked=busy||!w?.map?.geometryApproved||b?.status==='running'||!!view?.training||view?.spirit?.session?.status==='active';
  $('worldMove').disabled=movementBlocked;
  for(const button of $('movementPad').querySelectorAll('button'))button.disabled=movementBlocked||!p;
@@ -1430,7 +1443,9 @@ $('worldOverview').addEventListener('click',event=>{
 function nearbyPickups(){
  const p=world?.position;
  if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y))return [];
- return (world.pickups??[]).filter(i=>i.mapId===p.mapId&&Number.isFinite(i.x)&&Number.isFinite(i.y)&&Math.hypot(i.x-p.x,i.y-p.y)<=42);
+ return (world.pickups??[]).filter(i=>i.mapId===p.mapId&&Number.isFinite(i.x)&&Number.isFinite(i.y))
+  .map(target=>({target,distance:Math.hypot(target.x-p.x,target.y-p.y)}))
+  .filter(({distance})=>distance<=42).sort((a,b)=>a.distance-b.distance).map(({target})=>target);
 }
 function renderPickups(){
  const near=nearbyPickups();
@@ -1461,8 +1476,8 @@ function renderQuestJournal(w){
   name.textContent=q.name;meta.textContent=w.map?.name??'';state.textContent=q.started?(q.requirementReady===true?'Gotowe':'Etap '+(q.stepIndex+1)):'Nowa misja';
   state.classList.toggle('ready',q.started&&q.requirementReady===true);
   copy.append(name,meta);headline.append(copy,state);button.append(headline);
-  if(q.started&&Number.isFinite(q.counter)&&Number.isFinite(q.count)&&q.count>0){
-   const progress=document.createElement('progress');progress.max=q.count;progress.value=Math.min(q.count,q.counter);
+  if(q.started&&q.counterReady!=null&&Number.isFinite(q.count)&&q.count>0){
+   const progress=document.createElement('progress');progress.max=q.count;progress.value=Math.min(q.count,Number(q.counter));
    progress.setAttribute('aria-label','Postęp '+q.counter+' / '+q.count);button.append(progress);
    const detail=document.createElement('small');detail.textContent=(questRequirementLabels[q.requirement]??q.requirement)+' · '+q.counter+' / '+q.count;button.append(detail);
   }
@@ -1703,7 +1718,25 @@ const directions={arrowup:'up',w:'up',arrowdown:'down',s:'down',arrowleft:'left'
 let moving=false,lastMoveCompleted=0;
 function clearMovement(){movementKeys.clear();movementPointers.clear();}
 function movementAllowed(){return currentPage==='world'&&api.authenticated()&&view&&world?.available&&world.map?.geometryApproved&&world.position&&!busy&&!document.hidden&&!view.training&&view.spirit?.session?.status!=='active'&&world.battle?.status!=='running'&&!document.querySelector('dialog[open]');}
-document.addEventListener('keydown',e=>{if(isQuestShortcut(e)&&api.authenticated()&&view&&id()&&!busy&&!document.querySelector('dialog[open]')){e.preventDefault();const quest=currentPage==='world'?nearbyWorldQuest():null;if(quest)openWorldQuest(quest.questId);else showPage('quests','Misje');return;}const key=directions[e.key.toLowerCase()];if(!key||e.ctrlKey||e.altKey||e.metaKey||e.target.closest?.('input,select,textarea,[contenteditable]')||!movementAllowed())return;e.preventDefault();movementKeys.add(key);});
+document.addEventListener('keydown',event=>{
+ if(isQuestShortcut(event,{allowShift:currentPage==='world'})&&api.authenticated()&&view&&id()&&!busy&&!document.querySelector('dialog[open]')){
+  event.preventDefault();
+  if(currentPage!=='world'){showPage('quests','Misje');return;}
+  if(!movementAllowed())return;
+  const interaction=nearbyWorldInteraction(event.shiftKey);
+  if(!interaction){if(!event.shiftKey)showPage('quests','Misje');return;}
+  const {kind,target}=interaction;
+  if(kind==='quest'){openWorldQuest(target.questId);return;}
+  if(kind==='boss'||kind==='dungeon'){$('encounterCards').querySelector('button')?.focus();return;}
+  const [select,button]=kind==='portal'?['portalId','portal']:['pickupId','pickupCollect'];
+  $(select).value=target.id;
+  if(!$(button).disabled)$(button).click();
+  return;
+ }
+ const key=directions[event.key.toLowerCase()];
+ if(!key||event.ctrlKey||event.altKey||event.metaKey||event.target.closest?.('input,select,textarea,[contenteditable]')||!movementAllowed())return;
+ event.preventDefault();movementKeys.add(key);
+});
 document.addEventListener('keyup',e=>{const key=directions[e.key.toLowerCase()];if(key)movementKeys.delete(key);});
 window.addEventListener('blur',clearMovement);
 document.addEventListener('visibilitychange',clearMovement);
