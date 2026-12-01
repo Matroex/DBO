@@ -16,7 +16,7 @@ export function worldMapHandler(auth,pool,loadMap,movement=null){
    const map=loc.map_id?await loadMap(c,loc.map_id):null;
    if(!map){await c.query('COMMIT');return reply(200,{map:null});}
    const {rows:enemies}=await c.query("SELECT d.definition_id AS id,d.data->>'name' AS name,d.data->>'mode' AS mode,d.data->'level' AS level,d.data->'variant' AS variant FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='enemy' AND d.data->>'mapId'=$1 ORDER BY d.definition_id",[map.id]);
-   const portals=(map.portals??[]).map(p=>({id:p.portalId||('xy:'+p.x+':'+p.y),to:p.to,x:p.x,y:p.y}));
+   const portals=(map.portals??[]).map(p=>({id:p.portalId||('xy:'+p.x+':'+p.y),to:p.to,x:p.x,y:p.y,...(typeof p.label==='string'&&p.label?{label:p.label}:{})}));
    const encounters=enemies.filter(e=>{const marker=e.mode==='boss'?map.boss:e.mode==='mob'?map.mobs:null;return marker&&(!marker.encounterIds||marker.encounterIds.includes(e.id));});
    const binding=map.mobs?.encounterIds;
    const mobVariants=encounters.filter(e=>e.mode==='mob').sort((a,b)=>binding?binding.indexOf(a.id)-binding.indexOf(b.id):a.variant-b.variant);

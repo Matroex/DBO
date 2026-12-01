@@ -14,3 +14,14 @@ test('ground items use the original item image and position above the ground',()
  drawWorldMarker(ctx,{kind:'pickup',x:10,y:15,image:'assets/items/stone.png'},{id:'forest'},path=>path==='assets/items/stone.png'?image:null,0);
  assert.deepEqual(drawn,[[10,15],[image,-11,-26,22,22]]);
 });
+
+test('map portal keeps the original sprite size and draws nine moving sparks',()=>{
+ const image={},draws=[],sparks=[];
+ const ctx={save(){},restore(){},beginPath(){},ellipse(){},fill(){},stroke(){},moveTo(){},lineTo(){},arc(...args){sparks.push(args);},drawImage(...args){draws.push(args);}};
+ drawWorldMarker(ctx,{kind:'portal',x:100,y:140},{id:'forest'},()=>image,0);
+ assert.deepEqual(draws,[[image,71,74,58,72]]);
+ assert.equal(sparks.length,9);
+ const before=sparks[0];
+ drawWorldMarker(ctx,{kind:'portal',x:100,y:140},{id:'forest'},()=>image,500);
+ assert.notDeepEqual(sparks[9],before);
+});

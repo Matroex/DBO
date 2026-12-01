@@ -68,7 +68,24 @@ export function drawWorldMarker(ctx,point,map,worldImage,time){
  if(kind==='portal'){
   mapSeal(ctx,x,y,25,'#89cfe7');
   const art=worldImage('assets/portal-uniwersalny.png');
-  if(art){ctx.save();ctx.globalAlpha=.88+.09*Math.sin(time*.0021);ctx.drawImage(art,x-29,y-66,58,72);ctx.restore();}
+  const t=time/1000,pulse=.88+.09*Math.sin(t*2.1);
+  ctx.save();ctx.globalAlpha=pulse;
+  if(art)ctx.drawImage(art,x-29,y-66,58,72);
+  else{ctx.strokeStyle='#eac979';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(x,y-7,20,7,0,0,Math.PI*2);ctx.stroke();}
+  for(let i=0;i<9;i++){
+   const phase=(i*.61803398875+t*.23)%1,angle=t*1.45+i*2.39996;
+   const sx=x+Math.cos(angle)*((1-phase)*11+3),sy=y-8-phase*51;
+   ctx.globalAlpha=(.25+.65*Math.sin(Math.PI*phase))*pulse;
+   ctx.fillStyle=i%3===0?'#a5d8ff':'#ffe7a0';ctx.beginPath();ctx.arc(sx,sy,.8+(1-phase)*.85,0,Math.PI*2);ctx.fill();
+  }
+  ctx.globalAlpha=.18+.12*Math.sin(t*2.5);
+  ctx.strokeStyle='#d6e9ff';ctx.lineWidth=1.1;ctx.beginPath();
+  for(let i=0;i<=22;i++){
+   const f=i/22,angle=t*1.2+f*Math.PI*3.5;
+   const sx=x+Math.cos(angle)*(12-f*7),sy=y-9-f*47;
+   if(i===0)ctx.moveTo(sx,sy);else ctx.lineTo(sx,sy);
+  }
+  ctx.stroke();ctx.restore();
   if(point.label)mapBadge(ctx,point.label,x,Math.max(14,y-69));
   return;
  }

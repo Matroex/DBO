@@ -1455,6 +1455,7 @@ function worldImage(path){
  const image=worldArtCache.get(path);return image?.complete&&image.naturalWidth?image:null;
 }
 let worldCanvasTransform=null,worldFacing=0,worldWalkUntil=0;
+const reducedWorldMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let presenceView=null,presencePending=false;
 function visiblePeers(){return presenceView&&presenceView.character===id()&&presenceView.mapId===world?.map?.id&&performance.now()-presenceView.received<10000?presenceView.peers:[];}
 async function refreshPresence(){
@@ -1482,7 +1483,7 @@ function renderWorldOverview(){
  drawWorldGround(ctx,map,worldImage,renderer,time);
  drawWorldScenery(ctx,map,worldImage,renderer,time);
  for(const point of [...(map.markers??[]),...points.filter(point=>point.kind!=='player'&&point.kind!=='quest'&&point.kind!=='pickup')]){
-  drawWorldMarker(ctx,point,map,worldImage,time);
+  drawWorldMarker(ctx,point,map,worldImage,point.kind==='portal'&&reducedWorldMotion.matches?0:time);
  }
  const characters=[...visiblePeers().map(p=>({...p,kind:'peer'})),...points.filter(point=>point.kind==='player')];
  for(const point of characters){
@@ -1504,7 +1505,24 @@ function renderWorldOverview(){
  ctx.restore();
 }
 globalThis.DBIEditorTerrain.onReady(()=>{if(world?.map&&currentPage==='world')renderWorldOverview();});
-setInterval(()=>{if(currentPage==='world'&&world?.map&&!document.hidden&&(worldWalkUntil>0||worldForms.active()||world.pickups?.length||world.map.terrain||world.map.scenery?.some(p=>p.effect))){renderWorldOverview();if(performance.now()>=worldWalkUntil)worldWalkUntil=0;}},120);
+let lastWorldAnimation=0;
+function portalInView(map){
+ const t=worldCanvasTransform,canvas=$('worldOverview');
+ if(reducedWorldMotion.matches||t?.mapId!==map.id)return false;
+ return map.portals?.some(portal=>{
+  const x=portal.x*t.scale+t.ox,y=portal.y*t.scale+t.oy;
+  return x+29*t.scale>=0&&x-29*t.scale<=canvas.width&&y+10*t.scale>=0&&y-66*t.scale<=canvas.height;
+ });
+}
+setInterval(()=>{
+ const map=world?.map,now=performance.now();
+ if(currentPage!=='world'||!map||document.hidden)return;
+ const otherAnimation=worldWalkUntil>0||worldForms.active()||world.pickups?.length||map.terrain||map.scenery?.some(p=>p.effect);
+ if(!portalInView(map)&&(!otherAnimation||now-lastWorldAnimation<120))return;
+ lastWorldAnimation=now;
+ renderWorldOverview();
+ if(now>=worldWalkUntil)worldWalkUntil=0;
+},50);
 $('worldOverview').addEventListener('click',event=>{
  const map=world?.map,t=worldCanvasTransform,canvas=$('worldOverview');if(!map||!t||t.mapId!==map.id||busy)return;
  const rect=canvas.getBoundingClientRect(),x=((event.clientX-rect.left)*canvas.width/rect.width-t.ox)/t.scale,y=((event.clientY-rect.top)*canvas.height/rect.height-t.oy)/t.scale;
