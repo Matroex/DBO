@@ -345,7 +345,29 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.locator('#battleStart').click();
   await preparation.waitFor({state:'visible'});
   assert.equal(await red.getAttribute('aria-pressed'),'true','Cancel preserves saved preferences');
-  await preparation.getByRole('button',{name:'Anuluj'}).click();
+  // Delay actual settlement to simulate a slow server without changing combat rules.
+  let releaseSettlement,signalSettlement;
+  const settlementStarted=new Promise(resolve=>{signalSettlement=resolve;});
+  const settlementGate=new Promise(resolve=>{releaseSettlement=resolve;});
+  const settlePath='**/world-battle/settle';
+  await page.route(settlePath,async route=>{signalSettlement();await settlementGate;await route.continue();},{times:1});
+  try{
+   await page.locator('#worldPrepStart').click();
+   await page.locator('#engineBattlePanel').waitFor({state:'visible'});
+   await page.locator('#battleStop').waitFor({state:'visible'});
+   await page.evaluate(()=>{window.regressionHudNode=document.querySelector('#balls span');window.regressionHeroNode=document.querySelector('#battleHero progress');});
+   await Promise.race([settlementStarted,sleep(10000).then(()=>{throw Error('Automatic world settlement did not start');})]);
+   assert.equal(await page.locator('#battleStop').isEnabled(),true,'Automatic combat settlement must never disable Stop');
+   assert.equal(await page.evaluate(()=>window.regressionHudNode===document.querySelector('#balls span')&&window.regressionHeroNode===document.querySelector('#battleHero progress')),true,'Polling must retain HUD and battle meter nodes');
+   const stopResponse=page.waitForResponse(response=>response.url().endsWith('/world-battle/stop')&&response.ok());
+   await page.locator('#battleStop').click();
+   releaseSettlement();
+   const stopped=await (await stopResponse).json();
+   assert.equal(stopped.battle.status,'finished','A stop requested during polling must reach the server');
+   await page.locator('#battleStop').waitFor({state:'hidden'});
+   if(await page.locator('#battleClaim').isVisible()){await page.locator('#battleClaim').click();await page.locator('#battleClaim').waitFor({state:'hidden'});}
+   if(await page.locator('#battleHide').isVisible())await page.locator('#battleHide').click();
+  }finally{releaseSettlement();await page.unroute(settlePath);}
 
   const tower=snapshot.maps.find(m=>m.id==='mountainLake').dungeon;
   await pool.query('UPDATE characters SET level=50 WHERE id=$1',[playerId]);
