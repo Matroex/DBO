@@ -512,7 +512,15 @@ test('actual online process boots with original published world and supports two
   const {asset}=await req('/api/v1/gm/assets',{name:'Recovery fixture',base64:PNG.sync.write(image).toString('base64')},adminSession.token,201);
   assert.equal((await fetch(base+'/engine-art/'+asset.path.slice(7))).status,200);
   const players=[];
-  for(const i of [1,2]){const login='online_player_'+i,password='private-test-only';await req('/api/v1/auth/register',{login,password},null,201);const {token}=await req('/api/v1/auth/login',{login,password});const {id}=await req('/api/v1/characters',{name:'Online player '+i,raceId:'saiyan'},token,201);players.push({id,token});}
+  // The browser exercises HTTP login for these accounts. Create fixture sessions here to leave room in the shared IP quota.
+  for(const i of [1,2]){
+   const login='online_player_'+i,password='private-test-only';
+   await req('/api/v1/auth/register',{login,password},null,201);
+   const token=await auth.login(login,password);
+   assert.ok(token);
+   const {id}=await req('/api/v1/characters',{name:'Online player '+i,raceId:'saiyan'},token,201);
+   players.push({id,token});
+  }
   const [a,b]=players,root=p=>'/api/v1/characters/'+p.id;
   await req('/api/v1/gm/content-studio',undefined,a.token,403);
   const initialMap=(await req(root(a)+'/world-map',undefined,a.token)).map;
