@@ -4,7 +4,7 @@ import {createPlayerApi} from '/player-api.mjs';
 import {storyBattleView} from '/story-battle-view.mjs';
 import {movementTarget,nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,movementDistance,worldCamera,spriteDirection} from '/movement-input.mjs';
 import {bagPage,canEquip} from '/inventory-view.mjs';
-import {isNearWorldEncounter} from '/world-map-markers.mjs';
+import {isNearWorldEncounter} from '/world-encounter-geometry.mjs';
 let inventoryPage=1;
 import {pendingLootBattle,receiveBattleLoot} from '/loot-receipt.mjs';
 import {openTowerDialog} from '/tower-dialog.mjs';

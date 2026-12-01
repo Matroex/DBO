@@ -18,14 +18,18 @@ async function checkBrowser(base,snapshot,pool,playerId){
  const errors=[];
  try{
   const failedStartup=await browser.newPage();
+  const startupErrors=[];
+  failedStartup.on('console',message=>{if(message.text().startsWith('DBOidle startup failed'))startupErrors.push(message.text());});
   try{
    await failedStartup.route('**/player-api.mjs',route=>route.abort());
    await failedStartup.goto(base+'/play');
    await failedStartup.getByText('Nie udało się uruchomić gry. Odśwież stronę, aby spróbować ponownie.',{exact:true}).waitFor();
    assert.equal(await failedStartup.locator('#login').isVisible(),false);
    await failedStartup.unroute('**/player-api.mjs');
+   startupErrors.length=0;
    await failedStartup.reload();
-   await failedStartup.locator('#playStartup').waitFor({state:'hidden'});
+   try{await failedStartup.locator('#playStartup').waitFor({state:'hidden',timeout:8000});}
+   catch(error){throw new Error('Game startup failed after reload: '+startupErrors.join(' / '),{cause:error});}
    assert.equal(await failedStartup.locator('#login').isVisible(),true);
   }finally{await failedStartup.close();}
   const page=await browser.newPage();
