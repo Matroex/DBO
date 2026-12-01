@@ -1026,8 +1026,23 @@ function wornItemCell(item,slot,label){
  if(!item){const name=document.createElement('span');name.className='slot-name';name.textContent=equipmentNames[slot]??slot;cell.append(name);}
  return cell;
 }
+let draggedBagItem=null;
 function renderInventory(){
- const {inventory,profile}=view,items=inventory.items??[];
+ const {inventory,profile}=view,items=inventory.items??[],loadout=$('set').value;
+ const status=$('eqSelection');
+ function wear(item,slot){
+  if(busy||!item||!slots.includes(slot))return;
+  if(!canEquip(item,profile,loadout,slot,items)){
+   status.textContent=items.some(row=>row.equipment_slot===loadout+':'+slot)
+    ?'Ten slot jest zajęty. Zdejmij poprzedni przedmiot.'
+    :profile.level<(item.definition?.requiredLevel??1)?'Wymagany poziom: '+item.definition.requiredLevel
+    :item.definition?.requiredRace&&item.definition.requiredRace!==profile.race_id?'Wymagana rasa: '+item.definition.requiredRace
+    :'Ten przedmiot nie pasuje do wybranego slotu.';
+   return;
+  }
+  $('slot').value=slot;
+  void run(async()=>{await api.equip(id(),item.id,loadout,slot);await refresh();status.textContent='Założono: '+(item.definition?.name??item.definition_id);});
+ }
  const page=bagPage(items,inventoryPage,inventory.capacity);inventoryPage=page.page;
  const describe=i=>(i.definition?.name??i.definition_id)+' +'+i.upgrade_level+' · '+(quality[i.quality_id]??i.quality_id)+' ×'+i.quantity;
  preserveOptions('item',[['','Wybierz przedmiot'],...page.items.map(i=>[i.id,describe(i)])]);
@@ -1040,8 +1055,19 @@ function renderInventory(){
   const item=bySlot.get(position),cell=inventoryCell(item,item?describe(item):'Puste miejsce '+(position+1));
   placeBagCell(cell,index,Boolean(item)&&page.covered.has(position+6));
   cell.setAttribute('aria-pressed',String(!!item&&selected?.id===item.id));
-  cell.onclick=()=>{if(item){$('inventoryActions').open=true;$('item').value=item.id;if(slots.includes(item.definition?.slot))$('slot').value=item.definition.slot;}else $('bagSlot').value=position+1;renderInventory();};
-  if(item){cell.draggable=!busy;cell.ondragstart=e=>{e.dataTransfer.setData('application/x-dbo-item',item.id);e.dataTransfer.effectAllowed='move';};}
+  cell.onclick=()=>{
+   if(!item){$('bagSlot').value=position+1;return;}
+   if(item.definition?.usable)return;
+   if(slots.includes(item.definition?.slot)){wear(item,item.definition.slot);return;}
+   status.textContent=item.definition?.description||'Tego przedmiotu nie można założyć.';
+  };
+  if(item){
+   cell.draggable=!busy;
+   cell.ondragstart=e=>{draggedBagItem=item.id;e.dataTransfer.setData('application/x-dbo-item',item.id);e.dataTransfer.effectAllowed='move';};
+   cell.ondragend=()=>{draggedBagItem=null;};
+   cell.ondblclick=()=>{if(!busy&&item.definition?.usable)void run(async()=>{await openInventoryItem(item.id);await refresh();});};
+   cell.oncontextmenu=e=>{e.preventDefault();$('inventoryActions').open=true;$('item').value=item.id;if(slots.includes(item.definition?.slot))$('slot').value=item.definition.slot;renderInventory();};
+  }
   cell.ondragover=e=>{if(!busy&&!item&&e.dataTransfer.types.includes('application/x-dbo-item')){e.preventDefault();e.dataTransfer.dropEffect='move';}};
   cell.ondrop=e=>{e.preventDefault();const itemId=e.dataTransfer.getData('application/x-dbo-item');if(!busy&&!item&&page.items.some(i=>i.id===itemId))void run(async()=>{await api.move(id(),itemId,position);await refresh();});};
   cell.classList.add('inv-cell');
@@ -1049,7 +1075,7 @@ function renderInventory(){
   bag.append(cell);
  }
  const eq=$('equippedItems');eq.replaceChildren();
- const loadout=$('set').value,worn=items.filter(i=>i.equipment_slot?.startsWith(loadout+':'));
+ const worn=items.filter(i=>i.equipment_slot?.startsWith(loadout+':'));
  $('wornCount').textContent=worn.length+' / '+slots.length+' założonych przedmiotów · '+(loadout==='main'?'Główny':'PvP');
  for(const button of document.querySelectorAll('[data-loadout]')){
   const active=button.dataset.loadout===loadout;
@@ -1061,7 +1087,22 @@ function renderInventory(){
   const cell=wornItemCell(item,slot,item?describe(item):caption+' — puste');
   cell.classList.toggle('active',$('slot').value===slot);
   cell.setAttribute('aria-pressed',String($('slot').value===slot));
-  cell.onclick=()=>{$('slot').value=slot;if(item)$('inventoryActions').open=true;renderInventory();};eq.append(cell);
+  cell.onclick=()=>{
+   $('slot').value=slot;
+   if(!item){status.textContent='Pusty slot: '+caption;renderInventory();return;}
+   void run(async()=>{await api.unequip(id(),loadout,slot);await refresh();status.textContent='Zdjęto: '+(item.definition?.name??item.definition_id);});
+  };
+  cell.ondragover=event=>{
+   const dragged=items.find(row=>row.id===draggedBagItem);
+   if(!busy&&canEquip(dragged,profile,loadout,slot,items)){event.preventDefault();event.dataTransfer.dropEffect='move';cell.classList.add('drop-target');}
+  };
+  cell.ondragleave=()=>cell.classList.remove('drop-target');
+  cell.ondrop=event=>{
+   event.preventDefault();cell.classList.remove('drop-target');
+   const dragged=items.find(row=>row.id===event.dataTransfer.getData('application/x-dbo-item'));
+   draggedBagItem=null;wear(dragged,slot);
+  };
+  eq.append(cell);
  }
  const equipped=items.find(i=>i.equipment_slot===$('set').value+':'+$('slot').value);
  const detail=selected??equipped;
@@ -1627,7 +1668,13 @@ $('bagNext').onclick=()=>{if(!busy&&view){inventoryPage++;renderInventory();}};
 for(const key of ['item','set','slot'])$(key).onchange=()=>{if(view&&!busy)renderInventory();};
 $('move').onclick=command(()=>api.move(id(),$('item').value,Number($('bagSlot').value)-1));
 const pendingOpenOps=new Map();
-$('openItem').onclick=command(async()=>{const character=id(),item=$('item').value,key=character+':'+item;const operationId=pendingOpenOps.get(key)??crypto.randomUUID();pendingOpenOps.set(key,operationId);await api.openItem(character,item,operationId);pendingOpenOps.delete(key);});
+async function openInventoryItem(item){
+ const character=id(),key=character+':'+item,operationId=pendingOpenOps.get(key)??crypto.randomUUID();
+ pendingOpenOps.set(key,operationId);
+ await api.openItem(character,item,operationId);
+ pendingOpenOps.delete(key);
+}
+$('openItem').onclick=command(()=>openInventoryItem($('item').value));
 $('equip').onclick=command(()=>api.equip(id(),$('item').value,$('set').value,$('slot').value));
 $('unequip').onclick=command(()=>api.unequip(id(),$('set').value,$('slot').value));
 let previewSerial=0;

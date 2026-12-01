@@ -253,6 +253,16 @@ async function checkBrowser(base,snapshot,pool,playerId){
   assert.equal(await forge.locator('#smithItems .smith-bag-tile').count(),59);
   assert.equal(await forge.locator('#smithItems .inv-tall').count(),1);
 
+  await page.getByRole('button',{name:'Postać',exact:true}).click();
+  await page.getByRole('button',{name:'Ekwipunek',exact:true}).click();
+  await page.locator('#items .inv-tall').click();
+  const weapon=page.locator('#equippedItems [data-slot="bron"].occupied');
+  await weapon.waitFor({state:'visible'});
+  assert.match(await page.locator('#eqSelection').textContent(),/Założono/);
+  await weapon.click();
+  await page.locator('#items .inv-tall').waitFor({state:'visible'});
+  assert.match(await page.locator('#eqSelection').textContent(),/Zdjęto/);
+
   const tent=snapshot.maps.find(m=>m.id==='laguna').mobs;
   await pool.query("UPDATE character_world_location SET map_id='laguna',position_x=$2,position_y=$3 WHERE character_id=$1",[playerId,tent.x,tent.y]);
   await page.getByRole('button',{name:'Zmień postać',exact:true}).click();
