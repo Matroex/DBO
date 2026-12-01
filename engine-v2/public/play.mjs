@@ -640,7 +640,7 @@ async function submitArenaFight(opponentId){
 $('arenaReload').onclick=()=>{if(!busy)void refreshArena();};
 $('arenaDraw').onclick=()=>{if(!busy)void run(()=>refreshArena(true));};
 setInterval(()=>{if(currentPage==='arena'&&arenaData&&!busy&&api.authenticated())renderArena();},1000);
-let marketRequest=0,marketPage=1,marketSnapshot=null;
+let marketRequest=0,marketPage=1,marketSnapshot=null,marketBagPage=1,marketCandidate=null;
 const marketPending=new Map();
 const marketQuality={common:'Pospolity',uncommon:'Zwyczajny',rare:'Rzadki',epic:'Epicki',legendary:'Legendarny'};
 const marketNumber=v=>{try{return BigInt(v).toLocaleString('pl-PL');}catch{return String(v??'—');}};
@@ -649,7 +649,7 @@ function clearMarket(){
  marketRequest++;marketPage=1;marketSnapshot=null;marketPending.clear();
  for(const key of ['marketOffers','marketOwn','marketHistory','marketItem'])$(key).replaceChildren();
  $('marketStatus').textContent='';$('marketGold').textContent='—';$('marketPage').textContent='';
- $('marketPrev').hidden=$('marketNext').hidden=true;$('marketListForm').reset();marketFeePreview();
+ $('marketPrev').hidden=$('marketNext').hidden=true;$('marketListForm').reset();marketFeePreview();marketQuantityLimit();
 }
 function marketFeePreview(){
  const price=Number($('marketPrice').value);
@@ -699,7 +699,7 @@ async function refreshMarket(page=marketPage){
   marketSnapshot=data;marketPage=page;$('marketPrice').max=String(data.rules.maxPrice);marketFeePreview();
   $('marketGold').textContent=marketNumber(data.gold);
   const selected=$('marketItem').value;
-  $('marketItem').replaceChildren(...data.items.map(item=>{const option=document.createElement('option');option.value=item.id;option.textContent=marketItemName(item)+' · Pole '+(item.bag_slot+1);return option;}));
+  $('marketItem').replaceChildren(new Option('Wybierz przedmiot',''),...data.items.map(item=>{const option=document.createElement('option');option.value=item.id;option.textContent=marketItemName(item)+' · Pole '+(item.bag_slot+1);return option;}));
   if(data.items.some(item=>item.id===selected))$('marketItem').value=selected;
   marketQuantityLimit();
   marketRows('marketOffers',data.offers,'offers',character);marketRows('marketOwn',data.ownOffers,'own',character);marketRows('marketHistory',data.history,'history',character);
@@ -709,6 +709,8 @@ async function refreshMarket(page=marketPage){
 }
 function marketQuantityLimit(){
  const item=marketSnapshot?.items.find(x=>x.id===$('marketItem').value),max=Math.min(marketSnapshot?.rules?.maxQuantity??1,Number(item?.quantity??1));
+ $('marketSelected').textContent=item?marketItemName(item):'Wybierz przedmiot z ekwipunku.';
+ $('marketListSubmit').disabled=busy||!item;$('marketListSubmit').dataset.pending=item?'0':'1';
  $('marketQuantity').max=String(max);if(Number($('marketQuantity').value)>max)$('marketQuantity').value=String(max);
 }
 async function submitMarket(payload){
@@ -721,6 +723,48 @@ async function submitMarket(payload){
  if(result){if(payload.action==='list'){$('marketPrice').value='';$('marketQuantity').value='1';marketFeePreview();}await refreshMarket(marketPage);}
  else $('marketStatus').textContent=$('gameStatus').textContent||'Nie potwierdzono operacji. Ponowienie zachowa identyfikator.';
 }
+function renderMarketBag(){
+ const items=view?.inventory?.items??[],capacity=view?.inventory?.capacity??60;
+ const page=bagPage(items,marketBagPage,capacity);
+ marketBagPage=page.page;
+ const sellable=new Map((marketSnapshot?.items??[]).map(item=>[item.id,item]));
+ const bySlot=new Map(page.items.map(item=>[item.bag_slot,item]));
+ const grid=$('marketBagGrid');grid.replaceChildren();
+ for(let index=0;index<Math.min(60,capacity-page.start);index++){
+  const item=bySlot.get(page.start+index);
+  if(!item){
+   const cell=document.createElement('span');cell.className='market-grid-empty';cell.setAttribute('aria-hidden','true');grid.append(cell);
+   continue;
+  }
+  const offer=sellable.get(item.id),name=offer?marketItemName(offer):item.definition?.name??item.definition_id;
+  const cell=inventoryCell(item,name+(offer?'':' — niedostępny w handlu'));
+  cell.classList.add('market-grid-item');cell.classList.toggle('market-grid-locked',!offer);
+  cell.dataset.pending=offer?'0':'1';cell.disabled=busy||!offer;
+  cell.setAttribute('aria-pressed',String(marketCandidate===item.id));
+  cell.onclick=()=>{if(!offer||busy)return;marketCandidate=item.id;renderMarketBag();$('marketPickerConfirm').focus();};
+  grid.append(cell);
+ }
+ const candidate=sellable.get(marketCandidate),preview=$('marketItemPreview');
+ preview.replaceChildren();
+ const item=items.find(item=>item.id===candidate?.id);
+ if(item){const art=itemArt(item);if(art)preview.append(art);}
+ preview.append(candidate?marketItemName(candidate):'Wybierz przedmiot, aby zobaczyć jego parametry.');
+ $('marketBagPage').textContent=page.page+' / '+page.maxPage;
+ $('marketBagPrev').disabled=page.page<=1;$('marketBagNext').disabled=page.page>=page.maxPage;
+ $('marketPickerConfirm').disabled=!candidate;$('marketPickerConfirm').dataset.pending=candidate?'0':'1';
+}
+$('marketChooseItem').onclick=()=>{
+ if(busy)return;
+ marketCandidate=$('marketItem').value||null;
+ marketBagPage=1;renderMarketBag();$('marketInventory').showModal();
+};
+$('marketBagPrev').onclick=()=>{marketBagPage--;renderMarketBag();};
+$('marketBagNext').onclick=()=>{marketBagPage++;renderMarketBag();};
+$('marketPickerCancel').onclick=()=>$('marketInventory').close();
+$('marketPickerConfirm').onclick=()=>{
+ if(!marketSnapshot?.items.some(item=>item.id===marketCandidate))return;
+ $('marketItem').value=marketCandidate;marketQuantityLimit();$('marketInventory').close();
+};
 $('marketItem').onchange=marketQuantityLimit;$('marketPrice').oninput=marketFeePreview;
 $('marketListForm').onsubmit=e=>{
  e.preventDefault();const itemId=$('marketItem').value,quantity=Number($('marketQuantity').value),price=Number($('marketPrice').value),item=marketSnapshot?.items.find(x=>x.id===itemId);

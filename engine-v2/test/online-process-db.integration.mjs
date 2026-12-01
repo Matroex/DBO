@@ -158,6 +158,11 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.locator('#dbiNavFlyout').getByRole('button',{name:'Handel',exact:true}).click();
   await page.locator('.market-tabs').getByRole('button',{name:'Wystaw',exact:true}).click();
   await page.locator('#marketListForm').waitFor({state:'visible'});
+  await page.getByRole('button',{name:'Wybierz przedmiot',exact:true}).click();
+  await page.locator('#marketInventory').waitFor({state:'visible'});
+  assert.equal(await page.locator('#marketBagGrid').evaluate(grid=>grid.childElementCount),60);
+  await page.locator('#marketPickerCancel').click();
+  await page.locator('#marketInventory').waitFor({state:'hidden'});
   await page.locator('.market-tabs').getByRole('button',{name:'Moje oferty',exact:true}).click();
   await page.locator('#marketHistory').waitFor({state:'visible'});
   await page.getByRole('button',{name:'Poczta',exact:true}).click();

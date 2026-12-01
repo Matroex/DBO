@@ -149,14 +149,20 @@
   <button id="marketPrev" type="button" hidden>◀ Poprzednia</button><span id="marketPage"></span><button id="marketNext" type="button" hidden>Następna ▶</button>
  </div>
  <div class="market-body market-list-layout" data-market-panel="list" hidden>
-  <form id="marketListForm" class="market-list-form"><h3>Nowa oferta</h3><label>Przedmiot<select id="marketItem" required></select></label>
+  <form id="marketListForm" class="market-list-form"><h3>Nowa oferta</h3><select id="marketItem" hidden aria-label="Wybrany przedmiot"></select><p id="marketSelected">Wybierz przedmiot z ekwipunku.</p><button id="marketChooseItem" type="button" class="market-pick-button">Wybierz przedmiot</button>
    <div class="market-list-fields"><label>Liczba sztuk<input id="marketQuantity" type="number" min="1" max="4000" value="1" required></label><label>Cena całej oferty (złoto)<input id="marketPrice" type="number" min="1" max="999999999999" step="1" required></label></div>
-   <button type="submit" class="market-primary">Wystaw ofertę</button>
+   <button id="marketListSubmit" type="submit" class="market-primary" data-pending="1" disabled>Wystaw ofertę</button>
   </form>
   <aside class="market-breakdown"><h3>Podgląd oferty</h3><p id="marketFee">Prowizja: 10%</p></aside>
  </div>
  <div class="market-body" data-market-panel="own" hidden><h3>Aktywne oferty</h3><div id="marketOwn" class="market-offers"></div><h3 class="market-history-title">Historia handlu</h3><div id="marketHistory" class="market-history"></div></div>
  <button id="marketRefresh" type="button">Odśwież</button>
+ <dialog id="marketInventory" class="market-dialog market-inventory" aria-labelledby="marketInventoryTitle">
+  <header><h3 id="marketInventoryTitle">Wybierz przedmiot z ekwipunku</h3></header>
+  <nav aria-label="Strony ekwipunku"><button id="marketBagPrev" type="button" aria-label="Poprzednia strona ekwipunku">‹</button><span id="marketBagPage"></span><button id="marketBagNext" type="button" aria-label="Następna strona ekwipunku">›</button></nav>
+  <div class="market-picker-layout"><div class="market-grid-scroll"><div id="marketBagGrid" class="market-inventory-grid" aria-label="Kratki ekwipunku"></div></div><aside id="marketItemPreview" class="market-picker-details" aria-live="polite"></aside></div>
+  <footer><button id="marketPickerCancel" type="button">Anuluj</button><button id="marketPickerConfirm" type="button" class="market-primary" disabled>Wybierz ten przedmiot</button></footer>
+ </dialog>
 </section>
 <section data-page="ranking" class="dbi-ranking" hidden><h2>🏆 Ranking postaci</h2><form id="rankingSearchForm" class="dbi-ranking-controls"><label>Kategoria<select id="rankingCategory"><option value="exp">Doświadczenie</option><option value="level">Poziom postaci</option><option value="battlePoints">Punkty walki</option><option value="fame">Punkty sławy</option><option value="tournaments">Wygrane turnieje</option><option value="bosses">Pokonane bossy</option><option value="pvpWins">Wygrane pojedynki PvP</option><option value="dragonBalls">Zebrane smocze kule</option><option value="medals">Zdobyte medale</option><option value="achievements">Osiągnięcia</option><option value="spirit">Poziom Rozwoju Duchowego</option></select></label><label>Szukaj postaci<input id="rankingQuery" maxlength="64" type="search" placeholder="Nazwa postaci"></label><button type="submit">Szukaj / Odśwież</button></form><div class="dbi-ranking-scroll"><table class="dbi-ranking-table"><thead><tr><th>Poz.</th><th>Nazwa postaci</th><th>Gildia</th><th>Poziom</th><th id="rankingMetric">Wynik</th></tr></thead><tbody id="rankingRows"></tbody></table></div><div class="dbi-ranking-footer"><span id="rankingStatus" role="status"></span><div><button id="rankingPrev" type="button" hidden>◀ Poprzednia</button><span id="rankingPage"></span><button id="rankingNext" type="button" hidden>Następna ▶</button></div></div><dialog id="rankingProfile" aria-labelledby="rankingProfileName"><h2 id="rankingProfileName">Profil postaci</h2><p id="rankingProfileStatus" role="status"></p><div id="rankingProfileRows"></div><form method="dialog"><button type="submit">Zamknij profil</button></form></dialog></section>
 <section data-page="mail" class="dbi-mail" hidden>
