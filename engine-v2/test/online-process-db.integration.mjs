@@ -389,11 +389,11 @@ test('actual online process boots with original published world and supports two
    assert.equal(resource.status,200,image);
    assert.equal(resource.headers.get('content-type'),'image/png',image);
   }
-  const startingPosition=(await req(root(b)+'/world-position',undefined,b.token)).position;
+  const startingMap=(await req(root(b)+'/world-position',undefined,b.token)).position.mapId;
   const backdropUrls=new Set();
   try{
    for(const definition of snapshot.maps){
-    await pool.query('UPDATE character_world_location SET map_id=$1,position_x=$2,position_y=$3 WHERE character_id=$4',[definition.id,definition.spawn.x,definition.spawn.y,b.id]);
+    await pool.query('UPDATE character_world_location SET map_id=$1 WHERE character_id=$2',[definition.id,b.id]);
     const {map}=await req(root(b)+'/world-map',undefined,b.token);
     assert.equal(map.id,definition.id);
     assert.equal(map.name,definition.name);
@@ -403,7 +403,7 @@ test('actual online process boots with original published world and supports two
     if(!map.terrain&&map.art)backdropUrls.add(map.art);
    }
   }finally{
-   await pool.query('UPDATE character_world_location SET map_id=$1,position_x=$2,position_y=$3 WHERE character_id=$4',[startingPosition.mapId,startingPosition.x,startingPosition.y,b.id]);
+   await pool.query('UPDATE character_world_location SET map_id=$1 WHERE character_id=$2',[startingMap,b.id]);
   }
   for(const art of backdropUrls){
    const image=await fetch(base+'/engine-art/'+art.slice(7));
