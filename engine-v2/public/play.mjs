@@ -22,6 +22,7 @@ const options=(id,values)=>$(id).replaceChildren(...values.map(([value,label])=>
 function preserveOptions(id,values){const previous=$(id).value;options(id,values);if(values.some(([value])=>value===previous))$(id).value=previous;}
 options('attribute',Object.entries(labels).slice(0,5));options('hours',[1,2,3,4,5,6].map(n=>[n,n]));options('minutes',[1,5,30,60,120].map(n=>[n,n===60?'1 godzina':n===120?'2 godziny':n+' minut']));$('minutes').value='60';options('slot',slots.map(s=>[s,s]));
 let busy=false,view=null,world=null,upgradeSelection=null,layout=null,lastActivityRefresh=0,lastBattleAttempt=0,battlePollPaused=false,lootRecovery=null,lootReceipt=null;
+let battlePollTask=null;
 const selectedQuest=()=>world?.catalog?.find(q=>q.id===$('questId').value);
 const id=()=>$('character').value;
 function lines(target,values){$(target).replaceChildren(...values.map(value=>{const p=document.createElement('p');p.textContent=value;return p;}));}
@@ -852,7 +853,7 @@ $('knowledgeKind').onchange=()=>void refreshKnowledge(1);
 $('knowledgePrev').onclick=()=>void refreshKnowledge(Math.max(1,knowledgePage-1));
 $('knowledgeNext').onclick=()=>void refreshKnowledge(knowledgePage+1);
 const knowledgeButton=document.createElement('button');knowledgeButton.type='button';knowledgeButton.dataset.pending='1';knowledgeButton.disabled=true;knowledgeButton.textContent='BAZA WIEDZY';$('nav').append(knowledgeButton);
-function renderHud(){
+function renderHud(navigate=true){
  const p=view.profile,v=view.combat?.vitals;
  $('name').textContent=p.name;$('level').textContent=p.level;$('hudAvatar').textContent=Array.from(p.name)[0]??'';
  for(const [key,cur,max] of [['Hp',v?.hp,v?.maxHp],['Ki',v?.ki,v?.maxKi]]){
@@ -869,7 +870,7 @@ function renderHud(){
  }
  const progression=p.progression;
  const needed=BigInt(progression?.required??0),earned=BigInt(p.experience??0),ballCount=10;
- $('balls').replaceChildren(...Array.from({length:ballCount},(_,i)=>{
+ syncBattleChildren($('balls'),Array.from({length:ballCount},(_,i)=>{
   const ball=document.createElement('span');
   const filled=progression?.capped||(needed>0n&&earned*BigInt(ballCount)>=needed*BigInt(i+1));
   ball.className=filled?'ball active':'ball';
@@ -880,7 +881,7 @@ function renderHud(){
  const formatExp=value=>BigInt(value??0).toLocaleString('pl-PL');
  $('expText').textContent=progression?.capped?'Maksymalny poziom ('+progression.maxLevel+')':
   formatExp(earned)+' / '+formatExp(needed)+' EXP · Brakuje '+formatExp(progression?.remaining)+' EXP';
- showPage(currentPage,currentLabel);
+ if(navigate)showPage(currentPage,currentLabel);
 }
 function render(){
  if(!api.authenticated()){pendingGmOperations.clear();gmMailAllowed=false;resetGmStudio();gmMailButton.hidden=true;$('gmMailForm').reset();resetGmMailChoices();$('gmMailStatus').textContent='';$('gmStatForm').reset();$('gmStatStatus').textContent='';}
@@ -1351,6 +1352,10 @@ function renderWorld(){
  for(const button of $('movementPad').querySelectorAll('button'))button.disabled=movementBlocked||!p;
  $('portal').disabled=movementBlocked||!$('portalId').value;
  updateBattleStart();
+ renderBattleControls();
+}
+function renderBattleControls(){
+ const w=world,b=w?.battle;
  $('battleStop').disabled=busy||!w?.available||b?.status!=='running';
  $('battleSettle').disabled=$('battleStop').disabled||!!b?.manualTower;
  $('battleBeans').hidden=b?.status!=='running'||!!b?.manualTower;
@@ -1433,7 +1438,20 @@ function battleMeter(label,value,max,kind){
  const row=document.createElement('div'),caption=document.createElement('span'),bar=document.createElement('progress');row.className='engine-battle-meter '+kind;
  caption.textContent=label+': '+displayNumber(value)+' / '+displayNumber(max);bar.max=Math.max(1,Number(max)||1);bar.value=Math.max(0,Math.min(bar.max,Number(value)||0));bar.setAttribute('aria-label',caption.textContent);row.append(caption,bar);return row;
 }
-let previousBattleVitals=null;
+// Reuse existing battle elements during polling; do not replace portrait images or progress bars.
+function syncBattleChildren(parent,children){
+ for(let i=0;i<children.length;i++){
+  const next=children[i],current=parent.childNodes[i];
+  if(!current){parent.append(next);continue;}
+  if(current.nodeType!==next.nodeType||current.nodeName!==next.nodeName){current.replaceWith(next);continue;}
+  if(current.nodeType===3){if(current.nodeValue!==next.nodeValue)current.nodeValue=next.nodeValue;continue;}
+  for(const name of current.getAttributeNames())if(!next.hasAttribute(name))current.removeAttribute(name);
+  for(const name of next.getAttributeNames()){const value=next.getAttribute(name);if(current.getAttribute(name)!==value)current.setAttribute(name,value);}
+  syncBattleChildren(current,Array.from(next.childNodes));
+ }
+ while(parent.childNodes.length>children.length)parent.lastChild.remove();
+}
+let previousBattleVitals=null,battleLootSignature=null;
 function battleEffects(target,effects){
  const row=document.createElement('div');row.className='engine-battle-effects';
  for(const [label,kind] of effects){const tag=document.createElement('span');tag.className='engine-effect '+kind;tag.textContent=label;row.append(tag);}
@@ -1449,13 +1467,13 @@ function renderBattlePanel(w){
  if(b?.id!==shownBattleId){shownBattleId=b?.id??null;hiddenBattleId=null;lootSelection.clear();}
  syncWorldBattleWindow(b);
  $('manualTower').hidden=!b?.manualTower;$('battleEnemies').hidden=!!b?.manualTower;
- if(!b){previousBattleVitals=null;return;}
+ if(!b){previousBattleVitals=null;battleLootSignature=null;return;}
  const previous=previousBattleVitals?.id===b.id?previousBattleVitals:null;
  const changed=previous&&previous.version!==b.version;
  $('battleLocation').textContent=b.manualTower?'Wysoka Wieża · piętro '+b.manualTower.floor+'/5':b.dungeon?'Wysoka Wieża · piętro '+b.dungeon.floor+'/'+b.dungeon.floors+' · fala '+b.dungeon.wave+'/'+b.dungeon.waves:w.map?.name??'Świat';
  const outcomes={win:'Zwycięstwo',loss:'Porażka',expired:'Czas walki upłynął',stopped:'Walka przerwana'};
  $('battleTitle').textContent=b.status==='running'?'Trwająca walka':outcomes[b.outcome]??'Walka zakończona';
- const hero=$('battleHero');hero.replaceChildren();
+ const hero=document.createElement('div');
  const name=document.createElement('strong'),meters=document.createElement('div');
  name.className='world-character-name';name.textContent=view?.profile?.name??'Wojownik';meters.className='world-hero-grid';
  const vitals=b.manualTower??b.hero;
@@ -1463,7 +1481,8 @@ function renderBattlePanel(w){
  if(b.manualTower)renderManualTower(b.manualTower,b.status==='running');
  if(b.status==='running'&&b.hero.greenRemainingMs>0)battleEffects(hero,[['Zielona fasolka · '+Math.ceil(b.hero.greenRemainingMs/1000)+' s','green']]);
  if(changed)battleHpChange(hero,previous.heroHp,b.hero.hp);
- const enemies=$('battleEnemies');enemies.replaceChildren();enemies.style.setProperty('--enemy-count',String(Math.max(1,Math.min(3,b.enemies.length))));
+ syncBattleChildren($('battleHero'),Array.from(hero.childNodes));
+ const enemies=document.createElement('div');$('battleEnemies').style.setProperty('--enemy-count',String(Math.max(1,Math.min(3,b.enemies.length))));
  for(const enemy of b.enemies){
   const card=document.createElement('article'),title=document.createElement('strong'),level=document.createElement('small');
   card.className='world-enemy'+(enemy.hp<=0?' defeated':'');title.textContent=enemy.name??w.map?.encounters?.find(e=>e.id===enemy.id)?.name??enemy.id;level.textContent=enemy.level?'Poziom '+enemy.level:enemy.hp<=0?'Pokonany':'';
@@ -1472,9 +1491,10 @@ function renderBattlePanel(w){
   battleEffects(card,effects);
   if(changed)battleHpChange(card,previous.enemies.get(enemy.slot??enemy.id),enemy.hp);enemies.append(card);
  }
+ syncBattleChildren($('battleEnemies'),Array.from(enemies.childNodes));
  previousBattleVitals={id:b.id,version:b.version,heroHp:b.hero.hp,enemies:new Map(b.enemies.map(e=>[e.slot??e.id,e.hp]))};
  const totals=$('battleTotals'),elapsed=Math.max(1,(b.processedThrough-b.started)/1000);
- totals.replaceChildren(...[['Pokonane potwory',b.kills],['Zdobyte złoto',b.earnedGold],['Zdobyte przedmioty',b.lootCount??b.pendingLoot.reduce((sum,item)=>sum+item.quantity,0)],['Zadane obrażenia',b.totalDamage],['Średnie obrażenia/s',b.totalDamage==null?null:b.totalDamage/elapsed],['Zdobyte doświadczenie',b.earnedXp]].map(([label,value])=>{
+ syncBattleChildren(totals,[['Pokonane potwory',b.kills],['Zdobyte złoto',b.earnedGold],['Zdobyte przedmioty',b.lootCount??b.pendingLoot.reduce((sum,item)=>sum+item.quantity,0)],['Zadane obrażenia',b.totalDamage],['Średnie obrażenia/s',b.totalDamage==null?null:b.totalDamage/elapsed],['Zdobyte doświadczenie',b.earnedXp]].map(([label,value])=>{
   const card=document.createElement('div'),amount=document.createElement('strong'),caption=document.createElement('small');
   amount.textContent=displayNumber(value);caption.textContent=label;card.append(amount,caption);return card;
  }));
@@ -1488,13 +1508,16 @@ function renderBattlePanel(w){
    return line;
   }));
  }
- const loot=$('battleLoot');loot.replaceChildren();
+ const loot=$('battleLoot');
  const selectable=(b.pendingLoot??[]).filter(i=>i.sellable===true);const valid=new Set(selectable.map(i=>i.index));for(const index of lootSelection)if(!valid.has(index))lootSelection.delete(index);
  const recovering=!!lootRecovery&&lootRecovery.character===id();
  $('battleSaleControls').hidden=b.status!=='finished'||b.lootClaimed||!b.pendingLoot.length;
  $('lootKeepAll').disabled=busy||recovering;$('lootSellAll').disabled=busy||recovering||!selectable.length;
  const saleTotal=selectable.filter(i=>lootSelection.has(i.index)).reduce((sum,i)=>sum+BigInt(i.saleGold),0n);
  $('lootSaleSummary').textContent='Sprzedaż: '+displayNumber(saleTotal.toString())+' złota · reszta trafi do plecaka.';
+ const lootSignature=JSON.stringify([b.id,b.status,b.lootClaimed,b.pendingLoot,Array.from(lootSelection),busy,recovering]);
+ if(lootSignature!==battleLootSignature){
+ battleLootSignature=lootSignature;loot.replaceChildren();
  for(const item of b.pendingLoot??[]){
   const known=(view.inventory.items??[]).find(i=>i.definition_id===item.definitionId)?.definition;
   const tile=document.createElement('div'),name=document.createElement('span'),quantity=document.createElement('strong');tile.className='engine-battle-loot quality-'+item.qualityId;
@@ -1503,6 +1526,7 @@ function renderBattlePanel(w){
   if(item.sellable){const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=lootSelection.has(item.index);check.disabled=busy||recovering;check.onchange=()=>{if(check.checked)lootSelection.add(item.index);else lootSelection.delete(item.index);renderBattlePanel(w);};label.append(check,document.createTextNode('Sprzedaj · '+displayNumber(item.saleGold)+' złota'));tile.append(label);}else{const note=document.createElement('small');note.textContent='Zachowaj';tile.append(note);}loot.append(tile);
  }
  if(!loot.children.length)loot.textContent=b.status==='running'?'Łup zostanie udostępniony po zakończeniu walki.':b.lootClaimed?'Łup odebrany.':'Brak łupu.';
+ }
  $('battleStop').hidden=b.status!=='running';$('battleSettle').hidden=b.status!=='running'||!battlePollPaused;$('battleClaim').hidden=b.status!=='finished'||b.lootClaimed||!b.pendingLoot.length;
 }
 $('lootKeepAll').onclick=()=>{lootSelection.clear();renderBattlePanel(world);};
@@ -1805,7 +1829,7 @@ async function roster(){
  }
  await refresh();if(id())void showTrainingPreview();
 }
-async function run(fn){if(busy)return;busy=true;render();$('status').textContent='';$('gameStatus').textContent='';try{await fn();}catch(e){$('status').textContent='Błąd: '+e.message;$('rosterStatus').textContent='Błąd: '+e.message;$('gameStatus').textContent=({bag_slot_occupied:'Przedmiot nie mieści się w wybranym miejscu.',dungeon_level_required:'Wyzwanie Wysokiej Wieży jest dostępne od 50. poziomu.',dungeon_daily_limit:'Dzisiejsze wejście do Wysokiej Wieży zostało wykorzystane.'})[e.message]??'Błąd: '+e.message;if(!api.authenticated()){view=world=null;options('character',[]);}}finally{busy=false;render();}}
+async function run(fn){if(busy)return;busy=true;render();$('status').textContent='';$('gameStatus').textContent='';try{if(battlePollTask)await battlePollTask;await fn();}catch(e){$('status').textContent='Błąd: '+e.message;$('rosterStatus').textContent='Błąd: '+e.message;$('gameStatus').textContent=({bag_slot_occupied:'Przedmiot nie mieści się w wybranym miejscu.',dungeon_level_required:'Wyzwanie Wysokiej Wieży jest dostępne od 50. poziomu.',dungeon_daily_limit:'Dzisiejsze wejście do Wysokiej Wieży zostało wykorzystane.'})[e.message]??'Błąd: '+e.message;if(!api.authenticated()){view=world=null;options('character',[]);}}finally{busy=false;render();}}
 let registering=false;
 const rememberedLoginKey='dboidle_remembered_login';
 function restoreRememberedLogin(){
@@ -2076,18 +2100,48 @@ setInterval(()=>{
  renderActivityClock();
  if(!world?.battle?.manualTower&&!battlePollPaused&&battleRefreshDue(world,Date.now(),lastBattleAttempt)){
   lastBattleAttempt=Date.now();
-  void run(async()=>{
-   const character=id(),battleId=world.battle.id;
+  if(battlePollTask)return;
+  const character=id(),battleId=world.battle.id;
+  const poll=async()=>{
    try{
+    const before=world.battle;
     const {battle}=await api.settleBattle(character,battleId);
     if(!battle||battle.id!==battleId)throw Error('invalid_battle_response');
+    if(id()!==character||world?.battle?.id!==battleId)return;
+    // Commands wait for this read to finish, but the polling request itself never sets global busy.
+    if(battle.status!=='running'){
+     const [next,nextWorld]=await Promise.all([api.snapshot(character),api.worldSnapshot(character)]);
+     if(id()!==character||world?.battle?.id!==battleId)return;
+     view=next;world=nextWorld;lastActivityRefresh=Date.now();
+     if(!busy)render();
+     return;
+    }
     world={...world,battle};
-    await refresh();
-   }catch(e){battlePollPaused=true;throw e;}
-  });
+    // Paint authoritative HP/​KI immediately; other player data is refreshed without rebuilding the page.
+    if(view?.combat?.vitals)view={...view,combat:{...view.combat,vitals:{...view.combat.vitals,...battle.hero}}};
+    if(!busy){renderHud(false);renderBattleControls();}
+    const killed=battle.kills!==before.kills;
+    const [profile,inventory,combat,questData]=await Promise.all([api.profile(character),api.inventory(character),api.combatStats(character),killed?api.questCatalog(character):null]);
+    if(id()!==character||world?.battle?.id!==battleId)return;
+    view={...view,profile,inventory,combat};
+    if(questData)world={...world,catalog:questData.catalog??[]};
+    if(!busy){
+     renderHud(false);renderBattleControls();
+     if(currentPage==='quests'&&questData)renderQuestJournal(world);
+     if(currentPage==='inventory')renderInventory();
+     if(['dashboard','stats','profile'].includes(currentPage))renderCharacterPanels();
+    }
+   }catch(e){
+    if(id()!==character||world?.battle?.id!==battleId)return;
+    battlePollPaused=true;
+    $('gameStatus').textContent='Błąd synchronizacji walki: '+e.message;
+    if(!busy)renderBattleControls();
+   }
+  };
+  battlePollTask=poll().finally(()=>{battlePollTask=null;});
   return;
  }
- if(!activityRefreshDue(view,Date.now(),lastActivityRefresh))return;
+ if(battlePollTask||!activityRefreshDue(view,Date.now(),lastActivityRefresh))return;
  lastActivityRefresh=Date.now();
  void run(async()=>{
   const character=id();
