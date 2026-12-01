@@ -1424,10 +1424,10 @@ $('worldPrepStart').onclick=()=>run(async()=>{
 let hiddenBattleId=null,shownBattleId=null,lootSelection=new Set();
 function syncWorldBattleWindow(battle){
  const dialog=$('engineBattlePanel');
- const visible=currentPage==='world'&&!$('game').hidden&&battle&&hiddenBattleId!==battle.id;
+ const visible=currentPage==='world'&&!$('game').hidden&&battle&&!battle.lootClaimed&&hiddenBattleId!==battle.id;
  if(visible&&!dialog.open&&!document.querySelector('dialog[open]'))dialog.showModal();
  else if(!visible&&dialog.open)dialog.close();
- $('battleShow').hidden=!battle||hiddenBattleId!==battle.id;
+ $('battleShow').hidden=!battle||battle.lootClaimed||hiddenBattleId!==battle.id;
 }
 function battleMeter(label,value,max,kind){
  const row=document.createElement('div'),caption=document.createElement('span'),bar=document.createElement('progress');row.className='engine-battle-meter '+kind;
@@ -1473,11 +1473,21 @@ function renderBattlePanel(w){
   if(changed)battleHpChange(card,previous.enemies.get(enemy.slot??enemy.id),enemy.hp);enemies.append(card);
  }
  previousBattleVitals={id:b.id,version:b.version,heroHp:b.hero.hp,enemies:new Map(b.enemies.map(e=>[e.slot??e.id,e.hp]))};
- const totals=$('battleTotals');
- totals.replaceChildren(...[['Pokonane potwory',b.kills],['Zdobyte złoto',b.earnedGold],['Zdobyte przedmioty',b.lootCount??b.pendingLoot.reduce((sum,item)=>sum+item.quantity,0)],['Zdobyte doświadczenie',b.earnedXp]].map(([label,value])=>{
+ const totals=$('battleTotals'),elapsed=Math.max(1,(b.processedThrough-b.started)/1000);
+ totals.replaceChildren(...[['Pokonane potwory',b.kills],['Zdobyte złoto',b.earnedGold],['Zdobyte przedmioty',b.lootCount??b.pendingLoot.reduce((sum,item)=>sum+item.quantity,0)],['Zadane obrażenia',b.totalDamage],['Średnie obrażenia/s',b.totalDamage==null?null:b.totalDamage/elapsed],['Zdobyte doświadczenie',b.earnedXp]].map(([label,value])=>{
   const card=document.createElement('div'),amount=document.createElement('strong'),caption=document.createElement('small');
   amount.textContent=displayNumber(value);caption.textContent=label;card.append(amount,caption);return card;
  }));
+ $('worldBattleLog').hidden=!!b.manualTower;
+ const log=$('worldBattleLogRows');
+ if(changed||!previous){
+  const actions={attack:'Atak',technique:'Technika',bleed:'Krwawienie',dodge:'Unik'};
+  log.replaceChildren(...(b.log??[]).map(event=>{
+   const line=document.createElement('p');line.className=event.side==='hero'?'battle-log-hero':'battle-log-enemy';
+   line.textContent=(event.side==='hero'?'Wojownik':'Przeciwnik')+' · '+(actions[event.kind]??event.kind)+(event.kind==='dodge'?'':' · '+displayNumber(event.damage)+' obrażeń')+(event.critical?' · krytyczne':'');
+   return line;
+  }));
+ }
  const loot=$('battleLoot');loot.replaceChildren();
  const selectable=(b.pendingLoot??[]).filter(i=>i.sellable===true);const valid=new Set(selectable.map(i=>i.index));for(const index of lootSelection)if(!valid.has(index))lootSelection.delete(index);
  const recovering=!!lootRecovery&&lootRecovery.character===id();

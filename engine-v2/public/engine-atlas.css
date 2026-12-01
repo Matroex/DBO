@@ -4622,3 +4622,10 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 #game #engineBattlePanel .world-summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
 #game #engineBattlePanel .world-summary-grid>div{background:#181c1f;border:1px solid #554937;border-radius:4px;padding:8px 10px;text-align:center}
 @media(max-width:680px){#game #engineBattlePanel.world-modal{padding:10px;max-height:94vh}#game #engineBattlePanel .world-enemies{gap:6px}}
+
+#game #worldBattleLog{background:#181c1f;border:1px solid #554937;border-radius:4px;padding:8px 10px}
+#game #worldBattleLog summary{cursor:pointer;color:#f0d7a1}
+#game #worldBattleLogRows{max-height:160px;overflow:auto}
+#game #worldBattleLogRows p{margin:4px 0}
+#game .battle-log-hero{color:#abd7f6}
+#game .battle-log-enemy{color:#f3a5a9}

@@ -40,3 +40,12 @@ test('dungeon advances to a new wave and wins only after clearing the last comma
  assert.equal(s.kills,3);
  assert.deepEqual(kills,['a','b','commander']);
 });
+
+test('world fights retain a bounded log of damage and post authoritative totals',()=>{
+ const s=battle();s.enemies=[enemy('boss',50000)];
+ advanceWorldBattle(s,60000,context(()=>{}),5000);
+ assert.ok(s.log.length>0&&s.log.length<=60);
+ const hit=s.log.find(event=>event.side==='hero'&&event.kind==='attack');
+ assert.ok(hit&&hit.damage>0);
+ assert.ok(s.totalDamage>=hit.damage);
+});
