@@ -1354,7 +1354,7 @@ function renderWorld(){
  updateBattleStart();
  renderBattleControls();
 }
-function renderBattleControls(){
+function renderBattleControls(paint=true){
  const w=world,b=w?.battle;
  $('battleStop').disabled=busy||!w?.available||b?.status!=='running';
  $('battleSettle').disabled=$('battleStop').disabled||!!b?.manualTower;
@@ -1366,7 +1366,7 @@ function renderBattleControls(){
  const receipt=lootReceipt?.characterId===id()?lootReceipt:null;
  $('lootReceipt').textContent=recovery?'Odbiór niepotwierdzony. Sprawdź wynik tej samej operacji.':receipt?'Serwer potwierdził odbiór łupu'+(receipt.replayed?' (odzyskano potwierdzenie)':'')+'. Pozycje ekwipunku: '+receipt.items.length+'. Sprzedaż: '+displayNumber(receipt.soldGold)+' złota.':' ';
  $('battleAutoStatus').textContent=b?.status==='running'?(b.manualTower?'Sterowanie ręczne':battlePollPaused?'Automatyczna synchronizacja wstrzymana — odśwież stan walki.':'Automatyczna synchronizacja aktywna'):(b?.status==='finished'?'Wynik: '+(b.outcome??'—'):'');
- renderBattlePanel(w);
+ if(paint)renderBattlePanel(w);
 }
 const worldPrep=$('worldPreparation'),prepBeans=[
  ['red','Czerwona Fasolka Zen','HP','redAt'],['blue','Niebieska Fasolka Zen','KI','blueAt'],['green','Zielona Fasolka Zen',null,'greenMinutes']
@@ -2099,8 +2099,8 @@ setInterval(()=>{
  if(!api.authenticated()||!view||busy||document.hidden)return;
  renderActivityClock();
  if(!world?.battle?.manualTower&&!battlePollPaused&&battleRefreshDue(world,Date.now(),lastBattleAttempt)){
-  lastBattleAttempt=Date.now();
   if(battlePollTask)return;
+  lastBattleAttempt=Date.now();
   const character=id(),battleId=world.battle.id;
   const poll=async()=>{
    try{
@@ -2126,7 +2126,7 @@ setInterval(()=>{
     view={...view,profile,inventory,combat};
     if(questData)world={...world,catalog:questData.catalog??[]};
     if(!busy){
-     renderHud(false);renderBattleControls();
+     renderHud(false);renderBattleControls(false);
      if(currentPage==='quests'&&questData)renderQuestJournal(world);
      if(currentPage==='inventory')renderInventory();
      if(['dashboard','stats','profile'].includes(currentPage))renderCharacterPanels();
@@ -2357,20 +2357,27 @@ setInterval(async()=>{
  if(!manualBattleVisible()){manualBattleId=null;resetManualControls();return;}
  const battle=world.battle;
  if(manualBattleId!==battle.id){manualBattleId=battle.id;manualTickAt=performance.now();return;}
- if(busy)return;
+ if(busy||battlePollTask)return;
  const ticks=Math.min(8,Math.floor((performance.now()-manualTickAt)/25));
  if(ticks<1)return;
- const inputs=Array(ticks).fill(manualWalkPointer||manualWalkKeys.size?1:0);
- inputs[0]|=manualAction;manualAction=0;busy=true;
- try{
-  const data=await api.stepManualTower(id(),battle.id,battle.manualTower.tick,inputs);
-  manualTickAt+=ticks*25;world={...world,battle:data.battle};
-  if(data.battle.status==='finished')await refresh();
- }catch(error){
-  try{await refresh();}catch{}
-  if(error.message!=='dungeon_tick_conflict')$('gameStatus').textContent='Wysoka Wieża: '+error.message;
-  manualTickAt=performance.now();
- }finally{busy=false;renderWorld();}
+ const character=id(),inputs=Array(ticks).fill(manualWalkPointer||manualWalkKeys.size?1:0);
+ inputs[0]|=manualAction;manualAction=0;
+ const step=async()=>{
+  try{
+   const data=await api.stepManualTower(character,battle.id,battle.manualTower.tick,inputs);
+   if(id()!==character||world?.battle?.id!==battle.id)return;
+   manualTickAt+=ticks*25;world={...world,battle:data.battle};
+   if(data.battle.status==='finished'){await refresh();if(!busy)render();}
+   else if(!busy)renderBattleControls();
+  }catch(error){
+   if(id()!==character||world?.battle?.id!==battle.id)return;
+   try{await refresh();}catch{}
+   if(error.message!=='dungeon_tick_conflict')$('gameStatus').textContent='Wysoka Wieża: '+error.message;
+   manualTickAt=performance.now();
+   if(!busy)render();
+  }
+ };
+ battlePollTask=step().finally(()=>{battlePollTask=null;});
 },125);
 
 const rail=$('nav'),railFlyout=$('dbiNavFlyout');
