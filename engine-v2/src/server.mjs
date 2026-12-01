@@ -77,7 +77,8 @@ const playerAssets=new Map([
 ]);
 const smithAssets=new Map([
  ['/smith',['smith.html','text/html; charset=utf-8']],
- ['/smith.mjs',['smith.mjs','text/javascript; charset=utf-8']]
+ ['/smith.mjs',['smith.mjs','text/javascript; charset=utf-8']],
+ ['/smith-legacy.css',['smith-legacy.css','text/css; charset=utf-8']]
 ]);
 const worldLabAssets=new Map([
  ['/world-lab',['../public/world-lab.html','text/html; charset=utf-8']],
@@ -198,6 +199,11 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
      'ui/forge/button-quality-premium.svg',
      'ui/upgrade/astral-capsule-premium.webp',
      'ui/upgrade/upgrade-laboratory.webp',
+     'ui/upgrade/astral-capsule.svg',
+     'ui/upgrade/icon-chance.svg',
+     'ui/upgrade/icon-cost.svg',
+     'ui/upgrade/icon-materials.svg',
+     'ui/upgrade/icon-parameters.svg',
      'ui/mapa/ornament.webp',
      'ui/mapa/pejzaz.webp',
      'ui/profile-gold-silhouette.webp',

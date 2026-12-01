@@ -4,7 +4,7 @@ import {loadGuildBonuses} from '../character/guild-bonuses.mjs';
 import {passiveSkillBonuses} from '../battle/passive-skills.mjs';
 import {createHash,randomInt} from 'node:crypto';
 import {quoteUpgrade,resolveUpgrade} from '../../dist/domain/upgrade.js';
-import {validateItemScalingRules} from '../../dist/domain/item-scaling.js';
+import {validateItemScalingRules,scaleItem,isEndlessEquipment} from '../../dist/domain/item-scaling.js';
 import {resolveSmithBonuses} from '../../dist/domain/smith-bonuses.js';
 import {smithProfessionProgress} from '../../dist/domain/smith-profession.js';
 import {quoteQuality,qualityRecipeTier,validateQualityRecipes,defaultQualityRecipes} from '../../dist/domain/quality-upgrade.js';
@@ -83,6 +83,17 @@ async function loadContext(db,characterId,race,bonuses){
  return {revision,definitions,scaling,profession,context:{race,catalog,bonuses,overrides,qualityRecipes,smithRules}};
 }
 
+// Podgląd parametrów bazowych (teraz / po operacji) dla panelu jak w głównej wersji gry. Tylko do wyświetlania.
+function previewStats(scaling,source,row,quality,kind,quote){
+ try{
+  const endless=isEndlessEquipment(row.definition_id),inheritance=row.attributes?.inheritance??{},base=source.base??{};
+  const current=scaleItem(scaling,base,quality,row.upgrade_level,true,true,inheritance,endless);
+  let next=null;
+  if(kind==='quality'&&quote.qualityId)next=scaleItem(scaling,base,qualityRecipeTier(quote.qualityId),row.upgrade_level,true,true,inheritance,endless);
+  else if(kind!=='quality'&&!quote.requiresReforge)next=scaleItem(scaling,base,quality,row.upgrade_level+1,true,true,inheritance,endless);
+  return {current,next};
+ }catch{return null;}
+}
 function itemQuality(source,row,scaling){
  if(source?.stackable!==false||typeof source.slot!=='string'||!Array.isArray(source.qualityIds))return -1;
  const quality=source.qualityIds.includes(row.quality_id)?qualityRecipeTier(row.quality_id):-1;
@@ -99,7 +110,7 @@ export async function listBagUpgrades(pool,{accountId,characterId,kind='upgrade'
   if(!character)throw Error('Character missing');
   await settleSpiritJob(db,characterId);
   const {revision,definitions,scaling,profession,context}=await loadContext(db,characterId,character.race_id);
-  const {rows}=await db.query('SELECT id,definition_id,upgrade_level,quality_id,quantity FROM inventory_items WHERE character_id=$1 AND bag_slot IS NOT NULL ORDER BY bag_slot',[characterId]);
+  const {rows}=await db.query('SELECT id,definition_id,upgrade_level,quality_id,quantity,attributes FROM inventory_items WHERE character_id=$1 AND bag_slot IS NOT NULL ORDER BY bag_slot',[characterId]);
   const {rows:[wallet]}=await db.query("SELECT balance FROM wallets WHERE character_id=$1 AND currency_id='gold'",[characterId]);
   const quantityById=new Map();
   for(const row of rows)quantityById.set(row.definition_id,(quantityById.get(row.definition_id)??0n)+BigInt(row.quantity));
@@ -113,6 +124,8 @@ export async function listBagUpgrades(pool,{accountId,characterId,kind='upgrade'
    if(!quote||quote.requiresReforge&&!quote.targetId)continue;
    items.push({id:row.id,name:source.name??row.definition_id,image:source.image??null,level:row.upgrade_level,qualityId:row.quality_id,quote,quoteKey:quoteKey(revision,row,quote),
     targetName:quote.targetId?(definitions.get(quote.targetId)?.name??quote.targetId):null,
+    targetImage:quote.targetId?(definitions.get(quote.targetId)?.image??null):null,
+    preview:previewStats(scaling,source,row,quality,kind,quote),
     materials:quote.materials.map(entry=>({...entry,name:definitions.get(entry.id)?.name??entry.id,image:definitions.get(entry.id)?.image??null,
      available:((quantityById.get(entry.id)??0n)-(entry.id===row.definition_id?BigInt(row.quantity):0n)).toString()}))});
   }

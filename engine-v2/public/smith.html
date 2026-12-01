@@ -1,213 +1,127 @@
 <!doctype html>
 <html lang="pl">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kowalstwo · DBO Engine v2</title>
+<!-- Oprawa ekranów Ulepszanie i Kowalstwo pochodzi z gałęzi main (css/style.css, realm.css, atlas.css). -->
+<link rel="stylesheet" href="/smith-legacy.css">
 <style>
- :root { color-scheme: dark; background: #141616; color: #f2ebdd; font: 1rem system-ui, sans-serif }
- body { margin: 0; padding: clamp(1rem, 5vw, 4rem) }
- main { max-width: 46rem; margin: auto }
- h1 { font: bold clamp(2.4rem, 6vw, 4rem) Georgia, serif; margin: 0 0 1.5rem }
- section, form { background: #202423; border: 1px solid #42443c; padding: 1.25rem; border-radius: .5rem }
- label { display: block; margin-bottom: 1rem }
- input, select, button { box-sizing: border-box; font: inherit; padding: .6rem; border: 1px solid #716b5d; border-radius: .25rem }
- input, select { display: block; width: 100%; margin-top: .35rem; background: #161a19; color: inherit }
- button { background: #e6b969; color: #221908; font-weight: 650; cursor: pointer }
- button:disabled { opacity: .55; cursor: default }
- #logout { margin-top: 1rem; background: transparent; color: inherit }
- :focus-visible { outline: 2px solid #f5cc86; outline-offset: 3px }
- #status { min-height: 1.5em }
- li { margin-block: .3rem }
- .plan-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:.5rem;margin:.6rem 0 1rem }
- .plan-tile { background:#191f21;color:inherit;border:1px solid #59636a;text-align:left;min-height:70px;font-size:.85rem;overflow-wrap:anywhere }
- .plan-tile[aria-pressed=true] { border-color:#e6b969;box-shadow:inset 0 0 0 1px #e6b969 }
- .plan-tile[data-drop=valid] { outline:2px solid #63c98d;outline-offset:-3px }
- .plan-tile[data-drop=invalid] { opacity:.45 }
- .plan-tile[data-hover=true] { background:#284b37 }
- .plan-tile small { display:block;color:#b6c3c8;margin-top:.3rem }
- .plan-tile[data-quality=epic] { border-left:4px solid #d84444 }
- .plan-tile[data-quality=legendary] { border-left:4px solid #e6b969 }
- .plan-tile[data-quality=rare] { border-left:4px solid #55a96a }
+/* ---- Style osadzane dynamicznie w main (app.js: #dbi-upgrade-style) ---- */
+.dbi-upgrade{padding:18px 22px;min-height:700px;color:#e9dfcb}
+.dbi-upgrade h2{text-align:center;margin:0 0 12px;color:#e5bb75}
+.dbi-upgrade hr{border:0;border-top:1px solid #52606b;margin:0 0 28px}
+.dbi-upgrade-layout{display:grid;grid-template-columns:minmax(270px,1fr) minmax(360px,440px);gap:26px;align-items:start}
+.dbi-upgrade-work{display:flex;flex-direction:column;align-items:flex-start;gap:15px}
+.dbi-upgrade-main{display:flex;align-items:flex-start;gap:18px;flex-wrap:wrap}
+.dbi-reforge-result{display:flex;align-items:center;gap:10px;margin:8px 0}.dbi-reforge-result .dbi-item-image{width:52px;height:52px;object-fit:contain}.dbi-reforge-result p{margin:0}.dbi-reforge-result small{display:block;margin-top:4px;color:#c9bd9b}
+.dbi-upgrade-target{display:flex;flex-direction:column;align-items:center;gap:8px;width:210px;color:#d8c49f}
+.dbi-upgrade-target .dbi-upgrade-slot{box-sizing:border-box;width:190px;height:190px;min-width:190px;min-height:190px;border:1px solid #927346;background:#101e2b;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+.dbi-upgrade-target .dbi-upgrade-slot.drop-target{outline:3px solid #e4b667;outline-offset:3px}
+.dbi-upgrade-target .dbi-upgrade-slot.occupied{cursor:pointer}
+.dbi-upgrade-target .dbi-upgrade-slot img.dbi-item-image{display:block;box-sizing:border-box;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;object-position:center;flex:0 1 auto;padding:5px}
+.dbi-upgrade-target strong{font-size:12px;text-align:center;line-height:1.3}
+.dbi-upgrade-target small{display:block;font-size:12px;line-height:1.5;text-align:center}
+.dbi-upgrade-dust{border:1px solid #586575;background:#14222e;border-radius:5px;min-width:84px;padding:9px;text-align:center}
+.dbi-upgrade-dust img{display:block;width:46px;height:46px;object-fit:contain;margin:0 auto 5px}
+.dbi-upgrade-dust span{display:block;font-size:12px}
+.dbi-upgrade-materials{display:flex;gap:10px;width:210px;justify-content:center;box-sizing:border-box}
+.dbi-upgrade-materials .dbi-material-slot{box-sizing:border-box;width:51px;height:51px;border:1px solid #69737b;background:#101e2b;border-radius:3px}
+.dbi-upgrade-action{width:190px;margin-left:10px;min-height:38px;background:#876a39;border:1px solid #b39357;color:#e9e1cf;border-radius:4px;cursor:pointer}.dbi-upgrade-action:disabled{cursor:not-allowed;opacity:.65}
+.dbi-upgrade-note{font-size:12px;color:#aab5c2;max-width:420px}
+.dbi-reforger-count{box-sizing:border-box;width:190px;margin-left:10px;text-align:center;margin-top:0;margin-bottom:0}
+.dbi-upgrade-inv{border:1px solid #38516a;background:#102434;border-radius:5px;padding:16px;width:100%;box-sizing:border-box}
+.dbi-upgrade-inv h3{margin:0 0 12px;color:#e5bb75;font-size:15px}
+.dbi-upgrade-inv .inv-tabs{display:flex;gap:4px;margin-bottom:12px}
+.dbi-upgrade-inv .inv-tab{flex:1;min-width:0;padding:8px 0}
+.dbi-upgrade-inv .inv-grid>.inv-cell{box-sizing:border-box;width:100%;height:100%;min-width:0;min-height:0;aspect-ratio:auto;overflow:hidden}
+.dbi-upgrade-inv .inv-cell{box-sizing:border-box;min-width:0;min-height:0}
+.dbi-upgrade-inv .inv-cell.has-item{cursor:grab}
+.dbi-upgrade-inv .inv-cell.selected-upgrade{outline:2px solid #edc16c;outline-offset:-2px}
+.dbi-upgrade-inv .inv-actions{display:flex;gap:6px;margin-top:12px}
+.dbi-upgrade-inv .inv-actions button{flex:1}
+@media(max-width:719px){.dbi-upgrade-layout{grid-template-columns:1fr}.dbi-upgrade-inv{max-width:440px}}
 
- :root{background:#0b192a;color:#e7eff8}body{padding:12px}main{max-width:1200px}h1{font:700 28px Georgia,serif;color:#ffd078;margin:0 0 12px}
- #smith{background:linear-gradient(135deg,#192d44,#091827);border:1px solid #68839d;padding:16px}#smithTabs{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}#smithTabs button{flex:1;background:#152b41;color:#ebd4a3;border-color:#7793ae}#smithTabs button[aria-pressed=true]{background:#79501e;border-color:#ffce7b;color:#fff3d4}
- .smith-work{display:grid;grid-template-columns:minmax(180px,1fr) minmax(220px,1fr);gap:12px}.smith-station{background:#061b2b;border:1px solid #7891a4;padding:12px;border-radius:5px}#smithCapsule{min-height:130px;display:grid;place-items:center;text-align:center;padding:10px;border:1px solid #6b9db4;border-radius:40px;background:radial-gradient(ellipse,#35617c,#0b2033 72%);color:#ffdfac}#smithCapsule img{width:82px;height:82px;object-fit:contain}#smithCapsule[data-quality=epic]{border-color:#e44343}#smithCapsule[data-quality=rare]{border-color:#55a96a}#smithCapsule[data-quality=legendary]{border-color:#e6b969}
- .smith-progress{padding:12px;border:1px solid #6b8195;background:#0c2033;margin:12px 0}.smith-progress progress{width:100%;accent-color:#efba59}#smithMilestones{display:flex;justify-content:space-between;gap:5px;margin-top:10px}#smithMilestones span{border:1px solid #a77d3b;padding:5px 8px;color:#efca86}#smithMilestones .earned{background:#e6b969;color:#221908}
- @media(max-width:620px){.smith-work{grid-template-columns:1fr}}[hidden]{display:none!important}
+/* ---- Style osadzane dynamicznie w main (app.js: #dbi-smith-style) ---- */
+.dbi-smith{--smith-gold:#e6a941;--smith-line:#bc822c;--smith-ink:#dce8f1;color:var(--smith-ink);padding:10px 12px 24px;min-height:820px;background:linear-gradient(145deg,#071b2b,#091524 75%);border:1px solid #42617a;border-radius:12px}
+.dbi-smith *{box-sizing:border-box}
+.dbi-smith-header{display:flex;align-items:center;gap:15px;border-bottom:1px solid #294b61;margin:0 0 12px;padding:4px 8px 12px}
+.dbi-smith-header .dbi-smith-anvil{font-size:34px;color:#ffc66a;filter:drop-shadow(0 2px 3px #000)}
+.dbi-smith-header h2{font-size:29px;text-align:left;color:#ffcb72;text-shadow:0 2px 2px #000;margin:0}
+.dbi-smith-main{display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,30%);gap:16px;align-items:start}
+.dbi-smith-work{min-width:0;display:grid;gap:15px}
+.dbi-smith-panel{border:2px solid var(--smith-line);border-radius:10px;background:linear-gradient(135deg,#082d43,#061728 85%);box-shadow:inset 0 0 14px #0007,0 0 0 1px #162a3b;padding:15px}
+.dbi-smith-panel h3{margin:0 0 14px;padding-bottom:10px;border-bottom:1px solid #3a5a6c;color:#ffd078;font-size:19px;text-shadow:0 2px 2px #000}
+.dbi-smith-milestones{display:flex;justify-content:space-between;align-items:center;position:relative;gap:8px;flex:1;margin:0}
+.dbi-smith-milestones:before{content:'';position:absolute;left:3%;right:3%;top:50%;border-top:2px solid #c58c35}
+.dbi-smith-milestones button{font-family:inherit;cursor:help;position:relative;background:#061b2c;border:2px solid #d49a42;border-radius:5px;color:#ffcf7b;padding:5px 8px;font-weight:700;font-size:13px;min-width:34px;text-align:center}
+.dbi-smith-milestones button.is-earned{color:#211506;background:#ffcf7b;border-color:#ffe7ac;box-shadow:0 0 12px #ffbe5580}
+.dbi-smith-milestones button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.dbi-smith-level-line{display:flex;align-items:center;gap:18px;margin-bottom:18px}
+.dbi-smith-level{white-space:nowrap;background:#172419;border:1px solid #e2aa3d;border-radius:5px;padding:10px 12px;color:#ffdc89;font-weight:700}
+.dbi-smith-progress-line{display:flex;align-items:center;gap:12px;font-size:13px}
+.dbi-smith-progress{position:relative;flex:1;height:23px;border:1px solid #6d9ab2;border-radius:8px;background:#041524;overflow:hidden;text-align:center}
+.dbi-smith-progress>span{display:block;width:0;height:100%;background:linear-gradient(90deg,#a56c17,#ffcb62)}
+.dbi-smith-progress>small{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:12px;text-shadow:0 1px 3px #000}
+.dbi-smith-selects{display:grid;gap:14px}.dbi-smith-selects select{width:100%;min-height:42px;background:#071b2d;color:#e5d7ba;border:1px solid #a17c43;border-radius:5px;padding:8px}
+.dbi-smith-materials{display:flex;gap:12px;justify-content:center;margin:0 0 16px}
+.dbi-smith-slot{width:62px;height:62px;border:1px solid #e1a94b;border-radius:6px;background:#061b2b;display:flex;align-items:center;justify-content:center;flex:none}
+.dbi-smith-slot img{max-width:100%;max-height:100%;object-fit:contain}
+.dbi-smith button.dbi-smith-disabled{background:linear-gradient(#c18b36,#79501e);color:#f9e2b8;border:1px solid #f0b958;border-radius:5px;opacity:.6;cursor:not-allowed;padding:10px 14px;font-weight:700}
+.dbi-smith-preview{min-height:145px;border:1px solid #8199aa;border-radius:6px;background:#061727;display:flex;align-items:center;justify-content:center;text-align:center;font-size:12px;padding:10px}
+.dbi-smith-preview-buttons{display:flex;gap:8px;margin-top:10px}.dbi-smith-preview-buttons button{flex:1;min-width:0}
+.dbi-smith-quality-target{width:155px;min-height:168px;border:1px solid #e1a94b;border-radius:6px;background:#061b2b;display:flex;align-items:center;justify-content:center;text-align:center;padding:12px;cursor:pointer}
+.dbi-smith-quality-target .dbi-item-image{max-width:100%;max-height:120px;object-fit:contain}
+.dbi-smith-status{font-size:12px;color:#b9c9d5;min-height:22px;margin:14px 0 0}
+.dbi-smith-inventory{position:relative;min-width:0;padding:13px 10px}
+.dbi-smith-inventory h3{margin-bottom:12px}
+.dbi-smith-inventory .inv-tabs{grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;margin-bottom:9px}
+.dbi-smith-inventory .inv-tab{min-width:0;padding:9px 0;border-radius:4px}
+.dbi-smith-inventory .inv-scroll{max-height:none!important;height:auto!important;overflow:visible!important;min-height:0;width:100%;min-width:0}
+.dbi-smith-inventory .inv-grid{--dbi-gap:4px;--dbi-cell:calc((100cqw - 5 * var(--dbi-gap))/6);width:100%;max-width:100%;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(10,var(--dbi-cell));grid-auto-rows:var(--dbi-cell);gap:var(--dbi-gap)}
+.dbi-smith-inventory .inv-cell{min-width:0;min-height:0}
+.dbi-smith-inventory .inv-actions{margin-top:12px;gap:5px}
+.dbi-smith-inventory .inv-actions button{border:1px solid #b88737;background:linear-gradient(#102f42,#071a2a);color:#f1d39b}
+@media(max-width:949px){.dbi-smith-main{grid-template-columns:1fr}.dbi-smith-inventory{width:min(100%,570px);justify-self:center}}
+@media(max-width:389px){.dbi-smith{padding:8px}.dbi-smith-header h2{font-size:23px}.dbi-smith-level-line{flex-wrap:wrap}.dbi-smith-milestones button{min-width:27px;padding:4px}}
 
-#smithMilestones button{background:#0b2033;color:#efca86;border:1px solid #a77d3b;padding:5px 8px;min-width:35px}
-#smithMilestones button.earned{background:#e6b969;color:#221908;box-shadow:0 0 9px #e6b96966}
-#smithCheckpointHint{min-height:2em;font-size:12px;color:#d9c498}
-#smithCapsule{position:relative;overflow:hidden}
-#smithCapsule img{animation:smith-float 2.4s ease-in-out infinite}
-#smithItems img{display:block;width:54px;height:54px;object-fit:contain;margin:auto}
-#smithCapsule[data-result=pending]{animation:smith-pulse 1s ease-in-out infinite}
-#smithCapsule[data-result=success]{box-shadow:inset 0 0 30px var(--quality-glow,#e1ad58),0 0 16px var(--quality-glow,#e1ad58)}
-#smithCapsule[data-quality=common]{--quality-glow:#b2a89a}
-#smithCapsule[data-quality=uncommon]{--quality-glow:#c2c7d0}
-#smithCapsule[data-quality=rare]{--quality-glow:#55a96a}
-#smithCapsule[data-quality=epic]{--quality-glow:#e44343}
-#smithCapsule[data-quality=legendary]{--quality-glow:#e6b969}
-#smithCapsule[data-result=failure]{box-shadow:inset 0 0 24px #962a30}
-#smithCapsule[data-result=failure] small{color:#ffaaaa}
-@keyframes smith-float{0%,100%{transform:translateY(4px)}50%{transform:translateY(-7px)}}
-@keyframes smith-pulse{50%{filter:brightness(1.35)}}
-@media(prefers-reduced-motion:reduce){#smithCapsule,#smithCapsule img{animation:none!important}}
-
-#craftFilters:not([hidden]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}#craftRace{display:block;padding:10px;color:#eacb93}
-.smith-hammer{position:absolute;right:15%;top:10%;width:20px;height:66px;background:linear-gradient(90deg,#946137,#e0b073,#946137);border-radius:5px;transform-origin:50% 90%;animation:smith-strike .42s ease-in-out 3;pointer-events:none}
-.smith-hammer:before{content:'';position:absolute;top:0;left:-15px;width:50px;height:22px;border-radius:5px;background:linear-gradient(#c4d0da,#596676);border:1px solid #b8c3cb}
-@keyframes smith-strike{0%,100%{transform:rotate(40deg)}55%{transform:rotate(-70deg)}}
-@media(prefers-reduced-motion:reduce){.smith-hammer{display:none}}
-html.embedded,html.embedded body{background:transparent}html.embedded body{padding:0}html.embedded main>h1{display:none}html.embedded #smith{border:0;border-radius:0} 
-
-/* Grafiki warsztatu i ramki z głównego interfejsu DBOidle. */
-main{max-width:1600px}
-html.embedded #smith,#smith{
- border:16px solid transparent;
- border-image:url('/engine-art/ui/dojo-controls/planner-frame-clean.webp') 16 stretch;
- border-radius:0;padding:7px clamp(8px,1vw,18px) 14px;
- background:linear-gradient(145deg,#172e47,#0a1a2e 75%,#101f32);
-}
-.smith-header{display:flex;align-items:center;gap:12px;padding:8px 4px 14px;border-bottom:1px solid #536c89}
-.smith-header>span{display:grid;place-items:center;width:45px;height:45px;color:#ffd595;font: bold 27px Georgia,serif;background:#1a2e46;border:1px solid #b58852;border-radius:6px;flex:none}
-.smith-header h2{margin:0 0 3px;color:#ffedd0;font:italic 700 clamp(26px,3vw,42px)/1 Georgia,serif}
-.smith-header p{margin:0;color:#c5d4e4;font-size:12px}
-.smith-balances{margin-left:auto;text-align:right}
-.smith-balances p:empty{display:none}
-#smithTabs button{border:1px solid #647b97;border-radius:5px;margin:0;padding:10px 6px;background:linear-gradient(#263e57,#15273e);font:700 clamp(12px,1.4vw,16px) Georgia,serif}
-#smithTabs button[aria-pressed=true]{background:linear-gradient(#9b6834,#4d3121);box-shadow:inset 0 0 0 1px #ffcb78}
-.smith-progress,.smith-settings,.smith-inventory,.smith-resources{
- border:11px solid transparent;border-image:url('/engine-art/ui/dojo-controls/planner-frame-clean.webp') 16 stretch;
- padding:7px 10px;background:linear-gradient(145deg,#192f49,#0d2034);color:#e7eef5;
-}
-.smith-progress-header,.smith-progress-track{display:flex;align-items:center;gap:9px;justify-content:space-between}
-.smith-progress-track{margin-top:8px;font-size:12px;color:#e4c384}
-.smith-progress-track progress{flex:1}
-#smithMilestones{margin-top:0;flex-wrap:wrap}
-#smithCheckpointHint{margin:6px 0 0;min-height:0}
-.smith-work{grid-template-columns:minmax(155px,.65fr) minmax(0,1.35fr) minmax(170px,.8fr);align-items:start;gap:10px}
-.smith-work h3{margin:0 0 12px;color:#ffdc9d;font:700 19px Georgia,serif}
-.smith-settings label{margin:0 0 8px;font-size:12px;color:#d4e0ed}
-.smith-settings select{border:1px solid #657f98;background:#0d2034;color:#edf0f5;padding:7px}
-#craftFilters:not([hidden]){grid-template-columns:1fr;gap:0}
-#craftRace{padding:7px}
-.smith-station{padding:0;border:0;border-radius:0;background:none;min-width:0}
-#smithCapsule{
- isolation:isolate;min-height:0;height:clamp(280px,32vw,430px);border:0;border-radius:0;
- display:flex;flex-direction:column;justify-content:center;align-items:center;gap:6px;
- padding:26px calc(13% + 13px) 45px;background:#0a1c2f url('/engine-art/ui/forge/forge-laboratory.webp') center/cover no-repeat;
-}
-#smithCapsule::before{content:'';position:absolute;inset:4px 9% 9px;z-index:-1;background:url('/engine-art/ui/forge/forge-capsule.webp') center/contain no-repeat;pointer-events:none}
-#smithCapsule img{width:clamp(58px,9vw,100px);height:clamp(58px,9vw,100px);filter:drop-shadow(0 3px 8px #000b)}
-#smithCapsule strong{font:700 clamp(11px,1.05vw,16px) Georgia,serif;text-shadow:0 2px 6px #000;overflow-wrap:anywhere}
-#smithCapsule[data-result=success]::before{filter:drop-shadow(0 0 22px var(--quality-glow,#e1ad58))}
-.smith-hammer{right:12%;top:13%;width:32%;height:35%;background:url('/engine-art/ui/forge/quality-hammer.webp') center/contain no-repeat;transform-origin:70% 80%;border-radius:0}
-.smith-hammer::before{content:none}
-.smith-resources{font-size:13px;margin-top:8px}
-.smith-resources:empty{display:none}
-#smithInventory{min-width:0}
-#smithItems{grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:5px;margin:0}
-#upgrade{width:100%;margin-top:9px;border-color:#ffc568;background:linear-gradient(#f4b959,#be6c26);font:700 19px Georgia,serif}
-#plan-board{grid-column:span 2;min-width:0}
-#smith[data-operation="plans"] .smith-station{grid-column:2/-1}
-@media(max-width:980px){
- .smith-work{grid-template-columns:minmax(150px,.65fr) minmax(0,1.35fr)}
- #smithInventory{grid-column:1/-1}
- #plan-board{grid-column:2}
-}
-@media(max-width:620px){
- .smith-work{grid-template-columns:minmax(0,1fr)}
- #plan-board,#smith[data-operation="plans"] .smith-station{grid-column:auto}
- .smith-header,.smith-progress-header{flex-wrap:wrap}
- .smith-balances{margin-left:0;text-align:left}
- #smithCapsule{height:320px}
-}
-/* Wytwarzanie, jakość i osobne stanowisko ulepszania z oryginalnymi grafikami. */
-#smith[data-operation="upgrades"]{
- background:linear-gradient(#071f36df,#071728c9),url('/engine-art/ui/upgrade/upgrade-laboratory.webp') center/cover no-repeat;
-}
-#smith[data-operation="upgrades"] .smith-header{justify-content:center;text-align:center;border-color:#4ac3ed}
-#smith[data-operation="upgrades"] .smith-header>span,#smith[data-operation="upgrades"] .smith-balances,#smith[data-operation="upgrades"] .smith-header p{display:none}
-#smith[data-operation="upgrades"] .smith-header h2{color:#d8f8ff;text-shadow:0 0 16px #2ca6dc;font:800 clamp(23px,2.4vw,36px) system-ui,sans-serif}
-html.embedded #smith[data-operation="upgrades"] #smithTabs,html.embedded #smith[data-operation="upgrades"] .smith-progress{display:none}
-#smith[data-operation="upgrades"] .smith-work{grid-template-columns:minmax(0,1.8fr) minmax(160px,.65fr);margin-top:12px}
-#smith[data-operation="upgrades"] .smith-settings{grid-column:1;grid-row:2}
-#smith[data-operation="upgrades"] .smith-station{grid-column:1;grid-row:1;display:grid;grid-template-columns:minmax(105px,.55fr) minmax(0,1.45fr);gap:10px}
-#smith[data-operation="upgrades"] #smithInventory{grid-column:2;grid-row:1/span 2}
-#smith[data-operation="upgrades"] #smithCapsule{grid-column:1;grid-row:1/span 2;height:clamp(190px,29vh,330px);padding:16px;background:none}
-#smith[data-operation="upgrades"] #smithCapsule::before{inset:0;background-image:url('/engine-art/ui/upgrade/astral-capsule-premium.webp')}
-#smith[data-operation="upgrades"] .smith-resources{grid-column:2;margin:0}
-#smith[data-operation="upgrades"] #upgrade{grid-column:2}
-#smith[data-operation="crafting"] [data-operation="crafting"][aria-pressed=true],
-#smith[data-operation="quality"] [data-operation="quality"][aria-pressed=true]{background:linear-gradient(#c54b39,#541924);border-color:#e48a58;box-shadow:inset 0 0 0 1px #ffc19c}
-#smith[data-operation="crafting"] #upgrade,#smith[data-operation="quality"] #upgrade{background-color:transparent;background-position:center;background-repeat:no-repeat;background-size:100% 100%;border:0;min-height:44px;color:#f5fdff;text-shadow:0 2px 3px #020b1b}
-#smith[data-operation="crafting"] #upgrade{background-image:url('/engine-art/ui/forge/button-craft-premium.svg')}
-#smith[data-operation="quality"] #upgrade{background-image:url('/engine-art/ui/forge/button-quality-premium.svg')}
-#smithItems{grid-template-columns:repeat(6,minmax(0,1fr));gap:3px}
-#smithItems .smith-bag-tile{min-width:0;min-height:0;position:relative;display:grid;place-items:center;aspect-ratio:1;padding:2px;border:1px solid #476b92;border-radius:3px;background:linear-gradient(#173552,#0a1c30);color:#eaf3ff}
-#smithItems .smith-bag-tile.empty{opacity:.55}
-#smithItems .smith-bag-tile:disabled:not(.empty){opacity:.72}
-#smithItems .smith-bag-tile[aria-pressed=true]{border-color:#ffc068;box-shadow:inset 0 0 0 1px #ffc068}
-#smithItems .smith-bag-tile[data-quality=rare]{border-color:#55a96a}
-#smithItems .smith-bag-tile[data-quality=epic]{border-color:#e44343}
-#smithItems .smith-bag-tile[data-quality=legendary]{border-color:#e6b969}
-#smithItems .smith-bag-tile.inv-tall{height:100%;aspect-ratio:auto}
-#smithItems .smith-bag-tile.inv-tall img{max-height:100%}
-#smithItems .smith-bag-tile img{width:100%;height:100%;max-height:48px;object-fit:contain}
-#smithItems .smith-bag-tile small{position:absolute;bottom:1px;right:2px;margin:0;color:#ffe1ad;font-size:10px;text-shadow:1px 1px 2px #000}
-.smith-bag-pages{display:flex;justify-content:center;align-items:center;gap:8px;margin-top:8px;font-size:12px}
-.smith-bag-pages button{padding:2px 8px;background:#19324c;color:#ffdaa1}
-.smith-quote-group{background:linear-gradient(110deg,#133a58,#0b2238);padding:7px 10px;margin-bottom:6px;border:1px solid #426e94;border-radius:4px}
-.smith-quote-group h4{margin:0 0 4px;color:#d9f4ff}
-.smith-quote-group p{margin:0}
-.smith-quote-group ul{display:grid;gap:4px;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));list-style:none;padding:0;margin:0}
-.smith-quote-group li{margin:0;padding:5px;border:1px solid #34516e;border-radius:3px}
-@media(min-width:730px) and (max-width:980px){
- #smith:is([data-operation="crafting"],[data-operation="quality"]) .smith-work{grid-template-columns:minmax(120px,.7fr) minmax(0,1.3fr) minmax(136px,.8fr)}
- #smith:is([data-operation="crafting"],[data-operation="quality"]) #smithInventory{grid-column:auto}
-}
-@media(max-width:620px){
- #smith[data-operation="upgrades"] .smith-work{grid-template-columns:1fr}
- #smith[data-operation="upgrades"] :is(.smith-settings,.smith-station,#smithInventory){grid-column:auto;grid-row:auto}
-}
+/* ---- Osadzenie w ramce Engine v2: tylko treść strony, bez menu i nagłówka gry ---- */
+html,body{margin:0;min-height:0}
+html.embedded,html.embedded body{background:transparent!important}
+#smithApp.game.atlas-app{display:block!important;min-height:0!important;height:auto!important;width:auto!important;max-width:none!important;background:transparent!important;padding:0!important;margin:0!important;overflow:visible!important;grid-template-columns:none!important}
+#smithApp .atlas-view{display:block!important;padding:0!important;margin:0!important;min-height:0!important;height:auto!important;overflow:visible!important;background:transparent!important;border:0!important;box-shadow:none!important}
+#smithApp #pageBody{padding:0!important;margin:0!important;overflow:visible!important}
+#smithApp .inv-cell.is-locked{opacity:.45;cursor:not-allowed}
+#smithApp .engine-upgrade-level{position:absolute;left:3px;top:2px;font-size:10px;color:#ffe1ad;text-shadow:1px 1px 2px #000;pointer-events:none}
+#smithApp .inv-cell{position:relative}
+.smith-standalone{max-width:28rem;margin:3rem auto;font:1rem system-ui,sans-serif;color:#e7eff8}
+.smith-standalone form{display:grid;gap:.8rem;background:#102434;border:1px solid #38516a;padding:1.2rem;border-radius:6px}
+.smith-standalone input{display:block;width:100%;box-sizing:border-box;margin-top:.3rem;padding:.55rem;background:#071b2d;color:inherit;border:1px solid #a17c43;border-radius:4px}
+.smith-standalone button{padding:.6rem;background:linear-gradient(#c18b36,#79501e);border:1px solid #f0b958;color:#fff3d4;border-radius:5px;font-weight:700}
+[hidden]{display:none!important}
+#status:empty{display:none}
+#status{margin:8px 0 0;color:#ffd7a0;font-size:13px}
 </style>
-<main>
+</head>
+<body>
+<main class="smith-standalone" id="standalone">
  <h1>Kowalstwo</h1>
  <form id="login">
   <label>Login <input name="login" autocomplete="username" required></label>
   <label>Hasło <input name="password" type="password" autocomplete="current-password" required></label>
   <button>Zaloguj się do Engine v2</button>
  </form>
- <section id="smith" hidden aria-label="Ulepszanie wyposażenia">
-  <label>Postać <select id="character"></select></label>
-  <header class="smith-header"><span aria-hidden="true">⚒</span><div><h2 id="smithHeading">Kowalstwo</h2><p id="smithSubtitle">Wytwarzanie przedmiotów i podnoszenie ich jakości</p></div><div class="smith-balances"><p id="gold"></p><p id="rank"></p><p id="profession"></p></div></header>
-  <nav id="smithTabs" aria-label="Operacje kowalskie"><button type="button" data-operation="upgrades">Ulepszanie</button><button type="button" data-operation="crafting">Wytwarzanie</button><button type="button" data-operation="quality">Podnoszenie jakości</button><button type="button" data-operation="plans">Bonusy</button></nav><div class="smith-progress"><div class="smith-progress-header"><strong id="smithLevel"></strong><div id="smithMilestones"></div></div><div class="smith-progress-track"><span>Pasek postępu:</span><progress id="smithXp" max="1" value="0"></progress></div><p id="smithCheckpointHint" aria-live="polite">Wybierz punkt kontrolny, aby zobaczyć bonus.</p></div><label hidden>Operacja <select id="operation"><option value="upgrades">Ulepszanie poziomu</option><option value="quality">Podnoszenie jakości</option><option value="crafting">Wytwarzanie</option><option value="plans">Dodawanie i zmiana bonusów</option></select></label>
-  <div class="smith-work">
-  <aside class="smith-settings"><h3 id="smithSettingsTitle">Wybierz specyfikację</h3>
-  <label id="plan-source-label" hidden>Materiał <select id="plan-source"></select></label>
-  <div id="craftFilters" hidden><label>Rodzaj<select id="craftType"></select></label><label>Poziom<select id="craftLevel"></select></label><label>Dla kogo<output id="craftRace"></output></label></div><label><span id="selection-label">Przedmiot</span> <select id="item"></select></label></aside>
-  <div id="plan-board" hidden>
-   <h3>Materiały w plecaku</h3><p>Przeciągnij materiał na wyposażenie lub wybierz oba elementy przyciskami.</p>
-   <div id="plan-material-grid" class="plan-grid" aria-label="Materiały"></div>
-   <h3>Wyposażenie w plecaku</h3>
-   <div id="plan-target-grid" class="plan-grid" aria-label="Wyposażenie"></div>
-   <p id="plan-drag-hint" aria-live="polite"></p>
-  </div>
-  <div class="smith-station">
-   <div id="smithCapsule" aria-label="Wybrany przedmiot"></div><div id="quote" class="smith-resources"></div>
-   <button id="upgrade" disabled>Ulepsz przedmiot</button>
-   <div id="craft-result" hidden>
-    <p id="crafted-item"></p>
-    <button id="claim" type="button">Odbierz</button>
-    <button id="discard" type="button">Odrzuć</button>
-   </div>
-  </div>
-  <aside id="smithInventory" class="smith-inventory"><h3 id="smithInventoryTitle">Ekwipunek</h3><div id="smithItems" class="plan-grid"></div><div class="smith-bag-pages"><button id="smithBagPrev" type="button" aria-label="Poprzednia strona">‹</button><span id="smithBagPage"></span><button id="smithBagNext" type="button" aria-label="Następna strona">›</button></div></aside>
-  </div>
-  <div><button id="logout">Wyloguj</button></div>
- </section>
- <p id="status" role="status"></p>
+ <label hidden>Postać <select id="character"></select></label>
+ <label hidden>Operacja <select id="operation"><option value="upgrades">Ulepszanie poziomu</option><option value="quality">Podnoszenie jakości</option><option value="crafting">Wytwarzanie</option></select></label>
+ <button id="logout" type="button" hidden>Wyloguj</button>
 </main>
+<div id="smithApp" class="game atlas-app equipment-view" hidden>
+ <div class="atlas-view"><div id="pageBody">
+  <section id="upgradeView" class="dbi-upgrade" hidden aria-label="Ulepszanie"></section>
+  <section id="forgeView" class="dbi-smith dbi-forge-v2" hidden aria-label="Kowalstwo"></section>
+ </div></div>
+ <p id="status" role="status"></p>
+</div>
 <script type="module" src="/smith.mjs"></script>
+</body>
 </html>

@@ -17,7 +17,7 @@ let worldFormsOwner=null;
 for(const control of ['movementPad','worldPortalControls'])$('worldMapControls').append($(control));
 const labels={strength:'Siła',speed:'Szybkość',endurance:'Wytrzymałość',intelligence:'Inteligencja',ki:'KI',gold:'Złoto',zeni:'Zeni',dragon_coin:'Smocze monety'};
 const quality={common:'Pospolity',uncommon:'Zwyczajny',rare:'Rzadki',epic:'Epicki',legendary:'Legendarny'};
-const slots=['bron','opaska','kolczyki','naszyjnik','zbroja','rekawice','pas','pierscien','buty','chi','symbol','stroj','esencja','scouter'];
+const slots=['bron','opaska','kolczyki','naszyjnik','zbroja','rekawice','pas','pierscien','buty','energia','chi','symbol','stroj','esencja','scouter'];
 const options=(id,values)=>$(id).replaceChildren(...values.map(([value,label])=>new Option(label,value)));
 function preserveOptions(id,values){const previous=$(id).value;options(id,values);if(values.some(([value])=>value===previous))$(id).value=previous;}
 options('attribute',Object.entries(labels).slice(0,5));options('hours',[1,2,3,4,5,6].map(n=>[n,n]));options('minutes',[1,5,30,60,120].map(n=>[n,n===60?'1 godzina':n===120?'2 godziny':n+' minut']));$('minutes').value='60';options('slot',slots.map(s=>[s,s]));
@@ -59,7 +59,8 @@ function showPage(page,label){
  if(page!=='mail')clearMailView();
  if(page!=='guild'){guildRequest++;clearGuildText();$('guildCreate').hidden=true;$('guildRows').replaceChildren();$('guildMembers').replaceChildren();$('guildBuildings').replaceChildren();$('guildPlanetStatus').textContent='';$('guildMemberStatus').textContent='';$('guildStatus').textContent='Odśwież dane gildii.';$('guildHeroName').textContent='Gildia';$('guildSetup').hidden=true;}
  for(const section of document.querySelectorAll('#pageBody > section[data-page]'))section.hidden=section.dataset.page!==page;
- $('breadcrumb').textContent=({event:'AKTYWNOŚCI / EVENT','dragon-balls':'WZMOCNIENIA / Smocze kule'})[page]??label;
+ const crumbGroup=[...menuGroups,['SPOŁECZNOŚĆ',[['Ranking','ranking'],['Handel','market']]]].find(([,entries])=>entries.some(([name,key])=>key===page&&name===label))?.[0];
+ $('breadcrumb').textContent=({'dragon-balls':'Smocze kule'})[page]??(crumbGroup?crumbGroup+' / '+label.toLocaleUpperCase('pl'):label.toLocaleUpperCase('pl'));
  $('game').classList.toggle('equipment-view',page==='inventory');
  syncWorldBattleWindow(world?.battle);
  if(page==='world')queueMicrotask(()=>{void refreshPresence();});
@@ -131,6 +132,9 @@ async function refreshGuild(){
   const canGroup=!!guild&&(guild.leaderId===character||(guild.permissions??[]).includes('group'));
   $('guildGroupForm').hidden=!canGroup;$('guildGroupAccess').textContent=canGroup?'Wiadomość otrzymają pozostali członkowie gildii w swojej poczcie.':'Nie masz uprawnień do wysyłania wiadomości grupowych.';
   $('guildCreate').hidden=$('guildSetup').hidden=!!guild;
+  // Bez gildii: ekran zakładania jak w głównej wersji (tytuł, formularz, zaproszenia tylko gdy istnieją).
+  $('guildTop').hidden=!guild;
+  if(!guild)document.querySelector('[data-guild-panel="invites"]').hidden=!invites?.length;
   $('guildHeroName').textContent=guild?.name??'Gildia';
   for(const option of $('guildCurrency').options){const cost=creationCosts[option.value];option.dataset.cost=String(cost);option.textContent=cost.toLocaleString('pl-PL')+(option.value==='gold'?' złota':' Zeni');}
   $('guildRecruit').hidden=!guild?.canRecruit;
@@ -732,6 +736,26 @@ function marketRows(target,rows,kind,character){
   line.append(icon,info,actions);host.append(line);
  }
 }
+// Filtry ofert jak w głównej wersji: wyszukiwanie, kategoria i sortowanie wczytanej strony.
+const marketCategories={bron:'Broń',zbroja:'Zbroja',rekawice:'Rękawice',pierscien:'Pierścień',uzytkowy:'Użytkowy','użytkowy':'Użytkowy',stroj:'Strój',energia:'Energia KI','materiał':'Materiał'};
+const marketCategory=slot=>marketCategories[slot]??(slot?slot[0].toLocaleUpperCase('pl')+slot.slice(1):'Przedmiot');
+let marketCharacter=null;
+function filterMarketOffers(){
+ const form=$('marketFilters'),rows=marketSnapshot?.offers??[];
+ const select=form.elements.category,previous=select.value;
+ const slots=[...new Set(rows.map(row=>row.slot).filter(Boolean))].sort((a,b)=>marketCategory(a).localeCompare(marketCategory(b),'pl'));
+ select.replaceChildren(new Option('Wszystkie',''),...slots.map(slot=>new Option(marketCategory(slot),slot)));
+ if(slots.includes(previous))select.value=previous;
+ const term=form.elements.query.value.trim().toLocaleLowerCase('pl'),slot=select.value,sort=form.elements.sort.value;
+ const visible=rows.filter(row=>(!slot||row.slot===slot)&&(!term||(marketItemName(row)+' '+row.seller_name).toLocaleLowerCase('pl').includes(term)));
+ if(sort==='price')visible.sort((a,b)=>Number(BigInt(a.price)-BigInt(b.price)));
+ if(sort==='highest')visible.sort((a,b)=>Number(BigInt(b.price)-BigInt(a.price)));
+ $('marketResults').textContent='Oferty: '+visible.length;
+ marketRows('marketOffers',visible,'offers',marketCharacter);
+ if(!visible.length)$('marketOffers').firstElementChild.textContent='Brak ofert spełniających wybrane kryteria.';
+}
+$('marketFilters').oninput=()=>{if(marketSnapshot)filterMarketOffers();};
+$('marketFilters').onsubmit=event=>event.preventDefault();
 async function refreshMarket(page=marketPage){
  if(currentPage!=='market'||!api.authenticated()||!id())return;
  const character=id(),request=++marketRequest;
@@ -748,7 +772,7 @@ async function refreshMarket(page=marketPage){
   if(data.items.some(item=>item.id===selected))$('marketItem').value=selected;
   marketQuantityLimit();
   if($('marketInventory').open)renderMarketBag();
-  marketRows('marketOffers',data.offers,'offers',character);marketRows('marketOwn',data.ownOffers,'own',character);marketRows('marketHistory',data.history,'history',character);
+  marketCharacter=character;filterMarketOffers();marketRows('marketOwn',data.ownOffers,'own',character);marketRows('marketHistory',data.history,'history',character);
   $('marketStatus').textContent='Dostępne oferty: '+data.total;
   $('marketPage').textContent='Strona '+page+' / '+pages;$('marketPrev').hidden=page<=1;$('marketNext').hidden=page>=pages;
  }catch(e){if(current()){marketSnapshot=null;for(const key of ['marketOffers','marketOwn','marketHistory','marketItem'])$(key).replaceChildren();$('marketStatus').textContent='Błąd: '+e.message;}}
@@ -1007,7 +1031,7 @@ function renderSkills(){
  }
  lines('skillBonuses',Object.entries(view.skills?.bonuses??{}).filter(([,v])=>v!==0).map(([k,v])=>(labels[k]??k)+': +'+v));
 }
-const equipmentNames={bron:'Broń',opaska:'Opaska',kolczyki:'Kolczyki',naszyjnik:'Naszyjnik',zbroja:'Zbroja',rekawice:'Rękawice',pas:'Pas',pierscien:'Pierścień',buty:'Buty',chi:'Chi',symbol:'Symbol',stroj:'Strój treningowy',esencja:'Esencja',scouter:'Scouter'};
+const equipmentNames={bron:'Broń',opaska:'Opaska',kolczyki:'Kolczyki',naszyjnik:'Naszyjnik',zbroja:'Zbroja',rekawice:'Rękawice',pas:'Pas',pierscien:'Pierścień',buty:'Buty',energia:'Energia Ki',chi:'Chi',symbol:'Symbol',stroj:'Strój treningowy',esencja:'Esencja',scouter:'Scouter'};
 function itemArt(item){
  const path=item?.definition?.image;
  if(typeof path!=='string'||!/^assets\/(?:items\/[A-Za-z0-9_.-]+\.(?:png|webp|jpe?g|gif)|custom\/[a-f0-9]{64}\.png)$/i.test(path))return null;
@@ -1029,7 +1053,27 @@ function wornItemCell(item,slot,label){
  if(!item){const name=document.createElement('span');name.className='slot-name';name.textContent=equipmentNames[slot]??slot;cell.append(name);}
  return cell;
 }
-let draggedBagItem=null;
+let draggedBagItem=null,wornSlotPicked=false;
+const planSources=new Set(['reinforcement-plans','change-scroll','addition-chip','updating-chip']);
+const pendingPlanOps=new Map();
+async function applyInventoryPlan(source,target){
+ const character=id(),sourceName=source.definition?.name??source.definition_id,targetName=target.definition?.name??target.definition_id;
+ const message=$('eqSelection');
+ await run(async()=>{
+  const {targets=[]}=await api.smith(character,'plans');
+  const quote=targets.find(t=>t.id===target.id)?.operations?.find(o=>o.sourceId===source.definition_id);
+  if(!quote){message.textContent=sourceName+' nie pasuje do przedmiotu '+targetName+'.';return;}
+  if(!confirm('Użyć 1 × '+sourceName+' na '+targetName+'? Szansa: '+quote.chance+'%. Materiał zostanie zużyty również przy niepowodzeniu.'))return;
+  const key=character+':'+source.id+':'+target.id;
+  const operationId=pendingPlanOps.get(key)??crypto.randomUUID();pendingPlanOps.set(key,operationId);
+  let result;
+  try{result=await api.smith(character,'plans','POST',{operationId,sourceItemId:source.id,targetItemId:target.id});}
+  catch(error){if(error.status&&error.status<500)pendingPlanOps.delete(key);throw error;}
+  pendingPlanOps.delete(key);
+  await refresh();
+  $('eqSelection').textContent=result.success?'Bonusy przedmiotu '+targetName+' zostały zmienione.':'Próba nieudana. '+sourceName+' został zużyty.';
+ });
+}
 function renderInventory(){
  const {inventory,profile}=view,items=inventory.items??[],loadout=$('set').value;
  const status=$('eqSelection');
@@ -1046,7 +1090,7 @@ function renderInventory(){
   $('slot').value=slot;
   void run(async()=>{await api.equip(id(),item.id,loadout,slot);await refresh();status.textContent='Założono: '+(item.definition?.name??item.definition_id);});
  }
- const page=bagPage(items,inventoryPage,inventory.capacity);inventoryPage=page.page;
+ const page=bagPage(items,Math.min(6,inventoryPage),inventory.capacity);inventoryPage=page.page;
  const describe=i=>(i.definition?.name??i.definition_id)+' +'+i.upgrade_level+' · '+(quality[i.quality_id]??i.quality_id)+' ×'+i.quantity;
  preserveOptions('item',[['','Wybierz przedmiot'],...page.items.map(i=>[i.id,describe(i)])]);
  const selected=page.items.find(i=>i.id===$('item').value);
@@ -1071,8 +1115,15 @@ function renderInventory(){
    cell.ondblclick=()=>{if(!busy&&item.definition?.usable)void run(async()=>{await openInventoryItem(item.id);await refresh();});};
    cell.oncontextmenu=e=>{e.preventDefault();$('inventoryActions').open=true;$('item').value=item.id;if(slots.includes(item.definition?.slot))$('slot').value=item.definition.slot;renderInventory();};
   }
-  cell.ondragover=e=>{if(!busy&&!item&&e.dataTransfer.types.includes('application/x-dbo-item')){e.preventDefault();e.dataTransfer.dropEffect='move';}};
-  cell.ondrop=e=>{e.preventDefault();const itemId=e.dataTransfer.getData('application/x-dbo-item');if(!busy&&!item&&page.items.some(i=>i.id===itemId))void run(async()=>{await api.move(id(),itemId,position);await refresh();});};
+  const planDrop=()=>{const dragged=items.find(row=>row.id===draggedBagItem);return !!(item&&dragged&&planSources.has(dragged.definition_id)&&item.definition?.stackable===false&&!planSources.has(item.definition_id));};
+  cell.ondragover=e=>{if(!busy&&e.dataTransfer.types.includes('application/x-dbo-item')&&(!item||planDrop())){e.preventDefault();e.dataTransfer.dropEffect='move';}};
+  cell.ondrop=e=>{
+   e.preventDefault();const itemId=e.dataTransfer.getData('application/x-dbo-item');
+   if(busy)return;
+   // Jak w głównej wersji: plan, zwój lub czip upuszczony na wyposażenie dodaje albo zmienia jego bonusy.
+   if(item){const source=items.find(row=>row.id===itemId);if(source&&planSources.has(source.definition_id)&&item.definition?.stackable===false)void applyInventoryPlan(source,item);return;}
+   if(page.items.some(i=>i.id===itemId))void run(async()=>{await api.move(id(),itemId,position);await refresh();});
+  };
   cell.classList.add('inv-cell');
   cell.classList.toggle('has-item',!!item);
   bag.append(cell);
@@ -1088,10 +1139,10 @@ function renderInventory(){
  for(const slot of slots){
   const item=worn.find(i=>i.equipment_slot===loadout+':'+slot),caption=equipmentNames[slot]??slot;
   const cell=wornItemCell(item,slot,item?describe(item):caption+' — puste');
-  cell.classList.toggle('active',$('slot').value===slot);
-  cell.setAttribute('aria-pressed',String($('slot').value===slot));
+  cell.classList.toggle('active',wornSlotPicked&&$('slot').value===slot);
+  cell.setAttribute('aria-pressed',String(wornSlotPicked&&$('slot').value===slot));
   cell.onclick=()=>{
-   $('slot').value=slot;
+   $('slot').value=slot;wornSlotPicked=true;
    if(!item){status.textContent='Pusty slot: '+caption;renderInventory();return;}
    void run(async()=>{await api.unequip(id(),loadout,slot);await refresh();status.textContent='Zdjęto: '+(item.definition?.name??item.definition_id);});
   };
@@ -1111,11 +1162,12 @@ function renderInventory(){
  const detail=selected??equipped;
  lines('itemDetail',detail?[describe(detail),detail.definition?.description??'', 'Wymagany poziom: '+(detail.definition?.requiredLevel??1),...(detail.definition?.requiredRace?['Wymagana rasa: '+detail.definition.requiredRace]:[])]:['Wybierz przedmiot.']);
  $('bagPage').textContent='Strona '+page.page+' / '+page.maxPage;
- const first=Math.floor((page.page-1)/6)*6+1,roman=['I','II','III','IV','V','VI'];
- $('bagTabs').replaceChildren(...Array.from({length:Math.min(6,page.maxPage-first+1)},(_,offset)=>{
-  const number=first+offset,button=document.createElement('button');
+ // Plecak jak w głównej wersji gry: sześć stałych zakładek I–VI.
+ const roman=['I','II','III','IV','V','VI'];
+ $('bagTabs').replaceChildren(...Array.from({length:Math.min(6,page.maxPage)},(_,offset)=>{
+  const number=offset+1,button=document.createElement('button');
   button.type='button';button.className='inv-tab'+(number===page.page?' active':'');
-  button.textContent=roman[number-1]??number;button.setAttribute('aria-label','Strona '+number);
+  button.textContent=roman[offset];button.setAttribute('aria-label','Strona '+number);
   button.setAttribute('aria-pressed',String(number===page.page));button.disabled=busy;
   button.onclick=()=>{inventoryPage=number;renderInventory();$('bagTabs').children[offset]?.focus();};
   return button;
@@ -1156,15 +1208,29 @@ function renderLayout(){
  if(!loaded){for(const key of ['layoutRounds','layoutTechniques','combatTechniqueSources','combatSkillSources'])$(key).replaceChildren();$('layoutTechniques').textContent='Wczytaj techniki.';return;}
  const {techniques,skills,moves}=layout;
  const catalog=techniqueCatalog?.character===id()?techniqueCatalog.techniques:techniques;
+ // Karty technik w układzie z głównej wersji gry.
+ const techniqueDescriptions={fala_uderzeniowa:'Technika wymyślona przez Genialnego Żółwia. Wysyła falę skompresowanej KI, zadając wysokie obrażenia.'};
+ const para=(label,value,className)=>{const p=document.createElement('p');if(className)p.className=className;if(label){const b=document.createElement('strong');b.textContent=label;p.append(b,' ');}p.append(value);return p;};
  $('layoutTechniques').replaceChildren(...catalog.map(t=>{
-  const card=document.createElement('article'),art=document.createElement('div'),details=document.createElement('div'),heading=document.createElement('h3');
+  const card=document.createElement('article'),art=document.createElement('div'),details=document.createElement('div'),heading=document.createElement('h3'),rank=document.createElement('span');
   card.className='dbi-tech-card';art.className='dbi-tech-art';details.className='dbi-tech-details';const img=combatArt('tech:'+t.id);if(img)art.append(img);
-  heading.textContent=t.name+' · poziom '+t.level+'/5';details.append(heading);
-  for(const text of ['Koszt użycia: '+t.cost+' KI','Bazowe obrażenia: '+t.baseDamage,'Odnowienie: '+t.cooldownMs/1000+' s']){const p=document.createElement('p');p.textContent=text;details.append(p);}
-  if(t.upgrade){const q=t.upgrade,p=document.createElement('p'),button=document.createElement('button');p.className='dbi-tech-requirements';p.textContent='Poziom '+q.to+': '+q.gold.toLocaleString('pl-PL')+' złota · KI '+q.kiStat.toLocaleString('pl-PL')+' · poziom '+q.level;details.append(p);button.className='dbi-tech-upgrade';button.textContent='Ulepsz';button.disabled=busy||!q.available||!!layout.dirty||techniqueCatalog?.character!==id()||!techniqueCatalog?.revisionId;button.title=({rebirth_required:'Wymagane odrodzenie',required_level:'Za niski poziom',required_ki:'Za niska statystyka KI',insufficient_gold:'Za mało złota'})[q.reason]??'';button.onclick=()=>run(async()=>{await api.upgradeTechnique(id(),t.id,t.level,techniqueCatalog?.revisionId);await refresh();await loadCombatAndTechniques();});details.append(button);}
-  card.append(art,details);return card;
+  rank.className='dbi-tech-level';rank.textContent='Poziom '+t.level+'/5';heading.append(t.name+' ',rank);details.append(heading);
+  if(techniqueDescriptions[t.id])details.append(para('',techniqueDescriptions[t.id],'dbi-tech-description'));
+  details.append(para('Koszt użycia techniki:',t.cost+' pkt KI (Many)'),para('Czas trwania techniki:',t.cooldownRounds?t.cooldownRounds+' tur':'1 tura'),para('Obrażenia techniki (bazowe):',Number(t.baseDamage).toLocaleString('pl-PL',{maximumFractionDigits:2})+' pkt'),para('Odnowienie:',(t.cooldownMs/1000).toLocaleString('pl-PL')+' s'),para('','Odblokowana','dbi-tech-lock'));
+  const status=document.createElement('div');status.className='dbi-tech-upgrade-status';status.setAttribute('role','status');status.style.color='#ffc28b';
+  const button=document.createElement('button');button.type='button';button.className='dbi-tech-upgrade';button.textContent='Ulepsz';
+  if(t.upgrade){
+   const q=t.upgrade,req=para('Ulepszenie do poziomu '+q.to+':','','dbi-tech-requirements'),gold=document.createElement('img');
+   gold.className='dbi-gold-icon';gold.src='/engine-art/ui/gold.png';gold.alt='';gold.width=gold.height=16;
+   req.append(gold,q.gold.toLocaleString('pl-PL')+' złota · statystyka KI '+q.kiStat.toLocaleString('pl-PL')+' · poziom postaci '+q.level);details.append(req,status);
+   button.disabled=busy||!!layout.dirty||techniqueCatalog?.character!==id()||!techniqueCatalog?.revisionId;
+   const reason=({rebirth_required:'Wymagane odrodzenie.',required_level:'Wymagany poziom postaci: '+q.level+'.',required_ki:'Za niska statystyka KI.',insufficient_gold:'Za mało złota.'})[q.reason]??'Nie można teraz ulepszyć techniki.';
+   button.onclick=()=>{if(!q.available){status.textContent=reason;return;}void run(async()=>{await api.upgradeTechnique(id(),t.id,t.level,techniqueCatalog?.revisionId);await refresh();await loadCombatAndTechniques();});};
+  }else{details.append(para('','Osiągnięto poziom 5/5.','dbi-tech-requirements'),status);button.disabled=true;}
+  card.append(art,details,button);return card;
  }));
- if(!catalog.length)$('layoutTechniques').textContent='Nie masz jeszcze odblokowanych technik bojowych.';
+ if(!catalog.length){const empty=document.createElement('div');empty.className='dbi-tech-empty';empty.textContent='Nie masz jeszcze odblokowanych technik bojowych';$('layoutTechniques').replaceChildren(empty);}
+ const formsHost=$('techniquesFormsHost');if(id()&&formsHost.dataset.character!==id()){formsHost.replaceChildren();worldForms.panel(formsHost,id());formsHost.dataset.character=id();}
  const actions=[...techniques.map(t=>({id:'tech:'+t.id,name:t.name})),...skills.map(s=>({id:'skill:'+s.id,name:combatSkillNames[s.id]??s.id}))];
  const lookup=new Map(actions.map(x=>[x.id,x]));
  if(!lookup.has(selectedCombatAction))selectedCombatAction=null;
@@ -1904,6 +1970,7 @@ $('character').onchange=()=>{resetGuildView();inventoryPage=1;layout=null;lootRe
 const command=fn=>()=>run(async()=>{await fn();await refresh();});
 $('bagPrev').onclick=()=>{if(!busy&&view){inventoryPage--;renderInventory();}};
 $('bagNext').onclick=()=>{if(!busy&&view){inventoryPage++;renderInventory();}};
+for(const button of $('bagActions').querySelectorAll('button'))button.onclick=()=>{$('eqSelection').textContent=button.dataset.action+' — opcja do późniejszego wdrożenia.';};
 for(const key of ['item','set','slot'])$(key).onchange=()=>{if(view&&!busy)renderInventory();};
 $('move').onclick=command(()=>api.move(id(),$('item').value,Number($('bagSlot').value)-1));
 const pendingOpenOps=new Map();
@@ -2180,6 +2247,7 @@ window.dboSmithRequest=async(character,path,method,data)=>{
 };
 window.addEventListener('message',event=>{
  if(event.origin!==location.origin||event.source!==$('smithFrame').contentWindow||!smithCharacter)return;
+ if(event.data?.type==='dbo-smith-height'&&Number.isFinite(event.data.height))$('smithFrame').style.height=Math.max(600,Math.min(4000,Math.ceil(event.data.height)))+'px';
  if(event.data?.type==='dbo-smith-ready')event.source.postMessage({type:'dbo-smith-connect',characterId:smithCharacter,mode:smithMode},location.origin);
  if(event.data?.type==='dbo-smith-state'){smithLocalBusy=event.data.busy===true;smithPending=event.data.pending===true;$('switchCharacter').disabled=busy||smithLocked();$('logout').disabled=busy||smithLocked();}
  if(event.data?.type==='dbo-smith-changed'&&api.authenticated()&&!busy)void run(refresh);

@@ -1,10 +1,10 @@
-import {bagPage,placeBagCell} from '/inventory-view.mjs';
+import {bagPage} from '/inventory-view.mjs';
+// Ekrany Ulepszanie i Kowalstwo w układzie z gałęzi main. Logika operacji (operationId,
+// oczekujące próby, odzyskiwanie wyniku) pochodzi z Engine v2 i działa na serwerze.
 const find = id => document.getElementById(id);
 const login = find('login');
 const character = find('character');
-const item = find('item');
 const operation = find('operation');
-const upgrade = find('upgrade');
 const status = find('status');
 const errors = {
   unauthorized: 'Sesja wygasła. Zaloguj się ponownie.',
@@ -16,28 +16,51 @@ const errors = {
   inventory_full: 'Brakuje miejsca w plecaku. Przedmiot nadal czeka na odbiór.',
   upgrade_unavailable: 'Ulepszanie tego przedmiotu jest niedostępne.',
   not_found: 'Postać lub przedmiot są niedostępne.',
-  plan_unavailable: 'Operacja nie jest już dostępna dla tego przedmiotu.',
-  plan_item_unavailable: 'Materiał lub wyposażenie nie jest już dostępne.',
   operation_conflict: 'Identyfikator operacji został już użyty dla innej próby.',
   rate_limited: 'Odczekaj minutę przed następną próbą logowania.'
 };
+const qualityNames = {common:'Pospolity',uncommon:'Zwyczajny',rare:'Rzadki',epic:'Epicki',legendary:'Legendarny'};
+const qualityOrder = ['common','uncommon','rare','epic','legendary'];
+const craftTypeNames = {chi:'Chi',symbol:'Symbol',stroj:'Strój treningowy',esencja:'Esencja',scouter:'Scouter',bron:'Broń',opaska:'Opaska',kolczyki:'Kolczyki',naszyjnik:'Naszyjnik',zbroja:'Zbroja',rekawice:'Rękawice',pas:'Pas',pierscien:'Pierścień',buty:'Buty',energia:'Energia Ki'};
+const raceNames = {saiyan:'Saiyan',human:'Ziemianin',earthling:'Ziemianin',namekian:'Nameczanin',majin:'Majin',frost:'Demon Mrozu'};
+const statDefs = [
+  ['Wartość ataku',['attackMin','attackMax'],'range'],
+  ['Atak',['attack','physicalAttack','physicalAttackPower','attackPower'],''],
+  ['Wartość ataku technik',['techniqueAttackMin','techniqueAttackMax'],'range'],
+  ['Atak technik',['techniqueAttack','techniquePower'],''],
+  ['Obrona',['defense'],''],
+  ['Maksymalne HP',['hp','maxHp','health'],''],
+  ['KI',['ki','kiPoints','maxKi','mana','maxMp'],''],
+  ['Szybkość ataku',['attackSpeedPct'],'%'],
+  ['Szybkość ruchu',['moveSpeedPct'],'%'],
+  ['Szansa na krytyk',['critChance','criticalChance'],'%'],
+  ['Obrażenia krytyczne',['critDamage','criticalDamage'],'%'],
+  ['Krytyk technik',['techniqueCritChance','techCritChance'],'%'],
+  ['Obrażenia krytyczne technik',['techniqueCritDamage','techCritDamage'],'%'],
+  ['Przebicie pancerza',['armorPenetration','enemyArmorReduction'],'%'],
+  ['Szansa na krwawienie',['bleedChance'],'%'],
+  ['Szansa na ogłuszenie',['stunChance'],'%'],
+  ['Szansa na unik',['dodgeChance'],'%'],
+  ['Redukcja obrażeń krytycznych',['criticalDamageReduction'],'%'],
+  ['Odporność na omdlenia',['stunResistance','faintResistance'],'%'],
+  ['EXP',['expBonusPct','experienceBonusPct'],'%'],
+  ['Podwójny drop',['doubleMobDropChance'],'%'],
+  ['Podwójne nagrody bossów',['doubleBossRewardsChance'],'%'],
+  ['Złoto z walk',['goldBonusPct','battleGoldBonusPct'],'%'],
+  ['Redukcja obrażeń od potworów',['monsterDamageReductionPct'],'%'],
+  ['Wszystkie statystyki',['allStats'],'']
+];
 let token, view, pending, busy = false, embedded = false, sharedRequest = null;
+let inventory = null, inventoryTab = 0, inventoryCharacter = null;
+let smithVisual = null, upgradeMessage = '', forgeMessage = '', craftFilter = {type:'',level:'',recipe:''};
 const endpoint = () => '/api/v1/characters/' + character.value + '/' + operation.value;
 const qualityMode = () => operation.value === 'quality';
 const craftMode = () => operation.value === 'crafting';
-const planMode = () => operation.value === 'plans';
-const planSource = find('plan-source');
-const chosenSource = () => view?.sources?.find(s => s.id === planSource.value);
-const chosenPlan = () => selection()?.operations?.find(o => o.sourceId === chosenSource()?.definitionId);
-function filterPlanTargets(previous = item.value) {
-  const source = chosenSource();
-  view.items = (view.targets ?? []).filter(t => t.operations.some(o => o.sourceId === source?.definitionId));
-  item.replaceChildren(...view.items.map(t => new Option(t.name + ' +' + t.level + ' · ' + (qualityNames[t.qualityId] ?? t.qualityId) + ' · slot ' + (t.bagSlot+1),t.id)));
-  if (view.items.some(t=>t.id===previous)) item.value=previous;
-}
-const qualityNames = {common:'Pospolity',uncommon:'Zwyczajny',rare:'Rzadki',epic:'Epicki',legendary:'Legendarny'};
-const selection = () => view?.items?.find(entry => entry.id === item.value);
-const number = new Intl.NumberFormat('pl-PL');
+const upgradeMode = () => operation.value === 'upgrades';
+let selectedId = '';
+const selection = () => craftMode() ? (view?.recipes ?? []).find(r => r.id === craftFilter.recipe) : view?.items?.find(entry => entry.id === selectedId);
+const number = new Intl.NumberFormat('pl-PL', {maximumFractionDigits: 2});
+const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 
 async function request(path, method = 'GET', data) {
   if(embedded){try{return await sharedRequest(path,method,data);}catch(e){throw Object.assign(Error(errors[e.message]??e.message),{status:e.status});}}
@@ -49,245 +72,288 @@ async function request(path, method = 'GET', data) {
   return payload;
 }
 
-function text(tag, value) {
-  const element = document.createElement(tag);
-  element.textContent = value;
-  return element;
+function artPath(path){
+  if(typeof path!=='string'||!/^assets\/(?:items\/[A-Za-z0-9_.-]+\.(?:png|webp|jpe?g|gif)|custom\/[a-f0-9]{64}\.png)$/i.test(path))return null;
+  return '/engine-art/'+path.slice(7);
 }
+const itemArt = path => { const src=artPath(path); return src?`<img class="dbi-item-image" src="${esc(src)}" alt="" draggable="false">`:''; };
+const qualityIndex = id => Math.max(0, qualityOrder.indexOf(id));
 
-
-let draggedPlanSource=null;
-function clearPlanDrag(){
- draggedPlanSource=null;
- for(const tile of find('plan-target-grid').children){delete tile.dataset.drop;delete tile.dataset.hover;}
- find('plan-drag-hint').textContent='';
-}
-function renderPlanBoard(){
- clearPlanDrag();
- const board=find('plan-board'),materials=find('plan-material-grid'),targets=find('plan-target-grid');
- board.hidden=!planMode();materials.replaceChildren();targets.replaceChildren();
- if(!planMode()||!view)return;
- const locked=busy||Boolean(pending);
- for(const source of view.sources??[]){
-  const tile=text('button',source.name);
-  tile.type='button';tile.className='plan-tile';tile.disabled=locked;tile.draggable=!locked;
-  tile.setAttribute('aria-pressed',String(source.id===planSource.value));
-  tile.append(text('small','× '+source.quantity+' · slot '+(Number(source.bagSlot)+1)));
-  tile.onclick=()=>{if(locked)return;planSource.value=source.id;filterPlanTargets();render();};
-  tile.addEventListener('dragstart',event=>{
-   if(busy||pending||!event.dataTransfer){event.preventDefault();return;}
-   draggedPlanSource=source.id;event.dataTransfer.effectAllowed='copy';event.dataTransfer.setData('text/plain',source.id);
-   for(const targetTile of targets.children)targetTile.dataset.drop=(view.targets??[]).find(t=>t.id===targetTile.dataset.itemId)?.operations.some(o=>o.sourceId===source.definitionId)?'valid':'invalid';
-   find('plan-drag-hint').textContent='Upuść materiał na zielono oznaczonym wyposażeniu.';
-  });
-  tile.addEventListener('dragend',clearPlanDrag);
-  materials.append(tile);
- }
- for(const target of view.targets??[]){
-  const tile=text('button',target.name+' +'+target.level);
-  tile.type='button';tile.className='plan-tile';tile.disabled=locked;tile.dataset.itemId=target.id;tile.dataset.quality=target.qualityId;
-  tile.setAttribute('aria-pressed',String(target.id===item.value));
-  tile.append(text('small',(qualityNames[target.qualityId]??target.qualityId)+' · slot '+(Number(target.bagSlot)+1)));
-  const compatible=()=>!busy&&!pending&&draggedPlanSource&&(view.sources??[]).find(s=>s.id===draggedPlanSource&&target.operations.some(o=>o.sourceId===s.definitionId));
-  tile.onclick=()=>{
-   if(locked)return;
-   if(!target.operations.some(o=>o.sourceId===chosenSource()?.definitionId)){
-    const source=(view.sources??[]).find(s=>target.operations.some(o=>o.sourceId===s.definitionId));if(!source)return;planSource.value=source.id;
-   }
-   filterPlanTargets(target.id);render();
+function statRows(current,next,rowClass){
+  if(!current)return '';
+  const num=(obj,key)=>Number.isFinite(Number(obj?.[key]))?Number(obj[key]):0;
+  const display=(obj,keys,unit)=>{
+    if(!obj)return '—';
+    if(unit==='range')return '+'+number.format(num(obj,keys[0]))+'–'+number.format(num(obj,keys[1]));
+    const key=keys.find(k=>num(current,k)!==0||num(next,k)!==0)||keys[0];
+    return (num(obj,key)>=0?'+':'')+number.format(num(obj,key))+(unit==='%'?'%':'');
   };
-  tile.addEventListener('dragover',event=>{if(!compatible())return;event.preventDefault();event.dataTransfer.dropEffect='copy';tile.dataset.hover='true';});
-  tile.addEventListener('dragleave',()=>{delete tile.dataset.hover;});
-  tile.addEventListener('drop',event=>{
-   event.preventDefault();
-   const source=compatible();
-   if(!source||event.dataTransfer?.getData('text/plain')!==source.id){clearPlanDrag();return;}
-   const quote=target.operations.find(o=>o.sourceId===source.definitionId);
-   clearPlanDrag();planSource.value=source.id;filterPlanTargets(target.id);render();
-   if(confirm('Użyć 1 × '+source.name+' na '+target.name+'? Szansa: '+quote.chance+'%. Materiał zostanie zużyty również przy niepowodzeniu.'))upgrade.click();
-  });
-  targets.append(tile);
- }
+  const rows=[];
+  for(const [label,keys,unit] of statDefs){
+    if(!keys.some(key=>num(current,key)!==0||num(next,key)!==0))continue;
+    if(label==='Atak'&&(num(current,'attackMin')||num(current,'attackMax')))continue;
+    if(label==='Atak technik'&&(num(current,'techniqueAttackMin')||num(current,'techniqueAttackMax')))continue;
+    rows.push(rowClass==='upgrade'
+      ?`<div class="dbi-upgrade-stat-row"><span class="dbi-upgrade-stat-name">${esc(label)}</span><span class="dbi-upgrade-stat-before">${esc(display(current,keys,unit))}</span><span class="dbi-upgrade-stat-arrow" aria-hidden="true">»</span><strong class="dbi-upgrade-stat-after">${esc(display(next,keys,unit))}</strong></div>`
+      :`<div class="dbi-forge-stat"><span>${esc(label)}</span><b>${esc(display(current,keys,unit))}</b><i aria-hidden="true">»</i><strong>${esc(display(next,keys,unit))}</strong></div>`);
+  }
+  return rows.join('');
 }
 
-function smithArt(path){
- if(typeof path!=='string'||!/^assets\/items\/[A-Za-z0-9_.-]+\.(png|webp|jpe?g|gif)$/i.test(path))return null;
- const img=document.createElement('img');img.src='/engine-art/'+path.slice(7);img.alt='';img.onerror=()=>img.remove();return img;
+// ---------- Plecak: 6 zakładek po 60 pól, jak w głównej wersji gry ----------
+function inventoryHtml(eligible){
+  const capacity=inventory?.capacity??60;
+  const page=bagPage(inventory?.items??[],inventoryTab+1,capacity);
+  const bySlot=new Map(page.items.map(row=>[row.bag_slot,row]));
+  const cells=[];
+  for(let i=0;i<60;i++){
+    const position=page.start+i;
+    if(page.covered.has(position))continue;
+    const row=bySlot.get(position);
+    const place=`grid-column:${i%6+1};grid-row:${Math.floor(i/6)+1}`;
+    if(!row){cells.push(`<span class="inv-cell inv-empty" data-cell="${i}" style="${place}" aria-label="Puste miejsce"></span>`);continue;}
+    const tall=page.covered.has(position+6);
+    const name=(row.definition?.name??row.definition_id)+(row.upgrade_level?' +'+row.upgrade_level:'');
+    const usable=eligible.has(row.id);
+    cells.push(`<button type="button" draggable="${usable&&!locked()}" class="inv-cell has-item ${tall?'inv-tall':''} quality-${qualityIndex(row.quality_id)}${row.id===selectedId?' selected-upgrade':''}${usable?'':' is-locked'}" data-item="${esc(row.id)}" style="grid-column:${i%6+1};grid-row:${Math.floor(i/6)+1} / span ${tall?2:1}" aria-label="${esc(name+' · '+(qualityNames[row.quality_id]??row.quality_id))}" title="${esc(name+' · '+(qualityNames[row.quality_id]??row.quality_id))}"><span class="${tall?'':'dbi-inventory-full-art'}">${itemArt(row.definition?.image)||esc((row.definition?.name??'').slice(0,2))}</span>${Number(row.quantity)>1?`<b class="dbi-stack-count">×${esc(row.quantity)}</b>`:''}${row.upgrade_level?`<span class="engine-upgrade-level">+${esc(row.upgrade_level)}</span>`:''}</button>`);
+  }
+  const tabs=['I','II','III','IV','V','VI'].slice(0,Math.max(1,Math.min(6,page.maxPage))).map((label,i)=>`<button type="button" class="inv-tab ${i===inventoryTab?'active':''}" data-tab="${i}">${label}</button>`).join('');
+  return {tabs,grid:cells.join('')};
 }
-const craftTypeNames={chi:'Chi',symbol:'Symbol',stroj:'Strój treningowy',esencja:'Esencja',scouter:'Scouter'};
-const craftRaceNames={saiyan:'Saiyan',human:'Ziemianin',earthling:'Ziemianin',namekian:'Nameczanin',majin:'Majin',frost:'Demon mrozu'};
-function applyCraftFilters(previous=item.value){
- const recipes=view?.recipes??[];
- const type=find('craftType').value,level=find('craftLevel').value;
- view.items=recipes.filter(r=>(!type||r.outputSlots?.includes(type))&&(!level||String(r.level)===level)).map(r=>({...r,quote:r}));
- item.replaceChildren(...view.items.map(r=>new Option(r.name+' · poz. '+r.level,r.id)));
- if(view.items.some(r=>r.id===previous))item.value=previous;
+const locked = () => busy || Boolean(pending);
+function bindInventory(host,pick,setMessage){
+  for(const tab of host.querySelectorAll('[data-tab]'))tab.onclick=()=>{if(locked())return;inventoryTab=Number(tab.dataset.tab);render();};
+  for(const cell of host.querySelectorAll('[data-item]')){
+    const itemId=cell.dataset.item;
+    cell.ondblclick=()=>{if(!locked())pick(itemId);};
+    cell.ondragstart=event=>{if(locked()){event.preventDefault();return;}event.dataTransfer.setData('application/x-dbo-smith',itemId);event.dataTransfer.effectAllowed='move';};
+  }
+  for(const button of host.querySelectorAll('.inv-actions button'))button.onclick=()=>setMessage((button.dataset.upgradeAction??button.dataset.smithAction)+' — opcja do późniejszego wdrożenia.');
 }
-function configureCraftFilters(){
- const recipes=view.recipes??[];
- for(const [key,values,label] of [['craftType',[...new Set(recipes.flatMap(r=>r.outputSlots??[]))],v=>craftTypeNames[v]??v],['craftLevel',[...new Set(recipes.map(r=>r.level))].sort((a,b)=>a-b).map(String),v=>v]]){
-  const select=find(key),previous=select.value;select.replaceChildren(new Option('Wszystkie',''),...values.map(v=>new Option(label(v),v)));if(values.includes(previous))select.value=previous;
- }
- find('craftRace').textContent=craftRaceNames[view.race]??view.race??'Aktualna postać';
+function bindDropTarget(target,pick){
+  if(!target)return;
+  target.ondragover=event=>{if(!locked()&&event.dataTransfer.types.includes('application/x-dbo-smith')){event.preventDefault();target.classList.add('drop-target');}};
+  target.ondragleave=()=>target.classList.remove('drop-target');
+  target.ondrop=event=>{event.preventDefault();target.classList.remove('drop-target');const itemId=event.dataTransfer.getData('application/x-dbo-smith');if(itemId&&!locked())pick(itemId);};
 }
-for(const key of ['craftType','craftLevel'])find(key).onchange=()=>{if(!busy&&!pending&&craftMode()&&view){smithVisual=null;applyCraftFilters();render();}};
-let smithVisual=null,inventory=null,inventoryPage=1,inventoryCharacter=null;
-function renderSmithBag(locked){
- const grid=find('smithItems'),page=bagPage(inventory?.items??[],inventoryPage,inventory?.capacity??60);
- inventoryPage=page.page;
- const bySlot=new Map(page.items.map(row=>[row.bag_slot,row]));
- const eligible=new Map((view?.items??[]).map(row=>[row.id,row]));
- for(let i=0;i<Math.min(60,(inventory?.capacity??60)-page.start);i++){
-  const position=page.start+i;
-  if(page.covered.has(position))continue;
-  const row=bySlot.get(position);
-  if(!row){const cell=document.createElement('span');cell.className='smith-bag-tile empty';cell.setAttribute('aria-hidden','true');placeBagCell(cell,i);grid.append(cell);continue;}
-  const entry=eligible.get(row.id);
-  const title=(row.definition?.name??row.definition_id)+(row.upgrade_level?' +'+row.upgrade_level:'')+' · '+(qualityNames[row.quality_id]??row.quality_id);
-  const tile=document.createElement('button');tile.type='button';tile.className='smith-bag-tile';tile.dataset.quality=row.quality_id;
-  tile.title=title;tile.setAttribute('aria-label',title);tile.setAttribute('aria-pressed',String(row.id===item.value));tile.disabled=locked||craftMode()||!entry;
-  const art=smithArt(row.definition?.image);
-  if(art)tile.append(art);else tile.textContent=(row.definition?.name??row.definition_id).slice(0,2);
-  if(Number(row.quantity)>1)tile.append(text('small','×'+row.quantity));
-  tile.onclick=()=>{smithVisual=null;item.value=row.id;render();};
-  placeBagCell(tile,i,page.covered.has(position+6));
-  grid.append(tile);
- }
- find('smithBagPage').textContent=page.page+' / '+page.maxPage;
- find('smithBagPrev').disabled=locked||page.page===1;
- find('smithBagNext').disabled=locked||page.page===page.maxPage;
+function pickItem(itemId){
+  const entry=view?.items?.find(row=>row.id===itemId);
+  smithVisual=null;
+  if(!entry){
+    const message=upgradeMode()?'Tego przedmiotu nie można teraz ulepszyć.':'Jakości tego przedmiotu nie można podnieść.';
+    if(upgradeMode())upgradeMessage=message;else forgeMessage=message;
+    render();return;
+  }
+  selectedId=itemId;upgradeMessage=forgeMessage='';render();
 }
-find('smithBagPrev').onclick=()=>{inventoryPage--;render();};
-find('smithBagNext').onclick=()=>{inventoryPage++;render();};
-function quoteGroup(title,body){
- const group=document.createElement('section');group.className='smith-quote-group';group.append(text('h4',title),body);return group;
-}
-function renderWorkstation(){
- const entry=selection(),locked=busy||Boolean(pending);
- find('smith').dataset.operation=operation.value;
- find('smithHeading').textContent=operation.value==='upgrades'?'Ulepszanie':'Kowalstwo';
- find('smithSubtitle').textContent=operation.value==='upgrades'?'Ulepszanie wyposażenia':operation.value==='plans'?'Dodawanie i zmiana bonusów':'Wytwarzanie przedmiotów i podnoszenie ich jakości';
- find('smithSettingsTitle').textContent=craftMode()?'Wybierz specyfikację':qualityMode()?'Podnoszenie jakości':'Wybierz przedmiot';
- find('smithInventory').hidden=planMode();
- find('smithInventoryTitle').textContent='Ekwipunek';
- find('craftFilters').hidden=!craftMode();for(const key of ['craftType','craftLevel'])find(key).disabled=locked;
- for(const button of find('smithTabs').children){button.disabled=locked;button.setAttribute('aria-pressed',String(button.dataset.operation===operation.value));}
- const p=view?.profession;find('smithLevel').textContent=p?'Poziom kowalstwa: '+p.level:'Profesja kowalstwa';
- find('smithXp').max=p?.needed||1;find('smithXp').value=p?(p.needed?Math.min(p.needed,p.experience):1):0;
- find('smithMilestones').replaceChildren();
- // Checkpoint levels are from the legacy layout; configured levels are provided when available.
- for(const checkpoint of view?.checkpoints??[]){
-  const badge=text('button',String(checkpoint.level));badge.type='button';badge.className=p?.level>=checkpoint.level?'earned':'';
-  const description=checkpoint.label+': +'+checkpoint.bonus+checkpoint.unit;
-  badge.title=description;badge.setAttribute('aria-label','Poziom '+checkpoint.level+' — '+description);
-  badge.onclick=()=>{find('smithCheckpointHint').textContent=description;};
-  badge.onfocus=()=>{find('smithCheckpointHint').textContent=description;};
-  badge.onmouseenter=()=>{find('smithCheckpointHint').textContent=description;};
-  find('smithMilestones').append(badge);
- }
- const grid=find('smithItems'),capsule=find('smithCapsule');grid.replaceChildren();capsule.replaceChildren();grid.hidden=planMode();capsule.hidden=planMode();
- if(!planMode()){
-  renderSmithBag(locked);
-  const visual=smithVisual?.operation===operation.value&&smithVisual?.character===character.value?smithVisual:null;
-  capsule.dataset.quality=visual?.quality??entry?.qualityId??'';capsule.dataset.result=visual?.result??'';
-  const art=smithArt(visual?.image??entry?.image);if(art)capsule.append(art);
-  capsule.append(text('strong',visual?.name??entry?.name??'Wybierz przedmiot lub recepturę'));if(visual?.result==='pending'&&!craftMode()){const hammer=document.createElement('div');hammer.className='smith-hammer';hammer.setAttribute('aria-hidden','true');capsule.append(hammer);}if(visual?.result)capsule.append(text('small',visual.result==='success'?'Powodzenie':visual.result==='failure'?'Niepowodzenie':'Oczekiwanie na serwer'));
 
- }
+// ---------- Ulepszanie ----------
+function renderUpgrade(){
+  const host=find('upgradeView'),entry=selection();
+  const quote=entry?.quote,reforge=Boolean(entry?.targetName);
+  const level=Number(entry?.level??0);
+  const rank=entry?'+'+level+' » '+(reforge?'+0':'+'+(level+1)):'—';
+  const enoughGold=!entry||BigInt(view?.gold??'0')>=BigInt(quote.gold);
+  const materials=entry?.materials??[];
+  const ready=!locked()&&entry&&view?.smithRank&&enoughGold&&materials.every(m=>BigInt(m.available)>=BigInt(m.count));
+  const visual=smithVisual?.operation==='upgrades'?smithVisual:null;
+  const cards=(materials.length?materials:[{name:'Smoczy pył',image:'assets/items/pyl-smoczych-kul.png',count:null,available:null}]).map(m=>m);
+  while(cards.length<3)cards.push(null);
+  const materialHtml=cards.map((m,index)=>m
+    ?`<div class="dbi-upgrade-mat-tile${index===0?' dbi-upgrade-dust':' dbi-material-slot'}" title="${esc(m.name)}${m.count===null?'':': '+esc(m.available)+' / '+esc(m.count)}">${itemArt(m.image)||'<span class="dbi-upgrade-mat-no-icon" aria-hidden="true">✧</span>'}<span class="dbi-upgrade-mat-meta"><b>${esc(m.name)}</b><small class="${m.count!==null&&BigInt(m.available)<BigInt(m.count)?'is-missing':''}">${m.count===null?'—':esc(number.format(BigInt(m.available)))+' / '+esc(number.format(BigInt(m.count)))}</small></span></div>`
+    :`<div class="dbi-upgrade-mat-tile dbi-upgrade-mat-blank" aria-label="Dodatkowy materiał nie jest wymagany"><span class="dbi-upgrade-mat-no-icon" aria-hidden="true">—</span><span class="dbi-upgrade-mat-meta"><b>Nie wymagany</b><small>—</small></span></div>`).join('');
+  const chance=quote?Math.max(0,Math.min(100,Number(quote.chance))):0;
+  const success=visual?.result==='success';
+  const stats=entry?(reforge
+      ?`<div class="dbi-reforge-result">${itemArt(entry.targetImage)}<p><strong>${esc(entry.targetName)} +0</strong><small>Przekucie na nowy przedmiot</small></p></div>`
+      :(statRows(entry.preview?.current,entry.preview?.next,'upgrade')||'<div class="dbi-upgrade-params-empty">Ten przedmiot nie ma przypisanych bonusów bazowych.</div>'))
+    :'<div class="dbi-upgrade-params-empty">Włóż przedmiot, aby zobaczyć jego bazowe bonusy.</div>';
+  const title=!view?.smithRank?'Wymaga Podstawowego Kowalstwa':!enoughGold?'Brakuje złota':!ready&&entry?'Brakuje wymaganych materiałów':reforge?'Przekuj na '+entry.targetName+' +0':'Ulepsz przedmiot';
+  const message=pending?'Wynik próby nie dotarł. Kliknij ponownie, aby go sprawdzić.':visual?.result==='pending'?'Trwa ulepszanie…':upgradeMessage||'Wybierz wyposażenie dwuklikiem albo przeciągnij je do kapsuły.';
+  const bag=inventoryHtml(new Set((view?.items??[]).map(row=>row.id)));
+  host.className='dbi-upgrade'+(success?' dbi-upgrade-success':'');
+  host.innerHTML=`<h2>Ulepszanie</h2><hr><div class="dbi-upgrade-layout">
+ <div class="dbi-upgrade-work">
+  <div class="dbi-upgrade-main">
+   <div class="dbi-upgrade-target">
+    <div class="dbi-upgrade-slot${entry?' occupied':''}" id="upgradeTarget" title="Przeciągnij przedmiot, użyj dwukliku lub kliknij włożony przedmiot, aby go wyjąć">
+     ${entry?`<span class="dbi-upgrade-float">${itemArt(visual?.image??entry.image)}</span>`:'<span class="dbi-upgrade-empty">Włóż przedmiot</span>'}
+     <span class="dbi-upgrade-rank" aria-hidden="true">${esc(rank)}</span>
+    </div>
+    ${entry?`<strong class="dbi-upgrade-item-name">${esc(visual?.name??entry.name)}</strong>`:'<strong class="dbi-upgrade-item-name dbi-upgrade-item-name-empty">Wybierz wyposażenie</strong>'}
+   </div>
+   <div class="dbi-upgrade-info">
+    <section class="dbi-upgrade-card dbi-upgrade-params">
+     <h3><span>Parametry</span></h3>
+     <div class="dbi-upgrade-params-levels"><span>Bonusy bazowe przedmiotu</span><strong>${esc(rank)}</strong></div>
+     <div class="dbi-upgrade-stat-list">${stats}</div>
+    </section>
+    <section class="dbi-upgrade-card dbi-upgrade-chance">
+     <h3><span>Szansa powodzenia</span><strong>${quote?esc(number.format(quote.chance))+'%':'—'}</strong></h3>
+     <div class="dbi-upgrade-progress" role="meter" aria-label="Szansa powodzenia" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${chance}"><span style="width:${chance}%"></span></div>
+    </section>
+    <section class="dbi-upgrade-card dbi-upgrade-cost">
+     <h3><span>Koszt ulepszenia</span></h3>
+     <div class="dbi-upgrade-cost-row"><span><img src="/engine-art/ui/gold.png" alt=""> Złoto</span><strong style="${enoughGold?'':'color:#ffad96!important'}">${quote&&BigInt(quote.gold)>0n?esc(number.format(BigInt(quote.gold)))+(enoughGold?'':' · Za mało złota'):'Nie jest wymagane'}</strong></div>
+    </section>
+    <section class="dbi-upgrade-card dbi-upgrade-materials-card">
+     <h3><span>Wymagane materiały</span></h3>
+     <div class="dbi-upgrade-material-list${cards.length>3?' dbi-upgrade-four-materials':''}">${materialHtml}</div>
+    </section>
+   </div>
+  </div>
+  <button class="dbi-upgrade-action" id="upgradeAction" ${(ready||pending)&&!busy?'':'disabled'} title="${esc(title)}">${pending?'Sprawdź wynik':reforge?'Przekuj':'Ulepsz'} <span aria-hidden="true">»</span></button>
+  <p class="dbi-upgrade-note" role="status" id="upgradeStatus">${esc(message)}</p>
+ </div>
+ <aside class="dbi-upgrade-inv"><h3>Ekwipunek</h3><div class="inv-tabs">${bag.tabs}</div><div class="inv-scroll"><div class="inv-grid">${bag.grid}</div></div><div class="inv-actions"><button type="button" data-upgrade-action="Sortuj">Sortuj</button><button type="button" data-upgrade-action="Zaznacz">Zaznacz</button><button type="button" data-upgrade-action="Zablokuj">Zablokuj</button></div></aside>
+</div>`;
+  const setMessage=text=>{upgradeMessage=text;const el=find('upgradeStatus');if(el)el.textContent=text;};
+  bindInventory(host.querySelector('.dbi-upgrade-inv'),pickItem,setMessage);
+  const target=find('upgradeTarget');bindDropTarget(target,pickItem);
+  target.onclick=()=>{if(!locked()&&entry){selectedId='';smithVisual=null;upgradeMessage='Przedmiot wrócił do ekwipunku.';render();}};
+  find('upgradeAction').onclick=attempt;
 }
-for(const button of find('smithTabs').children)button.onclick=()=>{if(busy||pending||operation.value===button.dataset.operation)return;operation.value=button.dataset.operation;operation.dispatchEvent(new Event('change'));};
-function render() {
-  const entry = selection();
-  const area = find('quote');
-  const crafted = craftMode() ? view?.pending : null;
-  find('selection-label').textContent = craftMode() ? 'Receptura' : 'Przedmiot';
-  find('craft-result').hidden = !crafted;
-  find('crafted-item').textContent = crafted ? 'Czeka na odbiór: ' + crafted.name : '';
-  find('claim').disabled = find('discard').disabled = busy || Boolean(pending);
-  area.replaceChildren();
-  find('plan-source-label').hidden = !planMode();
-  planSource.disabled = busy || Boolean(pending) || !view?.sources?.length;
-  renderPlanBoard();
-  renderWorkstation();
-  if(planMode()) {
-    character.disabled = busy || Boolean(pending) || !character.options.length;
-    operation.disabled = busy || Boolean(pending);
-    item.disabled = busy || Boolean(pending) || !view?.items?.length;
-    const source=chosenSource(), quote=chosenPlan();
-    upgrade.textContent=pending?'Sprawdź wynik próby':source?.definitionId==='change-scroll'||source?.definitionId==='updating-chip'?'Zmień bonusy':'Dodaj bonus';
-    upgrade.disabled=busy||(!pending&&(!entry||!source||!quote));
-    if(entry&&quote&&source){
-      area.append(text('p','Szansa powodzenia: '+quote.chance+'%'),text('p','Zajęte miejsca: '+quote.count+' / 4'),text('p','Koszt: 1 × '+source.name+' (posiadane: '+source.quantity+')'));
-      const current=entry.attributes?.plans??[];
-      if(current.length||entry.attributes?.reinforced){const list=document.createElement('ul');if(entry.attributes?.reinforced)list.append(text('li','Wzmocnienie: +5 wszystkich statystyk'));for(const p of current)if(Array.isArray(p))list.append(text('li',p[0]+': '+p.slice(1).join(' / ')));area.append(text('p','Obecne bonusy:'),list);}
-      const list=document.createElement('ul');for(const k of quote.pool)list.append(text('li',k));area.append(text('p','Możliwe bonusy:'),list);
-    }else area.append(text('p','Brak pasujących materiałów lub wyposażenia.'));
-    return;
+
+// ---------- Kowalstwo: Kowalstwo (wytwarzanie) i Podnoszenie jakości ----------
+function craftOptions(){
+  const recipes=view?.recipes??[];
+  const types=[...new Set(recipes.flatMap(r=>r.outputSlots??[]))];
+  const levels=[...new Set(recipes.filter(r=>!craftFilter.type||r.outputSlots?.includes(craftFilter.type)).map(r=>r.level))].sort((a,b)=>a-b).map(String);
+  if(craftFilter.type&&!types.includes(craftFilter.type))craftFilter.type='';
+  if(craftFilter.level&&!levels.includes(craftFilter.level))craftFilter.level='';
+  const matching=recipes.filter(r=>(!craftFilter.type||r.outputSlots?.includes(craftFilter.type))&&(!craftFilter.level||String(r.level)===craftFilter.level));
+  if(craftFilter.recipe&&!matching.some(r=>r.id===craftFilter.recipe))craftFilter.recipe='';
+  if(!craftFilter.recipe&&craftFilter.type&&craftFilter.level&&matching.length===1)craftFilter.recipe=matching[0].id;
+  return {types,levels,matching};
+}
+function renderForge(){
+  const craft=craftMode(),options=craft?craftOptions():null;
+  const host=find('forgeView'),entry=selection();
+  const p=view?.profession,visual=smithVisual&&smithVisual.operation===operation.value?smithVisual:null;
+  const percent=p?.needed?Math.floor(Number(p.experience)/Number(p.needed)*100):100;
+  const crafted=craft?view?.pending:null;
+  const quote=craft?entry:entry?.quote;
+  const materials=craft?(entry?.materials??[]).map(m=>({...m,name:m.name??m.id})):(entry?.materials??[]);
+  const enoughGold=!quote||BigInt(view?.gold??'0')>=BigInt(quote.gold);
+  const ready=!locked()&&quote&&!crafted&&enoughGold&&materials.every(m=>m.available===undefined||BigInt(m.available)>=BigInt(m.count));
+  const fxSuccess=!craft&&visual?.result==='success',fxAttempt=!craft&&(visual?.result==='success'||visual?.result==='failure'||visual?.result==='pending');
+  const tier=entry?qualityIndex(entry.qualityId):0;
+  let side;
+  if(craft){
+    const {types,levels,matching}=options;
+    const select=(key,label,entries,placeholder)=>`<label>${esc(label)}<select data-craft-select="${key}" aria-label="${esc(label)}" ${locked()?'disabled':''}><option value="">${esc(placeholder)}</option>${entries.map(([value,name])=>`<option value="${esc(value)}" ${craftFilter[key]===String(value)?'selected':''}>${esc(name)}</option>`).join('')}</select></label>`;
+    side=`<h3><span aria-hidden="true">⚙</span> Wybierz specyfikację</h3>
+     <div class="dbi-smith-selects dbi-forge-selects">
+      ${select('type','Rodzaj przedmiotu',types.map(t=>[t,craftTypeNames[t]??t]),'Rodzaj przedmiotu')}
+      ${select('level','Poziom przedmiotu',levels.map(l=>[l,l]),'Poziom przedmiotu')}
+      <label>Dla kogo<select aria-label="Dla kogo" disabled><option>${esc(raceNames[view?.race]??view?.race??'Aktualna postać')}</option></select></label>
+      ${matching.length&&(craftFilter.type||craftFilter.level)?select('recipe','Przedmiot',matching.map(r=>[r.id,r.name]),'Wybierz przedmiot'):''}
+     </div>
+     ${entry?.outputs?.length>1?`<div class="dbi-forge-mode-note">Po udanej próbie: ${entry.outputs.map(name=>esc(name)).join(' lub ')}.</div>`:''}
+     <div class="dbi-forge-bonus-prob"><span aria-hidden="true">✦</span> Szansa na większą ilość bonusów <strong>${entry?'0%':'—'}</strong></div>
+     ${!matching.length&&craftFilter.type&&craftFilter.level?'<div class="dbi-forge-mode-note">Brak receptury dla tej specyfikacji.</div>':''}`;
+  }else{
+    const nextTier=entry?.quote?.qualityId?qualityIndex(entry.quote.qualityId):null;
+    side=`<h3><span aria-hidden="true">◇</span> Podnoszenie jakości</h3>
+     <div class="dbi-forge-quality-name">${entry?esc(entry.name):'Wybierz przedmiot z Ekwipunku'}</div>
+     <div class="dbi-forge-quality-steps"><b class="dbi-forge-tier-${entry?tier:'none'}">${entry?esc(qualityNames[entry.qualityId]??entry.qualityId):'—'}</b><span aria-hidden="true">»</span><b class="dbi-forge-tier-${nextTier??'none'}">${nextTier!==null?esc(qualityNames[entry.quote.qualityId]):entry?'MAX':'—'}</b></div>
+     <h4>Zmiana parametrów bazowych</h4>
+     <div class="dbi-forge-stat-header"><span>Parametr</span><span>Teraz</span><span>»</span><span>Po zmianie</span></div>
+     <div class="dbi-forge-stats">${entry?(statRows(entry.preview?.current,entry.preview?.next,'forge')||'<p class="dbi-forge-no-params">Ten przedmiot nie ma przypisanych parametrów bazowych.</p>'):'<p class="dbi-forge-no-params">Wybierz przedmiot z Ekwipunku, aby zobaczyć jego parametry bazowe.</p>'}</div>
+     <div class="dbi-forge-quality-note">Podnoszenie jakości dotyczy parametrów bazowych; bonusy specjalne z planów i czipów nie są tutaj doliczane.</div>`;
   }
-  character.disabled = busy || Boolean(pending) || !character.options.length;
-  operation.disabled = busy || Boolean(pending);
-  item.disabled = busy || Boolean(pending) || !view?.items?.length;
-  upgrade.textContent = pending ? 'Sprawdź wynik próby' : craftMode() ? 'Wytwórz' : qualityMode() ? 'Podnieś jakość' : 'Ulepsz przedmiot';
-  upgrade.disabled = busy || !entry || (!pending && (Boolean(crafted) || ((!craftMode() && !qualityMode()) && !view.smithRank) || BigInt(view.gold) < BigInt(entry.quote.gold) ||
-    entry.materials.some(material => BigInt(material.available) < BigInt(material.count))));
-  if (!entry) {
-    if(operation.value==='upgrades')area.append(
-      quoteGroup('Parametry',text('p','Wybierz wyposażenie z plecaka.')),
-      quoteGroup('Szansa powodzenia',text('p','—')),
-      quoteGroup('Koszt ulepszenia',text('p','—')),
-      quoteGroup('Wymagane materiały',text('p','—'))
-    );
-    return;
-  }
-  const {quote, materials} = entry;
-  const target = craftMode() ? 'Możliwe wyniki: ' + entry.outputs.join(', ') : qualityMode() ? (qualityNames[quote.qualityId] ?? quote.qualityId) :
-    entry.targetName ? entry.targetName + ' +0' : entry.name + ' +' + (entry.level + 1);
-  area.append(
-    quoteGroup(craftMode()?'Wynik wytwarzania':'Parametry',text('p',target)),
-    quoteGroup('Szansa powodzenia',text('p',number.format(quote.chance)+'%')),
-    quoteGroup(craftMode()?'Koszt wytworzenia':'Koszt ulepszenia',text('p',number.format(quote.gold)+' złota'))
-  );
-  const list=document.createElement('ul');
-  for(const material of materials)list.append(text('li',material.name+' — '+number.format(material.count)+' / '+number.format(BigInt(material.available))));
-  area.append(quoteGroup('Wymagane materiały',list.children.length?list:text('p','Brak wymaganych materiałów.')));
+  const stage=craft
+    ?`<div id="forgePreview" class="dbi-smith-preview dbi-forge-item dbi-forge-item-craft">${crafted?`<div class="dbi-forge-item-content">${itemArt(crafted.image)}<span class="dbi-forge-item-caption">${esc(crafted.name)} +0</span></div>`:entry?`<div class="dbi-forge-item-content">${itemArt(entry.image)}<span class="dbi-forge-item-caption">${esc(entry.name)} +0</span></div>`:`<span class="dbi-forge-placeholder">${(view?.recipes??[]).length?'Wybierz specyfikację przedmiotu':'Brak dostępnych receptur'}</span>`}</div>`
+    :`<div class="dbi-smith-quality-target dbi-forge-item" id="forgeTarget" title="Dwuklik w ekwipunku lub przeciągnij przedmiot" aria-label="Okienko jakości">${entry?itemArt(visual?.image??entry.image):'<span class="dbi-forge-placeholder">Włóż przedmiot do kapsuły</span>'}</div>`;
+  const slots=Array.from({length:Math.max(3,materials.length)},(_,i)=>materials[i]||null).map(m=>`
+     <div class="dbi-forge-material ${m?(m.available===undefined||BigInt(m.available)>=BigInt(m.count)?'is-ready':'is-missing'):'is-empty'}">
+      <div class="dbi-smith-slot">${m?(itemArt(m.image)||'<span class="dbi-forge-blank-slot" aria-hidden="true">✧</span>'):'<span class="dbi-forge-blank-slot" aria-hidden="true">+</span>'}</div>
+      <span class="dbi-forge-material-name">${m?esc(m.name):'—'}</span>
+      <strong class="dbi-forge-material-count">${m?(m.available===undefined?esc(m.count):esc(number.format(BigInt(m.available)))+' / '+esc(number.format(BigInt(m.count)))):'—'}</strong>
+     </div>`).join('');
+  const message=pending?'Wynik próby nie dotarł. Kliknij ponownie, aby go sprawdzić.':forgeMessage||(craft?'':'Kliknij przedmiot dwukrotnie lub przeciągnij go do okienka jakości.');
+  const bag=inventoryHtml(new Set(craft?[]:(view?.items??[]).map(row=>row.id)));
+  host.className='dbi-smith dbi-forge-v2'+(fxSuccess||(craft&&visual?.result==='success')?' dbi-forge-success':'')+(fxAttempt?' dbi-forge-quality-attempt':'')+(fxSuccess?' dbi-forge-quality-success dbi-forge-result-tier-'+qualityIndex(visual.quality):'');
+  host.dataset.smithView=craft?'craft':'quality';
+  host.innerHTML=`<header class="dbi-smith-header dbi-forge-header"><span class="dbi-smith-anvil" aria-hidden="true">⚒</span><div><h2>Kowalstwo</h2><p>Wytwarzanie przedmiotów i podnoszenie ich jakości</p></div></header>
+  <nav class="dbi-forge-tabs" aria-label="Tryb Kowalstwa">
+   <button type="button" class="dbi-forge-tab ${craft?'is-active':''}" data-forge-tab="crafting" aria-pressed="${craft}" ${locked()?'disabled':''}><span aria-hidden="true">⚒</span> Kowalstwo</button>
+   <button type="button" class="dbi-forge-tab ${!craft?'is-active':''}" data-forge-tab="quality" aria-pressed="${!craft}" ${locked()?'disabled':''}><span aria-hidden="true">◇</span> Podnoszenie jakości</button>
+  </nav>
+  <section class="dbi-smith-panel dbi-forge-progress" aria-label="Poziom Kowalstwa">
+   <div class="dbi-smith-level-line"><span class="dbi-smith-level">⚒ Poziom Kowalstwa: ${esc(p?.level??1)}</span>
+    <div class="dbi-smith-milestones">${(view?.checkpoints??[]).map(c=>`<button type="button" data-smith-checkpoint="${esc(c.level)}" class="${p?.level>=c.level?'is-earned':''}" title="${esc(c.label+': +'+c.bonus+c.unit)}" aria-label="Poziom ${esc(c.level)}. ${esc(c.label+': +'+c.bonus+c.unit)}. ${p?.level>=c.level?'Zdobyty':'Do zdobycia'}">${esc(c.level)}</button>`).join('')}</div></div>
+   <div class="dbi-smith-progress-line"><strong>Pasek postępu:</strong><div class="dbi-smith-progress" aria-label="Postęp Kowalstwa"><span style="width:${Math.max(0,Math.min(100,percent))}%"></span><small>${p?.needed?esc(number.format(p.experience))+' / '+esc(number.format(p.needed))+' ('+percent+'%)':'Maksymalny poziom'}</small></div></div>
+  </section>
+  <div class="dbi-smith-main dbi-forge-grid">
+   <div class="dbi-smith-work dbi-forge-work">
+    <section class="dbi-smith-panel dbi-forge-side" aria-label="Wybierz specyfikację lub podnoszenie jakości">${side}</section>
+    <div class="dbi-forge-center">
+     <section class="dbi-forge-stage" aria-label="Kapsuła Kowalstwa">
+      <div class="dbi-forge-capsule" aria-hidden="true"></div>
+      ${fxSuccess?'<span class="dbi-forge-quality-aura" aria-hidden="true"></span>':''}
+      ${fxAttempt?'<span class="dbi-forge-hammer-impact" aria-hidden="true"></span><span class="dbi-forge-hammer" aria-hidden="true"></span>':''}
+      ${stage}
+      <div class="dbi-forge-stage-footer">${!craft&&entry?esc(entry.name):crafted?esc(crafted.name):craft?'Wynik wytwarzania':'Warsztat Kowalstwa'}</div>
+     </section>
+     <section class="dbi-forge-resources dbi-smith-panel" aria-label="Wymagane materiały i koszt">
+      <h3><span aria-hidden="true">⬡</span> Wymagane materiały</h3>
+      <div class="dbi-forge-resource-line">
+       <div class="dbi-smith-materials dbi-forge-materials">${slots}</div>
+       <div class="dbi-forge-costs">
+        <div class="dbi-forge-cost"><span>Koszt złota</span><strong>${quote?esc(number.format(BigInt(quote.gold))):'—'}</strong></div>
+        <div class="dbi-forge-cost"><span>Szansa powodzenia</span><strong>${quote?esc(number.format(quote.chance))+'%':'—'}</strong></div>
+       </div>
+      </div>
+     </section>
+     <div class="dbi-forge-actions">
+      <button type="button" id="forgeAction" class="dbi-forge-primary ${ready||pending?'gold-button':'dbi-smith-disabled'}" ${(ready||pending)&&!busy?'':'disabled'}>${pending?'Sprawdź wynik':craft?'⚒ Wytwórz':'◇ Podnieś jakość'}</button>
+      ${crafted?`<div class="dbi-smith-preview-buttons dbi-forge-resolve"><button type="button" id="forgeClaim" class="gold-button" ${locked()?'disabled':''}>Akceptuj</button><button type="button" id="forgeDiscard" class="ghost-button" ${locked()?'disabled':''}>Usuń</button></div>`:''}
+      <p class="dbi-smith-status" id="forgeStatus" role="status">${esc(message)}</p>
+     </div>
+    </div>
+   </div>
+   <aside class="dbi-smith-inventory dbi-smith-panel dbi-forge-inventory"><h3>▣ Ekwipunek</h3>
+    <div class="inv-tabs">${bag.tabs}</div>
+    <div class="inv-scroll"><div class="inv-grid">${bag.grid}</div></div>
+    <div class="inv-actions"><button type="button" data-smith-action="Sortuj">Sortuj</button><button type="button" data-smith-action="Zaznacz">Zaznacz</button><button type="button" data-smith-action="Zablokuj">Zablokuj</button></div>
+   </aside>
+  </div>`;
+  const setMessage=text=>{forgeMessage=text;const el=find('forgeStatus');if(el)el.textContent=text;};
+  bindInventory(host.querySelector('.dbi-smith-inventory'),craft?()=>setMessage('W trybie Kowalstwa wybierz specyfikację po lewej stronie.'):pickItem,setMessage);
+  for(const tab of host.querySelectorAll('[data-forge-tab]'))tab.onclick=()=>{if(locked()||operation.value===tab.dataset.forgeTab)return;operation.value=tab.dataset.forgeTab;operation.dispatchEvent(new Event('change'));};
+  for(const select of host.querySelectorAll('[data-craft-select]'))select.onchange=()=>{if(locked())return;craftFilter[select.dataset.craftSelect]=select.value;if(select.dataset.craftSelect!=='recipe')craftFilter.recipe='';smithVisual=null;forgeMessage='';render();};
+  for(const badge of host.querySelectorAll('[data-smith-checkpoint]'))badge.onclick=()=>setMessage(badge.title);
+  const target=find('forgeTarget');
+  if(target){bindDropTarget(target,pickItem);target.onclick=()=>{if(!locked()&&entry){selectedId='';smithVisual=null;forgeMessage='Przedmiot wrócił do ekwipunku.';render();}};}
+  find('forgeAction').onclick=attempt;
+  if(find('forgeClaim'))find('forgeClaim').onclick=()=>resolveCraft('claim');
+  if(find('forgeDiscard'))find('forgeDiscard').onclick=()=>resolveCraft('discard');
+}
+
+function render(){
+  if(!view)return;
+  find('upgradeView').hidden=!upgradeMode();
+  find('forgeView').hidden=upgradeMode();
+  if(upgradeMode())renderUpgrade();else renderForge();
 }
 
 async function refresh() {
-  const previous = item.value;
   const characterId=character.value;
-  if(inventoryCharacter!==characterId){inventoryCharacter=characterId;inventoryPage=1;inventory=null;}
+  if(inventoryCharacter!==characterId){inventoryCharacter=characterId;inventoryTab=0;inventory=null;selectedId='';}
   const [next,nextInventory]=characterId?await Promise.all([
     request(endpoint()),
-    planMode()?null:request('/api/v1/characters/'+characterId+'/inventory')
+    request('/api/v1/characters/'+characterId+'/inventory')
   ]):[{items:[],gold:'0',smithRank:0},null];
   view=next;
   if(nextInventory)inventory=nextInventory;
-  if(planMode()){
-    const previousSource=planSource.value;
-    view.sources??=[];view.targets??=[];
-    planSource.replaceChildren(...view.sources.map(s=>new Option(s.name+' × '+s.quantity+' · slot '+(s.bagSlot+1),s.id)));
-    if(view.sources.some(s=>s.id===previousSource))planSource.value=previousSource;
-    filterPlanTargets(previous);
-    for(const id of ['gold','rank','profession'])find(id).textContent='';
-    return;
-  }
-  if(craftMode()&&view.recipes){configureCraftFilters();applyCraftFilters(previous);}
-  item.replaceChildren(...view.items.map(entry => new Option(craftMode() ? entry.name + ' · poz. ' + entry.level :
-    entry.name + ' +' + entry.level + (qualityMode() ? ' · ' + (qualityNames[entry.qualityId] ?? entry.qualityId) : ''), entry.id)));
-  if (view.items.some(entry => entry.id === previous)) item.value = previous;
-  find('gold').textContent = 'Złoto: ' + number.format(BigInt(view.gold));
-  find('rank').textContent = qualityMode() || craftMode() ? '' :
-    view.smithRank ? 'Podstawowe kowalstwo: ' + view.smithRank : 'Wymagana umiejętność Podstawowe kowalstwo.';
-  const profession = view.profession;
-  find('profession').textContent = profession ? 'Profesja kowalstwa · poziom ' + profession.level +
-    (profession.needed ? ' · ' + number.format(profession.experience) + ' / ' + number.format(profession.needed) + ' EXP' : ' · maksymalny poziom') +
-    (profession.upgradeBonus ? ' · +' + profession.upgradeBonus + '% do szansy ulepszenia' : '') : '';
+  if(!craftMode()&&selectedId&&!view.items.some(row=>row.id===selectedId))selectedId='';
 }
 
 function reset() {
-  clearPlanDrag();
   smithVisual=null;token = view = pending = undefined;
-  find('smith').hidden = true;
+  find('smithApp').hidden = true;
+  find('standalone').hidden = false;
   login.hidden = false;
   login.reset();
 }
@@ -303,7 +369,9 @@ async function run(action) {
   catch (error) {
     if (error.status === 401 && token) reset();
     if (error.status === 401 && embedded) window.parent.postMessage({type:'dbo-smith-expired'},location.origin);
-    status.textContent = error.status ? error.message : 'Brak odpowiedzi serwera. Spróbuj ponownie.';
+    const message = error.status ? error.message : 'Brak odpowiedzi serwera. Spróbuj ponownie.';
+    if(upgradeMode())upgradeMessage=message;else forgeMessage=message;
+    status.textContent = view ? '' : message;
   } finally {
     busy = false;notifySmithState();
     login.querySelector('button').disabled = false;
@@ -320,58 +388,58 @@ login.addEventListener('submit', event => {
     const characters = await request('/api/v1/characters');
     character.replaceChildren(...characters.map(entry => new Option(entry.name, entry.id)));
     await refresh();
-    login.hidden = true;
-    find('smith').hidden = false;
+    find('standalone').hidden = true;
+    find('smithApp').hidden = false;
     if (!characters.length) status.textContent = 'Na tym koncie nie ma jeszcze postaci Engine v2.';
-    else if (!view.items.length) status.textContent = 'Brak przedmiotów do ulepszenia w plecaku.';
   });
 });
 const refreshSelection = () => run(async () => {
-  smithVisual=null;view = undefined;
+  smithVisual=null;view = undefined;selectedId='';upgradeMessage=forgeMessage='';
   await refresh();
-  if (!view.items.length) status.textContent = craftMode() ? 'Brak dostępnych receptur.' : 'Brak przedmiotów do ulepszenia w plecaku.';
 });
 character.addEventListener('change', refreshSelection);
 operation.addEventListener('change', refreshSelection);
-item.addEventListener('change',()=>{smithVisual=null;render();});
-planSource.addEventListener('change',()=>{if(planMode()&&view&&!pending&&!busy){filterPlanTargets();render();}});
-upgrade.addEventListener('click', () => run(async () => {
-  const entry = selection();
-  if(planMode()){
-    if(!pending&&(!entry||!chosenSource()||!chosenPlan()))return;
-    pending ??= {operationId:crypto.randomUUID(),sourceItemId:chosenSource().id,targetItemId:entry.id};
-  }else pending ??= {[craftMode()?'recipeId':'itemId']: entry.id, operationId: crypto.randomUUID(), expectedQuote: entry.quoteKey};
-  let outcome;
-  smithVisual={operation:operation.value,character:character.value,name:entry?.name,image:entry?.image,quality:entry?.qualityId,result:'pending'};renderWorkstation();
-  try { const animation=(!planMode()&&!craftMode()&&!matchMedia('(prefers-reduced-motion: reduce)').matches)?new Promise(resolve=>setTimeout(resolve,1260)):Promise.resolve();
-   [outcome]=await Promise.all([request(endpoint(),'POST',pending),animation]); }
-  catch (error) {
-    smithVisual=null;
-    if (error.status && error.status < 500) {
-      pending = undefined;
-      if (error.status === 409 || error.status === 404) await refresh();
+
+function attempt(){
+  run(async () => {
+    const entry = selection();
+    if(!pending&&!entry)return;
+    pending ??= {[craftMode()?'recipeId':'itemId']: entry.id, operationId: crypto.randomUUID(), expectedQuote: entry.quoteKey};
+    let outcome;
+    smithVisual={operation:operation.value,character:character.value,name:entry?.name,image:entry?.image,quality:entry?.qualityId,result:'pending'};render();
+    try {
+      const animation=(!craftMode()&&!matchMedia('(prefers-reduced-motion: reduce)').matches)?new Promise(resolve=>setTimeout(resolve,1260)):Promise.resolve();
+      [outcome]=await Promise.all([request(endpoint(),'POST',pending),animation]);
+    } catch (error) {
+      smithVisual=null;
+      if (error.status && error.status < 500) {
+        pending = undefined;
+        if (error.status === 409 || error.status === 404) await refresh();
+      }
+      throw error;
     }
-    throw error;
-  }
-  pending = undefined;
-  smithVisual={...smithVisual,result:outcome.success?'success':'failure',quality:outcome.success?(outcome.qualityId??entry?.qualityId):entry?.qualityId,name:outcome.name??entry?.name};
-  view = undefined;
-  const result = planMode() ? (outcome.success ? 'Bonusy zapisane na serwerze. Materiał zużyty.' : 'Próba nieudana. Materiał zużyty.') : (outcome.success ? craftMode() ? 'Wytworzono: ' + outcome.name + '. Odbierz przedmiot.' : qualityMode() ?
-    'Nowa jakość: ' + (qualityNames[outcome.qualityId] ?? outcome.qualityId) + '.' :
-    'Ulepszenie udane. Poziom +' + outcome.level + '.' :
-    'Próba nieudana. Koszt został pobrany.') +
-    (outcome.experienceGained ? ' +' + outcome.experienceGained + ' EXP kowalstwa.' : '');
-  try { await refresh(); status.textContent = result; }
-  catch { status.textContent = result + ' Nie udało się odświeżyć plecaka.'; }
-  if(embedded)window.parent.postMessage({type:'dbo-smith-changed'},location.origin);
-}));
-for (const action of ['claim','discard']) find(action).addEventListener('click', () => run(async () => {
-  await request(endpoint(),'POST',{operationId:view.pending.operationId,action});
-  const result=action==='claim'?'Przedmiot trafił do plecaka.':'Przedmiot odrzucony.';
-  try { await refresh(); status.textContent=result; }
-  catch { status.textContent=result+' Nie udało się odświeżyć panelu.'; }
-  if(embedded)window.parent.postMessage({type:'dbo-smith-changed'},location.origin);
-}));
+    pending = undefined;
+    smithVisual={...smithVisual,result:outcome.success?'success':'failure',quality:outcome.success?(outcome.qualityId??entry?.qualityId):entry?.qualityId,name:outcome.name??entry?.name};
+    const result = (outcome.success ? craftMode() ? 'Wytworzono: ' + outcome.name + '. Zaakceptuj lub usuń przedmiot.' : qualityMode() ?
+      'Nowa jakość: ' + (qualityNames[outcome.qualityId] ?? outcome.qualityId) + '.' :
+      'Ulepszenie udane! Poziom +' + outcome.level + '.' :
+      'Próba nieudana. Koszt został pobrany.') +
+      (outcome.experienceGained ? ' +' + outcome.experienceGained + ' EXP Kowalstwa.' : '');
+    view = undefined;
+    try { await refresh(); } catch { if(!view)view={items:[],gold:'0'}; }
+    if(upgradeMode())upgradeMessage=result;else forgeMessage=result;
+    if(embedded)window.parent.postMessage({type:'dbo-smith-changed'},location.origin);
+  });
+}
+function resolveCraft(action){
+  run(async () => {
+    await request(endpoint(),'POST',{operationId:view.pending.operationId,action});
+    forgeMessage=action==='claim'?'Przedmiot trafił do plecaka.':'Przedmiot usunięty.';
+    smithVisual=null;
+    await refresh();
+    if(embedded)window.parent.postMessage({type:'dbo-smith-changed'},location.origin);
+  });
+}
 find('logout').addEventListener('click', () => run(async () => {
   await request('/api/v1/auth/logout', 'POST');
   reset();
@@ -379,20 +447,24 @@ find('logout').addEventListener('click', () => run(async () => {
 
 // Embedded mode uses the parent's authenticated transport without exposing the bearer token.
 if(new URLSearchParams(location.search).get('embedded')==='1'&&window.parent!==window){
- window.addEventListener('message',event=>{
-  if(event.origin!==location.origin||event.source!==window.parent)return;
-  if(event.data?.type==='dbo-smith-mode'&&embedded&&!busy&&!pending&&['upgrades','crafting'].includes(event.data.mode)){operation.value=event.data.mode;operation.dispatchEvent(new Event('change'));return;}
-  if(event.data?.type!=='dbo-smith-connect'||embedded)return;
-  const id=event.data.characterId;
-  if(typeof id!=='string'||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id))return;
-  embedded=true;document.documentElement.classList.add('embedded');
-  if(['upgrades','crafting'].includes(event.data.mode))operation.value=event.data.mode;
-  sharedRequest=(path,method,data)=>window.parent.dboSmithRequest(id,path,method,data);
-  login.hidden=true;find('logout').hidden=true;
-  character.replaceChildren(new Option('Aktualna postać',id));
-  character.closest('label').hidden=true;
-  find('smith').hidden=false;
-  void run(refresh);
- });
- window.parent.postMessage({type:'dbo-smith-ready'},location.origin);
+  window.addEventListener('message',event=>{
+    if(event.origin!==location.origin||event.source!==window.parent)return;
+    if(event.data?.type==='dbo-smith-mode'&&embedded&&!busy&&!pending&&['upgrades','crafting'].includes(event.data.mode)){
+      if(event.data.mode==='crafting'&&operation.value==='quality')return;
+      operation.value=event.data.mode;operation.dispatchEvent(new Event('change'));return;
+    }
+    if(event.data?.type!=='dbo-smith-connect'||embedded)return;
+    const id=event.data.characterId;
+    if(typeof id!=='string'||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id))return;
+    embedded=true;document.documentElement.classList.add('embedded');
+    if(['upgrades','crafting'].includes(event.data.mode))operation.value=event.data.mode;
+    sharedRequest=(path,method,data)=>window.parent.dboSmithRequest(id,path,method,data);
+    find('standalone').hidden=true;
+    character.replaceChildren(new Option('Aktualna postać',id));
+    find('smithApp').hidden=false;
+    void run(refresh);
+  });
+  window.parent.postMessage({type:'dbo-smith-ready'},location.origin);
 }
+// Wysokość ramki dopasowana do treści, aby strona przewijała się jak w głównej wersji gry.
+if(window.parent!==window)new ResizeObserver(()=>window.parent.postMessage({type:'dbo-smith-height',height:document.documentElement.scrollHeight},location.origin)).observe(document.body);

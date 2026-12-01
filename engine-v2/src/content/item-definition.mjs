@@ -1,6 +1,6 @@
 import {validateBonusMap} from '../../dist/domain/equipment-bonuses.js';
 export const qualityOrder=['common','uncommon','rare','epic','legendary'];
-export const itemSlots=['bron','opaska','kolczyki','naszyjnik','zbroja','rekawice','pas','pierscien','buty','chi','symbol','stroj','esencja','scouter','materiał','uzytkowy','quest'];
+export const itemSlots=['bron','opaska','kolczyki','naszyjnik','zbroja','rekawice','pas','pierscien','buty','energia','chi','symbol','stroj','esencja','scouter','materiał','uzytkowy','quest'];
 const equipmentSlots=new Set(itemSlots.filter(slot=>!['materiał','uzytkowy','quest'].includes(slot)));
 export const isEquipmentSlot=slot=>equipmentSlots.has(slot);
 export function validateItemDefinition(d){

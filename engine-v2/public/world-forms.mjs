@@ -29,7 +29,7 @@ export function createWorldForms(){
   const next=forms.find(f=>f.id===id);
   if(next===active)return;
   previous=active;active=next;pending=!!active;
-  try{window.DBILocalPost.writeRaw([[owner,active?.id??null]])}catch{}
+  try{if(active)localStorage.setItem(owner,active.id);else localStorage.removeItem(owner);}catch{}
  }
  function sheet(form){
   if(form?.sheet&&!form.image){
@@ -62,6 +62,32 @@ export function createWorldForms(){
    bar.append(button);
   }
   return bar;
+ }
+ // Panel „Przemiany” pod Technikami, jak w głównej wersji gry.
+ const descriptions={kaioken:'Pulsująca czerwona aura.',ssj:'Złote włosy i świetlista aura.',ssj2:'Najeżone złote włosy i błękitne wyładowania.',ssj3:'Długie złote włosy i rozgałęzione błyskawice.',ssj4:'Czerwone futro, czarna grzywa i ognista aura.',ssjb:'Błękitne włosy i turkusowa fala energii.','ssjb-kaioken':'Błękitną energię otacza druga, czerwona aura.','ultra-instinct':'Srebrne włosy i unoszące się drobiny światła.','ultra-ego':'Ametystowe włosy i wyładowania fioletowej energii.'};
+ function panel(host,id){
+  useCharacter(id);
+  const section=document.createElement('section');section.className='dbi-forms';
+  const heading=document.createElement('h3');heading.textContent='Przemiany';
+  const list=document.createElement('div');list.className='dbi-form-list';
+  section.append(heading,list);
+  for(const f of forms){
+   const button=document.createElement('button');button.type='button';
+   button.style.setProperty('--energy',f.color);
+   const portrait=document.createElement('span'),text=document.createElement('span'),name=document.createElement('b'),small=document.createElement('small'),state=document.createElement('em');
+   portrait.className='dbi-form-portrait';
+   if(f.sheet)portrait.style.backgroundImage='url("/engine-art/forms/'+f.sheet+'.png")';else portrait.classList.add('base');
+   name.textContent=f.name;small.textContent=descriptions[f.id]??'';text.append(name,small);
+   button.append(portrait,text,state);button.dataset.form=f.id;
+   button.onclick=()=>{select(active===f?'':f.id);refresh();};
+   list.append(button);
+  }
+  function refresh(){for(const b of list.querySelectorAll('button')){
+   const on=active?.id===b.dataset.form;b.setAttribute('aria-pressed',String(on));
+   b.lastElementChild.textContent=on?'Cofnij przemianę':'Przemień się';
+  }}
+  refresh();host.append(section);
+  return section;
  }
  // A short gather, enclosing energy shell, reveal, then a smaller walking aura.
  function flame(ctx, color, width, height, time, strength){
@@ -194,5 +220,5 @@ export function createWorldForms(){
   if(active.id==='ssj3'){ctx.moveTo(-20*side,-19);ctx.lineTo(-27*side,-16);ctx.lineTo(-24*side,-12)}
   ctx.strokeStyle=active.ascension?active.color:'#69adff';ctx.lineWidth=2.8;ctx.stroke();ctx.strokeStyle='#efffff';ctx.lineWidth=1;ctx.stroke();ctx.restore();
  }
- return {selector,draw,active:()=>Boolean(active)};
+ return {selector,panel,draw,active:()=>Boolean(active)};
 }

@@ -8,7 +8,7 @@ export async function marketView(pool,accountId,id,page=1){
   await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
   if(!(await c.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2',[id,accountId])).rowCount)throw Error('not_found');
   const {rows:[count]}=await c.query("SELECT count(*)::text AS total FROM market_offers WHERE status='open'");
-  const columns="o.id,o.seller_id,s.name AS seller_name,o.buyer_id,b.name AS buyer_name,o.definition_id,o.quality_id,o.upgrade_level,o.quantity,o.attributes,o.price,o.commission_bps,o.status,o.created_at,o.settled_at,COALESCE(d.data->>'name',o.definition_id) AS name";
+  const columns="o.id,o.seller_id,s.name AS seller_name,o.buyer_id,b.name AS buyer_name,o.definition_id,o.quality_id,o.upgrade_level,o.quantity,o.attributes,o.price,o.commission_bps,o.status,o.created_at,o.settled_at,COALESCE(d.data->>'name',o.definition_id) AS name,d.data->>'slot' AS slot,d.data->>'image' AS image";
   const joins=" FROM market_offers o JOIN characters s ON s.id=o.seller_id LEFT JOIN characters b ON b.id=o.buyer_id LEFT JOIN content_revisions r ON r.status='published' LEFT JOIN content_definitions d ON d.revision_id=r.id AND d.kind='item' AND d.definition_id=o.definition_id";
   const {rows:offers}=await c.query("SELECT "+columns+joins+" WHERE o.status='open' ORDER BY o.created_at DESC,o.id DESC LIMIT 20 OFFSET $1",[(page-1)*20]);
   const {rows:ownOffers}=await c.query("SELECT "+columns+joins+" WHERE o.status='open' AND o.seller_id=$1 ORDER BY o.created_at DESC,o.id DESC",[id]);
