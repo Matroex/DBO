@@ -13,6 +13,7 @@ import {WorldEditorPublication} from '../src/battle/world-editor-publication.mjs
 import {createWorldRuntime} from '../src/battle/world-runtime.mjs';
 import {onlineWorldReady} from '../src/online-runtime.mjs';
 async function checkBrowser(base,snapshot,pool,playerId){
+ await pool.query("INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,bag_slot) VALUES($1,'starter-red-staff','common',1,53)",[playerId]);
  const {chromium}=await import('playwright');
  const browser=await chromium.launch();
  const errors=[];
@@ -130,7 +131,9 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.getByRole('button',{name:'Postać',exact:true}).click();
   await page.getByRole('button',{name:'Ekwipunek',exact:true}).click();
   await page.locator('#equippedItems .eq-slot[data-slot="bron"]').waitFor({state:'visible'});
-  assert.equal(await page.locator('#items .inv-cell').count(),60);
+  assert.equal(await page.locator('#items .inv-cell').count(),59);
+  assert.equal(await page.locator('#items .inv-tall').evaluate(cell=>cell.style.gridRow),'9 / span 2');
+  assert.equal(await page.locator('#items .inv-tall').evaluate(cell=>cell.style.gridColumn),'6');
   assert.equal(await page.locator('#inventoryActions').evaluate(panel=>panel.open),false);
   assert.match(await page.locator('section[data-page="inventory"] .eq-doll').evaluate(el=>getComputedStyle(el).backgroundImage),/equipment-stage-v3/);
   await page.getByRole('button',{name:'Zestaw PvP',exact:true}).click();
@@ -229,7 +232,8 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.locator('#marketListForm').waitFor({state:'visible'});
   await page.getByRole('button',{name:'Wybierz przedmiot',exact:true}).click();
   await page.locator('#marketInventory').waitFor({state:'visible'});
-  assert.equal(await page.locator('#marketBagGrid').evaluate(grid=>grid.childElementCount),60);
+  assert.equal(await page.locator('#marketBagGrid').evaluate(grid=>grid.childElementCount),59);
+  assert.equal(await page.locator('#marketBagGrid .inv-tall').count(),1);
   await page.locator('#marketPickerCancel').click();
   await page.locator('#marketInventory').waitFor({state:'hidden'});
   await page.locator('.market-tabs').getByRole('button',{name:'Moje oferty',exact:true}).click();
@@ -246,7 +250,8 @@ async function checkBrowser(base,snapshot,pool,playerId){
   assert.match(await forge.locator('#smithCapsule').evaluate(panel=>getComputedStyle(panel,'::before').backgroundImage),/forge-capsule/);
   assert.match(await forge.locator('#smithCapsule').evaluate(panel=>getComputedStyle(panel).backgroundImage),/forge-laboratory/);
   assert.equal(await forge.locator('#smithInventoryTitle').textContent(),'Ekwipunek');
-  assert.equal(await forge.locator('#smithItems .smith-bag-tile').count(),60);
+  assert.equal(await forge.locator('#smithItems .smith-bag-tile').count(),59);
+  assert.equal(await forge.locator('#smithItems .inv-tall').count(),1);
 
   const tent=snapshot.maps.find(m=>m.id==='laguna').mobs;
   await pool.query("UPDATE character_world_location SET map_id='laguna',position_x=$2,position_y=$3 WHERE character_id=$1",[playerId,tent.x,tent.y]);

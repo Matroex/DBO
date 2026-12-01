@@ -4,7 +4,7 @@ import {createPlayerApi} from '/player-api.mjs';
 import {storyBattleView} from '/story-battle-view.mjs';
 import {canPlaceCombatMove} from '/combat-placement.mjs';
 import {movementTarget,nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,worldInteraction,movementDistance,worldCamera,spriteDirection} from '/movement-input.mjs';
-import {bagPage,canEquip} from '/inventory-view.mjs';
+import {bagPage,canEquip,placeBagCell} from '/inventory-view.mjs';
 import {isNearWorldEncounter} from '/world-encounter-geometry.mjs';
 import {createWorldForms} from '/world-forms.mjs';
 let inventoryPage=1;
@@ -775,13 +775,16 @@ function renderMarketBag(){
  const bySlot=new Map(page.items.map(item=>[item.bag_slot,item]));
  const grid=$('marketBagGrid');grid.replaceChildren();
  for(let index=0;index<Math.min(60,capacity-page.start);index++){
-  const item=bySlot.get(page.start+index);
+  const position=page.start+index;
+  if(page.covered.has(position))continue;
+  const item=bySlot.get(position);
   if(!item){
-   const cell=document.createElement('span');cell.className='market-grid-empty';cell.setAttribute('aria-hidden','true');grid.append(cell);
+   const cell=document.createElement('span');cell.className='market-grid-empty';cell.setAttribute('aria-hidden','true');placeBagCell(cell,index);grid.append(cell);
    continue;
   }
   const offer=sellable.get(item.id),name=offer?marketItemName(offer):item.definition?.name??item.definition_id;
   const cell=inventoryCell(item,name+(offer?'':' — niedostępny w handlu'));
+  placeBagCell(cell,index,page.covered.has(position+6));
   cell.classList.add('market-grid-item');cell.classList.toggle('market-grid-locked',!offer);
   cell.dataset.pending=offer?'0':'1';cell.disabled=busy||!offer;
   cell.setAttribute('aria-pressed',String(marketCandidate===item.id));
@@ -1032,12 +1035,15 @@ function renderInventory(){
  const bySlot=new Map(page.items.map(i=>[i.bag_slot,i]));
  const bag=$('items');bag.replaceChildren();
  for(let index=0;index<Math.min(60,inventory.capacity-page.start);index++){
-  const position=page.start+index,item=bySlot.get(position),cell=inventoryCell(item,item?describe(item):'Puste miejsce '+(position+1));
+  const position=page.start+index;
+  if(page.covered.has(position))continue;
+  const item=bySlot.get(position),cell=inventoryCell(item,item?describe(item):'Puste miejsce '+(position+1));
+  placeBagCell(cell,index,Boolean(item)&&page.covered.has(position+6));
   cell.setAttribute('aria-pressed',String(!!item&&selected?.id===item.id));
   cell.onclick=()=>{if(item){$('inventoryActions').open=true;$('item').value=item.id;if(slots.includes(item.definition?.slot))$('slot').value=item.definition.slot;}else $('bagSlot').value=position+1;renderInventory();};
   if(item){cell.draggable=!busy;cell.ondragstart=e=>{e.dataTransfer.setData('application/x-dbo-item',item.id);e.dataTransfer.effectAllowed='move';};}
-  cell.ondragover=e=>{if(!busy&&e.dataTransfer.types.includes('application/x-dbo-item')){e.preventDefault();e.dataTransfer.dropEffect='move';}};
-  cell.ondrop=e=>{e.preventDefault();const itemId=e.dataTransfer.getData('application/x-dbo-item');if(!busy&&page.items.some(i=>i.id===itemId))void run(async()=>{await api.move(id(),itemId,position);await refresh();});};
+  cell.ondragover=e=>{if(!busy&&!item&&e.dataTransfer.types.includes('application/x-dbo-item')){e.preventDefault();e.dataTransfer.dropEffect='move';}};
+  cell.ondrop=e=>{e.preventDefault();const itemId=e.dataTransfer.getData('application/x-dbo-item');if(!busy&&!item&&page.items.some(i=>i.id===itemId))void run(async()=>{await api.move(id(),itemId,position);await refresh();});};
   cell.classList.add('inv-cell');
   cell.classList.toggle('has-item',!!item);
   bag.append(cell);
@@ -1590,7 +1596,7 @@ async function roster(){
  const add=el('button','add-card');add.type='button';add.append(el('span','plus','+'),el('strong','','Nowa postać'));add.onclick=()=>{$('createError').textContent='';$('createDialog').showModal();};cards.append(add);
  await refresh();if(id())void showTrainingPreview();
 }
-async function run(fn){if(busy)return;busy=true;render();$('status').textContent='';$('gameStatus').textContent='';try{await fn();}catch(e){$('status').textContent='Błąd: '+e.message;$('rosterStatus').textContent='Błąd: '+e.message;$('gameStatus').textContent=({dungeon_level_required:'Wyzwanie Wysokiej Wieży jest dostępne od 50. poziomu.',dungeon_daily_limit:'Dzisiejsze wejście do Wysokiej Wieży zostało wykorzystane.'})[e.message]??'Błąd: '+e.message;if(!api.authenticated()){view=world=null;options('character',[]);}}finally{busy=false;render();}}
+async function run(fn){if(busy)return;busy=true;render();$('status').textContent='';$('gameStatus').textContent='';try{await fn();}catch(e){$('status').textContent='Błąd: '+e.message;$('rosterStatus').textContent='Błąd: '+e.message;$('gameStatus').textContent=({bag_slot_occupied:'Przedmiot nie mieści się w wybranym miejscu.',dungeon_level_required:'Wyzwanie Wysokiej Wieży jest dostępne od 50. poziomu.',dungeon_daily_limit:'Dzisiejsze wejście do Wysokiej Wieży zostało wykorzystane.'})[e.message]??'Błąd: '+e.message;if(!api.authenticated()){view=world=null;options('character',[]);}}finally{busy=false;render();}}
 let registering=false;
 function authMode(value){
  registering=value;

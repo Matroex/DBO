@@ -1,6 +1,6 @@
 import {loadMarketRules,marketCommission} from '../content/market-rules.mjs';
 import {createHash} from 'node:crypto';
-import {defaultBagCapacity} from '../inventory/repository.mjs';
+import {nextBagCell} from '../inventory/repository.mjs';
 import {changeWallet} from '../economy/wallet.mjs';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const validId=v=>typeof v==='string'&&uuid.test(v);
@@ -39,13 +39,9 @@ export async function changeMarket(pool,accountId,characterId,input){
    if(!offer||offer.status!=='open')throw Error('market_unavailable');
    const cancel=input.action==='cancel';
    if(cancel!==(offer.seller_id===characterId))throw Error('market_forbidden');
-   if(!cancel){
-    const {rows:[def]}=await c.query("SELECT d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='item' AND d.definition_id=$1",[offer.definition_id]);
-    if(!tradeable(offer.definition_id,def?.data)||typeof def.data.stackable!=='boolean'||!def.data.qualityIds?.includes(offer.quality_id)||(!def.data.stackable&&BigInt(offer.quantity)!==1n))throw Error('market_invalid_item');
-   }
-   const used=new Set((await c.query('SELECT bag_slot FROM inventory_items WHERE character_id=$1 AND bag_slot IS NOT NULL',[characterId])).rows.map(x=>x.bag_slot));
-   let slot=0;while(slot<defaultBagCapacity&&used.has(slot))slot++;
-   if(slot===defaultBagCapacity)throw Error('Inventory full');
+   const {rows:[def]}=await c.query("SELECT d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='item' AND d.definition_id=$1",[offer.definition_id]);
+   if(!cancel&&(!tradeable(offer.definition_id,def?.data)||typeof def.data.stackable!=='boolean'||!def.data.qualityIds?.includes(offer.quality_id)||(!def.data.stackable&&BigInt(offer.quantity)!==1n)))throw Error('market_invalid_item');
+   const slot=await nextBagCell(c,{characterId,slot:def?.data.slot});
    const price=BigInt(offer.price),fee=marketCommission(price,offer.commission_bps),net=price-fee;
    if(!cancel){
     const debit=await changeWallet(c,{characterId,currencyId:'gold',delta:-price,operationId:offer.id,reason:'market_buy'});

@@ -2,7 +2,7 @@ import {loadUsableRules,legacyUsableRules} from '../content/usable-rules.mjs';
 import {applyManualZen} from '../character/zen-effects.mjs';
 import {changeWallet} from '../economy/wallet.mjs';
 import {defaultItemQuality} from '../content/item-definition.mjs';
-import {grantItem,defaultBagCapacity} from './repository.mjs';
+import {grantItem,defaultBagCapacity,nextBagCell} from './repository.mjs';
 export const canOpenItem=(id,rules=legacyUsableRules())=>Object.hasOwn(rules.containers,id)||['zen-bean-green','zen-bean-purple'].includes(id);
 export const operationPattern=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 async function once(c,{characterId,operationId,action,target},run){
@@ -36,7 +36,8 @@ async function add(c,characterId,revisionId,definitionId,quantity,preferred=null
   }
  }
  if(preferred!==null){
-  await c.query('INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,bag_slot) VALUES($1,$2,$3,$4,$5)',[characterId,definitionId,qualityId,quantity,preferred]);return;
+  const slot=await nextBagCell(c,{characterId,revisionId,slot:data.slot,preferred});
+  await c.query('INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,bag_slot) VALUES($1,$2,$3,$4,$5)',[characterId,definitionId,qualityId,quantity,slot]);return;
  }
  await grantItem(c,{characterId,revisionId,definitionId,qualityId,quantity,capacity:defaultBagCapacity});
 }

@@ -1,3 +1,4 @@
+import {nextBagCell} from './repository.mjs';
 import {isEquipmentSlot} from '../content/item-definition.mjs';
 // Internal helpers; all mutations require a caller-owned transaction.
 async function lock(c,id){
@@ -23,14 +24,12 @@ export async function equipItem(c,{characterId,itemId,revisionId,set,slot}){
  if(occupied.rowCount)throw Error('Equipment slot occupied');
  await c.query('UPDATE inventory_items SET bag_slot=NULL,equipment_slot=$2 WHERE id=$1',[itemId,destination]);
 }
-export async function unequipItem(c,{characterId,set,slot,capacity}){
+export async function unequipItem(c,{characterId,set,slot,capacity,revisionId}){
  if(!Number.isSafeInteger(capacity)||capacity<1||capacity>100000)throw Error('Invalid bag capacity');
  await lock(c,characterId);
  const q=await c.query('SELECT id FROM inventory_items WHERE character_id=$1 AND equipment_slot=$2 FOR UPDATE',[characterId,key(set,slot)]);
  if(!q.rowCount)throw Error('Equipment slot empty');
- const used=new Set((await c.query('SELECT bag_slot FROM inventory_items WHERE character_id=$1 AND bag_slot IS NOT NULL',[characterId])).rows.map(x=>x.bag_slot));
- let free=0;while(free<capacity&&used.has(free))free++;
- if(free===capacity)throw Error('Inventory full');
+ const free=await nextBagCell(c,{characterId,slot,capacity,revisionId});
  await c.query('UPDATE inventory_items SET equipment_slot=NULL,bag_slot=$2 WHERE id=$1',[q.rows[0].id,free]);
  return {id:q.rows[0].id,bagSlot:free};
 }

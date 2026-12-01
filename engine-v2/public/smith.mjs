@@ -1,4 +1,4 @@
-import {bagPage} from '/inventory-view.mjs';
+import {bagPage,placeBagCell} from '/inventory-view.mjs';
 const find = id => document.getElementById(id);
 const login = find('login');
 const character = find('character');
@@ -138,8 +138,10 @@ function renderSmithBag(locked){
  const bySlot=new Map(page.items.map(row=>[row.bag_slot,row]));
  const eligible=new Map((view?.items??[]).map(row=>[row.id,row]));
  for(let i=0;i<Math.min(60,(inventory?.capacity??60)-page.start);i++){
-  const row=bySlot.get(page.start+i);
-  if(!row){const cell=document.createElement('span');cell.className='smith-bag-tile empty';cell.setAttribute('aria-hidden','true');grid.append(cell);continue;}
+  const position=page.start+i;
+  if(page.covered.has(position))continue;
+  const row=bySlot.get(position);
+  if(!row){const cell=document.createElement('span');cell.className='smith-bag-tile empty';cell.setAttribute('aria-hidden','true');placeBagCell(cell,i);grid.append(cell);continue;}
   const entry=eligible.get(row.id);
   const title=(row.definition?.name??row.definition_id)+(row.upgrade_level?' +'+row.upgrade_level:'')+' · '+(qualityNames[row.quality_id]??row.quality_id);
   const tile=document.createElement('button');tile.type='button';tile.className='smith-bag-tile';tile.dataset.quality=row.quality_id;
@@ -148,6 +150,7 @@ function renderSmithBag(locked){
   if(art)tile.append(art);else tile.textContent=(row.definition?.name??row.definition_id).slice(0,2);
   if(Number(row.quantity)>1)tile.append(text('small','×'+row.quantity));
   tile.onclick=()=>{smithVisual=null;item.value=row.id;render();};
+  placeBagCell(tile,i,page.covered.has(position+6));
   grid.append(tile);
  }
  find('smithBagPage').textContent=page.page+' / '+page.maxPage;
