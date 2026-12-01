@@ -3,7 +3,7 @@ import {drawWorldGround,drawWorldScenery,drawWorldMarker,mapBadge,questMarkerHei
 import {createPlayerApi} from '/player-api.mjs';
 import {storyBattleView} from '/story-battle-view.mjs';
 import {canPlaceCombatMove} from '/combat-placement.mjs';
-import {movementTarget,nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,worldInteraction,movementDistance,worldCamera,spriteDirection} from '/movement-input.mjs';
+import {nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,worldInteraction,worldCamera,spriteDirection} from '/movement-input.mjs';
 import {bagPage,canEquip,placeBagCell} from '/inventory-view.mjs';
 import {isNearWorldEncounter} from '/world-encounter-geometry.mjs';
 import {createWorldForms} from '/world-forms.mjs';
@@ -1535,19 +1535,40 @@ async function refreshPresence(){
  finally{presencePending=false;if(currentPage==='world'&&world?.map){renderWorldOverview();if(!encounterStation)renderWorldRegistry();}}
 }
 setInterval(()=>{void refreshPresence();},1500);
-let worldLastPosition=null;
+let worldLastPosition=null,worldStepAnimation=null,worldAnimationFrame=0;
+function displayedWorldPosition(position,time){
+ const anim=worldStepAnimation;
+ if(!anim||anim.to!==position||time>=anim.start+anim.duration)return position;
+ const progress=Math.max(0,(time-anim.start)/anim.duration);
+ return {...position,x:anim.from.x+(position.x-anim.from.x)*progress,y:anim.from.y+(position.y-anim.from.y)*progress};
+}
+function animateWorldStep(from,to,duration){
+ if(from.mapId!==to.mapId||(from.x===to.x&&from.y===to.y))return;
+ const start=performance.now();
+ worldStepAnimation={from:displayedWorldPosition(from,start),to,start,duration};
+ if(!worldAnimationFrame)worldAnimationFrame=requestAnimationFrame(drawWorldStep);
+}
+function drawWorldStep(time){
+ worldAnimationFrame=0;
+ if(currentPage!=='world'||document.hidden)return;
+ renderWorldOverview();
+ const anim=worldStepAnimation;
+ if(anim&&anim.to===world?.position&&time<anim.start+anim.duration)worldAnimationFrame=requestAnimationFrame(drawWorldStep);
+}
 function renderWorldOverview(){
  const canvas=$('worldOverview'),ctx=canvas.getContext('2d'),map=world?.map;
  worldCanvasTransform=null;ctx.clearRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#152b38';ctx.fillRect(0,0,canvas.width,canvas.height);
  if(!map||!Number.isFinite(map.width)||!Number.isFinite(map.height)||map.width<=0||map.height<=0)return;
- const position=world.position;
+ const actualPosition=world.position,time=performance.now(),position=displayedWorldPosition(actualPosition,time);
  if(worldLastPosition?.mapId!==position?.mapId){worldFacing=0;worldWalkUntil=0;}
  else if(position&&(position.x!==worldLastPosition?.x||position.y!==worldLastPosition?.y)){worldFacing=spriteDirection(worldLastPosition,position,worldFacing);worldWalkUntil=performance.now()+220;}
  worldLastPosition=position?{...position}:null;
  worldCanvasTransform=worldCamera(map,position,canvas.width,canvas.height,canvas.clientWidth?canvas.width/canvas.clientWidth:1);
  const {scale,ox,oy}=worldCanvasTransform;
  ctx.save();ctx.translate(ox,oy);ctx.scale(scale,scale);ctx.beginPath();ctx.rect(0,0,map.width,map.height);ctx.clip();ctx.imageSmoothingEnabled=false;
- const renderer=globalThis.DBIEditorTerrain,time=performance.now(),points=mapMarkers(world);
+ const renderer=globalThis.DBIEditorTerrain,points=mapMarkers(world);
+ const playerMarker=points.find(point=>point.kind==='player');
+ if(playerMarker&&position){playerMarker.x=position.x;playerMarker.y=position.y;}
  drawWorldGround(ctx,map,worldImage,renderer,time);
  drawWorldScenery(ctx,map,worldImage,renderer,time);
  for(const point of [...(map.markers??[]),...points.filter(point=>point.kind!=='player'&&point.kind!=='quest'&&point.kind!=='pickup')]){
@@ -2113,9 +2134,10 @@ window.addEventListener('message',event=>{
 // Keyboard and touch travel use only server-confirmed positions; at most one request in flight.
 const movementKeys=new Set(),movementPointers=new Map();
 const directions={arrowup:'up',w:'up',arrowdown:'down',s:'down',arrowleft:'left',a:'left',arrowright:'right',d:'right'};
-let moving=false,lastMoveCompleted=0;
+const worldStepInterval=80;
+let moving=false,moveTimer=0;
 function clearMovement(){movementKeys.clear();movementPointers.clear();}
-function movementAllowed(){return currentPage==='world'&&api.authenticated()&&view&&world?.available&&world.map?.geometryApproved&&world.position&&!busy&&!document.hidden&&!view.training&&view.spirit?.session?.status!=='active'&&world.battle?.status!=='running'&&!document.querySelector('dialog[open]');}
+function movementAllowed({whileBusy=false}={}){return currentPage==='world'&&api.authenticated()&&view&&world?.available&&world.map?.geometryApproved&&world.position&&(whileBusy||!busy)&&!document.hidden&&!view.training&&view.spirit?.session?.status!=='active'&&world.battle?.status!=='running'&&!document.querySelector('dialog[open]');}
 document.addEventListener('keydown',event=>{
  if(isQuestShortcut(event,{allowShift:currentPage==='world'})&&api.authenticated()&&view&&id()&&!busy&&!document.querySelector('dialog[open]')){
   event.preventDefault();
@@ -2132,32 +2154,49 @@ document.addEventListener('keydown',event=>{
   return;
  }
  const key=directions[event.key.toLowerCase()];
- if(!key||event.ctrlKey||event.altKey||event.metaKey||event.target.closest?.('input,select,textarea,[contenteditable]')||!movementAllowed())return;
- event.preventDefault();movementKeys.add(key);
+ if(!key||event.ctrlKey||event.altKey||event.metaKey||event.target.closest?.('input,select,textarea,[contenteditable]')||!movementAllowed({whileBusy:true}))return;
+ event.preventDefault();movementKeys.add(key);scheduleWorldMovement();
 });
 document.addEventListener('keyup',e=>{const key=directions[e.key.toLowerCase()];if(key)movementKeys.delete(key);});
 window.addEventListener('blur',clearMovement);
 document.addEventListener('visibilitychange',clearMovement);
 for(const button of $('movementPad').querySelectorAll('button')){
  button.style.touchAction='none';
- button.onpointerdown=e=>{if(!movementAllowed())return;e.preventDefault();button.setPointerCapture(e.pointerId);movementPointers.set(e.pointerId,button.dataset.direction);};
+ button.onpointerdown=e=>{if(!movementAllowed({whileBusy:true}))return;e.preventDefault();button.setPointerCapture(e.pointerId);movementPointers.set(e.pointerId,button.dataset.direction);scheduleWorldMovement();};
  button.onpointerup=button.onpointercancel=button.onlostpointercapture=e=>movementPointers.delete(e.pointerId);
 }
-setInterval(async()=>{
- if(moving)return;
- if(!movementAllowed()){clearMovement();return;}
+function scheduleWorldMovement(delay=0){
+ if(!moveTimer&&!moving&&(movementKeys.size||movementPointers.size))moveTimer=setTimeout(walkFromInput,delay);
+}
+async function walkFromInput(){
+ moveTimer=0;
+ if(!movementAllowed()){
+  if(busy)scheduleWorldMovement(worldStepInterval);
+  else clearMovement();
+  return;
+ }
  const keys=new Set([...movementKeys,...movementPointers.values()]);
- const distance=movementDistance(world.map.movementPolicy,lastMoveCompleted?performance.now()-lastMoveCompleted:140);
- const target=movementTarget(world.position,world.map,keys,distance);if(!target)return;
+ const dx=Number(keys.has('right'))-Number(keys.has('left')),dy=Number(keys.has('down'))-Number(keys.has('up'));
+ if(!dx&&!dy){scheduleWorldMovement(worldStepInterval);return;}
+ const start=performance.now(),from=world.position,character=id();
  moving=true;busy=true;
  try{
-  const {position}=await api.moveWorld(id(),target.x,target.y);
-  world={...world,position};renderWorld();
- }catch(e){
-  clearMovement();$('status').textContent='Ruch: '+e.message;
-  try{const [{position},{map}]=await Promise.all([api.position(id()),api.worldMap(id())]);world={...world,position,map};}catch{}
- }finally{lastMoveCompleted=performance.now();moving=false;busy=false;render();}
-},140);
+  const {position}=await api.walkWorld(character,dx,dy);
+  if(character!==id()||from.mapId!==world?.map?.id)return;
+  const elapsed=Date.parse(position.positionAt)-Date.parse(from.positionAt);
+  animateWorldStep(from,position,Number.isFinite(elapsed)?Math.min(world.map.movementPolicy?.maxElapsedMs??worldStepInterval,Math.max(worldStepInterval,elapsed)):worldStepInterval);
+  world={...world,position};
+ }catch(error){
+  if(!['world_movement_too_soon','world_publication_busy'].includes(error.message)){
+   $('status').textContent='Ruch: '+error.message;
+   try{const [{position},{map}]=await Promise.all([api.position(character),api.worldMap(character)]);if(character===id())world={...world,position,map};}catch{}
+  }
+ }finally{
+  moving=false;busy=false;
+  if(currentPage==='world'&&world?.map)renderWorld();
+  scheduleWorldMovement(Math.max(0,worldStepInterval-(performance.now()-start)));
+ }
+}
 
 let dailyRequest=0,dailyPending=false;const pendingSenzuOps=new Map();let senzuQuote=null;
 async function refreshDaily(claim=null){

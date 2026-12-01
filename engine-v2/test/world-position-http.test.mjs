@@ -5,6 +5,8 @@ const id='11111111-1111-4111-8111-111111111111',path='/api/v1/characters/'+id+'/
 const req=(method,payload)=>({method,headers:{authorization:'Bearer '+'a'.repeat(43),'content-type':'application/json'},async *[Symbol.asyncIterator](){yield Buffer.from(JSON.stringify(payload));}});
 test('movement command never accepts client map, speed, time or destination for portals',()=>{
  assert.deepEqual(parsePositionCommand('move',{x:1,y:2}),{x:1,y:2});
+ assert.deepEqual(parsePositionCommand('move',{dx:-1,dy:1}),{dx:-1,dy:1});
+ for(const direction of [{dx:0,dy:0},{dx:2,dy:0},{dx:0,dy:.5},{dx:1,dy:0,time:1000}])assert.throws(()=>parsePositionCommand('move',direction));
  assert.deepEqual(parsePositionCommand('portal',{portalId:'p1'}),{portalId:'p1'});
  for(const x of [{x:1,y:2,mapId:'a'},{x:1,y:2,speed:1000},{x:1,y:2,time:0},{x:Infinity,y:2}])assert.throws(()=>parsePositionCommand('move',x));
  assert.throws(()=>parsePositionCommand('portal',{portalId:'p1',x:1,y:2}));

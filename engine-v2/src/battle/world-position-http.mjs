@@ -1,4 +1,5 @@
 import {readVerifiedWorldPosition,moveVerifiedWorldPosition} from './world-position.mjs';
+import {validWorldDirection} from './world-movement.mjs';
 import {useVerifiedWorldPortal} from './world-portal.mjs';
 const pathPattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/world-position(?:\/(move|portal))?$/i;
 const reply=(status,body)=>({status,body});
@@ -6,6 +7,7 @@ export function parsePositionCommand(action,x){
  if(!x||typeof x!=='object'||Array.isArray(x))throw Error('invalid_request');
  const keys=Object.keys(x);
  if(action==='move'&&keys.length===2&&keys.includes('x')&&keys.includes('y')&&Number.isFinite(x.x)&&Number.isFinite(x.y))return {x:x.x,y:x.y};
+ if(action==='move'&&keys.length===2&&keys.includes('dx')&&keys.includes('dy')&&validWorldDirection(x))return {dx:x.dx,dy:x.dy};
  if(action==='portal'&&keys.length===1&&keys[0]==='portalId'&&typeof x.portalId==='string'&&x.portalId.length>0&&x.portalId.length<=128)return {portalId:x.portalId};
  throw Error('invalid_request');
 }
@@ -29,7 +31,10 @@ export function worldPositionHandler(auth,service){
  const input={accountId:account.id,characterId:m[1]};
  if(action){
   let x;try{x=parsePositionCommand(action,await body(req));}catch{return reply(400,{error:'invalid_request'});}
-  if(action==='move')input.to=x;else input.portalId=x.portalId;
+  if(action==='move'){
+   if('dx' in x)input.direction=x;
+   else input.to=x;
+  }else input.portalId=x.portalId;
  }
  try{return reply(200,{position:await service[action??'read'](input)});}
  catch(e){

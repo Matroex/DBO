@@ -58,3 +58,23 @@ export function validateWorldStep(map,from,to,maxDistance){
  if((map.polygons??[]).some(p=>polygonBlocked(from,to,p))||(map.circles??[]).some(c=>circleBlocked(from,to,c))||blocked.some(r=>intersects(from,to,r))||(map.terrace&&terraceBlocked(from,to,map.terrace)))throw Error('world_path_blocked');
  return {x:to.x,y:to.y};
 }
+
+export function validWorldDirection({dx,dy}={}){
+ return [-1,0,1].includes(dx)&&[-1,0,1].includes(dy)&&(dx!==0||dy!==0);
+}
+
+// Match the original axis order while validating the entire path on each axis.
+export function stepWorldDirection(map,from,direction,maxDistance){
+ if(!validWorldDirection(direction))throw Error('invalid_request');
+ const {dx,dy}=direction,step=maxDistance/Math.hypot(dx,dy);
+ let position=from;
+ for(const [axis,delta] of [['x',dx],['y',dy]]){
+  if(delta===0)continue;
+  const target={...position,[axis]:position[axis]+delta*step};
+  try{position=validateWorldStep(map,position,target,maxDistance+1e-9);}
+  catch(error){
+   if(error.message!=='world_path_blocked'&&error.message!=='invalid_world_position')throw error;
+  }
+ }
+ return position;
+}

@@ -26,7 +26,7 @@ export async function createWorldRuntime(pool,{pack,islandRaster,requireReviewed
    if(requireReviewedGeometry&&map?.geometry?.complete!==true)return null;
    return map;
   },
-  movement:{loadGeometry:(c,id)=>catalog.loadGeometry(c,id),loadMoveSpeedPct:loadWorldMoveSpeedPct,loadMovementRules,maxElapsedMs:100},
+  movement:{loadGeometry:(c,id)=>catalog.loadGeometry(c,id),loadMoveSpeedPct:loadWorldMoveSpeedPct,loadMovementRules,maxElapsedMs:175},
   portals:{resolvePortal}
  }};
 }

@@ -153,6 +153,15 @@ async function checkBrowser(base,snapshot,pool,playerId){
   assert.equal(await forms.getByRole('button',{name:'SSJ',exact:true}).getAttribute('aria-pressed'),'true');
   await forms.getByRole('button',{name:'Forma podstawowa',exact:true}).click();
   await page.locator('#worldInteraction').waitFor({state:'visible'});
+  const movePath='**/world-position/move';
+  await page.route(movePath,route=>route.fulfill({status:409,json:{error:'world_movement_too_soon'}}),{times:1});
+  const resumed=page.waitForResponse(response=>response.url().endsWith('/world-position/move')&&response.ok());
+  await page.keyboard.down('ArrowLeft');
+  try{
+   const response=await resumed;
+   assert.deepEqual(response.request().postDataJSON(),{dx:-1,dy:0});
+  }finally{await page.keyboard.up('ArrowLeft');}
+
   await page.getByRole('button',{name:'Postać',exact:true}).click();
   await page.locator('#dbiNavFlyout').getByRole('button',{name:'Pulpit',exact:true}).click();
   const hp=page.locator('#atlasHp');
@@ -559,6 +568,9 @@ test('actual online process boots with original published world and supports two
   await sleep(110);const pos=(await req(root(a)+'/world-position',undefined,a.token)).position;
   const moved=(await req(root(a)+'/world-position/move',{x:pos.x-5,y:pos.y},a.token)).position;
   assert.ok((await req(root(b)+'/world-presence',{},b.token)).peers.some(p=>p.id===a.id&&p.x===moved.x));
+  await sleep(90);
+  const walked=(await req(root(a)+'/world-position/move',{dx:1,dy:0},a.token)).position;
+  assert.ok(walked.x>moved.x&&walked.y===moved.y,'The server calculates speed for a directional movement request');
   const gmRoot='/api/v1/gm/character-tools/';
   await req(gmRoot+'destinations',undefined,a.token,403);
   const {maps}=await req(gmRoot+'destinations',undefined,adminSession.token);

@@ -1,8 +1,8 @@
 import {lockWorldGameplay} from './world-gameplay-lock.mjs';
 import {settleSpiritJob} from '../character/spirit-session.mjs';
-import {validateWorldStep} from './world-movement.mjs';
+import {stepWorldDirection,validateWorldStep} from './world-movement.mjs';
 // Internal transaction boundary. Geometry, speed and time window are server adapters only.
-export async function moveVerifiedWorldPosition(pool,{accountId,characterId,to},{loadGeometry,loadMoveSpeedPct,maxElapsedMs,loadMovementRules=async()=>({basePixelsPerSecond:145})}){
+export async function moveVerifiedWorldPosition(pool,{accountId,characterId,to,direction},{loadGeometry,loadMoveSpeedPct,maxElapsedMs,loadMovementRules=async()=>({basePixelsPerSecond:145})}){
  if(!Number.isFinite(maxElapsedMs)||maxElapsedMs<=0)throw Error('invalid_movement_policy');
  const c=await pool.connect();
  try{
@@ -24,7 +24,12 @@ export async function moveVerifiedWorldPosition(pool,{accountId,characterId,to},
   const {rows:[clock]}=await c.query('SELECT clock_timestamp() AS now');
   const now=new Date(clock.now),elapsed=Math.min(maxElapsedMs,now.getTime()-new Date(loc.position_at).getTime());
   if(!Number.isFinite(elapsed)||elapsed<=0)throw Error('world_movement_too_soon');
-  const point=validateWorldStep(map,{x:loc.position_x,y:loc.position_y},to,basePixelsPerSecond*(1+pct/100)*elapsed/1000);
+  const from={x:loc.position_x,y:loc.position_y},distance=basePixelsPerSecond*(1+pct/100)*elapsed/1000;
+ const point=direction?stepWorldDirection(map,from,direction,distance):validateWorldStep(map,from,to,distance);
+ if(point.x===from.x&&point.y===from.y&&direction){
+  await c.query('COMMIT');
+  return {mapId:loc.map_id,...from,positionAt:loc.position_at};
+ }
   await c.query('UPDATE character_world_location SET position_x=$2,position_y=$3,position_at=$4,encounter_zone=NULL,updated_at=$4 WHERE character_id=$1',[characterId,point.x,point.y,now]);
   await c.query('COMMIT');
   return {mapId:loc.map_id,...point,positionAt:now};

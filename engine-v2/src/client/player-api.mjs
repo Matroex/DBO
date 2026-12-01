@@ -111,6 +111,7 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch}={}){
   worldPresence:id=>post(character(id,'/world-presence'),{}),
   position:id=>request(character(id,'/world-position')),
   moveWorld:(id,x,y)=>post(character(id,'/world-position/move'),{x,y}),
+  walkWorld:(id,dx,dy)=>post(character(id,'/world-position/move'),{dx,dy}),
   portal:(id,portalId)=>post(character(id,'/world-position/portal'),{portalId}),
   quests:id=>request(character(id,'/quests')),
   questCatalog:id=>request(character(id,'/quests/catalog')),
