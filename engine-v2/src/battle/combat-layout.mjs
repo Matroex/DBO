@@ -1,3 +1,4 @@
+import {canPlaceCombatMove} from '../client/combat-placement.mjs';
 const activeSkills={ogluszenie:'stun',bron:'guard',uderzenie:'kiStrike',krwawe:'bleed'};
 const validMode=mode=>{if(!['story','pvp'].includes(mode))throw Error('invalid_combat_mode');};
 export function validateCombatLayout(moves){
@@ -38,7 +39,10 @@ export async function saveCombatLayout(c,id,revisionId,mode,input){
  const lock=await c.query('SELECT id FROM characters WHERE id=$1 FOR UPDATE',[id]);if(!lock.rowCount)throw Error('Character missing');
  const ranks=Object.fromEntries((await c.query('SELECT skill_id,level FROM character_skills WHERE character_id=$1',[id])).rows.map(r=>[r.skill_id,r.level]));
  const {loadOwnedTechniques}=await import('../character/technique-catalog.mjs');
- resolveCombatLayout(moves,ranks,await loadOwnedTechniques(c,id,revisionId));
+ const techniques=await loadOwnedTechniques(c,id,revisionId);
+ resolveCombatLayout(moves,ranks,techniques);
+ const previous=await readCombatLayout(c,id,mode);
+ if(moves.some((action,i)=>action!==previous[i]&&!canPlaceCombatMove(moves,i,action,techniques)))throw Error('invalid_combat_layout');
  await c.query('INSERT INTO character_combat_layouts(character_id,mode,moves) VALUES($1,$2,$3::jsonb) ON CONFLICT(character_id,mode) DO UPDATE SET moves=excluded.moves,updated_at=now()',[id,mode,JSON.stringify(moves)]);
  return moves;
 }

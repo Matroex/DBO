@@ -4546,3 +4546,5 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 
 #game .dbi-combat-tabs [data-layout-mode]{flex:1;margin:0}
 #game .dbi-combat-tabs [aria-pressed=true]{color:#fff3db;border-color:#ffc366;background:linear-gradient(#c27833,#814218)}
+
+#game .dbi-combat-slot.dbi-combat-blocked{border-color:#b95858;background:linear-gradient(#562c38,#311c2a);cursor:not-allowed}

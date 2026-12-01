@@ -2,6 +2,7 @@ import '/world-renderer.mjs';
 import {drawWorldGround,drawWorldScenery,drawWorldMarker,mapBadge,questMarkerHeight} from '/world-visual.mjs';
 import {createPlayerApi} from '/player-api.mjs';
 import {storyBattleView} from '/story-battle-view.mjs';
+import {canPlaceCombatMove} from '/combat-placement.mjs';
 import {movementTarget,nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,worldInteraction,movementDistance,worldCamera,spriteDirection} from '/movement-input.mjs';
 import {bagPage,canEquip} from '/inventory-view.mjs';
 import {isNearWorldEncounter} from '/world-encounter-geometry.mjs';
@@ -1117,8 +1118,19 @@ function renderLayout(){
  const actions=[...techniques.map(t=>({id:'tech:'+t.id,name:t.name})),...skills.map(s=>({id:'skill:'+s.id,name:combatSkillNames[s.id]??s.id}))];
  const lookup=new Map(actions.map(x=>[x.id,x]));
  if(!lookup.has(selectedCombatAction))selectedCombatAction=null;
+ function markBlocked(action){
+  [...$('layoutRounds').children].forEach((button,index)=>{
+   const blocked=action!=null&&!canPlaceCombatMove(moves,index,action,techniques);
+   button.classList.toggle('dbi-combat-blocked',blocked);
+   button.setAttribute('aria-disabled',String(blocked));
+  });
+ }
+ let draggedAction=null;
  function assign(index,action){
   if(busy||!loaded||layout.dirty||moves[index]===action||action!==null&&!lookup.has(action))return;
+  if(!canPlaceCombatMove(moves,index,action,techniques)){
+   $('combatFeedback').textContent='Ta zdolność nie jest jeszcze gotowa w tym ruchu.';return;
+  }
   const previous=layout.moves;
   layout.moves=previous.map((move,i)=>i===index?action:move);
   layout.dirty=true;
@@ -1131,7 +1143,8 @@ function renderLayout(){
    const button=document.createElement('button');button.type='button';button.className='dbi-combat-source';button.disabled=busy;button.draggable=!busy;button.setAttribute('aria-pressed',String(selectedCombatAction===action.id));
    const img=combatArt(action.id);if(img)button.append(img);const span=document.createElement('span');span.textContent=action.name;button.append(span);
    button.onclick=()=>{selectedCombatAction=selectedCombatAction===action.id?null:action.id;renderLayout();};
-   button.ondragstart=e=>{e.dataTransfer.setData('application/x-dbo-combat',action.id);e.dataTransfer.effectAllowed='copy';};host.append(button);
+   button.ondragstart=e=>{draggedAction=action.id;markBlocked(draggedAction);e.dataTransfer.setData('application/x-dbo-combat',action.id);e.dataTransfer.effectAllowed='copy';};
+   button.ondragend=()=>{draggedAction=null;markBlocked(selectedCombatAction);};host.append(button);
   }
   if(!host.children.length)host.textContent='Brak odblokowanych zdolności.';
  }
@@ -1139,9 +1152,10 @@ function renderLayout(){
   const button=document.createElement('button'),order=document.createElement('span'),label=document.createElement('span');button.type='button';button.className='dbi-combat-slot'+(move?' filled':'');button.disabled=busy;order.className='dbi-combat-order';order.textContent=i+1;button.append(order);
   const img=move?combatArt(move):null;if(img)button.append(img);label.className=move?'dbi-combat-slot-label':'dbi-combat-normal';label.textContent=move?(lookup.get(move)?.name??'Niedostępna akcja'):'Atak';button.append(label);button.setAttribute('aria-label','Ruch '+(i+1)+': '+label.textContent);
   button.onclick=()=>assign(i,selectedCombatAction);
-  button.ondragover=e=>{if(!busy&&e.dataTransfer.types.includes('application/x-dbo-combat'))e.preventDefault();};
+  button.ondragover=e=>{if(!busy&&draggedAction&&canPlaceCombatMove(moves,i,draggedAction,techniques))e.preventDefault();};
   button.ondrop=e=>{e.preventDefault();const action=e.dataTransfer.getData('application/x-dbo-combat');if(lookup.has(action))assign(i,action);};return button;
  }));
+ markBlocked(selectedCombatAction);
 }
 function acceptLayout(data,character,mode){
  if(!Array.isArray(data.moves)||data.moves.length!==21||!Array.isArray(data.techniques)||!Array.isArray(data.skills))throw Error('invalid_combat_layout');

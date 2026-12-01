@@ -217,6 +217,9 @@ async function checkBrowser(base,snapshot,pool,playerId){
   const storedMoves=await (await savedLayout).json();
   assert.equal(storedMoves.moves[0],'skill:bron');
   await page.locator('#layoutRounds').getByRole('button',{name:'Ruch 1: Mistrz obrony',exact:true}).waitFor();
+  await page.locator('#combatSkillSources').getByRole('button',{name:'Mistrz obrony',exact:true}).click();
+  assert.equal(await page.locator('#layoutRounds button').nth(1).getAttribute('aria-disabled'),'true');
+  assert.equal(await page.locator('#layoutRounds button').nth(2).getAttribute('aria-disabled'),'false');
   await page.getByRole('button',{name:'Społeczność',exact:true}).click();
   await page.locator('#dbiNavFlyout').getByRole('button',{name:'Ranking',exact:true}).click();
   await page.locator('.dbi-ranking-table tbody tr').first().waitFor({state:'visible'});
