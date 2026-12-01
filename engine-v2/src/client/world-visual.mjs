@@ -72,6 +72,15 @@ export function drawWorldMarker(ctx,point,map,worldImage,time){
   if(point.label)mapBadge(ctx,point.label,x,Math.max(14,y-69));
   return;
  }
+ if(kind==='pickup'){
+  ctx.save();ctx.translate(x,y);ctx.fillStyle='rgba(0,0,0,.45)';ctx.beginPath();ctx.ellipse(0,4,13,6,0,0,Math.PI*2);ctx.fill();
+  const lift=Math.sin(time/350)*2;ctx.fillStyle='rgba(20,35,43,.92)';ctx.strokeStyle='#e4c36a';ctx.lineWidth=1.5;
+  ctx.fillRect(-13,-28+lift,26,26);ctx.strokeRect(-13,-28+lift,26,26);
+  const image=worldImage(point.image);
+  if(image)ctx.drawImage(image,-11,-26+lift,22,22);
+  else{ctx.font='18px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff1bd';ctx.fillText('📦',0,-15+lift);}
+  ctx.restore();return;
+ }
  const art=worldImage(point.art),width=point.width??(kind==='npc'?34:36),height=point.height??(kind==='npc'?49:36),offsetY=point.offsetY??0;
  if(kind==='npc')mapSeal(ctx,x,y,map.id==='laguna'?20:17,'#f0c579');
  if(art){
@@ -88,8 +97,6 @@ export function drawWorldMarker(ctx,point,map,worldImage,time){
   ctx.fillStyle='#c6e5e5';ctx.fillRect(-9,-22,18,6);ctx.fillRect(-7,-25,6,5);ctx.fillRect(2,-27,7,7);
   ctx.fillStyle='#222';ctx.fillRect(-4,-14,2,2);ctx.fillRect(3,-14,2,2);
   ctx.restore();
- }else if(kind==='pickup'){
-  ctx.fillStyle='#69d4a0';ctx.beginPath();ctx.arc(x,y,6,0,Math.PI*2);ctx.fill();
  }
  if(point.label)mapBadge(ctx,point.label,x,Math.max(14,y-(art?height-offsetY+4:kind==='mob'?28:36)));
 }

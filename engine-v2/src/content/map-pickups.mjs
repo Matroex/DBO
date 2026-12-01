@@ -83,5 +83,5 @@ export async function listMapPickups(c,{characterId,revisionId}){
  const {rows:[loc]}=await c.query('SELECT map_id FROM character_world_location WHERE character_id=$1',[characterId]);
  const {rows:claims}=await c.query('SELECT pickup_id FROM character_map_pickup_claims WHERE character_id=$1',[characterId]);
  const claimed=new Set(claims.map(r=>r.pickup_id));
- return [...definitions.values()].filter(r=>r.item&&r.data.mapId===loc?.map_id&&!claimed.has(r.data.id)&&pickupEligible(r.data,r.progress)).map(({data:p,item})=>({id:p.id,mapId:p.mapId,itemId:p.itemId,name:item.name??p.itemId,x:p.x,y:p.y,amount:p.amount})).sort((a,b)=>a.id.localeCompare(b.id));
+ return [...definitions.values()].filter(r=>r.item&&r.data.mapId===loc?.map_id&&!claimed.has(r.data.id)&&pickupEligible(r.data,r.progress)).map(({data:p,item})=>({id:p.id,mapId:p.mapId,itemId:p.itemId,name:item.name??p.itemId,x:p.x,y:p.y,amount:p.amount,...(typeof item.image==='string'?{image:item.image}:{})})).sort((a,b)=>a.id.localeCompare(b.id));
 }

@@ -29,7 +29,7 @@ export function questMapMarkers(world){
 export function mapMarkers(world){
  const map=world?.map;
  if(!map||![map.width,map.height].every(n=>Number.isFinite(n)&&n>0))return [];
- const points=[...(map.portals??[]).map(p=>({...p,kind:'portal',label:p.to})),...(world.pickups??[]).filter(p=>p.mapId===map.id).map(p=>({...p,kind:'pickup',label:p.name})),...questMapMarkers(world),...(world.position?.mapId===map.id?[{...world.position,kind:'player',label:'Postać'}]:[])];
+ const points=[...(map.portals??[]).map(p=>({...p,kind:'portal',label:p.to})),...(world.pickups??[]).filter(p=>p.mapId===map.id).map(p=>({...p,kind:'pickup'})),...questMapMarkers(world),...(world.position?.mapId===map.id?[{...world.position,kind:'player',label:'Postać'}]:[])];
  return points.filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=0&&p.y>=0&&p.x<map.width&&p.y<map.height);
 }
 

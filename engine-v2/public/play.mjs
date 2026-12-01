@@ -1389,7 +1389,7 @@ function renderWorldOverview(){
  const renderer=globalThis.DBIEditorTerrain,time=performance.now(),points=mapMarkers(world);
  drawWorldGround(ctx,map,worldImage,renderer,time);
  drawWorldScenery(ctx,map,worldImage,renderer,time);
- for(const point of [...(map.markers??[]),...points.filter(point=>point.kind!=='player'&&point.kind!=='quest')]){
+ for(const point of [...(map.markers??[]),...points.filter(point=>point.kind!=='player'&&point.kind!=='quest'&&point.kind!=='pickup')]){
   drawWorldMarker(ctx,point,map,worldImage,time);
  }
  const characters=[...visiblePeers().map(p=>({...p,kind:'peer'})),...points.filter(point=>point.kind==='player')];
@@ -1406,12 +1406,13 @@ function renderWorldOverview(){
   if(!player)mapBadge(ctx,point.name+' · '+point.level,point.x,point.y-40);
  }
  drawWorldScenery(ctx,map,worldImage,renderer,time,true);
+ for(const point of points.filter(point=>point.kind==='pickup'))drawWorldMarker(ctx,point,map,worldImage,time);
  for(const point of points.filter(point=>point.kind==='quest'))drawWorldMarker(ctx,point,map,worldImage,time);
 
  ctx.restore();
 }
 globalThis.DBIEditorTerrain.onReady(()=>{if(world?.map&&currentPage==='world')renderWorldOverview();});
-setInterval(()=>{if(currentPage==='world'&&world?.map&&!document.hidden&&(worldWalkUntil>0||worldForms.active()||world.map.terrain||world.map.scenery?.some(p=>p.effect))){renderWorldOverview();if(performance.now()>=worldWalkUntil)worldWalkUntil=0;}},120);
+setInterval(()=>{if(currentPage==='world'&&world?.map&&!document.hidden&&(worldWalkUntil>0||worldForms.active()||world.pickups?.length||world.map.terrain||world.map.scenery?.some(p=>p.effect))){renderWorldOverview();if(performance.now()>=worldWalkUntil)worldWalkUntil=0;}},120);
 $('worldOverview').addEventListener('click',event=>{
  const map=world?.map,t=worldCanvasTransform,canvas=$('worldOverview');if(!map||!t||t.mapId!==map.id||busy)return;
  const rect=canvas.getBoundingClientRect(),x=((event.clientX-rect.left)*canvas.width/rect.width-t.ox)/t.scale,y=((event.clientY-rect.top)*canvas.height/rect.height-t.oy)/t.scale;
