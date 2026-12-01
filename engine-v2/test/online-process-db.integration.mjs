@@ -32,6 +32,26 @@ async function checkBrowser(base,snapshot,pool,playerId){
    try{await failedStartup.locator('#playStartup').waitFor({state:'hidden',timeout:8000});}
    catch(error){throw new Error('Game startup failed after reload: '+startupErrors.join(' / '),{cause:error});}
    assert.equal(await failedStartup.locator('#login').isVisible(),true);
+   await failedStartup.getByRole('button',{name:'Rejestracja',exact:true}).click();
+   await failedStartup.getByLabel('Login',{exact:true}).fill('online_creator_check');
+   await failedStartup.locator('#password').fill('private-test-only');
+   await failedStartup.locator('#confirm').fill('private-test-only');
+   await failedStartup.getByRole('button',{name:'Utwórz konto',exact:true}).click();
+   await failedStartup.getByText('Konto utworzone. Teraz się zaloguj.',{exact:true}).waitFor();
+   assert.equal(await failedStartup.locator('#password').inputValue(),'');
+   assert.equal(await failedStartup.locator('#roster').isVisible(),false);
+   await failedStartup.locator('#password').fill('private-test-only');
+   await failedStartup.getByRole('button',{name:'Zaloguj',exact:true}).click();
+   await failedStartup.getByRole('button',{name:'Nowa postać',exact:false}).click();
+   const newCharacter=failedStartup.getByRole('dialog',{name:'Wybierz rasę wojownika'});
+   await newCharacter.getByRole('button',{name:'Wybierz Ziemianin',exact:true}).click();
+   await newCharacter.getByLabel('Nazwa postaci').fill('Twórca testowy');
+   await newCharacter.getByLabel('Kod dziecka').fill('test-kodu');
+   await newCharacter.getByRole('button',{name:'Rozpocznij',exact:true}).click();
+   await failedStartup.locator('#cards').getByText('Twórca testowy',{exact:true}).waitFor();
+   const {rows:[created]}=await pool.query("SELECT name,race_id,child_code FROM characters WHERE name='Twórca testowy'");
+   assert.deepEqual(created,{name:'Twórca testowy',race_id:'ziemianin',child_code:'test-kodu'});
+
   }finally{await failedStartup.close();}
   const page=await browser.newPage();
   page.setDefaultTimeout(12000);
@@ -64,6 +84,11 @@ async function checkBrowser(base,snapshot,pool,playerId){
    if(art.endsWith('.svg'))assert.equal(artwork.headers()['content-type'],'image/svg+xml');
   }
   assert.deepEqual(errors,[],'Game startup raised a browser error');
+  await page.getByRole('button',{name:'Rejestracja',exact:true}).click();
+  assert.equal(await page.getByLabel('Zapamiętaj mnie').isVisible(),false);
+  await page.getByRole('button',{name:'Utwórz konto',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Wróć do logowania',exact:true}).click();
+  await page.getByLabel('Zapamiętaj mnie').check();
   await logInPlayer();
   await page.locator('#counter').getByText('Liczba aktywnych postaci 1/5',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Nowa postać',exact:false}).click();
@@ -77,6 +102,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   assert.equal(await creator.getByRole('button',{name:'Wybierz Saiyan',exact:true}).getAttribute('aria-pressed'),'true');
   await creator.getByRole('button',{name:'Anuluj',exact:true}).click();
   await creator.waitFor({state:'hidden'});
+  assert.equal(await page.evaluate(()=>localStorage.getItem('dboidle_remembered_login')),'online_player_1');
   const enter=page.getByRole('button',{name:'Wejdź do gry',exact:true});
   await page.route('**/world-map',async route=>{
    try{

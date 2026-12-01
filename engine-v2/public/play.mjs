@@ -1786,23 +1786,52 @@ async function roster(){
 }
 async function run(fn){if(busy)return;busy=true;render();$('status').textContent='';$('gameStatus').textContent='';try{await fn();}catch(e){$('status').textContent='Błąd: '+e.message;$('rosterStatus').textContent='Błąd: '+e.message;$('gameStatus').textContent=({bag_slot_occupied:'Przedmiot nie mieści się w wybranym miejscu.',dungeon_level_required:'Wyzwanie Wysokiej Wieży jest dostępne od 50. poziomu.',dungeon_daily_limit:'Dzisiejsze wejście do Wysokiej Wieży zostało wykorzystane.'})[e.message]??'Błąd: '+e.message;if(!api.authenticated()){view=world=null;options('character',[]);}}finally{busy=false;render();}}
 let registering=false;
+const rememberedLoginKey='dboidle_remembered_login';
+function restoreRememberedLogin(){
+ let login='';
+ try{login=localStorage.getItem(rememberedLoginKey)??'';}catch{}
+ $('username').value=login;
+ $('remember').checked=Boolean(login);
+}
 function authMode(value){
  registering=value;
  $('tabLogin').classList.toggle('selected',!value);$('tabRegister').classList.toggle('selected',value);
  $('confirmGroup').hidden=!value;$('confirm').required=value;
+ $('rememberRow').hidden=value;
  $('password').autocomplete=value?'new-password':'current-password';
- $('submitButton').textContent=value?'Zarejestruj':'Zaloguj';$('otherButton').textContent=value?'Zaloguj':'Zarejestruj';
- $('message').textContent='';
+ $('submitButton').textContent=value?'Utwórz konto':'Zaloguj';$('otherButton').textContent=value?'Wróć do logowania':'Zarejestruj';
+ $('message').textContent='';$('message').classList.remove('ok');
 }
+restoreRememberedLogin();
 $('tabLogin').onclick=()=>authMode(false);$('tabRegister').onclick=()=>authMode(true);
 $('otherButton').onclick=()=>authMode(!registering);
 $('showPassword').onclick=()=>{$('password').type=$('password').type==='password'?'text':'password';};
-$('login').onsubmit=e=>{
- e.preventDefault();const {login,password,confirm}=Object.fromEntries(new FormData(e.currentTarget)),register=registering;
- if(register&&password!==confirm){$('message').textContent='Hasła nie są identyczne.';return;}
- $('message').textContent='';e.currentTarget.reset();
- run(async()=>{try{if(register)await api.register(login,password);await api.login(login,password);await roster();}
- catch(error){$('message').textContent=({invalid_credentials:'Nieprawidłowy login lub hasło.',registration_unavailable:'Login jest niedostępny.',rate_limited:'Zbyt wiele prób. Spróbuj później.'})[error.message]??'Błąd: '+error.message;throw error;}});
+$('login').onsubmit=event=>{
+ event.preventDefault();
+ const {login,password,confirm}=Object.fromEntries(new FormData(event.currentTarget)),register=registering,remember=$('remember').checked;
+ if(register&&password!==confirm){$('message').textContent='Hasła muszą być identyczne.';return;}
+ $('message').textContent='';$('message').classList.remove('ok');
+ run(async()=>{
+  try{
+   if(register){
+    await api.register(login,password);
+    $('password').value='';$('confirm').value='';$('password').type='password';
+    authMode(false);
+    $('message').textContent='Konto utworzone. Teraz się zaloguj.';$('message').classList.add('ok');
+    return;
+   }
+   await api.login(login,password);
+   try{
+    if(remember)localStorage.setItem(rememberedLoginKey,login);
+    else localStorage.removeItem(rememberedLoginKey);
+   }catch{}
+   $('password').value='';$('password').type='password';
+   await roster();
+  }catch(error){
+   $('message').textContent=({invalid_credentials:'Nieprawidłowy login lub hasło.',registration_unavailable:'Taki login już istnieje.',rate_limited:'Zbyt wiele prób. Spróbuj później.'})[error.message]??'Błąd: '+error.message;
+   throw error;
+  }
+ });
 };
 $('createCancel').onclick=()=>$('createDialog').close();
 $('create').onsubmit=event=>{
@@ -1825,7 +1854,7 @@ $('create').onsubmit=event=>{
  });
 };
 $('switchCharacter').onclick=()=>{if(smithLocked())return;resetGuildView();resetSmith();return run(async()=>{$('character').value='';view=world=null;layout=null;lootRecovery=lootReceipt=null;await roster();});};
-$('logout').onclick=()=>{if(smithLocked())return;resetGuildView();resetSmith();return run(async()=>{try{await api.logout();}finally{layout=null;lootRecovery=lootReceipt=null;view=world=null;options('character',[]);}});};
+$('logout').onclick=()=>{if(smithLocked())return;resetGuildView();resetSmith();return run(async()=>{try{await api.logout();}finally{layout=null;lootRecovery=lootReceipt=null;view=world=null;options('character',[]);restoreRememberedLogin();authMode(false);}});};
 $('character').onchange=()=>{resetGuildView();inventoryPage=1;layout=null;lootRecovery=lootReceipt=null;view=world=null;run(refresh);};
 const command=fn=>()=>run(async()=>{await fn();await refresh();});
 $('bagPrev').onclick=()=>{if(!busy&&view){inventoryPage--;renderInventory();}};

@@ -6,3 +6,5 @@
 @media(max-width:600px){.orb{width:126px;height:126px}#auth .orb strong{font-size:26px}#auth .auth-panel{padding:46px 20px 20px}}
 
 #auth{position:fixed;inset:0;z-index:1000;padding:0;margin:0;border:0;overflow:auto;border-radius:0;background:#101c35;color:#f6f4ed}#auth .login-layout{max-width:none;margin:0}#auth label{display:block}#auth .tabs button,#auth .actions button{margin:0}#auth .password-row button{margin:0}
+
+#auth .remember{flex-direction:row;margin-right:0;margin-bottom:0}
