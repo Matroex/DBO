@@ -61,7 +61,7 @@ function showPage(page,label){
  $('game').classList.toggle('equipment-view',page==='inventory');
  if(page==='world')queueMicrotask(()=>{void refreshPresence();});
  if(page==='smith')mountSmith();
- if((page==='combat'||page==='techniques')&&view&&!busy&&!layout)queueMicrotask(()=>{if(!busy&&!layout&&id())$('layoutLoad').click();});
+ if((page==='combat'||page==='techniques')&&view&&!busy&&!layout)queueMicrotask(()=>{if(!busy&&!layout&&id())$('techniqueRefresh').click();});
  updateRailSelection();
 }
 const worldButton=document.createElement('button');
@@ -1095,10 +1095,13 @@ function combatArt(action){
 function renderLayout(){
  const loaded=layout?.character===id()&&layout.mode===$('layoutMode').value;
  $('layoutMode').disabled=busy||!!layout?.dirty;
- $('layoutLoad').disabled=busy||!id()||!!layout?.dirty;
+ for(const button of document.querySelectorAll('[data-layout-mode]')){
+  button.disabled=busy||Boolean(layout?.dirty);
+  button.setAttribute('aria-pressed',String(button.dataset.layoutMode===$('layoutMode').value));
+ }
  $('techniqueRefresh').disabled=busy||!id()||!!layout?.dirty;
  $('layoutSave').disabled=busy||!loaded||!layout.dirty;
- $('layoutReset').disabled=busy||!loaded;
+ $('layoutSave').hidden=busy||!loaded||!layout.dirty;
  if(!loaded){for(const key of ['layoutRounds','layoutTechniques','combatTechniqueSources','combatSkillSources'])$(key).replaceChildren();$('layoutTechniques').textContent='Wczytaj techniki.';return;}
  const {techniques,skills,moves}=layout;
  const catalog=techniqueCatalog?.character===id()?techniqueCatalog.techniques:techniques;
@@ -1115,9 +1118,12 @@ function renderLayout(){
  const lookup=new Map(actions.map(x=>[x.id,x]));
  if(!lookup.has(selectedCombatAction))selectedCombatAction=null;
  function assign(index,action){
-  if(busy||!loaded||action!==null&&!lookup.has(action))return;
-  layout.moves[index]=action;layout.dirty=true;renderLayout();
-  $('combatFeedback').textContent='Zmieniono ruch '+(index+1)+'. Zapisz układ, aby zatwierdzić zmiany.';
+  if(busy||!loaded||layout.dirty||moves[index]===action||action!==null&&!lookup.has(action))return;
+  const previous=layout.moves;
+  layout.moves=previous.map((move,i)=>i===index?action:move);
+  layout.dirty=true;
+  $('combatFeedback').textContent='Zapisywanie ruchu '+(index+1)+'…';
+  void saveCombatMoves(previous);
  }
  for(const [target,prefix] of [['combatTechniqueSources','tech:'],['combatSkillSources','skill:']]){
   const host=$(target);host.replaceChildren();
@@ -1624,12 +1630,35 @@ $('trainingCancelConfirm').onclick=()=>{$('trainingCancelDialog').close();if(vie
 $('learn').onclick=command(()=>api.startSpirit(id(),Number($('minutes').value)));
 $('cancelSpirit').onclick=command(()=>api.cancelSpirit(id()));
 
-$('layoutMode').onchange=()=>{if(layout?.dirty){$('layoutMode').value=layout.mode;return;}layout=null;selectedCombatAction=null;$('layoutLoad').click();};
-$('techniqueRefresh').onclick=()=> $('layoutLoad').click();
-async function loadCombatAndTechniques(){const character=id(),mode=$('layoutMode').value;const [data,catalog]=await Promise.all([api.combatLayout(character,mode),api.techniques(character)]);if(id()!==character)return;acceptLayout(data,character,mode);techniqueCatalog={character,revisionId:catalog.revisionId,techniques:catalog.techniques};}
-$('layoutLoad').onclick=()=>run(loadCombatAndTechniques);
-$('layoutReset').onclick=()=>{if(busy||!layout)return;layout.moves=Array(21).fill(null);layout.dirty=true;renderLayout();};
-$('layoutSave').onclick=()=>run(async()=>{if(!layout?.dirty||layout.character!==id()||layout.mode!==$('layoutMode').value)return;const {character,mode,moves}=layout;acceptLayout(await api.saveCombatLayout(character,mode,moves),character,mode);});
+for(const button of document.querySelectorAll('[data-layout-mode]'))button.onclick=()=>{
+ const select=$('layoutMode'),mode=button.dataset.layoutMode;
+ if(busy||layout?.dirty||mode===select.value)return;
+ select.value=mode;
+ layout=null;selectedCombatAction=null;
+ void run(loadCombatAndTechniques);
+};
+$('techniqueRefresh').onclick=()=>run(loadCombatAndTechniques);
+async function loadCombatAndTechniques(){
+ const character=id(),mode=$('layoutMode').value;
+ const [data,catalog]=await Promise.all([api.combatLayout(character,mode),api.techniques(character)]);
+ if(id()!==character)return;
+ acceptLayout(data,character,mode);techniqueCatalog={character,revisionId:catalog.revisionId,techniques:catalog.techniques};
+}
+function saveCombatMoves(previous=null){
+ return run(async()=>{
+  if(!layout?.dirty||layout.character!==id()||layout.mode!==$('layoutMode').value)return;
+  const {character,mode,moves}=layout;
+  try{
+   acceptLayout(await api.saveCombatLayout(character,mode,moves),character,mode);
+   $('combatFeedback').textContent='Zapisano układ walki.';
+  }catch(error){
+   if(previous&&[400,409].includes(error.status)){layout.moves=previous;layout.dirty=false;}
+   $('combatFeedback').textContent=layout.dirty?'Nie potwierdzono zapisu. Ponów zapis układu.':'Nie można ustawić tej zdolności w tym ruchu.';
+   throw error;
+  }
+ });
+}
+$('layoutSave').onclick=()=>saveCombatMoves();
 $('worldMove').onclick=command(()=>api.moveWorld(id(),Number($('worldX').value),Number($('worldY').value)));
 $('portal').onclick=command(()=>api.portal(id(),$('portalId').value));
 $('battleStart').onclick=command(()=>api.startBattle(id(),chosenWorldEncounter()));

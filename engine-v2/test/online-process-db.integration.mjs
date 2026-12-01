@@ -201,6 +201,22 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.locator('.dbi-tournament-table tbody tr').first().waitFor({state:'visible'});
   assert.equal(await page.locator('.dbi-tournament-table tbody tr').count(),3);
 
+  await page.getByRole('button',{name:'Postać',exact:true}).click();
+  await page.locator('#dbiNavFlyout').getByRole('button',{name:'Walka',exact:true}).click();
+  await page.locator('#layoutRounds button').first().waitFor({state:'visible'});
+  assert.equal(await page.locator('#layoutRounds button').count(),21);
+  await pool.query("INSERT INTO character_skills(character_id,skill_id,level) VALUES($1,'bron',1) ON CONFLICT DO NOTHING",[playerId]);
+  const pvpLayout=page.waitForResponse(response=>new URL(response.url()).pathname.endsWith('/combat-layout/pvp')&&response.ok());
+  await page.locator('.dbi-combat-tabs').getByRole('button',{name:'PvP',exact:true}).click();
+  await pvpLayout;
+  await page.locator('#layoutRounds button').first().waitFor({state:'visible'});
+  assert.equal(await page.locator('[data-layout-mode="pvp"]').getAttribute('aria-pressed'),'true');
+  await page.locator('#combatSkillSources').getByRole('button',{name:'Mistrz obrony',exact:true}).click();
+  const savedLayout=page.waitForResponse(response=>response.request().method()==='POST'&&new URL(response.url()).pathname.endsWith('/combat-layout/pvp')&&response.ok());
+  await page.locator('#layoutRounds button').first().click();
+  const storedMoves=await (await savedLayout).json();
+  assert.equal(storedMoves.moves[0],'skill:bron');
+  await page.locator('#layoutRounds').getByRole('button',{name:'Ruch 1: Mistrz obrony',exact:true}).waitFor();
   await page.getByRole('button',{name:'Społeczność',exact:true}).click();
   await page.locator('#dbiNavFlyout').getByRole('button',{name:'Ranking',exact:true}).click();
   await page.locator('.dbi-ranking-table tbody tr').first().waitFor({state:'visible'});
