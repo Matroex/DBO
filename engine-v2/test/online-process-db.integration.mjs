@@ -82,6 +82,11 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.locator('#worldOverview').click({position:await page.evaluate(()=>window.lagoonGuardianClick)});
   await page.locator('#worldSide #questPanel').waitFor({state:'visible'});
   await page.locator('#worldSide #questReturn').click();
+  await page.locator('#worldRegionOverview').waitFor({state:'visible'});
+  assert.match(await page.locator('#worldRegistryTitle').textContent(),/Błękitna Laguna/);
+  assert.match(await page.locator('#worldRegistryPlayers').textContent(),/\(Ty\)/);
+  assert.equal(await page.locator('#worldEncounterPanel').isVisible(),false,'The mob list belongs at the encounter site');
+  assert.equal(await page.locator('#worldMapControls #beanSettings').isVisible(),true);
   await page.locator('#worldInteraction').waitFor({state:'visible'});
   await page.getByRole('button',{name:'Postać',exact:true}).click();
   await page.locator('#dbiNavFlyout').getByRole('button',{name:'Pulpit',exact:true}).click();
@@ -187,6 +192,8 @@ async function checkBrowser(base,snapshot,pool,playerId){
   const [mapBox,sideBox]=await Promise.all([page.locator('.world-shell').boundingBox(),page.locator('.world-side').boundingBox()]);
   assert.ok(sideBox.x>=mapBox.x+mapBox.width,'World interaction panel belongs beside the map');
   assert.equal(await page.locator('.world-diagnostics').getAttribute('open'),null);
+  assert.equal(await page.locator('#worldRegionOverview').isVisible(),false);
+  assert.equal(await page.locator('#battleStart').isDisabled(),true,'First select an encounter');
   const dungeonChoice=page.locator('[data-encounter-id="mountainlake:dungeon-manual"]');
   await dungeonChoice.click();
   assert.equal(await dungeonChoice.getAttribute('aria-pressed'),'true');

@@ -15,9 +15,9 @@ export function worldMapHandler(auth,pool,loadMap,movement=null){
    if(!loc){await c.query('ROLLBACK');return reply(404,{error:'not_found'});}
    const map=loc.map_id?await loadMap(c,loc.map_id):null;
    if(!map){await c.query('COMMIT');return reply(200,{map:null});}
-   const {rows:enemies}=await c.query("SELECT d.definition_id AS id,d.data->>'name' AS name,d.data->>'mode' AS mode FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='enemy' AND d.data->>'mapId'=$1 ORDER BY d.definition_id",[map.id]);
+   const {rows:enemies}=await c.query("SELECT d.definition_id AS id,d.data->>'name' AS name,d.data->>'mode' AS mode,d.data->'level' AS level FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='enemy' AND d.data->>'mapId'=$1 ORDER BY d.definition_id",[map.id]);
    const portals=(map.portals??[]).map(p=>({id:p.portalId||('xy:'+p.x+':'+p.y),to:p.to,x:p.x,y:p.y}));
-   const encounters=enemies.filter(e=>{const marker=e.mode==='boss'?map.boss:e.mode==='mob'?map.mobs:null;return marker&&(!marker.encounterIds||marker.encounterIds.includes(e.id));});
+   const encounters=enemies.filter(e=>{const marker=e.mode==='boss'?map.boss:e.mode==='mob'?map.mobs:null;return marker&&(!marker.encounterIds||marker.encounterIds.includes(e.id));}).map(({id,name,mode,level})=>({id,name,mode,...(Number.isSafeInteger(level)&&level>0?{level}:{})}));
    if(map.id===highTowerDungeon.mapId&&map.dungeon&&await hasDungeonCatalog(c)){
     const availability={mode:highTowerDungeon.mode,requiredLevel:dungeonMinimumLevel,entriesRemaining:await dungeonEntriesRemaining(c,m[1])};
     encounters.push({id:manualHighTowerDungeonId,name:highTowerDungeon.name+' (ręcznie)',...availability},{id:highTowerDungeon.id,name:highTowerDungeon.name+' (automatycznie)',...availability});
@@ -25,7 +25,7 @@ export function worldMapHandler(auth,pool,loadMap,movement=null){
    let movementPolicy=null;
    if(movement){const rules=await movement.loadMovementRules(c),pct=await movement.loadMoveSpeedPct(c,m[1]);const pixelsPerSecond=rules.basePixelsPerSecond*(1+pct/100);if(!Number.isFinite(pixelsPerSecond)||pixelsPerSecond<=0)throw Error('invalid_movement_speed');movementPolicy={pixelsPerSecond,maxElapsedMs:movement.maxElapsedMs};}
    const safeArt=value=>typeof value==='string'&&/^assets\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.(png|webp|jpe?g|gif)$/i.test(value)?value:null;
-   const marker=(p,kind)=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=0&&p.y>=0&&p.x<map.sizeX*32&&p.y<map.sizeY*32?{kind,x:p.x,y:p.y,label:String(p.label??''),art:safeArt(p.art),...(p.width>0&&p.height>0&&p.width<=3200&&p.height<=3200?{width:p.width,height:p.height,rotation:Number.isFinite(p.rotation)?p.rotation:0}:{}),...(Number.isFinite(p.offsetY)?{offsetY:p.offsetY}:{}),questId:typeof p.questId==='string'?p.questId:null,...(Array.isArray(p.source)&&p.source.length===4&&p.source.every(Number.isFinite)?{source:p.source}:{})}:null;
+   const marker=(p,kind)=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=0&&p.y>=0&&p.x<map.sizeX*32&&p.y<map.sizeY*32?{kind,x:p.x,y:p.y,label:String(p.label??''),art:safeArt(p.art),...(p.width>0&&p.height>0&&p.width<=3200&&p.height<=3200?{width:p.width,height:p.height,rotation:Number.isFinite(p.rotation)?p.rotation:0}:{}),...(Number.isFinite(p.offsetY)?{offsetY:p.offsetY}:{}),questId:typeof p.questId==='string'?p.questId:null,...(kind==='mob'&&p.interactionBounds?{interactionBounds:p.interactionBounds}:{}),...(Array.isArray(p.source)&&p.source.length===4&&p.source.every(Number.isFinite)?{source:p.source}:{})}:null;
    const markers=[...(map.npc??[]).map(p=>marker(p,'npc')),marker(map.mobs,'mob'),marker(map.boss,'boss'),marker(map.dungeon,'dungeon')].filter(Boolean);
    const visual=projectWorldVisual(map);
    const result={art:safeArt(map.art),markers,...visual,movementPolicy,id:map.id,name:map.name,width:map.sizeX*32,height:map.sizeY*32,geometryApproved:map.geometry?.complete===true,portals,encounters};

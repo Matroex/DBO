@@ -4432,3 +4432,47 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 .dbi-market .market-grid-item.quality-legendary{border-color:#d7a44c}
 .dbi-market #marketBagPage{align-self:center;color:#eacb93}
 @media(max-width:600px){.market-picker-layout{grid-template-columns:1fr}}
+
+/* Mapa i panel kontekstowy lokacji */
+#game .atlas-view:has(.engine-world:not([hidden])) > .atlas-path{display:block}
+#game .world-grid :is(.world-shell,#worldSide){clip-path:none;border:1px solid #718398;border-radius:4px;background:linear-gradient(155deg,#1b3146,#0d1a2a 45%,#091424)}
+#game .engine-world .world-grid{--scene-height:clamp(300px,55vh,620px);grid-template-columns:minmax(0,2.52fr) minmax(240px,1fr)}
+#game #worldSide{padding:0;height:calc(var(--scene-height) + 32px);scrollbar-width:thin}
+#game #worldSide::after{min-height:84px;flex:1 0 84px}
+#game #worldSide[data-station]:not([data-station=""])::after{flex:1 0 48px;min-height:48px}
+#game #worldSide .region-cover{
+ display:flex;align-items:end;min-height:76px;
+ background:linear-gradient(0deg,#081424 0%,#09152280 38%,transparent 84%),var(--region-art) center 45%/cover;
+}
+#game #worldSide .region-cover h2{padding:12px 17px;margin:0;color:#ffebbf;font:700 clamp(21px,2vw,31px)/1.12 Georgia,serif;text-shadow:0 2px 6px #000}
+#game #worldSide .region-register{padding:8px 12px 12px}
+#game #worldSide .region-register h3{margin:0 0 9px;padding-bottom:6px;border-bottom:1px solid #947046;color:#ffe1a8;font:700 17px Georgia,serif}
+#game #worldSide .region-register ul{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+#game #worldSide .region-register li{
+ display:grid;grid-template-columns:29px minmax(0,1fr);align-items:center;gap:8px;
+ padding:5px;border:1px solid #43576f;border-radius:4px;background:linear-gradient(110deg,#223448,#101e2d);color:#f3e9d8;font:600 15px Georgia,serif;
+}
+#game #worldSide .region-icon{display:grid;place-items:center;height:29px;border:1px solid #816c4d;border-radius:4px;background:radial-gradient(at 50% 80%,#384957,#0a1422);color:#ffc977}
+#game #worldSide .world-diagnostics{display:none}
+#game #worldSide #worldEncounterDescription{margin:8px 12px;color:#ced9e4;font-size:13px}
+#game #worldSide .world-mobs{max-height:calc(var(--scene-height) - 155px);overflow-y:auto;scrollbar-width:thin;padding:2px}
+#game #worldSide .world-mob-select{min-height:52px}
+#game #worldSide .encounter-portrait{height:45px}
+#game #worldSide .encounter-name small{margin-top:3px}
+#game #worldSide #battleStart:disabled{opacity:.55}
+#game .world-map-controls{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;margin:5px 0}
+#game .world-map-controls #worldPortalControls{display:flex;gap:6px;align-items:center}
+#game .world-map-controls label{margin:0}
+#game .world-map-controls summary{cursor:pointer;padding:4px 8px;border:1px solid #53718b;border-radius:4px;color:#d4e5ef}
+#game .world-prompt{position:absolute;top:53px;left:50%;translate:-50% 0;padding:7px 12px;max-width:90%;background:#10263be8;border:1px solid #7899b8;border-radius:4px;color:#f8e2b2;pointer-events:none;text-align:center}
+#game #worldSide:has(>#questPanel){padding:8px}
+#game #worldSide .dbi-quest-title{
+ margin-bottom:5px;padding:12px 10px;border:1px solid #a47743;
+ background:linear-gradient(90deg,#09182bf2,#0e1e32b8),var(--region-art) center/cover;
+ box-shadow:none;font-size:clamp(18px,1.35vw,25px);
+}
+#game #worldSide .dbi-quest-story{min-height:0;padding:10px;border-color:#516e85;background:#0d1e2d;line-height:1.55}
+@media(max-width:850px){
+ #game .engine-world .world-grid{grid-template-columns:minmax(0,1fr)}
+ #game #worldSide{height:auto;min-height:200px}
+}
