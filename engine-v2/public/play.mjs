@@ -1115,26 +1115,36 @@ function enemyPortrait(name,className){
  }else image.src=defaultPortrait;
  return image;
 }
+const selectedEncounterSlots=new Set();
+function renderEncounterSelection(){
+ for(const choice of $('encounterCards').children){
+  const active=choice.dataset.mobSlot!==undefined?selectedEncounterSlots.has(Number(choice.dataset.mobSlot)):$('encounter').value===choice.dataset.encounterId;
+  choice.classList.toggle('selected',active);choice.setAttribute('aria-pressed',String(active));
+ }
+ $('worldEncounterCount').textContent='Wybrano: '+selectedEncounterSlots.size+' / 3';
+ updateBattleStart();
+}
 function renderEncounterCards(encounters){
  const select=$('encounter'),host=$('encounterCards'),scroll=host.scrollTop;
  host.replaceChildren();
  for(const encounter of encounters){
   const button=document.createElement('button');button.type='button';button.className='world-mob world-mob-select';
   button.dataset.encounterId=encounter.id;
-  const selected=select.value===encounter.id;
-  button.classList.toggle('selected',selected);button.setAttribute('aria-pressed',String(selected));
+  if(encounter.slot!==undefined)button.dataset.mobSlot=String(encounter.slot);
   const portrait=enemyPortrait(encounter.name,'encounter-portrait');
   const name=document.createElement('span');name.className='encounter-name';name.textContent=encounter.name;
   if(encounter.requiredLevel||encounter.level){const details=document.createElement('small');details.textContent=encounter.requiredLevel?'Od poziomu '+encounter.requiredLevel+' · wejścia '+encounter.entriesRemaining+'/1':'Poz. '+encounter.level;name.append(details);}
   button.append(portrait,name);
   button.onclick=()=>{
-   select.value=encounter.id;
-   for(const choice of host.children){const active=choice===button;choice.classList.toggle('selected',active);choice.setAttribute('aria-pressed',String(active));}
-   updateBattleStart();
+   if(encounter.slot===undefined)select.value=encounter.id;
+   else if(selectedEncounterSlots.has(encounter.slot))selectedEncounterSlots.delete(encounter.slot);
+   else if(selectedEncounterSlots.size<3)selectedEncounterSlots.add(encounter.slot);
+   renderEncounterSelection();
   };
   host.append(button);
  }
  host.scrollTop=scroll;
+ renderEncounterSelection();
 }
 let encounterStation=null;
 function nearbyWorldQuest(){
@@ -1161,25 +1171,29 @@ function renderWorldStation(map,position){
  const encounterMap=map?{...map,...Object.fromEntries(markers.map(marker=>[marker.kind==='mob'?'mobs':marker.kind,marker]))}:null;
  const station=['dungeon','boss','mob'].find(mode=>map?.encounters.some(e=>e.mode===mode)&&isNearWorldEncounter(encounterMap,position,mode));
  const key=station?map.id+':'+station:null;
- if(encounterStation!==key)$('encounter').value='';
+ if(encounterStation!==key){$('encounter').value='';selectedEncounterSlots.clear();}
  encounterStation=key;
  $('worldRegionOverview').hidden=Boolean(station);$('worldEncounterPanel').hidden=!station;
  $('worldSide').dataset.station=station??'';
  if(!station)renderWorldRegistry();
  const encounters=station?map.encounters.filter(e=>e.mode===station):[];
- const selected=$('encounter').value;
- options('encounter',[['','Wybierz przeciwnika'],...encounters.map(e=>[e.id,e.name])]);
- if(encounters.some(e=>e.id===selected))$('encounter').value=selected;
+ $('worldEncounterCount').hidden=station!=='mob';
+ preserveOptions('encounter',[['','Wybierz przeciwnika'],...(station==='mob'?[]:encounters.map(e=>[e.id,e.name]))]);
  if(station){
   const marker=markers.find(m=>m.kind===station);
   $('worldEncounterHeading').textContent=station==='mob'&&map.id==='laguna'?'Namiot treningowy':station==='mob'&&map.id==='mountainLake'?'Jaskinia':marker?.label||map.name;
-  $('worldEncounterDescription').textContent=station==='dungeon'?'Wybierz tryb wspinaczki.':'Wybierz przeciwnika do walki.';
+  $('worldEncounterDescription').textContent=station==='dungeon'?'Wybierz tryb wspinaczki.':station==='mob'?'Wybierz od jednego do trzech przeciwników do walki.':'Wybierz przeciwnika do walki.';
  }
- renderEncounterCards(encounters);
+ const options=station==='mob'?Array.from({length:15},(_,slot)=>({...encounters[slot%encounters.length],slot})):encounters;
+ renderEncounterCards(options);
+}
+function chosenWorldEncounter(){
+ if(selectedEncounterSlots.size)return world.map.id.toLowerCase()+':group:'+Array.from(selectedEncounterSlots).sort((a,b)=>a-b).join(',');
+ return $('encounter').value;
 }
 function updateBattleStart(){
  const b=world?.battle;
- $('battleStart').disabled=busy||!world?.map?.geometryApproved||!$('encounter').value||!!view?.training||view?.spirit?.session?.status==='active'||b?.status==='running'||(b?.status==='finished'&&!b.lootClaimed&&b.pendingLoot.length>0);
+ $('battleStart').disabled=busy||!world?.map?.geometryApproved||!chosenWorldEncounter()||!!view?.training||view?.spirit?.session?.status==='active'||b?.status==='running'||(b?.status==='finished'&&!b.lootClaimed&&b.pendingLoot.length>0);
 }
 function renderWorld(){
  const w=world,b=w?.battle,p=w?.position;
@@ -1545,7 +1559,7 @@ $('layoutReset').onclick=()=>{if(busy||!layout)return;layout.moves=Array(21).fil
 $('layoutSave').onclick=()=>run(async()=>{if(!layout?.dirty||layout.character!==id()||layout.mode!==$('layoutMode').value)return;const {character,mode,moves}=layout;acceptLayout(await api.saveCombatLayout(character,mode,moves),character,mode);});
 $('worldMove').onclick=command(()=>api.moveWorld(id(),Number($('worldX').value),Number($('worldY').value)));
 $('portal').onclick=command(()=>api.portal(id(),$('portalId').value));
-$('battleStart').onclick=command(()=>api.startBattle(id(),$('encounter').value));
+$('battleStart').onclick=command(()=>api.startBattle(id(),chosenWorldEncounter()));
 const pendingBattleBeans=new Map();
 for(const button of $('battleBeans').querySelectorAll('button'))button.onclick=()=>run(async()=>{
  const character=id(),battleId=world?.battle?.id,color=button.dataset.bean;if(!battleId)return;

@@ -186,6 +186,21 @@ async function checkBrowser(base,snapshot,pool,playerId){
   assert.equal(await forge.locator('#smithInventoryTitle').textContent(),'Ekwipunek');
   assert.equal(await forge.locator('#smithItems .smith-bag-tile').count(),60);
 
+  const tent=snapshot.maps.find(m=>m.id==='laguna').mobs;
+  await pool.query("UPDATE character_world_location SET map_id='laguna',position_x=$2,position_y=$3 WHERE character_id=$1",[playerId,tent.x,tent.y]);
+  await page.goto(base+'/play');
+  await logInPlayer();
+  await page.getByRole('button',{name:'Wejdź do gry',exact:true}).click();
+  await page.getByRole('button',{name:'Świat',exact:true}).click();
+  await page.getByRole('button',{name:'Mapa świata',exact:true}).click();
+  await page.locator('#worldEncounterHeading').getByText('Namiot treningowy',{exact:true}).waitFor();
+  const tentCards=page.locator('#encounterCards [data-mob-slot]');
+  assert.equal(await tentCards.count(),15);
+  for(const slot of [0,1,2,3])await tentCards.nth(slot).click();
+  assert.equal(await page.locator('#encounterCards [aria-pressed="true"]').count(),3);
+  assert.equal(await page.locator('#worldEncounterCount').textContent(),'Wybrano: 3 / 3');
+  assert.equal(await page.locator('#battleStart').isEnabled(),true);
+
   const tower=snapshot.maps.find(m=>m.id==='mountainLake').dungeon;
   await pool.query('UPDATE characters SET level=50 WHERE id=$1',[playerId]);
   await pool.query("UPDATE character_world_location SET map_id='mountainLake',position_x=$2,position_y=$3 WHERE character_id=$1",[playerId,tower.x,tower.y]);

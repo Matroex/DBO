@@ -4500,3 +4500,5 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 #game .gm-tool :is(button,select){min-height:33px}
 #game .gm-tool [role="status"]:empty{display:none}
 @media(max-width:940px){#game .gm-layout{grid-template-columns:minmax(0,1fr)}}
+
+#game #worldSide #worldEncounterCount{margin:0 12px 4px;color:#ffe1a8;font-size:12px;font-weight:650}
