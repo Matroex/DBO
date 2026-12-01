@@ -4476,3 +4476,27 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
  #game .engine-world .world-grid{grid-template-columns:minmax(0,1fr)}
  #game #worldSide{height:auto;min-height:200px}
 }
+
+#game #pageBody .engine-gm{width:100%;margin:0;padding:14px;box-sizing:border-box}
+#game .engine-gm .dbi-stat-header{margin:0 0 10px;padding:8px 12px;color:#ffe4ad;font:700 clamp(20px,2vw,29px)/1.2 Georgia,serif;background:linear-gradient(95deg,#223d58,#0b1c2d);border:1px solid #536e88;border-radius:4px}
+#game .gm-editor-nav{display:flex;flex-wrap:wrap;gap:6px;padding:5px;margin-bottom:12px;background:#102234;border:1px solid #536e88;border-radius:4px}
+#game .gm-editor-nav a{
+ display:inline-flex;align-items:center;min-height:32px;padding:3px 12px;
+ background:linear-gradient(#2b4662,#152a3f);border:1px solid #516e88;border-radius:4px;color:#fff0cd;text-decoration:none;font-weight:650;
+}
+#game .gm-editor-nav a:hover,#game .gm-editor-nav a:focus-visible{border-color:#e4af64;color:#ffdd9c}
+#game .gm-layout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}
+#game .gm-column{display:grid;gap:10px;min-width:0}
+#game .gm-tool{min-width:0;padding:10px;border:1px solid #496682;border-radius:4px;background:linear-gradient(150deg,#1c344b,#0d1e30 80%)}
+#game .gm-tool h2,#game .gm-tool h3{margin:0 0 8px;padding:5px;border-bottom:1px solid #5b7390;color:#ffe3ae;font:700 18px Georgia,serif}
+#game .gm-tool h3{margin-top:7px;font-size:16px}
+#game .gm-tool form{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;align-items:end;max-width:none;margin:0 0 7px;padding:0;border:0;background:none;
+}
+#game .gm-tool form :is(h3,p){grid-column:1/-1}
+#game .gm-tool label{min-width:0;margin:0}
+#game .gm-tool form :is(input,textarea,select){width:100%;min-width:0;margin:3px 0 0}
+#game .gm-tool :is(button,input,textarea,select){max-width:100%}
+#game .gm-tool :is(button,select){min-height:33px}
+#game .gm-tool [role="status"]:empty{display:none}
+@media(max-width:940px){#game .gm-layout{grid-template-columns:minmax(0,1fr)}}

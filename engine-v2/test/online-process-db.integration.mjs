@@ -276,6 +276,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.getByRole('button',{name:'GM',exact:true}).click();
   await page.getByRole('link',{name:'Kreator zawartości',exact:true}).waitFor({state:'visible'});
   await page.getByRole('link',{name:'Kreator map',exact:true}).waitFor({state:'visible'});
+  assert.equal(await page.locator('.gm-layout .gm-column').count(),2);
   await page.locator('#gmMailCharacterQuery').fill('Online player 2');
   await page.locator('#gmMailCharacterSearch').click();
   const target=page.locator('#gmMailRecipient');
