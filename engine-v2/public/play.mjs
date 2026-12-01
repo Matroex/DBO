@@ -25,7 +25,7 @@ let busy=false,view=null,world=null,upgradeSelection=null,layout=null,lastActivi
 const selectedQuest=()=>world?.catalog?.find(q=>q.id===$('questId').value);
 const id=()=>$('character').value;
 function lines(target,values){$(target).replaceChildren(...values.map(value=>{const p=document.createElement('p');p.textContent=value;return p;}));}
-const menuGroups=[['POSTAĆ',[['Pulpit','dashboard'],['Statystyki','stats'],['Profil Postaci','profile'],['Walka','combat'],['Ekwipunek','inventory'],['Misje','quests'],['Aktywności','daily']]],['AKTYWNOŚCI',[['Turniej','tournament'],['Pole bitwy','arena'],['Trening','training'],['Rozwój Duchowy','spirit'],['Szybka podróż','fast-travel']]],['WZMOCNIENIA',[['Techniki','techniques'],['Umiejętności','skills'],['Ulepszanie','smith'],['Kowalstwo','smith']]]];
+const menuGroups=[['POSTAĆ',[['Pulpit','dashboard'],['Statystyki','stats'],['Profil Postaci','profile'],['Walka','combat'],['Ekwipunek','inventory'],['Misje','quests'],['Aktywności','daily']]],['AKTYWNOŚCI',[['Turniej','tournament'],['Event','event'],['Pole bitwy','arena'],['Trening','training'],['Rozwój Duchowy','spirit'],['Szybka podróż','fast-travel']]],['WZMOCNIENIA',[['Techniki','techniques'],['Umiejętności','skills'],['Smocze kule','dragon-balls'],['Ulepszanie','smith'],['Kowalstwo','smith']]]];
 let currentPage='dashboard',currentLabel='Pulpit',guildRequest=0,worldQuestId=null;
 function setJournalDetail(open=false){
  $('questJournal').hidden=open;
@@ -58,7 +58,7 @@ function showPage(page,label){
  if(page!=='mail')clearMailView();
  if(page!=='guild'){guildRequest++;clearGuildText();$('guildCreate').hidden=true;$('guildRows').replaceChildren();$('guildMembers').replaceChildren();$('guildBuildings').replaceChildren();$('guildPlanetStatus').textContent='';$('guildMemberStatus').textContent='';$('guildStatus').textContent='Odśwież dane gildii.';$('guildHeroName').textContent='Gildia';$('guildSetup').hidden=true;}
  for(const section of document.querySelectorAll('#pageBody > section[data-page]'))section.hidden=section.dataset.page!==page;
- $('breadcrumb').textContent=label;
+ $('breadcrumb').textContent=({event:'AKTYWNOŚCI / EVENT','dragon-balls':'WZMOCNIENIA / Smocze kule'})[page]??label;
  $('game').classList.toggle('equipment-view',page==='inventory');
  syncWorldBattleWindow(world?.battle);
  if(page==='world')queueMicrotask(()=>{void refreshPresence();});
@@ -851,8 +851,7 @@ $('knowledgeForm').onsubmit=e=>{e.preventDefault();void refreshKnowledge(1);};
 $('knowledgeKind').onchange=()=>void refreshKnowledge(1);
 $('knowledgePrev').onclick=()=>void refreshKnowledge(Math.max(1,knowledgePage-1));
 $('knowledgeNext').onclick=()=>void refreshKnowledge(knowledgePage+1);
-const knowledgeButton=document.createElement('button');knowledgeButton.type='button';knowledgeButton.dataset.page='knowledge';knowledgeButton.textContent='BAZA WIEDZY';
-knowledgeButton.onclick=()=>{showPage('knowledge','BAZA WIEDZY');if(currentPage==='knowledge')void refreshKnowledge(1);};$('nav').append(knowledgeButton);
+const knowledgeButton=document.createElement('button');knowledgeButton.type='button';knowledgeButton.dataset.pending='1';knowledgeButton.disabled=true;knowledgeButton.textContent='BAZA WIEDZY';$('nav').append(knowledgeButton);
 function renderHud(){
  const p=view.profile,v=view.combat?.vitals;
  $('name').textContent=p.name;$('level').textContent=p.level;$('hudAvatar').textContent=Array.from(p.name)[0]??'';
@@ -893,6 +892,7 @@ function render(){
  for(const b of document.querySelectorAll('button'))b.disabled=busy||b.dataset.pending==='1';
  $('storyBattleClose').disabled=false;
  $('character').disabled=busy;
+ updateSlotPurchase();
  $('switchCharacter').disabled=$('logout').disabled=busy||smithLocked();
  $('diagnosticHeader').hidden=!!view;$('engineRoot').classList.toggle('playing',!!view&&!!id()&&api.authenticated());
  if(!view)return;
@@ -1702,8 +1702,34 @@ function renderQuest(){
  if(q?.started&&q.requirementReady===false){const note=document.createElement('p');note.textContent='Wymagania etapu nie zostały jeszcze spełnione.';$('questDialog').append(note);}
 }
 async function refresh(){upgradeSelection=null;if(!id()){view=world=null;return;}const character=id();const next=await api.snapshot(character);const nextWorld=await api.worldSnapshot(character);if(id()!==character)return;view=next;world=nextWorld;lastActivityRefresh=Date.now();lastBattleAttempt=Date.now();battlePollPaused=false;}
+let characterSlots=null;
+function updateSlotPurchase(){
+ const payer=characterSlots?.payers.find(row=>row.id===$('slotPayer').value),price=BigInt(characterSlots?.price??50);
+ const affordable=payer&&BigInt(payer.zeni)>=price;
+ $('buySlot').disabled=busy||!affordable;
+ $('slotHint').textContent=payer&&!affordable?'Wybrana postać potrzebuje co najmniej '+price+' Zeni.':'';
+}
+$('slotPayer').onchange=updateSlotPurchase;
+$('rosterHelp').onclick=()=>$('rosterHelpDialog').showModal();
+$('closeRosterHelp').onclick=()=>$('rosterHelpDialog').close();
+$('slotPurchase').onsubmit=event=>{
+ event.preventDefault();
+ if(busy||!characterSlots||$('buySlot').disabled)return;
+ const payer=$('slotPayer').value,expected=characterSlots.limit;
+ void run(async()=>{
+  try{
+   await api.buyCharacterSlot(payer,expected);
+   await roster();
+   $('rosterStatus').textContent='Kupiono dodatkowe miejsce na postać.';
+  }catch(error){
+   if(['slot_limit_changed','slot_limit_reached','insufficient_zeni'].includes(error.message))await roster();
+   $('rosterStatus').textContent=({slot_limit_changed:'Limit zmienił się w innej karcie. Sprawdź nowe dane.',slot_limit_reached:'Konto ma już 10 miejsc na postacie.',insufficient_zeni:'Wybrana postać potrzebuje co najmniej 50 Zeni.'})[error.message]??'Błąd: '+error.message;
+  }
+ });
+};
 async function roster(){
- const previous=id(),[characters,raceCatalog,account]=await Promise.all([api.characters(),api.races(),api.me()]);
+ const previous=id(),[characters,raceCatalog,account,slots]=await Promise.all([api.characters(),api.races(),api.me(),api.characterSlots()]);
+ characterSlots=slots;
  gmMailAllowed=account.roles?.some(r=>r==='gm'||r==='admin')===true;gmMailButton.hidden=!gmMailAllowed;if(!gmMailAllowed)resetGmStudio();
  const raceSelect=$('create').elements.raceId,previousRace=raceSelect.value;
  raceSelect.replaceChildren(...raceCatalog.races.map(r=>{const option=new Option(r.name+(r.creationEnabled?'':' — wkrótce'),r.id);option.disabled=!r.creationEnabled;return option;}));
@@ -1711,7 +1737,14 @@ async function roster(){
  raceSelect.value=enabled.some(r=>r.id===previousRace)?previousRace:enabled[0]?.id??'';raceSelect.disabled=!enabled.length;
  options('character',[['',''],...characters.map(c=>[c.id,c.name])]);
  $('character').value=characters.some(c=>c.id===previous)?previous:'';
- $('counter').textContent='Liczba aktywnych postaci: '+characters.length;
+ $('counter').textContent='Liczba aktywnych postaci '+characters.length+'/'+slots.limit;
+ const payer=$('slotPayer'),previousPayer=payer.value;
+ payer.replaceChildren(...slots.payers.map(row=>new Option((characters.find(character=>character.id===row.id)?.name??'Postać')+' ('+BigInt(row.zeni).toLocaleString('pl-PL')+' Zeni)',row.id)));
+ const funded=slots.payers.find(row=>BigInt(row.zeni)>=BigInt(slots.price));
+ if(slots.payers.some(row=>row.id===previousPayer))payer.value=previousPayer;
+ else if(funded)payer.value=funded.id;
+ $('slotPurchase').hidden=slots.limit>=slots.maxSlots||!slots.payers.length;
+ updateSlotPurchase();
  const el=(tag,cls,txt)=>{const n=document.createElement(tag);n.className=cls;if(txt!==undefined)n.textContent=txt;return n;};
  const cards=$('cards');cards.replaceChildren();
  for(const character of characters){
@@ -1720,7 +1753,9 @@ async function roster(){
   enter.onclick=()=>run(async()=>{$('character').value=character.id;inventoryPage=1;layout=null;view=world=null;try{await refresh();}catch(error){$('character').value='';throw error;}void showTrainingPreview();});
   card.append(avatar,el('strong','',character.name),el('span','meta',raceCatalog.races.find(r=>r.id===character.race_id)?.name??character.race_id),el('span','meta','Poziom '+character.level),enter);cards.append(card);
  }
- const add=el('button','add-card');add.type='button';add.append(el('span','plus','+'),el('strong','','Nowa postać'));add.onclick=()=>{$('createError').textContent='';$('createDialog').showModal();};cards.append(add);
+ if(characters.length<slots.limit){
+  const add=el('button','add-card');add.type='button';add.append(el('span','plus','+'),el('strong','','Nowa postać'));add.onclick=()=>{$('createError').textContent='';$('createDialog').showModal();};cards.append(add);
+ }
  await refresh();if(id())void showTrainingPreview();
 }
 async function run(fn){if(busy)return;busy=true;render();$('status').textContent='';$('gameStatus').textContent='';try{await fn();}catch(e){$('status').textContent='Błąd: '+e.message;$('rosterStatus').textContent='Błąd: '+e.message;$('gameStatus').textContent=({bag_slot_occupied:'Przedmiot nie mieści się w wybranym miejscu.',dungeon_level_required:'Wyzwanie Wysokiej Wieży jest dostępne od 50. poziomu.',dungeon_daily_limit:'Dzisiejsze wejście do Wysokiej Wieży zostało wykorzystane.'})[e.message]??'Błąd: '+e.message;if(!api.authenticated()){view=world=null;options('character',[]);}}finally{busy=false;render();}}
@@ -1747,7 +1782,7 @@ $('createCancel').onclick=()=>$('createDialog').close();
 $('create').onsubmit=e=>{e.preventDefault();const {name,raceId}=Object.fromEntries(new FormData(e.currentTarget));run(async()=>{try{if(!raceId)throw Error('Wybierz dostępną rasę.');await api.create(name,raceId);$('createDialog').close();$('create').reset();await roster();}catch(error){$('createError').textContent=error.message==='character_unavailable'?'Nazwa zajęta lub osiągnięto limit postaci.':'Błąd: '+error.message;throw error;}});};
 $('switchCharacter').onclick=()=>{if(smithLocked())return;resetGuildView();resetSmith();return run(async()=>{$('character').value='';view=world=null;layout=null;lootRecovery=lootReceipt=null;await roster();});};
 $('logout').onclick=()=>{if(smithLocked())return;resetGuildView();resetSmith();return run(async()=>{try{await api.logout();}finally{layout=null;lootRecovery=lootReceipt=null;view=world=null;options('character',[]);}});};
-$('character').onchange=()=>{resetGuildView();inventoryPage=1;layout=null;lootRecovery=lootReceipt=null;view=world=null;run(refresh);};$('refresh').onclick=()=>run(roster);
+$('character').onchange=()=>{resetGuildView();inventoryPage=1;layout=null;lootRecovery=lootReceipt=null;view=world=null;run(refresh);};
 const command=fn=>()=>run(async()=>{await fn();await refresh();});
 $('bagPrev').onclick=()=>{if(!busy&&view){inventoryPage--;renderInventory();}};
 $('bagNext').onclick=()=>{if(!busy&&view){inventoryPage++;renderInventory();}};
@@ -2235,7 +2270,7 @@ for(const item of [...rail.children]){
  if(item.tagName!=='DETAILS'){decorateRailButton(item,item.textContent);continue;}
  const label=item.querySelector('summary').textContent,entries=[...item.querySelectorAll('button')];
  const button=document.createElement('button');button.type='button';
- decorateRailButton(button,label);button.setAttribute('aria-controls',railFlyout.id);button.setAttribute('aria-expanded','false');
+ decorateRailButton(button,label);button.setAttribute('aria-controls',railFlyout.id);button.setAttribute('aria-expanded','false');button.setAttribute('aria-haspopup','true');
  railEntries.set(button,entries);
  for(const entry of entries){
   const choose=entry.onclick;
@@ -2245,6 +2280,7 @@ for(const item of [...rail.children]){
  item.replaceWith(button);
 }
 rail.insertBefore([...railEntries.keys()].at(-1),guildButton);
+rail.append(gmMailButton);
 updateRailSelection();
 document.addEventListener('pointerdown',event=>{
  if(!railFlyout.contains(event.target)&&!rail.contains(event.target))closeRailFlyout();

@@ -25,5 +25,14 @@ test('authenticated character endpoints enforce ownership and race availability'
   const own=await fetch(base+'/'+c.id,{headers:headers(ta)});assert.equal(own.status,200);
   assert.equal(Number((await own.json()).stats.strength),4);
   assert.equal((await (await fetch(base,{headers:headers(ta)})).json()).length,1);
+  const slots=()=>fetch(base+'/slots',{headers:headers(ta)}).then(response=>response.json());
+  const buy=(token,payerId,expectedLimit)=>fetch(base+'/slots',{method:'POST',headers:headers(token),body:JSON.stringify({payerId,expectedLimit})});
+  assert.deepEqual(await slots(),{limit:5,maxSlots:10,price:50,payers:[{id:c.id,zeni:'0'}]});
+  assert.equal((await buy(tb,c.id,5)).status,404);
+  assert.equal((await buy(ta,c.id,5)).status,409);
+  await pool.query("UPDATE wallets SET balance=100 WHERE character_id=$1 AND currency_id='zeni'",[c.id]);
+  const attempts=await Promise.all([buy(ta,c.id,5),buy(ta,c.id,5)]);
+  assert.deepEqual(attempts.map(response=>response.status).sort(),[200,409]);
+  assert.deepEqual(await slots(),{limit:6,maxSlots:10,price:50,payers:[{id:c.id,zeni:'50'}]});
  }finally{await new Promise(resolve=>server.close(resolve));await pool.end();}
 });

@@ -1,8 +1,12 @@
+import {randomUUID} from 'node:crypto';
+import {changeWallet} from '../economy/wallet.mjs';
 import {starterWorldPosition} from '../battle/world-starter-position.mjs';
 import {readDashboardMetrics} from './dashboard-metrics.mjs';
 import {experienceProgress,validateExperienceRules} from '../../dist/domain/progression.js';
 import {validateStarterRules} from '../../dist/domain/content.js';
 import {baseVitals,validateVitalRules} from '../../dist/domain/vitals.js';
+const slotPrice=50,maxSlots=10;
+const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 export class CharacterService {
  constructor(pool){this.pool=pool;}
  async races(){
@@ -12,6 +16,30 @@ export class CharacterService {
  async list(accountId){
   const {rows}=await this.pool.query('SELECT id,name,race_id,slot,level,experience FROM characters WHERE account_id=$1 ORDER BY slot',[accountId]);
   return rows;
+ }
+ async slots(accountId){
+  const {rows}=await this.pool.query(`SELECT a.character_limit,c.id,COALESCE(w.balance,0)::text AS zeni FROM accounts a
+   LEFT JOIN characters c ON c.account_id=a.id LEFT JOIN wallets w ON w.character_id=c.id AND w.currency_id='zeni'
+   WHERE a.id=$1 ORDER BY c.slot`,[accountId]);
+  if(!rows.length)throw Error('unauthorized');
+  return {limit:rows[0].character_limit,maxSlots,price:slotPrice,payers:rows.filter(row=>row.id).map(({id,zeni})=>({id,zeni}))};
+ }
+ async buySlot(accountId,{payerId,expectedLimit}){
+  if(typeof payerId!=='string'||!uuid.test(payerId)||!Number.isInteger(expectedLimit)||expectedLimit<5||expectedLimit>maxSlots)throw Error('invalid_request');
+  const db=await this.pool.connect();
+  try{
+   await db.query('BEGIN');
+   const {rows:[account]}=await db.query('SELECT character_limit FROM accounts WHERE id=$1 FOR UPDATE',[accountId]);
+   if(!account)throw Error('unauthorized');
+   if(account.character_limit!==expectedLimit)throw Error('slot_limit_changed');
+   if(account.character_limit>=maxSlots)throw Error('slot_limit_reached');
+   const payer=await db.query('SELECT id FROM characters WHERE account_id=$1 AND id=$2 FOR UPDATE',[accountId,payerId]);
+   if(!payer.rowCount)throw Error('not_found');
+   await changeWallet(db,{characterId:payerId,currencyId:'zeni',delta:-BigInt(slotPrice),operationId:randomUUID(),reason:'character_slot_purchase'});
+   const limit=account.character_limit+1;
+   await db.query('UPDATE accounts SET character_limit=$2 WHERE id=$1',[accountId,limit]);
+   await db.query('COMMIT');return {limit};
+  }catch(error){await db.query('ROLLBACK');throw error;}finally{db.release();}
  }
  async create(accountId,input){
   if(!input||typeof input.name!=='string'||typeof input.raceId!=='string'||(input.childCode!==undefined&&typeof input.childCode!=='string'))throw Error('invalid_character');

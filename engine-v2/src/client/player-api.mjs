@@ -44,6 +44,8 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch}={}){
   gmTeleport:input=>post('/gm/character-tools/teleport',input),
   sendGmMail:input=>post('/gm/mail',input),
   characters:()=>request('/characters'),
+  characterSlots:()=>request('/characters/slots'),
+  buyCharacterSlot:(payerId,expectedLimit)=>post('/characters/slots',{payerId,expectedLimit}),
   races:()=>request('/characters/races'),
   knowledge:(kind,q='',page=1)=>request('/knowledge?'+new URLSearchParams({kind,q,page:String(page)})),
   create:(name,raceId,childCode='')=>post('/characters',{name,raceId,childCode}),
