@@ -5,11 +5,14 @@ import {storyBattleView} from '/story-battle-view.mjs';
 import {movementTarget,nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,movementDistance,worldCamera,spriteDirection} from '/movement-input.mjs';
 import {bagPage,canEquip} from '/inventory-view.mjs';
 import {isNearWorldEncounter} from '/world-encounter-geometry.mjs';
+import {createWorldForms} from '/world-forms.mjs';
 let inventoryPage=1;
 import {pendingLootBattle,receiveBattleLoot} from '/loot-receipt.mjs';
 import {openTowerDialog} from '/tower-dialog.mjs';
 import {remainingSeconds,formatRemaining,activityRefreshDue,battleRefreshDue} from '/activity-clock.mjs';
 const api=createPlayerApi(),$=id=>document.getElementById(id);
+const worldForms=createWorldForms();
+let worldFormsOwner=null;
 for(const control of ['movementPad','worldPortalControls','beanSettings'])$('worldMapControls').append($(control));
 const labels={strength:'Siła',speed:'Szybkość',endurance:'Wytrzymałość',intelligence:'Inteligencja',ki:'KI',gold:'Złoto',zeni:'Zeni',dragon_coin:'Smocze monety'};
 const quality={common:'Pospolity',uncommon:'Zwyczajny',rare:'Rzadki',epic:'Epicki',legendary:'Legendarny'};
@@ -1203,6 +1206,10 @@ function updateBattleStart(){
 }
 function renderWorld(){
  const w=world,b=w?.battle,p=w?.position;
+ if(id()&&worldFormsOwner!==id()){
+  worldFormsOwner=id();
+  $('worldForms').replaceChildren(worldForms.selector(id(),$('worldOverview'),renderWorldOverview));
+ }
  $('worldRegionTitle').textContent=w?.map?.name??'Mapa świata';
  $('worldCoords').textContent='Pozycja: '+(p?Math.round(p.x)+', '+Math.round(p.y):'—');
  const worldSide=$('worldSide'),art=w?.map?.art;
@@ -1374,7 +1381,10 @@ function renderWorldOverview(){
   if(dashSprite.complete&&dashSprite.naturalWidth){
    const frame=player&&time<worldWalkUntil?Math.floor(time/145)%4:0;
    ctx.fillStyle='#14241c88';ctx.beginPath();ctx.ellipse(point.x,point.y+13,11,4,0,0,Math.PI*2);ctx.fill();
-   ctx.drawImage(dashSprite,frame*80,(player?worldFacing:0)*96,80,96,Math.round(point.x)-20,Math.round(point.y)-34,40,50);
+   ctx.save();ctx.translate(Math.round(point.x),Math.round(point.y));
+   const facing=player?worldFacing:0;
+   if(!player||!worldForms.draw(ctx,dashSprite,frame,facing,time))ctx.drawImage(dashSprite,frame*80,facing*96,80,96,-20,-34,40,50);
+   ctx.restore();
   }
   if(!player)mapBadge(ctx,point.name+' · '+point.level,point.x,point.y-40);
  }
@@ -1384,7 +1394,7 @@ function renderWorldOverview(){
  ctx.restore();
 }
 globalThis.DBIEditorTerrain.onReady(()=>{if(world?.map&&currentPage==='world')renderWorldOverview();});
-setInterval(()=>{if(currentPage==='world'&&world?.map&&!document.hidden&&(worldWalkUntil>0||world.map.terrain||world.map.scenery?.some(p=>p.effect))){renderWorldOverview();if(performance.now()>=worldWalkUntil)worldWalkUntil=0;}},120);
+setInterval(()=>{if(currentPage==='world'&&world?.map&&!document.hidden&&(worldWalkUntil>0||worldForms.active()||world.map.terrain||world.map.scenery?.some(p=>p.effect))){renderWorldOverview();if(performance.now()>=worldWalkUntil)worldWalkUntil=0;}},120);
 $('worldOverview').addEventListener('click',event=>{
  const map=world?.map,t=worldCanvasTransform,canvas=$('worldOverview');if(!map||!t||t.mapId!==map.id||busy)return;
  const rect=canvas.getBoundingClientRect(),x=((event.clientX-rect.left)*canvas.width/rect.width-t.ox)/t.scale,y=((event.clientY-rect.top)*canvas.height/rect.height-t.oy)/t.scale;

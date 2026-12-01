@@ -91,6 +91,13 @@ async function checkBrowser(base,snapshot,pool,playerId){
   assert.match(await page.locator('#worldRegistryPlayers').textContent(),/\(Ty\)/);
   assert.equal(await page.locator('#worldEncounterPanel').isVisible(),false,'The mob list belongs at the encounter site');
   assert.equal(await page.locator('#worldMapControls #beanSettings').isVisible(),true);
+  const forms=page.getByRole('group',{name:'Przemiana postaci'});
+  assert.equal(await forms.getByRole('button').count(),10);
+  const spriteRequest=page.waitForResponse(response=>new URL(response.url()).pathname==='/engine-art/forms/body-ssj1.png');
+  await forms.getByRole('button',{name:'SSJ',exact:true}).click();
+  assert.equal((await spriteRequest).status(),200);
+  assert.equal(await forms.getByRole('button',{name:'SSJ',exact:true}).getAttribute('aria-pressed'),'true');
+  await forms.getByRole('button',{name:'Forma podstawowa',exact:true}).click();
   await page.locator('#worldInteraction').waitFor({state:'visible'});
   await page.getByRole('button',{name:'Postać',exact:true}).click();
   await page.locator('#dbiNavFlyout').getByRole('button',{name:'Pulpit',exact:true}).click();

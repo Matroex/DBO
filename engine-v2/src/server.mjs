@@ -56,6 +56,7 @@ const playerAssets=new Map([
  ['/play.mjs',['play.mjs','text/javascript; charset=utf-8']],
  ['/world-renderer.mjs',['world-editor-renderer.mjs','text/javascript; charset=utf-8']],
  ['/world-visual.mjs',['../src/client/world-visual.mjs','text/javascript; charset=utf-8']],
+ ['/world-forms.mjs',['world-forms.mjs','text/javascript; charset=utf-8']],
  ['/world-encounter-geometry.mjs',['../src/battle/world-encounter-geometry.mjs','text/javascript; charset=utf-8']],
  ['/asset-upload.mjs',['../src/client/asset-upload.mjs','text/javascript; charset=utf-8']],
  ['/play.css',['play.css','text/css; charset=utf-8']],
@@ -201,7 +202,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
      'ui/profile-gold-silhouette.webp',
      'ui/realm-valley.webp'
     ]);
-    if((worldAdapters&&/^(?:world\/|ui\/map-editor\/)[A-Za-z0-9_./-]+\.(png|webp|jpe?g|gif)$/i.test(relative)&&relative.split('/').every(p=>/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/.test(p)))||allowed.has(relative)||/^ui\/moby\/[a-z0-9-]+\.webp$/.test(relative)||/^techniques\/fala_uderzeniowa_[1-5]\.png$/.test(relative)||/^skills\/(medytacja|trening|ogluszenie|kowalstwo|mistrz|ki|kowalstwo2|postawa|bron|uderzenie|wszystko|pogromca|krwawe)\.png$/.test(relative)||/^items\/[A-Za-z0-9_.-]+\.(png|webp|jpe?g|gif)$/i.test(relative)){
+    if((worldAdapters&&/^(?:world\/|ui\/map-editor\/)[A-Za-z0-9_./-]+\.(png|webp|jpe?g|gif)$/i.test(relative)&&relative.split('/').every(p=>/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/.test(p)))||allowed.has(relative)||/^forms\/body-[a-z0-9]+\.png$/.test(relative)||/^ui\/moby\/[a-z0-9-]+\.webp$/.test(relative)||/^techniques\/fala_uderzeniowa_[1-5]\.png$/.test(relative)||/^skills\/(medytacja|trening|ogluszenie|kowalstwo|mistrz|ki|kowalstwo2|postawa|bron|uderzenie|wszystko|pogromca|krwawe)\.png$/.test(relative)||/^items\/[A-Za-z0-9_.-]+\.(png|webp|jpe?g|gif)$/i.test(relative)){
      try{
       const root=await realpath(fileURLToPath(new URL('../../assets/',import.meta.url)));
       const target=await realpath(resolve(root,relative));if(!target.startsWith(root+sep))throw Error('outside assets');
