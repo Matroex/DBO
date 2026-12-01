@@ -14,7 +14,7 @@ import {remainingSeconds,formatRemaining,activityRefreshDue,battleRefreshDue} fr
 const api=createPlayerApi(),$=id=>document.getElementById(id);
 const worldForms=createWorldForms();
 let worldFormsOwner=null;
-for(const control of ['movementPad','worldPortalControls','beanSettings'])$('worldMapControls').append($(control));
+for(const control of ['movementPad','worldPortalControls'])$('worldMapControls').append($(control));
 const labels={strength:'Siła',speed:'Szybkość',endurance:'Wytrzymałość',intelligence:'Inteligencja',ki:'KI',gold:'Złoto',zeni:'Zeni',dragon_coin:'Smocze monety'};
 const quality={common:'Pospolity',uncommon:'Zwyczajny',rare:'Rzadki',epic:'Epicki',legendary:'Legendarny'};
 const slots=['bron','opaska','kolczyki','naszyjnik','zbroja','rekawice','pas','pierscien','buty','chi','symbol','stroj','esencja','scouter'];
@@ -1341,7 +1341,6 @@ function renderWorld(){
  const portals=nearbyPortals(p,w?.map);
  preserveOptions('portalId',portals.map(p=>[p.id,p.to]));
  $('worldPortalControls').hidden=!portals.length;
- $('beanSettings').hidden=!w?.available;
  renderWorldOverview();
  renderWorldStation(w?.map,p);
  renderWorldPrompt();
@@ -1360,25 +1359,65 @@ function renderWorld(){
  const receipt=lootReceipt?.characterId===id()?lootReceipt:null;
  $('lootReceipt').textContent=recovery?'Odbiór niepotwierdzony. Sprawdź wynik tej samej operacji.':receipt?'Serwer potwierdził odbiór łupu'+(receipt.replayed?' (odzyskano potwierdzenie)':'')+'. Pozycje ekwipunku: '+receipt.items.length+'. Sprzedaż: '+displayNumber(receipt.soldGold)+' złota.':' ';
  $('battleAutoStatus').textContent=b?.status==='running'?(b.manualTower?'Sterowanie ręczne':battlePollPaused?'Automatyczna synchronizacja wstrzymana — odśwież stan walki.':'Automatyczna synchronizacja aktywna'):(b?.status==='finished'?'Wynik: '+(b.outcome??'—'):'');
- renderBattlePanel(w);renderBeanSettings();
+ renderBattlePanel(w);
 }
-let beanSettingsCharacter=null,beanTechniqueId=null;
-function renderBeanSettings(){
- $('beanOptions').disabled=busy||beanSettingsCharacter!==id();
- $('beanLoad').disabled=busy||!id();
- const items=view?.inventory?.items??[];
- $('beanStock').textContent=['red','blue','green'].map((color,i)=>['Czerwone','Niebieskie','Zielone'][i]+': '+items.filter(x=>x.definition_id==='zen-bean-'+color&&x.bag_slot!=null).reduce((sum,x)=>sum+BigInt(x.quantity),0n).toLocaleString('pl-PL')).join(' · ');
+const worldPrep=$('worldPreparation'),prepBeans=[
+ ['red','Czerwona Fasolka Zen','HP','redAt'],['blue','Niebieska Fasolka Zen','KI','blueAt'],['green','Zielona Fasolka Zen',null,'greenMinutes']
+];
+let preparedBattle=null;
+function prepIcon({pressed,name,image,kind}){
+ const button=document.createElement('button');button.type='button';button.className='world-prep-'+kind+'-icon';
+ button.setAttribute('aria-label',name);button.title=name;
+ if(image){const art=document.createElement('img');art.src=image;art.alt='';button.append(art);}else button.textContent=name;
+ setPrepToggle(button,pressed);return button;
 }
-function applyBeanSettings(settings){
- beanSettingsCharacter=id();beanTechniqueId=settings.techniqueId??null;
- for(const [field,key] of [['Red','red'],['Blue','blue'],['Green','green']])$('bean'+field).checked=settings.beans[key];
- $('beanRedAt').value=settings.beans.redAt;$('beanBlueAt').value=settings.beans.blueAt;$('beanGreenMinutes').value=settings.beans.greenMinutes;$('beanWave').checked=settings.waveEnabled;
+function setPrepToggle(button,active){button.setAttribute('aria-pressed',String(active));button.classList.toggle('is-disabled',!active);}
+function renderWorldPreparation(settings,techniques){
+ const techs=$('worldPrepTechniques'),beans=$('worldPrepBeans');
+ techs.replaceChildren();beans.replaceChildren();
+ for(const technique of techniques){
+  const button=prepIcon({pressed:settings.waveEnabled&&technique.id===(settings.techniqueId??'fala_uderzeniowa'),name:technique.name,
+   image:technique.id==='fala_uderzeniowa'?'/engine-art/techniques/fala_uderzeniowa_'+Math.max(1,Math.min(5,Number(technique.level)||1))+'.png':null,kind:'tech'});
+  button.dataset.technique=technique.id;
+  button.onclick=()=>{
+   const active=button.getAttribute('aria-pressed')!=='true';
+   for(const option of techs.children)setPrepToggle(option,active&&option===button);
+  };
+  techs.append(button);
+ }
+ if(!techniques.length)techs.textContent='Nie masz jeszcze odblokowanych technik.';
+ for(const [color,name,resource,key] of prepBeans){
+  const row=document.createElement('div'),label=document.createElement('span'),slider=document.createElement('div');
+  row.className='world-prep-bean';slider.className='world-prep-slider';
+  const button=prepIcon({pressed:settings.beans[color],name,image:'/engine-art/items/fasolka-zen-'+color+'.png',kind:'bean'});
+  button.dataset.bean=color;button.onclick=()=>setPrepToggle(button,button.getAttribute('aria-pressed')!=='true');
+  label.textContent=resource?name+' — użyj przy '+resource+' ≤':name+' — używaj co';
+  if(!resource){const bonus=document.createElement('small');bonus.textContent='+100% szybkości ataku na 10 minut';label.append(bonus);}
+  const input=document.createElement('input'),output=document.createElement('output');
+  input.type='range';input.min=resource?'1':'10';input.max=resource?'100':'60';input.step=resource?'1':'10';
+  input.value=String(settings.beans[key]);input.dataset.key=key;
+  input.setAttribute('aria-label',resource?'Próg '+resource+' w procentach':'Odstęp używania zielonej fasolki');
+  const update=()=>{
+   const min=Number(input.min),max=Number(input.max),value=Number(input.value);
+   input.style.setProperty('--world-slider-progress',100*(value-min)/(max-min)+'%');output.textContent=value+(resource?'%':' min');
+  };
+  input.oninput=update;update();
+  slider.append(input,output);row.append(button,label,slider);beans.append(row);
+ }
 }
-$('beanLoad').onclick=()=>run(async()=>{const {settings}=await api.worldSettings(id());applyBeanSettings(settings);$('beanStatus').textContent='Wczytano ustawienia.';});
-$('beanSave').onclick=()=>run(async()=>{
- if(beanSettingsCharacter!==id())return;
- const beans={red:$('beanRed').checked,redAt:Number($('beanRedAt').value),blue:$('beanBlue').checked,blueAt:Number($('beanBlueAt').value),green:$('beanGreen').checked,greenMinutes:Number($('beanGreenMinutes').value)};
- const {settings}=await api.saveWorldSettings(id(),{waveEnabled:$('beanWave').checked,beans,...(beanTechniqueId?{techniqueId:beanTechniqueId}:{})});applyBeanSettings(settings);$('beanStatus').textContent='Zapisano. Zmiany obowiązują od następnej walki.';
+for(const button of worldPrep.querySelectorAll('.world-prep-close'))button.onclick=()=>worldPrep.close();
+worldPrep.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
+worldPrep.addEventListener('close',()=>{preparedBattle=null;});
+$('worldPrepStart').onclick=()=>run(async()=>{
+ if(!preparedBattle||preparedBattle.character!==id()||preparedBattle.map!==world?.map?.id)return;
+ const {character,encounter}=preparedBattle,techniqueId=$('worldPrepTechniques').querySelector('[aria-pressed="true"]')?.dataset.technique;
+ const beans={};
+ for(const [color] of prepBeans)beans[color]=$('worldPrepBeans').querySelector('[data-bean="'+color+'"]').getAttribute('aria-pressed')==='true';
+ for(const range of $('worldPrepBeans').querySelectorAll('input'))beans[range.dataset.key]=Number(range.value);
+ $('worldPrepStatus').textContent='';
+ try{await api.saveWorldSettings(character,{waveEnabled:!!techniqueId,beans,...(techniqueId?{techniqueId}:{})});await api.startBattle(character,encounter);}
+ catch(error){$('worldPrepStatus').textContent='Błąd: '+error.message;throw error;}
+ worldPrep.close();await refresh();
 });
 let hiddenBattleId=null,shownBattleId=null,lootSelection=new Set();
 function battleMeter(label,value,max,kind){
@@ -1746,7 +1785,16 @@ function saveCombatMoves(previous=null){
 $('layoutSave').onclick=()=>saveCombatMoves();
 $('worldMove').onclick=command(()=>api.moveWorld(id(),Number($('worldX').value),Number($('worldY').value)));
 $('portal').onclick=command(()=>api.portal(id(),$('portalId').value));
-$('battleStart').onclick=command(()=>api.startBattle(id(),chosenWorldEncounter()));
+$('battleStart').onclick=()=>run(async()=>{
+ const character=id(),encounter=chosenWorldEncounter(),map=world?.map?.id;
+ if(!character||!encounter||!map)return;
+ if(encounter.endsWith(':dungeon-manual')){await api.startBattle(character,encounter);await refresh();return;}
+ const [{settings},{techniques}]=await Promise.all([api.worldSettings(character),api.techniques(character)]);
+ if(currentPage!=='world'||character!==id()||map!==world?.map?.id)return;
+ renderWorldPreparation(settings,techniques);
+ preparedBattle={character,encounter,map};
+ $('worldPrepStatus').textContent='';worldPrep.showModal();
+});
 const pendingBattleBeans=new Map();
 for(const button of $('battleBeans').querySelectorAll('button'))button.onclick=()=>run(async()=>{
  const character=id(),battleId=world?.battle?.id,color=button.dataset.bean;if(!battleId)return;

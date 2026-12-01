@@ -1,4 +1,4 @@
-const defaults={waveEnabled:false,beans:{red:false,redAt:80,blue:false,blueAt:40,green:false,greenMinutes:10}};
+const defaults={waveEnabled:false,beans:{red:true,redAt:50,blue:true,blueAt:40,green:false,greenMinutes:10}};
 export function validateWorldSettings(input){
  if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!['waveEnabled','beans','techniqueId'].includes(k)))throw Error('Invalid world settings');
  if(input.techniqueId!==undefined&&(typeof input.techniqueId!=='string'||!/^[a-z0-9][a-z0-9_.:-]{0,127}$/.test(input.techniqueId)))throw Error('Invalid technique selection');
@@ -12,7 +12,7 @@ export function validateWorldSettings(input){
 export async function loadWorldSettings(c,id){
  const row=(await c.query('SELECT settings FROM character_world_settings WHERE character_id=$1',[id])).rows[0];
  const settings=row?validateWorldSettings(row.settings):structuredClone(defaults);
- if(settings.waveEnabled){const q=await c.query("SELECT 1 FROM character_techniques WHERE character_id=$1 AND technique_id=$2",[id,settings.techniqueId??'fala_uderzeniowa']);settings.waveEnabled=q.rowCount>0;}
+ if(!row||settings.waveEnabled){const q=await c.query("SELECT 1 FROM character_techniques WHERE character_id=$1 AND technique_id=$2",[id,settings.techniqueId??'fala_uderzeniowa']);settings.waveEnabled=q.rowCount>0;}
  return settings;
 }
 // Caller owns transaction and must authorize the character. Changes apply to next encounter.

@@ -96,7 +96,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   assert.match(await page.locator('#worldRegistryTitle').textContent(),/Błękitna Laguna/);
   assert.match(await page.locator('#worldRegistryPlayers').textContent(),/\(Ty\)/);
   assert.equal(await page.locator('#worldEncounterPanel').isVisible(),false,'The mob list belongs at the encounter site');
-  assert.equal(await page.locator('#worldMapControls #beanSettings').isVisible(),true);
+  assert.equal(await page.locator('#worldPreparation').isVisible(),false);
   const forms=page.getByRole('group',{name:'Przemiana postaci'});
   assert.equal(await forms.getByRole('button').count(),10);
   const spriteRequest=page.waitForResponse(response=>new URL(response.url()).pathname==='/engine-art/forms/body-ssj1.png');
@@ -275,6 +275,20 @@ async function checkBrowser(base,snapshot,pool,playerId){
   assert.equal(await page.locator('#encounterCards [aria-pressed="true"]').count(),3);
   assert.equal(await page.locator('#worldEncounterCount').textContent(),'Wybrano: 3 / 3');
   assert.equal(await page.locator('#battleStart').isEnabled(),true);
+  await page.locator('#battleStart').click();
+  const preparation=page.getByRole('dialog',{name:/Przygotowanie do walki/});
+  await preparation.waitFor({state:'visible'});
+  assert.equal(await preparation.getByRole('slider',{name:'Próg HP w procentach'}).inputValue(),'50');
+  const red=preparation.getByRole('button',{name:'Czerwona Fasolka Zen'});
+  assert.equal(await red.getAttribute('aria-pressed'),'true');
+  await red.click();
+  assert.equal(await red.getAttribute('aria-pressed'),'false');
+  await preparation.getByRole('button',{name:'Anuluj'}).click();
+  await preparation.waitFor({state:'hidden'});
+  await page.locator('#battleStart').click();
+  await preparation.waitFor({state:'visible'});
+  assert.equal(await red.getAttribute('aria-pressed'),'true','Cancel preserves saved preferences');
+  await preparation.getByRole('button',{name:'Anuluj'}).click();
 
   const tower=snapshot.maps.find(m=>m.id==='mountainLake').dungeon;
   await pool.query('UPDATE characters SET level=50 WHERE id=$1',[playerId]);
