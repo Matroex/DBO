@@ -193,8 +193,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
 
   const tent=snapshot.maps.find(m=>m.id==='laguna').mobs;
   await pool.query("UPDATE character_world_location SET map_id='laguna',position_x=$2,position_y=$3 WHERE character_id=$1",[playerId,tent.x,tent.y]);
-  await page.goto(base+'/play');
-  await logInPlayer();
+  await page.getByRole('button',{name:'Zmień postać',exact:true}).click();
   await page.getByRole('button',{name:'Wejdź do gry',exact:true}).click();
   await page.getByRole('button',{name:'Świat',exact:true}).click();
   await page.getByRole('button',{name:'Mapa świata',exact:true}).click();
@@ -209,8 +208,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   const tower=snapshot.maps.find(m=>m.id==='mountainLake').dungeon;
   await pool.query('UPDATE characters SET level=50 WHERE id=$1',[playerId]);
   await pool.query("UPDATE character_world_location SET map_id='mountainLake',position_x=$2,position_y=$3 WHERE character_id=$1",[playerId,tower.x,tower.y]);
-  await page.goto(base+'/play');
-  await logInPlayer();
+  await page.getByRole('button',{name:'Zmień postać',exact:true}).click();
   await page.getByRole('button',{name:'Wejdź do gry',exact:true}).click();
   await page.getByRole('button',{name:'Świat',exact:true}).click();
   await page.getByRole('button',{name:'Mapa świata',exact:true}).click();
