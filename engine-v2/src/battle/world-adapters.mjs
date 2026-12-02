@@ -7,7 +7,7 @@ import {loadWorldSettings} from './world-settings.mjs';
 import {WorldService} from './world-service.mjs';
 import {loadWorldEnemy,worldEnemyState} from './world-enemy.mjs';
 import {refreshWorldPlayer} from './world-player.mjs';
-import {worldHitInputs} from './world-hit-input.mjs';
+import {worldHitInputs,enemyStatFactor} from './world-hit-input.mjs';
 import {calculateWorldKill} from './world-rewards.mjs';
 import {validateCombatRules} from '../../dist/domain/combat.js';
 import {validateTechniqueRules} from '../../dist/domain/techniques.js';
@@ -52,6 +52,13 @@ export async function buildWorldStart(c,{characterId,encounterId},now=Date.now()
   state.manualTower=initialManualTower({hp:h.maxHp,ki:h.maxKi,attack:h.attack,technique,defense:snapshot.armor,speed:h.speed,attackSpeed:h.attackSpeedPct});
  }
  state.hero.hp=state.hero.maxHp;state.hero.ki=state.hero.maxKi;
+ if(!dungeon){
+  const factor=enemyStatFactor(snapshot.equipment);
+  for(const x of state.enemies){
+   if(e.mode==='mob')x.level+=snapshot.guild.mobLevel??0;
+   if(factor<1){x.speed*=factor;x.intelligence*=factor;x.nextAttack=now+enemyInterval(x.speed,e.mode==='boss',clockRules);}
+  }
+ }
  state.nextHeroAttack=now+(dungeon?500:heroInterval(state.hero.speed,state.hero.attackSpeedPct,greenUntil>now,clockRules));
  state.settings=settings;
  return {revisionId,state};

@@ -20,6 +20,19 @@ export function mergeWorldLoot(loot,items){
  }
 }
 const noLootBonuses={gearPct:0,chipPct:0,spiritPct:0,doublePct:0};
+// Bonusy dropu z mobów jak dropChance w main; te same wartości pokazuje okno „Możliwy drop”.
+export const mobLootBonuses=(equipment,spiritDrop)=>({gearPct:sumEquipment(equipment,['dropChancePct']),chipPct:sumEquipment(equipment,['chipDropChancePct']),spiritPct:spiritDrop,doublePct:sumEquipment(equipment,['doubleMobDropChance'])});
+export async function mobSmithDropPct(c,characterId,revisionId,equipment){
+ const smith=(await c.query('SELECT experience FROM character_smith_progress WHERE character_id=$1',[characterId])).rows[0];
+ return smithProfessionProgress(Number(smith?.experience??0),await loadSmithRules(c,revisionId)).smithDropBonus+sumEquipment(equipment,['smithDropChancePct']);
+}
+// Quest „Zaginiony Ojciec” jak w main: pierścień wypada tylko na etapie oddania i maksymalnie jeden.
+export async function rollFatherRing(c,characterId,enemy,bonuses,pendingLoot,random){
+ const ring='pierscien-ojca';
+ if(enemy.mapId!=='centralForest'||enemy.name!=='Leśny Wojownik (Silny)'||pendingLoot.some(i=>i.definitionId===ring))return [];
+ const {rows}=await c.query("SELECT 1 FROM character_quest_progress p JOIN content_definitions d ON d.revision_id=p.revision_id AND d.kind='quest' AND d.definition_id=p.quest_id WHERE p.character_id=$1 AND NOT p.completed AND d.data->'steps'->p.step_index->>'requirement'='item' AND d.data->'steps'->p.step_index->>'target'=$2 AND NOT EXISTS(SELECT 1 FROM inventory_items WHERE character_id=$1 AND definition_id=$2)",[characterId,ring]);
+ return rows.length?rollLoot([{itemId:ring,quantity:1,chancePct:10}],{...bonuses,doublePct:0},random):[];
+}
 async function materializeWorldLoot(c,row,drops){
  const items=[];
  for(const d of drops){
@@ -56,14 +69,16 @@ export async function calculateWorldKill(c,row,kill,random=Math.random){
  const rules=defs.find(d=>d.kind==='combat_rules')?.data;
  const tables=Object.fromEntries(defs.filter(d=>d.kind==='loot_table'&&d.definition_id.startsWith('world_')).map(d=>[d.definition_id.slice(6),d.data]));
  const boss=e.mode==='boss';
- const xp=boss?BigInt(e.exp):mobRewardXp(validateMobXpRules(rules),e.level,kill.playerLevel,e.variant??1,{guildEducation:p.guild.education,gearExpPct:gear('expBonusPct','experienceBonusPct'),spiritExp:p.spirit.exp,skillMobPct:p.skills.mobExp,gearMobPct:gear('mobExpPct'),skillDoublePct:p.skills.doublePvmExp,gearDoublePct:gear('doublePvmExpChance'),chipDoublePct:0},random);
- const goldBase=boss?e.gold:e.stats.gold;
+ // Bonus gildii „Poziomy potworów” podnosi poziom moba przy EXP i złocie, jak battleMobLevel w main.
+ const mobLevel=e.level+(boss?0:p.guild.mobLevel??0);
+ const xp=boss?BigInt(e.exp):mobRewardXp(validateMobXpRules(rules),mobLevel,kill.playerLevel,e.variant??1,{guildEducation:p.guild.education,gearExpPct:gear('expBonusPct','experienceBonusPct'),spiritExp:p.spirit.exp,skillMobPct:p.skills.mobExp,gearMobPct:gear('mobExpPct'),skillDoublePct:p.skills.doublePvmExp,gearDoublePct:gear('doublePvmExpChance'),chipDoublePct:0},random);
+ const goldBase=boss?e.gold:e.combat?.gold??e.stats.gold/e.level*mobLevel;
  const goldValue=Math.floor(goldBase*(1+(gear('goldBonusPct','battleGoldBonusPct')+20*p.spirit.gold+(boss?0:p.skills.mobGold+gear('mobGoldPct')))/100));
  if(!Number.isSafeInteger(goldValue)||goldValue<0)throw Error('Invalid world gold');
- const bonuses={gearPct:gear('mobDropChancePct','mobDropChance'),chipPct:0,spiritPct:p.spirit.drop,doublePct:gear('doubleMobDropChance')};
- const smith=boss?null:(await c.query('SELECT experience FROM character_smith_progress WHERE character_id=$1',[row.character_id])).rows[0];
- const smithBonusPct=boss?0:smithProfessionProgress(Number(smith?.experience??0),await loadSmithRules(c,row.revision_id)).smithDropBonus;
+ const bonuses=mobLootBonuses(p.equipment,p.spirit.drop);
+ const smithBonusPct=boss?0:await mobSmithDropPct(c,row.character_id,row.revision_id,p.equipment);
  const drops=boss?rollLoot(e.drops??[],{gearPct:0,chipPct:0,spiritPct:0,doublePct:p.skills.doubleBossDrop+gear('doubleBossRewardsChance')},random):rollWorldMobLoot(tables,{mapId:e.mapId,name:e.name,playerLevel:kill.playerLevel,smithBonusPct,bonuses,customRows:e.drops},random);
+ if(!boss)drops.push(...await rollFatherRing(c,row.character_id,e,bonuses,kill.pendingLoot??[],random));
  const items=await materializeWorldLoot(c,row,drops);
  if(!boss){
   const points=Math.trunc(1+p.spirit.battlePoints+gear('battlePointsBonus'));

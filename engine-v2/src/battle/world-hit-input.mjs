@@ -8,9 +8,13 @@ export function sampleAttack(range,random){
  return min+n*(max-min);
 }
 const raceKey=value=>({saiyan:'saiyan',sayan:'saiyan',ziemianin:'earthling',earthling:'earthling',człowiek:'earthling',nameczanin:'namekian',namekian:'namekian','demon mrozu':'frostDemon',frostdemon:'frostDemon',majin:'majin'})[String(value??'').trim().toLowerCase()];
+// Osłabienie przeciwników ze sprzętu (enemyStatFactor w main).
+export const enemyStatFactor=equipment=>1-Math.min(100,Math.max(0,sumEquipment(equipment,['enemyStatsReductionPct'])))/100;
 export function worldHitInputs(player,enemy,random){
- const e=enemy.stats,b=player.bonuses;
+ const b=player.bonuses;
  const gear=(...keys)=>sumEquipment(player.equipment,keys);
+ const factor=enemyStatFactor(player.equipment),e={...enemy.stats};
+ for(const key of ['attack','defense','speed','intelligence'])if(e[key]!==undefined)e[key]*=factor;
  const enemyRace=raceKey(e.race??enemy.race),playerRace=raceKey(player.character?.race_id);
  const raceBonus=(prefix,key)=>key?gear(prefix+key):0;
  return {

@@ -1684,12 +1684,20 @@ function renderWorldRegistry(){
   row.append(icon,label);players.append(row);
  }
 }
+// Tytuł panelu mobów jak w main (mode 'tent').
+function mobStationTitle(map,marker){
+ if(map.id==='mountainLake')return 'Jaskinia';
+ if(map.id==='laguna')return 'Namiot treningowy';
+ if(map.id==='island')return 'Plac treningowy mistrza';
+ return marker?.label==='Moby'?map.name:marker?.label||'Namiot treningowy';
+}
 function renderWorldStation(map,position){
  const markers=map?.markers??[];
  const encounterMap=map?{...map,...Object.fromEntries(markers.map(marker=>[marker.kind==='mob'?'mobs':marker.kind,marker]))}:null;
  const station=['dungeon','boss','mob'].find(mode=>map?.encounters.some(e=>e.mode===mode)&&isNearWorldEncounter(encounterMap,position,mode));
  const key=station?map.id+':'+station:null;
- if(encounterStation!==key){$('encounter').value='';selectedEncounterSlots.clear();}
+ // Zaznaczenie mobów zostaje po zejściu z expowiska i znika po starcie walki lub zmianie postaci, jak w main.
+ if(encounterStation!==key)$('encounter').value='';
  encounterStation=key;
  // Panel boczny w trakcie i po walce jak updateSide w main („⚔️ Trwa walka” / „🎒 Walka zakończona”).
  const fight=world?.battle,fightMode=fight&&!fight.lootClaimed&&!fight.manualTower?(fight.status==='running'?'running':fight.status==='finished'&&fight.pendingLoot?.length?'finished':null):null;
@@ -1722,8 +1730,8 @@ function renderWorldStation(map,position){
  preserveOptions('encounter',[['','Wybierz przeciwnika'],...(station==='mob'?[]:encounters.map(e=>[e.id,e.name]))]);
  if(station){
   const marker=markers.find(m=>m.kind===station);
-  $('worldEncounterHeading').textContent=station==='mob'&&map.id==='laguna'?'Namiot treningowy':station==='mob'&&map.id==='mountainLake'?'Jaskinia':marker?.label||map.name;
-  $('worldEncounterDescription').textContent=station==='dungeon'?'Wybierz tryb wspinaczki.':station==='mob'?'Wybierz od jednego do trzech przeciwników do walki.':'Wybierz przeciwnika do walki.';
+  $('worldEncounterHeading').textContent=station==='mob'?mobStationTitle(map,marker):marker?.label||map.name;
+  $('worldEncounterDescription').textContent=station==='dungeon'?'Wybierz tryb wspinaczki.':station==='mob'?(map.id==='mountainLake'?'Górska jaskinia, w której trenują potężni wojownicy. Zmierz się z nimi i zdobądź łupy oraz doświadczenie.':'Wybierz od jednego do trzech przeciwników do walki.'):'Wybierz przeciwnika do walki.';
  }
  const options=station==='mob'?Array.from({length:15},(_,slot)=>({...encounters[slot%encounters.length],slot})):encounters;
  renderEncounterCards(options);
@@ -1760,7 +1768,7 @@ function renderDungeonPanel(side,encounters){
  side.querySelector('[data-dungeon-enter]').disabled=blocked||!manual;side.querySelector('[data-dungeon-auto]').disabled=blocked;
 }
 function chosenWorldEncounter(){
- if(selectedEncounterSlots.size)return world.map.id.toLowerCase()+':group:'+Array.from(selectedEncounterSlots).sort((a,b)=>a-b).join(',');
+ if(selectedEncounterSlots.size&&encounterStation===world?.map?.id+':mob')return world.map.id.toLowerCase()+':group:'+Array.from(selectedEncounterSlots).sort((a,b)=>a-b).join(',');
  return $('encounter').value;
 }
 function updateBattleStart(){
@@ -1770,6 +1778,7 @@ function updateBattleStart(){
 function renderWorld(){
  const w=world,b=w?.battle,p=w?.position;
  if(id()&&worldFormsOwner!==id()){
+  selectedEncounterSlots.clear();
   worldFormsOwner=id();
   $('worldForms').replaceChildren(worldForms.selector(id(),$('worldOverview'),renderWorldOverview));
  }
@@ -1887,7 +1896,7 @@ $('worldPrepStart').onclick=()=>run(async()=>{
  for(const [color] of prepBeans)beans[color]=$('worldPrepBeans').querySelector('[data-bean="'+color+'"]').getAttribute('aria-pressed')==='true';
  for(const range of $('worldPrepBeans').querySelectorAll('input'))beans[range.dataset.key]=Number(range.value);
  $('worldPrepStatus').textContent='';
- try{await api.saveWorldSettings(character,{waveEnabled:!!techniqueId,beans,...(techniqueId?{techniqueId}:{})});await api.startBattle(character,encounter);}
+ try{await api.saveWorldSettings(character,{waveEnabled:!!techniqueId,beans,...(techniqueId?{techniqueId}:{})});await api.startBattle(character,encounter);if(encounter.includes(':group:'))selectedEncounterSlots.clear();}
  catch(error){$('worldPrepStatus').textContent='Błąd: '+error.message;throw error;}
  worldPrep.close();await refresh();
 });

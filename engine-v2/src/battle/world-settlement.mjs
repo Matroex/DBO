@@ -44,7 +44,7 @@ export async function settleWorldBattle(pool,{characterId,battleId,accountId,sto
    let leveled=false;
    for(const kill of kills){
    const current=(await c.query('SELECT level,experience FROM characters WHERE id=$1',[characterId])).rows[0];
-   const plan=await calculateKill(c,row,{...kill,playerLevel:current.level,playerExperience:current.experience});
+   const plan=await calculateKill(c,row,{...kill,playerLevel:current.level,playerExperience:current.experience,pendingLoot:loot});
    if(typeof plan.xp!=='bigint'||plan.xp<0n||typeof plan.gold!=='bigint'||plan.gold<0n||!Array.isArray(plan.items))throw Error('Invalid world reward plan');
    if(plan.xp>0n){const next=await grantExperience(c,characterId,row.revision_id,plan.xp);leveled ||= next.level!==current.level;}
    xp+=plan.xp;gold+=plan.gold;

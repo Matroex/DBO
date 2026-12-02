@@ -2,12 +2,15 @@ import {highTowerDungeon,manualHighTowerDungeonId,dungeonMinimumLevel,hasDungeon
 import {projectWorldVisual} from './world-visual.mjs';
 import {worldMobStats} from '../../dist/domain/world-mob.js';
 import {bossAvailability} from './boss-availability.mjs';
+import {loadPlayerSnapshot} from './player-snapshot.mjs';
+import {mobLootBonuses,mobSmithDropPct} from './world-rewards.mjs';
+import {effectiveDropChance} from '../../dist/domain/loot.js';
 // Opisy bossów z main (baseBossTypes), gdy treść nie ma własnego opisu.
 const legacyBossDescriptions={'centralforest:boss':'Najpotężniejszy wojownik z wszystkich Leśnych Wojowników!','forestedge:boss':'Po pierwszym spadku do połowy HP Strażnik wyprowadza cios za 300% obrażeń. Co 3 sekundy odzyskuje 2 000 HP.'};
 // Podgląd przeciwnika jak w main (🔍 statystyki, ⓘ możliwy drop): te same reguły statystyk
 // i te same tabele łupu co przy nagradzaniu walki (bez ukrytej tabeli).
 const lootKeys=(mapId,name)=>['common',...(['forest','mountain'].includes(mapId)?['forest']:[]),...(mapId==='centralForest'&&name==='Leśny Wojownik'?['central_warrior']:[]),...(mapId==='mountainLake'?['mountain_lake']:[]),...(mapId==='highTowerForest'?['red_ribbon']:[])];
-async function encounterPreview(c,mapId,enemies){
+async function encounterPreview(c,mapId,enemies,player){
  const result=new Map();
  if(!enemies.length)return result;
  const {rows}=await c.query("SELECT d.kind,d.definition_id,d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND ((d.kind='combat_rules' AND d.definition_id='world_mob_stats') OR (d.kind='loot_table' AND d.definition_id LIKE 'world\\_%'))");
@@ -20,12 +23,25 @@ async function encounterPreview(c,mapId,enemies){
   try{stats=e.mode==='mob'?(rules?{...worldMobStats(rules,mapId,d.level),...(d.combat??{})}:null):d.stats??null;}catch{stats=null;}
   const drops=(e.mode==='boss'?d.drops??[]:d.drops??lootKeys(mapId,e.name).flatMap(k=>tables[k]?.rows??[])).filter(row=>row&&typeof row.itemId==='string'&&Number(row.chancePct)>0);
   lootRows.set(e.id,drops);
-  result.set(e.id,{...(stats?{stats:Object.fromEntries(['strength','speed','endurance','intelligence','ki','attack','defense','hp'].map(k=>[k,Math.round(Number(stats[k])||0)]))}:{})});
+  // Poziom z bonusem gildii (mapMobLevel w main); statystyki liczone z poziomu bazowego.
+  result.set(e.id,{...(e.mode==='mob'&&player&&d.level?{level:d.level+player.mobLevel}:{}),...(stats?{stats:Object.fromEntries(['strength','speed','endurance','intelligence','ki','attack','defense','hp'].map(k=>[k,Math.round(Number(stats[k])||0)]))}:{})});
  }
  const ids=[...new Set([...lootRows.values()].flat().map(r=>r.itemId))];
  const items=ids.length?new Map((await c.query("SELECT d.definition_id,d.data->>'name' AS name,d.data->>'image' AS image FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='item' AND d.definition_id=ANY($1::text[])",[ids])).rows.map(r=>[r.definition_id,r])):new Map();
- for(const [id,drops] of lootRows)result.get(id).drops=drops.map(r=>({itemId:r.itemId,name:items.get(r.itemId)?.name??r.itemId,image:items.get(r.itemId)?.image??null,quantity:Number(r.quantity)||1,chancePct:Number(r.chancePct)}));
+ // Szanse mobów z bonusami postaci, jak formatDropChance w main.
+ const modes=new Map(enemies.map(e=>[e.id,e.mode]));
+ const chance=(id,r)=>player&&modes.get(id)==='mob'?effectiveDropChance(r.smithBonus?Math.min(100,Number(r.chancePct)+player.smithPct):Number(r.chancePct),player.bonuses):Number(r.chancePct);
+ for(const [id,drops] of lootRows)result.get(id).drops=drops.map(r=>({itemId:r.itemId,name:items.get(r.itemId)?.name??r.itemId,image:items.get(r.itemId)?.image??null,quantity:Number(r.quantity)||1,chancePct:chance(id,r)}));
  return result;
+}
+async function mobPreviewPlayer(c,characterId){
+ const {rows:[rev]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
+ if(!rev)return null;
+ await c.query('SAVEPOINT mob_preview');
+ try{
+  const p=await loadPlayerSnapshot(c,characterId,rev.id);
+  return {mobLevel:p.guild.mobLevel??0,bonuses:mobLootBonuses(p.equipment,p.spirit.drop),smithPct:await mobSmithDropPct(c,characterId,rev.id,p.equipment)};
+ }catch(error){await c.query('ROLLBACK TO SAVEPOINT mob_preview');console.error('mob_preview_failed',error.message);return null;}
 }
 // Read-only public map metadata for the owned character's current map.
 export function worldMapHandler(auth,pool,loadMap,movement=null){
@@ -52,7 +68,8 @@ export function worldMapHandler(auth,pool,loadMap,movement=null){
    const encounters=enemies.filter(e=>{const marker=e.mode==='boss'?map.boss:e.mode==='mob'?map.mobs:null;return marker&&(!marker.encounterIds||marker.encounterIds.includes(e.id));});
    const binding=map.mobs?.encounterIds;
    const mobVariants=encounters.filter(e=>e.mode==='mob').sort((a,b)=>binding?binding.indexOf(a.id)-binding.indexOf(b.id):a.variant-b.variant);
-   const preview=await encounterPreview(c,map.id,[...mobVariants,...encounters.filter(e=>e.mode!=='mob')]);
+   const player=mobVariants.length?await mobPreviewPlayer(c,m[1]):null;
+   const preview=await encounterPreview(c,map.id,[...mobVariants,...encounters.filter(e=>e.mode!=='mob')],player);
    const displayed=[...mobVariants,...encounters.filter(e=>e.mode!=='mob')].map(({id,name,mode,level,data})=>({id,name,mode,...(Number.isSafeInteger(level)&&level>0?{level}:{}),...(preview.get(id)??{}),...(mode==='boss'?{description:typeof data?.description==='string'&&data.description?data.description:legacyBossDescriptions[id]??''}:{})}));
    const bosses=displayed.filter(e=>e.mode==='boss');
    if(bosses.length){
