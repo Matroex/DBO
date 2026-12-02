@@ -194,7 +194,14 @@ export class QuestService{
      upgradeReady.set(row.id,candidates.length>0);
     }
    }
-   return projectQuestCatalog(rows,loc?.map_id,{level:hero.level,inventory,progress,counters,spirit,upgradeReady});
+   const catalog=projectQuestCatalog(rows,loc?.map_id,{level:hero.level,inventory,progress,counters,spirit,upgradeReady});
+   // Nazwy przedmiotów w nagrodach i kosztach (w main panel NPC pokazuje „Nagroda: Upominek Startowy”).
+   const ids=[...new Set(catalog.flatMap(q=>[...q.rewards.filter(r=>r.type==='item'&&r.item).map(r=>r.item),...q.additionalItems.map(i=>i.itemId)]))];
+   if(ids.length){
+    const names=new Map((await c.query("SELECT d.definition_id,d.data->>'name' AS name FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='item' AND d.definition_id=ANY($1::text[])",[ids])).rows.map(r=>[r.definition_id,r.name]));
+    for(const q of catalog){for(const r of q.rewards)if(r.type==='item'&&names.has(r.item))r.itemName=names.get(r.item);for(const i of q.additionalItems)if(names.has(i.itemId))i.name=names.get(i.itemId);}
+   }
+   return catalog;
   });
  }
  async list(accountId,characterId){

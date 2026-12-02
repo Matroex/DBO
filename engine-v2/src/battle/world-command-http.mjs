@@ -50,6 +50,7 @@ export function worldCommandHandler(auth,service){
  if(e.message==='world_publication_busy')return reply(409,{error:e.message});
  if(e.message==='activity_busy')return reply(409,{error:'activity_busy'});
  if(['dungeon_level_required','dungeon_daily_limit','dungeon_tick_conflict'].includes(e.message))return reply(409,{error:e.message});
+ if(e.message==='boss_respawning')return reply(409,{error:'boss_respawning'});
  if(e.message==='world_loot_pending')return reply(409,{error:'world_loot_pending'});
  if(e.code==='23505'||['Daily boss victory limit','Character has no HP','Battle still running','Inventory full','Item cannot be sold'].includes(e.message))return reply(409,{error:'battle_conflict'});
  throw e;

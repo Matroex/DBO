@@ -1,6 +1,9 @@
 import {highTowerDungeon,manualHighTowerDungeonId,dungeonMinimumLevel,hasDungeonCatalog,dungeonEntriesRemaining} from './high-tower-dungeon.mjs';
 import {projectWorldVisual} from './world-visual.mjs';
 import {worldMobStats} from '../../dist/domain/world-mob.js';
+import {bossAvailability} from './boss-availability.mjs';
+// Opisy bossów z main (baseBossTypes), gdy treść nie ma własnego opisu.
+const legacyBossDescriptions={'centralforest:boss':'Najpotężniejszy wojownik z wszystkich Leśnych Wojowników!','forestedge:boss':'Po pierwszym spadku do połowy HP Strażnik wyprowadza cios za 300% obrażeń. Co 3 sekundy odzyskuje 2 000 HP.'};
 // Podgląd przeciwnika jak w main (🔍 statystyki, ⓘ możliwy drop): te same reguły statystyk
 // i te same tabele łupu co przy nagradzaniu walki (bez ukrytej tabeli).
 const lootKeys=(mapId,name)=>['common',...(['forest','mountain'].includes(mapId)?['forest']:[]),...(mapId==='centralForest'&&name==='Leśny Wojownik'?['central_warrior']:[]),...(mapId==='mountainLake'?['mountain_lake']:[]),...(mapId==='highTowerForest'?['red_ribbon']:[])];
@@ -40,12 +43,22 @@ export function worldMapHandler(auth,pool,loadMap,movement=null){
    const map=loc.map_id?await loadMap(c,loc.map_id):null;
    if(!map){await c.query('COMMIT');return reply(200,{map:null});}
    const {rows:enemies}=await c.query("SELECT d.definition_id AS id,d.data->>'name' AS name,d.data->>'mode' AS mode,d.data->'level' AS level,d.data->'variant' AS variant,d.data AS data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='enemy' AND d.data->>'mapId'=$1 ORDER BY d.definition_id",[map.id]);
-   const portals=(map.portals??[]).map(p=>({id:p.portalId||('xy:'+p.x+':'+p.y),to:p.to,x:p.x,y:p.y,...(typeof p.label==='string'&&p.label?{label:p.label}:{})}));
+   const portals=[];
+   for(const p of map.portals??[]){
+    // Nazwa celu jak w main: „Naciśnij E, aby przejść do: <mapa>”.
+    const target=typeof p.to==='string'?await loadMap(c,p.to):null;
+    portals.push({id:p.portalId||('xy:'+p.x+':'+p.y),to:p.to,x:p.x,y:p.y,...(typeof p.label==='string'&&p.label?{label:p.label}:{}),...(typeof target?.name==='string'&&target.name?{toName:target.name}:{})});
+   }
    const encounters=enemies.filter(e=>{const marker=e.mode==='boss'?map.boss:e.mode==='mob'?map.mobs:null;return marker&&(!marker.encounterIds||marker.encounterIds.includes(e.id));});
    const binding=map.mobs?.encounterIds;
    const mobVariants=encounters.filter(e=>e.mode==='mob').sort((a,b)=>binding?binding.indexOf(a.id)-binding.indexOf(b.id):a.variant-b.variant);
    const preview=await encounterPreview(c,map.id,[...mobVariants,...encounters.filter(e=>e.mode!=='mob')]);
-   const displayed=[...mobVariants,...encounters.filter(e=>e.mode!=='mob')].map(({id,name,mode,level})=>({id,name,mode,...(Number.isSafeInteger(level)&&level>0?{level}:{}),...(preview.get(id)??{})}));
+   const displayed=[...mobVariants,...encounters.filter(e=>e.mode!=='mob')].map(({id,name,mode,level,data})=>({id,name,mode,...(Number.isSafeInteger(level)&&level>0?{level}:{}),...(preview.get(id)??{}),...(mode==='boss'?{description:typeof data?.description==='string'&&data.description?data.description:legacyBossDescriptions[id]??''}:{})}));
+   const bosses=displayed.filter(e=>e.mode==='boss');
+   if(bosses.length){
+    const {rows:[rev]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
+    for(const e of bosses){await c.query('SAVEPOINT boss_availability');try{e.availability=await bossAvailability(c,{characterId:m[1],bossId:e.id,revisionId:rev.id});}catch{await c.query('ROLLBACK TO SAVEPOINT boss_availability');}}
+   }
    if(map.id===highTowerDungeon.mapId&&map.dungeon&&await hasDungeonCatalog(c)){
     const availability={mode:highTowerDungeon.mode,requiredLevel:dungeonMinimumLevel,entriesRemaining:await dungeonEntriesRemaining(c,m[1])};
     displayed.push({id:manualHighTowerDungeonId,name:highTowerDungeon.name+' (ręcznie)',...availability},{id:highTowerDungeon.id,name:highTowerDungeon.name+' (automatycznie)',...availability});

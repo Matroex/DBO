@@ -1556,6 +1556,13 @@ function renderEncounterCards(encounters){
    renderEncounterSelection();
   };
   card.append(button);
+  appendEncounterTools(card,encounter);
+  host.append(card);
+ }
+ host.scrollTop=scroll;
+ renderEncounterSelection();
+}
+function appendEncounterTools(card,encounter){
   if(encounter.stats){
    const wrap=document.createElement('span'),trigger=document.createElement('button');wrap.className='world-mob-stats-wrap';
    trigger.type='button';trigger.className='world-mob-stats-trigger';trigger.textContent='🔍';trigger.setAttribute('aria-label','Statystyki '+encounter.name);
@@ -1581,10 +1588,43 @@ function renderEncounterCards(encounters){
    info.onclick=()=>showEncounterDrops(encounter);
    card.append(info);
   }
-  host.append(card);
+}
+// Panel bossa jak w main (mode 'forestBoss'): otwierany klawiszem E, z licznikiem dziennych
+// zwycięstw i odliczaniem odrodzenia na przycisku „Walcz”.
+let bossOpen=false,bossClock=0;
+function renderBossPanel(side,encounter){
+ const a=encounter.availability;
+ if(side.dataset.boss!==encounter.id){
+  side.dataset.boss=encounter.id;side.replaceChildren();
+  const panel=document.createElement('div');panel.className='dbi-quest-panel';
+  const title=document.createElement('header');title.className='dbi-quest-title';title.textContent=encounter.name+' — Poziom '+(encounter.level??'');
+  const story=document.createElement('section');story.className='dbi-quest-story';
+  for(const text of [encounter.description,'Walka z nim jest ryzykowna, ale nagroda jest równie potężna.'].filter(Boolean)){const p=document.createElement('p');p.textContent=text;story.append(p);}
+  const progress=document.createElement('div');progress.className='world-quest-progress done';
+  const mobs=document.createElement('div');mobs.className='world-mobs';
+  const card=document.createElement('div');card.className='world-mob selected';
+  const select=document.createElement('span');select.className='world-mob-select';select.setAttribute('aria-selected','true');
+  select.append(enemyPortrait(encounter.name,'encounter-portrait'),' '+encounter.name);
+  const level=document.createElement('span');level.className='world-mob-level';level.textContent='Poziom '+(encounter.level??'');
+  card.append(select,level);appendEncounterTools(card,encounter);mobs.append(card);progress.append(mobs);
+  const attempts=document.createElement('p');attempts.id='forestBossAttempts';
+  const buttons=document.createElement('div');buttons.className='dbi-quest-buttons';
+  const fight=document.createElement('button');fight.type='button';fight.className='world-action';fight.id='forestBossFight';fight.textContent='⚔️ Walcz';
+  const close=document.createElement('button');close.type='button';close.className='world-action secondary';close.textContent='Zamknij';
+  fight.onclick=()=>{if(fight.disabled)return;$('encounter').value=encounter.id;updateBattleStart();if(!$('battleStart').disabled)$('battleStart').click();};
+  close.onclick=()=>{bossOpen=false;renderWorldStation(world?.map,world?.position);};
+  buttons.append(fight,close);panel.append(title,story,progress,attempts,buttons);side.append(panel);
  }
- host.scrollTop=scroll;
- renderEncounterSelection();
+ const update=()=>{
+  const fight=side.querySelector('#forestBossFight'),attempts=side.querySelector('#forestBossAttempts');
+  if(!fight||!side.isConnected||side.hidden){clearInterval(bossClock);bossClock=0;return;}
+  const remaining=a?.remaining??0,max=a?.maxWins??0,left=a?.respawnAt?Math.max(0,Math.ceil((a.respawnAt-Date.now())/1000)):0;
+  attempts.textContent=a?'Pozostałe zwycięstwa dzisiaj: '+remaining+'/'+max+' · reset o 00:00':'';
+  const label=a&&!remaining?'Dzienny limit zwycięstw wykorzystany':left?'Boss odrodzi się za '+String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0'):'⚔️ Walcz';
+  if(fight.textContent!==label)fight.textContent=label;
+  fight.disabled=busy||left>0||(!!a&&remaining===0);
+ };
+ update();clearInterval(bossClock);bossClock=setInterval(update,1000);
 }
 // Okno „Możliwy drop” jak showDropInfo w main.
 function showEncounterDrops(encounter){
@@ -1609,7 +1649,8 @@ function nearbyWorldInteraction(skipPickups=false){
  const p=world?.position,map=world?.map;
  if(!p||p.mapId!==map?.id)return null;
  const quests=questMapMarkers(world).map(q=>({q,distance:Math.hypot(q.x-p.x,q.y-p.y)}))
-  .filter(({distance})=>distance<=44).sort((a,b)=>a.distance-b.distance).map(({q})=>q);
+  // Zasięg rozmowy jak w main (world.js): 70 px przy Opiekunie Laguny, 55 px przy pozostałych NPC.
+  .filter(({distance})=>distance<(map.id==='laguna'?70:55)).sort((a,b)=>a.distance-b.distance).map(({q})=>q);
  const station=(map.markers??[]).find(marker=>encounterStation===map.id+':'+marker.kind);
  return worldInteraction({quests,portals:nearbyPortals(p,map),pickups:nearbyPickups(),station},skipPickups);
 }
@@ -1619,7 +1660,7 @@ function renderWorldPrompt(){
  if(!interaction)return;
  const {kind,target}=interaction;
  switch(kind){
-  case 'portal':prompt.textContent='Naciśnij E, aby przejść do następnej lokacji';break;
+  case 'portal':prompt.textContent='Naciśnij E, aby przejść do: '+(target.toName||'następna lokacja');break;
   case 'pickup':prompt.textContent='Naciśnij E, aby podnieść: '+target.name+' ×'+target.amount;break;
   case 'dungeon':prompt.textContent='Dungeon · E — wybór wejścia';break;
   case 'boss':prompt.textContent='Naciśnij E — '+target.label;break;
@@ -1662,10 +1703,17 @@ function renderWorldStation(map,position){
   }
  }
  side.hidden=!fightMode;
+ if(station!=='boss')bossOpen=false;
+ let bossSide=$('worldBossSide');
+ if(!bossSide){bossSide=document.createElement('div');bossSide.id='worldBossSide';bossSide.hidden=true;$('worldInteraction').prepend(bossSide);}
+ // Jak w main: przy bossie zwykły panel mapy, dopiero E otwiera okno bossa; przy wieży od razu panel dungeonu.
+ const bossVisible=!fightMode&&station==='boss'&&bossOpen,dungeonVisible=!fightMode&&station==='dungeon';
+ bossSide.hidden=!(bossVisible||dungeonVisible);if(!bossVisible&&!dungeonVisible){bossSide.dataset.boss='';bossSide.replaceChildren();}
  if(fightMode){$('worldRegionOverview').hidden=true;$('worldEncounterPanel').hidden=true;$('worldSide').dataset.station='';return;}
- $('worldRegionOverview').hidden=Boolean(station);$('worldEncounterPanel').hidden=!station;
- $('worldSide').dataset.station=station??'';
- if(!station)renderWorldRegistry();
+ const shown=station==='boss'?(bossOpen?'boss':null):station;
+ $('worldRegionOverview').hidden=Boolean(shown);$('worldEncounterPanel').hidden=!shown||shown==='boss'||shown==='dungeon';
+ $('worldSide').dataset.station=shown??'';
+ if(!shown)renderWorldRegistry();
  const encounters=station?map.encounters.filter(e=>e.mode===station):[];
  $('worldEncounterCount').hidden=station!=='mob';
  preserveOptions('encounter',[['','Wybierz przeciwnika'],...(station==='mob'?[]:encounters.map(e=>[e.id,e.name]))]);
@@ -1676,6 +1724,37 @@ function renderWorldStation(map,position){
  }
  const options=station==='mob'?Array.from({length:15},(_,slot)=>({...encounters[slot%encounters.length],slot})):encounters;
  renderEncounterCards(options);
+ if(bossVisible&&encounters[0])renderBossPanel(bossSide,encounters[0]);
+ if(dungeonVisible&&encounters.length)renderDungeonPanel(bossSide,encounters);
+}
+// Panel Wysokiej Wieży jak w main (mode 'dungeon'): opis, wymaganie poziomu, skrzynia, wejścia dzisiaj,
+// „Wejdź” (tryb ręczny) i „Przejdź automatycznie” (przygotowanie do walki).
+function renderDungeonPanel(side,encounters){
+ const manual=encounters.find(e=>e.id.endsWith(':dungeon-manual')),auto=encounters.find(e=>!e.id.endsWith(':dungeon-manual'))??encounters[0];
+ const required=Number(auto.requiredLevel)||0,eligible=Number(view?.profile?.level??0)>=required,left=Math.max(0,Number(auto.entriesRemaining)||0),limit=Math.max(left,1);
+ if(side.dataset.boss!=='dungeon'){
+  side.dataset.boss='dungeon';side.replaceChildren();
+  const panel=document.createElement('div');panel.className='dbi-quest-panel';
+  const title=document.createElement('header');title.className='dbi-quest-title';title.textContent='Dungeon - Wyzwanie Wysokiej Wieży';
+  const story=document.createElement('section');story.className='dbi-quest-story';story.setAttribute('aria-label','Opis');
+  const p=document.createElement('p');p.textContent='Przed tobą stoi wieża, z której dobiegają dziwne odgłosy. Teraz stoisz przed wyzwaniem: zbadać to czy nie?';story.append(p);
+  const goal=document.createElement('div');goal.dataset.dungeonGoal='';goal.textContent='Wymagania: Posiadaj '+required;
+  const rewards=document.createElement('div');rewards.className='dbi-quest-rewards';
+  const strong=document.createElement('strong');strong.textContent='Nagrody';
+  const item=document.createElement('div');item.className='dbi-quest-reward-item';
+  const src=artSource('assets/items/skrzynia-lesnego-wojownika.png');if(src){const img=document.createElement('img');img.className='world-quest-chest';img.src=src;img.alt='';item.append(img);}
+  item.append('Skrzynia Wysokiej Wieży');rewards.append(strong,item);
+  const entries=document.createElement('p');entries.dataset.dungeonLimit='';
+  const buttons=document.createElement('div');buttons.className='dbi-quest-buttons';
+  const start=(encounter)=>{if(!encounter)return;$('encounter').value=encounter.id;updateBattleStart();if(!$('battleStart').disabled)$('battleStart').click();};
+  const enter=document.createElement('button');enter.type='button';enter.className='world-action';enter.dataset.dungeonEnter='';enter.textContent='Wejdź';enter.onclick=()=>start(manual);
+  const autoButton=document.createElement('button');autoButton.type='button';autoButton.className='world-action secondary';autoButton.dataset.dungeonAuto='';autoButton.textContent='Przejdź automatycznie';autoButton.onclick=()=>start(auto);
+  buttons.append(enter,autoButton);panel.append(title,story,goal,rewards,entries,buttons);side.append(panel);
+ }
+ const goal=side.querySelector('[data-dungeon-goal]');goal.className='dbi-quest-goal '+(eligible?'done':'pending');
+ side.querySelector('[data-dungeon-limit]').textContent='Wejścia dzisiaj '+left+'/'+limit+(left===0?' · odnowienie o północy':'');
+ const b=world?.battle,blocked=busy||!eligible||left<1||!!view?.training||view?.spirit?.session?.status==='active'||b?.status==='running'||(b?.status==='finished'&&!b.lootClaimed&&b.pendingLoot?.length>0);
+ side.querySelector('[data-dungeon-enter]').disabled=blocked||!manual;side.querySelector('[data-dungeon-auto]').disabled=blocked;
 }
 function chosenWorldEncounter(){
  if(selectedEncounterSlots.size)return world.map.id.toLowerCase()+':group:'+Array.from(selectedEncounterSlots).sort((a,b)=>a-b).join(',');
@@ -2094,7 +2173,8 @@ $('worldOverview').addEventListener('click',event=>{
   if(quest)openWorldQuest(quest.id);
   else $('gameStatus').textContent=marker.label+' — brak przypisanego dostępnego zadania.';
  }
- else if(marker?.kind==='mob'||marker?.kind==='boss'||marker?.kind==='dungeon'){
+ else if(marker?.kind==='boss'&&encounterStation===map.id+':boss'){bossOpen=true;renderWorldStation(world.map,world.position);}
+ else if(marker?.kind==='mob'||marker?.kind==='dungeon'){
   const choice=$('encounterCards').querySelector('button');
   if(choice&&encounterStation===map.id+':'+marker.kind)choice.focus();
  }
@@ -2125,9 +2205,9 @@ function renderQuestJournal(w){
   const counted=q.counterReady!=null&&Number.isFinite(Number(q.count))&&Number(q.count)>0;
   const total=counted?Number(q.count):q.requirement==='level'&&Number(q.count)>0?Number(q.count):1;
   const count=counted?Math.min(total,Number(q.counter)):q.requirement==='level'?Math.min(total,view?.profile?.level??1):q.requirementReady===true?1:0;
-  const npc=q.point?.label||'';
+  const npc=q.point?.label||(w?.map?.markers??[]).find(m=>m.kind==='npc'&&m.questId===q.id)?.label||'';
   const what=questRequirementLabels[q.requirement]??q.requirement;
-  const description=q.requirement==='level'?'Osiągnij poziom '+q.count+'.':counted?what+(q.target?': '+q.target:'')+' ('+q.count+').':what+(q.target?': '+q.target:'')+'.';
+  const description=q.dialog?q.dialog:q.requirement==='level'?'Osiągnij poziom '+q.count+'.':counted?what+(q.target?': '+questTargetName(q.target):'')+' ('+q.count+').':what+(q.target?': '+questTargetName(q.target):'')+'.';
   entries.push({name:q.name,location:[mapName(q.mapId),npc].filter(Boolean).join(' · '),count,total,description,ready:npc?'Wróć do: '+npc+'.':'Wróć do zleceniodawcy.'});
  }
  for(const q of w?.quests??[]){
@@ -2155,17 +2235,25 @@ function renderQuest(){
  const q=selectedQuest();
  if(worldQuestId&&q?.id!==worldQuestId)setWorldQuest();
  const blocked=busy||!world?.available||world?.battle?.status==='running'||!!view?.training||view?.spirit?.session?.status==='active';
- $('questTitle').textContent=worldQuestId==='lagoon-training-dummies'?'Opiekun Laguny – '+(q?.started?'misja':'podróż do mistrza'):q?.name??'Rozmowa';
+ // Rozmowa z NPC jak w main: „📜 Imię NPC”, ramka „Wymagania: …” i „Akceptuj questa / Odrzuć”.
+ const npcName=(world?.map?.markers??[]).find(m=>m.kind==='npc'&&m.questId===q?.id)?.label??q?.point?.label;
+ $('questTitle').textContent=worldQuestId?'📜 '+(npcName||q?.name||'Rozmowa')+(q?.started?' — misja':''):q?.name??'Rozmowa';
  $('questStage').textContent=q?(q.started?'Etap '+(q.stepIndex+1):'Nowa misja'):'';
  $('questStage').hidden=Boolean(worldQuestId);
  const npc=(world?.map?.markers??[]).find(m=>m.kind==='npc'&&m.questId===q?.id);
  const portrait=$('questPortrait');portrait.replaceChildren();portrait.hidden=!npc||Boolean(worldQuestId);
  if(npc){const label=document.createElement('strong');label.textContent=npc.label;portrait.append(label);if(npc.art&&/^assets\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.(png|webp|jpe?g|gif)$/i.test(npc.art)&&!npc.source){const image=document.createElement('img');image.src='/engine-art/'+npc.art.slice(7);image.alt='';image.onerror=()=>image.remove();portrait.prepend(image);}}
  $('questDialog').textContent=q?.dialog??'Brak zadań na tej mapie';
- if(q&&q.requirement!=='none'){const goal=document.createElement('div');goal.className='world-quest-progress '+(q.requirementReady===true?'done':'pending');goal.textContent=[questRequirementLabels[q.requirement]??q.requirement,q.target,q.counterReady!=null?q.counter+'/'+q.count:q.count||null].filter(Boolean).join(' · ');$('questDialog').append(goal);}
+ const goalOf=r=>{const verb={kill:'Pokonaj',boss:'Pokonaj',story:'Pokonaj',level:'Osiągnij poziom',item:'Zdobądź',climb:'Ukończ wspinaczkę'}[r.requirement]??(questRequirementLabels[r.requirement]??r.requirement);return r.requirement==='level'?verb+' '+r.count:[verb,questTargetName(r.target)].filter(Boolean).join(' ')+(Number(r.count)>0&&r.requirement!=='level'?' '+(r.counter??0)+'/'+r.count:'');};
+ const goalSource=q&&q.requirement!=='none'?q:q?.offerRequirement;
+ $('questGoal')?.remove();
+ if(goalSource){const goal=document.createElement('div');goal.id='questGoal';goal.className='world-quest-progress '+(q.requirementReady===true&&q.requirement!=='none'?'done':'pending');goal.textContent='Wymagania: '+goalOf(goalSource);$('questDialog').after(goal);}
  
  const rewardLabels={'missing-exp-pct':'Brakujące EXP (%)','stat-defense':'Obrona','max-hp':'Maks. HP','attack-speed-pct':'Szybkość ataku (%)','technique-damage-pct':'Obrażenia technik (%)','exp':'EXP','gold':'Złoto','dragon-coins':'Smocze monety','premium':'Zeni','stat-all':'Wszystkie statystyki','stat-ki':'KI'};
- lines('questRewards',q?.rewards?.length?q.rewards.map(r=>r.type==='item'?(r.item??'Przedmiot')+(r.enhancement?' +'+r.enhancement:'')+' ×'+r.amount:r.type==='technique-unlock'?'Odblokowanie techniki: '+r.item:(rewardLabels[r.type]??r.type)+': '+(r.amount>0?'+':'')+r.amount):[]);
+ // Nagrody jak w main: nazwa przedmiotu (×N tylko przy wielu) i opisy typu „+10 do wszystkich statystyk.”.
+ const rewardText={'stat-all':n=>'+'+n+' do wszystkich statystyk.','stat-ki':n=>'+'+n+' KI.','stat-defense':n=>'+'+n+' do obrony.','max-hp':n=>'+'+n+' maksymalnego HP.','exp':n=>'+'+n+' EXP.','gold':n=>'+'+n+' złota.','dragon-coins':n=>'+'+n+' Smoczych Monet.','premium':n=>'+'+n+' Zeni.'};
+ lines('questRewards',q?.rewards?.length?q.rewards.map(r=>r.type==='item'?(r.itemName??r.item??'Przedmiot')+(r.enhancement?' +'+r.enhancement:'')+(r.amount>1?' ×'+r.amount:''):r.type==='technique-unlock'?'Odblokowanie techniki: '+r.item:rewardText[r.type]?rewardText[r.type](r.amount):(rewardLabels[r.type]??r.type)+': '+(r.amount>0?'+':'')+r.amount):[]);
+ $('questRewardsPanel').querySelector('h3').textContent=worldQuestId?'Nagroda:':'Nagrody i skutki etapu';
  $('questRewardTiming').textContent=q?.rewardOnClear?'Nagrody są przyznawane po zaliczeniu wspinaczki.':'';
  lines('questCosts',(q?.additionalItems??[]).map(i=>i.itemId+' ×'+i.quantity));
  const upgrade=q?.started&&q.requirement==='upgrade',loaded=upgrade&&upgradeSelection?.character===id()&&upgradeSelection.quest===q.id&&upgradeSelection.step===q.stepIndex;
@@ -2183,7 +2271,21 @@ function renderQuest(){
  $('questClaim').hidden=!q?.started;
  $('questClaim').disabled=blocked||!q?.started||q.counterReady===false||q.requirementReady===false||(upgrade&&(!$('questItem').value||!loaded));
  $('questClaim').textContent=q?.button||'Odbierz etap';
- if(q?.started&&q.requirementReady===false){const note=document.createElement('p');note.textContent='Wymagania etapu nie zostały jeszcze spełnione.';$('questDialog').append(note);}
+ if(!worldQuestId&&q?.started&&q.requirementReady===false){const note=document.createElement('p');note.textContent='Wymagania etapu nie zostały jeszcze spełnione.';$('questDialog').append(note);}
+ if(worldQuestId){
+  $('questReturn').textContent=q&&!q.started?'Odrzuć':'Zamknij';
+  // W main przycisk odbioru pojawia się dopiero po spełnieniu wymagań.
+  if(q?.started&&(q.counterReady===false||q.requirementReady===false))$('questClaim').hidden=true;
+ }
+ $('questCostsPanel').querySelector('h3').textContent='Dodatkowe wymagane przedmioty';
+ lines('questCosts',(q?.additionalItems??[]).map(i=>(i.name??i.itemId)+' ×'+i.quantity));
+}
+// Nazwa celu zadania: przeciwnik z mapy, przedmiot z ekwipunku albo tekst zapisany w zadaniu.
+function questTargetName(target){
+ if(!target)return '';
+ const enemy=(world?.map?.encounters??[]).find(e=>e.id===target);if(enemy)return enemy.name;
+ const item=(view?.inventory?.items??[]).find(i=>i.definition_id===target);if(item?.definition?.name)return item.definition.name;
+ return target;
 }
 async function refresh(){upgradeSelection=null;if(!id()){view=world=null;return;}const character=id();const next=await api.snapshot(character);const nextWorld=await api.worldSnapshot(character);if(id()!==character)return;view=next;world=nextWorld;lastActivityRefresh=Date.now();lastBattleAttempt=Date.now();battlePollPaused=false;}
 let characterSlots=null;
@@ -2450,7 +2552,16 @@ $('pickupCollect').onclick=command(()=>api.pickup(id(),$('pickupId').value));
 $('questId').onchange=()=>{upgradeSelection=null;renderQuest();};
 $('questItem').onchange=renderQuest;
 $('questCandidates').onclick=()=>run(async()=>{const q=selectedQuest();if(!q?.started||q.requirement!=='upgrade')return;const {items}=await api.questUpgradeCandidates(id(),q.id,q.stepIndex);upgradeSelection={character:id(),quest:q.id,step:q.stepIndex,items};});
-$('questStart').onclick=command(()=>api.startQuest(id(),selectedQuest().id));
+// „Akceptuj questa” jak w main: przyjęcie zadania od razu przechodzi z etapu rozmowy do pierwszego celu.
+$('questStart').onclick=()=>run(async()=>{
+ const character=id(),questId=selectedQuest().id;
+ await api.startQuest(character,questId);
+ const {catalog}=await api.questCatalog(character);
+ const q=catalog?.find(x=>x.id===questId);
+ if(q?.started&&q.requirement==='none'&&q.requirementReady!==false&&!q.rewards?.length&&!q.additionalItems?.length)await api.claimQuest(character,q.id,q.stepIndex);
+ await refresh();
+ if(world?.available){const next=await api.questCatalog(character);world={...world,catalog:next.catalog};}
+});
 $('questClimb').onclick=()=>{
  const q=selectedQuest();if(busy||!q?.started||q.requirement!=='climb')return;
  const characterId=id();busy=true;render();$('status').textContent='';
@@ -2651,7 +2762,8 @@ document.addEventListener('keydown',event=>{
   if(!interaction){if(!event.shiftKey)showPage('quests','Misje');return;}
   const {kind,target}=interaction;
   if(kind==='quest'){openWorldQuest(target.questId);return;}
-  if(kind==='boss'||kind==='dungeon'){$('encounterCards').querySelector('button')?.focus();return;}
+  if(kind==='boss'){bossOpen=true;renderWorldStation(world.map,world.position);$('forestBossFight')?.focus();return;}
+  if(kind==='dungeon'){$('worldBossSide')?.querySelector('[data-dungeon-enter]')?.focus();return;}
   const [select,button]=kind==='portal'?['portalId','portal']:['pickupId','pickupCollect'];
   $(select).value=target.id;
   if(!$(button).disabled)$(button).click();

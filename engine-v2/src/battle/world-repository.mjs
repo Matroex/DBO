@@ -1,5 +1,6 @@
 import {settleSpiritJob} from '../character/spirit-session.mjs';
 import {restoreVitals,saveVitals} from '../character/current-vitals.mjs';
+import {bossAvailability} from './boss-availability.mjs';
 // Internal service only. The caller must authorize the character and construct state from trusted content.
 function validateState(s){
  if(!s||typeof s!=='object'||!['running','finished'].includes(s.status)||!Number.isFinite(s.started)||!Number.isFinite(s.processedThrough)||s.processedThrough<s.started||!Array.isArray(s.enemies)||!s.hero)throw Error('Invalid world battle state');
@@ -23,6 +24,7 @@ export async function startWorldBattle(pool,{characterId,revisionId,encounterId,
  if(data[encounterId]?.mode!=='boss'||!Number.isSafeInteger(rules?.maxWins)||rules.maxWins<1||typeof rules.timeZone!=='string')throw Error('Invalid boss rules');
  const used=Number((await c.query("SELECT count(*)+COALESCE((SELECT used FROM legacy_boss_daily_usage WHERE character_id=$1 AND boss_id=$2 AND victory_day=(now() AT TIME ZONE $3)::date),0) AS count FROM boss_victories WHERE character_id=$1 AND boss_id=$2 AND victory_day=(now() AT TIME ZONE $3)::date",[characterId,encounterId,rules.timeZone])).rows[0].count);
  if(used>=rules.maxWins)throw Error('Daily boss victory limit');
+ if((await bossAvailability(c,{characterId,bossId:encounterId,revisionId})).respawnAt)throw Error('boss_respawning');
  }
  const q=await c.query("INSERT INTO active_world_battles(character_id,revision_id,encounter_id,state) VALUES($1,$2,$3,$4::jsonb) RETURNING *",[characterId,revisionId,encounterId,JSON.stringify(state)]);
  await saveVitals(c,characterId,state.hero);

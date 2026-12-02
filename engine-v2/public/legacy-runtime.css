@@ -295,3 +295,21 @@ body :is(.gold-button,button.primary,.world-action:not(.secondary)){background:l
 #game #engineBattlePanel #battleEnemies .realm-mob-face{display:block;width:52px;height:48px;float:left;object-fit:cover;object-position:center;margin:0 9px 7px 0;border:1px solid #ae8b53;border-radius:4px}
 #game #engineBattlePanel .world-summary-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(max-width:680px){#game #engineBattlePanel .world-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Panel bossa jak w main (world.js mode 'forestBoss', style.css .dbi-quest-panel). */
+#game #worldSide .dbi-quest-panel{display:flex;flex-direction:column;gap:10px;padding:4px;flex:none;color:#ece3d4}
+#game #worldSide .dbi-quest-panel .dbi-quest-title{display:flex;align-items:center;gap:7px;margin:0;padding:16px 12px 12px;border:0;border-bottom:1px solid #ca9653;border-radius:0;box-shadow:none;background:linear-gradient(90deg,#0d1a2a 30%,#0c1829aa 74%,transparent),var(--region-art) right center/cover;color:#ffdf9a;font:700 22px/1.16 Georgia,serif}
+#game #worldSide .dbi-quest-panel .dbi-quest-story{min-height:0;white-space:normal;font:15px/1.5 Georgia,serif;color:#e5e6e1;border:0;border-left:2px solid #ba8c4d;border-radius:0;padding:8px 13px;background:linear-gradient(110deg,#223448,#101e2c)}
+#game #worldSide .dbi-quest-panel .dbi-quest-story p{margin:5px 0 9px}
+#game #worldSide .dbi-quest-panel .world-quest-progress{border:1px solid #6d6856;border-left:3px solid #c29752;padding:9px 11px;background:#142437;color:#f6e8cd}
+#game #worldSide .dbi-quest-panel .world-mobs{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;max-height:none;overflow:visible}
+#game #worldSide .dbi-quest-panel .world-mob{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;gap:4px 6px;padding:4px;border-radius:7px 2px;background:linear-gradient(130deg,#1d3046,#0b1728);border:1px solid #62748c}
+#game #worldSide .dbi-quest-panel .world-mob-select{display:flex;align-items:center;gap:8px;color:#fff0d6;font:600 15px/1.15 Georgia,serif;background:none;border:0;padding:5px}
+#game #worldSide .dbi-quest-panel .world-mob-level{color:#e9c78b;font:600 13px Georgia,serif;white-space:nowrap}
+#game #worldSide .dbi-quest-panel #forestBossAttempts{margin:0 4px;color:#ced9e4}
+#game #worldSide .dbi-quest-buttons{display:flex;flex-wrap:wrap;gap:6px;padding:7px 0}
+#game #worldSide .dbi-quest-buttons .world-action{flex:1 1 auto;padding:9px;font:700 15px Georgia,serif}
+#game #worldSide .dbi-quest-panel :is(.dbi-quest-goal,.dbi-quest-rewards){border:1px solid #6d6856;border-left:3px solid #c29752;padding:9px 11px;background:#142437;color:#f6e8cd}
+#game #worldSide .dbi-quest-panel .dbi-quest-goal.done{border-left-color:#8bb895}
+#game #worldSide .dbi-quest-panel .world-quest-chest{width:38px;height:38px;object-fit:contain;vertical-align:middle;margin:0 5px}
+#game #worldSide .dbi-quest-panel [data-dungeon-limit]{margin:0 4px;color:#ced9e4}
