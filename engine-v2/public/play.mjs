@@ -3,7 +3,7 @@ import {drawWorldGround,drawWorldScenery,drawWorldMarker,mapBadge,questMarkerHei
 import {createPlayerApi} from '/player-api.mjs';
 import {storyBattleView} from '/story-battle-view.mjs';
 import {canPlaceCombatMove} from '/combat-placement.mjs';
-import {nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,worldInteraction,worldCamera,spriteDirection} from '/movement-input.mjs';
+import {nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,worldInteraction,questsInRange,talkAnchor,worldCamera,spriteDirection} from '/movement-input.mjs';
 import {bagPage,canEquip,placeBagCell,bagOccupancy,fitsBag,isTallItem} from '/inventory-view.mjs';
 import {itemArtMarkup,bindTooltip,itemActions,hideItemPopups,setDragging,qualityIndex,planLabel,raceLabel,tooltipMarkup,artSource,QUALITY,positionPopup,esc as escapeHtml} from '/legacy-ui.mjs';
 import {isNearWorldEncounter} from '/world-encounter-geometry.mjs';
@@ -30,7 +30,7 @@ const selectedQuest=()=>world?.catalog?.find(q=>q.id===$('questId').value);
 const id=()=>$('character').value;
 function lines(target,values){$(target).replaceChildren(...values.map(value=>{const p=document.createElement('p');p.textContent=value;return p;}));}
 const menuGroups=[['POSTAĆ',[['Pulpit','dashboard'],['Statystyki','stats'],['Profil Postaci','profile'],['Walka','combat'],['Ekwipunek','inventory'],['Misje','quests'],['Aktywności','daily']]],['AKTYWNOŚCI',[['Turniej','tournament'],['Event','event'],['Pole bitwy','arena'],['Trening','training'],['Rozwój Duchowy','spirit'],['Szybka podróż','fast-travel']]],['WZMOCNIENIA',[['Techniki','techniques'],['Umiejętności','skills'],['Smocze kule','dragon-balls'],['Ulepszanie','smith'],['Kowalstwo','smith']]]];
-let currentPage='dashboard',currentLabel='Pulpit',guildRequest=0,worldQuestId=null;
+let currentPage='dashboard',currentLabel='Pulpit',guildRequest=0,worldQuestId=null,worldQuestAnchor=null;
 function setJournalDetail(open=false){
  $('questJournal').hidden=open;
  $('questPanelHost').hidden=!open;
@@ -48,6 +48,9 @@ function setWorldQuest(id=null){
 }
 
 function openWorldQuest(id){
+ const anchor=questsInRange(world).find(q=>q.questId===id);
+ if(!anchor){$('gameStatus').textContent='Podejdź bliżej, aby porozmawiać.';return;}
+ worldQuestAnchor=anchor;
  $('questId').value=id;
  upgradeSelection=null;
  setWorldQuest(id);
@@ -1650,9 +1653,7 @@ let encounterStation=null;
 function nearbyWorldInteraction(skipPickups=false){
  const p=world?.position,map=world?.map;
  if(!p||p.mapId!==map?.id)return null;
- const quests=questMapMarkers(world).map(q=>({q,distance:Math.hypot(q.x-p.x,q.y-p.y)}))
-  // Zasięg rozmowy jak w main (world.js): 70 px przy Opiekunie Laguny, 55 px przy pozostałych NPC.
-  .filter(({distance})=>distance<(map.id==='laguna'?70:55)).sort((a,b)=>a.distance-b.distance).map(({q})=>q);
+ const quests=questsInRange(world);
  const station=(map.markers??[]).find(marker=>encounterStation===map.id+':'+marker.kind);
  return worldInteraction({quests,portals:nearbyPortals(p,map),pickups:nearbyPickups(),station},skipPickups);
 }
@@ -1790,6 +1791,8 @@ function renderWorld(){
   const m=w.map;
   lines('worldState',[m.name,m.geometryApproved?'Geometria zatwierdzona':'Geometria niezatwierdzona — ruch zablokowany',...(p?[p.x+', '+p.y]:[]),...m.portals.map(p=>'Portal '+p.id+' → '+p.to),...m.encounters.map(e=>e.name+' · '+e.id),...(b?['Walka: '+b.status+' · '+b.encounterId,'HP: '+b.hero.hp+'/'+b.hero.maxHp,'Pokonani: '+b.kills,...b.pendingLoot.map(i=>i.definitionId+' ×'+i.quantity)]:[])]);
  }
+ // Jak w main: okno NPC znika po wyjściu z zasięgu.
+ if(worldQuestId&&!(worldQuestAnchor=talkAnchor(w,worldQuestAnchor)))setWorldQuest();
  renderQuestJournal(w);
  $('worldCommands').disabled=$('questCommands').disabled=busy||!w?.available;
  preserveOptions('questId',(w?.catalog??[]).map(q=>[q.id,q.name+(q.started?' · etap '+(q.stepIndex+1):' · nowe')]));

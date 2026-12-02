@@ -26,6 +26,22 @@ export function questMapMarkers(world){
   return [{kind:'quest',questId:q.id,x:p.x,y:p.y,label:p.label||q.name,...(p.targetKind?{targetKind:p.targetKind}:{}),started:q.started===true,ready:q.requirementReady===true}];
  });
 }
+// Zasięg rozmowy jak w main (world.js): 60 px od punktu z edytora, 70 px przy NPC Laguny, 55 px przy pozostałych.
+export function questsInRange(world){
+ const p=world?.position,mapId=world?.map?.id;
+ if(!p||p.mapId!==mapId)return [];
+ return questMapMarkers(world)
+  .map(q=>({...q,mapId,range:world.catalog.find(c=>c.id===q.questId).point?60:mapId==='laguna'?70:55,distance:Math.hypot(q.x-p.x,q.y-p.y)}))
+  .filter(q=>q.distance<q.range).sort((a,b)=>a.distance-b.distance);
+}
+// Otwarte okno rozmowy zostaje, póki gracz jest w zasięgu znacznika albo miejsca rozmowy (po zmianie etapu znacznik może się przenieść).
+export function talkAnchor(world,anchor){
+ const p=world?.position;
+ if(!anchor||!p||!world.map)return anchor;
+ const near=questsInRange(world).find(q=>q.questId===anchor.questId);
+ if(near)return near;
+ return anchor.mapId===world.map.id&&p.mapId===anchor.mapId&&Math.hypot(anchor.x-p.x,anchor.y-p.y)<anchor.range?anchor:null;
+}
 export function mapMarkers(world){
  const map=world?.map;
  if(!map||![map.width,map.height].every(n=>Number.isFinite(n)&&n>0))return [];

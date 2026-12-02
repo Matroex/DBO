@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {movementTarget,nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,movementDistance,worldInteraction} from '../src/client/movement-input.mjs';
+import {movementTarget,nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,movementDistance,worldInteraction,questsInRange,talkAnchor} from '../src/client/movement-input.mjs';
 const map={id:'a',width:100,height:100,geometryApproved:true},p={mapId:'a',x:50,y:50};
 test('diagonal input has the same travel distance as straight movement',()=>{
  const target=movementTarget(p,map,new Set(['right','up']));
@@ -60,4 +60,21 @@ test('map E follows the original interaction order and Shift+E skips ground item
  assert.deepEqual(worldInteraction({pickups:[pickup],quests:[quest]}),{kind:'pickup',target:pickup});
  assert.deepEqual(worldInteraction({pickups:[pickup],quests:[quest]},true),{kind:'quest',target:quest});
  assert.equal(isQuestShortcut({key:'E',shiftKey:true},{allowShift:true}),true);
+});
+
+test('quest talk range matches main and the open dialog closes outside it',()=>{
+ const at=(x,mapId='laguna',point=null)=>({position:{mapId,x,y:100},map:{id:mapId,width:1000,height:1000,markers:[{kind:'npc',questId:'q',x:200,y:100}]},catalog:[{id:'q',name:'Q',point}]});
+ assert.equal(questsInRange(at(131)).length,1);
+ assert.equal(questsInRange(at(130)).length,0);
+ assert.equal(questsInRange(at(145,'forest')).length,0);
+ assert.equal(questsInRange(at(146,'forest')).length,1);
+ const editor={x:200,y:100};
+ assert.equal(questsInRange(at(141,'forest',editor)).length,1);
+ assert.equal(questsInRange(at(140,'forest',editor)).length,0);
+ const anchor=questsInRange(at(190))[0];
+ assert.ok(talkAnchor(at(150),anchor));
+ assert.equal(talkAnchor(at(130),anchor),null);
+ assert.equal(talkAnchor(at(190,'forest'),{...anchor,questId:'gone'}),null);
+ const moved=at(190);moved.map.markers[0].x=900;
+ assert.equal(talkAnchor(moved,anchor),anchor);
 });
