@@ -1,14 +1,19 @@
-// Server-authoritative player transport. Never stores credentials or progression in browser storage.
+// Server-authoritative player transport. Never stores passwords or progression; only the session token, so F5 keeps the player logged in.
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const combatMode=mode=>{if(!['story','pvp'].includes(mode))throw Error('invalid_combat_mode');return mode;};
-export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch}={}){
- let token=null;
+export const sessionIdleMs=20*60*1000;
+export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=null,now=Date.now}={}){
+ const key='dboidle_session';
+ let token=null,activeAt=0,touchedAt=0;
+ try{const saved=JSON.parse(storage?.getItem(key));if(typeof saved?.token==='string'&&now()-saved.activeAt<sessionIdleMs){token=saved.token;activeAt=saved.activeAt;}}catch{}
+ const save=()=>{try{if(token)storage?.setItem(key,JSON.stringify({token,activeAt}));else storage?.removeItem(key);}catch{}};
+ const expired=()=>!!token&&now()-activeAt>=sessionIdleMs;
  async function request(path,{method='GET',body,authenticated=true}={}){
   if(authenticated&&!token)throw Object.assign(Error('unauthorized'),{status:401});
   const response=await fetchImpl(baseUrl.replace(/\/$/,'')+'/api/v1'+path,{method,cache:'no-store',headers:{...(authenticated?{Authorization:'Bearer '+token}:{}),...(body!==undefined?{'Content-Type':'application/json'}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{})});
   const data=await response.json();
   if(!response.ok){
-   if(authenticated&&response.status===401)token=null;
+   if(authenticated&&response.status===401){token=null;save();}
    throw Object.assign(Error(data.error??'request_failed'),{status:response.status});
   }
   return data;
@@ -18,8 +23,17 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch}={}){
  return {
   authenticated:()=>!!token,
   register:(login,password)=>request('/auth/register',{method:'POST',body:{login,password},authenticated:false}),
-  async login(login,password){token=null;const data=await request('/auth/login',{method:'POST',body:{login,password},authenticated:false});if(typeof data.token!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(data.token))throw Error('invalid_session');token=data.token;},
-  async logout(){try{if(token)await request('/auth/logout',{method:'POST'});}finally{token=null;}},
+  expired,
+  // Wywoływane przy akcji gracza (nie przy odpytywaniu w tle); serwer dostaje sygnał najwyżej co 30 s.
+  async activity(){
+   if(!token||expired())return;
+   activeAt=now();save();
+   if(activeAt-touchedAt<30000)return;
+   touchedAt=activeAt;
+   try{await request('/auth/touch',{method:'POST'});}catch{}
+  },
+  async login(login,password){token=null;save();const data=await request('/auth/login',{method:'POST',body:{login,password,game:true},authenticated:false});if(typeof data.token!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(data.token))throw Error('invalid_session');token=data.token;activeAt=touchedAt=now();save();},
+  async logout(){try{if(token)await request('/auth/logout',{method:'POST'});}finally{token=null;save();}},
   me:()=>request('/auth/me'),
   searchGmMail:(kind,query)=>post('/gm/mail/search',{kind,query}),
   grantGmItem:input=>post('/gm/items/grant',input),

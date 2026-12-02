@@ -89,3 +89,19 @@ test('character snapshot waits for spiritual settlement before reading other pan
  assert.equal(view.training,null);
  assert.ok(calls.some(url=>url.endsWith('/combat-stats')));
 });
+
+test('session survives reload, is extended only by player activity and ends after 20 idle minutes',async()=>{
+ const data=new Map(),storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
+ let time=1000;const calls=[];
+ const options={storage,now:()=>time,fetchImpl:async(url,opts)=>{calls.push([url,opts]);return {ok:true,json:async()=>url.endsWith('/login')?{token}:{}};}};
+ await createPlayerApi(options).login('test','password');
+ assert.equal(JSON.parse(calls[0][1].body).game,true);
+ const reloaded=createPlayerApi(options);assert.equal(reloaded.authenticated(),true);
+ await reloaded.profile(id);assert.equal(calls.filter(([u])=>u.endsWith('/touch')).length,0);
+ time+=19*60000;await reloaded.activity();await reloaded.activity();
+ assert.equal(calls.filter(([u])=>u.endsWith('/touch')).length,1);
+ time+=19*60000;assert.equal(reloaded.expired(),false);assert.equal(createPlayerApi(options).authenticated(),true);
+ time+=60000;assert.equal(reloaded.expired(),true);await reloaded.activity();assert.equal(reloaded.expired(),true);
+ assert.equal(createPlayerApi(options).authenticated(),false);
+ await reloaded.logout();assert.equal(data.size,0);
+});

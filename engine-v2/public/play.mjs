@@ -12,7 +12,8 @@ let inventoryPage=1;
 import {pendingLootBattle,receiveBattleLoot} from '/loot-receipt.mjs';
 import {openTowerDialog} from '/tower-dialog.mjs';
 import {remainingSeconds,formatRemaining,activityRefreshDue,battleRefreshDue} from '/activity-clock.mjs';
-const api=createPlayerApi(),$=id=>document.getElementById(id);
+const tabStorage=(()=>{try{return sessionStorage;}catch{return null;}})(),characterKey='dboidle_character';
+const api=createPlayerApi({storage:tabStorage}),$=id=>document.getElementById(id);
 const worldForms=createWorldForms();
 let worldFormsOwner=null;
 for(const control of ['movementPad','worldPortalControls'])$('worldMapControls').append($(control));
@@ -24,6 +25,7 @@ function preserveOptions(id,values){const previous=$(id).value;options(id,values
 options('attribute',Object.entries(labels).slice(0,5));options('hours',[1,2,3,4,5,6].map(n=>[n,n]));options('minutes',[1,5,30,60,120].map(n=>[n,n===60?'1 godzina':n===120?'2 godziny':n+' minut']));$('minutes').value='60';options('slot',slots.map(s=>[s,s]));
 let busy=false,view=null,world=null,upgradeSelection=null,layout=null,lastActivityRefresh=0,lastBattleAttempt=0,battlePollPaused=false,lootRecovery=null,lootReceipt=null;
 let battlePollTask=null;
+let restoring=false;
 const selectedQuest=()=>world?.catalog?.find(q=>q.id===$('questId').value);
 const id=()=>$('character').value;
 function lines(target,values){$(target).replaceChildren(...values.map(value=>{const p=document.createElement('p');p.textContent=value;return p;}));}
@@ -993,14 +995,14 @@ function render(){
  const authenticated=api.authenticated(),playing=authenticated&&Boolean(id()&&view);
  if(!playing&&$('engineBattlePanel').open)$('engineBattlePanel').close();
  $('auth').hidden=authenticated;
- $('roster').hidden=!authenticated||playing;
+ $('roster').hidden=!authenticated||playing||restoring;
  $('game').hidden=!playing;
  for(const b of document.querySelectorAll('button'))b.disabled=busy||b.dataset.pending==='1';
  $('storyBattleClose').disabled=false;
  $('character').disabled=busy;
  updateSlotPurchase();
  $('switchCharacter').disabled=$('logout').disabled=busy||smithLocked();
- $('diagnosticHeader').hidden=!!view;$('engineRoot').classList.toggle('playing',!!view&&!!id()&&api.authenticated());
+ $('diagnosticHeader').hidden=!!view||restoring;$('engineRoot').classList.toggle('playing',!!view&&!!id()&&api.authenticated());
  if(!view)return;
  renderHud();
  renderWorld();
@@ -2308,7 +2310,7 @@ function questTargetName(target){
  const item=(view?.inventory?.items??[]).find(i=>i.definition_id===target);if(item?.definition?.name)return item.definition.name;
  return target;
 }
-async function refresh(){upgradeSelection=null;if(!id()){view=world=null;return;}const character=id();const next=await api.snapshot(character);const nextWorld=await api.worldSnapshot(character);if(id()!==character)return;view=next;world=nextWorld;lastActivityRefresh=Date.now();lastBattleAttempt=Date.now();battlePollPaused=false;}
+async function refresh(){upgradeSelection=null;if(!id()){view=world=null;return;}const character=id();const next=await api.snapshot(character);const nextWorld=await api.worldSnapshot(character);if(id()!==character)return;view=next;world=nextWorld;lastActivityRefresh=Date.now();lastBattleAttempt=Date.now();battlePollPaused=false;tabStorage?.setItem(characterKey,character);}
 let characterSlots=null;
 function updateSlotPurchase(){
  const payer=characterSlots?.payers.find(row=>row.id===$('slotPayer').value),price=BigInt(characterSlots?.price??50);
@@ -2460,8 +2462,8 @@ $('create').onsubmit=event=>{
   }
  });
 };
-$('switchCharacter').onclick=()=>{if(smithLocked())return;resetGuildView();resetSmith();return run(async()=>{$('character').value='';view=world=null;layout=null;lootRecovery=lootReceipt=null;await roster();});};
-$('logout').onclick=()=>{if(smithLocked())return;resetGuildView();resetSmith();return run(async()=>{try{await api.logout();}finally{layout=null;lootRecovery=lootReceipt=null;view=world=null;options('character',[]);restoreRememberedLogin();authMode(false);}});};
+$('switchCharacter').onclick=()=>{if(smithLocked())return;resetGuildView();resetSmith();tabStorage?.removeItem(characterKey);return run(async()=>{$('character').value='';view=world=null;layout=null;lootRecovery=lootReceipt=null;await roster();});};
+$('logout').onclick=()=>{if(smithLocked())return;resetGuildView();resetSmith();hadSession=false;tabStorage?.removeItem(characterKey);return run(async()=>{try{await api.logout();}finally{layout=null;lootRecovery=lootReceipt=null;view=world=null;options('character',[]);restoreRememberedLogin();authMode(false);}});};
 $('character').onchange=()=>{resetGuildView();inventoryPage=1;layout=null;lootRecovery=lootReceipt=null;view=world=null;run(refresh);};
 const command=fn=>()=>run(async()=>{await fn();await refresh();});
 $('bagPrev').onclick=()=>{if(!busy&&view){inventoryPage--;renderInventory();}};
@@ -2775,12 +2777,12 @@ let moving=false,moveTimer=0;
 function clearMovement(){movementKeys.clear();movementPointers.clear();}
 function movementAllowed({whileBusy=false}={}){return currentPage==='world'&&api.authenticated()&&view&&world?.available&&world.map?.geometryApproved&&world.position&&(whileBusy||!busy)&&!document.hidden&&!view.training&&view.spirit?.session?.status!=='active'&&world.battle?.status!=='running'&&!document.querySelector('dialog[open]');}
 document.addEventListener('keydown',event=>{
- if(isQuestShortcut(event,{allowShift:currentPage==='world'})&&api.authenticated()&&view&&id()&&!busy&&!document.querySelector('dialog[open]')){
+ // E to tylko interakcja na mapie (NPC, portal, boss, łup); nie otwiera dziennika misji.
+ if(currentPage==='world'&&isQuestShortcut(event,{allowShift:true})&&api.authenticated()&&view&&id()&&!busy&&!document.querySelector('dialog[open]')){
   event.preventDefault();
-  if(currentPage!=='world'){showPage('quests','Misje');return;}
   if(!movementAllowed())return;
   const interaction=nearbyWorldInteraction(event.shiftKey);
-  if(!interaction){if(!event.shiftKey)showPage('quests','Misje');return;}
+  if(!interaction)return;
   const {kind,target}=interaction;
   if(kind==='quest'){openWorldQuest(target.questId);return;}
   if(kind==='boss'){bossOpen=true;renderWorldStation(world.map,world.position);$('forestBossFight')?.focus();return;}
@@ -3057,4 +3059,31 @@ new ResizeObserver(()=>{
  worldCanvas.width=width;worldCanvas.height=height;renderWorldOverview();
 }).observe(worldFrame);
 
+// Sesja: po 20 min bez akcji gracza wylogowanie; ramki kowala i kreatora też liczą się jako akcja.
+let hadSession=api.authenticated();
+const watchActivity=target=>{for(const type of ['pointerdown','keydown','wheel'])target?.addEventListener(type,()=>void api.activity(),{capture:true,passive:true});};
+watchActivity(document);
+for(const frame of ['smithFrame','gmStudioFrame'])$(frame).addEventListener('load',()=>watchActivity($(frame).contentDocument));
+setInterval(()=>{
+ if(api.authenticated()&&!api.expired()){hadSession=true;return;}
+ if(!hadSession||busy)return;
+ hadSession=false;tabStorage?.removeItem(characterKey);
+ for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close();
+ resetGuildView();resetSmith();
+ void run(async()=>{try{await api.logout();}catch{}finally{layout=null;lootRecovery=lootReceipt=null;view=world=null;options('character',[]);restoreRememberedLogin();authMode(false);$('message').textContent='Sesja wygasła. Zaloguj się ponownie.';}});
+},5000);
+
 render();
+// Po F5 wracamy od razu do gry tą samą postacią, bez migania logowaniem i wyborem postaci.
+if(api.authenticated()){
+ const saved=tabStorage?.getItem(characterKey);
+ restoring=!!saved;
+ void run(async()=>{
+  try{
+   if(restoring)$('status').textContent='Wczytywanie gry…';
+   await roster();
+   if(saved&&[...$('character').options].some(option=>option.value===saved)){$('character').value=saved;await refresh();void showTrainingPreview();}
+   $('status').textContent='';
+  }finally{restoring=false;}
+ });
+}
