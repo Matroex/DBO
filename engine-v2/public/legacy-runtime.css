@@ -145,10 +145,40 @@
 .world-mob-stats-tip>div:last-child{border-bottom:0}
 .world-mob-stats-trigger{appearance:none;-webkit-appearance:none;border:0;outline:0;background:transparent;box-shadow:none;padding:0;margin:0;line-height:1}
 .world-mob-stats-trigger:focus-visible{outline:1px solid #bd9954;outline-offset:2px}
-#game #encounterCards .world-mob{display:grid;grid-template-columns:minmax(0,1fr) 25px;grid-template-rows:1fr 1fr;gap:1px 3px;align-items:center}
-#game #encounterCards .world-mob-select{grid-row:1/3;align-self:stretch;min-width:0;display:flex;align-items:center;gap:8px;text-align:left;background:transparent;border:0;color:inherit;font:inherit;cursor:pointer;padding:0}
-#game #encounterCards :is(.world-mob-info,.world-mob-stats-trigger){width:24px;min-width:0;height:24px;margin:0;padding:0;font-size:15px;border:0;background:transparent;color:#e4b868}
+/* Panel expowiska jak w main (css/style.css, widok „tent”). */
+#game #worldSide[data-station="mob"]{
+ --cut:8px;display:flex;flex-direction:column;overflow:hidden;height:calc(clamp(390px,63vh,660px) + 60px);padding:6px;border:1px solid #d5a35b;border-radius:0;
+ box-shadow:inset 0 0 0 3px #101f30,inset 0 0 0 4px #736043;
+ clip-path:polygon(var(--cut) 0,calc(100% - var(--cut)) 0,100% var(--cut),100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,var(--cut) 100%,0 calc(100% - var(--cut)),0 var(--cut));
+ background:linear-gradient(135deg,#d9a95f 6px,transparent 7px),linear-gradient(225deg,#d9a95f 6px,transparent 7px),linear-gradient(315deg,#d9a95f 6px,transparent 7px),linear-gradient(45deg,#d9a95f 6px,transparent 7px),linear-gradient(140deg,#1b3046,#091827 65%) #0a1727;
+}
+#game #worldSide[data-station="mob"][data-station]::after{flex:0 0 clamp(24px,6vh,60px);min-height:0}
+#game #worldSide[data-station="mob"] :is(#worldInteraction,#worldEncounterPanel,#worldCommands){display:flex;flex-direction:column;flex:1 1 0;min-height:0;min-width:0;margin:0;padding:0;border:0;background:none}
+#game #worldSide[data-station="mob"] :is(#worldInteraction,#worldEncounterPanel,#worldCommands)[hidden]{display:none}
+#game #worldSide[data-station="mob"] .encounter-heading{flex:none}
+#game #worldSide[data-station="mob"] #worldEncounterDescription{flex:none;margin:9px 14px;color:#ced9e4;font:12px/1.5 "Segoe UI",Arial,sans-serif}
+#game #worldSide[data-station="mob"] #worldEncounterCount{flex:none;margin:9px 14px;color:#ced9e4;font:16px "Segoe UI",Arial,sans-serif}
+#game #encounterCards{display:flex;flex-direction:column;flex:1 1 0;gap:6px;min-height:0;max-height:none;margin:0;padding:4px;overflow-y:auto;scrollbar-gutter:stable;scrollbar-color:#586d82 #101b29}
+#game #encounterCards .world-mob{
+ --cut:8px;display:grid;grid-template-columns:minmax(0,1fr) 25px;grid-template-rows:1fr 1fr;gap:1px 3px;align-items:center;flex:none;box-sizing:border-box;min-height:70px;padding:4px;
+ border:1px solid #62748c;border-radius:0;color:#e6d5b0;font-size:12px;
+ clip-path:polygon(var(--cut) 0,calc(100% - var(--cut)) 0,100% var(--cut),100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,var(--cut) 100%,0 calc(100% - var(--cut)),0 var(--cut));
+ background:linear-gradient(130deg,#1d3046,#0b1728);
+}
+#game #encounterCards .world-mob.selected{border-color:#ffbf59;box-shadow:inset 0 0 6px #f58b27,0 0 4px #ed8c32;background:linear-gradient(135deg,#ffbc56 6px,transparent 7px),linear-gradient(125deg,#674323,#241c18) #44301e}
+#game #encounterCards .world-mob-select{grid-row:1/3;align-self:stretch;display:flex;align-items:center;gap:8px;width:100%;min-width:0;min-height:65px;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;color:#fff0d6;font:600 15px/1.15 Georgia,serif;text-align:left;cursor:pointer}
+#game #encounterCards .encounter-portrait{display:grid;place-items:center;flex:0 0 34%;height:62px;overflow:hidden;border:1px solid #a68d65;border-radius:6px;background:linear-gradient(#0b1c2b55,#13263b99),var(--region-art) center/cover}
+#game #encounterCards .encounter-portrait img{width:100%;height:100%;object-fit:cover}
+#game #encounterCards .encounter-name{color:#fff3dc;font:700 clamp(14px,1.1vw,19px)/1.12 Georgia,serif;overflow-wrap:anywhere}
+#game #encounterCards .encounter-name small{display:block;margin-top:6px;color:#ffcf74;font:600 14px Georgia,serif}
 #game #encounterCards .world-mob-stats-wrap{display:grid;place-items:center}
+#game #encounterCards :is(.world-mob-info,.world-mob-stats-trigger){width:24px;min-width:0;min-height:0;height:24px;margin:0;padding:0;border:0;background:none;box-shadow:none;color:#e4b868}
+#game #encounterCards .world-mob-info{font-size:20px;font-weight:700}
+#game #encounterCards .world-mob-stats-trigger{font-size:13px;color:#fff}
+#game #worldSide[data-station="mob"] .world-side-actions{flex:none;margin:0;padding:12px;border:0;background:none}
+#game #worldSide[data-station="mob"] #battleStart{width:100%;min-height:60px;margin:0;color:#ffedc5;border:3px double #ffc55b;border-radius:9px 3px;background:linear-gradient(#91501b,#502c19 58%,#8d4818);font:700 24px Georgia,serif}
+#game #worldSide[data-station="mob"] #battleStart:disabled{opacity:.55}
+@media(max-width:850px){#game #worldSide[data-station="mob"]{height:calc(clamp(300px,56vh,480px) + 60px)}}
 /* Okno walki — reguły z main/css/style.css nieobecne w engine-atlas.css */
 @keyframes world-damage-rise{0%{opacity:0;transform:translate(-50%,8px)}20%{opacity:1}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-22px)}}
 .world-battle{margin-top:18px;background:#202527;border:1px solid #826b40;padding:18px 20px;color:#e8e1d4}

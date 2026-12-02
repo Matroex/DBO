@@ -4362,15 +4362,12 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 }
 #game #worldSide[data-region="mountainLake"] .encounter-heading{background:linear-gradient(90deg,#0d1a2a 35%,transparent 86%),url('/engine-art/ui/mapa/jaskinia.webp') right center/auto 100% no-repeat}
 #game #worldSide .encounter-heading::before{content:"";width:1.55em;height:1.05em;flex:none;background:url('/engine-art/ui/mapa/gory.webp') center/contain no-repeat;mix-blend-mode:lighten}
-#game #worldSide #worldCommands{margin:0 0 6px;padding:6px;border:0;background:none;min-width:0}
-#game #worldSide .world-mobs{display:grid;gap:6px}
-#game #worldSide .world-mob-select{
+#game #worldSide .dbi-quest-panel .world-mob-select{
  display:flex;width:100%;margin:0;padding:4px;gap:8px;align-items:center;min-height:70px;text-align:left;
  border:1px solid #62748c;border-radius:7px 2px;background:linear-gradient(130deg,#1d3046,#0b1728);
  color:#fff3dc;
 }
-#game #worldSide .world-mob-select.selected{background:linear-gradient(110deg,#5b391d,#352318);border-color:#ffbf59;box-shadow:inset 0 0 6px #f58b27}
-#game #worldSide .encounter-portrait{
+#game #worldSide .dbi-quest-panel .encounter-portrait{
  flex:0 0 34%;width:34%;height:62px;object-fit:cover;object-position:center 30%;
  border:1px solid #a68d65;border-radius:6px;background:#102336;
 }
@@ -4378,9 +4375,6 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
  display:block;width:100%;height:clamp(72px,12vw,160px);object-fit:cover;object-position:center 30%;
  border:1px solid #536d85;border-radius:5px;margin-bottom:8px;
 }
-#game #worldSide .encounter-name{font:700 clamp(14px,1.1vw,19px)/1.12 Georgia,serif;overflow-wrap:anywhere}
-#game #worldSide .encounter-name small{display:block;color:#ffcf74;font:600 14px Georgia,serif;margin-top:6px}
-#game #worldSide #battleStart{width:100%;margin:0}
 #game #worldSide .world-side-actions{padding:4px 0}
 #game #worldCoords{font-size:11px}
 @media(any-pointer:fine) and (hover:hover){#game #movementPad{display:none}}
@@ -4453,12 +4447,8 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 }
 #game #worldSide .region-icon{display:grid;place-items:center;height:29px;border:1px solid #816c4d;border-radius:4px;background:radial-gradient(at 50% 80%,#384957,#0a1422);color:#ffc977}
 #game #worldSide .world-diagnostics{display:none}
-#game #worldSide #worldEncounterDescription{margin:8px 12px;color:#ced9e4;font-size:13px}
-#game #worldSide .world-mobs{max-height:calc(var(--scene-height) - 155px);overflow-y:auto;scrollbar-width:thin;padding:2px}
-#game #worldSide .world-mob-select{min-height:52px}
-#game #worldSide .encounter-portrait{height:45px}
-#game #worldSide .encounter-name small{margin-top:3px}
-#game #worldSide #battleStart:disabled{opacity:.55}
+#game #worldSide .dbi-quest-panel .world-mob-select{min-height:52px}
+#game #worldSide .dbi-quest-panel .encounter-portrait{height:45px}
 #game .world-map-controls{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;margin:5px 0}
 #game .world-map-controls #worldPortalControls{display:flex;gap:6px;align-items:center}
 #game .world-map-controls label{margin:0}
@@ -4499,8 +4489,6 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 #game .gm-tool :is(button,select){min-height:33px}
 #game .gm-tool [role="status"]:empty{display:none}
 @media(max-width:940px){#game .gm-layout{grid-template-columns:minmax(0,1fr)}}
-
-#game #worldSide #worldEncounterCount{margin:0 12px 4px;color:#ffe1a8;font-size:12px;font-weight:650}
 
 /* Dziennik w pełnej szerokości otwiera szczegóły po wybraniu karty. */
 #game .engine-mission-layout{display:block}

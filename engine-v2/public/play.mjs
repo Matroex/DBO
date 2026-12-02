@@ -1550,7 +1550,7 @@ function renderEncounterCards(encounters){
   const button=document.createElement('button');button.type='button';button.className='world-mob-select';
   button.dataset.encounterId=encounter.id;
   if(encounter.slot!==undefined)button.dataset.mobSlot=String(encounter.slot);
-  const portrait=enemyPortrait(encounter.name,'encounter-portrait');
+  const portrait=document.createElement('span');portrait.className='encounter-portrait';portrait.append(enemyPortrait(encounter.name,''));
   const name=document.createElement('span');name.className='encounter-name';name.textContent=encounter.name;
   if(encounter.requiredLevel||encounter.level){const details=document.createElement('small');details.textContent=encounter.requiredLevel?'Od poziomu '+encounter.requiredLevel+' · wejścia '+encounter.entriesRemaining+'/1':'Poz. '+encounter.level;name.append(details);}
   button.append(portrait,name);
