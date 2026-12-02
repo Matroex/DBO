@@ -11,19 +11,23 @@ export function publicWorldStatus(row){
   started:s.started,processedThrough:s.processedThrough,outcome:s.outcome??null,kills:s.kills,
   totalDamage:Number.isFinite(s.totalDamage)?s.totalDamage:null,log:Array.isArray(s.log)?s.log.slice(-60).flatMap(event=>event&&['hero','enemy'].includes(event.side)&&['attack','technique','bleed','dodge'].includes(event.kind)&&Number.isFinite(event.at)&&Number.isFinite(event.damage)?[{at:event.at,side:event.side,kind:event.kind,damage:event.damage,critical:event.critical===true}]:[]):[],
   lootCount:(s.pendingLoot??[]).reduce((sum,item)=>sum+(Number.isSafeInteger(item.quantity)&&item.quantity>0?item.quantity:0),0),
-  hero:{hp:s.hero.hp,ki:s.hero.ki,maxHp:s.hero.maxHp,maxKi:s.hero.maxKi,...(Number.isFinite(s.hero.greenUntil)?{greenRemainingMs:Math.max(0,s.hero.greenUntil-s.processedThrough)}:{})},
+  hero:{hp:s.hero.hp,ki:s.hero.ki,maxHp:s.hero.maxHp,maxKi:s.hero.maxKi,...(Number.isFinite(s.hero.greenUntil)?{greenRemainingMs:Math.max(0,s.hero.greenUntil-s.processedThrough)}:{}),...(s.hero.waveEnabled?{technique:{id:s.hero.techniqueId,remainingMs:Math.max(0,s.hero.nextWaveAt-s.processedThrough)||0}}:{})},
   enemies:s.enemies.map(e=>({id:e.id,slot:e.slot??null,hp:e.hp,maxHp:e.max,...(Number.isFinite(e.stunnedUntil)?{stunRemainingMs:Math.max(0,e.stunnedUntil-s.processedThrough)}:{}),...(Number.isFinite(e.bleedTicks)?{bleedTicks:Math.max(0,e.bleedTicks)}:{}),...(typeof e.name==='string'?{name:e.name}:{}),...(Number.isSafeInteger(e.level)?{level:e.level}:{})})),
-  earnedXp:s.earnedXp??'0',earnedGold:s.earnedGold??'0',lootClaimed:s.lootClaimed===true,pendingLoot:s.status==='finished'?(s.pendingLoot??[]).map((x,index)=>({index,definitionId:x.definitionId,qualityId:x.qualityId,quantity:x.quantity})):[]};
+  earnedXp:s.earnedXp??'0',earnedGold:s.earnedGold??'0',lootClaimed:s.lootClaimed===true,pendingLoot:s.status==='finished'?(s.pendingLoot??[]).map((x,index)=>({index,definitionId:x.definitionId,qualityId:x.qualityId,quantity:x.quantity})):[],
+  // Podgląd dropu w trakcie walki; pendingLoot (do odbioru) pojawia się dopiero po zakończeniu.
+  droppedLoot:row.status==='running'?(s.pendingLoot??[]).map(x=>({definitionId:x.definitionId,qualityId:x.qualityId,quantity:x.quantity})):[]};
 }
 export async function enrichWorldLoot(pool,row,status){
- if(!status?.pendingLoot?.length)return status;
- const ids=[...new Set(status.pendingLoot.map(i=>i.definitionId))];
+ const items=[...status?.pendingLoot??[],...status?.droppedLoot??[]];
+ if(!pool||!items.length)return status;
+ const ids=[...new Set(items.map(i=>i.definitionId))];
  const {rows}=await pool.query("SELECT definition_id,data FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=ANY($2::text[])",[row.revision_id,ids]);
  const defs=new Map(rows.map(r=>[r.definition_id,r.data]));
- return {...status,pendingLoot:status.pendingLoot.map(i=>{
+ const describe=i=>{
   const d=defs.get(i.definitionId),sellable=!!d&&d.sellable!==false&&i.definitionId!=='quest-turtle-stone'&&Number.isSafeInteger(d.sell)&&d.sell>0;
   return {...i,name:typeof d?.name==='string'?d.name:i.definitionId,image:typeof d?.image==='string'?d.image:null,sellable,saleGold:sellable?(BigInt(d.sell)*BigInt(i.quantity)).toString():'0'};
- })};
+ };
+ return {...status,pendingLoot:(status.pendingLoot??[]).map(describe),...(status.droppedLoot?{droppedLoot:status.droppedLoot.map(describe)}:{})};
 }
 export function worldStatusHandler(auth,pool){
  return async(req,path)=>{

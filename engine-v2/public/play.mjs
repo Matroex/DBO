@@ -1937,12 +1937,33 @@ function damageNumber(layer,amount){
 for(const [toggle,target] of [['worldToggleLog','worldBattleLogRows'],['worldToggleLoot','battleLoot'],['worldToggleActive','battleBeans']]){
  $(toggle).onclick=()=>{const el=$(target),hidden=el.classList.toggle('collapsed');$(toggle).setAttribute('aria-expanded',String(!hidden));$(toggle).querySelector('span').textContent=hidden?'⌄':'⌃';};
 }
+// Pasek technik jak w main: ikona z odliczaniem odnowienia albo informacja o braku technik.
+function renderBattleTechniques(b){
+ const strip=$('battleTechniques');strip.hidden=b.status!=='running'||!!b.manualTower;
+ const technique=b.hero?.technique,signature=technique?.id??'none';
+ if(strip.dataset.signature!==signature){
+  strip.dataset.signature=signature;strip.replaceChildren();
+  if(!technique){const empty=document.createElement('span');empty.className='world-muted';empty.textContent='Nie wybrano technik do tej walki.';strip.append(empty);}
+  else{
+   const known=techniqueCatalog?.character===id()?techniqueCatalog.techniques.find(t=>t.id===technique.id):null,name=known?.name??'Technika';
+   const entry=document.createElement('div');entry.className='world-technique-entry';entry.title=name;
+   entry.innerHTML='<div class="world-technique-icon"><div class="world-technique-shade"></div><span class="world-technique-time"></span></div>';
+   if(technique.id==='fala_uderzeniowa'){const img=document.createElement('img');img.src='/engine-art/techniques/fala_uderzeniowa_'+Math.max(1,Math.min(5,Number(known?.level)||1))+'.png';img.alt=name;entry.firstChild.prepend(img);}
+   strip.append(entry);
+  }
+ }
+ if(!technique)return;
+ const left=technique.remainingMs;
+ strip.querySelector('.world-technique-shade').style.height=Math.min(100,left/200)+'%';
+ strip.querySelector('.world-technique-time').textContent=left>0?Math.ceil(left/1000)+'s':'';
+}
 function renderBattlePanel(w){
  const b=w?.battle;
  if(b?.id!==shownBattleId){shownBattleId=b?.id??null;hiddenBattleId=null;lootSelection.clear();}
  syncWorldBattleWindow(b);
  $('manualTower').hidden=!b?.manualTower;$('battleEnemies').hidden=!!b?.manualTower;
  if(!b){previousBattleVitals=null;battleLootSignature=null;return;}
+ renderBattleTechniques(b);
  const previous=previousBattleVitals?.id===b.id?previousBattleVitals:null;
  const changed=previous&&previous.version!==b.version;
  // Nagłówek jak w main: „BŁĘKITNA LAGUNA · EXPowisko” / „DUNGEON · Piętro”.
@@ -2023,11 +2044,11 @@ function renderBattlePanel(w){
  const saleTotal=selectable.filter(i=>lootSelection.has(i.index)).reduce((sum,i)=>sum+BigInt(i.saleGold),0n);
  const lootTotal=(b.pendingLoot??[]).reduce((n,i)=>n+Number(i.quantity),0),sellCount=selectable.filter(i=>lootSelection.has(i.index)).reduce((n,i)=>n+Number(i.quantity),0);
  $('lootSaleSummary').textContent=b.status==='finished'&&!b.lootClaimed&&lootTotal?'Do sprzedaży: '+sellCount+' przedmiotów · '+displayNumber(saleTotal.toString())+' złota. Do ekwipunku: '+(lootTotal-sellCount)+' przedmiotów.':'';
- const lootSignature=JSON.stringify([b.id,b.status,b.lootClaimed,b.pendingLoot,Array.from(lootSelection),busy,recovering]);
+ const lootSignature=JSON.stringify([b.id,b.status,b.lootClaimed,b.pendingLoot,b.droppedLoot,Array.from(lootSelection),busy,recovering]);
  if(lootSignature!==battleLootSignature){
  battleLootSignature=lootSignature;loot.replaceChildren();
  // Kafelki łupu jak lootTiles w main: kliknięcie zaznacza przedmiot do sprzedaży (zielona ramka i ✓).
- for(const item of b.pendingLoot??[]){
+ for(const item of (b.status==='running'?b.droppedLoot:b.pendingLoot)??[]){
   const known=(view.inventory.items??[]).find(i=>i.definition_id===item.definitionId)?.definition;
   const name=item.name??known?.name??item.definitionId;
   const tile=document.createElement('button');tile.type='button';tile.className='world-loot-tile';
@@ -2039,7 +2060,7 @@ function renderBattlePanel(w){
   tile.onclick=()=>{if(!item.sellable)return;if(lootSelection.has(item.index))lootSelection.delete(item.index);else lootSelection.add(item.index);renderBattlePanel(w);};
   loot.append(tile);
  }
- if(!loot.children.length){const empty=document.createElement('span');empty.className='world-muted';empty.textContent=b.status==='running'?((b.lootCount??0)>0?'Łup zostanie udostępniony po zakończeniu walki.':'Brak przedmiotów z mobów.'):b.lootClaimed?'Łup odebrany.':'Brak przedmiotów z mobów.';loot.append(empty);}
+ if(!loot.children.length){const empty=document.createElement('span');empty.className='world-muted';empty.textContent=b.lootClaimed?'Łup odebrany.':'Brak przedmiotów z mobów.';loot.append(empty);}
  }
  $('battleStop').hidden=b.status!=='running';$('battleSettle').hidden=b.status!=='running'||!battlePollPaused;$('battleClaim').hidden=b.status!=='finished'||b.lootClaimed||!b.pendingLoot.length;
 }

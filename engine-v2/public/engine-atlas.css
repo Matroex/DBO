@@ -4614,15 +4614,9 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 }
 #game #engineBattlePanel::backdrop{background:rgba(0,0,0,.72);backdrop-filter:blur(3px)}
 #game #engineBattlePanel .engine-battle-hero{background:none;border:0;padding:0}
-#game #engineBattlePanel .world-hero-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:8px}
 #game #engineBattlePanel .world-enemies{margin:20px 0 28px;gap:24px}
-#game #engineBattlePanel .world-enemy{background:#181c1f;border-color:#554937;padding:10px 12px}
-#game #engineBattlePanel .world-enemy>.realm-mob-face{height:clamp(90px,18vh,180px);object-position:center}
-#game #engineBattlePanel .world-summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
-#game #engineBattlePanel .world-summary-grid>div{background:#181c1f;border:1px solid #554937;border-radius:4px;padding:8px 10px;text-align:center}
 @media(max-width:680px){#game #engineBattlePanel.world-modal{padding:10px;max-height:94vh}#game #engineBattlePanel .world-enemies{gap:6px}}
 
-#game #worldBattleLog{background:#181c1f;border:1px solid #554937;border-radius:4px;padding:8px 10px}
 #game #worldBattleLog summary{cursor:pointer;color:#f0d7a1}
 #game #worldBattleLogRows{max-height:160px;overflow:auto}
 #game #worldBattleLogRows p{margin:4px 0}

@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {worldStatusHandler} from '../src/battle/world-status-http.mjs';
+import {worldStatusHandler,publicWorldStatus,enrichWorldLoot} from '../src/battle/world-status-http.mjs';
 const id='11111111-1111-4111-8111-111111111111',path='/api/v1/characters/'+id+'/world-battle';
 const req={method:'GET',headers:{authorization:'Bearer '+'a'.repeat(43)}};
 test('read-only battle status authenticates, scopes ownership and projects safe fields',async()=>{
  let calls=0;
  const auth={authenticate:async()=>({id:'owner'})};
  const row={id:'battle',encounter_id:'forest:mob:0',status:'running',version:2,state:{started:1,processedThrough:2,kills:1,hero:{hp:30,ki:40,maxHp:300,maxKi:500,attack:999},enemies:[{id:'mob',hp:1,max:10,secret:true}],pendingLoot:[{secret:true,quantity:3}]}};
- const handler=worldStatusHandler(auth,{query:async(sql,args)=>{calls++;assert.deepEqual(args,[id,'owner']);assert.match(sql,/c.account_id=\$2/);return {rows:[row]};}});
+ const handler=worldStatusHandler(auth,{query:async(sql,args)=>{if(sql.includes('content_definitions'))return {rows:[]};calls++;assert.deepEqual(args,[id,'owner']);assert.match(sql,/c.account_id=\$2/);return {rows:[row]};}});
  assert.equal((await handler({...req,headers:{}},path)).status,401);
  assert.equal((await handler({...req,method:'POST'},path)).status,405);
  assert.equal(calls,0);
@@ -18,4 +18,15 @@ test('read-only battle status authenticates, scopes ownership and projects safe 
  assert.equal(result.body.battle.lootCount,3);
  assert.equal(result.body.battle.enemies[0].secret,undefined);
  assert.equal((await worldStatusHandler(auth,{query:async()=>({rows:[]})})(req,path)).status,404);
+});
+
+test('running battle shows dropped loot with names; finished battle exposes it only as pending loot',async()=>{
+ const row={id:'battle',revision_id:'r',status:'running',version:1,state:{hero:{},enemies:[],pendingLoot:[{definitionId:'ore',qualityId:'common',quantity:4,secret:true}]}};
+ const pool={query:async()=>({rows:[{definition_id:'ore',data:{name:'Ruda',image:'assets/items/ore.png',sell:2}}]})};
+ const running=await enrichWorldLoot(pool,row,publicWorldStatus(row));
+ assert.deepEqual(running.pendingLoot,[]);
+ assert.equal(running.droppedLoot[0].name,'Ruda');assert.equal(running.droppedLoot[0].image,'assets/items/ore.png');
+ assert.equal(running.droppedLoot[0].quantity,4);assert.equal(running.droppedLoot[0].secret,undefined);
+ const done=await enrichWorldLoot(pool,row,publicWorldStatus({...row,status:'finished',state:{...row.state,status:'finished'}}));
+ assert.deepEqual(done.droppedLoot,[]);assert.equal(done.pendingLoot[0].name,'Ruda');
 });

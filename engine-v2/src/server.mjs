@@ -148,7 +148,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
  // Read-only owned battle recovery is independent of map adapters.
  const worldSettings=service?worldSettingsHandler(service,pool):null;
  const worldStatus=service?worldStatusHandler(service,pool):null;
- const worldCommands=worldAdapters?worldCommandHandler(service,createGuardedWorldService(pool,{loadMap:worldAdapters.loadMap})):null;
+ const worldCommands=worldAdapters?worldCommandHandler(service,createGuardedWorldService(pool,{loadMap:worldAdapters.loadMap}),pool):null;
  const worldMap=worldAdapters?.inspectMap?worldMapHandler(service,pool,worldAdapters.inspectMap,worldAdapters.movement?.loadMovementRules?worldAdapters.movement:null):null;
  const presence=worldAdapters?worldPresenceHandler(service,pool):null;
  const worldPosition=worldAdapters?worldPositionHandler(service,createPositionService(pool,worldAdapters.movement,worldAdapters.portals)):null;
@@ -165,6 +165,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
     const relative=path.slice('/engine-art/'.length);
     const allowed=new Set(['login-background.png','saiyan.webp','ziemianin.webp','demon-mrozu.webp','nameczanin.webp','majin.webp','goku-walk.png','laguna-mapa.png','wyspa-genialnego-zolwia.png','dziki-las.png','gora-krola-lasu.png','stadion-1.png','las-wysokiej-wiezy.png','jezioro-pod-gorami.png','miasto-pod-gorami.png','las-centralny.png','wedrowiec-npc.png','opiekun-laguny.png','krillin-npc.png','roshi-npc.png','bulma-npc.png','drwal.png','rybak.png','zagubiona-kobieta.png','lesny-wojownik-boss.png','posterunek-czerwonej-wstegi.png','portal-uniwersalny.png','ui/hud-night.webp','ui/rail-dojo.webp','ui/attr-4.webp','ui/gold.png','ui/dragon-coin.png','ui/zeni.png','ui/dojo-controls/planner-frame-clean.webp','ui/spiritual/spiritual-focus-art.png','ui/trening-dojo.webp','ui/dojo-controls/reward.webp','ui/dojo-controls/action.webp','ui/dojo-controls/status.webp','ui/dojo-controls/training.png','ui/dojo-controls/planner-frame.webp','ui/dojo-controls/calendar.webp','ui/dojo-controls/clock.webp','ui/dojo-controls/reward-bars.webp','ui/dojo-controls/chosen-frame.webp','ui/attr-0.webp','ui/attr-1.webp','ui/attr-2.webp','ui/attr-3.webp',
      'ui/dojo-controls/active.webp',
+     'ui/pvm/jezioro-noca.webp',
      'ui/dojo-controls/battle.png',
      'ui/dojo-controls/guild.png',
      'ui/dojo-controls/hero.png',

@@ -1,4 +1,4 @@
-import {publicWorldStatus} from './world-status-http.mjs';
+import {publicWorldStatus,enrichWorldLoot} from './world-status-http.mjs';
 import {WorldService} from './world-service.mjs';
 import {buildWorldStart,buildWorldContext} from './world-adapters.mjs';
 import {calculateWorldKill} from './world-rewards.mjs';
@@ -27,7 +27,9 @@ async function body(req){
 export function createGuardedWorldService(pool,{loadMap}={}){
  return new WorldService(pool,{buildStart:(c,args)=>buildWorldStart(c,args,Date.now(),{enforceAccess:true,loadMap}),buildContext:buildWorldContext,calculateKill:calculateWorldKill});
 }
-export function worldCommandHandler(auth,service){
+export function worldCommandHandler(auth,service,pool=null){
+ // Gra odświeża okno walki odpowiedzią komendy, więc drop musi mieć tu nazwy i obrazki.
+ const view=row=>enrichWorldLoot(pool,row,publicWorldStatus(row));
  return async(req,path)=>{
  const m=pathPattern.exec(path);if(!m)return null;
  if(req.method!=='POST')return {...reply(405,{error:'method_not_allowed'}),headers:{Allow:'POST'}};
@@ -36,11 +38,11 @@ export function worldCommandHandler(auth,service){
  const [,characterId,raw]=m,action=raw.toLowerCase();let x;
  try{x=parseWorldCommand(action,await body(req));}catch{return reply(400,{error:'invalid_request'});}
  try{
- if(action==='dungeon-step')return reply(200,{battle:publicWorldStatus(await service.stepTower(account.id,characterId,x))});
- if(action==='bean'){const result=await service.useBean(account.id,characterId,x.battleId,{color:x.color,operationId:x.operationId});return reply(200,{battle:publicWorldStatus(result.row),receipt:result.receipt,reason:result.reason});}
+ if(action==='dungeon-step')return reply(200,{battle:await view(await service.stepTower(account.id,characterId,x))});
+ if(action==='bean'){const result=await service.useBean(account.id,characterId,x.battleId,{color:x.color,operationId:x.operationId});return reply(200,{battle:await view(result.row),receipt:result.receipt,reason:result.reason});}
  if(action==='claim')return reply(200,await service.claim(account.id,characterId,x.battleId,x.sell??[]));
  const row=action==='start'?await service.start(account.id,characterId,x.encounterId):action==='stop'?await service.stop(account.id,characterId,x.battleId):await service.settle(account.id,characterId,x.battleId);
- return reply(200,{battle:publicWorldStatus(row)});
+ return reply(200,{battle:await view(row)});
  }catch(e){
  if(['not_found','Character missing','Battle missing'].includes(e.message))return reply(404,{error:'not_found'});
  if(e.message==='encounter_access_denied')return reply(403,{error:'encounter_access_denied'});
