@@ -4,7 +4,8 @@ import {createPlayerApi} from '/player-api.mjs';
 import {storyBattleView} from '/story-battle-view.mjs';
 import {canPlaceCombatMove} from '/combat-placement.mjs';
 import {nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,worldInteraction,worldCamera,spriteDirection} from '/movement-input.mjs';
-import {bagPage,canEquip,placeBagCell} from '/inventory-view.mjs';
+import {bagPage,canEquip,placeBagCell,bagOccupancy,fitsBag,isTallItem} from '/inventory-view.mjs';
+import {itemArtMarkup,bindTooltip,itemActions,hideItemPopups,setDragging,qualityIndex,planLabel,raceLabel,tooltipMarkup,artSource,QUALITY,positionPopup,esc as escapeHtml} from '/legacy-ui.mjs';
 import {isNearWorldEncounter} from '/world-encounter-geometry.mjs';
 import {createWorldForms} from '/world-forms.mjs';
 let inventoryPage=1;
@@ -53,6 +54,7 @@ function openWorldQuest(id){
 function showPage(page,label){
  if(currentPage==='smith'&&smithLocked()&&(page!==currentPage||label!==currentLabel)){ $('gameStatus').textContent='Najpierw zakończ lub odzyskaj wynik operacji kowalskiej.';return; }
  if(currentPage!==page){clearMovement();if(currentPage==='arena')arenaRequest++;if(currentPage==='tournament')tournamentRequest++;if(currentPage==='market')marketRequest++;if(currentPage==='ranking'){rankingRequest++;closeRankingProfile();}}
+ hideItemPopups();
  if(page!=='world'&&worldQuestId)setWorldQuest();
  if(page==='quests'&&currentPage!==page)setJournalDetail();
  currentPage=page;currentLabel=label;
@@ -503,31 +505,56 @@ $('gmMailForm').onsubmit=async e=>{
  await run(async()=>{const op=gmOperation('mail',{recipientId,subject,body,...(definitionId?{attachment:{definitionId,qualityId,quantity,upgradeLevel}}:{})});const result=await api.sendGmMail(op.input);pendingGmOperations.delete(op.key);$('gmMailStatus').textContent='Wysłano wiadomość: '+result.message.id;$('gmMailForm').reset();resetGmMailChoices();});
 };
 let rankingProfileRequest=0;
+// Podgląd profilu z rankingu jak dbiOpenRankProfile w main: nakładka z profilem postaci tylko do odczytu.
+let rankingOverlayKey=null;
 function closeRankingProfile(){
- rankingProfileRequest++;
- const dialog=$('rankingProfile');if(dialog.open)dialog.close();
- $('rankingProfileRows').replaceChildren();$('rankingProfileStatus').textContent='';
+ rankingProfileRequest++;hideItemPopups();
+ document.getElementById('dbiRankModal')?.remove();
+ if(rankingOverlayKey){document.removeEventListener('keydown',rankingOverlayKey);rankingOverlayKey=null;}
 }
-$('rankingProfile').addEventListener('close',()=>{if(!$('rankingProfile').open){rankingProfileRequest++;$('rankingProfileRows').replaceChildren();$('rankingProfileStatus').textContent='';}});
+function profileLayout(p){
+ const layout=document.createElement('div');layout.className='character-profile-layout';
+ const card=(cls,title)=>{const s=document.createElement('section');s.className='character-profile-card '+cls;if(title){const h=document.createElement('h2');h.textContent=title;s.append(h);}return s;};
+ const portrait=card('profile-portrait','AWATAR'),frame=document.createElement('div'),fallback=document.createElement('div'),note=document.createElement('p');
+ frame.className='character-portrait-frame';fallback.className='character-avatar-fallback';fallback.textContent=Array.from(p.name)[0]?.toUpperCase()??'';frame.append(fallback);
+ note.textContent='Brak wybranego awatara — wyświetlana jest pierwsza litera nicku.';portrait.append(frame,note);
+ const details=card('profile-details'),head=document.createElement('div'),name=document.createElement('h2'),lvl=document.createElement('span');
+ head.className='profile-details-head';name.textContent=p.name;lvl.textContent='Poziom '+p.level;head.append(name,lvl);
+ const attrs=document.createElement('div');attrs.className='profile-attributes';
+ const a=p.attributes??{},keys=[['Siła','strength'],['Szybkość','speed'],['Wytrzymałość','endurance'],['Inteligencja','intelligence'],['KI','ki']];
+ const total=keys.reduce((s,[,k])=>s+(Number(a[k])||0),0);
+ for(const [label,value] of [...keys.map(([l,k])=>[l,a[k]??'—']),['Moc',Math.round(total)]]){const row=document.createElement('div'),l=document.createElement('span'),v=document.createElement('strong');row.className='profile-attribute';l.textContent=label;v.textContent=typeof value==='number'?value.toLocaleString('pl-PL',{maximumFractionDigits:2}):value;row.append(l,v);attrs.append(row);}
+ const skills=document.createElement('div'),sh=document.createElement('h3'),slotsBox=document.createElement('div');skills.className='profile-skills';sh.textContent='Umiejętności';slotsBox.className='profile-skill-slots';
+ for(let i=0;i<5;i++)slotsBox.append(Object.assign(document.createElement('div'),{className:'profile-skill-slot',title:'Slot umiejętności'}));
+ skills.append(sh,slotsBox);details.append(head,attrs,skills);
+ const worn=card('profile-worn','ZAŁOŻONY EKWIPUNEK'),doll=document.createElement('div'),outline=document.createElement('div'),grid=document.createElement('div');
+ doll.className='eq-doll';outline.className='eq-body-outline';outline.setAttribute('aria-hidden','true');outline.textContent='✦';grid.className='eq-slots';
+ for(const slot of slots){const item=(p.equipment??[]).find(i=>i.equipment_slot==='main:'+slot);const cell=wornItemCell(item,slot,item?.definition?.name??equipmentNames[slot]??slot);cell.classList.add('profile-eq-slot');cell.disabled=false;grid.append(cell);}
+ doll.append(outline,grid);worn.append(doll);
+ layout.append(portrait,details,worn);return layout;
+}
 async function openRankingProfile(entry){
  if(currentPage!=='ranking'||!api.authenticated())return;
- const request=++rankingProfileRequest,character=id(),dialog=$('rankingProfile');
- $('rankingProfileName').textContent=entry.name;$('rankingProfileRows').replaceChildren();$('rankingProfileStatus').textContent='Pobieranie profilu…';
- if(!dialog.open)dialog.showModal();
- const current=()=>request===rankingProfileRequest&&dialog.open&&currentPage==='ranking'&&character===id()&&api.authenticated();
+ closeRankingProfile();
+ const request=++rankingProfileRequest,character=id();
+ const overlay=document.createElement('div');overlay.className='dbi-ranking-overlay';overlay.id='dbiRankModal';
+ const box=document.createElement('div');box.className='dbi-ranking-dialog';box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-label','Podgląd profilu postaci');
+ const close=document.createElement('button');close.className='dbi-ranking-close';close.type='button';close.setAttribute('aria-label','Zamknij profil');close.textContent='✕';
+ const body=document.createElement('div');body.className='dbi-ranking-profile';body.textContent='Pobieranie profilu…';
+ box.append(close,body);overlay.append(box);document.body.append(overlay);
+ rankingOverlayKey=e=>{if(e.key==='Escape')closeRankingProfile();};document.addEventListener('keydown',rankingOverlayKey);
+ overlay.addEventListener('mousedown',e=>{if(e.target===overlay)closeRankingProfile();});close.onclick=closeRankingProfile;close.focus();
+ const current=()=>request===rankingProfileRequest&&overlay.isConnected&&currentPage==='ranking'&&character===id()&&api.authenticated();
  try{
   const {profile:p}=await api.publicProfile(entry.id);if(!current())return;
-  const races={saiyan:'Saiyan',ziemianin:'Ziemianin',nameczanin:'Nameczanin','demon-mrozu':'Demon mrozu',majin:'Majin'};
-  $('rankingProfileName').textContent=p.name;
-  statRows('rankingProfileRows',[['Rasa',races[p.race_id]??p.race_id],['Poziom',p.level],['Doświadczenie',p.experience],['Gildia',p.guild_name?p.guild_name+(p.guild_tag?' ['+p.guild_tag+']':''):'—'],['Rozwój Duchowy',p.spirit_level],['Pokonane bossy',p.boss_wins],['Wygrane PvP',p.pvp_wins]]);
-  $('rankingProfileStatus').textContent='';
- }catch(e){if(current())$('rankingProfileStatus').textContent='Nie udało się pobrać profilu: '+e.message;}
+  body.replaceChildren(profileLayout(p));
+ }catch(e){if(current())body.textContent='Nie udało się pobrać profilu: '+e.message;}
 }
 let rankingRequest=0,rankingPage=1,rankingFilter={category:'exp',query:''};
 async function refreshRanking(page=1){
  if(currentPage!=='ranking'||!api.authenticated()||!id())return;
  const request=++rankingRequest,character=id(),filter={...rankingFilter};
- $('rankingStatus').textContent='Pobieranie rankingu…';$('rankingPrev').hidden=true;$('rankingNext').hidden=true;
+ $('rankingPrev').disabled=$('rankingNext').disabled=true;
  const current=()=>request===rankingRequest&&currentPage==='ranking'&&character===id()&&api.authenticated();
  try{
   const data=await api.ranking(filter.category,filter.query,page);if(!current())return;
@@ -542,11 +569,14 @@ async function refreshRanking(page=1){
    }
    return tr;
   }));
-  $('rankingStatus').textContent='Znaleziono: '+data.filtered+' · Wszystkie postacie: '+data.total;
-  $('rankingPage').textContent='Strona '+page+' / '+pages;$('rankingPrev').hidden=page<=1;$('rankingNext').hidden=page>=pages;
+  if(!data.rows.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=5;td.className='dbi-ranking-empty';td.textContent='Nie znaleziono postaci.';tr.append(td);$('rankingRows').append(tr);}
+  $('rankingStatus').textContent='Znaleziono: '+data.filtered+' · wszystkich postaci: '+data.total;
+  $('rankingPage').textContent='Strona '+page+' z '+pages;$('rankingPrev').disabled=page<=1;$('rankingNext').disabled=page>=pages;
  }catch(e){if(current()){$('rankingRows').replaceChildren();$('rankingPage').textContent='';$('rankingStatus').textContent='Nie udało się pobrać rankingu: '+e.message;}}
 }
 $('rankingSearchForm').onsubmit=e=>{e.preventDefault();rankingFilter={category:$('rankingCategory').value,query:$('rankingQuery').value.trim()};void refreshRanking(1);};
+// Jak w main: wyszukiwanie na bieżąco podczas pisania.
+let rankingTyping=0;$('rankingQuery').oninput=()=>{clearTimeout(rankingTyping);rankingTyping=setTimeout(()=>{rankingFilter={category:$('rankingCategory').value,query:$('rankingQuery').value.trim()};void refreshRanking(1);},250);};
 $('rankingCategory').onchange=()=>{rankingFilter={category:$('rankingCategory').value,query:$('rankingQuery').value.trim()};void refreshRanking(1);};
 $('rankingPrev').onclick=()=>{if(rankingPage>1)void refreshRanking(rankingPage-1);};
 $('rankingNext').onclick=()=>void refreshRanking(rankingPage+1);
@@ -700,12 +730,33 @@ function clearMarket(){
  $('marketStatus').textContent='';$('marketGold').textContent='—';$('marketPage').textContent='';
  $('marketPrev').hidden=$('marketNext').hidden=true;$('marketListForm').reset();marketFeePreview();marketQuantityLimit();
 }
+// Handel w układzie z main (js/market-view.js): kwoty „X złota”, prowizja zaokrąglana w górę.
+const marketMoney=v=>marketNumber(v)+' złota';
+const marketFeeOf=(price,bps)=>(BigInt(price)*BigInt(bps)+9999n)/10000n;
+const marketLabel=item=>(item.definition?.name??item.name)+(Number(item.upgrade_level)?' +'+item.upgrade_level:'');
 function marketFeePreview(){
- const price=Number($('marketPrice').value);
- const rules=marketSnapshot?.rules;
- if(!rules){$('marketFee').textContent='Pobierz aktualną prowizję.';return;}
- const valid=Number.isSafeInteger(price)&&price>0&&price<=rules.maxPrice,fee=valid?(BigInt(price)*BigInt(rules.commissionBps)+9999n)/10000n:0n;
- $('marketFee').textContent=valid?'Prowizja: '+marketNumber(fee.toString())+' · Otrzymasz: '+marketNumber((BigInt(price)-fee).toString())+' złota':'Prowizja: '+(rules.commissionBps/100).toLocaleString('pl-PL')+'%';
+ const price=Number($('marketPrice').value),rules=marketSnapshot?.rules;
+ if(rules)$('marketFeeLabel').textContent='Prowizja od sprzedaży ('+(rules.commissionBps/100).toLocaleString('pl-PL')+'%)';
+ const valid=!!rules&&Number.isSafeInteger(price)&&price>=1&&price<=rules.maxPrice,fee=valid?marketFeeOf(price,rules.commissionBps):0n;
+ $('marketTotal').textContent=valid?marketMoney(price):'—';
+ $('marketFee').textContent=valid?marketMoney(fee):'—';
+ $('marketNet').textContent=valid?marketMoney(BigInt(price)-fee):'—';
+ const item=marketSnapshot?.items.find(x=>x.id===$('marketItem').value);
+ $('marketListSubmit').disabled=busy||!item||!valid||!$('marketQuantity').validity.valid;
+}
+// Okno potwierdzenia jak w main (market-confirm), zamiast systemowego confirm().
+function marketConfirm(title,detail,operation){
+ const dialog=$('marketConfirm');dialog.returnValue='cancel';
+ dialog.querySelector('h3').textContent=title;dialog.querySelector('p').textContent=detail;
+ dialog.addEventListener('close',()=>{if(dialog.returnValue==='confirm')operation();},{once:true});
+ dialog.showModal();
+}
+function marketArt(item){
+ const button=document.createElement('button');button.type='button';button.className='market-art';button.setAttribute('aria-label','Szczegóły przedmiotu');
+ const src=item.definition?artSource(item.definition.image):null;
+ if(src)button.innerHTML=itemArtMarkup(item);else button.textContent='◇';
+ if(item.definition)bindTooltip(button,item,tooltipContext);
+ return button;
 }
 for(const tab of document.querySelectorAll('[data-market-tab]'))tab.onclick=()=>{
  const selected=tab.dataset.marketTab;
@@ -714,26 +765,39 @@ for(const tab of document.querySelectorAll('[data-market-tab]'))tab.onclick=()=>
 };
 function marketRows(target,rows,kind,character){
  const host=$(target);host.replaceChildren();
- if(!rows.length){const empty=document.createElement('p');empty.className='market-empty';empty.textContent='Brak ofert.';host.append(empty);return;}
+ if(kind==='history'){
+  // Historia jak w main: „Sprzedaż/Zakup · nazwa ×N”, data i druga strona, kwota netto lub cena.
+  if(!rows.length){const empty=document.createElement('p');empty.className='market-empty';empty.textContent='Brak zakończonych transakcji.';host.append(empty);return;}
+  for(const entry of rows){
+   const selling=entry.seller_id===character,fee=marketFeeOf(entry.price,entry.commission_bps);
+   const article=document.createElement('article'),copy=document.createElement('div'),title=document.createElement('strong'),meta=document.createElement('small'),amount=document.createElement('strong');
+   title.textContent=(selling?'Sprzedaż':'Zakup')+' · '+marketLabel(entry)+' ×'+marketNumber(entry.quantity);
+   meta.textContent=new Date(entry.settled_at).toLocaleString('pl-PL')+' · '+(selling?entry.buyer_name:entry.seller_name)+(selling?' · prowizja '+marketMoney(fee):'');
+   amount.textContent=(selling?'+':'−')+marketMoney(selling?BigInt(entry.price)-fee:entry.price);
+   copy.append(title,meta);article.append(copy,amount);host.append(article);
+  }
+  return;
+ }
+ const own=kind==='own';
+ if(!rows.length){const empty=document.createElement('p');empty.className='market-empty';empty.textContent=own?'Nie masz aktywnych ofert.':'Brak ofert spełniających wybrane kryteria.';host.append(empty);return;}
  for(const offer of rows){
   const line=document.createElement('article');line.className='market-offer';
-  const icon=document.createElement('span');icon.className='market-art';
-  if(offer.image){const art=itemArt({definition:offer});if(art)icon.append(art);}
-  if(!icon.children.length)icon.textContent='◇';
   const info=document.createElement('div'),name=document.createElement('strong'),seller=document.createElement('small');
-  info.className='market-offer-copy';name.textContent=marketItemName(offer);
-  seller.textContent=kind==='history'?(offer.seller_id===character?'Sprzedano: '+offer.buyer_name:'Kupiono od: '+offer.seller_name):offer.seller_name;
-  if(offer.seller_id===character)seller.textContent+=' · prowizja '+(offer.commission_bps/100).toLocaleString('pl-PL')+'%';
+  info.className='market-offer-copy';name.textContent=marketLabel(offer);
+  seller.textContent=(marketQuality[offer.quality_id]??offer.quality_id)+' · '+marketNumber(offer.quantity)+' szt. · '+(own?'Do wypłaty '+marketMoney(BigInt(offer.price)-marketFeeOf(offer.price,offer.commission_bps)):offer.seller_name);
   info.append(name,seller);
   const actions=document.createElement('div'),price=document.createElement('strong');
-  actions.className='market-offer-actions';price.textContent=marketNumber(offer.price)+' złota';actions.append(price);
-  if(kind!=='history'){
-   const own=offer.seller_id===character,button=document.createElement('button');
-   button.type='button';button.textContent=own?'Anuluj':'Kup';button.classList.toggle('market-primary',!own);
-   button.onclick=()=>{if(busy||currentPage!=='market'||id()!==character)return;if(window.confirm((own?'Anulować ofertę: ':'Kupić: ')+marketItemName(offer)+'?'))void submitMarket({action:own?'cancel':'buy',offerId:offer.id});};
-   actions.append(button);
-  }
-  line.append(icon,info,actions);host.append(line);
+  actions.className='market-offer-actions';price.textContent=marketMoney(offer.price);actions.append(price);
+  const mine=offer.seller_id===character,button=document.createElement('button');
+  button.type='button';button.textContent=own?'Wycofaj':mine?'Twoja oferta':'Kup';button.classList.toggle('market-primary',!own);button.disabled=!own&&mine;
+  button.onclick=()=>{
+   if(busy||currentPage!=='market'||id()!==character)return;
+   const label=marketLabel(offer);
+   marketConfirm(own?'Wycofać ofertę?':'Kupić przedmiot?',own?label+' ×'+marketNumber(offer.quantity)+' wróci do ekwipunku.':label+' ×'+marketNumber(offer.quantity)+' za '+marketMoney(offer.price)+'. Przedmioty trafią do ekwipunku.',
+    ()=>void submitMarket({action:own?'cancel':'buy',offerId:offer.id},own?'Oferta wycofana. Przedmioty wróciły do ekwipunku.':'Kupiono '+label+' ×'+marketNumber(offer.quantity)+'.'));
+  };
+  actions.append(button);
+  line.append(marketArt(offer),info,actions);host.append(line);
  }
 }
 // Filtry ofert jak w głównej wersji: wyszukiwanie, kategoria i sortowanie wczytanej strony.
@@ -759,7 +823,7 @@ $('marketFilters').onsubmit=event=>event.preventDefault();
 async function refreshMarket(page=marketPage){
  if(currentPage!=='market'||!api.authenticated()||!id())return;
  const character=id(),request=++marketRequest;
- $('marketStatus').textContent='Pobieranie ofert…';$('marketPrev').hidden=$('marketNext').hidden=true;
+ $('marketPrev').hidden=$('marketNext').hidden=true;
  const current=()=>request===marketRequest&&currentPage==='market'&&id()===character&&api.authenticated();
  try{
   const data=await api.market(character,page);if(!current())return;
@@ -773,25 +837,35 @@ async function refreshMarket(page=marketPage){
   marketQuantityLimit();
   if($('marketInventory').open)renderMarketBag();
   marketCharacter=character;filterMarketOffers();marketRows('marketOwn',data.ownOffers,'own',character);marketRows('marketHistory',data.history,'history',character);
-  $('marketStatus').textContent='Dostępne oferty: '+data.total;
+  $('marketStatus').textContent='';
   $('marketPage').textContent='Strona '+page+' / '+pages;$('marketPrev').hidden=page<=1;$('marketNext').hidden=page>=pages;
  }catch(e){if(current()){marketSnapshot=null;for(const key of ['marketOffers','marketOwn','marketHistory','marketItem'])$(key).replaceChildren();$('marketStatus').textContent='Błąd: '+e.message;}}
 }
 function marketQuantityLimit(){
  const item=marketSnapshot?.items.find(x=>x.id===$('marketItem').value),max=Math.min(marketSnapshot?.rules?.maxQuantity??1,Number(item?.quantity??1));
- $('marketSelected').textContent=item?marketItemName(item):'Wybierz przedmiot z ekwipunku.';
- $('marketListSubmit').disabled=busy||!item;$('marketListSubmit').dataset.pending=item?'0':'1';
+ $('marketSelected').textContent=item?marketLabel(item)+' · '+(marketQuality[item.quality_id]??item.quality_id)+' · '+marketNumber(item.quantity)+' szt. w ekwipunku':'Żaden przedmiot nie został wybrany.';
+ $('marketChooseItem').textContent=item?'Zmień przedmiot':'Wybierz przedmiot';
  $('marketQuantity').max=String(max);if(Number($('marketQuantity').value)>max)$('marketQuantity').value=String(max);
+ const preview=$('marketListPreview');
+ if(preview.dataset.ref!==(item?.id??'')){
+  preview.dataset.ref=item?.id??'';preview.replaceChildren();
+  if(item){const name=document.createElement('strong');name.textContent=marketLabel(item);preview.append(marketArt(item),name);}
+  else{const hint=document.createElement('span');hint.textContent='Wybierz przedmiot, aby zobaczyć ofertę.';preview.append(hint);}
+ }
+ marketFeePreview();
 }
-async function submitMarket(payload){
+async function submitMarket(payload,successMessage=''){
  if(busy||currentPage!=='market'||!id())return;
  const character=id(),key=character+':'+JSON.stringify(payload);
  if(!marketPending.has(key))marketPending.set(key,crypto.randomUUID());
  const operationId=marketPending.get(key);let result;
  await run(async()=>{result=await api.changeMarket(character,{...payload,operationId});marketPending.delete(key);await refresh();});
  if(currentPage!=='market'||id()!==character)return;
- if(result){if(payload.action==='list'){$('marketPrice').value='';$('marketQuantity').value='1';marketFeePreview();}await refreshMarket(marketPage);}
- else $('marketStatus').textContent=$('gameStatus').textContent||'Nie potwierdzono operacji. Ponowienie zachowa identyfikator.';
+ if(result){
+  if(payload.action==='list'){$('marketPrice').value='';$('marketQuantity').value='1';$('marketItem').value='';document.querySelector('[data-market-tab="own"]').click();}
+  await refreshMarket(marketPage);marketQuantityLimit();$('marketStatus').textContent=successMessage;
+ }
+ else $('marketStatus').textContent=$('gameStatus').textContent||'Nie udało się ukończyć operacji.';
 }
 function renderMarketBag(){
  const items=view?.inventory?.items??[],capacity=view?.inventory?.capacity??60;
@@ -808,41 +882,48 @@ function renderMarketBag(){
    const cell=document.createElement('span');cell.className='market-grid-empty';cell.setAttribute('aria-hidden','true');placeBagCell(cell,index);grid.append(cell);
    continue;
   }
-  const offer=sellable.get(item.id),name=offer?marketItemName(offer):item.definition?.name??item.definition_id;
-  const cell=inventoryCell(item,name+(offer?'':' — niedostępny w handlu'));
+  // Kratka jak w main: zablokowane przedmioty mają kłódkę, zaznaczenie pokazuje szczegóły po prawej.
+  const offer=sellable.get(item.id),label=(item.definition?.name??item.definition_id)+(Number(item.upgrade_level)?' +'+item.upgrade_level:'')+' · '+(QUALITY[qualityIndex(item.quality_id)]);
+  const cell=document.createElement('button');cell.type='button';cell.className='market-grid-item quality-'+qualityIndex(item.quality_id)+(offer?'':' market-grid-locked');
+  cell.title=label+(offer?'':' · niedostępny w handlu');cell.setAttribute('aria-label',label+' · '+marketNumber(item.quantity)+' szt.'+(offer?'':' · niedostępny w handlu'));
+  cell.innerHTML=itemArtMarkup(item);
+  if(Number(item.quantity)>1){const count=document.createElement('b');count.className='market-grid-count';count.textContent='×'+marketNumber(item.quantity);cell.append(count);}
+  if(!offer){const lock=document.createElement('span');lock.className='market-grid-lock';lock.setAttribute('aria-hidden','true');lock.textContent='🔒';cell.append(lock);}
   placeBagCell(cell,index,page.covered.has(position+6));
-  cell.classList.add('market-grid-item');cell.classList.toggle('market-grid-locked',!offer);
-  cell.dataset.pending=offer?'0':'1';cell.disabled=busy||!offer;
   cell.setAttribute('aria-pressed',String(marketCandidate===item.id));
-  cell.onclick=()=>{if(!offer||busy)return;marketCandidate=item.id;renderMarketBag();$('marketPickerConfirm').focus();};
+  cell.onclick=()=>{if(busy)return;marketCandidate=item.id;renderMarketBag();};
   grid.append(cell);
  }
- const candidate=sellable.get(marketCandidate),preview=$('marketItemPreview');
- preview.replaceChildren();
- const item=items.find(item=>item.id===candidate?.id);
- if(item){const art=itemArt(item);if(art)preview.append(art);}
- preview.append(candidate?marketItemName(candidate):'Wybierz przedmiot, aby zobaczyć jego parametry.');
- $('marketBagPage').textContent=page.page+' / '+page.maxPage;
- $('marketBagPrev').disabled=page.page<=1;$('marketBagNext').disabled=page.page>=page.maxPage;
+ const highlighted=items.find(item=>item.id===marketCandidate),candidate=sellable.get(marketCandidate),details=$('marketItemPreview');
+ details.replaceChildren();
+ if(highlighted){
+  const box=document.createElement('div');box.className='market-picker-item';box.innerHTML=tooltipMarkup(highlighted,tooltipContext());
+  const note=document.createElement('p');note.textContent=candidate?'Liczba w ekwipunku: '+marketNumber(highlighted.quantity):'Tego przedmiotu nie można wystawić.';
+  details.append(box,note);
+ }else{const p=document.createElement('p');p.textContent='Kliknij przedmiot w ekwipunku, aby zobaczyć jego statystyki i bonusy.';details.append(p);}
+ const roman=['I','II','III','IV','V','VI'];
+ $('marketBagTabs').replaceChildren(...roman.slice(0,Math.min(6,page.maxPage)).map((label,i)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.setAttribute('aria-label','Karta '+label);b.setAttribute('aria-pressed',String(i+1===page.page));b.onclick=()=>{marketBagPage=i+1;renderMarketBag();};return b;}));
  $('marketPickerConfirm').disabled=!candidate;$('marketPickerConfirm').dataset.pending=candidate?'0':'1';
 }
 $('marketChooseItem').onclick=()=>{
  if(busy)return;
  marketCandidate=$('marketItem').value||null;
- marketBagPage=1;renderMarketBag();$('marketInventory').showModal();
+ const selected=(view?.inventory?.items??[]).find(i=>i.id===marketCandidate);
+ marketBagPage=selected?Math.min(6,Math.floor(selected.bag_slot/60)+1):1;renderMarketBag();$('marketInventory').showModal();
 };
-$('marketBagPrev').onclick=()=>{marketBagPage--;renderMarketBag();};
-$('marketBagNext').onclick=()=>{marketBagPage++;renderMarketBag();};
-$('marketPickerCancel').onclick=()=>$('marketInventory').close();
+$('marketPickerCancel').onclick=$('marketPickerClose').onclick=()=>$('marketInventory').close();
 $('marketPickerConfirm').onclick=()=>{
  if(!marketSnapshot?.items.some(item=>item.id===marketCandidate))return;
  $('marketItem').value=marketCandidate;marketQuantityLimit();$('marketInventory').close();
 };
-$('marketItem').onchange=marketQuantityLimit;$('marketPrice').oninput=marketFeePreview;
+$('marketItem').onchange=marketQuantityLimit;$('marketPrice').oninput=$('marketQuantity').oninput=marketFeePreview;
 $('marketListForm').onsubmit=e=>{
- e.preventDefault();const itemId=$('marketItem').value,quantity=Number($('marketQuantity').value),price=Number($('marketPrice').value),item=marketSnapshot?.items.find(x=>x.id===itemId);
+ e.preventDefault();if(!$('marketListForm').reportValidity())return;
+ const itemId=$('marketItem').value,quantity=Number($('marketQuantity').value),price=Number($('marketPrice').value),item=marketSnapshot?.items.find(x=>x.id===itemId);
  if(!item||!Number.isSafeInteger(quantity)||quantity<1||quantity>marketSnapshot.rules.maxQuantity||quantity>Number(item.quantity)||!Number.isSafeInteger(price)||price<1||price>marketSnapshot.rules.maxPrice)return;
- if(window.confirm('Wystawić '+quantity+' × '+item.name+' za '+marketNumber(price)+' złota?'))void submitMarket({action:'list',itemId,quantity,price,expectedCommissionBps:marketSnapshot.rules.commissionBps});
+ const fee=marketFeeOf(price,marketSnapshot.rules.commissionBps);
+ marketConfirm('Wystawić ofertę?',marketLabel(item)+' ×'+quantity+' za '+marketMoney(price)+'. Po sprzedaży otrzymasz '+marketMoney(BigInt(price)-fee)+'.',
+  ()=>void submitMarket({action:'list',itemId,quantity,price,expectedCommissionBps:marketSnapshot.rules.commissionBps},'Oferta została wystawiona.'));
 };
 $('marketRefresh').onclick=()=>void refreshMarket();$('marketPrev').onclick=()=>{if(marketPage>1)void refreshMarket(marketPage-1);};$('marketNext').onclick=()=>void refreshMarket(marketPage+1);
 const marketButton=document.createElement('button');marketButton.type='button';marketButton.dataset.page='market';marketButton.textContent='Handel';
@@ -941,13 +1022,31 @@ function renderCharacterPanels(){
  const attributes=Object.keys(labels).slice(0,5).map(key=>[labels[key],c?.attributes?.[key]??null]);
  $('dashName').textContent=p.name;$('profileName').textContent=p.name;$('profileLevel').textContent='Poziom '+p.level;$('profileAvatar').textContent=Array.from(p.name)[0]?.toUpperCase()??'';
  statRows('dashboardRows',[['Poziom',p.level],['Doświadczenie',p.experience],['Rasa',p.race_id],['Złoto',p.wallets?.gold],['Smocze monety',p.wallets?.dragon_coin],['Zeni',p.wallets?.zeni],['Punkty walki',p.dashboardMetrics?.battlePoints??'Niedostępne w API'],['Wygrane turnieje',p.dashboardMetrics?.tournaments??'Niedostępne w API'],['Wygrane pojedynki PvP',p.battleStats?.pvpWins??'Niedostępne w API'],['Punkty sławy',p.dashboardMetrics?.fame??'Niedostępne w API'],['Tytuł','Niedostępne w API'],['Pokonane bossy',p.battleStats?.bossWins??'Niedostępne w API'],['Zebrane smocze kule',p.dashboardMetrics?.dragonBalls??'Niedostępne w API'],['Zdobyte medale',p.dashboardMetrics?.medals??'Niedostępne w API'],['Osiągnięcia',p.dashboardMetrics?.achievements??'Niedostępne w API']],'dbi-dash-row');
- statRows('statsBase',attributes);
- const bonusLabels={bleedChance:'Szansa na wywołanie krwawienia',stunChance:'Szansa na ogłuszenie',stunResistance:'Odporność na omdlenia',criticalDamageReduction:'Redukcja obrażeń krytycznych',critChance:'Szansa na trafienie krytyczne',critDamage:'Premia do obrażeń krytycznych',techniqueCritChance:'Szansa na krytyczne obrażenia techniki',techniqueCritDamage:'Premia do obrażeń krytycznych technik',armorPenetration:'Redukcja pancerza wroga'};
- statRows('statsActive',[['Wartość ataku',c?.attack?displayNumber(c.attack.min)+'–'+displayNumber(c.attack.max):null],['Obrona',c?.armor],['Punkty życia',v?.maxHp],['Punkty KI',v?.maxKi],...Object.entries(bonusLabels).filter(([k])=>Number(c?.bonuses?.[k])!==0&&c?.bonuses?.[k]!=null).map(([k,label])=>[label,displayNumber(c.bonuses[k])+'%'])]);
- statRows('statsPassive',Object.entries(view.spirit?.state?.bonuses??{}).filter(([,rank])=>rank>0).map(([k,rank])=>[(spiritLabels[k]??k)+' — ranga',rank+'/5']));
- if(!$('statsPassive').children.length)$('statsPassive').textContent='Brak aktywnych bonusów duchowych.';
- statRows('profile',attributes,'profile-attribute');
- statRows('profileSkills',(view.skills?.nodes??[]).filter(n=>n.rank>0).map(n=>[n.name,n.rank+'/10']),'profile-attribute');
+ // Statystyki w układzie DBI_STAT_GROUPS z main: Podstawowe (z Mocą), Aktywne i Pasywne.
+ const x=c?.extras??{},b=c?.bonuses??{},trunc=n=>String(Math.trunc(Number(n)||0)),pl=n=>Number(n).toLocaleString('pl-PL',{maximumFractionDigits:2});
+ const baseRows=[...attributes.map(([label,value])=>[label,value==null?'—':pl(value)]),['Moc',x.power==null?'—':pl(x.power)]];
+ const active=[['Wartość ataku',c?.attack?trunc(c.attack.min)+'–'+trunc(c.attack.max):'—']];
+ if(x.techniqueAttack)active.push(['Wartość ataku technik',x.techniqueAttack.fixed!=null?trunc(x.techniqueAttack.fixed):trunc(x.techniqueAttack.min)+'–'+trunc(x.techniqueAttack.max)]);
+ const pct=(label,value)=>{if(Number(value))active.push([label,pl(value)+'%']);};
+ pct('Szybkość ataku',x.attackSpeedPct);pct('Szybkość ruchu',x.moveSpeedPct);
+ active.push(['Obrona',c?.armor==null?'—':pl(c.armor)],['Punkty życia',v?.maxHp==null?'—':pl(v.maxHp)],['Punkty KI',v?.maxKi==null?'—':pl(v.maxKi)]);
+ pct('Szansa na trafienie krytyczne',b.critChance);pct('Obrażenia trafienia krytycznego',b.critDamage);pct('Szansa na krytyczne obrażenia techniki',b.techniqueCritChance);pct('Obrażenia krytycznego trafienia technik',b.techniqueCritDamage);
+ pct('Redukcja pancerza wroga',b.armorPenetration);pct('Szansa na wywołanie krwawienia',b.bleedChance);pct('Szansa na ogłuszenie',b.stunChance);
+ if(x.averageAttackDamage!=null)active.push(['Średnie obrażenia ataku',pl(x.averageAttackDamage)]);
+ pct('Redukcja obrażeń krytycznych',b.criticalDamageReduction??x.criticalDamageReduction);pct('Odporność na omdlenia',b.stunResistance??x.stunResistance);
+ const p2=x.passive??{},passive=[];
+ for(const [label,key] of [['% do zdobywanego doświadczenia','expBonusPct'],['% na podwójny drop z mobów','doubleMobDropChance'],['% na podwójne nagrody bossów','doubleBossRewardsChance'],['% do zyskiwanego złota z walk','battleGoldBonusPct'],['Bonus do bazowej wartości treningu','trainingBaseBonusPercent'],['Bonus do szansy ulepszenia przedmiotu','upgradeChancePct'],['Bonus do szansy na punkt Rozwoju Duchowego','spiritualPointChancePct']])
+  if(Number(p2[key]))passive.push([label,pl(p2[key])+'%']);
+ if(Number(p2.monsterDamageReductionPct)>0)passive.splice(4,0,['Otrzymywane obrażenia od potworów','−'+trunc(p2.monsterDamageReductionPct)+'%']);
+ const spiritDefs=[['stats','Wszystkie statystyki',1,'%'],['training','Bazowa wartość treningu',1,'%'],['exp','Zdobywane doświadczenie',20,'%'],['upgrade','Szansa na ulepszenie przedmiotu',1,'%'],['battlePoints','Punkty walki',1,''],['adventure','Pozytywne ukończenie przygody',5,'%'],['drop','Szansa na drop przedmiotu',1,'%'],['progress','Punkty postępu Rozwoju Duchowego',0.5,' pkt'],['gold','Złoto zdobywane z walk',20,'%'],['boss','Skrócenie czasu odrodzenia bossa',1,' min'],['dungeon','Limit wejść do dungeonu',1,''],['attack','Wartość ataku',0.5,'%'],['combine','Pozytywne połączenie przedmiotów',1,'%'],['rune','Pomyślne umieszczenie runy',1,'%'],['merchant','Obniżenie cen u handlarzy',10,'%']];
+ const spirit=view.spirit?.state?.bonuses??{};
+ for(const [key,label,per,unit] of spiritDefs){const rank=Math.min(5,Math.max(0,Math.floor(Number(spirit[key])||0)));if(rank>0)passive.push([label,(key==='boss'||key==='merchant'?'−':'+')+trunc(rank*per)+unit]);}
+ const fill=(target,rows)=>{if(rows.length)statRows(target,rows);else{const empty=document.createElement('p');empty.className='dbi-stat-empty';empty.textContent='Brak statystyk w tej kategorii.';$(target).replaceChildren(empty);}};
+ fill('statsBase',baseRows);fill('statsActive',active);fill('statsPassive',passive);
+ statRows('profile',baseRows,'profile-attribute');
+ // Profil jak w main: pięć slotów umiejętności pod atrybutami.
+ $('profileSkills').replaceChildren(...Array.from({length:5},()=>Object.assign(document.createElement('div'),{className:'profile-skill-slot',title:'Slot umiejętności'})));
+ $('profileSkills').className='profile-skill-slots';
  const equipment=$('profileEquipment');equipment.replaceChildren();
  for(const slot of slots){const item=(view.inventory.items??[]).find(i=>i.equipment_slot==='main:'+slot),caption=equipmentNames[slot]??slot;
   const cell=wornItemCell(item,slot,item?.definition?.name??caption);
@@ -1004,11 +1103,50 @@ function renderSpirit(s,t){
  const history=[...live,...archive].slice(0,15);
  $('spHistory').textContent=history.length?history.join(' • '):'Brak zapisanych awansów duchowych.';
 }
+// Dymek umiejętności z main (dbiSkillTooltipHtml): efekt obecny, efekt kolejnego poziomu, opis i wymagania.
+const skillEffectText={medytacja:'+50 do pięciu statystyk / poziom · od 6: +5–5 wartości ataku / poziom',trening:'+1% do bazy treningu / poziom · od 6: +1% do wyniku / poziom',kowalstwo:'Odblokowuje ulepszanie · +1% powodzenia / poziom · od 6: −1 szt. każdego zwykłego składnika',kowalstwo2:'+1% szansy podniesienia jakości / poziom · od 6: +1% szansy dodania bonusu / poziom · dodawanie bonusów w przygotowaniu',mistrz:'+0,1% obrażeń krytycznych / poziom · od 6: +0,5% obrażeń krytycznych technik / poziom',ki:'+10 do bazowych obrażeń technik / poziom · od 6: +0,5% szansy krytyka technik / poziom',postawa:'+100 maks. HP / poziom · od 6: +20 Obrony / poziom',wszystko:'+0,5% szansy na podwójny łup bossa / poziom · od 6: +10% złota z mobów / poziom',pogromca:'+10% EXP z mobów / poziom · od 6: +1% szansy na podwójne EXP PvM / poziom',ogluszenie:'1% szansy ogłuszenia / poziom · cel traci 2 tury',bron:'2% redukcji obrażeń / poziom przez 2 tury · bez ataku',uderzenie:'Pewny krytyk: 110% na 1. poziomie · +0,5% za każdy kolejny poziom',krwawe:'1% szansy krwawienia / poziom · 3 tury'};
+function skillEffectLines(id,rank){
+ if(!rank)return ['Brak aktywnego efektu'];
+ const second=Math.max(0,rank-5),n=v=>v.toLocaleString('pl-PL',{maximumFractionDigits:2});
+ const effects={
+  medytacja:[`+${50*rank} do Siły, Szybkości, Wytrzymałości, Inteligencji i KI`,second&&`+${5*second}–${5*second} do wartości ataku`],
+  trening:[`+${rank}% do bazy treningu`,second&&`+${second}% do wyniku treningu`],
+  kowalstwo:['Odblokowuje ulepszanie przedmiotów',`+${rank}% do szansy ulepszenia`,rank>=6&&'−1 szt. każdego zwykłego składnika (z wyłączeniem Pyłu Smoczych Kul i Przekuwacza)'],
+  kowalstwo2:[`+${rank}% do szansy podniesienia jakości`,second&&`+${second}% do szansy dodania bonusu (w przygotowaniu)`],
+  mistrz:[`+${n(rank/10)}% do mnożnika krytyka`,second&&`+${n(second/2)}% do mnożnika krytyka techniki`],
+  ki:[`+${10*rank} do bazowych obrażeń technik`,second&&`+${n(second/2)}% do szansy krytyka techniki`],
+  postawa:[`+${100*rank} maks. HP`,second&&`+${20*second} do Obrony`],
+  wszystko:[`+${n(rank/2)}% do szansy na podwójny łup bossa`,second&&`+${10*second}% złota z mobów`],
+  pogromca:[`+${10*rank}% EXP z mobów`,second&&`+${second}% do szansy na podwójne EXP PvM`],
+  ogluszenie:[`${rank}% bazowej szansy na ogłuszenie na 2 tury`],
+  bron:[`${rank*2}% redukcji obrażeń przez 2 tury · bez ataku`],
+  uderzenie:[`${n(110+(rank-1)*0.5)}% obrażeń trafienia · pewny krytyk po trafieniu`],
+  krwawe:[`${rank}% szansy na krwawienie przez 3 tury`,'Co turę zadaje 10% obrażeń z trafienia nakładającego efekt']
+ };
+ return (effects[id]??[]).filter(Boolean);
+}
+function bindSkillTooltip(button,icon,node,nodes,isActive){
+ let tip=document.getElementById('dbiSkillTooltip');
+ if(!tip){tip=document.createElement('div');tip.id='dbiSkillTooltip';tip.className='item-tooltip';tip.setAttribute('role','tooltip');tip.style.maxWidth='calc(100vw - 16px)';tip.hidden=true;document.body.append(tip);}
+ const html=()=>{
+  const missing=node.requires.filter(req=>!nodes.find(n=>n.id===req)?.rank).map(req=>nodes.find(n=>n.id===req)?.name??req);
+  const lines=r=>skillEffectLines(node.id,r).map(t=>'<div>'+escapeHtml(t)+'</div>').join('');
+  return `<div class="tip-name">${escapeHtml(node.name)}</div><div>${isActive?'Aktywna':'Pasywna'} · poziom ${node.rank}/10</div><div class="tip-stats">${lines(node.rank)}</div>${node.rank<10?`<div class="tip-stats"><strong>Poziom ${node.rank+1}</strong>${lines(node.rank+1)}</div>`:''}<div class="tip-description">${escapeHtml(skillEffectText[node.id]??'')}</div>${missing.length?`<div>Wymaga: ${escapeHtml(missing.join(', '))}</div>`:''}`;
+ };
+ const show=(x,y)=>{tip.innerHTML=html();tip.hidden=false;button.setAttribute('aria-describedby',tip.id);positionPopup(tip,x,y);};
+ const hide=()=>{button.removeAttribute('aria-describedby');tip.hidden=true;};
+ icon.addEventListener('pointerenter',e=>{if(e.pointerType!=='touch')show(e.clientX,e.clientY);});
+ icon.addEventListener('pointermove',e=>{if(!tip.hidden)positionPopup(tip,e.clientX,e.clientY);});
+ icon.addEventListener('pointerleave',hide);
+ button.addEventListener('focus',()=>{if(!button.matches(':focus-visible'))return;const r=icon.getBoundingClientRect();show(r.right,r.top);});
+ button.addEventListener('blur',hide);button.addEventListener('keydown',e=>{if(e.key==='Escape')hide();});
+}
 function renderSkills(){
+ document.getElementById('dbiSkillTooltip')?.setAttribute('hidden','');
  const names={medytacja:'Mistrz medytacji',trening:'Trening ponad wszystko',kowalstwo:'Podstawowe Kowalstwo',kowalstwo2:'Zaawansowane kowalstwo',ogluszenie:'Ogłuszenie',bron:'Broń się',uderzenie:'Uderzenie KI',krwawe:'Krwawe uderzenie'};
  const labels={stats:'Wszystkie statystyki',attack:'Atak',trainingBase:'Podstawa treningu (%)',trainingResult:'Wynik treningu (%)',upgrade:'Szansa ulepszenia (%)',materialDiscount:'Redukcja składnika',quality:'Szansa podniesienia jakości (%)',addBonus:'Szansa dodania bonusu (%)',critDamage:'Obrażenia krytyczne (%)',techCritDamage:'Krytyczne obrażenia technik (%)',techniqueAttack:'Atak technik',techCritChance:'Szansa krytyczna technik (%)',hp:'HP',defense:'Obrona',doubleBossDrop:'Podwójny drop bossa (%)',mobGold:'Złoto z mobów (%)',mobExp:'EXP z mobów (%)',doublePvmExp:'Podwójne EXP PvM (%)'};
- $('skillPoints').textContent='Dostępne punkty: '+(view.skills?.points??0);
- $('skillPointRate').textContent='1 punkt za każde '+(view.skills?.levelsPerPoint??5)+' poziomów. Wydanie punktu jest nieodwracalne.';
+ {const strong=document.createElement('strong');strong.textContent=String(view.skills?.points??0);$('skillPoints').replaceChildren('Dostępne punkty: ',strong);}
+ $('skillPointRate').textContent='1 punkt za każde pełne '+(view.skills?.levelsPerPoint??5)+' poziomów postaci. Kliknięcie umiejętności natychmiast i nieodwracalnie wydaje punkt. Każdy kafelek: maks. 10 poziomów.';
  const nodes=view.skills?.nodes??[],host=$('skillRanks');host.replaceChildren();
  const positions={medytacja:[50,5],trening:[25,17],ogluszenie:[50,17],kowalstwo:[75,17],mistrz:[25,30],ki:[50,30],kowalstwo2:[75,30],postawa:[50,43],bron:[30,56],uderzenie:[70,56],wszystko:[50,68],pogromca:[50,81],krwawe:[50,94]};
  const active=new Set(['ogluszenie','bron','uderzenie','krwawe']);
@@ -1024,8 +1162,7 @@ function renderSkills(){
   button.setAttribute('aria-disabled',String(busy||!node.available));button.setAttribute('aria-label',node.name+' · poziom '+node.rank+'/10');
   art.className='dbi-skill-art';img.src='/engine-art/skills/'+node.id+'.png';img.alt='';img.draggable=false;rank.className='dbi-skill-level';rank.textContent=node.rank===10?'Max.':node.rank;art.append(img,rank);
   label.className='dbi-skill-label';label.textContent=node.name;if(active.has(node.id)){const small=document.createElement('small');small.textContent='(Aktywne)';label.append(small);}button.append(art,label);
-  const preview=Object.entries(view.skills?.previews?.[node.id]??{}).map(([k,v])=>(labels[k]??k)+': +'+v);
-  button.title=[node.name+' · '+node.rank+'/10',...preview,...(node.requires.length?['Wymagania: '+node.requires.map(id=>nodes.find(n=>n.id===id)?.name??id).join(', ')]:[])].join('\n');
+  bindSkillTooltip(button,art,node,nodes,active.has(node.id));
   button.onclick=()=>{if(!busy&&node.available)void run(async()=>{await api.spendSkill(id(),node.id,node.rank);layout=null;await refresh();void showTrainingPreview();});};
   host.append(button);
  }
@@ -1047,34 +1184,66 @@ function inventoryCell(item,label){
  return button;
 }
 function wornItemCell(item,slot,label){
- const cell=inventoryCell(item,label),art=document.createElement('span');art.className='slot-art';
- cell.dataset.slot=slot;cell.classList.add('eq-slot');cell.classList.toggle('occupied',!!item);
- art.append(...cell.childNodes);cell.append(art);
- if(!item){const name=document.createElement('span');name.className='slot-name';name.textContent=equipmentNames[slot]??slot;cell.append(name);}
+ // Slot postaci jak w main: grafika w .slot-art, nazwa tylko dla pustego slotu, dymek po najechaniu.
+ const cell=document.createElement('button');cell.type='button';cell.className='eq-slot'+(item?' occupied':'');cell.dataset.slot=slot;
+ cell.setAttribute('aria-label',label);cell.disabled=busy;
+ const art=document.createElement('span');art.className='slot-art';if(item)art.innerHTML=itemArtMarkup(item);cell.append(art);
+ if(!item){const name=document.createElement('span');name.className='slot-name';name.textContent=equipmentNames[slot]??slot;cell.append(name);cell.title=equipmentNames[slot]??slot;}
+ else bindTooltip(cell,item,tooltipContext);
+ return cell;
+}
+const tooltipContext=()=>({level:view?.profile?.level??1});
+// Komórka plecaka w markupie z main (renderInventoryGrid): inv-cell has-item quality-N.
+function bagCell(item,index,tall){
+ if(!item){const cell=document.createElement('span');cell.className='inv-cell inv-empty';cell.dataset.cell=String(index);cell.setAttribute('aria-label','Puste miejsce');placeBagCell(cell,index);return cell;}
+ const cell=document.createElement('button');cell.type='button';cell.draggable=!busy;
+ cell.className='inv-cell has-item'+(tall?' inv-tall':'')+' quality-'+qualityIndex(item.quality_id);
+ cell.dataset.item=item.id;cell.setAttribute('aria-label',item.definition?.name??item.definition_id);
+ const art=document.createElement('span');if(!tall)art.className='dbi-inventory-full-art';art.innerHTML=itemArtMarkup(item);cell.append(art);
+ if(Number(item.quantity)>1){const count=document.createElement('b');count.className='dbi-stack-count';count.textContent='×'+item.quantity;cell.append(count);}
+ placeBagCell(cell,index,tall);
+ bindTooltip(cell,item,tooltipContext);
  return cell;
 }
 let draggedBagItem=null,wornSlotPicked=false;
 const planSources=new Set(['reinforcement-plans','change-scroll','addition-chip','updating-chip']);
 const pendingPlanOps=new Map();
+// Cele dla przeciąganego planu/zwoju/czipu, wyliczone przez serwer (zielone = można użyć).
+let planTargets=null;
+async function loadPlanTargets(character,sourceId){
+ planTargets={sourceId,ids:null};
+ try{const {targets=[]}=await api.smith(character,'plans');if(planTargets?.sourceId===sourceId)planTargets.ids=new Set(targets.filter(t=>t.operations.some(o=>o.sourceId===sourceId)).map(t=>t.id));}catch{}
+}
+// Zastosowanie planu jak dbiApplyReinforcement / dbiApplyChangeScroll w main — bez okna potwierdzenia.
 async function applyInventoryPlan(source,target){
- const character=id(),sourceName=source.definition?.name??source.definition_id,targetName=target.definition?.name??target.definition_id;
- const message=$('eqSelection');
+ const character=id(),reroll=['change-scroll','updating-chip'].includes(source.definition_id),chip=source.definition_id==='addition-chip';
  await run(async()=>{
-  const {targets=[]}=await api.smith(character,'plans');
-  const quote=targets.find(t=>t.id===target.id)?.operations?.find(o=>o.sourceId===source.definition_id);
-  if(!quote){message.textContent=sourceName+' nie pasuje do przedmiotu '+targetName+'.';return;}
-  if(!confirm('Użyć 1 × '+sourceName+' na '+targetName+'? Szansa: '+quote.chance+'%. Materiał zostanie zużyty również przy niepowodzeniu.'))return;
+  const before=target.view?.planBonuses?.length??0;
   const key=character+':'+source.id+':'+target.id;
   const operationId=pendingPlanOps.get(key)??crypto.randomUUID();pendingPlanOps.set(key,operationId);
   let result;
   try{result=await api.smith(character,'plans','POST',{operationId,sourceItemId:source.id,targetItemId:target.id});}
-  catch(error){if(error.status&&error.status<500)pendingPlanOps.delete(key);throw error;}
+  catch(error){
+   if(error.status&&error.status<500)pendingPlanOps.delete(key);
+   if(['plan_unavailable','plan_item_unavailable'].includes(error.message)){$('eqSelection').textContent=reroll?'Ten przedmiot nie ma bonusów do zmiany.':'Brak dostępnego miejsca na bonus.';return;}
+   throw error;
+  }
   pendingPlanOps.delete(key);
   await refresh();
-  $('eqSelection').textContent=result.success?'Bonusy przedmiotu '+targetName+' zostały zmienione.':'Próba nieudana. '+sourceName+' został zużyty.';
+  const plans=Array.isArray(result.attributes?.plans)?result.attributes.plans:[];
+  $('eqSelection').textContent=!result.success?(chip?'Nie udało się dodać bonusu. Zużyto jeden Czip dodania.':'Nie udało się dodać bonusu. Zużyto jeden Plan wzmocnień.')
+   :reroll?'Przelosowano bonusy: '+plans.map(planLabel).join(' · ')+'.'
+   :'Dodano bonus: '+(plans[before]?planLabel(plans[before]):planLabel(plans.at(-1)??['',0,0]))+'.';
  });
 }
+async function destroyInventoryItem(item){
+ const name=item.definition?.name??item.definition_id;
+ await run(async()=>{await api.destroy(id(),item.id);await refresh();$('eqSelection').textContent='Zniszczono: '+name;});
+}
+// Stan przeciągania w plecaku (dbiBindSharedInventory w main).
+let bagDrag=null,tabHoverTimer=null;
 function renderInventory(){
+ if(bagDrag)return; // nie przebudowujemy plecaka w trakcie przeciągania (zakończyłoby natywny drag)
  const {inventory,profile}=view,items=inventory.items??[],loadout=$('set').value;
  const status=$('eqSelection');
  function wear(item,slot){
@@ -1094,40 +1263,98 @@ function renderInventory(){
  const describe=i=>(i.definition?.name??i.definition_id)+' +'+i.upgrade_level+' · '+(quality[i.quality_id]??i.quality_id)+' ×'+i.quantity;
  preserveOptions('item',[['','Wybierz przedmiot'],...page.items.map(i=>[i.id,describe(i)])]);
  const selected=page.items.find(i=>i.id===$('item').value);
- const bySlot=new Map(page.items.map(i=>[i.bag_slot,i]));
- const bag=$('items');bag.replaceChildren();
- for(let index=0;index<Math.min(60,inventory.capacity-page.start);index++){
-  const position=page.start+index;
-  if(page.covered.has(position))continue;
-  const item=bySlot.get(position),cell=inventoryCell(item,item?describe(item):'Puste miejsce '+(position+1));
-  placeBagCell(cell,index,Boolean(item)&&page.covered.has(position+6));
-  cell.setAttribute('aria-pressed',String(!!item&&selected?.id===item.id));
-  cell.onclick=()=>{
-   if(!item){$('bagSlot').value=position+1;return;}
-   if(item.definition?.usable)return;
-   if(slots.includes(item.definition?.slot)){wear(item,item.definition.slot);return;}
-   status.textContent=item.definition?.description||'Tego przedmiotu nie można założyć.';
-  };
-  if(item){
-   cell.draggable=!busy;
-   cell.ondragstart=e=>{draggedBagItem=item.id;e.dataTransfer.setData('application/x-dbo-item',item.id);e.dataTransfer.effectAllowed='move';};
-   cell.ondragend=()=>{draggedBagItem=null;};
-   cell.ondblclick=()=>{if(!busy&&item.definition?.usable)void run(async()=>{await openInventoryItem(item.id);await refresh();});};
-   cell.oncontextmenu=e=>{e.preventDefault();$('inventoryActions').open=true;$('item').value=item.id;if(slots.includes(item.definition?.slot))$('slot').value=item.definition.slot;renderInventory();};
-  }
-  const planDrop=()=>{const dragged=items.find(row=>row.id===draggedBagItem);return !!(item&&dragged&&planSources.has(dragged.definition_id)&&item.definition?.stackable===false&&!planSources.has(item.definition_id));};
-  cell.ondragover=e=>{if(!busy&&e.dataTransfer.types.includes('application/x-dbo-item')&&(!item||planDrop())){e.preventDefault();e.dataTransfer.dropEffect='move';}};
-  cell.ondrop=e=>{
-   e.preventDefault();const itemId=e.dataTransfer.getData('application/x-dbo-item');
-   if(busy)return;
-   // Jak w głównej wersji: plan, zwój lub czip upuszczony na wyposażenie dodaje albo zmienia jego bonusy.
-   if(item){const source=items.find(row=>row.id===itemId);if(source&&planSources.has(source.definition_id)&&item.definition?.stackable===false)void applyInventoryPlan(source,item);return;}
-   if(page.items.some(i=>i.id===itemId))void run(async()=>{await api.move(id(),itemId,position);await refresh();});
-  };
-  cell.classList.add('inv-cell');
-  cell.classList.toggle('has-item',!!item);
-  bag.append(cell);
+ const bag=$('items');
+ // Kliknięcie przedmiotu w plecaku (onClick w renderEquipment z main).
+ function clickItem(item){
+  const d=item.definition??{};
+  if(planSources.has(item.definition_id)){status.textContent=d.description||'';return;}
+  if(d.usable)return;
+  if(!slots.includes(d.slot)){status.textContent='Ten przedmiot jest nagrodą z zadania i nie można go założyć.';return;}
+  if(profile.level<(d.requiredLevel??1)){status.textContent='Wymagany poziom: '+d.requiredLevel;return;}
+  if(d.requiredRace&&d.requiredRace!==profile.race_id){status.textContent='Wymagana rasa: '+raceLabel(d.requiredRace)+'.';return;}
+  if(items.some(row=>row.equipment_slot===loadout+':'+d.slot)){status.textContent='Ten slot jest zajęty. Zdejmij poprzedni przedmiot.';return;}
+  wear(item,d.slot);
  }
+ function fillBag(keep=null){
+  const current=bagPage(items,inventoryPage,inventory.capacity);
+  const bySlot=new Map(current.items.map(i=>[i.bag_slot,i]));
+  for(const child of [...bag.children])if(child!==keep&&!child.classList.contains('inv-drop-preview'))child.remove();
+  for(let index=0;index<Math.min(60,inventory.capacity-current.start);index++){
+   const position=current.start+index;
+   if(current.covered.has(position))continue;
+   const item=bySlot.get(position);
+   if(keep&&item?.id===bagDrag?.item.id)continue;
+   const cell=bagCell(item,index,Boolean(item)&&current.covered.has(position+6));
+   if(item){
+    cell.onclick=()=>{if(!bagDrag&&!busy)clickItem(item);};
+    const open=row=>void run(async()=>{const receipt=await openInventoryItem(row.id);await refresh();$('eqSelection').textContent=openReceiptMessage(receipt,row.definition?.name??row.definition_id);});
+    cell.ondblclick=e=>{e.preventDefault();if(!bagDrag&&!busy&&item.definition?.usable)open(item);};
+    cell.oncontextmenu=e=>itemActions(e,item,{open,destroy:row=>void destroyInventoryItem(row)});
+    cell.ondragstart=e=>{
+     if(busy){e.preventDefault();return;}
+     const r=cell.getBoundingClientRect();
+     bagDrag={item,cell,offset:{x:e.clientX-r.left,y:e.clientY-r.top},completed:false};draggedBagItem=item.id;setDragging(true);
+     e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('application/x-dbo-item',item.id);
+     if(planSources.has(item.definition_id))void loadPlanTargets(id(),item.definition_id);
+    };
+    cell.ondragend=()=>{
+     const parked=cell.dataset.parked==='1',done=bagDrag?.completed;
+     clearPlanHighlight();clearTabHover();bagDrag=null;draggedBagItem=null;setDragging(false);planTargets=null;
+     document.querySelectorAll('.drop-target').forEach(x=>x.classList.remove('drop-target'));
+     preview.hidden=true;preview.classList.remove('invalid');
+     if(parked&&!done){renderInventory();status.textContent='Przeciąganie anulowane — przedmiot pozostał na swoim miejscu.';}
+    };
+   }
+   bag.append(cell);
+  }
+  bag.append(preview);
+ }
+ // Nakładka podglądu docelowej kratki (1 lub 2 kratki), liczona z geometrii siatki.
+ const preview=bag.querySelector('.inv-drop-preview')??Object.assign(document.createElement('div'),{className:'inv-drop-preview',hidden:true});
+ let highlighted=null,proposed=null;
+ function clearPlanHighlight(){if(highlighted)delete highlighted.dataset.reinforcementTarget;highlighted=null;}
+ function geometry(){const r=bag.getBoundingClientRect(),style=getComputedStyle(bag);const gap=parseFloat(style.columnGap)||4,rowGap=parseFloat(style.rowGap)||4;const width=(r.width-gap*5)/6,rowHeight=(r.height-rowGap*9)/10;return {r,width,rowHeight,rowGap,stepX:width+gap,stepY:rowHeight+rowGap};}
+ function destination(e){const g=geometry(),tall=isTallItem(bagDrag.item.definition?.slot);const col=Math.max(0,Math.min(5,Math.round((e.clientX-g.r.left-bagDrag.offset.x)/g.stepX))),row=Math.max(0,Math.min(tall?8:9,Math.round((e.clientY-g.r.top-bagDrag.offset.y)/g.stepY)));return {cell:row*6+col,col,row,tall,g};}
+ function validCell(cell,tall){const start=(inventoryPage-1)*60,{used}=bagOccupancy(items.filter(i=>Number.isSafeInteger(i.bag_slot)&&i.bag_slot>=start&&i.bag_slot<start+60),inventory.capacity,bagDrag.item.id);return cell>=0&&cell<60&&(!tall||cell<54)&&fitsBag(used,start+cell,tall,inventory.capacity);}
+ function planCell(e){if(!bagDrag||!planSources.has(bagDrag.item.definition_id))return null;const cell=e.target.closest?.('.inv-cell[data-item]');return cell&&cell.dataset.item!==bagDrag.item.id?cell:null;}
+ bag.ondragover=e=>{
+  if(!bagDrag)return;
+  e.preventDefault();e.dataTransfer.dropEffect='move';
+  const target=planCell(e);
+  if(target!==highlighted){clearPlanHighlight();if(target){const row=items.find(i=>i.id===target.dataset.item);target.dataset.reinforcementTarget=row?.definition?.stackable===false&&(planTargets?.ids?planTargets.ids.has(row.id):true)?'valid':'invalid';highlighted=target;}}
+  if(target){preview.hidden=true;proposed=null;return;}
+  const {cell,col,row,tall,g}=destination(e),valid=validCell(cell,tall);proposed=cell;
+  preview.hidden=false;preview.classList.toggle('invalid',!valid);
+  Object.assign(preview.style,{left:col*g.stepX+'px',top:row*g.stepY+'px',width:g.width+'px',height:(g.rowHeight*(tall?2:1)+g.rowGap*(tall?1:0))+'px'});
+  preview.setAttribute('aria-label',valid?'Wolne miejsce':'Miejsce zajęte');
+ };
+ bag.ondragleave=e=>{const r=bag.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom){clearPlanHighlight();preview.hidden=true;proposed=null;}};
+ bag.ondrop=e=>{
+  if(!bagDrag)return;
+  e.preventDefault();e.stopPropagation();
+  const target=planCell(e),drag=bagDrag;clearPlanHighlight();
+  if(target){
+   if(target.dataset.reinforcementTarget==='invalid')return;
+   const row=items.find(i=>i.id===target.dataset.item);drag.completed=true;preview.hidden=true;
+   if(row)void applyInventoryPlan(drag.item,row);return;
+  }
+  bag.ondragover(e);
+  const cell=proposed,tall=isTallItem(drag.item.definition?.slot);drag.completed=true;preview.hidden=true;proposed=null;
+  if(cell!==null&&validCell(cell,tall)){const page=inventoryPage;void run(async()=>{await api.move(id(),drag.item.id,(page-1)*60+cell);await refresh();status.textContent='Przesunięto przedmiot na kartę '+page+'.';});}
+  else status.textContent='Nie można umieścić przedmiotu tutaj. Wymagane są wolne kratki.';
+ };
+ function clearTabHover(){clearTimeout(tabHoverTimer);tabHoverTimer=null;$('bagTabs').querySelectorAll('.inv-tab').forEach(b=>b.classList.remove('tab-loading'));}
+ // Przytrzymanie przedmiotu nad zakładką przełącza kartę (650 ms), bez przerywania przeciągania.
+ function switchTabDuringDrag(number){
+  if(!bagDrag||inventoryPage===number)return;
+  clearPlanHighlight();inventoryPage=number;
+  $('bagTabs').querySelectorAll('.inv-tab').forEach(b=>b.classList.toggle('active',Number(b.dataset.tab)===number));
+  const source=bagDrag.cell;source.dataset.parked='1';source.style.cssText+=';position:absolute;left:-9999px;top:-9999px;opacity:0;pointer-events:none';
+  fillBag(source);preview.hidden=true;proposed=null;
+  status.textContent='Karta '+number+' — wybierz wolne miejsce i upuść przedmiot.';
+ }
+ bag.__switchTab=switchTabDuringDrag;bag.__clearTabHover=clearTabHover;
+ fillBag();
  const eq=$('equippedItems');eq.replaceChildren();
  const worn=items.filter(i=>i.equipment_slot?.startsWith(loadout+':'));
  $('wornCount').textContent=worn.length+' / '+slots.length+' założonych przedmiotów · '+(loadout==='main'?'Główny':'PvP');
@@ -1146,15 +1373,22 @@ function renderInventory(){
    if(!item){status.textContent='Pusty slot: '+caption;renderInventory();return;}
    void run(async()=>{await api.unequip(id(),loadout,slot);await refresh();status.textContent='Zdjęto: '+(item.definition?.name??item.definition_id);});
   };
+  // Upuszczenie na slot postaci zakłada przedmiot (jak w main): pasujący typ i wolny slot.
   cell.ondragover=event=>{
-   const dragged=items.find(row=>row.id===draggedBagItem);
-   if(!busy&&canEquip(dragged,profile,loadout,slot,items)){event.preventDefault();event.dataTransfer.dropEffect='move';cell.classList.add('drop-target');}
+   const dragged=bagDrag?.item;
+   if(busy||!dragged||dragged.definition?.slot!==slot||item)return;
+   event.preventDefault();event.dataTransfer.dropEffect='move';cell.classList.add('drop-target');
   };
   cell.ondragleave=()=>cell.classList.remove('drop-target');
   cell.ondrop=event=>{
-   event.preventDefault();cell.classList.remove('drop-target');
-   const dragged=items.find(row=>row.id===event.dataTransfer.getData('application/x-dbo-item'));
-   draggedBagItem=null;wear(dragged,slot);
+   event.preventDefault();event.stopPropagation();cell.classList.remove('drop-target');
+   const dragged=bagDrag?.item;if(bagDrag)bagDrag.completed=true;
+   if(!dragged)return;
+   if(dragged.definition?.slot!==slot){status.textContent='Ten przedmiot nie pasuje do wybranego slotu.';return;}
+   if(profile.level<(dragged.definition?.requiredLevel??1)){status.textContent='Wymagany poziom: '+dragged.definition.requiredLevel;return;}
+   if(dragged.definition?.requiredRace&&dragged.definition.requiredRace!==profile.race_id){status.textContent='Wymagana rasa: '+raceLabel(dragged.definition.requiredRace)+'.';return;}
+   if(item){status.textContent='Slot jest zajęty.';return;}
+   wear(dragged,slot);
   };
   eq.append(cell);
  }
@@ -1168,8 +1402,12 @@ function renderInventory(){
   const number=offset+1,button=document.createElement('button');
   button.type='button';button.className='inv-tab'+(number===page.page?' active':'');
   button.textContent=roman[offset];button.setAttribute('aria-label','Strona '+number);
-  button.setAttribute('aria-pressed',String(number===page.page));button.disabled=busy;
-  button.onclick=()=>{inventoryPage=number;renderInventory();$('bagTabs').children[offset]?.focus();};
+  button.setAttribute('aria-pressed',String(number===page.page));button.disabled=busy;button.dataset.tab=String(number);
+  button.onclick=()=>{if(bagDrag)return;inventoryPage=number;renderInventory();$('bagTabs').children[offset]?.focus();};
+  button.ondragenter=e=>{if(!bagDrag||inventoryPage===number)return;e.preventDefault();bag.__clearTabHover();button.classList.add('tab-loading');tabHoverTimer=setTimeout(()=>{bag.__clearTabHover();bag.__switchTab(number);},650);};
+  button.ondragover=e=>{if(!bagDrag)return;e.preventDefault();e.dataTransfer.dropEffect='move';};
+  button.ondragleave=e=>{if(!button.contains(e.relatedTarget))bag.__clearTabHover();};
+  button.ondrop=e=>{if(bagDrag){e.preventDefault();bag.__clearTabHover();}};
   return button;
  }));
  $('bagSlot').max=inventory.capacity;
@@ -1744,38 +1982,42 @@ function renderPickups(){
  $('pickupCollect').disabled=busy||!world?.available||!$('pickupId').value||world?.battle?.status==='running'||!!view?.training;
 }
 const questRequirementLabels={none:'Rozmowa',level:'Osiągnij poziom',kill:'Pokonaj przeciwników',boss:'Pokonaj bossa',story:'Pokonaj przeciwnika fabularnego',climb:'Ukończ wspinaczkę',item:'Zdobądź przedmiot','white-belt':'Zdobądź biały pas','spirit-point':'Zdobądź punkt rozwoju ducha',quest:'Ukończ zadanie','quest-victory':'Wygraj walkę fabularną',upgrade:'Ulepsz przedmiot'};
+// Dziennik misji jak dbiMissionsMarkup w main: tylko aktywne zadania z paskiem postępu.
+// Nowe misje przyjmuje się u NPC na mapie (znaczniki zadań), tak jak w głównej wersji.
 function renderQuestJournal(w){
  const journal=$('questState'),cards=$('questCards');
- journal.replaceChildren();cards.replaceChildren();
- const openQuest=q=>{$('questId').value=q.id;upgradeSelection=null;setJournalDetail(true);renderQuest();};
- for(const q of w?.quests??[]){
-  const row=document.createElement('article');row.className='dbi-mission-entry';
-  const headline=document.createElement('div');headline.className='dbi-mission-top';
-  const copy=document.createElement('div'),name=document.createElement('h3'),state=document.createElement('span'),count=document.createElement('strong');
-  const catalog=w.catalog?.find(x=>x.id===q.quest_id);
-  if(catalog)continue;
-  name.textContent=q.name??q.quest_id;
-  state.textContent=q.completed?'Zakończone':q.map_id&&q.map_id!==w?.map?.id?'Etap w innej lokacji':'Zadanie aktywne';
-  count.textContent=q.completed?'✓':(q.step_index+1)+(q.total_steps?' / '+q.total_steps:'');
-  copy.append(name,state);headline.append(copy,count);row.append(headline);journal.append(row);
- }
+ journal.replaceChildren();cards.replaceChildren();cards.hidden=true;
+ const entries=[];
+ const mapName=mapId=>mapId===w?.map?.id?w.map.name:(world?.maps?.find?.(m=>m.id===mapId)?.name??w?.map?.name??'');
  for(const q of w?.catalog??[]){
-  const button=document.createElement('button');button.type='button';button.className='dbi-mission-entry engine-quest-card';button.disabled=busy;
-  const headline=document.createElement('span'),copy=document.createElement('span'),name=document.createElement('strong'),meta=document.createElement('small'),state=document.createElement('span');
-  headline.className='engine-mission-card-head';copy.className='engine-mission-card-name';state.className='engine-mission-card-state';
-  name.textContent=q.name;meta.textContent=w.map?.name??'';state.textContent=q.started?(q.requirementReady===true?'Gotowe':'Etap '+(q.stepIndex+1)):'Nowa misja';
-  state.classList.toggle('ready',q.started&&q.requirementReady===true);
-  copy.append(name,meta);headline.append(copy,state);button.append(headline);
-  if(q.started&&q.counterReady!=null&&Number.isFinite(q.count)&&q.count>0){
-   const progress=document.createElement('progress');progress.max=q.count;progress.value=Math.min(q.count,Number(q.counter));
-   progress.setAttribute('aria-label','Postęp '+q.counter+' / '+q.count);button.append(progress);
-   const detail=document.createElement('small');detail.textContent=(questRequirementLabels[q.requirement]??q.requirement)+' · '+q.counter+' / '+q.count;button.append(detail);
-  }
-  button.dataset.questId=q.id;button.onclick=()=>openQuest(q);cards.append(button);
+  if(!q.started)continue;
+  const counted=q.counterReady!=null&&Number.isFinite(Number(q.count))&&Number(q.count)>0;
+  const total=counted?Number(q.count):q.requirement==='level'&&Number(q.count)>0?Number(q.count):1;
+  const count=counted?Math.min(total,Number(q.counter)):q.requirement==='level'?Math.min(total,view?.profile?.level??1):q.requirementReady===true?1:0;
+  const npc=q.point?.label||'';
+  const what=questRequirementLabels[q.requirement]??q.requirement;
+  const description=q.requirement==='level'?'Osiągnij poziom '+q.count+'.':counted?what+(q.target?': '+q.target:'')+' ('+q.count+').':what+(q.target?': '+q.target:'')+'.';
+  entries.push({name:q.name,location:[mapName(q.mapId),npc].filter(Boolean).join(' · '),count,total,description,ready:npc?'Wróć do: '+npc+'.':'Wróć do zleceniodawcy.'});
  }
- journal.hidden=!journal.children.length;
- cards.hidden=!cards.children.length&&Boolean(journal.children.length);
- if(!cards.children.length&&!journal.children.length)cards.textContent='Brak dostępnych misji.';
+ for(const q of w?.quests??[]){
+  if(q.completed||(w.catalog??[]).some(x=>x.id===q.quest_id))continue;
+  const total=Number(q.total_steps)||1,count=Math.min(total,Number(q.step_index)||0);
+  entries.push({name:q.name??q.quest_id,location:mapName(q.map_id),count,total,description:'Etap w innej lokacji.',ready:''});
+ }
+ if(!entries.length){const p=document.createElement('p');p.className='dbi-missions-empty';p.textContent='Brak aktywnych questów';journal.append(p);journal.hidden=false;return;}
+ for(const m of entries){
+  const pct=Math.max(0,Math.min(100,Math.round(m.count/m.total*100)));
+  const article=document.createElement('article');article.className='dbi-mission-entry';
+  const top=document.createElement('div'),copy=document.createElement('div'),h=document.createElement('h3'),loc=document.createElement('span'),num=document.createElement('strong');
+  top.className='dbi-mission-top';h.textContent=m.name;loc.textContent=m.location;num.textContent=m.count+'/'+m.total;copy.append(h,loc);top.append(copy,num);
+  const track=document.createElement('div'),fill=document.createElement('div');track.className='dbi-mission-track';track.setAttribute('role','progressbar');track.setAttribute('aria-label','Postęp: '+m.name);track.setAttribute('aria-valuemin','0');track.setAttribute('aria-valuemax',String(m.total));track.setAttribute('aria-valuenow',String(m.count));
+  fill.className='dbi-mission-fill';fill.style.width=pct+'%';track.append(fill);
+  const desc=document.createElement('p');desc.className='dbi-mission-description';desc.textContent=m.description;
+  article.append(top,track,desc);
+  if(m.count>=m.total&&m.ready){const ready=document.createElement('p');ready.className='dbi-mission-ready';ready.textContent='✓ '+m.ready;article.append(ready);}
+  journal.append(article);
+ }
+ journal.hidden=false;
 }
 $('questReturn').onclick=()=>{if(worldQuestId)setWorldQuest();else showPage('world','Mapa świata');};
 function renderQuest(){
@@ -1977,8 +2219,17 @@ const pendingOpenOps=new Map();
 async function openInventoryItem(item){
  const character=id(),key=character+':'+item,operationId=pendingOpenOps.get(key)??crypto.randomUUID();
  pendingOpenOps.set(key,operationId);
- await api.openItem(character,item,operationId);
+ const result=await api.openItem(character,item,operationId);
  pendingOpenOps.delete(key);
+ return result?.receipt??null;
+}
+// Komunikat po otwarciu przedmiotu jak w main („Zdobyto … ×N.” / „Skrzynia była pusta.”).
+function openReceiptMessage(receipt,name){
+ if(!receipt)return '';
+ if(receipt.effect)return 'Użyto: '+name+'.';
+ const names=new Map((view?.inventory?.items??[]).map(i=>[i.definition_id,i.definition?.name??i.definition_id]));
+ const rewards=receipt.rewards??[];
+ return rewards.length?'Zdobyto '+rewards.map(r=>(names.get(r.definitionId)??r.definitionId)+' ×'+r.quantity).join(', ')+'.':'Skrzynia była pusta.';
 }
 $('openItem').onclick=command(()=>openInventoryItem($('item').value));
 $('equip').onclick=command(()=>api.equip(id(),$('item').value,$('set').value,$('slot').value));
@@ -2248,7 +2499,7 @@ window.dboSmithRequest=async(character,path,method,data)=>{
 window.addEventListener('message',event=>{
  if(event.origin!==location.origin||event.source!==$('smithFrame').contentWindow||!smithCharacter)return;
  if(event.data?.type==='dbo-smith-height'&&Number.isFinite(event.data.height))$('smithFrame').style.height=Math.max(600,Math.min(4000,Math.ceil(event.data.height)))+'px';
- if(event.data?.type==='dbo-smith-ready')event.source.postMessage({type:'dbo-smith-connect',characterId:smithCharacter,mode:smithMode},location.origin);
+ if(event.data?.type==='dbo-smith-ready')event.source.postMessage({type:'dbo-smith-connect',characterId:smithCharacter,mode:smithMode,level:view?.profile?.level??1},location.origin);
  if(event.data?.type==='dbo-smith-state'){smithLocalBusy=event.data.busy===true;smithPending=event.data.pending===true;$('switchCharacter').disabled=busy||smithLocked();$('logout').disabled=busy||smithLocked();}
  if(event.data?.type==='dbo-smith-changed'&&api.authenticated()&&!busy)void run(refresh);
  if(event.data?.type==='dbo-smith-expired'){resetSmith();void run(async()=>{await api.logout();view=world=null;options('character',[]);});}

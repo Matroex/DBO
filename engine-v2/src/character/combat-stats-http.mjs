@@ -3,6 +3,28 @@ import {loadPlayerSnapshot} from '../battle/player-snapshot.mjs';
 import {restoreVitals} from './current-vitals.mjs';
 const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/combat-stats$/i;
 const reply=(status,body)=>({status,body});
+// Dodatkowe wiersze ekranu Statystyki z głównej wersji gry (DBI_STAT_GROUPS):
+// wartość bazowa postaci + suma z założonego wyposażenia, jak w renderCharacterStatistics.
+export function statisticsExtras(p){
+ const num=v=>{const n=Number(v);return Number.isFinite(n)?n:null;};
+ const first=(obj,keys)=>{for(const k of keys){const n=num(obj?.[k]);if(n!==null)return n;}return 0;};
+ const total=(...keys)=>first(p.stats,keys)+(p.equipment??[]).reduce((n,i)=>n+first(i,keys),0);
+ const attrs=Object.values(p.attributes??{}).map(Number).filter(Number.isFinite);
+ const techMin=total('techniqueAttackMin'),techMax=total('techniqueAttackMax'),techFixed=total('techniqueAttack','techniquePower');
+ const averagePct=total('averageDamagePct')+(num(p.guild?.damagePct)??0);
+ return {
+  power:Math.round(attrs.reduce((a,b)=>a+b,0)),
+  attackSpeedPct:total('attackSpeedPct','attackSpeed')+(num(p.questBonuses?.attackSpeedPct)??0),
+  moveSpeedPct:total('moveSpeedPct','moveSpeed'),
+  techniqueAttack:techMin||techMax?{min:techMin+techFixed,max:techMax+techFixed}:techFixed?{fixed:techFixed}:null,
+  averageAttackDamage:p.attack?Number((p.attack.min*(1+averagePct/100)).toFixed(2)):null,
+  criticalDamageReduction:total('criticalDamageReduction'),
+  stunResistance:total('stunResistance','faintResistance'),
+  passive:{expBonusPct:total('expBonusPct','experienceBonusPct'),doubleMobDropChance:total('doubleMobDropChance'),doubleBossRewardsChance:total('doubleBossRewardsChance'),
+   battleGoldBonusPct:total('goldBonusPct','battleGoldBonusPct'),monsterDamageReductionPct:total('monsterDamageReductionPct'),trainingBaseBonusPercent:total('trainingBaseBonusPercent'),
+   upgradeChancePct:total('upgradeChancePct'),spiritualPointChancePct:total('spiritualPointChancePct')}
+ };
+}
 export function combatStatsHandler(auth,pool,{loadSnapshot=loadPlayerSnapshot,restore=restoreVitals}={}){
  return async(req,path)=>{
   const id=pattern.exec(path)?.[1];if(!id)return null;
@@ -21,7 +43,7 @@ export function combatStatsHandler(auth,pool,{loadSnapshot=loadPlayerSnapshot,re
    const vitals={hp:p.maxHp,ki:p.maxKi,maxHp:p.maxHp,maxKi:p.maxKi};
    await restore(c,id,vitals);
    await c.query('COMMIT');
-   return reply(200,{attributes:p.attributes,attack:p.attack,armor:p.armor,vitals,bonuses:p.bonuses??{}});
+   return reply(200,{attributes:p.attributes,attack:p.attack,armor:p.armor,vitals,bonuses:p.bonuses??{},extras:statisticsExtras(p)});
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  };
 }

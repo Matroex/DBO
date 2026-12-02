@@ -1,5 +1,6 @@
 import {loadMarketRules} from '../content/market-rules.mjs';
 import {changeMarket} from './market.mjs';
+import {itemTooltipView,loadItemViewRules,itemDefinitionView} from '../inventory/item-view.mjs';
 const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/market(?:\/(\d{1,7}))?$/i;
 export async function marketView(pool,accountId,id,page=1){
  if(!Number.isSafeInteger(page)||page<1||page>1000000)throw Error('invalid_request');
@@ -8,14 +9,22 @@ export async function marketView(pool,accountId,id,page=1){
   await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
   if(!(await c.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2',[id,accountId])).rowCount)throw Error('not_found');
   const {rows:[count]}=await c.query("SELECT count(*)::text AS total FROM market_offers WHERE status='open'");
-  const columns="o.id,o.seller_id,s.name AS seller_name,o.buyer_id,b.name AS buyer_name,o.definition_id,o.quality_id,o.upgrade_level,o.quantity,o.attributes,o.price,o.commission_bps,o.status,o.created_at,o.settled_at,COALESCE(d.data->>'name',o.definition_id) AS name,d.data->>'slot' AS slot,d.data->>'image' AS image";
+  const columns="o.id,o.seller_id,s.name AS seller_name,o.buyer_id,b.name AS buyer_name,o.definition_id,o.quality_id,o.upgrade_level,o.quantity,o.attributes,o.price,o.commission_bps,o.status,o.created_at,o.settled_at,COALESCE(d.data->>'name',o.definition_id) AS name,d.data->>'slot' AS slot,d.data->>'image' AS image,d.data AS definition_data";
   const joins=" FROM market_offers o JOIN characters s ON s.id=o.seller_id LEFT JOIN characters b ON b.id=o.buyer_id LEFT JOIN content_revisions r ON r.status='published' LEFT JOIN content_definitions d ON d.revision_id=r.id AND d.kind='item' AND d.definition_id=o.definition_id";
   const {rows:offers}=await c.query("SELECT "+columns+joins+" WHERE o.status='open' ORDER BY o.created_at DESC,o.id DESC LIMIT 20 OFFSET $1",[(page-1)*20]);
   const {rows:ownOffers}=await c.query("SELECT "+columns+joins+" WHERE o.status='open' AND o.seller_id=$1 ORDER BY o.created_at DESC,o.id DESC",[id]);
   const {rows:history}=await c.query("SELECT "+columns+joins+" WHERE o.status='sold' AND (o.seller_id=$1 OR o.buyer_id=$1) ORDER BY o.settled_at DESC,o.id DESC LIMIT 100",[id]);
-  const {rows:items}=await c.query("SELECT i.id,i.definition_id,i.quality_id,i.upgrade_level,i.quantity,i.bag_slot,COALESCE(d.data->>'name',i.definition_id) AS name FROM inventory_items i JOIN content_revisions r ON r.status='published' JOIN content_definitions d ON d.revision_id=r.id AND d.kind='item' AND d.definition_id=i.definition_id WHERE i.character_id=$1 AND i.bag_slot IS NOT NULL AND i.definition_id NOT LIKE 'quest-%' AND lower(d.data->>'slot') NOT IN ('quest','questitem','fabularny') AND COALESCE(d.data->'tradeable','true'::jsonb)<>'false'::jsonb AND COALESCE(d.data->'questItem','false'::jsonb)='false'::jsonb ORDER BY i.bag_slot",[id]);
+  const {rows:items}=await c.query("SELECT i.id,i.definition_id,i.quality_id,i.upgrade_level,i.quantity,i.bag_slot,i.attributes,COALESCE(d.data->>'name',i.definition_id) AS name,d.data AS definition_data FROM inventory_items i JOIN content_revisions r ON r.status='published' JOIN content_definitions d ON d.revision_id=r.id AND d.kind='item' AND d.definition_id=i.definition_id WHERE i.character_id=$1 AND i.bag_slot IS NOT NULL AND i.definition_id NOT LIKE 'quest-%' AND lower(d.data->>'slot') NOT IN ('quest','questitem','fabularny') AND COALESCE(d.data->'tradeable','true'::jsonb)<>'false'::jsonb AND COALESCE(d.data->'questItem','false'::jsonb)='false'::jsonb ORDER BY i.bag_slot",[id]);
   const {rows:[wallet]}=await c.query("SELECT balance FROM wallets WHERE character_id=$1 AND currency_id='gold'",[id]);
   const rules=await loadMarketRules(c);
+  // Dymki przedmiotów w Handlu jak w głównej wersji (api.inspect): definicja + statystyki.
+  const viewRules=await loadItemViewRules(c);
+  for(const row of [...offers,...ownOffers,...history,...items]){
+   const d=row.definition_data;delete row.definition_data;
+   if(!d)continue;
+   row.definition=itemDefinitionView(d);
+   const view=itemTooltipView(viewRules,row,d);if(view)row.view=view;
+  }
   await c.query('COMMIT');return {rules,offers,ownOffers,history,items,gold:wallet?.balance??'0',total:count.total,page,pageSize:20};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }

@@ -1,8 +1,9 @@
 import {loadUsableRules} from '../content/usable-rules.mjs';
 import {openUsableItem,canOpenItem,operationPattern} from './usable-items.mjs';
 import {settleSpiritJob} from '../character/spirit-session.mjs';
-import {defaultBagCapacity,listInventory,moveBagItem} from './repository.mjs';
+import {defaultBagCapacity,listInventory,moveBagItem,destroyBagItem} from './repository.mjs';
 import {equipItem,unequipItem} from './equipment.mjs';
+import {itemTooltipView,loadItemViewRules} from './item-view.mjs';
 
 const uuid='[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
 const id=new RegExp('^'+uuid+'$','i');
@@ -14,6 +15,7 @@ const errors=new Map([
  ['Wrong equipment slot','wrong_slot'],['Inventory full','inventory_full'],['Bag slot occupied','bag_slot_occupied']
 ]);
 const reply=(status,body)=>({status,body});
+
 async function readAction(req){
  if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']??''))throw Error();
  const chunks=[];
@@ -26,6 +28,7 @@ async function readAction(req){
  const validItem=typeof itemId==='string'&&id.test(itemId);
  if(action==='move'&&keys===3&&validItem&&Number.isSafeInteger(destination)&&destination>=0&&destination<defaultBagCapacity)
   return {action,itemId,destination};
+ if(action==='destroy'&&keys===2&&validItem)return {action,itemId};
  if(action==='open'&&keys===3&&validItem&&typeof input.operationId==='string'&&operationPattern.test(input.operationId))return {action,itemId,operationId:input.operationId};
  const validSlot=['main','pvp'].includes(set)&&typeof slot==='string'&&/^[a-z0-9_-]{1,64}$/i.test(slot);
  if(action==='equip'&&keys===4&&validItem&&validSlot)return {action,itemId,set,slot};
@@ -60,6 +63,7 @@ export function inventoryHandler(auth,pool){
     if(['equip','unequip'].includes(input.action))await settleSpiritJob(db,characterId);
     const args={...input,characterId,capacity:defaultBagCapacity};
     if(input.action==='move')await moveBagItem(db,args);
+    else if(input.action==='destroy')await destroyBagItem(db,args);
     else if(input.action==='open')receipt=await openUsableItem(db,args);
     else if(input.action==='unequip')await unequipItem(db,args);
     else{
@@ -73,9 +77,14 @@ export function inventoryHandler(auth,pool){
    const definitions=ids.length?(await db.query("SELECT d.definition_id,d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='item' AND d.definition_id=ANY($1::text[])",[ids])).rows:[];
    const byId=new Map(definitions.map(d=>[d.definition_id,d.data]));
    const usableRules=ids.length?await loadUsableRules(db):null;
+   const rules=ids.length?await loadItemViewRules(db):{};
    for(const item of items){
     const d=byId.get(item.definition_id);
-    if(d)item.definition={usable:canOpenItem(item.definition_id,usableRules),name:d.name,slot:d.slot,stackable:d.stackable,requiredLevel:d.requiredLevel??1,requiredRace:d.requiredRace??null,image:typeof d.image==='string'?d.image:null,description:typeof d.description==='string'?d.description:''};
+    if(d){
+     item.definition={usable:canOpenItem(item.definition_id,usableRules),name:d.name,slot:d.slot,stackable:d.stackable,requiredLevel:d.requiredLevel??1,requiredRace:d.requiredRace??null,image:typeof d.image==='string'?d.image:null,description:typeof d.description==='string'?d.description:''};
+     const view=itemTooltipView(rules,item,d);
+     if(view)item.view=view;
+    }
    }
    await db.query('COMMIT');
    return reply(200,{capacity:defaultBagCapacity,items,...(receipt?{receipt}:{})});

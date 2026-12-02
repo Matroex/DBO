@@ -50,7 +50,7 @@ test('global rankings preserve numeric ordering, global positions and public pro
   await assert.rejects(characterRanking(pool,{page:0}),/invalid_request/);
   const {profile}=await publicCharacterProfile(pool,a.id);
   assert.equal(profile.boss_wins,'1');assert.equal(profile.spirit_level,1);
-  assert.deepEqual(Object.keys(profile).sort(),['id','name','race_id','level','experience','guild_name','guild_tag','spirit_level','boss_wins','pvp_wins'].sort());
+  assert.deepEqual(Object.keys(profile).sort(),['id','name','race_id','level','experience','guild_name','guild_tag','spirit_level','boss_wins','pvp_wins','attributes','equipment'].sort());
   await assert.rejects(publicCharacterProfile(pool,randomUUID()),/not_found/);
   const handler=rankingHandler({authenticate:async()=>({id:accounts[1].id})},pool);
   const headers={authorization:'Bearer '+'a'.repeat(43),'content-type':'application/json'};

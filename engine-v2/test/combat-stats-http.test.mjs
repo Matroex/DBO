@@ -9,7 +9,7 @@ test('combat stats expose authoritative derived values only to owner',async()=>{
  const handler=combatStatsHandler({authenticate:async()=>({id:'owner'})},{connect:async()=>c},{loadSnapshot:async(_c,character,revision)=>{loaded++;assert.equal(character,id);assert.equal(revision,'rev');return {attributes:{strength:50},attack:{min:10,max:12},armor:5,maxHp:300,maxKi:500,secret:'private'};},restore:async(_c,_id,v)=>{v.hp=200;}});
  assert.equal((await handler({...req,headers:{}},path)).status,401);
  owned=false;assert.equal((await handler(req,path)).status,404);assert.equal(loaded,0);
- owned=true;const r=await handler(req,path);assert.equal(r.status,200);assert.deepEqual(r.body,{attributes:{strength:50},attack:{min:10,max:12},armor:5,vitals:{hp:200,ki:500,maxHp:300,maxKi:500},bonuses:{}});assert.equal(released,2);
+ owned=true;const r=await handler(req,path);assert.equal(r.status,200);assert.deepEqual(r.body,{attributes:{strength:50},attack:{min:10,max:12},armor:5,vitals:{hp:200,ki:500,maxHp:300,maxKi:500},bonuses:{},extras:{power:50,attackSpeedPct:0,moveSpeedPct:0,techniqueAttack:null,averageAttackDamage:10,criticalDamageReduction:0,stunResistance:0,passive:{expBonusPct:0,doubleMobDropChance:0,doubleBossRewardsChance:0,battleGoldBonusPct:0,monsterDamageReductionPct:0,trainingBaseBonusPercent:0,upgradeChancePct:0,spiritualPointChancePct:0}}});assert.equal(released,2);
  const settle=calls.findIndex(sql=>sql.startsWith('SELECT id,revision_id,parameters'));
  assert.ok(settle>calls.findLastIndex(sql=>sql.startsWith('SELECT id FROM characters')));
  assert.ok(settle<calls.findIndex(sql=>sql.includes('content_revisions')));

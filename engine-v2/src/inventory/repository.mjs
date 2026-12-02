@@ -42,6 +42,12 @@ export async function grantItem(c,{characterId,revisionId,definitionId,qualityId
  result.sort((a,b)=>a.bag_slot-b.bag_slot);
  return result;
 }
+// „Zniszcz” z menu przedmiotu w głównej wersji: usuwa cały stos z plecaka (nie z wyposażenia).
+export async function destroyBagItem(c,{characterId,itemId}){
+ await lockCharacter(c,characterId);
+ const q=await c.query('DELETE FROM inventory_items WHERE id=$1 AND character_id=$2 AND bag_slot IS NOT NULL',[itemId,characterId]);
+ if(!q.rowCount)throw Error('Item not in bag');
+}
 export async function moveBagItem(c,{characterId,itemId,destination,capacity,revisionId}){
  if(!Number.isSafeInteger(capacity)||capacity<1||capacity>100000||!Number.isSafeInteger(destination)||destination<0||destination>=capacity)throw Error('Invalid bag slot');
  await lockCharacter(c,characterId);

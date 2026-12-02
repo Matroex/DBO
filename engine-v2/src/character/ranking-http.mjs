@@ -1,3 +1,4 @@
+import {itemTooltipView,loadItemViewRules,itemDefinitionView} from '../inventory/item-view.mjs';
 const metrics={exp:'c.experience',level:'c.level',bosses:"COALESCE(b.wins,0)",pvpWins:"COALESCE(b.wins,0)",spirit:"COALESCE(s.level,1)",battlePoints:"COALESCE(bp.value,0)",fame:"COALESCE(fm.value,500)",tournaments:"COALESCE(tw.value,0)",dragonBalls:"COALESCE(db.value,0)",medals:"COALESCE(md.value,0)",achievements:"COALESCE(ac.value,0)"};
 export async function characterRanking(pool,{category='exp',query='',page=1}={}){
  if(!Object.hasOwn(metrics,category)||typeof query!=='string'||query.length>64||!Number.isSafeInteger(page)||page<1||page>1000000)throw Error('invalid_request');
@@ -21,6 +22,12 @@ export async function publicCharacterProfile(pool,id){
  if(typeof id!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id))throw Error('invalid_request');
  const {rows:[profile]}=await pool.query("SELECT c.id,c.name,c.race_id,c.level,c.experience::text,g.name AS guild_name,g.tag AS guild_tag,COALESCE(s.level,1) AS spirit_level,(SELECT count(*)::text FROM battle_records b WHERE b.character_id=c.id AND b.mode='boss' AND b.outcome='win') AS boss_wins,(SELECT count(*)::text FROM battle_records b WHERE b.character_id=c.id AND b.mode='pvp' AND b.outcome='win') AS pvp_wins FROM characters c LEFT JOIN guild_members m ON m.character_id=c.id LEFT JOIN guilds g ON g.id=m.guild_id LEFT JOIN character_spirit_progress s ON s.character_id=c.id WHERE c.id=$1",[id]);
  if(!profile)throw Error('not_found');
+ // Podgląd profilu jak w main (renderCharacterProfile w trybie tylko do odczytu): atrybuty i założony zestaw główny.
+ const {rows:stats}=await pool.query("SELECT stat_id,value FROM character_stats WHERE character_id=$1 AND stat_id IN ('strength','speed','endurance','intelligence','ki')",[id]);
+ profile.attributes=Object.fromEntries(stats.map(r=>[r.stat_id,Number(r.value)]));
+ const {rows:worn}=await pool.query("SELECT i.definition_id,i.quality_id,i.upgrade_level,i.quantity,i.attributes,i.equipment_slot,d.data FROM inventory_items i JOIN content_revisions r ON r.status='published' JOIN content_definitions d ON d.revision_id=r.id AND d.kind='item' AND d.definition_id=i.definition_id WHERE i.character_id=$1 AND i.equipment_slot LIKE 'main:%'",[id]);
+ const rules=worn.length?await loadItemViewRules(pool):{};
+ profile.equipment=worn.map(({data,...row})=>{const view=itemTooltipView(rules,row,data);return {...row,definition:itemDefinitionView(data),...(view?{view}:{})};});
  return {profile};
 }
 export function rankingHandler(auth,pool){
