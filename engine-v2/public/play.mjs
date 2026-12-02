@@ -62,7 +62,7 @@ function showPage(page,label){
  if(page!=='guild'){guildRequest++;clearGuildText();$('guildCreate').hidden=true;$('guildRows').replaceChildren();$('guildMembers').replaceChildren();$('guildBuildings').replaceChildren();$('guildPlanetStatus').textContent='';$('guildMemberStatus').textContent='';$('guildStatus').textContent='Odśwież dane gildii.';$('guildHeroName').textContent='Gildia';$('guildSetup').hidden=true;}
  for(const section of document.querySelectorAll('#pageBody > section[data-page]'))section.hidden=section.dataset.page!==page;
  const crumbGroup=[...menuGroups,['SPOŁECZNOŚĆ',[['Ranking','ranking'],['Handel','market']]]].find(([,entries])=>entries.some(([name,key])=>key===page&&name===label))?.[0];
- $('breadcrumb').textContent=({'dragon-balls':'Smocze kule'})[page]??(crumbGroup?crumbGroup+' / '+label.toLocaleUpperCase('pl'):label.toLocaleUpperCase('pl'));
+ $('breadcrumb').textContent=page==='world'?'ŚWIAT / '+(world?.map?.name??'Mapa świata').toLocaleUpperCase('pl'):({'dragon-balls':'Smocze kule'})[page]??(crumbGroup?crumbGroup+' / '+label.toLocaleUpperCase('pl'):label.toLocaleUpperCase('pl'));
  $('game').classList.toggle('equipment-view',page==='inventory');
  syncWorldBattleWindow(world?.battle);
  if(page==='world')queueMicrotask(()=>{void refreshPresence();});
@@ -1528,9 +1528,10 @@ function enemyPortrait(name,className){
 }
 const selectedEncounterSlots=new Set();
 function renderEncounterSelection(){
- for(const choice of $('encounterCards').children){
+ for(const card of $('encounterCards').children){
+  const choice=card.querySelector('.world-mob-select')??card;
   const active=choice.dataset.mobSlot!==undefined?selectedEncounterSlots.has(Number(choice.dataset.mobSlot)):$('encounter').value===choice.dataset.encounterId;
-  choice.classList.toggle('selected',active);choice.setAttribute('aria-pressed',String(active));
+  card.classList.toggle('selected',active);choice.setAttribute('aria-pressed',String(active));
  }
  $('worldEncounterCount').textContent='Wybrano: '+selectedEncounterSlots.size+' / 3';
  updateBattleStart();
@@ -1539,7 +1540,9 @@ function renderEncounterCards(encounters){
  const select=$('encounter'),host=$('encounterCards'),scroll=host.scrollTop;
  host.replaceChildren();
  for(const encounter of encounters){
-  const button=document.createElement('button');button.type='button';button.className='world-mob world-mob-select';
+  // Karta przeciwnika jak w main: wybór, 🔍 statystyki (dymek) i ⓘ możliwy drop.
+  const card=document.createElement('div');card.className='world-mob';
+  const button=document.createElement('button');button.type='button';button.className='world-mob-select';
   button.dataset.encounterId=encounter.id;
   if(encounter.slot!==undefined)button.dataset.mobSlot=String(encounter.slot);
   const portrait=enemyPortrait(encounter.name,'encounter-portrait');
@@ -1552,10 +1555,54 @@ function renderEncounterCards(encounters){
    else if(selectedEncounterSlots.size<3)selectedEncounterSlots.add(encounter.slot);
    renderEncounterSelection();
   };
-  host.append(button);
+  card.append(button);
+  if(encounter.stats){
+   const wrap=document.createElement('span'),trigger=document.createElement('button');wrap.className='world-mob-stats-wrap';
+   trigger.type='button';trigger.className='world-mob-stats-trigger';trigger.textContent='🔍';trigger.setAttribute('aria-label','Statystyki '+encounter.name);
+   const s=encounter.stats,lines=[['Siła','strength'],['Szybkość','speed'],['Wytrzymałość','endurance'],['Inteligencja','intelligence'],['KI','ki'],['Atak','attack'],['Obrona','defense'],['HP','hp']].map(([l,k])=>l+': '+s[k]);
+   let floating=null;
+   const hide=()=>{floating?.remove();floating=null;};
+   const show=()=>{
+    hide();floating=document.createElement('div');floating.className='world-mob-stats-tip';
+    for(const line of lines){const row=document.createElement('div');row.textContent=line;row.style.cssText='display:block;white-space:nowrap;line-height:1.65';floating.append(row);}
+    floating.style.cssText='display:block;position:fixed;z-index:2147483647;right:auto;bottom:auto;left:0;top:0;width:max-content;min-width:160px;max-width:calc(100vw - 16px);padding:10px 14px;pointer-events:none;';
+    document.body.append(floating);
+    const r=trigger.getBoundingClientRect(),size=floating.getBoundingClientRect();
+    floating.style.left=Math.max(8,Math.min(innerWidth-size.width-8,r.left-size.width-10>=8?r.left-size.width-10:r.right+10))+'px';
+    floating.style.top=Math.max(8,Math.min(innerHeight-size.height-8,r.top+(r.height-size.height)/2))+'px';
+   };
+   trigger.onmouseenter=show;trigger.onmouseleave=hide;trigger.onfocus=show;trigger.onblur=hide;
+   trigger.onclick=e=>{e.stopPropagation();if(floating)hide();else show();};
+   wrap.append(trigger);card.append(wrap);
+  }
+  if(encounter.drops){
+   const info=document.createElement('button');info.type='button';info.className='world-mob-info';info.textContent='ⓘ';info.title='Możliwy drop';
+   info.setAttribute('aria-label','Możliwy drop: '+encounter.name+', poziom '+(encounter.level??''));
+   info.onclick=()=>showEncounterDrops(encounter);
+   card.append(info);
+  }
+  host.append(card);
  }
  host.scrollTop=scroll;
  renderEncounterSelection();
+}
+// Okno „Możliwy drop” jak showDropInfo w main.
+function showEncounterDrops(encounter){
+ const shade=document.createElement('div');shade.className='world-drop-backdrop';
+ const dialog=document.createElement('section');dialog.className='world-drop-dialog';dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label','Możliwy drop');
+ const heading=document.createElement('div'),title=document.createElement('h3'),close=document.createElement('button');heading.className='world-drop-heading';
+ title.textContent='ⓘ '+encounter.name+' · poziom '+(encounter.level??'');close.type='button';close.className='world-action secondary';close.textContent='✕';heading.append(title,close);
+ const intro=document.createElement('p');intro.textContent='Możliwe przedmioty:';
+ const list=document.createElement('div');list.className='world-drop-items';
+ for(const drop of encounter.drops){
+  const row=document.createElement('div');row.className='world-drop-item';
+  const src=artSource(drop.image);if(src){const img=document.createElement('img');img.src=src;img.alt='';img.style.cssText='width:42px;height:42px;object-fit:contain';row.append(img);}
+  const label=document.createElement('small');label.textContent=drop.name+(drop.quantity>1?' ×'+drop.quantity:'')+' — '+Number(drop.chancePct).toLocaleString('pl-PL',{maximumFractionDigits:2})+'%';row.append(label);
+  list.append(row);
+ }
+ if(!encounter.drops.length)list.textContent='Brak przedmiotów';
+ dialog.append(heading,intro,list);shade.append(dialog);$('worldFrame').closest('.world-grid').append(shade);
+ const dismiss=()=>shade.remove();close.onclick=dismiss;shade.addEventListener('pointerdown',e=>{if(e.target===shade)dismiss();});
 }
 let encounterStation=null;
 function nearbyWorldInteraction(skipPickups=false){
@@ -1600,6 +1647,22 @@ function renderWorldStation(map,position){
  const key=station?map.id+':'+station:null;
  if(encounterStation!==key){$('encounter').value='';selectedEncounterSlots.clear();}
  encounterStation=key;
+ // Panel boczny w trakcie i po walce jak updateSide w main („⚔️ Trwa walka” / „🎒 Walka zakończona”).
+ const fight=world?.battle,fightMode=fight&&!fight.lootClaimed&&!fight.manualTower?(fight.status==='running'?'running':fight.status==='finished'&&fight.pendingLoot?.length?'finished':null):null;
+ let side=$('worldBattleSide');
+ if(!side){side=document.createElement('div');side.id='worldBattleSide';side.hidden=true;$('worldInteraction').prepend(side);}
+ if(side.dataset.mode!==(fightMode??'')){
+  side.dataset.mode=fightMode??'';side.replaceChildren();
+  if(fightMode){
+   const h=document.createElement('h2'),p=document.createElement('p'),actions=document.createElement('div'),open=document.createElement('button');
+   h.textContent=fightMode==='running'?'⚔️ Trwa walka':'🎒 Walka zakończona';
+   p.textContent=fightMode==='running'?'Walka trwa również po ukryciu jej okna lub przejściu do innej zakładki. Maksymalny czas: 12 godzin.':'Odbierz zdobyte złoto i doświadczenie. Z mobów mogą wypaść Czerwona i Niebieska Fasolka Zen oraz Pył smoczych kul.';
+   actions.className='world-side-actions';open.type='button';open.className='world-action';open.textContent=fightMode==='running'?'Otwórz okno walki':'Otwórz wyniki walki';
+   open.onclick=()=>{hiddenBattleId=null;renderBattlePanel(world);};actions.append(open);side.append(h,p,actions);
+  }
+ }
+ side.hidden=!fightMode;
+ if(fightMode){$('worldRegionOverview').hidden=true;$('worldEncounterPanel').hidden=true;$('worldSide').dataset.station='';return;}
  $('worldRegionOverview').hidden=Boolean(station);$('worldEncounterPanel').hidden=!station;
  $('worldSide').dataset.station=station??'';
  if(!station)renderWorldRegistry();
@@ -1629,7 +1692,13 @@ function renderWorld(){
   $('worldForms').replaceChildren(worldForms.selector(id(),$('worldOverview'),renderWorldOverview));
  }
  $('worldRegionTitle').textContent=w?.map?.name??'Mapa świata';
- $('worldCoords').textContent='Pozycja: '+(p?Math.round(p.x)+', '+Math.round(p.y):'—');
+ // Jak w main (world.js): pozycja w kratkach, breadcrumb z nazwą lokacji i podpowiedź zależna od mapy.
+ $('worldCoords').textContent='Pozycja: '+(p?Math.floor(p.x/32)+' / '+Math.floor(p.y/32):'—');
+ if(currentPage==='world')$('breadcrumb').textContent='ŚWIAT / '+(w?.map?.name??'Mapa świata').toLocaleUpperCase('pl');
+ const mapId=w?.map?.id??'';
+ $('worldHelp').textContent=mapId==='laguna'||mapId==='blue-lagoon'||/laguna/i.test(w?.map?.name??'')?'WASD / strzałki — ruch. Wejdź na namiot, aby wybrać potwory. Podejdź do Opiekuna Laguny i naciśnij E, aby rozpocząć misję.'
+  :/wyspa genialnego/i.test(w?.map?.name??'')?'WASD / strzałki — ruch. Krillin: E — rozmowa. Domek mistrza: E — quest. Kukła treningowa — uczniowie LVL 3. Woda jest nieprzechodnia.'
+  :'WASD / strzałki — ruch. Przy portalu naciśnij E, aby zmienić lokację. NPC: E — rozmowa.';
  const worldSide=$('worldSide'),art=w?.map?.art;
  worldSide.dataset.region=w?.map?.id??'';
  if(typeof art==='string'&&/^assets\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.(?:png|webp|jpe?g|gif)$/i.test(art)){
@@ -1662,8 +1731,16 @@ function renderBattleControls(paint=true){
  const w=world,b=w?.battle;
  $('battleStop').disabled=busy||!w?.available||b?.status!=='running';
  $('battleSettle').disabled=$('battleStop').disabled||!!b?.manualTower;
- $('battleBeans').hidden=b?.status!=='running'||!!b?.manualTower;
- for(const button of $('battleBeans').querySelectorAll('button')){const color=button.dataset.bean;const stock=(view?.inventory?.items??[]).filter(i=>i.definition_id==='zen-bean-'+color&&i.bag_slot!=null).reduce((n,i)=>n+BigInt(i.quantity),0n);button.disabled=busy||b?.status!=='running'||stock===0n;button.textContent=({red:'Czerwona',blue:'Niebieska',green:'Zielona',purple:'Fioletowa'})[color]+' ×'+stock;}
+ // „Przedmioty aktywne” jak w main: kafelki fasolek Zen z liczbą sztuk (kliknięcie używa fasolki).
+ $('battleActiveSection').hidden=b?.status!=='running'||!!b?.manualTower;
+ let anyBean=false;
+ for(const button of $('battleBeans').querySelectorAll('button')){
+  const color=button.dataset.bean;const stock=(view?.inventory?.items??[]).filter(i=>i.definition_id==='zen-bean-'+color&&i.bag_slot!=null).reduce((n,i)=>n+BigInt(i.quantity),0n);
+  const name=({red:'Czerwona',blue:'Niebieska',green:'Zielona',purple:'Fioletowa'})[color]+' Fasolka Zen';
+  button.hidden=stock===0n;anyBean||=stock>0n;button.disabled=busy||b?.status!=='running'||stock===0n;button.title=name+' ×'+stock;
+  if(button.dataset.stock!==String(stock)){button.dataset.stock=String(stock);button.replaceChildren();const img=document.createElement('img');img.src='/engine-art/items/fasolka-zen-'+color+'.png';img.alt=name;img.style.cssText='width:100%;height:100%;object-fit:contain';const count=document.createElement('b');count.className='world-stack-count';count.textContent='×'+stock;button.append(img,count);}
+ }
+ $('battleBeansEmpty').hidden=anyBean;
  const recovery=lootRecovery?.character===id()?lootRecovery:null;
  $('battleClaim').disabled=busy||!!recovery||!pendingLootBattle(w);
  $('lootRecover').hidden=!recovery;$('lootRecover').disabled=busy||!recovery;
@@ -1736,7 +1813,7 @@ function syncWorldBattleWindow(battle){
  const visible=currentPage==='world'&&!$('game').hidden&&battle&&!battle.lootClaimed&&hiddenBattleId!==battle.id;
  if(visible&&!dialog.open&&!document.querySelector('dialog[open]'))dialog.showModal();
  else if(!visible&&dialog.open)dialog.close();
- $('battleShow').hidden=!battle||battle.lootClaimed||hiddenBattleId!==battle.id;
+ $('battleShow').hidden=true; // jak w main: okno walki otwiera się z panelu bocznego
 }
 function battleMeter(label,value,max,kind){
  const row=document.createElement('div'),caption=document.createElement('span'),bar=document.createElement('progress');row.className='engine-battle-meter '+kind;
@@ -1766,6 +1843,21 @@ function battleHpChange(target,previous,current){
  const delta=current-previous,tag=document.createElement('span');tag.className='engine-hp-change '+(delta<0?'damage':'heal');
  tag.textContent=(delta>0?'+':'−')+displayNumber(Math.abs(delta));tag.title='Zmiana HP od ostatniej synchronizacji';target.append(tag);
 }
+// Sześć slotów efektów pod paskiem HP (statusSlots w main); aktywne efekty wypełniają kolejne sloty.
+function statusSlots(container,effects){
+ const key=JSON.stringify(effects);if(container.dataset.effects===key&&container.children.length===6)return;container.dataset.effects=key;
+ container.replaceChildren(...Array.from({length:6},(_,i)=>{const slot=document.createElement('span');slot.className='world-status-slot';const effect=effects[i];
+  if(effect){slot.title=effect[0];if(effect[1]){const img=document.createElement('img');img.src='/engine-art/items/'+effect[1];img.alt='';img.style.cssText='width:100%;height:100%;object-fit:contain';slot.append(img);}else slot.textContent=effect[2]??'';}
+  else slot.title='Pusty slot efektu';return slot;}));
+}
+// Unosząca się liczba obrażeń nad paskiem HP (world-damage w main).
+function damageNumber(layer,amount){
+ if(!layer||!(amount>0))return;
+ const number=document.createElement('span');number.className='world-damage';number.textContent='-'+displayNumber(Math.round(amount*100)/100);layer.append(number);setTimeout(()=>number.remove(),900);
+}
+for(const [toggle,target] of [['worldToggleLog','worldBattleLogRows'],['worldToggleLoot','battleLoot'],['worldToggleActive','battleBeans']]){
+ $(toggle).onclick=()=>{const el=$(target),hidden=el.classList.toggle('collapsed');$(toggle).setAttribute('aria-expanded',String(!hidden));$(toggle).querySelector('span').textContent=hidden?'⌄':'⌃';};
+}
 function renderBattlePanel(w){
  const b=w?.battle;
  if(b?.id!==shownBattleId){shownBattleId=b?.id??null;hiddenBattleId=null;lootSelection.clear();}
@@ -1774,40 +1866,72 @@ function renderBattlePanel(w){
  if(!b){previousBattleVitals=null;battleLootSignature=null;return;}
  const previous=previousBattleVitals?.id===b.id?previousBattleVitals:null;
  const changed=previous&&previous.version!==b.version;
- $('battleLocation').textContent=b.manualTower?'Wysoka Wieża · piętro '+b.manualTower.floor+'/5':b.dungeon?'Wysoka Wieża · piętro '+b.dungeon.floor+'/'+b.dungeon.floors+' · fala '+b.dungeon.wave+'/'+b.dungeon.waves:w.map?.name??'Świat';
- const outcomes={win:'Zwycięstwo',loss:'Porażka',expired:'Czas walki upłynął',stopped:'Walka przerwana'};
- $('battleTitle').textContent=b.status==='running'?'Trwająca walka':outcomes[b.outcome]??'Walka zakończona';
- const hero=document.createElement('div');
- const name=document.createElement('strong'),meters=document.createElement('div');
- name.className='world-character-name';name.textContent=view?.profile?.name??'Wojownik';meters.className='world-hero-grid';
- const vitals=b.manualTower??b.hero;
- meters.append(battleMeter('Twoje HP',vitals.hp,vitals.maxHp,'hp'),battleMeter('Twoje KI',vitals.ki,vitals.maxKi,'ki'));hero.append(name,meters);
- if(b.manualTower)renderManualTower(b.manualTower,b.status==='running');
- if(b.status==='running'&&b.hero.greenRemainingMs>0)battleEffects(hero,[['Zielona fasolka · '+Math.ceil(b.hero.greenRemainingMs/1000)+' s','green']]);
- if(changed)battleHpChange(hero,previous.heroHp,b.hero.hp);
- syncBattleChildren($('battleHero'),Array.from(hero.childNodes));
- const enemies=document.createElement('div');$('battleEnemies').style.setProperty('--enemy-count',String(Math.max(1,Math.min(3,b.enemies.length))));
- for(const enemy of b.enemies){
-  const card=document.createElement('article'),title=document.createElement('strong'),level=document.createElement('small');
-  card.className='world-enemy'+(enemy.hp<=0?' defeated':'');title.textContent=enemy.name??w.map?.encounters?.find(e=>e.id===enemy.id)?.name??enemy.id;level.textContent=enemy.level?'Poziom '+enemy.level:enemy.hp<=0?'Pokonany':'';
-  card.append(enemyPortrait(title.textContent,'realm-mob-face'),title,level,battleMeter('HP',enemy.hp,enemy.maxHp,'enemy'));
-  const effects=[];if(b.status==='running'&&enemy.hp>0){if(enemy.stunRemainingMs>0)effects.push(['Ogłuszenie · '+Math.ceil(enemy.stunRemainingMs/1000)+' s','stun']);if(enemy.bleedTicks>0)effects.push(['Krwawienie · '+enemy.bleedTicks,'bleed']);}
-  battleEffects(card,effects);
-  if(changed)battleHpChange(card,previous.enemies.get(enemy.slot??enemy.id),enemy.hp);enemies.append(card);
+ // Nagłówek jak w main: „BŁĘKITNA LAGUNA · EXPowisko” / „DUNGEON · Piętro”.
+ $('battleLocation').textContent=b.manualTower?'DUNGEON · Piętro '+b.manualTower.floor+' / 5':b.dungeon?'DUNGEON · Piętro '+b.dungeon.floor+' / '+b.dungeon.floors+' · fala '+b.dungeon.wave+'/'+b.dungeon.waves:(w.map?.name??'Świat').toLocaleUpperCase('pl')+(b.mode==='boss'?'':' · EXPowisko');
+ const outcomes={win:'Walka zakończona!',loss:'Walka zakończona!',expired:'Walka zakończona!',stopped:'Walka zakończona!'};
+ $('battleTitle').textContent=b.status==='running'?'⚔️ Trwająca walka':outcomes[b.outcome]??'Walka zakończona!';
+ const fmt=v=>displayNumber(v);
+ // Bohater i przeciwnicy w markupie z main (world-hero-grid, world-health z animacją ubytku HP i sloty efektów).
+ const host=$('battleHero'),vitals=b.manualTower??b.hero;
+ if(!host.querySelector('.world-hero-grid')){
+  host.innerHTML='<div class="world-character-name"><strong></strong></div><div class="world-hero-grid"><div><div class="world-vital-label"><span>Twoje HP</span><span data-hp></span></div><div class="world-health hero"><span class="world-hp-trail"></span><span class="world-hp-fill"></span><div class="world-damage-layer"></div></div><div class="world-status-slots" aria-label="Statusy postaci"></div></div><div><div class="world-vital-label"><span>Twoje KI</span><span data-ki></span></div><div class="world-health ki"><span></span></div></div></div>';
  }
- syncBattleChildren($('battleEnemies'),Array.from(enemies.childNodes));
+ host.querySelector('.world-character-name strong').textContent=view?.profile?.name??'Postać';
+ const heroPct=100*Number(vitals.hp)/Math.max(1,Number(vitals.maxHp));
+ host.querySelector('.world-hero-grid .hero .world-hp-fill').style.width=host.querySelector('.world-hero-grid .hero .world-hp-trail').style.width=heroPct+'%';
+ host.querySelector('[data-hp]').textContent=fmt(vitals.hp)+'/'+fmt(vitals.maxHp);
+ host.querySelector('.world-health.ki span').style.width=(100*Number(vitals.ki)/Math.max(1,Number(vitals.maxKi)))+'%';
+ host.querySelector('[data-ki]').textContent=fmt(vitals.ki)+'/'+fmt(vitals.maxKi);
+ statusSlots(host.querySelector('.world-status-slots'),b.status==='running'&&b.hero.greenRemainingMs>0?[['Zielona Fasolka Zen · '+Math.ceil(b.hero.greenRemainingMs/1000)+' s','fasolka-zen-green.png']]:[]);
+ if(changed&&b.hero.hp<previous.heroHp)damageNumber(host.querySelector('.world-hero-grid .hero .world-damage-layer'),previous.heroHp-b.hero.hp);
+ if(b.manualTower)renderManualTower(b.manualTower,b.status==='running');
+ const enemies=$('battleEnemies');enemies.style.setProperty('--enemy-count',String(Math.max(1,Math.min(3,b.enemies.length))));
+ const signature=b.id+':'+b.enemies.map(e=>e.slot??e.id).join(',');
+ if(enemies.dataset.signature!==signature){
+  enemies.dataset.signature=signature;enemies.replaceChildren();
+  for(const enemy of b.enemies){
+   const card=document.createElement('div');card.className='world-enemy';
+   const title=document.createElement('strong');title.textContent=enemy.name??w.map?.encounters?.find(e=>e.id===enemy.id)?.name??enemy.id;
+   const level=document.createElement('small');level.innerHTML='<span data-level></span> · <span data-hp-text></span> HP';
+   const bar=document.createElement('div');bar.className='world-health monster';bar.innerHTML='<span class="world-hp-trail"></span><span class="world-hp-fill"></span><div class="world-damage-layer"></div>';
+   const slotsBox=document.createElement('div');slotsBox.className='world-status-slots';slotsBox.setAttribute('aria-label','Statusy potwora');
+   card.append(enemyPortrait(title.textContent,'realm-mob-face'),title,level,bar,slotsBox);enemies.append(card);
+  }
+ }
+ b.enemies.forEach((enemy,i)=>{
+  const card=enemies.children[i];if(!card)return;
+  card.classList.toggle('defeated',enemy.hp<=0);
+  card.querySelector('[data-level]').textContent='Poziom '+(enemy.level??'—');card.querySelector('[data-hp-text]').textContent=fmt(enemy.hp)+'/'+fmt(enemy.maxHp);
+  const pct=100*Number(enemy.hp)/Math.max(1,Number(enemy.maxHp));card.querySelector('.world-hp-fill').style.width=card.querySelector('.world-hp-trail').style.width=pct+'%';
+  const effects=[];if(b.status==='running'&&enemy.hp>0){if(enemy.stunRemainingMs>0)effects.push(['Ogłuszenie · '+Math.ceil(enemy.stunRemainingMs/1000)+' s',null,'💫']);if(enemy.bleedTicks>0)effects.push(['Krwawienie · '+enemy.bleedTicks,null,'🩸']);}
+  statusSlots(card.querySelector('.world-status-slots'),effects);
+  const before=changed?previous.enemies.get(enemy.slot??enemy.id):undefined;
+  if(Number.isFinite(before)&&enemy.hp<before)damageNumber(card.querySelector('.world-damage-layer'),before-enemy.hp);
+ });
+ enemies.classList.toggle('world-group-defeated',b.status==='running'&&b.enemies.length>0&&b.enemies.every(e=>e.hp<=0));
  previousBattleVitals={id:b.id,version:b.version,heroHp:b.hero.hp,enemies:new Map(b.enemies.map(e=>[e.slot??e.id,e.hp]))};
  const totals=$('battleTotals'),elapsed=Math.max(1,(b.processedThrough-b.started)/1000);
- syncBattleChildren(totals,[['Pokonane potwory',b.kills],['Zdobyte złoto',b.earnedGold],['Zdobyte przedmioty',b.lootCount??b.pendingLoot.reduce((sum,item)=>sum+item.quantity,0)],['Zadane obrażenia',b.totalDamage],['Średnie obrażenia/s',b.totalDamage==null?null:b.totalDamage/elapsed],['Zdobyte doświadczenie',b.earnedXp]].map(([label,value])=>{
+ // Kafle statystyk jak w main: wielkie litery, ikona złota; po walce krótsze podpisy.
+ const running=b.status==='running',round=v=>v==null?'—':Math.round(Number(v)||0).toLocaleString('pl-PL');
+ const tiles=running?[['POKONANE POTWORY',b.kills],['ZDOBYTE ZŁOTO',b.earnedGold,true],['ZDOBYTE PRZEDMIOTY',b.lootCount??b.pendingLoot.reduce((sum,item)=>sum+item.quantity,0)],['ZADANE OBRAŻENIA',b.totalDamage],['ŚREDNIE OBRAŻENIA/S',b.totalDamage==null?null:b.totalDamage/elapsed],['ZDOBYTE DOŚWIADCZENIE',b.earnedXp]]
+  :[['POKONANE POTWORY',b.kills],['ZŁOTO',b.earnedGold,true],['PRZEDMIOTY',b.lootCount??b.pendingLoot.reduce((sum,item)=>sum+item.quantity,0)],['ZADANE OBRAŻENIA',b.totalDamage],['ŚR. DPS',b.totalDamage==null?null:b.totalDamage/elapsed,false,'/s'],['ZDOBYTE EXP',b.earnedXp]];
+ totals.classList.toggle('world-live-stats',running);
+ syncBattleChildren(totals,tiles.map(([label,value,gold,suffix=''])=>{
   const card=document.createElement('div'),amount=document.createElement('strong'),caption=document.createElement('small');
-  amount.textContent=displayNumber(value);caption.textContent=label;card.append(amount,caption);return card;
+  if(gold){const icon=document.createElement('img');icon.className='dbi-gold-icon';icon.src='/engine-art/ui/gold.png';icon.alt='';icon.width=icon.height=16;amount.append(icon);}
+  amount.append(round(value)+suffix);caption.textContent=label;card.append(amount,caption);return card;
  }));
- $('worldBattleLog').hidden=!!b.manualTower;
+ // Łup: w trakcie walki zwijana sekcja „Zdobyte łupy”, po walce „Zdobyty łup” ze skrótami sprzedaży.
+ $('worldToggleLoot').hidden=!running;$('battleLootTitle').hidden=running;$('battleLootNote').hidden=running;
+ // Po walce main pokazuje tylko podsumowanie i łup (bez pasków bohatera, przeciwników i przebiegu).
+ $('battleHero').hidden=!running;$('battleEnemies').hidden=!running||!!b.manualTower;$('worldBattleLog').hidden=!running||!!b.manualTower;
+ $('battleLootSection').classList.toggle('world-loot-compact',running);
+ $('worldBattleLog').hidden=!!b.manualTower||b.status!=='running';
  const log=$('worldBattleLogRows');
  if(changed||!previous){
   const actions={attack:'Atak',technique:'Technika',bleed:'Krwawienie',dodge:'Unik'};
   log.replaceChildren(...(b.log??[]).map(event=>{
-   const line=document.createElement('p');line.className=event.side==='hero'?'battle-log-hero':'battle-log-enemy';
+   const line=document.createElement('div');line.className=event.side==='hero'?'battle-log-hero':'battle-log-enemy';
    line.textContent=(event.side==='hero'?'Wojownik':'Przeciwnik')+' · '+(actions[event.kind]??event.kind)+(event.kind==='dodge'?'':' · '+displayNumber(event.damage)+' obrażeń')+(event.critical?' · krytyczne':'');
    return line;
   }));
@@ -1818,18 +1942,25 @@ function renderBattlePanel(w){
  $('battleSaleControls').hidden=b.status!=='finished'||b.lootClaimed||!b.pendingLoot.length;
  $('lootKeepAll').disabled=busy||recovering;$('lootSellAll').disabled=busy||recovering||!selectable.length;
  const saleTotal=selectable.filter(i=>lootSelection.has(i.index)).reduce((sum,i)=>sum+BigInt(i.saleGold),0n);
- $('lootSaleSummary').textContent='Sprzedaż: '+displayNumber(saleTotal.toString())+' złota · reszta trafi do plecaka.';
+ const lootTotal=(b.pendingLoot??[]).reduce((n,i)=>n+Number(i.quantity),0),sellCount=selectable.filter(i=>lootSelection.has(i.index)).reduce((n,i)=>n+Number(i.quantity),0);
+ $('lootSaleSummary').textContent=b.status==='finished'&&!b.lootClaimed&&lootTotal?'Do sprzedaży: '+sellCount+' przedmiotów · '+displayNumber(saleTotal.toString())+' złota. Do ekwipunku: '+(lootTotal-sellCount)+' przedmiotów.':'';
  const lootSignature=JSON.stringify([b.id,b.status,b.lootClaimed,b.pendingLoot,Array.from(lootSelection),busy,recovering]);
  if(lootSignature!==battleLootSignature){
  battleLootSignature=lootSignature;loot.replaceChildren();
+ // Kafelki łupu jak lootTiles w main: kliknięcie zaznacza przedmiot do sprzedaży (zielona ramka i ✓).
  for(const item of b.pendingLoot??[]){
   const known=(view.inventory.items??[]).find(i=>i.definition_id===item.definitionId)?.definition;
-  const tile=document.createElement('div'),name=document.createElement('span'),quantity=document.createElement('strong');tile.className='engine-battle-loot quality-'+item.qualityId;
-  const art=itemArt({definition:item.image?{image:item.image}:known});if(art)tile.append(art);
-  name.textContent=item.name??known?.name??item.definitionId;quantity.textContent='×'+item.quantity;tile.append(name,quantity);
-  if(item.sellable){const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=lootSelection.has(item.index);check.disabled=busy||recovering;check.onchange=()=>{if(check.checked)lootSelection.add(item.index);else lootSelection.delete(item.index);renderBattlePanel(w);};label.append(check,document.createTextNode('Sprzedaj · '+displayNumber(item.saleGold)+' złota'));tile.append(label);}else{const note=document.createElement('small');note.textContent='Zachowaj';tile.append(note);}loot.append(tile);
+  const name=item.name??known?.name??item.definitionId;
+  const tile=document.createElement('button');tile.type='button';tile.className='world-loot-tile';
+  const marked=item.sellable&&lootSelection.has(item.index);tile.classList.toggle('sell-selected',marked);tile.setAttribute('aria-pressed',String(marked));
+  tile.title=name+' ×'+item.quantity+(item.sellable?' · sprzedaż: '+displayNumber(item.saleGold)+' złota':'');
+  const art=itemArt({definition:item.image?{image:item.image}:known});if(art){art.style.cssText='width:100%;height:100%;object-fit:contain';tile.append(art);}else tile.textContent=name.slice(0,2);
+  if(Number(item.quantity)>1){const count=document.createElement('b');count.className='world-stack-count';count.textContent='×'+item.quantity;tile.append(count);}
+  tile.disabled=!item.sellable||busy||recovering||b.status!=='finished';
+  tile.onclick=()=>{if(!item.sellable)return;if(lootSelection.has(item.index))lootSelection.delete(item.index);else lootSelection.add(item.index);renderBattlePanel(w);};
+  loot.append(tile);
  }
- if(!loot.children.length)loot.textContent=b.status==='running'?'Łup zostanie udostępniony po zakończeniu walki.':b.lootClaimed?'Łup odebrany.':'Brak łupu.';
+ if(!loot.children.length){const empty=document.createElement('span');empty.className='world-muted';empty.textContent=b.status==='running'?((b.lootCount??0)>0?'Łup zostanie udostępniony po zakończeniu walki.':'Brak przedmiotów z mobów.'):b.lootClaimed?'Łup odebrany.':'Brak przedmiotów z mobów.';loot.append(empty);}
  }
  $('battleStop').hidden=b.status!=='running';$('battleSettle').hidden=b.status!=='running'||!battlePollPaused;$('battleClaim').hidden=b.status!=='finished'||b.lootClaimed||!b.pendingLoot.length;
 }

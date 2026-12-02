@@ -1,5 +1,29 @@
 import {highTowerDungeon,manualHighTowerDungeonId,dungeonMinimumLevel,hasDungeonCatalog,dungeonEntriesRemaining} from './high-tower-dungeon.mjs';
 import {projectWorldVisual} from './world-visual.mjs';
+import {worldMobStats} from '../../dist/domain/world-mob.js';
+// Podgląd przeciwnika jak w main (🔍 statystyki, ⓘ możliwy drop): te same reguły statystyk
+// i te same tabele łupu co przy nagradzaniu walki (bez ukrytej tabeli).
+const lootKeys=(mapId,name)=>['common',...(['forest','mountain'].includes(mapId)?['forest']:[]),...(mapId==='centralForest'&&name==='Leśny Wojownik'?['central_warrior']:[]),...(mapId==='mountainLake'?['mountain_lake']:[]),...(mapId==='highTowerForest'?['red_ribbon']:[])];
+async function encounterPreview(c,mapId,enemies){
+ const result=new Map();
+ if(!enemies.length)return result;
+ const {rows}=await c.query("SELECT d.kind,d.definition_id,d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND ((d.kind='combat_rules' AND d.definition_id='world_mob_stats') OR (d.kind='loot_table' AND d.definition_id LIKE 'world\\_%'))");
+ const rules=rows.find(r=>r.kind==='combat_rules')?.data;
+ const tables=Object.fromEntries(rows.filter(r=>r.kind==='loot_table').map(r=>[r.definition_id.slice(6),r.data]));
+ const lootRows=new Map();
+ for(const e of enemies){
+  const d=e.data??{};
+  let stats=null;
+  try{stats=e.mode==='mob'?(rules?{...worldMobStats(rules,mapId,d.level),...(d.combat??{})}:null):d.stats??null;}catch{stats=null;}
+  const drops=(e.mode==='boss'?d.drops??[]:d.drops??lootKeys(mapId,e.name).flatMap(k=>tables[k]?.rows??[])).filter(row=>row&&typeof row.itemId==='string'&&Number(row.chancePct)>0);
+  lootRows.set(e.id,drops);
+  result.set(e.id,{...(stats?{stats:Object.fromEntries(['strength','speed','endurance','intelligence','ki','attack','defense','hp'].map(k=>[k,Math.round(Number(stats[k])||0)]))}:{})});
+ }
+ const ids=[...new Set([...lootRows.values()].flat().map(r=>r.itemId))];
+ const items=ids.length?new Map((await c.query("SELECT d.definition_id,d.data->>'name' AS name,d.data->>'image' AS image FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='item' AND d.definition_id=ANY($1::text[])",[ids])).rows.map(r=>[r.definition_id,r])):new Map();
+ for(const [id,drops] of lootRows)result.get(id).drops=drops.map(r=>({itemId:r.itemId,name:items.get(r.itemId)?.name??r.itemId,image:items.get(r.itemId)?.image??null,quantity:Number(r.quantity)||1,chancePct:Number(r.chancePct)}));
+ return result;
+}
 // Read-only public map metadata for the owned character's current map.
 export function worldMapHandler(auth,pool,loadMap,movement=null){
  return async(req,path)=>{
@@ -15,12 +39,13 @@ export function worldMapHandler(auth,pool,loadMap,movement=null){
    if(!loc){await c.query('ROLLBACK');return reply(404,{error:'not_found'});}
    const map=loc.map_id?await loadMap(c,loc.map_id):null;
    if(!map){await c.query('COMMIT');return reply(200,{map:null});}
-   const {rows:enemies}=await c.query("SELECT d.definition_id AS id,d.data->>'name' AS name,d.data->>'mode' AS mode,d.data->'level' AS level,d.data->'variant' AS variant FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='enemy' AND d.data->>'mapId'=$1 ORDER BY d.definition_id",[map.id]);
+   const {rows:enemies}=await c.query("SELECT d.definition_id AS id,d.data->>'name' AS name,d.data->>'mode' AS mode,d.data->'level' AS level,d.data->'variant' AS variant,d.data AS data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='enemy' AND d.data->>'mapId'=$1 ORDER BY d.definition_id",[map.id]);
    const portals=(map.portals??[]).map(p=>({id:p.portalId||('xy:'+p.x+':'+p.y),to:p.to,x:p.x,y:p.y,...(typeof p.label==='string'&&p.label?{label:p.label}:{})}));
    const encounters=enemies.filter(e=>{const marker=e.mode==='boss'?map.boss:e.mode==='mob'?map.mobs:null;return marker&&(!marker.encounterIds||marker.encounterIds.includes(e.id));});
    const binding=map.mobs?.encounterIds;
    const mobVariants=encounters.filter(e=>e.mode==='mob').sort((a,b)=>binding?binding.indexOf(a.id)-binding.indexOf(b.id):a.variant-b.variant);
-   const displayed=[...mobVariants,...encounters.filter(e=>e.mode!=='mob')].map(({id,name,mode,level})=>({id,name,mode,...(Number.isSafeInteger(level)&&level>0?{level}:{})}));
+   const preview=await encounterPreview(c,map.id,[...mobVariants,...encounters.filter(e=>e.mode!=='mob')]);
+   const displayed=[...mobVariants,...encounters.filter(e=>e.mode!=='mob')].map(({id,name,mode,level})=>({id,name,mode,...(Number.isSafeInteger(level)&&level>0?{level}:{}),...(preview.get(id)??{})}));
    if(map.id===highTowerDungeon.mapId&&map.dungeon&&await hasDungeonCatalog(c)){
     const availability={mode:highTowerDungeon.mode,requiredLevel:dungeonMinimumLevel,entriesRemaining:await dungeonEntriesRemaining(c,m[1])};
     displayed.push({id:manualHighTowerDungeonId,name:highTowerDungeon.name+' (ręcznie)',...availability},{id:highTowerDungeon.id,name:highTowerDungeon.name+' (automatycznie)',...availability});

@@ -125,3 +125,173 @@
 .market-picker-item :is(.tip-stats,.tip-bottom,.tip-level,.tip-description){font-size:13px;margin-top:5px}
 .market-picker-item .tip-bottom{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 10px}
 
+/* Wersja gry pod panelem świata (world.js w main). */
+#game .engine-world .dbi-world-version{grid-column:2;justify-self:end;text-align:right;font-size:11px;color:#a7bac8;line-height:1.4;margin-top:-4px;white-space:nowrap}
+@media(max-width:850px){#game .engine-world .dbi-world-version{grid-column:1}}
+/* Przeciwnicy na mapie: 🔍 statystyki i ⓘ możliwy drop (main/css/style.css) */
+.world-mob-info{font-size:20px;font-weight:bold;color:#e4b868;background:transparent;border:0;border-left:1px solid #454a4d;padding:8px 14px;cursor:pointer}
+.world-mob-info:hover{background:#4c4027;color:#fff}
+.world-drop-backdrop{position:fixed;inset:0;z-index:9999;background:#000b;display:flex;align-items:center;justify-content:center;padding:16px}
+.world-drop-dialog{width:min(650px,100%);max-height:80vh;overflow:auto;background:#1c2327;border:2px solid #ae8549;border-radius:6px;padding:18px;color:#e8e2d7;box-shadow:0 20px 70px #000c}
+.world-drop-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.world-drop-heading h3{color:#f0d294;margin:0}
+.world-drop-items{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:8px;margin-top:15px}
+.world-drop-item{min-height:80px;border:1px solid #78633f;background:#161c20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:8px;text-align:center}
+.world-drop-item span{font-size:26px}
+.world-drop-item small{font-size:10px;line-height:1.3}
+.world-mob-stats-trigger{display:inline-flex;align-items:center;justify-content:center;cursor:help}
+.world-mob-stats-tip{box-sizing:border-box;background:#0c2031;border:1px solid #bd9954;border-radius:6px;color:#e8f1f7;font:12px/1.55 Segoe UI,Arial,sans-serif;box-shadow:0 10px 26px #000b;text-align:left;white-space:nowrap}
+.world-mob-stats-tip>div{border-bottom:1px solid #ffffff16;padding:1px 0}
+.world-mob-stats-tip>div:last-child{border-bottom:0}
+.world-mob-stats-trigger{appearance:none;-webkit-appearance:none;border:0;outline:0;background:transparent;box-shadow:none;padding:0;margin:0;line-height:1}
+.world-mob-stats-trigger:focus-visible{outline:1px solid #bd9954;outline-offset:2px}
+#game #encounterCards .world-mob{display:grid;grid-template-columns:minmax(0,1fr) 25px;grid-template-rows:1fr 1fr;gap:1px 3px;align-items:center}
+#game #encounterCards .world-mob-select{grid-row:1/3;align-self:stretch;min-width:0;display:flex;align-items:center;gap:8px;text-align:left;background:transparent;border:0;color:inherit;font:inherit;cursor:pointer;padding:0}
+#game #encounterCards :is(.world-mob-info,.world-mob-stats-trigger){width:24px;min-width:0;height:24px;margin:0;padding:0;font-size:15px;border:0;background:transparent;color:#e4b868}
+#game #encounterCards .world-mob-stats-wrap{display:grid;place-items:center}
+/* Okno walki — reguły z main/css/style.css nieobecne w engine-atlas.css */
+@keyframes world-damage-rise{0%{opacity:0;transform:translate(-50%,8px)}20%{opacity:1}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-22px)}}
+.world-battle{margin-top:18px;background:#202527;border:1px solid #826b40;padding:18px 20px;color:#e8e1d4}
+.world-battle[hidden]{display:none}
+.world-battle-top{display:flex;justify-content:space-between;gap:12px;align-items:center}
+.world-battle h2{font-size:17px;color:#efd18f}
+.world-health{height:8px;background:#101417;margin:7px 0 12px}
+.world-health span{display:block;height:100%;background:#b93f5b}
+.world-enemies{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:25px 0}
+.world-enemy{border:1px solid #4a4c4d;background:#181c1f;padding:12px;min-height:112px}
+.world-enemy strong{color:#efd18f;font-size:13px}
+.world-enemy small{display:block;color:#abb1b5;margin-top:15px}
+.world-enemy .world-health span{background:#ae52c5}
+.world-log{height:150px;overflow:auto;background:#14191b;border:1px solid #645332;padding:10px;font-size:12px;line-height:1.7}
+.world-log div{border-bottom:1px solid #303637;padding:3px 0}
+.world-loot{margin-top:16px;border:1px solid #756039;background:#171b1d;padding:13px}
+.world-loot label{display:flex;align-items:center;gap:8px;margin:7px 0;font-size:12px}
+.world-battle-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:16px}
+@media(max-width:850px){.world-enemies{gap:5px}}
+@media(max-width:850px){.world-enemy{padding:8px}}
+.world-loot-grid{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
+.world-loot-tile{position:relative;display:grid;place-items:center;width:54px;height:54px;border:2px solid #9b7b43;background:linear-gradient(145deg,#25221c,#0e1318);font-size:25px;cursor:default}
+.world-loot-tile.selectable{cursor:pointer;margin:0}
+.world-loot-tile.selectable:has(input:checked){border-color:#ffdf78;background:#54401b;box-shadow:0 0 14px #f5b64288}
+.world-loot-tile input{position:absolute;opacity:0;inset:0;cursor:pointer}
+.world-loot-tile:has(input:checked)::after{content:'✓';position:absolute;right:2px;bottom:0;color:#8bff9b;font-size:14px;font-weight:bold}
+.world-battle-top{align-items:flex-start;margin-bottom:12px}
+.world-battle-top h2{font-size:22px;margin:6px 0 10px;color:#e8cf92}
+.world-muted{font-size:12px;color:#a7a29a;line-height:1.5}
+.world-battle-meta{display:flex;gap:20px;flex-wrap:wrap;font-size:13px;color:#d6c59f;margin-bottom:15px}
+.world-vital-label{font-size:12px;margin:7px 0 6px}
+.world-health{position:relative;overflow:visible;height:9px;background:#0d1215;margin:7px 0 10px;border:1px solid #3e4243;border-radius:0}
+.world-health>span{display:block;position:absolute;top:0;left:0;height:100%;border-radius:0}
+.world-health.hero>span{background:linear-gradient(90deg,#9c263c,#ed4762)}
+.world-health.ki>span{background:linear-gradient(90deg,#12669a,#31b3eb)}
+.world-enemies{grid-template-columns:repeat(var(--enemy-count,1),minmax(0,1fr));gap:20px;margin:30px 0}
+.world-enemy{padding:15px;min-height:118px;border-radius:4px}
+.world-enemy small{margin-top:18px;margin-bottom:8px}
+.world-health.monster .world-hp-trail{background:#aaa5a5;transition:width .65s cubic-bezier(.2,.7,.25,1) .16s;z-index:1}
+.world-health.monster .world-hp-fill{background:linear-gradient(90deg,#6c258c,#b65ad1);transition:width .25s cubic-bezier(.2,.75,.2,1);z-index:2}
+.world-damage-layer{position:absolute;left:0;right:0;bottom:100%;height:25px;pointer-events:none;z-index:4}
+.world-damage{position:absolute;left:50%;bottom:2px;color:#ffd1d1;font-weight:800;font-size:17px;text-shadow:0 2px 3px #000;animation:world-damage-rise .8s ease-out forwards}
+.world-log-section{border:1px solid #816c43;margin:0 0 16px;background:#15191b}
+.world-log-toggle{display:flex;justify-content:space-between;align-items:center;width:100%;padding:13px;background:#292e31;border:0;color:#e6c783;font-size:15px;font-weight:700;text-align:left;cursor:pointer}
+.world-log{height:160px;overflow:auto;border:0;padding:8px 12px;margin:0}
+.world-log.collapsed{display:none}
+.world-loot{margin:15px 0 0;padding:16px;border:1px solid #80683b;background:#15191b}
+.world-loot h3{margin:0 0 8px;color:#e8cf92;font-size:15px}
+.world-loot-header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.world-loot-shortcuts{display:flex;gap:8px;flex-wrap:wrap}
+.world-loot-shortcuts button{padding:7px 10px;font-size:12px}
+.world-loot-grid{display:flex;flex-wrap:wrap;gap:8px;min-height:54px;margin:12px 0}
+.world-loot-tile{width:55px;height:55px;border:2px solid #8e784b;background:#222729;font-size:25px;color:#e9dfc9}
+.world-loot-tile:disabled{opacity:1;cursor:default}
+.world-loot-tile.sell-selected{background:#174c2b;border-color:#5cdb79;box-shadow:0 0 12px #36d87a70}
+.world-loot-tile.sell-selected::after{content:'✓';position:absolute;right:2px;bottom:1px;font-size:13px;color:#9fffb3}
+@media(max-width:680px){.world-enemies{gap:6px}}
+@media(max-width:680px){.world-enemy{padding:8px}}
+@media(prefers-reduced-motion:reduce){.world-health.monster span{transition:none!important}}
+@media(prefers-reduced-motion:reduce){.world-damage{animation:none}}
+.world-battle-top{margin-bottom:18px;align-items:flex-start}
+.world-battle-top h2{font-size:17px;margin:6px 0}
+.world-battle-top #worldHide{padding:5px 11px;font-size:11px;min-height:0;line-height:1.3}
+.world-enemies{margin:20px 0 28px;gap:24px}
+.world-enemy{min-height:100px;padding:10px 12px}
+.world-enemy small{margin:8px 0 5px}
+.world-log-section{margin-bottom:18px}
+.world-log-toggle{padding:10px 12px;font-size:13px}
+.world-loot-compact{padding:0;min-height:0}
+.world-loot-compact .world-loot-toggle{width:100%;border:0;background:#292e31;color:#e6c783;text-align:left}
+.world-loot-compact .world-loot-grid{padding:9px 12px;min-height:35px;margin:0;gap:4px}
+.world-loot-grid.collapsed{display:none}
+.world-loot-tile{width:35px;height:35px;font-size:17px;border-width:1px}
+.world-loot-tile.sell-selected::after{font-size:10px}
+.world-loot .world-muted{font-size:11px}
+.world-battle-actions{margin-top:12px}
+@media(max-width:750px){.world-enemies{gap:8px}}
+.world-status-slots{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px;min-height:24px}
+.world-status-slot{width:25px;height:24px;border:1px solid #5a5c5e;background:#14181b;border-radius:2px;display:inline-flex;align-items:center;justify-content:center;font-size:12px}
+.world-status-slot.active{background:#514022;border-color:#d5ac62;color:#f2d28d}
+.world-loot.world-active-items > #worldActiveItems.world-loot-grid:not(.collapsed){display:flex; flex-wrap:wrap; align-items:flex-start; gap:6px;
+  padding:9px 12px; min-height:50px; box-sizing:border-box;}
+.world-loot.world-active-items > #worldActiveItems.world-loot-grid.collapsed{display:none}
+.world-loot.world-active-items #worldActiveItems .world-loot-tile{position:relative; display:block; flex:0 0 46px; width:46px; height:46px;
+  box-sizing:border-box; padding:0; margin:0; overflow:hidden;
+  border:1px solid #8e784b; background:#121c24;}
+.world-loot.world-active-items #worldActiveItems .world-loot-tile > img{display:block; width:100% !important; height:100% !important;
+  max-width:100%; max-height:100%; object-fit:contain;}
+.world-loot.world-active-items #worldActiveItems .world-loot-tile > .world-stack-count{position:absolute !important; top:auto !important; right:auto !important;
+  left:1px !important; bottom:1px !important; z-index:3;
+  display:block; box-sizing:border-box; max-width:calc(100% - 2px);
+  margin:0; padding:1px 2px; border-radius:2px;
+  background:rgba(8,13,18,.86); color:#fff2d4;
+  font:700 9px/1.1 Arial,sans-serif; letter-spacing:0;
+  white-space:nowrap; text-align:left; text-shadow:0 1px 2px #000;
+  pointer-events:none;}
+.world-loot #worldLootGrid .world-loot-tile > .world-stack-count{position:absolute !important; top:auto !important; right:auto !important;
+  left:1px !important; bottom:1px !important; z-index:3;
+  display:block; box-sizing:border-box; max-width:calc(100% - 2px);
+  margin:0; padding:1px 2px; border-radius:2px;
+  background:rgba(8,13,18,.86); color:#fff2d4;
+  font:700 9px/1.1 Arial,sans-serif; letter-spacing:0;
+  white-space:nowrap; text-align:left; text-shadow:0 1px 2px #000;
+  pointer-events:none;}
+.world-technique-strip{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px;min-height:68px;padding:9px 12px;margin:8px 0 10px;border:1px solid #947340;background:#171c20}
+.world-technique-entry{display:flex;align-items:center;gap:9px;padding:4px 10px 4px 4px;background:#11171c;border:1px solid #4d5961;border-radius:5px;color:#e7cf9d;font-size:12px}
+.world-technique-entry small{color:#b7c2c9;min-width:48px}
+.world-technique-icon{position:relative;width:48px;height:48px;overflow:hidden;border:1px solid #b58b47;border-radius:4px}
+.world-technique-icon img{display:block;width:100%;height:100%;object-fit:cover}
+.world-technique-shade{position:absolute;left:0;right:0;top:0;height:0%;background:rgba(35,37,40,.87);filter:grayscale(1);pointer-events:none;transition:height .3s linear}
+.world-technique-strip{display:flex;justify-content:flex-start;align-items:center;gap:9px;flex-wrap:wrap}
+.world-technique-entry{flex:none}
+.world-technique-entry{padding:3px;gap:0}
+.world-technique-entry .world-technique-icon{width:48px;height:48px}
+.world-technique-entry .world-technique-time{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:2;pointer-events:none;font-size:13px;font-weight:800;line-height:1;color:#fff;text-shadow:0 1px 3px #000,0 0 5px #000;min-width:0}
+.world-technique-entry .world-technique-time:empty{display:none}
+#worldBattle .world-battle-top{background:linear-gradient(90deg,#091524ee,#0c192977 47%,#09152499),url('/engine-art/ui/pvm/jezioro-noca.webp') center / cover;
+  border-color:#ac8b54;}
+#worldBattle :is(h2,h3,.world-enemy strong,.world-character-name){color:#ffeac4;text-shadow:0 1px 3px #030913}
+#worldBattle .world-battle-top .world-muted{color:#ffd27f}
+#worldBattle :is(.world-hero-grid,.world-enemy,.world-summary-grid>div,.world-technique-strip,.world-loot,.world-log-section){background:linear-gradient(130deg,#21364a,#101e30 66%,#0b1727);
+  border-color:#a58955;box-shadow:inset 0 0 0 1px #8c744b80,inset 0 2px 6px #ffffff09;}
+#worldBattle .world-summary-grid strong{color:#ffcb69;text-shadow:0 1px 3px #050c16}
+#worldBattle :is(.world-summary-grid small,.world-enemy small,.world-vital-label){color:#e4dcca}
+#worldBattle .world-health{background:#091322;border-color:#a88b5c;box-shadow:inset 0 1px 3px #030912}
+#worldBattle :is(.world-health.hero,.world-health.monster) .world-hp-fill{background:linear-gradient(#ff786c,#dd333b 42%,#9f1e31 90%)}
+#worldBattle .world-health.ki>span{background:linear-gradient(#71d9ff,#268feb 45%,#1856bc)}
+#worldBattle :is(.world-log-toggle,.world-action.secondary){background:linear-gradient(#25394a,#0c1928);border-color:#9c845a;color:#ffebc6}
+#worldBattle .world-loot-tile:not(.sell-selected){background-color:#101d2c;border-color:#847252}
+#worldBattle .world-loot-tile.sell-selected{border-color:#ff9a67;box-shadow:inset 0 0 0 2px #ed813e;background-color:#492b27}
+
+.world-health.hero .world-hp-trail{background:#aaa5a5;transition:width .65s cubic-bezier(.2,.7,.25,1) .16s;z-index:1}.world-health.hero .world-hp-fill{background:linear-gradient(90deg,#9c263c,#ed4762);transition:width .25s cubic-bezier(.2,.75,.2,1);z-index:2}.world-group-defeated .world-enemy{animation:world-enemy-defeated .65s ease-out both}@keyframes world-enemy-defeated{0%{box-shadow:inset 0 0 0 1px #ef7979}55%{opacity:1}100%{opacity:.45;transform:translateY(3px)}}@media(prefers-reduced-motion:reduce){.world-group-defeated .world-enemy{animation:none}}
+#engineBattlePanel .world-active-items[hidden],#engineBattlePanel [hidden]{display:none!important}
+/* Okno walki — reguły z main/css/realm.css */
+#pageBody :is(.world-shell,.world-side,.world-enemy,.world-loot,.dbi-smith-panel,.dbi-tech-card,.dbi-guild-tabcontent,.dbi-dash-details,.bottom-panel),body :is(.auth-panel,.shell>.top,.shell>.content,.creator>header,.creator>form,.dbi-admin,.dbi-admin-grid>form){background:var(--realm-surface);border:1px solid var(--realm-line);border-radius:7px}
+#pageBody .world-battle-top,#pageBody .dbi-guild-top,#pageBody .dbi-smith-header{padding:12px 16px;background:linear-gradient(90deg,#0d1a2bee,#132139ba),url('/engine-art/ui/realm-sky.webp') center/cover;border-bottom:1px solid var(--realm-line)}
+#pageBody .world-enemies>.world-enemy{background:var(--realm-surface);border:1px solid #ae884b;border-radius:6px;padding:12px}
+#pageBody .world-live-stats>div{background:var(--realm-surface);border-color:#82663e;border-radius:6px}
+body :is(.gold-button,button.primary,.world-action:not(.secondary)){background:linear-gradient(#db8431,#914013);color:#fff3d4;border:1px solid #efb961;border-radius:5px}
+.realm-mob-face{width:52px;height:48px;float:left;object-fit:cover;margin:0 9px 7px 0;border:1px solid #ae8b53;border-radius:4px}
+.world-enemy:has(.realm-mob-face) .world-health{clear:both}
+
+/* Okno walki: mały portret przeciwnika i kafle 3×2 jak w main (nadpisuje reguły Engine v2). */
+#game #engineBattlePanel #battleEnemies .realm-mob-face{display:block;width:52px;height:48px;float:left;object-fit:cover;object-position:center;margin:0 9px 7px 0;border:1px solid #ae8b53;border-radius:4px}
+#game #engineBattlePanel .world-summary-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:680px){#game #engineBattlePanel .world-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
