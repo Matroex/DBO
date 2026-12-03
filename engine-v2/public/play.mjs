@@ -1771,6 +1771,20 @@ function chosenWorldEncounter(){
  if(selectedEncounterSlots.size&&encounterStation===world?.map?.id+':mob')return world.map.id.toLowerCase()+':group:'+Array.from(selectedEncounterSlots).sort((a,b)=>a-b).join(',');
  return $('encounter').value;
 }
+// Grafika przedmiotu questowego; 📦, gdy przedmiot jej nie ma.
+function questItemIcon(image){
+ const icon=document.createElement('span');icon.className='quest-reward-icon';icon.textContent='📦';
+ const src=artSource(image);
+ if(src){const img=new Image();img.alt='';img.onerror=()=>{icon.textContent='📦';};img.src=src;icon.replaceChildren(img);}
+ return icon;
+}
+// Przedmiot do oddania jak w main: grafika, „Oddaj nazwa” i (posiadane/wymagane).
+function questHandIn(i){
+ const row=document.createElement('span');row.className='quest-hand-in';
+ const count=document.createElement('strong');count.textContent='('+i.have+'/'+i.need+')';
+ row.append(questItemIcon(i.image),' Oddaj '+(i.name??'Nieznany przedmiot ('+i.itemId+')')+' ',count);
+ return row;
+}
 // Nagroda przedmiotowa jak w main (gm-map-editor.js, questItemMarkup): grafika, nazwa, ilość na końcu.
 function renderQuestRewards(rewards,describe){
  const host=$('questRewards'),signature=JSON.stringify(rewards);
@@ -1779,9 +1793,7 @@ function renderQuestRewards(rewards,describe){
  host.replaceChildren(...rewards.map(r=>{
   const row=document.createElement('div');row.className='dbi-quest-reward-item';
   if(r.type!=='item'){row.textContent=describe(r);return row;}
-  const icon=document.createElement('span');icon.className='quest-reward-icon';icon.textContent='📦';
-  const src=artSource(r.itemImage);
-  if(src){const img=new Image();img.alt='';img.onerror=()=>{icon.textContent='📦';};img.src=src;icon.replaceChildren(img);}
+  const icon=questItemIcon(r.itemImage);
   const name=document.createElement('span');name.className='quest-reward-name';name.textContent=(r.itemName??r.item??'Przedmiot')+(r.enhancement?' +'+r.enhancement:'');
   const count=document.createElement('strong');count.textContent='×'+Math.max(1,Number(r.amount)||1);
   row.append(icon,name,count);return row;
@@ -2259,7 +2271,8 @@ function renderQuestJournal(w){
   const count=counted?Math.min(total,Number(q.counter)):q.requirement==='level'?Math.min(total,view?.profile?.level??1):q.requirementReady===true?1:0;
   const npc=q.point?.label||(w?.map?.markers??[]).find(m=>m.kind==='npc'&&m.questId===q.id)?.label||'';
   const what=questRequirementLabels[q.requirement]??q.requirement;
-  const description=q.dialog?q.dialog:q.requirement==='level'?'Osiągnij poziom '+q.count+'.':counted?what+(q.target?': '+questTargetName(q.target):'')+' ('+q.count+').':what+(q.target?': '+questTargetName(q.target):'')+'.';
+  const handIn=q.requirement==='item'?q.itemRequirements?.[0]?.name:'';
+  const description=q.dialog?q.dialog:q.requirement==='level'?'Osiągnij poziom '+q.count+'.':counted?what+(q.target?': '+questTargetName(q.target):'')+' ('+q.count+').':what+(q.target?': '+(handIn||questTargetName(q.target)):'')+'.';
   entries.push({name:q.name,location:[mapName(q.mapId),npc].filter(Boolean).join(' · '),count,total,description,ready:npc?'Wróć do: '+npc+'.':'Wróć do zleceniodawcy.'});
  }
  for(const q of w?.quests??[]){
@@ -2299,7 +2312,12 @@ function renderQuest(){
  const goalOf=r=>{const verb={kill:'Pokonaj',boss:'Pokonaj',story:'Pokonaj',level:'Osiągnij poziom',item:'Zdobądź',climb:'Ukończ wspinaczkę'}[r.requirement]??(questRequirementLabels[r.requirement]??r.requirement);return r.requirement==='level'?verb+' '+r.count:[verb,questTargetName(r.target)].filter(Boolean).join(' ')+(Number(r.count)>0&&r.requirement!=='level'?' '+(r.counter??0)+'/'+r.count:'');};
  const goalSource=q&&q.requirement!=='none'?q:q?.offerRequirement;
  $('questGoal')?.remove();
- if(goalSource){const goal=document.createElement('div');goal.id='questGoal';goal.className='world-quest-progress '+(q.requirementReady===true&&q.requirement!=='none'?'done':'pending');goal.textContent='Wymagania: '+goalOf(goalSource);$('questDialog').after(goal);}
+ const needed=q?.itemRequirements??[],handIn=['item','white-belt'].includes(goalSource?.requirement);
+ if(goalSource||needed.length){
+  const goal=document.createElement('div');goal.id='questGoal';goal.className='world-quest-progress '+(q.requirementReady===true&&(q.requirement!=='none'||q.started)?'done':'pending');
+  goal.classList.toggle('hand-in',handIn);goal.textContent='Wymagania: '+(goalSource&&!handIn?goalOf(goalSource):'');
+  goal.append(...needed.map(questHandIn));$('questDialog').after(goal);
+ }
  
  const rewardLabels={'missing-exp-pct':'Brakujące EXP (%)','stat-defense':'Obrona','max-hp':'Maks. HP','attack-speed-pct':'Szybkość ataku (%)','technique-damage-pct':'Obrażenia technik (%)','exp':'EXP','gold':'Złoto','dragon-coins':'Smocze monety','premium':'Zeni','stat-all':'Wszystkie statystyki','stat-ki':'KI'};
  // Nagrody jak w main: nazwa przedmiotu (×N tylko przy wielu) i opisy typu „+10 do wszystkich statystyk.”.
@@ -2307,10 +2325,8 @@ function renderQuest(){
  renderQuestRewards(q?.rewards??[],r=>r.type==='technique-unlock'?'Odblokowanie techniki: '+r.item:rewardText[r.type]?rewardText[r.type](r.amount):(rewardLabels[r.type]??r.type)+': '+(r.amount>0?'+':'')+r.amount);
  $('questRewardsPanel').querySelector('h3').textContent=worldQuestId?'Nagroda:':'Nagrody i skutki etapu';
  $('questRewardTiming').textContent=q?.rewardOnClear?'Nagrody są przyznawane po zaliczeniu wspinaczki.':'';
- lines('questCosts',(q?.additionalItems??[]).map(i=>i.itemId+' ×'+i.quantity));
  const upgrade=q?.started&&q.requirement==='upgrade',loaded=upgrade&&upgradeSelection?.character===id()&&upgradeSelection.quest===q.id&&upgradeSelection.step===q.stepIndex;
  $('questRewardsPanel').hidden=!q?.rewards?.length;
- $('questCostsPanel').hidden=!q?.additionalItems?.length;
  $('questItemLabel').hidden=!upgrade; $('questCandidates').hidden=!upgrade;
  $('questCandidates').disabled=blocked;
  preserveOptions('questItem',loaded?upgradeSelection.items.map(i=>[i.id,i.name+' +'+i.from+' → +'+i.to]):[]);
@@ -2329,8 +2345,6 @@ function renderQuest(){
   // W main przycisk odbioru pojawia się dopiero po spełnieniu wymagań.
   if(q?.started&&(q.counterReady===false||q.requirementReady===false))$('questClaim').hidden=true;
  }
- $('questCostsPanel').querySelector('h3').textContent='Dodatkowe wymagane przedmioty';
- lines('questCosts',(q?.additionalItems??[]).map(i=>(i.name??i.itemId)+' ×'+i.quantity));
 }
 // Nazwa celu zadania: przeciwnik z mapy, przedmiot z ekwipunku albo tekst zapisany w zadaniu.
 function questTargetName(target){

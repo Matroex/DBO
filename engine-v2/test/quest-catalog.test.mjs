@@ -79,3 +79,11 @@ test('quests hardcoded in main get their talk spot, only on the map they belong 
  assert.equal(spot('forest-bulma','mountain',0),null);
  assert.equal(spot('unknown-quest','forest',0),null);
 });
+
+test('hand-in items are listed with bag counts, also for an offer not yet accepted',()=>{
+ const steps=[{mapId:'a',requirement:'none'},{mapId:'a',requirement:'kill',count:2,target:'mob',additionalItems:[{itemId:'staff',quantity:1}]},{mapId:'a',requirement:'white-belt'}];
+ const at=(step_index,extra={})=>projectQuestCatalog([{id:'q',data:{name:'q',mapId:'a',steps},step_index,...extra}],'a',{level:1,inventory:[{definition_id:'staff',upgrade_level:4,quantity:'3'},{definition_id:'starter-white-belt',upgrade_level:1,quantity:'1'}]})[0].itemRequirements;
+ assert.deepEqual(at(0),[{itemId:'staff',need:1,have:3}]);
+ assert.deepEqual(at(1,{quest_id:'q'}),[{itemId:'staff',need:1,have:3}]);
+ assert.deepEqual(at(2,{quest_id:'q'}),[{itemId:'starter-white-belt',need:1,have:0}]);
+});

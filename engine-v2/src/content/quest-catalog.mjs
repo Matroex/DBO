@@ -25,6 +25,15 @@ function requirementStatus(s,counter,context,questId){
  if([...costs].some(([id,n])=>quantity(id)<n))ready=false;
  return ready;
 }
+// Przedmioty do oddania na etapie, z ilością w plecaku (nazwę i grafikę dokłada serwis).
+function itemRequirements(s,inventory){
+ if(!s)return [];
+ const list=[];
+ if(s.requirement==='item')list.push({itemId:s.target,need:s.count||1});
+ if(s.requirement==='white-belt')list.push({itemId:'starter-white-belt',need:1,upgrade:0});
+ for(const i of s.additionalItems??[])list.push({itemId:i.itemId,need:i.quantity});
+ return list.map(({upgrade,...item})=>({...item,have:inventory?Number(inventory.filter(i=>i.definition_id===item.itemId&&(upgrade===undefined||i.upgrade_level===upgrade)).reduce((n,i)=>n+BigInt(i.quantity),0n)):0}));
+}
 export function projectQuestCatalog(rows,mapId,context){
  return rows.flatMap(row=>{
   const q=row.data,index=row.step_index??0,s=q.steps?.[index];
@@ -35,7 +44,8 @@ export function projectQuestCatalog(rows,mapId,context){
   // Oferta zadania jak w main: „Wymagania: …” pierwszego etapu z celem, zanim gracz przyjmie misję.
   const offer=!row.quest_id&&s.requirement==='none'?(q.steps??[]).slice(index+1).find(x=>x&&x.requirement&&x.requirement!=='none'):null;
   const counted=['kill','boss','story','climb'].includes(s.requirement);
+  const needed=itemRequirements(s.requirement!=='none'||s.additionalItems?.length?s:(q.steps??[]).slice(index+1).find(x=>x&&x.requirement&&x.requirement!=='none'),context?.inventory);
   const point=s.point&&Number.isFinite(s.point.x)&&Number.isFinite(s.point.y)&&s.point.x>=0&&s.point.y>=0?{x:s.point.x,y:s.point.y,label:typeof s.point.label==='string'?s.point.label:'',targetKind:typeof s.point.targetKind==='string'?s.point.targetKind:null}:legacyQuestSpot(row.id,index,s,mapId);
-  return [{id:row.id,name:q.name,mapId:s.mapId??q.mapId,point,started:!!row.quest_id,stepIndex:index,dialog:s.dialog??'',button:s.button??'',requirement:s.requirement,target:s.target??'',count,counter:counter.toString(),counterReady:counted?counter>=BigInt(count):null,scriptedDefeat:s.scriptedDefeat===true,requirementReady:requirementStatus(s,counter,context,row.id),rewards:(s.rewards??[{type:s.rewardType??'none',item:s.rewardItem,amount:s.rewardAmount??0}]).filter(r=>r.type!=='none').map(r=>({type:r.type,item:r.item??null,amount:r.amount,enhancement:r.enhancement??0})),rewardOnClear:s.requirement==='climb'&&s.climb?.rewardOnClear===true,additionalItems:(s.additionalItems??[]).map(i=>({itemId:i.itemId,quantity:i.quantity})),...(offer?{offerRequirement:{requirement:offer.requirement,target:offer.target??'',count:offer.count??0}}:{})}];
+  return [{id:row.id,name:q.name,mapId:s.mapId??q.mapId,point,started:!!row.quest_id,stepIndex:index,dialog:s.dialog??'',button:s.button??'',requirement:s.requirement,target:s.target??'',count,counter:counter.toString(),counterReady:counted?counter>=BigInt(count):null,scriptedDefeat:s.scriptedDefeat===true,requirementReady:requirementStatus(s,counter,context,row.id),rewards:(s.rewards??[{type:s.rewardType??'none',item:s.rewardItem,amount:s.rewardAmount??0}]).filter(r=>r.type!=='none').map(r=>({type:r.type,item:r.item??null,amount:r.amount,enhancement:r.enhancement??0})),rewardOnClear:s.requirement==='climb'&&s.climb?.rewardOnClear===true,additionalItems:(s.additionalItems??[]).map(i=>({itemId:i.itemId,quantity:i.quantity})),itemRequirements:needed,...(offer?{offerRequirement:{requirement:offer.requirement,target:offer.target??'',count:offer.count??0}}:{})}];
  });
 }

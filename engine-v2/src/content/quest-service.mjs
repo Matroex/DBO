@@ -3,6 +3,7 @@ import {matchesQuestKill,baseMobId} from './quest-enemy-name.mjs';
 import {recordDailyActivity,countsDailyQuest} from '../character/daily-activities.mjs';
 import {lockWorldGameplay} from '../battle/world-gameplay-lock.mjs';
 import {projectQuestCatalog} from './quest-catalog.mjs';
+import {deferredItemNames} from './deferred-quest-items.mjs';
 import {unlockQuestTechnique,loadOwnedTechniques} from '../character/technique-catalog.mjs';
 import {applyQuestUpgrade,listQuestUpgradeItems} from './quest-upgrade.mjs';
 import {collectMapPickup,listMapPickups} from './map-pickups.mjs';
@@ -196,10 +197,10 @@ export class QuestService{
    }
    const catalog=projectQuestCatalog(rows,loc?.map_id,{level:hero.level,inventory,progress,counters,spirit,upgradeReady});
    // Nazwy przedmiotów w nagrodach i kosztach (w main panel NPC pokazuje „Nagroda: Upominek Startowy”).
-   const ids=[...new Set(catalog.flatMap(q=>[...q.rewards.filter(r=>r.type==='item'&&r.item).map(r=>r.item),...q.additionalItems.map(i=>i.itemId)]))];
+   const ids=[...new Set(catalog.flatMap(q=>[...q.rewards.filter(r=>r.type==='item'&&r.item).map(r=>r.item),...q.additionalItems.map(i=>i.itemId),...q.itemRequirements.map(i=>i.itemId)]))];
    if(ids.length){
     const names=new Map((await c.query("SELECT d.definition_id,d.data->>'name' AS name,d.data->>'image' AS image FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='item' AND d.definition_id=ANY($1::text[])",[ids])).rows.map(r=>[r.definition_id,r]));
-    for(const q of catalog){for(const r of q.rewards)if(r.type==='item'&&names.has(r.item)){r.itemName=names.get(r.item).name;r.itemImage=names.get(r.item).image;}for(const i of q.additionalItems)if(names.has(i.itemId))i.name=names.get(i.itemId).name;}
+    for(const q of catalog){for(const r of q.rewards)if(r.type==='item'&&names.has(r.item)){r.itemName=names.get(r.item).name;r.itemImage=names.get(r.item).image;}for(const i of q.additionalItems)if(names.has(i.itemId))i.name=names.get(i.itemId).name;for(const i of q.itemRequirements){i.name=names.get(i.itemId)?.name??deferredItemNames[i.itemId];i.image=names.get(i.itemId)?.image;}}
    }
    return catalog;
   });

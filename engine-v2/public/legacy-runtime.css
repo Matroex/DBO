@@ -388,3 +388,11 @@ body :is(.gold-button,button.primary,.world-action:not(.secondary)){background:l
 #game #worldSide #questRewardTiming:empty{display:none}
 #game #worldSide #questRewardsPanel{container-type:inline-size}
 @container (max-width:263px){#game #worldSide #questRewardsPanel h3{padding:0;border:0}}
+
+/* Przedmiot do oddania w ramce „Wymagania” jak w main (26 px w linii tekstu). */
+#game #questGoal .quest-hand-in{display:block;overflow-wrap:anywhere}
+#game #questGoal .quest-hand-in .quest-reward-icon{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;margin:0 5px 0 3px;vertical-align:middle}
+#game #questGoal .quest-hand-in img{width:26px;height:26px;object-fit:contain}
+#game #questGoal .quest-hand-in strong{white-space:nowrap}
+#game #questGoal.hand-in .quest-hand-in:only-child{display:inline}
+
