@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-03 — Claude — naprawiony test przeglądarkowy i powrót do ręcznej Wieży
+- Gałąź i commit: engine-v2, commit zawierający ten wpis (na 9abcd4e); nie wypchnięty.
+- Zrobione: błąd w grze z 4fdf7f3 — po ukryciu okna ręcznej Wieży nie dało się go otworzyć bez przeładowania; teraz panel boczny ma „Otwórz okno walki”. Reszta czerwonego CI to nieaktualne oczekiwania testu po zamierzonych zmianach UI.
+- Pliki: engine-v2/public/play.mjs, engine-v2/test/online-process-db.integration.mjs.
+- Sprawdzone lokalnie na tymczasowej bazie: test przeglądarkowy, 520 testów jednostkowych, backup-restore, starter-journey, creator-release, produkcyjny Compose po HTTPS.
+- Zostało / uwagi dla drugiego: CI na GitHubie niesprawdzone do czasu pusha; poprawka nie jest wdrożona do gry na :3000.
+
 ## 2026-12-03 — Claude — Panel Twórcy i nowy kreator map zacommitowane
 - Gałąź i commit: engine-v2, commit zawierający ten wpis (na ab9092c); nie wypchnięty.
 - Zrobione: na polecenie właściciela commit całości opisanej w trzech wpisach niżej, które mówią jeszcze „niezacommitowane”.

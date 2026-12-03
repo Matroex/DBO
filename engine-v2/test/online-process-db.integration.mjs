@@ -29,7 +29,8 @@ async function checkBrowser(base,snapshot,pool,playerId){
    await failedStartup.unroute('**/player-api.mjs');
    startupErrors.length=0;
    await failedStartup.reload();
-   try{await failedStartup.locator('#playStartup').waitFor({state:'hidden',timeout:8000});}
+   // Ekran logowania jest domyślnie ukryty, więc czekamy na formularz, nie na zniknięcie komunikatu.
+   try{await failedStartup.locator('#login').waitFor({state:'visible',timeout:8000});}
    catch(error){throw new Error('Game startup failed after reload: '+startupErrors.join(' / '),{cause:error});}
    assert.equal(await failedStartup.locator('#login').isVisible(),true);
    await failedStartup.getByRole('button',{name:'Rejestracja',exact:true}).click();
@@ -137,8 +138,19 @@ async function checkBrowser(base,snapshot,pool,playerId){
   assert.equal(await page.locator('#worldPickupControls').isVisible(),false);
   await page.waitForFunction(()=>Array.isArray(window.lagoonGuardianDraw));
   assert.deepEqual(await page.evaluate(()=>window.lagoonGuardianDraw),[-23,-31,46,62],'Original guardian artwork is drawn at the original size');
-  await page.locator('#worldOverview').click({position:await page.evaluate(()=>window.lagoonGuardianClick)});
+  // Rozmowa działa tylko w zasięgu: podchodzimy w prawo, aż kliknięcie otworzy panel.
+  for(let step=0;step<20;step++){
+   await page.locator('#worldOverview').click({position:await page.evaluate(()=>window.lagoonGuardianClick)});
+   if(await page.locator('#worldSide #questPanel').isVisible())break;
+   const approached=page.waitForResponse(response=>response.url().endsWith('/world-position/move')&&response.ok());
+   await page.keyboard.down('ArrowRight');
+   try{await approached;}finally{await page.keyboard.up('ArrowRight');}
+   await sleep(300);
+  }
   await page.locator('#worldSide #questPanel').waitFor({state:'visible'});
+  // Dziennik pokazuje tylko przyjęte misje, więc przyjmujemy ją u Opiekuna.
+  await page.locator('#worldSide #questStart').click();
+  await page.locator('#worldSide #questStage').filter({hasText:/^Etap/}).waitFor({state:'attached'});
   await page.locator('#worldSide #questReturn').click();
   await page.locator('#worldRegionOverview').waitFor({state:'visible'});
   assert.match(await page.locator('#worldRegistryTitle').textContent(),/Błękitna Laguna/);
@@ -205,14 +217,15 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.getByRole('button',{name:'Gildia',exact:true}).click();
   await page.locator('#guildCreate').waitFor({state:'visible'});
   assert.match(await page.locator('.dbi-guild-top').evaluate(el=>getComputedStyle(el).backgroundImage),/orbital-guild-banner/);
+  // E działa tylko na mapie; dziennik misji otwiera się z menu.
   await page.keyboard.press('e');
+  assert.equal(await page.locator('section[data-page="quests"]').isVisible(),false);
+  await page.getByRole('button',{name:'Postać',exact:true}).click();
+  await page.locator('#dbiNavFlyout').getByRole('button',{name:'Misje',exact:true}).click();
   await page.locator('section[data-page="quests"]').waitFor({state:'visible'});
-  assert.ok(await page.locator('#questCards button').count(),'Starter quest missing from the journal');
+  // Jak w main: dziennik to lista przyjętych misji z postępem, bez panelu szczegółów.
+  await page.locator('#questState .dbi-mission-entry [role="progressbar"]').first().waitFor({state:'attached'});
   assert.equal(await page.locator('#questPanelHost').isVisible(),false);
-  await page.locator('#questCards button').first().click();
-  await page.locator('#questPanelHost #questPanel').waitFor({state:'visible'});
-  await page.locator('#questJournalReturn').click();
-  await page.locator('#questCards button').first().waitFor({state:'visible'});
   assert.deepEqual(errors,[],'Game raised a browser error after login');
   await page.getByRole('button',{name:'Aktywności',exact:true}).click();
   await page.getByRole('button',{name:'Szybka podróż',exact:true}).click();
@@ -285,7 +298,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.locator('.dbi-ranking-table tbody tr').first().waitFor({state:'visible'});
   await page.getByRole('button',{name:'Społeczność',exact:true}).click();
   await page.locator('#dbiNavFlyout').getByRole('button',{name:'Handel',exact:true}).click();
-  await page.locator('.market-tabs').getByRole('button',{name:'Wystaw',exact:true}).click();
+  await page.locator('.market-tabs').getByRole('button',{name:'Wystaw przedmiot',exact:true}).click();
   await page.locator('#marketListForm').waitFor({state:'visible'});
   await page.getByRole('button',{name:'Wybierz przedmiot',exact:true}).click();
   await page.locator('#marketInventory').waitFor({state:'visible'});
@@ -293,7 +306,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   assert.equal(await page.locator('#marketBagGrid .inv-tall').count(),1);
   await page.locator('#marketPickerCancel').click();
   await page.locator('#marketInventory').waitFor({state:'hidden'});
-  await page.locator('.market-tabs').getByRole('button',{name:'Moje oferty',exact:true}).click();
+  await page.locator('.market-tabs').getByRole('button',{name:'Moje oferty i historia',exact:true}).click();
   await page.locator('#marketHistory').waitFor({state:'visible'});
   await page.getByRole('button',{name:'Poczta',exact:true}).click();
   await page.locator('.dbi-mail-message').waitFor({state:'visible'});
@@ -303,12 +316,12 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.locator('#dbiNavFlyout').getByRole('button',{name:'Kowalstwo',exact:true}).click();
   assert.equal((await forgeInventory).status(),200,'The embedded forge reads the actual player inventory');
   const forge=page.frameLocator('iframe[src*="/smith"]');
-  await forge.locator('#smithHeading').getByText('Kowalstwo',{exact:true}).waitFor();
-  assert.match(await forge.locator('#smithCapsule').evaluate(panel=>getComputedStyle(panel,'::before').backgroundImage),/forge-capsule/);
-  assert.match(await forge.locator('#smithCapsule').evaluate(panel=>getComputedStyle(panel).backgroundImage),/forge-laboratory/);
-  assert.equal(await forge.locator('#smithInventoryTitle').textContent(),'Ekwipunek');
-  assert.equal(await forge.locator('#smithItems .smith-bag-tile').count(),59);
-  assert.equal(await forge.locator('#smithItems .inv-tall').count(),1);
+  await forge.locator('.dbi-forge-header h2').getByText('Kowalstwo',{exact:true}).waitFor();
+  assert.match(await forge.locator('.dbi-forge-capsule').evaluate(panel=>getComputedStyle(panel).backgroundImage),/forge-capsule/);
+  assert.match(await forge.locator('.dbi-forge-v2').evaluate(panel=>getComputedStyle(panel).backgroundImage),/forge-laboratory/);
+  assert.equal(await forge.locator('.dbi-forge-inventory h3').textContent(),'▣ Ekwipunek');
+  assert.equal(await forge.locator('.dbi-forge-inventory .inv-grid .inv-cell').count(),59);
+  assert.equal(await forge.locator('.dbi-forge-inventory .inv-grid .inv-tall').count(),1);
 
   await page.getByRole('button',{name:'Postać',exact:true}).click();
   await page.getByRole('button',{name:'Ekwipunek',exact:true}).click();
@@ -381,19 +394,16 @@ async function checkBrowser(base,snapshot,pool,playerId){
   assert.equal(await page.locator('.world-diagnostics').getAttribute('open'),null);
   assert.equal(await page.locator('#worldRegionOverview').isVisible(),false);
   assert.equal(await page.locator('#battleStart').isDisabled(),true,'First select an encounter');
-  const dungeonChoice=page.locator('[data-encounter-id="mountainlake:dungeon-manual"]');
   await page.locator('#worldPrompt').getByText('Dungeon · E — wybór wejścia',{exact:true}).waitFor();
   await page.keyboard.press('e');
-  assert.equal(await page.locator('[data-encounter-id]:focus').count(),1,'E focuses the dungeon choices');
-  await dungeonChoice.click();
-  assert.equal(await dungeonChoice.getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('#worldBossSide [data-dungeon-enter]:focus').count(),1,'E focuses the dungeon entry');
+  await page.locator('#worldBossSide [data-dungeon-enter]').click();
   assert.equal(await page.locator('#encounter').inputValue(),'mountainlake:dungeon-manual');
-  await page.locator('#battleStart').click();
   await page.locator('#manualTowerScene').waitFor({state:'visible'});
   assert.equal(await page.locator('#engineBattlePanel').evaluate(dialog=>dialog.open),true);
   await page.locator('#battleHide').click();
   assert.equal(await page.locator('#engineBattlePanel').isVisible(),false);
-  await page.locator('#battleShow').click();
+  await page.locator('#worldBattleSide').getByRole('button',{name:'Otwórz okno walki'}).click();
   await page.locator('#manualTowerScene').waitFor({state:'visible'});
   const moving=page.waitForResponse(async response=>response.url().endsWith('/world-battle/dungeon-step')&&response.ok()&&(await response.json()).battle.manualTower.position>0);
   await page.keyboard.down('w');
@@ -443,6 +453,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.locator('#workspace').waitFor({state:'visible'});
   await page.locator('#draft').click();
   await page.locator('#status').getByText('Utworzono szkic.',{exact:true}).waitFor();
+  await page.locator('#studioTabs').getByRole('button',{name:'Misje fabularne',exact:true}).click();
   await page.locator('#newId').fill('online-quest-fixture');
   await page.locator('#newName').fill('Misja sprawdzająca publikację');
   await page.locator('#newMap').fill('laguna');
@@ -460,6 +471,8 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.locator('#status').getByText('Opublikowano wersję katalogu.',{exact:true}).waitFor();
   assert.deepEqual(errors,[],'Content Studio raised a browser error');
 
+  // /play keeps the tab session across reloads; drop the player session before the admin logs in.
+  await page.evaluate(()=>sessionStorage.clear());
   await page.goto(base+'/play');
   await logInPlayer('online_admin');
   await page.getByRole('button',{name:'Wejdź do gry',exact:true}).click();
@@ -468,11 +481,12 @@ async function checkBrowser(base,snapshot,pool,playerId){
   const gmStudio=page.frameLocator('#gmStudioFrame');
   await gmStudio.locator('#itemSelect option').first().waitFor({state:'attached'});
   assert.equal(await gmStudio.locator('#login').isVisible(),false);
+  // The map editor is a tab of the creator panel, not a separate GM link.
+  await gmStudio.getByRole('button',{name:'Mapy',exact:true}).waitFor({state:'visible'});
   await gmStudio.getByRole('button',{name:'Misje fabularne',exact:true}).click();
   await gmStudio.locator('#questEditor').waitFor({state:'visible'});
   await page.getByRole('button',{name:'Narzędzia postaci',exact:true}).click();
   await page.locator('#gmTools').waitFor({state:'visible'});
-  await page.getByRole('link',{name:'Kreator map',exact:true}).waitFor({state:'visible'});
   assert.equal(await page.locator('.gm-layout .gm-column').count(),2);
   await page.locator('#gmMailCharacterQuery').fill('Online player 2');
   await page.locator('#gmMailCharacterSearch').click();

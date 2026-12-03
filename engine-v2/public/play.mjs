@@ -1716,7 +1716,8 @@ function renderWorldStation(map,position){
  if(encounterStation!==key)$('encounter').value='';
  encounterStation=key;
  // Panel boczny w trakcie i po walce jak updateSide w main („⚔️ Trwa walka” / „🎒 Walka zakończona”).
- const fight=world?.battle,fightMode=fight&&!fight.lootClaimed&&!fight.manualTower?(fight.status==='running'?'running':fight.status==='finished'&&fight.pendingLoot?.length?'finished':null):null;
+ // Ręczna Wieża też: to jedyna droga powrotu do jej ukrytego okna.
+ const fight=world?.battle,fightMode=fight&&!fight.lootClaimed?(fight.status==='running'?'running':fight.status==='finished'&&fight.pendingLoot?.length?'finished':null):null;
  let side=$('worldBattleSide');
  if(!side){side=document.createElement('div');side.id='worldBattleSide';side.hidden=true;$('worldInteraction').prepend(side);}
  if(side.dataset.mode!==(fightMode??'')){
@@ -1724,7 +1725,7 @@ function renderWorldStation(map,position){
   if(fightMode){
    const h=document.createElement('h2'),p=document.createElement('p'),actions=document.createElement('div'),open=document.createElement('button');
    h.textContent=fightMode==='running'?'⚔️ Trwa walka':'🎒 Walka zakończona';
-   p.textContent=fightMode==='running'?'Walka trwa również po ukryciu jej okna lub przejściu do innej zakładki. Maksymalny czas: 12 godzin.':'Odbierz zdobyte złoto i doświadczenie. Z mobów mogą wypaść Czerwona i Niebieska Fasolka Zen oraz Pył smoczych kul.';
+   p.textContent=fight.manualTower?'Wieża jest sterowana ręcznie. Otwórz okno walki, aby grać dalej.':fightMode==='running'?'Walka trwa również po ukryciu jej okna lub przejściu do innej zakładki. Maksymalny czas: 12 godzin.':'Odbierz zdobyte złoto i doświadczenie. Z mobów mogą wypaść Czerwona i Niebieska Fasolka Zen oraz Pył smoczych kul.';
    actions.className='world-side-actions';open.type='button';open.className='world-action';open.textContent=fightMode==='running'?'Otwórz okno walki':'Otwórz wyniki walki';
    open.onclick=()=>{hiddenBattleId=null;renderBattlePanel(world);};actions.append(open);side.append(h,p,actions);
   }
