@@ -22,6 +22,12 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-04 — Claude — potwierdzanie drugim kliknięciem wdrożone do lokalnej gry
+- Gałąź i commit: Enginev3, 0d901ce (wypchnięty).
+- Zrobione: na polecenie właściciela kopia bazy i przebudowa gry na :3000. Brak nowych migracji.
+- Sprawdzone: odtworzenie kopii w osobnym kontenerze (liczności zgodne), /ready, strony /play i /creator, nowy plik confirm-click.mjs, API kreatora bez logowania 401, brak błędów w logu. Na konto właściciela nie logowano się.
+- Zostało / uwagi dla drugiego: kopia C:/Users/mateu/DBO-kopie/dboidle-przed-potwierdzeniami-20261204-004243.dump, poprzedni obraz engine-v3-engine:przed-potwierdzeniami. Wynik CI na GitHubie nie był sprawdzany.
+
 ## 2026-12-04 — Claude — koniec z okienkami przeglądarki w grze i kreatorze
 - Gałąź i commit: Enginev3, niezacommitowane. Gra na :3000 bez zmian (nie wdrożone).
 - Zrobione: wszystkie confirm/prompt zastąpione. Usuwanie w kreatorze działa od razu (Ctrl+Z cofa), czynności nieodwracalne potwierdza drugie kliknięcie (`confirmClick`), pytania o tekst zastąpione polami na stronie. Usunięcie postaci nie wymaga już wpisania nazwy (inaczej niż main). Zostało ostrzeżenie `beforeunload` przy niezapisanej pracy.
