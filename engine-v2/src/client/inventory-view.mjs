@@ -37,8 +37,14 @@ export function bagPage(items,page,capacity,pageSize=60){
  const maxPage=Math.max(1,Math.ceil(capacity/pageSize));
  const current=Math.max(1,Math.min(maxPage,Number.isSafeInteger(page)?page:1));
  const start=(current-1)*pageSize;
- const pageItems=items.filter(i=>Number.isSafeInteger(i.bag_slot)&&i.bag_slot>=start&&i.bag_slot<Math.min(capacity,start+pageSize));
- return {page:current,maxPage,start,items:pageItems,covered:bagOccupancy(pageItems,capacity).covered};
+ // Jedno pole = jeden stos: pierwsza sztuka reprezentuje wszystkie, counts trzyma łączną ilość.
+ const counts=new Map(),pageItems=[];
+ for(const item of items){
+  if(!Number.isSafeInteger(item.bag_slot)||item.bag_slot<start||item.bag_slot>=Math.min(capacity,start+pageSize))continue;
+  if(!counts.has(item.bag_slot))pageItems.push(item);
+  counts.set(item.bag_slot,(counts.get(item.bag_slot)??0n)+BigInt(item.quantity??1));
+ }
+ return {page:current,maxPage,start,items:pageItems,counts,covered:bagOccupancy(pageItems,capacity).covered};
 }
 export function canEquip(item,profile,set,slot,items){
  const d=item?.definition;

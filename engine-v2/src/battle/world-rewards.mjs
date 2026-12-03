@@ -54,11 +54,18 @@ async function calculateDungeonKill(c,row,kill,random){
   drops=rollLoot(get('world_dungeon_completion').rows,noLootBonuses,random);
  }else{
   const hidden=get('world_hidden');
-  const bonuses={...noLootBonuses,gearPct:sumEquipment(p.equipment,['dropChancePct']),spiritPct:p.spirit.drop};
+  const bonuses={...mobLootBonuses(p.equipment,p.spirit.drop),doublePct:0};
   drops=rollLoot(get('world_dungeon').rows,bonuses,random);
   if(kill.playerLevel>=(hidden.minimumPlayerLevel??100))drops.push(...rollLoot(hidden.rows,noLootBonuses,random));
  }
  return {xp:0n,gold:0n,items:await materializeWorldLoot(c,row,drops)};
+}
+// EXP za bossa jak dbiGainExp(…,true) w main: premia gildii, sprzętu i ducha, potem szansa na podwojenie.
+export function bossRewardXp(rules,exp,p,gear,random){
+ let xp=Math.floor(Number(exp)*(1+(p.guild.education+gear('expBonusPct','experienceBonusPct')+rules.spiritFactor*p.spirit.exp)/100));
+ const chance=p.skills.doublePvmExp+gear('doublePvmExpPct')+gear('chipDoublePvmExpPct');
+ if(chance>0&&random()*100<chance)xp*=2;
+ return BigInt(xp);
 }
 export async function calculateWorldKill(c,row,kill,random=Math.random){
  if(row.state?.mode==='dungeon')return calculateDungeonKill(c,row,kill,random);
@@ -71,13 +78,13 @@ export async function calculateWorldKill(c,row,kill,random=Math.random){
  const boss=e.mode==='boss';
  // Bonus gildii „Poziomy potworów” podnosi poziom moba przy EXP i złocie, jak battleMobLevel w main.
  const mobLevel=e.level+(boss?0:p.guild.mobLevel??0);
- const xp=boss?BigInt(e.exp):mobRewardXp(validateMobXpRules(rules),mobLevel,kill.playerLevel,e.variant??1,{guildEducation:p.guild.education,gearExpPct:gear('expBonusPct','experienceBonusPct'),spiritExp:p.spirit.exp,skillMobPct:p.skills.mobExp,gearMobPct:gear('mobExpPct'),skillDoublePct:p.skills.doublePvmExp,gearDoublePct:gear('doublePvmExpChance'),chipDoublePct:0},random);
+ const xp=boss?bossRewardXp(validateMobXpRules(rules),e.exp,p,gear,random):mobRewardXp(validateMobXpRules(rules),mobLevel,kill.playerLevel,e.variant??1,{guildEducation:p.guild.education,gearExpPct:gear('expBonusPct','experienceBonusPct'),spiritExp:p.spirit.exp,skillMobPct:p.skills.mobExp,gearMobPct:gear('mobExpPct'),skillDoublePct:p.skills.doublePvmExp,gearDoublePct:gear('doublePvmExpPct'),chipDoublePct:gear('chipDoublePvmExpPct')},random);
  const goldBase=boss?e.gold:e.combat?.gold??e.stats.gold/e.level*mobLevel;
  const goldValue=Math.floor(goldBase*(1+(gear('goldBonusPct','battleGoldBonusPct')+20*p.spirit.gold+(boss?0:p.skills.mobGold+gear('mobGoldPct')))/100));
  if(!Number.isSafeInteger(goldValue)||goldValue<0)throw Error('Invalid world gold');
  const bonuses=mobLootBonuses(p.equipment,p.spirit.drop);
  const smithBonusPct=boss?0:await mobSmithDropPct(c,row.character_id,row.revision_id,p.equipment);
- const drops=boss?rollLoot(e.drops??[],{gearPct:0,chipPct:0,spiritPct:0,doublePct:p.skills.doubleBossDrop+gear('doubleBossRewardsChance')},random):rollWorldMobLoot(tables,{mapId:e.mapId,name:e.name,playerLevel:kill.playerLevel,smithBonusPct,bonuses,customRows:e.drops},random);
+ const drops=boss?rollLoot(e.drops??[],{...bonuses,doublePct:p.skills.doubleBossDrop+gear('doubleBossRewardsChance')},random):rollWorldMobLoot(tables,{mapId:e.mapId,name:e.name,playerLevel:kill.playerLevel,smithBonusPct,bonuses,customRows:e.drops},random);
  if(!boss)drops.push(...await rollFatherRing(c,row.character_id,e,bonuses,kill.pendingLoot??[],random));
  const items=await materializeWorldLoot(c,row,drops);
  if(!boss){

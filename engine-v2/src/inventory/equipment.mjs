@@ -29,7 +29,9 @@ export async function unequipItem(c,{characterId,set,slot,capacity,revisionId}){
  await lock(c,characterId);
  const q=await c.query('SELECT id FROM inventory_items WHERE character_id=$1 AND equipment_slot=$2 FOR UPDATE',[characterId,key(set,slot)]);
  if(!q.rowCount)throw Error('Equipment slot empty');
- const free=await nextBagCell(c,{characterId,slot,capacity,revisionId});
+ // Zdjęta sztuka wraca na istniejący stos identycznych przedmiotów, jeśli taki jest.
+ const {rows:[stack]}=await c.query('SELECT b.bag_slot FROM inventory_items b JOIN inventory_items w ON w.id=$2 AND b.definition_id=w.definition_id AND b.quality_id=w.quality_id AND b.upgrade_level=w.upgrade_level AND b.attributes=w.attributes WHERE b.character_id=$1 AND b.bag_slot IS NOT NULL ORDER BY b.bag_slot LIMIT 1',[characterId,q.rows[0].id]);
+ const free=stack?stack.bag_slot:await nextBagCell(c,{characterId,slot,capacity,revisionId});
  await c.query('UPDATE inventory_items SET equipment_slot=NULL,bag_slot=$2 WHERE id=$1',[q.rows[0].id,free]);
  return {id:q.rows[0].id,bagSlot:free};
 }

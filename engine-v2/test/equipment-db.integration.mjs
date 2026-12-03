@@ -20,6 +20,7 @@ test('separate loadouts, requirements, occupied slots and safe unequip',async()=
  await equipItem(c,{...input,itemId:items[1].id,set:'pvp'});
  assert.deepEqual((await listInventory(c,id)).map(x=>x.equipment_slot),['main:bron','pvp:bron']);
  assert.equal((await unequipItem(c,{characterId:id,set:'main',slot:'bron',capacity:7,revisionId:rev})).bagSlot,0);
- await assert.rejects(unequipItem(c,{characterId:id,set:'pvp',slot:'bron',capacity:7,revisionId:rev}),/Inventory full/);
+ // The identical second weapon joins the existing stack instead of needing a free cell.
+ assert.equal((await unequipItem(c,{characterId:id,set:'pvp',slot:'bron',capacity:7,revisionId:rev})).bagSlot,0);
  }finally{await c.query('ROLLBACK');c.release();await pool.end();}
 });

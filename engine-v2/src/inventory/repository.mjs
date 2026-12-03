@@ -42,11 +42,64 @@ export async function grantItem(c,{characterId,revisionId,definitionId,qualityId
  result.sort((a,b)=>a.bag_slot-b.bag_slot);
  return result;
 }
-// „Zniszcz” z menu przedmiotu w głównej wersji: usuwa cały stos z plecaka (nie z wyposażenia).
+// „Zniszcz” z menu przedmiotu w głównej wersji: usuwa jedną sztukę stosu z plecaka (nie z wyposażenia).
 export async function destroyBagItem(c,{characterId,itemId}){
  await lockCharacter(c,characterId);
- const q=await c.query('DELETE FROM inventory_items WHERE id=$1 AND character_id=$2 AND bag_slot IS NOT NULL',[itemId,characterId]);
- if(!q.rowCount)throw Error('Item not in bag');
+ const {rows:[item]}=await c.query('SELECT quantity FROM inventory_items WHERE id=$1 AND character_id=$2 AND bag_slot IS NOT NULL FOR UPDATE',[itemId,characterId]);
+ if(!item)throw Error('Item not in bag');
+ if(BigInt(item.quantity)===1n)await c.query('DELETE FROM inventory_items WHERE id=$1',[itemId]);
+ else await c.query('UPDATE inventory_items SET quantity=quantity-1 WHERE id=$1',[itemId]);
+}
+// Stos jak w głównej wersji: identyczne sztuki (przedmiot, jakość, ulepszenie, bonusy) dzielą jedno pole.
+const stackKey=row=>JSON.stringify([row.definition_id,row.quality_id,row.upgrade_level,row.attributes??{}]);
+// Czyste wyliczenie porządkowania: łączy rozdzielone stosy i rozsuwa różne przedmioty z jednego pola.
+export function planRestack(rows,capacity=defaultBagCapacity){
+ const groups=new Map();
+ for(const row of rows){const key=stackKey(row);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(row);}
+ const amount=row=>BigInt(row.quantity);
+ // Mniejszy stos pierwszy: po ulepszeniu jednej sztuki zostaje ona na polu, a reszta się przesuwa.
+ const ordered=[...groups.values()].map(members=>({members,total:members.reduce((sum,row)=>sum+amount(row),0n)}))
+  .sort((a,b)=>a.total<b.total?-1:a.total>b.total?1:0);
+ const taken=new Set(),homeless=[];
+ for(const group of ordered){
+  const cells=new Map();
+  for(const row of group.members)cells.set(row.bag_slot,(cells.get(row.bag_slot)??0n)+amount(row));
+  // shortcut: wiersze nie mają daty dodania, więc przy remisie ilości wygrywa niższe pole.
+  group.cell=[...cells].sort((a,b)=>a[1]>b[1]?-1:a[1]<b[1]?1:a[0]-b[0]).map(([cell])=>cell).find(cell=>!taken.has(cell));
+  if(group.cell===undefined)homeless.push(group);else taken.add(group.cell);
+ }
+ const {used}=bagOccupancy(ordered.filter(g=>g.cell!==undefined).map(g=>({bag_slot:g.cell,definition:g.members[0].definition})),capacity);
+ for(const group of homeless){
+  // Najbliższe wolne pole na tej samej karcie, jak dbiInventoryKeepPositions w main.
+  const old=group.members[0].bag_slot,page=old-old%60,tall=isTallItem(group.members[0].definition?.slot);
+  const distance=cell=>Math.abs(Math.floor(cell/6)-Math.floor(old%60/6))*6+Math.abs(cell%6-old%6);
+  const near=Array.from({length:60},(_,cell)=>cell).sort((a,b)=>distance(a)-distance(b)).find(cell=>fitsBag(used,page+cell,tall,capacity));
+  if(near===undefined){
+   [group.cell]=allocateBagCells(used,tall,1,capacity);
+   if(group.cell===undefined)throw Error('Inventory full');
+  }else{group.cell=page+near;used.add(group.cell);if(tall)used.add(group.cell+6);}
+ }
+ const moves=[],merges=[];
+ for(const {members,total,cell} of ordered){
+  // Materiały łączymy w jeden wiersz, żeby rynek i inne operacje widziały całą ilość stosu.
+  const joined=members.length>1&&members[0].definition?.stackable===true;
+  if(joined)merges.push({id:members[0].id,quantity:total.toString(),remove:members.slice(1).map(row=>row.id)});
+  for(const row of joined?members.slice(0,1):members)if(row.bag_slot!==cell)moves.push({id:row.id,bag_slot:cell});
+ }
+ return {moves,merges};
+}
+export async function restackBag(c,characterId){
+ await lockCharacter(c,characterId);
+ const {rows}=await c.query(`SELECT i.id,i.definition_id,i.quality_id,i.upgrade_level,i.quantity,i.bag_slot,i.attributes,d.data FROM inventory_items i LEFT JOIN LATERAL (
+  SELECT x.data FROM content_definitions x JOIN content_revisions r ON r.id=x.revision_id
+  WHERE r.status='published' AND x.kind='item' AND x.definition_id=i.definition_id LIMIT 1
+ ) d ON true WHERE i.character_id=$1 AND i.bag_slot IS NOT NULL ORDER BY i.bag_slot,i.id`,[characterId]);
+ const {moves,merges}=planRestack(rows.map(({data,...row})=>({...row,definition:{slot:data?.slot,stackable:data?.stackable}})));
+ for(const {id,quantity,remove} of merges){
+  await c.query('DELETE FROM inventory_items WHERE character_id=$1 AND id=ANY($2::uuid[])',[characterId,remove]);
+  await c.query('UPDATE inventory_items SET quantity=$2 WHERE id=$1',[id,quantity]);
+ }
+ for(const {id,bag_slot} of moves)await c.query('UPDATE inventory_items SET bag_slot=$2 WHERE id=$1',[id,bag_slot]);
 }
 export async function moveBagItem(c,{characterId,itemId,destination,capacity,revisionId}){
  if(!Number.isSafeInteger(capacity)||capacity<1||capacity>100000||!Number.isSafeInteger(destination)||destination<0||destination>=capacity)throw Error('Invalid bag slot');
@@ -54,7 +107,8 @@ export async function moveBagItem(c,{characterId,itemId,destination,capacity,rev
  const rows=await loadBagRows(c,characterId,revisionId),item=rows.find(row=>row.id===itemId);
  if(!item)throw Error('Item not in bag');
  if(item.bag_slot===destination)return;
- const {used}=bagOccupancy(rows,capacity,itemId);
+ // Przenosimy cały stos z pola, nie tylko wskazaną sztukę.
+ const {used}=bagOccupancy(rows.filter(row=>row.bag_slot!==item.bag_slot),capacity);
  if(!fitsBag(used,destination,isTallItem(item.definition.slot),capacity))throw Error('Bag slot occupied');
- await c.query('UPDATE inventory_items SET bag_slot=$2 WHERE id=$1',[itemId,destination]);
+ await c.query('UPDATE inventory_items SET bag_slot=$3 WHERE character_id=$1 AND bag_slot=$2',[characterId,item.bag_slot,destination]);
 }

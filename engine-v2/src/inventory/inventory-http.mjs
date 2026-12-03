@@ -1,7 +1,7 @@
 import {loadUsableRules} from '../content/usable-rules.mjs';
 import {openUsableItem,canOpenItem,operationPattern} from './usable-items.mjs';
 import {settleSpiritJob} from '../character/spirit-session.mjs';
-import {defaultBagCapacity,listInventory,moveBagItem,destroyBagItem} from './repository.mjs';
+import {defaultBagCapacity,listInventory,moveBagItem,destroyBagItem,restackBag} from './repository.mjs';
 import {equipItem,unequipItem} from './equipment.mjs';
 import {itemTooltipView,loadItemViewRules} from './item-view.mjs';
 
@@ -50,6 +50,12 @@ export function inventoryHandler(auth,pool){
   }
   const db=await pool.connect();
   try{
+   // Odczyt najpierw porządkuje stosy: przedmioty z walki, questów, poczty czy kowala trafiają na wspólne pole.
+   if(!input){
+    await db.query('BEGIN');
+    if((await db.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2 FOR UPDATE',[characterId,account.id])).rowCount)await restackBag(db,characterId);
+    await db.query('COMMIT');
+   }
    await db.query(input?'BEGIN':'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
    const own=await db.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2'+(input?' FOR UPDATE':''),
     [characterId,account.id]);
@@ -72,6 +78,7 @@ export function inventoryHandler(auth,pool){
      await equipItem(db,{...args,revisionId:revision.id});
     }
    }
+   if(input)await restackBag(db,characterId);
    const items=await listInventory(db,characterId);
    const ids=[...new Set(items.map(i=>i.definition_id))];
    const definitions=ids.length?(await db.query("SELECT d.definition_id,d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='item' AND d.definition_id=ANY($1::text[])",[ids])).rows:[];

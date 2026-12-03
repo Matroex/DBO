@@ -396,3 +396,97 @@ body :is(.gold-button,button.primary,.world-action:not(.secondary)){background:l
 #game #questGoal .quest-hand-in strong{white-space:nowrap}
 #game #questGoal.hand-in .quest-hand-in:only-child{display:inline}
 
+/* Grafiki w kratkach plecaka jak w main (style.css v2.20–v2.21); bez tego padding przycisków z play.css zmniejsza ikony. */
+/* v2.20 — grafika długiej broni mieści się w granicach slotu 1 × 2 */
+.eq-right .inv-grid>.inv-cell.inv-tall.has-item{
+  box-sizing:border-box;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  padding:3px;
+  overflow:hidden;
+}
+.eq-right .inv-grid>.inv-cell.inv-tall.has-item>span{
+  display:flex;
+  flex:1 1 auto;
+  flex:1 1 auto;
+  height:100%;
+  max-height:100%;
+  min-height:0;
+  min-width:0;
+  align-items:center;
+  justify-content:center;
+  overflow:hidden;
+}
+.eq-right .inv-grid>.inv-cell.inv-tall.has-item .dbi-item-image{
+  display:block;
+  flex:1 1 auto;
+  height:100%;
+  max-width:100%;
+  max-height:100%;
+  min-width:0;
+  min-height:0;
+  object-fit:contain;
+  object-position:center;
+}
+/* DBO: większe grafiki wszystkich przedmiotów jednokratkowych (1x1).
+   Nie dotyczy przedmiotów dwukratkowych, tooltipów ani ekwipunku postaci. */
+.eq-right .inv-grid>.inv-cell.has-item:not(.inv-tall)>span{
+  flex:1 1 auto;
+  height:94%;
+  max-height:94%;
+  min-height:0;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  overflow:hidden;
+}
+.eq-right .inv-grid>.inv-cell.has-item:not(.inv-tall)>span>.dbi-item-image{
+  flex:1 1 auto;
+  height:100%;
+  max-width:100%;
+  max-height:100%;
+  object-fit:contain;
+}
+
+/* v2.21 — wszystkie przedmioty 1×1 wypełniają kafelek tak jak Znaki +8/+9.
+   Poprzednie ograniczenie wysokości span (63%) pozostawiało zwykłe ikony małe. */
+.eq-right .inv-grid>.inv-cell.has-item:not(.inv-tall){
+  position:relative;
+  padding:0 !important;
+  overflow:hidden;
+}
+.eq-right .inv-grid>.inv-cell.has-item:not(.inv-tall)>span:first-child{
+  position:absolute !important;
+  inset:0 !important;
+  box-sizing:border-box;
+  display:flex !important;
+  align-items:center;
+  justify-content:center;
+  width:100% !important;
+  height:100% !important;
+  min-width:0 !important;
+  min-height:0 !important;
+  max-width:none !important;
+  max-height:none !important;
+  margin:0 !important;
+  padding:0 !important;
+  overflow:hidden;
+}
+.eq-right .inv-grid>.inv-cell.has-item:not(.inv-tall)>span:first-child>.dbi-item-image{
+  display:block;
+  width:100% !important;
+  height:100% !important;
+  max-width:none !important;
+  max-height:none !important;
+  object-fit:contain;
+  object-position:center;
+}
+.eq-right .inv-grid>.inv-cell.has-item:not(.inv-tall) .dbi-enhance-glow{
+  width:100% !important;
+  height:100% !important;
+}
+/* play.css daje przyciskom margines 5px — w ekwipunku main go nie ma. */
+.eq-right button,.astral-equipment .eq-sets button{margin:0;max-width:none}
+.eq-right .engine-bag-pages{margin:2px 4px 14px}

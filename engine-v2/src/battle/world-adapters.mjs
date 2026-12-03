@@ -52,16 +52,17 @@ export async function buildWorldStart(c,{characterId,encounterId},now=Date.now()
   state.manualTower=initialManualTower({hp:h.maxHp,ki:h.maxKi,attack:h.attack,technique,defense:snapshot.armor,speed:h.speed,attackSpeed:h.attackSpeedPct});
  }
  state.hero.hp=state.hero.maxHp;state.hero.ki=state.hero.maxKi;
- if(!dungeon){
-  const factor=enemyStatFactor(snapshot.equipment);
-  for(const x of state.enemies){
-   if(e.mode==='mob')x.level+=snapshot.guild.mobLevel??0;
-   if(factor<1){x.speed*=factor;x.intelligence*=factor;x.nextAttack=now+enemyInterval(x.speed,e.mode==='boss',clockRules);}
-  }
- }
+ if(!dungeon&&e.mode==='mob')for(const x of state.enemies)x.level+=snapshot.guild.mobLevel??0;
+ weakenEnemies(state.enemies,snapshot.equipment,e.mode==='boss',clockRules,now);
  state.nextHeroAttack=now+(dungeon?500:heroInterval(state.hero.speed,state.hero.attackSpeedPct,greenUntil>now,clockRules));
  state.settings=settings;
  return {revisionId,state};
+}
+// Osłabienie przeciwników ze sprzętu dotyczy też tempa ich ataków, również w kolejnych falach dungeonu.
+function weakenEnemies(enemies,equipment,boss,clockRules,at){
+ const factor=enemyStatFactor(equipment);
+ if(factor<1)for(const x of enemies){x.speed*=factor;x.intelligence*=factor;x.nextAttack=at+enemyInterval(x.speed,boss,clockRules);}
+ return enemies;
 }
 export async function buildWorldContext(c,state,row,random=Math.random){
  const p=await refreshWorldPlayer(c,state,row);
@@ -73,7 +74,8 @@ export async function buildWorldContext(c,state,row,random=Math.random){
   if(!enemies.has(e.id))enemies.set(e.id,worldHitInputs(p.snapshot,dungeon?e:await loadWorldEnemy(c,row.revision_id,e.id),random));
  }
  const hit=e=>{const h=enemies.get(e.id);if(!h)throw Error('Unknown battle enemy');return h;};
- return {nextDungeonWave:dungeon?.wave,combat:validateCombatRules(rules.hit),techniques:validateTechniqueRules(rules.techniques),statusRules:validateWorldStatusRules(rules.world_status_effects??legacyWorldStatusRules),beanRules:validateBeanRules(rules.world_beans??legacyBeanRules),beans:state.settings?.beans??{red:false,blue:false,green:false},regen:p.regen,monsterReductionPct:p.monsterReductionPct,bossReductionPct:p.bossReductionPct,outgoing:(e,w)=>hit(e).outgoing(w),incoming:e=>hit(e).incoming(),random};
+ const nextDungeonWave=dungeon?(stage,at)=>{const wave=dungeon.wave(stage,at);return wave&&weakenEnemies(wave,p.snapshot.equipment,false,state.clockRules,at);}:undefined;
+ return {nextDungeonWave,combat:validateCombatRules(rules.hit),techniques:validateTechniqueRules(rules.techniques),statusRules:validateWorldStatusRules(rules.world_status_effects??legacyWorldStatusRules),beanRules:validateBeanRules(rules.world_beans??legacyBeanRules),beans:state.settings?.beans??{red:false,blue:false,green:false},regen:p.regen,monsterReductionPct:p.monsterReductionPct,bossReductionPct:p.bossReductionPct,outgoing:(e,w)=>hit(e).outgoing(w),incoming:e=>hit(e).incoming(),random};
 }
 export function createStagingWorldService(pool){
  return new WorldService(pool,{buildStart:buildWorldStart,buildContext:buildWorldContext,calculateKill:calculateWorldKill});

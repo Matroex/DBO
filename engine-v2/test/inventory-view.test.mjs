@@ -25,3 +25,10 @@ test('two-cell gear occupies the cell below and cannot cross a page boundary',()
  assert.equal(fitsBag(new Set(),54,true,120),false);
  assert.deepEqual(allocateBagCells(new Set([0,7]),true,2,60),[2,3]);
 });
+
+test('identical items share one bag cell with a summed count',()=>{
+ const items=[{id:'a',bag_slot:0,quantity:'1'},{id:'b',bag_slot:0,quantity:'1'},{id:'c',bag_slot:1,quantity:'600'}];
+ const page=bagPage(items,1,60);
+ assert.deepEqual(page.items.map(i=>i.id),['a','c']);
+ assert.deepEqual([page.counts.get(0),page.counts.get(1)],[2n,600n]);
+});

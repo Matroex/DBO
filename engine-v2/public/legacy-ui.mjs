@@ -84,6 +84,9 @@ export function artSource(path){
  return '/engine-art/'+path.slice(7);
 }
 // dbiItemArt z main: obraz przedmiotu, a dla +8/+9 animowany połysk.
+// dbiIsUsableItem z main: przedmioty, które mają „Otwórz”/„Użyj” (czerwoną i niebieską fasolkę tylko w walce).
+const battleBeans=['zen-bean-red','zen-bean-blue'];
+export const isOpenable=row=>!!row.definition?.usable||row.definition?.slot==='uzytkowy'||battleBeans.includes(row.definition_id);
 export function itemArtMarkup(row){
  const d=row?.definition??row??{},src=artSource(d.image);
  const extra=row?.definition_id==='starter-black-boots'?' dbi-white-boots-art':row?.definition_id==='starter-blue-kimono'?' dbi-white-kimono-art':'';
@@ -102,7 +105,7 @@ export function tooltipMarkup(row,{level=1}={}){
   return `<div class="tip-name quality-text-${qi}">${esc(name)}</div>
   <div class="tip-icon">${itemArtMarkup(row)}</div>
   <div class="tip-description">${esc(d.description||'Przedmiot użytkowy.')}</div>
-  <div class="tip-bottom"><span>${esc(d.slot==='quest'?'Przedmiot misji':d.slot)}</span><strong class="quality-text-${qi}">${esc(q).toUpperCase()}</strong></div>`;
+  <div class="tip-bottom"><span>${esc(row.definition_id==='pierscien-ojca'?'Przedmiot misji':row.definition_id?.startsWith('zen-bean-')?'użytkowy':d.slot)}</span><strong class="quality-text-${qi}">${esc(q).toUpperCase()}</strong></div>`;
  }
  const s=view.stats??{},n=k=>Number(s[k])||0,stats=[];
  if(n('attackMin')||n('attackMax'))stats.push('Wartość ataku '+n('attackMin')+'–'+n('attackMax')+' (PvM–PvP)');
@@ -155,7 +158,7 @@ export function itemActions(event,row,{open,destroy}){
  const d=row.definition??{};
  const menu=document.createElement('div');menu.id='itemActions';menu.className='item-actions';
  const title=document.createElement('div');title.textContent=d.name??row.definition_id;menu.append(title);
- if(d.usable&&open){const b=document.createElement('button');b.type='button';b.dataset.action='open';b.textContent=row.definition_id==='senzu-bean-bag'?'Użyj':'Otwórz';b.onclick=()=>{hideItemPopups();open(row);};menu.append(b);}
+ if(isOpenable(row)&&open){const b=document.createElement('button');b.type='button';b.dataset.action='open';b.textContent=row.definition_id==='senzu-bean-bag'?'Użyj':'Otwórz';b.onclick=()=>{hideItemPopups();open(row);};menu.append(b);}
  if(destroy){const b=document.createElement('button');b.type='button';b.dataset.action='destroy';b.textContent='Zniszcz';b.onclick=()=>{hideItemPopups();destroy(row);};menu.append(b);}
  document.body.append(menu);positionPopup(menu,event.clientX,event.clientY);
 }

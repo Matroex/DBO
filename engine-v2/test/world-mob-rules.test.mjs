@@ -25,3 +25,11 @@ test('father ring drops only for the strong warrior on the quest step, once',asy
  assert.deepEqual(await rollFatherRing(db([{}]),'c',enemy,bonuses,[{definitionId:'pierscien-ojca'}],()=>0),[]);
  assert.deepEqual(await rollFatherRing(db([{}]),'c',{...enemy,name:'Leśny Wojownik'},bonuses,[],()=>0),[]);
 });
+
+test('boss EXP applies gear, guild and spirit bonuses and can be doubled',async()=>{
+ const {bossRewardXp}=await import('../src/battle/world-rewards.mjs');
+ const player={guild:{education:5},spirit:{exp:1},skills:{doublePvmExp:0}};
+ const gear=(...keys)=>keys.includes('expBonusPct')?10:keys.includes('doublePvmExpPct')?5:0;
+ assert.equal(bossRewardXp({spiritFactor:20},1000,player,gear,()=>0.99),1350n);
+ assert.equal(bossRewardXp({spiritFactor:20},1000,player,gear,()=>0.01),2700n);
+});

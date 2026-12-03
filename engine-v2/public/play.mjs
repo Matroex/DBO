@@ -5,7 +5,7 @@ import {storyBattleView} from '/story-battle-view.mjs';
 import {canPlaceCombatMove} from '/combat-placement.mjs';
 import {nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,worldInteraction,questsInRange,talkAnchor,worldCamera,spriteDirection} from '/movement-input.mjs';
 import {bagPage,canEquip,placeBagCell,bagOccupancy,fitsBag,isTallItem} from '/inventory-view.mjs';
-import {itemArtMarkup,bindTooltip,itemActions,hideItemPopups,setDragging,qualityIndex,planLabel,raceLabel,tooltipMarkup,artSource,QUALITY,positionPopup,esc as escapeHtml} from '/legacy-ui.mjs';
+import {isOpenable,itemArtMarkup,bindTooltip,itemActions,hideItemPopups,setDragging,qualityIndex,planLabel,raceLabel,tooltipMarkup,artSource,QUALITY,positionPopup,esc as escapeHtml} from '/legacy-ui.mjs';
 import {isNearWorldEncounter} from '/world-encounter-geometry.mjs';
 import {createWorldForms} from '/world-forms.mjs';
 let inventoryPage=1;
@@ -890,9 +890,9 @@ function renderMarketBag(){
   // Kratka jak w main: zablokowane przedmioty mają kłódkę, zaznaczenie pokazuje szczegóły po prawej.
   const offer=sellable.get(item.id),label=(item.definition?.name??item.definition_id)+(Number(item.upgrade_level)?' +'+item.upgrade_level:'')+' · '+(QUALITY[qualityIndex(item.quality_id)]);
   const cell=document.createElement('button');cell.type='button';cell.className='market-grid-item quality-'+qualityIndex(item.quality_id)+(offer?'':' market-grid-locked');
-  cell.title=label+(offer?'':' · niedostępny w handlu');cell.setAttribute('aria-label',label+' · '+marketNumber(item.quantity)+' szt.'+(offer?'':' · niedostępny w handlu'));
+  cell.title=label+(offer?'':' · niedostępny w handlu');cell.setAttribute('aria-label',label+' · '+marketNumber(String(page.counts.get(position)))+' szt.'+(offer?'':' · niedostępny w handlu'));
   cell.innerHTML=itemArtMarkup(item);
-  if(Number(item.quantity)>1){const count=document.createElement('b');count.className='market-grid-count';count.textContent='×'+marketNumber(item.quantity);cell.append(count);}
+  if(page.counts.get(position)>1n){const count=document.createElement('b');count.className='market-grid-count';count.textContent='×'+marketNumber(String(page.counts.get(position)));cell.append(count);}
   if(!offer){const lock=document.createElement('span');lock.className='market-grid-lock';lock.setAttribute('aria-hidden','true');lock.textContent='🔒';cell.append(lock);}
   placeBagCell(cell,index,page.covered.has(position+6));
   cell.setAttribute('aria-pressed',String(marketCandidate===item.id));
@@ -903,7 +903,7 @@ function renderMarketBag(){
  details.replaceChildren();
  if(highlighted){
   const box=document.createElement('div');box.className='market-picker-item';box.innerHTML=tooltipMarkup(highlighted,tooltipContext());
-  const note=document.createElement('p');note.textContent=candidate?'Liczba w ekwipunku: '+marketNumber(highlighted.quantity):'Tego przedmiotu nie można wystawić.';
+  const note=document.createElement('p');note.textContent=candidate?'Liczba w ekwipunku: '+marketNumber(String(items.filter(i=>i.bag_slot===highlighted.bag_slot&&i.bag_slot!=null).reduce((sum,i)=>sum+BigInt(i.quantity),0n))):'Tego przedmiotu nie można wystawić.';
   details.append(box,note);
  }else{const p=document.createElement('p');p.textContent='Kliknij przedmiot w ekwipunku, aby zobaczyć jego statystyki i bonusy.';details.append(p);}
  const roman=['I','II','III','IV','V','VI'];
@@ -1199,13 +1199,13 @@ function wornItemCell(item,slot,label){
 }
 const tooltipContext=()=>({level:view?.profile?.level??1});
 // Komórka plecaka w markupie z main (renderInventoryGrid): inv-cell has-item quality-N.
-function bagCell(item,index,tall){
+function bagCell(item,index,tall,total){
  if(!item){const cell=document.createElement('span');cell.className='inv-cell inv-empty';cell.dataset.cell=String(index);cell.setAttribute('aria-label','Puste miejsce');placeBagCell(cell,index);return cell;}
  const cell=document.createElement('button');cell.type='button';cell.draggable=!busy;
  cell.className='inv-cell has-item'+(tall?' inv-tall':'')+' quality-'+qualityIndex(item.quality_id);
  cell.dataset.item=item.id;cell.setAttribute('aria-label',item.definition?.name??item.definition_id);
  const art=document.createElement('span');if(!tall)art.className='dbi-inventory-full-art';art.innerHTML=itemArtMarkup(item);cell.append(art);
- if(Number(item.quantity)>1){const count=document.createElement('b');count.className='dbi-stack-count';count.textContent='×'+item.quantity;cell.append(count);}
+ if(total>1n){const count=document.createElement('b');count.className='dbi-stack-count';count.textContent='×'+total;cell.append(count);}
  placeBagCell(cell,index,tall);
  bindTooltip(cell,item,tooltipContext);
  return cell;
@@ -1273,7 +1273,7 @@ function renderInventory(){
  function clickItem(item){
   const d=item.definition??{};
   if(planSources.has(item.definition_id)){status.textContent=d.description||'';return;}
-  if(d.usable)return;
+  if(isOpenable(item))return;
   if(!slots.includes(d.slot)){status.textContent='Ten przedmiot jest nagrodą z zadania i nie można go założyć.';return;}
   if(profile.level<(d.requiredLevel??1)){status.textContent='Wymagany poziom: '+d.requiredLevel;return;}
   if(d.requiredRace&&d.requiredRace!==profile.race_id){status.textContent='Wymagana rasa: '+raceLabel(d.requiredRace)+'.';return;}
@@ -1289,11 +1289,14 @@ function renderInventory(){
    if(current.covered.has(position))continue;
    const item=bySlot.get(position);
    if(keep&&item?.id===bagDrag?.item.id)continue;
-   const cell=bagCell(item,index,Boolean(item)&&current.covered.has(position+6));
+   const cell=bagCell(item,index,Boolean(item)&&current.covered.has(position+6),current.counts.get(position));
    if(item){
     cell.onclick=()=>{if(!bagDrag&&!busy)clickItem(item);};
-    const open=row=>void run(async()=>{const receipt=await openInventoryItem(row.id);await refresh();$('eqSelection').textContent=openReceiptMessage(receipt,row.definition?.name??row.definition_id);});
-    cell.ondblclick=e=>{e.preventDefault();if(!bagDrag&&!busy&&item.definition?.usable)open(item);};
+    const open=row=>{
+     if(!row.definition?.usable){status.textContent=row.definition_id.startsWith('zen-bean-')?'Fasolkę odnawiającą HP lub KI można użyć podczas trwającej walki.':'Ten przedmiot nie ma jeszcze określonej zawartości.';return;}
+     void run(async()=>{const receipt=await openInventoryItem(row.id);await refresh();$('eqSelection').textContent=openReceiptMessage(receipt,row);});
+    };
+    cell.ondblclick=e=>{e.preventDefault();if(!bagDrag&&!busy&&isOpenable(item))open(item);};
     cell.oncontextmenu=e=>itemActions(e,item,{open,destroy:row=>void destroyInventoryItem(row)});
     cell.ondragstart=e=>{
      if(busy){e.preventDefault();return;}
@@ -1320,7 +1323,7 @@ function renderInventory(){
  function clearPlanHighlight(){if(highlighted)delete highlighted.dataset.reinforcementTarget;highlighted=null;}
  function geometry(){const r=bag.getBoundingClientRect(),style=getComputedStyle(bag);const gap=parseFloat(style.columnGap)||4,rowGap=parseFloat(style.rowGap)||4;const width=(r.width-gap*5)/6,rowHeight=(r.height-rowGap*9)/10;return {r,width,rowHeight,rowGap,stepX:width+gap,stepY:rowHeight+rowGap};}
  function destination(e){const g=geometry(),tall=isTallItem(bagDrag.item.definition?.slot);const col=Math.max(0,Math.min(5,Math.round((e.clientX-g.r.left-bagDrag.offset.x)/g.stepX))),row=Math.max(0,Math.min(tall?8:9,Math.round((e.clientY-g.r.top-bagDrag.offset.y)/g.stepY)));return {cell:row*6+col,col,row,tall,g};}
- function validCell(cell,tall){const start=(inventoryPage-1)*60,{used}=bagOccupancy(items.filter(i=>Number.isSafeInteger(i.bag_slot)&&i.bag_slot>=start&&i.bag_slot<start+60),inventory.capacity,bagDrag.item.id);return cell>=0&&cell<60&&(!tall||cell<54)&&fitsBag(used,start+cell,tall,inventory.capacity);}
+ function validCell(cell,tall){const start=(inventoryPage-1)*60,{used}=bagOccupancy(items.filter(i=>Number.isSafeInteger(i.bag_slot)&&i.bag_slot>=start&&i.bag_slot<start+60&&i.bag_slot!==bagDrag.item.bag_slot),inventory.capacity);return cell>=0&&cell<60&&(!tall||cell<54)&&fitsBag(used,start+cell,tall,inventory.capacity);}
  function planCell(e){if(!bagDrag||!planSources.has(bagDrag.item.definition_id))return null;const cell=e.target.closest?.('.inv-cell[data-item]');return cell&&cell.dataset.item!==bagDrag.item.id?cell:null;}
  bag.ondragover=e=>{
   if(!bagDrag)return;
@@ -2537,9 +2540,17 @@ async function openInventoryItem(item){
  return result?.receipt??null;
 }
 // Komunikat po otwarciu przedmiotu jak w main („Zdobyto … ×N.” / „Skrzynia była pusta.”).
-function openReceiptMessage(receipt,name){
+const openMessages={
+ 'quest-starter-gift':'Otwarto Upominek Startowy: Białe Kimono +0, Magiczny Czerwony Kij +0, Biały Pas +0, Białe Skórzane Buty +0 oraz 2 Torebki Fasolek Senzu.',
+ 'senzu-bean-bag':'Otwarto Torebkę Fasolek Senzu: +600 czerwonych, +100 niebieskich, +50 fioletowych i +50 zielonych Fasolek Zen.',
+ 'skrzynia-lesnego-wojownika':'Otwarto Skrzynię Leśnego Wojownika: zdobyto George ×1.',
+ 'zen-bean-green':'Szybkość ataku +100% przez 10 minut.',
+ 'zen-bean-purple':'Szybkość ruchu +50% przez 1 godzinę.'
+};
+function openReceiptMessage(receipt,row){
  if(!receipt)return '';
- if(receipt.effect)return 'Użyto: '+name+'.';
+ if(openMessages[row.definition_id])return openMessages[row.definition_id];
+ if(receipt.effect)return 'Użyto: '+(row.definition?.name??row.definition_id)+'.';
  const names=new Map((view?.inventory?.items??[]).map(i=>[i.definition_id,i.definition?.name??i.definition_id]));
  const rewards=receipt.rewards??[];
  return rewards.length?'Zdobyto '+rewards.map(r=>(names.get(r.definitionId)??r.definitionId)+' ×'+r.quantity).join(', ')+'.':'Skrzynia była pusta.';
