@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-03 — Claude — poprawka ręcznej Wieży wdrożona do lokalnej gry
+- Gałąź i commit: engine-v2, f9c806d (wypchnięty); ten wpis niezacommitowany.
+- Zrobione: na polecenie właściciela kopia bazy i przebudowa gry na :3000. Brak nowych migracji.
+- Pliki: tylko DZIENNIK.md.
+- Sprawdzone: odtworzenie kopii w osobnym kontenerze (liczności zgodne), /api/v1/ready, serwowany play.mjs zawiera poprawkę. Powrotu do okna Wieży nie klikano na grze właściciela.
+- Zostało / uwagi dla drugiego: kopia w C:\Users\mateu\DBO-kopie\ (przed-poprawka-wiezy), poprzedni obraz engine-v2-engine:przed-poprawka-wiezy. CI na GitHubie dla f9c806d przeszło (oba workflow) — to zastępuje „nie wypchnięty / niewdrożone / CI niesprawdzone” w starszych wpisach z 2026-12-03.
+
 ## 2026-12-03 — Claude — naprawiony test przeglądarkowy i powrót do ręcznej Wieży
 - Gałąź i commit: engine-v2, commit zawierający ten wpis (na 9abcd4e); nie wypchnięty.
 - Zrobione: błąd w grze z 4fdf7f3 — po ukryciu okna ręcznej Wieży nie dało się go otworzyć bez przeładowania; teraz panel boczny ma „Otwórz okno walki”. Reszta czerwonego CI to nieaktualne oczekiwania testu po zamierzonych zmianach UI.
