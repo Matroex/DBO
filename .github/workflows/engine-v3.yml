@@ -1,0 +1,23 @@
+name: Engine v3 checks
+on:
+  push:
+    branches: [main]
+    paths: ['engine-v3/**', '.github/workflows/engine-v3.yml']
+  pull_request:
+    paths: ['engine-v3/**', '.github/workflows/engine-v3.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: engine-v3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts --no-audit --no-fund
+      - run: npm test
+      - run: node tools/audit-storage.mjs

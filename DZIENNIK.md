@@ -13,7 +13,7 @@ Wzór wpisu:
 
 ```
 ## RRRR-MM-DD — Claude | ChatGPT — krótki tytuł
-- Gałąź i commit: engine-v2, abc1234 (albo „niezacommitowane”)
+- Gałąź i commit: main, abc1234 (albo „niezacommitowane”)
 - Zrobione: …
 - Pliki: …
 - Sprawdzone: …
@@ -21,6 +21,13 @@ Wzór wpisu:
 ```
 
 ## Wpisy
+
+## 2026-12-03 — Claude — start repozytorium Enginev3
+- Gałąź i commit: main, commit zawierający ten wpis (historia z DBO engine-v2 do d22f87a).
+- Zrobione: na polecenie właściciela dalsze prace toczą się tutaj; DBO to archiwum. engine-v2/ to teraz engine-v3/. Usunięta stara gra z katalogu głównego; zostały assets/, data/, js/ (testy porównują z nim zachowanie main).
+- Zasady pracy: main z DBO jest wzorcem wyglądu i działania; uruchamianie i testy przez Docker; weryfikacja na kopii bazy, nie na koncie właściciela; commit i push na polecenie.
+- Pliki: przeniesienie, nazwy folderu i workflow, README i docs.
+- Zostało / uwagi dla drugiego: działająca gra na :3000 nadal pochodzi z folderu DBO/engine-v2 (baza w wolumenie engine-v2_dboidle_pg). Uruchomienie z engine-v3 bez przeniesienia danych dałoby pustą bazę i konflikt portów. Starsze wpisy poniżej dotyczą DBO.
 
 ## 2026-12-03 — Claude — poprawka ręcznej Wieży wdrożona do lokalnej gry
 - Gałąź i commit: engine-v2, f9c806d (wypchnięty); ten wpis niezacommitowany.
