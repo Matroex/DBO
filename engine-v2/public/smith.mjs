@@ -138,12 +138,14 @@ function inventoryHtml(eligible){
     const tall=page.covered.has(position+6);
     const name=(row.definition?.name??row.definition_id)+(row.upgrade_level?' +'+row.upgrade_level:'');
     const usable=eligible.has(row.id);
-    cells.push(`<button type="button" draggable="${usable&&!locked()}" class="inv-cell has-item ${tall?'inv-tall':''} quality-${qualityIndex(row.quality_id)}${row.id===selectedId?' selected-upgrade':''}${usable?'':' is-locked'}" data-item="${esc(row.id)}" style="grid-column:${i%6+1};grid-row:${Math.floor(i/6)+1} / span ${tall?2:1}" aria-label="${esc(name+' · '+(qualityNames[row.quality_id]??row.quality_id))}" title="${esc(name+' · '+(qualityNames[row.quality_id]??row.quality_id))}"><span class="${tall?'':'dbi-inventory-full-art'}">${itemArtMarkup(row)}</span>${page.counts.get(position)>1n?`<b class="dbi-stack-count">×${page.counts.get(position)}</b>`:''}</button>`);
+    cells.push(`<button type="button" draggable="${usable&&!lost()}" class="inv-cell has-item ${tall?'inv-tall':''} quality-${qualityIndex(row.quality_id)}${row.id===selectedId?' selected-upgrade':''}${usable?'':' is-locked'}" data-item="${esc(row.id)}" style="grid-column:${i%6+1};grid-row:${Math.floor(i/6)+1} / span ${tall?2:1}" aria-label="${esc(name+' · '+(qualityNames[row.quality_id]??row.quality_id))}" title="${esc(name+' · '+(qualityNames[row.quality_id]??row.quality_id))}"><span class="${tall?'':'dbi-inventory-full-art'}">${itemArtMarkup(row)}</span>${page.counts.get(position)>1n?`<b class="dbi-stack-count">×${page.counts.get(position)}</b>`:''}</button>`);
   }
   const tabs=['I','II','III','IV','V','VI'].slice(0,Math.max(1,Math.min(6,page.maxPage))).map((label,i)=>`<button type="button" class="inv-tab ${i===inventoryTab?'active':''}" data-tab="${i}">${label}</button>`).join('');
   return {tabs,grid:cells.join('')};
 }
 const locked = () => busy || Boolean(pending);
+// Wygląd (jak w main) nie zmienia się w trakcie akcji; wyszarzamy tylko, gdy wynik nie dotarł.
+const lost = () => Boolean(pending) && !busy;
 function bindInventory(host,pick,setMessage){
   for(const tab of host.querySelectorAll('[data-tab]'))tab.onclick=()=>{if(locked())return;inventoryTab=Number(tab.dataset.tab);render();};
   for(const cell of host.querySelectorAll('[data-item]')){
@@ -179,7 +181,7 @@ function renderUpgrade(){
   const rank=entry?'+'+level+' » '+(reforge?'+0':'+'+(level+1)):'—';
   const enoughGold=!entry||BigInt(view?.gold??'0')>=BigInt(quote.gold);
   const materials=entry?.materials??[];
-  const ready=!locked()&&entry&&view?.smithRank&&enoughGold&&materials.every(m=>BigInt(m.available)>=BigInt(m.count));
+  const ready=!lost()&&entry&&view?.smithRank&&enoughGold&&materials.every(m=>BigInt(m.available)>=BigInt(m.count));
   const visual=smithVisual?.operation==='upgrades'?smithVisual:null;
   const cards=(materials.length?materials:[{name:'Smoczy pył',image:'assets/items/pyl-smoczych-kul.png',count:null,available:null}]).map(m=>m);
   while(cards.length<3)cards.push(null);
@@ -193,7 +195,7 @@ function renderUpgrade(){
       :(statRows(entry.preview?.current,entry.preview?.next,'upgrade')||'<div class="dbi-upgrade-params-empty">Ten przedmiot nie ma przypisanych bonusów bazowych.</div>'))
     :'<div class="dbi-upgrade-params-empty">Włóż przedmiot, aby zobaczyć jego bazowe bonusy.</div>';
   const title=!view?.smithRank?'Wymaga Podstawowego Kowalstwa':!enoughGold?'Brakuje złota':!ready&&entry?'Brakuje wymaganych materiałów':reforge?'Przekuj na '+entry.targetName+' +0':'Ulepsz przedmiot';
-  const message=pending?'Wynik próby nie dotarł. Kliknij ponownie, aby go sprawdzić.':visual?.result==='pending'?'Trwa ulepszanie…':upgradeMessage||'Wybierz wyposażenie dwuklikiem albo przeciągnij je do kapsuły.';
+  const message=lost()?'Wynik próby nie dotarł. Kliknij ponownie, aby go sprawdzić.':visual?.result==='pending'?'Trwa ulepszanie…':upgradeMessage||'Wybierz wyposażenie dwuklikiem albo przeciągnij je do kapsuły.';
   const bag=inventoryHtml(new Set((view?.items??[]).map(row=>row.id)));
   host.className='dbi-upgrade'+(success?' dbi-upgrade-success':'');
   host.innerHTML=`<h2>Ulepszanie</h2><hr><div class="dbi-upgrade-layout">
@@ -226,7 +228,7 @@ function renderUpgrade(){
     </section>
    </div>
   </div>
-  <button class="dbi-upgrade-action" id="upgradeAction" ${(ready||pending)&&!busy?'':'disabled'} title="${esc(title)}">${pending?'Sprawdź wynik':reforge?'Przekuj':'Ulepsz'} <span aria-hidden="true">»</span></button>
+  <button class="dbi-upgrade-action" id="upgradeAction" ${ready||lost()?'':'disabled'} title="${esc(title)}">${lost()?'Sprawdź wynik':reforge?'Przekuj':'Ulepsz'} <span aria-hidden="true">»</span></button>
   <p class="dbi-upgrade-note" role="status" id="upgradeStatus">${esc(message)}</p>
  </div>
  <aside class="dbi-upgrade-inv"><h3>Ekwipunek</h3><div class="inv-tabs">${bag.tabs}</div><div class="inv-scroll"><div class="inv-grid">${bag.grid}</div></div><div class="inv-actions"><button type="button" data-upgrade-action="Sortuj">Sortuj</button><button type="button" data-upgrade-action="Zaznacz">Zaznacz</button><button type="button" data-upgrade-action="Zablokuj">Zablokuj</button></div></aside>
@@ -260,13 +262,13 @@ function renderForge(){
   const quote=craft?entry:entry?.quote;
   const materials=craft?(entry?.materials??[]).map(m=>({...m,name:m.name??m.id})):(entry?.materials??[]);
   const enoughGold=!quote||BigInt(view?.gold??'0')>=BigInt(quote.gold);
-  const ready=!locked()&&quote&&!crafted&&enoughGold&&materials.every(m=>m.available===undefined||BigInt(m.available)>=BigInt(m.count));
+  const ready=!lost()&&quote&&!crafted&&enoughGold&&materials.every(m=>m.available===undefined||BigInt(m.available)>=BigInt(m.count));
   const fxSuccess=!craft&&visual?.result==='success',fxAttempt=!craft&&(visual?.result==='success'||visual?.result==='failure'||visual?.result==='pending');
   const tier=entry?qualityIndex(entry.qualityId):0;
   let side;
   if(craft){
     const {types,levels,matching}=options;
-    const select=(key,label,entries,placeholder)=>`<label>${esc(label)}<select data-craft-select="${key}" aria-label="${esc(label)}" ${locked()?'disabled':''}><option value="">${esc(placeholder)}</option>${entries.map(([value,name])=>`<option value="${esc(value)}" ${craftFilter[key]===String(value)?'selected':''}>${esc(name)}</option>`).join('')}</select></label>`;
+    const select=(key,label,entries,placeholder)=>`<label>${esc(label)}<select data-craft-select="${key}" aria-label="${esc(label)}" ${lost()?'disabled':''}><option value="">${esc(placeholder)}</option>${entries.map(([value,name])=>`<option value="${esc(value)}" ${craftFilter[key]===String(value)?'selected':''}>${esc(name)}</option>`).join('')}</select></label>`;
     side=`<h3><span aria-hidden="true">⚙</span> Wybierz specyfikację</h3>
      <div class="dbi-smith-selects dbi-forge-selects">
       ${select('type','Rodzaj przedmiotu',types.map(t=>[t,craftTypeNames[t]??t]),'Rodzaj przedmiotu')}
@@ -296,14 +298,14 @@ function renderForge(){
       <span class="dbi-forge-material-name">${m?esc(m.name):'—'}</span>
       <strong class="dbi-forge-material-count">${m?(m.available===undefined?esc(m.count):esc(number.format(BigInt(m.available)))+' / '+esc(number.format(BigInt(m.count)))):'—'}</strong>
      </div>`).join('');
-  const message=pending?'Wynik próby nie dotarł. Kliknij ponownie, aby go sprawdzić.':forgeMessage||(craft?'':'Kliknij przedmiot dwukrotnie lub przeciągnij go do okienka jakości.');
+  const message=lost()?'Wynik próby nie dotarł. Kliknij ponownie, aby go sprawdzić.':forgeMessage||(craft?'':'Kliknij przedmiot dwukrotnie lub przeciągnij go do okienka jakości.');
   const bag=inventoryHtml(new Set(craft?[]:(view?.items??[]).map(row=>row.id)));
   host.className='dbi-smith dbi-forge-v2'+(fxSuccess||(craft&&visual?.result==='success')?' dbi-forge-success':'')+(fxAttempt?' dbi-forge-quality-attempt':'')+(fxSuccess?' dbi-forge-quality-success dbi-forge-result-tier-'+qualityIndex(visual.quality):'');
   host.dataset.smithView=craft?'craft':'quality';
   host.innerHTML=`<header class="dbi-smith-header dbi-forge-header"><span class="dbi-smith-anvil" aria-hidden="true">⚒</span><div><h2>Kowalstwo</h2><p>Wytwarzanie przedmiotów i podnoszenie ich jakości</p></div></header>
   <nav class="dbi-forge-tabs" aria-label="Tryb Kowalstwa">
-   <button type="button" class="dbi-forge-tab ${craft?'is-active':''}" data-forge-tab="crafting" aria-pressed="${craft}" ${locked()?'disabled':''}><span aria-hidden="true">⚒</span> Kowalstwo</button>
-   <button type="button" class="dbi-forge-tab ${!craft?'is-active':''}" data-forge-tab="quality" aria-pressed="${!craft}" ${locked()?'disabled':''}><span aria-hidden="true">◇</span> Podnoszenie jakości</button>
+   <button type="button" class="dbi-forge-tab ${craft?'is-active':''}" data-forge-tab="crafting" aria-pressed="${craft}" ${lost()?'disabled':''}><span aria-hidden="true">⚒</span> Kowalstwo</button>
+   <button type="button" class="dbi-forge-tab ${!craft?'is-active':''}" data-forge-tab="quality" aria-pressed="${!craft}" ${lost()?'disabled':''}><span aria-hidden="true">◇</span> Podnoszenie jakości</button>
   </nav>
   <section class="dbi-smith-panel dbi-forge-progress" aria-label="Poziom Kowalstwa">
    <div class="dbi-smith-level-line"><span class="dbi-smith-level">⚒ Poziom Kowalstwa: ${esc(p?.level??1)}</span>
@@ -332,8 +334,8 @@ function renderForge(){
       </div>
      </section>
      <div class="dbi-forge-actions">
-      <button type="button" id="forgeAction" class="dbi-forge-primary ${ready||pending?'gold-button':'dbi-smith-disabled'}" ${(ready||pending)&&!busy?'':'disabled'}>${pending?'Sprawdź wynik':craft?'⚒ Wytwórz':'◇ Podnieś jakość'}</button>
-      ${crafted?`<div class="dbi-smith-preview-buttons dbi-forge-resolve"><button type="button" id="forgeClaim" class="gold-button" ${locked()?'disabled':''}>Akceptuj</button><button type="button" id="forgeDiscard" class="ghost-button" ${locked()?'disabled':''}>Usuń</button></div>`:''}
+      <button type="button" id="forgeAction" class="dbi-forge-primary ${ready||lost()?'gold-button':'dbi-smith-disabled'}" ${ready||lost()?'':'disabled'}>${lost()?'Sprawdź wynik':craft?'⚒ Wytwórz':'◇ Podnieś jakość'}</button>
+      ${crafted?`<div class="dbi-smith-preview-buttons dbi-forge-resolve"><button type="button" id="forgeClaim" class="gold-button" ${lost()?'disabled':''}>Akceptuj</button><button type="button" id="forgeDiscard" class="ghost-button" ${lost()?'disabled':''}>Usuń</button></div>`:''}
       <p class="dbi-smith-status" id="forgeStatus" role="status">${esc(message)}</p>
      </div>
     </div>

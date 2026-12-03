@@ -23,6 +23,7 @@ const slots=['bron','opaska','kolczyki','naszyjnik','zbroja','rekawice','pas','p
 const options=(id,values)=>$(id).replaceChildren(...values.map(([value,label])=>new Option(label,value)));
 function preserveOptions(id,values){const previous=$(id).value;options(id,values);if(values.some(([value])=>value===previous))$(id).value=previous;}
 options('attribute',Object.entries(labels).slice(0,5));options('hours',[1,2,3,4,5,6].map(n=>[n,n]));options('minutes',[1,5,30,60,120].map(n=>[n,n===60?'1 godzina':n===120?'2 godziny':n+' minut']));$('minutes').value='60';options('slot',slots.map(s=>[s,s]));
+let quietRun=false,viewVersion=0,guildShown=false,mailShown=false;
 let busy=false,view=null,world=null,upgradeSelection=null,layout=null,lastActivityRefresh=0,lastBattleAttempt=0,battlePollPaused=false,lootRecovery=null,lootReceipt=null;
 let battlePollTask=null;
 let restoring=false;
@@ -117,6 +118,7 @@ function resetGuildView(){
  $('game').classList.remove('equipment-view');
 }
 function clearGuildText(){
+ guildShown=false;
  $('guildGroupForm').hidden=true;$('guildGroupAccess').textContent='';$('guildGroupStatus').textContent='';
  guildHasMembership=false;renderGuildTabs();$('guildEconomySummary').replaceChildren();
  $('guildActivityPanel').hidden=true;$('guildActivityRows').replaceChildren();$('guildAnnouncement').textContent='';
@@ -127,14 +129,15 @@ function clearGuildText(){
 }
 async function refreshGuild(){
  const character=id();if(!character||busy||currentPage!=='guild')return;
- $('guildCreate').hidden=true;
- clearGuildText();
  const request=++guildRequest;const current=()=>request===guildRequest&&character===id()&&currentPage==='guild'&&api.authenticated();
- $('guildMembers').replaceChildren();$('guildBuildings').replaceChildren();$('guildPlanetStatus').textContent='';$('guildMemberStatus').textContent='';
- $('guildStatus').textContent='Pobieranie danych gildii…';$('guildRows').replaceChildren();
+ // Czyścimy dopiero tuż przed zbudowaniem nowych danych, żeby ekran nie pustoszał po każdej akcji.
+ const wipe=()=>{$('guildCreate').hidden=true;clearGuildText();$('guildMembers').replaceChildren();$('guildBuildings').replaceChildren();$('guildPlanetStatus').textContent='';$('guildMemberStatus').textContent='';$('guildRows').replaceChildren();};
+ if(!guildShown){wipe();$('guildStatus').textContent='Pobieranie danych gildii…';}
  try{
   const [{guild,creationCosts},{invites,outgoing}]=await Promise.all([api.guild(character),api.guildInvites(character)]);
+  const details=guild&&current()?await Promise.all([api.guildMembers(character),api.guildPlanet(character),api.guildNotes(character),api.guildEconomy(character),api.guildActivity(character)]):null;
   if(!current())return;
+  wipe();
   guildHasMembership=!!guild;renderGuildTabs();
   const canGroup=!!guild&&(guild.leaderId===character||(guild.permissions??[]).includes('group'));
   $('guildGroupForm').hidden=!canGroup;$('guildGroupAccess').textContent=canGroup?'Wiadomość otrzymają pozostali członkowie gildii w swojej poczcie.':'Nie masz uprawnień do wysyłania wiadomości grupowych.';
@@ -157,9 +160,7 @@ async function refreshGuild(){
   const names={hp:'HP',ki:'KI',stats:'Statystyki',attack:'Atak',hpPct:'HP (%)',kiPct:'KI (%)',statsPct:'Statystyki (%)',damagePct:'Obrażenia (%)',defensePct:'Obrona (%)',mobLevel:'Poziom mobów',training:'Trening',education:'Edukacja',smith:'Kowalstwo',regen:'Regeneracja',warLimitBonus:'Limit wojen',depositExpPct:'EXP depozytu (%)'};
   if(guild)statRows('guildRows',Object.entries(guild.bonuses??{}).filter(([,v])=>v!==0).map(([k,v])=>[names[k]??k,v]));
   if(guild){
-   $('guildMemberStatus').textContent='Pobieranie członków…';
-   $('guildPlanetStatus').textContent='Pobieranie danych planety…';
-   const [{members},{planet},texts,{economy},{activity}]=await Promise.all([api.guildMembers(character),api.guildPlanet(character),api.guildNotes(character),api.guildEconomy(character),api.guildActivity(character)]);if(!current())return;
+   const [{members},{planet},texts,{economy},{activity}]=details;
    $('guildActivityPanel').hidden=false;
    $('guildAnnouncement').textContent=texts.message??'';
    const actions={create:'założył(a) gildię',invite:'wysłał(a) zaproszenie',join:'dołączył(a) do gildii',leave:'opuścił(a) gildię',kick:'usunął(-ęła) członka',promote:'przekazał(a) przywództwo',permissions:'zmienił(a) uprawnienia',update_notes:'zmienił(a) notatki',update_message:'zmienił(a) ogłoszenie',deposit_zeni:'wpłacił(a) Zeni',deposit_exp:'przekazał(a) EXP',buy_planet:'kupił(a) planetę',upgrade_building:'rozbudował(a) budynek',group_mail:'wysłał(a) wiadomość grupową'};
@@ -210,7 +211,8 @@ async function refreshGuild(){
    }
    $('guildMemberStatus').textContent=members.length?'Lista członków: '+members.length+' / '+guild.capacity:'Brak członków do wyświetlenia.';
   }
- }catch(e){if(current()){$('guildStatus').textContent='Nie udało się pobrać danych gildii: '+e.message;$('guildMemberStatus').textContent='';$('guildPlanetStatus').textContent='';}}
+  guildShown=true;
+ }catch(e){if(current()){wipe();$('guildStatus').textContent='Nie udało się pobrać danych gildii: '+e.message;$('guildMemberStatus').textContent='';$('guildPlanetStatus').textContent='';}}
 }
 $('guildRefresh').onclick=()=>void refreshGuild();
 let pendingGuildGroup=null;
@@ -223,7 +225,7 @@ $('guildGroupForm').onsubmit=async e=>{
  let result=null;
  const key=JSON.stringify([character,subject,body]);
  if(pendingGuildGroup?.key!==key)pendingGuildGroup={key,operationId:crypto.randomUUID()};
- await run(async()=>{result=await api.sendGuildGroupMail(character,subject,body,pendingGuildGroup.operationId);pendingGuildGroup=null;$('guildGroupForm').reset();});
+ await run(async()=>{result=await api.sendGuildGroupMail(character,subject,body,pendingGuildGroup.operationId);pendingGuildGroup=null;$('guildGroupForm').reset();},true);
  if(result&&character===id()&&currentPage==='guild'){await refreshGuild();if(character===id()&&currentPage==='guild')$('guildGroupStatus').textContent='Wysłano do '+result.recipientCount+' członków.';}
 };
 
@@ -231,8 +233,8 @@ let pendingGuildDeposit=null;
 async function submitGuildEconomy(input){
  if(busy||currentPage!=='guild'||!id()||$('guildEconomyPanel').hidden)return;
  const character=id();let saved=false;
- await run(async()=>{await api.changeGuildEconomy(character,input);saved=true;if(input.action.startsWith('deposit_')){pendingGuildDeposit=null;$('guildDepositAmount').value='';}await refresh();});
- if(saved&&character===id()&&currentPage==='guild')await refreshGuild();
+ await run(async()=>{await api.changeGuildEconomy(character,input);saved=true;if(input.action.startsWith('deposit_')){pendingGuildDeposit=null;$('guildDepositAmount').value='';}},true);
+ if(saved&&character===id()&&currentPage==='guild'){await refreshGuild();await syncView();}
 }
 $('guildDeposit').onsubmit=e=>{
  e.preventDefault();if(busy||$('guildEconomyPanel').hidden)return;
@@ -246,14 +248,14 @@ $('guildPlanetBuy').onsubmit=e=>{e.preventDefault();if(!busy&&!$('guildPlanetBuy
 async function submitGuildMember(action,targetId,permissions){
  if(busy||currentPage!=='guild'||!id())return;
  const character=id();let saved=false;
- await run(async()=>{await api.changeGuildMember(character,action,targetId,permissions);saved=true;if(action==='leave')await refresh();});
- if(saved&&character===id()&&currentPage==='guild')await refreshGuild();
+ await run(async()=>{await api.changeGuildMember(character,action,targetId,permissions);saved=true;},true);
+ if(saved&&character===id()&&currentPage==='guild'){await refreshGuild();if(action==='leave')await syncView();}
 }
 async function submitGuildInvite(action,targetId){
  if(busy||currentPage!=='guild'||!id())return;
  const character=id();let saved=false;
- await run(async()=>{await api.changeGuildInvite(character,action,targetId);saved=true;if(action==='invite')$('guildRecruit').reset();if(action==='accept')await refresh();});
- if(saved&&character===id()&&currentPage==='guild')await refreshGuild();
+ await run(async()=>{await api.changeGuildInvite(character,action,targetId);saved=true;if(action==='invite')$('guildRecruit').reset();},true);
+ if(saved&&character===id()&&currentPage==='guild'){await refreshGuild();if(action==='accept')await syncView();}
 }
 $('guildRecruit').onsubmit=event=>{event.preventDefault();if(!$('guildRecruit').hidden)void submitGuildInvite('invite',$('guildRecruitName').value.trim());};
 for(const [key,field] of [['Notes','notes'],['Message','message']]){
@@ -261,28 +263,29 @@ for(const [key,field] of [['Notes','notes'],['Message','message']]){
   event.preventDefault();if(busy||currentPage!=='guild'||$('guild'+key).readOnly||$('guildTextPanels').hidden)return;
   const character=id(),value=$('guild'+key).value;
   let saved=false;
-  await run(async()=>{await api.saveGuildText(character,field,value);saved=true;});
+  await run(async()=>{await api.saveGuildText(character,field,value);saved=true;},true);
   if(saved&&character===id()&&currentPage==='guild')await refreshGuild();
  };
 }
 $('guildCreate').onsubmit=async event=>{
  event.preventDefault();if(busy||currentPage!=='guild'||$('guildCreate').hidden)return;
  const character=id(),name=$('guildName').value,tag=$('guildTag').value,currency=$('guildCurrency').value;
- await run(async()=>{await api.createGuild(character,name,tag,currency,Number($('guildCurrency').selectedOptions[0].dataset.cost));$('guildCreate').hidden=true;$('guildCreate').reset();await refresh();});
- if(character===id()&&currentPage==='guild')await refreshGuild();
+ let saved=false;
+ await run(async()=>{await api.createGuild(character,name,tag,currency,Number($('guildCurrency').selectedOptions[0].dataset.cost));saved=true;$('guildCreate').reset();},true);
+ if(character===id()&&currentPage==='guild'){await refreshGuild();if(saved)await syncView();}
 };
 let mailRequest=0,mailSelected=null,mailPage=1;
 function clearMailView(){
- mailRequest++;mailSelected=null;$('mailPrev').hidden=true;$('mailNext').hidden=true;$('mailPage').textContent='';$('mailRows').replaceChildren();$('mailDetail').hidden=true;$('mailPrompt').hidden=false;$('mailClaim').hidden=true;$('mailStatus').textContent='';for(const key of ['Subject','Sender','Body','Attachment'])$('mail'+key).textContent='';
+ mailShown=false;mailRequest++;mailSelected=null;$('mailPrev').hidden=true;$('mailNext').hidden=true;$('mailPage').textContent='';$('mailRows').replaceChildren();$('mailDetail').hidden=true;$('mailPrompt').hidden=false;$('mailClaim').hidden=true;$('mailStatus').textContent='';for(const key of ['Subject','Sender','Body','Attachment'])$('mail'+key).textContent='';
 }
 async function refreshMail(selected=null,page=mailPage){
  const character=id();if(!character||busy||currentPage!=='mail')return;
- clearMailView();const request=mailRequest;
+ if(!mailShown){clearMailView();$('mailStatus').textContent='Pobieranie poczty…';}
+ let request=++mailRequest;
  const current=()=>request===mailRequest&&character===id()&&currentPage==='mail'&&api.authenticated();
- $('mailStatus').textContent='Pobieranie poczty…';
  try{
   const {messages,total,unread,pageSize}=await api.inbox(character,page);if(!current())return;
-  const pages=Math.max(1,Math.ceil(Number(total)/pageSize));if(page>pages){await refreshMail(null,pages);return;}mailPage=page;$('mailPage').textContent=page+' / '+pages;$('mailPrev').hidden=page<=1;$('mailNext').hidden=page>=pages;
+  const pages=Math.max(1,Math.ceil(Number(total)/pageSize));if(page>pages){await refreshMail(null,pages);return;}clearMailView();request=mailRequest;mailPage=page;$('mailPage').textContent=page+' / '+pages;$('mailPrev').hidden=page<=1;$('mailNext').hidden=page>=pages;
   $('mailStatus').textContent=Number(total)>0?'Wiadomości: '+total+' · Nieprzeczytane: '+unread:'Brak wiadomości.';
   const open=m=>{
    if(!current())return;mailSelected=m.id;$('mailPrompt').hidden=true;$('mailDetail').hidden=false;
@@ -295,15 +298,16 @@ async function refreshMail(selected=null,page=mailPage){
    const b=document.createElement('button'),entry=document.createElement('li'),date=document.createElement('small');
    b.type='button';b.dataset.messageId=m.id;b.classList.toggle('is-new',!m.read_at);b.setAttribute('aria-pressed',String(m.id===selected));
    date.textContent=m.sender_label+' · '+new Date(m.created_at).toLocaleString('pl-PL');b.append(m.subject,document.createElement('br'),date);entry.append(b);
-   b.onclick=async()=>{if(!current()||busy)return;open(m);if(!m.read_at){let saved=false;await run(async()=>{await api.markMailRead(character,m.id);saved=true;});if(saved&&current())await refreshMail(m.id);}};
+   b.onclick=async()=>{if(!current()||busy)return;open(m);if(!m.read_at){let saved=false;await run(async()=>{await api.markMailRead(character,m.id);saved=true;},true);if(saved&&current())await refreshMail(m.id);}};
    $('mailRows').append(entry);if(m.id===selected)open(m);
   }
- }catch(e){if(current())$('mailStatus').textContent='Błąd pobierania poczty: '+e.message;}
+  mailShown=true;
+ }catch(e){if(current()){clearMailView();$('mailStatus').textContent='Błąd pobierania poczty: '+e.message;}}
 }
 $('mailRefresh').onclick=()=>void refreshMail(mailSelected);
 $('mailPrev').onclick=()=>{if(mailPage>1)void refreshMail(null,mailPage-1);};
 $('mailNext').onclick=()=>void refreshMail(null,mailPage+1);
-$('mailClaim').onclick=async()=>{if(busy||currentPage!=='mail'||!mailSelected||$('mailClaim').hidden)return;const character=id(),message=mailSelected;let saved=false;await run(async()=>{await api.claimMail(character,message);saved=true;await refresh();});if(saved&&id()===character&&currentPage==='mail')await refreshMail(message);};
+$('mailClaim').onclick=async()=>{if(busy||currentPage!=='mail'||!mailSelected||$('mailClaim').hidden)return;const character=id(),message=mailSelected;let saved=false;await run(async()=>{await api.claimMail(character,message);saved=true;},true);if(saved&&id()===character&&currentPage==='mail'){await refreshMail(message);await syncView();}};
 const mailButton=document.createElement('button');mailButton.type='button';mailButton.dataset.page='mail';mailButton.textContent='POCZTA';mailButton.onclick=()=>{showPage('mail','POCZTA');if(currentPage==='mail')void refreshMail(null,1);};$('nav').append(mailButton);
 let gmMailAllowed=false,gmStudioAvailable=false,gmPanelSelected='tools';
 function selectGmPanel(panel){
@@ -679,7 +683,7 @@ function renderArena(){
  }
  $('arenaRefreshInfo').textContent='Odświeżenia: '+a.refreshes+' / '+a.refreshLimit+' dzisiaj';
  $('arenaFightCount').textContent='Limit pojedynków: '+a.fights+' / '+a.fightLimit;
- $('arenaDraw').disabled=busy||(a.refreshes>=a.refreshLimit&&!arenaRefreshPending.has(id()));
+ $('arenaDraw').disabled=busy&&!quietRun||(a.refreshes>=a.refreshLimit&&!arenaRefreshPending.has(id()));
  const host=$('arenaOpponents');host.replaceChildren();
  if(!a.opponents.length){
   const cell=host.insertRow().insertCell();cell.colSpan=4;cell.className='dbi-arena-empty';cell.textContent='Brak dostępnych przeciwników.';
@@ -691,7 +695,7 @@ function renderArena(){
   if(o.cost!=='0'){const cost=document.createElement('small');cost.className='dbi-arena-warning';cost.textContent='Koszt sławy: '+o.cost;fight.append(cost);}
   const button=document.createElement('button');button.type='button';button.className='dbi-arena-fight';
   const seconds=Math.max(0,o.cooldown_seconds-elapsed);
-  button.textContent=seconds?formatRemaining(seconds):'Walcz';button.disabled=busy||seconds>0||a.fights>=a.fightLimit;
+  button.textContent=seconds?formatRemaining(seconds):'Walcz';button.disabled=busy&&!quietRun||seconds>0||a.fights>=a.fightLimit;
   button.onclick=()=>{if(!busy&&window.confirm('Rozpocząć pojedynek z '+o.name+'?'))void submitArenaFight(o.id);};
   fight.append(button);
  }
@@ -713,16 +717,18 @@ async function submitArenaFight(opponentId){
  const opponent=arenaData?.opponents?.find(row=>row.id===opponentId);
  if(!arenaPending.has(key))arenaPending.set(key,crypto.randomUUID());
  let battle;
- await run(async()=>{battle=await api.fightArena(character,opponentId,arenaPending.get(key));arenaPending.delete(key);await refresh();});
+ await run(async()=>{battle=await api.fightArena(character,opponentId,arenaPending.get(key));arenaPending.delete(key);},true);
  if(currentPage!=='arena'||id()!==character)return;
  if(!battle){$('arenaStatus').textContent=$('gameStatus').textContent;return;}
+ await syncView(); // przed powtórką: render() włącza wszystkie przyciski
+ if(currentPage!=='arena'||id()!==character)return;
  const result=storyBattleView(battle);
  lines('arenaResult',[result.summary,'Zmiana sławy: '+battle.fame.player,'Zmiana sławy przeciwnika: '+battle.fame.opponent,result.player,result.enemy,...result.turns]);
  openDuelReplay(battle,opponent);
- await refreshArena();
+ await refreshArena();renderArena();
 }
 $('arenaReload').onclick=()=>{if(!busy)void refreshArena();};
-$('arenaDraw').onclick=()=>{if(!busy)void run(()=>refreshArena(true));};
+$('arenaDraw').onclick=()=>{if(!busy)void run(()=>refreshArena(true),true).then(renderArena);}; // render() włącza wszystko, więc limity liczymy ponownie
 setInterval(()=>{if(currentPage==='arena'&&arenaData&&!busy&&api.authenticated())renderArena();},1000);
 let marketRequest=0,marketPage=1,marketSnapshot=null,marketBagPage=1,marketCandidate=null;
 const marketPending=new Map();
@@ -794,7 +800,7 @@ function marketRows(target,rows,kind,character){
   const actions=document.createElement('div'),price=document.createElement('strong');
   actions.className='market-offer-actions';price.textContent=marketMoney(offer.price);actions.append(price);
   const mine=offer.seller_id===character,button=document.createElement('button');
-  button.type='button';button.textContent=own?'Wycofaj':mine?'Twoja oferta':'Kup';button.classList.toggle('market-primary',!own);button.disabled=!own&&mine;
+  button.type='button';button.textContent=own?'Wycofaj':mine?'Twoja oferta':'Kup';button.classList.toggle('market-primary',!own);button.disabled=!own&&mine;button.dataset.pending=button.disabled?'1':'0';
   button.onclick=()=>{
    if(busy||currentPage!=='market'||id()!==character)return;
    const label=marketLabel(offer);
@@ -864,11 +870,12 @@ async function submitMarket(payload,successMessage=''){
  const character=id(),key=character+':'+JSON.stringify(payload);
  if(!marketPending.has(key))marketPending.set(key,crypto.randomUUID());
  const operationId=marketPending.get(key);let result;
- await run(async()=>{result=await api.changeMarket(character,{...payload,operationId});marketPending.delete(key);await refresh();});
+ await run(async()=>{result=await api.changeMarket(character,{...payload,operationId});marketPending.delete(key);},true);
  if(currentPage!=='market'||id()!==character)return;
  if(result){
   if(payload.action==='list'){$('marketPrice').value='';$('marketQuantity').value='1';$('marketItem').value='';document.querySelector('[data-market-tab="own"]').click();}
   await refreshMarket(marketPage);marketQuantityLimit();$('marketStatus').textContent=successMessage;
+  await syncView();marketFeePreview(); // render() włącza wszystkie przyciski, więc stan formularza liczymy ponownie
  }
  else $('marketStatus').textContent=$('gameStatus').textContent||'Nie udało się ukończyć operacji.';
 }
@@ -994,6 +1001,7 @@ function renderHud(navigate=true){
  if(navigate)showPage(currentPage,currentLabel);
 }
 function render(){
+ if(quietRun)return; // cicha akcja ekwipunku: bez wygaszania przycisków w trakcie
  if(!api.authenticated()){pendingGmOperations.clear();gmMailAllowed=false;resetGmStudio();gmMailButton.hidden=true;$('gmMailForm').reset();resetGmMailChoices();$('gmMailStatus').textContent='';$('gmStatForm').reset();$('gmStatStatus').textContent='';}
  const authenticated=api.authenticated(),playing=authenticated&&Boolean(id()&&view);
  if(!playing&&$('engineBattlePanel').open)$('engineBattlePanel').close();
@@ -1004,7 +1012,7 @@ function render(){
  $('storyBattleClose').disabled=false;
  $('character').disabled=busy;
  updateSlotPurchase();
- $('switchCharacter').disabled=$('logout').disabled=busy||smithLocked();
+ $('switchCharacter').disabled=$('logout').disabled=busy||smithPending;
  $('diagnosticHeader').hidden=!!view||restoring;$('engineRoot').classList.toggle('playing',!!view&&!!id()&&api.authenticated());
  if(!view)return;
  renderHud();
@@ -1221,8 +1229,9 @@ async function loadPlanTargets(character,sourceId){
 }
 // Zastosowanie planu jak dbiApplyReinforcement / dbiApplyChangeScroll w main — bez okna potwierdzenia.
 async function applyInventoryPlan(source,target){
- const character=id(),reroll=['change-scroll','updating-chip'].includes(source.definition_id),chip=source.definition_id==='addition-chip';
- await run(async()=>{
+ const reroll=['change-scroll','updating-chip'].includes(source.definition_id),chip=source.definition_id==='addition-chip';
+ let message='';
+ await inventoryAction(async character=>{
   const before=target.view?.planBonuses?.length??0;
   const key=character+':'+source.id+':'+target.id;
   const operationId=pendingPlanOps.get(key)??crypto.randomUUID();pendingPlanOps.set(key,operationId);
@@ -1230,20 +1239,20 @@ async function applyInventoryPlan(source,target){
   try{result=await api.smith(character,'plans','POST',{operationId,sourceItemId:source.id,targetItemId:target.id});}
   catch(error){
    if(error.status&&error.status<500)pendingPlanOps.delete(key);
-   if(['plan_unavailable','plan_item_unavailable'].includes(error.message)){$('eqSelection').textContent=reroll?'Ten przedmiot nie ma bonusów do zmiany.':'Brak dostępnego miejsca na bonus.';return;}
+   if(['plan_unavailable','plan_item_unavailable'].includes(error.message)){message=reroll?'Ten przedmiot nie ma bonusów do zmiany.':'Brak dostępnego miejsca na bonus.';return null;}
    throw error;
   }
   pendingPlanOps.delete(key);
-  await refresh();
   const plans=Array.isArray(result.attributes?.plans)?result.attributes.plans:[];
-  $('eqSelection').textContent=!result.success?(chip?'Nie udało się dodać bonusu. Zużyto jeden Czip dodania.':'Nie udało się dodać bonusu. Zużyto jeden Plan wzmocnień.')
+  message=!result.success?(chip?'Nie udało się dodać bonusu. Zużyto jeden Czip dodania.':'Nie udało się dodać bonusu. Zużyto jeden Plan wzmocnień.')
    :reroll?'Przelosowano bonusy: '+plans.map(planLabel).join(' · ')+'.'
    :'Dodano bonus: '+(plans[before]?planLabel(plans[before]):planLabel(plans.at(-1)??['',0,0]))+'.';
- });
+  return api.inventory(character);
+ },()=>message);
 }
 async function destroyInventoryItem(item){
  const name=item.definition?.name??item.definition_id;
- await run(async()=>{await api.destroy(id(),item.id);await refresh();$('eqSelection').textContent='Zniszczono: '+name;});
+ await inventoryAction(character=>api.destroy(character,item.id),()=>'Zniszczono: '+name);
 }
 // Stan przeciągania w plecaku (dbiBindSharedInventory w main).
 let bagDrag=null,tabHoverTimer=null;
@@ -1262,7 +1271,7 @@ function renderInventory(){
    return;
   }
   $('slot').value=slot;
-  void run(async()=>{await api.equip(id(),item.id,loadout,slot);await refresh();status.textContent='Założono: '+(item.definition?.name??item.definition_id);});
+  void inventoryAction(character=>api.equip(character,item.id,loadout,slot),()=>'Założono: '+(item.definition?.name??item.definition_id));
  }
  const page=bagPage(items,Math.min(6,inventoryPage),inventory.capacity);inventoryPage=page.page;
  const describe=i=>(i.definition?.name??i.definition_id)+' +'+i.upgrade_level+' · '+(quality[i.quality_id]??i.quality_id)+' ×'+i.quantity;
@@ -1294,7 +1303,7 @@ function renderInventory(){
     cell.onclick=()=>{if(!bagDrag&&!busy)clickItem(item);};
     const open=row=>{
      if(!row.definition?.usable){status.textContent=row.definition_id.startsWith('zen-bean-')?'Fasolkę odnawiającą HP lub KI można użyć podczas trwającej walki.':'Ten przedmiot nie ma jeszcze określonej zawartości.';return;}
-     void run(async()=>{const receipt=await openInventoryItem(row.id);await refresh();$('eqSelection').textContent=openReceiptMessage(receipt,row);});
+     void inventoryAction(()=>openInventoryItem(row.id),result=>openReceiptMessage(result?.receipt,row));
     };
     cell.ondblclick=e=>{e.preventDefault();if(!bagDrag&&!busy&&isOpenable(item))open(item);};
     cell.oncontextmenu=e=>itemActions(e,item,{open,destroy:row=>void destroyInventoryItem(row)});
@@ -1348,7 +1357,7 @@ function renderInventory(){
   }
   bag.ondragover(e);
   const cell=proposed,tall=isTallItem(drag.item.definition?.slot);drag.completed=true;preview.hidden=true;proposed=null;
-  if(cell!==null&&validCell(cell,tall)){const page=inventoryPage;void run(async()=>{await api.move(id(),drag.item.id,(page-1)*60+cell);await refresh();status.textContent='Przesunięto przedmiot na kartę '+page+'.';});}
+  if(cell!==null&&validCell(cell,tall)){const page=inventoryPage;void inventoryAction(character=>api.move(character,drag.item.id,(page-1)*60+cell),()=>'Przesunięto przedmiot na kartę '+page+'.');}
   else status.textContent='Nie można umieścić przedmiotu tutaj. Wymagane są wolne kratki.';
  };
  function clearTabHover(){clearTimeout(tabHoverTimer);tabHoverTimer=null;$('bagTabs').querySelectorAll('.inv-tab').forEach(b=>b.classList.remove('tab-loading'));}
@@ -1379,7 +1388,7 @@ function renderInventory(){
   cell.onclick=()=>{
    $('slot').value=slot;wornSlotPicked=true;
    if(!item){status.textContent='Pusty slot: '+caption;renderInventory();return;}
-   void run(async()=>{await api.unequip(id(),loadout,slot);await refresh();status.textContent='Zdjęto: '+(item.definition?.name??item.definition_id);});
+   void inventoryAction(character=>api.unequip(character,loadout,slot),()=>'Zdjęto: '+(item.definition?.name??item.definition_id));
   };
   // Upuszczenie na slot postaci zakłada przedmiot (jak w main): pasujący typ i wolny slot.
   cell.ondragover=event=>{
@@ -2356,7 +2365,7 @@ function questTargetName(target){
  const item=(view?.inventory?.items??[]).find(i=>i.definition_id===target);if(item?.definition?.name)return item.definition.name;
  return target;
 }
-async function refresh(){upgradeSelection=null;if(!id()){view=world=null;return;}const character=id();const next=await api.snapshot(character);const nextWorld=await api.worldSnapshot(character);if(id()!==character)return;view=next;world=nextWorld;lastActivityRefresh=Date.now();lastBattleAttempt=Date.now();battlePollPaused=false;tabStorage?.setItem(characterKey,character);}
+async function refresh(){upgradeSelection=null;if(!id()){view=world=null;return;}const character=id(),version=++viewVersion;const next=await api.snapshot(character);const nextWorld=await api.worldSnapshot(character);if(id()!==character||version!==viewVersion)return;view=next;world=nextWorld;lastActivityRefresh=Date.now();lastBattleAttempt=Date.now();battlePollPaused=false;tabStorage?.setItem(characterKey,character);}
 let characterSlots=null;
 function updateSlotPurchase(){
  const payer=characterSlots?.payers.find(row=>row.id===$('slotPayer').value),price=BigInt(characterSlots?.price??50);
@@ -2453,7 +2462,36 @@ async function roster(){
  }
  await refresh();if(id())void showTrainingPreview();
 }
-async function run(fn){if(busy)return;busy=true;render();$('status').textContent='';$('gameStatus').textContent='';try{if(battlePollTask)await battlePollTask;await fn();}catch(e){$('status').textContent='Błąd: '+e.message;$('rosterStatus').textContent='Błąd: '+e.message;$('gameStatus').textContent=({bag_slot_occupied:'Przedmiot nie mieści się w wybranym miejscu.',dungeon_level_required:'Wyzwanie Wysokiej Wieży jest dostępne od 50. poziomu.',dungeon_daily_limit:'Dzisiejsze wejście do Wysokiej Wieży zostało wykorzystane.'})[e.message]??'Błąd: '+e.message;if(!api.authenticated()){view=world=null;options('character',[]);}}finally{busy=false;render();}}
+async function run(fn,quiet=false){if(busy)return;busy=true;quietRun=quiet;render();$('status').textContent='';$('gameStatus').textContent='';try{if(battlePollTask)await battlePollTask;await fn();}catch(e){$('status').textContent='Błąd: '+e.message;$('rosterStatus').textContent='Błąd: '+e.message;$('gameStatus').textContent=({bag_slot_occupied:'Przedmiot nie mieści się w wybranym miejscu.',dungeon_level_required:'Wyzwanie Wysokiej Wieży jest dostępne od 50. poziomu.',dungeon_daily_limit:'Dzisiejsze wejście do Wysokiej Wieży zostało wykorzystane.'})[e.message]??'Błąd: '+e.message;if(!api.authenticated()){view=world=null;options('character',[]);}}finally{busy=false;quietRun=false;render();}}
+// Akcje ekwipunku jak w main działają od ręki: odpowiedź serwera od razu podmienia plecak (bez wygaszania ekranu),
+// a statystyki, portfele i questy dociągamy w tle.
+async function quietAction(send){
+ let done=false;
+ await run(async()=>{
+  const character=id(),patch=await send(character);
+  if(id()!==character)return;
+  ++viewVersion;view={...view,...patch}; // starsze odświeżenie w locie nie może cofnąć tej zmiany
+  done=true;
+ },true);
+ return done;
+}
+async function syncView(){
+ try{await refresh();}catch(e){$('gameStatus').textContent='Błąd: '+e.message;}
+ render();
+}
+async function inventoryAction(send,message){
+ let inventory=null;
+ if(!await quietAction(async character=>{inventory=await send(character);return inventory?{inventory}:{};}))return;
+ $('eqSelection').textContent=message(inventory);
+ await syncView();
+}
+async function spiritAction(send){
+ if(await quietAction(async character=>{await send(character);return {spirit:await api.spirit(character)};}))await syncView();
+}
+async function trainingAction(send){
+ if(!await quietAction(async character=>{await send(character);return {training:(await api.training(character)).job};}))return;
+ await syncView();void showTrainingPreview();
+}
 let registering=false;
 const rememberedLoginKey='dboidle_remembered_login';
 function restoreRememberedLogin(){
@@ -2537,7 +2575,7 @@ async function openInventoryItem(item){
  pendingOpenOps.set(key,operationId);
  const result=await api.openItem(character,item,operationId);
  pendingOpenOps.delete(key);
- return result?.receipt??null;
+ return result;
 }
 // Komunikat po otwarciu przedmiotu jak w main („Zdobyto … ×N.” / „Skrzynia była pusta.”).
 const openMessages={
@@ -2570,13 +2608,13 @@ async function showTrainingPreview(){
 $('attribute').addEventListener('change',showTrainingPreview);
 $('hours').addEventListener('change',showTrainingPreview);
 $('character').addEventListener('change',()=>{void showTrainingPreview();});
-$('train').onclick=command(()=>api.startTraining(id(),$('attribute').value,Number($('hours').value)));
-$('claim').onclick=()=>run(async()=>{await api.finishTraining(id(),view.training.id);await refresh();void showTrainingPreview();});
+$('train').onclick=()=>void trainingAction(character=>api.startTraining(character,$('attribute').value,Number($('hours').value)));
+$('claim').onclick=()=>void trainingAction(character=>api.finishTraining(character,view.training.id));
 $('cancelTraining').onclick=()=>$('trainingCancelDialog').showModal();
 $('trainingCancelBack').onclick=()=>$('trainingCancelDialog').close();
-$('trainingCancelConfirm').onclick=()=>{$('trainingCancelDialog').close();if(view?.training&&!view.training.ready)void run(async()=>{await api.finishTraining(id(),view.training.id,true);await refresh();void showTrainingPreview();});};
-$('learn').onclick=command(()=>api.startSpirit(id(),Number($('minutes').value)));
-$('cancelSpirit').onclick=command(()=>api.cancelSpirit(id()));
+$('trainingCancelConfirm').onclick=()=>{$('trainingCancelDialog').close();if(view?.training&&!view.training.ready)void trainingAction(character=>api.finishTraining(character,view.training.id,true));};
+$('learn').onclick=()=>void spiritAction(character=>api.startSpirit(character,Number($('minutes').value)));
+$('cancelSpirit').onclick=()=>void spiritAction(character=>api.cancelSpirit(character));
 
 for(const button of document.querySelectorAll('[data-layout-mode]'))button.onclick=()=>{
  const select=$('layoutMode'),mode=button.dataset.layoutMode;
@@ -2833,8 +2871,8 @@ window.addEventListener('message',event=>{
  if(event.origin!==location.origin||event.source!==$('smithFrame').contentWindow||!smithCharacter)return;
  if(event.data?.type==='dbo-smith-height'&&Number.isFinite(event.data.height))$('smithFrame').style.height=Math.max(600,Math.min(4000,Math.ceil(event.data.height)))+'px';
  if(event.data?.type==='dbo-smith-ready')event.source.postMessage({type:'dbo-smith-connect',characterId:smithCharacter,mode:smithMode,level:view?.profile?.level??1},location.origin);
- if(event.data?.type==='dbo-smith-state'){smithLocalBusy=event.data.busy===true;smithPending=event.data.pending===true;$('switchCharacter').disabled=busy||smithLocked();$('logout').disabled=busy||smithLocked();}
- if(event.data?.type==='dbo-smith-changed'&&api.authenticated()&&!busy)void run(refresh);
+ if(event.data?.type==='dbo-smith-state'){smithLocalBusy=event.data.busy===true;smithPending=event.data.pending===true;$('switchCharacter').disabled=$('logout').disabled=busy&&!quietRun||smithPending;}
+ if(event.data?.type==='dbo-smith-changed'&&api.authenticated()&&!busy)void run(refresh,true);
  if(event.data?.type==='dbo-smith-expired'){resetSmith();void run(async()=>{await api.logout();view=world=null;options('character',[]);});}
 });
 // Keyboard and touch travel use only server-confirmed positions; at most one request in flight.
