@@ -22,6 +22,12 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-03 — Claude — gra na :3000 przeniesiona na engine-v3
+- Gałąź i commit: Enginev3, 34b2d40; ten wpis niezacommitowany.
+- Zrobione: na polecenie właściciela zatrzymana gra z engine-v2, kopia bazy odtworzona w nowym wolumenie engine-v3_dboidle_pg, gra uruchomiona z engine-v3.
+- Sprawdzone: liczby wierszy wszystkich 76 tabel identyczne; /api/v1/ready, główne strony 200, brak błędów w logu. Logowania na konto właściciela nie sprawdzano.
+- Zostało / uwagi dla drugiego: powrót — w engine-v3 `docker compose --profile staging stop`, w DBO/engine-v2 `docker compose --profile staging start` (stan sprzed przenosin). Kopia: C:/Users/mateu/DBO-kopie/dboidle-przed-przenosinami-v3-20261203-212350.dump.
+
 ## 2026-12-03 — Claude — start gałęzi Enginev3
 - Gałąź i commit: Enginev3 w DBO, commit zawierający ten wpis (na engine-v2 d22f87a).
 - Zrobione: na polecenie właściciela dalsze prace toczą się na gałęzi Enginev3; engine-v2 jest zakończona. Folder engine-v2/ to teraz engine-v3/. Z katalogu głównego usunięta stara gra; zostały assets/, data/, js/, server/ (czyta je silnik, testy i audyt zapisów).
