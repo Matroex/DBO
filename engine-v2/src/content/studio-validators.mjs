@@ -23,7 +23,7 @@ import {validateDuelRules} from '../../dist/domain/duel.js';
 import {validateVitalRules} from '../../dist/domain/vitals.js';
 import {validateAttributeRules} from '../../dist/domain/attributes.js';
 import {validateSmithProfessionRules} from '../../dist/domain/smith-profession.js';
-import {validateUpgradeCatalog,validateQualityCatalog} from './upgrade-definition.mjs';
+import {validateUpgradeCatalog,validateQualityCatalog,validateUpgradeTuning} from './upgrade-definition.mjs';
 import {validateCraftCatalog} from './craft-definition.mjs';
 import {validateItemDefinition} from './item-definition.mjs';
 import {validatePlanConfig} from '../inventory/plan-rules.mjs';
@@ -108,6 +108,7 @@ export function validateStudioDefinition(kind,data,definitionId){
  else if(kind==='combat_rules'&&['hit','techniques','duel'].includes(definitionId)){try{({hit:validateCombatRules,techniques:validateTechniqueRules,duel:validateDuelRules}[definitionId])(data);}catch{throw Error('invalid_content_definition');}}
  else if(kind==='combat_rules'&&definitionId==='sign_bonuses'){need(Object.keys(data).length<=10000);for(const [key,rows] of Object.entries(data)){need(id(key)&&!['constructor','prototype','__proto__'].includes(key));try{validateSignBonuses(rows);}catch{throw Error('invalid_content_definition');}}}
  else if(kind==='combat_rules'&&definitionId==='item_scaling'){try{validateItemScalingRules(data);}catch{throw Error('invalid_content_definition');}}
+ else if(kind==='combat_rules'&&definitionId==='upgrade_rules'){validateUpgradeTuning(data);}
  else if(kind==='combat_rules'&&definitionId==='market_rules'){validateMarketRules(data);}
  else if(kind==='combat_rules'&&definitionId==='guild_rules'){validateGuildRules(data);}
  else if(kind==='combat_rules'&&definitionId==='competitive_rules'){validateCompetitiveRules(data);}

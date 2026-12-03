@@ -5,6 +5,8 @@ export function validateCraftRecipe(recipe){
  need(record(recipe)&&typeof recipe.name==='string'&&recipe.name.trim()&&recipe.name.length<=200);
  need([1,100,250,500].includes(recipe.level));
  need(Number.isSafeInteger(recipe.gold)&&recipe.gold>=0);
+ need(recipe.currency===undefined||['gold','dragon_coin','zeni'].includes(recipe.currency));
+ need(recipe.minSmithLevel===undefined||Number.isSafeInteger(recipe.minSmithLevel)&&recipe.minSmithLevel>=1&&recipe.minSmithLevel<=100);
  need(typeof recipe.chance==='number'&&Number.isFinite(recipe.chance)&&recipe.chance>0&&recipe.chance<=100);
  need(recipe.race==null||id(recipe.race));
  need(Array.isArray(recipe.outputs)&&recipe.outputs.length>=1&&recipe.outputs.length<=100&&recipe.outputs.every(id)&&new Set(recipe.outputs).size===recipe.outputs.length);

@@ -9,6 +9,9 @@ export function validateItemDefinition(d){
  need(typeof d.name==='string'&&d.name.trim()&&d.name.length<=200);
  need(typeof d.slot==='string'&&d.slot.length<=64&&/^[\p{L}0-9_-]+$/u.test(d.slot));
  need(typeof d.stackable==='boolean');
+ need(d.retired===undefined||typeof d.retired==='boolean');
+ need(d.sell===undefined||Number.isSafeInteger(d.sell)&&d.sell>=0);
+ need(d.sellable===undefined||typeof d.sellable==='boolean');
  need(d.requiredLevel===undefined||Number.isSafeInteger(d.requiredLevel)&&d.requiredLevel>=1&&d.requiredLevel<=2147483647);
  need(d.requiredRace==null||typeof d.requiredRace==='string'&&/^[a-z0-9][a-z0-9_-]{0,63}$/.test(d.requiredRace));
  need(Array.isArray(d.qualityIds)&&d.qualityIds.length>=1&&d.qualityIds.length<=5&&d.qualityIds.every((q,i)=>qualityOrder.includes(q)&&(!i||qualityOrder.indexOf(q)>qualityOrder.indexOf(d.qualityIds[i-1]))));

@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {findReferences,retiredItemIssues,diffDefinitions} from '../src/content/studio-references.mjs';
+import {legacyUpgradeTuning,validateUpgradeTuning} from '../src/content/upgrade-definition.mjs';
+import {restoredWorld} from '../src/content/studio-publication.mjs';
+import {quoteUpgrade} from '../dist/domain/upgrade.js';
+
+test('references, retired sources and diff',()=>{
+ const defs=[{kind:'item',id:'ruda',data:{name:'Ruda',retired:true}},
+  {kind:'recipe',id:'smith-crafting',data:{chi:{outputs:['ruda'],materials:[]}}},
+  {kind:'recipe',id:'equipment-upgrades',data:{upgradeRecipes:{'saiyan:ruda:1':{}}}}];
+ assert.deepEqual(findReferences(defs,[],{kind:'item',id:'ruda'}).map(r=>r.id),['smith-crafting','equipment-upgrades']);
+ assert.equal(retiredItemIssues(defs)[0].code,'retired_item_source');
+ assert.deepEqual(diffDefinitions(defs,defs),[]);
+ assert.equal(diffDefinitions(defs,defs.slice(1))[0].change,'removed');
+});
+
+test('published upgrade tuning changes quotes; defaults stay as main',()=>{
+ const catalog=new Map([['starter-red-staff',{id:'starter-red-staff',name:'Kij',slot:'weapon'}]]);
+ const quote=rules=>quoteUpgrade('starter-red-staff',0,{race:'saiyan',catalog,rules});
+ assert.deepEqual(quote(validateUpgradeTuning(legacyUpgradeTuning())),quote(undefined));
+ const tuning=legacyUpgradeTuning();tuning.goldPerStep=123;tuning.chances=tuning.chances.map(()=>50);
+ assert.equal(quote(tuning).chance,50);assert.equal(quote(tuning).gold,123);
+ assert.equal(quote({...tuning,blockedSlots:['weapon']}),null);
+ assert.throws(()=>validateUpgradeTuning({...tuning,goldPerStep:-1}),/invalid_content_definition/);
+});
+
+test('restore keeps later maps without references to unknown quests',()=>{
+ const merged=restoredWorld({version:1,maps:[{id:'a'}]},{maps:[{id:'a',x:1},{id:'b',npc:[{questId:'new'}],portals:[{requiredQuestId:'new',requiredQuestStep:1,to:'a'}]}]},[]);
+ assert.deepEqual(merged.maps,[{id:'a'},{id:'b',npc:[{}],portals:[{to:'a'}]}]);
+});

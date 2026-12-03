@@ -100,6 +100,13 @@ jobs:
       - run: node --test test/starter-journey-db.integration.mjs
         env:
           DATABASE_URL: postgresql://dboidle:ci-disposable-only@127.0.0.1:5432/dboidle_journey_lab
+      - run: docker compose exec -T postgres createdb -U dboidle dboidle_creator_lab
+      - run: node tools/migrate.mjs
+        env:
+          DATABASE_URL: postgresql://dboidle:ci-disposable-only@127.0.0.1:5432/dboidle_creator_lab
+      - run: node --test test/creator-release-db.integration.mjs
+        env:
+          DATABASE_URL: postgresql://dboidle:ci-disposable-only@127.0.0.1:5432/dboidle_creator_lab
       - if: always()
         env:
           DBO_PUBLIC_HOST: localhost

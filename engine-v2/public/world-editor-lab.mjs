@@ -1,162 +1,671 @@
+// Kreator map i questów: układ i obsługa jak w kreatorze z main, zapis przez serwerowy szkic świata.
 import {validateMapMarkers} from '/world-map-markers.mjs';
 import {uploadPng} from '/asset-upload.mjs';
 import {analyzeMapGraph,linkReturnPortal} from '/world-map-graph.mjs';
-import {terrainPalette,newTerrainMap} from './world-editor-terrain.mjs';
-import {createMapCanvas} from '/world-editor-canvas.mjs';
+import {terrainPalette,newTerrainMap,commitTerrain} from './world-editor-terrain.mjs';
+import {createMapStage,elementOf,removeElement,edgeEdit,edgeSets,editorArtUrl,renderMapPreview,kindNames} from '/world-editor-canvas.mjs';
+import {createContentTabs} from '/world-editor-content.mjs';
+import {npcAssets} from '/world-editor-npcs.mjs';
+import {startWalk} from '/world-walk.mjs';
+
 const el=id=>document.getElementById(id),root='/api/v1/gm/world-editor';
-el('tile').replaceChildren(...terrainPalette.map(t=>new Option(t.name+(t.blocked?' • kolizja':''),String(t.id))));
-const builtInAssets=globalThis.DBIEditorTerrain.props,assets=[...builtInAssets];
- function renderAssets(){const groups=new Map();for(const [index,a] of assets.entries()){const group=a.group||'Inne';if(!groups.has(group)){const opt=document.createElement('optgroup');opt.label=group;groups.set(group,opt);}groups.get(group).append(new Option(a.name,String(index)));}el('asset').replaceChildren(new Option('Bez grafiki',''),...groups.values());}
- function includeAsset(a){if(assets.some(v=>v.art===a.path))return;const scale=Math.min(1,3200/Math.max(a.width,a.height));assets.push({key:a.path,name:a.name,group:'Własne grafiki',art:a.path,width:Math.max(1,Math.round(a.width*scale)),height:Math.max(1,Math.round(a.height*scale))});}
- renderAssets();
- let canApproveGeometry=false;
- let token=null,project=null,revisionId=null,publicationId=null,publishedRevision=null,activeRevision=null,selected=null,dirty=false,fieldDirty=false,busy=false;
-let encounterCatalog=[],questCatalog=[],geometryReview=null;
+const all=selector=>[...document.querySelectorAll(selector)];
+const renderer=globalThis.DBIEditorTerrain;
+const make=(tag,props={},...children)=>{const node=Object.assign(document.createElement(tag),props);node.append(...children.filter(c=>c!==null&&c!==undefined&&c!==false));return node;};
+const button=(text,onclick,props={})=>make('button',{type:'button',textContent:text,onclick,...props});
+const para=(text,className='gme-help')=>make('p',{textContent:text,className});
+const fill=(select,rows,value=select.value)=>{select.replaceChildren(...rows.map(([v,label])=>new Option(label,v)));if(rows.some(([v])=>String(v)===String(value)))select.value=value;};
+
+let token=null,project=null,revisionId=null,publicationId=null,publishedRevision=null,activeRevision=null,selected=null,dirty=false,fieldDirty=false,busy=false;
+let canApproveGeometry=false,geometryReview=null,tab='maps',stopWalk=null,assigning=false,customAssets=[],liveMaps=new Set();
 const undoStack=[],redoStack=[];
-function checkpoint(){undoStack.push({project:structuredClone(project),selected});if(undoStack.length>30)undoStack.shift();redoStack.length=0;}
-function clearHistory(){undoStack.length=0;redoStack.length=0;}
-function travel(from,to){if(busy||fieldDirty||!from.length)return;to.push({project:structuredClone(project),selected});const state=from.pop();project=state.project;selected=state.selected;dirty=true;listMaps();renderMap();controls();}
-const visual=createMapCanvas(el('mapCanvas'),el('canvasInfo'),{getTool:()=>({mode:el('tool').value,effect:el('objectEffect').value,brushMode:el('brushMode').value,brushRadius:Number(el('brushRadius').value),width:Number(el('objectWidth').value),height:Number(el('objectHeight').value),rotation:Number(el('objectRotation').value),layer:Number(el('objectLayer').value),asset:el('asset').value===''?null:assets[Number(el('asset').value)],tile:Number(el('tile').value),kind:el('kind').value,encounterIds:selectedEncounterIds(),label:el('markerLabel').value,to:el('targetMap').value,portalId:crypto.randomUUID()}),canRemove:(map,marker)=>{
- if(marker.kind==='portals'){
-  const p=map.portals[marker.index],id=p.portalId||('xy:'+p.x+':'+p.y);
-  if(project.maps.some(m=>m.portals?.some(t=>t.to===map.id&&t.targetPortalId===id))){status('Portal jest powiązany z innym portalem. Najpierw usuń powiązanie.');return false;}
- }
- return confirm('Usunąć element: '+marker.label+'?');
-},onChange:map=>{
- if(busy||fieldDirty||map.id!==selected)return;
- checkpoint();project.maps[project.maps.findIndex(m=>m.id===selected)]=map;dirty=true;renderMap();controls();
-}});
+const ui={tool:'select',tile:0,brushSize:1,brushShape:'organic',height:1,grid:false,zoom:'fit',animation:false,layers:{scenery:true,above:true,markers:true,blocks:false},asset:null,assetKind:'scenery',edge:{style:'forest',mode:'line',size:2,block:true,above:false},portalTo:'',roundBlock:false};
+
+const embedded=window.parent!==window&&new URLSearchParams(location.search).get('embedded')==='1';
 async function request(path,payload){
+ // Osadzony w Panelu Twórcy korzysta z jego sesji.
+ if(embedded)try{return await window.parent.dboCreatorRequest(path,payload);}catch(e){if(/conflict/.test(e.message))e.status=409;throw e;}
  const res=await fetch(path,{method:payload===undefined?'GET':'POST',headers:{...(token?{Authorization:'Bearer '+token}:{}),...(payload===undefined?{}:{'Content-Type':'application/json'})},...(payload===undefined?{}:{body:JSON.stringify(payload)}),cache:'no-store'});
  const data=await res.json();if(!res.ok){const e=Error(data.error??'request_failed');e.status=res.status;throw e;}return data;
 }
-function status(message){
- const validationMessages={invalid_map_npcs:'Sprawdź listę NPC i ich pozycje w granicach mapy.',invalid_map_scenery:'Sprawdź listę dekoracji, ich pozycje i wymiary.'};
- el('status').textContent=validationMessages[message]??message;
+const messages={invalid_map_npcs:'Sprawdź listę NPC i ich pozycje w granicach mapy.',invalid_map_scenery:'Sprawdź listę dekoracji, ich pozycje i wymiary.',invalid_map_portals:'Sprawdź portale: cel i pozycje w granicach mapy.',missing_portal_destination:'Portal prowadzi do mapy, której nie ma.',invalid_world_snapshot:'Serwer odrzucił mapy: sprawdź wymiary i pozycje elementów.'};
+function status(message){el('status').textContent=messages[message]??message;}
+async function run(fn){
+ if(busy)return;busy=true;controls();status('');
+ try{await fn();}catch(e){status(e.status===409?'Konflikt wersji. Zachowano lokalne zmiany; skopiuj je przed ponownym wczytaniem.':messages[e.message]??e.message);}
+ finally{busy=false;controls();}
+}
+
+const maps=()=>project?.maps??[];
+const currentMap=()=>maps().find(m=>m.id===selected)??null;
+const mapName=id=>maps().find(m=>m.id===id)?.name??id;
+
+// --- Zmiany szkicu świata i cofanie ---
+function checkpoint(){undoStack.push({project:structuredClone(project),selected});if(undoStack.length>30)undoStack.shift();redoStack.length=0;}
+function travel(from,to){
+ if(busy||fieldDirty||!from.length)return;
+ to.push({project:structuredClone(project),selected});
+ const state=from.pop();project=state.project;selected=state.selected;dirty=true;renderAll();
+}
+function replaceMaps(next){checkpoint();project.maps=next;dirty=true;renderAll();}
+// Działa też w trakcie run(): quest utworzony na serwerze można od razu przypisać do NPC.
+function changeMap(mapId,fn){
+ if(fieldDirty)return false;
+ const index=maps().findIndex(m=>m.id===mapId);if(index<0)return false;
+ const next=structuredClone(project.maps[index]);
+ let result;
+ try{result=fn(next)??next;}catch(e){status(e.message);return false;}
+ checkpoint();project.maps[index]=result;dirty=true;renderAll();return true;
+}
+const change=fn=>!busy&&changeMap(selected,fn);
+
+// --- Plansza ---
+const stage=createMapStage(el('mapCanvas'),{
+ getState:()=>({...ui,
+  placed:kind=>{
+   // Pojedyncze elementy po postawieniu wracają do wyboru; dekoracje stawia się seriami.
+   if(ui.tool!=='prop')setTool('select');
+   if(kind==='mobs'||kind==='boss')status('Postawiono. Przeciwników ustawisz w zakładce „Moby i bossowie”.');
+  },
+  cursor:p=>{el('cursor').textContent='X '+Math.round(p.x)+' · Y '+Math.round(p.y);},
+  canRemove
+ }),
+ onCommit:next=>{
+  if(busy||fieldDirty)return;
+  checkpoint();project.maps[project.maps.findIndex(m=>m.id===selected)]=next;dirty=true;renderAll();
+ },
+ onSelect:()=>{assigning=false;renderInspector();renderElementSelect();},
+ onPick:tile=>{ui.tile=tile;setTool('tile-brush');renderPalette();},
+ status
+});
+function canRemove(map,sel){
+ const p=elementOf(map,sel);if(!p)return false;
+ if(sel.kind==='portals'){
+  const id=portalKey(p);
+  if(maps().some(m=>m.portals?.some(t=>t.to===map.id&&t.targetPortalId===id))){status('Inny portal wskazuje ten portal. Najpierw zmień tam „Miejsce przybycia”.');return false;}
+ }
+ // Dekoracje i kolizje usuwa się od razu (Ctrl+Z cofa); ważniejsze elementy pytają.
+ if(['scenery','block','circle'].includes(sel.kind)&&!p.questId)return true;
+ return confirm('Usunąć: '+(p.label||kindNames[sel.kind])+(p.questId?' (ma przypisaną misję)':'')+'?');
+}
+function setTool(tool){
+ ui.tool=tool;
+ if(tool!=='prop'){ui.asset=null;assigning=false;}
+ for(const b of all('[data-tool]'))b.classList.toggle('active',b.dataset.tool===tool);
+ for(const b of el('library').children)b.classList.toggle('active',tool==='prop'&&ui.asset?.key===b.dataset.key);
+ stage.draw();
+}
+function removeSelection(){
+ const sel=stage.selection(),map=currentMap();
+ if(!sel||!map||busy||fieldDirty||!canRemove(map,sel))return;
+ stage.select(null);change(m=>removeElement(m,sel));
+}
+
+// --- Lista map i ustawienia mapy ---
+function listMaps(){
+ const q=el('search').value.trim().toLowerCase();
+ const visible=maps().filter(m=>(m.name+' '+m.id).toLowerCase().includes(q)||m.id===selected);
+ el('maps').replaceChildren(...visible.map(m=>new Option(m.name+(m.terrain?' ▦':'')+' ['+m.id+']',m.id)));
+ el('maps').value=selected??'';el('count').textContent=maps().length+' map · ▦ = z kafelków';
+ fill(el('portalTo'),maps().filter(m=>m.id!==selected).map(m=>[m.id,m.name]),ui.portalTo);ui.portalTo=el('portalTo').value;
+ fill(el('newEntry'),[['','Bez portalu'],...maps().map(m=>[m.id,m.name])]);
+}
+function renderSettings(){
+ const map=currentMap();
+ el('mapTitle').textContent=map?map.name:'Wybierz mapę';
+ el('mapId').value=map?.id??'';el('mapName').value=map?.name??'';
+ el('mapWidth').value=map?.sizeX??'';el('mapHeight').value=map?.sizeY??'';
+ el('modeTiles').classList.toggle('active',!!map?.terrain);el('modeImage').classList.toggle('active',!!map&&!map.terrain);
+ el('imagePanel').hidden=!map||!!map.terrain;el('mapArt').value=map?.art??'';
+ el('terrainTitle').textContent=map?.terrain?'Rysowanie terenu (kafelki: '+map.sizeX+' × '+map.sizeY+')':'Domalowywanie na obrazku tła (tylko wygląd; przejścia blokuj narzędziem „Kolizja”)';
+ el('terrainVisual').hidden=!map?.terrain;
+ if(map?.terrain){const s=renderer.settings(map);for(const input of all('[data-visual]')){if(input.type==='checkbox')input.checked=s[input.dataset.visual];else input.value=s[input.dataset.visual];}}
+ renderMapQuests(map);
+ el('definition').value=map?JSON.stringify(map,null,2):'';fieldDirty=false;
+}
+function renderMapQuests(map){
+ const host=el('mapQuests');host.replaceChildren();if(!map)return;
+ const rows=content.quests().filter(q=>q.data.mapId===map.id||q.data.steps?.some(s=>s.mapId===map.id));
+ host.append('Questy na tej mapie: '+(rows.length?'':'brak'));
+ for(const q of rows)host.append(' ',button(q.data.name,()=>openTab('quests',{questId:q.id})));
+}
+el('search').oninput=listMaps;
+el('maps').onchange=()=>{
+ if(fieldDirty&&!confirm('Odrzucić niezastosowaną edycję JSON?')){el('maps').value=selected;return;}
+ selected=el('maps').value;fieldDirty=false;stage.select(null);renderAll();
+};
+el('mapName').onchange=()=>{const name=el('mapName').value.trim();if(!name){status('Nazwa mapy jest wymagana.');renderSettings();return;}change(m=>{m.name=name;});};
+el('resizeMap').onclick=()=>{
+ // Odczyt przed change(): renderowanie przywraca pola do wartości mapy.
+ const sizeX=Number(el('mapWidth').value),sizeY=Number(el('mapHeight').value);
+ change(m=>{
+  if(![sizeX,sizeY].every(n=>Number.isInteger(n)&&n>=10&&n<=100))throw Error('Wymiary: 10–100 pól.');
+  if(Object.keys(m.editorOverlay?.cells??{}).length)throw Error('Mapa ma domalowane kafelki na obrazku. Zetrzyj je przed zmianą wymiarów.');
+  if(m.terrain?.terrace)throw Error('Mapy z okrągłym tarasem nie można przeskalować.');
+  const width=sizeX*32,height=sizeY*32;
+  const outside=[m.spawn,...(m.npc??[]),...(m.portals??[]),m.mobs,m.boss,m.dungeon,m.city].filter(p=>p&&(p.x>=width||p.y>=height));
+  if(outside.length)throw Error('Najpierw przesuń elementy, które wypadłyby poza mapę ('+outside.length+').');
+  const before=structuredClone(m);
+  if(m.scenery)m.scenery=m.scenery.filter(p=>!p.edgeTile||p.x<width&&p.y<height);
+  m.sizeX=sizeX;m.sizeY=sizeY;
+  if(m.terrain){
+   const resize=values=>Array.from({length:sizeX*sizeY},(_,i)=>{const x=i%sizeX,y=Math.floor(i/sizeX);return x<before.sizeX&&y<before.sizeY?values[y*before.sizeX+x]:0;});
+   m.terrain.tiles=resize(before.terrain.tiles);if(m.terrain.heights)m.terrain.heights=resize(before.terrain.heights);
+   commitTerrain(before,m);
+  }
+  // Przycięcie po przeliczeniu kafelków: commitTerrain bierze ręczne kolizje ze stanu sprzed zmiany.
+  if(m.geometry){m.geometry.blocked=m.geometry.blocked.filter(r=>r[0]<width&&r[1]<height).map(r=>[r[0],r[1],Math.min(r[2],width),Math.min(r[3],height)]);Object.assign(m.geometry,{width,height,complete:false});}
+  // Obramowanie i jego kolizja muszą mieć te same granice, inaczej gumka zostawi niewidoczną blokadę.
+  for(const p of m.scenery??[])if(p.edgeTile){p.width=Math.min(p.width,width-p.x);p.height=Math.min(p.height,height-p.y);}
+ });
+};
+const grass=m=>({version:1,tiles:Array(m.sizeX*m.sizeY).fill(0)});
+el('modeTiles').onclick=()=>{
+ const map=currentMap();if(!map||map.terrain)return;
+ if(!confirm('Przejść na kafelki? Obrazek tła zniknie z tej mapy (także budynki i drzewa na nim namalowane). NPC, obiekty i kolizje zostają.'))return;
+ change(m=>{
+  if(![m.sizeX,m.sizeY].every(n=>Number.isInteger(n)&&n>=10))throw Error('Kafelki wymagają wymiarów 10–100 pełnych pól.');
+  const before={...m,terrain:grass(m)};
+  const next={...structuredClone(m),terrain:grass(m)};delete next.art;delete next.editorOverlay;
+  return commitTerrain(before,next);
+ });
+};
+el('modeImage').onclick=()=>{
+ const map=currentMap();if(!map?.terrain)return;
+ const art=prompt('Ścieżka grafiki tła (np. assets/world/…png). Narysowane kafelki zostaną usunięte.',map.art??'assets/')?.trim();
+ if(!art)return;
+ if(!editorArtUrl(art)){status('Ścieżka musi zaczynać się od assets/ i kończyć na .png, .webp, .jpg lub .gif.');return;}
+ change(m=>{
+  const next=commitTerrain(m,{...structuredClone(m),terrain:grass(m)});
+  delete next.terrain;delete next.geometry.terrace;next.geometry.terrainImported=false;next.art=art;
+  return next;
+ });
+};
+el('mapArt').onchange=()=>{const art=el('mapArt').value.trim();if(art&&!editorArtUrl(art)){status('Nieprawidłowa ścieżka grafiki.');renderSettings();return;}change(m=>{if(art)m.art=art;else delete m.art;});};
+el('backgroundFile').onchange=()=>void run(async()=>{
+ const file=el('backgroundFile').files[0];if(!file)return;
+ const a=await uploadPng(file,token,embedded?request:undefined);el('backgroundFile').value='';
+ changeMap(selected,m=>{m.art=a.path;});status('Wgrano i ustawiono nowe tło. Zapisz mapy.');
+});
+
+const slug=name=>name.toLowerCase().replaceAll('ł','l').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60);
+const freeId=base=>{let id=base||'mapa';for(let n=2;maps().some(m=>m.id===id);n++)id=(base||'mapa')+'-'+n;return id;};
+// shortcut: szablon to jednolity teren; proceduralne szablony lokacji z main można dodać, gdy będą potrzebne.
+fill(el('newTemplate'),[['0','Równina'],['10','Jasna łąka'],['3','Pustynia'],['20','Śnieg'],['48','Namek'],['40','Obca planeta'],['4','Kamienna posadzka'],['45','Hangar']],'0');
+el('newMap').onclick=()=>{
+ if(busy||!project||fieldDirty)return;
+ try{
+  const name=el('newName').value.trim();if(!name)throw Error('Podaj nazwę mapy.');
+  const id=el('newId').value.trim()||freeId(slug(name));
+  if(maps().some(m=>m.id===id))throw Error('To ID już istnieje.');
+  const map=newTerrainMap({id,name,sizeX:Number(el('newWidth').value),sizeY:Number(el('newHeight').value),tile:Number(el('newTemplate').value)});
+  map.spawn={x:128,y:128,label:'Start'};
+  let next=[...structuredClone(maps()),map];
+  const entry=next.find(m=>m.id===el('newEntry').value);
+  if(entry){
+   const out=crypto.randomUUID(),at=entry.spawn??{x:entry.sizeX*16,y:entry.sizeY*16};
+   (entry.portals??=[]).push({portalId:out,x:Math.min(entry.sizeX*32-32,at.x+96),y:at.y,to:id,label:name});
+   next=linkReturnPortal(next,{sourceId:entry.id,portalId:out,x:256,y:128,newId:crypto.randomUUID()});
+   next.find(m=>m.id===id).portals[0].label=entry.name;
+  }
+  selected=id;el('newName').value='';el('newId').value='';stage.select(null);replaceMaps(next);
+  status('Utworzono mapę'+(entry?' z portalem na „'+entry.name+'” (przesuń oba portale w wybrane miejsca)':'')+'. Zapisz mapy.');
+ }catch(e){status(e.message==='Nieprawidłowe parametry mapy'?'ID: małe litery, cyfry i myślnik; wymiary 10–100.':e.message);}
+};
+el('duplicateMap').onclick=()=>{
+ const map=currentMap();if(busy||fieldDirty||!map)return;
+ const copy={...structuredClone(map),id:freeId(slug(map.id)+'-kopia'),name:map.name+' (kopia)'};
+ // Punkty walk są przypisane do ID mapy, misje NPC do oryginału.
+ for(const kind of ['mobs','boss'])if(copy[kind])delete copy[kind].encounterIds;
+ for(const p of [...copy.npc??[],...copy.scenery??[]]){delete p.questId;delete p.id;delete p.npcId;}
+ if(copy.geometry)copy.geometry.complete=false;
+ selected=copy.id;stage.select(null);replaceMaps([...maps(),copy]);status('Skopiowano mapę (bez przypisanych misji). Zapisz mapy.');
+};
+el('deleteMap').onclick=()=>{
+ const map=currentMap();if(busy||fieldDirty||!map)return;
+ // Serwer odrzuca każde wydanie bez mapy, która już działa w grze.
+ if(liveMaps.has(map.id)){status('Ta mapa działa już w grze i nie można jej usunąć. Możesz ją przerobić albo usunąć prowadzące do niej portale.');return;}
+ const incoming=maps().filter(m=>m.id!==map.id&&m.portals?.some(p=>p.to===map.id));
+ if(incoming.length){status('Najpierw usuń portale prowadzące na tę mapę: '+incoming.map(m=>m.name).join(', '));return;}
+ const used=[...content.quests().filter(q=>q.data.mapId===map.id||q.data.steps?.some(s=>s.mapId===map.id)),...content.enemies().filter(d=>d.data.mapId===map.id),...content.pickups().filter(d=>d.data.mapId===map.id)];
+ if(used.length){status('Najpierw usuń lub przenieś to, co używa tej mapy: '+used.map(d=>d.data.name??d.data.itemId??d.id).join(', '));return;}
+ if(!confirm('Usunąć mapę „'+map.name+'” ze szkicu? Mapy, na której stoją gracze lub trwa misja, serwer nie pozwoli opublikować jako usuniętej.'))return;
+ const next=maps().filter(m=>m.id!==map.id);selected=next[0]?.id??null;stage.select(null);replaceMaps(next);
+};
+el('newQuestHere').onclick=()=>void run(async()=>{
+ if(!currentMap())return;
+ const id=await content.newQuest(selected);
+ if(id)openTab('quests',{questId:id});
+});
+el('walkToggle').onclick=()=>{
+ if(stopWalk){endWalk();return;}
+ const map=currentMap();if(!map)return;
+ stopWalk=startWalk(el('walkCanvas'),el('walkInfo'),map);el('walkToggle').textContent='Zakończ spacer';
+};
+function endWalk(){stopWalk?.();stopWalk=null;el('walkToggle').textContent='Przejdź się po mapie (test)';}
+
+// --- Paleta terenu i obramowania ---
+function swatch(id,hd){
+ const hdPos=hd&&renderer.hdSwatch(id),pos=hdPos||renderer.swatch(id),node=make('span',{className:'gme-swatch'});
+ node.style.cssText="background-image:url('/world-editor-art/ui/map-editor/"+(hdPos?'terrain-v452.webp':'terrain-v411.png')+"');background-size:"+(hdPos?'6400% 8000%':'800% 5200%')+';background-position:'+pos.x+'% '+pos.y+'%';
+ return node;
+}
+function renderPalette(){
+ const map=currentMap(),hd=map?.terrain?renderer.settings(map).enabled:true,host=el('tilePalette'),chosen=terrainPalette[ui.tile];
+ el('tileInfo').textContent='Materiał: '+chosen.name+(chosen.blocked?' (blokuje przejście na mapach z kafelków)':'');
+ const open=new Set([...host.children].filter(d=>d.open).map(d=>d.dataset.group));
+ host.replaceChildren(...renderer.groups.map(([a,b,title])=>{
+  const tiles=terrainPalette.filter(t=>t.group===a||t.group===b).map(t=>{
+   const node=button('',()=>{ui.tile=t.id;if(!['tile-brush','tile-fill','tile-rect'].includes(ui.tool))setTool('tile-brush');renderPalette();},{className:ui.tile===t.id?'active':'',title:t.name+(t.blocked?' — nieprzechodnie':'')});
+   node.append(swatch(t.id,hd),t.name+(t.blocked?' ⛔':''));return node;
+  });
+  const details=make('details',{open:open.has(a)||chosen.group===a||chosen.group===b},make('summary',{textContent:title}),make('div',{className:'gme-tiles'},...tiles));details.dataset.group=a;
+  return details;
+ }));
+}
+fill(el('edgeStyle'),edgeSets,'forest');
+el('edgeStyle').onchange=()=>{ui.edge.style=el('edgeStyle').value;setTool('edge-draw');};
+el('edgeMode').onchange=()=>{ui.edge.mode=el('edgeMode').value;setTool('edge-draw');};
+el('edgeSize').onchange=()=>{ui.edge.size=Number(el('edgeSize').value);stage.draw();};
+el('edgeBlock').onchange=()=>{ui.edge.block=el('edgeBlock').checked;};
+el('edgeAbove').onchange=()=>{ui.edge.above=el('edgeAbove').checked;};
+el('edgeAll').onclick=()=>{if(currentMap()&&confirm('Obudować całą mapę wybranym obramowaniem?'))change(m=>edgeEdit(m,{x:0,y:0},{x:0,y:0},{...ui.edge,mode:'perimeter'}));};
+el('brushSize').onchange=()=>{ui.brushSize=Number(el('brushSize').value);stage.draw();};
+el('brushShape').onchange=()=>{ui.brushShape=el('brushShape').value;stage.draw();};
+el('heightLevel').onchange=()=>{ui.height=Number(el('heightLevel').value);setTool('tile-height');};
+el('grid').onchange=()=>{ui.grid=el('grid').checked;stage.draw();};
+for(const input of all('[data-visual]'))input.onchange=()=>{
+ const value=input.type==='checkbox'?input.checked:Number(input.value);
+ change(m=>{if(m.terrain)m.terrain.visual={...renderer.settings(m),[input.dataset.visual]:value};});
+};
+
+// --- Biblioteka obiektów i NPC ---
+const propAssets=renderer.props.map(a=>({...a,group:a.group||'Podstawowe',npc:a.group==='NPC'}));
+const people=npcAssets.map(a=>({...a,group:a.series,npc:true}));
+const library=()=>[...customAssets,...propAssets,...people];
+function fillGroups(){
+ const objects=[...new Set(propAssets.filter(a=>!a.npc).map(a=>a.group))],series=[...new Set(people.map(a=>a.group))];
+ const select=el('libraryGroup'),old=select.value||'objects';
+ const group=(label,rows)=>make('optgroup',{label},...rows.map(([v,t])=>new Option(t,v)));
+ select.replaceChildren(group('Obiekty',[['objects','Wszystkie obiekty'],...objects.map(g=>['g:'+g,g])]),group('NPC',[['npc','Wszyscy NPC ('+people.length+')'],...series.map(g=>['g:'+g,g])]),group('Moje',[['custom','Własne grafiki ('+customAssets.length+')']]));
+ select.value=old;
+}
+function renderLibrary(){
+ const group=el('libraryGroup').value,q=el('librarySearch').value.trim().toLowerCase();
+ const rows=library().filter(a=>{
+  if(q)return (a.name+' '+(a.alias??'')).toLowerCase().includes(q);
+  if(group==='custom')return a.custom;
+  if(group==='npc')return a.npc;
+  if(group==='objects')return !a.npc&&!a.custom;
+  return 'g:'+a.group===group;
+ });
+ el('libraryTitle').textContent='Biblioteka obiektów i NPC ('+library().length+')';
+ el('libraryHint').textContent=assigning?'Wybierz grafikę dla zaznaczonego elementu.':rows.length>240?'Pokazano 240 z '+rows.length+' — zawęź zestaw lub wyszukaj.':'Kliknij grafikę, potem klikaj na mapie. Shift+klik zaznacza już postawiony element. Esc kończy.';
+ el('library').replaceChildren(...rows.slice(0,240).map(a=>{
+  const b=button('',()=>choose(a),{title:a.name,className:ui.asset?.key===a.key?'active':''});b.dataset.key=a.key;
+  b.append(make('img',{src:editorArtUrl(a.art)??'',alt:'',loading:'lazy'}),a.name);return b;
+ }));
+}
+function choose(a){
+ if(assigning){
+  assigning=false;const sel=stage.selection();
+  change(m=>{
+   const p=elementOf(m,sel);if(!p)return;
+   p.art=a.art;delete p.source;delete p.file;
+   if(sel.kind==='scenery'){p.width??=a.width;p.height??=a.height;}else{p.width=a.width;p.height=a.height;}
+  });
+  renderLibrary();status('Zmieniono wygląd. Zapisz mapy.');return;
+ }
+ ui.asset=a;ui.assetKind=a.npc?'npc':'scenery';el('assetKind').value=ui.assetKind;
+ setTool('prop');
+}
+el('libraryGroup').onchange=()=>{el('librarySearch').value='';renderLibrary();};
+el('librarySearch').oninput=renderLibrary;
+el('assetKind').onchange=()=>{ui.assetKind=el('assetKind').value;};
+function includeAsset(a){
+ if(customAssets.some(v=>v.art===a.path))return;
+ const scale=Math.min(1,128/Math.max(a.width,a.height));
+ customAssets.push({key:a.path,name:a.name,group:'Własne grafiki',custom:true,npc:false,art:a.path,width:Math.max(1,Math.round(a.width*scale)),height:Math.max(1,Math.round(a.height*scale))});
+}
+el('mapArtUpload').onclick=()=>void run(async()=>{
+ const a=await uploadPng(el('mapArtFile').files[0],token,embedded?request:undefined);includeAsset(a);fillGroups();
+ el('mapArtFile').value='';el('libraryGroup').value='custom';el('librarySearch').value='';renderLibrary();
+ status('Grafika dodana do „Własne grafiki”. Kliknij ją, aby postawić.');
+});
+
+// --- Właściwości zaznaczenia ---
+const portalKey=p=>p.portalId||('xy:'+p.x+':'+p.y);
+function renderElementSelect(){
+ const map=currentMap(),rows=[['','— nic —']];
+ if(map){
+  for(const kind of ['spawn','mobs','boss','dungeon','city'])if(map[kind])rows.push([kind+':',kindNames[kind]]);
+  for(const kind of ['npc','portals','scenery'])(map[kind]??[]).forEach((p,i)=>{if(!p.edgeTile)rows.push([kind+':'+i,kindNames[kind]+' · '+(p.label||(p.to?mapName(p.to):p.art?.split('/').pop()??i+1))]);});
+ }
+ const sel=stage.selection();
+ fill(el('elementSelect'),rows,sel?sel.kind+':'+(sel.index??''):'');
+}
+el('elementSelect').onchange=()=>{
+ const [kind,index]=el('elementSelect').value.split(':');
+ setTool('select');stage.select(kind?{kind,index:index===''?null:Number(index)}:null);renderInspector();
+};
+function selectElement(sel){stage.select(sel);renderInspector();renderElementSelect();}
+function renderInspector(){
+ const host=el('inspector'),map=currentMap(),sel=stage.selection(),p=elementOf(map,sel);
+ host.replaceChildren();
+ if(!p){host.append(para('Wybierz element na mapie (narzędzie „Wybierz / przesuń”) albo z listy „Wybierz element”.'));return;}
+ const edit=fn=>change(m=>{fn(elementOf(m,sel),m);if(m.geometry)m.geometry.complete=false;});
+ const grid=make('div',{className:'gme-fields'});
+ const field=(label,input)=>{grid.append(make('label',{className:'gme-field'},make('span',{textContent:label}),input));return input;};
+ const text=(label,key)=>field(label,make('input',{value:p[key]??'',maxLength:90,onchange:e=>{const value=e.target.value.trim();edit(t=>{t[key]=value;});}}));
+ const number=(label,value,apply)=>field(label,make('input',{type:'number',value:value??'',onchange:e=>{const n=e.target.valueAsNumber;if(!Number.isFinite(n)){renderInspector();return;}apply(n);}}));
+ const pick=(label,rows,value,apply)=>{const select=make('select');fill(select,value&&!rows.some(r=>r[0]===value)?[...rows,[value,value+' (brak w katalogu)']]:rows,value??'');select.onchange=()=>apply(select.value);return field(label,select);};
+ const position=()=>{
+  // Portal bez ID jest wskazywany po pozycji: nadaj ID przed przesunięciem.
+  const move=(axis,n)=>edit(t=>{if(sel.kind==='portals')t.portalId??=portalKey(t);t[axis]=n;});
+  number('X',p.x,n=>move('x',n));
+  number('Y',p.y,n=>move('y',n));
+ };
+ const clampSize=n=>Math.max(1,Math.min(3200,n));
+ const size=([width,height])=>{
+  number('Szerokość grafiki',p.width??width,n=>edit(t=>{t.width=clampSize(n);t.height??=height;}));
+  number('Wysokość grafiki',p.height??height,n=>edit(t=>{t.height=clampSize(n);t.width??=width;}));
+  number('Obrót (stopnie)',p.rotation??0,n=>edit(t=>{t.rotation=((n%360)+360)%360;t.width??=width;t.height??=height;}));
+ };
+ const art=()=>{
+  const row=make('div',{className:'gme-row'}),url=editorArtUrl(p.art);
+  if(url){const image=make('img',{src:url,alt:'Obecny wygląd'});image.style.cssText='width:72px;height:72px;object-fit:contain';row.append(image);}
+  row.append(button('🖼 Zmień grafikę',()=>{assigning=true;el('libraryPanel').open=true;if(sel.kind!=='scenery'&&el('libraryGroup').value==='objects')el('libraryGroup').value='npc';renderLibrary();el('libraryPanel').scrollIntoView({block:'nearest'});}));
+  if(p.art&&sel.kind!=='scenery')row.append(button('Usuń grafikę',()=>edit(t=>{delete t.art;delete t.source;})));
+  return row;
+ };
+ const actions=make('div',{className:'gme-row'});
+ host.append(make('strong',{textContent:kindNames[sel.kind]+(p.label?' · '+p.label:'')}));
+ if(sel.kind==='block'){
+  ['Lewo','Góra','Prawo','Dół'].forEach((label,i)=>number(label,p[i],n=>{const next=[...p];next[i]=n;if(next[0]>=next[2]||next[1]>=next[3]){status('Nieprawidłowy prostokąt.');renderInspector();return;}edit(t=>{t[i]=n;});}));
+ }else if(sel.kind==='circle'){position();number('Promień',p.r,n=>edit(t=>{t.r=Math.max(1,n);}));}
+ else if(sel.kind==='spawn')position();
+ else if(sel.kind==='npc'){
+  host.append(art());
+  text('Nazwa (widoczna w grze)','label');position();size([34,49]);
+  pick('Quest tej postaci',[['','Brak'],...content.quests().map(q=>[q.id,q.data.name])],p.questId,value=>edit(t=>{if(value)t.questId=value;else delete t.questId;}));
+  if(p.questId)actions.append(button('✎ Edytuj dialogi i quest',()=>openTab('quests',{questId:p.questId})));
+  actions.append(button('+ Nowy quest dla tej postaci',()=>void run(async()=>{
+   const id=await content.newQuest(selected);if(!id)return;
+   changeMap(selected,m=>{elementOf(m,sel).questId=id;});
+   openTab('quests',{questId:id});status('Dodano quest i przypisano do postaci. Zapisz mapy.');
+  })));
+ }else if(sel.kind==='scenery'&&p.edgeTile){host.append(para('Element obramowania. Usuń go gumką obramowania lub prawym przyciskiem.'));}
+ else if(sel.kind==='scenery'){
+  host.append(art());
+  text('Nazwa (tylko dla Ciebie)','label');position();size([p.width,p.height]);
+  pick('Warstwa',[['below','Pod postacią'],['above','Nad postacią']],(p.editorLayer??0)>=20?'above':'below',value=>edit(t=>{t.editorLayer=value==='above'?30:0;}));
+  number('Kolejność rysowania (-100…100)',p.editorLayer??0,n=>edit(t=>{t.editorLayer=Math.max(-100,Math.min(100,Math.round(n)));}));
+  pick('Animacja',[['','Brak'],['campfire','Ognisko'],['fire','Ogień'],['smoke','Dym'],['fireflies','Świetliki'],['ripple','Kręgi na wodzie'],['waterfall','Wodospad']],p.effect??'',value=>edit(t=>{if(value)t.effect=value;else delete t.effect;}));
+  actions.append(button('👤 Zamień na NPC (może mieć quest)',()=>{
+   if(change(m=>{
+    const t=m.scenery.splice(sel.index,1)[0];
+    const inside=(n,cells)=>Math.max(0,Math.min(cells*32-1,Math.round(n)));
+    (m.npc??=[]).push({x:inside(t.x+t.width/2,m.sizeX),y:inside(t.y+t.height,m.sizeY),label:t.label||'NPC',art:t.art,width:t.width,height:t.height,...(t.questId?{questId:t.questId}:{}),...(t.source?{source:t.source}:{}),...(t.rotation?{rotation:t.rotation}:{})});
+    if(m.geometry)m.geometry.complete=false;
+   }))selectElement({kind:'npc',index:currentMap().npc.length-1});
+  }));
+ }else if(sel.kind==='portals')portalFields(host,actions,{map,sel,p,edit,text,position,number,pick});
+ else{
+  host.append(art());
+  text('Nazwa na mapie','label');position();size([36,36]);
+  if(sel.kind==='mobs'||sel.kind==='boss'){
+   const mode=sel.kind==='boss'?'boss':'mob';
+   const rows=content.enemies().filter(d=>d.data.mode===mode&&d.data.mapId===map.id).sort((a,b)=>(a.data.variant??0)-(b.data.variant??0));
+   const box=make('div',{className:'gme-row'},make('strong',{textContent:'Przeciwnicy w tym punkcie:'}));
+   for(const d of rows){
+    const input=make('input',{type:'checkbox',checked:p.encounterIds?p.encounterIds.includes(d.id):true});
+    input.dataset.id=d.id;
+    input.onchange=()=>{
+     const ids=[...box.querySelectorAll('input:checked')].map(i=>i.dataset.id);
+     if(!ids.length){status('Zostaw co najmniej jednego przeciwnika.');renderInspector();return;}
+     edit(t=>{if(ids.length===rows.length)delete t.encounterIds;else t.encounterIds=ids;});
+    };
+    box.append(make('label',{},input,' '+d.data.name+' (poz. '+d.data.level+')'));
+   }
+   if(!rows.length)box.append('brak — utwórz ich w zakładce „Moby i bossowie”.');
+   host.append(box);
+   actions.append(button('✎ Edytuj przeciwników tej mapy',()=>openTab('enemies',{mapId:map.id,enemyMode:mode})));
+  }
+ }
+ if(['npc','scenery'].includes(sel.kind)&&!p.edgeTile)actions.append(button('⧉ Duplikuj',()=>{
+  if(change(m=>{
+   const copy=structuredClone(m[sel.kind][sel.index]);copy.x=Math.min(m.sizeX*32-1,copy.x+32);delete copy.id;delete copy.npcId;delete copy.questId;
+   m[sel.kind].push(copy);if(m.geometry)m.geometry.complete=false;
+  }))selectElement({kind:sel.kind,index:currentMap()[sel.kind].length-1});
+ }));
+ actions.append(button('🗑 Usuń',removeSelection,{className:'danger'}));
+ // Siatka pól po funkcjach: portal dodaje podgląd pod nimi.
+ host.insertBefore(grid,host.querySelector('[data-after-fields]'));
+ host.append(actions);
+}
+function portalFields(host,actions,{map,sel,p,edit,text,position,number,pick}){
+ const dest=maps().find(m=>m.id===p.to);
+ const mode=p.arrivalMode==='portal'?'portal':p.arrivalMode==='spawn'?'spawn':p.destinationArrival?'point':'legacy';
+ text('Nazwa portalu','label');position();
+ pick('Prowadzi do mapy',maps().filter(m=>m.id!==map.id).map(m=>[m.id,m.name]),p.to,value=>edit(t=>{t.to=value;delete t.targetPortalId;delete t.destinationArrival;t.arrivalMode='spawn';}));
+ pick('Miejsce przybycia',[['spawn','Start mapy docelowej'],['portal','Wybrany portal'],['point','Własny punkt'],['legacy','Dotychczasowe (oryginalne)']],mode,value=>edit(t=>{
+  delete t.arrivalMode;delete t.targetPortalId;delete t.destinationArrival;
+  if(value==='spawn')t.arrivalMode='spawn';
+  else if(value==='portal'){
+   const back=dest?.portals?.find(x=>x.to===map.id);
+   if(!back){status('Mapa docelowa nie ma portalu powrotnego. Użyj „Połącz w drugą stronę”.');t.arrivalMode='spawn';return;}
+   t.arrivalMode='portal';t.targetPortalId=portalKey(back);
+  }else if(value==='point')t.destinationArrival={x:Math.round(dest?.spawn?.x??64),y:Math.round(dest?.spawn?.y??64)};
+ }));
+ if(mode==='portal')pick('Portal docelowy',(dest?.portals??[]).map(t=>[portalKey(t),(t.label||'→ '+mapName(t.to))+' ('+Math.round(t.x)+', '+Math.round(t.y)+')']),p.targetPortalId,value=>edit(t=>{t.targetPortalId=value;}));
+ number('Wymagany poziom (0 = brak)',p.requiredLevel??0,n=>edit(t=>{if(n>0)t.requiredLevel=Math.round(n);else delete t.requiredLevel;}));
+ pick('Wymagany quest',[['','Brak'],...content.quests().map(q=>[q.id,q.data.name])],p.requiredQuestId,value=>edit(t=>{delete t.requiredQuestStep;if(value)t.requiredQuestId=value;else delete t.requiredQuestId;}));
+ if(p.requiredQuestId){
+  const steps=content.quests().find(q=>q.id===p.requiredQuestId)?.data.steps??[];
+  pick('Od którego etapu',[['','Po ukończeniu questa'],...steps.map((s,i)=>[String(i),'Etap '+(i+1)])],p.requiredQuestStep===undefined?'':String(p.requiredQuestStep),value=>edit(t=>{if(value==='')delete t.requiredQuestStep;else t.requiredQuestStep=Number(value);}));
+ }
+ if(mode==='point'&&dest){
+  const canvas=make('canvas',{className:'gme-preview'});canvas.setAttribute('aria-label','Wybór miejsca przybycia');
+  let scale=1;
+  const paint=()=>{
+   scale=renderMapPreview(canvas,dest,{maxWidth:640,redraw:paint});
+   const ctx=canvas.getContext('2d'),at=p.destinationArrival;ctx.strokeStyle='#f8db70';ctx.lineWidth=3/scale;ctx.beginPath();ctx.arc(at.x,at.y,12,0,Math.PI*2);ctx.stroke();
+  };
+  paint();
+  canvas.onclick=e=>{const r=canvas.getBoundingClientRect(),x=Math.round((e.clientX-r.left)/r.width*canvas.width/scale),y=Math.round((e.clientY-r.top)/r.height*canvas.height/scale);edit(t=>{t.destinationArrival={...t.destinationArrival,x,y};});};
+  const box=make('div',{},para('Kliknij na mapie „'+dest.name+'”, gdzie gracz ma się pojawić.'),canvas);box.dataset.afterFields='1';
+  host.append(box);
+ }
+ if(dest)actions.append(button('⇄ Połącz w drugą stronę',()=>{
+  try{
+   const next=structuredClone(maps()),source=next.find(m=>m.id===map.id).portals[sel.index];
+   source.portalId??=portalKey(source);delete source.arrivalMode;delete source.targetPortalId;delete source.destinationArrival;
+   const target=next.find(m=>m.id===source.to),free=(target.portals??=[]).find(t=>t.to===map.id&&t.arrivalMode!=='portal');
+   const at=target.spawn??{x:target.sizeX*16,y:target.sizeY*16};
+   replaceMaps(linkReturnPortal(next,{sourceId:map.id,portalId:source.portalId,...(free?{targetPortalId:portalKey(free)}:{x:Math.min(target.sizeX*32-32,at.x+96),y:at.y,newId:crypto.randomUUID()})}));
+   status(free?'Połączono z istniejącym portalem powrotnym.':'Dodano portal powrotny obok startu mapy docelowej — przesuń go w wybrane miejsce.');
+  }catch(e){status(e.message);}
+ }),button('Otwórz mapę docelową',()=>{selected=dest.id;stage.select(null);renderAll();}));
+}
+
+// --- JSON ---
+el('definition').oninput=()=>{fieldDirty=true;controls();};
+el('revert').onclick=()=>{renderSettings();controls();};
+el('apply').onclick=()=>{
+ try{
+  const map=JSON.parse(el('definition').value);
+  if(map?.id!==selected||typeof map.name!=='string'||!map.name.trim())throw Error('Nie zmieniaj identyfikatora mapy; nazwa jest wymagana.');
+  validateMapMarkers(map);if(map.geometry)map.geometry.complete=false;
+  checkpoint();project.maps[project.maps.findIndex(m=>m.id===selected)]=map;dirty=true;stage.select(null);renderAll();status('Zastosowano lokalnie. Zapisz mapy.');
+ }catch(e){status(messages[e.message]??e.message);}
+ controls();
+};
+
+// --- Zakładki ---
+const content=createContentTabs({
+ request,
+ hosts:{quests:document.querySelector('[data-pane=quests]'),enemies:document.querySelector('[data-pane=enemies]'),pickups:document.querySelector('[data-pane=pickups]')},
+ maps,
+ selectedMapId:()=>selected,
+ changeMap,
+ drawPreview:(canvas,map,options)=>renderMapPreview(canvas,map,options),
+ status,
+ onContentChanged:(revision,definitions)=>{if(embedded)window.parent.dboCreatorContentChanged?.(revision,definitions);}
+});
+function openTab(next,options={}){
+ tab=next;
+ for(const pane of all('[data-pane]'))pane.hidden=pane.dataset.pane!==next;
+ for(const b of all('[data-tab]'))b.classList.toggle('active',b.dataset.tab===next);
+ if(next==='maps')renderAll();
+ else if(next==='publish')renderWorldGraph();
+ else content.show(next,{mapId:selected,...options});
+ controls();
+}
+for(const b of all('[data-tab]'))b.onclick=()=>openTab(b.dataset.tab);
+
+// --- Narzędzia i widok ---
+function showBlocks(){ui.layers.blocks=true;document.querySelector('[data-layer=blocks]').checked=true;}
+for(const b of all('[data-tool]'))b.onclick=()=>{
+ if(b.dataset.tool==='portal'&&!el('portalTo').value){status('Potrzebna jest druga mapa, do której poprowadzi portal.');return;}
+ if(b.dataset.tool==='block')showBlocks();
+ setTool(b.dataset.tool);
+};
+el('blockShape').onchange=()=>{ui.roundBlock=el('blockShape').value==='circle';showBlocks();setTool('block');};
+el('portalTo').onchange=()=>{ui.portalTo=el('portalTo').value;setTool('portal');};
+for(const input of all('[data-layer]'))input.onchange=()=>{ui.layers[input.dataset.layer]=input.checked;stage.draw();};
+el('animation').onchange=()=>{ui.animation=el('animation').checked;stage.draw();stage.sync();};
+el('zoom').onchange=()=>{ui.zoom=el('zoom').value;stage.draw();};
+el('mapWrap').addEventListener('wheel',e=>{
+ if(!e.ctrlKey)return;e.preventDefault();
+ const steps=['50','100','150','200','300'],i=steps.indexOf(ui.zoom);
+ ui.zoom=steps[Math.max(0,Math.min(steps.length-1,(i<0?1:i)+(e.deltaY<0?1:-1)))];el('zoom').value=ui.zoom;stage.draw();
+},{passive:false});
+window.addEventListener('resize',()=>stage.draw());
+document.addEventListener('keydown',e=>{
+ if(!project)return;
+ const key=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey;
+ if(ctrl&&key==='s'){e.preventDefault();if(tab==='maps'){document.activeElement?.blur();if(!el('save').disabled)el('save').click();}return;}
+ if(tab!=='maps'||stopWalk||e.target.closest?.('input,textarea,select'))return;
+ if(ctrl&&key==='z'){e.preventDefault();if(e.shiftKey)travel(redoStack,undoStack);else travel(undoStack,redoStack);}
+ else if(ctrl&&key==='y'){e.preventDefault();travel(redoStack,undoStack);}
+ else if(key==='delete'){e.preventDefault();removeSelection();}
+ else if(key==='escape'){setTool('select');selectElement(null);renderLibrary();}
+});
+window.addEventListener('beforeunload',e=>{if(dirty||fieldDirty||content.hasUnsaved())e.preventDefault();});
+
+function renderAll(){
+ if(!project)return;
+ if(!currentMap())selected=maps()[0]?.id??null;
+ endWalk();listMaps();renderSettings();renderPalette();stage.setMap(currentMap());renderElementSelect();renderInspector();controls();
 }
 function controls(){
- linkControls();
- portalControls();
- el('geometryReview').disabled=busy||!publicationId;
- el('geometryApprove').disabled=!canApproveGeometry||busy||!publicationId||geometryReview?.publicationId!==publicationId||!geometryReview?.maps?.some(m=>m.ok);
- visual.setDisabled(busy||fieldDirty||!project);
- el('workspace').hidden=!project;el('logout').hidden=!token;
+ const loaded=!!project;
+ el('workspace').hidden=!loaded;el('logout').hidden=!token||embedded;
+ for(const id of ['undo','redo','save'])el(id).hidden=!loaded;
  for(const input of el('login').elements)input.disabled=busy||!!token;
- for(const id of ['search','maps','history','definition','logout','tool','kind','markerLabel','targetMap','tile','asset','newId','newName','newWidth','newHeight','newMap','objectWidth','objectHeight','objectRotation','objectLayer','brushMode','brushRadius','zoom','animation','objectEffect','encounterPicker','bindEncounter','mapArtFile','mapArtUpload'])el(id).disabled=busy;
- const kind=el('kind').value,map=project?.maps.find(m=>m.id===selected);
- el('encounterPicker').disabled=busy||fieldDirty||!['mobs','boss'].includes(kind);
- el('bindEncounter').disabled=busy||fieldDirty||!map?.[kind]||!['mobs','boss'].includes(kind)||!selectedEncounterIds().length;
- el('undo').disabled=busy||fieldDirty||!undoStack.length;
- el('redo').disabled=busy||fieldDirty||!redoStack.length;
+ el('login').hidden=embedded||!!token;
+ stage.setDisabled(busy||fieldDirty||!loaded);
+ el('undo').disabled=busy||fieldDirty||!undoStack.length;el('redo').disabled=busy||fieldDirty||!redoStack.length;
  el('apply').disabled=busy||!selected||!fieldDirty;el('revert').disabled=busy||!fieldDirty;
- el('save').disabled=busy||!dirty||fieldDirty;
- el('reload').disabled=busy;
+ el('save').disabled=busy||!dirty||fieldDirty;el('save').textContent=dirty?'Zapisz mapy ●':'Zapisz mapy';
  el('restore').disabled=busy||!el('history').value||dirty||fieldDirty;
  el('publish').disabled=busy||dirty||fieldDirty||!revisionId||revisionId===publishedRevision;
  el('draftReview').disabled=busy||dirty||fieldDirty||!revisionId;
- el('revision').textContent='Szkic: '+(revisionId??'początkowy')+' • Kandydat: '+(publishedRevision??'brak')+' • Aktywny świat: '+(activeRevision??'początkowy')+(dirty||fieldDirty?' • Niezapisane zmiany':'');
+ el('geometryReview').disabled=busy||!publicationId;
+ el('geometryApprove').disabled=!canApproveGeometry||busy||!publicationId||geometryReview?.publicationId!==publicationId||!geometryReview?.maps?.some(m=>m.ok);
+ for(const id of ['search','maps','reload','newMap','mapArtUpload','logout'])el(id).disabled=busy;
+ el('revision').textContent='Szkic map: '+(revisionId??'początkowy')+' • Kandydat: '+(publishedRevision??'brak')+' • Aktywny świat: '+(activeRevision??'początkowy')+(dirty||fieldDirty?' • Niezapisane zmiany':'');
 }
-function renderMap(){
- const map=project?.maps.find(m=>m.id===selected);
- el('mapTitle').textContent=map?map.name+' ['+map.id+']':'Wybierz mapę';
- el('definition').value=map?JSON.stringify(map,null,2):'';fieldDirty=false;visual.setMap(map??null);
- const oldTarget=el('targetMap').value;el('targetMap').replaceChildren(new Option('Wybierz mapę',''),...(project?.maps??[]).filter(m=>m.id!==selected).map(m=>new Option(m.name,m.id)));el('targetMap').value=oldTarget;renderEncounterPicker();renderPortalEditor();renderWorldGraph();
-}
-function listMaps(){
- const q=el('search').value.trim().toLowerCase();
- const visible=project.maps.filter(m=>(m.name+' '+m.id).toLowerCase().includes(q)||m.id===selected);
- el('maps').replaceChildren(...visible.map(m=>new Option(m.name+' ['+m.id+']',m.id)));
- el('maps').value=selected??'';el('count').textContent=project.maps.length+' map';
-}
-async function load(){
- const [draft,published,history,content,custom]=await Promise.all([request(root),request(root+'/published'),request(root+'/history'),request('/api/v1/gm/content-studio'),request('/api/v1/gm/assets')]);
- assets.splice(0,assets.length,...builtInAssets);for(const a of custom.assets)includeAsset(a);renderAssets();
- questCatalog=content.definitions.filter(d=>d.kind==='quest');
- encounterCatalog=content.definitions.filter(d=>d.kind==='enemy'&&['mob','boss'].includes(d.data.mode));
- project=draft.snapshot;revisionId=draft.revisionId;publicationId=published.publicationId;publishedRevision=published.revisionId;activeRevision=published.activeRevisionId;resetGeometryReview();
- selected=project.maps.some(m=>m.id===selected)?selected:project.maps[0]?.id??null;
- dirty=false;clearHistory();listMaps();renderMap();
+
+// --- Serwer ---
+async function loadHistory(){
+ const history=await request(root+'/history');
  el('history').replaceChildren(...history.revisions.map(r=>new Option(new Date(r.created_at).toLocaleString('pl-PL')+' • '+r.id.slice(0,8),r.id)));
 }
-async function run(fn){if(busy)return;busy=true;controls();status('');try{await fn();}catch(e){status(e.status===409?'Konflikt wersji. Zachowano lokalne zmiany; skopiuj je przed ponownym wczytaniem.':e.message);}finally{busy=false;controls();}}
-el('mapArtUpload').onclick=()=>void run(async()=>{const a=await uploadPng(el('mapArtFile').files[0],token);includeAsset(a);renderAssets();el('asset').value=String(assets.findIndex(v=>v.art===a.path));el('mapArtFile').value='';status('Grafika gotowa do umieszczenia na mapie.');});
-el('login').addEventListener('submit',e=>{e.preventDefault();void run(async()=>{try{const password=el('password').value;el('password').value='';token=(await request('/api/v1/auth/login',{login:el('user').value,password})).token;const account=await request('/api/v1/auth/me');canApproveGeometry=account.roles?.includes('admin')===true;await load();status('Zalogowano.');}catch(e){if(token)try{await request('/api/v1/auth/logout',{});}catch{}token=null;project=null;canApproveGeometry=false;throw e;}});});
-el('logout').addEventListener('click',()=>{if((dirty||fieldDirty)&&!confirm('Odrzucić niezapisane zmiany?'))return;void run(async()=>{try{await request('/api/v1/auth/logout',{});}finally{clearHistory();visual.setMap(null);token=null;project=null;canApproveGeometry=false;encounterCatalog=[];questCatalog=[];resetGeometryReview();revisionId=null;publicationId=null;publishedRevision=null;activeRevision=null;selected=null;dirty=false;fieldDirty=false;el('definition').value='';el('maps').replaceChildren();el('history').replaceChildren();}});});
-el('newMap').addEventListener('click',()=>{
- if(busy||!project||fieldDirty)return;
- try{const id=el('newId').value.trim();if(project.maps.some(m=>m.id===id))throw Error('ID już istnieje');const m=newTerrainMap({id,name:el('newName').value.trim(),sizeX:Number(el('newWidth').value),sizeY:Number(el('newHeight').value),tile:Number(el('tile').value)});checkpoint();project.maps.push(m);selected=id;dirty=true;listMaps();renderMap();status('Utworzono mapę w szkicu.');}catch(e){status(e.message);}controls();
+async function load(){
+ const [draft,published,custom,catalog]=await Promise.all([request(root),request(root+'/published'),request('/api/v1/gm/assets'),request('/api/v1/gm/content-studio/catalog')]);
+ liveMaps=new Set(catalog.maps.map(m=>m.id));
+ customAssets=[];for(const a of custom.assets)includeAsset(a);
+ project=draft.snapshot;revisionId=draft.revisionId;publicationId=published.publicationId;publishedRevision=published.revisionId;activeRevision=published.activeRevisionId;resetGeometryReview();
+ selected=project.maps.some(m=>m.id===selected)?selected:project.maps[0]?.id??null;
+ dirty=false;fieldDirty=false;undoStack.length=0;redoStack.length=0;
+ await content.load();
+ await loadHistory();
+ fillGroups();renderLibrary();controls();openTab(tab);
+}
+el('login').addEventListener('submit',e=>{e.preventDefault();void run(async()=>{
+ try{
+  const password=el('password').value;el('password').value='';
+  token=(await request('/api/v1/auth/login',{login:el('user').value,password})).token;
+  const account=await request('/api/v1/auth/me');canApproveGeometry=account.roles?.includes('admin')===true;
+  await load();status('Zalogowano.');
+ }catch(e){if(token)try{await request('/api/v1/auth/logout',{});}catch{}token=null;project=null;canApproveGeometry=false;throw e;}
+});});
+el('logout').onclick=()=>{
+ if((dirty||fieldDirty||content.hasUnsaved())&&!confirm('Odrzucić niezapisane zmiany?'))return;
+ void run(async()=>{try{await request('/api/v1/auth/logout',{});}finally{
+  endWalk();content.reset();stage.setMap(null);token=null;project=null;canApproveGeometry=false;resetGeometryReview();
+  revisionId=publicationId=publishedRevision=activeRevision=selected=null;dirty=fieldDirty=false;undoStack.length=0;redoStack.length=0;
+  el('definition').value='';el('maps').replaceChildren();el('history').replaceChildren();tab='maps';
+ }});
+};
+el('undo').onclick=()=>travel(undoStack,redoStack);
+el('redo').onclick=()=>travel(redoStack,undoStack);
+el('save').onclick=()=>void run(async()=>{
+ const sel=stage.selection();
+ const r=await request(root+'/save',{expectedRevisionId:revisionId,snapshot:project});
+ revisionId=r.revisionId;project=r.snapshot;dirty=false;undoStack.length=0;redoStack.length=0;
+ if(tab==='maps'){renderAll();selectElement(sel);}
+ status('Zapisano szkic.');await loadHistory();
 });
-el('search').addEventListener('input',listMaps);
-el('maps').addEventListener('change',()=>{if(fieldDirty&&!confirm('Odrzucić niezastosowaną edycję pola?')){el('maps').value=selected;return;}selected=el('maps').value;renderMap();controls();});
-el('history').addEventListener('change',controls);
-el('definition').addEventListener('input',()=>{fieldDirty=true;controls();});
-el('revert').addEventListener('click',()=>{renderMap();controls();});
-el('apply').addEventListener('click',()=>{try{const map=JSON.parse(el('definition').value);if(map?.id!==selected||typeof map.name!=='string'||!map.name.trim())throw Error('Nie zmieniaj identyfikatora mapy; nazwa jest wymagana.');validateMapMarkers(map);if(map.geometry)map.geometry.complete=false;checkpoint();project.maps[project.maps.findIndex(m=>m.id===selected)]=map;dirty=true;renderMap();listMaps();status('Zastosowano lokalnie. Zapisz szkic.');}catch(e){status(e.message);}controls();});
-el('zoom').addEventListener('input',()=>visual.setZoom(Number(el('zoom').value)));
-el('animation').addEventListener('change',()=>visual.setAnimation(el('animation').checked));
-el('undo').addEventListener('click',()=>travel(undoStack,redoStack));
-el('redo').addEventListener('click',()=>travel(redoStack,undoStack));
-el('save').addEventListener('click',()=>void run(async()=>{const r=await request(root+'/save',{expectedRevisionId:revisionId,snapshot:project});revisionId=r.revisionId;project=r.snapshot;dirty=false;clearHistory();renderMap();listMaps();status('Zapisano szkic.');const history=await request(root+'/history');el('history').replaceChildren(...history.revisions.map(r=>new Option(new Date(r.created_at).toLocaleString('pl-PL')+' • '+r.id.slice(0,8),r.id)));}));
-el('reload').addEventListener('click',()=>{if((dirty||fieldDirty)&&!confirm('Odrzucić niezapisane zmiany?'))return;void run(load);});
-el('restore').addEventListener('click',()=>{if(!confirm('Przywrócić wybraną wersję jako nowy szkic?'))return;void run(async()=>{const r=await request(root+'/restore',{revisionId:el('history').value,expectedRevisionId:revisionId});project=r.snapshot;revisionId=r.revisionId;dirty=false;selected=project.maps.some(m=>m.id===selected)?selected:project.maps[0]?.id??null;listMaps();renderMap();await load();status('Przywrócono szkic.');});});
+el('reload').onclick=()=>{
+ if((dirty||fieldDirty||content.hasUnsaved())&&!confirm('Odrzucić niezapisane zmiany?'))return;
+ void run(load);
+};
+el('history').onchange=controls;
+el('restore').onclick=()=>{
+ if(content.hasUnsaved()&&!confirm('Odrzucić niezapisane zmiany w questach, przeciwnikach i przedmiotach?'))return;
+ if(!confirm('Przywrócić wybraną wersję jako nowy szkic?'))return;
+ void run(async()=>{await request(root+'/restore',{revisionId:el('history').value,expectedRevisionId:revisionId});await load();status('Przywrócono szkic.');});
+};
+
+// --- Przegląd i publikacja ---
 function renderStoryReview(host,report){
  if(!report)return;
- const title=document.createElement('p');title.textContent='Analiza fabuły: '+report.completedQuests+'/'+report.questCount+' potencjalnie ukończalnych misji, '+report.reachableMaps.length+' dostępnych map, '+report.warningCount+' ostrzeżeń.';host.append(title);
- const note=document.createElement('p');note.textContent='Symulacja logiczna, nie pełny test gry. Zakłada możliwość zdobycia poziomów, przedmiotów i zwycięstw; nie sprawdza drogi powrotnej ani kolizji.';host.append(note);
- for(const w of report.warnings){const p=document.createElement('p');p.textContent=w.id+(w.step===null?'':' · etap '+(w.step+1))+' · '+w.code+(w.target?' · '+w.target:'');host.append(p);}
- if(report.status==='inconclusive'||report.truncated){const p=document.createElement('p');p.textContent='Raport niepełny – wymagana dodatkowa kontrola.';host.append(p);}
+ host.append(para('Analiza fabuły: '+report.completedQuests+'/'+report.questCount+' potencjalnie ukończalnych misji, '+report.reachableMaps.length+' dostępnych map, '+report.warningCount+' ostrzeżeń.',''),
+  para('Symulacja logiczna, nie pełny test gry. Zakłada możliwość zdobycia poziomów, przedmiotów i zwycięstw; nie sprawdza drogi powrotnej ani kolizji.'),
+  ...report.warnings.map(w=>para(w.id+(w.step===null?'':' · etap '+(w.step+1))+' · '+w.code+(w.target?' · '+w.target:''))));
+ if(report.status==='inconclusive'||report.truncated)host.append(para('Raport niepełny – wymagana dodatkowa kontrola.'));
 }
 function renderConnectivity(host,report){
  if(!report)return;
- const p=document.createElement('p');p.textContent='Przechodniość (siatka '+report.step+' px): '+report.mapResults.filter(m=>m.status==='sampled').length+'/'+report.mapResults.length+' map, '+report.targetsChecked+' punktów, '+report.warningCount+' ostrzeżeń.';host.append(p);
- const note=document.createElement('p');note.textContent='Brak znalezionej trasy nie dowodzi blokady. Wąskie przejścia wymagają ręcznej kontroli; trasy portalowe pomijają bramki poziomu, misji i teleporty fabularne. Punkty misji są informacyjne.';host.append(note);
  const labels={entry_path_not_found:'Nie znaleziono połączenia od miejsca wejścia',portal_path_not_found_from_entry:'Nie znaleziono drogi do portalu od co najmniej jednego wejścia',portal_interaction_not_found:'Nie znaleziono dostępnego punktu portalu',connectivity_budget_exhausted:'Przekroczono limit analizy',no_sampled_portal_route_from_starter:'Nie znaleziono trasy portalowej od startu'};
- for(const w of report.warnings){const line=document.createElement('p');line.textContent=(labels[w.code]??w.code)+' · '+w.mapId+(w.target?' · '+w.target:'');host.append(line);}
- if(report.truncated){const p=document.createElement('p');p.textContent='Raport ograniczony przez limit analizy lub liczby ostrzeżeń.';host.append(p);}
+ host.append(para('Przechodniość (siatka '+report.step+' px): '+report.mapResults.filter(m=>m.status==='sampled').length+'/'+report.mapResults.length+' map, '+report.targetsChecked+' punktów, '+report.warningCount+' ostrzeżeń.',''),
+  para('Brak znalezionej trasy nie dowodzi blokady. Wąskie przejścia wymagają ręcznej kontroli; trasy portalowe pomijają bramki poziomu, misji i teleporty fabularne. Punkty misji są informacyjne.'),
+  ...report.warnings.map(w=>para((labels[w.code]??w.code)+' · '+mapName(w.mapId)+(w.target?' · '+w.target:''))));
+ if(report.truncated)host.append(para('Raport ograniczony przez limit analizy lub liczby ostrzeżeń.'));
 }
 el('draftReview').onclick=()=>void run(async()=>{
- const report=await request(root+'/draft-review',{revisionId});
- el('draftReport').replaceChildren();
- const summary=document.createElement('p');
- summary.textContent='Geometria: '+report.maps.filter(m=>m.ok).length+' / '+report.maps.length+'; powiązania: '+report.issues.length+'; '+(report.publicationBlocked?'publikacja zablokowana przez pozycje, start postaci lub aktywne misje.':'brak blokujących konfliktów świata.');
- el('draftReport').append(summary);
- for(const m of report.maps.filter(m=>!m.ok))for(const issue of m.issues){const p=document.createElement('p');p.textContent=m.mapId+' · '+issue;el('draftReport').append(p);}
- for(const issue of report.issues){const p=document.createElement('p');p.textContent=issue.code+' · '+issue.mapId+(issue.target?' · '+issue.target:'')+(issue.affected?' · postaci: '+issue.affected:'');el('draftReport').append(p);}
- renderConnectivity(el('draftReport'),report.connectivity);renderStoryReview(el('draftReport'),report.story);
+ const report=await request(root+'/draft-review',{revisionId}),host=el('draftReport');
+ host.replaceChildren(para('Geometria: '+report.maps.filter(m=>m.ok).length+' / '+report.maps.length+'; powiązania: '+report.issues.length+'; '+(report.publicationBlocked?'publikacja zablokowana przez pozycje, start postaci lub aktywne misje.':'brak blokujących konfliktów świata.'),''));
+ for(const m of report.maps.filter(m=>!m.ok))for(const issue of m.issues)host.append(para(mapName(m.mapId)+' · '+issue));
+ for(const issue of report.issues)host.append(para(issue.code+' · '+mapName(issue.mapId)+(issue.target?' · '+issue.target:'')+(issue.affected?' · postaci: '+issue.affected:'')));
+ renderConnectivity(host,report.connectivity);renderStoryReview(host,report.story);
  status('Sprawdzono zapisany szkic. Wyniki nie zatwierdzają geometrii.');
 });
-el('publish').addEventListener('click',()=>{if(!confirm('Zapisać kandydata do publikacji? Aktywny świat zmieni się dopiero po zatwierdzeniu geometrii przez administratora.'))return;void run(async()=>{const r=await request(root+'/publish',{revisionId,expectedPublicationId:publicationId});publicationId=r.publicationId;publishedRevision=r.revisionId;resetGeometryReview();status('Zapisano kandydata. Aktywny świat pozostaje bez zmian.');});});
-
-function selectedEncounterIds(){return Array.from(el('encounterPicker').selectedOptions,o=>o.value);}
-function renderEncounterPicker(){
- const kind=el('kind').value,map=project?.maps.find(m=>m.id===selected);
- const mode=kind==='mobs'?'mob':kind==='boss'?'boss':null;
- const rows=mode&&map?encounterCatalog.filter(d=>d.data.mode===mode&&d.data.mapId===map.id).sort((a,b)=>(a.data.variant??0)-(b.data.variant??0)):[];
- const bound=map?.[kind]?.encounterIds;
- const picker=el('encounterPicker');
- picker.replaceChildren(...rows.map(d=>{const o=new Option(d.data.name+' • poziom '+d.data.level,d.id);o.selected=bound?bound.includes(d.id):true;return o;}));
- el('encounterInfo').textContent=!mode?'Wybierz Expowisko lub Boss.':!rows.length?'Brak opublikowanych przeciwników tej mapy. Utwórz ich w Content Studio.':bound?'Przypisano: '+bound.join(', '):'Domyślne warianty mapy; wybierz i przypisz własny zestaw.';
-}
-el('kind').addEventListener('change',()=>{renderEncounterPicker();controls();});
-el('encounterPicker').addEventListener('change',controls);
-el('bindEncounter').addEventListener('click',()=>{
- const kind=el('kind').value,map=project?.maps.find(m=>m.id===selected),ids=selectedEncounterIds();
- if(busy||fieldDirty||!['mobs','boss'].includes(kind)||!map?.[kind]||!ids.length)return;
- if(ids.length>(kind==='boss'?1:3)){status('Za dużo przeciwników.');return;}
- checkpoint();map[kind].encounterIds=ids;if(map.geometry)map.geometry.complete=false;dirty=true;renderMap();controls();status('Przypisano przeciwników do punktu w szkicu.');
-});
-
-
+el('publish').onclick=()=>{
+ if(!confirm('Zapisać kandydata do publikacji? Aktywny świat zmieni się dopiero po zatwierdzeniu geometrii przez administratora.'))return;
+ void run(async()=>{const r=await request(root+'/publish',{revisionId,expectedPublicationId:publicationId});publicationId=r.publicationId;publishedRevision=r.revisionId;resetGeometryReview();status('Zapisano kandydata. Aktywny świat pozostaje bez zmian.');});
+};
 function resetGeometryReview(){geometryReview=null;el('geometryReport').replaceChildren();el('geometrySummary').textContent='';}
 function renderGeometryReview(review,approved=null){
  const rows=review.maps??[],valid=rows.filter(m=>m.ok).length;
  el('geometrySummary').textContent=approved?'Zatwierdzono '+approved.length+' map.':'Poprawne mapy: '+valid+' / '+rows.length+'.';
  const host=el('geometryReport');host.replaceChildren();
- const messages={invalid_geometry:'Nieprawidłowa geometria',blocked_or_missing_spawn:'Brak dostępnego punktu startowego',blocked_portal:'Zablokowany portal',missing_destination_geometry:'Brak geometrii mapy docelowej',blocked_or_missing_arrival:'Zablokowane lub brakujące miejsce docelowe'};
+ const labels={invalid_geometry:'Nieprawidłowa geometria',blocked_or_missing_spawn:'Brak dostępnego punktu startowego',blocked_portal:'Zablokowany portal',missing_destination_geometry:'Brak geometrii mapy docelowej',blocked_or_missing_arrival:'Zablokowane lub brakujące miejsce docelowe'};
  for(const row of rows){
-  const block=document.createElement('section'),title=document.createElement('strong');
-  title.textContent=(row.ok?'✓ ':'✗ ')+(project?.maps.find(m=>m.id===row.mapId)?.name??row.mapId);block.append(title);
-  if(row.issues?.length){const list=document.createElement('ul');for(const issue of row.issues){const li=document.createElement('li'),[kind,...rest]=issue.split(':');li.textContent=(messages[kind]??kind)+(rest.length?' — '+rest.join(':'):'');list.append(li);}block.append(list);}
+  const block=make('div',{},make('strong',{textContent:(row.ok?'✓ ':'✗ ')+mapName(row.mapId)}));
+  if(row.issues?.length)block.append(make('ul',{},...row.issues.map(issue=>{const [kind,...rest]=issue.split(':');return make('li',{textContent:(labels[kind]??kind)+(rest.length?' — '+rest.join(':'):'')});})));
   host.append(block);
  }
 }
@@ -165,165 +674,26 @@ el('geometryReview').onclick=()=>void run(async()=>{
 });
 el('geometryApprove').onclick=()=>{
  if(!canApproveGeometry||!geometryReview||geometryReview.publicationId!==publicationId||!confirm('Aktywować zatwierdzone mapy? Serwer ponownie sprawdzi pozycje graczy i aktywne zadania.'))return;
- void run(async()=>{const result=await request(root+'/geometry-approve',{publicationId});geometryReview=result.review;geometryReview.publicationId=result.publicationId;renderGeometryReview(geometryReview,result.approvedMapIds);activeRevision=publishedRevision;status('Aktywowano zatwierdzoną wersję map.');});
+ void run(async()=>{const result=await request(root+'/geometry-approve',{publicationId});geometryReview=result.review;geometryReview.publicationId=result.publicationId;renderGeometryReview(geometryReview,result.approvedMapIds);activeRevision=publishedRevision;for(const id of result.approvedMapIds)liveMaps.add(id);status('Aktywowano zatwierdzoną wersję map.');});
 };
-
-
-function portalKey(p){return p.portalId||('xy:'+p.x+':'+p.y);}
-function currentPortal(){return project?.maps.find(m=>m.id===selected)?.portals?.find(p=>portalKey(p)===el('portalEdit').value);}
-function renderPortalEditor(){
- const map=project?.maps.find(m=>m.id===selected),picker=el('portalEdit'),old=picker.value;
- picker.replaceChildren(new Option('Wybierz portal',''),...(map?.portals??[]).map(p=>new Option((p.label??p.to)+' — '+p.x+', '+p.y,portalKey(p))));
- if([...picker.options].some(o=>o.value===old))picker.value=old;
- renderPortalFields();
-}
-function renderPortalFields(){
- const p=currentPortal(),dest=project?.maps.find(m=>m.id===p?.to);
- el('portalLevel').value=p?.requiredLevel??'';
- el('portalQuest').replaceChildren(new Option('Bez wymagań',''),...questCatalog.map(q=>new Option(q.data.name??q.id,q.id)));
- if(p?.requiredQuestId&&!questCatalog.some(q=>q.id===p.requiredQuestId))el('portalQuest').append(new Option(p.requiredQuestId+' (brak w katalogu)',p.requiredQuestId));
- el('portalQuest').value=p?.requiredQuestId??'';
- el('portalStep').value=p?.requiredQuestStep??'';
- el('portalArrivalMode').value=p?.arrivalMode==='portal'?'portal':p?.arrivalMode==='spawn'?'spawn':p?.destinationArrival?'point':'legacy';
- el('portalTarget').replaceChildren(new Option('Wybierz portal',''),...(dest?.portals??[]).map(t=>new Option((t.label??t.to)+' — '+t.x+', '+t.y,portalKey(t))));
- el('portalTarget').value=p?.targetPortalId??'';
- el('portalX').value=p?.destinationArrival?.x??'';
- el('portalY').value=p?.destinationArrival?.y??'';
-}
-function portalControls(){
- drawPortalPreview();
- const locked=busy||fieldDirty||!currentPortal(),mode=el('portalArrivalMode').value;
- el('portalEdit').disabled=busy||fieldDirty||!project;
- for(const id of ['portalLevel','portalQuest','portalArrivalMode','portalApply'])el(id).disabled=locked;
- el('portalStep').disabled=locked||!el('portalQuest').value;
- el('portalTarget').disabled=locked||mode!=='portal';
- for(const id of ['portalX','portalY'])el(id).disabled=locked||mode!=='point';
-}
-el('portalEdit').onchange=()=>{renderPortalFields();controls();};
-el('portalArrivalMode').onchange=controls;
-el('portalX').oninput=drawPortalPreview;el('portalY').oninput=drawPortalPreview;
-el('portalQuest').onchange=()=>{if(!el('portalQuest').value)el('portalStep').value='';controls();};
-el('portalApply').onclick=()=>{
- try{
-  const p=currentPortal(),map=project?.maps.find(m=>m.id===selected),dest=project?.maps.find(m=>m.id===p?.to);
-  if(busy||fieldDirty||!p||!dest)return;
-  const patch=structuredClone(p),level=el('portalLevel').value,quest=el('portalQuest').value,step=el('portalStep').value,mode=el('portalArrivalMode').value;
-  delete patch.requiredLevel;delete patch.requiredQuestId;delete patch.requiredQuestStep;
-  if(level!==''){const n=Number(level);if(!Number.isSafeInteger(n)||n<1||n>2147483647)throw Error('Nieprawidłowy poziom.');patch.requiredLevel=n;}
-  if(quest){patch.requiredQuestId=quest;if(step!==''){const n=Number(step),q=questCatalog.find(q=>q.id===quest);if(!Number.isInteger(n)||n<0||n>500||(q&&n>q.data.steps.length))throw Error('Nieprawidłowy etap questa.');patch.requiredQuestStep=n;}}
-  if(mode!=='legacy'){delete patch.arrivalMode;delete patch.targetPortalId;delete patch.destinationArrival;
-   if(mode==='portal'){const key=el('portalTarget').value;if(!dest.portals?.some(t=>portalKey(t)===key))throw Error('Wybierz portal docelowy.');patch.arrivalMode='portal';patch.targetPortalId=key;}
-   else if(mode==='spawn')patch.arrivalMode='spawn';
-   else {const x=el('portalX').valueAsNumber,y=el('portalY').valueAsNumber;if(![x,y].every(Number.isFinite)||x<0||y<0||x>=dest.sizeX*32||y>=dest.sizeY*32)throw Error('Punkt docelowy poza mapą.');patch.destinationArrival={x,y};}
-  }else{delete patch.arrivalMode;delete patch.targetPortalId;delete patch.destinationArrival;}
-  checkpoint();map.portals[map.portals.indexOf(p)]=patch;if(map.geometry)map.geometry.complete=false;dirty=true;renderMap();controls();status('Zastosowano konfigurację portalu w szkicu.');
- }catch(e){status(e.message);}
-};
-
-
-const portalImages=new Map();
-function portalPreviewImage(art){
- if(typeof art!=='string'||!art.startsWith('assets/'))return null;
- const relative=art.slice(7);
- if(!/\.(png|webp|jpe?g)$/i.test(relative)||!relative.split('/').every(p=>/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/.test(p)))return null;
- if(!portalImages.has(relative)){
-  const img=new Image();img.onload=()=>drawPortalPreview();img.src='/world-editor-art/'+relative;portalImages.set(relative,img);
- }
- const img=portalImages.get(relative);return img.complete&&img.naturalWidth?img:null;
-}
-function drawPortalPreview(){
- const p=currentPortal(),dest=project?.maps.find(m=>m.id===p?.to);
- const visible=!!dest&&el('portalArrivalMode').value==='point';
- el('portalDestinationPreview').hidden=!visible;
- if(!visible)return;
- const canvas=el('portalPreviewCanvas'),ctx=canvas.getContext('2d'),w=dest.sizeX*32,h=dest.sizeY*32;
- if(!Number.isFinite(w)||!Number.isFinite(h)||w<=0||h<=0||w>3200||h>3200)return;
- const scale=Math.min(1,640/w,380/h);
- canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
- ctx.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);
- ctx.fillStyle='#293b35';ctx.fillRect(0,0,w,h);
- const art=portalPreviewImage(dest.art);if(art&&!dest.terrain)ctx.drawImage(art,0,0,w,h);
- if(dest.terrain?.tiles?.length===dest.sizeX*dest.sizeY&&!globalThis.DBIEditorTerrain.draw(ctx,dest)){
-  for(let y=0;y<dest.sizeY;y++)for(let x=0;x<dest.sizeX;x++){
-   ctx.fillStyle=terrainPalette[dest.terrain.tiles[y*dest.sizeX+x]]?.color??'#555';ctx.fillRect(x*32,y*32,32,32);
-  }
- }
- ctx.fillStyle='#ef525966';
- for(const r of dest.geometry?.blocked??[])ctx.fillRect(r[0],r[1],r[2]-r[0],r[3]-r[1]);
- for(const circle of dest.geometry?.circles??[]){if(![circle.x,circle.y,circle.r].every(Number.isFinite)||circle.r<=0)continue;ctx.beginPath();ctx.arc(circle.x,circle.y,circle.r,0,Math.PI*2);ctx.fill();}
- for(const poly of dest.geometry?.polygons??[]){if(!Array.isArray(poly)||!poly.length)continue;ctx.beginPath();poly.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();}
- for(const marker of [dest.spawn,...(dest.portals??[])]){if(!marker||![marker.x,marker.y].every(Number.isFinite))continue;ctx.fillStyle='#86e38b';ctx.beginPath();ctx.arc(marker.x,marker.y,5/scale,0,Math.PI*2);ctx.fill();}
- const x=el('portalX').valueAsNumber,y=el('portalY').valueAsNumber;
- if([x,y].every(Number.isFinite)&&x>=0&&y>=0&&x<w&&y<h){
-  ctx.strokeStyle='#f8db70';ctx.lineWidth=2/scale;ctx.beginPath();ctx.arc(x,y,8/scale,0,Math.PI*2);ctx.moveTo(x-12/scale,y);ctx.lineTo(x+12/scale,y);ctx.moveTo(x,y-12/scale);ctx.lineTo(x,y+12/scale);ctx.stroke();
-  el('portalPreviewInfo').textContent=dest.name+' • X: '+x+' • Y: '+y+' • Czerwone obszary: kolizje; ostateczny audyt po publikacji.';
- }else el('portalPreviewInfo').textContent=dest.name+' • Wybierz punkt przybycia.';
-}
-el('portalPreviewCanvas').addEventListener('pointerup',e=>{
- if(busy||fieldDirty||el('portalArrivalMode').value!=='point')return;
- const p=currentPortal(),dest=project?.maps.find(m=>m.id===p?.to);if(!dest)return;
- const rect=el('portalPreviewCanvas').getBoundingClientRect();if(!rect.width||!rect.height)return;
- const w=dest.sizeX*32,h=dest.sizeY*32;
- const x=Math.max(0,Math.min(w-.1,Math.round((e.clientX-rect.left)/rect.width*w*10)/10));
- const y=Math.max(0,Math.min(h-.1,Math.round((e.clientY-rect.top)/rect.height*h*10)/10));
- el('portalX').value=String(x);el('portalY').value=String(y);drawPortalPreview();
-});
-
-
 function renderWorldGraph(){
- renderLinkSources();
- const maps=project?.maps??[],picker=el('graphStart'),previous=picker.value;
- picker.replaceChildren(...maps.map(m=>new Option(m.name,m.id)));
- picker.value=maps.some(m=>m.id===previous)?previous:maps.some(m=>m.id==='laguna')?'laguna':maps[0]?.id??'';
+ const picker=el('graphStart'),previous=picker.value;
+ fill(picker,maps().map(m=>[m.id,m.name]),maps().some(m=>m.id===previous)?previous:'laguna');
  const svg=el('graphCanvas'),warnings=el('graphWarnings');svg.replaceChildren();warnings.replaceChildren();
- if(!maps.length){el('graphSummary').textContent='Brak map.';return;}
- const graph=analyzeMapGraph(maps,picker.value),names=new Map(maps.map(m=>[m.id,m.name]));
- const ns='http://www.w3.org/2000/svg',make=(tag,attrs={},label)=>{const n=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(label!==undefined)n.textContent=label;return n;};
+ if(!maps().length){el('graphSummary').textContent='Brak map.';return;}
+ const graph=analyzeMapGraph(maps(),picker.value);
+ const ns='http://www.w3.org/2000/svg',node=(tag,attrs={},label)=>{const n=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(label!==undefined)n.textContent=label;return n;};
  const positions=new Map(),cols=4,w=880;let row=0;
  for(const group of graph.components){group.forEach((id,i)=>positions.set(id,{x:110+(i%cols)*220,y:55+(row+Math.floor(i/cols))*110}));row+=Math.ceil(group.length/cols);}
- svg.setAttribute('width',w);svg.setAttribute('height',Math.max(120,row*110));svg.setAttribute('viewBox','0 0 '+w+' '+Math.max(120,row*110));
- const defs=make('defs'),arrow=make('marker',{id:'worldGraphArrow',markerWidth:8,markerHeight:8,refX:7,refY:4,orient:'auto-start-reverse'});arrow.append(make('path',{d:'M0 0 L8 4 L0 8 Z',fill:'#94a3b8'}));defs.append(arrow);svg.append(defs);
+ const height=Math.max(120,row*110);svg.setAttribute('width',w);svg.setAttribute('height',height);svg.setAttribute('viewBox','0 0 '+w+' '+height);
+ const defs=node('defs'),arrow=node('marker',{id:'worldGraphArrow',markerWidth:8,markerHeight:8,refX:7,refY:4,orient:'auto-start-reverse'});arrow.append(node('path',{d:'M0 0 L8 4 L0 8 Z',fill:'#94a3b8'}));defs.append(arrow);svg.append(defs);
  for(const l of graph.links){const a=positions.get(l.from),b=positions.get(l.to);if(!a||!b)continue;const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(!len)continue;
- const line=make('line',{x1:a.x+dx/len*28,y1:a.y+dy/len*28,x2:b.x-dx/len*28,y2:b.y-dy/len*28,stroke:l.gated?'#d6a84c':'#94a3b8','stroke-width':2,'stroke-dasharray':l.gated?'6 4':'none','marker-end':'url(#worldGraphArrow)'});line.append(make('title',{},l.from+' → '+l.to));svg.append(line);}
- for(const [id,p] of positions){const node=make('g');node.append(make('rect',{x:p.x-86,y:p.y-22,width:172,height:44,rx:7,fill:graph.isolated.includes(id)?'#713b3b':id===picker.value?'#345e45':'#293b50',stroke:'#94a3b8'}));node.append(make('text',{x:p.x,y:p.y+4,'text-anchor':'middle','font-size':11,fill:'#fff'},(names.get(id)??id).slice(0,25)));node.append(make('title',{},names.get(id)??id));svg.append(node);}
- el('graphSummary').textContent=maps.length+' map • '+graph.links.length+' portali • '+graph.components.length+' grup połączeń. Linie przerywane: wymagania. Analiza pomija kolizje i dostęp fabularny.';
- for(const [label,values] of [['Odizolowane',graph.isolated],['Nieosiągalne ze startu',graph.unreachable],['Bez drogi powrotnej',graph.noReturn],['Brakujący cel',graph.missing.map(l=>l.from+' → '+l.to)]]){const p=document.createElement('p');p.textContent=label+': '+(values.length?values.map(id=>names.get(id)??id).join(', '):'brak');warnings.append(p);}
+  const line=node('line',{x1:a.x+dx/len*28,y1:a.y+dy/len*28,x2:b.x-dx/len*28,y2:b.y-dy/len*28,stroke:l.gated?'#d6a84c':'#94a3b8','stroke-width':2,'stroke-dasharray':l.gated?'6 4':'none','marker-end':'url(#worldGraphArrow)'});line.append(node('title',{},l.from+' → '+l.to));svg.append(line);}
+ for(const [id,p] of positions){const g=node('g');g.append(node('rect',{x:p.x-86,y:p.y-22,width:172,height:44,rx:7,fill:graph.isolated.includes(id)?'#713b3b':id===picker.value?'#345e45':'#293b50',stroke:'#94a3b8'}),node('text',{x:p.x,y:p.y+4,'text-anchor':'middle','font-size':11,fill:'#fff'},mapName(id).slice(0,25)),node('title',{},mapName(id)));svg.append(g);}
+ el('graphSummary').textContent=maps().length+' map • '+graph.links.length+' portali • '+graph.components.length+' grup połączeń. Linie przerywane: wymagania. Analiza pomija kolizje i dostęp fabularny.';
+ for(const [label,values] of [['Odizolowane',graph.isolated],['Nieosiągalne ze startu',graph.unreachable],['Bez drogi powrotnej',graph.noReturn],['Brakujący cel',graph.missing.map(l=>l.from+' → '+l.to)]])warnings.append(para(label+': '+(values.length?values.map(mapName).join(', '):'brak')));
 }
-el('graphRefresh').onclick=renderWorldGraph;el('graphStart').onchange=renderWorldGraph;
+el('graphStart').onchange=renderWorldGraph;
 
-
-function selectOptions(id,options){
- const select=el(id),old=select.value;select.replaceChildren(...options.map(([value,label])=>new Option(label,value)));
- if(options.some(([value])=>value===old))select.value=old;
-}
-function linkSource(){return project?.maps.find(m=>m.id===el('linkSource').value);}
-function linkOutbound(){return linkSource()?.portals?.find(p=>portalKey(p)===el('linkOutbound').value);}
-function renderLinkSources(){
- selectOptions('linkSource',(project?.maps??[]).map(m=>[m.id,m.name]));renderLinkOutbound();
-}
-function renderLinkOutbound(){
- selectOptions('linkOutbound',(linkSource()?.portals??[]).map(p=>[portalKey(p),(p.label??p.to)+' — '+p.x+', '+p.y]));renderLinkReturns();
-}
-function renderLinkReturns(){
- const dest=project?.maps.find(m=>m.id===linkOutbound()?.to);
- selectOptions('linkReturn',[['','Utwórz nowy portal'],...(dest?.portals??[]).filter(p=>p.to===linkSource()?.id).map(p=>[portalKey(p),p.x+', '+p.y])]);
- el('linkInfo').textContent=dest?'Mapa docelowa: '+dest.name+' • '+dest.sizeX*32+' × '+dest.sizeY*32+' px.':'Brak mapy docelowej.';
- linkControls();
-}
-function linkControls(){
- const locked=busy||fieldDirty||!project;
- for(const id of ['linkSource','linkOutbound','linkReturn'])el(id).disabled=locked;
- for(const id of ['linkX','linkY'])el(id).disabled=locked||!!el('linkReturn').value;
- el('linkApply').disabled=locked||!linkOutbound();
-}
-el('linkSource').onchange=renderLinkOutbound;el('linkOutbound').onchange=renderLinkReturns;el('linkReturn').onchange=linkControls;
-el('linkApply').onclick=()=>{
- if(busy||fieldDirty||!project)return;
- try{
-  const maps=linkReturnPortal(project.maps,{sourceId:el('linkSource').value,portalId:el('linkOutbound').value,targetPortalId:el('linkReturn').value,x:el('linkX').valueAsNumber,y:el('linkY').valueAsNumber,newId:crypto.randomUUID()});
-  if(!confirm('Powiązać oba portale? Dotychczasowe miejsca przybycia zostaną zastąpione.'))return;
-  checkpoint();project.maps=maps;dirty=true;renderMap();controls();status('Połączono portale w szkicu.');
- }catch(e){status(e.message);}
-};
-
-controls();
+setTool('select');controls();
+if(embedded){document.documentElement.classList.add('embedded');token='parent';void run(async()=>{canApproveGeometry=(await request('/api/v1/auth/me')).roles?.includes('admin')===true;await load();});}

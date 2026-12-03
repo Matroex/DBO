@@ -22,6 +22,41 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-03 — Claude — Panel Twórcy i nowy kreator map zacommitowane
+- Gałąź i commit: engine-v2, commit zawierający ten wpis (na ab9092c); nie wypchnięty.
+- Zrobione: na polecenie właściciela commit całości opisanej w trzech wpisach niżej, które mówią jeszcze „niezacommitowane”.
+- Pliki: bez dalszych zmian w kodzie.
+- Sprawdzone: przejrzana lista plików; brak haseł i kluczy w różnicach.
+- Zostało / uwagi dla drugiego: push i CI nieuruchomione.
+
+## 2026-12-03 — Claude — Nowy kreator map wdrożony do lokalnej gry
+- Gałąź i commit: engine-v2, niezacommitowane (na ab9092c).
+- Zrobione: na polecenie właściciela kopia bazy, przebudowa i uruchomienie lokalnej gry (port 3000). Zawartości nie zmieniałem ani nie publikowałem.
+- Pliki: bez zmian w kodzie. Kopia poza repozytorium: C:/Users/mateu/DBO-kopie/dboidle-przed-kreatorem-20261203-195531.dump. Poprzedni obraz: engine-v2-engine:przed-kreatorem.
+- Sprawdzone: kopia odtwarza się w jednorazowej bazie; po wdrożeniu /ready, /play, /creator i kreator odpowiadają, serwowane pliki zgadzają się z repozytorium, liczby kont, postaci, przedmiotów i wersji bez zmian.
+- Zostało / uwagi dla drugiego: bez nowych migracji, więc powrót to sam stary obraz. W działającej grze nie logowałem się na konto właściciela.
+
+## 2026-12-03 — Claude — Kreator map przebudowany na wzór main
+- Gałąź i commit: engine-v2, niezacommitowane (na ab9092c).
+- Zrobione: nowy układ kreatora (działy jak w main, plansza z paletami obok), przeciąganie, kafelki, obramowania, biblioteka obiektów i 224 NPC, właściwości zaznaczenia, questy/przeciwnicy/przedmioty w tym samym oknie, nowe mapy z portalami. Poprawki po przeglądzie agenta (m.in. panel nie nadpisuje już po cichu pracy z kreatora).
+- Pliki: engine-v2/public/world-editor-*, content-studio.mjs, src/server.mjs (3 trasy), test/world-editor-terrain.test.mjs, world-editor-content.test.mjs, online-process-db.integration.mjs, docs/creator-panel.md.
+- Sprawdzone: składnia i testy jednostkowe, integracyjne z CI oraz creator-release i studio-runtime; ręcznie w przeglądarce na kopii bazy: edycja istniejącej mapy, nowy i istniejący quest, nowa mapa, wydanie, przejście portalem w grze.
+- Zostało / uwagi dla drugiego: nie wdrożone do gry na porcie 3000. Test przeglądarkowy online-process nieuruchomiony (brak Playwrighta). Serwer nie pozwala usunąć aktywnej mapy.
+
+## 2026-12-03 — Claude — Panel Twórcy wdrożony do lokalnej gry
+- Gałąź i commit: engine-v2, niezacommitowane (na ab9092c).
+- Zrobione: na polecenie właściciela kopia bazy, przebudowa i uruchomienie lokalnej gry (port 3000) z migracją 108. Zawartości nie publikowałem.
+- Pliki: bez zmian w kodzie. Kopia poza repozytorium: C:/Users/mateu/DBO-kopie/. Poprzedni obraz: engine-v2-engine:przed-panelem.
+- Sprawdzone: kopia odtwarza się w jednorazowej bazie i przyjmuje migrację; po wdrożeniu /ready, /play, /creator odpowiadają; liczby kont, postaci, przedmiotów i wersji bez zmian.
+- Zostało / uwagi dla drugiego: powrót do starego obrazu wymaga też przywrócenia kopii (migrator odrzuca nieznaną migrację). W działającej grze panelu nie klikałem na koncie właściciela.
+
+## 2026-12-03 — Claude — Panel Twórcy: wydania, mapy, questy, receptury, przeniesienie hostingu
+- Gałąź i commit: engine-v2, niezacommitowane (na ab9092c). Nic nie wdrożone na działającą grę.
+- Zrobione: jedno wejście „Panel Twórcy” z menu GM i /creator; kopiowanie, wycofywanie, usuwanie i „gdzie używane”; cena sprzedaży; waluta i próg kowalstwa w recepturach; parametry ulepszania; formularze zamiast JSON; mapy w panelu (duplikat, tło, wymiary, NPC z misją, spacer testowy); wydanie treści i map w jednej transakcji z porównaniem zmian, historią i przywracaniem; instrukcja właściciela. Naprawiony wcześniejszy błąd: formularz przeciwnika fabularnego w misjach nie wyświetlał się (zdublowane id).
+- Pliki: engine-v2/public/{content-studio,play,world-editor-lab}.*, creator-tools.mjs, json-form.mjs, world-walk.mjs, smith.mjs; src/content/studio-*.mjs i definicje; src/domain/upgrade*.ts; src/inventory/{craft,upgrade}.mjs; src/server.mjs; migrations/108_content_release.sql; test/creator-*.mjs; docs/creator-panel.md; .github/workflows/engine-v2-db.yml.
+- Sprawdzone: testy 513/513; nowy test integracyjny trzech scenariuszy (admin i zwykły gracz przez HTTP); kroki bazodanowe CI i testy trybu online na świeżych bazach; w przeglądarce na kopii bazy (konto admina): materiał i receptura, wytworzenie, nowa mapa, portal, NPC, walka, nagroda raz, przywrócenie; odtworzenie kopii przez compose.online.yaml (zgodne skróty tabel, grafika, restart). Workflow w GitHub Actions nie uruchomiony.
+- Zostało / uwagi dla drugiego: przed użyciem lokalnie trzeba przebudować obraz (migracja 108). W przeglądarce nie klikane: nakładki PNG, tło mapy, formularze reguł (rynek, gildia, zadania), zapis parametrów ulepszania, GM bez admina. Zwykły gracz sprawdzony tylko przez API. Bez rozgałęzień misji i usuwania map (ograniczenia silnika, lista w docs/creator-panel.md). Etykieta portalu bez nazwy pokazuje „portals”.
+
 ## 2026-12-03 — Claude — wymagania walk w questach jak w main
 - Gałąź i commit: engine-v2, niezacommitowane
 - Zrobione: napisy wymagań walk, zależności i wspinaczek z main (np. „Krillin: pokonany” zamiast „island-krillin 0/1”), karta przeciwnika z lupą, styl kafelka z main, tytuły na wyspie bez „— misja”, etap zaczynający się walką ma „⚔ Walcz” i od razu walczy. Samo zaliczanie po stronie serwera było poprawne.

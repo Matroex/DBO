@@ -452,8 +452,7 @@ async function loadGmDestinations(){
  gmStudioAvailable=runtime.modules.contentStudio==='enabled';
  $('gmStudioLink').hidden=!gmStudioAvailable;
  if(!studioWasAvailable||!gmStudioAvailable)selectGmPanel(gmStudioAvailable?'studio':'tools');
- $('gmMapsLink').hidden=runtime.modules.worldEditor!=='enabled';
- $('gmEditorLinks').hidden=$('gmStudioLink').hidden&&$('gmMapsLink').hidden;
+ $('gmEditorLinks').hidden=$('gmStudioLink').hidden;
  options('gmDestination',[['',maps.length?'Wybierz lokację':'Brak zatwierdzonych lokacji'],...maps.map(map=>[map.id,map.name])]);
 }
 $('gmLevelsForm').onsubmit=event=>{

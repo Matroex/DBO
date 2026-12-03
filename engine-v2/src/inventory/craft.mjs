@@ -1,7 +1,7 @@
 import {createHash,randomInt} from 'node:crypto';
 import {changeWallet} from '../economy/wallet.mjs';
 import {defaultBagCapacity,grantItem} from './repository.mjs';
-import {consumeMaterials} from './upgrade.mjs';
+import {consumeMaterials,walletBalances} from './upgrade.mjs';
 import {smithProfessionProgress} from '../../dist/domain/smith-profession.js';
 import {recordSmithExperience,loadSmithRules,smithCheckpoints} from './smith-experience.mjs';
 
@@ -40,6 +40,7 @@ async function getCatalog(db,race){
     Number.isSafeInteger(row.count)&&row.count>=1&&row.count<=4000)||
     new Set(recipe.materials.map(row=>row.id)).size!==recipe.materials.length)continue;
   const quote={name:recipe.name,level:recipe.level,chance:recipe.chance,gold:recipe.gold,
+   ...(recipe.currency&&recipe.currency!=='gold'?{currency:recipe.currency}:{}),...(recipe.minSmithLevel>1?{minSmithLevel:recipe.minSmithLevel}:{}),
    materials:recipe.materials.map(({id,count})=>({id,count})),outputs:recipe.outputs};
   const quoteKey=createHash('sha256').update(JSON.stringify([revision.id,id,quote])).digest('hex');
   recipes.set(id,{...quote,quoteKey});
@@ -55,10 +56,10 @@ export function listCrafts(pool,input){
   const {rows:[progress]}=await db.query('SELECT experience FROM character_smith_progress WHERE character_id=$1',[characterId]);
   const profession=smithProfessionProgress(progress?.experience??0,rules);
   const {rows:[pending]}=await db.query("SELECT operation_id,result FROM craft_attempts WHERE character_id=$1 AND status='pending'",[characterId]);
-  const {rows:[wallet]}=await db.query("SELECT balance FROM wallets WHERE character_id=$1 AND currency_id='gold'",[characterId]);
+  const balances=await walletBalances(db,characterId);
   const {rows:stock}=await db.query('SELECT definition_id,sum(quantity)::text AS quantity FROM inventory_items WHERE character_id=$1 AND bag_slot IS NOT NULL GROUP BY definition_id',[characterId]);
   const counts=new Map(stock.map(row=>[row.definition_id,row.quantity]));
-  return {race,profession,checkpoints:smithCheckpoints(rules),gold:wallet?.balance??'0',pending:pending?{operationId:pending.operation_id,...pending.result}:null,
+  return {race,profession,checkpoints:smithCheckpoints(rules),gold:balances.gold,balances,pending:pending?{operationId:pending.operation_id,...pending.result}:null,
    recipes:[...recipes].map(([id,recipe])=>({id,...recipe,
     outputs:recipe.outputs.map(id=>items.get(id).name),
     outputSlots:[...new Set(recipe.outputs.map(id=>items.get(id).slot).filter(s=>typeof s==='string'))],
@@ -80,8 +81,12 @@ export function attemptCraft(pool,input){
   const {items,recipes,revisionId}=await getCatalog(db,race);
   const recipe=recipes.get(recipeId);
   if(!recipe||recipe.quoteKey!==expectedQuote)throw Error('Upgrade item changed');
+  if(recipe.minSmithLevel){
+   const {rows:[p]}=await db.query('SELECT experience FROM character_smith_progress WHERE character_id=$1',[characterId]);
+   if(smithProfessionProgress(p?.experience??0,await loadSmithRules(db,revisionId)).level<recipe.minSmithLevel)throw Error('Upgrade unavailable');
+  }
   if(recipe.gold){
-   const debit=await changeWallet(db,{characterId,currencyId:'gold',delta:-BigInt(recipe.gold),operationId,reason:'equipment_craft'});
+   const debit=await changeWallet(db,{characterId,currencyId:recipe.currency??'gold',delta:-BigInt(recipe.gold),operationId,reason:'equipment_craft'});
    if(debit.replayed)throw Error('Upgrade operation conflict');
   }
   await consumeMaterials(db,characterId,null,recipe.materials);

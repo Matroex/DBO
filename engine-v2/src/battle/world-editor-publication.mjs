@@ -27,17 +27,23 @@ export class WorldEditorPublication {
   const report=await auditWorldDependencies(this.pool,row.snapshot,{checkConnectivity:true});
   return {publicationId,...report};
  }
- async approveGeometry({publicationId,actorAccountId}){
-  if(!actorAccountId)throw Error('editor_actor_required');
+ async approveGeometry(options){
+  if(!options.actorAccountId)throw Error('editor_actor_required');
   const c=await this.pool.connect();
   try{
    await c.query('BEGIN');
+   const result=await this.approveInTransaction(c,options);
+   await c.query('COMMIT');return result;
+  }catch(e){await c.query('ROLLBACK');if(e.code==='55P03')throw Error('editor_runtime_busy');throw e;}finally{c.release();}
+ }
+ async approveInTransaction(c,{publicationId,actorAccountId}){
+   if(!actorAccountId)throw Error('editor_actor_required');
    await c.query('SELECT pg_advisory_xact_lock(21472038)');
    const {rows:[row]}=await c.query('SELECT p.id,r.snapshot FROM world_editor_publication_head h JOIN world_editor_publications p ON p.id=h.publication_id JOIN world_editor_revisions r ON r.id=p.revision_id WHERE h.singleton=true AND p.id=$1',[publicationId]);
    if(!row)throw Error('editor_publication_conflict');
    const {rows:[existing]}=await c.query('SELECT approved_map_ids FROM world_geometry_approvals WHERE publication_id=$1',[publicationId]);
    const review=reviewWorldGeometry(row.snapshot);
-   if(existing){await c.query('COMMIT');return {publicationId,approvedMapIds:existing.approved_map_ids,review,replayed:true};}
+   if(existing){return {publicationId,approvedMapIds:existing.approved_map_ids,review,replayed:true};}
    // Players may have moved after candidate publication. Recheck at activation, not just staging.
    await c.query('LOCK TABLE character_map_pickup_claims, character_quest_progress, character_world_location IN SHARE MODE NOWAIT');
    const approvedMapIds=review.maps.filter(m=>m.ok).map(m=>m.mapId);
@@ -47,9 +53,7 @@ export class WorldEditorPublication {
    if(compatibility.issues.some(i=>i.code.startsWith('occupied_')))throw Error('editor_occupied_map_conflict');
    if(compatibility.publicationBlocked)throw Error('editor_required_world_conflict');
    await c.query('INSERT INTO world_geometry_approvals(publication_id,actor_account_id,approved_map_ids) VALUES($1,$2,$3) ON CONFLICT(publication_id) DO NOTHING',[publicationId,actorAccountId,approvedMapIds]);
-   await c.query('COMMIT');
    return {publicationId,approvedMapIds,review,replayed:false};
-  }catch(e){await c.query('ROLLBACK');if(e.code==='55P03')throw Error('editor_runtime_busy');throw e;}finally{c.release();}
  }
  // Caller owns the transaction. Keep all validation and locking identical for CLI and editor.
  async publishInTransaction(c,{revisionId,expectedPublicationId=null,actorAccountId}){

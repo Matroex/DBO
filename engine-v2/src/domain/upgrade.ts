@@ -6,8 +6,8 @@ import type {ItemScalingRules} from './item-scaling.js';
 export interface UpgradeDefinition extends ReforgeDefinition {name: string}
 interface Ingredient {id: string; count: number}
 export interface UpgradeOverrides {
-  upgradeRecipes?: Readonly<Record<string, {chance?: number; gold?: number; materials?: unknown; target?: string | null}>>;
-  evolutions?: Readonly<Record<string, {gold?: number; materials?: unknown; target?: string | null}>>;
+  upgradeRecipes?: Readonly<Record<string, {chance?: number; gold?: number; currency?: string; materials?: unknown; target?: string | null}>>;
+  evolutions?: Readonly<Record<string, {gold?: number; currency?: string; materials?: unknown; target?: string | null}>>;
 }
 export interface UpgradeBonuses {
   guild?: number;
@@ -19,7 +19,10 @@ export interface UpgradeBonuses {
   spiritual?: number;
   mainMaterialDiscount?: number;
 }
+// Parametry edytowalne w Panelu Twórcy; brak = wartości z main.
+export interface UpgradeTuning {chances?: readonly number[]; goldPerStep?: number; endlessPenaltyPerStep?: number; endlessChanceFloor?: number; blockedSlots?: readonly string[]}
 export interface UpgradeQuote {
+  currency?: string;
   version: 1;
   chance: number;
   gold: number;
@@ -32,6 +35,7 @@ interface UpgradeContext {
   catalog: ReadonlyMap<string, UpgradeDefinition>;
   overrides?: UpgradeOverrides;
   bonuses?: UpgradeBonuses;
+  rules?: UpgradeTuning;
 }
 
 function smithRank(bonuses: UpgradeBonuses): number {
@@ -53,11 +57,13 @@ function validMaterials(rows: unknown, source: string, catalog: UpgradeContext['
 
 export function quoteUpgrade(itemId: string, level: number, context: UpgradeContext): UpgradeQuote | null {
   const {catalog, overrides, bonuses = {}} = context;
+  const tuning = {chances: rules.chances as readonly number[], goldPerStep: rules.goldPerStep, endlessPenaltyPerStep: rules.endlessPenaltyPerStep,
+    endlessChanceFloor: rules.endlessChanceFloor, blockedSlots: [] as readonly string[], ...context.rules};
   const item = catalog.get(itemId);
   const tier = rules.tiers.find(entry => itemId.startsWith(entry.prefix));
   const endless = Boolean(tier && !tier.reforge);
   const reforgeLevel = rules.reforgeLevel;
-  if (!item || !standardUpgradeAllowed(item.slot, item.name) || !Number.isSafeInteger(level) ||
+  if (!item || !standardUpgradeAllowed(item.slot, item.name, tuning.blockedSlots) || !Number.isSafeInteger(level) ||
       level < 0 || level >= 2147483647 || (!endless && level > reforgeLevel)) return null;
 
   const race = raceId(context.race);
@@ -76,8 +82,8 @@ export function quoteUpgrade(itemId: string, level: number, context: UpgradeCont
   const rank = smithRank(bonuses);
   const bonus = (bonuses.guild ?? 0) + (bonuses.smithChanceBonus ?? rank) + (bonuses.smithCheckpoint ?? 0) +
     (bonuses.main ?? 0) + Math.max(0, bonuses.spiritual ?? 0);
-  const baseline = rules.chances[Math.min(level, 8)]!;
-  const penalty = endless ? Math.max(0, level - 8) * rules.endlessPenaltyPerStep : 0;
+  const baseline = tuning.chances[Math.min(level, 8)]!;
+  const penalty = endless ? Math.max(0, level - 8) * tuning.endlessPenaltyPerStep : 0;
   const customChance = custom?.chance;
   const customMaterials = typeof customChance === 'number' && Number.isFinite(customChance) &&
     customChance >= 0 && customChance <= 100 && validMaterials(custom?.materials, itemId, catalog) ? custom.materials : null;
@@ -86,16 +92,17 @@ export function quoteUpgrade(itemId: string, level: number, context: UpgradeCont
     Number.isSafeInteger(evolutionGold) && evolutionGold >= 0 &&
     validMaterials(evolution?.materials, itemId, catalog) ? evolution.materials : null;
   const chance = Math.min(100, customMaterials ? customChance! + bonus : requiresReforge ? 100 :
-    Math.max(endless ? rules.endlessChanceFloor : 0, baseline * (tier?.chanceFactor ?? 1) + bonus - penalty));
+    Math.max(endless ? tuning.endlessChanceFloor : 0, baseline * (tier?.chanceFactor ?? 1) + bonus - penalty));
 
   const whiteSet = Object.hasOwn(rules.recipes.saiyan, itemId) && rules.recipes.saiyan[itemId]?.startsWith('sayan-50-') ||
     defaultTarget?.startsWith('earth-100-');
   const customGold=custom?.gold;
   const gold = typeof customGold==='number'&&Number.isSafeInteger(customGold)&&customGold>=0 ? customGold : evolutionMaterials ? evolutionGold! :
-    tier || whiteSet ? rules.goldPerStep * ((tier?.stepOffset ?? 0) + level + 1) : 0;
+    tier || whiteSet ? tuning.goldPerStep * ((tier?.stepOffset ?? 0) + level + 1) : 0;
   // Wallet amounts must be represented exactly even for uncapped sets.
   if (!Number.isSafeInteger(gold)) return null;
-  const quote = {version: rules.version, chance, gold, requiresReforge, targetId: destination} as const;
+  const currency = custom?.currency ?? (evolutionMaterials ? evolution?.currency : undefined);
+  const quote = {version: rules.version, chance, gold, requiresReforge, targetId: destination, ...(currency && currency !== 'gold' ? {currency} : {})} as const;
   const overrideMaterials = customMaterials ?? evolutionMaterials;
   if (overrideMaterials) return {...quote, materials: overrideMaterials.map(({id, count}) => ({id, count}))};
 

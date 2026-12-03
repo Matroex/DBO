@@ -18,6 +18,7 @@ Test wdrożeniowy CI podnosi ten sam `compose.online.yaml` na osobnych wolumenac
 4. `docker compose -f compose.online.yaml up -d --build --wait`. Migracje wykonuje jednorazowy kontener. Nie używaj `down -v`. Otwórz https na swojej domenie. `/api/v1/ready` sprawdza migracje i zatwierdzony start, `/api/v1/runtime` pokazuje moduły.
 5. Edytory `/content-studio` i `/world-editor-lab` (historyczna nazwa) korzystają z ról i audytu. Laboratoryjne symulatory nie są dostępne online. Przed zmianą zawartości utwórz kopię, sprawdź szkic i publikuj jako admin.
 ## Kopie
+Przeniesienie gry na inny host krok po kroku: [creator-panel.md](creator-panel.md#kopia-i-przeniesienie-na-inny-hosting). Na Windows nie przekierowuj dumpa znakiem `>` w PowerShell.
 Wykonaj regularnie `docker compose -f compose.online.yaml exec -T postgres pg_dump -U dboidle -d dboidle -Fc > dboidle.dump`; przechowuj szyfrowaną kopię poza hostem. Zweryfikuj odtworzenie w oddzielnej bazie, nigdy bezpośrednio na żywej produkcji. Nie przechowuj haseł, dumpów ani .env w Git.
 ## Ograniczenia
 Nie wykonano faktycznego publicznego wdrożenia, testu obciążenia Internetowego ani porównania całego UI ze starym silnikiem. Ten tryb nie zawiera jeszcze synchronicznych pojedynków PvP w czasie rzeczywistym. Nie wystawiaj publicznie przed weryfikacją uprawnień, kopii i map.

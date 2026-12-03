@@ -1,7 +1,257 @@
-<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DBOidle | Laboratorium kreatora świata</title><style>
-*{box-sizing:border-box}body{background:#151a22;color:#e4e9f0;font:15px system-ui;margin:0}header,main{max-width:1300px;margin:auto;padding:20px}header{border-bottom:1px solid #354051}h1{margin:0 0 8px;font-size:24px}p{color:#a9b8ca}section{background:#202834;border:1px solid #384659;border-radius:8px;padding:16px;margin-bottom:16px}button,input,select,textarea{font:inherit;color:inherit;background:#131a24;border:1px solid #506177;border-radius:5px;padding:9px}button{cursor:pointer;background:#30425b}button:disabled{opacity:.45;cursor:default}label{display:block;margin:8px 0}textarea{width:100%;min-height:420px;font:13px monospace;resize:vertical}#workspace{display:grid;grid-template-columns:minmax(220px,1fr) minmax(0,3fr);gap:16px}#maps,#history{width:100%}#status{white-space:pre-wrap;color:#f3d08b}#revision{overflow-wrap:anywhere} [hidden]{display:none!important}@media(max-width:700px){#workspace{grid-template-columns:1fr}}
-#mapCanvas{max-width:none;height:auto;touch-action:none;border:1px solid #506177;display:block}#canvasInfo{min-height:1.5em}</style></head><body><header><h1>Kreator świata • laboratorium</h1><p>Wersja testowa. Publikacja nie zmienia publicznej gry.</p></header><main>
-<section><form id="login"><label>Login <input id="user" autocomplete="username" required></label><label>Hasło <input id="password" type="password" autocomplete="current-password" required></label><button>Zaloguj GM</button></form><button id="logout" hidden>Wyloguj</button><div id="status" role="status" aria-live="polite"></div></section>
-<div id="workspace" hidden><aside><section><h2>Mapy</h2><label>Szukaj <input id="search" placeholder="Nazwa lub ID"></label><select id="maps" size="14" aria-label="Mapy"></select><p id="count"></p><details><summary>Nowa mapa</summary><label>ID <input id="newId" maxlength="80"></label><label>Nazwa <input id="newName" maxlength="90"></label><label>Szerokość <input id="newWidth" type="number" min="10" max="100" value="30"></label><label>Wysokość <input id="newHeight" type="number" min="10" max="100" value="30"></label><button id="newMap">Utwórz mapę</button></details></section><section><h2>Historia</h2><select id="history" size="6" aria-label="Wersje"></select><button id="restore">Przywróć jako szkic</button></section></aside>
-<div><section><h2 id="mapTitle">Mapa</h2><p>Edytor danych technicznych – zachowuje pełną definicję mapy i jej ID.</p><div id="mapTools"><label>Narzędzie <select id="tool"><option value="paint">Maluj teren</option><option value="overlay">Maluj na tle PNG (wizualnie)</option><option value="overlayErase">Usuń nakładkę PNG</option><option value="move">Przesuwanie</option><option value="add">Dodaj element</option><option value="transform">Zmień rozmiar / obrót / warstwę</option><option value="duplicate">Kopiuj przez przeciągnięcie</option><option value="remove">Usuń element</option><option value="properties">Zmień nazwę i efekt</option><option value="circle">Rysuj okrągłą kolizję</option><option value="circleErase">Usuń okrągłą kolizję</option><option value="rectangle">Rysuj kolizję</option><option value="erase">Usuń prostokątną kolizję</option></select></label><label>Pędzel <select id="brushMode"><option value="rectangle">Prostokąt</option><option value="brush">Okrągły</option><option value="fill">Wypełnienie obszaru</option></select></label><label>Promień pędzla <input id="brushRadius" type="number" min="1" max="12" value="2"></label><label>Materiał terenu <select id="tile"></select></label><label>Rodzaj <select id="kind"><option value="npc">NPC</option><option value="scenery">Obiekt</option><option value="portals">Portal</option><option value="spawn">Spawn</option><option value="mobs">Expowisko</option><option value="boss">Boss</option><option value="dungeon">Loch</option><option value="city">Miasto</option></select></label><label>Biblioteka grafik <select id="asset"></select></label><label>Własna grafika PNG (maks. 4 MB)<input type="file" id="mapArtFile" accept="image/png"></label><button id="mapArtUpload" type="button">Dodaj do biblioteki obiektów</button><label>Nazwa <input id="markerLabel" maxlength="90"></label><label>Efekt animacji <select id="objectEffect"><option value="">Brak</option><option value="campfire">Ognisko</option><option value="fire">Ogień</option><option value="smoke">Dym</option><option value="fireflies">Świetliki</option><option value="ripple">Kręgi na wodzie</option><option value="waterfall">Wodospad</option></select></label><label>Szerokość obiektu <input id="objectWidth" type="number" min="1" max="3200" value="64"></label><label>Wysokość obiektu <input id="objectHeight" type="number" min="1" max="3200" value="64"></label><label>Obrót (°) <input id="objectRotation" type="number" value="0"></label><label>Warstwa dekoracji <input id="objectLayer" type="number" min="-100" max="100" value="0"></label><label>Przeciwnicy punktu walki <select id="encounterPicker" multiple size="4" aria-label="Przeciwnicy"></select></label><p id="encounterInfo"></p><button id="bindEncounter" type="button">Przypisz do istniejącego punktu</button><label>Mapa docelowa portalu <select id="targetMap"></select></label><details><summary>Konfiguracja istniejącego portalu</summary><label>Portal na mapie <select id="portalEdit"></select></label><label>Minimalny poziom (opcjonalnie) <input id="portalLevel" type="number" min="1" max="2147483647"></label><label>Wymagany quest <select id="portalQuest"></select></label><label>Etap questa (puste = ukończony quest) <input id="portalStep" type="number" min="0" max="500"></label><label>Tryb przybycia <select id="portalArrivalMode"><option value="legacy">Dotychczasowy</option><option value="spawn">Spawn mapy</option><option value="portal">Powiązany portal</option><option value="point">Własny punkt</option></select></label><label>Portal docelowy <select id="portalTarget"></select></label><label>Docelowe X <input id="portalX" type="number" min="0" step="any"></label><label>Docelowe Y <input id="portalY" type="number" min="0" step="any"></label><div id="portalDestinationPreview" hidden><p>Kliknij na mapie docelowej, aby wybrać miejsce przybycia.</p><canvas id="portalPreviewCanvas" style="max-width:100%;height:auto;border:1px solid #506177;cursor:crosshair" aria-label="Wybór miejsca przybycia"></canvas><p id="portalPreviewInfo"></p></div><button id="portalApply" type="button">Zastosuj konfigurację portalu</button></details></div><label>Powiększenie <input id="zoom" type="range" min="0.5" max="3" step="0.25" value="1"></label><label><input id="animation" type="checkbox"> Podgląd animacji</label><div style="overflow:auto;max-height:650px"><canvas id="mapCanvas" aria-label="Schemat mapy"></canvas></div><p id="canvasInfo">Przeciągnij znacznik na nową pozycję. Nakładka PNG nie zmienia kolizji; edytuj je osobno.</p><details><summary>Definicja JSON</summary><textarea id="definition" spellcheck="false" aria-label="Definicja mapy JSON"></textarea></details><button id="apply">Zastosuj do szkicu</button><button id="revert">Odrzuć edycję pola</button></section><section><h2>Zarządzanie projektem</h2><p id="revision"></p><button id="undo">Cofnij</button> <button id="redo">Ponów</button> <button id="save">Zapisz szkic</button> <button id="reload">Wczytaj z serwera</button> <button id="draftReview" type="button">Sprawdź szkic przed publikacją</button><button id="publish">Zapisz kandydata do publikacji</button><div id="draftReport" role="status"></div><hr><h3>Audyt kolizji opublikowanego świata</h3><p>Raport dotyczy wyłącznie aktualnej publikacji testowej. Zatwierdzenie poprawnych map wymaga uprawnień administratora.</p><button id="geometryReview" type="button">Sprawdź geometrię</button> <button id="geometryApprove" type="button" disabled>Zatwierdź poprawne mapy</button><p id="geometrySummary" role="status"></p><div id="geometryReport"></div><details><summary>Sieć połączeń świata</summary><label>Mapa początkowa <select id="graphStart"></select></label><button id="graphRefresh" type="button">Odśwież schemat</button><p id="graphSummary" role="status"></p><div style="overflow:auto;max-height:520px"><svg id="graphCanvas" role="img" aria-label="Schemat połączeń lokacji"></svg></div><div id="graphWarnings"></div><fieldset><legend>Połączenie dwukierunkowe</legend><label>Mapa źródłowa <select id="linkSource"></select></label><label>Portal wyjściowy <select id="linkOutbound"></select></label><label>Portal powrotny <select id="linkReturn"></select></label><label>Nowy portal X <input id="linkX" type="number" min="0" step="any"></label><label>Nowy portal Y <input id="linkY" type="number" min="0" step="any"></label><button id="linkApply" type="button">Połącz dwukierunkowo</button><p id="linkInfo"></p></fieldset></details></section></div></div>
-</main><script type="module" src="/world-editor-lab.mjs"></script></body></html>
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DBOidle | Kreator map i questów</title>
+<style>
+*{box-sizing:border-box}
+body{background:#050e1c;color:#edf4ff;font:14px system-ui,'Segoe UI',Arial,sans-serif;margin:0}
+header,main{max-width:1600px;margin:auto;padding:12px}
+h1{margin:0 0 4px;font-size:24px;color:#fff0d0}
+h2{margin:0 0 8px;font-size:18px;color:#fbe0a8}
+h3{margin:0 0 8px;font-size:15px;color:#ffcf83}
+p{color:#b4c9db;margin:6px 0}
+button,input,select,textarea{font:inherit;color:#eef6ff;background:#0b1a31;border:1px solid #567896;border-radius:6px;padding:7px 9px}
+button{cursor:pointer;background:linear-gradient(180deg,#233e5d,#112940);border-color:#5684ab}
+button:hover{border-color:#ffca76}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,canvas:focus-visible{outline:2px solid #ffcb78;outline-offset:2px}
+button.active{background:linear-gradient(180deg,#9b5c26,#4b2b1b);color:#ffe9c1;border-color:#ffb14d}
+button.danger{border-color:#9d5359;background:linear-gradient(#512f42,#351c29);color:#ffd6d6}
+textarea{width:100%;min-height:100px;resize:vertical}
+[hidden]{display:none!important}
+html.embedded :is(header,#login,#logout){display:none}
+html.embedded main{max-width:none;padding:6px}
+#status{white-space:pre-wrap;color:#f3d08b;min-height:1.3em;overflow-wrap:anywhere}
+#tabs{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 10px}
+#tabs button{flex:1 1 160px;font-weight:800;padding:11px 6px}
+.gme-split{display:grid;grid-template-columns:210px minmax(0,1fr);gap:12px;align-items:start}
+.gme-side{display:flex;flex-direction:column;gap:6px;min-width:0}
+.gme-side button{text-align:left;overflow-wrap:anywhere}
+.gme-card{background:linear-gradient(180deg,#12263e,#081426);border:1px solid #466986;border-radius:10px;padding:12px;margin-bottom:10px;min-width:0}
+.gme-fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px 12px;align-items:end;margin:8px 0}
+label.gme-field{display:flex;flex-direction:column;gap:4px;min-width:0}
+label.gme-field>span{font-weight:700;font-size:12px;color:#c4d6e8}
+label.gme-field :is(input,select,textarea){width:100%;min-width:0}
+.gme-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
+details.gme-card>summary,details.gme-step>summary{cursor:pointer;font-weight:700;color:#ffca79}
+details.gme-step{background:#0c1e34;border:1px solid #557c9b;border-radius:9px;padding:10px;margin-top:10px}
+p.gme-help{font-size:12px;line-height:1.5}
+canvas.gme-preview{display:block;max-width:100%;height:auto;cursor:crosshair;border:1px solid #6790a6;touch-action:none}
+#maps{width:100%;min-height:340px}
+#library{display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:6px;max-height:260px;overflow:auto;margin-top:8px}
+#library button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:5px;font-size:11px;min-width:0;overflow-wrap:anywhere}
+#library img{width:56px;height:56px;object-fit:contain}
+.gme-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:5px;margin:6px 0}
+.gme-tiles button{display:flex;align-items:center;gap:6px;text-align:left;font-size:11px}
+.gme-swatch{width:34px;height:34px;flex:none;border-radius:4px;border:1px solid #c7e5f355}
+#mapWrap{overflow:auto;max-height:72vh;border:2px solid #6790a6;background:#081526}
+#mapCanvas{display:block;touch-action:none;cursor:crosshair}
+#walkCanvas{display:block;max-width:100%;border:1px solid #b89452;margin:6px 0}
+#definition{min-height:340px;font:12px monospace}
+#graphWrap{overflow:auto;max-height:520px}
+#footer{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#050e1cee;border-top:1px solid #335676;padding:8px 0;z-index:5}
+#footer #status{flex:1 1 300px;margin:0}
+.gme-editor{display:grid;gap:0 10px;align-items:start}
+.gme-palettes,.gme-stage{min-width:0}
+/* Palety obok planszy; na węższym ekranie w przewijanym polu nad nią. */
+.gme-palettes{max-height:38vh;overflow:auto;margin-bottom:10px}
+@media(min-width:1200px){.gme-editor{grid-template-columns:minmax(0,1fr) 360px}.gme-stage{grid-column:1;grid-row:1}.gme-palettes{grid-column:2;grid-row:1;position:sticky;top:0;max-height:calc(100vh - 70px)}}
+@media(max-width:800px){.gme-split{grid-template-columns:1fr}#maps{min-height:160px}}
+</style></head>
+<body>
+<header><h1>Kreator map i questów</h1><p>Edytujesz szkic. Gracze zobaczą zmiany dopiero po publikacji (zakładka „Zapis i publikacja” albo „Wydanie i historia” w Panelu Twórcy).</p></header>
+<main>
+<form id="login" class="gme-row"><label>Login <input id="user" autocomplete="username" required></label><label>Hasło <input id="password" type="password" autocomplete="current-password" required></label><button>Zaloguj GM</button></form>
+<div id="workspace" hidden>
+<nav id="tabs" aria-label="Działy kreatora">
+ <button type="button" data-tab="maps">Mapy i obiekty</button>
+ <button type="button" data-tab="pickups">Przedmioty na mapie</button>
+ <button type="button" data-tab="enemies">Moby i bossowie</button>
+ <button type="button" data-tab="quests">Questy i dialogi</button>
+ <button type="button" data-tab="publish">Zapis i publikacja</button>
+</nav>
+
+<section data-pane="maps" class="gme-split">
+ <aside class="gme-card gme-side">
+  <label class="gme-field"><span>Szukaj mapy</span><input id="search" placeholder="Nazwa lub ID"></label>
+  <select id="maps" size="18" aria-label="Mapy"></select>
+  <p id="count"></p>
+  <details>
+   <summary>+ Nowa mapa</summary>
+   <label class="gme-field"><span>Nazwa</span><input id="newName" maxlength="90"></label>
+   <label class="gme-field"><span>ID (puste = z nazwy)</span><input id="newId" maxlength="80"></label>
+   <label class="gme-field"><span>Szerokość (kratki)</span><input id="newWidth" type="number" min="10" max="100" value="40"></label>
+   <label class="gme-field"><span>Wysokość (kratki)</span><input id="newHeight" type="number" min="10" max="100" value="24"></label>
+   <label class="gme-field"><span>Szablon terenu</span><select id="newTemplate"></select></label>
+   <label class="gme-field"><span>Portal wejściowy z mapy (opcjonalnie)</span><select id="newEntry"></select></label>
+   <button type="button" id="newMap">Utwórz mapę</button>
+  </details>
+ </aside>
+ <div>
+  <div class="gme-card">
+   <h2 id="mapTitle">Mapa</h2>
+   <div class="gme-fields">
+    <label class="gme-field"><span>ID mapy (stałe)</span><input id="mapId" readonly></label>
+    <label class="gme-field"><span>Nazwa</span><input id="mapName" maxlength="90"></label>
+    <label class="gme-field"><span>Szerokość (kratki)</span><input id="mapWidth" type="number" min="10" max="100"></label>
+    <label class="gme-field"><span>Wysokość (kratki)</span><input id="mapHeight" type="number" min="10" max="100"></label>
+   </div>
+   <div class="gme-row">
+    <strong>Rodzaj tła:</strong>
+    <button type="button" id="modeTiles">Buduj z kafelków</button>
+    <button type="button" id="modeImage">Tło z obrazka</button>
+    <button type="button" id="resizeMap">Zmień wymiary</button>
+    <button type="button" id="duplicateMap">Duplikuj</button>
+    <button type="button" id="deleteMap" class="danger">Usuń mapę</button>
+    <button type="button" id="newQuestHere">+ Dodaj quest na tej mapie</button>
+    <button type="button" id="walkToggle">Przejdź się po mapie (test)</button>
+   </div>
+   <div id="imagePanel" class="gme-row" hidden>
+    <label class="gme-field"><span>Grafika tła (ścieżka)</span><input id="mapArt" size="50"></label>
+    <label class="gme-field"><span>Wgraj własne tło PNG (maks. 4 MB)</span><input type="file" id="backgroundFile" accept="image/png"></label>
+   </div>
+   <p id="mapQuests"></p>
+  </div>
+
+  <div class="gme-editor">
+  <div class="gme-palettes">
+  <details class="gme-card" id="terrainPanel" open>
+   <summary id="terrainTitle">Rysowanie terenu</summary>
+   <div class="gme-row">
+    <button type="button" data-tool="tile-brush">🖌 Pędzel</button>
+    <button type="button" data-tool="tile-erase">⌫ Gumka</button>
+    <button type="button" data-tool="tile-fill">▣ Wypełnij</button>
+    <button type="button" data-tool="tile-rect">▭ Prostokąt</button>
+    <button type="button" data-tool="tile-pick">◎ Pipeta</button>
+    <button type="button" data-tool="tile-height">⛰ Wysokość</button>
+    <label>Rozmiar <select id="brushSize"><option>1</option><option>2</option><option>3</option><option>5</option><option>7</option><option>9</option></select></label>
+    <label>Kształt <select id="brushShape"><option value="organic">Organiczny</option><option value="round">Okrągły</option><option value="square">Kwadrat</option></select></label>
+    <label>Poziom wysokości <select id="heightLevel"><option>0</option><option selected>1</option><option>2</option><option>3</option><option>4</option></select></label>
+    <label><input type="checkbox" id="grid"> Siatka</label>
+   </div>
+   <div class="gme-row" id="terrainVisual">
+    <label><input type="checkbox" data-visual="enabled"> Teren HD</label>
+    <label><input type="checkbox" data-visual="transitions"> Automatyczne przejścia</label>
+    <label>Twardość <select data-visual="hardness"><option>0</option><option>1</option><option>2</option><option>3</option></select></label>
+    <label>Organiczność <select data-visual="organic"><option>0</option><option>1</option><option>2</option><option>3</option></select></label>
+    <label>Tony <select data-visual="variation"><option>0</option><option>1</option><option>2</option><option>3</option></select></label>
+    <label>Detale <select data-visual="details"><option>0</option><option>1</option><option>2</option><option>3</option></select></label>
+   </div>
+   <p id="tileInfo" class="gme-help"></p>
+   <div id="tilePalette"></div>
+  </details>
+
+  <details class="gme-card" id="edgePanel">
+   <summary>Krawędzie i obramowania · 16 zestawów</summary>
+   <div class="gme-row">
+    <label>Zestaw <select id="edgeStyle"></select></label>
+    <label>Tryb <select id="edgeMode"><option value="line">Linia z zakrętem (przeciągnij)</option><option value="rect">Obrys prostokąta</option><option value="fill">Pełny blok</option></select></label>
+    <label>Segment <select id="edgeSize"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
+    <label><input type="checkbox" id="edgeBlock" checked> Blokuje przejście</label>
+    <label><input type="checkbox" id="edgeAbove"> Nad postacią</label>
+   </div>
+   <div class="gme-row">
+    <button type="button" data-tool="edge-draw">Rysuj obramowanie</button>
+    <button type="button" data-tool="edge-erase">Gumka obramowania</button>
+    <button type="button" id="edgeAll">Obuduj całą mapę</button>
+   </div>
+  </details>
+
+  <details class="gme-card" id="libraryPanel" open>
+   <summary id="libraryTitle">Biblioteka obiektów i NPC</summary>
+   <div class="gme-row">
+    <label>Zestaw <select id="libraryGroup"></select></label>
+    <label>Szukaj <input id="librarySearch" placeholder="np. drzewo, Krillin"></label>
+    <label>Stawiaj jako <select id="assetKind"><option value="scenery">Obiekt / dekoracja</option><option value="npc">NPC (postać)</option></select></label>
+    <label>Własna grafika PNG <input type="file" id="mapArtFile" accept="image/png"></label>
+    <button type="button" id="mapArtUpload">Dodaj do biblioteki</button>
+   </div>
+   <p class="gme-help" id="libraryHint">Kliknij grafikę, potem klikaj na mapie. Shift+klik zaznacza już postawiony element. Esc kończy.</p>
+   <div id="library"></div>
+  </details>
+  </div>
+
+  <div class="gme-stage">
+  <div class="gme-card">
+   <div class="gme-row">
+    <button type="button" data-tool="select">↖ Wybierz / przesuń</button>
+    <button type="button" data-tool="spawn">🏁 Start</button>
+    <button type="button" data-tool="npc">👤 NPC</button>
+    <button type="button" data-tool="campfire">🔥 Ognisko</button>
+    <button type="button" data-tool="mobs">⚔ Expowisko</button>
+    <button type="button" data-tool="boss">👑 Boss</button>
+    <button type="button" data-tool="portal">🌀 Portal</button>
+    <button type="button" data-tool="dungeon">🕳 Loch</button>
+    <button type="button" data-tool="city">🏙 Miasto</button>
+    <button type="button" data-tool="block">⛔ Kolizja</button>
+    <label>Kształt kolizji <select id="blockShape"><option value="rect">Prostokąt</option><option value="circle">Koło</option></select></label>
+    <label>Portal prowadzi do <select id="portalTo"></select></label>
+   </div>
+   <div class="gme-row">
+    <label><input type="checkbox" data-layer="scenery" checked> Dekoracje</label>
+    <label><input type="checkbox" data-layer="above" checked> Nad postacią</label>
+    <label><input type="checkbox" data-layer="markers" checked> NPC i znaczniki</label>
+    <label><input type="checkbox" data-layer="blocks"> Kolizje</label>
+    <label><input type="checkbox" id="animation"> Animacje</label>
+    <label>Powiększenie <select id="zoom"><option value="fit">Dopasuj</option><option value="50">50%</option><option value="100">100%</option><option value="150">150%</option><option value="200">200%</option><option value="300">300%</option></select></label>
+    <label>Wybierz element <select id="elementSelect"></select></label>
+    <span id="cursor"></span>
+   </div>
+   <canvas id="walkCanvas" hidden aria-label="Spacer testowy po mapie"></canvas><p id="walkInfo" role="status"></p>
+   <div id="mapWrap"><canvas id="mapCanvas" aria-label="Plansza mapy"></canvas></div>
+   <p class="gme-help">Kliknij narzędzie, potem mapę. W trybie wyboru przeciągaj elementy. Prawy przycisk usuwa element pod kursorem. Ctrl+Z / Ctrl+Y cofa i ponawia, Delete usuwa zaznaczenie, środkowy przycisk przesuwa widok, Ctrl+kółko przybliża.</p>
+  </div>
+
+  <div class="gme-card"><h3>Właściwości zaznaczenia</h3><div id="inspector"></div></div>
+  </div>
+  </div>
+
+  <details class="gme-card"><summary>Definicja JSON</summary><textarea id="definition" spellcheck="false" aria-label="Definicja mapy JSON"></textarea><div class="gme-row"><button type="button" id="apply">Zastosuj do szkicu</button><button type="button" id="revert">Odrzuć edycję pola</button></div></details>
+ </div>
+</section>
+
+<section data-pane="pickups" hidden></section>
+<section data-pane="enemies" hidden></section>
+<section data-pane="quests" hidden></section>
+
+<section data-pane="publish" hidden>
+ <div class="gme-card">
+  <h2>Zapis i publikacja map</h2>
+  <p>Questy, przeciwnicy i przedmioty zapisują się w szkicu treści przyciskiem „Zapisz” w swojej zakładce. Mapy zapisujesz przyciskiem „Zapisz mapy” na dole.</p>
+  <p id="revision"></p>
+  <div class="gme-row">
+   <button type="button" id="reload">Wczytaj z serwera</button>
+   <button type="button" id="draftReview">Sprawdź szkic przed publikacją</button>
+   <button type="button" id="publish">Zapisz kandydata do publikacji</button>
+  </div>
+  <div id="draftReport" role="status"></div>
+ </div>
+ <div class="gme-card">
+  <h3>Audyt kolizji i aktywacja świata</h3>
+  <p>Raport dotyczy kandydata do publikacji. Zatwierdzenie map wymaga uprawnień administratora.</p>
+  <div class="gme-row"><button type="button" id="geometryReview">Sprawdź geometrię</button><button type="button" id="geometryApprove" disabled>Zatwierdź poprawne mapy</button></div>
+  <p id="geometrySummary" role="status"></p><div id="geometryReport"></div>
+ </div>
+ <div class="gme-card">
+  <h3>Historia szkiców map</h3>
+  <select id="history" size="6" aria-label="Wersje"></select>
+  <div class="gme-row"><button type="button" id="restore">Przywróć jako szkic</button></div>
+ </div>
+ <details class="gme-card" id="graphPanel">
+  <summary>Sieć połączeń świata</summary>
+  <label>Mapa początkowa <select id="graphStart"></select></label>
+  <p id="graphSummary" role="status"></p>
+  <div id="graphWrap"><svg id="graphCanvas" role="img" aria-label="Schemat połączeń lokacji"></svg></div>
+  <div id="graphWarnings"></div>
+ </details>
+</section>
+</div>
+
+<div id="footer">
+ <button type="button" id="undo" hidden>↶ Cofnij</button>
+ <button type="button" id="redo" hidden>↷ Ponów</button>
+ <button type="button" id="save" hidden>Zapisz mapy</button>
+ <button type="button" id="logout" hidden>Wyloguj</button>
+ <div id="status" role="status" aria-live="polite"></div>
+</div>
+</main>
+<script type="module" src="/world-editor-lab.mjs"></script>
+</body></html>

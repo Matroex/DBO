@@ -421,6 +421,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   const draft=await response.json();
   assert.equal(draft.snapshot.maps.find(m=>m.id===map.id).name,map.name+' — szkic testowy');
   await page.locator('#status').getByText('Zapisano szkic.',{exact:true}).waitFor({state:'visible'});
+  await page.locator('[data-tab=publish]').click();
   page.once('dialog',dialog=>dialog.accept());
   await page.locator('#publish').click();
   await page.locator('#status').getByText('Zapisano kandydata. Aktywny świat pozostaje bez zmian.',{exact:true}).waitFor();
@@ -463,7 +464,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await logInPlayer('online_admin');
   await page.getByRole('button',{name:'Wejdź do gry',exact:true}).click();
   await page.getByRole('button',{name:'GM',exact:true}).click();
-  await page.getByRole('button',{name:'Kreator zawartości',exact:true}).waitFor({state:'visible'});
+  await page.getByRole('button',{name:'Panel Twórcy',exact:true}).waitFor({state:'visible'});
   const gmStudio=page.frameLocator('#gmStudioFrame');
   await gmStudio.locator('#itemSelect option').first().waitFor({state:'attached'});
   assert.equal(await gmStudio.locator('#login').isVisible(),false);

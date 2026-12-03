@@ -10,6 +10,7 @@ import {smithProfessionProgress} from '../../dist/domain/smith-profession.js';
 import {quoteQuality,qualityRecipeTier,validateQualityRecipes,defaultQualityRecipes} from '../../dist/domain/quality-upgrade.js';
 import {recordSmithExperience,loadSmithRules,smithCheckpoints} from './smith-experience.mjs';
 import {changeWallet} from '../economy/wallet.mjs';
+import {validateUpgradeTuning} from '../content/upgrade-definition.mjs';
 
 function readCatalog(rows){
  const definitions=new Map(),catalog=new Map();
@@ -21,6 +22,11 @@ function readCatalog(rows){
   catalog.set(id,{id,slot,name,quality,requiredRace,base});
  }
  return {definitions,catalog};
+}
+
+export async function walletBalances(db,characterId){
+ const {rows}=await db.query('SELECT currency_id,balance FROM wallets WHERE character_id=$1',[characterId]);
+ return {gold:'0',dragon_coin:'0',zeni:'0',...Object.fromEntries(rows.map(r=>[r.currency_id,r.balance]))};
 }
 
 export async function consumeMaterials(db,characterId,itemId,materials){
@@ -50,7 +56,7 @@ async function loadContext(db,characterId,race,bonuses){
  const {rows:[revision]}=await db.query("SELECT id FROM content_revisions WHERE status='published'");
  if(!revision)throw Error('Missing published content');
  const {rows:content}=await db.query(
-  "SELECT kind,definition_id,data FROM content_definitions WHERE revision_id=$1 AND (kind='item' OR (kind='combat_rules' AND definition_id IN ('item_scaling','sign_bonuses','passive_skills')) OR (kind='recipe' AND definition_id='equipment-upgrades') OR (kind='quality_rules' AND definition_id='equipment-quality'))",[revision.id]);
+  "SELECT kind,definition_id,data FROM content_definitions WHERE revision_id=$1 AND (kind='item' OR (kind='combat_rules' AND definition_id IN ('item_scaling','sign_bonuses','passive_skills','upgrade_rules')) OR (kind='recipe' AND definition_id='equipment-upgrades') OR (kind='quality_rules' AND definition_id='equipment-quality'))",[revision.id]);
  const {definitions,catalog}=readCatalog(content.filter(row=>row.kind==='item'));
  const scaling=validateItemScalingRules(content.find(row=>row.definition_id==='item_scaling'&&row.kind==='combat_rules')?.data);
  const smithRules=await loadSmithRules(db,revision.id);
@@ -80,7 +86,8 @@ async function loadContext(db,characterId,race,bonuses){
  const overrides=content.find(row=>row.kind==='recipe')?.data;
  const qualityRules=content.find(row=>row.kind==='quality_rules')?.data;
  const qualityRecipes=qualityRules?validateQualityRecipes(qualityRules.recipes):defaultQualityRecipes;
- return {revision,definitions,scaling,profession,context:{race,catalog,bonuses,overrides,qualityRecipes,smithRules}};
+ const tuning=content.find(row=>row.kind==='combat_rules'&&row.definition_id==='upgrade_rules')?.data;
+ return {revision,definitions,scaling,profession,context:{race,catalog,bonuses,overrides,qualityRecipes,smithRules,...(tuning?{rules:validateUpgradeTuning(tuning)}:{})}};
 }
 
 // Podgląd parametrów bazowych (teraz / po operacji) dla panelu jak w głównej wersji gry. Tylko do wyświetlania.
@@ -111,7 +118,7 @@ export async function listBagUpgrades(pool,{accountId,characterId,kind='upgrade'
   await settleSpiritJob(db,characterId);
   const {revision,definitions,scaling,profession,context}=await loadContext(db,characterId,character.race_id);
   const {rows}=await db.query('SELECT id,definition_id,upgrade_level,quality_id,quantity,attributes FROM inventory_items WHERE character_id=$1 AND bag_slot IS NOT NULL ORDER BY bag_slot',[characterId]);
-  const {rows:[wallet]}=await db.query("SELECT balance FROM wallets WHERE character_id=$1 AND currency_id='gold'",[characterId]);
+  const balances=await walletBalances(db,characterId);
   const quantityById=new Map();
   for(const row of rows)quantityById.set(row.definition_id,(quantityById.get(row.definition_id)??0n)+BigInt(row.quantity));
   const items=[];
@@ -119,7 +126,7 @@ export async function listBagUpgrades(pool,{accountId,characterId,kind='upgrade'
    const source=definitions.get(row.definition_id);
    const quality=itemQuality(source,row,scaling);
    if(BigInt(row.quantity)!==1n||quality<0)continue;
-   const quote=kind==='quality'?quoteQuality(source,source.qualityIds.indexOf(row.quality_id),context.bonuses.qualityBonus,context.qualityRecipes):
+   const quote=kind==='quality'?quoteQuality(source,source.qualityIds.indexOf(row.quality_id),context.bonuses.qualityBonus,context.qualityRecipes,context.rules?.blockedSlots):
     quoteUpgrade(row.definition_id,row.upgrade_level,context);
    if(!quote||quote.requiresReforge&&!quote.targetId)continue;
    items.push({id:row.id,name:source.name??row.definition_id,image:source.image??null,level:row.upgrade_level,qualityId:row.quality_id,quote,quoteKey:quoteKey(revision,row,quote),
@@ -130,7 +137,7 @@ export async function listBagUpgrades(pool,{accountId,characterId,kind='upgrade'
      available:((quantityById.get(entry.id)??0n)-(entry.id===row.definition_id?BigInt(row.quantity):0n)).toString()}))});
   }
   await db.query('COMMIT');
-  return {smithRank:context.bonuses.smithRank,profession,checkpoints:smithCheckpoints(context.smithRules),gold:wallet?.balance??'0',items};
+  return {smithRank:context.bonuses.smithRank,profession,checkpoints:smithCheckpoints(context.smithRules),gold:balances.gold,balances,items};
  }catch(error){await db.query('ROLLBACK');throw error;}finally{db.release();}
 }
 
@@ -160,7 +167,7 @@ export async function upgradeBagItem(pool,{accountId,characterId,itemId,operatio
   const instance={id:row.id,definitionId:row.definition_id,quality,level:row.upgrade_level,bagSlot:row.bag_slot,
    attributes:row.attributes,inheritance:row.attributes.inheritance??{}};
   const roll=randomInt(1_000_000_000)/1_000_000_000;
-  const outcome=kind==='quality'?resolveQuality(source,instance,context.bonuses.qualityBonus??0,roll,context.qualityRecipes):
+  const outcome=kind==='quality'?resolveQuality(source,instance,context.bonuses.qualityBonus??0,roll,context.qualityRecipes,context.rules?.blockedSlots):
    resolveUpgrade(instance,context,scaling,roll);
   if(!outcome)throw Error('Upgrade unavailable');
   const {quote,success,item}=outcome;
@@ -169,7 +176,7 @@ export async function upgradeBagItem(pool,{accountId,characterId,itemId,operatio
   const qualityId=['common','uncommon','rare','epic','legendary'][item.quality];
   if(target?.stackable!==false||!target.qualityIds?.includes(qualityId)||item.level>2147483647)throw Error('Invalid upgrade result');
   if(quote.gold){
-   const debit=await changeWallet(db,{characterId,currencyId:'gold',delta:-BigInt(quote.gold),operationId,
+   const debit=await changeWallet(db,{characterId,currencyId:quote.currency??'gold',delta:-BigInt(quote.gold),operationId,
     reason:kind==='quality'?'equipment_quality':'equipment_upgrade'});
    if(debit.replayed)throw Error('Upgrade operation conflict');
   }
@@ -195,9 +202,9 @@ export async function upgradeBagItem(pool,{accountId,characterId,itemId,operatio
  }finally{db.release();}
 }
 
-function resolveQuality(source,instance,bonus,roll,recipes){
+function resolveQuality(source,instance,bonus,roll,recipes,blockedSlots){
  const current=source.qualityIds.findIndex(id=>qualityRecipeTier(id)===instance.quality);
- const quote=quoteQuality(source,current,bonus,recipes);
+ const quote=quoteQuality(source,current,bonus,recipes,blockedSlots);
  if(!quote)return null;
  const success=roll*100<quote.chance;
  return {quote,success,item:success?{...instance,quality:instance.quality+1}:instance};

@@ -3,6 +3,15 @@ import {validateQualityRecipes} from '../../dist/domain/quality-upgrade.js';
 const record=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const id=v=>typeof v==='string'&&/^[a-z0-9][a-z0-9_-]{0,127}$/.test(v);
 const need=v=>{if(!v)throw Error('invalid_content_definition');};
+export const currencyIds=['gold','dragon_coin','zeni'];
+export const legacyUpgradeTuning=()=>({chances:[...rules.chances],goldPerStep:rules.goldPerStep,endlessPenaltyPerStep:rules.endlessPenaltyPerStep,endlessChanceFloor:rules.endlessChanceFloor,blockedSlots:[]});
+export function validateUpgradeTuning(d){
+ const int=(v,max)=>Number.isSafeInteger(v)&&v>=0&&v<=max,pct=v=>Number.isFinite(v)&&v>=0&&v<=100;
+ need(record(d)&&Object.keys(d).length===5&&Array.isArray(d.chances)&&d.chances.length===rules.chances.length&&d.chances.every(pct));
+ need(int(d.goldPerStep,1e12)&&pct(d.endlessPenaltyPerStep)&&pct(d.endlessChanceFloor));
+ need(Array.isArray(d.blockedSlots)&&d.blockedSlots.length<=64&&d.blockedSlots.every(s=>typeof s==='string'&&s.length>0&&s.length<=64));
+ return structuredClone(d);
+}
 export function validateUpgradeCatalog(data){
  need(record(data)&&Object.keys(data).every(k=>['upgradeRecipes','evolutions'].includes(k)));
  for(const kind of ['upgradeRecipes','evolutions']){
@@ -12,7 +21,8 @@ export function validateUpgradeCatalog(data){
    const parts=key.split(':'),[race,source,level]=parts;
    need(id(race)&&id(source)&&parts.length===(kind==='evolutions'?2:3));
    if(kind==='upgradeRecipes')need(/^[1-9][0-9]*$/.test(level)&&Number(level)<=2147483647);
-   need(record(r)&&Object.keys(r).every(k=>['chance','gold','materials','target'].includes(k)));
+   need(record(r)&&Object.keys(r).every(k=>['chance','gold','currency','materials','target'].includes(k)));
+   need(r.currency===undefined||currencyIds.includes(r.currency));
    if(kind==='upgradeRecipes')need(Number.isFinite(r.chance)&&r.chance>=0&&r.chance<=100);
    else need(r.chance===undefined);
    if(kind==='evolutions'||r.gold!==undefined)need(Number.isSafeInteger(r.gold)&&r.gold>=0);

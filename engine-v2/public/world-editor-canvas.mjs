@@ -1,187 +1,413 @@
+// Plansza kreatora: rysowanie, zaznaczanie i przeciąganie. Współrzędne to piksele świata.
 import './world-editor-renderer.mjs';
-import {terrainPalette,paintTerrain,paintLegacyOverlay} from './world-editor-terrain.mjs';
-// Schematic visual editor. Coordinates are world pixels, independent of canvas size.
-export function mapMarkers(map){
- const rows=[];
- const add=(kind,index,p)=>{if(p&&Number.isFinite(p.x)&&Number.isFinite(p.y))rows.push({kind,index,x:p.x,y:p.y,label:p.label||p.name||kind});};
- for(const kind of ['spawn','mobs','boss','dungeon','city'])add(kind,null,map[kind]);
- for(const kind of ['npc','scenery','portals'])if(Array.isArray(map[kind]))map[kind].forEach((p,i)=>add(kind,i,p));
- return rows;
+import {terrainPalette,commitTerrain} from './world-editor-terrain.mjs';
+import {drawWorldMarker} from '/world-visual.mjs';
+const renderer=()=>globalThis.DBIEditorTerrain;
+const TILE=32,ZONES=['mobs','boss','dungeon','city'],POINTS=['spawn',...ZONES],LISTS=['npc','scenery','portals'];
+export const kindNames={spawn:'Start',npc:'NPC',scenery:'Obiekt',portals:'Portal',mobs:'Expowisko',boss:'Boss',dungeon:'Loch',city:'Miasto',block:'Kolizja',circle:'Kolizja okrągła'};
+const icons={spawn:'🏁',dungeon:'🕳',city:'🏙',mobs:'⚔',boss:'👑'};
+
+export function elementOf(map,sel){
+ if(!map||!sel)return null;
+ if(sel.kind==='block')return map.geometry?.blocked?.[sel.index]??null;
+ if(sel.kind==='circle')return map.geometry?.circles?.[sel.index]??null;
+ return (sel.index===null?map[sel.kind]:map[sel.kind]?.[sel.index])??null;
 }
-export function moveMapMarker(map,marker,x,y){
- if(![x,y].every(Number.isFinite)||x<0||y<0||x>=map.sizeX*32||y>=map.sizeY*32)throw Error('Pozycja poza mapą');
- const next=structuredClone(map),p=marker.index===null?next[marker.kind]:next[marker.kind]?.[marker.index];
- if(!p)throw Error('Brak elementu');
- // Moving collision-bearing scenery requires a separate geometry edit.
- if(marker.kind==='scenery'&&p.edgeTile===true&&p.edgeBlock===true)throw Error('Przeszkodę terenową edytuj razem z geometrią');
- if(marker.kind==='portals'&&!p.portalId)p.portalId='xy:'+p.x+':'+p.y;
- p.x=Math.round(x*10)/10;p.y=Math.round(y*10)/10;
- if(next.geometry)next.geometry.complete=false;
- return next;
-}
-export function addMapMarker(map,kind,x,y,options={}){
- if(!['spawn','mobs','boss','dungeon','city','npc','scenery','portals'].includes(kind))throw Error('Nieznany rodzaj elementu');
- if(![x,y].every(Number.isFinite)||x<0||y<0||x>=map.sizeX*32||y>=map.sizeY*32)throw Error('Pozycja poza mapą');
- const next=structuredClone(map),p={x,y,label:String(options.label||kind).slice(0,90)};
- if(kind==='portals'){
-  if(!options.to||options.to===map.id)throw Error('Wybierz mapę docelową');
-  Object.assign(p,{to:options.to,portalId:options.portalId,arrivalMode:'spawn'});
-  if(!p.portalId)throw Error('Brak ID portalu');
+const inside=(map,x,y)=>[x,y].every(Number.isFinite)&&x>=0&&y>=0&&x<map.sizeX*TILE&&y<map.sizeY*TILE;
+const dirtyGeometry=map=>{if(map.geometry)map.geometry.complete=false;return map;};
+const ensureGeometry=map=>map.geometry??={width:map.sizeX*TILE,height:map.sizeY*TILE,blocked:[],complete:false};
+const sameRect=(a,b)=>a.every((n,i)=>n===b[i]);
+
+export function addElement(map,kind,x,y,options={}){
+ if(!POINTS.includes(kind)&&!LISTS.includes(kind))throw Error('Nieznany rodzaj elementu');
+ if(!inside(map,x,y))throw Error('Pozycja poza mapą');
+ const next=structuredClone(map),a=options.asset;
+ const p={x:Math.round(x),y:Math.round(y),label:String(options.label??'').slice(0,90)};
+ if(a)Object.assign(p,{art:a.art,width:a.width,height:a.height,...(a.effect?{effect:a.effect}:{}),...(a.source?{source:structuredClone(a.source)}:{})});
+ if(kind==='scenery'){
+  if(!p.art)throw Error('Wybierz grafikę z biblioteki obiektów.');
+  // Dekoracja stoi na klikniętym punkcie (dolny środek), płoty trafiają w kratkę.
+  if(a?.snapToTile){p.x=Math.floor(x/TILE)*TILE;p.y=Math.floor(y/TILE)*TILE;}
+  else {p.x=Math.round(x-p.width/2);p.y=Math.round(y-p.height);}
+  if(options.effect)p.effect=options.effect;
  }
- if(['mobs','boss'].includes(kind)&&Array.isArray(options.encounterIds)&&options.encounterIds.length)p.encounterIds=[...new Set(options.encounterIds)];
- if(kind==='scenery')Object.assign(p,{width:32,height:32,placementTool:'object'});
- if(options.asset&&['npc','scenery'].includes(kind)){const a=options.asset;Object.assign(p,{art:a.art,width:a.width,height:a.height,...(a.effect?{effect:a.effect}:{}),...(a.source?{source:structuredClone(a.source)}:{})});if(!options.label)p.label=a.name;}
- if(['npc','scenery','portals'].includes(kind))(next[kind]??=[]).push(p);
- else {if(next[kind])throw Error('Element już istnieje; przesuń istniejący znacznik');next[kind]=p;}
- if(next.geometry)next.geometry.complete=false;
- return next;
+ if(kind==='portals'){
+  if(!options.to||options.to===map.id)throw Error('Wybierz mapę docelową portalu.');
+  if(!options.portalId)throw Error('Brak ID portalu');
+  Object.assign(p,{to:options.to,portalId:options.portalId,arrivalMode:'spawn'});
+ }
+ if(LISTS.includes(kind))(next[kind]??=[]).push(p);
+ else {if(next[kind]&&kind!=='spawn')throw Error(kindNames[kind]+' już jest na mapie — przeciągnij go.');next[kind]=p;}
+ dirtyGeometry(next);
+ return {map:next,selection:{kind,index:LISTS.includes(kind)?next[kind].length-1:null}};
 }
-export function removeMapMarker(map,marker){
- const next=structuredClone(map),p=marker.index===null?next[marker.kind]:next[marker.kind]?.[marker.index];
+export function moveElement(map,sel,x,y){
+ const next=structuredClone(map),p=elementOf(next,sel);
  if(!p)throw Error('Brak elementu');
- if(marker.kind==='scenery'&&p.edgeTile===true&&p.edgeBlock===true)throw Error('Najpierw usuń powiązaną kolizję');
- if(marker.index===null)delete next[marker.kind];else next[marker.kind].splice(marker.index,1);
- if(next.geometry)next.geometry.complete=false;
- return next;
+ if(sel.kind==='block'){
+  const w=p[2]-p[0],h=p[3]-p[1],l=Math.max(0,Math.min(map.sizeX*TILE-w,Math.round(x))),t=Math.max(0,Math.min(map.sizeY*TILE-h,Math.round(y)));
+  p.splice(0,4,l,t,l+w,t+h);return dirtyGeometry(next);
+ }
+ const px=Math.round(x),py=Math.round(y);
+ if(sel.kind!=='scenery'&&!inside(map,px,py))throw Error('Pozycja poza mapą');
+ // Blokujące obramowanie przenosi swój prostokąt kolizji razem ze sobą.
+ if(sel.kind==='scenery'&&p.edgeBlock){const r=next.geometry?.blocked?.find(v=>sameRect(v,[p.x,p.y,p.x+p.width,p.y+p.height]));if(r)r.splice(0,4,px,py,px+p.width,py+p.height);}
+ // Portale bez ID są wskazywane po pozycji, więc nadajemy ID przed przesunięciem.
+ if(sel.kind==='portals'&&!p.portalId)p.portalId='xy:'+p.x+':'+p.y;
+ p.x=px;p.y=py;
+ return dirtyGeometry(next);
 }
-export function editMapRectangle(map,a,b,erase=false){
- const next=structuredClone(map),w=map.sizeX*32,h=map.sizeY*32;
- if(![a.x,a.y,b.x,b.y,w,h].every(Number.isFinite)||w<=0||h<=0)throw Error('Nieprawidłowa geometria');
- if(!next.geometry){if(erase)throw Error('Brak kolizji');next.geometry={width:w,height:h,blocked:[],complete:false};}
- const g=next.geometry;
- if(erase){
-  // Delete only one selected rectangle; other shapes and original terrain are retained.
-  const index=g.blocked.findLastIndex(r=>a.x>=r[0]&&a.x<=r[2]&&a.y>=r[1]&&a.y<=r[3]);
-  if(index<0)throw Error('Nie znaleziono prostokątnej kolizji');
-  g.blocked.splice(index,1);
+export function removeElement(map,sel){
+ const next=structuredClone(map),p=elementOf(next,sel);
+ if(!p)throw Error('Brak elementu');
+ if(sel.kind==='block')next.geometry.blocked.splice(sel.index,1);
+ else if(sel.kind==='circle')next.geometry.circles.splice(sel.index,1);
+ else {
+  if(sel.kind==='scenery'&&p.edgeBlock&&next.geometry){const i=next.geometry.blocked.findIndex(v=>sameRect(v,[p.x,p.y,p.x+p.width,p.y+p.height]));if(i>=0)next.geometry.blocked.splice(i,1);}
+  if(sel.index===null)delete next[sel.kind];else next[sel.kind].splice(sel.index,1);
+ }
+ return dirtyGeometry(next);
+}
+export function addBlock(map,a,b,round=false){
+ const next=structuredClone(map),w=map.sizeX*TILE,h=map.sizeY*TILE,g=ensureGeometry(next);
+ if(![a.x,a.y,b.x,b.y].every(Number.isFinite))throw Error('Nieprawidłowa pozycja');
+ if(round){
+  const r=Math.round(Math.hypot(b.x-a.x,b.y-a.y));if(r<4)throw Error('Przeciągnij od środka do krawędzi.');
+  (g.circles??=[]).push({x:Math.round(a.x),y:Math.round(a.y),r,closed:true});
  }else{
-  const clamp=(v,max)=>Math.max(0,Math.min(max,v));
-  const r=[clamp(Math.min(a.x,b.x),w),clamp(Math.min(a.y,b.y),h),clamp(Math.max(a.x,b.x),w),clamp(Math.max(a.y,b.y),h)].map(v=>Math.round(v*10)/10);
-  if(r[2]-r[0]<1||r[3]-r[1]<1)throw Error('Przeciągnij, aby narysować prostokąt');
+  const clamp=(v,max)=>Math.round(Math.max(0,Math.min(max,v)));
+  const r=[clamp(Math.min(a.x,b.x),w),clamp(Math.min(a.y,b.y),h),clamp(Math.max(a.x,b.x),w),clamp(Math.max(a.y,b.y),h)];
+  if(r[2]-r[0]<8||r[3]-r[1]<8)throw Error('Przeciągnij, aby narysować prostokąt kolizji.');
   g.blocked.push(r);
  }
- g.complete=false;return next;
+ return dirtyGeometry(next);
 }
-export function editCircle(map,a,b,erase=false){
- const next=structuredClone(map);
- if(!next.geometry)next.geometry={width:map.sizeX*32,height:map.sizeY*32,blocked:[],complete:false};
- const g=next.geometry,circles=g.circles??=[];
- if(![a.x,a.y,b.x,b.y].every(Number.isFinite))throw Error('Nieprawidłowa pozycja');
- if(erase){const i=circles.findLastIndex(c=>Math.hypot(a.x-c.x,a.y-c.y)<=c.r);if(i<0)throw Error('Brak okrągłej kolizji');circles.splice(i,1);}
- else {const r=Math.hypot(b.x-a.x,b.y-a.y);if(r<1)throw Error('Przeciągnij od środka do krawędzi');circles.push({x:a.x,y:a.y,r,closed:true});}
- g.complete=false;return next;
+
+// Teren: pociągnięcie maluje na kopii mapy, kolizje kafelków liczy commitTerrain na końcu.
+const tileAt=(map,p)=>({col:Math.max(0,Math.min(map.sizeX-1,Math.floor(p.x/TILE))),row:Math.max(0,Math.min(map.sizeY-1,Math.floor(p.y/TILE)))});
+function brushCells(map,col,row,size,shape){
+ const cells=[],half=Math.floor((size-1)/2),center=(size-1)/2-half,radius=size/2;
+ for(let y=row-half;y<row-half+size;y++)for(let x=col-half;x<col-half+size;x++){
+  if(x<0||y<0||x>=map.sizeX||y>=map.sizeY)continue;
+  if(size>1&&shape!=='square'){
+   const d=Math.hypot(x-col-center,y-row-center);
+   const noise=(((Math.imul(x+217,73856093)^Math.imul(y+931,19349663))>>>0)%1000)/1000;
+   if(shape==='round'?d>radius+.12:d>radius+(noise-.5)*1.04&&d>=.8)continue;
+  }
+  cells.push(y*map.sizeX+x);
+ }
+ return cells;
 }
-export function updateMarkerProperties(map,marker,patch){
- const next=structuredClone(map),p=marker.index===null?next[marker.kind]:next[marker.kind]?.[marker.index];
- if(!p)throw Error('Brak elementu');
- if(typeof patch.label!=='string'||patch.label.length>90||!['','fire','campfire','smoke','fireflies','ripple','waterfall'].includes(patch.effect))throw Error('Nieprawidłowe właściwości');
- p.label=patch.label;
- if(marker.kind==='scenery'){if(patch.effect)p.effect=patch.effect;else delete p.effect;}
- if(next.geometry)next.geometry.complete=false;
- return next;
+export function strokeCells(map,a,b,size,shape){
+ const from=tileAt(map,a),to=tileAt(map,b),steps=Math.max(Math.abs(to.col-from.col),Math.abs(to.row-from.row),1),out=new Set();
+ for(let i=0;i<=steps;i++)for(const c of brushCells(map,Math.round(from.col+(to.col-from.col)*i/steps),Math.round(from.row+(to.row-from.row)*i/steps),size,shape))out.add(c);
+ return [...out];
 }
-export function transformMapObject(map,marker,options){
- if(!['npc','scenery'].includes(marker?.kind))throw Error('Wybierz NPC lub obiekt');
- const next=structuredClone(map),p=next[marker.kind]?.[marker.index];
- if(!p)throw Error('Brak elementu');
- if(p.edgeTile&&p.edgeBlock)throw Error('Najpierw rozdziel obiekt od kolizji');
- const {width,height,rotation,layer}=options;
- if(![width,height,rotation,layer].every(Number.isFinite)||width<1||height<1||width>3200||height>3200||!Number.isInteger(layer)||layer< -100||layer>100)throw Error('Nieprawidłowe parametry obiektu');
- Object.assign(p,{width,height,rotation:((rotation%360)+360)%360,editorLayer:layer});
- if(next.geometry)next.geometry.complete=false;
- return next;
+export function rectCells(map,a,b){
+ const p=tileAt(map,a),q=tileAt(map,b),out=[];
+ for(let y=Math.min(p.row,q.row);y<=Math.max(p.row,q.row);y++)for(let x=Math.min(p.col,q.col);x<=Math.max(p.col,q.col);x++)out.push(y*map.sizeX+x);
+ return out;
 }
-export function duplicateMapObject(map,marker,x,y){
- if(!['npc','scenery'].includes(marker?.kind))throw Error('Wybierz NPC lub obiekt');
- const next=structuredClone(map),p=next[marker.kind]?.[marker.index];
- if(!p||p.edgeTile&&p.edgeBlock)throw Error('Nie można skopiować elementu powiązanego z kolizją');
- if(![x,y].every(Number.isFinite)||x<0||y<0||x>=map.sizeX*32||y>=map.sizeY*32)throw Error('Pozycja poza mapą');
- const copy={...structuredClone(p),x,y};delete copy.id;delete copy.npcId;delete copy.questId;
- next[marker.kind].push(copy);
- if(next.geometry)next.geometry.complete=false;
- return next;
+export function floodCells(map,p){
+ if(!map.terrain)return [];
+ const {col,row}=tileAt(map,p),w=map.sizeX,values=map.terrain.tiles,start=row*w+col,target=values[start],seen=new Set([start]),queue=[start];
+ for(let i=0;i<queue.length;i++){const c=queue[i],x=c%w;for(const n of [x>0?c-1:-1,x<w-1?c+1:-1,c-w,c+w])if(n>=0&&n<values.length&&!seen.has(n)&&values[n]===target){seen.add(n);queue.push(n);}}
+ return queue;
 }
+export function paintCells(map,indexes,{tile,height=null,erase=false}){
+ if(map.terrain){
+  const values=height===null?map.terrain.tiles:(map.terrain.heights??=Array(map.sizeX*map.sizeY).fill(0));
+  for(const i of indexes)values[i]=height??(erase?0:tile);
+ }else{
+  // Mapa z tłem PNG: kafelki to wizualna nakładka, kolizje rysuje się osobno.
+  // Serwer odrzuca nakładkę na mapach o niepełnych wymiarach, a z nią cały zapis świata.
+  if(![map.sizeX,map.sizeY].every(Number.isInteger))throw Error('Ta mapa ma niepełne wymiary w polach — nie można domalowywać kafelków na jej obrazku.');
+  const overlay=map.editorOverlay??={version:1,cells:{}};
+  for(const i of indexes){if(erase)delete overlay.cells[i];else overlay.cells[i]=tile;}
+ }
+}
+const finishPaint=(before,after)=>after.terrain?commitTerrain(before,after):dirtyGeometry(after);
+
+// Obramowania: te same zestawy i samoczynne łączenie co w kreatorze z main.
+export const edgeSets=[['forest','Las HD — zwarte drzewa'],['hedge','Żywopłot'],['rock','Kamienie i skały'],['brick','Mur ceglany'],['wood','Płot drewniany'],['desert','Pustkowia — skały piaskowe'],['cliff','Klify górskie'],['snow','Lodowe skały'],['volcano','Wulkaniczne skały'],['namek-rock','Namek — niebieskie skały'],['namek-tree','Namek — turkusowa roślinność'],['army','Baza armii — stalowe mury'],['capsule','Metropolia — panele'],['arena','Arena turniejowa — mur'],['temple','Świątynia — czerwone ogrodzenie'],['space','Kosmiczna baza — panele']];
+const overlaps=(a,b)=>a.x<b.x+b.width&&a.x+a.width>b.x&&a.y<b.y+b.height&&a.y+a.height>b.y;
+function blobMask(p,tiles){
+ let mask=0;const same=tiles.filter(q=>q!==p&&q.edgeStyle===p.edgeStyle);
+ for(const q of same){
+  const across=p.x<q.x+q.width&&p.x+p.width>q.x,down=p.y<q.y+q.height&&p.y+p.height>q.y;
+  if(across&&q.y+q.height===p.y)mask|=1;
+  if(down&&q.x===p.x+p.width)mask|=2;
+  if(across&&q.y===p.y+p.height)mask|=4;
+  if(down&&q.x+q.width===p.x)mask|=8;
+ }
+ const at=(x,y)=>same.some(q=>x>=q.x&&x<q.x+q.width&&y>=q.y&&y<q.y+q.height);
+ if((mask&3)===3&&at(p.x+p.width,p.y-1))mask|=16;
+ if((mask&6)===6&&at(p.x+p.width,p.y+p.height))mask|=32;
+ if((mask&12)===12&&at(p.x-1,p.y+p.height))mask|=64;
+ if((mask&9)===9&&at(p.x-1,p.y-1))mask|=128;
+ return mask;
+}
+export function edgeEdit(map,a,b,{style='forest',mode='line',size=2,block=true,above=false,erase=false}={}){
+ const next=structuredClone(map),span=erase?1:size,cols=Math.ceil(map.sizeX/span),rows=Math.ceil(map.sizeY/span);
+ const snap=p=>({x:Math.max(0,Math.min(cols-1,Math.floor(p.x/TILE/span))),y:Math.max(0,Math.min(rows-1,Math.floor(p.y/TILE/span)))});
+ const cells=new Map(),add=(x,y)=>cells.set(x+':'+y,{x:x*span*TILE,y:y*span*TILE,width:Math.min(span,map.sizeX-x*span)*TILE,height:Math.min(span,map.sizeY-y*span)*TILE});
+ const from=mode==='perimeter'?{x:0,y:0}:snap(a),to=mode==='perimeter'?{x:cols-1,y:rows-1}:snap(b);
+ const x0=Math.min(from.x,to.x),x1=Math.max(from.x,to.x),y0=Math.min(from.y,to.y),y1=Math.max(from.y,to.y);
+ if(erase||mode==='fill'){for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)add(x,y);}
+ else if(mode==='rect'||mode==='perimeter'){for(let x=x0;x<=x1;x++){add(x,y0);add(x,y1);}for(let y=y0;y<=y1;y++){add(x0,y);add(x1,y);}}
+ else {for(let x=x0;x<=x1;x++)add(x,from.y);for(let y=y0;y<=y1;y++)add(to.x,y);}
+ const removed=[],kept=(next.scenery??[]).filter(p=>{const hit=p.edgeTile&&[...cells.values()].some(c=>overlaps(p,c));if(hit)removed.push(p);return !hit;});
+ for(const p of removed)if(p.edgeBlock&&next.geometry){const i=next.geometry.blocked.findIndex(v=>sameRect(v,[p.x,p.y,p.x+p.width,p.y+p.height]));if(i>=0)next.geometry.blocked.splice(i,1);}
+ if(!erase)for(const c of cells.values()){
+  kept.push({...c,label:'',art:'',edgeTile:true,edgeSize:span,edgeStyle:style,edgeBlock:block,...(above?{editorLayer:30}:{})});
+  if(block)ensureGeometry(next).blocked.push([c.x,c.y,c.x+c.width,c.y+c.height]);
+ }
+ const edges=kept.filter(p=>p.edgeTile);
+ if(edges.length>1200)throw Error('Limit 1200 kafelków obramowania na mapę.');
+ for(const p of edges){
+  if(p.edgeManual)continue;
+  const step=Math.max(1,Number(p.edgeSize)||Math.round(p.width/TILE)||1)*TILE,variant=(Math.floor(p.x/step)%2)+2*(Math.floor(p.y/step)%2);
+  p.art='assets/ui/map-editor/edges/'+p.edgeStyle+'-block-'+blobMask(p,edges)+(p.edgeStyle==='forest'?'-v'+variant:'')+'.png';
+ }
+ next.scenery=kept;
+ return dirtyGeometry(next);
+}
+
 export function editorArtUrl(art){
  if(typeof art!=='string'||!art.startsWith('assets/'))return null;
  const relative=art.slice(7);
- return /\.(png|webp|jpe?g)$/i.test(relative)&&relative.split('/').every(p=>/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/.test(p))?'/world-editor-art/'+relative:null;
+ return /\.(png|webp|jpe?g|gif)$/i.test(relative)&&relative.split('/').every(p=>/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/.test(p))?'/world-editor-art/'+relative:null;
 }
-const colors={spawn:'#f8db70',mobs:'#f17464',boss:'#df77e7',dungeon:'#e09b57',city:'#a2b5ec',npc:'#66d2ed',scenery:'#b4c0aa',portals:'#86e38b'};
-export function createMapCanvas(canvas,info,{onChange,getTool=()=>({mode:'move'}),canRemove=()=>true}){
- const ctx=canvas.getContext('2d');let map=null,active=null,disabled=false,scale=1,gesture=null,zoom=1,animation=false,frame=0,lastFrame=0;
- const images=new Map();
- globalThis.DBIEditorTerrain.onReady(()=>draw());
- function imageFor(art){const url=editorArtUrl(art);if(!url)return null;if(!images.has(url)){const image=new Image();images.set(url,image);image.onload=()=>draw();image.src=url;}const image=images.get(url);return image.complete&&image.naturalWidth?image:null; }
- function draw(){
-  if(!map){ctx.clearRect(0,0,canvas.width,canvas.height);return;}
-  const w=map.sizeX*32,h=map.sizeY*32;
-  if(!Number.isFinite(w)||!Number.isFinite(h)||w<=0||h<=0||w>3200||h>3200)return;
-  scale=Math.min(900/w,560/h,1)*zoom;
-  canvas.width=Math.max(1,Math.ceil(w*scale));canvas.height=Math.max(1,Math.ceil(h*scale));
-  ctx.setTransform(scale,0,0,scale,0,0);ctx.fillStyle='#293b35';ctx.fillRect(0,0,w,h);
-  const background=imageFor(map.art);if(background&&!map.terrain)ctx.drawImage(background,0,0,w,h);
-  if(map.terrain?.tiles?.length===map.sizeX*map.sizeY&&!globalThis.DBIEditorTerrain.draw(ctx,map))for(let y=0;y<map.sizeY;y++)for(let x=0;x<map.sizeX;x++){ctx.fillStyle=terrainPalette[map.terrain.tiles[y*map.sizeX+x]]?.color??'#555';ctx.fillRect(x*32,y*32,32,32);}
-  if(!map.terrain&&map.editorOverlay?.version===1){
-   const cells=map.editorOverlay.cells??{},overlayMap={...map,terrain:{version:1,tiles:Array(map.sizeX*map.sizeY).fill(0)}};
-   for(const [key,tile] of Object.entries(cells)){const i=Number(key);if(Number.isInteger(i)&&i>=0&&i<overlayMap.terrain.tiles.length&&terrainPalette[tile])overlayMap.terrain.tiles[i]=tile;}
-   for(const [key,tile] of Object.entries(cells)){const i=Number(key);if(!Number.isInteger(i)||i<0||i>=overlayMap.terrain.tiles.length||!terrainPalette[tile])continue;const x=i%map.sizeX,y=Math.floor(i/map.sizeX);ctx.save();ctx.beginPath();ctx.rect(x*32,y*32,32,32);ctx.clip();globalThis.DBIEditorTerrain.drawCell(ctx,overlayMap,x,y);ctx.restore();}
-  }
-  ctx.strokeStyle='#ffffff18';ctx.lineWidth=1/scale;
-  ctx.beginPath();for(let x=0;x<w;x+=32){ctx.moveTo(x,0);ctx.lineTo(x,h);}for(let y=0;y<h;y+=32){ctx.moveTo(0,y);ctx.lineTo(w,y);}ctx.stroke();
-  ctx.fillStyle='#ef52594d';for(const r of map.geometry?.blocked??[])ctx.fillRect(r[0],r[1],r[2]-r[0],r[3]-r[1]);
-  for(const c of map.geometry?.circles??[]){ctx.beginPath();ctx.arc(c.x,c.y,c.r,0,Math.PI*2);ctx.fill();}
-  for(const p of map.geometry?.polygons??[]){ctx.beginPath();p.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();}
-  for(const p of [...(map.scenery??[])].sort((a,b)=>(a.editorLayer??0)-(b.editorLayer??0))){const image=imageFor(p.art);if(image&&[p.x,p.y,p.width,p.height].every(Number.isFinite)&&p.width>0&&p.height>0){ctx.save();ctx.translate(p.x+p.width/2,p.y+p.height/2);ctx.rotate((p.rotation||0)*Math.PI/180);if(Array.isArray(p.source)&&p.source.length===4)ctx.drawImage(image,...p.source,-p.width/2,-p.height/2,p.width,p.height);else ctx.drawImage(image,-p.width/2,-p.height/2,p.width,p.height);ctx.restore();}}
-  for(const p of map.npc??[]){const image=imageFor(p.art);if(image&&Number.isFinite(p.x)&&Number.isFinite(p.y)){const h=p.height||50,w=p.width||h*image.naturalWidth/image.naturalHeight;ctx.save();ctx.translate(p.x,p.y-h/2);ctx.rotate((p.rotation||0)*Math.PI/180);if(Array.isArray(p.source)&&p.source.length===4)ctx.drawImage(image,...p.source,-w/2,-h/2,w,h);else ctx.drawImage(image,-w/2,-h/2,w,h);ctx.restore();}}
-  if(animation){
-   const t=performance.now();
-   if(map.terrain?.tiles)globalThis.DBIEditorTerrain.drawWater(ctx,map,t);
-   for(const p of map.scenery??[]){
-    if(![p.x,p.y,p.width,p.height].every(Number.isFinite))continue;
-    globalThis.DBIEditorTerrain.drawEffect(ctx,p.effect,p.x,p.y,p.width,p.height,t);
-    if(p.effect==='campfire'||p.effect==='fire'){
-     const x=p.x+p.width/2,y=p.y+p.height*.66;
-     ctx.save();ctx.globalAlpha=.8;
-     for(let i=0;i<3;i++){const flicker=.8+.2*Math.sin(t*.012+i*2);ctx.fillStyle=['#e55b23','#ffab32','#fff0a0'][i];ctx.beginPath();ctx.ellipse(x+(i-1)*p.width*.07,y-i*p.height*.04,p.width*(.15-i*.035),p.height*(.18-i*.035)*flicker,0,0,Math.PI*2);ctx.fill();}
-     ctx.restore();
-    }
-   }
-  }
-  for(const m of mapMarkers(map)){ctx.fillStyle=colors[m.kind];ctx.beginPath();ctx.arc(m.x,m.y,6/scale,0,Math.PI*2);ctx.fill();ctx.font=(11/scale)+'px system-ui';ctx.fillText(m.label,m.x+9/scale,m.y-8/scale);}
+const images=new Map(),waiting=new Set();
+function imageFor(art){
+ const url=editorArtUrl(art);if(!url)return null;
+ let image=images.get(url);
+ if(!image){image=new Image();images.set(url,image);image.onload=()=>{for(const fn of [...waiting])fn();};image.src=url;}
+ return image.complete&&image.naturalWidth?image:null;
+}
+function drawSprite(ctx,image,p,x,y,w,h){
+ ctx.save();ctx.translate(x+w/2,y+h/2);ctx.rotate((p.rotation||0)*Math.PI/180);
+ if(Array.isArray(p.source)&&p.source.length===4)ctx.drawImage(image,...p.source,-w/2,-h/2,w,h);else ctx.drawImage(image,-w/2,-h/2,w,h);
+ ctx.restore();
+}
+const terrainCache=new WeakMap();
+function terrainLayer(map){
+ let layer=terrainCache.get(map);
+ if(layer)return layer;
+ const w=map.sizeX*TILE,h=map.sizeY*TILE,canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+ const ctx=canvas.getContext('2d');let complete=true;
+ if(map.terrain?.tiles?.length===map.sizeX*map.sizeY){
+  if(!renderer().draw(ctx,map)){complete=false;map.terrain.tiles.forEach((id,i)=>{ctx.fillStyle=terrainPalette[id]?.color??'#555';ctx.fillRect(i%map.sizeX*TILE,Math.floor(i/map.sizeX)*TILE,TILE,TILE);});}
+ }else if(map.editorOverlay?.version===1){
+  const cells=Object.entries(map.editorOverlay.cells??{}).map(([k,t])=>[Number(k),t]).filter(([i,t])=>Number.isInteger(i)&&i>=0&&i<map.sizeX*map.sizeY&&terrainPalette[t]);
+  const tiles=Array(map.sizeX*map.sizeY).fill(0);for(const [i,t] of cells)tiles[i]=t;
+  const view={...map,terrain:{version:1,tiles}};
+  for(const [i] of cells){const x=i%map.sizeX,y=Math.floor(i/map.sizeX);ctx.save();ctx.beginPath();ctx.rect(x*TILE,y*TILE,TILE,TILE);ctx.clip();renderer().drawCell(ctx,view,x,y);ctx.restore();}
  }
- function point(e){const r=canvas.getBoundingClientRect();return {x:(e.clientX-r.left)*canvas.width/r.width/scale,y:(e.clientY-r.top)*canvas.height/r.height/scale};}
- const hit=p=>mapMarkers(map).filter(m=>Math.hypot(m.x-p.x,m.y-p.y)*scale<=12).sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0]??null;
- const bounded=p=>({x:Math.max(0,Math.min(map.sizeX*32-.1,p.x)),y:Math.max(0,Math.min(map.sizeY*32-.1,p.y))});
+ if(complete)terrainCache.set(map,canvas);
+ return canvas;
+}
+// Obraz mapy jak w grze (tło, teren, dekoracje, NPC) plus pomocnicze znaczniki kreatora.
+export function paintMap(ctx,map,{layers={},time=0,animation=false}={}){
+ const w=map.sizeX*TILE,h=map.sizeY*TILE,show={scenery:true,above:true,markers:true,blocks:false,...layers};
+ ctx.fillStyle='#293b35';ctx.fillRect(0,0,w,h);
+ if(!map.terrain){const background=imageFor(map.art);if(background)ctx.drawImage(background,0,0,w,h);}
+ ctx.drawImage(terrainLayer(map),0,0);
+ if(animation&&map.terrain?.tiles)renderer().drawWater(ctx,map,time);
+ const scenery=[...(map.scenery??[])].sort((a,b)=>(a.editorLayer??0)-(b.editorLayer??0));
+ const drawScenery=above=>{for(const p of scenery){
+  if(((p.editorLayer??0)>=20)!==above||![p.x,p.y,p.width,p.height].every(Number.isFinite))continue;
+  const image=imageFor(p.art||(p.file?'assets/world/army/'+p.file:null));
+  if(image)drawSprite(ctx,image,p,p.x,p.y,p.width,p.height);
+  if(animation)renderer().drawEffect(ctx,p.effect,p.x,p.y,p.width,p.height,time);
+  if(p.effect==='campfire'||p.effect==='fire'){ctx.font='18px sans-serif';ctx.textAlign='center';ctx.fillText('🔥',p.x+p.width/2,p.y+p.height*.7);}
+ }};
+ if(show.scenery)drawScenery(false);
+ if(show.markers){
+  const view={...map,width:w,height:h},marker=(p,kind)=>{if(Number.isFinite(p.x)&&Number.isFinite(p.y))drawWorldMarker(ctx,{...p,kind},view,imageFor,time);};
+  for(const p of map.npc??[]){marker(p,'npc');if(p.questId)marker(p,'quest');}
+  for(const p of map.portals??[])marker({...p,label:p.label||'→ '+p.to},'portal');
+  for(const [key,kind] of [['mobs','mob'],['boss','boss']])if(map[key])marker(map[key],kind);
+ }
+ if(show.above)drawScenery(true);
+ if(show.blocks){
+  ctx.fillStyle='#ef52594d';ctx.strokeStyle='#e54549';ctx.lineWidth=1;
+  for(const r of map.geometry?.blocked??[]){ctx.fillRect(r[0],r[1],r[2]-r[0],r[3]-r[1]);ctx.strokeRect(r[0],r[1],r[2]-r[0],r[3]-r[1]);}
+  for(const c of map.geometry?.circles??[]){ctx.beginPath();ctx.arc(c.x,c.y,c.r,0,Math.PI*2);ctx.fill();ctx.stroke();}
+  for(const p of map.geometry?.polygons??[]){ctx.beginPath();p.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();}
+ }
+ if(show.markers){ctx.save();ctx.font='20px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';for(const key of POINTS){const p=map[key];if(p&&Number.isFinite(p.x))ctx.fillText(icons[key],p.x,p.y);}ctx.restore();}
+}
+// Mapa tylko do wskazywania miejsc: zwraca skalę (piksele płótna na piksel mapy).
+export function renderMapPreview(canvas,map,{maxWidth=640,redraw=null}={}){
+ const scale=Math.min(1,maxWidth/(map.sizeX*TILE));
+ canvas.width=Math.max(1,Math.round(map.sizeX*TILE*scale));canvas.height=Math.max(1,Math.round(map.sizeY*TILE*scale));
+ if(redraw){const once=()=>{waiting.delete(once);if(canvas.isConnected)redraw();};waiting.add(once);}
+ const ctx=canvas.getContext('2d');ctx.setTransform(scale,0,0,scale,0,0);
+ paintMap(ctx,map);
+ return scale;
+}
+
+// Pole trafienia to to, co widać na obrazku, a nie punkt zaczepienia.
+function bounds(kind,p){
+ if(kind==='scenery')return [p.x,p.y,p.x+(p.width||32),p.y+(p.height||32)];
+ if(kind==='npc'){const w=p.width||34,h=p.height||49,o=p.offsetY??0;return [p.x-w/2,p.y-h+o,p.x+w/2,p.y+o+4];}
+ if(kind==='mobs'||kind==='boss'){const w=p.width||36,h=p.height||36,o=p.offsetY??0;return [p.x-w/2,p.y-h+o,p.x+w/2,p.y+14];}
+ return [p.x-18,p.y-18,p.x+18,p.y+18];
+}
+const contains=(r,p)=>p.x>=r[0]&&p.x<=r[2]&&p.y>=r[1]&&p.y<=r[3];
+export function hitTest(map,point,layers={}){
+ const show={scenery:true,above:true,markers:true,blocks:false,...layers},found=[];
+ if(show.markers)for(const kind of [...POINTS,'portals','npc']){
+  const rows=LISTS.includes(kind)?(map[kind]??[]).map((p,i)=>[p,i]):[[map[kind],null]];
+  for(const [p,index] of rows)if(p&&contains(bounds(kind,p),point))found.push({kind,index,rank:3,area:0});
+ }
+ (map.scenery??[]).forEach((p,index)=>{const above=(p.editorLayer??0)>=20;if((above?show.above:show.scenery)&&contains(bounds('scenery',p),point))found.push({kind:'scenery',index,rank:p.edgeTile?0:above?2:1,area:(p.width||32)*(p.height||32)});});
+ if(show.blocks){
+  (map.geometry?.blocked??[]).forEach((r,index)=>{if(contains(r,point))found.push({kind:'block',index,rank:2.5,area:(r[2]-r[0])*(r[3]-r[1])});});
+  (map.geometry?.circles??[]).forEach((c,index)=>{if(Math.hypot(point.x-c.x,point.y-c.y)<=c.r)found.push({kind:'circle',index,rank:2.5,area:Math.PI*c.r*c.r});});
+ }
+ found.sort((a,b)=>b.rank-a.rank||a.area-b.area||(b.index??0)-(a.index??0));
+ return found.length?{kind:found[0].kind,index:found[0].index}:null;
+}
+
+const STROKES=new Set(['tile-brush','tile-erase','tile-height']);
+export function createMapStage(canvas,{getState,onCommit,onSelect,onPick,status}){
+ const ctx=canvas.getContext('2d');
+ let map=null,view=null,selection=null,disabled=false,gesture=null,hover=null,scale=1,frame=0,last=0;
+ function draw(){
+  const shown=view??map;
+  if(!shown){canvas.width=canvas.height=1;return;}
+  const {zoom,layers,grid,animation}=getState(),w=shown.sizeX*TILE,h=shown.sizeY*TILE;
+  if(!(w>0&&h>0&&w<=3200&&h<=3200))return;
+  scale=zoom==='fit'?Math.min(1.5,((canvas.parentElement.clientWidth||900)-4)/w):Number(zoom)/100;
+  const cw=Math.round(w*scale),ch=Math.round(h*scale);
+  if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch;}
+  ctx.setTransform(scale,0,0,scale,0,0);
+  paintMap(ctx,shown,{layers,animation,time:performance.now()});
+  if(grid){ctx.strokeStyle='#ffffff33';ctx.lineWidth=1/scale;ctx.beginPath();for(let x=0;x<=w;x+=TILE){ctx.moveTo(x,0);ctx.lineTo(x,h);}for(let y=0;y<=h;y+=TILE){ctx.moveTo(0,y);ctx.lineTo(w,y);}ctx.stroke();}
+  const chosen=elementOf(shown,selection);
+  if(chosen){
+   const r=selection.kind==='block'?chosen:selection.kind==='circle'?[chosen.x-chosen.r,chosen.y-chosen.r,chosen.x+chosen.r,chosen.y+chosen.r]:bounds(selection.kind,chosen);
+   ctx.strokeStyle='#ffd97f';ctx.lineWidth=2/scale;ctx.setLineDash([6/scale,4/scale]);ctx.strokeRect(r[0]-2,r[1]-2,r[2]-r[0]+4,r[3]-r[1]+4);ctx.setLineDash([]);
+  }
+  drawGhost(shown);
+ }
+ function drawGhost(shown){
+  if(!hover||disabled)return;
+  const state=getState(),tool=state.tool;
+  ctx.save();ctx.lineWidth=1.5/scale;ctx.strokeStyle='#ffe08a';ctx.fillStyle='#ffe08a33';
+  if(gesture?.type==='drag-rect'){
+   const a=gesture.start,b=hover;
+   if(gesture.round){ctx.beginPath();ctx.arc(a.x,a.y,Math.hypot(b.x-a.x,b.y-a.y),0,Math.PI*2);ctx.fill();ctx.stroke();}
+   else{const s=gesture.snap??1,l=Math.floor(Math.min(a.x,b.x)/s)*s,t=Math.floor(Math.min(a.y,b.y)/s)*s,r=Math.ceil(Math.max(a.x,b.x)/s)*s,bottom=Math.ceil(Math.max(a.y,b.y)/s)*s;ctx.fillRect(l,t,r-l,bottom-t);ctx.strokeRect(l,t,r-l,bottom-t);}
+  }else if(STROKES.has(tool)){
+   for(const i of strokeCells(shown,hover,hover,state.brushSize,state.brushShape))ctx.fillRect(i%shown.sizeX*TILE,Math.floor(i/shown.sizeX)*TILE,TILE,TILE);
+  }else if(tool==='edge-draw'||tool==='edge-erase'){
+   const size=(tool==='edge-erase'?1:state.edge.size)*TILE,x=Math.floor(hover.x/size)*size,y=Math.floor(hover.y/size)*size;ctx.fillRect(x,y,size,size);ctx.strokeRect(x,y,size,size);
+  }else if(tool==='prop'&&state.asset){
+   const a=state.asset,image=imageFor(a.art);
+   if(image){ctx.globalAlpha=.6;drawSprite(ctx,image,a,a.snapToTile?Math.floor(hover.x/TILE)*TILE:hover.x-a.width/2,a.snapToTile?Math.floor(hover.y/TILE)*TILE:hover.y-a.height,a.width,a.height);}
+  }
+  ctx.restore();
+ }
+ const point=e=>{const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*canvas.width/r.width/scale,y=(e.clientY-r.top)*canvas.height/r.height/scale;return {x:Math.max(0,Math.min(map.sizeX*TILE-.1,x)),y:Math.max(0,Math.min(map.sizeY*TILE-.1,y))};};
+ const reset=()=>{gesture=null;view=null;};
+ function commit(next,sel=selection){reset();selection=sel;onCommit(next,sel);}
+ function attempt(fn){try{fn();}catch(e){reset();status(e.message);draw();}}
+ function place(kind,p,extra={}){
+  const result=addElement(map,kind,p.x,p.y,{...extra,portalId:crypto.randomUUID()});
+  commit(result.map,result.selection);getState().placed(kind);
+ }
+ function paintStep(p){
+  const state=getState();
+  paintCells(view,strokeCells(view,gesture.last,p,state.brushSize,state.brushShape),{tile:state.tile,height:state.tool==='tile-height'?state.height:null,erase:state.tool==='tile-erase'});
+  terrainCache.delete(view);gesture.last=p;
+ }
+ canvas.addEventListener('contextmenu',e=>{
+  e.preventDefault();if(disabled||!map)return;
+  const sel=hitTest(map,point(e),getState().layers);
+  if(sel)attempt(()=>{if(getState().canRemove(map,sel))commit(removeElement(map,sel),null);});
+ });
  canvas.addEventListener('pointerdown',e=>{
-  if(disabled||!map||e.button!==0||gesture)return;
-  const p=bounded(point(e)),tool=getTool();active=hit(p);
-  if(tool.mode==='move'&&!active)return;
-  gesture={p,tool,pointerId:e.pointerId};canvas.setPointerCapture(e.pointerId);
-  info.textContent=tool.mode==='move'?'Przesuń: '+active.label:'Narzędzie: '+tool.mode;
+  if(disabled||!map||gesture)return;
+  if(e.button===1){e.preventDefault();gesture={type:'pan',x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);return;}
+  if(e.button!==0)return;
+  const p=point(e),state=getState(),tool=state.tool;hover=p;
+  canvas.setPointerCapture(e.pointerId);
+  attempt(()=>{
+   if(tool==='select'){
+    selection=hitTest(map,p,state.layers);onSelect(selection);
+    if(selection&&selection.kind!=='circle'){const el=elementOf(map,selection),origin=selection.kind==='block'?{x:el[0],y:el[1]}:{x:el.x,y:el.y};gesture={type:'move',start:p,origin,moved:false};}
+    draw();
+   }else if(STROKES.has(tool)){
+    if(tool==='tile-height'&&!map.terrain)throw Error('Wysokości działają na mapach z kafelków.');
+    view=structuredClone(map);gesture={type:'paint',last:p};paintStep(p);draw();
+   }else if(tool==='tile-fill'){
+    const cells=floodCells(map,p);if(!cells.length)throw Error('Wypełnianie działa na mapach z kafelków.');
+    const next=structuredClone(map);paintCells(next,cells,{tile:state.tile});commit(finishPaint(map,next));
+   }else if(tool==='tile-pick'){
+    const {col,row}=tileAt(map,p),i=row*map.sizeX+col;onPick(map.terrain?map.terrain.tiles[i]:map.editorOverlay?.cells?.[i]??0);
+   }else if(tool==='tile-rect')gesture={type:'drag-rect',start:p,snap:TILE};
+   else if(tool==='edge-draw'||tool==='edge-erase')gesture={type:'drag-rect',start:p,snap:(tool==='edge-erase'?1:state.edge.size)*TILE};
+   else if(tool==='block')gesture={type:'drag-rect',start:p,round:state.roundBlock};
+   else if(tool==='pick-point')state.picked(p);
+   else if(tool==='prop'){
+    if(!state.asset)throw Error('Wybierz grafikę z biblioteki.');
+    // Shift+klik zaznacza istniejącą dekorację bez opuszczania trybu stawiania.
+    const existing=e.shiftKey?hitTest(map,p,state.layers):null;
+    if(existing){selection=existing;onSelect(existing);draw();}
+    else place(state.assetKind,p,{asset:state.asset,label:state.assetKind==='npc'?state.asset.name:''});
+   }else if(tool==='npc')place('npc',p,{label:'Nowy NPC'});
+   else if(tool==='campfire')place('scenery',p,{asset:{art:'assets/ui/map-editor/props/log.png',width:48,height:32},effect:'campfire',label:'Ognisko'});
+   else if(tool==='portal')place('portals',p,{to:state.portalTo});
+   else if(tool==='spawn')place('spawn',p,{label:'Start'});
+   else if(ZONES.includes(tool))place(tool,p,{label:tool==='mobs'?'Moby':kindNames[tool]});
+  });
+ });
+ canvas.addEventListener('pointermove',e=>{
+  if(!map)return;
+  if(gesture?.type==='pan'){const wrap=canvas.parentElement;wrap.scrollLeft-=e.clientX-gesture.x;wrap.scrollTop-=e.clientY-gesture.y;gesture.x=e.clientX;gesture.y=e.clientY;return;}
+  const p=point(e);hover=p;getState().cursor(p);
+  if(disabled)return;
+  attempt(()=>{
+   if(gesture?.type==='move'){
+    const dx=p.x-gesture.start.x,dy=p.y-gesture.start.y;
+    if(!gesture.moved&&Math.hypot(dx,dy)*scale<4)return;
+    gesture.moved=true;
+    let x=gesture.origin.x+dx,y=gesture.origin.y+dy;
+    if(selection.kind!=='scenery'&&selection.kind!=='block'){x=Math.max(0,Math.min(map.sizeX*TILE-1,x));y=Math.max(0,Math.min(map.sizeY*TILE-1,y));}
+    view=moveElement(map,selection,x,y);terrainCache.set(view,terrainLayer(map));
+   }else if(gesture?.type==='paint')paintStep(p);
+   draw();
+  });
  });
  canvas.addEventListener('pointerup',e=>{
-  if(!gesture||gesture.pointerId!==e.pointerId||disabled)return;
-  const {p,tool}=gesture,marker=active;gesture=null;active=null;
-  const q=bounded(point(e));
-  try{
-   let next;
-   if(tool.mode==='move')next=moveMapMarker(map,marker,q.x,q.y);
-   else if(tool.mode==='add')next=addMapMarker(map,tool.kind,q.x,q.y,tool);
-   else if(tool.mode==='remove'){if(!marker)throw Error('Wskaż znacznik');if(!canRemove(map,marker))return;next=removeMapMarker(map,marker);}
-   else if(tool.mode==='properties'){if(!marker)throw Error('Wskaż element');next=updateMarkerProperties(map,marker,tool);}
-   else if(tool.mode==='circle'||tool.mode==='circleErase')next=editCircle(map,p,q,tool.mode==='circleErase');
-   else if(tool.mode==='transform')next=transformMapObject(map,marker,tool);
-   else if(tool.mode==='duplicate')next=duplicateMapObject(map,marker,q.x,q.y);
-   else if(tool.mode==='overlay'||tool.mode==='overlayErase')next=paintLegacyOverlay(map,p,q,tool.tile,{mode:tool.brushMode,radius:tool.brushRadius,erase:tool.mode==='overlayErase'});
-   else if(tool.mode==='paint')next=paintTerrain(map,p,q,tool.tile,{mode:tool.brushMode,radius:tool.brushRadius});
-   else if(tool.mode==='rectangle'||tool.mode==='erase')next=editMapRectangle(map,p,q,tool.mode==='erase');
-   else return;
-   onChange(next);info.textContent='Zmieniono szkic mapy.';
-  }catch(e){info.textContent=e.message;}
+  if(!gesture||disabled)return;
+  const g=gesture;
+  if(g.type==='pan'){gesture=null;return;}
+  const p=point(e),state=getState(),tool=state.tool;
+  attempt(()=>{
+   if(g.type==='move'){if(g.moved&&view)commit(view);else{reset();draw();}}
+   else if(g.type==='paint')commit(finishPaint(map,view));
+   else if(tool==='block')commit(addBlock(map,g.start,p,g.round),null);
+   else if(tool==='tile-rect'){const next=structuredClone(map);paintCells(next,rectCells(map,g.start,p),{tile:state.tile});commit(finishPaint(map,next));}
+   else if(tool==='edge-draw'||tool==='edge-erase')commit(edgeEdit(map,g.start,p,{...state.edge,erase:tool==='edge-erase'}),null);
+   else{reset();draw();}// Esc w trakcie przeciągania zmienił narzędzie.
+  });
  });
- canvas.addEventListener('pointercancel',()=>{active=null;gesture=null;});
- function animate(t){frame=0;if(!animation||!map||disabled||document.hidden)return;if(t-lastFrame>=100){draw();lastFrame=t;}frame=requestAnimationFrame(animate);}
- function syncAnimation(){if(frame)cancelAnimationFrame(frame);frame=0;if(animation&&map&&!disabled&&!document.hidden)frame=requestAnimationFrame(animate);}
- document.addEventListener('visibilitychange',syncAnimation);
- return {setZoom(value){if(!Number.isFinite(value))return;zoom=Math.max(.5,Math.min(3,value));gesture=null;active=null;draw();},setAnimation(value){animation=!!value;draw();syncAnimation();},setMap(next){map=next;active=null;gesture=null;draw();syncAnimation();},setDisabled(value){disabled=value;if(value){active=null;gesture=null;}syncAnimation();}};
+ canvas.addEventListener('pointercancel',()=>{reset();draw();});
+ canvas.addEventListener('pointerleave',()=>{if(!gesture){hover=null;draw();}});
+ function animate(t){frame=0;if(!map||disabled||!getState().animation||document.hidden)return;if(t-last>=100){draw();last=t;}frame=requestAnimationFrame(animate);}
+ function sync(){if(frame)cancelAnimationFrame(frame);frame=0;if(map&&getState().animation&&!disabled)frame=requestAnimationFrame(animate);}
+ document.addEventListener('visibilitychange',sync);
+ renderer().onReady(()=>{if(map){terrainCache.delete(map);draw();}});
+ waiting.add(draw);
+ return {
+  draw,sync,
+  setMap(next){map=next;reset();if(!elementOf(next,selection))selection=null;draw();sync();},
+  select(sel){selection=sel;draw();},
+  selection:()=>selection,
+  setDisabled(value){disabled=value;if(value)reset();sync();}
+ };
 }

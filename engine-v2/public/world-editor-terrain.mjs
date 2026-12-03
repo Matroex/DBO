@@ -66,3 +66,10 @@ function rebuildTerrain(map,manual=[]){
   if(next.geometry)next.geometry.complete=false;
   return next;
  }
+
+// Edytor maluje pociągnięcia na kopii mapy; kolizje kafelków przeliczamy raz, po pociągnięciu.
+export function commitTerrain(before,after){
+ const manual=structuredClone(before.geometry?.blocked??[]);
+ for(const r of runs(before)){const i=manual.findLastIndex(v=>v.every((n,j)=>n===r[j]));if(i>=0)manual.splice(i,1);}
+ return rebuildTerrain(after,manual);
+}

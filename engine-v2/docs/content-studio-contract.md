@@ -2,7 +2,7 @@
 
 Content Studio operuje na wersjach katalogu w PostgreSQL. GM może utworzyć szkic, dodać definicję lub zmodyfikować istniejącą, sprawdzić powiązania i przekazać szkic administratorowi. Administrator aktywuje sprawdzoną wersję albo przywraca wersję archiwalną. Każda aktywacja zachowuje historię. Istniejące postępy i rozliczone nagrody pozostają zapisane.
 
-W edytorze można zmieniać statystyki startowe, misje i nagrody, przeciwników i ich łup, techniki, przedmioty, receptury, skrzynie oraz parametry dostępnych mechanik. Identyfikatory są trwałe. Nowe mapy, punkty startowe, portale i rozmieszczenie obiektów edytuje się w kreatorze map. Aktywacja geometrii jest oddzielną operacją administratora.
+W edytorze można zmieniać statystyki startowe, misje i nagrody, przeciwników i ich łup, techniki, przedmioty, receptury, skrzynie oraz parametry dostępnych mechanik. Identyfikatory są trwałe. Nowe mapy, punkty startowe, portale i rozmieszczenie obiektów edytuje się w zakładce Mapy Panelu Twórcy. Wydanie może objąć treść i mapy razem: serwer publikuje je i zatwierdza geometrię w jednej transakcji, a przy błędzie odwołań wycofuje całość. Instrukcja właściciela i zachowanie rozpoczętych aktywności: [creator-panel.md](creator-panel.md).
 
 Nowy rodzaj mechaniki dodaje się do kodu silnika:
 

@@ -101,13 +101,23 @@ const worldLiveLabAssets=new Map([
 const worldEditorAssets=new Map([
  ['/content-studio',['../public/content-studio.html','text/html; charset=utf-8']],
  ['/content-studio.mjs',['../public/content-studio.mjs','text/javascript; charset=utf-8']],
+ ['/creator-tools.mjs',['../public/creator-tools.mjs','text/javascript; charset=utf-8']],
+ ['/json-form.mjs',['../public/json-form.mjs','text/javascript; charset=utf-8']],
+ ['/world-walk.mjs',['../public/world-walk.mjs','text/javascript; charset=utf-8']],
+ ['/world-movement.mjs',['../src/battle/world-movement.mjs','text/javascript; charset=utf-8']],
+ ['/creator',['../public/content-studio.html','text/html; charset=utf-8']],
+ ['/world-visual.mjs',['../src/client/world-visual.mjs','text/javascript; charset=utf-8']],
+ ['/world-renderer.mjs',['../public/world-editor-renderer.mjs','text/javascript; charset=utf-8']],
  ['/world-editor-lab',['../public/world-editor-lab.html','text/html; charset=utf-8']],
  ['/world-editor-renderer.mjs',['../public/world-editor-renderer.mjs','text/javascript; charset=utf-8']],
  ['/world-editor-terrain.mjs',['../public/world-editor-terrain.mjs','text/javascript; charset=utf-8']],
  ['/world-editor-canvas.mjs',['../public/world-editor-canvas.mjs','text/javascript; charset=utf-8']],
  ['/world-map-markers.mjs',['../src/battle/world-map-markers.mjs','text/javascript; charset=utf-8']],
  ['/world-map-graph.mjs',['../public/world-map-graph.mjs','text/javascript; charset=utf-8']],
- ['/world-editor-lab.mjs',['../public/world-editor-lab.mjs','text/javascript; charset=utf-8']]
+ ['/world-editor-lab.mjs',['../public/world-editor-lab.mjs','text/javascript; charset=utf-8']],
+ ['/world-editor-content.mjs',['../public/world-editor-content.mjs','text/javascript; charset=utf-8']],
+ ['/world-editor-npcs.mjs',['../public/world-editor-npcs.mjs','text/javascript; charset=utf-8']],
+ ['/legacy-quest-spots.mjs',['../src/content/legacy-quest-spots.mjs','text/javascript; charset=utf-8']]
 ]);
 export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRuntimeAdapters=null,worldEditorInitial=null,online=false,adminEditors=false,trustProxy=false,onInternalError=null}={}) {
  const service=pool?new AuthService(pool):null;
@@ -130,13 +140,19 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
  const testWorld=worldLab&&service&&worldTestAdapters;
  const worldAdapters=service&&(worldRuntimeAdapters||testWorld);
  const editor=(worldLab||adminEditors)&&service&&worldEditorInitial?worldEditorHandler(service,new WorldEditorRepository(pool),{initialSnapshot:worldEditorInitial,publication:new WorldEditorPublication(pool)}):null;
- const studio=editor?contentStudioHandler(service,new ContentStudioRepository(pool),{publication:new StudioPublication(pool),loadItemArt:async()=>{
+ const mapSummary=m=>({id:m.id,name:m.name,sizeX:m.sizeX,sizeY:m.sizeY,spawn:m.spawn??null,portals:m.portals??[],art:m.art??null,npc:(m.npc??[]).map(n=>({id:n.id??n.npcId??null,label:n.label??n.name??'',x:n.x,y:n.y,questId:n.questId??null}))});
+ const studio=editor?contentStudioHandler(service,new ContentStudioRepository(pool),{publication:new StudioPublication(pool),loadWorldDraft:async()=>{
+  const repository=new WorldEditorRepository(pool),row=await repository.current();
+  if(!row)return null;
+  const {rows:[head]}=await pool.query('SELECT publication_id FROM world_editor_publication_head WHERE singleton=true');
+  return {revisionId:row.id,expectedPublicationId:head?.publication_id??null,snapshot:row.snapshot,maps:row.snapshot.maps.map(mapSummary)};
+ },loadItemArt:async()=>{
   const root=new URL('../../assets/items/',import.meta.url);
   return (await readdir(root,{withFileTypes:true})).filter(e=>e.isFile()&&/^[A-Za-z0-9_.-]+\.(png|webp|jpe?g|gif)$/i.test(e.name)).map(e=>'assets/items/'+e.name).sort();
  },loadMaps:async(c=pool)=>{
   const row=await readActiveWorldPublication(c);
   const snapshot=row?.snapshot??await worldEditorInitial();
-  return snapshot.maps.map(m=>({id:m.id,name:m.name,sizeX:m.sizeX,sizeY:m.sizeY,spawn:m.spawn??null,portals:m.portals??[],art:m.art??null,npc:(m.npc??[]).map(n=>({id:n.id??n.npcId??null,label:n.label??n.name??'',x:n.x,y:n.y,questId:n.questId??null}))}));
+  return snapshot.maps.map(mapSummary);
  }}):null;
  const customAssets=editor?customAssetHandler(service,pool):null;
  const quests=worldAdapters?questHandler(service,new QuestService(pool,{loadMap:worldAdapters.loadMap})):null;
@@ -244,7 +260,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
     const [file,type]=asset;
     const body=await readFile(new URL(labAsset?file:'../public/'+file,import.meta.url));
     res.writeHead(200,{'Content-Type':type,'X-Content-Type-Options':'nosniff','Cache-Control':'no-store',
-     'Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; frame-ancestors "+(service&&['/smith','/content-studio'].includes(path)&&url.searchParams.get('embedded')==='1'?"'self'":"'none'")+"; form-action 'none'"});
+     'Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; frame-ancestors "+(service&&['/smith','/content-studio','/creator','/world-editor-lab'].includes(path)&&url.searchParams.get('embedded')==='1'?"'self'":"'none'")+"; form-action 'none'"});
     res.end(body);
     return;
    }

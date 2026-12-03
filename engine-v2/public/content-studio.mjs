@@ -7,10 +7,24 @@ let craftSelected=null,craftWorking=null,craftDirty=false;
 let itemArtCatalog=[];
 let itemWorking=null,itemSelected=null,itemDirty=false;
 let planCatalog={},planWorking=null,planDirty=false;
+import {jsonForm} from './json-form.mjs';
+import {createCreatorTools} from './creator-tools.mjs';
 const el=id=>document.getElementById(id),root='/api/v1/gm/content-studio';
 const embedded=window.parent!==window&&new URLSearchParams(location.search).get('embedded')==='1';
 const requirements=['none','story','level','kill','boss','item','upgrade','quest','climb','quest-victory','spirit-point','white-belt'];
-el('requirement').replaceChildren(...requirements.map(v=>new Option(v,v)));
+const requirementLabels={none:'Rozmowa / dotarcie na miejsce',story:'Walka fabularna',level:'Wymagany poziom',kill:'Pokonaj moby',boss:'Pokonaj bossa',item:'Zbierz i oddaj przedmiot',upgrade:'Ulepsz przedmiot',quest:'Ukończona inna misja',climb:'Wspinaczka','quest-victory':'Wygrana walka z innej misji','spirit-point':'Punkt rozwoju duchowego','white-belt':'Wymiana białego pasa'};
+el('requirement').replaceChildren(...requirements.map(v=>new Option(requirementLabels[v],v)));
+// Podpowiedzi celu z katalogu zależnie od rodzaju wymagania.
+function targetOptions(s){
+ const enemies=mode=>definitions.filter(d=>d.kind==='enemy'&&d.data.mode===mode&&d.data.mapId===s.mapId);
+ const rows=s.requirement==='item'||s.requirement==='upgrade'?definitions.filter(d=>d.kind==='item').map(d=>[d.id,d.data.name]):s.requirement==='boss'?enemies('boss').map(d=>[d.id,d.data.name]):s.requirement==='kill'?enemies('mob').map(d=>[d.data.name,d.data.name]):[];
+ el('targetOptions').replaceChildren(...Array.from(new Map(rows),([value,label])=>new Option(label??value,value)));
+}
+function renderPrerequisite(){
+ const select=el('questRequires');
+ select.replaceChildren(new Option('Brak',''),...definitions.filter(d=>d.kind==='quest'&&d.id!==selected).map(d=>new Option(d.data.name+' ['+d.id+']',d.id)));
+ select.value=working?.legacyPrerequisite?.kind??'';
+}
 let maps=[],review=null,publishedId=null,canPublish=false;
 let techniqueId=null,techniqueDirty=false;
 let pickupId=null,pickupDirty=false;
@@ -22,6 +36,23 @@ async function request(path,payload){
  const data=await response.json();if(!response.ok)throw Error(data.error??'request_failed');return data;
 }
 const editable=()=>revision?.status==='draft';
+// Kreator map w ramce korzysta z tej samej sesji.
+window.dboCreatorRequest=(path,payload)=>request(path,payload);
+// Kreator map zapisał treść: wczytaj ją tylko bez własnych zmian. Inaczej zostaje stara podstawa,
+// więc zapis z panelu da konflikt zamiast po cichu nadpisać pracę z kreatora.
+window.dboCreatorContentChanged=revisionId=>{
+ if(!hasUnsavedChanges())void run(async()=>load(await request(root+'/revision/'+encodeURIComponent(revisionId)),true));
+};
+const creator=createCreatorTools({el,root,request,run:fn=>run(fn),status:s=>status(s),
+ state:()=>({revision,definitions,publishedId,canPublish,editable:editable(),maps,token,embedded,dirty:hasUnsavedChanges()}),
+ reload:async data=>{load(data??await request(root),data!==undefined&&data.revision.status!=='published');},
+ item:()=>({id:itemSelected,data:itemWorking}),
+ selectItem:id=>{itemSelected=id;itemWorking=itemOriginal()?structuredClone(itemOriginal().data):null;itemDirty=false;itemList();renderItemEditor();controls();},
+ newItem:data=>{itemSelected=null;itemWorking=data;el('itemSelect').value='';renderItemEditor();itemChanged();},
+ quest:()=>({id:selected,data:working,step:index}),
+ selectQuest:id=>{select(id);},
+ changeQuest:fn=>{if(!mutable()||lockedStructure())return;index=fn(working,index)??index;dirty=true;render();}
+});
 const mutable=()=>editable()&&working&&!busy&&!rawDirty;
 const blankStep=mapId=>({mapId,dialog:'',button:'Dalej',requirement:'none',target:'',count:1,rewards:[]});
 const rewardTypes=['none','item','stat-all','stat-defense','exp','gold','premium','technique-damage-pct','missing-exp-pct','max-hp','attack-speed-pct','dragon-coins','stat-ki','technique-unlock'];
@@ -38,7 +69,7 @@ function field(parent,label,value,change,{numeric=false,choices=null,list=null}=
 }
 function renderSpecial(){
  renderLocation();
- const s=working.steps[index],e=el('enemyFields'),r=el('rewardFields');e.replaceChildren();r.replaceChildren();
+ const s=working.steps[index],e=el('storyEnemyFields'),r=el('rewardFields');e.replaceChildren();r.replaceChildren();
  if(s.requirement==='story'||s.enemy){
   if(!s.enemy){const b=document.createElement('button');b.textContent='Dodaj przeciwnika';b.onclick=()=>{if(mutable()){s.enemy={name:'Nowy przeciwnik',race:'Człowiek',level:1,strength:0,speed:0,endurance:0,intelligence:0,ki:0,attack:0,defense:0,hp:1,maxKi:0};changed();renderSpecial();}};e.append(b);}
   else for(const [k,label] of Object.entries({name:'Nazwa',race:'Rasa',level:'Poziom',strength:'Siła',speed:'Szybkość',endurance:'Wytrzymałość',intelligence:'Inteligencja',ki:'KI',attack:'Atak',defense:'Obrona',hp:'HP',maxKi:'Maks. KI'}))field(e,label,s.enemy[k],v=>{s.enemy[k]=v;changed();},{numeric:!['name','race'].includes(k)});
@@ -124,11 +155,11 @@ function controls(){
  for(const id of ['name','mapId','dialog','button','stepMap','requirement','target','count','raw','applyRaw'])el(id).disabled=busy||!editable()||!working;
  el('applyRaw').disabled=busy||!editable()||!rawDirty;
  for(const id of ['newId','newName','newMap','createQuest'])el(id).disabled=busy||!editable()||dirty||rawDirty;
- for(const id of ['addStep','removeStep','addReward'])el(id).disabled=!mutable();
+ for(const id of ['addStep','removeStep','addReward','questRequires'])el(id).disabled=!mutable();
  el('addStep').disabled=!mutable()||working.steps.length>=500||lockedStructure();
  el('removeStep').disabled=!mutable()||working.steps.length<=1||lockedStructure();
  for(const id of ['name','mapId','dialog','button','stepMap','requirement','target','count'])el(id).disabled=!mutable();
- for(const n of document.querySelectorAll('#enemyFields input,#enemyFields button,#rewardFields input,#rewardFields select,#rewardFields button,#locationFields input,#locationFields button,#locationFields select,#requirementFields input,#requirementFields select,#requirementFields button'))n.disabled=!mutable();
+ for(const n of document.querySelectorAll('#storyEnemyFields input,#storyEnemyFields button,#rewardFields input,#rewardFields select,#rewardFields button,#locationFields input,#locationFields button,#locationFields select,#requirementFields input,#requirementFields select,#requirementFields button'))n.disabled=!mutable();
  el('revision').textContent=revision?'Wersja '+revision.revision+' · '+(editable()?'szkic':'tylko odczyt')+' · '+revision.id+(dirty?' · niezapisane zmiany':''):'';
 }
 function list(){
@@ -142,10 +173,11 @@ function render(){
  el('steps').replaceChildren(...working.steps.map((s,i)=>new Option((i+1)+'. '+s.button,String(i))));el('steps').value=String(index);
  const s=working.steps[index];el('stepTitle').textContent='Etap '+(index+1);
  for(const [id,key] of Object.entries({dialog:'dialog',button:'button',stepMap:'mapId',requirement:'requirement',target:'target',count:'count'}))el(id).value=s[key]??'';
- el('raw').value=JSON.stringify(s,null,2);rawDirty=false;renderSpecial();controls();
+ el('raw').value=JSON.stringify(s,null,2);rawDirty=false;renderPrerequisite();targetOptions(s);renderSpecial();controls();
 }
+el('questRequires').onchange=()=>{if(!mutable())return;const kind=el('questRequires').value;if(kind)working.legacyPrerequisite={kind};else delete working.legacyPrerequisite;changed();};
 function select(id){el('auditPanel').hidden=true;const d=definitions.find(d=>d.kind==='quest'&&d.id===id);selected=d?.id??null;working=d?structuredClone(d.data):null;index=0;dirty=false;rawDirty=false;list();render();controls();}
-function load(data,isDraft=false){review=null;revision={...data.revision,status:data.revision.status??(isDraft?'draft':'published')};if(revision.status==='published')publishedId=revision.id;definitions=data.definitions;loadBossDaily();loadCoreRules();loadSignRules();loadEnemyEditor();loadSmithEditor();loadItems();loadCrafts();loadUpgrades();loadPlanRules();loadTechniques();loadPickups();el('itemOptions').replaceChildren(...definitions.filter(d=>d.kind==='item').map(d=>new Option(d.data.name??d.id,d.id)));select(definitions.find(d=>d.kind==='quest')?.id);}
+function load(data,isDraft=false){creator.loaded();review=null;revision={...data.revision,status:data.revision.status??(isDraft?'draft':'published')};if(revision.status==='published')publishedId=revision.id;definitions=data.definitions;loadBossDaily();loadCoreRules();loadSignRules();loadEnemyEditor();loadSmithEditor();loadItems();loadCrafts();loadUpgrades();loadPlanRules();loadTechniques();loadPickups();el('itemOptions').replaceChildren(...definitions.filter(d=>d.kind==='item').map(d=>new Option(d.data.name??d.id,d.id)));select(definitions.find(d=>d.kind==='quest')?.id);}
 async function run(fn){if(busy)return;busy=true;controls();try{await fn();}catch(e){status('Błąd: '+e.message);}finally{busy=false;controls();}}
 const discard=()=>!hasUnsavedChanges()||confirm('Odrzucić niezapisane zmiany?');
 async function openStudio(){
@@ -159,6 +191,8 @@ async function openStudio(){
  itemArtCatalog=[...uploaded.assets.map(a=>a.path),...itemArtCatalog];
  el('mapOptions').replaceChildren(...maps.map(m=>new Option(m.name,m.id)));
  load(data);
+ el('studioTabs').hidden=false;
+ await creator.refresh();
 }
 el('login').addEventListener('submit',e=>{
  e.preventDefault();
@@ -183,7 +217,7 @@ el('steps').onchange=()=>{if(rawDirty&&!confirm('Odrzucić niezastosowany JSON?'
 for(const [id,key] of Object.entries({name:'name',mapId:'mapId',dialog:'dialog',button:'button',stepMap:'mapId',requirement:'requirement',target:'target',count:'count'}))el(id).oninput=()=>{
  if(!editable()||!working)return;
  if(rawDirty){status('Najpierw zastosuj lub odrzuć JSON etapu.');return;}
- const target=['name','mapId'].includes(id)?working:working.steps[index];target[key]=id==='count'?Number(el(id).value):el(id).value;changed();if(['requirement','stepMap'].includes(id))renderSpecial();
+ const target=['name','mapId'].includes(id)?working:working.steps[index];target[key]=id==='count'?Number(el(id).value):el(id).value;changed();if(['requirement','stepMap'].includes(id)){targetOptions(working.steps[index]);renderSpecial();}
 };
 el('raw').oninput=()=>{el('auditPanel').hidden=true;rawDirty=true;controls();};
 el('applyRaw').onclick=()=>{try{const s=JSON.parse(el('raw').value);if(!s||typeof s!=='object'||Array.isArray(s))throw Error('Nieprawidłowy etap');working.steps[index]=s;dirty=true;render();}catch(e){status(e.message);}};
@@ -503,14 +537,14 @@ function renderItemBonuses(){
 }
 function renderItemEditor(){
  const d=itemWorking;
- for(const [id,value] of Object.entries({editItemId:itemSelected??'',editItemName:d?.name??'',editItemSlot:d?.slot??'bron',editItemStack:String(d?.stackable??false),editItemLevel:d?.requiredLevel??1,editItemRace:d?.requiredRace??'',editItemImage:d?.image??'',editItemDescription:d?.description??''}))el(id).value=value;
+ for(const [id,value] of Object.entries({editItemId:itemSelected??'',editItemName:d?.name??'',editItemSlot:d?.slot??'bron',editItemStack:String(d?.stackable??false),editItemLevel:d?.requiredLevel??1,editItemRace:d?.requiredRace??'',editItemImage:d?.image??'',editItemDescription:d?.description??'',editItemSell:d?.sell??'',editItemSellable:d?.sellable===false?'false':''}))el(id).value=value;
  renderItemQualities();renderItemBonuses();renderSelectedArt();renderItemArtGrid();invalidateItemPreview();
 }
 function itemControls(){
  const locked=busy||!editable()||!itemWorking;
  for(const id of ['itemSearch','itemFilter','itemSelect'])el(id).disabled=busy;
  el('itemNew').disabled=busy||!editable();
- for(const id of ['editItemId','editItemName','editItemSlot','editItemStack','editItemLevel','editItemRace','editItemImage','editItemDescription','editItemDefaultQuality','editItemBonusKey','editItemAddBonus'])el(id).disabled=locked||(['editItemId','editItemSlot','editItemStack'].includes(id)&&!!itemSelected);
+ for(const id of ['editItemId','editItemName','editItemSlot','editItemStack','editItemLevel','editItemRace','editItemImage','editItemDescription','editItemSell','editItemSellable','editItemDefaultQuality','editItemBonusKey','editItemAddBonus'])el(id).disabled=locked||(['editItemId','editItemSlot','editItemStack'].includes(id)&&!!itemSelected);
  for(const input of el('editItemQualities').querySelectorAll('input'))input.disabled=locked||input.dataset.fixed==='true';
  for(const input of el('editItemBonuses').querySelectorAll('input,button'))input.disabled=locked;
  el('itemArtFile').disabled=locked;el('itemArtUpload').disabled=locked;el('itemArtSearch').disabled=busy;for(const button of el('itemArtGrid').querySelectorAll('button'))button.disabled=locked;
@@ -533,6 +567,8 @@ for(const [id,key] of [['editItemName','name'],['editItemSlot','slot'],['editIte
  itemChanged();
 };
 el('editItemId').oninput=itemChanged;
+el('editItemSell').oninput=()=>{if(!itemWorking)return;const n=el('editItemSell').valueAsNumber;if(el('editItemSell').value)itemWorking.sell=n;else delete itemWorking.sell;itemChanged();};
+el('editItemSellable').oninput=()=>{if(!itemWorking)return;if(el('editItemSellable').value)itemWorking.sellable=false;else delete itemWorking.sellable;itemChanged();};
 el('editItemAddBonus').onclick=()=>{
  if(!itemWorking)return;let key=el('editItemBonusKey').value;
  if(key==='__custom')key=prompt('Identyfikator liczbowego bonusu:')?.trim();
@@ -615,7 +651,7 @@ function loadCrafts(){
 }
 function renderCraft(){
  const r=craftWorking;
- for(const [id,value] of Object.entries({craftId:craftSelected??'',craftName:r?.name??'',craftLevel:r?.level??1,craftRace:r?.race??'',craftGold:r?.gold??0,craftChance:r?.chance??90}))el(id).value=value;
+ for(const [id,value] of Object.entries({craftId:craftSelected??'',craftName:r?.name??'',craftLevel:r?.level??1,craftRace:r?.race??'',craftGold:r?.gold??0,craftChance:r?.chance??90,craftCurrency:r?.currency??'gold',craftSmithLevel:r?.minSmithLevel??1}))el(id).value=value;
  renderCraftRows();
 }
 function craftOutputCompatible(d){
@@ -623,7 +659,7 @@ function craftOutputCompatible(d){
 }
 function craftSummary(){
  const r=craftWorking;
- el('craftSummary').textContent=r?'Koszt: '+r.gold+' złota · szansa: '+r.chance+'% · składniki: '+r.materials.length+' · wyniki: '+r.outputs.length+(r.outputs.length?' · szansa na konkretny wynik w jednej próbie: '+(r.chance/r.outputs.length).toFixed(3)+'%':''):'';
+ el('craftSummary').textContent=creator.craftPreview(r)+(r?.outputs.length?' · szansa na konkretny wynik: '+(r.chance/r.outputs.length).toFixed(3)+'%':'');
 }
 function renderCraftRows(){
  const mh=el('craftMaterials'),oh=el('craftOutputs');mh.replaceChildren();oh.replaceChildren();
@@ -652,7 +688,7 @@ function craftControls(){
  const locked=busy||!editable()||!craftWorking;
  for(const id of ['craftSearch','craftSelect'])el(id).disabled=busy;
  el('craftNew').disabled=busy||!editable()||!craftDefinition();
- for(const id of ['craftId','craftName','craftLevel','craftRace','craftGold','craftChance','craftMaterialPicker','craftOutputPicker','craftAddMaterial','craftAddOutput'])el(id).disabled=locked||(id==='craftId'&&!!craftSelected);
+ for(const id of ['craftId','craftName','craftLevel','craftRace','craftGold','craftChance','craftCurrency','craftSmithLevel','craftMaterialPicker','craftOutputPicker','craftAddMaterial','craftAddOutput'])el(id).disabled=locked||(id==='craftId'&&!!craftSelected);
  el('craftAddMaterial').disabled=locked||!el('craftMaterialPicker').value||(craftWorking?.materials.length??0)>=30;
  el('craftAddOutput').disabled=locked||!el('craftOutputPicker').value||(craftWorking?.outputs.length??0)>=100;
  for(const input of el('craftMaterials').querySelectorAll('input,button'))input.disabled=locked;
@@ -675,6 +711,8 @@ for(const [id,key] of [['craftName','name'],['craftLevel','level'],['craftRace',
  if(key==='level'||key==='race')renderCraftRows();craftChanged();
 };
 el('craftId').oninput=craftChanged;
+el('craftCurrency').onchange=()=>{if(!craftWorking)return;const v=el('craftCurrency').value;if(v==='gold')delete craftWorking.currency;else craftWorking.currency=v;craftChanged();};
+el('craftSmithLevel').oninput=()=>{if(!craftWorking)return;const v=Number(el('craftSmithLevel').value);if(v<=1)delete craftWorking.minSmithLevel;else craftWorking.minSmithLevel=v;craftChanged();};
 el('craftAddMaterial').onclick=()=>{const id=el('craftMaterialPicker').value;if(!craftWorking||!id)return;craftWorking.materials.push({id,count:1});renderCraftRows();craftChanged();};
 el('craftAddOutput').onclick=()=>{const id=el('craftOutputPicker').value;if(!craftWorking||!id)return;craftWorking.outputs.push(id);renderCraftRows();craftChanged();};
 el('craftDiscard').onclick=()=>{craftWorking=craftSelected?structuredClone(craftCatalog()[craftSelected]):null;craftDirty=false;renderCraft();controls();};
@@ -712,11 +750,14 @@ function upEntry(s){
  const d=s&&upDefinition(s.mode);
  return s?.mode==='quality'?d?.data.recipes?.[s.key]:d?.data?.[s?.mode]?.[s?.key];
 }
-function upChanged(){upDirty=true;review=null;el('auditPanel').hidden=true;upControls();}
+function upPreview(){el('upPreview').textContent=upWorking&&Array.isArray(upWorking.materials)?creator.craftPreview({...upWorking,chance:upWorking.chance??100,gold:upWorking.gold??0}):'';}
+function upChanged(){upDirty=true;review=null;el('auditPanel').hidden=true;upPreview();upControls();}
 function renderUp(){
  const s=upSelection,r=upWorking;
  el('upChance').value=r?.chance??'';
  el('upGold').value=r?.gold??'';
+ el('upCurrency').value=r?.currency??'gold';
+ upPreview();
  const target=el('upTarget'),source=itemRows().find(d=>d.id===s?.item);
  target.replaceChildren(new Option('Domyślna przemiana',''),new Option('Bez własnego celu','__none'),...itemRows().filter(d=>source&&d.id!==source.id&&upEligible(d)&&d.data.slot===source.data.slot&&(!d.data.requiredRace||d.data.requiredRace===s?.race)).map(d=>new Option(d.data.name+' ['+d.id+']',d.id)));
  target.value=r?.target===null?'__none':r?.target??'';
@@ -740,6 +781,7 @@ function upControls(){
  for(const id of ['upMode','upRace','upItem','upLevel','upQuality','upLoad'])el(id).disabled=busy||upDirty||(id==='upRace'||id==='upItem'?mode==='quality':id==='upLevel'?mode!=='upgradeRecipes':id==='upQuality'?mode!=='quality':false);
  el('upChance').disabled=locked||upSelection?.mode==='evolutions';
  el('upGold').disabled=locked;
+ el('upCurrency').disabled=locked;
  el('upTarget').disabled=locked||!(upSelection?.mode==='evolutions'||upSelection?.mode==='upgradeRecipes'&&upSelection.level===reforgeTargetLevel);
  el('upMaterialPicker').disabled=locked;
  el('upAdd').disabled=locked||!el('upMaterialPicker').value||(upWorking?.materials.length??0)>=30;
@@ -759,6 +801,7 @@ el('upLoad').onclick=()=>{
  upDirty=false;renderUp();upControls();
 };
 for(const [id,key] of [['upChance','chance'],['upGold','gold']])el(id).oninput=()=>{if(upWorking){upWorking[key]=el(id).valueAsNumber;upChanged();}};
+el('upCurrency').onchange=()=>{if(!upWorking)return;const v=el('upCurrency').value;if(v==='gold')delete upWorking.currency;else upWorking.currency=v;upChanged();};
 el('upTarget').onchange=()=>{if(!upWorking)return;const value=el('upTarget').value;if(value==='')delete upWorking.target;else upWorking.target=value==='__none'?null:value;upChanged();};
 el('upAdd').onclick=()=>{const id=el('upMaterialPicker').value;if(!upWorking||!id)return;upWorking.materials.push({id,count:1});renderUpMaterials();upChanged();};
 el('upDiscard').onclick=()=>{const s=upSelection;upWorking=upEntry(s)?structuredClone(upEntry(s)):null;upDirty=false;renderUp();upControls();};
@@ -979,6 +1022,9 @@ el('bossDailySave').onclick=()=>void run(async()=>{
 const coreFields={world_clock:{"maxDurationMs":"Maksymalny czas walki (ms)","regenMs":"Odstęp regeneracji (ms)","beanCheckMs":"Odstęp sprawdzania fasolek (ms)","normalBaseMs":"Bazowy odstęp ataków (ms)","bossBaseMs":"Bazowy odstęp ataków bossa (ms)","minEnemyMs":"Minimalny odstęp ataków wroga (ms)","speedFactor":"Redukcja odstępu za punkt szybkości (ms)","minHeroMs":"Minimalny odstęp ataków gracza (ms)","greenAttackSpeedPct":"Zielona fasolka: premia szybkości ataku (%)"},world_status_effects:{bleedTicks:'Krwawienie: liczba impulsów',bleedDamagePct:'Krwawienie: część aktualnego HP na impuls (%)',bleedIntervalMs:'Krwawienie: odstęp impulsów (ms)',stunDurationMs:'Ogłuszenie: czas działania (ms)'},world_beans:{redRestorePct:'Czerwona fasolka: odzysk HP (%)',blueRestorePct:'Niebieska fasolka: odzysk KI (%)',greenDurationMs:'Zielona fasolka: czas działania (ms)'},world_regeneration:{regenBase:'Bazowa regeneracja',regenLevelStep:'Liczba poziomów za dodatkowy punkt regeneracji',hpRegenFactor:'Mnożnik regeneracji HP',kiRegenFactor:'Mnożnik regeneracji KI'},world_mob_stats:{"strengthPerLevel":"Siła za poziom","lagunaStrengthPerLevel":"Siła za poziom na mapie Laguna","speedPerLevel":"Szybkość za poziom","endurancePerLevel":"Wytrzymałość za poziom","attackPerStrength":"Atak za punkt siły","defensePerEndurance":"Obrona za punkt wytrzymałości","hpPerLevel":"HP za poziom","hpBonusThreshold":"Próg poziomu dodatkowego HP","hpBonus":"Dodatkowe HP","goldPerLevel":"Złoto za poziom"},mob_xp:{"qualityBase.0":"Bazowe EXP — mob 1","qualityBase.1":"Bazowe EXP — mob 2","qualityBase.2":"Bazowe EXP — mob 3","highDifference":"Próg wyższego poziomu przeciwnika","highMultiplier":"Mnożnik przy dużej przewadze moba","positiveMultiplier":"Mnożnik przy wyższym poziomie moba","equalMultiplier":"Mnożnik przy równym poziomie","lowDifference":"Próg niższego poziomu przeciwnika (ujemny)","lowMultiplier":"Mnożnik przy dużej przewadze gracza","negativeStep":"Redukcja mnożnika za poziom przewagi gracza","spiritFactor":"Premia EXP za rangę rozwoju duchowego (%)","doubleMultiplier":"Mnożnik dodatkowego EXP"},active_skills:{"guardRounds":"Obrona: liczba rund","guardPerRankPct":"Obrona: redukcja obrażeń za rangę (%)","stunRounds":"Ogłuszenie: liczba rund","stunPerRankPct":"Ogłuszenie: szansa za rangę (%)","bleedRounds":"Krwawienie: liczba rund","bleedPerRankPct":"Krwawienie: szansa za rangę (%)","bleedDamagePct":"Krwawienie: część obrażeń (%)","kiStrikeBasePct":"Uderzenie KI: bazowy mnożnik (%)","kiStrikePerRankPct":"Uderzenie KI: przyrost za rangę (%)"},passive_skills:{"stats":"Medytacja: statystyki za rangę","attack":"Medytacja: atak od 6. rangi","trainingBase":"Trening: baza (%)","trainingResult":"Trening: wynik od 6. rangi (%)","critDamage":"Mistrz: krytyk (%)","techCritDamage":"Mistrz: krytyk techniki od 6. rangi (%)","techniqueAttack":"KI: obrażenia technik","techCritChance":"KI: szansa krytyka od 6. rangi (%)","hp":"Postawa: HP","defense":"Postawa: obrona od 6. rangi","doubleBossDrop":"Podwójny łup bossa (%)","mobGold":"Złoto z mobów od 6. rangi (%)","mobExp":"EXP z mobów (%)","doublePvmExp":"Podwójne EXP od 6. rangi (%)","upgrade":"Kowalstwo: szansa ulepszenia (%)","quality":"Kowalstwo: szansa jakości (%)","materialDiscount":"Kowalstwo: zniżka materiałów od 6. rangi","addBonus":"Kowalstwo: przyszła szansa dodatkowego bonusu (%)"},item_scaling:{'qualityMultipliers.0':'Mnożnik jakości Pospolity','qualityMultipliers.1':'Mnożnik jakości Zwyczajny','qualityMultipliers.2':'Mnożnik jakości Rzadki','qualityMultipliers.3':'Mnożnik jakości Epicki','qualityMultipliers.4':'Mnożnik jakości Legendarny',flatGrowth:'Mnożnik bonusów liczbowych za ulepszenie',percentTarget:'Docelowa wartość bonusu procentowego',percentTargetLevel:'Poziom osiągnięcia docelowego bonusu'},movement:{basePixelsPerSecond:'Bazowa prędkość ruchu (piksele/s)'},skills:{levelsPerPoint:'Liczba poziomów postaci za punkt umiejętności'},spirit:{initialChancePct:'Początkowa szansa zdobycia punktów (%)',chanceLossPerLevelPct:'Spadek szansy za poziom (%)',minimumChancePct:'Minimalna szansa (%)',basePoints:'Bazowa liczba punktów',progressRankPoints:'Dodatkowe punkty za rangę postępu'},training:{bodyBase:'Bazowy bonus treningu ciała',soulBase:'Bazowy bonus treningu ducha',levelFactor:'Współczynnik poziomu postaci',hourMultiplier:'Mnożnik kolejnej godziny'},starter:{'stats.strength':'Początkowa siła','stats.speed':'Początkowa szybkość','stats.endurance':'Początkowa wytrzymałość','stats.intelligence':'Początkowa inteligencja','stats.ki':'Początkowe KI',level:'Poziom początkowy'},vitals:{baseHp:'Bazowe HP',baseKi:'Bazowe KI',hpPerEndurance:'HP za punkt wytrzymałości',kiPerIntelligence:'KI za punkt inteligencji'},attributes:{attackPerStrength:'Atak za punkt siły',defensePerEndurance:'Obrona za punkt wytrzymałości',spiritAttackFactor:'Współczynnik premii duchowej do ataku'},hit:{normalCritPct:'Bazowy krytyk zwykły (%)',techniqueCritPct:'Bazowy krytyk techniki (%)',dodgeThreshold:'Próg procentowego porównania szybkości',speedPerDodgePct:'Różnica szybkości za 1% uniku',techniqueArmorPct:'Pancerz uwzględniany przez technikę (%)',minimumDamagePct:'Minimalne obrażenia (%)',armorDivisor:'Dzielnik pancerza'},techniques:{kiAttackFactor:'Współczynnik KI do obrażeń',intelligenceReductionFactor:'Współczynnik redukcji od inteligencji (ułamek)',maxIntelligenceReduction:'Maksymalna redukcja od inteligencji (ułamek)',cooldownRounds:'Odnowienie techniki (rundy)'},duel:{maxRounds:'Maksymalna liczba rund'},experience:{maxLevel:'Maksymalny poziom',firstEnd:'Koniec pierwszego przedziału',secondEnd:'Koniec drugiego przedziału',thirdEnd:'Koniec trzeciego przedziału',firstStep:'EXP za poziom w pierwszym przedziale',secondBase:'Podstawa drugiego przedziału',secondStep:'Przyrost drugiego przedziału',thirdBase:'Podstawa trzeciego przedziału',thirdStep:'Przyrost trzeciego przedziału',exponentialBase:'Podstawa wzrostu wykładniczego',exponentialGrowth:'Mnożnik wzrostu wykładniczego'}};
 const defaultSpiritRequirements=[5,8,12,16,20,25,30,35,40,45,50,55,60,65,70,...Array.from({length:20},(_,i)=>75+i*5)];
 for(let i=0;i<35;i++)coreFields.spirit['requirements.'+i]='Punkty wymagane: poziom '+(i+1)+' → '+(i+2);
+const jsonRules=['market_rules','guild_rules','competitive_rules','daily_activities','usable_items','upgrade_rules'];
+const jsonRuleHints={market_rules:'Prowizja jest zapamiętywana w ofercie przy wystawieniu.',guild_rules:'Obniżenie limitu nie usuwa kupionych poziomów.',competitive_rules:'Rozpoczęte turnieje zachowują wcześniejszą rewizję.',daily_activities:'Nowe reguły dotyczą kolejnego nieprzypiętego dnia.',usable_items:'Zawartość skrzyń jest gwarantowana, bez losowania. Usuń skrzynię, aby wyłączyć otwieranie.',upgrade_rules:'Indywidualna receptura (zakładka Ulepszanie) ma pierwszeństwo przed tymi wartościami.'};
+let jsonRuleValue=null;
 const coreDefinition=()=>el('coreRuleSelect').value.startsWith('race:')?definitions.find(d=>d.kind==='race'&&d.id===el('coreRuleSelect').value.slice(5)):el('coreRuleSelect').value==='starter'?definitions.find(d=>d.kind==='starter_rules'&&d.id==='default'):definitions.find(d=>d.kind==='combat_rules'&&d.id===el('coreRuleSelect').value);
 const coreBounds={maxDurationMs:[100,86400000,1],regenMs:[100,86400000,1],beanCheckMs:[100,86400000,1],normalBaseMs:[100,86400000,1],bossBaseMs:[100,86400000,1],minEnemyMs:[100,86400000,1],minHeroMs:[100,86400000,1],bleedTicks:[1,1000,1],bleedIntervalMs:[100,600000,1],stunDurationMs:[0,600000,1],redRestorePct:[.000001,100],blueRestorePct:[.000001,100],greenDurationMs:[1000,86400000,1],regenLevelStep:[1,1000000,1],hpPerLevel:[.000001,1e12],hpBonusThreshold:[0,1e12,1],hpBonus:[0,1e12],highDifference:[1,1000000,1],lowDifference:[-1000000,-1,1],doubleMultiplier:[1,1000000],guardRounds:[0,100,1],guardPerRankPct:[0,10],stunRounds:[0,100,1],stunPerRankPct:[0,100],bleedRounds:[0,100,1],bleedPerRankPct:[0,100],bleedDamagePct:[0,100],kiStrikeBasePct:[100,1000],kiStrikePerRankPct:[0,100],materialDiscount:[0,100,1],flatGrowth:[1,100],percentTarget:[0,100],percentTargetLevel:[1,100,1],basePixelsPerSecond:[1,10000],levelsPerPoint:[1,10000,1],initialChancePct:[0,100],chanceLossPerLevelPct:[0,100],minimumChancePct:[0,100],basePoints:[0,100],progressRankPoints:[0,100],bodyBase:[0,1000],soulBase:[0,1000],levelFactor:[0,1000],hourMultiplier:[1,1000],level:[1,2147483647,1],baseHp:[1,1e12],baseKi:[0,1e12],hpPerEndurance:[0,1e12],kiPerIntelligence:[0,1e12],dodgeThreshold:[1,1e12],speedPerDodgePct:[1,1e12],techniqueArmorPct:[0,100],minimumDamagePct:[0,100],armorDivisor:[.000001,1e6],intelligenceReductionFactor:[0,1],maxIntelligenceReduction:[0,1],cooldownRounds:[0,100000,1],maxRounds:[1,10000,1]};
 function loadCoreRules(){
@@ -988,25 +1034,11 @@ function loadCoreRules(){
  for(const race of definitions.filter(d=>d.kind==='race'))select.add(new Option('Dostępność rasy: '+(race.data.name??race.id),'race:'+race.id));
  if([...select.options].some(o=>o.value===previous))select.value=previous;
  const d=coreDefinition(),host=el('coreRuleFields');host.replaceChildren();
- if(d?.id==='market_rules'){
-  const node=document.createElement('label');node.textContent='Rynek: commissionBps (1000 = 10%), maxQuantity, maxPrice. Prowizja jest zapamiętywana w ofercie przy wystawieniu.';
-  const input=document.createElement('textarea');input.id='marketRulesJson';input.rows=8;input.value=JSON.stringify(d.data,null,2);input.oninput=()=>{coreRulesDirty=true;review=null;el('auditPanel').hidden=true;controls();};node.append(input);host.append(node);return;
- }
- if(d?.id==='guild_rules'){
-  const node=document.createElement('label');node.textContent='Gildia: koszty utworzenia, zakupu planety, bazowa pojemność oraz cost, maxLevel i bonus na poziom każdego budynku. levelBonuses: progi i stawki bonusów poziomu gildii. Obniżenie limitu nie usuwa kupionych poziomów. Sesje duchowe zachowują rewizję.';
-  const input=document.createElement('textarea');input.id='guildRulesJson';input.rows=30;input.value=JSON.stringify(d.data,null,2);input.oninput=()=>{coreRulesDirty=true;review=null;el('auditPanel').hidden=true;controls();};node.append(input);host.append(node);return;
- }
- if(d?.id==='competitive_rules'){
-  const node=document.createElement('label');node.textContent='Arena: limit pojedynków i losowań, odnowienie (minuty), próg sławy i transfer. Turniej: wpisowe, złoto za zwycięstwo, monety i ID skrzyni dla trzech kategorii. Rozpoczęte turnieje zachowują wcześniejszą rewizję.';
-  const input=document.createElement('textarea');input.id='competitiveRulesJson';input.rows=26;input.value=JSON.stringify(d.data,null,2);input.oninput=()=>{coreRulesDirty=true;review=null;el('auditPanel').hidden=true;controls();};node.append(input);host.append(node);return;
- }
- if(d?.id==='daily_activities'){
-  const node=document.createElement('label');node.textContent='Aktywności dzienne: trzy stabilne ID (0–2), nazwy, wymagania kills/bosses/quests, nagrody coins i items, completePoints i displayTarget. Nowe reguły dotyczą kolejnego nieprzypiętego dnia.';
-  const input=document.createElement('textarea');input.id='dailyRulesJson';input.rows=28;input.value=JSON.stringify(d.data,null,2);input.oninput=()=>{coreRulesDirty=true;review=null;el('auditPanel').hidden=true;controls();};node.append(input);host.append(node);return;
- }
- if(d?.id==='usable_items'){
-  const node=document.createElement('label');node.textContent='Zawartość skrzyń: containers → ID skrzyni → lista {itemId, quantity}. Sklep: shop.enabled i shop.price (Smocze Monety). Usuń wpis, aby wyłączyć otwieranie. Nagrody są gwarantowane, bez losowania.';
-  const input=document.createElement('textarea');input.id='usableRulesJson';input.rows=24;input.value=JSON.stringify(d.data,null,2);input.oninput=()=>{coreRulesDirty=true;review=null;el('auditPanel').hidden=true;controls();};node.append(input);host.append(node);return;
+ if(jsonRules.includes(d?.id)){
+  const hint=document.createElement('p');hint.textContent=jsonRuleHints[d.id];host.append(hint);
+  const form=document.createElement('div');host.append(form);
+  jsonRuleValue=jsonForm(form,structuredClone(d.data),{items:definitions.filter(x=>x.kind==='item').map(x=>[x.id,x.data.name??x.id]),onChange:()=>{coreRulesDirty=true;review=null;el('auditPanel').hidden=true;controls();}});
+  return;
  }
  if(d?.kind==='race'){
   const node=document.createElement('label');node.textContent='Zezwól na tworzenie nowych postaci (nie zmienia istniejących postaci)';
@@ -1022,15 +1054,15 @@ function loadCoreRules(){
 function coreRulesControls(){
  const locked=busy||!editable()||!coreDefinition();
  el('coreRuleSelect').disabled=busy||coreRulesDirty||signRulesDirty;
- for(const input of el('coreRuleFields').querySelectorAll('input,textarea'))input.disabled=locked;
+ for(const input of el('coreRuleFields').querySelectorAll('input,textarea,select,button'))input.disabled=locked;
  el('coreRuleSave').disabled=locked||!coreRulesDirty;el('coreRuleDiscard').disabled=busy||!coreRulesDirty;
 }
 el('coreRuleSelect').onchange=()=>{loadCoreRules();controls();};
 el('coreRuleDiscard').onclick=()=>{loadCoreRules();controls();};
 el('coreRuleSave').onclick=()=>void run(async()=>{
  const d=coreDefinition();if(!d||!editable())return;
- const data=d.id==='usable_items'?JSON.parse(el('usableRulesJson').value):d.id==='daily_activities'?JSON.parse(el('dailyRulesJson').value):d.id==='competitive_rules'?JSON.parse(el('competitiveRulesJson').value):d.id==='guild_rules'?JSON.parse(el('guildRulesJson').value):d.id==='market_rules'?JSON.parse(el('marketRulesJson').value):structuredClone(d.data);
- for(const input of el('coreRuleFields').querySelectorAll('input')){
+ const data=jsonRules.includes(d.id)?structuredClone(jsonRuleValue()):structuredClone(d.data);
+ for(const input of jsonRules.includes(d.id)?[]:el('coreRuleFields').querySelectorAll('input')){
   if(d.kind==='race'&&input.dataset.key==='creationEnabled'){data.creationEnabled=input.checked;continue;}
   if(!input.checkValidity()||!Number.isFinite(input.valueAsNumber))throw Error('Nieprawidłowa wartość parametru.');
   const key=input.dataset.key;
@@ -1085,24 +1117,26 @@ loadSignRules();
 
 controls();
 
-if(embedded){
- document.documentElement.classList.add('embedded');
+{
+ if(embedded)document.documentElement.classList.add('embedded');
  const tabs=el('studioTabs');
  const panels=[
   ['Przedmioty','itemPanel'],['Misje fabularne','questEditor'],['Przeciwnicy i łupy','enemyEditor'],
   ['Przedmioty na mapie','pickupPanel'],['Techniki','techniquePanel'],['Statystyki','coreRulesPanel'],
   ['Receptury','craftPanel'],['Ulepszanie','upgradePanel'],['Kowalstwo','smithRulesPanel'],
-  ['Znaki','signRulesPanel'],['Plany i czipy','planRulesPanel'],['Bossowie','bossDailyPanel']
+  ['Znaki','signRulesPanel'],['Plany i czipy','planRulesPanel'],['Bossowie','bossDailyPanel'],
+  ['Mapy','mapsPanel'],['Wydanie i historia','releasePanel']
  ];
  function selectPanel(id){
   for(const [label,panel] of panels)el(panel).hidden=panel!==id;
   for(const button of tabs.children)button.setAttribute('aria-pressed',String(button.dataset.panel===id));
   el('save').hidden=id!=='questEditor';
+  creator.shown(id);
  }
  for(const [label,panel] of panels){
   const button=document.createElement('button');button.type='button';button.textContent=label;button.dataset.panel=panel;
   button.onclick=()=>selectPanel(panel);tabs.append(button);
  }
- tabs.hidden=false;selectPanel('itemPanel');
- void run(openStudio);
+ selectPanel('itemPanel');
+ if(embedded){tabs.hidden=false;void run(openStudio);}
 }

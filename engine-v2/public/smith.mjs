@@ -77,6 +77,9 @@ let token, view, pending, busy = false, embedded = false, sharedRequest = null;
 let inventory = null, inventoryTab = 0, inventoryCharacter = null;
 let smithVisual = null, upgradeMessage = '', forgeMessage = '', craftFilter = {type:'',level:'',recipe:''};
 const endpoint = () => '/api/v1/characters/' + character.value + '/' + operation.value;
+const currencyNames={gold:'Złoto',dragon_coin:'Smocze Monety',zeni:'Zeni'};
+const currencyName=quote=>currencyNames[quote?.currency??'gold'];
+const balanceOf=quote=>BigInt(view?.balances?.[quote?.currency??'gold']??view?.gold??'0');
 const qualityMode = () => operation.value === 'quality';
 const craftMode = () => operation.value === 'crafting';
 const upgradeMode = () => operation.value === 'upgrades';
@@ -179,7 +182,7 @@ function renderUpgrade(){
   const quote=entry?.quote,reforge=Boolean(entry?.targetName);
   const level=Number(entry?.level??0);
   const rank=entry?'+'+level+' » '+(reforge?'+0':'+'+(level+1)):'—';
-  const enoughGold=!entry||BigInt(view?.gold??'0')>=BigInt(quote.gold);
+  const enoughGold=!entry||balanceOf(quote)>=BigInt(quote.gold);
   const materials=entry?.materials??[];
   const ready=!lost()&&entry&&view?.smithRank&&enoughGold&&materials.every(m=>BigInt(m.available)>=BigInt(m.count));
   const visual=smithVisual?.operation==='upgrades'?smithVisual:null;
@@ -194,7 +197,7 @@ function renderUpgrade(){
       ?`<div class="dbi-reforge-result">${itemArt(entry.targetImage)}<p><strong>${esc(entry.targetName)} +0</strong><small>Przekucie na nowy przedmiot</small></p></div>`
       :(statRows(entry.preview?.current,entry.preview?.next,'upgrade')||'<div class="dbi-upgrade-params-empty">Ten przedmiot nie ma przypisanych bonusów bazowych.</div>'))
     :'<div class="dbi-upgrade-params-empty">Włóż przedmiot, aby zobaczyć jego bazowe bonusy.</div>';
-  const title=!view?.smithRank?'Wymaga Podstawowego Kowalstwa':!enoughGold?'Brakuje złota':!ready&&entry?'Brakuje wymaganych materiałów':reforge?'Przekuj na '+entry.targetName+' +0':'Ulepsz przedmiot';
+  const title=!view?.smithRank?'Wymaga Podstawowego Kowalstwa':!enoughGold?'Brakuje: '+currencyName(quote):!ready&&entry?'Brakuje wymaganych materiałów':reforge?'Przekuj na '+entry.targetName+' +0':'Ulepsz przedmiot';
   const message=lost()?'Wynik próby nie dotarł. Kliknij ponownie, aby go sprawdzić.':visual?.result==='pending'?'Trwa ulepszanie…':upgradeMessage||'Wybierz wyposażenie dwuklikiem albo przeciągnij je do kapsuły.';
   const bag=inventoryHtml(new Set((view?.items??[]).map(row=>row.id)));
   host.className='dbi-upgrade'+(success?' dbi-upgrade-success':'');
@@ -220,7 +223,7 @@ function renderUpgrade(){
     </section>
     <section class="dbi-upgrade-card dbi-upgrade-cost">
      <h3><span>Koszt ulepszenia</span></h3>
-     <div class="dbi-upgrade-cost-row"><span><img src="/engine-art/ui/gold.png" alt=""> Złoto</span><strong style="${enoughGold?'':'color:#ffad96!important'}">${quote&&BigInt(quote.gold)>0n?esc(number.format(BigInt(quote.gold)))+(enoughGold?'':' · Za mało złota'):'Nie jest wymagane'}</strong></div>
+     <div class="dbi-upgrade-cost-row"><span><img src="/engine-art/ui/gold.png" alt=""> ${esc(currencyName(quote))}</span><strong style="${enoughGold?'':'color:#ffad96!important'}">${quote&&BigInt(quote.gold)>0n?esc(number.format(BigInt(quote.gold)))+(enoughGold?'':' · Za mało środków'):'Nie jest wymagane'}</strong></div>
     </section>
     <section class="dbi-upgrade-card dbi-upgrade-materials-card">
      <h3><span>Wymagane materiały</span></h3>
@@ -261,7 +264,7 @@ function renderForge(){
   const crafted=craft?view?.pending:null;
   const quote=craft?entry:entry?.quote;
   const materials=craft?(entry?.materials??[]).map(m=>({...m,name:m.name??m.id})):(entry?.materials??[]);
-  const enoughGold=!quote||BigInt(view?.gold??'0')>=BigInt(quote.gold);
+  const enoughGold=!quote||balanceOf(quote)>=BigInt(quote.gold);
   const ready=!lost()&&quote&&!crafted&&enoughGold&&materials.every(m=>m.available===undefined||BigInt(m.available)>=BigInt(m.count));
   const fxSuccess=!craft&&visual?.result==='success',fxAttempt=!craft&&(visual?.result==='success'||visual?.result==='failure'||visual?.result==='pending');
   const tier=entry?qualityIndex(entry.qualityId):0;
@@ -328,7 +331,7 @@ function renderForge(){
       <div class="dbi-forge-resource-line">
        <div class="dbi-smith-materials dbi-forge-materials">${slots}</div>
        <div class="dbi-forge-costs">
-        <div class="dbi-forge-cost"><span>Koszt złota</span><strong>${quote?esc(number.format(BigInt(quote.gold))):'—'}</strong></div>
+        <div class="dbi-forge-cost"><span>${quote?.currency?'Koszt: '+esc(currencyName(quote)):'Koszt złota'}</span><strong>${quote?esc(number.format(BigInt(quote.gold))):'—'}</strong></div>
         <div class="dbi-forge-cost"><span>Szansa powodzenia</span><strong>${quote?esc(number.format(quote.chance))+'%':'—'}</strong></div>
        </div>
       </div>
