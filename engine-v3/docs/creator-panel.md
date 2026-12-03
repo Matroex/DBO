@@ -1,10 +1,11 @@
 # Panel Twórcy — instrukcja właściciela
 
 ## Wejście
-- W grze: konto z rolą admin lub GM → menu **GM** → **Panel Twórcy**.
+- Z gry: konto z rolą admin → menu **GM** → **Kreator zawartości gry ↗**. Kreator otwiera się w nowej karcie przeglądarki.
 - Bezpośrednio: `https://TWOJA-DOMENA/creator` (lokalnie `http://localhost:3000/creator`).
+- Kreator ma własne logowanie (podajesz login i hasło także wtedy, gdy jesteś zalogowany w grze). Po odświeżeniu karty trzeba zalogować się ponownie.
 - Rolę admin nadaje się raz: `docker compose --profile staging exec engine node tools/grant-admin.mjs LOGIN`.
-- GM może tworzyć szkice. Publikować i przywracać może tylko admin. Pilnuje tego serwer.
+- Cały kreator (podgląd, szkice, grafiki, publikacja) jest tylko dla roli admin. Rola GM daje w grze narzędzia postaci, bez kreatora. Pilnuje tego serwer.
 
 ## Jednorazowo po aktualizacji kodu
 Panel wymaga nowego obrazu i migracji `108_content_release`. To zwykłe wydanie kodu: zrób kopię bazy (niżej), a potem w katalogu `engine-v3`:
@@ -17,7 +18,7 @@ Dalsza edycja zawartości nie wymaga Gita, przebudowy ani restartu.
 
 ## Pierwsza publikacja
 1. Zrób kopię bazy.
-2. Otwórz Panel Twórcy → **Utwórz szkic**.
+2. Otwórz kreator → **Utwórz szkic**.
 3. Zmień jedną małą rzecz, np. opis przedmiotu, i zapisz.
 4. Zakładka **Wydanie i historia** → **Sprawdź i porównaj**. Przeczytaj listę zmian i wpływ na rozpoczęte misje.
    Przy pierwszym wydaniu mogą się pojawić „nowe” pozycje `combat_rules`: to zapisane wartości, których gra używała dotąd z kodu.

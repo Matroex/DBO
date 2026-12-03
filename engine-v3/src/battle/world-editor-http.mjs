@@ -20,7 +20,7 @@ export function worldEditorHandler(auth,repository,{initialSnapshot,publication=
   const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
   const account=token?await auth.authenticate(token):null;
   if(!account)return reply(401,{error:'unauthorized'});
-  if(!Array.isArray(account.roles)||!account.roles.some(r=>r==='gm'||r==='admin'))return reply(403,{error:'forbidden'});
+  if(!Array.isArray(account.roles)||!account.roles.includes('admin'))return reply(403,{error:'forbidden'});
   if(action==='current'){const row=await repository.current();return reply(200,{revisionId:row?.id??null,snapshot:row?.snapshot??await initialSnapshot()});}
   if(action==='history')return reply(200,{revisions:await repository.history()});
   if(action==='published'){const row=await publication.current(),active=await publication.active();return reply(200,{publicationId:row?.id??null,revisionId:row?.revision_id??null,activePublicationId:active?.id??null,activeRevisionId:active?.revision_id??null});}
@@ -32,7 +32,6 @@ export function worldEditorHandler(auth,repository,{initialSnapshot,publication=
   }
   if(action==='geometry-review'||action==='geometry-approve'){
    if(Object.keys(x).length!==1||typeof x.publicationId!=='string'||!uuid.test(x.publicationId))return reply(400,{error:'invalid_request'});
-   if(action==='geometry-approve'&&!account.roles.includes('admin'))return reply(403,{error:'forbidden'});
    try{return reply(200,action==='geometry-review'?await publication.review(x.publicationId):await publication.approveGeometry({...x,actorAccountId:account.id}));}
    catch(e){
     if(['editor_publication_conflict','editor_occupied_map_conflict','editor_required_world_conflict','editor_runtime_busy'].includes(e.message))return reply(409,{error:e.message});

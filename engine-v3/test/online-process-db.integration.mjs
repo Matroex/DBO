@@ -413,7 +413,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.goto(base+'/world-editor-lab');
   await page.locator('#user').fill('online_admin');
   await page.locator('#password').fill('private-test-only');
-  await page.getByRole('button',{name:'Zaloguj GM'}).click();
+  await page.getByRole('button',{name:'Zaloguj',exact:true}).click();
   await page.locator('#workspace').waitFor({state:'visible'});
   assert.equal(await page.locator('#maps option').count(),snapshot.maps.length);
   await page.getByText('Definicja JSON',{exact:true}).click();
@@ -477,15 +477,30 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await logInPlayer('online_admin');
   await page.getByRole('button',{name:'Wejdź do gry',exact:true}).click();
   await page.getByRole('button',{name:'GM',exact:true}).click();
-  await page.getByRole('button',{name:'Panel Twórcy',exact:true}).waitFor({state:'visible'});
-  const gmStudio=page.frameLocator('#gmStudioFrame');
-  await gmStudio.locator('#itemSelect option').first().waitFor({state:'attached'});
-  assert.equal(await gmStudio.locator('#login').isVisible(),false);
-  // The map editor is a tab of the creator panel, not a separate GM link.
-  await gmStudio.getByRole('button',{name:'Mapy',exact:true}).waitFor({state:'visible'});
-  await gmStudio.getByRole('button',{name:'Misje fabularne',exact:true}).click();
-  await gmStudio.locator('#questEditor').waitFor({state:'visible'});
-  await page.getByRole('button',{name:'Narzędzia postaci',exact:true}).click();
+  // Content is created outside the game: the GM page only links to the creator in a new tab.
+  const creatorLink=page.getByRole('link',{name:'Kreator zawartości gry ↗',exact:true});
+  await creatorLink.waitFor({state:'visible'});
+  assert.equal(await page.locator('iframe#gmStudioFrame').count(),0);
+  const [creatorTab]=await Promise.all([page.waitForEvent('popup'),creatorLink.click()]);
+  creatorTab.on('pageerror',error=>errors.push(error.message));
+  await creatorTab.locator('#login').waitFor({state:'visible'});
+  assert.equal(new URL(creatorTab.url()).pathname,'/creator');
+  const signIn=async login=>{await creatorTab.locator('#username').fill(login);await creatorTab.locator('#password').fill('private-test-only');await creatorTab.locator('#login button').click();};
+  // A GM without the admin role is turned away. Stubbed so it does not use up the per-address login limit;
+  // the server-side refusal is covered by the authorization unit tests.
+  const stubs={login:{token:'x'.repeat(43)},me:{roles:['gm']},logout:{}};
+  await creatorTab.route('**/api/v1/auth/*',route=>route.fulfill({json:stubs[route.request().url().split('/').pop()]??{}}));
+  await signIn('some_gm');
+  await creatorTab.locator('#status').getByText('Błąd: panel jest tylko dla konta administratora',{exact:true}).waitFor();
+  assert.equal(await creatorTab.locator('#workspace').isVisible(),false);
+  await creatorTab.unroute('**/api/v1/auth/*');
+  await signIn('online_admin');
+  await creatorTab.locator('#itemSelect option').first().waitFor({state:'attached'});
+  await creatorTab.locator('#studioTabs').getByRole('button',{name:'Misje fabularne',exact:true}).click();
+  await creatorTab.locator('#questEditor').waitFor({state:'visible'});
+  await creatorTab.locator('#studioTabs').getByRole('button',{name:'Mapy',exact:true}).click();
+  await creatorTab.frameLocator('#mapsFrame').locator('#maps option').first().waitFor({state:'attached'});
+  await creatorTab.close();
   await page.locator('#gmTools').waitFor({state:'visible'});
   assert.equal(await page.locator('.gm-layout .gm-column').count(),2);
   await page.locator('#gmMailCharacterQuery').fill('Online player 2');

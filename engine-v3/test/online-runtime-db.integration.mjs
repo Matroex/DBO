@@ -24,6 +24,8 @@ test('online mode exposes normal player routes but not lab, editors retain autho
   const payload={name:'Test asset',base64:PNG.sync.write(image).toString('base64')};
   await api('/api/v1/gm/assets',payload,token,403);
   await pool.query("INSERT INTO account_roles(account_id,role) VALUES($1,'gm')",[account.id]);
+  await api('/api/v1/gm/assets',payload,token,403);
+  await pool.query("INSERT INTO account_roles(account_id,role) VALUES($1,'admin')",[account.id]);
   const {asset}=await api('/api/v1/gm/assets',payload,token,201);
   const replay=await api('/api/v1/gm/assets',payload,token,201);assert.equal(replay.asset.path,asset.path);
   assert.ok((await api('/api/v1/gm/assets',undefined,token)).assets.some(a=>a.path===asset.path));

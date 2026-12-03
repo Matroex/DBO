@@ -10,7 +10,6 @@ let planCatalog={},planWorking=null,planDirty=false;
 import {jsonForm} from './json-form.mjs';
 import {createCreatorTools} from './creator-tools.mjs';
 const el=id=>document.getElementById(id),root='/api/v1/gm/content-studio';
-const embedded=window.parent!==window&&new URLSearchParams(location.search).get('embedded')==='1';
 const requirements=['none','story','level','kill','boss','item','upgrade','quest','climb','quest-victory','spirit-point','white-belt'];
 const requirementLabels={none:'Rozmowa / dotarcie na miejsce',story:'Walka fabularna',level:'Wymagany poziom',kill:'Pokonaj moby',boss:'Pokonaj bossa',item:'Zbierz i oddaj przedmiot',upgrade:'Ulepsz przedmiot',quest:'Ukończona inna misja',climb:'Wspinaczka','quest-victory':'Wygrana walka z innej misji','spirit-point':'Punkt rozwoju duchowego','white-belt':'Wymiana białego pasa'};
 el('requirement').replaceChildren(...requirements.map(v=>new Option(requirementLabels[v],v)));
@@ -31,7 +30,6 @@ let pickupId=null,pickupDirty=false;
 let token=null,revision=null,definitions=[],selected=null,working=null,index=0,busy=false,dirty=false,rawDirty=false;
 const status=s=>el('status').textContent=s;
 async function request(path,payload){
- if(embedded)return window.parent.dboContentStudioRequest(path,payload);
  const response=await fetch(path,{method:payload===undefined?'GET':'POST',headers:{...(token?{Authorization:'Bearer '+token}:{}),...(payload===undefined?{}:{'Content-Type':'application/json'})},...(payload===undefined?{}:{body:JSON.stringify(payload)}),cache:'no-store'});
  const data=await response.json();if(!response.ok)throw Error(data.error??'request_failed');return data;
 }
@@ -44,7 +42,7 @@ window.dboCreatorContentChanged=revisionId=>{
  if(!hasUnsavedChanges())void run(async()=>load(await request(root+'/revision/'+encodeURIComponent(revisionId)),true));
 };
 const creator=createCreatorTools({el,root,request,run:fn=>run(fn),status:s=>status(s),
- state:()=>({revision,definitions,publishedId,canPublish,editable:editable(),maps,token,embedded,dirty:hasUnsavedChanges()}),
+ state:()=>({revision,definitions,publishedId,canPublish,editable:editable(),maps,token,dirty:hasUnsavedChanges()}),
  reload:async data=>{load(data??await request(root),data!==undefined&&data.revision.status!=='published');},
  item:()=>({id:itemSelected,data:itemWorking}),
  selectItem:id=>{itemSelected=id;itemWorking=itemOriginal()?structuredClone(itemOriginal().data):null;itemDirty=false;itemList();renderItemEditor();controls();},
@@ -141,7 +139,7 @@ function controls(){
  planControls();
  pickupControls();
  techniqueControls();
- el('workspace').hidden=!revision;el('logout').hidden=embedded||!token;el('login').hidden=embedded||!!token;
+ el('workspace').hidden=!revision;el('logout').hidden=!token;el('login').hidden=!!token;
  for(const n of el('login').elements)n.disabled=busy;
  for(const id of ['draft','resume','resumeId','search','quests','steps','logout'])el(id).disabled=busy;
  el('draft').disabled=busy||!publishedId;
@@ -196,11 +194,11 @@ async function openStudio(){
 }
 el('login').addEventListener('submit',e=>{
  e.preventDefault();
- if(embedded)return;
  void run(async()=>{
   try{
    const password=el('password').value;el('password').value='';
    token=(await request('/api/v1/auth/login',{login:el('username').value,password})).token;
+   if(!(await request('/api/v1/auth/me')).roles?.includes('admin'))throw Error('panel jest tylko dla konta administratora');
    await openStudio();status('Zalogowano.');
   }catch(e){
    if(token)try{await request('/api/v1/auth/logout',{});}catch{}
@@ -617,7 +615,7 @@ function renderItemArtGrid(){
 }
 function invalidateItemPreview(){el('itemPreviewResult').textContent='Wybierz jakość i poziom, a następnie przelicz statystyki.';}
 el('itemArtSearch').oninput=renderItemArtGrid;
-el('itemArtUpload').onclick=()=>void run(async()=>{if(!editable()||!itemWorking)return;const file=el('itemArtFile').files[0];const asset=await uploadPng(file,token,embedded?request:undefined);if(!itemArtCatalog.includes(asset.path))itemArtCatalog.unshift(asset.path);itemWorking.image=asset.path;el('editItemImage').value=asset.path;el('itemArtFile').value='';itemChanged();renderItemArtGrid();status('Grafika zapisana w bibliotece. Zapisz przedmiot w szkicu.');});
+el('itemArtUpload').onclick=()=>void run(async()=>{if(!editable()||!itemWorking)return;const file=el('itemArtFile').files[0];const asset=await uploadPng(file,token);if(!itemArtCatalog.includes(asset.path))itemArtCatalog.unshift(asset.path);itemWorking.image=asset.path;el('editItemImage').value=asset.path;el('itemArtFile').value='';itemChanged();renderItemArtGrid();status('Grafika zapisana w bibliotece. Zapisz przedmiot w szkicu.');});
 el('itemArtPreview').onerror=()=>{el('itemArtPreview').hidden=true;};
 el('itemPreviewQuality').onchange=invalidateItemPreview;
 el('itemPreviewLevel').oninput=invalidateItemPreview;
@@ -1118,7 +1116,6 @@ loadSignRules();
 controls();
 
 {
- if(embedded)document.documentElement.classList.add('embedded');
  const tabs=el('studioTabs');
  const panels=[
   ['Przedmioty','itemPanel'],['Misje fabularne','questEditor'],['Przeciwnicy i łupy','enemyEditor'],
@@ -1138,5 +1135,4 @@ controls();
   button.onclick=()=>selectPanel(panel);tabs.append(button);
  }
  selectPanel('itemPanel');
- if(embedded){tabs.hidden=false;void run(openStudio);}
 }

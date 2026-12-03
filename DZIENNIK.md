@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-03 — Claude — kreator zawartości oddzielony od gry
+- Gałąź i commit: Enginev3, commit zawierający ten wpis (na 3b36897).
+- Zrobione: na polecenie właściciela w panelu GM zamiast ramki jest odnośnik „Kreator zawartości gry ↗” (nowa karta, /creator, własne logowanie). Wszystkie trasy kreatora i grafik tylko dla roli admin; rola gm zachowuje narzędzia postaci w grze.
+- Pliki: engine-v3/public (play, content-studio, engine-atlas.css, world-editor-lab), src (studio-http, world-editor-http, custom-assets, server, player-api), testy, docs, README.
+- Sprawdzone: 521 testów jednostkowych, test przeglądarkowy, studio-runtime, creator-release, online-runtime, staging-smoke; ręcznie na kopii bazy z kontami testowymi (admin i gm). Przegląd agenta: bez błędów bezpieczeństwa i regresji.
+- Zostało / uwagi dla drugiego: nie wdrożone do gry na :3000. Krok testu przeglądarkowego z zakładką PvP raz zawiódł i przeszedł przy powtórce.
+
 ## 2026-12-03 — Claude — gra na :3000 przeniesiona na engine-v3
 - Gałąź i commit: Enginev3, 34b2d40; ten wpis niezacommitowany.
 - Zrobione: na polecenie właściciela zatrzymana gra z engine-v2, kopia bazy odtworzona w nowym wolumenie engine-v3_dboidle_pg, gra uruchomiona z engine-v3.

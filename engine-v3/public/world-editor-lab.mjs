@@ -598,6 +598,7 @@ el('login').addEventListener('submit',e=>{e.preventDefault();void run(async()=>{
   const password=el('password').value;el('password').value='';
   token=(await request('/api/v1/auth/login',{login:el('user').value,password})).token;
   const account=await request('/api/v1/auth/me');canApproveGeometry=account.roles?.includes('admin')===true;
+  if(!canApproveGeometry)throw Error('panel jest tylko dla konta administratora');
   await load();status('Zalogowano.');
  }catch(e){if(token)try{await request('/api/v1/auth/logout',{});}catch{}token=null;project=null;canApproveGeometry=false;throw e;}
 });});

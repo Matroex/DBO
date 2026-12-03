@@ -310,27 +310,9 @@ $('mailPrev').onclick=()=>{if(mailPage>1)void refreshMail(null,mailPage-1);};
 $('mailNext').onclick=()=>void refreshMail(null,mailPage+1);
 $('mailClaim').onclick=async()=>{if(busy||currentPage!=='mail'||!mailSelected||$('mailClaim').hidden)return;const character=id(),message=mailSelected;let saved=false;await run(async()=>{await api.claimMail(character,message);saved=true;},true);if(saved&&id()===character&&currentPage==='mail'){await refreshMail(message);await syncView();}};
 const mailButton=document.createElement('button');mailButton.type='button';mailButton.dataset.page='mail';mailButton.textContent='POCZTA';mailButton.onclick=()=>{showPage('mail','POCZTA');if(currentPage==='mail')void refreshMail(null,1);};$('nav').append(mailButton);
-let gmMailAllowed=false,gmStudioAvailable=false,gmPanelSelected='tools';
-function selectGmPanel(panel){
- gmPanelSelected=panel==='studio'&&gmStudioAvailable?'studio':'tools';
- const embedded=gmPanelSelected==='studio',frame=$('gmStudioFrame');
- if(embedded&&!frame.hasAttribute('src'))frame.src='/content-studio?embedded=1';
- frame.hidden=!embedded;
- $('gmTools').hidden=embedded;
- $('gmStudioLink').setAttribute('aria-pressed',String(embedded));
- $('gmToolsTab').setAttribute('aria-pressed',String(!embedded));
-}
-function resetGmStudio(){
- gmStudioAvailable=false;selectGmPanel('tools');
- if($('gmStudioFrame').hasAttribute('src'))$('gmStudioFrame').removeAttribute('src');
- $('gmEditorLinks').hidden=true;
-}
-$('gmStudioLink').onclick=()=>selectGmPanel('studio');
-$('gmToolsTab').onclick=()=>selectGmPanel('tools');
-window.dboContentStudioRequest=(path,payload)=>{
- if(!gmMailAllowed||!gmStudioAvailable||!api.authenticated())throw Error('unauthorized');
- return api.gmStudioRequest(path,payload);
-};
+// Kreator zawartości działa poza grą (/creator, własne logowanie); w grze jest tylko odnośnik dla admina.
+let gmMailAllowed=false,gmCreatorAllowed=false;
+function hideGmCreator(){$('gmStudioLink').hidden=true;$('gmEditorLinks').hidden=true;}
 const gmMailButton=document.createElement('button');gmMailButton.type='button';gmMailButton.dataset.page='gm-mail';gmMailButton.textContent='GM';gmMailButton.hidden=true;gmMailButton.onclick=()=>{if(gmMailAllowed&&api.authenticated()){showPage('gm-mail','GM');if(currentPage==='gm-mail')void run(loadGmDestinations);}};$('nav').append(gmMailButton);
 let gmMailItems=[];
 function resetGmMailChoices(){
@@ -446,13 +428,9 @@ $('gmStatForm').onsubmit=e=>{e.preventDefault();void submitGmStat();};
 $('gmStatReset').onclick=()=>void submitGmStat(true);
 async function loadGmDestinations(){
  options('gmDestination',[['','Wybierz lokację']]);
- $('gmEditorLinks').hidden=true;
+ hideGmCreator();
  const [{maps},runtime]=await Promise.all([api.gmDestinations(),api.runtime()]);
- const studioWasAvailable=gmStudioAvailable;
- gmStudioAvailable=runtime.modules.contentStudio==='enabled';
- $('gmStudioLink').hidden=!gmStudioAvailable;
- if(!studioWasAvailable||!gmStudioAvailable)selectGmPanel(gmStudioAvailable?'studio':'tools');
- $('gmEditorLinks').hidden=$('gmStudioLink').hidden;
+ $('gmStudioLink').hidden=$('gmEditorLinks').hidden=!(gmCreatorAllowed&&runtime.modules.contentStudio==='enabled');
  options('gmDestination',[['',maps.length?'Wybierz lokację':'Brak zatwierdzonych lokacji'],...maps.map(map=>[map.id,map.name])]);
 }
 $('gmLevelsForm').onsubmit=event=>{
@@ -1003,7 +981,7 @@ function renderHud(navigate=true){
 }
 function render(){
  if(quietRun)return; // cicha akcja ekwipunku: bez wygaszania przycisków w trakcie
- if(!api.authenticated()){pendingGmOperations.clear();gmMailAllowed=false;resetGmStudio();gmMailButton.hidden=true;$('gmMailForm').reset();resetGmMailChoices();$('gmMailStatus').textContent='';$('gmStatForm').reset();$('gmStatStatus').textContent='';}
+ if(!api.authenticated()){pendingGmOperations.clear();gmMailAllowed=false;gmCreatorAllowed=false;hideGmCreator();gmMailButton.hidden=true;$('gmMailForm').reset();resetGmMailChoices();$('gmMailStatus').textContent='';$('gmStatForm').reset();$('gmStatStatus').textContent='';}
  const authenticated=api.authenticated(),playing=authenticated&&Boolean(id()&&view);
  if(!playing&&$('engineBattlePanel').open)$('engineBattlePanel').close();
  $('auth').hidden=authenticated;
@@ -2445,7 +2423,7 @@ function renderCreatorRaces(races){
 async function roster(){
  const previous=id(),[characters,raceCatalog,account,slots]=await Promise.all([api.characters(),api.races(),api.me(),api.characterSlots()]);
  characterSlots=slots;
- gmMailAllowed=account.roles?.some(r=>r==='gm'||r==='admin')===true;gmMailButton.hidden=!gmMailAllowed;if(!gmMailAllowed)resetGmStudio();
+ gmMailAllowed=account.roles?.some(r=>r==='gm'||r==='admin')===true;gmMailButton.hidden=!gmMailAllowed;gmCreatorAllowed=account.roles?.includes('admin')===true;if(!gmCreatorAllowed)hideGmCreator();
  renderCreatorRaces(raceCatalog.races);
  $('creatorLimit').textContent='Postacie na koncie: '+characters.length+'/'+slots.limit;
  options('character',[['',''],...characters.map(c=>[c.id,c.name])]);
@@ -3195,11 +3173,11 @@ new ResizeObserver(()=>{
  worldCanvas.width=width;worldCanvas.height=height;renderWorldOverview();
 }).observe(worldFrame);
 
-// Sesja: po 20 min bez akcji gracza wylogowanie; ramki kowala i kreatora też liczą się jako akcja.
+// Sesja: po 20 min bez akcji gracza wylogowanie; ramka kowala też liczą się jako akcja.
 let hadSession=api.authenticated();
 const watchActivity=target=>{for(const type of ['pointerdown','keydown','wheel'])target?.addEventListener(type,()=>void api.activity(),{capture:true,passive:true});};
 watchActivity(document);
-for(const frame of ['smithFrame','gmStudioFrame'])$(frame).addEventListener('load',()=>watchActivity($(frame).contentDocument));
+$('smithFrame').addEventListener('load',()=>watchActivity($('smithFrame').contentDocument));
 setInterval(()=>{
  if(api.authenticated()&&!api.expired()){hadSession=true;return;}
  if(!hadSession||busy)return;

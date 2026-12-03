@@ -14,7 +14,7 @@ async function body(req){
  for await(const chunk of req){size+=chunk.length;if(size>2*1024*1024)throw Error('invalid_request');chunks.push(chunk);}
  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
-// Panel Twórcy: role GM/admin; aktywacja wydania tylko dla admina.
+// Panel Twórcy: wyłącznie konto z rolą admin.
 export function contentStudioHandler(auth,repository,{loadMaps=async()=>[],loadItemArt=async()=>[],publication=null,loadWorldDraft=async()=>null}={}){
  // Pełne mapy szkicu (z NPC i spotkaniami); skróty katalogu nie wystarczą do szukania odwołań.
  const referenceMaps=async()=>(await loadWorldDraft())?.snapshot.maps??await loadMaps();
@@ -30,8 +30,7 @@ export function contentStudioHandler(auth,repository,{loadMaps=async()=>[],loadI
   const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
   const account=token?await auth.authenticate(token):null;
   if(!account)return reply(401,{error:'unauthorized'});
-  if(!Array.isArray(account.roles)||!account.roles.some(r=>r==='gm'||r==='admin'))return reply(403,{error:'forbidden'});
-  if(publication&&['/publish','/restore'].includes(suffix)&&!account.roles.includes('admin'))return reply(403,{error:'forbidden'});
+  if(!Array.isArray(account.roles)||!account.roles.includes('admin'))return reply(403,{error:'forbidden'});
   try{
    if(publication&&suffix==='/history')return reply(200,{revisions:await publication.history()});
    if(suffix==='/drafts')return reply(200,{drafts:await repository.drafts()});

@@ -25,7 +25,7 @@ export function customAssetHandler(auth,pool){
   if(!['GET','POST'].includes(req.method))return {...reply(405,{error:'method_not_allowed'}),headers:{Allow:'GET, POST'}};
   const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1],account=token?await auth.authenticate(token):null;
   if(!account)return reply(401,{error:'unauthorized'});
-  if(!account.roles?.some(r=>r==='admin'||r==='gm'))return reply(403,{error:'forbidden'});
+  if(!account.roles?.includes('admin'))return reply(403,{error:'forbidden'});
   if(req.method==='GET'){const {rows}=await pool.query('SELECT sha256,name,width,height FROM custom_game_assets ORDER BY created_at DESC,sha256 LIMIT 10000');return reply(200,{assets:rows.map(project)});}
   let data,png;try{
    if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']??''))throw Error();
