@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-03 — Claude — przedmioty w nagrodach questów jak w main
+- Gałąź i commit: engine-v2, „Show quest item rewards like main” (niewypchnięte)
+- Zrobione: nagroda przedmiotowa to grafika, nazwa i „×ilość” na końcu (📦, gdy brak grafiki); etykieta „Nagroda:” po lewej jak w main.
+- Pliki: engine-v2/src/content/quest-service.mjs (`itemImage`), public/play.mjs (`renderQuestRewards`), public/legacy-runtime.css
+- Sprawdzone: panel NPC na lagunie (kopia bazy, szerokie i wąskie okno), testy 498/498.
+- Zostało / uwagi: dymek przedmiotu po najechaniu na ikonę (jest w main) nie został przeniesiony. „Wymagania” bez zmian. `quest-material-chest` nie ma grafiki w danych.
+
 ## 2026-12-03 — Claude — wybór postaci jak w main i usuwanie postaci
 - Gałąź i commit: engine-v2, „Add character deletion and match main character select” (niewypchnięte)
 - Zrobione: złoty nagłówek i ramki, czcionka przycisków (wyśrodkowany „+”), pasek Zeni bez ramki, przycisk „Usuń postać” z potwierdzeniem nazwą. Nowe `DELETE /api/v1/characters/:id` z treścią `{name}`.

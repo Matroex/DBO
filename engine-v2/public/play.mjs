@@ -1771,6 +1771,22 @@ function chosenWorldEncounter(){
  if(selectedEncounterSlots.size&&encounterStation===world?.map?.id+':mob')return world.map.id.toLowerCase()+':group:'+Array.from(selectedEncounterSlots).sort((a,b)=>a-b).join(',');
  return $('encounter').value;
 }
+// Nagroda przedmiotowa jak w main (gm-map-editor.js, questItemMarkup): grafika, nazwa, ilość na końcu.
+function renderQuestRewards(rewards,describe){
+ const host=$('questRewards'),signature=JSON.stringify(rewards);
+ if(host.dataset.signature===signature)return;
+ host.dataset.signature=signature;
+ host.replaceChildren(...rewards.map(r=>{
+  const row=document.createElement('div');row.className='dbi-quest-reward-item';
+  if(r.type!=='item'){row.textContent=describe(r);return row;}
+  const icon=document.createElement('span');icon.className='quest-reward-icon';icon.textContent='📦';
+  const src=artSource(r.itemImage);
+  if(src){const img=new Image();img.alt='';img.onerror=()=>{icon.textContent='📦';};img.src=src;icon.replaceChildren(img);}
+  const name=document.createElement('span');name.className='quest-reward-name';name.textContent=(r.itemName??r.item??'Przedmiot')+(r.enhancement?' +'+r.enhancement:'');
+  const count=document.createElement('strong');count.textContent='×'+Math.max(1,Number(r.amount)||1);
+  row.append(icon,name,count);return row;
+ }));
+}
 function updateBattleStart(){
  const b=world?.battle;
  $('battleStart').disabled=busy||!world?.map?.geometryApproved||!chosenWorldEncounter()||!!view?.training||view?.spirit?.session?.status==='active'||b?.status==='running'||(b?.status==='finished'&&!b.lootClaimed&&b.pendingLoot.length>0);
@@ -2287,7 +2303,7 @@ function renderQuest(){
  const rewardLabels={'missing-exp-pct':'Brakujące EXP (%)','stat-defense':'Obrona','max-hp':'Maks. HP','attack-speed-pct':'Szybkość ataku (%)','technique-damage-pct':'Obrażenia technik (%)','exp':'EXP','gold':'Złoto','dragon-coins':'Smocze monety','premium':'Zeni','stat-all':'Wszystkie statystyki','stat-ki':'KI'};
  // Nagrody jak w main: nazwa przedmiotu (×N tylko przy wielu) i opisy typu „+10 do wszystkich statystyk.”.
  const rewardText={'stat-all':n=>'+'+n+' do wszystkich statystyk.','stat-ki':n=>'+'+n+' KI.','stat-defense':n=>'+'+n+' do obrony.','max-hp':n=>'+'+n+' maksymalnego HP.','exp':n=>'+'+n+' EXP.','gold':n=>'+'+n+' złota.','dragon-coins':n=>'+'+n+' Smoczych Monet.','premium':n=>'+'+n+' Zeni.'};
- lines('questRewards',q?.rewards?.length?q.rewards.map(r=>r.type==='item'?(r.itemName??r.item??'Przedmiot')+(r.enhancement?' +'+r.enhancement:'')+(r.amount>1?' ×'+r.amount:''):r.type==='technique-unlock'?'Odblokowanie techniki: '+r.item:rewardText[r.type]?rewardText[r.type](r.amount):(rewardLabels[r.type]??r.type)+': '+(r.amount>0?'+':'')+r.amount):[]);
+ renderQuestRewards(q?.rewards??[],r=>r.type==='technique-unlock'?'Odblokowanie techniki: '+r.item:rewardText[r.type]?rewardText[r.type](r.amount):(rewardLabels[r.type]??r.type)+': '+(r.amount>0?'+':'')+r.amount);
  $('questRewardsPanel').querySelector('h3').textContent=worldQuestId?'Nagroda:':'Nagrody i skutki etapu';
  $('questRewardTiming').textContent=q?.rewardOnClear?'Nagrody są przyznawane po zaliczeniu wspinaczki.':'';
  lines('questCosts',(q?.additionalItems??[]).map(i=>i.itemId+' ×'+i.quantity));
