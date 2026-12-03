@@ -13,7 +13,7 @@ Wzór wpisu:
 
 ```
 ## RRRR-MM-DD — Claude | ChatGPT — krótki tytuł
-- Gałąź i commit: engine-v3, abc1234 (albo „niezacommitowane”)
+- Gałąź i commit: Enginev3, abc1234 (albo „niezacommitowane”)
 - Zrobione: …
 - Pliki: …
 - Sprawdzone: …
@@ -22,12 +22,12 @@ Wzór wpisu:
 
 ## Wpisy
 
-## 2026-12-03 — Claude — start gałęzi engine-v3
-- Gałąź i commit: engine-v3 w DBO, commit zawierający ten wpis (na engine-v2 d22f87a).
-- Zrobione: na polecenie właściciela dalsze prace toczą się na engine-v3; engine-v2 jest zakończona. Folder engine-v2/ to teraz engine-v3/. Z katalogu głównego usunięta stara gra; zostały assets/, data/, js/, server/ (czyta je silnik, testy i audyt zapisów).
+## 2026-12-03 — Claude — start gałęzi Enginev3
+- Gałąź i commit: Enginev3 w DBO, commit zawierający ten wpis (na engine-v2 d22f87a).
+- Zrobione: na polecenie właściciela dalsze prace toczą się na gałęzi Enginev3; engine-v2 jest zakończona. Folder engine-v2/ to teraz engine-v3/. Z katalogu głównego usunięta stara gra; zostały assets/, data/, js/, server/ (czyta je silnik, testy i audyt zapisów).
 - Zasady pracy: main jest wzorcem wyglądu i działania; uruchamianie i testy przez Docker; weryfikacja na kopii bazy, nie na koncie właściciela; commit i push na polecenie.
 - Sprawdzone: test przeglądarkowy, 520 testów jednostkowych, audyt zapisów, backup-restore, starter-journey, creator-release, budowa obrazu produkcyjnego.
-- Zostało / uwagi dla drugiego: działająca gra na :3000 pochodzi z engine-v2 (baza w wolumenie engine-v2_dboidle_pg). Uruchomienie z engine-v3 bez przeniesienia danych dałoby pustą bazę i konflikt portów.
+- Zostało / uwagi dla drugiego: działająca gra na :3000 pochodzi z engine-v2 (baza w wolumenie engine-v2_dboidle_pg). Uruchomienie z folderu engine-v3 bez przeniesienia danych dałoby pustą bazę i konflikt portów.
 
 ## 2026-12-03 — Claude — poprawka ręcznej Wieży wdrożona do lokalnej gry
 - Gałąź i commit: engine-v2, f9c806d (wypchnięty); ten wpis niezacommitowany.

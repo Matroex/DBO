@@ -1,7 +1,7 @@
 name: Engine v3 checks
 on:
   push:
-    branches: [engine-v3]
+    branches: [Enginev3]
     paths: ['engine-v3/**', '.github/workflows/engine-v3.yml']
   pull_request:
     paths: ['engine-v3/**', '.github/workflows/engine-v3.yml']

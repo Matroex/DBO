@@ -2,7 +2,7 @@
 
 Status: działający backend z trybem lokalnym oraz przygotowaną konfiguracją online. Nie oznacza to zatwierdzenia publicznego wdrożenia ani pełnej zgodności z legacy. Aktualne warunki uruchomienia: [wdrożenie online](docs/online.md).
 Punkt odniesienia: 19f44c3bd615fe5a22bac68591cf30d616d462ee.
-Gałąź robocza: engine-v3. Gałąź produkcyjna: main. Gałąź zabezpieczająca: backup/pre-engine-v2.
+Gałąź robocza: Enginev3. Gałąź produkcyjna: main. Gałąź zabezpieczająca: backup/pre-engine-v2.
 Ze starej gry zostały tylko js/, assets/ i data/ (źródło danych i wzorzec dla testów); reszta jest w gałęzi main.
 
 ## Uruchomienie audytu
