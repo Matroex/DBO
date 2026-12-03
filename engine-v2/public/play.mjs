@@ -2947,11 +2947,13 @@ async function walkFromInput(){
  }
 }
 
-let dailyRequest=0,dailyPending=false;const pendingSenzuOps=new Map();let senzuQuote=null;
+let dailyRequest=0,dailyPending=false,dailyShown=null;const pendingSenzuOps=new Map();let senzuQuote=null;
 async function refreshDaily(claim=null){
  const character=id();if(!character||!api.authenticated()||currentPage!=='daily'||dailyPending)return;
  const seq=++dailyRequest,current=()=>seq===dailyRequest&&character===id()&&currentPage==='daily'&&api.authenticated();
- dailyPending=true;$('dailyRefresh').disabled=true;$('buySenzu').disabled=true;$('dailyTasks').replaceChildren();$('dailyStatus').textContent='Pobieranie aktywności…';
+ dailyPending=true; // przyciski zostają jasne; powtórne kliknięcie odrzuca dailyPending
+ // Czyścimy tylko cudzą listę; własna zostaje na ekranie do czasu pobrania nowej.
+ if(dailyShown!==character){$('dailyTasks').replaceChildren();$('buySenzu').disabled=true;$('dailyStatus').textContent='Pobieranie aktywności…';}
  try{
   const buying=claim?.buy===true;
   const pending=buying?(pendingSenzuOps.get(character)??{id:crypto.randomUUID(),price:senzuQuote?.price}):null;
@@ -2970,6 +2972,7 @@ async function refreshDaily(claim=null){
   $('dailyCount').textContent='Licznik dziennych aktywności: '+data.tasks.filter(task=>task.claimed).length+' / '+data.tasks.length+' · Reset o 00:00';
   $('dailyCoins').textContent=BigInt(data.coins).toLocaleString('pl-PL');
   const names={kills:'Pokonane potwory',bosses:'Pokonani bossowie',quests:'Wykonane zadania'};
+  $('dailyTasks').replaceChildren();dailyShown=character;
   for(const task of data.tasks){
    const section=$('dailyTaskTemplate').content.firstElementChild.cloneNode(true);
    section.querySelector('h3').textContent=task.title;
@@ -3002,7 +3005,7 @@ async function refreshDaily(claim=null){
   $('dailyStatus').textContent=buying?'Kupiono torebkę Senzu.':claim?'Nagroda rozliczona.':'';
   if(claim)await refresh();
  }catch(e){if(['shop_price_conflict','shop_unavailable','insufficient_funds','inventory_full'].includes(e.message))pendingSenzuOps.delete(character);if(current())$('dailyStatus').textContent='Nie udało się pobrać lub odebrać aktywności: '+e.message;}
- finally{dailyPending=false;$('dailyRefresh').disabled=false;}
+ finally{dailyPending=false;}
 }
 $('dailyRefresh').onclick=()=>void refreshDaily();
 $('buySenzu').onclick=()=>void refreshDaily({buy:true});

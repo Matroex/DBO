@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-03 — Claude — zadania dzienne nie przeładowują listy
+- Gałąź i commit: engine-v2, niezacommitowane (poprzedni wpis jest w commicie df8afe7, wypchnięty)
+- Zrobione: „Odbierz”, „Odśwież” i zakup w Aktywnościach nie czyszczą listy przed pobraniem i nie wygaszają przycisków.
+- Pliki: engine-v2/public/play.mjs
+- Sprawdzone: na kopii bazy — odbiór i odświeżenie listy; zatwierdzenie misji u NPC nie wygasza ekranu (okno zamyka się, bo zaczyna się nowa misja, jak w main); testy 507/507.
+- Zostało / uwagi dla drugiego: zakupu torebki Senzu nie klikałem.
+
 ## 2026-12-03 — Claude — turniej, umiejętności, techniki, misje i walka w świecie bez wygaszania
 - Gałąź i commit: engine-v2, niezacommitowane
 - Zrobione: akcje tych ekranów oraz okresowe odświeżanie aktywności są ciche (`run(fn,true)`). Wygląd „zajęty” liczy `dimmed()` zamiast `busy`; w obsłudze kliknięć zostało `busy`. Wylogowanie, zmiana postaci, panel GM i wspinaczka nadal wygaszają ekran.
