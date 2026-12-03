@@ -2,8 +2,8 @@
 
 Status: działający backend z trybem lokalnym oraz przygotowaną konfiguracją online. Nie oznacza to zatwierdzenia publicznego wdrożenia ani pełnej zgodności z legacy. Aktualne warunki uruchomienia: [wdrożenie online](docs/online.md).
 Punkt odniesienia: 19f44c3bd615fe5a22bac68591cf30d616d462ee.
-Gałąź główna: main. Poprzednie prace i gałąź zabezpieczająca backup/pre-engine-v2 są w archiwalnym repozytorium Matroex/DBO.
-Ze starej gry zostały tylko js/, assets/ i data/ (źródło danych i wzorzec dla testów); reszta jest w gałęzi main repozytorium Matroex/DBO.
+Gałąź robocza: engine-v3. Gałąź produkcyjna: main. Gałąź zabezpieczająca: backup/pre-engine-v2.
+Ze starej gry zostały tylko js/, assets/ i data/ (źródło danych i wzorzec dla testów); reszta jest w gałęzi main.
 
 ## Uruchomienie audytu
 W głównym katalogu repozytorium, z Node.js 22 lub nowszym:
