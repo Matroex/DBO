@@ -1,3 +1,4 @@
+import {confirmClick} from './confirm-click.mjs';
 // Zakładki kreatora jak w main: questy i dialogi, moby i bossowie, przedmioty na mapie.
 // Edycje trafiają wyłącznie do szkicu Content Studio; przypisanie NPC idzie do szkicu świata (app.changeMap).
 const root='/api/v1/gm/content-studio';
@@ -114,7 +115,7 @@ const frozen=(disabled,...children)=>{const box=h('fieldset',{disabled},...child
 
 export function createContentTabs(app){
  let revision=null,publishedId=null,definitions=[],legacySpot=null,busy=false;
- let questId=null,quest=null,questDirty=false,search='';
+ let questId=null,quest=null,questDirty=false,search='',newName='';
  let enemyMap=null,pickupMap=null,pickup=null,pickupId=null,pickupDirty=false;
  const enemyEdits=new Map(),openSteps=new WeakSet();
  const editable=()=>revision?.status==='draft';
@@ -216,7 +217,7 @@ export function createContentTabs(app){
   questId=found?.id??null;quest=found?structuredClone(found.data):null;questDirty=false;
   if(quest?.steps?.[0])openSteps.add(quest.steps[0]);
  }
- const discardQuest=()=>!questDirty||confirm('Odrzucić niezapisane zmiany questa?');
+ const discardQuest=()=>!questDirty||confirmClick('Odrzucić niezapisane zmiany questa?');
  let dirtyNote=null,saveButton=null;
  function touchQuest(){questDirty=true;if(dirtyNote)dirtyNote.textContent='Niezapisane zmiany';if(saveButton)saveButton.disabled=false;}
  // Zmiana wymagająca przerysowania (inne pola, inna mapa).
@@ -228,11 +229,10 @@ export function createContentTabs(app){
  function bindNpc(mapId,index){
   const npc=mapOf(mapId)?.npc?.[index];
   if(!npc||npc.questId===questId)return;
-  if(npc.questId&&!confirm((npc.label||'Ten NPC')+' daje już quest „'+(find('quest',npc.questId)?.data.name??npc.questId)+'”. Zastąpić go?'))return renderQuests();
+  const replaced=npc.questId?find('quest',npc.questId)?.data.name??npc.questId:null;
   const others=bindings(questId);
   if(!app.changeMap(mapId,m=>{m.npc[index].questId=questId;}))return renderQuests();
-  if(others.length&&confirm('Ten quest jest też przypisany gdzie indziej ('+others.map(b=>b.map.name+': '+(b.o.label||'obiekt')).join(', ')+'). Odpiąć go stamtąd? Anuluj = zostaw.'))unbind(others);
-  app.status('Przypisano NPC. Zapisz mapę, aby zachować zmianę.');renderQuests();
+  app.status('Przypisano NPC.'+(replaced?' Zastąpił quest „'+replaced+'”.':'')+(others.length?' Ten quest jest też u: '+others.map(b=>b.map.name+': '+(b.o.label||'obiekt')).join(', ')+' (odepniesz go, zaznaczając tam NPC na mapie).':'')+' Zapisz mapę, aby zachować zmianę.');renderQuests();
  }
  function giverControl(){
   const map=mapOf(quest.mapId),bound=bindings(questId);
@@ -334,12 +334,13 @@ export function createContentTabs(app){
   title.onclick=e=>{e.preventDefault();if(openSteps.has(s))openSteps.delete(s);else openSteps.add(s);renderQuests();};
   if(!card.open)return card;
   const steps=quest.steps,staged=ofKind('pickup').some(p=>p.data.questId===questId&&p.data.stage!==undefined)||app.maps().some(m=>m.portals?.some(p=>p.requiredQuestId===questId&&p.requiredQuestStep!==undefined));
-  const restructure=fn=>{if(!staged||confirm('Przedmioty na mapie lub portale są przypisane do numerów etapów tego questa i nie przesuną się razem z etapami. Kontynuować?'))redo(fn);};
+  const warning=staged?'Przedmioty na mapie lub portale są przypisane do numerów etapów tego questa i nie przesuną się razem z etapami. ':'';
+  const restructure=fn=>{if(!staged||confirmClick(warning+'Kontynuować?'))redo(fn);};
   const move=by=>restructure(()=>{steps.splice(i,1);steps.splice(i+by,0,s);});
   card.append(frozen(!editable(),
    row(button('W górę',()=>move(-1),{disabled:locked||i===0}),button('W dół',()=>move(1),{disabled:locked||i===steps.length-1}),
     button('Kopiuj etap',()=>restructure(()=>{const copy=structuredClone(s);steps.splice(i+1,0,copy);openSteps.add(copy);}),{disabled:locked||steps.length>=500}),
-    button('Usuń etap',()=>{if(confirm('Usunąć etap '+(i+1)+'?'))restructure(()=>{steps.splice(i,1);});},{className:'danger',disabled:locked||steps.length<=1})),
+    button('Usuń etap',()=>{if(confirmClick(warning+'Usunąć etap '+(i+1)+'?'))redo(()=>{steps.splice(i,1);});},{className:'danger',disabled:locked||steps.length<=1})),
    field('Treść dialogu ({gracz} = nick; wypowiedź zacznij od [Nazwa NPC])',s.dialog,v=>{s.dialog=v;touchQuest();title.textContent=summary(s,i);},{area:true}),
    fields(field('Tekst przycisku',s.button,v=>{s.button=v;touchQuest();}),
     field('Mapa etapu',s.mapId,v=>redo(()=>{s.mapId=v;if(s.point){delete s.point;app.status('Usunięto punkt z poprzedniej mapy.');}}),{choices:mapChoices(),pictures:mapPictures}),
@@ -365,10 +366,10 @@ export function createContentTabs(app){
   if(used.length)return app.status('Najpierw zmień przedmioty na mapie zależne od tego questa: '+used.map(p=>p.id).join(', '));
   const bound=bindings(questId);
   if(bound.length){
-   if(confirm('Quest jest przypisany do NPC/obiektów ('+bound.map(b=>b.map.name).join(', ')+'). Odpiąć teraz? Potem zapisz mapę i usuń quest.')){unbind(bound);renderQuests();app.status('Odpięto. Zapisz mapę, a potem usuń quest.');}
+   if(confirmClick('Quest jest przypisany do NPC/obiektów ('+bound.map(b=>b.map.name).join(', ')+'). Odpiąć teraz? Potem zapisz mapę i usuń quest.')){unbind(bound);renderQuests();app.status('Odpięto. Zapisz mapę, a potem usuń quest.');}
    return;
   }
-  if(!confirm('Usunąć quest „'+find('quest',questId).data.name+'”?'))return;
+  if(!confirmClick('Usunąć quest „'+find('quest',questId).data.name+'”?'))return;
   await run(async()=>{await remove('quest',questId);selectQuest(null);renderAll();app.status('Usunięto quest ze szkicu.');});
  }
  async function newQuest(mapId){
@@ -376,8 +377,8 @@ export function createContentTabs(app){
   if(!discardQuest())return null;
   const map=defaultMap(mapId);
   if(!map){app.status('Najpierw utwórz mapę.');return null;}
-  const name=prompt('Nazwa nowego questa')?.trim();
-  if(!name)return null;
+  // Nazwę można wpisać przed kliknięciem; bez niej powstaje robocza do zmiany w formularzu.
+  const name=newName.trim()||'Nowy quest · '+mapName(map);newName='';
   return await run(async()=>{
    const id=slugId(name,ofKind('quest').map(d=>d.id));
    await write('quest',id,{id,name:name.slice(0,200),mapId:map,steps:[{...blankStep(map),dialog:'Witaj, podróżniku!'}]});
@@ -393,7 +394,7 @@ export function createContentTabs(app){
   fill();
   const searchBox=h('input',{type:'search',placeholder:'Szukaj questa',value:search,oninput:e=>{search=e.target.value;fill();}});
   searchBox.setAttribute('aria-label','Szukaj questa');
-  const side=h('div',{className:'gme-side'},h('strong',{textContent:'Istniejące questy ('+all.length+')'}),searchBox,list,button('+ Nowy quest',()=>newQuest(app.selectedMapId()),{disabled:!editable()}));
+  const side=h('div',{className:'gme-side'},h('strong',{textContent:'Istniejące questy ('+all.length+')'}),searchBox,list,h('input',{placeholder:'Nazwa nowego questa (opcjonalnie)',value:newName,maxLength:200,oninput:e=>{newName=e.target.value;},disabled:!editable()}),button('+ Nowy quest',()=>newQuest(app.selectedMapId()),{disabled:!editable()}));
   let editor=help('Dodaj pierwszy quest.');dirtyNote=null;saveButton=null;
   if(quest){
    const locked=structureLocked(all,questId),pre=quest.legacyPrerequisite?.kind??'';
@@ -473,7 +474,7 @@ export function createContentTabs(app){
  }
 
  // ---- przedmioty na mapie ----
- const discardPickup=()=>!pickupDirty||confirm('Odrzucić niezapisane zmiany przedmiotu?');
+ const discardPickup=()=>!pickupDirty||confirmClick('Odrzucić niezapisane zmiany przedmiotu?');
  function selectPickup(id){
   const d=find('pickup',id);
   pickupId=d?.id??null;pickup=d?structuredClone(d.data):null;pickupDirty=false;
@@ -514,7 +515,7 @@ export function createContentTabs(app){
     ['accepted','after'].includes(p.when)&&field('Etap',p.stage,v=>{p.stage=Number(v);touch();},{choices:steps.map((s,i)=>[i,summary(s,i)])})),
     note,row(save,button('Usuń przedmiot',()=>{
      if(!pickupId){selectPickup(null);return renderPickups();}
-     if(confirm('Usunąć ten przedmiot z mapy?'))return run(async()=>{await remove('pickup',pickupId);selectPickup(null);renderAll();app.status('Usunięto przedmiot ze szkicu.');});
+     if(confirmClick('Usunąć ten przedmiot z mapy?'))return run(async()=>{await remove('pickup',pickupId);selectPickup(null);renderAll();app.status('Usunięto przedmiot ze szkicu.');});
     },{className:'danger'})));
   }
   frame(app.hosts.pickups,picker,h('div',{className:'gme-split'},side,h('div',{className:'gme-card'},form,p&&help('Kliknij mapę, aby ustawić miejsce.'),canvas)));

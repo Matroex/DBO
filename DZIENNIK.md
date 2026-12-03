@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-04 — Claude — koniec z okienkami przeglądarki w grze i kreatorze
+- Gałąź i commit: Enginev3, niezacommitowane. Gra na :3000 bez zmian (nie wdrożone).
+- Zrobione: wszystkie confirm/prompt zastąpione. Usuwanie w kreatorze działa od razu (Ctrl+Z cofa), czynności nieodwracalne potwierdza drugie kliknięcie (`confirmClick`), pytania o tekst zastąpione polami na stronie. Usunięcie postaci nie wymaga już wpisania nazwy (inaczej niż main). Zostało ostrzeżenie `beforeunload` przy niezapisanej pracy.
+- Pliki: engine-v3/public/confirm-click.mjs (nowy), play.mjs, content-studio.{html,mjs}, creator-tools.mjs, world-editor-content.mjs, world-editor-lab.mjs, world-live-lab.mjs, src/server.mjs, testy, docs/creator-panel.md.
+- Sprawdzone: testy jednostkowe (523/523), test przeglądarkowy na osobnej bazie (PASS), przegląd agenta i poprawki po nim (dwuklik, przytrzymany Enter, zmiana pola między kliknięciami).
+- Zostało / uwagi dla drugiego: nie dodawaj confirm/alert/prompt, pilnuje tego test/confirm-click.test.mjs. world-live-lab (strona laboratoryjna): podwójny Esc niesprawdzony.
+
 ## 2026-12-03 — Claude — nowy panel kreatora wdrożony do lokalnej gry
 - Gałąź i commit: Enginev3, f0d2bce (wypchnięty).
 - Zrobione: na polecenie właściciela kopia bazy i przebudowa gry na :3000. Brak nowych migracji.

@@ -1,3 +1,4 @@
+import {confirmClick} from '/confirm-click.mjs';
 // Narzędzia Panelu Twórcy dobudowane do edytorów: kopiowanie, wycofywanie, miejsca użycia,
 // podglądy, mapy oraz wydanie (porównanie, publikacja, historia).
 const errorText={
@@ -27,8 +28,8 @@ export function createCreatorTools(app){
  const list=(host,rows)=>{const ul=make('ul');for(const row of rows)ul.append(make('li',row));host.append(ul);return ul;};
  const run=fn=>void app.run(async()=>{try{await fn();}catch(e){throw Error(explainError(e.message));}});
  const itemName=id=>app.state().definitions.find(d=>d.kind==='item'&&d.id===id)?.data.name??id;
- const slug=text=>/^[a-z0-9][a-z0-9_.:-]{0,127}$/.test(text);
- const askId=(label,initial)=>{const id=prompt(label,initial)?.trim();if(!id)return null;if(!slug(id)){app.status('ID: małe litery, cyfry, - _ . :');return null;}if(app.state().definitions.some(d=>d.id===id)){app.status('Takie ID już istnieje.');return null;}return id;};
+ // Pierwsze wolne ID kopii, bez pytania o nie.
+ const freeId=base=>{const taken=id=>app.state().definitions.some(d=>d.id===id);let id=base.slice(0,120);for(let n=2;taken(id);n++)id=base.slice(0,120)+'-'+n;return id;};
  const draftRequired=()=>{const s=app.state();if(!s.editable)throw Error('Najpierw utwórz szkic.');if(s.dirty)throw Error('Najpierw zapisz lub odrzuć zmiany w formularzu.');return s;};
 
  // Miejsca użycia i usuwanie
@@ -39,7 +40,7 @@ export function createCreatorTools(app){
  }
  async function remove(kind,id){
   const s=draftRequired(),d=s.definitions.find(d=>d.kind===kind&&d.id===id);
-  if(!d||!confirm('Usunąć ze szkicu: '+(d.data.name??id)+'?'))return;
+  if(!d||!confirmClick('Usunąć ze szkicu: '+(d.data.name??id)+'?'))return;
   await request(root+'/remove',{revisionId:s.revision.id,kind,id,expectedData:d.data});
   await app.reload(await request(root+'/revision/'+s.revision.id));app.status('Usunięto ze szkicu.');
  }
@@ -72,9 +73,9 @@ export function createCreatorTools(app){
  button(questBar,'Etap w dół',()=>move(1),'stepDown');
  button(questBar,'Kopiuj etap',()=>app.changeQuest((q,i)=>{q.steps.splice(i+1,0,structuredClone(q.steps[i]));return i+1;}),'stepCopy');
  button(questBar,'Kopiuj misję',()=>run(async()=>{
-  const s=draftRequired(),{data}=app.quest();if(!data)return;const id=askId('ID kopii misji',data.id+'-kopia');if(!id)return;
+  const s=draftRequired(),{data}=app.quest();if(!data)return;const id=freeId(data.id+'-kopia');
   const result=await request(root+'/create',{revisionId:s.revision.id,kind:'quest',id,data:{...structuredClone(data),id,name:data.name+' (kopia)'}});
-  s.definitions.push(result.definition);app.selectQuest(id);app.status('Skopiowano misję.');
+  s.definitions.push(result.definition);app.selectQuest(id);app.status('Skopiowano misję. Nowe ID: '+id);
  }),'questCopy');
  button(questBar,'Gdzie używana',()=>run(async()=>{const {id}=app.quest();if(id)await showUsage(questOut,'quest',id);}),'questUsage');
  button(questBar,'Usuń misję ze szkicu',()=>run(()=>remove('quest',app.quest().id)),'questRemove');
@@ -92,7 +93,7 @@ export function createCreatorTools(app){
  const panel=el('releasePanel');
  panel.append(make('h2','Publikacja — wydanie i historia'),make('p','Szkic → sprawdzenie → porównanie → publikacja przez administratora. Gra zacznie używać nowej wersji bez restartu.','muted'));
  const draftBar=make('div',undefined,'bar'),drafts=make('select');drafts.id='releaseDrafts';drafts.setAttribute('aria-label','Szkice');draftBar.append(drafts);panel.append(draftBar);
- button(draftBar,'Otwórz szkic',()=>run(async()=>{if(!drafts.value)return;if(app.state().dirty&&!confirm('Odrzucić niezapisane zmiany?'))return;await app.reload(await request(root+'/revision/'+drafts.value));app.status('Otwarto szkic.');}),'releaseOpen');
+ button(draftBar,'Otwórz szkic',()=>run(async()=>{if(!drafts.value)return;if(app.state().dirty&&!confirmClick('Odrzucić niezapisane zmiany?'))return;await app.reload(await request(root+'/revision/'+drafts.value));app.status('Otwarto szkic.');}),'releaseOpen');
  const includeLabel=make('label'),include=make('input');include.type='checkbox';include.id='releaseMaps';include.checked=true;includeLabel.append(include,' Dołącz zapisany szkic map');panel.append(includeLabel);
  const releaseBar=make('div',undefined,'bar'),report=make('div');report.id='releaseReport';panel.append(releaseBar,report);
  let reviewed=null;
@@ -115,7 +116,7 @@ export function createCreatorTools(app){
  const publish=button(releaseBar,'Opublikuj wydanie',()=>run(async()=>{
   if(!reviewed?.ok)return;
   const s=draftRequired();
-  if(!confirm('Opublikować wydanie? Gracze zobaczą je od razu.'))return;
+  if(!confirmClick('Opublikować wydanie? Gracze zobaczą je od razu.'))return;
   await request(root+'/publish',{revisionId:reviewed.revisionId,expectedPublishedId:reviewed.expectedPublishedId,expectedFingerprint:reviewed.fingerprint,...(reviewed.world?{world:reviewed.world}:{})});
   reviewed=null;publishButton();await app.reload();await refresh();report.replaceChildren(make('h3','Opublikowano wydanie. Wersja poprzednia jest w historii.'));app.status('Opublikowano wydanie.');
  }),'releasePublish');
@@ -127,7 +128,7 @@ export function createCreatorTools(app){
   const s=app.state(),id=history.value;if(!id||id===s.publishedId)return;
   const check=await request(root+'/release-review',{revisionId:id,includeMaps:false});
   if(!check.ok){report.replaceChildren(make('h3','Tej wersji nie można przywrócić'));list(report,[...check.issues,...check.runtimeIssues].map(i=>JSON.stringify(i)));return;}
-  if(!confirm('Przywrócić tę wersję? Konta, postacie, ekwipunek i postępy zostają.'))return;
+  if(!confirmClick('Przywrócić tę wersję? Konta, postacie, ekwipunek i postępy zostają.'))return;
   await request(root+'/restore',{revisionId:id,expectedPublishedId:s.publishedId,expectedFingerprint:check.fingerprint,restoreMaps:restoreMaps.checked});
   await app.reload();await refresh();app.status('Przywrócono wersję.');
  }),'releaseRestore');

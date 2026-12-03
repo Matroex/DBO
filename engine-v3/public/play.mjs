@@ -1,3 +1,4 @@
+import {confirmClick} from '/confirm-click.mjs';
 import '/world-renderer.mjs';
 import {drawWorldGround,drawWorldScenery,drawWorldMarker,mapBadge,questMarkerHeight} from '/world-visual.mjs';
 import {createPlayerApi} from '/player-api.mjs';
@@ -185,7 +186,7 @@ async function refreshGuild(){
     if(economy.planet&&economy.canUpgrade)Object.entries(economy.buildings).forEach(([key,level],i)=>{
      const config=economy.buildingRules[key];if(level>=config.maxLevel)return;
      const b=document.createElement('button');b.type='button';b.textContent='Ulepsz – '+config.cost+' Zeni';
-     b.onclick=()=>{if(current()&&!busy&&window.confirm('Ulepszyć '+buildingNames[key]+' za '+config.cost+' Zeni z depozytu?'))void submitGuildEconomy({action:'upgrade_building',building:key,expectedLevel:level,expectedCost:config.cost});};$('guildBuildings').children[i].append(b);
+     b.onclick=()=>{if(current()&&!busy&&confirmClick('Ulepszyć '+buildingNames[key]+' za '+config.cost+' Zeni z depozytu?'))void submitGuildEconomy({action:'upgrade_building',building:key,expectedLevel:level,expectedCost:config.cost});};$('guildBuildings').children[i].append(b);
     });
    }
    $('guildPlanetStatus').textContent=planet?'Poziomy budynków gildii':'Brak danych planety.';
@@ -196,7 +197,7 @@ async function refreshGuild(){
    for(const m of members){
     const row=document.createElement('div'),label=document.createElement('span');row.className='dbi-stat-row';label.textContent=m.name+' · LV '+m.level+' · '+(races[m.race_id]??m.race_id)+(m.id===guild.leaderId?' · Przywódca':' · Członek');row.append(label);
     const contribution=document.createElement('span');contribution.textContent='Wkład: '+String(m.contributed_zeni??'0')+' Zeni · '+String(m.contributed_exp??'0')+' EXP';row.append(contribution);
-    const actionButton=(title,action,question)=>{const b=document.createElement('button');b.type='button';b.textContent=title;b.disabled=dimmed();b.onclick=()=>{if(current()&&!busy&&window.confirm(question))void submitGuildMember(action,m.id);};row.append(b);};
+    const actionButton=(title,action,question)=>{const b=document.createElement('button');b.type='button';b.textContent=title;b.disabled=dimmed();b.onclick=()=>{if(current()&&!busy&&confirmClick(question))void submitGuildMember(action,m.id);};row.append(b);};
     if(m.id!==character&&m.id!==guild.leaderId){
      if(allowed('manage'))actionButton('Usuń','kick','Usunąć '+m.name+' z gildii?');
      if(leader)actionButton('Przekaż przywództwo','promote','Przekazać przywództwo postaci '+m.name+'?');
@@ -222,7 +223,7 @@ $('guildGroupForm').onsubmit=async e=>{
  if(busy||currentPage!=='guild'||guildTab!=='group'||$('guildGroupForm').hidden||!id())return;
  const character=id(),subject=$('guildGroupSubject').value.trim(),body=$('guildGroupBody').value;
  if(!subject||!body.trim())return;
- if(!window.confirm('Wysłać wiadomość do pozostałych członków gildii?'))return;
+ if(!confirmClick('Wysłać wiadomość do pozostałych członków gildii?'))return;
  let result=null;
  const key=JSON.stringify([character,subject,body]);
  if(pendingGuildGroup?.key!==key)pendingGuildGroup={key,operationId:crypto.randomUUID()};
@@ -243,9 +244,9 @@ $('guildDeposit').onsubmit=e=>{
  if(!/^[1-9][0-9]{0,39}$/.test(amount))return;
  const key=id()+':'+action+':'+amount;
  if(pendingGuildDeposit?.key!==key)pendingGuildDeposit={key,operationId:crypto.randomUUID()};
- if(window.confirm('Przekazać '+amount+' '+(action==='deposit_exp'?'EXP':'Zeni')+' do gildii?'))void submitGuildEconomy({action,amount,operationId:pendingGuildDeposit.operationId});
+ if(confirmClick('Przekazać '+amount+' '+(action==='deposit_exp'?'EXP':'Zeni')+' do gildii?'))void submitGuildEconomy({action,amount,operationId:pendingGuildDeposit.operationId});
 };
-$('guildPlanetBuy').onsubmit=e=>{e.preventDefault();if(!busy&&!$('guildPlanetBuy').hidden&&window.confirm('Kupić planetę za '+$('guildPlanetBuy').dataset.cost+' Zeni z depozytu?'))void submitGuildEconomy({action:'buy_planet',planet:$('guildPlanetChoice').value,expectedCost:Number($('guildPlanetBuy').dataset.cost)});};
+$('guildPlanetBuy').onsubmit=e=>{e.preventDefault();if(!busy&&!$('guildPlanetBuy').hidden&&confirmClick('Kupić planetę za '+$('guildPlanetBuy').dataset.cost+' Zeni z depozytu?'))void submitGuildEconomy({action:'buy_planet',planet:$('guildPlanetChoice').value,expectedCost:Number($('guildPlanetBuy').dataset.cost)});};
 async function submitGuildMember(action,targetId,permissions){
  if(busy||currentPage!=='guild'||!id())return;
  const character=id();let saved=false;
@@ -350,7 +351,7 @@ $('gmGrantItem').onclick=async()=>{
  const upgradeLevel=$('gmMailUpgrade').valueAsNumber;
  if(!Number.isInteger(upgradeLevel)||upgradeLevel<0||upgradeLevel>10){$('gmMailStatus').textContent='Wpisz poprawny poziom ulepszenia.';return;}
  const recipient=$('gmMailRecipient').selectedOptions[0].textContent,item=$('gmMailItem').selectedOptions[0].textContent;
- if(!window.confirm('Dodać '+quantity+' × '+item+' ('+qualityId+') do ekwipunku '+recipient+'?'))return;
+ if(!confirmClick('Dodać '+quantity+' × '+item+' ('+qualityId+') do ekwipunku '+recipient+'?'))return;
  await run(async()=>{const op=gmOperation('grant',{recipientId,definitionId,qualityId,quantity,upgradeLevel});await api.grantGmItem(op.input);pendingGmOperations.delete(op.key);$('gmMailStatus').textContent='Przedmioty dodane do ekwipunku.';if(recipientId===id())await refresh();});
 };
 let gmStatsSnapshot=null;
@@ -413,7 +414,7 @@ $('gmInventoryForm').onsubmit=e=>{
  e.preventDefault();if(busy||!gmMailAllowed||currentPage!=='gm-mail'||!api.authenticated())return;
  const characterId=$('gmMailRecipient').value,item=selectedGmInventoryItem(),qualityId=$('gmInventoryQuality').value,upgradeLevel=Number($('gmInventoryUpgrade').value);
  if(!item||gmInventorySnapshot.character.id!==characterId||!item.qualities.includes(qualityId)||!Number.isInteger(upgradeLevel)||upgradeLevel<0||upgradeLevel>10||(!item.canEditUpgrade&&upgradeLevel!==item.upgrade_level)){$('gmInventoryStatus').textContent='Wybierz poprawne parametry przedmiotu.';return;}
- if(!window.confirm('Zmienić '+item.name+' na +'+upgradeLevel+' / '+(gmQualityLabels[qualityId]??qualityId)+'?'))return;
+ if(!confirmClick('Zmienić '+item.name+' na +'+upgradeLevel+' / '+(gmQualityLabels[qualityId]??qualityId)+'?'))return;
  void run(async()=>{const op=gmOperation('inventory.edit',{characterId,itemId:item.id,qualityId,upgradeLevel,expectedQualityId:item.quality_id,expectedUpgradeLevel:item.upgrade_level});await api.editGmInventory(op.input);pendingGmOperations.delete(op.key);await loadGmInventory(item.id);$('gmInventoryStatus').textContent='Zapisano zmiany.';if(characterId===id())await refresh();});
 };
 async function submitGmStat(reset=false){
@@ -421,7 +422,7 @@ async function submitGmStat(reset=false){
  const characterId=$('gmMailRecipient').value,stat=$('gmStatKey').value,raw=$('gmStatValue').value;
  const value=reset?null:Number(raw);
  if(!characterId||(reset?!['gmMaxHp','gmMaxKi'].includes(stat):!raw||!Number.isSafeInteger(value)||value<0)){$('gmStatStatus').textContent='Wybierz postać i poprawną wartość statystyki.';return;}
- if(!window.confirm('Zmienić '+$('gmStatKey').selectedOptions[0].textContent+' postaci '+$('gmMailRecipient').selectedOptions[0].textContent+' na '+(reset?'wartość wynikającą z zasad gry':value)+'?'))return;
+ if(!confirmClick('Zmienić '+$('gmStatKey').selectedOptions[0].textContent+' postaci '+$('gmMailRecipient').selectedOptions[0].textContent+' na '+(reset?'wartość wynikającą z zasad gry':value)+'?'))return;
  await run(async()=>{const op=gmOperation('stat.set',{characterId,stat,value});await api.setGmStat(op.input);pendingGmOperations.delete(op.key);$('gmStatStatus').textContent='Zapisano zmianę statystyki.';if(characterId===id())await refresh();await loadGmStats();});
 }
 $('gmStatForm').onsubmit=e=>{e.preventDefault();void submitGmStat();};
@@ -439,7 +440,7 @@ $('gmLevelsForm').onsubmit=event=>{
  const characterId=$('gmMailRecipient').value,count=$('gmLevelCount').valueAsNumber;
  if(!characterId){$('gmCharacterStatus').textContent='Wybierz postać.';return;}
  if(!Number.isSafeInteger(count)||count<1)return;
- if(!window.confirm('Dodać poziomy postaci '+$('gmMailRecipient').selectedOptions[0].textContent+'?'))return;
+ if(!confirmClick('Dodać poziomy postaci '+$('gmMailRecipient').selectedOptions[0].textContent+'?'))return;
  void run(async()=>{
   const op=gmOperation('levels',{characterId,count});
   const result=await api.grantGmLevels(op.input);
@@ -457,7 +458,7 @@ for(const [form,action,read,save,description] of [
   if(busy||!gmMailAllowed||currentPage!=='gm-mail')return;
   const characterId=$('gmMailRecipient').value;
   if(!characterId){$('gmCharacterStatus').textContent='Wybierz postać.';return;}
-  if(!window.confirm('Zmienić '+description+' postaci '+$('gmMailRecipient').selectedOptions[0].textContent+'?'))return;
+  if(!confirmClick('Zmienić '+description+' postaci '+$('gmMailRecipient').selectedOptions[0].textContent+'?'))return;
   void run(async()=>{
    const op=gmOperation(action,{characterId,...read()});
    await save(op.input);
@@ -473,7 +474,7 @@ $('gmTeleportForm').onsubmit=event=>{
  if(busy||!gmMailAllowed||currentPage!=='gm-mail')return;
  const characterId=$('gmMailRecipient').value,mapId=$('gmDestination').value;
  if(!characterId||!mapId){$('gmCharacterStatus').textContent='Wybierz postać i lokację.';return;}
- if(!window.confirm('Teleportować postać '+$('gmMailRecipient').selectedOptions[0].textContent+'?'))return;
+ if(!confirmClick('Teleportować postać '+$('gmMailRecipient').selectedOptions[0].textContent+'?'))return;
  void run(async()=>{
   const op=gmOperation('teleport',{characterId,mapId});
   const result=await api.gmTeleport(op.input);
@@ -488,7 +489,7 @@ $('gmMailForm').onsubmit=async e=>{
  const upgradeLevel=$('gmMailUpgrade').valueAsNumber;
  if(definitionId&&(!Number.isInteger(upgradeLevel)||upgradeLevel<0||upgradeLevel>10)){$('gmMailStatus').textContent='Wpisz poprawny poziom ulepszenia.';return;}
  if((definitionId||qualityId)&&(!definitionId||!qualityId||!Number.isInteger(quantity)||quantity<1||quantity>4000)){$('gmMailStatus').textContent='Uzupełnij poprawnie wszystkie dane załącznika.';return;}
- if(!window.confirm('Wysłać wiadomość GM do postaci '+recipientId+'?'))return;
+ if(!confirmClick('Wysłać wiadomość GM do postaci '+recipientId+'?'))return;
  await run(async()=>{const op=gmOperation('mail',{recipientId,subject,body,...(definitionId?{attachment:{definitionId,qualityId,quantity,upgradeLevel}}:{})});const result=await api.sendGmMail(op.input);pendingGmOperations.delete(op.key);$('gmMailStatus').textContent='Wysłano wiadomość: '+result.message.id;$('gmMailForm').reset();resetGmMailChoices();});
 };
 let rankingProfileRequest=0;
@@ -619,7 +620,7 @@ function renderTournament(){
   const enrollment=row.insertCell(),button=document.createElement('button');
   button.type='button';button.textContent=t.enrollment===cat.category?'✓ Zapisano':'Zapisz się · '+BigInt(cat.fee).toLocaleString('pl-PL')+' złota';
   button.disabled=dimmed()||!cat.canEnroll||BigInt(t.gold)<BigInt(cat.fee);
-  button.onclick=()=>{if(!busy&&window.confirm('Zapisać się na turniej za '+cat.fee+' złota?'))void submitTournament(cat.category,cat.revisionId);};
+  button.onclick=()=>{if(!busy&&confirmClick('Zapisać się na turniej '+cat.category+' LVL za '+cat.fee+' złota?'))void submitTournament(cat.category,cat.revisionId);};
   const entrants=document.createElement('details'),summary=document.createElement('summary');summary.textContent='Uczestnicy';entrants.append(summary);
   for(const p of cat.entrants){const line=document.createElement('p');line.textContent=p.name+' · poziom '+p.level;entrants.append(line);}
   enrollment.append(button,entrants);
@@ -675,7 +676,7 @@ function renderArena(){
   const button=document.createElement('button');button.type='button';button.className='dbi-arena-fight';
   const seconds=Math.max(0,o.cooldown_seconds-elapsed);
   button.textContent=seconds?formatRemaining(seconds):'Walcz';button.disabled=dimmed()||seconds>0||a.fights>=a.fightLimit;
-  button.onclick=()=>{if(!busy&&window.confirm('Rozpocząć pojedynek z '+o.name+'?'))void submitArenaFight(o.id);};
+  button.onclick=()=>{if(!busy&&confirmClick('Rozpocząć pojedynek z '+o.name+'?'))void submitArenaFight(o.id);};
   fight.append(button);
  }
 }
@@ -734,7 +735,7 @@ function marketFeePreview(){
  const item=marketSnapshot?.items.find(x=>x.id===$('marketItem').value);
  $('marketListSubmit').disabled=dimmed()||!item||!valid||!$('marketQuantity').validity.valid;
 }
-// Okno potwierdzenia jak w main (market-confirm), zamiast systemowego confirm().
+// Okno potwierdzenia jak w main (market-confirm), zamiast systemowego okienka.
 function marketConfirm(title,detail,operation){
  const dialog=$('marketConfirm');dialog.returnValue='cancel';
  dialog.querySelector('h3').textContent=title;dialog.querySelector('p').textContent=detail;
@@ -2444,14 +2445,13 @@ async function roster(){
   const enter=el('button','enter','Wejdź do gry');enter.type='button';
   enter.onclick=()=>run(async()=>{$('character').value=character.id;inventoryPage=1;layout=null;view=world=null;try{await refresh();}catch(error){$('character').value='';throw error;}void showTrainingPreview();});
   card.append(avatar,el('strong','',character.name),el('span','meta',raceCatalog.races.find(r=>r.id===character.race_id)?.name??character.race_id),el('span','meta','Poziom '+character.level),enter);
-  // Potwierdzenie przez wpisanie nazwy, jak w main (js/characters.js).
+  // Potwierdzenie drugim kliknięciem (main wymaga wpisania nazwy w okienku przeglądarki).
   const remove=el('button','delete-character','Usuń postać');remove.type='button';remove.setAttribute('aria-label','Usuń postać '+character.name);
   remove.onclick=()=>{
    if(busy)return;
-   const answer=prompt('Usunięcie postaci „'+character.name+'” jest nieodwracalne. Aby potwierdzić, wpisz dokładnie nazwę postaci:');
-   if(answer!==character.name)return;
+   if(!confirmClick('Usunięcie postaci „'+character.name+'” jest nieodwracalne.'))return;
    void run(async()=>{
-    try{await api.deleteCharacter(character.id,answer);}
+    try{await api.deleteCharacter(character.id,character.name);}
     catch(error){if(error.message!=='guild_leader')throw error;$('rosterStatus').textContent='Najpierw przekaż przywództwo gildii innemu członkowi.';return;}
     if($('character').value===character.id){$('character').value='';view=world=null;}
     await roster();$('rosterStatus').textContent='Usunięto postać „'+character.name+'”.';

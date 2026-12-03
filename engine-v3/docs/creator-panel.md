@@ -12,6 +12,7 @@
 - Menu po lewej: **Mapy**, **Questy i dialogi**, **Potwory i bossowie**, **Przedmioty na mapie**, **Przedmioty**, **Publikacja**. Reszta jest w zwijanych grupach **Kowal i postać** oraz **Dla zaawansowanych**.
 - Mapy, przedmioty, postacie, potwory i łupy wybiera się z obrazków.
 - Pasek u góry mówi, czy tylko oglądasz, czy edytujesz szkic.
+- Strona nie pokazuje okienek przeglądarki. Zwykłe usuwanie działa od razu i cofa je Ctrl+Z. Czynności nie do cofnięcia (np. publikacja) wymagają drugiego kliknięcia: przycisk zmienia się na „Na pewno?”. Wyjątek: ostrzeżenie przy zamykaniu karty z niezapisaną pracą.
 
 ## Jednorazowo po aktualizacji kodu
 Panel wymaga nowego obrazu i migracji `108_content_release`. To zwykłe wydanie kodu: zrób kopię bazy (niżej), a potem w katalogu `engine-v3`:

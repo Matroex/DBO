@@ -1,3 +1,4 @@
+import {confirmClick} from '/confirm-click.mjs';
 import {createShell} from '/creator-shell.mjs';
 import {picture} from '/creator-gallery.mjs';
 import {uploadPng} from '/asset-upload.mjs';
@@ -180,7 +181,7 @@ function select(id){el('auditPanel').hidden=true;const d=definitions.find(d=>d.k
 let shell=null;
 function load(data,isDraft=false){creator.loaded();review=null;revision={...data.revision,status:data.revision.status??(isDraft?'draft':'published')};if(revision.status==='published')publishedId=revision.id;definitions=data.definitions;loadBossDaily();loadCoreRules();loadSignRules();loadEnemyEditor();loadSmithEditor();loadItems();loadCrafts();loadUpgrades();loadPlanRules();loadTechniques();loadPickups();el('itemOptions').replaceChildren(...definitions.filter(d=>d.kind==='item').map(d=>new Option(d.data.name??d.id,d.id)));select(definitions.find(d=>d.kind==='quest')?.id);}
 async function run(fn){if(busy)return;busy=true;controls();try{await fn();}catch(e){status('Błąd: '+e.message);}finally{busy=false;controls();}}
-const discard=()=>!hasUnsavedChanges()||confirm('Odrzucić niezapisane zmiany?');
+const discard=()=>!hasUnsavedChanges()||confirmClick('Odrzucić niezapisane zmiany?');
 async function openStudio(){
  const [data,catalog,account]=await Promise.all([request(root),request(root+'/catalog'),request('/api/v1/auth/me')]);
  canPublish=account.roles?.includes('admin')===true;
@@ -214,7 +215,7 @@ el('draft').onclick=()=>{if(publishedId&&discard())void run(async()=>{load(await
 el('resume').onclick=()=>{if(discard())void run(async()=>{load(await request(root+'/revision/'+encodeURIComponent(el('resumeId').value.trim())));status('Otwarto wersję.');});};
 el('search').oninput=list;
 el('quests').onchange=()=>{if(discard())select(el('quests').value);else el('quests').value=selected;};
-el('steps').onchange=()=>{if(rawDirty&&!confirm('Odrzucić niezastosowany JSON?')){el('steps').value=String(index);return;}index=Number(el('steps').value);render();};
+el('steps').onchange=()=>{if(rawDirty&&!confirmClick('Odrzucić niezastosowany JSON?')){el('steps').value=String(index);return;}index=Number(el('steps').value);render();};
 for(const [id,key] of Object.entries({name:'name',mapId:'mapId',dialog:'dialog',button:'button',stepMap:'mapId',requirement:'requirement',target:'target',count:'count'}))el(id).oninput=()=>{
  if(!editable()||!working)return;
  if(rawDirty){status('Najpierw zastosuj lub odrzuć JSON etapu.');return;}
@@ -231,7 +232,7 @@ el('createQuest').onclick=()=>void run(async()=>{
  definitions.push(result.definition);select(id);for(const k of ['newId','newName','newMap'])el(k).value='';status('Dodano misję do szkicu.');
 });
 el('addStep').onclick=()=>{if(mutable()&&!lockedStructure()&&working.steps.length<500){working.steps.push(blankStep(working.mapId));index=working.steps.length-1;dirty=true;render();}};
-el('removeStep').onclick=()=>{if(mutable()&&!lockedStructure()&&working.steps.length>1&&confirm('Usunąć ten etap?')){working.steps.splice(index,1);index=Math.min(index,working.steps.length-1);dirty=true;render();}};
+el('removeStep').onclick=()=>{if(mutable()&&!lockedStructure()&&working.steps.length>1&&confirmClick('Usunąć ten etap?')){working.steps.splice(index,1);index=Math.min(index,working.steps.length-1);dirty=true;render();}};
 el('addReward').onclick=()=>{if(!mutable())return;const s=working.steps[index];if(!Array.isArray(s.rewards)){s.rewards=s.rewardType&&s.rewardType!=='none'?[{type:s.rewardType,item:s.rewardItem,amount:s.rewardAmount}]:[];delete s.rewardType;delete s.rewardItem;delete s.rewardAmount;}if(s.rewards.length>=100)return;s.rewards.push({type:'none',amount:0});changed();renderSpecial();};
 const issueLabels={invalid_definition:'Nieprawidłowa definicja',identity_mismatch:'Niezgodne ID',missing_map:'Brak mapy',missing_teleport_map:'Brak mapy docelowej',missing_item:'Brak przedmiotu',missing_reward_item:'Brak przedmiotu nagrody',missing_boss:'Brak bossa',missing_technique:'Brak techniki',missing_quest:'Brak wymaganej misji',missing_story_step:'Brak wymaganej walki',legacy_stage_mismatch:'Niezgodna liczba etapów',dependency_cycle:'Zapętlona zależność'};
 el('audit').onclick=()=>void run(async()=>{
@@ -268,7 +269,7 @@ el('historyList').onchange=controls;
 el('openHistory').onclick=()=>{if(discard())void run(async()=>{load(await request(root+'/revision/'+encodeURIComponent(el('historyList').value)));status('Otwarto wersję historyczną.');});};
 async function activate(action){
  if(!canPublish||!review?.ok||review.revisionId!==revision.id||hasUnsavedChanges()||el('auditPanel').hidden)throw Error('Najpierw sprawdź zapisaną wersję.');
- if(!confirm(action==='restore'?'Przywrócić tę wersję katalogu gry? Postępy postaci nie zostaną cofnięte.':'Opublikować sprawdzoną wersję katalogu gry?'))return;
+ if(!confirmClick(action==='restore'?'Przywrócić tę wersję katalogu gry? Postępy postaci nie zostaną cofnięte.':'Opublikować sprawdzoną wersję katalogu gry?'))return;
  const payload={revisionId:revision.id,expectedPublishedId:publishedId,expectedFingerprint:review.fingerprint};
  try{await request(root+'/'+action,payload);}catch(e){if(e.message==='content_runtime_busy'){status('Trwa zapis danych graczy. Publikacja nie nastąpiła. Spróbuj ponownie.');return;}review=null;el('auditPanel').hidden=true;throw e;}
  load(await request(root));await showHistory();status(action==='restore'?'Przywrócono wersję katalogu.':'Opublikowano wersję katalogu.');
@@ -319,7 +320,7 @@ function techniqueControls(){
  el('techniqueDiscard').disabled=busy||!techniqueDirty;
 }
 el('techniqueSelect').onchange=()=>{
- if(techniqueDirty&&!confirm('Odrzucić niezapisane zmiany techniki?')){el('techniqueSelect').value=techniqueId;return;}
+ if(techniqueDirty&&!confirmClick('Odrzucić niezapisane zmiany techniki?')){el('techniqueSelect').value=techniqueId;return;}
  techniqueId=el('techniqueSelect').value;renderTechnique();controls();
 };
 for(const id of ['techniqueName','techniqueCost','techniqueDamage','techniqueCooldown','techniqueRounds'])el(id).oninput=()=>{techniqueDirty=true;review=null;el('auditPanel').hidden=true;controls();};
@@ -380,10 +381,10 @@ function pickupChanged(){pickupDirty=true;review=null;el('auditPanel').hidden=tr
 for(const id of ['pickupId',...pickupFields])el(id).oninput=pickupChanged;
 el('pickupWhen').onchange=pickupChanged;
 el('pickupSelect').onchange=()=>{
- if(pickupDirty&&!confirm('Odrzucić zmiany przedmiotu?')){el('pickupSelect').value=pickupId??'';return;}
+ if(pickupDirty&&!confirmClick('Odrzucić zmiany przedmiotu?')){el('pickupSelect').value=pickupId??'';return;}
  pickupId=el('pickupSelect').value||null;renderPickup();controls();
 };
-el('pickupNew').onclick=()=>{if(pickupDirty&&!confirm('Odrzucić zmiany przedmiotu?'))return;pickupId=null;renderPickup();controls();};
+el('pickupNew').onclick=()=>{if(pickupDirty&&!confirmClick('Odrzucić zmiany przedmiotu?'))return;pickupId=null;renderPickup();controls();};
 el('pickupDiscard').onclick=()=>{renderPickup();controls();};
 el('pickupSave').onclick=()=>void run(async()=>{
  const id=el('pickupId').value.trim(),mapId=el('pickupMap').value.trim(),itemId=el('pickupItem').value.trim(),x=el('pickupX').valueAsNumber,y=el('pickupY').valueAsNumber,amount=el('pickupAmount').valueAsNumber,when=el('pickupWhen').value;
@@ -535,6 +536,7 @@ function renderItemBonuses(){
   label.append(input);row.append(label,remove);host.append(row);
  }
  el('editItemBonusKey').replaceChildren(...Object.entries(labels).filter(([k])=>!Object.hasOwn(bonuses,k)).map(([k,name])=>new Option(name+' ['+k+']',k)),new Option('Własny identyfikator bonusu','__custom'));
+ el('editItemCustomKey').hidden=el('editItemBonusKey').value!=='__custom';
 }
 function renderItemEditor(){
  const d=itemWorking;
@@ -554,11 +556,11 @@ function itemControls(){
 }
 el('itemSearch').oninput=itemList;el('itemFilter').onchange=itemList;
 el('itemSelect').onchange=()=>{
- if(itemDirty&&!confirm('Odrzucić niezapisane zmiany przedmiotu?')){el('itemSelect').value=itemSelected??'';return;}
+ if(itemDirty&&!confirmClick('Odrzucić niezapisane zmiany przedmiotu?')){el('itemSelect').value=itemSelected??'';return;}
  itemSelected=el('itemSelect').value||null;itemWorking=itemOriginal()?structuredClone(itemOriginal().data):null;itemDirty=false;renderItemEditor();controls();
 };
 el('itemNew').onclick=()=>{
- if(itemDirty&&!confirm('Odrzucić niezapisane zmiany przedmiotu?'))return;
+ if(itemDirty&&!confirmClick('Odrzucić niezapisane zmiany przedmiotu?'))return;
  itemSelected=null;itemWorking={name:'',slot:'bron',stackable:false,requiredLevel:1,qualityIds:['common'],defaultQualityId:'common',base:{}};
  el('itemSelect').value='';renderItemEditor();itemChanged();
 };
@@ -570,11 +572,12 @@ for(const [id,key] of [['editItemName','name'],['editItemSlot','slot'],['editIte
 el('editItemId').oninput=itemChanged;
 el('editItemSell').oninput=()=>{if(!itemWorking)return;const n=el('editItemSell').valueAsNumber;if(el('editItemSell').value)itemWorking.sell=n;else delete itemWorking.sell;itemChanged();};
 el('editItemSellable').oninput=()=>{if(!itemWorking)return;if(el('editItemSellable').value)itemWorking.sellable=false;else delete itemWorking.sellable;itemChanged();};
+el('editItemBonusKey').onchange=()=>{el('editItemCustomKey').hidden=el('editItemBonusKey').value!=='__custom';};
 el('editItemAddBonus').onclick=()=>{
  if(!itemWorking)return;let key=el('editItemBonusKey').value;
- if(key==='__custom')key=prompt('Identyfikator liczbowego bonusu:')?.trim();
+ if(key==='__custom')key=el('editItemCustomKey').value.trim();
  if(!key||!/^[a-zA-Z][a-zA-Z0-9_]{0,79}$/.test(key)||['constructor','prototype'].includes(key)||Object.hasOwn(itemWorking.base??{},key))return;
- (itemWorking.base??={})[key]=0;renderItemBonuses();itemChanged();
+ el('editItemCustomKey').value='';(itemWorking.base??={})[key]=0;renderItemBonuses();itemChanged();
 };
 el('itemDiscard').onclick=()=>{itemWorking=itemOriginal()?structuredClone(itemOriginal().data):null;itemDirty=false;renderItemEditor();controls();};
 el('itemSave').onclick=()=>void run(async()=>{
@@ -699,11 +702,11 @@ function craftControls(){
 }
 el('craftSearch').oninput=craftList;
 el('craftSelect').onchange=()=>{
- if(craftDirty&&!confirm('Odrzucić zmiany receptury?')){el('craftSelect').value=craftSelected??'';return;}
+ if(craftDirty&&!confirmClick('Odrzucić zmiany receptury?')){el('craftSelect').value=craftSelected??'';return;}
  craftSelected=el('craftSelect').value||null;craftWorking=craftSelected?structuredClone(craftCatalog()[craftSelected]):null;craftDirty=false;renderCraft();controls();
 };
 el('craftNew').onclick=()=>{
- if(craftDirty&&!confirm('Odrzucić zmiany receptury?'))return;
+ if(craftDirty&&!confirmClick('Odrzucić zmiany receptury?'))return;
  craftSelected=null;craftWorking={name:'',level:1,gold:10000,chance:90,materials:[],outputs:[]};el('craftSelect').value='';renderCraft();craftChanged();
 };
 for(const [id,key] of [['craftName','name'],['craftLevel','level'],['craftRace','race'],['craftGold','gold'],['craftChance','chance']])el(id).oninput=()=>{
@@ -819,7 +822,7 @@ async function saveUp(remove=false){
  d.data=result.definition.data;upDirty=false;upWorking=upEntry(s)?structuredClone(upEntry(s)):null;review=null;el('auditPanel').hidden=true;renderUp();status(remove?'Przywrócono domyślną recepturę w szkicu.':'Zapisano recepturę w szkicu.');
 }
 el('upSave').onclick=()=>void run(()=>saveUp());
-el('upReset').onclick=()=>{if(confirm('Usunąć indywidualną recepturę i przywrócić reguły domyślne?'))void run(()=>saveUp(true));};
+el('upReset').onclick=()=>{if(confirmClick('Usunąć indywidualną recepturę i przywrócić reguły domyślne?'))void run(()=>saveUp(true));};
 
 
 function smithDefinition(){return definitions.find(d=>d.kind==='smith_rules'&&d.id==='profession');}
@@ -979,11 +982,11 @@ function enemyControls(){
  el('enemyAddDrop').disabled=locked||!Array.isArray(enemyDropRows())||!el('enemyDropItem').value||(enemyDropRows()?.length??0)>=1000;
  el('enemySave').disabled=locked||!enemyDirty;el('enemyDiscard').disabled=busy||!enemyDirty;
 }
-el('enemyNew').onclick=()=>{if(enemyDirty&&!confirm('Odrzucić niezapisane zmiany?'))return;const mode=el('enemyMode').value,mapId=el('enemyMapFilter').value||maps[0]?.id;if(!mapId||!['mob','boss'].includes(mode))return;enemySelected=null;enemyWorking=mode==='mob'?{mode,mapId,name:'',level:1,variant:1}:{mode,mapId,name:'',level:1,stats:{strength:0,speed:0,endurance:0,intelligence:0,ki:0,attack:0,defense:0,hp:1},gold:0,exp:0,drops:[]};el('enemySelect').value='';renderEnemy();enemyChanged();};
+el('enemyNew').onclick=()=>{if(enemyDirty&&!confirmClick('Odrzucić niezapisane zmiany?'))return;const mode=el('enemyMode').value,mapId=el('enemyMapFilter').value||maps[0]?.id;if(!mapId||!['mob','boss'].includes(mode))return;enemySelected=null;enemyWorking=mode==='mob'?{mode,mapId,name:'',level:1,variant:1}:{mode,mapId,name:'',level:1,stats:{strength:0,speed:0,endurance:0,intelligence:0,ki:0,attack:0,defense:0,hp:1},gold:0,exp:0,drops:[]};el('enemySelect').value='';renderEnemy();enemyChanged();};
 el('enemyMode').onchange=()=>{enemySelected=null;loadEnemyEditor();controls();};
 el('enemyMapFilter').onchange=enemyList;el('enemySearch').oninput=enemyList;
 el('enemySelect').onchange=()=>{
- if(enemyDirty&&!confirm('Odrzucić niezapisane zmiany przeciwnika?')){el('enemySelect').value=enemySelected??'';return;}
+ if(enemyDirty&&!confirmClick('Odrzucić niezapisane zmiany przeciwnika?')){el('enemySelect').value=enemySelected??'';return;}
  enemySelected=el('enemySelect').value||null;enemyWorking=enemyOriginal()?structuredClone(enemyOriginal().data):null;enemyDirty=false;renderEnemy();controls();
 };
 el('enemyCustomDrop').onchange=()=>{

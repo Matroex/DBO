@@ -12,6 +12,15 @@ import {WorldEditorRepository} from '../src/battle/world-editor-repository.mjs';
 import {WorldEditorPublication} from '../src/battle/world-editor-publication.mjs';
 import {createWorldRuntime} from '../src/battle/world-runtime.mjs';
 import {onlineWorldReady} from '../src/online-runtime.mjs';
+// Nieodwracalne czynności potwierdza drugie kliknięcie w ten sam element, bez okienek przeglądarki.
+async function confirmTwice(locator){
+ const element=await locator.elementHandle();
+ await element.click();
+ assert.equal(await locator.page().locator('#confirmNotice').count(),1);
+ await locator.page().waitForTimeout(800);
+ // Lista (np. areny) mogła się w międzyczasie przerysować; liczy się nowy przycisk.
+ await element.click({timeout:2000}).catch(()=>locator.click());
+}
 async function checkBrowser(base,snapshot,pool,playerId){
  await pool.query("INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,bag_slot) VALUES($1,'starter-red-staff','common',1,53)",[playerId]);
  const {chromium}=await import('playwright');
@@ -68,6 +77,9 @@ async function checkBrowser(base,snapshot,pool,playerId){
    };
   });
   page.on('pageerror',error=>errors.push(error.message));
+  // Żadnych okienek przeglądarki (poza ostrzeżeniem przy zamykaniu karty z niezapisaną pracą).
+  const noDialogs=dialog=>{if(dialog.type()==='beforeunload')return void dialog.accept();errors.push('dialog: '+dialog.message());void dialog.dismiss();};
+  page.on('dialog',noDialogs);
   async function logInPlayer(login='online_player_1'){
    await page.locator('#login').waitFor({state:'visible'});
    await page.locator('#username').fill(login);
@@ -258,8 +270,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   }}),{times:1});
   await page.locator('#arenaReload').click();
   await page.locator('#arenaOpponents').getByText('Rywal testowy',{exact:false}).waitFor();
-  page.once('dialog',dialog=>dialog.accept());
-  await page.locator('#arenaOpponents').getByRole('button',{name:'Walcz',exact:true}).click();
+  await confirmTwice(page.locator('#arenaOpponents').getByRole('button',{name:'Walcz',exact:true}));
   const match=page.getByRole('dialog',{name:'Walka PvP'});
   await match.waitFor({state:'visible'});
   assert.equal(await match.locator('.story-fighter').count(),2);
@@ -416,6 +427,14 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.getByRole('button',{name:'Zaloguj',exact:true}).click();
   await page.locator('#workspace').waitFor({state:'visible'});
   assert.equal(await page.locator('#maps option').count(),snapshot.maps.length);
+  // Prawy przycisk usuwa element od razu, bez pytania.
+  const npcCount=async()=>JSON.parse(await page.locator('#definition').inputValue()).npc?.length??0,npcBefore=await npcCount();
+  await page.locator('[data-tool=npc]').click();
+  await page.locator('#mapCanvas').click({position:{x:60,y:90}});
+  assert.equal(await npcCount(),npcBefore+1);
+  await page.locator('#mapCanvas').click({button:'right',position:{x:60,y:80}});
+  assert.equal(await npcCount(),npcBefore);
+  assert.equal(await page.locator('#confirmNotice').count(),0);
   await page.getByText('Definicja JSON',{exact:true}).click();
   const definition=page.locator('#definition');
   const map=JSON.parse(await definition.inputValue());
@@ -432,13 +451,11 @@ async function checkBrowser(base,snapshot,pool,playerId){
   assert.equal(draft.snapshot.maps.find(m=>m.id===map.id).name,map.name+' — szkic testowy');
   await page.locator('#status').getByText('Zapisano szkic.',{exact:true}).waitFor({state:'visible'});
   await page.locator('[data-tab=publish]').click();
-  page.once('dialog',dialog=>dialog.accept());
-  await page.locator('#publish').click();
+  await confirmTwice(page.locator('#publish'));
   await page.locator('#status').getByText('Zapisano kandydata. Aktywny świat pozostaje bez zmian.',{exact:true}).waitFor();
   await page.locator('#geometryReview').click();
-  page.once('dialog',dialog=>dialog.accept());
   const approval=page.waitForResponse(response=>new URL(response.url()).pathname.endsWith('/geometry-approve'));
-  await page.locator('#geometryApprove').click();
+  await confirmTwice(page.locator('#geometryApprove'));
   const approvalResponse=await approval;
   const approved=await approvalResponse.json();
   assert.equal(approvalResponse.status(),200,JSON.stringify(approved));
@@ -468,8 +485,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.locator('#audit').click();
   const review=await (await reviewResponse).json();
   assert.equal(review.ok,true,JSON.stringify(review.issues??review));
-  page.once('dialog',dialog=>dialog.accept());
-  await page.locator('#publish').click();
+  await confirmTwice(page.locator('#publish'));
   await page.locator('#status').getByText('Opublikowano wersję katalogu.',{exact:true}).waitFor();
   assert.deepEqual(errors,[],'Content Studio raised a browser error');
 
@@ -484,7 +500,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await creatorLink.waitFor({state:'visible'});
   assert.equal(await page.locator('iframe#gmStudioFrame').count(),0);
   const [creatorTab]=await Promise.all([page.waitForEvent('popup'),creatorLink.click()]);
-  creatorTab.on('pageerror',error=>errors.push(error.message));
+  creatorTab.on('pageerror',error=>errors.push(error.message));creatorTab.on('dialog',noDialogs);
   await creatorTab.locator('#login').waitFor({state:'visible'});
   assert.equal(new URL(creatorTab.url()).pathname,'/creator');
   const signIn=async login=>{await creatorTab.locator('#username').fill(login);await creatorTab.locator('#password').fill('private-test-only');await creatorTab.locator('#login button').click();};
@@ -506,11 +522,10 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await secondItem.click();
   assert.equal(await creatorTab.locator('#itemSelect').inputValue(),await secondItem.getAttribute('data-value'));
   // Ponowny klik zaznaczonego kafla nie pyta o odrzucenie i nie kasuje edycji.
-  let asked=0;const onDialog=dialog=>{asked++;void dialog.accept();};creatorTab.on('dialog',onDialog);
   await creatorTab.locator('#editItemName').fill('Nazwa w trakcie edycji');
   await secondItem.click();
   assert.equal(await creatorTab.locator('#editItemName').inputValue(),'Nazwa w trakcie edycji');
-  assert.equal(asked,0);creatorTab.off('dialog',onDialog);
+  assert.equal(await creatorTab.locator('#confirmNotice').count(),0);
   await creatorTab.locator('#itemDiscard').click();
   await creatorTab.locator('#studioTabs').getByText('Dla zaawansowanych',{exact:true}).click();
   await creatorTab.locator('#studioTabs').getByRole('button',{name:'Misje fabularne',exact:true}).click();
@@ -532,8 +547,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await recipient.waitFor({state:'attached'});
   await target.selectOption({value:await recipient.getAttribute('value')});
   await page.locator('#gmLevelCount').fill('2');
-  page.once('dialog',dialog=>dialog.accept());
-  await page.getByRole('button',{name:'Dodaj poziomy',exact:true}).click();
+  await confirmTwice(page.getByRole('button',{name:'Dodaj poziomy',exact:true}));
   await page.locator('#gmCharacterStatus').getByText('Dodano poziomy: 2 · Poziom postaci: 7',{exact:true}).waitFor();
   assert.deepEqual(errors,[],'GM panel raised a browser error');
  }finally{await browser.close();}

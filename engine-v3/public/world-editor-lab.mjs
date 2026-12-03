@@ -1,4 +1,5 @@
 // Kreator map i questów: układ i obsługa jak w kreatorze z main, zapis przez serwerowy szkic świata.
+import {confirmClick} from '/confirm-click.mjs';
 import {validateMapMarkers} from '/world-map-markers.mjs';
 import {uploadPng} from '/asset-upload.mjs';
 import {analyzeMapGraph,linkReturnPortal} from '/world-map-graph.mjs';
@@ -85,9 +86,9 @@ function canRemove(map,sel){
   const id=portalKey(p);
   if(maps().some(m=>m.portals?.some(t=>t.to===map.id&&t.targetPortalId===id))){status('Inny portal wskazuje ten portal. Najpierw zmień tam „Miejsce przybycia”.');return false;}
  }
- // Dekoracje i kolizje usuwa się od razu (Ctrl+Z cofa); ważniejsze elementy pytają.
- if(['scenery','block','circle'].includes(sel.kind)&&!p.questId)return true;
- return confirm('Usunąć: '+(p.label||kindNames[sel.kind])+(p.questId?' (ma przypisaną misję)':'')+'?');
+ // Bez pytania: usunięcie z mapy cofa Ctrl+Z.
+ status('Usunięto: '+(p.label||kindNames[sel.kind])+(p.questId?' (miał przypisaną misję)':'')+'. Ctrl+Z cofa.');
+ return true;
 }
 const toolHints={
  select:'Kliknij element na mapie, żeby go zaznaczyć. Przeciągnij, żeby przesunąć. Prawy przycisk usuwa.',
@@ -160,7 +161,7 @@ function renderMapQuests(map){
 }
 el('search').oninput=listMaps;
 el('maps').onchange=()=>{
- if(fieldDirty&&!confirm('Odrzucić niezastosowaną edycję JSON?')){el('maps').value=selected;return;}
+ if(fieldDirty&&!confirmClick('Odrzucić niezastosowaną edycję JSON?')){el('maps').value=selected;return;}
  selected=el('maps').value;fieldDirty=false;stage.select(null);renderAll();
 };
 el('mapName').onchange=()=>{const name=el('mapName').value.trim();if(!name){status('Nazwa mapy jest wymagana.');renderSettings();return;}change(m=>{m.name=name;});};
@@ -191,7 +192,7 @@ el('resizeMap').onclick=()=>{
 const grass=m=>({version:1,tiles:Array(m.sizeX*m.sizeY).fill(0)});
 el('modeTiles').onclick=()=>{
  const map=currentMap();if(!map||map.terrain)return;
- if(!confirm('Przejść na kafelki? Obrazek tła zniknie z tej mapy (także budynki i drzewa na nim namalowane). NPC, obiekty i kolizje zostają.'))return;
+ status('Przełączono na kafelki. Obrazek tła zniknął z mapy; Ctrl+Z cofa.');
  change(m=>{
   if(![m.sizeX,m.sizeY].every(n=>Number.isInteger(n)&&n>=10))throw Error('Kafelki wymagają wymiarów 10–100 pełnych pól.');
   const before={...m,terrain:grass(m)};
@@ -199,22 +200,24 @@ el('modeTiles').onclick=()=>{
   return commitTerrain(before,next);
  });
 };
-el('modeImage').onclick=()=>{
- const map=currentMap();if(!map?.terrain)return;
- const art=prompt('Ścieżka grafiki tła (np. assets/world/…png). Narysowane kafelki zostaną usunięte.',map.art??'assets/')?.trim();
- if(!art)return;
- if(!editorArtUrl(art)){status('Ścieżka musi zaczynać się od assets/ i kończyć na .png, .webp, .jpg lub .gif.');return;}
- change(m=>{
+// Mapa z kafelków dostaje obrazek: kafelki znikają (Ctrl+Z cofa).
+function toImage(art){
+ changeMap(selected,m=>{
   const next=commitTerrain(m,{...structuredClone(m),terrain:grass(m)});
   delete next.terrain;delete next.geometry.terrace;next.geometry.terrainImported=false;next.art=art;
   return next;
  });
+}
+el('modeImage').onclick=()=>{
+ if(!currentMap()?.terrain)return;
+ el('imagePanel').hidden=false;el('mapArt').value='';el('mapArt').placeholder='assets/world/…png';el('mapArt').focus();
+ status('Wpisz ścieżkę grafiki tła albo wgraj PNG poniżej. Narysowane kafelki wtedy znikną (Ctrl+Z cofa).');
 };
-el('mapArt').onchange=()=>{const art=el('mapArt').value.trim();if(art&&!editorArtUrl(art)){status('Nieprawidłowa ścieżka grafiki.');renderSettings();return;}change(m=>{if(art)m.art=art;else delete m.art;});};
+el('mapArt').onchange=()=>{const art=el('mapArt').value.trim();if(art&&!editorArtUrl(art)){status('Ścieżka musi zaczynać się od assets/ i kończyć na .png, .webp, .jpg lub .gif.');renderSettings();return;}if(currentMap()?.terrain){if(art){toImage(art);el('mapArt').blur();}return;}change(m=>{if(art)m.art=art;else delete m.art;});};
 el('backgroundFile').onchange=()=>void run(async()=>{
  const file=el('backgroundFile').files[0];if(!file)return;
  const a=await uploadPng(file,token,embedded?request:undefined);el('backgroundFile').value='';
- changeMap(selected,m=>{m.art=a.path;});status('Wgrano i ustawiono nowe tło. Zapisz mapy.');
+ if(currentMap()?.terrain)toImage(a.path);else changeMap(selected,m=>{m.art=a.path;});status('Wgrano i ustawiono nowe tło. Zapisz mapy.');
 });
 
 const slug=name=>name.toLowerCase().replaceAll('ł','l').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60);
@@ -258,7 +261,7 @@ el('deleteMap').onclick=()=>{
  if(incoming.length){status('Najpierw usuń portale prowadzące na tę mapę: '+incoming.map(m=>m.name).join(', '));return;}
  const used=[...content.quests().filter(q=>q.data.mapId===map.id||q.data.steps?.some(s=>s.mapId===map.id)),...content.enemies().filter(d=>d.data.mapId===map.id),...content.pickups().filter(d=>d.data.mapId===map.id)];
  if(used.length){status('Najpierw usuń lub przenieś to, co używa tej mapy: '+used.map(d=>d.data.name??d.data.itemId??d.id).join(', '));return;}
- if(!confirm('Usunąć mapę „'+map.name+'” ze szkicu? Mapy, na której stoją gracze lub trwa misja, serwer nie pozwoli opublikować jako usuniętej.'))return;
+ if(!confirmClick('Usunąć mapę „'+map.name+'” ze szkicu? Mapy, na której stoją gracze lub trwa misja, serwer nie pozwoli opublikować jako usuniętej.'))return;
  const next=maps().filter(m=>m.id!==map.id);selected=next[0]?.id??null;stage.select(null);replaceMaps(next);
 };
 el('newQuestHere').onclick=()=>void run(async()=>{
@@ -298,7 +301,7 @@ el('edgeMode').onchange=()=>{ui.edge.mode=el('edgeMode').value;setTool('edge-dra
 el('edgeSize').onchange=()=>{ui.edge.size=Number(el('edgeSize').value);stage.draw();};
 el('edgeBlock').onchange=()=>{ui.edge.block=el('edgeBlock').checked;};
 el('edgeAbove').onchange=()=>{ui.edge.above=el('edgeAbove').checked;};
-el('edgeAll').onclick=()=>{if(currentMap()&&confirm('Obudować całą mapę wybranym obramowaniem?'))change(m=>edgeEdit(m,{x:0,y:0},{x:0,y:0},{...ui.edge,mode:'perimeter'}));};
+el('edgeAll').onclick=()=>{if(currentMap())change(m=>edgeEdit(m,{x:0,y:0},{x:0,y:0},{...ui.edge,mode:'perimeter'}));};
 el('brushSize').onchange=()=>{ui.brushSize=Number(el('brushSize').value);stage.draw();};
 el('brushShape').onchange=()=>{ui.brushShape=el('brushShape').value;stage.draw();};
 el('heightLevel').onchange=()=>{ui.height=Number(el('heightLevel').value);setTool('tile-height');};
@@ -667,7 +670,7 @@ el('login').addEventListener('submit',e=>{e.preventDefault();void run(async()=>{
  }catch(e){if(token)try{await request('/api/v1/auth/logout',{});}catch{}token=null;project=null;canApproveGeometry=false;throw e;}
 });});
 el('logout').onclick=()=>{
- if((dirty||fieldDirty||content.hasUnsaved())&&!confirm('Odrzucić niezapisane zmiany?'))return;
+ if((dirty||fieldDirty||content.hasUnsaved())&&!confirmClick('Odrzucić niezapisane zmiany?'))return;
  void run(async()=>{try{await request('/api/v1/auth/logout',{});}finally{
   endWalk();content.reset();stage.setMap(null);token=null;project=null;canApproveGeometry=false;resetGeometryReview();
   revisionId=publicationId=publishedRevision=activeRevision=selected=null;dirty=fieldDirty=false;undoStack.length=0;redoStack.length=0;
@@ -684,13 +687,12 @@ el('save').onclick=()=>void run(async()=>{
  status('Zapisano szkic.');await loadHistory();
 });
 el('reload').onclick=()=>{
- if((dirty||fieldDirty||content.hasUnsaved())&&!confirm('Odrzucić niezapisane zmiany?'))return;
+ if((dirty||fieldDirty||content.hasUnsaved())&&!confirmClick('Odrzucić niezapisane zmiany?'))return;
  void run(load);
 };
 el('history').onchange=controls;
 el('restore').onclick=()=>{
- if(content.hasUnsaved()&&!confirm('Odrzucić niezapisane zmiany w questach, przeciwnikach i przedmiotach?'))return;
- if(!confirm('Przywrócić wybraną wersję jako nowy szkic?'))return;
+ if(!confirmClick((content.hasUnsaved()?'Niezapisane zmiany w questach, przeciwnikach i przedmiotach przepadną. ':'')+'Przywrócić wybraną wersję jako nowy szkic?'))return;
  void run(async()=>{await request(root+'/restore',{revisionId:el('history').value,expectedRevisionId:revisionId});await load();status('Przywrócono szkic.');});
 };
 
@@ -719,7 +721,7 @@ el('draftReview').onclick=()=>void run(async()=>{
  status('Sprawdzono zapisany szkic. Wyniki nie zatwierdzają geometrii.');
 });
 el('publish').onclick=()=>{
- if(!confirm('Zapisać kandydata do publikacji? Aktywny świat zmieni się dopiero po zatwierdzeniu geometrii przez administratora.'))return;
+ if(!confirmClick('Zapisać kandydata do publikacji? Aktywny świat zmieni się dopiero po zatwierdzeniu geometrii przez administratora.'))return;
  void run(async()=>{const r=await request(root+'/publish',{revisionId,expectedPublicationId:publicationId});publicationId=r.publicationId;publishedRevision=r.revisionId;resetGeometryReview();status('Zapisano kandydata. Aktywny świat pozostaje bez zmian.');});
 };
 function resetGeometryReview(){geometryReview=null;el('geometryReport').replaceChildren();el('geometrySummary').textContent='';}
@@ -738,7 +740,7 @@ el('geometryReview').onclick=()=>void run(async()=>{
  resetGeometryReview();geometryReview=await request(root+'/geometry-review',{publicationId});renderGeometryReview(geometryReview);renderConnectivity(el('geometryReport'),geometryReview.connectivity);renderStoryReview(el('geometryReport'),geometryReview.story);
 });
 el('geometryApprove').onclick=()=>{
- if(!canApproveGeometry||!geometryReview||geometryReview.publicationId!==publicationId||!confirm('Aktywować zatwierdzone mapy? Serwer ponownie sprawdzi pozycje graczy i aktywne zadania.'))return;
+ if(!canApproveGeometry||!geometryReview||geometryReview.publicationId!==publicationId||!confirmClick('Aktywować zatwierdzone mapy? Serwer ponownie sprawdzi pozycje graczy i aktywne zadania.'))return;
  void run(async()=>{const result=await request(root+'/geometry-approve',{publicationId});geometryReview=result.review;geometryReview.publicationId=result.publicationId;renderGeometryReview(geometryReview,result.approvedMapIds);activeRevision=publishedRevision;for(const id of result.approvedMapIds)liveMaps.add(id);status('Aktywowano zatwierdzoną wersję map.');});
 };
 function renderWorldGraph(){

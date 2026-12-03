@@ -1,3 +1,4 @@
+import {confirmClick} from '/confirm-click.mjs';
 import {MapPickupSession} from '/world-lab/map-pickup-session.mjs';
 import {openTowerDialog} from '/world-lab/tower-dialog.mjs';
 import {createWorldApi} from '/world-lab/api.mjs';
@@ -122,7 +123,7 @@ el('layoutOpen').onclick=async()=>{
  const rounds=dialog.querySelector('[data-rounds]'),status=dialog.querySelector('[role=status]'),save=dialog.querySelector('[data-save]'),reset=dialog.querySelector('[data-reset]'),close=dialog.querySelector('[data-close]');
  let busy=true,dirty=false,loaded=false,selects=[];
  const render=()=>{save.disabled=busy||!loaded||!dirty;reset.disabled=busy||!loaded;close.disabled=busy;for(const s of selects)s.disabled=busy;};
- const dismiss=()=>{if(!busy&&(!dirty||confirm('Odrzucić niezapisane zmiany?')))dialog.remove();};
+ const dismiss=()=>{if(!busy&&(!dirty||confirmClick('Odrzucić niezapisane zmiany?')))dialog.remove();};
  close.onclick=dismiss;dialog.addEventListener('cancel',e=>{e.preventDefault();dismiss();});
  dialog.showModal();render();
  try{
