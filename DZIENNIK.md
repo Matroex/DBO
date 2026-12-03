@@ -22,6 +22,50 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-03 — Claude — commity zmian z tego dnia
+- Gałąź i commit: engine-v2, 9740f3c (wymagania questów), 2f0bb8f (stosy i ekwipunek jak w main), 38f0ab2 (bez migania ekranów); niewypchnięte
+- Zrobione: wpisy poniżej oznaczone „niezacommitowane” są już w tych commitach.
+- Sprawdzone: testy jednostkowe na każdym commicie osobno (501, 507, 507 — wszystkie przeszły).
+
+## 2026-12-03 — Claude — rozwój duchowy, gildia, arena i poczta bez przeładowywania
+- Gałąź i commit: engine-v2, niezacommitowane
+- Zrobione (engine-v2/public/play.mjs): akcje idą `run(fn,true)`, reszta gry dociąga się przez `syncView`; `refreshGuild`/`refreshMail` nie czyszczą ekranu przed pobraniem (`guildShown`, `mailShown`); rozwój duchowy przez `spiritAction`. Wpis poniżej o wygaszaniu na tych ekranach jest nieaktualny.
+- Sprawdzone: testy 507/507; kopia bazy w przeglądarce — nauka i przerwanie, założenie i opuszczenie gildii, notatki, wpłata, poczta (czytanie, odbiór, odświeżenie), arena (losowanie, walka). Zostają tylko wyszarzenia ze stanu gry (limity, czas odnowienia). Gra na :3000 przebudowana.
+- Zostało / uwagi: nie klikane: zaproszenia, członkowie, budynki i planeta gildii, wiadomość grupowa. Turniej, umiejętności, techniki, misje i walka w świecie nadal używają zwykłego `run` z wygaszaniem.
+
+## 2026-12-03 — Claude — kowal, rynek i trening bez wygaszania
+- Gałąź i commit: engine-v2, niezacommitowane
+- Zrobione: trening i rynek idą cichą akcją (`quietAction`/`trainingAction`, `run(fn,true)`) w public/play.mjs; w public/smith.mjs wygląd blokuje się tylko dla niedostarczonego wyniku (`lost()`), kliknięcia w trakcie nadal odrzuca `locked()`. Naprawione przy okazji: przy każdym ulepszaniu migał komunikat „Wynik próby nie dotarł” i „Sprawdź wynik”; „Twoja oferta” zostaje nieaktywna po odświeżeniu. Wpis poniżej o wygaszaniu na tych ekranach jest nieaktualny.
+- Sprawdzone: testy 507/507; kopia bazy w przeglądarce — ulepszanie, zmiana zakładki kowala, wystawienie i wycofanie oferty, start, anulowanie i odbiór treningu; bez migania i błędów w konsoli. Gra na :3000 przebudowana.
+- Zostało / uwagi: wytwarzanie przedmiotu, podnoszenie jakości i zakup na rynku nie były klikane (ta sama ścieżka kodu). Rozwój duchowy, gildia, arena i poczta nadal wygaszają przyciski.
+
+## 2026-12-03 — Claude — ekwipunek bez „przeładowywania” ekranu
+- Gałąź i commit: engine-v2, niezacommitowane
+- Przyczyna: każda akcja w plecaku wyłączała wszystkie przyciski (`button:disabled` ma opacity .45) i czekała na 13 zapytań z pełnym odświeżeniem gry.
+- Zrobione: `inventoryAction` w engine-v2/public/play.mjs (przesuwanie, zakładanie, zdejmowanie, niszczenie, otwieranie, plany): odpowiedź serwera od razu podmienia plecak bez wygaszania, reszta dociąga się w tle; `refresh()` odrzuca starsze odpowiedzi (`viewVersion`). Nowe akcje ekwipunku dodawaj przez `inventoryAction`.
+- Sprawdzone: testy 507/507 w Dockerze; kopia bazy w przeglądarce — przed: pola wyszarzone ok. 0,12–0,16 s; po: zmiana po 25–50 ms i żaden przycisk nie gaśnie; szybkie akcje jedna po drugiej, otwieranie, niszczenie, plan; konsola bez błędów. Gra na :3000 przebudowana, /ready 200.
+- Zostało / uwagi: przeciąganie sprawdzone zdarzeniami ze skryptu, nie myszą. Inne ekrany (kowal, rynek, trening) nadal wygaszają przyciski w trakcie akcji.
+
+## 2026-12-03 — Claude — gra na :3000 przebudowana, migracja 107 zastosowana
+- Gałąź i commit: engine-v2, niezacommitowane
+- Zrobione: za zgodą użytkownika `up -d --build` (profil staging); uwaga z wpisu poniżej o niezastosowanej migracji jest już nieaktualna. Obraz zawiera też niezacommitowane zmiany questów.
+- Sprawdzone: engine zdrowy, /api/v1/ready 200, „Applied 107_inventory_stacks”, ograniczenie unikalności pola plecaka usunięte, `inventory_items` bez zmian (29 wierszy, suma ilości 742). Na konto użytkownika nie logowano się.
+- Zostało / uwagi: stosy połączą się przy pierwszym otwarciu ekwipunku (łączna ilość się nie zmienia).
+
+## 2026-12-03 — Claude — ekwipunek jak w main
+- Gałąź i commit: engine-v2, niezacommitowane (obok wpisu o wymaganiach questów — to osobna zmiana)
+- Zrobione: identyczne sztuki (także wyposażenie) tworzą stos ×N na jednym polu; „Zniszcz” usuwa jedną sztukę; zdjęty przedmiot wraca na stos; czerwona i niebieska fasolka mają „Otwórz”; komunikaty otwierania i etykiety dymka jak w main; grafiki w kratkach w pełnym rozmiarze, bez marginesów przycisków. Efekty sprzętu: podwójny EXP (zły klucz), EXP i łup bossa z bonusami, chip dropu w dungeonie, spowolnienie przeciwników w falach dungeonu.
+- Pliki: engine-v2/migrations/107_inventory_stacks.sql (usuwa unikalność (character_id,bag_slot)), src/inventory/{repository,equipment,inventory-http}.mjs, src/client/inventory-view.mjs, src/battle/{world-rewards,world-adapters}.mjs, public/{play.mjs,legacy-ui.mjs,smith.mjs,legacy-runtime.css}, test/{inventory-stacks,inventory-view,world-mob-rules}.test.mjs, test/equipment-db.integration.mjs
+- Sprawdzone: testy 507/507 i bazodanowe w Dockerze; kopia bazy — porównanie obok main w przeglądarce, zakładanie, zdejmowanie, menu, otwieranie, przeciąganie (zdarzenia skryptem), plan na stosie, Ulepszanie i okno rynku.
+- Zostało / uwagi: migracja 107 nie jest zastosowana na działającej grze — potrzebny `up -d --build`. Stosy porządkuje GET plecaka (`restackBag`), więc kod dodający przedmioty nie musi o nich wiedzieć; nie zakładaj, że pole plecaka ma jeden wiersz. Różnice statystyk niezwiązane ze sprzętem zostawione: bonus gildii do średnich obrażeń w walce, losowanie ataku min–max (main bije minimum), premie umiejętności na ekranie Statystyki, brak „Średnie obrażenia technik”, profil pokazuje atrybuty efektywne. W v2 brak przedmiotów Chi rasy Saiyan z main.
+
+## 2026-12-03 — Claude — przedmioty do oddania w „Wymaganiach” jak w main
+- Gałąź i commit: engine-v2, niezacommitowane
+- Zrobione: zamiast ID przedmiotu jest grafika, „Oddaj nazwa (masz/potrzeba)”; dotyczy też dodatkowych wymagań i oferty przed przyjęciem. Katalog questów zwraca `itemRequirements`. Usunięty osobny panel „Dodatkowe wymagane przedmioty”.
+- Pliki: engine-v2/src/content/{quest-catalog,quest-service,deferred-quest-items}.mjs, public/play.mjs, play.html, legacy-runtime.css, test/quest-catalog.test.mjs
+- Sprawdzone: kopia bazy — Bulma (3/7, 7/7 i oddanie), Genialny Żółw (zabójstwa + kij), Kolczyki Potara i pamiątka Rybaka bez grafiki; testy 501/501.
+- Zostało / uwagi: dymek przedmiotu po najechaniu nie został przeniesiony. Ulepszanie przedmiotu bez zmian. Biały Pas tylko w teście jednostkowym.
+
 ## 2026-12-03 — Claude — questy z main da się rozpocząć w grze
 - Gałąź i commit: engine-v2, „Make main quests startable in game” (niewypchnięte)
 - Zrobione: wszystkie questy z main były w v2 (21), ale 15 nie miało miejsca rozmowy na mapie. Dodane miejsca i zasięgi jak w main. Questy bez `killVariants` liczą też moby „(Silny)” i „(Super)”.
