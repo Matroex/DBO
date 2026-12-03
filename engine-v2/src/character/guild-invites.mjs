@@ -21,7 +21,7 @@ export async function changeGuildInvite(pool,accountId,id,input){
    const {rows:[precheck]}=await c.query('SELECT c.id,m.permissions,g.leader_id FROM characters c LEFT JOIN guild_members m ON m.character_id=c.id LEFT JOIN guilds g ON g.id=m.guild_id WHERE c.id=$1 AND c.account_id=$2',[id,accountId]);
    if(!precheck)throw Error('not_found');
    if(precheck.leader_id!==id&&!precheck.permissions?.includes('recruit'))throw Error('guild_forbidden');
-   const {rows:[target]}=await c.query('SELECT id FROM characters WHERE lower(name)=lower($1)',[targetId.trim()]);
+   const {rows:[target]}=await c.query('SELECT id FROM characters WHERE lower(name)=lower($1) AND deleted_at IS NULL',[targetId.trim()]);
    if(!target)throw Error('invalid_request');
    targetId=target.id;
   }

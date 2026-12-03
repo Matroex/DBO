@@ -39,7 +39,7 @@ export async function gmMailCatalog(pool,actorId,input){
   const roles=await c.query("SELECT role FROM account_roles WHERE account_id=$1 AND role IN ('gm','admin') FOR SHARE",[actorId]);
   if(!roles.rowCount)throw Error('forbidden');
   const {rows:results}=input.kind==='characters'
-   ?await c.query("SELECT id,name,level,race_id FROM characters WHERE strpos(lower(name),lower($1))>0 ORDER BY lower(name),id LIMIT 30",[query])
+   ?await c.query("SELECT id,name,level,race_id FROM characters WHERE deleted_at IS NULL AND strpos(lower(name),lower($1))>0 ORDER BY lower(name),id LIMIT 30",[query])
    :await c.query("SELECT d.definition_id AS id,COALESCE(d.data->>'name',d.definition_id) AS name,d.data->'qualityIds' AS qualities,d.data->>'slot' AS slot, (d.data->>'stackable'='true') AS stackable FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='item' AND jsonb_typeof(d.data->'qualityIds')='array' AND (strpos(lower(d.definition_id),lower($1))>0 OR strpos(lower(d.data->>'name'),lower($1))>0) ORDER BY name,d.definition_id LIMIT 30",[query]);
   await c.query('COMMIT');return {results:input.kind==='characters'?results:results.map(({slot,stackable,...item})=>({...item,canSetUpgrade:canSetInventoryUpgrade({slot,stackable})}))};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}

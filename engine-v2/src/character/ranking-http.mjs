@@ -6,7 +6,7 @@ export async function characterRanking(pool,{category='exp',query='',page=1}={})
  const c=await pool.connect();
  try{
   await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
-  const {rows:[counts]}=await c.query("SELECT count(*)::text AS total,count(*) FILTER (WHERE strpos(lower(name),lower($1))>0 OR $1='')::text AS filtered FROM characters",[query]);
+  const {rows:[counts]}=await c.query("SELECT count(*)::text AS total,count(*) FILTER (WHERE strpos(lower(name),lower($1))>0 OR $1='')::text AS filtered FROM characters WHERE deleted_at IS NULL",[query]);
   // Only aggregate battle history for categories that actually require it.
   const battleMode=category==='bosses'?'boss':category==='pvpWins'?'pvp':null;
   const battleJoin=battleMode?" LEFT JOIN (SELECT character_id,count(*) AS wins FROM battle_records WHERE mode='"+battleMode+"' AND outcome='win' GROUP BY character_id) b ON b.character_id=c.id":"";
@@ -14,13 +14,13 @@ export async function characterRanking(pool,{category='exp',query='',page=1}={})
   const alias=Object.hasOwn(counters,category)?counters[category]:null;
   const counterJoin=alias?" LEFT JOIN character_dashboard_metrics "+alias+" ON "+alias+".character_id=c.id AND "+alias+".metric='"+category+"'":"";
   const spiritJoin=category==='spirit'?" LEFT JOIN character_spirit_progress s ON s.character_id=c.id":"";
-  const {rows}=await c.query(`WITH ranked AS (SELECT c.id,c.name,c.level,c.race_id,g.name AS guild_name,g.tag AS guild_tag,(${metric})::text AS value,row_number() OVER (ORDER BY ${metric} DESC,c.level DESC,lower(c.name),c.id)::text AS rank FROM characters c${battleJoin}${counterJoin}${spiritJoin} LEFT JOIN guild_members m ON m.character_id=c.id LEFT JOIN guilds g ON g.id=m.guild_id) SELECT * FROM ranked WHERE $1='' OR strpos(lower(name),lower($1))>0 ORDER BY rank::bigint LIMIT 20 OFFSET $2`,[query,(page-1)*20]);
+  const {rows}=await c.query(`WITH ranked AS (SELECT c.id,c.name,c.level,c.race_id,g.name AS guild_name,g.tag AS guild_tag,(${metric})::text AS value,row_number() OVER (ORDER BY ${metric} DESC,c.level DESC,lower(c.name),c.id)::text AS rank FROM characters c${battleJoin}${counterJoin}${spiritJoin} LEFT JOIN guild_members m ON m.character_id=c.id LEFT JOIN guilds g ON g.id=m.guild_id WHERE c.deleted_at IS NULL) SELECT * FROM ranked WHERE $1='' OR strpos(lower(name),lower($1))>0 ORDER BY rank::bigint LIMIT 20 OFFSET $2`,[query,(page-1)*20]);
   await c.query('COMMIT');return {category,page,pageSize:20,...counts,rows};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
 export async function publicCharacterProfile(pool,id){
  if(typeof id!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id))throw Error('invalid_request');
- const {rows:[profile]}=await pool.query("SELECT c.id,c.name,c.race_id,c.level,c.experience::text,g.name AS guild_name,g.tag AS guild_tag,COALESCE(s.level,1) AS spirit_level,(SELECT count(*)::text FROM battle_records b WHERE b.character_id=c.id AND b.mode='boss' AND b.outcome='win') AS boss_wins,(SELECT count(*)::text FROM battle_records b WHERE b.character_id=c.id AND b.mode='pvp' AND b.outcome='win') AS pvp_wins FROM characters c LEFT JOIN guild_members m ON m.character_id=c.id LEFT JOIN guilds g ON g.id=m.guild_id LEFT JOIN character_spirit_progress s ON s.character_id=c.id WHERE c.id=$1",[id]);
+ const {rows:[profile]}=await pool.query("SELECT c.id,c.name,c.race_id,c.level,c.experience::text,g.name AS guild_name,g.tag AS guild_tag,COALESCE(s.level,1) AS spirit_level,(SELECT count(*)::text FROM battle_records b WHERE b.character_id=c.id AND b.mode='boss' AND b.outcome='win') AS boss_wins,(SELECT count(*)::text FROM battle_records b WHERE b.character_id=c.id AND b.mode='pvp' AND b.outcome='win') AS pvp_wins FROM characters c LEFT JOIN guild_members m ON m.character_id=c.id LEFT JOIN guilds g ON g.id=m.guild_id LEFT JOIN character_spirit_progress s ON s.character_id=c.id WHERE c.id=$1 AND c.deleted_at IS NULL",[id]);
  if(!profile)throw Error('not_found');
  // Podgląd profilu jak w main (renderCharacterProfile w trybie tylko do odczytu): atrybuty i założony zestaw główny.
  const {rows:stats}=await pool.query("SELECT stat_id,value FROM character_stats WHERE character_id=$1 AND stat_id IN ('strength','speed','endurance','intelligence','ki')",[id]);

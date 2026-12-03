@@ -2398,7 +2398,21 @@ async function roster(){
   avatar.setAttribute('aria-label','Awatar postaci');
   const enter=el('button','enter','Wejdź do gry');enter.type='button';
   enter.onclick=()=>run(async()=>{$('character').value=character.id;inventoryPage=1;layout=null;view=world=null;try{await refresh();}catch(error){$('character').value='';throw error;}void showTrainingPreview();});
-  card.append(avatar,el('strong','',character.name),el('span','meta',raceCatalog.races.find(r=>r.id===character.race_id)?.name??character.race_id),el('span','meta','Poziom '+character.level),enter);cards.append(card);
+  card.append(avatar,el('strong','',character.name),el('span','meta',raceCatalog.races.find(r=>r.id===character.race_id)?.name??character.race_id),el('span','meta','Poziom '+character.level),enter);
+  // Potwierdzenie przez wpisanie nazwy, jak w main (js/characters.js).
+  const remove=el('button','delete-character','Usuń postać');remove.type='button';remove.setAttribute('aria-label','Usuń postać '+character.name);
+  remove.onclick=()=>{
+   if(busy)return;
+   const answer=prompt('Usunięcie postaci „'+character.name+'” jest nieodwracalne. Aby potwierdzić, wpisz dokładnie nazwę postaci:');
+   if(answer!==character.name)return;
+   void run(async()=>{
+    try{await api.deleteCharacter(character.id,answer);}
+    catch(error){if(error.message!=='guild_leader')throw error;$('rosterStatus').textContent='Najpierw przekaż przywództwo gildii innemu członkowi.';return;}
+    if($('character').value===character.id){$('character').value='';view=world=null;}
+    await roster();$('rosterStatus').textContent='Usunięto postać „'+character.name+'”.';
+   });
+  };
+  card.append(remove);cards.append(card);
  }
  if(characters.length<slots.limit){
   const add=el('button','add-card');add.type='button';add.append(el('span','plus','+'),el('strong','','Nowa postać'));add.onclick=()=>{$('create').reset();selectCreatorRace(null);$('createError').textContent='';$('createDialog').showModal();};cards.append(add);

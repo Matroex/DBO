@@ -66,6 +66,26 @@ export class CharacterService {
    await db.query('COMMIT');return character;
   }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
  }
+ // Usunięcie odpina postać od konta: kontrole właściciela ją odrzucają, miejsce i nazwa się zwalniają, historia zostaje.
+ async remove(accountId,id,confirmName){
+  if(typeof id!=='string'||!uuid.test(id)||typeof confirmName!=='string')throw Error('invalid_request');
+  const db=await this.pool.connect();
+  try{
+   await db.query('BEGIN');
+   await db.query('SELECT 1 FROM accounts WHERE id=$1 FOR UPDATE',[accountId]);
+   const {rows:[character]}=await db.query('SELECT name FROM characters WHERE account_id=$1 AND id=$2 FOR UPDATE',[accountId,id]);
+   if(!character)throw Error('not_found');
+   if(confirmName!==character.name)throw Error('name_mismatch');
+   const led=await db.query('SELECT 1 FROM guilds g JOIN guild_members m ON m.guild_id=g.id WHERE g.leader_id=$1 AND m.character_id<>$1 LIMIT 1',[id]);
+   if(led.rowCount)throw Error('guild_leader');
+   await db.query('UPDATE guilds SET leader_id=NULL WHERE leader_id=$1',[id]);
+   await db.query('DELETE FROM guild_members WHERE character_id=$1',[id]);
+   await db.query("UPDATE market_offers SET status='cancelled',settled_at=now() WHERE seller_id=$1 AND status='open'",[id]);
+   await db.query('UPDATE arena_selections SET opponents=array_remove(opponents,$1::uuid) WHERE $1::uuid=ANY(opponents)',[id]);
+   await db.query('UPDATE characters SET account_id=NULL,deleted_account_id=$2,deleted_at=now() WHERE id=$1',[id,accountId]);
+   await db.query('COMMIT');return {deleted:true};
+  }catch(error){await db.query('ROLLBACK');throw error;}finally{db.release();}
+ }
  async get(accountId,id){
   if(typeof id!=='string'||! /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id))return null;
   const db=await this.pool.connect();

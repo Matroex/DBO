@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-03 — Claude — wybór postaci jak w main i usuwanie postaci
+- Gałąź i commit: engine-v2, „Add character deletion and match main character select” (niewypchnięte)
+- Zrobione: złoty nagłówek i ramki, czcionka przycisków (wyśrodkowany „+”), pasek Zeni bez ramki, przycisk „Usuń postać” z potwierdzeniem nazwą. Nowe `DELETE /api/v1/characters/:id` z treścią `{name}`.
+- Pliki: engine-v2/migrations/106_character_deletion.sql, src/character/{service,http,ranking-http,guild-invites,gm-mail}.mjs, src/battle/arena-selection.mjs, src/client/player-api.mjs, public/play.mjs, public/legacy-runtime.css, test/character-delete.test.mjs
+- Sprawdzone: kopia bazy (przeglądarka i API), testy 498/498. Migracja zastosowana na lokalnej bazie.
+- Zostało / uwagi: usunięta postać zostaje w bazie z `account_id = NULL` i `deleted_at`. Nowe zapytania wyszukujące postacie bez filtra konta muszą dodawać `deleted_at IS NULL`. Lider gildii z członkami nie może usunąć postaci.
+
 ## 2026-12-03 — Claude — panel listy mobów jak w main
 - Gałąź i commit: engine-v2, 9df3aaf (niewypchnięte)
 - Zrobione: wygląd i zaznaczanie panelu expowiska przeniesione z main na identyfikatory v2.
