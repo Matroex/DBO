@@ -22,6 +22,12 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-03 — Claude — nowy panel kreatora wdrożony do lokalnej gry
+- Gałąź i commit: Enginev3, f0d2bce (wypchnięty).
+- Zrobione: na polecenie właściciela kopia bazy i przebudowa gry na :3000. Brak nowych migracji.
+- Sprawdzone: odtworzenie kopii w osobnym kontenerze (liczności zgodne), /ready, serwowane strony i nowe pliki, API kreatora bez logowania 401, brak błędów w logu. Na konto właściciela nie logowano się.
+- Zostało / uwagi dla drugiego: kopia C:/Users/mateu/DBO-kopie/dboidle-przed-nowym-panelem-20261203-235759.dump, poprzedni obraz engine-v3-engine:przed-nowym-panelem. W chwili wpisu dla f0d2bce „Engine v3 checks” przeszło, a „database checks” jeszcze trwało.
+
 ## 2026-12-03 — Claude — przebudowany interfejs panelu kreatora
 - Gałąź i commit: Enginev3, commit zawierający ten wpis (na d60e0f4).
 - Zrobione: menu po lewej i ekran startowy z kafelkami, wybór map, przedmiotów, postaci, potworów i łupów z obrazków, większy kreator map (lista z miniaturami, „Większa plansza”, przesuwanie widoku, powiększenie). Edytory pomocnicze są w grupach „Kowal i postać” i „Dla zaawansowanych”. Po przeglądzie agenta poprawione m.in. kasowanie punktu etapu przy ponownym kliknięciu kafla i narastanie pamięci przez miniatury.
