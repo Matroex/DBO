@@ -453,6 +453,8 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.locator('#workspace').waitFor({state:'visible'});
   await page.locator('#draft').click();
   await page.locator('#status').getByText('Utworzono szkic.',{exact:true}).waitFor();
+  // Formularz misji leży w zwiniętej grupie dla zaawansowanych.
+  await page.locator('#studioTabs').getByText('Dla zaawansowanych',{exact:true}).click();
   await page.locator('#studioTabs').getByRole('button',{name:'Misje fabularne',exact:true}).click();
   await page.locator('#newId').fill('online-quest-fixture');
   await page.locator('#newName').fill('Misja sprawdzająca publikację');
@@ -496,10 +498,30 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await creatorTab.unroute('**/api/v1/auth/*');
   await signIn('online_admin');
   await creatorTab.locator('#itemSelect option').first().waitFor({state:'attached'});
+  // Galerie obrazków sterują tymi samymi polami co listy.
+  await creatorTab.locator('#draft').click();
+  await creatorTab.locator('#status').getByText('Utworzono szkic.',{exact:true}).waitFor();
+  await creatorTab.locator('#startTiles button').getByText('Dodaj przedmiot').click();
+  const secondItem=creatorTab.locator('#itemSelectPictures button').nth(1);
+  await secondItem.click();
+  assert.equal(await creatorTab.locator('#itemSelect').inputValue(),await secondItem.getAttribute('data-value'));
+  // Ponowny klik zaznaczonego kafla nie pyta o odrzucenie i nie kasuje edycji.
+  let asked=0;const onDialog=dialog=>{asked++;void dialog.accept();};creatorTab.on('dialog',onDialog);
+  await creatorTab.locator('#editItemName').fill('Nazwa w trakcie edycji');
+  await secondItem.click();
+  assert.equal(await creatorTab.locator('#editItemName').inputValue(),'Nazwa w trakcie edycji');
+  assert.equal(asked,0);creatorTab.off('dialog',onDialog);
+  await creatorTab.locator('#itemDiscard').click();
+  await creatorTab.locator('#studioTabs').getByText('Dla zaawansowanych',{exact:true}).click();
   await creatorTab.locator('#studioTabs').getByRole('button',{name:'Misje fabularne',exact:true}).click();
   await creatorTab.locator('#questEditor').waitFor({state:'visible'});
   await creatorTab.locator('#studioTabs').getByRole('button',{name:'Mapy',exact:true}).click();
-  await creatorTab.frameLocator('#mapsFrame').locator('#maps option').first().waitFor({state:'attached'});
+  const maps=creatorTab.frameLocator('#mapsFrame');
+  await maps.locator('#maps option').first().waitFor({state:'attached'});
+  await maps.locator('#mapsPictures button').nth(1).click();
+  assert.equal(await maps.locator('#mapId').inputValue(),await maps.locator('#maps').inputValue());
+  await creatorTab.locator('#studioTabs').getByRole('button',{name:'Questy i dialogi',exact:true}).click();
+  await maps.locator('[data-pane=quests] .gme-list-pic').first().waitFor();
   await creatorTab.close();
   await page.locator('#gmTools').waitFor({state:'visible'});
   assert.equal(await page.locator('.gm-layout .gm-column').count(),2);

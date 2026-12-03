@@ -1,0 +1,126 @@
+// Menu, ekran startowy i obrazki Panelu Twórcy. Edytory i ich zapis zostają w content-studio.mjs.
+import {pictureList,picture,artUrl,portraitUrl,questPicture} from '/creator-gallery.mjs';
+
+// [nazwa, panel, dział kreatora map, ikona, opis]
+const main=[
+ ['Start','startPanel',null,'🏠','Od czego zacząć'],
+ ['Mapy','mapsPanel','maps','🗺️','Rysuj teren, stawiaj postacie i obiekty'],
+ ['Questy i dialogi','mapsPanel','quests','📜','Zadania, rozmowy i nagrody'],
+ ['Potwory i bossowie','mapsPanel','enemies','👾','Kto walczy na której mapie'],
+ ['Przedmioty na mapie','mapsPanel','pickups','📍','Rzeczy do podniesienia'],
+ ['Przedmioty','itemPanel',null,'⚔️','Broń, stroje, materiały'],
+ ['Publikacja','releasePanel',null,'🚀','Pokaż zmiany graczom']
+];
+const groups=[
+ ['Kowal i postać',[
+  ['Receptury','craftPanel',null,'🔨','Co z czego powstaje'],
+  ['Ulepszanie','upgradePanel',null,'✨','Ulepszenia i jakość'],
+  ['Kowalstwo','smithRulesPanel',null,'⚒️','Profesja kowala'],
+  ['Techniki','techniquePanel',null,'💥','Ataki specjalne'],
+  ['Statystyki','coreRulesPanel',null,'📊','Parametry postaci i gry'],
+  ['Znaki','signRulesPanel',null,'🔣','Bonusy znaków'],
+  ['Plany i czipy','planRulesPanel',null,'💾','Losowane bonusy'],
+  ['Limit bossów','bossDailyPanel',null,'⏳','Ile razy dziennie']
+ ]],
+ ['Dla zaawansowanych',[
+  ['Misje fabularne','questEditor',null,'🧾','Quest jako formularz z JSON'],
+  ['Przeciwnicy i łupy','enemyEditor',null,'🎒','Statystyki i tabele łupów'],
+  ['Znajdźki (formularz)','pickupPanel',null,'📌','Przedmioty na mapie z ID'],
+  ['Kontrola map','mapsPanel','publish','🧭','Geometria i historia map']
+ ]]
+];
+
+export function createShell({el,shown,definitions,maps,itemArtUrl}){
+ const nav=el('studioTabs'),shell=nav.parentElement,frame=el('mapsFrame');
+ const rows=kind=>definitions().filter(d=>d.kind===kind);
+ const find=(kind,id)=>definitions().find(d=>d.kind===kind&&d.id===id);
+ const mapArt=id=>artUrl(maps().find(m=>m.id===id)?.art);
+ const itemArt=id=>itemArtUrl(find('item',id)?.data.image);
+ const questArt=id=>questPicture(maps(),id,find('quest',id)?.data.mapId);
+ const enemyArt=id=>{
+  const enemy=find('enemy',id);if(enemy)return portraitUrl(enemy.data.name);
+  const table=find('loot_table',id)?.data;return itemArt((table?.rows??table?.entries)?.[0]?.itemId);
+ };
+ // Cel to ID przedmiotu, przeciwnika, mapy albo nazwa moba.
+ const targetArt=value=>{
+  const enemy=find('enemy',value)??rows('enemy').find(d=>d.data.name===value);
+  return itemArt(value)??(enemy?portraitUrl(enemy.data.name):mapArt(value));
+ };
+
+ let current='startPanel',tab=null;
+ const buttons=[];
+ function mark(){
+  for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.panel===current&&(current!=='mapsPanel'||b.dataset.tab===tab)));
+  nav.querySelector('[aria-pressed=true]')?.closest('details')?.setAttribute('open','');
+ }
+ function select(panel,next=null){
+  current=panel;
+  for(const entry of [...main,...groups.flatMap(g=>g[1])])el(entry[1]).hidden=entry[1]!==panel;
+  shell.classList.toggle('on-maps',panel==='mapsPanel');
+  for(const id of ['save','audit','publish','restore'])el(id).hidden=panel!=='questEditor';
+  // Mapy zapisują się własnym szkicem; pasek o szkicu treści tylko by mylił.
+  for(const id of ['draftState','draft'])el(id).hidden=panel==='mapsPanel';
+  if(panel==='mapsPanel'){
+   tab=next??tab??'maps';window.dboMapsTab=tab;
+   frame.contentWindow?.dboOpenTab?.(tab);
+  }
+  mark();shown(panel);
+ }
+ // Kreator map sam przełącza działy (np. „Edytuj quest” z mapy), więc menu idzie za nim.
+ window.dboMapsShown=next=>{tab=next;window.dboMapsTab=next;if(current==='mapsPanel')mark();};
+
+ function item([label,panel,next,icon,description]){
+  const button=document.createElement('button');button.type='button';button.dataset.panel=panel;if(next)button.dataset.tab=next;
+  button.setAttribute('aria-label',label);button.title=label+' — '+description;
+  button.append(Object.assign(document.createElement('i'),{textContent:icon}),Object.assign(document.createElement('b'),{textContent:label}),Object.assign(document.createElement('small'),{textContent:description}));
+  button.onclick=()=>select(panel,next);buttons.push(button);return button;
+ }
+ nav.append(...main.map(item),...groups.map(([title,entries])=>{
+  const box=document.createElement('details');box.append(Object.assign(document.createElement('summary'),{textContent:title}),...entries.map(item));return box;
+ }));
+
+ // Obrazki w polach wyboru
+ const add=(id,options)=>{
+  const control=el(id),box=pictureList(control,options),anchor=control.closest('label')??control;
+  anchor.after(box);
+ };
+ add('itemSelect',{art:itemArt,icon:'📦',replace:true});
+ add('enemySelect',{art:enemyArt,icon:'👾',replace:true});
+ add('quests',{art:questArt,icon:'📜',replace:true});
+ add('craftSelect',{art:id=>{const d=find('recipe','smith-crafting')?.data?.[id];return itemArt(d?.outputs?.[0]??d?.output??d?.itemId);},icon:'🔨',replace:true});
+ add('techniqueSelect',{art:()=>'/world-editor-art/techniques/fala_uderzeniowa_1.png',icon:'💥',replace:true});
+ add('pickupSelect',{art:id=>itemArt(find('pickup',id)?.data.itemId),icon:'📍',replace:true});
+ for(const id of ['upItem','upTarget','upMaterialPicker','craftMaterialPicker','craftOutputPicker','enemyDropItem','pickupItem'])add(id,{art:itemArt,icon:'📦',collapsed:true,title:'Wybierz przedmiot z obrazków'});
+ for(const id of ['newMap','mapId','stepMap','pickupMap'])add(id,{art:mapArt,icon:'🗺️',collapsed:true,title:'Wybierz mapę z obrazków'});
+ add('target',{art:targetArt,icon:'🎯',collapsed:true,title:'Wybierz cel z obrazków'});
+
+ // Czy zmiany idą do szkicu — prostymi słowami.
+ const state=el('draftState'),revision=el('revision');
+ new MutationObserver(()=>{
+  const editing=revision.textContent.includes('· szkic');
+  state.textContent=editing?'✏️ Edytujesz szkic — gracze nie widzą zmian, dopóki nie opublikujesz.':'👀 Tylko oglądasz — kliknij „Rozpocznij edycję”, żeby coś zmienić.';
+  state.classList.toggle('editing',editing);
+ }).observe(revision,{childList:true,characterData:true,subtree:true});
+ el('goRelease').onclick=()=>select('releasePanel');
+
+ // Ekran startowy
+ const tiles=[
+  ['Zmień lub dodaj mapę','mapsPanel','maps',()=>maps().map(m=>artUrl(m.art)).filter(Boolean),()=>maps().length+' map'],
+  ['Napisz quest','mapsPanel','quests',()=>rows('quest').slice(0,4).map(d=>questArt(d.id)).filter(Boolean),()=>rows('quest').length+' questów'],
+  ['Ustaw potwory i bossów','mapsPanel','enemies',()=>rows('enemy').map(d=>portraitUrl(d.data.name)),()=>rows('enemy').length+' przeciwników'],
+  ['Dodaj przedmiot','itemPanel',null,()=>rows('item').map(d=>itemArt(d.id)).filter(Boolean),()=>rows('item').length+' przedmiotów'],
+  ['Pokaż zmiany graczom','releasePanel',null,()=>[],()=>'Sprawdzenie i publikacja']
+ ];
+ function start(){
+  el('startTiles').replaceChildren(...tiles.map(([title,panel,next,pictures,count])=>{
+   const button=document.createElement('button');button.type='button';
+   const strip=document.createElement('span');strip.className='strip';
+   const art=[...new Set(pictures())].slice(0,4);
+   strip.append(...(art.length?art.map(a=>picture(a)):[Object.assign(document.createElement('i'),{textContent:'🚀'})]));
+   button.append(strip,Object.assign(document.createElement('b'),{textContent:title}),Object.assign(document.createElement('small'),{textContent:count()}));
+   button.onclick=()=>select(panel,next);return button;
+  }));
+ }
+ select('startPanel');
+ return {loaded:start,select};
+}

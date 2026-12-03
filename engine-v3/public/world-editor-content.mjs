@@ -88,7 +88,7 @@ const options=(select,choices,value)=>{
  if(value!==''&&!choices.some(([v])=>String(v)===String(value)))choices=[...choices,[value,'Brak w katalogu: '+value]];
  select.append(...choices.map(([v,text])=>h('option',{value:v,textContent:text})));select.value=value;
 };
-function field(label,value,write,{choices,type='text',area=false,min,max,disabled=false}={}){
+function field(label,value,write,{choices,type='text',area=false,min,max,disabled=false,pictures}={}){
  const input=h(choices?'select':area?'textarea':'input',{disabled});
  if(choices){options(input,choices,value??'');input.onchange=()=>write(input.value);}
  else{
@@ -100,7 +100,9 @@ function field(label,value,write,{choices,type='text',area=false,min,max,disable
   input.value=value??'';
   input.oninput=()=>write(type==='number'?(input.value===''?undefined:Number(input.value)):input.value);
  }
- return h('label',{className:'gme-field'},h('span',{textContent:label}),input);
+ const box=h('label',{className:'gme-field'},h('span',{textContent:label}),input);
+ // pictures(select) daje rozwijaną galerię obrazków pod listą wyboru.
+ return pictures?h('div',{},box,pictures(input)):box;
 }
 function check(label,checked,write,disabled=false){
  const input=h('input',{type:'checkbox',checked,disabled});input.onchange=()=>write(input.checked);
@@ -121,6 +123,19 @@ export function createContentTabs(app){
  const mapOf=id=>app.maps().find(m=>m.id===id);
  const mapName=id=>mapOf(id)?.name??id;
  const mapChoices=()=>app.maps().map(m=>[m.id,m.name]);
+ // Obrazki dostarcza kreator w przeglądarce; bez nich (testy w Node) zostają same nazwy.
+ const art=app.pictures;
+ const itemArt=id=>art?.artUrl(find('item',id)?.data.image);
+ const mapArt=id=>art?.artUrl(mapOf(id)?.art);
+ const questArt=id=>art?.questPicture(app.maps(),id,find('quest',id)?.data.mapId);
+ const gallery=(lookup,icon,title)=>art&&(select=>art.pictureList(select,{art:lookup,icon,title,collapsed:true}));
+ const itemPictures=gallery(itemArt,'📦','Wybierz przedmiot z obrazków');
+ const mapPictures=gallery(mapArt,'🗺️','Wybierz mapę z obrazków');
+ // Przycisk listy z miniaturą obok nazwy.
+ const withPicture=(node,source,icon)=>{
+  if(!art)return node;
+  const img=art.picture(source,icon);img.classList.add('gme-thumb');node.classList.add('gme-list-pic');node.prepend(img);return node;
+ };
  const named=rows=>rows.map(d=>[d.id,d.data.name??d.id]).sort((a,b)=>a[1].localeCompare(b[1],'pl'));
  const choose=rows=>[['','Wybierz'],...rows];
  const enemiesOn=(mapId,mode)=>ofKind('enemy').filter(d=>d.data.mapId===mapId&&d.data.mode===mode);
@@ -222,7 +237,8 @@ export function createContentTabs(app){
  function giverControl(){
   const map=mapOf(quest.mapId),bound=bindings(questId);
   const choices=[['','Wybierz NPC z mapy powiązanej'],...(map?.npc??[]).map((n,i)=>[String(i),(n.label||'NPC '+(i+1))+(n.questId&&n.questId!==questId?' — ma inny quest':'')])];
-  return h('div',{},fields(field('NPC dający zadanie',(()=>{const b=bound.find(b=>b.map.id===quest.mapId&&b.kind==='npc');return b?String(b.index):'';})(),v=>{if(v!=='')bindNpc(quest.mapId,Number(v));},{choices})),
+  const giverPictures=gallery(value=>art.npcPicture(map,map?.npc?.[Number(value)]),'🧍','Wybierz postać z obrazków');
+ return h('div',{},fields(field('NPC dający zadanie',(()=>{const b=bound.find(b=>b.map.id===quest.mapId&&b.kind==='npc');return b?String(b.index):'';})(),v=>{if(v!=='')bindNpc(quest.mapId,Number(v));},{choices,pictures:giverPictures})),
    ...bound.map(b=>row(h('span',{textContent:'Przypisany: '+(b.o.label||'obiekt')+' ('+b.map.name+')'}),button('Odepnij',()=>{unbind([b]);app.status('Odpięto. Zapisz mapę, aby zachować zmianę.');renderQuests();}))));
  }
  function summary(s,i){
@@ -231,7 +247,7 @@ export function createContentTabs(app){
  }
  function requirementFields(s){
   const out=[],items=named(ofKind('item')),others=ofKind('quest').filter(d=>d.id!==questId),set=key=>v=>{s[key]=v;touchQuest();};
-  if(s.requirement==='item')out.push(field('Przedmiot do oddania',s.target,set('target'),{choices:choose(items)}));
+  if(s.requirement==='item')out.push(field('Przedmiot do oddania',s.target,set('target'),{choices:choose(items),pictures:itemPictures}));
   if(s.requirement==='boss')out.push(field('Boss na mapie etapu',s.target,set('target'),{choices:choose(named(enemiesOn(s.mapId,'boss')))}));
   if(s.requirement==='kill'){
    const mobs=enemiesOn(s.mapId,'mob').sort((a,b)=>a.data.variant-b.data.variant);
@@ -280,7 +296,7 @@ export function createContentTabs(app){
   const edit=(r,key)=>v=>{promote();r[key]=v;touchQuest();};
   return h('div',{},h('h4',{textContent:'Nagrody'}),...list.map((r,i)=>row(
    field('Typ',r.type,v=>redo(()=>{promote();r.type=v;if(!['item','technique-unlock'].includes(v)){delete r.item;delete r.enhancement;}else{r.item='';delete r.enhancement;r.amount=1;}r.amount??=1;}),{choices:Object.entries(rewardLabels)}),
-   r.type==='item'&&field('Przedmiot',r.item,edit(r,'item'),{choices:choose(named(ofKind('item')))}),
+   r.type==='item'&&field('Przedmiot',r.item,edit(r,'item'),{choices:choose(named(ofKind('item'))),pictures:itemPictures}),
    r.type==='technique-unlock'&&field('Technika',r.item,edit(r,'item'),{choices:choose(named(ofKind('technique')))}),
    !['none','technique-unlock'].includes(r.type)&&field('Ilość',r.amount,edit(r,'amount'),{type:'number'}),
    r.type==='item'&&field('Ulepszenie (+0…10)',r.enhancement??0,edit(r,'enhancement'),{type:'number',min:0,max:10}),
@@ -289,7 +305,7 @@ export function createContentTabs(app){
  }
  function itemFields(s){
   return h('div',{},h('h4',{textContent:'Dodatkowe wymagane przedmioty'}),...(s.additionalItems??[]).map((r,i)=>row(
-   field('Przedmiot',r.itemId,v=>{r.itemId=v;touchQuest();},{choices:choose(named(ofKind('item')))}),
+   field('Przedmiot',r.itemId,v=>{r.itemId=v;touchQuest();},{choices:choose(named(ofKind('item'))),pictures:itemPictures}),
    field('Ilość',r.quantity,v=>{r.quantity=v;touchQuest();},{type:'number',min:1}),
    button('Usuń wymaganie',()=>redo(()=>{s.additionalItems.splice(i,1);if(!s.additionalItems.length)delete s.additionalItems;}),{className:'danger'}))),
    row(button('+ Dodaj wymagany przedmiot',()=>redo(()=>{(s.additionalItems??=[]).push({itemId:'',quantity:1});}))));
@@ -326,7 +342,7 @@ export function createContentTabs(app){
     button('Usuń etap',()=>{if(confirm('Usunąć etap '+(i+1)+'?'))restructure(()=>{steps.splice(i,1);});},{className:'danger',disabled:locked||steps.length<=1})),
    field('Treść dialogu ({gracz} = nick; wypowiedź zacznij od [Nazwa NPC])',s.dialog,v=>{s.dialog=v;touchQuest();title.textContent=summary(s,i);},{area:true}),
    fields(field('Tekst przycisku',s.button,v=>{s.button=v;touchQuest();}),
-    field('Mapa etapu',s.mapId,v=>redo(()=>{s.mapId=v;if(s.point){delete s.point;app.status('Usunięto punkt z poprzedniej mapy.');}}),{choices:mapChoices()}),
+    field('Mapa etapu',s.mapId,v=>redo(()=>{s.mapId=v;if(s.point){delete s.point;app.status('Usunięto punkt z poprzedniej mapy.');}}),{choices:mapChoices(),pictures:mapPictures}),
     field('Wymaganie',s.requirement,v=>redo(()=>setRequirement(s,v)),{choices:Object.entries(requirementLabels)})),
    requirementFields(s),s.requirement==='story'&&storyFields(s),itemFields(s),rewardFields(s),teleportFields(s)),
    // Płótno działa mimo disabled; kliknięcia blokuje preview() w trybie tylko do odczytu.
@@ -373,7 +389,7 @@ export function createContentTabs(app){
   const all=ofKind('quest'),list=h('div',{className:'gme-side'});
   const fill=()=>list.replaceChildren(...all.filter(d=>(d.data.name+' '+d.id).toLowerCase().includes(search.toLowerCase())).sort((a,b)=>String(a.data.name).localeCompare(String(b.data.name),'pl'))
    // Powtarzające się nazwy rozróżnia ID.
-   .map(d=>button(all.some(o=>o.id!==d.id&&o.data.name===d.data.name)?d.data.name+' ['+d.id+']':d.data.name,()=>{if(d.id!==questId&&discardQuest()){selectQuest(d.id);renderQuests();}},{className:d.id===questId?'active':''})));
+   .map(d=>withPicture(button(all.some(o=>o.id!==d.id&&o.data.name===d.data.name)?d.data.name+' ['+d.id+']':d.data.name,()=>{if(d.id!==questId&&discardQuest()){selectQuest(d.id);renderQuests();}},{className:d.id===questId?'active':''}),questArt(d.id),'📜')));
   fill();
   const searchBox=h('input',{type:'search',placeholder:'Szukaj questa',value:search,oninput:e=>{search=e.target.value;fill();}});
   searchBox.setAttribute('aria-label','Szukaj questa');
@@ -419,6 +435,7 @@ export function createContentTabs(app){
    if(v!==undefined)(d[group]??={})[key]=v;else if(d[group]){delete d[group][key];if(group!=='stats'&&!Object.keys(d[group]).length)delete d[group];}
   });
   const group=boss?'stats':'combat';
+ if(art){const portrait=art.picture(art.portraitUrl(data.name),'👾');portrait.className='gme-portrait';card.append(portrait);}
   const saveEnemy=button('Zapisz',()=>{
    if(!working.name?.trim())return app.status('Podaj nazwę przeciwnika.');
    const old=saved?.data.name,quests=!boss&&old&&old!==working.name?ofKind('quest').filter(q=>q.data.steps?.some(s=>s.requirement==='kill'&&s.mapId===mapId&&s.target===old)):[];
@@ -436,7 +453,7 @@ export function createContentTabs(app){
    h('h4',{textContent:'Łupy'}),
    !boss&&check('Własna tabela łupów (bez niej: standardowa)',Array.isArray(drops),on=>redraw(d=>{if(on)d.drops=[];else delete d.drops;})),
    ...(drops??[]).map((r,i)=>row(
-    field('Przedmiot',r.itemId,v=>{touch().drops[i].itemId=v;},{choices:choose(named(ofKind('item')))}),
+    field('Przedmiot',r.itemId,v=>{touch().drops[i].itemId=v;},{choices:choose(named(ofKind('item'))),pictures:itemPictures}),
     number('Szansa (%)',r.chancePct,(d,v)=>{d.drops[i].chancePct=v;},{max:100}),
     number('Ilość',r.quantity,(d,v)=>{d.drops[i].quantity=v;},{min:1}),
     button('Usuń z łupów',()=>redraw(d=>{d.drops.splice(i,1);}),{className:'danger'}))),
@@ -468,7 +485,7 @@ export function createContentTabs(app){
   const map=mapOf(pickupMap),list=ofKind('pickup').filter(d=>d.data.mapId===pickupMap);
   const picker=fields(field('Mapa',pickupMap??'',v=>{if(discardPickup()){pickupMap=v;selectPickup(null);}renderPickups();},{choices:mapChoices()}));
   if(!map)return frame(app.hosts.pickups,picker,help('Brak map.'));
-  const side=h('div',{className:'gme-side'},...list.map(d=>button(itemName(d.data.itemId)+' ×'+d.data.amount,()=>{if(d.id!==pickupId&&discardPickup()){selectPickup(d.id);renderPickups();}},{className:d.id===pickupId?'active':''})),
+  const side=h('div',{className:'gme-side'},...list.map(d=>withPicture(button(itemName(d.data.itemId)+' ×'+d.data.amount,()=>{if(d.id!==pickupId&&discardPickup()){selectPickup(d.id);renderPickups();}},{className:d.id===pickupId?'active':''}),itemArt(d.data.itemId),'📦')),
    button('+ Dodaj przedmiot',()=>{
     if(!discardPickup())return;
     pickupId=null;pickup={id:slugId('pickup-'+map.id,ofKind('pickup').map(d=>d.id)),mapId:map.id,itemId:'',amount:1,when:'always'};pickupDirty=true;renderPickups();
@@ -488,7 +505,7 @@ export function createContentTabs(app){
   if(p){
    const steps=find('quest',p.questId)?.data.steps??[];
    form=frozen(!editable(),fields(
-    field('Przedmiot',p.itemId,v=>redraw(()=>{p.itemId=v;}),{choices:choose(named(ofKind('item')))}),
+    field('Przedmiot',p.itemId,v=>redraw(()=>{p.itemId=v;}),{choices:choose(named(ofKind('item'))),pictures:itemPictures}),
     field('Ilość (1–100)',p.amount,v=>{p.amount=v;touch();},{type:'number',min:1,max:100}),
     field('X (px)',p.x,v=>{p.x=v;touch();},{type:'number',min:0,max:map.sizeX*32}),
     field('Y (px)',p.y,v=>{p.y=v;touch();},{type:'number',min:0,max:map.sizeY*32}),

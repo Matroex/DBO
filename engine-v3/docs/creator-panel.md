@@ -7,6 +7,12 @@
 - Rolę admin nadaje się raz: `docker compose --profile staging exec engine node tools/grant-admin.mjs LOGIN`.
 - Cały kreator (podgląd, szkice, grafiki, publikacja) jest tylko dla roli admin. Rola GM daje w grze narzędzia postaci, bez kreatora. Pilnuje tego serwer.
 
+## Układ panelu
+- Po zalogowaniu otwiera się **Start** z dużymi kafelkami „Co chcesz zrobić?”.
+- Menu po lewej: **Mapy**, **Questy i dialogi**, **Potwory i bossowie**, **Przedmioty na mapie**, **Przedmioty**, **Publikacja**. Reszta jest w zwijanych grupach **Kowal i postać** oraz **Dla zaawansowanych**.
+- Mapy, przedmioty, postacie, potwory i łupy wybiera się z obrazków.
+- Pasek u góry mówi, czy tylko oglądasz, czy edytujesz szkic.
+
 ## Jednorazowo po aktualizacji kodu
 Panel wymaga nowego obrazu i migracji `108_content_release`. To zwykłe wydanie kodu: zrób kopię bazy (niżej), a potem w katalogu `engine-v3`:
 
@@ -18,18 +24,18 @@ Dalsza edycja zawartości nie wymaga Gita, przebudowy ani restartu.
 
 ## Pierwsza publikacja
 1. Zrób kopię bazy.
-2. Otwórz kreator → **Utwórz szkic**.
+2. Otwórz kreator → **Rozpocznij edycję** (tworzy szkic).
 3. Zmień jedną małą rzecz, np. opis przedmiotu, i zapisz.
-4. Zakładka **Wydanie i historia** → **Sprawdź i porównaj**. Przeczytaj listę zmian i wpływ na rozpoczęte misje.
+4. Zakładka **Publikacja** → **Sprawdź i porównaj**. Przeczytaj listę zmian i wpływ na rozpoczęte misje.
    Przy pierwszym wydaniu mogą się pojawić „nowe” pozycje `combat_rules`: to zapisane wartości, których gra używała dotąd z kodu.
 5. **Opublikuj wydanie**. Gracze widzą je od razu (otwarty ekran po odświeżeniu).
 6. Gdy coś jest nie tak: w historii wybierz poprzednią wersję i przywróć.
 
 ## Mapy
-Zakładka **Mapy** to kreator z układem jak na `main`: działy **Mapy i obiekty**, **Przedmioty na mapie**, **Moby i bossowie**, **Questy i dialogi**, **Zapis i publikacja**.
+Zakładka **Mapy** to kreator z narzędziami jak na `main`. Działy kreatora przełącza menu panelu po lewej.
 
 ### Edycja mapy, która jest w grze
-1. Wybierz ją na liście po lewej. Questy tej mapy są w przyciskach nad planszą.
+1. Kliknij jej miniaturę po lewej. **☰ Lista map** i **⛶ Większa plansza** dają więcej miejsca, **✋ Przesuwaj widok** (lub spacja) przeciąga widok, **➖ / ➕** zmienia powiększenie. Questy tej mapy są w przyciskach nad planszą.
 2. Przesuwanie: narzędzie **Wybierz / przesuń** i przeciągnięcie. Prawy przycisk usuwa, Ctrl+Z cofa.
 3. Wygląd NPC lub obiektu: zaznacz → **Zmień grafikę** → kliknij w bibliotece po prawej.
 4. Rysowanie: palety terenu i obramowań po prawej. Na mapach z obrazkiem w tle kafelki są tylko wyglądem, przejścia blokuje narzędzie **Kolizja**.
@@ -39,12 +45,12 @@ Zakładka **Mapy** to kreator z układem jak na `main`: działy **Mapy i obiekty
 Tego, co jest namalowane na obrazku tła (drzewa, domy), nie da się przesuwać. Można to zamalować, przykryć obiektem, wgrać nowy obrazek albo przejść na kafelki.
 
 ### Nowa mapa
-**+ Nowa mapa** pod listą: nazwa, wymiary, teren, opcjonalnie **Portal wejściowy z mapy** (tworzy portale w obie strony; potem przesuń je w wybrane miejsca).
+**+ Nowa mapa** nad listą: nazwa, wymiary, teren, opcjonalnie **Portal wejściowy z mapy** (tworzy portale w obie strony; potem przesuń je w wybrane miejsca).
 
 ### Zapis i publikacja
 - **Mapy** zapisuje przycisk **Zapisz mapy** na dole. Questy, przeciwnicy i przedmioty mają własne **Zapisz** (szkic treści).
-- Publikuj razem: **Wydanie i historia** → zaznacz mapy → sprawdź → opublikuj. Całość wchodzi w jednej transakcji albo wcale.
-- Wydanie jest odrzucane, jeśli usunęłoby mapę z graczami albo zablokowało miejsce, w którym stoją, także punkt startowy mapy. Powód pokazuje **Zapis i publikacja → Sprawdź szkic przed publikacją**.
+- Publikuj razem: **Publikacja** → zaznacz mapy → sprawdź → opublikuj. Całość wchodzi w jednej transakcji albo wcale.
+- Wydanie jest odrzucane, jeśli usunęłoby mapę z graczami albo zablokowało miejsce, w którym stoją, także punkt startowy mapy. Powód pokazuje **Dla zaawansowanych → Kontrola map → Sprawdź szkic przed publikacją**.
 - Mapy działającej już w grze nie można usunąć. Nową, jeszcze nieopublikowaną, można.
 
 ## Co dzieje się z graczami przy publikacji i przywróceniu

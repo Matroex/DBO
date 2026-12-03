@@ -53,11 +53,44 @@ canvas.gme-preview{display:block;max-width:100%;height:auto;cursor:crosshair;bor
 .gme-palettes,.gme-stage{min-width:0}
 /* Palety obok planszy; na węższym ekranie w przewijanym polu nad nią. */
 .gme-palettes{max-height:38vh;overflow:auto;margin-bottom:10px}
-@media(min-width:1200px){.gme-editor{grid-template-columns:minmax(0,1fr) 360px}.gme-stage{grid-column:1;grid-row:1}.gme-palettes{grid-column:2;grid-row:1;position:sticky;top:0;max-height:calc(100vh - 70px)}}
 @media(max-width:800px){.gme-split{grid-template-columns:1fr}#maps{min-height:160px}}
+
+/* Duża plansza, mało przewijania */
+html.embedded #tabs{display:none}
+header,main{max-width:none}
+button{min-height:34px}
+.gme-split[data-pane=maps]{grid-template-columns:250px minmax(0,1fr)}
+[data-pane=maps]>aside{position:sticky;top:4px;max-height:calc(100vh - 70px);overflow:auto}
+#mapsPictures{--pic-height:calc(100vh - 250px);--pic-min:100px;--pic-size:96px}
+[data-pane=maps].no-list{grid-template-columns:minmax(0,1fr)}
+[data-pane=maps].no-list>aside{display:none}
+.gme-title{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px}.gme-title h2{margin:0 auto 0 0;font-size:22px}
+#toolbar [data-tool]{min-width:92px;padding:10px;font-weight:700}
+#toolHint{margin:6px 0;padding:9px 12px;border-radius:8px;background:#133524;border:1px solid #4f9c6c;color:#d9f5e4;font-size:14px}
+#mapWrap{max-height:calc(100vh - 190px);min-height:340px}
+#mapWrap.panning,#mapWrap.panning canvas{cursor:grab}
+.gme-viewbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
+.gme-viewbar button{min-width:44px;font-weight:700}
+#library{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));max-height:46vh}
+#library img{width:72px;height:72px}
+.gme-portrait{width:120px;height:120px;object-fit:cover;border-radius:10px;border:2px solid #6790a6}
+.gme-thumb{width:56px;height:56px;object-fit:cover;flex:none;border-radius:6px}
+.gme-list-pic{display:flex!important;gap:8px;align-items:center}
+[data-pane=quests] .gme-split,[data-pane=pickups] .gme-split{grid-template-columns:280px minmax(0,1fr)}
+@media(min-width:900px){.gme-editor{grid-template-columns:minmax(0,1fr) 320px}.gme-stage{grid-column:1;grid-row:1}.gme-palettes{grid-column:2;grid-row:1;position:sticky;top:0;max-height:calc(100vh - 70px)}}
+@media(max-width:800px){.gme-split,.gme-split[data-pane=maps],[data-pane=quests] .gme-split,[data-pane=pickups] .gme-split{grid-template-columns:1fr}[data-pane=maps]>aside{position:static;max-height:none}#mapsPictures{--pic-height:240px}}
+.gme-new>summary{cursor:pointer;font-weight:800;text-align:center;padding:10px;border-radius:7px;border:1px solid #6fd39a;background:#1f6b43}
+.gme-layers>summary{cursor:pointer;color:#ffca79;padding:3px 0}
+.gme-viewbar{margin:4px 0}
+#toolHint{margin:4px 0}
+.gme-card{padding:10px}
+#mapsPictures{--pic-min:90px;--pic-size:80px}
+[data-pane=maps].big{grid-template-columns:minmax(0,1fr)}
+[data-pane=maps].big>aside,[data-pane=maps].big .gme-head{display:none}
+[data-pane=maps].big #mapWrap{max-height:calc(100vh - 110px);min-height:calc(100vh - 110px)}
 </style></head>
 <body>
-<header><h1>Kreator map i questów</h1><p>Edytujesz szkic. Gracze zobaczą zmiany dopiero po publikacji (zakładka „Zapis i publikacja” albo „Wydanie i historia” w Panelu Twórcy).</p></header>
+<header><h1>Kreator map i questów</h1><p>Edytujesz szkic. Gracze zobaczą zmiany dopiero po publikacji (zakładka „Zapis i publikacja” albo „Publikacja” w Panelu Twórcy).</p></header>
 <main>
 <form id="login" class="gme-row"><label>Login <input id="user" autocomplete="username" required></label><label>Hasło <input id="password" type="password" autocomplete="current-password" required></label><button>Zaloguj</button></form>
 <div id="workspace" hidden>
@@ -71,10 +104,7 @@ canvas.gme-preview{display:block;max-width:100%;height:auto;cursor:crosshair;bor
 
 <section data-pane="maps" class="gme-split">
  <aside class="gme-card gme-side">
-  <label class="gme-field"><span>Szukaj mapy</span><input id="search" placeholder="Nazwa lub ID"></label>
-  <select id="maps" size="18" aria-label="Mapy"></select>
-  <p id="count"></p>
-  <details>
+  <details class="gme-new">
    <summary>+ Nowa mapa</summary>
    <label class="gme-field"><span>Nazwa</span><input id="newName" maxlength="90"></label>
    <label class="gme-field"><span>ID (puste = z nazwy)</span><input id="newId" maxlength="80"></label>
@@ -84,10 +114,23 @@ canvas.gme-preview{display:block;max-width:100%;height:auto;cursor:crosshair;bor
    <label class="gme-field"><span>Portal wejściowy z mapy (opcjonalnie)</span><select id="newEntry"></select></label>
    <button type="button" id="newMap">Utwórz mapę</button>
   </details>
+  <label class="gme-field"><span>Szukaj mapy</span><input id="search" placeholder="Nazwa lub ID"></label>
+  <select id="maps" size="18" aria-label="Mapy"></select>
+  <p id="count"></p>
+
  </aside>
  <div>
-  <div class="gme-card">
-   <h2 id="mapTitle">Mapa</h2>
+  <div class="gme-card gme-head">
+   <div class="gme-title">
+    <button type="button" id="listToggle" aria-pressed="false">☰ Lista map</button>
+    <h2 id="mapTitle">Mapa</h2>
+    <button type="button" id="newQuestHere">+ Dodaj quest na tej mapie</button>
+    <button type="button" id="walkToggle">Przejdź się po mapie (test)</button>
+   </div>
+   <p id="mapQuests">
+</p>
+   <details>
+   <summary>⚙️ Nazwa, wymiary i tło mapy</summary>
    <div class="gme-fields">
     <label class="gme-field"><span>ID mapy (stałe)</span><input id="mapId" readonly></label>
     <label class="gme-field"><span>Nazwa</span><input id="mapName" maxlength="90"></label>
@@ -101,19 +144,17 @@ canvas.gme-preview{display:block;max-width:100%;height:auto;cursor:crosshair;bor
     <button type="button" id="resizeMap">Zmień wymiary</button>
     <button type="button" id="duplicateMap">Duplikuj</button>
     <button type="button" id="deleteMap" class="danger">Usuń mapę</button>
-    <button type="button" id="newQuestHere">+ Dodaj quest na tej mapie</button>
-    <button type="button" id="walkToggle">Przejdź się po mapie (test)</button>
    </div>
    <div id="imagePanel" class="gme-row" hidden>
     <label class="gme-field"><span>Grafika tła (ścieżka)</span><input id="mapArt" size="50"></label>
     <label class="gme-field"><span>Wgraj własne tło PNG (maks. 4 MB)</span><input type="file" id="backgroundFile" accept="image/png"></label>
    </div>
-   <p id="mapQuests"></p>
+   </details>
   </div>
 
   <div class="gme-editor">
   <div class="gme-palettes">
-  <details class="gme-card" id="terrainPanel" open>
+  <details class="gme-card" id="terrainPanel">
    <summary id="terrainTitle">Rysowanie terenu</summary>
    <div class="gme-row">
     <button type="button" data-tool="tile-brush">🖌 Pędzel</button>
@@ -171,7 +212,7 @@ canvas.gme-preview{display:block;max-width:100%;height:auto;cursor:crosshair;bor
 
   <div class="gme-stage">
   <div class="gme-card">
-   <div class="gme-row">
+   <div class="gme-row" id="toolbar">
     <button type="button" data-tool="select">↖ Wybierz / przesuń</button>
     <button type="button" data-tool="spawn">🏁 Start</button>
     <button type="button" data-tool="npc">👤 NPC</button>
@@ -185,7 +226,7 @@ canvas.gme-preview{display:block;max-width:100%;height:auto;cursor:crosshair;bor
     <label>Kształt kolizji <select id="blockShape"><option value="rect">Prostokąt</option><option value="circle">Koło</option></select></label>
     <label>Portal prowadzi do <select id="portalTo"></select></label>
    </div>
-   <div class="gme-row">
+   <details class="gme-layers"><summary>👁 Co pokazywać na mapie</summary><div class="gme-row">
     <label><input type="checkbox" data-layer="scenery" checked> Dekoracje</label>
     <label><input type="checkbox" data-layer="above" checked> Nad postacią</label>
     <label><input type="checkbox" data-layer="markers" checked> NPC i znaczniki</label>
@@ -194,6 +235,16 @@ canvas.gme-preview{display:block;max-width:100%;height:auto;cursor:crosshair;bor
     <label>Powiększenie <select id="zoom"><option value="fit">Dopasuj</option><option value="50">50%</option><option value="100">100%</option><option value="150">150%</option><option value="200">200%</option><option value="300">300%</option></select></label>
     <label>Wybierz element <select id="elementSelect"></select></label>
     <span id="cursor"></span>
+   </div></details>
+   <p id="toolHint" role="status"></p>
+   <div class="gme-viewbar">
+    <strong>Widok:</strong>
+    <button type="button" id="zoomOut" aria-label="Oddal">➖</button>
+    <button type="button" id="zoomFit">Cała mapa</button>
+    <button type="button" id="zoomIn" aria-label="Przybliż">➕</button>
+    <button type="button" id="panTool" aria-pressed="false" title="Można też trzymać spację i przeciągać">✋ Przesuwaj widok</button>
+    <button type="button" id="bigBoard" aria-pressed="false">⛶ Większa plansza</button>
+
    </div>
    <canvas id="walkCanvas" hidden aria-label="Spacer testowy po mapie"></canvas><p id="walkInfo" role="status"></p>
    <div id="mapWrap"><canvas id="mapCanvas" aria-label="Plansza mapy"></canvas></div>

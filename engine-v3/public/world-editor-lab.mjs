@@ -7,6 +7,7 @@ import {createMapStage,elementOf,removeElement,edgeEdit,edgeSets,editorArtUrl,re
 import {createContentTabs} from '/world-editor-content.mjs';
 import {npcAssets} from '/world-editor-npcs.mjs';
 import {startWalk} from '/world-walk.mjs';
+import {pictureList,picture,artUrl,portraitUrl,npcPicture,questPicture} from '/creator-gallery.mjs';
 
 const el=id=>document.getElementById(id),root='/api/v1/gm/world-editor';
 const all=selector=>[...document.querySelectorAll(selector)];
@@ -88,8 +89,22 @@ function canRemove(map,sel){
  if(['scenery','block','circle'].includes(sel.kind)&&!p.questId)return true;
  return confirm('Usunąć: '+(p.label||kindNames[sel.kind])+(p.questId?' (ma przypisaną misję)':'')+'?');
 }
+const toolHints={
+ select:'Kliknij element na mapie, żeby go zaznaczyć. Przeciągnij, żeby przesunąć. Prawy przycisk usuwa.',
+ spawn:'Kliknij miejsce, w którym gracz ma się pojawiać.',
+ npc:'Kliknij mapę, żeby postawić postać (NPC). Wygląd wybierzesz w „Bibliotece obiektów i NPC”.',
+ prop:'Klikaj na mapie, żeby stawiać wybraną grafikę. Esc kończy.',
+ campfire:'Kliknij, żeby postawić ognisko.',mobs:'Kliknij, gdzie mają stać zwykłe potwory. Statystyki ustawisz w „Potwory i bossowie”.',
+ boss:'Kliknij, gdzie ma stać boss.',portal:'Wybierz „Portal prowadzi do”, a potem kliknij miejsce portalu.',
+ dungeon:'Kliknij, żeby postawić wejście do lochu.',city:'Kliknij, żeby postawić wejście do miasta.',
+ block:'Przeciągnij po mapie, żeby zablokować przejście.',
+ 'tile-brush':'Wybierz podłoże z palety i maluj po mapie.','tile-erase':'Przeciągaj, żeby zmazać.','tile-fill':'Kliknij obszar do wypełnienia.',
+ 'tile-rect':'Przeciągnij prostokąt do wypełnienia.','tile-pick':'Kliknij kafelek, żeby pobrać jego materiał.','tile-height':'Maluj, żeby zmienić wysokość terenu.',
+ 'edge-draw':'Przeciągnij, żeby narysować obramowanie.','edge-erase':'Przeciągaj po obramowaniu, żeby je usunąć.'
+};
 function setTool(tool){
  ui.tool=tool;
+ el('toolHint').textContent='👉 '+(toolHints[tool]??'Kliknij na mapie.');
  if(tool!=='prop'){ui.asset=null;assigning=false;}
  for(const b of all('[data-tool]'))b.classList.toggle('active',b.dataset.tool===tool);
  for(const b of el('library').children)b.classList.toggle('active',tool==='prop'&&ui.asset?.key===b.dataset.key);
@@ -102,6 +117,20 @@ function removeSelection(){
 }
 
 // --- Lista map i ustawienia mapy ---
+// shortcut: miniatura map z kafelków odświeża się po ponownym wczytaniu kreatora, nie po każdym pociągnięciu pędzla.
+const thumbs=new Map();
+function mapThumb(id){
+ const map=maps().find(m=>m.id===id);if(!map)return null;
+ if(!map.terrain)return editorArtUrl(map.art);
+ let canvas=thumbs.get(id);
+ if(!canvas){canvas=document.createElement('canvas');thumbs.set(id,canvas);const draw=()=>renderMapPreview(canvas,map,{maxWidth:220,redraw:draw});draw();}
+ return canvas;
+}
+el('maps').after(pictureList(el('maps'),{art:mapThumb,icon:'🗺️',replace:true}));
+el('listToggle').onclick=()=>{
+ const hidden=document.querySelector('[data-pane=maps]').classList.toggle('no-list');
+ el('listToggle').setAttribute('aria-pressed',String(hidden));stage.draw();
+};
 function listMaps(){
  const q=el('search').value.trim().toLowerCase();
  const visible=maps().filter(m=>(m.name+' '+m.id).toLowerCase().includes(q)||m.id===selected);
@@ -503,6 +532,7 @@ el('apply').onclick=()=>{
 
 // --- Zakładki ---
 const content=createContentTabs({
+ pictures:{pictureList,picture,artUrl,portraitUrl,npcPicture,questPicture},
  request,
  hosts:{quests:document.querySelector('[data-pane=quests]'),enemies:document.querySelector('[data-pane=enemies]'),pickups:document.querySelector('[data-pane=pickups]')},
  maps,
@@ -514,6 +544,7 @@ const content=createContentTabs({
 });
 function openTab(next,options={}){
  tab=next;
+ if(embedded)window.parent.dboMapsShown?.(next);
  for(const pane of all('[data-pane]'))pane.hidden=pane.dataset.pane!==next;
  for(const b of all('[data-tab]'))b.classList.toggle('active',b.dataset.tab===next);
  if(next==='maps')renderAll();
@@ -535,17 +566,49 @@ el('portalTo').onchange=()=>{ui.portalTo=el('portalTo').value;setTool('portal');
 for(const input of all('[data-layer]'))input.onchange=()=>{ui.layers[input.dataset.layer]=input.checked;stage.draw();};
 el('animation').onchange=()=>{ui.animation=el('animation').checked;stage.draw();stage.sync();};
 el('zoom').onchange=()=>{ui.zoom=el('zoom').value;stage.draw();};
+const setZoom=value=>{ui.zoom=value;el('zoom').value=value;stage.draw();};
+function stepZoom(by){
+ const steps=[50,100,150,200,300],map=currentMap();if(!map)return;
+ const current=ui.zoom==='fit'?el('mapCanvas').clientWidth/(map.sizeX*32)*100:Number(ui.zoom);
+ const next=by>0?steps.find(s=>s>current+1)??300:[...steps].reverse().find(s=>s<current-1);
+ setZoom(next?String(next):'fit');
+}
 el('mapWrap').addEventListener('wheel',e=>{
- if(!e.ctrlKey)return;e.preventDefault();
- const steps=['50','100','150','200','300'],i=steps.indexOf(ui.zoom);
- ui.zoom=steps[Math.max(0,Math.min(steps.length-1,(i<0?1:i)+(e.deltaY<0?1:-1)))];el('zoom').value=ui.zoom;stage.draw();
+ if(!e.ctrlKey)return;e.preventDefault();stepZoom(e.deltaY<0?1:-1);
 },{passive:false});
+el('bigBoard').onclick=()=>{
+ const big=document.querySelector('[data-pane=maps]').classList.toggle('big');
+ el('bigBoard').setAttribute('aria-pressed',String(big));el('bigBoard').classList.toggle('active',big);
+ stage.draw();el('mapWrap').scrollIntoView({block:'end'});
+};
+el('zoomIn').onclick=()=>stepZoom(1);el('zoomOut').onclick=()=>stepZoom(-1);el('zoomFit').onclick=()=>setZoom('fit');
+// Przesuwanie widoku lewym przyciskiem: przełącznikiem albo ze spacją. Przechwytujemy przed planszą.
+let panLocked=false,spaceHeld=false,pan=null;
+const panning=()=>panLocked||spaceHeld;
+const showPan=()=>el('mapWrap').classList.toggle('panning',panning());
+el('panTool').onclick=()=>{panLocked=!panLocked;el('panTool').setAttribute('aria-pressed',String(panLocked));el('panTool').classList.toggle('active',panLocked);showPan();};
+el('mapWrap').addEventListener('pointerdown',e=>{
+ if(!panning()||e.button!==0)return;e.preventDefault();e.stopPropagation();
+ const wrap=el('mapWrap');pan={x:e.clientX,y:e.clientY,left:wrap.scrollLeft,top:wrap.scrollTop};wrap.setPointerCapture(e.pointerId);
+},true);
+el('mapWrap').addEventListener('pointermove',e=>{
+ if(!pan)return;e.stopPropagation();
+ const wrap=el('mapWrap');wrap.scrollLeft=pan.left+pan.x-e.clientX;wrap.scrollTop=pan.top+pan.y-e.clientY;
+},true);
+for(const type of ['pointerup','pointercancel','lostpointercapture'])el('mapWrap').addEventListener(type,()=>{pan=null;},true);
+document.addEventListener('keyup',e=>{if(e.key===' '){spaceHeld=false;showPan();}});
+window.addEventListener('blur',()=>{spaceHeld=false;showPan();});
+// W trybie przesuwania prawy przycisk nie usuwa elementów.
+el('mapWrap').addEventListener('contextmenu',e=>{if(panning()){e.preventDefault();e.stopPropagation();}},true);
+// Po kliknięciu myszą spacja ma przesuwać widok, a nie powtarzać przycisk.
+for(const b of all('.gme-viewbar button,#toolbar button'))b.addEventListener('pointerup',()=>setTimeout(()=>b.blur()));
 window.addEventListener('resize',()=>stage.draw());
 document.addEventListener('keydown',e=>{
  if(!project)return;
  const key=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey;
  if(ctrl&&key==='s'){e.preventDefault();if(tab==='maps'){document.activeElement?.blur();if(!el('save').disabled)el('save').click();}return;}
  if(tab!=='maps'||stopWalk||e.target.closest?.('input,textarea,select'))return;
+ if(key===' '&&!e.target.closest?.('button,summary')){e.preventDefault();spaceHeld=true;showPan();return;}
  if(ctrl&&key==='z'){e.preventDefault();if(e.shiftKey)travel(redoStack,undoStack);else travel(undoStack,redoStack);}
  else if(ctrl&&key==='y'){e.preventDefault();travel(redoStack,undoStack);}
  else if(key==='delete'){e.preventDefault();removeSelection();}
@@ -586,6 +649,7 @@ async function load(){
  const [draft,published,custom,catalog]=await Promise.all([request(root),request(root+'/published'),request('/api/v1/gm/assets'),request('/api/v1/gm/content-studio/catalog')]);
  liveMaps=new Set(catalog.maps.map(m=>m.id));
  customAssets=[];for(const a of custom.assets)includeAsset(a);
+ thumbs.clear();
  project=draft.snapshot;revisionId=draft.revisionId;publicationId=published.publicationId;publishedRevision=published.revisionId;activeRevision=published.activeRevisionId;resetGeometryReview();
  selected=project.maps.some(m=>m.id===selected)?selected:project.maps[0]?.id??null;
  dirty=false;fieldDirty=false;undoStack.length=0;redoStack.length=0;
@@ -697,4 +761,7 @@ function renderWorldGraph(){
 el('graphStart').onchange=renderWorldGraph;
 
 setTool('select');controls();
-if(embedded){document.documentElement.classList.add('embedded');token='parent';void run(async()=>{canApproveGeometry=(await request('/api/v1/auth/me')).roles?.includes('admin')===true;await load();});}
+setTool(ui.tool);
+if(embedded){document.documentElement.classList.add('embedded');token='parent';tab=window.parent.dboMapsTab??tab;window.dboOpenTab=next=>{if(!project)tab=next;else if(next!==tab)openTab(next);};
+ // Szkic utworzony w panelu: wczytaj treść, o ile nie ma niezapisanych zmian.
+ window.dboContentRefresh=()=>{if(project&&!content.hasUnsaved())void run(()=>content.load());};void run(async()=>{canApproveGeometry=(await request('/api/v1/auth/me')).roles?.includes('admin')===true;await load();});}

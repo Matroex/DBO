@@ -90,7 +90,7 @@ export function createCreatorTools(app){
 
  // Wydanie
  const panel=el('releasePanel');
- panel.append(make('h2','Wydanie i historia'),make('p','Szkic → sprawdzenie → porównanie → publikacja przez administratora. Gra zacznie używać nowej wersji bez restartu.','muted'));
+ panel.append(make('h2','Publikacja — wydanie i historia'),make('p','Szkic → sprawdzenie → porównanie → publikacja przez administratora. Gra zacznie używać nowej wersji bez restartu.','muted'));
  const draftBar=make('div',undefined,'bar'),drafts=make('select');drafts.id='releaseDrafts';drafts.setAttribute('aria-label','Szkice');draftBar.append(drafts);panel.append(draftBar);
  button(draftBar,'Otwórz szkic',()=>run(async()=>{if(!drafts.value)return;if(app.state().dirty&&!confirm('Odrzucić niezapisane zmiany?'))return;await app.reload(await request(root+'/revision/'+drafts.value));app.status('Otwarto szkic.');}),'releaseOpen');
  const includeLabel=make('label'),include=make('input');include.type='checkbox';include.id='releaseMaps';include.checked=true;includeLabel.append(include,' Dołącz zapisany szkic map');panel.append(includeLabel);

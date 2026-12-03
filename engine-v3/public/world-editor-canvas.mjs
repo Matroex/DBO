@@ -179,10 +179,12 @@ export function editorArtUrl(art){
  return /\.(png|webp|jpe?g|gif)$/i.test(relative)&&relative.split('/').every(p=>/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/.test(p))?'/world-editor-art/'+relative:null;
 }
 const images=new Map(),waiting=new Set();
+let missing=false; // czy bieżące malowanie trafiło na obrazek w trakcie wczytywania
 function imageFor(art){
  const url=editorArtUrl(art);if(!url)return null;
  let image=images.get(url);
  if(!image){image=new Image();images.set(url,image);image.onload=()=>{for(const fn of [...waiting])fn();};image.src=url;}
+ if(!image.complete)missing=true;
  return image.complete&&image.naturalWidth?image:null;
 }
 function drawSprite(ctx,image,p,x,y,w,h){
@@ -239,12 +241,14 @@ export function paintMap(ctx,map,{layers={},time=0,animation=false}={}){
  if(show.markers){ctx.save();ctx.font='20px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';for(const key of POINTS){const p=map[key];if(p&&Number.isFinite(p.x))ctx.fillText(icons[key],p.x,p.y);}ctx.restore();}
 }
 // Mapa tylko do wskazywania miejsc: zwraca skalę (piksele płótna na piksel mapy).
-export function renderMapPreview(canvas,map,{maxWidth=640,redraw=null}={}){
- const scale=Math.min(1,maxWidth/(map.sizeX*TILE));
- canvas.width=Math.max(1,Math.round(map.sizeX*TILE*scale));canvas.height=Math.max(1,Math.round(map.sizeY*TILE*scale));
- if(redraw){const once=()=>{waiting.delete(once);if(canvas.isConnected)redraw();};waiting.add(once);}
- const ctx=canvas.getContext('2d');ctx.setTransform(scale,0,0,scale,0,0);
- paintMap(ctx,map);
+// crop {x,y,size}: kwadratowy wycinek mapy w pikselach mapy, np. portret NPC.
+export function renderMapPreview(canvas,map,{maxWidth=640,redraw=null,crop=null,done=null}={}){
+ const scale=crop?maxWidth/crop.size:Math.min(1,maxWidth/(map.sizeX*TILE));
+ canvas.width=Math.max(1,Math.round((crop?crop.size:map.sizeX*TILE)*scale));canvas.height=Math.max(1,Math.round((crop?crop.size:map.sizeY*TILE)*scale));
+ const ctx=canvas.getContext('2d');ctx.setTransform(scale,0,0,scale,crop?-crop.x*scale:0,crop?-crop.y*scale:0);
+ missing=false;paintMap(ctx,map);
+ if(!missing)done?.();
+ else if(redraw){const once=()=>{waiting.delete(once);if(canvas.isConnected)redraw();};waiting.add(once);}
  return scale;
 }
 

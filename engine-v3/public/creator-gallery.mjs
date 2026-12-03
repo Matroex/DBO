@@ -1,0 +1,119 @@
+// Galerie z obrazkami dla Panelu Twórcy i kreatora map. Galeria tylko steruje istniejącym
+// polem (select albo input z listą), więc logika edytorów zostaje bez zmian.
+import {editorArtUrl,renderMapPreview} from '/world-editor-canvas.mjs';
+
+export const artUrl=editorArtUrl;
+export const defaultPortrait='/engine-art/ui/moby/przeciwnik-domyslny.webp';
+// Ta sama reguła nazw plików co portrety w grze (play.mjs).
+export function portraitUrl(name){
+ const label=name==='Dowódca piętra'?'Dowódca piętra 1':name;
+ const key=String(label??'').toLowerCase().replace(/ł/g,'l').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+ return key?'/engine-art/ui/moby/'+key+'.webp':defaultPortrait;
+}
+export const caption=text=>String(text).replace(/\s*\[[^\]]*\]\s*$/,'');
+
+const css=`
+.pic-source{position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;opacity:0;pointer-events:none}
+.pic-box{margin:6px 0;min-width:0}
+.pic-box>summary{cursor:pointer;font-weight:700;color:#ffca79;padding:6px 0}
+.pic-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--pic-min,112px),1fr));gap:8px;max-height:var(--pic-height,340px);overflow:auto;padding:3px;align-content:start}
+.pic-grid button{display:flex!important;flex-direction:column;align-items:center;justify-content:flex-start;gap:5px;padding:8px 5px!important;min-width:0;text-align:center!important;font-size:12px;line-height:1.25;background:#0f2236!important;border:2px solid #3d5c75!important;border-radius:9px}
+.pic-grid button:hover:not(:disabled){border-color:#ffca76!important;background:#16304a!important}
+.pic-grid button[aria-pressed=true]{border-color:#ffb14d!important;background:#4a3220!important;box-shadow:0 0 0 2px #ffb14d66}
+.pic-grid :is(img,canvas){width:var(--pic-size,72px);height:var(--pic-size,72px);object-fit:contain;flex:none;max-width:100%}
+.pic-grid span{overflow-wrap:anywhere}
+.pic-grid .pic-none{width:var(--pic-size,72px);height:var(--pic-size,72px);display:grid;place-items:center;font-size:30px;flex:none;opacity:.6}
+`;
+function installCss(){
+ if(document.getElementById('picCss'))return;
+ const style=document.createElement('style');style.id='picCss';style.textContent=css;document.head.append(style);
+}
+
+export function picture(art,icon='▫'){
+ if(art instanceof Node)return art;
+ const none=()=>Object.assign(document.createElement('span'),{className:'pic-none',textContent:icon});
+ if(!art)return none();
+ const img=Object.assign(document.createElement('img'),{alt:'',loading:'lazy'});
+ img.onerror=()=>{
+  if(art.includes('/ui/moby/')&&!img.src.endsWith(defaultPortrait))img.src=defaultPortrait;else img.replaceWith(none());
+ };
+ img.src=art;return img;
+}
+
+// Wartość ustawiana z kodu nie zgłasza zdarzeń, więc zaznaczenie odświeżamy po każdej akcji.
+// Jeden wspólny nasłuch; galerie usunięte z dokumentu wypadają z listy.
+const live=new Set();let watching=false;
+function watch(){
+ if(watching)return;watching=true;
+ for(const type of ['click','change'])document.addEventListener(type,()=>setTimeout(()=>{
+  for(const entry of live){
+   if(entry.box.isConnected)entry.sync();else live.delete(entry);
+  }
+ }));
+}
+// Portret postaci: jej własna grafika albo wycinek mapy w miejscu, w którym stoi
+// (większość NPC jest namalowana na tle albo rysowana przez grę, bez osobnego pliku).
+const portraits=new WeakMap();
+export function npcPicture(map,npc){
+ if(!map||!npc)return null;
+ const canvas=Object.assign(document.createElement('canvas'),{width:96,height:96}),own=editorArtUrl(npc.art);
+ if(own){
+  const image=new Image();
+  image.onload=()=>{
+   const [x,y,w,h]=Array.isArray(npc.source)&&npc.source.length===4?npc.source:[0,0,image.naturalWidth,image.naturalHeight];
+   const scale=Math.min(96/w,96/h);canvas.getContext('2d').drawImage(image,x,y,w,h,(96-w*scale)/2,(96-h*scale)/2,w*scale,h*scale);
+  };
+  image.src=own;
+ }else{
+  const ready=portraits.get(npc);
+  if(ready){canvas.getContext('2d').drawImage(ready,0,0);return canvas;}
+  const draw=()=>renderMapPreview(canvas,map,{maxWidth:96,redraw:draw,done:()=>portraits.set(npc,canvas),crop:{x:npc.x-48,y:npc.y-66,size:96}});
+  draw();
+ }
+ return canvas;
+}
+export function questPicture(maps,questId,mapId){
+ for(const map of maps){const npc=map.npc?.find(n=>n.questId===questId);if(npc)return npcPicture(map,npc);}
+ return editorArtUrl(maps.find(m=>m.id===mapId)?.art);
+}
+
+// art(value) zwraca adres obrazka, gotowy element (np. canvas) albo null.
+// collapsed: galeria rozwijana pod polem; replace: galeria zastępuje listę.
+export function pictureList(control,{art,icon,collapsed=false,replace=false,title='Wybierz z obrazków'}={}){
+ installCss();
+ const grid=document.createElement('div');grid.className='pic-grid';
+ const box=document.createElement(collapsed?'details':'div');box.className='pic-box';
+ if(control.id)box.id=control.id+'Pictures';
+ if(collapsed)box.append(Object.assign(document.createElement('summary'),{textContent:'🖼 '+title}));
+ box.append(grid);
+ if(replace){control.classList.add('pic-source');control.tabIndex=-1;}
+ const rows=()=>[...(control.list??control).options].filter(o=>o.value!=='');
+ const sync=()=>{
+  for(const button of grid.children){button.setAttribute('aria-pressed',String(button.dataset.value===control.value));button.disabled=control.disabled;}
+ };
+ const render=()=>{
+  if(collapsed&&!box.open)return;
+  const top=grid.scrollTop,focused=grid.contains(document.activeElement)?document.activeElement.dataset.value:null;
+  grid.replaceChildren(...rows().map(option=>{
+   const name=caption(option.text||option.value);
+   const button=document.createElement('button');button.type='button';button.dataset.value=option.value;button.title=option.text||option.value;
+   button.append(picture(art?.(option.value),icon),Object.assign(document.createElement('span'),{textContent:name}));
+   button.onclick=()=>{
+    if(control.value===option.value)return;
+    control.value=option.value;
+    control.dispatchEvent(new Event('input',{bubbles:true}));control.dispatchEvent(new Event('change',{bubbles:true}));
+    sync();
+   };
+   return button;
+  }));
+  sync();grid.scrollTop=top;
+  if(focused!==null)[...grid.children].find(b=>b.dataset.value===focused)?.focus({preventScroll:true});
+ };
+ if(collapsed)box.addEventListener('toggle',render);
+ const observer=new MutationObserver(records=>records.every(r=>r.type==='attributes')?sync():render());
+ observer.observe(control,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled']});
+ if(control.list)observer.observe(control.list,{childList:true});
+ live.add({box,sync});watch();
+ render();
+ return box;
+}

@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-03 — Claude — przebudowany interfejs panelu kreatora
+- Gałąź i commit: Enginev3, commit zawierający ten wpis (na d60e0f4).
+- Zrobione: menu po lewej i ekran startowy z kafelkami, wybór map, przedmiotów, postaci, potworów i łupów z obrazków, większy kreator map (lista z miniaturami, „Większa plansza”, przesuwanie widoku, powiększenie). Edytory pomocnicze są w grupach „Kowal i postać” i „Dla zaawansowanych”. Po przeglądzie agenta poprawione m.in. kasowanie punktu etapu przy ponownym kliknięciu kafla i narastanie pamięci przez miniatury.
+- Pliki: nowe public/creator-shell.mjs i creator-gallery.mjs (zarejestrowane w src/server.mjs); content-studio, world-editor-lab/canvas/content, creator-tools, test przeglądarkowy, docs/creator-panel.md.
+- Sprawdzone: 521 testów jednostkowych, test przeglądarkowy, ręcznie na kopii bazy w osobnej instancji (1440×900).
+- Zostało / uwagi dla drugiego: nie wdrożone do gry na :3000. Nie sprawdzone na telefonie i wąskich ekranach ani wydajność przy długim rysowaniu. Przy nowym publicznym pliku trzeba go dopisać w server.mjs.
+
 ## 2026-12-03 — Claude — osobny kreator wdrożony do lokalnej gry
 - Gałąź i commit: Enginev3, 834e34e (wypchnięty).
 - Zrobione: na polecenie właściciela kopia bazy i przebudowa gry na :3000. Brak nowych migracji.
