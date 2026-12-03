@@ -22,6 +22,12 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-03 — Claude — osobny kreator wdrożony do lokalnej gry
+- Gałąź i commit: Enginev3, 834e34e (wypchnięty).
+- Zrobione: na polecenie właściciela kopia bazy i przebudowa gry na :3000. Brak nowych migracji.
+- Sprawdzone: odtworzenie kopii w osobnym kontenerze (liczności zgodne), /ready, serwowany odnośnik i panel, API kreatora bez logowania 401, brak błędów w logu. Na konto właściciela nie logowano się.
+- Zostało / uwagi dla drugiego: kopia C:/Users/mateu/DBO-kopie/dboidle-przed-osobnym-kreatorem-20261203-214615.dump, poprzedni obraz engine-v3-engine:przed-osobnym-kreatorem. CI dla 834e34e trwało w chwili wpisu.
+
 ## 2026-12-03 — Claude — kreator zawartości oddzielony od gry
 - Gałąź i commit: Enginev3, commit zawierający ten wpis (na 3b36897).
 - Zrobione: na polecenie właściciela w panelu GM zamiast ramki jest odnośnik „Kreator zawartości gry ↗” (nowa karta, /creator, własne logowanie). Wszystkie trasy kreatora i grafik tylko dla roli admin; rola gm zachowuje narzędzia postaci w grze.
