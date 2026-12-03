@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-03 — Claude — turniej, umiejętności, techniki, misje i walka w świecie bez wygaszania
+- Gałąź i commit: engine-v2, niezacommitowane
+- Zrobione: akcje tych ekranów oraz okresowe odświeżanie aktywności są ciche (`run(fn,true)`). Wygląd „zajęty” liczy `dimmed()` zamiast `busy`; w obsłudze kliknięć zostało `busy`. Wylogowanie, zmiana postaci, panel GM i wspinaczka nadal wygaszają ekran.
+- Pliki: engine-v2/public/play.mjs
+- Sprawdzone: na kopii bazy w przeglądarce — otwarcie, start i koniec walki, przyjęcie misji, punkt umiejętności, odświeżenie/układ/tryb/ulepszenie techniki, zapis na turniej; testy 507/507.
+- Zostało / uwagi dla drugiego: nieklikane — oddanie misji, walka fabularna misji, odbiór łupu, fasolki w walce, wybór przedmiotu do ulepszenia. W trakcie cichej akcji kolejne kliknięcie jest pomijane bez komunikatu.
+
 ## 2026-12-03 — Claude — commity zmian z tego dnia
 - Gałąź i commit: engine-v2, 9740f3c (wymagania questów), 2f0bb8f (stosy i ekwipunek jak w main), 38f0ab2 (bez migania ekranów); niewypchnięte
 - Zrobione: wpisy poniżej oznaczone „niezacommitowane” są już w tych commitach.
