@@ -10,6 +10,7 @@ import {isNearWorldEncounter} from '/world-encounter-geometry.mjs';
 import {createWorldForms} from '/world-forms.mjs';
 let inventoryPage=1;
 import {pendingLootBattle,receiveBattleLoot} from '/loot-receipt.mjs';
+import {questGoalView} from '/quest-goal.mjs';
 import {openTowerDialog} from '/tower-dialog.mjs';
 import {remainingSeconds,formatRemaining,activityRefreshDue,battleRefreshDue} from '/activity-clock.mjs';
 const tabStorage=(()=>{try{return sessionStorage;}catch{return null;}})(),characterKey='dboidle_character';
@@ -1585,7 +1586,9 @@ function appendEncounterTools(card,encounter){
   if(encounter.stats){
    const wrap=document.createElement('span'),trigger=document.createElement('button');wrap.className='world-mob-stats-wrap';
    trigger.type='button';trigger.className='world-mob-stats-trigger';trigger.textContent='🔍';trigger.setAttribute('aria-label','Statystyki '+encounter.name);
-   const s=encounter.stats,lines=[['Siła','strength'],['Szybkość','speed'],['Wytrzymałość','endurance'],['Inteligencja','intelligence'],['KI','ki'],['Atak','attack'],['Obrona','defense'],['HP','hp']].map(([l,k])=>l+': '+s[k]);
+   const s=encounter.stats,rows=[['Siła','strength'],['Szybkość','speed'],['Wytrzymałość','endurance'],['Inteligencja','intelligence'],['KI','ki'],['Atak','attack'],['Obrona','defense'],['HP','hp']];
+   // Przeciwnik z misji ma w main dodatkowo rasę, poziom i pulę KI.
+   const lines=(encounter.opponent?[['Rasa','race'],['Poziom','level'],...rows,['Pula KI','maxKi']].filter(([,k])=>s[k]!=null):rows).map(([l,k])=>l+': '+s[k]);
    let floating=null;
    const hide=()=>{floating?.remove();floating=null;};
    const show=()=>{
@@ -2316,7 +2319,7 @@ function renderQuest(){
  const blocked=dimmed()||!world?.available||world?.battle?.status==='running'||!!view?.training||view?.spirit?.session?.status==='active';
  // Rozmowa z NPC jak w main: „📜 Imię NPC”, ramka „Wymagania: …” i „Akceptuj questa / Odrzuć”.
  const npcName=(world?.map?.markers??[]).find(m=>m.kind==='npc'&&m.questId===q?.id)?.label??q?.point?.label;
- $('questTitle').textContent=worldQuestId?'📜 '+(npcName||q?.name||'Rozmowa')+(q?.started?' — misja':''):q?.name??'Rozmowa';
+ $('questTitle').textContent=worldQuestId?'📜 '+(npcName||q?.name||'Rozmowa')+(q?.started&&!q.id.startsWith('island-')?' — misja':''):q?.name??'Rozmowa';
  $('questStage').textContent=q?(q.started?'Etap '+(q.stepIndex+1):'Nowa misja'):'';
  $('questStage').hidden=Boolean(worldQuestId);
  const npc=(world?.map?.markers??[]).find(m=>m.kind==='npc'&&m.questId===q?.id);
@@ -2325,14 +2328,19 @@ function renderQuest(){
  $('questDialog').textContent=q?.dialog??'Brak zadań na tej mapie';
  const goalOf=r=>{const verb={kill:'Pokonaj',boss:'Pokonaj',story:'Pokonaj',level:'Osiągnij poziom',item:'Zdobądź',climb:'Ukończ wspinaczkę'}[r.requirement]??(questRequirementLabels[r.requirement]??r.requirement);return r.requirement==='level'?verb+' '+r.count:[verb,questTargetName(r.target)].filter(Boolean).join(' ')+(Number(r.count)>0&&r.requirement!=='level'?' '+(r.counter??0)+'/'+r.count:'');};
  const goalSource=q&&q.requirement!=='none'?q:q?.offerRequirement;
- $('questGoal')?.remove();
+ for(const t of $('questPanel').querySelectorAll('.world-mob-stats-trigger'))t.onblur?.(); // dymek wisi w body, więc zamykamy go przed usunięciem lupy
+ $('questGoal')?.remove();$('questOpponent')?.remove();
  const needed=q?.itemRequirements??[],handIn=['item','white-belt'].includes(goalSource?.requirement);
- if(goalSource||needed.length){
-  const goal=document.createElement('div');goal.id='questGoal';goal.className='world-quest-progress '+(q.requirementReady===true&&(q.requirement!=='none'||q.started)?'done':'pending');
-  goal.classList.toggle('hand-in',handIn);goal.textContent='Wymagania: '+(goalSource&&!handIn?goalOf(goalSource):'');
+ // Walki i zależności mają napisy z main; oferta etapu nie ma jeszcze własnego licznika.
+ const source=!goalSource||goalSource===q?q:{...q,counter:'0',counterReady:false,...goalSource};
+ const special=questGoalView(source,{level:view?.profile?.level??1});
+ if(special?special.text:goalSource||needed.length){
+  const goal=document.createElement('div');goal.id='questGoal';goal.className='world-quest-progress '+((special?special.done:q.requirementReady===true&&(q.requirement!=='none'||q.started))?'done':'pending');
+  goal.classList.toggle('hand-in',handIn);goal.textContent=special?special.text:'Wymagania: '+(goalSource&&!handIn?goalOf(goalSource):'');
   goal.append(...needed.map(questHandIn));$('questDialog').after(goal);
  }
- 
+ if(special?.enemy&&q.enemy)renderQuestOpponent(q,special.enemy);
+
  const rewardLabels={'missing-exp-pct':'Brakujące EXP (%)','stat-defense':'Obrona','max-hp':'Maks. HP','attack-speed-pct':'Szybkość ataku (%)','technique-damage-pct':'Obrażenia technik (%)','exp':'EXP','gold':'Złoto','dragon-coins':'Smocze monety','premium':'Zeni','stat-all':'Wszystkie statystyki','stat-ki':'KI'};
  // Nagrody jak w main: nazwa przedmiotu (×N tylko przy wielu) i opisy typu „+10 do wszystkich statystyk.”.
  const rewardText={'stat-all':n=>'+'+n+' do wszystkich statystyk.','stat-ki':n=>'+'+n+' KI.','stat-defense':n=>'+'+n+' do obrony.','max-hp':n=>'+'+n+' maksymalnego HP.','exp':n=>'+'+n+' EXP.','gold':n=>'+'+n+' złota.','dragon-coins':n=>'+'+n+' Smoczych Monet.','premium':n=>'+'+n+' Zeni.'};
@@ -2344,7 +2352,9 @@ function renderQuest(){
  $('questItemLabel').hidden=!upgrade; $('questCandidates').hidden=!upgrade;
  $('questCandidates').disabled=blocked;
  preserveOptions('questItem',loaded?upgradeSelection.items.map(i=>[i.id,i.name+' +'+i.from+' → +'+i.to]):[]);
- $('questStart').textContent=worldQuestId&&q?.button?q.button:'Rozpocznij';
+ // Etap zaczynający się walką: w main od razu „⚔ Walcz” (bez przyjmowania) i „Zamknij”.
+ const opensFight=!!q&&!q.started&&q.requirement==='story'&&!q.scriptedDefeat;
+ $('questStart').textContent=opensFight?'⚔ Walcz':worldQuestId&&q?.button?q.button:'Rozpocznij';
  $('questStart').hidden=!q||q.started;$('questStart').disabled=blocked||!q||q.started;
  $('questFight').hidden=!q?.started||q.requirement!=='story'||q.scriptedDefeat||q.counterReady===true;
  $('questFight').disabled=blocked||!q?.started||q.requirement!=='story'||q.scriptedDefeat||q.counterReady===true;
@@ -2355,12 +2365,24 @@ function renderQuest(){
  $('questClaim').textContent=q?.button||'Odbierz etap';
  if(!worldQuestId&&q?.started&&q.requirementReady===false){const note=document.createElement('p');note.textContent='Wymagania etapu nie zostały jeszcze spełnione.';$('questDialog').append(note);}
  if(worldQuestId){
-  $('questReturn').textContent=q&&!q.started?'Odrzuć':'Zamknij';
+  $('questReturn').textContent=q&&!q.started&&!opensFight?'Odrzuć':'Zamknij';
   // W main przycisk odbioru pojawia się dopiero po spełnieniu wymagań.
   if(q?.started&&(q.counterReady===false||q.requirementReady===false))$('questClaim').hidden=true;
  }
 }
-// Nazwa celu zadania: przeciwnik z mapy, przedmiot z ekwipunku albo tekst zapisany w zadaniu.
+// Przeciwnik misji jak w main: karta z lupą, lupa przy wymaganiu (turniej) albo wiersz „Przeciwnik:” (Krillin).
+function renderQuestOpponent(q,kind){
+ const {name}=q.enemy,tools=host=>appendEncounterTools(host,{name,stats:q.enemy,opponent:true});
+ if(kind==='inline'){const goal=$('questGoal');if(goal)tools(goal);return;}
+ const box=document.createElement('div');box.id='questOpponent';
+ const strong=document.createElement('strong');strong.textContent=name;
+ if(kind==='card'){box.className='world-mob dbi-journey-opponent';box.append(enemyPortrait(name,'encounter-portrait'),strong);}
+ else{box.className='world-quest-section';const label=document.createElement('strong');label.textContent='Przeciwnik:';strong.style.color='#f0646c';box.append(label,' ',strong,' ');}
+ tools(box);
+ // Po wygranej z Krillinem main pokazuje przeciwnika nad tekstem rozmowy.
+ if(kind==='line'&&q.stepIndex>0)$('questDialog').before(box);else $('questDialog').after(box);
+}
+// Nazwa celu zadania:przeciwnik z mapy, przedmiot z ekwipunku albo tekst zapisany w zadaniu.
 function questTargetName(target){
  if(!target)return '';
  const enemy=(world?.map?.encounters??[]).find(e=>e.id===target);if(enemy)return enemy.name;
@@ -2687,8 +2709,9 @@ $('questItem').onchange=renderQuest;
 $('questCandidates').onclick=()=>run(async()=>{const q=selectedQuest();if(!q?.started||q.requirement!=='upgrade')return;const {items}=await api.questUpgradeCandidates(id(),q.id,q.stepIndex);upgradeSelection={character:id(),quest:q.id,step:q.stepIndex,items};},true);
 // „Akceptuj questa” jak w main: przyjęcie zadania od razu przechodzi z etapu rozmowy do pierwszego celu.
 $('questStart').onclick=()=>run(async()=>{
- const character=id(),questId=selectedQuest().id;
+ const character=id(),picked=selectedQuest(),questId=picked.id;
  await api.startQuest(character,questId);
+ if(picked.requirement==='story'&&!picked.scriptedDefeat){const {battle}=await api.fightQuest(character,questId,picked.stepIndex);openDuelReplay(battle,battle.opponent);}
  const {catalog}=await api.questCatalog(character);
  const q=catalog?.find(x=>x.id===questId);
  if(q?.started&&q.requirement==='none'&&q.requirementReady!==false&&!q.rewards?.length&&!q.additionalItems?.length)await api.claimQuest(character,q.id,q.stepIndex);

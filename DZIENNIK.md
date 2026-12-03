@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-03 — Claude — wymagania walk w questach jak w main
+- Gałąź i commit: engine-v2, niezacommitowane
+- Zrobione: napisy wymagań walk, zależności i wspinaczek z main (np. „Krillin: pokonany” zamiast „island-krillin 0/1”), karta przeciwnika z lupą, styl kafelka z main, tytuły na wyspie bez „— misja”, etap zaczynający się walką ma „⚔ Walcz” i od razu walczy. Samo zaliczanie po stronie serwera było poprawne.
+- Pliki: engine-v2/src/client/quest-goal.mjs (nowy), src/content/quest-catalog.mjs, src/server.mjs, public/play.mjs, public/legacy-runtime.css, test/quest-goal.test.mjs
+- Sprawdzone: wszystkie etapy walk z opublikowanych danych (teksty), w przeglądarce na kopii bazy: Wielki Mistrz, Krillin (z walką), drwal, turniej; testy 510/510.
+- Zostało / uwagi dla drugiego: pozostałe tytuły okien i napisy wymagań poziomu poza Wielkim Mistrzem nie były porównywane z main; testów integracyjnych z bazą nie uruchamiałem; main nie był uruchamiany, porównanie z jego kodu.
+
 ## 2026-12-03 — Claude — zadania dzienne nie przeładowują listy
 - Gałąź i commit: engine-v2, niezacommitowane (poprzedni wpis jest w commicie df8afe7, wypchnięty)
 - Zrobione: „Odbierz”, „Odśwież” i zakup w Aktywnościach nie czyszczą listy przed pobraniem i nie wygaszają przycisków.

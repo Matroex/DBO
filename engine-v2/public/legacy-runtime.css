@@ -490,3 +490,11 @@ body :is(.gold-button,button.primary,.world-action:not(.secondary)){background:l
 /* play.css daje przyciskom margines 5px — w ekwipunku main go nie ma. */
 .eq-right button,.astral-equipment .eq-sets button{margin:0;max-width:none}
 .eq-right .engine-bag-pages{margin:2px 4px 14px}
+/* Karta przeciwnika misji jak journeyOpponentStyle w main. */
+#game #questPanel .dbi-journey-opponent{display:flex;align-items:center;gap:8px;padding:4px 8px;box-sizing:border-box;cursor:default}
+#game #questPanel .dbi-journey-opponent>strong{min-width:0;overflow-wrap:anywhere}
+#game #questPanel .dbi-journey-opponent>.world-mob-stats-wrap{margin-left:auto}
+#game #questPanel .dbi-journey-opponent>.encounter-portrait{width:42px;height:42px;object-fit:contain}
+/* Kafelek wymagań jak .dbi-quest-panel>.world-quest-progress w main. */
+#game #questPanel #questGoal.world-quest-progress{margin:0;background:linear-gradient(90deg,#123b2b,#0c352d);border:1px solid #47d979;border-radius:5px;padding:13px 14px;box-sizing:border-box;color:#83f3a5;font-weight:700;text-shadow:0 0 7px #47d97955;box-shadow:inset 0 0 12px #0006}
+#game #questPanel #questGoal.world-quest-progress.pending{background:linear-gradient(90deg,#411820,#2c1019);border-color:#ff5362;color:#ff8a92;text-shadow:0 0 8px #ff334477;box-shadow:inset 0 0 12px #0006,0 0 9px #fa405533}

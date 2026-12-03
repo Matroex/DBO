@@ -70,6 +70,7 @@ const playerAssets=new Map([
  ['/story-battle-view.mjs',['../src/client/story-battle-view.mjs','text/javascript; charset=utf-8']],
  ['/combat-placement.mjs',['../src/client/combat-placement.mjs','text/javascript; charset=utf-8']],
  ['/movement-input.mjs',['../src/client/movement-input.mjs','text/javascript; charset=utf-8']],
+ ['/quest-goal.mjs',['../src/client/quest-goal.mjs','text/javascript; charset=utf-8']],
  ['/inventory-view.mjs',['../src/client/inventory-view.mjs','text/javascript; charset=utf-8']],
  ['/loot-receipt.mjs',['../src/client/loot-receipt.mjs','text/javascript; charset=utf-8']],
  ['/activity-clock.mjs',['../src/client/activity-clock.mjs','text/javascript; charset=utf-8']],
