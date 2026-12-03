@@ -308,7 +308,7 @@ export async function recordQuestKill(c,{characterId,mapId,enemyName,bossId=null
  for(const p of rows){
   const s=p.data.steps[p.step_index];
   if(!s||s.mapId!==mapId||(s.killVariants?.length&&!s.killVariants.includes(variant-1)))continue;
-  if(s.requirement==='kill'&&!bossId&&s.killVariants?.length&&variant>1&&!baseLoaded){
+  if(s.requirement==='kill'&&!bossId&&s.killVariants?.length!==0&&variant>1&&!baseLoaded){
    baseLoaded=true;
    const base=baseMobId(enemyId,mapId,variant);
    if(base&&battleRevisionId){

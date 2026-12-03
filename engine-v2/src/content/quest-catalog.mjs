@@ -1,3 +1,4 @@
+import {legacyQuestSpot} from './legacy-quest-spots.mjs';
 // Read model only: mutation endpoints independently recheck every requirement.
 function requirementStatus(s,counter,context,questId){
  if(!context)return null;
@@ -34,7 +35,7 @@ export function projectQuestCatalog(rows,mapId,context){
   // Oferta zadania jak w main: „Wymagania: …” pierwszego etapu z celem, zanim gracz przyjmie misję.
   const offer=!row.quest_id&&s.requirement==='none'?(q.steps??[]).slice(index+1).find(x=>x&&x.requirement&&x.requirement!=='none'):null;
   const counted=['kill','boss','story','climb'].includes(s.requirement);
-  const point=s.point&&Number.isFinite(s.point.x)&&Number.isFinite(s.point.y)&&s.point.x>=0&&s.point.y>=0?{x:s.point.x,y:s.point.y,label:typeof s.point.label==='string'?s.point.label:'',targetKind:typeof s.point.targetKind==='string'?s.point.targetKind:null}:null;
+  const point=s.point&&Number.isFinite(s.point.x)&&Number.isFinite(s.point.y)&&s.point.x>=0&&s.point.y>=0?{x:s.point.x,y:s.point.y,label:typeof s.point.label==='string'?s.point.label:'',targetKind:typeof s.point.targetKind==='string'?s.point.targetKind:null}:legacyQuestSpot(row.id,index,s,mapId);
   return [{id:row.id,name:q.name,mapId:s.mapId??q.mapId,point,started:!!row.quest_id,stepIndex:index,dialog:s.dialog??'',button:s.button??'',requirement:s.requirement,target:s.target??'',count,counter:counter.toString(),counterReady:counted?counter>=BigInt(count):null,scriptedDefeat:s.scriptedDefeat===true,requirementReady:requirementStatus(s,counter,context,row.id),rewards:(s.rewards??[{type:s.rewardType??'none',item:s.rewardItem,amount:s.rewardAmount??0}]).filter(r=>r.type!=='none').map(r=>({type:r.type,item:r.item??null,amount:r.amount,enhancement:r.enhancement??0})),rewardOnClear:s.requirement==='climb'&&s.climb?.rewardOnClear===true,additionalItems:(s.additionalItems??[]).map(i=>({itemId:i.itemId,quantity:i.quantity})),...(offer?{offerRequirement:{requirement:offer.requirement,target:offer.target??'',count:offer.count??0}}:{})}];
  });
 }

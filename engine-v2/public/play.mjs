@@ -2220,7 +2220,8 @@ $('worldOverview').addEventListener('click',event=>{
  };
  const marker=(map.markers??[]).filter(matchesMarker).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0];
  if(marker?.kind==='npc'){
-  const quest=(world.catalog??[]).find(q=>q.id===marker.questId);
+  // Miejsce rozmowy z katalogu wskazuje tego NPC, nawet gdy mapa nie przypisuje mu questa.
+  const quest=(world.catalog??[]).find(q=>q.id===marker.questId||q.point&&Math.hypot(q.point.x-marker.x,q.point.y-marker.y)<2);
   if(quest)openWorldQuest(quest.id);
   else $('gameStatus').textContent=marker.label+' — brak przypisanego dostępnego zadania.';
  }

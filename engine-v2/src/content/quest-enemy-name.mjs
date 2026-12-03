@@ -16,5 +16,6 @@ export function matchesQuestKill(step,{mapId,name,variant,baseName}){
  if(step?.requirement!=='kill'||step.mapId!==mapId)return false;
  const allowed=step.killVariants;
  if(allowed?.length&&!allowed.includes(variant-1))return false;
- return matchesQuestEnemyName(step.target,name)||!!allowed?.length&&matchesQuestEnemyName(step.target,baseName);
+ // Questy z main nie mają listy wariantów i liczą też moby „(Silny)” i „(Super)”.
+ return matchesQuestEnemyName(step.target,name)||allowed?.length!==0&&matchesQuestEnemyName(step.target,baseName);
 }

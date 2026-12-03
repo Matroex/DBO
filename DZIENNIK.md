@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-03 — Claude — questy z main da się rozpocząć w grze
+- Gałąź i commit: engine-v2, „Make main quests startable in game” (niewypchnięte)
+- Zrobione: wszystkie questy z main były w v2 (21), ale 15 nie miało miejsca rozmowy na mapie. Dodane miejsca i zasięgi jak w main. Questy bez `killVariants` liczą też moby „(Silny)” i „(Super)”.
+- Pliki: engine-v2/src/content/{legacy-quest-spots,quest-catalog,quest-enemy-name,quest-service}.mjs, src/client/movement-input.mjs, public/play.mjs, test/{quest-catalog,quest-enemy-name}.test.mjs
+- Sprawdzone: kopia bazy — przejście 21 questów przez API (wymagania przygotowane w SQL), znaczniki i dojście do nich, Drwal i leśniczy w przeglądarce, testy 500/500.
+- Zostało / uwagi: pamiątka Rybaka celowo wstrzymana (etap 4 nie do ukończenia). Skarby Poszukiwacza (etapy 3–7) nie mają źródła przedmiotów, w main też go nie znalazłem. Brak pożegnalnych dialogów po ukończeniu. Licznik zadań dziennych liczy inaczej niż main.
+
 ## 2026-12-03 — Claude — przedmioty w nagrodach questów jak w main
 - Gałąź i commit: engine-v2, „Show quest item rewards like main” (niewypchnięte)
 - Zrobione: nagroda przedmiotowa to grafika, nazwa i „×ilość” na końcu (📦, gdy brak grafiki); etykieta „Nagroda:” po lewej jak w main.

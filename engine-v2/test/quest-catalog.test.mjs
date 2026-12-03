@@ -67,3 +67,15 @@ test('catalog exposes the actual current stage map and validated editor marker, 
  q.data.steps[1].point.x=-1;
  assert.equal(projectQuestCatalog([q],'b')[0].point,null);
 });
+
+test('quests hardcoded in main get their talk spot, only on the map they belong to',()=>{
+ const make=(id,mapId,step_index,step={})=>({id,quest_id:id,step_index,data:{name:id,mapId,steps:Array.from({length:step_index+1},()=>({mapId,requirement:'none',...step}))}});
+ const spot=(...args)=>projectQuestCatalog([make(...args)],args[1])[0].point;
+ assert.equal(spot('lagoon-white-belt','laguna',0).range,70);
+ assert.equal(spot('stadium-first-tournament','stadium',4).label,'Turniej sztuk walk');
+ assert.equal(spot('stadium-first-tournament','stadium',5).label,'Wrota stadionu');
+ assert.equal(spot('mountain-town-journey','mountainTown',2).label,'Miasto');
+ assert.equal(spot('north-journey','mountainLake',0,{legacySceneryIndex:3}).label,'Zamek władcy lasu');
+ assert.equal(spot('forest-bulma','mountain',0),null);
+ assert.equal(spot('unknown-quest','forest',0),null);
+});

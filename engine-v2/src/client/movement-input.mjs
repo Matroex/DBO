@@ -31,7 +31,7 @@ export function questsInRange(world){
  const p=world?.position,mapId=world?.map?.id;
  if(!p||p.mapId!==mapId)return [];
  return questMapMarkers(world)
-  .map(q=>({...q,mapId,range:world.catalog.find(c=>c.id===q.questId).point?60:mapId==='laguna'?70:55,distance:Math.hypot(q.x-p.x,q.y-p.y)}))
+  .map(q=>({...q,mapId,range:(p=>p?p.range??60:mapId==='laguna'?70:55)(world.catalog.find(c=>c.id===q.questId).point),distance:Math.hypot(q.x-p.x,q.y-p.y)}))
   .filter(q=>q.distance<q.range).sort((a,b)=>a.distance-b.distance);
 }
 // Otwarte okno rozmowy zostaje, póki gracz jest w zasięgu znacznika albo miejsca rozmowy (po zmianie etapu znacznik może się przenieść).

@@ -20,3 +20,11 @@ test('explicit variants count canonical mob family without widening exact-name q
  assert.equal(matchesQuestKill(step,{...strong,mapId:'forest'}),false);
  assert.equal(matchesQuestKill(step,{...strong,baseName:'Inna rodzina'}),false);
 });
+
+test('legacy kill steps without a variant list count strong and super mobs of the same family only',()=>{
+ const step={requirement:'kill',mapId:'forest',target:'Dzikie zwierzę'};
+ const strong={mapId:'forest',name:'Dzikie zwierzę (Silny)',variant:2,baseName:'Dzikie zwierzę'};
+ assert.equal(matchesQuestKill(step,strong),true);
+ assert.equal(matchesQuestKill(step,{...strong,baseName:'Inna rodzina'}),false);
+ assert.equal(matchesQuestKill(step,{...strong,baseName:undefined}),false);
+});
