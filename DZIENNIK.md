@@ -22,6 +22,15 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-04 — Claude — serwer wyłączony na prośbę właściciela; stan na koniec dnia
+- Gałąź i commit: Enginev3; ostatni kod w grze to 87ccefb, wypchnięty wraz z dziennikiem do 81ce10a.
+- Zrobione: `docker compose --profile staging stop` w engine-v3 (bez `down -v`). Wolumen engine-v3_dboidle_pg i wszystkie dane zostały. :3000 nie odpowiada.
+- Uruchomienie ponownie (katalog engine-v3): `docker compose --profile staging up -d --wait` (po zmianach w kodzie dodać `--build`).
+- Wdrożone ostatnio: brak okienek przeglądarki (potwierdzanie drugim kliknięciem), ostrzeżenie o niezapisanej mapie i automatyczny szkic przy publikacji, avatar postaci PNG 170×170 (migracja 109).
+- Aktualizacja do starszych wpisów: szkic map z NPC na `island` jest już opublikowany (sprawdzone w bazie przed wyłączeniem).
+- Otwarte / pomysły (niezlecone): inni gracze nie widzą avatarów; brak limitu częstości wgrywania; avatar 170×170 powiększany w profilu bywa lekko miękki; grafiki GM przyjmują PNG z przeplotem; wyniku CI na GitHubie nie sprawdzano.
+- Zostało / uwagi dla drugiego: kopie bazy w C:/Users/mateu/DBO-kopie/ (zawierają dane kont — nie commitować).
+
 ## 2026-12-04 — Claude — większy avatar w profilu wdrożony do lokalnej gry
 - Gałąź i commit: Enginev3, 87ccefb (wypchnięty).
 - Zrobione: na polecenie właściciela kopia bazy i przebudowa gry na :3000. Brak nowych migracji.
