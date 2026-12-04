@@ -5,12 +5,24 @@ const signature=Buffer.from([137,80,78,71,13,10,26,10]);
 const reply=(status,body)=>({status,body});
 const pathFor=sha=>'assets/custom/'+sha+'.png';
 const project=a=>({path:pathFor(a.sha256),name:a.name,width:a.width,height:a.height});
-export function sanitizeGamePng(base64){
+// size: wymagany kwadrat (avatary). Sprawdzany przed dekodowaniem, a przeplot odrzucany,
+// bo pngjs nie ogranicza wtedy rozpakowanych danych.
+export function sanitizeGamePng(base64,size){
  if(typeof base64!=='string'||base64.length>Math.ceil(MAX_INPUT/3)*4||base64.length%4!==0||! /^[A-Za-z0-9+/]+={0,2}$/.test(base64))throw Error('invalid_asset');
  const input=Buffer.from(base64,'base64');if(input.toString('base64')!==base64)throw Error('invalid_asset');
  if(input.length<33||input.length>MAX_INPUT||!input.subarray(0,8).equals(signature)||input.toString('ascii',12,16)!=='IHDR')throw Error('invalid_asset');
+ // pngjs przyjmuje kolejny IHDR i bierze z niego wymiary, więc sprawdzenia pierwszego nie wystarczą.
+ for(let o=8;;){
+  if(o+12>input.length)throw Error('invalid_asset');
+  const length=input.readUInt32BE(o),type=input.toString('latin1',o+4,o+8);
+  if(length>input.length-o-12||(o>8&&type==='IHDR'))throw Error('invalid_asset');
+  if(type==='IEND')break;
+  o+=12+length;
+ }
  const width=input.readUInt32BE(16),height=input.readUInt32BE(20);
  if(!width||!height||width>4096||height>4096||width*height>MAX_PIXELS)throw Error('invalid_asset');
+ if(size&&(width!==size||height!==size))throw Error('invalid_size');
+ if(size&&input[28]!==0)throw Error('invalid_asset');
  let png,bytes;try{png=PNG.sync.read(input,{checkCRC:true});bytes=PNG.sync.write({width:png.width,height:png.height,data:png.data});}catch{throw Error('invalid_asset');}
  if(bytes.length>MAX_OUTPUT)throw Error('invalid_asset');
  return {sha256:createHash('sha256').update(bytes).digest('hex'),width,height,bytes};

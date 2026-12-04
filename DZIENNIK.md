@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-04 — Claude — avatar postaci (PNG 170×170)
+- Gałąź i commit: Enginev3, niezacommitowane. Gra na :3000 bez zmian (nie wdrożone).
+- Zrobione: wgrywanie, zmiana i usuwanie avatara (kwadrat w nagłówku i „Profil Postaci”), widoczny też w wyborze postaci. Zapis w bazie, nie w folderze (przetrwa przebudowę, jest w pg_dump). Nowa migracja 109_character_avatars. Po przeglądzie naprawiono lukę w sprawdzaniu PNG: drugi nagłówek IHDR omijał limit wymiarów (dotyczyło też grafik GM).
+- Pliki: migrations/109, src/character/avatar-http.mjs, service.mjs, src/content/custom-assets.mjs, server.mjs, player-api.mjs, public/play.{mjs,html,css}, testy, docs/creator-panel.md.
+- Sprawdzone: jednostkowe (526/526), przeglądarkowy z avatarem i cudzą postacią, odtworzenie kopii z avatarem, character-db (wszystko na osobnej bazie).
+- Zostało / uwagi dla drugiego: inni gracze nie widzą avatara (ranking, gildia) — świadomie, bo to wymaga decyzji o moderacji. Brak limitu częstotliwości wgrywania. Grafiki GM nadal przyjmują PNG z przeplotem (tylko admin).
+
 ## 2026-12-04 — Claude — ostrzeżenie o niezapisanej mapie wdrożone do lokalnej gry
 - Gałąź i commit: Enginev3, dea31a2 (wypchnięty).
 - Zrobione: na polecenie właściciela kopia bazy i przebudowa gry na :3000. Brak nowych migracji.

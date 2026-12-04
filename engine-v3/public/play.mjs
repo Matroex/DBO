@@ -950,9 +950,47 @@ $('knowledgeKind').onchange=()=>void refreshKnowledge(1);
 $('knowledgePrev').onclick=()=>void refreshKnowledge(Math.max(1,knowledgePage-1));
 $('knowledgeNext').onclick=()=>void refreshKnowledge(knowledgePage+1);
 const knowledgeButton=document.createElement('button');knowledgeButton.type='button';knowledgeButton.dataset.pending='1';knowledgeButton.disabled=true;knowledgeButton.textContent='BAZA WIEDZY';$('nav').append(knowledgeButton);
+// Obrazek gracza albo pierwsza litera nicku. Ten sam obrazek nie jest wczytywany ponownie, więc nie miga.
+function showAvatar(box,p){
+ const initial=Array.from(p.name)[0]?.toUpperCase()??'';
+ if(!p.avatar){if(box.firstElementChild||box.textContent!==initial)box.replaceChildren(initial);return;}
+ const src='/avatars/'+p.avatar+'.png';
+ if(box.firstElementChild?.getAttribute('src')===src)return;
+ const img=document.createElement('img');img.src=src;img.alt='Avatar postaci';box.replaceChildren(img);
+}
+// Rozmiar i format sprawdza serwer; tu tylko odsiewamy za duży plik.
+async function saveAvatar(file){
+ const character=id();
+ let result;
+ if(file){
+  const bytes=new Uint8Array(await file.arrayBuffer());let binary='';
+  for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+  result=await api.setAvatar(character,btoa(binary));
+ }else result=await api.removeAvatar(character);
+ if(id()!==character||!view)return;
+ // Odświeżenie będące w drodze nie może przywrócić starego avatara.
+ ++viewVersion;view={...view,profile:{...view.profile,avatar:result.avatar}};
+ renderHud(false);renderCharacterPanels();
+ $('gameStatus').textContent=file?'Zapisano avatar.':'Usunięto avatar.';
+}
+const avatarErrors={avatar_size:'Avatar musi mieć dokładnie 170×170 pikseli.',invalid_avatar:'Wybierz poprawny plik PNG (do 256 KB).'};
+// Wybór pliku w trakcie innej operacji czeka na swoją kolej, zamiast przepaść (run() by go pominął).
+function changeAvatar(file,character=id()){
+ if(!character||id()!==character)return;
+ if(busy){setTimeout(changeAvatar,100,file,character);return;}
+ void run(async()=>{
+  try{
+   if(file&&file.size>262144)throw Error('invalid_avatar');
+   await saveAvatar(file);
+  }catch(error){if(!avatarErrors[error.message])throw error;$('gameStatus').textContent=avatarErrors[error.message];}
+ },true);
+}
+$('hudAvatar').onclick=$('avatarUpload').onclick=()=>$('avatarFile').click();
+$('avatarFile').onchange=()=>{const file=$('avatarFile').files[0];$('avatarFile').value='';if(file)changeAvatar(file);};
+$('avatarRemove').onclick=()=>{if(!busy&&confirmClick('Usunąć avatar?'))changeAvatar(null);};
 function renderHud(navigate=true){
  const p=view.profile,v=view.combat?.vitals;
- $('name').textContent=p.name;$('level').textContent=p.level;$('hudAvatar').textContent=Array.from(p.name)[0]??'';
+ $('name').textContent=p.name;$('level').textContent=p.level;showAvatar($('hudAvatar'),p);
  for(const [key,cur,max] of [['Hp',v?.hp,v?.maxHp],['Ki',v?.ki,v?.maxKi]]){
   const meter=$('atlas'+key);meter.max=Math.max(1,Number(max)||1);meter.value=Math.max(0,Number(cur)||0);$('atlas'+key+'Value').textContent=cur==null?'—':cur+' / '+max;
  }
@@ -1013,7 +1051,7 @@ function statRows(target,rows,cls='dbi-stat-row'){
 function renderCharacterPanels(){
  const p=view.profile,c=view.combat,v=c?.vitals;
  const attributes=Object.keys(labels).slice(0,5).map(key=>[labels[key],c?.attributes?.[key]??null]);
- $('dashName').textContent=p.name;$('profileName').textContent=p.name;$('profileLevel').textContent='Poziom '+p.level;$('profileAvatar').textContent=Array.from(p.name)[0]?.toUpperCase()??'';
+ $('dashName').textContent=p.name;$('profileName').textContent=p.name;$('profileLevel').textContent='Poziom '+p.level;showAvatar($('profileAvatar'),p);$('avatarRemove').hidden=!p.avatar;$('avatarNote').textContent=p.avatar?'Portret postaci':'Brak wybranego awatara — wyświetlana jest pierwsza litera nicku.';
  statRows('dashboardRows',[['Poziom',p.level],['Doświadczenie',p.experience],['Rasa',p.race_id],['Złoto',p.wallets?.gold],['Smocze monety',p.wallets?.dragon_coin],['Zeni',p.wallets?.zeni],['Punkty walki',p.dashboardMetrics?.battlePoints??'Niedostępne w API'],['Wygrane turnieje',p.dashboardMetrics?.tournaments??'Niedostępne w API'],['Wygrane pojedynki PvP',p.battleStats?.pvpWins??'Niedostępne w API'],['Punkty sławy',p.dashboardMetrics?.fame??'Niedostępne w API'],['Tytuł','Niedostępne w API'],['Pokonane bossy',p.battleStats?.bossWins??'Niedostępne w API'],['Zebrane smocze kule',p.dashboardMetrics?.dragonBalls??'Niedostępne w API'],['Zdobyte medale',p.dashboardMetrics?.medals??'Niedostępne w API'],['Osiągnięcia',p.dashboardMetrics?.achievements??'Niedostępne w API']],'dbi-dash-row');
  // Statystyki w układzie DBI_STAT_GROUPS z main: Podstawowe (z Mocą), Aktywne i Pasywne.
  const x=c?.extras??{},b=c?.bonuses??{},trunc=n=>String(Math.trunc(Number(n)||0)),pl=n=>Number(n).toLocaleString('pl-PL',{maximumFractionDigits:2});
@@ -2442,6 +2480,7 @@ async function roster(){
  for(const character of characters){
   const card=el('article','character-card'),avatar=el('div','portrait','✦');
   avatar.setAttribute('aria-label','Awatar postaci');
+  if(character.avatar)showAvatar(avatar,character);
   const enter=el('button','enter','Wejdź do gry');enter.type='button';
   enter.onclick=()=>run(async()=>{$('character').value=character.id;inventoryPage=1;layout=null;view=world=null;try{await refresh();}catch(error){$('character').value='';throw error;}void showTrainingPreview();});
   card.append(avatar,el('strong','',character.name),el('span','meta',raceCatalog.races.find(r=>r.id===character.race_id)?.name??character.race_id),el('span','meta','Poziom '+character.level),enter);

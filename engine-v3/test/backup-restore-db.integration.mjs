@@ -19,7 +19,7 @@ test('a real pg_dump and pg_restore preserve online player state, roles, world a
   assert.equal(await onlineWorldReady(restored),true);
   // Compare full rows in the small disposable fixture, including hashes and binary assets,
   // but emit only digests/counts, never credentials, session hashes or other row contents.
-  const tables=['schema_migrations','accounts','account_roles','sessions','characters','character_stats','wallets','inventory_items','character_world_location','character_quest_progress','content_revisions','world_editor_revisions','world_editor_head','world_editor_publications','world_editor_publication_head','world_geometry_approvals','custom_game_assets','admin_audit'];
+  const tables=['schema_migrations','accounts','account_roles','sessions','characters','character_stats','wallets','inventory_items','character_world_location','character_quest_progress','content_revisions','world_editor_revisions','world_editor_head','world_editor_publications','world_editor_publication_head','world_geometry_approvals','custom_game_assets','character_avatars','admin_audit'];
   async function digest(pool,table){
    const {rows:[r]}=await pool.query(`SELECT count(*)::int AS count,md5(COALESCE(string_agg(to_jsonb(t)::text,chr(10) ORDER BY to_jsonb(t)::text COLLATE "C"),'')) AS digest FROM ${table} t`);
    return r;

@@ -14,7 +14,7 @@ export class CharacterService {
   return rows.map(r=>({id:r.definition_id,name:typeof r.data?.name==='string'?r.data.name:r.definition_id,creationEnabled:r.data?.creationEnabled===true}));
  }
  async list(accountId){
-  const {rows}=await this.pool.query('SELECT id,name,race_id,slot,level,experience FROM characters WHERE account_id=$1 ORDER BY slot',[accountId]);
+  const {rows}=await this.pool.query('SELECT id,name,race_id,slot,level,experience,(SELECT sha256 FROM character_avatars WHERE character_id=characters.id) AS avatar FROM characters WHERE account_id=$1 ORDER BY slot',[accountId]);
   return rows;
  }
  async slots(accountId){
@@ -82,6 +82,7 @@ export class CharacterService {
    await db.query('DELETE FROM guild_members WHERE character_id=$1',[id]);
    await db.query("UPDATE market_offers SET status='cancelled',settled_at=now() WHERE seller_id=$1 AND status='open'",[id]);
    await db.query('UPDATE arena_selections SET opponents=array_remove(opponents,$1::uuid) WHERE $1::uuid=ANY(opponents)',[id]);
+   await db.query('DELETE FROM character_avatars WHERE character_id=$1',[id]);
    await db.query('UPDATE characters SET account_id=NULL,deleted_account_id=$2,deleted_at=now() WHERE id=$1',[id,accountId]);
    await db.query('COMMIT');return {deleted:true};
   }catch(error){await db.query('ROLLBACK');throw error;}finally{db.release();}
@@ -91,7 +92,7 @@ export class CharacterService {
   const db=await this.pool.connect();
   try{
   await db.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
-  const {rows:[character]}=await db.query('SELECT id,name,race_id,slot,level,experience FROM characters WHERE account_id=$1 AND id=$2',[accountId,id]);
+  const {rows:[character]}=await db.query('SELECT id,name,race_id,slot,level,experience,(SELECT sha256 FROM character_avatars WHERE character_id=characters.id) AS avatar FROM characters WHERE account_id=$1 AND id=$2',[accountId,id]);
   if(!character){await db.query('COMMIT');return null;}
   const {rows}=await db.query('SELECT stat_id,value FROM character_stats WHERE character_id=$1',[id]);
   const stats=Object.fromEntries(rows.map(r=>[r.stat_id,r.value]));

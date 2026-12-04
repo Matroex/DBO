@@ -494,6 +494,31 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.goto(base+'/play');
   await logInPlayer('online_admin');
   await page.getByRole('button',{name:'Wejdź do gry',exact:true}).click();
+  // Avatar: zły rozmiar odrzucony, dobry zostaje po przeładowaniu strony, a usunięcie go zdejmuje.
+  const avatarFile=size=>{const image=new PNG({width:size,height:size});for(let i=0;i<image.data.length;i+=4){image.data[i]=230;image.data[i+1]=120;image.data[i+2]=(i/4)%size;image.data[i+3]=255;}return {name:'avatar.png',mimeType:'image/png',buffer:PNG.sync.write(image)};};
+  const loaded=selector=>page.waitForFunction(s=>document.querySelector(s)?.naturalWidth===170,selector);
+  await page.locator('#avatarFile').setInputFiles(avatarFile(100));
+  await page.getByText('Avatar musi mieć dokładnie 170×170 pikseli.',{exact:true}).waitFor();
+  assert.equal(await page.locator('#hudAvatar img').count(),0);
+  const [chooser]=await Promise.all([page.waitForEvent('filechooser'),page.locator('#hudAvatar').click()]);
+  await chooser.setFiles(avatarFile(170));
+  await page.getByText('Zapisano avatar.',{exact:true}).waitFor();
+  await loaded('#hudAvatar img');
+  await page.reload();
+  // Po przeładowaniu gra sama wraca do tej postaci; avatar przychodzi z serwera.
+  await page.locator('#hudAvatar img').waitFor();
+  await loaded('#hudAvatar img');
+  await page.locator('#switchCharacter').click();
+  await page.locator('#cards .portrait img').waitFor();
+  await loaded('#cards .portrait img');
+  await page.getByRole('button',{name:'Wejdź do gry',exact:true}).click();
+  await page.locator('#hudAvatar img').waitFor();
+  await page.locator('#nav').getByText('Postać',{exact:true}).click();
+  await page.getByRole('button',{name:'Profil Postaci'}).click();
+  await loaded('#profileAvatar img');
+  await confirmTwice(page.locator('#avatarRemove'));
+  await page.getByText('Usunięto avatar.',{exact:true}).waitFor();
+  assert.equal(await page.locator('#hudAvatar img,#profileAvatar img').count(),0);
   await page.getByRole('button',{name:'GM',exact:true}).click();
   // Content is created outside the game: the GM page only links to the creator in a new tab.
   const creatorLink=page.getByRole('link',{name:'Kreator zawartości gry ↗',exact:true});
@@ -641,6 +666,17 @@ test('actual online process boots with original published world and supports two
    players.push({id,token});
   }
   const [a,b]=players,root=p=>'/api/v1/characters/'+p.id;
+  // Avatar: tylko własna postać; wpis zostaje w bazie, więc sprawdza go też test odtworzenia kopii.
+  const avatar=new PNG({width:170,height:170});avatar.data.fill(99);
+  const avatarRequest=(method,player,as)=>fetch(base+root(player)+'/avatar',{method,headers:{Authorization:'Bearer '+as.token,'Content-Type':'application/json'},...(method==='PUT'?{body:JSON.stringify({base64:PNG.sync.write(avatar).toString('base64')})}:{})});
+  const saved=await avatarRequest('PUT',a,a);assert.equal(saved.status,200);
+  const {avatar:sha}=await saved.json();
+  assert.equal((await avatarRequest('PUT',a,b)).status,404);
+  assert.equal((await avatarRequest('DELETE',a,b)).status,404);
+  const served=await fetch(base+'/avatars/'+sha+'.png');
+  assert.equal(served.status,200);assert.equal(served.headers.get('content-type'),'image/png');
+  assert.equal((await fetch(base+'/avatars/'+'0'.repeat(64)+'.png')).status,404);
+  assert.equal((await req(root(a),undefined,a.token)).avatar,sha);
   await req('/api/v1/gm/content-studio',undefined,a.token,403);
   const initialMap=(await req(root(a)+'/world-map',undefined,a.token)).map;
   assert.equal(initialMap.geometryApproved,true);

@@ -56,6 +56,8 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=n
   knowledge:(kind,q='',page=1)=>request('/knowledge?'+new URLSearchParams({kind,q,page:String(page)})),
   create:(name,raceId,childCode='')=>post('/characters',{name,raceId,childCode}),
   profile:id=>request(character(id)),
+  setAvatar:(id,base64)=>request(character(id,'/avatar'),{method:'PUT',body:{base64}}),
+  removeAvatar:id=>request(character(id,'/avatar'),{method:'DELETE'}),
   deleteCharacter:(id,name)=>request(character(id),{method:'DELETE',body:{name}}),
   smith:(id,resource,method='GET',body)=>{if(!['upgrades','quality','crafting','plans'].includes(resource)||!['GET','POST'].includes(method))throw Error('invalid_smith_request');return request(character(id,'/'+resource),{method,...(method==='POST'?{body}:{})});},
   combatStats:id=>request(character(id,'/combat-stats')),

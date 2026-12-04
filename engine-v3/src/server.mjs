@@ -23,6 +23,7 @@ import {gmCharacterToolsHandler} from './character/gm-character-tools.mjs';
 import {guildHandler} from './character/guild-http.mjs';
 import {CharacterService} from './character/service.mjs';
 import {characterHandler} from './character/http.mjs';
+import {avatarHandler,readAvatar} from './character/avatar-http.mjs';
 import {upgradeHandler} from './inventory/upgrade-http.mjs';
 import {planHandler} from './inventory/plan-http.mjs';
 import {skillsHandler} from './character/skills-http.mjs';
@@ -128,6 +129,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
  const service=pool?new AuthService(pool):null;
  const auth=service?authHandler(service,{clientIp:req=>requestClientIp(req,trustProxy)}):null;
  const characters=service?characterHandler(service,new CharacterService(pool)):null;
+ const avatars=service?avatarHandler(service,pool):null;
  const upgrades=service?upgradeHandler(service,pool):null;
  const inventory=service?inventoryHandler(service,pool):null;
  const combatStats=service?combatStatsHandler(service,pool):null;
@@ -182,6 +184,12 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
     const asset=await readCustomAsset(pool,path.split('/').at(-1).slice(0,-4));
     if(!asset){res.writeHead(404,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify({error:'asset_not_found'}));return;}
     res.writeHead(200,{'Content-Type':'image/png','Content-Length':asset.length,'X-Content-Type-Options':'nosniff','Cache-Control':'public, max-age=31536000, immutable'});res.end(asset);return;
+   }
+   const avatarSha=service&&req.method==='GET'?/^\/avatars\/([a-f0-9]{64})\.png$/.exec(path)?.[1]:null;
+   if(avatarSha){
+    const avatar=await readAvatar(pool,avatarSha);
+    if(!avatar){res.writeHead(404,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify({error:'asset_not_found'}));return;}
+    res.writeHead(200,{'Content-Type':'image/png','Content-Length':avatar.length,'X-Content-Type-Options':'nosniff','Cache-Control':'private, max-age=31536000, immutable'});res.end(avatar);return;
    }
    if(service&&req.method==='GET'&&path.startsWith('/engine-art/')){
     const relative=path.slice('/engine-art/'.length);
@@ -281,7 +289,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
     }
    }else if(path==='/api/v1/ready'&&req.method==='GET'){
     result=await databaseReady(pool)&&(!online||await onlineWorldReady(pool))?{status:200,body:{status:'ready'}}:{status:503,body:{status:'not_ready'}};
-   }else result=(auth?await auth(req,path):null)??(characters?await characters(req,path):null)??(guild?await guild(req,path):null)??(mail?await mail(req,path):null)??(gmCharacterTools?await gmCharacterTools(req,path):null)??(ranking?await ranking(req,path):null)??(market?await market(req,path):null)??(arena?await arena(req,path):null)??(tournament?await tournament(req,path):null)??(knowledge?await knowledge(req,path):null)??(skills?await skills(req,path):null)??(combatStats?await combatStats(req,path):null)??(inventory?await inventory(req,path):null)??(plans?await plans(req,path):null)??(upgrades?await upgrades(req,path):null)??(worldSettings?await worldSettings(req,path):null)??(worldStatus?await worldStatus(req,path):null)??(worldCommands?await worldCommands(req,path):null)??(worldPosition?await worldPosition(req,path):null)??(presence?await presence(req,path):null)??(worldMap?await worldMap(req,path):null)??(editor?await editor(req,path):null)??(quests?await quests(req,path):null)??(spirit?await spirit(req,path):null)??(techniques?await techniques(req,path):null)??(combatLayouts?await combatLayouts(req,path):null)??(daily?await daily(req,path):null)??(training?await training(req,path):null)??(studio?await studio(req,path):null)??(customAssets?await customAssets(req,path):null)??route(req.method??'',path);
+   }else result=(auth?await auth(req,path):null)??(characters?await characters(req,path):null)??(avatars?await avatars(req,path):null)??(guild?await guild(req,path):null)??(mail?await mail(req,path):null)??(gmCharacterTools?await gmCharacterTools(req,path):null)??(ranking?await ranking(req,path):null)??(market?await market(req,path):null)??(arena?await arena(req,path):null)??(tournament?await tournament(req,path):null)??(knowledge?await knowledge(req,path):null)??(skills?await skills(req,path):null)??(combatStats?await combatStats(req,path):null)??(inventory?await inventory(req,path):null)??(plans?await plans(req,path):null)??(upgrades?await upgrades(req,path):null)??(worldSettings?await worldSettings(req,path):null)??(worldStatus?await worldStatus(req,path):null)??(worldCommands?await worldCommands(req,path):null)??(worldPosition?await worldPosition(req,path):null)??(presence?await presence(req,path):null)??(worldMap?await worldMap(req,path):null)??(editor?await editor(req,path):null)??(quests?await quests(req,path):null)??(spirit?await spirit(req,path):null)??(techniques?await techniques(req,path):null)??(combatLayouts?await combatLayouts(req,path):null)??(daily?await daily(req,path):null)??(training?await training(req,path):null)??(studio?await studio(req,path):null)??(customAssets?await customAssets(req,path):null)??route(req.method??'',path);
   }catch(error){
    // Optional trusted diagnostic hook; never expose internal errors to clients.
    try{onInternalError?.(error,{method:req.method});}catch{}

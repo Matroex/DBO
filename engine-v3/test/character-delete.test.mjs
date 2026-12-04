@@ -28,6 +28,7 @@ test('removal detaches the character and never deletes its row',async()=>{
  const {log,service}=fake();
  assert.deepEqual(await service.remove(account,id,'Goku'),{deleted:true});
  assert.equal(unowns(log),true);
+ assert.ok(log.includes('DELETE FROM character_avatars WHERE character_id=$1'));
  assert.equal(log.at(-1),'COMMIT');
  assert.equal(log.some(sql=>/DELETE FROM characters/.test(sql)),false);
 });

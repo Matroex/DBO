@@ -35,7 +35,7 @@ test('profile exposes owned server-recorded victories without conflating tournam
 test('unowned profile does not read battle records',async()=>{
  const {service,calls}=fixture({owned:false});
  assert.equal(await service.get(account,id),null);
- assert.deepEqual(calls.map(x=>x.sql),['BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY','SELECT id,name,race_id,slot,level,experience FROM characters WHERE account_id=$1 AND id=$2','COMMIT','release']);
+ assert.deepEqual(calls.map(x=>x.sql),['BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY','SELECT id,name,race_id,slot,level,experience,(SELECT sha256 FROM character_avatars WHERE character_id=characters.id) AS avatar FROM characters WHERE account_id=$1 AND id=$2','COMMIT','release']);
  assert.deepEqual(calls[1].args,[account,id]);
 });
 test('zero victories are preserved as exact database counts',async()=>{

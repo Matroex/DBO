@@ -77,7 +77,7 @@ Przywracając wersję zostaw zaznaczone „Przywróć też mapy”. Sama treść
 - Kreator map nie ma z `main`: 20 proceduralnych szablonów lokacji (są jednolite tereny), ręcznego układania kafli obramowania, odbicia lustrzanego grafik, testu questa od początku i eksportu ZIP, questów na obiektach dekoracyjnych (zamień obiekt na NPC).
 
 ## Kopia i przeniesienie na inny hosting
-Baza zawiera konta, postacie, postępy, szkice, wszystkie wersje i wgrane grafiki PNG. Oryginalne grafiki i dane gry są w repozytorium (`assets/`, `data/`). Poniższe polecenia działają tak samo w PowerShell i w Linuksie; nie przekierowuj dumpa znakiem `>`, bo PowerShell 5 uszkadza pliki binarne.
+Baza zawiera konta, postacie, postępy, szkice, wszystkie wersje, wgrane grafiki PNG i avatary graczy (tabela `character_avatars`; gracz wgrywa PNG 170×170 klikając kwadrat obok nicku albo w „Profil Postaci”). Oryginalne grafiki i dane gry są w repozytorium (`assets/`, `data/`). Poniższe polecenia działają tak samo w PowerShell i w Linuksie; nie przekierowuj dumpa znakiem `>`, bo PowerShell 5 uszkadza pliki binarne.
 
 ### 1. Kopia na obecnym komputerze (katalog `engine-v3`)
 ```
