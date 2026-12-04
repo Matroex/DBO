@@ -765,5 +765,7 @@ el('graphStart').onchange=renderWorldGraph;
 setTool('select');controls();
 setTool(ui.tool);
 if(embedded){document.documentElement.classList.add('embedded');token='parent';tab=window.parent.dboMapsTab??tab;window.dboOpenTab=next=>{if(!project)tab=next;else if(next!==tab)openTab(next);};
+ // Publikacja w panelu pyta, czy coś tu czeka na zapis.
+ window.dboUnsaved=()=>({maps:dirty||fieldDirty,content:content.hasUnsaved()});
  // Szkic utworzony w panelu: wczytaj treść, o ile nie ma niezapisanych zmian.
  window.dboContentRefresh=()=>{if(project&&!content.hasUnsaved())void run(()=>content.load());};void run(async()=>{canApproveGeometry=(await request('/api/v1/auth/me')).roles?.includes('admin')===true;await load();});}

@@ -52,6 +52,7 @@ const creator=createCreatorTools({el,root,request,run:fn=>run(fn),status:s=>stat
  newItem:data=>{itemSelected=null;itemWorking=data;el('itemSelect').value='';renderItemEditor();itemChanged();},
  quest:()=>({id:selected,data:working,step:index}),
  selectQuest:id=>{select(id);},
+ openMaps:()=>shell.select('mapsPanel'),
  changeQuest:fn=>{if(!mutable()||lockedStructure())return;index=fn(working,index)??index;dirty=true;render();}
 });
 const mutable=()=>editable()&&working&&!busy&&!rawDirty;

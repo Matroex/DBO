@@ -27,7 +27,7 @@ Dalsza edycja zawartości nie wymaga Gita, przebudowy ani restartu.
 1. Zrób kopię bazy.
 2. Otwórz kreator → **Rozpocznij edycję** (tworzy szkic).
 3. Zmień jedną małą rzecz, np. opis przedmiotu, i zapisz.
-4. Zakładka **Publikacja** → **Sprawdź i porównaj**. Przeczytaj listę zmian i wpływ na rozpoczęte misje.
+4. Zakładka **Publikacja** → **Sprawdź i porównaj**. Przeczytaj listę zmian i wpływ na rozpoczęte misje. Wydanie bierze tylko zapisane zmiany: przy niezapisanej mapie panel każe najpierw zapisać. Gdy nie masz otwartego szkicu (np. po publikacji), ten przycisk sam otwiera ostatni aktualny albo tworzy nowy.
    Przy pierwszym wydaniu mogą się pojawić „nowe” pozycje `combat_rules`: to zapisane wartości, których gra używała dotąd z kodu.
 5. **Opublikuj wydanie**. Gracze widzą je od razu (otwarty ekran po odświeżeniu).
 6. Gdy coś jest nie tak: w historii wybierz poprzednią wersję i przywróć.

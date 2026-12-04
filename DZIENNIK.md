@@ -22,6 +22,14 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-04 — Claude — publikacja ostrzega o niezapisanej mapie i sama tworzy szkic
+- Gałąź i commit: Enginev3, niezacommitowane. Gra na :3000 bez zmian (nie wdrożone).
+- Przyczyna zgłoszenia „opublikowałem, a NPC się nie zmienił”: mapę zapisano po publikacji, a panel o tym nie ostrzegł.
+- Zrobione: „Sprawdź i porównaj” oraz „Opublikuj” zatrzymują się przy niezapisanej pracy w kreatorze map; bez szkicu panel otwiera aktualny albo tworzy nowy; komunikat, gdy nic się nie różni od gry.
+- Pliki: engine-v3/public/creator-tools.mjs, content-studio.mjs, world-editor-lab.mjs, test/online-process-db.integration.mjs, docs/creator-panel.md.
+- Sprawdzone: testy jednostkowe (523/523), test przeglądarkowy z nowym scenariuszem na osobnej bazie (PASS).
+- Zostało / uwagi dla drugiego: szkic map właściciela (NPC na `island`) nadal czeka na publikację przez właściciela.
+
 ## 2026-12-04 — Claude — potwierdzanie drugim kliknięciem wdrożone do lokalnej gry
 - Gałąź i commit: Enginev3, 0d901ce (wypchnięty).
 - Zrobione: na polecenie właściciela kopia bazy i przebudowa gry na :3000. Brak nowych migracji.

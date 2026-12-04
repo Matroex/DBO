@@ -537,6 +537,28 @@ async function checkBrowser(base,snapshot,pool,playerId){
   assert.equal(await maps.locator('#mapId').inputValue(),await maps.locator('#maps').inputValue());
   await creatorTab.locator('#studioTabs').getByRole('button',{name:'Questy i dialogi',exact:true}).click();
   await maps.locator('[data-pane=quests] .gme-list-pic').first().waitFor();
+  // Niezapisana mapa zatrzymuje publikację, zamiast po cichu z niej wypaść.
+  const tab=name=>creatorTab.locator('#studioTabs').getByRole('button',{name,exact:true}).click();
+  const releaseText=text=>creatorTab.locator('#releaseReport').getByText(text).first().waitFor();
+  await tab('Mapy');
+  await maps.locator('[data-tool=npc]').click();
+  await maps.locator('#mapCanvas').click({position:{x:60,y:90}});
+  await tab('Publikacja');
+  await creatorTab.locator('#releaseReview').click();
+  await releaseText('Najpierw zapisz zmiany');
+  assert.equal(await creatorTab.locator('#releasePublish').isDisabled(),true);
+  await creatorTab.locator('#releaseGoMaps').click();
+  await maps.locator('#save').click();
+  await maps.locator('#save:disabled').waitFor();
+  await tab('Publikacja');
+  await creatorTab.locator('#releaseReview').click();
+  await releaseText('Zmiany map: 1');
+  await confirmTwice(creatorTab.locator('#releasePublish'));
+  await releaseText(/Opublikowano wydanie/);
+  // Po publikacji nie ma szkicu: sprawdzenie tworzy go samo.
+  await creatorTab.locator('#releaseReview').click();
+  await releaseText('Utworzyłem nowy szkic.');
+  await releaseText(/Nic nie różni się/);
   await creatorTab.close();
   await page.locator('#gmTools').waitFor({state:'visible'});
   assert.equal(await page.locator('.gm-layout .gm-column').count(),2);

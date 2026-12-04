@@ -98,13 +98,35 @@ export function createCreatorTools(app){
  const releaseBar=make('div',undefined,'bar'),report=make('div');report.id='releaseReport';panel.append(releaseBar,report);
  let reviewed=null;
  const publishButton=()=>{publish.disabled=!(reviewed?.ok&&app.state().canPublish&&reviewed.revisionId===app.state().revision?.id);};
+ // Wydanie bierze tylko to, co zapisane, więc niezapisana praca w kreatorze map zatrzymuje publikację.
+ function savedOrStop(){
+  const open=mapsFrame.contentWindow?.dboUnsaved?.();
+  const what=[include.checked&&open?.maps&&'mapie',open?.content&&'questach, przeciwnikach lub przedmiotach na mapie'].filter(Boolean);
+  if(!what.length)return;
+  const text='Masz niezapisane zmiany w '+what.join(' oraz w ')+'. Zapisz je i kliknij „Sprawdź i porównaj” jeszcze raz.';
+  reviewed=null;publishButton();
+  report.replaceChildren(make('h3','Najpierw zapisz zmiany'),make('p',text));
+  button(report,'Przejdź do kreatora map',()=>app.openMaps(),'releaseGoMaps');
+  throw Error(text);
+ }
+ // Po publikacji nie ma szkicu: otwieramy ostatni aktualny albo tworzymy nowy.
+ async function ensureDraft(){
+  const s=app.state();if(s.editable)return '';
+  const current=(await request(root+'/drafts')).drafts.find(d=>d.current);
+  await app.reload(await request(current?root+'/revision/'+current.id:root+'/draft',current?undefined:{expectedPublishedId:s.publishedId}));
+  mapsFrame.contentWindow?.dboContentRefresh?.();await refresh();
+  return current?'Otworzyłem Twój ostatni szkic (nr '+current.revision+').':'Utworzyłem nowy szkic.';
+ }
  button(releaseBar,'Sprawdź i porównaj',()=>run(async()=>{
-  const s=draftRequired();reviewed=null;publishButton();
+  savedOrStop();
+  const note=await ensureDraft(),s=draftRequired();reviewed=null;publishButton();
   const result=await request(root+'/release-review',{revisionId:s.revision.id,includeMaps:include.checked});
   reviewed={...result,revisionId:s.revision.id,expectedPublishedId:s.publishedId};
   report.replaceChildren(make('h3',result.ok?'Brak błędów — można publikować':'Publikacja zablokowana'));
   const issues=[...result.issues.map(i=>i.id+(i.step===null||i.step===undefined?'':' · etap '+(i.step+1))+' — '+i.code+(i.target?' ['+i.target+']':'')),...(result.runtimeIssues??[]).map(i=>'dane graczy: '+(i.source??i.kind)+' / '+i.definition_id+' — '+(i.reason??'brak definicji')+' ('+i.affected+')')];
   if(issues.length)list(report,issues);
+  if(note)report.append(make('p',note,'muted'));
+  if(!result.changes.definitions.length&&!result.changes.maps.length)report.append(make('p','Nic nie różni się od tego, co jest w grze. Jeśli coś zmieniałeś, sprawdź, czy zostało zapisane.'));
   report.append(make('h3','Zmiany treści: '+result.changes.definitions.length));
   list(report,result.changes.definitions.map(c=>changeLabels[c.change]+' · '+c.kind+' · '+c.name+' ['+c.id+']'+(c.fields.length?' — '+c.fields.slice(0,20).map(f=>f.path+': '+JSON.stringify(f.before)+' → '+JSON.stringify(f.after)).join('; ').slice(0,2000)+(c.fields.length>20?' … i '+(c.fields.length-20)+' kolejnych pól':''):'')));
   if(result.world){report.append(make('h3','Zmiany map: '+result.changes.maps.length));list(report,result.changes.maps.map(m=>changeLabels[m.change]+' · '+m.id+(m.players?' · stoi tu graczy: '+m.players:'')+(m.fields.length?' — '+m.fields.slice(0,8).map(f=>f.path).join(', '):'')));}
@@ -115,6 +137,7 @@ export function createCreatorTools(app){
  }),'releaseReview');
  const publish=button(releaseBar,'Opublikuj wydanie',()=>run(async()=>{
   if(!reviewed?.ok)return;
+  savedOrStop();
   const s=draftRequired();
   if(!confirmClick('Opublikować wydanie? Gracze zobaczą je od razu.'))return;
   await request(root+'/publish',{revisionId:reviewed.revisionId,expectedPublishedId:reviewed.expectedPublishedId,expectedFingerprint:reviewed.fingerprint,...(reviewed.world?{world:reviewed.world}:{})});
