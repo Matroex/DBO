@@ -1,3 +1,4 @@
+import {displayNumber} from './display-number.mjs';
 // Wspólne elementy interfejsu przedmiotów z gałęzi main (js/app.js): dymek przedmiotu,
 // menu kontekstowe, grafika z efektem +8/+9 i opisy bonusów planów, czipów oraz znaków.
 // Dane liczy serwer Engine v3 (inventory item.view); ten moduł jedynie je wyświetla.
@@ -61,16 +62,16 @@ for(const [r,[against,from]] of Object.entries({earthling:['Ziemianinowi','Ziemi
  PLAN_DEFS['fixed_raceDamage_'+r]=['obrażeń przeciwko '+against,1,1,'%'];
 }
 const AVERAGE_KEYS=['averageDamagePct','averageTechniqueDamagePct'];
-const signedPercent=v=>(v<0?'−':'+')+Math.abs(v)+'%';
+const signedPercent=v=>(v<0?'−':'+')+displayNumber(Math.abs(v))+'%';
 const planPvp=(key,value)=>key==='attackPair'?Math.ceil(value/2):key==='essenceAttackPair'?value:0;
 export function planLabel([key,value,pvp]){
- const def=PLAN_DEFS[key];if(!def)return key+' '+value;
+ const def=PLAN_DEFS[key];if(!def)return key+' '+displayNumber(value);
  const [label,,,unit]=def;
  if(key==='stunResistance')return label;
  if(AVERAGE_KEYS.includes(key))return signedPercent(value)+' '+label;
  if(key==='averageDamagePair')return signedPercent(value)+' średnich obrażeń / '+signedPercent(pvp)+' średnich obrażeń technik';
- if(key==='attackPair'||key==='essenceAttackPair')return `+${value}–${pvp} ${label}`;
- return `${['bossRespawnMinutes','upgradeMaterialDiscount','merchantDiscountPct','enemyStatsReductionPct'].includes(key)?'−':'+'}${String(value).replace('.',',')}${unit} ${label}`;
+ if(key==='attackPair'||key==='essenceAttackPair')return `+${displayNumber(value)}–${displayNumber(pvp)} ${label}`;
+ return `${['bossRespawnMinutes','upgradeMaterialDiscount','merchantDiscountPct','enemyStatsReductionPct'].includes(key)?'−':'+'}${displayNumber(value)}${unit} ${label}`;
 }
 // Opisy bonusów Znaków (DBI_SIGN_BONUSES w main).
 const SIGN_LABELS={allStats:'+{v} do wszystkich statystyk',attackRange:'+{v}–{v} do wartości ataku',critChance:'+{v}% szansy na trafienie krytyczne',
@@ -108,22 +109,22 @@ export function tooltipMarkup(row,{level=1}={}){
   <div class="tip-bottom"><span>${esc(row.definition_id==='pierscien-ojca'?'Przedmiot misji':row.definition_id?.startsWith('zen-bean-')?'użytkowy':d.slot)}</span><strong class="quality-text-${qi}">${esc(q).toUpperCase()}</strong></div>`;
  }
  const s=view.stats??{},n=k=>Number(s[k])||0,stats=[];
- if(n('attackMin')||n('attackMax'))stats.push('Wartość ataku '+n('attackMin')+'–'+n('attackMax')+' (PvM–PvP)');
- else if(n('attack'))stats.push('Atak +'+n('attack'));
- if(n('techniqueAttackMin')||n('techniqueAttackMax'))stats.push('Wartość ataku technik '+n('techniqueAttackMin')+'–'+n('techniqueAttackMax'));
- if(n('defense'))stats.push('Obrona +'+n('defense'));
- if(n('ki'))stats.push('KI +'+n('ki'));
- if(n('hp'))stats.push('Maksymalne HP +'+n('hp'));
- if(n('attackSpeedPct'))stats.push('Szybkość ataku +'+n('attackSpeedPct')+'%');
- if(n('moveSpeedPct'))stats.push('Szybkość ruchu +'+n('moveSpeedPct')+'%');
- if(n('trainingBaseBonusPercent'))stats.push('+'+n('trainingBaseBonusPercent')+'% do bazowej wartości treningu');
- if(n('monsterDamageReductionPct'))stats.push('−'+n('monsterDamageReductionPct')+'% otrzymywanych obrażeń w walce z potworami');
+ if(n('attackMin')||n('attackMax'))stats.push('Wartość ataku '+displayNumber(n('attackMin'))+'–'+displayNumber(n('attackMax'))+' (PvM–PvP)');
+ else if(n('attack'))stats.push('Atak +'+displayNumber(n('attack')));
+ if(n('techniqueAttackMin')||n('techniqueAttackMax'))stats.push('Wartość ataku technik '+displayNumber(n('techniqueAttackMin'))+'–'+displayNumber(n('techniqueAttackMax')));
+ if(n('defense'))stats.push('Obrona +'+displayNumber(n('defense')));
+ if(n('ki'))stats.push('KI +'+displayNumber(n('ki')));
+ if(n('hp'))stats.push('Maksymalne HP +'+displayNumber(n('hp')));
+ if(n('attackSpeedPct'))stats.push('Szybkość ataku +'+displayNumber(n('attackSpeedPct'))+'%');
+ if(n('moveSpeedPct'))stats.push('Szybkość ruchu +'+displayNumber(n('moveSpeedPct'))+'%');
+ if(n('trainingBaseBonusPercent'))stats.push('+'+displayNumber(n('trainingBaseBonusPercent'))+'% do bazowej wartości treningu');
+ if(n('monsterDamageReductionPct'))stats.push('−'+displayNumber(n('monsterDamageReductionPct'))+'% otrzymywanych obrażeń w walce z potworami');
  const displayed=(view.planBonuses??[]).flatMap(entry=>entry[0]==='averageDamagePair'?[[AVERAGE_KEYS[0],entry[1],0],[AVERAGE_KEYS[1],entry[2],0]]:[entry]);
  const planLines=displayed.map(entry=>{const [key,value,pvp]=entry;const def=PLAN_DEFS[key];
   const maximum=!!def&&value===def[2]&&(key!=='attackPair'&&key!=='essenceAttackPair'||pvp===planPvp(key,value));
   return {text:planLabel(entry),maximum,negative:AVERAGE_KEYS.includes(key)&&value<0};});
  if(view.reinforced)planLines.unshift({text:'+5 do wszystkich statystyk · Plany wzmocnień',maximum:false});
- const lines=(view.signBonuses?view.signBonuses.map(b=>(SIGN_LABELS[b.key]??('+{v} '+b.key)).replaceAll('{v}',String(b.value))):stats).map(t=>`<div>${esc(t)}</div>`);
+ const lines=(view.signBonuses?view.signBonuses.map(b=>(SIGN_LABELS[b.key]??('+{v} '+b.key)).replaceAll('{v}',displayNumber(b.value))):stats).map(t=>`<div>${esc(t)}</div>`);
  for(const {text,maximum,negative} of planLines)lines.push(`<div style="color:${negative?'#ff626c':maximum?'#598cff':'#a7ddff'} !important">${esc(text)}</div>`);
  const required=Number(d.requiredLevel)||1,locked=level<required;
  return `<div class="tip-name quality-text-${qi}">${esc(name)}</div>

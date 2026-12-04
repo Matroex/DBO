@@ -36,7 +36,7 @@ export async function openTowerDialog(api,options){
   for(let i=0;i<7;i++){const offset=((time*(95+i*12)+i*.43*320)%392)-36,x=i%2?offset:320-offset,by=y(170+i*175),wing=Math.sin(time*16)*6;
    ctx.strokeStyle='#293240';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x-12,by+wing);ctx.lineTo(x,by);ctx.lineTo(x+12,by+wing);ctx.stroke();}
   ctx.fillStyle='#e8bc87';ctx.beginPath();ctx.arc(s.x,y(s.height)-13,6,0,Math.PI*2);ctx.fill();ctx.fillStyle='#e67e22';ctx.fillRect(s.x-6,y(s.height)-7,12,15);
-  if(!session.failed&&!confirmed?.cleared)status.textContent=s.tick<s.recoveryUntil?'Ptak cię strącił. Wracasz na dół.':'Wysokość: '+Math.floor(s.height/TOWER_SUMMIT*100)+'% (serwer: '+Math.floor(confirmed.height/TOWER_SUMMIT*100)+'%)';
+  if(!session.failed&&!confirmed?.cleared)status.textContent=s.tick<s.recoveryUntil?'Ptak cię strącił. Wracasz na dół.':'Wysokość: '+Math.round(s.height/TOWER_SUMMIT*100)+'% (serwer: '+Math.round(confirmed.height/TOWER_SUMMIT*100)+'%)';
  }
  function animate(now){
   if(closed)return;

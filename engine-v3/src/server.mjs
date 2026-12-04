@@ -81,6 +81,7 @@ const playerAssets=new Map([
  ['/tower-physics.mjs',['../src/battle/tower-climb.mjs','text/javascript; charset=utf-8']]
 ]);
 const smithAssets=new Map([
+ ['/display-number.mjs',['../src/client/display-number.mjs','text/javascript; charset=utf-8']],
  ['/smith',['smith.html','text/html; charset=utf-8']],
  ['/smith.mjs',['smith.mjs','text/javascript; charset=utf-8']],
  ['/smith-legacy.css',['smith-legacy.css','text/css; charset=utf-8']]

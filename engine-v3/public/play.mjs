@@ -1,3 +1,4 @@
+import {displayNumber} from './display-number.mjs';
 import {confirmClick} from '/confirm-click.mjs';
 import '/world-renderer.mjs';
 import {drawWorldGround,drawWorldScenery,drawWorldMarker,mapBadge,questMarkerHeight} from '/world-visual.mjs';
@@ -381,7 +382,7 @@ $('gmHistoryLoad').onclick=()=>{
  void run(async()=>{const {history}=await api.getGmHistory(characterId);
   if(!api.authenticated()||characterId!==$('gmMailRecipient').value)return;
   const labels={'character.stat.set':'Zmiana statystyki','character.inventory.grant':'Przyznanie przedmiotów','character.inventory.edit':'Edycja przedmiotu','character.mail.send':'Wysłanie poczty','character.levels.grant':'Dodanie poziomów','character.progress.set':'Zmiana postępu','character.wallet.set':'Zmiana salda','character.world.teleport':'Teleportacja'};
-  $('gmHistoryRows').replaceChildren(...history.map(entry=>{const article=document.createElement('article'),header=document.createElement('p'),detail=document.createElement('p');header.textContent=new Date(entry.created_at).toLocaleString('pl-PL')+' · '+entry.actor+' · '+(labels[entry.action]??entry.action);const d=entry.details??{};detail.textContent=entry.action==='character.stat.set'?d.stat+': '+(d.old??'—')+' → '+(d.value??'wartość standardowa'):entry.action==='character.inventory.grant'?d.definitionId+(d.upgradeLevel?' +'+d.upgradeLevel:'')+' · '+d.qualityId+' × '+d.quantity:entry.action==='character.inventory.edit'?d.definitionId+' · '+d.old.qualityId+' +'+d.old.upgradeLevel+' → '+d.value.qualityId+' +'+d.value.upgradeLevel:entry.action==='character.levels.grant'?d.previousLevel+' → '+d.level:entry.action==='character.progress.set'?'Poz. '+d.previousLevel+' → '+d.level+' · EXP '+d.previousExperience+' → '+d.experience:entry.action==='character.wallet.set'?(labels[d.currencyId]??d.currencyId)+': '+d.previousBalance+' → '+d.balance:entry.action==='character.world.teleport'?d.previousMapId+' → '+d.name:d.subject+(d.attachment?' · '+d.attachment.definitionId+(d.attachment.upgradeLevel?' +'+d.attachment.upgradeLevel:'')+' × '+d.attachment.quantity:'');article.append(header,detail);return article;}));
+  $('gmHistoryRows').replaceChildren(...history.map(entry=>{const article=document.createElement('article'),header=document.createElement('p'),detail=document.createElement('p');header.textContent=new Date(entry.created_at).toLocaleString('pl-PL')+' · '+entry.actor+' · '+(labels[entry.action]??entry.action);const d=entry.details??{};detail.textContent=entry.action==='character.stat.set'?d.stat+': '+displayNumber(d.old)+' → '+displayNumber(d.value??'wartość standardowa'):entry.action==='character.inventory.grant'?d.definitionId+(d.upgradeLevel?' +'+d.upgradeLevel:'')+' · '+d.qualityId+' × '+d.quantity:entry.action==='character.inventory.edit'?d.definitionId+' · '+d.old.qualityId+' +'+d.old.upgradeLevel+' → '+d.value.qualityId+' +'+d.value.upgradeLevel:entry.action==='character.levels.grant'?d.previousLevel+' → '+d.level:entry.action==='character.progress.set'?'Poz. '+d.previousLevel+' → '+d.level+' · EXP '+d.previousExperience+' → '+d.experience:entry.action==='character.wallet.set'?(labels[d.currencyId]??d.currencyId)+': '+d.previousBalance+' → '+d.balance:entry.action==='character.world.teleport'?d.previousMapId+' → '+d.name:d.subject+(d.attachment?' · '+d.attachment.definitionId+(d.attachment.upgradeLevel?' +'+d.attachment.upgradeLevel:'')+' × '+d.attachment.quantity:'');article.append(header,detail);return article;}));
   if(!history.length)$('gmHistoryRows').textContent='Brak operacji administracyjnych.';
  });
 };
@@ -511,7 +512,7 @@ function profileLayout(p){
  const attrs=document.createElement('div');attrs.className='profile-attributes';
  const a=p.attributes??{},keys=[['Siła','strength'],['Szybkość','speed'],['Wytrzymałość','endurance'],['Inteligencja','intelligence'],['KI','ki']];
  const total=keys.reduce((s,[,k])=>s+(Number(a[k])||0),0);
- for(const [label,value] of [...keys.map(([l,k])=>[l,a[k]??'—']),['Moc',Math.round(total)]]){const row=document.createElement('div'),l=document.createElement('span'),v=document.createElement('strong');row.className='profile-attribute';l.textContent=label;v.textContent=typeof value==='number'?value.toLocaleString('pl-PL',{maximumFractionDigits:2}):value;row.append(l,v);attrs.append(row);}
+ for(const [label,value] of [...keys.map(([l,k])=>[l,a[k]??'—']),['Moc',total]]){const row=document.createElement('div'),l=document.createElement('span'),v=document.createElement('strong');row.className='profile-attribute';l.textContent=label;v.textContent=displayNumber(value);row.append(l,v);attrs.append(row);}
  const skills=document.createElement('div'),sh=document.createElement('h3'),slotsBox=document.createElement('div');skills.className='profile-skills';sh.textContent='Umiejętności';slotsBox.className='profile-skill-slots';
  for(let i=0;i<5;i++)slotsBox.append(Object.assign(document.createElement('div'),{className:'profile-skill-slot',title:'Slot umiejętności'}));
  skills.append(sh,slotsBox);details.append(head,attrs,skills);
@@ -727,7 +728,7 @@ const marketFeeOf=(price,bps)=>(BigInt(price)*BigInt(bps)+9999n)/10000n;
 const marketLabel=item=>(item.definition?.name??item.name)+(Number(item.upgrade_level)?' +'+item.upgrade_level:'');
 function marketFeePreview(){
  const price=Number($('marketPrice').value),rules=marketSnapshot?.rules;
- if(rules)$('marketFeeLabel').textContent='Prowizja od sprzedaży ('+(rules.commissionBps/100).toLocaleString('pl-PL')+'%)';
+ if(rules)$('marketFeeLabel').textContent='Prowizja od sprzedaży ('+displayNumber(rules.commissionBps/100)+'%)';
  const valid=!!rules&&Number.isSafeInteger(price)&&price>=1&&price<=rules.maxPrice,fee=valid?marketFeeOf(price,rules.commissionBps):0n;
  $('marketTotal').textContent=valid?marketMoney(price):'—';
  $('marketFee').textContent=valid?marketMoney(fee):'—';
@@ -992,14 +993,13 @@ function renderHud(navigate=true){
  const p=view.profile,v=view.combat?.vitals;
  $('name').textContent=p.name;$('level').textContent=p.level;showAvatar($('hudAvatar'),p);
  for(const [key,cur,max] of [['Hp',v?.hp,v?.maxHp],['Ki',v?.ki,v?.maxKi]]){
-  const meter=$('atlas'+key);meter.max=Math.max(1,Number(max)||1);meter.value=Math.max(0,Number(cur)||0);$('atlas'+key+'Value').textContent=cur==null?'—':cur+' / '+max;
+  const meter=$('atlas'+key);meter.max=Math.max(1,Number(max)||1);meter.value=Math.max(0,Number(cur)||0);$('atlas'+key+'Value').textContent=cur==null?'—':displayNumber(cur)+' / '+displayNumber(max);
  }
  for(const [suffix,key] of [['Gold','gold'],['Dragon','dragon_coin'],['Premium','zeni']]){
   const amount=BigInt(p.wallets?.[key]??0),value=amount.toLocaleString('pl-PL');
-  const units=(amount/1000000n).toLocaleString('pl-PL');
-  const fraction=String((amount%1000000n)/10000n).padStart(2,'0').replace(/0+$/,'');
+  const units=displayNumber((amount+500000n)/1000000n);
   const counter=$('dbiHeader'+suffix);
-  counter.textContent=amount<1000000n?value:units+(fraction?','+fraction:'')+'kk';
+  counter.textContent=amount<1000000n?value:units+'kk';
   counter.parentElement.title=value;
   $('dbiHeader'+suffix+'Full').textContent=value;
  }
@@ -1044,7 +1044,6 @@ function render(){
  renderTraining(t,s);
  renderSpirit(s,t);
 }
-const displayNumber=value=>value==null?'—':typeof value==='string'&&/^-?\d+$/.test(value)?BigInt(value).toLocaleString('pl-PL'):typeof value==='number'?value.toLocaleString('pl-PL',{maximumFractionDigits:2}):String(value);
 function statRows(target,rows,cls='dbi-stat-row'){
  $(target).replaceChildren(...rows.map(([label,value])=>{const row=document.createElement('div'),name=document.createElement('span'),amount=document.createElement('strong');row.className=cls;name.textContent=label;amount.textContent=displayNumber(value);row.append(name,amount);return row;}));
 }
@@ -1054,24 +1053,24 @@ function renderCharacterPanels(){
  $('dashName').textContent=p.name;$('profileName').textContent=p.name;$('profileLevel').textContent='Poziom '+p.level;showAvatar($('profileAvatar'),p);$('avatarRemove').hidden=!p.avatar;$('avatarNote').textContent=p.avatar?'Portret postaci':'Brak wybranego awatara — wyświetlana jest pierwsza litera nicku.';
  statRows('dashboardRows',[['Poziom',p.level],['Doświadczenie',p.experience],['Rasa',p.race_id],['Złoto',p.wallets?.gold],['Smocze monety',p.wallets?.dragon_coin],['Zeni',p.wallets?.zeni],['Punkty walki',p.dashboardMetrics?.battlePoints??'Niedostępne w API'],['Wygrane turnieje',p.dashboardMetrics?.tournaments??'Niedostępne w API'],['Wygrane pojedynki PvP',p.battleStats?.pvpWins??'Niedostępne w API'],['Punkty sławy',p.dashboardMetrics?.fame??'Niedostępne w API'],['Tytuł','Niedostępne w API'],['Pokonane bossy',p.battleStats?.bossWins??'Niedostępne w API'],['Zebrane smocze kule',p.dashboardMetrics?.dragonBalls??'Niedostępne w API'],['Zdobyte medale',p.dashboardMetrics?.medals??'Niedostępne w API'],['Osiągnięcia',p.dashboardMetrics?.achievements??'Niedostępne w API']],'dbi-dash-row');
  // Statystyki w układzie DBI_STAT_GROUPS z main: Podstawowe (z Mocą), Aktywne i Pasywne.
- const x=c?.extras??{},b=c?.bonuses??{},trunc=n=>String(Math.trunc(Number(n)||0)),pl=n=>Number(n).toLocaleString('pl-PL',{maximumFractionDigits:2});
- const baseRows=[...attributes.map(([label,value])=>[label,value==null?'—':pl(value)]),['Moc',x.power==null?'—':pl(x.power)]];
- const active=[['Wartość ataku',c?.attack?trunc(c.attack.min)+'–'+trunc(c.attack.max):'—']];
- if(x.techniqueAttack)active.push(['Wartość ataku technik',x.techniqueAttack.fixed!=null?trunc(x.techniqueAttack.fixed):trunc(x.techniqueAttack.min)+'–'+trunc(x.techniqueAttack.max)]);
- const pct=(label,value)=>{if(Number(value))active.push([label,pl(value)+'%']);};
+ const x=c?.extras??{},b=c?.bonuses??{};
+ const baseRows=[...attributes,['Moc',x.power]];
+ const active=[['Wartość ataku',c?.attack?displayNumber(c.attack.min)+'–'+displayNumber(c.attack.max):'—']];
+ if(x.techniqueAttack)active.push(['Wartość ataku technik',x.techniqueAttack.fixed!=null?displayNumber(x.techniqueAttack.fixed):displayNumber(x.techniqueAttack.min)+'–'+displayNumber(x.techniqueAttack.max)]);
+ const pct=(label,value)=>{if(Number(value))active.push([label,displayNumber(value)+'%']);};
  pct('Szybkość ataku',x.attackSpeedPct);pct('Szybkość ruchu',x.moveSpeedPct);
- active.push(['Obrona',c?.armor==null?'—':pl(c.armor)],['Punkty życia',v?.maxHp==null?'—':pl(v.maxHp)],['Punkty KI',v?.maxKi==null?'—':pl(v.maxKi)]);
+ active.push(['Obrona',c?.armor==null?'—':displayNumber(c.armor)],['Punkty życia',v?.maxHp==null?'—':displayNumber(v.maxHp)],['Punkty KI',v?.maxKi==null?'—':displayNumber(v.maxKi)]);
  pct('Szansa na trafienie krytyczne',b.critChance);pct('Obrażenia trafienia krytycznego',b.critDamage);pct('Szansa na krytyczne obrażenia techniki',b.techniqueCritChance);pct('Obrażenia krytycznego trafienia technik',b.techniqueCritDamage);
  pct('Redukcja pancerza wroga',b.armorPenetration);pct('Szansa na wywołanie krwawienia',b.bleedChance);pct('Szansa na ogłuszenie',b.stunChance);
- if(x.averageAttackDamage!=null)active.push(['Średnie obrażenia ataku',pl(x.averageAttackDamage)]);
+ if(x.averageAttackDamage!=null)active.push(['Średnie obrażenia ataku',displayNumber(x.averageAttackDamage)]);
  pct('Redukcja obrażeń krytycznych',b.criticalDamageReduction??x.criticalDamageReduction);pct('Odporność na omdlenia',b.stunResistance??x.stunResistance);
  const p2=x.passive??{},passive=[];
  for(const [label,key] of [['% do zdobywanego doświadczenia','expBonusPct'],['% na podwójny drop z mobów','doubleMobDropChance'],['% na podwójne nagrody bossów','doubleBossRewardsChance'],['% do zyskiwanego złota z walk','battleGoldBonusPct'],['Bonus do bazowej wartości treningu','trainingBaseBonusPercent'],['Bonus do szansy ulepszenia przedmiotu','upgradeChancePct'],['Bonus do szansy na punkt Rozwoju Duchowego','spiritualPointChancePct']])
-  if(Number(p2[key]))passive.push([label,pl(p2[key])+'%']);
- if(Number(p2.monsterDamageReductionPct)>0)passive.splice(4,0,['Otrzymywane obrażenia od potworów','−'+trunc(p2.monsterDamageReductionPct)+'%']);
+  if(Number(p2[key]))passive.push([label,displayNumber(p2[key])+'%']);
+ if(Number(p2.monsterDamageReductionPct)>0)passive.splice(4,0,['Otrzymywane obrażenia od potworów','−'+displayNumber(p2.monsterDamageReductionPct)+'%']);
  const spiritDefs=[['stats','Wszystkie statystyki',1,'%'],['training','Bazowa wartość treningu',1,'%'],['exp','Zdobywane doświadczenie',20,'%'],['upgrade','Szansa na ulepszenie przedmiotu',1,'%'],['battlePoints','Punkty walki',1,''],['adventure','Pozytywne ukończenie przygody',5,'%'],['drop','Szansa na drop przedmiotu',1,'%'],['progress','Punkty postępu Rozwoju Duchowego',0.5,' pkt'],['gold','Złoto zdobywane z walk',20,'%'],['boss','Skrócenie czasu odrodzenia bossa',1,' min'],['dungeon','Limit wejść do dungeonu',1,''],['attack','Wartość ataku',0.5,'%'],['combine','Pozytywne połączenie przedmiotów',1,'%'],['rune','Pomyślne umieszczenie runy',1,'%'],['merchant','Obniżenie cen u handlarzy',10,'%']];
  const spirit=view.spirit?.state?.bonuses??{};
- for(const [key,label,per,unit] of spiritDefs){const rank=Math.min(5,Math.max(0,Math.floor(Number(spirit[key])||0)));if(rank>0)passive.push([label,(key==='boss'||key==='merchant'?'−':'+')+trunc(rank*per)+unit]);}
+ for(const [key,label,per,unit] of spiritDefs){const rank=Math.min(5,Math.max(0,Math.floor(Number(spirit[key])||0)));if(rank>0)passive.push([label,(key==='boss'||key==='merchant'?'−':'+')+displayNumber(rank*per)+unit]);}
  const fill=(target,rows)=>{if(rows.length)statRows(target,rows);else{const empty=document.createElement('p');empty.className='dbi-stat-empty';empty.textContent='Brak statystyk w tej kategorii.';$(target).replaceChildren(empty);}};
  fill('statsBase',baseRows);fill('statsActive',active);fill('statsPassive',passive);
  statRows('profile',baseRows,'profile-attribute');
@@ -1101,7 +1100,7 @@ function buildTrainingChoices(){
 }
 buildTrainingChoices();
 function renderTraining(t,s){
- if(t){$('attribute').value=t.parameters.attribute;$('hours').value=String(t.parameters.hours);$('trainingPreview').textContent=(labels[t.parameters.attribute]??t.parameters.attribute)+' +'+t.parameters.reward;}
+ if(t){$('attribute').value=t.parameters.attribute;$('hours').value=String(t.parameters.hours);$('trainingPreview').textContent=(labels[t.parameters.attribute]??t.parameters.attribute)+' +'+displayNumber(t.parameters.reward);}
  for(const button of $('trainingAttributes').children){button.disabled=dimmed()||!!t;button.setAttribute('aria-pressed',String(button.dataset.attr===$('attribute').value));}
  for(const button of $('trainingHours').children){button.disabled=dimmed()||!!t;button.setAttribute('aria-pressed',String(button.dataset.hours===$('hours').value));}
  $('train').hidden=!!t;$('claim').hidden=!t?.ready;$('cancelTraining').hidden=!t||!!t.ready;
@@ -1117,7 +1116,7 @@ const spiritLabels={stats:'Wszystkie statystyki',training:'Bazowa wartość tren
 function renderSpirit(s,t){
  const active=s.session?.status==='active',max=s.progress?.maxLevel??36,done=s.state.level>=max,required=s.progress?.required;
  $('spLevel').textContent='LV '+s.state.level+' / '+max;
- $('spCount').textContent=done?'MAX':Number(s.state.points).toLocaleString('pl-PL')+' / '+(required??'—');
+ $('spCount').textContent=done?'MAX':displayNumber(s.state.points)+' / '+displayNumber(required);
  $('spFill').value=done?1:required>0?Math.min(1,s.state.points/required):0;
  $('minutes').disabled=dimmed()||active||done;
  $('learn').hidden=active;$('cancelSpirit').hidden=!active;
@@ -1135,23 +1134,23 @@ function renderSpirit(s,t){
  $('spHistory').textContent=history.length?history.join(' • '):'Brak zapisanych awansów duchowych.';
 }
 // Dymek umiejętności z main (dbiSkillTooltipHtml): efekt obecny, efekt kolejnego poziomu, opis i wymagania.
-const skillEffectText={medytacja:'+50 do pięciu statystyk / poziom · od 6: +5–5 wartości ataku / poziom',trening:'+1% do bazy treningu / poziom · od 6: +1% do wyniku / poziom',kowalstwo:'Odblokowuje ulepszanie · +1% powodzenia / poziom · od 6: −1 szt. każdego zwykłego składnika',kowalstwo2:'+1% szansy podniesienia jakości / poziom · od 6: +1% szansy dodania bonusu / poziom · dodawanie bonusów w przygotowaniu',mistrz:'+0,1% obrażeń krytycznych / poziom · od 6: +0,5% obrażeń krytycznych technik / poziom',ki:'+10 do bazowych obrażeń technik / poziom · od 6: +0,5% szansy krytyka technik / poziom',postawa:'+100 maks. HP / poziom · od 6: +20 Obrony / poziom',wszystko:'+0,5% szansy na podwójny łup bossa / poziom · od 6: +10% złota z mobów / poziom',pogromca:'+10% EXP z mobów / poziom · od 6: +1% szansy na podwójne EXP PvM / poziom',ogluszenie:'1% szansy ogłuszenia / poziom · cel traci 2 tury',bron:'2% redukcji obrażeń / poziom przez 2 tury · bez ataku',uderzenie:'Pewny krytyk: 110% na 1. poziomie · +0,5% za każdy kolejny poziom',krwawe:'1% szansy krwawienia / poziom · 3 tury'};
+const skillEffectText={medytacja:'+50 do pięciu statystyk / poziom · od 6: +5–5 wartości ataku / poziom',trening:'+1% do bazy treningu / poziom · od 6: +1% do wyniku / poziom',kowalstwo:'Odblokowuje ulepszanie · +1% powodzenia / poziom · od 6: −1 szt. każdego zwykłego składnika',kowalstwo2:'+1% szansy podniesienia jakości / poziom · od 6: +1% szansy dodania bonusu / poziom · dodawanie bonusów w przygotowaniu',mistrz:'Zwiększa obrażenia krytyczne z każdym poziomem · od 6: zwiększa też obrażenia krytyczne technik',ki:'+10 do bazowych obrażeń technik / poziom · od 6: rośnie szansa na trafienie krytyczne techniką',postawa:'+100 maks. HP / poziom · od 6: +20 Obrony / poziom',wszystko:'Zwiększa szansę na podwójny łup bossa z każdym poziomem · od 6: +10% złota z mobów / poziom',pogromca:'+10% EXP z mobów / poziom · od 6: +1% szansy na podwójne EXP PvM / poziom',ogluszenie:'1% szansy ogłuszenia / poziom · cel traci 2 tury',bron:'2% redukcji obrażeń / poziom przez 2 tury · bez ataku',uderzenie:'Pewny krytyk: 110% na 1. poziomie · obrażenia rosną z każdym kolejnym poziomem',krwawe:'1% szansy krwawienia / poziom · 3 tury'};
 function skillEffectLines(id,rank){
  if(!rank)return ['Brak aktywnego efektu'];
- const second=Math.max(0,rank-5),n=v=>v.toLocaleString('pl-PL',{maximumFractionDigits:2});
+ const second=Math.max(0,rank-5);
  const effects={
   medytacja:[`+${50*rank} do Siły, Szybkości, Wytrzymałości, Inteligencji i KI`,second&&`+${5*second}–${5*second} do wartości ataku`],
   trening:[`+${rank}% do bazy treningu`,second&&`+${second}% do wyniku treningu`],
   kowalstwo:['Odblokowuje ulepszanie przedmiotów',`+${rank}% do szansy ulepszenia`,rank>=6&&'−1 szt. każdego zwykłego składnika (z wyłączeniem Pyłu Smoczych Kul i Przekuwacza)'],
   kowalstwo2:[`+${rank}% do szansy podniesienia jakości`,second&&`+${second}% do szansy dodania bonusu (w przygotowaniu)`],
-  mistrz:[`+${n(rank/10)}% do mnożnika krytyka`,second&&`+${n(second/2)}% do mnożnika krytyka techniki`],
-  ki:[`+${10*rank} do bazowych obrażeń technik`,second&&`+${n(second/2)}% do szansy krytyka techniki`],
+  mistrz:[`+${displayNumber(rank/10)}% do mnożnika krytyka`,second&&`+${displayNumber(second/2)}% do mnożnika krytyka techniki`],
+  ki:[`+${10*rank} do bazowych obrażeń technik`,second&&`+${displayNumber(second/2)}% do szansy krytyka techniki`],
   postawa:[`+${100*rank} maks. HP`,second&&`+${20*second} do Obrony`],
-  wszystko:[`+${n(rank/2)}% do szansy na podwójny łup bossa`,second&&`+${10*second}% złota z mobów`],
+  wszystko:[`+${displayNumber(rank/2)}% do szansy na podwójny łup bossa`,second&&`+${10*second}% złota z mobów`],
   pogromca:[`+${10*rank}% EXP z mobów`,second&&`+${second}% do szansy na podwójne EXP PvM`],
   ogluszenie:[`${rank}% bazowej szansy na ogłuszenie na 2 tury`],
   bron:[`${rank*2}% redukcji obrażeń przez 2 tury · bez ataku`],
-  uderzenie:[`${n(110+(rank-1)*0.5)}% obrażeń trafienia · pewny krytyk po trafieniu`],
+  uderzenie:[`${displayNumber(110+(rank-1)*0.5)}% obrażeń trafienia · pewny krytyk po trafieniu`],
   krwawe:[`${rank}% szansy na krwawienie przez 3 tury`,'Co turę zadaje 10% obrażeń z trafienia nakładającego efekt']
  };
  return (effects[id]??[]).filter(Boolean);
@@ -1490,13 +1489,13 @@ function renderLayout(){
   card.className='dbi-tech-card';art.className='dbi-tech-art';details.className='dbi-tech-details';const img=combatArt('tech:'+t.id);if(img)art.append(img);
   rank.className='dbi-tech-level';rank.textContent='Poziom '+t.level+'/5';heading.append(t.name+' ',rank);details.append(heading);
   if(techniqueDescriptions[t.id])details.append(para('',techniqueDescriptions[t.id],'dbi-tech-description'));
-  details.append(para('Koszt użycia techniki:',t.cost+' pkt KI (Many)'),para('Czas trwania techniki:',t.cooldownRounds?t.cooldownRounds+' tur':'1 tura'),para('Obrażenia techniki (bazowe):',Number(t.baseDamage).toLocaleString('pl-PL',{maximumFractionDigits:2})+' pkt'),para('Odnowienie:',(t.cooldownMs/1000).toLocaleString('pl-PL')+' s'),para('','Odblokowana','dbi-tech-lock'));
+  details.append(para('Koszt użycia techniki:',displayNumber(t.cost)+' pkt KI (Many)'),para('Czas trwania techniki:',t.cooldownRounds?t.cooldownRounds+' tur':'1 tura'),para('Obrażenia techniki (bazowe):',displayNumber(t.baseDamage)+' pkt'),para('Odnowienie:',displayNumber(t.cooldownMs/1000)+' s'),para('','Odblokowana','dbi-tech-lock'));
   const status=document.createElement('div');status.className='dbi-tech-upgrade-status';status.setAttribute('role','status');status.style.color='#ffc28b';
   const button=document.createElement('button');button.type='button';button.className='dbi-tech-upgrade';button.textContent='Ulepsz';
   if(t.upgrade){
    const q=t.upgrade,req=para('Ulepszenie do poziomu '+q.to+':','','dbi-tech-requirements'),gold=document.createElement('img');
    gold.className='dbi-gold-icon';gold.src='/engine-art/ui/gold.png';gold.alt='';gold.width=gold.height=16;
-   req.append(gold,q.gold.toLocaleString('pl-PL')+' złota · statystyka KI '+q.kiStat.toLocaleString('pl-PL')+' · poziom postaci '+q.level);details.append(req,status);
+   req.append(gold,q.gold.toLocaleString('pl-PL')+' złota · statystyka KI '+displayNumber(q.kiStat)+' · poziom postaci '+q.level);details.append(req,status);
    button.disabled=dimmed()||unsaved||techniqueCatalog?.character!==id()||!techniqueCatalog?.revisionId;
    const reason=({rebirth_required:'Wymagane odrodzenie.',required_level:'Wymagany poziom postaci: '+q.level+'.',required_ki:'Za niska statystyka KI.',insufficient_gold:'Za mało złota.'})[q.reason]??'Nie można teraz ulepszyć techniki.';
    button.onclick=()=>{if(!q.available){status.textContent=reason;return;}void run(async()=>{await api.upgradeTechnique(id(),t.id,t.level,techniqueCatalog?.revisionId);await refresh();await loadCombatAndTechniques();},true);};
@@ -1675,7 +1674,7 @@ function showEncounterDrops(encounter){
  for(const drop of encounter.drops){
   const row=document.createElement('div');row.className='world-drop-item';
   const src=artSource(drop.image);if(src){const img=document.createElement('img');img.src=src;img.alt='';img.style.cssText='width:42px;height:42px;object-fit:contain';row.append(img);}
-  const label=document.createElement('small');label.textContent=drop.name+(drop.quantity>1?' ×'+drop.quantity:'')+' — '+Number(drop.chancePct).toLocaleString('pl-PL',{maximumFractionDigits:2})+'%';row.append(label);
+  const label=document.createElement('small');label.textContent=drop.name+(drop.quantity>1?' ×'+drop.quantity:'')+' — '+displayNumber(drop.chancePct)+'%';row.append(label);
   list.append(row);
  }
  if(!encounter.drops.length)list.textContent='Brak przedmiotów';
@@ -1829,7 +1828,7 @@ function renderQuestRewards(rewards,describe){
   if(r.type!=='item'){row.textContent=describe(r);return row;}
   const icon=questItemIcon(r.itemImage);
   const name=document.createElement('span');name.className='quest-reward-name';name.textContent=(r.itemName??r.item??'Przedmiot')+(r.enhancement?' +'+r.enhancement:'');
-  const count=document.createElement('strong');count.textContent='×'+Math.max(1,Number(r.amount)||1);
+  const count=document.createElement('strong');count.textContent='×'+displayNumber(Math.max(1,Number(r.amount)||1));
   row.append(icon,name,count);return row;
  }));
 }
@@ -1857,10 +1856,10 @@ function renderWorld(){
  if(typeof art==='string'&&/^assets\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.(?:png|webp|jpe?g|gif)$/i.test(art)){
   worldSide.style.setProperty('--region-art','url("/engine-art/'+art.slice(7)+'")');
  }else worldSide.style.removeProperty('--region-art');
- lines('worldState',[w?.available?(p?(p.mapId+' · '+p.x+', '+p.y):'Brak pozycji postaci'):'API świata niedostępne w tym trybie',...(b?['Walka: '+b.status+' · '+b.encounterId,'HP: '+b.hero.hp+'/'+b.hero.maxHp,'Pokonani: '+b.kills,'EXP: '+b.earnedXp+' · złoto: '+b.earnedGold,...b.pendingLoot.map(i=>i.definitionId+' ×'+i.quantity)]:[])]);
+ lines('worldState',[w?.available?(p?(p.mapId+' · '+displayNumber(p.x)+' / '+displayNumber(p.y)):'Brak pozycji postaci'):'API świata niedostępne w tym trybie',...(b?['Walka: '+b.status+' · '+b.encounterId,'HP: '+displayNumber(b.hero.hp)+'/'+displayNumber(b.hero.maxHp),'Pokonani: '+b.kills,'EXP: '+b.earnedXp+' · złoto: '+b.earnedGold,...b.pendingLoot.map(i=>i.definitionId+' ×'+i.quantity)]:[])]);
  if(w?.map){
   const m=w.map;
-  lines('worldState',[m.name,m.geometryApproved?'Geometria zatwierdzona':'Geometria niezatwierdzona — ruch zablokowany',...(p?[p.x+', '+p.y]:[]),...m.portals.map(p=>'Portal '+p.id+' → '+p.to),...m.encounters.map(e=>e.name+' · '+e.id),...(b?['Walka: '+b.status+' · '+b.encounterId,'HP: '+b.hero.hp+'/'+b.hero.maxHp,'Pokonani: '+b.kills,...b.pendingLoot.map(i=>i.definitionId+' ×'+i.quantity)]:[])]);
+  lines('worldState',[m.name,m.geometryApproved?'Geometria zatwierdzona':'Geometria niezatwierdzona — ruch zablokowany',...(p?[displayNumber(p.x)+' / '+displayNumber(p.y)]:[]),...m.portals.map(p=>'Portal '+p.id+' → '+p.to),...m.encounters.map(e=>e.name+' · '+e.id),...(b?['Walka: '+b.status+' · '+b.encounterId,'HP: '+displayNumber(b.hero.hp)+'/'+displayNumber(b.hero.maxHp),'Pokonani: '+b.kills,...b.pendingLoot.map(i=>i.definitionId+' ×'+i.quantity)]:[])]);
  }
  // Jak w main: okno NPC znika po wyjściu z zasięgu.
  if(worldQuestId&&!(worldQuestAnchor=talkAnchor(w,worldQuestAnchor)))setWorldQuest();
@@ -2008,7 +2007,7 @@ function statusSlots(container,effects){
 // Unosząca się liczba obrażeń nad paskiem HP (world-damage w main).
 function damageNumber(layer,amount){
  if(!layer||!(amount>0))return;
- const number=document.createElement('span');number.className='world-damage';number.textContent='-'+displayNumber(Math.round(amount*100)/100);layer.append(number);setTimeout(()=>number.remove(),900);
+ const number=document.createElement('span');number.className='world-damage';number.textContent='-'+displayNumber(amount);layer.append(number);setTimeout(()=>number.remove(),900);
 }
 for(const [toggle,target] of [['worldToggleLog','worldBattleLogRows'],['worldToggleLoot','battleLoot'],['worldToggleActive','battleBeans']]){
  $(toggle).onclick=()=>{const el=$(target),hidden=el.classList.toggle('collapsed');$(toggle).setAttribute('aria-expanded',String(!hidden));$(toggle).querySelector('span').textContent=hidden?'⌄':'⌃';};
@@ -2088,14 +2087,14 @@ function renderBattlePanel(w){
  previousBattleVitals={id:b.id,version:b.version,heroHp:b.hero.hp,enemies:new Map(b.enemies.map(e=>[e.slot??e.id,e.hp]))};
  const totals=$('battleTotals'),elapsed=Math.max(1,(b.processedThrough-b.started)/1000);
  // Kafle statystyk jak w main: wielkie litery, ikona złota; po walce krótsze podpisy.
- const running=b.status==='running',round=v=>v==null?'—':Math.round(Number(v)||0).toLocaleString('pl-PL');
+ const running=b.status==='running';
  const tiles=running?[['POKONANE POTWORY',b.kills],['ZDOBYTE ZŁOTO',b.earnedGold,true],['ZDOBYTE PRZEDMIOTY',b.lootCount??b.pendingLoot.reduce((sum,item)=>sum+item.quantity,0)],['ZADANE OBRAŻENIA',b.totalDamage],['ŚREDNIE OBRAŻENIA/S',b.totalDamage==null?null:b.totalDamage/elapsed],['ZDOBYTE DOŚWIADCZENIE',b.earnedXp]]
   :[['POKONANE POTWORY',b.kills],['ZŁOTO',b.earnedGold,true],['PRZEDMIOTY',b.lootCount??b.pendingLoot.reduce((sum,item)=>sum+item.quantity,0)],['ZADANE OBRAŻENIA',b.totalDamage],['ŚR. DPS',b.totalDamage==null?null:b.totalDamage/elapsed,false,'/s'],['ZDOBYTE EXP',b.earnedXp]];
  totals.classList.toggle('world-live-stats',running);
  syncBattleChildren(totals,tiles.map(([label,value,gold,suffix=''])=>{
   const card=document.createElement('div'),amount=document.createElement('strong'),caption=document.createElement('small');
   if(gold){const icon=document.createElement('img');icon.className='dbi-gold-icon';icon.src='/engine-art/ui/gold.png';icon.alt='';icon.width=icon.height=16;amount.append(icon);}
-  amount.append(round(value)+suffix);caption.textContent=label;card.append(amount,caption);return card;
+  amount.append(displayNumber(value)+suffix);caption.textContent=label;card.append(amount,caption);return card;
  }));
  // Łup: w trakcie walki zwijana sekcja „Zdobyte łupy”, po walce „Zdobyty łup” ze skrótami sprzedaży.
  $('worldToggleLoot').hidden=!running;$('battleLootTitle').hidden=running;$('battleLootNote').hidden=running;
@@ -2361,7 +2360,7 @@ function renderQuest(){
  const rewardLabels={'missing-exp-pct':'Brakujące EXP (%)','stat-defense':'Obrona','max-hp':'Maks. HP','attack-speed-pct':'Szybkość ataku (%)','technique-damage-pct':'Obrażenia technik (%)','exp':'EXP','gold':'Złoto','dragon-coins':'Smocze monety','premium':'Zeni','stat-all':'Wszystkie statystyki','stat-ki':'KI'};
  // Nagrody jak w main: nazwa przedmiotu (×N tylko przy wielu) i opisy typu „+10 do wszystkich statystyk.”.
  const rewardText={'stat-all':n=>'+'+n+' do wszystkich statystyk.','stat-ki':n=>'+'+n+' KI.','stat-defense':n=>'+'+n+' do obrony.','max-hp':n=>'+'+n+' maksymalnego HP.','exp':n=>'+'+n+' EXP.','gold':n=>'+'+n+' złota.','dragon-coins':n=>'+'+n+' Smoczych Monet.','premium':n=>'+'+n+' Zeni.'};
- renderQuestRewards(q?.rewards??[],r=>r.type==='technique-unlock'?'Odblokowanie techniki: '+r.item:rewardText[r.type]?rewardText[r.type](r.amount):(rewardLabels[r.type]??r.type)+': '+(r.amount>0?'+':'')+r.amount);
+ renderQuestRewards(q?.rewards??[],r=>r.type==='technique-unlock'?'Odblokowanie techniki: '+r.item:rewardText[r.type]?rewardText[r.type](displayNumber(r.amount)):(rewardLabels[r.type]??r.type)+': '+(r.amount>0?'+':'')+displayNumber(r.amount));
  $('questRewardsPanel').querySelector('h3').textContent=worldQuestId?'Nagroda:':'Nagrody i skutki etapu';
  $('questRewardTiming').textContent=q?.rewardOnClear?'Nagrody są przyznawane po zaliczeniu wspinaczki.':'';
  const upgrade=q?.started&&q.requirement==='upgrade',loaded=upgrade&&upgradeSelection?.character===id()&&upgradeSelection.quest===q.id&&upgradeSelection.step===q.stepIndex;
@@ -2644,7 +2643,7 @@ async function showTrainingPreview(){
  if(view?.training)return;
  host.textContent='—';
  if(!character||!api.authenticated()||!attribute||!hours||view?.training)return;
- try{const {preview}=await api.previewTraining(character,attribute,hours);if(serial===previewSerial&&id()===character&&!view?.training)host.textContent=(labels[attribute]??attribute)+' +'+preview.reward;}
+ try{const {preview}=await api.previewTraining(character,attribute,hours);if(serial===previewSerial&&id()===character&&!view?.training)host.textContent=(labels[attribute]??attribute)+' +'+displayNumber(preview.reward);}
  catch{if(serial===previewSerial)host.textContent='Podgląd nagrody niedostępny.';}
 }
 $('attribute').addEventListener('change',showTrainingPreview);
@@ -2760,7 +2759,7 @@ function openDuelReplay(battle,opponent){
   if(side==='enemy'&&!battle.fame)portrait.append(enemyPortrait(name,''));
   else portrait.textContent=name.slice(0,1).toUpperCase();
   const info=document.createElement('div');info.className='story-info';
-  info.textContent=[meta?.level!=null?'Poziom '+meta.level:null,meta?.race,Number.isFinite(state.power)?'Moc: '+displayNumber(Math.round(state.power)):null].filter(Boolean).join(' · ');
+  info.textContent=[meta?.level!=null?'Poziom '+meta.level:null,meta?.race,Number.isFinite(state.power)?'Moc: '+displayNumber(state.power):null].filter(Boolean).join(' · ');
   const vitals=document.createElement('div');vitals.className='story-info';
   const meters=['hp','ki'].map(kind=>{
    const label=document.createElement('label'),bar=document.createElement('progress'),value=document.createElement('span');
@@ -2775,11 +2774,11 @@ function openDuelReplay(battle,opponent){
   });
   host.replaceChildren(portrait,info,vitals,status,...values.map(entry=>entry.row));
   return {name,setVitals(current){for(const {kind,bar,value} of meters){
-   bar.value=current[kind];value.textContent=kind.toUpperCase()+' '+Math.ceil(current[kind])+' / '+Math.ceil(start[side][kind]);
+   bar.value=current[kind];value.textContent=kind.toUpperCase()+' '+displayNumber(current[kind])+' / '+displayNumber(start[side][kind]);
   }},damage(event){
    const type=(event.kind==='technique'?1:0)+(event.critical?2:0);
-   totals[type]+=event.damage;values[type].value.textContent=displayNumber(Math.round(totals[type]));
-   values[4].value.textContent=displayNumber(Math.round(totals.reduce((sum,n)=>sum+n,0)));
+   totals[type]+=event.damage;values[type].value.textContent=displayNumber(totals[type]);
+   values[4].value.textContent=displayNumber(totals.reduce((sum,n)=>sum+n,0));
   },end(outcome){status.classList.add(outcome);status.textContent=outcomes[outcome];}};
  }
  const player=fighter($('storyPlayer'),'player',{name:view?.profile?.name,level:view?.profile?.level},battle.player);
@@ -3071,7 +3070,7 @@ function renderManualTower(tower,running){
   else{ctx.fillStyle=foe.boss?'#df7869':'#c4ac89';ctx.fillRect(380-size/4,y-size/2,size/2,size/2);}
  }
  if(dashSprite.complete&&dashSprite.naturalWidth)ctx.drawImage(dashSprite,0,96,80,96,342,175,76,91);
- $('manualTowerTarget').textContent=target?target.name+' · '+target.hp+'/'+target.max+' HP':'Brama otwarta';
+ $('manualTowerTarget').textContent=target?target.name+' · '+displayNumber(target.hp)+'/'+displayNumber(target.max)+' HP':'Brama otwarta';
  $('manualTowerWalk').disabled=$('manualTowerAttack').disabled=$('manualTowerWave').disabled=!running;
 }
 

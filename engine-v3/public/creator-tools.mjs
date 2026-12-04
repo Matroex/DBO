@@ -1,3 +1,4 @@
+import {displayNumber} from './display-number.mjs';
 import {confirmClick} from '/confirm-click.mjs';
 // Narzędzia Panelu Twórcy dobudowane do edytorów: kopiowanie, wycofywanie, miejsca użycia,
 // podglądy, mapy oraz wydanie (porównanie, publikacja, historia).
@@ -172,7 +173,7 @@ export function createCreatorTools(app){
   },
   craftPreview(recipe){
    if(!recipe)return '';
-   return 'Koszt: '+recipe.gold+' '+currencyNames[recipe.currency??'gold']+' · szansa '+recipe.chance+'%'+(recipe.minSmithLevel>1?' · od '+recipe.minSmithLevel+'. poziomu kowalstwa':'')+' · składniki: '+(recipe.materials.map(m=>itemName(m.id)+' ×'+m.count).join(', ')||'brak')+' · porażka: koszt i składniki przepadają'+(recipe.outputs?' · wynik: '+(recipe.outputs.map(itemName).join(' / ')||'brak'):'');
+   return 'Koszt: '+displayNumber(recipe.gold)+' '+currencyNames[recipe.currency??'gold']+' · szansa '+displayNumber(recipe.chance)+'%'+(recipe.minSmithLevel>1?' · od '+recipe.minSmithLevel+'. poziomu kowalstwa':'')+' · składniki: '+(recipe.materials.map(m=>itemName(m.id)+' ×'+m.count).join(', ')||'brak')+' · porażka: koszt i składniki przepadają'+(recipe.outputs?' · wynik: '+(recipe.outputs.map(itemName).join(' / ')||'brak'):'');
   }
  };
 }

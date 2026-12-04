@@ -1,3 +1,4 @@
+import {displayNumber} from './display-number.mjs';
 import {confirmClick} from '/confirm-click.mjs';
 import {createShell} from '/creator-shell.mjs';
 import {picture} from '/creator-gallery.mjs';
@@ -455,7 +456,7 @@ function renderPlanPool(){
 function renderPlanRange(){
  const key=el('planBonusSelect').value,d=planCatalog[key],r=planWorking?.ranges?.[key]??d;
  for(const [id,k] of [['planMin','min'],['planMax','max']]){const input=el(id);input.value=r?.[k]??'';input.step=d?String(1/d.scale):'1';input.max='1000000';}
- el('planRangeHint').textContent=d?'Domyślnie: '+d.min+' – '+d.max+(planWorking?.ranges?.[key]?' · zakres własny':''):'';
+ el('planRangeHint').textContent=d?'Domyślnie: '+displayNumber(d.min)+' – '+displayNumber(d.max)+(planWorking?.ranges?.[key]?' · zakres własny':''):'';
 }
 function planControls(){
  const disabled=busy||!editable()||!planWorking;
@@ -637,7 +638,7 @@ el('itemPreviewRun').onclick=()=>void run(async()=>{
  const table=document.createElement('table');table.style.width='100%';const header=table.createTHead().insertRow();
  for(const label of ['Bonus','Bazowo','Po przeliczeniu']){const cell=document.createElement('th');cell.textContent=label;header.append(cell);}
  const tbody=table.createTBody(),keys=[...new Set([...Object.keys(result.base),...Object.keys(result.resolved)])];
- for(const key of keys){const row=tbody.insertRow();for(const value of [itemBasicBonuses[key]??planCatalog[key]?.label??key,result.base[key]??0,result.resolved[key]??0])row.insertCell().textContent=String(value);}
+ for(const key of keys){const row=tbody.insertRow();for(const value of [itemBasicBonuses[key]??planCatalog[key]?.label??key,result.base[key]??0,result.resolved[key]??0])row.insertCell().textContent=displayNumber(value);}
  host.append(table);
 });
 
@@ -665,7 +666,7 @@ function craftOutputCompatible(d){
 }
 function craftSummary(){
  const r=craftWorking;
- el('craftSummary').textContent=creator.craftPreview(r)+(r?.outputs.length?' · szansa na konkretny wynik: '+(r.chance/r.outputs.length).toFixed(3)+'%':'');
+ el('craftSummary').textContent=creator.craftPreview(r)+(r?.outputs.length?' · szansa na konkretny wynik: '+displayNumber(r.chance/r.outputs.length)+'%':'');
 }
 function renderCraftRows(){
  const mh=el('craftMaterials'),oh=el('craftOutputs');mh.replaceChildren();oh.replaceChildren();
@@ -845,7 +846,7 @@ function smithNumber(parent,label,value,min,max,step,write){
 }
 function smithSummary(){
  const r=smithWorking;
- el('smithRulesSummary').textContent=r?'Całkowite EXP do maksymalnego poziomu: '+(r.experiencePerLevel*r.maxLevel*(r.maxLevel-1)/2).toLocaleString('pl-PL')+' · Poziom 1 → 2: '+r.experiencePerLevel+' EXP':'Brak konfiguracji profesji w tej wersji.';
+ el('smithRulesSummary').textContent=r?'Całkowite EXP do maksymalnego poziomu: '+displayNumber(r.experiencePerLevel*r.maxLevel*(r.maxLevel-1)/2)+' · Poziom 1 → 2: '+displayNumber(r.experiencePerLevel)+' EXP':'Brak konfiguracji profesji w tej wersji.';
 }
 function renderSmithEditor(){
  const general=el('smithGeneral'),checkpoints=el('smithCheckpoints'),craft=el('smithCraftExperience'),quality=el('smithQualityExperience');

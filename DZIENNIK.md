@@ -22,6 +22,23 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-04 — ChatGPT — całkowite wartości w grze wdrożone na stagingu
+- Gałąź i commit: Enginev3, niezacommitowane.
+- Zrobione: wspólne zaokrąglanie wartości wyświetlanych w HUD, statystykach, walce, dymkach przedmiotów, technikach, rozwoju duchowym, na rynku, w kowalstwie i podglądach kreatora. Obliczenia i pola edycji zachowują precyzję.
+- Sprawdzone: npm test 529/529, oba kontenery healthy, /api/v1/ready, /play i /smith zwracają 200, zgodne SHA-256 serwowanych modułów. Próba w Chromium z modułami stagingu potwierdziła całkowite HP, KI, obrażenia i bonusy przedmiotów. Ekrany po zalogowaniu nie były sprawdzane.
+- Kopia: C:/Users/mateu/DBO-kopie/dboidle-przed-zaokragleniem-20261204-212242.dump. Poprzedni obraz: engine-v3-engine:przed-zaokragleniem.
+
+## 2026-12-04 — ChatGPT — okrągłe smocze kule EXP wdrożone na stagingu
+- Gałąź i commit: Enginev3, niezacommitowane.
+- Zrobione: kopia bazy dboidle, oznaczenie poprzedniego obrazu jako engine-v3-engine:przed-kulami-exp i przebudowa stagingu.
+- Sprawdzone: pg_restore odczytał spis kopii, engine i postgres są healthy, /api/v1/ready i /play zwracają 200, SHA-256 serwowanego CSS zgadza się z repozytorium. Przeglądarka załadowała reguły proporcji 1:1 i gwiazdki 9 px. Widok po zalogowaniu nie był sprawdzany.
+- Kopia: C:/Users/mateu/DBO-kopie/dboidle-przed-kulami-exp-20261204-211537.dump.
+
+## 2026-12-04 — ChatGPT — okrągłe smocze kule wskaźnika EXP
+- Gałąź i commit: Enginev3, niezacommitowane.
+- Zrobione: przywrócono gwiazdki 9 px jak w origin/main i ograniczono wpływ wysokości tekstu na proporcje kul w `engine-v3/public/engine-atlas.css`.
+- Sprawdzone: porównanie z origin/main w Chromium na testowym HUD. Wszystkie 10 kul mieści się w rzędzie i zachowuje proporcje 1:1 przy szerokościach 1280, 390 i 320 px. Przy 1280 i 390 px wymiary wynoszą 16 × 16 px, jak w main.
+
 ## 2026-12-04 — ChatGPT — szerokość nagłówka misji wdrożona na stagingu
 - Gałąź i commit: Enginev3, niezacommitowane.
 - Zrobione: po restarcie Codexa wykonano kopię dboidle, oznaczono poprzedni obraz jako engine-v3-engine:przed-wdrozeniem i przebudowano staging. Brak nowych plików migracji.

@@ -1,3 +1,4 @@
+import {displayNumber} from './display-number.mjs';
 import {bagPage} from '/inventory-view.mjs';
 import {bindTooltip,hideItemPopups,positionPopup,setDragging,itemArtMarkup} from '/legacy-ui.mjs';
 // Dymki przedmiotów jak w main: plecak, kapsuła i wynik; poziom postaci pochodzi z rodzica.
@@ -85,7 +86,6 @@ const craftMode = () => operation.value === 'crafting';
 const upgradeMode = () => operation.value === 'upgrades';
 let selectedId = '';
 const selection = () => craftMode() ? (view?.recipes ?? []).find(r => r.id === craftFilter.recipe) : view?.items?.find(entry => entry.id === selectedId);
-const number = new Intl.NumberFormat('pl-PL', {maximumFractionDigits: 2});
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 
 async function request(path, method = 'GET', data) {
@@ -110,9 +110,9 @@ function statRows(current,next,rowClass){
   const num=(obj,key)=>Number.isFinite(Number(obj?.[key]))?Number(obj[key]):0;
   const display=(obj,keys,unit)=>{
     if(!obj)return '—';
-    if(unit==='range')return '+'+number.format(num(obj,keys[0]))+'–'+number.format(num(obj,keys[1]));
+    if(unit==='range')return '+'+displayNumber(num(obj,keys[0]))+'–'+displayNumber(num(obj,keys[1]));
     const key=keys.find(k=>num(current,k)!==0||num(next,k)!==0)||keys[0];
-    return (num(obj,key)>=0?'+':'')+number.format(num(obj,key))+(unit==='%'?'%':'');
+    return (num(obj,key)>=0?'+':'')+displayNumber(num(obj,key))+(unit==='%'?'%':'');
   };
   const rows=[];
   for(const [label,keys,unit] of statDefs){
@@ -189,7 +189,7 @@ function renderUpgrade(){
   const cards=(materials.length?materials:[{name:'Smoczy pył',image:'assets/items/pyl-smoczych-kul.png',count:null,available:null}]).map(m=>m);
   while(cards.length<3)cards.push(null);
   const materialHtml=cards.map((m,index)=>m
-    ?`<div class="dbi-upgrade-mat-tile${index===0?' dbi-upgrade-dust':' dbi-material-slot'}" title="${esc(m.name)}${m.count===null?'':': '+esc(m.available)+' / '+esc(m.count)}">${itemArt(m.image)||'<span class="dbi-upgrade-mat-no-icon" aria-hidden="true">✧</span>'}<span class="dbi-upgrade-mat-meta"><b>${esc(m.name)}</b><small class="${m.count!==null&&BigInt(m.available)<BigInt(m.count)?'is-missing':''}">${m.count===null?'—':esc(number.format(BigInt(m.available)))+' / '+esc(number.format(BigInt(m.count)))}</small></span></div>`
+    ?`<div class="dbi-upgrade-mat-tile${index===0?' dbi-upgrade-dust':' dbi-material-slot'}" title="${esc(m.name)}${m.count===null?'':': '+esc(m.available)+' / '+esc(m.count)}">${itemArt(m.image)||'<span class="dbi-upgrade-mat-no-icon" aria-hidden="true">✧</span>'}<span class="dbi-upgrade-mat-meta"><b>${esc(m.name)}</b><small class="${m.count!==null&&BigInt(m.available)<BigInt(m.count)?'is-missing':''}">${m.count===null?'—':esc(displayNumber(BigInt(m.available)))+' / '+esc(displayNumber(BigInt(m.count)))}</small></span></div>`
     :`<div class="dbi-upgrade-mat-tile dbi-upgrade-mat-blank" aria-label="Dodatkowy materiał nie jest wymagany"><span class="dbi-upgrade-mat-no-icon" aria-hidden="true">—</span><span class="dbi-upgrade-mat-meta"><b>Nie wymagany</b><small>—</small></span></div>`).join('');
   const chance=quote?Math.max(0,Math.min(100,Number(quote.chance))):0;
   const success=visual?.result==='success';
@@ -218,12 +218,12 @@ function renderUpgrade(){
      <div class="dbi-upgrade-stat-list">${stats}</div>
     </section>
     <section class="dbi-upgrade-card dbi-upgrade-chance">
-     <h3><span>Szansa powodzenia</span><strong>${quote?esc(number.format(quote.chance))+'%':'—'}</strong></h3>
-     <div class="dbi-upgrade-progress" role="meter" aria-label="Szansa powodzenia" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${chance}"><span style="width:${chance}%"></span></div>
+     <h3><span>Szansa powodzenia</span><strong>${quote?esc(displayNumber(quote.chance))+'%':'—'}</strong></h3>
+     <div class="dbi-upgrade-progress" role="meter" aria-label="Szansa powodzenia" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${displayNumber(chance)}"><span style="width:${chance}%"></span></div>
     </section>
     <section class="dbi-upgrade-card dbi-upgrade-cost">
      <h3><span>Koszt ulepszenia</span></h3>
-     <div class="dbi-upgrade-cost-row"><span><img src="/engine-art/ui/gold.png" alt=""> ${esc(currencyName(quote))}</span><strong style="${enoughGold?'':'color:#ffad96!important'}">${quote&&BigInt(quote.gold)>0n?esc(number.format(BigInt(quote.gold)))+(enoughGold?'':' · Za mało środków'):'Nie jest wymagane'}</strong></div>
+     <div class="dbi-upgrade-cost-row"><span><img src="/engine-art/ui/gold.png" alt=""> ${esc(currencyName(quote))}</span><strong style="${enoughGold?'':'color:#ffad96!important'}">${quote&&BigInt(quote.gold)>0n?esc(displayNumber(BigInt(quote.gold)))+(enoughGold?'':' · Za mało środków'):'Nie jest wymagane'}</strong></div>
     </section>
     <section class="dbi-upgrade-card dbi-upgrade-materials-card">
      <h3><span>Wymagane materiały</span></h3>
@@ -260,7 +260,7 @@ function renderForge(){
   const craft=craftMode(),options=craft?craftOptions():null;
   const host=find('forgeView'),entry=selection();
   const p=view?.profession,visual=smithVisual&&smithVisual.operation===operation.value?smithVisual:null;
-  const percent=p?.needed?Math.floor(Number(p.experience)/Number(p.needed)*100):100;
+  const percent=p?.needed?Number(p.experience)/Number(p.needed)*100:100;
   const crafted=craft?view?.pending:null;
   const quote=craft?entry:entry?.quote;
   const materials=craft?(entry?.materials??[]).map(m=>({...m,name:m.name??m.id})):(entry?.materials??[]);
@@ -299,7 +299,7 @@ function renderForge(){
      <div class="dbi-forge-material ${m?(m.available===undefined||BigInt(m.available)>=BigInt(m.count)?'is-ready':'is-missing'):'is-empty'}">
       <div class="dbi-smith-slot">${m?(itemArt(m.image)||'<span class="dbi-forge-blank-slot" aria-hidden="true">✧</span>'):'<span class="dbi-forge-blank-slot" aria-hidden="true">+</span>'}</div>
       <span class="dbi-forge-material-name">${m?esc(m.name):'—'}</span>
-      <strong class="dbi-forge-material-count">${m?(m.available===undefined?esc(m.count):esc(number.format(BigInt(m.available)))+' / '+esc(number.format(BigInt(m.count)))):'—'}</strong>
+      <strong class="dbi-forge-material-count">${m?(m.available===undefined?esc(m.count):esc(displayNumber(BigInt(m.available)))+' / '+esc(displayNumber(BigInt(m.count)))):'—'}</strong>
      </div>`).join('');
   const message=lost()?'Wynik próby nie dotarł. Kliknij ponownie, aby go sprawdzić.':forgeMessage||(craft?'':'Kliknij przedmiot dwukrotnie lub przeciągnij go do okienka jakości.');
   const bag=inventoryHtml(new Set(craft?[]:(view?.items??[]).map(row=>row.id)));
@@ -312,8 +312,8 @@ function renderForge(){
   </nav>
   <section class="dbi-smith-panel dbi-forge-progress" aria-label="Poziom Kowalstwa">
    <div class="dbi-smith-level-line"><span class="dbi-smith-level">⚒ Poziom Kowalstwa: ${esc(p?.level??1)}</span>
-    <div class="dbi-smith-milestones">${(view?.checkpoints??[]).map(c=>`<button type="button" data-smith-checkpoint="${esc(c.level)}" data-label="${esc(c.label+': +'+c.bonus+c.unit)}" class="${p?.level>=c.level?'is-earned':''}" aria-label="Poziom ${esc(c.level)}. ${esc(c.label+': +'+c.bonus+c.unit)}. ${p?.level>=c.level?'Zdobyty':'Do zdobycia'}">${esc(c.level)}</button>`).join('')}</div></div>
-   <div class="dbi-smith-progress-line"><strong>Pasek postępu:</strong><div class="dbi-smith-progress" aria-label="Postęp Kowalstwa"><span style="width:${Math.max(0,Math.min(100,percent))}%"></span><small>${p?.needed?esc(number.format(p.experience))+' / '+esc(number.format(p.needed))+' ('+percent+'%)':'Maksymalny poziom'}</small></div></div>
+    <div class="dbi-smith-milestones">${(view?.checkpoints??[]).map(c=>`<button type="button" data-smith-checkpoint="${esc(c.level)}" data-label="${esc(c.label+': +'+displayNumber(c.bonus)+c.unit)}" class="${p?.level>=c.level?'is-earned':''}" aria-label="Poziom ${esc(c.level)}. ${esc(c.label+': +'+displayNumber(c.bonus)+c.unit)}. ${p?.level>=c.level?'Zdobyty':'Do zdobycia'}">${esc(c.level)}</button>`).join('')}</div></div>
+   <div class="dbi-smith-progress-line"><strong>Pasek postępu:</strong><div class="dbi-smith-progress" aria-label="Postęp Kowalstwa"><span style="width:${Math.max(0,Math.min(100,percent))}%"></span><small>${p?.needed?esc(displayNumber(p.experience))+' / '+esc(displayNumber(p.needed))+' ('+displayNumber(percent)+'%)':'Maksymalny poziom'}</small></div></div>
   </section>
   <div class="dbi-smith-main dbi-forge-grid">
    <div class="dbi-smith-work dbi-forge-work">
@@ -331,8 +331,8 @@ function renderForge(){
       <div class="dbi-forge-resource-line">
        <div class="dbi-smith-materials dbi-forge-materials">${slots}</div>
        <div class="dbi-forge-costs">
-        <div class="dbi-forge-cost"><span>${quote?.currency?'Koszt: '+esc(currencyName(quote)):'Koszt złota'}</span><strong>${quote?esc(number.format(BigInt(quote.gold))):'—'}</strong></div>
-        <div class="dbi-forge-cost"><span>Szansa powodzenia</span><strong>${quote?esc(number.format(quote.chance))+'%':'—'}</strong></div>
+        <div class="dbi-forge-cost"><span>${quote?.currency?'Koszt: '+esc(currencyName(quote)):'Koszt złota'}</span><strong>${quote?esc(displayNumber(BigInt(quote.gold))):'—'}</strong></div>
+        <div class="dbi-forge-cost"><span>Szansa powodzenia</span><strong>${quote?esc(displayNumber(quote.chance))+'%':'—'}</strong></div>
        </div>
       </div>
      </section>

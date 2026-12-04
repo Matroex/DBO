@@ -1,3 +1,4 @@
+import {displayNumber} from './display-number.mjs';
 import {confirmClick} from '/confirm-click.mjs';
 import {MapPickupSession} from '/world-lab/map-pickup-session.mjs';
 import {openTowerDialog} from '/world-lab/tower-dialog.mjs';
@@ -63,7 +64,7 @@ function renderPickups(){
  el('pickupRefresh').disabled=busy||!token||!el('character').value;
  el('pickupCollect').disabled=busy||!nearest;
  el('pickupHint').textContent=nearest?'Naciśnij E, aby podnieść: '+nearest.name+' ×'+nearest.amount:p?'Mapa: '+p.mapId+' — brak przedmiotów w zasięgu.':'Odśwież pozycję postaci.';
- el('pickupList').replaceChildren(...items.map(item=>{const li=document.createElement('li');li.textContent=item.name+' ×'+item.amount+' ('+item.x+', '+item.y+')';return li;}));
+ el('pickupList').replaceChildren(...items.map(item=>{const li=document.createElement('li');li.textContent=item.name+' ×'+item.amount+' ('+displayNumber(item.x)+' / '+displayNumber(item.y)+')';return li;}));
  const canvas=el('pickupWorld'),ctx=canvas.getContext('2d'),cx=canvas.width/2,cy=canvas.height/2;
  ctx.fillStyle='#203746';ctx.fillRect(0,0,canvas.width,canvas.height);
  if(!p)return;
@@ -131,7 +132,7 @@ el('layoutOpen').onclick=async()=>{
   if(data.moves.length!==21)throw Error('invalid_combat_layout');
   const names={ogluszenie:'Ogłuszenie',bron:'Broń się',uderzenie:'Uderzenie KI',krwawe:'Krwawe uderzenie'};
   const choices=[['','Atak zwykły'],...data.techniques.map(t=>['tech:'+t.id,t.name]),...data.skills.map(s=>['skill:'+s.id,(names[s.id]??s.id)+' (poz. '+s.rank+')'])];
-  for(const t of data.techniques){const li=document.createElement('li');li.textContent=t.name+' · KI: '+t.cost+' · obrażenia bazowe: '+t.baseDamage+' · odnowienie: '+t.cooldownMs/1000+' s';dialog.querySelector('[data-techniques]').append(li);}
+  for(const t of data.techniques){const li=document.createElement('li');li.textContent=t.name+' · KI: '+displayNumber(t.cost)+' · obrażenia bazowe: '+displayNumber(t.baseDamage)+' · odnowienie: '+displayNumber(t.cooldownMs/1000)+' s';dialog.querySelector('[data-techniques]').append(li);}
   for(let i=0;i<21;i++){const label=document.createElement('label'),select=document.createElement('select');label.textContent='Runda '+(i+1);select.replaceChildren(...choices.map(([v,n])=>new Option(n,v)));
    if(data.moves[i]&&!choices.some(([v])=>v===data.moves[i]))select.add(new Option('Niedostępna akcja: '+data.moves[i],data.moves[i]));
    select.value=data.moves[i]??'';select.onchange=()=>{dirty=true;render();};label.append(select);rounds.append(label);selects.push(select);
