@@ -858,7 +858,7 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 #game .engine-quest-card{display:block;width:100%;margin:6px 0;text-align:left;padding:12px;background:#152b41;border:1px solid #607d99;color:#e8edf5}
 #game .engine-quest-card[aria-pressed=true]{border-color:#e5b36b;background:linear-gradient(105deg,#5e3c24,#14283b);color:#ffe3ac}
 #game #questCommands{border:1px solid #8e764f;padding:18px;min-width:0}
-#game #questTitle{font:700 22px Georgia,serif;color:#f5d295;padding:0 9px}
+#game #questTitle{box-sizing:border-box;width:100%;overflow-wrap:anywhere;font:700 22px Georgia,serif;color:#f5d295;padding:0 9px}
 #game #questStage{color:#d3b77e;font-size:13px}
 #game #questPortrait:not([hidden]){display:flex;align-items:center;gap:14px;color:#f6d39a}
 #game #questPortrait img{width:88px;height:88px;object-fit:contain}

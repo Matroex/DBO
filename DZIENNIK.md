@@ -22,6 +22,18 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-04 — ChatGPT — szerokość nagłówka misji wdrożona na stagingu
+- Gałąź i commit: Enginev3, niezacommitowane.
+- Zrobione: po restarcie Codexa wykonano kopię dboidle, oznaczono poprzedni obraz jako engine-v3-engine:przed-wdrozeniem i przebudowano staging. Brak nowych plików migracji.
+- Sprawdzone: pg_restore odczytał spis kopii, engine i postgres są healthy, /api/v1/ready i /play zwróciły 200, SHA-256 serwowanego CSS zgadza się z repozytorium. Przeglądarka potwierdziła width: 100% i overflow-wrap: anywhere dla nagłówka. Widok zalogowanej gry nie był sprawdzany. Logi startu odczytano po ponowieniu poza sandboxem.
+- Kopia: C:/Users/mateu/DBO-kopie/dboidle-przed-wdrozeniem-20261204-210618.dump.
+
+## 2026-12-04 - ChatGPT - szerokość nagłówka misji
+- Gałąź i commit: Enginev3, niezacommitowane.
+- Zrobione: nagłówek rozmowy zajmuje szerokość opisu misji, a długie tytuły zawijają się w panelu. Zmieniono `engine-v3/public/engine-atlas.css`.
+- Sprawdzone: pomiar nagłówka i opisu w przeglądarce w układzie mapy oraz dziennika przy 1280 i 390 px, testy celu misji (3/3).
+- Zostało: wdrożenie i weryfikacja w grze na :3000. Docker odmówił dostępu, a serwer nadal podaje poprzedni arkusz stylów.
+
 ## 2026-12-04 — Claude — serwer wyłączony na prośbę właściciela; stan na koniec dnia
 - Gałąź i commit: Enginev3; ostatni kod w grze to 87ccefb, wypchnięty wraz z dziennikiem do 81ce10a.
 - Zrobione: `docker compose --profile staging stop` w engine-v3 (bez `down -v`). Wolumen engine-v3_dboidle_pg i wszystkie dane zostały. :3000 nie odpowiada.
