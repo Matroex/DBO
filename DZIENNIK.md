@@ -22,6 +22,12 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-04 — Claude — avatar wdrożony do lokalnej gry
+- Gałąź i commit: Enginev3, 74dfeb9 (wypchnięty).
+- Zrobione: na polecenie właściciela kopia bazy i przebudowa gry na :3000. Zastosowana migracja 109_character_avatars.
+- Sprawdzone: odtworzenie kopii w osobnym kontenerze (liczności zgodne) i próba migracji 109 na niej, /ready, strony, trasa avatara (404 dla braku, 401 bez logowania), liczności po wdrożeniu bez zmian. Na konto właściciela nie logowano się.
+- Zostało / uwagi dla drugiego: kopia C:/Users/mateu/DBO-kopie/dboidle-przed-avatarem-20261204-030232.dump, poprzedni obraz engine-v3-engine:przed-avatarem. Uwaga: stary obraz sam nie wystartuje na bazie z migracją 109 (readiness odrzuca nieznaną migrację). Wynik CI na GitHubie nie był sprawdzany.
+
 ## 2026-12-04 — Claude — avatar postaci (PNG 170×170)
 - Gałąź i commit: Enginev3, niezacommitowane. Gra na :3000 bez zmian (nie wdrożone).
 - Zrobione: wgrywanie, zmiana i usuwanie avatara (kwadrat w nagłówku i „Profil Postaci”), widoczny też w wyborze postaci. Zapis w bazie, nie w folderze (przetrwa przebudowę, jest w pg_dump). Nowa migracja 109_character_avatars. Po przeglądzie naprawiono lukę w sprawdzaniu PNG: drugi nagłówek IHDR omijał limit wymiarów (dotyczyło też grafik GM).
