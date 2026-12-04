@@ -22,6 +22,12 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-04 — Claude — większy avatar w profilu wdrożony do lokalnej gry
+- Gałąź i commit: Enginev3, 87ccefb (wypchnięty).
+- Zrobione: na polecenie właściciela kopia bazy i przebudowa gry na :3000. Brak nowych migracji.
+- Sprawdzone: odtworzenie kopii w osobnym kontenerze (liczności zgodne), /ready, nowy play.css serwowany, wgrany wcześniej avatar dostępny po przebudowie, brak błędów w logu. Na konto właściciela nie logowano się.
+- Zostało / uwagi dla drugiego: kopia C:/Users/mateu/DBO-kopie/dboidle-przed-ramka-avatara-20261204-031052.dump, poprzedni obraz engine-v3-engine:przed-ramka-avatara. Wynik CI na GitHubie nie był sprawdzany.
+
 ## 2026-12-04 — Claude — avatar wypełnia całe okno w profilu
 - Gałąź i commit: Enginev3, niezacommitowane. Gra na :3000 bez zmian (nie wdrożone).
 - Zrobione: wgrany avatar nie siedzi już w kółku na literę (138 px), tylko zajmuje całą kwadratową ramkę „AWATAR” (do 440 px).
