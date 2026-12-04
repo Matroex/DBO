@@ -22,6 +22,12 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-04 — Claude — ostrzeżenie o niezapisanej mapie wdrożone do lokalnej gry
+- Gałąź i commit: Enginev3, dea31a2 (wypchnięty).
+- Zrobione: na polecenie właściciela kopia bazy i przebudowa gry na :3000. Brak nowych migracji.
+- Sprawdzone: odtworzenie kopii w osobnym kontenerze (liczności zgodne), /ready, strony i nowy kod serwowane, API kreatora bez logowania 401, brak błędów w logu. Na konto właściciela nie logowano się.
+- Zostało / uwagi dla drugiego: kopia C:/Users/mateu/DBO-kopie/dboidle-przed-ostrzezeniem-map-20261204-010147.dump, poprzedni obraz engine-v3-engine:przed-ostrzezeniem-map. Szkic map z NPC na `island` nadal nieopublikowany. Wynik CI na GitHubie nie był sprawdzany.
+
 ## 2026-12-04 — Claude — publikacja ostrzega o niezapisanej mapie i sama tworzy szkic
 - Gałąź i commit: Enginev3, niezacommitowane. Gra na :3000 bez zmian (nie wdrożone).
 - Przyczyna zgłoszenia „opublikowałem, a NPC się nie zmienił”: mapę zapisano po publikacji, a panel o tym nie ostrzegł.
