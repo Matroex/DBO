@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-04 — Claude — avatar wypełnia całe okno w profilu
+- Gałąź i commit: Enginev3, niezacommitowane. Gra na :3000 bez zmian (nie wdrożone).
+- Zrobione: wgrany avatar nie siedzi już w kółku na literę (138 px), tylko zajmuje całą kwadratową ramkę „AWATAR” (do 440 px).
+- Pliki: engine-v3/public/play.css, test/online-process-db.integration.mjs.
+- Sprawdzone: test przeglądarkowy na osobnej bazie (PASS), rozmiar obrazka równy ramce przy szerokościach 1280, 900 i 390, obejrzane zrzuty.
+- Zostało / uwagi dla drugiego: plik 170×170 jest powiększany, więc w dużej ramce bywa lekko miękki.
+
 ## 2026-12-04 — Claude — avatar wdrożony do lokalnej gry
 - Gałąź i commit: Enginev3, 74dfeb9 (wypchnięty).
 - Zrobione: na polecenie właściciela kopia bazy i przebudowa gry na :3000. Zastosowana migracja 109_character_avatars.

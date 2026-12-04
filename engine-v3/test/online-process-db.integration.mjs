@@ -516,6 +516,14 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.locator('#nav').getByText('Postać',{exact:true}).click();
   await page.getByRole('button',{name:'Profil Postaci'}).click();
   await loaded('#profileAvatar img');
+  // Avatar ma wypełniać całe okno na szerokim i wąskim ekranie, a nie siedzieć w kółku na literę.
+  const size=page.viewportSize();
+  for(const [width,height] of [[size.width,size.height],[390,844],[900,800]]){
+   await page.setViewportSize({width,height});
+   const [frame,image]=await Promise.all(['.character-portrait-frame:has(#profileAvatar)','#profileAvatar img'].map(s=>page.locator(s).boundingBox()));
+   assert.ok(image.width>=frame.width-4&&image.height>=frame.height-4&&Math.abs(image.width-image.height)<2,JSON.stringify({width,frame,image}));
+  }
+  await page.setViewportSize(size);
   await confirmTwice(page.locator('#avatarRemove'));
   await page.getByText('Usunięto avatar.',{exact:true}).waitFor();
   assert.equal(await page.locator('#hudAvatar img,#profileAvatar img').count(),0);
