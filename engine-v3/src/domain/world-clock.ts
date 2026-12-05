@@ -1,4 +1,4 @@
-export const WORLD_CLOCK={maxDurationMs:43200000,regenMs:5000,beanCheckMs:1000,normalBaseMs:3000,bossBaseMs:2000,minEnemyMs:1500,speedFactor:.01,minHeroMs:100,maxEventsPerBatch:150000} as const;
+export const WORLD_CLOCK={firstHeroAttackMs:500,maxDurationMs:43200000,regenMs:5000,beanCheckMs:1000,normalBaseMs:3000,bossBaseMs:2000,minEnemyMs:1500,speedFactor:.01,minHeroMs:100,maxEventsPerBatch:150000} as const;
 export const legacyWorldClockRules=Object.freeze({"maxDurationMs":43200000,"regenMs":5000,"beanCheckMs":1000,"normalBaseMs":3000,"bossBaseMs":2000,"minEnemyMs":1500,"speedFactor":0.01,"minHeroMs":100,"greenAttackSpeedPct":100});
 export type WorldClockRules={maxDurationMs:number;regenMs:number;beanCheckMs:number;normalBaseMs:number;bossBaseMs:number;minEnemyMs:number;speedFactor:number;minHeroMs:number;greenAttackSpeedPct:number};
 export function validateWorldClockRules(input:unknown):WorldClockRules{

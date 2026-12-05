@@ -1,4 +1,5 @@
 import {displayNumber} from './display-number.mjs';
+import {itemCategoryLabels} from './item-categories.mjs';
 // Wspólne elementy interfejsu przedmiotów z gałęzi main (js/app.js): dymek przedmiotu,
 // menu kontekstowe, grafika z efektem +8/+9 i opisy bonusów planów, czipów oraz znaków.
 // Dane liczy serwer Engine v3 (inventory item.view); ten moduł jedynie je wyświetla.
@@ -99,12 +100,15 @@ export function itemArtMarkup(row){
 const isMaterialSlot=slot=>slot==='materiał'||slot==='quest'||slot==='uzytkowy';
 export function tooltipMarkup(row,{level=1}={}){
  const d=row.definition??{},qi=qualityIndex(row.quality_id),q=QUALITY[qi],view=row.view;
+ const categories=(d.categories??[]).map(id=>itemCategoryLabels[id]).filter(Boolean);
+ const categoryLine=categories.length?'<div class="tip-level">'+esc(categories.join(' / '))+'</div>':'';
  const usable=!!d.usable||d.slot==='uzytkowy';
  const material=d.slot==='materiał'||d.slot==='quest';
  const name=(d.name??row.definition_id)+(usable||material||d.stackable!==false?'':' +'+Number(row.upgrade_level||0));
  if(usable||material||!view){
   return `<div class="tip-name quality-text-${qi}">${esc(name)}</div>
   <div class="tip-icon">${itemArtMarkup(row)}</div>
+  ${categoryLine}
   <div class="tip-description">${esc(d.description||'Przedmiot użytkowy.')}</div>
   <div class="tip-bottom"><span>${esc(row.definition_id==='pierscien-ojca'?'Przedmiot misji':row.definition_id?.startsWith('zen-bean-')?'użytkowy':d.slot)}</span><strong class="quality-text-${qi}">${esc(q).toUpperCase()}</strong></div>`;
  }
@@ -130,6 +134,7 @@ export function tooltipMarkup(row,{level=1}={}){
  return `<div class="tip-name quality-text-${qi}">${esc(name)}</div>
  <div class="tip-icon">${itemArtMarkup(row)}</div>
  <div class="tip-level">${locked?'Od Poziomu: ':'Poziom: '}${required}</div>
+ ${categoryLine}
  ${d.requiredRace?'<div class="tip-level">Rasa: '+esc(raceLabel(d.requiredRace))+'</div>':''}
  <div class="tip-stats">${lines.join('')||'Brak statystyk podstawowych'}</div>
  <div class="tip-bottom"><span>${esc(d.slot)}</span><strong class="quality-text-${qi}">${esc(q).toUpperCase()}</strong></div>`;

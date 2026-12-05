@@ -1,14 +1,15 @@
 import {validateBonusMap} from '../../dist/domain/equipment-bonuses.js';
+import {equipmentSlots,isEquipmentSlot} from '../client/item-categories.mjs';
+export {isEquipmentSlot};
 export const qualityOrder=['common','uncommon','rare','epic','legendary'];
-export const itemSlots=['bron','opaska','kolczyki','naszyjnik','zbroja','rekawice','pas','pierscien','buty','energia','chi','symbol','stroj','esencja','scouter','materiał','uzytkowy','quest'];
-const equipmentSlots=new Set(itemSlots.filter(slot=>!['materiał','uzytkowy','quest'].includes(slot)));
-export const isEquipmentSlot=slot=>equipmentSlots.has(slot);
+export const itemSlots=[...equipmentSlots,'materiał','uzytkowy','quest'];
 export function validateItemDefinition(d){
  const need=v=>{if(!v)throw Error('invalid_content_definition');};
  need(d&&typeof d==='object'&&!Array.isArray(d));
  need(typeof d.name==='string'&&d.name.trim()&&d.name.length<=200);
  need(typeof d.slot==='string'&&d.slot.length<=64&&/^[\p{L}0-9_-]+$/u.test(d.slot));
  need(typeof d.stackable==='boolean');
+ need(d.category===undefined||isEquipmentSlot(d.slot)&&d.slot!=='bron'&&d.stackable===false&&['pvm','pvp'].includes(d.category));
  need(d.retired===undefined||typeof d.retired==='boolean');
  need(d.sell===undefined||Number.isSafeInteger(d.sell)&&d.sell>=0);
  need(d.sellable===undefined||typeof d.sellable==='boolean');
@@ -24,7 +25,7 @@ export function validateItemDefinition(d){
 // Structural changes require a dedicated inventory migration, not a balance edit.
 export function validateItemEdit(previous,next){
  validateItemDefinition(next);
- if(!previous||!Array.isArray(previous.qualityIds)||previous.slot!==next.slot||previous.stackable!==next.stackable||!previous.qualityIds.every(q=>next.qualityIds.includes(q)))throw Error('item_structure_conflict');
+ if(!previous||!Array.isArray(previous.qualityIds)||previous.slot!==next.slot||previous.stackable!==next.stackable||(previous.category??'pvm')!==(next.category??'pvm')||!previous.qualityIds.every(q=>next.qualityIds.includes(q)))throw Error('item_structure_conflict');
  return next;
 }
 

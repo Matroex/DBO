@@ -1,3 +1,4 @@
+import {itemCategoryLabels,itemCategories,fitsEquipmentSet,planSources,equipmentSlots as slots} from './item-categories.mjs';
 import {displayNumber} from './display-number.mjs';
 import {confirmClick} from '/confirm-click.mjs';
 import '/world-renderer.mjs';
@@ -22,12 +23,11 @@ let worldFormsOwner=null;
 for(const control of ['movementPad','worldPortalControls'])$('worldMapControls').append($(control));
 const labels={strength:'Siła',speed:'Szybkość',endurance:'Wytrzymałość',intelligence:'Inteligencja',ki:'KI',gold:'Złoto',zeni:'Zeni',dragon_coin:'Smocze monety'};
 const quality={common:'Pospolity',uncommon:'Zwyczajny',rare:'Rzadki',epic:'Epicki',legendary:'Legendarny'};
-const slots=['bron','opaska','kolczyki','naszyjnik','zbroja','rekawice','pas','pierscien','buty','energia','chi','symbol','stroj','esencja','scouter'];
 const options=(id,values)=>$(id).replaceChildren(...values.map(([value,label])=>new Option(label,value)));
 function preserveOptions(id,values){const previous=$(id).value;options(id,values);if(values.some(([value])=>value===previous))$(id).value=previous;}
 options('attribute',Object.entries(labels).slice(0,5));options('hours',[1,2,3,4,5,6].map(n=>[n,n]));options('minutes',[1,5,30,60,120].map(n=>[n,n===60?'1 godzina':n===120?'2 godziny':n+' minut']));$('minutes').value='60';options('slot',slots.map(s=>[s,s]));
 let quietRun=false,viewVersion=0,guildShown=false,mailShown=false;
-let busy=false,view=null,world=null,upgradeSelection=null,layout=null,lastActivityRefresh=0,lastBattleAttempt=0,battlePollPaused=false,lootRecovery=null,lootReceipt=null;
+let busy=false,view=null,world=null,upgradeSelection=null,layout=null,lastActivityRefresh=0,lastBattleAttempt=0,openingBattlePollAt=null,battlePollPaused=false,lootRecovery=null,lootReceipt=null;
 let battlePollTask=null;
 let restoring=false;
 const selectedQuest=()=>world?.catalog?.find(q=>q.id===$('questId').value);
@@ -1236,7 +1236,6 @@ function bagCell(item,index,tall,total){
  return cell;
 }
 let draggedBagItem=null,wornSlotPicked=false;
-const planSources=new Set(['reinforcement-plans','change-scroll','addition-chip','updating-chip']);
 const pendingPlanOps=new Map();
 // Cele dla przeciąganego planu/zwoju/czipu, wyliczone przez serwer (zielone = można użyć).
 let planTargets=null;
@@ -1273,14 +1272,20 @@ async function destroyInventoryItem(item){
 }
 // Stan przeciągania w plecaku (dbiBindSharedInventory w main).
 let bagDrag=null,tabHoverTimer=null;
+const bagCategory=$('bagCategory');
+bagCategory.replaceChildren(new Option('Wszystkie',''),...Object.entries(itemCategoryLabels).map(([id,label])=>new Option(label,id)));
+bagCategory.onchange=()=>{if(view)renderInventory();};
 function renderInventory(){
  if(bagDrag)return; // nie przebudowujemy plecaka w trakcie przeciągania (zakończyłoby natywny drag)
  const {inventory,profile}=view,items=inventory.items??[],loadout=$('set').value;
  const status=$('eqSelection');
+ const matchesCategory=item=>!bagCategory.value||(item.definition?.categories??itemCategories(item.definition_id,item.definition)).includes(bagCategory.value);
  function wear(item,slot){
   if(busy||!item||!slots.includes(slot))return;
   if(!canEquip(item,profile,loadout,slot,items)){
-   status.textContent=items.some(row=>row.equipment_slot===loadout+':'+slot)
+   status.textContent=!fitsEquipmentSet(item.definition_id,item.definition,loadout)
+    ?'Ten przedmiot nie pasuje do zestawu '+(loadout==='main'?'PvM.':'PvP.')
+    :items.some(row=>row.equipment_slot===loadout+':'+slot)
     ?'Ten slot jest zajęty. Zdejmij poprzedni przedmiot.'
     :profile.level<(item.definition?.requiredLevel??1)?'Wymagany poziom: '+item.definition.requiredLevel
     :item.definition?.requiredRace&&item.definition.requiredRace!==profile.race_id?'Wymagana rasa: '+item.definition.requiredRace
@@ -1292,7 +1297,7 @@ function renderInventory(){
  }
  const page=bagPage(items,Math.min(6,inventoryPage),inventory.capacity);inventoryPage=page.page;
  const describe=i=>(i.definition?.name??i.definition_id)+' +'+i.upgrade_level+' · '+(quality[i.quality_id]??i.quality_id)+' ×'+i.quantity;
- preserveOptions('item',[['','Wybierz przedmiot'],...page.items.map(i=>[i.id,describe(i)])]);
+ preserveOptions('item',[['','Wybierz przedmiot'],...page.items.filter(matchesCategory).map(i=>[i.id,describe(i)])]);
  const selected=page.items.find(i=>i.id===$('item').value);
  const bag=$('items');
  // Kliknięcie przedmiotu w plecaku (onClick w renderEquipment z main).
@@ -1300,7 +1305,7 @@ function renderInventory(){
   const d=item.definition??{};
   if(planSources.has(item.definition_id)){status.textContent=d.description||'';return;}
   if(isOpenable(item))return;
-  if(!slots.includes(d.slot)){status.textContent='Ten przedmiot jest nagrodą z zadania i nie można go założyć.';return;}
+  if(!slots.includes(d.slot)){status.textContent='Tego przedmiotu nie można założyć.';return;}
   if(profile.level<(d.requiredLevel??1)){status.textContent='Wymagany poziom: '+d.requiredLevel;return;}
   if(d.requiredRace&&d.requiredRace!==profile.race_id){status.textContent='Wymagana rasa: '+raceLabel(d.requiredRace)+'.';return;}
   if(items.some(row=>row.equipment_slot===loadout+':'+d.slot)){status.textContent='Ten slot jest zajęty. Zdejmij poprzedni przedmiot.';return;}
@@ -1316,6 +1321,15 @@ function renderInventory(){
    const item=bySlot.get(position);
    if(keep&&item?.id===bagDrag?.item.id)continue;
    const cell=bagCell(item,index,Boolean(item)&&current.covered.has(position+6),current.counts.get(position));
+   if(item&&!matchesCategory(item)){
+    cell.hidden=true;
+    const occupied=document.createElement('span');
+    occupied.className='inv-cell inv-empty';
+    occupied.dataset.filteredItem='';
+    occupied.title='Miejsce zajęte przez przedmiot z innej kategorii';
+    placeBagCell(occupied,index,current.covered.has(position+6));
+    bag.append(occupied);
+   }
    if(item){
     cell.onclick=()=>{if(!bagDrag&&!busy)clickItem(item);};
     const open=row=>{
@@ -1329,7 +1343,14 @@ function renderInventory(){
      const r=cell.getBoundingClientRect();
      bagDrag={item,cell,offset:{x:e.clientX-r.left,y:e.clientY-r.top},completed:false};draggedBagItem=item.id;setDragging(true);
      e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('application/x-dbo-item',item.id);
-     if(planSources.has(item.definition_id))void loadPlanTargets(id(),item.definition_id);
+     if(planSources.has(item.definition_id)){
+      if(bagCategory.value){
+       bagCategory.value='';
+       for(const hidden of bag.querySelectorAll('.inv-cell[hidden]'))hidden.hidden=false;
+       for(const placeholder of bag.querySelectorAll('[data-filtered-item]'))placeholder.remove();
+      }
+      void loadPlanTargets(id(),item.definition_id);
+     }
     };
     cell.ondragend=()=>{
      const parked=cell.dataset.parked==='1',done=bagDrag?.completed;
@@ -1391,7 +1412,7 @@ function renderInventory(){
  fillBag();
  const eq=$('equippedItems');eq.replaceChildren();
  const worn=items.filter(i=>i.equipment_slot?.startsWith(loadout+':'));
- $('wornCount').textContent=worn.length+' / '+slots.length+' założonych przedmiotów · '+(loadout==='main'?'Główny':'PvP');
+ $('wornCount').textContent=worn.length+' / '+slots.length+' założonych przedmiotów · '+(loadout==='main'?'PvM':'PvP');
  for(const button of document.querySelectorAll('[data-loadout]')){
   const active=button.dataset.loadout===loadout;
   button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active));button.disabled=dimmed();
@@ -1399,7 +1420,8 @@ function renderInventory(){
  }
  for(const slot of slots){
   const item=worn.find(i=>i.equipment_slot===loadout+':'+slot),caption=equipmentNames[slot]??slot;
-  const cell=wornItemCell(item,slot,item?describe(item):caption+' — puste');
+  const mismatch=item&&!fitsEquipmentSet(item.definition_id,item.definition,loadout);
+  const cell=wornItemCell(item,slot,item?describe(item)+(mismatch?' — nieaktywne w tym zestawie. Kliknij, aby zdjąć.':''):caption+' — puste');
   cell.classList.toggle('active',wornSlotPicked&&$('slot').value===slot);
   cell.setAttribute('aria-pressed',String(wornSlotPicked&&$('slot').value===slot));
   cell.onclick=()=>{
@@ -1410,7 +1432,7 @@ function renderInventory(){
   // Upuszczenie na slot postaci zakłada przedmiot (jak w main): pasujący typ i wolny slot.
   cell.ondragover=event=>{
    const dragged=bagDrag?.item;
-   if(busy||!dragged||dragged.definition?.slot!==slot||item)return;
+   if(busy||!dragged||!canEquip(dragged,profile,loadout,slot,items))return;
    event.preventDefault();event.dataTransfer.dropEffect='move';cell.classList.add('drop-target');
   };
   cell.ondragleave=()=>cell.classList.remove('drop-target');
@@ -2405,7 +2427,7 @@ function questTargetName(target){
  const item=(view?.inventory?.items??[]).find(i=>i.definition_id===target);if(item?.definition?.name)return item.definition.name;
  return target;
 }
-async function refresh(){upgradeSelection=null;if(!id()){view=world=null;return;}const character=id(),version=++viewVersion;const next=await api.snapshot(character);const nextWorld=await api.worldSnapshot(character);if(id()!==character||version!==viewVersion)return;view=next;world=nextWorld;lastActivityRefresh=Date.now();lastBattleAttempt=Date.now();battlePollPaused=false;tabStorage?.setItem(characterKey,character);}
+async function refresh(){upgradeSelection=null;if(!id()){view=world=null;return;}const character=id(),version=++viewVersion;const next=await api.snapshot(character);const nextWorld=await api.worldSnapshot(character);if(id()!==character||version!==viewVersion)return;view=next;world=nextWorld;lastActivityRefresh=Date.now();lastBattleAttempt=performance.now();openingBattlePollAt=Number.isFinite(world.battle?.openingAttackInMs)?lastBattleAttempt+world.battle.openingAttackInMs:null;battlePollPaused=false;tabStorage?.setItem(characterKey,character);}
 let characterSlots=null;
 function updateSlotPurchase(){
  const payer=characterSlots?.payers.find(row=>row.id===$('slotPayer').value),price=BigInt(characterSlots?.price??50);
@@ -2829,10 +2851,10 @@ $('questClaim').onclick=command(()=>{const q=selectedQuest();return api.claimQue
 // Refresh only activity state; preserve selected quest, equipment and unsaved combat layout.
 setInterval(()=>{
  if(!api.authenticated()||!view||busy||document.hidden)return;
- renderActivityClock();
- if(!world?.battle?.manualTower&&!battlePollPaused&&battleRefreshDue(world,Date.now(),lastBattleAttempt)){
+ if(!world?.battle?.manualTower&&!battlePollPaused&&battleRefreshDue(world,performance.now(),lastBattleAttempt,openingBattlePollAt)){
   if(battlePollTask)return;
-  lastBattleAttempt=Date.now();
+  lastBattleAttempt=performance.now();
+  openingBattlePollAt=null;
   const character=id(),battleId=world.battle.id;
   const poll=async()=>{
    try{
@@ -2871,8 +2893,12 @@ setInterval(()=>{
    }
   };
   battlePollTask=poll().finally(()=>{battlePollTask=null;});
-  return;
  }
+},50);
+
+setInterval(()=>{
+ if(!api.authenticated()||!view||busy||document.hidden)return;
+ renderActivityClock();
  if(battlePollTask||!activityRefreshDue(view,Date.now(),lastActivityRefresh))return;
  lastActivityRefresh=Date.now();
  void run(async()=>{

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {advanceWorldBattle} from '../dist/domain/world-battle.js';
+import {WORLD_CLOCK} from '../dist/domain/world-clock.js';
 const hit={attack:100,armor:0,attackerSpeed:0,defenderSpeed:0,technique:false,penetrationPct:0,criticalChancePct:0,criticalBonusPct:0,criticalReductionPct:0,averageDamagePct:0,outgoingRacePct:0,incomingRacePct:0,techniqueReductionPct:0,intelligenceReduction:0,guardReduction:0};
 const enemy=(id,hp)=>({id,hp,max:hp,speed:0,nextAttack:3000,rewarded:false,intelligence:0,stunResistancePct:0,stunnedUntil:0,bleedTicks:0,bleedDamage:0,nextBleedAt:null});
 const battle=()=>({started:0,processedThrough:0,nextHeroAttack:3000,nextRegen:5000,nextZenUse:1000,status:'running',mode:'mob',guardian:false,generation:0,kills:0,enemies:[enemy('a',50),enemy('b',150)],hero:{hp:1000,maxHp:1000,ki:0,maxKi:100,nextGreenAt:0,greenUntil:0,nextWaveAt:0,waveEnabled:false,attack:100,techniquePvm:0,techniqueKi:0,techniqueValuePct:0,techniqueDamagePct:0,stunPct:0,bleedPct:0,bossDamagePct:0,speed:0,attackSpeedPct:0}});
@@ -8,6 +9,18 @@ const context=(onKill)=>({combat:{normalCritPct:120,techniqueCritPct:200,dodgeTh
 test('group respawns only after all members die and each kill rewards once',()=>{const s=battle(),kills=[];const c=context(e=>kills.push(e.id));advanceWorldBattle(s,3000,c);assert.deepEqual(s.enemies.map(e=>e.hp),[0,50]);advanceWorldBattle(s,6000,c);assert.deepEqual(kills,['a','b']);assert.equal(s.generation,0);advanceWorldBattle(s,9000,c);assert.deepEqual(s.enemies.map(e=>e.hp),[50,150]);assert.equal(s.generation,1);});
 test('boss victory stops battle without respawn',()=>{const s=battle();s.mode='boss';s.enemies=[enemy('boss',50)];advanceWorldBattle(s,3000,context(()=>{}));assert.equal(s.outcome,'win');assert.equal(s.kills,1);assert.equal(s.generation,0);});
 
+test('mob, boss and dungeon opening attacks land at 500 ms and keep the normal interval afterward',()=>{
+ for(const mode of ['mob','boss','dungeon']){
+  const state={...battle(),mode,nextHeroAttack:WORLD_CLOCK.firstHeroAttackMs,enemies:[enemy('target',1000)]};
+  const rules=context(()=>{});
+  advanceWorldBattle(state,499,rules);
+  assert.equal(state.log,undefined,mode);
+  advanceWorldBattle(state,500,rules);
+  assert.equal(state.log[0].at,500,mode);
+  assert.equal(state.log[0].side,'hero',mode);
+  assert.equal(state.nextHeroAttack,3500,mode);
+ }
+});
 test('boss special healing and half-health attack use pinned encounter parameters',()=>{
  const s=battle();s.mode='boss';s.enemies=[enemy('boss',400)];s.enemies[0].hp=200;
  s.bossSpecial={healAmount:50,healIntervalMs:1000,firstHalfHpAttackMultiplier:2};

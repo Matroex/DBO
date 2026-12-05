@@ -323,6 +323,8 @@
 #game #engineBattlePanel .world-loot-compact{padding:0}
 #game #engineBattlePanel #battleLootHeader>.world-log-toggle{flex:1}
 #game #engineBattlePanel .world-loot-compact .world-loot-grid{margin:0;padding:9px 12px;gap:4px;min-height:35px}
+#game #engineBattlePanel #battleLoot{gap:1px}
+#game #engineBattlePanel #battleLoot>.world-loot-tile{margin:0}
 #game #engineBattlePanel .world-loot-tile:not(.sell-selected){background-color:#101d2c;border-color:#847252}
 #game #engineBattlePanel .world-loot-tile.sell-selected{border-color:#ff9a67;box-shadow:inset 0 0 0 2px #ed813e;background-color:#492b27}
 #game #engineBattlePanel .world-active-items .world-loot-grid:not(.collapsed){align-items:flex-start;gap:6px;min-height:50px}

@@ -11,7 +11,7 @@ import {worldHitInputs,enemyStatFactor} from './world-hit-input.mjs';
 import {calculateWorldKill} from './world-rewards.mjs';
 import {validateCombatRules} from '../../dist/domain/combat.js';
 import {validateTechniqueRules} from '../../dist/domain/techniques.js';
-import {heroInterval,enemyInterval,legacyWorldClockRules,validateWorldClockRules} from '../../dist/domain/world-clock.js';
+import {WORLD_CLOCK,enemyInterval,legacyWorldClockRules,validateWorldClockRules} from '../../dist/domain/world-clock.js';
 import {initialManualTower} from './manual-high-tower.mjs';
 import {techniqueAttack} from '../../dist/domain/techniques.js';
 import {highTowerDungeon,manualHighTowerDungeonId,hasDungeonCatalog,loadDungeonWaves,reserveDungeonEntry} from './high-tower-dungeon.mjs';
@@ -54,7 +54,7 @@ export async function buildWorldStart(c,{characterId,encounterId},now=Date.now()
  state.hero.hp=state.hero.maxHp;state.hero.ki=state.hero.maxKi;
  if(!dungeon&&e.mode==='mob')for(const x of state.enemies)x.level+=snapshot.guild.mobLevel??0;
  weakenEnemies(state.enemies,snapshot.equipment,e.mode==='boss',clockRules,now);
- state.nextHeroAttack=now+(dungeon?500:heroInterval(state.hero.speed,state.hero.attackSpeedPct,greenUntil>now,clockRules));
+ state.nextHeroAttack=now+WORLD_CLOCK.firstHeroAttackMs;
  state.settings=settings;
  return {revisionId,state};
 }

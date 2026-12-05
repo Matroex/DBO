@@ -19,6 +19,13 @@ test('refreshes only active or newly ready activities, with a bounded cadence',(
  assert.equal(activityRefreshDue(null,20000,0),false);
 });
 
+test('opening settlement uses the server deadline before the regular polling cadence',()=>{
+ const world={available:true,battle:{status:'running'}};
+ assert.equal(battleRefreshDue(world,1499,1000,1500),false);
+ assert.equal(battleRefreshDue(world,1500,1000,1500),true);
+ assert.equal(battleRefreshDue(world,4499,1500),false);
+ assert.equal(battleRefreshDue(world,4500,1500),true);
+});
 test('battle polling runs only for available active battles at a bounded rate',()=>{
  const w={available:true,battle:{status:'running'}};
  assert.equal(battleRefreshDue(w,2999,0),false);

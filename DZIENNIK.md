@@ -22,6 +22,30 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-06 — ChatGPT — kategorie przedmiotów i ograniczenia PvM/PvP
+- Gałąź i commit: Enginev3, niezacommitowane.
+- Zrobione: pięć kategorii w plecaku i Panelu Twórcy, blokada niewłaściwych zestawów w API i obliczeniach walki. Istniejące wyposażenie należy do PvM, broń należy do obu kategorii i jedna sztuka zajmuje jeden zestaw. Materiały i przedmioty misji zachowują swoje typy, otwierane skrzynie, fasolki, plany, zwoje i czipy są użytkowe.
+- Sprawdzone: npm test 535/535, integracje wyposażenia i kowalstwa 4/4. Chromium na osobnej bazie potwierdził pięć filtrów, blokadę kimona w PvP, zakładanie testowej zbroi PvP, przełożenie tej samej broni między zestawami i zapis próbnego pasa PvP w szkicu. Oba kontenery stagingu są healthy, /play i /api/v1/ready HTTP 200, zgodne SHA-256 modułów i stron. Na stagingu brak przedmiotów wyłącznie PvP.
+- Kopia: C:/Users/mateu/DBO-kopie/dboidle-przed-kategoriami-przedmiotow-20261206-001143.dump. Poprzedni obraz: engine-v3-engine:przed-kategoriami-przedmiotow.
+
+## 2026-12-05 — ChatGPT — ciaśniejsze ułożenie zdobytych łupów
+- Gałąź i commit: Enginev3, niezacommitowane.
+- Zrobione: odstęp 1 px i zerowy margines kafelków w siatce zdobytych łupów. Wdrożono staging.
+- Sprawdzone: Chromium na odizolowanej bazie, trzy kafelki 35 px z przerwami 1 px. /api/v1/ready i /play HTTP 200, zgodne SHA-256 arkusza CSS na stagingu.
+- Kopia: C:/Users/mateu/DBO-kopie/dboidle-przed-odstepem-lupow-20261205-235422.dump. Poprzedni obraz: engine-v3-engine:przed-odstepem-lupow.
+
+## 2026-12-05 — ChatGPT — pierwszy automatyczny atak PvE po 500 ms
+- Gałąź i commit: Enginev3, niezacommitowane.
+- Zrobione: serwer wyznacza pierwszy atak na 500 ms po starcie, a przeglądarka odpytuje o ten cios przed zwykłą synchronizacją. Wdrożono staging. Ręczna Wysoka Wieża używa własnego sterowania.
+- Sprawdzone: npm test 532/532, Chromium na osobnej bazie, wpis pierwszego ataku dokładnie po 500 ms w danych moba, bossa i automatycznego dungeonu. /api/v1/ready i /play HTTP 200, zgodne SHA-256 modułów klienta na stagingu.
+- Kopia: C:/Users/mateu/DBO-kopie/dboidle-przed-pierwszym-atakiem-20261205-234506.dump. Poprzedni obraz: engine-v3-engine:przed-pierwszym-atakiem.
+
+## 2026-12-05 — ChatGPT — grafiki pomarańczowego zestawu ekwipunku
+- Gałąź i commit: Enginev3, niezacommitowane.
+- Zrobione: sześć ikon w assets/items/zestaw-pomaranczowy-*.png: kurtka, koszulka, spodnie, pas, buty i kula czterogwiazdkowa.
+- Sprawdzone: osobne PNG 1254 × 1254 px z przezroczystym tłem.
+- Zostało: przypisanie grafik do definicji przedmiotów.
+
 ## 2026-12-05 — ChatGPT — krótszy opis przygotowania do walki wdrożony na stagingu
 - Gałąź i commit: Enginev3, niezacommitowane.
 - Zrobione: kopia bazy i przebudowa stagingu. Poprzedni obraz oznaczono jako engine-v3-engine:przed-opisem-walki.

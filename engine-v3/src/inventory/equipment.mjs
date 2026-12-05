@@ -1,5 +1,5 @@
 import {nextBagCell} from './repository.mjs';
-import {isEquipmentSlot} from '../content/item-definition.mjs';
+import {isEquipmentSlot,fitsEquipmentSet} from '../client/item-categories.mjs';
 // Internal helpers; all mutations require a caller-owned transaction.
 async function lock(c,id){
  const q=await c.query('SELECT level,race_id FROM characters WHERE id=$1 FOR UPDATE',[id]);
@@ -13,10 +13,11 @@ export async function equipItem(c,{characterId,itemId,revisionId,set,slot}){
  const destination=key(set,slot);
  if(!isEquipmentSlot(slot))throw Error('Wrong equipment slot');
  const character=await lock(c,characterId);
- const q=await c.query("SELECT i.quantity,d.data FROM inventory_items i JOIN content_definitions d ON d.revision_id=$3 AND d.kind='item' AND d.definition_id=i.definition_id WHERE i.id=$1 AND i.character_id=$2 AND i.bag_slot IS NOT NULL FOR UPDATE OF i",[itemId,characterId,revisionId]);
+ const q=await c.query("SELECT i.quantity,i.definition_id,d.data FROM inventory_items i JOIN content_definitions d ON d.revision_id=$3 AND d.kind='item' AND d.definition_id=i.definition_id WHERE i.id=$1 AND i.character_id=$2 AND i.bag_slot IS NOT NULL FOR UPDATE OF i",[itemId,characterId,revisionId]);
  if(!q.rowCount)throw Error('Item not available');
  const d=q.rows[0].data;
  if(d.slot!==slot||d.stackable!==false||BigInt(q.rows[0].quantity)!==1n)throw Error('Wrong equipment slot');
+ if(!fitsEquipmentSet(q.rows[0].definition_id,d,set))throw Error('Wrong item category');
  const required=d.requiredLevel??1;
  if(!Number.isSafeInteger(required)||required<1||character.level<required)throw Error('Required level');
  if(d.requiredRace&&d.requiredRace!==character.race_id)throw Error('Required race');

@@ -295,9 +295,12 @@ test('upgrade charges once, rolls back incomplete payment and preserves a reforg
   assert.equal((await fetch(base+'/api/v1/characters/'+randomUUID()+'/inventory',{headers})).status,404);
   const inventory=await (await fetch(inventoryPath,{headers})).json();
   assert.equal(inventory.items.find(row=>row.id===claimed.itemId).definition_id,'smith-esencja-1');
-  const equip=await (await inventoryPost({action:'equip',itemId:claimed.itemId,set:'pvp',slot:'esencja'})).json();
-  assert.equal(equip.items.find(row=>row.id===claimed.itemId).equipment_slot,'pvp:esencja');
-  assert.equal((await inventoryPost({action:'unequip',set:'pvp',slot:'esencja'})).status,200);
+  const wrongSet=await inventoryPost({action:'equip',itemId:claimed.itemId,set:'pvp',slot:'esencja'});
+  assert.equal(wrongSet.status,409);
+  assert.equal((await wrongSet.json()).error,'wrong_item_category');
+  const equip=await (await inventoryPost({action:'equip',itemId:claimed.itemId,set:'main',slot:'esencja'})).json();
+  assert.equal(equip.items.find(row=>row.id===claimed.itemId).equipment_slot,'main:esencja');
+  assert.equal((await inventoryPost({action:'unequip',set:'main',slot:'esencja'})).status,200);
   const move=await (await inventoryPost({action:'move',itemId:claimed.itemId,destination:20})).json();
   assert.equal(move.items.find(row=>row.id===claimed.itemId).bag_slot,20);
   assert.equal((await (await craftPost(next)).json()).success,true);

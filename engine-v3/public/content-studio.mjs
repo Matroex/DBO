@@ -1,3 +1,4 @@
+import {itemCategoryLabels,itemCategories,isEquipmentSlot} from './item-categories.mjs';
 import {displayNumber} from './display-number.mjs';
 import {confirmClick} from '/confirm-click.mjs';
 import {createShell} from '/creator-shell.mjs';
@@ -488,10 +489,14 @@ const itemSlotNames={bron:'Broń',opaska:'Nakrycie głowy',kolczyki:'Kolczyki',n
 const itemBasicBonuses={attack:'Atak',attackMin:'Atak minimalny',attackMax:'Atak maksymalny',defense:'Obrona',hp:'HP',ki:'KI',maxHp:'Maksymalne HP',maxKi:'Maksymalne KI',allStats:'Wszystkie statystyki',strength:'Siła',speed:'Szybkość',endurance:'Wytrzymałość',intelligence:'Inteligencja',techniqueAttack:'Atak technik',techniqueAttackMin:'Atak technik PvM',techniqueAttackMax:'Atak technik PvP',pvpAttack:'Atak PvP',attackRange:'Zakres ataku',techniqueDamagePct:'Premia do obrażeń technik',averageDamagePct:'Średnie obrażenia',averageTechniqueDamagePct:'Średnie obrażenia technik'};
 const itemRows=()=>definitions.filter(d=>d.kind==='item');
 const itemOriginal=()=>itemRows().find(d=>d.id===itemSelected);
-function itemChanged(){invalidateItemPreview();renderSelectedArt();itemDirty=true;review=null;el('auditPanel').hidden=true;controls();}
+function creatorItemCategories(id,data){
+ const containers=definitions.find(d=>d.kind==='combat_rules'&&d.id==='usable_items')?.data?.containers??{};
+ return itemCategories(id,{...data,usable:Object.hasOwn(containers,id)});
+}
+function itemChanged(){renderItemCategory();invalidateItemPreview();renderSelectedArt();itemDirty=true;review=null;el('auditPanel').hidden=true;controls();}
 function itemList(){
  const search=el('itemSearch').value.trim().toLowerCase(),filter=el('itemFilter').value;
- const rows=itemRows().filter(d=>(!filter||d.data.slot===filter)&&(!search||(d.id+' '+d.data.name).toLowerCase().includes(search)));
+ const rows=itemRows().filter(d=>(!filter||creatorItemCategories(d.id,d.data).includes(filter))&&(!search||(d.id+' '+d.data.name).toLowerCase().includes(search)));
  const list=el('itemSelect');list.replaceChildren(new Option('Wybierz przedmiot',''),...rows.map(d=>new Option(d.data.name+' ['+d.id+']',d.id)));
  list.value=itemSelected??'';
 }
@@ -501,8 +506,8 @@ function refreshItemOptions(){
 function loadItems(){
  const slots=[...new Set([...Object.keys(itemSlotNames),...itemRows().map(d=>d.data.slot)])];
  const filter=el('itemFilter'),old=filter.value;
- filter.replaceChildren(new Option('Wszystkie',''),...slots.map(s=>new Option(itemSlotNames[s]??s,s)));
- if(slots.includes(old))filter.value=old;
+ filter.replaceChildren(new Option('Wszystkie',''),...Object.entries(itemCategoryLabels).map(([id,label])=>new Option(label,id)));
+ if(Object.hasOwn(itemCategoryLabels,old))filter.value=old;
  el('editItemSlot').replaceChildren(...slots.map(s=>new Option(itemSlotNames[s]??s,s)));
  el('editItemRace').replaceChildren(new Option('Dowolna',''),...definitions.filter(d=>d.kind==='race').map(d=>new Option(d.data.name??d.id,d.id)));
  itemSelected=itemRows().some(d=>d.id===itemSelected)?itemSelected:itemRows()[0]?.id??null;
@@ -540,15 +545,22 @@ function renderItemBonuses(){
  el('editItemBonusKey').replaceChildren(...Object.entries(labels).filter(([k])=>!Object.hasOwn(bonuses,k)).map(([k,name])=>new Option(name+' ['+k+']',k)),new Option('Własny identyfikator bonusu','__custom'));
  el('editItemCustomKey').hidden=el('editItemBonusKey').value!=='__custom';
 }
+function renderItemCategory(){
+ const item=itemWorking,select=el('editItemCategory');
+ el('editItemCategoryField').hidden=!isEquipmentSlot(item?.slot)||item.slot==='bron'||item.stackable;
+ select.value=item?.category??'pvm';
+ el('editItemCategories').textContent=creatorItemCategories(itemSelected??el('editItemId').value,item).map(category=>itemCategoryLabels[category]).join(' / ');
+}
 function renderItemEditor(){
  const d=itemWorking;
  for(const [id,value] of Object.entries({editItemId:itemSelected??'',editItemName:d?.name??'',editItemSlot:d?.slot??'bron',editItemStack:String(d?.stackable??false),editItemLevel:d?.requiredLevel??1,editItemRace:d?.requiredRace??'',editItemImage:d?.image??'',editItemDescription:d?.description??'',editItemSell:d?.sell??'',editItemSellable:d?.sellable===false?'false':''}))el(id).value=value;
- renderItemQualities();renderItemBonuses();renderSelectedArt();renderItemArtGrid();invalidateItemPreview();
+ renderItemCategory();renderItemQualities();renderItemBonuses();renderSelectedArt();renderItemArtGrid();invalidateItemPreview();
 }
 function itemControls(){
  const locked=busy||!editable()||!itemWorking;
  for(const id of ['itemSearch','itemFilter','itemSelect'])el(id).disabled=busy;
  el('itemNew').disabled=busy||!editable();
+ el('editItemCategory').disabled=locked||!!itemSelected;
  for(const id of ['editItemId','editItemName','editItemSlot','editItemStack','editItemLevel','editItemRace','editItemImage','editItemDescription','editItemSell','editItemSellable','editItemDefaultQuality','editItemBonusKey','editItemAddBonus'])el(id).disabled=locked||(['editItemId','editItemSlot','editItemStack'].includes(id)&&!!itemSelected);
  for(const input of el('editItemQualities').querySelectorAll('input'))input.disabled=locked||input.dataset.fixed==='true';
  for(const input of el('editItemBonuses').querySelectorAll('input,button'))input.disabled=locked;
@@ -569,6 +581,12 @@ el('itemNew').onclick=()=>{
 for(const [id,key] of [['editItemName','name'],['editItemSlot','slot'],['editItemStack','stackable'],['editItemLevel','requiredLevel'],['editItemRace','requiredRace'],['editItemImage','image'],['editItemDescription','description'],['editItemDefaultQuality','defaultQualityId']])el(id).oninput=()=>{
  if(!itemWorking)return;const input=el(id);const value=key==='stackable'?input.value==='true':key==='requiredLevel'?input.valueAsNumber:input.value;
  if(!value&&['requiredRace','image','description'].includes(key))delete itemWorking[key];else itemWorking[key]=value;
+ if(!itemSelected&&(!isEquipmentSlot(itemWorking.slot)||itemWorking.slot==='bron'||itemWorking.stackable))delete itemWorking.category;
+ itemChanged();
+};
+el('editItemCategory').onchange=()=>{
+ if(!itemWorking||itemSelected)return;
+ if(el('editItemCategory').value==='pvp')itemWorking.category='pvp';else delete itemWorking.category;
  itemChanged();
 };
 el('editItemId').oninput=itemChanged;

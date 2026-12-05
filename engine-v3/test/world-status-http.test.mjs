@@ -3,6 +3,13 @@ import assert from 'node:assert/strict';
 import {worldStatusHandler,publicWorldStatus,enrichWorldLoot} from '../src/battle/world-status-http.mjs';
 const id='11111111-1111-4111-8111-111111111111',path='/api/v1/characters/'+id+'/world-battle';
 const req={method:'GET',headers:{authorization:'Bearer '+'a'.repeat(43)}};
+test('battle status exposes relative timing before the opening attack',()=>{
+ const row={status:'running',state:{started:1000,nextHeroAttack:1500,hero:{},enemies:[]}};
+ assert.equal(publicWorldStatus(row,1100).openingAttackInMs,400);
+ assert.equal(publicWorldStatus(row,1520).openingAttackInMs,0);
+ assert.equal(publicWorldStatus({...row,state:{...row.state,nextHeroAttack:4500}},1600).openingAttackInMs,undefined);
+ assert.equal(publicWorldStatus({...row,status:'finished'},1600).openingAttackInMs,undefined);
+});
 test('read-only battle status authenticates, scopes ownership and projects safe fields',async()=>{
  let calls=0;
  const auth={authenticate:async()=>({id:'owner'})};
