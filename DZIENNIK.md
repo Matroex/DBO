@@ -22,6 +22,17 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-05 — ChatGPT — krótszy opis przygotowania do walki wdrożony na stagingu
+- Gałąź i commit: Enginev3, niezacommitowane.
+- Zrobione: kopia bazy i przebudowa stagingu. Poprzedni obraz oznaczono jako engine-v3-engine:przed-opisem-walki.
+- Sprawdzone: pg_restore odczytał spis kopii, kontenery są healthy, /api/v1/ready i /play zwracają 200, SHA-256 serwowanego HTML zgadza się z repozytorium. Przeglądarka potwierdziła treść instrukcji w DOM bez logowania.
+- Kopia: C:/Users/mateu/DBO-kopie/dboidle-przed-opisem-walki-20261205-165031.dump.
+
+## 2026-12-05 — ChatGPT — krótszy opis przygotowania do walki
+- Gałąź i commit: Enginev3, niezacommitowane.
+- Zrobione: usunięto stały opis kosztu KI i odnowienia Fali Uderzeniowej z panelu przygotowania do walki w `engine-v3/public/play.html`.
+- Sprawdzone: w panelu pozostała instrukcja przełączania technik.
+
 ## 2026-12-04 — ChatGPT — całkowite wartości w grze wdrożone na stagingu
 - Gałąź i commit: Enginev3, niezacommitowane.
 - Zrobione: wspólne zaokrąglanie wartości wyświetlanych w HUD, statystykach, walce, dymkach przedmiotów, technikach, rozwoju duchowym, na rynku, w kowalstwie i podglądach kreatora. Obliczenia i pola edycji zachowują precyzję.
