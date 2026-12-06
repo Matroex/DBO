@@ -3068,7 +3068,7 @@ async function refreshDaily(claim=null){
   $('buySenzu').disabled=!data.shop.enabled||BigInt(data.coins)<BigInt(data.shop.price);
   $('buySenzu').dataset.pending=$('buySenzu').disabled?'1':'0';
   $('dailyStatus').textContent=buying?'Kupiono torebkę Senzu.':claim?'Nagroda rozliczona.':'';
-  if(claim)await refresh();
+  if(claim)await syncView(); // refresh() sam nie rysuje; bez render() plecak i saldo zostają stare do przeładowania
  }catch(e){if(['shop_price_conflict','shop_unavailable','insufficient_funds','inventory_full'].includes(e.message))pendingSenzuOps.delete(character);if(current())$('dailyStatus').textContent='Nie udało się pobrać lub odebrać aktywności: '+e.message;}
  finally{dailyPending=false;}
 }

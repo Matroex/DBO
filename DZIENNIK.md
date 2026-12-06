@@ -22,6 +22,14 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-06 — Claude — aktywności: zakup i nagroda od razu w ekwipunku
+- Gałąź i commit: Enginev3, niezacommitowane (poprzedni wpis Claude jest w c3b44ae).
+- Przyczyna: `refreshDaily` w `engine-v3/public/play.mjs` po zakupie torebki Senzu i po odbiorze nagrody wołało samo `refresh()`, które tylko podmienia `view`, bez `render()`. `showPage` nie przerysowuje ekwipunku, więc plecak i saldo w nagłówku zostawały stare do przeładowania strony. API zwracało poprawne dane.
+- Zrobione: `if(claim)await refresh();` zamienione na `await syncView();` (refresh + render, jak przy poczcie i gildii).
+- Sprawdzone: w Chromium na koncie testowym zakup torebki: saldo w nagłówku spadło od razu (100000→99998 po dwóch zakupach), a w Ekwipunku bez przeładowania jest „Torebka Fasolek Senzu ×2". Przed poprawką torebki nie było. Odbiór nagrody idzie tą samą ścieżką (nie klikany, zadania miały 3/10).
+- Kopia: C:/Users/mateu/DBO-kopie/dboidle-przed-odswiezaniem-aktywnosci-*.dump. Poprzedni obraz: engine-v3-engine:przed-odswiezaniem-aktywnosci.
+- Uwagi: `play.mjs` ma też cudze niezacommitowane zmiany (vitals), przy commicie rozdziel hunki.
+
 ## 2026-12-06 — Claude — płynne używanie fasolek w walce PvE
 - Gałąź i commit: Enginev3, niezacommitowane.
 - Przyczyna: serwer zużywa fasolkę co 1 s (`beanCheckMs`=1000 w `world-clock.ts`), ale przeglądarka rozliczała walkę (`/world-battle/settle`) co 3 s (`battleRefreshDue`). Gracz widział przerwę, a potem naraz 3 fasolki i skok HP. Symulacja serwera była poprawna.
