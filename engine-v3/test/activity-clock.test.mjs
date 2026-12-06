@@ -23,13 +23,13 @@ test('opening settlement uses the server deadline before the regular polling cad
  const world={available:true,battle:{status:'running'}};
  assert.equal(battleRefreshDue(world,1499,1000,1500),false);
  assert.equal(battleRefreshDue(world,1500,1000,1500),true);
- assert.equal(battleRefreshDue(world,4499,1500),false);
- assert.equal(battleRefreshDue(world,4500,1500),true);
+ assert.equal(battleRefreshDue(world,2499,1500),false);
+ assert.equal(battleRefreshDue(world,2500,1500),true);
 });
 test('battle polling runs only for available active battles at a bounded rate',()=>{
  const w={available:true,battle:{status:'running'}};
- assert.equal(battleRefreshDue(w,2999,0),false);
- assert.equal(battleRefreshDue(w,3000,0),true);
+ assert.equal(battleRefreshDue(w,999,0),false);
+ assert.equal(battleRefreshDue(w,1000,0),true);
  assert.equal(battleRefreshDue({...w,available:false},3000,0),false);
  assert.equal(battleRefreshDue({...w,battle:{status:'finished'}},3000,0),false);
  assert.equal(battleRefreshDue(null,3000,0),false);

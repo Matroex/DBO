@@ -16,5 +16,5 @@ export function activityRefreshDue(view,now,lastRefresh){
 // Polling never invents battle events; only the settlement endpoint advances combat.
 export function battleRefreshDue(world,now,lastAttempt,openingDue=null){
  return world?.available===true&&world.battle?.status==='running'&&Number.isFinite(now)&&Number.isFinite(lastAttempt)&&
-  (openingDue!==null?now>=openingDue:now-lastAttempt>=3000);
+  (openingDue!==null?now>=openingDue:now-lastAttempt>=1000);
 }

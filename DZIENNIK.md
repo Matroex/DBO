@@ -22,6 +22,14 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-06 — Claude — płynne używanie fasolek w walce PvE
+- Gałąź i commit: Enginev3, niezacommitowane.
+- Przyczyna: serwer zużywa fasolkę co 1 s (`beanCheckMs`=1000 w `world-clock.ts`), ale przeglądarka rozliczała walkę (`/world-battle/settle`) co 3 s (`battleRefreshDue`). Gracz widział przerwę, a potem naraz 3 fasolki i skok HP. Symulacja serwera była poprawna.
+- Zrobione: odstęp odpytywania zmieniony z 3000 na 1000 ms w `engine-v3/src/client/activity-clock.mjs`, testy w `test/activity-clock.test.mjs` dostosowane. Logiki serwera nie ruszano.
+- Sprawdzone: test activity-clock 4/4. Staging przebudowany. W Chromium na koncie testowym przy progu czerwonej fasolki 100% zapytania settle szły co ok. 1,0 s, a zapas fasolek spadał o 1 na sekundę (87→77 w 10 s; jeden skok o 2 przy jitterze).
+- Kopia: C:/Users/mateu/DBO-kopie/dboidle-przed-plynnymi-fasolkami-*.dump. Poprzedni obraz: engine-v3-engine:przed-plynnymi-fasolkami.
+- Uwagi: co sekundę klient robi też profile/inventory/combat-stats po settle; jeśli obciąży serwer, rozważ lżejszy endpoint. W lokalnej bazie zostało konto testowe z postacią KowalTest (dane testowe).
+
 ## 2026-12-06 — ChatGPT — kategorie przedmiotów i ograniczenia PvM/PvP
 - Gałąź i commit: Enginev3, niezacommitowane.
 - Zrobione: pięć kategorii w plecaku i Panelu Twórcy, blokada niewłaściwych zestawów w API i obliczeniach walki. Istniejące wyposażenie należy do PvM, broń należy do obu kategorii i jedna sztuka zajmuje jeden zestaw. Materiały i przedmioty misji zachowują swoje typy, otwierane skrzynie, fasolki, plany, zwoje i czipy są użytkowe.
