@@ -22,6 +22,14 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-07 — Claude — nick gracza w dialogach misji zamiast {gracz}
+- Gałąź i commit: Enginev3, niezacommitowane.
+- Przyczyna: dialogi misji wyświetlano wprost; znacznik `{gracz}` (edytor misji obiecuje „{gracz} = nick”) nigdzie nie był podstawiany.
+- Zrobione: w `engine-v3/public/play.mjs` funkcja `questDialogText` podmienia `{gracz}` na nick aktualnej postaci (`view.profile.name`) w obu miejscach, gdzie pokazujemy dialog: opis w dzienniku misji i okno rozmowy z NPC (`questDialog`). Dane misji w bazie bez zmian.
+- Sprawdzone: Chromium, misja „mountain-roshi”, rozmowa z Genialnym Żółwiem: „KowalTest: Co to było!?…”, brak `{gracz}` w treści strony. Staging przebudowany.
+- Kopia obrazu: engine-v3-engine:przed-nickiem-w-dialogu (baza bez zmian).
+- Uwagi: podstawienie jest tylko po stronie klienta; jeśli dialog trafi gdzieś indziej (np. dymek NPC albo serwerowe wiadomości), trzeba użyć tej samej funkcji.
+
 ## 2026-12-07 — Claude — grafika techniki w nagrodzie misji Genialnego Żółwia
 - Gałąź i commit: Enginev3, patrz `git log` (commit „Pokaz grafike techniki w nagrodzie misji”).
 - Przyczyna: `renderQuestRewards` w `engine-v3/public/play.mjs` dla nagród innych niż `item` wypisywał tekst, więc `technique-unlock` pokazywał „Odblokowanie techniki: fala_uderzeniowa” (surowe ID).

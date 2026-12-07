@@ -1841,6 +1841,8 @@ function questHandIn(i){
  return row;
 }
 // Nagroda przedmiotowa jak w main (gm-map-editor.js, questItemMarkup): grafika, nazwa, ilość na końcu.
+// {gracz} w dialogu misji (patrz podpowiedź w edytorze) zastępujemy nickiem aktualnej postaci.
+const questDialogText=text=>typeof text==='string'?text.replaceAll('{gracz}',view?.profile?.name??'Gracz'):text;
 function renderQuestRewards(rewards,describe){
  const host=$('questRewards'),signature=JSON.stringify(rewards);
  if(host.dataset.signature===signature)return;
@@ -2333,7 +2335,7 @@ function renderQuestJournal(w){
   const npc=q.point?.label||(w?.map?.markers??[]).find(m=>m.kind==='npc'&&m.questId===q.id)?.label||'';
   const what=questRequirementLabels[q.requirement]??q.requirement;
   const handIn=q.requirement==='item'?q.itemRequirements?.[0]?.name:'';
-  const description=q.dialog?q.dialog:q.requirement==='level'?'Osiągnij poziom '+q.count+'.':counted?what+(q.target?': '+questTargetName(q.target):'')+' ('+q.count+').':what+(q.target?': '+(handIn||questTargetName(q.target)):'')+'.';
+  const description=q.dialog?questDialogText(q.dialog):q.requirement==='level'?'Osiągnij poziom '+q.count+'.':counted?what+(q.target?': '+questTargetName(q.target):'')+' ('+q.count+').':what+(q.target?': '+(handIn||questTargetName(q.target)):'')+'.';
   entries.push({name:q.name,location:[mapName(q.mapId),npc].filter(Boolean).join(' · '),count,total,description,ready:npc?'Wróć do: '+npc+'.':'Wróć do zleceniodawcy.'});
  }
  for(const q of w?.quests??[]){
@@ -2369,7 +2371,7 @@ function renderQuest(){
  const npc=(world?.map?.markers??[]).find(m=>m.kind==='npc'&&m.questId===q?.id);
  const portrait=$('questPortrait');portrait.replaceChildren();portrait.hidden=!npc||Boolean(worldQuestId);
  if(npc){const label=document.createElement('strong');label.textContent=npc.label;portrait.append(label);if(npc.art&&/^assets\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.(png|webp|jpe?g|gif)$/i.test(npc.art)&&!npc.source){const image=document.createElement('img');image.src='/engine-art/'+npc.art.slice(7);image.alt='';image.onerror=()=>image.remove();portrait.prepend(image);}}
- $('questDialog').textContent=q?.dialog??'Brak zadań na tej mapie';
+ $('questDialog').textContent=questDialogText(q?.dialog)??'Brak zadań na tej mapie';
  const goalOf=r=>{const verb={kill:'Pokonaj',boss:'Pokonaj',story:'Pokonaj',level:'Osiągnij poziom',item:'Zdobądź',climb:'Ukończ wspinaczkę'}[r.requirement]??(questRequirementLabels[r.requirement]??r.requirement);return r.requirement==='level'?verb+' '+r.count:[verb,questTargetName(r.target)].filter(Boolean).join(' ')+(Number(r.count)>0&&r.requirement!=='level'?' '+(r.counter??0)+'/'+r.count:'');};
  const goalSource=q&&q.requirement!=='none'?q:q?.offerRequirement;
  for(const t of $('questPanel').querySelectorAll('.world-mob-stats-trigger'))t.onblur?.(); // dymek wisi w body, więc zamykamy go przed usunięciem lupy
