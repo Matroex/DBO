@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-08 — Claude — plecak u kowala nie przerysowuje się po ulepszeniu
+- Gałąź i commit: Enginev3, commit z tym wpisem.
+- Błąd: `smith.mjs` budował cały ekran przez `innerHTML`, więc po każdej próbie wszystkie ikony plecaka pojawiały się na nowo.
+- `renderKeeping`/`morph` w `smith.mjs` zostawiają panel ekwipunku i zmieniają tylko różnice (Ulepszanie i Kowalstwo). `bindTooltip` w `legacy-ui.mjs` nie dubluje nasłuchów na zachowanych polach.
+- Sprawdzone na kopii bazy: 4 ulepszenia, 0 dodanych i usuniętych elementów plecaka, dymek ze świeżym poziomem, zakładki i dwuklik działają; 492 testy.
+- Kopia obrazu: engine-v3-engine:przed-plecakiem.
+
 ## 2026-12-08 — Claude — walki na expie liczą się w tle
 - Gałąź i commit: Enginev3, commit z tym wpisem.
 - Błąd: walka liczyła się tylko, gdy klient o nią pytał (1000 zdarzeń na zapytanie), więc po powrocie był stary stan i długie nadrabianie, a lista postaci miała stary poziom.

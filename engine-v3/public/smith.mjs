@@ -146,6 +146,23 @@ function inventoryHtml(eligible){
   const tabs=['I','II','III','IV','V','VI'].slice(0,Math.max(1,Math.min(6,page.maxPage))).map((label,i)=>`<button type="button" class="inv-tab ${i===inventoryTab?'active':''}" data-tab="${i}">${label}</button>`).join('');
   return {tabs,grid:cells.join('')};
 }
+// Plecak zostaje na ekranie między przerysowaniami: poprawiamy tylko to, co się zmieniło, więc ikony nie mrugają.
+function morph(from,to){
+  if(from.nodeName!==to.nodeName){from.replaceWith(to);return;}
+  if(from.nodeType!==1){if(from.nodeValue!==to.nodeValue)from.nodeValue=to.nodeValue;return;}
+  for(const {name} of [...from.attributes])if(!to.hasAttribute(name))from.removeAttribute(name);
+  for(const {name,value} of to.attributes)if(from.getAttribute(name)!==value)from.setAttribute(name,value);
+  const old=[...from.childNodes];
+  [...to.childNodes].forEach((node,i)=>old[i]?morph(old[i],node):from.append(node));
+  for(const extra of old.slice(to.childNodes.length))extra.remove();
+}
+function renderKeeping(host,selector,html){
+  const kept=host.querySelector(selector);
+  host.innerHTML=html;
+  if(!kept)return;
+  const fresh=host.querySelector(selector),next=fresh.cloneNode(true);
+  fresh.replaceWith(kept);morph(kept,next);
+}
 const locked = () => busy || Boolean(pending);
 // Wygląd (jak w main) nie zmienia się w trakcie akcji; wyszarzamy tylko, gdy wynik nie dotarł.
 const lost = () => Boolean(pending) && !busy;
@@ -201,7 +218,7 @@ function renderUpgrade(){
   const message=lost()?'Wynik próby nie dotarł. Kliknij ponownie, aby go sprawdzić.':visual?.result==='pending'?'Trwa ulepszanie…':upgradeMessage||'Wybierz wyposażenie dwuklikiem albo przeciągnij je do kapsuły.';
   const bag=inventoryHtml(new Set((view?.items??[]).map(row=>row.id)));
   host.className='dbi-upgrade'+(success?' dbi-upgrade-success':'')+(visual?.result==='pending'?' dbi-upgrade-working':'');
-  host.innerHTML=`<h2>Ulepszanie</h2><hr><div class="dbi-upgrade-layout">
+  renderKeeping(host,'.dbi-upgrade-inv',`<h2>Ulepszanie</h2><hr><div class="dbi-upgrade-layout">
  <div class="dbi-upgrade-work">
   <div class="dbi-upgrade-main">
    <div class="dbi-upgrade-target">
@@ -235,7 +252,7 @@ function renderUpgrade(){
   <p class="dbi-upgrade-note" role="status" id="upgradeStatus">${esc(message)}</p>
  </div>
  <aside class="dbi-upgrade-inv"><h3>Ekwipunek</h3><div class="inv-tabs">${bag.tabs}</div><div class="inv-scroll"><div class="inv-grid">${bag.grid}</div></div><div class="inv-actions"><button type="button" data-upgrade-action="Sortuj">Sortuj</button><button type="button" data-upgrade-action="Zaznacz">Zaznacz</button><button type="button" data-upgrade-action="Zablokuj">Zablokuj</button></div></aside>
-</div>`;
+</div>`);
   const setMessage=text=>{upgradeMessage=text;const el=find('upgradeStatus');if(el)el.textContent=text;};
   bindInventory(host.querySelector('.dbi-upgrade-inv'),pickItem,setMessage);
   const target=find('upgradeTarget');bindDropTarget(target,pickItem);
@@ -305,7 +322,7 @@ function renderForge(){
   const bag=inventoryHtml(new Set(craft?[]:(view?.items??[]).map(row=>row.id)));
   host.className='dbi-smith dbi-forge-v2'+(fxSuccess||(craft&&visual?.result==='success')?' dbi-forge-success':'')+(fxAttempt?' dbi-forge-quality-attempt':'')+(fxSuccess?' dbi-forge-quality-success dbi-forge-result-tier-'+qualityIndex(visual.quality):'');
   host.dataset.smithView=craft?'craft':'quality';
-  host.innerHTML=`<header class="dbi-smith-header dbi-forge-header"><span class="dbi-smith-anvil" aria-hidden="true">⚒</span><div><h2>Kowalstwo</h2><p>Wytwarzanie przedmiotów i podnoszenie ich jakości</p></div></header>
+  renderKeeping(host,'.dbi-smith-inventory',`<header class="dbi-smith-header dbi-forge-header"><span class="dbi-smith-anvil" aria-hidden="true">⚒</span><div><h2>Kowalstwo</h2><p>Wytwarzanie przedmiotów i podnoszenie ich jakości</p></div></header>
   <nav class="dbi-forge-tabs" aria-label="Tryb Kowalstwa">
    <button type="button" class="dbi-forge-tab ${craft?'is-active':''}" data-forge-tab="crafting" aria-pressed="${craft}" ${lost()?'disabled':''}><span aria-hidden="true">⚒</span> Kowalstwo</button>
    <button type="button" class="dbi-forge-tab ${!craft?'is-active':''}" data-forge-tab="quality" aria-pressed="${!craft}" ${lost()?'disabled':''}><span aria-hidden="true">◇</span> Podnoszenie jakości</button>
@@ -348,7 +365,7 @@ function renderForge(){
     <div class="inv-scroll"><div class="inv-grid">${bag.grid}</div></div>
     <div class="inv-actions"><button type="button" data-smith-action="Sortuj">Sortuj</button><button type="button" data-smith-action="Zaznacz">Zaznacz</button><button type="button" data-smith-action="Zablokuj">Zablokuj</button></div>
    </aside>
-  </div>`;
+  </div>`);
   const setMessage=text=>{forgeMessage=text;const el=find('forgeStatus');if(el)el.textContent=text;};
   bindInventory(host.querySelector('.dbi-smith-inventory'),craft?()=>setMessage('W trybie Kowalstwa wybierz specyfikację po lewej stronie.'):pickItem,setMessage);
   for(const tab of host.querySelectorAll('[data-forge-tab]'))tab.onclick=()=>{if(locked()||operation.value===tab.dataset.forgeTab)return;operation.value=tab.dataset.forgeTab;operation.dispatchEvent(new Event('change'));};

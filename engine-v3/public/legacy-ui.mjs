@@ -152,9 +152,13 @@ export function showTooltip(event,row,ctx={}){
  tip.innerHTML=tooltipMarkup(row,ctx);tip.hidden=false;positionPopup(tip,event.clientX,event.clientY);
 }
 // Dymek jak w main: pojawia się po najechaniu, podąża za kursorem i znika po zjechaniu.
+const tooltipRows=new WeakMap();
 export function bindTooltip(element,row,context=()=>({})){
  if(!row)return;
- element.addEventListener('mouseenter',e=>showTooltip(e,row,context()));
+ // Element, który przetrwał przerysowanie, dostaje świeże dane bez drugiego kompletu nasłuchów.
+ const bound=tooltipRows.has(element);tooltipRows.set(element,{row,context});
+ if(bound)return;
+ element.addEventListener('mouseenter',e=>{const t=tooltipRows.get(element);showTooltip(e,t.row,t.context());});
  element.addEventListener('mousemove',e=>{const tip=document.getElementById('itemTooltip');if(tip&&!tip.hidden)positionPopup(tip,e.clientX,e.clientY);});
  element.addEventListener('mouseleave',()=>document.getElementById('itemTooltip')?.setAttribute('hidden',''));
 }
