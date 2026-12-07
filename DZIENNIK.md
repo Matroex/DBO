@@ -22,6 +22,14 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-08 — Claude — walki na expie liczą się w tle
+- Gałąź i commit: Enginev3, commit z tym wpisem.
+- Błąd: walka liczyła się tylko, gdy klient o nią pytał (1000 zdarzeń na zapytanie), więc po powrocie był stary stan i długie nadrabianie, a lista postaci miała stary poziom.
+- Nowy `src/battle/world-worker.mjs` (start w `server.mjs`): co 5 s rozlicza walki zaległe o ponad 10 s, po porcji na walkę. Test `test/world-worker.test.mjs`.
+- `behindMs` w statusie walki (`world-status-http.mjs`); w `play.mjs` tytuł „Nadrabianie walki” przy zaległości ponad 30 s (np. po wyłączeniu serwera).
+- Sprawdzone na kopii bazy: zaległość 2 h liczy się sama w ok. 40 s, poziom na liście aktualny; 492 testy. 12 h na prawdziwej bazie: ok. 4 min.
+- Kopia obrazu: engine-v3-engine:przed-nadrabianiem; zrzut bazy w wolumenie postgresa: przed-nadrabianiem.dump.
+
 ## 2026-12-07 — Claude — wspinaczka: jeden przycisk i samozamykanie jak w main
 - Gałąź i commit: Enginev3, commit z tym wpisem.
 - Przed wspinaczką widać tylko przycisk wejścia (`climb.startButton`, w katalogu jako `climbButton`), po niej w jego miejscu „Dotarłem” itp. (`play.mjs`, `quest-catalog.mjs`).

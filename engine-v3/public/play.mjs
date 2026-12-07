@@ -2090,7 +2090,7 @@ function renderBattlePanel(w){
  // Nagłówek jak w main: „BŁĘKITNA LAGUNA · EXPowisko” / „DUNGEON · Piętro”.
  $('battleLocation').textContent=b.manualTower?'DUNGEON · Piętro '+b.manualTower.floor+' / 5':b.dungeon?'DUNGEON · Piętro '+b.dungeon.floor+' / '+b.dungeon.floors+' · fala '+b.dungeon.wave+'/'+b.dungeon.waves:(w.map?.name??'Świat').toLocaleUpperCase('pl')+(b.mode==='boss'?'':' · EXPowisko');
  const outcomes={win:'Walka zakończona!',loss:'Walka zakończona!',expired:'Walka zakończona!',stopped:'Walka zakończona!'};
- $('battleTitle').textContent=b.status==='running'?'⚔️ Trwająca walka':outcomes[b.outcome]??'Walka zakończona!';
+ $('battleTitle').textContent=b.status==='running'?(b.behindMs?'⏳ Nadrabianie walki — zostało '+Math.ceil(b.behindMs/60000)+' min':'⚔️ Trwająca walka'):outcomes[b.outcome]??'Walka zakończona!';
  const fmt=v=>displayNumber(v);
  // Bohater i przeciwnicy w markupie z main (world-hero-grid, world-health z animacją ubytku HP i sloty efektów).
  const host=$('battleHero'),vitals=b.manualTower??b.hero;
