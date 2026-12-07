@@ -2818,7 +2818,7 @@ $('questClimb').onclick=()=>{
  const q=selectedQuest();if(busy||!q?.started||q.requirement!=='climb')return;
  const characterId=id();busy=true;render();$('status').textContent='';
  const finish=async()=>{try{await refresh();}catch(e){$('status').textContent='Błąd: '+e.message;}finally{busy=false;render();}};
- void openTowerDialog(api,{characterId,questId:q.id,expectedStep:q.stepIndex,onClose:()=>void finish()}).catch(e=>{$('status').textContent='Błąd: '+e.message;busy=false;render();});
+ void openTowerDialog(api,{characterId,questId:q.id,expectedStep:q.stepIndex,drawHero:(ctx,pose,time)=>{if(!worldForms.draw(ctx,dashSprite,pose,1,time))ctx.drawImage(dashSprite,pose*80,96,80,96,-20,-34,40,50);},onClose:()=>void finish()}).catch(e=>{$('status').textContent='Błąd: '+e.message;busy=false;render();});
 };
 $('questFight').onclick=()=>run(async()=>{
  const q=selectedQuest();if(!q?.started||q.requirement!=='story'||q.counterReady===true||q.scriptedDefeat)return;

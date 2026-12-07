@@ -22,6 +22,15 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-07 — Claude — nowy wygląd i animacja wspinaczki na wieżę
+- Gałąź i commit: Enginev3, commit z tym wpisem.
+- `src/client/tower-dialog.mjs` przepisany: kamienna wieża z uchwytami, niebo zmieniające się z wysokością, paralaksa, ptaki machające skrzydłami, pasek wysokości, animacja upadku. Respektuje `prefers-reduced-motion`.
+- Wspina się postać gracza (sprite od tyłu, z aktywną przemianą): `drawHero` przekazywane z `play.mjs`.
+- Płynność: `towerFrame` w `tower-session.mjs` interpoluje między krokami 40 ms; test `test/tower-frame.test.mjs`. Style `dialog.tower-climb` w `legacy-runtime.css`.
+- Fizyka i serwer bez zmian.
+- Sprawdzone w przeglądarce: wspinanie, ruch w bok, SSJ, upadek, szczyt, zamknięcie, 375×812; 491 testów.
+- Kopia obrazu: engine-v3-engine:przed-wspinaczka.
+
 ## 2026-12-07 — Claude — nagrody w rozmowie questa przestały znikać przy ruchu
 - Gałąź i commit: Enginev3, niezacommitowane.
 - Błąd: po drobnym ruchu w zasięgu znacznika ramka nagród zostawała pusta (22 px), choć wiersze były w DOM.

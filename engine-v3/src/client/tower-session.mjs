@@ -35,3 +35,10 @@ export class TowerSession {
   }finally{this.busy=false;}
  }
 }
+
+// Płynny obraz między dwoma krokami fizyki (40 ms). Po strąceniu nie interpolujemy: upadek ma własną animację.
+export function towerFrame(previous,next,alpha){
+ if(!previous||previous.recoveryUntil!==next.recoveryUntil)return {x:next.x,height:next.height};
+ const t=Math.max(0,Math.min(1,alpha));
+ return {x:previous.x+(next.x-previous.x)*t,height:previous.height+(next.height-previous.height)*t};
+}

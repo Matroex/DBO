@@ -514,3 +514,14 @@ body :is(.gold-button,button.primary,.world-action:not(.secondary)){background:l
 #game #worldSide #questCommands>#questDialog{min-height:138px;box-sizing:border-box;white-space:normal;font:15px/1.5 Georgia,serif;color:#e5e6e1;border:0;border-left:2px solid #ba8c4d;border-radius:6px;padding:8px 13px;background:linear-gradient(110deg,#223448,#101e2c);box-shadow:inset 0 0 18px #0005}
 #game #worldSide #questCommands>#questDialog p{margin:5px 0 9px;font:12px/18px Georgia,serif;color:#aeb8bd;white-space:pre-line}
 #game #worldSide #questCommands>button{min-height:46px;padding:9px;font:700 15px Georgia,serif}
+/* Okno wspinaczki na wieżę (tower-dialog.mjs) w stylu paneli gry. */
+dialog.tower-climb{box-sizing:border-box;width:min(412px,96vw);max-height:96vh;overflow:auto;padding:14px 16px;text-align:center;color:#ece3d4;background:linear-gradient(160deg,#16263c,#0a1424);border:2px solid #b58a45;border-radius:10px;box-shadow:0 0 0 3px #0a1424,0 18px 50px #000a}
+dialog.tower-climb::backdrop{background:#050b14cc}
+dialog.tower-climb h2{margin:0 0 4px;color:#ffdf9a;font:700 22px Georgia,serif;text-shadow:0 2px 2px #000}
+dialog.tower-climb p{margin:6px 0;font:13px Georgia,serif;color:#aeb8bd}
+dialog.tower-climb canvas{display:block;margin:0 auto;width:min(100%,360px,44vh);aspect-ratio:320/440;border:1px solid #6d6856;border-radius:6px}
+dialog.tower-climb [role=status]{color:#ffe3a0;font-weight:700}
+dialog.tower-climb .tower-keys{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:8px}
+dialog.tower-climb button{width:100%;min-height:44px;font:700 15px Georgia,serif;color:#fff4dc;background:linear-gradient(#a87a2e,#725017);border:1px solid #e7bc60;border-radius:5px;cursor:pointer;user-select:none}
+dialog.tower-climb button:active{filter:brightness(1.25)}
+dialog.tower-climb button[data-close]{background:linear-gradient(#254558,#132a3c);border-color:#5ca2bc}
