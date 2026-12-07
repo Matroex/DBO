@@ -22,6 +22,14 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-07 — Claude — lupka przeciwnika fabularnego po prawej stronie
+- Gałąź i commit: Enginev3, patrz `git log` (commit „Przesun lupke przeciwnika fabularnego na prawo”).
+- Przyczyna: w `#questGoal` (wariant `inline`, np. „Wymagania: Pokonaj Giran”) i `#questOpponent` (wariant `line`, „Przeciwnik: Krillin”) lupka (`.world-mob-stats-wrap`) była zwykłym elementem w linii, więc stała tuż za nazwą. Wariant `card` miał już `margin-left:auto`.
+- Zrobione: dwie reguły na końcu `engine-v3/public/legacy-runtime.css`: flex dla tych kafelków (tylko gdy zawierają lupkę, przez `:has`) i `margin-left:auto` dla lupki. Bez zmian w JS.
+- Sprawdzone: Chromium, misja „stadium-first-tournament” etap 2 (testowa postać na mapie stadium): lupka przy prawej krawędzi kafelka „Wymagania: Pokonaj Giran”, tooltip nie był sprawdzany. Wariantu `line` (Krillin) wizualnie nie otwierałem, ma ten sam mechanizm CSS. Staging przebudowany.
+- Kopia obrazu: engine-v3-engine:przed-lupka-po-prawej (baza bez zmian).
+- Uwagi: w lokalnej bazie testowa postać ma postęp dwóch misji i pozycję na mapie stadium (dane testowe).
+
 ## 2026-12-07 — Claude — nick gracza w dialogach misji zamiast {gracz}
 - Gałąź i commit: Enginev3, niezacommitowane.
 - Przyczyna: dialogi misji wyświetlano wprost; znacznik `{gracz}` (edytor misji obiecuje „{gracz} = nick”) nigdzie nie był podstawiany.
