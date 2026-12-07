@@ -32,10 +32,11 @@ test('spent spirit points and prior quest victories satisfy matching requirement
 });
 
 test('quest preview preserves rewards, negative effects and climb timing without changing amounts',()=>{
- const q={...row,data:{...row.data,steps:[{mapId:'a',requirement:'climb',count:1,climb:{rewardOnClear:true},rewards:[{type:'max-hp',amount:-20},{type:'item',item:'stone',amount:2,enhancement:3},{type:'none',amount:0}],additionalItems:[{itemId:'ticket',quantity:1}]}]}};
+ const q={...row,data:{...row.data,steps:[{mapId:'a',requirement:'climb',count:1,climb:{startButton:'Wchodzimy',rewardOnClear:true},rewards:[{type:'max-hp',amount:-20},{type:'item',item:'stone',amount:2,enhancement:3},{type:'none',amount:0}],additionalItems:[{itemId:'ticket',quantity:1}]}]}};
  const result=projectQuestCatalog([q],'a')[0];
  assert.deepEqual(result.rewards,[{type:'max-hp',item:null,amount:-20,enhancement:0},{type:'item',item:'stone',amount:2,enhancement:3}]);
  assert.equal(result.rewardOnClear,true);
+ assert.equal(result.climbButton,'Wchodzimy');
  assert.deepEqual(result.additionalItems,[{itemId:'ticket',quantity:1}]);
 });
 test('legacy reward fields remain visible in catalog preview',()=>{

@@ -19,10 +19,16 @@ export async function openTowerDialog(api,options){
  let closed=false,timer,frame,last=0,acc=0,previous=null,predicted=null,confirmed=null,fall=null,shownText='';
  const session=new TowerSession(api,{...options,onState:s=>{
   confirmed=s;predicted=session.queue.reduce((state,input)=>advanceTower(state,input),s);previous??=predicted;
-  if(s.cleared&&!closed){clearInterval(timer);say('Szczyt osiągnięty! Serwer potwierdził ukończenie wspinaczki.');options.onClear?.(s);}
+  // Jak w main: na szczycie minigra znika sama.
+  if(s.cleared&&!closed){options.onClear?.(s);swallowHeldKeys();close();}
  }});
  function say(text){if(text!==shownText)status.textContent=shownText=text;}
  function clear(){keys.clear();pointers.clear();}
+ // Klawisz wciąż trzymany po samoczynnym zamknięciu nie może zejść postacią z miejsca questa; nowe naciśnięcie działa normalnie.
+ function swallowHeldKeys(){
+  const swallow=e=>{if(!map[e.key.toLowerCase()])return;if(e.repeat){e.preventDefault();e.stopImmediatePropagation();}else window.removeEventListener('keydown',swallow,true);};
+  window.addEventListener('keydown',swallow,true);
+ }
  function close(){if(closed)return;closed=true;clearInterval(timer);cancelAnimationFrame(frame);window.removeEventListener('blur',clear);dialog.remove();options.onClose?.();}
  dialog.querySelector('[data-close]').onclick=close;
  dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
@@ -113,7 +119,7 @@ export async function openTowerDialog(api,options){
   ctx.fillStyle='#fff';ctx.fillRect(W-24,20+(H-44)*(1-ratioUp),14,3);
   ctx.font='bold 13px Georgia,serif';ctx.textAlign='right';ctx.lineWidth=3;ctx.strokeStyle='#0a1424';ctx.fillStyle='#ffe3a0';
   const label=Math.round(ratioUp*100)+'%';ctx.strokeText(label,W-28,32);ctx.fillText(label,W-28,32);
-  if(!session.failed&&!confirmed?.cleared)say(predicted.tick<predicted.recoveryUntil?'Ptak cię strącił. Wracasz na dół.':'Wysokość: '+label);
+  if(!session.failed)say(predicted.tick<predicted.recoveryUntil?'Ptak cię strącił. Wracasz na dół.':'Wysokość: '+label);
  }
  function animate(now){
   if(closed)return;
@@ -123,6 +129,8 @@ export async function openTowerDialog(api,options){
    if(!session.enqueue(input))break;
    acc-=TOWER_TICK_MS;previous=predicted;predicted=advanceTower(predicted,input);
    if(predicted.recoveryUntil!==previous.recoveryUntil)fall={start:now,x:previous.x,height:previous.height};
+   // Szczyt wysyłamy od razu, bez czekania na kolejną paczkę co 200 ms.
+   if(predicted.cleared)void session.flush().catch(fail);
   }}catch(e){fail(e);}
   if(predicted)draw(now);frame=requestAnimationFrame(animate);
  }

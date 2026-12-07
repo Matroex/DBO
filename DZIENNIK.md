@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-07 — Claude — wspinaczka: jeden przycisk i samozamykanie jak w main
+- Gałąź i commit: Enginev3, commit z tym wpisem.
+- Przed wspinaczką widać tylko przycisk wejścia (`climb.startButton`, w katalogu jako `climbButton`), po niej w jego miejscu „Dotarłem” itp. (`play.mjs`, `quest-catalog.mjs`).
+- `tower-dialog.mjs`: po potwierdzeniu szczytu okno zamyka się samo, a szczyt jest wysyłany od razu. Powtórzenia wciąż trzymanego klawisza są połykane, żeby postać nie zeszła z wykrzyknika.
+- Sprawdzone na prawdziwym serwerze: zamknięcie, podmiana przycisku po ok. 0,2 s, pozycja bez zmian; 491 testów.
+- Kopia obrazu: engine-v3-engine:przed-przyciskami.
+
 ## 2026-12-07 — Claude — nowy wygląd i animacja wspinaczki na wieżę
 - Gałąź i commit: Enginev3, commit z tym wpisem.
 - `src/client/tower-dialog.mjs` przepisany: kamienna wieża z uchwytami, niebo zmieniające się z wysokością, paralaksa, ptaki machające skrzydłami, pasek wysokości, animacja upadku. Respektuje `prefers-reduced-motion`.

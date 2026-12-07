@@ -2454,9 +2454,12 @@ function renderQuest(){
  $('questStart').hidden=!q||q.started;$('questStart').disabled=blocked||!q||q.started||(editorQuest&&((goalSource?.requirement==='level'&&(view?.profile?.level??1)<goalSource.count)||needed.some(i=>Number(i.have)<Number(i.need))));
  $('questFight').hidden=!q?.started||q.requirement!=='story'||q.scriptedDefeat||q.counterReady===true;
  $('questFight').disabled=blocked||!q?.started||q.requirement!=='story'||q.scriptedDefeat||q.counterReady===true;
- $('questClimb').hidden=q?.requirement!=='climb';
- $('questClimb').disabled=blocked||!q?.started||q.requirement!=='climb'||q.counterReady===true;
- $('questClaim').hidden=!q?.started;
+ // Jak w main: przed wspinaczką tylko przycisk wejścia, po niej w to samo miejsce wchodzi przycisk odbioru.
+ const climbPending=!!q?.started&&q.requirement==='climb'&&q.counterReady!==true;
+ $('questClimb').hidden=!climbPending;
+ $('questClimb').disabled=blocked||!climbPending;
+ $('questClimb').textContent=q?.climbButton||'Wspinaj się';
+ $('questClaim').hidden=!q?.started||climbPending;
  $('questClaim').disabled=blocked||!q?.started||q.counterReady===false||q.requirementReady===false||(upgrade&&(!$('questItem').value||!loaded));
  $('questClaim').textContent=q?.button||'Odbierz etap';
  if(!worldQuestId&&q?.started&&q.requirementReady===false){const note=document.createElement('p');note.textContent='Wymagania etapu nie zostały jeszcze spełnione.';$('questDialog').append(note);}
