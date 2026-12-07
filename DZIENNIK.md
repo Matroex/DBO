@@ -22,6 +22,18 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-07 — Claude — misje: dziennik i panel rozmowy jak w main
+- Gałąź i commit: Enginev3, niezacommitowane.
+- Porównanie: przeszedłem main (kontener `dbo-main-ref`, :8082) i Enginev3 (:3000) na Lagunie i Bazie Armii oraz porównałem kod (`dbiActiveMissions`/`dbiMissionsMarkup`, `gm-map-editor.js`) z `play.mjs`.
+- Dziennik (`renderQuestJournal`): lista z `w.quests` (wszystkie aktywne misje, także z innych map), bez wpisów „Etap w innej lokacji.”. Wbudowane misje mają nazwy/opisy/„✓ gotowe” z main (tabela `legacyJournal`, klucz `idMisji:etap`), misje z edytora: „Mapa · Punkt · Etap N/M” + opis celu, poziom bez ucinania („1/65”). Serwer: `QuestService.list` zwraca dodatkowo `step` (requirement/target/count/point), `counter` i `map_name`.
+- Panel rozmowy: styl jak `.dbi-quest-panel` w main (tytuł 22px, dialog 15px/akapity `<p>` 12px szary, min. 138px, przyciski 46px) — blok na końcu `legacy-runtime.css`; dialog dzielony na `<p>` po pustej linii.
+- Misje z edytora (`nowy-quest-*`, `pierwsza-podroz-kontynuacja`): tytuł = nazwa misji (bez „📜 NPC”), licznik „(1/65)”, przycisk wyłączony do spełnienia poziomu, „Zamknij” zamiast „Odrzuć”.
+- Sprawdzone w przeglądarce: Laguna (panel i dziennik), „Wyzwanie Wojownika” (panel + dziennik „Baza Armii Czerwonej Wstęgi · Wojownik · Etap 1/4”), 490 testów jednostkowych przechodzi. Kopie obrazów: `przed-panelem-misji`, `przed-dziennikiem-misji`, `przed-nazwa-mapy`, `przed-panelem-edytora`.
+- Druga tura (też `play.mjs`, kopie obrazów `przed-drobnymi-misji`, `przed-przyciskiem-edytora`): `{gracz}` bez rozróżniania wielkości liter; dialog z liniami `[Imię] tekst` dostaje pogrubionego mówcę (`questDialogParagraphs`); w misjach z edytora: licznik hand-in zielony/czerwony, tytuł „Nagroda/Nagrody” bez dwukropka, formaty „N EXP”, „N Złoto”, „+N · Siła”, ikona Zeni, a przycisk akcji (np. „Proszę.”) jest widoczny i wyłączony do spełnienia wymagań (wcześniej ukrywany).
+- Zweryfikowane: „Wyzwanie Wojownika” (etap 1 z nagrodą „+500 · Wszystkie pięć statystyk”) i „Wyzwanie Zbieracza” (hand-in czerwony 0/50, przycisk wyłączony). Uwaga: etapy `nowy-quest-3` są na mapie `armyBase`, mimo że misja ma `mapId` `nowa-mapa-5` (tak samo w danych main).
+- Skan wszystkich etapów w bazie: typy nagród i wymagań mają etykiety; jedyna technika to `fala_uderzeniowa` (obsłużona).
+- Nie zrobione: tooltip przedmiotu w nagrodach/hand-in (katalog misji nie niesie definicji przedmiotu wymaganej przez `bindTooltip`, trzeba rozszerzyć serwer), komunikat „Kontynuuj zadanie na mapie…” (wymaga stanu „zły etap/mapa” z serwera). Nie przeszedłem wszystkich 21 misji w przeglądarce (Laguna, Baza Armii i dziennik tak; reszta tylko skan danych).
+
 ## 2026-12-07 — Claude — ulepszanie: świeża lista po zmianie ekwipunku i widoczny stan „trwa ulepszanie”
 - Gałąź i commit: Enginev3, niezacommitowane.
 - Sprawa 1, przyczyna: panel kowalski to iframe (`smith.mjs`, tryb embedded) ładowany raz na postać (`mountSmith` w `play.mjs`). Dane (`view`, `inventory`) czytał tylko przy starcie, więc zdjęty przedmiot nie pojawiał się w ulepszaniu, a założony nadal się w nim wyświetlał do przeładowania strony.

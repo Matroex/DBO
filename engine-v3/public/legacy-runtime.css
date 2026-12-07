@@ -509,3 +509,8 @@ body :is(.gold-button,button.primary,.world-action:not(.secondary)){background:l
 /* Lupka statystyk przeciwnika fabularnego stoi po prawej, a nie przy jego nazwie. */
 #game #questPanel :is(#questGoal.world-quest-progress,#questOpponent.world-quest-section):has(>.world-mob-stats-wrap){display:flex;align-items:center;gap:10px}
 #game #questPanel :is(#questGoal,#questOpponent)>.world-mob-stats-wrap{margin-left:auto}
+/* Panel rozmowy z NPC jak .dbi-quest-panel w main: tytuł 22px, dialog w akapitach, przyciski 46px. */
+#game #worldSide #questCommands>#questTitle{font:700 22px/1.16 Georgia,serif;color:#ffdf9a;padding:16px 12px 12px;text-shadow:0 2px 2px #000}
+#game #worldSide #questCommands>#questDialog{min-height:138px;box-sizing:border-box;white-space:normal;font:15px/1.5 Georgia,serif;color:#e5e6e1;border:0;border-left:2px solid #ba8c4d;border-radius:6px;padding:8px 13px;background:linear-gradient(110deg,#223448,#101e2c);box-shadow:inset 0 0 18px #0005}
+#game #worldSide #questCommands>#questDialog p{margin:5px 0 9px;font:12px/18px Georgia,serif;color:#aeb8bd;white-space:pre-line}
+#game #worldSide #questCommands>button{min-height:46px;padding:9px;font:700 15px Georgia,serif}

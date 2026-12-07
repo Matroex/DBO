@@ -1834,16 +1834,31 @@ function questItemIcon(image){
  return icon;
 }
 // Przedmiot do oddania jak w main: grafika, „Oddaj nazwa” i (posiadane/wymagane).
-function questHandIn(i){
+function questHandIn(i,colored=false){
  const row=document.createElement('span');row.className='quest-hand-in';
  const count=document.createElement('strong');count.textContent='('+i.have+'/'+i.need+')';
+ // Licznik jak w gm-map-editor.js (main): zielony po zebraniu, czerwony przed.
+ if(colored)count.style.setProperty('color',Number(i.have)>=Number(i.need)?'#71df91':'#ff7979','important');
  row.append(questItemIcon(i.image),' Oddaj '+(i.name??'Nieznany przedmiot ('+i.itemId+')')+' ',count);
  return row;
 }
 // Nagroda przedmiotowa jak w main (gm-map-editor.js, questItemMarkup): grafika, nazwa, ilość na końcu.
 // {gracz} w dialogu misji (patrz podpowiedź w edytorze) zastępujemy nickiem aktualnej postaci.
-const questDialogText=text=>typeof text==='string'?text.replaceAll('{gracz}',view?.profile?.name??'Gracz'):text;
-function renderQuestRewards(rewards,describe){
+const questDialogText=text=>typeof text==='string'?text.replace(/\{gracz\}/gi,()=>view?.profile?.name??'Gracz'):text;
+// Dialog jak dialogMarkup w main: linie „[Imię] tekst” dostają pogrubionego mówcę, pusta linia dzieli akapity.
+function questDialogParagraphs(text){
+ const speaker=/^\[([^\]\n]+)\][ \t]*(.*)$/,out=[];let cur=null;
+ const flush=()=>{if(cur)out.push(cur);cur=null;};
+ for(const line of String(text??'').replace(/\r\n?/g,'\n').split('\n')){
+  const m=line.match(speaker);
+  if(m){flush();cur=document.createElement('p');const b=document.createElement('strong');b.textContent=m[1]+':';cur.append(b,' '+m[2]);}
+  else if(!line.trim())flush();
+  else{if(!cur)cur=document.createElement('p');else cur.append(document.createElement('br'));cur.append(line);}
+ }
+ flush();
+ return out;
+}
+function renderQuestRewards(rewards,describe,editor=false){
  const host=$('questRewards'),signature=JSON.stringify(rewards);
  if(host.dataset.signature===signature)return;
  host.dataset.signature=signature;
@@ -1855,6 +1870,7 @@ function renderQuestRewards(rewards,describe){
    const name=document.createElement('span');name.className='quest-reward-name';name.textContent='Technika: Fala uderzeniowa';
    row.append(img,name);return row;
   }
+  if(editor&&r.type==='premium'){const z=document.createElement('img');z.src='/engine-art/ui/zeni.png';z.alt='';z.className='dbi-zeni-icon';row.append(z,displayNumber(r.amount)+' Zeni');return row;}
   if(r.type!=='item'){row.textContent=describe(r);return row;}
   const icon=questItemIcon(r.itemImage);
   const name=document.createElement('span');name.className='quest-reward-name';name.textContent=(r.itemName??r.item??'Przedmiot')+(r.enhancement?' +'+r.enhancement:'');
@@ -2319,6 +2335,37 @@ function renderPickups(){
  preserveOptions('pickupId',near.map(i=>[i.id,i.name+' ×'+i.amount]));
  $('pickupCollect').disabled=dimmed()||!world?.available||!$('pickupId').value||world?.battle?.status==='running'||!!view?.training;
 }
+// Teksty wbudowanych misji z dbiActiveMissions w main: [nazwa, lokalizacja, opis, tekst „gotowe”].
+const legacyJournal=(()=>{const L='Błękitna Laguna · Opiekun Laguny',I='Wyspa Genialnego Żółwia · Wielki Mistrz',F='Dziki Las · Genialny Żółw',M='Góra Króla Lasu · Genialny Żółw',S='Stadion 1 · Genialny Żółw',C='Las Centralny · ';
+ const turniej=n=>['Turniej: '+n,'Stadion 1 · Turniej','Pokonaj '+n+' w walce turniejowej.','Potwierdź zwycięstwo w centrum stadionu.'];
+ return {'lagoon-training-dummies:1':['Oczyść Błękitną Lagunę',L,'Pokonaj 10 Kukieł Treningowych na EXPowisku.','Wróć do Opiekuna Laguny i odbierz Upominek Startowy.'],
+ 'lagoon-white-belt:1':['Próba Białego Pasa',L,'Przynieś Opiekunowi Laguny zwykły Biały Pas z inwentarza. Założony pas nie zalicza zadania.','Wróć do Opiekuna Laguny i wymień pas na Biały Pas +1.'],
+ 'island-master-training:1':['Trening u Wielkiego Mistrza',I,'Pokonaj 20 uczniów mistrza.','Wróć do Wielkiego Mistrza.'],
+ 'island-master-training:3':['Próba z Krillinem',I,'Pokonaj Krillina w pojedynku.','Wróć do Wielkiego Mistrza po nagrodę.'],
+ 'island-master-training:5':['Wyprawa na obóz treningowy',I,'Osiągnij poziom 5.','Wróć do Wielkiego Mistrza, aby wyruszyć.'],
+ 'forest-roshi:0':['Kamień Żółwia',F,'Zdobądź i oddaj Kamień Żółwia.','Oddaj kamień Genialnemu Żółwiowi.'],
+ 'forest-roshi:1':['Trening ducha',F,'Zdobądź jeden punkt rozwoju ducha.','Wróć do Genialnego Żółwia.'],
+ 'forest-roshi:2':['Dzikie zwierzęta',F,'Pokonaj 30 dzikich zwierząt.','Wróć po Magiczny Czerwony Kij +4.'],
+ 'forest-roshi:3':['Ratunek Góry Króla',F,'Osiągnij poziom 10.','Wróć do Genialnego Żółwia.'],
+ 'forest-bulma:1':['Smocze kule dla Bulmy','Dziki Las · Bulma','Zbierz 7 Małych Smoczych Kul.','Oddaj kule Bulmie.'],
+ 'forest-bulma:2':['Nagroda od Bulmy','Dziki Las · Bulma','Porozmawiaj z Bulmą, aby otrzymać kapsułę.','Odbierz specjalną kapsułę.'],
+ 'mountain-wanderer:1':['Nauczka dla zamachowców','Góra Króla Lasu · Wędrowiec','Pokonaj 50 Zamachowców Góry (każdy wariant).','Wróć do Wędrowca i odbierz +50 do wszystkich statystyk.'],
+ 'mountain-wanderer:3':['Fasolka dla żony Wędrowca','Góra Króla Lasu · Wędrowiec','Oddaj Czerwoną Fasolkę Zen ×1.','Wróć do Wędrowca, aby otrzymać +50 do obrony.'],
+ 'mountain-roshi:0':['Płonąca Góra Króla',M,'Osiągnij poziom 20.','Porozmawiaj z Genialnym Żółwiem.'],
+ 'mountain-roshi:1':['Kamehameha mistrza',M,'Obejrzyj technikę mistrza i odbierz +50 KI.','Wróć do Genialnego Żółwia.'],
+ 'mountain-roshi:2':['Podstawy Fali Uderzeniowej',M,'Poproś mistrza o naukę techniki.','Odbierz technikę Fala Uderzeniowa.'],
+ 'mountain-roshi:3':['Światowy turniej sztuk walk',M,'Osiągnij poziom 25 i wyrusz na Stadion 1.','Porozmawiaj z Genialnym Żółwiem, aby wyruszyć.'],
+ 'stadium-first-tournament:0':['Kimono szkoły żółwia',S,'Odbierz strój treningowy szkoły żółwia.','Porozmawiaj z Genialnym Żółwiem.'],
+ 'stadium-first-tournament:1':turniej('Giran'),'stadium-first-tournament:2':turniej('Nam'),'stadium-first-tournament:3':turniej('Jackie Chun'),
+ 'stadium-first-tournament:4':['Pożegnanie mistrza',S,'Porozmawiaj z mistrzem po finale.','Wróć na środek stadionu.'],
+ 'stadium-first-tournament:5':['Samotna podróż','Stadion 1 · Wrota','Posiadaj Pas Chwały i wyrusz w podróż.','Podejdź do wrót stadionu.'],
+ 'central-forest-woodcutter:1':['Pierwsza podróż',C+'Drwal','Pokonaj Żołnierza Czerwonej Wstęgi.','Kontynuuj zadanie u Drwala.'],
+ 'central-forest-woodcutter:2':['Pierwsza podróż',C+'Drwal','Porozmawiaj z Drwalem.','Kontynuuj zadanie u Drwala.'],
+ 'central-forest-woodcutter:3':['Pierwsza podróż',C+'Drwal','Porozmawiaj z Drwalem.','Kontynuuj zadanie u Drwala.'],
+ 'central-forest-fisherman:1':['Zagubiona pamiątka rodzinna',C+'Rybak','Pokonaj 100 Leśnych Wojowników.','Wróć do Rybaka.'],
+ 'central-forest-fisherman:2':['Zagubiona pamiątka rodzinna',C+'Rybak','Pokonaj Leśnego Wojownika (Boss).','Wróć do Rybaka.'],
+ 'central-forest-fisherman:3':['Zagubiona pamiątka rodzinna',C+'Rybak','Oddaj Starą Pamiątkę Rodzinną.','Wróć do Rybaka.'],
+ 'central-forest-lost-father:1':['Zaginiony Ojciec',C+'Zagubiona Kobieta','Oddaj Pierścień Ojca.','Wróć do Zagubionej Kobiety z pierścieniem.']};})();
 const questRequirementLabels={none:'Rozmowa',level:'Osiągnij poziom',kill:'Pokonaj przeciwników',boss:'Pokonaj bossa',story:'Pokonaj przeciwnika fabularnego',climb:'Ukończ wspinaczkę',item:'Zdobądź przedmiot','white-belt':'Zdobądź biały pas','spirit-point':'Zdobądź punkt rozwoju ducha',quest:'Ukończ zadanie','quest-victory':'Wygraj walkę fabularną',upgrade:'Ulepsz przedmiot'};
 // Dziennik misji jak dbiMissionsMarkup w main: tylko aktywne zadania z paskiem postępu.
 // Nowe misje przyjmuje się u NPC na mapie (znaczniki zadań), tak jak w głównej wersji.
@@ -2327,21 +2374,18 @@ function renderQuestJournal(w){
  journal.replaceChildren();cards.replaceChildren();cards.hidden=true;
  const entries=[];
  const mapName=mapId=>mapId===w?.map?.id?w.map.name:(world?.maps?.find?.(m=>m.id===mapId)?.name??w?.map?.name??'');
- for(const q of w?.catalog??[]){
-  if(!q.started)continue;
-  const counted=q.counterReady!=null&&Number.isFinite(Number(q.count))&&Number(q.count)>0;
-  const total=counted?Number(q.count):q.requirement==='level'&&Number(q.count)>0?Number(q.count):1;
-  const count=counted?Math.min(total,Number(q.counter)):q.requirement==='level'?Math.min(total,view?.profile?.level??1):q.requirementReady===true?1:0;
-  const npc=q.point?.label||(w?.map?.markers??[]).find(m=>m.kind==='npc'&&m.questId===q.id)?.label||'';
-  const what=questRequirementLabels[q.requirement]??q.requirement;
-  const handIn=q.requirement==='item'?q.itemRequirements?.[0]?.name:'';
-  const description=q.dialog?questDialogText(q.dialog):q.requirement==='level'?'Osiągnij poziom '+q.count+'.':counted?what+(q.target?': '+questTargetName(q.target):'')+' ('+q.count+').':what+(q.target?': '+(handIn||questTargetName(q.target)):'')+'.';
-  entries.push({name:q.name,location:[mapName(q.mapId),npc].filter(Boolean).join(' · '),count,total,description,ready:npc?'Wróć do: '+npc+'.':'Wróć do zleceniodawcy.'});
- }
- for(const q of w?.quests??[]){
-  if(q.completed||(w.catalog??[]).some(x=>x.id===q.quest_id))continue;
-  const total=Number(q.total_steps)||1,count=Math.min(total,Number(q.step_index)||0);
-  entries.push({name:q.name??q.quest_id,location:mapName(q.map_id),count,total,description:'Etap w innej lokacji.',ready:''});
+ // Wszystkie aktywne zadania z serwera (także z innych map), opisane jak dbiActiveMissions/dbiMissionsMarkup w main.
+ for(const p of w?.quests??[]){
+  if(p.completed)continue;
+  const c=(w.catalog??[]).find(x=>x.id===p.quest_id&&x.started);
+  const st=p.step??{},idx=Number(p.step_index)||0,req=st.requirement,need=Number(st.count)||0;
+  const counted=['kill','boss','story','climb'].includes(req);
+  const total=(counted||req==='item'||req==='level')&&need>0?need:1;
+  const have=req==='none'?1:req==='level'?(view?.profile?.level??1):counted?Math.min(total,Number(c?.counter??p.counter)||0):c?.requirementReady===true?total:0;
+  const legacy=legacyJournal[p.quest_id+':'+idx];
+  const target=questTargetName(st.target);
+  const goal={none:'Porozmawiaj w punkcie zadania.',level:'Osiągnij poziom '+need,kill:'Pokonaj '+target,boss:'Pokonaj '+target,story:'Pokonaj '+(c?.enemy?.name??'przeciwnika fabularnego'),item:'Oddaj '+(c?.itemRequirements?.[0]?.name??target),quest:'Ukończ „'+(c?.requiredQuestName??'zadanie')+'”',upgrade:'Oddaj do ulepszenia: '+(c?.itemRequirements?.[0]?.name??target)}[req]??questRequirementLabels[req]??req;
+  entries.push({name:legacy?.[0]??p.name??p.quest_id,location:legacy?.[1]??[p.map_name??mapName(p.map_id),st.point,'Etap '+(idx+1)+'/'+(Number(p.total_steps)||1)].filter(Boolean).join(' · '),count:have,total,description:legacy?.[2]??goal,ready:legacy?.[3]??'Wróć do punktu zadania i porozmawiaj.'});
  }
  if(!entries.length){const p=document.createElement('p');p.className='dbi-missions-empty';p.textContent='Brak aktywnych questów';journal.append(p);journal.hidden=false;return;}
  for(const m of entries){
@@ -2365,14 +2409,17 @@ function renderQuest(){
  const blocked=dimmed()||!world?.available||world?.battle?.status==='running'||!!view?.training||view?.spirit?.session?.status==='active';
  // Rozmowa z NPC jak w main: „📜 Imię NPC”, ramka „Wymagania: …” i „Akceptuj questa / Odrzuć”.
  const npcName=(world?.map?.markers??[]).find(m=>m.kind==='npc'&&m.questId===q?.id)?.label??q?.point?.label;
- $('questTitle').textContent=worldQuestId?'📜 '+(npcName||q?.name||'Rozmowa')+(q?.started&&!q.id.startsWith('island-')?' — misja':''):q?.name??'Rozmowa';
+ // Misje z edytora (gm-map-editor.js w main) mają inny panel niż ręczne rozmowy z NPC: tytuł = nazwa misji, „Zamknij”, licznik w nawiasie.
+ const editorQuest=/^(nowy-quest-|pierwsza-podroz-kontynuacja$)/.test(q?.id??'');
+ $('questTitle').textContent=worldQuestId&&!editorQuest?'📜 '+(npcName||q?.name||'Rozmowa')+(q?.started&&!q.id.startsWith('island-')?' — misja':''):q?.name??'Rozmowa';
  $('questStage').textContent=q?(q.started?'Etap '+(q.stepIndex+1):'Nowa misja'):'';
  $('questStage').hidden=Boolean(worldQuestId);
  const npc=(world?.map?.markers??[]).find(m=>m.kind==='npc'&&m.questId===q?.id);
  const portrait=$('questPortrait');portrait.replaceChildren();portrait.hidden=!npc||Boolean(worldQuestId);
  if(npc){const label=document.createElement('strong');label.textContent=npc.label;portrait.append(label);if(npc.art&&/^assets\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.(png|webp|jpe?g|gif)$/i.test(npc.art)&&!npc.source){const image=document.createElement('img');image.src='/engine-art/'+npc.art.slice(7);image.alt='';image.onerror=()=>image.remove();portrait.prepend(image);}}
- $('questDialog').textContent=questDialogText(q?.dialog)??'Brak zadań na tej mapie';
- const goalOf=r=>{const verb={kill:'Pokonaj',boss:'Pokonaj',story:'Pokonaj',level:'Osiągnij poziom',item:'Zdobądź',climb:'Ukończ wspinaczkę'}[r.requirement]??(questRequirementLabels[r.requirement]??r.requirement);return r.requirement==='level'?verb+' '+r.count:[verb,questTargetName(r.target)].filter(Boolean).join(' ')+(Number(r.count)>0&&r.requirement!=='level'?' '+(r.counter??0)+'/'+r.count:'');};
+ // Akapity jak dialogMarkup w main: pusta linia dzieli tekst na <p>.
+ $('questDialog').replaceChildren(...questDialogParagraphs(questDialogText(q?.dialog)||'Brak zadań na tej mapie'));
+ const goalOf=r=>{const verb={kill:'Pokonaj',boss:'Pokonaj',story:'Pokonaj',level:'Osiągnij poziom',item:'Zdobądź',climb:'Ukończ wspinaczkę'}[r.requirement]??(questRequirementLabels[r.requirement]??r.requirement);const lvl=view?.profile?.level??1;if(editorQuest)return r.requirement==='level'?verb+' '+r.count+' ('+lvl+'/'+r.count+')':[verb,questTargetName(r.target)].filter(Boolean).join(' ')+(Number(r.count)>0?' ('+(r.counter??0)+'/'+r.count+')':'');return r.requirement==='level'?verb+' '+r.count:[verb,questTargetName(r.target)].filter(Boolean).join(' ')+(Number(r.count)>0&&r.requirement!=='level'?' '+(r.counter??0)+'/'+r.count:'');};
  const goalSource=q&&q.requirement!=='none'?q:q?.offerRequirement;
  for(const t of $('questPanel').querySelectorAll('.world-mob-stats-trigger'))t.onblur?.(); // dymek wisi w body, więc zamykamy go przed usunięciem lupy
  $('questGoal')?.remove();$('questOpponent')?.remove();
@@ -2383,15 +2430,18 @@ function renderQuest(){
  if(special?special.text:goalSource||needed.length){
   const goal=document.createElement('div');goal.id='questGoal';goal.className='world-quest-progress '+((special?special.done:q.requirementReady===true&&(q.requirement!=='none'||q.started))?'done':'pending');
   goal.classList.toggle('hand-in',handIn);goal.textContent=special?special.text:'Wymagania: '+(goalSource&&!handIn?goalOf(goalSource):'');
-  goal.append(...needed.map(questHandIn));$('questDialog').after(goal);
+  goal.append(...needed.map(i=>questHandIn(i,editorQuest)));$('questDialog').after(goal);
  }
  if(special?.enemy&&q.enemy)renderQuestOpponent(q,special.enemy);
 
  const rewardLabels={'missing-exp-pct':'Brakujące EXP (%)','stat-defense':'Obrona','max-hp':'Maks. HP','attack-speed-pct':'Szybkość ataku (%)','technique-damage-pct':'Obrażenia technik (%)','exp':'EXP','gold':'Złoto','dragon-coins':'Smocze monety','premium':'Zeni','stat-all':'Wszystkie statystyki','stat-ki':'KI'};
  // Nagrody jak w main: nazwa przedmiotu (×N tylko przy wielu) i opisy typu „+10 do wszystkich statystyk.”.
  const rewardText={'stat-all':n=>'+'+n+' do wszystkich statystyk.','stat-ki':n=>'+'+n+' KI.','stat-defense':n=>'+'+n+' do obrony.','max-hp':n=>'+'+n+' maksymalnego HP.','exp':n=>'+'+n+' EXP.','gold':n=>'+'+n+' złota.','dragon-coins':n=>'+'+n+' Smoczych Monet.','premium':n=>'+'+n+' Zeni.'};
- renderQuestRewards(q?.rewards??[],r=>r.type==='technique-unlock'?'Odblokowanie techniki: '+r.item:rewardText[r.type]?rewardText[r.type](displayNumber(r.amount)):(rewardLabels[r.type]??r.type)+': '+(r.amount>0?'+':'')+displayNumber(r.amount));
- $('questRewardsPanel').querySelector('h3').textContent=worldQuestId?'Nagroda:':'Nagrody i skutki etapu';
+ // Misje z edytora: formaty z rewardMarkup w main („N EXP”, „N Złoto”, „+N · Siła”).
+ const editorRewardLabels={strength:'Siła',speed:'Szybkość',endurance:'Wytrzymałość',intelligence:'Inteligencja',ki:'KI',all:'Wszystkie pięć statystyk'};
+ const editorRewardText=r=>{const n=displayNumber(r.amount);if(r.type==='exp')return n+' EXP';if(r.type==='gold')return n+' Złoto';if(r.type.startsWith('stat-')&&editorRewardLabels[r.type.slice(5)])return '+'+n+' · '+editorRewardLabels[r.type.slice(5)];};
+ renderQuestRewards(q?.rewards??[],r=>(editorQuest&&editorRewardText(r))||(r.type==='technique-unlock'?'Odblokowanie techniki: '+r.item:rewardText[r.type]?rewardText[r.type](displayNumber(r.amount)):(rewardLabels[r.type]??r.type)+': '+(r.amount>0?'+':'')+displayNumber(r.amount)),editorQuest);
+ $('questRewardsPanel').querySelector('h3').textContent=worldQuestId?(editorQuest?((q?.rewards?.length??0)===1?'Nagroda':'Nagrody'):'Nagroda:'):'Nagrody i skutki etapu';
  $('questRewardTiming').textContent=q?.rewardOnClear?'Nagrody są przyznawane po zaliczeniu wspinaczki.':'';
  const upgrade=q?.started&&q.requirement==='upgrade',loaded=upgrade&&upgradeSelection?.character===id()&&upgradeSelection.quest===q.id&&upgradeSelection.step===q.stepIndex;
  $('questRewardsPanel').hidden=!q?.rewards?.length;
@@ -2401,7 +2451,7 @@ function renderQuest(){
  // Etap zaczynający się walką: w main od razu „⚔ Walcz” (bez przyjmowania) i „Zamknij”.
  const opensFight=!!q&&!q.started&&q.requirement==='story'&&!q.scriptedDefeat;
  $('questStart').textContent=opensFight?'⚔ Walcz':worldQuestId&&q?.button?q.button:'Rozpocznij';
- $('questStart').hidden=!q||q.started;$('questStart').disabled=blocked||!q||q.started;
+ $('questStart').hidden=!q||q.started;$('questStart').disabled=blocked||!q||q.started||(editorQuest&&((goalSource?.requirement==='level'&&(view?.profile?.level??1)<goalSource.count)||needed.some(i=>Number(i.have)<Number(i.need))));
  $('questFight').hidden=!q?.started||q.requirement!=='story'||q.scriptedDefeat||q.counterReady===true;
  $('questFight').disabled=blocked||!q?.started||q.requirement!=='story'||q.scriptedDefeat||q.counterReady===true;
  $('questClimb').hidden=q?.requirement!=='climb';
@@ -2411,9 +2461,9 @@ function renderQuest(){
  $('questClaim').textContent=q?.button||'Odbierz etap';
  if(!worldQuestId&&q?.started&&q.requirementReady===false){const note=document.createElement('p');note.textContent='Wymagania etapu nie zostały jeszcze spełnione.';$('questDialog').append(note);}
  if(worldQuestId){
-  $('questReturn').textContent=q&&!q.started&&!opensFight?'Odrzuć':'Zamknij';
+  $('questReturn').textContent=q&&!q.started&&!opensFight&&!editorQuest?'Odrzuć':'Zamknij';
   // W main przycisk odbioru pojawia się dopiero po spełnieniu wymagań.
-  if(q?.started&&(q.counterReady===false||q.requirementReady===false))$('questClaim').hidden=true;
+  if(q?.started&&!editorQuest&&(q.counterReady===false||q.requirementReady===false))$('questClaim').hidden=true;
  }
 }
 // Przeciwnik misji jak w main: karta z lupą, lupa przy wymaganiu (turniej) albo wiersz „Przeciwnik:” (Krillin).
