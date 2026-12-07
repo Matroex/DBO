@@ -22,6 +22,14 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-07 — Claude — grafika techniki w nagrodzie misji Genialnego Żółwia
+- Gałąź i commit: Enginev3, patrz `git log` (commit „Pokaz grafike techniki w nagrodzie misji”).
+- Przyczyna: `renderQuestRewards` w `engine-v3/public/play.mjs` dla nagród innych niż `item` wypisywał tekst, więc `technique-unlock` pokazywał „Odblokowanie techniki: fala_uderzeniowa” (surowe ID).
+- Zrobione: dla `technique-unlock` z `fala_uderzeniowa` wiersz nagrody ma ikonę `/engine-art/techniques/fala_uderzeniowa_1.png` i napis „Technika: Fala uderzeniowa”. Inne techniki nadal mają stary tekst (w treści jest tylko ta jedna), a przy dodaniu kolejnej trzeba rozszerzyć warunek.
+- Sprawdzone: Chromium na koncie testowym z postacią ustawioną na etapie 3 misji „mountain-roshi” przy Genialnym Żółwiu. Wiersz „Nagroda:” pokazuje ikonę 512 px (załadowana) i nowy napis. Staging przebudowany.
+- Kopia obrazu: engine-v3-engine:przed-ikona-techniki (baza bez zmian, bez nowego dumpa).
+- Uwagi: w lokalnej bazie testowa postać ma wpis postępu misji i pozycję na mapie „mountain” (dane testowe).
+
 ## 2026-12-06 — Claude — aktywności: zakup i nagroda od razu w ekwipunku
 - Gałąź i commit: Enginev3, niezacommitowane (poprzedni wpis Claude jest w c3b44ae).
 - Przyczyna: `refreshDaily` w `engine-v3/public/play.mjs` po zakupie torebki Senzu i po odbiorze nagrody wołało samo `refresh()`, które tylko podmienia `view`, bez `render()`. `showPage` nie przerysowuje ekwipunku, więc plecak i saldo w nagłówku zostawały stare do przeładowania strony. API zwracało poprawne dane.

@@ -1847,6 +1847,12 @@ function renderQuestRewards(rewards,describe){
  host.dataset.signature=signature;
  host.replaceChildren(...rewards.map(r=>{
   const row=document.createElement('div');row.className='dbi-quest-reward-item';
+  if(r.type==='technique-unlock'&&r.item==='fala_uderzeniowa'){
+   // Zamiast surowego ID pokazujemy grafikę techniki (poziom 1) i jej nazwę.
+   const img=document.createElement('img');img.src='/engine-art/techniques/fala_uderzeniowa_1.png';img.alt='';img.className='quest-reward-icon';img.style.cssText='width:40px;height:40px;object-fit:contain';
+   const name=document.createElement('span');name.className='quest-reward-name';name.textContent='Technika: Fala uderzeniowa';
+   row.append(img,name);return row;
+  }
   if(r.type!=='item'){row.textContent=describe(r);return row;}
   const icon=questItemIcon(r.itemImage);
   const name=document.createElement('span');name.className='quest-reward-name';name.textContent=(r.itemName??r.item??'Przedmiot')+(r.enhancement?' +'+r.enhancement:'');
