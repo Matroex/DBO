@@ -75,6 +75,10 @@ test('quest talk range matches main and the open dialog closes outside it',()=>{
  assert.ok(talkAnchor(at(150),anchor));
  assert.equal(talkAnchor(at(130),anchor),null);
  assert.equal(talkAnchor(at(190,'forest'),{...anchor,questId:'gone'}),null);
+ // Wykrzyknik uciekł na inny koniec mapy: okno się zamyka, trzeba do niego dojść.
  const moved=at(190);moved.map.markers[0].x=900;
- assert.equal(talkAnchor(moved,anchor),anchor);
+ assert.equal(talkAnchor(moved,anchor),null);
+ // Bez żadnego znacznika (np. po ostatnim etapie) liczy się miejsce rozmowy.
+ const unmarked=at(190);unmarked.map.markers=[];
+ assert.equal(talkAnchor(unmarked,anchor),anchor);
 });

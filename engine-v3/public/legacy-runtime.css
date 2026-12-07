@@ -388,8 +388,8 @@ body :is(.gold-button,button.primary,.world-action:not(.secondary)){background:l
 #game #worldSide #questRewards{flex:1 1 170px}
 #game #worldSide #questRewardTiming{flex-basis:100%;margin:0}
 #game #worldSide #questRewardTiming:empty{display:none}
-#game #worldSide #questRewardsPanel{container-type:inline-size}
-@container (max-width:263px){#game #worldSide #questRewardsPanel h3{padding:0;border:0}}
+/* Bez container-type: przy przerysowaniach podczas ruchu Chromium zostawiał zawartość kontenera bez układu (pusta ramka nagród). */
+@media (max-width:360px){#game #worldSide #questRewardsPanel h3{padding:0;border:0}}
 
 /* Przedmiot do oddania w ramce „Wymagania” jak w main (26 px w linii tekstu). */
 #game #questGoal .quest-hand-in{display:block;overflow-wrap:anywhere}

@@ -22,6 +22,22 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-07 — Claude — nagrody w rozmowie questa przestały znikać przy ruchu
+- Gałąź i commit: Enginev3, niezacommitowane.
+- Błąd: po drobnym ruchu w zasięgu znacznika ramka nagród zostawała pusta (22 px), choć wiersze były w DOM.
+- Przyczyna: `container-type:inline-size` na `#questRewardsPanel` (`legacy-runtime.css`); przy przerysowaniach podczas ruchu Chromium zostawiał zawartość bez układu. Usunięte, reguła dla wąskiego panelu to teraz `@media (max-width:360px)`. Dotyczy wszystkich questów.
+- Nie dodawać `container-type`/`@container` na panelach przerysowywanych w ruchu.
+- Sprawdzone: odtworzone przed poprawką na „Obóz — misja” (etap 5); po poprawce 24 drobne ruchy, 893 próbki — ramka zawsze 96 px z obiema nagrodami; 490 testów.
+- Kopia obrazu: engine-v3-engine:przed-nagrodami.
+
+## 2026-12-07 — Claude — rozmowa questa wymaga stania przy wykrzykniku
+- Gałąź i commit: Enginev3, niezacommitowane.
+- Błąd (np. „Obóz — misja”, `high-tower-journey`): po zaliczeniu etapu wykrzyknik przenosił się, a okno zostawało otwarte w miejscu startu rozmowy i pozwalało klikać kolejne etapy bez ruszania się.
+- Przyczyna: `talkAnchor` w `src/client/movement-input.mjs` trzymał okno, póki gracz był przy starym miejscu rozmowy. Teraz, gdy zadanie ma znacznik na mapie poza zasięgiem, okno się zamyka; stare miejsce liczy się tylko, gdy znacznika nie ma. Zmieniony test w `test/movement-input.test.mjs` (wcześniej utrwalał stare zachowanie).
+- Sprawdzone: 490 testów; w przeglądarce: etap „Mundurowi” → „Ucieka…?” zamyka okno i E w starym miejscu nic nie robi; przy „Obozie” E otwiera „Obóz — misja”. Uwaga do testów w panelu: przy ukrytym oknie `document.hidden=true` i gra ignoruje E.
+- Kopia obrazu: engine-v3-engine:przed-wykrzyknikiem.
+- Uwaga: serwer (`quest-service.mjs` start/claim/fight) sprawdza tylko mapę, nie odległość od punktu, więc zmodyfikowany klient nadal może zaliczać etapy z dowolnego miejsca mapy. Do rozważenia osobno.
+
 ## 2026-12-07 — Claude — misje: dziennik i panel rozmowy jak w main
 - Gałąź i commit: Enginev3, niezacommitowane.
 - Porównanie: przeszedłem main (kontener `dbo-main-ref`, :8082) i Enginev3 (:3000) na Lagunie i Bazie Armii oraz porównałem kod (`dbiActiveMissions`/`dbiMissionsMarkup`, `gm-map-editor.js`) z `play.mjs`.

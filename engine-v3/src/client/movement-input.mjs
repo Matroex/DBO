@@ -34,12 +34,14 @@ export function questsInRange(world){
   .map(q=>({...q,mapId,range:(p=>p?p.range??60:mapId==='laguna'?70:55)(world.catalog.find(c=>c.id===q.questId).point),distance:Math.hypot(q.x-p.x,q.y-p.y)}))
   .filter(q=>q.distance<q.range).sort((a,b)=>a.distance-b.distance);
 }
-// Otwarte okno rozmowy zostaje, póki gracz jest w zasięgu znacznika albo miejsca rozmowy (po zmianie etapu znacznik może się przenieść).
+// Otwarte okno rozmowy zostaje, póki gracz stoi przy wykrzykniku: gdy po zmianie etapu znacznik się przeniesie, trzeba do niego dojść.
+// Miejsce rozpoczęcia rozmowy liczy się tylko, gdy zadanie nie ma już żadnego znacznika.
 export function talkAnchor(world,anchor){
  const p=world?.position;
  if(!anchor||!p||!world.map)return anchor;
  const near=questsInRange(world).find(q=>q.questId===anchor.questId);
  if(near)return near;
+ if(questMapMarkers(world).some(q=>q.questId===anchor.questId))return null;
  return anchor.mapId===world.map.id&&p.mapId===anchor.mapId&&Math.hypot(anchor.x-p.x,anchor.y-p.y)<anchor.range?anchor:null;
 }
 export function mapMarkers(world){
