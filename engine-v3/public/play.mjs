@@ -2926,8 +2926,10 @@ function mountSmith(){
  const mode=currentLabel==='Kowalstwo'?'crafting':'upgrades';
  if(smithCharacter!==id()){
   smithCharacter=id();smithMode=mode;$('smithFrame').src='/smith?embedded=1';
- }else if(smithMode!==mode&&!smithLocked()){
-  smithMode=mode;$('smithFrame').contentWindow.postMessage({type:'dbo-smith-mode',mode},location.origin);
+ }else if(!smithLocked()){
+  // Plecak mógł się zmienić poza kowalem (zakładanie/zdejmowanie), więc przy każdym wejściu dociągamy świeże dane.
+  if(smithMode!==mode){smithMode=mode;$('smithFrame').contentWindow.postMessage({type:'dbo-smith-mode',mode},location.origin);}
+  else $('smithFrame').contentWindow.postMessage({type:'dbo-smith-refresh'},location.origin);
  }
 }
 function resetSmith(){

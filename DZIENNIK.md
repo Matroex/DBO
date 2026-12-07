@@ -22,6 +22,16 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-07 — Claude — ulepszanie: świeża lista po zmianie ekwipunku i widoczny stan „trwa ulepszanie”
+- Gałąź i commit: Enginev3, niezacommitowane.
+- Sprawa 1, przyczyna: panel kowalski to iframe (`smith.mjs`, tryb embedded) ładowany raz na postać (`mountSmith` w `play.mjs`). Dane (`view`, `inventory`) czytał tylko przy starcie, więc zdjęty przedmiot nie pojawiał się w ulepszaniu, a założony nadal się w nim wyświetlał do przeładowania strony.
+- Sprawa 1, zrobione: `mountSmith` przy każdym wejściu na stronę (gdy kowal nie jest zajęty) wysyła do iframe wiadomość `dbo-smith-refresh`; `smith.mjs` odświeża wtedy dane po cichu (`refresh().then(render)`), bez blokowania widoku i tylko gdy `!busy && !pending`.
+- Sprawa 2, przyczyna: sieć jest szybka (~20 ms) i render płynny (brak long tasków); wrażenie „laga” brało się z ok. 1,3 s po kliknięciu „Ulepsz”, w którym nic wyraźnie się nie działo (tylko mały napis), po czym panel zmieniał się naraz. Stała animacja 1260 ms jest z założenia (zostawiona).
+- Sprawa 2, zrobione: w trakcie próby panel dostaje klasę `dbi-upgrade-working` (pulsująca kapsuła, przycisk „Ulepszanie…”, przygaszony plecak), style na końcu `legacy-runtime.css` (z `prefers-reduced-motion`). Pliki: `engine-v3/public/play.mjs`, `smith.mjs`, `legacy-runtime.css`.
+- Sprawdzone: Chromium na koncie testowym, bez przeładowania strony: założony pas znika z listy Ulepszania, po zdjęciu wraca. Po kliknięciu „Ulepsz” po ~120 ms klasa pending, animacja pulsu, przycisk „Ulepszanie…”, plecak z opacity 0.55; po wyniku normalny widok z efektem sukcesu. Staging przebudowany.
+- Kopia obrazu: engine-v3-engine:przed-ekwipunkiem-i-ulepszaniem (baza bez zmian).
+- Uwagi: po wyniku rodzic nadal robi pełne `run(refresh,true)` (258 zmian DOM w ukrytych stronach), pomiar nie pokazał zacięć, ale można to odchudzić. Jeśli animacja 1,26 s nadal wydaje się za długa, skróć `setTimeout(...,1260)` w `attempt()` w `smith.mjs`. Dane testowe w lokalnej bazie: konto testowe z postacią KowalTest (złoto, pył, umiejętność Kowalstwo, postęp dwóch misji).
+
 ## 2026-12-07 — Claude — lupka przeciwnika fabularnego po prawej stronie
 - Gałąź i commit: Enginev3, patrz `git log` (commit „Przesun lupke przeciwnika fabularnego na prawo”).
 - Przyczyna: w `#questGoal` (wariant `inline`, np. „Wymagania: Pokonaj Giran”) i `#questOpponent` (wariant `line`, „Przeciwnik: Krillin”) lupka (`.world-mob-stats-wrap`) była zwykłym elementem w linii, więc stała tuż za nazwą. Wariant `card` miał już `margin-left:auto`.

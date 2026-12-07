@@ -200,7 +200,7 @@ function renderUpgrade(){
   const title=!view?.smithRank?'Wymaga Podstawowego Kowalstwa':!enoughGold?'Brakuje: '+currencyName(quote):!ready&&entry?'Brakuje wymaganych materiałów':reforge?'Przekuj na '+entry.targetName+' +0':'Ulepsz przedmiot';
   const message=lost()?'Wynik próby nie dotarł. Kliknij ponownie, aby go sprawdzić.':visual?.result==='pending'?'Trwa ulepszanie…':upgradeMessage||'Wybierz wyposażenie dwuklikiem albo przeciągnij je do kapsuły.';
   const bag=inventoryHtml(new Set((view?.items??[]).map(row=>row.id)));
-  host.className='dbi-upgrade'+(success?' dbi-upgrade-success':'');
+  host.className='dbi-upgrade'+(success?' dbi-upgrade-success':'')+(visual?.result==='pending'?' dbi-upgrade-working':'');
   host.innerHTML=`<h2>Ulepszanie</h2><hr><div class="dbi-upgrade-layout">
  <div class="dbi-upgrade-work">
   <div class="dbi-upgrade-main">
@@ -231,7 +231,7 @@ function renderUpgrade(){
     </section>
    </div>
   </div>
-  <button class="dbi-upgrade-action" id="upgradeAction" ${ready||lost()?'':'disabled'} title="${esc(title)}">${lost()?'Sprawdź wynik':reforge?'Przekuj':'Ulepsz'} <span aria-hidden="true">»</span></button>
+  <button class="dbi-upgrade-action" id="upgradeAction" ${ready||lost()?'':'disabled'} title="${esc(title)}">${lost()?'Sprawdź wynik':visual?.result==='pending'?'Ulepszanie…':reforge?'Przekuj':'Ulepsz'} <span aria-hidden="true">»</span></button>
   <p class="dbi-upgrade-note" role="status" id="upgradeStatus">${esc(message)}</p>
  </div>
  <aside class="dbi-upgrade-inv"><h3>Ekwipunek</h3><div class="inv-tabs">${bag.tabs}</div><div class="inv-scroll"><div class="inv-grid">${bag.grid}</div></div><div class="inv-actions"><button type="button" data-upgrade-action="Sortuj">Sortuj</button><button type="button" data-upgrade-action="Zaznacz">Zaznacz</button><button type="button" data-upgrade-action="Zablokuj">Zablokuj</button></div></aside>
@@ -484,6 +484,10 @@ if(new URLSearchParams(location.search).get('embedded')==='1'&&window.parent!==w
     if(event.data?.type==='dbo-smith-mode'&&embedded&&!busy&&!pending&&['upgrades','crafting'].includes(event.data.mode)){
       if(event.data.mode==='crafting'&&operation.value==='quality')return;
       operation.value=event.data.mode;operation.dispatchEvent(new Event('change'));return;
+    }
+    if(event.data?.type==='dbo-smith-refresh'&&embedded&&view&&!busy&&!pending){
+      // Cicho: widok zostaje na ekranie do czasu nadejścia świeżych danych.
+      void refresh().then(render,()=>{});return;
     }
     if(event.data?.type!=='dbo-smith-connect'||embedded)return;
     const id=event.data.characterId;
