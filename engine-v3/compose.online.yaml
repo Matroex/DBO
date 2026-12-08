@@ -53,6 +53,24 @@ services:
       interval: 10s
       timeout: 5s
       retries: 12
+  backup:
+    image: postgres:17
+    restart: unless-stopped
+    entrypoint: ["sh", "/backup.sh"]
+    environment: *database
+    volumes:
+      - ./tools/backup.sh:/backup.sh:ro
+      - ${DBO_BACKUP_DIR:-./backups}:/backups
+    networks: [database]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # Niezdrowa, gdy od dwóch dób nie powstała żadna kopia.
+    healthcheck:
+      test: ["CMD-SHELL", "find /backups -name 'dboidle-*.dump' -mmin -2880 | grep -q ."]
+      interval: 10s
+      timeout: 5s
+      retries: 30
   proxy:
     image: caddy:2
     restart: unless-stopped

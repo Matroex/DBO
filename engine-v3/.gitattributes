@@ -1,0 +1,2 @@
+# Skrypt działa w kontenerze Linux, więc bez końców linii Windows.
+tools/backup.sh text eol=lf

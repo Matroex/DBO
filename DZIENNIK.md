@@ -22,6 +22,12 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-08 — Claude — automatyczne kopie bazy
+- Gałąź i commit: Enginev3, commit z tym wpisem.
+- Usługa backup w compose.yaml (profil staging) i compose.online.yaml, skrypt engine-v3/tools/backup.sh (LF wymuszone w engine-v3/.gitattributes): raz na dobę, 14 dni, folder DBO_BACKUP_DIR albo engine-v3/backups. Nowy krok CI odtwarza kopię.
+- Lokalnie włączone; folder poza OneDrive ustawiony w .env. Sprawdzone na bazie testowej (retencja, awaria, odtworzenie) i przez odtworzenie prawdziwej kopii.
+- Zostało: automatyczne wysyłanie kopii poza serwer. Instrukcja: engine-v3/docs/online.md.
+
 ## 2026-12-08 — Claude — akcje GitHuba w wersji 7
 - Gałąź i commit: Enginev3, commit z tym wpisem.
 - `actions/checkout` i `actions/setup-node` z v4 na v7 w obu workflow engine-v3 (ostrzeżenie o Node 20). `node-version: 22` bez zmian.

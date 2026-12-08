@@ -93,6 +93,10 @@ jobs:
             jq -e '.mode == "online" and .databaseReady and .modules.worldPresence == "enabled" and .modules.worldEditor == "enabled" and .modules.contentStudio == "enabled"'
           curl --silent --show-error --fail --location --cacert "$RUNNER_TEMP/dboidle-ca.crt" https://localhost/ | grep -F 'id="playStartup"'
           curl --silent --show-error --fail --cacert "$RUNNER_TEMP/dboidle-ca.crt" https://localhost/engine-art/ui/equipment-stage-v3.webp --output /dev/null
+      - name: Restore the automatic backup made by production Compose
+        env:
+          DBO_PUBLIC_HOST: localhost
+        run: docker compose -p dboidle-online-ci -f compose.online.yaml exec -T backup sh -c 'createdb restore_check && pg_restore -d restore_check --exit-on-error --single-transaction /backups/dboidle-*.dump'
       - run: docker compose exec -T postgres createdb -U dboidle dboidle_journey_lab
       - run: node tools/migrate.mjs
         env:

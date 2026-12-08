@@ -26,7 +26,13 @@ Test wdrożeniowy CI podnosi ten sam `compose.online.yaml` na osobnych wolumenac
 
 ## Kopie
 Przeniesienie gry na inny host krok po kroku: [creator-panel.md](creator-panel.md#kopia-i-przeniesienie-na-inny-hosting). Na Windows nie przekierowuj dumpa znakiem `>` w PowerShell.
-Wykonaj regularnie `docker compose -f compose.online.yaml exec -T postgres pg_dump -U dboidle -d dboidle -Fc > dboidle.dump`; przechowuj szyfrowaną kopię poza hostem. Zweryfikuj odtworzenie w oddzielnej bazie, nigdy bezpośrednio na żywej produkcji. Nie przechowuj haseł, dumpów ani .env w Git.
+**Automatycznie:** usługa `backup` (lokalnie i online) zapisuje całą bazę raz na dobę do `engine-v3/backups/dboidle-RRRRMMDD-GGMMSSZ.dump` (czas UTC) i trzyma 14 dni. Inny folder ustawisz w `.env` przez `DBO_BACKUP_DIR`. Lokalnie kopie powstają tylko, gdy kontenery działają.
+
+Stan sprawdzisz poleceniem `docker compose -f compose.online.yaml ps backup` (lokalnie `docker compose --profile staging ps backup`): `unhealthy` oznacza brak kopii od dwóch dób. Przyczynę pokaże `logs backup` zamiast `ps backup`.
+
+**Poza serwer (nadal ręcznie):** kopia na tym samym dysku nie chroni przed utratą serwera. Pobieraj pliki na swój komputer, np. `scp root@serwer:/ścieżka/engine-v3/backups/*.dump .` (na serwerze są czytelne tylko dla roota). Pliki zawierają dane kont: trzymaj je zaszyfrowane, bez udostępniania.
+
+**Odtwarzanie:** kroki jak przy [przenoszeniu na inny host](creator-panel.md#kopia-i-przeniesienie-na-inny-hosting), z wybranym plikiem z `backups`. Najpierw sprawdź kopię w oddzielnej bazie, nigdy od razu na żywej produkcji. Nie przechowuj haseł, dumpów ani .env w Git.
 ## Ograniczenia
 Nie wykonano faktycznego publicznego wdrożenia, testu obciążenia Internetowego ani porównania całego UI ze starym silnikiem. Ten tryb nie zawiera jeszcze synchronicznych pojedynków PvP w czasie rzeczywistym. Nie wystawiaj publicznie przed weryfikacją uprawnień, kopii i map.
 
