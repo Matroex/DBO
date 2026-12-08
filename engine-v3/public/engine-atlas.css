@@ -866,6 +866,7 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 #game .world-quest-progress{font-weight:700;margin:18px 0 0;padding:12px;border:1px solid currentColor;border-radius:4px}
 #game .world-quest-progress.pending{color:#ff9797;background:#a62b281a}
 #game .world-quest-progress.done{color:#76e1a2;background:#239f531a}
+#game .world-quest-travel{font-weight:700;margin:10px 0;padding:12px;border:1px solid #5ca2bc;border-radius:4px;color:#a9def2;background:#1d4a631f}
 #game #questRewardsPanel,#game #questCostsPanel{padding:12px;margin:10px 0;border:1px solid #786747;background:#142437}
 #game #storyBattleDialog{background:#10243a;color:#e9eef5;border:1px solid #ba985b;border-radius:8px;padding:20px}
 #game #storyBattleDialog::backdrop{background:#000b}

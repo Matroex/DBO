@@ -22,6 +22,12 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-08 — Claude — kafelek „Podróż: nazwa lokacji” w questach
+- Gałąź i commit: Enginev3, commit z tym wpisem.
+- Każdy etap z `teleport` pokazuje nad przyciskami nazwę mapy docelowej (`quest-catalog.mjs` pole `travel`, nazwa z `loadMap` w `quest-service.mjs`, kafelek `#questTravel` w `play.mjs`). Dziś to 8 etapów; nowe z kreatora dostaną go same.
+- Sprawdzone: 8 celów ma nazwy; w przeglądarce kafelek u Genialnego Żółwia („Góra Króla Lasu”) i tekst u Opiekuna Laguny; 494 testy.
+- Kopia obrazu: engine-v3-engine:przed-podroza.
+
 ## 2026-12-08 — Claude — wymagania questów tylko na etapie ich wykonywania
 - Gałąź i commit: Enginev3, commit z tym wpisem.
 - Decyzja użytkownika dla wszystkich questów (odstępstwo od main): oferta i dialogi nie zapowiadają celów dalszych etapów.

@@ -95,3 +95,8 @@ test('no dialog announces the requirement of a later step',()=>{
   assert.deepEqual(q.itemRequirements,[]);assert.equal(q.offerRequirement,undefined);assert.equal(q.requirement,'none');
  }
 });
+test('a step that moves the hero says where to',()=>{
+ const at=teleport=>projectQuestCatalog([{id:'q',data:{name:'q',mapId:'a',steps:[{mapId:'a',requirement:'none',teleport}]},step_index:0,quest_id:'q'}],'a',{level:1,inventory:[]})[0].travel;
+ assert.deepEqual(at({mapId:'b',mode:'spawn'}),{mapId:'b'});
+ assert.equal(at(undefined),undefined);
+});

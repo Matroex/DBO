@@ -202,6 +202,8 @@ export class QuestService{
     const names=new Map((await c.query("SELECT d.definition_id,d.data->>'name' AS name,d.data->>'image' AS image FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='item' AND d.definition_id=ANY($1::text[])",[ids])).rows.map(r=>[r.definition_id,r]));
     for(const q of catalog){for(const r of q.rewards)if(r.type==='item'&&names.has(r.item)){r.itemName=names.get(r.item).name;r.itemImage=names.get(r.item).image;}for(const i of q.additionalItems)if(names.has(i.itemId))i.name=names.get(i.itemId).name;for(const i of q.itemRequirements){i.name=names.get(i.itemId)?.name??deferredItemNames[i.itemId];i.image=names.get(i.itemId)?.image;}}
    }
+   // Cel podróży po zatwierdzeniu etapu, z nazwą mapy dla kafelka „Podróż: …”.
+   for(const q of catalog)if(q.travel)q.travel.name=(await this.loadMap(c,q.travel.mapId))?.name??null;
    return catalog;
   });
  }

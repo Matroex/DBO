@@ -2422,7 +2422,9 @@ function renderQuest(){
  const goalOf=r=>{const verb={kill:'Pokonaj',boss:'Pokonaj',story:'Pokonaj',level:'Osiągnij poziom',item:'Zdobądź',climb:'Ukończ wspinaczkę'}[r.requirement]??(questRequirementLabels[r.requirement]??r.requirement);const lvl=view?.profile?.level??1;if(editorQuest)return r.requirement==='level'?verb+' '+r.count+' ('+lvl+'/'+r.count+')':[verb,questTargetName(r.target)].filter(Boolean).join(' ')+(Number(r.count)>0?' ('+(r.counter??0)+'/'+r.count+')':'');return r.requirement==='level'?verb+' '+r.count:[verb,questTargetName(r.target)].filter(Boolean).join(' ')+(Number(r.count)>0&&r.requirement!=='level'?' '+(r.counter??0)+'/'+r.count:'');};
  const goalSource=q&&q.requirement!=='none'?q:null;
  for(const t of $('questPanel').querySelectorAll('.world-mob-stats-trigger'))t.onblur?.(); // dymek wisi w body, więc zamykamy go przed usunięciem lupy
- $('questGoal')?.remove();$('questOpponent')?.remove();
+ $('questGoal')?.remove();$('questOpponent')?.remove();$('questTravel')?.remove();
+ // Zatwierdzenie etapu przeniesie postać, więc mówimy o tym nad przyciskami.
+ if(q?.travel?.name){const travel=document.createElement('div');travel.id='questTravel';travel.className='world-quest-travel';travel.textContent='Podróż: '+q.travel.name;$('questStart').before(travel);}
  const needed=q?.itemRequirements??[],handIn=['item','white-belt'].includes(goalSource?.requirement);
  // Walki i zależności mają napisy z main.
  const special=questGoalView(q,{level:view?.profile?.level??1});
