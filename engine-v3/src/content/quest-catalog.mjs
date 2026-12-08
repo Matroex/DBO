@@ -41,15 +41,16 @@ export function projectQuestCatalog(rows,mapId,context){
   const pre=q.legacyPrerequisite;
   if(!row.quest_id&&pre&&(!row.prerequisite_completed||(pre.stage!==undefined&&row.prerequisite_step!==pre.stage)))return [];
   const count=s.count??0,counter=BigInt(row.counter??0);
-  // Oferta zadania jak w main: „Wymagania: …” pierwszego etapu z celem, zanim gracz przyjmie misję.
+  // Oferta zadania jak w main: „Wymagania: …” tylko tuż przed etapem z celem (u kobiety kula dopiero, gdy leży na mapie).
   // Wielki Mistrz pokazuje wymóg także przed przyjęciem kolejnych etapów; przed walką fabularną main nie pokazuje nic.
   const master=row.id==='island-master-training';
-  const next=s.requirement==='none'&&(!row.quest_id||master)?(q.steps??[]).slice(index+1).find(x=>x&&x.requirement&&x.requirement!=='none'):null;
+  const preview=s.requirement==='none'&&(!row.quest_id||master||row.id==='mountain-wanderer'&&index===2)?q.steps?.[index+1]:null;
+  const next=preview?.requirement&&preview.requirement!=='none'?preview:null;
   const offer=next&&(master||!['story','climb','quest','quest-victory'].includes(next.requirement))?next:null;
   // Przeciwnik do karty z lupą; Krillin zostaje widoczny także po wygranej.
   const enemy=s.requirement==='story'?s.enemy:row.id==='island-krillin'?q.steps[0]?.enemy:null;
   const counted=['kill','boss','story','climb'].includes(s.requirement);
-  const needed=itemRequirements(s.requirement!=='none'||s.additionalItems?.length?s:(q.steps??[]).slice(index+1).find(x=>x&&x.requirement&&x.requirement!=='none'),context?.inventory);
+  const needed=itemRequirements(s.requirement!=='none'||s.additionalItems?.length?s:offer,context?.inventory);
   const point=s.point&&Number.isFinite(s.point.x)&&Number.isFinite(s.point.y)&&s.point.x>=0&&s.point.y>=0?{x:s.point.x,y:s.point.y,label:typeof s.point.label==='string'?s.point.label:'',targetKind:typeof s.point.targetKind==='string'?s.point.targetKind:null}:legacyQuestSpot(row.id,index,s,mapId);
   return [{id:row.id,name:q.name,mapId:s.mapId??q.mapId,point,started:!!row.quest_id,stepIndex:index,dialog:s.dialog??'',button:s.button??'',requirement:s.requirement,target:s.target??'',count,counter:counter.toString(),counterReady:counted?counter>=BigInt(count):null,scriptedDefeat:s.scriptedDefeat===true,requirementReady:requirementStatus(s,counter,context,row.id),rewards:(s.rewards??[{type:s.rewardType??'none',item:s.rewardItem,amount:s.rewardAmount??0}]).filter(r=>r.type!=='none').map(r=>({type:r.type,item:r.item??null,amount:r.amount,enhancement:r.enhancement??0})),rewardOnClear:s.requirement==='climb'&&s.climb?.rewardOnClear===true,...(s.requirement==='climb'&&s.climb?.startButton?{climbButton:s.climb.startButton}:{}),additionalItems:(s.additionalItems??[]).map(i=>({itemId:i.itemId,quantity:i.quantity})),itemRequirements:needed,...(offer?{offerRequirement:{requirement:offer.requirement,target:offer.target??'',count:offer.count??0,...(master?{requirementReady:requirementStatus(offer,0n,context,row.id)}:{})}}:{}),...(enemy?{enemy}:{}),...(s.requirement==='quest'?{requiredQuestName:rows.find(r=>r.id===s.requiredQuestId)?.data.name??null}:{})}];
  });

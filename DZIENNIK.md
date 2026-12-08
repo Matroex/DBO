@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-08 — Claude — kobieta: wymaganie kuli tylko przy etapie z kulą na mapie
+- Gałąź i commit: Enginev3, commit z tym wpisem.
+- Błąd: `quest-catalog.mjs` brał wymaganie z dowolnego późniejszego etapu. Teraz tylko z następnego i tylko w ofercie misji (wyjątki: Wielki Mistrz, fasolka u wędrowca).
+- To samo poprawiło wcześniejsze dialogi: kobieta etap 12, stadion etap 4, wieża etap 16.
+- Sprawdzone w przeglądarce: trzy dialogi bez wymagania, przy „chodziłam tylko wokół jeziora” jest „Oddaj Smocza kula (0/1)”; 493 testy.
+- Kopia obrazu: engine-v3-engine:przed-kobieta.
+
 ## 2026-12-08 — Claude — usunięty panel „Portal / Przejdź” pod przemianami
 - Gałąź i commit: Enginev3, commit z tym wpisem.
 - `#worldPortalControls` zostaje ukryty (`play.mjs`, usunięta reguła w `engine-atlas.css`). Elementy zostają w DOM, bo klawisz E i kliknięcie portalu na mapie działają przez nie.

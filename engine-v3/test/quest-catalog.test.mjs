@@ -88,3 +88,10 @@ test('hand-in items are listed with bag counts, also for an offer not yet accept
  assert.deepEqual(at(1,{quest_id:'q'}),[{itemId:'staff',need:1,have:3}]);
  assert.deepEqual(at(2,{quest_id:'q'}),[{itemId:'starter-white-belt',need:1,have:0}]);
 });
+test('a hand-in goal is not shown on earlier dialogs of the quest',()=>{
+ const talk={mapId:'a',requirement:'none'},steps=[talk,talk,talk,{mapId:'a',requirement:'item',target:'ball',count:1}];
+ const at=(step_index,id='north-journey')=>projectQuestCatalog([{id,data:{name:'q',mapId:'a',steps},step_index,...(step_index?{quest_id:id}:{})}],'a',{level:1,inventory:[]})[0];
+ for(const step of [0,1,2]){assert.deepEqual(at(step).itemRequirements,[]);assert.equal(at(step).offerRequirement,undefined);}
+ assert.deepEqual(at(3).itemRequirements,[{itemId:'ball',need:1,have:0}]);
+ assert.equal(at(2,'mountain-wanderer').offerRequirement.target,'ball');
+});
