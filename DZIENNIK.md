@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-08 — Claude — usunięty panel „Przedmiot w pobliżu” i ramka kuli na mapie
+- Gałąź i commit: Enginev3, commit z tym wpisem.
+- `#worldPickupControls` zostaje ukryty (`play.mjs`, reguła CSS usunięta); klawisz E i kliknięcie przedmiotu działają przez niego jak przy portalach.
+- `world-visual.mjs`: przedmioty na mapie to sam obrazek z cieniem, bez kwadratu (dotyczy wszystkich przedmiotów).
+- Sprawdzone w przeglądarce: brak panelu i ramki, kliknięcie kuli dodaje ją do plecaka; 493 testy.
+- Kopia obrazu: engine-v3-engine:przed-kula-ramka.
+
 ## 2026-12-08 — Claude — kobieta: wymaganie kuli tylko przy etapie z kulą na mapie
 - Gałąź i commit: Enginev3, commit z tym wpisem.
 - Błąd: `quest-catalog.mjs` brał wymaganie z dowolnego późniejszego etapu. Teraz tylko z następnego i tylko w ofercie misji (wyjątki: Wielki Mistrz, fasolka u wędrowca).

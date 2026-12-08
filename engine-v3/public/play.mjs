@@ -2331,7 +2331,7 @@ function nearbyPickups(){
 }
 function renderPickups(){
  const near=nearbyPickups();
- $('worldPickupControls').hidden=!near.length;
+ // Lista przedmiotów nie jest pokazywana: klawisz E i kliknięcie przedmiotu na mapie korzystają z niej w ukryciu.
  preserveOptions('pickupId',near.map(i=>[i.id,i.name+' ×'+i.amount]));
  $('pickupCollect').disabled=dimmed()||!world?.available||!$('pickupId').value||world?.battle?.status==='running'||!!view?.training;
 }

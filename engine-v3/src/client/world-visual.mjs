@@ -91,8 +91,7 @@ export function drawWorldMarker(ctx,point,map,worldImage,time){
  }
  if(kind==='pickup'){
   ctx.save();ctx.translate(x,y);ctx.fillStyle='rgba(0,0,0,.45)';ctx.beginPath();ctx.ellipse(0,4,13,6,0,0,Math.PI*2);ctx.fill();
-  const lift=Math.sin(time/350)*2;ctx.fillStyle='rgba(20,35,43,.92)';ctx.strokeStyle='#e4c36a';ctx.lineWidth=1.5;
-  ctx.fillRect(-13,-28+lift,26,26);ctx.strokeRect(-13,-28+lift,26,26);
+  const lift=Math.sin(time/350)*2;
   const image=worldImage(point.image);
   if(image)ctx.drawImage(image,-11,-26+lift,22,22);
   else{ctx.font='18px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff1bd';ctx.fillText('📦',0,-15+lift);}
