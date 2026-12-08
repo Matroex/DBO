@@ -16,7 +16,7 @@ test('world battle settles server-derived rewards and claims once',async()=>{
  const service=new WorldService(pool,{buildStart:(c,args)=>buildWorldStart(c,args,Date.now()-30000),buildContext:(c,s,r)=>buildWorldContext(c,s,r,()=>.99),calculateKill:(c,r,k)=>calculateWorldKill(c,r,k,()=>.99)});
  await assert.rejects(service.start(other,id,'forest:mob:0'),/not_found/);
  const battle=await service.start(owner,id,'forest:mob:0');
- await assert.rejects(service.start(owner,id,'forest:mob:0'));
+ await assert.rejects(service.start(owner,id,'forest:mob:0'),/world_battle_busy/);
  await assert.rejects(service.settle(other,id,battle.id),/not_found/);
  let row=await service.settle(owner,id,battle.id);
  assert.ok(row.state.kills>0);

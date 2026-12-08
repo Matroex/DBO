@@ -2005,7 +2005,13 @@ $('worldPrepStart').onclick=()=>run(async()=>{
  for(const range of $('worldPrepBeans').querySelectorAll('input'))beans[range.dataset.key]=Number(range.value);
  $('worldPrepStatus').textContent='';
  try{await api.saveWorldSettings(character,{waveEnabled:!!techniqueId,beans,...(techniqueId?{techniqueId}:{})});await api.startBattle(character,encounter);if(encounter.includes(':group:'))selectedEncounterSlots.clear();}
- catch(error){$('worldPrepStatus').textContent='Błąd: '+error.message;throw error;}
+ catch(error){
+  if(['world_battle_busy','world_loot_pending'].includes(error.message)){
+   worldPrep.close();hiddenBattleId=null;await refresh();return;
+  }
+  if(error.message==='boss_daily_limit'){$('worldPrepStatus').textContent='Dzisiejszy limit zwycięstw nad tym bossem został wykorzystany.';return;}
+  $('worldPrepStatus').textContent='Błąd: '+error.message;throw error;
+ }
  worldPrep.close();await refresh();
 },true);
 let hiddenBattleId=null,shownBattleId=null,lootSelection=new Set();

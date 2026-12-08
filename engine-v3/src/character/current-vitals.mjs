@@ -2,7 +2,12 @@ function check(h){for(const k of ['hp','ki','maxHp','maxKi'])if(!Number.isFinite
 export async function restoreVitals(c,id,h){
  check(h);
  const row=(await c.query('SELECT hp,ki FROM character_current_vitals WHERE character_id=$1',[id])).rows[0];
- if(row){h.hp=Math.min(h.maxHp,Number(row.hp));h.ki=Math.min(h.maxKi,Number(row.ki));check(h);}
+ if(row){
+  const savedHp=Number(row.hp);
+  h.hp=savedHp===0?h.maxHp:Math.min(h.maxHp,savedHp);
+  h.ki=Math.min(h.maxKi,Number(row.ki));
+  check(h);
+ }
 }
 export async function saveVitals(c,id,h){
  check(h);

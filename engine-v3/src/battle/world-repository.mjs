@@ -15,6 +15,7 @@ export async function startWorldBattle(pool,{characterId,revisionId,encounterId,
  const pending=await c.query("SELECT id FROM active_world_battles WHERE character_id=$1 AND status='finished' AND state->'lootClaimed' IS DISTINCT FROM 'true'::jsonb AND CASE WHEN jsonb_typeof(state->'pendingLoot')='array' THEN jsonb_array_length(state->'pendingLoot')>0 ELSE false END LIMIT 1",[characterId]);
  if(pending.rowCount)throw Error('world_loot_pending');
  if(prepare){const prepared=await prepare(c,{characterId,encounterId});revisionId=prepared.revisionId;state=prepared.state;}
+ if(await findRunningWorldBattle(c,characterId))throw Error('world_battle_busy');
  validateState(state);if(state.status!=='running')throw Error('Battle must start running');
  await restoreVitals(c,characterId,state.hero);
  if(state.hero.hp<=0)throw Error('Character has no HP');
