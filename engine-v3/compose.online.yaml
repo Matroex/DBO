@@ -41,6 +41,8 @@ services:
       DBO_PUBLIC_HOST: ${DBO_PUBLIC_HOST:?Set public DNS hostname}
       DBO_MAIL_API_KEY: ${DBO_MAIL_API_KEY:-}
       DBO_MAIL_FROM: ${DBO_MAIL_FROM:-}
+      # 'closed' w .env wyłącza zakładanie nowych kont.
+      DBO_REGISTRATION: ${DBO_REGISTRATION:-open}
     volumes:
       - ../data:/data:ro
       - ../assets:/assets:ro

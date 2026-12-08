@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import pg from 'pg';
 import {makeServer} from '../src/server.mjs';
 import {once} from 'node:events';
+import {newTotpSecret,totpCode} from '../src/auth/totp.mjs';
 test('database-backed account lifecycle',async()=>{
  const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
  const server=makeServer({pool}).listen(0,'127.0.0.1');
@@ -28,6 +29,15 @@ test('database-backed account lifecycle',async()=>{
   assert.equal((await post('/auth/logout',{},fresh)).status,200);
   assert.equal((await fetch(base+'/auth/me',{headers:{Authorization:'Bearer '+fresh}})).status,401);
   assert.equal((await me()).status,401);
+  // Drugi składnik: bez kodu i ze złym kodem nie ma sesji, a użyty kod nie działa drugi raz.
+  const secret=newTotpSecret();
+  await pool.query('UPDATE accounts SET totp_secret=$2 WHERE id=$1',[id,secret]);
+  const signIn=async code=>{const r=await post('/auth/login',{login,password:'test-password',code});return {status:r.status,...await r.json()};};
+  assert.equal((await signIn()).error,'totp_required');
+  assert.equal((await signIn('abc')).error,'invalid_code');
+  const code=totpCode(secret,Math.floor(Date.now()/30000));
+  assert.equal((await signIn(code)).status,200);
+  assert.equal((await signIn(code)).error,'invalid_code');
  }finally{await new Promise(resolve=>server.close(resolve));await pool.end();}
 });
 

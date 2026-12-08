@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-08 — Claude — zabezpieczenia konta administratora i rejestracji
+- Gałąź i commit: Enginev3, commit z tym wpisem.
+- Zrobione: opcjonalny kod z aplikacji uwierzytelniającej (włączany tylko na serwerze: tools/admin-totp.mjs), blokada loginu po 10 błędach na 15 min, 10 nowych kont na adres na godzinę, DBO_REGISTRATION=closed. Migracja 111 (starszy obraz wymaga odtworzenia bazy).
+- Pliki: src/auth/{totp,http,service}.mjs, src/server.mjs, src/client/player-api.mjs, public/{play,content-studio,world-editor-lab}.{html,mjs}, compose.online.yaml, Dockerfile, testy auth, docs/online.md.
+- Sprawdzone: npm test 544/544, testy bazy z logowaniem i test przeglądarkowy online, logowanie z kodem w grze i panelu na kopii bazy. Wdrożone lokalnie; kopia sprzed migracji w folderze kopii (przed-zabezpieczeniami.dump).
+- Zostało / uwagi dla drugiego: logowanie na /smith i /world-live-lab nie ma pola kodu (konto z kodem tam się nie zaloguje). Kod włącza sam użytkownik.
+
 ## 2026-12-08 — Claude — automatyczne kopie bazy
 - Gałąź i commit: Enginev3, commit z tym wpisem.
 - Usługa backup w compose.yaml (profil staging) i compose.online.yaml, skrypt engine-v3/tools/backup.sh (LF wymuszone w engine-v3/.gitattributes): raz na dobę, 14 dni, folder DBO_BACKUP_DIR albo engine-v3/backups. Nowy krok CI odtwarza kopię.

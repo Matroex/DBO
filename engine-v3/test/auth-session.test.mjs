@@ -3,6 +3,49 @@ import assert from 'node:assert/strict';
 import {authHandler} from '../src/auth/http.mjs';
 import {AuthService} from '../src/auth/service.mjs';
 import {createMailer} from '../src/auth/mailer.mjs';
+import {matchTotp,newTotpSecret,totpCode} from '../src/auth/totp.mjs';
+
+const send=(handler,path,body,ip='1.1.1.1')=>handler({method:'POST',headers:{'content-type':'application/json'},socket:{remoteAddress:ip},async *[Symbol.asyncIterator](){yield Buffer.from(JSON.stringify(body));}},'/api/v1/auth/'+path);
+
+test('authenticator codes follow RFC 6238 with one step of clock drift',()=>{
+ const secret='GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
+ assert.equal(totpCode(secret,1),'287082');
+ assert.equal(totpCode(secret,Math.floor(1111111109/30)),'081804');
+ assert.equal(matchTotp(secret,'287082',59000),1);
+ assert.equal(matchTotp(secret,'287082',89000),1);
+ assert.equal(matchTotp(secret,'287082',150000),null);
+ assert.equal(matchTotp(secret,' 87082',59000),null);
+ assert.match(newTotpSecret(),/^[A-Z2-7]{32}$/);
+});
+
+test('wrong passwords and codes lock one login across addresses',async()=>{
+ const handler=authHandler({login:async(login,password,{code})=>{
+  if(password!=='right')return null;
+  if(code==='')throw Error('totp_required');
+  if(code!=='123456')throw Error('invalid_code');
+  return 'session';
+ }});
+ let ip=0;const attempt=(login,password,code)=>send(handler,'login',{login,password,code},'10.0.0.'+ip++);
+ for(let i=0;i<12;i++)assert.equal((await attempt('boss','right')).body.error,'totp_required');
+ for(let i=0;i<9;i++)assert.equal((await attempt('boss','wrong')).status,401);
+ assert.equal((await attempt('boss','right','123456')).status,200);
+ for(let i=0;i<5;i++)await attempt('boss','wrong');
+ for(let i=0;i<5;i++)assert.equal((await attempt('boss','right','000000')).body.error,'invalid_code');
+ assert.equal((await attempt('BOSS','right','123456')).status,429);
+ assert.equal((await attempt('other','right','123456')).status,200);
+});
+
+test('one address creates at most ten accounts an hour and registration can be closed',async(t)=>{
+ t.mock.timers.enable({apis:['Date'],now:1});
+ const auth={register:async login=>({id:1,login})},body={login:'newbie',password:'long-enough'};
+ const handler=authHandler(auth);
+ for(let i=0;i<10;i++){assert.equal((await send(handler,'register',body)).status,201);t.mock.timers.tick(61000);}
+ assert.equal((await send(handler,'register',body)).status,429);
+ assert.equal((await send(handler,'register',body,'2.2.2.2')).status,201);
+ t.mock.timers.tick(3600000);
+ assert.equal((await send(handler,'register',body)).status,201);
+ assert.deepEqual(await send(authHandler(auth,{registrationOpen:false}),'register',body),{status:403,body:{error:'registration_closed'}});
+});
 
 test('touch route extends a live session and rejects a dead one',async()=>{
  let alive=true;const sql=[];

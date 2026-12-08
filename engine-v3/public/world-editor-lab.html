@@ -92,7 +92,7 @@ button{min-height:34px}
 <body>
 <header><h1>Kreator map i questów</h1><p>Edytujesz szkic. Gracze zobaczą zmiany dopiero po publikacji (zakładka „Zapis i publikacja” albo „Publikacja” w Panelu Twórcy).</p></header>
 <main>
-<form id="login" class="gme-row"><label>Login <input id="user" autocomplete="username" required></label><label>Hasło <input id="password" type="password" autocomplete="current-password" required></label><button>Zaloguj</button></form>
+<form id="login" class="gme-row"><label>Login <input id="user" autocomplete="username" required></label><label>Hasło <input id="password" type="password" autocomplete="current-password" required></label><label>Kod 2FA (jeśli włączony) <input id="totp" inputmode="numeric" maxlength="7" autocomplete="one-time-code"></label><button>Zaloguj</button></form>
 <div id="workspace" hidden>
 <nav id="tabs" aria-label="Działy kreatora">
  <button type="button" data-tab="maps">Mapy i obiekty</button>

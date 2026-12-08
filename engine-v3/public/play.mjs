@@ -2639,6 +2639,7 @@ function authMode(value){
  // Wyłączone pole nie blokuje logowania walidacją adresu.
  $('emailGroup').hidden=!value;$('email').disabled=!value;$('forgotButton').hidden=value;
  $('rememberRow').hidden=value;
+ $('codeGroup').hidden=true;$('code').value='';
  $('password').autocomplete=value?'new-password':'current-password';
  $('submitButton').textContent=value?'Utwórz konto':'Zaloguj';$('otherButton').textContent=value?'Wróć do logowania':'Zarejestruj';
  $('message').textContent='';$('message').classList.remove('ok');
@@ -2650,7 +2651,7 @@ $('otherButton').onclick=()=>authMode(!registering);
 $('showPassword').onclick=()=>{$('password').type=$('password').type==='password'?'text':'password';};
 $('login').onsubmit=event=>{
  event.preventDefault();
- const {login,password,confirm,email}=Object.fromEntries(new FormData(event.currentTarget)),register=registering,remember=$('remember').checked;
+ const {login,password,confirm,email,code}=Object.fromEntries(new FormData(event.currentTarget)),register=registering,remember=$('remember').checked;
  if(register&&password!==confirm){$('message').textContent='Hasła muszą być identyczne.';return;}
  $('message').textContent='';$('message').classList.remove('ok');
  run(async()=>{
@@ -2662,7 +2663,8 @@ $('login').onsubmit=event=>{
     $('message').textContent=emailSent===true?'Konto utworzone. Potwierdź e-mail linkiem z wiadomości i zaloguj się.':emailSent===false?'Konto utworzone, ale nie wysłaliśmy potwierdzenia. Dodaj e-mail przyciskiem „Konto” po zalogowaniu.':'Konto utworzone. Teraz się zaloguj.';$('message').classList.add('ok');
     return;
    }
-   await api.login(login,password);
+   await api.login(login,password,code.replaceAll(' ',''));
+   $('codeGroup').hidden=true;$('code').value='';
    try{
     if(remember)localStorage.setItem(rememberedLoginKey,login);
     else localStorage.removeItem(rememberedLoginKey);
@@ -2670,7 +2672,8 @@ $('login').onsubmit=event=>{
    $('password').value='';$('password').type='password';
    await roster();
   }catch(error){
-   $('message').textContent=({invalid_credentials:'Nieprawidłowy login lub hasło.',registration_unavailable:'Taki login już istnieje.',rate_limited:'Zbyt wiele prób. Spróbuj później.'})[error.message]??'Błąd: '+error.message;
+   if(error.message==='totp_required'){$('codeGroup').hidden=false;$('code').focus();$('message').textContent='Wpisz kod z aplikacji uwierzytelniającej i zaloguj się ponownie.';return;}
+   $('message').textContent=({invalid_credentials:'Nieprawidłowy login lub hasło.',invalid_code:'Nieprawidłowy kod. Poczekaj na następny i spróbuj ponownie.',registration_closed:'Zakładanie nowych kont jest teraz wyłączone.',registration_unavailable:'Taki login już istnieje.',rate_limited:'Zbyt wiele prób. Spróbuj później.'})[error.message]??'Błąd: '+error.message;
    throw error;
   }
  });

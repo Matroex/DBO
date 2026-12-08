@@ -37,7 +37,7 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=n
    touchedAt=activeAt;
    try{await request('/auth/touch',{method:'POST'});}catch{}
   },
-  async login(login,password){token=null;save();const data=await request('/auth/login',{method:'POST',body:{login,password,game:true},authenticated:false});if(typeof data.token!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(data.token))throw Error('invalid_session');token=data.token;activeAt=touchedAt=now();save();},
+  async login(login,password,code){token=null;save();const data=await request('/auth/login',{method:'POST',body:{login,password,game:true,...(code?{code}:{})},authenticated:false});if(typeof data.token!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(data.token))throw Error('invalid_session');token=data.token;activeAt=touchedAt=now();save();},
   async logout(){try{if(token)await request('/auth/logout',{method:'POST'});}finally{token=null;save();}},
   me:()=>request('/auth/me'),
   searchGmMail:(kind,query)=>post('/gm/mail/search',{kind,query}),

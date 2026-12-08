@@ -1,4 +1,5 @@
 import {hashPassword,verifyPassword,newSession,sessionHash} from './credentials.mjs';
+import {matchTotp} from './totp.mjs';
 export class AuthService {
  constructor(pool,{mailer=null}={}){this.pool=pool;this.mailer=mailer;}
  async register(login,password){
@@ -13,19 +14,28 @@ export class AuthService {
   }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
  }
  // Sesja gry wygasa po 20 min bez akcji gracza; narzędzia (kreator, kowal) zachowują 24 h.
- async login(login,password,{game=false}={}){
+ async login(login,password,{game=false,code=''}={}){
   if(typeof login!=='string'||login.length>64||typeof password!=='string'||Buffer.byteLength(password)>256)return null;
-  const {rows:[account]}=await this.pool.query('SELECT id,password_hash FROM accounts WHERE lower(login)=lower($1)',[login]);
+  const {rows:[account]}=await this.pool.query('SELECT id,password_hash,totp_secret FROM accounts WHERE lower(login)=lower($1)',[login]);
   const dummy='scrypt-v1:'+'0'.repeat(32)+':'+'0'.repeat(128);
   const valid=await verifyPassword(password,account?.password_hash??dummy);
   if(!account||!valid)return null;
+  // O kod pytamy dopiero po poprawnym haśle.
+  let step=null;
+  if(account.totp_secret){
+   if(!code)throw Error('totp_required');
+   step=matchTotp(account.totp_secret,code);
+   if(step===null)throw Error('invalid_code');
+  }
   const {token,hash}=newSession();
   const db=await this.pool.connect();
   try{
    await db.query('BEGIN');
    // Hasło mogło się zmienić między sprawdzeniem a blokadą (reset): wtedy nie wydajemy sesji.
-   const {rows:[current]}=await db.query('SELECT password_hash FROM accounts WHERE id=$1 FOR UPDATE',[account.id]);
-   if(current?.password_hash!==account.password_hash){await db.query('ROLLBACK');return null;}
+   const {rows:[current]}=await db.query('SELECT password_hash,totp_secret FROM accounts WHERE id=$1 FOR UPDATE',[account.id]);
+   if(current?.password_hash!==account.password_hash||current.totp_secret!==account.totp_secret){await db.query('ROLLBACK');return null;}
+   // Każdy kod działa tylko raz.
+   if(step!==null&&!(await db.query('UPDATE accounts SET totp_last_step=$2 WHERE id=$1 AND (totp_last_step IS NULL OR totp_last_step<$2)',[account.id,step])).rowCount)throw Error('invalid_code');
    await db.query('DELETE FROM sessions WHERE account_id=$1 AND expires_at<=now()',[account.id]);
    await db.query("INSERT INTO sessions(token_hash,account_id,expires_at) VALUES($1,$2,now()+$3::interval)",[hash,account.id,game?'20 minutes':'24 hours']);
    await db.query('COMMIT');

@@ -204,7 +204,8 @@ el('login').addEventListener('submit',e=>{
  void run(async()=>{
   try{
    const password=el('password').value;el('password').value='';
-   token=(await request('/api/v1/auth/login',{login:el('username').value,password})).token;
+   const code=el('totp').value.replaceAll(' ','');el('totp').value='';
+   token=(await request('/api/v1/auth/login',{login:el('username').value,password,code})).token;
    if(!(await request('/api/v1/auth/me')).roles?.includes('admin'))throw Error('panel jest tylko dla konta administratora');
    await openStudio();status('Zalogowano.');
   }catch(e){

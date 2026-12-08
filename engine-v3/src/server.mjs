@@ -131,9 +131,9 @@ const worldEditorAssets=new Map([
  ['/world-editor-npcs.mjs',['../public/world-editor-npcs.mjs','text/javascript; charset=utf-8']],
  ['/legacy-quest-spots.mjs',['../src/content/legacy-quest-spots.mjs','text/javascript; charset=utf-8']]
 ]);
-export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRuntimeAdapters=null,worldEditorInitial=null,online=false,adminEditors=false,trustProxy=false,onInternalError=null,mailer=null}={}) {
+export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRuntimeAdapters=null,worldEditorInitial=null,online=false,adminEditors=false,trustProxy=false,onInternalError=null,mailer=null,registrationOpen=true}={}) {
  const service=pool?new AuthService(pool,{mailer}):null;
- const auth=service?authHandler(service,{clientIp:req=>requestClientIp(req,trustProxy),onError:error=>console.error('Account mail failed:',error.message)}):null;
+ const auth=service?authHandler(service,{registrationOpen,clientIp:req=>requestClientIp(req,trustProxy),onError:error=>console.error('Account mail failed:',error.message)}):null;
  const characters=service?characterHandler(service,new CharacterService(pool)):null;
  const avatars=service?avatarHandler(service,pool):null;
  const upgrades=service?upgradeHandler(service,pool):null;
@@ -321,7 +321,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   worldRuntimeAdapters=runtime.adapters;
   if(worldLab||adminEditors)worldEditorInitial=runtime.initialSnapshot;
  }
- const server=makeServer({pool,worldRuntimeAdapters,worldLab,worldEditorInitial,online,adminEditors,trustProxy,mailer:createMailer(process.env,{local:!online&&privateTest}),onInternalError:error=>console.error('Request failed:',error.code??error.name)});
+ const server=makeServer({pool,worldRuntimeAdapters,worldLab,worldEditorInitial,online,adminEditors,trustProxy,mailer:createMailer(process.env,{local:!online&&privateTest}),registrationOpen:process.env.DBO_REGISTRATION!=='closed',onInternalError:error=>console.error('Request failed:',error.code??error.name)});
  const cleanup=pool?setInterval(()=>{void pool.query('DELETE FROM sessions WHERE expires_at<=now()').catch(()=>console.error('Session cleanup failed'));void pool.query('DELETE FROM account_tokens WHERE expires_at<=now()').catch(()=>console.error('Account link cleanup failed'));},60000):null;
  cleanup?.unref();
  const stopTournaments=pool?startTournamentWorker(pool,{onError:(error,row)=>console.error('Tournament settlement failed',row?.day??'',row?.category??'',error.message)}):async()=>{};

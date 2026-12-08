@@ -24,6 +24,13 @@ Test wdrożeniowy CI podnosi ten sam `compose.online.yaml` na osobnych wolumenac
 - Prawdziwej wysyłki przez Brevo jeszcze nie sprawdzono; po ustawieniu klucza wyślij sobie próbny reset.
 - Wcześniej utworzone konta nie mają e-maila: dopóki gracz go nie doda, zapomnianego hasła nie odzyska.
 
+## Zabezpieczenia logowania i rejestracji
+- **Kod z telefonu dla administratora (włącz przed wystawieniem gry).** Potrzebna aplikacja uwierzytelniająca (np. Google Authenticator albo Aegis). Lokalnie, w folderze `engine-v3`: `docker compose --profile staging exec engine node tools/admin-totp.mjs LOGIN`; na serwerze: `docker compose -f compose.online.yaml exec engine node tools/admin-totp.mjs LOGIN`. Przepisz klucz do aplikacji i podaj kod z niej. Klucz zapisuje się dopiero po poprawnym kodzie.
+- Zgubiony telefon: to samo polecenie z `--off` na końcu, potem włącz od nowa. Wymaga dostępu do serwera, z gry nie da się tego zrobić.
+- Limity: 10 prób na minutę z jednego adresu; po 10 błędnych logowaniach na jeden login jest on zablokowany do 15 minut (także dla właściciela); z jednego adresu powstaje najwyżej 10 kont na godzinę. Restart serwera zeruje liczniki.
+- Wyłączenie rejestracji online: `DBO_REGISTRATION=closed` w `.env`, potem `docker compose -f compose.online.yaml up -d`.
+- Klucze kodów leżą w bazie niezaszyfrowane, więc są też w kopiach. CAPTCHA nie ma.
+
 ## Kopie
 Przeniesienie gry na inny host krok po kroku: [creator-panel.md](creator-panel.md#kopia-i-przeniesienie-na-inny-hosting). Na Windows nie przekierowuj dumpa znakiem `>` w PowerShell.
 **Automatycznie:** usługa `backup` (lokalnie i online) zapisuje całą bazę raz na dobę do `engine-v3/backups/dboidle-RRRRMMDD-GGMMSSZ.dump` (czas UTC) i trzyma 14 dni. Inny folder ustawisz w `.env` przez `DBO_BACKUP_DIR`. Lokalnie kopie powstają tylko, gdy kontenery działają.

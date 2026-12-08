@@ -663,7 +663,8 @@ async function load(){
 el('login').addEventListener('submit',e=>{e.preventDefault();void run(async()=>{
  try{
   const password=el('password').value;el('password').value='';
-  token=(await request('/api/v1/auth/login',{login:el('user').value,password})).token;
+  const code=el('totp').value.replaceAll(' ','');el('totp').value='';
+  token=(await request('/api/v1/auth/login',{login:el('user').value,password,code})).token;
   const account=await request('/api/v1/auth/me');canApproveGeometry=account.roles?.includes('admin')===true;
   if(!canApproveGeometry)throw Error('panel jest tylko dla konta administratora');
   await load();status('Zalogowano.');
