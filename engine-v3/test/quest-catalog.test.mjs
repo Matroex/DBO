@@ -81,17 +81,17 @@ test('quests hardcoded in main get their talk spot, only on the map they belong 
  assert.equal(spot('unknown-quest','forest',0),null);
 });
 
-test('hand-in items are listed with bag counts, also for an offer not yet accepted',()=>{
+test('hand-in items of the current step are listed with bag counts',()=>{
  const steps=[{mapId:'a',requirement:'none'},{mapId:'a',requirement:'kill',count:2,target:'mob',additionalItems:[{itemId:'staff',quantity:1}]},{mapId:'a',requirement:'white-belt'}];
  const at=(step_index,extra={})=>projectQuestCatalog([{id:'q',data:{name:'q',mapId:'a',steps},step_index,...extra}],'a',{level:1,inventory:[{definition_id:'staff',upgrade_level:4,quantity:'3'},{definition_id:'starter-white-belt',upgrade_level:1,quantity:'1'}]})[0].itemRequirements;
- assert.deepEqual(at(0),[{itemId:'staff',need:1,have:3}]);
+ assert.deepEqual(at(0),[]);
  assert.deepEqual(at(1,{quest_id:'q'}),[{itemId:'staff',need:1,have:3}]);
  assert.deepEqual(at(2,{quest_id:'q'}),[{itemId:'starter-white-belt',need:1,have:0}]);
 });
-test('a hand-in goal is not shown on earlier dialogs of the quest',()=>{
- const talk={mapId:'a',requirement:'none'},steps=[talk,talk,talk,{mapId:'a',requirement:'item',target:'ball',count:1}];
- const at=(step_index,id='north-journey')=>projectQuestCatalog([{id,data:{name:'q',mapId:'a',steps},step_index,...(step_index?{quest_id:id}:{})}],'a',{level:1,inventory:[]})[0];
- for(const step of [0,1,2]){assert.deepEqual(at(step).itemRequirements,[]);assert.equal(at(step).offerRequirement,undefined);}
- assert.deepEqual(at(3).itemRequirements,[{itemId:'ball',need:1,have:0}]);
- assert.equal(at(2,'mountain-wanderer').offerRequirement.target,'ball');
+test('no dialog announces the requirement of a later step',()=>{
+ const talk={mapId:'a',requirement:'none'},steps=[talk,{mapId:'a',requirement:'item',target:'ball',count:1},talk,{mapId:'a',requirement:'kill',target:'mob',count:5}];
+ for(const id of ['q','mountain-wanderer','island-master-training'])for(const step of [0,2]){
+  const q=projectQuestCatalog([{id,data:{name:'q',mapId:'a',steps},step_index:step,...(step?{quest_id:id}:{})}],'a',{level:1,inventory:[]})[0];
+  assert.deepEqual(q.itemRequirements,[]);assert.equal(q.offerRequirement,undefined);assert.equal(q.requirement,'none');
+ }
 });

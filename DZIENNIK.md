@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-08 — Claude — wymagania questów tylko na etapie ich wykonywania
+- Gałąź i commit: Enginev3, commit z tym wpisem.
+- Decyzja użytkownika dla wszystkich questów (odstępstwo od main): oferta i dialogi nie zapowiadają celów dalszych etapów.
+- Usunięte `offerRequirement` (`quest-catalog.mjs`, `play.mjs`); `itemRequirements` tylko z bieżącego etapu. Znikło 13 zapowiedzi na 157 stanów.
+- Sprawdzone w przeglądarce (Samotny leśniczy): w ofercie brak wymagania, po „Chętnie” jest 0/100; 493 testy.
+- Kopia obrazu: engine-v3-engine:przed-wymaganiami.
+
 ## 2026-12-08 — Claude — usunięty panel „Przedmiot w pobliżu” i ramka kuli na mapie
 - Gałąź i commit: Enginev3, commit z tym wpisem.
 - `#worldPickupControls` zostaje ukryty (`play.mjs`, reguła CSS usunięta); klawisz E i kliknięcie przedmiotu działają przez niego jak przy portalach.

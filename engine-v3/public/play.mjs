@@ -2420,13 +2420,12 @@ function renderQuest(){
  // Akapity jak dialogMarkup w main: pusta linia dzieli tekst na <p>.
  $('questDialog').replaceChildren(...questDialogParagraphs(questDialogText(q?.dialog)||'Brak zadań na tej mapie'));
  const goalOf=r=>{const verb={kill:'Pokonaj',boss:'Pokonaj',story:'Pokonaj',level:'Osiągnij poziom',item:'Zdobądź',climb:'Ukończ wspinaczkę'}[r.requirement]??(questRequirementLabels[r.requirement]??r.requirement);const lvl=view?.profile?.level??1;if(editorQuest)return r.requirement==='level'?verb+' '+r.count+' ('+lvl+'/'+r.count+')':[verb,questTargetName(r.target)].filter(Boolean).join(' ')+(Number(r.count)>0?' ('+(r.counter??0)+'/'+r.count+')':'');return r.requirement==='level'?verb+' '+r.count:[verb,questTargetName(r.target)].filter(Boolean).join(' ')+(Number(r.count)>0&&r.requirement!=='level'?' '+(r.counter??0)+'/'+r.count:'');};
- const goalSource=q&&q.requirement!=='none'?q:q?.offerRequirement;
+ const goalSource=q&&q.requirement!=='none'?q:null;
  for(const t of $('questPanel').querySelectorAll('.world-mob-stats-trigger'))t.onblur?.(); // dymek wisi w body, więc zamykamy go przed usunięciem lupy
  $('questGoal')?.remove();$('questOpponent')?.remove();
  const needed=q?.itemRequirements??[],handIn=['item','white-belt'].includes(goalSource?.requirement);
- // Walki i zależności mają napisy z main; oferta etapu nie ma jeszcze własnego licznika.
- const source=!goalSource||goalSource===q?q:{...q,counter:'0',counterReady:false,...goalSource};
- const special=questGoalView(source,{level:view?.profile?.level??1});
+ // Walki i zależności mają napisy z main.
+ const special=questGoalView(q,{level:view?.profile?.level??1});
  if(special?special.text:goalSource||needed.length){
   const goal=document.createElement('div');goal.id='questGoal';goal.className='world-quest-progress '+((special?special.done:q.requirementReady===true&&(q.requirement!=='none'||q.started))?'done':'pending');
   goal.classList.toggle('hand-in',handIn);goal.textContent=special?special.text:'Wymagania: '+(goalSource&&!handIn?goalOf(goalSource):'');
