@@ -41,7 +41,7 @@ jobs:
       - run: node --test test/guild-db.integration.mjs test/guild-http.test.mjs test/mail-db.integration.mjs test/chat-db.integration.mjs test/market-db.integration.mjs test/ranking-db.integration.mjs test/arena-db.integration.mjs test/tournament-db.integration.mjs
       - run: node --test test/studio-runtime-db.integration.mjs test/studio-publication-review.test.mjs
       - run: node --test test/catalog-references-db.integration.mjs
-      - run: node --test test/knowledge-db.integration.mjs test/daily-db.integration.mjs test/usable-items-db.integration.mjs
+      - run: node --test test/knowledge-db.integration.mjs test/daily-db.integration.mjs test/usable-items-db.integration.mjs test/account-tools-db.integration.mjs
       - run: node --test test/upgrade-db.integration.mjs
       - run: node --test test/battle-db.integration.mjs test/player-snapshot-db.integration.mjs test/world-service-db.integration.mjs test/world-http-db.integration.mjs
       - run: docker compose exec -T postgres createdb -U dboidle dboidle_import_lab

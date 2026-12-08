@@ -34,13 +34,14 @@ Test wdrożeniowy CI podnosi ten sam `compose.online.yaml` na osobnych wolumenac
 ## Regulamin i polityka prywatności
 - **Przed publikacją uzupełnij** wszystkie żółte pola `[UZUPEŁNIJ: ...]` w `public/regulamin.html` i `public/prywatnosc.html` (strony `/regulamin` i `/prywatnosc`), potem przebuduj kontener. To szkice, nie porada prawna.
 - Rejestracja wymaga akceptacji; na koncie zapisują się wersja i data. Po istotnej zmianie treści zmień `termsVersion` w `src/auth/http.mjs`. Starsze konta niczego nie akceptowały i gra nie prosi ich o to ponownie.
-- Narzędzia do usuwania konta nie ma: prośby o usunięcie obsługuje operator ręcznie.
+- **Usunięcie konta na prośbę gracza** (nieodwracalne; najpierw upewnij się, że pisze właściciel, np. z adresu zapisanego na koncie): lokalnie `docker compose --profile staging exec engine node tools/delete-account.mjs LOGIN`, na serwerze `docker compose -f compose.online.yaml exec engine node tools/delete-account.mjs LOGIN`. Narzędzie pokaże konto i poprosi o ponowne wpisanie loginu (wielkość liter ma znaczenie). Kasuje login, e-mail, hasło, czat i odebraną pocztę; postacie zostają bez właściciela i nazwy; gildia lidera dostaje nowego lidera. Dawna nazwa może zostać w starych zapisach walk, turniejów i w `admin_audit`.
+- Dane zostają w kopiach zapasowych do ich wygaśnięcia. Po odtworzeniu starszej kopii usuń takie konta jeszcze raz.
 
 ## Moderacja
 - Konta z rolą `gm` albo `admin` widzą w czacie przycisk **Moderacja**, mogą kliknąć nick albo usunąć wiadomość znakiem ×. W oknie: wyszukanie postaci, wyciszenie na czacie, blokada i odblokowanie konta, usunięcie avatara, zmiana nazwy postaci i gildii. Wszystko zapisuje się w `admin_audit`.
 - GM nie ruszy administratora ani innego GM; nikt nie zablokuje ani nie wyciszy sam siebie.
 - Wyciszenie dotyczy tylko czatu (nie poczty gildii). Czatu cudzej gildii moderator nie widzi.
-- Rolę `admin` nadaje `tools/grant-admin.mjs`. Do nadania samej roli `gm` nie ma jeszcze narzędzia.
+- Rolę `admin` nadaje `tools/grant-admin.mjs`. Rolę `gm` nadaje `tools/grant-gm.mjs LOGIN`, odbiera z `--off` (uruchamiane tak jak narzędzie wyżej). **Uwaga:** GM to nie tylko moderator, może też rozdawać przedmioty, zmieniać statystyki i wysyłać pocztę.
 
 ## Kopie
 Przeniesienie gry na inny host krok po kroku: [creator-panel.md](creator-panel.md#kopia-i-przeniesienie-na-inny-hosting). Na Windows nie przekierowuj dumpa znakiem `>` w PowerShell.

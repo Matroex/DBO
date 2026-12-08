@@ -7,6 +7,15 @@ import {validateStarterRules} from '../../dist/domain/content.js';
 import {baseVitals,validateVitalRules} from '../../dist/domain/vitals.js';
 const slotPrice=50,maxSlots=10;
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+// Wywoływane w transakcji; sprawdzenie właściciela i lidera gildii należy do wywołującego.
+export async function detachCharacter(db,accountId,id){
+ await db.query('UPDATE guilds SET leader_id=NULL WHERE leader_id=$1',[id]);
+ await db.query('DELETE FROM guild_members WHERE character_id=$1',[id]);
+ await db.query("UPDATE market_offers SET status='cancelled',settled_at=now() WHERE seller_id=$1 AND status='open'",[id]);
+ await db.query('UPDATE arena_selections SET opponents=array_remove(opponents,$1::uuid) WHERE $1::uuid=ANY(opponents)',[id]);
+ await db.query('DELETE FROM character_avatars WHERE character_id=$1',[id]);
+ await db.query('UPDATE characters SET account_id=NULL,deleted_account_id=$2,deleted_at=now() WHERE id=$1',[id,accountId]);
+}
 export class CharacterService {
  constructor(pool){this.pool=pool;}
  async races(){
@@ -78,12 +87,7 @@ export class CharacterService {
    if(confirmName!==character.name)throw Error('name_mismatch');
    const led=await db.query('SELECT 1 FROM guilds g JOIN guild_members m ON m.guild_id=g.id WHERE g.leader_id=$1 AND m.character_id<>$1 LIMIT 1',[id]);
    if(led.rowCount)throw Error('guild_leader');
-   await db.query('UPDATE guilds SET leader_id=NULL WHERE leader_id=$1',[id]);
-   await db.query('DELETE FROM guild_members WHERE character_id=$1',[id]);
-   await db.query("UPDATE market_offers SET status='cancelled',settled_at=now() WHERE seller_id=$1 AND status='open'",[id]);
-   await db.query('UPDATE arena_selections SET opponents=array_remove(opponents,$1::uuid) WHERE $1::uuid=ANY(opponents)',[id]);
-   await db.query('DELETE FROM character_avatars WHERE character_id=$1',[id]);
-   await db.query('UPDATE characters SET account_id=NULL,deleted_account_id=$2,deleted_at=now() WHERE id=$1',[id,accountId]);
+   await detachCharacter(db,accountId,id);
    await db.query('COMMIT');return {deleted:true};
   }catch(error){await db.query('ROLLBACK');throw error;}finally{db.release();}
  }

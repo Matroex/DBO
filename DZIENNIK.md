@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-08 — Claude — rola gm i usuwanie konta
+- Gałąź i commit: Enginev3, commit z tym wpisem.
+- Zrobione: `tools/grant-gm.mjs <login> [--off]` i `tools/delete-account.mjs <login>` (anonimizacja konta z potwierdzeniem; kont gm/admin nie usuwa). Odpinanie postaci wydzielone do `detachCharacter`. Oba narzędzia dodane do obrazu (Dockerfile kopiuje tylko wymienione).
+- Pliki: tools/{grant-gm,delete-account}.mjs, src/character/service.mjs, Dockerfile, test/account-tools-db.integration.mjs, engine-v3-db.yml, public/prywatnosc.html, docs/online.md.
+- Sprawdzone: npm test 545/545, nowy test i testy bazy postaci/kont/gildii/czatu/targu/areny/turniejów/poczty, usunięcie wszystkich zwykłych kont na kopii bazy. Wdrożone lokalnie (obraz przed-konta).
+- Zostało: dawna nazwa postaci może zostać w starych zapisach walk i w admin_audit.
+
 ## 2026-12-08 — Claude — regulamin i polityka prywatności
 - Gałąź i commit: Enginev3, commit z tym wpisem.
 - Zrobione: strony /regulamin i /prywatnosc (szkice z polami [UZUPEŁNIJ]); rejestracja wymaga akceptacji (`acceptTerms: true`), konto zapisuje wersję i datę; czat starszy niż 30 dni sprzątany co minutę. Poprawiona brakująca spacja w engine-v3-db.yml (od a7c0dc0 testy bazy czatu i targu były na GitHubie po cichu pomijane, mimo zielonego wyniku; node --test nie zgłasza brakującego pliku).
