@@ -1916,7 +1916,7 @@ function renderWorld(){
  renderPickups();
  const portals=nearbyPortals(p,w?.map);
  preserveOptions('portalId',portals.map(p=>[p.id,p.to]));
- $('worldPortalControls').hidden=!portals.length;
+ // Lista portali nie jest pokazywana: klawisz E i kliknięcie portalu na mapie korzystają z niej w ukryciu.
  renderWorldOverview();
  renderWorldStation(w?.map,p);
  renderWorldPrompt();

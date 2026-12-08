@@ -22,6 +22,12 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-08 — Claude — usunięty panel „Portal / Przejdź” pod przemianami
+- Gałąź i commit: Enginev3, commit z tym wpisem.
+- `#worldPortalControls` zostaje ukryty (`play.mjs`, usunięta reguła w `engine-atlas.css`). Elementy zostają w DOM, bo klawisz E i kliknięcie portalu na mapie działają przez nie.
+- Sprawdzone w przeglądarce: panelu nie ma, przejście klawiszem E i kliknięciem działa; 492 testy.
+- Kopia obrazu: engine-v3-engine:przed-portalem.
+
 ## 2026-12-08 — Claude — plecak u kowala nie przerysowuje się po ulepszeniu
 - Gałąź i commit: Enginev3, commit z tym wpisem.
 - Błąd: `smith.mjs` budował cały ekran przez `innerHTML`, więc po każdej próbie wszystkie ikony plecaka pojawiały się na nowo.

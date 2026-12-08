@@ -4450,7 +4450,6 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 #game #worldSide .dbi-quest-panel .world-mob-select{min-height:52px}
 #game #worldSide .dbi-quest-panel .encounter-portrait{height:45px}
 #game .world-map-controls{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;margin:5px 0}
-#game .world-map-controls #worldPortalControls{display:flex;gap:6px;align-items:center}
 #game .world-map-controls label{margin:0}
 #game .world-map-controls summary{cursor:pointer;padding:4px 8px;border:1px solid #53718b;border-radius:4px;color:#d4e5ef}
 #game .world-prompt{position:absolute;top:53px;left:50%;translate:-50% 0;padding:7px 12px;max-width:90%;background:#10263be8;border:1px solid #7899b8;border-radius:4px;color:#f8e2b2;pointer-events:none;text-align:center}
