@@ -2640,6 +2640,7 @@ function authMode(value){
  // Wyłączone pole nie blokuje logowania walidacją adresu.
  $('emailGroup').hidden=!value;$('email').disabled=!value;$('forgotButton').hidden=value;
  $('rememberRow').hidden=value;
+ $('termsRow').hidden=!value;$('terms').required=value;$('terms').checked=false;
  $('codeGroup').hidden=true;$('code').value='';
  $('password').autocomplete=value?'new-password':'current-password';
  $('submitButton').textContent=value?'Utwórz konto':'Zaloguj';$('otherButton').textContent=value?'Wróć do logowania':'Zarejestruj';
@@ -2659,7 +2660,7 @@ $('login').onsubmit=event=>{
  run(async()=>{
   try{
    if(register){
-    const {emailSent}=await api.register(login,password,email?.trim());
+    const {emailSent}=await api.register(login,password,email?.trim(),$('terms').checked);
     $('password').value='';$('confirm').value='';$('password').type='password';
     authMode(false);
     $('message').textContent=emailSent===true?'Konto utworzone. Potwierdź e-mail linkiem z wiadomości i zaloguj się.':emailSent===false?'Konto utworzone, ale nie wysłaliśmy potwierdzenia. Dodaj e-mail przyciskiem „Konto” po zalogowaniu.':'Konto utworzone. Teraz się zaloguj.';$('message').classList.add('ok');
@@ -2675,7 +2676,7 @@ $('login').onsubmit=event=>{
    await roster();
   }catch(error){
    if(error.message==='totp_required'){$('codeGroup').hidden=false;$('code').focus();$('message').textContent='Wpisz kod z aplikacji uwierzytelniającej i zaloguj się ponownie.';return;}
-   $('message').textContent=({invalid_credentials:'Nieprawidłowy login lub hasło.',invalid_code:'Nieprawidłowy kod. Poczekaj na następny i spróbuj ponownie.',registration_closed:'Zakładanie nowych kont jest teraz wyłączone.',account_banned:'To konto zostało zablokowane.',registration_unavailable:'Taki login już istnieje.',rate_limited:'Zbyt wiele prób. Spróbuj później.'})[error.message]??'Błąd: '+error.message;
+   $('message').textContent=({invalid_credentials:'Nieprawidłowy login lub hasło.',invalid_code:'Nieprawidłowy kod. Poczekaj na następny i spróbuj ponownie.',registration_closed:'Zakładanie nowych kont jest teraz wyłączone.',account_banned:'To konto zostało zablokowane.',terms_required:'Zaakceptuj regulamin i politykę prywatności.',registration_unavailable:'Taki login już istnieje.',rate_limited:'Zbyt wiele prób. Spróbuj później.'})[error.message]??'Błąd: '+error.message;
    throw error;
   }
  });

@@ -13,8 +13,10 @@ test('database-backed account lifecycle',async()=>{
   const post=(path,data,token)=>fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(data)});
   assert.equal((await fetch(base+'/ready')).status,200);
   const login='ci_'+Date.now();
-  assert.equal((await post('/auth/register',{login,password:'test-password'})).status,201);
-  assert.equal((await post('/auth/register',{login,password:'test-password'})).status,409);
+  assert.equal((await post('/auth/register',{login,password:'test-password'})).status,400);
+  assert.equal((await post('/auth/register',{login,password:'test-password',acceptTerms:true})).status,201);
+  assert.equal((await post('/auth/register',{login,password:'test-password',acceptTerms:true})).status,409);
+  assert.ok((await pool.query('SELECT 1 FROM accounts WHERE login=$1 AND terms_version IS NOT NULL AND terms_accepted_at IS NOT NULL',[login])).rowCount);
   assert.equal((await post('/auth/login',{login,password:'wrong-password'})).status,401);
   const r=await post('/auth/login',{login,password:'test-password'});assert.equal(r.status,200);
   const {token}=await r.json();
@@ -54,7 +56,7 @@ test('e-mail confirmation, password change and password reset',async()=>{
   const signIn=async password=>(await post('/auth/login',{login,password})).body.token;
   const me=async token=>{const r=await fetch(base+'/auth/me',{headers:{Authorization:'Bearer '+token}});return {status:r.status,body:await r.json()};};
 
-  assert.equal((await post('/auth/register',{login,password:'first-password',email})).body.emailSent,true);
+  assert.equal((await post('/auth/register',{login,password:'first-password',email,acceptTerms:true})).body.emailSent,true);
   const verify=await wait(1);assert.equal(verify.purpose,'verify_email');
   // Przed potwierdzeniem adresu nie ma ani na koncie, ani w resecie hasła.
   let token=await signIn('first-password');assert.equal((await me(token)).body.email,null);
@@ -83,7 +85,7 @@ test('e-mail confirmation, password change and password reset',async()=>{
 
   // Cudzego, potwierdzonego adresu nie da się przejąć.
   const second='other_'+stamp;
-  await post('/auth/register',{login:second,password:'test-password',email});
+  await post('/auth/register',{login:second,password:'test-password',email,acceptTerms:true});
   assert.equal((await post('/auth/email/verify',{token:(await wait(3)).token})).status,409);
  }finally{await new Promise(resolve=>server.close(resolve));await pool.end();}
 });

@@ -19,6 +19,8 @@ export function windowCounter(ms){
   clear:key=>map.delete(key)
  };
 }
+// Zmień po każdej istotnej zmianie public/regulamin.html albo prywatnosc.html.
+const termsVersion='2026-12-08';
 export function authHandler(auth,{clientIp=req=>req.socket.remoteAddress??'unknown',onError=()=>{},registrationOpen=true}={}){
  // Żądania na adres: 10 na minutę. Błędne logowania na login: 10 na 15 minut, z dowolnych adresów.
  // Nowe konta na adres: 10 na godzinę.
@@ -80,9 +82,10 @@ export function authHandler(auth,{clientIp=req=>req.socket.remoteAddress??'unkno
     if(path.endsWith('/register')){
      if(!registrationOpen)return reply(403,{error:'registration_closed'});
      if(signups.count(ip)>=10)return reply(429,{error:'rate_limited'});
+     if(v.acceptTerms!==true)return reply(400,{error:'terms_required'});
      const email=v.email??'';
      if(!/^[a-zA-Z0-9_]{3,32}$/.test(v.login)||!validPassword(v.password)||email!==''&&!validEmail(email))return reply(400,{error:'invalid_request'});
-     let account;try{account=await auth.register(v.login,v.password);}catch(e){if(e.code==='23505')return reply(409,{error:'registration_unavailable'});throw e;}
+     let account;try{account=await auth.register(v.login,v.password,{terms:termsVersion});}catch(e){if(e.code==='23505')return reply(409,{error:'registration_unavailable'});throw e;}
      signups.add(ip);
      if(email==='')return reply(201,account);
      // Konto już istnieje, więc błąd poczty nie może go cofnąć; adres można dodać później.

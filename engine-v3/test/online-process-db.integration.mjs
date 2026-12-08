@@ -46,6 +46,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
    await failedStartup.getByLabel('Login',{exact:true}).fill('online_creator_check');
    await failedStartup.locator('#password').fill('private-test-only');
    await failedStartup.locator('#confirm').fill('private-test-only');
+   await failedStartup.locator('#terms').check();
    await failedStartup.getByRole('button',{name:'Utwórz konto',exact:true}).click();
    await failedStartup.getByText('Konto utworzone. Teraz się zaloguj.',{exact:true}).waitFor();
    assert.equal(await failedStartup.locator('#password').inputValue(),'');
@@ -668,7 +669,7 @@ test('actual online process boots with original published world and supports two
   // The browser exercises HTTP login for these accounts. Create fixture sessions here to leave room in the shared IP quota.
   for(const i of [1,2]){
    const login='online_player_'+i,password='private-test-only';
-   await req('/api/v1/auth/register',{login,password},null,201);
+   await req('/api/v1/auth/register',{login,password,acceptTerms:true},null,201);
    const token=await auth.login(login,password);
    assert.ok(token);
    const {id}=await req('/api/v1/characters',{name:'Online player '+i,raceId:'saiyan'},token,201);

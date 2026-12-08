@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-08 — Claude — regulamin i polityka prywatności
+- Gałąź i commit: Enginev3, commit z tym wpisem.
+- Zrobione: strony /regulamin i /prywatnosc (szkice z polami [UZUPEŁNIJ]); rejestracja wymaga akceptacji (`acceptTerms: true`), konto zapisuje wersję i datę; czat starszy niż 30 dni sprzątany co minutę. Poprawiona brakująca spacja w engine-v3-db.yml (od a7c0dc0 testy bazy czatu i targu były na GitHubie po cichu pomijane, mimo zielonego wyniku; node --test nie zgłasza brakującego pliku).
+- Pliki: migracja 114, public/{regulamin,prywatnosc,play}.html, play.mjs, src/auth/{service,http}.mjs, src/server.mjs, src/character/chat.mjs, player-api.mjs, testy rejestracji, docs/{online,auth-http}.md.
+- Sprawdzone: npm test 545/545, wybrane testy bazy, test przeglądarkowy, rejestracja i obie strony na kopii bazy. Wdrożone lokalnie (kopia: przed-regulamin.dump, obraz przed-regulamin).
+- Zostało: uzupełnić dane operatora przed publikacją; brak narzędzia do usuwania konta i ponownej akceptacji dla starych kont.
+
 ## 2026-12-08 — Claude — moderacja graczy
 - Gałąź i commit: Enginev3, commit z tym wpisem (razem z czatem z wpisu niżej; braki moderacji z tamtego wpisu są uzupełnione).
 - Zrobione: blokada konta (wylogowuje, logowanie zwraca account_banned), wyciszenie czatu, usuwanie wiadomości i avatara, zmiana nazwy postaci i gildii. Tylko gm/admin, wpisy w admin_audit.

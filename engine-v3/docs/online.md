@@ -31,6 +31,11 @@ Test wdrożeniowy CI podnosi ten sam `compose.online.yaml` na osobnych wolumenac
 - Wyłączenie rejestracji online: `DBO_REGISTRATION=closed` w `.env`, potem `docker compose -f compose.online.yaml up -d`.
 - Klucze kodów leżą w bazie niezaszyfrowane, więc są też w kopiach. CAPTCHA nie ma.
 
+## Regulamin i polityka prywatności
+- **Przed publikacją uzupełnij** wszystkie żółte pola `[UZUPEŁNIJ: ...]` w `public/regulamin.html` i `public/prywatnosc.html` (strony `/regulamin` i `/prywatnosc`), potem przebuduj kontener. To szkice, nie porada prawna.
+- Rejestracja wymaga akceptacji; na koncie zapisują się wersja i data. Po istotnej zmianie treści zmień `termsVersion` w `src/auth/http.mjs`. Starsze konta niczego nie akceptowały i gra nie prosi ich o to ponownie.
+- Narzędzia do usuwania konta nie ma: prośby o usunięcie obsługuje operator ręcznie.
+
 ## Moderacja
 - Konta z rolą `gm` albo `admin` widzą w czacie przycisk **Moderacja**, mogą kliknąć nick albo usunąć wiadomość znakiem ×. W oknie: wyszukanie postaci, wyciszenie na czacie, blokada i odblokowanie konta, usunięcie avatara, zmiana nazwy postaci i gildii. Wszystko zapisuje się w `admin_audit`.
 - GM nie ruszy administratora ani innego GM; nikt nie zablokuje ani nie wyciszy sam siebie.

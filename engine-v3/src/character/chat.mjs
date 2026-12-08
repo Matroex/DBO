@@ -40,8 +40,6 @@ export function chatHandler(auth,pool){
   if(own.muted_until)return {status:403,body:{error:'chat_muted'}};
   if(sent.add(account.id)>5)return {status:429,body:{error:'rate_limited'}};
   const {rows:[message]}=await pool.query('INSERT INTO chat_messages(channel,guild_id,character_id,sender_name,body) VALUES($1,$2,$3,$4,$5) RETURNING id::text',[channel,guildId,id,own.name,text]);
-  // Co setna wiadomość sprząta rozmowy starsze niż 30 dni.
-  if(Number(message.id)%100===0)await pool.query("DELETE FROM chat_messages WHERE created_at<now()-interval '30 days'");
   return {status:201,body:{id:message.id}};
  };
 }

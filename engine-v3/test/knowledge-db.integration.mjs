@@ -14,7 +14,7 @@ test('published knowledge is isolated from drafts and uses authenticated runtime
   const base='http://127.0.0.1:'+server.address().port;
   const login='knowledge_'+randomBytes(6).toString('hex'),password='test-password';
   const post=(path,body,token)=>fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)});
-  assert.equal((await post('/api/v1/auth/register',{login,password})).status,201);
+  assert.equal((await post('/api/v1/auth/register',{login,password,acceptTerms:true})).status,201);
   const session=await post('/api/v1/auth/login',{login,password});assert.equal(session.status,200);
   const {token}=await session.json();
   const get=path=>fetch(base+path,{headers:{Authorization:'Bearer '+token}});

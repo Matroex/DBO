@@ -76,6 +76,8 @@ const playerAssets=new Map([
  ['/player-api.mjs',['../src/client/player-api.mjs','text/javascript; charset=utf-8']],
  ['/account.mjs',['account.mjs','text/javascript; charset=utf-8']],
  ['/chat.mjs',['chat.mjs','text/javascript; charset=utf-8']],
+ ['/regulamin',['regulamin.html','text/html; charset=utf-8']],
+ ['/prywatnosc',['prywatnosc.html','text/html; charset=utf-8']],
  ['/story-battle-view.mjs',['../src/client/story-battle-view.mjs','text/javascript; charset=utf-8']],
  ['/combat-placement.mjs',['../src/client/combat-placement.mjs','text/javascript; charset=utf-8']],
  ['/movement-input.mjs',['../src/client/movement-input.mjs','text/javascript; charset=utf-8']],
@@ -327,7 +329,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   if(worldLab||adminEditors)worldEditorInitial=runtime.initialSnapshot;
  }
  const server=makeServer({pool,worldRuntimeAdapters,worldLab,worldEditorInitial,online,adminEditors,trustProxy,mailer:createMailer(process.env,{local:!online&&privateTest}),registrationOpen:process.env.DBO_REGISTRATION!=='closed',onInternalError:error=>console.error('Request failed:',error.code??error.name)});
- const cleanup=pool?setInterval(()=>{void pool.query('DELETE FROM sessions WHERE expires_at<=now()').catch(()=>console.error('Session cleanup failed'));void pool.query('DELETE FROM account_tokens WHERE expires_at<=now()').catch(()=>console.error('Account link cleanup failed'));},60000):null;
+ const cleanup=pool?setInterval(()=>{void pool.query("DELETE FROM chat_messages WHERE created_at<now()-interval '30 days'").catch(()=>console.error('Chat cleanup failed'));void pool.query('DELETE FROM sessions WHERE expires_at<=now()').catch(()=>console.error('Session cleanup failed'));void pool.query('DELETE FROM account_tokens WHERE expires_at<=now()').catch(()=>console.error('Account link cleanup failed'));},60000):null;
  cleanup?.unref();
  const stopTournaments=pool?startTournamentWorker(pool,{onError:(error,row)=>console.error('Tournament settlement failed',row?.day??'',row?.category??'',error.message)}):async()=>{};
  const stopWorldBattles=worldRuntimeAdapters?startWorldBattleWorker(pool,createStagingWorldService(pool),{onError:(error,row)=>console.error('World battle settlement failed',row?.id??'',error.message)}):async()=>{};

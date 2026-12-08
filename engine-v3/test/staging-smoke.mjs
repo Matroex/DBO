@@ -13,7 +13,7 @@ async function request(path,{body,token,status=200}={}){
 }
 const player=async(index,raceId)=>{
  const login='smoke_'+suffix+'_'+index;
- const credentials={login,password};
+ const credentials={login,password,acceptTerms:true};
  await request('/api/v1/auth/register',{body:credentials,status:201});
  const {token}=await request('/api/v1/auth/login',{body:credentials});
  const {id}=await request('/api/v1/characters',{token,body:{name:'Smoke '+suffix+' '+index,raceId},status:201});

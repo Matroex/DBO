@@ -18,7 +18,7 @@ test('online mode exposes normal player routes but not lab, editors retain autho
   assert.equal((await request('/content-studio')).status,200);assert.equal((await request('/api/v1/gm/content-studio')).status,401);assert.equal((await request('/api/v1/gm/world-editor')).status,401);
   const login='asset_'+randomUUID().replaceAll('-','').slice(0,20),password='test-only-password';
   const api=async(path,body,token,status=200)=>{const response=await fetch(base+path,{method:body===undefined?'GET':'POST',headers:{...(token?{Authorization:'Bearer '+token}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},body:body===undefined?undefined:JSON.stringify(body)});assert.equal(response.status,status,path+' '+await response.clone().text());return response.json();};
-  const account=await api('/api/v1/auth/register',{login,password},null,201);
+  const account=await api('/api/v1/auth/register',{login,password,acceptTerms:true},null,201);
   const {token}=await api('/api/v1/auth/login',{login,password});
   const image=new PNG({width:2,height:2});image.data.fill(255);
   const payload={name:'Test asset',base64:PNG.sync.write(image).toString('base64')};

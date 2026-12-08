@@ -38,8 +38,9 @@ test('wrong passwords and codes lock one login across addresses',async()=>{
 
 test('one address creates at most ten accounts an hour and registration can be closed',async(t)=>{
  t.mock.timers.enable({apis:['Date'],now:1});
- const auth={register:async login=>({id:1,login})},body={login:'newbie',password:'long-enough'};
+ const auth={register:async login=>({id:1,login})},body={login:'newbie',password:'long-enough',acceptTerms:true};
  const handler=authHandler(auth);
+ assert.deepEqual(await send(authHandler(auth),'register',{...body,acceptTerms:'yes'}),{status:400,body:{error:'terms_required'}});
  for(let i=0;i<10;i++){assert.equal((await send(handler,'register',body)).status,201);t.mock.timers.tick(61000);}
  assert.equal((await send(handler,'register',body)).status,429);
  assert.equal((await send(handler,'register',body,'2.2.2.2')).status,201);

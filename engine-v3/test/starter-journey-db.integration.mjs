@@ -44,7 +44,7 @@ test('new player earns starter quest rewards and travels to the island through a
    const response=await fetch(base+path,{method:body===undefined?'GET':'POST',headers:{...(auth?{Authorization:'Bearer '+auth}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},body:body===undefined?undefined:JSON.stringify(body)});
    const data=await response.json();assert.equal(response.status,status,path+' '+JSON.stringify(data));return data;
   }
-  const credentials={login:'journey_player',password:'test-password'};
+  const credentials={login:'journey_player',password:'test-password',acceptTerms:true};
   await request('/api/v1/auth/register',credentials,201);
   token=(await request('/api/v1/auth/login',credentials)).token;
   const hero=await request('/api/v1/characters',{name:'Journey Warrior',raceId:'saiyan'},201);

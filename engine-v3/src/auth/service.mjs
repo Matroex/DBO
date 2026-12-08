@@ -2,13 +2,13 @@ import {hashPassword,verifyPassword,newSession,sessionHash} from './credentials.
 import {matchTotp} from './totp.mjs';
 export class AuthService {
  constructor(pool,{mailer=null}={}){this.pool=pool;this.mailer=mailer;}
- async register(login,password){
+ async register(login,password,{terms=null}={}){
   if(typeof login!=='string'||! /^[a-zA-Z0-9_]{3,32}$/.test(login))throw Error('Invalid login');
   const hash=await hashPassword(password);
   const db=await this.pool.connect();
   try{
    await db.query('BEGIN');
-   const {rows:[account]}=await db.query('INSERT INTO accounts(login,password_hash) VALUES($1,$2) RETURNING id,login',[login,hash]);
+   const {rows:[account]}=await db.query('INSERT INTO accounts(login,password_hash,terms_version,terms_accepted_at) VALUES($1,$2,$3::text,CASE WHEN $3::text IS NULL THEN NULL ELSE now() END) RETURNING id,login',[login,hash,terms]);
    await db.query("INSERT INTO account_roles(account_id,role) VALUES($1,'player')",[account.id]);
    await db.query('COMMIT');return account;
   }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
