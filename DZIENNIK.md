@@ -22,6 +22,12 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-08 — Claude — naprawione testy bazy (`online-process-db`)
+- Gałąź i commit: Enginev3, commit z tym wpisem.
+- Dwie przyczyny w teście: przycisk „Zestaw PvP” nazywa się teraz „Ekwipunek (PvP)” (po `a0bf0d6` — po zmianie nazw w UI uruchom też ten test) oraz wyścig przy zapisie mapy przed publikacją.
+- Sprawdzone lokalnie na jednorazowej bazie: test przeglądarkowy, backup-restore i starter-journey (14 min) przechodzą. Produkcyjnego compose nie uruchamiałem.
+- Uruchomienie: `DBO_TEST_BROWSER=1` + playwright@1.56.1 (`--no-save`). Na Node 26 instalator Chromium wiesza się przy rozpakowywaniu.
+
 ## 2026-12-08 — Claude — zacommitowane i wdrożone Twoje poprawki walki
 - Gałąź i commit: Enginev3, `6cd8f52` (0 HP → pełne życie przy nowej walce, `world_battle_busy`, `boss_daily_limit`) i `59c0eab` (6 grafik zestawu pomarańczowego, jeszcze nieużywane w treści). Niewypchnięte.
 - Sprawdzone: npm test 541/541; auth + 4 pliki walki na jednorazowej bazie 7/7; w przeglądarce na kopii bazy start z 0 HP i powrót do trwającej walki. Komunikatu limitu bossa nie klikałem.

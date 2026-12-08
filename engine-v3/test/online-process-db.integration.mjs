@@ -217,7 +217,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   assert.equal(await page.locator('#items .inv-tall').evaluate(cell=>cell.style.gridColumn),'6');
   assert.equal(await page.locator('#inventoryActions').evaluate(panel=>panel.open),false);
   assert.match(await page.locator('section[data-page="inventory"] .eq-doll').evaluate(el=>getComputedStyle(el).backgroundImage),/equipment-stage-v3/);
-  await page.getByRole('button',{name:'Zestaw PvP',exact:true}).click();
+  await page.getByRole('button',{name:'Ekwipunek (PvP)',exact:true}).click();
   assert.equal(await page.locator('#set').inputValue(),'pvp');
   await page.getByRole('button',{name:'Postać',exact:true}).click();
   await page.getByRole('button',{name:'Statystyki',exact:true}).click();
@@ -582,7 +582,8 @@ async function checkBrowser(base,snapshot,pool,playerId){
   assert.equal(await creatorTab.locator('#releasePublish').isDisabled(),true);
   await creatorTab.locator('#releaseGoMaps').click();
   await maps.locator('#save').click();
-  await maps.locator('#save:disabled').waitFor();
+  // Przycisk gaśnie już w trakcie zapisu; koniec zapisu poznajemy po zniknięciu kropki.
+  await maps.locator('#save:disabled').filter({hasText:/^Zapisz mapy$/}).waitFor();
   await tab('Publikacja');
   await creatorTab.locator('#releaseReview').click();
   await releaseText('Zmiany map: 1');
