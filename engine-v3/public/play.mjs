@@ -4,6 +4,7 @@ import {confirmClick} from '/confirm-click.mjs';
 import '/world-renderer.mjs';
 import {drawWorldGround,drawWorldScenery,drawWorldMarker,mapBadge,questMarkerHeight} from '/world-visual.mjs';
 import {createPlayerApi} from '/player-api.mjs';
+import {initAccount} from '/account.mjs';
 import {storyBattleView} from '/story-battle-view.mjs';
 import {canPlaceCombatMove} from '/combat-placement.mjs';
 import {nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,worldInteraction,questsInRange,talkAnchor,worldCamera,spriteDirection} from '/movement-input.mjs';
@@ -2629,27 +2630,30 @@ function authMode(value){
  registering=value;
  $('tabLogin').classList.toggle('selected',!value);$('tabRegister').classList.toggle('selected',value);
  $('confirmGroup').hidden=!value;$('confirm').required=value;
+ // Wyłączone pole nie blokuje logowania walidacją adresu.
+ $('emailGroup').hidden=!value;$('email').disabled=!value;$('forgotButton').hidden=value;
  $('rememberRow').hidden=value;
  $('password').autocomplete=value?'new-password':'current-password';
  $('submitButton').textContent=value?'Utwórz konto':'Zaloguj';$('otherButton').textContent=value?'Wróć do logowania':'Zarejestruj';
  $('message').textContent='';$('message').classList.remove('ok');
 }
 restoreRememberedLogin();
+initAccount(api);
 $('tabLogin').onclick=()=>authMode(false);$('tabRegister').onclick=()=>authMode(true);
 $('otherButton').onclick=()=>authMode(!registering);
 $('showPassword').onclick=()=>{$('password').type=$('password').type==='password'?'text':'password';};
 $('login').onsubmit=event=>{
  event.preventDefault();
- const {login,password,confirm}=Object.fromEntries(new FormData(event.currentTarget)),register=registering,remember=$('remember').checked;
+ const {login,password,confirm,email}=Object.fromEntries(new FormData(event.currentTarget)),register=registering,remember=$('remember').checked;
  if(register&&password!==confirm){$('message').textContent='Hasła muszą być identyczne.';return;}
  $('message').textContent='';$('message').classList.remove('ok');
  run(async()=>{
   try{
    if(register){
-    await api.register(login,password);
+    const {emailSent}=await api.register(login,password,email?.trim());
     $('password').value='';$('confirm').value='';$('password').type='password';
     authMode(false);
-    $('message').textContent='Konto utworzone. Teraz się zaloguj.';$('message').classList.add('ok');
+    $('message').textContent=emailSent===true?'Konto utworzone. Potwierdź e-mail linkiem z wiadomości i zaloguj się.':emailSent===false?'Konto utworzone, ale nie wysłaliśmy potwierdzenia. Dodaj e-mail przyciskiem „Konto” po zalogowaniu.':'Konto utworzone. Teraz się zaloguj.';$('message').classList.add('ok');
     return;
    }
    await api.login(login,password);

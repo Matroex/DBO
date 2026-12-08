@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-08 — Claude — konta: e-mail, zmiana i reset hasła
+- Gałąź i commit: Enginev3, commit z tym wpisem.
+- Migracja `110_account_email` (accounts.email = tylko potwierdzony; tabela `account_tokens` ze skrótami linków). Nowe ścieżki w `src/auth/` (+`mailer.mjs`, Brevo), ekrany w `public/account.mjs`.
+- Zmiana hasła wylogowuje inne urządzenia, reset wylogowuje wszystkie. Lokalnie link z e-maila jest w logu kontenera engine.
+- Sprawdzone na kopii bazy i w przeglądarce; 495 testów + `auth-db.integration.mjs` (2/2). Prawdziwa wysyłka Brevo niesprawdzona. Instrukcja: `engine-v3/docs/online.md`.
+- Kopia: engine-v3-engine:przed-kontami, dump `przed-kontami.dump` w wolumenie postgres. Powrót do starego obrazu po migracji wymaga odtworzenia tej kopii.
+
 ## 2026-12-08 — Claude — kafelek „Podróż: nazwa lokacji” w questach
 - Gałąź i commit: Enginev3, commit z tym wpisem.
 - Każdy etap z `teleport` pokazuje nad przyciskami nazwę mapy docelowej (`quest-catalog.mjs` pole `travel`, nazwa z `loadMap` w `quest-service.mjs`, kafelek `#questTravel` w `play.mjs`). Dziś to 8 etapów; nowe z kreatora dostaną go same.

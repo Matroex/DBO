@@ -30,3 +30,50 @@ test('database-backed account lifecycle',async()=>{
   assert.equal((await me()).status,401);
  }finally{await new Promise(resolve=>server.close(resolve));await pool.end();}
 });
+
+test('e-mail confirmation, password change and password reset',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL}),inbox=[];
+ const server=makeServer({pool,trustProxy:true,mailer:async(purpose,to,token)=>inbox.push({purpose,to,token})}).listen(0,'127.0.0.1');
+ try{
+  await once(server,'listening');
+  const base='http://127.0.0.1:'+server.address().port+'/api/v1';let ip=0;
+  // Każde żądanie z innego adresu, żeby test nie wpadł w limit prób.
+  const post=async(path,data,token)=>{ip++;const r=await fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json','X-Real-IP':'10.9.'+Math.floor(ip/250)+'.'+(ip%250+1),...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(data)});return {status:r.status,body:await r.json()};};
+  const stamp=Date.now(),login='mail_'+stamp,email='mail_'+stamp+'@example.test';
+  const wait=async n=>{for(let i=0;i<100&&inbox.length<n;i++)await new Promise(r=>setTimeout(r,20));assert.equal(inbox.length,n);return inbox[n-1];};
+  const signIn=async password=>(await post('/auth/login',{login,password})).body.token;
+  const me=async token=>{const r=await fetch(base+'/auth/me',{headers:{Authorization:'Bearer '+token}});return {status:r.status,body:await r.json()};};
+
+  assert.equal((await post('/auth/register',{login,password:'first-password',email})).body.emailSent,true);
+  const verify=await wait(1);assert.equal(verify.purpose,'verify_email');
+  // Przed potwierdzeniem adresu nie ma ani na koncie, ani w resecie hasła.
+  let token=await signIn('first-password');assert.equal((await me(token)).body.email,null);
+  assert.equal((await post('/auth/password/forgot',{email})).status,200);
+  await new Promise(r=>setTimeout(r,200));assert.equal(inbox.length,1);
+  assert.equal((await post('/auth/password/reset',{token:verify.token,password:'other-password'})).status,400);
+  assert.equal((await post('/auth/email/verify',{token:verify.token})).status,200);
+  assert.equal((await post('/auth/email/verify',{token:verify.token})).status,400);
+  assert.equal((await me(token)).body.email,email);
+
+  const other=await signIn('first-password');
+  assert.equal((await post('/auth/password',{current:'wrong-password',password:'second-password'},token)).status,403);
+  assert.equal((await post('/auth/password',{current:'first-password',password:'second-password'},token)).status,200);
+  assert.equal((await me(token)).status,200);assert.equal((await me(other)).status,401);
+  assert.equal(await signIn('first-password'),undefined);
+
+  assert.equal((await post('/auth/password/forgot',{email:email.toUpperCase()})).status,200);
+  const reset=await wait(2);assert.equal(reset.to,email);
+  assert.equal((await post('/auth/password/forgot',{email})).status,200);
+  assert.equal((await post('/auth/password/forgot',{email:'nobody_'+email})).status,200);
+  await new Promise(r=>setTimeout(r,200));assert.equal(inbox.length,2);
+  assert.equal((await post('/auth/password/reset',{token:reset.token,password:'third-password'})).status,200);
+  assert.equal((await post('/auth/password/reset',{token:reset.token,password:'again-password'})).status,400);
+  assert.equal((await me(token)).status,401);
+  token=await signIn('third-password');assert.ok(token);
+
+  // Cudzego, potwierdzonego adresu nie da się przejąć.
+  const second='other_'+stamp;
+  await post('/auth/register',{login:second,password:'test-password',email});
+  assert.equal((await post('/auth/email/verify',{token:(await wait(3)).token})).status,409);
+ }finally{await new Promise(resolve=>server.close(resolve));await pool.end();}
+});

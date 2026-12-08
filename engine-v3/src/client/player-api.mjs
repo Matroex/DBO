@@ -22,7 +22,12 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=n
  const post=(path,body)=>request(path,{method:'POST',body});
  return {
   authenticated:()=>!!token,
-  register:(login,password)=>request('/auth/register',{method:'POST',body:{login,password},authenticated:false}),
+  register:(login,password,email)=>request('/auth/register',{method:'POST',body:{login,password,...(email?{email}:{})},authenticated:false}),
+  changePassword:(current,password)=>post('/auth/password',{current,password}),
+  changeEmail:(password,email)=>post('/auth/email',{password,email}),
+  verifyEmail:token=>request('/auth/email/verify',{method:'POST',body:{token},authenticated:false}),
+  forgotPassword:email=>request('/auth/password/forgot',{method:'POST',body:{email},authenticated:false}),
+  resetPassword:(token,password)=>request('/auth/password/reset',{method:'POST',body:{token,password},authenticated:false}),
   expired,
   // Wywoływane przy akcji gracza (nie przy odpytywaniu w tle); serwer dostaje sygnał najwyżej co 30 s.
   async activity(){

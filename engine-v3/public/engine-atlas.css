@@ -4928,3 +4928,9 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 /* Formularz zakładania gildii: pola jedno pod drugim jak w głównej wersji. */
 .game.atlas-app .atlas-view #pageBody .dbi-guild-create label{display:flex;width:100%;margin:0 0 14px}
 .game.atlas-app .atlas-view #pageBody .dbi-guild-create :is(input,select){width:100%}
+.account-dialog{max-height:90vh;overflow:auto;font:14px system-ui,Segoe UI,sans-serif}
+.account-dialog label{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
+.account-dialog input{box-sizing:border-box;width:100%;padding:8px;border:1px solid #53718b;border-radius:5px;background:#081522;color:#e7edf1;font:inherit}
+.account-dialog button{padding:8px 14px;border:1px solid #b08c52;border-radius:5px;background:#1d344b;color:#f8e2b2;font:600 13px system-ui;cursor:pointer}
+#auth .forgot-password{display:block;margin:10px auto 0;padding:4px;border:0;background:none;color:#a9d4ef;text-decoration:underline;cursor:pointer}
+#auth .forgot-password[hidden]{display:none}

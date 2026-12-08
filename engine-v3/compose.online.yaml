@@ -37,6 +37,10 @@ services:
       DBO_WORLD_RUNTIME: online
       DBO_TRUST_PROXY: '1'
       DBO_ADMIN_EDITORS: '1'
+      # Poczta kont (Brevo). Bez klucza zmiana e-maila i reset hasła są wyłączone.
+      DBO_PUBLIC_HOST: ${DBO_PUBLIC_HOST:?Set public DNS hostname}
+      DBO_MAIL_API_KEY: ${DBO_MAIL_API_KEY:-}
+      DBO_MAIL_FROM: ${DBO_MAIL_FROM:-}
     volumes:
       - ../data:/data:ro
       - ../assets:/assets:ro

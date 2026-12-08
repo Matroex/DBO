@@ -12,6 +12,7 @@ import { route } from '../dist/application/api.js';
 import { pathToFileURL } from 'node:url';
 import { AuthService } from './auth/service.mjs';
 import { authHandler } from './auth/http.mjs';
+import {createMailer} from './auth/mailer.mjs';
 import pg from 'pg';
 import {startTournamentWorker} from './battle/tournament-worker.mjs';
 import {startWorldBattleWorker} from './battle/world-worker.mjs';
@@ -71,6 +72,7 @@ const playerAssets=new Map([
  ['/legacy-runtime.css',['legacy-runtime.css','text/css; charset=utf-8']],
  ['/legacy-ui.mjs',['legacy-ui.mjs','text/javascript; charset=utf-8']],
  ['/player-api.mjs',['../src/client/player-api.mjs','text/javascript; charset=utf-8']],
+ ['/account.mjs',['account.mjs','text/javascript; charset=utf-8']],
  ['/story-battle-view.mjs',['../src/client/story-battle-view.mjs','text/javascript; charset=utf-8']],
  ['/combat-placement.mjs',['../src/client/combat-placement.mjs','text/javascript; charset=utf-8']],
  ['/movement-input.mjs',['../src/client/movement-input.mjs','text/javascript; charset=utf-8']],
@@ -129,9 +131,9 @@ const worldEditorAssets=new Map([
  ['/world-editor-npcs.mjs',['../public/world-editor-npcs.mjs','text/javascript; charset=utf-8']],
  ['/legacy-quest-spots.mjs',['../src/content/legacy-quest-spots.mjs','text/javascript; charset=utf-8']]
 ]);
-export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRuntimeAdapters=null,worldEditorInitial=null,online=false,adminEditors=false,trustProxy=false,onInternalError=null}={}) {
- const service=pool?new AuthService(pool):null;
- const auth=service?authHandler(service,{clientIp:req=>requestClientIp(req,trustProxy)}):null;
+export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRuntimeAdapters=null,worldEditorInitial=null,online=false,adminEditors=false,trustProxy=false,onInternalError=null,mailer=null}={}) {
+ const service=pool?new AuthService(pool,{mailer}):null;
+ const auth=service?authHandler(service,{clientIp:req=>requestClientIp(req,trustProxy),onError:error=>console.error('Account mail failed:',error.message)}):null;
  const characters=service?characterHandler(service,new CharacterService(pool)):null;
  const avatars=service?avatarHandler(service,pool):null;
  const upgrades=service?upgradeHandler(service,pool):null;
@@ -319,8 +321,8 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   worldRuntimeAdapters=runtime.adapters;
   if(worldLab||adminEditors)worldEditorInitial=runtime.initialSnapshot;
  }
- const server=makeServer({pool,worldRuntimeAdapters,worldLab,worldEditorInitial,online,adminEditors,trustProxy,onInternalError:error=>console.error('Request failed:',error.code??error.name)});
- const cleanup=pool?setInterval(()=>{void pool.query('DELETE FROM sessions WHERE expires_at<=now()').catch(()=>console.error('Session cleanup failed'));},60000):null;
+ const server=makeServer({pool,worldRuntimeAdapters,worldLab,worldEditorInitial,online,adminEditors,trustProxy,mailer:createMailer(process.env,{local:!online&&privateTest}),onInternalError:error=>console.error('Request failed:',error.code??error.name)});
+ const cleanup=pool?setInterval(()=>{void pool.query('DELETE FROM sessions WHERE expires_at<=now()').catch(()=>console.error('Session cleanup failed'));void pool.query('DELETE FROM account_tokens WHERE expires_at<=now()').catch(()=>console.error('Account link cleanup failed'));},60000):null;
  cleanup?.unref();
  const stopTournaments=pool?startTournamentWorker(pool,{onError:(error,row)=>console.error('Tournament settlement failed',row?.day??'',row?.category??'',error.message)}):async()=>{};
  const stopWorldBattles=worldRuntimeAdapters?startWorldBattleWorker(pool,createStagingWorldService(pool),{onError:(error,row)=>console.error('World battle settlement failed',row?.id??'',error.message)}):async()=>{};

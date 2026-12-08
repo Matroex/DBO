@@ -17,6 +17,13 @@ Test wdrożeniowy CI podnosi ten sam `compose.online.yaml` na osobnych wolumenac
 3. Zatrzymaj staging bez usuwania wolumenów (`docker compose --profile staging down`). Na dedykowanym hoście z tym samym katalogiem/projektem Compose (lub odtworzoną bazą) ustaw mocne hasło i `DBO_PUBLIC_HOST` w .env. Skieruj DNS na host.
 4. `docker compose -f compose.online.yaml up -d --build --wait`. Migracje wykonuje jednorazowy kontener. Nie używaj `down -v`. Otwórz https na swojej domenie. `/api/v1/ready` sprawdza migracje i zatwierdzony start, `/api/v1/runtime` pokazuje moduły.
 5. Edytory `/content-studio` i `/world-editor-lab` (historyczna nazwa) są tylko dla roli admin i zapisują audyt. Laboratoryjne symulatory nie są dostępne online. Przed zmianą zawartości utwórz kopię, sprawdź szkic i publikuj jako admin.
+## Konta i poczta
+- Gracz może podać e-mail przy rejestracji albo przyciskiem **Konto** na ekranie wyboru postaci. Adres zapisuje się dopiero po kliknięciu linku (24 h). Reset hasła („Nie pamiętasz hasła?”) działa tylko na potwierdzony adres, link ważny 30 min.
+- Wysyłka idzie przez API Brevo. Załóż konto Brevo, potwierdź domenę nadawcy (rekordy DNS poda Brevo), utwórz klucz API i dopisz w `engine-v3/.env` na serwerze `DBO_MAIL_API_KEY` oraz `DBO_MAIL_FROM` (adres w Twojej domenie). Klucza nie zapisuj w Git.
+- Bez klucza gra online działa, a zmiana e-maila i reset hasła pokazują komunikat, że poczta jest wyłączona. Lokalnie link wypisuje się w logu: `docker compose --profile staging logs engine`.
+- Prawdziwej wysyłki przez Brevo jeszcze nie sprawdzono; po ustawieniu klucza wyślij sobie próbny reset.
+- Wcześniej utworzone konta nie mają e-maila: dopóki gracz go nie doda, zapomnianego hasła nie odzyska.
+
 ## Kopie
 Przeniesienie gry na inny host krok po kroku: [creator-panel.md](creator-panel.md#kopia-i-przeniesienie-na-inny-hosting). Na Windows nie przekierowuj dumpa znakiem `>` w PowerShell.
 Wykonaj regularnie `docker compose -f compose.online.yaml exec -T postgres pg_dump -U dboidle -d dboidle -Fc > dboidle.dump`; przechowuj szyfrowaną kopię poza hostem. Zweryfikuj odtworzenie w oddzielnej bazie, nigdy bezpośrednio na żywej produkcji. Nie przechowuj haseł, dumpów ani .env w Git.
