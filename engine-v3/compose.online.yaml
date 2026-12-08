@@ -43,6 +43,13 @@ services:
       DBO_MAIL_FROM: ${DBO_MAIL_FROM:-}
       # 'closed' w .env wyłącza zakładanie nowych kont.
       DBO_REGISTRATION: ${DBO_REGISTRATION:-open}
+      # Dane operatora w regulaminie i polityce prywatności.
+      DBO_TERMS_DATE: ${DBO_TERMS_DATE:-}
+      DBO_OPERATOR_NAME: ${DBO_OPERATOR_NAME:-}
+      DBO_OPERATOR_ADDRESS: ${DBO_OPERATOR_ADDRESS:-}
+      DBO_CONTACT_EMAIL: ${DBO_CONTACT_EMAIL:-}
+      DBO_HOSTING: ${DBO_HOSTING:-}
+      DBO_DATA_TRANSFER: ${DBO_DATA_TRANSFER:-}
     volumes:
       - ../data:/data:ro
       - ../assets:/assets:ro

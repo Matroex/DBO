@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-08 — Claude — dane operatora w regulaminie z .env
+- Gałąź i commit: Enginev3, commit z tym wpisem.
+- Zrobione: `/regulamin` i `/prywatnosc` wstawiają dane operatora ze zmiennych `DBO_*` (z `.env`); brakujące pole widać na żółto. W HTML są teraz pola `{{...}}`, nie wpisuj tam prawdziwych danych (repozytorium publiczne).
+- Pliki: `engine-v3/src/legal.mjs`, `src/server.mjs`, `public/regulamin.html`, `public/prywatnosc.html`, `compose.yaml`, `compose.online.yaml`, `.env.example`, `docs/online.md`, `test/legal.test.mjs`.
+- Sprawdzone: `npm test` 546/546; w przeglądarce z wartościami testowymi (znaczniki HTML pokazują się jako tekst); wdrożone lokalnie, kopia `przed-operator.dump`.
+- Zostało: właściciel sam wpisuje dane w `.env`.
+
 ## 2026-12-08 — Claude — rola gm i usuwanie konta
 - Gałąź i commit: Enginev3, commit z tym wpisem.
 - Zrobione: `tools/grant-gm.mjs <login> [--off]` i `tools/delete-account.mjs <login>` (anonimizacja konta z potwierdzeniem; kont gm/admin nie usuwa). Odpinanie postaci wydzielone do `detachCharacter`. Oba narzędzia dodane do obrazu (Dockerfile kopiuje tylko wymienione).

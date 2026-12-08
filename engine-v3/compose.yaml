@@ -19,6 +19,13 @@ services:
       DBO_LOCAL_DOCKER: '1'
       DBO_WORLD_RUNTIME: staging
       DBO_WORLD_LAB: '1'
+      # Dane operatora w regulaminie i polityce prywatności (z .env).
+      DBO_TERMS_DATE: ${DBO_TERMS_DATE:-}
+      DBO_OPERATOR_NAME: ${DBO_OPERATOR_NAME:-}
+      DBO_OPERATOR_ADDRESS: ${DBO_OPERATOR_ADDRESS:-}
+      DBO_CONTACT_EMAIL: ${DBO_CONTACT_EMAIL:-}
+      DBO_HOSTING: ${DBO_HOSTING:-}
+      DBO_DATA_TRANSFER: ${DBO_DATA_TRANSFER:-}
       <<: *database
     volumes:
       - ../data:/data:ro

@@ -54,6 +54,7 @@ import {combatLayoutHandler} from './battle/combat-layout-http.mjs';
 import {trainingHandler} from './character/training-http.mjs';
 import {ContentStudioRepository} from './content/studio-repository.mjs';
 import {readFile,realpath,readdir} from 'node:fs/promises';
+import {fillLegal} from './legal.mjs';
 import {fileURLToPath} from 'node:url';
 import {resolve,sep,extname} from 'node:path';
 const playerAssets=new Map([
@@ -136,7 +137,7 @@ const worldEditorAssets=new Map([
  ['/world-editor-npcs.mjs',['../public/world-editor-npcs.mjs','text/javascript; charset=utf-8']],
  ['/legacy-quest-spots.mjs',['../src/content/legacy-quest-spots.mjs','text/javascript; charset=utf-8']]
 ]);
-export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRuntimeAdapters=null,worldEditorInitial=null,online=false,adminEditors=false,trustProxy=false,onInternalError=null,mailer=null,registrationOpen=true}={}) {
+export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRuntimeAdapters=null,worldEditorInitial=null,online=false,adminEditors=false,trustProxy=false,onInternalError=null,mailer=null,registrationOpen=true,legal={}}={}) {
  const service=pool?new AuthService(pool,{mailer}):null;
  const auth=service?authHandler(service,{registrationOpen,clientIp:req=>requestClientIp(req,trustProxy),onError:error=>console.error('Account mail failed:',error.message)}):null;
  const characters=service?characterHandler(service,new CharacterService(pool)):null;
@@ -284,7 +285,8 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
    const asset=labAsset??smithAssets.get(path)??(service?playerAssets.get(path):null);
    if(asset&&req.method==='GET'){
     const [file,type]=asset;
-    const body=await readFile(new URL(labAsset?file:'../public/'+file,import.meta.url));
+    let body=await readFile(new URL(labAsset?file:'../public/'+file,import.meta.url));
+    if(path==='/regulamin'||path==='/prywatnosc')body=fillLegal(body.toString('utf8'),legal);
     res.writeHead(200,{'Content-Type':type,'X-Content-Type-Options':'nosniff','Cache-Control':'no-store',
      'Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; frame-ancestors "+(service&&['/smith','/world-editor-lab'].includes(path)&&url.searchParams.get('embedded')==='1'?"'self'":"'none'")+"; form-action 'none'"});
     res.end(body);
@@ -328,7 +330,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   worldRuntimeAdapters=runtime.adapters;
   if(worldLab||adminEditors)worldEditorInitial=runtime.initialSnapshot;
  }
- const server=makeServer({pool,worldRuntimeAdapters,worldLab,worldEditorInitial,online,adminEditors,trustProxy,mailer:createMailer(process.env,{local:!online&&privateTest}),registrationOpen:process.env.DBO_REGISTRATION!=='closed',onInternalError:error=>console.error('Request failed:',error.code??error.name)});
+ const server=makeServer({pool,worldRuntimeAdapters,worldLab,worldEditorInitial,online,adminEditors,trustProxy,mailer:createMailer(process.env,{local:!online&&privateTest}),legal:process.env,registrationOpen:process.env.DBO_REGISTRATION!=='closed',onInternalError:error=>console.error('Request failed:',error.code??error.name)});
  const cleanup=pool?setInterval(()=>{void pool.query("DELETE FROM chat_messages WHERE created_at<now()-interval '30 days'").catch(()=>console.error('Chat cleanup failed'));void pool.query('DELETE FROM sessions WHERE expires_at<=now()').catch(()=>console.error('Session cleanup failed'));void pool.query('DELETE FROM account_tokens WHERE expires_at<=now()').catch(()=>console.error('Account link cleanup failed'));},60000):null;
  cleanup?.unref();
  const stopTournaments=pool?startTournamentWorker(pool,{onError:(error,row)=>console.error('Tournament settlement failed',row?.day??'',row?.category??'',error.message)}):async()=>{};
