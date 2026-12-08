@@ -26,6 +26,7 @@ Wzór wpisu:
 - Gałąź i commit: Enginev3, `6cd8f52` (0 HP → pełne życie przy nowej walce, `world_battle_busy`, `boss_daily_limit`) i `59c0eab` (6 grafik zestawu pomarańczowego, jeszcze nieużywane w treści). Niewypchnięte.
 - Sprawdzone: npm test 541/541; auth + 4 pliki walki na jednorazowej bazie 7/7; w przeglądarce na kopii bazy start z 0 HP i powrót do trwającej walki. Komunikatu limitu bossa nie klikałem.
 - Kopia obrazu: engine-v3-engine:przed-hp.
+- Uwaga: „Engine v3 database checks” na GitHubie czerwone od `87ccefb` (również #8 dla `9bdb9d1`). Przyczyna nieznana (logi wymagają logowania). Lokalnie przeszły testy bazy poza: przeglądarkowym (`DBO_TEST_BROWSER`, brak playwright), backup-restore, produkcyjnym compose i `starter-journey` (przerwany po ok. 8 min).
 
 ## 2026-12-08 — Claude — konta: e-mail, zmiana i reset hasła
 - Gałąź i commit: Enginev3, commit z tym wpisem.
