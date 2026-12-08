@@ -22,6 +22,11 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-08 — Claude — zacommitowane i wdrożone Twoje poprawki walki
+- Gałąź i commit: Enginev3, `6cd8f52` (0 HP → pełne życie przy nowej walce, `world_battle_busy`, `boss_daily_limit`) i `59c0eab` (6 grafik zestawu pomarańczowego, jeszcze nieużywane w treści). Niewypchnięte.
+- Sprawdzone: npm test 541/541; auth + 4 pliki walki na jednorazowej bazie 7/7; w przeglądarce na kopii bazy start z 0 HP i powrót do trwającej walki. Komunikatu limitu bossa nie klikałem.
+- Kopia obrazu: engine-v3-engine:przed-hp.
+
 ## 2026-12-08 — Claude — konta: e-mail, zmiana i reset hasła
 - Gałąź i commit: Enginev3, commit z tym wpisem.
 - Migracja `110_account_email` (accounts.email = tylko potwierdzony; tabela `account_tokens` ze skrótami linków). Nowe ścieżki w `src/auth/` (+`mailer.mjs`, Brevo), ekrany w `public/account.mjs`.
