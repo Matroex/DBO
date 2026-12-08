@@ -1,7 +1,7 @@
 const validEmail=v=>typeof v==='string'&&v.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 const validPassword=v=>typeof v==='string'&&v.length>=8&&Buffer.byteLength(v)<=256;
 // Liczniki w pamięci; restart serwera je zeruje. Pełna tablica traktuje nowy klucz jak przekroczony limit.
-function windowCounter(ms){
+export function windowCounter(ms){
  const map=new Map();let lastSweep=0;
  const entry=key=>{
   const now=Date.now();
@@ -94,6 +94,7 @@ export function authHandler(auth,{clientIp=req=>req.socket.remoteAddress??'unkno
     let t;
     try{t=await auth.login(v.login,v.password,{game:v.game===true,code:typeof v.code==='string'?v.code:''});}
     catch(e){
+     if(e.message==='account_banned')return reply(403,{error:e.message});
      if(e.message==='invalid_code')failures.add(name);else if(e.message!=='totp_required')throw e;
      return reply(401,{error:e.message});
     }

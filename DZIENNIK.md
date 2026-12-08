@@ -22,6 +22,22 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-08 — Claude — moderacja graczy
+- Gałąź i commit: Enginev3, commit z tym wpisem (razem z czatem z wpisu niżej; braki moderacji z tamtego wpisu są uzupełnione).
+- Zrobione: blokada konta (wylogowuje, logowanie zwraca account_banned), wyciszenie czatu, usuwanie wiadomości i avatara, zmiana nazwy postaci i gildii. Tylko gm/admin, wpisy w admin_audit.
+- Pliki: migracja 113, src/character/moderation.mjs, src/character/chat.mjs, src/auth/{service,http}.mjs, src/server.mjs, public/{chat,play}.mjs, play.css, player-api.mjs, test/chat-db.integration.mjs, docs/online.md.
+- Sprawdzone: npm test 545/545, testy bazy czatu/kont/gildii/postaci/poczty, test przeglądarkowy, okno moderacji na kopii bazy. Wdrożone lokalnie (kopia: przed-moderacja.dump, obraz przed-moderacja).
+- Zostało: narzędzie do nadawania roli gm; wyciszenie nie obejmuje poczty gildii.
+
+## 2026-12-08 — Claude — czat graczy, test obciążenia, przegląd moderacji
+- Gałąź i commit: Enginev3, commit z tym wpisem.
+- Czat: przycisk „CZAT” w rogu, kanały Ogólny/Handel/Pomoc i Gildia (tylko dla członków). Migracja 112, src/character/chat.mjs, public/chat.mjs, style w play.css. Limit 5 wiadomości/10 s na konto, 200 znaków, wiadomości starsze niż 30 dni są usuwane. Odpytywanie co 4 s tylko przy otwartym oknie.
+- Poprawiony wyścig w online-process-db (zakładka PvP w układzie walki).
+- Sprawdzone: npm test 545/545, test bazy czatu, test przeglądarkowy 3×, czat w przeglądarce na kopii bazy. Wdrożone lokalnie (kopia: przed-czatem.dump, obraz przed-czatem).
+- Obciążenie (ten komputer, 6 rdzeni, kopia bazy; gracze na mapie z otwartym czatem): 50 graczy – 95% zapytań < 91 ms; 100 – < 307 ms; 200 – < 893 ms, ok. 300 zapytań/s to sufit. Bez błędów. Najwięcej zapytań robi chodzenie (ok. 7/s na idącego).
+- Brakuje moderacji: nie ma blokady konta, wyciszania ani usuwania wiadomości czatu, usuwania cudzego avatara ani zmiany obraźliwej nazwy postaci/gildii.
+- Uwaga: zapisując regex z   narzędzie wstawiło prawdziwy znak końca linii; w chat.mjs używam klas \p{…}.
+
 ## 2026-12-08 — Claude — zabezpieczenia konta administratora i rejestracji
 - Gałąź i commit: Enginev3, commit z tym wpisem.
 - Zrobione: opcjonalny kod z aplikacji uwierzytelniającej (włączany tylko na serwerze: tools/admin-totp.mjs), blokada loginu po 10 błędach na 15 min, 10 nowych kont na adres na godzinę, DBO_REGISTRATION=closed. Migracja 111 (starszy obraz wymaga odtworzenia bazy).

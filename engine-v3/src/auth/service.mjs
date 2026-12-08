@@ -32,8 +32,9 @@ export class AuthService {
   try{
    await db.query('BEGIN');
    // Hasło mogło się zmienić między sprawdzeniem a blokadą (reset): wtedy nie wydajemy sesji.
-   const {rows:[current]}=await db.query('SELECT password_hash,totp_secret FROM accounts WHERE id=$1 FOR UPDATE',[account.id]);
+   const {rows:[current]}=await db.query('SELECT password_hash,totp_secret,banned_at FROM accounts WHERE id=$1 FOR UPDATE',[account.id]);
    if(current?.password_hash!==account.password_hash||current.totp_secret!==account.totp_secret){await db.query('ROLLBACK');return null;}
+   if(current.banned_at)throw Error('account_banned');
    // Każdy kod działa tylko raz.
    if(step!==null&&!(await db.query('UPDATE accounts SET totp_last_step=$2 WHERE id=$1 AND (totp_last_step IS NULL OR totp_last_step<$2)',[account.id,step])).rowCount)throw Error('invalid_code');
    await db.query('DELETE FROM sessions WHERE account_id=$1 AND expires_at<=now()',[account.id]);
@@ -44,7 +45,7 @@ export class AuthService {
  }
  async authenticate(token){
   let hash;try{hash=sessionHash(token);}catch{return null;}
-  const {rows:[account]}=await this.pool.query("SELECT a.id,a.login,a.email,ARRAY(SELECT role FROM account_roles WHERE account_id=a.id ORDER BY role) AS roles FROM sessions s JOIN accounts a ON a.id=s.account_id WHERE s.token_hash=$1 AND s.expires_at>now()",[hash]);
+  const {rows:[account]}=await this.pool.query("SELECT a.id,a.login,a.email,ARRAY(SELECT role FROM account_roles WHERE account_id=a.id ORDER BY role) AS roles FROM sessions s JOIN accounts a ON a.id=s.account_id WHERE s.token_hash=$1 AND s.expires_at>now() AND a.banned_at IS NULL",[hash]);
   return account??null;
  }
  // Przedłuża tylko żywą sesję i nigdy jej nie skraca.

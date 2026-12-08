@@ -5,6 +5,7 @@ import '/world-renderer.mjs';
 import {drawWorldGround,drawWorldScenery,drawWorldMarker,mapBadge,questMarkerHeight} from '/world-visual.mjs';
 import {createPlayerApi} from '/player-api.mjs';
 import {initAccount} from '/account.mjs';
+import {initChat} from '/chat.mjs';
 import {storyBattleView} from '/story-battle-view.mjs';
 import {canPlaceCombatMove} from '/combat-placement.mjs';
 import {nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,worldInteraction,questsInRange,talkAnchor,worldCamera,spriteDirection} from '/movement-input.mjs';
@@ -2646,6 +2647,7 @@ function authMode(value){
 }
 restoreRememberedLogin();
 initAccount(api);
+initChat(api,()=>api.authenticated()&&view&&!$('game').hidden?id():'');
 $('tabLogin').onclick=()=>authMode(false);$('tabRegister').onclick=()=>authMode(true);
 $('otherButton').onclick=()=>authMode(!registering);
 $('showPassword').onclick=()=>{$('password').type=$('password').type==='password'?'text':'password';};
@@ -2673,7 +2675,7 @@ $('login').onsubmit=event=>{
    await roster();
   }catch(error){
    if(error.message==='totp_required'){$('codeGroup').hidden=false;$('code').focus();$('message').textContent='Wpisz kod z aplikacji uwierzytelniającej i zaloguj się ponownie.';return;}
-   $('message').textContent=({invalid_credentials:'Nieprawidłowy login lub hasło.',invalid_code:'Nieprawidłowy kod. Poczekaj na następny i spróbuj ponownie.',registration_closed:'Zakładanie nowych kont jest teraz wyłączone.',registration_unavailable:'Taki login już istnieje.',rate_limited:'Zbyt wiele prób. Spróbuj później.'})[error.message]??'Błąd: '+error.message;
+   $('message').textContent=({invalid_credentials:'Nieprawidłowy login lub hasło.',invalid_code:'Nieprawidłowy kod. Poczekaj na następny i spróbuj ponownie.',registration_closed:'Zakładanie nowych kont jest teraz wyłączone.',account_banned:'To konto zostało zablokowane.',registration_unavailable:'Taki login już istnieje.',rate_limited:'Zbyt wiele prób. Spróbuj później.'})[error.message]??'Błąd: '+error.message;
    throw error;
   }
  });

@@ -1,0 +1,139 @@
+// Okno czatu w rogu ekranu i narzędzia moderatora. Treści od graczy trafiają wyłącznie przez textContent.
+import {confirmClick} from './confirm-click.mjs';
+const channels=[['general','Ogólny'],['trade','Handel'],['help','Pomoc'],['guild','Gildia']];
+const errors={rate_limited:'Piszesz za szybko. Poczekaj chwilę.',invalid_request:'Wiadomość może mieć od 1 do 200 znaków.',chat_no_guild:'Nie należysz do gildii.',chat_muted:'Masz wyciszony czat.',unauthorized:'Sesja wygasła. Zaloguj się ponownie.'};
+const text=error=>errors[error.message]??'Błąd: '+error.message;
+const moderationErrors={forbidden:'Nie masz uprawnień wobec tego konta.',invalid_name:'Niepoprawna nazwa, skrót albo powód.',invalid_request:'Sprawdź wpisane dane.',name_taken:'Taka nazwa jest już zajęta.',not_found:'Nie znaleziono (postać nie ma gildii albo wiadomość już usunięto).'};
+const make=(tag,props={},...children)=>{const node=Object.assign(document.createElement(tag),props);node.append(...children);return node;};
+const field=(label,props)=>{const node=make('input',props);node.setAttribute('aria-label',label);node.placeholder=label;return node;};
+
+function moderationDialog(api,changed){
+ let target=null,busy=false;
+ const search=field('Nazwa postaci (min. 2 znaki)',{maxLength:64}),results=make('div',{className:'moderation-results'});
+ const info=make('p'),status=make('p',{className:'chat-status'});status.setAttribute('role','status');
+ const minutes=make('select',{},...[[10,'10 minut'],[60,'1 godzina'],[1440,'24 godziny'],[10080,'7 dni'],[0,'zdejmij wyciszenie']].map(([value,label])=>make('option',{value,textContent:label})));
+ minutes.setAttribute('aria-label','Czas wyciszenia');
+ const reason=field('Powód blokady',{maxLength:200}),name=field('Nowa nazwa postaci',{maxLength:64}),guildName=field('Nowa nazwa gildii',{maxLength:30}),guildTag=field('Skrót',{maxLength:5,size:5});
+ const show=state=>{
+  target=state.characterId;
+  info.textContent=[state.name,state.guild?'gildia: '+state.guild.name+' ['+state.guild.tag+']':'bez gildii',state.bannedAt?'ZABLOKOWANE: '+state.banReason:'konto aktywne',state.mutedUntil?'wyciszone do '+new Date(state.mutedUntil).toLocaleString('pl-PL'):'czat włączony',state.hasAvatar?'ma avatar':'bez avatara'].join(' · ');
+  actions.hidden=false;
+ };
+ const run=async(input,done)=>{
+  if(busy)return;busy=true;status.textContent='';
+  try{show(await api.moderate(input));status.textContent=done;changed();}
+  catch(error){status.textContent=moderationErrors[error.message]??text(error);}
+  finally{busy=false;}
+ };
+ const act=(label,work,question)=>make('button',{type:'button',textContent:label,onclick:()=>{if(!question||confirmClick(question))work();}});
+ const send=(action,extra,done)=>run({action,characterId:target,...extra},done);
+ const actions=make('div',{hidden:true,className:'moderation-actions'},
+  make('div',{},minutes,act('Wycisz',()=>send('mute',{minutes:Number(minutes.value)},'Zapisano wyciszenie.'))),
+  make('div',{},reason,act('Zablokuj konto',()=>send('ban',{reason:reason.value},'Konto zablokowane i wylogowane.'),'Zablokować to konto?'),act('Odblokuj',()=>send('unban',{},'Konto odblokowane.'))),
+  make('div',{},act('Usuń avatar',()=>send('remove_avatar',{},'Avatar usunięty.'),'Usunąć avatar?')),
+  make('div',{},name,act('Zmień nazwę postaci',()=>send('rename_character',{name:name.value},'Nazwa zmieniona.'),'Zmienić nazwę postaci?')),
+  make('div',{},guildName,guildTag,act('Zmień nazwę gildii',()=>send('rename_guild',{name:guildName.value,tag:guildTag.value},'Nazwa gildii zmieniona.'),'Zmienić nazwę gildii?')));
+ const find=async()=>{
+  const query=search.value.trim();if(query.length<2)return;
+  status.textContent='';
+  try{
+   const found=(await api.searchGmMail('characters',query)).results;
+   results.replaceChildren(...found.map(row=>make('button',{type:'button',textContent:row.name+' (poz. '+row.level+')',onclick:()=>open(row.id)})));
+   if(!found.length)status.textContent='Brak takiej postaci.';
+  }catch(error){status.textContent=text(error);}
+ };
+ search.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();void find();}});
+ const dialog=make('dialog',{id:'moderationDialog'},make('h2',{textContent:'Moderacja'}),make('div',{},search,make('button',{type:'button',textContent:'Szukaj',onclick:find})),results,info,actions,status,make('button',{type:'button',textContent:'Zamknij',onclick:()=>dialog.close()}));
+ dialog.setAttribute('aria-label','Moderacja');
+ dialog.addEventListener('keydown',event=>event.stopPropagation());
+ document.body.append(dialog);
+ function open(characterId){
+  target=null;actions.hidden=true;info.textContent='';status.textContent='';
+  for(const input of [reason,name,guildName,guildTag])input.value='';
+  if(!dialog.open){search.value='';results.replaceChildren();dialog.showModal();}
+  if(characterId)void run({action:'status',characterId},'');
+ }
+ return {dialog,open};
+}
+
+export function initChat(api,characterId){
+ let channel='general',shownFor='',loadedAt=0,loading=false,version=0,last='';
+ const toggle=make('button',{type:'button',id:'chatToggle',textContent:'CZAT',hidden:true});
+ const tabs=make('div',{className:'chat-tabs'});tabs.setAttribute('role','tablist');
+ const log=make('ol',{id:'chatLog'});log.setAttribute('aria-live','polite');
+ const input=field('Napisz wiadomość...',{maxLength:200,autocomplete:'off'});
+ const status=make('p',{className:'chat-status'});status.setAttribute('role','status');
+ const form=make('form',{},input,make('button',{type:'submit',textContent:'Wyślij'}));
+ const close=make('button',{type:'button',className:'chat-close',textContent:'×'});close.setAttribute('aria-label','Zamknij czat');
+ const moderation=moderationDialog(api,()=>{last='';loadedAt=0;});
+ const moderate=make('button',{type:'button',textContent:'Moderacja',hidden:true,onclick:()=>moderation.open()});
+ const panel=make('section',{id:'chatPanel',hidden:true},make('header',{},tabs,moderate,close),log,form,status);panel.setAttribute('aria-label','Czat');
+ const buttons=new Map(channels.map(([key,label])=>{
+  const button=make('button',{type:'button',textContent:label,hidden:key==='guild'});button.setAttribute('role','tab');
+  button.onclick=()=>select(key);tabs.append(button);return [key,button];
+ }));
+ const mark=()=>{for(const [key,button] of buttons)button.setAttribute('aria-selected',String(key===channel));};
+ const clear=()=>{version++;last='';loadedAt=0;log.replaceChildren();status.textContent='';};
+ function select(key){channel=key;mark();clear();void load();}
+ async function remove(messageId){
+  try{await api.moderate({action:'delete_message',messageId});last='';loadedAt=0;await load();}
+  catch(error){status.textContent=moderationErrors[error.message]??text(error);}
+ }
+ function row(message,canModerate){
+  const author=canModerate
+   ?make('button',{type:'button',className:'chat-author',textContent:message.name+':',title:'Moderuj gracza',onclick:()=>moderation.open(message.characterId)})
+   :make('b',{textContent:message.name+':'});
+  const item=make('li',{className:message.mine?'mine':''},
+   make('time',{textContent:new Date(message.createdAt).toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'})}),author,' '+message.body);
+  if(canModerate){
+   const erase=make('button',{type:'button',className:'chat-delete',textContent:'×',onclick:()=>{if(confirmClick('Usunąć tę wiadomość?'))void remove(message.id);}});
+   erase.setAttribute('aria-label','Usuń wiadomość');item.append(erase);
+  }
+  return item;
+ }
+ function draw({messages,canModerate}){
+  const state=JSON.stringify([canModerate,messages.map(message=>[message.id,message.name])]);
+  if(state===last)return;
+  last=state;
+  const bottom=log.scrollHeight-log.scrollTop-log.clientHeight<40;
+  log.replaceChildren(...messages.map(message=>row(message,canModerate)));
+  if(bottom)log.scrollTop=log.scrollHeight;
+ }
+ async function load(){
+  const character=characterId(),requested=version;
+  if(!character||panel.hidden||loading)return;
+  loading=true;loadedAt=Date.now();
+  try{
+   const data=await api.chat(character,channel);
+   if(requested!==version||character!==characterId())return;
+   buttons.get('guild').hidden=!data.inGuild;
+   moderate.hidden=!data.canModerate;
+   draw(data);
+  }catch(error){
+   if(requested!==version)return;
+   if(error.message==='chat_no_guild'){buttons.get('guild').hidden=true;channel='general';mark();clear();}
+   status.textContent=text(error);
+  }finally{loading=false;}
+ }
+ form.onsubmit=async event=>{
+  event.preventDefault();
+  const body=input.value.trim(),character=characterId();
+  if(!body||!character)return;
+  input.value='';status.textContent='';
+  try{await api.sendChat(character,channel,body);loadedAt=0;await load();}
+  catch(error){input.value=body;status.textContent=text(error);}
+ };
+ const show=open=>{panel.hidden=!open;toggle.hidden=open||!shownFor;if(open){loadedAt=0;void load();input.focus();}};
+ toggle.onclick=()=>show(true);close.onclick=()=>{show(false);toggle.focus();};
+ // Pisanie nie może uruchamiać skrótów gry.
+ panel.addEventListener('keydown',event=>{event.stopPropagation();if(event.key==='Escape')close.click();});
+ mark();document.body.append(toggle,panel);
+ setInterval(()=>{
+  const character=characterId();
+  if(character!==shownFor){shownFor=character;channel='general';mark();clear();buttons.get('guild').hidden=true;moderate.hidden=true;panel.hidden=true;if(moderation.dialog.open)moderation.dialog.close();}
+  toggle.hidden=!character||!panel.hidden;
+  // render() gry wygasza wszystkie przyciski na stronie podczas akcji; czat ma działać dalej.
+  for(const button of [toggle,...panel.querySelectorAll('button'),...moderation.dialog.querySelectorAll('button')])button.disabled=false;
+  if(!document.hidden&&Date.now()-loadedAt>=4000)void load();
+ },1000);
+}

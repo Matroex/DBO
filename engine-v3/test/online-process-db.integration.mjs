@@ -294,7 +294,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.locator('.dbi-combat-tabs').getByRole('button',{name:'PvP',exact:true}).click();
   await pvpLayout;
   await page.locator('#layoutRounds button').first().waitFor({state:'visible'});
-  assert.equal(await page.locator('[data-layout-mode="pvp"]').getAttribute('aria-pressed'),'true');
+  await page.locator('[data-layout-mode="pvp"][aria-pressed="true"]').waitFor();
   await page.locator('#combatSkillSources').getByRole('button',{name:'Mistrz obrony',exact:true}).click();
   const savedLayout=page.waitForResponse(response=>response.request().method()==='POST'&&new URL(response.url()).pathname.endsWith('/combat-layout/pvp')&&response.ok());
   await page.locator('#layoutRounds button').first().click();

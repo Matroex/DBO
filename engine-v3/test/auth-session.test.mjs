@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {authHandler} from '../src/auth/http.mjs';
 import {AuthService} from '../src/auth/service.mjs';
 import {createMailer} from '../src/auth/mailer.mjs';
+import {chatText} from '../src/character/chat.mjs';
 import {matchTotp,newTotpSecret,totpCode} from '../src/auth/totp.mjs';
 
 const send=(handler,path,body,ip='1.1.1.1')=>handler({method:'POST',headers:{'content-type':'application/json'},socket:{remoteAddress:ip},async *[Symbol.asyncIterator](){yield Buffer.from(JSON.stringify(body));}},'/api/v1/auth/'+path);
@@ -45,6 +46,11 @@ test('one address creates at most ten accounts an hour and registration can be c
  t.mock.timers.tick(3600000);
  assert.equal((await send(handler,'register',body)).status,201);
  assert.deepEqual(await send(authHandler(auth,{registrationOpen:false}),'register',body),{status:403,body:{error:'registration_closed'}});
+});
+
+test('chat accepts short plain text and rejects control or direction characters',()=>{
+ assert.equal(chatText('  Kupię miecz  '),'Kupię miecz');
+ for(const value of ['','   ','a'.repeat(201),'dwie\nlinie','odwrót'+String.fromCharCode(0x202e)+'tekst',null,5])assert.equal(chatText(value),null);
 });
 
 test('touch route extends a live session and rejects a dead one',async()=>{
