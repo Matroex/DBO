@@ -22,6 +22,10 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-08 — Claude — akcje GitHuba w wersji 7
+- Gałąź i commit: Enginev3, commit z tym wpisem.
+- `actions/checkout` i `actions/setup-node` z v4 na v7 w obu workflow engine-v3 (ostrzeżenie o Node 20). `node-version: 22` bez zmian.
+
 ## 2026-12-08 — Claude — naprawione testy bazy (`online-process-db`)
 - Gałąź i commit: Enginev3, commit z tym wpisem.
 - Dwie przyczyny w teście: przycisk „Zestaw PvP” nazywa się teraz „Ekwipunek (PvP)” (po `a0bf0d6` — po zmianie nazw w UI uruchom też ten test) oraz wyścig przy zapisie mapy przed publikacją.
