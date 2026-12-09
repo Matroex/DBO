@@ -100,3 +100,11 @@ test('a step that moves the hero says where to',()=>{
  assert.deepEqual(at({mapId:'b',mode:'spawn'}),{mapId:'b'});
  assert.equal(at(undefined),undefined);
 });
+test('a started quest keeps its pinned step but the marker follows the published point of that step',()=>{
+ const old={...row,data:{...row.data,steps:[{...row.data.steps[0],point:{x:321,y:1030,label:'Stary',targetKind:'scenery'}}]},quest_id:'q',step_index:0};
+ const at=extra=>projectQuestCatalog([{...old,...extra}],'a')[0];
+ assert.deepEqual(at({published_point:{x:381,y:1101,label:'Nowy',targetKind:'free'},published_map:'a'}).point,{x:381,y:1101,label:'Nowy',targetKind:'free'});
+ assert.equal(at({published_point:{x:381,y:1101},published_map:'a'}).count,3);
+ assert.equal(at({published_point:{x:381,y:1101},published_map:'b'}).point.x,321);
+ assert.equal(at({published_point:null,published_map:null}).point.x,321);
+});

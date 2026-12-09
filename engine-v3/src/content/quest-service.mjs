@@ -174,8 +174,12 @@ export class QuestService{
  async catalog(accountId,characterId){
   return locked(this.pool,accountId,characterId,async (c,hero)=>{
    const {rows:[loc]}=await c.query('SELECT map_id FROM character_world_location WHERE character_id=$1',[characterId]);
-   const {rows}=await c.query(`SELECT d.definition_id AS id,d.revision_id,d.data,p.step_index,p.completed,p.quest_id,k.counter,pre.completed AS prerequisite_completed,pre.step_index AS prerequisite_step
+   // Quest rozpoczęty na starszej wersji zachowuje jej wymagania i nagrody, ale znacznik stoi tam, gdzie
+   // ten sam etap ustawia aktualnie opublikowana wersja (kreator pokazuje właśnie ten punkt).
+   const {rows}=await c.query(`SELECT d.definition_id AS id,d.revision_id,d.data,p.step_index,p.completed,p.quest_id,k.counter,pre.completed AS prerequisite_completed,pre.step_index AS prerequisite_step,
+    pd.data->'steps'->p.step_index->'point' AS published_point,COALESCE(pd.data->'steps'->p.step_index->>'mapId',pd.data->>'mapId') AS published_map
     FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id
+    LEFT JOIN content_definitions pd ON pd.kind='quest' AND pd.definition_id=d.definition_id AND pd.revision_id<>d.revision_id AND pd.revision_id=(SELECT id FROM content_revisions WHERE status='published')
     LEFT JOIN character_quest_progress p ON p.character_id=$1 AND p.quest_id=d.definition_id
     LEFT JOIN character_quest_step_counters k ON k.character_id=p.character_id AND k.quest_id=p.quest_id AND k.step_index=p.step_index
     LEFT JOIN character_quest_progress pre ON pre.character_id=$1 AND pre.quest_id=d.data->'legacyPrerequisite'->>'kind'

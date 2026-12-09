@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-09 — Claude — wykrzyknik w rozpoczętym queście stoi w punkcie z kreatora
+- Gałąź i commit: Enginev3, commit z tym wpisem.
+- Przyczyna: quest rozpoczęty przez postać jest przypięty do wersji treści z chwili rozpoczęcia (wymagania i nagrody), więc katalog dawał też stary punkt znacznika. W lokalnej bazie postać miała quest „pierwsza-podroz-kontynuacja” na zarchiwizowanej rewizji 56 (punkt 321,1030), a kreator i publikacja (rewizja 59) miały 381,1101.
+- Zrobione: engine-v3/src/content/quest-service.mjs (catalog dołącza punkt tego samego etapu z aktualnie opublikowanej wersji) i engine-v3/src/content/quest-catalog.mjs (używa go, gdy mapa etapu się zgadza). Wymagania, nagrody i liczniki zostają z przypiętej wersji; serwer nie sprawdza odległości od punktu, to tylko znacznik.
+- Sprawdzone: npm test 552/552; testy bazy (creator-release, starter-journey, upgrade, world-*, online-process) na świeżych bazach; na kopii lokalnej bazy katalog dla postaci zwraca teraz 382,1100 (free). Lokalna gra przebudowana (kopia: przed-punkt-zywy). Nie sprawdzone wzrokowo na koncie użytkownika.
+- Uwaga dla drugiego: punkt znacznika w rozpoczętych questach podąża za wersją opublikowaną, reszta etapu za przypiętą.
+
 ## 2026-12-09 — Claude — wykrzyknik stoi w miejscu żółtej kropki z kreatora
 - Gałąź i commit: Enginev3, commit z tym wpisem.
 - Zrobione: gra rysuje wykrzyknik dokładnie w zapisanym punkcie questa, czyli tam, gdzie żółta kropka w kreatorze (wcześniej przy celu typu obiekt/NPC stawiała go nad celem, co rozjeżdżało się z kropką). Wbudowane miejsca (bez zapisanego punktu) zostają nad NPC jak w main, a kreator pokazuje ich kropkę w tym samym miejscu.
