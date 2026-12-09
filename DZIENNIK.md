@@ -22,6 +22,12 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-09 — Claude — Avatary mobów w expowisku migały przy chodzeniu
+- Gałąź i commit: Enginev3, commit z tym wpisem.
+- Przyczyna: przy każdym kroku po expowisku panel przebudowywał 15 kart przeciwników, a każdy avatar był nowym obrazkiem; brakujący portret (404) najpierw znikał, potem zamieniał się na domyślny.
+- Zrobione: engine-v3/public/play.mjs — renderEncounterCards pomija przebudowę, gdy lista się nie zmieniła (podpis JSON); enemyPortrait zapamiętuje brakujące portrety i od razu daje domyślny.
+- Sprawdzone: na kopii bazy serwera nowych obrazków w panelu przy chodzeniu 255 → 0 (5 s); npm test 555.
+
 ## 2026-12-09 — Claude — Panel Twórcy: jeden przycisk „Zapisz wszystko” i publikacja bez zatrzymań
 - Gałąź i commit: Enginev3, commit z tym wpisem.
 - Problem: zapis był rozbity na kilkanaście osobnych przycisków (mapy, quest, przeciwnik, przedmiot, receptury, reguły…), a „Publikacja” odmawiała przy niezapisanych zmianach; trzeba było osobno klikać „Rozpocznij edycję”.

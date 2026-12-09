@@ -1535,13 +1535,15 @@ function acceptLayout(data,character,mode){
  if(!Array.isArray(data.moves)||data.moves.length!==21||!Array.isArray(data.techniques)||!Array.isArray(data.skills))throw Error('invalid_combat_layout');
  layout={...data,character,mode,dirty:false};selectedCombatAction=null;
 }
+const missingPortraits=new Set();
 function enemyPortrait(name,className){
  const defaultPortrait='/engine-art/ui/moby/przeciwnik-domyslny.webp';
  const label=name==='Dowódca piętra'?'Dowódca piętra 1':name;
  const key=String(label??'').toLowerCase().replace(/ł/g,'l').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
  const image=document.createElement('img');image.className=className;image.alt='';image.decoding='async';
- if(key){
-  image.addEventListener('error',()=>{if(image.getAttribute('src')!==defaultPortrait)image.src=defaultPortrait;},{once:true});
+ // Brakujący portret zapamiętujemy, żeby kolejne przebudowy listy nie mrugały: obrazek od razu dostaje domyślny.
+ if(key&&!missingPortraits.has(key)){
+  image.addEventListener('error',()=>{missingPortraits.add(key);if(image.getAttribute('src')!==defaultPortrait)image.src=defaultPortrait;},{once:true});
   image.src='/engine-art/ui/moby/'+key+'.webp';
  }else image.src=defaultPortrait;
  return image;
@@ -1558,6 +1560,10 @@ function renderEncounterSelection(){
 }
 function renderEncounterCards(encounters){
  const select=$('encounter'),host=$('encounterCards'),scroll=host.scrollTop;
+ // Chodzenie po expowisku odświeża panel przy każdym kroku; przebudowa tej samej listy kasowała portrety i migały.
+ const signature=JSON.stringify(encounters);
+ if(host.dataset.signature===signature&&host.children.length){renderEncounterSelection();return;}
+ host.dataset.signature=signature;
  host.replaceChildren();
  for(const encounter of encounters){
   // Karta przeciwnika jak w main: wybór, 🔍 statystyki (dymek) i ⓘ możliwy drop.
