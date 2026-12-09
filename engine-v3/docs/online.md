@@ -54,7 +54,13 @@ Stan sprawdzisz poleceniem `docker compose -f compose.online.yaml ps backup` (lo
 
 **Odtwarzanie:** kroki jak przy [przenoszeniu na inny host](creator-panel.md#kopia-i-przeniesienie-na-inny-hosting), z wybranym plikiem z `backups`. Najpierw sprawdź kopię w oddzielnej bazie, nigdy od razu na żywej produkcji. Nie przechowuj haseł, dumpów ani .env w Git.
 ## Ograniczenia
-Nie wykonano faktycznego publicznego wdrożenia, testu obciążenia Internetowego ani porównania całego UI ze starym silnikiem. Ten tryb nie zawiera jeszcze synchronicznych pojedynków PvP w czasie rzeczywistym. Nie wystawiaj publicznie przed weryfikacją uprawnień, kopii i map.
+Nie wykonano porównania całego UI ze starym silnikiem. Ten tryb nie zawiera jeszcze synchronicznych pojedynków PvP w czasie rzeczywistym. Nie wystawiaj publicznie przed weryfikacją uprawnień, kopii i map.
+
+## Test obciążenia
+Skrypt `tools/load-test.mjs` zakłada wirtualnych graczy, więc **uruchamiaj go tylko na lokalnej kopii** (adres inny niż localhost jest odrzucany). Wynik z 2026-12-09 na silniku z 2 CPU: do 50 graczy p95 poniżej 0,25 s, 100 graczy ok. 0,5 s, 200 graczy 2–3 s; silnik Node ma jeden wątek.
+1. Kopia: `docker compose -p lt -f compose.online.yaml -f lt.override.yaml up -d --wait postgres`, gdzie `lt.override.yaml` dodaje silnikowi `ports: ["127.0.0.1:3010:3000"]` i limity `cpus`. Odtwórz do niej kopię bazy (`pg_restore`), potem `up -d --build --wait engine`. Potrzebne zmienne `POSTGRES_PASSWORD` i `DBO_PUBLIC_HOST=localhost`.
+2. Test: `node tools/load-test.mjs 25,50,100,200 45` (opcjonalnie `DBO_LOAD_CONTAINERS="lt-engine-1 lt-postgres-1"` pokaże zużycie).
+3. Sprzątanie: `docker compose -p lt -f compose.online.yaml down -v --rmi local`.
 
 ## Dodawanie własnej grafiki
 W Content Studio i kreatorze map można wczytać PNG bez dostępu do Git. Serwer sprawdza rolę admin, dekoduje i ponownie zapisuje obraz bez metadanych, deduplikuje po SHA-256. Limit wejścia 4 MiB, 4096 px na bok, 8 mln pikseli, limit biblioteki 1 GiB; dane znajdują się w bazie i kopii pg_dump. Grafiki mają niezmienną ścieżkę `assets/custom/<sha256>.png`; nie usuwaj ręcznie rekordów używanych przez historyczne rewizje. Pliki są publicznie odczytywalne pod ich adresami, dlatego przesyłaj wyłącznie grafiki gry, nie dokumenty prywatne. Mapa kafelkowa i nakładka PNG są renderowane przez ten sam renderer w grze i kreatorze; istniejące grafiki pozostają bez zmian.

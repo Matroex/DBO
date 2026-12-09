@@ -22,6 +22,17 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-09 — Claude — test obciążenia (lokalna kopia, nie serwer)
+- Gałąź i commit: Enginev3, bez zmian w kodzie; commit z tym wpisem.
+- Zrobione: test na osobnej kopii `compose.online.yaml` (silnik 2 CPU, baza z kopii serwera, wirtualni gracze na mapie świata: obecność co 1,5 s, ruch, mapa, gildia). Skrypt jest teraz w `engine-v3/tools/load-test.mjs` (opis w `docs/online.md`, tylko na lokalnej kopii).
+- Wynik: 25 i 50 graczy bez błędów, p95 poniżej 0,25 s; 100 graczy p95 ok. 0,5 s (mapa 1 s); 200 graczy p95 2–3 s (silnik ma jeden wątek Node, ok. 1 rdzeń). Błędów HTTP brak.
+- Ograniczenia: test na lokalnym procesorze, nie na VPS; nie mierzył masowego logowania ani walk.
+
+## 2026-12-09 — Claude — serwer zaktualizowany do ce87584
+- Gałąź i commit: Enginev3, serwer stoi na ce87584; wpis zacommitowany razem z testem obciążenia.
+- Zrobione: wdrożone przekierowanie `www`, po zielonych testach #20; kopia bazy `przed-ce87584.dump`; proxy uruchomione z `--force-recreate`.
+- Sprawdzone z zewnątrz: `www` daje 301 na domenę bez `www`, certyfikat poprawny, `/api/v1/ready`.
+
 ## 2026-12-09 — Claude — poczta na serwerze i przekierowanie www
 - Gałąź i commit: Enginev3, commit z tym wpisem.
 - Zrobione: klucz Brevo w `.env` na serwerze (nie w repo); właściciel potwierdza, że maile dochodzą i nie trafiają do spamu. `Caddyfile`: `www` przekierowuje na domenę bez `www`.
