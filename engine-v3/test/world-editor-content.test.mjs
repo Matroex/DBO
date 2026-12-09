@@ -51,3 +51,9 @@ test('factory needs no DOM',()=>{
  assert.equal(tabs.hasUnsaved(),false);
  assert.deepEqual(tabs.quests(),[]);
 });
+
+test('invisible points are offered as quest targets with a number instead of a name',()=>{
+ const map={sizeX:20,sizeY:20,spawn:{x:5,y:6,hidden:true},npc:[{x:50,y:60,hidden:true,label:''},{x:70,y:80,label:'Ala'}],dungeon:{x:9,y:9}};
+ assert.deepEqual(previewTargets(map).map(t=>[t.targetKind,t.label]),[['npc','NPC 1 (punkt)'],['npc','Ala'],['spawn','Start'],['dungeon','Loch']]);
+ assert.equal(pickPoint(map,52,62,10).label,'NPC 1 (punkt)');
+});

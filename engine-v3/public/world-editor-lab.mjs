@@ -22,7 +22,7 @@ const fill=(select,rows,value=select.value)=>{select.replaceChildren(...rows.map
 let token=null,project=null,revisionId=null,publicationId=null,publishedRevision=null,activeRevision=null,selected=null,dirty=false,fieldDirty=false,busy=false,base=null;
 let canApproveGeometry=false,geometryReview=null,tab='maps',stopWalk=null,assigning=false,customAssets=[],liveMaps=new Set();
 const undoStack=[],redoStack=[];
-const ui={tool:'select',tile:0,brushSize:1,brushShape:'organic',height:1,grid:false,zoom:'fit',animation:false,layers:{scenery:true,above:true,markers:true,blocks:false},asset:null,assetKind:'scenery',edge:{style:'forest',mode:'line',size:2,block:true,above:false},portalTo:'',roundBlock:false};
+const ui={tool:'select',tile:0,brushSize:1,brushShape:'organic',height:1,grid:false,zoom:'fit',animation:false,layers:{scenery:true,above:true,markers:true,blocks:false},asset:null,assetKind:'scenery',edge:{style:'forest',mode:'line',size:2,block:true,above:false},portalTo:'',roundBlock:false,invisible:true};
 
 const embedded=window.parent!==window&&new URLSearchParams(location.search).get('embedded')==='1';
 async function request(path,payload){
@@ -411,6 +411,12 @@ function renderInspector(){
   if(p.art&&sel.kind!=='scenery')row.append(button('Usuń grafikę',()=>edit(t=>{delete t.art;delete t.source;})));
   return row;
  };
+ // Niewidoczny punkt: w grze bez grafiki i napisu, do wskazania w kreatorze questów.
+ const hiddenToggle=()=>{
+  const input=make('input',{type:'checkbox',checked:p.hidden===true&&!p.art});
+  input.onchange=()=>edit(t=>{if(input.checked){t.hidden=true;delete t.art;delete t.source;}else delete t.hidden;});
+  return make('label',{title:'Punkt nie ma grafiki ani napisu w grze, ale można do niego przypisać quest. Dodanie grafiki robi go widocznym.'},input,' Niewidoczny punkt (bez grafiki i napisu)');
+ };
  const actions=make('div',{className:'gme-row'});
  host.append(make('strong',{textContent:kindNames[sel.kind]+(p.label?' · '+p.label:'')}));
  if(sel.kind==='block'){
@@ -418,7 +424,7 @@ function renderInspector(){
  }else if(sel.kind==='circle'){position();number('Promień',p.r,n=>edit(t=>{t.r=Math.max(1,n);}));}
  else if(sel.kind==='spawn')position();
  else if(sel.kind==='npc'){
-  host.append(art());
+  host.append(art(),hiddenToggle());
   text('Nazwa (widoczna w grze)','label');position();size([34,49]);
   pick('Quest tej postaci',[['','Brak'],...content.quests().map(q=>[q.id,q.data.name])],p.questId,value=>edit(t=>{if(value)t.questId=value;else delete t.questId;}));
   if(p.questId)actions.append(button('✎ Edytuj dialogi i quest',()=>openTab('quests',{questId:p.questId})));
@@ -444,7 +450,7 @@ function renderInspector(){
   }));
  }else if(sel.kind==='portals')portalFields(host,actions,{map,sel,p,edit,text,position,number,pick});
  else{
-  host.append(art());
+  host.append(art(),hiddenToggle());
   text('Nazwa na mapie','label');position();size([36,36]);
   if(sel.kind==='mobs'||sel.kind==='boss'){
    const mode=sel.kind==='boss'?'boss':'mob';
@@ -569,6 +575,7 @@ for(const b of all('[data-tool]'))b.onclick=()=>{
 };
 el('blockShape').onchange=()=>{ui.roundBlock=el('blockShape').value==='circle';showBlocks();setTool('block');};
 el('portalTo').onchange=()=>{ui.portalTo=el('portalTo').value;setTool('portal');};
+el('invisiblePoint').onchange=()=>{ui.invisible=el('invisiblePoint').checked;};
 for(const input of all('[data-layer]'))input.onchange=()=>{ui.layers[input.dataset.layer]=input.checked;stage.draw();};
 el('animation').onchange=()=>{ui.animation=el('animation').checked;stage.draw();stage.sync();};
 el('zoom').onchange=()=>{ui.zoom=el('zoom').value;stage.draw();};

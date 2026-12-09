@@ -23,6 +23,7 @@ export function addElement(map,kind,x,y,options={}){
  if(!inside(map,x,y))throw Error('Pozycja poza mapą');
  const next=structuredClone(map),a=options.asset;
  const p={x:Math.round(x),y:Math.round(y),label:String(options.label??'').slice(0,90)};
+ if(options.hidden===true)p.hidden=true;
  if(a)Object.assign(p,{art:a.art,width:a.width,height:a.height,...(a.effect?{effect:a.effect}:{}),...(a.source?{source:structuredClone(a.source)}:{})});
  if(kind==='scenery'){
   if(!p.art)throw Error('Wybierz grafikę z biblioteki obiektów.');
@@ -226,7 +227,12 @@ export function paintMap(ctx,map,{layers={},time=0,animation=false}={}){
  }};
  if(show.scenery)drawScenery(false);
  if(show.markers){
-  const view={...map,width:w,height:h},marker=(p,kind)=>{if(Number.isFinite(p.x)&&Number.isFinite(p.y))drawWorldMarker(ctx,{...p,kind},view,imageFor,time);};
+  const view={...map,width:w,height:h},marker=(p,kind)=>{
+   if(!Number.isFinite(p.x)||!Number.isFinite(p.y))return;
+   // Niewidoczny punkt: w grze nie ma go widać, w edytorze to mała kropka bez napisu.
+   if(p.hidden===true&&!p.art){ctx.save();ctx.fillStyle='#7fd0ff99';ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(p.x,p.y,7,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();return;}
+   drawWorldMarker(ctx,{...p,kind},view,imageFor,time);
+  };
   for(const p of map.npc??[]){marker(p,'npc');if(p.questId)marker(p,'quest');}
   for(const p of map.portals??[])marker({...p,label:p.label||'→ '+p.to},'portal');
   for(const [key,kind] of [['mobs','mob'],['boss','boss']])if(map[key])marker(map[key],kind);
@@ -255,6 +261,7 @@ export function renderMapPreview(canvas,map,{maxWidth=640,redraw=null,crop=null,
 // Pole trafienia to to, co widać na obrazku, a nie punkt zaczepienia.
 function bounds(kind,p){
  if(kind==='scenery')return [p.x,p.y,p.x+(p.width||32),p.y+(p.height||32)];
+ if(p.hidden===true&&!p.art)return [p.x-20,p.y-34,p.x+20,p.y+8];
  if(kind==='npc'){const w=p.width||34,h=p.height||49,o=p.offsetY??0;return [p.x-w/2,p.y-h+o,p.x+w/2,p.y+o+4];}
  if(kind==='mobs'||kind==='boss'){const w=p.width||36,h=p.height||36,o=p.offsetY??0;return [p.x-w/2,p.y-h+o,p.x+w/2,p.y+14];}
  return [p.x-18,p.y-18,p.x+18,p.y+18];
@@ -362,11 +369,11 @@ export function createMapStage(canvas,{getState,onCommit,onSelect,onPick,status}
     const existing=e.shiftKey?hitTest(map,p,state.layers):null;
     if(existing){selection=existing;onSelect(existing);draw();}
     else place(state.assetKind,p,{asset:state.asset,label:state.assetKind==='npc'?state.asset.name:''});
-   }else if(tool==='npc')place('npc',p,{label:'Nowy NPC'});
+   }else if(tool==='npc')place('npc',p,state.invisible?{hidden:true}:{label:'Nowy NPC'});
    else if(tool==='campfire')place('scenery',p,{asset:{art:'assets/ui/map-editor/props/log.png',width:48,height:32},effect:'campfire',label:'Ognisko'});
    else if(tool==='portal')place('portals',p,{to:state.portalTo});
-   else if(tool==='spawn')place('spawn',p,{label:'Start'});
-   else if(ZONES.includes(tool))place(tool,p,{label:tool==='mobs'?'Moby':kindNames[tool]});
+   else if(tool==='spawn')place('spawn',p,state.invisible?{hidden:true}:{label:'Start'});
+   else if(ZONES.includes(tool))place(tool,p,state.invisible&&tool!=='city'?{hidden:true}:{label:tool==='mobs'?'Moby':kindNames[tool]});
   });
  });
  canvas.addEventListener('pointermove',e=>{

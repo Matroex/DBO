@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-09 — Claude — Kreator map: niewidzialne punkty (NPC, Start, Expowisko, Boss, Loch)
+- Gałąź i commit: Enginev3, commit z tym wpisem.
+- Po co: żeby przygotować mapę i dopiero potem przypisać questy do gotowych punktów, bez dublowania postaci (np. na Wyspie Nizin NPC z grafiką + drugi pusty NPC pod spodem).
+- Zrobione: w pasku narzędzi map pole „Niewidoczne punkty” (domyślnie włączone): NPC, Start, Expowisko, Boss i Loch zostawiają punkt z `hidden:true` i pustą nazwą (world-editor-canvas.mjs). W edytorze to niebieska kropka bez napisu, w grze punkt się nie rysuje (world-visual.mjs, world-map-http.mjs przekazuje `hidden`, tylko gdy punkt nie ma grafiki). W panelu zaznaczonego elementu pole „Niewidoczny punkt”; dodanie grafiki robi go widocznym. W kreatorze questów punkty są na listach: „NPC dający zadanie” (np. „NPC 5 (punkt)”) i „Wskaż obiekt z listy” (doszły Start i Loch). Tytuł panelu expowiska bez nazwy to nazwa mapy (play.mjs).
+- Sprawdzone: npm test 557; test przeglądarkowy online-process-db; na kopii danych serwera: postawiony NPC i boss, zapis, publikacja, w grze znaczniki `hidden` bez rysowania.
+- Uwaga: istniejące duplikaty (np. Wyspa Nizin) nie są scalane automatycznie — usuń zbędny pusty NPC w kreatorze map.
+
 ## 2026-12-09 — Claude — Avatary mobów w expowisku migały przy chodzeniu
 - Gałąź i commit: Enginev3, commit z tym wpisem.
 - Przyczyna: przy każdym kroku po expowisku panel przebudowywał 15 kart przeciwników, a każdy avatar był nowym obrazkiem; brakujący portret (404) najpierw znikał, potem zamieniał się na domyślny.

@@ -52,3 +52,12 @@ test('built-in quest spots carry the exclamation offsets that main draws',()=>{
  assert.equal(spot('forest-roshi',0,'forest').mark,undefined);
  assert.deepEqual(questMarkPosition({id:'island'},{x:294,y:179,legacy:true,...spot('island-master-training',0,'island')}),{x:343,y:130});
 });
+
+test('hidden map points are not drawn in the game, but the quest mark still is',()=>{
+ const calls=[],ctx=new Proxy({},{get:(_,k)=>(...a)=>calls.push(k),set:()=>true});
+ drawWorldMarker(ctx,{kind:'npc',x:10,y:10,hidden:true,label:'X'},{id:'forest'},()=>null,0);
+ drawWorldMarker(ctx,{kind:'mob',x:10,y:10,hidden:true},{id:'forest'},()=>null,0);
+ assert.deepEqual(calls,[]);
+ drawWorldMarker(ctx,{kind:'quest',x:10,y:10,hidden:true},{id:'forest',width:100,height:100},()=>null,0);
+ assert.ok(calls.length>0);
+});

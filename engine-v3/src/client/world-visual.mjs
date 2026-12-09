@@ -65,6 +65,8 @@ export function questMarkPosition(map,point){
 
 export function drawWorldMarker(ctx,point,map,worldImage,time){
  const {x,y,kind}=point;
+ // Niewidoczny punkt z kreatora (NPC, expowisko, boss…) istnieje tylko jako miejsce dla questów i walk.
+ if(point.hidden===true&&kind!=='quest')return;
  if(kind==='quest'){
   const mark=questMarkPosition(map,point),mx=Math.max(12,Math.min(map.width-12,mark.x)),my=Math.max(12,Math.min(map.height-12,mark.y));
   ctx.save();ctx.translate(mx,my+Math.sin(time/260)*2);ctx.rotate(Math.PI/4);

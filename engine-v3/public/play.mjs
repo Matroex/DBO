@@ -1712,7 +1712,7 @@ function mobStationTitle(map,marker){
  if(map.id==='mountainLake')return 'Jaskinia';
  if(map.id==='laguna')return 'Namiot treningowy';
  if(map.id==='island')return 'Plac treningowy mistrza';
- return marker?.label==='Moby'?map.name:marker?.label||'Namiot treningowy';
+ return marker?.label==='Moby'?map.name:marker?.label||(marker?.hidden?map.name:'Namiot treningowy');
 }
 function renderWorldStation(map,position){
  const markers=map?.markers??[];

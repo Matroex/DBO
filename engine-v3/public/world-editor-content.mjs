@@ -65,11 +65,12 @@ export function pickupProblem(p){
 export function previewTargets(map){
  const rows=[];
  const add=(kind,x,y,label)=>{if(Number.isFinite(x)&&Number.isFinite(y))rows.push({targetKind:kind,x,y,label});};
- for(const n of map.npc??[])add('npc',n.x,n.y,n.label||'NPC');
+ (map.npc??[]).forEach((n,i)=>add('npc',n.x,n.y,n.label||'NPC '+(i+1)+(n.hidden?' (punkt)':'')));
+ if(map.spawn)add('spawn',map.spawn.x,map.spawn.y,map.spawn.label||'Start');
  // Dekoracje bez nazwy i questa nie dostają kropek (setki kafli zasłoniłyby mapę).
  for(const o of map.scenery??[])if(!o.edgeTile&&(o.label||o.questId))add('scenery',o.x+(o.width||0)/2,o.y+(o.height||0)/2,o.label||'Obiekt');
  for(const p of map.portals??[])add('portal',p.x,p.y,p.label||'Portal');
- for(const [kind,label] of [['mobs','Expowisko'],['boss','Boss']])if(map[kind])add(kind,map[kind].x,map[kind].y,map[kind].label||label);
+ for(const [kind,label] of [['mobs','Expowisko'],['boss','Boss'],['dungeon','Loch']])if(map[kind])add(kind,map[kind].x,map[kind].y,map[kind].label||label);
  return rows;
 }
 // Kliknięcie w kropkę bierze jej punkt, kliknięcie obok — dowolne miejsce w granicach mapy.
@@ -238,7 +239,7 @@ export function createContentTabs(app){
  }
  function giverControl(){
   const map=mapOf(quest.mapId),bound=bindings(questId);
-  const choices=[['','Wybierz NPC z mapy powiązanej'],...(map?.npc??[]).map((n,i)=>[String(i),(n.label||'NPC '+(i+1))+(n.questId&&n.questId!==questId?' — ma inny quest':'')])];
+  const choices=[['','Wybierz NPC z mapy powiązanej'],...(map?.npc??[]).map((n,i)=>[String(i),(n.label||'NPC '+(i+1)+(n.hidden?' (punkt)':''))+(n.questId&&n.questId!==questId?' — ma inny quest':'')])];
   const giverPictures=gallery(value=>art.npcPicture(map,map?.npc?.[Number(value)]),'🧍','Wybierz postać z obrazków');
  return h('div',{},fields(field('NPC dający zadanie',(()=>{const b=bound.find(b=>b.map.id===quest.mapId&&b.kind==='npc');return b?String(b.index):'';})(),v=>{if(v!=='')bindNpc(quest.mapId,Number(v));},{choices,pictures:giverPictures})),
    ...bound.map(b=>row(h('span',{textContent:'Przypisany: '+(b.o.label||'obiekt')+' ('+b.map.name+')'}),button('Odepnij',()=>{unbind([b]);app.status('Odpięto. Zapisz mapę, aby zachować zmianę.');renderQuests();}))));
