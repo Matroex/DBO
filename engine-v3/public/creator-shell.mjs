@@ -57,9 +57,8 @@ export function createShell({el,shown,definitions,maps,itemArtUrl}){
   current=panel;
   for(const entry of [...main,...groups.flatMap(g=>g[1])])el(entry[1]).hidden=entry[1]!==panel;
   shell.classList.toggle('on-maps',panel==='mapsPanel');
-  for(const id of ['save','audit','publish','restore'])el(id).hidden=panel!=='questEditor';
-  // Mapy zapisują się własnym szkicem; pasek o szkicu treści tylko by mylił.
-  for(const id of ['draftState','draft'])el(id).hidden=panel==='mapsPanel';
+  // Pasek u góry (Zapisz wszystko, Opublikuj) jest taki sam w każdym dziale; starsze osobne przyciski
+  // „Zapisz misję / Sprawdź / Publikuj katalog / Przywróć” zastąpiły Zapisz wszystko i dział Publikacja.
   if(panel==='mapsPanel'){
    tab=next??tab??'maps';window.dboMapsTab=tab;
    frame.contentWindow?.dboOpenTab?.(tab);
@@ -101,7 +100,6 @@ export function createShell({el,shown,definitions,maps,itemArtUrl}){
   state.textContent=editing?'✏️ Edytujesz szkic — gracze nie widzą zmian, dopóki nie opublikujesz.':'👀 Tylko oglądasz — kliknij „Rozpocznij edycję”, żeby coś zmienić.';
   state.classList.toggle('editing',editing);
  }).observe(revision,{childList:true,characterData:true,subtree:true});
- el('goRelease').onclick=()=>select('releasePanel');
 
  // Ekran startowy
  const tiles=[

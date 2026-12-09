@@ -6,6 +6,7 @@ import {analyzeMapGraph,linkReturnPortal} from '/world-map-graph.mjs';
 import {terrainPalette,newTerrainMap,commitTerrain} from './world-editor-terrain.mjs';
 import {createMapStage,elementOf,removeElement,edgeEdit,edgeSets,editorArtUrl,renderMapPreview,kindNames} from '/world-editor-canvas.mjs';
 import {createContentTabs} from '/world-editor-content.mjs';
+import {saveSections} from '/creator-save.mjs';
 import {npcAssets} from '/world-editor-npcs.mjs';
 import {startWalk} from '/world-walk.mjs';
 import {pictureList,picture,artUrl,portraitUrl,npcPicture,questPicture} from '/creator-gallery.mjs';
@@ -543,6 +544,8 @@ const content=createContentTabs({
  changeMap,
  drawPreview:(canvas,map,options)=>renderMapPreview(canvas,map,options),
  status,
+ lastStatus:()=>el('status').textContent,
+ saveHint:embedded?'Niezapisane zmiany: zapisz je przyciskiem „Zapisz wszystko” u góry (Ctrl+S).':'Niezapisane zmiany',
  onContentChanged:(revision,definitions)=>{if(embedded)window.parent.dboCreatorContentChanged?.(revision,definitions);}
 });
 function openTab(next,options={}){
@@ -609,7 +612,12 @@ window.addEventListener('resize',()=>stage.draw());
 document.addEventListener('keydown',e=>{
  if(!project)return;
  const key=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey;
- if(ctrl&&key==='s'){e.preventDefault();if(tab==='maps'){document.activeElement?.blur();if(!el('save').disabled)el('save').click();}return;}
+ // Ctrl+S zapisuje wszystko w każdym dziale (a nie tylko mapy na zakładce Mapy).
+ if(ctrl&&key==='s'){
+  e.preventDefault();document.activeElement?.blur();
+  if(embedded&&window.parent.dboSaveAll)void window.parent.dboSaveAll();else if(!el('save').disabled)el('save').click();
+  return;
+ }
  if(tab!=='maps'||stopWalk||e.target.closest?.('input,textarea,select'))return;
  if(key===' '&&!e.target.closest?.('button,summary')){e.preventDefault();spaceHeld=true;showPan();return;}
  if(ctrl&&key==='z'){e.preventDefault();if(e.shiftKey)travel(redoStack,undoStack);else travel(undoStack,redoStack);}
@@ -633,9 +641,16 @@ function controls(){
  stage.setDisabled(busy||fieldDirty||!loaded);
  el('undo').disabled=busy||fieldDirty||!undoStack.length;el('redo').disabled=busy||fieldDirty||!redoStack.length;
  el('apply').disabled=busy||!selected||!fieldDirty;el('revert').disabled=busy||!fieldDirty;
- el('save').disabled=busy||!dirty||fieldDirty;el('save').textContent=dirty?'Zapisz mapy ●':'Zapisz mapy';
- // Wyszarzony przycisk ma mówić dlaczego.
- el('save').title=fieldDirty?'Najpierw kliknij „Zastosuj do szkicu” albo „Odrzuć edycję pola” w sekcji Definicja JSON.':!dirty?'Brak zmian do zapisania.':'';
+ if(embedded){
+  // W Panelu Twórcy ten przycisk zapisuje wszystko (mapy, questy, przeciwników, przedmioty), tak samo jak ten u góry.
+  const pending=dirty||fieldDirty||content.hasUnsaved();
+  el('save').disabled=busy||!pending;el('save').textContent=pending?'💾 Zapisz wszystko ●':'✓ Wszystko zapisane';
+  el('save').title=pending?'Zapisuje wszystkie zmiany naraz (Ctrl+S).':'Brak zmian do zapisania.';
+ }else{
+  el('save').disabled=busy||!dirty||fieldDirty;el('save').textContent=dirty?'Zapisz mapy ●':'Zapisz mapy';
+  // Wyszarzony przycisk ma mówić dlaczego.
+  el('save').title=fieldDirty?'Najpierw kliknij „Zastosuj do szkicu” albo „Odrzuć edycję pola” w sekcji Definicja JSON.':!dirty?'Brak zmian do zapisania.':'';
+ }
  el('restore').disabled=busy||!el('history').value||dirty||fieldDirty;
  el('publish').disabled=busy||dirty||fieldDirty||!revisionId||revisionId===publishedRevision;
  el('draftReview').disabled=busy||dirty||fieldDirty||!revisionId;
@@ -682,7 +697,8 @@ el('logout').onclick=()=>{
 };
 el('undo').onclick=()=>travel(undoStack,redoStack);
 el('redo').onclick=()=>travel(redoStack,undoStack);
-el('save').onclick=()=>void run(async()=>{
+// Zapis map do szkicu świata (z dołączeniem do nowszej wersji, gdy szkic zmienił się gdzie indziej).
+async function saveMaps(){
  const sel=stage.selection();
  let r,merged=false;
  try{r=await request(root+'/save',{expectedRevisionId:revisionId,snapshot:project});}
@@ -695,7 +711,22 @@ el('save').onclick=()=>void run(async()=>{
  revisionId=r.revisionId;project=r.snapshot;base=structuredClone(project);dirty=false;undoStack.length=0;redoStack.length=0;
  if(tab==='maps'){renderAll();selectElement(sel);}
  status(merged?'Zapisano szkic. Był zmieniony gdzie indziej, więc Twoje mapy dołączyłem do najnowszej wersji.':'Zapisano szkic.');await loadHistory();
-});
+}
+// Osadzony w Panelu Twórcy zapisuje wszystko (mapy i treść) przez jeden wspólny przycisk.
+el('save').onclick=()=>{if(embedded&&window.parent.dboSaveAll)void window.parent.dboSaveAll();else void run(saveMaps);};
+const waitIdle=async()=>{for(let i=0;i<400&&busy;i++)await new Promise(r=>setTimeout(r,25));};
+// Mapy i treść z tej karty: najpierw zastosowanie pola JSON, potem mapy, potem quest/przeciwnicy/przedmioty na mapie.
+async function saveEverything(){
+ await waitIdle();
+ const sections=[
+  {label:'definicja JSON mapy',dirty:()=>fieldDirty,save:async()=>{el('apply').click();}},
+  {label:'mapy',dirty:()=>dirty,save:async()=>{await run(saveMaps);}}
+ ];
+ const maps=await saveSections(sections,{failure:()=>el('status').textContent});
+ const rest=await content.saveAll();
+ return {ok:maps.ok&&rest.ok,saved:[...maps.saved,...rest.saved],problems:[...maps.problems,...rest.problems]};
+}
+const unsavedLabels=()=>[...(dirty||fieldDirty?['mapy']:[]),...content.unsaved()];
 async function rebase(){
  const head=await request(root),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),find=(snap,id)=>snap.maps.find(m=>m.id===id);
  const mine=project.maps.filter(m=>!same(m,find(base,m.id)));
@@ -787,6 +818,10 @@ setTool('select');controls();
 setTool(ui.tool);
 if(embedded){document.documentElement.classList.add('embedded');token='parent';tab=window.parent.dboMapsTab??tab;window.dboOpenTab=next=>{if(!project)tab=next;else if(next!==tab)openTab(next);};
  // Publikacja w panelu pyta, czy coś tu czeka na zapis.
- window.dboUnsaved=()=>({maps:dirty||fieldDirty,content:content.hasUnsaved()});
+ window.dboUnsaved=()=>({maps:dirty||fieldDirty,content:content.hasUnsaved(),what:unsavedLabels()});
+ // Jeden zapis dla wszystkiego, co jest w tej karcie; woła go przycisk „Zapisz wszystko” z Panelu.
+ window.dboSaveEverything=saveEverything;
+ // Edycja questa, przeciwnika i przedmiotu nie odświeża przycisków sama, więc stan zapisu sprawdzamy co chwilę.
+ setInterval(()=>{if(project)controls();},400);
  // Szkic utworzony w panelu: wczytaj treść, o ile nie ma niezapisanych zmian.
- window.dboContentRefresh=()=>{if(project&&!content.hasUnsaved())void run(()=>content.load());};void run(async()=>{canApproveGeometry=(await request('/api/v1/auth/me')).roles?.includes('admin')===true;await load();});}
+ window.dboContentRefresh=()=>project&&!content.hasUnsaved()?Promise.resolve(run(()=>content.load())):Promise.resolve();void run(async()=>{canApproveGeometry=(await request('/api/v1/auth/me')).roles?.includes('admin')===true;await load();});}

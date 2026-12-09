@@ -1,4 +1,5 @@
 import {itemCategoryLabels,itemCategories,isEquipmentSlot} from './item-categories.mjs';
+import {saveSections,saveSummary,unsavedText} from '/creator-save.mjs';
 import {displayNumber} from './display-number.mjs';
 import {confirmClick} from '/confirm-click.mjs';
 import {createShell} from '/creator-shell.mjs';
@@ -48,7 +49,9 @@ window.dboCreatorContentChanged=revisionId=>{
 };
 const creator=createCreatorTools({el,root,request,run:fn=>run(fn),status:s=>status(s),
  state:()=>({revision,definitions,publishedId,canPublish,editable:editable(),maps,token,dirty:hasUnsavedChanges()}),
- reload:async data=>{load(data??await request(root),data!==undefined&&data.revision.status!=='published');},
+ reload:async data=>{load(data??await request(root),data!==undefined&&data.revision.status!=='published');if(!editable())try{await ensureEditing();}catch(e){status('Błąd: '+e.message);}},
+ saveAll:()=>saveAll(),
+ hasUnsaved:()=>revision?unsavedLabels().length>0:false,
  item:()=>({id:itemSelected,data:itemWorking}),
  selectItem:id=>{itemSelected=id;itemWorking=itemOriginal()?structuredClone(itemOriginal().data):null;itemDirty=false;itemList();renderItemEditor();controls();},
  newItem:data=>{itemSelected=null;itemWorking=data;el('itemSelect').value='';renderItemEditor();itemChanged();},
@@ -149,13 +152,13 @@ function controls(){
  for(const n of el('login').elements)n.disabled=busy;
  for(const id of ['draft','resume','resumeId','search','quests','steps','logout'])el(id).disabled=busy;
  el('draft').disabled=busy||!publishedId;
- el('audit').disabled=busy||!revision||hasUnsavedChanges();
+ el('audit').disabled=busy||!revision;
  const reviewed=review?.revisionId===revision?.id&&review?.ok&&typeof review.fingerprint==='string'&&!hasUnsavedChanges()&&!el('auditPanel').hidden;
  el('publish').disabled=!canPublish||busy||!reviewed||!editable()||!publishedId;
  el('restore').disabled=!canPublish||busy||!reviewed||revision?.status!=='archived'||!publishedId;
  el('history').disabled=busy||!revision;
  el('historyList').disabled=busy;el('openHistory').disabled=busy||!el('historyList').value;
- el('draft').disabled=busy||editable();el('save').disabled=busy||!editable()||!dirty||rawDirty;
+ el('draft').disabled=busy||editable();el('draft').hidden=!revision||editable();el('save').disabled=busy||!editable()||!dirty||rawDirty;
  for(const id of ['name','mapId','dialog','button','stepMap','requirement','target','count','raw','applyRaw'])el(id).disabled=busy||!editable()||!working;
  el('applyRaw').disabled=busy||!editable()||!rawDirty;
  for(const id of ['newId','newName','newMap','createQuest'])el(id).disabled=busy||!editable()||dirty||rawDirty;
@@ -165,6 +168,7 @@ function controls(){
  for(const id of ['name','mapId','dialog','button','stepMap','requirement','target','count'])el(id).disabled=!mutable();
  for(const n of document.querySelectorAll('#storyEnemyFields input,#storyEnemyFields button,#rewardFields input,#rewardFields select,#rewardFields button,#locationFields input,#locationFields button,#locationFields select,#requirementFields input,#requirementFields select,#requirementFields button'))n.disabled=!mutable();
  el('revision').textContent=revision?'Wersja '+revision.revision+' · '+(editable()?'szkic':'tylko odczyt')+' · '+revision.id+(dirty?' · niezapisane zmiany':''):'';
+ refreshSaveBar();
 }
 function list(){
  const q=el('search').value.toLowerCase();el('quests').replaceChildren(...definitions.filter(d=>d.kind==='quest'&&(d.id===selected||(d.data.name+' '+d.id).toLowerCase().includes(q))).map(d=>new Option(d.data.name+' ['+d.id+']',d.id)));
@@ -184,7 +188,93 @@ function select(id){el('auditPanel').hidden=true;const d=definitions.find(d=>d.k
 let shell=null;
 function load(data,isDraft=false){creator.loaded();review=null;revision={...data.revision,status:data.revision.status??(isDraft?'draft':'published')};if(revision.status==='published')publishedId=revision.id;definitions=data.definitions;loadBossDaily();loadCoreRules();loadSignRules();loadEnemyEditor();loadSmithEditor();loadItems();loadCrafts();loadUpgrades();loadPlanRules();loadTechniques();loadPickups();el('itemOptions').replaceChildren(...definitions.filter(d=>d.kind==='item').map(d=>new Option(d.data.name??d.id,d.id)));select(definitions.find(d=>d.kind==='quest')?.id);}
 async function run(fn){if(busy)return;busy=true;controls();try{await fn();}catch(e){status('Błąd: '+e.message);}finally{busy=false;controls();}}
-const discard=()=>!hasUnsavedChanges()||confirmClick('Odrzucić niezapisane zmiany?');
+const discard=()=>!hasUnsavedChanges()||confirmClick('Odrzucić niezapisane zmiany? (Albo kliknij „Zapisz wszystko” u góry, żeby je zachować.)');
+
+// ---- Jeden zapis dla wszystkiego ----
+// Szkic roboczy jest zawsze otwarty do edycji: nie trzeba osobno klikać „Rozpocznij edycję”.
+async function ensureEditing(){
+ if(editable()||!publishedId||!canPublish)return false;
+ const current=(await request(root+'/drafts')).drafts.find(d=>d.current);
+ const data=await request(current?root+'/revision/'+encodeURIComponent(current.id):root+'/draft',current?undefined:{expectedPublishedId:publishedId});
+ load(data,true);
+ el('mapsFrame').contentWindow?.dboContentRefresh?.();
+ return true;
+}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const idle=async()=>{for(let i=0;i<400&&busy;i++)await sleep(25);};
+// Przycisk zapisu danej sekcji: klika go (tak jak człowiek) i czeka, aż skończy.
+const press=id=>async()=>{await idle();const b=el(id);if(b.disabled)throw Error('zapis jest teraz niedostępny');b.click();await idle();};
+function outerSections(){
+ const name=v=>v?' „'+v+'”':'';
+ return [
+  {label:'JSON etapu',dirty:()=>rawDirty,save:async()=>{el('applyRaw').click();}},
+  {label:'misja'+name(working?.name),dirty:()=>dirty,save:press('save')},
+  {label:'technika',dirty:()=>techniqueDirty,save:press('techniqueSave')},
+  {label:'przedmiot na mapie (formularz)',dirty:()=>pickupDirty,save:press('pickupSave')},
+  {label:'plany i czipy',dirty:()=>planDirty,save:press('planRulesSave')},
+  {label:'przedmiot'+name(itemWorking?.name),dirty:()=>itemDirty,save:press('itemSave')},
+  {label:'receptura'+name(craftWorking?.name),dirty:()=>craftDirty,save:press('craftSave')},
+  {label:'ulepszanie',dirty:()=>upDirty,save:press('upSave')},
+  {label:'kowalstwo',dirty:()=>smithDirty,save:press('smithRulesSave')},
+  {label:'przeciwnik / łupy'+name(enemyWorking?.name),dirty:()=>enemyDirty,save:press('enemySave')},
+  {label:'limit bossów',dirty:()=>bossDailyDirty,save:press('bossDailySave')},
+  {label:'statystyki gry',dirty:()=>coreRulesDirty,save:press('coreRuleSave')},
+  {label:'znaki',dirty:()=>signRulesDirty,save:press('signRuleSave')}
+ ];
+}
+const frameWindow=()=>{try{return el('mapsFrame').contentWindow;}catch{return null;}};
+function unsavedLabels(){
+ let inner=[];try{inner=frameWindow()?.dboUnsaved?.().what??[];}catch{}
+ return [...inner,...outerSections().filter(s=>s.dirty()).map(s=>s.label)];
+}
+let saving=null;
+function refreshSaveBar(){
+ const labels=revision?unsavedLabels():[];
+ const state=el('saveState'),button=el('saveAll');
+ state.textContent=revision?(saving?'⏳ Zapisuję…':unsavedText(labels)):'';
+ state.classList.toggle('pending',labels.length>0);
+ button.disabled=!revision||!!saving||!labels.length;
+ button.textContent=saving?'⏳ Zapisuję…':labels.length?'💾 Zapisz wszystko ('+labels.length+')':'💾 Wszystko zapisane';
+ button.title=labels.length?'Zapisuje wszystkie zmiany naraz: '+labels.join(', ')+' (Ctrl+S).':'Nie ma nic do zapisania.';
+ button.classList.toggle('pending',labels.length>0);
+}
+// Zapisuje mapy, questy, przeciwników, przedmioty i wszystkie formularze, jednym kliknięciem.
+function saveAll(){
+ if(saving)return saving;
+ saving=(async()=>{
+  try{
+   await idle();
+   refreshSaveBar();
+   const inner=frameWindow()?.dboSaveEverything?await frameWindow().dboSaveEverything():{ok:true,saved:[],problems:[]};
+   const outer=await saveSections(outerSections(),{failure:()=>el('status').textContent});
+   const result={ok:inner.ok&&outer.ok,saved:[...inner.saved,...outer.saved],problems:[...inner.problems,...outer.problems]};
+   // Jedno, dokończone odświeżenie definicji po zapisie: kolejne zapisy i publikacja nie trafią w nieaktualne dane ani w trwający reload.
+   if(result.saved.length&&result.ok){
+    await frameWindow()?.dboContentRefresh?.();
+    await idle();
+    load(await request(root+'/revision/'+encodeURIComponent(revision.id)),true);
+   }
+   await idle();
+   status(saveSummary(result));
+   return result;
+  }catch(e){const result={ok:false,saved:[],problems:[e.message]};status(saveSummary(result));return result;}
+  finally{saving=null;controls();}
+ })();
+ refreshSaveBar();
+ return saving;
+}
+window.dboSaveAll=saveAll;
+el('saveAll').onclick=()=>void saveAll();
+// Opublikuj: najpierw zapisz wszystko, potem otwórz Publikację i od razu sprawdź zmiany.
+el('goRelease').onclick=async()=>{
+ const result=await saveAll();if(!result.ok)return;
+ shell.select('releasePanel');await idle();el('releaseReview').click();
+};
+document.addEventListener('keydown',e=>{
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();document.activeElement?.blur?.();void saveAll();}
+});
+// Zmiany w kreatorze map nie zgłaszają się same, więc pasek stanu odświeża się co chwilę.
+setInterval(refreshSaveBar,400);
 async function openStudio(){
  const [data,catalog,account]=await Promise.all([request(root),request(root+'/catalog'),request('/api/v1/auth/me')]);
  canPublish=account.roles?.includes('admin')===true;
@@ -195,7 +285,13 @@ async function openStudio(){
  const uploaded=await request('/api/v1/gm/assets');
  itemArtCatalog=[...uploaded.assets.map(a=>a.path),...itemArtCatalog];
  el('mapOptions').replaceChildren(...maps.map(m=>new Option(m.name,m.id)));
- load(data);
+ // Od razu otwieramy szkic roboczy (bieżący albo nowy), żeby panel nie pokazał najpierw wersji tylko do odczytu.
+ publishedId=data.revision.id;
+ try{
+  const current=canPublish?(await request(root+'/drafts')).drafts.find(d=>d.current):null;
+  if(!canPublish)load(data);
+  else load(await request(current?root+'/revision/'+encodeURIComponent(current.id):root+'/draft',current?undefined:{expectedPublishedId:publishedId}),true);
+ }catch(e){load(data);status('Nie udało się otworzyć szkicu do edycji: '+e.message);}
  el('studioTabs').hidden=false;document.body.classList.add('logged');shell.loaded();
  await creator.refresh();
 }
@@ -239,8 +335,9 @@ el('addStep').onclick=()=>{if(mutable()&&!lockedStructure()&&working.steps.lengt
 el('removeStep').onclick=()=>{if(mutable()&&!lockedStructure()&&working.steps.length>1&&confirmClick('Usunąć ten etap?')){working.steps.splice(index,1);index=Math.min(index,working.steps.length-1);dirty=true;render();}};
 el('addReward').onclick=()=>{if(!mutable())return;const s=working.steps[index];if(!Array.isArray(s.rewards)){s.rewards=s.rewardType&&s.rewardType!=='none'?[{type:s.rewardType,item:s.rewardItem,amount:s.rewardAmount}]:[];delete s.rewardType;delete s.rewardItem;delete s.rewardAmount;}if(s.rewards.length>=100)return;s.rewards.push({type:'none',amount:0});changed();renderSpecial();};
 const issueLabels={invalid_definition:'Nieprawidłowa definicja',identity_mismatch:'Niezgodne ID',missing_map:'Brak mapy',missing_teleport_map:'Brak mapy docelowej',missing_item:'Brak przedmiotu',missing_reward_item:'Brak przedmiotu nagrody',missing_boss:'Brak bossa',missing_technique:'Brak techniki',missing_quest:'Brak wymaganej misji',missing_story_step:'Brak wymaganej walki',legacy_stage_mismatch:'Niezgodna liczba etapów',dependency_cycle:'Zapętlona zależność'};
-el('audit').onclick=()=>void run(async()=>{
- if(!revision||hasUnsavedChanges())return;
+el('audit').onclick=async()=>{if(hasUnsavedChanges()&&!(await saveAll()).ok)return;void auditNow();};
+const auditNow=()=>run(async()=>{
+ if(!revision)return;
  el('auditPanel').hidden=true;
  const report=await request(root+'/audit/'+encodeURIComponent(revision.id));
  review={...report,revisionId:revision.id};

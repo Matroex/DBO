@@ -485,8 +485,8 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.locator('#password').fill('private-test-only');
   await page.locator('#login button[type="submit"], #login button:not([type])').click();
   await page.locator('#workspace').waitFor({state:'visible'});
-  await page.locator('#draft').click();
-  await page.locator('#status').getByText('Utworzono szkic.',{exact:true}).waitFor();
+  // Szkic otwiera się sam; zapis i publikacja idą przez przyciski u góry.
+  await page.locator('#draftState.editing').waitFor();
   // Formularz misji leży w zwiniętej grupie dla zaawansowanych.
   await page.locator('#studioTabs').getByText('Dla zaawansowanych',{exact:true}).click();
   await page.locator('#studioTabs').getByRole('button',{name:'Misje fabularne',exact:true}).click();
@@ -496,14 +496,12 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.locator('#createQuest').click();
   await page.locator('#status').getByText('Dodano misję do szkicu.',{exact:true}).waitFor();
   await page.locator('#dialog').fill('Witaj w Lagunie.');
-  await page.locator('#save').click();
-  await page.locator('#status').getByText('Zapisano szkic misji.',{exact:true}).waitFor();
-  const reviewResponse=page.waitForResponse(response=>new URL(response.url()).pathname.includes('/content-studio/audit/'));
-  await page.locator('#audit').click();
-  const review=await (await reviewResponse).json();
-  assert.equal(review.ok,true,JSON.stringify(review.issues??review));
-  await confirmTwice(page.locator('#publish'));
-  await page.locator('#status').getByText('Opublikowano wersję katalogu.',{exact:true}).waitFor();
+  await page.locator('#saveAll').click();
+  await page.locator('#status').getByText(/Zapisano wszystko: misja/).waitFor();
+  await page.locator('#goRelease').click();
+  await page.locator('#releaseReport').getByText('Brak błędów — można publikować').waitFor();
+  await confirmTwice(page.locator('#releasePublish'));
+  await page.locator('#releaseReport').getByText(/Opublikowano wydanie/).waitFor();
   assert.deepEqual(errors,[],'Content Studio raised a browser error');
 
   // /play keeps the tab session across reloads; drop the player session before the admin logs in.
@@ -573,8 +571,10 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await signIn('online_admin');
   await creatorTab.locator('#itemSelect option').first().waitFor({state:'attached'});
   // Galerie obrazków sterują tymi samymi polami co listy.
-  await creatorTab.locator('#draft').click();
-  await creatorTab.locator('#status').getByText('Utworzono szkic.',{exact:true}).waitFor();
+  // Szkic jest otwarty do edycji od razu po zalogowaniu: nie ma osobnego „Rozpocznij edycję”.
+  await creatorTab.locator('#draftState.editing').waitFor();
+  assert.equal(await creatorTab.locator('#draft').isVisible(),false);
+  assert.equal(await creatorTab.locator('#saveAll').isDisabled(),true);
   await creatorTab.locator('#startTiles button').getByText('Dodaj przedmiot').click();
   const secondItem=creatorTab.locator('#itemSelectPictures button').nth(1);
   await secondItem.click();
@@ -595,28 +595,29 @@ async function checkBrowser(base,snapshot,pool,playerId){
   assert.equal(await maps.locator('#mapId').inputValue(),await maps.locator('#maps').inputValue());
   await creatorTab.locator('#studioTabs').getByRole('button',{name:'Questy i dialogi',exact:true}).click();
   await maps.locator('[data-pane=quests] .gme-list-pic').first().waitFor();
-  // Niezapisana mapa zatrzymuje publikację, zamiast po cichu z niej wypaść.
   const tab=name=>creatorTab.locator('#studioTabs').getByRole('button',{name,exact:true}).click();
   const releaseText=text=>creatorTab.locator('#releaseReport').getByText(text).first().waitFor();
+  const allSaved=creatorTab.locator('#saveState').filter({hasText:'Wszystko zapisane'});
   await tab('Mapy');
   await maps.locator('[data-tool=npc]').click();
   await maps.locator('#mapCanvas').click({position:{x:60,y:90}});
-  await tab('Publikacja');
-  await creatorTab.locator('#releaseReview').click();
-  await releaseText('Najpierw zapisz zmiany');
-  assert.equal(await creatorTab.locator('#releasePublish').isDisabled(),true);
-  await creatorTab.locator('#releaseGoMaps').click();
-  await maps.locator('#save').click();
-  // Przycisk gaśnie już w trakcie zapisu; koniec zapisu poznajemy po zniknięciu kropki.
-  await maps.locator('#save:disabled').filter({hasText:/^Zapisz mapy$/}).waitFor();
-  await tab('Publikacja');
-  await creatorTab.locator('#releaseReview').click();
+  // Pasek u góry mówi, co czeka na zapis, a jeden przycisk zapisuje wszystko (mapy, questy, formularze).
+  await creatorTab.locator('#saveState').filter({hasText:/Niezapisane: mapy/}).waitFor();
+  await creatorTab.locator('#saveAll').click();
+  await allSaved.waitFor();
+  assert.equal(await creatorTab.locator('#saveAll').isDisabled(),true);
+  // Niezapisana mapa nie zatrzymuje publikacji: „Opublikuj” zapisuje ją sam, sprawdza i pokazuje zmiany.
+  await maps.locator('[data-tool=npc]').click();
+  await maps.locator('#mapCanvas').click({position:{x:120,y:150}});
+  await creatorTab.locator('#saveState').filter({hasText:/Niezapisane: mapy/}).waitFor();
+  await creatorTab.locator('#goRelease').click();
   await releaseText('Zmiany map: 1');
+  await allSaved.waitFor();
   await confirmTwice(creatorTab.locator('#releasePublish'));
   await releaseText(/Opublikowano wydanie/);
-  // Po publikacji nie ma szkicu: sprawdzenie tworzy go samo.
+  // Po publikacji szkic roboczy otwiera się sam, więc edycja działa bez dodatkowych kliknięć.
+  await creatorTab.locator('#draftState.editing').waitFor();
   await creatorTab.locator('#releaseReview').click();
-  await releaseText('Utworzyłem nowy szkic.');
   await releaseText(/Nic nie różni się/);
   await creatorTab.close();
   await page.locator('#gmTools').waitFor({state:'visible'});

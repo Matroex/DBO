@@ -1,4 +1,5 @@
 import {confirmClick} from './confirm-click.mjs';
+import {saveSections} from './creator-save.mjs';
 // Zakładki kreatora jak w main: questy i dialogi, moby i bossowie, przedmioty na mapie.
 // Edycje trafiają wyłącznie do szkicu Content Studio; przypisanie NPC idzie do szkicu świata (app.changeMap).
 const root='/api/v1/gm/content-studio';
@@ -220,7 +221,7 @@ export function createContentTabs(app){
  }
  const discardQuest=()=>!questDirty||confirmClick('Odrzucić niezapisane zmiany questa?');
  let dirtyNote=null,saveButton=null;
- function touchQuest(){questDirty=true;if(dirtyNote)dirtyNote.textContent='Niezapisane zmiany';if(saveButton)saveButton.disabled=false;}
+ function touchQuest(){questDirty=true;if(dirtyNote)dirtyNote.textContent=app.saveHint;if(saveButton)saveButton.disabled=false;}
  // Zmiana wymagająca przerysowania (inne pola, inna mapa).
  const redo=fn=>{fn();touchQuest();renderQuests();};
  const bindings=id=>app.maps().flatMap(m=>['npc','scenery'].flatMap(kind=>(m[kind]??[]).map((o,index)=>({map:m,kind,index,o})).filter(b=>b.o.questId===id)));
@@ -244,7 +245,10 @@ export function createContentTabs(app){
  }
  function summary(s,i){
   const dialog=String(s.dialog??'').replace(/\s+/g,' ').trim();
-  return ['Etap '+(i+1),mapName(s.mapId),requirementLabels[s.requirement]??s.requirement,dialog.length>60?dialog.slice(0,60)+'…':dialog].filter(Boolean).join(' · ');
+  // Znaczniki pokazują ustawienia schowane w formularzu etapu, bez jego rozwijania.
+  const rewards=(s.rewards??[]).filter(r=>r.type!=='none').length;
+  const marks=[s.point&&'📍 punkt',s.teleport?.mapId&&'🚪 → '+mapName(s.teleport.mapId),rewards&&'🎁 nagrody: '+rewards].filter(Boolean).join(' · ');
+  return ['Etap '+(i+1),mapName(s.mapId),requirementLabels[s.requirement]??s.requirement,dialog.length>60?dialog.slice(0,60)+'…':dialog,marks&&'['+marks+']'].filter(Boolean).join(' · ');
  }
  function requirementFields(s){
   const out=[],items=named(ofKind('item')),others=ofKind('quest').filter(d=>d.id!==questId),set=key=>v=>{s[key]=v;touchQuest();};
@@ -329,7 +333,7 @@ export function createContentTabs(app){
  }
  function teleportFields(s){
   const toSpawn=mapId=>{const spawn=mapOf(mapId)?.spawn;return {...s.teleport,mapId,mode:'spawn',x:spawn?.x??0,y:spawn?.y??0};};
-  return h('div',{},check('Po ukończeniu etapu przenieś na punkt startowy mapy',!!s.teleport,on=>redo(()=>{if(on)s.teleport=toSpawn(s.mapId);else delete s.teleport;})),
+  return h('div',{},h('h4',{textContent:'Przeniesienie na następną mapę'}),check('Po ukończeniu etapu przenieś na punkt startowy mapy',!!s.teleport,on=>redo(()=>{if(on)s.teleport=toSpawn(s.mapId);else delete s.teleport;})),
    s.teleport&&fields(field('Mapa docelowa',s.teleport.mapId,v=>redo(()=>{s.teleport=toSpawn(v);}),{choices:mapChoices()})));
  }
  function stepCard(s,i,locked){
@@ -353,17 +357,40 @@ export function createContentTabs(app){
    frozen(!editable(),pointFields(s,i)));
   return card;
  }
- async function saveQuest(){
-  if(!quest.name?.trim())return app.status('Podaj nazwę questa.');
-  for(const [i,s] of quest.steps.entries()){const problem=stepProblem(s);if(problem)return app.status('Etap '+(i+1)+': '+problem+'.');}
-  await run(async()=>{
-   const {data}=await write('quest',questId,quest);
-   // Zachowujemy rozwinięte etapy po zapisie.
-   const open=quest.steps.map(s=>openSteps.has(s));
-   quest=structuredClone(data);questDirty=false;quest.steps.forEach((s,i)=>{if(open[i])openSteps.add(s);});
-   renderAll();app.status('Zapisano quest w szkicu treści.');
-  });
+ // Co jest nie tak z questem, zanim pójdzie na serwer (null = nic).
+ const questProblem=()=>!quest.name?.trim()?'Podaj nazwę questa.':quest.steps.map((s,i)=>{const problem=stepProblem(s);return problem?'Etap '+(i+1)+': '+problem+'.':null;}).find(Boolean)??null;
+ async function persistQuest(){
+  const {data}=await write('quest',questId,quest);
+  // Zachowujemy rozwinięte etapy po zapisie.
+  const open=quest.steps.map(s=>openSteps.has(s));
+  quest=structuredClone(data);questDirty=false;quest.steps.forEach((s,i)=>{if(open[i])openSteps.add(s);});
+  renderAll();app.status('Zapisano quest w szkicu treści.');
  }
+ async function saveQuest(){
+  const problem=questProblem();if(problem)return app.status(problem);
+  await run(persistQuest);
+ }
+ // Zapis wszystkiego naraz (przycisk „Zapisz wszystko”): quest, każdy zmieniony przeciwnik i przedmiot na mapie.
+ // Błędny element nie blokuje pozostałych; opis błędu trafia do wyniku.
+ function sections(){
+  const quests=[{label:'quest „'+(quest?.name??'')+'”',dirty:()=>questDirty&&!!quest,save:async()=>{const problem=questProblem();if(problem)throw Error(problem);await run(persistQuest);}}];
+  const enemies=[...enemyEdits].map(([id,working])=>({label:'przeciwnik „'+(working.name??id)+'”',dirty:()=>enemyEdits.has(id),save:async()=>{
+   if(!working.name?.trim())throw Error('Podaj nazwę przeciwnika.');
+   await run(async()=>{await write('enemy',id,working);enemyEdits.delete(id);});
+  }}));
+  const pickups=[{label:'przedmiot na mapie',dirty:()=>pickupDirty&&!!pickup,save:async()=>{
+   const problem=pickupProblem(pickup);if(problem)throw Error(problem);
+   await run(async()=>{await write('pickup',pickup.id,pickup);selectPickup(pickup.id);});
+  }}];
+  return [...quests,...enemies,...pickups];
+ }
+ async function saveAll(){
+  if(!revision||!editable())return {ok:!hasUnsaved(),saved:[],problems:hasUnsaved()?['Treść jest tylko do odczytu (brak szkicu).']:[]};
+  const result=await saveSections(sections(),{failure:()=>app.lastStatus?.()??''});
+  renderAll();return result;
+ }
+ const hasUnsaved=()=>questDirty||pickupDirty||enemyEdits.size>0;
+ const unsaved=()=>sections().filter(s=>s.dirty()).map(s=>s.label);
  async function deleteQuest(){
   const used=ofKind('pickup').filter(p=>p.data.questId===questId&&p.data.when!=='always');
   if(used.length)return app.status('Najpierw zmień przedmioty na mapie zależne od tego questa: '+used.map(p=>p.id).join(', '));
@@ -402,7 +429,7 @@ export function createContentTabs(app){
   if(quest){
    const locked=structureLocked(all,questId),pre=quest.legacyPrerequisite?.kind??'';
    const addStep=()=>button('+ Dodaj etap',()=>redo(()=>{const s=blankStep(quest.steps.at(-1)?.mapId??quest.mapId);quest.steps.push(s);openSteps.add(s);}),{disabled:!editable()||locked||quest.steps.length>=500});
-   dirtyNote=help(questDirty?'Niezapisane zmiany':'');dirtyNote.setAttribute('role','status');
+   dirtyNote=help(questDirty?app.saveHint:'');dirtyNote.setAttribute('role','status');
    saveButton=button('Zapisz quest',saveQuest,{disabled:!editable()||!questDirty});
    editor=h('div',{},frozen(!editable(),fields(
      field('ID questa',questId,()=>{},{disabled:true}),field('Nazwa questa',quest.name,v=>{quest.name=v;touchQuest();}),
@@ -429,10 +456,10 @@ export function createContentTabs(app){
    },{disabled:!editable()})));
    return card;
   }
-  const note=help(enemyEdits.has(id)?'Niezapisane zmiany':'');
+  const note=help(enemyEdits.has(id)?app.saveHint:'');
   // Kopia powstaje przy pierwszej zmianie; pola zapisują zawsze do tej samej.
   let working=enemyEdits.get(id);
-  const touch=()=>{if(!working){working=structuredClone(saved.data);}enemyEdits.set(id,working);note.textContent='Niezapisane zmiany';saveEnemy.disabled=discard.disabled=false;return working;};
+  const touch=()=>{if(!working){working=structuredClone(saved.data);}enemyEdits.set(id,working);note.textContent=app.saveHint;saveEnemy.disabled=discard.disabled=false;return working;};
   const redraw=fn=>{fn(touch());renderEnemies();};
   const number=(label,value,write,extra={})=>field(label,value,v=>write(touch(),v),{type:'number',min:0,...extra});
   const optional=(group,key,label)=>number(label,data[group]?.[key],(d,v)=>{
@@ -495,9 +522,9 @@ export function createContentTabs(app){
     pickupId=null;pickup={id:slugId('pickup-'+map.id,ofKind('pickup').map(d=>d.id)),mapId:map.id,itemId:'',amount:1,when:'always'};pickupDirty=true;renderPickups();
    },{disabled:!editable()}));
   const p=pickup;
-  const touch=()=>{pickupDirty=true;save.disabled=false;note.textContent='Niezapisane zmiany';};
+  const touch=()=>{pickupDirty=true;save.disabled=false;note.textContent=app.saveHint;};
   const redraw=fn=>{fn();pickupDirty=true;renderPickups();};
-  const note=help(pickupDirty?'Niezapisane zmiany':'');
+  const note=help(pickupDirty?app.saveHint:'');
   const save=button('Zapisz przedmiot',()=>{
    const problem=pickupProblem(p);if(problem)return app.status(problem);
    return run(async()=>{await write('pickup',p.id,p);selectPickup(p.id);renderAll();app.status('Zapisano przedmiot na mapie w szkicu.');});
@@ -534,5 +561,5 @@ export function createContentTabs(app){
   if(tab==='enemies'&&enemyMode==='boss')app.hosts.enemies.lastElementChild?.scrollIntoView({block:'start'});
  }
  const rows=kind=>()=>ofKind(kind).map(({id,data})=>({id,data}));
- return {load,show,newQuest,reset,quests:rows('quest'),enemies:rows('enemy'),pickups:rows('pickup'),hasUnsaved:()=>questDirty||pickupDirty||enemyEdits.size>0};
+ return {load,show,newQuest,reset,quests:rows('quest'),enemies:rows('enemy'),pickups:rows('pickup'),hasUnsaved,unsaved,saveAll};
 }

@@ -27,7 +27,21 @@ export function createCreatorTools(app){
  const make=(tag,text,className)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(className)node.className=className;return node;};
  const button=(host,text,action,id)=>{const b=make('button',text);b.type='button';if(id)b.id=id;b.onclick=action;host.append(b);return b;};
  const list=(host,rows)=>{const ul=make('ul');for(const row of rows)ul.append(make('li',row));host.append(ul);return ul;};
- const run=fn=>void app.run(async()=>{try{await fn();}catch(e){throw Error(explainError(e.message));}});
+ const runNow=fn=>void app.run(async()=>{try{await fn();}catch(e){throw Error(explainError(e.message));}});
+ // Niezapisane zmiany (mapy, questy, formularze) zapisują się same, zanim narzędzie zadziała: nie trzeba pamiętać o zapisie.
+ // Jeśli coś się zapisało, stare sprawdzenie wydania jest nieaktualne, więc trzeba je powtórzyć.
+ let onSaveFailed=()=>{},onSaved=()=>{},toolBusy=false;
+ const run=fn=>void (async()=>{
+  if(toolBusy)return;toolBusy=true;
+  try{
+   if(app.hasUnsaved()){
+    const result=await app.saveAll();
+    if(!result.ok){onSaveFailed(result);return;}
+    if(result.saved.length)onSaved();
+   }
+   runNow(fn);
+  }finally{toolBusy=false;}
+ })();
  const itemName=id=>app.state().definitions.find(d=>d.kind==='item'&&d.id===id)?.data.name??id;
  // Pierwsze wolne ID kopii, bez pytania o nie.
  const freeId=base=>{const taken=id=>app.state().definitions.some(d=>d.id===id);let id=base.slice(0,120);for(let n=2;taken(id);n++)id=base.slice(0,120)+'-'+n;return id;};
@@ -99,17 +113,15 @@ export function createCreatorTools(app){
  const releaseBar=make('div',undefined,'bar'),report=make('div');report.id='releaseReport';panel.append(releaseBar,report);
  let reviewed=null;
  const publishButton=()=>{publish.disabled=!(reviewed?.ok&&app.state().canPublish&&reviewed.revisionId===app.state().revision?.id);};
- // Wydanie bierze tylko to, co zapisane, więc niezapisana praca w kreatorze map zatrzymuje publikację.
- function savedOrStop(){
-  const open=mapsFrame.contentWindow?.dboUnsaved?.();
-  const what=[include.checked&&open?.maps&&'mapie',open?.content&&'questach, przeciwnikach lub przedmiotach na mapie'].filter(Boolean);
-  if(!what.length)return;
-  const text='Masz niezapisane zmiany w '+what.join(' oraz w ')+'. Zapisz je i kliknij „Sprawdź i porównaj” jeszcze raz.';
+ // Wydanie bierze tylko to, co zapisane, więc przed sprawdzeniem i publikacją zapisuje się wszystko samo (run wyżej).
+ // Tu tylko pokazujemy, co się nie zapisało, i unieważniamy stare sprawdzenie.
+ onSaved=()=>{reviewed=null;publishButton();};
+ onSaveFailed=result=>{
   reviewed=null;publishButton();
-  report.replaceChildren(make('h3','Najpierw zapisz zmiany'),make('p',text));
+  report.replaceChildren(make('h3','Nie udało się zapisać wszystkich zmian'),make('p','Wydanie obejmuje tylko to, co zapisane. Popraw poniższe i kliknij ponownie.'));
+  list(report,result.problems);
   button(report,'Przejdź do kreatora map',()=>app.openMaps(),'releaseGoMaps');
-  throw Error(text);
- }
+ };
  // Po publikacji nie ma szkicu: otwieramy ostatni aktualny albo tworzymy nowy.
  async function ensureDraft(){
   const s=app.state();if(s.editable)return '';
@@ -119,7 +131,6 @@ export function createCreatorTools(app){
   return current?'Otworzyłem Twój ostatni szkic (nr '+current.revision+').':'Utworzyłem nowy szkic.';
  }
  button(releaseBar,'Sprawdź i porównaj',()=>run(async()=>{
-  savedOrStop();
   const note=await ensureDraft(),s=draftRequired();reviewed=null;publishButton();
   const result=await request(root+'/release-review',{revisionId:s.revision.id,includeMaps:include.checked});
   reviewed={...result,revisionId:s.revision.id,expectedPublishedId:s.publishedId};
@@ -138,7 +149,6 @@ export function createCreatorTools(app){
  }),'releaseReview');
  const publish=button(releaseBar,'Opublikuj wydanie',()=>run(async()=>{
   if(!reviewed?.ok)return;
-  savedOrStop();
   const s=draftRequired();
   if(!confirmClick('Opublikować wydanie? Gracze zobaczą je od razu.'))return;
   await request(root+'/publish',{revisionId:reviewed.revisionId,expectedPublishedId:reviewed.expectedPublishedId,expectedFingerprint:reviewed.fingerprint,...(reviewed.world?{world:reviewed.world}:{})});
@@ -169,7 +179,7 @@ export function createCreatorTools(app){
   loaded(){reviewed=null;publish.disabled=true;for(const out of [itemOut,questOut,enemyOut])out.replaceChildren();},
   shown(id){
    if(id==='mapsPanel'&&!mapsFrame.hasAttribute('src'))mapsFrame.src='/world-editor-lab?embedded=1';
-   if(id==='releasePanel')run(refresh);
+   if(id==='releasePanel')runNow(refresh);
   },
   craftPreview(recipe){
    if(!recipe)return '';

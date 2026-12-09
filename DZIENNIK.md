@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-09 — Claude — Panel Twórcy: jeden przycisk „Zapisz wszystko” i publikacja bez zatrzymań
+- Gałąź i commit: Enginev3, commit z tym wpisem.
+- Problem: zapis był rozbity na kilkanaście osobnych przycisków (mapy, quest, przeciwnik, przedmiot, receptury, reguły…), a „Publikacja” odmawiała przy niezapisanych zmianach; trzeba było osobno klikać „Rozpocznij edycję”.
+- Zrobione: engine-v3/public/creator-save.mjs (wspólna pętla zapisu: sekcja jest zapisana, dopiero gdy po zapisie nie ma w niej zmian); pasek u góry w content-studio.html/.mjs: stan „Niezapisane: …” albo „Wszystko zapisane”, przycisk 💾 Zapisz wszystko (także Ctrl+S w panelu i w kreatorze map) i 🚀 Opublikuj (zapisuje wszystko, sprawdza zmiany, pokazuje wydanie); szkic roboczy otwiera się sam po zalogowaniu i po publikacji (przycisk „Rozpocznij edycję” już niepotrzebny); creator-tools.mjs: narzędzia (kopiuj, usuń, sprawdź, publikuj) same zapisują zmiany zamiast je blokować; world-editor-lab.mjs: w panelu przycisk „Zapisz mapy” zapisuje wszystko (mapy + questy + przeciwnicy + przedmioty na mapie); world-editor-content.mjs: saveAll i znaczniki 📍/🚪/🎁 w nagłówku etapu, nagłówek „Przeniesienie na następną mapę”. Stare przyciski u góry (Zapisz misję, Sprawdź, Publikuj katalog) są ukryte; ich funkcje przejęły Zapisz wszystko i dział Publikacja.
+- Sprawdzone: npm test 555; test przeglądarkowy online-process-db (nowy przepływ: zapis, publikacja, szkic po publikacji) 2/2; na kopii danych serwera: zmiany w mapach, queście, przeciwniku, przedmiocie i limicie bossów zapisane jednym kliknięciem i potwierdzone na serwerze; błąd jednej sekcji nie blokuje reszty i jest opisany; Ctrl+S; „Opublikuj” z niezapisanymi zmianami kończy się opublikowaniem i nowym szkicem.
+- Uwaga dla drugiego: do `window.dboSaveAll` (panel) i `window.dboSaveEverything` (iframe kreatora map) podpinaj nowe edytory jako sekcje {label,dirty,save}; nie dodawaj nowych osobnych przycisków zapisu bez wpisania ich w outerSections().
+
 ## 2026-12-09 — Claude — wykrzyknik w rozpoczętym queście stoi w punkcie z kreatora
 - Gałąź i commit: Enginev3, commit z tym wpisem.
 - Przyczyna: quest rozpoczęty przez postać jest przypięty do wersji treści z chwili rozpoczęcia (wymagania i nagrody), więc katalog dawał też stary punkt znacznika. W lokalnej bazie postać miała quest „pierwsza-podroz-kontynuacja” na zarchiwizowanej rewizji 56 (punkt 321,1030), a kreator i publikacja (rewizja 59) miały 381,1101.
