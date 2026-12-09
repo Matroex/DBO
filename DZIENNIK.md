@@ -22,6 +22,10 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-09 — ChatGPT — podeszwy białych skórzanych butów
+- Uzupełniono przezroczyste ubytki pod obiema cholewkami w pliku `assets/items/biale-skorzane-buty.png`.
+- Sprawdzono wygląd podeszew i zgodność pliku zwracanego przez lokalny serwer z poprawionym PNG.
+
 ## 2026-12-09 — Claude — wykrzykniki questów jak w main i ustawianie ich w kreatorze
 - Gałąź i commit: Enginev3, commit z tym wpisem.
 - Zrobione: wykrzyknik był zawsze rysowany 68 px (Laguna 91 px) nad punktem, więc ręcznie ustawiony punkt lądował wyżej, a wbudowane miejsca (wyspa, stadion, miasto, północ, Wysoka Wieża) różniły się od main. Teraz: punkt wolny stoi dokładnie tam, gdzie go ustawiono; cel wskazany z listy (NPC, obiekt, portal, expowisko, boss) ma wykrzyknik nad wierzchem jak w main; wbudowane miejsca mają przesunięcia z main (pole `mark` w `legacy-quest-spots.mjs`). Kliknięcie w wykrzyknik używa tej samej pozycji.
