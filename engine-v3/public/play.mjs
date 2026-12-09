@@ -2,7 +2,7 @@ import {itemCategoryLabels,itemCategories,fitsEquipmentSet,planSources,equipment
 import {displayNumber} from './display-number.mjs';
 import {confirmClick} from '/confirm-click.mjs';
 import '/world-renderer.mjs';
-import {drawWorldGround,drawWorldScenery,drawWorldMarker,mapBadge,questMarkerHeight} from '/world-visual.mjs';
+import {drawWorldGround,drawWorldScenery,drawWorldMarker,mapBadge,questMarkPosition} from '/world-visual.mjs';
 import {createPlayerApi} from '/player-api.mjs';
 import {initAccount} from '/account.mjs';
 import {initChat} from '/chat.mjs';
@@ -2268,8 +2268,7 @@ $('worldOverview').addEventListener('click',event=>{
  if(portal){$('portalId').value=portal.id;if(!$('portal').disabled)$('portal').click();return;}
  const pickup=nearbyPickups().find(p=>Math.hypot(p.x-x,p.y-y)<=32);
  if(pickup){$('pickupId').value=pickup.id;if(!$('pickupCollect').disabled)$('pickupCollect').click();return;}
- const markerHeight=questMarkerHeight(map);
- const distanceToQuest=p=>Math.min(Math.hypot(p.x-x,p.y-y),Math.hypot(p.x-x,p.y-markerHeight-y));
+ const distanceToQuest=p=>{const mark=questMarkPosition(map,p);return Math.min(Math.hypot(p.x-x,p.y-y),Math.hypot(mark.x-x,mark.y-y));};
  const nearbyQuests=questMapMarkers(world).filter(p=>distanceToQuest(p)<=22).sort((a,b)=>distanceToQuest(a)-distanceToQuest(b));
  if(nearbyQuests.length){openWorldQuest(nearbyQuests[0].questId);return;}
  const matchesMarker=m=>{

@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-09 — Claude — wykrzykniki questów jak w main i ustawianie ich w kreatorze
+- Gałąź i commit: Enginev3, commit z tym wpisem.
+- Zrobione: wykrzyknik był zawsze rysowany 68 px (Laguna 91 px) nad punktem, więc ręcznie ustawiony punkt lądował wyżej, a wbudowane miejsca (wyspa, stadion, miasto, północ, Wysoka Wieża) różniły się od main. Teraz: punkt wolny stoi dokładnie tam, gdzie go ustawiono; cel wskazany z listy (NPC, obiekt, portal, expowisko, boss) ma wykrzyknik nad wierzchem jak w main; wbudowane miejsca mają przesunięcia z main (pole `mark` w `legacy-quest-spots.mjs`). Kliknięcie w wykrzyknik używa tej samej pozycji.
+- Pliki: engine-v3/src/client/world-visual.mjs (questMarkPosition), engine-v3/src/content/legacy-quest-spots.mjs, engine-v3/src/client/movement-input.mjs, engine-v3/public/play.mjs, engine-v3/test/world-visual.test.mjs.
+- Sprawdzone: npm test 549/549; test przeglądarkowy z bazą; na kopii serwera: kreator (klik w mapę = punkt wolny, lista = NPC) zapisuje punkt w szkicu, publikacja przenosi go do gry, a wykrzyknik stoi dokładnie w (615, 359) jak ustawiono.
+- Zostało / uwagi dla drugiego: skala NPC (scalePct) nie jest używana przez grę, więc wysokość NPC liczona jest z `height` znacznika albo 49 px. Pozycje wbudowanych miejsc wyliczone z kodu main, nie porównane obrazem z main.
+
 ## 2026-12-09 — Claude — kreator map: zapis po konflikcie wersji i wyjaśnienie wyszarzonego zapisu
 - Gałąź i commit: Enginev3, commit z tym wpisem.
 - Zrobione: gdy szkic map zmienił się poza kartą kreatora (publikacja, przywrócenie, druga karta), „Zapisz mapy” kończyło się konfliktem w kółko, a jedyne wyjście to odrzucenie zmian. Teraz kreator pobiera najnowszy szkic, dokłada Twoje zmienione mapy i zapisuje jeszcze raz; gdy te same mapy zmieniono też gdzie indziej, wstrzymuje zapis i wymienia je. Wyszarzony „Zapisz mapy” przy edycji pola Definicja JSON ma podpowiedź, co kliknąć.

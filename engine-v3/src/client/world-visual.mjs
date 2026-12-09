@@ -53,12 +53,40 @@ export function mapBadge(ctx,label,x,y){
  ctx.restore();
 }
 
-export const questMarkerHeight=map=>map.id==='laguna'?91:68;
+// Gdzie stoi środek wykrzyknika, jak w main (world.js: editorQuestTargets i resolveEditorQuestPoint):
+// nad wierzchem wskazanego celu, a dla punktu wolnego dokładnie w ustawionym miejscu.
+// Wbudowane miejsca rozmów (bez targetKind) niosą własne przesunięcie `mark`, inaczej 68 px (Laguna 91 px) nad punktem.
+export function questMarkPosition(map,point){
+ const {x,y,targetKind:kind}=point,at=m=>Math.hypot(m.x-x,m.y-y)<2,up=(px,py,by)=>({x:px,y:py-by});
+ if(point.mark)return {x:x+point.mark.dx,y:y+point.mark.dy};
+ if(kind==='free')return {x,y};
+ if(!kind)return up(x,y,map.id==='laguna'?91:68);
+ const markers=map.markers??[],npcBox=m=>{const w=m.width??34,h=m.height??49;return {left:m.x-w/2,right:m.x+w/2,top:m.y+(m.offsetY??0)-h,bottom:m.y};};
+ if(kind==='npc'){
+  const npc=markers.find(m=>m.kind==='npc'&&at(m));
+  if(npc?.art)return up(x,npcBox(npc).top,27);
+  // Znacznik bez grafiki pożycza wierzch grafiki NPC, na której leży.
+  const host=markers.filter(m=>m.kind==='npc'&&m.art&&m!==npc).map(npcBox).find(b=>x>=b.left-4&&x<=b.right+4&&y>=b.top-4&&y<=b.bottom+4);
+  return host?up((host.left+host.right)/2,host.top,27):up(x,y,27);
+ }
+ if(kind==='portal'&&(map.portals??[]).some(at))return up(x,y,85);
+ const encounter={mobs:'mob',boss:'boss',dungeon:'dungeon'}[kind];
+ if(encounter){
+  const m=markers.find(m=>m.kind===encounter&&at(m));
+  if(m)return up(x,y,encounter==='boss'?96:encounter==='dungeon'?103:m.art?99:52);
+ }
+ if(kind==='scenery'){
+  const rect=(map.scenery??[]).filter(s=>x>=s.x-2&&x<=s.x+s.width+2&&y>=s.y-2&&y<=s.y+s.height+2).sort((a,b)=>a.width*a.height-b.width*b.height)[0];
+  return rect?up(rect.x+rect.width/2,rect.y,28):up(x,y,27);
+ }
+ return up(x,y,map.id==='laguna'?91:68);
+}
 
 export function drawWorldMarker(ctx,point,map,worldImage,time){
  const {x,y,kind}=point;
  if(kind==='quest'){
-  ctx.save();ctx.translate(x,y-questMarkerHeight(map)+Math.sin(time/260)*2);ctx.rotate(Math.PI/4);
+  const mark=questMarkPosition(map,point),mx=Math.max(12,Math.min(map.width-12,mark.x)),my=Math.max(12,Math.min(map.height-12,mark.y));
+  ctx.save();ctx.translate(mx,my+Math.sin(time/260)*2);ctx.rotate(Math.PI/4);
   ctx.fillStyle='#63391e';ctx.strokeStyle='#ffc45d';ctx.lineWidth=1.5;
   ctx.fillRect(-6,-6,12,12);ctx.strokeRect(-6,-6,12,12);
   ctx.rotate(-Math.PI/4);ctx.font='bold 13px Georgia';ctx.textAlign='center';
