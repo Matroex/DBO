@@ -30,7 +30,7 @@ test('map portal keeps the original sprite size and draws nine moving sparks',()
 // Wartości wyliczone ze wzorów main (world.js: editorQuestTargets, resolveEditorQuestPoint, drawQuestMark).
 test('quest exclamation stands where main puts it for every kind of target',()=>{
  const map={id:'forest',width:1000,height:800,
-  markers:[{kind:'npc',x:100,y:300,art:'assets/npc.png',width:34,height:49},{kind:'npc',x:400,y:300},{kind:'mob',x:500,y:500,art:'assets/m.png'},{kind:'mob',x:600,y:500},{kind:'boss',x:700,y:500}],
+  markers:[{kind:'npc',x:100,y:300,art:'assets/npc.png',width:34,height:49},{kind:'npc',x:400,y:300},{kind:'npc',x:110,y:290},{kind:'mob',x:500,y:500,art:'assets/m.png'},{kind:'mob',x:600,y:500},{kind:'boss',x:700,y:500}],
   portals:[{x:200,y:600}],scenery:[{x:300,y:100,width:80,height:60,art:'assets/house.png'}]};
  const at=(kind,x,y)=>questMarkPosition(map,{x,y,targetKind:kind});
  assert.deepEqual(at('free',250,260),{x:250,y:260},'a free point is exactly where it was placed');
@@ -43,8 +43,10 @@ test('quest exclamation stands where main puts it for every kind of target',()=>
  assert.deepEqual(at('boss',700,500),{x:700,y:404});
  assert.deepEqual(at('scenery',340,130),{x:340,y:72},'object with art: top edge minus 28, centred');
  assert.deepEqual(at('scenery',800,700),{x:800,y:673},'object without art: 27 above the point');
- assert.deepEqual(questMarkPosition(map,{x:50,y:400}),{x:50,y:332},'built-in spot without a type keeps 68');
- assert.deepEqual(questMarkPosition({id:'laguna'},{x:838,y:550}),{x:838,y:459});
+ assert.deepEqual(questMarkPosition(map,{x:50,y:400,legacy:true}),{x:50,y:332},'built-in spot keeps 68');
+ assert.deepEqual(questMarkPosition({id:'laguna'},{x:838,y:550,legacy:true}),{x:838,y:459});
+ assert.deepEqual(questMarkPosition(map,{x:300,y:100}),{x:340,y:72},'old save without a type: building corner resolves to the building like in main');
+ assert.deepEqual(questMarkPosition(map,{x:900,y:50}),{x:900,y:50},'a target that no longer exists leaves the mark at the saved spot');
 });
 
 test('built-in quest spots carry the exclamation offsets that main draws',()=>{

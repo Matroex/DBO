@@ -16,3 +16,11 @@ test('map metadata provides effective movement speed only for owned characters',
  const handler=worldMapHandler({authenticate:async()=>({id:'account'})},{connect:async()=>c},async()=>({id:'laguna',sizeX:48,sizeY:32,geometry:{complete:true}}),movement);
  assert.deepEqual((await handler(req,path)).body.map.movementPolicy,{pixelsPerSecond:250,maxElapsedMs:100});
 });
+
+test('NPC scale from the creator reaches the player like npcSize in main',async()=>{
+ const c={query:async sql=>({rows:sql.startsWith('SELECT l.map_id')?[{map_id:'laguna'}]:[]}),release(){}};
+ const npc=[{x:176,y:135,art:'assets/world/a.png',scalePct:75},{x:10,y:20,art:'assets/world/a.png',scalePct:100,source:[0,0,5,5]},{x:30,y:40,art:'assets/world/a.png'},{x:50,y:60,art:'assets/world/a.png',scalePct:9999}];
+ const handler=worldMapHandler({authenticate:async()=>({id:'account'})},{connect:async()=>c},async()=>({id:'laguna',sizeX:48,sizeY:32,npc,geometry:{complete:true}}));
+ const sizes=(await handler(req,path)).body.map.markers.map(m=>[m.width,m.height]);
+ assert.deepEqual(sizes,[[25.5,36.75],[26,49],[undefined,undefined],[136,196]]);
+});

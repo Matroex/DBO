@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-09 — Claude — wykrzykniki: poprawka po sprawdzeniu na danych serwera
+- Gałąź i commit: Enginev3, commit z tym wpisem.
+- Zrobione: poprzednia zmiana nie obejmowała zapisów z main bez typu celu ani NPC ze skalą. Teraz stary zapis bez typu (róg budynku, np. „Bandyckie obozowisko” 321,1030) szuka celu wśród wszystkich celów jak w main; wbudowane miejsca są oznaczone flagą `legacy` (klient), cel, którego już nie ma, zostawia znacznik w zapisanym miejscu; serwer przekazuje skalę NPC (`scalePct`) jako width/height jak npcSize w main, więc NPC i wierzch jego sprite'a mają ten sam rozmiar co w main.
+- Pliki: engine-v3/src/client/world-visual.mjs, engine-v3/src/client/movement-input.mjs, engine-v3/src/battle/world-map-http.mjs, testy world-visual i world-map-http.
+- Sprawdzone: npm test 550/550; test przeglądarkowy z bazą; na kopii bazy serwera: 40/40 zapisanych punktów questów i 22/22 miejsc wbudowanych rysowanych tam, gdzie liczy je kod main (niezależne przeliczenie z surowych danych map); zrzut Terenu Bandytów. Lokalna gra (port 3000) przebudowana, kopia przed zmianą: obraz engine-v3-engine:przed-wykrzyknikami i przed-wykrzyknikami.dump.
+- Zostało / uwagi dla drugiego: wzory main przepisane z kodu, nie porównane obrazem z uruchomionym main.
+
 ## 2026-12-09 — ChatGPT — podeszwy białych skórzanych butów
 - Uzupełniono przezroczyste ubytki pod obiema cholewkami w pliku `assets/items/biale-skorzane-buty.png`.
 - Sprawdzono wygląd podeszew i zgodność pliku zwracanego przez lokalny serwer z poprawionym PNG.

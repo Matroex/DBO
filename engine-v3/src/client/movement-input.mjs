@@ -23,7 +23,7 @@ export function questMapMarkers(world){
   const fallback=(map.markers??[]).find(m=>m.kind==='npc'&&m.questId===q.id);
   const p=q.point??fallback;
   if(!valid(p))return [];
-  return [{kind:'quest',questId:q.id,x:p.x,y:p.y,label:p.label||q.name,...(p.targetKind?{targetKind:p.targetKind}:{}),...(p.mark?{mark:p.mark}:{}),started:q.started===true,ready:q.requirementReady===true}];
+  return [{kind:'quest',questId:q.id,x:p.x,y:p.y,label:p.label||q.name,...(p.targetKind?{targetKind:p.targetKind}:{}),...(p.mark?{mark:p.mark}:{}),...(p.range!==undefined?{legacy:true}:{}),started:q.started===true,ready:q.requirementReady===true}];
  });
 }
 // Zasięg rozmowy jak w main (world.js): 60 px od punktu z edytora, 70 px przy NPC Laguny, 55 px przy pozostałych.

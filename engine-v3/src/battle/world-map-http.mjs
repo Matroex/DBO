@@ -5,6 +5,13 @@ import {bossAvailability} from './boss-availability.mjs';
 import {loadPlayerSnapshot} from './player-snapshot.mjs';
 import {mobLootBonuses,mobSmithDropPct} from './world-rewards.mjs';
 import {effectiveDropChance} from '../../dist/domain/loot.js';
+// Skala NPC z kreatora (scalePct 25–400 %) jak npcSize w main: 34×49 px (26 px szerokości przy wycinku z arkusza).
+const npcScale=(p,kind)=>{
+ const pct=Number(p.scalePct);
+ if(kind!=='npc'||!Number.isFinite(pct)||pct<=0)return {};
+ const f=Math.min(400,Math.max(25,Math.round(pct)))/100;
+ return {width:(Array.isArray(p.source)&&p.source.length===4?26:34)*f,height:49*f,rotation:Number.isFinite(p.rotation)?p.rotation:0};
+};
 // Opisy bossów z main (baseBossTypes), gdy treść nie ma własnego opisu.
 const legacyBossDescriptions={'centralforest:boss':'Najpotężniejszy wojownik z wszystkich Leśnych Wojowników!','forestedge:boss':'Po pierwszym spadku do połowy HP Strażnik wyprowadza cios za 300% obrażeń. Co 3 sekundy odzyskuje 2 000 HP.'};
 // Podgląd przeciwnika jak w main (🔍 statystyki, ⓘ możliwy drop): te same reguły statystyk
@@ -83,7 +90,7 @@ export function worldMapHandler(auth,pool,loadMap,movement=null){
    let movementPolicy=null;
    if(movement){const rules=await movement.loadMovementRules(c),pct=await movement.loadMoveSpeedPct(c,m[1]);const pixelsPerSecond=rules.basePixelsPerSecond*(1+pct/100);if(!Number.isFinite(pixelsPerSecond)||pixelsPerSecond<=0)throw Error('invalid_movement_speed');movementPolicy={pixelsPerSecond,maxElapsedMs:movement.maxElapsedMs};}
    const safeArt=value=>typeof value==='string'&&/^assets\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.(png|webp|jpe?g|gif)$/i.test(value)?value:null;
-   const marker=(p,kind)=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=0&&p.y>=0&&p.x<map.sizeX*32&&p.y<map.sizeY*32?{kind,x:p.x,y:p.y,label:String(p.label??''),art:safeArt(p.art),...(p.width>0&&p.height>0&&p.width<=3200&&p.height<=3200?{width:p.width,height:p.height,rotation:Number.isFinite(p.rotation)?p.rotation:0}:{}),...(Number.isFinite(p.offsetY)?{offsetY:p.offsetY}:{}),questId:typeof p.questId==='string'?p.questId:null,...(kind==='mob'&&p.interactionBounds?{interactionBounds:p.interactionBounds}:{}),...(Array.isArray(p.source)&&p.source.length===4&&p.source.every(Number.isFinite)?{source:p.source}:{})}:null;
+   const marker=(p,kind)=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=0&&p.y>=0&&p.x<map.sizeX*32&&p.y<map.sizeY*32?{kind,x:p.x,y:p.y,label:String(p.label??''),art:safeArt(p.art),...(p.width>0&&p.height>0&&p.width<=3200&&p.height<=3200?{width:p.width,height:p.height,rotation:Number.isFinite(p.rotation)?p.rotation:0}:npcScale(p,kind)),...(Number.isFinite(p.offsetY)?{offsetY:p.offsetY}:{}),questId:typeof p.questId==='string'?p.questId:null,...(kind==='mob'&&p.interactionBounds?{interactionBounds:p.interactionBounds}:{}),...(Array.isArray(p.source)&&p.source.length===4&&p.source.every(Number.isFinite)?{source:p.source}:{})}:null;
    const markers=[...(map.npc??[]).map(p=>marker(p,'npc')),marker(map.mobs,'mob'),marker(map.boss,'boss'),marker(map.dungeon,'dungeon')].filter(Boolean);
    const visual=projectWorldVisual(map);
    const result={art:safeArt(map.art),markers,...visual,movementPolicy,id:map.id,name:map.name,width:map.sizeX*32,height:map.sizeY*32,geometryApproved:map.geometry?.complete===true,portals,encounters:displayed};
