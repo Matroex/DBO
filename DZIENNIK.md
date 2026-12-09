@@ -29,6 +29,15 @@ Wzór wpisu:
 - Sprawdzone: npm test 549/549; test przeglądarkowy z bazą; na kopii serwera: kreator (klik w mapę = punkt wolny, lista = NPC) zapisuje punkt w szkicu, publikacja przenosi go do gry, a wykrzyknik stoi dokładnie w (615, 359) jak ustawiono.
 - Zostało / uwagi dla drugiego: skala NPC (scalePct) nie jest używana przez grę, więc wysokość NPC liczona jest z `height` znacznika albo 49 px. Pozycje wbudowanych miejsc wyliczone z kodu main, nie porównane obrazem z main.
 
+## 2026-12-09 — ChatGPT — ikony przemian w panelu Techniki
+- Gałąź: Enginev3, niezacommitowane. Wdrożono lokalnie.
+- Wszystkie dziewięć kart pokazuje przypisaną ilustrację w kwadratowym polu. Wersje do gry mają 384 × 384 px i zajmują łącznie 410 KB.
+- Sprawdzone: 547/547 testów, dziewięć odpowiedzi HTTP 200 na lokalnym serwerze oraz dziewięć załadowanych ilustracji w panelu na postaci testowej. Włączenie i cofnięcie SSJ3 działa.
+
+## 2026-12-09 — ChatGPT — ilustracje dziewięciu przemian
+- Gałąź: Enginev3, niezacommitowane.
+- Wygenerowano osobne ikony PNG autorskiego wojownika do dziewięciu form z listy przemian świata. Pliki graficzne znajdują się w `assets/techniques/form-*.png`.
+
 ## 2026-12-09 — Claude — kreator map: zapis po konflikcie wersji i wyjaśnienie wyszarzonego zapisu
 - Gałąź i commit: Enginev3, commit z tym wpisem.
 - Zrobione: gdy szkic map zmienił się poza kartą kreatora (publikacja, przywrócenie, druga karta), „Zapisz mapy” kończyło się konfliktem w kółko, a jedyne wyjście to odrzucenie zmian. Teraz kreator pobiera najnowszy szkic, dokłada Twoje zmienione mapy i zapisuje jeszcze raz; gdy te same mapy zmieniono też gdzie indziej, wstrzymuje zapis i wymienia je. Wyszarzony „Zapisz mapy” przy edycji pola Definicja JSON ma podpowiedź, co kliknąć.

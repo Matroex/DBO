@@ -74,9 +74,9 @@ export function createWorldForms(){
   for(const f of forms){
    const button=document.createElement('button');button.type='button';
    button.style.setProperty('--energy',f.color);
-   const portrait=document.createElement('span'),text=document.createElement('span'),name=document.createElement('b'),small=document.createElement('small'),state=document.createElement('em');
+   const portrait=document.createElement('img'),text=document.createElement('span'),name=document.createElement('b'),small=document.createElement('small'),state=document.createElement('em');
    portrait.className='dbi-form-portrait';
-   if(f.sheet)portrait.style.backgroundImage='url("/engine-art/forms/'+f.sheet+'.png")';else portrait.classList.add('base');
+   portrait.src='/engine-art/techniques/form-'+f.id+'.jpg';portrait.alt='';
    name.textContent=f.name;small.textContent=descriptions[f.id]??'';text.append(name,small);
    button.append(portrait,text,state);button.dataset.form=f.id;
    button.onclick=()=>{select(active===f?'':f.id);refresh();};
