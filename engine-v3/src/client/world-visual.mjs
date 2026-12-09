@@ -53,37 +53,14 @@ export function mapBadge(ctx,label,x,y){
  ctx.restore();
 }
 
-// Gdzie stoi środek wykrzyknika, jak w main (world.js: editorQuestTargets i resolveEditorQuestPoint):
-// nad wierzchem wskazanego celu, a dla punktu wolnego lub celu, którego już nie ma, dokładnie w zapisanym miejscu.
-// Wbudowane miejsca rozmów (`legacy`) niosą własne przesunięcie `mark`, inaczej 68 px (Laguna 91 px) nad punktem.
-// Stary zapis bez typu celu (róg budynku z main) jest szukany wśród wszystkich celów, jak w main.
+// Gdzie stoi środek wykrzyknika: dokładnie w zapisanym punkcie, czyli tam, gdzie żółta kropka w kreatorze.
+// Wyjątek to wbudowane miejsca rozmów (`legacy`, bez zapisanego punktu): stoją nad NPC jak w main,
+// z własnym przesunięciem `mark` albo 68 px (Laguna 91 px) nad miejscem. Kreator pokazuje tam kropkę w tym samym miejscu.
 export function questMarkPosition(map,point){
- const {x,y,targetKind:kind}=point,at=m=>Math.hypot(m.x-x,m.y-y)<2,up=(px,py,by)=>({x:px,y:Math.max(12,py-by)});
+ const {x,y}=point;
  if(point.mark)return {x:x+point.mark.dx,y:y+point.mark.dy};
- if(kind==='free')return {x,y};
- if(!kind&&point.legacy)return up(x,y,map.id==='laguna'?91:68);
- const markers=map.markers??[],npcBox=m=>{const w=m.width??34,h=m.height??49;return {left:m.x-w/2,right:m.x+w/2,top:m.y+(m.offsetY??0)-h,bottom:m.y};};
- const resolve={
-  npc(){
-   const npc=markers.find(m=>m.kind==='npc'&&at(m));
-   if(!npc)return null;
-   if(npc.art)return up(x,npcBox(npc).top,27);
-   // Znacznik bez grafiki pożycza wierzch grafiki NPC, na której leży.
-   const host=markers.filter(m=>m.kind==='npc'&&m.art&&m!==npc).map(npcBox).find(b=>x>=b.left-4&&x<=b.right+4&&y>=b.top-4&&y<=b.bottom+4);
-   return host?up((host.left+host.right)/2,host.top,27):up(x,y,27);
-  },
-  portal:()=>(map.portals??[]).some(at)?up(x,y,85):null,
-  mobs:()=>{const m=markers.find(m=>m.kind==='mob'&&at(m));return m?up(x,y,m.art?99:52):null;},
-  boss:()=>markers.some(m=>m.kind==='boss'&&at(m))?up(x,y,96):null,
-  dungeon:()=>markers.some(m=>m.kind==='dungeon'&&at(m))?up(x,y,103):null,
-  scenery(){
-   const hit=(map.scenery??[]).filter(s=>x>=s.x-2&&x<=s.x+s.width+2&&y>=s.y-2&&y<=s.y+s.height+2).sort((a,b)=>a.width*a.height-b.width*b.height)[0];
-   // Obiekt bez grafiki (znacznik z paska narzędzi) nie jest w danych mapy dla gracza: znacznik 27 px nad punktem.
-   return hit?up(hit.x+hit.width/2,hit.y,28):kind?up(x,y,27):null;
-  }
- };
- for(const k of kind?[kind]:['npc','portal','mobs','boss','dungeon','scenery']){const found=resolve[k]?.();if(found)return found;}
- return {x,y:Math.max(12,y)};
+ if(point.legacy)return {x,y:y-(map.id==='laguna'?91:68)};
+ return {x,y};
 }
 
 export function drawWorldMarker(ctx,point,map,worldImage,time){

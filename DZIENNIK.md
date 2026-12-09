@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-09 — Claude — wykrzyknik stoi w miejscu żółtej kropki z kreatora
+- Gałąź i commit: Enginev3, commit z tym wpisem.
+- Zrobione: gra rysuje wykrzyknik dokładnie w zapisanym punkcie questa, czyli tam, gdzie żółta kropka w kreatorze (wcześniej przy celu typu obiekt/NPC stawiała go nad celem, co rozjeżdżało się z kropką). Wbudowane miejsca (bez zapisanego punktu) zostają nad NPC jak w main, a kreator pokazuje ich kropkę w tym samym miejscu.
+- Pliki: engine-v3/src/client/world-visual.mjs (questMarkPosition), engine-v3/public/world-editor-content.mjs, engine-v3/test/world-visual.test.mjs.
+- Sprawdzone: npm test 551/551; test przeglądarkowy z bazą; na kopii bazy serwera: kreator (wybór obozowiska z listy) → zapis → publikacja → w grze znacznik w (373, 1075) jak kropka; 40/40 zapisanych punktów rysowanych w zapisanym miejscu; kropki wbudowanych miejsc (Laguna, Krillin, Wielki Mistrz) w tym samym miejscu co wykrzykniki w grze. Lokalna gra przebudowana (kopia: obraz engine-v3-engine:przed-kropka, przed-kropka.dump).
+- Zostało / uwagi dla drugiego: stare punkty z main zapisane przy stopach NPC lub w rogu budynku będą rysowane dokładnie tam, bo tak pokazuje je kreator; można je przesunąć w kreatorze.
+
 ## 2026-12-09 — Claude — wykrzykniki: poprawka po sprawdzeniu na danych serwera
 - Gałąź i commit: Enginev3, commit z tym wpisem.
 - Zrobione: poprzednia zmiana nie obejmowała zapisów z main bez typu celu ani NPC ze skalą. Teraz stary zapis bez typu (róg budynku, np. „Bandyckie obozowisko” 321,1030) szuka celu wśród wszystkich celów jak w main; wbudowane miejsca są oznaczone flagą `legacy` (klient), cel, którego już nie ma, zostawia znacznik w zapisanym miejscu; serwer przekazuje skalę NPC (`scalePct`) jako width/height jak npcSize w main, więc NPC i wierzch jego sprite'a mają ten sam rozmiar co w main.

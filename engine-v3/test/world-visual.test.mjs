@@ -27,26 +27,17 @@ test('map portal keeps the original sprite size and draws nine moving sparks',()
  assert.notDeepEqual(sparks[9],before);
 });
 
-// Wartości wyliczone ze wzorów main (world.js: editorQuestTargets, resolveEditorQuestPoint, drawQuestMark).
-test('quest exclamation stands where main puts it for every kind of target',()=>{
- const map={id:'forest',width:1000,height:800,
-  markers:[{kind:'npc',x:100,y:300,art:'assets/npc.png',width:34,height:49},{kind:'npc',x:400,y:300},{kind:'npc',x:110,y:290},{kind:'mob',x:500,y:500,art:'assets/m.png'},{kind:'mob',x:600,y:500},{kind:'boss',x:700,y:500}],
-  portals:[{x:200,y:600}],scenery:[{x:300,y:100,width:80,height:60,art:'assets/house.png'}]};
- const at=(kind,x,y)=>questMarkPosition(map,{x,y,targetKind:kind});
- assert.deepEqual(at('free',250,260),{x:250,y:260},'a free point is exactly where it was placed');
- assert.deepEqual(at('npc',100,300),{x:100,y:224},'NPC with art: top of the sprite minus 27');
- assert.deepEqual(at('npc',400,300),{x:400,y:273},'NPC marker without art: 27 above the point');
- assert.deepEqual(at('npc',110,290),{x:100,y:224},'a marker lying on a sprite takes the sprite top');
- assert.deepEqual(at('portal',200,600),{x:200,y:515});
- assert.deepEqual(at('mobs',500,500),{x:500,y:401});
- assert.deepEqual(at('mobs',600,500),{x:600,y:448});
- assert.deepEqual(at('boss',700,500),{x:700,y:404});
- assert.deepEqual(at('scenery',340,130),{x:340,y:72},'object with art: top edge minus 28, centred');
- assert.deepEqual(at('scenery',800,700),{x:800,y:673},'object without art: 27 above the point');
- assert.deepEqual(questMarkPosition(map,{x:50,y:400,legacy:true}),{x:50,y:332},'built-in spot keeps 68');
+// Wykrzyknik stoi w zapisanym punkcie, czyli tam, gdzie żółta kropka w kreatorze, niezależnie od typu celu.
+test('quest exclamation stands exactly on the saved point, like the yellow dot in the creator',()=>{
+ const map={id:'banditLand',width:464,height:1200,markers:[{kind:'npc',x:100,y:300,art:'assets/npc.png',height:49}],portals:[{x:200,y:600}],scenery:[{x:321,y:1030,width:104,height:89,art:'assets/camp.png'}]};
+ for(const [kind,x,y] of [['free',250,260],['scenery',373,1074],['scenery',321,1030],['npc',100,300],['portal',200,600],['mobs',380,350],[undefined,772,209],[null,10,20]])
+  assert.deepEqual(questMarkPosition(map,{x,y,targetKind:kind}),{x,y},String(kind));
+});
+
+test('built-in spots keep the main offset above the NPC and the creator shows the dot there',()=>{
+ assert.deepEqual(questMarkPosition({id:'forest'},{x:50,y:400,legacy:true}),{x:50,y:332});
  assert.deepEqual(questMarkPosition({id:'laguna'},{x:838,y:550,legacy:true}),{x:838,y:459});
- assert.deepEqual(questMarkPosition(map,{x:300,y:100}),{x:340,y:72},'old save without a type: building corner resolves to the building like in main');
- assert.deepEqual(questMarkPosition(map,{x:900,y:50}),{x:900,y:50},'a target that no longer exists leaves the mark at the saved spot');
+ assert.deepEqual(questMarkPosition({id:'island'},{x:294,y:179,legacy:true,mark:{dx:49,dy:-49}}),{x:343,y:130});
 });
 
 test('built-in quest spots carry the exclamation offsets that main draws',()=>{
@@ -59,5 +50,5 @@ test('built-in quest spots carry the exclamation offsets that main draws',()=>{
  assert.deepEqual(spot('high-tower-journey',0,'highTowerForest',2).mark,{dx:0,dy:-102});
  assert.deepEqual(spot('north-journey',0,'mountainLake',0).mark,{dx:0,dy:-116});
  assert.equal(spot('forest-roshi',0,'forest').mark,undefined);
- assert.deepEqual(questMarkPosition({id:'island'},{x:294,y:179,...spot('island-master-training',0,'island')}),{x:343,y:130});
+ assert.deepEqual(questMarkPosition({id:'island'},{x:294,y:179,legacy:true,...spot('island-master-training',0,'island')}),{x:343,y:130});
 });

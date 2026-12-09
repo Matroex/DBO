@@ -114,7 +114,7 @@ const row=(...children)=>h('div',{className:'gme-row'},...children);
 const frozen=(disabled,...children)=>{const box=h('fieldset',{disabled},...children);box.style.cssText='border:0;padding:0;margin:0;min-width:0';return box;};
 
 export function createContentTabs(app){
- let revision=null,publishedId=null,definitions=[],legacySpot=null,busy=false;
+ let revision=null,publishedId=null,definitions=[],legacySpot=null,markAt=null,busy=false;
  let questId=null,quest=null,questDirty=false,search='',newName='';
  let enemyMap=null,pickupMap=null,pickup=null,pickupId=null,pickupDirty=false;
  const enemyEdits=new Map(),openSteps=new WeakSet();
@@ -170,6 +170,7 @@ export function createContentTabs(app){
  }
  async function load(){
   try{legacySpot=(await import('/legacy-quest-spots.mjs')).legacyQuestSpot;}catch{legacySpot=null;}
+  try{markAt=(await import('/world-visual.mjs')).questMarkPosition;}catch{markAt=null;}
   const published=await app.request(root);
   publishedId=published.revision.id;
   const draft=(await app.request(root+'/drafts')).drafts.find(d=>d.current===true);
@@ -314,7 +315,9 @@ export function createContentTabs(app){
   const map=mapOf(s.mapId);
   if(!map)return help('Mapa etapu nie występuje w szkicu świata.');
   const builtin=!s.point&&legacySpot?.(questId,i,s,s.mapId);
-  const targets=previewTargets(map),shown=s.point??builtin;
+  // Kropka stoi tam, gdzie gra rysuje wykrzyknik; wbudowane miejsca mają go nad NPC jak w main.
+  const spot=builtin&&markAt?markAt({id:s.mapId},{...builtin,legacy:true}):builtin;
+  const targets=previewTargets(map),shown=s.point??(builtin&&{...builtin,x:spot.x,y:spot.y});
   const dots=[...targets,...(shown?[{x:shown.x,y:shown.y,label:'! '+(shown.label??''),color:'#ffc45d',big:true}]:[])];
   const setPoint=(x,y,radius)=>redo(()=>{s.point=pickPoint(map,x,y,radius,s.point?.label);});
   return h('div',{},h('h4',{textContent:'Punkt interakcji'}),
