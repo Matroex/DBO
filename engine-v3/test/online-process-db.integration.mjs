@@ -460,6 +460,12 @@ async function checkBrowser(base,snapshot,pool,playerId){
   const draft=await response.json();
   assert.equal(draft.snapshot.maps.find(m=>m.id===map.id).name,map.name+' — szkic testowy');
   await page.locator('#status').getByText('Zapisano szkic.',{exact:true}).waitFor({state:'visible'});
+  // Konflikt wersji przy zapisie (szkic zmieniony gdzie indziej) nie blokuje już zapisu: zmiany są dołączane i zapisywane ponownie.
+  await page.route('**/api/v1/gm/world-editor/save',route=>route.fulfill({status:409,contentType:'application/json',body:'{"error":"editor_revision_conflict"}'}),{times:1});
+  await definition.fill(JSON.stringify({...map,name:map.name+' — po konflikcie'}));
+  await page.locator('#apply').click();
+  await page.locator('#save').click();
+  await page.locator('#status').getByText('Zapisano szkic. Był zmieniony gdzie indziej, więc Twoje mapy dołączyłem do najnowszej wersji.',{exact:true}).waitFor();
   await page.locator('[data-tab=publish]').click();
   await confirmTwice(page.locator('#publish'));
   await page.locator('#status').getByText('Zapisano kandydata. Aktywny świat pozostaje bez zmian.',{exact:true}).waitFor();

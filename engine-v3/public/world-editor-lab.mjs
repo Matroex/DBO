@@ -18,7 +18,7 @@ const button=(text,onclick,props={})=>make('button',{type:'button',textContent:t
 const para=(text,className='gme-help')=>make('p',{textContent:text,className});
 const fill=(select,rows,value=select.value)=>{select.replaceChildren(...rows.map(([v,label])=>new Option(label,v)));if(rows.some(([v])=>String(v)===String(value)))select.value=value;};
 
-let token=null,project=null,revisionId=null,publicationId=null,publishedRevision=null,activeRevision=null,selected=null,dirty=false,fieldDirty=false,busy=false;
+let token=null,project=null,revisionId=null,publicationId=null,publishedRevision=null,activeRevision=null,selected=null,dirty=false,fieldDirty=false,busy=false,base=null;
 let canApproveGeometry=false,geometryReview=null,tab='maps',stopWalk=null,assigning=false,customAssets=[],liveMaps=new Set();
 const undoStack=[],redoStack=[];
 const ui={tool:'select',tile:0,brushSize:1,brushShape:'organic',height:1,grid:false,zoom:'fit',animation:false,layers:{scenery:true,above:true,markers:true,blocks:false},asset:null,assetKind:'scenery',edge:{style:'forest',mode:'line',size:2,block:true,above:false},portalTo:'',roundBlock:false};
@@ -521,7 +521,7 @@ function portalFields(host,actions,{map,sel,p,edit,text,position,number,pick}){
 }
 
 // --- JSON ---
-el('definition').oninput=()=>{fieldDirty=true;controls();};
+el('definition').oninput=()=>{if(!fieldDirty)status('Edytujesz pole Definicja JSON: kliknij „Zastosuj do szkicu” albo „Odrzuć edycję pola”, wtedy mapa i zapis znów działają.');fieldDirty=true;controls();};
 el('revert').onclick=()=>{renderSettings();controls();};
 el('apply').onclick=()=>{
  try{
@@ -634,6 +634,8 @@ function controls(){
  el('undo').disabled=busy||fieldDirty||!undoStack.length;el('redo').disabled=busy||fieldDirty||!redoStack.length;
  el('apply').disabled=busy||!selected||!fieldDirty;el('revert').disabled=busy||!fieldDirty;
  el('save').disabled=busy||!dirty||fieldDirty;el('save').textContent=dirty?'Zapisz mapy ●':'Zapisz mapy';
+ // Wyszarzony przycisk ma mówić dlaczego.
+ el('save').title=fieldDirty?'Najpierw kliknij „Zastosuj do szkicu” albo „Odrzuć edycję pola” w sekcji Definicja JSON.':!dirty?'Brak zmian do zapisania.':'';
  el('restore').disabled=busy||!el('history').value||dirty||fieldDirty;
  el('publish').disabled=busy||dirty||fieldDirty||!revisionId||revisionId===publishedRevision;
  el('draftReview').disabled=busy||dirty||fieldDirty||!revisionId;
@@ -653,7 +655,7 @@ async function load(){
  liveMaps=new Set(catalog.maps.map(m=>m.id));
  customAssets=[];for(const a of custom.assets)includeAsset(a);
  thumbs.clear();
- project=draft.snapshot;revisionId=draft.revisionId;publicationId=published.publicationId;publishedRevision=published.revisionId;activeRevision=published.activeRevisionId;resetGeometryReview();
+ project=draft.snapshot;base=structuredClone(project);revisionId=draft.revisionId;publicationId=published.publicationId;publishedRevision=published.revisionId;activeRevision=published.activeRevisionId;resetGeometryReview();
  selected=project.maps.some(m=>m.id===selected)?selected:project.maps[0]?.id??null;
  dirty=false;fieldDirty=false;undoStack.length=0;redoStack.length=0;
  await content.load();
@@ -682,11 +684,29 @@ el('undo').onclick=()=>travel(undoStack,redoStack);
 el('redo').onclick=()=>travel(redoStack,undoStack);
 el('save').onclick=()=>void run(async()=>{
  const sel=stage.selection();
- const r=await request(root+'/save',{expectedRevisionId:revisionId,snapshot:project});
- revisionId=r.revisionId;project=r.snapshot;dirty=false;undoStack.length=0;redoStack.length=0;
+ let r,merged=false;
+ try{r=await request(root+'/save',{expectedRevisionId:revisionId,snapshot:project});}
+ catch(e){
+  if(e.status!==409)throw e;
+  // Szkic zmienił się poza tą kartą (publikacja, przywrócenie, inna karta): dołącz moje mapy do najnowszego i zapisz jeszcze raz.
+  if(!await rebase())return;
+  merged=true;r=await request(root+'/save',{expectedRevisionId:revisionId,snapshot:project});
+ }
+ revisionId=r.revisionId;project=r.snapshot;base=structuredClone(project);dirty=false;undoStack.length=0;redoStack.length=0;
  if(tab==='maps'){renderAll();selectElement(sel);}
- status('Zapisano szkic.');await loadHistory();
+ status(merged?'Zapisano szkic. Był zmieniony gdzie indziej, więc Twoje mapy dołączyłem do najnowszej wersji.':'Zapisano szkic.');await loadHistory();
 });
+async function rebase(){
+ const head=await request(root),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),find=(snap,id)=>snap.maps.find(m=>m.id===id);
+ const mine=project.maps.filter(m=>!same(m,find(base,m.id)));
+ const removed=base.maps.filter(b=>!find(project,b.id));
+ const clash=[...mine,...removed].filter(m=>!same(find(base,m.id),find(head.snapshot,m.id)));
+ if(clash.length){status('Te mapy zmieniono też w nowszym szkicu: '+clash.map(m=>mapName(m.id)).join(', ')+'. Zapis wstrzymany, żeby niczego nie nadpisać. Skopiuj swoje zmiany i użyj „Wczytaj ponownie”.');return false;}
+ const next=structuredClone(head.snapshot);
+ next.maps=next.maps.filter(m=>!removed.some(r=>r.id===m.id));
+ for(const m of mine){const i=next.maps.findIndex(x=>x.id===m.id);if(i<0)next.maps.push(structuredClone(m));else next.maps[i]=structuredClone(m);}
+ project=next;base=structuredClone(head.snapshot);revisionId=head.revisionId;return true;
+}
 el('reload').onclick=()=>{
  if((dirty||fieldDirty||content.hasUnsaved())&&!confirmClick('Odrzucić niezapisane zmiany?'))return;
  void run(load);

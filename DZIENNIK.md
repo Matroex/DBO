@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-09 — Claude — kreator map: zapis po konflikcie wersji i wyjaśnienie wyszarzonego zapisu
+- Gałąź i commit: Enginev3, commit z tym wpisem.
+- Zrobione: gdy szkic map zmienił się poza kartą kreatora (publikacja, przywrócenie, druga karta), „Zapisz mapy” kończyło się konfliktem w kółko, a jedyne wyjście to odrzucenie zmian. Teraz kreator pobiera najnowszy szkic, dokłada Twoje zmienione mapy i zapisuje jeszcze raz; gdy te same mapy zmieniono też gdzie indziej, wstrzymuje zapis i wymienia je. Wyszarzony „Zapisz mapy” przy edycji pola Definicja JSON ma podpowiedź, co kliknąć.
+- Pliki: engine-v3/public/world-editor-lab.mjs, engine-v3/test/online-process-db.integration.mjs.
+- Sprawdzone: npm test 547/547; test przeglądarkowy z wymuszonym 409 przy zapisie przechodzi.
+- Zostało / uwagi dla drugiego: ścieżka „te same mapy zmienione w dwóch miejscach” nie ma testu.
+
 ## 2026-12-09 — Claude — walka fabularna: jeden przycisk jak w main
 - Gałąź i commit: Enginev3, commit z tym wpisem.
 - Zrobione: w rozpoczętej walce fabularnej gracz widzi tylko „Walcz”; przycisk z napisem etapu (np. „Łatwizna”) pojawia się dopiero po wygranej, jak w main. Dotyczy każdej walki fabularnej, także etapów z kreatora. Pole w kreatorze „Tekst przycisku” ma przy walce fabularnej opis, że napis pokaże się po wygranej.
