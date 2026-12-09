@@ -22,6 +22,12 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-10 — Claude — Przemiany (Kaioken, SSJ…) ukryte pod mapą i w Technikach
+- Gałąź i commit: Enginev3, commit z tym wpisem.
+- Powód: przemiany mają być odblokowywane dopiero w fabule; na razie ukryte, ale nie usunięte.
+- Zrobione: engine-v3/public/world-forms.mjs — flaga `FORMS_UNLOCKED=false`: pasek „Przemiana postaci” pod mapą i panel „Przemiany” w Technikach się nie pokazują, a przemiana zapisana wcześniej w przeglądarce nie jest stosowana (postać w formie podstawowej). Cały kod, rysowanie i grafiki zostają. Żeby je przywrócić, wystarczy ustawić flagę na `true` (docelowo: zależnie od postępu fabuły).
+- Sprawdzone: na kopii danych serwera 0 przycisków pod mapą i brak sekcji w Technikach; npm test 557; test przeglądarkowy online-process-db (asercja zmieniona na brak paska przemian).
+
 ## 2026-12-09 — Claude — Kreator map: niewidzialne punkty (NPC, Start, Expowisko, Boss, Loch)
 - Gałąź i commit: Enginev3, commit z tym wpisem.
 - Po co: żeby przygotować mapę i dopiero potem przypisać questy do gotowych punktów, bez dublowania postaci (np. na Wyspie Nizin NPC z grafiką + drugi pusty NPC pod spodem).

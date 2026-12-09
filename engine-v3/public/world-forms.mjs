@@ -1,4 +1,7 @@
 /* Visual transformations share the original walk cycle and foot position. */
+// Przemiany czekają na odblokowanie w fabule: dopóki to false, nie ma ich pod mapą ani w Technikach,
+// a zapisana wcześniej przemiana nie działa. Cały kod i grafiki zostają; po włączeniu wracają bez zmian.
+export const FORMS_UNLOCKED=false;
 export function createWorldForms(){
  'use strict';
  const forms = [
@@ -22,7 +25,7 @@ export function createWorldForms(){
   if(owner===next)return;
   owner=next;previous=undefined;
   let saved;try{saved=localStorage.getItem(owner)}catch{}
-  active=forms.find(f=>f.id===saved);
+  active=FORMS_UNLOCKED?forms.find(f=>f.id===saved):undefined;
   entered=-Infinity;pending=false;
  }
  function select(id){
@@ -40,6 +43,7 @@ export function createWorldForms(){
  }
  function selector(id,canvas,onChange){
   useCharacter(id);
+  if(!FORMS_UNLOCKED){const none=document.createElement('div');none.hidden=true;return none;}
   const bar=document.createElement('div');
   bar.className='dbi-map-form';
   bar.setAttribute('role','group');
@@ -67,6 +71,7 @@ export function createWorldForms(){
  const descriptions={kaioken:'Pulsująca czerwona aura.',ssj:'Złote włosy i świetlista aura.',ssj2:'Najeżone złote włosy i błękitne wyładowania.',ssj3:'Długie złote włosy i rozgałęzione błyskawice.',ssj4:'Czerwone futro, czarna grzywa i ognista aura.',ssjb:'Błękitne włosy i turkusowa fala energii.','ssjb-kaioken':'Błękitną energię otacza druga, czerwona aura.','ultra-instinct':'Srebrne włosy i unoszące się drobiny światła.','ultra-ego':'Ametystowe włosy i wyładowania fioletowej energii.'};
  function panel(host,id){
   useCharacter(id);
+  if(!FORMS_UNLOCKED)return null;
   const section=document.createElement('section');section.className='dbi-forms';
   const heading=document.createElement('h3');heading.textContent='Przemiany';
   const list=document.createElement('div');list.className='dbi-form-list';
