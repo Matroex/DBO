@@ -22,6 +22,12 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-09 — Claude — pierwsze wdrożenie na serwer
+- Gałąź i commit: Enginev3, serwer stoi na ac993ff; commit z tym wpisem.
+- Zrobione: gra działa pod https://dobrabajkaonline.pl (VPS OVH, Ubuntu, `compose.online.yaml` w `~/DBO/engine-v3`). Przeniesiona lokalna baza (konta testowe usunięte na serwerze). Rejestracja zamknięta (`DBO_REGISTRATION=closed`).
+- Sprawdzone z zewnątrz: `/api/v1/ready`, `/play`, `/regulamin`, `/prywatnosc` = 200 z ważnym certyfikatem; porty 3000 i 5432 niedostępne.
+- Zostało przed otwarciem rejestracji: dane operatora w `.env` na serwerze, klucz Brevo, kod z telefonu dla admina, kopie poza serwerem, przekierowanie `www`. Logowanie hasłem po SSH już wyłączone (tylko klucz). Od teraz lokalna baza i serwer to osobne bazy: zawartość i mapy zmieniaj świadomie na jednej z nich.
+
 ## 2026-12-09 — Claude — avatar bez pustych boków i bez powiększania
 - Gałąź i commit: Enginev3, commit z tym wpisem.
 - Zrobione: ramka na wyborze postaci jest kwadratem (najwyżej 170 px grafiki), więc avatar ją wypełnia bez rozciągania i przycinania.
