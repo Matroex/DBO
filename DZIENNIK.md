@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-09 — Claude — avatar bez pustych boków i bez powiększania
+- Gałąź i commit: Enginev3, commit z tym wpisem.
+- Zrobione: ramka na wyborze postaci jest kwadratem (najwyżej 170 px grafiki), więc avatar ją wypełnia bez rozciągania i przycinania.
+- W „Profil Postaci” ramka ma teraz najwyżej 172 px (było 440), avatar nie jest powiększany.
+- Pliki: `engine-v3/public/engine-roster.css`, `public/play.css`, `test/online-process-db.integration.mjs`.
+- Sprawdzone: `npm test` 546/546, test przeglądarkowy, widok na osobnej bazie (1200 i 390 px); wdrożone lokalnie, kopia `przed-ramka-listy.dump`, obraz `przed-ramka-listy`; po zmianie profilu ponownie testy i widok, kopia `przed-ramka-profilu.dump`.
+
 ## 2026-12-09 — Claude — gildia jak w main
 - Gałąź i commit: Enginev3, commit z tym wpisem.
 - Zrobione: okno gildii przebudowane na wzór `main` (nagłówek, 10 zakładek, tabela członków z oknem uprawnień, planeta, depozyt, opuszczanie, komunikaty). Status członków z sygnału obecności co 30 s (`POST .../guild/presence`, migracja 115). Widoki są w `public/guild-view.mjs`, style w `engine-guild.css`.

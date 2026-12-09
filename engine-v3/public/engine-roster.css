@@ -57,3 +57,5 @@
 @keyframes creatorDrift{to{transform:scale(1.055) translateY(-10px)}}
 @keyframes creatorFloat{50%{transform:translateY(-8px)}}
 @keyframes creatorPulse{50%{opacity:.45;transform:scale(1.15)}}
+/* Avatar to kwadrat 170×170: ramka też jest kwadratem (bez pustych boków) i nigdy go nie powiększa (172 = 170 + ramka). */
+#roster .portrait{width:min(100%,172px);height:auto;aspect-ratio:1}

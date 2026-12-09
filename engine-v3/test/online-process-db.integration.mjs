@@ -513,17 +513,25 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.locator('#switchCharacter').click();
   await page.locator('#cards .portrait img').waitFor();
   await loaded('#cards .portrait img');
+  // Na liście postaci grafika wypełnia kwadratową ramkę i nie jest powiększana ponad 170 px.
+  const rosterSize=page.viewportSize();
+  for(const [width,height] of [[rosterSize.width,rosterSize.height],[390,844],[900,800]]){
+   await page.setViewportSize({width,height});
+   const [frame,image]=await Promise.all(['#cards .portrait:has(img)','#cards .portrait img'].map(s=>page.locator(s).first().boundingBox()));
+   assert.ok(image.width>=frame.width-3&&image.height>=frame.height-3&&Math.abs(frame.width-frame.height)<1&&image.width<=170.5,JSON.stringify({width,frame,image}));
+  }
+  await page.setViewportSize(rosterSize);
   await page.getByRole('button',{name:'Wejdź do gry',exact:true}).click();
   await page.locator('#hudAvatar img').waitFor();
   await page.locator('#nav').getByText('Postać',{exact:true}).click();
   await page.getByRole('button',{name:'Profil Postaci'}).click();
   await loaded('#profileAvatar img');
-  // Avatar ma wypełniać całe okno na szerokim i wąskim ekranie, a nie siedzieć w kółku na literę.
+  // Avatar ma wypełniać swoją ramkę na szerokim i wąskim ekranie, bez powiększania ponad 170 px.
   const size=page.viewportSize();
   for(const [width,height] of [[size.width,size.height],[390,844],[900,800]]){
    await page.setViewportSize({width,height});
    const [frame,image]=await Promise.all(['.character-portrait-frame:has(#profileAvatar)','#profileAvatar img'].map(s=>page.locator(s).boundingBox()));
-   assert.ok(image.width>=frame.width-4&&image.height>=frame.height-4&&Math.abs(image.width-image.height)<2,JSON.stringify({width,frame,image}));
+   assert.ok(image.width>=frame.width-4&&image.height>=frame.height-4&&Math.abs(image.width-image.height)<2&&image.width<=170.5,JSON.stringify({width,frame,image}));
   }
   await page.setViewportSize(size);
   await confirmTwice(page.locator('#avatarRemove'));
