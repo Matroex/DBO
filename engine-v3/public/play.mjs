@@ -16,7 +16,7 @@ import {isNearWorldEncounter} from '/world-encounter-geometry.mjs';
 import {createWorldForms} from '/world-forms.mjs';
 let inventoryPage=1;
 import {pendingLootBattle,receiveBattleLoot} from '/loot-receipt.mjs';
-import {questGoalView} from '/quest-goal.mjs';
+import {questGoalView,storyFightPending} from '/quest-goal.mjs';
 import {openTowerDialog} from '/tower-dialog.mjs';
 import {remainingSeconds,formatRemaining,activityRefreshDue,battleRefreshDue} from '/activity-clock.mjs';
 const tabStorage=(()=>{try{return sessionStorage;}catch{return null;}})(),characterKey='dboidle_character';
@@ -2429,7 +2429,8 @@ function renderQuest(){
  $('questClimb').hidden=!climbPending;
  $('questClimb').disabled=blocked||!climbPending;
  $('questClimb').textContent=q?.climbButton||'Wspinaj się';
- $('questClaim').hidden=!q?.started||climbPending;
+ // Jak w main: w walce fabularnej jest sam „Walcz”; przycisk z napisem etapu pojawia się dopiero po wygranej.
+ $('questClaim').hidden=!q?.started||climbPending||storyFightPending(q);
  $('questClaim').disabled=blocked||!q?.started||q.counterReady===false||q.requirementReady===false||(upgrade&&(!$('questItem').value||!loaded));
  $('questClaim').textContent=q?.button||'Odbierz etap';
  if(!worldQuestId&&q?.started&&q.requirementReady===false){const note=document.createElement('p');note.textContent='Wymagania etapu nie zostały jeszcze spełnione.';$('questDialog').append(note);}

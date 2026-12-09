@@ -342,7 +342,7 @@ export function createContentTabs(app){
     button('Kopiuj etap',()=>restructure(()=>{const copy=structuredClone(s);steps.splice(i+1,0,copy);openSteps.add(copy);}),{disabled:locked||steps.length>=500}),
     button('Usuń etap',()=>{if(confirmClick(warning+'Usunąć etap '+(i+1)+'?'))redo(()=>{steps.splice(i,1);});},{className:'danger',disabled:locked||steps.length<=1})),
    field('Treść dialogu ({gracz} = nick; wypowiedź zacznij od [Nazwa NPC])',s.dialog,v=>{s.dialog=v;touchQuest();title.textContent=summary(s,i);},{area:true}),
-   fields(field('Tekst przycisku',s.button,v=>{s.button=v;touchQuest();}),
+   fields(field(s.requirement==='story'?'Tekst przycisku po wygranej walce (przed walką gracz widzi „Walcz”)':'Tekst przycisku',s.button,v=>{s.button=v;touchQuest();}),
     field('Mapa etapu',s.mapId,v=>redo(()=>{s.mapId=v;if(s.point){delete s.point;app.status('Usunięto punkt z poprzedniej mapy.');}}),{choices:mapChoices(),pictures:mapPictures}),
     field('Wymaganie',s.requirement,v=>redo(()=>setRequirement(s,v)),{choices:Object.entries(requirementLabels)})),
    requirementFields(s),s.requirement==='story'&&storyFields(s),itemFields(s),rewardFields(s),teleportFields(s)),

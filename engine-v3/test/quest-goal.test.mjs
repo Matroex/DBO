@@ -1,6 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {questGoalView} from '../src/client/quest-goal.mjs';
+import {questGoalView,storyFightPending} from '../src/client/quest-goal.mjs';
+
+test('a story fight shows only Fight until it is won, for every story step',()=>{
+ const step={started:true,requirement:'story',counterReady:false};
+ assert.equal(storyFightPending(step),true);
+ assert.equal(storyFightPending({...step,counterReady:undefined}),true);
+ assert.equal(storyFightPending({...step,counterReady:true}),false);
+ assert.equal(storyFightPending({...step,started:false}),false);
+ assert.equal(storyFightPending({...step,scriptedDefeat:true}),false);
+ assert.equal(storyFightPending({...step,requirement:'kill'}),false);
+ assert.equal(storyFightPending(null),false);
+});
 
 test('a victory from another quest reads like main and never shows 0/1',()=>{
  const q={id:'island-master-training',requirement:'quest-victory',counter:'0',requirementReady:true};

@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-09 — Claude — walka fabularna: jeden przycisk jak w main
+- Gałąź i commit: Enginev3, commit z tym wpisem.
+- Zrobione: w rozpoczętej walce fabularnej gracz widzi tylko „Walcz”; przycisk z napisem etapu (np. „Łatwizna”) pojawia się dopiero po wygranej, jak w main. Dotyczy każdej walki fabularnej, także etapów z kreatora. Pole w kreatorze „Tekst przycisku” ma przy walce fabularnej opis, że napis pokaże się po wygranej.
+- Pliki: `engine-v3/src/client/quest-goal.mjs` (`storyFightPending`), `engine-v3/public/play.mjs`, `engine-v3/public/world-editor-content.mjs`, `engine-v3/test/quest-goal.test.mjs`.
+- Sprawdzone: `npm test` 547/547; test przeglądarkowy całej gry przechodzi; ekran rozmowy w przeglądarce na osobnej kopii z podstawionym etapem walki (przed i po wygranej, także dla identyfikatora z kreatora). Wdrożone lokalnie, na serwer jeszcze nie (właściciel zdecyduje o terminie).
+- Zostało: prawdziwy przebieg walki „Generał żółty” u właściciela.
+
 ## 2026-12-09 — Claude — test obciążenia (lokalna kopia, nie serwer)
 - Gałąź i commit: Enginev3, bez zmian w kodzie; commit z tym wpisem.
 - Zrobione: test na osobnej kopii `compose.online.yaml` (silnik 2 CPU, baza z kopii serwera, wirtualni gracze na mapie świata: obecność co 1,5 s, ruch, mapa, gildia). Skrypt jest teraz w `engine-v3/tools/load-test.mjs` (opis w `docs/online.md`, tylko na lokalnej kopii).

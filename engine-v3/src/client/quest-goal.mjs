@@ -8,6 +8,10 @@ const declined={
  'mountain-town-journey':{0:'Zabójcę'}
 };
 
+// Rozpoczęta walka fabularna bez zwycięstwa: w main jest wtedy sam przycisk „Walcz”, a po wygranej w to samo miejsce
+// wchodzi przycisk z napisem etapu. Dotyczy każdej walki fabularnej, także etapów z kreatora.
+export const storyFightPending=q=>!!q?.started&&q.requirement==='story'&&!q.scriptedDefeat&&q.counterReady!==true;
+
 export function questGoalView(q,{level=1,step=q?.stepIndex,won=q?.counterReady===true}={}){
  if(!q)return null;
  const line=(text,done,enemy=null,label='Wymagania: ')=>({text:label+text,done,enemy});
