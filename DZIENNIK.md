@@ -22,6 +22,24 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-09 — Claude — poczta na serwerze i przekierowanie www
+- Gałąź i commit: Enginev3, commit z tym wpisem.
+- Zrobione: klucz Brevo w `.env` na serwerze (nie w repo); właściciel potwierdza, że maile dochodzą i nie trafiają do spamu. `Caddyfile`: `www` przekierowuje na domenę bez `www`.
+- Pliki: `engine-v3/Caddyfile`, `engine-v3/docs/online.md`.
+- Sprawdzone: `caddy validate` i przekierowanie 301 w tymczasowym kontenerze; na serwer jeszcze nie wdrożone.
+- Uwaga: klucz Brevo wygasa 2027-12-09 albo po 90 dniach bez wysyłki. Po zmianie `Caddyfile` trzeba `--force-recreate proxy`.
+
+## 2026-12-09 — Claude — dane operatora i kopie z serwera na komputer
+- Gałąź i commit: Enginev3, bez zmian w kodzie; wpis w następnym commicie po nim.
+- Zrobione: dane operatora i hostingu wpisane w `.env` na serwerze (nie w repo). Właściciel pobiera świeżą kopię bazy plikiem `pobierz-kopie-z-serwera.cmd` poza repo.
+- Sprawdzone: na `/regulamin` i `/prywatnosc` brak pustych pól; pobrana kopia odtwarza się w osobnej bazie.
+
+## 2026-12-09 — Claude — serwer zaktualizowany do d2fc585
+- Gałąź i commit: Enginev3, serwer stoi na d2fc585; wpis zacommitowany później.
+- Zrobione: aktualizacja serwera po zielonych testach GitHuba (#19), kopia bazy `przed-d2fc585.dump` na serwerze.
+- Sprawdzone: z zewnątrz `/api/v1/ready` i poprawiony `play.mjs`.
+- Wzór aktualizacji (w `~/DBO/engine-v3`): kopia przez usługę `backup`, `git pull --ff-only`, `docker compose -f compose.online.yaml up -d --build --wait`.
+
 ## 2026-12-09 — Claude — komunikat błędu na wyborze postaci i sposób pracy z serwerem
 - Gałąź i commit: Enginev3, commit z tym wpisem.
 - Zrobione: błąd po złym haśle nie zostaje już na ekranie wyboru postaci. Rejestracja na serwerze otwarta dla testerów.
