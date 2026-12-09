@@ -103,8 +103,16 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.getByRole('button',{name:'Utwórz konto',exact:true}).waitFor();
   await page.getByRole('button',{name:'Wróć do logowania',exact:true}).click();
   await page.getByLabel('Zapamiętaj mnie').check();
+  // Błąd po złym haśle nie może zostać na ekranie wyboru postaci po udanym logowaniu.
+  // Odpowiedź podstawiona, żeby nie zużywać limitu logowań z jednego adresu.
+  await page.route('**/api/v1/auth/login',route=>route.fulfill({status:401,json:{error:'invalid_credentials'}}),{times:1});
+  await page.locator('#username').fill('online_player_1');
+  await page.locator('#password').fill('zle-haslo-testowe');
+  await page.locator('#submitButton').click();
+  await page.getByText('Nieprawidłowy login lub hasło.',{exact:true}).waitFor();
   await logInPlayer();
   await page.locator('#counter').getByText('Liczba aktywnych postaci 1/5',{exact:true}).waitFor();
+  assert.equal(await page.locator('#rosterStatus').textContent(),'');
   await page.getByRole('button',{name:'Nowa postać',exact:false}).click();
   const creator=page.getByRole('dialog',{name:'Wybierz rasę wojownika'});
   await creator.waitFor();

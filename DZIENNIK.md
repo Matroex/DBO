@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-09 — Claude — komunikat błędu na wyborze postaci i sposób pracy z serwerem
+- Gałąź i commit: Enginev3, commit z tym wpisem.
+- Zrobione: błąd po złym haśle nie zostaje już na ekranie wyboru postaci. Rejestracja na serwerze otwarta dla testerów.
+- Pliki: `engine-v3/public/play.mjs`, `test/online-process-db.integration.mjs`.
+- Sprawdzone: `npm test` 546/546; test przeglądarkowy przechodzi z poprawką i nie przechodzi bez niej; wdrożone lokalnie, na serwer jeszcze nie.
+- Ustalenia z właścicielem: kod zmieniamy lokalnie na Enginev3 i dopiero po testach aktualizujemy serwer (z kopią bazy). Zawartość z Panelu Twórcy dodawana jest tylko na serwerze. Lokalnej bazy nigdy nie kopiować na serwer; odwrotnie można. Nie edytować plików na serwerze.
+
 ## 2026-12-09 — Claude — pierwsze wdrożenie na serwer
 - Gałąź i commit: Enginev3, serwer stoi na ac993ff; commit z tym wpisem.
 - Zrobione: gra działa pod https://dobrabajkaonline.pl (VPS OVH, Ubuntu, `compose.online.yaml` w `~/DBO/engine-v3`). Przeniesiona lokalna baza (konta testowe usunięte na serwerze). Rejestracja zamknięta (`DBO_REGISTRATION=closed`).
