@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-09 — Claude — gildia jak w main
+- Gałąź i commit: Enginev3, commit z tym wpisem.
+- Zrobione: okno gildii przebudowane na wzór `main` (nagłówek, 10 zakładek, tabela członków z oknem uprawnień, planeta, depozyt, opuszczanie, komunikaty). Status członków z sygnału obecności co 30 s (`POST .../guild/presence`, migracja 115). Widoki są w `public/guild-view.mjs`, style w `engine-guild.css`.
+- Pliki: `engine-v3/public/` (`play.html`, `play.mjs`, `guild-view.mjs`, `engine-guild.css`), `src/server.mjs`, `src/character/guild-*.mjs`, `src/client/player-api.mjs`, `migrations/115_guild_presence.sql`, testy.
+- Sprawdzone: `npm test` 546/546, test bazy gildii, test przeglądarkowy; akcje na dwóch postaciach na kopii bazy; wdrożone lokalnie, kopia `przed-gildia.dump`, obraz `przed-gildia`.
+- Zostało: celowe różnice względem `main`: poczta grupowa działa, zaproszenie po nazwie postaci, drugie kliknięcie zamiast okienka, członkowie widzą swoje awatary i status „Zbanowany”. Nowych zakładek nie obejmuje test przeglądarkowy.
+
 ## 2026-12-08 — Claude — dane operatora w regulaminie z .env
 - Gałąź i commit: Enginev3, commit z tym wpisem.
 - Zrobione: `/regulamin` i `/prywatnosc` wstawiają dane operatora ze zmiennych `DBO_*` (z `.env`); brakujące pole widać na żółto. W HTML są teraz pola `{{...}}`, nie wpisuj tam prawdziwych danych (repozytorium publiczne).

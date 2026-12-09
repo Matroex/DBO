@@ -78,7 +78,7 @@ test('guild lifecycle preserves ownership, permissions, treasury and replay safe
   await assert.rejects(changeGuildEconomy(pool,a.id,leader.id,{action:'upgrade_building',building:'command',expectedLevel:0}),/guild_level_conflict/);
   await pool.query('UPDATE characters SET experience=1000 WHERE id=$1',[leader.id]);
   const xp={action:'deposit_exp',amount:'100',operationId:randomUUID()};
-  await changeGuildEconomy(pool,a.id,leader.id,xp);
+  assert.equal(String((await changeGuildEconomy(pool,a.id,leader.id,xp)).credited),'101');
   assert.equal((await changeGuildEconomy(pool,a.id,leader.id,xp)).replayed,true);
   const {economy}=await guildEconomy(pool,a.id,leader.id);
   assert.equal(economy.zeni,'30');assert.equal(economy.exp,'101');
@@ -92,6 +92,15 @@ test('guild lifecycle preserves ownership, permissions, treasury and replay safe
   const memberRow=roster.body.members.find(m=>m.id===member.id);
   assert.equal(memberRow.contributed_zeni,'0');assert.equal(memberRow.contributed_exp,'0');
   assert.equal((await readGuild(request,'/api/v1/characters/'+member.id+'/guild/members')).status,404);
+  assert.equal(leaderRow.status,'offline');assert.equal(leaderRow.avatar,null);
+  const post={...request,method:'POST'};
+  assert.equal((await readGuild(post,'/api/v1/characters/'+member.id+'/guild/presence')).status,404);
+  assert.equal((await readGuild(post,guildPath+'/presence')).status,200);
+  await pool.query("UPDATE characters SET last_seen_at=now()-interval '8 days' WHERE id=$1",[member.id]);
+  const seen=(await readGuild(request,guildPath+'/members')).body.members;
+  assert.equal(seen.find(m=>m.id===leader.id).status,'online');
+  assert.equal(seen.find(m=>m.id===member.id).status,'away');
+  assert.equal((await guildActivity(pool,a.id,leader.id)).activity.find(x=>x.action==='permissions').target,member.name);
   const {rows:[saved]}=await pool.query("SELECT c.experience,w.balance FROM characters c JOIN wallets w ON w.character_id=c.id AND w.currency_id='zeni' WHERE c.id=$1",[leader.id]);
   assert.equal(saved.experience,'900');assert.equal(saved.balance,'20');
   const {activity}=await guildActivity(pool,a.id,leader.id);

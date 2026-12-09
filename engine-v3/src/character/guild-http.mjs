@@ -7,15 +7,22 @@ import {guildInvites,changeGuildInvite} from './guild-invites.mjs';
 import {updateGuildText} from './guild-notes.mjs';
 import {createGuild} from './guild-create.mjs';
 import {guildBonuses} from './guild-bonuses.mjs';
-const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/guild(?:\/(members|planet|notes|invites|economy|activity|group))?$/i;
+const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/guild(?:\/(members|planet|notes|invites|economy|activity|group|presence))?$/i;
 export function guildHandler(auth,pool){
  return async(req,path)=>{
   const match=pattern.exec(path);if(!match)return null;
   const [,rawId,rawResource]=match,id=rawId.toLowerCase(),resource=rawResource?.toLowerCase();
-  if(req.method!=='GET'&&((resource&&!['notes','invites','members','economy','group'].includes(resource))||req.method!=='POST'))return {status:405,headers:{Allow:resource&&!['notes','invites','members','economy','group'].includes(resource)?'GET':'GET, POST'},body:{error:'method_not_allowed'}};
+  const writable=!resource||['notes','invites','members','economy','group','presence'].includes(resource);
+  if(req.method!=='GET'&&(!writable||req.method!=='POST'))return {status:405,headers:{Allow:writable?'GET, POST':'GET'},body:{error:'method_not_allowed'}};
   const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
   const account=token?await auth.authenticate(token):null;
   if(!account)return {status:401,body:{error:'unauthorized'}};
+  // Sygnał „gracz jest w grze” dla kropki statusu na liście członków. Nie przedłuża sesji.
+  if(resource==='presence'){
+   if(req.method!=='POST')return {status:405,headers:{Allow:'POST'},body:{error:'method_not_allowed'}};
+   const {rowCount}=await pool.query('UPDATE characters SET last_seen_at=now() WHERE id=$1 AND account_id=$2',[id,account.id]);
+   return rowCount?{status:200,body:{ok:true}}:{status:404,body:{error:'not_found'}};
+  }
   if(req.method==='POST'){
    let input;
    try{
@@ -61,7 +68,7 @@ export function guildHandler(auth,pool){
   }
   if(resource){
    if(!row.guild_id)return {status:200,body:{members:[]}};
-   const {rows:members}=await pool.query('SELECT c.id,c.name,c.level,c.race_id,m.permissions,(SELECT COALESCE(sum(d.amount),0)::text FROM guild_deposit_ledger d WHERE d.guild_id=m.guild_id AND d.character_id=c.id AND d.currency=\'zeni\') AS contributed_zeni,(SELECT COALESCE(sum(d.amount),0)::text FROM guild_deposit_ledger d WHERE d.guild_id=m.guild_id AND d.character_id=c.id AND d.currency=\'exp\') AS contributed_exp FROM guild_members m JOIN characters c ON c.id=m.character_id WHERE m.guild_id=$1 AND EXISTS (SELECT 1 FROM guild_members own JOIN characters owner ON owner.id=own.character_id WHERE own.guild_id=m.guild_id AND owner.id=$2 AND owner.account_id=$3) ORDER BY c.level DESC,c.name,c.id',[row.guild_id,id,account.id]);
+   const {rows:members}=await pool.query('SELECT c.id,c.name,c.level,c.race_id,m.permissions,(SELECT COALESCE(sum(d.amount),0)::text FROM guild_deposit_ledger d WHERE d.guild_id=m.guild_id AND d.character_id=c.id AND d.currency=\'zeni\') AS contributed_zeni,(SELECT COALESCE(sum(d.amount),0)::text FROM guild_deposit_ledger d WHERE d.guild_id=m.guild_id AND d.character_id=c.id AND d.currency=\'exp\') AS contributed_exp,(SELECT sha256 FROM character_avatars v WHERE v.character_id=c.id) AS avatar,CASE WHEN (SELECT banned_at FROM accounts a WHERE a.id=c.account_id) IS NOT NULL THEN \'ban\' WHEN c.last_seen_at>now()-interval \'90 seconds\' THEN \'online\' WHEN c.last_seen_at<now()-interval \'7 days\' THEN \'away\' ELSE \'offline\' END AS status FROM guild_members m JOIN characters c ON c.id=m.character_id WHERE m.guild_id=$1 AND EXISTS (SELECT 1 FROM guild_members own JOIN characters owner ON owner.id=own.character_id WHERE own.guild_id=m.guild_id AND owner.id=$2 AND owner.account_id=$3) ORDER BY m.joined_at,c.name,c.id',[row.guild_id,id,account.id]);
    return {status:200,body:{members}};
   }
   const rules=await loadGuildRules(pool);

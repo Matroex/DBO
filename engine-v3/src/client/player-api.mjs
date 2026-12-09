@@ -92,6 +92,7 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=n
   guildEconomy:id=>request(character(id,'/guild/economy')),
   changeGuildEconomy:(id,input)=>post(character(id,'/guild/economy'),input),
   guildPlanet:id=>request(character(id,'/guild/planet')),
+  guildPresence:id=>post(character(id,'/guild/presence'),{}),
   guildNotes:id=>request(character(id,'/guild/notes')),
   saveGuildText:(id,field,text)=>post(character(id,'/guild/notes'),{field,text}),
   skills:id=>request(character(id,'/skills')),

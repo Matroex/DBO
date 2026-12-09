@@ -1,0 +1,199 @@
+// Widoki zakładek gildii o układzie i tekstach z głównej wersji (js/guild.js). Teksty graczy wchodzą tylko jako węzły tekstowe.
+const art='/engine-art/ui/';
+export function h(tag,props={},...children){
+ const node=document.createElement(tag);
+ for(const [key,value] of Object.entries(props)){
+  if(value===undefined||value===null||value===false)continue;
+  if(key.startsWith('on')||key==='checked'||key==='disabled'||key==='value'||key==='readOnly')node[key]=value;
+  else node.setAttribute(key,value===true?'':value);
+ }
+ node.append(...children.flat(3).filter(c=>c!==undefined&&c!==null&&c!==false));
+ return node;
+}
+const num=value=>BigInt(value??0).toLocaleString('pl-PL');
+const decimal=value=>Number(value??0).toLocaleString('pl-PL',{maximumFractionDigits:2});
+const zeni=()=>h('img',{class:'dbi-zeni-icon',src:art+'zeni.png',alt:''});
+const icon=name=>h('img',{src:art+'guild/deposit/'+name,alt:''});
+const initial=name=>String(name??'?').slice(0,1).toLocaleUpperCase('pl');
+export const planetNames={ziemia:'Ziemia',vegeta:'Vegeta',namek:'Namek','mrozny-przyladek':'Mroźny Przylądek','demoniczny-krag':'Demoniczny Krąg'};
+export const buildings={
+ hq:['Kwatera główna','miejsc w gildii'],command:['Centrum Dowodzenia','% do przekazanego EXP'],wars:['Kwatera wojenna','do limitu wojen'],
+ training:['Sala Treningowa','% do rezultatu treningu'],education:['Centrum edukacji','% zdobywanego EXP'],smith:['Kowal','% do szansy ulepszenia'],
+ pantry:['Spiżarnia','% maks. HP'],spirit:['Sala ducha','% maks. KI'],beds:['Sypialnie','HP na cykl regeneracji'],arena:['Arena walki','% do wszystkich statystyk']
+};
+export const rights={grant:'Nadawanie uprawnień',notes:'Edytowanie notatki',upgrade:'Ulepszanie',group:'Wysyłanie wiadomości grupowej',war:'Wypowiadanie wojen',recruit:'Rekrutacja graczy',manage:'Zarządzanie i wypraszanie graczy'};
+export const leaderName=({guild,members})=>members.find(m=>m.id===guild.leaderId)?.name??'Nieznana postać';
+const can=({guild},self,key)=>guild.leaderId===self||(guild.permissions??[]).includes(key);
+const text=(title,line)=>[h('h3',{},title),h('p',{},line)];
+
+export function activityText({action,actor,target,details}){
+ const d=details??{},who=target??'nieznanej postaci';
+ return ({
+  create:actor+' założył(a) gildię.',invite:'Wysłano zaproszenie do '+who+'.',join:actor+' dołączył(a) do gildii.',leave:actor+' opuścił(a) gildię.',
+  promote:'Przekazano przywództwo postaci '+who+'.',kick:'Usunięto członka '+who+'.',permissions:actor+' zmienił(a) uprawnienia: '+who+'.',
+  update_notes:actor+' zmienił(a) notatki.',update_message:actor+' zmienił(a) ogłoszenie.',
+  deposit_zeni:actor+' wpłacił(a) '+d.amount+' Zeni.',deposit_exp:actor+' przekazał(a) '+d.amount+' EXP.',
+  buy_planet:actor+' kupił(a) planetę '+(planetNames[d.planet]??d.planet)+'.',
+  upgrade_building:actor+' rozbudował(a): '+(buildings[d.building]?.[0]??d.building)+' · poziom '+d.level+'.',
+  group_mail:actor+' wysłał(a) wiadomość grupową. Odbiorcy: '+d.recipientCount+'.'
+ })[action]??actor+' · '+action;
+}
+
+function home(data){
+ const {guild,members,notes,activity}=data,leader=leaderName(data);
+ const fact=(value,label)=>h('span',{},h('b',{},value),' '+label);
+ const title=(symbol,label,extra)=>h('h3',{},h('span',{'aria-hidden':'true'},symbol),' '+label,extra);
+ return h('div',{class:'dbi-guild-home'},
+  h('section',{class:'dbi-guild-feature','aria-label':'Centrum gildii'},title('✦','Centrum gildii'),
+   h('div',{class:'dbi-guild-feature-body'},
+    h('div',{class:'dbi-guild-world-image',role:'img','aria-label':'Kosmiczna baza gildii wśród gór i wodospadów'}),
+    h('div',{class:'dbi-guild-feature-info'},h('small',{},'WSPÓLNA BAZA'),h('h4',{},guild.name),
+     h('p',{},'Twoje miejsce wśród wojowników. Organizuj członków, zarządzaj zaproszeniami i korzystaj z dostępnych funkcji gildii.'),
+     h('div',{class:'dbi-guild-feature-facts'},fact(String(members.length),'członków'),fact(guild.tag??'—','skrót gildii'),fact(leader,'przywódca'))))),
+  h('div',{class:'dbi-guild-home-aside'},
+   h('section',{class:'dbi-guild-message'},title('✉','Ogłoszenie gildii'),h('p',{},notes.message??'')),
+   h('aside',{class:'dbi-guild-journal'},title('◷','Dziennik aktywności'),h('div',{class:'dbi-guild-journal-entries'},
+    activity.length?activity.map(a=>h('p',{},h('small',{},new Date(a.created_at).toLocaleString('pl-PL')),h('span',{},activityText(a)))):h('p',{},'Brak wpisów.')))),
+  h('section',{class:'dbi-guild-roster'},title('♟','Członkowie gildii ',h('strong',{},'('+members.length+')')),
+   h('div',{class:'dbi-guild-roster-items'},members.map(m=>h('div',{class:'dbi-guild-roster-person'},
+    h('span',{class:'dbi-guild-roster-avatar'},initial(m.name)),h('b',{},m.name),h('small',{},m.id===guild.leaderId?'Przywódca':'Członek'))))));
+}
+
+const statuses={online:'Aktywny',offline:'Nieaktywny',away:'Nieaktywny dłużej niż 7 dni',ban:'Zbanowany'};
+function memberDialog(data,m,self,act){
+ const leader=data.guild.leaderId===self,grant=can(data,self,'grant');
+ const boxes=Object.entries(rights).map(([key,label])=>[label,key,h('input',{type:'checkbox',checked:(m.permissions??[]).includes(key),disabled:!grant||!can(data,self,key)})]);
+ const dialog=h('dialog',{class:'guild-member-dialog','aria-label':'Uprawnienia · '+m.name});
+ const reset=()=>boxes.forEach(([,key,box])=>{box.checked=(m.permissions??[]).includes(key);});
+ const done=(question,run)=>()=>{if(act.ask(question)){dialog.close();run();}};
+ // Serwer porównuje pełny zestaw uprawnień, więc zaznaczone pola wyłączone też muszą zostać wysłane.
+ const form=h('form',{class:'guild-right-form',onsubmit:e=>{e.preventDefault();const next=boxes.filter(([,,box])=>box.checked).map(([,key])=>key);dialog.close();act.member('permissions',m.id,next);}},
+  h('fieldset',{},h('legend',{},'Uprawnienia · '+m.name),boxes.map(([label,,box])=>h('label',{},box,label))),
+  h('div',{},
+   grant&&h('button',{type:'submit'},'Zapisz uprawnienia'),
+   can(data,self,'manage')&&h('button',{type:'button',class:'guild-kick',onclick:done('Wyrzucić '+m.name+' z gildii?',()=>act.member('kick',m.id))},'Wyrzuć'),
+   leader&&h('button',{type:'button',onclick:done('Przekazać przywództwo postaci '+m.name+'?',()=>act.member('promote',m.id))},'Przekaż przywództwo')));
+ dialog.onclose=reset;
+ dialog.append(h('button',{type:'button',class:'guild-dialog-close','aria-label':'Zamknij okno',onclick:()=>dialog.close()},'×'),form);
+ return dialog;
+}
+function members(data,self,act){
+ const {guild,members:list}=data,total=Object.keys(rights).length;
+ const rows=list.map(m=>{
+  const count=m.id===guild.leaderId?total:(m.permissions??[]).length;
+  const editable=m.id!==self&&m.id!==guild.leaderId&&(can(data,self,'grant')||can(data,self,'manage'));
+  const dialog=editable?memberDialog(data,m,self,act):null;
+  return h('tr',{},
+   h('td',{},h('span',{class:'guild-member-name'},h('b',{class:'guild-member-avatar'},m.avatar?h('img',{src:'/avatars/'+m.avatar+'.png',alt:''}):initial(m.name)),m.name)),
+   h('td',{},String(m.level)),h('td',{},m.id===guild.leaderId?'Przywódca':'Członek'),
+   // Gra nie przyjmuje wpłat w złocie, więc kolumna pokazuje 0 tak jak w main.
+   h('td',{},'0'),h('td',{},zeni(),num(m.contributed_zeni)),
+   h('td',{},h('span',{class:'guild-right-count',title:count+' z '+total,'aria-label':'Uprawnienia: '+count+' z '+total},Array.from({length:count},()=>h('i')),h('small',{},count+'/'+total))),
+   h('td',{},h('span',{class:'guild-status-dot',role:'img','data-state':m.status,'aria-label':statuses[m.status],title:statuses[m.status]})),
+   h('td',{},dialog&&[h('button',{type:'button','aria-haspopup':'dialog',onclick:()=>dialog.showModal()},'Edytuj'),dialog]));
+ });
+ return [h('h3',{},'Członkowie ('+list.length+')'),h('p',{class:'guild-member-count'},'Liczba członków '+list.length+'/'+guild.capacity),
+  h('div',{class:'guild-member-scroll'},h('table',{class:'guild-member-table'},
+   h('thead',{},h('tr',{},['Postać','Poziom','Ranga w gildii','Wkład w złocie','Wkład w Zeni','Uprawnienia','Status',''].map(label=>h('th',{},label)))),
+   h('tbody',{},rows)))];
+}
+
+function planet(data,self,act){
+ const {economy}=data;
+ const picture=key=>h('img',{class:'gp-orb',src:art+'planets/'+key+'.webp',alt:planetNames[key]});
+ if(!economy.planet){
+  let image=picture('ziemia');
+  const choice=h('select',{'data-gp-choice':true,onchange:()=>{const next=picture(choice.value);image.replaceWith(next);image=next;}},Object.entries(planetNames).map(([key,name])=>h('option',{value:key},name)));
+  return h('section',{class:'gp gp-shop'},h('div',{class:'gp-card gp-picker'},image,h('label',{},'Planety możliwe do zakupu',choice)),
+   h('div',{class:'gp-offer'},h('strong',{},'Gildia aktualnie nie posiada żadnej planety'),
+    h('div',{},'Koszt planety: ',h('b',{},zeni(),economy.planetCost+' Zeni'),
+     h('button',{type:'button',onclick:()=>act.buyPlanet(choice.value,economy.planetCost)},'Kup'))));
+ }
+ const {level}=economy;
+ const bonusCard=next=>{
+  const tier=Math.min(50,level+(next?1:0)),b=next?economy.nextBonuses:economy.levelBonuses,percent=tier>=economy.percentFrom;
+  const rows=[['Maksymalne HP',b.hp||b.hpPct],['Wszystkie statystyki',b.stats||b.statsPct],[percent?'Średnie obrażenia':'Wartość ataku',b.attack||b.damagePct],['Maksymalne KI',b.ki||b.kiPct],['Obrona',b.defensePct],['Poziomy potworów na mapie',b.mobLevel]];
+  const value=(label,v)=>label==='Wartość ataku'?decimal(v)+'–'+decimal(v):decimal(v)+(percent&&label!=='Poziomy potworów na mapie'?'%':'');
+  const maxed=next&&level>=50;
+  return h('section',{class:'gp-card gp-bonus'},h('header',{},maxed?'Poziom maksymalny':next?'Następny poziom · '+tier:'Aktualne bonusy · '+tier),
+   h('ul',{},!maxed&&rows.filter(([,v])=>v).map(([label,v])=>h('li',{},label+' ',h('strong',{},'+'+value(label,v))))));
+ };
+ const objects=(label,keys)=>h('section',{class:'gp-objects gp-card'},h('header',{},label),h('div',{},h('table',{},
+  h('thead',{},h('tr',{},['Nazwa obiektu','Poziom obiektu','','Koszt Zeni','Aktualny bonus'].map(t=>h('th',{},t)))),
+  h('tbody',{},keys.map(key=>{
+   const lvl=economy.buildings[key],config=economy.buildingRules[key],maxed=lvl>=config.maxLevel,[name,unit]=buildings[key];
+   return h('tr',{},h('td',{},name),h('td',{},lvl+'/'+config.maxLevel),
+    // data-pending: ogólne odrysowanie ekranu inaczej włączyłoby ten przycisk z powrotem.
+    h('td',{},h('button',{type:'button',disabled:maxed||!economy.canUpgrade,'data-pending':(maxed||!economy.canUpgrade)&&'1',onclick:()=>act.upgrade(key,name,lvl,config.cost)},maxed?'Maks.':lvl?'Ulepsz':'Kup')),
+    h('td',{},zeni(),config.cost+' Zeni'),h('td',{},'+'+decimal(lvl*config.bonus)+' '+unit));
+  })))));
+ const keys=Object.keys(economy.buildings);
+ return h('section',{class:'gp'},h('div',{class:'gp-overview'},h('div',{class:'gp-card gp-picture'},picture(economy.planet)),
+  h('div',{class:'gp-detail'},h('div',{class:'gp-level'},h('b',{},'Poziom '+level),h('div',{},'Rozwój planety',h('div',{class:'gp-track'}))),
+   h('p',{},'Planeta Gildyjna – Zaplecze badawcze każdej gildii. Rozwijaj i zdobywaj coraz to lepsze i silniejsze wzmocnienia dla gildii jak i jej wszystkich członków.'),
+   h('div',{class:'gp-bonuses'},bonusCard(false),bonusCard(true)))),
+  objects('Obiekty Gildyjne',keys.slice(0,3)),objects('Obiekty Członkowskie',keys.slice(3)));
+}
+
+function deposit({economy},self,act){
+ const badge=()=>icon('exp-badge.svg');
+ const row=(label,...value)=>h('div',{class:'dbi-guild-deposit-ledger-row'},h('span',{class:'dbi-guild-deposit-ledger-label'},label),h('strong',{class:'dbi-guild-deposit-amount'},value));
+ const form=(currency,label,aria)=>{
+  const input=h('input',{name:'amount',inputmode:'numeric',pattern:'[1-9][0-9]{0,39}',maxlength:'40',placeholder:'Ilość do wpisania','aria-label':aria,required:true});
+  return h('form',{class:'dbi-guild-deposit-form','data-deposit':currency,onsubmit:e=>{e.preventDefault();act.deposit(currency,input.value.trim());}},
+   h('label',{class:'dbi-guild-deposit-form-label'},label),input,h('button',{type:'submit'},icon('icon-deposit.svg'),'Wpłać'));
+ };
+ return h('div',{class:'dbi-guild-deposit'},
+  h('aside',{class:'dbi-guild-deposit-sidebar','aria-label':'Sekcja bankowa gildii'},
+   h('div',{class:'dbi-guild-deposit-side-title'},icon('icon-bank.svg'),h('span',{},'Bank klanu')),
+   h('div',{class:'dbi-guild-deposit-side-current','aria-current':'page'},icon('icon-deposit.svg'),h('span',{},'Depozyt gildii'))),
+  h('section',{class:'dbi-guild-deposit-main','aria-labelledby':'dbiGuildDepositHeading'},
+   h('h3',{id:'dbiGuildDepositHeading',class:'dbi-guild-deposit-title'},icon('icon-deposit.svg'),'Aktualny Depozyt Gildii'),
+   h('div',{class:'dbi-guild-deposit-scene'},h('div',{class:'dbi-guild-deposit-ledger'},
+    row('Saldo:',zeni(),h('span',{},num(economy.zeni)),h('small',{},'(Zeni)')),
+    row('Punkty Doświadczenia Planety:',badge(),h('span',{},num(economy.exp))))),
+   h('section',{class:'dbi-guild-deposit-personal'},h('h4',{},'Twoje wpłaty (łącznie)'),h('div',{class:'dbi-guild-deposit-personal-rows'},
+    h('div',{},h('span',{},zeni(),' Zeni'),h('strong',{},num(economy.personalZeni))),
+    h('div',{},h('span',{},badge(),' Punkty doświadczenia'),h('strong',{},num(economy.personalExp))))),
+   h('div',{class:'dbi-guild-deposit-contributions'},
+    form('zeni',['Przekaż ',zeni(),h('span',{},'Zeni')],'Ilość Zeni do wpłaty'),
+    form('exp',['Przekaż doświadczenie ',badge()],'Ilość EXP do przekazania'))));
+}
+
+function invites(data,self,act){
+ const input=h('input',{maxlength:'64',required:true});
+ // Nazwę postaci wpisuje się ręcznie: lista wszystkich graczy z loginami (jak w main) ujawniałaby konta.
+ return [h('h3',{},'Zaproszenia'),
+  data.guild.canRecruit?h('form',{class:'dbi-guild-invite',onsubmit:e=>{e.preventDefault();act.invite(input.value.trim());}},h('label',{},'Nazwa postaci do zaproszenia',input),h('button',{type:'submit'},'Wyślij zaproszenie'))
+   :h('p',{},'Do wysyłania zaproszeń potrzebujesz uprawnienia do rekrutacji.'),
+  h('h4',{},'Oczekujące zaproszenia'),data.outgoing.length?data.outgoing.map(i=>h('p',{},i.name)):h('p',{},'Brak oczekujących zaproszeń.')];
+}
+
+function textForm(data,field,value,label,button,rows,act){
+ const area=h('textarea',{rows:String(rows),maxlength:'2000','aria-label':label,readOnly:!data.notes.editable});
+ area.value=value;
+ return h('form',{onsubmit:e=>{e.preventDefault();if(data.notes.editable)act.saveText(field,area.value);}},
+  field==='message'?h('label',{},label,area):area,data.notes.editable&&h('button',{type:'submit'},button));
+}
+const notes=(data,self,act)=>[h('h3',{},'Notatki gildii'),textForm(data,'notes',data.notes.notes||data.notes.message||'','Notatki gildii','Zapisz notatki',6,act)];
+const settings=(data,self,act)=>[h('h3',{},'Ustawienia'),h('p',{},'Tag: ['+(data.guild.tag??'—')+'] · Przywódca: '+leaderName(data)),
+ data.notes.editable?textForm(data,'message',data.notes.message??'','Wiadomość wewnętrzna','Zapisz wiadomość',4,act):h('p',{},'Do edycji potrzebujesz uprawnienia do notatek.')];
+
+// Wiadomość grupowa działa w tej wersji (w main to zapowiedź), więc zostaje.
+function group(data,self,act){
+ if(!can(data,self,'group'))return text('Grupowa','Nie masz uprawnień do wysyłania wiadomości grupowych.');
+ const subject=h('input',{maxlength:'200',required:true}),body=h('textarea',{rows:'6',maxlength:'10000',required:true});
+ return [...text('Grupowa','Wiadomość otrzymają pozostali członkowie gildii w swojej poczcie.'),
+  h('form',{class:'dbi-guild-invite',onsubmit:e=>{e.preventDefault();act.groupMail(subject.value.trim(),body.value);}},h('label',{},'Temat',subject),h('label',{},'Treść',body),h('button',{type:'submit'},'Wyślij do członków gildii'))];
+}
+
+const views={home,members,planet,invites,deposit,group,notes,settings,
+ wars:()=>text('Wojny','System wojen gildii dodamy w kolejnym etapie.'),
+ economy:()=>text('Ekonomia','Ekonomia gildii będzie dostępna w przyszłości.')};
+export function guildTabView(tab,data,self,act){return [views[tab](data,self,act)].flat(2);}
+
+export function leaveDialog(leader,onConfirm,onCancel){
+ return h('div',{class:'dbi-guild-dialog'},h('div',{role:'alertdialog','aria-label':'Opuścić gildię?'},h('h3',{},'Opuścić gildię?'),
+  h('p',{},leader?'Gildia zostanie rozwiązana, jeśli jesteś jej jedynym członkiem.':'Utracisz członkostwo w gildii.'),
+  h('button',{type:'button',id:'dbiGuildLeaveYes',onclick:onConfirm},'Potwierdź'),h('button',{type:'button',id:'dbiGuildLeaveNo',onclick:onCancel},'Anuluj')));
+}

@@ -1,0 +1,330 @@
+/* Gildia jak w main: reguły skopiowane z css/style.css, css/realm.css, css/guild-members.css i css/guild-planet.css. */
+.dbi-guild{min-height:510px;background:#0b1b2b;border:1px solid #3c5870;border-radius:6px;padding:20px;color:#c9d9e6;position:relative}
+.dbi-guild-title{text-align:center;font-size:18px;font-weight:800;color:#edca86;border-bottom:1px solid #4b6479;padding:6px 0 18px;margin-bottom:20px}
+.dbi-guild button{background:#193347;color:#f3d9a5;border:1px solid #547086;border-radius:3px;padding:9px 13px;cursor:pointer;font-weight:700}
+.dbi-guild button:hover{background:#28516b}.dbi-guild button.active{background:#826335;color:#fff}
+.dbi-guild input,.dbi-guild select,.dbi-guild textarea{display:block;width:100%;min-width:0;box-sizing:border-box;background:#091b2a;color:#e9e2d5;border:1px solid #526e80;border-radius:3px;padding:10px;font:inherit}
+.dbi-guild label{display:block;font-size:12px;color:#a9c1cf;margin-bottom:14px}.dbi-guild label input,.dbi-guild label select,.dbi-guild label textarea{margin-top:7px}
+.dbi-guild-create-area{display:flex;align-items:flex-start;gap:25px;flex-wrap:wrap}
+.dbi-guild-create{border:1px solid #60778a;background:#10283a;padding:20px;width:min(370px,100%);box-sizing:border-box}.dbi-guild-create h2{margin:0 0 18px;font-size:17px;color:#efcb8e}.dbi-guild-create>button{width:100%;background:#8b693c}
+.dbi-guild-pending{flex:1;min-width:230px;border:1px solid #4b6479;padding:15px}.dbi-guild-pending>div{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:10px 0}
+.dbi-guild-alert{background:#143b36;color:#91e4c0;border:1px solid #427b68;padding:9px 12px}.dbi-guild-alert.error{background:#3c2229;color:#ffb7b7;border-color:#87505b}
+.dbi-guild-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px}.dbi-guild-top small{color:#94aebd}.dbi-guild-top h2{font-size:19px;color:#f0cc90;margin:5px 0}.dbi-guild-top h2 span{font-size:13px;color:#a9b9c7}
+.dbi-guild-tabs{display:flex;flex-wrap:wrap;gap:4px;border:1px solid #587086;padding:5px;margin-bottom:15px}.dbi-guild-tabs button{font-size:12px;padding:8px 10px}
+.dbi-guild-tabcontent{min-height:380px}.dbi-guild-home{display:grid;grid-template-columns:minmax(190px,32%) 1fr;gap:14px}.dbi-guild-journal,.dbi-guild-message{border:1px solid #4b6479;background:#10283a;padding:15px}.dbi-guild-journal{min-height:310px}.dbi-guild h3{font-size:15px;color:#e9c98e;margin:0 0 12px}.dbi-guild-journal p{border-top:1px solid #365267;padding:9px 0;font-size:12px}.dbi-guild-journal small{color:#87a7b8}.dbi-guild-main{min-width:0}.dbi-guild-avatar{display:flex;align-items:center;justify-content:center;width:108px;height:108px;border:1px solid #648094;background:#193c52;color:#e6c68b;font-size:54px;font-weight:800;margin-bottom:12px}.dbi-guild-message{min-height:205px}.dbi-guild-message p{white-space:pre-wrap;overflow-wrap:anywhere}.dbi-guild-list>div{display:flex;align-items:center;gap:10px;border-bottom:1px solid #365267;padding:12px 0;flex-wrap:wrap}.dbi-guild-list span{color:#8cb5c9;margin-right:auto}.dbi-guild-invite{max-width:440px}.dbi-guild-dialog{position:absolute;inset:0;background:#07121de8;display:flex;align-items:center;justify-content:center;z-index:10}.dbi-guild-dialog>div{background:#152b3b;border:1px solid #98733d;padding:24px;max-width:370px}.dbi-guild-dialog button{margin-right:8px}
+@media(max-width:650px){.dbi-guild-home{grid-template-columns:1fr}.dbi-guild-top{align-items:flex-start}.dbi-guild{padding:12px}}
+/* === ASTRALNI WOJOWNICY | GILDIA - DEPOZYT v1 ===
+   Wylacznie wyglad depozytu; nie dotyka mechanik wplat, planet, zakladek i tooltipow. */
+.game.atlas-app .atlas-view #pageBody .dbi-guild-tabcontent:has(>.dbi-guild-deposit){
+ padding:0;overflow:visible;min-width:0;
+ border:0;border-radius:0;background:transparent;box-shadow:none;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-guild-deposit,
+.game.atlas-app .atlas-view #pageBody .dbi-guild-deposit *,
+.game.atlas-app .atlas-view #pageBody .dbi-guild-deposit *::before,
+.game.atlas-app .atlas-view #pageBody .dbi-guild-deposit *::after{box-sizing:border-box}
+.game.atlas-app .atlas-view #pageBody .dbi-guild-deposit{
+ display:grid;grid-template-columns:minmax(155px,205px) minmax(0,1fr);
+ gap:13px;align-items:stretch;width:100%;min-width:0;min-height:570px;
+ font-family:'Segoe UI',Arial,sans-serif;color:#eaf5ff;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-sidebar{
+ position:relative;display:flex;flex-direction:column;align-self:stretch;
+ min-height:510px;padding:12px 7px;
+ border:1px solid #597f9e;border-radius:8px;
+ background:linear-gradient(160deg,#182d49 0%,#0a192d 66%,#071526 100%);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 0 0 3px rgba(7,19,36,.7),0 4px 14px rgba(0,0,0,.23);
+ overflow:hidden;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-sidebar::before{
+ content:'';position:absolute;inset:0 0 auto;height:3px;
+ background:linear-gradient(90deg,transparent,#6fc8ff 30%,#e9a557 62%,transparent);opacity:.8;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-side-title,
+.game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-side-current{
+ position:relative;display:flex;align-items:center;gap:10px;
+ min-width:0;min-height:54px;padding:10px 9px;
+ font-size:clamp(12px,.95vw,15px);font-weight:800;line-height:1.15;
+ color:#e0eeff;text-shadow:0 2px 2px #020a16;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-side-title{
+ border-bottom:1px solid rgba(121,162,199,.35);
+ background:linear-gradient(180deg,rgba(35,61,91,.50),rgba(14,31,50,.08));
+}
+.game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-side-current{
+ margin:5px -6px 0;padding:13px 14px;
+ border:1px solid #f6b765;border-radius:3px;
+ background:linear-gradient(100deg,#8a4218 0%,#b86721 47%,#512414 100%);
+ box-shadow:inset 0 1px 0 #ffe2a088,inset 0 -3px 0 #8d3a0c,0 0 18px #ffa52b5b;
+ clip-path:polygon(0 0,calc(100% - 13px) 0,100% 50%,calc(100% - 13px) 100%,0 100%);
+ color:#fff6e8;font-size:clamp(12px,.9vw,14px);
+}
+.game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-sidebar img{flex:0 0 28px;width:28px;height:28px;object-fit:contain;filter:drop-shadow(0 1px 3px #0005)}
+.game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-main{
+ position:relative;display:flex;flex-direction:column;min-width:0;gap:11px;
+ padding:0 0 13px;
+ border:1px solid #4d779c;border-radius:8px;
+ background:linear-gradient(180deg,#122941 0%,#071b30 100%);
+ box-shadow:inset 0 0 0 2px #061627,inset 0 2px 0 #a4d5f229,0 8px 20px #0005;
+ overflow:hidden;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-main::after{
+ content:'';position:absolute;inset:auto 6px 4px;height:2px;pointer-events:none;
+ background:linear-gradient(90deg,transparent,#4b95c5 18%,#f8b561 50%,#4b95c5 82%,transparent);opacity:.7;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-guild-deposit h3.dbi-guild-deposit-title{
+ display:flex;align-items:center;gap:13px;flex:none;
+ min-height:57px;margin:0;padding:12px clamp(12px,1.4vw,23px);
+ border:0;border-bottom:1px solid #668dab;background:linear-gradient(180deg,#203b59,#122a43);
+ color:#f5f8ff;font:800 clamp(18px,1.6vw,26px)/1.12 'Segoe UI',Arial,sans-serif;
+ text-shadow:0 2px 3px #06101d;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-title img{
+ width:37px;height:33px;object-fit:contain;filter:drop-shadow(0 2px 7px #f8a63977);
+}
+.game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-scene{
+ position:relative;display:flex;align-items:flex-start;min-width:0;min-height:270px;
+ padding:15px clamp(10px,1.2vw,22px);
+ background:
+  linear-gradient(90deg,rgba(8,23,43,.66) 0%,rgba(8,23,43,.28) 50%,rgba(8,23,43,.02) 100%),
+  url('/engine-art/ui/guild/deposit/deposit-vault.webp') center center/cover no-repeat;
+ border-bottom:1px solid #4979a4;
+ box-shadow:inset 0 -38px 36px -38px #061324;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-ledger{
+ position:relative;z-index:1;display:flex;flex-direction:column;
+ width:min(660px,66%);min-width:300px;margin:0;padding:11px 19px;
+ border:1px solid #f2bb76;border-radius:2px;
+ background:linear-gradient(100deg,rgba(10,24,43,.93),rgba(18,33,54,.88) 85%,rgba(25,39,58,.74));
+ box-shadow:inset 0 1px 0 #fff2,0 0 18px #f5a64b33,0 11px 24px #01091688;
+ clip-path:polygon(0 12px,12px 0,calc(100% - 12px) 0,100% 12px,100% calc(100% - 12px),calc(100% - 12px) 100%,12px 100%,0 calc(100% - 12px));
+}
+.game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-ledger::before{
+ content:'';position:absolute;left:2px;bottom:2px;width:50%;height:2px;
+ background:linear-gradient(90deg,#ffbc64,transparent);box-shadow:0 0 10px #ffae48;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-ledger-row{
+ display:flex;align-items:center;gap:9px;flex-wrap:wrap;min-height:65px;
+ padding:10px 3px;border-bottom:1px solid #7190b06b;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-ledger-row:last-child{border-bottom:0}
+.game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-ledger-label{
+ color:#ecf4ff;flex:0 1 auto;font:800 clamp(12px,1.08vw,16px)/1.2 'Segoe UI',Arial,sans-serif;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-amount{
+ display:inline-flex;align-items:center;gap:8px;margin-left:auto;white-space:nowrap;
+ color:#ffc263;font:800 clamp(18px,1.65vw,28px)/1.12 'Segoe UI',Arial,sans-serif;
+ text-shadow:0 2px 3px #010612,0 0 18px #e8a04438;
+ font-variant-numeric:tabular-nums;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-amount img{
+ width:35px;height:35px;max-width:none;object-fit:contain;filter:drop-shadow(0 0 7px #764bff77);
+}
+.game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-ledger-row>small{
+ color:#c9daeb;font:600 11px/1.2 'Segoe UI',sans-serif;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-personal{
+ position:relative;display:flex;flex-direction:column;gap:6px;
+ min-width:0;margin:0 13px;padding:12px 18px 12px 26px;
+ border:1px solid #517b9d;border-radius:6px;
+ background:linear-gradient(100deg,#152f4b,#0a2038 85%);
+ box-shadow:inset 0 1px 0 #e7f8ff18;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-personal::before{
+ content:'';position:absolute;top:12px;bottom:12px;left:13px;width:3px;border-radius:5px;
+ background:linear-gradient(#ffe89a,#ed9132);box-shadow:0 0 9px #ffa63a88;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-personal h4{
+ margin:0 0 2px;color:#f9f5e9;font:800 16px/1.1 'Segoe UI',sans-serif;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-personal-rows{display:flex;flex-direction:column;gap:5px}
+.game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-personal-rows>div{
+ display:flex;align-items:center;gap:15px;flex-wrap:wrap;font:600 13px/1.2 'Segoe UI',sans-serif;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-personal-rows span{
+ display:inline-flex;align-items:center;gap:9px;min-width:185px;color:#ecf4ff;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-personal-rows img{
+ width:25px;height:25px;object-fit:contain;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-personal-rows strong{
+ color:#ffd076;font-size:17px;font-variant-numeric:tabular-nums;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-personal>small{
+ color:#a4bdd0;font:500 11px/1.35 'Segoe UI',sans-serif;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-contributions{
+ display:flex;flex-direction:column;gap:9px;min-width:0;margin:0 13px;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-form{
+ display:grid;grid-template-columns:minmax(200px,1.1fr) minmax(150px,1fr) minmax(130px,.64fr);
+ gap:14px;align-items:center;min-width:0;min-height:72px;margin:0;padding:9px 13px;
+ border:1px solid #507d9f;border-radius:6px;
+ background:linear-gradient(180deg,#17344f,#10233d);
+ box-shadow:inset 0 1px 0 #c8edff22,0 1px 7px #0005;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-guild-deposit label.dbi-guild-deposit-form-label{
+ display:flex;align-items:center;gap:8px;min-width:0;margin:0;
+ color:#f0f4ff;font:800 clamp(12px,1.07vw,17px)/1.2 'Segoe UI',Arial,sans-serif;
+ white-space:normal;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-form-label img{
+ flex:none;width:34px;height:34px;max-width:34px;object-fit:contain;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-guild-deposit .dbi-guild-deposit-form input[name="amount"]{
+ width:100%;min-width:0;max-width:none;height:42px;margin:0;padding:9px 13px;
+ border:1px solid #709ab8;border-radius:6px;
+ background:linear-gradient(180deg,#08192f,#0c2742);
+ box-shadow:inset 0 2px 5px #0008;color:#eef9ff;
+ font:600 14px/1.1 'Segoe UI',Arial,sans-serif;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-guild-deposit .dbi-guild-deposit-form input[name="amount"]::placeholder{color:#adc4d6;opacity:.94}
+.game.atlas-app .atlas-view #pageBody .dbi-guild .dbi-guild-deposit .dbi-guild-deposit-form button[type="submit"]:not(#dbiGuildLeave){
+ display:flex;align-items:center;justify-content:center;gap:12px;
+ min-height:46px;min-width:0;padding:8px 12px;margin:0;
+ border:1px solid #ffe197;border-radius:8px;
+ background:linear-gradient(180deg,#ffce7a,#ff9b31 46%,#db660e 94%);
+ box-shadow:inset 0 2px 0 #fff2c7a3,inset 0 -2px 0 #9d490b,0 0 14px #ff9b2870,0 5px 8px #0007;
+ color:#fff8ef;font:800 17px/1.2 'Segoe UI',Arial,sans-serif;
+ text-shadow:0 1px 2px #6d2d03;
+ white-space:nowrap;cursor:pointer;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-form button[type="submit"] img{
+ width:29px;height:29px;max-width:29px;object-fit:contain;filter:brightness(1.7);
+}
+.game.atlas-app .atlas-view #pageBody .dbi-guild .dbi-guild-deposit .dbi-guild-deposit-form button[type="submit"]:not(#dbiGuildLeave):hover{filter:brightness(1.08)}
+.game.atlas-app .atlas-view #pageBody .dbi-guild .dbi-guild-deposit .dbi-guild-deposit-form button[type="submit"]:not(#dbiGuildLeave):active{transform:translateY(1px)}
+@media(max-width:1230px){
+ .game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-form{grid-template-columns:minmax(135px,.85fr) minmax(140px,1fr) minmax(115px,.62fr);gap:8px}
+ .game.atlas-app .atlas-view #pageBody .dbi-guild-deposit label.dbi-guild-deposit-form-label{font-size:12px;gap:5px}
+ .game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-form-label img{width:27px;height:27px}
+ .game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-ledger{width:min(610px,76%);min-width:0}
+}
+@media(max-width:880px){
+ .game.atlas-app .atlas-view #pageBody .dbi-guild-deposit{grid-template-columns:1fr;gap:10px}
+ .game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-sidebar{min-height:0;flex-direction:row;gap:6px;align-items:stretch;padding:6px 9px}
+ .game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-side-title,
+ .game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-side-current{min-height:40px;flex:1;margin:0;padding:6px 12px;border-bottom:0}
+ .game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-sidebar img{width:24px;height:24px;flex-basis:24px}
+ .game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-main{min-height:0}
+ .game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-scene{min-height:250px}
+}
+@media(max-width:620px){
+ .game.atlas-app .atlas-view #pageBody .dbi-guild-deposit h3.dbi-guild-deposit-title{font-size:17px;min-height:49px;padding:8px 10px}
+ .game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-title img{width:28px;height:27px}
+ .game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-scene{padding:12px;min-height:265px;background-position:62% center}
+ .game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-ledger{width:100%;min-width:0;padding:7px 10px;background:linear-gradient(90deg,#0c223cED,#0a1d34CC)}
+ .game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-ledger-row{min-height:52px;gap:6px;padding:8px 3px}
+ .game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-ledger-label{font-size:12px}
+ .game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-amount{font-size:17px}
+ .game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-amount img{width:27px;height:27px}
+ .game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-personal{margin:0 8px;padding:11px 12px 12px 24px}
+ .game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-personal h4{font-size:14px}
+ .game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-personal-rows span{min-width:0}
+ .game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-contributions{margin:0 8px}
+ .game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-form{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7px;padding:10px}
+ .game.atlas-app .atlas-view #pageBody .dbi-guild-deposit label.dbi-guild-deposit-form-label{grid-column:1/-1;font-size:13px}
+ .game.atlas-app .atlas-view #pageBody .dbi-guild-deposit .dbi-guild-deposit-form input[name="amount"]{height:40px}
+ .game.atlas-app .atlas-view #pageBody .dbi-guild .dbi-guild-deposit .dbi-guild-deposit-form button[type="submit"]:not(#dbiGuildLeave){min-height:40px;font-size:14px;gap:5px}
+ .game.atlas-app .atlas-view #pageBody .dbi-guild-deposit-form button[type="submit"] img{width:22px;height:22px}
+}
+@media(prefers-reduced-motion:reduce){
+ .game.atlas-app .atlas-view #pageBody .dbi-guild-deposit button{transition:none}
+}
+
+#pageBody .dbi-guild-tabcontent{background:linear-gradient(145deg,#1d3046,#0c1929 70%);border:1px solid #866b42;border-radius:7px}
+#pageBody .guild-member-scroll{overflow-x:auto}
+#pageBody .guild-member-table{width:100%;border-collapse:collapse;font:14px/1.45 'Segoe UI',sans-serif;color:#e5eff9}
+.guild-member-table th,.guild-member-table td{text-align:left;padding:10px 12px;border-bottom:1px solid #354c62;white-space:nowrap}
+.guild-member-table th{color:#ffc57c;background:#142739}
+.guild-member-table td{background:linear-gradient(125deg,#20364c,#122235)}
+.guild-member-name,.guild-right-count{display:inline-flex;align-items:center;gap:8px}
+.guild-member-avatar{width:36px;height:36px;border:1px solid #72a1be;display:grid;place-items:center;background:#101e31;color:#ffc57c;border-radius:4px;overflow:hidden}
+.guild-member-avatar img{width:100%;height:100%;object-fit:cover}
+.guild-right-count{gap:3px}.guild-right-count i{display:block;width:4px;height:19px;background:#48da85;transform:skew(-17deg)}
+.guild-right-count small{margin-left:5px;color:#bdcfe0}
+.guild-status-dot{display:inline-block;width:14px;height:14px;border:1px solid #b1c2d2;border-radius:50%;background:#df5151}
+.guild-status-dot[data-state=online]{background:#36d376}.guild-status-dot[data-state=away]{background:#08090b}.guild-status-dot[data-state=ban]{background:#9199a2}
+.guild-right-form fieldset{display:flex;flex-wrap:wrap;gap:8px 18px;margin:0 0 10px;padding:12px;border:1px solid #45647b}
+.guild-right-form legend{color:#ffd39d}.guild-right-form input[type=checkbox]{width:auto;accent-color:#e89942}
+#pageBody .guild-right-form .guild-kick{background:#713136;color:white}
+#pageBody .guild-member-count{margin:8px 0;color:#fff;font-weight:600}
+#pageBody dialog.guild-member-dialog{
+ position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(480px,94vw);max-height:88vh;overflow:auto;
+ padding:20px;border:1px solid #6c8fa9;border-radius:8px;background:linear-gradient(135deg,#203950,#0d1d30);
+ color:#f1f5fb;text-align:left;white-space:normal;box-shadow:0 12px 54px #000b
+}
+#pageBody .guild-member-dialog:not([open]){display:none}
+.guild-member-dialog::backdrop{background:#030b17ba}
+#pageBody .guild-dialog-close{float:right;margin-bottom:8px;font-size:19px}
+#pageBody .guild-member-dialog fieldset{clear:both;display:grid;gap:8px}
+#pageBody .guild-member-dialog label{display:flex;flex-direction:row;margin:0;align-items:center;gap:8px}
+#pageBody .guild-member-dialog form>div{display:flex;flex-wrap:wrap;gap:6px}
+
+.game.atlas-app .atlas-view #pageBody .dbi-guild-tabs button[data-guild-tab="planet"]::before {
+ content: "";
+ mask-image: url("/engine-art/ui/guild/planet-badge.png");
+ -webkit-mask-image: url("/engine-art/ui/guild/planet-badge.png");
+}
+
+/* Size the navigation against the guild panel, including when the sidebar is open. */
+.game.atlas-app .atlas-view #pageBody .dbi-guild {container-type:inline-size}
+.game.atlas-app .atlas-view #pageBody .dbi-guild .dbi-guild-tabs {
+ display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:0;
+ --guild-tab-lip:clamp(7px,.8cqi,12px);
+ width:100%;min-width:0;box-sizing:border-box;overflow:visible;
+}
+.game.atlas-app .atlas-view #pageBody .dbi-guild .dbi-guild-tabs button[data-guild-tab]:is(:enabled,:disabled) {
+ width:calc(100% + var(--guild-tab-lip));min-width:0;max-width:none;box-sizing:border-box;
+ margin:0 0 0 calc(-1 * var(--guild-tab-lip));
+ padding:0 6px;gap:4px;height:46px;min-height:46px;
+ font-size:clamp(12px,1.05cqi,16px);
+}
+.game.atlas-app .atlas-view #pageBody .dbi-guild .dbi-guild-tabs button[data-guild-tab]::before {
+ width:clamp(14px,1.45cqi,21px);height:clamp(14px,1.45cqi,21px);
+}
+@container(width < 1100px){
+ .game.atlas-app .atlas-view #pageBody .dbi-guild .dbi-guild-tabs {grid-template-columns:repeat(5,minmax(0,1fr))}
+}
+@container(width < 560px){
+ .game.atlas-app .atlas-view #pageBody .dbi-guild .dbi-guild-tabs {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+/* Keep the first plate flush at the start of each row. */
+@container(min-width:1100px){
+ .game.atlas-app .atlas-view #pageBody .dbi-guild .dbi-guild-tabs button[data-guild-tab]:is(:enabled,:disabled):nth-child(10n+1){width:100%;margin-left:0}
+}
+@container(560px <= width < 1100px){
+ .game.atlas-app .atlas-view #pageBody .dbi-guild .dbi-guild-tabs button[data-guild-tab]:is(:enabled,:disabled):nth-child(5n+1){width:100%;margin-left:0}
+}
+@container(width < 560px){
+ .game.atlas-app .atlas-view #pageBody .dbi-guild .dbi-guild-tabs button[data-guild-tab]:is(:enabled,:disabled):nth-child(2n+1){width:100%;margin-left:0}
+}
+
+#pageBody .gp{color:#eef5ff;font:15px/1.45 'Segoe UI',sans-serif;container-type:inline-size}
+.gp-card,.gp-level{border:10px solid transparent;border-image:url('/engine-art/ui/guild/panel-rim.png') 13 stretch;background:linear-gradient(140deg,#22394e,#101f31);box-sizing:border-box}
+.gp-shop,.gp-overview{display:grid;grid-template-columns:minmax(0,40fr) minmax(0,60fr);gap:20px}
+.gp-shop{max-width:880px}.gp-shop .gp-picker{position:relative;overflow:hidden}.gp-orb{display:block;width:100%;height:100%;object-fit:contain;background:#061224}
+.gp-picker label{position:absolute;inset:auto 10px 10px;background:#09172de8;padding:8px;color:white;font-weight:600}.gp-picker select{display:block;width:100%;margin-top:5px}
+.gp-offer,.gp-detail{display:flex;flex-direction:column;justify-content:space-between;gap:12px}.gp-offer{padding:10px 0}.gp-offer button{margin-left:18px}
+.gp-picture{aspect-ratio:4/3}.gp-detail p{margin:0}.gp-level{display:flex;align-items:center;gap:16px;padding:4px 10px}.gp-level>b{color:#ffce85;font-size:23px;border:1px solid #e29b43;padding:2px 14px;background:#292426}.gp-level>div{flex:1;text-align:center}.gp-track{height:12px;border:1px solid #749dbb;background:#081827;border-radius:20px;margin-top:3px}
+.gp-bonuses{display:grid;grid-template-columns:1fr 1fr;gap:8px}.gp-bonus{border-width:7px;border-image-source:url('/engine-art/ui/guild/inset-rim.png');border-image-slice:8}.gp header{background:#1b3249 url('/engine-art/ui/guild/panel-heading.webp') center/cover;padding:5px 8px;font-weight:700;border-bottom:1px solid #476781}.gp-bonus:last-child header{color:#ffcd83}.gp-bonus ul{list-style:none;padding:4px;margin:0}.gp-bonus li{display:flex;align-items:center;gap:6px;min-height:23px;font-size:13px}.gp-bonus li img{width:20px;height:19px}
+.gp-objects{margin-top:16px;min-height:145px}.gp-objects header{text-align:center}.gp-objects>div{overflow:auto}.gp-objects table{width:100%;border-collapse:collapse}.gp-objects th,.gp-objects td{text-align:left;padding:7px;font-size:13px}.gp-objects button:disabled{opacity:.55}.gp [data-gp-back]{margin-top:12px}
+@container(max-width:720px){.gp-overview{grid-template-columns:1fr}.gp-picture{max-height:300px}.gp-bonuses{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}}
+@media(max-width:650px){.gp-shop{grid-template-columns:1fr}.gp-picker{max-width:320px}}
+
+#pageBody .gp-picker select[data-gp-choice],
+#pageBody .gp-picker select[data-gp-choice] option {
+ color-scheme:dark;
+ background-color:#102337;
+ color:#f3f8ff;
+}
+#pageBody .gp-picker select[data-gp-choice] option:checked {
+ background-color:#305579;
+ color:#fff;
+}
+@media (forced-colors:active) {
+ #pageBody .gp-picker select[data-gp-choice],
+ #pageBody .gp-picker select[data-gp-choice] option {color:CanvasText;background-color:Canvas}
+}
+
