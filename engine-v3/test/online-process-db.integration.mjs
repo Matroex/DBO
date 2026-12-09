@@ -14,8 +14,9 @@ import {createWorldRuntime} from '../src/battle/world-runtime.mjs';
 import {onlineWorldReady} from '../src/online-runtime.mjs';
 // Nieodwracalne czynności potwierdza drugie kliknięcie w ten sam element, bez okienek przeglądarki.
 async function confirmTwice(locator){
- const element=await locator.elementHandle();
- await element.click();
+ let element=await locator.elementHandle();
+ // Lista (np. areny) odświeża się sama i może wymienić przycisk w trakcie kliknięcia: wtedy bierzemy go od nowa.
+ await element.click({timeout:3000}).catch(async()=>{element=await locator.elementHandle();await element.click();});
  assert.equal(await locator.page().locator('#confirmNotice').count(),1);
  await locator.page().waitForTimeout(800);
  // Lista (np. areny) mogła się w międzyczasie przerysować; liczy się nowy przycisk.
