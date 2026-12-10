@@ -14,7 +14,7 @@ test('global rankings preserve numeric ordering, global positions and public pro
   const [a,b,c]=await Promise.all(accounts.map((account,i)=>chars.create(account.id,{name:'Rank '+suffix+' '+i,raceId:'saiyan'})));
   await pool.query('UPDATE characters SET experience=$2,level=$3 WHERE id=$1',[a.id,'100000000000000000001',3]);
   await pool.query('UPDATE characters SET experience=$2,level=$3 WHERE id=$1',[b.id,'100000000000000000000',5]);
-  await pool.query('UPDATE characters SET experience=$2,level=$3 WHERE id=$1',[c.id,'9',2]);
+  await pool.query('UPDATE characters SET experience=$2,level=$3 WHERE id=$1',[c.id,'9',3]);
   await pool.query('INSERT INTO character_spirit_progress(character_id,level) VALUES($1,8) ON CONFLICT(character_id) DO UPDATE SET level=8',[b.id]);
   const {rows:[revision]}=await pool.query("SELECT id FROM content_revisions WHERE status='published'");
   await pool.query("INSERT INTO battle_records(character_id,revision_id,mode,outcome,rounds,result) VALUES($1,$3,'boss','win',1,'{}'),($1,$3,'boss','loss',1,'{}'),($2,$3,'pvp','win',1,'{}')",[a.id,c.id,revision.id]);
@@ -37,10 +37,11 @@ test('global rankings preserve numeric ordering, global positions and public pro
   assert.deepEqual(points.rows.map(x=>x.id),[c.id,a.id,b.id]);
   assert.deepEqual(points.rows.map(x=>x.value),['10','9','0']);
   const exp=await characterRanking(pool,{category:'exp',query:suffix});
-  assert.deepEqual(exp.rows.map(x=>x.id),[a.id,b.id,c.id]);
-  assert.equal(exp.filtered,'3');assert.equal(exp.rows[0].value,'100000000000000000001');
+  // Wyższy poziom wygrywa z większą liczbą punktów; przy równym poziomie decydują punkty.
+  assert.deepEqual(exp.rows.map(x=>x.id),[b.id,a.id,c.id]);
+  assert.equal(exp.filtered,'3');assert.equal(exp.rows[1].value,'100000000000000000001');
   const filtered=await characterRanking(pool,{category:'exp',query:b.name});
-  assert.equal(filtered.rows[0].rank,exp.rows[1].rank);
+  assert.equal(filtered.rows[0].rank,exp.rows[0].rank);
   assert.equal((await characterRanking(pool,{category:'level',query:suffix})).rows[0].id,b.id);
   assert.equal((await characterRanking(pool,{category:'spirit',query:suffix})).rows[0].id,b.id);
   assert.equal((await characterRanking(pool,{category:'bosses',query:suffix})).rows[0].id,a.id);

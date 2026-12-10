@@ -22,6 +22,23 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-11 — Claude — ranking doświadczenia: najpierw poziom
+- Gałąź i commit: Enginev3, commit z tym wpisem.
+- Przyczyna: ranking sortował po punktach w bieżącym poziomie, więc postać z 5. poziomu mogła być nad postacią z 90.
+- Zrobione: engine-v3/src/character/ranking-http.mjs — w kategorii doświadczenia najpierw poziom, potem punkty; inne kategorie bez zmian. Test ranking-db zaktualizowany.
+- Sprawdzone: ranking-db na jednorazowej bazie, npm test 558. Na serwer jeszcze nie wgrane.
+
+## 2026-12-10 — Claude — zmiany z lokalnego kreatora przeniesione na serwer
+- Gałąź i commit: Enginev3, bez zmian w kodzie; wpis do zacommitowania z następną zmianą.
+- Zrobione: opublikowane na serwerze misje „Powrót Diabła” (nowa), obie „Pierwsza Podróż”, Światowy Turniej oraz NPC na trzech mapach i start przy Zamku. Jednorazowy skrypt poza repo: `C:\Users\mateu\DBO-kopie\przenies-kreator-20261210.mjs`; kopia sprzed zmiany: `serwer-20261210-2347.dump`.
+- Sprawdzone: wcześniej na kopii danych serwera (zawartość zgodna z lokalną, konta i postęp bez zmian); po uruchomieniu `OPUBLIKOWANE` i `/api/v1/ready`.
+- Uwaga: aktualizacja serwera przenosi tylko kod. Zawartość twórz w kreatorze na serwerze; lokalna baza i serwer to osobne światy.
+
+## 2026-12-10 — Claude — serwer zaktualizowany do a64e390
+- Gałąź i commit: Enginev3, serwer stoi na a64e390; wpis do zacommitowania z następną zmianą.
+- Zrobione: aktualizacja serwera po zielonych testach GitHuba, kopia bazy `przed-a64e390.dump` na serwerze, restart Caddy.
+- Sprawdzone z zewnątrz: `/api/v1/ready`, kompresja zstd i odpowiedzi 304 dla kodu i grafik, nowy `play.mjs`, godzina sesji.
+
 ## 2026-12-10 — Claude — Sesja gry: 20 minut → 1 godzina bez aktywności
 - Gałąź i commit: Enginev3, commit z tym wpisem.
 - Zrobione: engine-v3/src/auth/service.mjs (ważność i przedłużanie sesji gry), src/client/player-api.mjs (sessionIdleMs), public/prywatnosc.html (opis czasu sesji), komentarz w play.mjs. Sesja narzędzi (kreator, kowal) bez zmian: 24 h.

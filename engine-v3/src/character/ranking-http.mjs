@@ -3,6 +3,8 @@ const metrics={exp:'c.experience',level:'c.level',bosses:"COALESCE(b.wins,0)",pv
 export async function characterRanking(pool,{category='exp',query='',page=1}={}){
  if(!Object.hasOwn(metrics,category)||typeof query!=='string'||query.length>64||!Number.isSafeInteger(page)||page<1||page>1000000)throw Error('invalid_request');
  const metric=metrics[category];
+ // Doświadczenie to punkty w bieżącym poziomie (po awansie liczą się od nowa), więc najpierw decyduje poziom.
+ const order=category==='exp'?'c.level DESC,c.experience DESC':metric+' DESC,c.level DESC';
  const c=await pool.connect();
  try{
   await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
@@ -14,7 +16,7 @@ export async function characterRanking(pool,{category='exp',query='',page=1}={})
   const alias=Object.hasOwn(counters,category)?counters[category]:null;
   const counterJoin=alias?" LEFT JOIN character_dashboard_metrics "+alias+" ON "+alias+".character_id=c.id AND "+alias+".metric='"+category+"'":"";
   const spiritJoin=category==='spirit'?" LEFT JOIN character_spirit_progress s ON s.character_id=c.id":"";
-  const {rows}=await c.query(`WITH ranked AS (SELECT c.id,c.name,c.level,c.race_id,g.name AS guild_name,g.tag AS guild_tag,(${metric})::text AS value,row_number() OVER (ORDER BY ${metric} DESC,c.level DESC,lower(c.name),c.id)::text AS rank FROM characters c${battleJoin}${counterJoin}${spiritJoin} LEFT JOIN guild_members m ON m.character_id=c.id LEFT JOIN guilds g ON g.id=m.guild_id WHERE c.deleted_at IS NULL) SELECT * FROM ranked WHERE $1='' OR strpos(lower(name),lower($1))>0 ORDER BY rank::bigint LIMIT 20 OFFSET $2`,[query,(page-1)*20]);
+  const {rows}=await c.query(`WITH ranked AS (SELECT c.id,c.name,c.level,c.race_id,g.name AS guild_name,g.tag AS guild_tag,(${metric})::text AS value,row_number() OVER (ORDER BY ${order},lower(c.name),c.id)::text AS rank FROM characters c${battleJoin}${counterJoin}${spiritJoin} LEFT JOIN guild_members m ON m.character_id=c.id LEFT JOIN guilds g ON g.id=m.guild_id WHERE c.deleted_at IS NULL) SELECT * FROM ranked WHERE $1='' OR strpos(lower(name),lower($1))>0 ORDER BY rank::bigint LIMIT 20 OFFSET $2`,[query,(page-1)*20]);
   await c.query('COMMIT');return {category,page,pageSize:20,...counts,rows};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
