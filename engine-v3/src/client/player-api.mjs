@@ -146,9 +146,8 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=n
    let battle=null;
    try{
     battle=(await this.battle(id)).battle;
-    const [position,quests]=await Promise.all([this.position(id),this.quests(id)]);
-    const map=await this.worldMap(id);
-    const [catalog,pickups]=await Promise.all([this.questCatalog(id),this.pickups(id)]);
+    // Wszystko naraz: po kolei każde zapytanie dokładało opóźnienie sieci (np. po przejściu portalem).
+    const [position,quests,map,catalog,pickups]=await Promise.all([this.position(id),this.quests(id),this.worldMap(id),this.questCatalog(id),this.pickups(id)]);
     return {available:true,battle,position:position.position,quests:quests.quests,map:map.map,catalog:catalog.catalog??[],pickups:pickups.pickups??[]};
    }catch(e){
     if(e.status!==404)throw e;

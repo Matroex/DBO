@@ -82,3 +82,15 @@ test('quest talk range matches main and the open dialog closes outside it',()=>{
  const unmarked=at(190);unmarked.map.markers=[];
  assert.equal(talkAnchor(unmarked,anchor),anchor);
 });
+
+import {trackPeers,peerPosition} from '../src/client/movement-input.mjs';
+test('other players glide between presence samples and jump only through portals',()=>{
+ let tracks=trackPeers(new Map(),[{id:'a',x:100,y:100}],1000);
+ assert.deepEqual([peerPosition(tracks.get('a'),1000).x,peerPosition(tracks.get('a'),1500).moving],[100,false]);
+ tracks=trackPeers(tracks,[{id:'a',x:160,y:100}],1500);
+ const mid=peerPosition(tracks.get('a'),1750);
+ assert.deepEqual([mid.x,mid.moving,mid.facing],[130,true,tracks.get('a').facing]);
+ assert.equal(peerPosition(tracks.get('a'),3000).x,160);
+ tracks=trackPeers(tracks,[{id:'a',x:900,y:900}],3000);
+ assert.equal(peerPosition(tracks.get('a'),3000).x,900);
+});

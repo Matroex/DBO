@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-10 — Claude — Szybkość gry: ładowanie, „E” przy chodzeniu, płynni inni gracze
+- Gałąź i commit: Enginev3, commit z tym wpisem.
+- Przyczyny: serwer wysyłał wszystko z `Cache-Control: no-store` i bez kompresji (każde wejście pobierało ponad 12 MB); każdy krok ruchu pobierał z bazy cały snapshot świata; „E” wciśnięte w trakcie kroku (`busy`) przepadało, co przy opóźnieniu sieci zdarzało się prawie zawsze; po portalu zapytania szły po kolei; inni gracze byli odświeżani co 1,5 s bez animacji.
+- Zrobione: server.mjs — kod gry z ETag (`no-cache`, odpowiedzi 304), grafiki `max-age=86400`; Caddyfile — `encode zstd gzip`; world-published-catalog.mjs — snapshot pobierany tylko po zmianie publikacji; play.mjs — „E” czeka na koniec kroku, obecność co 0,5 s z płynnym ruchem (movement-input.mjs: trackPeers/peerPosition); player-api.mjs i refresh() — zapytania równolegle; assets: zeni.png i torebka-fasolek-senzu.png zmniejszone (1,4–1,5 MB → ok. 0,1 MB); world-forms.mjs nie wczytuje grafiki ukrytych przemian.
+- Sprawdzone na kopii danych serwera: move 23→11 ms, world-map 26→18 ms; drugi gracz przesuwa się po 1–2 px na klatkę; „E” przy portalu w trakcie chodzenia działa przy 150 ms opóźnienia; drugie wejście pobiera 76 KB; przez Caddy play.mjs 267→83 KB. npm test 558, test przeglądarkowy online-process-db 2/2.
+- Uwaga: na serwerze po aktualizacji trzeba też zrestartować Caddy (zmieniony Caddyfile). Zostają duże grafiki przy pierwszym wejściu (terrain-v452.webp 4,5 MB, login-background.png 2,2 MB).
+
 ## 2026-12-10 — Claude — Przemiany (Kaioken, SSJ…) ukryte pod mapą i w Technikach
 - Gałąź i commit: Enginev3, commit z tym wpisem.
 - Powód: przemiany mają być odblokowywane dopiero w fabule; na razie ukryte, ale nie usunięte.

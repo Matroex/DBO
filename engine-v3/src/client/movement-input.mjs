@@ -87,3 +87,19 @@ export function worldInteraction({quests=[],portals=[],pickups=[],station=null},
 export function isQuestShortcut(event,{allowShift=false}={}){
  return typeof event?.key==='string'&&event.key.toLowerCase()==='e'&&!event.repeat&&!event.ctrlKey&&!event.altKey&&!event.metaKey&&(allowShift||!event.shiftKey)&&!event.target?.closest?.('input,select,textarea,[contenteditable],dialog');
 }
+
+// Inni gracze: serwer podaje ich pozycje co pół sekundy, więc między odczytami prowadzimy ich płynnie
+// od miejsca, w którym są teraz narysowani, do nowego. Duży przeskok (portal) jest natychmiastowy.
+export function peerPosition(track,now){
+ const t=Math.min(1,Math.max(0,(now-track.start)/track.duration));
+ return {x:track.from.x+(track.to.x-track.from.x)*t,y:track.from.y+(track.to.y-track.from.y)*t,facing:track.facing,moving:t<1&&(track.from.x!==track.to.x||track.from.y!==track.to.y)};
+}
+export function trackPeers(tracks,peers,now){
+ return new Map(peers.map(p=>{
+  const old=tracks.get(p.id),to={x:p.x,y:p.y};
+  const shown=old?peerPosition(old,now):null;
+  const from=shown&&Math.hypot(to.x-shown.x,to.y-shown.y)<=300?{x:shown.x,y:shown.y}:to;
+  const duration=old?Math.min(900,Math.max(250,now-old.start)):1;
+  return [p.id,{from,to,start:now,duration,facing:spriteDirection(from,to,old?.facing??0)}];
+ }));
+}

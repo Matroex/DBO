@@ -18,7 +18,7 @@ export function createWorldForms(){
  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
  const key = id => 'dboidle_map_form_v1_'+(id||'test');
  const chargeBody=new Image();
- chargeBody.src='/engine-art/forms/body-kaioken.png';
+ if(FORMS_UNLOCKED)chargeBody.src='/engine-art/forms/body-kaioken.png';
  let owner, active, previous, entered, pending;
  function useCharacter(id) {
   const next=key(id);

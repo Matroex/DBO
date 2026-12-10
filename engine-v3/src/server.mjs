@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {customAssetHandler,readCustomAsset} from './content/custom-assets.mjs';
 import {worldPresenceHandler} from './battle/world-presence.mjs';
 import {onlineWorldReady,readRuntimeOptions,requestClientIp} from './online-runtime.mjs';
@@ -57,6 +58,15 @@ import {readFile,realpath,readdir} from 'node:fs/promises';
 import {fillLegal} from './legal.mjs';
 import {fileURLToPath} from 'node:url';
 import {resolve,sep,extname} from 'node:path';
+// Pamięć podręczna przeglądarki: bez niej każde wejście do gry pobierało od nowa kod i grafiki map (po kilka MB).
+const ART_CACHE='public, max-age=86400';
+function sendCached(req,res,body,headers,cacheControl){
+ const etag='"'+createHash('sha1').update(body).digest('base64url')+'"';
+ const all={...headers,'Cache-Control':cacheControl,ETag:etag};
+ // Caddy po skompresowaniu odpowiedzi dopisuje do ETag końcówkę -gzip albo -zstd.
+ if(String(req.headers['if-none-match']??'').replace(/-(gzip|zstd)"/g,'"').includes(etag)){res.writeHead(304,all);res.end();return;}
+ res.writeHead(200,{...all,'Content-Length':Buffer.byteLength(body)});res.end(body);
+}
 const playerAssets=new Map([
  ['/play',['play.html','text/html; charset=utf-8']],
  ['/play-start.mjs',['play-start.mjs','text/javascript; charset=utf-8']],
@@ -267,7 +277,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
       const root=await realpath(fileURLToPath(new URL('../../assets/',import.meta.url)));
       const target=await realpath(resolve(root,relative));if(!target.startsWith(root+sep))throw Error('outside assets');
       const image=await readFile(target);
-      res.writeHead(200,{'Content-Type':({'.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.gif':'image/gif','.svg':'image/svg+xml'})[extname(relative).toLowerCase()],'X-Content-Type-Options':'nosniff','Cache-Control':'no-store'});res.end(image);return;
+      const headers={'Content-Type':({'.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.gif':'image/gif','.svg':'image/svg+xml'})[extname(relative).toLowerCase()],'X-Content-Type-Options':'nosniff'};sendCached(req,res,image,headers,ART_CACHE);return;
      }catch{}
     }
     res.writeHead(404,{'Content-Type':'application/json'});res.end(JSON.stringify({error:'asset_not_found'}));return;
@@ -282,7 +292,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
       const target=await realpath(resolve(root,relative));
       if(!target.startsWith(root+sep))throw Error('outside assets');
       const image=await readFile(target);
-      res.writeHead(200,{'Content-Type':type,'X-Content-Type-Options':'nosniff','Cache-Control':'no-store'});res.end(image);return;
+      sendCached(req,res,image,{'Content-Type':type,'X-Content-Type-Options':'nosniff'},ART_CACHE);return;
      }catch{}
     }
     res.writeHead(404,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify({error:'asset_not_found'}));return;
@@ -293,9 +303,10 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
     const [file,type]=asset;
     let body=await readFile(new URL(labAsset?file:'../public/'+file,import.meta.url));
     if(path==='/regulamin'||path==='/prywatnosc')body=fillLegal(body.toString('utf8'),legal);
-    res.writeHead(200,{'Content-Type':type,'X-Content-Type-Options':'nosniff','Cache-Control':'no-store',
-     'Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; frame-ancestors "+(service&&['/smith','/world-editor-lab'].includes(path)&&url.searchParams.get('embedded')==='1'?"'self'":"'none'")+"; form-action 'none'"});
-    res.end(body);
+    const headers={'Content-Type':type,'X-Content-Type-Options':'nosniff',
+     'Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; frame-ancestors "+(service&&['/smith','/world-editor-lab'].includes(path)&&url.searchParams.get('embedded')==='1'?"'self'":"'none'")+"; form-action 'none'"};
+    if(labAsset){res.writeHead(200,{...headers,'Cache-Control':'no-store'});res.end(body);}
+    else sendCached(req,res,body,headers,'no-cache');
     return;
    }
    if(path==='/'&&service&&req.method==='GET'){

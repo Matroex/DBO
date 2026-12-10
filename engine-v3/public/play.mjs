@@ -9,7 +9,7 @@ import {initChat} from '/chat.mjs';
 import {h,guildTabView,leaveDialog,leaderName,planetNames} from '/guild-view.mjs';
 import {storyBattleView} from '/story-battle-view.mjs';
 import {canPlaceCombatMove} from '/combat-placement.mjs';
-import {nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,worldInteraction,questsInRange,talkAnchor,worldCamera,spriteDirection} from '/movement-input.mjs';
+import {nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,worldInteraction,questsInRange,talkAnchor,worldCamera,spriteDirection,trackPeers,peerPosition} from '/movement-input.mjs';
 import {bagPage,canEquip,placeBagCell,bagOccupancy,fitsBag,isTallItem} from '/inventory-view.mjs';
 import {isOpenable,itemArtMarkup,bindTooltip,itemActions,hideItemPopups,setDragging,qualityIndex,planLabel,raceLabel,tooltipMarkup,artSource,QUALITY,positionPopup,esc as escapeHtml} from '/legacy-ui.mjs';
 import {isNearWorldEncounter} from '/world-encounter-geometry.mjs';
@@ -2179,17 +2179,30 @@ function worldImage(path){
 }
 let worldCanvasTransform=null,worldFacing=0,worldWalkUntil=0;
 const reducedWorldMotion=matchMedia('(prefers-reduced-motion: reduce)');
-let presenceView=null,presencePending=false;
+let presenceView=null,presencePending=false,peerTracks=new Map(),peerList='';
+const peersMoving=time=>[...peerTracks.values()].some(t=>peerPosition(t,time).moving);
 function visiblePeers(){return presenceView&&presenceView.character===id()&&presenceView.mapId===world?.map?.id&&performance.now()-presenceView.received<10000?presenceView.peers:[];}
 async function refreshPresence(){
  const character=id(),mapId=world?.map?.id;
  if(presencePending||!character||!mapId||!api.authenticated()||document.hidden||currentPage!=='world')return;
  presencePending=true;
- try{const data=await api.worldPresence(character);if(character===id()&&mapId===world?.map?.id&&data.mapId===mapId&&currentPage==='world')presenceView={character,mapId,peers:data.peers,received:performance.now()};}
+ try{const data=await api.worldPresence(character);if(character===id()&&mapId===world?.map?.id&&data.mapId===mapId&&currentPage==='world'){
+  if(presenceView?.mapId!==mapId||presenceView?.character!==character)peerTracks=new Map();
+  presenceView={character,mapId,peers:data.peers,received:performance.now()};peerTracks=trackPeers(peerTracks,data.peers,performance.now());
+ }}
  catch{presenceView=null;}
- finally{presencePending=false;if(currentPage==='world'&&world?.map){renderWorldOverview();if(!encounterStation)renderWorldRegistry();}}
+ finally{
+  presencePending=false;
+  if(currentPage==='world'&&world?.map){
+   renderWorldOverview();
+   // Listę graczy przebudowujemy tylko, gdy ktoś doszedł albo zniknął (odczyt jest dwa razy na sekundę).
+   const list=JSON.stringify(visiblePeers().map(p=>[p.id,p.name,p.level]));
+   if(list!==peerList){peerList=list;if(!encounterStation)renderWorldRegistry();}
+   if(!worldAnimationFrame&&peersMoving(performance.now()))worldAnimationFrame=requestAnimationFrame(drawWorldStep);
+  }
+ }
 }
-setInterval(()=>{void refreshPresence();},1500);
+setInterval(()=>{void refreshPresence();},500);
 let worldLastPosition=null,worldStepAnimation=null,worldAnimationFrame=0;
 function displayedWorldPosition(position,time){
  const anim=worldStepAnimation;
@@ -2208,7 +2221,7 @@ function drawWorldStep(time){
  if(currentPage!=='world'||document.hidden)return;
  renderWorldOverview();
  const anim=worldStepAnimation;
- if(anim&&anim.to===world?.position&&time<anim.start+anim.duration)worldAnimationFrame=requestAnimationFrame(drawWorldStep);
+ if(anim&&anim.to===world?.position&&time<anim.start+anim.duration||peersMoving(time))worldAnimationFrame=requestAnimationFrame(drawWorldStep);
 }
 function renderWorldOverview(){
  const canvas=$('worldOverview'),ctx=canvas.getContext('2d'),map=world?.map;
@@ -2229,14 +2242,14 @@ function renderWorldOverview(){
  for(const point of [...(map.markers??[]),...points.filter(point=>point.kind!=='player'&&point.kind!=='quest'&&point.kind!=='pickup')]){
   drawWorldMarker(ctx,point,map,worldImage,point.kind==='portal'&&reducedWorldMotion.matches?0:time);
  }
- const characters=[...visiblePeers().map(p=>({...p,kind:'peer'})),...points.filter(point=>point.kind==='player')];
+ const characters=[...visiblePeers().map(p=>({...p,...(peerTracks.has(p.id)?peerPosition(peerTracks.get(p.id),time):{}),kind:'peer'})),...points.filter(point=>point.kind==='player')];
  for(const point of characters){
   const player=point.kind==='player';
   if(dashSprite.complete&&dashSprite.naturalWidth){
-   const frame=player&&time<worldWalkUntil?Math.floor(time/145)%4:0;
+   const frame=(player?time<worldWalkUntil:point.moving)?Math.floor(time/145)%4:0;
    ctx.fillStyle='#14241c88';ctx.beginPath();ctx.ellipse(point.x,point.y+13,11,4,0,0,Math.PI*2);ctx.fill();
    ctx.save();ctx.translate(Math.round(point.x),Math.round(point.y));
-   const facing=player?worldFacing:0;
+   const facing=player?worldFacing:point.facing??0;
    if(!player||!worldForms.draw(ctx,dashSprite,frame,facing,time))ctx.drawImage(dashSprite,frame*80,facing*96,80,96,-20,-34,40,50);
    ctx.restore();
   }
@@ -2464,7 +2477,7 @@ function questTargetName(target){
  const item=(view?.inventory?.items??[]).find(i=>i.definition_id===target);if(item?.definition?.name)return item.definition.name;
  return target;
 }
-async function refresh(){upgradeSelection=null;if(!id()){view=world=null;return;}const character=id(),version=++viewVersion;const next=await api.snapshot(character);const nextWorld=await api.worldSnapshot(character);if(id()!==character||version!==viewVersion)return;view=next;world=nextWorld;lastActivityRefresh=Date.now();lastBattleAttempt=performance.now();openingBattlePollAt=Number.isFinite(world.battle?.openingAttackInMs)?lastBattleAttempt+world.battle.openingAttackInMs:null;battlePollPaused=false;tabStorage?.setItem(characterKey,character);}
+async function refresh(){upgradeSelection=null;if(!id()){view=world=null;return;}const character=id(),version=++viewVersion;const [next,nextWorld]=await Promise.all([api.snapshot(character),api.worldSnapshot(character)]);if(id()!==character||version!==viewVersion)return;view=next;world=nextWorld;lastActivityRefresh=Date.now();lastBattleAttempt=performance.now();openingBattlePollAt=Number.isFinite(world.battle?.openingAttackInMs)?lastBattleAttempt+world.battle.openingAttackInMs:null;battlePollPaused=false;tabStorage?.setItem(characterKey,character);}
 let characterSlots=null;
 function updateSlotPurchase(){
  const payer=characterSlots?.payers.find(row=>row.id===$('slotPayer').value),price=BigInt(characterSlots?.price??50);
@@ -2562,7 +2575,7 @@ async function roster(){
  await refresh();if(id()){void showTrainingPreview();void guildHeartbeat();}
 }
 const dimmed=()=>busy&&!quietRun;
-async function run(fn,quiet=false){if(busy)return;busy=true;quietRun=quiet;render();$('status').textContent='';$('rosterStatus').textContent='';$('gameStatus').textContent='';try{if(battlePollTask)await battlePollTask;await fn();}catch(e){$('status').textContent='Błąd: '+e.message;$('rosterStatus').textContent='Błąd: '+e.message;$('gameStatus').textContent=({bag_slot_occupied:'Przedmiot nie mieści się w wybranym miejscu.',dungeon_level_required:'Wyzwanie Wysokiej Wieży jest dostępne od 50. poziomu.',dungeon_daily_limit:'Dzisiejsze wejście do Wysokiej Wieży zostało wykorzystane.'})[e.message]??'Błąd: '+e.message;if(!api.authenticated()){view=world=null;options('character',[]);}}finally{busy=false;quietRun=false;render();}}
+async function run(fn,quiet=false){if(busy)return;busy=true;quietRun=quiet;render();$('status').textContent='';$('rosterStatus').textContent='';$('gameStatus').textContent='';try{if(battlePollTask)await battlePollTask;await fn();}catch(e){$('status').textContent='Błąd: '+e.message;$('rosterStatus').textContent='Błąd: '+e.message;$('gameStatus').textContent=({bag_slot_occupied:'Przedmiot nie mieści się w wybranym miejscu.',dungeon_level_required:'Wyzwanie Wysokiej Wieży jest dostępne od 50. poziomu.',dungeon_daily_limit:'Dzisiejsze wejście do Wysokiej Wieży zostało wykorzystane.'})[e.message]??'Błąd: '+e.message;if(!api.authenticated()){view=world=null;options('character',[]);}}finally{busy=false;quietRun=false;render();flushInteraction();}}
 // Akcje ekwipunku jak w main działają od ręki: odpowiedź serwera od razu podmienia plecak (bez wygaszania ekranu),
 // a statystyki, portfele i questy dociągamy w tle.
 async function quietAction(send){
@@ -3000,10 +3013,26 @@ function clearMovement(){movementKeys.clear();movementPointers.clear();}
 function movementAllowed({whileBusy=false}={}){return currentPage==='world'&&api.authenticated()&&view&&world?.available&&world.map?.geometryApproved&&world.position&&(whileBusy||!busy)&&!document.hidden&&!view.training&&view.spirit?.session?.status!=='active'&&world.battle?.status!=='running'&&!document.querySelector('dialog[open]');}
 document.addEventListener('keydown',event=>{
  // E to tylko interakcja na mapie (NPC, portal, boss, łup); nie otwiera dziennika misji.
- if(currentPage==='world'&&isQuestShortcut(event,{allowShift:true})&&api.authenticated()&&view&&id()&&!busy&&!document.querySelector('dialog[open]')){
+ if(currentPage==='world'&&isQuestShortcut(event,{allowShift:true})&&api.authenticated()&&view&&id()&&!document.querySelector('dialog[open]')){
   event.preventDefault();
+  // Krok ruchu albo odświeżenie trwa tyle, co odpowiedź serwera: „E” czeka na koniec zamiast przepadać.
+  if(busy)queuedInteraction={skipPickups:event.shiftKey,character:id(),until:performance.now()+3000};
+  else interact(event.shiftKey);
+  return;
+ }
+ const key=directions[event.key.toLowerCase()];
+ if(!key||event.ctrlKey||event.altKey||event.metaKey||event.target.closest?.('input,select,textarea,[contenteditable]')||!movementAllowed({whileBusy:true}))return;
+ event.preventDefault();movementKeys.add(key);scheduleWorldMovement();
+});
+let queuedInteraction=null;
+function flushInteraction(){
+ const queued=queuedInteraction;if(!queued||busy)return;
+ queuedInteraction=null;
+ if(performance.now()<queued.until&&queued.character===id()&&!document.querySelector('dialog[open]'))interact(queued.skipPickups);
+}
+function interact(skipPickups){
   if(!movementAllowed())return;
-  const interaction=nearbyWorldInteraction(event.shiftKey);
+  const interaction=nearbyWorldInteraction(skipPickups);
   if(!interaction)return;
   const {kind,target}=interaction;
   if(kind==='quest'){openWorldQuest(target.questId);return;}
@@ -3012,12 +3041,7 @@ document.addEventListener('keydown',event=>{
   const [select,button]=kind==='portal'?['portalId','portal']:['pickupId','pickupCollect'];
   $(select).value=target.id;
   if(!$(button).disabled)$(button).click();
-  return;
- }
- const key=directions[event.key.toLowerCase()];
- if(!key||event.ctrlKey||event.altKey||event.metaKey||event.target.closest?.('input,select,textarea,[contenteditable]')||!movementAllowed({whileBusy:true}))return;
- event.preventDefault();movementKeys.add(key);scheduleWorldMovement();
-});
+}
 document.addEventListener('keyup',e=>{const key=directions[e.key.toLowerCase()];if(key)movementKeys.delete(key);});
 window.addEventListener('blur',clearMovement);
 document.addEventListener('visibilitychange',clearMovement);
@@ -3055,6 +3079,7 @@ async function walkFromInput(){
  }finally{
   moving=false;busy=false;
   if(currentPage==='world'&&world?.map)renderWorld();
+  flushInteraction();
   scheduleWorldMovement(Math.max(0,worldStepInterval-(performance.now()-start)));
  }
 }

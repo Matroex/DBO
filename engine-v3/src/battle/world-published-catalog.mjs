@@ -3,20 +3,25 @@ import {validateEditableWorld} from './world-map-editor.mjs';
 
 
 // The staged head is not the live world. Only the nearest approved ancestor is active.
-export async function readActiveWorldPublication(c){
- const {rows:[row]}=await c.query(`WITH RECURSIVE lineage AS (
+// Snapshot to cały świat (setki KB), więc przy sprawdzaniu, czy coś się zmieniło, nie pobieramy go.
+const activeSql=withSnapshot=>`WITH RECURSIVE lineage AS (
  SELECT p.id,p.revision_id,p.previous_id,0 AS depth FROM world_editor_publication_head h JOIN world_editor_publications p ON p.id=h.publication_id WHERE h.singleton=true
  UNION ALL
  SELECT p.id,p.revision_id,p.previous_id,l.depth+1 FROM lineage l JOIN world_editor_publications p ON p.id=l.previous_id
- ) SELECT l.id,l.revision_id,r.snapshot,a.approved_map_ids FROM lineage l JOIN world_geometry_approvals a ON a.publication_id=l.id JOIN world_editor_revisions r ON r.id=l.revision_id ORDER BY l.depth LIMIT 1`);
+ ) SELECT l.id,l.revision_id,a.approved_map_ids${withSnapshot?',r.snapshot':''} FROM lineage l JOIN world_geometry_approvals a ON a.publication_id=l.id JOIN world_editor_revisions r ON r.id=l.revision_id ORDER BY l.depth LIMIT 1`;
+export async function readActiveWorldPublication(c){
+ const {rows:[row]}=await c.query(activeSql(true));
  return row??null;
 }
 export function createPublishedWorldCatalog(pool,initial){
  let cachedId=null,cachedCatalog=null;
+ const keyOf=row=>row?row.id+':'+JSON.stringify(row.approved_map_ids??[]):'initial';
  async function catalog(c){
-  const row=await readActiveWorldPublication(c??pool);
-  const id=row?row.id+':'+JSON.stringify(row.approved_map_ids??[]):'initial';
-  if(cachedId===id&&cachedCatalog)return cachedCatalog;
+  if(cachedCatalog){
+   const {rows:[head]}=await (c??pool).query(activeSql(false));
+   if(cachedId===keyOf(head))return cachedCatalog;
+  }
+  const row=await readActiveWorldPublication(c??pool),id=keyOf(row);
   const snapshot=validateEditableWorld(row?.snapshot??await initial());
   const maps=new Map(snapshot.maps.map(({geometry,...map})=>[map.id,{map:withLegacyMapArt(map),geometry}]));
   const geometryFor=id=>{
