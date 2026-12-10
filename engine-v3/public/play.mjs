@@ -3309,7 +3309,7 @@ new ResizeObserver(()=>{
  worldCanvas.width=width;worldCanvas.height=height;renderWorldOverview();
 }).observe(worldFrame);
 
-// Sesja: po 20 min bez akcji gracza wylogowanie; ramka kowala też liczą się jako akcja.
+// Sesja: po godzinie bez akcji gracza wylogowanie; ramka kowala też liczą się jako akcja.
 let hadSession=api.authenticated();
 const watchActivity=target=>{for(const type of ['pointerdown','keydown','wheel'])target?.addEventListener(type,()=>void api.activity(),{capture:true,passive:true});};
 watchActivity(document);

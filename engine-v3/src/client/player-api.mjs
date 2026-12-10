@@ -1,7 +1,7 @@
 // Server-authoritative player transport. Never stores passwords or progression; only the session token, so F5 keeps the player logged in.
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const combatMode=mode=>{if(!['story','pvp'].includes(mode))throw Error('invalid_combat_mode');return mode;};
-export const sessionIdleMs=20*60*1000;
+export const sessionIdleMs=60*60*1000;
 export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=null,now=Date.now}={}){
  const key='dboidle_session';
  let token=null,activeAt=0,touchedAt=0;

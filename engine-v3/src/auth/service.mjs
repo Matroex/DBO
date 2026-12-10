@@ -13,7 +13,7 @@ export class AuthService {
    await db.query('COMMIT');return account;
   }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
  }
- // Sesja gry wygasa po 20 min bez akcji gracza; narzędzia (kreator, kowal) zachowują 24 h.
+ // Sesja gry wygasa po godzinie bez akcji gracza; narzędzia (kreator, kowal) zachowują 24 h.
  async login(login,password,{game=false,code=''}={}){
   if(typeof login!=='string'||login.length>64||typeof password!=='string'||Buffer.byteLength(password)>256)return null;
   const {rows:[account]}=await this.pool.query('SELECT id,password_hash,totp_secret FROM accounts WHERE lower(login)=lower($1)',[login]);
@@ -38,7 +38,7 @@ export class AuthService {
    // Każdy kod działa tylko raz.
    if(step!==null&&!(await db.query('UPDATE accounts SET totp_last_step=$2 WHERE id=$1 AND (totp_last_step IS NULL OR totp_last_step<$2)',[account.id,step])).rowCount)throw Error('invalid_code');
    await db.query('DELETE FROM sessions WHERE account_id=$1 AND expires_at<=now()',[account.id]);
-   await db.query("INSERT INTO sessions(token_hash,account_id,expires_at) VALUES($1,$2,now()+$3::interval)",[hash,account.id,game?'20 minutes':'24 hours']);
+   await db.query("INSERT INTO sessions(token_hash,account_id,expires_at) VALUES($1,$2,now()+$3::interval)",[hash,account.id,game?'1 hour':'24 hours']);
    await db.query('COMMIT');
   }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
   return token;
@@ -51,7 +51,7 @@ export class AuthService {
  // Przedłuża tylko żywą sesję i nigdy jej nie skraca.
  async touch(token){
   let hash;try{hash=sessionHash(token);}catch{return false;}
-  const {rowCount}=await this.pool.query("UPDATE sessions SET expires_at=GREATEST(expires_at,now()+interval '20 minutes') WHERE token_hash=$1 AND expires_at>now()",[hash]);
+  const {rowCount}=await this.pool.query("UPDATE sessions SET expires_at=GREATEST(expires_at,now()+interval '1 hour') WHERE token_hash=$1 AND expires_at>now()",[hash]);
   return rowCount>0;
  }
  async logout(token){

@@ -22,6 +22,11 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-10 — Claude — Sesja gry: 20 minut → 1 godzina bez aktywności
+- Gałąź i commit: Enginev3, commit z tym wpisem.
+- Zrobione: engine-v3/src/auth/service.mjs (ważność i przedłużanie sesji gry), src/client/player-api.mjs (sessionIdleMs), public/prywatnosc.html (opis czasu sesji), komentarz w play.mjs. Sesja narzędzi (kreator, kowal) bez zmian: 24 h.
+- Sprawdzone: npm test 558 (testy sesji zaktualizowane na godzinę).
+
 ## 2026-12-10 — Claude — Szybkość gry: ładowanie, „E” przy chodzeniu, płynni inni gracze
 - Gałąź i commit: Enginev3, commit z tym wpisem.
 - Przyczyny: serwer wysyłał wszystko z `Cache-Control: no-store` i bez kompresji (każde wejście pobierało ponad 12 MB); każdy krok ruchu pobierał z bazy cały snapshot świata; „E” wciśnięte w trakcie kroku (`busy`) przepadało, co przy opóźnieniu sieci zdarzało się prawie zawsze; po portalu zapytania szły po kolei; inni gracze byli odświeżani co 1,5 s bez animacji.
