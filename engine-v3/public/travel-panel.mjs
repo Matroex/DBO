@@ -7,6 +7,8 @@ export function initTravelPanel({api,characterId,onArrive}){
  let state=null,owner=null,category=null,selected=null,arrivesAt=0,timer=0,request=0,pending=false;
  const node=(tag,className,text)=>{const n=document.createElement(tag);if(className)n.className=className;if(text!==undefined)n.textContent=text;return n;};
  const stop=()=>{clearInterval(timer);timer=0;};
+ // render() w play.mjs włącza wszystkie przyciski bez data-pending="1".
+ const lock=(button,off)=>{button.disabled=off;button.dataset.pending=off?'1':'0';};
  function apply(next){
   const flew=state?.travel;
   state=next;stop();
@@ -29,12 +31,12 @@ export function initTravelPanel({api,characterId,onArrive}){
   const name=$('travelTargetName'),info=$('travelTargetInfo'),go=$('travelStart');
   if(state?.travel){
    name.textContent=state.travel.name;info.textContent='Lecisz… zostało '+travelTime(Math.max(0,Math.ceil((arrivesAt-Date.now())/1000)));
-   go.textContent='Anuluj podróż';go.disabled=pending;return;
+   go.textContent='Anuluj podróż';lock(go,pending);return;
   }
   const target=state?.maps.find(m=>m.id===selected);
   name.textContent=target?.name??'Wybierz lokację';
   info.textContent=!state?'':!state.unlocked?'Szybką podróż odblokuje przedmiot Magiczna Chmurka.':!target?'Kliknij punkt na mapie, a potem lokację z listy.':target.id===state.current?'Tu jesteś.':!target.visited?'Jeszcze tu nie byłeś — najpierw dojdź pieszo.':'Czas lotu: '+travelTime(target.seconds);
-  go.textContent='✦ Rozpocznij podróż';go.disabled=pending||!state?.unlocked||!target?.visited||target.id===state.current;
+  go.textContent='✦ Rozpocznij podróż';lock(go,pending||!state?.unlocked||!target?.visited||target.id===state.current);
  }
  function render(){
   const here=state?.maps.find(m=>m.id===state.current)?.category;

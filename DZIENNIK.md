@@ -22,6 +22,11 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-12 — Claude — Poprawka: przycisk „Rozpocznij podróż” włączał się sam
+
+- Gałąź i commit: Enginev3, commit z tym wpisem. Serwer NIE zaktualizowany.
+- `render()` w play.mjs włącza każdy przycisk bez `data-pending="1"`; panel podróży teraz to ustawia. Wykrył to test z przeglądarką na GitHubie (commit 99e3550 ma czerwone testy bazy). Lokalnie przeszły: test z przeglądarką, przywracanie kopii, 566 testów.
+
 ### 2026-12-12 — Claude — Szybka podróż i Magiczna Chmurka
 
 - Gałąź i commit: Enginev3, commit z tym wpisem. Serwer NIE zaktualizowany. Znaczniki na mapie w stylu ilustracji (romb, kropka na szlaku, tabliczka).
