@@ -22,6 +22,11 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-12 — Claude — Skup od graczy: osobna pozycja w menu kreatora
+
+- Gałąź i commit: Enginev3, commit z tym wpisem. Serwer NIE zaktualizowany. Wdrożone lokalnie.
+- Lista „co gracz może sprzedać” (wspólna dla wszystkich handlarzy) przeniesiona z dołu formularza handlarzy do menu „Skup od graczy”. Dane i zapis bez zmian; widok przełącza `data-shop` na `#coreRulesPanel`.
+
 ### 2026-12-12 — Claude — Handlarz NPC (kupno i sprzedaż)
 
 - Gałąź i commit: Enginev3, commit z tym wpisem. Serwer NIE zaktualizowany. Wdrożone lokalnie (migracja 118; kopia bazy `lokalna-przed-handlarzami-20261212.dump`).

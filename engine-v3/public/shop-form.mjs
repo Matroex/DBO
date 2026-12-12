@@ -16,7 +16,7 @@ export function shopForm(host,data,{items=[],artUrl=()=>null,onChange=()=>{}}={}
  const search=(value,write)=>{const input=el('input');input.type='search';input.placeholder='Szukaj przedmiotu…';input.value=value;input.oninput=()=>write(input.value);return input;};
  const matches=(id,query)=>nameOf(id).toLocaleLowerCase('pl').includes(query.trim().toLocaleLowerCase('pl'));
 
- const traders=el('section'),sale=el('section');
+ const traders=el('section','shop-traders'),sale=el('section','shop-sale');
  function renderTraders(){
   const trader=rules.traders.find(t=>t.id===selected);
   const pick=el('select');
@@ -27,7 +27,7 @@ export function shopForm(host,data,{items=[],artUrl=()=>null,onChange=()=>{}}={}
    rules.traders.push({id,name:'Handlarz '+(rules.traders.length+1),greeting:'Witaj! Czego potrzebujesz?',stock:[]});selected=id;changed();renderTraders();
   });
   const top=el('div','shop-bar');top.append(field('Handlarz',pick),add);
-  traders.replaceChildren(el('h3','','1. Handlarze'),top);
+  traders.replaceChildren(el('h3','','Handlarze i ich towar'),top);
   if(!trader){traders.append(el('p','','Dodaj pierwszego handlarza. Potem w edytorze mapy wskaż NPC i wybierz go w polu „Handlarz”.'));return;}
   const title=el('input');title.value=trader.name;title.maxLength=80;title.oninput=()=>{trader.name=title.value;pick.selectedOptions[0].textContent=title.value;changed();};
   const hello=el('textarea');hello.value=trader.greeting;hello.maxLength=500;hello.oninput=()=>{trader.greeting=hello.value;changed();};
@@ -72,7 +72,7 @@ export function shopForm(host,data,{items=[],artUrl=()=>null,onChange=()=>{}}={}
    return line;
   }));
   fill();
-  sale.replaceChildren(el('h3','','2. Co gracz może sprzedać handlarzom'),search(saleSearch,v=>{saleSearch=v;fill();}),list);
+  sale.replaceChildren(el('h3','','Skup od graczy'),el('p','','Jedna lista dla wszystkich handlarzy. Nowe przedmioty pojawiają się tu same.'),search(saleSearch,v=>{saleSearch=v;fill();}),list);
  }
  renderTraders();renderSale();
  host.replaceChildren(traders,sale);
