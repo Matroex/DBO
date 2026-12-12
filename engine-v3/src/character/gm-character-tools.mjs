@@ -61,6 +61,7 @@ async function teleport(client,characterId,mapId){
  if(!destination)throw Error('world_destination_unavailable');
  const {rows:[previous]}=await client.query('SELECT map_id FROM character_world_location WHERE character_id=$1 FOR UPDATE',[characterId]);
  if(!previous)throw Error('world_position_missing');
+ await client.query('DELETE FROM character_travel WHERE character_id=$1',[characterId]);
  const {id,x,y}=destination;
  await client.query('UPDATE character_world_location SET map_id=$2,position_x=$3,position_y=$4,position_at=clock_timestamp(),updated_at=clock_timestamp(),encounter_zone=NULL WHERE character_id=$1',[characterId,id,x,y]);
  return {previousMapId:previous.map_id,mapId:id,name:destination.name,x,y};

@@ -1,3 +1,4 @@
+import {travelling} from './travel.mjs';
 import {loadSmithRules} from '../inventory/smith-experience.mjs';
 import {trainingReward,trainingAttributes,trainingHours,legacyTrainingRules,validateTrainingRules} from './training.mjs';
 import {settleSpiritJob} from './spirit-session.mjs';
@@ -41,7 +42,7 @@ export class TrainingService{
   return this.locked(accountId,id,async(c,hero)=>{
    await settleSpiritJob(c,id,{onlyExpired:true});
    const busy=await c.query("SELECT 1 FROM training_jobs WHERE character_id=$1 AND status='active' UNION ALL SELECT 1 FROM active_world_battles WHERE character_id=$1 AND status='running'",[id]);
-   if(busy.rowCount)throw Error('training_busy');
+   if(busy.rowCount||await travelling(c,id))throw Error('training_busy');
    const {rows:[revision]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
    if(!revision)throw Error('missing_content');
    const {rows:[trainingConfig]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id='training'",[revision.id]);

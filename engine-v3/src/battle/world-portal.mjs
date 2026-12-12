@@ -1,3 +1,4 @@
+import {travelling} from '../character/travel.mjs';
 import {lockWorldGameplay} from './world-gameplay-lock.mjs';
 import {settleSpiritJob} from '../character/spirit-session.mjs';
 import {validateWorldStep} from './world-movement.mjs';
@@ -12,7 +13,7 @@ export async function useVerifiedWorldPortal(pool,{accountId,characterId,portalI
   await lockWorldGameplay(c);
   await settleSpiritJob(c,characterId,{onlyExpired:true});
   const active=await c.query("SELECT EXISTS(SELECT 1 FROM active_world_battles WHERE character_id=$1 AND status='running') OR EXISTS(SELECT 1 FROM training_jobs WHERE character_id=$1 AND status='active') AS busy",[characterId]);
-  if(active.rows[0].busy)throw Error('world_movement_busy');
+  if(active.rows[0].busy||await travelling(c,characterId))throw Error('world_movement_busy');
   const {rows:[loc]}=await c.query('SELECT map_id,position_x,position_y FROM character_world_location WHERE character_id=$1 FOR UPDATE',[characterId]);
   if(!loc||!Number.isFinite(loc.position_x)||!Number.isFinite(loc.position_y))throw Error('world_position_missing');
   const p=await resolvePortal(c,{characterId,mapId:loc.map_id,portalId});

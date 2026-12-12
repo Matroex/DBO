@@ -65,7 +65,7 @@ export class SpiritService{
    const {rows:[state]}=await c.query('SELECT level FROM character_spirit_progress WHERE character_id=$1',[characterId]);
    if(state?.level>=36)throw Error('spirit_max_level');
    const busy=await c.query("SELECT 1 FROM training_jobs WHERE character_id=$1 AND status='active' UNION ALL SELECT 1 FROM active_world_battles WHERE character_id=$1 AND status='running'",[characterId]);
-   if(busy.rowCount)throw Error('spirit_busy');
+   if(busy.rowCount||(await c.query('SELECT settle_travel($1) AS travelling',[characterId])).rows[0]?.travelling)throw Error('spirit_busy');
    const {rows:[config]}=await c.query("SELECT r.id,d.data FROM content_revisions r LEFT JOIN content_definitions d ON d.revision_id=r.id AND d.kind='combat_rules' AND d.definition_id='spirit' WHERE r.status='published'");
    if(!config)throw Error('missing_content');
    const rules=validateSpiritRules(config.data??legacySpiritRules);

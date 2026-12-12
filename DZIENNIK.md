@@ -22,6 +22,17 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-12 — Claude — Szybka podróż i Magiczna Chmurka
+
+- Gałąź i commit: Enginev3, commit z tym wpisem. Serwer NIE zaktualizowany. Znaczniki na mapie w stylu ilustracji (romb, kropka na szlaku, tabliczka).
+- Zrobione: przedmiot `magiczna-chmurka` (slot quest, niesprzedawalny) i reguły `travel` (migracja 116); Aktywności → Szybka podróż: 5 punktów na mapie, lista lokacji z czasem, „!” przy aktywnym queście, odliczanie z anulowaniem. Lot tylko na odwiedzone mapy; w locie nie da się chodzić, walczyć, trenować ani robić questów. Czas: 30 s do sąsiedniej, +60 s za każdą dalszą, dzielony przez szybkość ruchu. Kreator → parametry → „Szybka podróż”: kolejność i kategorie map.
+- Pliki: `src/character/travel.mjs`, `src/content/travel-rules.mjs`, `public/travel-panel.mjs`, `migrations/116_magic_cloud_travel.sql`, `test/travel.test.mjs`.
+- Zostało / uwagi: arena i turniej działają w locie bez zmian. Mapy spoza listy reguł trafiają na koniec jako Expowiska — ustawić kolejność w kreatorze po aktualizacji serwera. Chmurkę trzeba przypisać jako nagrodę questa (kreator) albo nadać z panelu GM.
+
+### 2026-12-12 — Serwer zaktualizowany do 4055c29
+
+- Gałąź i commit: Enginev3, commit z tym wpisem. Serwer: 4055c29 (optymalizacja), kopia sprzed zmiany `przed-4055c29.dump`. Sprawdzone z zewnątrz: ready, modulepreload, grafiki WebP.
+
 ### 2026-12-12 — Optymalizacja serwera: mniej pracy na krok, lżejsze grafiki, szybszy start
 
 - Gałąź i commit: Enginev3, commit z tym wpisem. Serwer NIE zaktualizowany.

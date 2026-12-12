@@ -6,6 +6,7 @@ import {drawWorldGround,drawWorldScenery,drawWorldMarker,mapBadge,questMarkPosit
 import {createPlayerApi} from '/player-api.mjs';
 import {initAccount} from '/account.mjs';
 import {initChat} from '/chat.mjs';
+import {initTravelPanel} from '/travel-panel.mjs';
 import {h,guildTabView,leaveDialog,leaderName,planetNames} from '/guild-view.mjs';
 import {storyBattleView} from '/story-battle-view.mjs';
 import {canPlaceCombatMove} from '/combat-placement.mjs';
@@ -35,6 +36,7 @@ let battlePollTask=null;
 let restoring=false;
 const selectedQuest=()=>world?.catalog?.find(q=>q.id===$('questId').value);
 const id=()=>$('character').value;
+const travelPanel=initTravelPanel({api,characterId:id,onArrive:()=>void run(refresh)});
 function lines(target,values){$(target).replaceChildren(...values.map(value=>{const p=document.createElement('p');p.textContent=value;return p;}));}
 const menuGroups=[['POSTAĆ',[['Pulpit','dashboard'],['Statystyki','stats'],['Profil Postaci','profile'],['Walka','combat'],['Ekwipunek','inventory'],['Misje','quests'],['Aktywności','daily']]],['AKTYWNOŚCI',[['Turniej','tournament'],['Event','event'],['Pole bitwy','arena'],['Trening','training'],['Rozwój Duchowy','spirit'],['Szybka podróż','fast-travel']]],['WZMOCNIENIA',[['Techniki','techniques'],['Umiejętności','skills'],['Smocze kule','dragon-balls'],['Ulepszanie','smith'],['Kowalstwo','smith']]]];
 let currentPage='dashboard',currentLabel='Pulpit',guildRequest=0,worldQuestId=null,worldQuestAnchor=null;
@@ -89,7 +91,7 @@ $('nav').append(worldButton);
 for(const [group,entries] of menuGroups){
  const details=document.createElement('details'),summary=document.createElement('summary');
  summary.textContent=group;details.append(summary);details.open=group==='POSTAĆ';
- for(const [label,page] of entries){const button=document.createElement('button');button.type='button';button.dataset.page=page;button.textContent=label;button.onclick=()=>{showPage(page,label);if(page==='arena'&&currentPage==='arena')void refreshArena();if(page==='tournament'&&currentPage==='tournament')void refreshTournament();if(page==='daily'&&currentPage==='daily')void refreshDaily();};details.append(button);}
+ for(const [label,page] of entries){const button=document.createElement('button');button.type='button';button.dataset.page=page;button.textContent=label;button.onclick=()=>{showPage(page,label);if(page==='arena'&&currentPage==='arena')void refreshArena();if(page==='tournament'&&currentPage==='tournament')void refreshTournament();if(page==='daily'&&currentPage==='daily')void refreshDaily();if(page==='fast-travel'&&currentPage==='fast-travel')travelPanel.show();};details.append(button);}
  $('nav').append(details);
 }
 const guildButton=document.createElement('button');guildButton.type='button';guildButton.dataset.page='guild';guildButton.textContent='GILDIA';guildButton.onclick=()=>{showPage('guild','GILDIA');if(currentPage==='guild')void refreshGuild();};$('nav').append(guildButton);
@@ -2478,7 +2480,7 @@ function questTargetName(target){
  const item=(view?.inventory?.items??[]).find(i=>i.definition_id===target);if(item?.definition?.name)return item.definition.name;
  return target;
 }
-async function refresh(){upgradeSelection=null;if(!id()){view=world=null;return;}const character=id(),version=++viewVersion;const [next,nextWorld]=await Promise.all([api.snapshot(character),api.worldSnapshot(character)]);if(id()!==character||version!==viewVersion)return;view=next;world=nextWorld;lastActivityRefresh=Date.now();lastBattleAttempt=performance.now();openingBattlePollAt=Number.isFinite(world.battle?.openingAttackInMs)?lastBattleAttempt+world.battle.openingAttackInMs:null;battlePollPaused=false;tabStorage?.setItem(characterKey,character);}
+async function refresh(){upgradeSelection=null;if(!id()){view=world=null;return;}const character=id(),version=++viewVersion;const [next,nextWorld]=await Promise.all([api.snapshot(character),api.worldSnapshot(character)]);if(id()!==character||version!==viewVersion)return;view=next;world=nextWorld;lastActivityRefresh=Date.now();travelPanel.ensure();lastBattleAttempt=performance.now();openingBattlePollAt=Number.isFinite(world.battle?.openingAttackInMs)?lastBattleAttempt+world.battle.openingAttackInMs:null;battlePollPaused=false;tabStorage?.setItem(characterKey,character);}
 let characterSlots=null;
 function updateSlotPurchase(){
  const payer=characterSlots?.payers.find(row=>row.id===$('slotPayer').value),price=BigInt(characterSlots?.price??50);

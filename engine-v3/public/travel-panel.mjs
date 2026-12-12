@@ -1,0 +1,72 @@
+// Panel Aktywności → Szybka podróż: punkty kategorii na mapie, lista lokacji i odliczanie lotu.
+const categories={fabularne:'Fabularne',gildyjne:'Gildyjne',miasta:'Miasta',treningowe:'Treningowe',expowiska:'Expowiska'};
+const errors={travel_active:'Postać już leci.',travel_busy:'Najpierw zakończ walkę lub trening.',travel_locked:'Potrzebujesz Magicznej Chmurki.',travel_destination_unavailable:'Ta lokacja jest teraz niedostępna.',travel_not_visited:'Najpierw dojdź tam pieszo.',world_publication_busy:'Mapy są właśnie publikowane. Spróbuj za chwilę.'};
+export const travelTime=seconds=>seconds<60?seconds+' s':Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+' min';
+export function initTravelPanel({api,characterId,onArrive}){
+ const $=id=>document.getElementById(id);
+ let state=null,owner=null,category=null,selected=null,arrivesAt=0,timer=0,request=0,pending=false;
+ const node=(tag,className,text)=>{const n=document.createElement(tag);if(className)n.className=className;if(text!==undefined)n.textContent=text;return n;};
+ const stop=()=>{clearInterval(timer);timer=0;};
+ function apply(next){
+  const flew=state?.travel;
+  state=next;stop();
+  if(next.travel){arrivesAt=Date.now()+next.travel.remainingMs;timer=setInterval(tick,1000);}
+  render();
+  if(flew&&!next.travel&&next.current===flew.mapId)onArrive();
+ }
+ async function call(send){
+  const hero=characterId(),ticket=++request;if(!hero)return;
+  try{const next=await send(hero);if(ticket===request&&hero===characterId()){owner=hero;$('travelStatus').textContent='';apply(next);}}
+  catch(e){if(ticket===request)$('travelStatus').textContent=errors[e.message]??'Nie udało się połączyć z serwerem.';}
+ }
+ const load=()=>call(hero=>api.travel(hero));
+ async function act(send){if(pending)return;pending=true;render();try{await call(send);}finally{pending=false;render();}}
+ function tick(){
+  if(owner!==characterId())return stop();
+  if(Date.now()>=arrivesAt){stop();void load();}else renderDetail();
+ }
+ function renderDetail(){
+  const name=$('travelTargetName'),info=$('travelTargetInfo'),go=$('travelStart');
+  if(state?.travel){
+   name.textContent=state.travel.name;info.textContent='Lecisz… zostało '+travelTime(Math.max(0,Math.ceil((arrivesAt-Date.now())/1000)));
+   go.textContent='Anuluj podróż';go.disabled=pending;return;
+  }
+  const target=state?.maps.find(m=>m.id===selected);
+  name.textContent=target?.name??'Wybierz lokację';
+  info.textContent=!state?'':!state.unlocked?'Szybką podróż odblokuje przedmiot Magiczna Chmurka.':!target?'Kliknij punkt na mapie, a potem lokację z listy.':target.id===state.current?'Tu jesteś.':!target.visited?'Jeszcze tu nie byłeś — najpierw dojdź pieszo.':'Czas lotu: '+travelTime(target.seconds);
+  go.textContent='✦ Rozpocznij podróż';go.disabled=pending||!state?.unlocked||!target?.visited||target.id===state.current;
+ }
+ function render(){
+  const here=state?.maps.find(m=>m.id===state.current)?.category;
+  category??=here??'miasta';
+  for(const point of document.querySelectorAll('#travelPoints [data-category]')){
+   const key=point.dataset.category,list=state?.maps.filter(m=>m.category===key)??[];
+   point.classList.toggle('is-here',key===here);point.classList.toggle('is-selected',key===category);
+   point.setAttribute('aria-pressed',String(key===category));
+   point.querySelector('.dbi-ft-alert').hidden=!list.some(m=>m.quest);
+  }
+  $('travelHere').textContent=state?.currentName?'✦ Jesteś w: '+state.currentName:'';
+  $('travelListTitle').textContent=categories[category];
+  const list=state?.maps.filter(m=>m.category===category)??[];
+  $('travelList').replaceChildren(...list.map(m=>{
+   const row=node('button','dbi-ft-destination'+(m.id===selected?' is-preview':''));row.type='button';
+   const text=node('div');text.append(node('strong','',m.name),node('small','',m.id===state.current?'Tu jesteś':!m.visited?'Nieodwiedzona':travelTime(m.seconds)));
+   row.append(node('span','dbi-ft-location-icon',m.id===state.current?'◆':'◇'),text);
+   if(m.quest){const mark=node('span','dbi-ft-alert','!');mark.title='Aktywny quest';row.append(mark);}
+   row.onclick=()=>{selected=m.id;render();};return row;
+  }));
+  if(state&&!list.length)$('travelList').append(node('p','dbi-ft-side-info','Brak lokacji w tej kategorii.'));
+  renderDetail();
+ }
+ $('travelPoints').onclick=e=>{const point=e.target.closest('[data-category]');if(point){category=point.dataset.category;selected=null;render();}};
+ $('travelStart').onclick=()=>{
+  if(state?.travel)void act(hero=>api.cancelTravel(hero));
+  else if(selected)void act(hero=>api.startTravel(hero,selected));
+ };
+ const reset=()=>{request++;stop();state=null;owner=null;category=null;selected=null;};
+ return {
+  show(){category=null;selected=null;void load();},
+  // Po wybraniu postaci: wznawia odliczanie lotu rozpoczętego przed odświeżeniem strony.
+  ensure(){if(characterId()&&owner!==characterId()){reset();owner=characterId();void load();}}
+ };
+}

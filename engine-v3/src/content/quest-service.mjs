@@ -1,3 +1,4 @@
+import {travelling} from '../character/travel.mjs';
 import {isMigratedNorthPickup} from './north-pickup.mjs';
 import {matchesQuestKill,baseMobId} from './quest-enemy-name.mjs';
 import {recordDailyActivity,countsDailyQuest} from '../character/daily-activities.mjs';
@@ -50,7 +51,7 @@ async function checkLocation(c,characterId,mapId){
 async function checkIdle(c,characterId){
  await settleSpiritJob(c,characterId,{onlyExpired:true});
  const battle=await c.query("SELECT 1 FROM active_world_battles WHERE character_id=$1 AND status='running' UNION ALL SELECT 1 FROM training_jobs WHERE character_id=$1 AND status='active'",[characterId]);
- if(battle.rowCount)throw Error('quest_busy');
+ if(battle.rowCount||await travelling(c,characterId))throw Error('quest_busy');
 }
 async function prerequisite(c,characterId,q){
  if(!q.legacyPrerequisite)return;

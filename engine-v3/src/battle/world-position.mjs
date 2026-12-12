@@ -1,3 +1,4 @@
+import {travelling} from '../character/travel.mjs';
 import {lockWorldGameplay} from './world-gameplay-lock.mjs';
 import {settleSpiritJob} from '../character/spirit-session.mjs';
 import {stepWorldDirection,validateWorldStep} from './world-movement.mjs';
@@ -12,7 +13,7 @@ export async function moveVerifiedWorldPosition(pool,{accountId,characterId,to,d
   await lockWorldGameplay(c);
   await settleSpiritJob(c,characterId,{onlyExpired:true});
   const active=await c.query("SELECT EXISTS(SELECT 1 FROM active_world_battles WHERE character_id=$1 AND status='running') OR EXISTS(SELECT 1 FROM training_jobs WHERE character_id=$1 AND status='active') AS busy",[characterId]);
-  if(active.rows[0].busy)throw Error('world_movement_busy');
+  if(active.rows[0].busy||await travelling(c,characterId))throw Error('world_movement_busy');
   const {rows:[loc]}=await c.query('SELECT map_id,position_x,position_y,position_at FROM character_world_location WHERE character_id=$1 FOR UPDATE',[characterId]);
   if(!loc||loc.position_x==null||loc.position_y==null||loc.position_at==null)throw Error('world_position_missing');
   const map=await loadGeometry(c,loc.map_id);

@@ -4933,3 +4933,20 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 .account-dialog button{padding:8px 14px;border:1px solid #b08c52;border-radius:5px;background:#1d344b;color:#f8e2b2;font:600 13px system-ui;cursor:pointer}
 #auth .forgot-password{display:block;margin:10px auto 0;padding:4px;border:0;background:none;color:#a9d4ef;text-decoration:underline;cursor:pointer}
 #auth .forgot-password[hidden]{display:none}
+/* Znaczniki na mapie podróży: romb z ikoną, kropka na szlaku i tabliczka z nazwą (jak w ilustracji). */
+.game.atlas-app .atlas-view #pageBody .dbi-fast-travel .dbi-ft-map-illustration{container-type:inline-size}
+.game.atlas-app .atlas-view #pageBody .dbi-fast-travel .dbi-ft-point{position:absolute;z-index:2;width:0;height:0;min-width:0;min-height:0;margin:0;padding:0;border:0;background:none;box-shadow:none;cursor:pointer}
+.game.atlas-app .atlas-view #pageBody .dbi-fast-travel .dbi-ft-pin{position:absolute;display:grid;place-items:center;width:4.35cqw;height:4.35cqw;left:-2.17cqw;top:-6.8cqw;transform:rotate(45deg);border:.25cqw solid #f1e6cf;border-radius:.7cqw;background:#1b1a1c;box-shadow:0 .3cqw .8cqw #000b}
+.game.atlas-app .atlas-view #pageBody .dbi-fast-travel .dbi-ft-pin svg{width:3.1cqw;height:3.1cqw;transform:rotate(-45deg);fill:#f6e7c8}
+.game.atlas-app .atlas-view #pageBody .dbi-fast-travel .dbi-ft-spot{position:absolute;width:1.3cqw;height:1.3cqw;left:-.65cqw;top:-.65cqw;border-radius:50%;background:#fff;box-shadow:0 0 .7cqw #fff}
+.game.atlas-app .atlas-view #pageBody .dbi-fast-travel .dbi-ft-plate{position:absolute;box-sizing:border-box;left:1cqw;top:-2.8cqw;width:var(--plate);height:3.4cqw;display:grid;place-items:center;border:.15cqw solid #6d5a3c;border-radius:1cqw;background:#201e1f;box-shadow:0 .3cqw .8cqw #000a;color:#fff;font:700 1.75cqw/1 system-ui,sans-serif;white-space:nowrap}
+.game.atlas-app .atlas-view #pageBody .dbi-fast-travel .dbi-ft-point:hover .dbi-ft-pin,.game.atlas-app .atlas-view #pageBody .dbi-fast-travel .dbi-ft-point:focus-visible .dbi-ft-pin,.game.atlas-app .atlas-view #pageBody .dbi-fast-travel .dbi-ft-point.is-selected .dbi-ft-pin,.game.atlas-app .atlas-view #pageBody .dbi-fast-travel .dbi-ft-point.is-here .dbi-ft-pin{border-color:#ffd58a;background:linear-gradient(135deg,#a4631b,#4a2a0c);box-shadow:0 0 1.6cqw .7cqw #ff9a2ecc}
+.game.atlas-app .atlas-view #pageBody .dbi-fast-travel .dbi-ft-point:hover .dbi-ft-spot,.game.atlas-app .atlas-view #pageBody .dbi-fast-travel .dbi-ft-point:focus-visible .dbi-ft-spot,.game.atlas-app .atlas-view #pageBody .dbi-fast-travel .dbi-ft-point.is-selected .dbi-ft-spot,.game.atlas-app .atlas-view #pageBody .dbi-fast-travel .dbi-ft-point.is-here .dbi-ft-spot{background:#fff6e0;box-shadow:0 0 0 .4cqw #ff9a2e,0 0 1.4cqw .5cqw #ff9a2ecc}
+.game.atlas-app .atlas-view #pageBody .dbi-fast-travel .dbi-ft-point:hover .dbi-ft-plate,.game.atlas-app .atlas-view #pageBody .dbi-fast-travel .dbi-ft-point:focus-visible .dbi-ft-plate,.game.atlas-app .atlas-view #pageBody .dbi-fast-travel .dbi-ft-point.is-selected .dbi-ft-plate,.game.atlas-app .atlas-view #pageBody .dbi-fast-travel .dbi-ft-point.is-here .dbi-ft-plate{border-color:#ffb95a}
+.game.atlas-app .atlas-view #pageBody .dbi-fast-travel .dbi-ft-alert{display:inline-grid;place-items:center;flex:none;width:1.4em;height:1.4em;border-radius:50%;background:#ffd23f;color:#241500;font:900 14px/1 system-ui,sans-serif;box-shadow:0 0 10px #ffd23f}
+.game.atlas-app .atlas-view #pageBody .dbi-fast-travel .dbi-ft-alert[hidden]{display:none}
+.game.atlas-app .atlas-view #pageBody .dbi-fast-travel .dbi-ft-point .dbi-ft-alert{position:absolute;left:1.7cqw;top:-8cqw}
+.game.atlas-app .atlas-view #pageBody .dbi-fast-travel button.dbi-ft-destination{width:100%;margin:0 0 6px;text-align:left;cursor:pointer}
+.game.atlas-app .atlas-view #pageBody .dbi-fast-travel .dbi-ft-destinations{max-height:420px;overflow-y:auto}
+.game.atlas-app .atlas-view #pageBody .dbi-fast-travel .dbi-ft-detail{display:block}
+.game.atlas-app .atlas-view #pageBody .dbi-fast-travel .dbi-ft-map-badge:empty{display:none}
