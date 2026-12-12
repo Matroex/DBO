@@ -22,6 +22,11 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-12 — Claude — Rozmowa z handlarzem w stylu okna questów
+
+- Gałąź i commit: Enginev3, commit z tym wpisem. Serwer NIE zaktualizowany. Wdrożone lokalnie.
+- `renderTalk` w `public/trader-panel.mjs` używa klas `dbi-quest-panel/title/story/buttons` i `world-action`; usunięte własne style rozmowy. Sprawdzone na kopii gry: Handluj, Wyjdź, Zamknij. Guziki rozmowy jeden pod drugim.
+
 ### 2026-12-12 — Claude — Skup od graczy: osobna pozycja w menu kreatora
 
 - Gałąź i commit: Enginev3, commit z tym wpisem. Serwer NIE zaktualizowany. Wdrożone lokalnie.

@@ -86,14 +86,17 @@ export function initTraderPanel({api,characterId,cell,side,frame,onChange,onQues
  }
  const setMode=mode=>{open.mode=open.mode===mode?null:mode;open.selected.clear();open.message='';render();};
 
+ // Te same klasy co okno questa i bossa, więc rozmowa wygląda jak reszta gry.
  function renderTalk(){
   const {data,npc,questId,message}=open;
-  panel.append(el('h3','','🛒 '+(data?.trader.name??npc.label)));
-  panel.append(el('p','trader-greeting',data?(data.trader.greeting||'Witaj! Czego potrzebujesz?'):message||'Wczytywanie…'));
-  if(data&&message)panel.append(el('p','trader-hint',message));
-  if(data)panel.append(button('💰 Handluj',()=>void trade()));
-  if(questId)panel.append(button('📜 Misja',()=>{close();onQuest(questId);}));
-  panel.append(button('Zamknij',close));
+  const box=el('div','dbi-quest-panel'),story=el('section','dbi-quest-story'),buttons=el('div','dbi-quest-buttons');
+  story.append(el('p','',data?(data.trader.greeting||'Witaj! Czego potrzebujesz?'):message||'Wczytywanie…'));
+  if(data&&message)story.append(el('p','',message));
+  if(data)buttons.append(button('💰 Handluj',()=>void trade(),'world-action'));
+  if(questId)buttons.append(button('📜 Misja',()=>{close();onQuest(questId);},'world-action'));
+  buttons.append(button('Zamknij',close,'world-action secondary'));
+  box.append(el('header','dbi-quest-title',data?.trader.name??npc.label),story,buttons);
+  panel.append(box);
  }
  // Ramka, siatka i przyciski jak w prawym panelu ekwipunku postaci.
  function inventoryWindow(title,cells,{tabs=null,below=[]}){
