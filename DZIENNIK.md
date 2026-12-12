@@ -22,6 +22,14 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-12 — Claude — Handlarz NPC (kupno i sprzedaż)
+
+- Gałąź i commit: Enginev3, commit z tym wpisem. Serwer NIE zaktualizowany. Wdrożone lokalnie (migracja 118; kopia bazy `lokalna-przed-handlarzami-20261212.dump`).
+- Kreator → „Handlarze” (towar, ceny, co można sprzedać); edytor mapy: pole „Handlarz” przy NPC. Gra: rozmowa (E lub klik), kupno po 1 i na sztuki (do 1000), sprzedaż przez przeciąganie lub zaznaczanie. Ceny i złoto liczy serwer.
+- Wygląd handlu (po uwagach użytkownika): dwa wąskie okna z komórkami z `bagCell` z play.mjs; bez nagłówków i filtra kategorii, małe zakładki I–VI (u handlarza jedna strona) i małe guziki, 10 rzędów bez przewijania (pole skaluje się do ekranu). Złoto gracza w prawym dolnym rogu okna gracza.
+- Nowe pliki: `src/content/shop-rules.mjs`, `src/character/shop.mjs`, `public/trader-panel.mjs`, `public/shop-form.mjs`, `test/shop.test.mjs`.
+- Sprawdzone na osobnej, pustej kopii gry (port 3001, potem usunięta): kreator, publikacja, kupno, sprzedaż, odejście od handlarza. 570 testów kodu przechodzi.
+
 ### 2026-12-12 — Claude — Szybka podróż: świecący kwadrat obecnej lokacji
 
 - Gałąź i commit: Enginev3, commit z tym wpisem. Serwer NIE zaktualizowany. Wdrożone lokalnie.

@@ -76,12 +76,22 @@ export function spriteDirection(previous,next,fallback=0){
  return Math.abs(dx)>Math.abs(dy)?(dx>0?3:2):(dy>0?0:1);
 }
 
-export function worldInteraction({quests=[],portals=[],pickups=[],station=null},skipPickups=false){
+// Handlarz: ten sam zasięg rozmowy co przy wykrzykniku.
+export function tradersInRange(world){
+ const p=world?.position,map=world?.map;
+ if(!p||p.mapId!==map?.id)return [];
+ return (map.markers??[]).filter(m=>m.kind==='npc'&&m.traderId)
+  .map(m=>({...m,mapId:map.id,distance:Math.hypot(m.x-p.x,m.y-p.y)}))
+  .filter(m=>m.distance<60).sort((a,b)=>a.distance-b.distance);
+}
+export function worldInteraction({quests=[],portals=[],pickups=[],traders=[],station=null},skipPickups=false){
  const marked=!skipPickups&&quests.find(q=>['portal','boss','dungeon'].includes(q.targetKind));
  if(marked)return {kind:'quest',target:marked};
  if(portals.length)return {kind:'portal',target:portals[0]};
  if(station?.kind==='dungeon'||station?.kind==='boss')return {kind:station.kind,target:station};
  if(!skipPickups&&pickups.length)return {kind:'pickup',target:pickups[0]};
+ // Handlarz przed questem: jego rozmowa ma też przycisk „Misja”.
+ if(traders.length)return {kind:'trader',target:traders[0]};
  return quests.length?{kind:'quest',target:quests[0]}:null;
 }
 export function isQuestShortcut(event,{allowShift=false}={}){

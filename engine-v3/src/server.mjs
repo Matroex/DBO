@@ -48,6 +48,7 @@ import {StudioPublication} from './content/studio-publication.mjs';
 import {QuestService} from './content/quest-service.mjs';
 import {questHandler} from './content/quest-http.mjs';
 import {travelHandler,TravelService} from './character/travel.mjs';
+import {shopHandler,ShopService} from './character/shop.mjs';
 import {SpiritService} from './character/spirit-session.mjs';
 import {spiritHandler} from './character/spirit-http.mjs';
 import {TrainingService} from './character/training-service.mjs';
@@ -106,6 +107,7 @@ const playerAssets=new Map([
  ['/legacy-runtime.css',['legacy-runtime.css','text/css; charset=utf-8']],
  ['/legacy-ui.mjs',['legacy-ui.mjs','text/javascript; charset=utf-8']],
  ['/travel-panel.mjs',['travel-panel.mjs','text/javascript; charset=utf-8']],
+ ['/trader-panel.mjs',['trader-panel.mjs','text/javascript; charset=utf-8']],
  ['/player-api.mjs',['../src/client/player-api.mjs','text/javascript; charset=utf-8']],
  ['/account.mjs',['account.mjs','text/javascript; charset=utf-8']],
  ['/chat.mjs',['chat.mjs','text/javascript; charset=utf-8']],
@@ -155,6 +157,8 @@ const worldEditorAssets=new Map([
  ['/creator-shell.mjs',['../public/creator-shell.mjs','text/javascript; charset=utf-8']],
  ['/creator-save.mjs',['../public/creator-save.mjs','text/javascript; charset=utf-8']],
  ['/creator-gallery.mjs',['../public/creator-gallery.mjs','text/javascript; charset=utf-8']],
+ ['/shop-form.mjs',['../public/shop-form.mjs','text/javascript; charset=utf-8']],
+ ['/shop-rules.mjs',['../src/content/shop-rules.mjs','text/javascript; charset=utf-8']],
  ['/travel-order-form.mjs',['../public/travel-order-form.mjs','text/javascript; charset=utf-8']],
  ['/json-form.mjs',['../public/json-form.mjs','text/javascript; charset=utf-8']],
  ['/world-walk.mjs',['../public/world-walk.mjs','text/javascript; charset=utf-8']],
@@ -214,6 +218,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
  const customAssets=editor?customAssetHandler(service,pool):null;
  const quests=worldAdapters?questHandler(service,new QuestService(pool,{loadMap:worldAdapters.loadMap})):null;
  const travel=worldAdapters?.loadMaps?travelHandler(service,new TravelService(pool,{loadMaps:worldAdapters.loadMaps,loadMap:worldAdapters.loadMap})):null;
+ const shop=worldAdapters?.loadMap?shopHandler(service,new ShopService(pool,{loadMap:worldAdapters.loadMap})):null;
  const techniques=service?techniqueHandler(service,pool):null;
  const combatLayouts=service?combatLayoutHandler(service,pool):null;
  // These character services do not require world geometry adapters.
@@ -345,7 +350,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
     }
    }else if(path==='/api/v1/ready'&&req.method==='GET'){
     result=await databaseReady(pool)&&(!online||await onlineWorldReady(pool))?{status:200,body:{status:'ready'}}:{status:503,body:{status:'not_ready'}};
-   }else result=(auth?await auth(req,path):null)??(characters?await characters(req,path):null)??(avatars?await avatars(req,path):null)??(guild?await guild(req,path):null)??(mail?await mail(req,path):null)??(chat?await chat(req,path):null)??(moderation?await moderation(req,path):null)??(gmCharacterTools?await gmCharacterTools(req,path):null)??(ranking?await ranking(req,path):null)??(market?await market(req,path):null)??(arena?await arena(req,path):null)??(tournament?await tournament(req,path):null)??(knowledge?await knowledge(req,path):null)??(skills?await skills(req,path):null)??(combatStats?await combatStats(req,path):null)??(inventory?await inventory(req,path):null)??(plans?await plans(req,path):null)??(upgrades?await upgrades(req,path):null)??(worldSettings?await worldSettings(req,path):null)??(worldStatus?await worldStatus(req,path):null)??(worldCommands?await worldCommands(req,path):null)??(worldPosition?await worldPosition(req,path):null)??(presence?await presence(req,path):null)??(worldMap?await worldMap(req,path):null)??(editor?await editor(req,path):null)??(quests?await quests(req,path):null)??(travel?await travel(req,path):null)??(spirit?await spirit(req,path):null)??(techniques?await techniques(req,path):null)??(combatLayouts?await combatLayouts(req,path):null)??(daily?await daily(req,path):null)??(training?await training(req,path):null)??(studio?await studio(req,path):null)??(customAssets?await customAssets(req,path):null)??route(req.method??'',path);
+   }else result=(auth?await auth(req,path):null)??(characters?await characters(req,path):null)??(avatars?await avatars(req,path):null)??(guild?await guild(req,path):null)??(mail?await mail(req,path):null)??(chat?await chat(req,path):null)??(moderation?await moderation(req,path):null)??(gmCharacterTools?await gmCharacterTools(req,path):null)??(ranking?await ranking(req,path):null)??(market?await market(req,path):null)??(arena?await arena(req,path):null)??(tournament?await tournament(req,path):null)??(knowledge?await knowledge(req,path):null)??(skills?await skills(req,path):null)??(combatStats?await combatStats(req,path):null)??(inventory?await inventory(req,path):null)??(plans?await plans(req,path):null)??(upgrades?await upgrades(req,path):null)??(worldSettings?await worldSettings(req,path):null)??(worldStatus?await worldStatus(req,path):null)??(worldCommands?await worldCommands(req,path):null)??(worldPosition?await worldPosition(req,path):null)??(presence?await presence(req,path):null)??(worldMap?await worldMap(req,path):null)??(editor?await editor(req,path):null)??(quests?await quests(req,path):null)??(travel?await travel(req,path):null)??(shop?await shop(req,path):null)??(spirit?await spirit(req,path):null)??(techniques?await techniques(req,path):null)??(combatLayouts?await combatLayouts(req,path):null)??(daily?await daily(req,path):null)??(training?await training(req,path):null)??(studio?await studio(req,path):null)??(customAssets?await customAssets(req,path):null)??route(req.method??'',path);
   }catch(error){
    // Optional trusted diagnostic hook; never expose internal errors to clients.
    try{onInternalError?.(error,{method:req.method});}catch{}

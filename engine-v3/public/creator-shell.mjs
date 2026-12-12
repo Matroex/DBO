@@ -9,6 +9,7 @@ const main=[
  ['Potwory i bossowie','mapsPanel','enemies','👾','Kto walczy na której mapie'],
  ['Przedmioty na mapie','mapsPanel','pickups','📍','Rzeczy do podniesienia'],
  ['Przedmioty','itemPanel',null,'⚔️','Broń, stroje, materiały'],
+  ['Handlarze','coreRulesPanel','shops','🛒','Sklepy NPC i ceny'],
  ['Publikacja','releasePanel',null,'🚀','Pokaż zmiany graczom']
 ];
 const groups=[
@@ -50,7 +51,7 @@ export function createShell({el,shown,definitions,maps,itemArtUrl}){
  let current='startPanel',tab=null;
  const buttons=[];
  function mark(){
-  for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.panel===current&&(current!=='mapsPanel'||b.dataset.tab===tab)));
+  for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.panel===current&&(current!=='mapsPanel'||b.dataset.tab===tab)&&(current!=='coreRulesPanel'||(b.dataset.tab==='shops')===(el('coreRuleSelect').value==='shops'))));
   nav.querySelector('[aria-pressed=true]')?.closest('details')?.setAttribute('open','');
  }
  function select(panel,next=null){
@@ -72,7 +73,12 @@ export function createShell({el,shown,definitions,maps,itemArtUrl}){
   const button=document.createElement('button');button.type='button';button.dataset.panel=panel;if(next)button.dataset.tab=next;
   button.setAttribute('aria-label',label);button.title=label+' — '+description;
   button.append(Object.assign(document.createElement('i'),{textContent:icon}),Object.assign(document.createElement('b'),{textContent:label}),Object.assign(document.createElement('small'),{textContent:description}));
-  button.onclick=()=>select(panel,next);buttons.push(button);return button;
+  button.onclick=()=>{
+   // Pozycja menu może wskazać konkretny zestaw w panelu parametrów.
+   const rules=panel==='coreRulesPanel'&&next?el('coreRuleSelect'):null;
+   if(rules&&!rules.disabled){rules.value=next;rules.dispatchEvent(new Event('change'));}
+   select(panel,next);
+  };buttons.push(button);return button;
  }
  nav.append(...main.map(item),...groups.map(([title,entries])=>{
   const box=document.createElement('details');box.append(Object.assign(document.createElement('summary'),{textContent:title}),...entries.map(item));return box;

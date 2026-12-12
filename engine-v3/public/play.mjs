@@ -7,10 +7,11 @@ import {createPlayerApi} from '/player-api.mjs';
 import {initAccount} from '/account.mjs';
 import {initChat} from '/chat.mjs';
 import {initTravelPanel} from '/travel-panel.mjs';
+import {initTraderPanel} from '/trader-panel.mjs';
 import {h,guildTabView,leaveDialog,leaderName,planetNames} from '/guild-view.mjs';
 import {storyBattleView} from '/story-battle-view.mjs';
 import {canPlaceCombatMove} from '/combat-placement.mjs';
-import {nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,worldInteraction,questsInRange,talkAnchor,worldCamera,spriteDirection,trackPeers,peerPosition} from '/movement-input.mjs';
+import {nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,worldInteraction,questsInRange,tradersInRange,talkAnchor,worldCamera,spriteDirection,trackPeers,peerPosition} from '/movement-input.mjs';
 import {bagPage,canEquip,placeBagCell,bagOccupancy,fitsBag,isTallItem} from '/inventory-view.mjs';
 import {isOpenable,itemArtMarkup,bindTooltip,itemActions,hideItemPopups,setDragging,qualityIndex,planLabel,raceLabel,tooltipMarkup,artSource,QUALITY,positionPopup,esc as escapeHtml} from '/legacy-ui.mjs';
 import {isNearWorldEncounter} from '/world-encounter-geometry.mjs';
@@ -37,6 +38,17 @@ let restoring=false;
 const selectedQuest=()=>world?.catalog?.find(q=>q.id===$('questId').value);
 const id=()=>$('character').value;
 const travelPanel=initTravelPanel({api,characterId:id,onArrive:()=>void run(refresh)});
+const traderPanel=initTraderPanel({api,characterId:id,cell:bagCell,side:$('worldSide'),frame:$('worldFrame'),
+ onChange:()=>void refresh().then(render).catch(()=>{}),onQuest:questId=>openWorldQuest(questId),
+ onClose:()=>{$('worldInteraction').hidden=Boolean(worldQuestId);if(currentPage==='world')renderWorldPrompt();}});
+function openTrader(npc){
+ const marker={...npc,mapId:world.map.id};
+ if(Math.hypot(world.position.x-marker.x,world.position.y-marker.y)>=60){$('gameStatus').textContent='Podejdź bliżej, aby porozmawiać.';return;}
+ if(worldQuestId)setWorldQuest();
+ const quest=questsInRange(world).find(q=>q.questId===marker.questId);
+ void traderPanel.start(marker,{questId:quest?.questId??null});
+ $('worldInteraction').hidden=true;renderWorldPrompt();
+}
 function lines(target,values){$(target).replaceChildren(...values.map(value=>{const p=document.createElement('p');p.textContent=value;return p;}));}
 const menuGroups=[['POSTAĆ',[['Pulpit','dashboard'],['Statystyki','stats'],['Profil Postaci','profile'],['Walka','combat'],['Ekwipunek','inventory'],['Misje','quests'],['Aktywności','daily']]],['AKTYWNOŚCI',[['Turniej','tournament'],['Event','event'],['Pole bitwy','arena'],['Trening','training'],['Rozwój Duchowy','spirit'],['Szybka podróż','fast-travel']]],['WZMOCNIENIA',[['Techniki','techniques'],['Umiejętności','skills'],['Smocze kule','dragon-balls'],['Ulepszanie','smith'],['Kowalstwo','smith']]]];
 let currentPage='dashboard',currentLabel='Pulpit',guildRequest=0,worldQuestId=null,worldQuestAnchor=null;
@@ -47,6 +59,7 @@ function setJournalDetail(open=false){
 $('questJournalReturn').onclick=()=>setJournalDetail();
 
 function setWorldQuest(id=null){
+ if(id)traderPanel.close();
  worldQuestId=id;
  const panel=$('questPanel'),host=id?$('worldSide'):$('questPanelHost');
  if(panel.parentElement!==host)host.append(panel);
@@ -69,7 +82,7 @@ function showPage(page,label){
  if(currentPage==='smith'&&smithLocked()&&(page!==currentPage||label!==currentLabel)){ $('gameStatus').textContent='Najpierw zakończ lub odzyskaj wynik operacji kowalskiej.';return; }
  if(currentPage!==page){clearMovement();if(currentPage==='arena')arenaRequest++;if(currentPage==='tournament')tournamentRequest++;if(currentPage==='market')marketRequest++;if(currentPage==='ranking'){rankingRequest++;closeRankingProfile();}}
  hideItemPopups();
- if(page!=='world'&&worldQuestId)setWorldQuest();
+ if(page!=='world'){if(worldQuestId)setWorldQuest();traderPanel.close();}
  if(page==='quests'&&currentPage!==page)setJournalDetail();
  currentPage=page;currentLabel=label;
  if(page!=='mail')clearMailView();
@@ -1680,11 +1693,11 @@ function nearbyWorldInteraction(skipPickups=false){
  if(!p||p.mapId!==map?.id)return null;
  const quests=questsInRange(world);
  const station=(map.markers??[]).find(marker=>encounterStation===map.id+':'+marker.kind);
- return worldInteraction({quests,portals:nearbyPortals(p,map),pickups:nearbyPickups(),station},skipPickups);
+ return worldInteraction({quests,portals:nearbyPortals(p,map),pickups:nearbyPickups(),traders:tradersInRange(world),station},skipPickups);
 }
 function renderWorldPrompt(){
  const interaction=nearbyWorldInteraction(),prompt=$('worldPrompt');
- prompt.hidden=!interaction||Boolean(worldQuestId)||world?.battle?.status==='running'||!!view?.training||view?.spirit?.session?.status==='active';
+ prompt.hidden=!interaction||Boolean(worldQuestId)||traderPanel.isOpen()||world?.battle?.status==='running'||!!view?.training||view?.spirit?.session?.status==='active';
  if(!interaction)return;
  const {kind,target}=interaction;
  switch(kind){
@@ -1692,6 +1705,7 @@ function renderWorldPrompt(){
   case 'pickup':prompt.textContent='Naciśnij E, aby podnieść: '+target.name+' ×'+target.amount;break;
   case 'dungeon':prompt.textContent='Dungeon · E — wybór wejścia';break;
   case 'boss':prompt.textContent='Naciśnij E — '+target.label;break;
+  case 'trader':
   case 'quest':prompt.textContent='Naciśnij E, aby porozmawiać: '+target.label;break;
  }
 }
@@ -1880,6 +1894,7 @@ function renderWorld(){
  }
  // Jak w main: okno NPC znika po wyjściu z zasięgu.
  if(worldQuestId&&!(worldQuestAnchor=talkAnchor(w,worldQuestAnchor)))setWorldQuest();
+ traderPanel.sync(w);
  renderQuestJournal(w);
  $('worldCommands').disabled=$('questCommands').disabled=dimmed()||!w?.available;
  preserveOptions('questId',(w?.catalog??[]).map(q=>[q.id,q.name+(q.started?' · etap '+(q.stepIndex+1):' · nowe')]));
@@ -2290,6 +2305,9 @@ $('worldOverview').addEventListener('click',event=>{
  if(portal){$('portalId').value=portal.id;if(!$('portal').disabled)$('portal').click();return;}
  const pickup=nearbyPickups().find(p=>Math.hypot(p.x-x,p.y-y)<=32);
  if(pickup){$('pickupId').value=pickup.id;if(!$('pickupCollect').disabled)$('pickupCollect').click();return;}
+ const hit=m=>Math.hypot(m.x-x,m.y-y)<=40||(!!m.art&&x>=m.x-(m.width??34)/2&&x<=m.x+(m.width??34)/2&&y>=m.y+(m.offsetY??0)-(m.height??49)&&y<=m.y+(m.offsetY??0));
+ const trader=(map.markers??[]).filter(m=>m.kind==='npc'&&m.traderId&&hit(m)).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0];
+ if(trader){openTrader(trader);return;}
  const distanceToQuest=p=>{const mark=questMarkPosition(map,p);return Math.min(Math.hypot(p.x-x,p.y-y),Math.hypot(mark.x-x,mark.y-y));};
  const nearbyQuests=questMapMarkers(world).filter(p=>distanceToQuest(p)<=22).sort((a,b)=>distanceToQuest(a)-distanceToQuest(b));
  if(nearbyQuests.length){openWorldQuest(nearbyQuests[0].questId);return;}
@@ -3042,6 +3060,7 @@ function interact(skipPickups){
   if(!interaction)return;
   const {kind,target}=interaction;
   if(kind==='quest'){openWorldQuest(target.questId);return;}
+  if(kind==='trader'){openTrader(target);return;}
   if(kind==='boss'){bossOpen=true;renderWorldStation(world.map,world.position);$('forestBossFight')?.focus();return;}
   if(kind==='dungeon'){$('worldBossSide')?.querySelector('[data-dungeon-enter]')?.focus();return;}
   const [select,button]=kind==='portal'?['portalId','portal']:['pickupId','pickupCollect'];

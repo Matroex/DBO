@@ -1,0 +1,135 @@
+// Handel z NPC: serwer sprawdza, że postać stoi przy handlarzu, i sam liczy ceny.
+import {emptyShopRules,validateShopRules,salePrice} from '../content/shop-rules.mjs';
+import {lockWorldGameplay} from '../battle/world-gameplay-lock.mjs';
+import {changeWallet} from '../economy/wallet.mjs';
+import {grantItem,restackBag,defaultBagCapacity} from '../inventory/repository.mjs';
+import {itemTooltipView,loadItemViewRules} from '../inventory/item-view.mjs';
+import {travelling} from './travel.mjs';
+
+export const tradeRange=120; // gra pokazuje rozmowę od 60 px; zapas na ostatni krok
+const published="SELECT d.definition_id,d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND ";
+const qualityOf=d=>d.qualityIds?.includes('common')?'common':d.qualityIds?.[0];
+
+export class ShopService{
+ constructor(pool,{loadMap}){Object.assign(this,{pool,loadMap});}
+ async locked(accountId,characterId,traderId,fn){
+  const c=await this.pool.connect();
+  try{
+   await c.query('BEGIN');
+   const own=await c.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2 FOR UPDATE',[characterId,accountId]);
+   if(!own.rowCount)throw Error('not_found');
+   await lockWorldGameplay(c);
+   if(await travelling(c,characterId))throw Error('travel_active');
+   const busy=await c.query("SELECT 1 FROM active_world_battles WHERE character_id=$1 AND status='running'",[characterId]);
+   if(busy.rowCount)throw Error('shop_busy');
+   const {rows:[row]}=await c.query(published+"d.kind='combat_rules' AND d.definition_id='shops'");
+   const rules=validateShopRules(row?.data??emptyShopRules());
+   const trader=rules.traders.find(t=>t.id===traderId);
+   if(!trader)throw Error('trader_unavailable');
+   const {rows:[here]}=await c.query('SELECT map_id,position_x,position_y FROM character_world_location WHERE character_id=$1',[characterId]);
+   const map=here?await this.loadMap(c,here.map_id):null;
+   if(!(map?.npc??[]).some(n=>n.traderId===traderId&&Math.hypot(n.x-here.position_x,n.y-here.position_y)<=tradeRange))throw Error('trader_too_far');
+   const result=await fn(c,{rules,trader});
+   await c.query('COMMIT');return result;
+  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+ }
+ async view(c,characterId,{rules,trader}){
+  await restackBag(c,characterId);
+  const bag=(await c.query('SELECT definition_id FROM inventory_items WHERE character_id=$1 AND bag_slot IS NOT NULL',[characterId])).rows.map(r=>r.definition_id);
+  const ids=[...new Set([...bag,...trader.stock.map(s=>s.itemId)])];
+  const defs=new Map((await c.query(published+"d.kind='item' AND d.definition_id=ANY($1::text[])",[ids])).rows.map(r=>[r.definition_id,r.data]));
+  const viewRules=await loadItemViewRules(c);
+  const stock=trader.stock.flatMap(({itemId,price})=>{
+   const d=defs.get(itemId);if(!d)return [];
+   const item={definition_id:itemId,quality_id:qualityOf(d),upgrade_level:0,attributes:{},quantity:'1',
+    definition:{name:d.name,slot:d.slot,stackable:d.stackable,requiredLevel:d.requiredLevel??1,requiredRace:d.requiredRace??null,image:typeof d.image==='string'?d.image:null,description:typeof d.description==='string'?d.description:''}};
+   const view=itemTooltipView(viewRules,item,d);if(view)item.view=view;
+   return [{...item,price}];
+  });
+  const prices={};
+  for(const id of bag){const price=salePrice(rules,id,defs.get(id));if(price)prices[id]=price;}
+  const {rows:[wallet]}=await c.query("SELECT balance FROM wallets WHERE character_id=$1 AND currency_id='gold'",[characterId]);
+  return {trader:{id:trader.id,name:trader.name,greeting:trader.greeting},gold:String(wallet?.balance??0),stock,prices};
+ }
+ // Powtórzona operacja (np. po zerwanym połączeniu) nic nie robi drugi raz.
+ async once(c,characterId,operationId,action,target,apply){
+  const {rows:[done]}=await c.query('SELECT action,target FROM character_item_operation_receipts WHERE character_id=$1 AND operation_id=$2',[characterId,operationId]);
+  if(done){if(done.action!==action||done.target!==target)throw Error('item_operation_conflict');return;}
+  await apply();
+  await c.query("INSERT INTO character_item_operation_receipts(character_id,operation_id,action,target,result) VALUES($1,$2,$3,$4,'{}'::jsonb)",[characterId,operationId,action,target]);
+ }
+ read(accountId,characterId,traderId){return this.locked(accountId,characterId,traderId,(c,shop)=>this.view(c,characterId,shop));}
+ buy(accountId,characterId,traderId,{itemId,quantity,price,operationId}){
+  return this.locked(accountId,characterId,traderId,async(c,shop)=>{
+   await this.once(c,characterId,operationId,'shop_buy',itemId+':'+quantity,async()=>{
+    const row=shop.trader.stock.find(s=>s.itemId===itemId);
+    if(!row)throw Error('item_unavailable');
+    if(row.price!==price)throw Error('price_changed');
+    const {rows:[revision]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
+    const {rows:[def]}=await c.query(published+"d.kind='item' AND d.definition_id=$1",[itemId]);
+    if(!def)throw Error('item_unavailable');
+    await changeWallet(c,{characterId,currencyId:'gold',delta:-BigInt(price)*BigInt(quantity),operationId,reason:'shop_buy:'+itemId});
+    await grantItem(c,{characterId,revisionId:revision.id,definitionId:itemId,qualityId:qualityOf(def.data),quantity,capacity:defaultBagCapacity});
+   });
+   return this.view(c,characterId,shop);
+  });
+ }
+ // Sprzedaje całe stosy z plecaka; założonych przedmiotów nie rusza.
+ sell(accountId,characterId,traderId,{itemIds,total,operationId}){
+  return this.locked(accountId,characterId,traderId,async(c,shop)=>{
+   await this.once(c,characterId,operationId,'shop_sell',[...itemIds].sort().join(','),async()=>{
+    const {rows}=await c.query('SELECT id,definition_id,quantity FROM inventory_items WHERE character_id=$1 AND id=ANY($2::uuid[]) AND bag_slot IS NOT NULL AND equipment_slot IS NULL FOR UPDATE',[characterId,itemIds]);
+    if(rows.length!==itemIds.length)throw Error('item_unavailable');
+    const defs=new Map((await c.query(published+"d.kind='item' AND d.definition_id=ANY($1::text[])",[rows.map(r=>r.definition_id)])).rows.map(r=>[r.definition_id,r.data]));
+    let sum=0n;
+    for(const row of rows){
+     const price=salePrice(shop.rules,row.definition_id,defs.get(row.definition_id));
+     if(!price)throw Error('item_not_sellable');
+     sum+=BigInt(price)*BigInt(row.quantity);
+    }
+    if(sum.toString()!==total)throw Error('price_changed');
+    await c.query('DELETE FROM inventory_items WHERE character_id=$1 AND id=ANY($2::uuid[])',[characterId,itemIds]);
+    await changeWallet(c,{characterId,currencyId:'gold',delta:sum,operationId,reason:'shop_sell'});
+   });
+   return this.view(c,characterId,shop);
+  });
+ }
+}
+
+const uuid='[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
+const route=new RegExp('^/api/v1/characters/('+uuid+')/shop/([a-z0-9-]{1,64})(?:/(buy|sell))?$','i');
+const isUuid=v=>typeof v==='string'&&new RegExp('^'+uuid+'$','i').test(v);
+const conflicts=['travel_active','shop_busy','trader_unavailable','trader_too_far','item_unavailable','item_not_sellable','price_changed','item_operation_conflict','world_publication_busy'];
+const walletErrors={'Insufficient funds':'not_enough_gold','Inventory full':'inventory_full'};
+
+export function parseTrade(action,input){
+ if(!input||typeof input!=='object'||!isUuid(input.operationId)||Object.keys(input).length!==(action==='buy'?4:3))return null;
+ if(action==='buy')return typeof input.itemId==='string'&&input.itemId.length<=128&&Number.isSafeInteger(input.quantity)&&input.quantity>=1&&input.quantity<=1000&&Number.isSafeInteger(input.price)&&input.price>=1?input:null;
+ const ids=input.itemIds;
+ return Array.isArray(ids)&&ids.length>=1&&ids.length<=2000&&ids.every(isUuid)&&new Set(ids).size===ids.length&&typeof input.total==='string'&&/^[0-9]{1,30}$/.test(input.total)?input:null;
+}
+export function shopHandler(auth,service){
+ const reply=(status,body)=>({status,body});
+ return async(req,path)=>{
+  const m=route.exec(path);if(!m)return null;
+  const [,characterId,traderId,action]=m;
+  if(req.method!==(action?'POST':'GET'))return {...reply(405,{error:'method_not_allowed'}),headers:{Allow:action?'POST':'GET'}};
+  const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
+  const account=token?await auth.authenticate(token):null;if(!account)return reply(401,{error:'unauthorized'});
+  let input;
+  if(action)try{
+   const chunks=[];let size=0;
+   for await(const chunk of req){size+=chunk.length;if(size>131072)throw Error();chunks.push(chunk);}
+   input=parseTrade(action,JSON.parse(Buffer.concat(chunks).toString('utf8')));
+   if(!input)throw Error();
+  }catch{return reply(400,{error:'invalid_request'});}
+  try{
+   return reply(200,await(action?service[action](account.id,characterId,traderId,input):service.read(account.id,characterId,traderId)));
+  }catch(e){
+   if(e.message==='not_found')return reply(404,{error:'not_found'});
+   if(walletErrors[e.message])return reply(409,{error:walletErrors[e.message]});
+   if(conflicts.includes(e.message))return reply(409,{error:e.message});
+   throw e;
+  }
+ };
+}

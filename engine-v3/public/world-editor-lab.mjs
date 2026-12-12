@@ -427,6 +427,7 @@ function renderInspector(){
   host.append(art(),hiddenToggle());
   text('Nazwa (widoczna w grze)','label');position();size([34,49]);
   pick('Quest tej postaci',[['','Brak'],...content.quests().map(q=>[q.id,q.data.name])],p.questId,value=>edit(t=>{if(value)t.questId=value;else delete t.questId;}));
+  pick('Handlarz',[['','Nie jest handlarzem'],...content.traders().map(t=>[t.id,t.name])],p.traderId??'',value=>edit(t=>{if(value)t.traderId=value;else delete t.traderId;}));
   if(p.questId)actions.append(button('✎ Edytuj dialogi i quest',()=>openTab('quests',{questId:p.questId})));
   actions.append(button('+ Nowy quest dla tej postaci',()=>void run(async()=>{
    const id=await content.newQuest(selected);if(!id)return;
