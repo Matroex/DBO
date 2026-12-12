@@ -51,6 +51,8 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=n
   travel:id=>request(character(id,'/travel')),
   startTravel:(id,mapId)=>post(character(id,'/travel'),{mapId}),
   cancelTravel:id=>post(character(id,'/travel/cancel')),
+  forge:(id,smithId)=>request(character(id,'/forge/'+encodeURIComponent(smithId))),
+  forgeExchange:(id,smithId,input)=>post(character(id,'/forge/'+encodeURIComponent(smithId)+'/exchange'),input),
   shop:(id,traderId)=>request(character(id,'/shop/'+encodeURIComponent(traderId))),
   shopBuy:(id,traderId,input)=>post(character(id,'/shop/'+encodeURIComponent(traderId)+'/buy'),input),
   shopSell:(id,traderId,input)=>post(character(id,'/shop/'+encodeURIComponent(traderId)+'/sell'),input),

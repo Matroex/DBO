@@ -11,6 +11,7 @@ const main=[
  ['Przedmioty','itemPanel',null,'⚔️','Broń, stroje, materiały'],
   ['Handlarze','coreRulesPanel','shops','🛒','Sklepy NPC i ich towar'],
  ['Skup od graczy','coreRulesPanel','sale','💰','Co gracz może sprzedać i za ile'],
+ ['Kowale','coreRulesPanel','blacksmiths','⚒️','Kowale NPC i wymiana pyłu'],
  ['Publikacja','releasePanel',null,'🚀','Pokaż zmiany graczom']
 ];
 const groups=[
@@ -51,8 +52,13 @@ export function createShell({el,shown,definitions,maps,itemArtUrl}){
 
  let current='startPanel',tab=null;
  const buttons=[];
+ // Która pozycja menu pasuje do wybranego zestawu parametrów.
+ function rulesTab(){
+  const value=el('coreRuleSelect').value;
+  return value==='shops'?el('coreRulesPanel').dataset.shop??'shops':value==='blacksmiths'?value:'';
+ }
  function mark(){
-  for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.panel===current&&(current!=='mapsPanel'||b.dataset.tab===tab)&&(current!=='coreRulesPanel'||(el('coreRuleSelect').value==='shops'?b.dataset.tab===(el('coreRulesPanel').dataset.shop??'shops'):!b.dataset.tab))));
+  for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.panel===current&&(current!=='mapsPanel'||b.dataset.tab===tab)&&(current!=='coreRulesPanel'||(b.dataset.tab??'')===rulesTab())));
   nav.querySelector('[aria-pressed=true]')?.closest('details')?.setAttribute('open','');
  }
  function select(panel,next=null){
@@ -79,7 +85,7 @@ export function createShell({el,shown,definitions,maps,itemArtUrl}){
    const rules=panel==='coreRulesPanel'&&next?el('coreRuleSelect'):null;
    // Handlarze i skup to dwa widoki jednego zestawu 'shops'.
    if(rules)el(panel).dataset.shop=next;
-   if(rules&&!rules.disabled){rules.value='shops';rules.dispatchEvent(new Event('change'));}
+   if(rules&&!rules.disabled){rules.value=next==='sale'?'shops':next;rules.dispatchEvent(new Event('change'));}
    select(panel,next);
   };buttons.push(button);return button;
  }

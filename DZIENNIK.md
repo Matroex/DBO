@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-13 — Claude — NPC Kowal: wymiana smoczego pyłu
+
+- Gałąź i commit: Enginev3, commit z tym wpisem. Serwer NIE zaktualizowany. Wdrożone lokalnie, migracja 119; kopia bazy przed: `C:\Users\mateu\DBO-kopie\przed-kowalem-2026-12-13.dump`.
+- Zrobione: rozmowa kowala i okno wymiany pyłu; kreator „Kowale” (lista kowali + jedna wspólna tabela stawek i złota); w edytorze mapy pole „Kowal” przy NPC. Domyślnie 100:1, złoto 100 / 500 / 2000 za sztukę (wartości robocze). Wspólny kod NPC z handlarzem w `src/character/shop.mjs`.
+- Pliki: `src/content/forge-rules.mjs`, `src/character/forge.mjs`, `public/forge-panel.mjs`, `public/forge-form.mjs`, `migrations/119_dust_exchange.sql`, `test/forge.test.mjs` + podpięcia.
+- Sprawdzone: `npm test` 575/575; na osobnej kopii gry dodanie kowala w kreatorze, publikacja, wymiana w grze, odrzucanie zaniżonych cen i braku pyłu/złota, handlarz po zmianach nadal kupuje.
+
 ### 2026-12-12 — Claude — Rozmowa z handlarzem w stylu okna questów
 
 - Gałąź i commit: Enginev3, commit z tym wpisem. Serwer NIE zaktualizowany. Wdrożone lokalnie.

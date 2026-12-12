@@ -16,6 +16,7 @@ let planCatalog={},planWorking=null,planDirty=false;
 import {jsonForm} from './json-form.mjs';
 import {travelOrderForm} from './travel-order-form.mjs';
 import {shopForm} from './shop-form.mjs';
+import {forgeForm} from './forge-form.mjs';
 import {createCreatorTools} from './creator-tools.mjs';
 const el=id=>document.getElementById(id),root='/api/v1/gm/content-studio';
 const requirements=['none','story','level','kill','boss','item','upgrade','quest','climb','quest-victory','spirit-point','white-belt'];
@@ -220,7 +221,7 @@ function outerSections(){
   {label:'kowalstwo',dirty:()=>smithDirty,save:press('smithRulesSave')},
   {label:'przeciwnik / łupy'+name(enemyWorking?.name),dirty:()=>enemyDirty,save:press('enemySave')},
   {label:'limit bossów',dirty:()=>bossDailyDirty,save:press('bossDailySave')},
-  {label:'parametry i handlarze',dirty:()=>coreRulesDirty,save:press('coreRuleSave')},
+  {label:'parametry, handlarze i kowale',dirty:()=>coreRulesDirty,save:press('coreRuleSave')},
   {label:'znaki',dirty:()=>signRulesDirty,save:press('signRuleSave')}
  ];
 }
@@ -1148,8 +1149,8 @@ const coreFields={world_clock:{"maxDurationMs":"Maksymalny czas walki (ms)","reg
 const defaultSpiritRequirements=[5,8,12,16,20,25,30,35,40,45,50,55,60,65,70,...Array.from({length:20},(_,i)=>75+i*5)];
 for(let i=0;i<35;i++)coreFields.spirit['requirements.'+i]='Punkty wymagane: poziom '+(i+1)+' → '+(i+2);
 const travelCategories=['fabularne','gildyjne','miasta','treningowe','expowiska','wylaczona'];
-const jsonRules=['shops','travel','market_rules','guild_rules','competitive_rules','daily_activities','usable_items','upgrade_rules'];
-const jsonRuleHints={shops:'Po zmianach kliknij „Zapisz parametry” na dole, a potem „Opublikuj”. NPC wskazujesz w edytorze mapy, w polu „Handlarz”.',travel:'Od kolejności map zależą czasy lotu. Sąsiednia lokacja trwa tyle, ile „Czas do sąsiedniej”, każda dalsza dodaje „Za każdą dalszą”. Szybkość ruchu skraca czas. Mapy spoza listy trafiają na koniec jako Expowiska; „wylaczona” usuwa mapę z podróży.',market_rules:'Prowizja jest zapamiętywana w ofercie przy wystawieniu.',guild_rules:'Obniżenie limitu nie usuwa kupionych poziomów.',competitive_rules:'Rozpoczęte turnieje zachowują wcześniejszą rewizję.',daily_activities:'Nowe reguły dotyczą kolejnego nieprzypiętego dnia.',usable_items:'Zawartość skrzyń jest gwarantowana, bez losowania. Usuń skrzynię, aby wyłączyć otwieranie.',upgrade_rules:'Indywidualna receptura (zakładka Ulepszanie) ma pierwszeństwo przed tymi wartościami.'};
+const jsonRules=['shops','blacksmiths','travel','market_rules','guild_rules','competitive_rules','daily_activities','usable_items','upgrade_rules'];
+const jsonRuleHints={blacksmiths:'Po zmianach kliknij „Zapisz parametry” na dole, a potem „Opublikuj”. NPC wskazujesz w edytorze mapy, w polu „Kowal”.',shops:'Po zmianach kliknij „Zapisz parametry” na dole, a potem „Opublikuj”. NPC wskazujesz w edytorze mapy, w polu „Handlarz”.',travel:'Od kolejności map zależą czasy lotu. Sąsiednia lokacja trwa tyle, ile „Czas do sąsiedniej”, każda dalsza dodaje „Za każdą dalszą”. Szybkość ruchu skraca czas. Mapy spoza listy trafiają na koniec jako Expowiska; „wylaczona” usuwa mapę z podróży.',market_rules:'Prowizja jest zapamiętywana w ofercie przy wystawieniu.',guild_rules:'Obniżenie limitu nie usuwa kupionych poziomów.',competitive_rules:'Rozpoczęte turnieje zachowują wcześniejszą rewizję.',daily_activities:'Nowe reguły dotyczą kolejnego nieprzypiętego dnia.',usable_items:'Zawartość skrzyń jest gwarantowana, bez losowania. Usuń skrzynię, aby wyłączyć otwieranie.',upgrade_rules:'Indywidualna receptura (zakładka Ulepszanie) ma pierwszeństwo przed tymi wartościami.'};
 let jsonRuleValue=null;
 const coreDefinition=()=>el('coreRuleSelect').value.startsWith('race:')?definitions.find(d=>d.kind==='race'&&d.id===el('coreRuleSelect').value.slice(5)):el('coreRuleSelect').value==='starter'?definitions.find(d=>d.kind==='starter_rules'&&d.id==='default'):definitions.find(d=>d.kind==='combat_rules'&&d.id===el('coreRuleSelect').value);
 const coreBounds={maxDurationMs:[100,86400000,1],regenMs:[100,86400000,1],beanCheckMs:[100,86400000,1],normalBaseMs:[100,86400000,1],bossBaseMs:[100,86400000,1],minEnemyMs:[100,86400000,1],minHeroMs:[100,86400000,1],bleedTicks:[1,1000,1],bleedIntervalMs:[100,600000,1],stunDurationMs:[0,600000,1],redRestorePct:[.000001,100],blueRestorePct:[.000001,100],greenDurationMs:[1000,86400000,1],regenLevelStep:[1,1000000,1],hpPerLevel:[.000001,1e12],hpBonusThreshold:[0,1e12,1],hpBonus:[0,1e12],highDifference:[1,1000000,1],lowDifference:[-1000000,-1,1],doubleMultiplier:[1,1000000],guardRounds:[0,100,1],guardPerRankPct:[0,10],stunRounds:[0,100,1],stunPerRankPct:[0,100],bleedRounds:[0,100,1],bleedPerRankPct:[0,100],bleedDamagePct:[0,100],kiStrikeBasePct:[100,1000],kiStrikePerRankPct:[0,100],materialDiscount:[0,100,1],flatGrowth:[1,100],percentTarget:[0,100],percentTargetLevel:[1,100,1],basePixelsPerSecond:[1,10000],levelsPerPoint:[1,10000,1],initialChancePct:[0,100],chanceLossPerLevelPct:[0,100],minimumChancePct:[0,100],basePoints:[0,100],progressRankPoints:[0,100],bodyBase:[0,1000],soulBase:[0,1000],levelFactor:[0,1000],hourMultiplier:[1,1000],level:[1,2147483647,1],baseHp:[1,1e12],baseKi:[0,1e12],hpPerEndurance:[0,1e12],kiPerIntelligence:[0,1e12],dodgeThreshold:[1,1e12],speedPerDodgePct:[1,1e12],techniqueArmorPct:[0,100],minimumDamagePct:[0,100],armorDivisor:[.000001,1e6],intelligenceReductionFactor:[0,1],maxIntelligenceReduction:[0,1],cooldownRounds:[0,100000,1],maxRounds:[1,10000,1]};
@@ -1164,7 +1165,7 @@ function loadCoreRules(){
   const hint=document.createElement('p');hint.textContent=jsonRuleHints[d.id];host.append(hint);
   const form=document.createElement('div');host.append(form);hint.style.gridColumn=form.style.gridColumn='1/-1';
   const options={items:definitions.filter(x=>x.kind==='item').map(x=>[x.id,x.data.name??x.id]),maps,categories:travelCategories,onChange:()=>{coreRulesDirty=true;review=null;el('auditPanel').hidden=true;controls();}};
-  jsonRuleValue=d.id==='shops'?shopForm(form,structuredClone(d.data),{items:definitions.filter(x=>x.kind==='item'),artUrl:itemArtUrl,onChange:options.onChange}):(d.id==='travel'?travelOrderForm:jsonForm)(form,structuredClone(d.data),options);
+  jsonRuleValue=d.id==='blacksmiths'?forgeForm(form,structuredClone(d.data),{items:definitions.filter(x=>x.kind==='item'),artUrl:itemArtUrl,onChange:options.onChange}):d.id==='shops'?shopForm(form,structuredClone(d.data),{items:definitions.filter(x=>x.kind==='item'),artUrl:itemArtUrl,onChange:options.onChange}):(d.id==='travel'?travelOrderForm:jsonForm)(form,structuredClone(d.data),options);
   return;
  }
  if(d?.kind==='race'){

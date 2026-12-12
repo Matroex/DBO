@@ -4986,3 +4986,34 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 .trader-dialog form{display:flex;flex-direction:column;gap:10px}
 .trader-dialog label{display:flex;flex-direction:column;gap:4px}
 .trader-actions{display:flex;gap:6px}.trader-actions>*{flex:1}
+/* Kowal: okno wymiany pyłu, ramka jak w ekwipunku. */
+.forge-dialog{overflow:visible;box-sizing:border-box;width:max-content;max-width:calc(100vw - 24px);padding:6px 14px 12px;border:12px solid transparent;border-image:url('/engine-art/ui/dojo-controls/planner-frame.webp') 16 stretch;background:linear-gradient(145deg,#19283d,#0b1727 72%,#142438);color:#eef4fa}
+.forge-dialog::backdrop{background:#0009}
+.forge-dialog h3{margin:2px 0 12px;color:#ffdf9a;font:700 22px/1.2 Georgia,serif;text-align:center}
+.forge-row{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:center;gap:12px}
+.forge-source{position:relative;display:flex;flex-direction:column;gap:4px}
+.forge-caption{font-size:12px;color:#b7c9d8;text-align:center}
+.forge-source>.forge-caption+.forge-dust{margin:0}
+.forge-targets{display:flex;gap:8px;padding-top:21px}
+.forge-arrow{padding-top:62px;font-size:30px;color:#ffb44f}
+.forge-dialog .forge-dust{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:104px;min-height:112px;padding:6px;border:1px solid #6f849d;border-radius:6px;background:linear-gradient(180deg,#18314b,#0c1c30);color:#eef4fa;font:600 13px system-ui,sans-serif;cursor:pointer}
+.forge-dust small{color:#b7c9d8;font-weight:400}
+.forge-art{display:block;width:52px;height:52px}
+.forge-art *{max-width:100%;max-height:100%}
+.forge-art img{width:100%;height:100%;object-fit:contain}
+.forge-dialog .forge-dust[aria-pressed=true]{border-color:#ffb44f;background:linear-gradient(100deg,#75401e,#322a29);box-shadow:0 0 10px #f28a3166}
+.forge-dialog .forge-dust:disabled{opacity:.35;cursor:default}
+.forge-list{position:absolute;top:100%;left:0;z-index:2;display:flex;flex-direction:column;gap:4px;margin-top:4px;padding:4px;border:1px solid #ca9653;border-radius:8px;background:#0b1727;box-shadow:0 10px 24px #000c}
+.forge-form{display:flex;flex-direction:column;gap:8px;width:190px;padding-top:4px}
+.forge-form label{display:flex;flex-direction:column;gap:4px;font-size:13px}
+.forge-form input{padding:7px;border:1px solid #607993;border-radius:5px;background:#12283a;color:#eef4fa;font:600 16px system-ui,sans-serif}
+.forge-cost{margin:0;min-height:34px;font-size:13px;color:#ffd58a}
+.forge-cost.is-short{color:#ff8a8a}
+.forge-form .world-action{padding:8px;border:1px solid #566e87;border-radius:6px;background:linear-gradient(#263b51,#142333);color:#f3f2ec;font:700 15px Georgia,serif;cursor:pointer}
+.forge-form .world-action:not(.secondary):not(:disabled){border-color:#ffb44f;background:linear-gradient(100deg,#8a4a1f,#3a2c28)}
+.forge-form .world-action:disabled{opacity:.45;cursor:default}
+.forge-dialog .forge-list .forge-dust{flex-direction:row;justify-content:flex-start;gap:8px;width:190px;min-height:0;padding:4px 8px}
+.forge-list .forge-art{width:32px;height:32px}
+.forge-list small{margin-left:auto}
+.forge-gold,.forge-status{margin:8px 0 0;font-size:12px;text-align:right;color:#ffd58a}
+.forge-status{min-height:15px;text-align:center;color:#b7c9d8}

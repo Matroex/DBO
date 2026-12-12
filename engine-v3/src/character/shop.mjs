@@ -7,12 +7,22 @@ import {itemTooltipView,loadItemViewRules} from '../inventory/item-view.mjs';
 import {travelling} from './travel.mjs';
 
 export const tradeRange=120; // gra pokazuje rozmowę od 60 px; zapas na ostatni krok
-const published="SELECT d.definition_id,d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND ";
-const qualityOf=d=>d.qualityIds?.includes('common')?'common':d.qualityIds?.[0];
+export const published="SELECT d.definition_id,d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND ";
+export const qualityOf=d=>d.qualityIds?.includes('common')?'common':d.qualityIds?.[0];
 
 export class ShopService{
  constructor(pool,{loadMap}){Object.assign(this,{pool,loadMap});}
- async locked(accountId,characterId,traderId,fn){
+ // Kowal dziedziczy po handlarzu: podmienia te trzy rzeczy.
+ npcField='traderId';
+ tooFar='trader_too_far';
+ async npc(c,traderId){
+  const {rows:[row]}=await c.query(published+"d.kind='combat_rules' AND d.definition_id='shops'");
+  const rules=validateShopRules(row?.data??emptyShopRules());
+  const trader=rules.traders.find(t=>t.id===traderId);
+  if(!trader)throw Error('trader_unavailable');
+  return {rules,trader};
+ }
+ async locked(accountId,characterId,npcId,fn){
   const c=await this.pool.connect();
   try{
    await c.query('BEGIN');
@@ -22,14 +32,11 @@ export class ShopService{
    if(await travelling(c,characterId))throw Error('travel_active');
    const busy=await c.query("SELECT 1 FROM active_world_battles WHERE character_id=$1 AND status='running'",[characterId]);
    if(busy.rowCount)throw Error('shop_busy');
-   const {rows:[row]}=await c.query(published+"d.kind='combat_rules' AND d.definition_id='shops'");
-   const rules=validateShopRules(row?.data??emptyShopRules());
-   const trader=rules.traders.find(t=>t.id===traderId);
-   if(!trader)throw Error('trader_unavailable');
+   const context=await this.npc(c,npcId);
    const {rows:[here]}=await c.query('SELECT map_id,position_x,position_y FROM character_world_location WHERE character_id=$1',[characterId]);
    const map=here?await this.loadMap(c,here.map_id):null;
-   if(!(map?.npc??[]).some(n=>n.traderId===traderId&&Math.hypot(n.x-here.position_x,n.y-here.position_y)<=tradeRange))throw Error('trader_too_far');
-   const result=await fn(c,{rules,trader});
+   if(!(map?.npc??[]).some(n=>n[this.npcField]===npcId&&Math.hypot(n.x-here.position_x,n.y-here.position_y)<=tradeRange))throw Error(this.tooFar);
+   const result=await fn(c,context);
    await c.query('COMMIT');return result;
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  }
@@ -97,9 +104,8 @@ export class ShopService{
 }
 
 const uuid='[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
-const route=new RegExp('^/api/v1/characters/('+uuid+')/shop/([a-z0-9-]{1,64})(?:/(buy|sell))?$','i');
-const isUuid=v=>typeof v==='string'&&new RegExp('^'+uuid+'$','i').test(v);
-const conflicts=['travel_active','shop_busy','trader_unavailable','trader_too_far','item_unavailable','item_not_sellable','price_changed','item_operation_conflict','world_publication_busy'];
+export const isUuid=v=>typeof v==='string'&&new RegExp('^'+uuid+'$','i').test(v);
+const conflicts=['travel_active','shop_busy','trader_unavailable','trader_too_far','item_unavailable','item_not_sellable','price_changed','item_operation_conflict','world_publication_busy','smith_unavailable','smith_too_far','not_enough_dust','invalid_exchange'];
 const walletErrors={'Insufficient funds':'not_enough_gold','Inventory full':'inventory_full'};
 
 export function parseTrade(action,input){
@@ -108,7 +114,10 @@ export function parseTrade(action,input){
  const ids=input.itemIds;
  return Array.isArray(ids)&&ids.length>=1&&ids.length<=2000&&ids.every(isUuid)&&new Set(ids).size===ids.length&&typeof input.total==='string'&&/^[0-9]{1,30}$/.test(input.total)?input:null;
 }
-export function shopHandler(auth,service){
+export const shopHandler=(auth,service)=>npcHandler(auth,service,{segment:'shop',actions:['buy','sell'],parse:parseTrade});
+// Rozmowy z NPC: GET czyta okno, POST wykonuje jedną z akcji.
+export function npcHandler(auth,service,{segment,actions,parse}){
+ const route=new RegExp('^/api/v1/characters/('+uuid+')/'+segment+'/([a-z0-9-]{1,64})(?:/('+actions.join('|')+'))?$','i');
  const reply=(status,body)=>({status,body});
  return async(req,path)=>{
   const m=route.exec(path);if(!m)return null;
@@ -120,7 +129,7 @@ export function shopHandler(auth,service){
   if(action)try{
    const chunks=[];let size=0;
    for await(const chunk of req){size+=chunk.length;if(size>131072)throw Error();chunks.push(chunk);}
-   input=parseTrade(action,JSON.parse(Buffer.concat(chunks).toString('utf8')));
+   input=parse(action,JSON.parse(Buffer.concat(chunks).toString('utf8')));
    if(!input)throw Error();
   }catch{return reply(400,{error:'invalid_request'});}
   try{

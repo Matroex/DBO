@@ -8,6 +8,7 @@ import {initAccount} from '/account.mjs';
 import {initChat} from '/chat.mjs';
 import {initTravelPanel} from '/travel-panel.mjs';
 import {initTraderPanel} from '/trader-panel.mjs';
+import {initForgePanel} from '/forge-panel.mjs';
 import {h,guildTabView,leaveDialog,leaderName,planetNames} from '/guild-view.mjs';
 import {storyBattleView} from '/story-battle-view.mjs';
 import {canPlaceCombatMove} from '/combat-placement.mjs';
@@ -41,12 +42,18 @@ const travelPanel=initTravelPanel({api,characterId:id,onArrive:()=>void run(refr
 const traderPanel=initTraderPanel({api,characterId:id,cell:bagCell,side:$('worldSide'),frame:$('worldFrame'),
  onChange:()=>void refresh().then(render).catch(()=>{}),onQuest:questId=>openWorldQuest(questId),
  onClose:()=>{$('worldInteraction').hidden=Boolean(worldQuestId);if(currentPage==='world')renderWorldPrompt();}});
+const forgePanel=initForgePanel({api,characterId:id,side:$('worldSide'),
+ onChange:()=>void refresh().then(render).catch(()=>{}),onQuest:questId=>openWorldQuest(questId),
+ onClose:()=>{$('worldInteraction').hidden=Boolean(worldQuestId);if(currentPage==='world')renderWorldPrompt();}});
+const closeNpcPanels=()=>{traderPanel.close();forgePanel.close();};
+// Handlarz albo kowal, zależnie od tego, kim jest NPC.
 function openTrader(npc){
  const marker={...npc,mapId:world.map.id};
  if(Math.hypot(world.position.x-marker.x,world.position.y-marker.y)>=60){$('gameStatus').textContent='Podejdź bliżej, aby porozmawiać.';return;}
  if(worldQuestId)setWorldQuest();
  const quest=questsInRange(world).find(q=>q.questId===marker.questId);
- void traderPanel.start(marker,{questId:quest?.questId??null});
+ closeNpcPanels();
+ void (marker.smithId?forgePanel:traderPanel).start(marker,{questId:quest?.questId??null});
  $('worldInteraction').hidden=true;renderWorldPrompt();
 }
 function lines(target,values){$(target).replaceChildren(...values.map(value=>{const p=document.createElement('p');p.textContent=value;return p;}));}
@@ -59,7 +66,7 @@ function setJournalDetail(open=false){
 $('questJournalReturn').onclick=()=>setJournalDetail();
 
 function setWorldQuest(id=null){
- if(id)traderPanel.close();
+ if(id)closeNpcPanels();
  worldQuestId=id;
  const panel=$('questPanel'),host=id?$('worldSide'):$('questPanelHost');
  if(panel.parentElement!==host)host.append(panel);
@@ -82,7 +89,7 @@ function showPage(page,label){
  if(currentPage==='smith'&&smithLocked()&&(page!==currentPage||label!==currentLabel)){ $('gameStatus').textContent='Najpierw zakończ lub odzyskaj wynik operacji kowalskiej.';return; }
  if(currentPage!==page){clearMovement();if(currentPage==='arena')arenaRequest++;if(currentPage==='tournament')tournamentRequest++;if(currentPage==='market')marketRequest++;if(currentPage==='ranking'){rankingRequest++;closeRankingProfile();}}
  hideItemPopups();
- if(page!=='world'){if(worldQuestId)setWorldQuest();traderPanel.close();}
+ if(page!=='world'){if(worldQuestId)setWorldQuest();closeNpcPanels();}
  if(page==='quests'&&currentPage!==page)setJournalDetail();
  currentPage=page;currentLabel=label;
  if(page!=='mail')clearMailView();
@@ -1697,7 +1704,7 @@ function nearbyWorldInteraction(skipPickups=false){
 }
 function renderWorldPrompt(){
  const interaction=nearbyWorldInteraction(),prompt=$('worldPrompt');
- prompt.hidden=!interaction||Boolean(worldQuestId)||traderPanel.isOpen()||world?.battle?.status==='running'||!!view?.training||view?.spirit?.session?.status==='active';
+ prompt.hidden=!interaction||Boolean(worldQuestId)||traderPanel.isOpen()||forgePanel.isOpen()||world?.battle?.status==='running'||!!view?.training||view?.spirit?.session?.status==='active';
  if(!interaction)return;
  const {kind,target}=interaction;
  switch(kind){
@@ -1894,7 +1901,7 @@ function renderWorld(){
  }
  // Jak w main: okno NPC znika po wyjściu z zasięgu.
  if(worldQuestId&&!(worldQuestAnchor=talkAnchor(w,worldQuestAnchor)))setWorldQuest();
- traderPanel.sync(w);
+ traderPanel.sync(w);forgePanel.sync(w);
  renderQuestJournal(w);
  $('worldCommands').disabled=$('questCommands').disabled=dimmed()||!w?.available;
  preserveOptions('questId',(w?.catalog??[]).map(q=>[q.id,q.name+(q.started?' · etap '+(q.stepIndex+1):' · nowe')]));
@@ -2306,7 +2313,7 @@ $('worldOverview').addEventListener('click',event=>{
  const pickup=nearbyPickups().find(p=>Math.hypot(p.x-x,p.y-y)<=32);
  if(pickup){$('pickupId').value=pickup.id;if(!$('pickupCollect').disabled)$('pickupCollect').click();return;}
  const hit=m=>Math.hypot(m.x-x,m.y-y)<=40||(!!m.art&&x>=m.x-(m.width??34)/2&&x<=m.x+(m.width??34)/2&&y>=m.y+(m.offsetY??0)-(m.height??49)&&y<=m.y+(m.offsetY??0));
- const trader=(map.markers??[]).filter(m=>m.kind==='npc'&&m.traderId&&hit(m)).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0];
+ const trader=(map.markers??[]).filter(m=>m.kind==='npc'&&(m.traderId||m.smithId)&&hit(m)).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0];
  if(trader){openTrader(trader);return;}
  const distanceToQuest=p=>{const mark=questMarkPosition(map,p);return Math.min(Math.hypot(p.x-x,p.y-y),Math.hypot(mark.x-x,mark.y-y));};
  const nearbyQuests=questMapMarkers(world).filter(p=>distanceToQuest(p)<=22).sort((a,b)=>distanceToQuest(a)-distanceToQuest(b));
