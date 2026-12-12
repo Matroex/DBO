@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-12 — Claude — łatka: przeciwnicy fabularni mają zawsze aktualne statystyki
+- Gałąź i commit: Enginev3, commit z tym wpisem.
+- Przyczyna: rozpoczęty quest jest przypięty do wersji z chwili startu (`character_quest_progress.revision_id`), więc walka i podgląd przeciwnika brały stare statystyki mimo nowej publikacji.
+- Zrobione: `liveStoryEnemy` w quest-catalog.mjs; quest-service.mjs (walka fabularna i zapytanie katalogu) bierze przeciwnika z opublikowanej wersji tego samego etapu; nagrody, wymagania i dialogi rozpoczętego questa nadal z wersji przypiętej. Bez migracji i bez działania po stronie admina.
+- Sprawdzone: test jednostkowy; na jednorazowej bazie quest przypięty do starej wersji po publikacji osłabionego Krillina: katalog hp 20→7, walka zaczyna się z hp 7; studio-runtime i creator-release przechodzą; npm test 559.
+- Nie sprawdzone: walki z mobami i bossami w świecie (nie zmieniane). Na serwer jeszcze nie wgrane.
+
 ## 2026-12-11 — Claude — ranking doświadczenia: najpierw poziom
 - Gałąź i commit: Enginev3, commit z tym wpisem.
 - Przyczyna: ranking sortował po punktach w bieżącym poziomie, więc postać z 5. poziomu mogła być nad postacią z 90.

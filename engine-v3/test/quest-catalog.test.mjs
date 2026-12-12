@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {projectQuestCatalog} from '../src/content/quest-catalog.mjs';
+import {projectQuestCatalog,liveStoryEnemy} from '../src/content/quest-catalog.mjs';
 const row={id:'q',data:{name:'Quest',mapId:'a',steps:[{mapId:'a',requirement:'kill',count:3,target:'mob'}]}};
 test('catalog hides unmet prerequisites but retains started pinned quests',()=>{
  const gated={...row,data:{...row.data,legacyPrerequisite:{kind:'old',stage:2}}};
@@ -107,4 +107,16 @@ test('a started quest keeps its pinned step but the marker follows the published
  assert.equal(at({published_point:{x:381,y:1101},published_map:'a'}).count,3);
  assert.equal(at({published_point:{x:381,y:1101},published_map:'b'}).point.x,321);
  assert.equal(at({published_point:null,published_map:null}).point.x,321);
+});
+
+test('a started story fight shows and uses the enemy of the published step, never a stale pinned one',()=>{
+ const step={mapId:'a',requirement:'story',count:1,enemy:{name:'Boss',race:'ziemianin',hp:1000,attack:90}};
+ const nerfed={...step,enemy:{...step.enemy,hp:400,attack:30}};
+ assert.equal(liveStoryEnemy(step,nerfed).hp,400);
+ assert.equal(liveStoryEnemy(step,null).hp,1000);
+ assert.equal(liveStoryEnemy(step,{requirement:'kill'}).hp,1000);
+ assert.equal(liveStoryEnemy({...step,scriptedDefeat:true},nerfed).hp,1000);
+ const started={id:'q',data:{name:'Q',mapId:'a',steps:[step]},quest_id:'q',step_index:0,published_step:nerfed};
+ assert.equal(projectQuestCatalog([started],'a')[0].enemy.attack,30);
+ assert.equal(projectQuestCatalog([{...started,published_step:null}],'a')[0].enemy.attack,90);
 });

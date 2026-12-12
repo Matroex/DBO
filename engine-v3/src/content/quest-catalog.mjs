@@ -1,4 +1,7 @@
 import {legacyQuestSpot} from './legacy-quest-spots.mjs';
+// Quest rozpoczęty na starszej wersji zachowuje jej nagrody i wymagania, ale przeciwnik fabularny ma
+// zawsze statystyki z opublikowanej wersji tego samego etapu (łatka balansu działa też w trakcie questa).
+export const liveStoryEnemy=(step,published)=>step?.requirement==='story'&&!step.scriptedDefeat&&published?.requirement==='story'&&published.enemy?published.enemy:step?.enemy;
 // Read model only: mutation endpoints independently recheck every requirement.
 function requirementStatus(s,counter,context,questId){
  if(!context)return null;
@@ -42,7 +45,7 @@ export function projectQuestCatalog(rows,mapId,context){
   if(!row.quest_id&&pre&&(!row.prerequisite_completed||(pre.stage!==undefined&&row.prerequisite_step!==pre.stage)))return [];
   const count=s.count??0,counter=BigInt(row.counter??0);
   // Przeciwnik do karty z lupą; Krillin zostaje widoczny także po wygranej.
-  const enemy=s.requirement==='story'?s.enemy:row.id==='island-krillin'?q.steps[0]?.enemy:null;
+  const enemy=s.requirement==='story'?liveStoryEnemy(s,row.published_step):row.id==='island-krillin'?q.steps[0]?.enemy:null;
   const counted=['kill','boss','story','climb'].includes(s.requirement);
   // Tylko wymaganie bieżącego etapu; cele dalszych etapów nie są zapowiadane.
   const needed=itemRequirements(s,context?.inventory);

@@ -2,7 +2,7 @@ import {isMigratedNorthPickup} from './north-pickup.mjs';
 import {matchesQuestKill,baseMobId} from './quest-enemy-name.mjs';
 import {recordDailyActivity,countsDailyQuest} from '../character/daily-activities.mjs';
 import {lockWorldGameplay} from '../battle/world-gameplay-lock.mjs';
-import {projectQuestCatalog} from './quest-catalog.mjs';
+import {projectQuestCatalog,liveStoryEnemy} from './quest-catalog.mjs';
 import {deferredItemNames} from './deferred-quest-items.mjs';
 import {unlockQuestTechnique,loadOwnedTechniques} from '../character/technique-catalog.mjs';
 import {applyQuestUpgrade,listQuestUpgradeItems} from './quest-upgrade.mjs';
@@ -24,6 +24,10 @@ const attrs=['strength','speed','endurance','intelligence','ki'];
 async function definition(c,revisionId,questId){
  const {rows:[r]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='quest' AND definition_id=$2",[revisionId,questId]);
  if(!r?.data?.steps?.length)throw Error('quest_missing');return r.data;
+}
+async function publishedStep(c,questId,index){
+ const {rows:[r]}=await c.query("SELECT d.data->'steps'->$2::int AS step FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='quest' AND d.definition_id=$1",[questId,index]);
+ return r?.step??null;
 }
 async function locked(pool,accountId,characterId,fn){
  if(!accountId)throw Error('unauthorized');
@@ -177,7 +181,7 @@ export class QuestService{
    // Quest rozpoczęty na starszej wersji zachowuje jej wymagania i nagrody, ale znacznik stoi tam, gdzie
    // ten sam etap ustawia aktualnie opublikowana wersja (kreator pokazuje właśnie ten punkt).
    const {rows}=await c.query(`SELECT d.definition_id AS id,d.revision_id,d.data,p.step_index,p.completed,p.quest_id,k.counter,pre.completed AS prerequisite_completed,pre.step_index AS prerequisite_step,
-    pd.data->'steps'->p.step_index->'point' AS published_point,COALESCE(pd.data->'steps'->p.step_index->>'mapId',pd.data->>'mapId') AS published_map
+    pd.data->'steps'->p.step_index->'point' AS published_point,pd.data->'steps'->p.step_index AS published_step,COALESCE(pd.data->'steps'->p.step_index->>'mapId',pd.data->>'mapId') AS published_map
     FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id
     LEFT JOIN content_definitions pd ON pd.kind='quest' AND pd.definition_id=d.definition_id AND pd.revision_id<>d.revision_id AND pd.revision_id=(SELECT id FROM content_revisions WHERE status='published')
     LEFT JOIN character_quest_progress p ON p.character_id=$1 AND p.quest_id=d.definition_id
@@ -271,10 +275,11 @@ export class QuestService{
    if(s?.requirement!=='story'||s.scriptedDefeat||!Number.isSafeInteger(s.count)||s.count<1)throw Error('quest_step_unsupported');
    await checkIdle(c,characterId);await checkLocation(c,characterId,s.mapId);
    if(await counter(c,p)>=BigInt(s.count))throw Error('quest_step_conflict');
-   const participants=await loadStoryParticipants(c,{characterId,revisionId:p.revision_id,step:s});
+   const live={...s,enemy:liveStoryEnemy(s,await publishedStep(c,questId,p.step_index))};
+   const participants=await loadStoryParticipants(c,{characterId,revisionId:p.revision_id,step:live});
    const result=await resolveRecordedDuel(c,{characterId,revisionId:p.revision_id,mode:'story',...participants});
    if(result.outcome==='win')await c.query('INSERT INTO character_quest_step_counters(character_id,quest_id,step_index,counter) VALUES($1,$2,$3,1) ON CONFLICT(character_id,quest_id,step_index) DO UPDATE SET counter=LEAST(character_quest_step_counters.counter+1,$4::bigint)',[characterId,questId,expectedStep,s.count]);
-   return {...result,opponent:{name:s.enemy.name,race:s.enemy.race,level:s.enemy.level}};
+   return {...result,opponent:{name:live.enemy.name,race:live.enemy.race,level:live.enemy.level}};
   });
  }
  async claim(accountId,characterId,questId,expectedStep,itemId=null){
