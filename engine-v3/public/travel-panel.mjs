@@ -52,7 +52,7 @@ export function initTravelPanel({api,characterId,onArrive}){
   // Serwer podaje od najstarszej; na liście najnowsza jest na górze.
   const list=(state?.maps.filter(m=>m.category===category)??[]).reverse();
   $('travelList').replaceChildren(...list.map(m=>{
-   const row=node('button','dbi-ft-destination'+(m.id===selected?' is-preview':''));row.type='button';
+   const row=node('button','dbi-ft-destination'+(m.id===selected?' is-preview':'')+(m.id===state.current?' is-current':''));row.type='button';
    const text=node('div');text.append(node('strong','',m.name),node('small','',m.id===state.current?'Tu jesteś':!m.visited?'Nieodwiedzona':travelTime(m.seconds)));
    row.append(node('span','dbi-ft-location-icon',m.id===state.current?'◆':'◇'),text);
    if(m.quest){const mark=node('span','dbi-ft-alert','!');mark.title='Aktywny quest';row.append(mark);}

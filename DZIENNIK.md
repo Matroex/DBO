@@ -22,6 +22,11 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-12 — Claude — Szybka podróż: świecący kwadrat obecnej lokacji
+
+- Gałąź i commit: Enginev3, commit z tym wpisem. Serwer NIE zaktualizowany. Wdrożone lokalnie.
+- Na liście lokacji ikona mapy, na której stoi postać, świeci na pomarańczowo (`travel-panel.mjs`, `engine-atlas.css`).
+
 ### 2026-12-12 — Claude — Szybka podróż: wyższa lista, najnowsze na górze, przeciąganie w kreatorze
 
 - Gałąź i commit: Enginev3, commit z tym wpisem (razem ze zmianami ChatGPT: chmurki, migracja 117, nowe grafiki). Serwer NIE zaktualizowany. Wdrożone lokalnie.

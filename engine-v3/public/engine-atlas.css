@@ -4950,3 +4950,4 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 .game.atlas-app .atlas-view #pageBody .dbi-fast-travel .dbi-ft-destinations{flex:1 1 0;min-height:320px;max-height:none;overflow-y:auto;align-content:start;grid-auto-rows:max-content;margin-bottom:8px}
 .game.atlas-app .atlas-view #pageBody .dbi-fast-travel .dbi-ft-detail{display:block}
 .game.atlas-app .atlas-view #pageBody .dbi-fast-travel .dbi-ft-map-badge:empty{display:none}
+.game.atlas-app .atlas-view #pageBody .dbi-fast-travel .dbi-ft-destination.is-current .dbi-ft-location-icon{border-color:#ffd58a;background:linear-gradient(135deg,#b26d1f,#4a2a0c);color:#fff3d6;box-shadow:0 0 10px 3px #ff9a2ecc,inset 0 0 8px #ffd58a99}
