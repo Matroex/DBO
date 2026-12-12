@@ -22,6 +22,11 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-12 — Claude — Mapa podróży bez starych znaczników
+
+- Gałąź i commit: Enginev3, commit z tym wpisem. Serwer NIE zaktualizowany.
+- Z `assets/ui/fast-travel/mapa-przejsc.webp` wymazane wrysowane znaczniki i podpisy (tło domalowane z otoczenia; oryginał w historii gita). Tabliczki punktów mają równą szerokość.
+
 ### 2026-12-12 — Claude — Poprawka: przycisk „Rozpocznij podróż” włączał się sam
 
 - Gałąź i commit: Enginev3, commit z tym wpisem. Serwer NIE zaktualizowany.
