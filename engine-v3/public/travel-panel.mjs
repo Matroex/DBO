@@ -1,6 +1,6 @@
 // Panel Aktywności → Szybka podróż: punkty kategorii na mapie, lista lokacji i odliczanie lotu.
 const categories={fabularne:'Fabularne',gildyjne:'Gildyjne',miasta:'Miasta',treningowe:'Treningowe',expowiska:'Expowiska'};
-const errors={travel_active:'Postać już leci.',travel_busy:'Najpierw zakończ walkę lub trening.',travel_locked:'Potrzebujesz Magicznej Chmurki.',travel_destination_unavailable:'Ta lokacja jest teraz niedostępna.',travel_not_visited:'Najpierw dojdź tam pieszo.',world_publication_busy:'Mapy są właśnie publikowane. Spróbuj za chwilę.'};
+const errors={travel_active:'Postać już leci.',travel_busy:'Najpierw zakończ walkę lub trening.',travel_locked:'Potrzebujesz Magicznej lub Mrocznej Chmurki.',travel_destination_unavailable:'Ta lokacja jest teraz niedostępna.',travel_not_visited:'Najpierw dojdź tam pieszo.',world_publication_busy:'Mapy są właśnie publikowane. Spróbuj za chwilę.'};
 export const travelTime=seconds=>seconds<60?seconds+' s':Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+' min';
 export function initTravelPanel({api,characterId,onArrive}){
  const $=id=>document.getElementById(id);
@@ -35,7 +35,7 @@ export function initTravelPanel({api,characterId,onArrive}){
   }
   const target=state?.maps.find(m=>m.id===selected);
   name.textContent=target?.name??'Wybierz lokację';
-  info.textContent=!state?'':!state.unlocked?'Szybką podróż odblokuje przedmiot Magiczna Chmurka.':!target?'Kliknij punkt na mapie, a potem lokację z listy.':target.id===state.current?'Tu jesteś.':!target.visited?'Jeszcze tu nie byłeś — najpierw dojdź pieszo.':'Czas lotu: '+travelTime(target.seconds);
+  info.textContent=!state?'':!state.unlocked?'Szybką podróż odblokuje Magiczna Chmurka lub Mroczna Chmurka.':!target?'Kliknij punkt na mapie, a potem lokację z listy.':target.id===state.current?'Tu jesteś.':!target.visited?'Jeszcze tu nie byłeś — najpierw dojdź pieszo.':'Czas lotu: '+travelTime(target.seconds);
   go.textContent='✦ Rozpocznij podróż';lock(go,pending||!state?.unlocked||!target?.visited||target.id===state.current);
  }
  function render(){
@@ -49,7 +49,8 @@ export function initTravelPanel({api,characterId,onArrive}){
   }
   $('travelHere').textContent=state?.currentName?'✦ Jesteś w: '+state.currentName:'';
   $('travelListTitle').textContent=categories[category];
-  const list=state?.maps.filter(m=>m.category===category)??[];
+  // Serwer podaje od najstarszej; na liście najnowsza jest na górze.
+  const list=(state?.maps.filter(m=>m.category===category)??[]).reverse();
   $('travelList').replaceChildren(...list.map(m=>{
    const row=node('button','dbi-ft-destination'+(m.id===selected?' is-preview':''));row.type='button';
    const text=node('div');text.append(node('strong','',m.name),node('small','',m.id===state.current?'Tu jesteś':!m.visited?'Nieodwiedzona':travelTime(m.seconds)));

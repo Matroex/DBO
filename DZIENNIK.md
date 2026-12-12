@@ -22,6 +22,22 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-12 — Claude — Szybka podróż: wyższa lista, najnowsze na górze, przeciąganie w kreatorze
+
+- Gałąź i commit: Enginev3, commit z tym wpisem (razem ze zmianami ChatGPT: chmurki, migracja 117, nowe grafiki). Serwer NIE zaktualizowany. Wdrożone lokalnie.
+- Lista lokacji sięga dołu panelu i pokazuje najnowsze na górze. Kreator → „Szybka podróż”: nowy `public/travel-order-form.mjs` (przeciąganie i strzałki, mapy spoza reguł widoczne od razu); usunięte pomocnicze dodatki z `json-form.mjs`.
+- Uwaga dla ChatGPT: w `travel-panel.mjs` są razem moja zmiana (odwrócona lista) i Twoje teksty o Mrocznej Chmurce; Na życzenie użytkownika zacommitowałem je razem z moimi.
+
+### 2026-12-12 — ChatGPT — odświeżenie ikony Magicznej Chmurki w plecaku
+
+- Zmieniono adres pobierania złotej ilustracji, aby przeglądarka pominęła zachowaną miniaturę. Wdrożono lokalnie.
+- W przeglądarce testowej porównano grafikę pola plecaka i dymku dla obu chmurek oraz pobrane pliki z ilustracjami w projekcie.
+
+### 2026-12-12 — ChatGPT — grafiki chmurek i Mroczna Chmurka
+
+- Magiczna Chmurka otrzymała złotą grafikę. Migracja 117 dodaje Mroczną Chmurkę z fioletową ilustracją. Oba przedmioty osobno odblokowują szybką podróż.
+- Wdrożono lokalnie. Sprawdzono grafiki zwracane przez serwer i dostęp do podróży na testowej postaci bez chmurki oraz z każdą chmurką osobno.
+
 ### 2026-12-12 — Claude — Mapa podróży bez starych znaczników
 
 - Gałąź i commit: Enginev3, commit z tym wpisem. Serwer NIE zaktualizowany.

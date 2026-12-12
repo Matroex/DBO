@@ -1,4 +1,4 @@
-import {travelItemId,legacyTravelRules,validateTravelRules,travelOrder,travelSeconds} from '../content/travel-rules.mjs';
+import {travelItemIds,legacyTravelRules,validateTravelRules,travelOrder,travelSeconds} from '../content/travel-rules.mjs';
 import {loadWorldMoveSpeedPct} from '../battle/world-travel-policy.mjs';
 import {lockWorldGameplay} from '../battle/world-gameplay-lock.mjs';
 import {validateWorldStep} from '../battle/world-movement.mjs';
@@ -34,7 +34,7 @@ export class TravelService{
   const {rows:[flight]}=await c.query('SELECT map_id,GREATEST(0,CEIL(EXTRACT(EPOCH FROM arrives_at-clock_timestamp())*1000))::float8 AS ms FROM character_travel WHERE character_id=$1',[characterId]);
   const visited=new Set((await c.query('SELECT map_id FROM character_visited_maps WHERE character_id=$1',[characterId])).rows.map(r=>r.map_id));
   const quests=new Set((await c.query("SELECT COALESCE(d.data->'steps'->p.step_index->>'mapId',d.data->>'mapId') AS map_id FROM character_quest_progress p JOIN content_definitions d ON d.revision_id=p.revision_id AND d.kind='quest' AND d.definition_id=p.quest_id WHERE p.character_id=$1 AND NOT p.completed",[characterId])).rows.map(r=>r.map_id));
-  const unlocked=(await c.query('SELECT 1 FROM inventory_items WHERE character_id=$1 AND definition_id=$2 LIMIT 1',[characterId,travelItemId])).rowCount>0;
+  const unlocked=(await c.query('SELECT 1 FROM inventory_items WHERE character_id=$1 AND definition_id=ANY($2::text[]) LIMIT 1',[characterId,travelItemIds])).rowCount>0;
   const pct=unlocked?await this.moveSpeedPct(c,characterId):0;
   return {unlocked,current:here?.map_id??null,currentName:names.get(here?.map_id)??null,
    travel:flight?{mapId:flight.map_id,name:names.get(flight.map_id)??flight.map_id,remainingMs:flight.ms}:null,

@@ -155,6 +155,7 @@ const worldEditorAssets=new Map([
  ['/creator-shell.mjs',['../public/creator-shell.mjs','text/javascript; charset=utf-8']],
  ['/creator-save.mjs',['../public/creator-save.mjs','text/javascript; charset=utf-8']],
  ['/creator-gallery.mjs',['../public/creator-gallery.mjs','text/javascript; charset=utf-8']],
+ ['/travel-order-form.mjs',['../public/travel-order-form.mjs','text/javascript; charset=utf-8']],
  ['/json-form.mjs',['../public/json-form.mjs','text/javascript; charset=utf-8']],
  ['/world-walk.mjs',['../public/world-walk.mjs','text/javascript; charset=utf-8']],
  ['/world-movement.mjs',['../src/battle/world-movement.mjs','text/javascript; charset=utf-8']],

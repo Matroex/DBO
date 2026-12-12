@@ -83,7 +83,9 @@ const SIGN_LABELS={allStats:'+{v} do wszystkich statystyk',attackRange:'+{v}–{
 
 export function artSource(path){
  if(typeof path!=='string'||!/^assets\/(?:items\/[A-Za-z0-9_.-]+\.(?:png|webp|jpe?g|gif)|custom\/[a-f0-9]{64}\.png)$/i.test(path))return null;
- return '/engine-art/'+path.slice(7);
+ // Poprzednia miniatura Magicznej Chmurki jest w pamięci podręcznej pod adresem bez wersji.
+ const version=path==='assets/items/magiczna-chmurka.png'?'?v=2':'';
+ return '/engine-art/'+path.slice(7)+version;
 }
 // dbiItemArt z main: obraz przedmiotu, a dla +8/+9 animowany połysk.
 // dbiIsUsableItem z main: przedmioty, które mają „Otwórz”/„Użyj” (czerwoną i niebieską fasolkę tylko w walce).
