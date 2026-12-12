@@ -1,3 +1,4 @@
+import {memoizeReads} from '../db/read-memo.mjs';
 import {applyBattleBean,validBattleBean} from './manual-beans.mjs';
 import {saveZenExpiry,purpleDurationMs} from '../character/zen-effects.mjs';
 import {registerBossVictory} from './boss-victories.mjs';
@@ -18,7 +19,8 @@ export async function settleWorldBattle(pool,{characterId,battleId,accountId,sto
   if(old&&(old.action!=='battle_bean'||old.target!==target))throw Error('item_operation_conflict');
   return old?.result??null;
  };
- const rowResult=await updateWorldBattle(pool,{characterId,battleId,accountId},async(c,state,row)=>{
+ const rowResult=await updateWorldBattle(pool,{characterId,battleId,accountId},async(conn,state,row)=>{
+  const c=memoizeReads(conn);
   if(state.manualTower){
    if(stop){state.status='finished';state.outcome='stopped';}
    return state;

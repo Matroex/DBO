@@ -22,6 +22,24 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-12 — Optymalizacja serwera: mniej pracy na krok, lżejsze grafiki, szybszy start
+
+- Gałąź i commit: Enginev3, commit z tym wpisem. Serwer NIE zaktualizowany.
+- Host w UK: ping z Polski 37-42 ms, to nie jest główne wąskie gardło (Frankfurt zyskałby najwyżej ok. 25 ms). Większy wpływ mają liczba zapytań, rozmiar strony i praca serwera w tle.
+- Worker walk w tle (silnik): próg nieaktualnej walki 10 s -> 30 s, nadrabianie zaległości z przerwami (50% czasu) zamiast ciągłej pętli; odczyty z bazy w jednej rozliczanej porcji są pamiętane (`src/db/read-memo.mjs`): zapytań na porcję o połowę mniej, wyniki (poziomy, doświadczenie, przedmioty) identyczne w porównaniu na kopii bazy.
+- Krok ruchu: prędkość postaci i zasady ruchu pamiętane 3 s (`briefly` w world-runtime): z 22 do 10 zapytań SQL na krok, mediana ok. 13 -> 6-8 ms.
+- Klient: odświeżanie profilu/ekwipunku/statystyk podczas walki co 10 s lub przy zabiciu zamiast co 1 s; odpytywanie pozycji graczy co 500 ms tylko gdy ktoś jest w pobliżu, inaczej co 1,5 s.
+- Pliki statyczne: skrót (ETag) liczony raz na plik, odpowiedź 304 bez czytania pliku; `keepAliveTimeout` 65 s (połączenia z Caddy nie zrywają się po 5 s); grafiki z `max-age=300` + `stale-while-revalidate`.
+- Grafiki: obok dużych PNG/JPG leżą kopie `.png.webp` (178 plików, 125 MB -> 17 MB), serwer wysyła je przeglądarkom z WebP; kafle terenu `terrain-v452.webp` 4,5 MB -> 1,2 MB (różnica na ekranie niewidoczna, średni błąd 2/255). Pliki `forms/body-*` zostawione bez kopii (sprite'y).
+- `play.html`: `modulepreload` dla 23 modułów gry (test pilnuje, żeby lista była zgodna z importami).
+- Pomiar (Playwright, opóźnienie 38 ms, 30 Mb/s): pierwsze wejście 12 MB -> 6 MB; kolejne 103 KB.
+- Testy: `npm test` 563/563, testy bazy przeszły (creator-release, legacy-import, online-process i reszta na świeżych bazach).
+
+## 2026-12-12 — Claude — serwer zaktualizowany do 7a455b8
+- Gałąź i commit: Enginev3, serwer stoi na 7a455b8; wpis do zacommitowania z następną zmianą.
+- Zrobione: aktualizacja po zielonych testach GitHuba, kopia bazy `przed-7a455b8.dump` na serwerze; na serwerze ranking doświadczenia (najpierw poziom) i łatka statystyk przeciwników fabularnych.
+- Sprawdzone: `/api/v1/ready` po przebudowie (zrzut od właściciela). Bez zmian w Caddy i bez przenoszenia zawartości.
+
 ## 2026-12-12 — Claude — łatka: przeciwnicy fabularni mają zawsze aktualne statystyki
 - Gałąź i commit: Enginev3, commit z tym wpisem.
 - Przyczyna: rozpoczęty quest jest przypięty do wersji z chwili startu (`character_quest_progress.revision_id`), więc walka i podgląd przeciwnika brały stare statystyki mimo nowej publikacji.

@@ -54,18 +54,38 @@ import {techniqueHandler} from './character/technique-http.mjs';
 import {combatLayoutHandler} from './battle/combat-layout-http.mjs';
 import {trainingHandler} from './character/training-http.mjs';
 import {ContentStudioRepository} from './content/studio-repository.mjs';
-import {readFile,realpath,readdir} from 'node:fs/promises';
+import {readFile,realpath,readdir,stat} from 'node:fs/promises';
 import {fillLegal} from './legal.mjs';
 import {fileURLToPath} from 'node:url';
 import {resolve,sep,extname} from 'node:path';
 // Pamięć podręczna przeglądarki: bez niej każde wejście do gry pobierało od nowa kod i grafiki map (po kilka MB).
-const ART_CACHE='public, max-age=86400';
-function sendCached(req,res,body,headers,cacheControl){
- const etag='"'+createHash('sha1').update(body).digest('base64url')+'"';
+// Grafika: przeglądarka używa kopii od razu, a nową wersję sprawdza w tle (wymiana pliku widoczna przy kolejnym wejściu).
+const ART_CACHE='public, max-age=300, stale-while-revalidate=604800';
+// Obok dużych PNG/JPG leży ich kopia NAZWA.png.webp (5-8 razy mniejsza); przeglądarki z obsługą WebP dostają ją zamiast oryginału.
+async function preferWebp(req,target,headers){
+ if(!/\.(png|jpe?g)$/i.test(target))return target;
+ headers.Vary='Accept';
+ if(!/image\/webp/.test(req.headers.accept??''))return target;
+ const alt=target+'.webp';
+ if(!await stat(alt).then(()=>true,()=>false))return target;
+ headers['Content-Type']='image/webp';return alt;
+}
+const clientHas=(req,etag)=>String(req.headers['if-none-match']??'').replace(/-(gzip|zstd)"/g,'"').includes(etag);
+function sendCached(req,res,body,headers,cacheControl,etag='"'+createHash('sha1').update(body).digest('base64url')+'"'){
  const all={...headers,'Cache-Control':cacheControl,ETag:etag};
  // Caddy po skompresowaniu odpowiedzi dopisuje do ETag końcówkę -gzip albo -zstd.
- if(String(req.headers['if-none-match']??'').replace(/-(gzip|zstd)"/g,'"').includes(etag)){res.writeHead(304,all);res.end();return;}
+ if(clientHas(req,etag)){res.writeHead(304,all);res.end();return;}
  res.writeHead(200,{...all,'Content-Length':Buffer.byteLength(body)});res.end(body);
+}
+// Skrót pliku pamiętamy do zmiany daty lub rozmiaru, więc ponowne wejście gracza (304) nie czyta ani nie liczy
+// skrótu kilkumegabajtowych grafik. shortcut: pamięć rośnie o jeden wpis na plik; wystarczy do czasu restartu.
+const fileTags=new Map();
+async function sendFile(req,res,file,headers,cacheControl,transform=null){
+ const info=await stat(file),key=file+'|'+info.mtimeMs+'|'+info.size,known=fileTags.get(key);
+ if(known&&clientHas(req,known)){res.writeHead(304,{...headers,'Cache-Control':cacheControl,ETag:known});res.end();return;}
+ let body=await readFile(file);if(transform)body=transform(body);
+ const etag='"'+createHash('sha1').update(body).digest('base64url')+'"';fileTags.set(key,etag);
+ sendCached(req,res,body,headers,cacheControl,etag);
 }
 const playerAssets=new Map([
  ['/play',['play.html','text/html; charset=utf-8']],
@@ -203,7 +223,8 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
  const worldMap=worldAdapters?.inspectMap?worldMapHandler(service,pool,worldAdapters.inspectMap,worldAdapters.movement?.loadMovementRules?worldAdapters.movement:null):null;
  const presence=worldAdapters?worldPresenceHandler(service,pool):null;
  const worldPosition=worldAdapters?worldPositionHandler(service,createPositionService(pool,worldAdapters.movement,worldAdapters.portals)):null;
- return createServer({requestTimeout:15000,headersTimeout:10000},async(req,res)=>{
+ // Caddy trzyma połączenia do silnika otwarte; domyślne 5 s po stronie Node zamykało je w trakcie użycia (zerwania, ponowne łączenie).
+ return createServer({requestTimeout:15000,headersTimeout:10000,keepAliveTimeout:65000},async(req,res)=>{
   let result;
   try{
    const url=new URL(req.url??'/','http://localhost'),path=url.pathname;
@@ -276,8 +297,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
      try{
       const root=await realpath(fileURLToPath(new URL('../../assets/',import.meta.url)));
       const target=await realpath(resolve(root,relative));if(!target.startsWith(root+sep))throw Error('outside assets');
-      const image=await readFile(target);
-      const headers={'Content-Type':({'.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.gif':'image/gif','.svg':'image/svg+xml'})[extname(relative).toLowerCase()],'X-Content-Type-Options':'nosniff'};sendCached(req,res,image,headers,ART_CACHE);return;
+      const headers={'Content-Type':({'.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.gif':'image/gif','.svg':'image/svg+xml'})[extname(relative).toLowerCase()],'X-Content-Type-Options':'nosniff'};await sendFile(req,res,await preferWebp(req,target,headers),headers,ART_CACHE);return;
      }catch{}
     }
     res.writeHead(404,{'Content-Type':'application/json'});res.end(JSON.stringify({error:'asset_not_found'}));return;
@@ -291,8 +311,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
       const root=await realpath(fileURLToPath(new URL('../../assets/',import.meta.url)));
       const target=await realpath(resolve(root,relative));
       if(!target.startsWith(root+sep))throw Error('outside assets');
-      const image=await readFile(target);
-      sendCached(req,res,image,{'Content-Type':type,'X-Content-Type-Options':'nosniff'},ART_CACHE);return;
+      const artHeaders={'Content-Type':type,'X-Content-Type-Options':'nosniff'};await sendFile(req,res,await preferWebp(req,target,artHeaders),artHeaders,ART_CACHE);return;
      }catch{}
     }
     res.writeHead(404,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify({error:'asset_not_found'}));return;
@@ -301,12 +320,13 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
    const asset=labAsset??smithAssets.get(path)??(service?playerAssets.get(path):null);
    if(asset&&req.method==='GET'){
     const [file,type]=asset;
-    let body=await readFile(new URL(labAsset?file:'../public/'+file,import.meta.url));
-    if(path==='/regulamin'||path==='/prywatnosc')body=fillLegal(body.toString('utf8'),legal);
+    const legalPage=path==='/regulamin'||path==='/prywatnosc';
+    let body=null;
+    if(labAsset){body=await readFile(new URL(file,import.meta.url));if(legalPage)body=fillLegal(body.toString('utf8'),legal);}
     const headers={'Content-Type':type,'X-Content-Type-Options':'nosniff',
      'Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; frame-ancestors "+(service&&['/smith','/world-editor-lab'].includes(path)&&url.searchParams.get('embedded')==='1'?"'self'":"'none'")+"; form-action 'none'"};
     if(labAsset){res.writeHead(200,{...headers,'Cache-Control':'no-store'});res.end(body);}
-    else sendCached(req,res,body,headers,'no-cache');
+    else await sendFile(req,res,fileURLToPath(new URL('../public/'+file,import.meta.url)),headers,'no-cache',legalPage?b=>fillLegal(b.toString('utf8'),legal):null);
     return;
    }
    if(path==='/'&&service&&req.method==='GET'){

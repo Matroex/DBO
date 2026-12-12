@@ -30,7 +30,7 @@ const options=(id,values)=>$(id).replaceChildren(...values.map(([value,label])=>
 function preserveOptions(id,values){const previous=$(id).value;options(id,values);if(values.some(([value])=>value===previous))$(id).value=previous;}
 options('attribute',Object.entries(labels).slice(0,5));options('hours',[1,2,3,4,5,6].map(n=>[n,n]));options('minutes',[1,5,30,60,120].map(n=>[n,n===60?'1 godzina':n===120?'2 godziny':n+' minut']));$('minutes').value='60';options('slot',slots.map(s=>[s,s]));
 let quietRun=false,viewVersion=0,mailShown=false;
-let busy=false,view=null,world=null,upgradeSelection=null,layout=null,lastActivityRefresh=0,lastBattleAttempt=0,openingBattlePollAt=null,battlePollPaused=false,lootRecovery=null,lootReceipt=null;
+let busy=false,view=null,world=null,upgradeSelection=null,layout=null,lastActivityRefresh=0,lastBattleAttempt=0,lastBattleDetails=0,openingBattlePollAt=null,battlePollPaused=false,lootRecovery=null,lootReceipt=null;
 let battlePollTask=null;
 let restoring=false;
 const selectedQuest=()=>world?.catalog?.find(q=>q.id===$('questId').value);
@@ -2202,7 +2202,8 @@ async function refreshPresence(){
   }
  }
 }
-setInterval(()=>{void refreshPresence();},500);
+// Gdy nikogo nie ma w pobliżu, pytamy rzadziej; przy innych graczach co pół sekundy (płynny ruch).
+(function presenceLoop(){void refreshPresence();setTimeout(presenceLoop,visiblePeers().length?500:1500);})();
 let worldLastPosition=null,worldStepAnimation=null,worldAnimationFrame=0;
 function displayedWorldPosition(position,time){
  const anim=worldStepAnimation;
@@ -2933,6 +2934,9 @@ setInterval(()=>{
     if(view?.combat?.vitals)view={...view,combat:{...view.combat,vitals:{...view.combat.vitals,...battle.hero}}};
     if(!busy){renderHud(false);renderBattleControls();}
     const killed=battle.kills!==before.kills;
+    // Bez zabicia zmieniają się tylko HP i KI (są już w odpowiedzi), więc reszty nie pobieramy co sekundę.
+    if(!killed&&performance.now()-lastBattleDetails<10000)return;
+    lastBattleDetails=performance.now();
     const [profile,inventory,combat,questData]=await Promise.all([api.profile(character),api.inventory(character),api.combatStats(character),killed?api.questCatalog(character):null]);
     if(id()!==character||world?.battle?.id!==battleId)return;
     view={...view,profile,inventory,combat};

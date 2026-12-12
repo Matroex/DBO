@@ -7,6 +7,20 @@ import {createWorldMapCatalog} from './world-map-catalog.mjs';
 import {exportEditableWorld,validateEditableWorld} from './world-map-editor.mjs';
 
 // Only the trusted server chooses the source of map definitions. Drafts are never read by gameplay.
+// Krok ruchu liczył prędkość postaci 11 zapytaniami (statystyki, umiejętności, gildia, ekwipunek...).
+// Wynik pamiętamy kilka sekund: po zmianie ekwipunku prędkość zmienia się z takim opóźnieniem.
+// shortcut: pamięć w jednym procesie, 3 s; przy kilku procesach silnika każdy ma własną.
+export function briefly(load,keyOf,ms=3000){
+ const seen=new Map();
+ return async(c,...args)=>{
+  const key=keyOf(c,...args),now=Date.now(),hit=seen.get(key);
+  if(hit&&hit.until>now)return hit.value;
+  const value=await load(c,...args);
+  seen.set(key,{value,until:now+ms});
+  if(seen.size>2000)for(const [k,e] of seen)if(e.until<=now)seen.delete(k);
+  return value;
+ };
+}
 export async function createWorldRuntime(pool,{pack,islandRaster,requireReviewedGeometry=true}={}){
  if(!pool)throw Error('World runtime requires database');
  const source=pack??JSON.parse(await readFile(new URL('../../../data/gm-world-published.json',import.meta.url),'utf8'));
@@ -26,7 +40,7 @@ export async function createWorldRuntime(pool,{pack,islandRaster,requireReviewed
    if(requireReviewedGeometry&&map?.geometry?.complete!==true)return null;
    return map;
   },
-  movement:{loadGeometry:(c,id)=>catalog.loadGeometry(c,id),loadMoveSpeedPct:loadWorldMoveSpeedPct,loadMovementRules,maxElapsedMs:175},
+  movement:{loadGeometry:(c,id)=>catalog.loadGeometry(c,id),loadMoveSpeedPct:briefly(loadWorldMoveSpeedPct,(c,id)=>id),loadMovementRules:briefly(loadMovementRules,()=>'rules'),maxElapsedMs:175},
   portals:{resolvePortal}
  }};
 }
