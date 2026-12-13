@@ -10,7 +10,12 @@ test('default rules hold the five dailies and match the migration',async()=>{
  assert.deepEqual(validateHunterRules(rules),rules);
  assert.deepEqual(rules.quests.map(q=>q.type),['kills','boss','deliver','training','pvp']);
  const sql=await readFile(new URL('../migrations/120_headhunter_dailies.sql',import.meta.url),'utf8');
- assert.deepEqual(JSON.parse(sql.match(/'headhunters','(\{.*\})'\)/)[1]),rules);
+ const seeded=JSON.parse(sql.match(/'headhunters','(\{.*\})'\)/)[1]);
+ // Migracja 123 skraca napisy do samych nazw.
+ for(const q of seeded.quests)q.button=q.button.split(':')[0].trim();
+ assert.deepEqual(seeded,rules);
+ const fix=await readFile(new URL('../migrations/123_headhunter_names.sql',import.meta.url),'utf8');
+ assert.deepEqual(JSON.parse(fix.match(/'(\[\{.*\}\])'::jsonb/)[1]),rules.quests.slice(0,2));
 });
 
 test('broken quests and rewards are rejected',()=>{

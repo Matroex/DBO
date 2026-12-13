@@ -79,7 +79,7 @@ export class HunterService extends ShopService{
    if(!row)return {id:q.id,type:q.type,button:q.button.replace('{x} ',''),story:q.story,available:false};
    const data=this.frozen(q,row,items),count=data.count;
    const progress=q.type==='deliver'&&!row.claimed?Math.min(count,Number(bag.get(data.target)??0)):Number(row.progress);
-   return {id:q.id,type:data.type,button:data.button.replaceAll('{x}',String(count)),story:data.story,available:true,count,progress:row.claimed?count:progress,accepted:row.accepted,claimed:row.claimed,
+   return {id:q.id,type:data.type,button:q.button.replaceAll('{x}',String(count)),story:data.story,available:true,count,progress:row.claimed?count:progress,accepted:row.accepted,claimed:row.claimed,
     targetName:data.targetName??null,mapName:data.mapName??null,rewards:data.rewards.map(r=>({...r,name:r.item?items.get(r.item)?.name??r.item:null}))};
   });
   return {hunter,day,quests};

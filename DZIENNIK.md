@@ -22,6 +22,12 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-13 — Claude — Łowca głów: same nazwy i powrót dwóch questów
+- Gałąź i commit: Enginev3, commit z tym wpisem
+- Zrobione: na guzikach same nazwy (także dla przyjętych zadań). Migracja 123 przywraca „Łowcę nagród” i „Łowcę przygód” (brakowało ich w opublikowanej regule, więc nie było bossów) i usuwa nieruszone „Nowe zlecenie”.
+- Pliki: migrations/123_headhunter_names.sql, src/content/hunter-rules.mjs, src/character/hunter.mjs, public/hunter-form.mjs, test/hunter.test.mjs
+- Sprawdzone: npm test 583/583; na kopii bazy 5 zadań w grze i boss przypisany do „Łowcy przygód”.
+
 ## 2026-12-13 — Claude — kowal: mniej liczb w oknie wymiany
 - Gałąź i commit: Enginev3, commit z tym wpisem
 - Zrobione: usunięte „masz: N” pod pyłami do kupienia (szary, zielony, czarny); zostaje pod płaconym i na liście „Płacę”.

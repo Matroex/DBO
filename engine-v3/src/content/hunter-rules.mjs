@@ -2,14 +2,14 @@
 export const questTypes=Object.freeze(['kills','boss','deliver','training','pvp']);
 export const rewardTypes=Object.freeze(['gold','dragon-coins','premium','exp','item']);
 export const defaultGreeting='Witaj, mam dla ciebie zlecenia na dziś. Wybierz, czym chcesz się zająć. Nowe zadania pojawiają się o północy.';
-// W nazwie guzika {x} zamienia się na wymaganą liczbę.
+// Na guziku sama nazwa; wymóg widać po wejściu w zadanie. {x} zamienia się na wymaganą liczbę.
 const quest=(id,button,type,count,story,pool=[])=>({id,button,type,count,story,pool,rewards:[]});
 export const emptyHunterRules=()=>({hunters:[],quests:[
- quest('lowca-nagrod','Łowca nagród: Pokonaj {x} potworów','kills',20,'Te potwory dają się we znaki okolicy. Zrób z nimi porządek.'),
- quest('lowca-przygod','Łowca przygód: Pokonaj bossa','boss',1,'Słyszałem, że pewien boss znów się panoszy. Pokonaj go.'),
- quest('poszukiwacz','Poszukiwacz: Oddaj {x} rzeczy','deliver',1,'Potrzebuję kilku rzeczy. Przynieś mi je.',[{itemId:'dragon-ball-dust',quantity:10}]),
- quest('mistrz-treningu','Mistrz treningu: Trenuj {x} godzin','training',6,'Siła sama nie przyjdzie. Trenuj!'),
- quest('lowca-glow','Łowca głów: Wygraj {x} pojedynków PvP','pvp',10,'Pokaż, że jesteś lepszy od innych wojowników.')]});
+ quest('lowca-nagrod','Łowca nagród','kills',20,'Te potwory dają się we znaki okolicy. Zrób z nimi porządek.'),
+ quest('lowca-przygod','Łowca przygód','boss',1,'Słyszałem, że pewien boss znów się panoszy. Pokonaj go.'),
+ quest('poszukiwacz','Poszukiwacz','deliver',1,'Potrzebuję kilku rzeczy. Przynieś mi je.',[{itemId:'dragon-ball-dust',quantity:10}]),
+ quest('mistrz-treningu','Mistrz treningu','training',6,'Siła sama nie przyjdzie. Trenuj!'),
+ quest('lowca-glow','Łowca głów','pvp',10,'Pokaż, że jesteś lepszy od innych wojowników.')]});
 
 const record=x=>x&&typeof x==='object'&&!Array.isArray(x);
 const need=ok=>{if(!ok)throw Error('invalid_hunter_rules');};

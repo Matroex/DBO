@@ -62,7 +62,7 @@ export function hunterForm(host,data,{items=[],onChange=()=>{}}={}){
   const quest=rules.quests.find(q=>q.id===questId),top=el('div','shop-bar');
   const pick=options(rules.quests.map(q=>[q.id,q.button]),questId??'',v=>{questId=v;renderQuests();});
   top.append(field('Daily quest',pick),button('+ Nowy daily quest',()=>{
-   questId=newId('quest');rules.quests.push({id:questId,button:'Nowe zlecenie: {x}',type:'kills',count:10,story:'',pool:[],rewards:[]});onChange();renderQuests();
+   questId=newId('quest');rules.quests.push({id:questId,button:'Nowe zlecenie',type:'kills',count:10,story:'',pool:[],rewards:[]});onChange();renderQuests();
   }));
   quests.replaceChildren(el('h3','','Daily questy ('+rules.quests.length+')'),el('p','','Wspólne dla wszystkich łowców. Resetują się o 00:00. Zmiany nie ruszają zadań, które gracz już dziś przyjął.'),top);
   if(!quest)return;
