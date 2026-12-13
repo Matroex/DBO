@@ -63,7 +63,7 @@ async function counter(c,p,index=p.step_index){
  const {rows:[r]}=await c.query('SELECT counter FROM character_quest_step_counters WHERE character_id=$1 AND quest_id=$2 AND step_index=$3',[p.character_id,p.quest_id,index]);
  return BigInt(r?.counter??0);
 }
-async function consumeQuestItem(c,characterId,itemId,count,{upgrade=null}={}){
+export async function consumeQuestItem(c,characterId,itemId,count,{upgrade=null}={}){
  if(typeof itemId!=='string'||!Number.isSafeInteger(count)||count<1)throw Error('quest_requirement_unsupported');
  const {rows}=await c.query('SELECT id,quantity,upgrade_level FROM inventory_items WHERE character_id=$1 AND definition_id=$2 AND bag_slot IS NOT NULL ORDER BY bag_slot FOR UPDATE',[characterId,itemId]);
  const eligible=rows.filter(r=>upgrade===null||r.upgrade_level===upgrade);
@@ -98,6 +98,7 @@ async function checkRequirement(c,p,s,hero){
  if(!['none','level','kill','boss','story','climb','quest','quest-victory'].includes(s.requirement))throw Error('quest_requirement_unsupported');
  throw Error('quest_requirement_unmet');
 }
+export {grant as grantReward};
 async function grant(c,p,reward){
  const {type,amount}=reward;
  if(type==='missing-exp-pct'){

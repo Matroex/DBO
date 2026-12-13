@@ -105,7 +105,7 @@ export class ShopService{
 
 const uuid='[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
 export const isUuid=v=>typeof v==='string'&&new RegExp('^'+uuid+'$','i').test(v);
-const conflicts=['travel_active','shop_busy','trader_unavailable','trader_too_far','item_unavailable','item_not_sellable','price_changed','item_operation_conflict','world_publication_busy','smith_unavailable','smith_too_far','not_enough_dust','invalid_exchange'];
+const conflicts=['travel_active','shop_busy','trader_unavailable','trader_too_far','item_unavailable','item_not_sellable','price_changed','item_operation_conflict','world_publication_busy','smith_unavailable','smith_too_far','not_enough_dust','invalid_exchange','hunter_unavailable','hunter_too_far','hunter_day_conflict','hunter_not_ready','hunter_quest_unavailable','quest_reward_unsupported','quest_stat_missing'];
 const walletErrors={'Insufficient funds':'not_enough_gold','Inventory full':'inventory_full'};
 
 export function parseTrade(action,input){

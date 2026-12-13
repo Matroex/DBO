@@ -6,6 +6,7 @@ import {changeWallet} from '../economy/wallet.mjs';
 import {grantItem,defaultBagCapacity} from '../inventory/repository.mjs';
 import {defaultItemQuality} from '../content/item-definition.mjs';
 import {deliverMail} from '../character/mail.mjs';
+import {recordHunterProgress} from '../character/hunter-progress.mjs';
 import {changeDashboardMetric} from '../character/dashboard-metrics.mjs';
 // Server-only settlement. The clock and randomness are injectable only for tests.
 export async function settleTournament(pool,day,category,{clock=tournamentClock,random}={}){
@@ -47,6 +48,9 @@ export async function settleTournament(pool,day,category,{clock=tournamentClock,
    await c.query('RELEASE SAVEPOINT tournament_chest');
    await c.query('INSERT INTO tournament_awards(tournament_id,character_id) VALUES($1,$2)',[t.id,characterId]);
   }
+  // Daily quest PvP: każda wygrana walka turniejowa (NPC nie mają zadań).
+  const npc=new Set(result.start.filter(p=>p.npc).map(p=>p.id));
+  for(const match of result.rounds.flat())if(!npc.has(match.winnerId))await recordHunterProgress(c,{characterId:match.winnerId,type:'pvp'});
   await c.query('UPDATE tournaments SET result=$2::jsonb,finished_at=now() WHERE id=$1',[t.id,JSON.stringify(result)]);
   await c.query('COMMIT');return {tournamentId:t.id,result,replayed:false};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}

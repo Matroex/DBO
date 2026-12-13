@@ -1,3 +1,4 @@
+import {recordHunterProgress} from './hunter-progress.mjs';
 import {travelling} from './travel.mjs';
 import {loadSmithRules} from '../inventory/smith-experience.mjs';
 import {trainingReward,trainingAttributes,trainingHours,legacyTrainingRules,validateTrainingRules} from './training.mjs';
@@ -68,6 +69,7 @@ export class TrainingService{
     if(!trainingAttributes.includes(attribute)||!Number.isSafeInteger(reward)||reward<1)throw Error('invalid_training_job');
     const updated=await c.query('UPDATE character_stats SET value=value+$3 WHERE character_id=$1 AND stat_id=$2',[id,attribute,reward]);
     if(updated.rowCount!==1)throw Error('training_stat_missing');
+    await recordHunterProgress(c,{characterId:id,type:'training',amount:Math.round((job.ends_at-job.starts_at)/3600000)});
    }
    return (await c.query('UPDATE training_jobs SET status=$2 WHERE id=$1 RETURNING *',[jobId,cancel?'cancelled':'completed'])).rows[0];
   });

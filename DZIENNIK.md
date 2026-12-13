@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-13 — Claude — NPC Łowca głów: daily questy
+
+- Gałąź i commit: Enginev3, commit z tym wpisem. Serwer NIE zaktualizowany. Wdrożone lokalnie, migracja 120; kopia bazy przed: `C:\Users\mateu\DBO-kopie\przed-lowca-2026-12-13.dump`.
+- Zrobione: rozmowa z listą zadań i przyciskiem „Wróć”; 5 zadań (potwory, boss, oddaj, trening 6 h, 10 wygranych PvP), reset o 00:00 czasu polskiego; losowanie z map odwiedzonych przez postać; kreator „Łowcy głów” (łowcy, zadania, nagrody, pula przedmiotów, nowe zadania); w edytorze mapy pole „Łowca głów”. Nagrody domyślnie puste.
+- Pliki: `src/content/hunter-rules.mjs`, `src/character/hunter.mjs`, `src/character/hunter-progress.mjs`, `public/hunter-panel.mjs`, `public/hunter-form.mjs`, `migrations/120_headhunter_dailies.sql`, `test/hunter.test.mjs`; zliczanie w `world-rewards`, `training-service`, `arena-service`, `tournament-settlement`.
+- Sprawdzone: `npm test` 580/580; na osobnej kopii gry kreator, publikacja, przyjęcie, walka (9 potworów), trening, pojedynek na Polu bitwy, oddanie pyłu, wypłata złota. Turnieju nie uruchamiałem na żywo.
+
 ### 2026-12-13 — Claude — NPC Kowal: wymiana smoczego pyłu
 
 - Gałąź i commit: Enginev3, commit z tym wpisem. Serwer NIE zaktualizowany. Wdrożone lokalnie, migracja 119; kopia bazy przed: `C:\Users\mateu\DBO-kopie\przed-kowalem-2026-12-13.dump`.

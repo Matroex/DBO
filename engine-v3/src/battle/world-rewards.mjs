@@ -1,4 +1,6 @@
 import {recordDailyActivity} from '../character/daily-activities.mjs';
+import {recordHunterProgress} from '../character/hunter-progress.mjs';
+import {baseMobId} from '../content/quest-enemy-name.mjs';
 import {randomUUID} from 'node:crypto';
 import {changeDashboardMetric} from '../character/dashboard-metrics.mjs';
 import {defaultItemQuality} from '../content/item-definition.mjs';
@@ -93,6 +95,7 @@ export async function calculateWorldKill(c,row,kill,random=Math.random){
   if(points>0)await changeDashboardMetric(c,{characterId:row.character_id,metric:'battlePoints',delta:BigInt(points),operationId:randomUUID()});
  }
  await recordDailyActivity(c,{characterId:row.character_id,kind:boss?'bosses':'kills',at:new Date(kill.at)});
+ await recordHunterProgress(c,{characterId:row.character_id,type:boss?'boss':'kills',target:boss?e.id:baseMobId(e.id,e.mapId,e.variant)??e.id,at:new Date(kill.at)});
  await recordQuestKill(c,{characterId:row.character_id,mapId:e.mapId,enemyName:e.name,bossId:boss?e.id:null,variant:e.variant,enemyId:e.id,battleRevisionId:row.revision_id});
  return {xp,gold:BigInt(goldValue),items};
 }

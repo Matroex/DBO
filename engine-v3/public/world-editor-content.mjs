@@ -562,5 +562,5 @@ export function createContentTabs(app){
   if(tab==='enemies'&&enemyMode==='boss')app.hosts.enemies.lastElementChild?.scrollIntoView({block:'start'});
  }
  const rows=kind=>()=>ofKind(kind).map(({id,data})=>({id,data}));
- return {load,show,newQuest,reset,quests:rows('quest'),traders:()=>ofKind('combat_rules').find(d=>d.id==='shops')?.data.traders??[],smiths:()=>ofKind('combat_rules').find(d=>d.id==='blacksmiths')?.data.smiths??[],enemies:rows('enemy'),pickups:rows('pickup'),hasUnsaved,unsaved,saveAll};
+ return {load,show,newQuest,reset,quests:rows('quest'),traders:()=>ofKind('combat_rules').find(d=>d.id==='shops')?.data.traders??[],smiths:()=>ofKind('combat_rules').find(d=>d.id==='blacksmiths')?.data.smiths??[],hunters:()=>ofKind('combat_rules').find(d=>d.id==='headhunters')?.data.hunters??[],enemies:rows('enemy'),pickups:rows('pickup'),hasUnsaved,unsaved,saveAll};
 }

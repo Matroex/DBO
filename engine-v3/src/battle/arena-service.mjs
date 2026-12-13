@@ -2,6 +2,7 @@ import {loadCompetitiveRules} from '../content/competitive-rules.mjs';
 import {settleSpiritJob} from '../character/spirit-session.mjs';
 import {resolveRecordedDuel} from './duel-service.mjs';
 import {arenaAdmission,recordArenaMatch} from './arena-admission.mjs';
+import {recordHunterProgress} from '../character/hunter-progress.mjs';
 import {settleArenaFame} from './arena-fame.mjs';
 import {loadPlayerSnapshot} from './player-snapshot.mjs';
 import {sumEquipment} from '../../dist/domain/equipment-bonuses.js';
@@ -36,6 +37,7 @@ export async function fightArena(pool,accountId,characterId,{opponentId,operatio
   const battle=await resolveRecordedDuel(c,{characterId,revisionId:revision.id,mode:'pvp',enemyCharacterId:opponentId});
   const fame=await settleArenaFame(c,{characterId,enemyCharacterId:opponentId,battleId:battle.battleId,outcome:battle.outcome,gloryBonus:BigInt(bonus),rules});
   await recordArenaMatch(c,{battleId:battle.battleId,characterId,opponentId,operationId,fame,instant:admission.instant});
+  if(battle.outcome==='win')await recordHunterProgress(c,{characterId,type:'pvp'});
   await c.query('COMMIT');return {...battle,fame,remaining:admission.remaining-1};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
