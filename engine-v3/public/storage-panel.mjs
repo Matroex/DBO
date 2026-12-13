@@ -1,6 +1,6 @@
 // Bulma: rozmowa w panelu po prawej, okna magazynu i ekwipunku obok siebie oraz okno kapsuły w ekwipunku.
 import {hideItemPopups,setDragging} from '/legacy-ui.mjs';
-import {bagPage} from '/inventory-view.mjs';
+import {bagPage,bagOccupancy,fitsBag,isTallItem} from '/inventory-view.mjs';
 export {capsuleItemId} from '/storage-rules.mjs';
 
 const errors={not_enough_gold:'Masz za mało złota.',inventory_full:'Brak miejsca w ekwipunku.',storage_full:'Brak miejsca w schowku.',cell_occupied:'To miejsce jest zajęte.',item_bound:'Tego przedmiotu nie można tam schować.',item_unavailable:'Tego przedmiotu już tam nie ma.',keeper_too_far:'Podejdź bliżej Bulmy.',keeper_unavailable:'Bulma jest teraz niedostępna.',warehouse_locked:'Najpierw opłać magazyn.',no_capsule:'Ta postać nie ma jeszcze kapsuły.',no_capsule_ingredient:'Nie masz wymaganego przedmiotu.',capsule_maxed:'Kapsuła jest w pełni ulepszona.',storage_changed:'Stan kapsuły się zmienił. Spróbuj jeszcze raz.',price_changed:'Cena się zmieniła. Spróbuj jeszcze raz.',travel_active:'Postać leci.',shop_busy:'Najpierw zakończ walkę.',world_publication_busy:'Mapy są właśnie publikowane. Spróbuj za chwilę.'};
@@ -10,7 +10,12 @@ const coins=n=>BigInt(n).toLocaleString('pl-PL')+' złota';
 const el=(tag,className,text)=>{const n=document.createElement(tag);if(className)n.className=className;if(text!==undefined&&text!==null)n.textContent=text;return n;};
 const button=(text,onclick,className='')=>{const b=el('button',className,text);b.type='button';b.onclick=onclick;return b;};
 
-// Jedna strona schowka albo plecaka, pola tam gdzie w ekwipunku. Dwuklik lub przeciągnięcie przenosi stos.
+// Przeciągana właśnie rzecz ze schowka (z plecaka podaje ją play.mjs).
+let storeDrag=null,tabTimer=null;
+export const draggedFromStore=()=>storeDrag;
+const clearPreview=()=>{for(const node of document.querySelectorAll('.store-preview'))node.remove();};
+
+// Jedna strona schowka, pola tam gdzie w ekwipunku. Dwuklik lub przeciągnięcie przenosi stos.
 function storeGrid({cell,rows,page,capacity,from,transfer}){
  const current=bagPage(rows,page,capacity),bySlot=new Map(current.items.map(row=>[row.bag_slot,row])),grid=el('div','inv-grid engine-bag-grid');
  for(let index=0;index<Math.min(60,capacity-current.start);index++){
@@ -19,28 +24,61 @@ function storeGrid({cell,rows,page,capacity,from,transfer}){
   const row=bySlot.get(slot),node=cell(row,index,Boolean(row)&&current.covered.has(slot+6),current.counts.get(slot));
   if(row){
    node.draggable=true;
-   node.ondragstart=e=>{e.dataTransfer.setData(storeType,JSON.stringify({from,id:row.id}));e.dataTransfer.effectAllowed='move';setDragging(true);};
-   node.ondragend=()=>setDragging(false);
+   node.ondragstart=e=>{
+    const r=node.getBoundingClientRect();
+    storeDrag={from,row,node,offset:{x:e.clientX-r.left,y:e.clientY-r.top}};
+    e.dataTransfer.setData(storeType,JSON.stringify({from,id:row.id}));e.dataTransfer.effectAllowed='move';setDragging(true);
+   };
+   node.ondragend=()=>{storeDrag=null;clearTimeout(tabTimer);clearPreview();setDragging(false);};
    node.ondblclick=e=>{e.preventDefault();transfer(row);};
+   node.oncontextmenu=e=>e.preventDefault();
   }else node.dataset.cell=String(index);
   grid.append(node);
  }
  return grid;
 }
-// Upuszczenie na okno: puste pole zostaje wybrane, w innym razie serwer bierze pierwsze wolne.
-function acceptDrop(node,place,start,drop,wanted=()=>true){
- node.addEventListener('dragover',e=>{if([storeType,bagType].some(t=>e.dataTransfer.types.includes(t))){e.preventDefault();e.dataTransfer.dropEffect='move';}});
+// Pole, na które spadnie rzecz, liczone jak w plecaku (z miejscem chwytu i wysokimi przedmiotami). Poza siatką: null.
+function dropSpot(grid,e,drag,{place,rows,start,capacity}){
+ const box=grid.getBoundingClientRect(),one=grid.querySelector('.inv-cell:not(.inv-tall):not([hidden])');
+ if(!one||e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)return null;
+ const size=one.getBoundingClientRect(),style=getComputedStyle(grid),gapX=parseFloat(style.columnGap)||4,gapY=parseFloat(style.rowGap)||4;
+ const stepX=size.width+gapX,stepY=size.height+gapY,tall=isTallItem(drag.row.definition?.slot),count=Math.min(60,capacity-start);
+ const offset=drag.offset??{x:size.width/2,y:size.height/2},clamp=(n,max)=>Math.max(0,Math.min(max,n));
+ const col=clamp(Math.round((e.clientX-box.left-offset.x)/stepX),5),line=clamp(Math.round((e.clientY-box.top-offset.y)/stepY),Math.ceil(count/6)-(tall?2:1));
+ const index=line*6+col,others=rows.filter(row=>row.bag_slot>=start&&row.bag_slot<start+60&&(drag.from!==place||row.bag_slot!==drag.row.bag_slot));
+ const valid=index<count&&(!tall||index+6<count)&&fitsBag(bagOccupancy(others,capacity).used,start+index,tall,capacity);
+ return {cell:start+index,valid,style:{left:col*stepX+'px',top:line*stepY+'px',width:size.width+'px',height:size.height*(tall?2:1)+(tall?gapY:0)+'px'}};
+}
+// Upuszczenie na okno: nad siatką decyduje podświetlone pole, obok niej serwer bierze pierwsze wolne.
+// view() opisuje cel: {grid,rows,start,capacity}; dragged() mówi, co jest przeciągane.
+function acceptDrop(node,place,{view,dragged,drop,reject,wanted=()=>true}){
+ const spotFor=e=>{const drag=dragged(),target=drag&&wanted(drag)?view():null;return target?.grid&&!(place==='bag'&&drag.from==='bag')?{drag,target,spot:dropSpot(target.grid,e,drag,{...target,place})}:null;};
+ node.addEventListener('dragover',e=>{
+  if(![storeType,bagType].some(t=>e.dataTransfer.types.includes(t)))return;
+  const hit=spotFor(e);if(!hit)return;
+  e.preventDefault();e.dataTransfer.dropEffect='move';
+  if(!hit.spot){clearPreview();return;}
+  let preview=hit.target.grid.querySelector('.store-preview');
+  if(!preview){clearPreview();preview=el('div','store-preview');hit.target.grid.append(preview);}
+  preview.classList.toggle('invalid',!hit.spot.valid);Object.assign(preview.style,hit.spot.style);
+ });
+ node.addEventListener('dragleave',e=>{const r=node.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)clearPreview();});
  node.addEventListener('drop',e=>{
+  const hit=spotFor(e);clearPreview();clearTimeout(tabTimer);
   const raw=e.dataTransfer.getData(storeType),itemId=raw?null:e.dataTransfer.getData(bagType);
   const source=raw?JSON.parse(raw):itemId?{from:'bag',id:itemId}:null;
-  if(!source||!wanted(source))return;
-  e.preventDefault();e.stopPropagation();setDragging(false);
-  const target=e.target.closest?.('[data-cell]');
-  const cell=target?start()+Number(target.dataset.cell):null;
-  // Przestawianie w obrębie tego samego okna ma sens tylko na puste pole; plecak ma własne przeciąganie.
-  if(source.from===place&&(cell===null||place==='bag'))return;
-  drop(source,cell);
+  if(!hit||!source)return;
+  e.preventDefault();e.stopPropagation();storeDrag=null;setDragging(false);
+  // Przestawianie w obrębie tego samego okna ma sens tylko na inne pole; plecak ma własne przeciąganie.
+  if(source.from===place&&(!hit.spot||hit.spot.cell===hit.drag.row.bag_slot))return;
+  if(hit.spot&&!hit.spot.valid){reject?.();return;}
+  drop(source,hit.spot?.cell??null);
  });
+}
+// Przestawienie w tym samym schowku widać od razu; serwer to potwierdza albo cofa.
+function moveNow(rows,itemId,cell){
+ const slot=rows.find(row=>row.id===itemId)?.bag_slot;
+ if(slot!==undefined)for(const row of rows.filter(row=>row.bag_slot===slot))row.bag_slot=cell;
 }
 function frameBox(title,grid,{tabs=null,below=[]}={}){
  const box=el('div','eq-panel eq-right'),scroll=el('div','inv-scroll');
@@ -48,16 +86,20 @@ function frameBox(title,grid,{tabs=null,below=[]}={}){
  scroll.append(grid);box.append(...(tabs?[tabs]:[]),scroll,...below);
  return box;
 }
-function pageTabs(label,count,active,pick){
+function pageTabs(label,count,active,pick,dragged){
  const tabs=el('div','inv-tabs');tabs.setAttribute('aria-label',label);
  ['I','II','III','IV','V','VI'].slice(0,count).forEach((name,i)=>{
   const tab=button(name,()=>pick(i+1),'inv-tab'+(active===i+1?' active':''));
   tab.setAttribute('aria-label','Strona '+(i+1));tab.setAttribute('aria-pressed',String(active===i+1));tabs.append(tab);
+  tab.ondragenter=e=>{if(!dragged?.())return;e.preventDefault();clearTimeout(tabTimer);tabTimer=setTimeout(()=>pick(i+1,true),650);};
+  tab.ondragover=e=>{if(dragged?.())e.preventDefault();};
+  tab.ondragleave=()=>clearTimeout(tabTimer);
  });
  return tabs;
 }
 
 export function initStoragePanel({api,characterId,cell,bag,side,frame,onChange,onQuest,onClose}){
+ const dragged=()=>bag.dragged()??storeDrag;
  let open=null; // {npc,character,data,screen,storePage,pending,message,questId}
  let panel=null,bagWindow=null;
  function close(){
@@ -68,7 +110,9 @@ export function initStoragePanel({api,characterId,cell,bag,side,frame,onChange,o
   close();
   const state=open={npc,character:characterId(),data:null,screen:'talk',storePage:1,pending:false,message:'',questId};
   panel=el('div','trader-panel');side.append(panel);render();
-  acceptDrop(panel,'warehouse',()=>(state.storePage-1)*60,(source,target)=>{if(open===state&&state.screen==='window')void move(source.from,'warehouse',source.id,target);});
+  acceptDrop(panel,'warehouse',{dragged,
+   view:()=>open===state&&state.screen==='window'?{grid:panel.querySelector('.inv-grid'),rows:state.data.warehouse.items,start:(state.storePage-1)*60,capacity:state.data.warehouse.pages*60}:null,
+   drop:(source,target)=>void move(source.from,'warehouse',source.id,target),reject:()=>say('Nie można tu położyć przedmiotu.')});
   try{state.data=await api.storage(state.character,npc.keeperId);}catch(e){state.message=explain(e);}
   if(open===state)render();
  }
@@ -85,7 +129,11 @@ export function initStoragePanel({api,characterId,cell,bag,side,frame,onChange,o
   }finally{state.pending=false;if(open===state)render();}
  }
  function openWarehouse(state){state.screen='window';state.message='';if(open===state){render();onChange();}}
- const move=(from,to,itemId,target)=>act('move',{from,to,itemId,cell:target});
+ const move=(from,to,itemId,target)=>{
+  if(from===to&&target!==null&&open?.data&&!open.pending)moveNow(open.data.warehouse.items,itemId,target);
+  return act('move',{from,to,itemId,cell:target});
+ };
+ function say(text){if(open){open.message=text;render();}}
 
  // Te same klasy co okno questa, więc rozmowa wygląda jak reszta gry.
  function renderTalk(){
@@ -131,13 +179,25 @@ export function initStoragePanel({api,characterId,cell,bag,side,frame,onChange,o
  }
  function renderWindows(){
   const {data,message}=open,pages=data.warehouse.pages;
-  const store=storeGrid({cell,rows:data.warehouse.items,page:open.storePage,capacity:pages*60,from:'warehouse',transfer:row=>void move('warehouse','bag',row.id,null)});
+  const grid=()=>storeGrid({cell,rows:data.warehouse.items,page:open.storePage,capacity:pages*60,from:'warehouse',transfer:row=>void move('warehouse','bag',row.id,null)});
+  const shown=grid();
+  // W trakcie przeciągania podmienia się tylko pola: źródło musi zostać w oknie, żeby przeciąganie się nie urwało.
+  const pick=(n,dragging)=>{
+   if(!open||open.storePage===n)return;
+   open.storePage=n;
+   if(!dragging)return render();
+   const parked=storeDrag?.node?.parentNode===shown?storeDrag.node:null;
+   if(parked)parked.style.cssText+=';position:absolute;left:-9999px;opacity:0';
+   shown.replaceChildren(...grid().childNodes,...(parked?[parked]:[]));
+   panel.querySelectorAll('.inv-tabs .inv-tab').forEach((tab,i)=>tab.classList.toggle('active',i+1===n));
+  };
   const hint=el('p','trader-hint',message||'Przeciągnij rzecz albo kliknij ją dwa razy.');hint.setAttribute('aria-live','polite');
   const actions=el('div','inv-actions');actions.append(button('← Wróć',()=>{open.screen='talk';open.message='';render();}),button('Wyjdź',close));
-  panel.append(frameBox('Magazyn',store,{tabs:pageTabs('Strony magazynu',pages,open.storePage,n=>{open.storePage=n;render();}),below:[hint,actions]}));
+  panel.append(frameBox('Magazyn',shown,{tabs:pageTabs('Strony magazynu',pages,open.storePage,pick,dragged),below:[hint,actions]}));
   if(bagWindow)return;
   bagWindow=el('div','trader-bag trader-inv astral-equipment');frame.append(bagWindow);
-  acceptDrop(bagWindow,'bag',bag.start,(source,target)=>void move(source.from,'bag',source.id,target));
+  acceptDrop(bagWindow,'bag',{dragged,view:()=>({grid:bagWindow?.querySelector('#items'),rows:bag.rows(),start:bag.start(),capacity:bag.capacity()}),
+   drop:(source,target)=>void move(source.from,'bag',source.id,target),reject:()=>say('Nie można tu położyć przedmiotu.')});
   // Dwuklik chowa rzecz; reszta plecaka działa jak zwykle, tylko klik nie zakłada.
   bag.lend(bagWindow,{dblclick:row=>{void move('bag','warehouse',row.id,null);return true;}});
  }
@@ -162,12 +222,15 @@ export function initStoragePanel({api,characterId,cell,bag,side,frame,onChange,o
 }
 
 // Kapsuła CC: okno przykrywa wyposażenie (lewą stronę), więc plecak zostaje widoczny.
-export function initCapsuleWindow({api,cell,host,bagHost,bagStart,run}){
+export function initCapsuleWindow({api,cell,host,bagHost,bag,run}){
  let open=null; // {character,data,message}
  let box=null;
+ const dragged=()=>bag.dragged()??storeDrag;
  function close(){open=null;box?.remove();box=null;}
+ function say(text){if(open){open.message=text;render();}}
  async function move(from,to,itemId,target){
   const state=open;if(!state)return;
+  if(from===to&&target!==null&&state.data){moveNow(state.data.items,itemId,target);render();}
   await run(async character=>{
    try{state.data=await api.capsuleMove(character,{from,to,itemId,cell:target});state.message='';}
    catch(e){state.message=explain(e);try{state.data=await api.capsule(character);}catch{}}
@@ -178,7 +241,8 @@ export function initCapsuleWindow({api,cell,host,bagHost,bagStart,run}){
   if(!open)return;
   if(!box){
    box=el('div','capsule-window trader-inv astral-equipment');host.append(box);
-   acceptDrop(box,'capsule',()=>0,(source,target)=>void move(source.from,'capsule',source.id,target));
+   acceptDrop(box,'capsule',{dragged,view:()=>open?{grid:box?.querySelector('.inv-grid'),rows:open.data.items,start:0,capacity:open.data.slots}:null,
+    drop:(source,target)=>void move(source.from,'capsule',source.id,target),reject:()=>say('Nie można tu położyć przedmiotu.')});
   }
   hideItemPopups();
   const {data,message}=open;
@@ -190,7 +254,8 @@ export function initCapsuleWindow({api,cell,host,bagHost,bagStart,run}){
  }
  // Rzecz z kapsuły upuszczona na plecak.
  // Plecak wędruje też do okna Bulmy, więc nasłuch bierze tylko rzeczy z otwartej kapsuły.
- acceptDrop(bagHost,'bag',bagStart,(source,target)=>void move('capsule','bag',source.id,target),source=>Boolean(open)&&source.from==='capsule');
+ acceptDrop(bagHost,'bag',{dragged,view:()=>({grid:bagHost.querySelector('#items'),rows:bag.rows(),start:bag.start(),capacity:bag.capacity()}),
+  drop:(source,target)=>void move('capsule','bag',source.id,target),reject:()=>say('Nie można tu położyć przedmiotu.'),wanted:drag=>Boolean(open)&&drag.from==='capsule'});
  return {
   close,isOpen:()=>!!open,
   async toggle(character){

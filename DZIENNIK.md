@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-13 — Claude — płynne przeciąganie w magazynie i kapsule
+- Gałąź i commit: Enginev3, commit z tym wpisem
+- Zrobione: okna magazynu i kapsuły zachowują się jak plecak: podgląd pola (czerwony, gdy zajęte), miejsce chwytu i wysokie przedmioty, przełączanie stron po przytrzymaniu rzeczy nad numerem, przestawienie widać od razu przed odpowiedzią serwera.
+- Pliki: public/storage-panel.mjs, public/play.mjs, public/engine-atlas.css
+- Sprawdzone: npm test 584/584; na kopii bazy magazyn i kapsuła w obie strony, zwykłe układanie w ekwipunku. Przeciąganie wywoływane zdarzeniami w przeglądarce, nie prawdziwą myszą.
+- Zostało: telefon niesprawdzony.
+
 ## 2026-12-13 — Claude — pełny ekwipunek przy handlarce i w magazynie
 - Gałąź i commit: Enginev3, commit z tym wpisem
 - Zrobione: zamiast uproszczonej kopii plecaka okna Handlarza i Bulmy pożyczają prawdziwy panel ekwipunku (npcBag w play.mjs): układanie, zakładki, menu, otwieranie. Nasłuch upuszczania okna kapsuły bierze już tylko rzeczy z otwartej kapsuły (inaczej połykał rzeczy z magazynu).

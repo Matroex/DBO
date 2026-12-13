@@ -11,7 +11,7 @@ import {initTravelPanel} from '/travel-panel.mjs';
 import {initTraderPanel} from '/trader-panel.mjs';
 import {initForgePanel} from '/forge-panel.mjs';
 import {initHunterPanel} from '/hunter-panel.mjs';
-import {initStoragePanel,initCapsuleWindow,capsuleItemId} from '/storage-panel.mjs';
+import {initStoragePanel,initCapsuleWindow,capsuleItemId,draggedFromStore} from '/storage-panel.mjs';
 import {h,guildTabView,leaveDialog,leaderName,planetNames} from '/guild-view.mjs';
 import {storyBattleView} from '/story-battle-view.mjs';
 import {canPlaceCombatMove} from '/combat-placement.mjs';
@@ -50,7 +50,9 @@ const npcBag={
  back(){if(!bagGuest)return;bagGuest=null;bagHome.insertBefore(bagNode,bagAfter);statusHome.append(bagStatus);bagStatus.textContent=statusText;if(view)renderInventory();},
  redraw:()=>renderInventory(),
  rows:()=>(view?.inventory?.items??[]).filter(row=>row.bag_slot!==null&&row.bag_slot!==undefined),
- start:()=>(inventoryPage-1)*60
+ start:()=>(inventoryPage-1)*60,
+ capacity:()=>view?.inventory?.capacity??0,
+ dragged:()=>bagDrag?{from:'bag',row:bagDrag.item,offset:bagDrag.offset}:null
 };
 const travelPanel=initTravelPanel({api,characterId:id,onArrive:()=>void run(refresh)});
 const traderPanel=initTraderPanel({api,characterId:id,cell:bagCell,bag:npcBag,side:$('worldSide'),frame:$('worldFrame'),
@@ -65,8 +67,8 @@ const hunterPanel=initHunterPanel({api,characterId:id,side:$('worldSide'),
 const storagePanel=initStoragePanel({api,characterId:id,cell:bagCell,bag:npcBag,side:$('worldSide'),frame:$('worldFrame'),
  onChange:()=>void refresh().then(render).catch(()=>{}),onQuest:questId=>openWorldQuest(questId),
  onClose:()=>{$('worldInteraction').hidden=Boolean(worldQuestId);if(currentPage==='world')renderWorldPrompt();}});
-const capsuleWindow=initCapsuleWindow({api,cell:bagCell,host:document.querySelector('.engine-inventory .eq-left'),bagHost:document.querySelector('.engine-inventory .eq-right'),
- bagStart:()=>(inventoryPage-1)*60,run:apply=>inventoryAction(async character=>{await apply(character);return api.inventory(character);},()=>'')});
+const capsuleWindow=initCapsuleWindow({api,cell:bagCell,bag:npcBag,host:document.querySelector('.engine-inventory .eq-left'),bagHost:document.querySelector('.engine-inventory .eq-right'),
+ run:apply=>inventoryAction(async character=>{await apply(character);return api.inventory(character);},()=>'')});
 const closeNpcPanels=()=>{traderPanel.close();forgePanel.close();hunterPanel.close();storagePanel.close();};
 // Handlarz, kowal, łowca albo Bulma, zależnie od tego, kim jest NPC.
 function openTrader(npc){
@@ -1473,8 +1475,8 @@ function renderInventory(){
   button.textContent=roman[offset];button.setAttribute('aria-label','Strona '+number);
   button.setAttribute('aria-pressed',String(number===page.page));button.disabled=dimmed();button.dataset.tab=String(number);
   button.onclick=()=>{if(bagDrag)return;inventoryPage=number;renderInventory();$('bagTabs').children[offset]?.focus();};
-  button.ondragenter=e=>{if(!bagDrag||inventoryPage===number)return;e.preventDefault();bag.__clearTabHover();button.classList.add('tab-loading');tabHoverTimer=setTimeout(()=>{bag.__clearTabHover();bag.__switchTab(number);},650);};
-  button.ondragover=e=>{if(!bagDrag)return;e.preventDefault();e.dataTransfer.dropEffect='move';};
+  button.ondragenter=e=>{if((!bagDrag&&!draggedFromStore())||inventoryPage===number)return;e.preventDefault();bag.__clearTabHover();button.classList.add('tab-loading');tabHoverTimer=setTimeout(()=>{bag.__clearTabHover();if(bagDrag)bag.__switchTab(number);else{inventoryPage=number;renderInventory();}},650);};
+  button.ondragover=e=>{if(!bagDrag&&!draggedFromStore())return;e.preventDefault();e.dataTransfer.dropEffect='move';};
   button.ondragleave=e=>{if(!button.contains(e.relatedTarget))bag.__clearTabHover();};
   button.ondrop=e=>{if(bagDrag){e.preventDefault();bag.__clearTabHover();}};
   return button;
