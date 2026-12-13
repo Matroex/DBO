@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-13 — Claude — bez ikonek na przyciskach NPC
+- Gałąź i commit: Enginev3, commit z tym wpisem
+- Zrobione: usunięte ikonki z przycisków Bulmy, Handlarza, Kowala i „Misja”.
+- Pliki: public/storage-panel.mjs, trader-panel.mjs, forge-panel.mjs, hunter-panel.mjs
+- Sprawdzone: npm test.
+- Zostało: —
+
 ## 2026-12-13 — Claude — okna NPC wyglądają jak kafelki misji
 - Gałąź i commit: Enginev3, commit z tym wpisem
 - Zrobione: Łowca głów, Bulma, Handlarz i Kowal mają te same style co rozmowa misji (nagłówek, opis, czerwone/zielone „Wymagania”, ramka „Nagroda”/„Otrzymasz” z grafiką, przyciski, złota ramka). „Wymagania” w wieży też czerwone/zielone. Na liście zadań łowcy zniknęły liczniki (0/6).

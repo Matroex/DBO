@@ -30,8 +30,8 @@ export function initForgePanel({api,characterId,side,onChange,onQuest,onClose}){
  function renderTalk(){
   const {data,npc,questId,message}=open;
   const box=npcBox(data?.smith.name??npc.label,[data?data.smith.greeting:message||'Wczytywanie…']);
-  if(data)box.append(button('⚒️ Wymień',openWindow,'world-action'));
-  if(questId)box.append(button('📜 Misja',()=>{close();onQuest(questId);},'world-action'));
+  if(data)box.append(button('Wymień',openWindow,'world-action'));
+  if(questId)box.append(button('Misja',()=>{close();onQuest(questId);},'world-action'));
   box.append(button('Zamknij',close,'world-action secondary'));
   panel.replaceChildren(box);
  }

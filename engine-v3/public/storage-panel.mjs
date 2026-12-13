@@ -172,9 +172,9 @@ export function initStoragePanel({api,characterId,cell,bag,side,frame,icon,onCha
    }
   }else{
    note();
-   action('📦 Otwórz magazyn',()=>{if(warehouse.paid)openWarehouse(open);else go('warehouse')();},pending);
-   action(capsule.level===null?'💊 Przenośne kapsuły':'💊 Ulepsz kapsułę',go('capsule'));
-   if(questId)action('📜 Misja',()=>{close();onQuest(questId);});
+   action('Otwórz magazyn',()=>{if(warehouse.paid)openWarehouse(open);else go('warehouse')();},pending);
+   action(capsule.level===null?'Przenośne kapsuły':'Ulepsz kapsułę',go('capsule'));
+   if(questId)action('Misja',()=>{close();onQuest(questId);});
   }
   if(data&&screen!=='talk')action('← Wróć',go('talk'),false,'world-action secondary');
   else action('Zamknij',close,false,'world-action secondary');

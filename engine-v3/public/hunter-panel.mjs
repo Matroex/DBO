@@ -88,7 +88,7 @@ export function initHunterPanel({api,characterId,side,icon,onChange,onQuest,onCl
   if(!quest){
    note();
    for(const q of data?.quests??[])action(q.button+(q.claimed?' ✔':questReady(q)?' ★':''),()=>{open.selected=q.id;open.message='';render();});
-   if(questId)action('📜 Misja',()=>{close();onQuest(questId);});
+   if(questId)action('Misja',()=>{close();onQuest(questId);});
    action('Zamknij',close,false,'world-action secondary');
   }else{
    if(quest.available){

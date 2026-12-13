@@ -85,8 +85,8 @@ export function initTraderPanel({api,characterId,cell,bag,side,frame,onChange,on
  function renderTalk(){
   const {data,npc,questId,message}=open;
   const box=npcBox(data?.trader.name??npc.label,[data?(data.trader.greeting||'Witaj! Czego potrzebujesz?'):message||'Wczytywanie…',data?message:'']);
-  if(data)box.append(button('💰 Handluj',()=>void trade(),'world-action'));
-  if(questId)box.append(button('📜 Misja',()=>{close();onQuest(questId);},'world-action'));
+  if(data)box.append(button('Handluj',()=>void trade(),'world-action'));
+  if(questId)box.append(button('Misja',()=>{close();onQuest(questId);},'world-action'));
   box.append(button('Zamknij',close,'world-action secondary'));
   panel.append(box);
  }
