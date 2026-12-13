@@ -22,6 +22,11 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-13 — Claude — kowal: mniej liczb w oknie wymiany
+- Gałąź i commit: Enginev3, commit z tym wpisem
+- Zrobione: usunięte „masz: N” pod pyłami do kupienia (szary, zielony, czarny); zostaje pod płaconym i na liście „Płacę”.
+- Pliki: engine-v3/public/forge-panel.mjs
+
 ### 2026-12-13 — Claude — NPC Bulma: wspólny magazyn i Kapsuła CC
 
 - Gałąź i commit: Enginev3, commit z tym wpisem (razem z broniami od ChatGPT, bo część zmian jest w tych samych plikach). Serwer NIE zaktualizowany. Wdrożone lokalnie, migracja 122; kopia bazy przed: `C:\Users\mateu\DBO-kopie\przed-bulma-2026-12-13.dump`.

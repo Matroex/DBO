@@ -43,11 +43,12 @@ export function initForgePanel({api,characterId,side,onChange,onQuest,onClose}){
   node.addEventListener('close',()=>{node.remove();if(dialog===node)dialog=null;});
   document.body.append(node);render();node.showModal();
  }
- // Kafelek pyłu: obrazek, kolor i ile go mam.
- function dust(index,onclick){
+ // Kafelek pyłu: obrazek, kolor i (poza pyłem do kupienia) ile go mam.
+ function dust(index,onclick,owned=true){
   const tier=open.data.tiers[index],node=button('',onclick,'forge-dust');node.dataset.tier=String(index);
   const art=el('span','forge-art');art.innerHTML=itemArtMarkup({definition_id:tier.itemId,definition:{image:tier.image}});
-  node.append(art,el('strong','',tier.label+' pył'),el('small','','masz: '+number(tier.owned)));
+  node.append(art,el('strong','',tier.label+' pył'));
+  if(owned)node.append(el('small','','masz: '+number(tier.owned)));
   return node;
  }
  function render(){
@@ -65,7 +66,7 @@ export function initForgePanel({api,characterId,side,onChange,onQuest,onClose}){
   }
   const targets=el('div','forge-targets');
   for(let index=1;index<data.tiers.length;index++){
-   const node=dust(index,()=>{open.to=index;open.message='';render();});
+   const node=dust(index,()=>{open.to=index;open.message='';render();},false);
    off(node,pending||index<=from);node.setAttribute('aria-pressed',String(index===to));targets.append(node);
   }
   const form=el('div','forge-form'),amount=el('input'),label=el('label','','Ilość pyłu');
