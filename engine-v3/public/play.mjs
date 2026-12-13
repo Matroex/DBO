@@ -41,8 +41,19 @@ let battlePollTask=null;
 let restoring=false;
 const selectedQuest=()=>world?.catalog?.find(q=>q.id===$('questId').value);
 const id=()=>$('character').value;
+// Handlarz i Bulma pożyczają prawdziwe okno ekwipunku, więc układanie, menu i otwieranie działają jak zawsze.
+const bagNode=document.querySelector('.engine-inventory .eq-right'),bagHome=bagNode.parentNode,bagAfter=bagNode.nextSibling;
+const bagStatus=$('eqSelection'),statusHome=bagStatus.parentNode,statusText=bagStatus.textContent;
+let bagGuest=null; // {click,dblclick,decorate,changed} panelu NPC, który trzyma plecak
+const npcBag={
+ lend(host,guest){bagGuest=guest;bagStatus.textContent='';host.append(bagNode,bagStatus);renderInventory();},
+ back(){if(!bagGuest)return;bagGuest=null;bagHome.insertBefore(bagNode,bagAfter);statusHome.append(bagStatus);bagStatus.textContent=statusText;if(view)renderInventory();},
+ redraw:()=>renderInventory(),
+ rows:()=>(view?.inventory?.items??[]).filter(row=>row.bag_slot!==null&&row.bag_slot!==undefined),
+ start:()=>(inventoryPage-1)*60
+};
 const travelPanel=initTravelPanel({api,characterId:id,onArrive:()=>void run(refresh)});
-const traderPanel=initTraderPanel({api,characterId:id,cell:bagCell,side:$('worldSide'),frame:$('worldFrame'),
+const traderPanel=initTraderPanel({api,characterId:id,cell:bagCell,bag:npcBag,side:$('worldSide'),frame:$('worldFrame'),
  onChange:()=>void refresh().then(render).catch(()=>{}),onQuest:questId=>openWorldQuest(questId),
  onClose:()=>{$('worldInteraction').hidden=Boolean(worldQuestId);if(currentPage==='world')renderWorldPrompt();}});
 const forgePanel=initForgePanel({api,characterId:id,side:$('worldSide'),
@@ -51,7 +62,7 @@ const forgePanel=initForgePanel({api,characterId:id,side:$('worldSide'),
 const hunterPanel=initHunterPanel({api,characterId:id,side:$('worldSide'),
  onChange:()=>void refresh().then(render).catch(()=>{}),onQuest:questId=>openWorldQuest(questId),
  onClose:()=>{$('worldInteraction').hidden=Boolean(worldQuestId);if(currentPage==='world')renderWorldPrompt();}});
-const storagePanel=initStoragePanel({api,characterId:id,cell:bagCell,side:$('worldSide'),frame:$('worldFrame'),
+const storagePanel=initStoragePanel({api,characterId:id,cell:bagCell,bag:npcBag,side:$('worldSide'),frame:$('worldFrame'),
  onChange:()=>void refresh().then(render).catch(()=>{}),onQuest:questId=>openWorldQuest(questId),
  onClose:()=>{$('worldInteraction').hidden=Boolean(worldQuestId);if(currentPage==='world')renderWorldPrompt();}});
 const capsuleWindow=initCapsuleWindow({api,cell:bagCell,host:document.querySelector('.engine-inventory .eq-left'),bagHost:document.querySelector('.engine-inventory .eq-right'),
@@ -1273,7 +1284,7 @@ const bagCategory=$('bagCategory');
 bagCategory.replaceChildren(new Option('Wszystkie',''),...Object.entries(itemCategoryLabels).map(([id,label])=>new Option(label,id)));
 bagCategory.onchange=()=>{if(view)renderInventory();};
 function renderInventory(){
- if(bagDrag)return; // nie przebudowujemy plecaka w trakcie przeciągania (zakończyłoby natywny drag)
+ if(bagDrag||!view)return; // nie przebudowujemy plecaka w trakcie przeciągania (zakończyłoby natywny drag)
  const {inventory,profile}=view,items=inventory.items??[],loadout=$('set').value;
  capsuleWindow.sync(id());
  const status=$('eqSelection');
@@ -1331,13 +1342,14 @@ function renderInventory(){
     bag.append(occupied);
    }
    if(item){
-    cell.onclick=()=>{if(!bagDrag&&!busy)clickItem(item);};
+    cell.onclick=()=>{if(bagDrag||busy)return;if(bagGuest)bagGuest.click?.(item);else clickItem(item);};
+    bagGuest?.decorate?.(cell,item);
     const open=row=>{
-     if(row.definition_id===capsuleItemId){void capsuleWindow.toggle(id()).catch(()=>{status.textContent='Nie udało się otworzyć kapsuły.';});return;}
+     if(row.definition_id===capsuleItemId){if(bagGuest){status.textContent='Kapsułę otworzysz w Postać → Ekwipunek.';return;}void capsuleWindow.toggle(id()).catch(()=>{status.textContent='Nie udało się otworzyć kapsuły.';});return;}
      if(!row.definition?.usable){status.textContent=row.definition_id.startsWith('zen-bean-')?'Fasolkę odnawiającą HP lub KI można użyć podczas trwającej walki.':'Ten przedmiot nie ma jeszcze określonej zawartości.';return;}
      void inventoryAction(()=>openInventoryItem(row.id),result=>openReceiptMessage(result?.receipt,row));
     };
-    cell.ondblclick=e=>{e.preventDefault();if(bagDrag||busy)return;if(capsuleWindow.isOpen()&&item.definition_id!==capsuleItemId)void capsuleWindow.deposit(item.id);else if(isOpenable(item))open(item);};
+    cell.ondblclick=e=>{e.preventDefault();if(bagDrag||busy||bagGuest?.dblclick?.(item))return;if(capsuleWindow.isOpen()&&item.definition_id!==capsuleItemId)void capsuleWindow.deposit(item.id);else if(isOpenable(item))open(item);};
     cell.oncontextmenu=e=>itemActions(e,item,{open,destroy:item.definition_id===capsuleItemId?null:row=>void destroyInventoryItem(row)});
     cell.ondragstart=e=>{
      if(busy){e.preventDefault();return;}
@@ -1353,12 +1365,12 @@ function renderInventory(){
       void loadPlanTargets(id(),item.definition_id);
      }
     };
-    cell.ondragend=()=>{
+    cell.ondragend=event=>{
      const parked=cell.dataset.parked==='1',done=bagDrag?.completed;
      clearPlanHighlight();clearTabHover();bagDrag=null;draggedBagItem=null;setDragging(false);planTargets=null;
      document.querySelectorAll('.drop-target').forEach(x=>x.classList.remove('drop-target'));
      preview.hidden=true;preview.classList.remove('invalid');
-     if(parked&&!done){renderInventory();status.textContent='Przeciąganie anulowane — przedmiot pozostał na swoim miejscu.';}
+     if(parked&&!done){renderInventory();if(event.dataTransfer?.dropEffect==='none')status.textContent='Przeciąganie anulowane — przedmiot pozostał na swoim miejscu.';}
     };
    }
    bag.append(cell);
@@ -1468,6 +1480,7 @@ function renderInventory(){
   return button;
  }));
  $('bagSlot').max=inventory.capacity;
+ bagGuest?.changed?.();
  $('bagPrev').disabled=dimmed()||page.page===1;$('bagNext').disabled=dimmed()||page.page===page.maxPage;
  $('move').disabled=dimmed()||!selected;
  $('openItem').hidden=!selected?.definition?.usable;$('openItem').disabled=dimmed()||!selected?.definition?.usable;

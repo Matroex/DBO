@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-13 — Claude — pełny ekwipunek przy handlarce i w magazynie
+- Gałąź i commit: Enginev3, commit z tym wpisem
+- Zrobione: zamiast uproszczonej kopii plecaka okna Handlarza i Bulmy pożyczają prawdziwy panel ekwipunku (npcBag w play.mjs): układanie, zakładki, menu, otwieranie. Nasłuch upuszczania okna kapsuły bierze już tylko rzeczy z otwartej kapsuły (inaczej połykał rzeczy z magazynu).
+- Pliki: public/play.mjs, public/trader-panel.mjs, public/storage-panel.mjs, public/engine-atlas.css
+- Sprawdzone: npm test 584/584; na kopii bazy sprzedaż (klik i przeciągnięcie), magazyn w obie strony, układanie, menu. Przeciąganie wywoływane zdarzeniami w przeglądarce, nie prawdziwą myszą.
+- Zostało: Kapsuły CC nie otworzy się z okna handlu/magazynu (komunikat odsyła do Ekwipunku).
+
 ## 2026-12-13 — Claude — wykrzyknik przy portrecie (daily Łowcy głów)
 - Gałąź i commit: Enginev3, commit z tym wpisem
 - Zrobione: „!” przy portrecie u góry, dopóki zostało dziś coś u Łowcy głów; nowy odczyt GET /api/v1/characters/{id}/hunter-status (niczego nie losuje ani nie zapisuje). Lista „Aktywności” celowo nie jest liczona (decyzja użytkownika).

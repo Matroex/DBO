@@ -4955,7 +4955,7 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 .trader-panel{display:flex;flex-direction:column;gap:8px;min-height:100%;height:100%;box-sizing:border-box;color:#eef4fa}
 .trader-sum button,.trader-dialog button{cursor:pointer;padding:8px 10px;border:1px solid #607993;border-radius:5px;background:#12283a;color:#eef4fa;font:600 13px system-ui,sans-serif}
 /* Pole tak duże, by 10 rzędów mieściło się na ekranie; okno ma szerokość samej siatki. */
-.game.atlas-app{--trader-cell:min(48px,calc((100dvh - 240px)/10),calc((50vw - 100px)/6));--trader-width:calc(var(--trader-cell) * 6 + 57px)}
+.game.atlas-app{--trader-cell:min(48px,calc((100dvh - 300px)/10),calc((50vw - 100px)/6));--trader-width:calc(var(--trader-cell) * 6 + 57px)}
 .game.atlas-app .trader-inv{--aew-inv-cell:var(--trader-cell);--aew-inv-gap:5px}
 .game.atlas-app.atlas-app .trader-inv .eq-right{margin:0;width:100%;height:auto;min-height:0;box-sizing:border-box;border-width:10px;padding:4px 0}
 .game.atlas-app.atlas-app .trader-inv .eq-right .inv-scroll{flex:0 0 auto;overflow:hidden}
@@ -4974,7 +4974,7 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 #game #worldSide .trader-panel .dbi-quest-buttons{flex-direction:column}
 .trader-hint{margin:6px 4px 0;font-size:11px;color:#b7c9d8}
 /* Oba okna obok siebie, z równą górną krawędzią. */
-.game.atlas-app .trader-panel.trader-inv,.trader-bag{position:fixed;z-index:950;top:max(8px,calc((100dvh - var(--trader-cell) * 10 - 180px)/2));width:var(--trader-width);height:auto;min-height:0}
+.game.atlas-app .trader-panel.trader-inv,.trader-bag{position:fixed;z-index:950;top:max(8px,calc((100dvh - var(--trader-cell) * 10 - 220px)/2));width:var(--trader-width);height:auto;min-height:0}
 .game.atlas-app .trader-panel.trader-inv{right:8px}
 .trader-bag{right:calc(var(--trader-width) + 14px)}
 .trader-bag .eq-right{flex:1}
@@ -5027,3 +5027,9 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 #game .capsule-window .inv-grid,#game .trader-inv .inv-scroll .inv-grid{grid-template-rows:none}
 #game .capsule-window .trader-hint{text-align:center}
 #hunterMark{position:absolute;left:41px;top:calc(50% - 37px);width:20px;height:20px;display:grid;place-items:center;border:1px solid #fff1c2;border-radius:50%;background:#d9771f;color:#fff;font:700 14px Georgia,serif;box-shadow:0 0 8px #ffb14d}#hunterMark[hidden]{display:none}@media(max-width:650px){#hunterMark{left:22px;top:calc(50% - 27px)}}
+/* Ekwipunek pożyczony do okna handlarza i Bulmy: bez nagłówka i nieczynnych guzików, żeby zmieścił się pod nim opis. */
+.trader-bag{display:flex;flex-direction:column;padding-bottom:6px;border-radius:6px;background:#0d1b2b;box-shadow:0 8px 24px #0009}
+#game .trader-bag .astral-eq-heading,#game .trader-bag #bagActions,#game .trader-bag #inventoryActions,#game .trader-bag #bagPage{display:none}
+#game .trader-bag .eq-right label{display:block;margin:0 4px 4px;font-size:0}#game .trader-bag .eq-right label select{width:100%;min-height:0;padding:2px 4px;font-size:12px}
+#game .trader-bag #eqSelection{margin:4px 6px 0;font-size:11px;line-height:1.25;text-align:center}#game .trader-bag #eqSelection:empty{display:none}
+#game .trader-bag .trader-sum{margin:6px 8px 0}

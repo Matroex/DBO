@@ -28,12 +28,12 @@ function storeGrid({cell,rows,page,capacity,from,transfer}){
  return grid;
 }
 // Upuszczenie na okno: puste pole zostaje wybrane, w innym razie serwer bierze pierwsze wolne.
-function acceptDrop(node,place,start,drop){
+function acceptDrop(node,place,start,drop,wanted=()=>true){
  node.addEventListener('dragover',e=>{if([storeType,bagType].some(t=>e.dataTransfer.types.includes(t))){e.preventDefault();e.dataTransfer.dropEffect='move';}});
  node.addEventListener('drop',e=>{
   const raw=e.dataTransfer.getData(storeType),itemId=raw?null:e.dataTransfer.getData(bagType);
   const source=raw?JSON.parse(raw):itemId?{from:'bag',id:itemId}:null;
-  if(!source)return;
+  if(!source||!wanted(source))return;
   e.preventDefault();e.stopPropagation();setDragging(false);
   const target=e.target.closest?.('[data-cell]');
   const cell=target?start()+Number(target.dataset.cell):null;
@@ -57,20 +57,16 @@ function pageTabs(label,count,active,pick){
  return tabs;
 }
 
-export function initStoragePanel({api,characterId,cell,side,frame,onChange,onQuest,onClose}){
- let open=null; // {npc,character,data,screen,bag,capacity,page,storePage,pending,message,questId}
+export function initStoragePanel({api,characterId,cell,bag,side,frame,onChange,onQuest,onClose}){
+ let open=null; // {npc,character,data,screen,storePage,pending,message,questId}
  let panel=null,bagWindow=null;
  function close(){
   if(!open)return;
-  open=null;panel?.remove();bagWindow?.remove();panel=bagWindow=null;hideItemPopups();onClose();
- }
- async function loadBag(state){
-  const {items,capacity}=await api.inventory(state.character);
-  state.capacity=capacity;state.bag=items.filter(row=>row.bag_slot!==null&&row.bag_slot!==undefined);
+  open=null;bag.back();panel?.remove();bagWindow?.remove();panel=bagWindow=null;hideItemPopups();onClose();
  }
  async function start(npc,{questId=null}={}){
   close();
-  const state=open={npc,character:characterId(),data:null,screen:'talk',bag:[],capacity:60,page:1,storePage:1,pending:false,message:'',questId};
+  const state=open={npc,character:characterId(),data:null,screen:'talk',storePage:1,pending:false,message:'',questId};
   panel=el('div','trader-panel');side.append(panel);render();
   acceptDrop(panel,'warehouse',()=>(state.storePage-1)*60,(source,target)=>{if(open===state&&state.screen==='window')void move(source.from,'warehouse',source.id,target);});
   try{state.data=await api.storage(state.character,npc.keeperId);}catch(e){state.message=explain(e);}
@@ -81,18 +77,15 @@ export function initStoragePanel({api,characterId,cell,side,frame,onChange,onQue
   state.pending=true;state.message='';render();
   try{
    state.data=await api.storageAction(state.character,state.npc.keeperId,action,input);
-   await after?.(state);
+   after?.(state);
    if(open===state)onChange();
   }catch(e){
    state.message=explain(e);
-   try{state.data=await api.storage(state.character,state.npc.keeperId);if(state.screen==='window')await loadBag(state);}catch{}
+   try{state.data=await api.storage(state.character,state.npc.keeperId);onChange();}catch{}
   }finally{state.pending=false;if(open===state)render();}
  }
- async function openWarehouse(state){
-  try{await loadBag(state);state.screen='window';state.message='';}catch{state.message='Nie udało się wczytać ekwipunku.';}
-  if(open===state)render();
- }
- const move=(from,to,itemId,target)=>act('move',{from,to,itemId,cell:target},loadBag);
+ function openWarehouse(state){state.screen='window';state.message='';if(open===state){render();onChange();}}
+ const move=(from,to,itemId,target)=>act('move',{from,to,itemId,cell:target});
 
  // Te same klasy co okno questa, więc rozmowa wygląda jak reszta gry.
  function renderTalk(){
@@ -126,7 +119,7 @@ export function initStoragePanel({api,characterId,cell,side,frame,onChange,onQue
    }
   }else{
    say(data.keeper.greeting);
-   action('📦 Otwórz magazyn',()=>{if(warehouse.paid)void openWarehouse(open);else go('warehouse')();},pending);
+   action('📦 Otwórz magazyn',()=>{if(warehouse.paid)openWarehouse(open);else go('warehouse')();},pending);
    action(capsule.level===null?'💊 Przenośne kapsuły':'💊 Ulepsz kapsułę',go('capsule'));
    if(questId)action('📜 Misja',()=>{close();onQuest(questId);});
   }
@@ -137,18 +130,16 @@ export function initStoragePanel({api,characterId,cell,side,frame,onChange,onQue
   panel.append(box);
  }
  function renderWindows(){
-  const {data,bag,capacity,message}=open,pages=data.warehouse.pages;
+  const {data,message}=open,pages=data.warehouse.pages;
   const store=storeGrid({cell,rows:data.warehouse.items,page:open.storePage,capacity:pages*60,from:'warehouse',transfer:row=>void move('warehouse','bag',row.id,null)});
   const hint=el('p','trader-hint',message||'Przeciągnij rzecz albo kliknij ją dwa razy.');hint.setAttribute('aria-live','polite');
   const actions=el('div','inv-actions');actions.append(button('← Wróć',()=>{open.screen='talk';open.message='';render();}),button('Wyjdź',close));
   panel.append(frameBox('Magazyn',store,{tabs:pageTabs('Strony magazynu',pages,open.storePage,n=>{open.storePage=n;render();}),below:[hint,actions]}));
-  if(!bagWindow){
-   bagWindow=el('div','trader-bag trader-inv astral-equipment');frame.append(bagWindow);
-   acceptDrop(bagWindow,'bag',()=>(open.page-1)*60,(source,target)=>void move(source.from,'bag',source.id,target));
-  }
-  const mine=storeGrid({cell,rows:bag,page:open.page,capacity,from:'bag',transfer:row=>void move('bag','warehouse',row.id,null)});
-  const foot=el('div','trader-sum');foot.append(el('span','trader-gold','Twój ekwipunek'));
-  bagWindow.replaceChildren(frameBox('Ekwipunek',mine,{tabs:pageTabs('Strony plecaka',Math.min(6,Math.ceil(capacity/60)),open.page,n=>{open.page=n;render();}),below:[foot]}));
+  if(bagWindow)return;
+  bagWindow=el('div','trader-bag trader-inv astral-equipment');frame.append(bagWindow);
+  acceptDrop(bagWindow,'bag',bag.start,(source,target)=>void move(source.from,'bag',source.id,target));
+  // Dwuklik chowa rzecz; reszta plecaka działa jak zwykle, tylko klik nie zakłada.
+  bag.lend(bagWindow,{dblclick:row=>{void move('bag','warehouse',row.id,null);return true;}});
  }
  function render(){
   if(!open||!panel)return;
@@ -157,7 +148,7 @@ export function initStoragePanel({api,characterId,cell,side,frame,onChange,onQue
   panel.className='trader-panel'+(windows?' trader-inv astral-equipment store-panel':'');
   panel.replaceChildren();
   if(windows)return renderWindows();
-  bagWindow?.remove();bagWindow=null;renderTalk();
+  bag.back();bagWindow?.remove();bagWindow=null;renderTalk();
  }
  return {
   start,close,isOpen:()=>!!open,
@@ -198,7 +189,8 @@ export function initCapsuleWindow({api,cell,host,bagHost,bagStart,run}){
   box.replaceChildren(frameBox('Kapsuła CC',grid,{below:[title,hint,actions]}));
  }
  // Rzecz z kapsuły upuszczona na plecak.
- acceptDrop(bagHost,'bag',bagStart,(source,target)=>{if(open&&source.from==='capsule')void move('capsule','bag',source.id,target);});
+ // Plecak wędruje też do okna Bulmy, więc nasłuch bierze tylko rzeczy z otwartej kapsuły.
+ acceptDrop(bagHost,'bag',bagStart,(source,target)=>void move('capsule','bag',source.id,target),source=>Boolean(open)&&source.from==='capsule');
  return {
   close,isOpen:()=>!!open,
   async toggle(character){

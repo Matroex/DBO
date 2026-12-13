@@ -1,6 +1,6 @@
 // Handlarz: rozmowa i towar w panelu po prawej, ekwipunek gracza w oknie na mapie.
 import {hideItemPopups,setDragging} from '/legacy-ui.mjs';
-import {bagPage,allocateBagCells,isTallItem} from '/inventory-view.mjs';
+import {allocateBagCells,isTallItem} from '/inventory-view.mjs';
 const errors={not_enough_gold:'Masz za mało złota.',inventory_full:'Brak miejsca w ekwipunku.',trader_too_far:'Podejdź bliżej handlarza.',trader_unavailable:'Ten handlarz jest teraz niedostępny.',item_unavailable:'Tego przedmiotu już nie ma.',item_not_sellable:'Tego przedmiotu nie można sprzedać.',price_changed:'Cena lub ilość się zmieniła. Spróbuj jeszcze raz.',travel_active:'Postać leci.',shop_busy:'Najpierw zakończ walkę.',world_publication_busy:'Mapy są właśnie publikowane. Spróbuj za chwilę.'};
 export const maxBuy=1000;
 export const sellTotal=(rows,prices)=>rows.reduce((sum,row)=>sum+BigInt(prices[row.definition_id]??0)*BigInt(row.quantity),0n);
@@ -10,10 +10,10 @@ const button=(text,onclick,className='')=>{const b=el('button',className,text);b
 const name=row=>row.definition?.name??row.definition_id;
 const pieces=rows=>rows.reduce((sum,row)=>sum+BigInt(row.quantity),0n);
 
-// cell = komórka plecaka z Postać → Ekwipunek, więc handel wygląda tak samo.
-export function initTraderPanel({api,characterId,cell,side,frame,onChange,onQuest,onClose}){
- let open=null; // {npc,character,data,bag,capacity,page,mode,selected (pola plecaka),pending,message,questId}
- let panel=null,bagWindow=null;
+// cell = komórka plecaka, bag = prawdziwe okno ekwipunku pożyczane na czas handlu.
+export function initTraderPanel({api,characterId,cell,bag,side,frame,onChange,onQuest,onClose}){
+ let open=null; // {npc,character,data,mode,selected (id rzeczy z zaznaczonych pól),pending,message,questId}
+ let panel=null,bagWindow=null,foot=null;
 
  // Okno pytania; przy kupowaniu na sztuki zwraca ilość, inaczej true. Anuluj = null.
  function ask(text,{yes='Tak',price=null}={}){
@@ -35,20 +35,16 @@ export function initTraderPanel({api,characterId,cell,side,frame,onChange,onQues
 
  function close(){
   if(!open)return;
-  open=null;panel?.remove();bagWindow?.remove();panel=bagWindow=null;
+  open=null;bag.back();panel?.remove();bagWindow?.remove();panel=bagWindow=null;
   for(const d of document.querySelectorAll('.trader-dialog'))d.close('no');
   hideItemPopups();onClose();
  }
- async function loadBag(state){
-  const {items,capacity}=await api.inventory(state.character);
-  state.capacity=capacity;
-  state.bag=items.filter(row=>row.bag_slot!==null&&row.bag_slot!==undefined);
- }
- const inCell=slot=>open.bag.filter(row=>row.bag_slot===slot);
+ // Całe stosy leżące na polach, na których są podane rzeczy.
+ const stacks=ids=>{const rows=bag.rows(),slots=new Set(rows.filter(r=>ids.has(r.id)).map(r=>r.bag_slot));return rows.filter(r=>slots.has(r.bag_slot));};
 
  async function start(npc,{questId=null}={}){
   close();
-  const state=open={npc,character:characterId(),data:null,bag:[],capacity:60,page:1,mode:'talk',selected:new Set(),pending:false,message:'',questId};
+  const state=open={npc,character:characterId(),data:null,mode:'talk',selected:new Set(),pending:false,message:'',questId};
   panel=el('div','trader-panel');side.append(panel);render();
   try{state.data=await api.shop(state.character,npc.traderId);}catch(e){state.message=errors[e.message]??'Nie udało się połączyć z serwerem.';}
   if(open===state)render();
@@ -59,11 +55,10 @@ export function initTraderPanel({api,characterId,cell,side,frame,onChange,onQues
   state.pending=true;state.message='';render();
   try{
    const data=await action(state);
-   await loadBag(state);
    state.data=data;state.selected.clear();state.message='Gotowe.';onChange();
   }catch(e){
    state.message=errors[e.message]??'Nie udało się połączyć z serwerem.';
-   try{state.data=await api.shop(state.character,state.npc.traderId);await loadBag(state);state.selected.clear();}catch{}
+   try{state.data=await api.shop(state.character,state.npc.traderId);state.selected.clear();onChange();}catch{}
   }finally{state.pending=false;if(open===state)render();}
  }
  const buy=(row,quantity)=>act(state=>api.shopBuy(state.character,state.npc.traderId,{itemId:row.definition_id,quantity,price:row.price,operationId:crypto.randomUUID()}));
@@ -75,8 +70,7 @@ export function initTraderPanel({api,characterId,cell,side,frame,onChange,onQues
  }
  async function trade(){
   const state=open;if(!state?.data)return;
-  try{await loadBag(state);state.mode=null;}catch{state.message='Nie udało się wczytać ekwipunku.';}
-  if(open===state)render();
+  state.mode=null;render();onChange();
  }
  async function stockClick(row){
   const state=open;if(!state||state.pending)return;
@@ -120,29 +114,6 @@ export function initTraderPanel({api,characterId,cell,side,frame,onChange,onQues
   for(let index=0;index<60;index++)if(!used.has(index))cells.push(cell(null,index,false,0n));
   return cells;
  }
- // Pola plecaka dokładnie tam, gdzie leżą w ekwipunku postaci. Jedno pole = cały stos.
- function bagCells(){
-  const current=bagPage(open.bag,open.page,open.capacity),bySlot=new Map(current.items.map(row=>[row.bag_slot,row])),cells=[];
-  for(let index=0;index<Math.min(60,open.capacity-current.start);index++){
-   const slot=current.start+index;
-   if(current.covered.has(slot))continue;
-   const row=bySlot.get(slot),total=current.counts.get(slot);
-   const tall=Boolean(row)&&current.covered.has(slot+6),node=cell(row,index,tall,total);
-   if(!row){cells.push(node);continue;}
-   cells.push(node);
-   const price=open.data.prices[row.definition_id];
-   node.draggable=Boolean(price);
-   node.setAttribute('aria-label',name(row)+(total>1n?' ×'+total:'')+', '+(price?coins(price)+' za sztukę':'nie do sprzedania'));
-   if(price){
-    node.ondragstart=e=>{e.dataTransfer.setData('application/x-bag-slot',String(slot));e.dataTransfer.effectAllowed='move';setDragging(true);};
-    node.ondragend=()=>setDragging(false);
-   }else if(open.mode==='sell')node.classList.add('is-locked');
-   if(open.selected.has(slot))node.classList.add('is-selected');
-   node.setAttribute('aria-pressed',String(open.selected.has(slot)));
-   node.onclick=()=>{if(open.mode!=='sell'||!price||open.pending)return;if(open.selected.has(slot))open.selected.delete(slot);else open.selected.add(slot);render();};
-  }
-  return cells;
- }
  function renderStock(){
   const {data,mode,message}=open;
   const hint=el('p','trader-hint',message||(mode==='buy'?'Kliknij towar i wpisz ilość.':mode==='sell'?'Zaznacz rzeczy w swoim ekwipunku.':'Kliknięcie towaru kupuje 1 szt. Rzeczy do sprzedania możesz tu przeciągnąć.'));
@@ -152,25 +123,33 @@ export function initTraderPanel({api,characterId,cell,side,frame,onChange,onQues
   actions.append(button('Wyjdź',close));
   panel.append(inventoryWindow(data.trader.name,stockCells(),{below:[hint,actions]}));
  }
- function renderBag(){
-  const {bag,mode,selected}=open;
-  if(!bagWindow){bagWindow=el('div','trader-bag trader-inv astral-equipment');frame.append(bagWindow);}
-  const tabs=el('div','inv-tabs');tabs.setAttribute('aria-label','Strony plecaka');
-  const pages=Math.min(6,Math.ceil(open.capacity/60));
-  ['I','II','III','IV','V','VI'].slice(0,pages).forEach((label,i)=>{
-   const tab=button(label,()=>{open.page=i+1;render();},'inv-tab'+(open.page===i+1?' active':''));
-   tab.setAttribute('aria-label','Strona '+(i+1));tab.setAttribute('aria-pressed',String(open.page===i+1));tabs.append(tab);
-  });
-  const foot=el('div','trader-sum'),gold=el('span','trader-gold','Twoje złoto: '+coins(open.data.gold));
-  if(mode==='sell'){
-   // Zaznaczone pola mogą być na różnych stronach.
-   const chosen=bag.filter(row=>selected.has(row.bag_slot));
-   foot.append(el('strong','','Zyskasz: '+coins(sellTotal(chosen,open.data.prices))),gold);
+  // Co handel zmienia w zwykłym plecaku: zaznaczanie do sprzedaży i podsumowanie pod spodem.
+ const guest={
+  decorate(node,row){
+   const price=open.data.prices[row.definition_id];
+   node.setAttribute('aria-label',name(row)+', '+(price?coins(price)+' za sztukę':'nie do sprzedania'));
+   if(!price&&open.mode==='sell')node.classList.add('is-locked');
+   if(open.selected.has(row.id))node.classList.add('is-selected');
+   node.setAttribute('aria-pressed',String(open.selected.has(row.id)));
+  },
+  click(row){
+   if(open.mode!=='sell'||!open.data.prices[row.definition_id]||open.pending)return;
+   if(!open.selected.delete(row.id))open.selected.add(row.id);
+   bag.redraw();
+  },
+  dblclick:()=>open.mode==='sell',
+  changed(){
+   const gold=el('span','trader-gold','Twoje złoto: '+coins(open.data.gold));
+   if(open.mode!=='sell'){foot.replaceChildren(gold);return;}
+   const chosen=stacks(open.selected);
+   foot.replaceChildren(el('strong','','Zyskasz: '+coins(sellTotal(chosen,open.data.prices))),gold);
    if(chosen.length)foot.append(button('Potwierdź',()=>void sell(chosen,sum=>'Czy na pewno chcesz sprzedać zaznaczone przedmioty ('+pieces(chosen)+' szt.) za '+sum+'?')));
-  }else foot.append(gold);
-  const top=bagWindow.querySelector('.inv-scroll')?.scrollTop??0;
-  bagWindow.replaceChildren(inventoryWindow('Ekwipunek',bagCells(),{tabs,below:[foot]}));
-  bagWindow.querySelector('.inv-scroll').scrollTop=top;
+  }
+ };
+ function renderBag(){
+  if(bagWindow){bag.redraw();return;}
+  bagWindow=el('div','trader-bag trader-inv astral-equipment');foot=el('div','trader-sum');frame.append(bagWindow);
+  bag.lend(bagWindow,guest);bagWindow.append(foot);
  }
  function render(){
   if(!open||!panel)return;
@@ -178,17 +157,18 @@ export function initTraderPanel({api,characterId,cell,side,frame,onChange,onQues
   const top=panel.querySelector('.inv-scroll')?.scrollTop??0,talking=open.mode==='talk';
   panel.className='trader-panel'+(talking?'':' trader-inv astral-equipment');
   panel.replaceChildren();
-  if(talking){bagWindow?.remove();bagWindow=null;renderTalk();return;}
+  if(talking){bag.back();bagWindow?.remove();bagWindow=null;renderTalk();return;}
   renderStock();panel.querySelector('.inv-scroll').scrollTop=top;
   renderBag();
  }
  // Upuszczenie rzeczy z plecaka na towar handlarza = sprzedaż po potwierdzeniu.
- side.addEventListener('dragover',e=>{if(open&&open.mode!=='talk'&&e.dataTransfer.types.includes('application/x-bag-slot'))e.preventDefault();});
+ side.addEventListener('dragover',e=>{if(open&&open.mode!=='talk'&&e.dataTransfer.types.includes('application/x-dbo-item'))e.preventDefault();});
  side.addEventListener('drop',e=>{
   if(!open||open.mode==='talk')return;
-  const slot=e.dataTransfer.getData('application/x-bag-slot'),rows=slot===''?[]:inCell(Number(slot));
+  const rows=stacks(new Set([e.dataTransfer.getData('application/x-dbo-item')]));
   if(!rows.length)return;
   e.preventDefault();setDragging(false);
+  if(!open.data.prices[rows[0].definition_id]){open.message=errors.item_not_sellable;render();return;}
   const count=pieces(rows);
   void sell(rows,sum=>'Czy na pewno chcesz sprzedać: '+name(rows[0])+(count>1n?' ×'+count:'')+' za '+sum+'?');
  });
