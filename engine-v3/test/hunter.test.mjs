@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {validateHunterRules,emptyHunterRules} from '../src/content/hunter-rules.mjs';
-import {hunterTargets,parseHunter} from '../src/character/hunter.mjs';
+import {hunterTargets,parseHunter,HunterService} from '../src/character/hunter.mjs';
 import {tradersInRange} from '../src/client/movement-input.mjs';
 
 test('default rules hold the five dailies and match the migration',async()=>{
@@ -49,4 +49,22 @@ test('accept and claim take only a quest id and a day',()=>{
 test('a nearby hunter can be talked to',()=>{
  const world={position:{mapId:'m',x:100,y:100},map:{id:'m',markers:[{kind:'npc',x:120,y:100,hunterId:'l-1'}]}};
  assert.equal(tradersInRange(world)[0].hunterId,'l-1');
+});
+
+test('the mark is lit only while something is left for today',async()=>{
+ const rules=emptyHunterRules();rules.hunters.push({id:'lowca',name:'Łowca',greeting:''});
+ rules.quests=rules.quests.filter(q=>q.type==='training'||q.type==='boss');
+ const lit=async rows=>{
+  const query=async sql=>sql.includes('FROM characters')?{rowCount:1,rows:[{}]}
+   :sql.includes("'headhunters'")?{rows:[{data:rules}]}
+   :sql.includes('clock_timestamp')?{rows:[{day:'2026-12-13'}]}
+   :sql.includes('character_hunter_quests')?{rows}:{rows:[]};
+  return new HunterService({connect:async()=>({query,release(){}})},{loadMap:async()=>null}).pending('a','c');
+ };
+ const done=id=>({quest_id:id,claimed:true});
+ assert.equal(await lit([]),true);
+ assert.equal(await lit([done('mistrz-treningu'),{quest_id:'lowca-przygod',claimed:false}]),true);
+ // Boss bez żadnego dostępnego celu nie świeci.
+ assert.equal(await lit([done('mistrz-treningu')]),false);
+ assert.equal(await lit([done('mistrz-treningu'),done('lowca-przygod')]),false);
 });

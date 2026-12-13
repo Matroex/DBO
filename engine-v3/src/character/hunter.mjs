@@ -93,6 +93,28 @@ export class HunterService extends ShopService{
   await apply(row,this.frozen(q,row,items),day);
   return this.view(c,characterId,shop);
  }
+ // Wykrzyknik przy portrecie: czy zostało dziś coś do zrobienia. Tylko odczyt, niczego nie losuje.
+ async pending(accountId,characterId){
+  const c=await this.pool.connect();
+  try{
+   if(!(await c.query('SELECT 1 FROM characters WHERE id=$1 AND account_id=$2',[characterId,accountId])).rowCount)throw Error('not_found');
+   const {rows:[rule]}=await c.query(published+"d.kind='combat_rules' AND d.definition_id='headhunters'");
+   const {hunters,quests}=validateHunterRules(rule?.data??emptyHunterRules());
+   if(!hunters.length)return false;
+   const day=await this.today(c);
+   const {rows}=await c.query('SELECT quest_id,claimed FROM character_hunter_quests WHERE character_id=$1 AND day=$2',[characterId,day]);
+   const claimed=new Map(rows.map(r=>[r.quest_id,r.claimed]));
+   if(quests.some(q=>claimed.get(q.id)===false))return true;
+   // Jeszcze nielosowane: liczą się tylko te, dla których jest dziś jakiś cel.
+   const fresh=quests.filter(q=>!claimed.has(q.id));
+   if(fresh.some(q=>q.type==='training'||q.type==='pvp'))return true;
+   const items=fresh.some(q=>q.type==='deliver')?await this.definitions(c,'item'):null;
+   for(const q of fresh){
+    if(q.type==='deliver'?q.pool.some(p=>items.has(p.itemId)):(await this.targets(c,characterId,q.type==='boss'?'boss':'mob')).length)return true;
+   }
+   return false;
+  }finally{c.release();}
+ }
  accept(accountId,characterId,hunterId,input){
   return this.locked(accountId,characterId,hunterId,(c,shop)=>this.act(c,characterId,shop,input,async(row,data,day)=>{
    if(!row.accepted)await c.query('UPDATE character_hunter_quests SET accepted=true,data=$4::jsonb WHERE character_id=$1 AND day=$2 AND quest_id=$3',[characterId,day,input.questId,JSON.stringify(data)]);
@@ -115,5 +137,15 @@ export class HunterService extends ShopService{
 
 export function parseHunter(action,input){
  return input&&typeof input==='object'&&Object.keys(input).length===2&&typeof input.questId==='string'&&/^[a-z0-9-]{1,64}$/.test(input.questId)&&typeof input.day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(input.day)?input:null;
+}
+export function hunterStatusHandler(auth,service){
+ return async(req,path)=>{
+  const m=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/hunter-status$/i.exec(path);if(!m)return null;
+  if(req.method!=='GET')return {status:405,body:{error:'method_not_allowed'},headers:{Allow:'GET'}};
+  const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
+  const account=token?await auth.authenticate(token):null;if(!account)return {status:401,body:{error:'unauthorized'}};
+  try{return {status:200,body:{pending:await service.pending(account.id,m[1])}};}
+  catch(e){if(e.message==='not_found')return {status:404,body:{error:'not_found'}};throw e;}
+ };
 }
 export const hunterHandler=(auth,service)=>npcHandler(auth,service,{segment:'hunter',actions:['accept','claim'],parse:parseHunter});

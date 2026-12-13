@@ -22,6 +22,12 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-13 — Claude — wykrzyknik przy portrecie (daily Łowcy głów)
+- Gałąź i commit: Enginev3, commit z tym wpisem
+- Zrobione: „!” przy portrecie u góry, dopóki zostało dziś coś u Łowcy głów; nowy odczyt GET /api/v1/characters/{id}/hunter-status (niczego nie losuje ani nie zapisuje). Lista „Aktywności” celowo nie jest liczona (decyzja użytkownika).
+- Pliki: src/character/hunter.mjs, src/server.mjs, src/client/player-api.mjs, public/play.mjs, public/play.html, public/engine-atlas.css, test/hunter.test.mjs
+- Sprawdzone: npm test 584/584; na kopii bazy znak świeci przy otwartych zadaniach i znika po odebraniu wszystkich.
+
 ## 2026-12-13 — Claude — Łowca głów: same nazwy i powrót dwóch questów
 - Gałąź i commit: Enginev3, commit z tym wpisem
 - Zrobione: na guzikach same nazwy (także dla przyjętych zadań). Migracja 123 przywraca „Łowcę nagród” i „Łowcę przygód” (brakowało ich w opublikowanej regule, więc nie było bossów) i usuwa nieruszone „Nowe zlecenie”.
