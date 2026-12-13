@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {TravelService} from '../src/character/travel.mjs';
 import {legacyTravelRules,validateTravelRules,travelOrder,travelSeconds} from '../src/content/travel-rules.mjs';
 
 const rules=validateTravelRules(legacyTravelRules());
@@ -17,4 +18,10 @@ test('travel time grows by a minute per further location and shrinks with move s
 test('travel rules reject duplicates and unknown categories',()=>{
  assert.throws(()=>validateTravelRules({...rules,maps:[rules.maps[0],rules.maps[0]]}));
  assert.throws(()=>validateTravelRules({...rules,maps:[{mapId:'x',category:'inne'}]}));
+});
+test('the travel list holds only visited maps, with time counted over the full order',async()=>{
+ const c={query:async sql=>({rowCount:0,rows:/character_visited_maps/.test(sql)?[{map_id:'island'},{map_id:'mountain'}]:/character_world_location/.test(sql)?[{map_id:'island'}]:[]})};
+ const loadMaps=async()=>['island','forest','mountain'].map(id=>({id,name:id}));
+ const view=await new TravelService(null,{loadMaps}).view(c,'hero');
+ assert.deepEqual(view.maps.map(m=>[m.id,m.seconds]),[['island',30],['mountain',90]]);
 });

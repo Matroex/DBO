@@ -22,6 +22,19 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-14 — Claude — w szybkiej podróży tylko odwiedzone lokacje
+- Gałąź i commit: Enginev3, commit z tym wpisem
+- Zrobione: serwer nie wysyła nieodwiedzonych map do listy Szybkiej podróży; pierwsze wejście na mapę ją odblokowuje. Usunięte napisy „Nieodwiedzona”.
+- Pliki: src/character/travel.mjs, public/travel-panel.mjs, test/travel.test.mjs
+- Sprawdzone: npm test 585/585; na kopii bazy: API i zrzut panelu.
+- Dawne odwiedziny: migracja 116 odtworzyła je z postępu misji. Na kopii danych serwera nie brakuje żadnej mapy z zaliczonych etapów ani teleportów u prawdziwych graczy, więc nowa migracja nie jest potrzebna.
+
+## 2026-12-13 — Claude — serwer zaktualizowany do ba45fb7
+- Gałąź i commit: Enginev3, serwer stoi na ba45fb7; wpis do zacommitowania z następną zmianą.
+- Zrobione: próba na świeżej kopii serwera (migracje 116–123, dane graczy bez zmian), potem aktualizacja uruchomiona przez użytkownika. Kopia sprzed: `C:\Users\mateu\DBO-kopie\serwer-20261213-2141.dump`.
+- Sprawdzone z zewnątrz: `/api/v1/ready`, `/play`, `/creator`, pięć nowych paneli, nowa grafika.
+- Zostało: w kreatorze na serwerze postawić Handlarza, Kowala, Łowcę głów i Bulmę, ustawić towar, ceny i nagrody. Stare szkice w kreatorze przedmiotów nie dadzą się już opublikować.
+
 ## 2026-12-13 — Claude — bez ikonek na przyciskach NPC
 - Gałąź i commit: Enginev3, commit z tym wpisem
 - Zrobione: usunięte ikonki z przycisków Bulmy, Handlarza, Kowala i „Misja”.

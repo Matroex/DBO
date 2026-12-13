@@ -38,7 +38,8 @@ export class TravelService{
   const pct=unlocked?await this.moveSpeedPct(c,characterId):0;
   return {unlocked,current:here?.map_id??null,currentName:names.get(here?.map_id)??null,
    travel:flight?{mapId:flight.map_id,name:names.get(flight.map_id)??flight.map_id,remainingMs:flight.ms}:null,
-   maps:order.map(r=>({id:r.mapId,name:names.get(r.mapId),category:r.category,seconds:travelSeconds(rules,order,here?.map_id,r.mapId,pct),visited:visited.has(r.mapId),quest:quests.has(r.mapId)}))};
+   // Nieodwiedzonych lokacji gracz nie dostaje; czas lotu liczy się nadal po pełnej kolejności.
+   maps:order.filter(r=>visited.has(r.mapId)).map(r=>({id:r.mapId,name:names.get(r.mapId),category:r.category,seconds:travelSeconds(rules,order,here?.map_id,r.mapId,pct),quest:quests.has(r.mapId)}))};
  }
  read(accountId,characterId){return this.locked(accountId,characterId,c=>this.view(c,characterId));}
  start(accountId,characterId,mapId){
@@ -52,7 +53,6 @@ export class TravelService{
    if(!state.current)throw Error('world_position_missing');
    const target=state.maps.find(m=>m.id===mapId);
    if(!target||target.id===state.current)throw Error('travel_destination_unavailable');
-   if(!target.visited)throw Error('travel_not_visited');
    const map=await this.loadMap(c,mapId),spawn=map?.spawn;
    if(!map||map.geometry?.complete!==true||!Number.isFinite(spawn?.x)||!Number.isFinite(spawn?.y))throw Error('travel_destination_unavailable');
    let point;try{point=validateWorldStep(map.geometry,spawn,spawn,1);}catch{throw Error('travel_destination_unavailable');}
@@ -89,7 +89,7 @@ export function travelHandler(auth,service){
    return reply(200,await(cancel?service.cancel(account.id,m[1]):mapId?service.start(account.id,m[1],mapId):service.read(account.id,m[1])));
   }catch(e){
    if(e.message==='not_found')return reply(404,{error:'not_found'});
-   if(['travel_active','travel_busy','travel_locked','travel_destination_unavailable','travel_not_visited','world_position_missing','world_publication_busy'].includes(e.message))return reply(409,{error:e.message});
+   if(['travel_active','travel_busy','travel_locked','travel_destination_unavailable','world_position_missing','world_publication_busy'].includes(e.message))return reply(409,{error:e.message});
    throw e;
   }
  };
