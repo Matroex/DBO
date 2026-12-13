@@ -1,4 +1,5 @@
 // Handlarz: rozmowa i towar w panelu po prawej, ekwipunek gracza w oknie na mapie.
+import {npcBox} from '/hunter-panel.mjs';
 import {hideItemPopups,setDragging} from '/legacy-ui.mjs';
 import {allocateBagCells,isTallItem} from '/inventory-view.mjs';
 const errors={not_enough_gold:'Masz za mało złota.',inventory_full:'Brak miejsca w ekwipunku.',trader_too_far:'Podejdź bliżej handlarza.',trader_unavailable:'Ten handlarz jest teraz niedostępny.',item_unavailable:'Tego przedmiotu już nie ma.',item_not_sellable:'Tego przedmiotu nie można sprzedać.',price_changed:'Cena lub ilość się zmieniła. Spróbuj jeszcze raz.',travel_active:'Postać leci.',shop_busy:'Najpierw zakończ walkę.',world_publication_busy:'Mapy są właśnie publikowane. Spróbuj za chwilę.'};
@@ -83,13 +84,10 @@ export function initTraderPanel({api,characterId,cell,bag,side,frame,onChange,on
  // Te same klasy co okno questa i bossa, więc rozmowa wygląda jak reszta gry.
  function renderTalk(){
   const {data,npc,questId,message}=open;
-  const box=el('div','dbi-quest-panel'),story=el('section','dbi-quest-story'),buttons=el('div','dbi-quest-buttons');
-  story.append(el('p','',data?(data.trader.greeting||'Witaj! Czego potrzebujesz?'):message||'Wczytywanie…'));
-  if(data&&message)story.append(el('p','',message));
-  if(data)buttons.append(button('💰 Handluj',()=>void trade(),'world-action'));
-  if(questId)buttons.append(button('📜 Misja',()=>{close();onQuest(questId);},'world-action'));
-  buttons.append(button('Zamknij',close,'world-action secondary'));
-  box.append(el('header','dbi-quest-title',data?.trader.name??npc.label),story,buttons);
+  const box=npcBox(data?.trader.name??npc.label,[data?(data.trader.greeting||'Witaj! Czego potrzebujesz?'):message||'Wczytywanie…',data?message:'']);
+  if(data)box.append(button('💰 Handluj',()=>void trade(),'world-action'));
+  if(questId)box.append(button('📜 Misja',()=>{close();onQuest(questId);},'world-action'));
+  box.append(button('Zamknij',close,'world-action secondary'));
   panel.append(box);
  }
  // Ramka, siatka i przyciski jak w prawym panelu ekwipunku postaci.

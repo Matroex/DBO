@@ -61,10 +61,10 @@ const traderPanel=initTraderPanel({api,characterId:id,cell:bagCell,bag:npcBag,si
 const forgePanel=initForgePanel({api,characterId:id,side:$('worldSide'),
  onChange:()=>void refresh().then(render).catch(()=>{}),onQuest:questId=>openWorldQuest(questId),
  onClose:()=>{$('worldInteraction').hidden=Boolean(worldQuestId);if(currentPage==='world')renderWorldPrompt();}});
-const hunterPanel=initHunterPanel({api,characterId:id,side:$('worldSide'),
+const hunterPanel=initHunterPanel({api,characterId:id,icon:questItemIcon,side:$('worldSide'),
  onChange:()=>void refresh().then(render).catch(()=>{}),onQuest:questId=>openWorldQuest(questId),
  onClose:()=>{$('worldInteraction').hidden=Boolean(worldQuestId);if(currentPage==='world')renderWorldPrompt();}});
-const storagePanel=initStoragePanel({api,characterId:id,cell:bagCell,bag:npcBag,side:$('worldSide'),frame:$('worldFrame'),
+const storagePanel=initStoragePanel({api,characterId:id,icon:questItemIcon,cell:bagCell,bag:npcBag,side:$('worldSide'),frame:$('worldFrame'),
  onChange:()=>void refresh().then(render).catch(()=>{}),onQuest:questId=>openWorldQuest(questId),
  onClose:()=>{$('worldInteraction').hidden=Boolean(worldQuestId);if(currentPage==='world')renderWorldPrompt();}});
 const capsuleWindow=initCapsuleWindow({api,cell:bagCell,bag:npcBag,host:document.querySelector('.engine-inventory .eq-left'),bagHost:document.querySelector('.engine-inventory .eq-right'),
@@ -1840,7 +1840,7 @@ function renderDungeonPanel(side,encounters){
   const autoButton=document.createElement('button');autoButton.type='button';autoButton.className='world-action secondary';autoButton.dataset.dungeonAuto='';autoButton.textContent='Przejdź automatycznie';autoButton.onclick=()=>start(auto);
   buttons.append(enter,autoButton);panel.append(title,story,goal,rewards,entries,buttons);side.append(panel);
  }
- const goal=side.querySelector('[data-dungeon-goal]');goal.className='dbi-quest-goal '+(eligible?'done':'pending');
+ const goal=side.querySelector('[data-dungeon-goal]');goal.className='npc-goal world-quest-progress '+(eligible?'done':'pending');
  side.querySelector('[data-dungeon-limit]').textContent='Wejścia dzisiaj '+left+'/'+limit+(left===0?' · odnowienie o północy':'');
  const b=world?.battle,blocked=dimmed()||!eligible||left<1||!!view?.training||view?.spirit?.session?.status==='active'||b?.status==='running'||(b?.status==='finished'&&!b.lootClaimed&&b.pendingLoot?.length>0);
  side.querySelector('[data-dungeon-enter]').disabled=blocked||!manual;side.querySelector('[data-dungeon-auto]').disabled=blocked;

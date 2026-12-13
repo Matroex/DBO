@@ -857,17 +857,17 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 #game .engine-quest-journal-row{padding:10px 6px;border-bottom:1px solid #405d76;color:#c6d9e8}
 #game .engine-quest-card{display:block;width:100%;margin:6px 0;text-align:left;padding:12px;background:#152b41;border:1px solid #607d99;color:#e8edf5}
 #game .engine-quest-card[aria-pressed=true]{border-color:#e5b36b;background:linear-gradient(105deg,#5e3c24,#14283b);color:#ffe3ac}
-#game #questCommands{border:1px solid #8e764f;padding:18px;min-width:0}
-#game #questTitle{box-sizing:border-box;width:100%;overflow-wrap:anywhere;font:700 22px Georgia,serif;color:#f5d295;padding:0 9px}
+#game :is(#questCommands,.npc-quest){border:1px solid #8e764f;padding:18px;min-width:0}
+#game :is(#questTitle,.npc-title){box-sizing:border-box;width:100%;overflow-wrap:anywhere;font:700 22px Georgia,serif;color:#f5d295;padding:0 9px}
 #game #questStage{color:#d3b77e;font-size:13px}
 #game #questPortrait:not([hidden]){display:flex;align-items:center;gap:14px;color:#f6d39a}
 #game #questPortrait img{width:88px;height:88px;object-fit:contain}
-#game #questDialog{line-height:1.65;color:#ecf0f5;padding:18px;background:#0b1b2c;border:1px solid #49667f;overflow-wrap:anywhere;margin-bottom:14px}
+#game :is(#questDialog,.npc-dialog){line-height:1.65;color:#ecf0f5;padding:18px;background:#0b1b2c;border:1px solid #49667f;overflow-wrap:anywhere;margin-bottom:14px}
 #game .world-quest-progress{font-weight:700;margin:18px 0 0;padding:12px;border:1px solid currentColor;border-radius:4px}
 #game .world-quest-progress.pending{color:#ff9797;background:#a62b281a}
 #game .world-quest-progress.done{color:#76e1a2;background:#239f531a}
 #game .world-quest-travel{font-weight:700;margin:10px 0;padding:12px;border:1px solid #5ca2bc;border-radius:4px;color:#a9def2;background:#1d4a631f}
-#game #questRewardsPanel,#game #questCostsPanel{padding:12px;margin:10px 0;border:1px solid #786747;background:#142437}
+#game :is(#questRewardsPanel,.npc-rewards),#game #questCostsPanel{padding:12px;margin:10px 0;border:1px solid #786747;background:#142437}
 #game #storyBattleDialog{background:#10243a;color:#e9eef5;border:1px solid #ba985b;border-radius:8px;padding:20px}
 #game #storyBattleDialog::backdrop{background:#000b}
 @media(max-width:800px){#game .engine-mission-layout{grid-template-columns:1fr}}
@@ -4381,12 +4381,12 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 @media(any-pointer:fine) and (hover:hover){#game #movementPad{display:none}}
 
 /* Rozmowy fabularne w bocznym panelu mapy. */
-#game #worldSide:has(>#questPanel){
+#game #worldSide:has(>:is(#questPanel,.trader-panel:not(.trader-inv))){
  background:radial-gradient(ellipse at 100% 0%,#133343,#081724 65%,#07121e);
  border:2px solid #a98035;box-shadow:inset 0 0 0 2px #142c3d,0 8px 28px #0008;padding:13px;
 }
-#game #worldSide #questPanel{color:#ece3d4;padding:0;min-width:0;background:none;border:0}
-#game #worldSide #questCommands{display:grid;gap:10px;margin:0;padding:0;min-width:0;border:0}
+#game #worldSide :is(#questPanel,.npc-quest,.dbi-quest-panel){color:#ece3d4;padding:0;min-width:0;background:none;border:0}
+#game #worldSide :is(#questCommands,.npc-quest){display:grid;gap:10px;margin:0;padding:0;min-width:0;border:0}
 #game #worldSide .dbi-quest-title{
  position:relative;max-width:100%;margin-bottom:10px;padding:14px 16px;
  background:linear-gradient(#073f9b,#061b63 70%,#071443);border:2px solid #d6a74e;border-radius:5px;
@@ -4394,9 +4394,9 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 }
 #game .dbi-quest-story{white-space:pre-wrap;overflow-wrap:anywhere}
 #game #worldSide .dbi-quest-story{padding:16px 13px;background:radial-gradient(ellipse at 85% 85%,#104349,#062b31 65%,#062126);border:1px solid #18b9a4;border-radius:6px;min-height:110px;line-height:1.55}
-#game #worldSide #questRewardsPanel,#game #worldSide #questCostsPanel{padding:10px 12px;border:1px solid #b58a45;border-radius:6px;background:linear-gradient(110deg,#15212a,#101c25)}
-#game #worldSide #questCommands>button{margin:0;min-height:40px;border:1px solid #e7bc60;border-radius:5px;background:linear-gradient(#a87a2e,#725017);color:#fff4dc;font-weight:700}
-#game #worldSide #questCommands>#questReturn{border-color:#5ca2bc;background:linear-gradient(#254558,#132a3c)}
+#game #worldSide :is(#questRewardsPanel,.npc-rewards),#game #worldSide #questCostsPanel{padding:10px 12px;border:1px solid #b58a45;border-radius:6px;background:linear-gradient(110deg,#15212a,#101c25)}
+#game #worldSide :is(#questCommands,.npc-quest)>button{margin:0;min-height:40px;border:1px solid #e7bc60;border-radius:5px;background:linear-gradient(#a87a2e,#725017);color:#fff4dc;font-weight:700}
+#game #worldSide :is(#questCommands,.npc-quest)>:is(#questReturn,.secondary){border-color:#5ca2bc;background:linear-gradient(#254558,#132a3c)}
 
 .market-dialog{color:#e7edf1;background:#102334;border:1px solid #b08c52;border-radius:11px;padding:18px;width:min(390px,calc(100% - 30px))}
 .market-dialog::backdrop{background:#030b15c9}
@@ -4454,7 +4454,7 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 #game .world-map-controls label{margin:0}
 #game .world-map-controls summary{cursor:pointer;padding:4px 8px;border:1px solid #53718b;border-radius:4px;color:#d4e5ef}
 #game .world-prompt{position:absolute;top:53px;left:50%;translate:-50% 0;padding:7px 12px;max-width:90%;background:#10263be8;border:1px solid #7899b8;border-radius:4px;color:#f8e2b2;pointer-events:none;text-align:center}
-#game #worldSide:has(>#questPanel){padding:8px}
+#game #worldSide:has(>:is(#questPanel,.trader-panel:not(.trader-inv))){padding:8px}
 #game #worldSide .dbi-quest-title{
  margin-bottom:5px;padding:12px 10px;border:1px solid #a47743;
  background:linear-gradient(90deg,#09182bf2,#0e1e32b8),var(--region-art) center/cover;
@@ -5019,7 +5019,7 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 .forge-status{min-height:15px;text-align:center;color:#b7c9d8}
 
 /* Długie nazwy daily questów mieszczą się w nagłówku. */
-#game #worldSide .trader-panel .dbi-quest-title{height:auto;min-height:0;white-space:normal;overflow:visible;line-height:1.25;font-size:16px;padding-top:8px;padding-bottom:8px}
+#game #worldSide .trader-panel .dbi-quest-title:not(.npc-title){height:auto;min-height:0;white-space:normal;overflow:visible;line-height:1.25;font-size:16px;padding-top:8px;padding-bottom:8px}
 /* Bulma: kapsuła przykrywa wyposażenie, a jej siatka ma tyle rzędów, ile slotów. */
 #game .equipment-layout .eq-left{position:relative}
 #game .capsule-window{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;justify-content:center}
@@ -5036,3 +5036,7 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 /* Podgląd pola przy przeciąganiu w magazynie i kapsule, jak w plecaku. */
 .store-preview{position:absolute;z-index:8;pointer-events:none;box-sizing:border-box;border:2px solid #71e4d9;border-radius:3px;background:rgba(67,207,189,.2);box-shadow:inset 0 0 18px rgba(71,230,210,.18),0 0 14px rgba(71,230,210,.25)}
 .store-preview.invalid{border-color:#ed7780;background:rgba(208,66,79,.22);box-shadow:inset 0 0 12px rgba(218,62,72,.18)}
+/* Wymagania w kilku wierszach (np. przedmiot i złoto u Bulmy). */
+.npc-goal-row{display:block}
+.npc-goal .quest-reward-icon{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;margin-right:5px;vertical-align:middle}
+.npc-goal .quest-reward-icon img{width:26px;height:26px;object-fit:contain}

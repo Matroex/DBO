@@ -1,5 +1,6 @@
 // Bulma: rozmowa w panelu po prawej, okna magazynu i ekwipunku obok siebie oraz okno kapsuły w ekwipunku.
 import {hideItemPopups,setDragging} from '/legacy-ui.mjs';
+import {npcBox,npcGoal,npcRewards} from '/hunter-panel.mjs';
 import {bagPage,bagOccupancy,fitsBag,isTallItem} from '/inventory-view.mjs';
 export {capsuleItemId} from '/storage-rules.mjs';
 
@@ -98,7 +99,7 @@ function pageTabs(label,count,active,pick,dragged){
  return tabs;
 }
 
-export function initStoragePanel({api,characterId,cell,bag,side,frame,onChange,onQuest,onClose}){
+export function initStoragePanel({api,characterId,cell,bag,side,frame,icon,onChange,onQuest,onClose}){
  const dragged=()=>bag.dragged()??storeDrag;
  let open=null; // {npc,character,data,screen,storePage,pending,message,questId}
  let panel=null,bagWindow=null;
@@ -138,43 +139,45 @@ export function initStoragePanel({api,characterId,cell,bag,side,frame,onChange,o
  // Te same klasy co okno questa, więc rozmowa wygląda jak reszta gry.
  function renderTalk(){
   const {data,npc,screen,questId,message,pending}=open;
-  const box=el('div','dbi-quest-panel'),story=el('section','dbi-quest-story'),buttons=el('div','dbi-quest-buttons');
-  const say=(...texts)=>story.append(...texts.map(t=>el('p','',t)));
+  const {warehouse,capsule}=data??{};
+  const texts=!data?[message||'Wczytywanie…']
+   :screen==='warehouse'?[warehouse.text]
+   :screen!=='capsule'?[data.keeper.greeting]
+   :capsule.level===null?[capsule.text]
+   :['Twoja kapsuła ma '+capsule.slots+' slotów.',capsule.upgradePrice===null?'Jest w pełni ulepszona.':''];
+  const box=npcBox(data?.keeper.name??npc.label,texts);
+  const note=()=>{if(data&&message){const status=el('p','trader-hint',message);status.setAttribute('aria-live','polite');box.append(status);}};
   const action=(text,onclick,disabled=false,className='world-action')=>{
    const b=button(text,onclick,className);
    // Ogólne odświeżanie gry włącza każdy przycisk bez data-pending="1".
-   b.disabled=disabled;b.dataset.pending=disabled?'1':'0';buttons.append(b);
+   b.disabled=disabled;b.dataset.pending=disabled?'1':'0';box.append(b);
   };
   const go=next=>()=>{open.screen=next;open.message='';render();};
   const poor=price=>BigInt(data.gold)<BigInt(price);
-  const {warehouse,capsule}=data??{};
-  if(!data)say(message||'Wczytywanie…');
+  const gold=price=>({text:'Złoto',count:BigInt(data.gold).toLocaleString('pl-PL')+'/'+BigInt(price).toLocaleString('pl-PL'),met:!poor(price)});
+  if(!data){}
   else if(screen==='warehouse'){
-   say(warehouse.text,'Jednorazowa opłata dla tej postaci: '+coins(warehouse.price)+'.','Twoje złoto: '+coins(data.gold)+'.');
+   box.append(npcGoal([gold(warehouse.price)]),npcRewards('Otrzymasz:',[{text:'Dostęp do magazynu na stałe'}]));note();
    action('Zapłać '+coins(warehouse.price),()=>void act('unlock',{price:warehouse.price},openWarehouse),pending||poor(warehouse.price));
   }else if(screen==='capsule'&&capsule.level===null){
-   say(capsule.text);
-   story.append(el('h4','','Wymagania'));
-   say(capsule.ingredient.name+': '+capsule.ingredient.owned+' / 1',coins(capsule.buyPrice)+' (masz '+coins(data.gold)+')');
-   story.append(el('h4','','Otrzymasz'));say('Kapsuła CC — '+capsule.slots+' slotów');
-   action('Oddaj kapsułę i zapłać',()=>void act('capsule',{price:capsule.buyPrice},state=>{state.screen='talk';state.message='Kapsuła CC jest w twoim ekwipunku.';}),pending||poor(capsule.buyPrice)||capsule.ingredient.owned==='0');
+   const owned=capsule.ingredient.owned;
+   box.append(npcGoal([{text:'Oddaj '+capsule.ingredient.name,count:owned+'/1',met:owned!=='0',icon:icon(capsule.ingredient.image)},gold(capsule.buyPrice)]),
+    npcRewards('Otrzymasz:',[{text:'Kapsuła CC — '+capsule.slots+' slotów'}]));note();
+   action('Oddaj kapsułę i zapłać',()=>void act('capsule',{price:capsule.buyPrice},state=>{state.screen='talk';state.message='Kapsuła CC jest w twoim ekwipunku.';}),pending||poor(capsule.buyPrice)||owned==='0');
   }else if(screen==='capsule'){
-   say('Twoja kapsuła ma '+capsule.slots+' slotów.');
-   if(capsule.upgradePrice===null)say('Jest w pełni ulepszona.');
+   if(capsule.upgradePrice===null)note();
    else{
-    say('Ulepszenie: +'+capsule.slotsPerUpgrade+' slotów za '+coins(capsule.upgradePrice)+'.','Twoje złoto: '+coins(data.gold)+'.');
+    box.append(npcGoal([gold(capsule.upgradePrice)]),npcRewards('Otrzymasz:',[{text:'+'+capsule.slotsPerUpgrade+' slotów w kapsule'}]));note();
     action('Ulepsz za '+coins(capsule.upgradePrice),()=>void act('upgrade',{price:capsule.upgradePrice,level:capsule.level},state=>{state.message='Kapsuła powiększona.';}),pending||poor(capsule.upgradePrice));
    }
   }else{
-   say(data.keeper.greeting);
+   note();
    action('📦 Otwórz magazyn',()=>{if(warehouse.paid)openWarehouse(open);else go('warehouse')();},pending);
    action(capsule.level===null?'💊 Przenośne kapsuły':'💊 Ulepsz kapsułę',go('capsule'));
    if(questId)action('📜 Misja',()=>{close();onQuest(questId);});
   }
   if(data&&screen!=='talk')action('← Wróć',go('talk'),false,'world-action secondary');
   else action('Zamknij',close,false,'world-action secondary');
-  if(data&&message){const status=el('p','',message);status.setAttribute('aria-live','polite');story.append(status);}
-  box.append(el('header','dbi-quest-title',data?.keeper.name??npc.label),story,buttons);
   panel.append(box);
  }
  function renderWindows(){

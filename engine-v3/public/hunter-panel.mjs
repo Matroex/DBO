@@ -5,6 +5,35 @@ const number=n=>Number(n).toLocaleString('pl-PL');
 const el=(tag,className,text)=>{const n=document.createElement(tag);if(className)n.className=className;if(text!==undefined&&text!==null)n.textContent=text;return n;};
 const button=(text,onclick,className='')=>{const b=el('button',className,text);b.type='button';b.onclick=onclick;return b;};
 
+// Kafelki jak w oknie misji: nagłówek, opis, czerwone/zielone „Wymagania” i ramka „Nagroda”.
+export function npcBox(title,texts){
+ const box=el('div','npc-quest'),dialog=el('div','npc-dialog');
+ dialog.append(...texts.filter(Boolean).map(text=>el('p','',text)));
+ box.append(el('header','dbi-quest-title npc-title',title),dialog);
+ return box;
+}
+export function npcGoal(lines){
+ const goal=el('div','npc-goal world-quest-progress '+(lines.every(line=>line.met)?'done':'pending'));
+ if(lines.length>1)goal.append(el('span','npc-goal-row','Wymagania:'));
+ for(const line of lines){
+  const row=el('span','npc-goal-row'),count=el('strong','',line.count);
+  count.style.setProperty('color',line.met?'#71df91':'#ff7979','important');
+  row.append(lines.length>1?'':'Wymagania: ',line.icon??'',line.text+' ',count);goal.append(row);
+ }
+ return goal;
+}
+export function npcRewards(title,rows){
+ const panel=el('div','npc-rewards'),list=el('div','npc-reward-list');
+ for(const reward of rows){
+  const row=el('div','dbi-quest-reward-item');
+  if(reward.icon)row.append(reward.icon);
+  row.append(el('span','quest-reward-name',reward.text));
+  if(reward.count)row.append(el('strong','',reward.count));
+  list.append(row);
+ }
+ panel.append(el('h3','',title),list);
+ return panel;
+}
 export const questGoal=q=>({
  kills:'Pokonaj: '+q.targetName+' ('+q.mapName+')',
  boss:'Pokonaj bossa: '+q.targetName+' ('+q.mapName+')',
@@ -15,7 +44,7 @@ export const questGoal=q=>({
 export const questReady=q=>!!q.accepted&&!q.claimed&&q.progress>=q.count;
 export const rewardText=r=>r.type==='item'?r.name+' × '+number(r.amount):number(r.amount)+' '+rewardNames[r.type];
 
-export function initHunterPanel({api,characterId,side,onChange,onQuest,onClose}){
+export function initHunterPanel({api,characterId,side,icon,onChange,onQuest,onClose}){
  let open=null; // {npc,character,data,selected,pending,message,questId}
  let panel=null;
  function close(){
@@ -43,36 +72,36 @@ export function initHunterPanel({api,characterId,side,onChange,onQuest,onClose})
    try{state.data=await api.hunter(state.character,state.npc.hunterId);}catch{}
   }finally{state.pending=false;if(open===state)render();}
  }
- // Te same klasy co okno questa, więc rozmowa wygląda jak reszta gry.
  function render(){
   if(!open)return;
   const {data,npc,questId,message,pending}=open;
   const quest=data?.quests.find(q=>q.id===open.selected);
-  const box=el('div','dbi-quest-panel'),story=el('section','dbi-quest-story'),buttons=el('div','dbi-quest-buttons');
+  const away=quest&&!quest.available?'Dziś nie ma dla ciebie takiego celu. Odwiedź więcej lokacji i wróć.':'';
+  const box=npcBox(quest?.button??data?.hunter.name??npc.label,
+   [quest?quest.story:data?data.hunter.greeting:message||'Wczytywanie…',away,quest?.claimed?'Zadanie ukończone. Wróć po północy.':'']);
   const action=(text,onclick,disabled=false,className='world-action')=>{
    const b=button(text,onclick,className);
    // Ogólne odświeżanie gry włącza każdy przycisk bez data-pending="1".
-   b.disabled=disabled;b.dataset.pending=disabled?'1':'0';buttons.append(b);return b;
+   b.disabled=disabled;b.dataset.pending=disabled?'1':'0';box.append(b);return b;
   };
+  const note=()=>{if(data&&message){const status=el('p','trader-hint',message);status.setAttribute('aria-live','polite');box.append(status);}};
   if(!quest){
-   story.append(el('p','',data?data.hunter.greeting:message||'Wczytywanie…'));
-   for(const q of data?.quests??[])action(q.button+(q.claimed?' ✔':questReady(q)?' ★':q.accepted?' ('+q.progress+'/'+q.count+')':''),()=>{open.selected=q.id;open.message='';render();});
+   note();
+   for(const q of data?.quests??[])action(q.button+(q.claimed?' ✔':questReady(q)?' ★':''),()=>{open.selected=q.id;open.message='';render();});
    if(questId)action('📜 Misja',()=>{close();onQuest(questId);});
    action('Zamknij',close,false,'world-action secondary');
   }else{
-   story.append(el('p','',quest.story));
-   if(!quest.available)story.append(el('p','','Dziś nie ma dla ciebie takiego celu. Odwiedź więcej lokacji i wróć.'));
-   else{
-    story.append(el('h4','','Wymagania'),el('p','',questGoal(quest)+': '+number(quest.progress)+' / '+number(quest.count)));
-    story.append(el('h4','','Nagroda'),el('p','',quest.rewards.map(rewardText).join(', ')||'Brak'));
-    if(quest.claimed)story.append(el('p','','Zadanie ukończone. Wróć po północy.'));
-    else if(!quest.accepted)action('Przyjmij zadanie',()=>void act('accept',quest),pending);
+   if(quest.available){
+    box.append(npcGoal([{text:questGoal(quest),count:number(quest.progress)+'/'+number(quest.count),met:quest.claimed||quest.progress>=quest.count}]));
+    box.append(npcRewards('Nagroda:',quest.rewards.length?quest.rewards.map(r=>r.type==='item'?{text:r.name,count:'×'+number(r.amount),icon:icon(r.image)}:{text:rewardText(r)}):[{text:'Brak'}]));
+   }
+   note();
+   if(quest.available&&!quest.claimed){
+    if(!quest.accepted)action('Przyjmij zadanie',()=>void act('accept',quest),pending);
     else action(quest.type==='deliver'?'Oddaj i odbierz nagrodę':'Odbierz nagrodę',()=>void act('claim',quest),pending||!questReady(quest));
    }
    action('← Wróć',()=>{open.selected=null;open.message='';render();},false,'world-action secondary');
   }
-  if(data&&message){const status=el('p','',message);status.setAttribute('aria-live','polite');story.append(status);}
-  box.append(el('header','dbi-quest-title',quest?.button??data?.hunter.name??npc.label),story,buttons);
   panel.replaceChildren(box);
  }
  return {

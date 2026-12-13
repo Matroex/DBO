@@ -115,7 +115,7 @@ export class StorageService extends ShopService{
    warehouse:{paid:own.warehouse,price:rules.warehousePrice,text:rules.warehouseText,pages:warehousePages,items},
    capsule:{level,buyPrice:rules.capsulePrice,text:rules.capsuleText,slots:capsuleSlots(rules,level??0),slotsPerUpgrade:rules.upgradeSlots,
     upgradePrice:level===null?null:rules.upgradePrices[level]??null,
-    ingredient:{name:ingredient?.name??rules.ingredientId,owned:held.total}}};
+    ingredient:{name:ingredient?.name??rules.ingredientId,image:ingredient?.image??null,owned:held.total}}};
  }
  async change(accountId,characterId,keeperId,apply){
   return this.locked(accountId,characterId,keeperId,async(c,context)=>{

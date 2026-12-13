@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-13 — Claude — okna NPC wyglądają jak kafelki misji
+- Gałąź i commit: Enginev3, commit z tym wpisem
+- Zrobione: Łowca głów, Bulma, Handlarz i Kowal mają te same style co rozmowa misji (nagłówek, opis, czerwone/zielone „Wymagania”, ramka „Nagroda”/„Otrzymasz” z grafiką, przyciski, złota ramka). „Wymagania” w wieży też czerwone/zielone. Na liście zadań łowcy zniknęły liczniki (0/6).
+- Pliki: public/hunter-panel.mjs (wspólne npcBox/npcGoal/npcRewards), storage-panel.mjs, trader-panel.mjs, forge-panel.mjs, play.mjs, engine-atlas.css, legacy-runtime.css, src/character/hunter.mjs i storage.mjs (grafika przedmiotu)
+- Sprawdzone: npm test; zrzuty na kopii bazy: misja, łowca, Bulma (kapsuła), handlarz.
+- Zostało: opłata za magazyn, ulepszenie kapsuły, kowal i wieża bez zrzutu; telefon niesprawdzony.
+
 ## 2026-12-13 — Claude — płynne przeciąganie w magazynie i kapsule
 - Gałąź i commit: Enginev3, commit z tym wpisem
 - Zrobione: okna magazynu i kapsuły zachowują się jak plecak: podgląd pola (czerwony, gdy zajęte), miejsce chwytu i wysokie przedmioty, przełączanie stron po przytrzymaniu rzeczy nad numerem, przestawienie widać od razu przed odpowiedzią serwera.

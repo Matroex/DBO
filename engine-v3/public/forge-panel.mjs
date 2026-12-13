@@ -1,4 +1,5 @@
 // Kowal: rozmowa w panelu po prawej i okno wymiany smoczego pyłu.
+import {npcBox} from '/hunter-panel.mjs';
 import {itemArtMarkup} from '/legacy-ui.mjs';
 import {exchangeCost} from '/forge-rules.mjs';
 const errors={not_enough_gold:'Masz za mało złota.',not_enough_dust:'Masz za mało pyłu.',inventory_full:'Brak miejsca w ekwipunku.',smith_too_far:'Podejdź bliżej kowala.',smith_unavailable:'Ten kowal jest teraz niedostępny.',price_changed:'Cena się zmieniła. Spróbuj jeszcze raz.',travel_active:'Postać leci.',shop_busy:'Najpierw zakończ walkę.',world_publication_busy:'Mapy są właśnie publikowane. Spróbuj za chwilę.'};
@@ -28,12 +29,10 @@ export function initForgePanel({api,characterId,side,onChange,onQuest,onClose}){
  // Te same klasy co okno questa, więc rozmowa wygląda jak reszta gry.
  function renderTalk(){
   const {data,npc,questId,message}=open;
-  const box=el('div','dbi-quest-panel'),story=el('section','dbi-quest-story'),buttons=el('div','dbi-quest-buttons');
-  story.append(el('p','',data?data.smith.greeting:message||'Wczytywanie…'));
-  if(data)buttons.append(button('⚒️ Wymień',openWindow,'world-action'));
-  if(questId)buttons.append(button('📜 Misja',()=>{close();onQuest(questId);},'world-action'));
-  buttons.append(button('Zamknij',close,'world-action secondary'));
-  box.append(el('header','dbi-quest-title',data?.smith.name??npc.label),story,buttons);
+  const box=npcBox(data?.smith.name??npc.label,[data?data.smith.greeting:message||'Wczytywanie…']);
+  if(data)box.append(button('⚒️ Wymień',openWindow,'world-action'));
+  if(questId)box.append(button('📜 Misja',()=>{close();onQuest(questId);},'world-action'));
+  box.append(button('Zamknij',close,'world-action secondary'));
   panel.replaceChildren(box);
  }
  function openWindow(){
