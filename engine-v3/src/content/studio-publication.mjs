@@ -54,7 +54,7 @@ async function activateWorld(pool,c,{revisionId,expectedPublicationId,actorAccou
 // jako wycofane do nowej kopii przywracanej wersji. Historyczna rewizja pozostaje niezmieniona.
 async function keepOwnedItems(c,base,target,rows){
  const known=new Set(rows.filter(d=>d.kind==='item').map(d=>d.id));
- const {rows:owned}=await c.query("SELECT definition_id AS id FROM inventory_items UNION SELECT definition_id FROM market_offers WHERE status='open' UNION SELECT attachment->>'definitionId' FROM character_mail WHERE attachment IS NOT NULL AND claimed_at IS NULL");
+ const {rows:owned}=await c.query("SELECT definition_id AS id FROM inventory_items UNION SELECT definition_id FROM stored_items UNION SELECT definition_id FROM market_offers WHERE status='open' UNION SELECT attachment->>'definitionId' FROM character_mail WHERE attachment IS NOT NULL AND claimed_at IS NULL");
  const missing=owned.map(r=>r.id).filter(id=>id&&!known.has(id));
  if(!missing.length)return null;
  const {rows:carried}=await c.query("SELECT definition_id AS id,data FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=ANY($2::text[])",[base.id,missing]);
@@ -131,7 +131,7 @@ export class StudioPublication{
    if(!restore&&target.parent_revision_id!==base.id)throw Error('content_revision_conflict');
    // Refuse publication while any audited gameplay table
    // is being modified. NOWAIT avoids deadlocks with character-first transactions.
-   await c.query("LOCK TABLE active_world_battles, daily_activity_day_rules, character_daily_activities, character_mail, character_map_pickup_claims, character_quest_progress, character_techniques, characters, craft_attempts, inventory_items, market_offers, tournaments IN SHARE MODE NOWAIT");
+   await c.query("LOCK TABLE active_world_battles, daily_activity_day_rules, character_daily_activities, character_mail, character_map_pickup_claims, character_quest_progress, character_techniques, characters, craft_attempts, inventory_items, market_offers, stored_items, tournaments IN SHARE MODE NOWAIT");
    let rows=await readDefinitions(c,revisionId);const maps=await loadMaps(c);
    if(fingerprint(revisionId,rows,maps)!==expectedFingerprint)throw Error('content_review_conflict');
    let activatedId=revisionId,kept=[];

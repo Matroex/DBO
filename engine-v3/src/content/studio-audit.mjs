@@ -1,3 +1,4 @@
+import {fitsItemRace,allowedItemRaces} from '../client/item-categories.mjs';
 import {matchesQuestEnemyName,matchesQuestKill,baseMobId} from './quest-enemy-name.mjs';
 import {validateCompetitiveRules,competitiveReferenceIssues} from './competitive-rules.mjs';
 import {validateDailyRules,dailyReferenceIssues} from './daily-rules.mjs';
@@ -15,7 +16,7 @@ export function auditStudioContent(definitions,maps){
   if(d.kind==='item')items.add(d.id);
   if(d.kind==='plan_rules'&&d.data?.id!==d.id)add(d.id,null,'identity_mismatch',d.data?.id);
   if(d.kind==='technique'){techniques.add(d.id);if(d.data?.id!==d.id)add(d.id,null,'identity_mismatch',d.data?.id);}
-  if(editableStudioKinds.includes(d.kind)&&(d.kind!=='combat_rules'||['boss_daily','vitals','attributes','hit','techniques','duel','experience','training','spirit','skills','movement','item_scaling','sign_bonuses','passive_skills','active_skills','mob_xp','world_mob_stats','world_regeneration','world_beans','world_status_effects','world_clock','travel','shops','blacksmiths','headhunters','usable_items','daily_activities','competitive_rules','guild_rules','market_rules','upgrade_rules'].includes(d.id))&&(d.kind!=='recipe'||['smith-crafting','equipment-upgrades'].includes(d.id)))try{validateStudioDefinition(d.kind,d.data,d.id);}catch{add(d.id,null,'invalid_definition',d.kind);}
+  if(editableStudioKinds.includes(d.kind)&&(d.kind!=='combat_rules'||['boss_daily','vitals','attributes','hit','techniques','duel','experience','training','spirit','skills','movement','item_scaling','sign_bonuses','passive_skills','active_skills','mob_xp','world_mob_stats','world_regeneration','world_beans','world_status_effects','world_clock','travel','shops','blacksmiths','headhunters','keepers','usable_items','daily_activities','competitive_rules','guild_rules','market_rules','upgrade_rules'].includes(d.id))&&(d.kind!=='recipe'||['smith-crafting','equipment-upgrades'].includes(d.id)))try{validateStudioDefinition(d.kind,d.data,d.id);}catch{add(d.id,null,'invalid_definition',d.kind);}
  }
  for(const d of definitions.filter(d=>d.kind==='pickup')){
   const p=d.data;
@@ -47,7 +48,7 @@ export function auditStudioContent(definitions,maps){
  const races=new Set(definitions.filter(d=>d.kind==='race').map(d=>d.id));
  const raceDefinitions=definitions.filter(d=>d.kind==='race');
  if(raceDefinitions.length&&!raceDefinitions.some(d=>d.data?.creationEnabled===true))add('race',null,'no_enabled_creation_race',null);
- for(const d of definitions.filter(d=>d.kind==='item'))if(d.data?.requiredRace&&!races.has(d.data.requiredRace))add(d.id,null,'missing_item_race',d.data.requiredRace);
+ for(const d of definitions.filter(d=>d.kind==='item'))for(const race of allowedItemRaces(d.data))if(!races.has(race))add(d.id,null,'missing_item_race',race);
  for(const d of definitions.filter(d=>d.kind==='recipe'&&d.id==='smith-crafting')){
   let catalog;try{catalog=validateCraftCatalog(d.data);}catch{continue;}
   for(const [id,recipe] of Object.entries(catalog))for(const issue of craftReferenceIssues(recipe,itemCatalog,races))add(id,null,issue.code,issue.target);
@@ -61,7 +62,7 @@ export function auditStudioContent(definitions,maps){
    if(!races.has(race))add(d.id,null,'missing_recipe_race',race);
    const item=itemCatalog.get(source);
    if(!item||item.stackable!==false)add(d.id,null,'missing_upgrade_source',source);
-   if(r?.target){const target=itemCatalog.get(r.target);if(!target||target.stackable!==false||target.slot!==item?.slot||(target.requiredRace&&target.requiredRace!==race))add(d.id,null,'incompatible_upgrade_target',r.target);}
+   if(r?.target){const target=itemCatalog.get(r.target);if(!target||target.stackable!==false||target.slot!==item?.slot||!fitsItemRace(target,race))add(d.id,null,'incompatible_upgrade_target',r.target);}
    for(const m of Array.isArray(r?.materials)?r.materials:[])if(!items.has(m?.id))add(d.id,null,'missing_recipe_material',m?.id);
   }
  }

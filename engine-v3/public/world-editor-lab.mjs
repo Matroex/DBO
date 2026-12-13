@@ -427,9 +427,10 @@ function renderInspector(){
   host.append(art(),hiddenToggle());
   text('Nazwa (widoczna w grze)','label');position();size([34,49]);
   pick('Quest tej postaci',[['','Brak'],...content.quests().map(q=>[q.id,q.data.name])],p.questId,value=>edit(t=>{if(value)t.questId=value;else delete t.questId;}));
-  pick('Handlarz',[['','Nie jest handlarzem'],...content.traders().map(t=>[t.id,t.name])],p.traderId??'',value=>edit(t=>{if(value){t.traderId=value;delete t.smithId;delete t.hunterId;}else delete t.traderId;}));
-  pick('Kowal',[['','Nie jest kowalem'],...content.smiths().map(t=>[t.id,t.name])],p.smithId??'',value=>edit(t=>{if(value){t.smithId=value;delete t.traderId;delete t.hunterId;}else delete t.smithId;}));
-  pick('Łowca głów',[['','Nie jest łowcą'],...content.hunters().map(t=>[t.id,t.name])],p.hunterId??'',value=>edit(t=>{if(value){t.hunterId=value;delete t.traderId;delete t.smithId;}else delete t.hunterId;}));
+  pick('Handlarz',[['','Nie jest handlarzem'],...content.traders().map(t=>[t.id,t.name])],p.traderId??'',value=>edit(t=>{if(value){t.traderId=value;delete t.smithId;delete t.hunterId;delete t.keeperId;}else delete t.traderId;}));
+  pick('Kowal',[['','Nie jest kowalem'],...content.smiths().map(t=>[t.id,t.name])],p.smithId??'',value=>edit(t=>{if(value){t.smithId=value;delete t.traderId;delete t.hunterId;delete t.keeperId;}else delete t.smithId;}));
+  pick('Łowca głów',[['','Nie jest łowcą'],...content.hunters().map(t=>[t.id,t.name])],p.hunterId??'',value=>edit(t=>{if(value){t.hunterId=value;delete t.traderId;delete t.smithId;delete t.keeperId;}else delete t.hunterId;}));
+  pick('Bulma (magazyn)',[['','Nie jest Bulmą'],...content.keepers().map(t=>[t.id,t.name])],p.keeperId??'',value=>edit(t=>{if(value){t.keeperId=value;delete t.traderId;delete t.smithId;delete t.hunterId;}else delete t.keeperId;}));
   if(p.questId)actions.append(button('✎ Edytuj dialogi i quest',()=>openTab('quests',{questId:p.questId})));
   actions.append(button('+ Nowy quest dla tej postaci',()=>void run(async()=>{
    const id=await content.newQuest(selected);if(!id)return;

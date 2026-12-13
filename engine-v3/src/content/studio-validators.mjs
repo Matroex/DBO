@@ -16,6 +16,7 @@ import {validateTravelRules} from './travel-rules.mjs';
 import {validateShopRules} from './shop-rules.mjs';
 import {validateForgeRules} from './forge-rules.mjs';
 import {validateHunterRules} from './hunter-rules.mjs';
+import {validateStorageRules} from './storage-rules.mjs';
 import {validateSkillRules} from '../character/skill-tree.mjs';
 import {validateSpiritRules} from '../character/spirit.mjs';
 import {validateTrainingRules} from '../character/training.mjs';
@@ -131,6 +132,7 @@ export function validateStudioDefinition(kind,data,definitionId){
  else if(kind==='combat_rules'&&definitionId==='shops'){validateShopRules(data);}
  else if(kind==='combat_rules'&&definitionId==='blacksmiths'){validateForgeRules(data);}
  else if(kind==='combat_rules'&&definitionId==='headhunters'){validateHunterRules(data);}
+ else if(kind==='combat_rules'&&definitionId==='keepers'){validateStorageRules(data);}
  else if(kind==='combat_rules'&&definitionId==='skills'){validateSkillRules(data);}
  else if(kind==='combat_rules'&&definitionId==='spirit'){validateSpiritRules(data);}
  else if(kind==='combat_rules'&&definitionId==='training'){validateTrainingRules(data);}

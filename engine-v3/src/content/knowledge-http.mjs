@@ -6,7 +6,7 @@ export function projectKnowledge(row){
  if(!categories.has(row.kind)||typeof d.name!=='string')return null;
  if(row.kind==='item'&&d.slot==='quest'||row.kind==='enemy'&&!['mob','boss'].includes(d.mode))return null;
  const result={id:row.id,kind:row.kind,name:d.name};
- if(row.kind==='item')Object.assign(result,{slot:d.slot,requiredLevel:d.requiredLevel??1,requiredRace:d.requiredRace??null,qualities:Array.isArray(d.qualityIds)?d.qualityIds:[]});
+ if(row.kind==='item')Object.assign(result,{slot:d.slot,requiredLevel:d.requiredLevel??1,requiredRace:d.requiredRace??null,...(d.requiredRaces?{requiredRaces:d.requiredRaces}:{}),qualities:Array.isArray(d.qualityIds)?d.qualityIds:[]});
  if(row.kind==='race')result.creationEnabled=d.creationEnabled===true;
  if(row.kind==='enemy')Object.assign(result,{mode:d.mode,level:d.level});
  return result;

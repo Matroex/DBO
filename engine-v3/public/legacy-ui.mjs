@@ -1,3 +1,4 @@
+import {allowedItemRaces} from './item-categories.mjs';
 import {displayNumber} from './display-number.mjs';
 import {itemCategoryLabels} from './item-categories.mjs';
 // Wspólne elementy interfejsu przedmiotów z gałęzi main (js/app.js): dymek przedmiotu,
@@ -7,7 +8,7 @@ export const QUALITY=['Pospolity','Zwyczajny','Rzadki','Epicki','Legendarny'];
 const QUALITY_IDS=['common','uncommon','rare','epic','legendary'];
 export const qualityIndex=id=>Math.max(0,QUALITY_IDS.indexOf(id));
 export const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const RACES={saiyan:'Saiyan',human:'Ziemianin',earthling:'Ziemianin',namekian:'Nameczanin',majin:'Majin',frost:'Demon Mrozu',frostDemon:'Demon Mrozu'};
+const RACES={'demon-mrozu':'Demon Mrozu',nameczanin:'Nameczanin',ziemianin:'Ziemianin',saiyan:'Saiyan',human:'Ziemianin',earthling:'Ziemianin',namekian:'Nameczanin',majin:'Majin',frost:'Demon Mrozu',frostDemon:'Demon Mrozu'};
 export const raceLabel=id=>RACES[id]??id;
 
 // Definicje bonusów planów i czipów — identyczne z DBI_PLAN_STAT_DEFS w main.
@@ -137,7 +138,8 @@ export function tooltipMarkup(row,{level=1}={}){
  <div class="tip-icon">${itemArtMarkup(row)}</div>
  <div class="tip-level">${locked?'Od Poziomu: ':'Poziom: '}${required}</div>
  ${categoryLine}
- ${d.requiredRace?'<div class="tip-level">Rasa: '+esc(raceLabel(d.requiredRace))+'</div>':''}
+ ${allowedItemRaces(d).length?'<div class="tip-level">Rasa: '+esc(allowedItemRaces(d).map(raceLabel).join(', '))+'</div>':''}
+ ${d.description?'<div class="tip-description">'+esc(d.description)+'</div>':''}
  <div class="tip-stats">${lines.join('')||'Brak statystyk podstawowych'}</div>
  <div class="tip-bottom"><span>${esc(d.slot)}</span><strong class="quality-text-${qi}">${esc(q).toUpperCase()}</strong></div>`;
 }

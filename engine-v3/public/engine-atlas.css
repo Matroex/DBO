@@ -5020,3 +5020,9 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 
 /* Długie nazwy daily questów mieszczą się w nagłówku. */
 #game #worldSide .trader-panel .dbi-quest-title{height:auto;min-height:0;white-space:normal;overflow:visible;line-height:1.25;font-size:16px;padding-top:8px;padding-bottom:8px}
+/* Bulma: kapsuła przykrywa wyposażenie, a jej siatka ma tyle rzędów, ile slotów. */
+#game .equipment-layout .eq-left{position:relative}
+#game .capsule-window{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;justify-content:center}
+#game .capsule-window .eq-right{width:var(--trader-width);max-width:100%;align-self:flex-end;flex:0 0 auto}
+#game .capsule-window .inv-grid,#game .trader-inv .inv-scroll .inv-grid{grid-template-rows:none}
+#game .capsule-window .trader-hint{text-align:center}

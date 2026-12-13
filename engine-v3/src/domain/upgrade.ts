@@ -76,7 +76,7 @@ export function quoteUpgrade(itemId: string, level: number, context: UpgradeCont
   const target = level === reforgeLevel && !itemId.startsWith('earth-500-') && targetId ? catalog.get(targetId) : undefined;
   const destination = target && target.id !== itemId && target.slot === item.slot &&
     standardUpgradeAllowed(target.slot) &&
-    (!target.requiredRace || raceId(target.requiredRace) === race) ? target.id : null;
+    (target.requiredRaces ? target.requiredRaces.some(r=>raceId(r)===race) : !target.requiredRace || raceId(target.requiredRace) === race) ? target.id : null;
   const requiresReforge = level === reforgeLevel && (!endless || destination !== null);
 
   const rank = smithRank(bonuses);
@@ -139,7 +139,7 @@ export function resolveUpgrade(instance: ReforgeInstance, context: UpgradeContex
   const target = quote.targetId ? context.catalog.get(quote.targetId) : undefined;
   const source = context.catalog.get(instance.definitionId)!;
   const item = target
-    ? reforge(scaling, instance, source, {...target, requiredRace: raceId(target.requiredRace ?? '')},
+    ? reforge(scaling, instance, source, {...target, ...(target.requiredRaces?{requiredRaces:target.requiredRaces.map(raceId)}:{}), requiredRace: raceId(target.requiredRace ?? '')},
       raceId(context.race), target.id)
     : {...instance, level: instance.level + 1};
   return {quote, success, item};

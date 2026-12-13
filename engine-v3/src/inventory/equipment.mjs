@@ -1,3 +1,4 @@
+import {fitsItemRace} from '../client/item-categories.mjs';
 import {nextBagCell} from './repository.mjs';
 import {isEquipmentSlot,fitsEquipmentSet} from '../client/item-categories.mjs';
 // Internal helpers; all mutations require a caller-owned transaction.
@@ -20,7 +21,7 @@ export async function equipItem(c,{characterId,itemId,revisionId,set,slot}){
  if(!fitsEquipmentSet(q.rows[0].definition_id,d,set))throw Error('Wrong item category');
  const required=d.requiredLevel??1;
  if(!Number.isSafeInteger(required)||required<1||character.level<required)throw Error('Required level');
- if(d.requiredRace&&d.requiredRace!==character.race_id)throw Error('Required race');
+ if(!fitsItemRace(d,character.race_id))throw Error('Required race');
  const occupied=await c.query('SELECT id FROM inventory_items WHERE character_id=$1 AND equipment_slot=$2',[characterId,destination]);
  if(occupied.rowCount)throw Error('Equipment slot occupied');
  await c.query('UPDATE inventory_items SET bag_slot=NULL,equipment_slot=$2 WHERE id=$1',[itemId,destination]);

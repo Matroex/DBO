@@ -21,7 +21,7 @@ export function validateShopRules(data){
 }
 // Cena sprzedaży jednej sztuki albo null. Ustawienie z panelu ma pierwszeństwo przed przedmiotem.
 export function salePrice(rules,id,definition){
- if(!definition||id==='quest-turtle-stone')return null;
+ if(!definition||id==='quest-turtle-stone'||id==='kapsula-cc')return null;
  const own=Object.hasOwn(rules.sale,id)?rules.sale[id]:null;
  if(own)return own.sellable&&own.price>0?own.price:null;
  return definition.sellable!==false&&Number.isSafeInteger(definition.sell)&&definition.sell>0?definition.sell:null;

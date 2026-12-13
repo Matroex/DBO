@@ -1,3 +1,4 @@
+import {fitsItemRace} from '../client/item-categories.mjs';
 import {createHash,randomInt} from 'node:crypto';
 import {changeWallet} from '../economy/wallet.mjs';
 import {defaultBagCapacity,grantItem} from './repository.mjs';
@@ -33,7 +34,7 @@ async function getCatalog(db,race){
     new Set(recipe.outputs).size!==recipe.outputs.length||!Array.isArray(recipe.materials)||recipe.materials.length>30)continue;
   if(!recipe.outputs.every(id=>{
    const item=items.get(id);
-   return item?.stackable===false&&(!item.requiredRace||item.requiredRace===race)&&item.requiredLevel===recipe.level&&
+   return item?.stackable===false&&fitsItemRace(item,race)&&item.requiredLevel===recipe.level&&
     item.qualityIds?.includes('common');
   }))continue;
   if(!recipe.materials.every(row=>row&&items.has(row.id)&&!recipe.outputs.includes(row.id)&&

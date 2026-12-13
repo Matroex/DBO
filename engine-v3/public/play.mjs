@@ -1,3 +1,4 @@
+import {allowedItemRaces,fitsItemRace} from './item-categories.mjs';
 import {itemCategoryLabels,itemCategories,fitsEquipmentSet,planSources,equipmentSlots as slots} from './item-categories.mjs';
 import {displayNumber} from './display-number.mjs';
 import {confirmClick} from '/confirm-click.mjs';
@@ -10,6 +11,7 @@ import {initTravelPanel} from '/travel-panel.mjs';
 import {initTraderPanel} from '/trader-panel.mjs';
 import {initForgePanel} from '/forge-panel.mjs';
 import {initHunterPanel} from '/hunter-panel.mjs';
+import {initStoragePanel,initCapsuleWindow,capsuleItemId} from '/storage-panel.mjs';
 import {h,guildTabView,leaveDialog,leaderName,planetNames} from '/guild-view.mjs';
 import {storyBattleView} from '/story-battle-view.mjs';
 import {canPlaceCombatMove} from '/combat-placement.mjs';
@@ -49,15 +51,20 @@ const forgePanel=initForgePanel({api,characterId:id,side:$('worldSide'),
 const hunterPanel=initHunterPanel({api,characterId:id,side:$('worldSide'),
  onChange:()=>void refresh().then(render).catch(()=>{}),onQuest:questId=>openWorldQuest(questId),
  onClose:()=>{$('worldInteraction').hidden=Boolean(worldQuestId);if(currentPage==='world')renderWorldPrompt();}});
-const closeNpcPanels=()=>{traderPanel.close();forgePanel.close();hunterPanel.close();};
-// Handlarz, kowal albo łowca, zależnie od tego, kim jest NPC.
+const storagePanel=initStoragePanel({api,characterId:id,cell:bagCell,side:$('worldSide'),frame:$('worldFrame'),
+ onChange:()=>void refresh().then(render).catch(()=>{}),onQuest:questId=>openWorldQuest(questId),
+ onClose:()=>{$('worldInteraction').hidden=Boolean(worldQuestId);if(currentPage==='world')renderWorldPrompt();}});
+const capsuleWindow=initCapsuleWindow({api,cell:bagCell,host:document.querySelector('.engine-inventory .eq-left'),bagHost:document.querySelector('.engine-inventory .eq-right'),
+ bagStart:()=>(inventoryPage-1)*60,run:apply=>inventoryAction(async character=>{await apply(character);return api.inventory(character);},()=>'')});
+const closeNpcPanels=()=>{traderPanel.close();forgePanel.close();hunterPanel.close();storagePanel.close();};
+// Handlarz, kowal, łowca albo Bulma, zależnie od tego, kim jest NPC.
 function openTrader(npc){
  const marker={...npc,mapId:world.map.id};
  if(Math.hypot(world.position.x-marker.x,world.position.y-marker.y)>=60){$('gameStatus').textContent='Podejdź bliżej, aby porozmawiać.';return;}
  if(worldQuestId)setWorldQuest();
  const quest=questsInRange(world).find(q=>q.questId===marker.questId);
  closeNpcPanels();
- void (marker.smithId?forgePanel:marker.hunterId?hunterPanel:traderPanel).start(marker,{questId:quest?.questId??null});
+ void (marker.smithId?forgePanel:marker.hunterId?hunterPanel:marker.keeperId?storagePanel:traderPanel).start(marker,{questId:quest?.questId??null});
  $('worldInteraction').hidden=true;renderWorldPrompt();
 }
 function lines(target,values){$(target).replaceChildren(...values.map(value=>{const p=document.createElement('p');p.textContent=value;return p;}));}
@@ -91,6 +98,7 @@ function openWorldQuest(id){
 }
 function showPage(page,label){
  if(currentPage==='smith'&&smithLocked()&&(page!==currentPage||label!==currentLabel)){ $('gameStatus').textContent='Najpierw zakończ lub odzyskaj wynik operacji kowalskiej.';return; }
+ if(page!=='inventory')capsuleWindow.close();
  if(currentPage!==page){clearMovement();if(currentPage==='arena')arenaRequest++;if(currentPage==='tournament')tournamentRequest++;if(currentPage==='market')marketRequest++;if(currentPage==='ranking'){rankingRequest++;closeRankingProfile();}}
  hideItemPopups();
  if(page!=='world'){if(worldQuestId)setWorldQuest();closeNpcPanels();}
@@ -926,7 +934,7 @@ async function refreshKnowledge(page=1){
    const row=document.createElement('tr'),name=document.createElement('td'),details=document.createElement('td');
    name.textContent=entry.name;
    const fields=[knowledgeKinds[entry.kind]];
-   if(entry.kind==='item'){fields.push(entry.slot,'Poziom '+entry.requiredLevel);if(entry.requiredRace)fields.push(entry.requiredRace);fields.push(entry.qualities.map(x=>qualityNames[x]??x).join(', '));}
+   if(entry.kind==='item'){fields.push(entry.slot,'Poziom '+entry.requiredLevel);if(allowedItemRaces(entry).length)fields.push(allowedItemRaces(entry).map(raceLabel).join(', '));fields.push(entry.qualities.map(x=>qualityNames[x]??x).join(', '));}
    if(entry.kind==='race')fields.push(entry.creationEnabled?'Dostępna':'Wkrótce');
    if(entry.kind==='enemy')fields.push(entry.mode==='boss'?'Boss':'Mob','Poziom '+entry.level);
    details.textContent=fields.filter(Boolean).join(' · ');row.append(name,details);$('knowledgeRows').append(row);
@@ -1267,6 +1275,7 @@ bagCategory.onchange=()=>{if(view)renderInventory();};
 function renderInventory(){
  if(bagDrag)return; // nie przebudowujemy plecaka w trakcie przeciągania (zakończyłoby natywny drag)
  const {inventory,profile}=view,items=inventory.items??[],loadout=$('set').value;
+ capsuleWindow.sync(id());
  const status=$('eqSelection');
  const matchesCategory=item=>!bagCategory.value||(item.definition?.categories??itemCategories(item.definition_id,item.definition)).includes(bagCategory.value);
  function wear(item,slot){
@@ -1277,7 +1286,7 @@ function renderInventory(){
     :items.some(row=>row.equipment_slot===loadout+':'+slot)
     ?'Ten slot jest zajęty. Zdejmij poprzedni przedmiot.'
     :profile.level<(item.definition?.requiredLevel??1)?'Wymagany poziom: '+item.definition.requiredLevel
-    :item.definition?.requiredRace&&item.definition.requiredRace!==profile.race_id?'Wymagana rasa: '+item.definition.requiredRace
+    :!fitsItemRace(item.definition,profile.race_id)?'Wymagana rasa: '+allowedItemRaces(item.definition).map(raceLabel).join(', ')
     :'Ten przedmiot nie pasuje do wybranego slotu.';
    return;
   }
@@ -1292,11 +1301,13 @@ function renderInventory(){
  // Kliknięcie przedmiotu w plecaku (onClick w renderEquipment z main).
  function clickItem(item){
   const d=item.definition??{};
+  // Przy otwartej kapsule pojedynczy klik nie zakłada, bo zaczyna dwuklik chowający przedmiot.
+  if(capsuleWindow.isOpen())return;
   if(planSources.has(item.definition_id)){status.textContent=d.description||'';return;}
   if(isOpenable(item))return;
   if(!slots.includes(d.slot)){status.textContent='Tego przedmiotu nie można założyć.';return;}
   if(profile.level<(d.requiredLevel??1)){status.textContent='Wymagany poziom: '+d.requiredLevel;return;}
-  if(d.requiredRace&&d.requiredRace!==profile.race_id){status.textContent='Wymagana rasa: '+raceLabel(d.requiredRace)+'.';return;}
+  if(!fitsItemRace(d,profile.race_id)){status.textContent='Wymagana rasa: '+allowedItemRaces(d).map(raceLabel).join(', ')+'.';return;}
   if(items.some(row=>row.equipment_slot===loadout+':'+d.slot)){status.textContent='Ten slot jest zajęty. Zdejmij poprzedni przedmiot.';return;}
   wear(item,d.slot);
  }
@@ -1322,11 +1333,12 @@ function renderInventory(){
    if(item){
     cell.onclick=()=>{if(!bagDrag&&!busy)clickItem(item);};
     const open=row=>{
+     if(row.definition_id===capsuleItemId){void capsuleWindow.toggle(id()).catch(()=>{status.textContent='Nie udało się otworzyć kapsuły.';});return;}
      if(!row.definition?.usable){status.textContent=row.definition_id.startsWith('zen-bean-')?'Fasolkę odnawiającą HP lub KI można użyć podczas trwającej walki.':'Ten przedmiot nie ma jeszcze określonej zawartości.';return;}
      void inventoryAction(()=>openInventoryItem(row.id),result=>openReceiptMessage(result?.receipt,row));
     };
-    cell.ondblclick=e=>{e.preventDefault();if(!bagDrag&&!busy&&isOpenable(item))open(item);};
-    cell.oncontextmenu=e=>itemActions(e,item,{open,destroy:row=>void destroyInventoryItem(row)});
+    cell.ondblclick=e=>{e.preventDefault();if(bagDrag||busy)return;if(capsuleWindow.isOpen()&&item.definition_id!==capsuleItemId)void capsuleWindow.deposit(item.id);else if(isOpenable(item))open(item);};
+    cell.oncontextmenu=e=>itemActions(e,item,{open,destroy:item.definition_id===capsuleItemId?null:row=>void destroyInventoryItem(row)});
     cell.ondragstart=e=>{
      if(busy){e.preventDefault();return;}
      const r=cell.getBoundingClientRect();
@@ -1431,7 +1443,7 @@ function renderInventory(){
    if(!dragged)return;
    if(dragged.definition?.slot!==slot){status.textContent='Ten przedmiot nie pasuje do wybranego slotu.';return;}
    if(profile.level<(dragged.definition?.requiredLevel??1)){status.textContent='Wymagany poziom: '+dragged.definition.requiredLevel;return;}
-   if(dragged.definition?.requiredRace&&dragged.definition.requiredRace!==profile.race_id){status.textContent='Wymagana rasa: '+raceLabel(dragged.definition.requiredRace)+'.';return;}
+   if(!fitsItemRace(dragged.definition,profile.race_id)){status.textContent='Wymagana rasa: '+allowedItemRaces(dragged.definition).map(raceLabel).join(', ')+'.';return;}
    if(item){status.textContent='Slot jest zajęty.';return;}
    wear(dragged,slot);
   };
@@ -1439,7 +1451,7 @@ function renderInventory(){
  }
  const equipped=items.find(i=>i.equipment_slot===$('set').value+':'+$('slot').value);
  const detail=selected??equipped;
- lines('itemDetail',detail?[describe(detail),detail.definition?.description??'', 'Wymagany poziom: '+(detail.definition?.requiredLevel??1),...(detail.definition?.requiredRace?['Wymagana rasa: '+detail.definition.requiredRace]:[])]:['Wybierz przedmiot.']);
+ lines('itemDetail',detail?[describe(detail),detail.definition?.description??'', 'Wymagany poziom: '+(detail.definition?.requiredLevel??1),...(allowedItemRaces(detail.definition).length?['Wymagana rasa: '+allowedItemRaces(detail.definition).map(raceLabel).join(', ')]:[])]:['Wybierz przedmiot.']);
  $('bagPage').textContent='Strona '+page.page+' / '+page.maxPage;
  // Plecak jak w głównej wersji gry: sześć stałych zakładek I–VI.
  const roman=['I','II','III','IV','V','VI'];
@@ -1708,7 +1720,7 @@ function nearbyWorldInteraction(skipPickups=false){
 }
 function renderWorldPrompt(){
  const interaction=nearbyWorldInteraction(),prompt=$('worldPrompt');
- prompt.hidden=!interaction||Boolean(worldQuestId)||traderPanel.isOpen()||forgePanel.isOpen()||hunterPanel.isOpen()||world?.battle?.status==='running'||!!view?.training||view?.spirit?.session?.status==='active';
+ prompt.hidden=!interaction||Boolean(worldQuestId)||traderPanel.isOpen()||forgePanel.isOpen()||hunterPanel.isOpen()||storagePanel.isOpen()||world?.battle?.status==='running'||!!view?.training||view?.spirit?.session?.status==='active';
  if(!interaction)return;
  const {kind,target}=interaction;
  switch(kind){
@@ -1905,7 +1917,7 @@ function renderWorld(){
  }
  // Jak w main: okno NPC znika po wyjściu z zasięgu.
  if(worldQuestId&&!(worldQuestAnchor=talkAnchor(w,worldQuestAnchor)))setWorldQuest();
- traderPanel.sync(w);forgePanel.sync(w);hunterPanel.sync(w);
+ traderPanel.sync(w);forgePanel.sync(w);hunterPanel.sync(w);storagePanel.sync(w);
  renderQuestJournal(w);
  $('worldCommands').disabled=$('questCommands').disabled=dimmed()||!w?.available;
  preserveOptions('questId',(w?.catalog??[]).map(q=>[q.id,q.name+(q.started?' · etap '+(q.stepIndex+1):' · nowe')]));
@@ -2317,7 +2329,7 @@ $('worldOverview').addEventListener('click',event=>{
  const pickup=nearbyPickups().find(p=>Math.hypot(p.x-x,p.y-y)<=32);
  if(pickup){$('pickupId').value=pickup.id;if(!$('pickupCollect').disabled)$('pickupCollect').click();return;}
  const hit=m=>Math.hypot(m.x-x,m.y-y)<=40||(!!m.art&&x>=m.x-(m.width??34)/2&&x<=m.x+(m.width??34)/2&&y>=m.y+(m.offsetY??0)-(m.height??49)&&y<=m.y+(m.offsetY??0));
- const trader=(map.markers??[]).filter(m=>m.kind==='npc'&&(m.traderId||m.smithId||m.hunterId)&&hit(m)).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0];
+ const trader=(map.markers??[]).filter(m=>m.kind==='npc'&&(m.traderId||m.smithId||m.hunterId||m.keeperId)&&hit(m)).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0];
  if(trader){openTrader(trader);return;}
  const distanceToQuest=p=>{const mark=questMarkPosition(map,p);return Math.min(Math.hypot(p.x-x,p.y-y),Math.hypot(mark.x-x,mark.y-y));};
  const nearbyQuests=questMapMarkers(world).filter(p=>distanceToQuest(p)<=22).sort((a,b)=>distanceToQuest(a)-distanceToQuest(b));

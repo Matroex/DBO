@@ -4,6 +4,7 @@ import {tournamentCategories} from '../battle/tournament-rules.mjs';
 export async function auditPersistedItems(c,revisionId){
  const {rows}=await c.query(`WITH used AS (
   SELECT definition_id,quality_id,quantity,'inventory' AS source,equipment_slot FROM inventory_items
+  UNION ALL SELECT definition_id,quality_id,quantity,'storage',NULL::text FROM stored_items
   UNION ALL SELECT definition_id,quality_id,quantity,'market',NULL::text FROM market_offers WHERE status='open'
   UNION ALL SELECT attachment->>'definitionId',attachment->>'qualityId',CASE WHEN jsonb_typeof(attachment->'quantity')='number' THEN (attachment->>'quantity')::numeric ELSE NULL END,'mail',NULL::text FROM character_mail WHERE attachment IS NOT NULL AND claimed_at IS NULL
  ), issues AS (

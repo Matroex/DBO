@@ -19,7 +19,7 @@ function readCatalog(rows){
   const {slot,name=id,qualityIds,defaultQualityId=qualityIds?.[0],requiredRace,base={}}=data;
   // qualityIds are ordered by the scaling rules, from lowest to highest.
   const quality=Array.isArray(qualityIds)?qualityIds.includes(defaultQualityId)?qualityRecipeTier(defaultQualityId):-1:-1;
-  catalog.set(id,{id,slot,name,quality,requiredRace,base});
+  catalog.set(id,{id,slot,name,quality,requiredRace,requiredRaces:data.requiredRaces,base});
  }
  return {definitions,catalog};
 }

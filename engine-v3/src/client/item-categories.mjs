@@ -18,3 +18,11 @@ export function fitsEquipmentSet(definitionId,definition,set){
  const category=set==='main'?'pvm':set==='pvp'?'pvp':null;
  return category!==null&&itemCategories(definitionId,definition).includes(category);
 }
+
+export function allowedItemRaces(item){
+ return item?.requiredRaces??(item?.requiredRace?[item.requiredRace]:[]);
+}
+export function fitsItemRace(item,race){
+ const races=allowedItemRaces(item);
+ return !races.length||races.includes(race);
+}

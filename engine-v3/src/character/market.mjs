@@ -4,7 +4,7 @@ import {nextBagCell} from '../inventory/repository.mjs';
 import {changeWallet} from '../economy/wallet.mjs';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const validId=v=>typeof v==='string'&&uuid.test(v);
-const tradeable=(id,d)=>!!d&&!id.startsWith('quest-')&&!['quest','questitem','fabularny'].includes(String(d.slot).toLowerCase())&&!d.questItem&&d.tradeable!==false;
+export const tradeable=(id,d)=>!!d&&id!=='kapsula-cc'&&!id.startsWith('quest-')&&!['quest','questitem','fabularny'].includes(String(d.slot).toLowerCase())&&!d.questItem&&d.tradeable!==false;
 export async function changeMarket(pool,accountId,characterId,input){
  if(!validId(characterId)||!input||!['list','buy','cancel'].includes(input.action)||!validId(input.operationId)||!validId(input.action==='list'?input.itemId:input.offerId))throw Error('invalid_request');
  characterId=characterId.toLowerCase();

@@ -1,3 +1,4 @@
+import {capsuleItemId} from '../content/storage-rules.mjs';
 import {allocateBagCells,bagOccupancy,fitsBag,isTallItem} from '../client/inventory-view.mjs';
 // Internal helpers. Caller must authorize character and own the transaction.
 // The anchor stays stable while weapons, armour and training outfits reserve the square below it.
@@ -45,13 +46,15 @@ export async function grantItem(c,{characterId,revisionId,definitionId,qualityId
 // „Zniszcz” z menu przedmiotu w głównej wersji: usuwa jedną sztukę stosu z plecaka (nie z wyposażenia).
 export async function destroyBagItem(c,{characterId,itemId}){
  await lockCharacter(c,characterId);
- const {rows:[item]}=await c.query('SELECT quantity FROM inventory_items WHERE id=$1 AND character_id=$2 AND bag_slot IS NOT NULL FOR UPDATE',[itemId,characterId]);
+ const {rows:[item]}=await c.query('SELECT quantity,definition_id FROM inventory_items WHERE id=$1 AND character_id=$2 AND bag_slot IS NOT NULL FOR UPDATE',[itemId,characterId]);
  if(!item)throw Error('Item not in bag');
+ // Kapsuła CC jest przypisana do postaci, która ją zapłaciła.
+ if(item.definition_id===capsuleItemId)throw Error('Item is bound');
  if(BigInt(item.quantity)===1n)await c.query('DELETE FROM inventory_items WHERE id=$1',[itemId]);
  else await c.query('UPDATE inventory_items SET quantity=quantity-1 WHERE id=$1',[itemId]);
 }
 // Stos jak w głównej wersji: identyczne sztuki (przedmiot, jakość, ulepszenie, bonusy) dzielą jedno pole.
-const stackKey=row=>JSON.stringify([row.definition_id,row.quality_id,row.upgrade_level,row.attributes??{}]);
+export const stackKey=row=>JSON.stringify([row.definition_id,row.quality_id,row.upgrade_level,row.attributes??{}]);
 // Czyste wyliczenie porządkowania: łączy rozdzielone stosy i rozsuwa różne przedmioty z jednego pola.
 export function planRestack(rows,capacity=defaultBagCapacity){
  const groups=new Map();

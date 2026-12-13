@@ -1,3 +1,4 @@
+import {allowedItemRaces} from './item-categories.mjs';
 import {displayNumber} from './display-number.mjs';
 import {confirmClick} from '/confirm-click.mjs';
 // Narzędzia Panelu Twórcy dobudowane do edytorów: kopiowanie, wycofywanie, miejsca użycia,
@@ -76,7 +77,7 @@ export function createCreatorTools(app){
   const {id,data}=app.item();if(!data)return;
   const card=make('div',undefined,'creator-card');
   if(data.image){const img=make('img');img.src='/engine-art/'+data.image.replace(/^assets\//,'');img.alt='';card.append(img);}
-  card.append(make('strong',data.name+(data.retired?' (wycofany)':'')),make('div',[data.slot,'poziom '+(data.requiredLevel??1),data.requiredRace??'każda rasa',data.stackable?'w stosach':'pojedynczy'].join(' · ')),make('p',data.description??'Bez opisu'));
+  card.append(make('strong',data.name+(data.retired?' (wycofany)':'')),make('div',[data.slot,'poziom '+(data.requiredLevel??1),allowedItemRaces(data).join(', ')||'każda rasa',data.stackable?'w stosach':'pojedynczy'].join(' · ')),make('p',data.description??'Bez opisu'));
   list(card,Object.entries(data.base??{}).map(([k,v])=>k+': +'+v));card.append(make('small','ID: '+(id??'(nowy)')));
   itemOut.replaceChildren(card);
  },'itemCard');

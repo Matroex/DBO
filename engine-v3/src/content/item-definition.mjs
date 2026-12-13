@@ -15,6 +15,7 @@ export function validateItemDefinition(d){
  need(d.sellable===undefined||typeof d.sellable==='boolean');
  need(d.requiredLevel===undefined||Number.isSafeInteger(d.requiredLevel)&&d.requiredLevel>=1&&d.requiredLevel<=2147483647);
  need(d.requiredRace==null||typeof d.requiredRace==='string'&&/^[a-z0-9][a-z0-9_-]{0,63}$/.test(d.requiredRace));
+ if(d.requiredRaces!==undefined)need(d.requiredRace==null&&Array.isArray(d.requiredRaces)&&d.requiredRaces.length>0&&new Set(d.requiredRaces).size===d.requiredRaces.length&&d.requiredRaces.every(r=>typeof r==='string'&&/^[a-z0-9][a-z0-9_-]{0,63}$/.test(r)));
  need(Array.isArray(d.qualityIds)&&d.qualityIds.length>=1&&d.qualityIds.length<=5&&d.qualityIds.every((q,i)=>qualityOrder.includes(q)&&(!i||qualityOrder.indexOf(q)>qualityOrder.indexOf(d.qualityIds[i-1]))));
  need(d.defaultQualityId===undefined||d.qualityIds.includes(d.defaultQualityId));
  if(d.image!==undefined)need(typeof d.image==='string'&&d.image.length<=512&&/^assets\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.(?:png|webp|jpe?g|gif)$/i.test(d.image));

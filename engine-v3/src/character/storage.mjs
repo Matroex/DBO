@@ -1,0 +1,203 @@
+// Bulma: wspólny magazyn konta i przenośna kapsuła postaci. Ceny, opłaty i miejsce sprawdza serwer.
+import {randomUUID} from 'node:crypto';
+import {ShopService,npcHandler,published,qualityOf,isUuid} from './shop.mjs';
+import {tradeable} from './market.mjs';
+import {emptyStorageRules,validateStorageRules,capsuleSlots,capsuleItemId,warehouseCells,warehousePages} from '../content/storage-rules.mjs';
+import {changeWallet} from '../economy/wallet.mjs';
+import {consumeMaterials} from '../inventory/upgrade.mjs';
+import {grantItem,restackBag,stackKey,defaultBagCapacity} from '../inventory/repository.mjs';
+import {bagOccupancy,fitsBag,allocateBagCells,isTallItem} from '../client/inventory-view.mjs';
+import {itemTooltipView,loadItemViewRules} from '../inventory/item-view.mjs';
+
+const fields='id,definition_id,quality_id,upgrade_level,quantity,attributes';
+// Nazwy kolumn tylko z tego zestawu trafiają do SQL.
+const owners={warehouse:'account_id',capsule:'character_id'};
+
+// Pole docelowe dla całego stosu: identyczny stos, wskazane pole albo pierwsze wolne.
+export function placeStack(target,moving,cell,capacity){
+ const key=stackKey(moving),tall=isTallItem(moving.definition?.slot);
+ const {used}=bagOccupancy(target.map(row=>({bag_slot:row.cell,definition:row.definition})),capacity);
+ if(cell===null){
+  const same=target.find(row=>row.cell<capacity&&stackKey(row)===key);
+  if(same)return same.cell;
+  const [free]=allocateBagCells(used,tall,1,capacity);
+  if(free===undefined)throw Error('storage_full');
+  return free;
+ }
+ const here=target.filter(row=>row.cell===cell);
+ if(here.length?here.some(row=>stackKey(row)!==key):!fitsBag(used,cell,tall,capacity))throw Error('cell_occupied');
+ return cell;
+}
+
+async function definitions(c,ids){
+ return new Map((await c.query(published+"d.kind='item' AND d.definition_id=ANY($1::text[])",[[...new Set(ids)]])).rows.map(r=>[r.definition_id,r.data]));
+}
+async function rowsIn(c,place,characterId,owner){
+ const {rows}=place==='bag'
+  ?await c.query('SELECT '+fields+',bag_slot AS cell FROM inventory_items WHERE character_id=$1 AND bag_slot IS NOT NULL ORDER BY bag_slot,id',[characterId])
+  :await c.query('SELECT '+fields+',cell FROM stored_items WHERE '+owners[place]+'=$1 ORDER BY cell,id',[owner]);
+ const defs=await definitions(c,rows.map(r=>r.definition_id));
+ return rows.map(row=>({...row,definition:defs.get(row.definition_id)??{}}));
+}
+// Ten sam opis przedmiotu, który dostaje ekwipunek, żeby okna pokazywały dymki.
+async function shown(c,rows){
+ const viewRules=await loadItemViewRules(c);
+ return rows.map(({definition:d,cell,...row})=>{
+  const item={...row,bag_slot:cell,quantity:String(row.quantity),definition:{name:d.name??row.definition_id,slot:d.slot,stackable:d.stackable,requiredLevel:d.requiredLevel??1,requiredRace:d.requiredRace??null,...(d.requiredRaces?{requiredRaces:d.requiredRaces}:{}),image:typeof d.image==='string'?d.image:null,description:typeof d.description==='string'?d.description:''}};
+  const view=d.slot?itemTooltipView(viewRules,item,d):null;if(view)item.view=view;
+  return item;
+ });
+}
+async function state(c,characterId){
+ const {rows:[row]}=await c.query('SELECT warehouse,capsule_level FROM character_storage WHERE character_id=$1',[characterId]);
+ return {warehouse:row?.warehouse??false,level:row?.capsule_level??null};
+}
+
+// Przenosi cały stos z pola między plecakiem a schowkiem (albo przestawia go w schowku).
+export async function moveStored(c,{characterId,box,owner,capacity,from,to,itemId,cell}){
+ await restackBag(c,characterId);
+ const source=await rowsIn(c,from,characterId,owner);
+ const item=source.find(row=>row.id===itemId);
+ if(!item)throw Error('item_unavailable');
+ const stack=source.filter(row=>row.cell===item.cell),ids=stack.map(row=>row.id);
+ if(to!=='bag'&&stack.some(row=>!tradeable(row.definition_id,row.definition)))throw Error('item_bound');
+ const target=from===to?source.filter(row=>row.cell!==item.cell):await rowsIn(c,to,characterId,owner);
+ let goal;
+ try{goal=placeStack(target,item,cell,to==='bag'?defaultBagCapacity:capacity);}
+ catch(e){throw to==='bag'&&e.message==='storage_full'?Error('Inventory full'):e;}
+ if(from===to){
+  if(from!=='bag')await c.query('UPDATE stored_items SET cell=$2 WHERE id=ANY($1::uuid[])',[ids,goal]);
+  return;
+ }
+ if(to==='bag'){
+  await c.query('INSERT INTO inventory_items(character_id,bag_slot,'+fields+') SELECT $2,$3,'+fields+' FROM stored_items WHERE id=ANY($1::uuid[])',[ids,characterId,goal]);
+  await c.query('DELETE FROM stored_items WHERE id=ANY($1::uuid[])',[ids]);
+  await restackBag(c,characterId);
+ }else{
+  await c.query('INSERT INTO stored_items('+owners[box]+',cell,'+fields+') SELECT $2,$3,'+fields+' FROM inventory_items WHERE id=ANY($1::uuid[])',[ids,owner,goal]);
+  await c.query('DELETE FROM inventory_items WHERE id=ANY($1::uuid[])',[ids]);
+ }
+}
+
+async function rulesOf(c){
+ const {rows:[row]}=await c.query(published+"d.kind='combat_rules' AND d.definition_id='keepers'");
+ return validateStorageRules(row?.data??emptyStorageRules());
+}
+async function capsuleView(c,characterId,rules,level){
+ const rows=await rowsIn(c,'capsule',characterId,characterId);
+ // Po zmniejszeniu slotów w kreatorze rzeczy spoza zakresu nadal da się wyjąć.
+ const slots=Math.max(capsuleSlots(rules,level),...rows.map(r=>r.cell+1+(isTallItem(r.definition.slot)?6:0)));
+ return {slots,items:await shown(c,rows)};
+}
+async function pay(c,characterId,price,expected,reason){
+ if(price!==expected)throw Error('price_changed');
+ if(price>0)await changeWallet(c,{characterId,currencyId:'gold',delta:-BigInt(price),operationId:randomUUID(),reason});
+}
+const save=(c,characterId,column,value)=>c.query('INSERT INTO character_storage(character_id,'+column+') VALUES($1,$2) ON CONFLICT(character_id) DO UPDATE SET '+column+'=excluded.'+column,[characterId,value]);
+
+export class StorageService extends ShopService{
+ npcField='keeperId';
+ tooFar='keeper_too_far';
+ async npc(c,keeperId){
+  const rules=await rulesOf(c),keeper=rules.keepers.find(k=>k.id===keeperId);
+  if(!keeper)throw Error('keeper_unavailable');
+  return {rules,keeper};
+ }
+ async view(c,characterId,{rules,keeper}){
+  await restackBag(c,characterId);
+  const own=await state(c,characterId),level=own.level;
+  const {rows:[account]}=await c.query('SELECT account_id FROM characters WHERE id=$1',[characterId]);
+  const items=own.warehouse?await shown(c,await rowsIn(c,'warehouse',characterId,account.account_id)):[];
+  const {rows:[wallet]}=await c.query("SELECT balance FROM wallets WHERE character_id=$1 AND currency_id='gold'",[characterId]);
+  const ingredient=(await definitions(c,[rules.ingredientId])).get(rules.ingredientId);
+  const {rows:[held]}=await c.query('SELECT coalesce(sum(quantity),0)::text AS total FROM inventory_items WHERE character_id=$1 AND bag_slot IS NOT NULL AND definition_id=$2',[characterId,rules.ingredientId]);
+  return {keeper,gold:String(wallet?.balance??0),
+   warehouse:{paid:own.warehouse,price:rules.warehousePrice,text:rules.warehouseText,pages:warehousePages,items},
+   capsule:{level,buyPrice:rules.capsulePrice,text:rules.capsuleText,slots:capsuleSlots(rules,level??0),slotsPerUpgrade:rules.upgradeSlots,
+    upgradePrice:level===null?null:rules.upgradePrices[level]??null,
+    ingredient:{name:ingredient?.name??rules.ingredientId,owned:held.total}}};
+ }
+ async change(accountId,characterId,keeperId,apply){
+  return this.locked(accountId,characterId,keeperId,async(c,context)=>{
+   // Magazyn dzielą postacie konta, więc jedno konto zmienia go po kolei.
+   await c.query('SELECT pg_advisory_xact_lock(21472043,hashtext($1))',[accountId]);
+   await apply(c,context,await state(c,characterId));
+   return this.view(c,characterId,context);
+  });
+ }
+ // Powtórzone kliknięcie po udanej opłacie nic już nie pobiera.
+ unlock(accountId,characterId,keeperId,{price}){
+  return this.change(accountId,characterId,keeperId,async(c,{rules},own)=>{
+   if(own.warehouse)return;
+   await pay(c,characterId,rules.warehousePrice,price,'storage_warehouse');
+   await save(c,characterId,'warehouse',true);
+  });
+ }
+ capsule(accountId,characterId,keeperId,{price}){
+  return this.change(accountId,characterId,keeperId,async(c,{rules},own)=>{
+   if(own.level!==null)return;
+   try{await consumeMaterials(c,characterId,null,[{id:rules.ingredientId,count:1n}]);}
+   catch(e){throw e.message==='Insufficient upgrade materials'?Error('no_capsule_ingredient'):e;}
+   await pay(c,characterId,rules.capsulePrice,price,'storage_capsule');
+   const {rows:[revision]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
+   const def=(await definitions(c,[capsuleItemId])).get(capsuleItemId);
+   if(!def)throw Error('item_unavailable');
+   await grantItem(c,{characterId,revisionId:revision.id,definitionId:capsuleItemId,qualityId:qualityOf(def),quantity:1,capacity:defaultBagCapacity});
+   await save(c,characterId,'capsule_level',0);
+  });
+ }
+ upgrade(accountId,characterId,keeperId,{level,price}){
+  return this.change(accountId,characterId,keeperId,async(c,{rules},own)=>{
+   if(own.level===null)throw Error('no_capsule');
+   if(own.level!==level)throw Error('storage_changed');
+   if(level>=rules.upgradePrices.length||capsuleSlots(rules,level)>=capsuleSlots(rules,level+1))throw Error('capsule_maxed');
+   await pay(c,characterId,rules.upgradePrices[level],price,'storage_upgrade');
+   await save(c,characterId,'capsule_level',level+1);
+  });
+ }
+ move(accountId,characterId,keeperId,input){
+  return this.change(accountId,characterId,keeperId,async(c,context,own)=>{
+   if(!own.warehouse)throw Error('warehouse_locked');
+   await moveStored(c,{...input,characterId,box:'warehouse',owner:accountId,capacity:warehouseCells});
+  });
+ }
+}
+
+// Kapsułę otwiera się w ekwipunku, więc nie wymaga stania przy Bulmie.
+export class CapsuleService{
+ constructor(pool){this.pool=pool;}
+ async run(accountId,characterId,apply){
+  const c=await this.pool.connect();
+  try{
+   await c.query('BEGIN');
+   const own=await c.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2 FOR UPDATE',[characterId,accountId]);
+   if(!own.rowCount)throw Error('not_found');
+   const {level}=await state(c,characterId);
+   if(level===null)throw Error('no_capsule');
+   const rules=await rulesOf(c);
+   await apply?.(c,capsuleSlots(rules,level));
+   const result=await capsuleView(c,characterId,rules,level);
+   await c.query('COMMIT');return result;
+  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+ }
+ read(accountId,characterId){return this.run(accountId,characterId);}
+ move(accountId,characterId,_,input){
+  return this.run(accountId,characterId,(c,capacity)=>moveStored(c,{...input,characterId,box:'capsule',owner:characterId,capacity}));
+ }
+}
+
+const price=v=>Number.isSafeInteger(v)&&v>=0;
+const moveInput=(input,box)=>[input.from,input.to].every(p=>p==='bag'||p===box)&&(input.from===box||input.to===box)
+ &&isUuid(input.itemId)&&(input.cell===null||Number.isSafeInteger(input.cell)&&input.cell>=0&&input.cell<warehouseCells);
+export function parseStorage(box){
+ return (action,input)=>{
+  if(!input||typeof input!=='object'||Array.isArray(input))return null;
+  const size=Object.keys(input).length;
+  if(action==='move')return size===4&&moveInput(input,box)?input:null;
+  if(action==='upgrade')return size===2&&price(input.price)&&Number.isSafeInteger(input.level)&&input.level>=0?input:null;
+  return size===1&&price(input.price)?input:null;
+ };
+}
+export const storageHandler=(auth,service)=>npcHandler(auth,service,{segment:'storage',actions:['unlock','capsule','upgrade','move'],parse:parseStorage('warehouse')});
+// Ścieżka /capsule/own, żeby użyć tej samej obsługi co rozmowy z NPC.
+export const capsuleHandler=(auth,service)=>npcHandler(auth,service,{segment:'capsule',actions:['move'],parse:parseStorage('capsule')});

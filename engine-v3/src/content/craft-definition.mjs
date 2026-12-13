@@ -1,3 +1,4 @@
+import {fitsItemRace} from '../client/item-categories.mjs';
 const id=v=>typeof v==='string'&&/^[a-z0-9][a-z0-9_-]{0,127}$/.test(v);
 const record=v=>v&&typeof v==='object'&&!Array.isArray(v);
 const need=v=>{if(!v)throw Error('invalid_content_definition');};
@@ -27,7 +28,7 @@ export function craftReferenceIssues(recipe,items,races){
  for(const id of recipe.outputs){
   const item=items.get(id);
   if(!item)issues.push({code:'missing_recipe_output',target:id});
-  else if(item.stackable!==false||item.requiredLevel!==recipe.level||!item.qualityIds?.includes('common')||(item.requiredRace&&item.requiredRace!==recipe.race))issues.push({code:'incompatible_recipe_output',target:id});
+  else if(item.stackable!==false||item.requiredLevel!==recipe.level||!item.qualityIds?.includes('common')||!fitsItemRace(item,recipe.race))issues.push({code:'incompatible_recipe_output',target:id});
  }
  return issues;
 }

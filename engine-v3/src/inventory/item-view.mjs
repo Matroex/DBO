@@ -21,5 +21,5 @@ export function itemTooltipView(rules,item,d){
 }
 // Pola definicji potrzebne klientowi do dymka.
 export function itemDefinitionView(d,extra={}){
- return {name:d.name,slot:d.slot,stackable:d.stackable,requiredLevel:d.requiredLevel??1,requiredRace:d.requiredRace??null,image:typeof d.image==='string'?d.image:null,description:typeof d.description==='string'?d.description:'',...extra};
+ return {name:d.name,slot:d.slot,stackable:d.stackable,requiredLevel:d.requiredLevel??1,requiredRace:d.requiredRace??null,...(d.requiredRaces?{requiredRaces:d.requiredRaces}:{}),image:typeof d.image==='string'?d.image:null,description:typeof d.description==='string'?d.description:'',...extra};
 }

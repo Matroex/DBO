@@ -1,3 +1,4 @@
+import {fitsItemRace,allowedItemRaces} from './item-categories.mjs';
 import {itemCategoryLabels,itemCategories,isEquipmentSlot} from './item-categories.mjs';
 import {saveSections,saveSummary,unsavedText} from '/creator-save.mjs';
 import {displayNumber} from './display-number.mjs';
@@ -18,6 +19,7 @@ import {travelOrderForm} from './travel-order-form.mjs';
 import {shopForm} from './shop-form.mjs';
 import {forgeForm} from './forge-form.mjs';
 import {hunterForm} from './hunter-form.mjs';
+import {storageForm} from './storage-form.mjs';
 import {createCreatorTools} from './creator-tools.mjs';
 const el=id=>document.getElementById(id),root='/api/v1/gm/content-studio';
 const requirements=['none','story','level','kill','boss','item','upgrade','quest','climb','quest-victory','spirit-point','white-belt'];
@@ -655,7 +657,9 @@ function renderItemCategory(){
 }
 function renderItemEditor(){
  const d=itemWorking;
- for(const [id,value] of Object.entries({editItemId:itemSelected??'',editItemName:d?.name??'',editItemSlot:d?.slot??'bron',editItemStack:String(d?.stackable??false),editItemLevel:d?.requiredLevel??1,editItemRace:d?.requiredRace??'',editItemImage:d?.image??'',editItemDescription:d?.description??'',editItemSell:d?.sell??'',editItemSellable:d?.sellable===false?'false':''}))el(id).value=value;
+ const races=allowedItemRaces(d);
+ for(const option of el('editItemRace').options)option.selected=races.length?races.includes(option.value):!option.value;
+ for(const [id,value] of Object.entries({editItemId:itemSelected??'',editItemName:d?.name??'',editItemSlot:d?.slot??'bron',editItemStack:String(d?.stackable??false),editItemLevel:d?.requiredLevel??1,editItemImage:d?.image??'',editItemDescription:d?.description??'',editItemSell:d?.sell??'',editItemSellable:d?.sellable===false?'false':''}))el(id).value=value;
  renderItemCategory();renderItemQualities();renderItemBonuses();renderSelectedArt();renderItemArtGrid();invalidateItemPreview();
 }
 function itemControls(){
@@ -680,11 +684,19 @@ el('itemNew').onclick=()=>{
  itemSelected=null;itemWorking={name:'',slot:'bron',stackable:false,requiredLevel:1,qualityIds:['common'],defaultQualityId:'common',base:{}};
  el('itemSelect').value='';renderItemEditor();itemChanged();
 };
-for(const [id,key] of [['editItemName','name'],['editItemSlot','slot'],['editItemStack','stackable'],['editItemLevel','requiredLevel'],['editItemRace','requiredRace'],['editItemImage','image'],['editItemDescription','description'],['editItemDefaultQuality','defaultQualityId']])el(id).oninput=()=>{
+for(const [id,key] of [['editItemName','name'],['editItemSlot','slot'],['editItemStack','stackable'],['editItemLevel','requiredLevel'],['editItemImage','image'],['editItemDescription','description'],['editItemDefaultQuality','defaultQualityId']])el(id).oninput=()=>{
  if(!itemWorking)return;const input=el(id);const value=key==='stackable'?input.value==='true':key==='requiredLevel'?input.valueAsNumber:input.value;
  if(!value&&['requiredRace','image','description'].includes(key))delete itemWorking[key];else itemWorking[key]=value;
  if(!itemSelected&&(!isEquipmentSlot(itemWorking.slot)||itemWorking.slot==='bron'||itemWorking.stackable))delete itemWorking.category;
  itemChanged();
+};
+el('editItemRace').onchange=()=>{
+ if(!itemWorking)return;
+ const races=Array.from(el('editItemRace').selectedOptions,o=>o.value).filter(Boolean);
+ delete itemWorking.requiredRaces;delete itemWorking.requiredRace;
+ if(races.length===1)itemWorking.requiredRace=races[0];
+ if(races.length>1)itemWorking.requiredRaces=races;
+ renderItemEditor();itemChanged();
 };
 el('editItemCategory').onchange=()=>{
  if(!itemWorking||itemSelected)return;
@@ -782,7 +794,7 @@ function renderCraft(){
  renderCraftRows();
 }
 function craftOutputCompatible(d){
- return d.data.stackable===false&&d.data.requiredLevel===craftWorking?.level&&d.data.qualityIds?.includes('common')&&(!d.data.requiredRace||d.data.requiredRace===craftWorking?.race);
+ return d.data.stackable===false&&d.data.requiredLevel===craftWorking?.level&&d.data.qualityIds?.includes('common')&&fitsItemRace(d.data,craftWorking?.race);
 }
 function craftSummary(){
  const r=craftWorking;
@@ -857,7 +869,7 @@ function upDefinition(mode){return definitions.find(d=>mode==='quality'?d.kind==
 function upEligible(d){return d.data.stackable===false&&['bron','opaska','kolczyki','naszyjnik','zbroja','rekawice','pas','pierscien','buty','energia'].includes(d.data.slot);}
 function refreshUpgradeItems(){
  const select=el('upItem'),previous=select.value,race=el('upRace').value;
- select.replaceChildren(...itemRows().filter(d=>upEligible(d)&&(!d.data.requiredRace||d.data.requiredRace===race)).map(d=>new Option(d.data.name+' ['+d.id+']',d.id)));
+ select.replaceChildren(...itemRows().filter(d=>upEligible(d)&&fitsItemRace(d.data,race)).map(d=>new Option(d.data.name+' ['+d.id+']',d.id)));
  if([...select.options].some(o=>o.value===previous))select.value=previous;
 }
 function loadUpgrades(){
@@ -886,7 +898,7 @@ function renderUp(){
  el('upCurrency').value=r?.currency??'gold';
  upPreview();
  const target=el('upTarget'),source=itemRows().find(d=>d.id===s?.item);
- target.replaceChildren(new Option('Domyślna przemiana',''),new Option('Bez własnego celu','__none'),...itemRows().filter(d=>source&&d.id!==source.id&&upEligible(d)&&d.data.slot===source.data.slot&&(!d.data.requiredRace||d.data.requiredRace===s?.race)).map(d=>new Option(d.data.name+' ['+d.id+']',d.id)));
+ target.replaceChildren(new Option('Domyślna przemiana',''),new Option('Bez własnego celu','__none'),...itemRows().filter(d=>source&&d.id!==source.id&&upEligible(d)&&d.data.slot===source.data.slot&&fitsItemRace(d.data,s?.race)).map(d=>new Option(d.data.name+' ['+d.id+']',d.id)));
  target.value=r?.target===null?'__none':r?.target??'';
  el('upHint').textContent=!s?'Wybierz tryb i wczytaj recepturę.':upEntry(s)?'Wczytano zapisaną recepturę.': 'Brak indywidualnej receptury. Wpisz własne koszty i materiały; do zapisania obowiązują reguły domyślne.';
  renderUpMaterials();
@@ -1150,8 +1162,8 @@ const coreFields={world_clock:{"maxDurationMs":"Maksymalny czas walki (ms)","reg
 const defaultSpiritRequirements=[5,8,12,16,20,25,30,35,40,45,50,55,60,65,70,...Array.from({length:20},(_,i)=>75+i*5)];
 for(let i=0;i<35;i++)coreFields.spirit['requirements.'+i]='Punkty wymagane: poziom '+(i+1)+' → '+(i+2);
 const travelCategories=['fabularne','gildyjne','miasta','treningowe','expowiska','wylaczona'];
-const jsonRules=['shops','blacksmiths','headhunters','travel','market_rules','guild_rules','competitive_rules','daily_activities','usable_items','upgrade_rules'];
-const jsonRuleHints={headhunters:'Po zmianach kliknij „Zapisz parametry” na dole, a potem „Opublikuj”. NPC wskazujesz w edytorze mapy, w polu „Łowca głów”.',blacksmiths:'Po zmianach kliknij „Zapisz parametry” na dole, a potem „Opublikuj”. NPC wskazujesz w edytorze mapy, w polu „Kowal”.',shops:'Po zmianach kliknij „Zapisz parametry” na dole, a potem „Opublikuj”. NPC wskazujesz w edytorze mapy, w polu „Handlarz”.',travel:'Od kolejności map zależą czasy lotu. Sąsiednia lokacja trwa tyle, ile „Czas do sąsiedniej”, każda dalsza dodaje „Za każdą dalszą”. Szybkość ruchu skraca czas. Mapy spoza listy trafiają na koniec jako Expowiska; „wylaczona” usuwa mapę z podróży.',market_rules:'Prowizja jest zapamiętywana w ofercie przy wystawieniu.',guild_rules:'Obniżenie limitu nie usuwa kupionych poziomów.',competitive_rules:'Rozpoczęte turnieje zachowują wcześniejszą rewizję.',daily_activities:'Nowe reguły dotyczą kolejnego nieprzypiętego dnia.',usable_items:'Zawartość skrzyń jest gwarantowana, bez losowania. Usuń skrzynię, aby wyłączyć otwieranie.',upgrade_rules:'Indywidualna receptura (zakładka Ulepszanie) ma pierwszeństwo przed tymi wartościami.'};
+const jsonRules=['shops','blacksmiths','headhunters','keepers','travel','market_rules','guild_rules','competitive_rules','daily_activities','usable_items','upgrade_rules'];
+const jsonRuleHints={keepers:'Po zmianach kliknij „Zapisz parametry” na dole, a potem „Opublikuj”. NPC wskazujesz w edytorze mapy, w polu „Bulma (magazyn)”.',headhunters:'Po zmianach kliknij „Zapisz parametry” na dole, a potem „Opublikuj”. NPC wskazujesz w edytorze mapy, w polu „Łowca głów”.',blacksmiths:'Po zmianach kliknij „Zapisz parametry” na dole, a potem „Opublikuj”. NPC wskazujesz w edytorze mapy, w polu „Kowal”.',shops:'Po zmianach kliknij „Zapisz parametry” na dole, a potem „Opublikuj”. NPC wskazujesz w edytorze mapy, w polu „Handlarz”.',travel:'Od kolejności map zależą czasy lotu. Sąsiednia lokacja trwa tyle, ile „Czas do sąsiedniej”, każda dalsza dodaje „Za każdą dalszą”. Szybkość ruchu skraca czas. Mapy spoza listy trafiają na koniec jako Expowiska; „wylaczona” usuwa mapę z podróży.',market_rules:'Prowizja jest zapamiętywana w ofercie przy wystawieniu.',guild_rules:'Obniżenie limitu nie usuwa kupionych poziomów.',competitive_rules:'Rozpoczęte turnieje zachowują wcześniejszą rewizję.',daily_activities:'Nowe reguły dotyczą kolejnego nieprzypiętego dnia.',usable_items:'Zawartość skrzyń jest gwarantowana, bez losowania. Usuń skrzynię, aby wyłączyć otwieranie.',upgrade_rules:'Indywidualna receptura (zakładka Ulepszanie) ma pierwszeństwo przed tymi wartościami.'};
 let jsonRuleValue=null;
 const coreDefinition=()=>el('coreRuleSelect').value.startsWith('race:')?definitions.find(d=>d.kind==='race'&&d.id===el('coreRuleSelect').value.slice(5)):el('coreRuleSelect').value==='starter'?definitions.find(d=>d.kind==='starter_rules'&&d.id==='default'):definitions.find(d=>d.kind==='combat_rules'&&d.id===el('coreRuleSelect').value);
 const coreBounds={maxDurationMs:[100,86400000,1],regenMs:[100,86400000,1],beanCheckMs:[100,86400000,1],normalBaseMs:[100,86400000,1],bossBaseMs:[100,86400000,1],minEnemyMs:[100,86400000,1],minHeroMs:[100,86400000,1],bleedTicks:[1,1000,1],bleedIntervalMs:[100,600000,1],stunDurationMs:[0,600000,1],redRestorePct:[.000001,100],blueRestorePct:[.000001,100],greenDurationMs:[1000,86400000,1],regenLevelStep:[1,1000000,1],hpPerLevel:[.000001,1e12],hpBonusThreshold:[0,1e12,1],hpBonus:[0,1e12],highDifference:[1,1000000,1],lowDifference:[-1000000,-1,1],doubleMultiplier:[1,1000000],guardRounds:[0,100,1],guardPerRankPct:[0,10],stunRounds:[0,100,1],stunPerRankPct:[0,100],bleedRounds:[0,100,1],bleedPerRankPct:[0,100],bleedDamagePct:[0,100],kiStrikeBasePct:[100,1000],kiStrikePerRankPct:[0,100],materialDiscount:[0,100,1],flatGrowth:[1,100],percentTarget:[0,100],percentTargetLevel:[1,100,1],basePixelsPerSecond:[1,10000],levelsPerPoint:[1,10000,1],initialChancePct:[0,100],chanceLossPerLevelPct:[0,100],minimumChancePct:[0,100],basePoints:[0,100],progressRankPoints:[0,100],bodyBase:[0,1000],soulBase:[0,1000],levelFactor:[0,1000],hourMultiplier:[1,1000],level:[1,2147483647,1],baseHp:[1,1e12],baseKi:[0,1e12],hpPerEndurance:[0,1e12],kiPerIntelligence:[0,1e12],dodgeThreshold:[1,1e12],speedPerDodgePct:[1,1e12],techniqueArmorPct:[0,100],minimumDamagePct:[0,100],armorDivisor:[.000001,1e6],intelligenceReductionFactor:[0,1],maxIntelligenceReduction:[0,1],cooldownRounds:[0,100000,1],maxRounds:[1,10000,1]};
@@ -1166,7 +1178,7 @@ function loadCoreRules(){
   const hint=document.createElement('p');hint.textContent=jsonRuleHints[d.id];host.append(hint);
   const form=document.createElement('div');host.append(form);hint.style.gridColumn=form.style.gridColumn='1/-1';
   const options={items:definitions.filter(x=>x.kind==='item').map(x=>[x.id,x.data.name??x.id]),maps,categories:travelCategories,onChange:()=>{coreRulesDirty=true;review=null;el('auditPanel').hidden=true;controls();}};
-  jsonRuleValue=d.id==='headhunters'?hunterForm(form,structuredClone(d.data),{items:definitions.filter(x=>x.kind==='item'),onChange:options.onChange}):d.id==='blacksmiths'?forgeForm(form,structuredClone(d.data),{items:definitions.filter(x=>x.kind==='item'),artUrl:itemArtUrl,onChange:options.onChange}):d.id==='shops'?shopForm(form,structuredClone(d.data),{items:definitions.filter(x=>x.kind==='item'),artUrl:itemArtUrl,onChange:options.onChange}):(d.id==='travel'?travelOrderForm:jsonForm)(form,structuredClone(d.data),options);
+  jsonRuleValue=d.id==='keepers'?storageForm(form,structuredClone(d.data),{items:definitions.filter(x=>x.kind==='item'),onChange:options.onChange}):d.id==='headhunters'?hunterForm(form,structuredClone(d.data),{items:definitions.filter(x=>x.kind==='item'),onChange:options.onChange}):d.id==='blacksmiths'?forgeForm(form,structuredClone(d.data),{items:definitions.filter(x=>x.kind==='item'),artUrl:itemArtUrl,onChange:options.onChange}):d.id==='shops'?shopForm(form,structuredClone(d.data),{items:definitions.filter(x=>x.kind==='item'),artUrl:itemArtUrl,onChange:options.onChange}):(d.id==='travel'?travelOrderForm:jsonForm)(form,structuredClone(d.data),options);
   return;
  }
  if(d?.kind==='race'){

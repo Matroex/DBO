@@ -13,6 +13,7 @@ const main=[
  ['Skup od graczy','coreRulesPanel','sale','💰','Co gracz może sprzedać i za ile'],
  ['Kowale','coreRulesPanel','blacksmiths','⚒️','Kowale NPC i wymiana pyłu'],
  ['Łowcy głów','coreRulesPanel','headhunters','🎯','Daily questy i nagrody'],
+ ['Bulma','coreRulesPanel','keepers','💊','Magazyn i przenośne kapsuły'],
  ['Publikacja','releasePanel',null,'🚀','Pokaż zmiany graczom']
 ];
 const groups=[
@@ -56,7 +57,7 @@ export function createShell({el,shown,definitions,maps,itemArtUrl}){
  // Która pozycja menu pasuje do wybranego zestawu parametrów.
  function rulesTab(){
   const value=el('coreRuleSelect').value;
-  return value==='shops'?el('coreRulesPanel').dataset.shop??'shops':value==='blacksmiths'||value==='headhunters'?value:'';
+  return value==='shops'?el('coreRulesPanel').dataset.shop??'shops':value==='blacksmiths'||value==='headhunters'||value==='keepers'?value:'';
  }
  function mark(){
   for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.panel===current&&(current!=='mapsPanel'||b.dataset.tab===tab)&&(current!=='coreRulesPanel'||(b.dataset.tab??'')===rulesTab())));

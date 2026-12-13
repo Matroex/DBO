@@ -22,6 +22,20 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-13 — Claude — NPC Bulma: wspólny magazyn i Kapsuła CC
+
+- Gałąź i commit: Enginev3, commit z tym wpisem (razem z broniami od ChatGPT, bo część zmian jest w tych samych plikach). Serwer NIE zaktualizowany. Wdrożone lokalnie, migracja 122; kopia bazy przed: `C:\Users\mateu\DBO-kopie\przed-bulma-2026-12-13.dump`.
+- Zrobione: magazyn konta (4 strony, opłata 1 000 000 od każdej postaci); Kapsuła CC za istniejący przedmiot `special-cc-capsule` + 10 000 000 (30 slotów, 5 ulepszeń po +6); okno kapsuły w ekwipunku obok plecaka; kreator „Bulma”; w edytorze mapy pole „Bulma (magazyn)”.
+- Uwaga: schowane rzeczy są w tabeli `stored_items`, a nie w `inventory_items`. Kto sprawdza „czy gracz ma przedmiot”, musi o niej pamiętać.
+- Pliki: `src/content/storage-rules.mjs`, `src/character/storage.mjs`, `public/storage-panel.mjs`, `public/storage-form.mjs`, `migrations/122_bulma_storage.sql`, `test/storage.test.mjs` + podpięcia.
+- Sprawdzone: `npm test` 583/583; przegląd agenta (poprawki wprowadzone); na osobnej kopii gry kreator, publikacja, obie opłaty, magazyn między dwiema postaciami, kapsuła, próby oszustwa. Telefonu nie sprawdzałem.
+
+### 2026-12-13 — ChatGPT — 16 broni z ilustracjami i wymaganiami rasowymi
+
+- Migracja 121 dodaje przedmioty na poziomy 1–175. Cztery uniwersalne bronie mają opis „Boski Item”. Bazowe statystyki pozostawiono do ustawienia w kreatorze.
+- Dodano wybór wielu ras w kreatorze i sprawdzanie wymagań przy zakładaniu broni. Wdrożono lokalnie.
+- Sprawdzono grafiki wszystkich 16 przedmiotów, wymagane poziomy oraz 80 kombinacji broni i rasy na lokalnej bazie, w wycofanej transakcji. Testy projektu 580/580.
+
 ### 2026-12-13 — Claude — NPC Łowca głów: daily questy
 
 - Gałąź i commit: Enginev3, commit z tym wpisem. Serwer NIE zaktualizowany. Wdrożone lokalnie, migracja 120; kopia bazy przed: `C:\Users\mateu\DBO-kopie\przed-lowca-2026-12-13.dump`.
