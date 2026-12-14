@@ -1,14 +1,16 @@
 // Kreator → Łowcy głów: łowcy (NPC) i jedna wspólna pula daily questów z nagrodami.
 import {defaultGreeting,questTypes,rewardTypes} from './hunter-rules.mjs';
 import {confirmClick} from './confirm-click.mjs';
+import {openItemPicker,picture} from './creator-gallery.mjs';
 const el=(tag,className,text)=>{const n=document.createElement(tag);if(className)n.className=className;if(text!==undefined)n.textContent=text;return n;};
 const button=(text,onclick)=>{const b=el('button','',text);b.type='button';b.onclick=onclick;return b;};
 const typeNames={kills:'Pokonaj potwory (losowane)',boss:'Pokonaj bossa (losowany)',deliver:'Oddaj rzeczy (losowane)',training:'Trenuj godziny',pvp:'Wygraj pojedynki PvP'};
 const rewardNames={gold:'Złoto','dragon-coins':'Smocze monety',premium:'Zeni',exp:'Doświadczenie',item:'Przedmiot'};
 const countNames={kills:'Ile potworów',boss:'Ile razy pokonać bossa',training:'Ile godzin',pvp:'Ile wygranych'};
 
-export function hunterForm(host,data,{items=[],onChange=()=>{}}={}){
- const rules=structuredClone(data);
+export function hunterForm(host,data,{items=[],artUrl=()=>null,onChange=()=>{}}={}){
+ const rules=structuredClone(data),defs=new Map(items.map(i=>[i.id,i.data]));
+ const art=id=>artUrl(defs.get(id)?.image);
  const itemName=i=>(i.data.name??i.id)+' ['+i.id+']';
  let hunterId=rules.hunters[0]?.id??null,questId=rules.quests[0]?.id??null;
  const field=(label,control)=>{const wrap=el('label','',label);wrap.append(control);return wrap;};
@@ -45,17 +47,22 @@ export function hunterForm(host,data,{items=[],onChange=()=>{}}={}){
   box.append(button('+ Dodaj nagrodę',()=>{quest.rewards.push({type:'gold',item:null,amount:100});onChange();renderQuests();}));
   return box;
  }
- // Zaznaczone przedmioty mogą zostać wylosowane; każdy ma własną ilość.
+ // Te przedmioty mogą zostać wylosowane; każdy ma własną ilość.
  function pool(quest){
   const box=el('div','shop-list');
-  for(const item of items){
-   const entry=quest.pool.find(p=>p.itemId===item.id),line=el('div','shop-row'),check=el('input'),label=el('label');
-   check.type='checkbox';check.checked=!!entry;label.append(check,' '+itemName(item));
-   check.onchange=()=>{if(check.checked)quest.pool.push({itemId:item.id,quantity:1});else quest.pool.splice(quest.pool.findIndex(p=>p.itemId===item.id),1);onChange();renderQuests();};
-   line.append(label);
-   if(entry)line.append(field('Ile sztuk',number(entry.quantity,v=>entry.quantity=v)));
+  for(const entry of quest.pool){
+   const line=el('div','shop-row'),image=picture(art(entry.itemId),'📦'),item=items.find(i=>i.id===entry.itemId);
+   image.classList.add('shop-art');
+   line.append(image,el('strong','',item?itemName(item):entry.itemId),field('Ile sztuk',number(entry.quantity,v=>entry.quantity=v)),
+    button('Usuń',()=>{quest.pool.splice(quest.pool.indexOf(entry),1);onChange();renderQuests();}));
    box.append(line);
   }
+  if(!quest.pool.length)box.append(el('p','','Nic jeszcze nie wybrano.'));
+  const has=id=>quest.pool.some(p=>p.itemId===id);
+  box.append(button('+ Wybierz przedmioty',()=>openItemPicker(items.map(i=>({value:i.id,text:itemName(i)})),art,{multi:true,isChosen:has,choose:id=>{
+   if(has(id))quest.pool.splice(quest.pool.findIndex(p=>p.itemId===id),1);else quest.pool.push({itemId:id,quantity:1});
+   onChange();renderQuests();
+  }})));
   return box;
  }
  function renderQuests(){

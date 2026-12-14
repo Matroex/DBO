@@ -22,6 +22,16 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-14 — Claude — łowca głów: przedmioty do oddania z okna z grafikami
+- Kreator → Łowcy głów: zamiast listy pól wyboru z nazwami są wybrane przedmioty z grafiką i przycisk „+ Wybierz przedmioty” (okno jak w innych miejscach, można zaznaczyć wiele).
+- npm test 586/586; sprawdzone na kopii (dbocopy2) w przeglądarce. Na serwerze jeszcze nie ma.
+
+## 2026-12-14 — Claude — serwer zaktualizowany do 61ecd86
+- Gałąź i commit: Enginev3, serwer stoi na 61ecd86; wpis do zacommitowania z następną zmianą.
+- Zrobione: aktualizacja uruchomiona przez użytkownika (bez migracji). Kopia sprzed: serwer-20261214-1622.dump.
+- Sprawdzone z zewnątrz: ready, /play, /creator, nowe pliki kreatora i podróży.
+- Zostało: NPC, towar i nagrody w kreatorze na serwerze; ewentualnie kategoria West City (teraz Expowiska).
+
 ## 2026-12-14 — Claude — West City i Teren Zamku razem z chmurką
 - Gałąź i commit: Enginev3, commit z tym wpisem
 - Zrobione: posiadacz Magicznej lub Mrocznej Chmurki widzi w Szybkiej podróży West City (west-city) i Teren Zamku Królewskiego (nowa-mapa-8), także bez wcześniejszych odwiedzin.

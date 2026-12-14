@@ -136,22 +136,22 @@ function itemOptions(control,isItem){
  // Obok przedmiotów bywają najwyżej dwie pozycje specjalne (np. „Bez własnego celu”).
  return items&&filled.length-items<=2?options.filter(o=>o.value!==''||!/^Wybierz/.test(o.text)):null;
 }
-function openItemPicker(control,options,art){
+// isChosen/choose decydują o polu; multi zostawia okno otwarte i przełącza zaznaczenia.
+export function openItemPicker(options,art,{isChosen,choose,multi=false}){
  installCss();
  const dialog=document.createElement('dialog'),body=document.createElement('div'),head=document.createElement('header'),grid=document.createElement('div');
  dialog.className='item-picker';grid.className='pic-grid';dialog.setAttribute('aria-label','Wybierz przedmiot');
  const search=Object.assign(document.createElement('input'),{type:'search',placeholder:'Szukaj przedmiotu po nazwie…',autofocus:true});
  search.setAttribute('aria-label','Szukaj przedmiotu');
- const close=Object.assign(document.createElement('button'),{type:'button',textContent:'Zamknij',onclick:()=>dialog.close()});
+ const close=Object.assign(document.createElement('button'),{type:'button',textContent:multi?'Gotowe':'Zamknij',onclick:()=>dialog.close()});
  const tiles=options.map(option=>{
   const button=document.createElement('button');button.type='button';button.dataset.value=option.value;button.title=option.text||option.value;
-  button.setAttribute('aria-pressed',String(option.value===control.value));
+  button.setAttribute('aria-pressed',String(isChosen(option.value)));
   button.append(picture(art(option.value),'📦'),Object.assign(document.createElement('span'),{textContent:caption(option.text||option.value)}));
   button.onclick=()=>{
-   dialog.close();
-   if(control.value===option.value)return;
-   control.value=option.value;
-   control.dispatchEvent(new Event('input',{bubbles:true}));control.dispatchEvent(new Event('change',{bubbles:true}));
+   if(!multi)dialog.close();
+   choose(option.value);
+   if(multi)button.setAttribute('aria-pressed',String(isChosen(option.value)));
   };
   return button;
  });
@@ -174,7 +174,11 @@ export function installItemPicker(isItem,art){
   const control=e.target.closest?.('select,input');
   const options=control&&itemOptions(control,isItem);
   if(!options)return;
-  e.preventDefault();openItemPicker(control,options,art);
+  e.preventDefault();openItemPicker(options,art,{isChosen:value=>value===control.value,choose:value=>{
+   if(control.value===value)return;
+   control.value=value;
+   control.dispatchEvent(new Event('input',{bubbles:true}));control.dispatchEvent(new Event('change',{bubbles:true}));
+  }});
  };
  document.addEventListener('mousedown',e=>{if(e.button===0)intercept(e);},true);
  document.addEventListener('keydown',e=>{
