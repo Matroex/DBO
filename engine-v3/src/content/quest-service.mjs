@@ -142,6 +142,15 @@ async function grant(c,p,reward){
  }
  throw Error('quest_reward_unsupported');
 }
+// Dopisane etapy (kontynuacja fabuły) otwierają ukończony quest od pierwszego nowego etapu.
+export async function reopenExtendedQuests(c,characterId){
+ await c.query(`UPDATE character_quest_progress p SET revision_id=pub.revision_id,completed=false,updated_at=now()
+  FROM content_revisions r,content_definitions pub,content_definitions old
+  WHERE p.character_id=$1 AND p.completed AND r.status='published'
+   AND pub.revision_id=r.id AND pub.kind='quest' AND pub.definition_id=p.quest_id
+   AND old.revision_id=p.revision_id AND old.kind='quest' AND old.definition_id=p.quest_id
+   AND p.step_index=jsonb_array_length(old.data->'steps') AND jsonb_array_length(pub.data->'steps')>p.step_index`,[characterId]);
+}
 export class QuestService{
  constructor(pool,{loadMap=async()=>null}={}){this.pool=pool;this.loadMap=loadMap;}
  async techniques(accountId,characterId){
@@ -179,6 +188,7 @@ export class QuestService{
  }
  async catalog(accountId,characterId){
   return locked(this.pool,accountId,characterId,async (c,hero)=>{
+   await reopenExtendedQuests(c,characterId);
    const {rows:[loc]}=await c.query('SELECT map_id FROM character_world_location WHERE character_id=$1',[characterId]);
    // Quest rozpoczęty na starszej wersji zachowuje jej wymagania i nagrody, ale znacznik stoi tam, gdzie
    // ten sam etap ustawia aktualnie opublikowana wersja (kreator pokazuje właśnie ten punkt).
@@ -218,7 +228,7 @@ export class QuestService{
   });
  }
  async list(accountId,characterId){
-  return locked(this.pool,accountId,characterId,async c=>{const rows=(await c.query(`SELECT p.quest_id,p.revision_id,p.step_index,p.completed,d.data->>'name' AS name,jsonb_array_length(d.data->'steps') AS total_steps,CASE WHEN NOT p.completed THEN d.data->'steps'->p.step_index->>'mapId' END AS map_id,CASE WHEN NOT p.completed THEN jsonb_build_object('requirement',d.data->'steps'->p.step_index->>'requirement','target',d.data->'steps'->p.step_index->>'target','count',d.data->'steps'->p.step_index->'count','point',d.data->'steps'->p.step_index->'point'->>'label') END AS step,COALESCE(k.counter,0)::text AS counter FROM character_quest_progress p LEFT JOIN content_definitions d ON d.revision_id=p.revision_id AND d.kind='quest' AND d.definition_id=p.quest_id LEFT JOIN character_quest_step_counters k ON k.character_id=p.character_id AND k.quest_id=p.quest_id AND k.step_index=p.step_index WHERE p.character_id=$1 ORDER BY p.started_at,p.quest_id`,[characterId])).rows;for(const r of rows)r.map_name=r.map_id?(await this.loadMap(c,r.map_id))?.name??null:null;return rows;});
+  return locked(this.pool,accountId,characterId,async c=>{await reopenExtendedQuests(c,characterId);const rows=(await c.query(`SELECT p.quest_id,p.revision_id,p.step_index,p.completed,d.data->>'name' AS name,jsonb_array_length(d.data->'steps') AS total_steps,CASE WHEN NOT p.completed THEN d.data->'steps'->p.step_index->>'mapId' END AS map_id,CASE WHEN NOT p.completed THEN jsonb_build_object('requirement',d.data->'steps'->p.step_index->>'requirement','target',d.data->'steps'->p.step_index->>'target','count',d.data->'steps'->p.step_index->'count','point',d.data->'steps'->p.step_index->'point'->>'label') END AS step,COALESCE(k.counter,0)::text AS counter FROM character_quest_progress p LEFT JOIN content_definitions d ON d.revision_id=p.revision_id AND d.kind='quest' AND d.definition_id=p.quest_id LEFT JOIN character_quest_step_counters k ON k.character_id=p.character_id AND k.quest_id=p.quest_id AND k.step_index=p.step_index WHERE p.character_id=$1 ORDER BY p.started_at,p.quest_id`,[characterId])).rows;for(const r of rows)r.map_name=r.map_id?(await this.loadMap(c,r.map_id))?.name??null:null;return rows;});
  }
  async start(accountId,characterId,questId){
   return locked(this.pool,accountId,characterId,async c=>{

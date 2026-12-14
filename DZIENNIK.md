@@ -22,6 +22,15 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-14 — Claude — kontynuacja questa dla graczy, którzy go ukończyli
+- Przyczyna: ukończony postęp trzymał się starej wersji, więc dopisane etapy (Powrót Diabła 15→20) się nie pokazywały.
+- Naprawa: quest-service.mjs reopenExtendedQuests — przy odczycie questów otwiera ukończony quest od pierwszego dopisanego etapu w opublikowanej wersji.
+- npm test 586/586, nowy test bazodanowy przechodzi, sprawdzone na kopii serwera z 19:02 (dbosrv1214, baza srv1902).
+
+### 2026-12-14 — Claude — serwer zaktualizowany do e26ce7f
+- Kopia przed aktualizacją: serwer-20261214-1902.dump. Użytkownik uruchomił aktualizację (AKTUALIZACJA-OK).
+- Z zewnątrz: /api/v1/ready, /creator, /play i nowe pliki kreatora odpowiadają.
+
 ### 2026-12-14 — Claude — łowca głów: przedmioty do oddania z okna z grafikami
 - Kreator → Łowcy głów: zamiast listy pól wyboru z nazwami są wybrane przedmioty z grafiką i przycisk „+ Wybierz przedmioty” (okno jak w innych miejscach, można zaznaczyć wiele).
 - npm test 586/586; sprawdzone na kopii (dbocopy2) w przeglądarce. Na serwerze jeszcze nie ma.
@@ -444,7 +453,7 @@ Wzór wpisu:
 - Uruchomienie: `DBO_TEST_BROWSER=1` + playwright@1.56.1 (`--no-save`). Na Node 26 instalator Chromium wiesza się przy rozpakowywaniu.
 
 ## 2026-12-08 — Claude — zacommitowane i wdrożone Twoje poprawki walki
-- Gałąź i commit: Enginev3, `6cd8f52` (0 HP → pełne życie przy nowej walce, `world_battle_busy`, `boss_daily_limit`) i `59c0eab` (6 grafik zestawu pomarańczowego, jeszcze nieużywane w treści). Niewypchnięte.
+- Gałąź i commit: Enginev3, `6cd8f52` (0 HP → pełne życie przy nowej walce, `world_battle_busy`, `boss_daily_limit`) i `59c0eab` (6 grafik zestawu pomarańczowego, jeszcze nieużywane w treści).
 - Sprawdzone: npm test 541/541; auth + 4 pliki walki na jednorazowej bazie 7/7; w przeglądarce na kopii bazy start z 0 HP i powrót do trwającej walki. Komunikatu limitu bossa nie klikałem.
 - Kopia obrazu: engine-v3-engine:przed-hp.
 - Uwaga: „Engine v3 database checks” na GitHubie czerwone od `87ccefb` (również #8 dla `9bdb9d1`). Przyczyna nieznana (logi wymagają logowania). Lokalnie przeszły testy bazy poza: przeglądarkowym (`DBO_TEST_BROWSER`, brak playwright), backup-restore, produkcyjnym compose i `starter-journey` (przerwany po ok. 8 min).

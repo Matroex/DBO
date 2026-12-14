@@ -268,3 +268,24 @@ test('pickup promise audit includes future and completed-quest rewards but ignor
   assert.ok(!(await readPendingPickupPromises(c)).some(r=>r.pickup.id==='future'));
  }finally{await c.query('ROLLBACK');c.release();await pool.end();}
 });
+
+test('a completed quest reopens at the first step added by a later publication',async()=>{
+ const {reopenExtendedQuests}=await import('../src/content/quest-service.mjs');
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL}),c=await pool.connect();
+ try{
+  await c.query('BEGIN');
+  await c.query('CREATE TEMP TABLE content_revisions(id uuid,status text) ON COMMIT DROP');
+  await c.query('CREATE TEMP TABLE content_definitions(revision_id uuid,kind text,definition_id text,data jsonb) ON COMMIT DROP');
+  await c.query('CREATE TEMP TABLE character_quest_progress(character_id uuid,quest_id text,revision_id uuid,step_index integer,completed boolean,updated_at timestamptz) ON COMMIT DROP');
+  const old=randomUUID(),next=randomUUID(),hero=randomUUID(),quest=n=>JSON.stringify({steps:Array(n).fill({})});
+  await c.query("INSERT INTO content_revisions VALUES($1,'archived'),($2,'published')",[old,next]);
+  await c.query("INSERT INTO content_definitions VALUES($1,'quest','longer',$3),($2,'quest','longer',$4),($1,'quest','same',$3),($2,'quest','same',$3),($1,'quest','imported',$3),($2,'quest','imported',$4)",[old,next,quest(2),quest(3)]);
+  await c.query("INSERT INTO character_quest_progress VALUES($1,'longer',$2,2,true,now()),($1,'same',$2,2,true,now()),($1,'imported',$2,0,true,now())",[hero,old]);
+  await reopenExtendedQuests(c,hero);
+  const {rows}=await c.query('SELECT quest_id,revision_id,step_index,completed FROM character_quest_progress ORDER BY quest_id');
+  assert.deepEqual(rows,[
+   {quest_id:'imported',revision_id:old,step_index:0,completed:true},
+   {quest_id:'longer',revision_id:next,step_index:2,completed:false},
+   {quest_id:'same',revision_id:old,step_index:2,completed:true}]);
+ }finally{await c.query('ROLLBACK');c.release();await pool.end();}
+});
