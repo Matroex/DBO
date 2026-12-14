@@ -1,4 +1,4 @@
-import {travelItemIds,legacyTravelRules,validateTravelRules,travelOrder,travelSeconds} from '../content/travel-rules.mjs';
+import {travelItemIds,travelCloudMapIds,legacyTravelRules,validateTravelRules,travelOrder,travelSeconds} from '../content/travel-rules.mjs';
 import {loadWorldMoveSpeedPct} from '../battle/world-travel-policy.mjs';
 import {lockWorldGameplay} from '../battle/world-gameplay-lock.mjs';
 import {validateWorldStep} from '../battle/world-movement.mjs';
@@ -39,7 +39,7 @@ export class TravelService{
   return {unlocked,current:here?.map_id??null,currentName:names.get(here?.map_id)??null,
    travel:flight?{mapId:flight.map_id,name:names.get(flight.map_id)??flight.map_id,remainingMs:flight.ms}:null,
    // Nieodwiedzonych lokacji gracz nie dostaje; czas lotu liczy się nadal po pełnej kolejności.
-   maps:order.filter(r=>visited.has(r.mapId)).map(r=>({id:r.mapId,name:names.get(r.mapId),category:r.category,seconds:travelSeconds(rules,order,here?.map_id,r.mapId,pct),quest:quests.has(r.mapId)}))};
+   maps:order.filter(r=>visited.has(r.mapId)||unlocked&&travelCloudMapIds.includes(r.mapId)).map(r=>({id:r.mapId,name:names.get(r.mapId),category:r.category,seconds:travelSeconds(rules,order,here?.map_id,r.mapId,pct),quest:quests.has(r.mapId)}))};
  }
  read(accountId,characterId){return this.locked(accountId,characterId,c=>this.view(c,characterId));}
  start(accountId,characterId,mapId){

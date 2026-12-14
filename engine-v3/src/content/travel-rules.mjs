@@ -1,5 +1,7 @@
 // Szybka podróż Magiczną Chmurką. Kolejność map = od najstarszej do najnowszej; czas rośnie z odległością.
 export const travelItemIds=['magiczna-chmurka','mroczna-chmurka'];
+// Potrzebne do gry, więc posiadacz chmurki może tam lecieć bez wcześniejszych odwiedzin (West City, Teren Zamku Królewskiego).
+export const travelCloudMapIds=['west-city','nowa-mapa-8'];
 export const travelCategories=['fabularne','gildyjne','miasta','treningowe','expowiska','wylaczona'];
 const order=[['island','treningowe'],['forest','expowiska'],['mountain','expowiska'],['stadium','fabularne'],['centralForest','expowiska'],['forestEdge','fabularne'],['highTowerForest','expowiska'],['mountainLake','expowiska'],['mountainTown','miasta'],['metropolis','miasta'],['armyBase','fabularne'],['nowa-mapa-3','expowiska'],['centralSector','expowiska'],['banditLand','expowiska'],['nowa-mapa-4','expowiska'],['nowa-mapa-6','expowiska'],['nowa-mapa-7','expowiska'],['laguna','wylaczona']];
 export const legacyTravelRules=()=>({baseSeconds:30,stepSeconds:60,maps:order.map(([mapId,category])=>({mapId,category}))});

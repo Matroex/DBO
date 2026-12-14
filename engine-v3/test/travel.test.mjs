@@ -25,3 +25,12 @@ test('the travel list holds only visited maps, with time counted over the full o
  const view=await new TravelService(null,{loadMaps}).view(c,'hero');
  assert.deepEqual(view.maps.map(m=>[m.id,m.seconds]),[['island',30],['mountain',90]]);
 });
+test('owning a cloud adds West City and the castle grounds without a visit',async()=>{
+ const loadMaps=async()=>['island','west-city','nowa-mapa-8','forest'].map(id=>({id,name:id}));
+ const list=async cloud=>{
+  const c={query:async sql=>({rowCount:cloud&&/inventory_items/.test(sql)?1:0,rows:/character_visited_maps|character_world_location/.test(sql)?[{map_id:'island'}]:[]})};
+  return (await new TravelService(null,{loadMaps,moveSpeedPct:async()=>0}).view(c,'hero')).maps.map(m=>m.id);
+ };
+ assert.deepEqual(await list(false),['island']);
+ assert.deepEqual((await list(true)).sort(),['island','nowa-mapa-8','west-city']);
+});

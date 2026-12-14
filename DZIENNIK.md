@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-14 — Claude — West City i Teren Zamku razem z chmurką
+- Gałąź i commit: Enginev3, commit z tym wpisem
+- Zrobione: posiadacz Magicznej lub Mrocznej Chmurki widzi w Szybkiej podróży West City (west-city) i Teren Zamku Królewskiego (nowa-mapa-8), także bez wcześniejszych odwiedzin.
+- Pliki: src/content/travel-rules.mjs (travelCloudMapIds), src/character/travel.mjs, test/travel.test.mjs
+- Sprawdzone: npm test 586/586; na kopii serwera z 2026-12-14 lot na obie mapy i ruch po przylocie.
+- Zostało: obie mapy są w zakładce Expowiska; kategorię można zmienić w regułach podróży w kreatorze. Kopia przed aktualizacją: serwer-20261214-1622.dump.
+
 ## 2026-12-14 — Claude — kreator: okno wyboru przedmiotu z grafikami
 - Gałąź i commit: Enginev3, commit z tym wpisem
 - Zrobione: każde pole wyboru przedmiotu w kreatorze (wymagania, nagrody, łupy, na mapie, kowal, Bulma, łowca, receptury, ulepszanie) otwiera okno z grafikami po 6 w rzędzie i wyszukiwarką. Katalog dodawania towaru u handlarza też po 6.
