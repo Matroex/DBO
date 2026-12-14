@@ -2412,7 +2412,7 @@ const legacyJournal=(()=>{const L='Błękitna Laguna · Opiekun Laguny',I='Wyspa
  'central-forest-fisherman:2':['Zagubiona pamiątka rodzinna',C+'Rybak','Pokonaj Leśnego Wojownika (Boss).','Wróć do Rybaka.'],
  'central-forest-fisherman:3':['Zagubiona pamiątka rodzinna',C+'Rybak','Oddaj Starą Pamiątkę Rodzinną.','Wróć do Rybaka.'],
  'central-forest-lost-father:1':['Zaginiony Ojciec',C+'Zagubiona Kobieta','Oddaj Pierścień Ojca.','Wróć do Zagubionej Kobiety z pierścieniem.']};})();
-const questRequirementLabels={none:'Rozmowa',level:'Osiągnij poziom',kill:'Pokonaj przeciwników',boss:'Pokonaj bossa',story:'Pokonaj przeciwnika fabularnego',climb:'Ukończ wspinaczkę',item:'Zdobądź przedmiot','white-belt':'Zdobądź biały pas','spirit-point':'Zdobądź punkt rozwoju ducha',quest:'Ukończ zadanie','quest-victory':'Wygraj walkę fabularną',upgrade:'Ulepsz przedmiot'};
+const questRequirementLabels={none:'Rozmowa',level:'Osiągnij poziom',kill:'Pokonaj przeciwników',boss:'Pokonaj bossa',story:'Pokonaj przeciwnika fabularnego',climb:'Ukończ wspinaczkę',item:'Zdobądź przedmiot','white-belt':'Zdobądź biały pas','spirit-point':'Zdobądź punkt rozwoju ducha',quest:'Ukończ zadanie','quest-victory':'Wygraj walkę fabularną',upgrade:'Ulepsz przedmiot',training:'Trenuj'};
 // Dziennik misji jak dbiMissionsMarkup w main: tylko aktywne zadania z paskiem postępu.
 // Nowe misje przyjmuje się u NPC na mapie (znaczniki zadań), tak jak w głównej wersji.
 function renderQuestJournal(w){
@@ -2425,12 +2425,12 @@ function renderQuestJournal(w){
   if(p.completed)continue;
   const c=(w.catalog??[]).find(x=>x.id===p.quest_id&&x.started);
   const st=p.step??{},idx=Number(p.step_index)||0,req=st.requirement,need=Number(st.count)||0;
-  const counted=['kill','boss','story','climb'].includes(req);
+  const counted=['kill','boss','story','climb','training'].includes(req);
   const total=(counted||req==='item'||req==='level')&&need>0?need:1;
   const have=req==='none'?1:req==='level'?(view?.profile?.level??1):counted?Math.min(total,Number(c?.counter??p.counter)||0):c?.requirementReady===true?total:0;
   const legacy=legacyJournal[p.quest_id+':'+idx];
   const target=questTargetName(st.target);
-  const goal={none:'Porozmawiaj w punkcie zadania.',level:'Osiągnij poziom '+need,kill:'Pokonaj '+target,boss:'Pokonaj '+target,story:'Pokonaj '+(c?.enemy?.name??'przeciwnika fabularnego'),item:'Oddaj '+(c?.itemRequirements?.[0]?.name??target),quest:'Ukończ „'+(c?.requiredQuestName??'zadanie')+'”',upgrade:'Oddaj do ulepszenia: '+(c?.itemRequirements?.[0]?.name??target)}[req]??questRequirementLabels[req]??req;
+  const goal={none:'Porozmawiaj w punkcie zadania.',training:'Trenuj '+need+' h',level:'Osiągnij poziom '+need,kill:'Pokonaj '+target,boss:'Pokonaj '+target,story:'Pokonaj '+(c?.enemy?.name??'przeciwnika fabularnego'),item:'Oddaj '+(c?.itemRequirements?.[0]?.name??target),quest:'Ukończ „'+(c?.requiredQuestName??'zadanie')+'”',upgrade:'Oddaj do ulepszenia: '+(c?.itemRequirements?.[0]?.name??target)}[req]??questRequirementLabels[req]??req;
   entries.push({name:legacy?.[0]??p.name??p.quest_id,location:legacy?.[1]??[p.map_name??mapName(p.map_id),st.point,'Etap '+(idx+1)+'/'+(Number(p.total_steps)||1)].filter(Boolean).join(' · '),count:have,total,description:legacy?.[2]??goal,ready:legacy?.[3]??'Wróć do punktu zadania i porozmawiaj.'});
  }
  if(!entries.length){const p=document.createElement('p');p.className='dbi-missions-empty';p.textContent='Brak aktywnych questów';journal.append(p);journal.hidden=false;return;}
@@ -2465,7 +2465,7 @@ function renderQuest(){
  if(npc){const label=document.createElement('strong');label.textContent=npc.label;portrait.append(label);if(npc.art&&/^assets\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.(png|webp|jpe?g|gif)$/i.test(npc.art)&&!npc.source){const image=document.createElement('img');image.src='/engine-art/'+npc.art.slice(7);image.alt='';image.onerror=()=>image.remove();portrait.prepend(image);}}
  // Akapity jak dialogMarkup w main: pusta linia dzieli tekst na <p>.
  $('questDialog').replaceChildren(...questDialogParagraphs(questDialogText(q?.dialog)||'Brak zadań na tej mapie'));
- const goalOf=r=>{const verb={kill:'Pokonaj',boss:'Pokonaj',story:'Pokonaj',level:'Osiągnij poziom',item:'Zdobądź',climb:'Ukończ wspinaczkę'}[r.requirement]??(questRequirementLabels[r.requirement]??r.requirement);const lvl=view?.profile?.level??1;if(editorQuest)return r.requirement==='level'?verb+' '+r.count+' ('+lvl+'/'+r.count+')':[verb,questTargetName(r.target)].filter(Boolean).join(' ')+(Number(r.count)>0?' ('+(r.counter??0)+'/'+r.count+')':'');return r.requirement==='level'?verb+' '+r.count:[verb,questTargetName(r.target)].filter(Boolean).join(' ')+(Number(r.count)>0&&r.requirement!=='level'?' '+(r.counter??0)+'/'+r.count:'');};
+ const goalOf=r=>{const verb={kill:'Pokonaj',boss:'Pokonaj',story:'Pokonaj',level:'Osiągnij poziom',item:'Zdobądź',climb:'Ukończ wspinaczkę'}[r.requirement]??(questRequirementLabels[r.requirement]??r.requirement);const lvl=view?.profile?.level??1;if(r.requirement==='training')return 'Trenuj '+(r.counter??0)+'/'+r.count+' h';if(editorQuest)return r.requirement==='level'?verb+' '+r.count+' ('+lvl+'/'+r.count+')':[verb,questTargetName(r.target)].filter(Boolean).join(' ')+(Number(r.count)>0?' ('+(r.counter??0)+'/'+r.count+')':'');return r.requirement==='level'?verb+' '+r.count:[verb,questTargetName(r.target)].filter(Boolean).join(' ')+(Number(r.count)>0&&r.requirement!=='level'?' '+(r.counter??0)+'/'+r.count:'');};
  const goalSource=q&&q.requirement!=='none'?q:null;
  for(const t of $('questPanel').querySelectorAll('.world-mob-stats-trigger'))t.onblur?.(); // dymek wisi w body, więc zamykamy go przed usunięciem lupy
  $('questGoal')?.remove();$('questOpponent')?.remove();$('questTravel')?.remove();

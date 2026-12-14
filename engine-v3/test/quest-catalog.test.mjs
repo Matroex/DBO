@@ -27,6 +27,7 @@ test('readiness checks item costs together and never counts equipped items in th
 test('spent spirit points and prior quest victories satisfy matching requirements',()=>{
  const make=s=>({...row,data:{...row.data,steps:[{mapId:'a',...s}]}});
  assert.equal(projectQuestCatalog([make({requirement:'spirit-point',count:1})],'a',{spirit:{level:2,points:0}})[0].requirementReady,true);
+ assert.equal(projectQuestCatalog([{...make({requirement:'training',count:3}),counter:'3'}],'a',{})[0].requirementReady,true);
  const victory=make({requirement:'quest-victory',requiredQuestId:'old',requiredStepIndex:2});
  assert.equal(projectQuestCatalog([victory],'a',{counters:[{quest_id:'old',step_index:2,counter:'1'}]})[0].requirementReady,true);
 });

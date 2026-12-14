@@ -87,7 +87,7 @@ async function checkRequirement(c,p,s,hero){
  }
  if(s.requirement==='none')return;
  if(s.requirement==='level'&&hero.level>=s.count)return;
- if(['kill','boss','story','climb'].includes(s.requirement)&&await counter(c,p)>=BigInt(s.count))return;
+ if(['kill','boss','story','climb','training'].includes(s.requirement)&&await counter(c,p)>=BigInt(s.count))return;
  if(s.requirement==='quest'){
   const other=await progress(c,p.character_id,s.requiredQuestId);if(other?.completed)return;
  }
@@ -95,7 +95,7 @@ async function checkRequirement(c,p,s,hero){
   const other=await progress(c,p.character_id,s.requiredQuestId);
   if(other&&await counter(c,other,s.requiredStepIndex)>0n)return;
  }
- if(!['none','level','kill','boss','story','climb','quest','quest-victory'].includes(s.requirement))throw Error('quest_requirement_unsupported');
+ if(!['none','level','kill','boss','story','climb','training','quest','quest-victory'].includes(s.requirement))throw Error('quest_requirement_unsupported');
  throw Error('quest_requirement_unmet');
 }
 export {grant as grantReward};
@@ -322,6 +322,15 @@ export class QuestService{
    if(countsDailyQuest(questId,expectedStep,next===q.steps.length))await recordDailyActivity(c,{characterId,kind:'quests'});
    return (await c.query('UPDATE character_quest_progress SET step_index=$3,completed=$4,updated_at=now() WHERE character_id=$1 AND quest_id=$2 RETURNING *',[characterId,questId,next,next===q.steps.length])).rows[0];
   });
+ }
+}
+// Tylko z zakończenia treningu; licznik rośnie o godziny na etapie, który właśnie trwa.
+export async function recordQuestTraining(c,{characterId,hours}){
+ const {rows}=await c.query("SELECT p.quest_id,p.step_index,d.data FROM character_quest_progress p JOIN content_definitions d ON d.revision_id=p.revision_id AND d.kind='quest' AND d.definition_id=p.quest_id WHERE p.character_id=$1 AND NOT p.completed",[characterId]);
+ for(const p of rows){
+  const s=p.data.steps[p.step_index];
+  if(s?.requirement!=='training')continue;
+  await c.query('INSERT INTO character_quest_step_counters(character_id,quest_id,step_index,counter) VALUES($1,$2,$3,LEAST($4::bigint,$5::bigint)) ON CONFLICT(character_id,quest_id,step_index) DO UPDATE SET counter=LEAST(character_quest_step_counters.counter+$4::bigint,$5::bigint)',[characterId,p.quest_id,p.step_index,hours,s.count]);
  }
 }
 // Trusted battle settlement only, called inside existing character transaction.

@@ -289,3 +289,21 @@ test('a completed quest reopens at the first step added by a later publication',
    {quest_id:'same',revision_id:old,step_index:2,completed:true}]);
  }finally{await c.query('ROLLBACK');c.release();await pool.end();}
 });
+
+test('finished training counts toward the current quest step only',async()=>{
+ const {recordQuestTraining}=await import('../src/content/quest-service.mjs');
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL}),c=await pool.connect();
+ try{
+  await c.query('BEGIN');
+  await c.query('CREATE TEMP TABLE content_definitions(revision_id uuid,kind text,definition_id text,data jsonb) ON COMMIT DROP');
+  await c.query('CREATE TEMP TABLE character_quest_progress(character_id uuid,quest_id text,revision_id uuid,step_index integer,completed boolean) ON COMMIT DROP');
+  await c.query('CREATE TEMP TABLE character_quest_step_counters(character_id uuid,quest_id text,step_index integer,counter bigint,PRIMARY KEY(character_id,quest_id,step_index)) ON COMMIT DROP');
+  const revision=randomUUID(),hero=randomUUID(),quest=requirement=>JSON.stringify({steps:[{requirement,count:8}]});
+  await c.query("INSERT INTO content_definitions VALUES($1,'quest','train',$2),($1,'quest','talk',$3)",[revision,quest('training'),quest('none')]);
+  await c.query("INSERT INTO character_quest_progress VALUES($1,'train',$2,0,false),($1,'talk',$2,0,false)",[hero,revision]);
+  await recordQuestTraining(c,{characterId:hero,hours:6});
+  await recordQuestTraining(c,{characterId:hero,hours:6});
+  const {rows}=await c.query('SELECT quest_id,counter::int FROM character_quest_step_counters');
+  assert.deepEqual(rows,[{quest_id:'train',counter:8}]);
+ }finally{await c.query('ROLLBACK');c.release();await pool.end();}
+});

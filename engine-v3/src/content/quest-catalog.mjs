@@ -12,7 +12,7 @@ function requirementStatus(s,counter,context,questId){
  switch(s.requirement){
  case 'none':ready=true;break;
  case 'level':ready=Number(level)>=count;break;
- case 'kill':case 'boss':case 'story':case 'climb':ready=counter>=BigInt(count);break;
+ case 'kill':case 'boss':case 'story':case 'climb':case 'training':ready=counter>=BigInt(count);break;
  case 'item':ready=quantity(s.target)>=BigInt(count);break;
  case 'upgrade':ready=context.upgradeReady?.get(questId)??null;break;
  case 'white-belt':ready=quantity('starter-white-belt',0)>=1n;break;
@@ -46,7 +46,7 @@ export function projectQuestCatalog(rows,mapId,context){
   const count=s.count??0,counter=BigInt(row.counter??0);
   // Przeciwnik do karty z lupą; Krillin zostaje widoczny także po wygranej.
   const enemy=s.requirement==='story'?liveStoryEnemy(s,row.published_step):row.id==='island-krillin'?q.steps[0]?.enemy:null;
-  const counted=['kill','boss','story','climb'].includes(s.requirement);
+  const counted=['kill','boss','story','climb','training'].includes(s.requirement);
   // Tylko wymaganie bieżącego etapu; cele dalszych etapów nie są zapowiadane.
   const needed=itemRequirements(s,context?.inventory);
   const moved=row.published_point&&row.published_map===(s.mapId??q.mapId)?row.published_point:null;

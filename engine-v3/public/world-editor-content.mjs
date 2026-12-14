@@ -3,9 +3,9 @@ import {saveSections} from './creator-save.mjs';
 // Zakładki kreatora jak w main: questy i dialogi, moby i bossowie, przedmioty na mapie.
 // Edycje trafiają wyłącznie do szkicu Content Studio; przypisanie NPC idzie do szkicu świata (app.changeMap).
 const root='/api/v1/gm/content-studio';
-export const requirementLabels={none:'Rozmowa / dotarcie na miejsce',story:'Walka fabularna',level:'Wymagany poziom',kill:'Pokonaj moby',boss:'Pokonaj bossa',item:'Zbierz i oddaj przedmiot',upgrade:'Ulepsz przedmiot',quest:'Ukończona inna misja',climb:'Wspinaczka','quest-victory':'Wygrana walka z innej misji','spirit-point':'Punkt rozwoju duchowego','white-belt':'Wymiana białego pasa'};
+export const requirementLabels={none:'Rozmowa / dotarcie na miejsce',story:'Walka fabularna',level:'Wymagany poziom',kill:'Pokonaj moby',boss:'Pokonaj bossa',item:'Zbierz i oddaj przedmiot',upgrade:'Ulepsz przedmiot',quest:'Ukończona inna misja',climb:'Wspinaczka','quest-victory':'Wygrana walka z innej misji','spirit-point':'Punkt rozwoju duchowego','white-belt':'Wymiana białego pasa',training:'Trenuj x godzin'};
 export const rewardLabels={none:'Brak',item:'Przedmiot',gold:'Złoto',premium:'Zeni',exp:'Doświadczenie postaci','stat-all':'Wszystkie pięć statystyk','stat-defense':'Obrona','stat-ki':'KI','max-hp':'Maksymalne HP','attack-speed-pct':'Szybkość ataku (%)','technique-damage-pct':'Obrażenia technik (%)','missing-exp-pct':'Brakujące doświadczenie (%)','dragon-coins':'Smocze Monety','technique-unlock':'Odblokowanie techniki'};
-const countLabels={level:'Wymagany poziom',kill:'Liczba pokonanych',boss:'Liczba zwycięstw',item:'Liczba sztuk',story:'Liczba wygranych walk'};
+const countLabels={level:'Wymagany poziom',kill:'Liczba pokonanych',boss:'Liczba zwycięstw',item:'Liczba sztuk',story:'Liczba wygranych walk',training:'Ile godzin treningu'};
 const whenLabels={always:'Zawsze',accepted:'Po przyjęciu etapu (w trakcie)',after:'Po ukończeniu etapu',complete:'Po ukończeniu całego questa'};
 const variantNames=['Zwykły','Silny','Super'];
 const statLabels={strength:'Siła',speed:'Szybkość',endurance:'Wytrzymałość',intelligence:'Inteligencja',ki:'KI',attack:'Atak',defense:'Obrona',hp:'HP'};

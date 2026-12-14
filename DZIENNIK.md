@@ -22,6 +22,17 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-15 — Claude — wymaganie questa „Trenuj x godzin”
+- Nowe wymaganie etapu w kreatorze (pole „Ile godzin treningu”). Liczą się godziny treningów dokończonych w trakcie etapu; przerwany trening nie.
+- npm test 586/586, dwa testy bazodanowe przechodzą; cała droga sprawdzona na kopii (dbocopy2; quest central-forest-woodcutter w tej kopii ma zmieniony etap 1). Na serwerze jeszcze nie ma.
+
+## 2026-12-14 — ChatGPT — Stara Pamiątka Rodzinna
+- Gałąź i commit: Enginev3, niezacommitowane
+- Zrobione: Przywrócono definicję z migracji 065 i przypisano ikonę medalionu. Jeśli przedmiot już istnieje, zmienia się tylko grafika.
+- Pliki: assets/items/stara-pamiatka-rodzinna.png, engine-v3/migrations/124_family_heirloom_icon.sql
+- Sprawdzone: Lokalna migracja 124, zgodność z celem zadania Rybaka i identyczność PNG z /engine-art/items/ (HTTP 200).
+- Uwagi: Nie dodano źródła zdobycia.
+
 ### 2026-12-14 — Claude — znikające pola plecaka w kowalu
 - Przyczyna: smith.mjs morph() liczył długość z listy, z której węzły były już przeniesione, i ucinał pola z końca po zmianie zakładki.
 - npm test 586/586; na kopii (dbocopy2) po kilku zmianach zakładek zostaje 60 pól. Na serwerze jeszcze nie ma.
