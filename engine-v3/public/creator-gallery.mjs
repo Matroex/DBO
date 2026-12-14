@@ -24,9 +24,17 @@ const css=`
 .pic-grid span{overflow-wrap:anywhere}
 .pic-grid .pic-none{width:var(--pic-size,72px);height:var(--pic-size,72px);display:grid;place-items:center;font-size:30px;flex:none;opacity:.6}
 `;
+const pickerCss=`
+.item-picker{width:min(940px,96vw);max-height:88vh;overflow:hidden;padding:0;color:#e5edf2;background:#0b1a2a;border:2px solid #b89452;border-radius:12px}
+.item-picker::backdrop{background:#000a}
+.item-picker>div{display:flex;flex-direction:column;gap:10px;padding:12px;max-height:calc(88vh - 4px);box-sizing:border-box}
+.item-picker header{display:flex;gap:8px;align-items:center;padding:0;border:0;margin:0;max-width:none}
+.item-picker header input{flex:1;min-width:0}
+.item-picker .pic-grid{grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:max-content;max-height:none;flex:1;min-height:0}
+`;
 function installCss(){
  if(document.getElementById('picCss'))return;
- const style=document.createElement('style');style.id='picCss';style.textContent=css;document.head.append(style);
+ const style=document.createElement('style');style.id='picCss';style.textContent=css+pickerCss;document.head.append(style);
 }
 
 export function picture(art,icon='▫'){
@@ -116,4 +124,60 @@ export function pictureList(control,{art,icon,collapsed=false,replace=false,titl
  live.add({box,sync});watch();
  render();
  return box;
+}
+
+// Okno wyboru przedmiotu: grafiki po 6 w rzędzie i wyszukiwarka. Przejmuje każde pole
+// (select albo input z listą) z przedmiotami, więc formularze zostają bez zmian.
+const fold=text=>String(text).toLowerCase().replace(/ł/g,'l').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+function itemOptions(control,isItem){
+ if(control.matches(':disabled')||!control.matches('select:not([multiple]):not(.pic-source),input[list]')||control.tagName==='SELECT'&&control.size>1)return null;
+ const options=[...(control.list??control).options??[]];
+ const filled=options.filter(o=>o.value!==''),items=filled.filter(o=>isItem(o.value)).length;
+ // Obok przedmiotów bywają najwyżej dwie pozycje specjalne (np. „Bez własnego celu”).
+ return items&&filled.length-items<=2?options.filter(o=>o.value!==''||!/^Wybierz/.test(o.text)):null;
+}
+function openItemPicker(control,options,art){
+ installCss();
+ const dialog=document.createElement('dialog'),body=document.createElement('div'),head=document.createElement('header'),grid=document.createElement('div');
+ dialog.className='item-picker';grid.className='pic-grid';dialog.setAttribute('aria-label','Wybierz przedmiot');
+ const search=Object.assign(document.createElement('input'),{type:'search',placeholder:'Szukaj przedmiotu po nazwie…',autofocus:true});
+ search.setAttribute('aria-label','Szukaj przedmiotu');
+ const close=Object.assign(document.createElement('button'),{type:'button',textContent:'Zamknij',onclick:()=>dialog.close()});
+ const tiles=options.map(option=>{
+  const button=document.createElement('button');button.type='button';button.dataset.value=option.value;button.title=option.text||option.value;
+  button.setAttribute('aria-pressed',String(option.value===control.value));
+  button.append(picture(art(option.value),'📦'),Object.assign(document.createElement('span'),{textContent:caption(option.text||option.value)}));
+  button.onclick=()=>{
+   dialog.close();
+   if(control.value===option.value)return;
+   control.value=option.value;
+   control.dispatchEvent(new Event('input',{bubbles:true}));control.dispatchEvent(new Event('change',{bubbles:true}));
+  };
+  return button;
+ });
+ const empty=Object.assign(document.createElement('p'),{textContent:'Nie ma takiego przedmiotu.'});
+ const filter=()=>{
+  const query=fold(search.value.trim()),found=tiles.filter(t=>fold(t.title+' '+t.dataset.value).includes(query));
+  grid.replaceChildren(...(found.length?found:[empty]));
+ };
+ search.oninput=filter;
+ // Enter wybiera pierwszy wynik.
+ search.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();grid.querySelector('button')?.click();}};
+ head.append(search,close);body.append(head,grid);dialog.append(body);
+ dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});
+ dialog.addEventListener('close',()=>dialog.remove());
+ document.body.append(dialog);filter();dialog.showModal();
+ grid.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'center'});
+}
+export function installItemPicker(isItem,art){
+ const intercept=e=>{
+  const control=e.target.closest?.('select,input');
+  const options=control&&itemOptions(control,isItem);
+  if(!options)return;
+  e.preventDefault();openItemPicker(control,options,art);
+ };
+ document.addEventListener('mousedown',e=>{if(e.button===0)intercept(e);},true);
+ document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowDown'||e.target.tagName==='SELECT'&&['Enter',' ','ArrowUp'].includes(e.key))intercept(e);
+ },true);
 }

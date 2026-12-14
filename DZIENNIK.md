@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-14 — Claude — kreator: okno wyboru przedmiotu z grafikami
+- Gałąź i commit: Enginev3, commit z tym wpisem
+- Zrobione: każde pole wyboru przedmiotu w kreatorze (wymagania, nagrody, łupy, na mapie, kowal, Bulma, łowca, receptury, ulepszanie) otwiera okno z grafikami po 6 w rzędzie i wyszukiwarką. Katalog dodawania towaru u handlarza też po 6.
+- Pliki: public/creator-gallery.mjs (installItemPicker), creator-shell.mjs, world-editor-content.mjs, world-editor-lab.mjs, content-studio.html
+- Sprawdzone: npm test; kreator na kopii bazy (konto testowe z rolą admin).
+- Zostało: aktualizacja serwera do nowszej wersji (czeka na użytkownika).
+
 ## 2026-12-14 — Claude — w szybkiej podróży tylko odwiedzone lokacje
 - Gałąź i commit: Enginev3, commit z tym wpisem
 - Zrobione: serwer nie wysyła nieodwiedzonych map do listy Szybkiej podróży; pierwsze wejście na mapę ją odblokowuje. Usunięte napisy „Nieodwiedzona”.

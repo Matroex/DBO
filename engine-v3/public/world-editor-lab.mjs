@@ -9,7 +9,7 @@ import {createContentTabs} from '/world-editor-content.mjs';
 import {saveSections} from '/creator-save.mjs';
 import {npcAssets} from '/world-editor-npcs.mjs';
 import {startWalk} from '/world-walk.mjs';
-import {pictureList,picture,artUrl,portraitUrl,npcPicture,questPicture} from '/creator-gallery.mjs';
+import {installItemPicker,pictureList,picture,artUrl,portraitUrl,npcPicture,questPicture} from '/creator-gallery.mjs';
 
 const el=id=>document.getElementById(id),root='/api/v1/gm/world-editor';
 const all=selector=>[...document.querySelectorAll(selector)];
@@ -546,7 +546,7 @@ el('apply').onclick=()=>{
 
 // --- Zakładki ---
 const content=createContentTabs({
- pictures:{pictureList,picture,artUrl,portraitUrl,npcPicture,questPicture},
+ pictures:{installItemPicker,pictureList,picture,artUrl,portraitUrl,npcPicture,questPicture},
  request,
  hosts:{quests:document.querySelector('[data-pane=quests]'),enemies:document.querySelector('[data-pane=enemies]'),pickups:document.querySelector('[data-pane=pickups]')},
  maps,

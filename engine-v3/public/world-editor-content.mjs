@@ -132,7 +132,7 @@ export function createContentTabs(app){
  const mapArt=id=>art?.artUrl(mapOf(id)?.art);
  const questArt=id=>art?.questPicture(app.maps(),id,find('quest',id)?.data.mapId);
  const gallery=(lookup,icon,title)=>art&&(select=>art.pictureList(select,{art:lookup,icon,title,collapsed:true}));
- const itemPictures=gallery(itemArt,'📦','Wybierz przedmiot z obrazków');
+ art?.installItemPicker?.(id=>!!find('item',id),itemArt);
  const mapPictures=gallery(mapArt,'🗺️','Wybierz mapę z obrazków');
  // Przycisk listy z miniaturą obok nazwy.
  const withPicture=(node,source,icon)=>{
@@ -253,7 +253,7 @@ export function createContentTabs(app){
  }
  function requirementFields(s){
   const out=[],items=named(ofKind('item')),others=ofKind('quest').filter(d=>d.id!==questId),set=key=>v=>{s[key]=v;touchQuest();};
-  if(s.requirement==='item')out.push(field('Przedmiot do oddania',s.target,set('target'),{choices:choose(items),pictures:itemPictures}));
+  if(s.requirement==='item')out.push(field('Przedmiot do oddania',s.target,set('target'),{choices:choose(items)}));
   if(s.requirement==='boss')out.push(field('Boss na mapie etapu',s.target,set('target'),{choices:choose(named(enemiesOn(s.mapId,'boss')))}));
   if(s.requirement==='kill'){
    const mobs=enemiesOn(s.mapId,'mob').sort((a,b)=>a.data.variant-b.data.variant);
@@ -302,7 +302,7 @@ export function createContentTabs(app){
   const edit=(r,key)=>v=>{promote();r[key]=v;touchQuest();};
   return h('div',{},h('h4',{textContent:'Nagrody'}),...list.map((r,i)=>row(
    field('Typ',r.type,v=>redo(()=>{promote();r.type=v;if(!['item','technique-unlock'].includes(v)){delete r.item;delete r.enhancement;}else{r.item='';delete r.enhancement;r.amount=1;}r.amount??=1;}),{choices:Object.entries(rewardLabels)}),
-   r.type==='item'&&field('Przedmiot',r.item,edit(r,'item'),{choices:choose(named(ofKind('item'))),pictures:itemPictures}),
+   r.type==='item'&&field('Przedmiot',r.item,edit(r,'item'),{choices:choose(named(ofKind('item')))}),
    r.type==='technique-unlock'&&field('Technika',r.item,edit(r,'item'),{choices:choose(named(ofKind('technique')))}),
    !['none','technique-unlock'].includes(r.type)&&field('Ilość',r.amount,edit(r,'amount'),{type:'number'}),
    r.type==='item'&&field('Ulepszenie (+0…10)',r.enhancement??0,edit(r,'enhancement'),{type:'number',min:0,max:10}),
@@ -311,7 +311,7 @@ export function createContentTabs(app){
  }
  function itemFields(s){
   return h('div',{},h('h4',{textContent:'Dodatkowe wymagane przedmioty'}),...(s.additionalItems??[]).map((r,i)=>row(
-   field('Przedmiot',r.itemId,v=>{r.itemId=v;touchQuest();},{choices:choose(named(ofKind('item'))),pictures:itemPictures}),
+   field('Przedmiot',r.itemId,v=>{r.itemId=v;touchQuest();},{choices:choose(named(ofKind('item')))}),
    field('Ilość',r.quantity,v=>{r.quantity=v;touchQuest();},{type:'number',min:1}),
    button('Usuń wymaganie',()=>redo(()=>{s.additionalItems.splice(i,1);if(!s.additionalItems.length)delete s.additionalItems;}),{className:'danger'}))),
    row(button('+ Dodaj wymagany przedmiot',()=>redo(()=>{(s.additionalItems??=[]).push({itemId:'',quantity:1});}))));
@@ -485,7 +485,7 @@ export function createContentTabs(app){
    h('h4',{textContent:'Łupy'}),
    !boss&&check('Własna tabela łupów (bez niej: standardowa)',Array.isArray(drops),on=>redraw(d=>{if(on)d.drops=[];else delete d.drops;})),
    ...(drops??[]).map((r,i)=>row(
-    field('Przedmiot',r.itemId,v=>{touch().drops[i].itemId=v;},{choices:choose(named(ofKind('item'))),pictures:itemPictures}),
+    field('Przedmiot',r.itemId,v=>{touch().drops[i].itemId=v;},{choices:choose(named(ofKind('item')))}),
     number('Szansa (%)',r.chancePct,(d,v)=>{d.drops[i].chancePct=v;},{max:100}),
     number('Ilość',r.quantity,(d,v)=>{d.drops[i].quantity=v;},{min:1}),
     button('Usuń z łupów',()=>redraw(d=>{d.drops.splice(i,1);}),{className:'danger'}))),
@@ -537,7 +537,7 @@ export function createContentTabs(app){
   if(p){
    const steps=find('quest',p.questId)?.data.steps??[];
    form=frozen(!editable(),fields(
-    field('Przedmiot',p.itemId,v=>redraw(()=>{p.itemId=v;}),{choices:choose(named(ofKind('item'))),pictures:itemPictures}),
+    field('Przedmiot',p.itemId,v=>redraw(()=>{p.itemId=v;}),{choices:choose(named(ofKind('item')))}),
     field('Ilość (1–100)',p.amount,v=>{p.amount=v;touch();},{type:'number',min:1,max:100}),
     field('X (px)',p.x,v=>{p.x=v;touch();},{type:'number',min:0,max:map.sizeX*32}),
     field('Y (px)',p.y,v=>{p.y=v;touch();},{type:'number',min:0,max:map.sizeY*32}),
