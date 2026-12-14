@@ -22,6 +22,14 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-14 — Claude — znikające pola plecaka w kowalu
+- Przyczyna: smith.mjs morph() liczył długość z listy, z której węzły były już przeniesione, i ucinał pola z końca po zmianie zakładki.
+- npm test 586/586; na kopii (dbocopy2) po kilku zmianach zakładek zostaje 60 pól. Na serwerze jeszcze nie ma.
+
+### 2026-12-14 — Claude — serwer zaktualizowany do a32a53a
+- Kopia przed aktualizacją: serwer-20261214-2149.dump. Użytkownik uruchomił aktualizację (AKTUALIZACJA-OK).
+- Z zewnątrz: /api/v1/ready, /play, /creator odpowiadają.
+
 ### 2026-12-14 — Claude — kontynuacja questa dla graczy, którzy go ukończyli
 - Przyczyna: ukończony postęp trzymał się starej wersji, więc dopisane etapy (Powrót Diabła 15→20) się nie pokazywały.
 - Naprawa: quest-service.mjs reopenExtendedQuests — przy odczycie questów otwiera ukończony quest od pierwszego dopisanego etapu w opublikowanej wersji.

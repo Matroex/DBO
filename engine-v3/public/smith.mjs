@@ -152,9 +152,10 @@ function morph(from,to){
   if(from.nodeType!==1){if(from.nodeValue!==to.nodeValue)from.nodeValue=to.nodeValue;return;}
   for(const {name} of [...from.attributes])if(!to.hasAttribute(name))from.removeAttribute(name);
   for(const {name,value} of to.attributes)if(from.getAttribute(name)!==value)from.setAttribute(name,value);
-  const old=[...from.childNodes];
-  [...to.childNodes].forEach((node,i)=>old[i]?morph(old[i],node):from.append(node));
-  for(const extra of old.slice(to.childNodes.length))extra.remove();
+  // Węzły z to są przenoszone, więc listę i długość bierzemy przed zmianami.
+  const old=[...from.childNodes],next=[...to.childNodes];
+  next.forEach((node,i)=>old[i]?morph(old[i],node):from.append(node));
+  for(const extra of old.slice(next.length))extra.remove();
 }
 function renderKeeping(host,selector,html){
   const kept=host.querySelector(selector);
