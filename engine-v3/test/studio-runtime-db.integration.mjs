@@ -321,3 +321,17 @@ test('a single-stat quest reward raises only that stat',async()=>{
   assert.deepEqual(rows.map(r=>r.stat_id+':'+r.value),['strength:11','speed:12','endurance:13','intelligence:14','ki:15']);
  }finally{await c.query('ROLLBACK');c.release();await pool.end();}
 });
+
+test('a max KI quest reward is stored as a permanent bonus',async()=>{
+ const {grantReward}=await import('../src/content/quest-service.mjs');
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL}),c=await pool.connect();
+ try{
+  await c.query('BEGIN');
+  await c.query('CREATE TEMP TABLE character_quest_bonuses(LIKE public.character_quest_bonuses INCLUDING ALL) ON COMMIT DROP');
+  const hero=randomUUID();
+  await grantReward(c,{character_id:hero},{type:'max-ki',amount:50});
+  await grantReward(c,{character_id:hero},{type:'max-ki',amount:25});
+  const {rows}=await c.query('SELECT bonus_id,value::int FROM character_quest_bonuses');
+  assert.deepEqual(rows,[{bonus_id:'questMaxKi',value:75}]);
+ }finally{await c.query('ROLLBACK');c.release();await pool.end();}
+});

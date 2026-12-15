@@ -42,6 +42,6 @@ export async function loadPlayerSnapshot(c,characterId,revisionId,{mode='pvm'}={
  const armor=defense(a,attributes.endurance,skills.defense,gear('defense'),stats.questDefenseBonus??0,gear('defensePct'),guild.defensePct);
  const rolled=key=>items.reduce((n,i)=>n+(i.planBonuses?.find(r=>r[0]===key)?.[1]??0),0);
  const mods=(flat,pct,skillFlat=0,guildPct=0,guildFlat=0,questFlat=0,gmOverride,gmPlanFlat=0)=>({gearFlat:flat,gmOverride,gmPlanFlat,skillFlat,questFlat,gearPct:pct,guildPct,guildFlat});
- const vitals=modifiedVitals(v,attributes.endurance,attributes.intelligence,mods(gear('hp','maxHp','health'),gear('hpPct','maxHpPct'),skills.hp,guild.hpPct,guild.hp,stats.questMaxHp??0,stats.gmMaxHp,rolled('hp')),mods(gear('kiPoints','maxKi','maxMp','mana','ki'),gear('kiPct','maxKiPct'),0,guild.kiPct,guild.ki,0,stats.gmMaxKi,rolled('maxKi')),mode);
+ const vitals=modifiedVitals(v,attributes.endurance,attributes.intelligence,mods(gear('hp','maxHp','health'),gear('hpPct','maxHpPct'),skills.hp,guild.hpPct,guild.hp,stats.questMaxHp??0,stats.gmMaxHp,rolled('hp')),mods(gear('kiPoints','maxKi','maxMp','mana','ki'),gear('kiPct','maxKiPct'),0,guild.kiPct,guild.ki,stats.questMaxKi??0,stats.gmMaxKi,rolled('maxKi')),mode);
  return {character,attributes,attack,competitiveAttack,stats,armor,questBonuses:{attackSpeedPct:stats.questAttackSpeedPct??0,techniqueDamagePct:stats.questTechniqueDamagePct??0},...vitals,bonuses:combatBonuses([stats],items,skills),skills,spirit,guild,equipment:items};
 }

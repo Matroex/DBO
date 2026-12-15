@@ -22,6 +22,14 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-15 — Claude — nagroda questa „Maksymalne KI”
+- Nowa nagroda trwale powiększa pulę KI (migracja 125; 124 zajmuje niezacommitowana praca ChatGPT).
+- Testy jednostkowe i bazodanowy przechodzą, migracja 125 nałożona na kopii (dbocopy2). Na serwerze jeszcze nie ma.
+
+### 2026-12-15 — Claude — serwer zaktualizowany do 470a31e
+- Kopia przed aktualizacją: serwer-20261215-0132.dump. Na serwerze są nagrody questów z pojedynczą statystyką.
+- Z zewnątrz: /api/v1/ready, /play, /creator i nowy plik kreatora odpowiadają.
+
 ### 2026-12-15 — Claude — nagrody questa: pojedyncza statystyka
 - Doszły nagrody Siła, Szybkość, Wytrzymałość, Inteligencja (KI już było).
 - npm test 586/586, test bazodanowy przechodzi, lista w kreatorze sprawdzona na kopii (dbocopy2). Na serwerze jeszcze nie ma.

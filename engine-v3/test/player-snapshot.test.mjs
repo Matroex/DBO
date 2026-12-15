@@ -23,13 +23,13 @@ test('starter snapshot matches legacy baseline',async()=>{
  assert.deepEqual(x.attack,{min:2,max:2});near(x.armor,.6);near(x.maxHp,300.6);near(x.maxKi,500.02);
 });
 test('combined spirit, skills, guild, gear, quest and GM override',async()=>{
- const x=await loadPlayerSnapshot(fixture({strength:100,speed:100,endurance:100,intelligence:100,ki:100,attackValuePct:10,physicalAttackPower:7,questDefenseBonus:50,questMaxHp:-20,gmMaxHp:1000},{medytacja:6,postawa:6},{level:40,buildings:{arena:10,pantry:10}},{stats:5,attack:4},[{definition_id:'test',quality_id:'common',upgrade_level:0,attributes:{},data:{slot:'bron',qualityIds:['common'],base:{physicalAttackPower:20,defense:10,hp:50}}}]),'hero','revision');
+ const x=await loadPlayerSnapshot(fixture({strength:100,speed:100,endurance:100,intelligence:100,ki:100,attackValuePct:10,physicalAttackPower:7,questDefenseBonus:50,questMaxHp:-20,questMaxKi:100,gmMaxHp:1000},{medytacja:6,postawa:6},{level:40,buildings:{arena:10,pantry:10}},{stats:5,attack:4},[{definition_id:'test',quality_id:'common',upgrade_level:0,attributes:{},data:{slot:'bron',qualityIds:['common'],base:{physicalAttackPower:20,defense:10,hp:50}}}]),'hero','revision');
  const stat=(100*1.05+300)*1.02;
  near(x.attributes.strength,stat);
  assert.deepEqual(x.attack,{min:Math.ceil(stat*.5*1.12)+7+20+5,max:Math.ceil(stat*.5*1.12)+7+20+5});
  near(x.armor,(stat*.1+20+10+50)*1.01);
  near(x.maxHp,(1000+600-20)*1.02);
- near(x.maxKi,(500+stat*.01)*1.01);
+ near(x.maxKi,(600+stat*.01)*1.01);
 });
 
 test('both combat modes use flat allStats and not individual equipment attributes',async()=>{
