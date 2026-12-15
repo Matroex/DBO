@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-15 — Claude — „+ Nowy quest” na górze listy
+- Kreator → Questy i dialogi: pole nazwy i przycisk nad listą (world-editor-content.mjs). Sprawdzone na kopii. Na serwerze jeszcze nie ma.
+
+### 2026-12-15 — Claude — serwer zaktualizowany do 091f5da
+- Kopia przed aktualizacją: serwer-20261215-0317.dump; szkic kreatora opublikowany przez użytkownika przed aktualizacją. Migracje 124 i 125.
+- Z zewnątrz: /api/v1/ready, /play, /creator, ikona pamiątki i nowe pliki kreatora odpowiadają.
+
 ### 2026-12-15 — Claude — wyszukiwarka w oknie przedmiotów w edytorze questów i map
 - Edytor w ramce ukrywa wszystkie <header>, więc wyszukiwarka okna była niewidoczna. Zmienione na <div> (creator-gallery.mjs).
 - Sprawdzone na kopii w edytorze questów.

@@ -425,7 +425,7 @@ export function createContentTabs(app){
   fill();
   const searchBox=h('input',{type:'search',placeholder:'Szukaj questa',value:search,oninput:e=>{search=e.target.value;fill();}});
   searchBox.setAttribute('aria-label','Szukaj questa');
-  const side=h('div',{className:'gme-side'},h('strong',{textContent:'Istniejące questy ('+all.length+')'}),searchBox,list,h('input',{placeholder:'Nazwa nowego questa (opcjonalnie)',value:newName,maxLength:200,oninput:e=>{newName=e.target.value;},disabled:!editable()}),button('+ Nowy quest',()=>newQuest(app.selectedMapId()),{disabled:!editable()}));
+  const side=h('div',{className:'gme-side'},h('input',{placeholder:'Nazwa nowego questa (opcjonalnie)',value:newName,maxLength:200,oninput:e=>{newName=e.target.value;},disabled:!editable()}),button('+ Nowy quest',()=>newQuest(app.selectedMapId()),{disabled:!editable()}),h('strong',{textContent:'Istniejące questy ('+all.length+')'}),searchBox,list);
   let editor=help('Dodaj pierwszy quest.');dirtyNote=null;saveButton=null;
   if(quest){
    const locked=structureLocked(all,questId),pre=quest.legacyPrerequisite?.kind??'';
