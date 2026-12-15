@@ -28,8 +28,9 @@ const pickerCss=`
 .item-picker{width:min(940px,96vw);max-height:88vh;overflow:hidden;padding:0;color:#e5edf2;background:#0b1a2a;border:2px solid #b89452;border-radius:12px}
 .item-picker::backdrop{background:#000a}
 .item-picker>div{display:flex;flex-direction:column;gap:10px;padding:12px;max-height:calc(88vh - 4px);box-sizing:border-box}
-.item-picker header{display:flex;gap:8px;align-items:center;padding:0;border:0;margin:0;max-width:none}
-.item-picker header input{flex:1;min-width:0}
+/* Nie <header>: edytor map w kreatorze ukrywa wszystkie nagłówki. */
+.item-picker .picker-head{display:flex;gap:8px;align-items:center}
+.item-picker .picker-head input{flex:1;min-width:0}
 .item-picker .pic-grid{grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:max-content;max-height:none;flex:1;min-height:0}
 `;
 function installCss(){
@@ -139,7 +140,7 @@ function itemOptions(control,isItem){
 // isChosen/choose decydują o polu; multi zostawia okno otwarte i przełącza zaznaczenia.
 export function openItemPicker(options,art,{isChosen,choose,multi=false}){
  installCss();
- const dialog=document.createElement('dialog'),body=document.createElement('div'),head=document.createElement('header'),grid=document.createElement('div');
+ const dialog=document.createElement('dialog'),body=document.createElement('div'),head=Object.assign(document.createElement('div'),{className:'picker-head'}),grid=document.createElement('div');
  dialog.className='item-picker';grid.className='pic-grid';dialog.setAttribute('aria-label','Wybierz przedmiot');
  const search=Object.assign(document.createElement('input'),{type:'search',placeholder:'Szukaj przedmiotu po nazwie…',autofocus:true});
  search.setAttribute('aria-label','Szukaj przedmiotu');

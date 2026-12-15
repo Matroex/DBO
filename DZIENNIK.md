@@ -22,6 +22,11 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-15 — Claude — wyszukiwarka w oknie przedmiotów w edytorze questów i map
+- Edytor w ramce ukrywa wszystkie <header>, więc wyszukiwarka okna była niewidoczna. Zmienione na <div> (creator-gallery.mjs).
+- Sprawdzone na kopii w edytorze questów.
+- Wypchnięte wcześniej: 05a2f16 (pamiątka, ChatGPT; na kopii serwera 124+125 przeszły) i 953f05a (Maksymalne KI). Na serwerze jeszcze nie ma.
+
 ### 2026-12-15 — Claude — nagroda questa „Maksymalne KI”
 - Nowa nagroda trwale powiększa pulę KI (migracja 125; 124 zajmuje niezacommitowana praca ChatGPT).
 - Testy jednostkowe i bazodanowy przechodzą, migracja 125 nałożona na kopii (dbocopy2). Na serwerze jeszcze nie ma.
