@@ -22,6 +22,14 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-15 — Claude — nagrody questa: pojedyncza statystyka
+- Doszły nagrody Siła, Szybkość, Wytrzymałość, Inteligencja (KI już było).
+- npm test 586/586, test bazodanowy przechodzi, lista w kreatorze sprawdzona na kopii (dbocopy2). Na serwerze jeszcze nie ma.
+
+### 2026-12-15 — Claude — serwer zaktualizowany do 81b4ed4
+- Kopia przed aktualizacją: serwer-20261215-0100.dump. Na serwerze są: wymaganie „Trenuj x godzin” i naprawa pól plecaka w kowalu.
+- Z zewnątrz: /api/v1/ready, /play, /creator, /smith i nowe pliki odpowiadają. Migracja 124 (ChatGPT) nie jest na serwerze.
+
 ### 2026-12-15 — Claude — wymaganie questa „Trenuj x godzin”
 - Nowe wymaganie etapu w kreatorze (pole „Ile godzin treningu”). Liczą się godziny treningów dokończonych w trakcie etapu; przerwany trening nie.
 - npm test 586/586, dwa testy bazodanowe przechodzą; cała droga sprawdzona na kopii (dbocopy2; quest central-forest-woodcutter w tej kopii ma zmieniony etap 1). Na serwerze jeszcze nie ma.

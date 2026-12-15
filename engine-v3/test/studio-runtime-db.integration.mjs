@@ -307,3 +307,17 @@ test('finished training counts toward the current quest step only',async()=>{
   assert.deepEqual(rows,[{quest_id:'train',counter:8}]);
  }finally{await c.query('ROLLBACK');c.release();await pool.end();}
 });
+
+test('a single-stat quest reward raises only that stat',async()=>{
+ const {grantReward}=await import('../src/content/quest-service.mjs');
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL}),c=await pool.connect();
+ try{
+  await c.query('BEGIN');
+  await c.query('CREATE TEMP TABLE character_stats(character_id uuid,stat_id text,value integer) ON COMMIT DROP');
+  const hero=randomUUID();
+  await c.query("INSERT INTO character_stats SELECT $1,s,10 FROM unnest(ARRAY['strength','speed','endurance','intelligence','ki']) s",[hero]);
+  for(const [type,amount] of [['stat-strength',1],['stat-speed',2],['stat-endurance',3],['stat-intelligence',4],['stat-ki',5]])await grantReward(c,{character_id:hero},{type,amount});
+  const {rows}=await c.query('SELECT stat_id,value FROM character_stats ORDER BY value');
+  assert.deepEqual(rows.map(r=>r.stat_id+':'+r.value),['strength:11','speed:12','endurance:13','intelligence:14','ki:15']);
+ }finally{await c.query('ROLLBACK');c.release();await pool.end();}
+});

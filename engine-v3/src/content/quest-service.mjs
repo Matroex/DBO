@@ -134,8 +134,8 @@ async function grant(c,p,reward){
  if(['gold','dragon-coins','premium'].includes(type)){
   if(amount)await changeWallet(c,{characterId:p.character_id,currencyId:{gold:'gold','dragon-coins':'dragon_coin',premium:'zeni'}[type],delta:BigInt(amount),operationId:randomUUID(),reason:'quest_reward'});return;
  }
- if(type==='stat-all'||type==='stat-ki'){
-  for(const stat of type==='stat-all'?attrs:['ki']){
+ if(type==='stat-all'||attrs.some(stat=>type==='stat-'+stat)){
+  for(const stat of type==='stat-all'?attrs:[type.slice(5)]){
    const r=await c.query('UPDATE character_stats SET value=value+$3 WHERE character_id=$1 AND stat_id=$2',[p.character_id,stat,amount]);
    if(r.rowCount!==1)throw Error('quest_stat_missing');
   }return;

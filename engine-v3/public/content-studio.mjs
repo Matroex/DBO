@@ -68,7 +68,7 @@ const creator=createCreatorTools({el,root,request,run:fn=>run(fn),status:s=>stat
 });
 const mutable=()=>editable()&&working&&!busy&&!rawDirty;
 const blankStep=mapId=>({mapId,dialog:'',button:'Dalej',requirement:'none',target:'',count:1,rewards:[]});
-const rewardTypes=['none','item','stat-all','stat-defense','exp','gold','premium','technique-damage-pct','missing-exp-pct','max-hp','attack-speed-pct','dragon-coins','stat-ki','technique-unlock'];
+const rewardTypes=['none','item','stat-all','stat-defense','exp','gold','premium','technique-damage-pct','missing-exp-pct','max-hp','attack-speed-pct','dragon-coins','stat-ki','stat-strength','stat-speed','stat-endurance','stat-intelligence','technique-unlock'];
 function changed(){el('auditPanel').hidden=true;dirty=true;el('raw').value=JSON.stringify(working.steps[index],null,2);controls();}
 function field(parent,label,value,change,{numeric=false,choices=null,list=null}={}){
  const wrap=document.createElement('label');wrap.textContent=label;
