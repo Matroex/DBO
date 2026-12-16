@@ -552,7 +552,7 @@ function profileLayout(p,{own=false}={}){
   left.append(actions);
  }
  left.append(friends);
- const details=card('profile-details'),level=el('h2','','Poziom: '+p.level),attrs=el('div','profile-attributes');
+ const details=card('profile-details'),level=el('h2','profile-level'),attrs=el('div','profile-attributes');
  const a=p.attributes??{},keys=[['Siła','strength'],['Szybkość','speed'],['Wytrzymałość','endurance'],['Inteligencja','intelligence'],['KI','ki']];
  const power=p.power??keys.reduce((s,[,k])=>s+(Number(a[k])||0),0);
  for(const [label,value] of [...keys.map(([l,k])=>[l,a[k]??'—']),['Moc',power]])attrs.append(row(label,displayNumber(value)));
@@ -565,6 +565,7 @@ function profileLayout(p,{own=false}={}){
   else if(t)slot.append(el('span','',t.name));
   slotsBox.append(slot);
  }
+ level.append(el('span','','Poziom '+p.level));
  techniques.append(el('h3','','Techniki'),slotsBox);details.append(level,attrs,techniques);
  const worn=card('profile-worn'),doll=el('div','eq-doll'),outline=el('div','eq-body-outline','✦'),grid=el('div','eq-slots');
  outline.setAttribute('aria-hidden','true');doll.append(outline,grid);

@@ -5104,3 +5104,14 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 .profile-invite span:not(.character-avatar-fallback){flex:1;min-width:0;overflow-wrap:anywhere}
 .profile-invite>button:not(.profile-friend){padding:2px 8px;border:1px solid #95663c;border-radius:3px;background:#10233a;color:#ffe1a4;cursor:pointer}
 .title-list{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin-bottom:16px}.title-list button{padding:6px 14px;border:1px solid #95663c;border-radius:3px;background:#10233a;color:#ffe1a4;text-align:left;cursor:pointer}.title-list button[aria-pressed=true]{border-color:#f29a37;background:#5a3f22}
+
+/* Przyciski tuż nad listą przyjaciół (wyżej zostaje miejsce na kolejne informacje). */
+.character-profile-layout .profile-actions{margin-top:auto;padding-top:8px;justify-items:stretch;gap:5px}
+.character-profile-layout .profile-actions button{width:100%;padding:1px 8px;line-height:18px}
+.character-profile-layout .profile-actions .profile-note{min-height:0}
+.character-profile-layout .profile-actions .profile-note:empty{display:none}
+.character-profile-layout .profile-actions+.profile-friends{margin-top:6px}
+.character-profile-layout .profile-friends{min-height:clamp(84px,21vh,210px)}
+.character-profile-layout h2.profile-level{justify-content:center}
+.character-profile-layout h2.profile-level span{padding:5px 18px;border:1px solid #f0b357;border-radius:999px;background:linear-gradient(180deg,#6f3e1f,#2a2626);color:#fff2d3;font:700 15px/1.2 Georgia,serif;box-shadow:inset 0 0 0 1px #d88931,0 0 8px #f28a3122}
+.character-profile-layout .profile-location{margin-top:clamp(16px,9vh,88px)}

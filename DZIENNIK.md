@@ -22,6 +22,9 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-16 — Claude — profil: przyciski, przyjaciele, poziom, lokalizacja
+- Przyciski na całą szerokość i cieńsze, tuż nad większą ramką przyjaciół; poziom jako plakietka; większy odstęp przed lokalizacją. Sprawdzone na kopii 1310×890 i 1366×660.
+
 ### 2026-12-16 — Claude — tytuły (profil, etap 3 z 3)
 - Tytuł = przedmiot w slocie „tytul” (kreator → Przedmioty → + Nowy tytuł). Użycie z plecaka odblokowuje na stałe; wybór w Postać → Ustawienia; migracja 127.
 - npm test 586/586, testy bazy 28/28 i 36/36; na kopii sprawdzone: kreator (zapis), użycie, wybór, profil (Siła +25).
