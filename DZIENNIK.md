@@ -22,6 +22,9 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-16 — Claude — poprawka testu limitu znajomych
+- CI bazy na 902dc99 padło na moim teście (usunięcie postaci bez deleted_account_id). Poprawione; testy bazy 27/27 lokalnie. Kod gry bez zmian.
+
 ### 2026-12-16 — Claude — znajomi (profil, etap 2 z 3)
 - Etap 1 wypchnięty (cfc6bd3). Etap 2: migracja 126_character_friends, src/character/friends.mjs, avatary znajomych i zaproszenia na profilu. 5 zaproszeń/min z konta, do 5 znajomych (więcej później za Zeni w sklepie). Blokowania graczy nie ma.
 - npm test 586/586, testy bazy 27/27, sprawdzone na kopii.

@@ -184,7 +184,7 @@ test('friendship needs consent, stays one row per pair and checks ownership',asy
   for(let i=0;i<6;i++)extra.push((await chars.create((await auth.register('fr_'+i+suffix,'test-password')).id,{name:'Fr'+i+' '+suffix,raceId:'saiyan'})).id);
   for(const other of extra.slice(0,5))await pool.query('INSERT INTO character_friends(requester_id,addressee_id,accepted_at) VALUES($1,$2,now())',[one.id,other]);
   await assert.rejects(changeFriend(pool,a.id,one.id,{action:'invite',targetId:extra[5]}),/friends_full/);
-  await pool.query('UPDATE characters SET deleted_at=now() WHERE id=$1',[extra[0]]);
+  await pool.query('UPDATE characters SET deleted_at=now(),deleted_account_id=account_id,account_id=NULL WHERE id=$1',[extra[0]]);
   assert.equal((await changeFriend(pool,a.id,one.id,{action:'invite',targetId:extra[5]})).status,'invited');
  }finally{await pool.end();}
 });
