@@ -22,6 +22,10 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-16 — Claude — znajomi (profil, etap 2 z 3)
+- Etap 1 wypchnięty (cfc6bd3). Etap 2: migracja 126_character_friends, src/character/friends.mjs, avatary znajomych i zaproszenia na profilu. 5 zaproszeń/min z konta, do 5 znajomych (więcej później za Zeni w sklepie). Blokowania graczy nie ma.
+- npm test 586/586, testy bazy 27/27, sprawdzone na kopii.
+
 ### 2026-12-16 — Claude — poprawki profilu po uwagach
 - Bez ✕ (zamyka klik obok lub Escape), odstęp przed Lokalizacją, mniejsze przyciski, profil bez przewijania (sprawdzone 1366×660 i 1920×950).
 

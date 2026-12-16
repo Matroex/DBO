@@ -527,12 +527,21 @@ function profileLayout(p,{own=false}={}){
  const guildTag=p.guild_id?button('['+(p.guild_tag??p.guild_name)+']',()=>void openGuildCard(p.guild_id),'guild-link'):'[Brak]';
  if(p.guild_id)guildTag.title=p.guild_name;
  facts.append(row('Rasa',p.race_name??p.race_id??'—'),row('Ranga','[Brak]'),row('Gildia',guildTag));
- // Przyjaciele dojdą w etapie 2.
- const friends=el('div','profile-friends');friends.append(el('h3','','Przyjaciele'),el('p','','Brak przyjaciół'));
+ // Kwadrat z avatarami; nick w dymku, kliknięcie otwiera profil.
+ const friends=el('div','profile-friends'),grid2=el('div','profile-friend-grid');
+ const face=f=>{const b=button('',()=>void openProfile(f.id),'profile-friend'),box=el('span','character-avatar-fallback');showAvatar(box,f);b.title=f.name+' · poziom '+f.level;b.setAttribute('aria-label',f.name);b.append(box);return b;};
+ for(const f of p.friends??[])grid2.append(face(f));
+ if(own&&p.incoming?.length){
+  const list=el('div','profile-invites');list.append(el('h3','','Zaproszenia'));
+  for(const f of p.incoming){const line=el('div','profile-invite');const accept=button('✓',()=>void friendAction('accept',f.id)),decline=button('✗',()=>void friendAction('cancel',f.id));accept.title='Przyjmij';accept.setAttribute('aria-label','Przyjmij '+f.name);decline.title='Odrzuć';decline.setAttribute('aria-label','Odrzuć '+f.name);line.append(face(f),el('span','',f.name),accept,decline);list.append(line);}
+  friends.append(list);
+ }
+ friends.append(el('h3','','Przyjaciele'),p.friends?.length?grid2:el('p','','Brak przyjaciół'));
  left.append(name,frame,facts);
  if(!own){
   const actions=el('div','profile-actions'),note=el('p','profile-note');note.setAttribute('role','status');
-  const invite=button('Zaproś do przyjaciół',null);invite.disabled=true;invite.title='Wkrótce';
+  // Stan znajomości dochodzi po chwili; do tego czasu przycisk czeka.
+  const invite=button('Zaproś do przyjaciół',null);invite.disabled=true;void bindFriendButton(invite,note,p);
   actions.append(button('Wyślij wiadomość',()=>openMessageDialog(p)),invite,button('Zaproś do gildii',async e=>{
    const b=e.currentTarget;b.disabled=true;note.textContent='';
    try{await api.changeGuildInvite(id(),'invite',p.id);note.textContent='Zaproszenie wysłane.';}
@@ -572,6 +581,29 @@ function profileLayout(p,{own=false}={}){
   worn.append(sets);
  }
  layout.append(left,details,worn);return layout;
+}
+const friendErrors={invite_exists:'Zaproszenie już czeka na odpowiedź.',invite_missing:'To zaproszenie już nie istnieje.',already_friends:'Jesteście już przyjaciółmi.',friends_full:'Brak wolnego miejsca: każda postać może mieć najwyżej 5 przyjaciół.',rate_limited:'Za dużo zaproszeń naraz. Spróbuj za minutę.'};
+async function bindFriendButton(b,note,p){
+ const character=id();
+ try{
+  const data=await api.friends(character);if(character!==id())return;
+  const has=list=>list.some(f=>f.id===p.id);
+  const [label,action]=has(data.friends)?['Usuń z przyjaciół','remove']:has(data.incoming)?['Przyjmij zaproszenie','accept']:has(data.outgoing)?['Cofnij zaproszenie','cancel']:['Zaproś do przyjaciół','invite'];
+  b.textContent=label;b.disabled=false;
+  b.onclick=async()=>{
+   if(label==='Usuń z przyjaciół'&&!confirmClick('Usunąć '+p.name+' z przyjaciół?'))return;
+   b.disabled=true;note.textContent='';
+   try{await api.changeFriend(character,action,p.id);note.textContent={invite:'Zaproszenie wysłane.',accept:'Dodano do przyjaciół.',cancel:'Cofnięto.',remove:'Usunięto.'}[action];}
+   catch(e){note.textContent=friendErrors[e.message]??'Nie udało się: '+e.message;}
+   await bindFriendButton(b,note,p);
+   if(currentPage==='profile')void refreshOwnProfile();
+  };
+ }catch(e){note.textContent='Nie udało się pobrać listy przyjaciół: '+e.message;}
+}
+async function friendAction(action,targetId){
+ try{await api.changeFriend(id(),action,targetId);}
+ catch(e){$('gameStatus').textContent=friendErrors[e.message]??'Nie udało się: '+e.message;}
+ await refreshOwnProfile();
 }
 // Nakładka z jednym oknem; zamyka ją kliknięcie obok okna albo Escape.
 function openOverlay(overlayId,label){
@@ -620,11 +652,12 @@ function renderOwnProfile(){
 async function refreshOwnProfile(){
  const character=id();if(!character)return;
  const request=++ownProfileRequest;
- try{const {profile}=await api.publicProfile(character);if(request!==ownProfileRequest||character!==id())return;ownProfile=profile;renderOwnProfile();}
+ try{const [{profile},friends]=await Promise.all([api.publicProfile(character),api.friends(character)]);if(request!==ownProfileRequest||character!==id())return;ownProfile={...profile,incoming:friends.incoming};renderOwnProfile();}
  catch(e){if(request===ownProfileRequest)$('gameStatus').textContent='Nie udało się pobrać profilu: '+e.message;}
 }
-async function openRankingProfile(entry){
- if(currentPage!=='ranking'||!api.authenticated())return;
+// Profil w nakładce: z rankingu i z listy przyjaciół.
+async function openProfile(profileId){
+ if(!api.authenticated())return;
  closeRankingProfile();
  const request=++rankingProfileRequest,character=id();
  const overlay=document.createElement('div');overlay.className='dbi-ranking-overlay';overlay.id='dbiRankModal';
@@ -633,10 +666,10 @@ async function openRankingProfile(entry){
  box.tabIndex=-1;box.append(body);overlay.append(box);document.body.append(overlay);
  rankingOverlayKey=e=>{if(e.key==='Escape')closeRankingProfile();};document.addEventListener('keydown',rankingOverlayKey);
  overlay.addEventListener('mousedown',e=>{if(e.target===overlay)closeRankingProfile();});box.focus();
- const current=()=>request===rankingProfileRequest&&overlay.isConnected&&currentPage==='ranking'&&character===id()&&api.authenticated();
+ const current=()=>request===rankingProfileRequest&&overlay.isConnected&&character===id()&&api.authenticated();
  try{
-  const {profile:p}=await api.publicProfile(entry.id);if(!current())return;
-  body.replaceChildren(profileLayout(entry.id===id()?{...p,power:view?.combat?.extras?.power,attributes:view?.combat?.attributes??p.attributes}:p,{own:entry.id===id()}));
+  const {profile:p}=await api.publicProfile(profileId);if(!current())return;
+  body.replaceChildren(profileLayout(profileId===id()?{...p,power:view?.combat?.extras?.power,attributes:view?.combat?.attributes??p.attributes}:p,{own:profileId===id()}));
  }catch(e){if(current())body.textContent='Nie udało się pobrać profilu: '+e.message;}
 }
 let rankingRequest=0,rankingPage=1,rankingFilter={category:'exp',query:''};
@@ -654,7 +687,7 @@ async function refreshRanking(page=1){
   $('rankingRows').replaceChildren(...data.rows.map(entry=>{
    const tr=document.createElement('tr');
    for(const [index,value] of [entry.rank,entry.name,entry.guild_name?entry.guild_name+(entry.guild_tag?' ['+entry.guild_tag+']':''):'—',entry.level,entry.value].entries()){
-    const td=document.createElement('td');if(index===2&&entry.guild_id){const link=document.createElement('button');link.type='button';link.className='guild-link';link.textContent=String(value);link.onclick=()=>void openGuildCard(entry.guild_id);td.append(link);}else if(index===1){const button=document.createElement('button');button.type='button';button.className='dbi-ranking-name';button.textContent=entry.name;button.onclick=()=>void openRankingProfile(entry);td.append(button);}else td.textContent=String(value);tr.append(td);
+    const td=document.createElement('td');if(index===2&&entry.guild_id){const link=document.createElement('button');link.type='button';link.className='guild-link';link.textContent=String(value);link.onclick=()=>void openGuildCard(entry.guild_id);td.append(link);}else if(index===1){const button=document.createElement('button');button.type='button';button.className='dbi-ranking-name';button.textContent=entry.name;button.onclick=()=>void openProfile(entry.id);td.append(button);}else td.textContent=String(value);tr.append(td);
    }
    return tr;
   }));

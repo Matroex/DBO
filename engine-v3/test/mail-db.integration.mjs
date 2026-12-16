@@ -7,6 +7,7 @@ import {CharacterService} from '../src/character/service.mjs';
 import {sendGmMail,gmMailCatalog} from '../src/character/gm-mail.mjs';
 import {characterInbox,markMailRead,claimMailAttachment,sendPlayerMail} from '../src/character/mail.mjs';
 import {publicCharacterProfile,publicGuild} from '../src/character/ranking-http.mjs';
+import {characterFriends,changeFriend} from '../src/character/friends.mjs';
 import {grantGmItem} from '../src/character/gm-items.mjs';
 import {getGmHistory,getGmStats,setGmStat} from '../src/character/gm-stats.mjs';
 import {getGmInventory,editGmInventory} from '../src/character/gm-inventory.mjs';
@@ -154,5 +155,36 @@ test('player mail is limited per account and the public guild card exposes no in
   const {rows:[guild]}=await pool.query("INSERT INTO guilds(name,tag,leader_id,notes,message) VALUES($1,'PM',$2,'sekret','sekret') RETURNING id",['Gildia '+suffix,from.id]);
   assert.deepEqual(Object.keys((await publicGuild(pool,guild.id)).guild).sort(),['leader_name','level','member_count','name','tag']);
   await pool.query('DELETE FROM guilds WHERE id=$1',[guild.id]);
+ }finally{await pool.end();}
+});
+
+test('friendship needs consent, stays one row per pair and checks ownership',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ try{
+  const auth=new AuthService(pool),chars=new CharacterService(pool),suffix=Date.now().toString(36);
+  const a=await auth.register('fr_a_'+suffix,'test-password'),b=await auth.register('fr_b_'+suffix,'test-password');
+  const one=await chars.create(a.id,{name:'FrA '+suffix,raceId:'saiyan'}),two=await chars.create(b.id,{name:'FrB '+suffix,raceId:'saiyan'});
+  await assert.rejects(changeFriend(pool,b.id,one.id,{action:'invite',targetId:two.id}),/not_found/);
+  await assert.rejects(changeFriend(pool,a.id,one.id,{action:'invite',targetId:one.id}),/invalid_request/);
+  await assert.rejects(changeFriend(pool,a.id,one.id,{action:'accept',targetId:two.id}),/invite_missing/);
+  assert.equal((await changeFriend(pool,a.id,one.id,{action:'invite',targetId:two.id})).status,'invited');
+  await assert.rejects(changeFriend(pool,a.id,one.id,{action:'accept',targetId:two.id}),/invite_missing/);
+  await assert.rejects(changeFriend(pool,a.id,one.id,{action:'invite',targetId:two.id}),/invite_exists/);
+  assert.deepEqual((await publicCharacterProfile(pool,two.id)).profile.friends,[]);
+  assert.equal((await characterFriends(pool,b.id,two.id)).incoming[0].id,one.id);
+  await assert.rejects(characterFriends(pool,a.id,two.id),/not_found/);
+  assert.equal((await changeFriend(pool,b.id,two.id,{action:'accept',targetId:one.id})).status,'accepted');
+  assert.equal((await publicCharacterProfile(pool,two.id)).profile.friends[0].id,one.id);
+  await changeFriend(pool,a.id,one.id,{action:'cancel',targetId:two.id});
+  assert.equal((await characterFriends(pool,b.id,two.id)).friends.length,1,'spóźnione cofnięcie nie zrywa przyjaźni');
+  await changeFriend(pool,a.id,one.id,{action:'remove',targetId:two.id});
+  assert.deepEqual((await characterFriends(pool,b.id,two.id)).friends,[]);
+  // Limit 5: szósty znajomy nie wchodzi, a usunięta postać zwalnia miejsce.
+  const extra=[];
+  for(let i=0;i<6;i++)extra.push((await chars.create((await auth.register('fr_'+i+suffix,'test-password')).id,{name:'Fr'+i+' '+suffix,raceId:'saiyan'})).id);
+  for(const other of extra.slice(0,5))await pool.query('INSERT INTO character_friends(requester_id,addressee_id,accepted_at) VALUES($1,$2,now())',[one.id,other]);
+  await assert.rejects(changeFriend(pool,a.id,one.id,{action:'invite',targetId:extra[5]}),/friends_full/);
+  await pool.query('UPDATE characters SET deleted_at=now() WHERE id=$1',[extra[0]]);
+  assert.equal((await changeFriend(pool,a.id,one.id,{action:'invite',targetId:extra[5]})).status,'invited');
  }finally{await pool.end();}
 });

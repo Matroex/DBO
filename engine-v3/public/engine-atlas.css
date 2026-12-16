@@ -5077,7 +5077,7 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 /* Cały profil ma się mieścić na ekranie: wymiary zależą od wysokości okna, nie tylko szerokości. */
 .character-profile-layout .profile-attribute{min-height:clamp(26px,4.2vh,40px);padding-block:2px}
 .character-profile-layout .profile-location{margin-top:clamp(12px,3vh,28px);border-top:1px solid #95663c80}
-.character-profile-layout .profile-portrait .character-portrait-frame:not(:has(img)){height:clamp(96px,22vh,220px);padding:8px}
+.character-profile-layout .profile-portrait .character-portrait-frame:not(:has(img)){height:clamp(96px,19vh,220px);padding:8px}
 .character-profile-layout .profile-portrait .character-portrait-frame:has(img){max-width:min(172px,24vh)}
 .character-profile-layout .character-avatar-fallback{width:min(138px,62%,15vh);font-size:clamp(32px,8vh,72px)}
 .character-profile-layout .profile-friends{min-height:clamp(56px,11vh,110px)}
@@ -5094,3 +5094,12 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 .character-profile-layout .character-profile-card{margin:0}
 .character-profile-layout .profile-worn>h2{font-size:clamp(15px,1.15vw,21px);white-space:nowrap}
 @media(max-width:760px){.dbi-ranking-dialog{width:calc(100% - 32px)}}
+
+.profile-invites h3{margin:0 0 2px}.profile-friend-grid{display:flex;flex-wrap:wrap;gap:6px;max-height:clamp(40px,12vh,132px);overflow:auto}
+.character-profile-layout .profile-friend{width:40px;height:40px;padding:0;border:1px solid #95663c;border-radius:6px;background:#10233a;cursor:pointer;overflow:hidden;flex:0 0 auto}
+.character-profile-layout .profile-friend .character-avatar-fallback{width:100%;height:100%;border-radius:0;box-shadow:none;font-size:20px}
+.profile-friend img{width:100%;height:100%;object-fit:cover}
+.profile-invites{display:grid;gap:4px;margin-bottom:8px;max-height:clamp(44px,8vh,150px);overflow:auto}
+.profile-invite{display:flex;align-items:center;gap:6px;font-size:12px;color:#dbe7ef}
+.profile-invite span:not(.character-avatar-fallback){flex:1;min-width:0;overflow-wrap:anywhere}
+.profile-invite>button:not(.profile-friend){padding:2px 8px;border:1px solid #95663c;border-radius:3px;background:#10233a;color:#ffe1a4;cursor:pointer}
