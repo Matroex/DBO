@@ -118,7 +118,7 @@ function showPage(page,label){
  hideItemPopups();
  if(page!=='world'){if(worldQuestId)setWorldQuest();closeNpcPanels();}
  if(page==='quests'&&currentPage!==page)setJournalDetail();
- currentPage=page;currentLabel=label;
+ currentPage=page;currentLabel=label;closeProfileWindows();
  if(page!=='mail')clearMailView();
  if(page!=='guild')clearGuildView();
  for(const section of document.querySelectorAll('#pageBody > section[data-page]'))section.hidden=section.dataset.page!==page;
@@ -128,6 +128,7 @@ function showPage(page,label){
  syncWorldBattleWindow(world?.battle);
  if(page==='world')queueMicrotask(()=>{void refreshPresence();});
  if(page==='smith')mountSmith();
+ if(page==='profile')void refreshOwnProfile();
  if((page==='combat'||page==='techniques')&&view&&!busy&&!layout)queueMicrotask(()=>{if(!busy&&!layout&&id())$('techniqueRefresh').click();});
  updateRailSelection();
 }
@@ -162,7 +163,7 @@ function renderGuild(){
   $('guildContent').replaceChildren();
   const invites=data?.invites??[];
   $('guildPending').hidden=!invites.length;
-  $('guildPending').replaceChildren(...(invites.length?[h('h3',{},'Zaproszenia do gildii'),...invites.map(invite=>h('div',{},h('strong',{},invite.name+(invite.tag?' ['+invite.tag+']':'')),
+  $('guildPending').replaceChildren(...(invites.length?[h('h3',{},'Zaproszenia do gildii'),...invites.map(invite=>h('div',{},h('button',{type:'button',className:'guild-link',onclick:()=>void openGuildCard(invite.guild_id)},invite.name+(invite.tag?' ['+invite.tag+']':'')),
    h('button',{type:'button',onclick:()=>void answerGuildInvite('accept',invite.guild_id)},'Akceptuj'),
    h('button',{type:'button',onclick:()=>void answerGuildInvite('decline',invite.guild_id)},'Odrzuć')))]:[]));
   if(data)for(const option of $('guildCurrency').options){
@@ -192,7 +193,7 @@ function resetGuildView(){
  clearArena();
  clearMarket();
  $('inventoryActions').open=false;
- closeRankingProfile();rankingRequest++;
+ closeRankingProfile();closeProfileWindows();rankingRequest++;
  clearMailView();
  guildTab='home';clearGuildView();$('guildCreate').reset();
  currentPage='dashboard';currentLabel='Pulpit';
@@ -508,31 +509,119 @@ $('gmMailForm').onsubmit=async e=>{
 let rankingProfileRequest=0;
 // Podgląd profilu z rankingu jak dbiOpenRankProfile w main: nakładka z profilem postaci tylko do odczytu.
 let rankingOverlayKey=null;
+function closeProfileWindows(){for(const overlayId of ['dbiGuildCard','dbiMessage'])document.getElementById(overlayId)?.remove();}
 function closeRankingProfile(){
  rankingProfileRequest++;hideItemPopups();
  document.getElementById('dbiRankModal')?.remove();
  if(rankingOverlayKey){document.removeEventListener('keydown',rankingOverlayKey);rankingOverlayKey=null;}
 }
-function profileLayout(p){
- const layout=document.createElement('div');layout.className='character-profile-layout';
- const card=(cls,title)=>{const s=document.createElement('section');s.className='character-profile-card '+cls;if(title){const h=document.createElement('h2');h.textContent=title;s.append(h);}return s;};
- const portrait=card('profile-portrait','AWATAR'),frame=document.createElement('div'),fallback=document.createElement('div'),note=document.createElement('p');
- frame.className='character-portrait-frame';fallback.className='character-avatar-fallback';fallback.textContent=Array.from(p.name)[0]?.toUpperCase()??'';frame.append(fallback);
- note.textContent='Brak wybranego awatara — wyświetlana jest pierwsza litera nicku.';portrait.append(frame,note);
- const details=card('profile-details'),head=document.createElement('div'),name=document.createElement('h2'),lvl=document.createElement('span');
- head.className='profile-details-head';name.textContent=p.name;lvl.textContent='Poziom '+p.level;head.append(name,lvl);
- const attrs=document.createElement('div');attrs.className='profile-attributes';
+// Jeden układ dla własnego i cudzego profilu. `own` = profil aktywnej postaci.
+function profileLayout(p,{own=false}={}){
+ const el=(tag,cls,text)=>{const node=document.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=text;return node;};
+ const button=(text,onclick,cls)=>{const b=el('button',cls,text);b.type='button';b.onclick=onclick;return b;};
+ const row=(label,value)=>{const r=el('div','profile-attribute');const v=el('strong');v.append(value);r.append(el('span','',label),v);return r;};
+ const layout=el('div','character-profile-layout'),card=cls=>el('section','character-profile-card '+cls);
+ const left=card('profile-portrait'),name=el('h2','profile-nick',p.name),frame=el('div','character-portrait-frame'),avatar=el('div','character-avatar-fallback');
+ if(own)avatar.id='profileAvatar';showAvatar(avatar,p);frame.append(avatar);
+ const facts=el('div','profile-facts');
+ const guildTag=p.guild_id?button('['+(p.guild_tag??p.guild_name)+']',()=>void openGuildCard(p.guild_id),'guild-link'):'[Brak]';
+ if(p.guild_id)guildTag.title=p.guild_name;
+ facts.append(row('Rasa',p.race_name??p.race_id??'—'),row('Ranga','[Brak]'),row('Gildia',guildTag));
+ // Przyjaciele dojdą w etapie 2.
+ const friends=el('div','profile-friends');friends.append(el('h3','','Przyjaciele'),el('p','','Brak przyjaciół'));
+ left.append(name,frame,facts);
+ if(!own){
+  const actions=el('div','profile-actions'),note=el('p','profile-note');note.setAttribute('role','status');
+  const invite=button('Zaproś do przyjaciół',null);invite.disabled=true;invite.title='Wkrótce';
+  actions.append(button('Wyślij wiadomość',()=>openMessageDialog(p)),invite,button('Zaproś do gildii',async e=>{
+   const b=e.currentTarget;b.disabled=true;note.textContent='';
+   try{await api.changeGuildInvite(id(),'invite',p.id);note.textContent='Zaproszenie wysłane.';}
+   catch(error){note.textContent={guild_forbidden:'Nie masz gildii albo uprawnień do rekrutacji.',already_member:'Ta postać ma już gildię.',invite_exists:'Zaproszenie już czeka na odpowiedź.',guild_full:'Gildia jest pełna.'}[error.message]??'Nie udało się zaprosić: '+error.message;}
+   b.disabled=false;
+  }),note);
+  left.append(actions);
+ }
+ left.append(friends);
+ const details=card('profile-details'),level=el('h2','','Poziom: '+p.level),attrs=el('div','profile-attributes');
  const a=p.attributes??{},keys=[['Siła','strength'],['Szybkość','speed'],['Wytrzymałość','endurance'],['Inteligencja','intelligence'],['KI','ki']];
- const total=keys.reduce((s,[,k])=>s+(Number(a[k])||0),0);
- for(const [label,value] of [...keys.map(([l,k])=>[l,a[k]??'—']),['Moc',total]]){const row=document.createElement('div'),l=document.createElement('span'),v=document.createElement('strong');row.className='profile-attribute';l.textContent=label;v.textContent=displayNumber(value);row.append(l,v);attrs.append(row);}
- const skills=document.createElement('div'),sh=document.createElement('h3'),slotsBox=document.createElement('div');skills.className='profile-skills';sh.textContent='Umiejętności';slotsBox.className='profile-skill-slots';
- for(let i=0;i<5;i++)slotsBox.append(Object.assign(document.createElement('div'),{className:'profile-skill-slot',title:'Slot umiejętności'}));
- skills.append(sh,slotsBox);details.append(head,attrs,skills);
- const worn=card('profile-worn','ZAŁOŻONY EKWIPUNEK'),doll=document.createElement('div'),outline=document.createElement('div'),grid=document.createElement('div');
- doll.className='eq-doll';outline.className='eq-body-outline';outline.setAttribute('aria-hidden','true');outline.textContent='✦';grid.className='eq-slots';
- for(const slot of slots){const item=(p.equipment??[]).find(i=>i.equipment_slot==='main:'+slot);const cell=wornItemCell(item,slot,item?.definition?.name??equipmentNames[slot]??slot);cell.classList.add('profile-eq-slot');cell.disabled=false;grid.append(cell);}
- doll.append(outline,grid);worn.append(doll);
- layout.append(portrait,details,worn);return layout;
+ const power=p.power??keys.reduce((s,[,k])=>s+(Number(a[k])||0),0);
+ for(const [label,value] of [...keys.map(([l,k])=>[l,a[k]??'—']),['Moc',power]])attrs.append(row(label,displayNumber(value)));
+ const location=row('Lokalizacja',p.location??'—');location.classList.add('profile-location');attrs.append(location);
+ const techniques=el('div','profile-skills'),slotsBox=el('div','profile-skill-slots');
+ for(let i=0;i<5;i++){
+  const t=p.techniques?.[i],slot=el('div','profile-skill-slot');
+  slot.title=t?t.name+' · poziom '+t.level:'Pusty slot techniki';
+  if(t?.id==='fala_uderzeniowa'){const img=el('img');img.src='/engine-art/techniques/fala_uderzeniowa_'+Math.max(1,Math.min(5,Number(t.level)||1))+'.png';img.alt=t.name;slot.append(img);}
+  else if(t)slot.append(el('span','',t.name));
+  slotsBox.append(slot);
+ }
+ techniques.append(el('h3','','Techniki'),slotsBox);details.append(level,attrs,techniques);
+ const worn=card('profile-worn'),doll=el('div','eq-doll'),outline=el('div','eq-body-outline','✦'),grid=el('div','eq-slots');
+ outline.setAttribute('aria-hidden','true');doll.append(outline,grid);
+ if(own)grid.id='profileEquipment';
+ const wear=loadout=>{
+  hideItemPopups();grid.replaceChildren();
+  for(const slot of slots){const item=(p.equipment??[]).find(i=>i.equipment_slot===loadout+':'+slot);const cell=wornItemCell(item,slot,item?.definition?.name??equipmentNames[slot]??slot);cell.classList.add('profile-eq-slot');cell.disabled=false;if(own)cell.onclick=()=>showPage('inventory','Ekwipunek');grid.append(cell);}
+ };
+ wear('main');
+ worn.append(el('h2','','ZAŁOŻONY EKWIPUNEK'),doll);
+ if(own){const link=button('Przejdź do ekwipunku',()=>{closeRankingProfile();showPage('inventory','Ekwipunek');},'profile-equipment-link');link.id='profileEquipmentLink';worn.append(link);}
+ else{
+  const sets=el('div','profile-sets');
+  for(const [loadout,label] of [['main','PvM'],['pvp','PvP']]){const b=button(label,()=>{wear(loadout);for(const other of sets.children)other.setAttribute('aria-pressed',String(other===b));},'profile-equipment-link');b.setAttribute('aria-pressed',String(loadout==='main'));sets.append(b);}
+  worn.append(sets);
+ }
+ layout.append(left,details,worn);return layout;
+}
+// Nakładka z jednym oknem; zamyka ją kliknięcie obok okna albo Escape.
+function openOverlay(overlayId,label){
+ document.getElementById(overlayId)?.remove();
+ const overlay=document.createElement('div');overlay.className='dbi-ranking-overlay';overlay.id=overlayId;
+ const box=document.createElement('div');box.className='dbi-ranking-dialog';box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-label',label);
+ const body=document.createElement('div');body.className='dbi-ranking-profile';
+ box.tabIndex=-1;box.append(body);overlay.append(box);document.body.append(overlay);
+ overlay.addEventListener('mousedown',e=>{if(e.target===overlay)overlay.remove();});box.focus();
+ overlay.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();overlay.remove();}});
+ return {overlay,body};
+}
+async function openGuildCard(guildId){
+ const {overlay,body}=openOverlay('dbiGuildCard','Wizytówka gildii');body.textContent='Pobieranie gildii…';
+ try{
+  const {guild}=await api.publicGuild(guildId);if(!overlay.isConnected)return;
+  const card=document.createElement('div');card.className='guild-card';
+  const title=document.createElement('h2');title.textContent=guild.name+' ['+(guild.tag??'—')+']';card.append(title);
+  for(const [label,value] of [['Poziom gildii',guild.level],['Członkowie',guild.member_count],['Przywódca',guild.leader_name??'—']]){const r=document.createElement('p'),b=document.createElement('strong');b.textContent=String(value);r.append(label+': ',b);card.append(r);}
+  body.replaceChildren(card);
+ }catch(e){if(overlay.isConnected)body.textContent='Nie udało się pobrać gildii: '+e.message;}
+}
+function openMessageDialog(p){
+ const {overlay,body}=openOverlay('dbiMessage','Wiadomość do '+p.name),form=document.createElement('form');form.className='profile-message';
+ const title=document.createElement('h2');title.textContent='Wiadomość do: '+p.name;
+ const subject=document.createElement('input');subject.maxLength=100;subject.required=true;subject.placeholder='Temat';subject.setAttribute('aria-label','Temat');
+ const text=document.createElement('textarea');text.maxLength=2000;text.required=true;text.rows=6;text.placeholder='Treść';text.setAttribute('aria-label','Treść');
+ const send=document.createElement('button');send.textContent='Wyślij';
+ const note=document.createElement('p');note.setAttribute('role','status');
+ form.append(title,subject,text,send,note);body.append(form);subject.focus();
+ form.onsubmit=async e=>{
+  e.preventDefault();send.disabled=true;
+  try{await api.sendMail(id(),p.id,subject.value,text.value);overlay.remove();$('gameStatus').textContent='Wiadomość wysłana.';}
+  catch(error){send.disabled=false;note.textContent={chat_muted:'Masz wyciszone konto.',rate_limited:'Za dużo wiadomości naraz. Spróbuj za minutę.'}[error.message]??'Nie udało się wysłać: '+error.message;}
+ };
+}
+// Własny profil: gildia, lokacja i techniki z serwera, statystyki i ekwipunek z bieżącego widoku gry.
+let ownProfile=null,ownProfileRequest=0;
+function renderOwnProfile(){
+ const p=view?.profile;if(!p)return;
+ const c=view.combat,shared=ownProfile?.id===id()?ownProfile:{};
+ $('ownProfile').replaceChildren(profileLayout({...shared,id:id(),name:p.name,level:p.level,race_id:p.race_id,avatar:p.avatar,
+  attributes:Object.fromEntries(['strength','speed','endurance','intelligence','ki'].map(key=>[key,c?.attributes?.[key]])),power:c?.extras?.power,
+  equipment:view.inventory?.items??[]},{own:true}));
+}
+async function refreshOwnProfile(){
+ const character=id();if(!character)return;
+ const request=++ownProfileRequest;
+ try{const {profile}=await api.publicProfile(character);if(request!==ownProfileRequest||character!==id())return;ownProfile=profile;renderOwnProfile();}
+ catch(e){if(request===ownProfileRequest)$('gameStatus').textContent='Nie udało się pobrać profilu: '+e.message;}
 }
 async function openRankingProfile(entry){
  if(currentPage!=='ranking'||!api.authenticated())return;
@@ -540,15 +629,14 @@ async function openRankingProfile(entry){
  const request=++rankingProfileRequest,character=id();
  const overlay=document.createElement('div');overlay.className='dbi-ranking-overlay';overlay.id='dbiRankModal';
  const box=document.createElement('div');box.className='dbi-ranking-dialog';box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-label','Podgląd profilu postaci');
- const close=document.createElement('button');close.className='dbi-ranking-close';close.type='button';close.setAttribute('aria-label','Zamknij profil');close.textContent='✕';
  const body=document.createElement('div');body.className='dbi-ranking-profile';body.textContent='Pobieranie profilu…';
- box.append(close,body);overlay.append(box);document.body.append(overlay);
+ box.tabIndex=-1;box.append(body);overlay.append(box);document.body.append(overlay);
  rankingOverlayKey=e=>{if(e.key==='Escape')closeRankingProfile();};document.addEventListener('keydown',rankingOverlayKey);
- overlay.addEventListener('mousedown',e=>{if(e.target===overlay)closeRankingProfile();});close.onclick=closeRankingProfile;close.focus();
+ overlay.addEventListener('mousedown',e=>{if(e.target===overlay)closeRankingProfile();});box.focus();
  const current=()=>request===rankingProfileRequest&&overlay.isConnected&&currentPage==='ranking'&&character===id()&&api.authenticated();
  try{
   const {profile:p}=await api.publicProfile(entry.id);if(!current())return;
-  body.replaceChildren(profileLayout(p));
+  body.replaceChildren(profileLayout(entry.id===id()?{...p,power:view?.combat?.extras?.power,attributes:view?.combat?.attributes??p.attributes}:p,{own:entry.id===id()}));
  }catch(e){if(current())body.textContent='Nie udało się pobrać profilu: '+e.message;}
 }
 let rankingRequest=0,rankingPage=1,rankingFilter={category:'exp',query:''};
@@ -566,7 +654,7 @@ async function refreshRanking(page=1){
   $('rankingRows').replaceChildren(...data.rows.map(entry=>{
    const tr=document.createElement('tr');
    for(const [index,value] of [entry.rank,entry.name,entry.guild_name?entry.guild_name+(entry.guild_tag?' ['+entry.guild_tag+']':''):'—',entry.level,entry.value].entries()){
-    const td=document.createElement('td');if(index===1){const button=document.createElement('button');button.type='button';button.className='dbi-ranking-name';button.textContent=entry.name;button.onclick=()=>void openRankingProfile(entry);td.append(button);}else td.textContent=String(value);tr.append(td);
+    const td=document.createElement('td');if(index===2&&entry.guild_id){const link=document.createElement('button');link.type='button';link.className='guild-link';link.textContent=String(value);link.onclick=()=>void openGuildCard(entry.guild_id);td.append(link);}else if(index===1){const button=document.createElement('button');button.type='button';button.className='dbi-ranking-name';button.textContent=entry.name;button.onclick=()=>void openRankingProfile(entry);td.append(button);}else td.textContent=String(value);tr.append(td);
    }
    return tr;
   }));
@@ -1062,7 +1150,7 @@ function statRows(target,rows,cls='dbi-stat-row'){
 function renderCharacterPanels(){
  const p=view.profile,c=view.combat,v=c?.vitals;
  const attributes=Object.keys(labels).slice(0,5).map(key=>[labels[key],c?.attributes?.[key]??null]);
- $('dashName').textContent=p.name;$('profileName').textContent=p.name;$('profileLevel').textContent='Poziom '+p.level;showAvatar($('profileAvatar'),p);$('avatarRemove').hidden=!p.avatar;$('avatarNote').textContent=p.avatar?'Portret postaci':'Brak wybranego awatara — wyświetlana jest pierwsza litera nicku.';
+ $('dashName').textContent=p.name;$('avatarRemove').hidden=!p.avatar;
  statRows('dashboardRows',[['Poziom',p.level],['Doświadczenie',p.experience],['Rasa',p.race_id],['Złoto',p.wallets?.gold],['Smocze monety',p.wallets?.dragon_coin],['Zeni',p.wallets?.zeni],['Punkty walki',p.dashboardMetrics?.battlePoints??'Niedostępne w API'],['Wygrane turnieje',p.dashboardMetrics?.tournaments??'Niedostępne w API'],['Wygrane pojedynki PvP',p.battleStats?.pvpWins??'Niedostępne w API'],['Punkty sławy',p.dashboardMetrics?.fame??'Niedostępne w API'],['Tytuł','Niedostępne w API'],['Pokonane bossy',p.battleStats?.bossWins??'Niedostępne w API'],['Zebrane smocze kule',p.dashboardMetrics?.dragonBalls??'Niedostępne w API'],['Zdobyte medale',p.dashboardMetrics?.medals??'Niedostępne w API'],['Osiągnięcia',p.dashboardMetrics?.achievements??'Niedostępne w API']],'dbi-dash-row');
  // Statystyki w układzie DBI_STAT_GROUPS z main: Podstawowe (z Mocą), Aktywne i Pasywne.
  const x=c?.extras??{},b=c?.bonuses??{};
@@ -1085,16 +1173,8 @@ function renderCharacterPanels(){
  for(const [key,label,per,unit] of spiritDefs){const rank=Math.min(5,Math.max(0,Math.floor(Number(spirit[key])||0)));if(rank>0)passive.push([label,(key==='boss'||key==='merchant'?'−':'+')+displayNumber(rank*per)+unit]);}
  const fill=(target,rows)=>{if(rows.length)statRows(target,rows);else{const empty=document.createElement('p');empty.className='dbi-stat-empty';empty.textContent='Brak statystyk w tej kategorii.';$(target).replaceChildren(empty);}};
  fill('statsBase',baseRows);fill('statsActive',active);fill('statsPassive',passive);
- statRows('profile',baseRows,'profile-attribute');
- // Profil jak w main: pięć slotów umiejętności pod atrybutami.
- $('profileSkills').replaceChildren(...Array.from({length:5},()=>Object.assign(document.createElement('div'),{className:'profile-skill-slot',title:'Slot umiejętności'})));
- $('profileSkills').className='profile-skill-slots';
- const equipment=$('profileEquipment');equipment.replaceChildren();
- for(const slot of slots){const item=(view.inventory.items??[]).find(i=>i.equipment_slot==='main:'+slot),caption=equipmentNames[slot]??slot;
-  const cell=wornItemCell(item,slot,item?.definition?.name??caption);
-  cell.classList.add('profile-eq-slot');cell.onclick=()=>showPage('inventory','Ekwipunek');equipment.append(cell);}
+ renderOwnProfile();
 }
-$('profileEquipmentLink').onclick=()=>showPage('inventory','Ekwipunek');
 const dashSprite=new Image(),dashDirections=[[0,'Przód'],[3,'Prawo'],[1,'Tył'],[2,'Lewo']];let dashDirection=0;
 function drawDash(){const canvas=$('dbiDashSprite'),ctx=canvas.getContext('2d');ctx.clearRect(0,0,240,280);ctx.imageSmoothingEnabled=false;if(dashSprite.naturalWidth)ctx.drawImage(dashSprite,0,dashDirections[dashDirection][0]*96,80,96,30,12,180,252);else{ctx.fillStyle='#d2a95c';ctx.textAlign='center';ctx.fillText('Model niedostępny',120,140);}$('dbiDashDirection').textContent=dashDirections[dashDirection][1];}
 function rotateDash(delta){dashDirection=(dashDirection+delta+4)%4;drawDash();}

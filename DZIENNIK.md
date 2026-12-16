@@ -22,6 +22,14 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-16 — Claude — poprawki profilu po uwagach
+- Bez ✕ (zamyka klik obok lub Escape), odstęp przed Lokalizacją, mniejsze przyciski, profil bez przewijania (sprawdzone 1366×660 i 1920×950).
+
+### 2026-12-16 — Claude — nowy profil postaci (etap 1 z 3)
+- Profil własny i cudzy z jednego układu (play.mjs profileLayout); wizytówka gildii (GET /community/guild/:id); poczta gracz→gracz (POST /characters/:id/mail/send, 5/min na konto); zaproszenie do gildii po ID; nazwa postaci max 20. Sprawdzone na kopii, npm test i testy bazy przeszły.
+- Wgraj/Usuń avatar przeniesione do Ustawień.
+- Decyzje użytkownika: znajomi za zgodą (etap 2); tytuł z przedmiotu odblokowany na stałe, wybór w Ustawieniach (etap 3).
+
 ### 2026-12-16 — Claude — POSTAĆ → Ustawienia (pusta strona)
 - play.mjs: Ustawienia dopisywane po menuGroups, więc zawsze ostatnie; nowe pozycje dodawać w menuGroups. Treść zdecyduje użytkownik.
 - npm test 586/586; obejrzane na kopii.

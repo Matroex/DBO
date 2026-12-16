@@ -1,4 +1,5 @@
 import {grantItem,defaultBagCapacity} from '../inventory/repository.mjs';
+import {chatText} from './chat.mjs';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export async function characterInbox(pool,accountId,id,page=1){
  if(typeof id!=='string'||!uuid.test(id)||!Number.isSafeInteger(page)||page<1||page>1000000)throw Error('invalid_request');
@@ -24,6 +25,28 @@ export async function deliverMail(client,{recipientId,senderId=null,senderLabel,
  if(senderId!==null&&(typeof senderId!=='string'||!uuid.test(senderId)))throw Error('invalid_request');
  const {rows:[message]}=await client.query('INSERT INTO character_mail(recipient_id,sender_id,sender_label,subject,body,attachment) VALUES($1,$2,$3,$4,$5,$6::jsonb) RETURNING id,created_at',[recipientId,senderId,senderLabel,subject,body,attachment===null?null:JSON.stringify(attachment)]);
  return message;
+}
+
+// Wiadomość od gracza do gracza (przycisk na cudzym profilu). Bez załączników.
+export async function sendPlayerMail(pool,accountId,id,input){
+ const subject=chatText(input?.subject),body=typeof input?.body==='string'?input.body.trim():'';
+ // Treść może mieć nowe linie i tabulatory; inne znaki sterujące (np. NUL) odrzuciłaby baza.
+ if(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u202A-\u202E\u2066-\u2069]/.test(body))throw Error('invalid_request');
+ if(typeof id!=='string'||!uuid.test(id)||typeof input?.recipientId!=='string'||!uuid.test(input.recipientId)||!subject||subject.length>100||!body||body.length>2000)throw Error('invalid_request');
+ const c=await pool.connect();
+ try{
+  await c.query('BEGIN');
+  // Blokada konta serializuje wysyłki, więc limitu nie da się obejść równoległymi żądaniami.
+  const {rows:[account]}=await c.query('SELECT muted_until>now() AS muted FROM accounts WHERE id=$1 FOR UPDATE',[accountId]);
+  const {rows:[own]}=await c.query('SELECT name FROM characters WHERE id=$1 AND account_id=$2 AND deleted_at IS NULL',[id,accountId]);
+  if(!own)throw Error('not_found');
+  if(account?.muted)throw Error('chat_muted');
+  if(input.recipientId.toLowerCase()===id.toLowerCase()||!(await c.query('SELECT 1 FROM characters WHERE id=$1 AND deleted_at IS NULL',[input.recipientId])).rowCount)throw Error('invalid_request');
+  const {rows:[sent]}=await c.query("SELECT count(DISTINCT m.created_at)::int AS n FROM character_mail m JOIN characters s ON s.id=m.sender_id WHERE (s.account_id=$1 OR s.deleted_account_id=$1) AND m.created_at>now()-interval '1 minute'",[accountId]);
+  if(sent.n>=5)throw Error('rate_limited');
+  await deliverMail(c,{recipientId:input.recipientId,senderId:id,senderLabel:own.name,subject,body});
+  await c.query('COMMIT');return {sent:true};
+ }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
 
 export async function claimMailAttachment(pool,accountId,id,messageId){

@@ -13,7 +13,7 @@ function moderationDialog(api,changed){
  const info=make('p'),status=make('p',{className:'chat-status'});status.setAttribute('role','status');
  const minutes=make('select',{},...[[10,'10 minut'],[60,'1 godzina'],[1440,'24 godziny'],[10080,'7 dni'],[0,'zdejmij wyciszenie']].map(([value,label])=>make('option',{value,textContent:label})));
  minutes.setAttribute('aria-label','Czas wyciszenia');
- const reason=field('Powód blokady',{maxLength:200}),name=field('Nowa nazwa postaci',{maxLength:64}),guildName=field('Nowa nazwa gildii',{maxLength:30}),guildTag=field('Skrót',{maxLength:5,size:5});
+ const reason=field('Powód blokady',{maxLength:200}),name=field('Nowa nazwa postaci',{maxLength:20}),guildName=field('Nowa nazwa gildii',{maxLength:30}),guildTag=field('Skrót',{maxLength:5,size:5});
  const show=state=>{
   target=state.characterId;
   info.textContent=[state.name,state.guild?'gildia: '+state.guild.name+' ['+state.guild.tag+']':'bez gildii',state.bannedAt?'ZABLOKOWANE: '+state.banReason:'konto aktywne',state.mutedUntil?'wyciszone do '+new Date(state.mutedUntil).toLocaleString('pl-PL'):'czat włączony',state.hasAvatar?'ma avatar':'bez avatara'].join(' · ');

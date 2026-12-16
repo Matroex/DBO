@@ -202,7 +202,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
  const chat=service?chatHandler(service,pool):null;
  const moderation=service?moderationHandler(service,pool):null;
  const gmCharacterTools=service?gmCharacterToolsHandler(service,pool):null;
- const ranking=service?rankingHandler(service,pool):null;
+ const ranking=service?rankingHandler(service,pool,{loadMaps:async()=>await worldAdapters?.loadMaps?.()??[]}):null;
  const market=service?marketHandler(service,pool):null;
  const arena=service?arenaHandler(service,pool):null;
  const tournament=service?tournamentHandler(service,pool):null;

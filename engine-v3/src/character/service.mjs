@@ -53,7 +53,7 @@ export class CharacterService {
  async create(accountId,input){
   if(!input||typeof input.name!=='string'||typeof input.raceId!=='string'||(input.childCode!==undefined&&typeof input.childCode!=='string'))throw Error('invalid_character');
   const name=input.name.trim(),childCode=(input.childCode??'').trim();
-  if(name.length<3||name.length>64||childCode.length>256)throw Error('invalid_character');
+  if(name.length<3||name.length>20||childCode.length>256)throw Error('invalid_character');
   const db=await this.pool.connect();
   try{
    await db.query('BEGIN');

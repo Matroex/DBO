@@ -5040,3 +5040,57 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 .npc-goal-row{display:block}
 .npc-goal .quest-reward-icon{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;margin-right:5px;vertical-align:middle}
 .npc-goal .quest-reward-icon img{width:26px;height:26px;object-fit:contain}
+
+/* Profil postaci: nick i fakty z lewej, statystyki jako linie, bez ikon w nagłówkach. */
+.character-profile-layout h2::before,
+.character-profile-layout .profile-worn>h2::before,
+.character-profile-layout .profile-equipment-link::before,
+.character-profile-layout .profile-worn .profile-equipment-link::before{content:none}
+.character-profile-layout h2.profile-nick{justify-content:center;font-size:clamp(17px,1.35vw,24px);overflow-wrap:anywhere;min-width:0}
+.character-profile-layout .profile-portrait .character-portrait-frame:not(:has(img)){height:220px;flex:0 0 auto}
+.character-profile-layout .profile-attributes{gap:0}
+.character-profile-layout .profile-attribute{min-height:40px;padding:6px 4px;border:0;border-bottom:1px solid #95663c80;border-radius:0;background:none;box-shadow:none}
+.profile-facts{margin-top:10px}
+.profile-facts .profile-attribute strong{white-space:normal;overflow-wrap:anywhere;text-align:right;font-size:15px}
+.guild-link{padding:0;border:0;background:none;color:#9dcfff;font:inherit;text-decoration:underline;cursor:pointer}
+.profile-actions{display:grid;justify-items:center;gap:4px;margin-top:clamp(12px,5vh,56px)}
+.profile-actions button,.profile-message button{padding:4px 12px;border:1px solid #95663c;border-radius:3px;background:linear-gradient(180deg,#18314b,#10233a 58%,#0c1c30);color:#ffe1a4;font:700 12px/1.3 Georgia,serif;text-shadow:0 1px 2px #000;cursor:pointer}
+.profile-actions button{min-height:0;width:min(100%,190px)}
+.profile-actions button:not(:disabled):hover,.profile-message button:hover{border-color:#f29a37;color:#fff2d3}
+.profile-actions button:disabled{opacity:.45;cursor:default}
+.profile-note{margin:0;font-size:12px;color:#c6d8e7;min-height:1em}
+.profile-friends{margin-top:auto;padding:10px;border:1px solid #567290;border-radius:10px;background:#0c1c30;min-height:110px}
+.character-profile-layout .profile-actions+.profile-friends{margin-top:auto}
+.profile-friends h3{margin:0 0 8px;color:#ffe1a4;font-size:14px}
+.profile-friends p{margin:0;color:#91adbd;font-size:12px}
+.character-profile-layout .profile-skills{margin-top:auto}
+.profile-skill-slot{overflow:hidden;display:flex;align-items:center;justify-content:center}
+.profile-skill-slot img{width:100%;height:100%;object-fit:contain}
+.profile-skill-slot span{font-size:10px;text-align:center;overflow-wrap:anywhere;color:#dbe7ef;padding:2px}
+.profile-sets{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.profile-sets button[aria-pressed=false]{filter:grayscale(.8) brightness(.7)}
+.guild-card,.profile-message{display:grid;gap:10px;max-width:420px;margin:auto;color:#e9e2d4}
+.profile-message input,.profile-message textarea{padding:10px;background:#24333b;border:1px solid #77643d;border-radius:5px;color:#fff;font:inherit}
+#dbiGuildCard .dbi-ranking-dialog,#dbiMessage .dbi-ranking-dialog{width:min(520px,100%)}
+#dbiGuildCard,#dbiMessage{z-index:20001}
+
+/* Cały profil ma się mieścić na ekranie: wymiary zależą od wysokości okna, nie tylko szerokości. */
+.character-profile-layout .profile-attribute{min-height:clamp(26px,4.2vh,40px);padding-block:2px}
+.character-profile-layout .profile-location{margin-top:clamp(12px,3vh,28px);border-top:1px solid #95663c80}
+.character-profile-layout .profile-portrait .character-portrait-frame:not(:has(img)){height:clamp(96px,22vh,220px);padding:8px}
+.character-profile-layout .profile-portrait .character-portrait-frame:has(img){max-width:min(172px,24vh)}
+.character-profile-layout .character-avatar-fallback{width:min(138px,62%,15vh);font-size:clamp(32px,8vh,72px)}
+.character-profile-layout .profile-friends{min-height:clamp(56px,11vh,110px)}
+.character-profile-layout .profile-worn .eq-doll{width:min(100%,450px,calc((100vh - 370px) * .506));min-width:160px}
+.character-profile-layout .profile-equipment-link{min-height:34px;margin-top:8px;font-size:13px}
+.dbi-ranking-overlay{padding:8px}
+.dbi-ranking-dialog{max-width:1300px;width:calc(100% - 96px);max-height:calc(100vh - 16px);padding:10px}
+.dbi-ranking-dialog:focus{outline:none}
+.dbi-ranking-profile .character-profile-layout .profile-worn .eq-doll{width:min(100%,450px,calc((100vh - 250px) * .506))}
+@media(min-width:900px){
+  .dbi-ranking-profile .character-profile-layout{grid-template-columns:minmax(220px,.8fr) minmax(280px,1.1fr) minmax(260px,1fr)}
+  .dbi-ranking-profile .character-profile-layout .profile-worn{grid-column:auto}
+}
+.character-profile-layout .character-profile-card{margin:0}
+.character-profile-layout .profile-worn>h2{font-size:clamp(15px,1.15vw,21px);white-space:nowrap}
+@media(max-width:760px){.dbi-ranking-dialog{width:calc(100% - 32px)}}

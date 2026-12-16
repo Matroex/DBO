@@ -44,7 +44,7 @@ export async function moderate(pool,actorId,input){
   }else if(action==='remove_avatar'){
    await c.query('DELETE FROM character_avatars WHERE character_id=$1',[characterId]);
   }else if(action==='rename_character'){
-   const name=named(input.name,3,64);Object.assign(details,{from:target.name,to:name});
+   const name=named(input.name,3,20);Object.assign(details,{from:target.name,to:name});
    await c.query('UPDATE characters SET name=$2 WHERE id=$1',[characterId,name]);
    await c.query('UPDATE chat_messages SET sender_name=$2 WHERE character_id=$1',[characterId,name]);
   }else if(action==='rename_guild'){

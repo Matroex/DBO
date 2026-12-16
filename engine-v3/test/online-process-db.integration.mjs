@@ -542,6 +542,8 @@ async function checkBrowser(base,snapshot,pool,playerId){
    assert.ok(image.width>=frame.width-4&&image.height>=frame.height-4&&Math.abs(image.width-image.height)<2&&image.width<=170.5,JSON.stringify({width,frame,image}));
   }
   await page.setViewportSize(size);
+  // Wgrywanie i usuwanie avatara jest w Ustawieniach.
+  await page.getByRole('button',{name:'Ustawienia',exact:true}).click();
   await confirmTwice(page.locator('#avatarRemove'));
   await page.getByText('Usunięto avatar.',{exact:true}).waitFor();
   assert.equal(await page.locator('#hudAvatar img,#profileAvatar img').count(),0);

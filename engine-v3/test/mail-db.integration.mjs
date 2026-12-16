@@ -5,7 +5,8 @@ import {randomUUID} from 'node:crypto';
 import {AuthService} from '../src/auth/service.mjs';
 import {CharacterService} from '../src/character/service.mjs';
 import {sendGmMail,gmMailCatalog} from '../src/character/gm-mail.mjs';
-import {characterInbox,markMailRead,claimMailAttachment} from '../src/character/mail.mjs';
+import {characterInbox,markMailRead,claimMailAttachment,sendPlayerMail} from '../src/character/mail.mjs';
+import {publicCharacterProfile,publicGuild} from '../src/character/ranking-http.mjs';
 import {grantGmItem} from '../src/character/gm-items.mjs';
 import {getGmHistory,getGmStats,setGmStat} from '../src/character/gm-stats.mjs';
 import {getGmInventory,editGmInventory} from '../src/character/gm-inventory.mjs';
@@ -130,5 +131,28 @@ test('GM mail authorization, private inbox and concurrent attachment claims',asy
   await assert.rejects(sendGmMail(pool,gm.id,mailOperation),/forbidden/);
   await assert.rejects(getGmInventory(pool,gm.id,hero.id),/forbidden/);
   await assert.rejects(editGmInventory(pool,gm.id,edit),/forbidden/);
+ }finally{await pool.end();}
+});
+
+test('player mail is limited per account and the public guild card exposes no internals',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ try{
+  const auth=new AuthService(pool),chars=new CharacterService(pool),suffix=Date.now().toString(36);
+  const a=await auth.register('pm_a_'+suffix,'test-password'),b=await auth.register('pm_b_'+suffix,'test-password');
+  const from=await chars.create(a.id,{name:'PmA '+suffix,raceId:'saiyan'}),to=await chars.create(b.id,{name:'PmB '+suffix,raceId:'saiyan'});
+  const input={recipientId:to.id,subject:'Cześć',body:'linia 1\nlinia 2'};
+  await assert.rejects(sendPlayerMail(pool,b.id,from.id,input),/not_found/);
+  await assert.rejects(sendPlayerMail(pool,a.id,from.id,{...input,recipientId:from.id}),/invalid_request/);
+  await assert.rejects(sendPlayerMail(pool,a.id,from.id,{...input,body:'a\u0000b'}),/invalid_request/);
+  // Wysyłka grupowa gildii to jeden insert, więc liczy się jako jedna wiadomość.
+  await pool.query("INSERT INTO character_mail(recipient_id,sender_id,sender_label,subject,body) SELECT $1,$2,'g','g','g' FROM generate_series(1,6)",[from.id,from.id]);
+  const results=await Promise.allSettled(Array.from({length:7},()=>sendPlayerMail(pool,a.id,from.id,input)));
+  assert.equal(results.filter(r=>r.status==='fulfilled').length,4);
+  assert.equal((await characterInbox(pool,b.id,to.id)).messages.length,4);
+  const {profile}=await publicCharacterProfile(pool,to.id);
+  assert.equal(profile.name,to.name);assert.equal(profile.account_id,undefined);
+  const {rows:[guild]}=await pool.query("INSERT INTO guilds(name,tag,leader_id,notes,message) VALUES($1,'PM',$2,'sekret','sekret') RETURNING id",['Gildia '+suffix,from.id]);
+  assert.deepEqual(Object.keys((await publicGuild(pool,guild.id)).guild).sort(),['leader_name','level','member_count','name','tag']);
+  await pool.query('DELETE FROM guilds WHERE id=$1',[guild.id]);
  }finally{await pool.end();}
 });

@@ -16,31 +16,45 @@ export async function characterRanking(pool,{category='exp',query='',page=1}={})
   const alias=Object.hasOwn(counters,category)?counters[category]:null;
   const counterJoin=alias?" LEFT JOIN character_dashboard_metrics "+alias+" ON "+alias+".character_id=c.id AND "+alias+".metric='"+category+"'":"";
   const spiritJoin=category==='spirit'?" LEFT JOIN character_spirit_progress s ON s.character_id=c.id":"";
-  const {rows}=await c.query(`WITH ranked AS (SELECT c.id,c.name,c.level,c.race_id,g.name AS guild_name,g.tag AS guild_tag,(${metric})::text AS value,row_number() OVER (ORDER BY ${order},lower(c.name),c.id)::text AS rank FROM characters c${battleJoin}${counterJoin}${spiritJoin} LEFT JOIN guild_members m ON m.character_id=c.id LEFT JOIN guilds g ON g.id=m.guild_id WHERE c.deleted_at IS NULL) SELECT * FROM ranked WHERE $1='' OR strpos(lower(name),lower($1))>0 ORDER BY rank::bigint LIMIT 20 OFFSET $2`,[query,(page-1)*20]);
+  const {rows}=await c.query(`WITH ranked AS (SELECT c.id,c.name,c.level,c.race_id,g.id AS guild_id,g.name AS guild_name,g.tag AS guild_tag,(${metric})::text AS value,row_number() OVER (ORDER BY ${order},lower(c.name),c.id)::text AS rank FROM characters c${battleJoin}${counterJoin}${spiritJoin} LEFT JOIN guild_members m ON m.character_id=c.id LEFT JOIN guilds g ON g.id=m.guild_id WHERE c.deleted_at IS NULL) SELECT * FROM ranked WHERE $1='' OR strpos(lower(name),lower($1))>0 ORDER BY rank::bigint LIMIT 20 OFFSET $2`,[query,(page-1)*20]);
   await c.query('COMMIT');return {category,page,pageSize:20,...counts,rows};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
-export async function publicCharacterProfile(pool,id){
+export async function publicCharacterProfile(pool,id,{loadMaps}={}){
  if(typeof id!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id))throw Error('invalid_request');
- const {rows:[profile]}=await pool.query("SELECT c.id,c.name,c.race_id,c.level,c.experience::text,g.name AS guild_name,g.tag AS guild_tag,COALESCE(s.level,1) AS spirit_level,(SELECT count(*)::text FROM battle_records b WHERE b.character_id=c.id AND b.mode='boss' AND b.outcome='win') AS boss_wins,(SELECT count(*)::text FROM battle_records b WHERE b.character_id=c.id AND b.mode='pvp' AND b.outcome='win') AS pvp_wins FROM characters c LEFT JOIN guild_members m ON m.character_id=c.id LEFT JOIN guilds g ON g.id=m.guild_id LEFT JOIN character_spirit_progress s ON s.character_id=c.id WHERE c.id=$1 AND c.deleted_at IS NULL",[id]);
+ const {rows:[profile]}=await pool.query("SELECT c.id,c.name,c.race_id,c.level,c.experience::text,g.id AS guild_id,(SELECT sha256 FROM character_avatars v WHERE v.character_id=c.id) AS avatar,(SELECT d.data->>'name' FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='race' AND d.definition_id=c.race_id) AS race_name,(SELECT map_id FROM character_world_location w WHERE w.character_id=c.id) AS map_id,g.name AS guild_name,g.tag AS guild_tag,COALESCE(s.level,1) AS spirit_level,(SELECT count(*)::text FROM battle_records b WHERE b.character_id=c.id AND b.mode='boss' AND b.outcome='win') AS boss_wins,(SELECT count(*)::text FROM battle_records b WHERE b.character_id=c.id AND b.mode='pvp' AND b.outcome='win') AS pvp_wins FROM characters c LEFT JOIN guild_members m ON m.character_id=c.id LEFT JOIN guilds g ON g.id=m.guild_id LEFT JOIN character_spirit_progress s ON s.character_id=c.id WHERE c.id=$1 AND c.deleted_at IS NULL",[id]);
  if(!profile)throw Error('not_found');
  // Podgląd profilu jak w main (renderCharacterProfile w trybie tylko do odczytu): atrybuty i założony zestaw główny.
  const {rows:stats}=await pool.query("SELECT stat_id,value FROM character_stats WHERE character_id=$1 AND stat_id IN ('strength','speed','endurance','intelligence','ki')",[id]);
  profile.attributes=Object.fromEntries(stats.map(r=>[r.stat_id,Number(r.value)]));
- const {rows:worn}=await pool.query("SELECT i.definition_id,i.quality_id,i.upgrade_level,i.quantity,i.attributes,i.equipment_slot,d.data FROM inventory_items i JOIN content_revisions r ON r.status='published' JOIN content_definitions d ON d.revision_id=r.id AND d.kind='item' AND d.definition_id=i.definition_id WHERE i.character_id=$1 AND i.equipment_slot LIKE 'main:%'",[id]);
+ const {rows:worn}=await pool.query("SELECT i.definition_id,i.quality_id,i.upgrade_level,i.quantity,i.attributes,i.equipment_slot,d.data FROM inventory_items i JOIN content_revisions r ON r.status='published' JOIN content_definitions d ON d.revision_id=r.id AND d.kind='item' AND d.definition_id=i.definition_id WHERE i.character_id=$1 AND (i.equipment_slot LIKE 'main:%' OR i.equipment_slot LIKE 'pvp:%')",[id]);
  const rules=worn.length?await loadItemViewRules(pool):{};
- profile.equipment=worn.map(({data,...row})=>{const view=itemTooltipView(rules,row,data);return {...row,definition:itemDefinitionView(data),...(view?{view}:{})};});
- return {profile};
+ const {map_id:mapId,...shown}=profile;
+ const maps=mapId&&loadMaps?await loadMaps():[];
+ shown.location=maps.find(m=>m.id===mapId)?.name??null;
+ // shortcut: „najsilniejsze” = największe bazowe obrażenia, potem poziom; ulepszenia technik nie są liczone.
+ const {rows:known}=await pool.query("SELECT t.technique_id AS id,t.level,d.data->>'name' AS name FROM character_techniques t JOIN content_revisions r ON r.status='published' JOIN content_definitions d ON d.revision_id=r.id AND d.kind='technique' AND d.definition_id=t.technique_id WHERE t.character_id=$1 ORDER BY COALESCE((d.data->>'baseDamage')::numeric,0) DESC,t.level DESC,t.technique_id LIMIT 5",[id]);
+ shown.techniques=known;
+ shown.equipment=worn.map(({data,...row})=>{const view=itemTooltipView(rules,row,data);return {...row,definition:itemDefinitionView(data),...(view?{view}:{})};});
+ return {profile:shown};
 }
-export function rankingHandler(auth,pool){
+// „Reklama” gildii dla obcych: tylko publiczne informacje, żadnych akcji ani wiadomości wewnętrznych.
+export async function publicGuild(pool,id){
+ if(typeof id!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id))throw Error('invalid_request');
+ const {rows:[guild]}=await pool.query('SELECT g.name,g.tag,g.level,l.name AS leader_name,(SELECT count(*)::int FROM guild_members m WHERE m.guild_id=g.id) AS member_count FROM guilds g LEFT JOIN characters l ON l.id=g.leader_id WHERE g.id=$1',[id]);
+ if(!guild)throw Error('not_found');
+ return {guild};
+}
+export function rankingHandler(auth,pool,{loadMaps}={}){
  return async(req,path)=>{
   const profileMatch=/^\/api\/v1\/community\/profile\/([0-9a-f-]{36})$/i.exec(path);
-  if(path!=='/api/v1/community/ranking'&&!profileMatch)return null;
-  const method=profileMatch?'GET':'POST';
+  const guildMatch=/^\/api\/v1\/community\/guild\/([0-9a-f-]{36})$/i.exec(path);
+  if(path!=='/api/v1/community/ranking'&&!profileMatch&&!guildMatch)return null;
+  const method=profileMatch||guildMatch?'GET':'POST';
   if(req.method!==method)return {status:405,headers:{Allow:method},body:{error:'method_not_allowed'}};
   const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
   if(!token||!await auth.authenticate(token))return {status:401,body:{error:'unauthorized'}};
-  if(profileMatch){try{return {status:200,body:await publicCharacterProfile(pool,profileMatch[1])};}catch(e){if(e.message==='not_found')return {status:404,body:{error:e.message}};if(e.message==='invalid_request')return {status:400,body:{error:e.message}};throw e;}}
+  if(profileMatch||guildMatch){try{return {status:200,body:profileMatch?await publicCharacterProfile(pool,profileMatch[1],{loadMaps}):await publicGuild(pool,guildMatch[1])};}catch(e){if(e.message==='not_found')return {status:404,body:{error:e.message}};if(e.message==='invalid_request')return {status:400,body:{error:e.message}};throw e;}}
   let input;
   try{
    if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']??''))throw Error();

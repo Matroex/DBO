@@ -90,6 +90,8 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=n
   changeGuildInvite:(id,action,targetId)=>post(character(id,'/guild/invites'),{action,targetId}),
   guildMembers:id=>request(character(id,'/guild/members')),
   changeGuildMember:(id,action,targetId,permissions)=>post(character(id,'/guild/members'),{action,...(targetId?{targetId}:{}),...(permissions?{permissions}:{})}),
+  publicGuild:id=>request('/community/guild/'+encodeURIComponent(id)),
+  sendMail:(id,recipientId,subject,body)=>request(character(id,'/mail/send'),{method:'POST',body:{recipientId,subject,body}}),
   publicProfile:id=>request('/community/profile/'+encodeURIComponent(id)),
   tournament:id=>request(character(id,'/tournament')),
   enrollTournament:(id,category,expectedRevisionId)=>post(character(id,'/tournament/enroll'),{category,expectedRevisionId}),
