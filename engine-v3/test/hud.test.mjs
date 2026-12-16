@@ -9,6 +9,8 @@ test('the header bar shows one activity with its remaining time and button',()=>
  assert.equal(currentActivity({training:{...job,ready:true,parameters:{}}},{},now).button,'Odbierz');
  assert.equal(currentActivity({spirit:{session:{...job,status:'active'}}},{},now).kind,'spirit');
  assert.equal(currentActivity({},{battle:{status:'running'}},now).button,'Zakończ');
+ const fight=currentActivity({},{battle:{status:'running',started:now-3*3600000,maxDurationMs:12*3600000}},now);
+ assert.deepEqual([fight.time,fight.progress],['09:00:00',0.25]);
  assert.equal(currentActivity({},{battle:{status:'finished',lootClaimed:false,pendingLoot:[1]}},now).kind,'loot');
  assert.equal(currentActivity({},{battle:{status:'finished',lootClaimed:true,pendingLoot:[1]}},now).kind,'idle');
 });

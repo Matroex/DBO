@@ -14,7 +14,11 @@ export function currentActivity(view,world,now=Date.now(),labels={}){
   const done=Date.parse(s.ends_at)<=now;
   return {kind:'spirit',text:'Rozwój duchowy',time:done?'zakończony':clock(Date.parse(s.ends_at)-now),progress:done?1:share(s,now),button:done?'Odbierz':'Zakończ'};
  }
- if(b?.status==='running')return {kind:'battle',text:'Walka',time:'trwa',progress:1,button:'Zakończ'};
+ if(b?.status==='running'){
+  // Walka ma limit (domyślnie 12 h) liczony od startu; wieża ręczna nie ma go w danych.
+  const left=b.maxDurationMs&&!b.manualTower?b.started+b.maxDurationMs-now:null;
+  return {kind:'battle',text:'Walka',time:left===null?'trwa':clock(left),progress:left===null?1:Math.max(0,Math.min(1,1-left/b.maxDurationMs)),button:'Zakończ'};
+ }
  if(b?.status==='finished'&&!b.lootClaimed&&b.pendingLoot?.length)return {kind:'loot',text:'Walka zakończona',time:'łup czeka',progress:1,button:'Odbierz'};
  return {kind:'idle',text:'Postać odpoczywa',time:'',progress:0,button:''};
 }

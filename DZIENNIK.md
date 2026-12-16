@@ -22,6 +22,12 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-16 — Claude — CI d9f1484: chwiejny pomiar avatara w teście przeglądarkowym
+- Test mierzył element, który profil właśnie przerysował. Teraz czeka na warunek. Lokalnie 3 z 4 przebiegów zielone; czwarty padł na logowaniu do kreatora (niezmieniany, przyczyna nieznana).
+
+### 2026-12-16 — Claude — odliczanie walki na pasku
+- Walka pokazuje, ile zostało z limitu 12 h (started + maxDurationMs z widoku walki). npm test 587/587, lokalna gra przebudowana.
+
 ### 2026-12-16 — Claude — górny pasek (etap 2 z 2)
 - Pasek aktywności (trening / rozwój duchowy / walka) z przyciskiem, guziki Discord, czat wł./wył. z czerwonym licznikiem, poczta z licznikiem (public/hud.mjs). Własny profil przerysowuje się tylko przy zmianie danych.
 - npm test 587/587, test przeglądarkowy 1/1, podgląd w grze; lokalna gra przebudowana.

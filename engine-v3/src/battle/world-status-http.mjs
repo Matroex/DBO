@@ -9,7 +9,7 @@ export function publicWorldStatus(row,now=Date.now()){
  const s=row.state;
  return {id:row.id,encounterId:row.encounter_id,status:row.status,version:String(row.version),
   ...(s.manualTower?{manualTower:manualTowerView(s.manualTower)}:s.mode==='dungeon'?{dungeon:dungeonProgress(s.dungeonStage)}:{}),
-  started:s.started,processedThrough:s.processedThrough,outcome:s.outcome??null,kills:s.kills,
+  started:s.started,maxDurationMs:s.clockRules?.maxDurationMs??WORLD_CLOCK.maxDurationMs,processedThrough:s.processedThrough,outcome:s.outcome??null,kills:s.kills,
   ...(row.status==='running'&&!s.manualTower&&s.nextHeroAttack===s.started+WORLD_CLOCK.firstHeroAttackMs
    ?{openingAttackInMs:Math.max(0,s.nextHeroAttack-now)}:{}),
   // Zaległość np. po wyłączeniu serwera: okno walki pokazuje wtedy nadrabianie zamiast starego stanu jako bieżącego.

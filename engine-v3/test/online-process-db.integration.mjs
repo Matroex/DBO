@@ -539,8 +539,11 @@ async function checkBrowser(base,snapshot,pool,playerId){
   const size=page.viewportSize();
   for(const [width,height] of [[size.width,size.height],[390,844],[900,800]]){
    await page.setViewportSize({width,height});
-   const [frame,image]=await Promise.all(['.character-portrait-frame:has(#profileAvatar)','#profileAvatar img'].map(s=>page.locator(s).boundingBox()));
-   assert.ok(image.width>=frame.width-4&&image.height>=frame.height-4&&Math.abs(image.width-image.height)<2&&image.width<=170.5,JSON.stringify({width,frame,image}));
+   // Profil przerysowuje się po dociągnięciu danych, więc warunek sprawdzamy aż się spełni, zawsze na aktualnych elementach.
+   await page.waitForFunction(()=>{
+    const frame=document.querySelector('.character-portrait-frame:has(#profileAvatar)')?.getBoundingClientRect(),image=document.querySelector('#profileAvatar img')?.getBoundingClientRect();
+    return !!frame&&!!image&&image.width>=frame.width-4&&image.height>=frame.height-4&&Math.abs(image.width-image.height)<2&&image.width<=170.5;
+   });
   }
   await page.setViewportSize(size);
   // Wgrywanie i usuwanie avatara jest w Ustawieniach.
