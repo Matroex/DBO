@@ -1,4 +1,5 @@
 import {friendsOf} from './friends.mjs';
+import {activeTitleName} from './titles.mjs';
 import {itemTooltipView,loadItemViewRules,itemDefinitionView} from '../inventory/item-view.mjs';
 const metrics={exp:'c.experience',level:'c.level',bosses:"COALESCE(b.wins,0)",pvpWins:"COALESCE(b.wins,0)",spirit:"COALESCE(s.level,1)",battlePoints:"COALESCE(bp.value,0)",fame:"COALESCE(fm.value,500)",tournaments:"COALESCE(tw.value,0)",dragonBalls:"COALESCE(db.value,0)",medals:"COALESCE(md.value,0)",achievements:"COALESCE(ac.value,0)"};
 export async function characterRanking(pool,{category='exp',query='',page=1}={}){
@@ -37,6 +38,7 @@ export async function publicCharacterProfile(pool,id,{loadMaps}={}){
  const {rows:known}=await pool.query("SELECT t.technique_id AS id,t.level,d.data->>'name' AS name FROM character_techniques t JOIN content_revisions r ON r.status='published' JOIN content_definitions d ON d.revision_id=r.id AND d.kind='technique' AND d.definition_id=t.technique_id WHERE t.character_id=$1 ORDER BY COALESCE((d.data->>'baseDamage')::numeric,0) DESC,t.level DESC,t.technique_id LIMIT 5",[id]);
  shown.techniques=known;
  shown.friends=await friendsOf(pool,id);
+ shown.title=await activeTitleName(pool,id);
  shown.equipment=worn.map(({data,...row})=>{const view=itemTooltipView(rules,row,data);return {...row,definition:itemDefinitionView(data),...(view?{view}:{})};});
  return {profile:shown};
 }

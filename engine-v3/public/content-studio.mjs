@@ -589,7 +589,7 @@ el('planRulesSave').onclick=()=>void run(async()=>{
 
 
 const itemQualityNames={common:'Pospolity',uncommon:'Zwyczajny',rare:'Rzadki',epic:'Epicki',legendary:'Legendarny'};
-const itemSlotNames={bron:'Broń',opaska:'Nakrycie głowy',kolczyki:'Kolczyki',naszyjnik:'Naszyjnik',zbroja:'Zbroja',rekawice:'Rękawice',pas:'Pas',pierscien:'Pierścień',buty:'Buty',energia:'Energia Ki',chi:'Chi',symbol:'Symbol',stroj:'Strój treningowy',esencja:'Esencja',scouter:'Scouter','materiał':'Materiał',uzytkowy:'Użytkowy',quest:'Przedmiot fabularny'};
+const itemSlotNames={bron:'Broń',opaska:'Nakrycie głowy',kolczyki:'Kolczyki',naszyjnik:'Naszyjnik',zbroja:'Zbroja',rekawice:'Rękawice',pas:'Pas',pierscien:'Pierścień',buty:'Buty',energia:'Energia Ki',chi:'Chi',symbol:'Symbol',stroj:'Strój treningowy',esencja:'Esencja',scouter:'Scouter','materiał':'Materiał',uzytkowy:'Użytkowy',quest:'Przedmiot fabularny',tytul:'Tytuł (do odblokowania)'};
 const itemBasicBonuses={attack:'Atak',attackMin:'Atak minimalny',attackMax:'Atak maksymalny',defense:'Obrona',hp:'HP',ki:'KI',maxHp:'Maksymalne HP',maxKi:'Maksymalne KI',allStats:'Wszystkie statystyki',strength:'Siła',speed:'Szybkość',endurance:'Wytrzymałość',intelligence:'Inteligencja',techniqueAttack:'Atak technik',techniqueAttackMin:'Atak technik PvM',techniqueAttackMax:'Atak technik PvP',pvpAttack:'Atak PvP',attackRange:'Zakres ataku',techniqueDamagePct:'Premia do obrażeń technik',averageDamagePct:'Średnie obrażenia',averageTechniqueDamagePct:'Średnie obrażenia technik'};
 const itemRows=()=>definitions.filter(d=>d.kind==='item');
 const itemOriginal=()=>itemRows().find(d=>d.id===itemSelected);
@@ -665,7 +665,7 @@ function renderItemEditor(){
 function itemControls(){
  const locked=busy||!editable()||!itemWorking;
  for(const id of ['itemSearch','itemFilter','itemSelect'])el(id).disabled=busy;
- el('itemNew').disabled=busy||!editable();
+ el('itemNew').disabled=el('titleNew').disabled=busy||!editable();
  el('editItemCategory').disabled=locked||!!itemSelected;
  for(const id of ['editItemId','editItemName','editItemSlot','editItemStack','editItemLevel','editItemRace','editItemImage','editItemDescription','editItemSell','editItemSellable','editItemDefaultQuality','editItemBonusKey','editItemAddBonus'])el(id).disabled=locked||(['editItemId','editItemSlot','editItemStack'].includes(id)&&!!itemSelected);
  for(const input of el('editItemQualities').querySelectorAll('input'))input.disabled=locked||input.dataset.fixed==='true';
@@ -678,6 +678,12 @@ el('itemSearch').oninput=itemList;el('itemFilter').onchange=itemList;
 el('itemSelect').onchange=()=>{
  if(itemDirty&&!confirmClick('Odrzucić niezapisane zmiany przedmiotu?')){el('itemSelect').value=itemSelected??'';return;}
  itemSelected=el('itemSelect').value||null;itemWorking=itemOriginal()?structuredClone(itemOriginal().data):null;itemDirty=false;renderItemEditor();controls();
+};
+// Tytuł to przedmiot: nazwa jest tytułem, bonusy działają, gdy gracz ma go aktywny.
+el('titleNew').onclick=()=>{
+ if(itemDirty&&!confirmClick('Odrzucić niezapisane zmiany przedmiotu?'))return;
+ itemSelected=null;itemWorking={name:'',slot:'tytul',stackable:false,requiredLevel:1,qualityIds:['common'],defaultQualityId:'common',base:{}};
+ el('itemSelect').value='';renderItemEditor();el('editItemId').value='tytul-';itemChanged();
 };
 el('itemNew').onclick=()=>{
  if(itemDirty&&!confirmClick('Odrzucić niezapisane zmiany przedmiotu?'))return;

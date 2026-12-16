@@ -3,7 +3,7 @@ import {allocateBagCells,bagOccupancy,fitsBag,isTallItem} from '../client/invent
 // Internal helpers. Caller must authorize character and own the transaction.
 // The anchor stays stable while weapons, armour and training outfits reserve the square below it.
 export const defaultBagCapacity=6000;
-export const canSetInventoryUpgrade=definition=>definition?.stackable===false&&!['materiał','uzytkowy','quest','chi','symbol','stroj','esencja','scouter'].includes(definition.slot);
+export const canSetInventoryUpgrade=definition=>definition?.stackable===false&&!['materiał','uzytkowy','quest','chi','symbol','stroj','esencja','scouter','tytul'].includes(definition.slot);
 async function lockCharacter(c,id){
  const q=await c.query('SELECT id FROM characters WHERE id=$1 FOR UPDATE',[id]);
  if(!q.rowCount)throw Error('Character missing');

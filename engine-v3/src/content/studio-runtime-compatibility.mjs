@@ -11,6 +11,9 @@ export async function auditPersistedItems(c,revisionId){
   SELECT u.source,u.definition_id,u.quality_id,CASE WHEN d.definition_id IS NULL THEN 'missing_definition' WHEN u.equipment_slot IS NOT NULL AND ((split_part(u.equipment_slot,':',1) NOT IN ('main','pvp') OR u.equipment_slot IS DISTINCT FROM split_part(u.equipment_slot,':',1)||':'||(d.data->>'slot')) OR d.data->'stackable' IS DISTINCT FROM 'false'::jsonb) THEN 'invalid_equipment_slot' WHEN jsonb_typeof(d.data->'qualityIds') IS DISTINCT FROM 'array' OR NOT COALESCE((d.data->'qualityIds') ? u.quality_id,false) THEN 'missing_quality' WHEN jsonb_typeof(d.data->'stackable') IS DISTINCT FROM 'boolean' THEN 'invalid_stackability' WHEN u.quantity IS NULL OR u.quantity<1 OR trunc(u.quantity)<>u.quantity OR (u.source='mail' AND u.quantity>4000) THEN 'invalid_quantity' WHEN d.data->'stackable' IS DISTINCT FROM 'true'::jsonb AND u.quantity>1 AND u.source<>'mail' THEN 'invalid_stack' ELSE NULL END AS reason
   FROM used u LEFT JOIN content_definitions d ON d.revision_id=$1 AND d.kind='item' AND d.definition_id=u.definition_id
  ) SELECT source,definition_id,quality_id,reason,count(*)::text AS affected FROM issues WHERE reason IS NOT NULL GROUP BY source,definition_id,quality_id,reason ORDER BY source,definition_id,quality_id,reason`,[revisionId]);
+ // Odblokowany tytuł nie ma już przedmiotu w plecaku, więc jego definicja nie może zniknąć ani zmienić rodzaju.
+ const {rows:titles}=await c.query(`SELECT 'title' AS source,t.title_id AS definition_id,NULL::text AS quality_id,'missing_definition' AS reason,count(*)::text AS affected FROM character_titles t LEFT JOIN content_definitions d ON d.revision_id=$1 AND d.kind='item' AND d.definition_id=t.title_id WHERE d.definition_id IS NULL OR d.data->>'slot' IS DISTINCT FROM 'tytul' GROUP BY t.title_id ORDER BY t.title_id`,[revisionId]);
+ rows.push(...titles);
  return {ok:rows.length===0,issues:rows};
 }
 

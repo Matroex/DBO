@@ -11,7 +11,9 @@ import {resolveSignBonuses} from '../../dist/domain/signs.js';
 import {sumEquipment,readBonus,combatBonuses,planAttributeMultiplier} from '../../dist/domain/equipment-bonuses.js';
 export async function loadResolvedEquipment(c,characterId,revisionId,scaling,signRules,loadout='main'){
  const worn=(await c.query("SELECT i.definition_id,i.quality_id,i.upgrade_level,i.attributes,d.data FROM inventory_items i LEFT JOIN content_definitions d ON d.revision_id=$2 AND d.kind='item' AND d.definition_id=i.definition_id WHERE i.character_id=$1 AND i.equipment_slot LIKE $3 ORDER BY i.equipment_slot",[characterId,revisionId,loadout+':%'])).rows;
- return worn.flatMap(i=>{
+ // Aktywny tytuł działa jak dodatkowy przedmiot, w obu zestawach.
+ const titles=(await c.query("SELECT d.data FROM character_titles t JOIN content_definitions d ON d.revision_id=$2 AND d.kind='item' AND d.definition_id=t.title_id WHERE t.character_id=$1 AND t.active",[characterId,revisionId])).rows;
+ return titles.map(t=>({resolved:{...t.data.base},sign:{},title:true})).concat(worn.flatMap(i=>{
   const d=i.data;if(!d||!Array.isArray(d.qualityIds))throw Error('Missing equipped item definition');
   if(!d.qualityIds.includes(i.quality_id))throw Error('Invalid equipped item quality');
   if(!fitsEquipmentSet(i.definition_id,d,loadout))return [];
@@ -19,7 +21,7 @@ export async function loadResolvedEquipment(c,characterId,revisionId,scaling,sig
   const base=scaleItem(scaling,d.base??{},q,i.upgrade_level,true,true,i.attributes?.inheritance??{},isEndlessEquipment(i.definition_id));
   const sign=Object.hasOwn(signRules??{},i.definition_id)?resolveSignBonuses(scaling,signRules[i.definition_id],i.upgrade_level):{};
   return [{resolved:resolveStoredPlans({...base,...sign},d.slot,i.attributes),sign}];
- });
+ }));
 }
 export async function loadPlayerSnapshot(c,characterId,revisionId,{mode='pvm'}={}){
  if(!['pvm','pvp'].includes(mode))throw Error('Invalid snapshot mode');
@@ -34,7 +36,10 @@ export async function loadPlayerSnapshot(c,characterId,revisionId,{mode='pvm'}={
  const rules=Object.fromEntries((await c.query("SELECT definition_id,data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id IN ('attributes','vitals','item_scaling','sign_bonuses','passive_skills')",[revisionId])).rows.map(x=>[x.definition_id,x.data]));
  const skills=passiveSkillBonuses(skillRanks,rules.passive_skills);
  const a=validateAttributeRules(rules.attributes),v=validateVitalRules(rules.vitals),scaling=validateItemScalingRules(rules.item_scaling);
- const items=(await loadResolvedEquipment(c,characterId,revisionId,scaling,rules.sign_bonuses,mode==='pvp'?'pvp':'main')).map(i=>i.resolved);
+ const loaded=await loadResolvedEquipment(c,characterId,revisionId,scaling,rules.sign_bonuses,mode==='pvp'?'pvp':'main');
+ // Pojedyncze atrybuty ze sprzętu nie liczą się (jak w main), ale tytuł ma je dawać, więc dochodzą do statystyk.
+ for(const t of loaded)if(t.title)for(const k of ['strength','speed','endurance','intelligence','ki'])stats[k]=(stats[k]??0)+(Number(t.resolved[k])||0);
+ const items=loaded.map(i=>i.resolved);
  const gear=(...keys)=>sumEquipment(items,keys);
  const attributes=Object.fromEntries(['strength','speed','endurance','intelligence','ki'].map(k=>[k,effectiveAttribute(stats[k]??0,planAttributeMultiplier(items,k),spirit.stats,gear('allStats'),skills.stats,guild.stats,guild.statsPct)]));
  const attack=pvmAttackRange(a,attributes.strength,(readBonus(stats,['attackValuePct','attackBonusPct','attackPct','attackPowerPct','physicalAttackPct','bonusAttackPct'])??0)+gear('attackValuePct','attackBonusPct','attackPct','attackPowerPct','physicalAttackPct','bonusAttackPct')+gear('pvmAttackPct'),spirit.attack,(readBonus(stats,['attack','physicalAttack','physicalAttackPower','attackPower'])??0)+guild.attack,stats.attackMin??0,stats.attackMax??0,skills.attack,items.map(i=>({flat:readBonus(i,['attack','physicalAttack','physicalAttackPower','attackPower'])??0,min:i.attackMin,max:i.attackMax,range:i.attackRange,planPvm:i.planAttackPvm})));

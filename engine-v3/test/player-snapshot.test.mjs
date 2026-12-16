@@ -14,6 +14,7 @@ function fixture(stats,skills={},guild=null,spirit={},worn=[]){
  else if(sql.includes('FROM character_spirit_progress'))rows=[{bonuses:spirit}];
  else if(sql.includes('FROM content_definitions'))rows=Object.entries(rules).map(([definition_id,data])=>({definition_id,data}));
  else if(sql.includes('FROM inventory_items'))rows=worn;
+ else if(sql.includes('FROM character_titles'))rows=[];
  else throw Error('Unexpected query '+sql);
  return {rows};
  }};

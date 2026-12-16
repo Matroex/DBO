@@ -8,6 +8,9 @@ import {sendGmMail,gmMailCatalog} from '../src/character/gm-mail.mjs';
 import {characterInbox,markMailRead,claimMailAttachment,sendPlayerMail} from '../src/character/mail.mjs';
 import {publicCharacterProfile,publicGuild} from '../src/character/ranking-http.mjs';
 import {characterFriends,changeFriend} from '../src/character/friends.mjs';
+import {chooseTitle,activeTitleName} from '../src/character/titles.mjs';
+import {openUsableItem} from '../src/inventory/usable-items.mjs';
+import {loadPlayerSnapshot} from '../src/battle/player-snapshot.mjs';
 import {grantGmItem} from '../src/character/gm-items.mjs';
 import {getGmHistory,getGmStats,setGmStat} from '../src/character/gm-stats.mjs';
 import {getGmInventory,editGmInventory} from '../src/character/gm-inventory.mjs';
@@ -187,4 +190,31 @@ test('friendship needs consent, stays one row per pair and checks ownership',asy
   await pool.query('UPDATE characters SET deleted_at=now(),deleted_account_id=account_id,account_id=NULL WHERE id=$1',[extra[0]]);
   assert.equal((await changeFriend(pool,a.id,one.id,{action:'invite',targetId:extra[5]})).status,'invited');
  }finally{await pool.end();}
+});
+
+test('a title item unlocks for good, only one is active and it adds its bonuses',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ const c=await pool.connect();
+ try{
+  const auth=new AuthService(pool),chars=new CharacterService(pool),suffix=Date.now().toString(36);
+  const account=await auth.register('tt_'+suffix,'test-password');
+  const hero=await chars.create(account.id,{name:'Tt '+suffix,raceId:'saiyan'});
+  const {rows:[revision]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
+  await c.query('BEGIN');
+  // Opublikowanej rewizji nie wolno edytować; w cofanej transakcji testowej wyłączamy tę blokadę.
+  await c.query('SET LOCAL session_replication_role=replica');
+  await c.query("INSERT INTO content_definitions(revision_id,kind,definition_id,data) VALUES($1,'item','tytul-test',$2)",[revision.id,JSON.stringify({name:'Testowy Wojownik',slot:'tytul',stackable:false,qualityIds:['common'],base:{strength:7}})]);
+  const {rows:[item]}=await c.query("INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,bag_slot) VALUES($1,'tytul-test','common',1,0) RETURNING id",[hero.id]);
+  const strength=async()=>(await loadPlayerSnapshot(c,hero.id,revision.id)).attributes.strength;
+  const before=await strength();
+  const opened=await openUsableItem(c,{characterId:hero.id,itemId:item.id,operationId:randomUUID()});
+  assert.equal(opened.title,'Testowy Wojownik');
+  assert.equal(await strength(),before,'sam odblokowany tytuł nic nie daje');
+  await c.query('UPDATE character_titles SET active=true WHERE character_id=$1',[hero.id]);
+  assert.equal(await strength(),before+7);
+  assert.equal(await activeTitleName(c,hero.id),'Testowy Wojownik');
+  await c.query('ROLLBACK');
+  await assert.rejects(chooseTitle(pool,account.id,hero.id,'tytul-test'),/title_missing/);
+  assert.deepEqual((await chooseTitle(pool,account.id,hero.id,null)).titles,[]);
+ }finally{c.release();await pool.end();}
 });

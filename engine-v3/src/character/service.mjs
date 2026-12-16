@@ -96,7 +96,7 @@ export class CharacterService {
   const db=await this.pool.connect();
   try{
   await db.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
-  const {rows:[character]}=await db.query('SELECT id,name,race_id,slot,level,experience,(SELECT sha256 FROM character_avatars WHERE character_id=characters.id) AS avatar FROM characters WHERE account_id=$1 AND id=$2',[accountId,id]);
+  const {rows:[character]}=await db.query('SELECT id,name,race_id,slot,level,experience,(SELECT sha256 FROM character_avatars WHERE character_id=characters.id) AS avatar,(SELECT d.data->>\'name\' FROM character_titles t JOIN content_revisions r ON r.status=\'published\' JOIN content_definitions d ON d.revision_id=r.id AND d.kind=\'item\' AND d.definition_id=t.title_id WHERE t.character_id=characters.id AND t.active) AS title FROM characters WHERE account_id=$1 AND id=$2',[accountId,id]);
   if(!character){await db.query('COMMIT');return null;}
   const {rows}=await db.query('SELECT stat_id,value FROM character_stats WHERE character_id=$1',[id]);
   const stats=Object.fromEntries(rows.map(r=>[r.stat_id,r.value]));

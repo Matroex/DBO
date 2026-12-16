@@ -5103,3 +5103,4 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 .profile-invite{display:flex;align-items:center;gap:6px;font-size:12px;color:#dbe7ef}
 .profile-invite span:not(.character-avatar-fallback){flex:1;min-width:0;overflow-wrap:anywhere}
 .profile-invite>button:not(.profile-friend){padding:2px 8px;border:1px solid #95663c;border-radius:3px;background:#10233a;color:#ffe1a4;cursor:pointer}
+.title-list{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin-bottom:16px}.title-list button{padding:6px 14px;border:1px solid #95663c;border-radius:3px;background:#10233a;color:#ffe1a4;text-align:left;cursor:pointer}.title-list button[aria-pressed=true]{border-color:#f29a37;background:#5a3f22}

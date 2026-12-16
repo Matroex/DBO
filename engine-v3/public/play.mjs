@@ -129,6 +129,7 @@ function showPage(page,label){
  if(page==='world')queueMicrotask(()=>{void refreshPresence();});
  if(page==='smith')mountSmith();
  if(page==='profile')void refreshOwnProfile();
+ if(page==='settings')void refreshTitles();
  if((page==='combat'||page==='techniques')&&view&&!busy&&!layout)queueMicrotask(()=>{if(!busy&&!layout&&id())$('techniqueRefresh').click();});
  updateRailSelection();
 }
@@ -526,7 +527,7 @@ function profileLayout(p,{own=false}={}){
  const facts=el('div','profile-facts');
  const guildTag=p.guild_id?button('['+(p.guild_tag??p.guild_name)+']',()=>void openGuildCard(p.guild_id),'guild-link'):'[Brak]';
  if(p.guild_id)guildTag.title=p.guild_name;
- facts.append(row('Rasa',p.race_name??p.race_id??'—'),row('Ranga','[Brak]'),row('Gildia',guildTag));
+ facts.append(row('Rasa',p.race_name??p.race_id??'—'),row('Ranga',p.title??'[Brak]'),row('Gildia',guildTag));
  // Kwadrat z avatarami; nick w dymku, kliknięcie otwiera profil.
  const friends=el('div','profile-friends'),grid2=el('div','profile-friend-grid');
  const face=f=>{const b=button('',()=>void openProfile(f.id),'profile-friend'),box=el('span','character-avatar-fallback');showAvatar(box,f);b.title=f.name+' · poziom '+f.level;b.setAttribute('aria-label',f.name);b.append(box);return b;};
@@ -605,6 +606,22 @@ async function friendAction(action,targetId){
  catch(e){$('gameStatus').textContent=friendErrors[e.message]??'Nie udało się: '+e.message;}
  await refreshOwnProfile();
 }
+// Ustawienia → Tytuł: wybór jednego ze zdobytych albo żadnego.
+let titlesRequest=0;
+async function refreshTitles(chosen){
+ const character=id();if(!character)return;
+ const request=++titlesRequest,list=$('titleList');
+ try{
+  const {titles}=chosen===undefined?await api.titles(character):await api.chooseTitle(character,chosen);
+  if(request!==titlesRequest||character!==id())return;
+  const option=(titleId,label,hint,active)=>{const b=document.createElement('button');b.type='button';b.textContent=label+(hint?' — '+hint:'');b.setAttribute('aria-pressed',String(active));b.onclick=()=>{if(!active)void refreshTitles(titleId);};return b;};
+  const bonus=t=>Object.entries(t.bonuses).map(([key,value])=>(titleStatNames[key]??key)+' '+(value>0?'+':'')+displayNumber(value)).join(', ');
+  list.replaceChildren(option(null,'Brak tytułu','',!titles.some(t=>t.active)),...titles.map(t=>option(t.id,t.name,bonus(t),t.active)));
+  // Premie tytułu zmieniają statystyki, więc widok postaci trzeba pobrać od nowa.
+  if(chosen!==undefined&&!busy)void run(refresh);
+ }catch(e){if(request===titlesRequest)$('gameStatus').textContent=e.message==='battle_running'?'Nie można zmienić tytułu w trakcie walki.':'Nie udało się pobrać tytułów: '+e.message;}
+}
+const titleStatNames={strength:'Siła',speed:'Szybkość',endurance:'Wytrzymałość',intelligence:'Inteligencja',ki:'KI',allStats:'Wszystkie statystyki',attack:'Atak',attackMin:'Atak minimalny',attackMax:'Atak maksymalny',defense:'Obrona',hp:'HP',maxHp:'Maksymalne HP',maxKi:'Maksymalne KI'};
 // Nakładka z jednym oknem; zamyka ją kliknięcie obok okna albo Escape.
 function openOverlay(overlayId,label){
  document.getElementById(overlayId)?.remove();
@@ -926,7 +943,7 @@ function marketRows(target,rows,kind,character){
  }
 }
 // Filtry ofert jak w głównej wersji: wyszukiwanie, kategoria i sortowanie wczytanej strony.
-const marketCategories={bron:'Broń',zbroja:'Zbroja',rekawice:'Rękawice',pierscien:'Pierścień',uzytkowy:'Użytkowy','użytkowy':'Użytkowy',stroj:'Strój',energia:'Energia KI','materiał':'Materiał'};
+const marketCategories={tytul:'Tytuł',bron:'Broń',zbroja:'Zbroja',rekawice:'Rękawice',pierscien:'Pierścień',uzytkowy:'Użytkowy','użytkowy':'Użytkowy',stroj:'Strój',energia:'Energia KI','materiał':'Materiał'};
 const marketCategory=slot=>marketCategories[slot]??(slot?slot[0].toLocaleUpperCase('pl')+slot.slice(1):'Przedmiot');
 let marketCharacter=null;
 function filterMarketOffers(){
@@ -1184,7 +1201,7 @@ function renderCharacterPanels(){
  const p=view.profile,c=view.combat,v=c?.vitals;
  const attributes=Object.keys(labels).slice(0,5).map(key=>[labels[key],c?.attributes?.[key]??null]);
  $('dashName').textContent=p.name;$('avatarRemove').hidden=!p.avatar;
- statRows('dashboardRows',[['Poziom',p.level],['Doświadczenie',p.experience],['Rasa',p.race_id],['Złoto',p.wallets?.gold],['Smocze monety',p.wallets?.dragon_coin],['Zeni',p.wallets?.zeni],['Punkty walki',p.dashboardMetrics?.battlePoints??'Niedostępne w API'],['Wygrane turnieje',p.dashboardMetrics?.tournaments??'Niedostępne w API'],['Wygrane pojedynki PvP',p.battleStats?.pvpWins??'Niedostępne w API'],['Punkty sławy',p.dashboardMetrics?.fame??'Niedostępne w API'],['Tytuł','Niedostępne w API'],['Pokonane bossy',p.battleStats?.bossWins??'Niedostępne w API'],['Zebrane smocze kule',p.dashboardMetrics?.dragonBalls??'Niedostępne w API'],['Zdobyte medale',p.dashboardMetrics?.medals??'Niedostępne w API'],['Osiągnięcia',p.dashboardMetrics?.achievements??'Niedostępne w API']],'dbi-dash-row');
+ statRows('dashboardRows',[['Poziom',p.level],['Doświadczenie',p.experience],['Rasa',p.race_id],['Złoto',p.wallets?.gold],['Smocze monety',p.wallets?.dragon_coin],['Zeni',p.wallets?.zeni],['Punkty walki',p.dashboardMetrics?.battlePoints??'Niedostępne w API'],['Wygrane turnieje',p.dashboardMetrics?.tournaments??'Niedostępne w API'],['Wygrane pojedynki PvP',p.battleStats?.pvpWins??'Niedostępne w API'],['Punkty sławy',p.dashboardMetrics?.fame??'Niedostępne w API'],['Tytuł',p.title??'[Brak]'],['Pokonane bossy',p.battleStats?.bossWins??'Niedostępne w API'],['Zebrane smocze kule',p.dashboardMetrics?.dragonBalls??'Niedostępne w API'],['Zdobyte medale',p.dashboardMetrics?.medals??'Niedostępne w API'],['Osiągnięcia',p.dashboardMetrics?.achievements??'Niedostępne w API']],'dbi-dash-row');
  // Statystyki w układzie DBI_STAT_GROUPS z main: Podstawowe (z Mocą), Aktywne i Pasywne.
  const x=c?.extras??{},b=c?.bonuses??{};
  const baseRows=[...attributes,['Moc',x.power]];
@@ -2876,7 +2893,7 @@ const pendingOpenOps=new Map();
 async function openInventoryItem(item){
  const character=id(),key=character+':'+item,operationId=pendingOpenOps.get(key)??crypto.randomUUID();
  pendingOpenOps.set(key,operationId);
- const result=await api.openItem(character,item,operationId);
+ const result=await api.openItem(character,item,operationId).catch(e=>{if(e.message==='title_owned')throw Error('masz już ten tytuł.');throw e;});
  pendingOpenOps.delete(key);
  return result;
 }
@@ -2890,6 +2907,7 @@ const openMessages={
 };
 function openReceiptMessage(receipt,row){
  if(!receipt)return '';
+ if(receipt.title)return 'Odblokowano tytuł „'+receipt.title+'”. Wybierzesz go w Postać → Ustawienia.';
  if(openMessages[row.definition_id])return openMessages[row.definition_id];
  if(receipt.effect)return 'Użyto: '+(row.definition?.name??row.definition_id)+'.';
  const names=new Map((view?.inventory?.items??[]).map(i=>[i.definition_id,i.definition?.name??i.definition_id]));

@@ -105,7 +105,7 @@ export function tooltipMarkup(row,{level=1}={}){
  const d=row.definition??{},qi=qualityIndex(row.quality_id),q=QUALITY[qi],view=row.view;
  const categories=(d.categories??[]).map(id=>itemCategoryLabels[id]).filter(Boolean);
  const categoryLine=categories.length?'<div class="tip-level">'+esc(categories.join(' / '))+'</div>':'';
- const usable=!!d.usable||d.slot==='uzytkowy';
+ const usable=!!d.usable||d.slot==='uzytkowy'||d.slot==='tytul';
  const material=d.slot==='materiał'||d.slot==='quest';
  const name=(d.name??row.definition_id)+(usable||material||d.stackable!==false?'':' +'+Number(row.upgrade_level||0));
  if(usable||material||!view){
@@ -113,7 +113,7 @@ export function tooltipMarkup(row,{level=1}={}){
   <div class="tip-icon">${itemArtMarkup(row)}</div>
   ${categoryLine}
   <div class="tip-description">${esc(d.description||'Przedmiot użytkowy.')}</div>
-  <div class="tip-bottom"><span>${esc(row.definition_id==='pierscien-ojca'?'Przedmiot misji':row.definition_id?.startsWith('zen-bean-')?'użytkowy':d.slot)}</span><strong class="quality-text-${qi}">${esc(q).toUpperCase()}</strong></div>`;
+  <div class="tip-bottom"><span>${esc(row.definition_id==='pierscien-ojca'?'Przedmiot misji':row.definition_id?.startsWith('zen-bean-')?'użytkowy':d.slot==='tytul'?'tytuł':d.slot)}</span><strong class="quality-text-${qi}">${esc(q).toUpperCase()}</strong></div>`;
  }
  const s=view.stats??{},n=k=>Number(s[k])||0,stats=[];
  if(n('attackMin')||n('attackMax'))stats.push('Wartość ataku '+displayNumber(n('attackMin'))+'–'+displayNumber(n('attackMax'))+' (PvM–PvP)');

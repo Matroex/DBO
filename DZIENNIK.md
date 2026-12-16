@@ -22,6 +22,11 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-16 — Claude — tytuły (profil, etap 3 z 3)
+- Tytuł = przedmiot w slocie „tytul” (kreator → Przedmioty → + Nowy tytuł). Użycie z plecaka odblokowuje na stałe; wybór w Postać → Ustawienia; migracja 127.
+- npm test 586/586, testy bazy 28/28 i 36/36; na kopii sprawdzone: kreator (zapis), użycie, wybór, profil (Siła +25).
+- Lokalny engine-v3 nie wstawał: obraz starszy niż baza (migracja 124); wystarczy docker compose --profile staging up -d --build.
+
 ### 2026-12-16 — Claude — poprawka testu limitu znajomych
 - CI bazy na 902dc99 padło na moim teście (usunięcie postaci bez deleted_account_id). Poprawione; testy bazy 27/27 lokalnie. Kod gry bez zmian.
 

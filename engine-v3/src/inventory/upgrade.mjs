@@ -73,6 +73,9 @@ async function loadContext(db,characterId,race,bonuses){
    id:item.definition_id,level:item.upgrade_level,base:definitions.get(item.definition_id).base??{},
    plans:item.attributes.plans,reinforced:item.attributes.reinforced===true
   }));
+  // Aktywny tytuł daje premie kowalskie tak jak założony przedmiot.
+  const {rows:titles}=await db.query('SELECT title_id FROM character_titles WHERE character_id=$1 AND active',[characterId]);
+  for(const {title_id} of titles)if(definitions.has(title_id))equipment.push({id:title_id,level:0,base:definitions.get(title_id).base??{},plans:undefined,reinforced:false});
   const signs=content.find(row=>row.definition_id==='sign_bonuses'&&row.kind==='combat_rules')?.data??{};
   const equipmentBonuses=resolveSmithBonuses(scaling,signs,Object.fromEntries(stats.map(row=>[row.stat_id,Number(row.value)])),equipment);
   const checkpoint=smithRules.qualityCheckpoint;

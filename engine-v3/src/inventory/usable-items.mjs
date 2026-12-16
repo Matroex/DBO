@@ -1,6 +1,8 @@
 import {loadUsableRules,legacyUsableRules} from '../content/usable-rules.mjs';
 import {applyManualZen} from '../character/zen-effects.mjs';
 import {changeWallet} from '../economy/wallet.mjs';
+import {fitsItemRace} from '../client/item-categories.mjs';
+import {titleSlot} from '../character/titles.mjs';
 import {defaultItemQuality} from '../content/item-definition.mjs';
 import {grantItem,defaultBagCapacity,nextBagCell} from './repository.mjs';
 export const canOpenItem=(id,rules=legacyUsableRules())=>Object.hasOwn(rules.containers,id)||['zen-bean-green','zen-bean-purple'].includes(id);
@@ -46,12 +48,22 @@ export async function openUsableItem(c,{characterId,itemId,operationId}){
   const {rows:[item]}=await c.query('SELECT id,definition_id,quantity,bag_slot,upgrade_level,attributes FROM inventory_items WHERE id=$1 AND character_id=$2 AND bag_slot IS NOT NULL FOR UPDATE',[itemId,characterId]);
   if(!item)throw Error('Item not available');
   const revisionId=await published(c),rules=await loadUsableRules(c,revisionId);
-  if(!canOpenItem(item.definition_id,rules)||item.upgrade_level!==0||Object.keys(item.attributes??{}).length)throw Error('item_not_usable');
+  const {data:definition}=await rewardDefinition(c,revisionId,item.definition_id).catch(()=>({data:null}));
+  const isTitle=definition?.slot===titleSlot;
+  if(!isTitle&&!canOpenItem(item.definition_id,rules)||item.upgrade_level!==0||Object.keys(item.attributes??{}).length)throw Error('item_not_usable');
   const contents=Object.hasOwn(rules.containers,item.definition_id)?rules.containers[item.definition_id]:null;
-  const effect=contents?null:await applyManualZen(c,{characterId,color:item.definition_id.slice('zen-bean-'.length),revisionId});
+  if(isTitle&&!(await c.query('INSERT INTO character_titles(character_id,title_id) VALUES($1,$2) ON CONFLICT DO NOTHING',[characterId,item.definition_id])).rowCount)throw Error('title_owned');
+  if(isTitle){
+   // Tytuł ma te same wymagania co sprzęt.
+   const {rows:[character]}=await c.query('SELECT level,race_id FROM characters WHERE id=$1',[characterId]);
+   if(character.level<(definition.requiredLevel??1))throw Error('Required level');
+   if(!fitsItemRace(definition,character.race_id))throw Error('Required race');
+  }
+  const effect=contents||isTitle?null:await applyManualZen(c,{characterId,color:item.definition_id.slice('zen-bean-'.length),revisionId});
   const remaining=BigInt(item.quantity)-1n;
   if(remaining===0n)await c.query('DELETE FROM inventory_items WHERE id=$1',[itemId]);
   else await c.query('UPDATE inventory_items SET quantity=$2 WHERE id=$1',[itemId,remaining.toString()]);
+  if(isTitle)return {rewards:[],title:definition.name};
   if(effect)return {rewards:[],effect};
   for(const {itemId:definitionId,quantity} of contents){
    const preferred=item.definition_id==='skrzynia-lesnego-wojownika'&&remaining===0n&&contents.length===1&&quantity===1?item.bag_slot:null;

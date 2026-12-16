@@ -7,7 +7,7 @@ export const isEquipmentSlot=slot=>equipmentSlots.includes(slot);
 
 export function itemCategories(definitionId,definition){
  const slot=definition?.slot;
- if(slot==='uzytkowy'||slot==='quest'&&definition.usable||planSources.has(definitionId))return ['usable'];
+ if(slot==='uzytkowy'||slot==='tytul'||slot==='quest'&&definition.usable||planSources.has(definitionId))return ['usable'];
  if(slot==='quest')return ['quest'];
  if(slot==='materiał')return ['materials'];
  if(slot==='bron')return ['pvm','pvp'];

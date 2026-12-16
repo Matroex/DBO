@@ -2,7 +2,7 @@ import {validateBonusMap} from '../../dist/domain/equipment-bonuses.js';
 import {equipmentSlots,isEquipmentSlot} from '../client/item-categories.mjs';
 export {isEquipmentSlot};
 export const qualityOrder=['common','uncommon','rare','epic','legendary'];
-export const itemSlots=[...equipmentSlots,'materiał','uzytkowy','quest'];
+export const itemSlots=[...equipmentSlots,'materiał','uzytkowy','quest','tytul'];
 export function validateItemDefinition(d){
  const need=v=>{if(!v)throw Error('invalid_content_definition');};
  need(d&&typeof d==='object'&&!Array.isArray(d));
