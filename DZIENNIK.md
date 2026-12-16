@@ -22,6 +22,10 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-16 — Claude — górny pasek (etap 2 z 2)
+- Pasek aktywności (trening / rozwój duchowy / walka) z przyciskiem, guziki Discord, czat wł./wył. z czerwonym licznikiem, poczta z licznikiem (public/hud.mjs). Własny profil przerysowuje się tylko przy zmianie danych.
+- npm test 587/587, test przeglądarkowy 1/1, podgląd w grze; lokalna gra przebudowana.
+
 ### 2026-12-16 — Claude — panel Ustawień (etap 1 z 2)
 - Menu Postać / Walka / Konto / Discord; zmiana nazwy za Zeni (migracja 128, rename.mjs); prędkość walki PvP w przeglądarce; hasło/e-mail przez istniejące okno.
 - npm test 586/586, testy bazy 29/29 i 36/36, test przeglądarkowy 1/1, podgląd w grze (uruchomione z Windowsa na bazie z Dockera, bo polecenia docker wiszą). Lokalny kontener nieprzebudowany.

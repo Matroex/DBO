@@ -123,6 +123,7 @@ const playerAssets=new Map([
  ['/player-api.mjs',['../src/client/player-api.mjs','text/javascript; charset=utf-8']],
  ['/account.mjs',['account.mjs','text/javascript; charset=utf-8']],
  ['/chat.mjs',['chat.mjs','text/javascript; charset=utf-8']],
+ ['/hud.mjs',['hud.mjs','text/javascript; charset=utf-8']],
  ['/guild-view.mjs',['guild-view.mjs','text/javascript; charset=utf-8']],
  ['/engine-guild.css',['engine-guild.css','text/css; charset=utf-8']],
  ['/regulamin',['regulamin.html','text/html; charset=utf-8']],

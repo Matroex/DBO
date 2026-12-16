@@ -7,6 +7,7 @@ import {drawWorldGround,drawWorldScenery,drawWorldMarker,mapBadge,questMarkPosit
 import {createPlayerApi} from '/player-api.mjs';
 import {initAccount} from '/account.mjs';
 import {initChat} from '/chat.mjs';
+import {initHud} from '/hud.mjs';
 import {initTravelPanel} from '/travel-panel.mjs';
 import {initTraderPanel} from '/trader-panel.mjs';
 import {initForgePanel} from '/forge-panel.mjs';
@@ -690,13 +691,17 @@ function openMessageDialog(p){
  };
 }
 // Własny profil: gildia, lokacja i techniki z serwera, statystyki i ekwipunek z bieżącego widoku gry.
-let ownProfile=null,ownProfileRequest=0;
+let ownProfile=null,ownProfileRequest=0,ownProfileShown='';
 function renderOwnProfile(){
  const p=view?.profile;if(!p)return;
  const c=view.combat,shared=ownProfile?.id===id()?ownProfile:{};
- $('ownProfile').replaceChildren(profileLayout({...shared,id:id(),name:p.name,level:p.level,race_id:p.race_id,avatar:p.avatar,
+ const data={...shared,id:id(),name:p.name,level:p.level,race_id:p.race_id,avatar:p.avatar,
   attributes:Object.fromEntries(['strength','speed','endurance','intelligence','ki'].map(key=>[key,c?.attributes?.[key]])),power:c?.extras?.power,
-  equipment:view.inventory?.items??[]},{own:true}));
+  equipment:view.inventory?.items??[]};
+ // Przerysowanie tylko przy zmianie danych: inaczej kafelki migają i gubią dymki przy każdym odświeżeniu gry.
+ const shown=JSON.stringify(data);
+ if(shown===ownProfileShown&&$('ownProfile').firstChild)return;
+ ownProfileShown=shown;$('ownProfile').replaceChildren(profileLayout(data,{own:true}));
 }
 async function refreshOwnProfile(){
  const character=id();if(!character)return;
@@ -2859,7 +2864,28 @@ function authMode(value){
 }
 restoreRememberedLogin();
 initAccount(api);
-initChat(api,()=>api.authenticated()&&view&&!$('game').hidden?id():'');
+const hudCharacter=()=>api.authenticated()&&view&&!$('game').hidden?id():'';
+const chat=initChat(api,hudCharacter);
+function setChatEnabled(enabled){
+ chat.setEnabled(enabled);localStorage.setItem('dbo.chat',enabled?'on':'off');
+ $('hudChat').setAttribute('aria-pressed',String(enabled));$('hudChat').title=enabled?'Czat włączony — kliknij, aby wyłączyć':'Czat wyłączony — kliknij, aby włączyć';$('hudChat').setAttribute('aria-label',$('hudChat').title);
+}
+setChatEnabled(localStorage.getItem('dbo.chat')!=='off');
+$('hudChat').onclick=()=>setChatEnabled($('hudChat').getAttribute('aria-pressed')!=='true');
+initHud({api,characterId:hudCharacter,view:()=>view,world:()=>world,labels,showPage:(page,label)=>{showPage(page,label);if(page==='mail'&&currentPage==='mail')void refreshMail(null,1);if(page==='guild'&&currentPage==='guild')void refreshGuild();},
+ onActivity:(kind,training)=>{
+  if(busy)return;
+  if(kind==='training'){
+   if(training.ready||Date.parse(training.ends_at)<=Date.now())void trainingAction(character=>api.finishTraining(character,training.id));
+   // Okno leży w zakładce Trening, więc najpierw ją otwieramy; inaczej byłoby niewidoczne i blokowało grę.
+   else{showPage('training','Trening');$('trainingCancelDialog').showModal();}
+  }else if(kind==='spirit'){
+   const session=view.spirit?.session;
+   if(session&&Date.parse(session.ends_at)<=Date.now())void spiritAction(async()=>{});
+   else if(confirmClick('Przerwać rozwój duchowy?'))void spiritAction(character=>api.cancelSpirit(character));
+  }else if(kind==='battle'){if(confirmClick('Zakończyć walkę?'))$('battleStop').click();}
+  else if(kind==='loot')showPage('world','Mapa świata');
+ }});
 $('tabLogin').onclick=()=>authMode(false);$('tabRegister').onclick=()=>authMode(true);
 $('otherButton').onclick=()=>authMode(!registering);
 $('showPassword').onclick=()=>{$('password').type=$('password').type==='password'?'text':'password';};

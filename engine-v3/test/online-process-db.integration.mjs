@@ -230,7 +230,8 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.getByRole('button',{name:'Postać',exact:true}).click();
   await page.getByRole('button',{name:'Profil Postaci',exact:true}).click();
   await page.locator('#profileEquipment .profile-eq-slot').first().waitFor({state:'visible'});
-  assert.match(await page.locator('.profile-worn .eq-doll').evaluate(el=>getComputedStyle(el).backgroundImage),/profile-gold-silhouette/);
+  // Profil przerysowuje się po dociągnięciu danych z serwera, więc pytamy o element z aktualnej strony.
+  await page.waitForFunction(()=>/profile-gold-silhouette/.test(getComputedStyle(document.querySelector('.profile-worn .eq-doll')).backgroundImage));
   await page.getByRole('button',{name:'Gildia',exact:true}).click();
   await page.locator('#guildCreate').waitFor({state:'visible'});
   assert.equal(await page.locator('#guildTabs').isVisible(),false);

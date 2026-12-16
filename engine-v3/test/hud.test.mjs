@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {currentActivity} from '../public/hud.mjs';
+test('the header bar shows one activity with its remaining time and button',()=>{
+ const now=Date.parse('2026-12-16T12:00:00Z'),job={starts_at:'2026-12-16T11:00:00Z',ends_at:'2026-12-16T13:00:00Z'};
+ assert.equal(currentActivity({},{},now).kind,'idle');
+ const training=currentActivity({training:{...job,parameters:{attribute:'ki'}},spirit:{session:{...job,status:'active'}}},{},now,{ki:'KI'});
+ assert.deepEqual([training.kind,training.text,training.time,training.progress,training.button],['training','Trening: KI','01:00:00',0.5,'Zakończ']);
+ assert.equal(currentActivity({training:{...job,ready:true,parameters:{}}},{},now).button,'Odbierz');
+ assert.equal(currentActivity({spirit:{session:{...job,status:'active'}}},{},now).kind,'spirit');
+ assert.equal(currentActivity({},{battle:{status:'running'}},now).button,'Zakończ');
+ assert.equal(currentActivity({},{battle:{status:'finished',lootClaimed:false,pendingLoot:[1]}},now).kind,'loot');
+ assert.equal(currentActivity({},{battle:{status:'finished',lootClaimed:true,pendingLoot:[1]}},now).kind,'idle');
+});

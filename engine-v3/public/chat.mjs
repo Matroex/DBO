@@ -57,7 +57,9 @@ function moderationDialog(api,changed){
 }
 
 export function initChat(api,characterId){
- let channel='general',shownFor='',loadedAt=0,loading=false,version=0,last='';
+ let channel='general',shownFor='',loadedAt=0,loading=false,version=0,last='',enabled=true;
+ // Nieprzeczytane od zalogowania: ostatnio widziane ID na kanał i licznik nowszych cudzych wiadomości.
+ let seen=new Map(),unread=new Map(),countedAt=0,counting=false;
  const toggle=make('button',{type:'button',id:'chatToggle',textContent:'CZAT',hidden:true});
  const tabs=make('div',{className:'chat-tabs'});tabs.setAttribute('role','tablist');
  const log=make('ol',{id:'chatLog'});log.setAttribute('aria-live','polite');
@@ -65,6 +67,26 @@ export function initChat(api,characterId){
  const status=make('p',{className:'chat-status'});status.setAttribute('role','status');
  const form=make('form',{},input,make('button',{type:'submit',textContent:'Wyślij'}));
  const close=make('button',{type:'button',className:'chat-close',textContent:'×'});close.setAttribute('aria-label','Zamknij czat');
+ const badge=make('span',{className:'hud-badge',hidden:true});toggle.append(badge);
+ function drawUnread(){const total=[...unread.values()].reduce((a,b)=>a+b,0);badge.hidden=!total;badge.textContent=total>99?'99+':String(total);}
+ function markSeen(key,messages){seen.set(key,Math.max(seen.get(key)??0,...messages.map(m=>Number(m.id))));unread.set(key,0);drawUnread();}
+ async function count(){
+  const character=characterId();if(!character||counting||!enabled)return;
+  counting=true;countedAt=Date.now();
+  try{
+   let inGuild=false;
+   for(const key of ['general','trade','help','guild']){
+    if(key==='guild'&&!inGuild)continue;
+    const data=await api.chat(character,key);if(character!==characterId()||!enabled)return;
+    inGuild||=data.inGuild===true;
+    if(!seen.has(key))markSeen(key,data.messages);
+    else unread.set(key,data.messages.filter(m=>!m.mine&&Number(m.id)>seen.get(key)).length);
+   }
+   if(!inGuild)unread.delete('guild');
+   drawUnread();
+  }catch{/* licznik poczeka na następną próbę */}
+  finally{counting=false;}
+ }
  const moderation=moderationDialog(api,()=>{last='';loadedAt=0;});
  const moderate=make('button',{type:'button',textContent:'Moderacja',hidden:true,onclick:()=>moderation.open()});
  const panel=make('section',{id:'chatPanel',hidden:true},make('header',{},tabs,moderate,close),log,form,status);panel.setAttribute('aria-label','Czat');
@@ -108,7 +130,7 @@ export function initChat(api,characterId){
    if(requested!==version||character!==characterId())return;
    buttons.get('guild').hidden=!data.inGuild;
    moderate.hidden=!data.canModerate;
-   draw(data);
+   draw(data);markSeen(channel,data.messages);
   }catch(error){
    if(requested!==version)return;
    if(error.message==='chat_no_guild'){buttons.get('guild').hidden=true;channel='general';mark();clear();}
@@ -123,17 +145,25 @@ export function initChat(api,characterId){
   try{await api.sendChat(character,channel,body);loadedAt=0;await load();}
   catch(error){input.value=body;status.textContent=text(error);}
  };
- const show=open=>{panel.hidden=!open;toggle.hidden=open||!shownFor;if(open){loadedAt=0;void load();input.focus();}};
+ const show=open=>{panel.hidden=!open;toggle.hidden=open||!shownFor||!enabled;if(open){loadedAt=0;void load();input.focus();}};
  toggle.onclick=()=>show(true);close.onclick=()=>{show(false);toggle.focus();};
  // Pisanie nie może uruchamiać skrótów gry.
  panel.addEventListener('keydown',event=>{event.stopPropagation();if(event.key==='Escape')close.click();});
  mark();document.body.append(toggle,panel);
  setInterval(()=>{
   const character=characterId();
-  if(character!==shownFor){shownFor=character;channel='general';mark();clear();buttons.get('guild').hidden=true;moderate.hidden=true;panel.hidden=true;if(moderation.dialog.open)moderation.dialog.close();}
-  toggle.hidden=!character||!panel.hidden;
+  if(character!==shownFor){seen=new Map();unread=new Map();countedAt=0;drawUnread();shownFor=character;channel='general';mark();clear();buttons.get('guild').hidden=true;moderate.hidden=true;panel.hidden=true;if(moderation.dialog.open)moderation.dialog.close();}
+  toggle.hidden=!character||!panel.hidden||!enabled;
   // render() gry wygasza wszystkie przyciski na stronie podczas akcji; czat ma działać dalej.
   for(const button of [toggle,...panel.querySelectorAll('button'),...moderation.dialog.querySelectorAll('button')])button.disabled=false;
-  if(!document.hidden&&Date.now()-loadedAt>=4000)void load();
+  if(!enabled||document.hidden)return;
+  if(Date.now()-loadedAt>=4000)void load();
+  // Zwinięty czat tylko liczy nowe wiadomości, rzadziej niż odświeża otwarty.
+  if(panel.hidden&&Date.now()-countedAt>=15000)void count();
  },1000);
+ return {setEnabled(value){
+  enabled=value;
+  if(!value){panel.hidden=true;toggle.hidden=true;version++;seen=new Map();unread=new Map();countedAt=0;drawUnread();}
+  else{toggle.hidden=!shownFor;countedAt=0;}
+ }};
 }
