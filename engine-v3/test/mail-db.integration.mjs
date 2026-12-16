@@ -8,6 +8,7 @@ import {sendGmMail,gmMailCatalog} from '../src/character/gm-mail.mjs';
 import {characterInbox,markMailRead,claimMailAttachment,sendPlayerMail} from '../src/character/mail.mjs';
 import {publicCharacterProfile,publicGuild} from '../src/character/ranking-http.mjs';
 import {characterFriends,changeFriend} from '../src/character/friends.mjs';
+import {renameCharacter,renameInfo} from '../src/character/rename.mjs';
 import {chooseTitle,activeTitleName} from '../src/character/titles.mjs';
 import {openUsableItem} from '../src/inventory/usable-items.mjs';
 import {loadPlayerSnapshot} from '../src/battle/player-snapshot.mjs';
@@ -217,4 +218,22 @@ test('a title item unlocks for good, only one is active and it adds its bonuses'
   await assert.rejects(chooseTitle(pool,account.id,hero.id,'tytul-test'),/title_missing/);
   assert.deepEqual((await chooseTitle(pool,account.id,hero.id,null)).titles,[]);
  }finally{c.release();await pool.end();}
+});
+
+test('renaming costs 100 Zeni more each time and never charges a stale price',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ try{
+  const auth=new AuthService(pool),chars=new CharacterService(pool),suffix=Date.now().toString(36);
+  const account=await auth.register('rn_'+suffix,'test-password');
+  const hero=await chars.create(account.id,{name:'Rn '+suffix,raceId:'saiyan'});
+  await assert.rejects(renameCharacter(pool,account.id,hero.id,{name:'Nowy '+suffix,expectedCost:100}),/Insufficient funds/);
+  await pool.query("INSERT INTO wallets(character_id,currency_id,balance) VALUES($1,'zeni',350) ON CONFLICT(character_id,currency_id) DO UPDATE SET balance=350",[hero.id]);
+  assert.equal((await renameCharacter(pool,account.id,hero.id,{name:'Nowy '+suffix,expectedCost:100})).cost,100);
+  await assert.rejects(renameCharacter(pool,account.id,hero.id,{name:'Inny '+suffix,expectedCost:100}),/price_changed/);
+  assert.equal((await renameCharacter(pool,account.id,hero.id,{name:'Inny '+suffix,expectedCost:200})).cost,200);
+  assert.deepEqual(await renameInfo(pool,account.id,hero.id),{cost:300,zeni:'50'});
+  const {rows:history}=await pool.query("SELECT details->>'from' AS old FROM admin_audit WHERE action='player_rename' AND target_id=$1 ORDER BY created_at",[hero.id]);
+  assert.deepEqual(history.map(r=>r.old),['Rn '+suffix,'Nowy '+suffix]);
+  await assert.rejects(renameCharacter(pool,account.id,hero.id,{name:'ab',expectedCost:300}),/invalid_name/);
+ }finally{await pool.end();}
 });

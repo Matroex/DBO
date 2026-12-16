@@ -5115,3 +5115,22 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 .character-profile-layout h2.profile-level{justify-content:center}
 .character-profile-layout h2.profile-level span{padding:5px 18px;border:1px solid #f0b357;border-radius:999px;background:linear-gradient(180deg,#6f3e1f,#2a2626);color:#fff2d3;font:700 15px/1.2 Georgia,serif;box-shadow:inset 0 0 0 1px #d88931,0 0 8px #f28a3122}
 .character-profile-layout .profile-location{margin-top:clamp(16px,9vh,88px)}
+
+/* Ustawienia: menu z lewej, treść z prawej. */
+#game #pageBody>section.settings-page:not([hidden]){display:grid;grid-template-columns:minmax(190px,280px) minmax(0,1fr);gap:14px;align-items:stretch;min-height:65vh}
+.settings-menu,.settings-body{padding:14px;border:1px solid #38556c;border-radius:6px;background:linear-gradient(180deg,#152c45,#0b1b2d)}
+.settings-menu{display:flex;flex-direction:column;gap:6px}
+.settings-menu button,.settings-menu a{padding:9px 12px;border:1px solid #95663c;border-radius:3px;background:#10233a;color:#ffe1a4;font:700 14px/1.3 Georgia,serif;text-align:left;text-decoration:none;cursor:pointer}
+.settings-menu button[aria-pressed=true]{border-color:#f29a37;background:#5a3f22}
+.settings-body h3{color:#ffe1a4;margin:0 0 10px}.settings-body h3~h3{margin-top:26px}.settings-body h4{margin:0 0 6px;color:#f3d399}
+.settings-body button,.settings-body select,.settings-body input{padding:7px 14px;border:1px solid #95663c;border-radius:3px;background:#10233a;color:#ffe1a4;font:inherit}
+.settings-body button{cursor:pointer}
+.settings-avatar{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap;margin-bottom:10px}
+#settingsAvatar{width:170px;height:170px;border-radius:6px;flex:0 0 auto;overflow:hidden}
+#settingsAvatar img{width:100%;height:100%;object-fit:contain}
+.settings-avatar p{max-width:260px;margin:0;padding:10px;border:1px solid #38556c;border-radius:4px;color:#c6d8e7}
+.settings-body .avatar-actions{justify-content:flex-start;display:flex;gap:8px}
+.settings-title{display:grid;grid-template-columns:minmax(200px,360px) minmax(200px,1fr);gap:18px;align-items:start}
+.settings-title>div{border:1px solid #38556c;border-radius:4px;padding:10px;min-height:90px}.settings-title p{margin:2px 0}
+#renameForm{display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:760px){#game #pageBody>section.settings-page:not([hidden]),.settings-title{grid-template-columns:1fr}}

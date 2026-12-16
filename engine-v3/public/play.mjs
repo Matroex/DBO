@@ -129,7 +129,7 @@ function showPage(page,label){
  if(page==='world')queueMicrotask(()=>{void refreshPresence();});
  if(page==='smith')mountSmith();
  if(page==='profile')void refreshOwnProfile();
- if(page==='settings')void refreshTitles();
+ if(page==='settings'){void refreshTitles();$('renameName').value='';$('renameMessage').textContent=$('renameCost').textContent='';if(!document.querySelector('[data-settings-panel=account]').hidden)void refreshRename();}
  if((page==='combat'||page==='techniques')&&view&&!busy&&!layout)queueMicrotask(()=>{if(!busy&&!layout&&id())$('techniqueRefresh').click();});
  updateRailSelection();
 }
@@ -611,18 +611,49 @@ async function friendAction(action,targetId){
 let titlesRequest=0;
 async function refreshTitles(chosen){
  const character=id();if(!character)return;
- const request=++titlesRequest,list=$('titleList');
+ const request=++titlesRequest,select=$('titleSelect');
  try{
   const {titles}=chosen===undefined?await api.titles(character):await api.chooseTitle(character,chosen);
   if(request!==titlesRequest||character!==id())return;
-  const option=(titleId,label,hint,active)=>{const b=document.createElement('button');b.type='button';b.textContent=label+(hint?' — '+hint:'');b.setAttribute('aria-pressed',String(active));b.onclick=()=>{if(!active)void refreshTitles(titleId);};return b;};
-  const bonus=t=>Object.entries(t.bonuses).map(([key,value])=>(titleStatNames[key]??key)+' '+(value>0?'+':'')+displayNumber(value)).join(', ');
-  list.replaceChildren(option(null,'Brak tytułu','',!titles.some(t=>t.active)),...titles.map(t=>option(t.id,t.name,bonus(t),t.active)));
+  const active=titles.find(t=>t.active);
+  select.replaceChildren(new Option('Brak tytułu',''),...titles.map(t=>new Option(t.name,t.id)));select.value=active?.id??'';
+  select.onchange=()=>void refreshTitles(select.value||null);
+  const lines=Object.entries(active?.bonuses??{}).map(([key,value])=>{const line=document.createElement('p');line.textContent=(titleStatNames[key]??key)+' '+(value>0?'+':'')+displayNumber(value);return line;});
+  if(!lines.length){const line=document.createElement('p');line.textContent=active?'Ten tytuł nie daje premii.':titles.length?'Wybierz tytuł z listy.':'Nie masz jeszcze żadnego tytułu.';lines.push(line);}
+  $('titleStats').replaceChildren(...lines);
   // Premie tytułu zmieniają statystyki, więc widok postaci trzeba pobrać od nowa.
   if(chosen!==undefined&&!busy)void run(refresh);
- }catch(e){if(request===titlesRequest)$('gameStatus').textContent=e.message==='battle_running'?'Nie można zmienić tytułu w trakcie walki.':'Nie udało się pobrać tytułów: '+e.message;}
+ }catch(e){
+  if(request!==titlesRequest)return;
+  $('gameStatus').textContent=e.message==='battle_running'?'Nie można zmienić tytułu w trakcie walki.':'Nie udało się pobrać tytułów: '+e.message;
+  // Lista ma pokazywać tytuł, który naprawdę jest aktywny, a nie odrzucony wybór.
+  if(chosen!==undefined)void refreshTitles();
+ }
 }
 const titleStatNames={strength:'Siła',speed:'Szybkość',endurance:'Wytrzymałość',intelligence:'Inteligencja',ki:'KI',allStats:'Wszystkie statystyki',attack:'Atak',attackMin:'Atak minimalny',attackMax:'Atak maksymalny',defense:'Obrona',hp:'HP',maxHp:'Maksymalne HP',maxKi:'Maksymalne KI'};
+// Panel ustawień: menu z lewej, wybrana zakładka z prawej.
+for(const tab of document.querySelectorAll('[data-settings]'))tab.onclick=()=>{
+ for(const other of document.querySelectorAll('[data-settings]'))other.setAttribute('aria-pressed',String(other===tab));
+ for(const panel of document.querySelectorAll('[data-settings-panel]'))panel.hidden=panel.dataset.settingsPanel!==tab.dataset.settings;
+ if(tab.dataset.settings==='account')void refreshRename();
+};
+const pvpSpeed=()=>{const value=localStorage.getItem('dbo.pvpSpeed');return ['1000','500','0'].includes(value)?Number(value):500;};
+$('pvpSpeed').value=String(pvpSpeed());$('pvpSpeed').onchange=()=>localStorage.setItem('dbo.pvpSpeed',$('pvpSpeed').value);
+$('settingsAccount').onclick=()=>$('accountButton').click();
+let renameCost=0;
+async function refreshRename(){
+ const character=id();if(!character)return;
+ try{const info=await api.renameInfo(character);if(character!==id())return;renameCost=info.cost;$('renameCost').textContent='Koszt: '+info.cost+' Zeni (masz '+displayNumber(info.zeni)+'). Każda następna zmiana kosztuje o 100 Zeni więcej.';}
+ catch(e){$('renameCost').textContent='Nie udało się pobrać ceny: '+e.message;}
+}
+$('renameForm').onsubmit=async event=>{
+ event.preventDefault();
+ const name=$('renameName').value.trim(),character=id();if(!character||busy)return;
+ if(!confirmClick('Zmienić nazwę na „'+name+'” za '+renameCost+' Zeni?'))return;
+ try{await api.rename(character,name,renameCost);$('renameName').value='';await run(refresh);$('renameMessage').textContent='Nazwa zmieniona na „'+name+'”.';}
+ catch(e){$('renameMessage').textContent={insufficient_funds:'Masz za mało Zeni.',name_taken:'Masz już postać o tej nazwie.',invalid_name:'Nazwa musi mieć od 3 do 20 znaków i różnić się od obecnej.',price_changed:'Cena się zmieniła. Sprawdź ją i spróbuj jeszcze raz.'}[e.message]??'Nie udało się zmienić nazwy: '+e.message;}
+ await refreshRename();
+};
 // Nakładka z jednym oknem; zamyka ją kliknięcie obok okna albo Escape.
 function openOverlay(overlayId,label){
  document.getElementById(overlayId)?.remove();
@@ -1201,7 +1232,7 @@ function statRows(target,rows,cls='dbi-stat-row'){
 function renderCharacterPanels(){
  const p=view.profile,c=view.combat,v=c?.vitals;
  const attributes=Object.keys(labels).slice(0,5).map(key=>[labels[key],c?.attributes?.[key]??null]);
- $('dashName').textContent=p.name;$('avatarRemove').hidden=!p.avatar;
+ $('dashName').textContent=p.name;$('avatarRemove').hidden=!p.avatar;showAvatar($('settingsAvatar'),p);
  statRows('dashboardRows',[['Poziom',p.level],['Doświadczenie',p.experience],['Rasa',p.race_id],['Złoto',p.wallets?.gold],['Smocze monety',p.wallets?.dragon_coin],['Zeni',p.wallets?.zeni],['Punkty walki',p.dashboardMetrics?.battlePoints??'Niedostępne w API'],['Wygrane turnieje',p.dashboardMetrics?.tournaments??'Niedostępne w API'],['Wygrane pojedynki PvP',p.battleStats?.pvpWins??'Niedostępne w API'],['Punkty sławy',p.dashboardMetrics?.fame??'Niedostępne w API'],['Tytuł',p.title??'[Brak]'],['Pokonane bossy',p.battleStats?.bossWins??'Niedostępne w API'],['Zebrane smocze kule',p.dashboardMetrics?.dragonBalls??'Niedostępne w API'],['Zdobyte medale',p.dashboardMetrics?.medals??'Niedostępne w API'],['Osiągnięcia',p.dashboardMetrics?.achievements??'Niedostępne w API']],'dbi-dash-row');
  // Statystyki w układzie DBI_STAT_GROUPS z main: Podstawowe (z Mocą), Aktywne i Pasywne.
  const x=c?.extras??{},b=c?.bonuses??{};
@@ -2883,7 +2914,7 @@ $('create').onsubmit=event=>{
 };
 $('switchCharacter').onclick=()=>{if(smithLocked())return;resetGuildView();resetSmith();tabStorage?.removeItem(characterKey);return run(async()=>{$('character').value='';view=world=null;layout=null;lootRecovery=lootReceipt=null;await roster();});};
 $('logout').onclick=()=>{if(smithLocked())return;resetGuildView();resetSmith();hadSession=false;tabStorage?.removeItem(characterKey);return run(async()=>{try{await api.logout();}finally{layout=null;lootRecovery=lootReceipt=null;view=world=null;options('character',[]);restoreRememberedLogin();authMode(false);}});};
-$('character').onchange=()=>{resetGuildView();inventoryPage=1;layout=null;lootRecovery=lootReceipt=null;view=world=null;run(refresh);};
+$('character').onchange=()=>{$('renameName').value='';$('renameMessage').textContent=$('renameCost').textContent='';renameCost=0;if(currentPage==='settings')queueMicrotask(()=>{void refreshTitles();void refreshRename();});resetGuildView();inventoryPage=1;layout=null;lootRecovery=lootReceipt=null;view=world=null;run(refresh);};
 const command=fn=>()=>run(async()=>{await fn();await refresh();},true);
 $('bagPrev').onclick=()=>{if(!busy&&view){inventoryPage--;renderInventory();}};
 $('bagNext').onclick=()=>{if(!busy&&view){inventoryPage++;renderInventory();}};
@@ -3068,7 +3099,7 @@ function openDuelReplay(battle,opponent){
  const title=$('storyBattleTitle'),fame=$('storyFame'),round=$('storyRound');
  dialog.setAttribute('aria-label',battle.fame?'Walka PvP':'Walka fabularna');
  title.textContent='Przebieg walki';log.replaceChildren();fame.hidden=true;close.hidden=true;
- $('storyBattleNote').textContent=(battle.fame?'Walka PvP':'Walka fabularna')+' · automatyczna'+(replay?' · 0,5 s między atakami':'');
+ $('storyBattleNote').textContent=(battle.fame?'Walka PvP':'Walka fabularna')+' · automatyczna'+(replay&&!battle.fame?' · 0,5 s między atakami':'');
  const setRound=n=>{round.textContent=n+' / '+(battle.maxRounds??21);};
  player.setVitals(start.player);enemy.setVitals(start.enemy);setRound(battle.rounds?1:0);
  let index=0,lastRound=0;
@@ -3100,7 +3131,9 @@ function openDuelReplay(battle,opponent){
  clearInterval(duelReplayTimer);
  if(!dialog.open)dialog.showModal();
  if(!replay||!battle.log.length){while(index<battle.log.length)step();finish();return;}
- duelReplayTimer=setInterval(()=>{step();if(index===battle.log.length)finish();},500);
+ // Prędkość z ustawień dotyczy walk PvP; „błyskawiczna” rozkłada całą walkę na około sekundę.
+ const delay=battle.fame?pvpSpeed()||Math.max(1,Math.floor(1000/battle.log.length)):500;
+ duelReplayTimer=setInterval(()=>{step();if(index===battle.log.length)finish();},delay);
 }
 $('storyBattleDialog').addEventListener('cancel',event=>{if(duelReplayTimer!==null)event.preventDefault();});
 $('storyBattleDialog').addEventListener('close',()=>{clearInterval(duelReplayTimer);duelReplayTimer=null;});

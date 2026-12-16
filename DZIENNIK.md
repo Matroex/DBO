@@ -22,6 +22,11 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-16 — Claude — panel Ustawień (etap 1 z 2)
+- Menu Postać / Walka / Konto / Discord; zmiana nazwy za Zeni (migracja 128, rename.mjs); prędkość walki PvP w przeglądarce; hasło/e-mail przez istniejące okno.
+- npm test 586/586, testy bazy 29/29 i 36/36, test przeglądarkowy 1/1, podgląd w grze (uruchomione z Windowsa na bazie z Dockera, bo polecenia docker wiszą). Lokalny kontener nieprzebudowany.
+- Etap 2 (później): pasek aktywności i trzy guziki w górnym pasku; czat jako włącznik z czerwonym licznikiem.
+
 ### 2026-12-16 — Claude — test przeglądarkowy po przeniesieniu avatara do Ustawień
 - CI bazy czerwone od etapu 1 m.in. przez test przeglądarkowy: nie otwierał menu POSTAĆ przed „Ustawienia”. Poprawione w teście; lokalnie nieuruchomione (Docker się zawiesił).
 - Możliwy pozostały kontener testowy dbo-e2e-pg (port 55432) do usunięcia, gdy Docker wróci.

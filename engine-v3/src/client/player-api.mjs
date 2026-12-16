@@ -90,6 +90,8 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=n
   changeGuildInvite:(id,action,targetId)=>post(character(id,'/guild/invites'),{action,targetId}),
   guildMembers:id=>request(character(id,'/guild/members')),
   changeGuildMember:(id,action,targetId,permissions)=>post(character(id,'/guild/members'),{action,...(targetId?{targetId}:{}),...(permissions?{permissions}:{})}),
+  renameInfo:id=>request(character(id,'/rename')),
+  rename:(id,name,expectedCost)=>request(character(id,'/rename'),{method:'POST',body:{name,expectedCost}}),
   titles:id=>request(character(id,'/titles')),
   chooseTitle:(id,titleId)=>request(character(id,'/titles'),{method:'POST',body:{titleId}}),
   friends:id=>request(character(id,'/friends')),
