@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-16 — Claude — licznik wymagania 0/1 po spełnieniu
+- play.mjs goalOf: wymagania bez licznika (np. punkt ducha) pokazują 1/1, gdy są spełnione.
+- npm test 586/586; funkcja sprawdzona na przykładowych danych, bez klikania w grze.
+
+### 2026-12-15 — Claude — serwer zaktualizowany do 8419502
+- „+ Nowy quest” na górze listy. Bez nowej kopii bazy (decyzja użytkownika, zmiana bez migracji). Ostatnia kopia: serwer-20261215-0317.dump.
+
 ### 2026-12-15 — Claude — „+ Nowy quest” na górze listy
 - Kreator → Questy i dialogi: pole nazwy i przycisk nad listą (world-editor-content.mjs). Sprawdzone na kopii. Na serwerze jeszcze nie ma.
 
