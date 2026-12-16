@@ -543,6 +543,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   }
   await page.setViewportSize(size);
   // Wgrywanie i usuwanie avatara jest w Ustawieniach.
+  await page.locator('#nav').getByText('Postać',{exact:true}).click();
   await page.getByRole('button',{name:'Ustawienia',exact:true}).click();
   await confirmTwice(page.locator('#avatarRemove'));
   await page.getByText('Usunięto avatar.',{exact:true}).waitFor();

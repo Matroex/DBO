@@ -22,6 +22,10 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-16 — Claude — test przeglądarkowy po przeniesieniu avatara do Ustawień
+- CI bazy czerwone od etapu 1 m.in. przez test przeglądarkowy: nie otwierał menu POSTAĆ przed „Ustawienia”. Poprawione w teście; lokalnie nieuruchomione (Docker się zawiesił).
+- Możliwy pozostały kontener testowy dbo-e2e-pg (port 55432) do usunięcia, gdy Docker wróci.
+
 ### 2026-12-16 — Claude — profil: przyciski, przyjaciele, poziom, lokalizacja
 - Przyciski na całą szerokość i cieńsze, tuż nad większą ramką przyjaciół; poziom jako plakietka; większy odstęp przed lokalizacją. Sprawdzone na kopii 1310×890 i 1366×660.
 
