@@ -22,6 +22,10 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-16 — Claude — POSTAĆ → Ustawienia (pusta strona)
+- play.mjs: Ustawienia dopisywane po menuGroups, więc zawsze ostatnie; nowe pozycje dodawać w menuGroups. Treść zdecyduje użytkownik.
+- npm test 586/586; obejrzane na kopii.
+
 ### 2026-12-16 — Claude — licznik wymagania 0/1 po spełnieniu
 - play.mjs goalOf: wymagania bez licznika (np. punkt ducha) pokazują 1/1, gdy są spełnione.
 - npm test 586/586; funkcja sprawdzona na przykładowych danych, bez klikania w grze.
