@@ -7,6 +7,7 @@ import {settleSpiritJob} from './spirit-session.mjs';
 import {loadPlayerSnapshot} from '../battle/player-snapshot.mjs';
 import {smithProfessionProgress} from '../../dist/domain/smith-profession.js';
 import {characterBonus} from '../../dist/domain/equipment-bonuses.js';
+import {addMedalProgress} from './medals.mjs';
 
 export async function loadTrainingModifiers(c,id,revision){
  const snapshot=await loadPlayerSnapshot(c,id,revision);
@@ -72,6 +73,7 @@ export class TrainingService{
     if(updated.rowCount!==1)throw Error('training_stat_missing');
     const hours=Math.round((job.ends_at-job.starts_at)/3600000);
     await recordHunterProgress(c,{characterId:id,type:'training',amount:hours});
+    await addMedalProgress(c,id,'train_hours',hours*60);
     await recordQuestTraining(c,{characterId:id,hours});
    }
    return (await c.query('UPDATE training_jobs SET status=$2 WHERE id=$1 RETURNING *',[jobId,cancel?'cancelled':'completed'])).rows[0];

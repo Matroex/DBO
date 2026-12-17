@@ -1,5 +1,6 @@
 import {spiritProgressView,spiritMinute,spiritBonuses,legacySpiritRules,validateSpiritRules} from './spirit.mjs';
 import {loadSpiritModifiers} from './spirit-modifiers.mjs';
+import {addMedalProgress} from './medals.mjs';
 export const spiritDurations=Object.freeze([1,5,30,60,120]);
 
 // Caller must hold the character row lock and own the transaction.
@@ -22,6 +23,7 @@ export async function settleSpiritJob(c,characterId,{cancel=false,onlyExpired=fa
  }
  for(const advance of advances)await c.query('INSERT INTO character_spirit_advancements(character_id,level,bonus_id) VALUES($1,$2,$3)',[characterId,advance.level,advance.bonus]);
  const status=elapsed===duration?'completed':cancel?'cancelled':'active';
+ if(elapsed>processed)await addMedalProgress(c,characterId,'train_hours',elapsed-processed);
  await c.query('UPDATE character_spirit_progress SET level=$2,points=$3,bonuses=$4 WHERE character_id=$1',[characterId,state.level,state.points,JSON.stringify(state.bonuses)]);
  await c.query('UPDATE training_jobs SET status=$2,parameters=jsonb_set(parameters,\'{processed}\',to_jsonb($3::integer),true) WHERE id=$1',[job.id,status,elapsed]);
  return {id:job.id,starts_at:job.starts_at,ends_at:job.ends_at,state,advances,processed:elapsed,status,progress:spiritProgressView(state,rules)};

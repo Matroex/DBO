@@ -1,4 +1,5 @@
 import {windowCounter} from '../auth/http.mjs';
+import {deliverMail} from './mail.mjs';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 // shortcut: stały limit; gdy powstanie sklep, dokupione miejsca (za Zeni) doliczyć tutaj per postać.
 export const friendLimit=5;
@@ -45,8 +46,12 @@ export async function changeFriend(pool,accountId,id,input){
    }else{
     if(await full(id)||await count(id,'requester_id=$1 AND accepted_at IS NULL')>=50)throw Error('friends_full');
     await c.query('INSERT INTO character_friends(requester_id,addressee_id) VALUES($1,$2)',[id,target]);status='invited';
+    const {rows:[me]}=await c.query('SELECT name FROM characters WHERE id=$1',[id]);
+    await deliverMail(c,{recipientId:target,senderLabel:'Przyjaciele',kind:'report',subject:('Zaproszenie do przyjaciół: '+me.name).slice(0,200),body:me.name+' zaprasza Cię do grona przyjaciół.',action:{type:'friend_invite',fromId:id.toLowerCase()}});
    }
   }
+  // Odpowiedź, cofnięcie albo zerwanie zamyka zaproszenie, więc jego wiadomość w Raportach znika.
+  if(status!=='invited')await c.query("DELETE FROM character_mail WHERE action->>'type'='friend_invite' AND ((recipient_id=$1::uuid AND action->>'fromId'=lower($2::text)) OR (recipient_id=$2::uuid AND action->>'fromId'=lower($1::text)))",[id,target]);
   await c.query('COMMIT');return {status};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }

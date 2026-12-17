@@ -1,4 +1,5 @@
 import {windowCounter} from '../auth/http.mjs';
+import {addMedalProgress} from './medals.mjs';
 const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/chat\/(general|trade|help|guild)$/i;
 // Znaki sterujące, końce linii i odwracające kierunek tekstu pozwalałyby podszywać się pod cudze wiersze.
 const forbidden=/[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]/u;
@@ -40,6 +41,7 @@ export function chatHandler(auth,pool){
   if(own.muted_until)return {status:403,body:{error:'chat_muted'}};
   if(sent.add(account.id)>5)return {status:429,body:{error:'rate_limited'}};
   const {rows:[message]}=await pool.query('INSERT INTO chat_messages(channel,guild_id,character_id,sender_name,body) VALUES($1,$2,$3,$4,$5) RETURNING id::text',[channel,guildId,id,own.name,text]);
+  await addMedalProgress(pool,id,'chat_messages').catch(()=>{});
   return {status:201,body:{id:message.id}};
  };
 }

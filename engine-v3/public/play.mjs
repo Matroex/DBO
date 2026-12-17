@@ -296,7 +296,14 @@ setInterval(()=>void guildHeartbeat(),30000);
 let mailRequest=0,mailSelected=null,mailPage=1,mailKind='message',mailIsGm=false,mailMessages=[],mailConfirm='';
 const mailKindNames={message:'Wiadomości',report:'Raporty',system:'Wiadomości Systemowe',support:'Support'};
 function clearMailView(){
- mailShown=false;mailRequest++;mailSelected=null;mailMessages=[];mailConfirm='';$('mailPrev').hidden=true;$('mailNext').hidden=true;$('mailPage').textContent='';$('mailRows').replaceChildren();$('mailDetail').hidden=true;$('mailPrompt').hidden=false;$('mailClaim').hidden=true;$('mailStatus').textContent='';$('mailAll').checked=false;for(const key of ['Subject','Sender','Body','Attachment'])$('mail'+key).textContent='';
+ mailShown=false;mailRequest++;mailSelected=null;mailMessages=[];mailConfirm='';$('mailPrev').hidden=true;$('mailNext').hidden=true;$('mailPage').textContent='';$('mailRows').replaceChildren();$('mailDetail').hidden=true;$('mailPrompt').hidden=false;$('mailClaim').hidden=true;$('mailInvite').hidden=true;$('mailStatus').textContent='';$('mailAll').checked=false;for(const key of ['Subject','Sender','Body','Attachment'])$('mail'+key).textContent='';
+}
+// Zaproszenie do przyjaciół z Raportów: odpowiedź usuwa wiadomość.
+async function inviteAnswer(action,m){
+ const character=id();if(busy||currentPage!=='mail')return;
+ try{await api.changeFriend(character,action,m.action.fromId);}
+ catch(e){$('mailStatus').textContent=friendErrors[e.message]??'Nie udało się: '+e.message;}
+ if(id()===character&&currentPage==='mail')await refreshMail(null,mailPage);
 }
 async function deleteMails(ids){
  const character=id();if(!ids.length||busy||currentPage!=='mail')return;
@@ -329,6 +336,8 @@ async function refreshMail(selected=null,page=mailPage){
    $('mailSubject').textContent=m.subject;$('mailSender').textContent='Od: '+m.sender_label+' · '+new Date(m.created_at).toLocaleString('pl-PL');$('mailBody').textContent=m.body;
    const a=m.attachment;$('mailAttachment').textContent=a?'Załącznik: '+a.definitionId+(a.upgradeLevel?' +'+a.upgradeLevel:'')+' × '+a.quantity+' ('+a.qualityId+')'+(m.claimed_at?' · Odebrano':''):'';
    $('mailClaim').hidden=!a||!!m.claimed_at;
+   const invite=m.action?.type==='friend_invite';$('mailInvite').hidden=!invite;
+   $('mailAccept').onclick=()=>void inviteAnswer('accept',m);$('mailDecline').onclick=()=>void inviteAnswer('cancel',m);
   };
   for(const m of messages){
    const row=document.createElement('li'),box=document.createElement('input'),b=document.createElement('button'),from=document.createElement('span'),subject=document.createElement('span'),date=document.createElement('small'),del=document.createElement('button');
@@ -569,11 +578,6 @@ function profileLayout(p,{own=false}={}){
  const friends=el('div','profile-friends'),grid2=el('div','profile-friend-grid');
  const face=f=>{const b=button('',()=>void openProfile(f.id),'profile-friend'),box=el('span','character-avatar-fallback');showAvatar(box,f);b.setAttribute('aria-label',f.name+', poziom '+f.level);b.append(box);gameTip(b,f.name,'Poziom '+f.level);return b;};
  for(const f of p.friends??[])grid2.append(face(f));
- if(own&&p.incoming?.length){
-  const list=el('div','profile-invites');list.append(el('h3','','Zaproszenia'));
-  for(const f of p.incoming){const line=el('div','profile-invite');const accept=button('✓',()=>void friendAction('accept',f.id)),decline=button('✗',()=>void friendAction('cancel',f.id));accept.title='Przyjmij';accept.setAttribute('aria-label','Przyjmij '+f.name);decline.title='Odrzuć';decline.setAttribute('aria-label','Odrzuć '+f.name);line.append(face(f),el('span','',f.name),accept,decline);list.append(line);}
-  friends.append(list);
- }
  friends.append(el('h3','','Przyjaciele'),p.friends?.length?grid2:el('p','','Brak przyjaciół'));
  left.append(name,frame,facts);
  if(!own){
@@ -589,6 +593,16 @@ function profileLayout(p,{own=false}={}){
   left.append(actions);
  }
  left.append(friends);
+ // Zdobyte medale (niezdobytych nie widać); dymek podaje stopień i bonus. Grafiki podmienia się w kreatorze.
+ if(p.medals?.length){
+  const medals=el('div','profile-medals');medals.append(el('h3','','Medale'));const medalGrid=el('div','profile-medal-grid');
+  for(const m of p.medals){
+   const node=el('span','profile-medal tier-'+m.tier);node.tabIndex=0;node.setAttribute('aria-label',m.name+', '+m.tierName+': '+m.bonus);
+   const src=m.image?artSource(m.image):null;if(src){const img=document.createElement('img');img.src=src;img.alt='';node.append(img);}else node.textContent=m.name.slice(0,1);
+   gameTip(node,m.name+' — '+m.tierName,m.bonus);medalGrid.append(node);
+  }
+  medals.append(medalGrid);left.append(medals);
+ }
  const details=card('profile-details'),level=el('h2','profile-level'),attrs=el('div','profile-attributes');
  const a=p.attributes??{},keys=[['Siła','strength'],['Szybkość','speed'],['Wytrzymałość','endurance'],['Inteligencja','intelligence'],['KI','ki']];
  const power=p.power??keys.reduce((s,[,k])=>s+(Number(a[k])||0),0);

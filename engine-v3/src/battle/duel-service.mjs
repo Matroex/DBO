@@ -7,6 +7,7 @@ import {loadCompetitiveParticipants} from './duel-participants.mjs';
 import {loadDuelTechniqueMoves} from './duel-techniques.mjs';
 import {recordBattle} from './repository.mjs';
 import {deliverMail} from '../character/mail.mjs';
+import {addMedalProgress} from '../character/medals.mjs';
 
 // Internal only: participants must be assembled by trusted server code, never HTTP input.
 export async function resolveRecordedDuel(pool,{characterId,revisionId,mode,player,enemy,enemyCharacterId},random=()=>randomInt(0,1000000000)/1000000000){
@@ -18,6 +19,17 @@ export async function resolveRecordedDuel(pool,{characterId,revisionId,mode,play
  const {player:verifiedPlayer,enemy:verifiedEnemy}=participants;
  const result=simulateDuel(validateCombatRules(config.hit),validateTechniqueRules(config.techniques),validateDuelRules(config.duel),verifiedPlayer,verifiedEnemy,competitive?'pvp':'pvm',random,validateActiveSkillRules(config.active_skills??legacyActiveSkillRules));
  const battleId=await recordBattle(pool,{characterId,revisionId,mode,outcome:result.outcome,rounds:result.rounds,result});
+ // Medale: obrażenia zadane i przyjęte w PvP (turnieje się nie liczą); przyjęte tylko gdy nie poległeś.
+ if(mode==='pvp'){
+  let dealt=0,tech=0,taken=0;
+  for(const turn of result.log??[])for(const ev of turn.events??[]){
+   const d=Number(ev.damage)||0;if(d<=0)continue;
+   if(ev.kind==='hit'||ev.kind==='technique'){if(turn.side==='player'){dealt+=d;if(ev.kind==='technique')tech+=d;}else taken+=d;}
+   else if(ev.kind==='bleedTick'){if(turn.side==='enemy')dealt+=d;else taken+=d;}
+  }
+  await addMedalProgress(pool,characterId,'pvp_damage',dealt);await addMedalProgress(pool,characterId,'pvp_tech_damage',tech);
+  if(result.outcome!=='loss')await addMedalProgress(pool,characterId,'damage_taken',taken);
+ }
  // Raport z walki trafia do zakładki „Raporty” w Poczcie gracza.
  const label={pvp:'Arena',tournament:'Turniej',story:'Walka fabularna'}[mode];
  if(label){

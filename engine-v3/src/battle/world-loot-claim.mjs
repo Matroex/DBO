@@ -1,4 +1,5 @@
 import {changeWallet} from '../economy/wallet.mjs';
+import {addMedalProgress} from '../character/medals.mjs';
 import {grantItem,defaultBagCapacity} from '../inventory/repository.mjs';
 // Internal only. Ownership must be verified by the service before calling.
 export async function claimWorldLoot(pool,{characterId,battleId,sell=[],accountId}){
@@ -47,6 +48,7 @@ export async function claimWorldLoot(pool,{characterId,battleId,sell=[],accountI
    }
   }
   if(soldGold>0n)await changeWallet(c,{characterId,currencyId:'gold',delta:soldGold,operationId:battleId,reason:'world_loot_sale'});
+  await addMedalProgress(c,characterId,'loot_items',grants.reduce((sum,item)=>sum+item.quantity,0));
   state.soldGold=soldGold.toString();state.pendingLoot=[];state.lootClaimed=true;state.claimedLoot=items;
   await c.query('UPDATE active_world_battles SET state=$2::jsonb,version=version+1,updated_at=now() WHERE id=$1',[battleId,JSON.stringify(state)]);
   await c.query('COMMIT');return {replayed:false,items,soldGold:state.soldGold};

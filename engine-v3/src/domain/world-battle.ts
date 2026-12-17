@@ -8,7 +8,7 @@ export interface Enemy extends WorldAttackEnemy {id:string;speed:number;nextAtta
 export interface Hero extends BeanState,WorldAttackHero {speed:number;attackSpeedPct:number}
 export interface BossSpecial {healAmount:number;healIntervalMs:number;firstHalfHpAttackMultiplier:number}
 export interface WorldBattleEvent {at:number;side:'hero'|'enemy';kind:'attack'|'technique'|'bleed'|'dodge';damage:number;critical?:boolean}
-export interface Battle extends WorldClock {log?:WorldBattleEvent[];totalDamage?:number;hero:Hero;enemies:Enemy[];mode:'mob'|'boss'|'dungeon';guardian:boolean;dungeonStage?:number;bossSpecial?:BossSpecial;generation:number;kills:number;outcome?:'win'|'loss'|'expired'|'stopped'}
+export interface Battle extends WorldClock {log?:WorldBattleEvent[];totalDamage?:number;damageTaken?:number;hero:Hero;enemies:Enemy[];mode:'mob'|'boss'|'dungeon';guardian:boolean;dungeonStage?:number;bossSpecial?:BossSpecial;generation:number;kills:number;outcome?:'win'|'loss'|'expired'|'stopped'}
 export interface BattleContext {
  combat:CombatRules;techniques:TechniqueRules;beans:BeanOptions;beanRules?:BeanRules;statusRules?:WorldStatusRules;regen:{hp:number;ki:number};monsterReductionPct:number;bossReductionPct:number;
  outgoing:(enemy:Enemy,wave:boolean)=>HitInput;incoming:(enemy:Enemy)=>HitInput;consume:(color:'green'|'red'|'blue')=>boolean;
@@ -70,6 +70,7 @@ export function advanceWorldBattle(s:Battle,now:number,c:BattleContext,maxEvents
    const before=s.hero.hp;
    const hit=enemyWorldAttack(c.combat,s.hero,c.incoming(e),c.random,{boss,monsterReductionPct:c.monsterReductionPct,bossReductionPct:c.bossReductionPct,special,specialMultiplier:specialRules.firstHalfHpAttackMultiplier});
    record({at,side:'enemy',kind:hit.dodged?'dodge':'attack',damage:Math.max(0,before-s.hero.hp),critical:hit.critical});
+   s.damageTaken=(s.damageTaken??0)+Math.max(0,before-s.hero.hp);
    if(s.hero.hp<=0){finish('loss');return;}
   }
   if(s.nextZenUse<=at){autoBeans(s.hero,at,c.beans,c.consume,c.beanRules);s.nextZenUse+=clock.beanCheckMs;}

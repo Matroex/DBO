@@ -5,6 +5,7 @@ import {displayNumber} from './display-number.mjs';
 import {confirmClick} from '/confirm-click.mjs';
 import {createShell} from '/creator-shell.mjs';
 import {picture} from '/creator-gallery.mjs';
+import {createMedalPanel} from '/creator-medals.mjs';
 import {uploadPng} from '/asset-upload.mjs';
 import {itemStatuses,stateText} from '/item-status.mjs';
 let bossDailyDirty=false,coreRulesDirty=false,signRulesDirty=false;
@@ -146,7 +147,7 @@ function lockedStructure(){return definitions.some(d=>d.kind==='quest'&&d.data.s
 
 function hasUnsavedChanges(){return dirty||rawDirty||techniqueDirty||pickupDirty||planDirty||itemDirty||craftDirty||upDirty||smithDirty||enemyDirty||bossDailyDirty||coreRulesDirty||signRulesDirty;}
 function controls(){
- bossDailyControls();coreRulesControls();signRulesControls();
+ bossDailyControls();medals.controls();coreRulesControls();signRulesControls();
  enemyControls();
  smithControls();
  upControls();
@@ -193,7 +194,7 @@ function render(){
 el('questRequires').onchange=()=>{if(!mutable())return;const kind=el('questRequires').value;if(kind)working.legacyPrerequisite={kind};else delete working.legacyPrerequisite;changed();};
 function select(id){el('auditPanel').hidden=true;const d=definitions.find(d=>d.kind==='quest'&&d.id===id);selected=d?.id??null;working=d?structuredClone(d.data):null;index=0;dirty=false;rawDirty=false;list();render();controls();}
 let shell=null;
-function load(data,isDraft=false){creator.loaded();review=null;revision={...data.revision,status:data.revision.status??(isDraft?'draft':'published')};if(revision.status==='published')publishedId=revision.id;definitions=data.definitions;loadBossDaily();loadCoreRules();loadSignRules();loadEnemyEditor();loadSmithEditor();loadItems();loadCrafts();loadUpgrades();loadPlanRules();loadTechniques();loadPickups();el('itemOptions').replaceChildren(...definitions.filter(d=>d.kind==='item').map(d=>new Option(d.data.name??d.id,d.id)));select(definitions.find(d=>d.kind==='quest')?.id);}
+function load(data,isDraft=false){creator.loaded();review=null;revision={...data.revision,status:data.revision.status??(isDraft?'draft':'published')};if(revision.status==='published')publishedId=revision.id;definitions=data.definitions;loadBossDaily();medals.load();loadCoreRules();loadSignRules();loadEnemyEditor();loadSmithEditor();loadItems();loadCrafts();loadUpgrades();loadPlanRules();loadTechniques();loadPickups();el('itemOptions').replaceChildren(...definitions.filter(d=>d.kind==='item').map(d=>new Option(d.data.name??d.id,d.id)));select(definitions.find(d=>d.kind==='quest')?.id);}
 async function run(fn){if(busy)return;busy=true;controls();try{await fn();}catch(e){status('Błąd: '+e.message);}finally{busy=false;controls();}}
 const discard=()=>!hasUnsavedChanges()||confirmClick('Odrzucić niezapisane zmiany? (Albo kliknij „Zapisz wszystko” u góry, żeby je zachować.)');
 
@@ -286,6 +287,7 @@ async function openStudio(){
  const [data,catalog,account]=await Promise.all([request(root),request(root+'/catalog'),request('/api/v1/auth/me')]);
  canPublish=account.roles?.includes('admin')===true;
  maps=catalog.maps;
+ medals.load({metrics:catalog.medalMetrics??{},bonuses:catalog.medalBonuses??{},tiers:catalog.medalTierNames??[]});
  reforgeTargetLevel=catalog.reforgeTargetLevel;reforgeDefaults=catalog.reforgeTargets??[];
  planCatalog=catalog.planBonuses??{};
  itemArtCatalog=Array.isArray(catalog.itemArt)?catalog.itemArt:[];
@@ -317,7 +319,7 @@ el('login').addEventListener('submit',e=>{
   }
  });
 });
-el('logout').onclick=()=>{if(discard())void run(async()=>{try{await request('/api/v1/auth/logout',{});}finally{token=null;revision=null;canPublish=false;review=null;publishedId=null;el('historyPanel').hidden=true;definitions=[];loadBossDaily();loadCoreRules();loadSignRules();loadEnemyEditor();loadSmithEditor();upWorking=null;upSelection=null;upDirty=false;loadUpgrades();craftSelected=null;craftWorking=null;craftDirty=false;loadCrafts();itemSelected=null;itemWorking=null;itemDirty=false;loadItems();planWorking=null;planDirty=false;loadPlanRules();pickupDirty=false;pickupId=null;techniqueDirty=false;techniqueId=null;working=null;el('auditPanel').hidden=true;dirty=false;rawDirty=false;el('raw').value='';}});};
+el('logout').onclick=()=>{if(discard())void run(async()=>{try{await request('/api/v1/auth/logout',{});}finally{token=null;revision=null;canPublish=false;review=null;publishedId=null;el('historyPanel').hidden=true;definitions=[];loadBossDaily();medals.load();loadCoreRules();loadSignRules();loadEnemyEditor();loadSmithEditor();upWorking=null;upSelection=null;upDirty=false;loadUpgrades();craftSelected=null;craftWorking=null;craftDirty=false;loadCrafts();itemSelected=null;itemWorking=null;itemDirty=false;loadItems();planWorking=null;planDirty=false;loadPlanRules();pickupDirty=false;pickupId=null;techniqueDirty=false;techniqueId=null;working=null;el('auditPanel').hidden=true;dirty=false;rawDirty=false;el('raw').value='';}});};
 el('draft').onclick=()=>{if(publishedId&&discard())void run(async()=>{load(await request(root+'/draft',{expectedPublishedId:publishedId}),true);el('mapsFrame').contentWindow?.dboContentRefresh?.();status('Utworzono szkic.');});};
 el('resume').onclick=()=>{if(discard())void run(async()=>{load(await request(root+'/revision/'+encodeURIComponent(el('resumeId').value.trim())));status('Otwarto wersję.');});};
 el('search').oninput=list;
@@ -1160,6 +1162,10 @@ el('enemySave').onclick=()=>void run(async()=>{
 });
 
 
+const medals=createMedalPanel({el,def:()=>definitions.find(d=>d.kind==='combat_rules'&&d.id==='medals'),locked:()=>busy||!editable()||!definitions.some(d=>d.kind==='combat_rules'&&d.id==='medals'),isBusy:()=>busy,run,status,
+ save:async(d,data)=>{const result=await request(root+'/edit',{revisionId:revision.id,kind:d.kind,id:d.id,expectedData:d.data,data});d.data=result.definition.data;},
+ artList:()=>itemArtCatalog,artUrl:itemArtUrl,upload:async file=>{const asset=await uploadPng(file,token);if(!itemArtCatalog.includes(asset.path))itemArtCatalog.unshift(asset.path);return asset.path;},
+ onDirty:()=>{review=null;el('auditPanel').hidden=true;}});
 function bossDailyDefinition(){return definitions.find(d=>d.kind==='combat_rules'&&d.id==='boss_daily');}
 function loadBossDaily(){el('bossDailyMax').value=bossDailyDefinition()?.data.maxWins??'';bossDailyDirty=false;}
 function bossDailyControls(){

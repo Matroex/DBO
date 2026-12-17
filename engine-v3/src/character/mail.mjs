@@ -20,7 +20,7 @@ export async function characterInbox(pool,accountId,id,page=1,kind=undefined){
   await c.query('COMMIT');return {messages:support,page,pageSize:mailPageSize,total:s.total,unread:s.unread,unreadKinds,isGm};
  }
  const {rows:[counts]}=await c.query('SELECT count(*)::text AS total,count(*) FILTER (WHERE m.read_at IS NULL)::text AS unread FROM character_mail m JOIN characters c ON c.id=m.recipient_id WHERE c.id=$1 AND c.account_id=$2 AND m.expires_at>now() AND ($3::text IS NULL OR m.kind=$3)',[id,accountId,kind??null]);
- const {rows:messages}=await c.query('SELECT m.id,m.kind,m.sender_label,m.subject,m.body,m.created_at,m.read_at,m.claimed_at,m.attachment FROM character_mail m JOIN characters c ON c.id=m.recipient_id WHERE c.id=$1 AND c.account_id=$2 AND m.expires_at>now() AND ($4::text IS NULL OR m.kind=$4) ORDER BY m.created_at DESC,m.id DESC LIMIT '+mailPageSize+' OFFSET $3',[id,accountId,(page-1)*mailPageSize,kind??null]);
+ const {rows:messages}=await c.query('SELECT m.id,m.kind,m.sender_label,m.subject,m.body,m.created_at,m.read_at,m.claimed_at,m.attachment,m.action FROM character_mail m JOIN characters c ON c.id=m.recipient_id WHERE c.id=$1 AND c.account_id=$2 AND m.expires_at>now() AND ($4::text IS NULL OR m.kind=$4) ORDER BY m.created_at DESC,m.id DESC LIMIT '+mailPageSize+' OFFSET $3',[id,accountId,(page-1)*mailPageSize,kind??null]);
  await c.query('COMMIT');return {messages,page,pageSize:mailPageSize,total:counts.total,unread:counts.unread,unreadKinds,isGm};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
@@ -43,10 +43,10 @@ export async function deleteMail(pool,accountId,id,ids){
  return {deleted:mine.rowCount+support.rowCount};
 }
 // Internal server operation. The caller is responsible for authorizing the sender and validating attachment definitions.
-export async function deliverMail(client,{recipientId,senderId=null,senderLabel,subject,body,attachment=null,kind=senderId===null?'system':'message'}){
+export async function deliverMail(client,{recipientId,senderId=null,senderLabel,subject,body,attachment=null,action=null,kind=senderId===null?'system':'message'}){
  if(typeof recipientId!=='string'||!uuid.test(recipientId)||typeof senderLabel!=='string'||senderLabel.length<1||senderLabel.length>64||typeof subject!=='string'||!subject.trim()||subject.length>200||typeof body!=='string'||body.length>10000)throw Error('invalid_request');
  if(senderId!==null&&(typeof senderId!=='string'||!uuid.test(senderId))||!mailKinds.includes(kind))throw Error('invalid_request');
- const {rows:[message]}=await client.query('INSERT INTO character_mail(recipient_id,sender_id,sender_label,subject,body,attachment,kind) VALUES($1,$2,$3,$4,$5,$6::jsonb,$7) RETURNING id,created_at',[recipientId,senderId,senderLabel,subject,body,attachment===null?null:JSON.stringify(attachment),kind]);
+ const {rows:[message]}=await client.query('INSERT INTO character_mail(recipient_id,sender_id,sender_label,subject,body,attachment,kind,action) VALUES($1,$2,$3,$4,$5,$6::jsonb,$7,$8::jsonb) RETURNING id,created_at',[recipientId,senderId,senderLabel,subject,body,attachment===null?null:JSON.stringify(attachment),kind,action===null?null:JSON.stringify(action)]);
  return message;
 }
 

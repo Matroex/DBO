@@ -8,12 +8,15 @@ import {validateVitalRules} from '../../dist/domain/vitals.js';
 import {qualityRecipeTier} from '../../dist/domain/quality-upgrade.js';
 import {validateItemScalingRules,scaleItem,isEndlessEquipment} from '../../dist/domain/item-scaling.js';
 import {resolveSignBonuses} from '../../dist/domain/signs.js';
+import {medalBonusTotals} from '../character/medals.mjs';
 import {sumEquipment,readBonus,combatBonuses,planAttributeMultiplier} from '../../dist/domain/equipment-bonuses.js';
 export async function loadResolvedEquipment(c,characterId,revisionId,scaling,signRules,loadout='main'){
  const worn=(await c.query("SELECT i.definition_id,i.quality_id,i.upgrade_level,i.attributes,d.data FROM inventory_items i LEFT JOIN content_definitions d ON d.revision_id=$2 AND d.kind='item' AND d.definition_id=i.definition_id WHERE i.character_id=$1 AND i.equipment_slot LIKE $3 ORDER BY i.equipment_slot",[characterId,revisionId,loadout+':%'])).rows;
  // Aktywny tytuł działa jak dodatkowy przedmiot, w obu zestawach.
  const titles=(await c.query("SELECT d.data FROM character_titles t JOIN content_definitions d ON d.revision_id=$2 AND d.kind='item' AND d.definition_id=t.title_id WHERE t.character_id=$1 AND t.active",[characterId,revisionId])).rows;
- return titles.map(t=>({resolved:{...t.data.base},sign:{},title:true})).concat(worn.flatMap(i=>{
+ // Bonusy z medali działają jak dodatkowy przedmiot (podobnie jak tytuł), w obu zestawach.
+ const medals=await medalBonusTotals(c,characterId);
+ return (Object.keys(medals).length?[{resolved:medals,sign:{},title:true}]:[]).concat(titles.map(t=>({resolved:{...t.data.base},sign:{},title:true}))).concat(worn.flatMap(i=>{
   const d=i.data;if(!d||!Array.isArray(d.qualityIds))throw Error('Missing equipped item definition');
   if(!d.qualityIds.includes(i.quality_id))throw Error('Invalid equipped item quality');
   if(!fitsEquipmentSet(i.definition_id,d,loadout))return [];

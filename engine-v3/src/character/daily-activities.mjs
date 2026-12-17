@@ -2,6 +2,7 @@ import {legacyDailyRules,validateDailyRules,pinDailyDay,dailyTimeZone} from '../
 import {loadUsableRules} from '../content/usable-rules.mjs';
 import {buySenzuBag} from '../inventory/usable-items.mjs';
 import {randomUUID} from 'node:crypto';
+import {addMedalProgress} from './medals.mjs';
 import {changeWallet} from '../economy/wallet.mjs';
 import {defaultItemQuality} from '../content/item-definition.mjs';
 import {grantItem,defaultBagCapacity} from '../inventory/repository.mjs';
@@ -16,6 +17,7 @@ export function dailyTasks(row={},rules=legacyDailyRules()){
 }
 export async function recordDailyActivity(c,{characterId,kind,at=null}){
  if(!['kills','bosses','quests'].includes(kind))throw Error('invalid_daily_event');
+ if(kind!=='quests')await addMedalProgress(c,characterId,kind);
  const {rows:[clock]}=await c.query("SELECT (COALESCE($1::timestamptz,clock_timestamp()) AT TIME ZONE $2)::date::text AS day",[at,dailyTimeZone]);
  const pin=await pinDailyDay(c,clock.day);
  // Existing imported rows retain the original legacy rule set.

@@ -8,6 +8,7 @@ import {updateWorldBattle} from './world-repository.mjs';
 import {mergeWorldLoot} from './world-rewards.mjs';
 import {grantExperience} from '../character/progression.mjs';
 import {changeWallet} from '../economy/wallet.mjs';
+import {addMedalProgress} from '../character/medals.mjs';
 const beanIds={red:'zen-bean-red',blue:'zen-bean-blue',green:'zen-bean-green',purple:'zen-bean-purple'};
 // Internal only. Context and reward plans must be derived from trusted server data.
 export async function settleWorldBattle(pool,{characterId,battleId,accountId,stop=false,manual=null},buildContext,calculateKill){
@@ -27,7 +28,7 @@ export async function settleWorldBattle(pool,{characterId,battleId,accountId,sto
   }
   if(manual&&await receipt(c))return state;
   let context=await buildContext(c,state,row);
-  const initialGreenUntil=state.hero.greenUntil;
+  const initialGreenUntil=state.hero.greenUntil,takenBefore=state.damageTaken??0;
   const inventory=(await c.query('SELECT id,definition_id,quantity FROM inventory_items WHERE character_id=$1 AND bag_slot IS NOT NULL AND definition_id=ANY($2::text[]) ORDER BY bag_slot FOR UPDATE',[characterId,Object.values(beanIds)])).rows;
   const used=new Map();let kills=[];
   const consume=color=>{
@@ -60,6 +61,8 @@ export async function settleWorldBattle(pool,{characterId,battleId,accountId,sto
    if(leveled&&state.status==='running')context=await buildContext(c,state,row);
    if(!step.pending||step.events===0)break;
   }
+  // Medal „Wytrwały”: przyjęte obrażenia liczą się tylko z walk, w których nie poległeś.
+  if(state.outcome!=='loss'&&(state.damageTaken??0)>takenBefore)await addMedalProgress(c,characterId,'damage_taken',state.damageTaken-takenBefore);
   if(state.status==='running'&&state.stopRequestedAt!=null&&state.processedThrough>=state.stopRequestedAt){state.status='finished';state.outcome='stopped';}
   if(manual&&state.status==='running'){
    if(state.stopRequestedAt!=null||state.processedThrough<until)reason='battle_catchup_pending';

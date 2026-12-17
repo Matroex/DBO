@@ -199,9 +199,12 @@ test('friendship needs consent, stays one row per pair and checks ownership',asy
   await assert.rejects(changeFriend(pool,a.id,one.id,{action:'invite',targetId:two.id}),/invite_exists/);
   assert.deepEqual((await publicCharacterProfile(pool,two.id)).profile.friends,[]);
   assert.equal((await characterFriends(pool,b.id,two.id)).incoming[0].id,one.id);
+  const invite=(await characterInbox(pool,b.id,two.id,1,'report')).messages.find(m=>m.action?.type==='friend_invite');
+  assert.equal(invite.action.fromId,one.id.toLowerCase());
   await assert.rejects(characterFriends(pool,a.id,two.id),/not_found/);
   assert.equal((await changeFriend(pool,b.id,two.id,{action:'accept',targetId:one.id})).status,'accepted');
   assert.equal((await publicCharacterProfile(pool,two.id)).profile.friends[0].id,one.id);
+  assert.equal((await characterInbox(pool,b.id,two.id,1,'report')).messages.some(m=>m.action?.type==='friend_invite'),false,'przyjęte zaproszenie znika z Raportów');
   await changeFriend(pool,a.id,one.id,{action:'cancel',targetId:two.id});
   assert.equal((await characterFriends(pool,b.id,two.id)).friends.length,1,'spóźnione cofnięcie nie zrywa przyjaźni');
   await changeFriend(pool,a.id,one.id,{action:'remove',targetId:two.id});

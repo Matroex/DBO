@@ -6,6 +6,7 @@ import {changeWallet} from '../economy/wallet.mjs';
 import {grantItem,defaultBagCapacity} from '../inventory/repository.mjs';
 import {defaultItemQuality} from '../content/item-definition.mjs';
 import {deliverMail} from '../character/mail.mjs';
+import {addMedalProgress} from '../character/medals.mjs';
 import {recordHunterProgress} from '../character/hunter-progress.mjs';
 import {changeDashboardMetric} from '../character/dashboard-metrics.mjs';
 // Server-only settlement. The clock and randomness are injectable only for tests.
@@ -36,6 +37,7 @@ export async function settleTournament(pool,day,category,{clock=tournamentClock,
    if(rewardRules.goldReward>0)await changeWallet(c,{characterId,currencyId:'gold',delta:BigInt(rewardRules.goldReward),operationId:randomUUID(),reason:'tournament_win'});
    if(rules.premium>0)await changeWallet(c,{characterId,currencyId:'dragon_coin',delta:BigInt(rules.premium),operationId:t.id,reason:'tournament_win'});
    await changeDashboardMetric(c,{characterId,metric:'tournaments',delta:1n,operationId:t.id});
+   await addMedalProgress(c,characterId,'tournaments');
    // Keep the legacy direct inventory grant; mail is a fallback when the bag is full.
    await c.query('SAVEPOINT tournament_chest');
    try{
