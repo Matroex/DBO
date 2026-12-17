@@ -89,7 +89,53 @@ export function initChat(api,characterId){
  }
  const moderation=moderationDialog(api,()=>{last='';loadedAt=0;});
  const moderate=make('button',{type:'button',textContent:'Moderacja',hidden:true,onclick:()=>moderation.open()});
- const panel=make('section',{id:'chatPanel',hidden:true},make('header',{},tabs,moderate,close),log,form,status);panel.setAttribute('aria-label','Czat');
+ const grip=make('div',{className:'chat-grip',title:'Przeciągnij, aby przesunąć czat'});grip.setAttribute('aria-hidden','true');
+ const head=make('header',{},tabs,moderate,close);
+ const counter=make('small',{className:'chat-count',textContent:'0 / 200'});
+ input.addEventListener('input',()=>{counter.textContent=input.value.length+' / 200';});
+ form.insertBefore(counter,form.lastChild);
+ const panel=make('section',{id:'chatPanel',hidden:true},grip,head,log,form,status);panel.setAttribute('aria-label','Czat');
+ // Okno można chwycić za górny pasek i przesunąć w dowolne miejsce ekranu; pozycja i rozmiar są pamiętane.
+ const boxKey='dbo.chat.box';
+ const clampBox=()=>{
+  if(!panel.style.left)return;
+  const rect=panel.getBoundingClientRect();
+  panel.style.left=Math.max(0,Math.min(innerWidth-Math.min(rect.width,innerWidth),rect.left))+'px';
+  panel.style.top=Math.max(0,Math.min(innerHeight-40,rect.top))+'px';
+ };
+ const saveBox=()=>{
+  const rect=panel.getBoundingClientRect();
+  if(panel.hidden||!rect.width)return;
+  const box={w:Math.round(rect.width),h:Math.round(rect.height)};
+  if(panel.style.left){box.x=Math.round(rect.left);box.y=Math.round(rect.top);}
+  try{localStorage.setItem(boxKey,JSON.stringify(box));}catch{/* pamięć przeglądarki wyłączona: pozycja nie będzie zapamiętana */}
+ };
+ try{
+  const box=JSON.parse(localStorage.getItem(boxKey)??'null');
+  if(box&&Number.isFinite(box.w)&&Number.isFinite(box.h)){panel.style.width=Math.max(300,Math.min(box.w,innerWidth-8))+'px';panel.style.height=Math.max(260,Math.min(box.h,innerHeight-8))+'px';}
+  if(box&&Number.isFinite(box.x)&&Number.isFinite(box.y)){panel.style.left=box.x+'px';panel.style.top=box.y+'px';panel.style.right=panel.style.bottom='auto';}
+ }catch{/* uszkodzony zapis: zostaje pozycja domyślna */}
+ let dragging=null;
+ for(const handle of [grip,head])handle.addEventListener('pointerdown',event=>{
+  if(event.button!==0||event.target.closest('button,input,select'))return;
+  const rect=panel.getBoundingClientRect();
+  dragging={dx:event.clientX-rect.left,dy:event.clientY-rect.top};
+  panel.style.left=rect.left+'px';panel.style.top=rect.top+'px';panel.style.right=panel.style.bottom='auto';
+  handle.setPointerCapture(event.pointerId);panel.classList.add('dragging');event.preventDefault();
+ });
+ for(const handle of [grip,head]){
+  handle.addEventListener('pointermove',event=>{
+   if(!dragging)return;
+   const rect=panel.getBoundingClientRect();
+   panel.style.left=Math.max(0,Math.min(innerWidth-rect.width,event.clientX-dragging.dx))+'px';
+   panel.style.top=Math.max(0,Math.min(innerHeight-40,event.clientY-dragging.dy))+'px';
+  });
+  const stop=()=>{if(!dragging)return;dragging=null;panel.classList.remove('dragging');saveBox();};
+  handle.addEventListener('pointerup',stop);handle.addEventListener('pointercancel',stop);
+ }
+ addEventListener('resize',clampBox);
+ let resizeTimer=0;
+ if(typeof ResizeObserver==='function')new ResizeObserver(()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(saveBox,300);}).observe(panel);
  const buttons=new Map(channels.map(([key,label])=>{
   const button=make('button',{type:'button',textContent:label,hidden:key==='guild'});button.setAttribute('role','tab');
   button.onclick=()=>select(key);tabs.append(button);return [key,button];
@@ -101,20 +147,30 @@ export function initChat(api,characterId){
   try{await api.moderate({action:'delete_message',messageId});last='';loadedAt=0;await load();}
   catch(error){status.textContent=moderationErrors[error.message]??text(error);}
  }
+ // Wiadomość: avatar (albo pierwsza litera), skrót gildii, nick, poziom i godzina nad treścią.
  function row(message,canModerate){
+  const avatar=make('span',{className:'chat-avatar'});
+  if(message.avatar){const img=make('img',{src:'/avatars/'+encodeURIComponent(message.avatar)+'.png',alt:'',loading:'lazy'});avatar.append(img);}
+  else avatar.textContent=Array.from(message.name)[0]?.toUpperCase()??'';
   const author=canModerate
-   ?make('button',{type:'button',className:'chat-author',textContent:message.name+':',title:'Moderuj gracza',onclick:()=>moderation.open(message.characterId)})
-   :make('b',{textContent:message.name+':'});
-  const item=make('li',{className:message.mine?'mine':''},
-   make('time',{textContent:new Date(message.createdAt).toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'})}),author,' '+message.body);
+   ?make('button',{type:'button',className:'chat-author',textContent:message.name,onclick:()=>moderation.open(message.characterId)})
+   :make('b',{className:'chat-author',textContent:message.name});
+  if(canModerate)author.setAttribute('aria-label','Moderuj gracza '+message.name);
+  const meta=make('div',{className:'chat-meta'});
+  if(message.gm)meta.append(make('span',{className:'chat-gm',textContent:'GM'}));
+  if(message.guildTag)meta.append(make('span',{className:'chat-guild',textContent:'['+message.guildTag+']'}));
+  meta.append(author);
+  if(message.level)meta.append(make('span',{className:'chat-level',textContent:'Poz. '+message.level}));
+  meta.append(make('time',{textContent:new Date(message.createdAt).toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'})}));
+  const item=make('li',{className:'chat-row'+(message.mine?' mine':'')+(message.gm?' gm':'')},avatar,make('div',{className:'chat-content'},meta,make('p',{className:'chat-text',textContent:message.body})));
   if(canModerate){
    const erase=make('button',{type:'button',className:'chat-delete',textContent:'×',onclick:()=>{if(confirmClick('Usunąć tę wiadomość?'))void remove(message.id);}});
-   erase.setAttribute('aria-label','Usuń wiadomość');item.append(erase);
+   erase.setAttribute('aria-label','Usuń wiadomość');meta.append(erase);
   }
   return item;
  }
  function draw({messages,canModerate}){
-  const state=JSON.stringify([canModerate,messages.map(message=>[message.id,message.name])]);
+  const state=JSON.stringify([canModerate,messages.map(message=>[message.id,message.name,message.level,message.avatar,message.guildTag,message.gm])]);
   if(state===last)return;
   last=state;
   const bottom=log.scrollHeight-log.scrollTop-log.clientHeight<40;
@@ -141,9 +197,9 @@ export function initChat(api,characterId){
   event.preventDefault();
   const body=input.value.trim(),character=characterId();
   if(!body||!character)return;
-  input.value='';status.textContent='';
+  input.value='';counter.textContent='0 / 200';status.textContent='';
   try{await api.sendChat(character,channel,body);loadedAt=0;await load();}
-  catch(error){input.value=body;status.textContent=text(error);}
+  catch(error){input.value=body;counter.textContent=body.length+' / 200';status.textContent=text(error);}
  };
  const show=open=>{panel.hidden=!open;toggle.hidden=open||!shownFor||!enabled;if(open){loadedAt=0;void load();input.focus();}};
  toggle.onclick=()=>show(true);close.onclick=()=>{show(false);toggle.focus();};

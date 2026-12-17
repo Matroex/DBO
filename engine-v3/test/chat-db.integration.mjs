@@ -29,6 +29,9 @@ test('chat channels: ownership, guild privacy, order and send limit',async()=>{
   assert.equal((await call(anna,'trade','sprzedam '+suffix)).status,201);
   const general=await call(bob,'general');
   assert.deepEqual(general.messages.slice(-2).map(m=>[m.name,m.body,m.mine]),[[anna.hero.name,'pierwsza '+suffix,false],[anna.hero.name,'druga '+suffix,false]]);
+  // Wiadomość niesie dane do podpisu: poziom autora, avatar, skrót gildii i znacznik administracji.
+  const detail=general.messages.at(-1);
+  assert.equal(detail.level,1);assert.equal(detail.avatar,null);assert.equal(detail.guildTag,null);assert.equal(detail.gm,false);
   assert.equal(general.inGuild,false);
   assert.ok(!general.messages.some(m=>m.body==='sprzedam '+suffix));
   assert.equal((await call(anna,'guild')).error,'chat_no_guild');

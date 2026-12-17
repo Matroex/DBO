@@ -22,6 +22,11 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-17 — Claude — rozbudowany, przesuwalny czat
+- Okno czatu (public/chat.mjs, engine-atlas.css) w oprawie gry: wiadomość ma avatar (albo pierwszą literę), skrót gildii [TAG], nick (pomarańczowy, własny jasny, GM fioletowy z plakietką „GM”), poziom i godzinę nad treścią; pod spodem pole z licznikiem znaków i pomarańczowy przycisk Wyślij.
+- Okno można chwycić za górny pasek i przesunąć w dowolne miejsce ekranu, rozmiar zmienia się z prawego dolnego rogu; pozycja i rozmiar są pamiętane w localStorage (dbo.chat.box). Domyślnie nadal prawy dolny róg.
+- Serwer (src/character/chat.mjs) dokłada do wiadomości level, avatar, guildTag i gm (łączenie z characters, character_avatars, guild_members, account_roles). Test chat-db dostał asercję tych pól.
+
 ### 2026-12-17 — Claude — nick na mapie bez poziomu, fioletowe „GM” dla administracji, tytuł „Twórca”
 - Podpis postaci na mapie (play.mjs, src/client/world-visual.mjs mapBadge) pokazuje już tylko nick, bez poziomu.
 - Osoby z rolą gm lub admin mają przed nickiem fioletowy, pulsujący napis „GM” (flaga gm w profilu postaci service.mjs i w liście graczy world-presence.mjs).

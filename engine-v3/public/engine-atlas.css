@@ -5373,3 +5373,39 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 .dbi-ranking-controls select{display:none!important}
 .dbi-ranking-controls input,.dbi-ranking-controls .game-select-button{height:38px;line-height:1.2;margin:0}
 .dbi-ranking-controls .game-select{margin:0}
+/* Czat: okno w oprawie gry, przeciągane za górny pasek, z avatarami, skrótem gildii, poziomem i godziną */
+#chatPanel{min-width:300px;min-height:260px;max-width:calc(100vw - 8px);max-height:calc(100vh - 8px);resize:both;overflow:hidden;padding:0 10px 10px;gap:8px;background:linear-gradient(180deg,#152c45 0%,#0e2238 26%,#0b1b2d 64%,#091625 100%);border:2px solid #95663c;border-radius:10px;box-shadow:0 0 0 1px #3b2410,0 16px 40px #000d,inset 0 0 22px #0006;color:#e8edf3;font-size:13px}
+#chatPanel.dragging{box-shadow:0 0 0 1px #ffb44f,0 22px 50px #000e;user-select:none}
+#chatPanel .chat-grip{flex:none;align-self:center;width:54px;height:16px;cursor:grab;position:relative;touch-action:none}
+#chatPanel .chat-grip::after{content:'';position:absolute;left:0;right:0;top:6px;height:4px;border-radius:3px;background:linear-gradient(90deg,#8d4510,#ffb44f,#8d4510);opacity:.8}
+#chatPanel.dragging .chat-grip{cursor:grabbing}
+#chatPanel header{cursor:grab;touch-action:none;align-items:center;padding-bottom:8px;border-bottom:2px solid transparent;border-image:linear-gradient(90deg,#d98d35,#a55418 45%,transparent) 1}
+#chatPanel.dragging header{cursor:grabbing}
+#chatPanel .chat-tabs{gap:6px}
+#chatPanel button{background:#0b1624;border:1px solid #95663c;border-radius:5px;color:#e8d6b8;font-weight:700;cursor:pointer}
+#chatPanel button:hover{border-color:#ffb44f;color:#fff}
+#chatPanel [aria-selected=true]{background:linear-gradient(180deg,#d98d35,#a55418 82%,#8d4510);border-color:#ffb44f;color:#fff}
+#chatPanel .chat-close{font-size:18px;line-height:1;padding:3px 9px}
+#chatLog{background:#07101b99;border:1px solid #2c4358;border-radius:6px;padding:8px;scrollbar-width:thin;scrollbar-color:#95663c #07101b}
+#chatLog li.chat-row{display:grid;grid-template-columns:36px minmax(0,1fr);gap:9px;margin:0;padding:7px 4px;border-bottom:1px solid #1f3347}
+#chatLog li.chat-row:last-child{border-bottom:0}
+#chatLog li.chat-row.mine{background:linear-gradient(90deg,#ffb44f14,transparent);box-shadow:inset 2px 0 #d98d35}
+#chatLog .chat-avatar{width:36px;height:36px;border-radius:6px;border:1px solid #95663c;background:#0b1624;display:flex;align-items:center;justify-content:center;overflow:hidden;font:700 16px Georgia,serif;color:#ffbf64}
+#chatLog .chat-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+#chatLog .chat-meta{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 7px}
+#chatLog .chat-author{color:#ffbf64;font-weight:700;text-decoration:none;font-size:13px}
+#chatLog li.mine .chat-author{color:#fff0ce}
+#chatLog li.gm .chat-author{color:#d9a0ff}
+#chatLog button.chat-author{background:none;border:0;padding:0;font:inherit;font-weight:700;cursor:pointer}
+#chatLog button.chat-author:hover{color:#fff}
+#chatLog .chat-gm{font:800 10px Georgia,serif;letter-spacing:.06em;padding:1px 5px;border-radius:3px;color:#f0d4ff;background:#6a2fa0;box-shadow:0 0 7px #c77dff99}
+#chatLog .chat-guild{color:#8ec9ff;font-size:12px;font-weight:700}
+#chatLog .chat-level{color:#8ea3b6;font-size:11px}
+#chatLog time{margin:0 0 0 auto;color:#7f93a6;font-size:11px}
+#chatLog .chat-text{margin:2px 0 0;color:#e8edf3;line-height:1.35;overflow-wrap:anywhere;white-space:pre-wrap}
+#chatLog .chat-delete{background:none;border:0;color:#ff9f8e;padding:0 4px;margin:0}
+#chatPanel form{align-items:center;gap:8px}
+#chatPanel input{background:#0b1624;border:1px solid #95663c;border-radius:5px;color:#eaf4ff;padding:9px 10px}
+#chatPanel input:focus{outline:none;border-color:#ffb44f;box-shadow:0 0 9px #ffb44f66}
+#chatPanel .chat-count{color:#7f93a6;font-size:11px;white-space:nowrap}
+#chatPanel form button[type=submit]{background:linear-gradient(180deg,#d98d35,#a55418 82%,#8d4510);border-color:#ffb44f;color:#fff;padding:8px 14px}

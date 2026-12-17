@@ -24,7 +24,7 @@ export function chatHandler(auth,pool){
   const guildId=channel==='guild'?own.guild_id:null;
   if(req.method==='GET'){
    // shortcut: zawsze 50 ostatnich wiadomości co kilka sekund; kursor albo WebSocket, gdy graczy będzie dużo.
-   const {rows}=await pool.query('SELECT id::text,sender_name AS name,body,created_at AS "createdAt",character_id=$1 AS mine,character_id AS "characterId" FROM chat_messages WHERE '+(guildId?'guild_id=$2':'guild_id IS NULL AND channel=$2')+' ORDER BY chat_messages.id DESC LIMIT 50',[id,guildId??channel]);
+   const {rows}=await pool.query('SELECT m.id::text,m.sender_name AS name,m.body,m.created_at AS "createdAt",m.character_id=$1 AS mine,m.character_id AS "characterId",c.level,(SELECT sha256 FROM character_avatars WHERE character_id=c.id) AS avatar,(SELECT g.tag FROM guild_members gm JOIN guilds g ON g.id=gm.guild_id WHERE gm.character_id=c.id) AS "guildTag",COALESCE((SELECT true FROM account_roles r WHERE r.account_id=c.account_id AND r.role IN (\'gm\',\'admin\') LIMIT 1),false) AS gm FROM chat_messages m LEFT JOIN characters c ON c.id=m.character_id WHERE '+(guildId?'m.guild_id=$2':'m.guild_id IS NULL AND m.channel=$2')+' ORDER BY m.id DESC LIMIT 50',[id,guildId??channel]);
    const canModerate=account.roles?.some(role=>role==='gm'||role==='admin')===true;
    // Identyfikator autora dostaje tylko moderator.
    if(!canModerate)for(const row of rows)delete row.characterId;
