@@ -2234,13 +2234,15 @@ function renderWorldRegistry(){
  if(!p)return;
  const x=Math.floor(p.x/32),y=Math.floor(p.y/32);
  $('worldRegistryPosition').textContent='Gracze na polu ('+x+', '+y+')';
- const peers=visiblePeers().filter(peer=>peer.id!==id()&&Math.floor(peer.x/32)===x&&Math.floor(peer.y/32)===y);
+ // Dane z serwera: wszyscy na tym polu, także offline i z mojego konta (te ostatnie bez pięści).
+ const peers=visibleRegistry();
  for(const entry of [{name:(view?.profile?.name??'Postać')+' (Ty)'},...peers]){
   const row=document.createElement('li'),icon=document.createElement('span'),label=document.createElement('strong');
-  icon.className='region-icon';icon.textContent='♟';icon.setAttribute('aria-hidden','true');label.textContent=entry.name;
+  icon.className='region-icon';icon.textContent='♟';icon.setAttribute('aria-hidden','true');label.textContent=entry.own?entry.name+' (Twoja postać)':entry.name;
   row.append(icon,label);
+  if(entry.id&&!entry.online){const off=document.createElement('small');off.className='region-offline';off.textContent='offline';row.append(off);}
   // Pięść po prawej: pojedynek PvP z graczem na tym samym polu.
-  if(entry.id){
+  if(entry.id&&!entry.own){
    const fist=document.createElement('button');fist.type='button';fist.className='pvp-fist';
    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),path=document.createElementNS('http://www.w3.org/2000/svg','path');
    svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');path.setAttribute('fill','currentColor');
@@ -2729,6 +2731,7 @@ let worldCanvasTransform=null,worldFacing=0,worldWalkUntil=0;
 const reducedWorldMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let presenceView=null,presencePending=false,peerTracks=new Map(),peerList='';
 const peersMoving=time=>[...peerTracks.values()].some(t=>peerPosition(t,time).moving);
+function visibleRegistry(){return presenceView&&presenceView.character===id()&&presenceView.mapId===world?.map?.id&&performance.now()-presenceView.received<10000?presenceView.registry??[]:[];}
 function visiblePeers(){return presenceView&&presenceView.character===id()&&presenceView.mapId===world?.map?.id&&performance.now()-presenceView.received<10000?presenceView.peers:[];}
 async function refreshPresence(){
  const character=id(),mapId=world?.map?.id;
@@ -2736,7 +2739,7 @@ async function refreshPresence(){
  presencePending=true;
  try{const data=await api.worldPresence(character);if(character===id()&&mapId===world?.map?.id&&data.mapId===mapId&&currentPage==='world'){
   if(presenceView?.mapId!==mapId||presenceView?.character!==character)peerTracks=new Map();
-  presenceView={character,mapId,peers:data.peers,received:performance.now()};peerTracks=trackPeers(peerTracks,data.peers,performance.now());
+  presenceView={character,mapId,peers:data.peers,registry:data.registry??[],received:performance.now()};peerTracks=trackPeers(peerTracks,data.peers,performance.now());
  }}
  catch{presenceView=null;}
  finally{
@@ -2744,7 +2747,7 @@ async function refreshPresence(){
   if(currentPage==='world'&&world?.map){
    renderWorldOverview();
    // Listę graczy przebudowujemy tylko, gdy ktoś doszedł albo zniknął (odczyt jest dwa razy na sekundę).
-   const list=JSON.stringify(visiblePeers().map(p=>[p.id,p.name,p.level]));
+   const list=JSON.stringify([visiblePeers().map(p=>[p.id,p.name,p.level]),visibleRegistry().map(p=>[p.id,p.name,p.online,p.own])]);
    if(list!==peerList){peerList=list;if(!encounterStation)renderWorldRegistry();}
    if(!worldAnimationFrame&&peersMoving(performance.now()))worldAnimationFrame=requestAnimationFrame(drawWorldStep);
   }

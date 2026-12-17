@@ -22,6 +22,10 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-17 — Claude — lista graczy na polu: także offline i z tego samego konta
+- world-presence.mjs zwraca dodatkowo registry: wszystkie postacie na tym samym polu (32 px) i mapie, także offline (stoją tam, gdzie je zostawiono) i z konta gracza, do 50, online na początku. play.mjs renderuje listę „Gracze na polu” z tych danych (visibleRegistry); offline mają dopisek „offline”, własne postacie „(Twoja postać)”.
+- Pięść jest przy każdej postaci spoza konta gracza, także offline: pvp-map.mjs nie wymaga już obecności obrońcy. Własnych postaci atakować nie można (pvp_same_account). Test pvp-war ma asercję ataku na offline.
+
 ### 2026-12-17 — Claude — PvP na mapie, wojny gildii, Zenkai Boost, unikalny skrót gildii
 - Pięść przy graczu na liście „Gracze na polu” (play.mjs attackPeer, renderWorldRegistry; ikona SVG, styl w engine-atlas.css) startuje pojedynek PvP (src/battle/pvp-map.mjs, POST /api/v1/characters/:id/pvp). Warunki: ten sam gracz z innego konta, to samo pole (32 px) na tej samej mapie i gracz jest w grze (obecność ≤15 s). Walka używa istniejącego resolveRecordedDuel (tryb pvp) i odtwarzacza z areny; raport „Pojedynek PvP” dostaje też obrońca. Poza wojną: wygrana liczy się do medali (pvp_wins) i Łowcy głów, bez sławy.
 - Cooldown ataku na tego samego gracza (od atakującego): 1 godzina; 5 minut przy remisie i gdy gildie walczących są w wojnie. Tabela pvp_map_fights (migracja 143), błąd pvp_cooldown niesie retryAfterSeconds.

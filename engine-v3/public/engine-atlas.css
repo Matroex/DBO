@@ -5426,3 +5426,5 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 .dbi-war-row .dbi-war-left{color:#8fd3ff;font-variant-numeric:tabular-nums}
 .dbi-war-win{border-color:#4fa86a}.dbi-war-loss{border-color:#a85050}
 #worldRegistryPlayers li .pvp-fist svg{width:20px;height:20px}
+#worldRegistryPlayers li .region-offline{color:#8ea3b6;font-size:11px;letter-spacing:.05em;text-transform:uppercase}
+#worldRegistryPlayers li:has(.pvp-fist) .region-offline{margin-left:4px}

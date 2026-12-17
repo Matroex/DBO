@@ -29,11 +29,14 @@ test('map PvP has an hour cooldown that shrinks to five minutes in a guild war, 
   for(const h of [a,a2,b,c])await place(h);
   const fight=(attacker,defender,random)=>fightOnMap(pool,attacker.account.id,attacker.hero.id,{opponentId:defender.hero.id,operationId:randomUUID()},random);
   // Warunki walki: ten sam gracz z innego konta, na tym samym polu i w grze.
-  await assert.rejects(fight(a,b),/pvp_not_here/);
+  // Obrońca offline też jest atakowalny, jeśli stoi na tym samym polu; inne pole blokuje walkę.
   await online(b);
   await place(b,9*32+4,7*32+4);
   await assert.rejects(fight(a,b),/pvp_not_here/);
   await place(b);
+  // Postać offline (bez obecności) na tym samym polu da się zaatakować.
+  const d=await make('pw_d');await place(d);
+  assert.ok((await fight(a,d)).outcome);
   // Zwykły pojedynek bez wojny.
   const first=await fight(a,b);
   assert.ok(['win','loss','draw'].includes(first.outcome));

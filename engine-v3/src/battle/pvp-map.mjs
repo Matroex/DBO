@@ -1,4 +1,4 @@
-// Pojedynek PvP z mapy świata: atakujący i obrońca stoją na tym samym polu, a obrońca jest w grze.
+// Pojedynek PvP z mapy świata: atakujący i obrońca stoją na tym samym polu (obrońca może być offline).
 // Cooldown ataku na tego samego gracza: 1 godzina; 5 minut przy remisie i podczas wojny ich gildii.
 // Podczas wojny wygrany pojedynek daje punkt gildii zwycięzcy i 20% szans na Zenkai Boost (poziom × 10 do losowej statystyki).
 import {randomInt} from 'node:crypto';
@@ -37,7 +37,8 @@ export async function fightOnMap(pool,accountId,characterId,{opponentId,operatio
    FROM characters h JOIN character_world_location l ON l.character_id=h.id LEFT JOIN character_world_presence p ON p.character_id=h.id LEFT JOIN guild_members m ON m.character_id=h.id
    WHERE h.id=ANY($1::uuid[])`,[[characterId,opponentId],PRESENCE_TTL_SECONDS,pvpRules.tileSize]);
   const me=people.find(x=>x.id===characterId),them=people.find(x=>x.id===opponentId);
-  if(!me||!them||!them.online||me.map_id!==them.map_id||me.tx!==them.tx||me.ty!==them.ty)throw Error('pvp_not_here');
+  // Obrońca może być offline: jego postać stoi tam, gdzie ją zostawiono.
+  if(!me||!them||me.map_id!==them.map_id||me.tx!==them.tx||me.ty!==them.ty)throw Error('pvp_not_here');
   // Wojna między gildiami walczących skraca cooldown i liczy punkty.
   let war=null;
   if(me.guild_id&&them.guild_id&&me.guild_id!==them.guild_id){
