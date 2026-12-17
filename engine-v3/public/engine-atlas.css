@@ -5368,3 +5368,8 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 .dbi-ranking-name:hover,.dbi-ranking .guild-link:hover{color:#fff;text-decoration:none}
 .dbi-ranking-footer button{background:linear-gradient(180deg,#d98d35,#a55418 82%,#8d4510);border:1px solid #ffb44f;color:#fff;border-radius:4px;font-weight:700}
 .dbi-ranking-footer button:disabled{opacity:.4;filter:grayscale(.5)}
+/* Ranking: pole wyszukiwania i lista kategorii w jednej linii, ta sama wysokość */
+.dbi-ranking-controls{align-items:flex-start}
+.dbi-ranking-controls select{display:none!important}
+.dbi-ranking-controls input,.dbi-ranking-controls .game-select-button{height:38px;line-height:1.2;margin:0}
+.dbi-ranking-controls .game-select{margin:0}

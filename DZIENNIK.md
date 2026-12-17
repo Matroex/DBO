@@ -22,6 +22,9 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-17 — Claude — ranking: pole szukania i kategoria w jednej linii
+- engine-atlas.css: pola rankingu mają tę samą wysokość (38 px) i pozycję; ukryty <select> nie zajmuje miejsca.
+
 ### 2026-12-17 — Claude — ranking w oprawie gry, skróty tylko w Świecie
 - Ranking (play.html, engine-atlas.css): ramka planner-frame-clean, nagłówek Georgia z pomarańczową linią, ciemne pola, przyciski paginacji jak główne; nicki pomarańczowe (#ffbf64) bez podkreślenia; kolumna Gildia pokazuje tylko skrót [TAG]; wyszukiwarka stoi przed kategorią.
 - Nowa lista rozwijana w stylu gry (play.mjs enhanceSelect, klasy game-select*): <select> zostaje ukryty jako źródło wartości, użyta na razie tylko w rankingu.
