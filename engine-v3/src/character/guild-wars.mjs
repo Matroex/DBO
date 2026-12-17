@@ -4,7 +4,7 @@ import {deliverMail} from './mail.mjs';
 import {loadGuildRules} from '../content/guild-rules.mjs';
 import {guildBonuses} from './guild-bonuses.mjs';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-export const warRules=Object.freeze({durationMinutes:60,baseLimit:1,winnerGuildExp:1000n});
+export const warRules=Object.freeze({durationMinutes:60,baseLimit:1,winnerGuildExp:1000n,pointsPerWin:5});
 const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/guild\/wars$/i;
 const label=g=>g.name+' ['+g.tag+']';
 async function notifyGuild(c,guildId,subject,body){
@@ -38,8 +38,8 @@ export async function settleGuildWars(pool){
 }
 const mapWar=(war,guildId)=>{
  const mineIsA=war.guild_a===guildId;
- return {id:war.id,opponent:{name:mineIsA?war.bname:war.aname,tag:mineIsA?war.btag:war.atag},myScore:mineIsA?war.score_a:war.score_b,theirScore:mineIsA?war.score_b:war.score_a,
-  startedAt:war.started_at,endsAt:war.ends_at,finishedAt:war.finished_at,result:war.status==='active'?null:war.winner===null?'draw':war.winner===guildId?'win':'loss',rewardExp:String(war.reward_exp)};
+ return {id:war.id,mine:{tag:mineIsA?war.atag:war.btag,logo:(mineIsA?war.alogo:war.blogo)??null},opponent:{name:mineIsA?war.bname:war.aname,tag:mineIsA?war.btag:war.atag,logo:(mineIsA?war.blogo:war.alogo)??null},
+  frags:{mine:mineIsA?war.score_a:war.score_b,theirs:mineIsA?war.score_b:war.score_a},startedAt:war.started_at,endsAt:war.ends_at};
 };
 async function warLimit(c,guild){
  const rules=await loadGuildRules(c);
@@ -58,14 +58,15 @@ export async function guildWars(pool,accountId,id){
   await c.query('BEGIN');
   await settleEndedWars(c);
   const own=await ownGuild(c,id,accountId);
-  if(!own.guild_id){await c.query('COMMIT');return {guild:null,active:[],recent:[],limit:0,canDeclare:false,durationMinutes:warRules.durationMinutes};}
-  const select='SELECT w.*,ga.name AS aname,ga.tag AS atag,gb.name AS bname,gb.tag AS btag FROM guild_wars w JOIN guilds ga ON ga.id=w.guild_a JOIN guilds gb ON gb.id=w.guild_b WHERE (w.guild_a=$1 OR w.guild_b=$1) AND ';
-  const {rows:active}=await c.query(select+"w.status='active' ORDER BY w.ends_at",[own.guild_id]);
-  const {rows:recent}=await c.query(select+"w.status='finished' ORDER BY w.finished_at DESC LIMIT 10",[own.guild_id]);
+  if(!own.guild_id){await c.query('COMMIT');return {guild:null,active:[],stats:{won:0,lost:0,draws:0,frags:0,points:0},limit:0,canDeclare:false,durationMinutes:warRules.durationMinutes};}
+  const logo=side=>"(SELECT sha256 FROM guild_images i WHERE i.guild_id=w."+side+" AND i.kind='logo')";
+  const {rows:active}=await c.query("SELECT w.*,ga.name AS aname,ga.tag AS atag,gb.name AS bname,gb.tag AS btag,"+logo('guild_a')+" AS alogo,"+logo('guild_b')+" AS blogo FROM guild_wars w JOIN guilds ga ON ga.id=w.guild_a JOIN guilds gb ON gb.id=w.guild_b WHERE (w.guild_a=$1 OR w.guild_b=$1) AND w.status='active' ORDER BY w.ends_at",[own.guild_id]);
+  // Statystyki wojen gildii: fragi wojenne to wszystkie wygrane pojedynki jej członków w wojnach, punkty wojenne to 5 za każdą wygraną wojnę.
+  const {rows:[totals]}=await c.query("SELECT count(*) FILTER (WHERE status='finished' AND winner=$1)::int AS won,count(*) FILTER (WHERE status='finished' AND winner IS NOT NULL AND winner<>$1)::int AS lost,count(*) FILTER (WHERE status='finished' AND winner IS NULL)::int AS draws,COALESCE(sum(CASE WHEN guild_a=$1 THEN score_a ELSE score_b END),0)::int AS frags FROM guild_wars WHERE guild_a=$1 OR guild_b=$1",[own.guild_id]);
   const limit=await warLimit(c,own);
   await c.query('COMMIT');
   return {guild:{name:own.name,tag:own.tag},limit,canDeclare:own.leader_id===id||own.permissions.includes('war'),durationMinutes:warRules.durationMinutes,
-   active:active.map(w=>mapWar(w,own.guild_id)),recent:recent.map(w=>mapWar(w,own.guild_id))};
+   active:active.map(w=>mapWar(w,own.guild_id)),stats:{won:totals.won,lost:totals.lost,draws:totals.draws,frags:totals.frags,points:totals.won*warRules.pointsPerWin}};
  }catch(error){await c.query('ROLLBACK');throw error;}finally{c.release();}
 }
 export async function declareWar(pool,accountId,id,input){

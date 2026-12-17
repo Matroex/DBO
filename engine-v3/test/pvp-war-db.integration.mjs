@@ -105,7 +105,7 @@ test('map PvP has an hour cooldown that shrinks to five minutes in a guild war, 
   const after=(await pool.query('SELECT guild_exp::text FROM guilds WHERE id=$1',[ga])).rows[0].guild_exp;
   assert.equal(BigInt(after)-BigInt(before),warRules.winnerGuildExp);
   const listed=await guildWars(pool,a.account.id,a.hero.id);
-  assert.equal(listed.active.length,0);assert.equal(listed.recent[0].result,'win');assert.equal(listed.recent[0].myScore,3);
+  assert.equal(listed.active.length,0);assert.deepEqual(listed.stats,{won:1,lost:0,draws:0,frags:3,points:5});
   assert.equal((await pool.query("SELECT status FROM guild_wars WHERE guild_a=$1 ORDER BY started_at",[ga])).rows[0].status,'finished');
   const reports=(await pool.query("SELECT subject FROM character_mail WHERE recipient_id=ANY($1) AND sender_label='Wojna'",[[a.hero.id,a2.hero.id,b.hero.id]])).rows.map(r=>r.subject);
   assert.ok(reports.some(s=>s.includes('zwycięstwo')));assert.ok(reports.some(s=>s.includes('porażka')));

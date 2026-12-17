@@ -42,6 +42,14 @@ test('guild graphics need the exact size, belong to the leader or a manager and 
   assert.equal(info.images.logo,logo.body.sha256);assert.ok(info.images.background&&info.images.art);
   assert.deepEqual(info.stats,{guildLevel:1,guildExp:'0',planetLevel:1,warsWon:2,warsLost:1,upgradeLevels:10});
   assert.equal((await publicGuild(pool,guild.id)).guild.logo,logo.body.sha256);
+  // Członkowie: kolejność po poziomie (najwyższy na górze) i dzienne fragi (wygrane pojedynki PvP z mapy z dzisiaj, także obrona).
+  await pool.query('UPDATE characters SET level=CASE id WHEN $1 THEN 50 WHEN $2 THEN 30 ELSE 10 END WHERE id=ANY($3)',[member.hero.id,manager.hero.id,[leader.hero.id,member.hero.id,manager.hero.id]]);
+  const fight=(attacker,defender,outcome,ago='0 minutes')=>pool.query("INSERT INTO pvp_map_fights(operation_id,battle_id,attacker_id,defender_id,outcome,created_at) VALUES(gen_random_uuid(),gen_random_uuid(),$1,$2,$3,now()-$4::interval)",[attacker.hero.id,defender.hero.id,outcome,ago]);
+  await fight(member,leader,'win');await fight(member,leader,'win');await fight(member,leader,'win','2 days');await fight(leader,manager,'win');await fight(member,manager,'loss');
+  const membersBody=(await guildHandler({authenticate:async()=>leader.account},pool)(Object.assign(Readable.from([]),{method:'GET',headers:{authorization:'Bearer '+'a'.repeat(43)}}),'/api/v1/characters/'+leader.hero.id+'/guild/members')).body.members;
+  assert.deepEqual(membersBody.map(m=>m.id),[member.hero.id,manager.hero.id,leader.hero.id]);
+  // member: 2 dzisiejsze wygrane (trzecia sprzed dwóch dni nie liczy się); manager: 1 (przegrał jako broniący? nie: atakował member i przegrał, więc wygrał obrońca manager); leader: 1 wygrany atak.
+  assert.deepEqual(Object.fromEntries(membersBody.map(m=>[m.id,m.frags_today])),{[member.hero.id]:2,[manager.hero.id]:1,[leader.hero.id]:1});
   // Usunięcie grafiki.
   assert.equal((await call(manager,'logo','DELETE')).status,200);
   assert.equal(await readGuildImage(pool,logo.body.sha256),null);

@@ -5495,3 +5495,23 @@ body .item-tooltip,body .item-actions{z-index:2147482000}
 .dbi-guild-art-buttons{display:flex;gap:8px;margin-top:4px}
 .dbi-guild-art-buttons button{padding:7px 18px;font:700 13px Georgia,serif;color:#fff;background:linear-gradient(180deg,#d98d35,#a55418 82%,#8d4510);border:1px solid #ffb44f;border-radius:6px;cursor:pointer}
 .dbi-guild-art-buttons .dbi-guild-art-remove{background:linear-gradient(180deg,#3a4a5c,#1d2a38);border-color:#6b8299}
+/* Członkowie: numer przed graczem i kolumna Fragi; Wojny: układ z tabelą trwających wojen */
+.guild-member-number{font-style:normal;color:#ffbf64;font-weight:700;min-width:26px;display:inline-block;text-align:right;margin-right:8px}
+.guild-member-frags{font-weight:700;color:#ffd085;font-variant-numeric:tabular-nums}
+.dbi-wars-layout{display:grid;grid-template-columns:minmax(260px,1fr) minmax(320px,1.3fr);gap:28px;align-items:start}
+.dbi-wars-left{display:grid;gap:18px}
+.dbi-war-stats{display:grid;gap:4px}
+.dbi-war-stat{display:flex;justify-content:space-between;gap:14px;padding:10px 4px;border-bottom:1px solid #38536a;color:#c9dbe8;font:700 14px Georgia,serif}
+.dbi-war-stat b{color:#ffe2ad;font-size:16px;font-variant-numeric:tabular-nums}
+.dbi-wars-active{border:1px solid #95663c;border-radius:8px;background:rgba(6,19,39,.55);overflow:hidden;min-height:180px}
+.dbi-wars-active header{padding:10px 14px;text-align:center;color:#ffd085;font:700 15px Georgia,serif;background:linear-gradient(180deg,#1d3a58,#122941);border-bottom:2px solid #95663c}
+.dbi-wars-empty{padding:18px;text-align:center;color:#8ea3b6;margin:0}
+.dbi-war-card{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid #38536a}
+.dbi-war-side{display:flex;align-items:center;gap:10px;color:#e8d6b8;font:700 15px Georgia,serif}
+.dbi-war-side-right{justify-content:flex-end}
+.dbi-war-logo{display:inline-grid;place-items:center;width:46px;height:46px;border:2px solid #95663c;border-radius:6px;background:#0b1624;overflow:hidden}
+.dbi-war-logo img{width:100%;height:100%;object-fit:cover;display:block}
+.dbi-war-mid{display:grid;justify-items:center;gap:2px}
+.dbi-war-mid .dbi-war-left{color:#8fd3ff;font:700 14px Georgia,serif;font-variant-numeric:tabular-nums}
+.dbi-war-mid .dbi-war-frags{color:#ffd085;font:800 22px Georgia,serif;font-variant-numeric:tabular-nums}
+@media(max-width:820px){.dbi-wars-layout{grid-template-columns:1fr}}

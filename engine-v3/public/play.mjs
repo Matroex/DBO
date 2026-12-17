@@ -257,7 +257,7 @@ setInterval(()=>{
  let ended=false;
  for(const el of document.querySelectorAll('.dbi-war-left')){
   const left=Math.max(0,Math.floor((Date.parse(el.dataset.endsAt)-Date.now())/1000));
-  el.textContent=left?'Pozostało '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):'Kończy się…';
+  el.textContent=String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0');
   if(!left)ended=true;
  }
  if(ended&&currentPage==='guild'&&!busy)void refreshGuild(true);

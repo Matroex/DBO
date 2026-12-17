@@ -22,6 +22,11 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-17 — Claude — członkowie z numerami i fragami, nowy ekran wojen
+- Członkowie (guild-view.mjs members, guild-http.mjs): numer przed graczem, kolejność od najwyższego poziomu (potem doświadczenie), nowa kolumna Fragi między Wkładem w Zeni a Uprawnieniami. Frag = wygrany pojedynek PvP z mapy (atak wygrany albo obrona wygrana) z bieżącego dnia czasu polskiego, licznik zeruje się codziennie (liczony z pvp_map_fights, bez osobnego licznika).
+- Wojny: usunięty opis o 60 minutach, nagłówek listy i historia wojen (guildWars nie zwraca już recent). Po lewej wypowiedzenie i statystyki: Wygrane wojny, Przegrane wojny, Remisy, Fragi wojenne (wszystkie wygrane pojedynki członków w wojnach, także trwających), Punkty wojenne (5 za każdą wygraną wojnę, warRules.pointsPerWin). Po prawej tabela „Aktualnie trwające wojny”: logo i skrót obu gildii, nad fragami licznik mm:ss do końca, po zerze wojna kończy się (serwer) i znika, a statystyki się odświeżają.
+- Testy: guild-art-db (kolejność i fragi), pvp-war-db (statystyki wojen).
+
 ### 2026-12-17 — Claude — grafiki gildii (logo, tło, grafika gildyjna), nowe Centrum gildii, osobny poziom gildii
 - Ustawienia gildii (guild-view.mjs artSettings, guild-art.mjs, migracja 147 z tabelą guild_images): przywódca albo członek z prawem „Zarządzanie” wgrywa i usuwa trzy grafiki PNG (bez przeplotu, do 3 MB), z wymaganymi rozmiarami: Logo gildii 256×256, Tło gildii 1980×792, Grafika gildyjna 730×602 (te same proporcje co dotychczasowe obrazy, tło i grafika w ostrzejszej rozdzielczości). Rozmiar sprawdza przeglądarka (createImageBitmap, bo CSP blokuje blob:) i serwer. Grafiki lecą pod /guild-art/<sha256>.png (cache immutable), zmiany trafiają do dziennika aktywności.
 - Logo: zamiast tarczy z inicjałami przy nazwie gildii (kwadratowa ramka 128 px), małe w rankingu, w profilu postaci (obok [TAG]) i na wizytówce gildii (guild-logo-mini). Tło nagłówka to zmienna CSS --guild-banner, grafika gildyjna to obraz w Centrum gildii.

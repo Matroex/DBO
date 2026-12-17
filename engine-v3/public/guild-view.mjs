@@ -80,22 +80,24 @@ function memberDialog(data,m,self,act){
 }
 function members(data,self,act){
  const {guild,members:list}=data,total=Object.keys(rights).length;
- const rows=list.map(m=>{
+ const rows=list.map((m,index)=>{
   const count=m.id===guild.leaderId?total:(m.permissions??[]).length;
   const editable=m.id!==self&&m.id!==guild.leaderId&&(can(data,self,'grant')||can(data,self,'manage'));
   const dialog=editable?memberDialog(data,m,self,act):null;
   return h('tr',{},
-   h('td',{},h('span',{class:'guild-member-name'},h('b',{class:'guild-member-avatar'},m.avatar?h('img',{src:'/avatars/'+m.avatar+'.png',alt:''}):initial(m.name)),m.name)),
+   h('td',{},h('span',{class:'guild-member-name'},h('i',{class:'guild-member-number'},(index+1)+'.'),h('b',{class:'guild-member-avatar'},m.avatar?h('img',{src:'/avatars/'+m.avatar+'.png',alt:''}):initial(m.name)),m.name)),
    h('td',{},String(m.level)),h('td',{},m.id===guild.leaderId?'Przywódca':'Członek'),
    // Gra nie przyjmuje wpłat w złocie, więc kolumna pokazuje 0 tak jak w main.
    h('td',{},'0'),h('td',{},zeni(),num(m.contributed_zeni)),
+   // Fragi: wygrane pojedynki PvP z mapy w bieżącym dniu (licznik zeruje się codziennie o północy czasu polskiego).
+   h('td',{class:'guild-member-frags'},String(m.frags_today??0)),
    h('td',{},h('span',{class:'guild-right-count',title:count+' z '+total,'aria-label':'Uprawnienia: '+count+' z '+total},Array.from({length:count},()=>h('i')),h('small',{},count+'/'+total))),
    h('td',{},h('span',{class:'guild-status-dot',role:'img','data-state':m.status,'aria-label':statuses[m.status],title:statuses[m.status]})),
    h('td',{},dialog&&[h('button',{type:'button','aria-haspopup':'dialog',onclick:()=>dialog.showModal()},'Edytuj'),dialog]));
  });
  return [h('h3',{},'Członkowie ('+list.length+')'),h('p',{class:'guild-member-count'},'Liczba członków '+list.length+'/'+guild.capacity),
   h('div',{class:'guild-member-scroll'},h('table',{class:'guild-member-table'},
-   h('thead',{},h('tr',{},['Postać','Poziom','Ranga w gildii','Wkład w złocie','Wkład w Zeni','Uprawnienia','Status',''].map(label=>h('th',{},label)))),
+   h('thead',{},h('tr',{},['Postać','Poziom','Ranga w gildii','Wkład w złocie','Wkład w Zeni','Fragi','Uprawnienia','Status',''].map(label=>h('th',{},label)))),
    h('tbody',{},rows)))];
 }
 
@@ -201,19 +203,25 @@ function group(data,self,act){
   h('form',{class:'dbi-guild-invite',onsubmit:e=>{e.preventDefault();act.groupMail(subject.value.trim(),body.value);}},h('label',{},'Temat',subject),h('label',{},'Treść',body),h('button',{type:'submit'},'Wyślij do członków gildii'))];
 }
 
-// Wojny: wypowiada się je wpisując skrót gildii przeciwnika; pozostały czas odlicza play.mjs (elementy z data-ends-at).
+// Wojny: po lewej wypowiedzenie (wpisujesz skrót gildii) i statystyki, po prawej trwające wojny z logo obu gildii, licznikiem do końca i fragami.
+// Pozostały czas odlicza play.mjs (elementy z data-ends-at); po zerze serwer kończy wojnę i dolicza wynik.
 function wars(data,self,act){
  const w=data.wars;
  if(!w)return text('Wojny','Ładowanie wojen…');
  const tag=h('input',{maxlength:'5',required:true,placeholder:'Skrót gildii, np. ABC',autocomplete:'off'});
- const active=war=>h('article',{class:'dbi-war-row'},h('strong',{},'['+war.opponent.tag+'] '+war.opponent.name),h('span',{class:'dbi-war-score'},war.myScore+' : '+war.theirScore),h('span',{class:'dbi-war-left','data-ends-at':war.endsAt},''));
- const done=war=>h('article',{class:'dbi-war-row dbi-war-'+war.result},h('strong',{},'['+war.opponent.tag+'] '+war.opponent.name),h('span',{class:'dbi-war-score'},war.myScore+' : '+war.theirScore),h('span',{},{win:'Zwycięstwo',loss:'Porażka',draw:'Remis'}[war.result]+(war.result==='win'?' (+'+war.rewardExp+' EXP)':'')));
- return [h('h3',{},'Wojny'),
-  h('p',{},'Wojna trwa '+w.durationMinutes+' min. Wygrany pojedynek PvP z członkiem gildii wroga to punkt, a cooldown ataku na wroga spada z 1 godziny do 5 minut. Wygrywa gildia z większą liczbą punktów i dostaje EXP. W wojnie zwycięzca pojedynku ma 20% szans na Zenkai Boost.'),
-  w.canDeclare?h('form',{class:'dbi-guild-invite',onsubmit:e=>{e.preventDefault();act.declareWar(tag.value.trim());tag.value='';}},h('label',{},'Skrót gildii przeciwnika',tag),h('button',{type:'submit'},'Wypowiedz wojnę'))
-   :h('p',{},'Do wypowiadania wojen potrzebujesz uprawnienia „Wypowiadanie wojen”.'),
-  h('h4',{},'Aktywne wojny ('+w.active.length+' / '+w.limit+')'),w.active.length?w.active.map(active):h('p',{},'Brak aktywnych wojen.'),
-  h('h4',{},'Ostatnie wojny'),w.recent.length?w.recent.map(done):h('p',{},'Brak zakończonych wojen.')];
+ const logo=sha=>h('span',{class:'dbi-war-logo'},sha?h('img',{src:'/guild-art/'+sha+'.png',alt:''}):null);
+ const row=(label,value)=>h('div',{class:'dbi-war-stat'},h('span',{},label),h('b',{},String(value)));
+ const card=war=>h('article',{class:'dbi-war-card'},
+  h('div',{class:'dbi-war-side'},logo(war.mine.logo),h('strong',{},'['+war.mine.tag+']')),
+  h('div',{class:'dbi-war-mid'},h('span',{class:'dbi-war-left','data-ends-at':war.endsAt},''),h('b',{class:'dbi-war-frags'},war.frags.mine+':'+war.frags.theirs)),
+  h('div',{class:'dbi-war-side dbi-war-side-right'},h('strong',{},'['+war.opponent.tag+']'),logo(war.opponent.logo)));
+ return [h('h3',{},'Wojny'),h('div',{class:'dbi-wars-layout'},
+  h('div',{class:'dbi-wars-left'},
+   w.canDeclare?h('form',{class:'dbi-guild-invite',onsubmit:e=>{e.preventDefault();act.declareWar(tag.value.trim());tag.value='';}},h('label',{},'Skrót gildii przeciwnika',tag),h('button',{type:'submit'},'Wypowiedz wojnę'))
+    :h('p',{},'Do wypowiadania wojen potrzebujesz uprawnienia „Wypowiadanie wojen”.'),
+   h('div',{class:'dbi-war-stats'},row('Wygrane wojny:',w.stats.won),row('Przegrane wojny:',w.stats.lost),row('Remisy:',w.stats.draws),row('Fragi wojenne:',w.stats.frags),row('Punkty wojenne:',w.stats.points))),
+  h('section',{class:'dbi-wars-active','aria-label':'Aktualnie trwające wojny'},h('header',{},'Aktualnie trwające wojny'),
+   w.active.length?w.active.map(card):h('p',{class:'dbi-wars-empty'},'Brak trwających wojen.')))];
 }
 const views={home,members,planet,invites,deposit,group,notes,settings,wars,
  economy:()=>text('Ekonomia','Ekonomia gildii będzie dostępna w przyszłości.')};
