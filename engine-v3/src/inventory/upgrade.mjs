@@ -1,4 +1,5 @@
 import {settleSpiritJob} from '../character/spirit-session.mjs';
+import {effectiveInheritance,nextLineage} from './lineage.mjs';
 import {loadSpiritBonuses,spiritRewardModifiers} from '../character/spirit.mjs';
 import {loadGuildBonuses} from '../character/guild-bonuses.mjs';
 import {passiveSkillBonuses} from '../battle/passive-skills.mjs';
@@ -19,7 +20,7 @@ function readCatalog(rows){
   const {slot,name=id,qualityIds,defaultQualityId=qualityIds?.[0],requiredRace,base={}}=data;
   // qualityIds are ordered by the scaling rules, from lowest to highest.
   const quality=Array.isArray(qualityIds)?qualityIds.includes(defaultQualityId)?qualityRecipeTier(defaultQualityId):-1:-1;
-  catalog.set(id,{id,slot,name,quality,requiredRace,requiredRaces:data.requiredRaces,base});
+  catalog.set(id,{id,slot,name,quality,requiredRace,requiredRaces:data.requiredRaces,base,...(data.growth?{growth:data.growth}:{})});
  }
  return {definitions,catalog};
 }
@@ -94,13 +95,13 @@ async function loadContext(db,characterId,race,bonuses){
 }
 
 // Podgląd parametrów bazowych (teraz / po operacji) dla panelu jak w głównej wersji gry. Tylko do wyświetlania.
-function previewStats(scaling,source,row,quality,kind,quote){
+function previewStats(scaling,source,row,quality,kind,quote,definitions){
  try{
-  const endless=isEndlessEquipment(row.definition_id),inheritance=row.attributes?.inheritance??{},base=source.base??{};
-  const current=scaleItem(scaling,base,quality,row.upgrade_level,true,true,inheritance,endless);
+  const endless=isEndlessEquipment(row.definition_id),inheritance=effectiveInheritance(scaling,definitions,row),base=source.base??{},growth=source.growth;
+  const current=scaleItem(scaling,base,quality,row.upgrade_level,true,true,inheritance,endless,growth);
   let next=null;
-  if(kind==='quality'&&quote.qualityId)next=scaleItem(scaling,base,qualityRecipeTier(quote.qualityId),row.upgrade_level,true,true,inheritance,endless);
-  else if(kind!=='quality'&&!quote.requiresReforge)next=scaleItem(scaling,base,quality,row.upgrade_level+1,true,true,inheritance,endless);
+  if(kind==='quality'&&quote.qualityId)next=scaleItem(scaling,base,qualityRecipeTier(quote.qualityId),row.upgrade_level,true,true,inheritance,endless,growth);
+  else if(kind!=='quality'&&!quote.requiresReforge)next=scaleItem(scaling,base,quality,row.upgrade_level+1,true,true,inheritance,endless,growth);
   return {current,next};
  }catch{return null;}
 }
@@ -135,7 +136,7 @@ export async function listBagUpgrades(pool,{accountId,characterId,kind='upgrade'
    items.push({id:row.id,pvp:source.category==='pvp'&&kind==='upgrade'&&!quote.requiresReforge,name:source.name??row.definition_id,image:source.image??null,level:row.upgrade_level,qualityId:row.quality_id,quote,quoteKey:quoteKey(revision,row,quote),
     targetName:quote.targetId?(definitions.get(quote.targetId)?.name??quote.targetId):null,
     targetImage:quote.targetId?(definitions.get(quote.targetId)?.image??null):null,
-    preview:previewStats(scaling,source,row,quality,kind,quote),
+    preview:previewStats(scaling,source,row,quality,kind,quote,definitions),
     materials:quote.materials.map(entry=>({...entry,name:definitions.get(entry.id)?.name??entry.id,image:definitions.get(entry.id)?.image??null,
      available:((quantityById.get(entry.id)??0n)-(entry.id===row.definition_id?BigInt(row.quantity):0n)).toString()}))});
   }
@@ -169,7 +170,7 @@ export async function upgradeBagItem(pool,{accountId,characterId,itemId,operatio
   const quality=itemQuality(source,row,scaling);
   if(quality<0)throw Error('Invalid upgrade item');
   const instance={id:row.id,definitionId:row.definition_id,quality,level:row.upgrade_level,bagSlot:row.bag_slot,
-   attributes:row.attributes,inheritance:row.attributes.inheritance??{}};
+   attributes:row.attributes,inheritance:effectiveInheritance(scaling,definitions,row)};
   const roll=randomInt(1_000_000_000)/1_000_000_000;
   const outcome=kind==='quality'?resolveQuality(source,instance,context.bonuses.qualityBonus??0,roll,context.qualityRecipes,context.rules?.blockedSlots):
    resolveUpgrade(instance,context,scaling,roll);
@@ -194,7 +195,8 @@ export async function upgradeBagItem(pool,{accountId,characterId,itemId,operatio
   const burned=pvp&&!success&&!useWish;
   if(burned)await db.query('DELETE FROM inventory_items WHERE id=$1',[row.id]);
   if(success){
-   const attributes=quote.requiresReforge?{...item.attributes,inheritance:item.inheritance}:item.attributes;
+   // Przekucie zapisuje historię (lineage), z której odziedziczone bonusy są liczone na bieżąco, oraz ich kopię jako zapas.
+   const attributes=quote.requiresReforge?{...item.attributes,inheritance:item.inheritance,lineage:nextLineage(row.attributes,row.definition_id,quality,row.attributes?.inheritance)}:item.attributes;
    await db.query('UPDATE inventory_items SET definition_id=$2,quality_id=$3,upgrade_level=$4,attributes=$5 WHERE id=$1',
     [row.id,item.definitionId,qualityId,item.level,JSON.stringify(attributes)]);
   }

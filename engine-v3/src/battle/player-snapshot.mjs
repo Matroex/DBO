@@ -10,10 +10,14 @@ import {validateItemScalingRules,scaleItem,isEndlessEquipment} from '../../dist/
 import {resolveSignBonuses} from '../../dist/domain/signs.js';
 import {medalBonusTotals} from '../character/medals.mjs';
 import {activeTransformation} from '../character/transformation-state.mjs';
+import {effectiveInheritance} from '../inventory/lineage.mjs';
 import {sumEquipment,readBonus,combatBonuses,planAttributeMultiplier} from '../../dist/domain/equipment-bonuses.js';
 export async function loadResolvedEquipment(c,characterId,revisionId,scaling,signRules,loadout='main'){
  const worn=(await c.query("SELECT i.definition_id,i.quality_id,i.upgrade_level,i.attributes,d.data FROM inventory_items i LEFT JOIN content_definitions d ON d.revision_id=$2 AND d.kind='item' AND d.definition_id=i.definition_id WHERE i.character_id=$1 AND i.equipment_slot LIKE $3 ORDER BY i.equipment_slot",[characterId,revisionId,loadout+':%'])).rows;
  // Aktywny tytuł działa jak dodatkowy przedmiot, w obu zestawach.
+ // Dziedziczenie z historii przekuć liczone z aktualnej zawartości (lineage), nie ze starej kopii.
+ const lineageIds=[...new Set(worn.flatMap(i=>Array.isArray(i.attributes?.lineage)?i.attributes.lineage.map(s=>s.id):[]))];
+ const lineageDefs=lineageIds.length?new Map((await c.query("SELECT definition_id,data FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=ANY($2::text[])",[revisionId,lineageIds])).rows.map(r=>[r.definition_id,r.data])):null;
  const titles=(await c.query("SELECT d.data FROM character_titles t JOIN content_definitions d ON d.revision_id=$2 AND d.kind='item' AND d.definition_id=t.title_id WHERE t.character_id=$1 AND t.active",[characterId,revisionId])).rows;
  // Bonusy z medali działają jak dodatkowy przedmiot (podobnie jak tytuł), w obu zestawach.
  const medals=await medalBonusTotals(c,characterId);
@@ -22,7 +26,7 @@ export async function loadResolvedEquipment(c,characterId,revisionId,scaling,sig
   if(!d.qualityIds.includes(i.quality_id))throw Error('Invalid equipped item quality');
   if(!fitsEquipmentSet(i.definition_id,d,loadout))return [];
   const q=qualityRecipeTier(i.quality_id);
-  const base=scaleItem(scaling,d.base??{},q,i.upgrade_level,true,true,i.attributes?.inheritance??{},isEndlessEquipment(i.definition_id));
+  const base=scaleItem(scaling,d.base??{},q,i.upgrade_level,true,true,effectiveInheritance(scaling,lineageDefs,i),isEndlessEquipment(i.definition_id),d.growth);
   const sign=Object.hasOwn(signRules??{},i.definition_id)?resolveSignBonuses(scaling,signRules[i.definition_id],i.upgrade_level):{};
   return [{resolved:resolveStoredPlans({...base,...sign},d.slot,i.attributes),sign}];
  }));

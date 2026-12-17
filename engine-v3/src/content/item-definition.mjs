@@ -1,5 +1,6 @@
 import {validateBonusMap} from '../../dist/domain/equipment-bonuses.js';
 import {equipmentSlots,isEquipmentSlot} from '../client/item-categories.mjs';
+import {validateGrowth} from '../../dist/domain/item-scaling.js';
 export {isEquipmentSlot};
 export const qualityOrder=['common','uncommon','rare','epic','legendary'];
 export const itemSlots=[...equipmentSlots,'materiał','uzytkowy','quest','tytul'];
@@ -19,6 +20,7 @@ export function validateItemDefinition(d){
  need(Array.isArray(d.qualityIds)&&d.qualityIds.length>=1&&d.qualityIds.length<=5&&d.qualityIds.every((q,i)=>qualityOrder.includes(q)&&(!i||qualityOrder.indexOf(q)>qualityOrder.indexOf(d.qualityIds[i-1]))));
  need(d.defaultQualityId===undefined||d.qualityIds.includes(d.defaultQualityId));
  if(d.image!==undefined)need(typeof d.image==='string'&&d.image.length<=512&&/^assets\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.(?:png|webp|jpe?g|gif)$/i.test(d.image));
+ if(d.growth!==undefined)validateGrowth(d.growth);
  if(d.titleColor!==undefined)need(typeof d.titleColor==='string'&&/^#[0-9a-fA-F]{6}$/.test(d.titleColor));
  if(d.description!==undefined)need(typeof d.description==='string'&&d.description.length<=10000);
  try{validateBonusMap(d.base??{});}catch{throw Error('invalid_content_definition');}

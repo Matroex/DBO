@@ -50,7 +50,7 @@ test('published smith catalog covers both race trees and every default ingredien
   }
   const staff=definitions.get('starter-red-staff');
   assert.equal(staff.name,'Magiczny Czerwony Kij');
-  assert.equal(definitions.get('sayan-50-miecz').base.techniqueAttackMax,60);
+  assert.equal(definitions.get('sayan-50-miecz').base.techniqueAttackMax,10);
   assert.equal(definitions.get('dragon-ball-dust-common').defaultQualityId,'uncommon');
  }finally{await pool.end();}
 });
@@ -214,6 +214,7 @@ test('upgrade charges once, rolls back incomplete payment and preserves a reforg
   assert.deepEqual(rows.map(row=>[row.id,row.quantity]),[[itemId,'1'],[dustId,'2']]);
   assert.deepEqual(rows[0].attributes.plans,[1]);
   assert.ok(Object.values(rows[0].attributes.inheritance).some(value=>value>0));
+  assert.equal(rows[0].attributes.lineage.length,1,'przekucie zapisuje historię źródeł');assert.equal(rows[0].attributes.lineage[0].q,0);
   assert.equal((await pool.query('SELECT 1 FROM wallet_ledger WHERE character_id=$1',[characterId])).rowCount,1);
   await pool.query("UPDATE wallets SET balance=55000 WHERE character_id=$1 AND currency_id='gold'",[characterId]);
   const failed=await upgradeBagItem(pool,{...request,operationId:randomUUID(),bonuses:{smithRank:1,main:-1}});
