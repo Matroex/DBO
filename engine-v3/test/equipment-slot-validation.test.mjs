@@ -7,9 +7,9 @@ test('non-equipment slots cannot be used to equip inventory items',async()=>{
  for(const slot of ['quest','uzytkowy','unknown'])await assert.rejects(equipItem(c,{characterId:'test',itemId:'item',revisionId:'rev',set:'main',slot}),/Wrong equipment slot/);
  assert.equal(queries,0);
 });
-test('server permits a weapon in either set and rejects armor in the wrong set',async()=>{
+test('server keeps weapons and armor in their own set',async()=>{
  for(const [slot,category,set,allowed] of [
-  ['bron',undefined,'main',true],['bron',undefined,'pvp',true],
+  ['bron',undefined,'main',true],['bron',undefined,'pvp',false],['bron','pvp','main',false],['bron','pvp','pvp',true],
   ['zbroja',undefined,'main',true],['zbroja',undefined,'pvp',false],
   ['zbroja','pvp','main',false],['zbroja','pvp','pvp',true]
  ]){

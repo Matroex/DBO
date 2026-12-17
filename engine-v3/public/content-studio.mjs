@@ -651,7 +651,7 @@ function renderItemBonuses(){
 }
 function renderItemCategory(){
  const item=itemWorking,select=el('editItemCategory');
- el('editItemCategoryField').hidden=!isEquipmentSlot(item?.slot)||item.slot==='bron'||item.stackable;
+ el('editItemCategoryField').hidden=!isEquipmentSlot(item?.slot)||item.stackable;
  select.value=item?.category??'pvm';
  el('editItemCategories').textContent=creatorItemCategories(itemSelected??el('editItemId').value,item).map(category=>itemCategoryLabels[category]).join(' / ');
 }
@@ -698,7 +698,7 @@ el('itemNew').onclick=()=>{
 for(const [id,key] of [['editItemName','name'],['editItemSlot','slot'],['editItemStack','stackable'],['editItemLevel','requiredLevel'],['editItemImage','image'],['editItemDescription','description'],['editItemDefaultQuality','defaultQualityId']])el(id).oninput=()=>{
  if(!itemWorking)return;const input=el(id);const value=key==='stackable'?input.value==='true':key==='requiredLevel'?input.valueAsNumber:input.value;
  if(!value&&['requiredRace','image','description'].includes(key))delete itemWorking[key];else itemWorking[key]=value;
- if(!itemSelected&&(!isEquipmentSlot(itemWorking.slot)||itemWorking.slot==='bron'||itemWorking.stackable))delete itemWorking.category;
+ if(!itemSelected&&(!isEquipmentSlot(itemWorking.slot)||itemWorking.stackable))delete itemWorking.category;
  itemChanged();
 };
 el('editItemRace').onchange=()=>{

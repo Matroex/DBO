@@ -132,7 +132,7 @@ export async function listBagUpgrades(pool,{accountId,characterId,kind='upgrade'
    const quote=kind==='quality'?quoteQuality(source,source.qualityIds.indexOf(row.quality_id),context.bonuses.qualityBonus,context.qualityRecipes,context.rules?.blockedSlots):
     quoteUpgrade(row.definition_id,row.upgrade_level,context);
    if(!quote||quote.requiresReforge&&!quote.targetId)continue;
-   items.push({id:row.id,name:source.name??row.definition_id,image:source.image??null,level:row.upgrade_level,qualityId:row.quality_id,quote,quoteKey:quoteKey(revision,row,quote),
+   items.push({id:row.id,pvp:source.category==='pvp'&&kind==='upgrade'&&!quote.requiresReforge,name:source.name??row.definition_id,image:source.image??null,level:row.upgrade_level,qualityId:row.quality_id,quote,quoteKey:quoteKey(revision,row,quote),
     targetName:quote.targetId?(definitions.get(quote.targetId)?.name??quote.targetId):null,
     targetImage:quote.targetId?(definitions.get(quote.targetId)?.image??null):null,
     preview:previewStats(scaling,source,row,quality,kind,quote),
@@ -140,12 +140,13 @@ export async function listBagUpgrades(pool,{accountId,characterId,kind='upgrade'
      available:((quantityById.get(entry.id)??0n)-(entry.id===row.definition_id?BigInt(row.quantity):0n)).toString()}))});
   }
   await db.query('COMMIT');
-  return {smithRank:context.bonuses.smithRank,profession,checkpoints:smithCheckpoints(context.smithRules),gold:balances.gold,balances,items};
+  return {wishes:(quantityById.get(wishId)??0n).toString(),smithRank:context.bonuses.smithRank,profession,checkpoints:smithCheckpoints(context.smithRules),gold:balances.gold,balances,items};
  }catch(error){await db.query('ROLLBACK');throw error;}finally{db.release();}
 }
 
 // Internal service. Bonuses come from server-side character state, never request data.
-export async function upgradeBagItem(pool,{accountId,characterId,itemId,operationId,expectedQuote,bonuses,kind='upgrade'}){
+export const wishId='smocze-zyczenie';
+export async function upgradeBagItem(pool,{accountId,characterId,itemId,operationId,expectedQuote,bonuses,kind='upgrade',useWish=false}){
  const db=await pool.connect();
  try{
   await db.query('BEGIN');
@@ -184,12 +185,20 @@ export async function upgradeBagItem(pool,{accountId,characterId,itemId,operatio
    if(debit.replayed)throw Error('Upgrade operation conflict');
   }
   await consumeMaterials(db,characterId,row.id,quote.materials);
+  // Przedmiot PvP spala się przy nieudanym ulepszeniu u kowala; Smocze Życzenie (zawsze zużywane) go chroni.
+  const pvp=source.category==='pvp'&&kind==='upgrade'&&!quote.requiresReforge;
+  if(useWish){
+   if(!pvp)throw Error('Wish not needed');
+   await consumeMaterials(db,characterId,row.id,[{id:wishId,count:1}]);
+  }
+  const burned=pvp&&!success&&!useWish;
+  if(burned)await db.query('DELETE FROM inventory_items WHERE id=$1',[row.id]);
   if(success){
    const attributes=quote.requiresReforge?{...item.attributes,inheritance:item.inheritance}:item.attributes;
    await db.query('UPDATE inventory_items SET definition_id=$2,quality_id=$3,upgrade_level=$4,attributes=$5 WHERE id=$1',
     [row.id,item.definitionId,qualityId,item.level,JSON.stringify(attributes)]);
   }
-  const result={success,quote,itemId:row.id,definitionId:item.definitionId,qualityId,level:item.level,bagSlot:item.bagSlot};
+  const result={success,quote,itemId:row.id,definitionId:item.definitionId,qualityId,level:item.level,bagSlot:item.bagSlot,...(burned?{burned:true}:{}),...(useWish?{wishUsed:true}:{})};
   if(kind==='quality'){
    const award=await recordSmithExperience(db,{characterId,operationId,kind,tier:qualityRecipeTier(row.quality_id),success,revisionId:revision.id,rules:context.smithRules});
    if(award.replayed)throw Error('Upgrade operation conflict');

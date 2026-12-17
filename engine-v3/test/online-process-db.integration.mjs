@@ -343,6 +343,8 @@ async function checkBrowser(base,snapshot,pool,playerId){
 
   await page.getByRole('button',{name:'Postać',exact:true}).click();
   await page.getByRole('button',{name:'Ekwipunek',exact:true}).click();
+  // Broń PvM zakłada się do zestawu PvM; test wcześniej przełączył widok na PvP.
+  await page.getByRole('button',{name:'Wyposażenie (PvM)',exact:true}).click();
   await page.locator('#items .inv-tall').click();
   const weapon=page.locator('#equippedItems [data-slot="bron"].occupied');
   await weapon.waitFor({state:'visible'});

@@ -7,7 +7,7 @@ const pathPattern=new RegExp('^/api/v1/characters/('+uuid+')/(upgrades|quality|c
 const conflicts=new Map([
  ['Upgrade item changed','quote_changed'],['Upgrade operation conflict','operation_conflict'],
  ['Insufficient funds','insufficient_gold'],['Insufficient upgrade materials','insufficient_materials'],
- ['Upgrade unavailable','upgrade_unavailable'],['Invalid upgrade item','upgrade_unavailable'],
+ ['Wish not needed','wish_not_needed'],['Upgrade unavailable','upgrade_unavailable'],['Invalid upgrade item','upgrade_unavailable'],
  ['Invalid upgrade result','upgrade_unavailable'],['Craft pending','craft_pending'],['Inventory full','inventory_full']
 ]);
 const reply=(status,body)=>({status,body});
@@ -21,13 +21,14 @@ async function readAttempt(req,craft){
  if(!data||typeof data.operationId!=='string'||!idPattern.test(data.operationId))throw Error();
  if(craft&&Object.keys(data).length===2&&['claim','discard'].includes(data.action))
   return {operationId:data.operationId,action:data.action};
- if(Object.keys(data).length!==3||typeof data.expectedQuote!=='string'||!/^[a-f0-9]{64}$/.test(data.expectedQuote))throw Error();
+ const keys=Object.keys(data).length;
+ if(!(keys===3||keys===4&&!craft&&data.useWish===true)||typeof data.expectedQuote!=='string'||!/^[a-f0-9]{64}$/.test(data.expectedQuote))throw Error();
  if(craft){
   if(typeof data.recipeId!=='string'||!/^[a-z0-9][a-z0-9_-]{0,127}$/.test(data.recipeId))throw Error();
   return {operationId:data.operationId,recipeId:data.recipeId,expectedQuote:data.expectedQuote};
  }
  if(typeof data.itemId!=='string'||!idPattern.test(data.itemId))throw Error();
- return {itemId:data.itemId,operationId:data.operationId,expectedQuote:data.expectedQuote};
+ return {itemId:data.itemId,operationId:data.operationId,expectedQuote:data.expectedQuote,...(data.useWish===true?{useWish:true}:{})};
 }
 
 export function upgradeHandler(auth,pool){

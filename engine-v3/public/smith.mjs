@@ -1,5 +1,7 @@
 import {displayNumber} from './display-number.mjs';
 import {bagPage} from '/inventory-view.mjs';
+import {confirmClick} from '/confirm-click.mjs';
+import {WISH_ID,createWishWindow} from '/wish.mjs';
 import {bindTooltip,hideItemPopups,positionPopup,setDragging,itemArtMarkup} from '/legacy-ui.mjs';
 // Dymki przedmiotów jak w main: plecak, kapsuła i wynik; poziom postaci pochodzi z rodzica.
 let characterLevel=1;
@@ -39,6 +41,7 @@ const errors = {
   craft_pending: 'Odbierz lub odrzuć wcześniej wytworzony przedmiot.',
   inventory_full: 'Brakuje miejsca w plecaku. Przedmiot nadal czeka na odbiór.',
   upgrade_unavailable: 'Ulepszanie tego przedmiotu jest niedostępne.',
+  wish_not_needed: 'Ten przedmiot nie może się spalić, więc Smocze Życzenie nie jest potrzebne.',
   not_found: 'Postać lub przedmiot są niedostępne.',
   operation_conflict: 'Identyfikator operacji został już użyty dla innej próby.',
   rate_limited: 'Odczekaj minutę przed następną próbą logowania.'
@@ -140,7 +143,7 @@ function inventoryHtml(eligible){
     if(!row){cells.push(`<span class="inv-cell inv-empty" data-cell="${i}" style="${place}" aria-label="Puste miejsce"></span>`);continue;}
     const tall=page.covered.has(position+6);
     const name=(row.definition?.name??row.definition_id)+(row.upgrade_level?' +'+row.upgrade_level:'');
-    const usable=eligible.has(row.id);
+    const usable=eligible.has(row.id)||row.definition_id===WISH_ID;
     cells.push(`<button type="button" draggable="${usable&&!lost()}" class="inv-cell has-item ${tall?'inv-tall':''} quality-${qualityIndex(row.quality_id)}${row.id===selectedId?' selected-upgrade':''}${usable?'':' is-locked'}" data-item="${esc(row.id)}" style="grid-column:${i%6+1};grid-row:${Math.floor(i/6)+1} / span ${tall?2:1}" aria-label="${esc(name+' · '+(qualityNames[row.quality_id]??row.quality_id))}" title="${esc(name+' · '+(qualityNames[row.quality_id]??row.quality_id))}"><span class="${tall?'':'dbi-inventory-full-art'}">${itemArtMarkup(row)}</span>${page.counts.get(position)>1n?`<b class="dbi-stack-count">×${page.counts.get(position)}</b>`:''}</button>`);
   }
   const tabs=['I','II','III','IV','V','VI'].slice(0,Math.max(1,Math.min(6,page.maxPage))).map((label,i)=>`<button type="button" class="inv-tab ${i===inventoryTab?'active':''}" data-tab="${i}">${label}</button>`).join('');
@@ -167,13 +170,60 @@ function renderKeeping(host,selector,html){
 const locked = () => busy || Boolean(pending);
 // Wygląd (jak w main) nie zmienia się w trakcie akcji; wyszarzamy tylko, gdy wynik nie dotarł.
 const lost = () => Boolean(pending) && !busy;
+// Smocze Życzenie: przeciągnięte na przedmiot PvP w plecaku kowala (Ulepszanie i Kowalstwo) chroni go przed spaleniem.
+const wishWindow=createWishWindow();
+let wishDrag=null;
+async function loadWishTargets(){
+  wishDrag={list:null};
+  try{const data=await request('/api/v1/characters/'+character.value+'/upgrades');if(wishDrag)wishDrag={list:new Map(data.items.map(entry=>[entry.id,entry])),gold:data.gold,wishes:data.wishes};}catch{}
+}
+function applyWish(entry){
+  run(async()=>{
+    const operationId=crypto.randomUUID();
+    let message;
+    try{
+      const result=await request('/api/v1/characters/'+character.value+'/upgrades','POST',{itemId:entry.id,operationId,expectedQuote:entry.quoteKey,useWish:true});
+      message=result.success?entry.name+': ulepszenie udane, poziom +'+result.level+'. Zużyto Smocze Życzenie.':entry.name+': ulepszenie się nie udało, ale przedmiot jest bezpieczny. Zużyto Smocze Życzenie, materiały i złoto.';
+    }catch(error){
+      message=error.status?error.message:'Brak odpowiedzi serwera. Spróbuj ponownie.';
+      if(error.status===409)await refresh();
+    }
+    view=undefined;
+    try{await refresh();}catch{if(!view)view={items:[],gold:'0'};}
+    if(upgradeMode())upgradeMessage=message;else forgeMessage=message;
+    if(embedded)window.parent.postMessage({type:'dbo-smith-changed'},location.origin);
+  });
+}
 function bindInventory(host,pick,setMessage){
   for(const tab of host.querySelectorAll('[data-tab]'))tab.onclick=()=>{if(locked())return;inventoryTab=Number(tab.dataset.tab);render();};
   for(const cell of host.querySelectorAll('[data-item]')){
     const itemId=cell.dataset.item;
     cell.ondblclick=()=>{if(!locked())pick(itemId);};
-    cell.ondragstart=event=>{if(locked()){event.preventDefault();return;}setDragging(true);event.dataTransfer.setData('application/x-dbo-smith',itemId);event.dataTransfer.effectAllowed='move';};
-    cell.ondragend=()=>setDragging(false);
+    const isWish=rowById(itemId)?.definition_id===WISH_ID;
+    cell.ondragstart=event=>{
+      if(locked()){event.preventDefault();return;}
+      setDragging(true);event.dataTransfer.effectAllowed='move';
+      if(isWish){event.dataTransfer.setData('application/x-dbo-wish',itemId);void loadWishTargets();}
+      else event.dataTransfer.setData('application/x-dbo-smith',itemId);
+    };
+    cell.ondragend=()=>{setDragging(false);wishWindow.hide();wishDrag=null;for(const mark of host.querySelectorAll('[data-reinforcement-target]'))delete mark.dataset.reinforcementTarget;};
+    cell.ondragover=event=>{
+      if(!wishDrag||isWish||!event.dataTransfer.types.includes('application/x-dbo-wish'))return;
+      event.preventDefault();
+      const entry=wishDrag.list?.get(itemId);
+      if(cell.dataset.wishShown!==itemId||!document.getElementById('wishWindow')){
+        for(const other of host.querySelectorAll('[data-wish-shown]'))delete other.dataset.wishShown;
+        cell.dataset.wishShown=itemId;
+        if(entry)wishWindow.open(entry,{gold:wishDrag.gold,wishes:wishDrag.wishes,anchor:cell});else wishWindow.hide();
+      }
+    };
+    cell.ondragleave=()=>{delete cell.dataset.wishShown;wishWindow.hide();};
+    cell.ondrop=event=>{
+      if(!wishDrag||isWish||!event.dataTransfer.types.includes('application/x-dbo-wish'))return;
+      event.preventDefault();wishWindow.hide();
+      const entry=wishDrag.list?.get(itemId);
+      if(entry?.pvp&&!locked())applyWish(entry);
+    };
   }
   for(const button of host.querySelectorAll('.inv-actions button'))button.onclick=()=>setMessage((button.dataset.upgradeAction??button.dataset.smithAction)+' — opcja do późniejszego wdrożenia.');
 }
@@ -451,6 +501,9 @@ character.addEventListener('change', refreshSelection);
 operation.addEventListener('change', refreshSelection);
 
 function attempt(){
+  // Przedmiot PvP spłonie przy nieudanej próbie, więc najpierw drugie kliknięcie jako potwierdzenie.
+  const chosen=selection();
+  if(upgradeMode()&&chosen?.pvp&&!pending&&!confirmClick('Przedmiot PvP spłonie, jeśli ulepszenie się nie uda! Smocze Życzenie go chroni (przeciągnij je na przedmiot). Kliknij jeszcze raz, żeby ryzykować.'))return;
   run(async () => {
     const entry = selection();
     if(!pending&&!entry)return;
@@ -473,7 +526,7 @@ function attempt(){
     const result = (outcome.success ? craftMode() ? 'Wytworzono: ' + outcome.name + '. Zaakceptuj lub usuń przedmiot.' : qualityMode() ?
       'Nowa jakość: ' + (qualityNames[outcome.qualityId] ?? outcome.qualityId) + '.' :
       'Ulepszenie udane! Poziom +' + outcome.level + '.' :
-      'Próba nieudana. Koszt został pobrany.') +
+      outcome.burned ? 'Ulepszenie się nie udało. Przedmiot spłonął.' : 'Próba nieudana. Koszt został pobrany.') +
       (outcome.experienceGained ? ' +' + outcome.experienceGained + ' EXP Kowalstwa.' : '');
     view = undefined;
     try { await refresh(); } catch { if(!view)view={items:[],gold:'0'}; }

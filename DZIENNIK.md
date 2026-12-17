@@ -22,6 +22,11 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-17 — Claude — Smocze Życzenie, podział broni, Pulpit
+- Migracja 129: item smocze-zyczenie (użytkowy, drop jak plany/czipy: world_hidden 0,001%, od 100 lv), 16 broni z kreatora → PvP (category pvp), założone bronie przestawione do właściwego zestawu. Nowa mechanika: przedmiot PvP SPALA SIĘ przy nieudanym ulepszeniu u kowala; Życzenie (przeciągnięte w Ekwipunku / Ulepszaniu / Kowalstwie, okno public/wish.mjs) chroni go, szansa/koszt jak u kowala.
+- Pulpit: bez ikon i Złota/Smoczych monet/Zeni, linie jak w profilu.
+- npm test 587/587, testy bazy 29/29 i 37/37, przeglądarkowy 1/1, obejrzane na podglądzie (1, 2, 3 materiały). Kreator: osobno.
+
 ### 2026-12-17 — Claude — poprawki po uwagach: avatar, pasek, tytuły z kolorem, dymek, Ustawienia
 - Avatar w cudzym profilu wypełnia ramkę; dymek przyjaciela w stylu gry; mniejsze liczby, zielona lokacja; pasek znika w bezczynności; kolor tytułu w kreatorze (przyciski na górze Przedmiotów) i tytuł nad nickiem na mapie; Ustawienia w oprawie gry.
 - npm test 587/587, testy bazy 54/54, test przeglądarkowy 1/1, obejrzane na podglądzie.

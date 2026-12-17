@@ -320,3 +320,49 @@ test('upgrade charges once, rolls back incomplete payment and preserves a reforg
   }finally{await new Promise(resolve=>server.close(resolve));await pool.end();}
  }
 });
+
+test('a failed upgrade burns a PvP item unless a Dragon Wish protects it, and PvM items never burn',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ let old,revisionId;
+ try{
+  const accountId=(await pool.query("INSERT INTO accounts(login,password_hash) VALUES($1,'test') RETURNING id",['burn_'+randomUUID()])).rows[0].id;
+  const characterId=(await pool.query("INSERT INTO characters(account_id,name,race_id,slot) VALUES($1,'Burn test','saiyan',0) RETURNING id",[accountId])).rows[0].id;
+  const setup=await pool.connect();
+  try{
+   await setup.query('BEGIN');
+   old=(await setup.query("SELECT id FROM content_revisions WHERE status='published'")).rows[0].id;
+   revisionId=(await setup.query("INSERT INTO content_revisions(schema_version,parent_revision_id) VALUES(1,$1) RETURNING id",[old])).rows[0].id;
+   await setup.query("INSERT INTO content_definitions(revision_id,kind,definition_id,data) SELECT $1,kind,definition_id,data FROM content_definitions WHERE revision_id=$2",[revisionId,old]);
+   const item=category=>({name:'Pas testowy',slot:'pas',stackable:false,requiredLevel:1,qualityIds:['common'],base:{defense:10},...(category?{category}:{})});
+   await setup.query("INSERT INTO content_definitions(revision_id,kind,definition_id,data) VALUES($1,'item','test-pvp-belt',$2),($1,'item','test-pvm-belt',$3)",[revisionId,item('pvp'),item()]);
+   await setup.query("INSERT INTO content_definitions(revision_id,kind,definition_id,data) VALUES($1,'recipe','equipment-upgrades',$2) ON CONFLICT(revision_id,kind,definition_id) DO UPDATE SET data=excluded.data",
+    [revisionId,{upgradeRecipes:{'saiyan:test-pvp-belt:1':{chance:0,materials:[]},'saiyan:test-pvp-belt:2':{chance:100,materials:[]},'saiyan:test-pvm-belt:1':{chance:0,materials:[]}}}]);
+   await setup.query("UPDATE content_revisions SET status='archived' WHERE id=$1",[old]);
+   await setup.query("UPDATE content_revisions SET status='published' WHERE id=$1",[revisionId]);
+   await setup.query('COMMIT');
+  }catch(error){await setup.query('ROLLBACK');throw error;}finally{setup.release();}
+  await pool.query("INSERT INTO character_skills(character_id,skill_id,level) VALUES($1,'kowalstwo',1)",[characterId]);
+  const add=async(definition,slot,quantity,level=0)=>(await pool.query("INSERT INTO inventory_items(character_id,definition_id,quality_id,bag_slot,quantity,upgrade_level) VALUES($1,$2,'common',$3,$4,$5) RETURNING id",[characterId,definition,slot,quantity,level])).rows[0].id;
+  const exists=async id=>(await pool.query('SELECT 1 FROM inventory_items WHERE id=$1',[id])).rowCount===1;
+  const wishes=async()=>Number((await pool.query("SELECT COALESCE(sum(quantity),0) AS n FROM inventory_items WHERE character_id=$1 AND definition_id='smocze-zyczenie'",[characterId])).rows[0].n);
+  const go=(itemId,extra={})=>upgradeBagItem(pool,{accountId,characterId,itemId,operationId:randomUUID(),bonuses:{smithRank:1,smithChanceBonus:0},...extra});
+  await add('smocze-zyczenie',9,2);
+  const burnt=await add('test-pvp-belt',0,1);
+  const lost=await go(burnt);
+  assert.deepEqual([lost.success,lost.burned,await exists(burnt)],[false,true,false]);
+  const kept=await add('test-pvp-belt',1,1);
+  const safe=await go(kept,{useWish:true});
+  assert.deepEqual([safe.success,safe.burned,safe.wishUsed,await exists(kept),await wishes()],[false,undefined,true,true,1]);
+  const win=await add('test-pvp-belt',2,1,1);
+  const won=await go(win);
+  assert.deepEqual([won.success,won.burned,await exists(win)],[true,undefined,true]);
+  const pvm=await add('test-pvm-belt',3,1);
+  await assert.rejects(go(pvm,{useWish:true}),/Wish not needed/);
+  assert.equal(await wishes(),1);
+  const plain=await go(pvm);
+  assert.deepEqual([plain.success,plain.burned,await exists(pvm)],[false,undefined,true]);
+ }finally{
+  if(revisionId&&old){await pool.query("UPDATE content_revisions SET status='archived' WHERE id=$1",[revisionId]);await pool.query("UPDATE content_revisions SET status='published' WHERE id=$1",[old]);}
+  await pool.end();
+ }
+});

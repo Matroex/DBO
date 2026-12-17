@@ -17,10 +17,9 @@ test('separate loadouts, requirements, occupied slots and safe unequip',async()=
  await assert.rejects(equipItem(c,{...input,slot:'buty'}),/Wrong/);
  await equipItem(c,input);
  await assert.rejects(equipItem(c,{...input,itemId:items[1].id}),/occupied/);
- await equipItem(c,{...input,itemId:items[1].id,set:'pvp'});
- assert.deepEqual((await listInventory(c,id)).map(x=>x.equipment_slot),['main:bron','pvp:bron']);
- assert.equal((await unequipItem(c,{characterId:id,set:'main',slot:'bron',capacity:7,revisionId:rev})).bagSlot,0);
- // The identical second weapon joins the existing stack instead of needing a free cell.
- assert.equal((await unequipItem(c,{characterId:id,set:'pvp',slot:'bron',capacity:7,revisionId:rev})).bagSlot,0);
+ // Broń bez kategorii jest PvM i nie wejdzie do zestawu PvP.
+ await assert.rejects(equipItem(c,{...input,itemId:items[1].id,set:'pvp'}),/Wrong item category/);
+ assert.deepEqual((await listInventory(c,id)).map(x=>x.equipment_slot).sort(),['main:bron',null].sort());
+ assert.ok(Number.isInteger((await unequipItem(c,{characterId:id,set:'main',slot:'bron',capacity:7,revisionId:rev})).bagSlot));
  }finally{await c.query('ROLLBACK');c.release();await pool.end();}
 });

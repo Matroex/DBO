@@ -10,7 +10,6 @@ export function itemCategories(definitionId,definition){
  if(slot==='uzytkowy'||slot==='tytul'||slot==='quest'&&definition.usable||planSources.has(definitionId))return ['usable'];
  if(slot==='quest')return ['quest'];
  if(slot==='materiał')return ['materials'];
- if(slot==='bron')return ['pvm','pvp'];
  return isEquipmentSlot(slot)?[definition.category??'pvm']:[];
 }
 

@@ -9,7 +9,7 @@ export function validateItemDefinition(d){
  need(typeof d.name==='string'&&d.name.trim()&&d.name.length<=200);
  need(typeof d.slot==='string'&&d.slot.length<=64&&/^[\p{L}0-9_-]+$/u.test(d.slot));
  need(typeof d.stackable==='boolean');
- need(d.category===undefined||isEquipmentSlot(d.slot)&&d.slot!=='bron'&&d.stackable===false&&['pvm','pvp'].includes(d.category));
+ need(d.category===undefined||isEquipmentSlot(d.slot)&&d.stackable===false&&['pvm','pvp'].includes(d.category));
  need(d.retired===undefined||typeof d.retired==='boolean');
  need(d.sell===undefined||Number.isSafeInteger(d.sell)&&d.sell>=0);
  need(d.sellable===undefined||typeof d.sellable==='boolean');

@@ -8,6 +8,7 @@ import {createPlayerApi} from '/player-api.mjs';
 import {initAccount} from '/account.mjs';
 import {initChat} from '/chat.mjs';
 import {initHud} from '/hud.mjs';
+import {WISH_ID,createWishWindow} from '/wish.mjs';
 import {initTravelPanel} from '/travel-panel.mjs';
 import {initTraderPanel} from '/trader-panel.mjs';
 import {initForgePanel} from '/forge-panel.mjs';
@@ -1257,7 +1258,7 @@ function renderCharacterPanels(){
  const p=view.profile,c=view.combat,v=c?.vitals;
  const attributes=Object.keys(labels).slice(0,5).map(key=>[labels[key],c?.attributes?.[key]??null]);
  $('dashName').textContent=p.name;$('avatarRemove').hidden=!p.avatar;showAvatar($('settingsAvatar'),p);
- statRows('dashboardRows',[['Poziom',p.level],['Doświadczenie',p.experience],['Rasa',p.race_id],['Złoto',p.wallets?.gold],['Smocze monety',p.wallets?.dragon_coin],['Zeni',p.wallets?.zeni],['Punkty walki',p.dashboardMetrics?.battlePoints??'Niedostępne w API'],['Wygrane turnieje',p.dashboardMetrics?.tournaments??'Niedostępne w API'],['Wygrane pojedynki PvP',p.battleStats?.pvpWins??'Niedostępne w API'],['Punkty sławy',p.dashboardMetrics?.fame??'Niedostępne w API'],['Tytuł',p.title??'[Brak]'],['Pokonane bossy',p.battleStats?.bossWins??'Niedostępne w API'],['Zebrane smocze kule',p.dashboardMetrics?.dragonBalls??'Niedostępne w API'],['Zdobyte medale',p.dashboardMetrics?.medals??'Niedostępne w API'],['Osiągnięcia',p.dashboardMetrics?.achievements??'Niedostępne w API']],'dbi-dash-row');
+ statRows('dashboardRows',[['Poziom',p.level],['Doświadczenie',p.experience],['Rasa',p.race_id?p.race_id[0].toUpperCase()+p.race_id.slice(1):'—'],['Punkty walki',p.dashboardMetrics?.battlePoints??'Niedostępne w API'],['Wygrane turnieje',p.dashboardMetrics?.tournaments??'Niedostępne w API'],['Wygrane pojedynki PvP',p.battleStats?.pvpWins??'Niedostępne w API'],['Punkty sławy',p.dashboardMetrics?.fame??'Niedostępne w API'],['Tytuł',p.title??'[Brak]'],['Pokonane bossy',p.battleStats?.bossWins??'Niedostępne w API'],['Zebrane smocze kule',p.dashboardMetrics?.dragonBalls??'Niedostępne w API'],['Zdobyte medale',p.dashboardMetrics?.medals??'Niedostępne w API'],['Osiągnięcia',p.dashboardMetrics?.achievements??'Niedostępne w API']],'dbi-dash-row');
  // Statystyki w układzie DBI_STAT_GROUPS z main: Podstawowe (z Mocą), Aktywne i Pasywne.
  const x=c?.extras??{},b=c?.bonuses??{};
  const baseRows=[...attributes,['Moc',x.power]];
@@ -1464,6 +1465,31 @@ async function applyInventoryPlan(source,target){
   return api.inventory(character);
  },()=>message);
 }
+// Smocze Życzenie: przeciągnięte na przedmiot PvP chroni go przed spaleniem przy ulepszaniu.
+// Działa tylko w Ekwipunku; panele NPC pożyczające plecak (bagGuest) go nie obsługują.
+const wishWindow=createWishWindow();
+let wishTargets=null;
+async function loadWishTargets(character){
+ wishTargets={list:null};
+ try{const data=await api.smith(character,'upgrades');if(wishTargets)wishTargets={list:new Map(data.items.map(entry=>[entry.id,entry])),gold:data.gold,wishes:data.wishes};}catch{}
+}
+const pendingWishOps=new Map();
+async function applyWish(entry){
+ let message='';
+ await inventoryAction(async character=>{
+  const key=character+':'+entry.id,operationId=pendingWishOps.get(key)??crypto.randomUUID();pendingWishOps.set(key,operationId);
+  let result;
+  try{result=await api.smith(character,'upgrades','POST',{itemId:entry.id,operationId,expectedQuote:entry.quoteKey,useWish:true});}
+  catch(error){
+   if(error.status&&error.status<500)pendingWishOps.delete(key);
+   message={insufficient_gold:'Brakuje złota.',insufficient_materials:'Brakuje materiałów albo Smoczego Życzenia.',quote_changed:'Warunki ulepszenia się zmieniły. Spróbuj jeszcze raz.',wish_not_needed:'Ten przedmiot nie może się spalić.',upgrade_unavailable:'Tego przedmiotu nie można teraz ulepszyć.'}[error.message]??'Nie udało się ulepszyć: '+error.message;
+   return null;
+  }
+  pendingWishOps.delete(key);
+  message=result.success?entry.name+': ulepszenie udane, poziom +'+result.level+'. Zużyto Smocze Życzenie.':entry.name+': ulepszenie się nie udało, ale przedmiot jest bezpieczny. Zużyto Smocze Życzenie, materiały i złoto.';
+  return api.inventory(character);
+ },()=>message);
+}
 async function destroyInventoryItem(item){
  const name=item.definition?.name??item.definition_id;
  await inventoryAction(character=>api.destroy(character,item.id),()=>'Zniszczono: '+name);
@@ -1546,18 +1572,19 @@ function renderInventory(){
      const r=cell.getBoundingClientRect();
      bagDrag={item,cell,offset:{x:e.clientX-r.left,y:e.clientY-r.top},completed:false};draggedBagItem=item.id;setDragging(true);
      e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('application/x-dbo-item',item.id);
-     if(planSources.has(item.definition_id)){
+     const wishDrag=item.definition_id===WISH_ID&&currentPage==='inventory'&&!bagGuest;
+     if(planSources.has(item.definition_id)||wishDrag){
       if(bagCategory.value){
        bagCategory.value='';
        for(const hidden of bag.querySelectorAll('.inv-cell[hidden]'))hidden.hidden=false;
        for(const placeholder of bag.querySelectorAll('[data-filtered-item]'))placeholder.remove();
       }
-      void loadPlanTargets(id(),item.definition_id);
+      if(wishDrag)void loadWishTargets(id());else void loadPlanTargets(id(),item.definition_id);
      }
     };
     cell.ondragend=event=>{
      const parked=cell.dataset.parked==='1',done=bagDrag?.completed;
-     clearPlanHighlight();clearTabHover();bagDrag=null;draggedBagItem=null;setDragging(false);planTargets=null;
+     clearPlanHighlight();clearTabHover();wishWindow.hide();wishTargets=null;bagDrag=null;draggedBagItem=null;setDragging(false);planTargets=null;
      document.querySelectorAll('.drop-target').forEach(x=>x.classList.remove('drop-target'));
      preview.hidden=true;preview.classList.remove('invalid');
      if(parked&&!done){renderInventory();if(event.dataTransfer?.dropEffect==='none')status.textContent='Przeciąganie anulowane — przedmiot pozostał na swoim miejscu.';}
@@ -1574,12 +1601,17 @@ function renderInventory(){
  function geometry(){const r=bag.getBoundingClientRect(),style=getComputedStyle(bag);const gap=parseFloat(style.columnGap)||4,rowGap=parseFloat(style.rowGap)||4;const width=(r.width-gap*5)/6,rowHeight=(r.height-rowGap*9)/10;return {r,width,rowHeight,rowGap,stepX:width+gap,stepY:rowHeight+rowGap};}
  function destination(e){const g=geometry(),tall=isTallItem(bagDrag.item.definition?.slot);const col=Math.max(0,Math.min(5,Math.round((e.clientX-g.r.left-bagDrag.offset.x)/g.stepX))),row=Math.max(0,Math.min(tall?8:9,Math.round((e.clientY-g.r.top-bagDrag.offset.y)/g.stepY)));return {cell:row*6+col,col,row,tall,g};}
  function validCell(cell,tall){const start=(inventoryPage-1)*60,{used}=bagOccupancy(items.filter(i=>Number.isSafeInteger(i.bag_slot)&&i.bag_slot>=start&&i.bag_slot<start+60&&i.bag_slot!==bagDrag.item.bag_slot),inventory.capacity);return cell>=0&&cell<60&&(!tall||cell<54)&&fitsBag(used,start+cell,tall,inventory.capacity);}
- function planCell(e){if(!bagDrag||!planSources.has(bagDrag.item.definition_id))return null;const cell=e.target.closest?.('.inv-cell[data-item]');return cell&&cell.dataset.item!==bagDrag.item.id?cell:null;}
+ function planCell(e){if(!bagDrag||!(planSources.has(bagDrag.item.definition_id)||bagDrag.item.definition_id===WISH_ID&&!bagGuest))return null;const cell=e.target.closest?.('.inv-cell[data-item]');return cell&&cell.dataset.item!==bagDrag.item.id?cell:null;}
  bag.ondragover=e=>{
   if(!bagDrag)return;
   e.preventDefault();e.dataTransfer.dropEffect='move';
   const target=planCell(e);
-  if(target!==highlighted){clearPlanHighlight();if(target){const row=items.find(i=>i.id===target.dataset.item);target.dataset.reinforcementTarget=row?.definition?.stackable===false&&(planTargets?.ids?planTargets.ids.has(row.id):true)?'valid':'invalid';highlighted=target;}}
+  if(target!==highlighted){clearPlanHighlight();wishWindow.hide();if(target){const row=items.find(i=>i.id===target.dataset.item);
+   if(bagDrag.item.definition_id===WISH_ID){
+    const entry=wishTargets?.list?.get(row?.id);target.dataset.reinforcementTarget=entry?.pvp?'valid':'invalid';
+    if(entry)wishWindow.open(entry,{gold:wishTargets.gold,wishes:wishTargets.wishes,anchor:target});
+   }else target.dataset.reinforcementTarget=row?.definition?.stackable===false&&(planTargets?.ids?planTargets.ids.has(row.id):true)?'valid':'invalid';
+   highlighted=target;}}
   if(target){preview.hidden=true;proposed=null;return;}
   const {cell,col,row,tall,g}=destination(e),valid=validCell(cell,tall);proposed=cell;
   preview.hidden=false;preview.classList.toggle('invalid',!valid);
@@ -1593,7 +1625,8 @@ function renderInventory(){
   const target=planCell(e),drag=bagDrag;clearPlanHighlight();
   if(target){
    if(target.dataset.reinforcementTarget==='invalid')return;
-   const row=items.find(i=>i.id===target.dataset.item);drag.completed=true;preview.hidden=true;
+   const row=items.find(i=>i.id===target.dataset.item);drag.completed=true;preview.hidden=true;wishWindow.hide();
+   if(drag.item.definition_id===WISH_ID){const entry=wishTargets?.list?.get(row?.id);if(entry)void applyWish(entry);return;}
    if(row)void applyInventoryPlan(drag.item,row);return;
   }
   bag.ondragover(e);

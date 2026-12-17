@@ -9,7 +9,8 @@ test('shared equipment categories exclude materials, consumables and quest items
 test('categories distinguish gear sets and classify modifier items as usable without changing their slot',()=>{
  assert.deepEqual(itemCategories('armor',{slot:'zbroja'}),['pvm']);
  assert.deepEqual(itemCategories('arena-armor',{slot:'zbroja',category:'pvp'}),['pvp']);
- assert.deepEqual(itemCategories('staff',{slot:'bron'}),['pvm','pvp']);
+ assert.deepEqual(itemCategories('staff',{slot:'bron'}),['pvm']);
+ assert.deepEqual(itemCategories('blade',{slot:'bron',category:'pvp'}),['pvp']);
  for(const source of planSources)assert.deepEqual(itemCategories(source,{slot:'materiał'}),['usable']);
  assert.deepEqual(itemCategories('ore',{slot:'materiał'}),['materials']);
  assert.deepEqual(itemCategories('ring',{slot:'quest'}),['quest']);
@@ -21,5 +22,5 @@ test('a new non-weapon item can use a PvP slot type and its set is structural',(
  const item={name:'Zbroja',slot:'zbroja',stackable:false,qualityIds:['common']};
  assert.equal(validateItemDefinition({...item,category:'pvp'}).category,'pvp');
  assert.throws(()=>validateItemEdit(item,{...item,category:'pvp'}),/item_structure_conflict/);
- for(const slot of ['bron','quest','uzytkowy','materiał'])assert.throws(()=>validateItemDefinition({...item,slot,category:'pvp'}),/invalid_content_definition/);
+ for(const slot of ['quest','uzytkowy','materiał'])assert.throws(()=>validateItemDefinition({...item,slot,category:'pvp'}),/invalid_content_definition/);
 });

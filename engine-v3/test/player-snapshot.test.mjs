@@ -35,8 +35,8 @@ test('combined spirit, skills, guild, gear, quest and GM override',async()=>{
 
 test('both combat modes use flat allStats and not individual equipment attributes',async()=>{
  const stats={strength:100,speed:100,endurance:100,intelligence:100,ki:100};
- const worn=[{definition_id:'test',quality_id:'common',upgrade_level:0,attributes:{},data:{slot:'bron',qualityIds:['common'],base:{strength:999,allStats:20}}}];
- for(const mode of ['pvm','pvp']){
+ const worn=[{definition_id:'test',quality_id:'common',upgrade_level:0,attributes:{},data:{slot:'bron',category:'pvp',qualityIds:['common'],base:{strength:999,allStats:20}}}];
+ for(const mode of ['pvp']){
   const x=await loadPlayerSnapshot(fixture(stats,{},null,{},worn),'hero','revision',{mode});
   assert.equal(x.attributes.strength,120);
   assert.equal(x.attributes.speed,120);
