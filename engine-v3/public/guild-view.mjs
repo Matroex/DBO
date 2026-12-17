@@ -187,8 +187,21 @@ function group(data,self,act){
   h('form',{class:'dbi-guild-invite',onsubmit:e=>{e.preventDefault();act.groupMail(subject.value.trim(),body.value);}},h('label',{},'Temat',subject),h('label',{},'Treść',body),h('button',{type:'submit'},'Wyślij do członków gildii'))];
 }
 
-const views={home,members,planet,invites,deposit,group,notes,settings,
- wars:()=>text('Wojny','System wojen gildii dodamy w kolejnym etapie.'),
+// Wojny: wypowiada się je wpisując skrót gildii przeciwnika; pozostały czas odlicza play.mjs (elementy z data-ends-at).
+function wars(data,self,act){
+ const w=data.wars;
+ if(!w)return text('Wojny','Ładowanie wojen…');
+ const tag=h('input',{maxlength:'5',required:true,placeholder:'Skrót gildii, np. ABC',autocomplete:'off'});
+ const active=war=>h('article',{class:'dbi-war-row'},h('strong',{},'['+war.opponent.tag+'] '+war.opponent.name),h('span',{class:'dbi-war-score'},war.myScore+' : '+war.theirScore),h('span',{class:'dbi-war-left','data-ends-at':war.endsAt},''));
+ const done=war=>h('article',{class:'dbi-war-row dbi-war-'+war.result},h('strong',{},'['+war.opponent.tag+'] '+war.opponent.name),h('span',{class:'dbi-war-score'},war.myScore+' : '+war.theirScore),h('span',{},{win:'Zwycięstwo',loss:'Porażka',draw:'Remis'}[war.result]+(war.result==='win'?' (+'+war.rewardExp+' EXP)':'')));
+ return [h('h3',{},'Wojny'),
+  h('p',{},'Wojna trwa '+w.durationMinutes+' min. Wygrany pojedynek PvP z członkiem gildii wroga to punkt, a cooldown ataku na wroga spada z 1 godziny do 5 minut. Wygrywa gildia z większą liczbą punktów i dostaje EXP. W wojnie zwycięzca pojedynku ma 20% szans na Zenkai Boost.'),
+  w.canDeclare?h('form',{class:'dbi-guild-invite',onsubmit:e=>{e.preventDefault();act.declareWar(tag.value.trim());tag.value='';}},h('label',{},'Skrót gildii przeciwnika',tag),h('button',{type:'submit'},'Wypowiedz wojnę'))
+   :h('p',{},'Do wypowiadania wojen potrzebujesz uprawnienia „Wypowiadanie wojen”.'),
+  h('h4',{},'Aktywne wojny ('+w.active.length+' / '+w.limit+')'),w.active.length?w.active.map(active):h('p',{},'Brak aktywnych wojen.'),
+  h('h4',{},'Ostatnie wojny'),w.recent.length?w.recent.map(done):h('p',{},'Brak zakończonych wojen.')];
+}
+const views={home,members,planet,invites,deposit,group,notes,settings,wars,
  economy:()=>text('Ekonomia','Ekonomia gildii będzie dostępna w przyszłości.')};
 export function guildTabView(tab,data,self,act){return [views[tab](data,self,act)].flat(2);}
 

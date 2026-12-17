@@ -22,6 +22,14 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-17 — Claude — PvP na mapie, wojny gildii, Zenkai Boost, unikalny skrót gildii
+- Pięść przy graczu na liście „Gracze na polu” (play.mjs attackPeer, renderWorldRegistry; ikona SVG, styl w engine-atlas.css) startuje pojedynek PvP (src/battle/pvp-map.mjs, POST /api/v1/characters/:id/pvp). Warunki: ten sam gracz z innego konta, to samo pole (32 px) na tej samej mapie i gracz jest w grze (obecność ≤15 s). Walka używa istniejącego resolveRecordedDuel (tryb pvp) i odtwarzacza z areny; raport „Pojedynek PvP” dostaje też obrońca. Poza wojną: wygrana liczy się do medali (pvp_wins) i Łowcy głów, bez sławy.
+- Cooldown ataku na tego samego gracza (od atakującego): 1 godzina; 5 minut przy remisie i gdy gildie walczących są w wojnie. Tabela pvp_map_fights (migracja 143), błąd pvp_cooldown niesie retryAfterSeconds.
+- Wojny gildii (src/character/guild-wars.mjs, tabela guild_wars): zakładka Wojny w gildii, wypowiedzenie przez wpisanie skrótu gildii (prawo „Wypowiadanie wojen” albo przywódca), start od razu na 60 min. Limit jednoczesnych wojen = 1 + bonus budynku Kwatera wojenna. Nie można wypowiedzieć wojny sobie ani drugi raz tej samej gildii. Wygrany pojedynek daje punkt gildii zwycięzcy (także gdy wygra obrońca), remis nie daje nic. Po godzinie wojna kończy się sama (settleEndedWars wołane przy odczycie, przy walce i co 30 s z server.mjs): wygrywa większa liczba punktów, zwycięska gildia dostaje 1000 EXP do depozytu (stała warRules.winnerGuildExp, kwota ustalona przez właściciela: 1000), wszyscy członkowie obu gildii dostają raport. Wszystkie stałe są w warRules i pvpRules.
+- Zenkai Boost: w walce wojennej zwycięzca pojedynku ma 20% szans; losowa z pięciu statystyk (siła, szybkość, wytrzymałość, inteligencja, KI) rośnie na stałe o poziom × 10 (character_stats). Zwycięzca-obrońca dostaje informację w raporcie.
+- Unikalny skrót gildii: baza już miała unikalny indeks lower(tag); teraz tworzenie gildii zwraca osobny, czytelny błąd guild_tag_taken („Taki skrót gildii już istnieje. Wybierz inny.”).
+- Test: test/pvp-war-db.integration.mjs (w grupie z staff-titles).
+
 ### 2026-12-17 — Claude — tytuły Zeno, Bóg Światów, Bóg Zniszczenia i rola moderatora
 - Migracja 142: rola konta `moderator` (ograniczenie account_roles) i trzy tytuły-przedmioty: title-zeno (jasny błękit #8fd3ff), title-bog-swiatow (jasny róż #ffb6d9), title-bog-zniszczenia (ciemny fiolet #8a4bd8).
 - Nadaje je wyłącznie Twórca (rola admin) w Panelu GM: wybiera postać, tytuł i „Nadaj tytuł wybranej postaci” (src/character/staff-titles.mjs, POST /api/v1/gm/staff-title, wpis w admin_audit). Tytuł trafia do postaci, rola do jej konta: Zeno = rola gm (narzędzia GM bez panelu twórcy), Bogowie = rola moderator. Konto ma najwyżej jeden taki tytuł (nowy zastępuje stary), „Zdejmij” zabiera tytuł i rolę. Konta z rolą admin (Twórca) są nietykalne z poziomu gry.

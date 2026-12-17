@@ -14,7 +14,7 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=n
   const data=await response.json();
   if(!response.ok){
    if(authenticated&&response.status===401){token=null;save();}
-   throw Object.assign(Error(data.error??'request_failed'),{status:response.status});
+   throw Object.assign(Error(data.error??'request_failed'),{status:response.status,retryAfterSeconds:data.retryAfterSeconds});
   }
   return data;
  }
@@ -87,6 +87,9 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=n
   sendChat:(id,channel,body)=>post(character(id,'/chat/'+channel),{body}),
   moderate:input=>post('/gm/moderation',input),
   gmStaffTitle:input=>post('/gm/staff-title',input),
+  guildWars:id=>request(character(id,'/guild/wars')),
+  declareWar:(id,tag)=>post(character(id,'/guild/wars'),{tag}),
+  fightOnMap:(id,opponentId,operationId)=>post(character(id,'/pvp'),{opponentId,operationId}),
   createGuild:(id,name,tag,currency,expectedCost)=>post(character(id,'/guild'),{name,tag,currency,expectedCost}),
   guildInvites:id=>request(character(id,'/guild/invites')),
   changeGuildInvite:(id,action,targetId)=>post(character(id,'/guild/invites'),{action,targetId}),

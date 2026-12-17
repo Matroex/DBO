@@ -44,7 +44,7 @@ export function guildHandler(auth,pool){
     if(e.message==='invalid_request')return {status:400,body:{error:e.message}};
     if(e.message==='guild_forbidden')return {status:403,body:{error:e.message}};
     if(e.message==='not_found')return {status:404,body:{error:e.message}};
-    if(['already_member','guild_name_taken','Insufficient funds','invite_exists','invite_missing','guild_full','guild_transfer_required','insufficient_funds','insufficient_exp','operation_conflict','wallet_overflow','guild_planet_owned','guild_planet_required','guild_level_conflict','guild_members_changed','guild_price_conflict','guild_building_max'].includes(e.message))return {status:409,body:{error:e.message==='Insufficient funds'?'insufficient_funds':e.message}};
+    if(['already_member','guild_name_taken','guild_tag_taken','Insufficient funds','invite_exists','invite_missing','guild_full','guild_transfer_required','insufficient_funds','insufficient_exp','operation_conflict','wallet_overflow','guild_planet_owned','guild_planet_required','guild_level_conflict','guild_members_changed','guild_price_conflict','guild_building_max'].includes(e.message))return {status:409,body:{error:e.message==='Insufficient funds'?'insufficient_funds':e.message}};
     throw e;
    }
   }

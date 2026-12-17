@@ -1,0 +1,98 @@
+// Pojedynek PvP z mapy świata: atakujący i obrońca stoją na tym samym polu, a obrońca jest w grze.
+// Cooldown ataku na tego samego gracza: 1 godzina; 5 minut przy remisie i podczas wojny ich gildii.
+// Podczas wojny wygrany pojedynek daje punkt gildii zwycięzcy i 20% szans na Zenkai Boost (poziom × 10 do losowej statystyki).
+import {randomInt} from 'node:crypto';
+import {resolveRecordedDuel} from './duel-service.mjs';
+import {settleSpiritJob} from '../character/spirit-session.mjs';
+import {addMedalProgress} from '../character/medals.mjs';
+import {recordHunterProgress} from '../character/hunter-progress.mjs';
+import {settleEndedWars} from '../character/guild-wars.mjs';
+import {deliverMail} from '../character/mail.mjs';
+import {PRESENCE_TTL_SECONDS} from './world-presence.mjs';
+const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/pvp$/i;
+export const pvpRules=Object.freeze({cooldownMinutes:60,shortCooldownMinutes:5,zenkaiChancePct:20,zenkaiPerLevel:10,tileSize:32});
+export const zenkaiStats=Object.freeze(['strength','speed','endurance','intelligence','ki']);
+const statNames={strength:'Siła',speed:'Szybkość',endurance:'Wytrzymałość',intelligence:'Inteligencja',ki:'KI'};
+export async function fightOnMap(pool,accountId,characterId,{opponentId,operationId}={},random=()=>randomInt(0,1000000)/10000){
+ if(![characterId,opponentId,operationId].every(x=>typeof x==='string'&&uuid.test(x))||characterId.toLowerCase()===opponentId.toLowerCase())throw Error('invalid_request');
+ characterId=characterId.toLowerCase();opponentId=opponentId.toLowerCase();
+ const c=await pool.connect();
+ try{
+  await c.query('BEGIN');
+  await c.query('SELECT pg_advisory_xact_lock_shared(21472040)');
+  if(!(await c.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2',[characterId,accountId])).rowCount)throw Error('not_found');
+  const locked=await c.query('SELECT id,account_id FROM characters WHERE id=ANY($1::uuid[]) AND deleted_at IS NULL ORDER BY id FOR UPDATE',[[characterId,opponentId]]);
+  if(locked.rowCount!==2)throw Error('not_found');
+  if(locked.rows[0].account_id===locked.rows[1].account_id)throw Error('pvp_same_account');
+  const {rows:[previous]}=await c.query('SELECT battle_id,defender_id,war_id,zenkai,outcome FROM pvp_map_fights WHERE attacker_id=$1 AND operation_id=$2',[characterId,operationId]);
+  if(previous){
+   if(previous.defender_id!==opponentId)throw Error('operation_conflict');
+   const {rows:[battle]}=await c.query('SELECT result FROM battle_records WHERE id=$1',[previous.battle_id]);
+   await c.query('COMMIT');return {battleId:previous.battle_id,...battle.result,zenkai:previous.outcome==='win'?previous.zenkai:null,replayed:true};
+  }
+  await settleEndedWars(c);
+  const {rows:people}=await c.query(`SELECT h.id,h.name,h.level,l.map_id,floor(l.position_x/$3::int)::int AS tx,floor(l.position_y/$3::int)::int AS ty,m.guild_id,
+   COALESCE(p.seen_at>clock_timestamp()-($2::int*interval '1 second'),false) AS online
+   FROM characters h JOIN character_world_location l ON l.character_id=h.id LEFT JOIN character_world_presence p ON p.character_id=h.id LEFT JOIN guild_members m ON m.character_id=h.id
+   WHERE h.id=ANY($1::uuid[])`,[[characterId,opponentId],PRESENCE_TTL_SECONDS,pvpRules.tileSize]);
+  const me=people.find(x=>x.id===characterId),them=people.find(x=>x.id===opponentId);
+  if(!me||!them||!them.online||me.map_id!==them.map_id||me.tx!==them.tx||me.ty!==them.ty)throw Error('pvp_not_here');
+  // Wojna między gildiami walczących skraca cooldown i liczy punkty.
+  let war=null;
+  if(me.guild_id&&them.guild_id&&me.guild_id!==them.guild_id){
+   ({rows:[war=null]}=await c.query("SELECT id,guild_a,guild_b FROM guild_wars WHERE status='active' AND ends_at>clock_timestamp() AND LEAST(guild_a,guild_b)=LEAST($1::uuid,$2::uuid) AND GREATEST(guild_a,guild_b)=GREATEST($1::uuid,$2::uuid) FOR UPDATE",[me.guild_id,them.guild_id]));
+  }
+  const {rows:[last]}=await c.query('SELECT outcome,extract(epoch FROM clock_timestamp()-created_at)::float AS age FROM pvp_map_fights WHERE attacker_id=$1 AND defender_id=$2 ORDER BY created_at DESC LIMIT 1',[characterId,opponentId]);
+  const waitSeconds=((last?.outcome==='draw'||war)?pvpRules.shortCooldownMinutes:pvpRules.cooldownMinutes)*60;
+  if(last&&last.age<waitSeconds){const error=Error('pvp_cooldown');error.retryAfter=Math.ceil(waitSeconds-last.age);throw error;}
+  const {rows:[revision]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
+  if(!revision)throw Error('missing_content');
+  for(const row of locked.rows)await settleSpiritJob(c,row.id);
+  const battle=await resolveRecordedDuel(c,{characterId,revisionId:revision.id,mode:'pvp',enemyCharacterId:opponentId,reportLabel:'Pojedynek PvP'});
+  const outcome=battle.outcome;
+  if(outcome==='win'){await recordHunterProgress(c,{characterId,type:'pvp'});await addMedalProgress(c,characterId,'pvp_wins');}
+  let zenkai=null,score=null;
+  if(war&&outcome!=='draw'){
+   const winner=outcome==='win'?me:them;
+   ({rows:[score]}=await c.query('UPDATE guild_wars SET score_a=score_a+$2,score_b=score_b+$3 WHERE id=$1 RETURNING score_a,score_b',[war.id,winner.guild_id===war.guild_a?1:0,winner.guild_id===war.guild_b?1:0]));
+   if(random()<pvpRules.zenkaiChancePct){
+    const stat=zenkaiStats[randomInt(0,zenkaiStats.length)],amount=winner.level*pvpRules.zenkaiPerLevel;
+    await c.query('INSERT INTO character_stats(character_id,stat_id,value) VALUES($1,$2,$3) ON CONFLICT(character_id,stat_id) DO UPDATE SET value=character_stats.value+$3',[winner.id,stat,amount]);
+    zenkai={characterId:winner.id,stat,amount};
+   }
+  }
+  await c.query('INSERT INTO pvp_map_fights(operation_id,battle_id,attacker_id,defender_id,outcome,war_id,zenkai) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb)',[operationId,battle.battleId,characterId,opponentId,outcome,war?.id??null,zenkai?JSON.stringify(zenkai):null]);
+  // Obrońca dostaje raport, bo nic nie klikał, a jego wynik jest odwrotny.
+  const defenderResult={win:'porażka',loss:'wygrana',draw:'remis'}[outcome];
+  const boost=zenkai&&zenkai.characterId===opponentId?'\nZenkai Boost: +'+zenkai.amount+' '+statNames[zenkai.stat]+'.':'';
+  await deliverMail(c,{recipientId:opponentId,senderLabel:'Raport',kind:'report',subject:('Pojedynek PvP: '+defenderResult+' z '+me.name).slice(0,200),body:me.name+' zaatakował(a) cię na mapie.\nWynik: '+defenderResult+'\nLiczba rund: '+battle.rounds+boost});
+  await c.query('COMMIT');
+  const mineIsA=war?.guild_a===me.guild_id;
+  return {...battle,zenkai:zenkai&&zenkai.characterId===characterId?zenkai:null,war:war?{id:war.id,mine:mineIsA?score?.score_a:score?.score_b,theirs:mineIsA?score?.score_b:score?.score_a}:null,cooldownSeconds:((outcome==='draw'||war)?pvpRules.shortCooldownMinutes:pvpRules.cooldownMinutes)*60};
+ }catch(error){await c.query('ROLLBACK');throw error;}finally{c.release();}
+}
+export function pvpMapHandler(auth,pool){
+ return async(req,path)=>{
+  const match=pattern.exec(path);if(!match)return null;
+  if(req.method!=='POST')return {status:405,headers:{Allow:'POST'},body:{error:'method_not_allowed'}};
+  const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
+  const account=token?await auth.authenticate(token):null;
+  if(!account)return {status:401,body:{error:'unauthorized'}};
+  let input;
+  try{
+   if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']??''))throw Error();
+   const chunks=[];let size=0;
+   for await(const chunk of req){size+=chunk.length;if(size>1024)throw Error();chunks.push(chunk);}
+   input=JSON.parse(Buffer.concat(chunks).toString('utf8'));
+   if(!input||typeof input!=='object'||Array.isArray(input))throw Error();
+  }catch{return {status:400,body:{error:'invalid_request'}};}
+  try{return {status:200,body:await fightOnMap(pool,account.id,match[1],input)};}
+  catch(error){
+   if(error.message==='pvp_cooldown')return {status:429,body:{error:error.message,retryAfterSeconds:error.retryAfter}};
+   const status={invalid_request:400,not_found:404,pvp_not_here:409,pvp_same_account:409,operation_conflict:409}[error.message];
+   if(!status)throw error;
+   return {status,body:{error:error.message}};
+  }
+ };
+}

@@ -1,0 +1,82 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import pg from 'pg';
+import {randomUUID,createHash} from 'node:crypto';
+import {AuthService} from '../src/auth/service.mjs';
+import {CharacterService} from '../src/character/service.mjs';
+import {declareWar,guildWars,settleGuildWars,warRules} from '../src/character/guild-wars.mjs';
+import {fightOnMap} from '../src/battle/pvp-map.mjs';
+test('map PvP has an hour cooldown that shrinks to five minutes in a guild war, and wars score, reward and expire',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ try{
+  const auth=new AuthService(pool),chars=new CharacterService(pool),suffix=Date.now().toString(36).slice(-4).toUpperCase();
+  const make=async login=>{const account=await auth.register(login+suffix,'test-password');return {account,hero:await chars.create(account.id,{name:login+' '+suffix,raceId:'saiyan'})};};
+  const a=await make('pw_a'),a2=await make('pw_a2'),b=await make('pw_b'),c=await make('pw_c');
+  const guild=async(owner,tag,members=[])=>{
+   const {rows:[g]}=await pool.query("INSERT INTO guilds(name,tag,leader_id) VALUES($1,$2,$3) RETURNING id",['Gildia '+tag,tag,owner.hero.id]);
+   for(const m of [owner,...members])await pool.query('INSERT INTO guild_members(guild_id,character_id) VALUES($1,$2)',[g.id,m.hero.id]);
+   return g.id;
+  };
+  const ga=await guild(a,'A'+suffix,[a2]),gb=await guild(b,'B'+suffix),gc=await guild(c,'C'+suffix);
+  // Skrót jest unikalny bez względu na wielkość liter.
+  await assert.rejects(pool.query("INSERT INTO guilds(name,tag,leader_id) VALUES('Inna nazwa',$1,$2)",['a'+suffix.toLowerCase(),a.hero.id]),/guilds_tag_unique/);
+  const place=async(h,x=5*32+4,y=7*32+4,map='laguna')=>pool.query('UPDATE character_world_location SET map_id=$2,position_x=$3,position_y=$4 WHERE character_id=$1',[h.hero.id,map,x,y]);
+  const online=async h=>{
+   const hash=createHash('sha256').update(randomUUID()).digest('hex');
+   await pool.query("INSERT INTO sessions(token_hash,account_id,expires_at) VALUES($1,$2,now()+interval '1 hour')",[hash,h.account.id]);
+   await pool.query('INSERT INTO character_world_presence(account_id,character_id,token_hash) VALUES($1,$2,$3) ON CONFLICT(account_id) DO UPDATE SET token_hash=$3,seen_at=clock_timestamp()',[h.account.id,h.hero.id,hash]);
+  };
+  for(const h of [a,a2,b,c])await place(h);
+  const fight=(attacker,defender,random)=>fightOnMap(pool,attacker.account.id,attacker.hero.id,{opponentId:defender.hero.id,operationId:randomUUID()},random);
+  // Warunki walki: ten sam gracz z innego konta, na tym samym polu i w grze.
+  await assert.rejects(fight(a,b),/pvp_not_here/);
+  await online(b);
+  await place(b,9*32+4,7*32+4);
+  await assert.rejects(fight(a,b),/pvp_not_here/);
+  await place(b);
+  // Zwykły pojedynek bez wojny.
+  const first=await fight(a,b);
+  assert.ok(['win','loss','draw'].includes(first.outcome));
+  assert.equal(first.war,null);assert.equal(first.zenkai,null);
+  assert.equal(first.cooldownSeconds,first.outcome==='draw'?300:3600);
+  // Godzinny cooldown na tego samego gracza (remis daje tylko 5 minut).
+  await pool.query("UPDATE pvp_map_fights SET outcome='win',created_at=clock_timestamp()-interval '10 minutes' WHERE attacker_id=$1",[a.hero.id]);
+  await assert.rejects(fight(a,b),error=>error.message==='pvp_cooldown'&&error.retryAfter>2900&&error.retryAfter<=3000);
+  // Cooldown dotyczy konkretnego gracza: inny przeciwnik jest dostępny od razu.
+  await online(c);
+  assert.ok((await fight(a,c)).outcome);
+  // Wypowiedzenie wojny: tylko z prawem, po skrócie (bez względu na wielkość liter), nie sobie, nie dwa razy, w limicie.
+  await assert.rejects(declareWar(pool,a2.account.id,a2.hero.id,{tag:'B'+suffix}),/guild_forbidden/);
+  await assert.rejects(declareWar(pool,a.account.id,a.hero.id,{tag:'ZZZZZ'}),/guild_not_found/);
+  await assert.rejects(declareWar(pool,a.account.id,a.hero.id,{tag:'A'+suffix}),/war_self/);
+  await assert.rejects(declareWar(pool,a.account.id,a.hero.id,{tag:'!!'}),/invalid_request/);
+  const declared=await declareWar(pool,a.account.id,a.hero.id,{tag:('b'+suffix).toLowerCase()});
+  assert.equal(declared.active.length,1);assert.equal(declared.active[0].opponent.tag,'B'+suffix);
+  assert.equal(declared.limit,warRules.baseLimit);
+  await assert.rejects(declareWar(pool,a.account.id,a.hero.id,{tag:'B'+suffix}),/war_exists|war_limit/);
+  await assert.rejects(declareWar(pool,a.account.id,a.hero.id,{tag:'C'+suffix}),/war_limit/);
+  // Podczas wojny cooldown to 5 minut, więc po 10 minutach można znów walczyć; wygrany pojedynek to punkt, a Zenkai Boost wypada przy szansie 0.
+  const war=await fight(a,b,()=>0);
+  assert.ok(war.war);assert.equal(war.cooldownSeconds,300);
+  const score=await pool.query('SELECT score_a,score_b FROM guild_wars WHERE guild_a=$1 AND guild_b=$2',[ga,gb]);
+  if(war.outcome==='draw'){assert.equal(score.rows[0].score_a+score.rows[0].score_b,0);assert.equal(war.zenkai,null);}
+  else{
+   assert.equal(score.rows[0].score_a+score.rows[0].score_b,1);
+   assert.equal(score.rows[0][war.outcome==='win'?'score_a':'score_b'],1);
+   if(war.outcome==='win')assert.equal(war.zenkai.amount,10);
+  }
+  // Koniec wojny: więcej punktów wygrywa i dostaje EXP gildii, raport trafia do członków obu stron.
+  await pool.query("UPDATE guild_wars SET score_a=3,score_b=1,ends_at=clock_timestamp()-interval '1 second' WHERE status='active' AND guild_a=$1",[ga]);
+  const before=(await pool.query('SELECT deposited_exp::text FROM guilds WHERE id=$1',[ga])).rows[0].deposited_exp;
+  assert.ok(await settleGuildWars(pool)>=1);
+  const after=(await pool.query('SELECT deposited_exp::text FROM guilds WHERE id=$1',[ga])).rows[0].deposited_exp;
+  assert.equal(BigInt(after)-BigInt(before),warRules.winnerGuildExp);
+  const listed=await guildWars(pool,a.account.id,a.hero.id);
+  assert.equal(listed.active.length,0);assert.equal(listed.recent[0].result,'win');assert.equal(listed.recent[0].myScore,3);
+  assert.equal((await pool.query("SELECT status FROM guild_wars WHERE guild_a=$1 ORDER BY started_at",[ga])).rows[0].status,'finished');
+  const reports=(await pool.query("SELECT subject FROM character_mail WHERE recipient_id=ANY($1) AND sender_label='Wojna'",[[a.hero.id,a2.hero.id,b.hero.id]])).rows.map(r=>r.subject);
+  assert.ok(reports.some(s=>s.includes('zwycięstwo')));assert.ok(reports.some(s=>s.includes('porażka')));
+  // Po wojnie można ją wypowiedzieć ponownie.
+  assert.equal((await declareWar(pool,a.account.id,a.hero.id,{tag:'B'+suffix})).active.length,1);
+ }finally{await pool.end();}
+});

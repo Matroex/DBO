@@ -10,7 +10,7 @@ import {deliverMail} from '../character/mail.mjs';
 import {addMedalProgress} from '../character/medals.mjs';
 
 // Internal only: participants must be assembled by trusted server code, never HTTP input.
-export async function resolveRecordedDuel(pool,{characterId,revisionId,mode,player,enemy,enemyCharacterId},random=()=>randomInt(0,1000000000)/1000000000){
+export async function resolveRecordedDuel(pool,{characterId,revisionId,mode,player,enemy,enemyCharacterId,reportLabel},random=()=>randomInt(0,1000000000)/1000000000){
  if(!['story','pvp','tournament','mob','boss','dungeon'].includes(mode))throw Error('Invalid battle mode');
  const q=await pool.query("SELECT definition_id,data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id IN ('hit','techniques','duel','active_skills')",[revisionId]);
  const config=Object.fromEntries(q.rows.map(x=>[x.definition_id,x.data]));
@@ -31,7 +31,7 @@ export async function resolveRecordedDuel(pool,{characterId,revisionId,mode,play
   if(result.outcome!=='loss')await addMedalProgress(pool,characterId,'damage_taken',taken);
  }
  // Raport z walki trafia do zakładki „Raporty” w Poczcie gracza.
- const label={pvp:'Arena',tournament:'Turniej',story:'Walka fabularna'}[mode];
+ const label=reportLabel??{pvp:'Arena',tournament:'Turniej',story:'Walka fabularna'}[mode];
  if(label){
   const outcomeText={win:'Wygrana',loss:'Porażka',draw:'Remis'}[result.outcome]??result.outcome;
   const opponent=verifiedEnemy?.name?' z '+String(verifiedEnemy.name).slice(0,60):'';

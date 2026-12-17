@@ -207,7 +207,7 @@ for(const [group,entries] of menuGroups){
 const guildButton=document.createElement('button');guildButton.type='button';guildButton.dataset.page='guild';guildButton.textContent='GILDIA';guildButton.onclick=()=>{showPage('guild','GILDIA');if(currentPage==='guild')void refreshGuild();};$('nav').append(guildButton);
 const guildTabLabels={home:'Główna',members:'Członkowie',planet:'Planeta',wars:'Wojny',invites:'Zaproszenia',deposit:'Depozyt',group:'Grupowa',notes:'Notatki',economy:'Ekonomia',settings:'Ustawienia'};
 let guildTab='home',guildData=null,guildDirty=false,pendingGuildDeposit=null,pendingGuildGroup=null;
-const guildErrors={already_member:'Ta postać już należy do gildii.',guild_name_taken:'Nazwa lub skrót gildii jest już zajęty.',insufficient_funds:'Nie masz wystarczającej ilości waluty.',insufficient_exp:'Za mało EXP na bieżącym poziomie.',invite_exists:'Zaproszenie już oczekuje.',invite_missing:'Zaproszenie nie jest już dostępne.',guild_full:'Gildia osiągnęła limit członków.',guild_transfer_required:'Przywódca musi najpierw przekazać przywództwo lub usunąć pozostałych członków.',guild_level_conflict:'Poziom obiektu uległ zmianie.',guild_planet_owned:'Brak możliwości zakupu planety.',guild_planet_required:'Brak możliwości ulepszenia.',guild_building_max:'Brak możliwości ulepszenia.',guild_forbidden:'Brak uprawnienia do tej akcji.',guild_price_conflict:'Cena uległa zmianie. Spróbuj ponownie.',guild_members_changed:'Skład gildii się zmienił. Spróbuj ponownie.',operation_conflict:'Nie udało się powtórzyć operacji. Spróbuj ponownie.',wallet_overflow:'Przekroczono limit salda.'};
+const guildErrors={already_member:'Ta postać już należy do gildii.',guild_name_taken:'Nazwa gildii jest już zajęta.',guild_tag_taken:'Taki skrót gildii już istnieje. Wybierz inny.',insufficient_funds:'Nie masz wystarczającej ilości waluty.',insufficient_exp:'Za mało EXP na bieżącym poziomie.',invite_exists:'Zaproszenie już oczekuje.',invite_missing:'Zaproszenie nie jest już dostępne.',guild_full:'Gildia osiągnęła limit członków.',guild_transfer_required:'Przywódca musi najpierw przekazać przywództwo lub usunąć pozostałych członków.',guild_level_conflict:'Poziom obiektu uległ zmianie.',guild_planet_owned:'Brak możliwości zakupu planety.',guild_planet_required:'Brak możliwości ulepszenia.',guild_building_max:'Brak możliwości ulepszenia.',guild_forbidden:'Brak uprawnienia do tej akcji.',guild_price_conflict:'Cena uległa zmianie. Spróbuj ponownie.',guild_members_changed:'Skład gildii się zmienił. Spróbuj ponownie.',operation_conflict:'Nie udało się powtórzyć operacji. Spróbuj ponownie.',wallet_overflow:'Przekroczono limit salda.'};
 function showGuildMessage(message,error=false){
  const box=$('guildAlert');box.textContent=message;box.hidden=!message;box.classList.toggle('error',error);
 }
@@ -247,6 +247,16 @@ for(const [key,label] of Object.entries(guildTabLabels)){
  button.onclick=()=>{if(!busy&&guildData?.guild){guildTab=key;showGuildMessage('');renderGuild();void refreshGuild();}};
  $('guildTabs').append(button);
 }
+// Odliczanie do końca aktywnych wojen; po zerze odświeżamy dane gildii (serwer sam zamyka wojnę i liczy wynik).
+setInterval(()=>{
+ let ended=false;
+ for(const el of document.querySelectorAll('.dbi-war-left')){
+  const left=Math.max(0,Math.floor((Date.parse(el.dataset.endsAt)-Date.now())/1000));
+  el.textContent=left?'Pozostało '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):'Kończy się…';
+  if(!left)ended=true;
+ }
+ if(ended&&currentPage==='guild'&&!busy)void refreshGuild(true);
+},1000);
 function clearGuildView(){
  guildRequest++;guildData=null;closeGuildLeave();showGuildMessage('');$('guildStatus').textContent='';renderGuild();
 }
@@ -274,8 +284,8 @@ async function refreshGuild(force=false){
   const [{guild,creationCosts},{invites,outgoing}]=await Promise.all([api.guild(character),api.guildInvites(character)]);
   const data={guild,creationCosts,invites:invites??[],outgoing:outgoing??[]};
   if(guild&&current()){
-   const [{members},notes,{economy},{activity}]=await Promise.all([api.guildMembers(character),api.guildNotes(character),api.guildEconomy(character),api.guildActivity(character)]);
-   Object.assign(data,{members,notes,economy,activity});
+   const [{members},notes,{economy},{activity},wars]=await Promise.all([api.guildMembers(character),api.guildNotes(character),api.guildEconomy(character),api.guildActivity(character),api.guildWars(character).catch(()=>null)]);
+   Object.assign(data,{members,notes,economy,activity,wars});
   }
   if(!current())return;
   $('guildStatus').textContent='';
@@ -304,6 +314,7 @@ async function answerGuildInvite(action,guildId){
 }
 const guildActions={
  ask:question=>!busy&&confirmClick(question),
+ declareWar:tag=>{if(!tag||busy)return;void guildAction(c=>api.declareWar(c,tag),'Wypowiedziano wojnę gildii '+tag.toUpperCase()+'.',{guild_not_found:'Nie ma gildii o takim skrócie.',war_self:'Nie możesz wypowiedzieć wojny własnej gildii.',war_exists:'Wojna z tą gildią już trwa.',war_limit:'Osiągnięto limit jednoczesnych wojen (ulepsz Kwaterę wojenną).',guild_forbidden:'Brak uprawnienia do wypowiadania wojen.',invalid_request:'Podaj skrót gildii (1–5 liter lub cyfr).'});},
  member:(action,targetId,permissions)=>void guildAction(c=>api.changeGuildMember(c,action,targetId,permissions),{permissions:'Zapisano uprawnienia członka.',kick:'Usunięto członka.',promote:'Przekazano przywództwo.'}[action]),
  invite:name=>{if(name)void guildAction(c=>api.changeGuildInvite(c,'invite',name),'Zaproszenie wysłane do '+name+'.',{invalid_request:'Wybierz inną postać.',guild_forbidden:'Brak uprawnienia do rekrutacji.'});},
  saveText:(field,value)=>void guildAction(c=>api.saveGuildText(c,field,value),value.trim()?'Zapisano ogłoszenie gildii.':'Wyczyszczono ogłoszenie gildii.'),
@@ -2192,6 +2203,30 @@ function renderWorldPrompt(){
   case 'quest':prompt.textContent='Naciśnij E, aby porozmawiać: '+target.label;break;
  }
 }
+// Pojedynek PvP z mapy. Operacja ma stały identyfikator, więc ponowione kliknięcie tej samej walki nie liczy się dwa razy.
+const pvpPending=new Map();
+const pvpStatNames={strength:'Siła',speed:'Szybkość',endurance:'Wytrzymałość',intelligence:'Inteligencja',ki:'KI'};
+function pvpFailure(error){
+ if(error.message==='pvp_cooldown'){const s=Math.max(1,Number(error.retryAfterSeconds)||0);return 'Na tego gracza możesz zaatakować ponownie za '+(s>=60?Math.ceil(s/60)+' min':s+' s')+'.';}
+ return ({pvp_not_here:'Ten gracz nie stoi już na Twoim polu.',pvp_same_account:'Nie możesz zaatakować własnej postaci.',not_found:'Nie znaleziono tego gracza.',invalid_request:'Nie można rozpocząć tej walki.'})[error.message]??'Błąd: '+error.message;
+}
+async function attackPeer(peer){
+ if(busy||currentPage!=='world'||!id())return;
+ const character=id(),key=character+':'+peer.id;
+ if(!pvpPending.has(key))pvpPending.set(key,crypto.randomUUID());
+ let battle=null,failure='';
+ await run(async()=>{
+  try{battle=await api.fightOnMap(character,peer.id,pvpPending.get(key));pvpPending.delete(key);}
+  catch(error){if(error.status===401)throw error;if(error.status!==undefined&&error.status<500)pvpPending.delete(key);failure=pvpFailure(error);}
+ },true);
+ if(id()!==character)return;
+ if(failure){$('gameStatus').textContent=failure;return;}
+ await syncView();
+ const outcome={win:'Wygrana',loss:'Porażka',draw:'Remis'}[battle.outcome]??battle.outcome;
+ const extras=[battle.war?'Wojna: '+battle.war.mine+' : '+battle.war.theirs:'',battle.zenkai?'Zenkai Boost! +'+battle.zenkai.amount+' '+(pvpStatNames[battle.zenkai.stat]??battle.zenkai.stat):''].filter(Boolean);
+ $('gameStatus').textContent=[outcome+' z '+peer.name+'.',...extras].join(' ');
+ openDuelReplay(battle,{name:peer.name});
+}
 function renderWorldRegistry(){
  const map=world?.map,p=world?.position,players=$('worldRegistryPlayers');
  $('worldRegistryTitle').textContent=map?.name??'Mapa świata';
@@ -2200,10 +2235,23 @@ function renderWorldRegistry(){
  const x=Math.floor(p.x/32),y=Math.floor(p.y/32);
  $('worldRegistryPosition').textContent='Gracze na polu ('+x+', '+y+')';
  const peers=visiblePeers().filter(peer=>peer.id!==id()&&Math.floor(peer.x/32)===x&&Math.floor(peer.y/32)===y);
- for(const name of [(view?.profile?.name??'Postać')+' (Ty)',...peers.map(peer=>peer.name)]){
+ for(const entry of [{name:(view?.profile?.name??'Postać')+' (Ty)'},...peers]){
   const row=document.createElement('li'),icon=document.createElement('span'),label=document.createElement('strong');
-  icon.className='region-icon';icon.textContent='♟';icon.setAttribute('aria-hidden','true');label.textContent=name;
-  row.append(icon,label);players.append(row);
+  icon.className='region-icon';icon.textContent='♟';icon.setAttribute('aria-hidden','true');label.textContent=entry.name;
+  row.append(icon,label);
+  // Pięść po prawej: pojedynek PvP z graczem na tym samym polu.
+  if(entry.id){
+   const fist=document.createElement('button');fist.type='button';fist.className='pvp-fist';
+   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),path=document.createElementNS('http://www.w3.org/2000/svg','path');
+   svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');path.setAttribute('fill','currentColor');
+   path.setAttribute('d','M7 10V6.5a1.5 1.5 0 0 1 3 0V9h.5V5.5a1.5 1.5 0 0 1 3 0V9h.5V6.5a1.5 1.5 0 0 1 3 0V10h.5V8.5a1.5 1.5 0 0 1 3 0V14c0 4-2.5 7-6.5 7H12c-3 0-5-1.5-6.2-4L3.3 12.2a1.5 1.5 0 0 1 2.6-1.4L7 12.5z');
+   svg.append(path);fist.append(svg);
+   fist.setAttribute('aria-label','Zaatakuj gracza '+entry.name+' (PvP)');
+   gameTip(fist,'Walka PvP','Zaatakuj gracza '+entry.name+'. Cooldown na tego samego gracza: 1 godzina (5 minut przy remisie i w wojnie gildii).');
+   fist.onclick=()=>void attackPeer(entry);
+   row.append(fist);
+  }
+  players.append(row);
  }
 }
 // Tytuł panelu mobów jak w main (mode 'tent').
