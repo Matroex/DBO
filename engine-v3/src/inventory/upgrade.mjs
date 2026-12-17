@@ -11,6 +11,10 @@ import {smithProfessionProgress} from '../../dist/domain/smith-profession.js';
 import {quoteQuality,qualityRecipeTier,validateQualityRecipes,defaultQualityRecipes} from '../../dist/domain/quality-upgrade.js';
 import {recordSmithExperience,loadSmithRules,smithCheckpoints} from './smith-experience.mjs';
 import {changeWallet} from '../economy/wallet.mjs';
+import {capsuleItemId} from '../content/storage-rules.mjs';
+import {travelItemIds} from '../content/travel-rules.mjs';
+// Kapsuła CC i chmurki (przedmioty podróży) mają własny sposób rozwoju, więc nie wchodzą do ulepszania ani podnoszenia jakości.
+export const notSmithable=id=>id===capsuleItemId||travelItemIds.includes(id);
 import {validateUpgradeTuning} from '../content/upgrade-definition.mjs';
 
 function readCatalog(rows){
@@ -129,7 +133,7 @@ export async function listBagUpgrades(pool,{accountId,characterId,kind='upgrade'
   for(const row of rows){
    const source=definitions.get(row.definition_id);
    const quality=itemQuality(source,row,scaling);
-   if(BigInt(row.quantity)!==1n||quality<0)continue;
+   if(BigInt(row.quantity)!==1n||quality<0||notSmithable(row.definition_id))continue;
    const quote=kind==='quality'?quoteQuality(source,source.qualityIds.indexOf(row.quality_id),context.bonuses.qualityBonus,context.qualityRecipes,context.rules?.blockedSlots):
     quoteUpgrade(row.definition_id,row.upgrade_level,context);
    if(!quote||quote.requiresReforge&&!quote.targetId)continue;
@@ -168,7 +172,7 @@ export async function upgradeBagItem(pool,{accountId,characterId,itemId,operatio
   const {revision,definitions,scaling,context}=await loadContext(db,characterId,character.race_id,bonuses);
   const source=definitions.get(row.definition_id);
   const quality=itemQuality(source,row,scaling);
-  if(quality<0)throw Error('Invalid upgrade item');
+  if(quality<0||notSmithable(row.definition_id))throw Error('Invalid upgrade item');
   const instance={id:row.id,definitionId:row.definition_id,quality,level:row.upgrade_level,bagSlot:row.bag_slot,
    attributes:row.attributes,inheritance:effectiveInheritance(scaling,definitions,row)};
   const roll=randomInt(1_000_000_000)/1_000_000_000;

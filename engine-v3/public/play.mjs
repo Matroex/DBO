@@ -1,7 +1,9 @@
 import {allowedItemRaces,fitsItemRace} from './item-categories.mjs';
 import {itemCategoryLabels,itemCategories,fitsEquipmentSet,planSources,equipmentSlots as slots} from './item-categories.mjs';
 import {displayNumber} from './display-number.mjs';
-import {confirmClick} from '/confirm-click.mjs';
+import {confirmClick as mustConfirm} from '/confirm-click.mjs';
+// W grze nie pytamy „Na pewno?” (potwierdzenia zostają w kreatorze); mustConfirm tylko przy rzeczach nieodwracalnych: usunięcie postaci i ogłoszenie GM do wszystkich.
+const confirmClick=()=>true;
 import '/world-renderer.mjs';
 import {drawWorldGround,drawWorldScenery,drawWorldMarker,mapBadge,titleBadge,questMarkPosition} from '/world-visual.mjs';
 import {createPlayerApi} from '/player-api.mjs';
@@ -636,7 +638,7 @@ $('gmMailForm').onsubmit=async e=>{
  if((definitionId||qualityId)&&(!definitionId||!qualityId||!Number.isInteger(quantity)||quantity<1||quantity>4000)){$('gmMailStatus').textContent='Uzupełnij poprawnie wszystkie dane załącznika.';return;}
 
  if(everyone){
-  if(!subject||!confirmClick('Wysłać to ogłoszenie do WSZYSTKICH postaci w grze? Tego nie da się cofnąć.'))return;
+  if(!subject||!mustConfirm('Wysłać to ogłoszenie do WSZYSTKICH postaci w grze? Tego nie da się cofnąć.'))return;
   await run(async()=>{const op=gmOperation('broadcast',{subject,body,...(definitionId?{attachment:{definitionId,qualityId,quantity,upgradeLevel}}:{})});const result=await api.broadcastGmMail(op.input);pendingGmOperations.delete(op.key);$('gmMailStatus').textContent='Wysłano do postaci: '+result.recipientCount;$('gmMailForm').reset();$('gmMailRecipient').required=true;resetGmMailChoices();});
   return;
  }
@@ -3063,7 +3065,7 @@ async function roster(){
   const remove=el('button','delete-character','Usuń postać');remove.type='button';remove.setAttribute('aria-label','Usuń postać '+character.name);
   remove.onclick=()=>{
    if(busy)return;
-   if(!confirmClick('Usunięcie postaci „'+character.name+'” jest nieodwracalne.'))return;
+   if(!mustConfirm('Usunięcie postaci „'+character.name+'” jest nieodwracalne.'))return;
    void run(async()=>{
     try{await api.deleteCharacter(character.id,character.name);}
     catch(error){if(error.message!=='guild_leader')throw error;$('rosterStatus').textContent='Najpierw przekaż przywództwo gildii innemu członkowi.';return;}

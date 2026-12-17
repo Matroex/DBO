@@ -1,5 +1,6 @@
 // Okno czatu w rogu ekranu i narzędzia moderatora. Treści od graczy trafiają wyłącznie przez textContent.
-import {confirmClick} from './confirm-click.mjs';
+// Czat (też narzędzia moderatora) nie pyta „Na pewno?”: potwierdzenia zostają tylko w kreatorze.
+const confirmClick=()=>true;
 const channels=[['general','Ogólny'],['trade','Handel'],['help','Pomoc'],['guild','Gildia']];
 const errors={rate_limited:'Piszesz za szybko. Poczekaj chwilę.',invalid_request:'Wiadomość może mieć od 1 do 200 znaków.',chat_no_guild:'Nie należysz do gildii.',chat_muted:'Masz wyciszony czat.',unauthorized:'Sesja wygasła. Zaloguj się ponownie.'};
 const text=error=>errors[error.message]??'Błąd: '+error.message;

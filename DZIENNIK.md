@@ -22,6 +22,10 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-17 — Claude — bez „Na pewno?” w grze, kapsuła CC i chmurki poza ulepszaniem
+- play.mjs i chat.mjs: confirmClick jest w grze zastąpiony przez `()=>true`, więc zapis na turniej, arena, gildia, przyjaciele, avatar, nazwa postaci, panel GM i moderacja czatu działają od razu. Prawdziwe potwierdzenie (`mustConfirm`) zostało tylko dla: usunięcia postaci i ogłoszenia GM do wszystkich. Smith.mjs nadal ostrzega, że nieudane ulepszenie spali przedmiot PvP. Kreator (forge-form, hunter-form, shop-form, storage-form, world-live-lab) pyta jak dotąd.
+- upgrade.mjs: `notSmithable` wyklucza kapsułę CC (kapsula-cc) i chmurki (magiczna-chmurka, mroczna-chmurka) z listy ulepszania i podnoszenia jakości oraz z samej operacji (te przedmioty rozwija się inaczej). Test: test/smith-excluded.test.mjs.
+
 ### 2026-12-17 — Claude — rozbudowany, przesuwalny czat
 - Okno czatu (public/chat.mjs, engine-atlas.css) w oprawie gry: wiadomość ma avatar (albo pierwszą literę), skrót gildii [TAG], nick (pomarańczowy, własny jasny, GM fioletowy z plakietką „GM”), poziom i godzinę nad treścią; pod spodem pole z licznikiem znaków i pomarańczowy przycisk Wyślij.
 - Okno można chwycić za górny pasek i przesunąć w dowolne miejsce ekranu, rozmiar zmienia się z prawego dolnego rogu; pozycja i rozmiar są pamiętane w localStorage (dbo.chat.box). Domyślnie nadal prawy dolny róg.
