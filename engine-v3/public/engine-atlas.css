@@ -5208,3 +5208,45 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 #game.atlas-app #pageBody #dashboardRows>.dbi-dash-row span{font:inherit;color:inherit;text-shadow:none}
 #game.atlas-app #pageBody #dashboardRows>.dbi-dash-row strong{font:700 14px/1.3 system-ui,sans-serif;font-variant-numeric:lining-nums tabular-nums;color:#ffcb72;white-space:nowrap}
 #game.atlas-app #pageBody .dbi-dash #dashboardRows{gap:0;row-gap:0}
+
+/* Poczta: te same ramy i przyciski co w Ustawieniach */
+#game #pageBody>section.dbi-mail:not([hidden]){display:grid;grid-template-columns:minmax(200px,280px) minmax(0,1fr);gap:14px;align-items:stretch;min-height:65vh;padding:0;border:0;background:none}
+.dbi-mail .mail-menu,.dbi-mail .mail-body{position:relative;min-width:0;padding:14px 16px 18px;border:16px solid transparent;border-image:url('/engine-art/ui/dojo-controls/planner-frame-clean.webp') 16 stretch;background:linear-gradient(180deg,#152c45 0%,#0e2238 24%,#0b1b2d 64%,#091625 100%)}
+.dbi-mail .mail-menu{display:flex;flex-direction:column;gap:10px}
+.dbi-mail .mail-menu nav{display:flex;flex-direction:column;gap:8px}
+.dbi-mail .mail-menu h3,.dbi-mail .mail-body h3{margin:0 0 14px;padding:2px 2px 10px;color:#ffe1a4;font:700 clamp(19px,1.5vw,24px)/1.1 Georgia,serif;text-shadow:0 2px 3px #000;background:linear-gradient(90deg,#f29a37,#95663c 42%,transparent 88%) left bottom/100% 2px no-repeat}
+.dbi-mail .mail-menu nav button{display:flex;align-items:center;justify-content:space-between;gap:8px;box-sizing:border-box;width:100%;margin:0;padding:13px 16px;border:1px solid #6f849d;border-radius:8px;background:linear-gradient(180deg,#1d3654,#10233a 58%,#0c1c30);box-shadow:inset 0 0 0 1px #0a1627;color:#f7ecd9;font:700 16px/1.2 Georgia,serif;text-align:left;cursor:pointer}
+.dbi-mail .mail-menu nav button:hover{border-color:#f0b357;color:#fff2d3}
+.dbi-mail .mail-menu nav button[aria-pressed=true]{border-color:#ffb44f;background:linear-gradient(180deg,#b9732c,#7a431b 82%,#653413);box-shadow:inset 0 0 0 1px #eca352,0 0 12px #f0892e45;color:#fff8ea}
+.dbi-mail .mail-badge{min-width:20px;padding:1px 6px;border-radius:10px;background:#d92b2b;color:#fff;font:700 12px/1.4 system-ui,sans-serif;text-align:center}
+.dbi-mail .mail-menu p{margin:0;color:#b9c8d6;font-size:13px}
+.dbi-mail .mail-body button,.dbi-mail .mail-menu .mail-quiet{min-height:36px;padding:7px 20px;border:1px solid #ffb44f;border-radius:8px;background:linear-gradient(180deg,#d98d35,#a55418 82%,#8d4510);box-shadow:inset 0 0 0 1px #eca352,0 0 10px #f0892e30;color:#fff8ea;font:700 15px/1.1 Georgia,serif;text-shadow:0 1px 2px #000;cursor:pointer}
+.dbi-mail .mail-menu .mail-quiet{border-color:#6f849d;background:linear-gradient(180deg,#1d3654,#10233a);box-shadow:none;font-size:14px}
+.dbi-mail .mail-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.dbi-mail .mail-top h3{flex:1;min-width:0}
+.dbi-mail .dbi-mail-message{margin:0 0 14px;padding:14px 16px;min-height:92px;border:1px solid #95663c;border-radius:6px;background:#0b1624;color:#e9eef4}
+.dbi-mail .dbi-mail-message h4{margin:0 0 4px;color:#f3d399;font:700 17px Georgia,serif}
+.dbi-mail .dbi-mail-message small{color:#9fb0c0}
+.dbi-mail .dbi-mail-message p{margin:8px 0 0;font-size:14px}
+.dbi-mail .mail-support{margin:0 0 14px;padding:14px 16px;border:1px solid #95663c;border-radius:6px;background:#0b1624;color:#dbe7ef;font-size:14px}
+.dbi-mail .mail-listhead,.dbi-mail .mail-row{display:grid;gap:8px;align-items:center}
+.dbi-mail .mail-listhead{grid-template-columns:30px 170px minmax(0,1fr) 76px;padding:6px 0;border-bottom:2px solid #95663c;color:#f3d399;font:700 14px Georgia,serif}
+.dbi-mail .mail-listhead button{min-height:30px;padding:4px 10px;font-size:14px}
+.dbi-mail .mail-row{grid-template-columns:30px minmax(0,1fr) 76px;padding:4px 0;border-bottom:1px solid #2c4258}
+.dbi-mail .mail-row input,.dbi-mail .mail-listhead input{width:18px;height:18px;margin:0 6px;accent-color:#e0832a}
+.dbi-mail .dbi-mail-list{margin:0;padding:0;list-style:none}
+.dbi-mail .mail-row>button:not(.mail-del){display:grid;grid-template-columns:170px minmax(0,1fr) 90px;gap:8px;align-items:center;width:100%;min-height:34px;margin:0;padding:6px 8px;border:0;border-radius:5px;background:none;box-shadow:none;color:#dbe7ef;font:14px/1.25 system-ui,sans-serif;text-align:left;text-shadow:none}
+.dbi-mail .mail-row>button>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dbi-mail .mail-row>button.is-new{color:#ffd58a;font-weight:700}
+.dbi-mail .mail-row>button[aria-pressed=true]{background:#1b3149;box-shadow:inset 0 0 0 1px #95663c}
+.dbi-mail .mail-row>button small{color:#8fa3b6;font-weight:400}
+.dbi-mail .mail-row .mail-del{min-height:30px;padding:4px 10px;border-color:#6f849d;background:linear-gradient(180deg,#1d3654,#10233a);box-shadow:none;font-size:14px}
+.dbi-mail .mail-pager{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:12px;color:#dbe7ef}
+.dbi-mail .mail-note{margin:12px 0 0;color:#8fa3b6;font-size:12px}
+.profile-message{max-width:560px;width:100%}
+.profile-message label{display:grid;gap:4px}
+.profile-message label>span{color:#f3d399;font:700 14px Georgia,serif}
+.profile-message-text{position:relative}
+.profile-message-text textarea{box-sizing:border-box;width:100%;padding-bottom:28px;resize:vertical}
+.profile-message-count{position:absolute;right:10px;bottom:8px;color:#9fb0c0;pointer-events:none}
+@media(max-width:800px){#game #pageBody>section.dbi-mail:not([hidden]){grid-template-columns:minmax(0,1fr)}.dbi-mail .mail-listhead{grid-template-columns:30px minmax(0,1fr) 76px}.dbi-mail .mail-listhead span:first-of-type{display:none}.dbi-mail .mail-row>button:not(.mail-del){grid-template-columns:minmax(0,1fr)}}

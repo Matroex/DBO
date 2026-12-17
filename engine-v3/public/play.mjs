@@ -293,41 +293,67 @@ async function guildHeartbeat(){
  if(currentPage==='guild'&&guildTab==='members')await refreshGuild();
 }
 setInterval(()=>void guildHeartbeat(),30000);
-let mailRequest=0,mailSelected=null,mailPage=1;
+let mailRequest=0,mailSelected=null,mailPage=1,mailKind='message',mailIsGm=false,mailMessages=[],mailConfirm='';
+const mailKindNames={message:'Wiadomości',report:'Raporty',system:'Wiadomości Systemowe',support:'Support'};
 function clearMailView(){
- mailShown=false;mailRequest++;mailSelected=null;$('mailPrev').hidden=true;$('mailNext').hidden=true;$('mailPage').textContent='';$('mailRows').replaceChildren();$('mailDetail').hidden=true;$('mailPrompt').hidden=false;$('mailClaim').hidden=true;$('mailStatus').textContent='';for(const key of ['Subject','Sender','Body','Attachment'])$('mail'+key).textContent='';
+ mailShown=false;mailRequest++;mailSelected=null;mailMessages=[];mailConfirm='';$('mailPrev').hidden=true;$('mailNext').hidden=true;$('mailPage').textContent='';$('mailRows').replaceChildren();$('mailDetail').hidden=true;$('mailPrompt').hidden=false;$('mailClaim').hidden=true;$('mailStatus').textContent='';$('mailAll').checked=false;for(const key of ['Subject','Sender','Body','Attachment'])$('mail'+key).textContent='';
+}
+async function deleteMails(ids){
+ const character=id();if(!ids.length||busy||currentPage!=='mail')return;
+ const lost=mailMessages.filter(m=>ids.includes(m.id)&&m.attachment&&!m.claimed_at).length;
+ if(lost&&mailConfirm!==ids.join()){mailConfirm=ids.join();$('mailStatus').textContent='Wśród tych wiadomości są przedmioty, których nie odebrałeś (razem '+lost+'). Skasowanie je zniszczy. Kliknij Kasuj jeszcze raz, aby potwierdzić.';return;}
+ let saved=false;await run(async()=>{await api.deleteMail(character,ids);saved=true;},true);
+ if(saved&&id()===character&&currentPage==='mail')await refreshMail(null,mailPage);
+}
+function setMailKind(kind){
+ mailKind=kind;mailPage=1;$('mailTitle').textContent=mailKindNames[kind];
+ for(const b of $('mailTabs').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.mailKind===kind));
 }
 async function refreshMail(selected=null,page=mailPage){
  const character=id();if(!character||busy||currentPage!=='mail')return;
+ const kind=mailKind,supportInfo=kind==='support'&&!mailIsGm;
+ $('mailSupportInfo').hidden=!supportInfo;$('mailList').hidden=supportInfo;
+ if(supportInfo){clearMailView();return;}
  if(!mailShown){clearMailView();$('mailStatus').textContent='Pobieranie poczty…';}
  let request=++mailRequest;
- const current=()=>request===mailRequest&&character===id()&&currentPage==='mail'&&api.authenticated();
+ const current=()=>request===mailRequest&&character===id()&&currentPage==='mail'&&api.authenticated()&&kind===mailKind;
  try{
-  const {messages,total,unread,pageSize}=await api.inbox(character,page);if(!current())return;
-  const pages=Math.max(1,Math.ceil(Number(total)/pageSize));if(page>pages){await refreshMail(null,pages);return;}clearMailView();request=mailRequest;mailPage=page;$('mailPage').textContent=page+' / '+pages;$('mailPrev').hidden=page<=1;$('mailNext').hidden=page>=pages;
-  $('mailStatus').textContent=Number(total)>0?'Wiadomości: '+total+' · Nieprzeczytane: '+unread:'Brak wiadomości.';
+  const {messages,total,unread,pageSize,unreadKinds,isGm}=await api.inbox(character,page,kind);if(!current())return;
+  mailIsGm=!!isGm;
+  for(const b of $('mailTabs').querySelectorAll('.mail-badge')){const n=unreadKinds?.[b.parentNode.dataset.mailKind]??0;b.hidden=!n;b.textContent=String(n);}
+  const pages=Math.max(1,Math.ceil(Number(total)/pageSize));if(page>pages){await refreshMail(null,pages);return;}clearMailView();request=mailRequest;mailPage=page;mailMessages=messages;$('mailPage').textContent=page+' / '+pages;$('mailPrev').hidden=page<=1;$('mailNext').hidden=page>=pages;
+  $('mailStatus').textContent=Number(total)>0?'Razem: '+total+' · Nieprzeczytane: '+unread:'Brak wiadomości.';
   const open=m=>{
    if(!current())return;mailSelected=m.id;$('mailPrompt').hidden=true;$('mailDetail').hidden=false;
-   for(const button of $('mailRows').querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.dataset.messageId===m.id));
-   $('mailSubject').textContent=m.subject;$('mailSender').textContent=m.sender_label+' · '+new Date(m.created_at).toLocaleString('pl-PL');$('mailBody').textContent=m.body;
-   const a=m.attachment;$('mailAttachment').textContent=a?'Załącznik: '+a.definitionId+(a.upgradeLevel?' +'+a.upgradeLevel:'')+' × '+a.quantity+' ('+a.qualityId+')'+(m.claimed_at?' · Odebrano':''):'Brak załącznika.';
+   for(const button of $('mailRows').querySelectorAll('button[data-message-id]'))button.setAttribute('aria-pressed',String(button.dataset.messageId===m.id));
+   $('mailSubject').textContent=m.subject;$('mailSender').textContent='Od: '+m.sender_label+' · '+new Date(m.created_at).toLocaleString('pl-PL');$('mailBody').textContent=m.body;
+   const a=m.attachment;$('mailAttachment').textContent=a?'Załącznik: '+a.definitionId+(a.upgradeLevel?' +'+a.upgradeLevel:'')+' × '+a.quantity+' ('+a.qualityId+')'+(m.claimed_at?' · Odebrano':''):'';
    $('mailClaim').hidden=!a||!!m.claimed_at;
   };
   for(const m of messages){
-   const b=document.createElement('button'),entry=document.createElement('li'),date=document.createElement('small');
+   const row=document.createElement('li'),box=document.createElement('input'),b=document.createElement('button'),from=document.createElement('span'),subject=document.createElement('span'),date=document.createElement('small'),del=document.createElement('button');
+   row.className='mail-row';box.type='checkbox';box.value=m.id;box.setAttribute('aria-label','Zaznacz wiadomość');
+   box.onchange=()=>{$('mailAll').checked=[...$('mailRows').querySelectorAll('input')].every(x=>x.checked);};
    b.type='button';b.dataset.messageId=m.id;b.classList.toggle('is-new',!m.read_at);b.setAttribute('aria-pressed',String(m.id===selected));
-   date.textContent=m.sender_label+' · '+new Date(m.created_at).toLocaleString('pl-PL');b.append(m.subject,document.createElement('br'),date);entry.append(b);
+   from.textContent=m.sender_label;subject.textContent=m.subject;date.textContent=new Date(m.created_at).toLocaleDateString('pl-PL');b.append(from,subject,date);
+   del.type='button';del.className='mail-del';del.textContent='Kasuj';del.onclick=()=>void deleteMails([m.id]);
+   row.append(box,b,del);
    b.onclick=async()=>{if(!current()||busy)return;open(m);if(!m.read_at){let saved=false;await run(async()=>{await api.markMailRead(character,m.id);saved=true;},true);if(saved&&current())await refreshMail(m.id);}};
-   $('mailRows').append(entry);if(m.id===selected)open(m);
+   $('mailRows').append(row);if(m.id===selected)open(m);
   }
   mailShown=true;
  }catch(e){if(current()){clearMailView();$('mailStatus').textContent='Błąd pobierania poczty: '+e.message;}}
 }
+for(const b of $('mailTabs').querySelectorAll('button'))b.onclick=()=>{if(busy||b.dataset.mailKind===mailKind)return;setMailKind(b.dataset.mailKind);clearMailView();void refreshMail(null,1);};
+$('mailAll').onchange=()=>{for(const x of $('mailRows').querySelectorAll('input'))x.checked=$('mailAll').checked;};
+$('mailDeleteSelected').onclick=()=>void deleteMails([...$('mailRows').querySelectorAll('input:checked')].map(x=>x.value));
+$('mailCompose').onclick=()=>openMessageDialog(mailKind==='support'&&!mailIsGm?{support:true}:null);
+$('mailSupportWrite').onclick=()=>openMessageDialog({support:true});
 $('mailRefresh').onclick=()=>void refreshMail(mailSelected);
 $('mailPrev').onclick=()=>{if(mailPage>1)void refreshMail(null,mailPage-1);};
 $('mailNext').onclick=()=>void refreshMail(null,mailPage+1);
 $('mailClaim').onclick=async()=>{if(busy||currentPage!=='mail'||!mailSelected||$('mailClaim').hidden)return;const character=id(),message=mailSelected;let saved=false;await run(async()=>{await api.claimMail(character,message);saved=true;},true);if(saved&&id()===character&&currentPage==='mail'){await refreshMail(message);await syncView();}};
-const mailButton=document.createElement('button');mailButton.type='button';mailButton.dataset.page='mail';mailButton.textContent='POCZTA';mailButton.onclick=()=>{showPage('mail','POCZTA');if(currentPage==='mail')void refreshMail(null,1);};$('nav').append(mailButton);
+const mailButton=document.createElement('button');mailButton.type='button';mailButton.dataset.page='mail';mailButton.textContent='POCZTA';mailButton.onclick=()=>{showPage('mail','POCZTA');if(currentPage==='mail'){setMailKind('message');void refreshMail(null,1);}};$('nav').append(mailButton);
 // Kreator zawartości działa poza grą (/creator, własne logowanie); w grze jest tylko odnośnik dla admina.
 let gmMailAllowed=false,gmCreatorAllowed=false;
 function hideGmCreator(){$('gmStudioLink').hidden=true;$('gmEditorLinks').hidden=true;}
@@ -500,12 +526,20 @@ $('gmTeleportForm').onsubmit=event=>{
   $('gmCharacterStatus').textContent='Teleportowano do lokacji '+result.name+'.';
  });
 };
+$('gmMailAll').onchange=()=>{$('gmMailRecipient').required=!$('gmMailAll').checked;};
 $('gmMailForm').onsubmit=async e=>{
  e.preventDefault();if(busy||!gmMailAllowed||!api.authenticated()||currentPage!=='gm-mail')return;
+ const everyone=$('gmMailAll').checked;
  const recipientId=$('gmMailRecipient').value.trim(),subject=$('gmMailSubject').value.trim(),body=$('gmMailBody').value,definitionId=$('gmMailItem').value.trim(),qualityId=$('gmMailQuality').value.trim(),quantity=Number($('gmMailQuantity').value);
  const upgradeLevel=$('gmMailUpgrade').valueAsNumber;
  if(definitionId&&(!Number.isInteger(upgradeLevel)||upgradeLevel<0||upgradeLevel>10)){$('gmMailStatus').textContent='Wpisz poprawny poziom ulepszenia.';return;}
  if((definitionId||qualityId)&&(!definitionId||!qualityId||!Number.isInteger(quantity)||quantity<1||quantity>4000)){$('gmMailStatus').textContent='Uzupełnij poprawnie wszystkie dane załącznika.';return;}
+
+ if(everyone){
+  if(!subject||!confirmClick('Wysłać to ogłoszenie do WSZYSTKICH postaci w grze? Tego nie da się cofnąć.'))return;
+  await run(async()=>{const op=gmOperation('broadcast',{subject,body,...(definitionId?{attachment:{definitionId,qualityId,quantity,upgradeLevel}}:{})});const result=await api.broadcastGmMail(op.input);pendingGmOperations.delete(op.key);$('gmMailStatus').textContent='Wysłano do postaci: '+result.recipientCount;$('gmMailForm').reset();$('gmMailRecipient').required=true;resetGmMailChoices();});
+  return;
+ }
  if(!confirmClick('Wysłać wiadomość GM do postaci '+recipientId+'?'))return;
  await run(async()=>{const op=gmOperation('mail',{recipientId,subject,body,...(definitionId?{attachment:{definitionId,qualityId,quantity,upgradeLevel}}:{})});const result=await api.sendGmMail(op.input);pendingGmOperations.delete(op.key);$('gmMailStatus').textContent='Wysłano wiadomość: '+result.message.id;$('gmMailForm').reset();resetGmMailChoices();});
 };
@@ -696,18 +730,24 @@ async function openGuildCard(guildId){
   body.replaceChildren(card);
  }catch(e){if(overlay.isConnected)body.textContent='Nie udało się pobrać gildii: '+e.message;}
 }
-function openMessageDialog(p){
- const {overlay,body}=openOverlay('dbiMessage','Wiadomość do '+p.name),form=document.createElement('form');form.className='profile-message';
- const title=document.createElement('h2');title.textContent='Wiadomość do: '+p.name;
- const subject=document.createElement('input');subject.maxLength=100;subject.required=true;subject.placeholder='Temat';subject.setAttribute('aria-label','Temat');
- const text=document.createElement('textarea');text.maxLength=2000;text.required=true;text.rows=6;text.placeholder='Treść';text.setAttribute('aria-label','Treść');
+// p: {id,name} (z profilu gracza), {support:true} albo null (wpisujesz nazwę postaci).
+function openMessageDialog(p=null){
+ const support=p?.support===true,fixed=support||!!p?.id;
+ const {overlay,body}=openOverlay('dbiMessage','Nowa wiadomość'),form=document.createElement('form');form.className='profile-message';
+ const title=document.createElement('h2');title.textContent='Nowa wiadomość';
+ const field=(label,control)=>{const l=document.createElement('label'),t=document.createElement('span');t.textContent=label;l.append(t,control);return l;};
+ const to=document.createElement('input');to.maxLength=64;to.required=true;to.autocomplete='off';to.value=support?'Support':p?.name??'';to.readOnly=fixed;
+ const subject=document.createElement('input');subject.maxLength=100;subject.required=true;
+ const text=document.createElement('textarea');text.maxLength=2000;text.required=true;text.rows=8;
+ const box=document.createElement('div'),count=document.createElement('small');box.className='profile-message-text';count.className='profile-message-count';box.append(text,count);
+ const showCount=()=>{count.textContent=text.value.length+' / 2000';};showCount();text.oninput=showCount;
  const send=document.createElement('button');send.textContent='Wyślij';
  const note=document.createElement('p');note.setAttribute('role','status');
- form.append(title,subject,text,send,note);body.append(form);subject.focus();
+ form.append(title,field('Do kogo',to),field('Temat',subject),field('Treść wiadomości (limit znaków 2000)',box),send,note);body.append(form);(fixed?subject:to).focus();
  form.onsubmit=async e=>{
   e.preventDefault();send.disabled=true;
-  try{await api.sendMail(id(),p.id,subject.value,text.value);overlay.remove();$('gameStatus').textContent='Wiadomość wysłana.';}
-  catch(error){send.disabled=false;note.textContent={chat_muted:'Masz wyciszone konto.',rate_limited:'Za dużo wiadomości naraz. Spróbuj za minutę.'}[error.message]??'Nie udało się wysłać: '+error.message;}
+  try{await api.sendMailTo(id(),support?{support:true}:p?.id?{recipientId:p.id}:{recipientName:to.value.trim()},subject.value,text.value);overlay.remove();$('gameStatus').textContent='Wiadomość wysłana.';}
+  catch(error){send.disabled=false;note.textContent={chat_muted:'Masz wyciszone konto.',rate_limited:'Za dużo wiadomości naraz. Spróbuj za minutę.',not_found:'Nie ma postaci o takiej nazwie.',mail_blocked:'Do tej postaci nie piszesz prywatnie. Użyj zakładki Support.',invalid_request:'Sprawdź adresata, temat i treść.'}[error.message]??'Nie udało się wysłać: '+error.message;}
  };
 }
 // Własny profil: gildia, lokacja i techniki z serwera, statystyki i ekwipunek z bieżącego widoku gry.

@@ -22,6 +22,11 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-17 — Claude — Poczta: zakładki, kasowanie, Support, ogłoszenia GM, ważność 14 dni
+- Migracja 130: character_mail.kind (message/report/system) i expires_at (14 dni; istniejące wiadomości liczą 14 dni od wdrożenia), tabela support_mail. Poczta w grze: menu Wiadomości / Raporty / Wiadomości Systemowe / Support, 10 na stronę, zaznacz wszystkie + Kasuj (pojedynczo i zbiorczo; przy nieodebranym przedmiocie drugie kliknięcie), okno Nowa wiadomość (Do kogo po nazwie postaci, temat, treść 2000 ze licznikiem), z profilu Do kogo wypełnia się samo.
+- Support: wiadomość gracza trafia do wspólnej skrzynki GM/admina (zakładka Support). Do postaci twórcy (rola admin) nie da się pisać prywatnie. GM: pole Wyślij do wszystkich graczy w panelu GM (POST /gm/mail/broadcast, z przedmiotem). Raporty z walk (arena, turniej, fabuła) tworzą się w duel-service. Co minutę kasowanie wygasłych wiadomości (server.mjs).
+- Testy: npm test, grupy DB z CI (zielone), podgląd w przeglądarce.
+
 ### 2026-12-17 — Claude — tytuły: „Odblokuj” i osobna pozycja w kreatorze
 - Prawy klik / przycisk na tytule w plecaku: „Odblokuj” zamiast „Otwórz”. Kreator: Przedmioty → nowa pozycja „Tytuły” (filtr na tytuły + „+ Nowy tytuł”).
 

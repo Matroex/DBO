@@ -1,29 +1,52 @@
 import {grantItem,defaultBagCapacity} from '../inventory/repository.mjs';
 import {chatText} from './chat.mjs';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-export async function characterInbox(pool,accountId,id,page=1){
- if(typeof id!=='string'||!uuid.test(id)||!Number.isSafeInteger(page)||page<1||page>1000000)throw Error('invalid_request');
+export const mailPageSize=10,mailKinds=['message','report','system'];
+// kind: undefined = wszystkie; 'support' = wspólna skrzynka GM (tylko dla GM/admina).
+export async function characterInbox(pool,accountId,id,page=1,kind=undefined){
+ if(typeof id!=='string'||!uuid.test(id)||!Number.isSafeInteger(page)||page<1||page>1000000||(kind!==undefined&&kind!=='support'&&!mailKinds.includes(kind)))throw Error('invalid_request');
  const c=await pool.connect();
  try{
   await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
  const {rows:[own]}=await c.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2',[id,accountId]);
  if(!own)throw Error('not_found');
- const {rows:[counts]}=await c.query('SELECT count(*)::text AS total,count(*) FILTER (WHERE m.read_at IS NULL)::text AS unread FROM character_mail m JOIN characters c ON c.id=m.recipient_id WHERE c.id=$1 AND c.account_id=$2',[id,accountId]);
- const {rows:messages}=await c.query('SELECT m.id,m.sender_label,m.subject,m.body,m.created_at,m.read_at,m.claimed_at,m.attachment FROM character_mail m JOIN characters c ON c.id=m.recipient_id WHERE c.id=$1 AND c.account_id=$2 ORDER BY m.created_at DESC,m.id DESC LIMIT 100 OFFSET $3',[id,accountId,(page-1)*100]);
- await c.query('COMMIT');return {messages,page,pageSize:100,total:counts.total,unread:counts.unread};
+ const {rows:kindRows}=await c.query('SELECT m.kind,count(*) FILTER (WHERE m.read_at IS NULL)::int AS unread FROM character_mail m WHERE m.recipient_id=$1 AND m.expires_at>now() GROUP BY m.kind',[id]);
+ const unreadKinds=Object.fromEntries(mailKinds.map(k=>[k,kindRows.find(r=>r.kind===k)?.unread??0]));
+ const isGm=(await c.query("SELECT 1 FROM account_roles WHERE account_id=$1 AND role IN ('gm','admin')",[accountId])).rowCount>0;
+ if(kind==='support'){
+  if(!isGm)throw Error('forbidden');
+  const {rows:[s]}=await c.query('SELECT count(*)::text AS total,count(*) FILTER (WHERE read_at IS NULL)::text AS unread FROM support_mail WHERE expires_at>now()');
+  const {rows:support}=await c.query('SELECT id,sender_label,subject,body,created_at,read_at,NULL::timestamptz AS claimed_at,NULL::jsonb AS attachment FROM support_mail WHERE expires_at>now() ORDER BY created_at DESC,id DESC LIMIT $1 OFFSET $2',[mailPageSize,(page-1)*mailPageSize]);
+  await c.query('COMMIT');return {messages:support,page,pageSize:mailPageSize,total:s.total,unread:s.unread,unreadKinds,isGm};
+ }
+ const {rows:[counts]}=await c.query('SELECT count(*)::text AS total,count(*) FILTER (WHERE m.read_at IS NULL)::text AS unread FROM character_mail m JOIN characters c ON c.id=m.recipient_id WHERE c.id=$1 AND c.account_id=$2 AND m.expires_at>now() AND ($3::text IS NULL OR m.kind=$3)',[id,accountId,kind??null]);
+ const {rows:messages}=await c.query('SELECT m.id,m.kind,m.sender_label,m.subject,m.body,m.created_at,m.read_at,m.claimed_at,m.attachment FROM character_mail m JOIN characters c ON c.id=m.recipient_id WHERE c.id=$1 AND c.account_id=$2 AND m.expires_at>now() AND ($4::text IS NULL OR m.kind=$4) ORDER BY m.created_at DESC,m.id DESC LIMIT '+mailPageSize+' OFFSET $3',[id,accountId,(page-1)*mailPageSize,kind??null]);
+ await c.query('COMMIT');return {messages,page,pageSize:mailPageSize,total:counts.total,unread:counts.unread,unreadKinds,isGm};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
 export async function markMailRead(pool,accountId,id,messageId){
  if(typeof id!=='string'||!uuid.test(id)||typeof messageId!=='string'||!uuid.test(messageId))throw Error('invalid_request');
  const result=await pool.query('UPDATE character_mail m SET read_at=COALESCE(m.read_at,now()) FROM characters c WHERE m.recipient_id=c.id AND c.id=$1 AND c.account_id=$2 AND m.id=$3 RETURNING m.id,m.read_at',[id,accountId,messageId]);
- if(!result.rowCount)throw Error('not_found');
- return {message:result.rows[0]};
+ if(result.rowCount)return {message:result.rows[0]};
+ // Wspólna skrzynka Support: widoczna tylko dla GM i twórcy.
+ const support=await pool.query("UPDATE support_mail SET read_at=COALESCE(read_at,now()) WHERE id=$1 AND EXISTS(SELECT 1 FROM characters c JOIN account_roles r ON r.account_id=c.account_id WHERE c.id=$2 AND c.account_id=$3 AND r.role IN ('gm','admin')) RETURNING id,read_at",[messageId,id,accountId]);
+ if(!support.rowCount)throw Error('not_found');
+ return {message:support.rows[0]};
+}
+// Kasuje do 10 wiadomości naraz (z zakładek lub ze skrzynki Support dla GM).
+export async function deleteMail(pool,accountId,id,ids){
+ if(typeof id!=='string'||!uuid.test(id)||!Array.isArray(ids)||!ids.length||ids.length>mailPageSize||ids.some(x=>typeof x!=='string'||!uuid.test(x)))throw Error('invalid_request');
+ const own=await pool.query('SELECT 1 FROM characters WHERE id=$1 AND account_id=$2',[id,accountId]);
+ if(!own.rowCount)throw Error('not_found');
+ const mine=await pool.query('DELETE FROM character_mail WHERE recipient_id=$1 AND id=ANY($2::uuid[]) RETURNING id',[id,ids]);
+ const support=await pool.query("DELETE FROM support_mail WHERE id=ANY($2::uuid[]) AND EXISTS(SELECT 1 FROM account_roles WHERE account_id=$1 AND role IN ('gm','admin')) RETURNING id",[accountId,ids]);
+ return {deleted:mine.rowCount+support.rowCount};
 }
 // Internal server operation. The caller is responsible for authorizing the sender and validating attachment definitions.
-export async function deliverMail(client,{recipientId,senderId=null,senderLabel,subject,body,attachment=null}){
+export async function deliverMail(client,{recipientId,senderId=null,senderLabel,subject,body,attachment=null,kind=senderId===null?'system':'message'}){
  if(typeof recipientId!=='string'||!uuid.test(recipientId)||typeof senderLabel!=='string'||senderLabel.length<1||senderLabel.length>64||typeof subject!=='string'||!subject.trim()||subject.length>200||typeof body!=='string'||body.length>10000)throw Error('invalid_request');
- if(senderId!==null&&(typeof senderId!=='string'||!uuid.test(senderId)))throw Error('invalid_request');
- const {rows:[message]}=await client.query('INSERT INTO character_mail(recipient_id,sender_id,sender_label,subject,body,attachment) VALUES($1,$2,$3,$4,$5,$6::jsonb) RETURNING id,created_at',[recipientId,senderId,senderLabel,subject,body,attachment===null?null:JSON.stringify(attachment)]);
+ if(senderId!==null&&(typeof senderId!=='string'||!uuid.test(senderId))||!mailKinds.includes(kind))throw Error('invalid_request');
+ const {rows:[message]}=await client.query('INSERT INTO character_mail(recipient_id,sender_id,sender_label,subject,body,attachment,kind) VALUES($1,$2,$3,$4,$5,$6::jsonb,$7) RETURNING id,created_at',[recipientId,senderId,senderLabel,subject,body,attachment===null?null:JSON.stringify(attachment),kind]);
  return message;
 }
 
@@ -32,7 +55,8 @@ export async function sendPlayerMail(pool,accountId,id,input){
  const subject=chatText(input?.subject),body=typeof input?.body==='string'?input.body.trim():'';
  // Treść może mieć nowe linie i tabulatory; inne znaki sterujące (np. NUL) odrzuciłaby baza.
  if(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u202A-\u202E\u2066-\u2069]/.test(body))throw Error('invalid_request');
- if(typeof id!=='string'||!uuid.test(id)||typeof input?.recipientId!=='string'||!uuid.test(input.recipientId)||!subject||subject.length>100||!body||body.length>2000)throw Error('invalid_request');
+ const toSupport=input?.support===true;
+ if(typeof id!=='string'||!uuid.test(id)||(!toSupport&&!(typeof input?.recipientId==='string'&&uuid.test(input.recipientId))&&!(typeof input?.recipientName==='string'&&input.recipientName.trim().length>=1&&input.recipientName.length<=64))||!subject||subject.length>100||!body||body.length>2000)throw Error('invalid_request');
  const c=await pool.connect();
  try{
   await c.query('BEGIN');
@@ -41,10 +65,18 @@ export async function sendPlayerMail(pool,accountId,id,input){
   const {rows:[own]}=await c.query('SELECT name FROM characters WHERE id=$1 AND account_id=$2 AND deleted_at IS NULL',[id,accountId]);
   if(!own)throw Error('not_found');
   if(account?.muted)throw Error('chat_muted');
-  if(input.recipientId.toLowerCase()===id.toLowerCase()||!(await c.query('SELECT 1 FROM characters WHERE id=$1 AND deleted_at IS NULL',[input.recipientId])).rowCount)throw Error('invalid_request');
-  const {rows:[sent]}=await c.query("SELECT count(DISTINCT m.created_at)::int AS n FROM character_mail m JOIN characters s ON s.id=m.sender_id WHERE (s.account_id=$1 OR s.deleted_account_id=$1) AND m.created_at>now()-interval '1 minute'",[accountId]);
+  let recipientId=null;
+  if(!toSupport){
+   recipientId=input.recipientId?input.recipientId.toLowerCase():(await c.query('SELECT id FROM characters WHERE lower(name)=lower($1) AND deleted_at IS NULL',[input.recipientName.trim()])).rows[0]?.id;
+   if(!recipientId||!(await c.query('SELECT 1 FROM characters WHERE id=$1 AND deleted_at IS NULL',[recipientId])).rowCount)throw Error('not_found');
+   if(recipientId===id.toLowerCase())throw Error('invalid_request');
+   // Do postaci twórcy gry nie pisze się prywatnie (od tego jest Support).
+   if((await c.query("SELECT 1 FROM characters ch JOIN account_roles r ON r.account_id=ch.account_id WHERE ch.id=$1 AND r.role='admin'",[recipientId])).rowCount)throw Error('mail_blocked');
+  }
+  const {rows:[sent]}=await c.query("SELECT (SELECT count(DISTINCT m.created_at) FROM character_mail m JOIN characters s ON s.id=m.sender_id WHERE (s.account_id=$1 OR s.deleted_account_id=$1) AND m.created_at>now()-interval '1 minute')::int+(SELECT count(*) FROM support_mail m JOIN characters s ON s.id=m.sender_id WHERE s.account_id=$1 AND m.created_at>now()-interval '1 minute')::int AS n",[accountId]);
   if(sent.n>=5)throw Error('rate_limited');
-  await deliverMail(c,{recipientId:input.recipientId,senderId:id,senderLabel:own.name,subject,body});
+  if(toSupport)await c.query('INSERT INTO support_mail(sender_id,sender_label,subject,body) VALUES($1,$2,$3,$4)',[id,own.name,subject,body]);
+  else await deliverMail(c,{recipientId,senderId:id,senderLabel:own.name,subject,body});
   await c.query('COMMIT');return {sent:true};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
