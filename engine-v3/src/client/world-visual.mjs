@@ -45,17 +45,28 @@ export function mapSeal(ctx,x,y,radius,color){
 // Tytuł nad nickiem, w kolorze ustawionym w kreatorze; ciemny obrys trzyma czytelność na jasnej trawie.
 export function titleBadge(ctx,title,color,x,y){
  ctx.save();ctx.font='700 12px Georgia, serif';ctx.textAlign='center';ctx.textBaseline='alphabetic';
- ctx.lineJoin='round';ctx.lineWidth=3;ctx.strokeStyle='#07111fe6';ctx.strokeText(title,x,y);
- ctx.fillStyle=/^#[0-9a-f]{6}$/i.test(color??'')?color:'#ffe1a4';ctx.fillText(title,x,y);ctx.restore();
+ const fill=/^#[0-9a-f]{6}$/i.test(color??'')?color:'#ffe1a4';
+ // Ciemny kolor (np. czarny „Twórca”) dostaje jasny obrys, bo ciemny obrys by go zjadł.
+ const dark=parseInt(fill.slice(1,3),16)*.3+parseInt(fill.slice(3,5),16)*.59+parseInt(fill.slice(5,7),16)*.11<70;
+ ctx.lineJoin='round';ctx.lineWidth=3;ctx.strokeStyle=dark?'#fff0cef2':'#07111fe6';ctx.strokeText(title,x,y);
+ ctx.fillStyle=fill;ctx.fillText(title,x,y);ctx.restore();
 }
-export function mapBadge(ctx,label,x,y){
+// gm: fioletowy, pulsujący napis „GM” przed nickiem osoby z administracji.
+export function mapBadge(ctx,label,x,y,{gm=false,time=0}={}){
  ctx.save();
  ctx.font='600 11px Georgia, serif';
- const half=Math.ceil(ctx.measureText(label).width/2)+7;
+ const gmWidth=gm?Math.ceil(ctx.measureText('GM ').width)+2:0;
+ const half=Math.ceil((ctx.measureText(label).width+gmWidth)/2)+7;
  ctx.beginPath();ctx.roundRect(x-half,y-12,half*2,17,4);
  ctx.fillStyle='#0a1729ed';ctx.fill();ctx.strokeStyle='#c9a56d';ctx.lineWidth=1;ctx.stroke();
- ctx.fillStyle='#fff0ce';ctx.textAlign='center';ctx.textBaseline='alphabetic';
- ctx.fillText(label,x,y);
+ ctx.textBaseline='alphabetic';
+ if(gm){
+  const start=x-half+7;
+  ctx.textAlign='left';ctx.font='800 11px Georgia, serif';
+  ctx.shadowColor='#c77dff';ctx.shadowBlur=5+4*Math.sin(time/280);ctx.fillStyle='#d9a0ff';
+  ctx.fillText('GM',start,y);ctx.fillText('GM',start,y);ctx.shadowBlur=0;
+  ctx.font='600 11px Georgia, serif';ctx.fillStyle='#fff0ce';ctx.fillText(label,start+gmWidth,y);
+ }else{ctx.fillStyle='#fff0ce';ctx.textAlign='center';ctx.fillText(label,x,y);}
  ctx.restore();
 }
 

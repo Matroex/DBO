@@ -22,6 +22,12 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-17 — Claude — nick na mapie bez poziomu, fioletowe „GM” dla administracji, tytuł „Twórca”
+- Podpis postaci na mapie (play.mjs, src/client/world-visual.mjs mapBadge) pokazuje już tylko nick, bez poziomu.
+- Osoby z rolą gm lub admin mają przed nickiem fioletowy, pulsujący napis „GM” (flaga gm w profilu postaci service.mjs i w liście graczy world-presence.mjs).
+- Migracja 140: przedmiot-tytuł title-tworca (czarny #000000) oraz triggery: rola admin (uprawnienia panelu twórcy) nadaje tytuł wszystkim postaciom konta (aktywny, jeśli postać nie ma innego), nowe postacie takiego konta też go dostają, odebranie roli zabiera tytuł. Czarny tytuł na mapie dostaje jasny obrys (titleBadge).
+- Testy: test/creator-title-db.integration.mjs (w grupie z idle-vitals), atrapa zawartości w studio-runtime-db dostała tytuł title-tworca, bo konta admin z innych testów już go mają.
+
 ### 2026-12-17 — Claude — ranking: pole szukania i kategoria w jednej linii
 - engine-atlas.css: pola rankingu mają tę samą wysokość (38 px) i pozycję; ukryty <select> nie zajmuje miejsca.
 

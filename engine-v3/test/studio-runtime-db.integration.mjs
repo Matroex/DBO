@@ -18,6 +18,8 @@ test('runtime compatibility SQL recognizes both equipment sets and missing conte
   await c.query('CREATE TEMP TABLE characters(race_id text) ON COMMIT DROP');
   await c.query('CREATE TEMP TABLE character_quest_progress(quest_id text,completed boolean DEFAULT false) ON COMMIT DROP');
   const revision=randomUUID();
+  // Konta admin z innych testów mają już tytuł Twórca (migracja 140), więc atrapa zawartości też go zna.
+  await c.query("INSERT INTO content_definitions VALUES($1,'item','title-tworca','{\"slot\":\"tytul\",\"stackable\":false,\"qualityIds\":[\"common\"],\"base\":{}}')",[revision]);
   await c.query("INSERT INTO content_definitions VALUES($1,'item','weapon',$2),($1,'race','saiyan','{}'),($1,'technique','beam','{}'),($1,'quest','journey','{}')",[revision,JSON.stringify({slot:'bron',stackable:false,qualityIds:['common']})]);
   await c.query("INSERT INTO inventory_items VALUES('weapon','common',1,'main:bron'),('weapon','common',1,'pvp:bron')");
   await c.query("INSERT INTO characters VALUES('saiyan')");

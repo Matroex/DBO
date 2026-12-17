@@ -2741,10 +2741,10 @@ function renderWorldOverview(){
    if(!player||!worldForms.draw(ctx,dashSprite,frame,facing,time))ctx.drawImage(dashSprite,frame*80,facing*96,80,96,-20,-34,40,50);
    ctx.restore();
   }
-  // Własna postać ma ten sam podpis co inni: nick z poziomem, a nad nim aktywny tytuł.
+  // Własna postać ma ten sam podpis co inni: nick (u administracji z fioletowym „GM”), a nad nim aktywny tytuł.
   const who=player?view?.profile:point;
   if(who?.name){
-   mapBadge(ctx,who.name+' · '+who.level,point.x,point.y-40);
+   mapBadge(ctx,who.name,point.x,point.y-40,{gm:Boolean(who.gm),time});
    const title=who.title;if(title)titleBadge(ctx,title,player?who.title_color:who.titleColor,point.x,point.y-56);
   }
  }
