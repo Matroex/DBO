@@ -597,7 +597,7 @@ function creatorItemCategories(id,data){
  const containers=definitions.find(d=>d.kind==='combat_rules'&&d.id==='usable_items')?.data?.containers??{};
  return itemCategories(id,{...data,usable:Object.hasOwn(containers,id)});
 }
-function itemChanged(){renderItemCategory();invalidateItemPreview();renderSelectedArt();itemDirty=true;review=null;el('auditPanel').hidden=true;controls();}
+function itemChanged(){renderTitleColor();renderItemCategory();invalidateItemPreview();renderSelectedArt();itemDirty=true;review=null;el('auditPanel').hidden=true;controls();}
 function itemList(){
  const search=el('itemSearch').value.trim().toLowerCase(),filter=el('itemFilter').value;
  const rows=itemRows().filter(d=>(!filter||creatorItemCategories(d.id,d.data).includes(filter))&&(!search||(d.id+' '+d.data.name).toLowerCase().includes(search)));
@@ -655,19 +655,24 @@ function renderItemCategory(){
  select.value=item?.category??'pvm';
  el('editItemCategories').textContent=creatorItemCategories(itemSelected??el('editItemId').value,item).map(category=>itemCategoryLabels[category]).join(' / ');
 }
+function renderTitleColor(){
+ const title=itemWorking?.slot==='tytul';el('titleColorBox').hidden=!title;if(!title)return;
+ const color=itemWorking.titleColor??'#ffe1a4';el('editTitleColor').value=color.toLowerCase();
+ el('titleColorPreview').textContent=itemWorking.name||'Tytuł';el('titleColorPreview').style.color=color;
+}
 function renderItemEditor(){
  const d=itemWorking;
  const races=allowedItemRaces(d);
  for(const option of el('editItemRace').options)option.selected=races.length?races.includes(option.value):!option.value;
  for(const [id,value] of Object.entries({editItemId:itemSelected??'',editItemName:d?.name??'',editItemSlot:d?.slot??'bron',editItemStack:String(d?.stackable??false),editItemLevel:d?.requiredLevel??1,editItemImage:d?.image??'',editItemDescription:d?.description??'',editItemSell:d?.sell??'',editItemSellable:d?.sellable===false?'false':''}))el(id).value=value;
- renderItemCategory();renderItemQualities();renderItemBonuses();renderSelectedArt();renderItemArtGrid();invalidateItemPreview();
+ renderItemCategory();renderItemQualities();renderItemBonuses();renderSelectedArt();renderItemArtGrid();invalidateItemPreview();renderTitleColor();
 }
 function itemControls(){
  const locked=busy||!editable()||!itemWorking;
  for(const id of ['itemSearch','itemFilter','itemSelect'])el(id).disabled=busy;
  el('itemNew').disabled=el('titleNew').disabled=busy||!editable();
  el('editItemCategory').disabled=locked||!!itemSelected;
- for(const id of ['editItemId','editItemName','editItemSlot','editItemStack','editItemLevel','editItemRace','editItemImage','editItemDescription','editItemSell','editItemSellable','editItemDefaultQuality','editItemBonusKey','editItemAddBonus'])el(id).disabled=locked||(['editItemId','editItemSlot','editItemStack'].includes(id)&&!!itemSelected);
+ for(const id of ['editItemId','editItemName','editItemSlot','editItemStack','editItemLevel','editItemRace','editItemImage','editItemDescription','editItemSell','editItemSellable','editItemDefaultQuality','editItemBonusKey','editItemAddBonus','editTitleColor'])el(id).disabled=locked||(['editItemId','editItemSlot','editItemStack'].includes(id)&&!!itemSelected);
  for(const input of el('editItemQualities').querySelectorAll('input'))input.disabled=locked||input.dataset.fixed==='true';
  for(const input of el('editItemBonuses').querySelectorAll('input,button'))input.disabled=locked;
  el('itemArtFile').disabled=locked;el('itemArtUpload').disabled=locked;el('itemArtSearch').disabled=busy;for(const button of el('itemArtGrid').querySelectorAll('button'))button.disabled=locked;
@@ -710,6 +715,7 @@ el('editItemCategory').onchange=()=>{
  itemChanged();
 };
 el('editItemId').oninput=itemChanged;
+el('editTitleColor').oninput=()=>{if(!itemWorking)return;itemWorking.titleColor=el('editTitleColor').value;itemChanged();};
 el('editItemSell').oninput=()=>{if(!itemWorking)return;const n=el('editItemSell').valueAsNumber;if(el('editItemSell').value)itemWorking.sell=n;else delete itemWorking.sell;itemChanged();};
 el('editItemSellable').oninput=()=>{if(!itemWorking)return;if(el('editItemSellable').value)itemWorking.sellable=false;else delete itemWorking.sellable;itemChanged();};
 el('editItemBonusKey').onchange=()=>{el('editItemCustomKey').hidden=el('editItemBonusKey').value!=='__custom';};

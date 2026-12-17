@@ -5116,22 +5116,33 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 .character-profile-layout h2.profile-level span{padding:5px 18px;border:1px solid #f0b357;border-radius:999px;background:linear-gradient(180deg,#6f3e1f,#2a2626);color:#fff2d3;font:700 15px/1.2 Georgia,serif;box-shadow:inset 0 0 0 1px #d88931,0 0 8px #f28a3122}
 .character-profile-layout .profile-location{margin-top:clamp(16px,9vh,88px)}
 
-/* Ustawienia: menu z lewej, treść z prawej. */
-#game #pageBody>section.settings-page:not([hidden]){display:grid;grid-template-columns:minmax(190px,280px) minmax(0,1fr);gap:14px;align-items:stretch;min-height:65vh}
-.settings-menu,.settings-body{padding:14px;border:1px solid #38556c;border-radius:6px;background:linear-gradient(180deg,#152c45,#0b1b2d)}
-.settings-menu{display:flex;flex-direction:column;gap:6px}
-.settings-menu button,.settings-menu a{padding:9px 12px;border:1px solid #95663c;border-radius:3px;background:#10233a;color:#ffe1a4;font:700 14px/1.3 Georgia,serif;text-align:left;text-decoration:none;cursor:pointer}
-.settings-menu button[aria-pressed=true]{border-color:#f29a37;background:#5a3f22}
-.settings-body h3{color:#ffe1a4;margin:0 0 10px}.settings-body h3~h3{margin-top:26px}.settings-body h4{margin:0 0 6px;color:#f3d399}
-.settings-body button,.settings-body select,.settings-body input{padding:7px 14px;border:1px solid #95663c;border-radius:3px;background:#10233a;color:#ffe1a4;font:inherit}
-.settings-body button{cursor:pointer}
-.settings-avatar{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap;margin-bottom:10px}
-#settingsAvatar{width:170px;height:170px;border-radius:6px;flex:0 0 auto;overflow:hidden}
+/* Ustawienia w oprawie gry: te same ramki, nagłówki i przyciski co na profilu postaci. */
+#game #pageBody>section.settings-page:not([hidden]){display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:14px;align-items:stretch;min-height:65vh;padding:0;border:0;background:none}
+.settings-menu,.settings-body{position:relative;padding:14px 16px 18px;border:16px solid transparent;border-image:url('/engine-art/ui/dojo-controls/planner-frame-clean.webp') 16 stretch;background:linear-gradient(180deg,#152c45 0%,#0e2238 24%,#0b1b2d 64%,#091625 100%)}
+.settings-menu{display:flex;flex-direction:column;gap:8px}
+.settings-menu button,.settings-menu a{display:block;box-sizing:border-box;width:100%;margin:0;padding:13px 16px;border:1px solid #6f849d;border-radius:8px;background:linear-gradient(180deg,#1d3654,#10233a 58%,#0c1c30);box-shadow:inset 0 0 0 1px #0a1627;color:#f7ecd9;font:700 16px/1.2 Georgia,serif;text-align:left;text-decoration:none;text-shadow:0 1px 2px #000;cursor:pointer}
+.settings-menu button:hover,.settings-menu a:hover{border-color:#f0b357;color:#fff2d3}
+.settings-menu button[aria-pressed=true]{border-color:#ffb44f;background:linear-gradient(180deg,#b9732c,#7a431b 82%,#653413);box-shadow:inset 0 0 0 1px #eca352,0 0 12px #f0892e45;color:#fff8ea}
+.settings-body h3{margin:0 0 14px;padding:2px 2px 10px;color:#ffe1a4;font:700 clamp(19px,1.5vw,24px)/1.1 Georgia,serif;text-shadow:0 2px 3px #000;background:linear-gradient(90deg,#f29a37,#95663c 42%,transparent 88%) left bottom/100% 2px no-repeat}
+.settings-body h3~h3{margin-top:28px}
+.settings-body h4{margin:0 0 8px;color:#f3d399;font:700 15px Georgia,serif}
+.settings-body p,.settings-body label{color:#dbe7ef;font-size:14px}
+.settings-body button{min-height:38px;padding:8px 22px;border:1px solid #ffb44f;border-radius:8px;background:linear-gradient(180deg,#d98d35,#a55418 82%,#8d4510);box-shadow:inset 0 0 0 1px #eca352,0 0 10px #f0892e30;color:#fff8ea;font:700 15px/1.1 Georgia,serif;text-shadow:0 1px 2px #000;cursor:pointer}
+.settings-body button:hover{filter:brightness(1.1)}
+#avatarRemove{border-color:#8a9aac;background:linear-gradient(180deg,#44566b,#26374a 82%,#1d2b3b);box-shadow:inset 0 0 0 1px #0a1627}
+.settings-body select,.settings-body input{width:100%;min-height:40px;padding:8px 12px;border:1px solid #95663c;border-radius:8px;background:linear-gradient(180deg,#10233a,#0a1727);box-shadow:inset 0 2px 6px #0009;color:#ffe1a4;font:600 15px Georgia,serif}
+.settings-body select:focus,.settings-body input:focus{outline:none;border-color:#ffb44f}
+.settings-body option{background:#10233a;color:#ffe1a4}
+.settings-body label{display:grid;gap:6px;max-width:420px}
+.settings-avatar{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap;margin-bottom:12px}
+#settingsAvatar{width:170px;height:170px;border:2px solid #efa13d;border-radius:10px;box-shadow:inset 0 0 0 1px #814516,0 0 10px #f49a3855;flex:0 0 auto;overflow:hidden}
 #settingsAvatar img{width:100%;height:100%;object-fit:contain}
-.settings-avatar p{max-width:260px;margin:0;padding:10px;border:1px solid #38556c;border-radius:4px;color:#c6d8e7}
-.settings-body .avatar-actions{justify-content:flex-start;display:flex;gap:8px}
-.settings-title{display:grid;grid-template-columns:minmax(200px,360px) minmax(200px,1fr);gap:18px;align-items:start}
-.settings-title>div{border:1px solid #38556c;border-radius:4px;padding:10px;min-height:90px}.settings-title p{margin:2px 0}
+.settings-avatar p,.settings-title>div{margin:0;padding:12px;border:1px solid #567290;border-radius:10px;background:linear-gradient(180deg,#102338,#0b1b2d);box-shadow:inset 0 0 0 1px #0a1624}
+.settings-avatar p{max-width:280px}
+.settings-body .avatar-actions{justify-content:flex-start;display:flex;gap:10px;margin:0}
+.settings-title{display:grid;grid-template-columns:minmax(220px,380px) minmax(220px,1fr);gap:18px;align-items:start}
+.settings-title>div{min-height:96px}.settings-title p{margin:3px 0}
+#renameForm input{width:min(320px,100%)}
 #renameForm{display:flex;gap:8px;flex-wrap:wrap}
 @media(max-width:760px){#game #pageBody>section.settings-page:not([hidden]),.settings-title{grid-template-columns:1fr}}
 
@@ -5177,3 +5188,16 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 .character-profile-layout .profile-worn .eq-slot.profile-eq-slot .slot-name{font-size:clamp(8px,.7vw,12px)}
 /* Wyższy ekran ma zapas pod profilem, więc sylwetka (i pola) rośnie. */
 @media(min-height:780px){.character-profile-layout .profile-worn .eq-doll{width:min(100%,450px,calc((100vh - 320px) * .506))}.dbi-ranking-profile .character-profile-layout .profile-worn .eq-doll{width:min(100%,450px,calc((100vh - 170px) * .506))}}
+
+#gameTip{position:fixed;z-index:2147483000;transform:translate(-50%,-100%);display:grid;gap:2px;justify-items:center;padding:6px 12px;border:1px solid #c3995a;border-radius:6px;background:linear-gradient(180deg,#18314b,#0c1c30);box-shadow:0 6px 18px #000a,inset 0 0 0 1px #0a1627;pointer-events:none;white-space:nowrap}
+#gameTip strong{color:#ffe1a4;font:700 14px Georgia,serif}
+#gameTip span{color:#c6d8e7;font:12px system-ui}
+/* Spokojniejsze liczby i nazwy, lokacja na zielono, bez ikonki przy technikach. */
+.character-profile-layout .profile-attribute strong{font-size:14px}
+.character-profile-layout .profile-facts .profile-attribute strong{font-size:13px}
+.character-profile-layout .profile-location strong{color:#8ff0a4;font-size:14px}
+.character-profile-layout .profile-skills h3::before{content:none}
+/* Pasek aktywności: znika w bezczynności, wypełnia się na pomarańczowo razem z czasem. */
+.hud-activity[hidden]{display:none}
+.sketch-hud .sk-extra{justify-content:flex-end}
+.hud-activity[data-kind] #hudActivityFill{background-image:repeating-linear-gradient(45deg,#a55418 0 10px,#c8782a 10px 20px)}

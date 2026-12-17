@@ -6,7 +6,7 @@ const published="JOIN content_revisions r ON r.status='published' JOIN content_d
 export async function characterTitles(pool,accountId,id){
  if(typeof id!=='string'||!uuid.test(id))throw Error('invalid_request');
  if(!(await pool.query('SELECT 1 FROM characters WHERE id=$1 AND account_id=$2',[id,accountId])).rowCount)throw Error('not_found');
- const {rows}=await pool.query(`SELECT t.title_id AS id,d.data->>'name' AS name,COALESCE(d.data->'base','{}'::jsonb) AS bonuses,t.active FROM character_titles t ${published} WHERE t.character_id=$1 ORDER BY lower(d.data->>'name'),t.title_id`,[id]);
+ const {rows}=await pool.query(`SELECT t.title_id AS id,d.data->>'name' AS name,d.data->>'titleColor' AS color,COALESCE(d.data->'base','{}'::jsonb) AS bonuses,t.active FROM character_titles t ${published} WHERE t.character_id=$1 ORDER BY lower(d.data->>'name'),t.title_id`,[id]);
  return {titles:rows};
 }
 export async function chooseTitle(pool,accountId,id,titleId){
@@ -25,9 +25,9 @@ export async function chooseTitle(pool,accountId,id,titleId){
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  return characterTitles(pool,accountId,id);
 }
-export async function activeTitleName(db,id){
- const {rows:[row]}=await db.query(`SELECT d.data->>'name' AS name FROM character_titles t ${published} WHERE t.character_id=$1 AND t.active`,[id]);
- return row?.name??null;
+export async function activeTitle(db,id){
+ const {rows:[row]}=await db.query(`SELECT d.data->>'name' AS name,d.data->>'titleColor' AS color FROM character_titles t ${published} WHERE t.character_id=$1 AND t.active`,[id]);
+ return row??null;
 }
 export function titlesHandler(auth,pool){
  return async(req,path)=>{

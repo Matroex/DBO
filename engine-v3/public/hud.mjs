@@ -17,7 +17,7 @@ export function currentActivity(view,world,now=Date.now(),labels={}){
  if(b?.status==='running'){
   // Walka ma limit (domyślnie 12 h) liczony od startu; wieża ręczna nie ma go w danych.
   const left=b.maxDurationMs&&!b.manualTower?b.started+b.maxDurationMs-now:null;
-  return {kind:'battle',text:'Walka',time:left===null?'trwa':clock(left),progress:left===null?1:Math.max(0,Math.min(1,1-left/b.maxDurationMs)),button:'Zakończ'};
+  return {kind:'battle',text:'Walka',time:left===null?'trwa':clock(left),progress:left===null?0:Math.max(0,Math.min(1,1-left/b.maxDurationMs)),button:'Zakończ'};
  }
  if(b?.status==='finished'&&!b.lootClaimed&&b.pendingLoot?.length)return {kind:'loot',text:'Walka zakończona',time:'łup czeka',progress:1,button:'Odbierz'};
  return {kind:'idle',text:'Postać odpoczywa',time:'',progress:0,button:''};
@@ -27,7 +27,7 @@ export function initHud({api,characterId,view,world,labels,onActivity,showPage})
  setInterval(()=>{
   if(!characterId())return;
   const a=currentActivity(view(),world(),Date.now(),labels);
-  $('hudActivity').dataset.kind=a.kind;
+  $('hudActivity').dataset.kind=a.kind;$('hudActivity').hidden=a.kind==='idle';
   $('hudActivityText').textContent=a.text;$('hudActivityTime').textContent=a.time;
   $('hudActivityFill').style.width=Math.round(a.progress*100)+'%';
   const button=$('hudActivityButton');button.hidden=!a.button;

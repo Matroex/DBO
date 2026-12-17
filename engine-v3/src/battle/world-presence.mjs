@@ -26,10 +26,11 @@ export function worldPresenceHandler(auth,pool){
    await c.query(`INSERT INTO character_world_presence(account_id,character_id,token_hash)
     VALUES($1,$2,$3) ON CONFLICT(account_id) DO UPDATE SET character_id=excluded.character_id,token_hash=excluded.token_hash,seen_at=clock_timestamp()
     WHERE character_world_presence.character_id<>excluded.character_id OR character_world_presence.token_hash<>excluded.token_hash OR character_world_presence.seen_at<clock_timestamp()-interval '1 second'`,[account.id,self.id,session.token_hash]);
-   const {rows:peers}=await c.query(`SELECT h.id,h.name,h.level,h.race_id AS "raceId",l.position_x AS x,l.position_y AS y
+   const {rows:peers}=await c.query(`SELECT h.id,h.name,h.level,h.race_id AS "raceId",l.position_x AS x,l.position_y AS y,title.name AS title,title.color AS "titleColor"
     FROM character_world_presence p JOIN sessions s ON s.token_hash=p.token_hash AND s.account_id=p.account_id
     JOIN characters h ON h.id=p.character_id AND h.account_id=p.account_id
     JOIN character_world_location l ON l.character_id=h.id
+    LEFT JOIN LATERAL (SELECT d.data->>'name' AS name,d.data->>'titleColor' AS color FROM character_titles t JOIN content_revisions r ON r.status='published' JOIN content_definitions d ON d.revision_id=r.id AND d.kind='item' AND d.definition_id=t.title_id WHERE t.character_id=h.id AND t.active) title ON true
     WHERE p.account_id<>$1 AND p.seen_at>clock_timestamp()-($5::int*interval '1 second') AND s.expires_at>now()
     AND l.map_id=$2 AND l.position_x BETWEEN $3::double precision-$6 AND $3::double precision+$6 AND l.position_y BETWEEN $4::double precision-$6 AND $4::double precision+$6
     AND (l.position_x-$3::double precision)^2+(l.position_y-$4::double precision)^2<=$6::double precision^2

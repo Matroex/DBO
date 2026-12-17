@@ -9,7 +9,7 @@ import {characterInbox,markMailRead,claimMailAttachment,sendPlayerMail} from '..
 import {publicCharacterProfile,publicGuild} from '../src/character/ranking-http.mjs';
 import {characterFriends,changeFriend} from '../src/character/friends.mjs';
 import {renameCharacter,renameInfo} from '../src/character/rename.mjs';
-import {chooseTitle,activeTitleName} from '../src/character/titles.mjs';
+import {chooseTitle,activeTitle} from '../src/character/titles.mjs';
 import {openUsableItem} from '../src/inventory/usable-items.mjs';
 import {loadPlayerSnapshot} from '../src/battle/player-snapshot.mjs';
 import {grantGmItem} from '../src/character/gm-items.mjs';
@@ -213,7 +213,7 @@ test('a title item unlocks for good, only one is active and it adds its bonuses'
   assert.equal(await strength(),before,'sam odblokowany tytuł nic nie daje');
   await c.query('UPDATE character_titles SET active=true WHERE character_id=$1',[hero.id]);
   assert.equal(await strength(),before+7);
-  assert.equal(await activeTitleName(c,hero.id),'Testowy Wojownik');
+  assert.deepEqual(await activeTitle(c,hero.id),{name:'Testowy Wojownik',color:null});
   await c.query('ROLLBACK');
   await assert.rejects(chooseTitle(pool,account.id,hero.id,'tytul-test'),/title_missing/);
   assert.deepEqual((await chooseTitle(pool,account.id,hero.id,null)).titles,[]);

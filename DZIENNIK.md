@@ -22,6 +22,10 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-17 — Claude — poprawki po uwagach: avatar, pasek, tytuły z kolorem, dymek, Ustawienia
+- Avatar w cudzym profilu wypełnia ramkę; dymek przyjaciela w stylu gry; mniejsze liczby, zielona lokacja; pasek znika w bezczynności; kolor tytułu w kreatorze (przyciski na górze Przedmiotów) i tytuł nad nickiem na mapie; Ustawienia w oprawie gry.
+- npm test 587/587, testy bazy 54/54, test przeglądarkowy 1/1, obejrzane na podglądzie.
+
 ### 2026-12-17 — Claude — rękawice na dłoni, Chi i Symbol w górnych rogach
 - engine-atlas.css; sprawdzone na podglądzie (nic się nie nakłada).
 

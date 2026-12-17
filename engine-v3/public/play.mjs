@@ -3,7 +3,7 @@ import {itemCategoryLabels,itemCategories,fitsEquipmentSet,planSources,equipment
 import {displayNumber} from './display-number.mjs';
 import {confirmClick} from '/confirm-click.mjs';
 import '/world-renderer.mjs';
-import {drawWorldGround,drawWorldScenery,drawWorldMarker,mapBadge,questMarkPosition} from '/world-visual.mjs';
+import {drawWorldGround,drawWorldScenery,drawWorldMarker,mapBadge,titleBadge,questMarkPosition} from '/world-visual.mjs';
 import {createPlayerApi} from '/player-api.mjs';
 import {initAccount} from '/account.mjs';
 import {initChat} from '/chat.mjs';
@@ -511,8 +511,9 @@ $('gmMailForm').onsubmit=async e=>{
 let rankingProfileRequest=0;
 // Podgląd profilu z rankingu jak dbiOpenRankProfile w main: nakładka z profilem postaci tylko do odczytu.
 let rankingOverlayKey=null;
-function closeProfileWindows(){for(const overlayId of ['dbiGuildCard','dbiMessage'])document.getElementById(overlayId)?.remove();}
+function closeProfileWindows(){hideGameTip();for(const overlayId of ['dbiGuildCard','dbiMessage'])document.getElementById(overlayId)?.remove();}
 function closeRankingProfile(){
+ hideGameTip();
  rankingProfileRequest++;hideItemPopups();
  document.getElementById('dbiRankModal')?.remove();
  if(rankingOverlayKey){document.removeEventListener('keydown',rankingOverlayKey);rankingOverlayKey=null;}
@@ -528,10 +529,10 @@ function profileLayout(p,{own=false}={}){
  const facts=el('div','profile-facts');
  const guildTag=p.guild_id?button('['+(p.guild_tag??p.guild_name)+']',()=>void openGuildCard(p.guild_id),'guild-link'):'[Brak]';
  if(p.guild_id)guildTag.title=p.guild_name;
- facts.append(row('Rasa',p.race_name??p.race_id??'—'),row('Ranga',p.title??'[Brak]'),row('Gildia',guildTag));
+ facts.append(row('Rasa',p.race_name??p.race_id??'—'),row('Ranga',titleText(p.title,p.titleColor)),row('Gildia',guildTag));
  // Kwadrat z avatarami; nick w dymku, kliknięcie otwiera profil.
  const friends=el('div','profile-friends'),grid2=el('div','profile-friend-grid');
- const face=f=>{const b=button('',()=>void openProfile(f.id),'profile-friend'),box=el('span','character-avatar-fallback');showAvatar(box,f);b.title=f.name+' · poziom '+f.level;b.setAttribute('aria-label',f.name);b.append(box);return b;};
+ const face=f=>{const b=button('',()=>void openProfile(f.id),'profile-friend'),box=el('span','character-avatar-fallback');showAvatar(box,f);b.setAttribute('aria-label',f.name+', poziom '+f.level);b.append(box);gameTip(b,f.name,'Poziom '+f.level);return b;};
  for(const f of p.friends??[])grid2.append(face(f));
  if(own&&p.incoming?.length){
   const list=el('div','profile-invites');list.append(el('h3','','Zaproszenia'));
@@ -620,7 +621,8 @@ async function refreshTitles(chosen){
   select.replaceChildren(new Option('Brak tytułu',''),...titles.map(t=>new Option(t.name,t.id)));select.value=active?.id??'';
   select.onchange=()=>void refreshTitles(select.value||null);
   const lines=Object.entries(active?.bonuses??{}).map(([key,value])=>{const line=document.createElement('p');line.textContent=(titleStatNames[key]??key)+' '+(value>0?'+':'')+displayNumber(value);return line;});
-  if(!lines.length){const line=document.createElement('p');line.textContent=active?'Ten tytuł nie daje premii.':titles.length?'Wybierz tytuł z listy.':'Nie masz jeszcze żadnego tytułu.';lines.push(line);}
+  if(active){const head=document.createElement('p'),name=document.createElement('strong');name.textContent=active.name;if(active.color)name.style.color=active.color;head.append(name);lines.unshift(head);}
+  if(!active||lines.length===1){const line=document.createElement('p');line.textContent=active?'Ten tytuł nie daje premii.':titles.length?'Wybierz tytuł z listy.':'Nie masz jeszcze żadnego tytułu.';lines.push(line);}
   $('titleStats').replaceChildren(...lines);
   // Premie tytułu zmieniają statystyki, więc widok postaci trzeba pobrać od nowa.
   if(chosen!==undefined&&!busy)void run(refresh);
@@ -655,6 +657,23 @@ $('renameForm').onsubmit=async event=>{
  catch(e){$('renameMessage').textContent={insufficient_funds:'Masz za mało Zeni.',name_taken:'Masz już postać o tej nazwie.',invalid_name:'Nazwa musi mieć od 3 do 20 znaków i różnić się od obecnej.',price_changed:'Cena się zmieniła. Sprawdź ją i spróbuj jeszcze raz.'}[e.message]??'Nie udało się zmienić nazwy: '+e.message;}
  await refreshRename();
 };
+// Dymek w stylu gry zamiast systemowego „title”: pojawia się od razu nad elementem.
+function hideGameTip(){document.getElementById('gameTip')?.remove();}
+function gameTip(target,title,line){
+ const show=()=>{
+  hideGameTip();
+  const tip=document.createElement('div'),name=document.createElement('strong'),info=document.createElement('span');
+  tip.id='gameTip';tip.setAttribute('role','tooltip');name.textContent=title;info.textContent=line;tip.append(name,info);document.body.append(tip);
+  const r=target.getBoundingClientRect(),half=tip.offsetWidth/2;
+  tip.style.left=Math.max(half+4,Math.min(innerWidth-half-4,r.left+r.width/2))+'px';tip.style.top=Math.max(tip.offsetHeight+8,r.top-6)+'px';
+ };
+ target.onpointerenter=target.onfocus=show;target.onpointerleave=target.onblur=hideGameTip;target.addEventListener('click',hideGameTip);
+}
+// Nazwa tytułu w jego kolorze.
+function titleText(name,color){
+ if(!name)return '[Brak]';
+ const span=document.createElement('span');span.textContent=name;if(color)span.style.color=color;return span;
+}
 // Nakładka z jednym oknem; zamyka ją kliknięcie obok okna albo Escape.
 function openOverlay(overlayId,label){
  document.getElementById(overlayId)?.remove();
@@ -701,7 +720,7 @@ function renderOwnProfile(){
  // Przerysowanie tylko przy zmianie danych: inaczej kafelki migają i gubią dymki przy każdym odświeżeniu gry.
  const shown=JSON.stringify(data);
  if(shown===ownProfileShown&&$('ownProfile').firstChild)return;
- ownProfileShown=shown;$('ownProfile').replaceChildren(profileLayout(data,{own:true}));
+ hideGameTip();ownProfileShown=shown;$('ownProfile').replaceChildren(profileLayout(data,{own:true}));
 }
 async function refreshOwnProfile(){
  const character=id();if(!character)return;
@@ -2478,7 +2497,12 @@ function renderWorldOverview(){
    if(!player||!worldForms.draw(ctx,dashSprite,frame,facing,time))ctx.drawImage(dashSprite,frame*80,facing*96,80,96,-20,-34,40,50);
    ctx.restore();
   }
-  if(!player)mapBadge(ctx,point.name+' · '+point.level,point.x,point.y-40);
+  // Własna postać ma ten sam podpis co inni: nick z poziomem, a nad nim aktywny tytuł.
+  const who=player?view?.profile:point;
+  if(who?.name){
+   mapBadge(ctx,who.name+' · '+who.level,point.x,point.y-40);
+   const title=who.title;if(title)titleBadge(ctx,title,player?who.title_color:who.titleColor,point.x,point.y-56);
+  }
  }
  drawWorldScenery(ctx,map,worldImage,renderer,time,true);
  for(const point of points.filter(point=>point.kind==='pickup'))drawWorldMarker(ctx,point,map,worldImage,time);

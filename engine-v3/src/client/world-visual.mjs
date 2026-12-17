@@ -42,6 +42,12 @@ export function mapSeal(ctx,x,y,radius,color){
  ctx.restore();
 }
 
+// Tytuł nad nickiem, w kolorze ustawionym w kreatorze; ciemny obrys trzyma czytelność na jasnej trawie.
+export function titleBadge(ctx,title,color,x,y){
+ ctx.save();ctx.font='700 12px Georgia, serif';ctx.textAlign='center';ctx.textBaseline='alphabetic';
+ ctx.lineJoin='round';ctx.lineWidth=3;ctx.strokeStyle='#07111fe6';ctx.strokeText(title,x,y);
+ ctx.fillStyle=/^#[0-9a-f]{6}$/i.test(color??'')?color:'#ffe1a4';ctx.fillText(title,x,y);ctx.restore();
+}
 export function mapBadge(ctx,label,x,y){
  ctx.save();
  ctx.font='600 11px Georgia, serif';
