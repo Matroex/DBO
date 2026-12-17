@@ -22,6 +22,11 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-17 — Claude — czat według szkicu użytkownika
+- Okno czatu jest większe (domyślnie 560×640, minimum 380×320), a każda wiadomość to osobna ramka: avatar po lewej, po prawej pasek „Nick [skrót gildii]” (u GM plakietka GM, poziom) z czasem po prawej („Dziś o 08:00”, „Wczoraj o 20:00”, starsze z datą), niżej treść. Na dole szerokie pole i Wyślij; licznik znaków i uchwyt na górze usunięte.
+- Przesuwa się za cały górny pasek z kategoriami (Ogólny, Handel, Pomoc, Gildia, Moderacja, ×), nie za jeden punkt. Klucz zapamiętanej pozycji zmieniony na dbo.chat.box2, żeby stary mały rozmiar nie został.
+- public/chat.mjs (row, timeLabel, nagłówek) i engine-atlas.css (blok „Czat”).
+
 ### 2026-12-17 — Claude — usunięty pomarańczowy wykrzyknik przy portrecie
 - Znacznik #hunterMark (wykrzyknik „masz zlecenia u Łowcy głów”) znikł z play.html, engine-atlas.css i play.mjs (funkcja refreshHunterMark, odpytywanie co minutę). Endpoint serwera hunter-status został, bo nic go nie szkodzi.
 

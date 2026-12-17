@@ -90,14 +90,11 @@ export function initChat(api,characterId){
  }
  const moderation=moderationDialog(api,()=>{last='';loadedAt=0;});
  const moderate=make('button',{type:'button',textContent:'Moderacja',hidden:true,onclick:()=>moderation.open()});
- const grip=make('div',{className:'chat-grip',title:'Przeciągnij, aby przesunąć czat'});grip.setAttribute('aria-hidden','true');
- const head=make('header',{},tabs,moderate,close);
- const counter=make('small',{className:'chat-count',textContent:'0 / 200'});
- input.addEventListener('input',()=>{counter.textContent=input.value.length+' / 200';});
- form.insertBefore(counter,form.lastChild);
- const panel=make('section',{id:'chatPanel',hidden:true},grip,head,log,form,status);panel.setAttribute('aria-label','Czat');
+ // Górny pasek z kategoriami służy też do przesuwania okna.
+ const head=make('header',{title:'Przeciągnij za pasek, aby przesunąć czat'},tabs,make('div',{className:'chat-tools'},moderate,close));
+ const panel=make('section',{id:'chatPanel',hidden:true},head,log,form,status);panel.setAttribute('aria-label','Czat');
  // Okno można chwycić za górny pasek i przesunąć w dowolne miejsce ekranu; pozycja i rozmiar są pamiętane.
- const boxKey='dbo.chat.box';
+ const boxKey='dbo.chat.box2';
  const clampBox=()=>{
   if(!panel.style.left)return;
   const rect=panel.getBoundingClientRect();
@@ -113,18 +110,18 @@ export function initChat(api,characterId){
  };
  try{
   const box=JSON.parse(localStorage.getItem(boxKey)??'null');
-  if(box&&Number.isFinite(box.w)&&Number.isFinite(box.h)){panel.style.width=Math.max(300,Math.min(box.w,innerWidth-8))+'px';panel.style.height=Math.max(260,Math.min(box.h,innerHeight-8))+'px';}
+  if(box&&Number.isFinite(box.w)&&Number.isFinite(box.h)){panel.style.width=Math.max(380,Math.min(box.w,innerWidth-8))+'px';panel.style.height=Math.max(320,Math.min(box.h,innerHeight-8))+'px';}
   if(box&&Number.isFinite(box.x)&&Number.isFinite(box.y)){panel.style.left=box.x+'px';panel.style.top=box.y+'px';panel.style.right=panel.style.bottom='auto';}
  }catch{/* uszkodzony zapis: zostaje pozycja domyślna */}
  let dragging=null;
- for(const handle of [grip,head])handle.addEventListener('pointerdown',event=>{
+ for(const handle of [head])handle.addEventListener('pointerdown',event=>{
   if(event.button!==0||event.target.closest('button,input,select'))return;
   const rect=panel.getBoundingClientRect();
   dragging={dx:event.clientX-rect.left,dy:event.clientY-rect.top};
   panel.style.left=rect.left+'px';panel.style.top=rect.top+'px';panel.style.right=panel.style.bottom='auto';
   handle.setPointerCapture(event.pointerId);panel.classList.add('dragging');event.preventDefault();
  });
- for(const handle of [grip,head]){
+ for(const handle of [head]){
   handle.addEventListener('pointermove',event=>{
    if(!dragging)return;
    const rect=panel.getBoundingClientRect();
@@ -148,7 +145,15 @@ export function initChat(api,characterId){
   try{await api.moderate({action:'delete_message',messageId});last='';loadedAt=0;await load();}
   catch(error){status.textContent=moderationErrors[error.message]??text(error);}
  }
- // Wiadomość: avatar (albo pierwsza litera), skrót gildii, nick, poziom i godzina nad treścią.
+ // Wiadomość jako osobna karta: avatar po lewej, po prawej nick [skrót gildii] i czas, niżej treść.
+ const timeLabel=value=>{
+  const when=new Date(value),now=new Date(),day=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime();
+  const at=when.toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'});
+  const start=new Date(when.getFullYear(),when.getMonth(),when.getDate()).getTime();
+  if(start===day)return 'Dziś o '+at;
+  if(start===day-86400000)return 'Wczoraj o '+at;
+  return when.toLocaleDateString('pl-PL')+' o '+at;
+ };
  function row(message,canModerate){
   const avatar=make('span',{className:'chat-avatar'});
   if(message.avatar){const img=make('img',{src:'/avatars/'+encodeURIComponent(message.avatar)+'.png',alt:'',loading:'lazy'});avatar.append(img);}
@@ -157,12 +162,12 @@ export function initChat(api,characterId){
    ?make('button',{type:'button',className:'chat-author',textContent:message.name,onclick:()=>moderation.open(message.characterId)})
    :make('b',{className:'chat-author',textContent:message.name});
   if(canModerate)author.setAttribute('aria-label','Moderuj gracza '+message.name);
-  const meta=make('div',{className:'chat-meta'});
-  if(message.gm)meta.append(make('span',{className:'chat-gm',textContent:'GM'}));
-  if(message.guildTag)meta.append(make('span',{className:'chat-guild',textContent:'['+message.guildTag+']'}));
-  meta.append(author);
-  if(message.level)meta.append(make('span',{className:'chat-level',textContent:'Poz. '+message.level}));
-  meta.append(make('time',{textContent:new Date(message.createdAt).toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'})}));
+  const who=make('div',{className:'chat-who'});
+  if(message.gm)who.append(make('span',{className:'chat-gm',textContent:'GM'}));
+  who.append(author);
+  if(message.guildTag)who.append(make('span',{className:'chat-guild',textContent:'['+message.guildTag+']'}));
+  if(message.level)who.append(make('span',{className:'chat-level',textContent:'Poz. '+message.level}));
+  const meta=make('div',{className:'chat-meta'},who,make('time',{textContent:timeLabel(message.createdAt),dateTime:message.createdAt}));
   const item=make('li',{className:'chat-row'+(message.mine?' mine':'')+(message.gm?' gm':'')},avatar,make('div',{className:'chat-content'},meta,make('p',{className:'chat-text',textContent:message.body})));
   if(canModerate){
    const erase=make('button',{type:'button',className:'chat-delete',textContent:'×',onclick:()=>{if(confirmClick('Usunąć tę wiadomość?'))void remove(message.id);}});
@@ -198,9 +203,9 @@ export function initChat(api,characterId){
   event.preventDefault();
   const body=input.value.trim(),character=characterId();
   if(!body||!character)return;
-  input.value='';counter.textContent='0 / 200';status.textContent='';
+  input.value='';status.textContent='';
   try{await api.sendChat(character,channel,body);loadedAt=0;await load();}
-  catch(error){input.value=body;counter.textContent=body.length+' / 200';status.textContent=text(error);}
+  catch(error){input.value=body;status.textContent=text(error);}
  };
  const show=open=>{panel.hidden=!open;toggle.hidden=open||!shownFor||!enabled;if(open){loadedAt=0;void load();input.focus();}};
  toggle.onclick=()=>show(true);close.onclick=()=>{show(false);toggle.focus();};
