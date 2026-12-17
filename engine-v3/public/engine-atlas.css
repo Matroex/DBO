@@ -5346,3 +5346,25 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 .eq-slot.drop-ready,.inv-tab.drop-ready,[data-loadout].drop-ready{outline:2px solid #7dffb0;outline-offset:-2px;box-shadow:0 0 14px #5dff9a99,inset 0 0 12px #5dff9a55;animation:dropReadyPulse 1s ease-in-out infinite}
 .eq-slot.drop-invalid{opacity:.45}
 @keyframes dropReadyPulse{50%{box-shadow:0 0 22px #5dff9acc,inset 0 0 16px #5dff9a88}}
+/* Skróty (Chmurka, Kaioken, SSJ) tylko w widoku Świat */
+#game:not(.world-view) .quick-slots{display:none!important}
+/* Ranking w oprawie gry */
+.dbi-ranking{border:16px solid transparent;border-image:url('/engine-art/ui/dojo-controls/planner-frame-clean.webp') 16 stretch;border-radius:0;background:linear-gradient(180deg,#152c45 0%,#0e2238 24%,#0b1b2d 64%,#091625 100%);padding:6px 14px 16px;color:#eaf4ff}
+.dbi-ranking h2{font:700 26px Georgia,serif;color:#ffd085;margin:4px 0 18px;padding-bottom:8px;border-bottom:3px solid transparent;border-image:linear-gradient(90deg,#d98d35,#a55418 40%,transparent) 1}
+.dbi-ranking-controls label{color:#ffbf64;font-weight:700;font-size:13px;letter-spacing:.04em}
+.dbi-ranking-controls input,.game-select-button{background:#0b1624;border:1px solid #95663c;border-radius:4px;color:#eaf4ff;padding:10px 12px;font:inherit;font-weight:400;width:100%;text-align:left;box-sizing:border-box}
+.dbi-ranking-controls input:focus,.game-select-button:focus-visible,.game-select.open .game-select-button{outline:none;border-color:#ffb44f;box-shadow:0 0 10px #ffb44f66}
+.game-select{position:relative}
+.game-select-button{cursor:pointer;padding-right:34px;background-image:linear-gradient(45deg,transparent 50%,#ffb44f 50%),linear-gradient(135deg,#ffb44f 50%,transparent 50%);background-position:calc(100% - 18px) 50%,calc(100% - 12px) 50%;background-size:6px 6px;background-repeat:no-repeat}
+.game-select-list{position:absolute;left:0;right:0;top:calc(100% + 3px);z-index:30;max-height:300px;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#95663c #07101b;background:#07101b;border:1px solid #ffb44f;border-radius:4px;box-shadow:0 10px 26px #000c}
+.game-select-list[hidden]{display:none}
+.game-select-list button{display:block;width:100%;text-align:left;border:0;background:transparent;color:#eaf4ff;padding:9px 12px;font:inherit;cursor:pointer}
+.game-select-list button:hover{background:#28445f;color:#fff}
+.game-select-list button.active{background:linear-gradient(180deg,#d98d35,#a55418 82%,#8d4510);color:#fff}
+.dbi-ranking-table th{color:#ffd085;font-family:Georgia,serif;border-bottom:2px solid #b58a4d;background:transparent}
+.dbi-ranking-table td{border-bottom:1px solid #38536a;color:#c9dbe8}
+.dbi-ranking-table tbody tr:hover td{background:#16314a}
+.dbi-ranking-name,.dbi-ranking .guild-link{color:#ffbf64;text-decoration:none;font-weight:700}
+.dbi-ranking-name:hover,.dbi-ranking .guild-link:hover{color:#fff;text-decoration:none}
+.dbi-ranking-footer button{background:linear-gradient(180deg,#d98d35,#a55418 82%,#8d4510);border:1px solid #ffb44f;color:#fff;border-radius:4px;font-weight:700}
+.dbi-ranking-footer button:disabled{opacity:.4;filter:grayscale(.5)}

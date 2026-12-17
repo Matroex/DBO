@@ -183,6 +183,7 @@ function showPage(page,label){
  const crumbGroup=[...menuGroups,['SPOŁECZNOŚĆ',[['Ranking','ranking'],['Handel','market']]]].find(([,entries])=>entries.some(([name,key])=>key===page&&name===label))?.[0];
  $('breadcrumb').textContent=page==='world'?'':({'dragon-balls':'Smocze kule'})[page]??(crumbGroup?crumbGroup+' / '+label.toLocaleUpperCase('pl'):label.toLocaleUpperCase('pl'));
  $('game').classList.toggle('equipment-view',page==='inventory');
+ $('game').classList.toggle('world-view',page==='world');
  syncWorldBattleWindow(world?.battle);
  if(page==='world')queueMicrotask(()=>{void refreshPresence();});
  if(page==='smith')mountSmith();
@@ -905,7 +906,7 @@ async function refreshRanking(page=1){
   $('rankingMetric').textContent=$('rankingCategory').selectedOptions[0].textContent;
   $('rankingRows').replaceChildren(...data.rows.map(entry=>{
    const tr=document.createElement('tr');
-   for(const [index,value] of [entry.rank,entry.name,entry.guild_name?entry.guild_name+(entry.guild_tag?' ['+entry.guild_tag+']':''):'—',entry.level,entry.value].entries()){
+   for(const [index,value] of [entry.rank,entry.name,entry.guild_name?(entry.guild_tag?'['+entry.guild_tag+']':entry.guild_name):'—',entry.level,entry.value].entries()){
     const td=document.createElement('td');if(index===2&&entry.guild_id){const link=document.createElement('button');link.type='button';link.className='guild-link';link.textContent=String(value);link.onclick=()=>void openGuildCard(entry.guild_id);td.append(link);}else if(index===1){const button=document.createElement('button');button.type='button';button.className='dbi-ranking-name';button.textContent=entry.name;button.onclick=()=>void openProfile(entry.id);td.append(button);}else td.textContent=String(value);tr.append(td);
    }
    return tr;
@@ -918,6 +919,20 @@ async function refreshRanking(page=1){
 $('rankingSearchForm').onsubmit=e=>{e.preventDefault();rankingFilter={category:$('rankingCategory').value,query:$('rankingQuery').value.trim()};void refreshRanking(1);};
 // Jak w main: wyszukiwanie na bieżąco podczas pisania.
 let rankingTyping=0;$('rankingQuery').oninput=()=>{clearTimeout(rankingTyping);rankingTyping=setTimeout(()=>{rankingFilter={category:$('rankingCategory').value,query:$('rankingQuery').value.trim()};void refreshRanking(1);},250);};
+// Własna lista rozwijana w stylu gry (natywna lista systemu nie pasuje do oprawy); <select> zostaje źródłem wartości.
+function enhanceSelect(select){
+ const box=document.createElement('div'),button=document.createElement('button'),list=document.createElement('div');
+ box.className='game-select';button.type='button';button.className='game-select-button';button.setAttribute('aria-haspopup','listbox');list.className='game-select-list';list.setAttribute('role','listbox');list.hidden=true;
+ select.hidden=true;select.after(box);box.append(button,list);
+ const sync=()=>{button.textContent=select.selectedOptions[0]?.textContent??'';for(const o of list.children)o.classList.toggle('active',o.dataset.value===select.value);};
+ const close=()=>{list.hidden=true;box.classList.remove('open');};
+ for(const option of select.options){const item=document.createElement('button');item.type='button';item.role='option';item.dataset.value=option.value;item.textContent=option.textContent;item.onclick=()=>{select.value=option.value;sync();close();select.onchange?.();};list.append(item);}
+ button.onclick=()=>{const open=list.hidden;close();if(open){list.hidden=false;box.classList.add('open');}};
+ document.addEventListener('click',e=>{if(!box.contains(e.target))close();});
+ box.addEventListener('keydown',e=>{if(e.key==='Escape')close();});
+ sync();
+}
+enhanceSelect($('rankingCategory'));
 $('rankingCategory').onchange=()=>{rankingFilter={category:$('rankingCategory').value,query:$('rankingQuery').value.trim()};void refreshRanking(1);};
 $('rankingPrev').onclick=()=>{if(rankingPage>1)void refreshRanking(rankingPage-1);};
 $('rankingNext').onclick=()=>void refreshRanking(rankingPage+1);

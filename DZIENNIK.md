@@ -22,6 +22,11 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-17 — Claude — ranking w oprawie gry, skróty tylko w Świecie
+- Ranking (play.html, engine-atlas.css): ramka planner-frame-clean, nagłówek Georgia z pomarańczową linią, ciemne pola, przyciski paginacji jak główne; nicki pomarańczowe (#ffbf64) bez podkreślenia; kolumna Gildia pokazuje tylko skrót [TAG]; wyszukiwarka stoi przed kategorią.
+- Nowa lista rozwijana w stylu gry (play.mjs enhanceSelect, klasy game-select*): <select> zostaje ukryty jako źródło wartości, użyta na razie tylko w rankingu.
+- Kwadraty skrótów (Chmurka, Kaioken, SSJ) są widoczne tylko na stronie Świat (klasa world-view na #game).
+
 ### 2026-12-17 — Claude — poczta z odpowiedzią i historią, regeneracja HP/KI poza walką, fasolki z plecaka, menu Użyj/Otwórz/Załóż, podświetlanie pól ekwipunku
 - Poczta: okno wiadomości pojawia się dopiero po kliknięciu wiadomości (pusty panel „Wybierz wiadomość.” usunięty). Wiadomość od gracza ma pole „Odpowiedz”, poniżej historię rozmowy (mail.mjs mailThread, trasa GET /mail/:id/thread, public/play.mjs loadMailThread) i przycisk „Zamknij”. Wiadomości systemowe, raporty i Support pokazują tylko treść.
 - Regeneracja poza walką: src/character/vitals-regen.mjs liczy tyknięcia co world_clock.regenMs od updated_at w character_current_vitals (te same wartości co w walce: world_regeneration, gildia, sprzęt) i zapisuje wynik; nic nie dolewa, gdy trwa walka. Klient odświeża HP/KI co 12 s, jeśli nie są pełne.
