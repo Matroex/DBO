@@ -22,6 +22,10 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-17 — Claude — przycisk schowanego czatu w oprawie gry i do przesuwania
+- #chatToggle (engine-atlas.css): ciemnoniebieski gradient, złoto-brązowa ramka, napis Georgia i ikona dymka, poświata po najechaniu; znaczek nieprzeczytanych bez zmian.
+- chat.mjs: przycisk można przeciągnąć w dowolne miejsce ekranu (przeciągnięcie nie otwiera czatu, zwykłe kliknięcie otwiera); pozycja pamiętana w localStorage (dbo.chat.toggle), pilnowana przy zmianie rozmiaru okna.
+
 ### 2026-12-17 — Claude — czat według szkicu użytkownika
 - Okno czatu jest większe (domyślnie 560×640, minimum 380×320), a każda wiadomość to osobna ramka: avatar po lewej, po prawej pasek „Nick [skrót gildii]” (u GM plakietka GM, poziom) z czasem po prawej („Dziś o 08:00”, „Wczoraj o 20:00”, starsze z datą), niżej treść. Na dole szerokie pole i Wyślij; licznik znaków i uchwyt na górze usunięte.
 - Przesuwa się za cały górny pasek z kategoriami (Ogólny, Handel, Pomoc, Gildia, Moderacja, ×), nie za jeden punkt. Klucz zapamiętanej pozycji zmieniony na dbo.chat.box2, żeby stary mały rozmiar nie został.

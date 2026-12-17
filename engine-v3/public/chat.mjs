@@ -208,7 +208,37 @@ export function initChat(api,characterId){
   catch(error){input.value=body;status.textContent=text(error);}
  };
  const show=open=>{panel.hidden=!open;toggle.hidden=open||!shownFor||!enabled;if(open){loadedAt=0;void load();input.focus();}};
- toggle.onclick=()=>show(true);close.onclick=()=>{show(false);toggle.focus();};
+ // Schowany czat to mały przycisk, który też można przesunąć (przeciągnięcie nie otwiera czatu); pozycja jest pamiętana.
+ const toggleKey='dbo.chat.toggle';
+ const placeToggle=(x,y)=>{
+  const w=toggle.offsetWidth||80,h=toggle.offsetHeight||40;
+  toggle.style.left=Math.max(0,Math.min(innerWidth-w,x))+'px';toggle.style.top=Math.max(0,Math.min(innerHeight-h,y))+'px';toggle.style.right=toggle.style.bottom='auto';
+ };
+ try{
+  const saved=JSON.parse(localStorage.getItem(toggleKey)??'null');
+  if(saved&&Number.isFinite(saved.x)&&Number.isFinite(saved.y))placeToggle(saved.x,saved.y);
+ }catch{/* uszkodzony zapis: zostaje pozycja domyślna */}
+ let pull=null,pulled=false,swallowClick=false;
+ toggle.addEventListener('pointerdown',event=>{
+  if(event.button!==0)return;
+  const rect=toggle.getBoundingClientRect();
+  pull={dx:event.clientX-rect.left,dy:event.clientY-rect.top,sx:event.clientX,sy:event.clientY};pulled=false;
+  toggle.setPointerCapture(event.pointerId);
+ });
+ toggle.addEventListener('pointermove',event=>{
+  if(!pull)return;
+  if(!pulled&&Math.hypot(event.clientX-pull.sx,event.clientY-pull.sy)<5)return;
+  pulled=true;toggle.classList.add('dragging');placeToggle(event.clientX-pull.dx,event.clientY-pull.dy);
+ });
+ const dropToggle=()=>{
+  if(!pull)return;
+  pull=null;toggle.classList.remove('dragging');swallowClick=pulled;
+  if(pulled){const rect=toggle.getBoundingClientRect();try{localStorage.setItem(toggleKey,JSON.stringify({x:Math.round(rect.left),y:Math.round(rect.top)}));}catch{/* bez pamięci pozycja nie zostanie zapamiętana */}}
+  setTimeout(()=>{swallowClick=false;},0);
+ };
+ toggle.addEventListener('pointerup',dropToggle);toggle.addEventListener('pointercancel',dropToggle);
+ addEventListener('resize',()=>{if(toggle.style.left)placeToggle(parseFloat(toggle.style.left),parseFloat(toggle.style.top));});
+ toggle.onclick=()=>{if(swallowClick){swallowClick=false;return;}show(true);};close.onclick=()=>{show(false);toggle.focus();};
  // Pisanie nie może uruchamiać skrótów gry.
  panel.addEventListener('keydown',event=>{event.stopPropagation();if(event.key==='Escape')close.click();});
  mark();document.body.append(toggle,panel);
