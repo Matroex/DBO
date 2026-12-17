@@ -8,7 +8,8 @@ export function validateTechniqueUpgrades(rows){
  for(const [i,s] of rows.entries()){
   if(!s||typeof s!=='object'||Array.isArray(s)||Object.keys(s).length!==(s.particles===undefined?4:5)||s.to!==i+2||(s.particles!==undefined&&!validParticleCost(s.particles))||!int(s.gold,0,Number.MAX_SAFE_INTEGER)||!int(s.kiStat,0,Number.MAX_SAFE_INTEGER))throw Error('invalid_technique_definition');
   // Ranks 4/5 require the original rebirth tiers until the rebirth system exists.
-  if(s.to<=3?!int(s.level,1,2147483647):typeof s.level!=='string'||!(s.to===4?/^G[1-9][0-9]{0,8}$/:/^B[1-9][0-9]{0,8}$/).test(s.level))throw Error('invalid_technique_definition');
+  // Poziom postaci jest liczbą; stare techniki rang 4-5 mogą mieć wymóg odrodzenia (G/B) zamiast liczby.
+  if(!int(s.level,1,2147483647)&&(s.to<=3||typeof s.level!=='string'||!(s.to===4?/^G[1-9][0-9]{0,8}$/:/^B[1-9][0-9]{0,8}$/).test(s.level)))throw Error('invalid_technique_definition');
  }
  return structuredClone(rows);
 }

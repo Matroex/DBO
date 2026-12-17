@@ -8,10 +8,15 @@ export function resolveOwnedTechniqueMoves(moves,owned){
   if(move?.kind!=='technique')return move;
   const definition=byId.get(move.id);
   if(!definition)throw Error('technique_locked');
+  // Przemiana (Kaioken) w PvP: koszt, premia i czas z poziomu techniki postaci.
+  if(definition.kind==='transformation'){
+   const lv=definition.current;
+   return {kind:'transformation',id:definition.id,costKi:lv.costKi,costHpPct:lv.costHpPct,damagePct:lv.damagePct,durationTurns:lv.durationRounds,cooldownRounds:lv.cooldownRounds,backlash:lv.backlashMultiplier};
+  }
   const {id,cost,baseDamage,cooldownRounds}=definition;
   return {kind:'technique',id,cost,baseDamage,...(cooldownRounds===undefined?{}:{cooldownRounds})};
  });
 }
 export async function loadDuelTechniqueMoves(c,characterId,revisionId,moves){
- return resolveOwnedTechniqueMoves(moves,await loadOwnedTechniques(c,characterId,revisionId));
+ return resolveOwnedTechniqueMoves(moves,await loadOwnedTechniques(c,characterId,revisionId,{all:true}));
 }

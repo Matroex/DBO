@@ -79,8 +79,13 @@ async function refreshQuickSlots(force=false){
  try{
   const [travel,known]=await Promise.all([api.travel(character),api.techniques(character)]);
   if(character!==id())return;
-  quickState={character,at:Date.now(),travel:!!travel.unlocked,forms:(known.transformations??[]).map(t=>t.formId)};
-  worldForms.setUnlocked(character,quickState.forms);renderQuickSlots();
+  const tfs=known.transformations??[];
+  quickState={character,at:Date.now(),travel:!!travel.unlocked,forms:tfs.map(t=>t.formId),techByForm:Object.fromEntries(tfs.map(t=>[t.formId,t.id]))};
+  worldForms.setUnlocked(character,quickState.forms);
+  // Kaioken włączony na serwerze (PvM) steruje wyglądem; SSJ pozostaje wyborem lokalnym.
+  const running=tfs.find(t=>t.active);
+  if(running)worldForms.set(running.formId);else if(worldForms.activeId()==='kaioken')worldForms.set('');
+  renderQuickSlots();
  }catch{}
 }
 function renderQuickSlots(){
@@ -97,7 +102,11 @@ function renderQuickSlots(){
   gameTip(button,info.title,info.line);
   button.onclick=()=>{
    if(key==='travel'){showPage('fast-travel','Szybka podróż');if(currentPage==='fast-travel')travelPanel.show();return;}
-   if(key==='kaioken')worldForms.toggle('kaioken');
+   if(key==='kaioken'){
+    const techniqueId=quickState.techByForm?.kaioken;if(!techniqueId||busy)return;
+    void run(async()=>{await api.setTransformation(id(),techniqueId,worldForms.activeId()==='kaioken'?'deactivate':'activate');await refreshQuickSlots(true);if(currentPage==='techniques')await loadCombatAndTechniques();},true);
+    return;
+   }
    else worldForms.toggle(ssjOrder.includes(activeForm)?activeForm:topSsj);
    renderQuickSlots();if(currentPage==='world')renderWorldOverview();
   };
@@ -1824,9 +1833,40 @@ const combatSkillNames={ogluszenie:'Ogłuszający Cios',bron:'Mistrz obrony',ude
 function combatArt(action){
  const img=document.createElement('img');img.alt='';img.draggable=false;
  if(action.startsWith('skill:'))img.src='/engine-art/skills/'+action.slice(6)+'.png';
+ else if([...(layout?.techniques??[]),...(techniqueCatalog?.transformations??[])].some(t=>'tech:'+t.id===action&&t.formId))img.src='/engine-art/techniques/form-'+[...(layout?.techniques??[]),...(techniqueCatalog?.transformations??[])].find(t=>'tech:'+t.id===action).formId+'.jpg';
  else if(action==='tech:fala_uderzeniowa')img.src='/engine-art/techniques/fala_uderzeniowa_'+Math.max(1,Math.min(5,Number(layout?.techniques.find(t=>t.id==='fala_uderzeniowa')?.level)||1))+'.png';
  else return null;
  img.onerror=()=>img.remove();return img;
+}
+// Karta przemiany (Kaioken) według makiety: opis, koszt KI i % HP, efekty, czas, cooldown, obrażenia zwrotne, wymagania, Użyj i Ulepsz.
+function transformationCard(t,knownParticles,unsaved){
+ const mk=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
+ const line=(label,value,state)=>{const r=mk('div','tech-line'+(state?' '+state:''));r.append(mk('span','',label),mk('strong','',value));return r;};
+ const lv=t.current,fmt=n=>String(n).replace('.',','),span=m=>m%60===0?m/60+'h':m+' min';
+ const card=mk('article','tech-card'),art=mk('div','tech-art'),body=mk('div','tech-body'),head=mk('div','tech-head'),cols=mk('div','tech-cols'),info=mk('div','tech-info'),req=mk('div','tech-req');
+ const img=document.createElement('img');img.alt='';img.draggable=false;img.src='/engine-art/techniques/form-'+t.formId+'.jpg';img.onerror=()=>img.remove();art.append(img);
+ head.append(mk('h3','',t.name),mk('span','tech-level','Poziom '+t.level+'/5'));
+ if(t.description){const d=mk('div','tech-line tech-desc');d.append(mk('span','','Opis'),mk('p','',t.description));info.append(d);}
+ info.append(line('Koszt użycia techniki',displayNumber(lv.costKi)+' KI oraz -'+fmt(lv.costHpPct)+'% aktualnego HP'));
+ const effect=mk('div','tech-line');effect.append(mk('strong','','Zwiększenie wszystkich statystyk x'+fmt(lv.statMultiplier)+' / Zwiększa obrażenia o '+fmt(lv.damagePct)+'%'));info.append(effect);
+ info.append(line('Czas trwania techniki',span(lv.durationMinutes)+' / '+lv.durationRounds+' tur'),line('Odnowienie','0 / '+lv.cooldownRounds+' tur'),line('Obrażenia zwrotne','Każde kolejne użycie w walce mnoży korzyści oraz koszty użycia x'+fmt(lv.backlashMultiplier)));
+ const status=mk('div','tech-status');status.setAttribute('role','status');
+ const use=mk('button','tech-use',t.active?'Wyłącz':'Użyj');use.type='button';
+ if(t.active&&t.activeUntil){const left=Math.max(0,Math.ceil((new Date(t.activeUntil)-Date.now())/60000));status.textContent='Aktywna w PvM jeszcze około '+left+' min.';}
+ use.disabled=dimmed()||techniqueCatalog?.character!==id();
+ use.onclick=()=>void run(async()=>{await api.setTransformation(id(),t.id,t.active?'deactivate':'activate');await loadCombatAndTechniques();void refreshQuickSlots(true);},true);
+ const button=mk('button','tech-upgrade','Ulepsz');button.type='button';
+ if(t.upgrade){
+  const q=t.upgrade;
+  req.append(mk('h4','','Wymagania na awans'));
+  req.append(line('Statystyka KI',displayNumber(q.kiStat),q.reason==='required_ki'?'is-missing':''),line('Poziom postaci',String(q.level),['required_level','rebirth_required'].includes(q.reason)?'is-missing':''),line('Złoto',q.gold.toLocaleString('pl-PL'),q.reason==='insufficient_gold'?'is-missing':''));
+  for(const [particleId,cost] of Object.entries(q.particles??{})){const def=knownParticles.find(p=>p.id===particleId);req.append(line(def?.name??particleId,Number(cost).toLocaleString('pl-PL')+' (masz '+displayNumber(def?.amount??0)+')',BigInt(def?.amount??0)<BigInt(cost)?'is-missing':''));}
+  button.disabled=dimmed()||unsaved||techniqueCatalog?.character!==id()||!techniqueCatalog?.revisionId;
+  const reason=({rebirth_required:'Wymagane odrodzenie.',required_level:'Wymagany poziom postaci: '+q.level+'.',required_ki:'Za niska statystyka KI.',insufficient_gold:'Za mało złota.',insufficient_particles:'Za mało cząsteczek.'})[q.reason]??'Nie można teraz ulepszyć techniki.';
+  button.onclick=()=>{if(!q.available){status.textContent=reason;return;}void run(async()=>{await api.upgradeTechnique(id(),t.id,t.level,techniqueCatalog?.revisionId);await refresh();await loadCombatAndTechniques();void refreshParticles(true);},true);};
+ }else{req.append(mk('h4','','Poziom maksymalny'),mk('p','','Osiągnięto poziom 5/5.'));button.disabled=true;}
+ const actions=mk('div','tech-actions');actions.append(use,button);req.append(status,actions);
+ cols.append(info,req);body.append(head,cols);card.append(art,body);return card;
 }
 function renderLayout(){
  const loaded=layout?.character===id()&&layout.mode===$('layoutMode').value;
@@ -1870,11 +1910,10 @@ function renderLayout(){
   req.append(status,button);cols.append(info,req);body.append(head,cols);card.append(art,body);return card;
  }));
  if(!catalog.length){const empty=document.createElement('div');empty.className='dbi-tech-empty';empty.textContent='Nie masz jeszcze odblokowanych technik bojowych';$('layoutTechniques').replaceChildren(empty);}
- // Techniki pasywne (przemiany) są osobno od aktywnych: włącza się je w pasku szybkiego użycia, nie mają układu ani odnowienia w walce.
+ // Techniki pasywne (przemiany, np. Kaioken): osobne karty z przyciskiem Użyj (PvM) i Ulepsz; w PvP wstawia się je w układ walki.
  {let passive=$('passiveTechniques');if(!passive){passive=document.createElement('div');passive.id='passiveTechniques';passive.className='dbi-passive-techniques';$('layoutTechniques').after(passive);}
   const list=techniqueCatalog?.character===id()?techniqueCatalog.transformations??[]:[];
-  passive.hidden=!list.length;
-  passive.replaceChildren(...(list.length?[Object.assign(document.createElement('h3'),{textContent:'Techniki pasywne (przemiany)'}),Object.assign(document.createElement('p'),{textContent:'Włączasz je kwadratem w pasku szybkiego użycia u góry i działają, dopóki ich nie wyłączysz.'}),...list.map(t=>Object.assign(document.createElement('div'),{className:'dbi-passive-technique',textContent:t.name+' · pasywna'}))]:[]));}
+  passive.hidden=!list.length;passive.replaceChildren(...list.map(t=>transformationCard(t,knownParticles,unsaved)));}
  const formsHost=$('techniquesFormsHost');if(id()&&formsHost.dataset.character!==id()){formsHost.replaceChildren();worldForms.panel(formsHost,id());formsHost.dataset.character=id();}
  const actions=[...techniques.map(t=>({id:'tech:'+t.id,name:t.name})),...skills.map(s=>({id:'skill:'+s.id,name:combatSkillNames[s.id]??s.id}))];
  const lookup=new Map(actions.map(x=>[x.id,x]));

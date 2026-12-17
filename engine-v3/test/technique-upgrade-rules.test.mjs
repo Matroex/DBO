@@ -33,5 +33,7 @@ test('edited catalog governs upgrades and explicit empty rules disable them',()=
 test('rank sequences cannot skip levels or bypass rebirth locks',()=>{
  const d=[{to:2,gold:1,kiStat:1,level:1},{to:3,gold:1,kiStat:1,level:1},{to:4,gold:1,kiStat:1,level:'G200'}];
  assert.deepEqual(validateTechniqueUpgrades(d),d);
- for(const invalid of [[d[1]], [{...d[0],gold:-1}], [{...d[0],kiStat:1.5}], [...d.slice(0,2),{...d[2],level:200}], [...d,{to:5,gold:1,kiStat:1,level:'G50'}]])assert.throws(()=>validateTechniqueUpgrades(invalid),/invalid_technique_definition/);
+ // Poziom postaci może być też zwykłą liczbą dla rang 4-5 (np. Kaioken: 180), nie tylko odrodzeniem G/B.
+ assert.equal(validateTechniqueUpgrades([...d.slice(0,2),{...d[2],level:180}])[2].level,180);
+ for(const invalid of [[d[1]], [{...d[0],gold:-1}], [{...d[0],kiStat:1.5}], [...d.slice(0,2),{...d[2],level:'X1'}], [...d,{to:5,gold:1,kiStat:1,level:'G50'}]])assert.throws(()=>validateTechniqueUpgrades(invalid),/invalid_technique_definition/);
 });

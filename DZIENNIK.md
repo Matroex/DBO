@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-17 — Claude — Kaioken: przemiana (technika pasywna) z 5 poziomami, PvM i PvP, cząsteczki Kaio
+- Migracja 137: technika kaioken (kind transformation, formId kaioken, opis, levels[5], upgrades z kosztami w cząsteczkach Kaio), tabela character_transformation_state (włączona przemiana w PvM), cząsteczka kaio z unlockedBy:kaioken (drop 0,1% z każdego moba i widoczność dopiero po odblokowaniu techniki), poziom postaci w wymaganiach może być liczbą także dla rang 4-5.
+- Dane poziomu (technique.levels[i]): costKi, costHpPct, statMultiplier (PvM), damagePct (PvP), durationMinutes (PvM), durationRounds (PvP, tury), cooldownRounds, backlashMultiplier. Kreator Techniki walki: Opis, tabela poziomów przemiany, koszt w cząsteczkach Zenkai i Kaio przy ulepszeniach. Poziom 5 ma mnożnik zwrotny x3 (potwierdzone przez użytkownika).
+- PvM: POST /characters/:id/transformations {techniqueId,action:activate|deactivate} włącza przemianę na durationMinutes (bez kosztów); loadPlayerSnapshot (mode pvm) mnoży pięć statystyk przez statMultiplier. Kwadrat Kaioken na pasku i przycisk Użyj sterują tym samym stanem na serwerze, wygląd na mapie z world-forms.mjs (set).
+- PvP: nowy ruch kind transformation w src/domain/turn.ts: koszt KI i % AKTUALNEGO HP (HP nie spada poniżej 1), bonus do obrażeń przez durationRounds własnych tur po włączeniu, cooldown w turach (jak techniki), każde kolejne użycie w tej walce mnoży koszt KI, koszt HP i bonus przez backlashMultiplier (x2, x4…); układ walki: tylko tryb PvP (tech:kaioken), tryb fabularny go nie widzi; statystyk w PvP nie mnoży. Zdarzenie transformation w powtórce walki.
+- Klient: karta przemiany według makiety (play.mjs transformationCard) z przyciskami Użyj/Wyłącz i Ulepsz; grafika /engine-art/techniques/form-kaioken.jpg. Testy: kaioken-turn.test, kaioken-db, zweryfikowany pełny pojedynek PvP z i bez Kaiokena.
+
 ### 2026-12-17 — Claude — ręczna Wieża bierze obrażenia Fali z definicji
 - world-adapters.mjs: atak techniki w ręcznej Wieży liczy się z baseDamage definicji fala_uderzeniowa (zapas 50 tylko gdy definicji brak), więc zmiana w kreatorze działa też tam.
 

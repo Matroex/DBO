@@ -1,4 +1,4 @@
-import {isParticleDrop,particleIdOf,loadParticleDefs,applyParticleBonus} from '../character/particles.mjs';
+import {isParticleDrop,particleIdOf,loadParticleDefs,applyParticleBonus,ownedTechniqueIds} from '../character/particles.mjs';
 import {recordDailyActivity} from '../character/daily-activities.mjs';
 import {recordHunterProgress} from '../character/hunter-progress.mjs';
 import {baseMobId} from '../content/quest-enemy-name.mjs';
@@ -38,12 +38,15 @@ export async function rollFatherRing(c,characterId,enemy,bonuses,pendingLoot,ran
 }
 export async function materializeWorldLoot(c,row,drops){
  const items=[];
- let particleDefs=null;
+ let particleDefs=null,ownedTechs=null;
  for(const d of drops){
   // Cząsteczka nie jest przedmiotem: trafia do łupu jako wpis „particle:<id>”, a przy odbiorze do licznika postaci.
   if(isParticleDrop(d.itemId)){
    particleDefs??=await loadParticleDefs(c,row.revision_id);
-   if(!particleDefs.has(particleIdOf(d.itemId)))continue;
+   const def=particleDefs.get(particleIdOf(d.itemId));
+   if(!def)continue;
+   // Cząsteczki odblokowywane techniką (np. Kaio przez Kaiokena) nie dropią bez niej.
+   if(def.unlockedBy&&!(ownedTechs??=await ownedTechniqueIds(c,row.character_id)).has(def.unlockedBy))continue;
    items.push({definitionId:d.itemId,qualityId:'particle',quantity:d.quantity});continue;
   }
   const item=(await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=$2",[row.revision_id,d.itemId])).rows[0]?.data;

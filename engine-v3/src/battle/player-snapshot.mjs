@@ -9,6 +9,7 @@ import {qualityRecipeTier} from '../../dist/domain/quality-upgrade.js';
 import {validateItemScalingRules,scaleItem,isEndlessEquipment} from '../../dist/domain/item-scaling.js';
 import {resolveSignBonuses} from '../../dist/domain/signs.js';
 import {medalBonusTotals} from '../character/medals.mjs';
+import {activeTransformation} from '../character/transformation-state.mjs';
 import {sumEquipment,readBonus,combatBonuses,planAttributeMultiplier} from '../../dist/domain/equipment-bonuses.js';
 export async function loadResolvedEquipment(c,characterId,revisionId,scaling,signRules,loadout='main'){
  const worn=(await c.query("SELECT i.definition_id,i.quality_id,i.upgrade_level,i.attributes,d.data FROM inventory_items i LEFT JOIN content_definitions d ON d.revision_id=$2 AND d.kind='item' AND d.definition_id=i.definition_id WHERE i.character_id=$1 AND i.equipment_slot LIKE $3 ORDER BY i.equipment_slot",[characterId,revisionId,loadout+':%'])).rows;
@@ -45,6 +46,8 @@ export async function loadPlayerSnapshot(c,characterId,revisionId,{mode='pvm'}={
  const items=loaded.map(i=>i.resolved);
  const gear=(...keys)=>sumEquipment(items,keys);
  const attributes=Object.fromEntries(['strength','speed','endurance','intelligence','ki'].map(k=>[k,effectiveAttribute(stats[k]??0,planAttributeMultiplier(items,k),spirit.stats,gear('allStats'),skills.stats,guild.stats,guild.statsPct)]));
+ // Przemiana włączona w PvM mnoży pięć statystyk; w PvP nie (tam działa jako ruch w walce).
+ if(mode==='pvm'){const tf=await activeTransformation(c,characterId,revisionId);if(tf&&tf.statMultiplier!==1)for(const k of Object.keys(attributes))attributes[k]*=tf.statMultiplier;}
  const attack=pvmAttackRange(a,attributes.strength,(readBonus(stats,['attackValuePct','attackBonusPct','attackPct','attackPowerPct','physicalAttackPct','bonusAttackPct'])??0)+gear('attackValuePct','attackBonusPct','attackPct','attackPowerPct','physicalAttackPct','bonusAttackPct')+gear('pvmAttackPct'),spirit.attack,(readBonus(stats,['attack','physicalAttack','physicalAttackPower','attackPower'])??0)+guild.attack,stats.attackMin??0,stats.attackMax??0,skills.attack,items.map(i=>({flat:readBonus(i,['attack','physicalAttack','physicalAttackPower','attackPower'])??0,min:i.attackMin,max:i.attackMax,range:i.attackRange,planPvm:i.planAttackPvm})));
  const competitiveAttack=mode==='pvp'?pvpAttack(a,attributes.strength,(readBonus(stats,['attackValuePct','attackBonusPct','attackPct','attackPowerPct','physicalAttackPct','bonusAttackPct'])??0)+gear('attackValuePct','attackBonusPct','attackPct','attackPowerPct','physicalAttackPct','bonusAttackPct'),spirit.attack,gear('pvpAttack'),gear('attackMax','attackMin','attack','physicalAttack','physicalAttackPower','attackPower'),gear('attackRange'),gear('planAttackPvp'),skills.attack,guild.attack):null;
  const armor=defense(a,attributes.endurance,skills.defense,gear('defense'),stats.questDefenseBonus??0,gear('defensePct'),guild.defensePct);

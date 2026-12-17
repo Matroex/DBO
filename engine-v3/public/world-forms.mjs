@@ -237,5 +237,7 @@ export function createWorldForms(){
   if(!unlocked.has(id))return '';
   select(active?.id===id?'':id);return active?.id??'';
  }
- return {selector,panel,draw,active:()=>Boolean(active),activeId:()=>active?.id??'',setUnlocked,toggle};
+ // set: serwer jest źródłem prawdy o włączonej przemianie (Kaioken); '' wyłącza.
+ function set(id){if(!id||unlocked.has(id))select(id||'');}
+ return {selector,panel,draw,active:()=>Boolean(active),activeId:()=>active?.id??'',setUnlocked,toggle,set};
 }

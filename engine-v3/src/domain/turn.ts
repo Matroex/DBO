@@ -20,9 +20,11 @@ export interface Fighter {
  normal:HitInput;technique:HitInput;stunChancePct:number;stunResistancePct:number;
  bleedTurns:number;bleedDamage:number;stunTurns:number;guardTurns:number;guardReduction:number;
  lastTechniqueRound:Record<string,number>;
+ // Premia z przemiany (Kaioken): % do obrażeń przez buffTurns własnych tur; transformUses liczy użycia w tej walce.
+ buffTurns?:number;buffPct?:number;transformUses?:number;
 }
-export type Move={kind:'normal'}|{kind:'guard'|'stun'|'bleed'|'kiStrike';rank:number}|{kind:'technique';id:string;cost:number;baseDamage:number;cooldownRounds?:number};
-export interface TurnEvent {kind:string;damage?:number;critical?:boolean}
+export type Move={kind:'normal'}|{kind:'guard'|'stun'|'bleed'|'kiStrike';rank:number}|{kind:'technique';id:string;cost:number;baseDamage:number;cooldownRounds?:number}|{kind:'transformation';id:string;costKi:number;costHpPct:number;damagePct:number;durationTurns:number;cooldownRounds:number;backlash:number};
+export interface TurnEvent {kind:string;damage?:number;critical?:boolean;buffPct?:number;kiCost?:number;hpCost?:number}
 export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:Fighter,move:Move,round:number,mode:'pvm'|'pvp',random:()=>number,active:ActiveSkillRules=legacyActiveSkillRules){
  const a={...actor,lastTechniqueRound:{...actor.lastTechniqueRound}},d={...target,lastTechniqueRound:{...target.lastTechniqueRound}};
  const events:TurnEvent[]=[];
@@ -31,10 +33,22 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  if(a.hp<=0||d.hp<=0)return {actor:a,target:d,events};
  if(a.bleedTurns>0){a.bleedTurns--;const damage=Math.min(a.hp,a.bleedDamage*(1-(a.guardTurns>0?a.guardReduction:0)));a.hp-=damage;events.push({kind:'bleedTick',damage});if(a.hp<=0)return finish();}
  if(a.stunTurns>0){a.stunTurns--;events.push({kind:'stunned'});return finish();}
+ // Premia z przemiany trwa określoną liczbę własnych tur po włączeniu; sama tura włączenia jej nie zużywa.
+ const buffActive=(a.buffTurns??0)>0;if(buffActive)a.buffTurns=(a.buffTurns??0)-1;
+ if(move.kind==='transformation'){
+  // Każde kolejne użycie w walce mnoży koszt KI, koszt % aktualnego HP i premię przez backlash (x2, x4, ...).
+  const uses=a.transformUses??0,factor=Math.pow(move.backlash,uses),last=a.lastTechniqueRound[move.id];
+  const kiCost=Math.round(move.costKi*factor),hpPct=Math.min(95,move.costHpPct*factor);
+  if(a.ki>=kiCost&&(last===undefined||round-last>move.cooldownRounds)){
+   const hpCost=Math.min(Math.max(0,a.hp-1),Math.floor(a.hp*hpPct/100));
+   a.ki-=kiCost;a.hp-=hpCost;a.lastTechniqueRound[move.id]=round;a.transformUses=uses+1;a.buffTurns=move.durationTurns;a.buffPct=move.damagePct*factor;
+   events.push({kind:'transformation',buffPct:a.buffPct,kiCost,hpCost});return finish();
+  }
+ }
  if(move.kind==='guard'&&move.rank>0){a.guardTurns=active.guardRounds;a.guardReduction=move.rank*active.guardPerRankPct/100;events.push({kind:'guard'});return finish();}
  const tech=move.kind==='technique'&&techniqueReady({...t,cooldownRounds:move.cooldownRounds??t.cooldownRounds},round,a.lastTechniqueRound[move.id],a.ki,move.cost)?move:undefined;
  if(tech){a.ki-=tech.cost;a.lastTechniqueRound[tech.id]=round;}
- const attack=tech?techniqueAttack(t,tech.baseDamage,mode==='pvp'?a.techniquePvp:a.techniquePvm,a.kiStat,a.techniqueValuePct,a.techniqueDamagePct):a.attack;
+ const attack=(tech?techniqueAttack(t,tech.baseDamage,mode==='pvp'?a.techniquePvp:a.techniquePvm,a.kiStat,a.techniqueValuePct,a.techniqueDamagePct):a.attack)*(1+(buffActive?(a.buffPct??0):0)/100);
  const result=resolveHit(r,{...(tech?a.technique:a.normal),attack,armor:d.armor,attackerSpeed:a.speed,defenderSpeed:d.speed,technique:!!tech,intelligenceReduction:tech?intelligenceReduction(t,d.intelligence,a.kiStat):0,guardReduction:d.guardTurns>0?d.guardReduction:0,forcedCriticalMultiplier:move.kind==='kiStrike'&&move.rank>0?active.kiStrikeBasePct/100+(move.rank-1)*active.kiStrikePerRankPct/100:0},random);
  if(result.dodged){events.push({kind:'dodge'});return finish();}
  const damage=Math.min(d.hp,result.damage);d.hp-=damage;events.push({kind:tech?'technique':'hit',damage,critical:result.critical});

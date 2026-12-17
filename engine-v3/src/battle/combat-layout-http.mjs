@@ -29,7 +29,7 @@ export function combatLayoutHandler(auth,pool){
    if(req.method==='POST'){
     moves=await saveCombatLayout(c,id,rev,mode,moves);
    }else moves=await readCombatLayout(c,id,mode);
-   const techniques=await loadOwnedTechniques(c,id,rev);
+   const techniques=await loadOwnedTechniques(c,id,rev,{all:mode==='pvp'});
    const skills=(await c.query("SELECT skill_id,level FROM character_skills WHERE character_id=$1 AND skill_id IN ('ogluszenie','bron','uderzenie','krwawe') AND level BETWEEN 1 AND 10 ORDER BY skill_id",[id])).rows.map(r=>({id:r.skill_id,rank:r.level}));
    await c.query('COMMIT');return reply(200,{mode,moves,techniques,skills});
   }catch(e){

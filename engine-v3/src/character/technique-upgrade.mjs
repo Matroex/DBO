@@ -27,7 +27,7 @@ export async function techniqueUpgradeService(pool,accountId,characterId,input=n
   const {rows:[gold]}=await c.query("SELECT balance FROM wallets WHERE character_id=$1 AND currency_id='gold'",[characterId]);
   const {rows:owns}=await c.query('SELECT particle_id,amount::text AS amount FROM character_particles WHERE character_id=$1'+(input?' FOR UPDATE':''),[characterId]);
   const state={level:hero.level,ki:ki?.value??0,gold:gold?.balance??0,particles:Object.fromEntries(owns.map(r=>[r.particle_id,r.amount]))};
-  let owned=await loadOwnedTechniques(c,characterId,revision.id);
+  let owned=await loadOwnedTechniques(c,characterId,revision.id,{all:true});
   if(input){
    if(input.expectedRevisionId!==revision.id)throw Error('technique_revision_conflict');
    const technique=owned.find(t=>t.id===input.techniqueId);
@@ -46,11 +46,9 @@ export async function techniqueUpgradeService(pool,accountId,characterId,input=n
     if(spent.rowCount!==1)throw Error('insufficient_particles');
     state.particles[particleId]=spent.rows[0].amount;
    }
-   owned=owned.map(t=>t.id===technique.id?{...t,level:quote.to}:t);
+   owned=owned.map(t=>t.id!==technique.id?t:t.kind==='transformation'?{...t,level:quote.to,cost:t.levels[quote.to-1].costKi,cooldownRounds:t.levels[quote.to-1].cooldownRounds,current:t.levels[quote.to-1]}:{...t,level:quote.to});
   }
   await c.query('COMMIT');
-  // Przemiany to techniki pasywne: nie mają ulepszeń ani układu walki, służą pasku szybkiego użycia.
-  const transformations=(await loadOwnedTechniques(c,characterId,revision.id,{transformations:true})).map(({id,name,formId})=>({id,name,formId}));
   // Obecne obrażenia techniki (PvM) z Twoimi statystykami i bonusami, do karty techniki.
   let damageOf=()=>null;
   try{
@@ -59,6 +57,10 @@ export async function techniqueUpgradeService(pool,accountId,characterId,input=n
    const parsed=validateTechniqueRules(rules?.data);
    damageOf=t=>Math.round(techniqueAttack(parsed,t.baseDamage,bonus.techniquePvm,snapshot.attributes.ki,bonus.techniqueValuePct,bonus.techniqueDamagePct));
   }catch{}
-  return {revisionId:revision.id,techniques:owned.map(t=>({...t,effectiveDamage:damageOf(t),upgrade:techniqueUpgradeQuote(t,state)})),transformations,particles:await characterParticles(c,characterId,revision.id)};
+  // Przemiany to techniki pasywne: nie mają układu walki PvM; włącza się je przyciskiem (PvM) albo wstawia w układ PvP.
+  const {rows:[active]}=await c.query('SELECT technique_id,active_until FROM character_transformation_state WHERE character_id=$1 AND active_until>now()',[characterId]);
+  const view=t=>({...t,upgrade:techniqueUpgradeQuote(t,state)});
+  const transformations=owned.filter(t=>t.kind==='transformation').map(t=>({...view(t),active:active?.technique_id===t.id,activeUntil:active?.technique_id===t.id?active.active_until:null}));
+  return {revisionId:revision.id,techniques:owned.filter(t=>t.kind!=='transformation').map(t=>({...view(t),effectiveDamage:damageOf(t)})),transformations,particles:await characterParticles(c,characterId,revision.id)};
  }catch(error){await c.query('ROLLBACK');throw error;}finally{c.release();}
 }

@@ -31,7 +31,8 @@ export async function loadCombatLayoutMoves(c,id,revisionId,mode){
  const moves=await readCombatLayout(c,id,mode);
  const ranks=Object.fromEntries((await c.query('SELECT skill_id,level FROM character_skills WHERE character_id=$1',[id])).rows.map(r=>[r.skill_id,r.level]));
  const {loadOwnedTechniques}=await import('../character/technique-catalog.mjs');
- return resolveCombatLayout(moves,ranks,await loadOwnedTechniques(c,id,revisionId));
+ // Przemiany (Kaioken) są ruchami tylko w układzie PvP.
+ return resolveCombatLayout(moves,ranks,await loadOwnedTechniques(c,id,revisionId,{all:mode==='pvp'}));
 }
 // Caller must authorize character and own transaction.
 export async function saveCombatLayout(c,id,revisionId,mode,input){
@@ -39,7 +40,7 @@ export async function saveCombatLayout(c,id,revisionId,mode,input){
  const lock=await c.query('SELECT id FROM characters WHERE id=$1 FOR UPDATE',[id]);if(!lock.rowCount)throw Error('Character missing');
  const ranks=Object.fromEntries((await c.query('SELECT skill_id,level FROM character_skills WHERE character_id=$1',[id])).rows.map(r=>[r.skill_id,r.level]));
  const {loadOwnedTechniques}=await import('../character/technique-catalog.mjs');
- const techniques=await loadOwnedTechniques(c,id,revisionId);
+ const techniques=await loadOwnedTechniques(c,id,revisionId,{all:mode==='pvp'});
  resolveCombatLayout(moves,ranks,techniques);
  const previous=await readCombatLayout(c,id,mode);
  if(moves.some((action,i)=>action!==previous[i]&&!canPlaceCombatMove(moves,i,action,techniques)))throw Error('invalid_combat_layout');

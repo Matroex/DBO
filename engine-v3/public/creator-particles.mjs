@@ -22,6 +22,7 @@ export function createParticlePanel(ctx){
   const locked=ctx.locked();
   el('particleName').value=p.name;el('particleName').disabled=locked;
   el('particleVisible').checked=p.visible;el('particleVisible').disabled=locked;
+  const unlock=el('particleUnlock');unlock.replaceChildren(new Option('— nie wymaga techniki —',''),...ctx.techniques().map(t=>new Option(t.name+' ['+t.id+']',t.id)));unlock.value=p.unlockedBy??'';unlock.disabled=locked;
   el('particleId').textContent='Identyfikator w tabelach łupów: particle:'+p.id;
   const thumb=el('particleThumb');const url=p.image?ctx.artUrl(p.image):null;thumb.hidden=!url;if(url)thumb.src=url;
   el('particlePick').disabled=locked;el('particleClear').disabled=locked||!p.image;
@@ -40,6 +41,7 @@ export function createParticlePanel(ctx){
  }
  el('particleName').oninput=()=>{const p=current();if(p){p.name=el('particleName').value;dirty=true;ctx.onDirty();el('particleSave').disabled=ctx.locked()||!dirty;}};
  el('particleVisible').onchange=()=>{const p=current();if(p){p.visible=el('particleVisible').checked;touch();}};
+ el('particleUnlock').onchange=()=>{const p=current();if(p){if(el('particleUnlock').value)p.unlockedBy=el('particleUnlock').value;else delete p.unlockedBy;touch();}};
  el('particlePick').onclick=()=>{picking=true;renderArt();};
  el('particleClear').onclick=()=>{const p=current();if(p){delete p.image;touch();}};
  el('particleArtSearch').oninput=renderArt;

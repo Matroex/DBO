@@ -5325,3 +5325,7 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 .tech-upgrade{align-self:flex-end;margin-top:auto;min-width:120px;min-height:38px;padding:8px 24px;border:1px solid #ffb44f;border-radius:8px;background:linear-gradient(180deg,#d98d35,#a55418 82%,#8d4510);box-shadow:inset 0 0 0 1px #eca352,0 0 10px #f0892e30;color:#fff8ea;font:700 16px/1.1 Georgia,serif;text-shadow:0 1px 2px #000;cursor:pointer}
 .tech-upgrade:disabled{opacity:.45;cursor:not-allowed}
 @media(max-width:760px){.tech-card{grid-template-columns:minmax(0,1fr)}.tech-art{max-width:230px}.tech-cols{grid-template-columns:minmax(0,1fr)}}
+.tech-actions{display:flex;flex-direction:column;align-items:flex-end;gap:8px;margin-top:auto}
+.tech-use{min-width:120px;min-height:38px;padding:8px 24px;border:2px solid #f3d399;border-radius:8px;background:linear-gradient(180deg,#1d3654,#10233a);box-shadow:inset 0 0 0 1px #0a1627;color:#ffe1a4;font:700 16px/1.1 Georgia,serif;cursor:pointer}
+.tech-use:hover:not(:disabled){border-color:#ffb44f;color:#fff2d3}.tech-use:disabled{opacity:.45;cursor:not-allowed}
+.dbi-passive-techniques{margin-top:0;padding:0;border:0;background:none}

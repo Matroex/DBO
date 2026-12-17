@@ -1,5 +1,7 @@
 import {techniqueUpgradeService} from './technique-upgrade.mjs';
 import {characterParticles} from './particles.mjs';
+import {setTransformation} from './transformation-state.mjs';
+const transformationsPattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/transformations$/i;
 const particlesPattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/particles$/i;
 const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/techniques$/i;
 const reply=(status,body)=>({status,body});
@@ -15,6 +17,22 @@ export function techniqueHandler(auth,pool){
    if(!own.rowCount)return reply(404,{error:'not_found'});
    const {rows:[revision]}=await pool.query("SELECT id FROM content_revisions WHERE status='published'");
    return reply(200,{particles:revision?await characterParticles(pool,particlesId,revision.id):[]});
+  }
+  // Włączenie albo wyłączenie przemiany (PvM).
+  const transformId=transformationsPattern.exec(path)?.[1];
+  if(transformId){
+   if(req.method!=='POST')return {...reply(405,{error:'method_not_allowed'}),headers:{Allow:'POST'}};
+   const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
+   const account=token?await auth.authenticate(token):null;if(!account)return reply(401,{error:'unauthorized'});
+   let input;
+   try{
+    if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']??''))throw Error();
+    const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>512)throw Error();chunks.push(chunk);}
+    input=JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!['techniqueId','action'].includes(k)))throw Error();
+   }catch{return reply(400,{error:'invalid_request'});}
+   try{return reply(200,await setTransformation(pool,account.id,transformId,input));}
+   catch(e){const status={invalid_request:400,not_found:404,technique_locked:409,technique_not_transformation:409}[e.message];if(status)return reply(status,{error:e.message});throw e;}
   }
   const id=pattern.exec(path)?.[1];if(!id)return null;
   if(!['GET','POST'].includes(req.method))return {...reply(405,{error:'method_not_allowed'}),headers:{Allow:'GET, POST'}};

@@ -1,7 +1,7 @@
 import {displayNumber} from './display-number.mjs';
 
 const outcomes={win:'Zwycięstwo',loss:'Porażka',draw:'Remis'};
-const events={hit:'Atak',technique:'Technika',dodge:'Unik',guard:'Obrona',stun:'Ogłuszenie',stunned:'Pominięta tura',bleed:'Krwawienie',bleedTick:'Obrażenia od krwawienia'};
+const events={hit:'Atak',technique:'Technika',dodge:'Unik',guard:'Obrona',transformation:'Kaioken',stun:'Ogłuszenie',stunned:'Pominięta tura',bleed:'Krwawienie',bleedTick:'Obrażenia od krwawienia'};
 export function storyBattleView(battle){
  if(!battle||!Object.hasOwn(outcomes,battle.outcome)||!Number.isSafeInteger(battle.rounds)||battle.rounds<0||!Array.isArray(battle.log)||!battle.player||!battle.enemy)throw Error('invalid_story_battle');
  const format=n=>Number.isFinite(n)?displayNumber(n):'—';
