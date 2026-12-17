@@ -8,6 +8,7 @@ import {addMedalProgress} from '../character/medals.mjs';
 import {recordHunterProgress} from '../character/hunter-progress.mjs';
 import {settleEndedWars} from '../character/guild-wars.mjs';
 import {deliverMail} from '../character/mail.mjs';
+import {battleParticipants,battleAction} from './battle-report.mjs';
 import {PRESENCE_TTL_SECONDS} from './world-presence.mjs';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/pvp$/i;
@@ -49,7 +50,7 @@ export async function fightOnMap(pool,accountId,characterId,{opponentId,operatio
   const {rows:[revision]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
   if(!revision)throw Error('missing_content');
   for(const row of locked.rows)await settleSpiritJob(c,row.id);
-  const battle=await resolveRecordedDuel(c,{characterId,revisionId:revision.id,mode:'pvp',enemyCharacterId:opponentId,reportLabel:'Pojedynek PvP'});
+  const battle=await resolveRecordedDuel(c,{characterId,revisionId:revision.id,mode:'pvp',enemyCharacterId:opponentId,reportLabel:'Pojedynek PvP',skipReport:true});
   const outcome=battle.outcome;
   if(outcome==='win'){await recordHunterProgress(c,{characterId,type:'pvp'});await addMedalProgress(c,characterId,'pvp_wins');}
   let zenkai=null,score=null;
@@ -63,10 +64,12 @@ export async function fightOnMap(pool,accountId,characterId,{opponentId,operatio
    }
   }
   await c.query('INSERT INTO pvp_map_fights(operation_id,battle_id,attacker_id,defender_id,outcome,war_id,zenkai) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb)',[operationId,battle.battleId,characterId,opponentId,outcome,war?.id??null,zenkai?JSON.stringify(zenkai):null]);
-  // Obrońca dostaje raport, bo nic nie klikał, a jego wynik jest odwrotny.
-  const defenderResult={win:'porażka',loss:'wygrana',draw:'remis'}[outcome];
+  // Raporty (klik odtwarza walkę): obrońca dostaje je zawsze, bo nic nie klikał; atakujący tylko po przegranej.
+  const participants=await battleParticipants(c,{characterId,enemyCharacterId:opponentId});
+  const defenderResult={win:'loss',loss:'win',draw:'draw'}[outcome],words={win:'wygrana',loss:'porażka',draw:'remis'};
   const boost=zenkai&&zenkai.characterId===opponentId?'\nZenkai Boost: +'+zenkai.amount+' '+statNames[zenkai.stat]+'.':'';
-  await deliverMail(c,{recipientId:opponentId,senderLabel:'Raport',kind:'report',subject:('Pojedynek PvP: '+defenderResult+' z '+me.name).slice(0,200),body:me.name+' zaatakował(a) cię na mapie.\nWynik: '+defenderResult+'\nLiczba rund: '+battle.rounds+boost});
+  await deliverMail(c,{recipientId:opponentId,senderLabel:'Raport',kind:'report',subject:('Pojedynek PvP: '+words[defenderResult]+' z '+me.name).slice(0,200),body:'Kliknij raport, aby zobaczyć przebieg walki.'+boost,action:battleAction(battle.battleId,participants,{role:'defense',result:defenderResult})});
+  if(outcome==='loss')await deliverMail(c,{recipientId:characterId,senderLabel:'Raport',kind:'report',subject:('Pojedynek PvP: porażka z '+them.name).slice(0,200),body:'Kliknij raport, aby zobaczyć przebieg walki.',action:battleAction(battle.battleId,participants,{role:'attack',result:'loss'})});
   await c.query('COMMIT');
   const mineIsA=war?.guild_a===me.guild_id;
   return {...battle,zenkai:zenkai&&zenkai.characterId===characterId?zenkai:null,war:war?{id:war.id,mine:mineIsA?score?.score_a:score?.score_b,theirs:mineIsA?score?.score_b:score?.score_a}:null,cooldownSeconds:((outcome==='draw'||war)?pvpRules.shortCooldownMinutes:pvpRules.cooldownMinutes)*60};

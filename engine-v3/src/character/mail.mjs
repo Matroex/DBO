@@ -42,6 +42,15 @@ export async function mailThread(pool,accountId,id,messageId){
  const {rows}=await pool.query("SELECT m.id,m.sender_id,m.sender_label,m.subject,m.body,m.created_at,(m.sender_id=$1) AS own FROM character_mail m WHERE ((m.recipient_id=$1 AND m.sender_id=$2) OR (m.sender_id=$1 AND m.recipient_id=$2)) AND regexp_replace(m.subject,'^(Re: )+','')=regexp_replace($3,'^(Re: )+','') AND m.expires_at>now() ORDER BY m.created_at DESC,m.id DESC LIMIT 50",[id,m.sender_id,m.subject]);
  return {messages:rows};
 }
+// Zapis walki z raportu: tylko adresat raportu może go odtworzyć. Wynik jest z perspektywy atakującego, nicki i avatary obu stron są w raporcie.
+export async function mailBattle(pool,accountId,id,messageId){
+ if(typeof id!=='string'||!uuid.test(id)||typeof messageId!=='string'||!uuid.test(messageId))throw Error('invalid_request');
+ const {rows:[m]}=await pool.query("SELECT m.action FROM character_mail m JOIN characters c ON c.id=m.recipient_id WHERE m.id=$1 AND c.id=$2 AND c.account_id=$3 AND m.action->>'type'='battle'",[messageId,id,accountId]);
+ if(!m)throw Error('not_found');
+ const {rows:[record]}=await pool.query('SELECT result FROM battle_records WHERE id=$1',[m.action.battleId]);
+ if(!record)throw Error('not_found');
+ return {battle:{battleId:m.action.battleId,...record.result},attacker:m.action.attacker,defender:m.action.defender,enemyIsPlayer:Boolean(m.action.enemyIsPlayer)};
+}
 // Kasuje do 10 wiadomości naraz (z zakładek lub ze skrzynki Support dla GM).
 export async function deleteMail(pool,accountId,id,ids){
  if(typeof id!=='string'||!uuid.test(id)||!Array.isArray(ids)||!ids.length||ids.length>mailPageSize||ids.some(x=>typeof x!=='string'||!uuid.test(x)))throw Error('invalid_request');

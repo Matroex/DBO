@@ -115,6 +115,7 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=n
   changeMarket:(id,input)=>post(character(id,'/market'),input),
   ranking:(category,query,page=1)=>post('/community/ranking',{category,query,page}),
   inbox:(id,page=1,kind)=>request(character(id,'/mail/'+(kind?kind+'/':'')+'page/'+encodeURIComponent(page))),
+  mailBattle:(id,messageId)=>request(character(id,'/mail/'+encodeURIComponent(messageId)+'/battle')),
   mailThread:(id,messageId)=>request(character(id,'/mail/'+encodeURIComponent(messageId)+'/thread')),
   markMailRead:(id,messageId)=>post(character(id,'/mail/'+encodeURIComponent(messageId)+'/read'),{}),
   claimMail:(id,messageId)=>post(character(id,'/mail/'+encodeURIComponent(messageId)+'/claim'),{}),

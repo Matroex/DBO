@@ -32,7 +32,7 @@ export function trainingHandler(auth,service){
   }catch(e){
    if(['character_missing','training_missing'].includes(e.message))return reply(404,{error:e.message});
    if(['training_busy','training_ready','training_not_ready'].includes(e.message))return reply(409,{error:e.message});
-   if(e.message==='invalid_training')return reply(400,{error:e.message});
+   if(['invalid_training','training_hours_limit'].includes(e.message))return reply(400,{error:e.message});
    throw e;
   }
  };

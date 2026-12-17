@@ -2,7 +2,9 @@ import {recordHunterProgress} from './hunter-progress.mjs';
 import {recordQuestTraining} from '../content/quest-service.mjs';
 import {travelling} from './travel.mjs';
 import {loadSmithRules} from '../inventory/smith-experience.mjs';
-import {trainingReward,trainingAttributes,trainingHours,legacyTrainingRules,validateTrainingRules} from './training.mjs';
+import {trainingReward,trainingAttributes,trainingHours,baseTrainingHours,legacyTrainingRules,validateTrainingRules} from './training.mjs';
+// Najdłuższy trening postaci. Na razie stała (6 h); ulepszenie za Zeni podniesie ją do 12 h i wejdzie tu.
+export const trainingHoursLimit=async()=>baseTrainingHours;
 import {settleSpiritJob} from './spirit-session.mjs';
 import {loadPlayerSnapshot} from '../battle/player-snapshot.mjs';
 import {smithProfessionProgress} from '../../dist/domain/smith-profession.js';
@@ -32,6 +34,7 @@ export class TrainingService{
  async preview(accountId,id,attribute,hours){
   if(!trainingAttributes.includes(attribute)||!trainingHours.includes(hours))throw Error('invalid_training');
   return this.locked(accountId,id,async(c,hero)=>{
+   if(hours>await trainingHoursLimit(c,id))throw Error('training_hours_limit');
    await settleSpiritJob(c,id);
    const {rows:[revision]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
    if(!revision)throw Error('missing_content');
@@ -43,6 +46,7 @@ export class TrainingService{
  async start(accountId,id,attribute,hours){
   if(!trainingAttributes.includes(attribute)||!trainingHours.includes(hours))throw Error('invalid_training');
   return this.locked(accountId,id,async(c,hero)=>{
+   if(hours>await trainingHoursLimit(c,id))throw Error('training_hours_limit');
    await settleSpiritJob(c,id,{onlyExpired:true});
    const busy=await c.query("SELECT 1 FROM training_jobs WHERE character_id=$1 AND status='active' UNION ALL SELECT 1 FROM active_world_battles WHERE character_id=$1 AND status='running'",[id]);
    if(busy.rowCount||await travelling(c,id))throw Error('training_busy');

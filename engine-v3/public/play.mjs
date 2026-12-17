@@ -430,6 +430,13 @@ async function refreshMail(selected=null,page=mailPage){
   for(const b of $('mailTabs').querySelectorAll('.mail-badge')){const n=unreadKinds?.[b.parentNode.dataset.mailKind]??0;b.hidden=!n;b.textContent=String(n);}
   const pages=Math.max(1,Math.ceil(Number(total)/pageSize));if(page>pages){await refreshMail(null,pages);return;}clearMailView();request=mailRequest;mailPage=page;mailMessages=messages;$('mailPage').textContent=page+' / '+pages;$('mailPrev').hidden=page<=1;$('mailNext').hidden=page>=pages;
   $('mailStatus').textContent=Number(total)>0?'Razem: '+total+' · Nieprzeczytane: '+unread:'Brak wiadomości.';
+  const openMailBattle=async(characterId,m)=>{
+   let data=null,failure='';
+   await run(async()=>{try{data=await api.mailBattle(characterId,m.id);}catch(error){if(error.status===401)throw error;failure=error.message;}},true);
+   if(characterId!==id())return;
+   if(!data){$('mailStatus').textContent=failure==='not_found'?'Zapis tej walki nie jest już dostępny.':'Nie udało się wczytać walki: '+failure;return;}
+   openDuelReplay(data.battle,{name:data.defender.name,avatar:data.defender.avatar,isPlayer:data.enemyIsPlayer},{name:data.attacker.name,avatar:data.attacker.avatar});
+  };
   const open=m=>{
    if(!current())return;mailSelected=m.id;$('mailWindow').hidden=false;$('mailDetail').hidden=false;
    for(const button of $('mailRows').querySelectorAll('button[data-message-id]'))button.setAttribute('aria-pressed',String(button.dataset.messageId===m.id));
@@ -448,11 +455,16 @@ async function refreshMail(selected=null,page=mailPage){
    row.className='mail-row';box.type='checkbox';box.value=m.id;box.setAttribute('aria-label','Zaznacz wiadomość');
    box.onchange=()=>{$('mailAll').checked=[...$('mailRows').querySelectorAll('input')].every(x=>x.checked);};
    b.type='button';b.dataset.messageId=m.id;b.classList.toggle('is-new',!m.read_at);b.setAttribute('aria-pressed',String(m.id===selected));
-   from.textContent=m.sender_label;subject.textContent=m.subject;date.textContent=new Date(m.created_at).toLocaleDateString('pl-PL');b.append(from,subject,date);
+   from.textContent=m.sender_label;subject.textContent=m.subject;
+   // Raport z walki: przed tytułem (Obrona) albo (Atak), zielone przy wygranej, czerwone przy porażce, żółte przy remisie.
+   if(m.action?.type==='battle'&&m.action.role){const tag=document.createElement('span');tag.className='mail-battle-tag '+m.action.result;tag.textContent=m.action.role==='defense'?'(Obrona) ':'(Atak) ';subject.prepend(tag);}date.textContent=new Date(m.created_at).toLocaleDateString('pl-PL');b.append(from,subject,date);
    del.type='button';del.className='mail-del';del.textContent='Kasuj';del.onclick=()=>void deleteMails([m.id]);
    row.append(box,b,del);
-   b.onclick=async()=>{if(!current()||busy)return;open(m);if(!m.read_at){let saved=false;await run(async()=>{await api.markMailRead(character,m.id);saved=true;},true);if(saved&&current())await refreshMail(m.id);}};
-   $('mailRows').append(row);if(m.id===selected)open(m);
+   b.onclick=async()=>{if(!current()||busy)return;
+    // Raport z walki odtwarza pojedynek zamiast otwierać wiadomość.
+    if(m.action?.type==='battle'){await openMailBattle(character,m);}else open(m);
+    if(!m.read_at){let saved=false;await run(async()=>{await api.markMailRead(character,m.id);saved=true;},true);if(saved&&current())await refreshMail(m.id);}};
+   $('mailRows').append(row);if(m.id===selected&&m.action?.type!=='battle')open(m);
   }
   mailShown=true;
  }catch(e){if(current()){clearMailView();$('mailStatus').textContent='Błąd pobierania poczty: '+e.message;}}
@@ -3423,7 +3435,7 @@ function resultBurst(kind){
  return burst;
 }
 const zenkaiLabels={strength:'siła',speed:'szybkość',endurance:'wytrzymałość',intelligence:'inteligencja',ki:'KI'};
-function openDuelReplay(battle,opponent){
+function openDuelReplay(battle,opponent,attacker=null){
  const result=storyBattleView(battle),dialog=$('storyBattleDialog'),log=$('storyBattleLog'),close=$('storyBattleClose');
  const replay=Boolean(battle.start&&battle.log.every(turn=>turn.vitals));
  const start=replay?battle.start:{player:battle.player,enemy:battle.enemy};
@@ -3453,7 +3465,8 @@ function openDuelReplay(battle,opponent){
    totals[type]+=event.damage;values[type].value.textContent=displayNumber(totals[type]);
   },end(outcome){host.querySelector('.story-burst')?.remove();if(outcome!=='draw')host.append(resultBurst(outcome));}};
  }
- const player=fighter($('storyPlayer'),'player',{name:view?.profile?.name,avatar:view?.profile?.avatar},battle.player);
+ // Odtwarzanie z raportu pokazuje obu graczy z raportu (atakujący po lewej), a nie bieżącą postać.
+ const player=fighter($('storyPlayer'),'player',attacker??{name:view?.profile?.name,avatar:view?.profile?.avatar},battle.player);
  const enemy=fighter($('storyEnemy'),'enemy',opponent,battle.enemy);
  $('storyPlayerName').textContent=player.name;$('storyEnemyName').textContent=enemy.name;
  const fame=$('storyFame'),zenkai=$('storyZenkai');

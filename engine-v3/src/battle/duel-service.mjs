@@ -8,9 +8,10 @@ import {loadDuelTechniqueMoves} from './duel-techniques.mjs';
 import {recordBattle} from './repository.mjs';
 import {deliverMail} from '../character/mail.mjs';
 import {addMedalProgress} from '../character/medals.mjs';
+import {battleParticipants,battleAction} from './battle-report.mjs';
 
 // Internal only: participants must be assembled by trusted server code, never HTTP input.
-export async function resolveRecordedDuel(pool,{characterId,revisionId,mode,player,enemy,enemyCharacterId,reportLabel},random=()=>randomInt(0,1000000000)/1000000000){
+export async function resolveRecordedDuel(pool,{characterId,revisionId,mode,player,enemy,enemyCharacterId,reportLabel,skipReport=false},random=()=>randomInt(0,1000000000)/1000000000){
  if(!['story','pvp','tournament','mob','boss','dungeon'].includes(mode))throw Error('Invalid battle mode');
  const q=await pool.query("SELECT definition_id,data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id IN ('hit','techniques','duel','active_skills')",[revisionId]);
  const config=Object.fromEntries(q.rows.map(x=>[x.definition_id,x.data]));
@@ -32,10 +33,10 @@ export async function resolveRecordedDuel(pool,{characterId,revisionId,mode,play
  }
  // Raport z walki trafia do zakładki „Raporty” w Poczcie gracza.
  const label=reportLabel??{pvp:'Arena',tournament:'Turniej',story:'Walka fabularna'}[mode];
- if(label){
+ if(label&&!skipReport){
   const outcomeText={win:'Wygrana',loss:'Porażka',draw:'Remis'}[result.outcome]??result.outcome;
   const opponent=verifiedEnemy?.name?' z '+String(verifiedEnemy.name).slice(0,60):'';
-  await deliverMail(pool,{recipientId:characterId,senderLabel:'Raport',kind:'report',subject:(label+': '+outcomeText.toLowerCase()+opponent).slice(0,200),body:label+'\nWynik: '+outcomeText+opponent+'\nLiczba rund: '+result.rounds});
+  await deliverMail(pool,{recipientId:characterId,senderLabel:'Raport',kind:'report',subject:(label+': '+outcomeText.toLowerCase()+opponent).slice(0,200),body:label+'\nWynik: '+outcomeText+opponent+'\nLiczba rund: '+result.rounds,action:battleAction(battleId,await battleParticipants(pool,{characterId,enemyCharacterId:competitive?enemyCharacterId:null,enemyName:verifiedEnemy?.name}),{role:null,result:result.outcome})});
  }
  return {battleId,...result};
 }

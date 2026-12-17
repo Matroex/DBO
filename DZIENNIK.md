@@ -22,6 +22,14 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-17 — Claude — raporty PvP odtwarzają walkę, nowy wzór treningu, limit 12 h
+- Raporty z walk (Poczta → Raporty): kliknięcie raportu otwiera odtwarzanie pojedynku (okno walki), a nie tekst wiadomości. Raport niesie action {type:'battle',battleId,role,result,attacker,defender,enemyIsPlayer} (src/battle/battle-report.mjs); GET /api/v1/characters/:id/mail/:id/battle (mail.mjs mailBattle) oddaje zapis z battle_records tylko adresatowi raportu. Atakujący po lewej, obrońca po prawej, z nickami i avatarami zapamiętanymi w raporcie.
+- PvP z mapy: obrońca dostaje raport zawsze, z dopiskiem (Obrona) zielonym po wygranej, czerwonym po porażce i żółtym po remisie; atakujący tylko po przegranej, z czerwonym (Atak). Raporty areny, turniejów i walk fabularnych też są klikalne (bez dopisku). Treść raportu to krótka zachęta do kliknięcia (pvp-map.mjs, duel-service.mjs skipReport).
+- Trening: nagroda za 1 h to wartość bazowa, za dłuższy: bazowa + bazowa × godziny (hourMultiplier = 1 jako „dodatek za godzinę”; 10 → 1 h: 10, 2 h: 30, 3 h: 40, 4 h: 50 ...). Migracja 144 ustawia hourMultiplier=1 w opublikowanej regule treningu; bez niej działa domyślne 1.
+- Godziny treningu: system zna 1–12 h (trainingHours), ale limit postaci to baseTrainingHours = 6 (training-service.mjs trainingHoursLimit, błąd training_hours_limit); ulepszenie za Zeni ma go podnieść do 12 h, a drugi trening do 24 h (jeszcze nie ma). Przyciski w grze nadal 1–6 h.
+- Błąd znaleziony przy przeglądzie: ikona dymka w przycisku CZAT była obrazkiem data: w CSS, blokowanym przez Content-Security-Policy strony; teraz inline SVG (chat.mjs).
+- Testy: pvp-war (raporty i mailBattle), training-hours-db (limit i nagrody), training.test (nowy wzór).
+
 ### 2026-12-17 — Claude — nowe okno walki według szkicu użytkownika
 - Okno walki (play.html #storyBattleDialog, play.mjs openDuelReplay, engine-atlas.css) działa dla areny, PvP z mapy i walk fabularnych: nick nad kolumną, avatar (prawdziwy avatar gracza, portret moba), czerwony pasek HP z liczbą „bieżące/max” nad nim, niebieski pasek KI tak samo, cztery liczniki: Fizyczne Obrażenia, Obrażenia Technik, Obrażenia Krytyczne, Krytyczne techniki. Usunięte: „VS · runda”, „Poziom/Moc”, kafelek wyniku, „Łącznie zadanych obrażeń”, nagłówki „Przebieg walki” i „Runda N”, stopka z opisem.
 - Dymki komiksowe (resultBurst, SVG): zielony WYGRANA nad zwycięzcą, czerwony PRZEGRANA nad przegranym, żółty REMIS na przebiegu walki; pojawiają się po zakończeniu odtwarzania.

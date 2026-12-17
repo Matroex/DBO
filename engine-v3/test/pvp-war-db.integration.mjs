@@ -6,6 +6,7 @@ import {AuthService} from '../src/auth/service.mjs';
 import {CharacterService} from '../src/character/service.mjs';
 import {declareWar,guildWars,settleGuildWars,warRules} from '../src/character/guild-wars.mjs';
 import {fightOnMap} from '../src/battle/pvp-map.mjs';
+import {mailBattle} from '../src/character/mail.mjs';
 test('map PvP has an hour cooldown that shrinks to five minutes in a guild war, and wars score, reward and expire',async()=>{
  const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
  try{
@@ -45,6 +46,17 @@ test('map PvP has an hour cooldown that shrinks to five minutes in a guild war, 
   assert.ok(['win','loss','draw'].includes(first.outcome));
   assert.equal(first.war,null);assert.equal(first.zenkai,null);
   assert.equal(first.cooldownSeconds,first.outcome==='draw'?300:3600);
+  // Raporty: obrońca zawsze (z dopiskiem Obrona i swoim wynikiem), atakujący tylko po przegranej; klik w raport odtwarza zapisaną walkę.
+  const reportsFor=async(h)=>(await pool.query("SELECT id,action FROM character_mail WHERE recipient_id=$1 AND action->>'battleId'=$2",[h.hero.id,first.battleId])).rows;
+  const [defense]=await reportsFor(b);
+  assert.equal(defense.action.role,'defense');assert.equal(defense.action.result,{win:'loss',loss:'win',draw:'draw'}[first.outcome]);
+  const attackReports=await reportsFor(a);
+  assert.equal(attackReports.length,first.outcome==='loss'?1:0);
+  if(attackReports.length){assert.equal(attackReports[0].action.role,'attack');assert.equal(attackReports[0].action.result,'loss');}
+  const replay=await mailBattle(pool,b.account.id,b.hero.id,defense.id);
+  assert.equal(replay.battle.battleId,first.battleId);assert.equal(replay.battle.outcome,first.outcome);
+  assert.equal(replay.attacker.name,a.hero.name);assert.equal(replay.defender.name,b.hero.name);assert.equal(replay.enemyIsPlayer,true);
+  await assert.rejects(mailBattle(pool,a2.account.id,a2.hero.id,defense.id),/not_found/);
   // Godzinny cooldown na tego samego gracza (remis daje tylko 5 minut).
   await pool.query("UPDATE pvp_map_fights SET outcome='win',created_at=clock_timestamp()-interval '10 minutes' WHERE attacker_id=$1",[a.hero.id]);
   await assert.rejects(fight(a,b),error=>error.message==='pvp_cooldown'&&error.retryAfter>2900&&error.retryAfter<=3000);

@@ -6,12 +6,14 @@ import {trainingHandler} from '../src/character/training-http.mjs';
 test('legacy body training grants two more base points than soul training',()=>{
  for(const attr of trainingAttributes)assert.equal(trainingReward(attr,1,100),['strength','speed','endurance'].includes(attr)?102:100);
 });
-test('hourly growth rounds up at each step, then final reward rounds down',()=>{
- assert.equal(trainingReward('ki',6,1),12);
- assert.equal(trainingReward('strength',3,100,{skillBase:5,smithBase:5,spirit:2,gearBase:3,chipBase:1,guild:5,skillResult:2,smithResult:5,gearResult:3}),309);
+test('training reward is base for 1 h and base + base × hours for longer sessions',()=>{
+ // Bazowa 10 (ki, poziom 10): 1 h = 10, 2 h = 10 + 10×2, 3 h = 10 + 10×3 ...
+ assert.deepEqual([1,2,3,4,5,6,12].map(h=>trainingReward('ki',h,10)),[10,30,40,50,60,70,130]);
+ assert.equal(trainingReward('ki',6,1),7);
+ assert.equal(trainingReward('strength',3,100,{skillBase:5,smithBase:5,spirit:2,gearBase:3,chipBase:1,guild:5,skillResult:2,smithResult:5,gearResult:3}),547);
 });
 test('invalid training inputs fail closed',()=>{
- for(const args of [['gold',1,1],['ki',0,1],['ki',7,1],['ki',1,0],['ki',1,1.5],['ki',1,1,{gearBase:Infinity}]])assert.throws(()=>trainingReward(...args));
+ for(const args of [['gold',1,1],['ki',0,1],['ki',13,1],['ki',1,0],['ki',1,1.5],['ki',1,1,{gearBase:Infinity}]])assert.throws(()=>trainingReward(...args));
 });
 const id='11111111-1111-4111-8111-111111111111',jobId='22222222-2222-4222-8222-222222222222',base='/api/v1/characters/'+id+'/training';
 function req(method,body,authorized=true){
@@ -49,8 +51,8 @@ test('premature claim and completed cancellation report conflicts',async()=>{
 });
 
 test('training rules preserve defaults and allow independently edited base and hourly growth',()=>{
- assert.equal(trainingReward('strength',3,100,{},legacyTrainingRules),230);
- assert.equal(trainingReward('strength',2,100,{}, {...legacyTrainingRules,bodyBase:10,hourMultiplier:2}),220);
+ assert.equal(trainingReward('strength',3,100,{},legacyTrainingRules),408);
+ assert.equal(trainingReward('strength',2,100,{}, {...legacyTrainingRules,bodyBase:10,hourMultiplier:2}),550);
  assert.equal(trainingReward('ki',1,100,{}, {...legacyTrainingRules,levelFactor:2}),200);
  assert.throws(()=>validateTrainingRules({...legacyTrainingRules,hourMultiplier:0}),/invalid_content_definition/);
 });

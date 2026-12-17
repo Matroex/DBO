@@ -1,7 +1,10 @@
 // Pure legacy body/soul training calculation. Reward is fixed at session start.
 export const trainingAttributes=Object.freeze(['strength','speed','endurance','intelligence','ki']);
-export const trainingHours=Object.freeze([1,2,3,4,5,6]);
-export const legacyTrainingRules=Object.freeze({bodyBase:2,soulBase:0,levelFactor:1,hourMultiplier:1.5});
+// System zna treningi od 1 do 12 godzin; bez ulepszenia postać trenuje najwyżej baseTrainingHours (ulepszenie za Zeni odblokuje 12 h, a potem drugi trening).
+export const trainingHours=Object.freeze([1,2,3,4,5,6,7,8,9,10,11,12]);
+export const baseTrainingHours=6;
+// hourMultiplier: ile razy wartość bazowa dolicza się za każdą godzinę ponad pierwszą (1 = bazowa + bazowa × godziny).
+export const legacyTrainingRules=Object.freeze({bodyBase:2,soulBase:0,levelFactor:1,hourMultiplier:1});
 export function validateTrainingRules(r){
  if(!r||typeof r!=='object'||Array.isArray(r)||Object.keys(r).length!==4||!['bodyBase','soulBase','levelFactor','hourMultiplier'].every(k=>typeof r[k]==='number'&&Number.isFinite(r[k])&&r[k]>=0&&r[k]<=1000)||r.hourMultiplier<1)throw Error('invalid_content_definition');
  return {...r};
@@ -13,7 +16,8 @@ export function trainingReward(attribute,hours,level,modifiers={},rules=legacyTr
  if(![skillBase,smithBase,spirit,gearBase,chipBase,guild,skillResult,smithResult,gearResult].every(Number.isFinite))throw Error('invalid_training_modifiers');
  let value=level*rules.levelFactor+(trainingAttributes.indexOf(attribute)<3?rules.bodyBase:rules.soulBase);
  value*=1+(skillBase+smithBase)/100;
- for(let i=1;i<hours;i++)value=Math.ceil(value*rules.hourMultiplier);
+ // Trening 1 h daje wartość bazową, dłuższy: bazowa + bazowa × godziny (10 → 1 h: 10, 2 h: 30, 3 h: 40, 4 h: 50, ...).
+ if(hours>1)value=Math.ceil(value*(1+hours*rules.hourMultiplier));
  const reward=Math.max(1,Math.floor(value*(1+.01*(spirit+gearBase+chipBase))*(1+(guild+skillResult+smithResult+gearResult)/100)));
  if(!Number.isSafeInteger(reward))throw Error('training_reward_overflow');
  return reward;

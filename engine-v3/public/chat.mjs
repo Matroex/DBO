@@ -65,6 +65,8 @@ export function initChat(api,characterId){
  // Nieprzeczytane od zalogowania: ostatnio widziane ID na kanał i licznik nowszych cudzych wiadomości.
  let seen=new Map(),unread=new Map(),countedAt=0,counting=false;
  const toggle=make('button',{type:'button',id:'chatToggle',textContent:'CZAT',hidden:true});
+ // Ikona dymka jako SVG w elemencie (obrazek data: w CSS blokuje polityka bezpieczeństwa strony).
+ {const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');path.setAttribute('d','M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z');svg.append(path);toggle.prepend(svg);}
  const tabs=make('div',{className:'chat-tabs'});tabs.setAttribute('role','tablist');
  const log=make('ol',{id:'chatLog'});log.setAttribute('aria-live','polite');
  const input=field('Napisz wiadomość...',{maxLength:200,autocomplete:'off'});
