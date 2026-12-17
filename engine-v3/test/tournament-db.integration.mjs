@@ -20,6 +20,8 @@ test('tournament enrollment and championship rewards are atomic and replay-safe'
   await assert.rejects(enrollTournament(pool,b.id,hero.id,'1-20',{clock:clock('open')}),/not_found/);
   await assert.rejects(enrollTournament(pool,a.id,hero.id,'1-20',{clock:clock('before')}),/registration_closed/);
   await assert.rejects(enrollTournament(pool,a.id,hero.id,'21-50',{clock:clock('open')}),/tournament_level/);
+  // Nowe wysokie kategorie istnieją, a postać poziomu 1 do nich nie wchodzi.
+  for(const category of ['101-149','350-399','500+'])await assert.rejects(enrollTournament(pool,a.id,hero.id,category,{clock:clock('open')}),/tournament_level/);
   await assert.rejects(enrollTournament(pool,a.id,hero.id,'1-20',{clock:clock('open')}),/Insufficient funds/);
   await pool.query("UPDATE wallets SET balance=10000 WHERE character_id=$1 AND currency_id='gold'",[hero.id]);
   await pool.query("UPDATE character_stats SET value=100000 WHERE character_id=$1 AND stat_id IN ('strength','speed','endurance')",[hero.id]);

@@ -22,6 +22,11 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-17 — Claude — nowe kategorie turniejowe 101–149 … 450–499 i 500+
+- Kategorie turniejów (tournament-rules.mjs): do dotychczasowych 1-20, 21-50, 51-100 doszło 101-149, 150-199, 200-249, 250-299, 300-349, 350-399, 400-449, 450-499 i 500+ (górna granica 1 000 000). Skrzynka za wygraną: mała do 149 (nowa kategoria 101-149), średnia 150–399, duża 400 i więcej. Stare trzy kategorie mają skrzynki jak dotąd. Premia w smoczych monetach przyjęta jak przy tej wielkości skrzynki: mała 5, średnia 10, duża 13 (do zmiany w kreatorze w competitive_rules).
+- Migracja 141: nowe ograniczenie kategorii w tabeli tournaments oraz publikacja competitive_rules z dziewięcioma nowymi kategoriami. Walidator (competitive-rules.mjs) wymaga trzech pierwszych kategorii, a pozostałe znane dopuszcza, więc starsze rewizje nadal się wczytują.
+- Interfejs: lista „Kategoria” w drabince turniejowej ma nowe pozycje, tabela zapisów pokazuje wszystkie 12 wierszy z danych serwera. Testy: competitive-rules.test.mjs, tournament-db.integration.mjs.
+
 ### 2026-12-17 — Claude — bez „Na pewno?” w grze, kapsuła CC i chmurki poza ulepszaniem
 - play.mjs i chat.mjs: confirmClick jest w grze zastąpiony przez `()=>true`, więc zapis na turniej, arena, gildia, przyjaciele, avatar, nazwa postaci, panel GM i moderacja czatu działają od razu. Prawdziwe potwierdzenie (`mustConfirm`) zostało tylko dla: usunięcia postaci i ogłoszenia GM do wszystkich. Smith.mjs nadal ostrzega, że nieudane ulepszenie spali przedmiot PvP. Kreator (forge-form, hunter-form, shop-form, storage-form, world-live-lab) pyta jak dotąd.
 - upgrade.mjs: `notSmithable` wyklucza kapsułę CC (kapsula-cc) i chmurki (magiczna-chmurka, mroczna-chmurka) z listy ulepszania i podnoszenia jakości oraz z samej operacji (te przedmioty rozwija się inaczej). Test: test/smith-excluded.test.mjs.
