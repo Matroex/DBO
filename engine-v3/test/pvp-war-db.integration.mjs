@@ -50,7 +50,9 @@ test('map PvP has an hour cooldown that shrinks to five minutes in a guild war, 
   await assert.rejects(fight(a,b),error=>error.message==='pvp_cooldown'&&error.retryAfter>2900&&error.retryAfter<=3000);
   // Cooldown dotyczy konkretnego gracza: inny przeciwnik jest dostępny od razu.
   await online(c);
-  assert.ok((await fight(a,c)).outcome);
+  // Poza wojną Zenkai Boost nie występuje, nawet gdy los byłby szczęśliwy (random zawsze 0).
+  const plain=await fight(a,c,()=>0);assert.ok(plain.outcome);assert.equal(plain.zenkai,null);
+  const boosts=await pool.query('SELECT count(*)::int AS n FROM pvp_map_fights WHERE attacker_id=$1 AND war_id IS NULL AND zenkai IS NOT NULL',[a.hero.id]);assert.equal(boosts.rows[0].n,0);
   // Wypowiedzenie wojny: tylko z prawem, po skrócie (bez względu na wielkość liter), nie sobie, nie dwa razy, w limicie.
   await assert.rejects(declareWar(pool,a2.account.id,a2.hero.id,{tag:'B'+suffix}),/guild_forbidden/);
   await assert.rejects(declareWar(pool,a.account.id,a.hero.id,{tag:'ZZZZZ'}),/guild_not_found/);
