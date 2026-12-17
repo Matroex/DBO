@@ -22,6 +22,9 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-17 — Claude — usunięty pomarańczowy wykrzyknik przy portrecie
+- Znacznik #hunterMark (wykrzyknik „masz zlecenia u Łowcy głów”) znikł z play.html, engine-atlas.css i play.mjs (funkcja refreshHunterMark, odpytywanie co minutę). Endpoint serwera hunter-status został, bo nic go nie szkodzi.
+
 ### 2026-12-17 — Claude — nowe kategorie turniejowe 101–149 … 450–499 i 500+
 - Kategorie turniejów (tournament-rules.mjs): do dotychczasowych 1-20, 21-50, 51-100 doszło 101-149, 150-199, 200-249, 250-299, 300-349, 350-399, 400-449, 450-499 i 500+ (górna granica 1 000 000). Skrzynka za wygraną: mała do 149 (nowa kategoria 101-149), średnia 150–399, duża 400 i więcej. Stare trzy kategorie mają skrzynki jak dotąd. Premia w smoczych monetach przyjęta jak przy tej wielkości skrzynki: mała 5, średnia 10, duża 13 (do zmiany w kreatorze w competitive_rules).
 - Migracja 141: nowe ograniczenie kategorii w tabeli tournaments oraz publikacja competitive_rules z dziewięcioma nowymi kategoriami. Walidator (competitive-rules.mjs) wymaga trzech pierwszych kategorii, a pozostałe znane dopuszcza, więc starsze rewizje nadal się wczytują.
