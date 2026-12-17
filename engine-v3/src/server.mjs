@@ -171,6 +171,7 @@ const worldEditorAssets=new Map([
  ['/creator-shell.mjs',['../public/creator-shell.mjs','text/javascript; charset=utf-8']],
  ['/creator-save.mjs',['../public/creator-save.mjs','text/javascript; charset=utf-8']],
  ['/creator-gallery.mjs',['../public/creator-gallery.mjs','text/javascript; charset=utf-8']],
+ ['/item-status.mjs',['../public/item-status.mjs','text/javascript; charset=utf-8']],
  ['/shop-form.mjs',['../public/shop-form.mjs','text/javascript; charset=utf-8']],
  ['/forge-form.mjs',['../public/forge-form.mjs','text/javascript; charset=utf-8']],
  ['/hunter-form.mjs',['../public/hunter-form.mjs','text/javascript; charset=utf-8']],

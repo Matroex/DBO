@@ -22,6 +22,10 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-17 — Claude — kreator: menu w działach, stan prac przy przedmiotach, jaśniejsze opisy (pierwsza partia)
+- creator-shell.mjs: menu w działach (Świat gry / Postacie NPC / Przedmioty / Zasady gry / Publikacja / Dla zaawansowanych); nowe nazwy. content-studio: filtr Stan prac (⚠ do zrobienia / brak statystyk / brak źródła / gotowe / wycofane) + podsumowanie, public/item-status.mjs; /catalog zwraca reforgeTargets. Opisy pól w Przedmiotach, Ulepszaniu, Kowalstwie, Wytwarzaniu, Parametrach gry. CSS: pola nie wychodzą poza kolumny.
+- npm test 587/587, test przeglądarkowy 1/1, obejrzane na kopii z treścią serwera (162 przedmioty, 45 do zrobienia). Dalsze zakładki: po uwagach użytkownika.
+
 ### 2026-12-17 — Claude — Smocze Życzenie, podział broni, Pulpit
 - Migracja 129: item smocze-zyczenie (użytkowy, drop jak plany/czipy: world_hidden 0,001%, od 100 lv), 16 broni z kreatora → PvP (category pvp), założone bronie przestawione do właściwego zestawu. Nowa mechanika: przedmiot PvP SPALA SIĘ przy nieudanym ulepszeniu u kowala; Życzenie (przeciągnięte w Ekwipunku / Ulepszaniu / Kowalstwie, okno public/wish.mjs) chroni go, szansa/koszt jak u kowala.
 - Pulpit: bez ikon i Złota/Smoczych monet/Zeni, linie jak w profilu.

@@ -2,38 +2,46 @@
 import {installItemPicker,pictureList,picture,artUrl,portraitUrl,questPicture} from '/creator-gallery.mjs';
 
 // [nazwa, panel, dział kreatora map, ikona, opis]
-const main=[
- ['Start','startPanel',null,'🏠','Od czego zacząć'],
- ['Mapy','mapsPanel','maps','🗺️','Rysuj teren, stawiaj postacie i obiekty'],
- ['Questy i dialogi','mapsPanel','quests','📜','Zadania, rozmowy i nagrody'],
- ['Potwory i bossowie','mapsPanel','enemies','👾','Kto walczy na której mapie'],
- ['Przedmioty na mapie','mapsPanel','pickups','📍','Rzeczy do podniesienia'],
- ['Przedmioty','itemPanel',null,'⚔️','Broń, stroje, materiały'],
+// Menu ma działy z nagłówkami; „Dla zaawansowanych” jest zwinięty, bo to dawne formularze i duplikaty widoków z mapy.
+const startEntry=['Start','startPanel',null,'🏠','Od czego zacząć'];
+const sections=[
+ ['Świat gry',[
+  ['Mapy','mapsPanel','maps','🗺️','Rysuj teren, stawiaj postacie i obiekty'],
+  ['Questy i dialogi','mapsPanel','quests','📜','Zadania, rozmowy i nagrody'],
+  ['Potwory i bossowie','mapsPanel','enemies','👾','Kto walczy na której mapie'],
+  ['Przedmioty na mapie','mapsPanel','pickups','📍','Rzeczy do podniesienia z ziemi']
+ ],true],
+ ['Postacie NPC',[
   ['Handlarze','coreRulesPanel','shops','🛒','Sklepy NPC i ich towar'],
- ['Skup od graczy','coreRulesPanel','sale','💰','Co gracz może sprzedać i za ile'],
- ['Kowale','coreRulesPanel','blacksmiths','⚒️','Kowale NPC i wymiana pyłu'],
- ['Łowcy głów','coreRulesPanel','headhunters','🎯','Daily questy i nagrody'],
- ['Bulma','coreRulesPanel','keepers','💊','Magazyn i przenośne kapsuły'],
- ['Publikacja','releasePanel',null,'🚀','Pokaż zmiany graczom']
-];
-const groups=[
- ['Kowal i postać',[
-  ['Receptury','craftPanel',null,'🔨','Co z czego powstaje'],
-  ['Ulepszanie','upgradePanel',null,'✨','Ulepszenia i jakość'],
-  ['Kowalstwo','smithRulesPanel',null,'⚒️','Profesja kowala'],
-  ['Techniki','techniquePanel',null,'💥','Ataki specjalne'],
-  ['Statystyki','coreRulesPanel',null,'📊','Parametry postaci i gry'],
-  ['Znaki','signRulesPanel',null,'🔣','Bonusy znaków'],
-  ['Plany i czipy','planRulesPanel',null,'💾','Losowane bonusy'],
-  ['Limit bossów','bossDailyPanel',null,'⏳','Ile razy dziennie']
- ]],
+  ['Skup od graczy','coreRulesPanel','sale','💰','Co gracz może sprzedać i za ile'],
+  ['Kowale','coreRulesPanel','blacksmiths','⚒️','Kowale NPC i wymiana pyłu'],
+  ['Łowcy głów','coreRulesPanel','headhunters','🎯','Zlecenia dzienne i nagrody'],
+  ['Bulma','coreRulesPanel','keepers','💊','Magazyn i przenośne kapsuły']
+ ],true],
+ ['Przedmioty',[
+  ['Przedmioty','itemPanel',null,'⚔️','Lista, statystyki, tytuły, obrazki; co jest do dokończenia'],
+  ['Wytwarzanie','craftPanel',null,'🔨','Co kowal robi z jakich składników'],
+  ['Ulepszanie','upgradePanel',null,'✨','Koszt i szansa kolejnych poziomów (+1, +2…)'],
+  ['Plany i czipy','planRulesPanel',null,'💾','Losowe bonusy z planów, czipów i zwojów'],
+  ['Znaki','signRulesPanel',null,'🔣','Bonusy przedmiotów-znaków']
+ ],true],
+ ['Zasady gry',[
+  ['Techniki walki','techniquePanel',null,'💥','Ataki specjalne i ich ulepszenia'],
+  ['Parametry gry','coreRulesPanel',null,'📊','Wzory, limity, ceny i nagrody (wybierz z listy)'],
+  ['Poziomy kowalstwa','smithRulesPanel',null,'📈','Ile doświadczenia daje kowalowi każda próba'],
+  ['Limit bossów','bossDailyPanel',null,'⏳','Ile razy dziennie można walczyć z bossem']
+ ],true],
+ ['Publikacja',[
+  ['Publikacja','releasePanel',null,'🚀','Sprawdź zmiany i pokaż je graczom']
+ ],true],
  ['Dla zaawansowanych',[
-  ['Misje fabularne','questEditor',null,'🧾','Quest jako formularz z JSON'],
-  ['Przeciwnicy i łupy','enemyEditor',null,'🎒','Statystyki i tabele łupów'],
-  ['Znajdźki (formularz)','pickupPanel',null,'📌','Przedmioty na mapie z ID'],
+  ['Questy jako formularz','questEditor',null,'🧾','To samo co „Questy i dialogi”, ale z polami i JSON'],
+  ['Przeciwnicy: statystyki i łupy','enemyEditor',null,'🎒','Statystyki potworów i tabele łupów'],
+  ['Znajdźki jako formularz','pickupPanel',null,'📌','To samo co „Przedmioty na mapie”, ale z ID'],
   ['Kontrola map','mapsPanel','publish','🧭','Geometria i historia map']
- ]]
+ ],false]
 ];
+const allEntries=[startEntry,...sections.flatMap(section=>section[1])];
 
 export function createShell({el,shown,definitions,maps,itemArtUrl}){
  const nav=el('studioTabs'),shell=nav.parentElement,frame=el('mapsFrame');
@@ -65,7 +73,7 @@ export function createShell({el,shown,definitions,maps,itemArtUrl}){
  }
  function select(panel,next=null){
   current=panel;
-  for(const entry of [...main,...groups.flatMap(g=>g[1])])el(entry[1]).hidden=entry[1]!==panel;
+  for(const entry of allEntries)el(entry[1]).hidden=entry[1]!==panel;
   shell.classList.toggle('on-maps',panel==='mapsPanel');
   // Pasek u góry (Zapisz wszystko, Opublikuj) jest taki sam w każdym dziale; starsze osobne przyciski
   // „Zapisz misję / Sprawdź / Publikuj katalog / Przywróć” zastąpiły Zapisz wszystko i dział Publikacja.
@@ -91,8 +99,8 @@ export function createShell({el,shown,definitions,maps,itemArtUrl}){
    select(panel,next);
   };buttons.push(button);return button;
  }
- nav.append(...main.map(item),...groups.map(([title,entries])=>{
-  const box=document.createElement('details');box.append(Object.assign(document.createElement('summary'),{textContent:title}),...entries.map(item));return box;
+ nav.append(item(startEntry),...sections.map(([title,entries,open])=>{
+  const box=document.createElement('details');box.open=open;box.append(Object.assign(document.createElement('summary'),{textContent:title}),...entries.map(item));return box;
  }));
 
  // Obrazki w polach wyboru

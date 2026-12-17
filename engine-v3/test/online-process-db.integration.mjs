@@ -487,7 +487,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.locator('#draftState.editing').waitFor();
   // Formularz misji leży w zwiniętej grupie dla zaawansowanych.
   await page.locator('#studioTabs').getByText('Dla zaawansowanych',{exact:true}).click();
-  await page.locator('#studioTabs').getByRole('button',{name:'Misje fabularne',exact:true}).click();
+  await page.locator('#studioTabs').getByRole('button',{name:'Questy jako formularz',exact:true}).click();
   await page.locator('#newId').fill('online-quest-fixture');
   await page.locator('#newName').fill('Misja sprawdzająca publikację');
   await page.locator('#newMap').fill('laguna');
@@ -590,7 +590,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   assert.equal(await creatorTab.locator('#confirmNotice').count(),0);
   await creatorTab.locator('#itemDiscard').click();
   await creatorTab.locator('#studioTabs').getByText('Dla zaawansowanych',{exact:true}).click();
-  await creatorTab.locator('#studioTabs').getByRole('button',{name:'Misje fabularne',exact:true}).click();
+  await creatorTab.locator('#studioTabs').getByRole('button',{name:'Questy jako formularz',exact:true}).click();
   await creatorTab.locator('#questEditor').waitFor({state:'visible'});
   await creatorTab.locator('#studioTabs').getByRole('button',{name:'Mapy',exact:true}).click();
   const maps=creatorTab.frameLocator('#mapsFrame');

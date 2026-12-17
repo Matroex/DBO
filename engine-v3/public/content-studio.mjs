@@ -6,10 +6,11 @@ import {confirmClick} from '/confirm-click.mjs';
 import {createShell} from '/creator-shell.mjs';
 import {picture} from '/creator-gallery.mjs';
 import {uploadPng} from '/asset-upload.mjs';
+import {itemStatuses,stateText} from '/item-status.mjs';
 let bossDailyDirty=false,coreRulesDirty=false,signRulesDirty=false;
 let enemySelected=null,enemyWorking=null,enemyDirty=false;
 let smithWorking=null,smithDirty=false;
-let upWorking=null,upSelection=null,upDirty=false,reforgeTargetLevel=null;
+let upWorking=null,upSelection=null,upDirty=false,reforgeTargetLevel=null,reforgeDefaults=[];
 let craftSelected=null,craftWorking=null,craftDirty=false;
 let itemArtCatalog=[];
 let itemWorking=null,itemSelected=null,itemDirty=false;
@@ -285,7 +286,7 @@ async function openStudio(){
  const [data,catalog,account]=await Promise.all([request(root),request(root+'/catalog'),request('/api/v1/auth/me')]);
  canPublish=account.roles?.includes('admin')===true;
  maps=catalog.maps;
- reforgeTargetLevel=catalog.reforgeTargetLevel;
+ reforgeTargetLevel=catalog.reforgeTargetLevel;reforgeDefaults=catalog.reforgeTargets??[];
  planCatalog=catalog.planBonuses??{};
  itemArtCatalog=Array.isArray(catalog.itemArt)?catalog.itemArt:[];
  const uploaded=await request('/api/v1/gm/assets');
@@ -599,9 +600,13 @@ function creatorItemCategories(id,data){
 }
 function itemChanged(){renderTitleColor();renderItemCategory();invalidateItemPreview();renderSelectedArt();itemDirty=true;review=null;el('auditPanel').hidden=true;controls();}
 function itemList(){
- const search=el('itemSearch').value.trim().toLowerCase(),filter=el('itemFilter').value;
- const rows=itemRows().filter(d=>(!filter||creatorItemCategories(d.id,d.data).includes(filter))&&(!search||(d.id+' '+d.data.name).toLowerCase().includes(search)));
- const list=el('itemSelect');list.replaceChildren(new Option('Wybierz przedmiot',''),...rows.map(d=>new Option(d.data.name+' ['+d.id+']',d.id)));
+ const search=el('itemSearch').value.trim().toLowerCase(),filter=el('itemFilter').value,state=el('itemState').value;
+ const statuses=itemStatuses(definitions,reforgeDefaults);
+ const matchesState=status=>!state||(state==='todo'?status?.state==='todo':state==='stats'?status?.stats:state==='source'?status?.source:status?.state===state);
+ const rows=itemRows().filter(d=>(!filter||creatorItemCategories(d.id,d.data).includes(filter))&&(!search||(d.id+' '+d.data.name).toLowerCase().includes(search))&&matchesState(statuses.get(d.id)));
+ const all=[...statuses.values()],todo=all.filter(s=>s.state==='todo').length;
+ el('itemSummary').textContent='Do zrobienia: '+todo+' z '+all.length+' · brak statystyk: '+all.filter(s=>s.stats&&s.state!=='retired').length+' · brak źródła zdobycia: '+all.filter(s=>s.source&&s.state!=='retired').length;
+ const list=el('itemSelect');list.replaceChildren(new Option('Wybierz przedmiot',''),...rows.map(d=>new Option((statuses.get(d.id)?.state==='todo'?'⚠ ':'')+d.data.name+' ['+d.id+']',d.id)));
  list.value=itemSelected??'';
 }
 function refreshItemOptions(){
@@ -653,7 +658,7 @@ function renderItemCategory(){
  const item=itemWorking,select=el('editItemCategory');
  el('editItemCategoryField').hidden=!isEquipmentSlot(item?.slot)||item.stackable;
  select.value=item?.category??'pvm';
- el('editItemCategories').textContent=creatorItemCategories(itemSelected??el('editItemId').value,item).map(category=>itemCategoryLabels[category]).join(' / ');
+ el('editItemCategories').textContent='W grze pojawi się w zakładce plecaka: '+(creatorItemCategories(itemSelected??el('editItemId').value,item).map(category=>itemCategoryLabels[category]).join(' / ')||'—')+'.';
 }
 function renderTitleColor(){
  const title=itemWorking?.slot==='tytul';el('titleColorBox').hidden=!title;if(!title)return;
@@ -666,10 +671,11 @@ function renderItemEditor(){
  for(const option of el('editItemRace').options)option.selected=races.length?races.includes(option.value):!option.value;
  for(const [id,value] of Object.entries({editItemId:itemSelected??'',editItemName:d?.name??'',editItemSlot:d?.slot??'bron',editItemStack:String(d?.stackable??false),editItemLevel:d?.requiredLevel??1,editItemImage:d?.image??'',editItemDescription:d?.description??'',editItemSell:d?.sell??'',editItemSellable:d?.sellable===false?'false':''}))el(id).value=value;
  renderItemCategory();renderItemQualities();renderItemBonuses();renderSelectedArt();renderItemArtGrid();invalidateItemPreview();renderTitleColor();
+ {const status=itemSelected?itemStatuses(definitions,reforgeDefaults).get(itemSelected):null;el('itemStateLine').textContent=status?stateText(status):'Nowy przedmiot: dodaj statystyki i źródło zdobycia (drop, quest, sklep, receptura albo znajdźka), żeby był gotowy.';el('itemStateLine').classList.toggle('todo',!status||status.state==='todo');}
 }
 function itemControls(){
  const locked=busy||!editable()||!itemWorking;
- for(const id of ['itemSearch','itemFilter','itemSelect'])el(id).disabled=busy;
+ for(const id of ['itemSearch','itemFilter','itemState','itemSelect'])el(id).disabled=busy;
  el('itemNew').disabled=el('titleNew').disabled=busy||!editable();
  el('editItemCategory').disabled=locked||!!itemSelected;
  for(const id of ['editItemId','editItemName','editItemSlot','editItemStack','editItemLevel','editItemRace','editItemImage','editItemDescription','editItemSell','editItemSellable','editItemDefaultQuality','editItemBonusKey','editItemAddBonus','editTitleColor'])el(id).disabled=locked||(['editItemId','editItemSlot','editItemStack'].includes(id)&&!!itemSelected);
@@ -679,7 +685,7 @@ function itemControls(){
  for(const id of ['itemPreviewQuality','itemPreviewLevel','itemPreviewRun'])el(id).disabled=busy||!itemWorking||!revision;
  el('itemSave').disabled=locked||!itemDirty;el('itemDiscard').disabled=busy||!itemDirty;
 }
-el('itemSearch').oninput=itemList;el('itemFilter').onchange=itemList;
+el('itemSearch').oninput=itemList;el('itemFilter').onchange=itemList;el('itemState').onchange=itemList;
 el('itemSelect').onchange=()=>{
  if(itemDirty&&!confirmClick('Odrzucić niezapisane zmiany przedmiotu?')){el('itemSelect').value=itemSelected??'';return;}
  itemSelected=el('itemSelect').value||null;itemWorking=itemOriginal()?structuredClone(itemOriginal().data):null;itemDirty=false;renderItemEditor();controls();
