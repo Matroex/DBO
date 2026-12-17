@@ -5469,3 +5469,5 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 #worldRegistryPlayers li .pvp-fist.war{border-color:#ffe08a;animation:pvpWarGlow 1.3s ease-in-out infinite}
 @keyframes pvpWarGlow{0%,100%{box-shadow:0 0 6px #ff7a3acc,0 0 0 1px #ffb44f;filter:brightness(1)}50%{box-shadow:0 0 18px #ffd34fff,0 0 30px #ff5a2acc,0 0 0 2px #fff0b0;filter:brightness(1.3)}}
 @media(prefers-reduced-motion:reduce){#worldRegistryPlayers li .pvp-fist.war{animation:none;box-shadow:0 0 14px #ffd34fcc,0 0 0 2px #fff0b0}}
+/* Opis przedmiotu i menu przedmiotu muszą być nad oknami profilu, karty gildii i wiadomości (z-index 20000+), inaczej chowają się pod nimi */
+body .item-tooltip,body .item-actions{z-index:2147482000}

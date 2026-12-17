@@ -22,6 +22,10 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-17 — Claude — opis przedmiotu w oknie profilu był pod oknem
+- Przyczyna: .item-tooltip i .item-actions (legacy-runtime.css) miały z-index 9999, a okna profilu, karty gildii i wiadomości (.dbi-ranking-overlay, #dbiGuildCard, #dbiMessage) 20000–20001, więc po najechaniu na przedmiot w cudzym lub własnym profilu opis wyświetlał się pod oknem i nic nie było widać. Błąd był od początku Enginev3 (przeniesiony z engine-v2), nie był wcześniej naprawiany i występował też lokalnie.
+- Poprawka: engine-atlas.css, reguła body .item-tooltip, body .item-actions {z-index:2147482000} (pod #gameTip). Sprawdzone na profilu z założonym przedmiotem.
+
 ### 2026-12-17 — Claude — zegary cooldownu przy pięści, pięść wojenna, walka błyskawiczna, ranking bez licznika
 - Ranking: usunięty napis „Znaleziono: X · wszystkich postaci: Y”.
 - Lista „Gracze na polu” (world-presence.mjs tileRegistry): przy każdej postaci serwer odsyła cooldown ataku na nią (sekundy: 1 h, 5 min po remisie i w wojnie) oraz flagę wojny z jej gildią. Po ataku pięść zamienia się w zegar 1:00:00 (godziny:minuty:sekundy) albo 05:00 (minuty:sekundy), który odlicza do zera i wraca do pięści (play.mjs pvpCooldowns, pvpClock). Napis o cooldownie nad mapą usunięty; błędy inne niż cooldown nadal się pokazują.
