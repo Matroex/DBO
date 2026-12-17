@@ -1,6 +1,9 @@
 import {loadGuildRules,guildCapacity} from '../content/guild-rules.mjs';
 import {settleSpiritJob} from './spirit-session.mjs';
 import {recordGuildActivity} from './guild-activity.mjs';
+import {deliverMail} from './mail.mjs';
+// Raport o zaproszeniu znika, gdy zaproszenie przestaje obowiązywać (anulowane, odrzucone, przyjęte).
+const dropInviteMails=(c,characterId,guildId=null)=>c.query("DELETE FROM character_mail WHERE recipient_id=$1 AND action->>'type'='guild_invite' AND ($2::text IS NULL OR action->>'guildId'=$2)",[characterId,guildId]);
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export async function guildInvites(pool,accountId,id){
  const {rows:[row]}=await pool.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2',[id,accountId]);
@@ -10,7 +13,7 @@ export async function guildInvites(pool,accountId,id){
  return {invites,outgoing};
 }
 export async function changeGuildInvite(pool,accountId,id,input){
- if(typeof id!=='string'||!uuid.test(id)||!input||!['invite','accept','decline'].includes(input.action)||typeof input.targetId!=='string'||(input.action==='invite'?(input.targetId.trim().length<1||input.targetId.trim().length>64):!uuid.test(input.targetId)))throw Error('invalid_request');
+ if(typeof id!=='string'||!uuid.test(id)||!input||!['invite','accept','decline','cancel'].includes(input.action)||typeof input.targetId!=='string'||(input.action==='invite'?(input.targetId.trim().length<1||input.targetId.trim().length>64):!uuid.test(input.targetId)))throw Error('invalid_request');
  id=id.toLowerCase();
  const c=await pool.connect();
  try{
@@ -32,7 +35,7 @@ export async function changeGuildInvite(pool,accountId,id,input){
   const {rows:[member]}=await c.query('SELECT guild_id FROM guild_members WHERE character_id=$1',[id]);
   if(input.action==='invite'){
    if(!member)throw Error('guild_forbidden');
-   const {rows:[g]}=await c.query('SELECT id,leader_id FROM guilds WHERE id=$1 FOR UPDATE',[member.guild_id]);
+   const {rows:[g]}=await c.query('SELECT id,name,tag,leader_id FROM guilds WHERE id=$1 FOR UPDATE',[member.guild_id]);
    const {rows:[actor]}=await c.query('SELECT permissions FROM guild_members WHERE character_id=$1 AND guild_id=$2',[id,member.guild_id]);
    if(!g||!actor||(g.leader_id!==id&&!actor.permissions.includes('recruit')))throw Error('guild_forbidden');
    if(targetId===id||!(await c.query('SELECT id FROM characters WHERE id=$1',[targetId])).rowCount)throw Error('invalid_request');
@@ -40,6 +43,18 @@ export async function changeGuildInvite(pool,accountId,id,input){
    const result=await c.query('INSERT INTO guild_invites(guild_id,character_id,invited_by) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[g.id,targetId,id]);
    if(!result.rowCount)throw Error('invite_exists');
    await recordGuildActivity(c,g.id,id,'invite',{targetId});
+   // Zaproszona postać dostaje raport; kliknięcie go prowadzi do zakładki Gildia, gdzie przyjmie albo odrzuci zaproszenie.
+   await deliverMail(c,{recipientId:targetId,senderLabel:'Gildia',kind:'report',subject:('Zaproszenie do gildii '+g.name+(g.tag?' ['+g.tag+']':'')).slice(0,200),body:'Zaproszono Cię do gildii '+g.name+'. Kliknij raport, aby przejść do zakładki Gildia i odpowiedzieć na zaproszenie.',action:{type:'guild_invite',guildId:g.id}});
+  }else if(input.action==='cancel'){
+   // Anulować zaproszenie może przywódca albo członek z prawem rekrutacji; zaproszony znika z listy, a jego raport też.
+   if(!member)throw Error('guild_forbidden');
+   const {rows:[g]}=await c.query('SELECT id,leader_id FROM guilds WHERE id=$1 FOR UPDATE',[member.guild_id]);
+   const {rows:[actor]}=await c.query('SELECT permissions FROM guild_members WHERE character_id=$1 AND guild_id=$2',[id,member.guild_id]);
+   if(!g||!actor||(g.leader_id!==id&&!actor.permissions.includes('recruit')))throw Error('guild_forbidden');
+   const removed=await c.query('DELETE FROM guild_invites WHERE guild_id=$1 AND character_id=$2',[g.id,targetId]);
+   if(!removed.rowCount)throw Error('invite_missing');
+   await dropInviteMails(c,targetId,g.id);
+   await recordGuildActivity(c,g.id,id,'invite_cancel',{targetId});
   }else{
    const {rows:[g]}=await c.query('SELECT id,buildings FROM guilds WHERE id=$1 FOR UPDATE',[targetId]);
    if(!g||!(await c.query('SELECT 1 FROM guild_invites WHERE guild_id=$1 AND character_id=$2',[g.id,id])).rowCount)throw Error('invite_missing');
@@ -51,8 +66,13 @@ export async function changeGuildInvite(pool,accountId,id,input){
     await settleSpiritJob(c,id);
     await c.query('INSERT INTO guild_members(character_id,guild_id) VALUES($1,$2)',[id,g.id]);
     await c.query('DELETE FROM guild_invites WHERE character_id=$1',[id]);
+    await dropInviteMails(c,id);
     await recordGuildActivity(c,g.id,id,'join');
-   }else await c.query('DELETE FROM guild_invites WHERE guild_id=$1 AND character_id=$2',[g.id,id]);
+   }else{
+    // Odrzucone zaproszenie znika z listy zaproszonych w gildii i z poczty odrzucającego.
+    await c.query('DELETE FROM guild_invites WHERE guild_id=$1 AND character_id=$2',[g.id,id]);
+    await dropInviteMails(c,id,g.id);
+   }
   }
   await c.query('COMMIT');return {ok:true};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}

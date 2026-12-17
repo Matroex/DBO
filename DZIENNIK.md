@@ -22,6 +22,11 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-18 — Claude — zaproszenia do gildii: profil, anulowanie, raport w poczcie
+- Zakładka Zaproszenia: nick zaproszonej postaci otwiera jej profil, obok jest ✕ anulujące zaproszenie (przywódca albo prawo rekrutacji; nowa akcja cancel w guild-invites.mjs, wpis w aktywności invite_cancel). Zaproszony znika z listy.
+- Zaproszenie wysyła zaproszonej postaci raport w Poczcie (action type guild_invite, guildId). Kliknięcie raportu przenosi do zakładki Gildia z Akceptuj/Odrzuć (play.mjs). Raport znika, gdy zaproszenie przestaje obowiązywać (anulowane, odrzucone, przyjęte). Odrzucenie usuwa zaproszenie także z listy zaproszonych w gildii.
+- Nowy test guild-invites-db.integration.mjs dopisany do grupy w engine-v3-db.yml.
+
 ### 2026-12-17 — Claude — członkowie z numerami i fragami, nowy ekran wojen
 - Członkowie (guild-view.mjs members, guild-http.mjs): numer przed graczem, kolejność od najwyższego poziomu (potem doświadczenie), nowa kolumna Fragi między Wkładem w Zeni a Uprawnieniami. Frag = wygrany pojedynek PvP z mapy (atak wygrany albo obrona wygrana) z bieżącego dnia czasu polskiego, licznik zeruje się codziennie (liczony z pvp_map_fights, bez osobnego licznika).
 - Wojny: usunięty opis o 60 minutach, nagłówek listy i historia wojen (guildWars nie zwraca już recent). Po lewej wypowiedzenie i statystyki: Wygrane wojny, Przegrane wojny, Remisy, Fragi wojenne (wszystkie wygrane pojedynki członków w wojnach, także trwających), Punkty wojenne (5 za każdą wygraną wojnę, warRules.pointsPerWin). Po prawej tabela „Aktualnie trwające wojny”: logo i skrót obu gildii, nad fragami licznik mm:ss do końca, po zerze wojna kończy się (serwer) i znika, a statystyki się odświeżają.

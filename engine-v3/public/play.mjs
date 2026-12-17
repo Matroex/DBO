@@ -323,6 +323,8 @@ const fileToBase64=async file=>{const bytes=new Uint8Array(await file.arrayBuffe
 const imageSize=async file=>{const bitmap=await createImageBitmap(file);const size={width:bitmap.width,height:bitmap.height};bitmap.close();return size;};
 const guildArtErrors={guild_art_size:'Zły rozmiar obrazu. Sprawdź wymagane wymiary przy tej grafice.',invalid_guild_art:'To nie jest poprawny plik PNG (bez przeplotu, do 3 MB).',guild_forbidden:'Brak uprawnień do zmiany grafik gildii.'};
 const guildActions={
+ profile:characterId=>void openProfile(characterId),
+ cancelInvite:characterId=>{if(!busy)void guildAction(c=>api.changeGuildInvite(c,'cancel',characterId),'Anulowano zaproszenie.',{invite_missing:'To zaproszenie już nie istnieje.',guild_forbidden:'Brak uprawnienia do anulowania zaproszeń.'});},
  uploadArt:async(kind,file)=>{
   if(busy)return;
   const spec=guildArtSpecs[kind];
@@ -482,9 +484,12 @@ async function refreshMail(selected=null,page=mailPage){
    row.append(box,b,del);
    b.onclick=async()=>{if(!current()||busy)return;
     // Raport z walki odtwarza pojedynek zamiast otwierać wiadomość.
-    if(m.action?.type==='battle'){await openMailBattle(character,m);}else open(m);
+    if(m.action?.type==='battle'){await openMailBattle(character,m);}
+    // Raport o zaproszeniu do gildii prowadzi do zakładki Gildia, gdzie jest przyjęcie i odrzucenie.
+    else if(m.action?.type==='guild_invite'){document.querySelector('button[data-page=guild]')?.click();}
+    else open(m);
     if(!m.read_at){let saved=false;await run(async()=>{await api.markMailRead(character,m.id);saved=true;},true);if(saved&&current())await refreshMail(m.id);}};
-   $('mailRows').append(row);if(m.id===selected&&m.action?.type!=='battle')open(m);
+   $('mailRows').append(row);if(m.id===selected&&!['battle','guild_invite'].includes(m.action?.type))open(m);
   }
   mailShown=true;
  }catch(e){if(current()){clearMailView();$('mailStatus').textContent='Błąd pobierania poczty: '+e.message;}}

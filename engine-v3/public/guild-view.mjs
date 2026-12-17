@@ -29,7 +29,7 @@ const text=(title,line)=>[h('h3',{},title),h('p',{},line)];
 export function activityText({action,actor,target,details}){
  const d=details??{},who=target??'nieznanej postaci';
  return ({
-  create:actor+' założył(a) gildię.',invite:'Wysłano zaproszenie do '+who+'.',join:actor+' dołączył(a) do gildii.',leave:actor+' opuścił(a) gildię.',
+  create:actor+' założył(a) gildię.',invite_cancel:actor+' anulował(a) zaproszenie dla '+(target??'nieznanej postaci')+'.',invite:'Wysłano zaproszenie do '+who+'.',join:actor+' dołączył(a) do gildii.',leave:actor+' opuścił(a) gildię.',
   promote:'Przekazano przywództwo postaci '+who+'.',kick:'Usunięto członka '+who+'.',permissions:actor+' zmienił(a) uprawnienia: '+who+'.',
   update_notes:actor+' zmienił(a) notatki.',update_art:actor+(d.removed?' usunął(ęła) ':' ustawił(a) ')+'grafikę gildii: '+(guildArtSpecs[d.kind]?.label??d.kind)+'.',update_message:actor+' zmienił(a) ogłoszenie.',
   deposit_zeni:actor+' wpłacił(a) '+d.amount+' Zeni.',deposit_exp:actor+' przekazał(a) '+d.amount+' EXP.',
@@ -169,7 +169,10 @@ function invites(data,self,act){
  return [h('h3',{},'Zaproszenia'),
   data.guild.canRecruit?h('form',{class:'dbi-guild-invite',onsubmit:e=>{e.preventDefault();act.invite(input.value.trim());}},h('label',{},'Nazwa postaci do zaproszenia',input),h('button',{type:'submit'},'Wyślij zaproszenie'))
    :h('p',{},'Do wysyłania zaproszeń potrzebujesz uprawnienia do rekrutacji.'),
-  h('h4',{},'Oczekujące zaproszenia'),data.outgoing.length?data.outgoing.map(i=>h('p',{},i.name)):h('p',{},'Brak oczekujących zaproszeń.')];
+  h('h4',{},'Oczekujące zaproszenia'),data.outgoing.length?data.outgoing.map(i=>h('p',{class:'dbi-guild-invited'},
+   // Nick otwiera profil postaci, a X obok anuluje zaproszenie (dla przywódcy i członków z prawem rekrutacji).
+   h('button',{type:'button',class:'guild-link',onclick:()=>act.profile(i.character_id)},i.name),
+   data.guild.canRecruit&&h('button',{type:'button',class:'dbi-guild-invite-x','aria-label':'Anuluj zaproszenie dla '+i.name,title:'Anuluj zaproszenie',onclick:()=>act.cancelInvite(i.character_id)},'✕'))):h('p',{},'Brak oczekujących zaproszeń.')];
 }
 
 function textForm(data,field,value,label,button,rows,act){
