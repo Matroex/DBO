@@ -593,20 +593,21 @@ function profileLayout(p,{own=false}={}){
   left.append(actions);
  }
  left.append(friends);
- // Zdobyte medale (niezdobytych nie widać); dymek podaje stopień i bonus. Grafiki podmienia się w kreatorze.
- if(p.medals?.length){
-  const medals=el('div','profile-medals');medals.append(el('h3','','Medale'));const medalGrid=el('div','profile-medal-grid');
-  for(const m of p.medals){
-   const node=el('span','profile-medal tier-'+m.tier);node.tabIndex=0;node.setAttribute('aria-label',m.name+', '+m.tierName+': '+m.bonus);
-   const src=m.image?artSource(m.image):null;if(src){const img=document.createElement('img');img.src=src;img.alt='';node.append(img);}else node.textContent=m.name.slice(0,1);
-   gameTip(node,m.name+' — '+m.tierName,m.bonus);medalGrid.append(node);
-  }
-  medals.append(medalGrid);left.append(medals);
- }
  const details=card('profile-details'),level=el('h2','profile-level'),attrs=el('div','profile-attributes');
  const a=p.attributes??{},keys=[['Siła','strength'],['Szybkość','speed'],['Wytrzymałość','endurance'],['Inteligencja','intelligence'],['KI','ki']];
  const power=p.power??keys.reduce((s,[,k])=>s+(Number(a[k])||0),0);
  for(const [label,value] of [...keys.map(([l,k])=>[l,a[k]??'—']),['Moc',power]])attrs.append(row(label,displayNumber(value)));
+ // Zdobyte medale (niezdobytych nie widać); dymek podaje stopień i bonus. Grafiki podmienia się w kreatorze.
+ if(p.medals?.length){
+  const medalGrid=el('div','profile-medals');
+  for(const m of p.medals){
+   const node=el('span','profile-medal tier-'+m.tier);node.tabIndex=0;node.setAttribute('aria-label',m.name+', '+m.tierName+': '+m.bonus);
+   const src=m.image?artSource(m.image):null;if(src){const img=document.createElement('img');img.src=src;img.alt='';node.append(img);}else node.textContent=m.name.slice(0,1);
+   if(src&&m.tier>=4)node.style.setProperty('--medal-delay',(-317*medalGrid.childElementCount)+'ms');
+   gameTip(node,m.name+' — '+m.tierName,m.bonus);medalGrid.append(node);
+  }
+  attrs.append(medalGrid);
+ }
  const location=row('Lokalizacja',p.location??'—');location.classList.add('profile-location');attrs.append(location);
  const techniques=el('div','profile-skills'),slotsBox=el('div','profile-skill-slots');
  for(let i=0;i<5;i++){
@@ -1901,7 +1902,7 @@ function renderEncounterCards(encounters){
   if(encounter.slot!==undefined)button.dataset.mobSlot=String(encounter.slot);
   const portrait=document.createElement('span');portrait.className='encounter-portrait';portrait.append(enemyPortrait(encounter.name,''));
   const name=document.createElement('span');name.className='encounter-name';name.textContent=encounter.name;
-  if(encounter.requiredLevel||encounter.level){const details=document.createElement('small');details.textContent=encounter.requiredLevel?'Od poziomu '+encounter.requiredLevel+' · wejścia '+encounter.entriesRemaining+'/1':'Poz. '+encounter.level;name.append(details);}
+  if(encounter.requiredLevel||encounter.level){const details=document.createElement('small');details.textContent=encounter.requiredLevel?'Od poziomu '+encounter.requiredLevel+' · wejścia '+encounter.entriesRemaining+'/'+(encounter.entryLimit||1):'Poz. '+encounter.level;name.append(details);}
   button.append(portrait,name);
   button.onclick=()=>{
    if(encounter.slot===undefined)select.value=encounter.id;
@@ -2095,7 +2096,7 @@ function renderWorldStation(map,position){
 // „Wejdź” (tryb ręczny) i „Przejdź automatycznie” (przygotowanie do walki).
 function renderDungeonPanel(side,encounters){
  const manual=encounters.find(e=>e.id.endsWith(':dungeon-manual')),auto=encounters.find(e=>!e.id.endsWith(':dungeon-manual'))??encounters[0];
- const required=Number(auto.requiredLevel)||0,eligible=Number(view?.profile?.level??0)>=required,left=Math.max(0,Number(auto.entriesRemaining)||0),limit=Math.max(left,1);
+ const required=Number(auto.requiredLevel)||0,eligible=Number(view?.profile?.level??0)>=required,left=Math.max(0,Number(auto.entriesRemaining)||0),limit=Math.max(Number(auto.entryLimit)||1,left);
  if(side.dataset.boss!=='dungeon'){
   side.dataset.boss='dungeon';side.replaceChildren();
   const panel=document.createElement('div');panel.className='dbi-quest-panel';
@@ -2761,9 +2762,9 @@ function renderQuest(){
  }
  if(special?.enemy&&q.enemy)renderQuestOpponent(q,special.enemy);
 
- const rewardLabels={'missing-exp-pct':'Brakujące EXP (%)','stat-defense':'Obrona','max-hp':'Maks. HP','max-ki':'Maks. KI','attack-speed-pct':'Szybkość ataku (%)','technique-damage-pct':'Obrażenia technik (%)','exp':'EXP','gold':'Złoto','dragon-coins':'Smocze monety','premium':'Zeni','stat-all':'Wszystkie statystyki','stat-strength':'Siła','stat-speed':'Szybkość','stat-endurance':'Wytrzymałość','stat-intelligence':'Inteligencja','stat-ki':'KI'};
+ const rewardLabels={'level-exp-pct':'EXP bieżącego poziomu (%)','missing-exp-pct':'Brakujące EXP (%)','stat-defense':'Obrona','max-hp':'Maks. HP','max-ki':'Maks. KI','attack-speed-pct':'Szybkość ataku (%)','technique-damage-pct':'Obrażenia technik (%)','exp':'EXP','gold':'Złoto','dragon-coins':'Smocze monety','premium':'Zeni','stat-all':'Wszystkie statystyki','stat-strength':'Siła','stat-speed':'Szybkość','stat-endurance':'Wytrzymałość','stat-intelligence':'Inteligencja','stat-ki':'KI'};
  // Nagrody jak w main: nazwa przedmiotu (×N tylko przy wielu) i opisy typu „+10 do wszystkich statystyk.”.
- const rewardText={'stat-all':n=>'+'+n+' do wszystkich statystyk.','stat-ki':n=>'+'+n+' KI.','stat-strength':n=>'+'+n+' Siły.','stat-speed':n=>'+'+n+' Szybkości.','stat-endurance':n=>'+'+n+' Wytrzymałości.','stat-intelligence':n=>'+'+n+' Inteligencji.','stat-defense':n=>'+'+n+' do obrony.','max-hp':n=>'+'+n+' maksymalnego HP.','max-ki':n=>'+'+n+' maksymalnego KI.','exp':n=>'+'+n+' EXP.','gold':n=>'+'+n+' złota.','dragon-coins':n=>'+'+n+' Smoczych Monet.','premium':n=>'+'+n+' Zeni.'};
+ const rewardText={'level-exp-pct':n=>'+'+n+'% doświadczenia bieżącego poziomu.','stat-all':n=>'+'+n+' do wszystkich statystyk.','stat-ki':n=>'+'+n+' KI.','stat-strength':n=>'+'+n+' Siły.','stat-speed':n=>'+'+n+' Szybkości.','stat-endurance':n=>'+'+n+' Wytrzymałości.','stat-intelligence':n=>'+'+n+' Inteligencji.','stat-defense':n=>'+'+n+' do obrony.','max-hp':n=>'+'+n+' maksymalnego HP.','max-ki':n=>'+'+n+' maksymalnego KI.','exp':n=>'+'+n+' EXP.','gold':n=>'+'+n+' złota.','dragon-coins':n=>'+'+n+' Smoczych Monet.','premium':n=>'+'+n+' Zeni.'};
  // Misje z edytora: formaty z rewardMarkup w main („N EXP”, „N Złoto”, „+N · Siła”).
  const editorRewardLabels={strength:'Siła',speed:'Szybkość',endurance:'Wytrzymałość',intelligence:'Inteligencja',ki:'KI',all:'Wszystkie pięć statystyk'};
  const editorRewardText=r=>{const n=displayNumber(r.amount);if(r.type==='exp')return n+' EXP';if(r.type==='gold')return n+' Złoto';if(r.type.startsWith('stat-')&&editorRewardLabels[r.type.slice(5)])return '+'+n+' · '+editorRewardLabels[r.type.slice(5)];};
