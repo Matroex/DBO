@@ -87,6 +87,8 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=n
   sendChat:(id,channel,body)=>post(character(id,'/chat/'+channel),{body}),
   moderate:input=>post('/gm/moderation',input),
   gmStaffTitle:input=>post('/gm/staff-title',input),
+  setGuildArt:(id,kind,base64)=>request(character(id,'/guild/art/'+kind),{method:'PUT',body:{base64}}),
+  removeGuildArt:(id,kind)=>request(character(id,'/guild/art/'+kind),{method:'DELETE'}),
   guildWars:id=>request(character(id,'/guild/wars')),
   declareWar:(id,tag)=>post(character(id,'/guild/wars'),{tag}),
   fightOnMap:(id,opponentId,operationId,instant=false)=>post(character(id,'/pvp'),{opponentId,operationId,...(instant?{instant:true}:{})}),

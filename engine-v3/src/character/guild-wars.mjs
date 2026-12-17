@@ -1,5 +1,5 @@
 // Wojny gildii: wypowiada się je wpisując skrót gildii, trwają godzinę, a każdy wygrany pojedynek PvP daje swojej gildii punkt.
-// Wygrywa gildia z większą liczbą punktów i dostaje EXP do depozytu gildii; przy remisie nikt nic nie dostaje.
+// Wygrywa gildia z większą liczbą punktów i dostaje EXP gildii (guild_exp); przy remisie nikt nic nie dostaje.
 import {deliverMail} from './mail.mjs';
 import {loadGuildRules} from '../content/guild-rules.mjs';
 import {guildBonuses} from './guild-bonuses.mjs';
@@ -18,7 +18,8 @@ export async function settleEndedWars(c){
   const winner=war.score_a>war.score_b?war.guild_a:war.score_b>war.score_a?war.guild_b:null;
   const reward=winner?warRules.winnerGuildExp:0n;
   await c.query("UPDATE guild_wars SET status='finished',finished_at=clock_timestamp(),winner=$2,reward_exp=$3 WHERE id=$1",[war.id,winner,reward.toString()]);
-  if(winner)await c.query('UPDATE guilds SET deposited_exp=deposited_exp+$2 WHERE id=$1',[winner,reward.toString()]);
+  // EXP za wygraną wojnę dostaje sama gildia (guild_exp); depozyt EXP planety rośnie osobno, z wpłat członków.
+  if(winner)await c.query('UPDATE guilds SET guild_exp=guild_exp+$2 WHERE id=$1',[winner,reward.toString()]);
   const {rows:guilds}=await c.query('SELECT id,name,tag FROM guilds WHERE id=ANY($1::uuid[])',[[war.guild_a,war.guild_b]]);
   const byId=new Map(guilds.map(g=>[g.id,g]));
   for(const [mine,theirs,myScore,theirScore] of [[war.guild_a,war.guild_b,war.score_a,war.score_b],[war.guild_b,war.guild_a,war.score_b,war.score_a]]){

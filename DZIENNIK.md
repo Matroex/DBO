@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-17 — Claude — grafiki gildii (logo, tło, grafika gildyjna), nowe Centrum gildii, osobny poziom gildii
+- Ustawienia gildii (guild-view.mjs artSettings, guild-art.mjs, migracja 147 z tabelą guild_images): przywódca albo członek z prawem „Zarządzanie” wgrywa i usuwa trzy grafiki PNG (bez przeplotu, do 3 MB), z wymaganymi rozmiarami: Logo gildii 256×256, Tło gildii 1980×792, Grafika gildyjna 730×602 (te same proporcje co dotychczasowe obrazy, tło i grafika w ostrzejszej rozdzielczości). Rozmiar sprawdza przeglądarka (createImageBitmap, bo CSP blokuje blob:) i serwer. Grafiki lecą pod /guild-art/<sha256>.png (cache immutable), zmiany trafiają do dziennika aktywności.
+- Logo: zamiast tarczy z inicjałami przy nazwie gildii (kwadratowa ramka 128 px), małe w rankingu, w profilu postaci (obok [TAG]) i na wizytówce gildii (guild-logo-mini). Tło nagłówka to zmienna CSS --guild-banner, grafika gildyjna to obraz w Centrum gildii.
+- Centrum gildii: usunięte „WSPÓLNA BAZA”, powtórzona nazwa i opis; nazwa gildii jest po prawej w nagłówku sekcji, a w jej miejscu statystyki: Poziom gildii, Wygrane wojny, Przegrane wojny, Poziom planety, Poziom ulepszeń (suma poziomów wszystkich budynków). Przycisk „Opuść klan” → „Opuść”, w prawym górnym rogu nagłówka, czerwono-złoty w stylu gry.
+- Poziom gildii i poziom planety to teraz dwie osobne wartości: guilds.guild_level/guild_exp (nowe, domyślnie 1/0) i guilds.level (planeta, jak dotąd). EXP za wygraną wojnę idzie do guild_exp, a nie do depozytu planety. Reguły awansu poziomu gildii z EXP nie ma jeszcze (poziom zostaje 1, EXP się zbiera): do ustalenia.
+- Testy: guild-art-db.integration.mjs; mail-db i ranking-db znają nowe pola logo.
+
 ### 2026-12-17 — Claude — opis przedmiotu w oknie profilu był pod oknem
 - Przyczyna: .item-tooltip i .item-actions (legacy-runtime.css) miały z-index 9999, a okna profilu, karty gildii i wiadomości (.dbi-ranking-overlay, #dbiGuildCard, #dbiMessage) 20000–20001, więc po najechaniu na przedmiot w cudzym lub własnym profilu opis wyświetlał się pod oknem i nic nie było widać. Błąd był od początku Enginev3 (przeniesiony z engine-v2), nie był wcześniej naprawiany i występował też lokalnie.
 - Poprawka: engine-atlas.css, reguła body .item-tooltip, body .item-actions {z-index:2147482000} (pod #gameTip). Sprawdzone na profilu z założonym przedmiotem.

@@ -58,7 +58,7 @@ export function guildHandler(auth,pool){
   if(resource==='invites'){
    try{return {status:200,body:await guildInvites(pool,account.id,id)};}catch(e){if(e.message==='not_found')return {status:404,body:{error:'not_found'}};throw e;}
   }
-  const {rows:[row]}=await pool.query('SELECT c.id,m.guild_id,g.name AS guild_name,g.tag,g.leader_id,g.notes,g.message,m.permissions,g.level,g.buildings,(SELECT count(*)::text FROM guild_members gm WHERE gm.guild_id=m.guild_id) AS member_count FROM characters c LEFT JOIN guild_members m ON m.character_id=c.id LEFT JOIN guilds g ON g.id=m.guild_id WHERE c.id=$1 AND c.account_id=$2',[id,account.id]);
+  const {rows:[row]}=await pool.query('SELECT c.id,m.guild_id,g.name AS guild_name,g.tag,g.leader_id,g.notes,g.message,m.permissions,g.level,g.buildings,g.guild_level,g.guild_exp::text AS guild_exp,(SELECT sha256 FROM guild_images i WHERE i.guild_id=g.id AND i.kind=\'logo\') AS img_logo,(SELECT sha256 FROM guild_images i WHERE i.guild_id=g.id AND i.kind=\'background\') AS img_background,(SELECT sha256 FROM guild_images i WHERE i.guild_id=g.id AND i.kind=\'art\') AS img_art,(SELECT count(*)::int FROM guild_wars w WHERE w.status=\'finished\' AND w.winner=g.id) AS wars_won,(SELECT count(*)::int FROM guild_wars w WHERE w.status=\'finished\' AND w.winner IS NOT NULL AND w.winner<>g.id AND g.id IN (w.guild_a,w.guild_b)) AS wars_lost,(SELECT count(*)::text FROM guild_members gm WHERE gm.guild_id=m.guild_id) AS member_count FROM characters c LEFT JOIN guild_members m ON m.character_id=c.id LEFT JOIN guilds g ON g.id=m.guild_id WHERE c.id=$1 AND c.account_id=$2',[id,account.id]);
   if(!row)return {status:404,body:{error:'not_found'}};
   if(resource==='notes')return {status:200,body:{notes:row.guild_id?row.notes:null,message:row.guild_id?row.message:null,editable:!!row.guild_id&&(row.leader_id===id||row.permissions?.includes('notes')===true)}};
   if(resource==='planet'){
@@ -72,6 +72,8 @@ export function guildHandler(auth,pool){
    return {status:200,body:{members}};
   }
   const rules=await loadGuildRules(pool);
-  return {status:200,body:{creationCosts:rules.creation,guild:row.guild_id?{id:row.guild_id,name:row.guild_name,tag:row.tag??null,leaderId:row.leader_id??null,canRecruit:row.leader_id===row.id||row.permissions?.includes('recruit')===true,permissions:row.permissions??[],level:row.level,memberCount:row.member_count,capacity:guildCapacity(row.buildings,rules),bonuses:guildBonuses(row.level,row.buildings,rules)}:null}};
+  return {status:200,body:{creationCosts:rules.creation,guild:row.guild_id?{id:row.guild_id,name:row.guild_name,tag:row.tag??null,leaderId:row.leader_id??null,canRecruit:row.leader_id===row.id||row.permissions?.includes('recruit')===true,permissions:row.permissions??[],level:row.level,memberCount:row.member_count,images:{logo:row.img_logo??null,background:row.img_background??null,art:row.img_art??null},
+   // Poziom gildii (EXP z wojen) i poziom planety (EXP z depozytu) to dwie osobne wartości; „poziom ulepszeń” to suma poziomów wszystkich budynków.
+   stats:{guildLevel:row.guild_level,guildExp:row.guild_exp,planetLevel:row.level,warsWon:row.wars_won,warsLost:row.wars_lost,upgradeLevels:Object.entries(row.buildings??{}).reduce((sum,[key,value])=>sum+Math.max(0,Math.min(key==='wars'?5:50,Math.trunc(Number(value))||0)),0)},capacity:guildCapacity(row.buildings,rules),bonuses:guildBonuses(row.level,row.buildings,rules)}:null}};
  };
 }

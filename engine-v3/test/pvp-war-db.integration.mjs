@@ -100,9 +100,9 @@ test('map PvP has an hour cooldown that shrinks to five minutes in a guild war, 
   }
   // Koniec wojny: więcej punktów wygrywa i dostaje EXP gildii, raport trafia do członków obu stron.
   await pool.query("UPDATE guild_wars SET score_a=3,score_b=1,ends_at=clock_timestamp()-interval '1 second' WHERE status='active' AND guild_a=$1",[ga]);
-  const before=(await pool.query('SELECT deposited_exp::text FROM guilds WHERE id=$1',[ga])).rows[0].deposited_exp;
+  const before=(await pool.query('SELECT guild_exp::text FROM guilds WHERE id=$1',[ga])).rows[0].guild_exp;
   assert.ok(await settleGuildWars(pool)>=1);
-  const after=(await pool.query('SELECT deposited_exp::text FROM guilds WHERE id=$1',[ga])).rows[0].deposited_exp;
+  const after=(await pool.query('SELECT guild_exp::text FROM guilds WHERE id=$1',[ga])).rows[0].guild_exp;
   assert.equal(BigInt(after)-BigInt(before),warRules.winnerGuildExp);
   const listed=await guildWars(pool,a.account.id,a.hero.id);
   assert.equal(listed.active.length,0);assert.equal(listed.recent[0].result,'win');assert.equal(listed.recent[0].myScore,3);

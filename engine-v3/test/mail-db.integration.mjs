@@ -180,7 +180,7 @@ test('player mail is limited per account and the public guild card exposes no in
   const {profile}=await publicCharacterProfile(pool,to.id);
   assert.equal(profile.name,to.name);assert.equal(profile.account_id,undefined);
   const {rows:[guild]}=await pool.query("INSERT INTO guilds(name,tag,leader_id,notes,message) VALUES($1,'PM',$2,'sekret','sekret') RETURNING id",['Gildia '+suffix,from.id]);
-  assert.deepEqual(Object.keys((await publicGuild(pool,guild.id)).guild).sort(),['leader_name','level','member_count','name','tag']);
+  assert.deepEqual(Object.keys((await publicGuild(pool,guild.id)).guild).sort(),['leader_name','level','logo','member_count','name','tag']);
   await pool.query('DELETE FROM guilds WHERE id=$1',[guild.id]);
  }finally{await pool.end();}
 });

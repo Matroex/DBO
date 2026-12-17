@@ -31,7 +31,7 @@ export function activityText({action,actor,target,details}){
  return ({
   create:actor+' założył(a) gildię.',invite:'Wysłano zaproszenie do '+who+'.',join:actor+' dołączył(a) do gildii.',leave:actor+' opuścił(a) gildię.',
   promote:'Przekazano przywództwo postaci '+who+'.',kick:'Usunięto członka '+who+'.',permissions:actor+' zmienił(a) uprawnienia: '+who+'.',
-  update_notes:actor+' zmienił(a) notatki.',update_message:actor+' zmienił(a) ogłoszenie.',
+  update_notes:actor+' zmienił(a) notatki.',update_art:actor+(d.removed?' usunął(ęła) ':' ustawił(a) ')+'grafikę gildii: '+(guildArtSpecs[d.kind]?.label??d.kind)+'.',update_message:actor+' zmienił(a) ogłoszenie.',
   deposit_zeni:actor+' wpłacił(a) '+d.amount+' Zeni.',deposit_exp:actor+' przekazał(a) '+d.amount+' EXP.',
   buy_planet:actor+' kupił(a) planetę '+(planetNames[d.planet]??d.planet)+'.',
   upgrade_building:actor+' rozbudował(a): '+(buildings[d.building]?.[0]??d.building)+' · poziom '+d.level+'.',
@@ -43,12 +43,13 @@ function home(data){
  const {guild,members,notes,activity}=data,leader=leaderName(data);
  const fact=(value,label)=>h('span',{},h('b',{},value),' '+label);
  const title=(symbol,label,extra)=>h('h3',{},h('span',{'aria-hidden':'true'},symbol),' '+label,extra);
+ const stat=(label,value)=>h('div',{class:'dbi-guild-stat'},h('span',{},label),h('b',{},String(value)));
  return h('div',{class:'dbi-guild-home'},
-  h('section',{class:'dbi-guild-feature','aria-label':'Centrum gildii'},title('✦','Centrum gildii'),
+  h('section',{class:'dbi-guild-feature','aria-label':'Centrum gildii'},title('✦','Centrum gildii',h('em',{class:'dbi-guild-feature-name'},guild.name)),
    h('div',{class:'dbi-guild-feature-body'},
-    h('div',{class:'dbi-guild-world-image',role:'img','aria-label':'Kosmiczna baza gildii wśród gór i wodospadów'}),
-    h('div',{class:'dbi-guild-feature-info'},h('small',{},'WSPÓLNA BAZA'),h('h4',{},guild.name),
-     h('p',{},'Twoje miejsce wśród wojowników. Organizuj członków, zarządzaj zaproszeniami i korzystaj z dostępnych funkcji gildii.'),
+    h('div',{class:'dbi-guild-world-image',role:'img','aria-label':'Grafika gildii',style:guild.images?.art?"background-image:url('/guild-art/"+guild.images.art+".png')":null}),
+    h('div',{class:'dbi-guild-feature-info'},
+     h('div',{class:'dbi-guild-stats'},stat('Poziom gildii',guild.stats?.guildLevel??1),stat('Wygrane wojny',guild.stats?.warsWon??0),stat('Przegrane wojny',guild.stats?.warsLost??0),stat('Poziom planety',guild.stats?.planetLevel??1),stat('Poziom ulepszeń',guild.stats?.upgradeLevels??0)),
      h('div',{class:'dbi-guild-feature-facts'},fact(String(members.length),'członków'),fact(guild.tag??'—','skrót gildii'),fact(leader,'przywódca'))))),
   h('div',{class:'dbi-guild-home-aside'},
    h('section',{class:'dbi-guild-message'},title('✉','Ogłoszenie gildii'),h('p',{},notes.message??'')),
@@ -176,8 +177,21 @@ function textForm(data,field,value,label,button,rows,act){
   field==='message'?h('label',{},label,area):area,data.notes.editable&&h('button',{type:'submit'},button));
 }
 const notes=(data,self,act)=>[h('h3',{},'Notatki gildii'),textForm(data,'notes',data.notes.notes||data.notes.message||'','Notatki gildii','Zapisz notatki',6,act)];
+// Wymagane rozmiary grafik (PNG); te same stałe są w src/character/guild-art.mjs.
+export const guildArtSpecs={logo:{width:256,height:256,label:'Logo gildii',hint:'Pokazywane przy nazwie gildii, w profilach postaci i w rankingu.'},background:{width:1980,height:792,label:'Tło gildii',hint:'Tło nagłówka gildii; środek obrazu jest widoczny, brzegi mogą być przycięte.'},art:{width:730,height:602,label:'Grafika gildyjna',hint:'Obraz w Centrum gildii obok informacji.'}};
+function artSettings(data,self,act){
+ if(!can(data,self,'manage'))return h('p',{},'Grafiki gildii zmienia przywódca albo członek z uprawnieniem „Zarządzanie”.');
+ return h('div',{class:'dbi-guild-art-settings'},h('h4',{},'Grafiki gildii'),Object.entries(guildArtSpecs).map(([kind,spec])=>{
+  const current=data.guild.images?.[kind],file=h('input',{type:'file',accept:'image/png','aria-label':spec.label});
+  return h('div',{class:'dbi-guild-art-row'},
+   h('div',{class:'dbi-guild-art-preview dbi-guild-art-'+kind},current?h('img',{src:'/guild-art/'+current+'.png',alt:''}):h('small',{},'Brak grafiki')),
+   h('div',{class:'dbi-guild-art-form'},h('strong',{},spec.label),h('p',{},spec.hint),h('small',{},'Wymagany plik PNG '+spec.width+' × '+spec.height+' px, do 3 MB.'),
+    file,h('div',{class:'dbi-guild-art-buttons'},h('button',{type:'button',onclick:()=>act.uploadArt(kind,file.files?.[0])},'Wgraj'),current&&h('button',{type:'button',class:'dbi-guild-art-remove',onclick:()=>act.removeArt(kind)},'Usuń'))));
+ }));
+}
 const settings=(data,self,act)=>[h('h3',{},'Ustawienia'),h('p',{},'Tag: ['+(data.guild.tag??'—')+'] · Przywódca: '+leaderName(data)),
- data.notes.editable?textForm(data,'message',data.notes.message??'','Wiadomość wewnętrzna','Zapisz wiadomość',4,act):h('p',{},'Do edycji potrzebujesz uprawnienia do notatek.')];
+ data.notes.editable?textForm(data,'message',data.notes.message??'','Wiadomość wewnętrzna','Zapisz wiadomość',4,act):h('p',{},'Do edycji potrzebujesz uprawnienia do notatek.'),
+ artSettings(data,self,act)];
 
 // Wiadomość grupowa działa w tej wersji (w main to zapowiedź), więc zostaje.
 function group(data,self,act){

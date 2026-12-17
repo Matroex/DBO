@@ -16,7 +16,7 @@ import {initTraderPanel} from '/trader-panel.mjs';
 import {initForgePanel} from '/forge-panel.mjs';
 import {initHunterPanel} from '/hunter-panel.mjs';
 import {initStoragePanel,initCapsuleWindow,capsuleItemId,draggedFromStore} from '/storage-panel.mjs';
-import {h,guildTabView,leaveDialog,leaderName,planetNames} from '/guild-view.mjs';
+import {h,guildTabView,leaveDialog,leaderName,planetNames,guildArtSpecs} from '/guild-view.mjs';
 import {storyBattleView} from '/story-battle-view.mjs';
 import {canPlaceCombatMove} from '/combat-placement.mjs';
 import {nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,worldInteraction,questsInRange,tradersInRange,talkAnchor,worldCamera,spriteDirection,trackPeers,peerPosition} from '/movement-input.mjs';
@@ -236,6 +236,11 @@ function renderGuild(){
  }
  $('guildPending').replaceChildren();
  const {guild}=data;
+ // Logo gildii zastępuje domyślny emblemat z inicjałami; tło nagłówka też jest ustawiane w Ustawieniach.
+ const emblem=$('guildEmblem').parentElement,images=guild.images??{};
+ emblem.querySelector('img')?.remove();emblem.classList.toggle('has-logo',Boolean(images.logo));
+ if(images.logo){const img=document.createElement('img');img.src='/guild-art/'+images.logo+'.png';img.alt='';emblem.append(img);}
+ $('guildTop').style.setProperty('--guild-banner',images.background?"url('/guild-art/"+images.background+".png')":'');
  $('guildEmblem').textContent=(guild.tag??guild.name).slice(0,2);
  $('guildHeroName').replaceChildren(guild.name+' ',h('span',{},'['+(guild.tag??'—')+']'));
  const fact=(label,value)=>h('span',{},label,h('b',{},String(value)));
@@ -312,7 +317,22 @@ async function guildAction(send,success,errors={}){
 async function answerGuildInvite(action,guildId){
  if(await guildAction(c=>api.changeGuildInvite(c,action,guildId),action==='accept'?'Dołączono do gildii.':'Odrzucono zaproszenie.')&&action==='accept'){guildTab='home';renderGuild();}
 }
+// Grafika gildii z pliku: sprawdzamy rozmiar pliku i wymiary w przeglądarce, serwer sprawdza to jeszcze raz.
+const fileToBase64=async file=>{const bytes=new Uint8Array(await file.arrayBuffer());let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(binary);};
+// createImageBitmap zamiast <img src=blob:>, bo polityka bezpieczeństwa strony nie przepuszcza adresów blob: dla obrazków.
+const imageSize=async file=>{const bitmap=await createImageBitmap(file);const size={width:bitmap.width,height:bitmap.height};bitmap.close();return size;};
+const guildArtErrors={guild_art_size:'Zły rozmiar obrazu. Sprawdź wymagane wymiary przy tej grafice.',invalid_guild_art:'To nie jest poprawny plik PNG (bez przeplotu, do 3 MB).',guild_forbidden:'Brak uprawnień do zmiany grafik gildii.'};
 const guildActions={
+ uploadArt:async(kind,file)=>{
+  if(busy)return;
+  const spec=guildArtSpecs[kind];
+  if(!file){showGuildMessage('Wybierz plik PNG.',true);return;}
+  if(file.type!=='image/png'||file.size>3*1024*1024){showGuildMessage(guildArtErrors.invalid_guild_art,true);return;}
+  try{const size=await imageSize(file);if(size.width!==spec.width||size.height!==spec.height){showGuildMessage(spec.label+': wymagany rozmiar '+spec.width+' × '+spec.height+' px, a plik ma '+size.width+' × '+size.height+'.',true);return;}}catch{showGuildMessage(guildArtErrors.invalid_guild_art,true);return;}
+  const base64=await fileToBase64(file);
+  void guildAction(c=>api.setGuildArt(c,kind,base64),spec.label+': zapisano.',guildArtErrors);
+ },
+ removeArt:kind=>{if(!busy)void guildAction(c=>api.removeGuildArt(c,kind),guildArtSpecs[kind].label+': usunięto.',guildArtErrors);},
  ask:question=>!busy&&confirmClick(question),
  declareWar:tag=>{if(!tag||busy)return;void guildAction(c=>api.declareWar(c,tag),'Wypowiedziano wojnę gildii '+tag.toUpperCase()+'.',{guild_not_found:'Nie ma gildii o takim skrócie.',war_self:'Nie możesz wypowiedzieć wojny własnej gildii.',war_exists:'Wojna z tą gildią już trwa.',war_limit:'Osiągnięto limit jednoczesnych wojen (ulepsz Kwaterę wojenną).',guild_forbidden:'Brak uprawnienia do wypowiadania wojen.',invalid_request:'Podaj skrót gildii (1–5 liter lub cyfr).'});},
  member:(action,targetId,permissions)=>void guildAction(c=>api.changeGuildMember(c,action,targetId,permissions),{permissions:'Zapisano uprawnienia członka.',kick:'Usunięto członka.',promote:'Przekazano przywództwo.'}[action]),
@@ -700,6 +720,7 @@ function profileLayout(p,{own=false}={}){
  const facts=el('div','profile-facts');
  const guildTag=p.guild_id?button('['+(p.guild_tag??p.guild_name)+']',()=>void openGuildCard(p.guild_id),'guild-link'):'[Brak]';
  if(p.guild_id)guildTag.title=p.guild_name;
+ if(p.guild_id&&p.guild_logo){const logo=document.createElement('img');logo.className='guild-logo-mini';logo.src='/guild-art/'+p.guild_logo+'.png';logo.alt='';guildTag.prepend(logo);}
  facts.append(row('Rasa',p.race_name??p.race_id??'—'),row('Ranga',titleText(p.title,p.titleColor)),row('Gildia',guildTag));
  // Kwadrat z avatarami; nick w dymku, kliknięcie otwiera profil.
  const friends=el('div','profile-friends'),grid2=el('div','profile-friend-grid');
@@ -867,7 +888,9 @@ async function openGuildCard(guildId){
  try{
   const {guild}=await api.publicGuild(guildId);if(!overlay.isConnected)return;
   const card=document.createElement('div');card.className='guild-card';
-  const title=document.createElement('h2');title.textContent=guild.name+' ['+(guild.tag??'—')+']';card.append(title);
+  const title=document.createElement('h2');title.textContent=guild.name+' ['+(guild.tag??'—')+']';
+  if(guild.logo){const logo=document.createElement('img');logo.className='guild-logo-mini guild-logo-card';logo.src='/guild-art/'+guild.logo+'.png';logo.alt='';title.prepend(logo);}
+  card.append(title);
   for(const [label,value] of [['Poziom gildii',guild.level],['Członkowie',guild.member_count],['Przywódca',guild.leader_name??'—']]){const r=document.createElement('p'),b=document.createElement('strong');b.textContent=String(value);r.append(label+': ',b);card.append(r);}
   body.replaceChildren(card);
  }catch(e){if(overlay.isConnected)body.textContent='Nie udało się pobrać gildii: '+e.message;}
@@ -943,7 +966,7 @@ async function refreshRanking(page=1){
   $('rankingRows').replaceChildren(...data.rows.map(entry=>{
    const tr=document.createElement('tr');
    for(const [index,value] of [entry.rank,entry.name,entry.guild_name?(entry.guild_tag?'['+entry.guild_tag+']':entry.guild_name):'—',entry.level,entry.value].entries()){
-    const td=document.createElement('td');if(index===2&&entry.guild_id){const link=document.createElement('button');link.type='button';link.className='guild-link';link.textContent=String(value);link.onclick=()=>void openGuildCard(entry.guild_id);td.append(link);}else if(index===1){const button=document.createElement('button');button.type='button';button.className='dbi-ranking-name';button.textContent=entry.name;button.onclick=()=>void openProfile(entry.id);td.append(button);}else td.textContent=String(value);tr.append(td);
+    const td=document.createElement('td');if(index===2&&entry.guild_id){const link=document.createElement('button');link.type='button';link.className='guild-link';link.textContent=String(value);if(entry.guild_logo){const logo=document.createElement('img');logo.className='guild-logo-mini';logo.src='/guild-art/'+entry.guild_logo+'.png';logo.alt='';link.prepend(logo);}link.onclick=()=>void openGuildCard(entry.guild_id);td.append(link);}else if(index===1){const button=document.createElement('button');button.type='button';button.className='dbi-ranking-name';button.textContent=entry.name;button.onclick=()=>void openProfile(entry.id);td.append(button);}else td.textContent=String(value);tr.append(td);
    }
    return tr;
   }));
