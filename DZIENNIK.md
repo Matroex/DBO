@@ -22,6 +22,9 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-17 — Claude — tytuły: „Odblokuj” i osobna pozycja w kreatorze
+- Prawy klik / przycisk na tytule w plecaku: „Odblokuj” zamiast „Otwórz”. Kreator: Przedmioty → nowa pozycja „Tytuły” (filtr na tytuły + „+ Nowy tytuł”).
+
 ### 2026-12-17 — Claude — grafika Smoczego Życzenia w repozytorium
 - Użytkownik wgrał obrazek w lokalnym kreatorze (trafia do bazy: assets/custom/<hash>.png, nie do Gita). Wyeksportowane do assets/items/smocze-zyczenie.png, żeby na serwerze było do wyboru w bibliotece grafik kreatora (po aktualizacji: Przedmioty → Smocze Życzenie → wybierz grafikę i opublikuj).
 

@@ -19,7 +19,8 @@ const sections=[
   ['Bulma','coreRulesPanel','keepers','💊','Magazyn i przenośne kapsuły']
  ],true],
  ['Przedmioty',[
-  ['Przedmioty','itemPanel',null,'⚔️','Lista, statystyki, tytuły, obrazki; co jest do dokończenia'],
+  ['Przedmioty','itemPanel',null,'⚔️','Lista, statystyki, obrazki; co jest do dokończenia'],
+  ['Tytuły','itemPanel','titles','🏷️','Nazwa, kolor i statystyki tytułu; „+ Nowy tytuł”'],
   ['Wytwarzanie','craftPanel',null,'🔨','Co kowal robi z jakich składników'],
   ['Ulepszanie','upgradePanel',null,'✨','Koszt i szansa kolejnych poziomów (+1, +2…)'],
   ['Plany i czipy','planRulesPanel',null,'💾','Losowe bonusy z planów, czipów i zwojów'],
@@ -92,6 +93,8 @@ export function createShell({el,shown,definitions,maps,itemArtUrl}){
   button.append(Object.assign(document.createElement('i'),{textContent:icon}),Object.assign(document.createElement('b'),{textContent:label}),Object.assign(document.createElement('small'),{textContent:description}));
   button.onclick=()=>{
    // Pozycja menu może wskazać konkretny zestaw w panelu parametrów.
+   // „Tytuły” to ten sam edytor przedmiotów z filtrem na tytuły, „Przedmioty” pokazuje wszystko.
+   if(panel==='itemPanel'){const filter=el('itemFilter');filter.value=next==='titles'?'title':'';filter.dispatchEvent(new Event('change'));el('itemPanel').querySelector('h2').textContent=next==='titles'?'Tytuły':'Przedmioty';}
    const rules=panel==='coreRulesPanel'&&next?el('coreRuleSelect'):null;
    // Handlarze i skup to dwa widoki jednego zestawu 'shops'.
    if(rules)el(panel).dataset.shop=next;

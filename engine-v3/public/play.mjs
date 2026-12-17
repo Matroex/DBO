@@ -1706,7 +1706,7 @@ function renderInventory(){
  bagGuest?.changed?.();
  $('bagPrev').disabled=dimmed()||page.page===1;$('bagNext').disabled=dimmed()||page.page===page.maxPage;
  $('move').disabled=dimmed()||!selected;
- $('openItem').hidden=!selected?.definition?.usable;$('openItem').disabled=dimmed()||!selected?.definition?.usable;
+ $('openItem').textContent=selected?.definition?.slot==='tytul'?'Odblokuj':'Otwórz';$('openItem').hidden=!selected?.definition?.usable;$('openItem').disabled=dimmed()||!selected?.definition?.usable;
  $('equip').disabled=dimmed()||!canEquip(selected,profile,$('set').value,$('slot').value,items);
  $('unequip').disabled=dimmed()||!equipped;
 }

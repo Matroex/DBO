@@ -603,7 +603,7 @@ function itemList(){
  const search=el('itemSearch').value.trim().toLowerCase(),filter=el('itemFilter').value,state=el('itemState').value;
  const statuses=itemStatuses(definitions,reforgeDefaults);
  const matchesState=status=>!state||(state==='todo'?status?.state==='todo':state==='stats'?status?.stats:state==='source'?status?.source:status?.state===state);
- const rows=itemRows().filter(d=>(!filter||creatorItemCategories(d.id,d.data).includes(filter))&&(!search||(d.id+' '+d.data.name).toLowerCase().includes(search))&&matchesState(statuses.get(d.id)));
+ const rows=itemRows().filter(d=>(!filter||(filter==='title'?d.data.slot==='tytul':creatorItemCategories(d.id,d.data).includes(filter)))&&(!search||(d.id+' '+d.data.name).toLowerCase().includes(search))&&matchesState(statuses.get(d.id)));
  const all=[...statuses.values()],todo=all.filter(s=>s.state==='todo').length;
  el('itemSummary').textContent='Do zrobienia: '+todo+' z '+all.length+' · brak statystyk: '+all.filter(s=>s.stats&&s.state!=='retired').length+' · brak źródła zdobycia: '+all.filter(s=>s.source&&s.state!=='retired').length;
  const list=el('itemSelect');list.replaceChildren(new Option('Wybierz przedmiot',''),...rows.map(d=>new Option((statuses.get(d.id)?.state==='todo'?'⚠ ':'')+d.data.name+' ['+d.id+']',d.id)));
@@ -615,8 +615,8 @@ function refreshItemOptions(){
 function loadItems(){
  const slots=[...new Set([...Object.keys(itemSlotNames),...itemRows().map(d=>d.data.slot)])];
  const filter=el('itemFilter'),old=filter.value;
- filter.replaceChildren(new Option('Wszystkie',''),...Object.entries(itemCategoryLabels).map(([id,label])=>new Option(label,id)));
- if(Object.hasOwn(itemCategoryLabels,old))filter.value=old;
+ filter.replaceChildren(new Option('Wszystkie',''),...Object.entries(itemCategoryLabels).map(([id,label])=>new Option(label,id)),new Option('Tytuły','title'));
+ if(Object.hasOwn(itemCategoryLabels,old)||old==='title')filter.value=old;
  el('editItemSlot').replaceChildren(...slots.map(s=>new Option(itemSlotNames[s]??s,s)));
  el('editItemRace').replaceChildren(new Option('Dowolna',''),...definitions.filter(d=>d.kind==='race').map(d=>new Option(d.data.name??d.id,d.id)));
  itemSelected=itemRows().some(d=>d.id===itemSelected)?itemSelected:itemRows()[0]?.id??null;

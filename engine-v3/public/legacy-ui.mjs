@@ -172,7 +172,7 @@ export function itemActions(event,row,{open,destroy}){
  const d=row.definition??{};
  const menu=document.createElement('div');menu.id='itemActions';menu.className='item-actions';
  const title=document.createElement('div');title.textContent=d.name??row.definition_id;menu.append(title);
- if(isOpenable(row)&&open){const b=document.createElement('button');b.type='button';b.dataset.action='open';b.textContent=row.definition_id==='senzu-bean-bag'?'Użyj':'Otwórz';b.onclick=()=>{hideItemPopups();open(row);};menu.append(b);}
+ if(isOpenable(row)&&open){const b=document.createElement('button');b.type='button';b.dataset.action='open';b.textContent=row.definition_id==='senzu-bean-bag'?'Użyj':d.slot==='tytul'?'Odblokuj':'Otwórz';b.onclick=()=>{hideItemPopups();open(row);};menu.append(b);}
  if(destroy){const b=document.createElement('button');b.type='button';b.dataset.action='destroy';b.textContent='Zniszcz';b.onclick=()=>{hideItemPopups();destroy(row);};menu.append(b);}
  document.body.append(menu);positionPopup(menu,event.clientX,event.clientY);
 }
