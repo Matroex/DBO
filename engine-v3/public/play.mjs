@@ -2225,7 +2225,7 @@ async function attackPeer(peer){
  const outcome={win:'Wygrana',loss:'Porażka',draw:'Remis'}[battle.outcome]??battle.outcome;
  const extras=[battle.war?'Wojna: '+battle.war.mine+' : '+battle.war.theirs:'',battle.zenkai?'Zenkai Boost! +'+battle.zenkai.amount+' '+(pvpStatNames[battle.zenkai.stat]??battle.zenkai.stat):''].filter(Boolean);
  $('gameStatus').textContent=[outcome+' z '+peer.name+'.',...extras].join(' ');
- openDuelReplay(battle,{name:peer.name});
+ openDuelReplay(battle,{name:peer.name,avatar:peer.avatar,isPlayer:true});
 }
 function renderWorldRegistry(){
  const map=world?.map,p=world?.position,players=$('worldRegistryPlayers');
@@ -3410,55 +3410,60 @@ $('questFight').onclick=()=>run(async()=>{
  await refresh();
 },true);
 let duelReplayTimer=null;
+// Dymek komiksowy z wynikiem (WYGRANA / PRZEGRANA / REMIS) nakładany na postać albo na przebieg walki.
+function resultBurst(kind){
+ const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),shape=document.createElementNS(ns,'polygon');
+ svg.setAttribute('viewBox','0 0 200 130');svg.setAttribute('aria-hidden','true');
+ const wobble=[1,.88,.97,.84,1,.9,.95,.86,.99,.82,.96,.9,1,.85];
+ const points=[];
+ for(let k=0;k<28;k++){const a=k*Math.PI/14,r=k%2?.6:wobble[k/2];points.push((100+Math.cos(a)*r*97).toFixed(1)+','+(65+Math.sin(a)*r*61).toFixed(1));}
+ shape.setAttribute('points',points.join(' '));svg.append(shape);
+ const text=document.createElement('span');text.textContent={win:'WYGRANA',loss:'PRZEGRANA',draw:'REMIS'}[kind];
+ const burst=document.createElement('div');burst.className='story-burst '+kind;burst.setAttribute('role','status');burst.append(svg,text);
+ return burst;
+}
+const zenkaiLabels={strength:'siła',speed:'szybkość',endurance:'wytrzymałość',intelligence:'inteligencja',ki:'KI'};
 function openDuelReplay(battle,opponent){
  const result=storyBattleView(battle),dialog=$('storyBattleDialog'),log=$('storyBattleLog'),close=$('storyBattleClose');
  const replay=Boolean(battle.start&&battle.log.every(turn=>turn.vitals));
  const start=replay?battle.start:{player:battle.player,enemy:battle.enemy};
- const labels=['Zadane obrażenia','Zadane obrażenia technik','Obrażenia krytyczne','Obrażenia krytyczne technik','Łącznie zadanych obrażeń'];
- const outcomes={win:'ZWYCIĘSTWO',loss:'PORAŻKA',draw:'REMIS'};
+ // Cztery liczniki obrażeń w kolejności: zwykłe, techniki, krytyczne, krytyczne techniki.
+ const labels=['Fizyczne Obrażenia','Obrażenia Technik','Obrażenia Krytyczne','Krytyczne techniki'];
+ const versusPlayer=Boolean(battle.fame||opponent?.isPlayer);
  function fighter(host,side,meta,state){
   const name=meta?.name??(side==='enemy'?'Przeciwnik':'Gracz');
   const portrait=document.createElement('span');portrait.className='story-avatar';
-  if(side==='enemy'&&!battle.fame)portrait.append(enemyPortrait(name,''));
-  else portrait.textContent=name.slice(0,1).toUpperCase();
-  const info=document.createElement('div');info.className='story-info';
-  info.textContent=[meta?.level!=null?'Poziom '+meta.level:null,meta?.race,Number.isFinite(state.power)?'Moc: '+displayNumber(state.power):null].filter(Boolean).join(' · ');
-  const vitals=document.createElement('div');vitals.className='story-info';
+  if(side==='enemy'&&!versusPlayer)portrait.append(enemyPortrait(name,''));
+  else showAvatar(portrait,{name,avatar:meta?.avatar});
   const meters=['hp','ki'].map(kind=>{
-   const label=document.createElement('label'),bar=document.createElement('progress'),value=document.createElement('span');
-   bar.className=kind;bar.max=Math.max(1,start[side][kind]);label.append(value,bar);vitals.append(label);
-   return {kind,bar,value};
+   const box=document.createElement('div'),value=document.createElement('span'),bar=document.createElement('progress');
+   box.className='story-vital '+kind;bar.className=kind;bar.max=Math.max(1,start[side][kind]);box.append(value,bar);
+   return {kind,box,bar,value};
   });
-  const status=document.createElement('div');status.className='story-stat story-result';status.textContent='Walka trwa';
   const totals=[0,0,0,0];
   const values=labels.map(label=>{
-   const row=document.createElement('div'),value=document.createElement('strong');row.className='story-stat';
-   row.append(label,value);value.textContent='0';return {row,value};
+   const row=document.createElement('div'),text=document.createElement('span'),value=document.createElement('strong');row.className='story-stat';
+   text.textContent=label;value.textContent='0';row.append(text,value);return {row,value};
   });
-  host.replaceChildren(portrait,info,vitals,status,...values.map(entry=>entry.row));
+  host.replaceChildren(portrait,...meters.map(m=>m.box),...values.map(entry=>entry.row));
   return {name,setVitals(current){for(const {kind,bar,value} of meters){
-   bar.value=current[kind];value.textContent=kind.toUpperCase()+' '+displayNumber(current[kind])+' / '+displayNumber(start[side][kind]);
+   bar.value=current[kind];value.textContent=displayNumber(current[kind])+'/'+displayNumber(start[side][kind]);
   }},damage(event){
    const type=(event.kind==='technique'?1:0)+(event.critical?2:0);
    totals[type]+=event.damage;values[type].value.textContent=displayNumber(totals[type]);
-   values[4].value.textContent=displayNumber(totals.reduce((sum,n)=>sum+n,0));
-  },end(outcome){status.classList.add(outcome);status.textContent=outcomes[outcome];}};
+  },end(outcome){host.querySelector('.story-burst')?.remove();if(outcome!=='draw')host.append(resultBurst(outcome));}};
  }
- const player=fighter($('storyPlayer'),'player',{name:view?.profile?.name,level:view?.profile?.level},battle.player);
+ const player=fighter($('storyPlayer'),'player',{name:view?.profile?.name,avatar:view?.profile?.avatar},battle.player);
  const enemy=fighter($('storyEnemy'),'enemy',opponent,battle.enemy);
  $('storyPlayerName').textContent=player.name;$('storyEnemyName').textContent=enemy.name;
- const title=$('storyBattleTitle'),fame=$('storyFame'),round=$('storyRound');
- dialog.setAttribute('aria-label',battle.fame?'Walka PvP':'Walka fabularna');
- title.textContent='Przebieg walki';log.replaceChildren();fame.hidden=true;close.hidden=true;
- $('storyBattleNote').textContent=(battle.fame?'Walka PvP':'Walka fabularna')+' · automatyczna'+(replay&&!battle.fame?' · 0,5 s między atakami':'');
- const setRound=n=>{round.textContent=n+' / '+(battle.maxRounds??21);};
- player.setVitals(start.player);enemy.setVitals(start.enemy);setRound(battle.rounds?1:0);
- let index=0,lastRound=0;
+ const fame=$('storyFame'),zenkai=$('storyZenkai');
+ dialog.setAttribute('aria-label',versusPlayer?'Walka PvP':'Walka fabularna');
+ log.replaceChildren();fame.hidden=true;zenkai.hidden=true;close.hidden=true;
+ for(const old of dialog.querySelectorAll('.story-burst'))old.remove();
+ player.setVitals(start.player);enemy.setVitals(start.enemy);
+ let index=0;
  function step(){
   const turn=battle.log[index];
-  if(turn.round!==lastRound){
-   lastRound=turn.round;const heading=document.createElement('div');heading.className='story-round';heading.textContent='Runda '+lastRound;log.append(heading);setRound(lastRound);
-  }
   const line=document.createElement('div');line.className='story-line '+turn.side;
   line.textContent=result.turns[index];log.append(line);
   for(const event of turn.events)if(Number.isFinite(event.damage)){
@@ -3472,7 +3477,9 @@ function openDuelReplay(battle,opponent){
   clearInterval(duelReplayTimer);duelReplayTimer=null;
   player.setVitals(battle.player);enemy.setVitals(battle.enemy);
   player.end(battle.outcome);enemy.end(battle.outcome==='win'?'loss':battle.outcome==='loss'?'win':'draw');
-  title.textContent=result.summary;close.hidden=false;
+  if(battle.outcome==='draw')dialog.querySelector('.story-history').append(resultBurst('draw'));
+  close.hidden=false;
+  if(battle.zenkai){zenkai.hidden=false;zenkai.textContent='Doznałeś Zenkai Boost, Twoja '+(zenkaiLabels[battle.zenkai.stat]??battle.zenkai.stat)+' rośnie o '+displayNumber(battle.zenkai.amount);}
   if(battle.fame){
    const change=Number(battle.fame.player);fame.hidden=false;
    fame.className='story-pvp-reward '+(change>0?'win':change<0?'loss':'draw');
@@ -3483,7 +3490,7 @@ function openDuelReplay(battle,opponent){
  if(!dialog.open)dialog.showModal();
  if(!replay||!battle.log.length){while(index<battle.log.length)step();finish();return;}
  // Prędkość z ustawień dotyczy walk PvP; „błyskawiczna” rozkłada całą walkę na około sekundę.
- const delay=battle.fame?pvpSpeed()||Math.max(1,Math.floor(1000/battle.log.length)):500;
+ const delay=versusPlayer?pvpSpeed()||Math.max(1,Math.floor(1000/battle.log.length)):500;
  duelReplayTimer=setInterval(()=>{step();if(index===battle.log.length)finish();},delay);
 }
 $('storyBattleDialog').addEventListener('cancel',event=>{if(duelReplayTimer!==null)event.preventDefault();});

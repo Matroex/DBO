@@ -868,7 +868,6 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 #game .world-quest-progress.done{color:#76e1a2;background:#239f531a}
 #game .world-quest-travel{font-weight:700;margin:10px 0;padding:12px;border:1px solid #5ca2bc;border-radius:4px;color:#a9def2;background:#1d4a631f}
 #game :is(#questRewardsPanel,.npc-rewards),#game #questCostsPanel{padding:12px;margin:10px 0;border:1px solid #786747;background:#142437}
-#game #storyBattleDialog{background:#10243a;color:#e9eef5;border:1px solid #ba985b;border-radius:8px;padding:20px}
 #game #storyBattleDialog::backdrop{background:#000b}
 @media(max-width:800px){#game .engine-mission-layout{grid-template-columns:1fr}}
 
@@ -4516,15 +4515,50 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 
 
 
-.story-dialog{width:min(1050px,98vw);max-height:95vh;overflow:auto;background:#0c1b2b;border:1px solid #9a7a40;border-radius:12px;color:#e8edf4;padding:16px;font:14px Arial,sans-serif;box-shadow:0 25px 80px #000a}.story-heading{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;text-align:center;margin-bottom:12px}.story-heading strong:last-child{text-align:right}.story-heading b{color:#e6b85c}.story-columns{display:grid;grid-template-columns:minmax(145px,1fr) minmax(240px,2.1fr) minmax(145px,1fr);gap:12px}.story-fighter,.story-history{background:#111f2e;border:1px solid #3e5366;border-radius:7px;padding:10px;min-width:0}.story-avatar{width:80px;height:80px;border:2px solid #526a7c;margin:0 auto 8px;display:grid;place-items:center;font-size:42px;font-weight:800;background:#1d344b}.story-info{text-align:center;font-size:12px;color:#a9b9c9;line-height:1.7}.story-bar{height:11px;background:#354151;border-radius:3px;overflow:hidden;margin:4px 0 9px}.story-fill{height:100%;transition:width .2s}.story-stat{border:1px solid #435668;border-radius:4px;text-align:center;padding:9px 4px;margin-top:7px;font-size:12px}.story-stat strong{display:block;font-size:16px;margin-top:5px}.story-history{height:530px;display:flex;flex-direction:column}.story-title{text-align:center;font-weight:bold;padding:8px}.story-scroll{overflow-y:auto;flex:1;min-height:0;overscroll-behavior:contain}.story-round{text-align:center;color:#93a7b7;font-size:11px;margin:9px 0 5px}.story-line{max-width:82%;padding:9px;border-radius:5px;margin:5px 0;font-size:12px;line-height:1.4}.story-line.player{background:#123657;color:#89c6ff;margin-right:auto}.story-line.enemy{background:#50232b;color:#ff9ca3;margin-left:auto;text-align:right}.story-result{font-weight:bold}.story-result.win{color:#46d89b}.story-result.loss{color:#ff6474}.story-result.draw{color:#f0d25e}.story-close{display:block;width:100%;padding:9px;background:#a78043;border:0;border-radius:5px;font-weight:bold;cursor:pointer;color:#081522}.story-pvp-reward{margin-top:10px;min-height:58px;border:1px solid #465568;border-radius:5px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:16px;font-weight:800;padding:10px}.story-pvp-reward[hidden]{display:none}.story-pvp-reward.win{color:#46d89b;border-color:#28845c}.story-pvp-reward.loss{color:#ff6474;border-color:#9c3542}.story-pvp-reward.draw{color:#f0d25e;border-color:#88773c}.story-note{color:#a7b4c0;font-size:11px;margin-top:12px;text-align:center}@media(max-width:650px){.story-dialog{padding:7px}.story-columns{grid-template-columns:minmax(88px,1fr) minmax(135px,1.6fr) minmax(88px,1fr);gap:4px}.story-fighter,.story-history{padding:4px}.story-avatar{width:55px;height:55px;font-size:28px}.story-history{height:430px}.story-stat{font-size:10px;padding:5px 1px}.story-stat strong{font-size:12px}.story-line{max-width:94%;font-size:10px}}
+/* Okno walki w oprawie gry: nick, avatar, paski HP i KI z liczbami, cztery liczniki obrażeń, dymki wyniku */
+.story-dialog{width:min(1050px,98vw);max-height:95vh;overflow-x:hidden;overflow-y:auto;padding:6px 14px 14px;color:#e8edf4;font:14px 'Segoe UI',Arial,sans-serif;border:16px solid transparent;border-image:url('/engine-art/ui/dojo-controls/planner-frame-clean.webp') 16 stretch;border-radius:0;background:linear-gradient(180deg,#152c45 0%,#0e2238 24%,#0b1b2d 64%,#091625 100%);box-shadow:0 25px 80px #000c}
+.story-heading{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 12px;padding-bottom:8px;border-bottom:3px solid transparent;border-image:linear-gradient(90deg,#d98d35,#a55418 40%,transparent) 1;font:700 22px Georgia,serif;color:#ffd085}
+.story-heading strong:last-child{text-align:right}
+.story-columns{display:grid;grid-template-columns:minmax(170px,1fr) minmax(260px,2.1fr) minmax(170px,1fr);gap:12px}
+.story-fighter,.story-history{position:relative;background:linear-gradient(180deg,#12263b,#0b1829);border:2px solid #95663c;border-radius:8px;padding:12px;min-width:0;box-shadow:inset 0 0 18px #0006}
+.story-avatar{width:104px;height:104px;border:3px solid #95663c;border-radius:6px;margin:0 auto 14px;display:grid;place-items:center;font:800 46px Georgia,serif;color:#ffbf64;background:#0b1624;overflow:hidden}
+.story-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.story-vital{margin:0 0 10px;text-align:center}
+.story-vital span{display:block;margin-bottom:4px;font:700 15px Georgia,serif;color:#f3e9d8;font-variant-numeric:tabular-nums}
+.story-vital progress{display:block;width:100%;height:16px;border:1px solid #05101b;border-radius:3px;overflow:hidden;background:#07101b;appearance:none;-webkit-appearance:none}
+.story-vital progress::-webkit-progress-bar{background:#07101b}
+.story-vital progress.hp::-webkit-progress-value{background:linear-gradient(180deg,#ff5a52,#c01f1a);transition:width .2s}
+.story-vital progress.ki::-webkit-progress-value{background:linear-gradient(180deg,#58c8ff,#1c74c0);transition:width .2s}
+.story-vital progress.hp::-moz-progress-bar{background:linear-gradient(180deg,#ff5a52,#c01f1a)}
+.story-vital progress.ki::-moz-progress-bar{background:linear-gradient(180deg,#58c8ff,#1c74c0)}
+.story-stat{margin-top:8px;padding:8px 4px 7px;text-align:center;border-bottom:1px solid #38536a;font:700 13px Georgia,serif;color:#ffd085}
+.story-stat strong{display:block;margin-top:4px;font:700 17px 'Segoe UI',Arial,sans-serif;color:#fff;font-variant-numeric:tabular-nums}
+.story-history{height:540px;display:flex;flex-direction:column}
+.story-scroll{overflow-y:auto;flex:1;min-height:0;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#95663c #07101b}
+.story-line{max-width:84%;padding:9px 11px;border-radius:6px;margin:6px 0;font-size:13px;line-height:1.4}
+.story-line.player{background:#123657;color:#9fd0ff;margin-right:auto;border:1px solid #2c5d8a}
+.story-line.enemy{background:#50232b;color:#ffadb3;margin-left:auto;text-align:right;border:1px solid #8a3a46}
+.story-pvp-reward{margin-top:10px;min-height:48px;border:1px solid #465568;border-radius:6px;display:flex;align-items:center;justify-content:center;text-align:center;font:800 16px Georgia,serif;padding:8px}
+.story-pvp-reward[hidden],.story-zenkai[hidden]{display:none}
+.story-pvp-reward.win{color:#46d89b;border-color:#28845c}.story-pvp-reward.loss{color:#ff6474;border-color:#9c3542}.story-pvp-reward.draw{color:#f0d25e;border-color:#88773c}
+.story-zenkai{margin:12px 0 0;text-align:center;font:700 18px Georgia,serif;color:#ff9a3c;text-shadow:0 1px 3px #000}
+.story-close{display:block;width:100%;margin-top:12px;padding:10px;background:linear-gradient(180deg,#d98d35,#a55418 82%,#8d4510);border:1px solid #ffb44f;border-radius:6px;font:700 15px Georgia,serif;cursor:pointer;color:#fff}
+.story-close:hover{filter:brightness(1.12)}
+.story-close[hidden]{display:none}
+.story-burst{position:absolute;z-index:3;width:180px;height:116px;display:grid;place-items:center;pointer-events:none;animation:burstPop .4s cubic-bezier(.2,1.6,.4,1) both}
+.story-burst svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 4px 7px #000b)}
+.story-burst polygon{stroke-width:3;stroke-linejoin:miter}
+.story-burst span{position:relative;font:800 15px Georgia,serif;letter-spacing:.03em;color:#101010;white-space:nowrap}
+.story-burst.win polygon{fill:#22b14c;stroke:#fff200}
+.story-burst.loss polygon{fill:#ed1c24;stroke:#ffe94d}
+.story-burst.draw polygon{fill:#fff200;stroke:#fff9a0}
+#storyPlayer .story-burst{left:-24px;top:-38px}
+#storyEnemy .story-burst{right:-24px;top:-38px}
+.story-history .story-burst{left:calc(50% - 90px);top:14px}
+@keyframes burstPop{from{scale:.2;opacity:0}to{scale:1;opacity:1}}
+@media(max-width:650px){.story-dialog{padding:4px 6px 8px}.story-heading{font-size:15px}.story-columns{grid-template-columns:minmax(98px,1fr) minmax(135px,1.6fr) minmax(98px,1fr);gap:4px}.story-fighter,.story-history{padding:5px}.story-avatar{width:58px;height:58px;font-size:28px;margin-bottom:8px}.story-vital span{font-size:11px}.story-stat{font-size:10px;padding:5px 1px}.story-stat strong{font-size:13px}.story-history{height:430px}.story-line{max-width:94%;font-size:11px}.story-burst{width:104px;height:68px}.story-burst span{font-size:12px}#storyPlayer .story-burst{left:-10px}#storyEnemy .story-burst{right:-10px}.story-history .story-burst{left:calc(50% - 52px)}}
 #game #storyBattleDialog{box-sizing:border-box;width:min(1050px,98vw);margin:auto;color:#e8edf4}
 #game #storyBattleDialog::backdrop{background:#030912df}
-#game #storyBattleDialog .story-avatar{overflow:hidden}
-#game #storyBattleDialog .story-avatar img{width:100%;height:100%;object-fit:cover}
-#game #storyBattleDialog .story-bar{margin:4px 0 9px}
-#game #storyBattleDialog .story-info progress{display:block;width:100%;height:11px;margin:4px 0 9px}
-#game #storyBattleDialog progress.hp{accent-color:#d94b55}
-#game #storyBattleDialog progress.ki{accent-color:#3189e6}
 #game #storyBattleDialog #storyBattleClose:not([hidden]){margin:12px 0 0}
 
 #game .dbi-combat-tabs [data-layout-mode]{flex:1;margin:0}

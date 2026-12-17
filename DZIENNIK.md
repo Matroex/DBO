@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-17 — Claude — nowe okno walki według szkicu użytkownika
+- Okno walki (play.html #storyBattleDialog, play.mjs openDuelReplay, engine-atlas.css) działa dla areny, PvP z mapy i walk fabularnych: nick nad kolumną, avatar (prawdziwy avatar gracza, portret moba), czerwony pasek HP z liczbą „bieżące/max” nad nim, niebieski pasek KI tak samo, cztery liczniki: Fizyczne Obrażenia, Obrażenia Technik, Obrażenia Krytyczne, Krytyczne techniki. Usunięte: „VS · runda”, „Poziom/Moc”, kafelek wyniku, „Łącznie zadanych obrażeń”, nagłówki „Przebieg walki” i „Runda N”, stopka z opisem.
+- Dymki komiksowe (resultBurst, SVG): zielony WYGRANA nad zwycięzcą, czerwony PRZEGRANA nad przegranym, żółty REMIS na przebiegu walki; pojawiają się po zakończeniu odtwarzania.
+- Zenkai Boost: pod walką pomarańczowy komunikat „Doznałeś Zenkai Boost, Twoja <statystyka> rośnie o <ile>” (tylko gdy ZWYCIĘSTWO w wojnie dało Boost atakującemu).
+- Oprawa: ramka planner-frame-clean, gradient, złote nagłówki Georgia, przycisk Zamknij jak główne przyciski gry; usunięta stara reguła ramki #game #storyBattleDialog. Odtwarzanie PvP z mapy używa teraz ustawienia prędkości PvP (dbo.pvpSpeed) jak arena.
+- Lista „Gracze na polu” (world-presence registry) dostała avatar postaci, żeby okno walki pokazało avatar przeciwnika. Test przeglądarkowy online-process (CI) szuka teraz „250/300” zamiast „HP 250 / 300”.
+
 ### 2026-12-17 — Claude — lista graczy na polu: równe ikony, bez dopisków
 - Wiersz z pięścią dostał układ siatki (29 px ikona, nazwa, przycisk) jak pozostałe, więc ikony są równe; usunięte dopiski „(Twoja postać)” i „OFFLINE” (play.mjs, engine-atlas.css).
 

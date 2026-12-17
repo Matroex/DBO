@@ -36,7 +36,7 @@ export function worldPresenceHandler(auth,pool){
     AND (l.position_x-$3::double precision)^2+(l.position_y-$4::double precision)^2<=$6::double precision^2
     ORDER BY (l.position_x-$3::double precision)^2+(l.position_y-$4::double precision)^2,h.id LIMIT 50`,[account.id,self.map_id,self.position_x,self.position_y,PRESENCE_TTL_SECONDS,PRESENCE_RADIUS]);
    // Lista „Gracze na polu”: wszystkie postacie na tym samym polu (32 px), także offline i z tego samego konta. Offline postać stoi tam, gdzie ją zostawiono.
-   const {rows:registry}=await c.query(`SELECT h.id,h.name,h.level,(h.account_id=$1) AS own,COALESCE(p.seen_at>clock_timestamp()-($5::int*interval '1 second'),false) AS online
+   const {rows:registry}=await c.query(`SELECT h.id,h.name,h.level,(SELECT sha256 FROM character_avatars WHERE character_id=h.id) AS avatar,(h.account_id=$1) AS own,COALESCE(p.seen_at>clock_timestamp()-($5::int*interval '1 second'),false) AS online
     FROM character_world_location l JOIN characters h ON h.id=l.character_id LEFT JOIN character_world_presence p ON p.character_id=h.id
     WHERE l.map_id=$2 AND floor(l.position_x/32)=floor($3::double precision/32) AND floor(l.position_y/32)=floor($4::double precision/32) AND h.id<>$6 AND h.deleted_at IS NULL
     ORDER BY COALESCE(p.seen_at>clock_timestamp()-($5::int*interval '1 second'),false) DESC,h.name LIMIT 50`,[account.id,self.map_id,self.position_x,self.position_y,PRESENCE_TTL_SECONDS,self.id]);

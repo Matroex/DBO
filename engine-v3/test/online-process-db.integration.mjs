@@ -283,7 +283,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   assert.equal(await match.locator('.story-fighter').count(),2);
   await match.getByRole('button',{name:'Zamknij',exact:true}).waitFor({state:'visible'});
   assert.equal(await match.locator('.story-line').count(),2);
-  assert.match(await match.locator('#storyPlayer').textContent(),/HP 250 \/ 300/);
+  assert.match(await match.locator('#storyPlayer').textContent(),/250\/300/);
   assert.match(await match.locator('#storyFame').textContent(),/5 sławy/);
   await match.getByRole('button',{name:'Zamknij',exact:true}).click();
   await page.unroute('**/arena');

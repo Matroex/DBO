@@ -28,14 +28,14 @@
 <button type="button" id="hudMail" class="hud-round" title="Poczta" aria-label="Poczta i zaproszenia"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 5h18a1 1 0 0 1 1 1v.500l-10 6.300L2 6.500V6a1 1 0 0 1 1-1zm-1 3.800 10 6.300 10-6.300V18a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z"/></svg><span id="hudMailCount" class="hud-badge" hidden></span></button></div>
 </div>
 <div class="sk-wallet"><button type="button" class="wallet-coin" popovertarget="balance-dbiHeaderGold"><img src="/engine-art/ui/gold.png" alt=""><span>Złoto</span><b id="dbiHeaderGold"></b></button><div class="wallet-detail" id="balance-dbiHeaderGold" popover><strong>Złoto</strong><span>Pełne saldo</span><output id="dbiHeaderGoldFull"></output></div><button type="button" class="wallet-coin" popovertarget="balance-dbiHeaderDragon"><img src="/engine-art/ui/dragon-coin.png" alt=""><span>Smocze monety</span><b id="dbiHeaderDragon"></b></button><div class="wallet-detail" id="balance-dbiHeaderDragon" popover><strong>Smocze monety</strong><span>Pełne saldo</span><output id="dbiHeaderDragonFull"></output></div><button type="button" class="wallet-coin" popovertarget="balance-dbiHeaderPremium"><img src="/engine-art/ui/zeni.png" alt=""><span>Zeni</span><b id="dbiHeaderPremium"></b></button><div class="wallet-detail" id="balance-dbiHeaderPremium" popover><strong>Zeni</strong><span>Pełne saldo</span><output id="dbiHeaderPremiumFull"></output></div></div>
-<div class="sk-actions"><button id="switchCharacter">Zmień postać</button><details><summary>Serwer</summary><div>Serwer testowy</div></details></div></header><aside class="atlas-rail"><nav id="nav" aria-label="Menu gry"></nav></aside><dialog id="storyBattleDialog" class="story-dialog" aria-label="Walka fabularna">
- <div class="story-heading"><strong id="storyPlayerName"></strong><b>VS · <span id="storyRound"></span></b><strong id="storyEnemyName"></strong></div>
+<div class="sk-actions"><button id="switchCharacter">Zmień postać</button><details><summary>Serwer</summary><div>Serwer testowy</div></details></div></header><aside class="atlas-rail"><nav id="nav" aria-label="Menu gry"></nav></aside><dialog id="storyBattleDialog" class="story-dialog" aria-label="Walka">
+ <div class="story-heading"><strong id="storyPlayerName"></strong><strong id="storyEnemyName"></strong></div>
  <div class="story-columns">
   <div id="storyPlayer" class="story-fighter"></div>
-  <div class="story-history"><div id="storyBattleTitle" class="story-title">Przebieg walki</div><div id="storyBattleLog" class="story-scroll"></div><div id="storyFame" class="story-pvp-reward" hidden></div></div>
+  <div class="story-history"><div id="storyBattleLog" class="story-scroll"></div><div id="storyFame" class="story-pvp-reward" hidden></div></div>
   <div id="storyEnemy" class="story-fighter"></div>
  </div>
- <p id="storyBattleNote" class="story-note"></p>
+ <p id="storyZenkai" class="story-zenkai" hidden></p>
  <button type="button" class="story-close" id="storyBattleClose">Zamknij</button>
 </dialog>
 <div class="atlas-view"><div id="quickSlots" class="quick-slots" role="group" aria-label="Szybkie użycie" hidden></div><div class="atlas-path" id="breadcrumb">Pulpit</div><p id="gameStatus" role="status"></p><div id="pageBody">
