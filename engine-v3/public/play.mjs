@@ -628,6 +628,17 @@ $('gmTeleportForm').onsubmit=event=>{
   $('gmCharacterStatus').textContent='Teleportowano do lokacji '+result.name+'.';
  });
 };
+// Tytuł administracji (Zeno, Bóg Światów, Bóg Zniszczenia) nadaje tylko Twórca; serwer przypisuje też rolę kontu postaci.
+$('gmStaffTitleForm').onsubmit=event=>{
+ event.preventDefault();
+ if(busy||!gmCreatorAllowed||currentPage!=='gm-mail')return;
+ const characterId=$('gmMailRecipient').value,title=$('gmStaffTitle').value||null;
+ if(!characterId){$('gmCharacterStatus').textContent='Wybierz postać.';return;}
+ void run(async()=>{
+  const result=await api.gmStaffTitle({characterId,title});
+  $('gmCharacterStatus').textContent=title?'Nadano tytuł postaci '+result.name+'.':'Zdjęto tytuł administracji postaci '+result.name+'.';
+ });
+};
 $('gmMailAll').onchange=()=>{$('gmMailRecipient').required=!$('gmMailAll').checked;};
 $('gmMailForm').onsubmit=async e=>{
  e.preventDefault();if(busy||!gmMailAllowed||!api.authenticated()||currentPage!=='gm-mail')return;
@@ -1389,7 +1400,7 @@ function renderHud(navigate=true){
 }
 function render(){
  if(quietRun)return; // cicha akcja ekwipunku: bez wygaszania przycisków w trakcie
- if(!api.authenticated()){pendingGmOperations.clear();gmMailAllowed=false;gmCreatorAllowed=false;hideGmCreator();gmMailButton.hidden=true;$('gmMailForm').reset();resetGmMailChoices();$('gmMailStatus').textContent='';$('gmStatForm').reset();$('gmStatStatus').textContent='';}
+ if(!api.authenticated()){pendingGmOperations.clear();gmMailAllowed=false;gmCreatorAllowed=false;$('gmStaffTitleForm').hidden=true;hideGmCreator();gmMailButton.hidden=true;$('gmMailForm').reset();resetGmMailChoices();$('gmMailStatus').textContent='';$('gmStatForm').reset();$('gmStatStatus').textContent='';}
  const authenticated=api.authenticated(),playing=authenticated&&Boolean(id()&&view);
  if(!playing&&$('engineBattlePanel').open)$('engineBattlePanel').close();
  $('auth').hidden=authenticated;
@@ -3031,7 +3042,7 @@ function renderCreatorRaces(races){
 async function roster(){
  const previous=id(),[characters,raceCatalog,account,slots]=await Promise.all([api.characters(),api.races(),api.me(),api.characterSlots()]);
  characterSlots=slots;
- gmMailAllowed=account.roles?.some(r=>r==='gm'||r==='admin')===true;gmMailButton.hidden=!gmMailAllowed;gmCreatorAllowed=account.roles?.includes('admin')===true;if(!gmCreatorAllowed)hideGmCreator();
+ gmMailAllowed=account.roles?.some(r=>r==='gm'||r==='admin')===true;gmMailButton.hidden=!gmMailAllowed;gmCreatorAllowed=account.roles?.includes('admin')===true;$('gmStaffTitleForm').hidden=!gmCreatorAllowed;if(!gmCreatorAllowed)hideGmCreator();
  renderCreatorRaces(raceCatalog.races);
  $('creatorLimit').textContent='Postacie na koncie: '+characters.length+'/'+slots.limit;
  options('character',[['',''],...characters.map(c=>[c.id,c.name])]);

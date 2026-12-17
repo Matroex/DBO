@@ -12,7 +12,9 @@ export async function moderate(pool,actorId,input){
  try{
   await c.query('BEGIN');
   const mine=await rolesOf(c,actorId);
-  if(!mine.includes('gm')&&!mine.includes('admin'))throw Error('forbidden');
+  // Moderator (Bóg Światów, Bóg Zniszczenia) zarządza tylko czatem: podgląd stanu, wyciszenie i usuwanie wiadomości.
+  const limited=!mine.includes('gm')&&!mine.includes('admin');
+  if(limited&&(!mine.includes('moderator')||!['status','mute','delete_message'].includes(action)))throw Error('forbidden');
   let characterId=input.characterId,message=null;
   if(action==='delete_message'){
    ({rows:[message]}=await c.query('SELECT character_id,channel,body FROM chat_messages WHERE id=$1 FOR UPDATE',[input.messageId]));
@@ -25,7 +27,7 @@ export async function moderate(pool,actorId,input){
   const theirs=await rolesOf(c,target.account_id);
   // Administratora rusza tylko on sam, GM-a tylko administrator; siebie nie można zablokować ani wyciszyć.
   const self=target.account_id===actorId;
-  if(action!=='status'&&(self?['ban','mute'].includes(action):theirs.includes('admin')||theirs.includes('gm')&&!mine.includes('admin')))throw Error('forbidden');
+  if(action!=='status'&&(self?['ban','mute'].includes(action):theirs.includes('admin')||theirs.includes('gm')&&!mine.includes('admin')||limited&&theirs.includes('moderator')))throw Error('forbidden');
   const {rows:[guild]}=await c.query('SELECT g.id,g.name,g.tag FROM guild_members m JOIN guilds g ON g.id=m.guild_id WHERE m.character_id=$1',[characterId]);
   const details={};
   if(action==='ban'){
@@ -74,7 +76,7 @@ export function moderationHandler(auth,pool){
   const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
   const account=token?await auth.authenticate(token):null;
   if(!account)return {status:401,body:{error:'unauthorized'}};
-  if(!account.roles?.some(role=>role==='gm'||role==='admin'))return {status:403,body:{error:'forbidden'}};
+  if(!account.roles?.some(role=>role==='gm'||role==='admin'||role==='moderator'))return {status:403,body:{error:'forbidden'}};
   let input;
   try{
    if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']??''))throw Error();

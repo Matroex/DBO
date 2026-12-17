@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-17 — Claude — tytuły Zeno, Bóg Światów, Bóg Zniszczenia i rola moderatora
+- Migracja 142: rola konta `moderator` (ograniczenie account_roles) i trzy tytuły-przedmioty: title-zeno (jasny błękit #8fd3ff), title-bog-swiatow (jasny róż #ffb6d9), title-bog-zniszczenia (ciemny fiolet #8a4bd8).
+- Nadaje je wyłącznie Twórca (rola admin) w Panelu GM: wybiera postać, tytuł i „Nadaj tytuł wybranej postaci” (src/character/staff-titles.mjs, POST /api/v1/gm/staff-title, wpis w admin_audit). Tytuł trafia do postaci, rola do jej konta: Zeno = rola gm (narzędzia GM bez panelu twórcy), Bogowie = rola moderator. Konto ma najwyżej jeden taki tytuł (nowy zastępuje stary), „Zdejmij” zabiera tytuł i rolę. Konta z rolą admin (Twórca) są nietykalne z poziomu gry.
+- Moderator (src/character/moderation.mjs, chat.mjs) może tylko wyciszać, usuwać wiadomości i podglądać stan; nie banuje, nie zmienia nazw, nie rusza kont gm/admin/moderator. Narzędzia GM (poczta, statystyki itd.) dalej wymagają gm lub admin. Okno Moderacja dla moderatora pokazuje wyłącznie wyciszenie.
+- Czat: wiadomość ma pole rank (creator, zeno, destruction, worlds). Wyróżniona fioletowa karta tylko u Twórcy; Zeno i Bogowie mają tylko kolor nicku. Znacznik GM u Twórcy i Zeno (role gm/admin).
+- Testy: test/staff-titles-db.integration.mjs; atrapa zawartości w studio-runtime-db zna nowe tytuły.
+
 ### 2026-12-17 — Claude — przycisk schowanego czatu w oprawie gry i do przesuwania
 - #chatToggle (engine-atlas.css): ciemnoniebieski gradient, złoto-brązowa ramka, napis Georgia i ikona dymka, poświata po najechaniu; znaczek nieprzeczytanych bez zmian.
 - chat.mjs: przycisk można przeciągnąć w dowolne miejsce ekranu (przeciągnięcie nie otwiera czatu, zwykłe kliknięcie otwiera); pozycja pamiętana w localStorage (dbo.chat.toggle), pilnowana przy zmianie rozmiaru okna.

@@ -86,6 +86,7 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=n
   chat:(id,channel)=>request(character(id,'/chat/'+channel)),
   sendChat:(id,channel,body)=>post(character(id,'/chat/'+channel),{body}),
   moderate:input=>post('/gm/moderation',input),
+  gmStaffTitle:input=>post('/gm/staff-title',input),
   createGuild:(id,name,tag,currency,expectedCost)=>post(character(id,'/guild'),{name,tag,currency,expectedCost}),
   guildInvites:id=>request(character(id,'/guild/invites')),
   changeGuildInvite:(id,action,targetId)=>post(character(id,'/guild/invites'),{action,targetId}),

@@ -54,7 +54,10 @@ function moderationDialog(api,changed){
   if(!dialog.open){search.value='';results.replaceChildren();dialog.showModal();}
   if(characterId)void run({action:'status',characterId},'');
  }
- return {dialog,open};
+ // Moderator czatu widzi tylko wyciszenie: bez wyszukiwania i bez blokad oraz zmian nazw.
+ const finder=search.parentElement,extras=[...actions.children].slice(1);
+ const setLimited=limited=>{finder.hidden=limited;results.hidden=limited;for(const node of extras)node.hidden=limited;};
+ return {dialog,open,setLimited};
 }
 
 export function initChat(api,characterId){
@@ -168,7 +171,7 @@ export function initChat(api,characterId){
   if(message.guildTag)who.append(make('span',{className:'chat-guild',textContent:'['+message.guildTag+']'}));
   if(message.level)who.append(make('span',{className:'chat-level',textContent:'Poz. '+message.level}));
   const meta=make('div',{className:'chat-meta'},who,make('time',{textContent:timeLabel(message.createdAt),dateTime:message.createdAt}));
-  const item=make('li',{className:'chat-row'+(message.mine?' mine':'')+(message.gm?' gm':'')},avatar,make('div',{className:'chat-content'},meta,make('p',{className:'chat-text',textContent:message.body})));
+  const item=make('li',{className:'chat-row'+(message.mine?' mine':'')+(message.rank?' rank-'+message.rank:'')},avatar,make('div',{className:'chat-content'},meta,make('p',{className:'chat-text',textContent:message.body})));
   if(canModerate){
    const erase=make('button',{type:'button',className:'chat-delete',textContent:'×',onclick:()=>{if(confirmClick('Usunąć tę wiadomość?'))void remove(message.id);}});
    erase.setAttribute('aria-label','Usuń wiadomość');meta.append(erase);
@@ -191,7 +194,7 @@ export function initChat(api,characterId){
    const data=await api.chat(character,channel);
    if(requested!==version||character!==characterId())return;
    buttons.get('guild').hidden=!data.inGuild;
-   moderate.hidden=!data.canModerate;
+   moderate.hidden=!data.fullModeration;moderation.setLimited(!data.fullModeration);
    draw(data);markSeen(channel,data.messages);
   }catch(error){
    if(requested!==version)return;

@@ -5386,7 +5386,7 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 #chatLog{flex:1;min-height:0;overflow-y:auto;margin:0;padding:10px;display:flex;flex-direction:column;gap:10px;background:#07101b99;border:2px solid #2c4358;border-radius:8px;scrollbar-width:thin;scrollbar-color:#95663c #07101b}
 #chatLog li.chat-row{display:grid;grid-template-columns:60px minmax(0,1fr);gap:12px;margin:0;padding:10px;background:linear-gradient(180deg,#12263b,#0d1d2f);border:2px solid #38536a;border-radius:8px}
 #chatLog li.chat-row.mine{border-color:#b27432;background:linear-gradient(180deg,#2a2518,#171a1b)}
-#chatLog li.chat-row.gm{border-color:#7a49a8}
+#chatLog li.chat-row.rank-creator{border-color:#a566e0;background:linear-gradient(180deg,#2c1d45,#1a1330);box-shadow:0 0 14px #8a4bd866}
 #chatLog .chat-avatar{width:60px;height:60px;border-radius:6px;border:2px solid #95663c;background:#0b1624;display:flex;align-items:center;justify-content:center;overflow:hidden;font:700 26px Georgia,serif;color:#ffbf64}
 #chatLog .chat-avatar img{width:100%;height:100%;object-fit:cover;display:block}
 #chatLog .chat-content{min-width:0;display:flex;flex-direction:column;gap:6px}
@@ -5394,7 +5394,10 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 #chatLog .chat-who{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;min-width:0}
 #chatLog .chat-author{color:#ffbf64;font-weight:700;text-decoration:none;font-size:14px}
 #chatLog li.mine .chat-author{color:#fff0ce}
-#chatLog li.gm .chat-author{color:#d9a0ff}
+#chatLog li.rank-creator .chat-author{color:#e0b4ff}
+#chatLog li.rank-zeno .chat-author{color:#8fd3ff}
+#chatLog li.rank-destruction .chat-author{color:#8a4bd8}
+#chatLog li.rank-worlds .chat-author{color:#ffb6d9}
 #chatLog button.chat-author{background:none;border:0;padding:0;font:inherit;font-weight:700;cursor:pointer}
 #chatLog button.chat-author:hover{color:#fff}
 #chatLog .chat-gm{font:800 10px Georgia,serif;letter-spacing:.06em;padding:1px 6px;border-radius:3px;color:#f0d4ff;background:#6a2fa0;box-shadow:0 0 7px #c77dff99}
