@@ -22,6 +22,12 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-17 — Claude — okno Nowa wiadomość w stylu gry, pasek szybkiego użycia (chmurka, Kaioken, SSJ), techniki pasywne (przemiany)
+- Okno Nowa wiadomość: rama planner-frame-clean, złote nagłówki, ciemne pola, pomarańczowy Wyślij; usunięto dopisek o limicie (licznik jest w rogu pola).
+- Pasek szybkiego użycia: #quickSlots nad ścieżką (play.html), logika refreshQuickSlots/renderQuickSlots w play.mjs. Kwadraty ukryte do odblokowania: 1 chmurka (ma Magiczną/Mroczną Chmurkę) otwiera Szybką podróż; 2 Kaioken i 3 najwyższe SSJ z posiadanych włączają/wyłączają przemianę (wygląd na mapie i w walce, world-forms.mjs setUnlocked/toggle). Na stronie Świat nie ma już napisu ŚWIAT / LOKACJA. GRAFIKI DLA CHATGPT: assets/ui/quick-slots/chmurka.png, kaioken.png, ssj.png (kwadrat ok. 46 px, ścieżki są już na liście w server.mjs; do czasu dodania kwadrat pokazuje literę).
+- Przemiany to techniki PASYWNE: pole technique.kind = transformation + formId (kaioken, ssj, ssj2…; lista w src/character/transformations.mjs). Kreator Techniki walki: nowe pola Rodzaj techniki i Wygląd przemiany. Odblokowanie jak zwykłej techniki (nagroda questa Odblokowanie techniki). Przemiany nie trafiają do układu walki ani ulepszeń (loadOwnedTechniques zwraca je tylko z {transformations:true}); GET /techniques zwraca dodatkowo pole transformations. Skutki w walce (czas działania, odnowienie, statystyki) są do ustalenia.
+- Testy: npm test, nowy test transformation-techniques-db, podgląd w przeglądarce (kwadraty, przełączanie, podróż, okno wiadomości, pola w kreatorze).
+
 ### 2026-12-17 — Claude — wejścia do dungeonu z ducha, % EXP jako nagroda, zmiana kategorii przedmiotu, kategorie w oknie wyboru przedmiotów
 - Dungeon: dzienny limit = 1 + ranga „Limit wejść do dungeonu” (Rozwój Duchowy) + chipy dungeonEntries (high-tower-dungeon.mjs dungeonEntryLimit); migracja 134 (character_high_tower_entries.used); klient pokazuje X/limit. Wcześniej limit był na stałe 1.
 - Nagroda questa level-exp-pct: % EXP potrzebnego na cały bieżący poziom (np. 1000% = 10 poziomów kosztu); quest-service.mjs grant, walidacja studio-validators.mjs, kreator (world-editor-content.mjs, content-studio.mjs), opis w grze (play.mjs).

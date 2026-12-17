@@ -57,6 +57,44 @@ const npcBag={
  dragged:()=>bagDrag?{from:'bag',row:bagDrag.item,offset:bagDrag.offset}:null
 };
 const travelPanel=initTravelPanel({api,characterId:id,onArrive:()=>void run(refresh)});
+// Szybkie użycie (przy ścieżce, nad stroną): chmurka otwiera podróż, Kaioken i najwyższe SSJ włączają przemianę. Ukryte do odblokowania.
+// Grafiki: assets/ui/quick-slots/chmurka.png, kaioken.png, ssj.png (do czasu ich dodania kwadrat pokazuje literę).
+const ssjOrder=['ssj','ssj2','ssj3','ssj4','ssjb'];
+const quickSlotInfo={travel:{title:'Szybka podróż',line:'Otwiera podróż Magiczną Chmurką.',art:'ui/quick-slots/chmurka.png',glyph:'☁'},kaioken:{title:'Kaioken',line:'Włącza lub wyłącza przemianę.',art:'ui/quick-slots/kaioken.png',glyph:'K'},ssj:{title:'Super Saiyan',line:'Włącza lub wyłącza najwyższą odblokowaną przemianę SSJ.',art:'ui/quick-slots/ssj.png',glyph:'S'}};
+let quickState={character:null,at:0,travel:false,forms:[]};
+async function refreshQuickSlots(force=false){
+ const character=id();
+ if(!character||!api.authenticated()){$('quickSlots').hidden=true;return;}
+ if(!force&&quickState.character===character&&Date.now()-quickState.at<15000)return;
+ quickState={...quickState,character,at:Date.now()};
+ try{
+  const [travel,known]=await Promise.all([api.travel(character),api.techniques(character)]);
+  if(character!==id())return;
+  quickState={character,at:Date.now(),travel:!!travel.unlocked,forms:(known.transformations??[]).map(t=>t.formId)};
+  worldForms.setUnlocked(character,quickState.forms);renderQuickSlots();
+ }catch{}
+}
+function renderQuickSlots(){
+ const host=$('quickSlots'),owned=new Set(quickState.forms),topSsj=[...ssjOrder].reverse().find(f=>owned.has(f));
+ const slots=[quickState.travel&&'travel',owned.has('kaioken')&&'kaioken',topSsj&&'ssj'].filter(Boolean);
+ host.hidden=!slots.length;hideGameTip();
+ host.replaceChildren(...slots.map(key=>{
+  const info=quickSlotInfo[key],button=document.createElement('button');button.type='button';button.className='quick-slot';button.dataset.slot=key;
+  button.setAttribute('aria-label',info.title);
+  const activeForm=worldForms.activeId(),on=key==='kaioken'?activeForm==='kaioken':key==='ssj'?ssjOrder.includes(activeForm):false;
+  button.setAttribute('aria-pressed',String(on));
+  const glyph=document.createElement('span');glyph.textContent=info.glyph;button.append(glyph);
+  const img=document.createElement('img');img.alt='';img.src='/engine-art/'+info.art;img.onload=()=>glyph.remove();img.onerror=()=>img.remove();button.append(img);
+  gameTip(button,info.title,info.line);
+  button.onclick=()=>{
+   if(key==='travel'){showPage('fast-travel','Szybka podróż');if(currentPage==='fast-travel')travelPanel.show();return;}
+   if(key==='kaioken')worldForms.toggle('kaioken');
+   else worldForms.toggle(ssjOrder.includes(activeForm)?activeForm:topSsj);
+   renderQuickSlots();if(currentPage==='world')renderWorldOverview();
+  };
+  return button;
+ }));
+}
 const traderPanel=initTraderPanel({api,characterId:id,cell:bagCell,bag:npcBag,side:$('worldSide'),frame:$('worldFrame'),
  onChange:()=>void refresh().then(render).catch(()=>{}),onQuest:questId=>openWorldQuest(questId),
  onClose:()=>{$('worldInteraction').hidden=Boolean(worldQuestId);if(currentPage==='world')renderWorldPrompt();}});
@@ -125,7 +163,7 @@ function showPage(page,label){
  if(page!=='guild')clearGuildView();
  for(const section of document.querySelectorAll('#pageBody > section[data-page]'))section.hidden=section.dataset.page!==page;
  const crumbGroup=[...menuGroups,['SPOŁECZNOŚĆ',[['Ranking','ranking'],['Handel','market']]]].find(([,entries])=>entries.some(([name,key])=>key===page&&name===label))?.[0];
- $('breadcrumb').textContent=page==='world'?'ŚWIAT / '+(world?.map?.name??'Mapa świata').toLocaleUpperCase('pl'):({'dragon-balls':'Smocze kule'})[page]??(crumbGroup?crumbGroup+' / '+label.toLocaleUpperCase('pl'):label.toLocaleUpperCase('pl'));
+ $('breadcrumb').textContent=page==='world'?'':({'dragon-balls':'Smocze kule'})[page]??(crumbGroup?crumbGroup+' / '+label.toLocaleUpperCase('pl'):label.toLocaleUpperCase('pl'));
  $('game').classList.toggle('equipment-view',page==='inventory');
  syncWorldBattleWindow(world?.battle);
  if(page==='world')queueMicrotask(()=>{void refreshPresence();});
@@ -758,7 +796,7 @@ function openMessageDialog(p=null){
  const showCount=()=>{count.textContent=text.value.length+' / 2000';};showCount();text.oninput=showCount;
  const send=document.createElement('button');send.textContent='Wyślij';
  const note=document.createElement('p');note.setAttribute('role','status');
- form.append(title,field('Do kogo',to),field('Temat',subject),field('Treść wiadomości (limit znaków 2000)',box),send,note);body.append(form);(fixed?subject:to).focus();
+ form.append(title,field('Do kogo',to),field('Temat',subject),field('Treść wiadomości',box),send,note);body.append(form);(fixed?subject:to).focus();
  form.onsubmit=async e=>{
   e.preventDefault();send.disabled=true;
   try{await api.sendMailTo(id(),support?{support:true}:p?.id?{recipientId:p.id}:{recipientName:to.value.trim()},subject.value,text.value);overlay.remove();$('gameStatus').textContent='Wiadomość wysłana.';}
@@ -1817,6 +1855,11 @@ function renderLayout(){
   card.append(art,details,button);return card;
  }));
  if(!catalog.length){const empty=document.createElement('div');empty.className='dbi-tech-empty';empty.textContent='Nie masz jeszcze odblokowanych technik bojowych';$('layoutTechniques').replaceChildren(empty);}
+ // Techniki pasywne (przemiany) są osobno od aktywnych: włącza się je w pasku szybkiego użycia, nie mają układu ani odnowienia w walce.
+ {let passive=$('passiveTechniques');if(!passive){passive=document.createElement('div');passive.id='passiveTechniques';passive.className='dbi-passive-techniques';$('layoutTechniques').after(passive);}
+  const list=techniqueCatalog?.character===id()?techniqueCatalog.transformations??[]:[];
+  passive.hidden=!list.length;
+  passive.replaceChildren(...(list.length?[Object.assign(document.createElement('h3'),{textContent:'Techniki pasywne (przemiany)'}),Object.assign(document.createElement('p'),{textContent:'Włączasz je kwadratem w pasku szybkiego użycia u góry i działają, dopóki ich nie wyłączysz.'}),...list.map(t=>Object.assign(document.createElement('div'),{className:'dbi-passive-technique',textContent:t.name+' · pasywna'}))]:[]));}
  const formsHost=$('techniquesFormsHost');if(id()&&formsHost.dataset.character!==id()){formsHost.replaceChildren();worldForms.panel(formsHost,id());formsHost.dataset.character=id();}
  const actions=[...techniques.map(t=>({id:'tech:'+t.id,name:t.name})),...skills.map(s=>({id:'skill:'+s.id,name:combatSkillNames[s.id]??s.id}))];
  const lookup=new Map(actions.map(x=>[x.id,x]));
@@ -2191,7 +2234,7 @@ function renderWorld(){
  $('worldRegionTitle').textContent=w?.map?.name??'Mapa świata';
  // Jak w main (world.js): pozycja w kratkach, breadcrumb z nazwą lokacji i podpowiedź zależna od mapy.
  $('worldCoords').textContent='Pozycja: '+(p?Math.floor(p.x/32)+' / '+Math.floor(p.y/32):'—');
- if(currentPage==='world')$('breadcrumb').textContent='ŚWIAT / '+(w?.map?.name??'Mapa świata').toLocaleUpperCase('pl');
+ if(currentPage==='world')$('breadcrumb').textContent='';
  const mapId=w?.map?.id??'';
  $('worldHelp').textContent=mapId==='laguna'||mapId==='blue-lagoon'||/laguna/i.test(w?.map?.name??'')?'WASD / strzałki — ruch. Wejdź na namiot, aby wybrać potwory. Podejdź do Opiekuna Laguny i naciśnij E, aby rozpocząć misję.'
   :/wyspa genialnego/i.test(w?.map?.name??'')?'WASD / strzałki — ruch. Krillin: E — rozmowa. Domek mistrza: E — quest. Kukła treningowa — uczniowie LVL 3. Woda jest nieprzechodnia.'
@@ -2825,7 +2868,7 @@ async function refreshHunterMark(){
 }
 // Sam z siebie zmienia się o północy.
 setInterval(()=>{if(api.authenticated()&&view&&!document.hidden)void refreshHunterMark();},60000);
-async function refresh(){upgradeSelection=null;if(!id()){view=world=null;return;}const character=id(),version=++viewVersion;const [next,nextWorld]=await Promise.all([api.snapshot(character),api.worldSnapshot(character)]);if(id()!==character||version!==viewVersion)return;view=next;world=nextWorld;lastActivityRefresh=Date.now();travelPanel.ensure();void refreshHunterMark();lastBattleAttempt=performance.now();openingBattlePollAt=Number.isFinite(world.battle?.openingAttackInMs)?lastBattleAttempt+world.battle.openingAttackInMs:null;battlePollPaused=false;tabStorage?.setItem(characterKey,character);}
+async function refresh(){upgradeSelection=null;if(!id()){view=world=null;return;}const character=id(),version=++viewVersion;const [next,nextWorld]=await Promise.all([api.snapshot(character),api.worldSnapshot(character)]);if(id()!==character||version!==viewVersion)return;view=next;world=nextWorld;lastActivityRefresh=Date.now();travelPanel.ensure();void refreshHunterMark();void refreshQuickSlots();lastBattleAttempt=performance.now();openingBattlePollAt=Number.isFinite(world.battle?.openingAttackInMs)?lastBattleAttempt+world.battle.openingAttackInMs:null;battlePollPaused=false;tabStorage?.setItem(characterKey,character);}
 let characterSlots=null;
 function updateSlotPurchase(){
  const payer=characterSlots?.payers.find(row=>row.id===$('slotPayer').value),price=BigInt(characterSlots?.price??50);
@@ -3119,7 +3162,7 @@ async function loadCombatAndTechniques(){
  const character=id(),mode=$('layoutMode').value;
  const [data,catalog]=await Promise.all([api.combatLayout(character,mode),api.techniques(character)]);
  if(id()!==character)return;
- acceptLayout(data,character,mode);techniqueCatalog={character,revisionId:catalog.revisionId,techniques:catalog.techniques};
+ acceptLayout(data,character,mode);techniqueCatalog={character,revisionId:catalog.revisionId,techniques:catalog.techniques,transformations:catalog.transformations??[]};
 }
 function saveCombatMoves(previous=null){
  return run(async()=>{

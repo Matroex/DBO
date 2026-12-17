@@ -18,7 +18,7 @@ export function createWorldForms(){
  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
  const key = id => 'dboidle_map_form_v1_'+(id||'test');
  const chargeBody=new Image();
- if(FORMS_UNLOCKED)chargeBody.src='/engine-art/forms/body-kaioken.png';
+ chargeBody.src='/engine-art/forms/body-kaioken.png';
  let owner, active, previous, entered, pending;
  function useCharacter(id) {
   const next=key(id);
@@ -225,5 +225,17 @@ export function createWorldForms(){
   if(active.id==='ssj3'){ctx.moveTo(-20*side,-19);ctx.lineTo(-27*side,-16);ctx.lineTo(-24*side,-12)}
   ctx.strokeStyle=active.ascension?active.color:'#69adff';ctx.lineWidth=2.8;ctx.stroke();ctx.strokeStyle='#efffff';ctx.lineWidth=1;ctx.stroke();ctx.restore();
  }
- return {selector,panel,draw,active:()=>Boolean(active)};
+ // Przemiany odblokowuje się technikami pasywnymi; gra podaje tu listę formId, które postać ma.
+ let unlocked=new Set();
+ function setUnlocked(id,ids){
+  useCharacter(id);unlocked=new Set(ids);
+  let saved;try{saved=localStorage.getItem(owner)}catch{}
+  if(active&&!unlocked.has(active.id)){previous=active;active=undefined;}
+  else if(!active&&unlocked.has(saved)){active=forms.find(f=>f.id===saved);entered=-Infinity;pending=false;}
+ }
+ function toggle(id){
+  if(!unlocked.has(id))return '';
+  select(active?.id===id?'':id);return active?.id??'';
+ }
+ return {selector,panel,draw,active:()=>Boolean(active),activeId:()=>active?.id??'',setUnlocked,toggle};
 }

@@ -288,6 +288,9 @@ async function openStudio(){
  canPublish=account.roles?.includes('admin')===true;
  maps=catalog.maps;
  medals.load({metrics:catalog.medalMetrics??{},bonuses:catalog.medalBonuses??{},tiers:catalog.medalTierNames??[]});
+ transformationForms=catalog.transformationForms??[];
+ for(const id of ['techniqueForm','newTechniqueForm'])el(id).replaceChildren(...transformationForms.map(f=>new Option(f.name,f.id)));
+ el('newTechniqueFormField').hidden=true;
  reforgeTargetLevel=catalog.reforgeTargetLevel;reforgeDefaults=catalog.reforgeTargets??[];
  planCatalog=catalog.planBonuses??{};
  itemArtCatalog=Array.isArray(catalog.itemArt)?catalog.itemArt:[];
@@ -401,6 +404,7 @@ function renderTechnique(){
  el('techniqueDamage').value=d?.data.baseDamage??'';
  el('techniqueCooldown').value=d?(d.data.cooldownMs??20000)/1000:'';
  el('techniqueRounds').value=d?.data.cooldownRounds??'';
+ el('techniqueKind').value=d?.data.kind??'active';el('techniqueForm').value=d?.data.formId??transformationForms[0]?.id??'';el('techniqueFormField').hidden=el('techniqueKind').value!=='transformation';
  const host=el('techniqueUpgradeRows');host.replaceChildren();
  const defaults=[{"to":2,"gold":5000,"kiStat":200,"level":250},{"to":3,"gold":15000,"kiStat":10000,"level":500},{"to":4,"gold":50000,"kiStat":1000000,"level":"G200"},{"to":5,"gold":1000000,"kiStat":100000000,"level":"B50"}];
  const configured=d?.data.upgrades??(d?.id==='fala_uderzeniowa'?defaults:[]);
@@ -421,14 +425,17 @@ function renderTechnique(){
  techniqueDirty=false;
 }
 function techniqueControls(){
- for(const id of ['newTechniqueId','newTechniqueName','newTechniqueCost','newTechniqueDamage','newTechniqueCooldown','newTechniqueRounds','createTechnique'])el(id).disabled=busy||!editable()||techniqueDirty;
+ for(const id of ['newTechniqueId','newTechniqueName','newTechniqueKind','newTechniqueForm','newTechniqueCost','newTechniqueDamage','newTechniqueCooldown','newTechniqueRounds','createTechnique'])el(id).disabled=busy||!editable()||techniqueDirty;
  const disabled=busy||!editable()||!techniqueId;
  el('techniqueSelect').disabled=busy||!techniqueId;
- for(const id of ['techniqueName','techniqueCost','techniqueDamage','techniqueCooldown','techniqueRounds'])el(id).disabled=disabled;
+ for(const id of ['techniqueName','techniqueKind','techniqueForm','techniqueCost','techniqueDamage','techniqueCooldown','techniqueRounds'])el(id).disabled=disabled;
  for(const input of el('techniqueUpgradeRows').querySelectorAll('input'))input.disabled=disabled;
  el('techniqueSave').disabled=disabled||!techniqueDirty;
  el('techniqueDiscard').disabled=busy||!techniqueDirty;
 }
+el('techniqueKind').onchange=()=>{el('techniqueFormField').hidden=el('techniqueKind').value!=='transformation';techniqueDirty=true;review=null;el('auditPanel').hidden=true;controls();};
+el('techniqueForm').onchange=()=>{techniqueDirty=true;review=null;el('auditPanel').hidden=true;controls();};
+el('newTechniqueKind').onchange=()=>{el('newTechniqueFormField').hidden=el('newTechniqueKind').value!=='transformation';};
 el('techniqueSelect').onchange=()=>{
  if(techniqueDirty&&!confirmClick('Odrzucić niezapisane zmiany techniki?')){el('techniqueSelect').value=techniqueId;return;}
  techniqueId=el('techniqueSelect').value;renderTechnique();controls();
@@ -439,7 +446,7 @@ el('createTechnique').onclick=()=>void run(async()=>{
  const id=el('newTechniqueId').value.trim(),name=el('newTechniqueName').value.trim(),cost=el('newTechniqueCost').valueAsNumber,baseDamage=el('newTechniqueDamage').valueAsNumber,cooldownMs= Math.round(el('newTechniqueCooldown').valueAsNumber*1000);
  if(!/^[a-z0-9][a-z0-9_.:-]{0,127}$/.test(id)||!name||!Number.isSafeInteger(cost)||cost<0||!Number.isFinite(baseDamage)||baseDamage<0||!Number.isSafeInteger(cooldownMs)||cooldownMs<0||cooldownMs>86400000)throw Error('Nieprawidłowa definicja techniki.');
  const cooldownRounds=readRounds('newTechniqueRounds');
- const result=await request(root+'/create',{revisionId:revision.id,kind:'technique',id,data:{id,name,cost,baseDamage,cooldownMs,...(cooldownRounds===undefined?{}:{cooldownRounds})}});
+ const result=await request(root+'/create',{revisionId:revision.id,kind:'technique',id,data:{id,name,cost,baseDamage,cooldownMs,...(el('newTechniqueKind').value==='transformation'?{kind:'transformation',formId:el('newTechniqueForm').value}:{}),...(cooldownRounds===undefined?{}:{cooldownRounds})}});
  definitions.push(result.definition);techniqueId=id;loadTechniques();review=null;el('auditPanel').hidden=true;
  el('newTechniqueId').value='';el('newTechniqueName').value='';status('Dodano technikę do szkicu.');
 });
@@ -455,7 +462,7 @@ el('techniqueSave').onclick=()=>void run(async()=>{
   if(to!==upgrades.length+2||!Number.isSafeInteger(gold)||gold<0||!Number.isSafeInteger(kiStat)||kiStat<0||(to<=3?(!Number.isSafeInteger(level)||level<1||level>2147483647):!(to===4?/^G[1-9][0-9]{0,8}$/:/^B[1-9][0-9]{0,8}$/).test(level)))throw Error('Uzupełnij kolejne poziomy techniki bez przerw i podaj poprawne wymagania.');
   upgrades.push({to,gold,kiStat,level});
  }
- const data={...d.data,name,cost,baseDamage,cooldownMs,upgrades};delete data.cooldownRounds;if(cooldownRounds!==undefined)data.cooldownRounds=cooldownRounds;
+ const data={...d.data,name,cost,baseDamage,cooldownMs,upgrades};delete data.kind;delete data.formId;if(el('techniqueKind').value==='transformation'){data.kind='transformation';data.formId=el('techniqueForm').value;}delete data.cooldownRounds;if(cooldownRounds!==undefined)data.cooldownRounds=cooldownRounds;
  const result=await request(root+'/edit',{revisionId:revision.id,kind:'technique',id:d.id,expectedData:d.data,data});
  d.data=result.definition.data;loadTechniques();status('Zapisano technikę w szkicu.');
 });
@@ -1162,6 +1169,7 @@ el('enemySave').onclick=()=>void run(async()=>{
 });
 
 
+let transformationForms=[];
 const medals=createMedalPanel({el,def:()=>definitions.find(d=>d.kind==='combat_rules'&&d.id==='medals'),locked:()=>busy||!editable()||!definitions.some(d=>d.kind==='combat_rules'&&d.id==='medals'),isBusy:()=>busy,run,status,
  save:async(d,data)=>{const result=await request(root+'/edit',{revisionId:revision.id,kind:d.kind,id:d.id,expectedData:d.data,data});d.data=result.definition.data;},
  artList:()=>itemArtCatalog,artUrl:itemArtUrl,upload:async file=>{const asset=await uploadPng(file,token);if(!itemArtCatalog.includes(asset.path))itemArtCatalog.unshift(asset.path);return asset.path;},

@@ -38,6 +38,8 @@ export async function techniqueUpgradeService(pool,accountId,characterId,input=n
    owned=owned.map(t=>t.id===technique.id?{...t,level:quote.to}:t);
   }
   await c.query('COMMIT');
-  return {revisionId:revision.id,techniques:owned.map(t=>({...t,upgrade:techniqueUpgradeQuote(t,state)}))};
+  // Przemiany to techniki pasywne: nie mają ulepszeń ani układu walki, służą pasku szybkiego użycia.
+  const transformations=(await loadOwnedTechniques(c,characterId,revision.id,{transformations:true})).map(({id,name,formId})=>({id,name,formId}));
+  return {revisionId:revision.id,techniques:owned.map(t=>({...t,upgrade:techniqueUpgradeQuote(t,state)})),transformations};
  }catch(error){await c.query('ROLLBACK');throw error;}finally{c.release();}
 }

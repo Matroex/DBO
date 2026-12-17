@@ -5279,3 +5279,27 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 #game #movementPad button:disabled{opacity:.45}
 #game #movementPad .pad-e{width:84px;height:84px;border-radius:50%;border-color:#ffb44f;background:linear-gradient(180deg,#d98d35,#a55418 82%,#8d4510);color:#fff8ea;font-size:34px;text-shadow:0 2px 3px #000}
 @media(any-pointer:fine) and (hover:hover){#game #movementPad{display:none}}
+/* Okno „Nowa wiadomość” w oprawie gry: rama, złote nagłówki, ciemne pola, pomarańczowy przycisk */
+#dbiMessage .dbi-ranking-dialog{width:min(560px,100%);padding:0;border:16px solid transparent;border-image:url('/engine-art/ui/dojo-controls/planner-frame-clean.webp') 16 stretch;border-radius:0;background:linear-gradient(180deg,#152c45 0%,#0e2238 24%,#0b1b2d 64%,#091625 100%);box-shadow:0 18px 50px #000c}
+#dbiMessage .dbi-ranking-profile{padding:6px 12px 14px}
+#dbiMessage .profile-message{max-width:none;gap:12px}
+#dbiMessage .profile-message h2{margin:0 0 4px;padding:2px 2px 10px;color:#ffe1a4;font:700 clamp(19px,1.5vw,24px)/1.1 Georgia,serif;text-shadow:0 2px 3px #000;background:linear-gradient(90deg,#f29a37,#95663c 42%,transparent 88%) left bottom/100% 2px no-repeat}
+#dbiMessage .profile-message label>span{color:#f3d399;font:700 15px Georgia,serif}
+#dbiMessage .profile-message input,#dbiMessage .profile-message textarea{padding:10px 12px;background:#0b1624;border:1px solid #95663c;border-radius:6px;color:#eaf4ff;font:15px/1.4 system-ui,sans-serif;box-shadow:inset 0 0 0 1px #07101b}
+#dbiMessage .profile-message input:focus,#dbiMessage .profile-message textarea:focus{outline:none;border-color:#ffb44f;box-shadow:0 0 0 2px #f0892e55}
+#dbiMessage .profile-message input[readonly]{color:#ffe1a4;background:#0e2238}
+#dbiMessage .profile-message-count{right:12px;bottom:10px;color:#8fa3b6;font-size:12px}
+#dbiMessage .profile-message>button{min-height:40px;padding:9px 22px;border:1px solid #ffb44f;border-radius:8px;background:linear-gradient(180deg,#d98d35,#a55418 82%,#8d4510);box-shadow:inset 0 0 0 1px #eca352,0 0 10px #f0892e30;color:#fff8ea;font:700 16px/1.1 Georgia,serif;text-shadow:0 1px 2px #000;cursor:pointer}
+#dbiMessage .profile-message>button:disabled{opacity:.6}
+#dbiMessage .profile-message p{margin:0;color:#ffb4a0;font-size:13px}
+/* Szybkie użycie: kwadraty w miejscu dawnej ścieżki (chmurka, Kaioken, SSJ) */
+.quick-slots{display:flex;gap:10px;margin:0 0 12px}
+.quick-slots[hidden]{display:none}
+.quick-slot{position:relative;display:grid;place-items:center;width:46px;height:46px;padding:0;overflow:hidden;border:2px solid #95663c;border-radius:8px;background:linear-gradient(180deg,#1d3654,#10233a 60%,#0c1c30);box-shadow:inset 0 0 0 1px #0a1627;color:#ffe1a4;font:700 20px Georgia,serif;cursor:pointer}
+.quick-slot:hover,.quick-slot:focus-visible{border-color:#ffb44f;box-shadow:0 0 10px #f0892e55}
+.quick-slot[aria-pressed=true]{border-color:#ffb44f;background:linear-gradient(180deg,#b9732c,#7a431b 82%,#653413);color:#fff8ea;box-shadow:inset 0 0 0 1px #eca352,0 0 12px #f0892e55}
+.quick-slot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.dbi-passive-techniques{margin-top:14px;padding:10px 12px;border:1px solid #567290;border-radius:10px;background:#0c1c30}
+.dbi-passive-techniques h3{margin:0 0 6px;color:#ffe1a4;font:700 16px Georgia,serif}
+.dbi-passive-techniques p{margin:0 0 8px;color:#a9bccb;font-size:13px}
+.dbi-passive-technique{padding:6px 10px;margin-top:4px;border:1px solid #95663c;border-radius:6px;background:#10233a;color:#f3d399;font:700 14px Georgia,serif}
