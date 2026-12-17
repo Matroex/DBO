@@ -15,16 +15,18 @@ const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{
 export const pvpRules=Object.freeze({cooldownMinutes:60,shortCooldownMinutes:5,zenkaiChancePct:20,zenkaiPerLevel:10,tileSize:32});
 export const zenkaiStats=Object.freeze(['strength','speed','endurance','intelligence','ki']);
 const statNames={strength:'Siła',speed:'Szybkość',endurance:'Wytrzymałość',intelligence:'Inteligencja',ki:'KI'};
-export async function fightOnMap(pool,accountId,characterId,{opponentId,operationId}={},random=()=>randomInt(0,1000000)/10000){
- if(![characterId,opponentId,operationId].every(x=>typeof x==='string'&&uuid.test(x))||characterId.toLowerCase()===opponentId.toLowerCase())throw Error('invalid_request');
+export async function fightOnMap(pool,accountId,characterId,{opponentId,operationId,instant=false}={},random=()=>randomInt(0,1000000)/10000){
+ if(![characterId,opponentId,operationId].every(x=>typeof x==='string'&&uuid.test(x))||characterId.toLowerCase()===opponentId.toLowerCase()||typeof instant!=='boolean')throw Error('invalid_request');
  characterId=characterId.toLowerCase();opponentId=opponentId.toLowerCase();
  const c=await pool.connect();
  try{
   await c.query('BEGIN');
   await c.query('SELECT pg_advisory_xact_lock_shared(21472040)');
   if(!(await c.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2',[characterId,accountId])).rowCount)throw Error('not_found');
-  const locked=await c.query('SELECT id,account_id FROM characters WHERE id=ANY($1::uuid[]) AND deleted_at IS NULL ORDER BY id FOR UPDATE',[[characterId,opponentId]]);
+  const locked=await c.query('SELECT id,account_id,instant_fights FROM characters WHERE id=ANY($1::uuid[]) AND deleted_at IS NULL ORDER BY id FOR UPDATE',[[characterId,opponentId]]);
   if(locked.rowCount!==2)throw Error('not_found');
+  // Walka błyskawiczna (bez okna) wymaga wykupionego bonusu.
+  if(instant&&!locked.rows.find(row=>row.id===characterId)?.instant_fights)throw Error('pvp_instant_unavailable');
   const {rows:[previous]}=await c.query('SELECT battle_id,defender_id,war_id,zenkai,outcome FROM pvp_map_fights WHERE attacker_id=$1 AND operation_id=$2',[characterId,operationId]);
   if(previous){
    if(previous.defender_id!==opponentId)throw Error('operation_conflict');
@@ -63,6 +65,8 @@ export async function fightOnMap(pool,accountId,characterId,{opponentId,operatio
     zenkai={characterId:winner.id,stat,amount};
    }
   }
+  // Remis nie zmienia punktów, ale komunikat o wojnie ma pokazać aktualny wynik.
+  if(war&&!score)({rows:[score]}=await c.query('SELECT score_a,score_b FROM guild_wars WHERE id=$1',[war.id]));
   await c.query('INSERT INTO pvp_map_fights(operation_id,battle_id,attacker_id,defender_id,outcome,war_id,zenkai) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb)',[operationId,battle.battleId,characterId,opponentId,outcome,war?.id??null,zenkai?JSON.stringify(zenkai):null]);
   // Raporty (klik odtwarza walkę): obrońca dostaje je zawsze, bo nic nie klikał; atakujący tylko po przegranej.
   const participants=await battleParticipants(c,{characterId,enemyCharacterId:opponentId});
@@ -93,7 +97,7 @@ export function pvpMapHandler(auth,pool){
   try{return {status:200,body:await fightOnMap(pool,account.id,match[1],input)};}
   catch(error){
    if(error.message==='pvp_cooldown')return {status:429,body:{error:error.message,retryAfterSeconds:error.retryAfter}};
-   const status={invalid_request:400,not_found:404,pvp_not_here:409,pvp_same_account:409,operation_conflict:409}[error.message];
+   const status={invalid_request:400,not_found:404,pvp_not_here:409,pvp_same_account:409,operation_conflict:409,pvp_instant_unavailable:403}[error.message];
    if(!status)throw error;
    return {status,body:{error:error.message}};
   }

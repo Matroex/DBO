@@ -89,7 +89,7 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=n
   gmStaffTitle:input=>post('/gm/staff-title',input),
   guildWars:id=>request(character(id,'/guild/wars')),
   declareWar:(id,tag)=>post(character(id,'/guild/wars'),{tag}),
-  fightOnMap:(id,opponentId,operationId)=>post(character(id,'/pvp'),{opponentId,operationId}),
+  fightOnMap:(id,opponentId,operationId,instant=false)=>post(character(id,'/pvp'),{opponentId,operationId,...(instant?{instant:true}:{})}),
   createGuild:(id,name,tag,currency,expectedCost)=>post(character(id,'/guild'),{name,tag,currency,expectedCost}),
   guildInvites:id=>request(character(id,'/guild/invites')),
   changeGuildInvite:(id,action,targetId)=>post(character(id,'/guild/invites'),{action,targetId}),

@@ -948,7 +948,7 @@ async function refreshRanking(page=1){
    return tr;
   }));
   if(!data.rows.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=5;td.className='dbi-ranking-empty';td.textContent='Nie znaleziono postaci.';tr.append(td);$('rankingRows').append(tr);}
-  $('rankingStatus').textContent='Znaleziono: '+data.filtered+' · wszystkich postaci: '+data.total;
+  $('rankingStatus').textContent='';
   $('rankingPage').textContent='Strona '+page+' z '+pages;$('rankingPrev').disabled=page<=1;$('rankingNext').disabled=page>=pages;
  }catch(e){if(current()){$('rankingRows').replaceChildren();$('rankingPage').textContent='';$('rankingStatus').textContent='Nie udało się pobrać rankingu: '+e.message;}}
 }
@@ -2222,22 +2222,51 @@ function pvpFailure(error){
  if(error.message==='pvp_cooldown'){const s=Math.max(1,Number(error.retryAfterSeconds)||0);return 'Na tego gracza możesz zaatakować ponownie za '+(s>=60?Math.ceil(s/60)+' min':s+' s')+'.';}
  return ({pvp_not_here:'Ten gracz nie stoi już na Twoim polu.',pvp_same_account:'Nie możesz zaatakować własnej postaci.',not_found:'Nie znaleziono tego gracza.',invalid_request:'Nie można rozpocząć tej walki.'})[error.message]??'Błąd: '+error.message;
 }
-async function attackPeer(peer){
+const pvpClock=seconds=>{
+ const h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),s=seconds%60;
+ return h?h+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0'):String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
+};
+// Zegary przy graczach: co sekundę odświeżamy napisy, a gdy cooldown się skończy, lista wraca do pięści.
+setInterval(()=>{
+ if(currentPage!=='world'||document.hidden)return;
+ let ready=false;
+ for(const timer of document.querySelectorAll('.pvp-timer')){
+  const left=Math.ceil(((pvpCooldowns.get(timer.dataset.peer)??0)-performance.now())/1000);
+  if(left>0)timer.textContent=pvpClock(left);else ready=true;
+ }
+ if(ready)renderWorldRegistry();
+},1000);
+async function attackPeer(peer,{instant=false}={}){
  if(busy||currentPage!=='world'||!id())return;
- const character=id(),key=character+':'+peer.id;
+ const character=id(),key=character+':'+peer.id+(instant?':instant':'');
  if(!pvpPending.has(key))pvpPending.set(key,crypto.randomUUID());
  let battle=null,failure='';
  await run(async()=>{
-  try{battle=await api.fightOnMap(character,peer.id,pvpPending.get(key));pvpPending.delete(key);}
-  catch(error){if(error.status===401)throw error;if(error.status!==undefined&&error.status<500)pvpPending.delete(key);failure=pvpFailure(error);}
+  try{battle=await api.fightOnMap(character,peer.id,pvpPending.get(key),instant);pvpPending.delete(key);}
+  catch(error){
+   if(error.status===401)throw error;if(error.status!==undefined&&error.status<500)pvpPending.delete(key);
+   // Cooldown pokazuje zegar przy graczu, bez napisu na górze mapy.
+   if(error.message==='pvp_cooldown'){pvpCooldowns.set(peer.id,performance.now()+Math.max(1,Number(error.retryAfterSeconds)||0)*1000);failure='\u0000';}
+   else failure=pvpFailure(error);
+  }
  },true);
  if(id()!==character)return;
- if(failure){$('gameStatus').textContent=failure;return;}
+ if(failure){$('gameStatus').textContent=failure==='\u0000'?'':failure;renderWorldRegistry();return;}
+ pvpCooldowns.set(peer.id,performance.now()+battle.cooldownSeconds*1000);
  await syncView();
- const outcome={win:'Wygrana',loss:'Porażka',draw:'Remis'}[battle.outcome]??battle.outcome;
- const extras=[battle.war?'Wojna: '+battle.war.mine+' : '+battle.war.theirs:'',battle.zenkai?'Zenkai Boost! +'+battle.zenkai.amount+' '+(pvpStatNames[battle.zenkai.stat]??battle.zenkai.stat):''].filter(Boolean);
- $('gameStatus').textContent=[outcome+' z '+peer.name+'.',...extras].join(' ');
- openDuelReplay(battle,{name:peer.name,avatar:peer.avatar,isPlayer:true});
+ const extras=[];
+ if(battle.war)extras.push('Wojna: '+battle.war.mine+' : '+battle.war.theirs);
+ if(battle.zenkai)extras.push('Doznałeś Zenkai Boost, Twoja '+(zenkaiLabels[battle.zenkai.stat]??battle.zenkai.stat)+' rośnie o '+displayNumber(battle.zenkai.amount));
+ if(instant){
+  // Walka błyskawiczna: bez okna, wynik wyłania się ze sprita gracza.
+  pvpFloat={text:{win:'WYGRANA',loss:'PORAŻKA',draw:'REMIS'}[battle.outcome]??battle.outcome,color:{win:'#46d89b',loss:'#ff3b3b',draw:'#f0d25e'}[battle.outcome]??'#ffffff',start:performance.now()};
+  $('gameStatus').textContent=extras.join(' · ');
+  renderWorldOverview();
+ }else{
+  $('gameStatus').textContent='';
+  openDuelReplay(battle,{name:peer.name,avatar:peer.avatar,isPlayer:true});
+ }
+ renderWorldRegistry();
 }
 function renderWorldRegistry(){
  const map=world?.map,p=world?.position,players=$('worldRegistryPlayers');
@@ -2252,17 +2281,32 @@ function renderWorldRegistry(){
   const row=document.createElement('li'),icon=document.createElement('span'),label=document.createElement('strong');
   icon.className='region-icon';icon.textContent='♟';icon.setAttribute('aria-hidden','true');label.textContent=entry.name;
   row.append(icon,label);
-  // Pięść po prawej: pojedynek PvP z graczem na tym samym polu.
+  // Po prawej: pięść (pojedynek PvP), a przy bonusie obok niej błyskawica (walka bez okna). Po ataku obie zamieniają się w zegar do końca cooldownu.
   if(entry.id){
-   const fist=document.createElement('button');fist.type='button';fist.className='pvp-fist';
-   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),path=document.createElementNS('http://www.w3.org/2000/svg','path');
-   svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');path.setAttribute('fill','currentColor');
-   path.setAttribute('d','M7 10V6.5a1.5 1.5 0 0 1 3 0V9h.5V5.5a1.5 1.5 0 0 1 3 0V9h.5V6.5a1.5 1.5 0 0 1 3 0V10h.5V8.5a1.5 1.5 0 0 1 3 0V14c0 4-2.5 7-6.5 7H12c-3 0-5-1.5-6.2-4L3.3 12.2a1.5 1.5 0 0 1 2.6-1.4L7 12.5z');
-   svg.append(path);fist.append(svg);
-   fist.setAttribute('aria-label','Zaatakuj gracza '+entry.name+' (PvP)');
-   gameTip(fist,'Walka PvP','Zaatakuj gracza '+entry.name+'. Cooldown na tego samego gracza: 1 godzina (5 minut przy remisie i w wojnie gildii).');
-   fist.onclick=()=>void attackPeer(entry);
-   row.append(fist);
+   const actions=document.createElement('span');actions.className='pvp-actions';
+   const left=Math.ceil(((pvpCooldowns.get(entry.id)??0)-performance.now())/1000);
+   if(left>0){
+    const timer=document.createElement('span');timer.className='pvp-timer'+(entry.war?' war':'');timer.dataset.peer=entry.id;timer.textContent=pvpClock(left);
+    timer.setAttribute('role','timer');timer.setAttribute('aria-label','Do kolejnego ataku na '+entry.name);
+    actions.append(timer);
+   }else{
+    const icon=d=>{const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),path=document.createElementNS('http://www.w3.org/2000/svg','path');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');path.setAttribute('fill','currentColor');path.setAttribute('d',d);svg.append(path);return svg;};
+    const fist=document.createElement('button');fist.type='button';fist.className='pvp-fist'+(entry.war?' war':'');
+    fist.append(icon('M7 10V6.5a1.5 1.5 0 0 1 3 0V9h.5V5.5a1.5 1.5 0 0 1 3 0V9h.5V6.5a1.5 1.5 0 0 1 3 0V10h.5V8.5a1.5 1.5 0 0 1 3 0V14c0 4-2.5 7-6.5 7H12c-3 0-5-1.5-6.2-4L3.3 12.2a1.5 1.5 0 0 1 2.6-1.4L7 12.5z'));
+    fist.setAttribute('aria-label','Zaatakuj gracza '+entry.name+' (PvP)'+(entry.war?' — wojna gildii':''));
+    gameTip(fist,entry.war?'Walka PvP · wojna gildii':'Walka PvP',(entry.war?'Gracz z gildii, z którą prowadzisz wojnę: wygrana to punkt wojny. ':'')+'Zaatakuj gracza '+entry.name+'. Cooldown na tego samego gracza: '+(entry.war?'5 minut.':'1 godzina (5 minut przy remisie).'));
+    fist.onclick=()=>void attackPeer(entry);
+    actions.append(fist);
+    if(presenceView?.instantFights){
+     const bolt=document.createElement('button');bolt.type='button';bolt.className='pvp-fist pvp-bolt'+(entry.war?' war':'');
+     bolt.append(icon('M13 2 4 14h6l-1 8 9-12h-6z'));
+     bolt.setAttribute('aria-label','Walka błyskawiczna z graczem '+entry.name);
+     gameTip(bolt,'Walka błyskawiczna','Wynik od razu, bez okna walki; raport trafia do poczty. Po ataku odliczany jest cooldown.');
+     bolt.onclick=()=>void attackPeer(entry,{instant:true});
+     actions.append(bolt);
+    }
+   }
+   row.append(actions);
   }
   players.append(row);
  }
@@ -2741,6 +2785,9 @@ function worldImage(path){
 let worldCanvasTransform=null,worldFacing=0,worldWalkUntil=0;
 const reducedWorldMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let presenceView=null,presencePending=false,peerTracks=new Map(),peerList='';
+// Cooldowny ataków na graczy z listy pola: id postaci → performance.now(), od kiedy wolno znów atakować. Napis z wynikiem walki błyskawicznej unosi się nad spritem gracza.
+const pvpCooldowns=new Map();
+let pvpFloat=null;
 const peersMoving=time=>[...peerTracks.values()].some(t=>peerPosition(t,time).moving);
 function visibleRegistry(){return presenceView&&presenceView.character===id()&&presenceView.mapId===world?.map?.id&&performance.now()-presenceView.received<10000?presenceView.registry??[]:[];}
 function visiblePeers(){return presenceView&&presenceView.character===id()&&presenceView.mapId===world?.map?.id&&performance.now()-presenceView.received<10000?presenceView.peers:[];}
@@ -2750,7 +2797,8 @@ async function refreshPresence(){
  presencePending=true;
  try{const data=await api.worldPresence(character);if(character===id()&&mapId===world?.map?.id&&data.mapId===mapId&&currentPage==='world'){
   if(presenceView?.mapId!==mapId||presenceView?.character!==character)peerTracks=new Map();
-  presenceView={character,mapId,peers:data.peers,registry:data.registry??[],received:performance.now()};peerTracks=trackPeers(peerTracks,data.peers,performance.now());
+  presenceView={character,mapId,peers:data.peers,registry:data.registry??[],instantFights:data.instantFights===true,received:performance.now()};
+  for(const entry of presenceView.registry){if(entry.cooldown>0)pvpCooldowns.set(entry.id,presenceView.received+entry.cooldown*1000);else pvpCooldowns.delete(entry.id);}peerTracks=trackPeers(peerTracks,data.peers,performance.now());
  }}
  catch{presenceView=null;}
  finally{
@@ -2758,7 +2806,7 @@ async function refreshPresence(){
   if(currentPage==='world'&&world?.map){
    renderWorldOverview();
    // Listę graczy przebudowujemy tylko, gdy ktoś doszedł albo zniknął (odczyt jest dwa razy na sekundę).
-   const list=JSON.stringify([visiblePeers().map(p=>[p.id,p.name,p.level]),visibleRegistry().map(p=>[p.id,p.name,p.online,p.own])]);
+   const list=JSON.stringify([visiblePeers().map(p=>[p.id,p.name,p.level]),visibleRegistry().map(p=>[p.id,p.name,p.online,p.own,p.war===true,p.cooldown>0]),presenceView?.instantFights===true]);
    if(list!==peerList){peerList=list;if(!encounterStation)renderWorldRegistry();}
    if(!worldAnimationFrame&&peersMoving(performance.now()))worldAnimationFrame=requestAnimationFrame(drawWorldStep);
   }
@@ -2822,6 +2870,17 @@ function renderWorldOverview(){
    mapBadge(ctx,who.name,point.x,point.y-40,{gm:Boolean(who.gm),time});
    const title=who.title;if(title)titleBadge(ctx,title,player?who.title_color:who.titleColor,point.x,point.y-56);
   }
+  if(player&&pvpFloat){
+   const age=time-pvpFloat.start;
+   if(age>2600)pvpFloat=null;
+   else{
+    // Napis wyłania się ze sprita, unosi się i znika.
+    const rise=Math.min(1,age/700),alpha=age<250?age/250:age>1900?Math.max(0,1-(age-1900)/700):1;
+    ctx.save();ctx.globalAlpha=alpha;ctx.font='800 '+Math.round(14+8*rise)+'px Georgia, serif';ctx.textAlign='center';ctx.textBaseline='alphabetic';
+    ctx.lineJoin='round';ctx.lineWidth=4;ctx.strokeStyle='#fff6dcf0';ctx.strokeText(pvpFloat.text,point.x,point.y-14-70*rise);
+    ctx.fillStyle=pvpFloat.color;ctx.fillText(pvpFloat.text,point.x,point.y-14-70*rise);ctx.restore();
+   }
+  }
  }
  drawWorldScenery(ctx,map,worldImage,renderer,time,true);
  for(const point of points.filter(point=>point.kind==='pickup'))drawWorldMarker(ctx,point,map,worldImage,time);
@@ -2842,7 +2901,7 @@ function portalInView(map){
 setInterval(()=>{
  const map=world?.map,now=performance.now();
  if(currentPage!=='world'||!map||document.hidden)return;
- const otherAnimation=worldWalkUntil>0||worldForms.active()||world.pickups?.length||map.terrain||map.scenery?.some(p=>p.effect);
+ const otherAnimation=worldWalkUntil>0||pvpFloat||worldForms.active()||world.pickups?.length||map.terrain||map.scenery?.some(p=>p.effect);
  if(!portalInView(map)&&(!otherAnimation||now-lastWorldAnimation<120))return;
  lastWorldAnimation=now;
  renderWorldOverview();

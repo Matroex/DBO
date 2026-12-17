@@ -5452,8 +5452,9 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 #chatToggle.dragging{cursor:grabbing;border-color:#ffb44f;box-shadow:0 0 0 1px #ffb44f,0 14px 30px #000d}
 /* PvP z mapy: pięść przy graczu na liście pola */
 /* Wiersz z pięścią to ten sam układ siatki co reszta, z trzecią kolumną na przycisk: awatary zostają równe */
-#game #worldSide #worldRegistryPlayers li:has(.pvp-fist){grid-template-columns:29px minmax(0,1fr) auto}
-#worldRegistryPlayers li .pvp-fist{justify-self:end;display:inline-flex;align-items:center;justify-content:center;width:36px;height:30px;padding:0;cursor:pointer;color:#fff;background:linear-gradient(180deg,#d98d35,#a55418 82%,#8d4510);border:1px solid #ffb44f;border-radius:6px;box-shadow:0 2px 6px #0008}
+#game #worldSide #worldRegistryPlayers li:has(.pvp-actions){grid-template-columns:29px minmax(0,1fr) auto}
+#worldRegistryPlayers li .pvp-actions{justify-self:end;display:flex;align-items:center;gap:6px}
+#worldRegistryPlayers li .pvp-fist{display:inline-flex;align-items:center;justify-content:center;width:36px;height:30px;padding:0;cursor:pointer;color:#fff;background:linear-gradient(180deg,#d98d35,#a55418 82%,#8d4510);border:1px solid #ffb44f;border-radius:6px;box-shadow:0 2px 6px #0008}
 .region-register li .pvp-fist:hover{filter:brightness(1.15);box-shadow:0 0 10px #ffb44f99}
 /* Wojny gildii */
 .dbi-war-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:6px 0;padding:8px 12px;background:#0b1624;border:1px solid #95663c;border-radius:6px;color:#e8edf3}
@@ -5462,3 +5463,9 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 .dbi-war-win{border-color:#4fa86a}.dbi-war-loss{border-color:#a85050}
 #worldRegistryPlayers li .pvp-fist svg{width:20px;height:20px}
 .mail-battle-tag{font-weight:700;margin-right:2px}.mail-battle-tag.win{color:#3fd486}.mail-battle-tag.loss{color:#ff4d5a}.mail-battle-tag.draw{color:#f0d25e}
+/* Zegar cooldownu zamiast pięści; pięść wojenna świeci, żeby było widać, że to członek gildii, z którą toczymy wojnę */
+#worldRegistryPlayers li .pvp-timer{display:inline-flex;align-items:center;justify-content:center;min-width:74px;height:30px;padding:0 10px;box-sizing:border-box;font:700 15px Georgia,serif;font-variant-numeric:tabular-nums;color:#ffd085;background:#0b1624;border:1px solid #95663c;border-radius:6px}
+#worldRegistryPlayers li .pvp-timer.war{color:#ff9a8a;border-color:#d1523d}
+#worldRegistryPlayers li .pvp-fist.war{border-color:#ffe08a;animation:pvpWarGlow 1.3s ease-in-out infinite}
+@keyframes pvpWarGlow{0%,100%{box-shadow:0 0 6px #ff7a3acc,0 0 0 1px #ffb44f;filter:brightness(1)}50%{box-shadow:0 0 18px #ffd34fff,0 0 30px #ff5a2acc,0 0 0 2px #fff0b0;filter:brightness(1.3)}}
+@media(prefers-reduced-motion:reduce){#worldRegistryPlayers li .pvp-fist.war{animation:none;box-shadow:0 0 14px #ffd34fcc,0 0 0 2px #fff0b0}}

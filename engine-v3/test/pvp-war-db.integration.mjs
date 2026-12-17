@@ -7,6 +7,7 @@ import {CharacterService} from '../src/character/service.mjs';
 import {declareWar,guildWars,settleGuildWars,warRules} from '../src/character/guild-wars.mjs';
 import {fightOnMap} from '../src/battle/pvp-map.mjs';
 import {mailBattle} from '../src/character/mail.mjs';
+import {tileRegistry} from '../src/battle/world-presence.mjs';
 test('map PvP has an hour cooldown that shrinks to five minutes in a guild war, and wars score, reward and expire',async()=>{
  const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
  try{
@@ -57,6 +58,14 @@ test('map PvP has an hour cooldown that shrinks to five minutes in a guild war, 
   assert.equal(replay.battle.battleId,first.battleId);assert.equal(replay.battle.outcome,first.outcome);
   assert.equal(replay.attacker.name,a.hero.name);assert.equal(replay.defender.name,b.hero.name);assert.equal(replay.enemyIsPlayer,true);
   await assert.rejects(mailBattle(pool,a2.account.id,a2.hero.id,defense.id),/not_found/);
+  // Lista pola pokazuje cooldown na tego gracza (do 1 h, po remisie do 5 min), bez wojny i bez bonusu błyskawicznych walk.
+  const here={id:a.hero.id,map_id:'laguna',position_x:5*32+4,position_y:7*32+4};
+  const entry=async target=>(await tileRegistry(pool,{accountId:a.account.id,self:here})).registry.find(r=>r.id===target.hero.id);
+  const afterFirst=await entry(b);
+  assert.ok(afterFirst.cooldown>0&&afterFirst.cooldown<=(first.outcome==='draw'?300:3600));assert.equal(afterFirst.war,false);
+  assert.equal((await tileRegistry(pool,{accountId:a.account.id,self:here})).instantFights,false);
+  // Walka błyskawiczna bez bonusu jest odrzucana.
+  await assert.rejects(fightOnMap(pool,a.account.id,a.hero.id,{opponentId:b.hero.id,operationId:randomUUID(),instant:true}),/pvp_instant_unavailable/);
   // Godzinny cooldown na tego samego gracza (remis daje tylko 5 minut).
   await pool.query("UPDATE pvp_map_fights SET outcome='win',created_at=clock_timestamp()-interval '10 minutes' WHERE attacker_id=$1",[a.hero.id]);
   await assert.rejects(fight(a,b),error=>error.message==='pvp_cooldown'&&error.retryAfter>2900&&error.retryAfter<=3000);
@@ -70,11 +79,15 @@ test('map PvP has an hour cooldown that shrinks to five minutes in a guild war, 
   await assert.rejects(declareWar(pool,a.account.id,a.hero.id,{tag:'ZZZZZ'}),/guild_not_found/);
   await assert.rejects(declareWar(pool,a.account.id,a.hero.id,{tag:'A'+suffix}),/war_self/);
   await assert.rejects(declareWar(pool,a.account.id,a.hero.id,{tag:'!!'}),/invalid_request/);
+  // Gracz, z którym jeszcze nie walczyliśmy, ma zerowy cooldown.
+  assert.equal((await entry(c)).cooldown>=0,true);
   const declared=await declareWar(pool,a.account.id,a.hero.id,{tag:('b'+suffix).toLowerCase()});
   assert.equal(declared.active.length,1);assert.equal(declared.active[0].opponent.tag,'B'+suffix);
   assert.equal(declared.limit,warRules.baseLimit);
   await assert.rejects(declareWar(pool,a.account.id,a.hero.id,{tag:'B'+suffix}),/war_exists|war_limit/);
   await assert.rejects(declareWar(pool,a.account.id,a.hero.id,{tag:'C'+suffix}),/war_limit/);
+  const warEntry=await entry(b);
+  assert.equal(warEntry.war,true);assert.ok(warEntry.cooldown<=300);
   // Podczas wojny cooldown to 5 minut, więc po 10 minutach można znów walczyć; wygrany pojedynek to punkt, a Zenkai Boost wypada przy szansie 0.
   const war=await fight(a,b,()=>0);
   assert.ok(war.war);assert.equal(war.cooldownSeconds,300);
@@ -96,6 +109,13 @@ test('map PvP has an hour cooldown that shrinks to five minutes in a guild war, 
   assert.equal((await pool.query("SELECT status FROM guild_wars WHERE guild_a=$1 ORDER BY started_at",[ga])).rows[0].status,'finished');
   const reports=(await pool.query("SELECT subject FROM character_mail WHERE recipient_id=ANY($1) AND sender_label='Wojna'",[[a.hero.id,a2.hero.id,b.hero.id]])).rows.map(r=>r.subject);
   assert.ok(reports.some(s=>s.includes('zwycięstwo')));assert.ok(reports.some(s=>s.includes('porażka')));
+  // Z bonusem walka błyskawiczna działa, a lista pola to pokazuje.
+  await pool.query('UPDATE characters SET instant_fights=true WHERE id=$1',[a.hero.id]);
+  const e=await make('pw_e');await place(e);
+  const blitz=await fightOnMap(pool,a.account.id,a.hero.id,{opponentId:e.hero.id,operationId:randomUUID(),instant:true});
+  assert.ok(blitz.outcome);
+  assert.equal((await tileRegistry(pool,{accountId:a.account.id,self:here})).instantFights,true);
+  assert.ok((await entry(e)).cooldown>0);
   // Po wojnie można ją wypowiedzieć ponownie.
   assert.equal((await declareWar(pool,a.account.id,a.hero.id,{tag:'B'+suffix})).active.length,1);
  }finally{await pool.end();}

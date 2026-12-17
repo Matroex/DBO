@@ -2,6 +2,23 @@ import {sessionHash} from '../auth/credentials.mjs';
 export const PRESENCE_TTL_SECONDS=15;
 export const PRESENCE_RADIUS=640;
 const reply=(status,body)=>({status,body});
+// Lista „Gracze na polu”: wszystkie postacie na tym samym polu (32 px), także offline i z tego samego konta (offline stoi tam, gdzie go zostawiono).
+// Przy każdej: cooldown (sekundy do kolejnego ataku na tę postać: 1 h, a 5 min po remisie i w wojnie gildii) i flaga wojny z jej gildią.
+export async function tileRegistry(c,{accountId,self}){
+ const {rows:registry}=await c.query(`SELECT h.id,h.name,h.level,(SELECT sha256 FROM character_avatars WHERE character_id=h.id) AS avatar,(h.account_id=$1) AS own,
+   COALESCE(p.seen_at>clock_timestamp()-($5::int*interval '1 second'),false) AS online,war.at_war AS war,
+   CASE WHEN last.age IS NULL THEN 0 ELSE GREATEST(0,ceil((CASE WHEN last.outcome='draw' OR war.at_war THEN 300 ELSE 3600 END)-last.age))::int END AS cooldown
+   FROM character_world_location l JOIN characters h ON h.id=l.character_id LEFT JOIN character_world_presence p ON p.character_id=h.id
+   LEFT JOIN guild_members tm ON tm.character_id=h.id
+   LEFT JOIN guild_members om ON om.character_id=$6
+   LEFT JOIN LATERAL (SELECT EXISTS(SELECT 1 FROM guild_wars w WHERE w.status='active' AND w.ends_at>clock_timestamp() AND om.guild_id IS NOT NULL AND tm.guild_id IS NOT NULL AND om.guild_id<>tm.guild_id
+     AND LEAST(w.guild_a,w.guild_b)=LEAST(om.guild_id,tm.guild_id) AND GREATEST(w.guild_a,w.guild_b)=GREATEST(om.guild_id,tm.guild_id)) AS at_war) war ON true
+   LEFT JOIN LATERAL (SELECT f.outcome,extract(epoch FROM clock_timestamp()-f.created_at)::float AS age FROM pvp_map_fights f WHERE f.attacker_id=$6 AND f.defender_id=h.id ORDER BY f.created_at DESC LIMIT 1) last ON true
+   WHERE l.map_id=$2 AND floor(l.position_x/32)=floor($3::double precision/32) AND floor(l.position_y/32)=floor($4::double precision/32) AND h.id<>$6 AND h.deleted_at IS NULL
+   ORDER BY COALESCE(p.seen_at>clock_timestamp()-($5::int*interval '1 second'),false) DESC,h.name LIMIT 50`,[accountId,self.map_id,self.position_x,self.position_y,PRESENCE_TTL_SECONDS,self.id]);
+ const {rows:[mine]}=await c.query('SELECT instant_fights FROM characters WHERE id=$1',[self.id]);
+ return {registry,instantFights:Boolean(mine?.instant_fights)};
+}
 export function worldPresenceHandler(auth,pool){
  return async(req,path)=>{
   const m=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/world-presence$/i.exec(path);
@@ -35,12 +52,8 @@ export function worldPresenceHandler(auth,pool){
     AND l.map_id=$2 AND l.position_x BETWEEN $3::double precision-$6 AND $3::double precision+$6 AND l.position_y BETWEEN $4::double precision-$6 AND $4::double precision+$6
     AND (l.position_x-$3::double precision)^2+(l.position_y-$4::double precision)^2<=$6::double precision^2
     ORDER BY (l.position_x-$3::double precision)^2+(l.position_y-$4::double precision)^2,h.id LIMIT 50`,[account.id,self.map_id,self.position_x,self.position_y,PRESENCE_TTL_SECONDS,PRESENCE_RADIUS]);
-   // Lista „Gracze na polu”: wszystkie postacie na tym samym polu (32 px), także offline i z tego samego konta. Offline postać stoi tam, gdzie ją zostawiono.
-   const {rows:registry}=await c.query(`SELECT h.id,h.name,h.level,(SELECT sha256 FROM character_avatars WHERE character_id=h.id) AS avatar,(h.account_id=$1) AS own,COALESCE(p.seen_at>clock_timestamp()-($5::int*interval '1 second'),false) AS online
-    FROM character_world_location l JOIN characters h ON h.id=l.character_id LEFT JOIN character_world_presence p ON p.character_id=h.id
-    WHERE l.map_id=$2 AND floor(l.position_x/32)=floor($3::double precision/32) AND floor(l.position_y/32)=floor($4::double precision/32) AND h.id<>$6 AND h.deleted_at IS NULL
-    ORDER BY COALESCE(p.seen_at>clock_timestamp()-($5::int*interval '1 second'),false) DESC,h.name LIMIT 50`,[account.id,self.map_id,self.position_x,self.position_y,PRESENCE_TTL_SECONDS,self.id]);
-   await c.query('COMMIT');return reply(200,{mapId:self.map_id,peers,registry});
+   const {registry,instantFights}=await tileRegistry(c,{accountId:account.id,self});
+   await c.query('COMMIT');return reply(200,{mapId:self.map_id,peers,registry,instantFights});
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  };
 }

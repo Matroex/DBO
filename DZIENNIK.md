@@ -22,6 +22,19 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-17 — Claude — zegary cooldownu przy pięści, pięść wojenna, walka błyskawiczna, ranking bez licznika
+- Ranking: usunięty napis „Znaleziono: X · wszystkich postaci: Y”.
+- Lista „Gracze na polu” (world-presence.mjs tileRegistry): przy każdej postaci serwer odsyła cooldown ataku na nią (sekundy: 1 h, 5 min po remisie i w wojnie) oraz flagę wojny z jej gildią. Po ataku pięść zamienia się w zegar 1:00:00 (godziny:minuty:sekundy) albo 05:00 (minuty:sekundy), który odlicza do zera i wraca do pięści (play.mjs pvpCooldowns, pvpClock). Napis o cooldownie nad mapą usunięty; błędy inne niż cooldown nadal się pokazują.
+- Pięść postaci z gildii, z którą trwa wojna, świeci pulsującą poświatą (.pvp-fist.war), jej zegar jest czerwony; bez ruchu przy prefers-reduced-motion.
+- Walka błyskawiczna: druga pięść (błyskawica) obok zwykłej, tylko gdy postać ma bonus: kolumna characters.instant_fights (migracja 146, domyślnie false dla wszystkich, na razie nie ma jak go kupić ani nadać; zakup za Zeni ma ustawiać tę flagę). Bez bonusu przycisku nie ma w DOM, a serwer odrzuca instant (pvp_instant_unavailable). Walka idzie bez okna, raporty lecą jak zawsze, wynik wyłania się nad spritem gracza (WYGRANA zielone, REMIS żółte, PORAŻKA czerwone, ok. 2,6 s), a obie pięści tej postaci stają się zegarem. Napis w statusie pokazuje tylko wynik wojny i Zenkai.
+- Poprawka przy okazji: komunikat o wojnie po remisie pokazywał „undefined : undefined”, teraz wynik z bazy.
+- Test pvp-war rozszerzony o tileRegistry (cooldown, wojna), odrzucenie instant bez bonusu i walkę z bonusem.
+
+### 2026-12-17 — Claude — nowa wartość bazowa treningu: 5 × poziom + wartość kluczowa
+- training.mjs: wartość bazowa = poziom × levelFactor (5) + wartość kluczowa + dodatek ciała/ducha (domyślnie 0). Wartość kluczowa = najwyższa osiągnięta setka (trainingKeyValue, krok trainingKeyStep = 100): poziom 99 → 0, 100–199 → 100, 200–299 → 200 ... Przykłady: poziom 99 = 495, 100 = 600, 199 = 1095, 200 = 1200, 500 = 3000. Dotyczy wszystkich pięciu statystyk (dodatek 2 dla ciała zniknął). Dalej obowiązuje wzór godzinowy i bonusy procentowe.
+- Migracja 145 ustawia w opublikowanej regule treningu levelFactor=5, bodyBase=0, soulBase=0 (jeśli ktoś edytował ją w kreatorze, zostanie nadpisana). Krok setek (100) jest stałą w kodzie, nie ustawieniem, bo reguła treningu ma stałe cztery pola.
+- Testy: training.test.mjs (granice setek 99/100/199/200), training-hours-db (poziom 1: 5, 15, 20, 35).
+
 ### 2026-12-17 — Claude — zamykanie okna walki kliknięciem poza nim
 - play.mjs: kliknięcie w tło poza oknem walki zamyka je, gdy odtwarzanie jest skończone (w trakcie, jak Esc, nic się nie dzieje); kliknięcie wewnątrz okna, także w ramkę, niczego nie zamyka.
 
