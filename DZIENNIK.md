@@ -22,6 +22,9 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-17 — Claude — pilot dotykowy (telefon): 4 duże strzałki, skosy, przycisk E
+- public/play.html #movementPad: siatka 3×3 (↑ ← → ↓ duże, ↖ ↗ ↙ ↘ małe) i okrągły przycisk E po prawej (interakcja: NPC, quest, portal, łup, jak klawisz E). Skosy to dwa kierunki naraz (play.mjs walkFromInput). Style na końcu engine-atlas.css; na komputerze z myszką pilot nadal ukryty. Ruchu nie dało się sprawdzić w podglądzie (mapa laboratoryjna bez zatwierdzonej geometrii), wygląd sprawdzony w widoku 375 px.
+
 ### 2026-12-17 — Claude — PRZEGLĄD DLA CHATGPT: co zmieniło się od 2026-12-16 (czytaj to najpierw)
 Stan: gałąź Enginev3, wszystko poniżej jest w repozytorium. Serwer graczy (dobrabajkaonline.pl) ma jeszcze wersję 6401a63; aktualizację robi użytkownik po komendzie „aktualizujemy serwer” (kopia bazy, potem git pull + docker compose). Migracje do wdrożenia: 126-132.
 - Migracje: 126 limit znajomych 5; 127 tytuły (przedmiot ze slotem tytul, odblokowanie „Odblokuj”, wybór w Ustawieniach); 128 zmiana nazwy postaci za Zeni; 129 Smocze Życzenie + podział broni PvM/PvP (kategoria przedmiotu pvp, spalanie przy nieudanym ulepszeniu); 130 poczta (kind, expires_at 14 dni, tabela support_mail); 131 medale (medal_counters, character_medals, definicja combat_rules medals); 132 zaproszenia do przyjaciół jako wiadomości (character_mail.action).

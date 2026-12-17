@@ -5256,3 +5256,13 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 .profile-medal{display:grid;place-items:center;width:44px;height:44px;border:2px solid #95663c;border-radius:50%;background:#10233a;color:#ffe1a4;font:700 18px Georgia,serif;cursor:default;overflow:hidden}
 .profile-medal img{width:100%;height:100%;object-fit:contain}
 .profile-medal.tier-2{border-color:#c8d2dc}.profile-medal.tier-3{border-color:#f0c24f}.profile-medal.tier-4{border-color:#5ec2ff}.profile-medal.tier-5{border-color:#e0432a}
+/* Sterowanie dotykowe: cztery duże kierunki, małe skosy i przycisk E (interakcja) */
+#game #movementPad{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:12px auto 4px;max-width:360px;padding:0 8px;user-select:none;-webkit-user-select:none}
+#game #movementPad .pad-dirs{display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(3,64px);gap:0;place-items:center}
+#game #movementPad button{margin:0;padding:0;border:2px solid #95663c;color:#ffe1a4;font:700 26px/1 Georgia,serif;background:linear-gradient(180deg,#1d3654,#10233a 60%,#0c1c30);box-shadow:inset 0 0 0 1px #0a1627;touch-action:none;-webkit-tap-highlight-color:transparent;cursor:pointer}
+#game #movementPad .pad-main{width:60px;height:60px;border-radius:10px}
+#game #movementPad .pad-diag{width:38px;height:38px;border-radius:8px;font-size:18px;border-color:#6f849d}
+#game #movementPad button:active:not(:disabled){border-color:#ffb44f;background:linear-gradient(180deg,#b9732c,#7a431b 82%,#653413);color:#fff8ea}
+#game #movementPad button:disabled{opacity:.45}
+#game #movementPad .pad-e{width:84px;height:84px;border-radius:50%;border-color:#ffb44f;background:linear-gradient(180deg,#d98d35,#a55418 82%,#8d4510);color:#fff8ea;font-size:34px;text-shadow:0 2px 3px #000}
+@media(any-pointer:fine) and (hover:hover){#game #movementPad{display:none}}

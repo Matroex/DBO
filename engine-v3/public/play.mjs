@@ -3399,6 +3399,11 @@ document.addEventListener('keydown',event=>{
  event.preventDefault();movementKeys.add(key);scheduleWorldMovement();
 });
 let queuedInteraction=null;
+// Przycisk E na ekranie dotykowym działa jak klawisz E.
+$('padInteract').onclick=()=>{
+ if(currentPage!=='world'||!api.authenticated()||!view||!id()||document.querySelector('dialog[open]'))return;
+ if(busy)queuedInteraction={skipPickups:false,character:id(),until:performance.now()+3000};else interact(false);
+};
 function flushInteraction(){
  const queued=queuedInteraction;if(!queued||busy)return;
  queuedInteraction=null;
@@ -3420,7 +3425,7 @@ function interact(skipPickups){
 document.addEventListener('keyup',e=>{const key=directions[e.key.toLowerCase()];if(key)movementKeys.delete(key);});
 window.addEventListener('blur',clearMovement);
 document.addEventListener('visibilitychange',clearMovement);
-for(const button of $('movementPad').querySelectorAll('button')){
+for(const button of $('movementPad').querySelectorAll('button[data-direction]')){
  button.style.touchAction='none';
  button.onpointerdown=e=>{if(!movementAllowed({whileBusy:true}))return;e.preventDefault();button.setPointerCapture(e.pointerId);movementPointers.set(e.pointerId,button.dataset.direction);scheduleWorldMovement();};
  button.onpointerup=button.onpointercancel=button.onlostpointercapture=e=>movementPointers.delete(e.pointerId);
@@ -3435,7 +3440,8 @@ async function walkFromInput(){
   else clearMovement();
   return;
  }
- const keys=new Set([...movementKeys,...movementPointers.values()]);
+ // Skosy (np. upleft) to dwa kierunki naraz.
+ const keys=new Set([...movementKeys,...[...movementPointers.values()].flatMap(d=>d.match(/up|down|left|right/g))]);
  const dx=Number(keys.has('right'))-Number(keys.has('left')),dy=Number(keys.has('down'))-Number(keys.has('up'));
  if(!dx&&!dy){scheduleWorldMovement(worldStepInterval);return;}
  const start=performance.now(),from=world.position,character=id();
