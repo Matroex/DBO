@@ -1,4 +1,4 @@
-// Pojedynek PvP z mapy świata: atakujący i obrońca stoją na tym samym polu (obrońca może być offline).
+// Pojedynek PvP z mapy świata: atakujący i obrońca stoją na tym samym polu (obrońca może być offline, może to być też inna postać tego samego konta).
 // Cooldown ataku na tego samego gracza: 1 godzina; 5 minut przy remisie i podczas wojny ich gildii.
 // Podczas wojny wygrany pojedynek daje punkt gildii zwycięzcy i 20% szans na Zenkai Boost (poziom × 10 do losowej statystyki).
 import {randomInt} from 'node:crypto';
@@ -24,7 +24,6 @@ export async function fightOnMap(pool,accountId,characterId,{opponentId,operatio
   if(!(await c.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2',[characterId,accountId])).rowCount)throw Error('not_found');
   const locked=await c.query('SELECT id,account_id FROM characters WHERE id=ANY($1::uuid[]) AND deleted_at IS NULL ORDER BY id FOR UPDATE',[[characterId,opponentId]]);
   if(locked.rowCount!==2)throw Error('not_found');
-  if(locked.rows[0].account_id===locked.rows[1].account_id)throw Error('pvp_same_account');
   const {rows:[previous]}=await c.query('SELECT battle_id,defender_id,war_id,zenkai,outcome FROM pvp_map_fights WHERE attacker_id=$1 AND operation_id=$2',[characterId,operationId]);
   if(previous){
    if(previous.defender_id!==opponentId)throw Error('operation_conflict');

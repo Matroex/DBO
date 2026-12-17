@@ -22,6 +22,9 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-17 — Claude — własne postacie też można atakować na mapie
+- pvp-map.mjs nie blokuje już ataku na inną postać tego samego konta (usunięty pvp_same_account), a play.mjs pokazuje pięść przy wszystkich postaciach na polu. Cooldown 1 h/5 min działa jak dotąd. Uwaga: własnymi postaciami można farmić medale, zlecenia Łowcy i punkty wojny, jeśli leżą w różnych gildiach; świadoma decyzja właściciela.
+
 ### 2026-12-17 — Claude — lista graczy na polu: także offline i z tego samego konta
 - world-presence.mjs zwraca dodatkowo registry: wszystkie postacie na tym samym polu (32 px) i mapie, także offline (stoją tam, gdzie je zostawiono) i z konta gracza, do 50, online na początku. play.mjs renderuje listę „Gracze na polu” z tych danych (visibleRegistry); offline mają dopisek „offline”, własne postacie „(Twoja postać)”.
 - Pięść jest przy każdej postaci spoza konta gracza, także offline: pvp-map.mjs nie wymaga już obecności obrońcy. Własnych postaci atakować nie można (pvp_same_account). Test pvp-war ma asercję ataku na offline.

@@ -2234,7 +2234,7 @@ function renderWorldRegistry(){
  if(!p)return;
  const x=Math.floor(p.x/32),y=Math.floor(p.y/32);
  $('worldRegistryPosition').textContent='Gracze na polu ('+x+', '+y+')';
- // Dane z serwera: wszyscy na tym polu, także offline i z mojego konta (te ostatnie bez pięści).
+ // Dane z serwera: wszyscy na tym polu, także offline i z mojego konta; przy każdym jest pięść.
  const peers=visibleRegistry();
  for(const entry of [{name:(view?.profile?.name??'Postać')+' (Ty)'},...peers]){
   const row=document.createElement('li'),icon=document.createElement('span'),label=document.createElement('strong');
@@ -2242,7 +2242,7 @@ function renderWorldRegistry(){
   row.append(icon,label);
   if(entry.id&&!entry.online){const off=document.createElement('small');off.className='region-offline';off.textContent='offline';row.append(off);}
   // Pięść po prawej: pojedynek PvP z graczem na tym samym polu.
-  if(entry.id&&!entry.own){
+  if(entry.id){
    const fist=document.createElement('button');fist.type='button';fist.className='pvp-fist';
    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),path=document.createElementNS('http://www.w3.org/2000/svg','path');
    svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');path.setAttribute('fill','currentColor');

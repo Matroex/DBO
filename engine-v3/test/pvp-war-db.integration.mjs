@@ -37,6 +37,9 @@ test('map PvP has an hour cooldown that shrinks to five minutes in a guild war, 
   // Postać offline (bez obecności) na tym samym polu da się zaatakować.
   const d=await make('pw_d');await place(d);
   assert.ok((await fight(a,d)).outcome);
+  // Własną drugą postać z tego samego konta też można zaatakować.
+  const twin={account:a.account,hero:await chars.create(a.account.id,{name:'pw_t '+suffix,raceId:'saiyan',slot:2})};await place(twin);
+  assert.ok((await fight(a,twin)).outcome);
   // Zwykły pojedynek bez wojny.
   const first=await fight(a,b);
   assert.ok(['win','loss','draw'].includes(first.outcome));
