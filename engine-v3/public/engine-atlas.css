@@ -5155,3 +5155,25 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 @media(prefers-reduced-motion:reduce){#hudActivityFill{animation:none}}
 /* Na węższym ekranie pasek i guziki dostają własny wiersz pod resztą nagłówka. */
 @media(max-width:1100px){.atlas-app .sketch-hud .sk-extra{grid-column:1/-1;order:9}.hud-round{width:30px;height:30px}}
+
+/* Duże pola na profilu: pojedyncze równe, broń i zbroja podwójne; boczne przedmioty pod rękawicami. */
+.character-profile-layout .profile-worn .eq-slot.profile-eq-slot[data-slot]{width:23.5%;height:11.9%}
+.character-profile-layout .profile-worn .eq-slot.profile-eq-slot[data-slot="opaska"]{left:30%;top:3%}
+.character-profile-layout .profile-worn .eq-slot.profile-eq-slot[data-slot="naszyjnik"]{left:30%;top:16.5%}
+.character-profile-layout .profile-worn .eq-slot.profile-eq-slot[data-slot="zbroja"]{left:30%;top:30%}
+.character-profile-layout .profile-worn .eq-slot.profile-eq-slot[data-slot="pas"]{left:30%;top:57%}
+.character-profile-layout .profile-worn .eq-slot.profile-eq-slot[data-slot="buty"]{left:30%;top:80%}
+.character-profile-layout .profile-worn .eq-slot.profile-eq-slot[data-slot="kolczyki"]{left:60%;top:13.5%}
+.character-profile-layout .profile-worn .eq-slot.profile-eq-slot[data-slot="bron"]{left:3%;top:30%}
+.character-profile-layout .profile-worn .eq-slot.profile-eq-slot[data-slot="pierscien"]{left:3%;top:57%}
+.character-profile-layout .profile-worn .eq-slot.profile-eq-slot[data-slot="energia"]{left:3%;top:80%}
+.character-profile-layout .profile-worn .eq-slot.profile-eq-slot[data-slot="rekawice"]{left:70%;top:36%}
+.character-profile-layout .profile-worn .eq-slot.profile-eq-slot[data-slot="chi"]{left:3%;top:1%}
+.character-profile-layout .profile-worn .eq-slot.profile-eq-slot[data-slot="symbol"]{left:73.5%;top:1%}
+.character-profile-layout .profile-worn .eq-slot.profile-eq-slot[data-slot="stroj"]{left:74%;top:63.3%}
+.character-profile-layout .profile-worn .eq-slot.profile-eq-slot[data-slot="esencja"]{left:74%;top:75.7%}
+.character-profile-layout .profile-worn .eq-slot.profile-eq-slot[data-slot="scouter"]{left:74%;top:88.1%}
+.character-profile-layout .profile-worn .eq-slot.profile-eq-slot[data-slot="bron"],.character-profile-layout .profile-worn .eq-slot.profile-eq-slot[data-slot="zbroja"]{height:25%}
+.character-profile-layout .profile-worn .eq-slot.profile-eq-slot .slot-name{font-size:clamp(8px,.7vw,12px)}
+/* Wyższy ekran ma zapas pod profilem, więc sylwetka (i pola) rośnie. */
+@media(min-height:780px){.character-profile-layout .profile-worn .eq-doll{width:min(100%,450px,calc((100vh - 320px) * .506))}.dbi-ranking-profile .character-profile-layout .profile-worn .eq-doll{width:min(100%,450px,calc((100vh - 170px) * .506))}}

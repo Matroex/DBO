@@ -22,6 +22,16 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-17 — Claude — rękawice na dłoni, Chi i Symbol w górnych rogach
+- engine-atlas.css; sprawdzone na podglądzie (nic się nie nakłada).
+
+### 2026-12-16 — Claude — większe pola ekwipunku na profilu
+- Po uwadze użytkownika: pojedyncze pola równe, broń i zbroja podwójne, chi/symbol/strój/esencja/scouter w kolumnie pod rękawicami; na ekranie od 780 px wysokości sylwetka większa. Sprawdzone na podglądzie, lokalna gra przebudowana.
+
+### 2026-12-16 — Claude — serwer zaktualizowany do 6401a63
+- Kopia przed aktualizacją: serwer-20261216-2347.dump. Migracje 126–128. Profil, znajomi, tytuły, Ustawienia, górny pasek.
+- Z zewnątrz: /api/v1/ready, /play, /creator, hud.mjs odpowiadają.
+
 ### 2026-12-16 — Claude — CI d9f1484: chwiejny pomiar avatara w teście przeglądarkowym
 - Test mierzył element, który profil właśnie przerysował. Teraz czeka na warunek. Lokalnie 3 z 4 przebiegów zielone; czwarty padł na logowaniu do kreatora (niezmieniany, przyczyna nieznana).
 
