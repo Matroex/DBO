@@ -22,6 +22,9 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-17 — Claude — ręczna Wieża bierze obrażenia Fali z definicji
+- world-adapters.mjs: atak techniki w ręcznej Wieży liczy się z baseDamage definicji fala_uderzeniowa (zapas 50 tylko gdy definicji brak), więc zmiana w kreatorze działa też tam.
+
 ### 2026-12-17 — Claude — cząsteczki (Zenkai i inne), nowa karta techniki, koszty ulepszeń w Zenkai
 - Migracja 135: tabela character_particles (liczniki, NIE przedmioty), definicja combat_rules „particles” (11 cząsteczek: Zenkai, Kaio, Energia natury, Komórki Super Saiyan, Boskie, Zniszczenia, Ukryty potencjał, Diabelskie, Smocze, Mroźne, Buu; pole visible = pokazuj na pulpicie i w technikach; tylko Zenkai widoczne), tabela łupów world_particles (Zenkai 0,1% z każdego moba, bez bramki poziomu), koszty ulepszenia Fali Uderzeniowej 500/1500/5000/10000 Zenkai na poziomy 2-5.
 - Łupy: wpis „particle:<id>” w tabelach łupów (kreator: okno wyboru przedmiotu ma kategorię Cząsteczki); materializeWorldLoot daje wpis z qualityId particle, podsumowanie łupu pokazuje nazwę, odbiór (world-loot-claim) zwiększa licznik zamiast wkładać do plecaka; particleDoubleChancePct/particleTripleChancePct (nowe bonusy, też dla medali) działają tylko na cząsteczki (applyParticleBonus).

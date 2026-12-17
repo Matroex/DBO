@@ -48,7 +48,10 @@ export async function buildWorldStart(c,{characterId,encounterId},now=Date.now()
  if(manualDungeon){
   const {rows:[rule]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id='techniques'",[revisionId]);
   const h=state.hero;
-  const technique=techniqueAttack(validateTechniqueRules(rule?.data),50,h.techniquePvm,h.techniqueKi,h.techniqueValuePct,h.techniqueDamagePct);
+  // Bazowe obrażenia Fali bierzemy z definicji techniki (stałe 50 tylko jako zapas, gdy definicji brak).
+  const {rows:[wave]}=await c.query("SELECT data->>'baseDamage' AS base FROM content_definitions WHERE revision_id=$1 AND kind='technique' AND definition_id='fala_uderzeniowa'",[revisionId]);
+  const baseDamage=Number.isFinite(Number(wave?.base))?Number(wave.base):50;
+  const technique=techniqueAttack(validateTechniqueRules(rule?.data),baseDamage,h.techniquePvm,h.techniqueKi,h.techniqueValuePct,h.techniqueDamagePct);
   state.manualTower=initialManualTower({hp:h.maxHp,ki:h.maxKi,attack:h.attack,technique,defense:snapshot.armor,speed:h.speed,attackSpeed:h.attackSpeedPct});
  }
  state.hero.hp=state.hero.maxHp;state.hero.ki=state.hero.maxKi;
