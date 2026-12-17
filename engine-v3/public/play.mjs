@@ -2238,9 +2238,8 @@ function renderWorldRegistry(){
  const peers=visibleRegistry();
  for(const entry of [{name:(view?.profile?.name??'Postać')+' (Ty)'},...peers]){
   const row=document.createElement('li'),icon=document.createElement('span'),label=document.createElement('strong');
-  icon.className='region-icon';icon.textContent='♟';icon.setAttribute('aria-hidden','true');label.textContent=entry.own?entry.name+' (Twoja postać)':entry.name;
+  icon.className='region-icon';icon.textContent='♟';icon.setAttribute('aria-hidden','true');label.textContent=entry.name;
   row.append(icon,label);
-  if(entry.id&&!entry.online){const off=document.createElement('small');off.className='region-offline';off.textContent='offline';row.append(off);}
   // Pięść po prawej: pojedynek PvP z graczem na tym samym polu.
   if(entry.id){
    const fist=document.createElement('button');fist.type='button';fist.className='pvp-fist';

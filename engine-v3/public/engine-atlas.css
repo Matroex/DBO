@@ -5417,8 +5417,9 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 #chatToggle:hover,#chatToggle:focus-visible{border-color:#ffb44f;color:#fff;box-shadow:0 0 0 1px #ffb44f,0 6px 18px #000a,0 0 14px #ffb44f88,inset 0 0 10px #0006;outline:none}
 #chatToggle.dragging{cursor:grabbing;border-color:#ffb44f;box-shadow:0 0 0 1px #ffb44f,0 14px 30px #000d}
 /* PvP z mapy: pięść przy graczu na liście pola */
-#worldRegistryPlayers li:has(.pvp-fist){display:flex!important;align-items:center;gap:8px}
-#worldRegistryPlayers li .pvp-fist{margin-left:auto;display:inline-flex;align-items:center;justify-content:center;width:36px;height:30px;padding:0;cursor:pointer;color:#fff;background:linear-gradient(180deg,#d98d35,#a55418 82%,#8d4510);border:1px solid #ffb44f;border-radius:6px;box-shadow:0 2px 6px #0008}
+/* Wiersz z pięścią to ten sam układ siatki co reszta, z trzecią kolumną na przycisk: awatary zostają równe */
+#game #worldSide #worldRegistryPlayers li:has(.pvp-fist){grid-template-columns:29px minmax(0,1fr) auto}
+#worldRegistryPlayers li .pvp-fist{justify-self:end;display:inline-flex;align-items:center;justify-content:center;width:36px;height:30px;padding:0;cursor:pointer;color:#fff;background:linear-gradient(180deg,#d98d35,#a55418 82%,#8d4510);border:1px solid #ffb44f;border-radius:6px;box-shadow:0 2px 6px #0008}
 .region-register li .pvp-fist:hover{filter:brightness(1.15);box-shadow:0 0 10px #ffb44f99}
 /* Wojny gildii */
 .dbi-war-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:6px 0;padding:8px 12px;background:#0b1624;border:1px solid #95663c;border-radius:6px;color:#e8edf3}
@@ -5426,5 +5427,3 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 .dbi-war-row .dbi-war-left{color:#8fd3ff;font-variant-numeric:tabular-nums}
 .dbi-war-win{border-color:#4fa86a}.dbi-war-loss{border-color:#a85050}
 #worldRegistryPlayers li .pvp-fist svg{width:20px;height:20px}
-#worldRegistryPlayers li .region-offline{color:#8ea3b6;font-size:11px;letter-spacing:.05em;text-transform:uppercase}
-#worldRegistryPlayers li:has(.pvp-fist) .region-offline{margin-left:4px}

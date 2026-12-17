@@ -22,6 +22,9 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-17 — Claude — lista graczy na polu: równe ikony, bez dopisków
+- Wiersz z pięścią dostał układ siatki (29 px ikona, nazwa, przycisk) jak pozostałe, więc ikony są równe; usunięte dopiski „(Twoja postać)” i „OFFLINE” (play.mjs, engine-atlas.css).
+
 ### 2026-12-17 — Claude — własne postacie też można atakować na mapie
 - pvp-map.mjs nie blokuje już ataku na inną postać tego samego konta (usunięty pvp_same_account), a play.mjs pokazuje pięść przy wszystkich postaciach na polu. Cooldown 1 h/5 min działa jak dotąd. Uwaga: własnymi postaciami można farmić medale, zlecenia Łowcy i punkty wojny, jeśli leżą w różnych gildiach; świadoma decyzja właściciela.
 
