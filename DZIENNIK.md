@@ -22,6 +22,9 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-17 — Claude — grafika Smoczego Życzenia w repozytorium
+- Użytkownik wgrał obrazek w lokalnym kreatorze (trafia do bazy: assets/custom/<hash>.png, nie do Gita). Wyeksportowane do assets/items/smocze-zyczenie.png, żeby na serwerze było do wyboru w bibliotece grafik kreatora (po aktualizacji: Przedmioty → Smocze Życzenie → wybierz grafikę i opublikuj).
+
 ### 2026-12-17 — Claude — kreator: menu w działach, stan prac przy przedmiotach, jaśniejsze opisy (pierwsza partia)
 - creator-shell.mjs: menu w działach (Świat gry / Postacie NPC / Przedmioty / Zasady gry / Publikacja / Dla zaawansowanych); nowe nazwy. content-studio: filtr Stan prac (⚠ do zrobienia / brak statystyk / brak źródła / gotowe / wycofane) + podsumowanie, public/item-status.mjs; /catalog zwraca reforgeTargets. Opisy pól w Przedmiotach, Ulepszaniu, Kowalstwie, Wytwarzaniu, Parametrach gry. CSS: pola nie wychodzą poza kolumny.
 - npm test 587/587, test przeglądarkowy 1/1, obejrzane na kopii z treścią serwera (162 przedmioty, 45 do zrobienia). Dalsze zakładki: po uwagach użytkownika.
