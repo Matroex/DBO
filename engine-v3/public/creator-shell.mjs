@@ -29,6 +29,7 @@ const sections=[
  ['Zasady gry',[
   ['Techniki walki','techniquePanel',null,'💥','Ataki specjalne i ich ulepszenia'],
   ['Medale','medalPanel',null,'🏅','20 medali: licznik, bonus i 5 stopni'],
+  ['Cząsteczki','particlePanel',null,'✨','Nazwy, grafiki i widoczność cząsteczek'],
   ['Parametry gry','coreRulesPanel',null,'📊','Wzory, limity, ceny i nagrody (wybierz z listy)'],
   ['Poziomy kowalstwa','smithRulesPanel',null,'📈','Ile doświadczenia daje kowalowi każda próba'],
   ['Limit bossów','bossDailyPanel',null,'⏳','Ile razy dziennie można walczyć z bossem']
@@ -118,7 +119,8 @@ export function createShell({el,shown,definitions,maps,itemArtUrl}){
  add('craftSelect',{art:id=>{const d=find('recipe','smith-crafting')?.data?.[id];return itemArt(d?.outputs?.[0]??d?.output??d?.itemId);},icon:'🔨',replace:true});
  add('techniqueSelect',{art:()=>'/world-editor-art/techniques/fala_uderzeniowa_1.png',icon:'💥',replace:true});
  add('pickupSelect',{art:id=>itemArt(find('pickup',id)?.data.itemId),icon:'📍',replace:true});
- installItemPicker(id=>!!find('item',id),itemArt,id=>find('item',id)?.data);
+ const particleOf=id=>find('combat_rules','particles')?.data.particles?.find(p=>'particle:'+p.id===id);
+ installItemPicker(id=>!!find('item',id)||!!particleOf(id),id=>itemArt(id)||artUrl(particleOf(id)?.image),id=>find('item',id)?.data??(particleOf(id)?{slot:'particle'}:undefined));
  for(const id of ['newMap','mapId','stepMap','pickupMap'])add(id,{art:mapArt,icon:'🗺️',collapsed:true,title:'Wybierz mapę z obrazków'});
  add('target',{art:targetArt,icon:'🎯',collapsed:true,title:'Wybierz cel z obrazków'});
 

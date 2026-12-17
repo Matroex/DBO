@@ -12,6 +12,7 @@ test('technique upgrades enforce revision, exact decimal KI and atomic single pa
   await pool.query("INSERT INTO character_stats(character_id,stat_id,value) VALUES($1,'ki',199.99999999)",[hero.id]);
   await pool.query("INSERT INTO wallets(character_id,currency_id,balance) VALUES($1,'gold',5000)",[hero.id]);
   await pool.query("INSERT INTO character_techniques(character_id,technique_id,level) VALUES($1,'fala_uderzeniowa',1)",[hero.id]);
+  await pool.query("INSERT INTO character_particles(character_id,particle_id,amount) VALUES($1,'zenkai',500)",[hero.id]);
   const status=()=>techniqueUpgradeService(pool,account.id,hero.id);
   const input={techniqueId:'fala_uderzeniowa',expectedRank:1,expectedRevisionId:rev.id};
   const upgrade=x=>techniqueUpgradeService(pool,account.id,hero.id,x);

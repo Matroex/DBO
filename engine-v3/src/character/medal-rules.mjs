@@ -24,7 +24,9 @@ export const medalBonuses=Object.freeze({
  techniqueDamageBonusPct:{label:'% do obrażeń technik',unit:'%'},
  hpPct:{label:'% do zdrowia',unit:'%'},
  dropChancePct:{label:'% do szansy na drop przedmiotu',unit:'%'},
- defensePct:{label:'% do obrony',unit:'%'}
+ defensePct:{label:'% do obrony',unit:'%'},
+ particleDoubleChancePct:{label:'% szansy na podwójny drop cząsteczek',unit:'%'},
+ particleTripleChancePct:{label:'% szansy na potrójny drop cząsteczek',unit:'%'}
 });
 const emptyTiers=()=>medalTierNames.map(()=>({required:0,value:0}));
 const tiers=(required,value)=>required.map((r,i)=>({required:r,value:value[i]}));

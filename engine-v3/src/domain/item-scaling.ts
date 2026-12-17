@@ -9,7 +9,7 @@ export function validateItemScalingRules(input:unknown):ItemScalingRules{
  return {qualityMultipliers:[...q],flatGrowth:read('flatGrowth',1,100),percentTarget:read('percentTarget',0,100),percentTargetLevel:read('percentTargetLevel',1,100, true),maxUpgrade:read('maxUpgrade',1,100,true)};
 }
 const flat=new Set(['attack','attackMin','attackMax','defense','hp','maxHp','health','ki','maxKi','mana','damage','bonusDamage','physicalAttack','physicalAttackPower','attackPower','techniqueAttack','techniqueAttackMin','techniqueAttackMax','techniquePower','kiPoints','maxMp']);
-const percent=new Set(['attackSpeedPct','moveSpeedPct','critChance','criticalChance','critDamage','criticalDamage','techniqueCritChance','techCritChance','techniqueCritDamage','techCritDamage','armorPenetration','enemyArmorReduction','bleedChance','stunChance','dodgeChance','criticalDamageReduction','stunResistance','faintResistance','expBonusPct','experienceBonusPct','doubleMobDropChance','doubleBossRewardsChance','goldBonusPct','battleGoldBonusPct','monsterDamageReductionPct']);
+const percent=new Set(['particleDoubleChancePct','particleTripleChancePct','attackSpeedPct','moveSpeedPct','critChance','criticalChance','critDamage','criticalDamage','techniqueCritChance','techCritChance','techniqueCritDamage','techCritDamage','armorPenetration','enemyArmorReduction','bleedChance','stunChance','dodgeChance','criticalDamageReduction','stunResistance','faintResistance','expBonusPct','experienceBonusPct','doubleMobDropChance','doubleBossRewardsChance','goldBonusPct','battleGoldBonusPct','monsterDamageReductionPct']);
 export function enhancedFlat(r:ItemScalingRules,value:number,level:number){
  let result=value;
  for(let i=0;i<level&&result<Number.MAX_SAFE_INTEGER;i++){

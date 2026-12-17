@@ -1,4 +1,5 @@
 import {changeWallet} from '../economy/wallet.mjs';
+import {isParticleDrop,particleIdOf,addParticles} from '../character/particles.mjs';
 import {addMedalProgress} from '../character/medals.mjs';
 import {grantItem,defaultBagCapacity} from '../inventory/repository.mjs';
 // Internal only. Ownership must be verified by the service before calling.
@@ -20,7 +21,7 @@ export async function claimWorldLoot(pool,{characterId,battleId,sell=[],accountI
   const items=[];
   const {rows:occupied}=await c.query('SELECT bag_slot FROM inventory_items WHERE character_id=$1 AND bag_slot>=0 AND bag_slot<$2',[characterId,defaultBagCapacity]);
   let freeSlots=defaultBagCapacity-occupied.length;
-  const grants=[];
+  const grants=[],particleGrants=[];
   for(const [index,item] of loot.entries()){
    if(!Number.isSafeInteger(item.quantity)||item.quantity<1)throw Error('Invalid pending loot quantity');
    if(selected.has(index)){
@@ -29,6 +30,8 @@ export async function claimWorldLoot(pool,{characterId,battleId,sell=[],accountI
     if(!d||d.sellable===false||item.definitionId==='quest-turtle-stone'||!Number.isSafeInteger(d.sell)||d.sell<=0)throw Error('Item cannot be sold');
     soldGold+=BigInt(d.sell)*BigInt(item.quantity);continue;
    }
+   // Cząsteczki nie zajmują miejsca w plecaku: idą do licznika postaci przy odbiorze.
+   if(isParticleDrop(item.definitionId)){particleGrants.push(item);continue;}
    // Reject impossible non-stackable claims before allocating a large batch.
    const {rows:[definition]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=$2",[row.revision_id,item.definitionId]);
    if(!definition)throw Error('Missing loot item definition');
@@ -48,6 +51,7 @@ export async function claimWorldLoot(pool,{characterId,battleId,sell=[],accountI
    }
   }
   if(soldGold>0n)await changeWallet(c,{characterId,currencyId:'gold',delta:soldGold,operationId:battleId,reason:'world_loot_sale'});
+  for(const item of particleGrants)await addParticles(c,characterId,particleIdOf(item.definitionId),item.quantity);
   await addMedalProgress(c,characterId,'loot_items',grants.reduce((sum,item)=>sum+item.quantity,0));
   state.soldGold=soldGold.toString();state.pendingLoot=[];state.lootClaimed=true;state.claimedLoot=items;
   await c.query('UPDATE active_world_battles SET state=$2::jsonb,version=version+1,updated_at=now() WHERE id=$1',[battleId,JSON.stringify(state)]);

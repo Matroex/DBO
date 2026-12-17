@@ -2,12 +2,16 @@ import {legacyTechniqueUpgrades,techniqueUpgradeSteps,meetsTechniqueKi} from './
 import {randomUUID} from 'node:crypto';
 import {changeWallet} from '../economy/wallet.mjs';
 import {loadOwnedTechniques} from './technique-catalog.mjs';
+import {characterParticles} from './particles.mjs';
+import {loadPlayerSnapshot} from '../battle/player-snapshot.mjs';
+import {resolveTechniqueBonuses} from '../battle/technique-bonuses.mjs';
+import {validateTechniqueRules,techniqueAttack} from '../../dist/domain/techniques.js';
 
 export {legacyTechniqueUpgrades};
 export function techniqueUpgradeQuote(technique,hero){
  const step=techniqueUpgradeSteps(technique).find(s=>s.to===technique.level+1);
  if(!step)return null;
- const reason=typeof step.level!=='number'?'rebirth_required':hero.level<step.level?'required_level':!meetsTechniqueKi(hero.ki,step.kiStat)?'required_ki':BigInt(hero.gold)<BigInt(step.gold)?'insufficient_gold':null;
+ const reason=typeof step.level!=='number'?'rebirth_required':hero.level<step.level?'required_level':!meetsTechniqueKi(hero.ki,step.kiStat)?'required_ki':BigInt(hero.gold)<BigInt(step.gold)?'insufficient_gold':Object.entries(step.particles??{}).some(([id,n])=>BigInt(hero.particles?.[id]??0)<BigInt(n))?'insufficient_particles':null;
  return {...step,available:reason===null,reason};
 }
 export async function techniqueUpgradeService(pool,accountId,characterId,input=null){
@@ -21,7 +25,8 @@ export async function techniqueUpgradeService(pool,accountId,characterId,input=n
   if(!revision)throw Error('missing_content');
   const {rows:[ki]}=await c.query("SELECT value FROM character_stats WHERE character_id=$1 AND stat_id='ki'",[characterId]);
   const {rows:[gold]}=await c.query("SELECT balance FROM wallets WHERE character_id=$1 AND currency_id='gold'",[characterId]);
-  const state={level:hero.level,ki:ki?.value??0,gold:gold?.balance??0};
+  const {rows:owns}=await c.query('SELECT particle_id,amount::text AS amount FROM character_particles WHERE character_id=$1'+(input?' FOR UPDATE':''),[characterId]);
+  const state={level:hero.level,ki:ki?.value??0,gold:gold?.balance??0,particles:Object.fromEntries(owns.map(r=>[r.particle_id,r.amount]))};
   let owned=await loadOwnedTechniques(c,characterId,revision.id);
   if(input){
    if(input.expectedRevisionId!==revision.id)throw Error('technique_revision_conflict');
@@ -35,11 +40,25 @@ export async function techniqueUpgradeService(pool,accountId,characterId,input=n
    const updated=await c.query('UPDATE character_techniques SET level=$3 WHERE character_id=$1 AND technique_id=$2 AND level=$4',[characterId,technique.id,quote.to,input.expectedRank]);
    if(updated.rowCount!==1)throw Error('technique_rank_conflict');
    state.gold=result.balance;
+   // Koszt w cząsteczkach schodzi w tej samej transakcji co złoto.
+   for(const [particleId,cost] of Object.entries(quote.particles??{})){
+    const spent=await c.query('UPDATE character_particles SET amount=amount-$3 WHERE character_id=$1 AND particle_id=$2 AND amount>=$3 RETURNING amount::text AS amount',[characterId,particleId,cost]);
+    if(spent.rowCount!==1)throw Error('insufficient_particles');
+    state.particles[particleId]=spent.rows[0].amount;
+   }
    owned=owned.map(t=>t.id===technique.id?{...t,level:quote.to}:t);
   }
   await c.query('COMMIT');
   // Przemiany to techniki pasywne: nie mają ulepszeń ani układu walki, służą pasku szybkiego użycia.
   const transformations=(await loadOwnedTechniques(c,characterId,revision.id,{transformations:true})).map(({id,name,formId})=>({id,name,formId}));
-  return {revisionId:revision.id,techniques:owned.map(t=>({...t,upgrade:techniqueUpgradeQuote(t,state)})),transformations};
+  // Obecne obrażenia techniki (PvM) z Twoimi statystykami i bonusami, do karty techniki.
+  let damageOf=()=>null;
+  try{
+   const snapshot=await loadPlayerSnapshot(c,characterId,revision.id),bonus=resolveTechniqueBonuses(snapshot);
+   const {rows:[rules]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id='techniques'",[revision.id]);
+   const parsed=validateTechniqueRules(rules?.data);
+   damageOf=t=>Math.round(techniqueAttack(parsed,t.baseDamage,bonus.techniquePvm,snapshot.attributes.ki,bonus.techniqueValuePct,bonus.techniqueDamagePct));
+  }catch{}
+  return {revisionId:revision.id,techniques:owned.map(t=>({...t,effectiveDamage:damageOf(t),upgrade:techniqueUpgradeQuote(t,state)})),transformations,particles:await characterParticles(c,characterId,revision.id)};
  }catch(error){await c.query('ROLLBACK');throw error;}finally{c.release();}
 }

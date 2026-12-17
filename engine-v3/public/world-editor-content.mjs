@@ -132,13 +132,14 @@ export function createContentTabs(app){
  const mapArt=id=>art?.artUrl(mapOf(id)?.art);
  const questArt=id=>art?.questPicture(app.maps(),id,find('quest',id)?.data.mapId);
  const gallery=(lookup,icon,title)=>art&&(select=>art.pictureList(select,{art:lookup,icon,title,collapsed:true}));
- art?.installItemPicker?.(id=>!!find('item',id),itemArt,id=>find('item',id)?.data);
+ art?.installItemPicker?.(id=>!!find('item',id)||!!find('combat_rules','particles')?.data.particles?.some(p=>'particle:'+p.id===id),id=>itemArt(id)??art?.artUrl(find('combat_rules','particles')?.data.particles?.find(p=>'particle:'+p.id===id)?.image),id=>find('item',id)?.data??(find('combat_rules','particles')?.data.particles?.some(p=>'particle:'+p.id===id)?{slot:'particle'}:undefined));
  const mapPictures=gallery(mapArt,'🗺️','Wybierz mapę z obrazków');
  // Przycisk listy z miniaturą obok nazwy.
  const withPicture=(node,source,icon)=>{
   if(!art)return node;
   const img=art.picture(source,icon);img.classList.add('gme-thumb');node.classList.add('gme-list-pic');node.prepend(img);return node;
  };
+ const particleRows=()=>(find('combat_rules','particles')?.data.particles??[]).map(p=>({id:'particle:'+p.id,data:{name:p.name}}));
  const named=rows=>rows.map(d=>[d.id,d.data.name??d.id]).sort((a,b)=>a[1].localeCompare(b[1],'pl'));
  const choose=rows=>[['','Wybierz'],...rows];
  const enemiesOn=(mapId,mode)=>ofKind('enemy').filter(d=>d.data.mapId===mapId&&d.data.mode===mode);
@@ -485,7 +486,7 @@ export function createContentTabs(app){
    h('h4',{textContent:'Łupy'}),
    !boss&&check('Własna tabela łupów (bez niej: standardowa)',Array.isArray(drops),on=>redraw(d=>{if(on)d.drops=[];else delete d.drops;})),
    ...(drops??[]).map((r,i)=>row(
-    field('Przedmiot',r.itemId,v=>{touch().drops[i].itemId=v;},{choices:choose(named(ofKind('item')))}),
+    field('Przedmiot lub cząsteczka',r.itemId,v=>{touch().drops[i].itemId=v;},{choices:choose(named([...ofKind('item'),...particleRows()]))}),
     number('Szansa (%)',r.chancePct,(d,v)=>{d.drops[i].chancePct=v;},{max:100}),
     number('Ilość',r.quantity,(d,v)=>{d.drops[i].quantity=v;},{min:1}),
     button('Usuń z łupów',()=>redraw(d=>{d.drops.splice(i,1);}),{className:'danger'}))),

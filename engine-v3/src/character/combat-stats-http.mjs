@@ -20,7 +20,7 @@ export function statisticsExtras(p){
   averageAttackDamage:p.attack?Number((p.attack.min*(1+averagePct/100)).toFixed(2)):null,
   criticalDamageReduction:total('criticalDamageReduction'),
   stunResistance:total('stunResistance','faintResistance'),
-  passive:{expBonusPct:total('expBonusPct','experienceBonusPct'),doubleMobDropChance:total('doubleMobDropChance'),doubleBossRewardsChance:total('doubleBossRewardsChance'),
+  passive:{expBonusPct:total('expBonusPct','experienceBonusPct'),doubleMobDropChance:total('doubleMobDropChance'),particleDoubleChancePct:total('particleDoubleChancePct'),particleTripleChancePct:total('particleTripleChancePct'),doubleBossRewardsChance:total('doubleBossRewardsChance'),
    battleGoldBonusPct:total('goldBonusPct','battleGoldBonusPct'),monsterDamageReductionPct:total('monsterDamageReductionPct'),trainingBaseBonusPercent:total('trainingBaseBonusPercent'),
    upgradeChancePct:total('upgradeChancePct'),spiritualPointChancePct:total('spiritualPointChancePct')}
  };

@@ -141,8 +141,8 @@ function itemOptions(control,isItem){
 }
 // isChosen/choose decydują o polu; multi zostawia okno otwarte i przełącza zaznaczenia.
 // definition(id) → dane przedmiotu; z nią okno ma listę kategorii (materiały, PvM, PvP, użytkowe, misja, tytuły).
-const pickerCategories={...itemCategoryLabels,title:'Tytuły'};
-const pickerCategoriesOf=(id,data)=>data?.slot==='tytul'?['title']:itemCategories(id,data??{});
+const pickerCategories={...itemCategoryLabels,title:'Tytuły',particle:'Cząsteczki'};
+const pickerCategoriesOf=(id,data)=>data?.slot==='tytul'?['title']:data?.slot==='particle'?['particle']:itemCategories(id,data??{});
 export function openItemPicker(options,art,{isChosen,choose,multi=false,definition=null}){
  installCss();
  const dialog=document.createElement('dialog'),body=document.createElement('div'),head=Object.assign(document.createElement('div'),{className:'picker-head'}),grid=document.createElement('div');

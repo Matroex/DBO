@@ -5303,3 +5303,25 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 .dbi-passive-techniques h3{margin:0 0 6px;color:#ffe1a4;font:700 16px Georgia,serif}
 .dbi-passive-techniques p{margin:0 0 8px;color:#a9bccb;font-size:13px}
 .dbi-passive-technique{padding:6px 10px;margin-top:4px;border:1px solid #95663c;border-radius:6px;background:#10233a;color:#f3d399;font:700 14px Georgia,serif}
+/* Karta techniki: grafika, parametry, wymagania na awans i Ulepsz */
+.tech-card{display:grid;grid-template-columns:clamp(150px,19vw,230px) minmax(0,1fr);gap:clamp(12px,1.4vw,20px);margin:0 0 14px;padding:10px;border:12px solid transparent;border-image:url('/engine-art/ui/dojo-controls/planner-frame-clean.webp') 16 stretch;background:linear-gradient(145deg,#193149 0%,#10253b 45%,#0b1a2d 100%)}
+.tech-art{position:relative;align-self:start;aspect-ratio:1;border:1px solid #6383a2;border-radius:8px;background:radial-gradient(circle at 50% 25%,#214669 0%,#0b192b 68%);overflow:hidden}
+.tech-art img{display:block;width:100%;height:100%;object-fit:contain}
+.tech-body{min-width:0;display:flex;flex-direction:column;gap:8px}
+.tech-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:6px;border-bottom:1px solid #54718d}
+.tech-head h3{margin:0;color:#fff0d7;font:700 clamp(19px,1.7vw,26px)/1.15 Georgia,serif}
+.tech-level{color:#ffcb86;font:700 13px Georgia,serif;white-space:nowrap}
+.tech-cols{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:8px clamp(14px,2.4vw,40px);flex:1}
+.tech-info,.tech-req{min-width:0;display:flex;flex-direction:column;gap:2px}
+.tech-line{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:7px 2px;border-bottom:1px solid #54718d80;color:#d7e3ee;font:14px/1.35 system-ui,sans-serif}
+.tech-line strong{color:#ffe0a6;font-weight:700;text-align:right}
+.tech-line.tech-desc{display:block}
+.tech-line.tech-desc span{display:block;margin-bottom:2px;color:#ffe0a6;font-weight:700}
+.tech-line.tech-desc p{margin:0;color:#d4e3f1;font-size:13px;line-height:1.45}
+.tech-line.is-missing strong{color:#ff9d8a}
+.tech-req h4{margin:0 0 4px;padding:7px 2px;border-bottom:1px solid #54718d;color:#f3d399;font:700 15px Georgia,serif}
+.tech-req p{margin:0;color:#a9bccb;font-size:13px}
+.tech-status{min-height:18px;margin-top:6px;color:#ffc28b;font-size:13px}
+.tech-upgrade{align-self:flex-end;margin-top:auto;min-width:120px;min-height:38px;padding:8px 24px;border:1px solid #ffb44f;border-radius:8px;background:linear-gradient(180deg,#d98d35,#a55418 82%,#8d4510);box-shadow:inset 0 0 0 1px #eca352,0 0 10px #f0892e30;color:#fff8ea;font:700 16px/1.1 Georgia,serif;text-shadow:0 1px 2px #000;cursor:pointer}
+.tech-upgrade:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:760px){.tech-card{grid-template-columns:minmax(0,1fr)}.tech-art{max-width:230px}.tech-cols{grid-template-columns:minmax(0,1fr)}}

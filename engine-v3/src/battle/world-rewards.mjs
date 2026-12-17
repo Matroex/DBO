@@ -1,3 +1,4 @@
+import {isParticleDrop,particleIdOf,loadParticleDefs,applyParticleBonus} from '../character/particles.mjs';
 import {recordDailyActivity} from '../character/daily-activities.mjs';
 import {recordHunterProgress} from '../character/hunter-progress.mjs';
 import {baseMobId} from '../content/quest-enemy-name.mjs';
@@ -35,9 +36,16 @@ export async function rollFatherRing(c,characterId,enemy,bonuses,pendingLoot,ran
  const {rows}=await c.query("SELECT 1 FROM character_quest_progress p JOIN content_definitions d ON d.revision_id=p.revision_id AND d.kind='quest' AND d.definition_id=p.quest_id WHERE p.character_id=$1 AND NOT p.completed AND d.data->'steps'->p.step_index->>'requirement'='item' AND d.data->'steps'->p.step_index->>'target'=$2 AND NOT EXISTS(SELECT 1 FROM inventory_items WHERE character_id=$1 AND definition_id=$2)",[characterId,ring]);
  return rows.length?rollLoot([{itemId:ring,quantity:1,chancePct:10}],{...bonuses,doublePct:0},random):[];
 }
-async function materializeWorldLoot(c,row,drops){
+export async function materializeWorldLoot(c,row,drops){
  const items=[];
+ let particleDefs=null;
  for(const d of drops){
+  // Cząsteczka nie jest przedmiotem: trafia do łupu jako wpis „particle:<id>”, a przy odbiorze do licznika postaci.
+  if(isParticleDrop(d.itemId)){
+   particleDefs??=await loadParticleDefs(c,row.revision_id);
+   if(!particleDefs.has(particleIdOf(d.itemId)))continue;
+   items.push({definitionId:d.itemId,qualityId:'particle',quantity:d.quantity});continue;
+  }
   const item=(await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=$2",[row.revision_id,d.itemId])).rows[0]?.data;
   const qualityId=defaultItemQuality(item);
   if(!qualityId)throw Error('Missing or invalid loot item '+d.itemId);
@@ -88,6 +96,7 @@ export async function calculateWorldKill(c,row,kill,random=Math.random){
  const smithBonusPct=boss?0:await mobSmithDropPct(c,row.character_id,row.revision_id,p.equipment);
  const drops=boss?rollLoot(e.drops??[],{...bonuses,doublePct:p.skills.doubleBossDrop+gear('doubleBossRewardsChance')},random):rollWorldMobLoot(tables,{mapId:e.mapId,name:e.name,playerLevel:kill.playerLevel,smithBonusPct,bonuses,customRows:e.drops},random);
  if(!boss)drops.push(...await rollFatherRing(c,row.character_id,e,bonuses,kill.pendingLoot??[],random));
+ applyParticleBonus(drops,gear('particleDoubleChancePct'),gear('particleTripleChancePct'),random);
  const items=await materializeWorldLoot(c,row,drops);
  if(!boss){
   const points=Math.trunc(1+p.spirit.battlePoints+gear('battlePointsBonus'));

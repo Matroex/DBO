@@ -12,7 +12,9 @@ test('published loot and quest reward catalogs reference existing items',async()
   const {rows}=await pool.query("SELECT d.kind,d.definition_id AS id,d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published'");
   const items=new Map(rows.filter(d=>d.kind==='item').map(d=>[d.id,d.data]));
   const missing=[];
-  const check=(owner,id)=>{if(typeof id!=='string'||!items.has(id))missing.push(owner+' -> '+String(id));};
+  // Wpisy „particle:<id>” w łupach to cząsteczki (liczniki), a nie przedmioty.
+  const particles=new Set((rows.find(d=>d.kind==='combat_rules'&&d.id==='particles')?.data.particles??[]).map(p=>'particle:'+p.id));
+  const check=(owner,id)=>{if(typeof id!=='string'||!(items.has(id)||particles.has(id)))missing.push(owner+' -> '+String(id));};
   for(const d of rows){
    if(d.kind==='combat_rules'&&d.id==='usable_items')for(const issue of usableReferenceIssues(validateUsableRules(d.data),items))missing.push(d.id+' -> '+issue.target+' ('+issue.code+')');
    if(d.kind==='loot_table')for(const drop of d.data.rows??d.data.entries??[])check(d.id,drop.itemId);

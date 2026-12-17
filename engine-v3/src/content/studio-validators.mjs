@@ -34,6 +34,7 @@ import {validateItemDefinition} from './item-definition.mjs';
 import {validatePlanConfig} from '../inventory/plan-rules.mjs';
 import {validatePickup} from './map-pickups.mjs';
 import {validateMedalRules} from '../character/medal-rules.mjs';
+import {validateParticleRules} from '../character/particles.mjs';
 import {validateTechniqueDefinition} from '../character/technique-catalog.mjs';
 // Typed draft editing. Never execute user-supplied formulas or scripts.
 const record=v=>v&&typeof v==='object'&&!Array.isArray(v);
@@ -116,6 +117,7 @@ export function validateStudioDefinition(kind,data,definitionId){
  else if(kind==='combat_rules'&&definitionId==='item_scaling'){try{validateItemScalingRules(data);}catch{throw Error('invalid_content_definition');}}
  else if(kind==='combat_rules'&&definitionId==='upgrade_rules'){validateUpgradeTuning(data);}
  else if(kind==='combat_rules'&&definitionId==='medals'){validateMedalRules(data);}
+ else if(kind==='combat_rules'&&definitionId==='particles'){validateParticleRules(data);}
  else if(kind==='combat_rules'&&definitionId==='market_rules'){validateMarketRules(data);}
  else if(kind==='combat_rules'&&definitionId==='guild_rules'){validateGuildRules(data);}
  else if(kind==='combat_rules'&&definitionId==='competitive_rules'){validateCompetitiveRules(data);}

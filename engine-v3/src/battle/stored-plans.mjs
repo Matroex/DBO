@@ -2,7 +2,7 @@
 const defs={
  allStatsPct:['Wszystkie statystyki',1,10,'%'],
  bleedChance:['Szansa na krwawienie',1,10,'%'],stunResistance:['Odporność na omdlenia',90,90,''],
- doubleMobDropChance:['Szansa na podwójny łup z mobów',1,10,'%'],defense:['Obrona',50,500,''],
+ doubleMobDropChance:['Szansa na podwójny łup z mobów',1,10,'%'],particleDoubleChancePct:['Szansa na podwójny drop cząsteczek',1,10,'%'],particleTripleChancePct:['Szansa na potrójny drop cząsteczek',1,10,'%'],defense:['Obrona',50,500,''],
  hp:['Maksymalne HP',50,1000,''],critDamage:['Obrażenia krytyczne',1,10,'%'],
  maxHpPct:['Maksymalne HP',1,10,'%'],maxKiPct:['Maksymalne KI',1,10,'%'],
  hpRegenPct:['Regeneracja HP',1,10,'%'],kiRegenPct:['Regeneracja KI',1,10,'%'],maxKi:['Maksymalne KI',10,200,''],

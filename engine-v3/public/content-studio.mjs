@@ -6,6 +6,7 @@ import {confirmClick} from '/confirm-click.mjs';
 import {createShell} from '/creator-shell.mjs';
 import {picture} from '/creator-gallery.mjs';
 import {createMedalPanel} from '/creator-medals.mjs';
+import {createParticlePanel} from '/creator-particles.mjs';
 import {uploadPng} from '/asset-upload.mjs';
 import {itemStatuses,stateText} from '/item-status.mjs';
 let bossDailyDirty=false,coreRulesDirty=false,signRulesDirty=false;
@@ -147,7 +148,7 @@ function lockedStructure(){return definitions.some(d=>d.kind==='quest'&&d.data.s
 
 function hasUnsavedChanges(){return dirty||rawDirty||techniqueDirty||pickupDirty||planDirty||itemDirty||craftDirty||upDirty||smithDirty||enemyDirty||bossDailyDirty||coreRulesDirty||signRulesDirty;}
 function controls(){
- bossDailyControls();medals.controls();coreRulesControls();signRulesControls();
+ bossDailyControls();medals.controls();particlePanel.controls();coreRulesControls();signRulesControls();
  enemyControls();
  smithControls();
  upControls();
@@ -194,7 +195,7 @@ function render(){
 el('questRequires').onchange=()=>{if(!mutable())return;const kind=el('questRequires').value;if(kind)working.legacyPrerequisite={kind};else delete working.legacyPrerequisite;changed();};
 function select(id){el('auditPanel').hidden=true;const d=definitions.find(d=>d.kind==='quest'&&d.id===id);selected=d?.id??null;working=d?structuredClone(d.data):null;index=0;dirty=false;rawDirty=false;list();render();controls();}
 let shell=null;
-function load(data,isDraft=false){creator.loaded();review=null;revision={...data.revision,status:data.revision.status??(isDraft?'draft':'published')};if(revision.status==='published')publishedId=revision.id;definitions=data.definitions;loadBossDaily();medals.load();loadCoreRules();loadSignRules();loadEnemyEditor();loadSmithEditor();loadItems();loadCrafts();loadUpgrades();loadPlanRules();loadTechniques();loadPickups();el('itemOptions').replaceChildren(...definitions.filter(d=>d.kind==='item').map(d=>new Option(d.data.name??d.id,d.id)));select(definitions.find(d=>d.kind==='quest')?.id);}
+function load(data,isDraft=false){creator.loaded();review=null;revision={...data.revision,status:data.revision.status??(isDraft?'draft':'published')};if(revision.status==='published')publishedId=revision.id;definitions=data.definitions;loadBossDaily();medals.load();particlePanel.load();loadCoreRules();loadSignRules();loadEnemyEditor();loadSmithEditor();loadItems();loadCrafts();loadUpgrades();loadPlanRules();loadTechniques();loadPickups();el('itemOptions').replaceChildren(...definitions.filter(d=>d.kind==='item').map(d=>new Option(d.data.name??d.id,d.id)));select(definitions.find(d=>d.kind==='quest')?.id);}
 async function run(fn){if(busy)return;busy=true;controls();try{await fn();}catch(e){status('Błąd: '+e.message);}finally{busy=false;controls();}}
 const discard=()=>!hasUnsavedChanges()||confirmClick('Odrzucić niezapisane zmiany? (Albo kliknij „Zapisz wszystko” u góry, żeby je zachować.)');
 
@@ -322,7 +323,7 @@ el('login').addEventListener('submit',e=>{
   }
  });
 });
-el('logout').onclick=()=>{if(discard())void run(async()=>{try{await request('/api/v1/auth/logout',{});}finally{token=null;revision=null;canPublish=false;review=null;publishedId=null;el('historyPanel').hidden=true;definitions=[];loadBossDaily();medals.load();loadCoreRules();loadSignRules();loadEnemyEditor();loadSmithEditor();upWorking=null;upSelection=null;upDirty=false;loadUpgrades();craftSelected=null;craftWorking=null;craftDirty=false;loadCrafts();itemSelected=null;itemWorking=null;itemDirty=false;loadItems();planWorking=null;planDirty=false;loadPlanRules();pickupDirty=false;pickupId=null;techniqueDirty=false;techniqueId=null;working=null;el('auditPanel').hidden=true;dirty=false;rawDirty=false;el('raw').value='';}});};
+el('logout').onclick=()=>{if(discard())void run(async()=>{try{await request('/api/v1/auth/logout',{});}finally{token=null;revision=null;canPublish=false;review=null;publishedId=null;el('historyPanel').hidden=true;definitions=[];loadBossDaily();medals.load();particlePanel.load();loadCoreRules();loadSignRules();loadEnemyEditor();loadSmithEditor();upWorking=null;upSelection=null;upDirty=false;loadUpgrades();craftSelected=null;craftWorking=null;craftDirty=false;loadCrafts();itemSelected=null;itemWorking=null;itemDirty=false;loadItems();planWorking=null;planDirty=false;loadPlanRules();pickupDirty=false;pickupId=null;techniqueDirty=false;techniqueId=null;working=null;el('auditPanel').hidden=true;dirty=false;rawDirty=false;el('raw').value='';}});};
 el('draft').onclick=()=>{if(publishedId&&discard())void run(async()=>{load(await request(root+'/draft',{expectedPublishedId:publishedId}),true);el('mapsFrame').contentWindow?.dboContentRefresh?.();status('Utworzono szkic.');});};
 el('resume').onclick=()=>{if(discard())void run(async()=>{load(await request(root+'/revision/'+encodeURIComponent(el('resumeId').value.trim())));status('Otwarto wersję.');});};
 el('search').oninput=list;
@@ -406,7 +407,7 @@ function renderTechnique(){
  el('techniqueRounds').value=d?.data.cooldownRounds??'';
  el('techniqueKind').value=d?.data.kind??'active';el('techniqueForm').value=d?.data.formId??transformationForms[0]?.id??'';el('techniqueFormField').hidden=el('techniqueKind').value!=='transformation';
  const host=el('techniqueUpgradeRows');host.replaceChildren();
- const defaults=[{"to":2,"gold":5000,"kiStat":200,"level":250},{"to":3,"gold":15000,"kiStat":10000,"level":500},{"to":4,"gold":50000,"kiStat":1000000,"level":"G200"},{"to":5,"gold":1000000,"kiStat":100000000,"level":"B50"}];
+ const defaults=[{"to":2,"gold":5000,"kiStat":200,"level":250,"particles":{"zenkai":500}},{"to":3,"gold":15000,"kiStat":10000,"level":500,"particles":{"zenkai":1500}},{"to":4,"gold":50000,"kiStat":1000000,"level":"G200","particles":{"zenkai":5000}},{"to":5,"gold":1000000,"kiStat":100000000,"level":"B50","particles":{"zenkai":10000}}];
  const configured=d?.data.upgrades??(d?.id==='fala_uderzeniowa'?defaults:[]);
  for(let rank=2;rank<=5;rank++){
   const saved=configured.find(r=>r.to===rank),section=document.createElement('div');section.className='fields';section.dataset.rank=String(rank);
@@ -414,6 +415,7 @@ function renderTechnique(){
    ['enabled','Poziom '+rank+' — dostępne ulepszenie','checkbox',!!saved],
    ['gold','Koszt złota','number',saved?.gold??0],
    ['kiStat','Wymagana statystyka KI','number',saved?.kiStat??0],
+   ['zenkai','Koszt: cząsteczki Zenkai','number',saved?.particles?.zenkai??0],
    ['level',rank>=4?'Wymagane odrodzenie (zablokowane w V2)':'Wymagany poziom',rank>=4?'text':'number',saved?.level??(rank===4?'G200':rank===5?'B50':1)]
   ]){
    const wrapper=document.createElement('label');wrapper.textContent=label;const input=document.createElement('input');
@@ -458,9 +460,13 @@ el('techniqueSave').onclick=()=>void run(async()=>{
  const upgrades=[];
  for(const row of el('techniqueUpgradeRows').children){
   if(!row.querySelector('[data-key=enabled]').checked)continue;
-  const to=Number(row.dataset.rank),gold=row.querySelector('[data-key=gold]').valueAsNumber,kiStat=row.querySelector('[data-key=kiStat]').valueAsNumber,raw=row.querySelector('[data-key=level]'),level=to>=4?raw.value.trim():raw.valueAsNumber;
+  const to=Number(row.dataset.rank),gold=row.querySelector('[data-key=gold]').valueAsNumber,kiStat=row.querySelector('[data-key=kiStat]').valueAsNumber,zenkai=row.querySelector('[data-key=zenkai]').valueAsNumber||0,raw=row.querySelector('[data-key=level]'),level=to>=4?raw.value.trim():raw.valueAsNumber;
   if(to!==upgrades.length+2||!Number.isSafeInteger(gold)||gold<0||!Number.isSafeInteger(kiStat)||kiStat<0||(to<=3?(!Number.isSafeInteger(level)||level<1||level>2147483647):!(to===4?/^G[1-9][0-9]{0,8}$/:/^B[1-9][0-9]{0,8}$/).test(level)))throw Error('Uzupełnij kolejne poziomy techniki bez przerw i podaj poprawne wymagania.');
-  upgrades.push({to,gold,kiStat,level});
+  if(!Number.isSafeInteger(zenkai)||zenkai<0)throw Error('Koszt w cząsteczkach Zenkai musi być liczbą całkowitą, 0 lub więcej.');
+  // Zachowujemy koszty w innych cząsteczkach ustawione wcześniej; Zenkai bierzemy z pola.
+  const rest={...(d.data.upgrades?.find(u=>u.to===to)?.particles??{})};delete rest.zenkai;
+  const particles={...rest,...(zenkai>0?{zenkai}:{})};
+  upgrades.push({to,gold,kiStat,level,...(Object.keys(particles).length?{particles}:{})});
  }
  const data={...d.data,name,cost,baseDamage,cooldownMs,upgrades};delete data.kind;delete data.formId;if(el('techniqueKind').value==='transformation'){data.kind='transformation';data.formId=el('techniqueForm').value;}delete data.cooldownRounds;if(cooldownRounds!==undefined)data.cooldownRounds=cooldownRounds;
  const result=await request(root+'/edit',{revisionId:revision.id,kind:'technique',id:d.id,expectedData:d.data,data});
@@ -756,7 +762,7 @@ function itemArtUrl(path){
  if(typeof path!=='string'||!/^assets\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.(png|webp|jpe?g|gif)$/i.test(path))return null;
  return '/world-editor-art/'+path.slice(7).split('/').map(encodeURIComponent).join('/');
 }
-function itemThumb(id){const img=picture(itemArtUrl(itemRows().find(d=>d.id===id)?.data.image),'📦');img.classList.add('thumb');return img;}
+function itemThumb(id){const img=picture(itemArtUrl([...itemRows(),...particleRows()].find(d=>d.id===id)?.data.image),'📦');img.classList.add('thumb');return img;}
 function renderSelectedArt(){
  const img=el('itemArtPreview'),url=itemArtUrl(itemWorking?.image);
  img.hidden=!url;
@@ -1119,7 +1125,7 @@ function renderEnemy(){
 function renderEnemyDrops(){
  const host=el('enemyDrops'),picker=el('enemyDropItem'),rows=enemyDropRows();host.replaceChildren();picker.replaceChildren();
  if(!Array.isArray(rows))return;
- const items=itemRows();
+ const items=[...itemRows(),...particleRows()];
  for(const [i,r] of rows.entries()){
   const row=document.createElement('div');row.className='fields';const title=document.createElement('strong');title.textContent=(items.find(d=>d.id===r.itemId)?.data.name??r.itemId)+' ['+r.itemId+']';title.prepend(itemThumb(r.itemId));row.append(title);
   enemyField(row,'Ilość',r.quantity,v=>r.quantity=v,{numeric:true,min:1,step:1});
@@ -1170,6 +1176,11 @@ el('enemySave').onclick=()=>void run(async()=>{
 
 
 let transformationForms=[];
+const particlePanel=createParticlePanel({el,def:()=>definitions.find(d=>d.kind==='combat_rules'&&d.id==='particles'),locked:()=>busy||!editable()||!definitions.some(d=>d.kind==='combat_rules'&&d.id==='particles'),isBusy:()=>busy,run,status,
+ save:async(d,data)=>{const result=await request(root+'/edit',{revisionId:revision.id,kind:d.kind,id:d.id,expectedData:d.data,data});d.data=result.definition.data;},
+ artList:()=>itemArtCatalog,artUrl:itemArtUrl,onDirty:()=>{review=null;el('auditPanel').hidden=true;}});
+// Cząsteczki jako „przedmioty” w tabelach łupów: id particle:<id>.
+const particleRows=()=>(definitions.find(d=>d.kind==='combat_rules'&&d.id==='particles')?.data.particles??[]).map(p=>({id:'particle:'+p.id,data:{name:p.name,image:p.image}}));
 const medals=createMedalPanel({el,def:()=>definitions.find(d=>d.kind==='combat_rules'&&d.id==='medals'),locked:()=>busy||!editable()||!definitions.some(d=>d.kind==='combat_rules'&&d.id==='medals'),isBusy:()=>busy,run,status,
  save:async(d,data)=>{const result=await request(root+'/edit',{revisionId:revision.id,kind:d.kind,id:d.id,expectedData:d.data,data});d.data=result.definition.data;},
  artList:()=>itemArtCatalog,artUrl:itemArtUrl,upload:async file=>{const asset=await uploadPng(file,token);if(!itemArtCatalog.includes(asset.path))itemArtCatalog.unshift(asset.path);return asset.path;},

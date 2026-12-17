@@ -5,11 +5,13 @@ export function rollWorldMobLoot(tables:Readonly<Record<string,WorldLootTable>>,
  const get=(key:string)=>{const t=tables[key];if(!t)throw Error('Missing loot table '+key);validateLootTable(t.rows);return t;};
  const hidden=get('hidden');
  const secret=input.playerLevel>=(hidden.minimumPlayerLevel??100)?rollLoot(hidden.rows,{gearPct:0,chipPct:0,spiritPct:0,doublePct:0},random):[];
+ // Cząsteczki (np. Zenkai) dropią z każdego moba, bez bramki poziomu ukrytej tabeli.
+ const particles=tables['particles']?rollLoot(get('particles').rows,{gearPct:0,chipPct:0,spiritPct:0,doublePct:0},random):[];
  const keys=['common'];
  if(['forest','mountain'].includes(input.mapId))keys.push('forest');
  if(input.mapId==='centralForest'&&input.name==='Leśny Wojownik')keys.push('central_warrior');
  if(input.mapId==='mountainLake')keys.push('mountain_lake');
  if(input.mapId==='highTowerForest')keys.push('red_ribbon');
  const rows=(input.customRows??keys.flatMap(key=>get(key).rows)).map(row=>({...row,chancePct:row.smithBonus?Math.max(0,Math.min(100,row.chancePct+input.smithBonusPct)):row.chancePct}));
- return [...secret,...rollLoot(rows,input.bonuses,random)];
+ return [...secret,...particles,...rollLoot(rows,input.bonuses,random)];
 }

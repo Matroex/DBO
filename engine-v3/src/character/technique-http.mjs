@@ -1,8 +1,21 @@
 import {techniqueUpgradeService} from './technique-upgrade.mjs';
+import {characterParticles} from './particles.mjs';
+const particlesPattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/particles$/i;
 const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/techniques$/i;
 const reply=(status,body)=>({status,body});
 export function techniqueHandler(auth,pool){
  return async(req,path)=>{
+  // Lekki odczyt liczników cząsteczek (pulpit, karty technik).
+  const particlesId=particlesPattern.exec(path)?.[1];
+  if(particlesId){
+   if(req.method!=='GET')return {...reply(405,{error:'method_not_allowed'}),headers:{Allow:'GET'}};
+   const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
+   const account=token?await auth.authenticate(token):null;if(!account)return reply(401,{error:'unauthorized'});
+   const own=await pool.query('SELECT 1 FROM characters WHERE id=$1 AND account_id=$2',[particlesId,account.id]);
+   if(!own.rowCount)return reply(404,{error:'not_found'});
+   const {rows:[revision]}=await pool.query("SELECT id FROM content_revisions WHERE status='published'");
+   return reply(200,{particles:revision?await characterParticles(pool,particlesId,revision.id):[]});
+  }
   const id=pattern.exec(path)?.[1];if(!id)return null;
   if(!['GET','POST'].includes(req.method))return {...reply(405,{error:'method_not_allowed'}),headers:{Allow:'GET, POST'}};
   const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
@@ -19,7 +32,7 @@ export function techniqueHandler(auth,pool){
   try{return reply(200,await techniqueUpgradeService(pool,account.id,id,input));}
   catch(e){
    if(e.message==='not_found')return reply(404,{error:e.message});
-   if(['technique_locked','technique_rank_conflict','technique_revision_conflict','technique_upgrade_unavailable','rebirth_required','required_level','required_ki','insufficient_gold','Insufficient funds'].includes(e.message))return reply(409,{error:e.message==='Insufficient funds'?'insufficient_gold':e.message});
+   if(['technique_locked','technique_rank_conflict','technique_revision_conflict','technique_upgrade_unavailable','rebirth_required','required_level','required_ki','insufficient_gold','insufficient_particles','Insufficient funds'].includes(e.message))return reply(409,{error:e.message==='Insufficient funds'?'insufficient_gold':e.message});
    throw e;
   }
  };
