@@ -352,7 +352,7 @@ setInterval(()=>void guildHeartbeat(),30000);
 let mailRequest=0,mailSelected=null,mailPage=1,mailKind='message',mailIsGm=false,mailMessages=[],mailConfirm='';
 const mailKindNames={message:'Wiadomości',report:'Raporty',system:'Wiadomości Systemowe',support:'Support'};
 function clearMailView(){
- mailShown=false;mailRequest++;mailSelected=null;mailMessages=[];mailConfirm='';$('mailPrev').hidden=true;$('mailNext').hidden=true;$('mailPage').textContent='';$('mailRows').replaceChildren();$('mailDetail').hidden=true;$('mailPrompt').hidden=false;$('mailClaim').hidden=true;$('mailInvite').hidden=true;$('mailStatus').textContent='';$('mailAll').checked=false;for(const key of ['Subject','Sender','Body','Attachment'])$('mail'+key).textContent='';
+ mailShown=false;mailRequest++;mailSelected=null;mailMessages=[];mailConfirm='';$('mailPrev').hidden=true;$('mailNext').hidden=true;$('mailPage').textContent='';$('mailRows').replaceChildren();$('mailWindow').hidden=true;$('mailDetail').hidden=true;$('mailReply').hidden=true;$('mailThread').replaceChildren();$('mailReplyText').value='';$('mailReplyStatus').textContent='';$('mailClaim').hidden=true;$('mailInvite').hidden=true;$('mailStatus').textContent='';$('mailAll').checked=false;for(const key of ['Subject','Sender','Body','Attachment'])$('mail'+key).textContent='';
 }
 // Zaproszenie do przyjaciół z Raportów: odpowiedź usuwa wiadomość.
 async function inviteAnswer(action,m){
@@ -361,6 +361,36 @@ async function inviteAnswer(action,m){
  catch(e){$('mailStatus').textContent=friendErrors[e.message]??'Nie udało się: '+e.message;}
  if(id()===character&&currentPage==='mail')await refreshMail(null,mailPage);
 }
+let mailOpened=null;
+// Rozmowa pod polem odpowiedzi: wiadomości odebrane i wysłane w tym wątku, najnowsze na górze.
+async function loadMailThread(character,m){
+ try{
+  const {messages}=await api.mailThread(character,m.id);
+  if(mailSelected!==m.id||character!==id())return;
+  $('mailThread').replaceChildren(...messages.map(x=>{
+   const item=document.createElement('div'),head=document.createElement('div'),who=document.createElement('strong'),when=document.createElement('small'),text=document.createElement('p');
+   item.className='mail-thread-item'+(x.own?' own':'');who.textContent=x.own?'Ty':x.sender_label;when.textContent=new Date(x.created_at).toLocaleString('pl-PL');text.textContent=x.body;
+   head.append(who,when);item.append(head,text);return item;
+  }));
+ }catch{}
+}
+function closeMailWindow(){
+ mailSelected=null;mailOpened=null;$('mailWindow').hidden=true;$('mailDetail').hidden=true;
+ for(const button of $('mailRows').querySelectorAll('button[data-message-id]'))button.setAttribute('aria-pressed','false');
+}
+$('mailClose').onclick=closeMailWindow;
+$('mailReplyText').oninput=()=>{$('mailReplyCount').textContent=$('mailReplyText').value.length+' / 2000';};
+$('mailReplySend').onclick=async()=>{
+ const m=mailOpened,text=$('mailReplyText').value.trim(),character=id();
+ if(!m||!text||busy)return;
+ $('mailReplySend').disabled=true;
+ try{
+  await api.sendMailTo(character,{recipientId:m.sender_id},('Re: '+m.subject.replace(/^(Re: )+/,'')).slice(0,100),text);
+  $('mailReplyText').value='';$('mailReplyCount').textContent='0 / 2000';$('mailReplyStatus').textContent='Wysłano.';
+  await loadMailThread(character,m);
+ }catch(error){$('mailReplyStatus').textContent={chat_muted:'Masz wyciszone konto.',rate_limited:'Za dużo wiadomości naraz. Spróbuj za minutę.',not_found:'Nie ma takiej postaci.',mail_blocked:'Do tej postaci nie piszesz prywatnie. Użyj zakładki Support.',invalid_request:'Wpisz treść odpowiedzi.'}[error.message]??'Nie udało się wysłać: '+error.message;}
+ finally{$('mailReplySend').disabled=false;}
+};
 async function deleteMails(ids){
  const character=id();if(!ids.length||busy||currentPage!=='mail')return;
  const lost=mailMessages.filter(m=>ids.includes(m.id)&&m.attachment&&!m.claimed_at).length;
@@ -387,9 +417,13 @@ async function refreshMail(selected=null,page=mailPage){
   const pages=Math.max(1,Math.ceil(Number(total)/pageSize));if(page>pages){await refreshMail(null,pages);return;}clearMailView();request=mailRequest;mailPage=page;mailMessages=messages;$('mailPage').textContent=page+' / '+pages;$('mailPrev').hidden=page<=1;$('mailNext').hidden=page>=pages;
   $('mailStatus').textContent=Number(total)>0?'Razem: '+total+' · Nieprzeczytane: '+unread:'Brak wiadomości.';
   const open=m=>{
-   if(!current())return;mailSelected=m.id;$('mailPrompt').hidden=true;$('mailDetail').hidden=false;
+   if(!current())return;mailSelected=m.id;$('mailWindow').hidden=false;$('mailDetail').hidden=false;
    for(const button of $('mailRows').querySelectorAll('button[data-message-id]'))button.setAttribute('aria-pressed',String(button.dataset.messageId===m.id));
    $('mailSubject').textContent=m.subject;$('mailSender').textContent='Od: '+m.sender_label+' · '+new Date(m.created_at).toLocaleString('pl-PL');$('mailBody').textContent=m.body;
+   // Wiadomość od gracza otwiera rozmowę z polem odpowiedzi; systemowe, raporty i Support tylko się czyta.
+   const replyable=m.kind==='message'&&!!m.sender_id&&kind!=='support';
+   $('mailReply').hidden=!replyable;$('mailBody').hidden=replyable;$('mailThread').replaceChildren();$('mailReplyText').value='';$('mailReplyCount').textContent='0 / 2000';$('mailReplyStatus').textContent='';
+   mailOpened=m;if(replyable)void loadMailThread(character,m);
    const a=m.attachment;$('mailAttachment').textContent=a?'Załącznik: '+a.definitionId+(a.upgradeLevel?' +'+a.upgradeLevel:'')+' × '+a.quantity+' ('+a.qualityId+')'+(m.claimed_at?' · Odebrano':''):'';
    $('mailClaim').hidden=!a||!!m.claimed_at;
    const invite=m.action?.type==='friend_invite';$('mailInvite').hidden=!invite;
@@ -1677,11 +1711,11 @@ function renderInventory(){
      void inventoryAction(()=>openInventoryItem(row.id),result=>openReceiptMessage(result?.receipt,row));
     };
     cell.ondblclick=e=>{e.preventDefault();if(bagDrag||busy||bagGuest?.dblclick?.(item))return;if(capsuleWindow.isOpen()&&item.definition_id!==capsuleItemId)void capsuleWindow.deposit(item.id);else if(isOpenable(item))open(item);};
-    cell.oncontextmenu=e=>itemActions(e,item,{open,destroy:item.definition_id===capsuleItemId?null:row=>void destroyInventoryItem(row)});
+    cell.oncontextmenu=e=>itemActions(e,item,{open,equip:!bagGuest&&slots.includes(item.definition?.slot)&&!isOpenable(item)?()=>clickItem(item):null,destroy:item.definition_id===capsuleItemId?null:row=>void destroyInventoryItem(row)});
     cell.ondragstart=e=>{
      if(busy){e.preventDefault();return;}
      const r=cell.getBoundingClientRect();
-     bagDrag={item,cell,offset:{x:e.clientX-r.left,y:e.clientY-r.top},completed:false};draggedBagItem=item.id;setDragging(true);
+     bagDrag={item,cell,offset:{x:e.clientX-r.left,y:e.clientY-r.top},completed:false};draggedBagItem=item.id;setDragging(true);markEquipTargets(item);
      e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('application/x-dbo-item',item.id);
      const wishDrag=item.definition_id===WISH_ID&&currentPage==='inventory'&&!bagGuest;
      if(planSources.has(item.definition_id)||wishDrag){
@@ -1695,7 +1729,7 @@ function renderInventory(){
     };
     cell.ondragend=event=>{
      const parked=cell.dataset.parked==='1',done=bagDrag?.completed;
-     clearPlanHighlight();clearTabHover();wishWindow.hide();wishTargets=null;bagDrag=null;draggedBagItem=null;setDragging(false);planTargets=null;
+     clearEquipTargets();clearPlanHighlight();clearTabHover();wishWindow.hide();wishTargets=null;bagDrag=null;draggedBagItem=null;setDragging(false);planTargets=null;
      document.querySelectorAll('.drop-target').forEach(x=>x.classList.remove('drop-target'));
      preview.hidden=true;preview.classList.remove('invalid');
      if(parked&&!done){renderInventory();if(event.dataTransfer?.dropEffect==='none')status.textContent='Przeciąganie anulowane — przedmiot pozostał na swoim miejscu.';}
@@ -1708,6 +1742,16 @@ function renderInventory(){
  // Nakładka podglądu docelowej kratki (1 lub 2 kratki), liczona z geometrii siatki.
  const preview=bag.querySelector('.inv-drop-preview')??Object.assign(document.createElement('div'),{className:'inv-drop-preview',hidden:true});
  let highlighted=null,proposed=null;
+ // Podczas przeciągania sprzętu podświetlamy pola, na które można go założyć (typ, zestaw PvM/PvP, poziom, rasa, wolne miejsce); zestaw, do którego pasuje, podpowiada zakładka.
+ function markEquipTargets(item){
+  const d=item.definition;if(!d||!slots.includes(d.slot)||isOpenable(item))return;
+  const cells=[...document.querySelectorAll('.eq-slot[data-slot]')];
+  for(const cell of cells){const ok=canEquip(item,profile,loadout,cell.dataset.slot,items);cell.classList.toggle('drop-ready',ok);cell.classList.toggle('drop-invalid',!ok);}
+  if(!cells.some(c=>c.classList.contains('drop-ready'))){
+   for(const other of ['main','pvp'])if(other!==loadout&&fitsEquipmentSet(item.definition_id,d,other))for(const tab of document.querySelectorAll('[data-loadout="'+other+'"]'))tab.classList.add('drop-ready');
+  }
+ }
+ function clearEquipTargets(){for(const x of document.querySelectorAll('.drop-ready,.drop-invalid'))x.classList.remove('drop-ready','drop-invalid');}
  function clearPlanHighlight(){if(highlighted)delete highlighted.dataset.reinforcementTarget;highlighted=null;}
  function geometry(){const r=bag.getBoundingClientRect(),style=getComputedStyle(bag);const gap=parseFloat(style.columnGap)||4,rowGap=parseFloat(style.rowGap)||4;const width=(r.width-gap*5)/6,rowHeight=(r.height-rowGap*9)/10;return {r,width,rowHeight,rowGap,stepX:width+gap,stepY:rowHeight+rowGap};}
  function destination(e){const g=geometry(),tall=isTallItem(bagDrag.item.definition?.slot);const col=Math.max(0,Math.min(5,Math.round((e.clientX-g.r.left-bagDrag.offset.x)/g.stepX))),row=Math.max(0,Math.min(tall?8:9,Math.round((e.clientY-g.r.top-bagDrag.offset.y)/g.stepY)));return {cell:row*6+col,col,row,tall,g};}
@@ -3160,7 +3204,7 @@ const pendingOpenOps=new Map();
 async function openInventoryItem(item){
  const character=id(),key=character+':'+item,operationId=pendingOpenOps.get(key)??crypto.randomUUID();
  pendingOpenOps.set(key,operationId);
- const result=await api.openItem(character,item,operationId).catch(e=>{if(e.message==='title_owned')throw Error('masz już ten tytuł.');throw e;});
+ const result=await api.openItem(character,item,operationId).catch(e=>{if(e.message==='title_owned')throw Error('masz już ten tytuł.');if(e.message==='bean_not_needed'){pendingOpenOps.delete(key);throw Error('HP lub KI jest już pełne.');}if(e.message==='zen_battle_active'){pendingOpenOps.delete(key);throw Error('podczas walki używaj fasolek z paska walki.');}throw e;});
  pendingOpenOps.delete(key);
  return result;
 }
@@ -3175,6 +3219,8 @@ const openMessages={
 function openReceiptMessage(receipt,row){
  if(!receipt)return '';
  if(receipt.title)return 'Odblokowano tytuł „'+receipt.title+'”. Wybierzesz go w Postać → Ustawienia.';
+ if(receipt.effect?.color==='red')return 'Czerwona fasolka: HP '+displayNumber(Math.round(receipt.effect.hp))+' / '+displayNumber(Math.round(receipt.effect.maxHp))+'.';
+ if(receipt.effect?.color==='blue')return 'Niebieska fasolka: KI '+displayNumber(Math.round(receipt.effect.ki))+' / '+displayNumber(Math.round(receipt.effect.maxKi))+'.';
  if(openMessages[row.definition_id])return openMessages[row.definition_id];
  if(receipt.effect)return 'Użyto: '+(row.definition?.name??row.definition_id)+'.';
  const names=new Map((view?.inventory?.items??[]).map(i=>[i.definition_id,i.definition?.name??i.definition_id]));
@@ -3426,6 +3472,13 @@ setInterval(()=>{
  }
 },50);
 
+// Poza walką HP i KI wracają z czasem (serwer liczy regenerację), więc odświeżamy je co kilkanaście sekund.
+setInterval(async()=>{
+ if(!api.authenticated()||!view||busy||document.hidden||world?.battle?.status==='running')return;
+ const v=view.combat?.vitals;if(!v||(Number(v.hp)>=Number(v.maxHp)&&Number(v.ki)>=Number(v.maxKi)))return;
+ const character=id();
+ try{const combat=await api.combatStats(character);if(id()!==character||busy)return;view={...view,combat};renderHud(false);if(['dashboard','stats','profile'].includes(currentPage))renderCharacterPanels();}catch{}
+},12000);
 setInterval(()=>{
  if(!api.authenticated()||!view||busy||document.hidden)return;
  renderActivityClock();

@@ -22,6 +22,14 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-17 — Claude — poczta z odpowiedzią i historią, regeneracja HP/KI poza walką, fasolki z plecaka, menu Użyj/Otwórz/Załóż, podświetlanie pól ekwipunku
+- Poczta: okno wiadomości pojawia się dopiero po kliknięciu wiadomości (pusty panel „Wybierz wiadomość.” usunięty). Wiadomość od gracza ma pole „Odpowiedz”, poniżej historię rozmowy (mail.mjs mailThread, trasa GET /mail/:id/thread, public/play.mjs loadMailThread) i przycisk „Zamknij”. Wiadomości systemowe, raporty i Support pokazują tylko treść.
+- Regeneracja poza walką: src/character/vitals-regen.mjs liczy tyknięcia co world_clock.regenMs od updated_at w character_current_vitals (te same wartości co w walce: world_regeneration, gildia, sprzęt) i zapisuje wynik; nic nie dolewa, gdy trwa walka. Klient odświeża HP/KI co 12 s, jeśli nie są pełne.
+- Fasolki: czerwona i niebieska działają teraz z plecaka poza walką (usable-items.mjs applyIdleBean, procenty z world_beans), zielona i fioletowa jak dotąd; pełne HP/KI zwraca bean_not_needed.
+- Menu prawym przyciskiem: fasolki „Użyj”, skrzynie, sakwy, torebki „Otwórz”, tytuły „Odblokuj”, sprzęt ma pierwszą opcję „Załóż” (legacy-ui.mjs itemActions/useVerb).
+- Przeciąganie sprzętu: pola, na które pasuje przedmiot (typ, zestaw PvM/PvP, poziom, rasa, wolne miejsce) świecą na zielono, pozostałe są przygaszone (markEquipTargets w play.mjs, klasy drop-ready/drop-invalid w engine-atlas.css).
+- Testy: test/idle-vitals-db.integration.mjs (dopisany do grupy w engine-v3-db.yml) i nowy test wątku w mail-db.integration.mjs.
+
 ### 2026-12-17 — Claude — bonusy zestawów 100/250/500 (Saiyan i Ziemianin), własne skalowanie procentów, dziedziczenie tylko procentów od 250
 - Migracja 138 ustawia base i growth 54 przedmiotów: sayan-50-*, earth-100-* (stałe bonusy bazowe), sayan-250-*, earth-250-* (bonusy procentowe 1% rosnące do 10% na +9), royal-500-*-krola-saiyan, earth-500-* (procenty bez limitu +1% na ulepszenie, nowe bonusy 10%). UWAGA: migracja NADPISUJE statystyki bazowe tych przedmiotów z kreatora.
 - Silnik (src/domain/item-scaling.ts): przedmiot może mieć pole growth {default:{target|perLevel}, keys:{klucz:{target|perLevel}}}: target = wartość procentu na +9, perLevel = stały przyrost na ulepszenie (bez limitu, także od wartości ujemnej, np. -10% ruchu pancerza maleje do 0 i rośnie). Do zbioru procentów doszły klucze maxHpPct, defensePct, attackValuePct, techniqueValuePct, averageDamagePct, averageTechniqueDamagePct, techniqueDamageBonusPct, allStatsPct, maxKiPct (dzięki temu skalują się i są dziedziczone). Kreator: pole Skalowanie procentów (JSON) w edytorze przedmiotu.

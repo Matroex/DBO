@@ -5329,3 +5329,20 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 .tech-use{min-width:120px;min-height:38px;padding:8px 24px;border:2px solid #f3d399;border-radius:8px;background:linear-gradient(180deg,#1d3654,#10233a);box-shadow:inset 0 0 0 1px #0a1627;color:#ffe1a4;font:700 16px/1.1 Georgia,serif;cursor:pointer}
 .tech-use:hover:not(:disabled){border-color:#ffb44f;color:#fff2d3}.tech-use:disabled{opacity:.45;cursor:not-allowed}
 .dbi-passive-techniques{margin-top:0;padding:0;border:0;background:none}
+/* Okno wiadomości: nagłówek z Zamknij, odpowiedź i historia rozmowy */
+.dbi-mail .mail-window-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.dbi-mail .mail-window-head h4{flex:1;min-width:0;margin:0 0 4px}
+.dbi-mail #mailReply{margin:10px 0}
+.dbi-mail #mailReplyText{box-sizing:border-box;width:100%;padding:10px 12px;background:#07101b;border:1px solid #95663c;border-radius:6px;color:#eaf4ff;font:14px/1.4 system-ui,sans-serif;resize:vertical}
+.dbi-mail #mailReplyText:focus{outline:none;border-color:#ffb44f;box-shadow:0 0 0 2px #f0892e55}
+.dbi-mail .mail-reply-bar{display:flex;align-items:center;justify-content:flex-end;gap:12px;margin-top:8px}
+.dbi-mail .mail-reply-bar small{color:#8fa3b6}.dbi-mail #mailReplyStatus{flex:1;color:#ffc28b;font-size:13px}
+.dbi-mail .mail-thread-item{margin-top:8px;padding:8px 12px;border:1px solid #2c4258;border-radius:6px;background:#0d1c2c}
+.dbi-mail .mail-thread-item.own{background:#12283a;border-color:#4f6b86}
+.dbi-mail .mail-thread-item>div{display:flex;justify-content:space-between;gap:12px;color:#f3d399;font:700 13px Georgia,serif}
+.dbi-mail .mail-thread-item small{color:#8fa3b6;font:400 12px system-ui,sans-serif}
+.dbi-mail .mail-thread-item p{margin:6px 0 0;font-size:14px}
+/* Przeciąganie sprzętu: podświetlone pola, na które pasuje przedmiot */
+.eq-slot.drop-ready,.inv-tab.drop-ready,[data-loadout].drop-ready{outline:2px solid #7dffb0;outline-offset:-2px;box-shadow:0 0 14px #5dff9a99,inset 0 0 12px #5dff9a55;animation:dropReadyPulse 1s ease-in-out infinite}
+.eq-slot.drop-invalid{opacity:.45}
+@keyframes dropReadyPulse{50%{box-shadow:0 0 22px #5dff9acc,inset 0 0 16px #5dff9a88}}

@@ -1,6 +1,7 @@
 import {settleSpiritJob} from './spirit-session.mjs';
 import {loadPlayerSnapshot} from '../battle/player-snapshot.mjs';
 import {restoreVitals} from './current-vitals.mjs';
+import {applyIdleRegeneration} from './vitals-regen.mjs';
 const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/combat-stats$/i;
 const reply=(status,body)=>({status,body});
 // Dodatkowe wiersze ekranu Statystyki z głównej wersji gry (DBI_STAT_GROUPS):
@@ -25,7 +26,7 @@ export function statisticsExtras(p){
    upgradeChancePct:total('upgradeChancePct'),spiritualPointChancePct:total('spiritualPointChancePct')}
  };
 }
-export function combatStatsHandler(auth,pool,{loadSnapshot=loadPlayerSnapshot,restore=restoreVitals}={}){
+export function combatStatsHandler(auth,pool,{loadSnapshot=loadPlayerSnapshot,restore=restoreVitals,idleRegen=applyIdleRegeneration}={}){
  return async(req,path)=>{
   const id=pattern.exec(path)?.[1];if(!id)return null;
   if(req.method!=='GET')return {...reply(405,{error:'method_not_allowed'}),headers:{Allow:'GET'}};
@@ -42,6 +43,7 @@ export function combatStatsHandler(auth,pool,{loadSnapshot=loadPlayerSnapshot,re
    const p=await loadSnapshot(c,id,revision.id);
    const vitals={hp:p.maxHp,ki:p.maxKi,maxHp:p.maxHp,maxKi:p.maxKi};
    await restore(c,id,vitals);
+   await idleRegen(c,id,revision.id,p,vitals);
    await c.query('COMMIT');
    return reply(200,{attributes:p.attributes,attack:p.attack,armor:p.armor,vitals,bonuses:p.bonuses??{},extras:statisticsExtras(p)});
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}

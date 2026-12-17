@@ -20,7 +20,7 @@ export async function characterInbox(pool,accountId,id,page=1,kind=undefined){
   await c.query('COMMIT');return {messages:support,page,pageSize:mailPageSize,total:s.total,unread:s.unread,unreadKinds,isGm};
  }
  const {rows:[counts]}=await c.query('SELECT count(*)::text AS total,count(*) FILTER (WHERE m.read_at IS NULL)::text AS unread FROM character_mail m JOIN characters c ON c.id=m.recipient_id WHERE c.id=$1 AND c.account_id=$2 AND m.expires_at>now() AND ($3::text IS NULL OR m.kind=$3)',[id,accountId,kind??null]);
- const {rows:messages}=await c.query('SELECT m.id,m.kind,m.sender_label,m.subject,m.body,m.created_at,m.read_at,m.claimed_at,m.attachment,m.action FROM character_mail m JOIN characters c ON c.id=m.recipient_id WHERE c.id=$1 AND c.account_id=$2 AND m.expires_at>now() AND ($4::text IS NULL OR m.kind=$4) ORDER BY m.created_at DESC,m.id DESC LIMIT '+mailPageSize+' OFFSET $3',[id,accountId,(page-1)*mailPageSize,kind??null]);
+ const {rows:messages}=await c.query('SELECT m.id,m.kind,m.sender_id,m.sender_label,m.subject,m.body,m.created_at,m.read_at,m.claimed_at,m.attachment,m.action FROM character_mail m JOIN characters c ON c.id=m.recipient_id WHERE c.id=$1 AND c.account_id=$2 AND m.expires_at>now() AND ($4::text IS NULL OR m.kind=$4) ORDER BY m.created_at DESC,m.id DESC LIMIT '+mailPageSize+' OFFSET $3',[id,accountId,(page-1)*mailPageSize,kind??null]);
  await c.query('COMMIT');return {messages,page,pageSize:mailPageSize,total:counts.total,unread:counts.unread,unreadKinds,isGm};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
@@ -32,6 +32,15 @@ export async function markMailRead(pool,accountId,id,messageId){
  const support=await pool.query("UPDATE support_mail SET read_at=COALESCE(read_at,now()) WHERE id=$1 AND EXISTS(SELECT 1 FROM characters c JOIN account_roles r ON r.account_id=c.account_id WHERE c.id=$2 AND c.account_id=$3 AND r.role IN ('gm','admin')) RETURNING id,read_at",[messageId,id,accountId]);
  if(!support.rowCount)throw Error('not_found');
  return {message:support.rows[0]};
+}
+// Rozmowa z nadawcą otwartej wiadomości (ta sama osoba i ten sam temat, z „Re:” traktowanym jak ten sam wątek): odebrane i wysłane przez Ciebie, najnowsze na górze.
+export async function mailThread(pool,accountId,id,messageId){
+ if(typeof id!=='string'||!uuid.test(id)||typeof messageId!=='string'||!uuid.test(messageId))throw Error('invalid_request');
+ const {rows:[m]}=await pool.query('SELECT m.sender_id,m.subject FROM character_mail m JOIN characters c ON c.id=m.recipient_id WHERE m.id=$1 AND c.id=$2 AND c.account_id=$3',[messageId,id,accountId]);
+ if(!m)throw Error('not_found');
+ if(!m.sender_id)return {messages:[]};
+ const {rows}=await pool.query("SELECT m.id,m.sender_id,m.sender_label,m.subject,m.body,m.created_at,(m.sender_id=$1) AS own FROM character_mail m WHERE ((m.recipient_id=$1 AND m.sender_id=$2) OR (m.sender_id=$1 AND m.recipient_id=$2)) AND regexp_replace(m.subject,'^(Re: )+','')=regexp_replace($3,'^(Re: )+','') AND m.expires_at>now() ORDER BY m.created_at DESC,m.id DESC LIMIT 50",[id,m.sender_id,m.subject]);
+ return {messages:rows};
 }
 // Kasuje do 10 wiadomości naraz (z zakładek lub ze skrzynki Support dla GM).
 export async function deleteMail(pool,accountId,id,ids){

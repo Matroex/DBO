@@ -1,11 +1,17 @@
 import {loadUsableRules,legacyUsableRules} from '../content/usable-rules.mjs';
 import {applyManualZen} from '../character/zen-effects.mjs';
+import {loadPlayerSnapshot} from '../battle/player-snapshot.mjs';
+import {restoreVitals} from '../character/current-vitals.mjs';
+import {currentVitalsNow,saveVitals} from '../character/vitals-regen.mjs';
+import {validateBeanRules,legacyBeanRules} from '../../dist/domain/world-effects.js';
 import {changeWallet} from '../economy/wallet.mjs';
 import {fitsItemRace} from '../client/item-categories.mjs';
 import {titleSlot} from '../character/titles.mjs';
 import {defaultItemQuality} from '../content/item-definition.mjs';
 import {grantItem,defaultBagCapacity,nextBagCell} from './repository.mjs';
-export const canOpenItem=(id,rules=legacyUsableRules())=>Object.hasOwn(rules.containers,id)||['zen-bean-green','zen-bean-purple'].includes(id);
+// Fasolki (zen-bean-*) się UŻYWA (efekt od razu), skrzynie, sakwy i torebki (kontenery) się OTWIERA.
+export const zenBeans=['zen-bean-red','zen-bean-blue','zen-bean-green','zen-bean-purple'];
+export const canOpenItem=(id,rules=legacyUsableRules())=>Object.hasOwn(rules.containers,id)||zenBeans.includes(id);
 export const operationPattern=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 async function once(c,{characterId,operationId,action,target},run){
  if(typeof operationId!=='string'||!operationPattern.test(operationId))throw Error('invalid_request');
@@ -43,6 +49,19 @@ async function add(c,characterId,revisionId,definitionId,quantity,preferred=null
  }
  await grantItem(c,{characterId,revisionId,definitionId,qualityId,quantity,capacity:defaultBagCapacity});
 }
+async function applyIdleBean(c,{characterId,color,revisionId}){
+ if((await c.query("SELECT 1 FROM active_world_battles WHERE character_id=$1 AND status='running'",[characterId])).rowCount)throw Error('zen_battle_active');
+ const p=await loadPlayerSnapshot(c,characterId,revisionId);
+ const vitals=await currentVitalsNow(c,characterId,revisionId,p,restoreVitals);
+ const {rows:[rules]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id='world_beans'",[revisionId]);
+ const beans=validateBeanRules(rules?.data??legacyBeanRules);
+ if(color==='red'&&vitals.hp>=vitals.maxHp||color==='blue'&&vitals.ki>=vitals.maxKi)throw Error('bean_not_needed');
+ const round=n=>Math.round(n*100000)/100000;
+ if(color==='red')vitals.hp=round(Math.min(vitals.maxHp,vitals.hp+vitals.maxHp*beans.redRestorePct/100));
+ else vitals.ki=round(Math.min(vitals.maxKi,vitals.ki+vitals.maxKi*beans.blueRestorePct/100));
+ await saveVitals(c,characterId,vitals);
+ return {color,hp:vitals.hp,ki:vitals.ki,maxHp:vitals.maxHp,maxKi:vitals.maxKi};
+}
 export async function openUsableItem(c,{characterId,itemId,operationId}){
  return once(c,{characterId,operationId,action:'open',target:itemId},async()=>{
   const {rows:[item]}=await c.query('SELECT id,definition_id,quantity,bag_slot,upgrade_level,attributes FROM inventory_items WHERE id=$1 AND character_id=$2 AND bag_slot IS NOT NULL FOR UPDATE',[itemId,characterId]);
@@ -59,7 +78,9 @@ export async function openUsableItem(c,{characterId,itemId,operationId}){
    if(character.level<(definition.requiredLevel??1))throw Error('Required level');
    if(!fitsItemRace(definition,character.race_id))throw Error('Required race');
   }
-  const effect=contents||isTitle?null:await applyManualZen(c,{characterId,color:item.definition_id.slice('zen-bean-'.length),revisionId});
+  const beanColor=item.definition_id.slice('zen-bean-'.length);
+  // Czerwona i niebieska fasolka poza walką odnawiają HP i KI postaci, zielona i fioletowa włączają bonus czasowy.
+  const effect=contents||isTitle?null:['red','blue'].includes(beanColor)?await applyIdleBean(c,{characterId,color:beanColor,revisionId}):await applyManualZen(c,{characterId,color:beanColor,revisionId});
   const remaining=BigInt(item.quantity)-1n;
   if(remaining===0n)await c.query('DELETE FROM inventory_items WHERE id=$1',[itemId]);
   else await c.query('UPDATE inventory_items SET quantity=$2 WHERE id=$1',[itemId,remaining.toString()]);

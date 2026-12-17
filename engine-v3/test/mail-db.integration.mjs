@@ -5,7 +5,7 @@ import {randomUUID} from 'node:crypto';
 import {AuthService} from '../src/auth/service.mjs';
 import {CharacterService} from '../src/character/service.mjs';
 import {sendGmMail,gmMailCatalog,broadcastGmMail} from '../src/character/gm-mail.mjs';
-import {characterInbox,markMailRead,claimMailAttachment,sendPlayerMail,deleteMail} from '../src/character/mail.mjs';
+import {characterInbox,markMailRead,claimMailAttachment,sendPlayerMail,deleteMail,mailThread} from '../src/character/mail.mjs';
 const uuidSample='00000000-0000-4000-8000-000000000000';
 import {publicCharacterProfile,publicGuild} from '../src/character/ranking-http.mjs';
 import {characterFriends,changeFriend} from '../src/character/friends.mjs';
@@ -261,5 +261,23 @@ test('renaming costs 100 Zeni more each time and never charges a stale price',as
   const {rows:history}=await pool.query("SELECT details->>'from' AS old FROM admin_audit WHERE action='player_rename' AND target_id=$1 ORDER BY created_at",[hero.id]);
   assert.deepEqual(history.map(r=>r.old),['Rn '+suffix,'Nowy '+suffix]);
   await assert.rejects(renameCharacter(pool,account.id,hero.id,{name:'ab',expectedCost:300}),/invalid_name/);
+ }finally{await pool.end();}
+});
+test('mail thread shows both sides of a conversation and nothing from other players',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ try{
+  const auth=new AuthService(pool),chars=new CharacterService(pool),suffix=Date.now().toString(36);
+  const a=await auth.register('mt_a_'+suffix,'test-password'),b=await auth.register('mt_b_'+suffix,'test-password'),c=await auth.register('mt_c_'+suffix,'test-password');
+  const ha=await chars.create(a.id,{name:'MtA '+suffix,raceId:'saiyan'}),hb=await chars.create(b.id,{name:'MtB '+suffix,raceId:'saiyan'}),hc=await chars.create(c.id,{name:'MtC '+suffix,raceId:'saiyan'});
+  await sendPlayerMail(pool,a.id,ha.id,{recipientId:hb.id,subject:'Pytanie',body:'Pierwsza'});
+  const first=(await characterInbox(pool,b.id,hb.id)).messages[0];
+  assert.equal(first.sender_id,ha.id);
+  // Odpowiedź z prefiksem „Re:” trafia do tego samego wątku.
+  await sendPlayerMail(pool,b.id,hb.id,{recipientId:ha.id,subject:'Re: Pytanie',body:'Odpowiedź'});
+  await sendPlayerMail(pool,c.id,hc.id,{recipientId:hb.id,subject:'Pytanie',body:'Obca wiadomość'});
+  const thread=(await mailThread(pool,b.id,hb.id,first.id)).messages;
+  assert.deepEqual(thread.map(m=>m.body).sort(),['Odpowiedź','Pierwsza']);
+  assert.equal(thread.find(m=>m.body==='Odpowiedź').own,true);
+  await assert.rejects(mailThread(pool,c.id,hc.id,first.id),/not_found/);
  }finally{await pool.end();}
 });

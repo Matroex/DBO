@@ -89,9 +89,9 @@ export function artSource(path){
  return '/engine-art/'+path.slice(7)+version;
 }
 // dbiItemArt z main: obraz przedmiotu, a dla +8/+9 animowany połysk.
-// dbiIsUsableItem z main: przedmioty, które mają „Otwórz”/„Użyj” (czerwoną i niebieską fasolkę tylko w walce).
-const battleBeans=['zen-bean-red','zen-bean-blue'];
-export const isOpenable=row=>!!row.definition?.usable||row.definition?.slot==='uzytkowy'||battleBeans.includes(row.definition_id);
+// Przedmioty z opcją „Otwórz”/„Użyj”/„Odblokuj”: fasolki się używa, skrzynie, sakwy i torebki otwiera, tytuły odblokowuje.
+export const isOpenable=row=>!!row.definition?.usable||row.definition?.slot==='uzytkowy';
+export const useVerb=row=>String(row.definition_id).startsWith('zen-bean-')?'Użyj':row.definition?.slot==='tytul'?'Odblokuj':'Otwórz';
 export function itemArtMarkup(row){
  const d=row?.definition??row??{},src=artSource(d.image);
  const extra=row?.definition_id==='starter-black-boots'?' dbi-white-boots-art':row?.definition_id==='starter-blue-kimono'?' dbi-white-kimono-art':'';
@@ -167,12 +167,14 @@ export function bindTooltip(element,row,context=()=>({})){
  element.addEventListener('mouseleave',()=>document.getElementById('itemTooltip')?.setAttribute('hidden',''));
 }
 // Menu prawego przycisku (itemActions w main): Otwórz/Użyj dla przedmiotów użytkowych oraz Zniszcz.
-export function itemActions(event,row,{open,destroy}){
+export function itemActions(event,row,{open,destroy,equip}){
  event.preventDefault();hideItemPopups();
  const d=row.definition??{};
  const menu=document.createElement('div');menu.id='itemActions';menu.className='item-actions';
  const title=document.createElement('div');title.textContent=d.name??row.definition_id;menu.append(title);
- if(isOpenable(row)&&open){const b=document.createElement('button');b.type='button';b.dataset.action='open';b.textContent=row.definition_id==='senzu-bean-bag'?'Użyj':d.slot==='tytul'?'Odblokuj':'Otwórz';b.onclick=()=>{hideItemPopups();open(row);};menu.append(b);}
+ // Sprzęt: pierwsza opcja to „Załóż”.
+ if(equip){const b=document.createElement('button');b.type='button';b.dataset.action='equip';b.textContent='Załóż';b.onclick=()=>{hideItemPopups();equip(row);};menu.append(b);}
+ if(isOpenable(row)&&open){const b=document.createElement('button');b.type='button';b.dataset.action='open';b.textContent=useVerb(row);b.onclick=()=>{hideItemPopups();open(row);};menu.append(b);}
  if(destroy){const b=document.createElement('button');b.type='button';b.dataset.action='destroy';b.textContent='Zniszcz';b.onclick=()=>{hideItemPopups();destroy(row);};menu.append(b);}
  document.body.append(menu);positionPopup(menu,event.clientX,event.clientY);
 }
