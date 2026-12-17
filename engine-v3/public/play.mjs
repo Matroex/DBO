@@ -3508,6 +3508,13 @@ function openDuelReplay(battle,opponent,attacker=null){
 }
 $('storyBattleDialog').addEventListener('cancel',event=>{if(duelReplayTimer!==null)event.preventDefault();});
 $('storyBattleDialog').addEventListener('close',()=>{clearInterval(duelReplayTimer);duelReplayTimer=null;});
+// Kliknięcie poza oknem walki (w tło) zamyka je, ale dopiero gdy odtwarzanie się skończyło, tak jak Esc.
+$('storyBattleDialog').addEventListener('click',event=>{
+ const dialog=event.currentTarget;
+ if(event.target!==dialog||duelReplayTimer!==null)return;
+ const box=dialog.getBoundingClientRect();
+ if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)dialog.close();
+});
 $('storyBattleClose').onclick=()=>$('storyBattleDialog').close();
 $('questClaim').onclick=command(()=>{const q=selectedQuest();return api.claimQuest(id(),q.id,q.stepIndex,q.requirement==='upgrade'?$('questItem').value:undefined);});
 

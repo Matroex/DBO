@@ -22,6 +22,9 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-17 — Claude — zamykanie okna walki kliknięciem poza nim
+- play.mjs: kliknięcie w tło poza oknem walki zamyka je, gdy odtwarzanie jest skończone (w trakcie, jak Esc, nic się nie dzieje); kliknięcie wewnątrz okna, także w ramkę, niczego nie zamyka.
+
 ### 2026-12-17 — Claude — raporty PvP odtwarzają walkę, nowy wzór treningu, limit 12 h
 - Raporty z walk (Poczta → Raporty): kliknięcie raportu otwiera odtwarzanie pojedynku (okno walki), a nie tekst wiadomości. Raport niesie action {type:'battle',battleId,role,result,attacker,defender,enemyIsPlayer} (src/battle/battle-report.mjs); GET /api/v1/characters/:id/mail/:id/battle (mail.mjs mailBattle) oddaje zapis z battle_records tylko adresatowi raportu. Atakujący po lewej, obrońca po prawej, z nickami i avatarami zapamiętanymi w raporcie.
 - PvP z mapy: obrońca dostaje raport zawsze, z dopiskiem (Obrona) zielonym po wygranej, czerwonym po porażce i żółtym po remisie; atakujący tylko po przegranej, z czerwonym (Atak). Raporty areny, turniejów i walk fabularnych też są klikalne (bez dopisku). Treść raportu to krótka zachęta do kliknięcia (pvp-map.mjs, duel-service.mjs skipReport).
