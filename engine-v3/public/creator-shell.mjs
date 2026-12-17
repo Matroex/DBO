@@ -118,7 +118,7 @@ export function createShell({el,shown,definitions,maps,itemArtUrl}){
  add('craftSelect',{art:id=>{const d=find('recipe','smith-crafting')?.data?.[id];return itemArt(d?.outputs?.[0]??d?.output??d?.itemId);},icon:'🔨',replace:true});
  add('techniqueSelect',{art:()=>'/world-editor-art/techniques/fala_uderzeniowa_1.png',icon:'💥',replace:true});
  add('pickupSelect',{art:id=>itemArt(find('pickup',id)?.data.itemId),icon:'📍',replace:true});
- installItemPicker(id=>!!find('item',id),itemArt);
+ installItemPicker(id=>!!find('item',id),itemArt,id=>find('item',id)?.data);
  for(const id of ['newMap','mapId','stepMap','pickupMap'])add(id,{art:mapArt,icon:'🗺️',collapsed:true,title:'Wybierz mapę z obrazków'});
  add('target',{art:targetArt,icon:'🎯',collapsed:true,title:'Wybierz cel z obrazków'});
 

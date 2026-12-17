@@ -21,6 +21,8 @@ test('categories distinguish gear sets and classify modifier items as usable wit
 test('a new non-weapon item can use a PvP slot type and its set is structural',()=>{
  const item={name:'Zbroja',slot:'zbroja',stackable:false,qualityIds:['common']};
  assert.equal(validateItemDefinition({...item,category:'pvp'}).category,'pvp');
- assert.throws(()=>validateItemEdit(item,{...item,category:'pvp'}),/item_structure_conflict/);
+ assert.equal(validateItemEdit(item,{...item,category:'pvp'}).category,'pvp');
+ assert.equal(validateItemEdit(item,{name:'Pas',slot:'quest',stackable:false,qualityIds:['common']}).slot,'quest');
+ assert.throws(()=>validateItemEdit(item,{...item,stackable:true}),/item_structure_conflict/);
  for(const slot of ['quest','uzytkowy','materiał'])assert.throws(()=>validateItemDefinition({...item,slot,category:'pvp'}),/invalid_content_definition/);
 });

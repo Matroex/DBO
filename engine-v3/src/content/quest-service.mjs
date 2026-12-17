@@ -101,6 +101,15 @@ async function checkRequirement(c,p,s,hero){
 export {grant as grantReward};
 async function grant(c,p,reward){
  const {type,amount}=reward;
+ // Doświadczenie jako procent tego, co kosztuje cały bieżący poziom (np. 50% przy 1 000 000 do awansu = 500 000, 1000% = 10 000 000).
+ if(type==='level-exp-pct'){
+  if(!Number.isFinite(amount)||amount<0||amount>1000000)throw Error('quest_reward_unsupported');
+  const {rows:[hero]}=await c.query('SELECT level FROM characters WHERE id=$1',[p.character_id]);
+  const {rows:[def]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id='experience'",[p.revision_id]);
+  const gain=requiredExperience(validateExperienceRules(def?.data),hero.level)*BigInt(Math.round(amount*10000))/1000000n;
+  if(gain>0n)await grantExperience(c,p.character_id,p.revision_id,gain);
+  return;
+ }
  if(type==='missing-exp-pct'){
   if(!Number.isFinite(amount)||amount<0||amount>100)throw Error('quest_reward_unsupported');
   const {rows:[hero]}=await c.query('SELECT level,experience FROM characters WHERE id=$1',[p.character_id]);

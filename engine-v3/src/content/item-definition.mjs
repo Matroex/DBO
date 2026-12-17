@@ -24,10 +24,11 @@ export function validateItemDefinition(d){
  try{validateBonusMap(d.base??{});}catch{throw Error('invalid_content_definition');}
  return structuredClone(d);
 }
-// Structural changes require a dedicated inventory migration, not a balance edit.
+// Rodzaj (slot) i zestaw (PvM/PvP) można zmienić; publikację blokuje audyt, gdy ktoś ma taki przedmiot założony w złym miejscu.
+// Stackowalność i dotychczasowe jakości są stałe, bo zmieniają zawartość plecaków.
 export function validateItemEdit(previous,next){
  validateItemDefinition(next);
- if(!previous||!Array.isArray(previous.qualityIds)||previous.slot!==next.slot||previous.stackable!==next.stackable||(previous.category??'pvm')!==(next.category??'pvm')||!previous.qualityIds.every(q=>next.qualityIds.includes(q)))throw Error('item_structure_conflict');
+ if(!previous||!Array.isArray(previous.qualityIds)||previous.stackable!==next.stackable||!previous.qualityIds.every(q=>next.qualityIds.includes(q)))throw Error('item_structure_conflict');
  return next;
 }
 

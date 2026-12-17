@@ -59,7 +59,7 @@ export function hunterForm(host,data,{items=[],artUrl=()=>null,onChange=()=>{}}=
   }
   if(!quest.pool.length)box.append(el('p','','Nic jeszcze nie wybrano.'));
   const has=id=>quest.pool.some(p=>p.itemId===id);
-  box.append(button('+ Wybierz przedmioty',()=>openItemPicker(items.map(i=>({value:i.id,text:itemName(i)})),art,{multi:true,isChosen:has,choose:id=>{
+  box.append(button('+ Wybierz przedmioty',()=>openItemPicker(items.map(i=>({value:i.id,text:itemName(i)})),art,{definition:id=>items.find(i=>i.id===id)?.data,multi:true,isChosen:has,choose:id=>{
    if(has(id))quest.pool.splice(quest.pool.findIndex(p=>p.itemId===id),1);else quest.pool.push({itemId:id,quantity:1});
    onChange();renderQuests();
   }})));

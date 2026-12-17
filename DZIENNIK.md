@@ -22,6 +22,19 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-17 — Claude — wejścia do dungeonu z ducha, % EXP jako nagroda, zmiana kategorii przedmiotu, kategorie w oknie wyboru przedmiotów
+- Dungeon: dzienny limit = 1 + ranga „Limit wejść do dungeonu” (Rozwój Duchowy) + chipy dungeonEntries (high-tower-dungeon.mjs dungeonEntryLimit); migracja 134 (character_high_tower_entries.used); klient pokazuje X/limit. Wcześniej limit był na stałe 1.
+- Nagroda questa level-exp-pct: % EXP potrzebnego na cały bieżący poziom (np. 1000% = 10 poziomów kosztu); quest-service.mjs grant, walidacja studio-validators.mjs, kreator (world-editor-content.mjs, content-studio.mjs), opis w grze (play.mjs).
+- Kreator, Przedmioty: pole Kategoria przedmiotu (slot) i zestaw PvM/PvP można zmieniać także dla zapisanych przedmiotów (item-definition.mjs validateItemEdit nie blokuje już slotu i kategorii; stackowalność nadal stała). Publikację blokuje audyt (studio-runtime-compatibility.mjs), gdy ktoś ma przedmiot założony w złym miejscu.
+- Okno wyboru przedmiotów (creator-gallery.mjs openItemPicker): lista kategorii (Wyposażenie PvM, Ekwipunek PvP, Materiały, Misja, Użytkowe, Tytuły, Inne) z licznikami, działa z wyszukiwarką; dotyczy też tabel łupów. Uwaga dla ChatGPT: nowe materiały (migracja 133) pojawiają się w kategorii Materiały po slocie materiał.
+- Testy: npm test, grupy DB z CI, nowe testy dungeon-entries-db i level-exp-reward-db.
+
+### 2026-12-17 — ChatGPT — grafiki medali i 100 materiałów
+- Enginev3, niezacommitowane. Wdrożenie tylko w lokalnym Dockerze. Na serwer graczy potrzebna też migracja 133_materials_medal_art.sql.
+- 100 pospolitych materiałów bez źródeł i 100 PNG medali w assets/items. Grafiki stopni powiązane z ID medalu, bez zmian progów, bonusów i aktywności. Wcześniej wybrane grafiki mają pierwszeństwo.
+- public/play.mjs, engine-atlas.css, medal-aura-4.png i medal-aura-5.png, src/server.mjs. Zdobyte medale pod Mocą w obu profilach, animacje rang 4–5 z obsługą ograniczenia ruchu.
+- Sprawdzone 587 testów, migracje 001–133 na oddzielnej bazie, Edge na koncie testowym (0/10/20 medali, awans, 375–1544 px, ekwipunek i kreator). Po wdrożeniu lokalnym sprawdzono 202 grafiki i gotowość API. Dziesięć nieaktywnych medali nadal wymaga konfiguracji.
+
 ### 2026-12-17 — Claude — pilot dotykowy (telefon): 4 duże strzałki, skosy, przycisk E
 - public/play.html #movementPad: siatka 3×3 (↑ ← → ↓ duże, ↖ ↗ ↙ ↘ małe) i okrągły przycisk E po prawej (interakcja: NPC, quest, portal, łup, jak klawisz E). Skosy to dwa kierunki naraz (play.mjs walkFromInput). Style na końcu engine-atlas.css; na komputerze z myszką pilot nadal ukryty. Ruchu nie dało się sprawdzić w podglądzie (mapa laboratoryjna bez zatwierdzonej geometrii), wygląd sprawdzony w widoku 375 px.
 

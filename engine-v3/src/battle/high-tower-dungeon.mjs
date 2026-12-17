@@ -2,6 +2,9 @@ import {dailyTimeZone} from '../content/daily-rules.mjs';
 import {worldMobStats} from '../../dist/domain/world-mob.js';
 import {enemyInterval} from '../../dist/domain/world-clock.js';
 import {worldEnemyState} from './world-enemy.mjs';
+import {loadSpiritBonuses} from '../character/spirit.mjs';
+import {loadPlayerSnapshot} from './player-snapshot.mjs';
+import {sumEquipment} from '../../dist/domain/equipment-bonuses.js';
 
 export const highTowerDungeon={id:'mountainlake:dungeon',mapId:'mountainLake',mode:'dungeon',name:'Wyzwanie Wysokiej Wieży'};
 export const manualHighTowerDungeonId='mountainlake:dungeon-manual';
@@ -23,17 +26,26 @@ export async function hasDungeonCatalog(c,revisionId=null){
  return row.available===4;
 }
 
-export async function dungeonEntriesRemaining(c,characterId){
- const {rowCount}=await c.query('SELECT 1 FROM character_high_tower_entries WHERE character_id=$1 AND entry_day=(clock_timestamp() AT TIME ZONE $2)::date',[characterId,dailyTimeZone]);
- return rowCount?0:1;
+// Dzienny limit: 1 + rangi „Limit wejść do dungeonu” z Rozwoju Duchowego + dodatkowe wejścia z chipów/planów (dungeonEntries).
+export async function dungeonEntryLimit(c,characterId,revisionId=null){
+ const revision=revisionId??(await c.query("SELECT id FROM content_revisions WHERE status='published'")).rows[0]?.id;
+ const spirit=(await loadSpiritBonuses(c,characterId)).dungeon;
+ const gear=revision?Math.trunc(Number(sumEquipment((await loadPlayerSnapshot(c,characterId,revision)).equipment,['dungeonEntries']))||0):0;
+ return 1+spirit+Math.max(0,gear);
 }
 
-export async function reserveDungeonEntry(c,characterId){
+export async function dungeonEntriesRemaining(c,characterId,revisionId=null){
+ const limit=await dungeonEntryLimit(c,characterId,revisionId);
+ const {rows:[row]}=await c.query('SELECT used FROM character_high_tower_entries WHERE character_id=$1 AND entry_day=(clock_timestamp() AT TIME ZONE $2)::date',[characterId,dailyTimeZone]);
+ return {entriesRemaining:Math.max(0,limit-(row?.used??0)),entryLimit:limit};
+}
+
+export async function reserveDungeonEntry(c,characterId,revisionId=null){
  const {rows:[character]}=await c.query('SELECT level FROM characters WHERE id=$1',[characterId]);
  if(character.level<dungeonMinimumLevel)throw Error('dungeon_level_required');
  const saved=await c.query(
-  'INSERT INTO character_high_tower_entries(character_id,entry_day) VALUES($1,(clock_timestamp() AT TIME ZONE $2)::date) ON CONFLICT DO NOTHING RETURNING character_id',
-  [characterId,dailyTimeZone]
+  'INSERT INTO character_high_tower_entries(character_id,entry_day,used) VALUES($1,(clock_timestamp() AT TIME ZONE $2)::date,1) ON CONFLICT(character_id,entry_day) DO UPDATE SET used=character_high_tower_entries.used+1 WHERE character_high_tower_entries.used<$3 RETURNING used',
+  [characterId,dailyTimeZone,await dungeonEntryLimit(c,characterId,revisionId)]
  );
  if(!saved.rowCount)throw Error('dungeon_daily_limit');
 }

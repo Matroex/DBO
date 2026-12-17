@@ -70,7 +70,7 @@ const creator=createCreatorTools({el,root,request,run:fn=>run(fn),status:s=>stat
 });
 const mutable=()=>editable()&&working&&!busy&&!rawDirty;
 const blankStep=mapId=>({mapId,dialog:'',button:'Dalej',requirement:'none',target:'',count:1,rewards:[]});
-const rewardTypes=['none','item','stat-all','stat-defense','exp','gold','premium','technique-damage-pct','missing-exp-pct','max-hp','max-ki','attack-speed-pct','dragon-coins','stat-ki','stat-strength','stat-speed','stat-endurance','stat-intelligence','technique-unlock'];
+const rewardTypes=['none','item','stat-all','stat-defense','exp','gold','premium','technique-damage-pct','missing-exp-pct','level-exp-pct','max-hp','max-ki','attack-speed-pct','dragon-coins','stat-ki','stat-strength','stat-speed','stat-endurance','stat-intelligence','technique-unlock'];
 function changed(){el('auditPanel').hidden=true;dirty=true;el('raw').value=JSON.stringify(working.steps[index],null,2);controls();}
 function field(parent,label,value,change,{numeric=false,choices=null,list=null}={}){
  const wrap=document.createElement('label');wrap.textContent=label;
@@ -679,8 +679,8 @@ function itemControls(){
  const locked=busy||!editable()||!itemWorking;
  for(const id of ['itemSearch','itemFilter','itemState','itemSelect'])el(id).disabled=busy;
  el('itemNew').disabled=el('titleNew').disabled=busy||!editable();
- el('editItemCategory').disabled=locked||!!itemSelected;
- for(const id of ['editItemId','editItemName','editItemSlot','editItemStack','editItemLevel','editItemRace','editItemImage','editItemDescription','editItemSell','editItemSellable','editItemDefaultQuality','editItemBonusKey','editItemAddBonus','editTitleColor'])el(id).disabled=locked||(['editItemId','editItemSlot','editItemStack'].includes(id)&&!!itemSelected);
+ el('editItemCategory').disabled=locked;
+ for(const id of ['editItemId','editItemName','editItemSlot','editItemStack','editItemLevel','editItemRace','editItemImage','editItemDescription','editItemSell','editItemSellable','editItemDefaultQuality','editItemBonusKey','editItemAddBonus','editTitleColor'])el(id).disabled=locked||(['editItemId','editItemStack'].includes(id)&&!!itemSelected);
  for(const input of el('editItemQualities').querySelectorAll('input'))input.disabled=locked||input.dataset.fixed==='true';
  for(const input of el('editItemBonuses').querySelectorAll('input,button'))input.disabled=locked;
  el('itemArtFile').disabled=locked;el('itemArtUpload').disabled=locked;el('itemArtSearch').disabled=busy;for(const button of el('itemArtGrid').querySelectorAll('button'))button.disabled=locked;
@@ -706,7 +706,7 @@ el('itemNew').onclick=()=>{
 for(const [id,key] of [['editItemName','name'],['editItemSlot','slot'],['editItemStack','stackable'],['editItemLevel','requiredLevel'],['editItemImage','image'],['editItemDescription','description'],['editItemDefaultQuality','defaultQualityId']])el(id).oninput=()=>{
  if(!itemWorking)return;const input=el(id);const value=key==='stackable'?input.value==='true':key==='requiredLevel'?input.valueAsNumber:input.value;
  if(!value&&['requiredRace','image','description'].includes(key))delete itemWorking[key];else itemWorking[key]=value;
- if(!itemSelected&&(!isEquipmentSlot(itemWorking.slot)||itemWorking.stackable))delete itemWorking.category;
+ if(!isEquipmentSlot(itemWorking.slot)||itemWorking.stackable)delete itemWorking.category;
  itemChanged();
 };
 el('editItemRace').onchange=()=>{
@@ -718,7 +718,7 @@ el('editItemRace').onchange=()=>{
  renderItemEditor();itemChanged();
 };
 el('editItemCategory').onchange=()=>{
- if(!itemWorking||itemSelected)return;
+ if(!itemWorking)return;
  if(el('editItemCategory').value==='pvp')itemWorking.category='pvp';else delete itemWorking.category;
  itemChanged();
 };

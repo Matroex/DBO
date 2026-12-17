@@ -1,6 +1,7 @@
 // Galerie z obrazkami dla Panelu Twórcy i kreatora map. Galeria tylko steruje istniejącym
 // polem (select albo input z listą), więc logika edytorów zostaje bez zmian.
 import {editorArtUrl,renderMapPreview} from '/world-editor-canvas.mjs';
+import {itemCategories,itemCategoryLabels} from '/item-categories.mjs';
 
 export const artUrl=editorArtUrl;
 export const defaultPortrait='/engine-art/ui/moby/przeciwnik-domyslny.webp';
@@ -31,6 +32,7 @@ const pickerCss=`
 /* Nie <header>: edytor map w kreatorze ukrywa wszystkie nagłówki. */
 .item-picker .picker-head{display:flex;gap:8px;align-items:center}
 .item-picker .picker-head input{flex:1;min-width:0}
+.item-picker .picker-head select{max-width:42%}
 .item-picker .pic-grid{grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:max-content;max-height:none;flex:1;min-height:0}
 `;
 function installCss(){
@@ -138,16 +140,21 @@ function itemOptions(control,isItem){
  return items&&filled.length-items<=2?options.filter(o=>o.value!==''||!/^Wybierz/.test(o.text)):null;
 }
 // isChosen/choose decydują o polu; multi zostawia okno otwarte i przełącza zaznaczenia.
-export function openItemPicker(options,art,{isChosen,choose,multi=false}){
+// definition(id) → dane przedmiotu; z nią okno ma listę kategorii (materiały, PvM, PvP, użytkowe, misja, tytuły).
+const pickerCategories={...itemCategoryLabels,title:'Tytuły'};
+const pickerCategoriesOf=(id,data)=>data?.slot==='tytul'?['title']:itemCategories(id,data??{});
+export function openItemPicker(options,art,{isChosen,choose,multi=false,definition=null}){
  installCss();
  const dialog=document.createElement('dialog'),body=document.createElement('div'),head=Object.assign(document.createElement('div'),{className:'picker-head'}),grid=document.createElement('div');
  dialog.className='item-picker';grid.className='pic-grid';dialog.setAttribute('aria-label','Wybierz przedmiot');
  const search=Object.assign(document.createElement('input'),{type:'search',placeholder:'Szukaj przedmiotu po nazwie…',autofocus:true});
  search.setAttribute('aria-label','Szukaj przedmiotu');
  const close=Object.assign(document.createElement('button'),{type:'button',textContent:multi?'Gotowe':'Zamknij',onclick:()=>dialog.close()});
+ const category=document.createElement('select');category.setAttribute('aria-label','Kategoria przedmiotów');
  const tiles=options.map(option=>{
   const button=document.createElement('button');button.type='button';button.dataset.value=option.value;button.title=option.text||option.value;
   button.setAttribute('aria-pressed',String(isChosen(option.value)));
+  button.dataset.categories=definition?pickerCategoriesOf(option.value,definition(option.value)).join(' '):'';
   button.append(picture(art(option.value),'📦'),Object.assign(document.createElement('span'),{textContent:caption(option.text||option.value)}));
   button.onclick=()=>{
    if(!multi)dialog.close();
@@ -157,25 +164,30 @@ export function openItemPicker(options,art,{isChosen,choose,multi=false}){
   return button;
  });
  const empty=Object.assign(document.createElement('p'),{textContent:'Nie ma takiego przedmiotu.'});
+ if(definition){
+  const counts=new Map();for(const t of tiles)for(const c of (t.dataset.categories||'other').split(' '))counts.set(c,(counts.get(c)??0)+1);
+  category.append(new Option('Wszystkie kategorie ('+tiles.length+')',''));
+  for(const [id,label] of Object.entries({...pickerCategories,other:'Inne'}))if(counts.has(id))category.append(new Option(label+' ('+counts.get(id)+')',id));
+ }
  const filter=()=>{
-  const query=fold(search.value.trim()),found=tiles.filter(t=>fold(t.title+' '+t.dataset.value).includes(query));
+  const query=fold(search.value.trim()),chosen=category.value,found=tiles.filter(t=>fold(t.title+' '+t.dataset.value).includes(query)&&(!chosen||(t.dataset.categories||'other').split(' ').includes(chosen)));
   grid.replaceChildren(...(found.length?found:[empty]));
  };
- search.oninput=filter;
+ search.oninput=filter;category.onchange=filter;
  // Enter wybiera pierwszy wynik.
  search.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();grid.querySelector('button')?.click();}};
- head.append(search,close);body.append(head,grid);dialog.append(body);
+ head.append(search,...(definition?[category]:[]),close);body.append(head,grid);dialog.append(body);
  dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});
  dialog.addEventListener('close',()=>dialog.remove());
  document.body.append(dialog);filter();dialog.showModal();
  grid.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'center'});
 }
-export function installItemPicker(isItem,art){
+export function installItemPicker(isItem,art,definition=null){
  const intercept=e=>{
   const control=e.target.closest?.('select,input');
   const options=control&&itemOptions(control,isItem);
   if(!options)return;
-  e.preventDefault();openItemPicker(options,art,{isChosen:value=>value===control.value,choose:value=>{
+  e.preventDefault();openItemPicker(options,art,{definition,isChosen:value=>value===control.value,choose:value=>{
    if(control.value===value)return;
    control.value=value;
    control.dispatchEvent(new Event('input',{bubbles:true}));control.dispatchEvent(new Event('change',{bubbles:true}));

@@ -30,7 +30,7 @@ export async function buildWorldStart(c,{characterId,encounterId},now=Date.now()
  if(dungeon){
   await requireEncounterAccess(c,characterId,e,{loadMap});
   if(!await hasDungeonCatalog(c,revisionId))throw Error('encounter_access_denied');
-  await reserveDungeonEntry(c,characterId);
+  await reserveDungeonEntry(c,characterId,revisionId);
  }else if(enforceAccess)for(const {enemy} of group)await requireEncounterAccess(c,characterId,enemy,{loadMap});
  const dungeonWaves=dungeon&&!manualDungeon?await loadDungeonWaves(c,revisionId,clockRules):null;
  const settings=await loadWorldSettings(c,characterId);
