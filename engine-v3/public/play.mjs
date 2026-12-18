@@ -253,6 +253,17 @@ for(const [key,label] of Object.entries(guildTabLabels)){
  $('guildTabs').append(button);
 }
 // Odliczanie do końca aktywnych wojen; po zerze odświeżamy dane gildii (serwer sam zamyka wojnę i liczy wynik).
+// Panel Ekonomia odświeża się sam co 2,5 s (kto stoi na której planecie, kto jest gotowy), bez przeładowania gry.
+async function refreshTeleport(){
+ const character=id();if(!character||busy||currentPage!=='guild'||guildTab!=='economy'||!guildData?.guild)return;
+ try{
+  const teleport=await api.guildTeleport(character);
+  if(character!==id()||currentPage!=='guild'||guildTab!=='economy'||busy||!guildData?.guild)return;
+  if(JSON.stringify(teleport)===JSON.stringify(guildData.teleport))return;
+  guildData.teleport=teleport;renderGuild();
+ }catch{}
+}
+setInterval(()=>void refreshTeleport(),2500);
 setInterval(()=>{
  let ended=false;
  for(const el of document.querySelectorAll('.dbi-war-left')){
@@ -289,8 +300,8 @@ async function refreshGuild(force=false){
   const [{guild,creationCosts},{invites,outgoing}]=await Promise.all([api.guild(character),api.guildInvites(character)]);
   const data={guild,creationCosts,invites:invites??[],outgoing:outgoing??[]};
   if(guild&&current()){
-   const [{members},notes,{economy},{activity},wars]=await Promise.all([api.guildMembers(character),api.guildNotes(character),api.guildEconomy(character),api.guildActivity(character),api.guildWars(character).catch(()=>null)]);
-   Object.assign(data,{members,notes,economy,activity,wars});
+   const [{members},notes,{economy},{activity},wars,teleport]=await Promise.all([api.guildMembers(character),api.guildNotes(character),api.guildEconomy(character),api.guildActivity(character),api.guildWars(character).catch(()=>null),api.guildTeleport(character).catch(()=>null)]);
+   Object.assign(data,{members,notes,economy,activity,wars,teleport});
   }
   if(!current())return;
   $('guildStatus').textContent='';
@@ -322,8 +333,14 @@ const fileToBase64=async file=>{const bytes=new Uint8Array(await file.arrayBuffe
 // createImageBitmap zamiast <img src=blob:>, bo polityka bezpieczeństwa strony nie przepuszcza adresów blob: dla obrazków.
 const imageSize=async file=>{const bitmap=await createImageBitmap(file);const size={width:bitmap.width,height:bitmap.height};bitmap.close();return size;};
 const guildArtErrors={guild_art_size:'Zły rozmiar obrazu. Sprawdź wymagane wymiary przy tej grafice.',invalid_guild_art:'To nie jest poprawny plik PNG (bez przeplotu, do 3 MB).',guild_forbidden:'Brak uprawnień do zmiany grafik gildii.'};
+const teleportErrors={guild_forbidden:'Brak uprawnienia „Teleportacja”.',teleport_limit:'Przekroczony limit Kapsuły teleportacyjnej.',teleport_not_ready:'Ktoś z wybranych wyłączył tryb gotowości.',planet_unknown:'Nieznana planeta.'};
 const guildActions={
+ rerender:()=>renderGuild(),
+ notice:(message,failure)=>showGuildMessage(message,failure),
  profile:characterId=>void openProfile(characterId),
+ teleportReady:on=>{if(!busy)void guildAction(c=>api.changeGuildTeleport(c,{action:'ready',on}),on?'Tryb gotowości włączony.':'Tryb gotowości wyłączony.');},
+ teleportSend:(planetId,characterIds)=>busy?false:guildAction(c=>api.changeGuildTeleport(c,{action:'send',planetId,characterIds}),'Wysłano członków na planetę.',teleportErrors),
+ teleportRecall:()=>{if(!busy)void guildAction(c=>api.changeGuildTeleport(c,{action:'recall'}),'Wojownicy wracają na swoje miejsca.',teleportErrors);},
  cancelInvite:characterId=>{if(!busy)void guildAction(c=>api.changeGuildInvite(c,'cancel',characterId),'Anulowano zaproszenie.',{invite_missing:'To zaproszenie już nie istnieje.',guild_forbidden:'Brak uprawnienia do anulowania zaproszeń.'});},
  uploadArt:async(kind,file)=>{
   if(busy)return;

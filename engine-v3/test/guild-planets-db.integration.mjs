@@ -1,0 +1,67 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import pg from 'pg';
+import {AuthService} from '../src/auth/service.mjs';
+import {CharacterService} from '../src/character/service.mjs';
+import {changeGuildTeleport,guildTeleportView,lastTeleportReset,nextPayout,conquestPlanets,planetMapId} from '../src/character/guild-planets.mjs';
+import {createPublishedWorldCatalog} from '../src/battle/world-published-catalog.mjs';
+test('reset time is every second day at 20:00 Warsaw and payout every day at 20:00',()=>{
+ const reset=t=>new Date(lastTeleportReset(Date.parse(t))).toISOString();
+ // Dni 17 i 19 grudnia 2026 mają parzysty numer dnia epoki (dni resetu); 18 i 20 nieparzysty. Zimą 20:00 w Warszawie to 19:00 UTC.
+ assert.equal(reset('2026-12-17T20:00:00Z'),'2026-12-17T19:00:00.000Z');
+ assert.equal(reset('2026-12-18T18:59:00Z'),'2026-12-17T19:00:00.000Z');
+ assert.equal(reset('2026-12-18T19:30:00Z'),'2026-12-17T19:00:00.000Z');
+ assert.equal(reset('2026-12-19T19:00:00Z'),'2026-12-19T19:00:00.000Z');
+ assert.equal(new Date(nextPayout(Date.parse('2026-12-18T18:00:00Z'))).toISOString(),'2026-12-18T19:00:00.000Z');
+ assert.equal(new Date(nextPayout(Date.parse('2026-12-18T19:00:00Z'))).toISOString(),'2026-12-19T19:00:00.000Z');
+});
+test('guild members can be sent to a planet within the capsule limit and recalled to where they were',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ try{
+  const auth=new AuthService(pool),chars=new CharacterService(pool),suffix=Date.now().toString(36);
+  const make=async login=>{const account=await auth.register(login+suffix,'test-password');return {account,hero:await chars.create(account.id,{name:login+' '+suffix,raceId:'saiyan'})};};
+  const leader=await make('gp_l'),plain=await make('gp_p'),a=await make('gp_a'),b=await make('gp_b'),c3=await make('gp_c');
+  const {rows:[guild]}=await pool.query("INSERT INTO guilds(name,tag,leader_id) VALUES($1,$2,$3) RETURNING id",['Planetarna '+suffix,'P'+suffix.slice(-3).toUpperCase(),leader.hero.id]);
+  for(const who of [leader,plain,a,b,c3])await pool.query('INSERT INTO guild_members(guild_id,character_id) VALUES($1,$2)',[guild.id,who.hero.id]);
+  for(const who of [leader,plain,a,b,c3])await pool.query("UPDATE character_world_location SET map_id='laguna',position_x=100,position_y=120 WHERE character_id=$1",[who.hero.id]);
+  const view=who=>guildTeleportView(pool,who.account.id,who.hero.id);
+  const act=(who,input)=>changeGuildTeleport(pool,who.account.id,who.hero.id,input);
+  // Widok: 13 planet, nikt nie jest gotowy, limit bazowy 2, uprawnienie ma tylko przywódca.
+  let v=await view(leader);
+  assert.equal(v.planets.length,conquestPlanets.length);assert.equal(v.limit,2);assert.equal(v.canTeleport,true);assert.deepEqual(v.candidates,[]);
+  assert.equal((await view(plain)).canTeleport,false);
+  // Gotowość: włącza się samemu, tylko włączeni trafiają na listę do wysłania.
+  for(const who of [a,b,c3])await act(who,{action:'ready',on:true});
+  v=await view(leader);assert.equal(v.candidates.length,3);assert.ok(v.candidates.every(x=>x.planetId===null));
+  await act(c3,{action:'ready',on:false});assert.equal((await view(leader)).candidates.length,2);
+  // Wysyłanie: brak prawa, zbyt wielu naraz, niegotowy, nieznana planeta.
+  await assert.rejects(act(plain,{action:'send',planetId:'ziemia',characterIds:[a.hero.id]}),/guild_forbidden/);
+  await act(c3,{action:'ready',on:true});
+  await assert.rejects(act(leader,{action:'send',planetId:'ziemia',characterIds:[a.hero.id,b.hero.id,c3.hero.id]}),/teleport_limit/);
+  await act(c3,{action:'ready',on:false});
+  await assert.rejects(act(leader,{action:'send',planetId:'ziemia',characterIds:[a.hero.id,plain.hero.id]}),/teleport_not_ready/);
+  await assert.rejects(act(leader,{action:'send',planetId:'nibiru',characterIds:[a.hero.id]}),/planet_unknown/);
+  // Kapsuła podnosi limit o poziom obiektu.
+  await pool.query("UPDATE guilds SET buildings=jsonb_set(COALESCE(buildings,'{}'::jsonb),'{capsule}','1') WHERE id=$1",[guild.id]);
+  assert.equal((await view(leader)).limit,3);
+  const sent=await act(leader,{action:'send',planetId:'ziemia',characterIds:[a.hero.id,b.hero.id]});
+  assert.equal(sent.moved.length,2);
+  const at=async who=>(await pool.query('SELECT map_id,position_x FROM character_world_location WHERE character_id=$1',[who.hero.id])).rows[0];
+  assert.equal((await at(a)).map_id,planetMapId('ziemia'));
+  v=await view(leader);
+  assert.equal(v.occupants.ziemia.length,2);assert.equal(v.planets.find(p=>p.id==='ziemia').mine,2);
+  assert.deepEqual(v.candidates.map(x=>x.planetId),['ziemia','ziemia']);
+  // Przesunięcie z planety na planetę nie nadpisuje miejsca powrotu.
+  await act(leader,{action:'send',planetId:'namek',characterIds:[a.hero.id]});
+  assert.equal((await pool.query('SELECT origin_map_id FROM planet_presence WHERE character_id=$1',[a.hero.id])).rows[0].origin_map_id,'laguna');
+  // Powrót: tylko z prawem, każdy wraca tam, skąd go wysłano.
+  await assert.rejects(act(plain,{action:'recall'}),/guild_forbidden/);
+  assert.equal((await act(leader,{action:'recall'})).moved.length,2);
+  assert.deepEqual(await at(a),{map_id:'laguna',position_x:100});
+  assert.equal((await pool.query('SELECT count(*)::int AS n FROM planet_presence')).rows[0].n,0);
+  // Mapy planet są wbudowane w katalog i mają zatwierdzoną geometrię z obramowaniem.
+  const catalog=createPublishedWorldCatalog(pool,async()=>({version:2,maps:[]}));
+  const map=await catalog.loadMapWithGeometry(null,planetMapId('vegeta'));
+  assert.equal(map.name,'Vegeta');assert.equal(map.geometry.complete,true);assert.equal(map.geometry.blocked.length,4);assert.equal(map.sizeX,8);
+ }finally{await pool.end();}
+});

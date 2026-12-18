@@ -1,3 +1,4 @@
+import {planetMaps} from '../character/guild-planets.mjs';
 import {withLegacyMapArt} from './world-legacy-art.mjs';
 import {validateEditableWorld} from './world-map-editor.mjs';
 
@@ -24,9 +25,12 @@ export function createPublishedWorldCatalog(pool,initial){
   const row=await readActiveWorldPublication(c??pool),id=keyOf(row);
   const snapshot=validateEditableWorld(row?.snapshot??await initial());
   const maps=new Map(snapshot.maps.map(({geometry,...map})=>[map.id,{map:withLegacyMapArt(map),geometry}]));
+  // Planety podboju są wbudowane w kod: nie należą do edytora ani do publikacji świata i zawsze mają zatwierdzoną geometrię.
+  const builtIn=new Set();
+  for(const planet of planetMaps()){maps.set(planet.map.id,{map:withLegacyMapArt(planet.map),geometry:planet.geometry});builtIn.add(planet.map.id);}
   const geometryFor=id=>{
    const g=maps.get(id)?.geometry;
-   return g?{...structuredClone(g),complete:row?(row.approved_map_ids??[]).includes(id):g.complete===true}:null;
+   return g?{...structuredClone(g),complete:builtIn.has(id)||(row?(row.approved_map_ids??[]).includes(id):g.complete===true)}:null;
   };
   const next={
    loadMaps:async()=>structuredClone([...maps.values()].map(v=>v.map)),

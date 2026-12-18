@@ -48,6 +48,8 @@ export class TravelService{
    await settleSpiritJob(c,characterId,{onlyExpired:true});
    const busy=await c.query("SELECT 1 FROM active_world_battles WHERE character_id=$1 AND status='running' UNION ALL SELECT 1 FROM training_jobs WHERE character_id=$1 AND status='active'",[characterId]);
    if(busy.rowCount)throw Error('travel_busy');
+   // Z planety podboju wraca się tylko przez panel Ekonomia gildii.
+   if((await c.query('SELECT 1 FROM planet_presence WHERE character_id=$1',[characterId])).rowCount)throw Error('travel_busy');
    const state=await this.view(c,characterId);
    if(!state.unlocked)throw Error('travel_locked');
    if(!state.current)throw Error('world_position_missing');

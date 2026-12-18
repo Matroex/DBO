@@ -22,6 +22,14 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-18 — Claude — podbój planet, etap 1: Ekonomia gildii, kapsuła, teleport i 13 map planet
+- Migracja 148: prawo „Teleportacja” (guild_members.permissions), tabele guild_teleport_ready (tryb gotowości) i planet_presence (skąd wysłano postać), nowy obiekt gildyjny Kapsuła teleportacyjna (budynek capsule, koszt 20 jak inne, każdy poziom +1 do limitu, bazowo 2) w opublikowanych zasadach gildii.
+- src/character/guild-planets.mjs: lista 13 planet do podboju (nazwy, wartości w Zeni, pozycje w panelu, kolory), wbudowane mapy 8×8 z obramowaniem blokującym (bez portali), API GET/POST /guild/teleport: ready, send (wymaga prawa i gotowości, limit kapsuły), recall (wszyscy wracają tam, skąd wysłano). Tryb gotowości kasuje się wspólnie co drugi dzień o 20:00 czasu polskiego.
+- Mapy planet są wbudowane w katalog (world-published-catalog.mjs), nie w edytor map ani w publikację świata, więc nie ruszają świata z kreatora. Grafiki podłoża generuje tools/make-planet-art.mjs do assets/world/planets/. Podróż chmurką nie wyciąga z planety (travel.mjs).
+- Panel Ekonomia (guild-view.mjs): planety z wartościami, Spis planet, Wojownicy na planecie, Członkowie do wysłania, Kapsuła; odświeża się sam co 2,5 s. Odliczanie do 20:00 w nagłówku planet. Etap 2 (Atakuj, kontrola planet, walka sumą statystyk, wypłata o 20:00) jeszcze nie zrobiony.
+- Test guild-planets-db.integration.mjs dopisany do grupy w engine-v3-db.yml.
+- Wygląd panelu planet (druga runda): rozrzucone pozycje, własne grafiki planet i tło drogi mlecznej generowane skryptem tools/make-planet-art.mjs (assets/world/planets/icon-*.png i space.png, serwowane przez /engine-art/world/...), dymek doklejony do planety z wartością i miejscem na logo i skrót kontrolującej gildii ([----] gdy nikt; kontroler wypełni etap 2), zegar aktualnego czasu polskiego w nagłówku (czcionka monospace), Spis planet bez słowa „wartość”.
+
 ### 2026-12-18 — Claude — zaproszenia do gildii: profil, anulowanie, raport w poczcie
 - Zakładka Zaproszenia: nick zaproszonej postaci otwiera jej profil, obok jest ✕ anulujące zaproszenie (przywódca albo prawo rekrutacji; nowa akcja cancel w guild-invites.mjs, wpis w aktywności invite_cancel). Zaproszony znika z listy.
 - Zaproszenie wysyła zaproszonej postaci raport w Poczcie (action type guild_invite, guildId). Kliknięcie raportu przenosi do zakładki Gildia z Akceptuj/Odrzuć (play.mjs). Raport znika, gdy zaproszenie przestaje obowiązywać (anulowane, odrzucone, przyjęte). Odrzucenie usuwa zaproszenie także z listy zaproszonych w gildii.

@@ -1,6 +1,6 @@
 import {settleSpiritJob} from './spirit-session.mjs';
 import {recordGuildActivity} from './guild-activity.mjs';
-const rights=['grant','notes','upgrade','group','war','recruit','manage'];
+const rights=['grant','notes','upgrade','group','war','recruit','manage','teleport'];
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export async function changeGuildMember(pool,accountId,id,input){
  if(typeof id!=='string'||!uuid.test(id)||!input||!['leave','kick','promote','permissions'].includes(input.action))throw Error('invalid_request');

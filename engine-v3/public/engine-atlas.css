@@ -5518,3 +5518,43 @@ body .item-tooltip,body .item-actions{z-index:2147482000}
 .dbi-guild-invited{display:flex;align-items:center;gap:10px;margin:6px 0}
 .dbi-guild-invite-x{padding:2px 9px;font:700 14px 'Segoe UI',sans-serif;line-height:1.2;color:#ffd7d0;background:linear-gradient(180deg,#7a2a20,#4a160f);border:1px solid #c9604c;border-radius:5px;cursor:pointer}
 .dbi-guild-invite-x:hover{filter:brightness(1.25);border-color:#ff9a8a}
+/* Ekonomia gildii: planety do podboju. Ogólny styl przycisków gildii ma wysoką specyficzność, więc kluczowe właściwości są z !important. */
+.dbi-eco-bar{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:12px 28px;margin-bottom:14px;color:#c9dbe8;font:700 13px Georgia,serif}
+.dbi-eco-mode{display:inline-flex;align-items:center;gap:10px}
+.dbi-eco-toggle,.dbi-eco-send,.dbi-eco-actions button{padding:5px 14px!important;font:700 12px Georgia,serif!important;color:#fff2da!important;background:linear-gradient(180deg,#d98d35,#a55418 82%,#8d4510)!important;border:1px solid #ffb44f!important;border-radius:5px!important;cursor:pointer}
+.dbi-eco-toggle{background:linear-gradient(180deg,#3b4a5b,#243140)!important;border-color:#6d8197!important;color:#c9dbe8!important;min-width:96px}
+.dbi-eco-toggle.on{background:linear-gradient(180deg,#3aa564,#1f7340)!important;border-color:#7be0a0!important;color:#f2fff6!important}
+.dbi-eco-send[disabled]{opacity:.45;cursor:not-allowed}
+.dbi-eco-grid{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr) minmax(0,1fr);grid-template-areas:"map list war" "map cand cap";gap:12px;align-items:start}
+.dbi-eco-panel{border:1px solid #95663c;border-radius:8px;background:rgba(6,19,39,.6);overflow:hidden;min-width:0}
+.dbi-eco-panel:nth-child(1){grid-area:map}.dbi-eco-panel:nth-child(2){grid-area:list}.dbi-eco-panel:nth-child(3){grid-area:war}.dbi-eco-panel:nth-child(4){grid-area:cand}.dbi-eco-panel:nth-child(5){grid-area:cap}
+.dbi-eco-panel>header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 10px;padding:9px 12px;background:linear-gradient(180deg,#1d3a58,#122941);border-bottom:2px solid #95663c;color:#ffd085;font:700 14px Georgia,serif}
+.dbi-eco-panel>header small{flex-basis:100%;color:#b9c9d8;font:700 12px Georgia,serif}
+.dbi-payout-left,.dbi-eco-count{color:#8fd3ff;font-variant-numeric:tabular-nums}
+.dbi-eco-body{padding:8px 10px;max-height:280px;overflow:auto;min-height:90px}
+.dbi-eco-panel:nth-child(1) .dbi-eco-body{padding:0;max-height:none;overflow:hidden}
+.dbi-eco-panel:nth-child(2) .dbi-eco-body{max-height:640px}
+.dbi-eco-map{position:relative;height:730px;background:#050b17 url('/engine-art/world/planets/space.png') center/cover no-repeat}
+.dbi-eco-planet{position:absolute;display:flex!important;flex-direction:column;align-items:center;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important;cursor:pointer;color:#e8d6b8!important;transform:translate(-50%,-40px);font:inherit!important}
+.dbi-eco-orb{width:80px;height:80px;display:block;filter:drop-shadow(0 0 9px rgba(150,190,255,.4));transition:transform .15s}
+.dbi-eco-planet:hover .dbi-eco-orb,.dbi-eco-planet.selected .dbi-eco-orb{transform:scale(1.1)}
+.dbi-eco-value{position:relative;display:block;margin-top:-12px;min-width:116px;padding:5px 9px 4px;background:linear-gradient(180deg,rgba(16,32,56,.94),rgba(6,14,28,.94));border:1px solid #95663c;border-radius:6px;text-align:center;font:700 11px Georgia,serif}
+.dbi-eco-value::before{content:'';position:absolute;left:50%;top:-6px;width:9px;height:9px;background:#10203a;border-left:1px solid #95663c;border-top:1px solid #95663c;transform:translateX(-50%) rotate(45deg)}
+.dbi-eco-value b{display:block;font:700 12px Georgia,serif;color:#ffe2ad}
+.dbi-eco-planet:hover .dbi-eco-value,.dbi-eco-planet.selected .dbi-eco-value{border-color:#ffb44f;box-shadow:0 0 14px rgba(255,180,79,.55)}
+.dbi-eco-planet:hover .dbi-eco-value::before,.dbi-eco-planet.selected .dbi-eco-value::before{border-color:#ffb44f}
+.dbi-eco-line{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:3px}
+.dbi-eco-gain{display:inline-flex;align-items:center;gap:3px;color:#ffd085}
+.dbi-eco-gain img,.dbi-eco-name img{width:13px;height:13px}
+.dbi-eco-owner{display:inline-flex;align-items:center;gap:3px;color:#9dcfff}
+.dbi-eco-owner img{width:15px;height:15px;object-fit:cover;border:1px solid #95663c;border-radius:2px}
+.dbi-eco-name{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px}
+.dbi-clock{font:700 16px Consolas,'Lucida Console','Courier New',monospace;letter-spacing:.06em;color:#8fd3ff;font-variant-numeric:tabular-nums}
+.dbi-eco-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 4px;border-bottom:1px solid #38536a;color:#e8d6b8;font:700 13px Georgia,serif}
+.dbi-eco-row.selected{background:rgba(255,180,79,.12)}
+.dbi-eco-row .guild-link{padding:0!important;border:0!important;background:none!important;box-shadow:none!important;color:#ffbf64!important;font:700 13px Georgia,serif!important;text-align:left;text-decoration:none}
+.dbi-eco-row .guild-link:hover{color:#fff!important}
+.dbi-eco-row.mine .guild-link{color:#ffd085!important}
+.dbi-eco-empty{margin:10px 4px;color:#8ea3b6;font-size:13px}
+.dbi-eco-send-box{display:grid;justify-items:center;gap:6px;margin-top:14px;color:#b9c9d8}
+@media(max-width:900px){.dbi-eco-grid{grid-template-columns:1fr;grid-template-areas:"map" "list" "war" "cand" "cap"}}

@@ -19,9 +19,9 @@ export const planetNames={ziemia:'Ziemia',vegeta:'Vegeta',namek:'Namek','mrozny-
 export const buildings={
  hq:['Kwatera główna','miejsc w gildii'],command:['Centrum Dowodzenia','% do przekazanego EXP'],wars:['Kwatera wojenna','do limitu wojen'],
  training:['Sala Treningowa','% do rezultatu treningu'],education:['Centrum edukacji','% zdobywanego EXP'],smith:['Kowal','% do szansy ulepszenia'],
- pantry:['Spiżarnia','% maks. HP'],spirit:['Sala ducha','% maks. KI'],beds:['Sypialnie','HP na cykl regeneracji'],arena:['Arena walki','% do wszystkich statystyk']
+ pantry:['Spiżarnia','% maks. HP'],spirit:['Sala ducha','% maks. KI'],beds:['Sypialnie','HP na cykl regeneracji'],arena:['Arena walki','% do wszystkich statystyk'],capsule:['Kapsuła teleportacyjna','do limitu wysłanych naraz']
 };
-export const rights={grant:'Nadawanie uprawnień',notes:'Edytowanie notatki',upgrade:'Ulepszanie',group:'Wysyłanie wiadomości grupowej',war:'Wypowiadanie wojen',recruit:'Rekrutacja graczy',manage:'Zarządzanie i wypraszanie graczy'};
+export const rights={grant:'Nadawanie uprawnień',notes:'Edytowanie notatki',upgrade:'Ulepszanie',group:'Wysyłanie wiadomości grupowej',war:'Wypowiadanie wojen',recruit:'Rekrutacja graczy',manage:'Zarządzanie i wypraszanie graczy',teleport:'Teleportacja'};
 export const leaderName=({guild,members})=>members.find(m=>m.id===guild.leaderId)?.name??'Nieznana postać';
 const can=({guild},self,key)=>guild.leaderId===self||(guild.permissions??[]).includes(key);
 const text=(title,line)=>[h('h3',{},title),h('p',{},line)];
@@ -135,7 +135,7 @@ function planet(data,self,act){
   h('div',{class:'gp-detail'},h('div',{class:'gp-level'},h('b',{},'Poziom '+level),h('div',{},'Rozwój planety',h('div',{class:'gp-track'}))),
    h('p',{},'Planeta Gildyjna – Zaplecze badawcze każdej gildii. Rozwijaj i zdobywaj coraz to lepsze i silniejsze wzmocnienia dla gildii jak i jej wszystkich członków.'),
    h('div',{class:'gp-bonuses'},bonusCard(false),bonusCard(true)))),
-  objects('Obiekty Gildyjne',keys.slice(0,3)),objects('Obiekty Członkowskie',keys.slice(3)));
+  objects('Obiekty Gildyjne',keys.slice(0,4)),objects('Obiekty Członkowskie',keys.slice(4)));
 }
 
 function deposit({economy},self,act){
@@ -226,8 +226,56 @@ function wars(data,self,act){
   h('section',{class:'dbi-wars-active','aria-label':'Aktualnie trwające wojny'},h('header',{},'Aktualnie trwające wojny'),
    w.active.length?w.active.map(card):h('p',{class:'dbi-wars-empty'},'Brak trwających wojen.')))];
 }
+// Ekonomia: panel planet do podboju. Zaznaczona planeta i skład kapsuły żyją w tym module, bo widok jest przerysowywany po każdym odświeżeniu danych.
+const eco={planet:null,capsule:[]};
+// Zegar z aktualnym czasem polskim (nie odliczanie), żeby każdy widział, ile zostało do 20:00. Tabelaryczna czcionka, żeby cyfry nie skakały.
+const clockFormat=new Intl.DateTimeFormat('pl-PL',{timeZone:'Europe/Warsaw',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+const clockNow=()=>clockFormat.format(new Date());
+setInterval(()=>{for(const el of document.querySelectorAll('.dbi-clock'))el.textContent=clockNow();},1000);
+function ecoView(data,self,act){
+ const t=data.teleport;
+ if(!t?.guild)return text('Ekonomia','Ładowanie danych ekonomii…');
+ const byId=new Map(t.planets.map(p=>[p.id,p]));
+ if(eco.planet&&!byId.has(eco.planet))eco.planet=null;
+ const ready=new Set(t.candidates.map(c=>c.id));
+ eco.capsule=eco.capsule.filter(id=>ready.has(id)).slice(0,t.limit);
+ const selected=eco.planet?byId.get(eco.planet):null;
+ const tag=value=>value?' ['+value+']':'';
+ const pick=slug=>{eco.planet=slug;act.rerender();};
+ const panel=(title,right,...body)=>h('section',{class:'dbi-eco-panel'},h('header',{},h('b',{},title),right),h('div',{class:'dbi-eco-body'},body));
+ const map=h('div',{class:'dbi-eco-map'},t.planets.map(p=>{
+  // Dymek jest doklejony do planety: nazwa, wartość i (po prawej od wartości) logo gildii, która kontroluje planetę, ze skrótem; bez kontrolera [----].
+  const owner=h('span',{class:'dbi-eco-owner'},p.controller?.logo&&h('img',{src:'/guild-art/'+p.controller.logo+'.png',alt:''}),p.controller?.tag?'['+p.controller.tag+']':'[----]');
+  const button=h('button',{type:'button',class:'dbi-eco-planet'+(p.id===eco.planet?' selected':''),onclick:()=>pick(p.id),'aria-label':p.name+', wartość '+p.value+' Zeni'},
+   h('img',{class:'dbi-eco-orb',src:'/engine-art/world/planets/icon-'+p.id+'.png',alt:''}),
+   h('span',{class:'dbi-eco-value'},h('b',{},p.name),h('span',{class:'dbi-eco-line'},h('span',{class:'dbi-eco-gain'},zeni(),String(p.value)),owner)));
+  button.style.left=(p.x*100)+'%';button.style.top=(p.y*100)+'%';
+  return button;
+ }));
+ const chosen=eco.capsule.map(id=>t.candidates.find(c=>c.id===id)).filter(Boolean);
+ const pool=t.candidates.filter(c=>!eco.capsule.includes(c.id));
+ const send=h('button',{type:'button',class:'dbi-eco-send',disabled:!t.canTeleport||!selected||!chosen.length,'data-pending':(!t.canTeleport||!selected||!chosen.length)&&'1',onclick:()=>{
+  const ids=[...eco.capsule];
+  Promise.resolve(act.teleportSend(eco.planet,ids)).then(ok=>{if(ok){eco.capsule=[];act.rerender();}});
+ }},'Wyślij');
+ return [h('section',{class:'dbi-eco'},
+  h('div',{class:'dbi-eco-bar'},
+   h('span',{class:'dbi-eco-mode'},'Tryb gotowości:',h('button',{type:'button',class:'dbi-eco-toggle'+(t.ready?' on':''),'aria-pressed':String(t.ready),onclick:()=>act.teleportReady(!t.ready)},t.ready?'Aktywny':'Nieaktywny')),
+   t.canTeleport&&h('span',{class:'dbi-eco-mode'},'Wyślij wszystkich wojowników z powrotem:',h('button',{type:'button',class:'dbi-eco-send',onclick:()=>act.teleportRecall()},'Wyślij'))),
+  h('div',{class:'dbi-eco-grid'},
+   panel('Planety',h('span',{class:'dbi-clock','aria-label':'Aktualny czas'},clockNow()),h('small',{},'Limit posiadanych planet '+t.planetsOwned+'/'+t.planetLimit),map),
+   panel('Spis planet',null,...t.planets.map(p=>h('div',{class:'dbi-eco-row'+(p.id===eco.planet?' selected':'')},
+    h('span',{class:'dbi-eco-name'},p.name,h('span',{class:'dbi-eco-gain'},zeni(),String(p.value))),h('span',{class:'dbi-eco-actions'},h('button',{type:'button',onclick:()=>pick(p.id)},'Wybierz'))))),
+   panel('Wojownicy na planecie',null,!selected?h('p',{class:'dbi-eco-empty'},'Wybierz planetę.'):(t.occupants[selected.id]??[]).length?(t.occupants[selected.id]).map(o=>h('div',{class:'dbi-eco-row'+(o.mine?' mine':'')},h('button',{type:'button',class:'guild-link',onclick:()=>act.profile(o.id)},o.name+tag(o.tag)))):h('p',{class:'dbi-eco-empty'},'Na tej planecie nikogo nie ma.')),
+   panel('Członkowie Gildi do wysłania',null,pool.length?pool.map(c=>h('div',{class:'dbi-eco-row'},h('button',{type:'button',class:'guild-link',onclick:()=>{
+    if(eco.capsule.length>=t.limit){act.notice('Kapsuła teleportacyjna jest pełna ('+t.limit+').',true);return;}
+    eco.capsule.push(c.id);act.rerender();
+   }},c.name+tag(c.tag)+(c.planetId?' ['+(byId.get(c.planetId)?.name??c.planetId)+']':'')))):h('p',{class:'dbi-eco-empty'},ready.size?'Wszyscy gotowi są już w kapsule.':'Nikt nie włączył trybu gotowości.')),
+   panel('Kapsuła teleportacyjna',h('span',{class:'dbi-eco-count'},chosen.length+'/'+t.limit),chosen.map(c=>h('div',{class:'dbi-eco-row'},h('button',{type:'button',class:'guild-link',onclick:()=>{eco.capsule=eco.capsule.filter(id=>id!==c.id);act.rerender();}},c.name+tag(c.tag)))),
+    h('div',{class:'dbi-eco-send-box'},send,selected&&h('small',{},'Cel: '+selected.name)))))];
+}
 const views={home,members,planet,invites,deposit,group,notes,settings,wars,
- economy:()=>text('Ekonomia','Ekonomia gildii będzie dostępna w przyszłości.')};
+ economy:ecoView};
 export function guildTabView(tab,data,self,act){return [views[tab](data,self,act)].flat(2);}
 
 export function leaveDialog(leader,onConfirm,onCancel){

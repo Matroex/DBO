@@ -5,7 +5,7 @@ import {guildBonuses} from './guild-bonuses.mjs';
 import {changeWallet} from '../economy/wallet.mjs';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const planets=['ziemia','vegeta','namek','mrozny-przyladek','demoniczny-krag'];
-const buildings=['hq','command','wars','training','education','smith','pantry','spirit','beds','arena'];
+const buildings=['hq','command','wars','capsule','training','education','smith','pantry','spirit','beds','arena'];
 const level=(g,key)=>guildBuildingLevel(g.buildings,key);
 export async function guildEconomy(pool,accountId,id){
  const {rows:[r]}=await pool.query("SELECT c.id,g.id AS guild_id,g.level,g.zeni_balance,g.deposited_exp,g.planet_key,g.buildings,g.leader_id,m.permissions,(SELECT COALESCE(sum(amount),0)::text FROM guild_deposit_ledger d WHERE d.guild_id=g.id AND d.character_id=c.id AND currency='zeni') AS personal_zeni,(SELECT COALESCE(sum(amount),0)::text FROM guild_deposit_ledger d WHERE d.guild_id=g.id AND d.character_id=c.id AND currency='exp') AS personal_exp FROM characters c LEFT JOIN guild_members m ON m.character_id=c.id LEFT JOIN guilds g ON g.id=m.guild_id WHERE c.id=$1 AND c.account_id=$2",[id,accountId]);

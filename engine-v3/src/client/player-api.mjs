@@ -93,6 +93,8 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=n
   declareWar:(id,tag)=>post(character(id,'/guild/wars'),{tag}),
   fightOnMap:(id,opponentId,operationId,instant=false)=>post(character(id,'/pvp'),{opponentId,operationId,...(instant?{instant:true}:{})}),
   createGuild:(id,name,tag,currency,expectedCost)=>post(character(id,'/guild'),{name,tag,currency,expectedCost}),
+  guildTeleport:id=>request(character(id,'/guild/teleport')),
+  changeGuildTeleport:(id,body)=>post(character(id,'/guild/teleport'),body),
   guildInvites:id=>request(character(id,'/guild/invites')),
   changeGuildInvite:(id,action,targetId)=>post(character(id,'/guild/invites'),{action,targetId}),
   guildMembers:id=>request(character(id,'/guild/members')),
