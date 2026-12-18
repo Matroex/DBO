@@ -1,4 +1,5 @@
 import {legacyBeanRules,validateBeanRules} from '../../dist/domain/world-effects.js';
+import {loadGuildBonuses} from './guild-bonuses.mjs';
 export const purpleDurationMs=3600000;
 export const purpleMoveSpeedPct=50;
 export async function readZenEffects(c,id){
@@ -18,7 +19,8 @@ export async function applyManualZen(c,{characterId,color,revisionId}){
  const now=new Date(clock.now).getTime();
  const {rows:[rules]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id='world_beans'",[revisionId]);
  const duration=color==='green'?validateBeanRules(rules?.data??legacyBeanRules).greenDurationMs:purpleDurationMs;
- const expiresAt=now+duration;
+ // „Wydajność” z kwatery wydłuża efekty czasowe.
+ const expiresAt=now+Math.round(duration*(1+((await loadGuildBonuses(c,characterId,revisionId)).hq.timePct)/100));
  await saveZenExpiry(c,characterId,color,expiresAt);
  return {color,expiresAt};
 }

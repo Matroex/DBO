@@ -34,6 +34,9 @@ export function activityText({action,actor,target,details}){
   update_notes:actor+' zmienił(a) notatki.',update_art:actor+(d.removed?' usunął(ęła) ':' ustawił(a) ')+'grafikę gildii: '+(guildArtSpecs[d.kind]?.label??d.kind)+'.',update_message:actor+' zmienił(a) ogłoszenie.',
   deposit_zeni:actor+' wpłacił(a) '+d.amount+' Zeni.',deposit_exp:actor+' przekazał(a) '+d.amount+' EXP.',deposit_dragon_coin:actor+' wpłacił(a) '+d.amount+' Smoczych Monet.',
   level_up:actor+' podniósł(a) poziom gildii na '+d.level+'.',
+  hq_upgrade:actor+' ulepszył(a) w kwaterze: '+d.name+' · poziom '+d.level+'.',
+  hq_boss:actor+(d.success?' pokonał(a) z gildią bossa gildyjnego!':' przegrał(a) walkę z bossem gildyjnym.'),
+  hq_dungeon:actor+(d.success?' wrócił(a) z udanej wyprawy do dungeonu!':' wrócił(a) z dungeonu z niczym.'),
   buy_planet:actor+' kupił(a) planetę '+(planetNames[d.planet]??d.planet)+'.',
   upgrade_building:actor+' rozbudował(a): '+(buildings[d.building]?.[0]??d.building)+' · poziom '+d.level+'.',
   group_mail:actor+' wysłał(a) wiadomość grupową. Odbiorcy: '+d.recipientCount+'.',
@@ -289,12 +292,33 @@ function hq({hq:state},self,act){
  const point=(label,value)=>h('div',{},h('span',{},label),h('strong',{},num(value)));
  const travel=state.travelMs!==null?h('button',{type:'button',disabled:true},'Lecisz do kwatery…')
   :state.inside?h('button',{type:'button',onclick:act.hqReturn},'Wróć'):h('button',{type:'button',onclick:act.hqTravel},'Podróżuj');
- return h('div',{class:'dbi-hq'},
+ const bank=h('div',{class:'dbi-hq-main'},
   h('div',{class:'dbi-hq-head'},h('h3',{},'Aktualny Poziom Gildii '+state.level),h('div',{class:'dbi-hq-travel'},h('strong',{},'Kwatera Gildii'),travel)),
   h('div',{class:'dbi-hq-bar',role:'progressbar','aria-label':'Doświadczenie do następnego poziomu','aria-valuenow':String(state.progress),'aria-valuemin':'0','aria-valuemax':'100'},h('i',{style:'width:'+state.progress+'%'}),h('b',{},state.progress+'%')),
   h('button',{type:'button',disabled:!state.canLevelUp,'data-pending':!state.canLevelUp&&'1',onclick:()=>act.hqLevelUp(state.level)},'Ulepsz'),
   state.ready&&!state.canLevelUp&&h('p',{},'Poziom może podnieść osoba z uprawnieniem „Kwatera”.'),
   h('div',{class:'dbi-hq-points'},point('Punkty Gildyjne',state.points.guild),point('Doświadczenie',state.exp),point('Punkty Bossa',state.points.boss),point('Punkty Rozwoju Kwatery',state.points.quarters),point('Punkty Rozwoju Planety',state.points.planet)));
+
+ // Boss gildyjny i dungeon: raz dziennie na gildię; po próbie przycisk szarzeje do północy.
+ const {boss,dungeon}=state;
+ const venture=(title,note,label,enabled,run)=>h('div',{class:'dbi-hq-venture'},h('div',{},h('strong',{},title),h('small',{},note)),
+  h('button',{type:'button',disabled:!enabled,'data-pending':!enabled&&'1',onclick:run},label));
+ const ventures=h('div',{class:'dbi-hq-ventures'},
+  venture('Gildyjny BOSS',!boss.unlocked?'Wymaga ulepszenia „Wyzwanie”.':boss.used?(boss.won?'Dziś pokonany.':'Dziś przegrana. Wróćcie jutro.'):'Nagroda: '+num(boss.reward.points)+' punktów gildyjnych i '+boss.reward.zeni+' Zeni.','Walcz',boss.canFight,()=>act.hqVenture('boss')),
+  venture('Gildyjny DUNGEON',!dungeon.unlocked?'Wymaga ulepszenia „Dungeon”.':dungeon.used?(dungeon.won?'Dziś udana wyprawa.':'Dziś nieudana wyprawa.'):'Szansa '+dungeon.chance+'%: '+num(dungeon.reward.quarters)+' pkt kwatery i '+dungeon.reward.planet+' pkt planety.','Wyrusz',dungeon.canGo,()=>act.hqVenture('dungeon')));
+
+ // Bonusy włącza się po kolei; działają dla całej gildii do północy.
+ const active=state.buffs.filter(b=>b.active).length;
+ const buffs=h('div',{class:'dbi-hq-box'},h('h4',{},'Bonusy do północy'),
+  h('ul',{class:'dbi-hq-buffs'},state.buffs.map((b,index)=>h('li',{class:b.active?'is-active':''},h('span',{},b.label),
+   b.active?h('b',{},'Aktywny'):index===active?h('button',{type:'button',disabled:!b.canActivate,'data-pending':!b.canActivate&&'1',onclick:()=>act.hqBuff(active,b.cost)},'Aktywuj ('+num(b.cost)+')'):h('small',{},num(b.cost)+' pkt kwatery')))));
+
+ const costText=cost=>[num(cost.points)+' PG',cost.quarters>0&&' + '+num(cost.quarters)+' PRK',cost.guildLevel>state.level&&h('small',{},'od poziomu gildii '+cost.guildLevel)];
+ const upgrades=h('div',{class:'dbi-hq-box dbi-hq-upgrades'},h('h4',{},'Zasoby Gildyjne'),
+  h('table',{},h('tbody',{},state.upgrades.map(u=>h('tr',{},h('th',{scope:'row'},u.name,u.level>0&&h('small',{},'poziom '+u.level)),h('td',{},u.text),h('td',{},u.maxed?'—':costText(u.cost)),
+   h('td',{},h('button',{type:'button',disabled:!u.canBuy,'data-pending':!u.canBuy&&'1',onclick:()=>act.hqBuy(u.key,u.name,u.level,u.cost)},u.maxed?'Max':u.level?'Ulepsz':'Kup')))))),
+  h('small',{},'PG: punkty gildyjne, PRK: punkty rozwoju kwatery.'));
+ return h('div',{class:'dbi-hq'},h('div',{class:'dbi-hq-column'},bank,ventures,buffs),upgrades);
 }
 const views={home,members,hq,planet,invites,deposit,group,notes,settings,wars,
  economy:ecoView};

@@ -11,6 +11,11 @@ import {buildWorldStart} from '../src/battle/world-adapters.mjs';
 import {calculateWorldKill} from '../src/battle/world-rewards.mjs';
 import {reachableTiles} from '../src/character/dragon-balls.mjs';
 import {randomUUID} from 'node:crypto';
+import {hqEffects} from '../src/character/guild-hq-rules.mjs';
+import {loadGuildBonuses} from '../src/character/guild-bonuses.mjs';
+import {loadTrainingModifiers} from '../src/character/training-service.mjs';
+import {attackPlanet} from '../src/character/guild-conquest.mjs';
+import {planetMapId} from '../src/character/guild-planets.mjs';
 
 test('guild level costs: 1 million, ×1.5 up to level 10, then ×2',()=>{
  assert.equal(guildLevelRequirement(1),1000000n);
@@ -99,5 +104,96 @@ test('headquarters: travel, shadow on the old tile, attack, scaled mobs, shared 
   await pool.query('DELETE FROM guild_members WHERE character_id=$1',[mate.id]);
   assert.deepEqual(await where(mate),{map_id:'laguna',x:720,y:560});
   assert.equal((await pool.query('SELECT count(*)::int AS n FROM kwatera_presence WHERE character_id=$1',[mate.id])).rows[0].n,0);
+ }finally{await pool.end();}
+});
+
+test('buffs add up in order and upgrades translate to effects',()=>{
+ assert.deepEqual([hqEffects({},0).trainingPct,hqEffects({},1).trainingPct,hqEffects({},5).trainingPct],[0,5,15]);
+ assert.equal(hqEffects({},6).miniPct,100);assert.equal(hqEffects({},2).zenkaiPct,100);assert.equal(hqEffects({barracks:3},2).zenkaiPct,130);
+ assert.equal(hqEffects({efficiency:1},0).timePct,10);assert.equal(hqEffects({workers:9},0).guildPointsBonus,5);
+});
+
+test('headquarters upgrades, buffs, guild boss, dungeon and the planet defender',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ try{
+  const auth=new AuthService(pool),chars=new CharacterService(pool),suffix=Date.now().toString(36);
+  const make=async(login,power)=>{
+   const account=await auth.register(login+suffix,'test-password'),hero=await chars.create(account.id,{name:login+' '+suffix,raceId:'saiyan'});
+   for(const stat of ['strength','speed','endurance','intelligence','ki'])await pool.query('INSERT INTO character_stats(character_id,stat_id,value) VALUES($1,$2,$3) ON CONFLICT(character_id,stat_id) DO UPDATE SET value=$3',[hero.id,stat,power]);
+   return {account:account.id,id:hero.id};
+  };
+  const boss=await make('up_a',100000000),helper=await make('up_b',1),rival=await make('up_c',100000000);
+  const guild=async(leader,tag)=>{const {rows:[g]}=await pool.query('INSERT INTO guilds(name,tag,leader_id) VALUES($1,$2,$3) RETURNING id',[tag+suffix,tag+suffix.slice(-3).toUpperCase(),leader.id]);await pool.query('INSERT INTO guild_members(guild_id,character_id) VALUES($1,$2)',[g.id,leader.id]);return g.id;};
+  const mine=await guild(boss,'U'),theirs=await guild(rival,'R');
+  await pool.query('INSERT INTO guild_members(guild_id,character_id) VALUES($1,$2)',[mine,helper.id]);
+  const act=(who,input,random)=>changeGuildHq(pool,who.account,who.id,input,random);
+  const view=()=>guildHqView(pool,boss.account,boss.id);
+  const funds=(points,quarters,level=1)=>pool.query('UPDATE guilds SET guild_points=$2,quarters_points=$3,guild_level=$4 WHERE id=$1',[mine,points,quarters,level]);
+  const row=(v,key)=>v.upgrades.find(u=>u.key===key);
+
+  // Uprawnienia i koszty.
+  await assert.rejects(act(helper,{action:'buy_upgrade',upgrade:'workers',expectedLevel:0}),/guild_forbidden/);
+  await assert.rejects(act(helper,{action:'dungeon'}),/guild_forbidden/);
+  await assert.rejects(act(boss,{action:'buy_upgrade',upgrade:'workers',expectedLevel:0}),/hq_points/);
+  await assert.rejects(act(boss,{action:'dungeon'}),/hq_locked/);
+  await funds(1000000,0);
+  await act(boss,{action:'buy_upgrade',upgrade:'workers',expectedLevel:0});
+  await assert.rejects(act(boss,{action:'buy_upgrade',upgrade:'workers',expectedLevel:1}),/hq_guild_level/);
+  await funds(1000000,0,20);
+  await act(boss,{action:'buy_upgrade',upgrade:'workers',expectedLevel:1});
+  await assert.rejects(act(boss,{action:'buy_upgrade',upgrade:'workers',expectedLevel:2}),/hq_points/,'level 3 also needs 10 000 quarters points');
+  await funds(1000000,10000,20);
+  await act(boss,{action:'buy_upgrade',upgrade:'workers',expectedLevel:2});
+  let v=await view();
+  assert.deepEqual([row(v,'workers').level,v.points.guild,v.points.quarters],[3,'950000','0']);
+
+  // Bank daje zniżkę na następne zakupy.
+  await act(boss,{action:'buy_upgrade',upgrade:'bank',expectedLevel:0});
+  assert.equal(row(await view(),'shops').cost.points,95);
+
+  // Bonusy po kolei, do północy.
+  await funds(1000000,700,20);
+  await assert.rejects(act(boss,{action:'activate_buff',expectedLevel:1}),/guild_level_conflict/);
+  for(const n of [0,1,2])await act(boss,{action:'activate_buff',expectedLevel:n});
+  await assert.rejects(act(boss,{action:'activate_buff',expectedLevel:3}),/hq_points/);
+  assert.deepEqual((await view()).buffs.map(b=>b.active),[true,true,true,false,false,false]);
+  const c=await pool.connect();
+  try{
+   const {rows:[revision]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
+   const bonuses=await loadGuildBonuses(c,helper.id);
+   assert.deepEqual([bonuses.hq.trainingPct,bonuses.hq.zenkaiPct,bonuses.hq.dropPct,bonuses.hq.guildPointsBonus],[5,100,50,3]);
+   assert.ok((await loadTrainingModifiers(c,helper.id,revision.id)).skillBase>=5);
+   await c.query('UPDATE guild_hq_buffs SET day=day-1 WHERE guild_id=$1',[mine]);
+   assert.equal((await loadGuildBonuses(c,helper.id)).hq.trainingPct,0,'buffs end at midnight');
+  }finally{c.release();}
+
+  // Boss gildyjny i dungeon: raz dziennie.
+  await funds(1000000,0,20);
+  for(const upgrade of ['challenge','dungeon'])await act(boss,{action:'buy_upgrade',upgrade,expectedLevel:0});
+  await funds(0,0,20);
+  await pool.query('UPDATE guilds SET zeni_balance=0 WHERE id=$1',[mine]);
+  assert.equal((await act(boss,{action:'boss'})).success,true,'two members with 100 million stats beat the boss scaled ×2');
+  v=await view();
+  assert.equal(v.points.guild,'30000');assert.equal(v.boss.canFight,false);
+  assert.equal((await pool.query('SELECT zeni_balance::int AS z FROM guilds WHERE id=$1',[mine])).rows[0].z,30);
+  await assert.rejects(act(boss,{action:'boss'}),/hq_used_today/);
+  assert.equal((await act(boss,{action:'dungeon'},()=>20)).success,true);
+  v=await view();
+  assert.deepEqual([v.points.quarters,v.points.planet],['3000','200']);
+  await assert.rejects(act(boss,{action:'dungeon'},()=>1),/hq_used_today/);
+  await pool.query("UPDATE guild_daily_uses SET day=day-1 WHERE guild_id=$1",[mine]);
+  assert.equal((await act(boss,{action:'dungeon'},()=>21)).success,false,'21 is above the 20% chance');
+
+  // Planety: bez „Podróży planetarnych” nie ma ataku, a Obrońca zastępuje przejęcie bez walki.
+  await pool.query("INSERT INTO planet_control(planet_id,guild_id) VALUES('cereal',$1) ON CONFLICT(planet_id) DO UPDATE SET guild_id=excluded.guild_id",[mine]);
+  await pool.query('UPDATE character_world_location SET map_id=$2,position_x=128,position_y=128 WHERE character_id=$1',[rival.id,planetMapId('cereal')]);
+  await pool.query("INSERT INTO planet_presence(character_id,planet_id,guild_id,origin_map_id,origin_x,origin_y) VALUES($1,'cereal',$2,'laguna',100,120)",[rival.id,theirs]);
+  await assert.rejects(attackPlanet(pool,rival.account,rival.id,'cereal'),/hq_voyages/);
+  await pool.query("INSERT INTO guild_hq_upgrades(guild_id,key,level) VALUES($1,'voyages',1)",[theirs]);
+  await pool.query("INSERT INTO guild_hq_upgrades(guild_id,key,level) VALUES($1,'defender',1)",[mine]);
+  assert.ok((await attackPlanet(pool,rival.account,rival.id,'cereal')).battleId,'the defender fights instead of a free takeover');
+  // Baza jest wspólna dla testów: zwalniamy planety, żeby test podboju zaczynał od pustej mapy.
+  for(const table of ['planet_presence','planet_control'])await pool.query('DELETE FROM '+table+' WHERE guild_id=ANY($1::uuid[])',[[mine,theirs]]);
+  await pool.query('DELETE FROM planet_battles WHERE attacker_guild=ANY($1::uuid[])',[[mine,theirs]]);
  }finally{await pool.end();}
 });

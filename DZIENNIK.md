@@ -22,6 +22,14 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-18 — Claude — Kwatera gildii, etap 2: ulepszenia, bonusy, boss gildyjny, dungeon
+- Gałąź i commit: Enginev3, commit „Guild headquarters stage 2…”.
+- Migracja 154: guild_hq_upgrades, guild_hq_buffs, guild_daily_uses. Liczby w src/character/guild-hq-rules.mjs, akcje w guild-hq.mjs; efekty idą przez loadGuildBonuses (pole hq).
+- 12 ulepszeń za punkty gildyjne (od 3. poziomu też punkty kwatery 10k/100k/100k; poziom n wymaga poziomu gildii (n-1)×10, Bank daje -5%), 6 bonusów po kolei do północy, boss gildyjny (suma statystyk wszystkich członków, boss × liczba członków, raz dziennie na gildię) i dungeon (20% za poziom, raz dziennie).
+- Zmiana zachowania: atak na planetę wymaga „Podróży planetarnych” (zdobyte planety zostają). Obrońca broni pustej planety zamiast przejęcia bez walki.
+- Jeszcze nie działa: „Kwatery mieszkalne” (wsparcie treningu to etap 3).
+- Sprawdzone: npm test 595/595, grupy testów bazy przeszły; w przeglądarce kupno ulepszenia, bonus i dungeon na bazie testowej.
+
 ### 2026-12-18 — Claude — Kwatera gildii, etap 1: mapa, podróż, moby, boss, poziom gildii
 - Gałąź i commit: Enginev3, commit „Guild headquarters stage 1…”.
 - Migracja 153: guilds.guild_points/boss_points/quarters_points/planet_points, uprawnienia „kwatera” i „boss”, kwatera_presence + widok character_places („cień” na starym polu), trigger wyjścia z gildii, potwory kwatera:mob:0 i kwatera:boss.

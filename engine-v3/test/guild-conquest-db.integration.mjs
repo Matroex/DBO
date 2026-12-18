@@ -33,6 +33,8 @@ test('guilds attack planets: NPC defender, control, defenders by guild, takeover
   const guild=async(leader,name,tag)=>{const {rows:[g]}=await pool.query('INSERT INTO guilds(name,tag,leader_id) VALUES($1,$2,$3) RETURNING id',[name+' '+suffix,tag,leader.hero.id]);await pool.query('INSERT INTO guild_members(guild_id,character_id) VALUES($1,$2)',[g.id,leader.hero.id]);return g.id;};
   const ga=await guild(strongA,'Silni','S'+suffix.slice(-3).toUpperCase()),gb=await guild(weakB,'Slabi','W'+suffix.slice(-3).toUpperCase()),gc=await guild(weakC,'Trzeci','T'+suffix.slice(-3).toUpperCase());
   await pool.query('INSERT INTO guild_members(guild_id,character_id) VALUES($1,$2)',[ga,strongA2.hero.id]);
+  // Atakowanie planet wymaga ulepszenia „Podróże planetarne” z kwatery.
+  for(const guildId of [ga,gb,gc])await pool.query("INSERT INTO guild_hq_upgrades(guild_id,key,level) VALUES($1,'voyages',1)",[guildId]);
   await pool.query('INSERT INTO guild_members(guild_id,character_id) VALUES($1,$2)',[gb,weakB2.hero.id]);
   const present=async(who,guildId,planet)=>{
    await pool.query("UPDATE character_world_location SET map_id=$2,position_x=128,position_y=128 WHERE character_id=$1",[who.hero.id,planetMapId(planet)]);
@@ -86,12 +88,12 @@ test('guilds attack planets: NPC defender, control, defenders by guild, takeover
   await pool.query("UPDATE planet_payout_state SET last_paid_at=last_paid_at-interval '2 days'");
   const before=BigInt((await pool.query('SELECT zeni_balance FROM guilds WHERE id=$1',[gb])).rows[0].zeni_balance);
   assert.equal(await settlePlanetPayout(pool,t0),1);
-  assert.equal(BigInt((await pool.query('SELECT zeni_balance FROM guilds WHERE id=$1',[gb])).rows[0].zeni_balance),before+1n);
+  assert.equal(BigInt((await pool.query('SELECT zeni_balance FROM guilds WHERE id=$1',[gb])).rows[0].zeni_balance),before+2n); // Ziemia 1 Zeni + 1 z „Podróży planetarnych”
   assert.equal(await settlePlanetPayout(pool,t0),0);
   assert.equal((await pool.query('SELECT amount,planets FROM planet_payouts WHERE guild_id=$1',[gb])).rows[0].planets[0],'ziemia');
   // Wpis „Gratulacje! Twoja planeta … zarobiła dzisiaj … zeni!” w dzienniku aktywności.
   const paid=(await pool.query("SELECT details FROM guild_activity WHERE guild_id=$1 AND action='planet_payout'",[gb])).rows;
-  assert.equal(paid.length,1);assert.deepEqual(paid[0].details,{planet:'Ziemia',amount:1});
+  assert.equal(paid.length,1);assert.deepEqual(paid[0].details,{planet:'Ziemia',amount:2});
   assert.ok(lastPayout(t0)<=t0&&t0-lastPayout(t0)<=25*3600*1000);
   void gc;
  }finally{await pool.end();}

@@ -33,7 +33,7 @@ export function guildHandler(auth,pool){
     const chunks=[];let size=0;
     for await(const chunk of req){size+=chunk.length;if(size>16000)throw Error();chunks.push(chunk);}
     input=JSON.parse(Buffer.concat(chunks).toString('utf8'));
-    if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!(resource==='group'?['subject','body','operationId']:resource==='notes'?['field','text']:resource==='invites'?['action','targetId']:resource==='teleport'?['action','on','planetId','characterIds']:resource==='hq'?['action','expectedLevel']:resource==='members'?['action','targetId','permissions']:resource==='economy'?['action','amount','operationId','planet','building','expectedLevel','expectedCost']:['name','tag','currency','expectedCost']).includes(k)))throw Error();
+    if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!(resource==='group'?['subject','body','operationId']:resource==='notes'?['field','text']:resource==='invites'?['action','targetId']:resource==='teleport'?['action','on','planetId','characterIds']:resource==='hq'?['action','expectedLevel','upgrade']:resource==='members'?['action','targetId','permissions']:resource==='economy'?['action','amount','operationId','planet','building','expectedLevel','expectedCost']:['name','tag','currency','expectedCost']).includes(k)))throw Error();
     if(resource==='group'&&typeof input.operationId!=='string')throw Error();
     if((!resource||resource==='economy'&&['buy_planet','upgrade_building'].includes(input.action))&&(!Number.isSafeInteger(input.expectedCost)||input.expectedCost<0))throw Error();
    }catch{return {status:400,body:{error:'invalid_request'}};}
@@ -50,7 +50,7 @@ export function guildHandler(auth,pool){
     if(e.message==='attack_cooldown')return {status:429,body:{error:e.message,retryAfterSeconds:e.retryAfter}};
     if(e.message==='guild_forbidden')return {status:403,body:{error:e.message}};
     if(e.message==='not_found')return {status:404,body:{error:e.message}};
-    if(['already_member','guild_name_taken','guild_tag_taken','Insufficient funds','invite_exists','invite_missing','guild_full','guild_transfer_required','insufficient_funds','insufficient_exp','operation_conflict','wallet_overflow','guild_planet_owned','guild_planet_required','guild_level_conflict','guild_members_changed','guild_price_conflict','guild_building_max','teleport_limit','teleport_not_ready','planet_unknown','planet_owned','planet_limit','no_warriors','hq_busy'].includes(e.message))return {status:409,body:{error:e.message==='Insufficient funds'?'insufficient_funds':e.message}};
+    if(['already_member','guild_name_taken','guild_tag_taken','Insufficient funds','invite_exists','invite_missing','guild_full','guild_transfer_required','insufficient_funds','insufficient_exp','operation_conflict','wallet_overflow','guild_planet_owned','guild_planet_required','guild_level_conflict','guild_members_changed','guild_price_conflict','guild_building_max','teleport_limit','teleport_not_ready','planet_unknown','planet_owned','planet_limit','no_warriors','hq_busy','hq_guild_level','hq_points','hq_locked','hq_used_today','hq_voyages'].includes(e.message))return {status:409,body:{error:e.message==='Insufficient funds'?'insufficient_funds':e.message}};
     throw e;
    }
   }

@@ -70,7 +70,7 @@ export async function settleWorldBattle(pool,{characterId,battleId,accountId,sto
     const effect=applyBattleBean(state.hero,manual.color,until,context.beanRules,()=>consume(manual.color));
     if(!effect.applied)reason=effect.reason;
     else{
-     if(manual.color==='purple')await saveZenExpiry(c,characterId,'purple',until+purpleDurationMs);
+     if(manual.color==='purple')await saveZenExpiry(c,characterId,'purple',until+Math.round(purpleDurationMs*(1+(context.timePct??0)/100)));
      const result={color:manual.color,at:until};
      await c.query("INSERT INTO character_item_operation_receipts(character_id,operation_id,action,target,result) VALUES($1,$2,'battle_bean',$3,$4::jsonb)",[characterId,manual.operationId,target,JSON.stringify(result)]);
     }

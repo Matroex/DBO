@@ -8,10 +8,10 @@ import {loadDuelTechniqueMoves} from './duel-techniques.mjs';
 const attributeKeys=['strength','speed','endurance','intelligence','ki'];
 // Obrońca planety (NPC): te same statystyki na każdej planecie, mnożone przez jej wartość w Zeni.
 export const npcDefenderBase=Object.freeze({strength:10000,speed:10000,endurance:10000,intelligence:10000,ki:10000,attack:5000,defense:50000,hp:200000,maxKi:100000});
-export function npcSnapshot(value){
+export function npcSnapshot(value,base=npcDefenderBase){
  const m=Number(value);
  if(!Number.isSafeInteger(m)||m<1)throw Error('invalid_planet_value');
- const b=npcDefenderBase;
+ const b=base;
  return storyEnemySnapshot({race:'saiyan',strength:b.strength*m,speed:b.speed*m,endurance:b.endurance*m,intelligence:b.intelligence*m,ki:b.ki*m,attack:b.attack*m,defense:b.defense*m,hp:b.hp*m,maxKi:b.maxKi*m});
 }
 const power=s=>attributeKeys.reduce((sum,k)=>sum+(Number(s.attributes[k])||0),0);
@@ -29,13 +29,13 @@ export async function loadSquad(c,characterIds,revisionId){
 }
 const movesOf=async(c,squad,revisionId)=>loadDuelTechniqueMoves(c,squad.leadId,revisionId,await loadCombatLayoutMoves(c,squad.leadId,revisionId,'pvp'));
 // Uczestnicy do silnika pojedynków: napastnicy kontra obrona gildii (suma członków) albo obrońca NPC.
-export async function squadParticipants(c,{attackerIds,defenderIds=null,npcValue=null,revisionId}){
+export async function squadParticipants(c,{attackerIds,defenderIds=null,npcValue=null,npcBase,revisionId}){
  const attackers=await loadSquad(c,attackerIds,revisionId);
  if(defenderIds){
   const defenders=await loadSquad(c,defenderIds,revisionId);
   return {player:buildDuelParticipant(attackers.snapshot,defenders.snapshot,await movesOf(c,attackers,revisionId),{mode:'pvp'}),enemy:buildDuelParticipant(defenders.snapshot,attackers.snapshot,await movesOf(c,defenders,revisionId),{mode:'pvp'}),attackerSize:attackers.size,defenderSize:defenders.size,attackerHp:attackers.snapshot.maxHp,defenderHp:defenders.snapshot.maxHp};
  }
- const npc=npcSnapshot(npcValue);
+ const npc=npcSnapshot(npcValue,npcBase);
  return {player:buildDuelParticipant(attackers.snapshot,npc,await movesOf(c,attackers,revisionId),{mode:'pvp'}),enemy:buildDuelParticipant(npc,attackers.snapshot,[],{mode:'pvm'}),attackerSize:attackers.size,defenderSize:0,attackerHp:attackers.snapshot.maxHp,defenderHp:npc.maxHp};
 }
 // Obrażenia zadane przez każdą ze stron (uderzenia, techniki i krwawienie), do rozstrzygania remisu.

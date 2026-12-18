@@ -1,5 +1,6 @@
 import {loadGuildRules,guildBuildingLevel} from '../content/guild-rules.mjs';
 import {lockWorldGameplay} from '../battle/world-gameplay-lock.mjs';
+import {hqEffects} from './guild-hq-rules.mjs';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 // Planety do podboju. Pozycje x/y to procent panelu (według szkicu), value to wartość w Zeni wypłacana o 20:00 gildii, która kontroluje planetę.
 // style: kolory grafiki planety (ikona w panelu i podłoże mapy 8×8). Zmiana listy wymaga zmiany kodu.
@@ -79,6 +80,11 @@ async function capsuleLimit(c,me){
  const rules=await loadGuildRules(c);
  return baseCapsuleLimit+Math.floor(guildBuildingLevel(me.buildings,'capsule')*(rules.buildings.capsule?.bonus??1));
 }
+// Ulepszenia kwatery gildii potrzebne przy planetach (Podróże planetarne, Kosmiczny Patrol, Obrońca).
+export async function guildHqEffects(c,guildId){
+ const {rows}=await c.query('SELECT key,level FROM guild_hq_upgrades WHERE guild_id=$1',[guildId]);
+ return hqEffects(Object.fromEntries(rows.map(r=>[r.key,r.level])));
+}
 export async function guildTeleportView(pool,accountId,id){
  const me=await actor(pool,accountId,id);
  if(!me.guild_id)return {guild:null};
@@ -92,7 +98,7 @@ export async function guildTeleportView(pool,accountId,id){
  const mine=ready.some(r=>r.id===me.id);
  return {
   guild:{tag:me.tag??null},canTeleport:canTeleport(me),ready:mine,
-  limit:await capsuleLimit(pool,me),planetLimit,planetsOwned:controls.filter(r=>r.guild_id===me.guild_id).length,
+  limit:await capsuleLimit(pool,me),planetLimit:planetLimit+(await guildHqEffects(pool,me.guild_id)).extraPlanets,planetsOwned:controls.filter(r=>r.guild_id===me.guild_id).length,
   nextReset:new Date(reset+2*86400000).toISOString(),payoutAt:new Date(nextPayout(now)).toISOString(),
   planets:conquestPlanets.map(p=>({id:p.id,name:p.name,value:p.value,x:p.x,y:p.y,style:p.style,controller:control.has(p.id)?{tag:control.get(p.id).tag,logo:control.get(p.id).logo??null,mine:control.get(p.id).guild_id===me.guild_id}:null,occupants:(occupants[p.id]??[]).length,mine:(occupants[p.id]??[]).filter(o=>o.mine).length,attackable:(occupants[p.id]??[]).some(o=>o.mine)&&control.get(p.id)?.guild_id!==me.guild_id})),
   occupants,

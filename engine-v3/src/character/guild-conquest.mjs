@@ -7,7 +7,8 @@ import {settleSpiritJob} from './spirit-session.mjs';
 import {deliverMail} from './mail.mjs';
 import {recordGuildActivity} from './guild-activity.mjs';
 import {battleParticipants,battleAction} from '../battle/battle-report.mjs';
-import {conquestPlanets,planetLimit,actor,canTeleportRight,lastPayout} from './guild-planets.mjs';
+import {conquestPlanets,planetLimit,actor,canTeleportRight,lastPayout,guildHqEffects} from './guild-planets.mjs';
+import {planetGuardBase} from './guild-hq-rules.mjs';
 export const conquestRules=Object.freeze({attackCooldownSeconds:60});
 const bySlug=new Map(conquestPlanets.map(p=>[p.id,p]));
 export async function attackPlanet(pool,accountId,id,planetId,random=undefined){
@@ -26,12 +27,16 @@ export async function attackPlanet(pool,accountId,id,planetId,random=undefined){
   const {rows:[mine]}=await c.query('SELECT leader_id,tag FROM guilds WHERE id=$1',[me.guild_id]);
   const {rows:[control=null]}=await c.query('SELECT pc.guild_id,g.tag,g.leader_id FROM planet_control pc JOIN guilds g ON g.id=pc.guild_id WHERE pc.planet_id=$1 FOR UPDATE OF pc',[planet.id]);
   if(control?.guild_id===me.guild_id)throw Error('planet_owned');
+  const own=await guildHqEffects(c,me.guild_id);
+  if(!own.voyages)throw Error('hq_voyages');
   const {rows:attackers}=await c.query('SELECT p.character_id FROM planet_presence p JOIN characters ch ON ch.id=p.character_id WHERE p.planet_id=$1 AND p.guild_id=$2 AND ch.deleted_at IS NULL ORDER BY p.character_id',[planet.id,me.guild_id]);
   if(!attackers.length)throw Error('no_warriors');
-  if((await c.query('SELECT count(*)::int AS n FROM planet_control WHERE guild_id=$1',[me.guild_id])).rows[0].n>=planetLimit)throw Error('planet_limit');
+  if((await c.query('SELECT count(*)::int AS n FROM planet_control WHERE guild_id=$1',[me.guild_id])).rows[0].n>=planetLimit+own.extraPlanets)throw Error('planet_limit');
   const defenders=control?(await c.query('SELECT p.character_id FROM planet_presence p JOIN characters ch ON ch.id=p.character_id WHERE p.planet_id=$1 AND p.guild_id=$2 AND ch.deleted_at IS NULL ORDER BY p.character_id',[planet.id,control.guild_id])).rows:[];
   let result,battleId=null,squads=null,detail={attackers:attackers.length,defenders:defenders.length};
-  if(control&&!defenders.length){
+  // Obrońca z kwatery broni planety, na której kontrolująca gildia nikogo nie ma.
+  const guard=control&&!defenders.length?(await guildHqEffects(c,control.guild_id)).defenderLevel:0;
+  if(control&&!defenders.length&&!guard){
    // Gildia kontrolująca nie ma na planecie nikogo (obrońca gildyjny pojawi się później), więc planeta przechodzi bez walki.
    result='takeover';
   }else{
@@ -39,7 +44,7 @@ export async function attackPlanet(pool,accountId,id,planetId,random=undefined){
    if(!revision)throw Error('missing_content');
    const attackerIds=attackers.map(r=>r.character_id),defenderIds=defenders.map(r=>r.character_id);
    for(const characterId of [...attackerIds,...defenderIds])await settleSpiritJob(c,characterId);
-   squads=await squadParticipants(c,{attackerIds,defenderIds:control?defenderIds:null,npcValue:control?null:planet.value,revisionId:revision.id});
+   squads=await squadParticipants(c,{attackerIds,defenderIds:control&&!guard?defenderIds:null,npcValue:guard?5*guard:control?null:planet.value,...(guard?{npcBase:planetGuardBase}:{}),revisionId:revision.id});
    const battle=await resolveRecordedDuel(c,{characterId:me.id,revisionId:revision.id,mode:'pvp',presetParticipants:{player:squads.player,enemy:squads.enemy},skipReport:true},random);
    battleId=battle.battleId;
    result=planetWinner(battle,{attackerHp:squads.attackerHp,defenderHp:squads.defenderHp})==='attacker'?'win':'loss';
@@ -77,13 +82,15 @@ export async function settlePlanetPayout(pool,now=Date.now()){
   const {rows}=await c.query('SELECT guild_id,array_agg(planet_id) AS planets FROM planet_control GROUP BY guild_id');
   let paid=0;
   for(const row of rows){
-   const amount=row.planets.reduce((sum,slug)=>sum+(bySlug.get(slug)?.value??0),0);
+   const bonus=(await guildHqEffects(c,row.guild_id)).voyages;
+   const value=slug=>bySlug.has(slug)?bySlug.get(slug).value+bonus:0;
+   const amount=row.planets.reduce((sum,slug)=>sum+value(slug),0);
    if(amount<=0)continue;
    await c.query('UPDATE guilds SET zeni_balance=zeni_balance+$2 WHERE id=$1',[row.guild_id,amount]);
    await c.query('INSERT INTO planet_payouts(guild_id,amount,planets,paid_at) VALUES($1,$2,$3,$4)',[row.guild_id,amount,row.planets,due]);
    // „Gratulacje! Twoja planeta … zarobiła dzisiaj … zeni!” osobno dla każdej planety, w dzienniku aktywności gildii.
    const {rows:[leader]}=await c.query('SELECT leader_id FROM guilds WHERE id=$1',[row.guild_id]);
-   if(leader?.leader_id)for(const slug of row.planets)if(bySlug.has(slug))await recordGuildActivity(c,row.guild_id,leader.leader_id,'planet_payout',{planet:bySlug.get(slug).name,amount:bySlug.get(slug).value});
+   if(leader?.leader_id)for(const slug of row.planets)if(bySlug.has(slug))await recordGuildActivity(c,row.guild_id,leader.leader_id,'planet_payout',{planet:bySlug.get(slug).name,amount:value(slug)});
    paid++;
   }
   await c.query('UPDATE planet_payout_state SET last_paid_at=$1 WHERE singleton',[due]);

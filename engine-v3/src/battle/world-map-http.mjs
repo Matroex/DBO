@@ -47,7 +47,7 @@ async function mobPreviewPlayer(c,characterId){
  await c.query('SAVEPOINT mob_preview');
  try{
   const p=await loadPlayerSnapshot(c,characterId,rev.id);
-  return {level:p.character.level,mobLevel:p.guild.mobLevel??0,bonuses:mobLootBonuses(p.equipment,p.spirit.drop,p.stats.wishDropPct),smithPct:await mobSmithDropPct(c,characterId,rev.id,p.equipment)};
+  return {level:p.character.level,mobLevel:p.guild.mobLevel??0,bonuses:mobLootBonuses(p.equipment,p.spirit.drop,(p.stats.wishDropPct??0)+(p.guild.hq?.dropPct??0)),smithPct:await mobSmithDropPct(c,characterId,rev.id,p.equipment)};
  }catch(error){await c.query('ROLLBACK TO SAVEPOINT mob_preview');console.error('mob_preview_failed',error.message);return null;}
 }
 // Read-only public map metadata for the owned character's current map.
