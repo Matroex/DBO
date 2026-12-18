@@ -35,7 +35,10 @@ export function activityText({action,actor,target,details}){
   deposit_zeni:actor+' wpłacił(a) '+d.amount+' Zeni.',deposit_exp:actor+' przekazał(a) '+d.amount+' EXP.',
   buy_planet:actor+' kupił(a) planetę '+(planetNames[d.planet]??d.planet)+'.',
   upgrade_building:actor+' rozbudował(a): '+(buildings[d.building]?.[0]??d.building)+' · poziom '+d.level+'.',
-  group_mail:actor+' wysłał(a) wiadomość grupową. Odbiorcy: '+d.recipientCount+'.'
+  group_mail:actor+' wysłał(a) wiadomość grupową. Odbiorcy: '+d.recipientCount+'.',
+  planet_attack:'Twój atak na planetę '+d.planet+(d.success?' zakończył się sukcesem!':' zakończył się niepowodzeniem!'),
+  planet_lost:'Planeta '+d.planet+' została przejęta'+(d.by?' przez gildię ['+d.by+'].':'.'),
+  planet_payout:'Gratulacje! Twoja planeta '+d.planet+' zarobiła dzisiaj '+d.amount+' Zeni!'
  })[action]??actor+' · '+action;
 }
 
@@ -265,7 +268,9 @@ function ecoView(data,self,act){
   h('div',{class:'dbi-eco-grid'},
    panel('Planety',h('span',{class:'dbi-clock','aria-label':'Aktualny czas'},clockNow()),h('small',{},'Limit posiadanych planet '+t.planetsOwned+'/'+t.planetLimit),map),
    panel('Spis planet',null,...t.planets.map(p=>h('div',{class:'dbi-eco-row'+(p.id===eco.planet?' selected':'')},
-    h('span',{class:'dbi-eco-name'},p.name,h('span',{class:'dbi-eco-gain'},zeni(),String(p.value))),h('span',{class:'dbi-eco-actions'},h('button',{type:'button',onclick:()=>pick(p.id)},'Wybierz'))))),
+    h('span',{class:'dbi-eco-name'},p.name,h('span',{class:'dbi-eco-gain'},zeni(),String(p.value))),h('span',{class:'dbi-eco-actions'},h('button',{type:'button',onclick:()=>pick(p.id)},'Wybierz'),
+     // Atakuj widać tylko tam, gdzie stoją członkowie naszej gildii, a planeta nie jest jeszcze nasza.
+     p.attackable&&t.canTeleport&&h('button',{type:'button',class:'dbi-eco-attack',onclick:()=>act.attackPlanet(p.id)},'Atakuj'))))),
    panel('Wojownicy na planecie',null,!selected?h('p',{class:'dbi-eco-empty'},'Wybierz planetę.'):(t.occupants[selected.id]??[]).length?(t.occupants[selected.id]).map(o=>h('div',{class:'dbi-eco-row'+(o.mine?' mine':'')},h('button',{type:'button',class:'guild-link',onclick:()=>act.profile(o.id)},o.name+tag(o.tag)))):h('p',{class:'dbi-eco-empty'},'Na tej planecie nikogo nie ma.')),
    panel('Członkowie Gildi do wysłania',null,pool.length?pool.map(c=>h('div',{class:'dbi-eco-row'},h('button',{type:'button',class:'guild-link',onclick:()=>{
     if(eco.capsule.length>=t.limit){act.notice('Kapsuła teleportacyjna jest pełna ('+t.limit+').',true);return;}

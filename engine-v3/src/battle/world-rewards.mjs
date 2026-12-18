@@ -12,7 +12,7 @@ import {loadPlayerSnapshot} from './player-snapshot.mjs';
 import {loadWorldEnemy} from './world-enemy.mjs';
 import {sumEquipment} from '../../dist/domain/equipment-bonuses.js';
 import {mobRewardXp,validateMobXpRules} from '../../dist/domain/mob-rewards.js';
-import {rollWorldMobLoot} from '../../dist/domain/world-loot.js';
+import {rollMiniatureLoot,rollWorldMobLoot} from '../../dist/domain/world-loot.js';
 import {rollLoot} from '../../dist/domain/loot.js';
 export function mergeWorldLoot(loot,items){
  for(const item of items){
@@ -59,7 +59,7 @@ export async function materializeWorldLoot(c,row,drops){
 async function calculateDungeonKill(c,row,kill,random){
  if(kill.enemy.dungeonCommander&&!kill.enemy.dungeonFinal)return {xp:0n,gold:0n,items:[]};
  const p=await loadPlayerSnapshot(c,row.character_id,row.revision_id);
- const {rows}=await c.query("SELECT definition_id,data FROM content_definitions WHERE revision_id=$1 AND kind='loot_table' AND definition_id IN ('world_dungeon','world_hidden','world_dungeon_completion')",[row.revision_id]);
+ const {rows}=await c.query("SELECT definition_id,data FROM content_definitions WHERE revision_id=$1 AND kind='loot_table' AND definition_id IN ('world_dungeon','world_hidden','world_dungeon_completion','world_miniature')",[row.revision_id]);
  const tables=new Map(rows.map(d=>[d.definition_id,d.data]));
  const get=id=>{const table=tables.get(id);if(!table)throw Error('Missing loot table '+id);return table;};
  let drops;
@@ -70,6 +70,7 @@ async function calculateDungeonKill(c,row,kill,random){
   const bonuses={...mobLootBonuses(p.equipment,p.spirit.drop),doublePct:0};
   drops=rollLoot(get('world_dungeon').rows,bonuses,random);
   if(kill.playerLevel>=(hidden.minimumPlayerLevel??100))drops.push(...rollLoot(hidden.rows,noLootBonuses,random));
+  drops.push(...rollMiniatureLoot(tables.get('world_miniature'),random));
  }
  return {xp:0n,gold:0n,items:await materializeWorldLoot(c,row,drops)};
 }

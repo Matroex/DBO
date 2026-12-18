@@ -1,3 +1,4 @@
+import {attackPlanet} from './guild-conquest.mjs';
 import {guildTeleportView,changeGuildTeleport} from './guild-planets.mjs';
 import {loadGuildRules,guildCapacity} from '../content/guild-rules.mjs';
 import {sendGuildGroupMail} from './guild-group.mjs';
@@ -39,14 +40,15 @@ export function guildHandler(auth,pool){
     if(resource==='economy')return {status:200,body:await changeGuildEconomy(pool,account.id,id,input)};
     if(resource==='members')return {status:200,body:await changeGuildMember(pool,account.id,id,input)};
     if(resource==='invites')return {status:200,body:await changeGuildInvite(pool,account.id,id,input)};
-    if(resource==='teleport')return {status:200,body:await changeGuildTeleport(pool,account.id,id,input)};
+    if(resource==='teleport')return {status:200,body:input.action==='attack'?await attackPlanet(pool,account.id,id,input.planetId):await changeGuildTeleport(pool,account.id,id,input)};
     if(resource==='notes')return {status:200,body:await updateGuildText(pool,account.id,id,input)};
     return {status:201,body:{guild:await createGuild(pool,account.id,id,input)}};}
    catch(e){
     if(e.message==='invalid_request')return {status:400,body:{error:e.message}};
+    if(e.message==='attack_cooldown')return {status:429,body:{error:e.message,retryAfterSeconds:e.retryAfter}};
     if(e.message==='guild_forbidden')return {status:403,body:{error:e.message}};
     if(e.message==='not_found')return {status:404,body:{error:e.message}};
-    if(['already_member','guild_name_taken','guild_tag_taken','Insufficient funds','invite_exists','invite_missing','guild_full','guild_transfer_required','insufficient_funds','insufficient_exp','operation_conflict','wallet_overflow','guild_planet_owned','guild_planet_required','guild_level_conflict','guild_members_changed','guild_price_conflict','guild_building_max','teleport_limit','teleport_not_ready','planet_unknown'].includes(e.message))return {status:409,body:{error:e.message==='Insufficient funds'?'insufficient_funds':e.message}};
+    if(['already_member','guild_name_taken','guild_tag_taken','Insufficient funds','invite_exists','invite_missing','guild_full','guild_transfer_required','insufficient_funds','insufficient_exp','operation_conflict','wallet_overflow','guild_planet_owned','guild_planet_required','guild_level_conflict','guild_members_changed','guild_price_conflict','guild_building_max','teleport_limit','teleport_not_ready','planet_unknown','planet_owned','planet_limit','no_warriors'].includes(e.message))return {status:409,body:{error:e.message==='Insufficient funds'?'insufficient_funds':e.message}};
     throw e;
    }
   }

@@ -334,12 +334,32 @@ const fileToBase64=async file=>{const bytes=new Uint8Array(await file.arrayBuffe
 const imageSize=async file=>{const bitmap=await createImageBitmap(file);const size={width:bitmap.width,height:bitmap.height};bitmap.close();return size;};
 const guildArtErrors={guild_art_size:'Zły rozmiar obrazu. Sprawdź wymagane wymiary przy tej grafice.',invalid_guild_art:'To nie jest poprawny plik PNG (bez przeplotu, do 3 MB).',guild_forbidden:'Brak uprawnień do zmiany grafik gildii.'};
 const teleportErrors={guild_forbidden:'Brak uprawnienia „Teleportacja”.',teleport_limit:'Przekroczony limit Kapsuły teleportacyjnej.',teleport_not_ready:'Ktoś z wybranych wyłączył tryb gotowości.',planet_unknown:'Nieznana planeta.'};
+const attackErrors={guild_forbidden:'Brak uprawnienia „Teleportacja”.',planet_owned:'Twoja gildia już kontroluje tę planetę.',planet_limit:'Osiągnięto limit posiadanych planet.',no_warriors:'Na tej planecie nie ma Twoich wojowników.',planet_unknown:'Nieznana planeta.'};
+const attackText=r=>r.result==='takeover'?'Przejęto planetę '+r.planetName+' bez walki.':r.result==='win'?'Zwycięstwo! Planeta '+r.planetName+' jest pod kontrolą Twojej gildii.':'Porażka. Planeta '+r.planetName+' pozostaje przy obrońcy.';
+// Okno „Zaczekaj” z odliczaniem do kolejnego ataku (odstęp między atakami gildii).
+function showAttackWait(seconds){
+ document.querySelector('.dbi-eco-wait')?.remove();
+ const time=h('b',{class:'dbi-eco-wait-time'},'');
+ let remaining=Math.max(1,Math.ceil(seconds));
+ const dialog=h('dialog',{class:'dbi-eco-wait'},h('h3',{},'Zaczekaj'),h('p',{},'Kolejny atak będzie możliwy za:'),time,h('button',{type:'button',onclick:()=>dialog.close()},'Zamknij'));
+ const show=()=>{time.textContent=String(Math.floor(remaining/60)).padStart(2,'0')+':'+String(remaining%60).padStart(2,'0');};
+ const timer=setInterval(()=>{remaining-=1;if(remaining<=0){dialog.close();return;}show();},1000);
+ dialog.addEventListener('close',()=>{clearInterval(timer);dialog.remove();});
+ document.body.append(dialog);show();dialog.showModal();
+}
 const guildActions={
  rerender:()=>renderGuild(),
  notice:(message,failure)=>showGuildMessage(message,failure),
  profile:characterId=>void openProfile(characterId),
  teleportReady:on=>{if(!busy)void guildAction(c=>api.changeGuildTeleport(c,{action:'ready',on}),on?'Tryb gotowości włączony.':'Tryb gotowości wyłączony.');},
  teleportSend:(planetId,characterIds)=>busy?false:guildAction(c=>api.changeGuildTeleport(c,{action:'send',planetId,characterIds}),'Wysłano członków na planetę.',teleportErrors),
+ attackPlanet:planetId=>{
+  if(busy)return;
+  void guildAction(async c=>{
+   try{return await api.changeGuildTeleport(c,{action:'attack',planetId});}
+   catch(e){if(e.message==='attack_cooldown'){showAttackWait(e.retryAfterSeconds??60);return undefined;}throw e;}
+  },attackText,attackErrors);
+ },
  teleportRecall:()=>{if(!busy)void guildAction(c=>api.changeGuildTeleport(c,{action:'recall'}),'Wojownicy wracają na swoje miejsca.',teleportErrors);},
  cancelInvite:characterId=>{if(!busy)void guildAction(c=>api.changeGuildInvite(c,'cancel',characterId),'Anulowano zaproszenie.',{invite_missing:'To zaproszenie już nie istnieje.',guild_forbidden:'Brak uprawnienia do anulowania zaproszeń.'});},
  uploadArt:async(kind,file)=>{

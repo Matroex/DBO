@@ -35,22 +35,22 @@ test('guild members can be sent to a planet within the capsule limit and recalle
   v=await view(leader);assert.equal(v.candidates.length,3);assert.ok(v.candidates.every(x=>x.planetId===null));
   await act(c3,{action:'ready',on:false});assert.equal((await view(leader)).candidates.length,2);
   // Wysyłanie: brak prawa, zbyt wielu naraz, niegotowy, nieznana planeta.
-  await assert.rejects(act(plain,{action:'send',planetId:'ziemia',characterIds:[a.hero.id]}),/guild_forbidden/);
+  await assert.rejects(act(plain,{action:'send',planetId:'arlia',characterIds:[a.hero.id]}),/guild_forbidden/);
   await act(c3,{action:'ready',on:true});
-  await assert.rejects(act(leader,{action:'send',planetId:'ziemia',characterIds:[a.hero.id,b.hero.id,c3.hero.id]}),/teleport_limit/);
+  await assert.rejects(act(leader,{action:'send',planetId:'arlia',characterIds:[a.hero.id,b.hero.id,c3.hero.id]}),/teleport_limit/);
   await act(c3,{action:'ready',on:false});
-  await assert.rejects(act(leader,{action:'send',planetId:'ziemia',characterIds:[a.hero.id,plain.hero.id]}),/teleport_not_ready/);
+  await assert.rejects(act(leader,{action:'send',planetId:'arlia',characterIds:[a.hero.id,plain.hero.id]}),/teleport_not_ready/);
   await assert.rejects(act(leader,{action:'send',planetId:'nibiru',characterIds:[a.hero.id]}),/planet_unknown/);
   // Kapsuła podnosi limit o poziom obiektu.
   await pool.query("UPDATE guilds SET buildings=jsonb_set(COALESCE(buildings,'{}'::jsonb),'{capsule}','1') WHERE id=$1",[guild.id]);
   assert.equal((await view(leader)).limit,3);
-  const sent=await act(leader,{action:'send',planetId:'ziemia',characterIds:[a.hero.id,b.hero.id]});
+  const sent=await act(leader,{action:'send',planetId:'arlia',characterIds:[a.hero.id,b.hero.id]});
   assert.equal(sent.moved.length,2);
   const at=async who=>(await pool.query('SELECT map_id,position_x FROM character_world_location WHERE character_id=$1',[who.hero.id])).rows[0];
-  assert.equal((await at(a)).map_id,planetMapId('ziemia'));
+  assert.equal((await at(a)).map_id,planetMapId('arlia'));
   v=await view(leader);
-  assert.equal(v.occupants.ziemia.length,2);assert.equal(v.planets.find(p=>p.id==='ziemia').mine,2);
-  assert.deepEqual(v.candidates.map(x=>x.planetId),['ziemia','ziemia']);
+  assert.equal(v.occupants.arlia.length,2);assert.equal(v.planets.find(p=>p.id==='arlia').mine,2);
+  assert.deepEqual(v.candidates.map(x=>x.planetId),['arlia','arlia']);
   // Przesunięcie z planety na planetę nie nadpisuje miejsca powrotu.
   await act(leader,{action:'send',planetId:'namek',characterIds:[a.hero.id]});
   assert.equal((await pool.query('SELECT origin_map_id FROM planet_presence WHERE character_id=$1',[a.hero.id])).rows[0].origin_map_id,'laguna');
@@ -58,7 +58,7 @@ test('guild members can be sent to a planet within the capsule limit and recalle
   await assert.rejects(act(plain,{action:'recall'}),/guild_forbidden/);
   assert.equal((await act(leader,{action:'recall'})).moved.length,2);
   assert.deepEqual(await at(a),{map_id:'laguna',position_x:100});
-  assert.equal((await pool.query('SELECT count(*)::int AS n FROM planet_presence')).rows[0].n,0);
+  assert.equal((await pool.query('SELECT count(*)::int AS n FROM planet_presence WHERE guild_id=$1',[guild.id])).rows[0].n,0);
   // Mapy planet są wbudowane w katalog i mają zatwierdzoną geometrię z obramowaniem.
   const catalog=createPublishedWorldCatalog(pool,async()=>({version:2,maps:[]}));
   const map=await catalog.loadMapWithGeometry(null,planetMapId('vegeta'));

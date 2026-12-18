@@ -30,6 +30,7 @@ import {chatHandler} from './character/chat.mjs';
 import {moderationHandler} from './character/moderation.mjs';
 import {staffTitleHandler} from './character/staff-titles.mjs';
 import {guildWarsHandler,settleGuildWars} from './character/guild-wars.mjs';
+import {settlePlanetPayout} from './character/guild-conquest.mjs';
 import {pvpMapHandler} from './battle/pvp-map.mjs';
 import {guildArtHandler,readGuildImage} from './character/guild-art.mjs';
 import {gmCharacterToolsHandler} from './character/gm-character-tools.mjs';
@@ -429,7 +430,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  const cleanup=pool?setInterval(()=>{void pool.query("DELETE FROM chat_messages WHERE created_at<now()-interval '30 days'").catch(()=>console.error('Chat cleanup failed'));void pool.query('DELETE FROM character_mail WHERE expires_at<=now()').catch(()=>console.error('Mail cleanup failed'));void pool.query('DELETE FROM support_mail WHERE expires_at<=now()').catch(()=>console.error('Support mail cleanup failed'));void pool.query('DELETE FROM sessions WHERE expires_at<=now()').catch(()=>console.error('Session cleanup failed'));void pool.query('DELETE FROM account_tokens WHERE expires_at<=now()').catch(()=>console.error('Account link cleanup failed'));},60000):null;
  cleanup?.unref();
  // Wojny gildii kończą się same po godzinie: wynik i nagrodę liczymy co pół minuty (także przy każdym wejściu w zakładkę Wojny).
- const warTimer=pool?setInterval(()=>{void settleGuildWars(pool).catch(()=>console.error('War settlement failed'));},30000):null;
+ const warTimer=pool?setInterval(()=>{void settleGuildWars(pool).catch(()=>console.error('War settlement failed'));void settlePlanetPayout(pool).catch(()=>console.error('Planet payout failed'));},30000):null;
  warTimer?.unref();
  const stopTournaments=pool?startTournamentWorker(pool,{onError:(error,row)=>console.error('Tournament settlement failed',row?.day??'',row?.category??'',error.message)}):async()=>{};
  const stopWorldBattles=worldRuntimeAdapters?startWorldBattleWorker(pool,createStagingWorldService(pool),{onError:(error,row)=>console.error('World battle settlement failed',row?.id??'',error.message)}):async()=>{};

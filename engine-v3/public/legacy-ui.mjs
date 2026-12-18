@@ -91,7 +91,7 @@ export function artSource(path){
 // dbiItemArt z main: obraz przedmiotu, a dla +8/+9 animowany połysk.
 // Przedmioty z opcją „Otwórz”/„Użyj”/„Odblokuj”: fasolki się używa, skrzynie, sakwy i torebki otwiera, tytuły odblokowuje.
 export const isOpenable=row=>!!row.definition?.usable||row.definition?.slot==='uzytkowy';
-export const useVerb=row=>String(row.definition_id).startsWith('zen-bean-')?'Użyj':row.definition?.slot==='tytul'?'Odblokuj':'Otwórz';
+export const useVerb=row=>row.definition_id==='miniaturowe-smocze-kule'||String(row.definition_id).startsWith('zen-bean-')?'Użyj':row.definition?.slot==='tytul'?'Odblokuj':'Otwórz';
 export function itemArtMarkup(row){
  const d=row?.definition??row??{},src=artSource(d.image);
  const extra=row?.definition_id==='starter-black-boots'?' dbi-white-boots-art':row?.definition_id==='starter-blue-kimono'?' dbi-white-kimono-art':'';

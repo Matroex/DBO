@@ -11,17 +11,18 @@ import {addMedalProgress} from '../character/medals.mjs';
 import {battleParticipants,battleAction} from './battle-report.mjs';
 
 // Internal only: participants must be assembled by trusted server code, never HTTP input.
-export async function resolveRecordedDuel(pool,{characterId,revisionId,mode,player,enemy,enemyCharacterId,reportLabel,skipReport=false},random=()=>randomInt(0,1000000000)/1000000000){
+export async function resolveRecordedDuel(pool,{characterId,revisionId,mode,player,enemy,enemyCharacterId,reportLabel,skipReport=false,presetParticipants=null},random=()=>randomInt(0,1000000000)/1000000000){
  if(!['story','pvp','tournament','mob','boss','dungeon'].includes(mode))throw Error('Invalid battle mode');
  const q=await pool.query("SELECT definition_id,data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id IN ('hit','techniques','duel','active_skills')",[revisionId]);
  const config=Object.fromEntries(q.rows.map(x=>[x.definition_id,x.data]));
  const competitive=['pvp','tournament'].includes(mode);
- const participants=competitive?await loadCompetitiveParticipants(pool,{characterId,enemyCharacterId,revisionId}):{player:{...player,moves:await loadDuelTechniqueMoves(pool,characterId,revisionId,player.moves)},enemy};
+ // Walki gildyjne o planety składają uczestników same (suma członków); to zaufany kod serwera, nigdy dane z HTTP.
+ const participants=presetParticipants??(competitive?await loadCompetitiveParticipants(pool,{characterId,enemyCharacterId,revisionId}):{player:{...player,moves:await loadDuelTechniqueMoves(pool,characterId,revisionId,player.moves)},enemy});
  const {player:verifiedPlayer,enemy:verifiedEnemy}=participants;
  const result=simulateDuel(validateCombatRules(config.hit),validateTechniqueRules(config.techniques),validateDuelRules(config.duel),verifiedPlayer,verifiedEnemy,competitive?'pvp':'pvm',random,validateActiveSkillRules(config.active_skills??legacyActiveSkillRules));
  const battleId=await recordBattle(pool,{characterId,revisionId,mode,outcome:result.outcome,rounds:result.rounds,result});
  // Medale: obrażenia zadane i przyjęte w PvP (turnieje się nie liczą); przyjęte tylko gdy nie poległeś.
- if(mode==='pvp'){
+ if(mode==='pvp'&&!presetParticipants){
   let dealt=0,tech=0,taken=0;
   for(const turn of result.log??[])for(const ev of turn.events??[]){
    const d=Number(ev.damage)||0;if(d<=0)continue;

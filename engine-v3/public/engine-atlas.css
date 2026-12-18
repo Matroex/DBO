@@ -5558,3 +5558,12 @@ body .item-tooltip,body .item-actions{z-index:2147482000}
 .dbi-eco-empty{margin:10px 4px;color:#8ea3b6;font-size:13px}
 .dbi-eco-send-box{display:grid;justify-items:center;gap:6px;margin-top:14px;color:#b9c9d8}
 @media(max-width:900px){.dbi-eco-grid{grid-template-columns:1fr;grid-template-areas:"map" "list" "war" "cand" "cap"}}
+.dbi-eco-actions{display:inline-flex;gap:6px}
+.dbi-eco-row{flex-wrap:wrap}
+.dbi-eco-actions .dbi-eco-attack{background:linear-gradient(180deg,#c64a38,#8a2417)!important;border-color:#ff9a86!important}
+.dbi-eco-wait{min-width:300px;padding:22px 28px;text-align:center;color:#e8d6b8;background:linear-gradient(180deg,#14284a,#0a1830);border:2px solid #95663c;border-radius:10px;box-shadow:0 14px 48px #000a}
+.dbi-eco-wait::backdrop{background:rgba(2,6,14,.7)}
+.dbi-eco-wait h3{margin:0 0 8px;font:700 22px Georgia,serif;color:#ffd085}
+.dbi-eco-wait p{margin:0 0 6px}
+.dbi-eco-wait-time{display:block;margin:6px 0 16px;font:700 38px Consolas,'Lucida Console','Courier New',monospace;color:#8fd3ff;letter-spacing:.08em}
+.dbi-eco-wait button{padding:6px 22px;font:700 13px Georgia,serif;color:#fff2da;background:linear-gradient(180deg,#d98d35,#a55418 82%,#8d4510);border:1px solid #ffb44f;border-radius:5px;cursor:pointer}

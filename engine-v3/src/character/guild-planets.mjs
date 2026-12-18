@@ -52,6 +52,14 @@ export function lastTeleportReset(now=Date.now()){
  }
  return now;
 }
+// Ostatnia wypłata, czyli ostatnie 20:00 czasu polskiego, które już minęło.
+export function lastPayout(now=Date.now()){
+ const p=parts(now);
+ const today=warsawInstant(p.year,p.month,p.day,20);
+ if(today<=now)return today;
+ const prev=new Date(Date.UTC(p.year,p.month-1,p.day-1));
+ return warsawInstant(prev.getUTCFullYear(),prev.getUTCMonth()+1,prev.getUTCDate(),20);
+}
 export function nextPayout(now=Date.now()){
  const p=parts(now);
  const today=warsawInstant(p.year,p.month,p.day,20);
@@ -59,13 +67,14 @@ export function nextPayout(now=Date.now()){
  const next=new Date(Date.UTC(p.year,p.month-1,p.day+1));
  return warsawInstant(next.getUTCFullYear(),next.getUTCMonth()+1,next.getUTCDate(),20);
 }
-async function actor(c,accountId,id,lock=false){
+export async function actor(c,accountId,id,lock=false){
  if(typeof id!=='string'||!uuid.test(id))throw Error('not_found');
  const {rows:[me]}=await c.query('SELECT c.id,c.name,m.guild_id,m.permissions,g.leader_id,g.tag,g.buildings FROM characters c LEFT JOIN guild_members m ON m.character_id=c.id LEFT JOIN guilds g ON g.id=m.guild_id WHERE c.id=$1 AND c.account_id=$2 AND c.deleted_at IS NULL'+(lock?' FOR UPDATE OF c':''),[id.toLowerCase(),accountId]);
  if(!me)throw Error('not_found');
  return me;
 }
 const canTeleport=me=>me.leader_id===me.id||(me.permissions??[]).includes('teleport');
+export const canTeleportRight=canTeleport;
 async function capsuleLimit(c,me){
  const rules=await loadGuildRules(c);
  return baseCapsuleLimit+Math.floor(guildBuildingLevel(me.buildings,'capsule')*(rules.buildings.capsule?.bonus??1));
@@ -78,12 +87,14 @@ export async function guildTeleportView(pool,accountId,id){
  const occupants={};
  for(const row of present)(occupants[row.planet_id]??=[]).push({id:row.id,name:row.name,tag:row.tag??null,mine:row.guild_id===me.guild_id});
  const {rows:ready}=await pool.query('SELECT c.id,c.name,c.level,p.planet_id FROM guild_members m JOIN characters c ON c.id=m.character_id JOIN guild_teleport_ready r ON r.character_id=c.id LEFT JOIN planet_presence p ON p.character_id=c.id WHERE m.guild_id=$1 AND r.activated_at>$2 AND c.deleted_at IS NULL ORDER BY c.level DESC,lower(c.name),c.id',[me.guild_id,new Date(reset)]);
+ const {rows:controls}=await pool.query("SELECT pc.planet_id,pc.guild_id,g.tag,(SELECT sha256 FROM guild_images i WHERE i.guild_id=g.id AND i.kind='logo') AS logo FROM planet_control pc JOIN guilds g ON g.id=pc.guild_id");
+ const control=new Map(controls.map(r=>[r.planet_id,r]));
  const mine=ready.some(r=>r.id===me.id);
  return {
   guild:{tag:me.tag??null},canTeleport:canTeleport(me),ready:mine,
-  limit:await capsuleLimit(pool,me),planetLimit,planetsOwned:0,
+  limit:await capsuleLimit(pool,me),planetLimit,planetsOwned:controls.filter(r=>r.guild_id===me.guild_id).length,
   nextReset:new Date(reset+2*86400000).toISOString(),payoutAt:new Date(nextPayout(now)).toISOString(),
-  planets:conquestPlanets.map(p=>({id:p.id,name:p.name,value:p.value,x:p.x,y:p.y,style:p.style,controller:null,occupants:(occupants[p.id]??[]).length,mine:(occupants[p.id]??[]).filter(o=>o.mine).length})),
+  planets:conquestPlanets.map(p=>({id:p.id,name:p.name,value:p.value,x:p.x,y:p.y,style:p.style,controller:control.has(p.id)?{tag:control.get(p.id).tag,logo:control.get(p.id).logo??null,mine:control.get(p.id).guild_id===me.guild_id}:null,occupants:(occupants[p.id]??[]).length,mine:(occupants[p.id]??[]).filter(o=>o.mine).length,attackable:(occupants[p.id]??[]).some(o=>o.mine)&&control.get(p.id)?.guild_id!==me.guild_id})),
   occupants,
   candidates:ready.map(r=>({id:r.id,name:r.name,level:r.level,tag:me.tag??null,planetId:r.planet_id??null}))
  };
