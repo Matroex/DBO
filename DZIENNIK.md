@@ -22,6 +22,10 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-18 — Claude — katalog archiwum/ na rzeczy bez miejsca
+- Gałąź i commit: Enginev3, commit „Add archive folder…”.
+- Życzenie użytkownika: wszystko, co nie ma swojego miejsca, trafia do archiwum/ (z wpisem w archiwum/README.md). Przeniesiono tam assets/items/kapsula-cc.png.
+
 ### 2026-12-18 — Claude — Kwatera, etap 3: zakładka Trening i wsparcie treningu
 - Gałąź i commit: Enginev3, commit „Guild headquarters stage 3…”.
 - Migracja 155: training_supports. src/character/guild-training.mjs (adres /guild/training), bonus doliczany przy odbiorze w training-service.mjs.
