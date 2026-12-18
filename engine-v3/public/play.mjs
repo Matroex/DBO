@@ -207,7 +207,8 @@ for(const [group,entries] of menuGroups){
  $('nav').append(details);
 }
 const guildButton=document.createElement('button');guildButton.type='button';guildButton.dataset.page='guild';guildButton.textContent='GILDIA';guildButton.onclick=()=>{showPage('guild','GILDIA');if(currentPage==='guild')void refreshGuild();};$('nav').append(guildButton);
-const guildTabLabels={home:'Główna',members:'Członkowie',hq:'Kwatera',planet:'Planeta',wars:'Wojny',invites:'Zaproszenia',deposit:'Depozyt',group:'Grupowa',notes:'Notatki',economy:'Ekonomia',settings:'Ustawienia'};
+const guildTabLabels={home:'Główna',members:'Członkowie',hq:'Kwatera',planet:'Planeta',training:'Trening',wars:'Wojny',invites:'Zaproszenia',deposit:'Depozyt',group:'Grupowa',notes:'Notatki',economy:'Ekonomia',settings:'Ustawienia'};
+const trainingErrors={training_nothing_to_support:'Nie ma już kogo wesprzeć.',insufficient_funds:'Nie masz Smoczej Monety.'};
 const hqErrors={hq_busy:'Teraz nie możesz się przenieść: zakończ walkę, lot lub wróć z planety.',insufficient_exp:'Gildia ma za mało doświadczenia.',guild_level_conflict:'Stan kwatery się zmienił. Spróbuj jeszcze raz.',hq_guild_level:'Gildia ma za niski poziom.',hq_points:'Brakuje punktów.',hq_locked:'Najpierw kupcie to ulepszenie.',hq_used_today:'Dziś ta próba już została wykorzystana.',guild_building_max:'To ulepszenie jest już na maksimum.',guild_forbidden:'Potrzebujesz uprawnienia „Kwatera”.'};
 let guildTab='home',guildData=null,guildDirty=false,pendingGuildDeposit=null,pendingGuildGroup=null;
 const guildErrors={already_member:'Ta postać już należy do gildii.',guild_name_taken:'Nazwa gildii jest już zajęta.',guild_tag_taken:'Taki skrót gildii już istnieje. Wybierz inny.',insufficient_funds:'Nie masz wystarczającej ilości waluty.',insufficient_exp:'Za mało EXP na bieżącym poziomie.',invite_exists:'Zaproszenie już oczekuje.',invite_missing:'Zaproszenie nie jest już dostępne.',guild_full:'Gildia osiągnęła limit członków.',guild_transfer_required:'Przywódca musi najpierw przekazać przywództwo lub usunąć pozostałych członków.',guild_level_conflict:'Poziom obiektu uległ zmianie.',guild_planet_owned:'Brak możliwości zakupu planety.',guild_planet_required:'Brak możliwości ulepszenia.',guild_building_max:'Brak możliwości ulepszenia.',guild_forbidden:'Brak uprawnienia do tej akcji.',guild_price_conflict:'Cena uległa zmianie. Spróbuj ponownie.',guild_members_changed:'Skład gildii się zmienił. Spróbuj ponownie.',operation_conflict:'Nie udało się powtórzyć operacji. Spróbuj ponownie.',wallet_overflow:'Przekroczono limit salda.'};
@@ -256,6 +257,16 @@ for(const [key,label] of Object.entries(guildTabLabels)){
  $('guildTabs').append(button);
 }
 // Odliczanie do końca aktywnych wojen; po zerze odświeżamy dane gildii (serwer sam zamyka wojnę i liczy wynik).
+// Karta Trening też odświeża się sama (pozostały czas, kto wsparł).
+async function refreshGuildTraining(){
+ const character=id();if(!character||busy||currentPage!=='guild'||guildTab!=='training'||!guildData?.guild)return;
+ try{
+  const training=await api.guildTraining(character);
+  if(character!==id()||currentPage!=='guild'||guildTab!=='training'||busy||!guildData?.guild||JSON.stringify(training)===JSON.stringify(guildData.training))return;
+  guildData.training=training;renderGuild();
+ }catch{}
+}
+setInterval(()=>void refreshGuildTraining(),5000);
 // Panel Ekonomia odświeża się sam co 2,5 s (kto stoi na której planecie, kto jest gotowy), bez przeładowania gry.
 async function refreshTeleport(){
  const character=id();if(!character||busy||currentPage!=='guild'||guildTab!=='economy'||!guildData?.guild)return;
@@ -303,8 +314,8 @@ async function refreshGuild(force=false){
   const [{guild,creationCosts},{invites,outgoing}]=await Promise.all([api.guild(character),api.guildInvites(character)]);
   const data={guild,creationCosts,invites:invites??[],outgoing:outgoing??[]};
   if(guild&&current()){
-   const [{members},notes,{economy},{activity},wars,teleport,hq]=await Promise.all([api.guildMembers(character),api.guildNotes(character),api.guildEconomy(character),api.guildActivity(character),api.guildWars(character).catch(()=>null),api.guildTeleport(character).catch(()=>null),api.guildHq(character).catch(()=>null)]);
-   Object.assign(data,{members,notes,economy,activity,wars,teleport,hq});
+   const [{members},notes,{economy},{activity},wars,teleport,hq,training]=await Promise.all([api.guildMembers(character),api.guildNotes(character),api.guildEconomy(character),api.guildActivity(character),api.guildWars(character).catch(()=>null),api.guildTeleport(character).catch(()=>null),api.guildHq(character).catch(()=>null),api.guildTraining(character).catch(()=>null)]);
+   Object.assign(data,{members,notes,economy,activity,wars,teleport,hq,training});
   }
   if(!current())return;
   $('guildStatus').textContent='';
@@ -362,6 +373,8 @@ const guildActions={
   });
  },
  hqReturn:()=>{if(!busy)void guildAction(c=>api.changeGuildHq(c,{action:'return'}),'Wracasz na poprzednie miejsce.',hqErrors).then(()=>run(refresh));},
+ trainingSupport:jobId=>{if(!busy)void guildAction(c=>api.changeGuildTraining(c,{action:'support',jobId}),'Wsparłeś(aś) trening.',trainingErrors);},
+ trainingSupportAll:cost=>{if(!busy&&confirmClick('Wesprzeć wszystkich za '+cost+' Smoczą Monetę?')){const operationId=crypto.randomUUID();void guildAction(c=>api.changeGuildTraining(c,{action:'support_all',operationId}),result=>'Wsparto treningi: '+result.supported+'.',trainingErrors);}},
  hqBuy:(upgrade,name,level,cost)=>{if(!busy&&confirmClick((level?'Ulepszyć ':'Kupić ')+name+' za '+cost.points.toLocaleString('pl-PL')+' punktów gildyjnych'+(cost.quarters?' i '+cost.quarters.toLocaleString('pl-PL')+' punktów kwatery':'')+'?'))void guildAction(c=>api.changeGuildHq(c,{action:'buy_upgrade',upgrade,expectedLevel:level}),name+': poziom '+(level+1)+'.',hqErrors);},
  hqBuff:(active,cost)=>{if(!busy&&confirmClick('Włączyć bonus do północy za '+cost+' punktów kwatery?'))void guildAction(c=>api.changeGuildHq(c,{action:'activate_buff',expectedLevel:active}),'Bonus włączony.',hqErrors);},
  hqVenture:action=>{if(!busy&&confirmClick(action==='boss'?'Zaatakować bossa gildyjnego? Próba jest jedna dziennie.':'Wyruszyć do dungeonu? Próba jest jedna dziennie.'))void guildAction(c=>api.changeGuildHq(c,{action}),result=>action==='boss'?(result.success?'Boss pokonany!':'Boss was pokonał.')+' Raport czeka w Poczcie.':result.success?'Wyprawa udana!':'Wyprawa nieudana.',hqErrors);},
@@ -1575,7 +1588,7 @@ function buildTrainingChoices(){
 }
 buildTrainingChoices();
 function renderTraining(t,s){
- if(t){$('attribute').value=t.parameters.attribute;$('hours').value=String(t.parameters.hours);$('trainingPreview').textContent=(labels[t.parameters.attribute]??t.parameters.attribute)+' +'+displayNumber(t.parameters.reward);}
+ if(t){$('attribute').value=t.parameters.attribute;$('hours').value=String(t.parameters.hours);$('trainingPreview').textContent=(labels[t.parameters.attribute]??t.parameters.attribute)+' +'+displayNumber(t.parameters.reward)+(t.support_pct>0?' (+'+displayNumber(Math.floor(t.parameters.reward*t.support_pct/100))+' ze wsparcia gildii)':'');}
  for(const button of $('trainingAttributes').children){button.disabled=dimmed()||!!t;button.setAttribute('aria-pressed',String(button.dataset.attr===$('attribute').value));}
  for(const button of $('trainingHours').children){button.disabled=dimmed()||!!t;button.setAttribute('aria-pressed',String(button.dataset.hours===$('hours').value));}
  $('train').hidden=!!t;$('claim').hidden=!t?.ready;$('cancelTraining').hidden=!t||!!t.ready;

@@ -64,7 +64,7 @@ export class TrainingService{
   });
  }
  async status(accountId,id){
-  return this.locked(accountId,id,async c=>(await c.query("SELECT *,ends_at<=clock_timestamp() AS ready FROM training_jobs WHERE character_id=$1 AND kind='attribute' AND status='active'",[id])).rows[0]??null);
+  return this.locked(accountId,id,async c=>(await c.query("SELECT *,ends_at<=clock_timestamp() AS ready,(SELECT COALESCE(sum(pct),0)::float FROM training_supports s WHERE s.job_id=training_jobs.id) AS support_pct FROM training_jobs WHERE character_id=$1 AND kind='attribute' AND status='active'",[id])).rows[0]??null);
  }
  async finish(accountId,id,jobId,{cancel=false}={}){
   return this.locked(accountId,id,async c=>{
@@ -74,7 +74,10 @@ export class TrainingService{
    if(cancel&&job.ready)throw Error('training_ready');
    if(!cancel&&!job.ready)throw Error('training_not_ready');
    if(!cancel){
-    const {attribute,reward}=job.parameters;
+    const {attribute}=job.parameters;
+    // Wsparcie kolegów z gildii dolicza procent do wyniku treningu.
+    const {rows:[support]=[]}=await c.query('SELECT COALESCE(sum(pct),0)::float AS pct FROM training_supports WHERE job_id=$1',[job.id]);
+    const reward=job.parameters.reward+Math.floor(job.parameters.reward*(support?.pct??0)/100);
     if(!trainingAttributes.includes(attribute)||!Number.isSafeInteger(reward)||reward<1)throw Error('invalid_training_job');
     const updated=await c.query('UPDATE character_stats SET value=value+$3 WHERE character_id=$1 AND stat_id=$2',[id,attribute,reward]);
     if(updated.rowCount!==1)throw Error('training_stat_missing');

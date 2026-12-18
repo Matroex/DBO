@@ -16,6 +16,9 @@ import {loadGuildBonuses} from '../src/character/guild-bonuses.mjs';
 import {loadTrainingModifiers} from '../src/character/training-service.mjs';
 import {attackPlanet} from '../src/character/guild-conquest.mjs';
 import {planetMapId} from '../src/character/guild-planets.mjs';
+import {guildTrainingView,changeGuildTraining} from '../src/character/guild-training.mjs';
+import {TrainingService} from '../src/character/training-service.mjs';
+import {changeWallet} from '../src/economy/wallet.mjs';
 
 test('guild level costs: 1 million, ×1.5 up to level 10, then ×2',()=>{
  assert.equal(guildLevelRequirement(1),1000000n);
@@ -195,5 +198,45 @@ test('headquarters upgrades, buffs, guild boss, dungeon and the planet defender'
   // Baza jest wspólna dla testów: zwalniamy planety, żeby test podboju zaczynał od pustej mapy.
   for(const table of ['planet_presence','planet_control'])await pool.query('DELETE FROM '+table+' WHERE guild_id=ANY($1::uuid[])',[[mine,theirs]]);
   await pool.query('DELETE FROM planet_battles WHERE attacker_guild=ANY($1::uuid[])',[[mine,theirs]]);
+ }finally{await pool.end();}
+});
+
+test('guild members support each other\'s training once; the bonus is added when it is collected',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ try{
+  const auth=new AuthService(pool),chars=new CharacterService(pool),suffix=Date.now().toString(36);
+  const make=async login=>{const account=await auth.register(login+suffix,'test-password'),hero=await chars.create(account.id,{name:login+' '+suffix,raceId:'saiyan'});return {account:account.id,id:hero.id};};
+  const trainee=await make('tr_a'),friend=await make('tr_b'),rich=await make('tr_c'),stranger=await make('tr_d');
+  const {rows:[g]}=await pool.query('INSERT INTO guilds(name,tag,leader_id) VALUES($1,$2,$3) RETURNING id',['Trening '+suffix,'N'+suffix.slice(-3).toUpperCase(),trainee.id]);
+  for(const who of [trainee,friend,rich])await pool.query('INSERT INTO guild_members(guild_id,character_id) VALUES($1,$2)',[g.id,who.id]);
+  await pool.query("INSERT INTO guild_hq_upgrades(guild_id,key,level) VALUES($1,'quarters',2)",[g.id]);
+  const training=new TrainingService(pool),job=await training.start(trainee.account,trainee.id,'strength',1),reward=job.parameters.reward;
+  const view=who=>guildTrainingView(pool,who.account,who.id);
+  let v=await view(friend);
+  assert.equal(v.supportPct,11,'10% plus 2 × 5% of it');
+  assert.deepEqual([v.trainings.length,v.trainings[0].canSupport,v.trainings[0].bonus],[1,true,0]);
+  assert.equal((await view(trainee)).trainings[0].canSupport,false,'nobody supports themselves');
+  const support=who=>changeGuildTraining(pool,who.account,who.id,{action:'support',jobId:job.id});
+  await support(friend);
+  await assert.rejects(support(friend),/training_nothing_to_support/);
+  await assert.rejects(support(trainee),/training_nothing_to_support/);
+  await assert.rejects(changeGuildTraining(pool,stranger.account,stranger.id,{action:'support',jobId:job.id}),/guild_forbidden/);
+  const all={action:'support_all',operationId:randomUUID()};
+  await assert.rejects(changeGuildTraining(pool,rich.account,rich.id,all),/Insufficient funds/);
+  const c=await pool.connect();
+  try{await c.query('BEGIN');await changeWallet(c,{characterId:rich.id,currencyId:'dragon_coin',delta:3n,operationId:randomUUID(),reason:'test'});await c.query('COMMIT');}finally{c.release();}
+  assert.equal((await changeGuildTraining(pool,rich.account,rich.id,{...all,operationId:randomUUID()})).supported,1);
+  assert.equal((await pool.query("SELECT balance::int AS b FROM wallets WHERE character_id=$1 AND currency_id='dragon_coin'",[rich.id])).rows[0].b,2);
+  v=await view(trainee);
+  assert.deepEqual(v.trainings[0].supporters,['tr_b '+suffix,'tr_c '+suffix]);
+  assert.equal(v.trainings[0].bonus,Math.floor(reward*22/100));
+  assert.equal((await training.status(trainee.account,trainee.id)).support_pct,22);
+
+  const stat=async()=>Number((await pool.query("SELECT COALESCE(value,0) AS v FROM character_stats WHERE character_id=$1 AND stat_id='strength'",[trainee.id])).rows[0].v);
+  const before=await stat();
+  await pool.query("UPDATE training_jobs SET starts_at=starts_at-interval '2 hours',ends_at=ends_at-interval '2 hours' WHERE id=$1",[job.id]);
+  assert.equal((await view(friend)).trainings.length,0,'a finished training takes no more support');
+  await training.finish(trainee.account,trainee.id,job.id);
+  assert.equal(await stat()-before,reward+Math.floor(reward*22/100));
  }finally{await pool.end();}
 });

@@ -355,3 +355,15 @@
 .game.atlas-app .atlas-view #pageBody .dbi-hq-upgrades th small,.game.atlas-app .atlas-view #pageBody .dbi-hq-upgrades td small{display:block;color:#ffc069;font-weight:400}
 .game.atlas-app .atlas-view #pageBody .dbi-hq-upgrades td button{padding:6px 12px;min-height:34px}
 @container(width >= 900px){.game.atlas-app .atlas-view #pageBody .dbi-hq{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}}
+.game.atlas-app .atlas-view #pageBody .dbi-guild-tabs button[data-guild-tab="training"]::before{content:"";mask-image:url("/engine-art/ui/guild/planet-badge.png");-webkit-mask-image:url("/engine-art/ui/guild/planet-badge.png")}
+.game.atlas-app .atlas-view #pageBody .dbi-training-list{padding:14px;color:#e7eef8}
+.game.atlas-app .atlas-view #pageBody .dbi-training-list h3{margin:0 0 8px;color:#fff0d6;font:700 22px Georgia,serif}
+.game.atlas-app .atlas-view #pageBody .dbi-training-all{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:10px 0}
+.game.atlas-app .atlas-view #pageBody .dbi-training-list button:not(.guild-link){min-height:34px;margin:0;padding:6px 16px;border:1px solid #ffd08a;border-radius:5px;background:linear-gradient(#ffc267,#e0801f);color:#2b1704;font:700 14px Georgia,serif;cursor:pointer}
+.game.atlas-app .atlas-view #pageBody .dbi-training-list button:not(.guild-link):disabled{filter:grayscale(.85);opacity:.6;cursor:default}
+.game.atlas-app .atlas-view #pageBody .dbi-training-scroll{overflow-x:auto}
+.game.atlas-app .atlas-view #pageBody .dbi-training-list table{width:100%;border-collapse:collapse;font-size:14px}
+.game.atlas-app .atlas-view #pageBody .dbi-training-list th,.game.atlas-app .atlas-view #pageBody .dbi-training-list td{padding:8px 6px;border-bottom:1px solid #2a405c;text-align:left;vertical-align:middle}
+.game.atlas-app .atlas-view #pageBody .dbi-training-bonus{color:#63f06b;font-weight:700}
+.game.atlas-app .atlas-view #pageBody .dbi-training-helpers{color:#ffb84d;font-weight:700}
+.game.atlas-app .atlas-view #pageBody .dbi-guild .dbi-training-list button.guild-link{min-height:0;margin:0;padding:0;border:0!important;background:none!important;box-shadow:none!important;text-shadow:none;color:#ffb84d!important;font-weight:700;cursor:pointer}

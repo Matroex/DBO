@@ -37,6 +37,7 @@ export function hqEffects(upgrades={},activeBuffs=0){
  const level=key=>Math.max(0,Math.min(upgradeByKey.get(key).costs.length,Number(upgrades?.[key])||0));
  const out={trainingPct:0,zenkaiPct:10*level('barracks'),dropPct:0,expPct:0,miniPct:0,
   guildPointsBonus:level('workers'),redHealBonus:level('shops'),timePct:10*level('efficiency'),soldiersPct:10*level('soldiers'),
+  supportPct:10*(100+5*level('quarters'))/100, // „Kwatery mieszkalne”: +5% do siły wsparcia na poziom
   voyages:level('voyages'),extraPlanets:level('patrol'),defenderLevel:level('defender')};
  for(const buff of hqBuffs.slice(0,Math.max(0,Number(activeBuffs)||0)))for(const [key,value] of Object.entries(buff.effect))out[key]+=value;
  return out;

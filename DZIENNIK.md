@@ -22,6 +22,12 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-18 — Claude — Kwatera, etap 3: zakładka Trening i wsparcie treningu
+- Gałąź i commit: Enginev3, commit „Guild headquarters stage 3…”.
+- Migracja 155: training_supports. src/character/guild-training.mjs (adres /guild/training), bonus doliczany przy odbiorze w training-service.mjs.
+- Każdy członek raz wspiera dany trwający trening (+10%, „Kwatery mieszkalne” +5% tej siły na poziom, sumuje się); „Wesprzyj wszystkich” za 1 Smoczą Monetę. Lista wspierających i bonus widoczne w tabeli i w panelu treningu.
+- Sprawdzone: npm test 595/595, grupy testów bazy przeszły, w przeglądarce Wesprzyj i Wesprzyj wszystkich na bazie testowej.
+
 ### 2026-12-18 — Claude — Kwatera gildii, etap 2: ulepszenia, bonusy, boss gildyjny, dungeon
 - Gałąź i commit: Enginev3, commit „Guild headquarters stage 2…”.
 - Migracja 154: guild_hq_upgrades, guild_hq_buffs, guild_daily_uses. Liczby w src/character/guild-hq-rules.mjs, akcje w guild-hq.mjs; efekty idą przez loadGuildBonuses (pole hq).

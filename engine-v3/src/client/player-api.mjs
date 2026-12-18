@@ -95,6 +95,8 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=n
   createGuild:(id,name,tag,currency,expectedCost)=>post(character(id,'/guild'),{name,tag,currency,expectedCost}),
   guildHq:id=>request(character(id,'/guild/hq')),
   changeGuildHq:(id,body)=>post(character(id,'/guild/hq'),body),
+  guildTraining:id=>request(character(id,'/guild/training')),
+  changeGuildTraining:(id,body)=>post(character(id,'/guild/training'),body),
   guildTeleport:id=>request(character(id,'/guild/teleport')),
   changeGuildTeleport:(id,body)=>post(character(id,'/guild/teleport'),body),
   guildInvites:id=>request(character(id,'/guild/invites')),

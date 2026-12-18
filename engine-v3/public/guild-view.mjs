@@ -320,7 +320,24 @@ function hq({hq:state},self,act){
   h('small',{},'PG: punkty gildyjne, PRK: punkty rozwoju kwatery.'));
  return h('div',{class:'dbi-hq'},h('div',{class:'dbi-hq-column'},bank,ventures,buffs),upgrades);
 }
-const views={home,members,hq,planet,invites,deposit,group,notes,settings,wars,
+// Trening: kto z gildii właśnie ćwiczy; każdy może raz wesprzeć każdy trwający trening.
+const attributeNames={strength:'Siła',speed:'Szybkość',endurance:'Wytrzymałość',intelligence:'Inteligencja',ki:'KI'};
+const timeLeft=seconds=>[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(n=>String(n).padStart(2,'0')).join(':');
+function training({training:state},self,act){
+ if(!state?.guild)return text('Trening','Nie udało się pobrać listy treningów.');
+ const waiting=state.trainings.filter(t=>t.canSupport).length;
+ return h('div',{class:'dbi-training-list'},h('h3',{},'Treningi'),
+  h('p',{},'Wesprzyj trening członka gildii: jego wynik wzrośnie o '+state.supportPct.toLocaleString('pl-PL')+'%. Każdy może wesprzeć dany trening raz.'),
+  h('div',{class:'dbi-training-all'},h('button',{type:'button',disabled:!waiting,'data-pending':!waiting&&'1',onclick:()=>act.trainingSupportAll(state.supportAllCost)},'Wesprzyj wszystkich'),h('span',{},'Koszt: '+state.supportAllCost+' Smocza Moneta')),
+  state.trainings.length?h('div',{class:'dbi-training-scroll'},h('table',{},h('thead',{},h('tr',{},['Imię postaci','Pozostało','Aktualna akcja','Wsparcie','Wspierający'].map(label=>h('th',{scope:'col'},label)))),
+   h('tbody',{},state.trainings.map(t=>h('tr',{},
+    h('td',{},h('button',{type:'button',class:'guild-link',onclick:()=>act.profile(t.characterId)},t.name)),
+    h('td',{},timeLeft(t.seconds)),
+    h('td',{},'Trening ',h('b',{},attributeNames[t.attribute]??t.attribute),' + '+num(t.reward),t.bonus>0&&h('span',{class:'dbi-training-bonus'},' (+'+num(t.bonus)+')')),
+    h('td',{},t.canSupport&&h('button',{type:'button',onclick:()=>act.trainingSupport(t.jobId)},'Wesprzyj')),
+    h('td',{class:'dbi-training-helpers'},t.supporters.join(', '))))))):h('p',{},'Nikt z gildii teraz nie trenuje.'));
+}
+const views={home,members,hq,training,planet,invites,deposit,group,notes,settings,wars,
  economy:ecoView};
 export function guildTabView(tab,data,self,act){return [views[tab](data,self,act)].flat(2);}
 
