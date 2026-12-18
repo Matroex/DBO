@@ -1825,6 +1825,8 @@ function renderInventory(){
     bagGuest?.decorate?.(cell,item);
     const open=row=>{
      if(row.definition_id===capsuleItemId){if(bagGuest){status.textContent='Kapsułę otworzysz w Postać → Ekwipunek.';return;}void capsuleWindow.toggle(id()).catch(()=>{status.textContent='Nie udało się otworzyć kapsuły.';});return;}
+     // „Użyj” na miniaturowych kulach prowadzi do karty, w której wypowiada się życzenie.
+     if(row.definition_id==='miniaturowe-smocze-kule'){dragonPanel.showMini();showPage('dragon-balls','Smocze kule');return;}
      if(!row.definition?.usable){status.textContent=row.definition_id.startsWith('zen-bean-')?'Fasolkę odnawiającą HP lub KI można użyć podczas trwającej walki.':'Ten przedmiot nie ma jeszcze określonej zawartości.';return;}
      void inventoryAction(()=>openInventoryItem(row.id),result=>openReceiptMessage(result?.receipt,row));
     };

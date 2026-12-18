@@ -90,5 +90,5 @@ export function initDragonBalls({root,api,characterId,visible,changed}){
    if(!seconds)void refresh();
   }
  },1000);
- return {refresh};
+ return {refresh,showMini(){tab='mini';message='';render();}};
 }
