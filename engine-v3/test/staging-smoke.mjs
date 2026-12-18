@@ -76,4 +76,6 @@ assert.equal((await request(presencePath(first),{token:first.token,body:{}})).pe
 const nearby=await request(presencePath(second),{token:second.token,body:{}});
 assert.ok(nearby.peers.some(p=>p.id===first.id&&p.x===720&&p.y===550.4));
 await request('/api/v1/auth/logout',{token:first.token,body:{}});
+// Serwer czyta graczy na mapie najwyżej co 500 ms.
+await new Promise(resolve=>setTimeout(resolve,600));
 assert.ok(!(await request(presencePath(second),{token:second.token,body:{}})).peers.some(p=>p.id===first.id));
