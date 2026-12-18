@@ -8,16 +8,16 @@ const planets=['ziemia','vegeta','namek','mrozny-przyladek','demoniczny-krag'];
 const buildings=['hq','command','wars','capsule','training','education','smith','pantry','spirit','beds','arena'];
 const level=(g,key)=>guildBuildingLevel(g.buildings,key);
 export async function guildEconomy(pool,accountId,id){
- const {rows:[r]}=await pool.query("SELECT c.id,g.id AS guild_id,g.level,g.zeni_balance,g.deposited_exp,g.planet_key,g.buildings,g.leader_id,m.permissions,(SELECT COALESCE(sum(amount),0)::text FROM guild_deposit_ledger d WHERE d.guild_id=g.id AND d.character_id=c.id AND currency='zeni') AS personal_zeni,(SELECT COALESCE(sum(amount),0)::text FROM guild_deposit_ledger d WHERE d.guild_id=g.id AND d.character_id=c.id AND currency='exp') AS personal_exp FROM characters c LEFT JOIN guild_members m ON m.character_id=c.id LEFT JOIN guilds g ON g.id=m.guild_id WHERE c.id=$1 AND c.account_id=$2",[id,accountId]);
+ const {rows:[r]}=await pool.query("SELECT c.id,g.id AS guild_id,g.level,g.zeni_balance,g.deposited_exp,g.dragon_coin_balance,g.planet_key,g.buildings,g.leader_id,m.permissions,(SELECT COALESCE(sum(amount),0)::text FROM guild_deposit_ledger d WHERE d.guild_id=g.id AND d.character_id=c.id AND currency='zeni') AS personal_zeni,(SELECT COALESCE(sum(amount),0)::text FROM guild_deposit_ledger d WHERE d.guild_id=g.id AND d.character_id=c.id AND currency='exp') AS personal_exp,(SELECT COALESCE(sum(amount),0)::text FROM guild_deposit_ledger d WHERE d.guild_id=g.id AND d.character_id=c.id AND currency='dragon_coin') AS personal_coins FROM characters c LEFT JOIN guild_members m ON m.character_id=c.id LEFT JOIN guilds g ON g.id=m.guild_id WHERE c.id=$1 AND c.account_id=$2",[id,accountId]);
  if(!r)throw Error('not_found');
  const rules=await loadGuildRules(pool);
- return {economy:r.guild_id?{zeni:r.zeni_balance,exp:r.deposited_exp,personalZeni:r.personal_zeni,personalExp:r.personal_exp,planet:r.planet_key,buildings:Object.fromEntries(buildings.map(k=>[k,level(r,k)])),planetCost:rules.planetCost,buildingRules:rules.buildings,canUpgrade:r.leader_id===r.id||r.permissions.includes('upgrade'),
+ return {economy:r.guild_id?{zeni:r.zeni_balance,exp:r.deposited_exp,personalZeni:r.personal_zeni,personalExp:r.personal_exp,coins:r.dragon_coin_balance,personalCoins:r.personal_coins,planet:r.planet_key,buildings:Object.fromEntries(buildings.map(k=>[k,level(r,k)])),planetCost:rules.planetCost,buildingRules:rules.buildings,canUpgrade:r.leader_id===r.id||r.permissions.includes('upgrade'),
   // Karty „Aktualne bonusy” i „Następny poziom” pokazują sam poziom gildii, bez budynków.
   level:r.level,levelBonuses:guildBonuses(r.level,{},rules),nextBonuses:guildBonuses(Math.min(50,r.level+1),{},rules),percentFrom:rules.levelBonuses.percentFrom}:null};
 }
 export async function changeGuildEconomy(pool,accountId,id,input){
- if(typeof id!=='string'||!uuid.test(id)||!input||!['deposit_zeni','deposit_exp','buy_planet','upgrade_building'].includes(input.action))throw Error('invalid_request');
- if(['deposit_zeni','deposit_exp'].includes(input.action)&&(typeof input.amount!=='string'||!/^[1-9][0-9]{0,39}$/.test(input.amount)||typeof input.operationId!=='string'||!uuid.test(input.operationId)))throw Error('invalid_request');
+ if(typeof id!=='string'||!uuid.test(id)||!input||!['deposit_zeni','deposit_exp','deposit_dragon_coin','buy_planet','upgrade_building'].includes(input.action))throw Error('invalid_request');
+ if(['deposit_zeni','deposit_exp','deposit_dragon_coin'].includes(input.action)&&(typeof input.amount!=='string'||!/^[1-9][0-9]{0,39}$/.test(input.amount)||typeof input.operationId!=='string'||!uuid.test(input.operationId)))throw Error('invalid_request');
  if(input.action==='buy_planet'&&!planets.includes(input.planet))throw Error('invalid_request');
  if(input.action==='upgrade_building'&&(!buildings.includes(input.building)||!Number.isInteger(input.expectedLevel)||input.expectedLevel<0||input.expectedLevel>= (input.building==='wars'?5:50)))throw Error('invalid_request');
  id=id.toLowerCase();
@@ -48,15 +48,17 @@ export async function changeGuildEconomy(pool,accountId,id,input){
    await c.query('UPDATE characters SET experience=experience-$2,state_version=state_version+1 WHERE id=$1',[id,amount.toString()]);
    await c.query('UPDATE guilds SET deposited_exp=deposited_exp+$2 WHERE id=$1',[g.id,credited.toString()]);
    await c.query("INSERT INTO guild_deposit_ledger(guild_id,character_id,operation_id,currency,amount,credited) VALUES($1,$2,$3,'exp',$4,$5)",[g.id,id,input.operationId,amount.toString(),credited.toString()]);
-  }else if(input.action==='deposit_zeni'){
+  }else if(input.action==='deposit_zeni'||input.action==='deposit_dragon_coin'){
+   // Zeni i Smocze Monety: ta sama wpłata z portfela postaci, inna kolumna salda.
+   const currency=input.action.slice(8),column=currency==='zeni'?'zeni_balance':'dragon_coin_balance';
    const amount=BigInt(input.amount);
    const {rows:[old]}=await c.query('SELECT guild_id,currency,amount FROM guild_deposit_receipts WHERE character_id=$1 AND operation_id=$2',[id,input.operationId]);
-   if(old){if(old.guild_id!==g.id||old.currency!=='zeni'||BigInt(old.amount)!==amount)throw Error('operation_conflict');await c.query('COMMIT');return {ok:true,replayed:true};}
-   if((BigInt(g.zeni_balance)+amount).toString().length>40)throw Error('wallet_overflow');
-   const debit=await changeWallet(c,{characterId:id,currencyId:'zeni',delta:-amount,operationId:input.operationId,reason:'guild_deposit'});
+   if(old){if(old.guild_id!==g.id||old.currency!==currency||BigInt(old.amount)!==amount)throw Error('operation_conflict');await c.query('COMMIT');return {ok:true,replayed:true};}
+   if((BigInt(g[column])+amount).toString().length>40)throw Error('wallet_overflow');
+   const debit=await changeWallet(c,{characterId:id,currencyId:currency,delta:-amount,operationId:input.operationId,reason:'guild_deposit'});
    if(debit.replayed)throw Error('operation_conflict');
-   await c.query('UPDATE guilds SET zeni_balance=zeni_balance+$2 WHERE id=$1',[g.id,amount.toString()]);
-   await c.query("INSERT INTO guild_deposit_ledger(guild_id,character_id,operation_id,currency,amount,credited) VALUES($1,$2,$3,'zeni',$4,$4)",[g.id,id,input.operationId,amount.toString()]);
+   await c.query('UPDATE guilds SET '+column+'='+column+'+$2 WHERE id=$1',[g.id,amount.toString()]);
+   await c.query("INSERT INTO guild_deposit_ledger(guild_id,character_id,operation_id,currency,amount,credited) VALUES($1,$2,$3,$5,$4,$4)",[g.id,id,input.operationId,amount.toString(),currency]);
   }else{
    if(g.leader_id!==id&&!g.permissions.includes('upgrade'))throw Error('guild_forbidden');
    if(input.action==='buy_planet'){

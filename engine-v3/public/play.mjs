@@ -11,6 +11,7 @@ import {initAccount} from '/account.mjs';
 import {initChat} from '/chat.mjs';
 import {initHud} from '/hud.mjs';
 import {WISH_ID,createWishWindow} from '/wish.mjs';
+import {initDragonBalls} from '/dragon-balls.mjs';
 import {initTravelPanel} from '/travel-panel.mjs';
 import {initTraderPanel} from '/trader-panel.mjs';
 import {initForgePanel} from '/forge-panel.mjs';
@@ -189,6 +190,7 @@ function showPage(page,label){
  syncWorldBattleWindow(world?.battle);
  if(page==='world')queueMicrotask(()=>{void refreshPresence();});
  if(page==='smith')mountSmith();
+ if(page==='dragon-balls')queueMicrotask(()=>{void dragonPanel.refresh();});
  if(page==='profile')void refreshOwnProfile();
  if(page==='settings'){void refreshTitles();$('renameName').value='';$('renameMessage').textContent=$('renameCost').textContent='';if(!document.querySelector('[data-settings-panel=account]').hidden)void refreshRename();}
  if((page==='combat'||page==='techniques')&&view&&!busy&&!layout)queueMicrotask(()=>{if(!busy&&!layout&&id())$('techniqueRefresh').click();});
@@ -388,9 +390,9 @@ const guildActions={
   const action='deposit_'+currency,key=id()+':'+action+':'+amount;
   if(pendingGuildDeposit?.key!==key)pendingGuildDeposit={key,operationId:crypto.randomUUID()};
   const operationId=pendingGuildDeposit.operationId;
-  if(confirmClick('Przekazać '+amount+' '+(currency==='exp'?'EXP':'Zeni')+' do gildii?'))void guildAction(async c=>{const result=await api.changeGuildEconomy(c,{action,amount,operationId});pendingGuildDeposit=null;return result;},
-   result=>currency==='exp'?'Przekazano '+(result.credited??amount)+' EXP do depozytu.':'Wpłacono '+amount+' Zeni.',
-   {insufficient_funds:'Za mało Zeni na postaci.',wallet_overflow:currency==='exp'?'Przekroczono limit depozytu EXP.':'Przekroczono limit salda.',guild_forbidden:'Zmieniło się członkostwo gildii.'});
+  if(confirmClick('Przekazać '+amount+' '+{zeni:'Zeni',exp:'EXP',dragon_coin:'Smoczych Monet'}[currency]+' do gildii?'))void guildAction(async c=>{const result=await api.changeGuildEconomy(c,{action,amount,operationId});pendingGuildDeposit=null;return result;},
+   result=>currency==='exp'?'Przekazano '+(result.credited??amount)+' EXP do depozytu.':'Wpłacono '+amount+(currency==='zeni'?' Zeni.':' Smoczych Monet.'),
+   {insufficient_funds:currency==='zeni'?'Za mało Zeni na postaci.':'Za mało Smoczych Monet na postaci.',wallet_overflow:currency==='exp'?'Przekroczono limit depozytu EXP.':'Przekroczono limit salda.',guild_forbidden:'Zmieniło się członkostwo gildii.'});
  },
  groupMail:(subject,body)=>{
   if(busy||!subject||!body.trim()||!confirmClick('Wysłać wiadomość do pozostałych członków gildii?'))return;
@@ -3324,6 +3326,7 @@ function authMode(value){
 restoreRememberedLogin();
 initAccount(api);
 const hudCharacter=()=>api.authenticated()&&view&&!$('game').hidden?id():'';
+const dragonPanel=initDragonBalls({root:$('dragonBalls'),api,characterId:hudCharacter,visible:()=>currentPage==='dragon-balls',changed:()=>void run(refresh,true)});
 const chat=initChat(api,hudCharacter);
 function setChatEnabled(enabled){
  chat.setEnabled(enabled);localStorage.setItem('dbo.chat',enabled?'on':'off');

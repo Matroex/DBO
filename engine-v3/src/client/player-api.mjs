@@ -126,6 +126,8 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=n
   sendGuildGroupMail:(id,subject,body,operationId)=>post(character(id,'/guild/group'),{subject,body,operationId}),
   guildActivity:id=>request(character(id,'/guild/activity')),
   guildEconomy:id=>request(character(id,'/guild/economy')),
+  dragonBalls:id=>request(character(id,'/dragon-balls')),
+  dragonBallsAction:(id,input)=>post(character(id,'/dragon-balls'),input),
   changeGuildEconomy:(id,input)=>post(character(id,'/guild/economy'),input),
   guildPlanet:id=>request(character(id,'/guild/planet')),
   guildPresence:id=>post(character(id,'/guild/presence'),{}),

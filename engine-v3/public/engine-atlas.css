@@ -5567,3 +5567,33 @@ body .item-tooltip,body .item-actions{z-index:2147482000}
 .dbi-eco-wait p{margin:0 0 6px}
 .dbi-eco-wait-time{display:block;margin:6px 0 16px;font:700 38px Consolas,'Lucida Console','Courier New',monospace;color:#8fd3ff;letter-spacing:.08em}
 .dbi-eco-wait button{padding:6px 22px;font:700 13px Georgia,serif;color:#fff2da;background:linear-gradient(180deg,#d98d35,#a55418 82%,#8d4510);border:1px solid #ffb44f;border-radius:5px;cursor:pointer}
+
+/* Smocze kule */
+.game.atlas-app .atlas-view #pageBody .dbi-dragon{box-sizing:border-box;margin:0;padding:10px clamp(10px,1.3vw,21px) 18px;border:16px solid transparent;border-image:url('/engine-art/ui/dojo-controls/planner-frame-clean.webp') 16 stretch;background:linear-gradient(145deg,#19283d,#0b1727 72%,#142438);color:#e7eef8;overflow-wrap:anywhere}
+.game.atlas-app .atlas-view #pageBody .dbi-dragon h2{margin:10px 0;padding-bottom:9px;color:#fff0d6;font:700 clamp(20px,1.8vw,28px)/1.15 Georgia,serif;text-align:center;background:linear-gradient(90deg,transparent,#f2a24a,transparent) left bottom/100% 2px no-repeat}
+.game.atlas-app .atlas-view #pageBody .dbi-dragon-tabs{display:flex;flex-wrap:wrap;gap:8px}
+.game.atlas-app .atlas-view #pageBody .dbi-dragon-tabs button{flex:1 1 180px;min-height:38px;margin:0;border:1px solid #6c7f9c;border-radius:5px;background:#102338;color:#cfe0f0;font:700 15px Georgia,serif;cursor:pointer}
+.game.atlas-app .atlas-view #pageBody .dbi-dragon-tabs button[aria-selected=true]{border-color:#ffd08a;background:linear-gradient(#ffc267,#e0801f);color:#2b1704}
+.game.atlas-app .atlas-view #pageBody .dbi-dragon-button{min-height:34px;margin:0;padding:6px 18px;border:1px solid #ffd08a;border-radius:5px;background:linear-gradient(#ffc267,#e0801f);color:#2b1704;font:700 14px Georgia,serif;cursor:pointer}
+.game.atlas-app .atlas-view #pageBody .dbi-dragon-button:disabled{filter:grayscale(.8);opacity:.6;cursor:default}
+.game.atlas-app .atlas-view #pageBody .dbi-dragon-history-toggle{display:block;margin:0 0 10px auto}
+.game.atlas-app .atlas-view #pageBody .dbi-dragon-history{max-height:220px;overflow:auto;margin:0 0 12px;padding:8px 12px;border:1px solid #38506e;background:#0a1a2c;list-style:none}
+.game.atlas-app .atlas-view #pageBody .dbi-dragon-balls{margin:0;padding:0;list-style:none}
+.game.atlas-app .atlas-view #pageBody .dbi-dragon-balls li{display:flex;align-items:center;gap:18px;padding:9px 4px;border-bottom:1px solid #2a405c}
+.game.atlas-app .atlas-view #pageBody .dbi-dragon-balls img{width:66px;height:66px;object-fit:contain;flex:none}
+.game.atlas-app .atlas-view #pageBody .dbi-dragon-balls p{margin:0 0 6px}
+.game.atlas-app .atlas-view #pageBody .dbi-dragon .dbi-dragon-balls p.dbi-dragon-missing,.game.atlas-app .atlas-view #pageBody .dbi-dragon p.dbi-dragon-missing{color:#ff7a6b;font-weight:700;margin:0}
+.game.atlas-app .atlas-view #pageBody .dbi-dragon-message{padding:8px 12px;border:1px solid #6fbf7a;color:#c8f5cd}
+.game.atlas-app .atlas-view #pageBody .dbi-dragon-message.is-error{border-color:#ff7a6b;color:#ffc4bc}
+.game.atlas-app .atlas-view #pageBody .dbi-dragon-summon{margin-top:14px;padding:12px;border:1px solid #f2a24a;background:#10233a}
+.game.atlas-app .atlas-view #pageBody .dbi-dragon-wish-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:7px;margin-bottom:12px}
+.game.atlas-app .atlas-view #pageBody .dbi-dragon-wish-list label{display:flex;flex-direction:row;justify-content:flex-start;text-align:left;align-items:center;gap:8px;margin:0;cursor:pointer}
+.game.atlas-app .atlas-view #pageBody .dbi-dragon-wish-list input{width:18px;height:18px;min-height:0;margin:0;flex:none;accent-color:#f2a24a}
+.game.atlas-app .atlas-view #pageBody .dbi-dragon-wish-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.game.atlas-app .atlas-view #pageBody .dbi-dragon-amount{display:flex;align-items:center;gap:8px}
+.game.atlas-app .atlas-view #pageBody .dbi-dragon-amount label{display:flex;flex-direction:row;align-items:center;gap:8px;margin:0}
+.game.atlas-app .atlas-view #pageBody .dbi-dragon-amount input{width:90px;min-height:34px;margin:0;padding:4px 8px;border:1px solid #6c7f9c;background:#081624;color:#fff}
+.game.atlas-app .atlas-view #pageBody .dbi-dragon-mini-intro{display:flex;flex-wrap:wrap;align-items:center;gap:18px}
+.game.atlas-app .atlas-view #pageBody .dbi-dragon-mini-intro img{width:110px;height:110px;object-fit:contain}
+.game.atlas-app .atlas-view #pageBody .dbi-dragon-mini-intro>div{flex:1 1 260px}
+.game.atlas-app .atlas-view #pageBody .dbi-dragon-wish-list strong{white-space:nowrap;flex:none}

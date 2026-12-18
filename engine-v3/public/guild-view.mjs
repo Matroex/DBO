@@ -32,7 +32,7 @@ export function activityText({action,actor,target,details}){
   create:actor+' założył(a) gildię.',invite_cancel:actor+' anulował(a) zaproszenie dla '+(target??'nieznanej postaci')+'.',invite:'Wysłano zaproszenie do '+who+'.',join:actor+' dołączył(a) do gildii.',leave:actor+' opuścił(a) gildię.',
   promote:'Przekazano przywództwo postaci '+who+'.',kick:'Usunięto członka '+who+'.',permissions:actor+' zmienił(a) uprawnienia: '+who+'.',
   update_notes:actor+' zmienił(a) notatki.',update_art:actor+(d.removed?' usunął(ęła) ':' ustawił(a) ')+'grafikę gildii: '+(guildArtSpecs[d.kind]?.label??d.kind)+'.',update_message:actor+' zmienił(a) ogłoszenie.',
-  deposit_zeni:actor+' wpłacił(a) '+d.amount+' Zeni.',deposit_exp:actor+' przekazał(a) '+d.amount+' EXP.',
+  deposit_zeni:actor+' wpłacił(a) '+d.amount+' Zeni.',deposit_exp:actor+' przekazał(a) '+d.amount+' EXP.',deposit_dragon_coin:actor+' wpłacił(a) '+d.amount+' Smoczych Monet.',
   buy_planet:actor+' kupił(a) planetę '+(planetNames[d.planet]??d.planet)+'.',
   upgrade_building:actor+' rozbudował(a): '+(buildings[d.building]?.[0]??d.building)+' · poziom '+d.level+'.',
   group_mail:actor+' wysłał(a) wiadomość grupową. Odbiorcy: '+d.recipientCount+'.',
@@ -142,7 +142,7 @@ function planet(data,self,act){
 }
 
 function deposit({economy},self,act){
- const badge=()=>icon('exp-badge.svg');
+ const badge=()=>icon('exp-badge.svg'),coin=()=>h('img',{class:'dbi-zeni-icon',src:'/engine-art/ui/dragon-coin.png',alt:''});
  const row=(label,...value)=>h('div',{class:'dbi-guild-deposit-ledger-row'},h('span',{class:'dbi-guild-deposit-ledger-label'},label),h('strong',{class:'dbi-guild-deposit-amount'},value));
  const form=(currency,label,aria)=>{
   const input=h('input',{name:'amount',inputmode:'numeric',pattern:'[1-9][0-9]{0,39}',maxlength:'40',placeholder:'Ilość do wpisania','aria-label':aria,required:true});
@@ -157,12 +157,15 @@ function deposit({economy},self,act){
    h('h3',{id:'dbiGuildDepositHeading',class:'dbi-guild-deposit-title'},icon('icon-deposit.svg'),'Aktualny Depozyt Gildii'),
    h('div',{class:'dbi-guild-deposit-scene'},h('div',{class:'dbi-guild-deposit-ledger'},
     row('Saldo:',zeni(),h('span',{},num(economy.zeni)),h('small',{},'(Zeni)')),
+    row('Smocze Monety:',coin(),h('span',{},num(economy.coins))),
     row('Punkty Doświadczenia Planety:',badge(),h('span',{},num(economy.exp))))),
    h('section',{class:'dbi-guild-deposit-personal'},h('h4',{},'Twoje wpłaty (łącznie)'),h('div',{class:'dbi-guild-deposit-personal-rows'},
     h('div',{},h('span',{},zeni(),' Zeni'),h('strong',{},num(economy.personalZeni))),
+    h('div',{},h('span',{},coin(),' Smocze Monety'),h('strong',{},num(economy.personalCoins))),
     h('div',{},h('span',{},badge(),' Punkty doświadczenia'),h('strong',{},num(economy.personalExp))))),
    h('div',{class:'dbi-guild-deposit-contributions'},
     form('zeni',['Przekaż ',zeni(),h('span',{},'Zeni')],'Ilość Zeni do wpłaty'),
+    form('dragon_coin',['Przekaż ',coin(),h('span',{},'Smocze Monety')],'Ilość Smoczych Monet do wpłaty'),
     form('exp',['Przekaż doświadczenie ',badge()],'Ilość EXP do przekazania'))));
 }
 

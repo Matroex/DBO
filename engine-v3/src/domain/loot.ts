@@ -1,5 +1,5 @@
 export interface LootRow {itemId:string;quantity:number;chancePct:number}
-export interface LootBonus {gearPct:number;chipPct:number;spiritPct:number;doublePct:number}
+export interface LootBonus {gearPct:number;chipPct:number;spiritPct:number;doublePct:number;relativePct?:number}
 export function validateLootTable(input:unknown):LootRow[]{
  if(!Array.isArray(input)||input.length>10000)throw Error('Invalid loot table');
  return input.map(row=>{
@@ -9,7 +9,7 @@ export function validateLootTable(input:unknown):LootRow[]{
 }
 export function effectiveDropChance(base:number,b:LootBonus){
  if(!Number.isFinite(base)||Object.values(b).some(n=>!Number.isFinite(n)))throw Error('Invalid loot chance');
- return base<=0?0:Math.min(100,Math.max(0,base+b.gearPct+b.chipPct+b.spiritPct));
+ return base<=0?0:Math.min(100,Math.max(0,base*(1+(b.relativePct??0)/100)+b.gearPct+b.chipPct+b.spiritPct));
 }
 export function rollLoot(rows:readonly LootRow[],b:LootBonus,random:()=>number){
  const roll=(pct:number)=>{if(pct<=0)return false;const n=random();if(!Number.isFinite(n)||n<0||n>=1)throw Error('Invalid random sample');return n*100<pct;};

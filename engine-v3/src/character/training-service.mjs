@@ -17,7 +17,7 @@ export async function loadTrainingModifiers(c,id,revision){
  const profession=smithProfessionProgress(Number(smith?.experience??0),await loadSmithRules(c,revision));
  const stats=Object.fromEntries((await c.query('SELECT stat_id,value FROM character_stats WHERE character_id=$1',[id])).rows.map(r=>[r.stat_id,Number(r.value)]));
  const gear=key=>characterBonus([stats],snapshot.equipment,[key]);
- return {skillBase:snapshot.skills.trainingBase,skillResult:snapshot.skills.trainingResult,smithBase:profession.trainingBaseBonus,smithResult:profession.trainingResultBonus,spirit:snapshot.spirit.training,guild:snapshot.guild.training,gearBase:gear('trainingBaseBonusPercent'),chipBase:gear('chipTrainingBasePct'),gearResult:gear('trainingResultPct')};
+ return {skillBase:snapshot.skills.trainingBase,skillResult:snapshot.skills.trainingResult,smithBase:profession.trainingBaseBonus,smithResult:profession.trainingResultBonus,spirit:snapshot.spirit.training,guild:snapshot.guild.training,gearBase:gear('trainingBaseBonusPercent'),chipBase:gear('chipTrainingBasePct'),gearResult:gear('trainingResultPct'),flatBase:stats.wishTrainingBase??0};
 }
 export class TrainingService{
  constructor(pool,{loadModifiers=loadTrainingModifiers}={}){this.pool=pool;this.loadModifiers=loadModifiers;}

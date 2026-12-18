@@ -8,6 +8,7 @@ import {deferredItemNames} from './deferred-quest-items.mjs';
 import {unlockQuestTechnique,loadOwnedTechniques} from '../character/technique-catalog.mjs';
 import {applyQuestUpgrade,listQuestUpgradeItems} from './quest-upgrade.mjs';
 import {collectMapPickup,listMapPickups} from './map-pickups.mjs';
+import {ballIdPrefix} from '../character/dragon-balls.mjs';
 import {initialTowerState,advanceTower,TOWER_TICK_MS} from '../battle/tower-climb.mjs';
 import {recordBattle} from '../battle/repository.mjs';
 import {loadStoryParticipants} from '../battle/story-participants.mjs';
@@ -161,7 +162,7 @@ export async function reopenExtendedQuests(c,characterId){
    AND p.step_index=jsonb_array_length(old.data->'steps') AND jsonb_array_length(pub.data->'steps')>p.step_index`,[characterId]);
 }
 export class QuestService{
- constructor(pool,{loadMap=async()=>null}={}){this.pool=pool;this.loadMap=loadMap;}
+ constructor(pool,{loadMap=async()=>null,dragonBalls=null}={}){this.pool=pool;this.loadMap=loadMap;this.dragonBalls=dragonBalls;}
  async techniques(accountId,characterId){
   return locked(this.pool,accountId,characterId,async c=>{
    const {rows:[r]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
@@ -184,7 +185,8 @@ export class QuestService{
   return locked(this.pool,accountId,characterId,async c=>{
    const {rows:[r]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
    if(!r)throw Error('content_revision_missing');
-   return listMapPickups(c,{characterId,revisionId:r.id});
+   const list=await listMapPickups(c,{characterId,revisionId:r.id});
+   return this.dragonBalls?[...list,...await this.dragonBalls.pickups(c,{characterId,revisionId:r.id})]:list;
   });
  }
  async pickup(accountId,characterId,pickupId){
@@ -192,6 +194,7 @@ export class QuestService{
    await checkIdle(c,characterId);
    const {rows:[r]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
    if(!r)throw Error('content_revision_missing');
+   if(this.dragonBalls&&typeof pickupId==='string'&&pickupId.startsWith(ballIdPrefix))return this.dragonBalls.collect(c,{characterId,pickupId});
    return collectMapPickup(c,{characterId,revisionId:r.id,pickupId});
   });
  }

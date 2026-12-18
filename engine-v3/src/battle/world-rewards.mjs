@@ -24,7 +24,7 @@ export function mergeWorldLoot(loot,items){
 }
 const noLootBonuses={gearPct:0,chipPct:0,spiritPct:0,doublePct:0};
 // Bonusy dropu z mobów jak dropChance w main; te same wartości pokazuje okno „Możliwy drop”.
-export const mobLootBonuses=(equipment,spiritDrop)=>({gearPct:sumEquipment(equipment,['dropChancePct']),chipPct:sumEquipment(equipment,['chipDropChancePct']),spiritPct:spiritDrop,doublePct:sumEquipment(equipment,['doubleMobDropChance'])});
+export const mobLootBonuses=(equipment,spiritDrop,wishPct=0)=>({...(wishPct?{relativePct:wishPct}:{}),gearPct:sumEquipment(equipment,['dropChancePct']),chipPct:sumEquipment(equipment,['chipDropChancePct']),spiritPct:spiritDrop,doublePct:sumEquipment(equipment,['doubleMobDropChance'])});
 export async function mobSmithDropPct(c,characterId,revisionId,equipment){
  const smith=(await c.query('SELECT experience FROM character_smith_progress WHERE character_id=$1',[characterId])).rows[0];
  return smithProfessionProgress(Number(smith?.experience??0),await loadSmithRules(c,revisionId)).smithDropBonus+sumEquipment(equipment,['smithDropChancePct']);
@@ -64,10 +64,10 @@ async function calculateDungeonKill(c,row,kill,random){
  const get=id=>{const table=tables.get(id);if(!table)throw Error('Missing loot table '+id);return table;};
  let drops;
  if(kill.enemy.dungeonFinal){
-  drops=rollLoot(get('world_dungeon_completion').rows,noLootBonuses,random);
+  drops=rollLoot(get('world_dungeon_completion').rows,{...noLootBonuses,relativePct:p.stats.wishDropPct??0},random);
  }else{
   const hidden=get('world_hidden');
-  const bonuses={...mobLootBonuses(p.equipment,p.spirit.drop),doublePct:0};
+  const bonuses={...mobLootBonuses(p.equipment,p.spirit.drop,p.stats.wishDropPct),doublePct:0};
   drops=rollLoot(get('world_dungeon').rows,bonuses,random);
   if(kill.playerLevel>=(hidden.minimumPlayerLevel??100))drops.push(...rollLoot(hidden.rows,noLootBonuses,random));
   drops.push(...rollMiniatureLoot(tables.get('world_miniature'),random));
@@ -96,7 +96,7 @@ export async function calculateWorldKill(c,row,kill,random=Math.random){
  const goldBase=boss?e.gold:e.combat?.gold??e.stats.gold/e.level*mobLevel;
  const goldValue=Math.floor(goldBase*(1+(gear('goldBonusPct','battleGoldBonusPct')+20*p.spirit.gold+(boss?0:p.skills.mobGold+gear('mobGoldPct')))/100))+Math.trunc(gear('killGold'));
  if(!Number.isSafeInteger(goldValue)||goldValue<0)throw Error('Invalid world gold');
- const bonuses=mobLootBonuses(p.equipment,p.spirit.drop);
+ const bonuses=mobLootBonuses(p.equipment,p.spirit.drop,p.stats.wishDropPct);
  const smithBonusPct=boss?0:await mobSmithDropPct(c,row.character_id,row.revision_id,p.equipment);
  const drops=boss?rollLoot(e.drops??[],{...bonuses,doublePct:p.skills.doubleBossDrop+gear('doubleBossRewardsChance')},random):rollWorldMobLoot(tables,{mapId:e.mapId,name:e.name,playerLevel:kill.playerLevel,smithBonusPct,bonuses,customRows:e.drops},random);
  if(!boss)drops.push(...await rollFatherRing(c,row.character_id,e,bonuses,kill.pendingLoot??[],random));
