@@ -881,7 +881,7 @@ Stan: gałąź Enginev3, wszystko poniżej jest w repozytorium. Serwer graczy (d
 - Kopia obrazu: engine-v3-engine:przed-wspinaczka.
 
 ## 2026-12-07 — Claude — nagrody w rozmowie questa przestały znikać przy ruchu
-- Gałąź i commit: Enginev3, commit „Use on miniature balls…”.
+- Gałąź i commit: Enginev3, niezacommitowane.
 - Błąd: po drobnym ruchu w zasięgu znacznika ramka nagród zostawała pusta (22 px), choć wiersze były w DOM.
 - Przyczyna: `container-type:inline-size` na `#questRewardsPanel` (`legacy-runtime.css`); przy przerysowaniach podczas ruchu Chromium zostawiał zawartość bez układu. Usunięte, reguła dla wąskiego panelu to teraz `@media (max-width:360px)`. Dotyczy wszystkich questów.
 - Nie dodawać `container-type`/`@container` na panelach przerysowywanych w ruchu.
@@ -889,7 +889,7 @@ Stan: gałąź Enginev3, wszystko poniżej jest w repozytorium. Serwer graczy (d
 - Kopia obrazu: engine-v3-engine:przed-nagrodami.
 
 ## 2026-12-07 — Claude — rozmowa questa wymaga stania przy wykrzykniku
-- Gałąź i commit: Enginev3, commit „Use on miniature balls…”.
+- Gałąź i commit: Enginev3, niezacommitowane.
 - Błąd (np. „Obóz — misja”, `high-tower-journey`): po zaliczeniu etapu wykrzyknik przenosił się, a okno zostawało otwarte w miejscu startu rozmowy i pozwalało klikać kolejne etapy bez ruszania się.
 - Przyczyna: `talkAnchor` w `src/client/movement-input.mjs` trzymał okno, póki gracz był przy starym miejscu rozmowy. Teraz, gdy zadanie ma znacznik na mapie poza zasięgiem, okno się zamyka; stare miejsce liczy się tylko, gdy znacznika nie ma. Zmieniony test w `test/movement-input.test.mjs` (wcześniej utrwalał stare zachowanie).
 - Sprawdzone: 490 testów; w przeglądarce: etap „Mundurowi” → „Ucieka…?” zamyka okno i E w starym miejscu nic nie robi; przy „Obozie” E otwiera „Obóz — misja”. Uwaga do testów w panelu: przy ukrytym oknie `document.hidden=true` i gra ignoruje E.
@@ -897,7 +897,7 @@ Stan: gałąź Enginev3, wszystko poniżej jest w repozytorium. Serwer graczy (d
 - Uwaga: serwer (`quest-service.mjs` start/claim/fight) sprawdza tylko mapę, nie odległość od punktu, więc zmodyfikowany klient nadal może zaliczać etapy z dowolnego miejsca mapy. Do rozważenia osobno.
 
 ## 2026-12-07 — Claude — misje: dziennik i panel rozmowy jak w main
-- Gałąź i commit: Enginev3, commit „Use on miniature balls…”.
+- Gałąź i commit: Enginev3, niezacommitowane.
 - Porównanie: przeszedłem main (kontener `dbo-main-ref`, :8082) i Enginev3 (:3000) na Lagunie i Bazie Armii oraz porównałem kod (`dbiActiveMissions`/`dbiMissionsMarkup`, `gm-map-editor.js`) z `play.mjs`.
 - Dziennik (`renderQuestJournal`): lista z `w.quests` (wszystkie aktywne misje, także z innych map), bez wpisów „Etap w innej lokacji.”. Wbudowane misje mają nazwy/opisy/„✓ gotowe” z main (tabela `legacyJournal`, klucz `idMisji:etap`), misje z edytora: „Mapa · Punkt · Etap N/M” + opis celu, poziom bez ucinania („1/65”). Serwer: `QuestService.list` zwraca dodatkowo `step` (requirement/target/count/point), `counter` i `map_name`.
 - Panel rozmowy: styl jak `.dbi-quest-panel` w main (tytuł 22px, dialog 15px/akapity `<p>` 12px szary, min. 138px, przyciski 46px) — blok na końcu `legacy-runtime.css`; dialog dzielony na `<p>` po pustej linii.
@@ -909,7 +909,7 @@ Stan: gałąź Enginev3, wszystko poniżej jest w repozytorium. Serwer graczy (d
 - Nie zrobione: tooltip przedmiotu w nagrodach/hand-in (katalog misji nie niesie definicji przedmiotu wymaganej przez `bindTooltip`, trzeba rozszerzyć serwer), komunikat „Kontynuuj zadanie na mapie…” (wymaga stanu „zły etap/mapa” z serwera). Nie przeszedłem wszystkich 21 misji w przeglądarce (Laguna, Baza Armii i dziennik tak; reszta tylko skan danych).
 
 ## 2026-12-07 — Claude — ulepszanie: świeża lista po zmianie ekwipunku i widoczny stan „trwa ulepszanie”
-- Gałąź i commit: Enginev3, commit „Use on miniature balls…”.
+- Gałąź i commit: Enginev3, niezacommitowane.
 - Sprawa 1, przyczyna: panel kowalski to iframe (`smith.mjs`, tryb embedded) ładowany raz na postać (`mountSmith` w `play.mjs`). Dane (`view`, `inventory`) czytał tylko przy starcie, więc zdjęty przedmiot nie pojawiał się w ulepszaniu, a założony nadal się w nim wyświetlał do przeładowania strony.
 - Sprawa 1, zrobione: `mountSmith` przy każdym wejściu na stronę (gdy kowal nie jest zajęty) wysyła do iframe wiadomość `dbo-smith-refresh`; `smith.mjs` odświeża wtedy dane po cichu (`refresh().then(render)`), bez blokowania widoku i tylko gdy `!busy && !pending`.
 - Sprawa 2, przyczyna: sieć jest szybka (~20 ms) i render płynny (brak long tasków); wrażenie „laga” brało się z ok. 1,3 s po kliknięciu „Ulepsz”, w którym nic wyraźnie się nie działo (tylko mały napis), po czym panel zmieniał się naraz. Stała animacja 1260 ms jest z założenia (zostawiona).
@@ -927,7 +927,7 @@ Stan: gałąź Enginev3, wszystko poniżej jest w repozytorium. Serwer graczy (d
 - Uwagi: w lokalnej bazie testowa postać ma postęp dwóch misji i pozycję na mapie stadium (dane testowe).
 
 ## 2026-12-07 — Claude — nick gracza w dialogach misji zamiast {gracz}
-- Gałąź i commit: Enginev3, commit „Use on miniature balls…”.
+- Gałąź i commit: Enginev3, niezacommitowane.
 - Przyczyna: dialogi misji wyświetlano wprost; znacznik `{gracz}` (edytor misji obiecuje „{gracz} = nick”) nigdzie nie był podstawiany.
 - Zrobione: w `engine-v3/public/play.mjs` funkcja `questDialogText` podmienia `{gracz}` na nick aktualnej postaci (`view.profile.name`) w obu miejscach, gdzie pokazujemy dialog: opis w dzienniku misji i okno rozmowy z NPC (`questDialog`). Dane misji w bazie bez zmian.
 - Sprawdzone: Chromium, misja „mountain-roshi”, rozmowa z Genialnym Żółwiem: „KowalTest: Co to było!?…”, brak `{gracz}` w treści strony. Staging przebudowany.
@@ -951,7 +951,7 @@ Stan: gałąź Enginev3, wszystko poniżej jest w repozytorium. Serwer graczy (d
 - Uwagi: `play.mjs` ma też cudze niezacommitowane zmiany (vitals), przy commicie rozdziel hunki.
 
 ## 2026-12-06 — Claude — płynne używanie fasolek w walce PvE
-- Gałąź i commit: Enginev3, commit „Use on miniature balls…”.
+- Gałąź i commit: Enginev3, niezacommitowane.
 - Przyczyna: serwer zużywa fasolkę co 1 s (`beanCheckMs`=1000 w `world-clock.ts`), ale przeglądarka rozliczała walkę (`/world-battle/settle`) co 3 s (`battleRefreshDue`). Gracz widział przerwę, a potem naraz 3 fasolki i skok HP. Symulacja serwera była poprawna.
 - Zrobione: odstęp odpytywania zmieniony z 3000 na 1000 ms w `engine-v3/src/client/activity-clock.mjs`, testy w `test/activity-clock.test.mjs` dostosowane. Logiki serwera nie ruszano.
 - Sprawdzone: test activity-clock 4/4. Staging przebudowany. W Chromium na koncie testowym przy progu czerwonej fasolki 100% zapytania settle szły co ok. 1,0 s, a zapas fasolek spadał o 1 na sekundę (87→77 w 10 s; jeden skok o 2 przy jitterze).
@@ -959,65 +959,65 @@ Stan: gałąź Enginev3, wszystko poniżej jest w repozytorium. Serwer graczy (d
 - Uwagi: co sekundę klient robi też profile/inventory/combat-stats po settle; jeśli obciąży serwer, rozważ lżejszy endpoint. W lokalnej bazie zostało konto testowe z postacią KowalTest (dane testowe).
 
 ## 2026-12-06 — ChatGPT — kategorie przedmiotów i ograniczenia PvM/PvP
-- Gałąź i commit: Enginev3, commit „Use on miniature balls…”.
+- Gałąź i commit: Enginev3, niezacommitowane.
 - Zrobione: pięć kategorii w plecaku i Panelu Twórcy, blokada niewłaściwych zestawów w API i obliczeniach walki. Istniejące wyposażenie należy do PvM, broń należy do obu kategorii i jedna sztuka zajmuje jeden zestaw. Materiały i przedmioty misji zachowują swoje typy, otwierane skrzynie, fasolki, plany, zwoje i czipy są użytkowe.
 - Sprawdzone: npm test 535/535, integracje wyposażenia i kowalstwa 4/4. Chromium na osobnej bazie potwierdził pięć filtrów, blokadę kimona w PvP, zakładanie testowej zbroi PvP, przełożenie tej samej broni między zestawami i zapis próbnego pasa PvP w szkicu. Oba kontenery stagingu są healthy, /play i /api/v1/ready HTTP 200, zgodne SHA-256 modułów i stron. Na stagingu brak przedmiotów wyłącznie PvP.
 - Kopia: C:/Users/mateu/DBO-kopie/dboidle-przed-kategoriami-przedmiotow-20261206-001143.dump. Poprzedni obraz: engine-v3-engine:przed-kategoriami-przedmiotow.
 
 ## 2026-12-05 — ChatGPT — ciaśniejsze ułożenie zdobytych łupów
-- Gałąź i commit: Enginev3, commit „Use on miniature balls…”.
+- Gałąź i commit: Enginev3, niezacommitowane.
 - Zrobione: odstęp 1 px i zerowy margines kafelków w siatce zdobytych łupów. Wdrożono staging.
 - Sprawdzone: Chromium na odizolowanej bazie, trzy kafelki 35 px z przerwami 1 px. /api/v1/ready i /play HTTP 200, zgodne SHA-256 arkusza CSS na stagingu.
 - Kopia: C:/Users/mateu/DBO-kopie/dboidle-przed-odstepem-lupow-20261205-235422.dump. Poprzedni obraz: engine-v3-engine:przed-odstepem-lupow.
 
 ## 2026-12-05 — ChatGPT — pierwszy automatyczny atak PvE po 500 ms
-- Gałąź i commit: Enginev3, commit „Use on miniature balls…”.
+- Gałąź i commit: Enginev3, niezacommitowane.
 - Zrobione: serwer wyznacza pierwszy atak na 500 ms po starcie, a przeglądarka odpytuje o ten cios przed zwykłą synchronizacją. Wdrożono staging. Ręczna Wysoka Wieża używa własnego sterowania.
 - Sprawdzone: npm test 532/532, Chromium na osobnej bazie, wpis pierwszego ataku dokładnie po 500 ms w danych moba, bossa i automatycznego dungeonu. /api/v1/ready i /play HTTP 200, zgodne SHA-256 modułów klienta na stagingu.
 - Kopia: C:/Users/mateu/DBO-kopie/dboidle-przed-pierwszym-atakiem-20261205-234506.dump. Poprzedni obraz: engine-v3-engine:przed-pierwszym-atakiem.
 
 ## 2026-12-05 — ChatGPT — grafiki pomarańczowego zestawu ekwipunku
-- Gałąź i commit: Enginev3, commit „Use on miniature balls…”.
+- Gałąź i commit: Enginev3, niezacommitowane.
 - Zrobione: sześć ikon w assets/items/zestaw-pomaranczowy-*.png: kurtka, koszulka, spodnie, pas, buty i kula czterogwiazdkowa.
 - Sprawdzone: osobne PNG 1254 × 1254 px z przezroczystym tłem.
 - Zostało: przypisanie grafik do definicji przedmiotów.
 
 ## 2026-12-05 — ChatGPT — krótszy opis przygotowania do walki wdrożony na stagingu
-- Gałąź i commit: Enginev3, commit „Use on miniature balls…”.
+- Gałąź i commit: Enginev3, niezacommitowane.
 - Zrobione: kopia bazy i przebudowa stagingu. Poprzedni obraz oznaczono jako engine-v3-engine:przed-opisem-walki.
 - Sprawdzone: pg_restore odczytał spis kopii, kontenery są healthy, /api/v1/ready i /play zwracają 200, SHA-256 serwowanego HTML zgadza się z repozytorium. Przeglądarka potwierdziła treść instrukcji w DOM bez logowania.
 - Kopia: C:/Users/mateu/DBO-kopie/dboidle-przed-opisem-walki-20261205-165031.dump.
 
 ## 2026-12-05 — ChatGPT — krótszy opis przygotowania do walki
-- Gałąź i commit: Enginev3, commit „Use on miniature balls…”.
+- Gałąź i commit: Enginev3, niezacommitowane.
 - Zrobione: usunięto stały opis kosztu KI i odnowienia Fali Uderzeniowej z panelu przygotowania do walki w `engine-v3/public/play.html`.
 - Sprawdzone: w panelu pozostała instrukcja przełączania technik.
 
 ## 2026-12-04 — ChatGPT — całkowite wartości w grze wdrożone na stagingu
-- Gałąź i commit: Enginev3, commit „Use on miniature balls…”.
+- Gałąź i commit: Enginev3, niezacommitowane.
 - Zrobione: wspólne zaokrąglanie wartości wyświetlanych w HUD, statystykach, walce, dymkach przedmiotów, technikach, rozwoju duchowym, na rynku, w kowalstwie i podglądach kreatora. Obliczenia i pola edycji zachowują precyzję.
 - Sprawdzone: npm test 529/529, oba kontenery healthy, /api/v1/ready, /play i /smith zwracają 200, zgodne SHA-256 serwowanych modułów. Próba w Chromium z modułami stagingu potwierdziła całkowite HP, KI, obrażenia i bonusy przedmiotów. Ekrany po zalogowaniu nie były sprawdzane.
 - Kopia: C:/Users/mateu/DBO-kopie/dboidle-przed-zaokragleniem-20261204-212242.dump. Poprzedni obraz: engine-v3-engine:przed-zaokragleniem.
 
 ## 2026-12-04 — ChatGPT — okrągłe smocze kule EXP wdrożone na stagingu
-- Gałąź i commit: Enginev3, commit „Use on miniature balls…”.
+- Gałąź i commit: Enginev3, niezacommitowane.
 - Zrobione: kopia bazy dboidle, oznaczenie poprzedniego obrazu jako engine-v3-engine:przed-kulami-exp i przebudowa stagingu.
 - Sprawdzone: pg_restore odczytał spis kopii, engine i postgres są healthy, /api/v1/ready i /play zwracają 200, SHA-256 serwowanego CSS zgadza się z repozytorium. Przeglądarka załadowała reguły proporcji 1:1 i gwiazdki 9 px. Widok po zalogowaniu nie był sprawdzany.
 - Kopia: C:/Users/mateu/DBO-kopie/dboidle-przed-kulami-exp-20261204-211537.dump.
 
 ## 2026-12-04 — ChatGPT — okrągłe smocze kule wskaźnika EXP
-- Gałąź i commit: Enginev3, commit „Use on miniature balls…”.
+- Gałąź i commit: Enginev3, niezacommitowane.
 - Zrobione: przywrócono gwiazdki 9 px jak w origin/main i ograniczono wpływ wysokości tekstu na proporcje kul w `engine-v3/public/engine-atlas.css`.
 - Sprawdzone: porównanie z origin/main w Chromium na testowym HUD. Wszystkie 10 kul mieści się w rzędzie i zachowuje proporcje 1:1 przy szerokościach 1280, 390 i 320 px. Przy 1280 i 390 px wymiary wynoszą 16 × 16 px, jak w main.
 
 ## 2026-12-04 — ChatGPT — szerokość nagłówka misji wdrożona na stagingu
-- Gałąź i commit: Enginev3, commit „Use on miniature balls…”.
+- Gałąź i commit: Enginev3, niezacommitowane.
 - Zrobione: po restarcie Codexa wykonano kopię dboidle, oznaczono poprzedni obraz jako engine-v3-engine:przed-wdrozeniem i przebudowano staging. Brak nowych plików migracji.
 - Sprawdzone: pg_restore odczytał spis kopii, engine i postgres są healthy, /api/v1/ready i /play zwróciły 200, SHA-256 serwowanego CSS zgadza się z repozytorium. Przeglądarka potwierdziła width: 100% i overflow-wrap: anywhere dla nagłówka. Widok zalogowanej gry nie był sprawdzany. Logi startu odczytano po ponowieniu poza sandboxem.
 - Kopia: C:/Users/mateu/DBO-kopie/dboidle-przed-wdrozeniem-20261204-210618.dump.
 
 ## 2026-12-04 - ChatGPT - szerokość nagłówka misji
-- Gałąź i commit: Enginev3, commit „Use on miniature balls…”.
+- Gałąź i commit: Enginev3, niezacommitowane.
 - Zrobione: nagłówek rozmowy zajmuje szerokość opisu misji, a długie tytuły zawijają się w panelu. Zmieniono `engine-v3/public/engine-atlas.css`.
 - Sprawdzone: pomiar nagłówka i opisu w przeglądarce w układzie mapy oraz dziennika przy 1280 i 390 px, testy celu misji (3/3).
 - Zostało: wdrożenie i weryfikacja w grze na :3000. Docker odmówił dostępu, a serwer nadal podaje poprzedni arkusz stylów.
