@@ -22,6 +22,12 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-18 — Claude — czerwone testy na GitHubie i blokada publikacji w kreatorze
+- Gałąź i commit: Enginev3, commit „Fix creator publication audit…”.
+- Błąd gry: kontrola publikacji (src/content/studio-audit.mjs) nie znała mapy „kwatera” ani cząsteczek (particle:…), więc po aktualizacji serwera kreator nie pozwoliłby opublikować żadnej zmiany. Zna teraz mapy wbudowane i cząsteczki.
+- online-process-db.integration.mjs był czerwony od 749faa3 (17.12): dopasowany do zmian (bez „Na pewno?”, 12 kategorii turnieju, nowa poczta, karta Smoczych Kul).
+- Uwaga na przyszłość: po wypchnięciu sprawdzać wynik „database checks” na GitHubie (api.github.com/repos/Matroex/DBO/actions/runs).
+
 ### 2026-12-18 — Claude — katalog archiwum/ na rzeczy bez miejsca
 - Gałąź i commit: Enginev3, commit „Add archive folder…”.
 - Życzenie użytkownika: wszystko, co nie ma swojego miejsca, trafia do archiwum/ (z wpisem w archiwum/README.md). Przeniesiono tam assets/items/kapsula-cc.png.

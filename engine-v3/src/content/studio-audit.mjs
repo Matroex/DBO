@@ -7,13 +7,19 @@ import {questUpgradeDestination} from './quest-upgrade.mjs';
 import {isDeferredQuestItem} from './deferred-quest-items.mjs';
 import {validateCraftCatalog,craftReferenceIssues} from './craft-definition.mjs';
 import {validateStudioDefinition,editableStudioKinds} from './studio-validators.mjs';
+import {builtInMaps} from '../character/built-in-maps.mjs';
+import {particlePrefix} from '../character/particles.mjs';
 // Read-only preflight. Catalogs must come from the server, not the browser.
 export function auditStudioContent(definitions,maps){
- const issues=[],quests=new Map(),items=new Set(),techniques=new Set(),mapIds=new Set(maps.map(m=>m.id));
+ const issues=[],quests=new Map(),items=new Set(),techniques=new Set();
+ // Kwatera i planety są wbudowane w kod, więc edytor świata ich nie zna, a treść może się do nich odwoływać.
+ const mapIds=new Set([...maps,...builtInMaps().map(entry=>entry.map)].map(m=>m.id));
  const add=(id,step,code,target)=>issues.push({id,step,code,target});
  for(const d of definitions){
   if(d.kind==='quest')quests.set(d.id,d.data);
   if(d.kind==='item')items.add(d.id);
+  // Cząsteczki dropią jak przedmioty („particle:<id>”), ale ich lista jest w zasadach, nie wśród przedmiotów.
+  if(d.kind==='combat_rules'&&d.id==='particles')for(const p of d.data?.particles??[])items.add(particlePrefix+p?.id);
   if(d.kind==='plan_rules'&&d.data?.id!==d.id)add(d.id,null,'identity_mismatch',d.data?.id);
   if(d.kind==='technique'){techniques.add(d.id);if(d.data?.id!==d.id)add(d.id,null,'identity_mismatch',d.data?.id);}
   if(editableStudioKinds.includes(d.kind)&&(d.kind!=='combat_rules'||['boss_daily','vitals','attributes','hit','techniques','duel','experience','training','spirit','skills','movement','item_scaling','sign_bonuses','passive_skills','active_skills','mob_xp','world_mob_stats','world_regeneration','world_beans','world_status_effects','world_clock','travel','shops','blacksmiths','headhunters','keepers','usable_items','daily_activities','competitive_rules','guild_rules','market_rules','upgrade_rules','medals','particles'].includes(d.id))&&(d.kind!=='recipe'||['smith-crafting','equipment-upgrades'].includes(d.id)))try{validateStudioDefinition(d.kind,d.data,d.id);}catch{add(d.id,null,'invalid_definition',d.kind);}

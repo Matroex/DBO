@@ -99,3 +99,13 @@ test('plan rules identity mismatch is reported before publication',()=>{
  const result=auditStudioContent([{kind:'plan_rules',id:'plans',data:{id:'different'}}],maps);
  assert.ok(result.issues.some(i=>i.id==='plans'&&i.code==='identity_mismatch'));
 });
+
+test('built-in maps and particle drops do not block publishing',()=>{
+ const {issues}=auditStudioContent([
+  {id:'kwatera:boss',kind:'enemy',data:{mode:'boss',mapId:'kwatera',drops:[]}},
+  {id:'particles',kind:'combat_rules',data:{particles:[{id:'zenkai',name:'Zenkai',visible:true}]}},
+  {id:'world_particles',kind:'loot_table',data:{rows:[{itemId:'particle:zenkai'},{itemId:'particle:brak'}]}}
+ ],[]);
+ assert.deepEqual(issues.filter(i=>i.code==='missing_map'),[]);
+ assert.deepEqual(issues.filter(i=>i.code==='missing_drop_item').map(i=>i.target),['particle:brak']);
+});

@@ -149,7 +149,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.getByRole('button',{name:'Wzmocnienia',exact:true}).click();
   assert.deepEqual(await page.locator('#dbiNavFlyout button').allTextContents(),['Techniki','Umiejętności','Smocze kule','Ulepszanie','Kowalstwo']);
   await page.locator('#dbiNavFlyout').getByRole('button',{name:'Smocze kule',exact:true}).click();
-  await page.getByRole('heading',{name:'Smocze kule',exact:true}).waitFor();
+  await page.getByRole('heading',{name:'Smocze Kule',exact:true}).waitFor();
   assert.match(await page.locator('.dbi-dash-figure').evaluate(el=>getComputedStyle(el).borderImageSource),/planner-frame-clean/);
   const worldButton=page.getByRole('button',{name:'Świat',exact:true});
   await worldButton.click();
@@ -277,7 +277,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   }}),{times:1});
   await page.locator('#arenaReload').click();
   await page.locator('#arenaOpponents').getByText('Rywal testowy',{exact:false}).waitFor();
-  await confirmTwice(page.locator('#arenaOpponents').getByRole('button',{name:'Walcz',exact:true}));
+  await page.locator('#arenaOpponents').getByRole('button',{name:'Walcz',exact:true}).click();
   const match=page.getByRole('dialog',{name:'Walka PvP'});
   await match.waitFor({state:'visible'});
   assert.equal(await match.locator('.story-fighter').count(),2);
@@ -290,7 +290,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.getByRole('button',{name:'Aktywności',exact:true}).click();
   await page.locator('#dbiNavFlyout').getByRole('button',{name:'Turniej',exact:true}).click();
   await page.locator('.dbi-tournament-table tbody tr').first().waitFor({state:'visible'});
-  assert.equal(await page.locator('.dbi-tournament-table tbody tr').count(),3);
+  assert.equal(await page.locator('.dbi-tournament-table tbody tr').count(),12); // kategorie z migracji 141
 
   await page.getByRole('button',{name:'Postać',exact:true}).click();
   await page.locator('#dbiNavFlyout').getByRole('button',{name:'Walka',exact:true}).click();
@@ -327,7 +327,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.locator('.market-tabs').getByRole('button',{name:'Moje oferty i historia',exact:true}).click();
   await page.locator('#marketHistory').waitFor({state:'visible'});
   await page.getByRole('button',{name:'Poczta',exact:true}).click();
-  await page.locator('.dbi-mail-message').waitFor({state:'visible'});
+  await page.locator('#mailTitle').waitFor({state:'visible'});
 
   await page.getByRole('button',{name:'Wzmocnienia',exact:true}).click();
   const forgeInventory=page.waitForResponse(response=>response.request().method()==='GET'&&new URL(response.url()).pathname.endsWith('/inventory'));
@@ -551,7 +551,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   // Wgrywanie i usuwanie avatara jest w Ustawieniach.
   await page.locator('#nav').getByText('Postać',{exact:true}).click();
   await page.getByRole('button',{name:'Ustawienia',exact:true}).click();
-  await confirmTwice(page.locator('#avatarRemove'));
+  await page.locator('#avatarRemove').click();
   await page.getByText('Usunięto avatar.',{exact:true}).waitFor();
   assert.equal(await page.locator('#hudAvatar img,#profileAvatar img').count(),0);
   await page.getByRole('button',{name:'GM',exact:true}).click();
@@ -633,7 +633,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await recipient.waitFor({state:'attached'});
   await target.selectOption({value:await recipient.getAttribute('value')});
   await page.locator('#gmLevelCount').fill('2');
-  await confirmTwice(page.getByRole('button',{name:'Dodaj poziomy',exact:true}));
+  await page.getByRole('button',{name:'Dodaj poziomy',exact:true}).click();
   await page.locator('#gmCharacterStatus').getByText('Dodano poziomy: 2 · Poziom postaci: 7',{exact:true}).waitFor();
   assert.deepEqual(errors,[],'GM panel raised a browser error');
  }finally{await browser.close();}
