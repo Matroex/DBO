@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-18 — Claude — wydajność: walki offline, plany zapytań, lista graczy, chodzenie
+- Gałąź i commit: Enginev3, commit „Performance: …”.
+- Test obciążenia na kopii (2 CPU silnik + 2 CPU baza): przed zmianami 500 walk offline nie nadążało (zaległość rosła bez końca). Po zmianach 1600 walk naraz ma 15–45 s zaległości; 150 graczy online w tym czasie: 95% odpowiedzi poniżej 0,2 s; 250 online: ok. 0,9 s. Trening i rozwój duchowy offline nic serwera nie kosztują (liczone przy odbiorze).
+- Zmiany: nagrody i liczniki z jednego rozliczenia walki zapisywane zbiorczo (world-rewards.mjs createKillBatch/flushKillBatch); walki offline liczy osobny wątek (world-worker-thread.mjs), po 4 naraz, bez usuniętych postaci (naprawia zawieszoną walkę z 11.12); nazwane zapytania (db/prepared.mjs); lista graczy na mapie i polu czytana najwyżej co 500 ms i wspólnie dla graczy; chodzenie: postać rusza od razu (te same kolizje co serwer), zapytanie co 250 ms zamiast 80, obecność co 1–2,5 s zamiast 0,5–1,5 s. DBO_DB_POOL ustawia pulę połączeń (domyślnie 10).
+- Sprawdzone: npm test 597/597, grupy testów bazy, przejście fabuły starter-journey, test przeglądarkowy online-process (dopisane czekanie 600 ms na pozycje graczy), chodzenie w przeglądarce, lokalna gra przebudowana. Liczniki, medale i złoto po zbiorczym liczeniu zgodne u 1600 postaci testowych.
+- Zostało: przy 250+ online limitem jest jeden wątek HTTP i 2 rdzenie bazy; dalszy krok to kilka procesów silnika, po poznaniu liczby rdzeni VPS.
+
 ### 2026-12-18 — Claude — czerwone testy na GitHubie i blokada publikacji w kreatorze
 - Gałąź i commit: Enginev3, commit „Fix creator publication audit…”.
 - Błąd gry: kontrola publikacji (src/content/studio-audit.mjs) nie znała mapy „kwatera” ani cząsteczek (particle:…), więc po aktualizacji serwera kreator nie pozwoliłby opublikować żadnej zmiany. Zna teraz mapy wbudowane i cząsteczki.

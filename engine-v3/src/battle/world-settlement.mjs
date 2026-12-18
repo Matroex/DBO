@@ -5,8 +5,8 @@ import {registerBossVictory} from './boss-victories.mjs';
 import {randomUUID} from 'node:crypto';
 import {advanceWorldBattle} from '../../dist/domain/world-battle.js';
 import {updateWorldBattle} from './world-repository.mjs';
-import {mergeWorldLoot} from './world-rewards.mjs';
-import {grantExperience} from '../character/progression.mjs';
+import {mergeWorldLoot,createKillBatch,flushKillBatch} from './world-rewards.mjs';
+import {experienceTracker} from '../character/progression.mjs';
 import {changeWallet} from '../economy/wallet.mjs';
 import {addMedalProgress} from '../character/medals.mjs';
 const beanIds={red:'zen-bean-red',blue:'zen-bean-blue',green:'zen-bean-green',purple:'zen-bean-purple'};
@@ -39,17 +39,19 @@ export async function settleWorldBattle(pool,{characterId,battleId,accountId,sto
   const loot=Array.isArray(state.pendingLoot)?state.pendingLoot:[];
   if(stop&&state.stopRequestedAt==null)state.stopRequestedAt=Math.max(state.processedThrough,Date.now());
   const until=state.stopRequestedAt??Math.max(state.processedThrough,Date.now());
-  let remaining=1000;
+  let remaining=1000,hero=null;
+  const batch=createKillBatch();
   while(remaining>0&&state.status==='running'){
    kills=[];
    const step=advanceWorldBattle(state,until,{...context,consume,onKill:(enemy,at)=>kills.push({enemy:structuredClone(enemy),at})},1);
    remaining-=step.events;
    let leveled=false;
    for(const kill of kills){
-   const current=(await c.query('SELECT level,experience FROM characters WHERE id=$1',[characterId])).rows[0];
-   const plan=await calculateKill(c,row,{...kill,playerLevel:current.level,playerExperience:current.experience,pendingLoot:loot});
+   hero??=await experienceTracker(c,characterId,row.revision_id);
+   const plan=await calculateKill(c,row,{...kill,playerLevel:hero.level,playerExperience:hero.experience,pendingLoot:loot,batch});
    if(typeof plan.xp!=='bigint'||plan.xp<0n||typeof plan.gold!=='bigint'||plan.gold<0n||!Array.isArray(plan.items))throw Error('Invalid world reward plan');
-   if(plan.xp>0n){const next=await grantExperience(c,characterId,row.revision_id,plan.xp);leveled ||= next.level!==current.level;}
+   // Nowy poziom zapisujemy od razu: statystyki i nagrody liczą się już z niego.
+   if(plan.xp>0n&&hero.add(plan.xp)){leveled=true;await hero.save();batch.player=null;}
    xp+=plan.xp;gold+=plan.gold;
    mergeWorldLoot(loot,plan.items);
   }
@@ -61,6 +63,8 @@ export async function settleWorldBattle(pool,{characterId,battleId,accountId,sto
    if(leveled&&state.status==='running')context=await buildContext(c,state,row);
    if(!step.pending||step.events===0)break;
   }
+  await hero?.save();
+  await flushKillBatch(c,row,batch);
   // Medal „Wytrwały”: przyjęte obrażenia liczą się tylko z walk, w których nie poległeś.
   if(state.outcome!=='loss'&&(state.damageTaken??0)>takenBefore)await addMedalProgress(c,characterId,'damage_taken',state.damageTaken-takenBefore);
   if(state.status==='running'&&state.stopRequestedAt!=null&&state.processedThrough>=state.stopRequestedAt){state.status='finished';state.outcome='stopped';}

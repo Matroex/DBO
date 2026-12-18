@@ -2,24 +2,59 @@ import {sessionHash} from '../auth/credentials.mjs';
 export const PRESENCE_TTL_SECONDS=15;
 export const PRESENCE_RADIUS=640;
 const reply=(status,body)=>({status,body});
+// Kto stoi na polu i na mapie jest takie samo dla wszystkich patrzących, więc przy dużej liczbie graczy czytamy to
+// raz na chwilę, a nie przy każdym zapytaniu każdego gracza. cacheMs=0 (testy) czyta zawsze na świeżo.
+export function sharedReads(cacheMs){
+ const entries=new Map();
+ return (key,load)=>{
+  if(!cacheMs)return load();
+  const now=Date.now(),old=entries.get(key);
+  if(old&&now-old.at<cacheMs)return old.value;
+  if(entries.size>2000)for(const [k,e] of entries)if(now-e.at>=cacheMs)entries.delete(k);
+  const value=load();entries.set(key,{at:now,value});
+  value.catch(()=>entries.delete(key));
+  return value;
+ };
+}
+const fresh=sharedReads(0);
+const pair=(a,b)=>a<b?a+'|'+b:b+'|'+a;
 // Lista „Gracze na polu”: wszystkie postacie na tym samym polu (32 px), także offline i z tego samego konta (offline stoi tam, gdzie go zostawiono).
 // Przy każdej: cooldown (sekundy do kolejnego ataku na tę postać: 1 h, a 5 min po remisie i w wojnie gildii) i flaga wojny z jej gildią.
-export async function tileRegistry(c,{accountId,self}){
- const {rows:registry}=await c.query(`SELECT h.id,h.name,h.level,(SELECT sha256 FROM character_avatars WHERE character_id=h.id) AS avatar,(h.account_id=$1) AS own,
-   COALESCE(p.seen_at>clock_timestamp()-($5::int*interval '1 second'),false) AS online,war.at_war AS war,
-   CASE WHEN last.age IS NULL THEN 0 ELSE GREATEST(0,ceil((CASE WHEN last.outcome='draw' OR war.at_war THEN 300 ELSE 3600 END)-last.age))::int END AS cooldown
+export async function tileRegistry(c,{accountId,self,shared=fresh}){
+ const {rows:[mine]}=await c.query('SELECT h.instant_fights,m.guild_id FROM characters h LEFT JOIN guild_members m ON m.character_id=h.id WHERE h.id=$1',[self.id]);
+ const tileX=Math.floor(self.position_x/32),tileY=Math.floor(self.position_y/32),guildOnly=self.map_id==='kwatera'?mine?.guild_id??null:null;
+ const standing=await shared('tile:'+[self.map_id,tileX,tileY,guildOnly].join(':'),async()=>(await c.query(`SELECT h.id,h.name,h.level,(SELECT sha256 FROM character_avatars WHERE character_id=h.id) AS avatar,h.account_id,tm.guild_id,
+   COALESCE(p.seen_at>clock_timestamp()-($4::int*interval '1 second'),false) AS online
    FROM character_places l JOIN characters h ON h.id=l.character_id LEFT JOIN character_world_presence p ON p.character_id=h.id
    LEFT JOIN guild_members tm ON tm.character_id=h.id
-   LEFT JOIN guild_members om ON om.character_id=$6
-   LEFT JOIN LATERAL (SELECT EXISTS(SELECT 1 FROM guild_wars w WHERE w.status='active' AND w.ends_at>clock_timestamp() AND om.guild_id IS NOT NULL AND tm.guild_id IS NOT NULL AND om.guild_id<>tm.guild_id
-     AND LEAST(w.guild_a,w.guild_b)=LEAST(om.guild_id,tm.guild_id) AND GREATEST(w.guild_a,w.guild_b)=GREATEST(om.guild_id,tm.guild_id)) AS at_war) war ON true
-   LEFT JOIN LATERAL (SELECT f.outcome,extract(epoch FROM clock_timestamp()-f.created_at)::float AS age FROM pvp_map_fights f WHERE f.attacker_id=$6 AND f.defender_id=h.id ORDER BY f.created_at DESC LIMIT 1) last ON true
-   WHERE l.map_id=$2 AND floor(l.position_x/32)=floor($3::double precision/32) AND floor(l.position_y/32)=floor($4::double precision/32) AND h.id<>$6 AND h.deleted_at IS NULL AND (l.map_id<>'kwatera' OR tm.guild_id=om.guild_id)
-   ORDER BY COALESCE(p.seen_at>clock_timestamp()-($5::int*interval '1 second'),false) DESC,h.name LIMIT 50`,[accountId,self.map_id,self.position_x,self.position_y,PRESENCE_TTL_SECONDS,self.id]);
- const {rows:[mine]}=await c.query('SELECT instant_fights FROM characters WHERE id=$1',[self.id]);
- return {registry,instantFights:Boolean(mine?.instant_fights)};
+   WHERE l.map_id=$1 AND floor(l.position_x/32)=$2 AND floor(l.position_y/32)=$3 AND h.deleted_at IS NULL AND (l.map_id<>'kwatera' OR tm.guild_id=$5::uuid)
+   ORDER BY online DESC,h.name LIMIT 51`,[self.map_id,tileX,tileY,PRESENCE_TTL_SECONDS,guildOnly])).rows);
+ const wars=mine?.guild_id?await shared('wars',async()=>new Set((await c.query("SELECT guild_a,guild_b FROM guild_wars WHERE status='active' AND ends_at>clock_timestamp()")).rows.map(w=>pair(w.guild_a,w.guild_b)))):null;
+ const {rows:fights}=await c.query("SELECT DISTINCT ON (defender_id) defender_id,outcome,extract(epoch FROM clock_timestamp()-created_at)::float AS age FROM pvp_map_fights WHERE attacker_id=$1 AND created_at>clock_timestamp()-interval '1 hour' ORDER BY defender_id,created_at DESC",[self.id]);
+ const last=new Map(fights.map(f=>[f.defender_id,f]));
+ const registry=standing.filter(e=>e.id!==self.id).slice(0,50).map(e=>{
+  const war=Boolean(wars&&e.guild_id&&e.guild_id!==mine.guild_id&&wars.has(pair(mine.guild_id,e.guild_id))),fight=last.get(e.id);
+  return {id:e.id,name:e.name,level:e.level,avatar:e.avatar,own:e.account_id===accountId,online:e.online,war,
+   cooldown:fight?Math.max(0,Math.ceil((fight.outcome==='draw'||war?300:3600)-fight.age)):0};
+ });
+ return {registry,instantFights:Boolean(mine?.instant_fights),guildId:mine?.guild_id??null};
 }
-export function worldPresenceHandler(auth,pool){
+// Postacie widoczne w grze na mapie (online), bez filtrów zależnych od patrzącego.
+const onlineOnMap=async(c,mapId)=>(await c.query(`SELECT p.account_id,h.id,h.name,h.level,h.race_id AS "raceId",l.position_x AS x,l.position_y AS y,title.name AS title,title.color AS "titleColor",EXISTS(SELECT 1 FROM account_roles gr WHERE gr.account_id=h.account_id AND gr.role IN ('gm','admin')) AS gm,m.guild_id
+  FROM character_world_presence p JOIN sessions s ON s.token_hash=p.token_hash AND s.account_id=p.account_id
+  JOIN characters h ON h.id=p.character_id AND h.account_id=p.account_id
+  JOIN character_world_location l ON l.character_id=h.id
+  LEFT JOIN guild_members m ON m.character_id=h.id
+  LEFT JOIN LATERAL (SELECT d.data->>'name' AS name,d.data->>'titleColor' AS color FROM character_titles t JOIN content_revisions r ON r.status='published' JOIN content_definitions d ON d.revision_id=r.id AND d.kind='item' AND d.definition_id=t.title_id WHERE t.character_id=h.id AND t.active) title ON true
+  WHERE p.seen_at>clock_timestamp()-($2::int*interval '1 second') AND s.expires_at>now() AND l.map_id=$1`,[mapId,PRESENCE_TTL_SECONDS])).rows;
+export function nearbyPeers(online,{accountId,self,guildId}){
+ const distance=p=>(p.x-self.position_x)**2+(p.y-self.position_y)**2;
+ return online.filter(p=>p.account_id!==accountId&&distance(p)<=PRESENCE_RADIUS**2&&(self.map_id!=='kwatera'||guildId&&p.guild_id===guildId))
+  .sort((a,b)=>distance(a)-distance(b)||(a.id<b.id?-1:1)).slice(0,50)
+  .map(({account_id,guild_id,...peer})=>peer);
+}
+export function worldPresenceHandler(auth,pool,{cacheMs=0}={}){
+ const shared=sharedReads(cacheMs);
  return async(req,path)=>{
   const m=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/world-presence$/i.exec(path);
   if(!m)return null;
@@ -43,16 +78,9 @@ export function worldPresenceHandler(auth,pool){
    await c.query(`INSERT INTO character_world_presence(account_id,character_id,token_hash)
     VALUES($1,$2,$3) ON CONFLICT(account_id) DO UPDATE SET character_id=excluded.character_id,token_hash=excluded.token_hash,seen_at=clock_timestamp()
     WHERE character_world_presence.character_id<>excluded.character_id OR character_world_presence.token_hash<>excluded.token_hash OR character_world_presence.seen_at<clock_timestamp()-interval '1 second'`,[account.id,self.id,session.token_hash]);
-   const {rows:peers}=await c.query(`SELECT h.id,h.name,h.level,h.race_id AS "raceId",l.position_x AS x,l.position_y AS y,title.name AS title,title.color AS "titleColor",EXISTS(SELECT 1 FROM account_roles gr WHERE gr.account_id=h.account_id AND gr.role IN ('gm','admin')) AS gm
-    FROM character_world_presence p JOIN sessions s ON s.token_hash=p.token_hash AND s.account_id=p.account_id
-    JOIN characters h ON h.id=p.character_id AND h.account_id=p.account_id
-    JOIN character_world_location l ON l.character_id=h.id
-    LEFT JOIN LATERAL (SELECT d.data->>'name' AS name,d.data->>'titleColor' AS color FROM character_titles t JOIN content_revisions r ON r.status='published' JOIN content_definitions d ON d.revision_id=r.id AND d.kind='item' AND d.definition_id=t.title_id WHERE t.character_id=h.id AND t.active) title ON true
-    WHERE p.account_id<>$1 AND p.seen_at>clock_timestamp()-($5::int*interval '1 second') AND s.expires_at>now()
-    AND l.map_id=$2 AND (l.map_id<>'kwatera' OR EXISTS(SELECT 1 FROM guild_members a JOIN guild_members b ON b.guild_id=a.guild_id WHERE a.character_id=h.id AND b.character_id=$7)) AND l.position_x BETWEEN $3::double precision-$6 AND $3::double precision+$6 AND l.position_y BETWEEN $4::double precision-$6 AND $4::double precision+$6
-    AND (l.position_x-$3::double precision)^2+(l.position_y-$4::double precision)^2<=$6::double precision^2
-    ORDER BY (l.position_x-$3::double precision)^2+(l.position_y-$4::double precision)^2,h.id LIMIT 50`,[account.id,self.map_id,self.position_x,self.position_y,PRESENCE_TTL_SECONDS,PRESENCE_RADIUS,self.id]);
-   const {registry,instantFights}=await tileRegistry(c,{accountId:account.id,self});
+   const {registry,instantFights,guildId}=await tileRegistry(c,{accountId:account.id,self,shared});
+   const online=await shared('map:'+self.map_id,()=>onlineOnMap(c,self.map_id));
+   const peers=nearbyPeers(online,{accountId:account.id,self,guildId});
    await c.query('COMMIT');return reply(200,{mapId:self.map_id,peers,registry,instantFights});
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  };

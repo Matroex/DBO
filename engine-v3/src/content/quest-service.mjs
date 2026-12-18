@@ -347,7 +347,7 @@ export async function recordQuestTraining(c,{characterId,hours}){
 }
 // Trusted battle settlement only, called inside existing character transaction.
 // No client endpoint accepts counters or kill reports.
-export async function recordQuestKill(c,{characterId,mapId,enemyName,bossId=null,variant,enemyId,battleRevisionId}){
+export async function recordQuestKill(c,{characterId,mapId,enemyName,bossId=null,variant,enemyId,battleRevisionId,amount=1}){
  const {rows}=await c.query("SELECT p.*,d.data FROM character_quest_progress p JOIN content_definitions d ON d.revision_id=p.revision_id AND d.kind='quest' AND d.definition_id=p.quest_id WHERE p.character_id=$1 AND NOT p.completed",[characterId]);
  let baseName,baseLoaded=false;
  for(const p of rows){
@@ -362,6 +362,6 @@ export async function recordQuestKill(c,{characterId,mapId,enemyName,bossId=null
    }
   }
   if(!(!bossId&&matchesQuestKill(s,{mapId,name:enemyName,variant,baseName})||s.requirement==='boss'&&bossId&&s.target===bossId))continue;
-  await c.query('INSERT INTO character_quest_step_counters(character_id,quest_id,step_index,counter) VALUES($1,$2,$3,1) ON CONFLICT(character_id,quest_id,step_index) DO UPDATE SET counter=LEAST(character_quest_step_counters.counter+1,$4::bigint)',[characterId,p.quest_id,p.step_index,s.count]);
+  await c.query('INSERT INTO character_quest_step_counters(character_id,quest_id,step_index,counter) VALUES($1,$2,$3,LEAST($5::bigint,$4::bigint)) ON CONFLICT(character_id,quest_id,step_index) DO UPDATE SET counter=LEAST(character_quest_step_counters.counter+$5::bigint,$4::bigint)',[characterId,p.quest_id,p.step_index,s.count,amount]);
  }
 }

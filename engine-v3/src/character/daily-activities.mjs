@@ -15,15 +15,15 @@ export function dailyTasks(row={},rules=legacyDailyRules()){
   return {id:t.id,title:t.title,conditions,reward:t.reward,claimed:!!(mask&(1<<t.id)),ready:conditions.every(c=>c.value>=c.goal)};
  });
 }
-export async function recordDailyActivity(c,{characterId,kind,at=null}){
+export async function recordDailyActivity(c,{characterId,kind,at=null,amount=1}){
  if(!['kills','bosses','quests'].includes(kind))throw Error('invalid_daily_event');
- if(kind!=='quests')await addMedalProgress(c,characterId,kind);
+ if(kind!=='quests')await addMedalProgress(c,characterId,kind,amount);
  const {rows:[clock]}=await c.query("SELECT (COALESCE($1::timestamptz,clock_timestamp()) AT TIME ZONE $2)::date::text AS day",[at,dailyTimeZone]);
  const pin=await pinDailyDay(c,clock.day);
  // Existing imported rows retain the original legacy rule set.
  await c.query(`INSERT INTO character_daily_activities(character_id,activity_day,${kind},reward_revision_id,rules)
- VALUES($1,$2,1,$3,$4::jsonb)
- ON CONFLICT(character_id,activity_day) DO UPDATE SET ${kind}=character_daily_activities.${kind}+1`,[characterId,clock.day,pin.revisionId,JSON.stringify(pin.rules)]);
+ VALUES($1,$2,$5,$3,$4::jsonb)
+ ON CONFLICT(character_id,activity_day) DO UPDATE SET ${kind}=character_daily_activities.${kind}+$5`,[characterId,clock.day,pin.revisionId,JSON.stringify(pin.rules),amount]);
 }
 // Original combined quest chains have intermediate completion milestones.
 export function countsDailyQuest(id,step,completed){

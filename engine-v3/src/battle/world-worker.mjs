@@ -2,17 +2,22 @@
 // Aktywnie oglądaną walkę rozlicza klient co sekundę, więc tu trafiają tylko te sprzed ponad 30 s
 // (lista postaci odświeża się najwyżej pół minuty później, a serwer robi 3 razy mniej pracy).
 const staleMs=30000;
+// Tyle walk rozliczamy naraz; reszta puli połączeń (10) zostaje dla graczy online.
+const parallel=4;
 export async function settleStaleWorldBattles(pool,service,{onError=()=>{},now=Date.now}={}){
- const {rows}=await pool.query("SELECT b.id,b.character_id,c.account_id FROM active_world_battles b JOIN characters c ON c.id=b.character_id WHERE b.status='running' AND b.state->'manualTower' IS NULL AND (b.state->>'processedThrough')::numeric<$1",[now()-staleMs]);
- let behind=0;
+ // Postać usunięta nie ma już właściciela: jej walka zostaje w bazie, ale nie próbujemy jej liczyć.
+ const {rows}=await pool.query("SELECT b.id,b.character_id,c.account_id FROM active_world_battles b JOIN characters c ON c.id=b.character_id WHERE c.deleted_at IS NULL AND b.status='running' AND b.state->'manualTower' IS NULL AND (b.state->>'processedThrough')::numeric<$1 ORDER BY (b.state->>'processedThrough')::numeric",[now()-staleMs]);
+ let behind=0,next=0;
  // Po jednej porcji na walkę w każdym przejściu: długa zaległość jednej postaci nie blokuje pozostałych.
- for(const row of rows){
-  try{const {status,state}=await service.settle(row.account_id,row.character_id,row.id);if(status==='running'&&now()-state.processedThrough>staleMs)behind++;}
-  catch(error){onError(error,row);}
- }
+ await Promise.all(Array.from({length:Math.min(parallel,rows.length)},async()=>{
+  while(next<rows.length){
+   const row=rows[next++];
+   try{const {status,state}=await service.settle(row.account_id,row.character_id,row.id);if(status==='running'&&now()-state.processedThrough>staleMs)behind++;}
+   catch(error){onError(error,row);}
+  }
+ }));
  return behind;
 }
-// shortcut: walki rozliczane po kolei w jednym procesie; przy setkach grających jednocześnie podzielić na równoległe partie.
 export function startWorldBattleWorker(pool,service,{intervalMs=5000,onError=()=>{}}={}){
  let stopped=false,pending=null;
  // Zaległość po przerwie nadrabiamy z 50% przerwami, żeby nie zajmować bazy i procesora kosztem graczy online.

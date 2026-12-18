@@ -3,7 +3,9 @@ import {lockWorldGameplay} from './world-gameplay-lock.mjs';
 import {settleSpiritJob} from '../character/spirit-session.mjs';
 import {stepWorldDirection,validateWorldStep} from './world-movement.mjs';
 // Internal transaction boundary. Geometry, speed and time window are server adapters only.
-export async function moveVerifiedWorldPosition(pool,{accountId,characterId,to,direction},{loadGeometry,loadMoveSpeedPct,maxElapsedMs,loadMovementRules=async()=>({basePixelsPerSecond:145})}){
+// Dłuższa przerwa między krokami oznacza, że postać stała.
+export const walkPauseMs=600;
+export async function moveVerifiedWorldPosition(pool,{accountId,characterId,to,direction},{loadGeometry,loadMoveSpeedPct,maxElapsedMs,tapMs=maxElapsedMs,loadMovementRules=async()=>({basePixelsPerSecond:145})}){
  if(!Number.isFinite(maxElapsedMs)||maxElapsedMs<=0)throw Error('invalid_movement_policy');
  const c=await pool.connect();
  try{
@@ -23,7 +25,9 @@ export async function moveVerifiedWorldPosition(pool,{accountId,characterId,to,d
   if(!Number.isFinite(basePixelsPerSecond)||basePixelsPerSecond<=0)throw Error('invalid_movement_policy');
   if(!Number.isFinite(pct)||pct<=-100)throw Error('invalid_movement_speed');
   const {rows:[clock]}=await c.query('SELECT clock_timestamp() AS now');
-  const now=new Date(clock.now),elapsed=Math.min(maxElapsedMs,now.getTime()-new Date(loc.position_at).getTime());
+  const now=new Date(clock.now),idle=now.getTime()-new Date(loc.position_at).getTime(),
+  // Pierwszy krok po postoju jest krótki, żeby stuknięcie strzałki nie przeskakiwało celu.
+  elapsed=direction&&idle>walkPauseMs?Math.min(maxElapsedMs,tapMs):Math.min(maxElapsedMs,idle);
   if(!Number.isFinite(elapsed)||elapsed<=0)throw Error('world_movement_too_soon');
   const from={x:loc.position_x,y:loc.position_y},distance=basePixelsPerSecond*(1+pct/100)*elapsed/1000;
  const point=direction?stepWorldDirection(map,from,direction,distance):validateWorldStep(map,from,to,distance);

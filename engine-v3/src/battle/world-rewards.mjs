@@ -58,7 +58,7 @@ export async function materializeWorldLoot(c,row,drops){
 }
 async function calculateDungeonKill(c,row,kill,random){
  if(kill.enemy.dungeonCommander&&!kill.enemy.dungeonFinal)return {xp:0n,gold:0n,items:[]};
- const p=await loadPlayerSnapshot(c,row.character_id,row.revision_id);
+ const p=await snapshot(c,row,kill.batch);
  const {rows}=await c.query("SELECT definition_id,data FROM content_definitions WHERE revision_id=$1 AND kind='loot_table' AND definition_id IN ('world_dungeon','world_hidden','world_dungeon_completion','world_miniature')",[row.revision_id]);
  const tables=new Map(rows.map(d=>[d.definition_id,d.data]));
  const get=id=>{const table=tables.get(id);if(!table)throw Error('Missing loot table '+id);return table;};
@@ -81,16 +81,31 @@ export function bossRewardXp(rules,exp,p,gear,random){
  if(chance>0&&random()*100<chance)xp*=2;
  return BigInt(xp);
 }
+// Liczniki z wielu zabójstw jednego rozliczenia zapisujemy raz, a nie po każdym mobie.
+export const createKillBatch=()=>({player:null,points:0n,daily:new Map(),hunter:new Map(),quest:new Map(),hq:{exp:0n,points:0,boss:0}});
+const dayKey=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Warsaw'});
+const count=(map,key,value)=>{const old=map.get(key);if(old)old.amount++;else map.set(key,{...value,amount:1});};
+export async function flushKillBatch(c,row,batch){
+ const characterId=row.character_id;
+ if(batch.points>0n)await changeDashboardMetric(c,{characterId,metric:'battlePoints',delta:batch.points,operationId:randomUUID()});
+ for(const d of batch.daily.values())await recordDailyActivity(c,{characterId,kind:d.kind,at:d.at,amount:d.amount});
+ for(const h of batch.hunter.values())await recordHunterProgress(c,{characterId,type:h.type,target:h.target,at:h.at,amount:h.amount});
+ for(const q of batch.quest.values())await recordQuestKill(c,{characterId,...q});
+ const {exp,points,boss}=batch.hq;
+ if(exp>0n||points||boss)await c.query('UPDATE guilds g SET guild_exp=guild_exp+$2,guild_points=guild_points+$3,boss_points=boss_points+$4 FROM guild_members m WHERE m.character_id=$1 AND g.id=m.guild_id',[characterId,exp.toString(),points,boss]);
+}
+const snapshot=async(c,row,batch)=>batch?batch.player??=await loadPlayerSnapshot(c,row.character_id,row.revision_id):loadPlayerSnapshot(c,row.character_id,row.revision_id);
 // W kwaterze postać dostaje 1/100 EXP, resztę gildia. Za członka gildii 1 punkt gildyjny, za bossa 5 punktów bossa.
-async function shareHqXp(c,characterId,xp,boss,pointsBonus){
+async function shareHqXp(c,characterId,xp,boss,pointsBonus,batch){
  // Gracz dostaje zawsze co najmniej 1 EXP, żeby przy słabych potworach nie było zera.
  const own=xp>0n&&xp<100n?1n:xp/100n;
+ if(batch){batch.hq.exp+=xp-own;batch.hq.points+=boss?0:1+pointsBonus;batch.hq.boss+=boss?5:0;return own;}
  await c.query('UPDATE guilds g SET guild_exp=guild_exp+$2,guild_points=guild_points+$3,boss_points=boss_points+$4 FROM guild_members m WHERE m.character_id=$1 AND g.id=m.guild_id',[characterId,(xp-own).toString(),boss?0:1+pointsBonus,boss?5:0]);
  return own;
 }
 export async function calculateWorldKill(c,row,kill,random=Math.random){
  if(row.state?.mode==='dungeon')return calculateDungeonKill(c,row,kill,random);
- const p=await loadPlayerSnapshot(c,row.character_id,row.revision_id);
+ const batch=kill.batch,p=await snapshot(c,row,batch);
  const e=await loadWorldEnemy(c,row.revision_id,kill.enemy.id,kill.enemy.level);
  const inHq=e.mapId==='kwatera';
  const gear=(...keys)=>sumEquipment(p.equipment,keys);
@@ -115,10 +130,20 @@ export async function calculateWorldKill(c,row,kill,random=Math.random){
  if(!boss){
   const points=Math.trunc(1+p.spirit.battlePoints+gear('battlePointsBonus'));
   if(!Number.isSafeInteger(points)||points<0)throw Error('Invalid battle points reward');
-  if(points>0)await changeDashboardMetric(c,{characterId:row.character_id,metric:'battlePoints',delta:BigInt(points),operationId:randomUUID()});
+  if(points>0){
+   if(batch)batch.points+=BigInt(points);
+   else await changeDashboardMetric(c,{characterId:row.character_id,metric:'battlePoints',delta:BigInt(points),operationId:randomUUID()});
+  }
  }
- await recordDailyActivity(c,{characterId:row.character_id,kind:boss?'bosses':'kills',at:new Date(kill.at)});
- await recordHunterProgress(c,{characterId:row.character_id,type:boss?'boss':'kills',target:boss?e.id:baseMobId(e.id,e.mapId,e.variant)??e.id,at:new Date(kill.at)});
- await recordQuestKill(c,{characterId:row.character_id,mapId:e.mapId,enemyName:e.name,bossId:boss?e.id:null,variant:e.variant,enemyId:e.id,battleRevisionId:row.revision_id});
- return {xp:inHq?await shareHqXp(c,row.character_id,xp,boss,p.guild.hq?.guildPointsBonus??0):xp,gold:BigInt(goldValue),items};
+ const at=new Date(kill.at),day=dayKey.format(at);
+ const daily={kind:boss?'bosses':'kills',at},hunter={type:boss?'boss':'kills',target:boss?e.id:baseMobId(e.id,e.mapId,e.variant)??e.id,at};
+ const quest={mapId:e.mapId,enemyName:e.name,bossId:boss?e.id:null,variant:e.variant,enemyId:e.id,battleRevisionId:row.revision_id};
+ if(batch){
+  count(batch.daily,daily.kind+'|'+day,daily);count(batch.hunter,hunter.type+'|'+hunter.target+'|'+day,hunter);count(batch.quest,e.id+'|'+e.name+'|'+e.variant,quest);
+ }else{
+  await recordDailyActivity(c,{characterId:row.character_id,...daily});
+  await recordHunterProgress(c,{characterId:row.character_id,...hunter});
+  await recordQuestKill(c,{characterId:row.character_id,...quest});
+ }
+ return {xp:inHq?await shareHqXp(c,row.character_id,xp,boss,p.guild.hq?.guildPointsBonus??0,batch):xp,gold:BigInt(goldValue),items};
 }

@@ -21,6 +21,7 @@ import {h,guildTabView,leaveDialog,leaderName,planetNames,guildArtSpecs} from '/
 import {storyBattleView} from '/story-battle-view.mjs';
 import {canPlaceCombatMove} from '/combat-placement.mjs';
 import {nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,worldInteraction,questsInRange,tradersInRange,talkAnchor,worldCamera,spriteDirection,trackPeers,peerPosition} from '/movement-input.mjs';
+import {stepWorldDirection} from '/world-movement.mjs';
 import {bagPage,canEquip,placeBagCell,bagOccupancy,fitsBag,isTallItem} from '/inventory-view.mjs';
 import {isOpenable,itemArtMarkup,bindTooltip,itemActions,hideItemPopups,setDragging,qualityIndex,planLabel,raceLabel,tooltipMarkup,artSource,QUALITY,positionPopup,esc as escapeHtml} from '/legacy-ui.mjs';
 import {isNearWorldEncounter} from '/world-encounter-geometry.mjs';
@@ -2908,7 +2909,7 @@ async function refreshPresence(){
  }
 }
 // Gdy nikogo nie ma w pobliżu, pytamy rzadziej; przy innych graczach co pół sekundy (płynny ruch).
-(function presenceLoop(){void refreshPresence();setTimeout(presenceLoop,visiblePeers().length?500:1500);})();
+(function presenceLoop(){void refreshPresence();setTimeout(presenceLoop,visiblePeers().length?1000:2500);})();
 let worldLastPosition=null,worldStepAnimation=null,worldAnimationFrame=0;
 function displayedWorldPosition(position,time){
  const anim=worldStepAnimation;
@@ -3781,11 +3782,11 @@ window.addEventListener('message',event=>{
  if(event.data?.type==='dbo-smith-changed'&&api.authenticated()&&!busy)void run(refresh,true);
  if(event.data?.type==='dbo-smith-expired'){resetSmith();void run(async()=>{await api.logout();view=world=null;options('character',[]);});}
 });
-// Keyboard and touch travel use only server-confirmed positions; at most one request in flight.
+// Postać rusza od razu (te same kolizje co na serwerze), serwer potwierdza i poprawia pozycję; najwyżej jedno zapytanie naraz.
 const movementKeys=new Set(),movementPointers=new Map();
 const directions={arrowup:'up',w:'up',arrowdown:'down',s:'down',arrowleft:'left',a:'left',arrowright:'right',d:'right'};
-const worldStepInterval=80;
-let moving=false,moveTimer=0;
+const worldStepInterval=250;
+let moving=false,moveTimer=0,lastStepAt=0;
 function clearMovement(){movementKeys.clear();movementPointers.clear();}
 function movementAllowed({whileBusy=false}={}){return currentPage==='world'&&api.authenticated()&&view&&world?.available&&world.map?.geometryApproved&&world.position&&(whileBusy||!busy)&&!document.hidden&&!view.training&&view.spirit?.session?.status!=='active'&&world.battle?.status!=='running'&&!document.querySelector('dialog[open]');}
 document.addEventListener('keydown',event=>{
@@ -3847,15 +3848,23 @@ async function walkFromInput(){
  const keys=new Set([...movementKeys,...[...movementPointers.values()].flatMap(d=>d.match(/up|down|left|right/g))]);
  const dx=Number(keys.has('right'))-Number(keys.has('left')),dy=Number(keys.has('down'))-Number(keys.has('up'));
  if(!dx&&!dy){scheduleWorldMovement(worldStepInterval);return;}
- const start=performance.now(),from=world.position,character=id();
+ const start=performance.now(),from=world.position,character=id(),{map}=world,policy=map.movementPolicy;
+ const since=start-lastStepAt,stepMs=Math.min(policy?.maxElapsedMs??worldStepInterval,since>600?policy?.tapMs??since:since);lastStepAt=start;
+ let predicted=null;
+ if(map.geometry&&policy){
+  try{predicted={...from,...stepWorldDirection(map.geometry,from,{dx,dy},policy.pixelsPerSecond*stepMs/1000)};}catch{}
+  if(predicted){world={...world,position:predicted};animateWorldStep(from,predicted,stepMs);}
+ }
  moving=true;busy=true;
  try{
   const {position}=await api.walkWorld(character,dx,dy);
   if(character!==id()||from.mapId!==world?.map?.id)return;
-  const elapsed=Date.parse(position.positionAt)-Date.parse(from.positionAt);
-  animateWorldStep(from,position,Number.isFinite(elapsed)?Math.min(world.map.movementPolicy?.maxElapsedMs??worldStepInterval,Math.max(worldStepInterval,elapsed)):worldStepInterval);
+  // Animacja płynnie przechodzi od tego, co widać, do pozycji potwierdzonej przez serwer.
+  const now=performance.now(),shown={...displayedWorldPosition(world.position,now)};
   world={...world,position};
+  animateWorldStep(shown,position,Math.max(60,stepMs-(now-start)));
  }catch(error){
+  if(predicted&&character===id()&&world?.position===predicted)world={...world,position:from};
   if(!['world_movement_too_soon','world_publication_busy'].includes(error.message)){
    $('status').textContent='Ruch: '+error.message;
    try{const [{position},{map}]=await Promise.all([api.position(character),api.worldMap(character)]);if(character===id())world={...world,position,map};}catch{}

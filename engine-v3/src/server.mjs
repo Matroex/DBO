@@ -1,5 +1,6 @@
 import {createHash} from 'node:crypto';
 import {customAssetHandler,readCustomAsset} from './content/custom-assets.mjs';
+import {prepareStatements} from './db/prepared.mjs';
 import {worldPresenceHandler} from './battle/world-presence.mjs';
 import {onlineWorldReady,readRuntimeOptions,requestClientIp} from './online-runtime.mjs';
 import {readActiveWorldPublication} from './battle/world-published-catalog.mjs';
@@ -16,7 +17,7 @@ import { authHandler } from './auth/http.mjs';
 import {createMailer} from './auth/mailer.mjs';
 import pg from 'pg';
 import {startTournamentWorker} from './battle/tournament-worker.mjs';
-import {startWorldBattleWorker} from './battle/world-worker.mjs';
+import {Worker} from 'node:worker_threads';
 import {createStagingWorldService} from './battle/world-adapters.mjs';
 import {tournamentHandler} from './battle/tournament-http.mjs';
 import {arenaHandler} from './battle/arena-http.mjs';
@@ -274,7 +275,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
  const worldStatus=service?worldStatusHandler(service,pool):null;
  const worldCommands=worldAdapters?worldCommandHandler(service,createGuardedWorldService(pool,{loadMap:worldAdapters.loadMap}),pool):null;
  const worldMap=worldAdapters?.inspectMap?worldMapHandler(service,pool,worldAdapters.inspectMap,worldAdapters.movement?.loadMovementRules?worldAdapters.movement:null):null;
- const presence=worldAdapters?worldPresenceHandler(service,pool):null;
+ const presence=worldAdapters?worldPresenceHandler(service,pool,{cacheMs:500}):null;
  const worldPosition=worldAdapters?worldPositionHandler(service,createPositionService(pool,worldAdapters.movement,worldAdapters.portals)):null;
  // Caddy trzyma połączenia do silnika otwarte; domyślne 5 s po stronie Node zamykało je w trakcie użycia (zerwania, ponowne łączenie).
  return createServer({requestTimeout:15000,headersTimeout:10000,keepAliveTimeout:65000},async(req,res)=>{
@@ -414,13 +415,22 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
   res.end(JSON.stringify(result.body));
  });
 }
+// Wątek pada tylko przy błędzie programu; wtedy kończymy cały proces, a Docker go uruchomi od nowa.
+function startWorldBattleThread(){
+ const worker=new Worker(new URL('./battle/world-worker-thread.mjs',import.meta.url));
+ let stopping=false;
+ worker.on('error',error=>console.error('World battle thread failed',error.message));
+ const done=new Promise(resolve=>worker.once('exit',()=>{if(!stopping)process.exit(1);resolve();}));
+ return ()=>{stopping=true;worker.postMessage('stop');return done;};
+}
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  const port=Number(process.env.PORT??'3000');
  if(!Number.isInteger(port)||port<1||port>65535)throw Error('Invalid PORT');
  const pool=process.env.DATABASE_URL||process.env.PGHOST?new pg.Pool({
-  connectionString:process.env.DATABASE_URL,max:10,connectionTimeoutMillis:3000,statement_timeout:5000
+  connectionString:process.env.DATABASE_URL,max:Number(process.env.DBO_DB_POOL)||10,connectionTimeoutMillis:3000,statement_timeout:5000
  }):undefined;
  pool?.on('error',()=>console.error('Database pool error'));
+ if(pool)prepareStatements(pool);
  const {host,worldLab,online,adminEditors,trustProxy,privateTest}=readRuntimeOptions(process.env);
  let worldRuntimeAdapters=null,worldEditorInitial=null;
  if(process.env.DBO_WORLD_RUNTIME==='staging'||worldLab||online){
@@ -437,7 +447,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  const warTimer=pool?setInterval(()=>{void settleGuildWars(pool).catch(()=>console.error('War settlement failed'));void settlePlanetPayout(pool).catch(()=>console.error('Planet payout failed'));},30000):null;
  warTimer?.unref();
  const stopTournaments=pool?startTournamentWorker(pool,{onError:(error,row)=>console.error('Tournament settlement failed',row?.day??'',row?.category??'',error.message)}):async()=>{};
- const stopWorldBattles=worldRuntimeAdapters?startWorldBattleWorker(pool,createStagingWorldService(pool),{onError:(error,row)=>console.error('World battle settlement failed',row?.id??'',error.message)}):async()=>{};
+ const stopWorldBattles=worldRuntimeAdapters?startWorldBattleThread():async()=>{};
  server.listen(port,host,()=>console.log('DBOidle API listening on '+host+':'+port));
  for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>server.close(async()=>{if(cleanup)clearInterval(cleanup);if(warTimer)clearInterval(warTimer);await stopTournaments();await stopWorldBattles();await pool?.end();}));
 }

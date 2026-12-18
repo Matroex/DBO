@@ -109,7 +109,7 @@ export function trackPeers(tracks,peers,now){
   const old=tracks.get(p.id),to={x:p.x,y:p.y};
   const shown=old?peerPosition(old,now):null;
   const from=shown&&Math.hypot(to.x-shown.x,to.y-shown.y)<=300?{x:shown.x,y:shown.y}:to;
-  const duration=old?Math.min(900,Math.max(250,now-old.start)):1;
+  const duration=old?Math.min(2200,Math.max(250,now-old.start)):1;
   return [p.id,{from,to,start:now,duration,facing:spriteDirection(from,to,old?.facing??0)}];
  }));
 }

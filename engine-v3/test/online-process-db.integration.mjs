@@ -752,6 +752,8 @@ test('actual online process boots with original published world and supports two
   assert.ok((await req(root(b)+'/world-presence',{},b.token)).peers.some(p=>p.id===a.id));
   await sleep(110);const pos=(await req(root(a)+'/world-position',undefined,a.token)).position;
   const moved=(await req(root(a)+'/world-position/move',{x:pos.x-5,y:pos.y},a.token)).position;
+  // Serwer czyta pozycje graczy na mapie najwyżej co 500 ms.
+  await new Promise(resolve=>setTimeout(resolve,600));
   assert.ok((await req(root(b)+'/world-presence',{},b.token)).peers.some(p=>p.id===a.id&&p.x===moved.x));
   await sleep(90);
   const walked=(await req(root(a)+'/world-position/move',{dx:1,dy:0},a.token)).position;
