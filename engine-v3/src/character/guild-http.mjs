@@ -1,5 +1,6 @@
 import {attackPlanet} from './guild-conquest.mjs';
 import {guildTeleportView,changeGuildTeleport} from './guild-planets.mjs';
+import {guildHqView,changeGuildHq} from './guild-hq.mjs';
 import {loadGuildRules,guildCapacity} from '../content/guild-rules.mjs';
 import {sendGuildGroupMail} from './guild-group.mjs';
 import {guildActivity} from './guild-activity.mjs';
@@ -9,12 +10,12 @@ import {guildInvites,changeGuildInvite} from './guild-invites.mjs';
 import {updateGuildText} from './guild-notes.mjs';
 import {createGuild} from './guild-create.mjs';
 import {guildBonuses} from './guild-bonuses.mjs';
-const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/guild(?:\/(members|planet|notes|invites|economy|activity|group|presence|teleport))?$/i;
+const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/guild(?:\/(members|planet|notes|invites|economy|activity|group|presence|teleport|hq))?$/i;
 export function guildHandler(auth,pool){
  return async(req,path)=>{
   const match=pattern.exec(path);if(!match)return null;
   const [,rawId,rawResource]=match,id=rawId.toLowerCase(),resource=rawResource?.toLowerCase();
-  const writable=!resource||['notes','invites','members','economy','group','presence','teleport'].includes(resource);
+  const writable=!resource||['notes','invites','members','economy','group','presence','teleport','hq'].includes(resource);
   if(req.method!=='GET'&&(!writable||req.method!=='POST'))return {status:405,headers:{Allow:writable?'GET, POST':'GET'},body:{error:'method_not_allowed'}};
   const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
   const account=token?await auth.authenticate(token):null;
@@ -32,7 +33,7 @@ export function guildHandler(auth,pool){
     const chunks=[];let size=0;
     for await(const chunk of req){size+=chunk.length;if(size>16000)throw Error();chunks.push(chunk);}
     input=JSON.parse(Buffer.concat(chunks).toString('utf8'));
-    if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!(resource==='group'?['subject','body','operationId']:resource==='notes'?['field','text']:resource==='invites'?['action','targetId']:resource==='teleport'?['action','on','planetId','characterIds']:resource==='members'?['action','targetId','permissions']:resource==='economy'?['action','amount','operationId','planet','building','expectedLevel','expectedCost']:['name','tag','currency','expectedCost']).includes(k)))throw Error();
+    if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!(resource==='group'?['subject','body','operationId']:resource==='notes'?['field','text']:resource==='invites'?['action','targetId']:resource==='teleport'?['action','on','planetId','characterIds']:resource==='hq'?['action','expectedLevel']:resource==='members'?['action','targetId','permissions']:resource==='economy'?['action','amount','operationId','planet','building','expectedLevel','expectedCost']:['name','tag','currency','expectedCost']).includes(k)))throw Error();
     if(resource==='group'&&typeof input.operationId!=='string')throw Error();
     if((!resource||resource==='economy'&&['buy_planet','upgrade_building'].includes(input.action))&&(!Number.isSafeInteger(input.expectedCost)||input.expectedCost<0))throw Error();
    }catch{return {status:400,body:{error:'invalid_request'}};}
@@ -41,6 +42,7 @@ export function guildHandler(auth,pool){
     if(resource==='members')return {status:200,body:await changeGuildMember(pool,account.id,id,input)};
     if(resource==='invites')return {status:200,body:await changeGuildInvite(pool,account.id,id,input)};
     if(resource==='teleport')return {status:200,body:input.action==='attack'?await attackPlanet(pool,account.id,id,input.planetId):await changeGuildTeleport(pool,account.id,id,input)};
+    if(resource==='hq')return {status:200,body:await changeGuildHq(pool,account.id,id,input)};
     if(resource==='notes')return {status:200,body:await updateGuildText(pool,account.id,id,input)};
     return {status:201,body:{guild:await createGuild(pool,account.id,id,input)}};}
    catch(e){
@@ -48,7 +50,7 @@ export function guildHandler(auth,pool){
     if(e.message==='attack_cooldown')return {status:429,body:{error:e.message,retryAfterSeconds:e.retryAfter}};
     if(e.message==='guild_forbidden')return {status:403,body:{error:e.message}};
     if(e.message==='not_found')return {status:404,body:{error:e.message}};
-    if(['already_member','guild_name_taken','guild_tag_taken','Insufficient funds','invite_exists','invite_missing','guild_full','guild_transfer_required','insufficient_funds','insufficient_exp','operation_conflict','wallet_overflow','guild_planet_owned','guild_planet_required','guild_level_conflict','guild_members_changed','guild_price_conflict','guild_building_max','teleport_limit','teleport_not_ready','planet_unknown','planet_owned','planet_limit','no_warriors'].includes(e.message))return {status:409,body:{error:e.message==='Insufficient funds'?'insufficient_funds':e.message}};
+    if(['already_member','guild_name_taken','guild_tag_taken','Insufficient funds','invite_exists','invite_missing','guild_full','guild_transfer_required','insufficient_funds','insufficient_exp','operation_conflict','wallet_overflow','guild_planet_owned','guild_planet_required','guild_level_conflict','guild_members_changed','guild_price_conflict','guild_building_max','teleport_limit','teleport_not_ready','planet_unknown','planet_owned','planet_limit','no_warriors','hq_busy'].includes(e.message))return {status:409,body:{error:e.message==='Insufficient funds'?'insufficient_funds':e.message}};
     throw e;
    }
   }
@@ -58,6 +60,9 @@ export function guildHandler(auth,pool){
   }
   if(resource==='teleport'){
    try{return {status:200,body:await guildTeleportView(pool,account.id,id)};}catch(e){if(e.message==='not_found')return {status:404,body:{error:'not_found'}};throw e;}
+  }
+  if(resource==='hq'){
+   try{return {status:200,body:await guildHqView(pool,account.id,id)};}catch(e){if(e.message==='not_found')return {status:404,body:{error:'not_found'}};throw e;}
   }
   if(resource==='economy'){
    try{return {status:200,body:await guildEconomy(pool,account.id,id)};}catch(e){if(e.message==='not_found')return {status:404,body:{error:'not_found'}};throw e;}

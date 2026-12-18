@@ -1,3 +1,4 @@
+import {isBuiltInMap} from '../character/built-in-maps.mjs';
 import {readPendingPickupPromises,hasPickupInteraction} from '../content/pending-pickup-promises.mjs';
 import {reviewStoryProgression} from './world-story-review.mjs';
 import {reviewWorldConnectivity} from './world-connectivity-review.mjs';
@@ -94,6 +95,8 @@ export async function auditWorldDependencies(c,snapshot,{checkConnectivity=false
  FROM character_quest_progress p LEFT JOIN content_definitions d ON d.revision_id=p.revision_id AND d.kind='quest' AND d.definition_id=p.quest_id
  WHERE NOT p.completed GROUP BY p.quest_id,p.revision_id,d.data ORDER BY p.quest_id,p.revision_id`);
  const options={...activation,pendingPickups:await readPendingPickupPromises(c),starter:starterWorldPosition,pendingQuests:pending.map(q=>({id:q.id,stepIndex:Number(q.step_index),steps:q.data?.steps}))};
- const report=reviewWorldDependencies(snapshot,locations,definitions,options);
- return checkConnectivity?{...report,connectivity:reviewWorldConnectivity(snapshot,definitions,options),story:reviewStoryProgression(snapshot.maps,definitions,{starterMapId:starterWorldPosition.mapId})}:report;
+ // Mapy wbudowane w kod nie należą do edytora: postacie i potwory na nich nie blokują publikacji.
+ const own=definitions.filter(d=>!(d.kind==='enemy'&&isBuiltInMap(d.data?.mapId)));
+ const report=reviewWorldDependencies(snapshot,locations.filter(l=>!isBuiltInMap(l.map_id)),own,options);
+ return checkConnectivity?{...report,connectivity:reviewWorldConnectivity(snapshot,own,options),story:reviewStoryProgression(snapshot.maps,own,{starterMapId:starterWorldPosition.mapId})}:report;
 }

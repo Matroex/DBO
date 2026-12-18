@@ -81,24 +81,32 @@ export function bossRewardXp(rules,exp,p,gear,random){
  if(chance>0&&random()*100<chance)xp*=2;
  return BigInt(xp);
 }
+// W kwaterze postać dostaje 1/100 EXP, resztę gildia. Za członka gildii 1 punkt gildyjny, za bossa 5 punktów bossa.
+async function shareHqXp(c,characterId,xp,boss){
+ // Gracz dostaje zawsze co najmniej 1 EXP, żeby przy słabych potworach nie było zera.
+ const own=xp>0n&&xp<100n?1n:xp/100n;
+ await c.query('UPDATE guilds g SET guild_exp=guild_exp+$2,guild_points=guild_points+$3,boss_points=boss_points+$4 FROM guild_members m WHERE m.character_id=$1 AND g.id=m.guild_id',[characterId,(xp-own).toString(),boss?0:1,boss?5:0]);
+ return own;
+}
 export async function calculateWorldKill(c,row,kill,random=Math.random){
  if(row.state?.mode==='dungeon')return calculateDungeonKill(c,row,kill,random);
  const p=await loadPlayerSnapshot(c,row.character_id,row.revision_id);
- const e=await loadWorldEnemy(c,row.revision_id,kill.enemy.id);
+ const e=await loadWorldEnemy(c,row.revision_id,kill.enemy.id,kill.enemy.level);
+ const inHq=e.mapId==='kwatera';
  const gear=(...keys)=>sumEquipment(p.equipment,keys);
  const defs=(await c.query("SELECT kind,definition_id,data FROM content_definitions WHERE revision_id=$1 AND (kind='loot_table' OR (kind='combat_rules' AND definition_id='mob_xp'))",[row.revision_id])).rows;
  const rules=defs.find(d=>d.kind==='combat_rules')?.data;
  const tables=Object.fromEntries(defs.filter(d=>d.kind==='loot_table'&&d.definition_id.startsWith('world_')).map(d=>[d.definition_id.slice(6),d.data]));
  const boss=e.mode==='boss';
  // Bonus gildii „Poziomy potworów” podnosi poziom moba przy EXP i złocie, jak battleMobLevel w main.
- const mobLevel=e.level+(boss?0:p.guild.mobLevel??0);
+ const mobLevel=e.level+(boss||inHq?0:p.guild.mobLevel??0);
  const xp=boss?bossRewardXp(validateMobXpRules(rules),e.exp,p,gear,random):mobRewardXp(validateMobXpRules(rules),mobLevel,kill.playerLevel,e.variant??1,{guildEducation:p.guild.education,gearExpPct:gear('expBonusPct','experienceBonusPct'),spiritExp:p.spirit.exp,skillMobPct:p.skills.mobExp,gearMobPct:gear('mobExpPct'),skillDoublePct:p.skills.doublePvmExp,gearDoublePct:gear('doublePvmExpPct'),chipDoublePct:gear('chipDoublePvmExpPct')},random);
  const goldBase=boss?e.gold:e.combat?.gold??e.stats.gold/e.level*mobLevel;
  const goldValue=Math.floor(goldBase*(1+(gear('goldBonusPct','battleGoldBonusPct')+20*p.spirit.gold+(boss?0:p.skills.mobGold+gear('mobGoldPct')))/100))+Math.trunc(gear('killGold'));
  if(!Number.isSafeInteger(goldValue)||goldValue<0)throw Error('Invalid world gold');
  const bonuses=mobLootBonuses(p.equipment,p.spirit.drop,p.stats.wishDropPct);
  const smithBonusPct=boss?0:await mobSmithDropPct(c,row.character_id,row.revision_id,p.equipment);
- const drops=boss?rollLoot(e.drops??[],{...bonuses,doublePct:p.skills.doubleBossDrop+gear('doubleBossRewardsChance')},random):rollWorldMobLoot(tables,{mapId:e.mapId,name:e.name,playerLevel:kill.playerLevel,smithBonusPct,bonuses,customRows:e.drops},random);
+ const drops=boss?rollLoot(e.drops??[],{...bonuses,doublePct:p.skills.doubleBossDrop+gear('doubleBossRewardsChance')},random):rollWorldMobLoot(inHq?{...tables,particles:undefined}:tables,{mapId:e.mapId,name:e.name,playerLevel:kill.playerLevel,smithBonusPct,bonuses,customRows:e.drops},random);
  if(!boss)drops.push(...await rollFatherRing(c,row.character_id,e,bonuses,kill.pendingLoot??[],random));
  applyParticleBonus(drops,gear('particleDoubleChancePct'),gear('particleTripleChancePct'),random);
  const items=await materializeWorldLoot(c,row,drops);
@@ -110,5 +118,5 @@ export async function calculateWorldKill(c,row,kill,random=Math.random){
  await recordDailyActivity(c,{characterId:row.character_id,kind:boss?'bosses':'kills',at:new Date(kill.at)});
  await recordHunterProgress(c,{characterId:row.character_id,type:boss?'boss':'kills',target:boss?e.id:baseMobId(e.id,e.mapId,e.variant)??e.id,at:new Date(kill.at)});
  await recordQuestKill(c,{characterId:row.character_id,mapId:e.mapId,enemyName:e.name,bossId:boss?e.id:null,variant:e.variant,enemyId:e.id,battleRevisionId:row.revision_id});
- return {xp,gold:BigInt(goldValue),items};
+ return {xp:inHq?await shareHqXp(c,row.character_id,xp,boss):xp,gold:BigInt(goldValue),items};
 }

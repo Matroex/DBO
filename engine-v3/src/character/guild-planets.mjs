@@ -134,7 +134,7 @@ export async function changeGuildTeleport(pool,accountId,id,input){
     for(const [index,characterId] of ids.entries()){
      if(await busy(c,characterId)){skipped.push(characterId);continue;}
      const {rows:[here]}=await c.query('SELECT map_id,position_x,position_y FROM character_world_location WHERE character_id=$1 FOR UPDATE',[characterId]);
-     if(!here||!Number.isFinite(here.position_x)||!Number.isFinite(here.position_y)){skipped.push(characterId);continue;}
+     if(!here||here.map_id==='kwatera'||!Number.isFinite(here.position_x)||!Number.isFinite(here.position_y)){skipped.push(characterId);continue;}
      // Miejsce, do którego postać wróci, zapamiętujemy tylko przy pierwszym wysłaniu; przesunięcie z planety na planetę go nie nadpisuje.
      await c.query('INSERT INTO planet_presence(character_id,planet_id,guild_id,origin_map_id,origin_x,origin_y) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(character_id) DO UPDATE SET planet_id=EXCLUDED.planet_id,guild_id=EXCLUDED.guild_id,sent_at=now()',[characterId,planet.id,me.guild_id,here.map_id,here.position_x,here.position_y]);
      const [dx,dy]=spread[index%spread.length];

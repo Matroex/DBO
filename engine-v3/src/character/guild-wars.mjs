@@ -4,7 +4,7 @@ import {deliverMail} from './mail.mjs';
 import {loadGuildRules} from '../content/guild-rules.mjs';
 import {guildBonuses} from './guild-bonuses.mjs';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-export const warRules=Object.freeze({durationMinutes:60,baseLimit:1,winnerGuildExp:1000n,pointsPerWin:5});
+export const warRules=Object.freeze({durationMinutes:60,baseLimit:1,winnerGuildExp:5000n,winnerPlanetPoints:100,pointsPerWin:5});
 const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/guild\/wars$/i;
 const label=g=>g.name+' ['+g.tag+']';
 async function notifyGuild(c,guildId,subject,body){
@@ -19,13 +19,13 @@ export async function settleEndedWars(c){
   const reward=winner?warRules.winnerGuildExp:0n;
   await c.query("UPDATE guild_wars SET status='finished',finished_at=clock_timestamp(),winner=$2,reward_exp=$3 WHERE id=$1",[war.id,winner,reward.toString()]);
   // EXP za wygraną wojnę dostaje sama gildia (guild_exp); depozyt EXP planety rośnie osobno, z wpłat członków.
-  if(winner)await c.query('UPDATE guilds SET guild_exp=guild_exp+$2 WHERE id=$1',[winner,reward.toString()]);
+  if(winner)await c.query('UPDATE guilds SET guild_exp=guild_exp+$2,planet_points=planet_points+$3 WHERE id=$1',[winner,reward.toString(),warRules.winnerPlanetPoints]);
   const {rows:guilds}=await c.query('SELECT id,name,tag FROM guilds WHERE id=ANY($1::uuid[])',[[war.guild_a,war.guild_b]]);
   const byId=new Map(guilds.map(g=>[g.id,g]));
   for(const [mine,theirs,myScore,theirScore] of [[war.guild_a,war.guild_b,war.score_a,war.score_b],[war.guild_b,war.guild_a,war.score_b,war.score_a]]){
    const me=byId.get(mine),other=byId.get(theirs);if(!me||!other)continue;
    const result=winner===null?'remis':winner===mine?'zwycięstwo':'porażka';
-   const body='Wojna z gildią '+label(other)+' zakończona.\nWynik: '+result+' ('+myScore+' : '+theirScore+')'+(winner===mine?'\nNagroda: +'+reward+' EXP dla gildii.':'');
+   const body='Wojna z gildią '+label(other)+' zakończona.\nWynik: '+result+' ('+myScore+' : '+theirScore+')'+(winner===mine?'\nNagroda: +'+reward+' EXP dla gildii i +'+warRules.winnerPlanetPoints+' punktów rozwoju planety.':'');
    await notifyGuild(c,mine,'Wojna gildii: '+result,body);
   }
  }

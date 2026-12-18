@@ -21,7 +21,7 @@ export const buildings={
  training:['Sala Treningowa','% do rezultatu treningu'],education:['Centrum edukacji','% zdobywanego EXP'],smith:['Kowal','% do szansy ulepszenia'],
  pantry:['Spiżarnia','% maks. HP'],spirit:['Sala ducha','% maks. KI'],beds:['Sypialnie','HP na cykl regeneracji'],arena:['Arena walki','% do wszystkich statystyk'],capsule:['Kapsuła teleportacyjna','do limitu wysłanych naraz']
 };
-export const rights={grant:'Nadawanie uprawnień',notes:'Edytowanie notatki',upgrade:'Ulepszanie',group:'Wysyłanie wiadomości grupowej',war:'Wypowiadanie wojen',recruit:'Rekrutacja graczy',manage:'Zarządzanie i wypraszanie graczy',teleport:'Teleportacja'};
+export const rights={grant:'Nadawanie uprawnień',notes:'Edytowanie notatki',upgrade:'Ulepszanie',group:'Wysyłanie wiadomości grupowej',war:'Wypowiadanie wojen',recruit:'Rekrutacja graczy',manage:'Zarządzanie i wypraszanie graczy',teleport:'Teleportacja',kwatera:'Kwatera',boss:'Boss i dungeon'};
 export const leaderName=({guild,members})=>members.find(m=>m.id===guild.leaderId)?.name??'Nieznana postać';
 const can=({guild},self,key)=>guild.leaderId===self||(guild.permissions??[]).includes(key);
 const text=(title,line)=>[h('h3',{},title),h('p',{},line)];
@@ -33,6 +33,7 @@ export function activityText({action,actor,target,details}){
   promote:'Przekazano przywództwo postaci '+who+'.',kick:'Usunięto członka '+who+'.',permissions:actor+' zmienił(a) uprawnienia: '+who+'.',
   update_notes:actor+' zmienił(a) notatki.',update_art:actor+(d.removed?' usunął(ęła) ':' ustawił(a) ')+'grafikę gildii: '+(guildArtSpecs[d.kind]?.label??d.kind)+'.',update_message:actor+' zmienił(a) ogłoszenie.',
   deposit_zeni:actor+' wpłacił(a) '+d.amount+' Zeni.',deposit_exp:actor+' przekazał(a) '+d.amount+' EXP.',deposit_dragon_coin:actor+' wpłacił(a) '+d.amount+' Smoczych Monet.',
+  level_up:actor+' podniósł(a) poziom gildii na '+d.level+'.',
   buy_planet:actor+' kupił(a) planetę '+(planetNames[d.planet]??d.planet)+'.',
   upgrade_building:actor+' rozbudował(a): '+(buildings[d.building]?.[0]??d.building)+' · poziom '+d.level+'.',
   group_mail:actor+' wysłał(a) wiadomość grupową. Odbiorcy: '+d.recipientCount+'.',
@@ -158,7 +159,7 @@ function deposit({economy},self,act){
    h('div',{class:'dbi-guild-deposit-scene'},h('div',{class:'dbi-guild-deposit-ledger'},
     row('Saldo:',zeni(),h('span',{},num(economy.zeni)),h('small',{},'(Zeni)')),
     row('Smocze Monety:',coin(),h('span',{},num(economy.coins))),
-    row('Punkty Doświadczenia Planety:',badge(),h('span',{},num(economy.exp))))),
+    row('Doświadczenie Gildii:',badge(),h('span',{},num(economy.exp))))),
    h('section',{class:'dbi-guild-deposit-personal'},h('h4',{},'Twoje wpłaty (łącznie)'),h('div',{class:'dbi-guild-deposit-personal-rows'},
     h('div',{},h('span',{},zeni(),' Zeni'),h('strong',{},num(economy.personalZeni))),
     h('div',{},h('span',{},coin(),' Smocze Monety'),h('strong',{},num(economy.personalCoins))),
@@ -282,7 +283,20 @@ function ecoView(data,self,act){
    panel('Kapsuła teleportacyjna',h('span',{class:'dbi-eco-count'},chosen.length+'/'+t.limit),chosen.map(c=>h('div',{class:'dbi-eco-row'},h('button',{type:'button',class:'guild-link',onclick:()=>{eco.capsule=eco.capsule.filter(id=>id!==c.id);act.rerender();}},c.name+tag(c.tag)))),
     h('div',{class:'dbi-eco-send-box'},send,selected&&h('small',{},'Cel: '+selected.name)))))];
 }
-const views={home,members,planet,invites,deposit,group,notes,settings,wars,
+// Kwatera: poziom gildii (procent wymaganego EXP, bez dokładnej liczby progu), punkty i podróż na mapę gildii.
+function hq({hq:state},self,act){
+ if(!state?.guild)return text('Kwatera','Nie udało się pobrać danych kwatery.');
+ const point=(label,value)=>h('div',{},h('span',{},label),h('strong',{},num(value)));
+ const travel=state.travelMs!==null?h('button',{type:'button',disabled:true},'Lecisz do kwatery…')
+  :state.inside?h('button',{type:'button',onclick:act.hqReturn},'Wróć'):h('button',{type:'button',onclick:act.hqTravel},'Podróżuj');
+ return h('div',{class:'dbi-hq'},
+  h('div',{class:'dbi-hq-head'},h('h3',{},'Aktualny Poziom Gildii '+state.level),h('div',{class:'dbi-hq-travel'},h('strong',{},'Kwatera Gildii'),travel)),
+  h('div',{class:'dbi-hq-bar',role:'progressbar','aria-label':'Doświadczenie do następnego poziomu','aria-valuenow':String(state.progress),'aria-valuemin':'0','aria-valuemax':'100'},h('i',{style:'width:'+state.progress+'%'}),h('b',{},state.progress+'%')),
+  h('button',{type:'button',disabled:!state.canLevelUp,'data-pending':!state.canLevelUp&&'1',onclick:()=>act.hqLevelUp(state.level)},'Ulepsz'),
+  state.ready&&!state.canLevelUp&&h('p',{},'Poziom może podnieść osoba z uprawnieniem „Kwatera”.'),
+  h('div',{class:'dbi-hq-points'},point('Punkty Gildyjne',state.points.guild),point('Doświadczenie',state.exp),point('Punkty Bossa',state.points.boss),point('Punkty Rozwoju Kwatery',state.points.quarters),point('Punkty Rozwoju Planety',state.points.planet)));
+}
+const views={home,members,hq,planet,invites,deposit,group,notes,settings,wars,
  economy:ecoView};
 export function guildTabView(tab,data,self,act){return [views[tab](data,self,act)].flat(2);}
 

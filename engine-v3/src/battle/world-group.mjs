@@ -8,10 +8,10 @@ export function parseWorldGroup(id){
  if(slots.some(n=>!Number.isSafeInteger(n)||n<0||n>=15)||new Set(slots).size!==slots.length)throw Error('Invalid encounter group');
  return {map:m[1],slots};
 }
-export async function loadWorldGroup(c,revisionId,id,{loadMap}={}){
+export async function loadWorldGroup(c,revisionId,id,{loadMap,playerLevel=null}={}){
  const group=parseWorldGroup(id);
  if(!group){
-  const enemy=await loadWorldEnemy(c,revisionId,id);
+  const enemy=await loadWorldEnemy(c,revisionId,id,playerLevel);
   if(loadMap){
    const map=await loadMap(c,enemy.mapId),marker=enemy.mode==='boss'?map?.boss:map?.mobs;
    if(!marker||(marker.encounterIds!==undefined&&!marker.encounterIds.includes(enemy.id)))throw Error('encounter_access_denied');
@@ -34,7 +34,7 @@ export async function loadWorldGroup(c,revisionId,id,{loadMap}={}){
  const cache=new Map();
  return Promise.all(group.slots.map(async slot=>{
   const key=keys[slot%keys.length];
-  if(!cache.has(key))cache.set(key,loadWorldEnemy(c,revisionId,key));
+  if(!cache.has(key))cache.set(key,loadWorldEnemy(c,revisionId,key,playerLevel));
   return {slot,enemy:await cache.get(key)};
  }));
 }

@@ -207,7 +207,8 @@ for(const [group,entries] of menuGroups){
  $('nav').append(details);
 }
 const guildButton=document.createElement('button');guildButton.type='button';guildButton.dataset.page='guild';guildButton.textContent='GILDIA';guildButton.onclick=()=>{showPage('guild','GILDIA');if(currentPage==='guild')void refreshGuild();};$('nav').append(guildButton);
-const guildTabLabels={home:'Główna',members:'Członkowie',planet:'Planeta',wars:'Wojny',invites:'Zaproszenia',deposit:'Depozyt',group:'Grupowa',notes:'Notatki',economy:'Ekonomia',settings:'Ustawienia'};
+const guildTabLabels={home:'Główna',members:'Członkowie',hq:'Kwatera',planet:'Planeta',wars:'Wojny',invites:'Zaproszenia',deposit:'Depozyt',group:'Grupowa',notes:'Notatki',economy:'Ekonomia',settings:'Ustawienia'};
+const hqErrors={hq_busy:'Teraz nie możesz się przenieść: zakończ walkę, lot lub wróć z planety.',insufficient_exp:'Gildia ma za mało doświadczenia.',guild_level_conflict:'Poziom gildii już się zmienił.',guild_forbidden:'Potrzebujesz uprawnienia „Kwatera”.'};
 let guildTab='home',guildData=null,guildDirty=false,pendingGuildDeposit=null,pendingGuildGroup=null;
 const guildErrors={already_member:'Ta postać już należy do gildii.',guild_name_taken:'Nazwa gildii jest już zajęta.',guild_tag_taken:'Taki skrót gildii już istnieje. Wybierz inny.',insufficient_funds:'Nie masz wystarczającej ilości waluty.',insufficient_exp:'Za mało EXP na bieżącym poziomie.',invite_exists:'Zaproszenie już oczekuje.',invite_missing:'Zaproszenie nie jest już dostępne.',guild_full:'Gildia osiągnęła limit członków.',guild_transfer_required:'Przywódca musi najpierw przekazać przywództwo lub usunąć pozostałych członków.',guild_level_conflict:'Poziom obiektu uległ zmianie.',guild_planet_owned:'Brak możliwości zakupu planety.',guild_planet_required:'Brak możliwości ulepszenia.',guild_building_max:'Brak możliwości ulepszenia.',guild_forbidden:'Brak uprawnienia do tej akcji.',guild_price_conflict:'Cena uległa zmianie. Spróbuj ponownie.',guild_members_changed:'Skład gildii się zmienił. Spróbuj ponownie.',operation_conflict:'Nie udało się powtórzyć operacji. Spróbuj ponownie.',wallet_overflow:'Przekroczono limit salda.'};
 function showGuildMessage(message,error=false){
@@ -246,7 +247,7 @@ function renderGuild(){
  $('guildEmblem').textContent=(guild.tag??guild.name).slice(0,2);
  $('guildHeroName').replaceChildren(guild.name+' ',h('span',{},'['+(guild.tag??'—')+']'));
  const fact=(label,value)=>h('span',{},label,h('b',{},String(value)));
- $('guildHeroFacts').replaceChildren(fact('♟ Członkowie: ',guild.memberCount),fact('Poziom gildii: ',guild.level),fact('✦ Przywódca: ',leaderName(data)));
+ $('guildHeroFacts').replaceChildren(fact('♟ Członkowie: ',guild.memberCount),fact('Poziom gildii: ',guild.stats?.guildLevel??1),fact('✦ Przywódca: ',leaderName(data)));
  $('guildContent').replaceChildren(...guildTabView(guildTab,data,id(),guildActions));
 }
 for(const [key,label] of Object.entries(guildTabLabels)){
@@ -302,8 +303,8 @@ async function refreshGuild(force=false){
   const [{guild,creationCosts},{invites,outgoing}]=await Promise.all([api.guild(character),api.guildInvites(character)]);
   const data={guild,creationCosts,invites:invites??[],outgoing:outgoing??[]};
   if(guild&&current()){
-   const [{members},notes,{economy},{activity},wars,teleport]=await Promise.all([api.guildMembers(character),api.guildNotes(character),api.guildEconomy(character),api.guildActivity(character),api.guildWars(character).catch(()=>null),api.guildTeleport(character).catch(()=>null)]);
-   Object.assign(data,{members,notes,economy,activity,wars,teleport});
+   const [{members},notes,{economy},{activity},wars,teleport,hq]=await Promise.all([api.guildMembers(character),api.guildNotes(character),api.guildEconomy(character),api.guildActivity(character),api.guildWars(character).catch(()=>null),api.guildTeleport(character).catch(()=>null),api.guildHq(character).catch(()=>null)]);
+   Object.assign(data,{members,notes,economy,activity,wars,teleport,hq});
   }
   if(!current())return;
   $('guildStatus').textContent='';
@@ -353,6 +354,15 @@ const guildActions={
  rerender:()=>renderGuild(),
  notice:(message,failure)=>showGuildMessage(message,failure),
  profile:characterId=>void openProfile(characterId),
+ hqTravel:()=>{
+  if(busy)return;const hero=id();
+  void guildAction(c=>api.changeGuildHq(c,{action:'travel'}),'Lecisz do kwatery gildii (10 s)…',hqErrors).then(ok=>{
+   // Lot rozlicza dopiero zapytanie o kwaterę; bez niego mapa świata pokazałaby stare miejsce.
+   if(ok!==false)setTimeout(()=>{if(hero!==id())return;void api.guildHq(hero).then(()=>{if(hero!==id())return;if(currentPage==='guild')showPage('world','Mapa świata');return run(refresh);}).catch(()=>{});},10500);
+  });
+ },
+ hqReturn:()=>{if(!busy)void guildAction(c=>api.changeGuildHq(c,{action:'return'}),'Wracasz na poprzednie miejsce.',hqErrors).then(()=>run(refresh));},
+ hqLevelUp:expectedLevel=>{if(!busy)void guildAction(c=>api.changeGuildHq(c,{action:'level_up',expectedLevel}),'Poziom gildii wzrósł!',hqErrors);},
  teleportReady:on=>{if(!busy)void guildAction(c=>api.changeGuildTeleport(c,{action:'ready',on}),on?'Tryb gotowości włączony.':'Tryb gotowości wyłączony.');},
  teleportSend:(planetId,characterIds)=>busy?false:guildAction(c=>api.changeGuildTeleport(c,{action:'send',planetId,characterIds}),'Wysłano członków na planetę.',teleportErrors),
  attackPlanet:planetId=>{

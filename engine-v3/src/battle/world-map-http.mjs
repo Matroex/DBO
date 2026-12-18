@@ -27,11 +27,11 @@ async function encounterPreview(c,mapId,enemies,player){
  for(const e of enemies){
   const d=e.data??{};
   let stats=null;
-  try{stats=e.mode==='mob'?(rules?{...worldMobStats(rules,mapId,d.level),...(d.combat??{})}:null):d.stats??null;}catch{stats=null;}
+  try{stats=e.mode==='mob'?(rules?{...worldMobStats(rules,mapId,mapId==='kwatera'&&player?player.level:d.level),...(d.combat??{})}:null):d.stats??null;}catch{stats=null;}
   const drops=(e.mode==='boss'?d.drops??[]:d.drops??lootKeys(mapId,e.name).flatMap(k=>tables[k]?.rows??[])).filter(row=>row&&typeof row.itemId==='string'&&Number(row.chancePct)>0);
   lootRows.set(e.id,drops);
   // Poziom z bonusem gildii (mapMobLevel w main); statystyki liczone z poziomu bazowego.
-  result.set(e.id,{...(e.mode==='mob'&&player&&d.level?{level:d.level+player.mobLevel}:{}),...(stats?{stats:Object.fromEntries(['strength','speed','endurance','intelligence','ki','attack','defense','hp'].map(k=>[k,Math.round(Number(stats[k])||0)]))}:{})});
+  result.set(e.id,{...(e.mode==='mob'&&player&&d.level?{level:mapId==='kwatera'?player.level:d.level+player.mobLevel}:{}),...(stats?{stats:Object.fromEntries(['strength','speed','endurance','intelligence','ki','attack','defense','hp'].map(k=>[k,Math.round(Number(stats[k])||0)]))}:{})});
  }
  const ids=[...new Set([...lootRows.values()].flat().map(r=>r.itemId))];
  const items=ids.length?new Map((await c.query("SELECT d.definition_id,d.data->>'name' AS name,d.data->>'image' AS image FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='item' AND d.definition_id=ANY($1::text[])",[ids])).rows.map(r=>[r.definition_id,r])):new Map();
@@ -47,7 +47,7 @@ async function mobPreviewPlayer(c,characterId){
  await c.query('SAVEPOINT mob_preview');
  try{
   const p=await loadPlayerSnapshot(c,characterId,rev.id);
-  return {mobLevel:p.guild.mobLevel??0,bonuses:mobLootBonuses(p.equipment,p.spirit.drop,p.stats.wishDropPct),smithPct:await mobSmithDropPct(c,characterId,rev.id,p.equipment)};
+  return {level:p.character.level,mobLevel:p.guild.mobLevel??0,bonuses:mobLootBonuses(p.equipment,p.spirit.drop,p.stats.wishDropPct),smithPct:await mobSmithDropPct(c,characterId,rev.id,p.equipment)};
  }catch(error){await c.query('ROLLBACK TO SAVEPOINT mob_preview');console.error('mob_preview_failed',error.message);return null;}
 }
 // Read-only public map metadata for the owned character's current map.

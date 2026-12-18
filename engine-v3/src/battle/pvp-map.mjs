@@ -38,9 +38,14 @@ export async function fightOnMap(pool,accountId,characterId,{opponentId,operatio
    COALESCE(p.seen_at>clock_timestamp()-($2::int*interval '1 second'),false) AS online
    FROM characters h JOIN character_world_location l ON l.character_id=h.id LEFT JOIN character_world_presence p ON p.character_id=h.id LEFT JOIN guild_members m ON m.character_id=h.id
    WHERE h.id=ANY($1::uuid[])`,[[characterId,opponentId],PRESENCE_TTL_SECONDS,pvpRules.tileSize]);
-  const me=people.find(x=>x.id===characterId),them=people.find(x=>x.id===opponentId);
+  const me=people.find(x=>x.id===characterId);let them=people.find(x=>x.id===opponentId);
+  // Kto siedzi w kwaterze, stoi też na polu, z którego wyruszył, i można go tam zaatakować.
+  if(me&&them&&them.map_id==='kwatera'&&me.map_id!=='kwatera'){
+   const {rows:[shadow]}=await c.query('SELECT origin_map_id AS map_id,floor(origin_x/$2::int)::int AS tx,floor(origin_y/$2::int)::int AS ty FROM kwatera_presence WHERE character_id=$1',[opponentId,pvpRules.tileSize]);
+   if(shadow)them={...them,...shadow};
+  }
   // Obrońca może być offline: jego postać stoi tam, gdzie ją zostawiono.
-  if(!me||!them||me.map_id!==them.map_id||me.tx!==them.tx||me.ty!==them.ty)throw Error('pvp_not_here');
+  if(!me||!them||me.map_id!==them.map_id||me.tx!==them.tx||me.ty!==them.ty||me.map_id==='kwatera'&&me.guild_id!==them.guild_id)throw Error('pvp_not_here');
   // Wojna między gildiami walczących skraca cooldown i liczy punkty.
   let war=null;
   if(me.guild_id&&them.guild_id&&me.guild_id!==them.guild_id){

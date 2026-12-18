@@ -25,7 +25,8 @@ export async function buildWorldStart(c,{characterId,encounterId},now=Date.now()
  const manualDungeon=encounterId===manualHighTowerDungeonId;
  const dungeon=manualDungeon||encounterId===highTowerDungeon.id;
  if(dungeon&&(!enforceAccess||!loadMap))throw Error('encounter_access_denied');
- const group=dungeon?[]:await loadWorldGroup(c,revisionId,encounterId,{loadMap:enforceAccess?loadMap:undefined});
+ const {rows:[hero]=[]}=await c.query('SELECT level FROM characters WHERE id=$1',[characterId]);
+ const group=dungeon?[]:await loadWorldGroup(c,revisionId,encounterId,{loadMap:enforceAccess?loadMap:undefined,playerLevel:hero?.level});
  const e=dungeon?highTowerDungeon:group[0].enemy;
  if(dungeon){
   await requireEncounterAccess(c,characterId,e,{loadMap});
@@ -55,7 +56,7 @@ export async function buildWorldStart(c,{characterId,encounterId},now=Date.now()
   state.manualTower=initialManualTower({hp:h.maxHp,ki:h.maxKi,attack:h.attack,technique,defense:snapshot.armor,speed:h.speed,attackSpeed:h.attackSpeedPct});
  }
  state.hero.hp=state.hero.maxHp;state.hero.ki=state.hero.maxKi;
- if(!dungeon&&e.mode==='mob')for(const x of state.enemies)x.level+=snapshot.guild.mobLevel??0;
+ if(!dungeon&&e.mode==='mob'&&e.mapId!=='kwatera')for(const x of state.enemies)x.level+=snapshot.guild.mobLevel??0;
  weakenEnemies(state.enemies,snapshot.equipment,e.mode==='boss',clockRules,now);
  state.nextHeroAttack=now+WORLD_CLOCK.firstHeroAttackMs;
  state.settings=settings;
@@ -74,7 +75,7 @@ export async function buildWorldContext(c,state,row,random=Math.random){
  const dungeon=state.mode==='dungeon'?await loadDungeonWaves(c,row.revision_id,state.clockRules):null;
  const enemies=new Map();
  for(const e of dungeon?.enemies??state.enemies){
-  if(!enemies.has(e.id))enemies.set(e.id,worldHitInputs(p.snapshot,dungeon?e:await loadWorldEnemy(c,row.revision_id,e.id),random));
+  if(!enemies.has(e.id))enemies.set(e.id,worldHitInputs(p.snapshot,dungeon?e:await loadWorldEnemy(c,row.revision_id,e.id,e.level),random));
  }
  const hit=e=>{const h=enemies.get(e.id);if(!h)throw Error('Unknown battle enemy');return h;};
  const nextDungeonWave=dungeon?(stage,at)=>{const wave=dungeon.wave(stage,at);return wave&&weakenEnemies(wave,p.snapshot.equipment,false,state.clockRules,at);}:undefined;

@@ -22,6 +22,14 @@ Wzór wpisu:
 
 ## Wpisy
 
+### 2026-12-18 — Claude — Kwatera gildii, etap 1: mapa, podróż, moby, boss, poziom gildii
+- Gałąź i commit: Enginev3, commit „Guild headquarters stage 1…”.
+- Migracja 153: guilds.guild_points/boss_points/quarters_points/planet_points, uprawnienia „kwatera” i „boss”, kwatera_presence + widok character_places („cień” na starym polu), trigger wyjścia z gildii, potwory kwatera:mob:0 i kwatera:boss.
+- Mapa „kwatera” 30×30 wbudowana w kod (src/character/guild-hq-map.mjs, grafiki space410; postacie autorskie, bez bohaterów Dragon Balla — życzenie użytkownika); każda gildia widzi w niej tylko siebie. Podróż 10 s z zakładki Kwatera, powrót od razu. Moby mają poziom postaci, drop podstawowy + ukryty (bez cząsteczek; miniaturowe kule zostają), EXP 1/100 dla gracza (min. 1), reszta do gildii; mob = 1 punkt gildyjny, boss = 5 punktów bossa, limit bossa jak inne (3 dziennie).
+- Zmiany zachowania: wpłaty EXP do Depozytu idą na poziom gildii (guild_exp; stary deposited_exp zostaje w bazie, ale nie jest pokazywany), wygrana wojna 5000 EXP i 100 punktów planety. Próg poziomu: 1 mln, ×1,5 do 10, potem ×2.
+- Ustalenia na dalsze etapy (od użytkownika): Wydajność wydłuża efekty czasowe (np. zielone fasolki), uprawnienie „kwatera” = ulepszenia i buffy, „boss” = boss z przycisku i dungeon (raz dziennie na gildię), wsparcie treningu +10% od osoby, „Wesprzyj wszystkich” za 1 smoczą monetę. Etap 2: ulepszenia, bonusy, boss gildyjny, dungeon. Etap 3: zakładka Trening.
+- Sprawdzone: npm test 595/595, grupy testów bazy przeszły (nowy test/guild-hq-db.integration.mjs), w przeglądarce podróż, mapa i walka z mobem na bazie testowej.
+
 ### 2026-12-18 — Claude — „Użyj” na miniaturowych kulach otwiera ich kartę
 - Gałąź i commit: Enginev3, commit „Use on miniature balls…”.
 - „Użyj” (menu pod prawym przyciskiem) i dwuklik w plecaku przenoszą do Smocze kule → Miniaturowe. Wcześniej pokazywał się komunikat o braku zawartości.

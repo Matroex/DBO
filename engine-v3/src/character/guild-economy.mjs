@@ -8,10 +8,10 @@ const planets=['ziemia','vegeta','namek','mrozny-przyladek','demoniczny-krag'];
 const buildings=['hq','command','wars','capsule','training','education','smith','pantry','spirit','beds','arena'];
 const level=(g,key)=>guildBuildingLevel(g.buildings,key);
 export async function guildEconomy(pool,accountId,id){
- const {rows:[r]}=await pool.query("SELECT c.id,g.id AS guild_id,g.level,g.zeni_balance,g.deposited_exp,g.dragon_coin_balance,g.planet_key,g.buildings,g.leader_id,m.permissions,(SELECT COALESCE(sum(amount),0)::text FROM guild_deposit_ledger d WHERE d.guild_id=g.id AND d.character_id=c.id AND currency='zeni') AS personal_zeni,(SELECT COALESCE(sum(amount),0)::text FROM guild_deposit_ledger d WHERE d.guild_id=g.id AND d.character_id=c.id AND currency='exp') AS personal_exp,(SELECT COALESCE(sum(amount),0)::text FROM guild_deposit_ledger d WHERE d.guild_id=g.id AND d.character_id=c.id AND currency='dragon_coin') AS personal_coins FROM characters c LEFT JOIN guild_members m ON m.character_id=c.id LEFT JOIN guilds g ON g.id=m.guild_id WHERE c.id=$1 AND c.account_id=$2",[id,accountId]);
+ const {rows:[r]}=await pool.query("SELECT c.id,g.id AS guild_id,g.level,g.zeni_balance,g.guild_exp::text AS guild_exp,g.dragon_coin_balance,g.planet_key,g.buildings,g.leader_id,m.permissions,(SELECT COALESCE(sum(amount),0)::text FROM guild_deposit_ledger d WHERE d.guild_id=g.id AND d.character_id=c.id AND currency='zeni') AS personal_zeni,(SELECT COALESCE(sum(amount),0)::text FROM guild_deposit_ledger d WHERE d.guild_id=g.id AND d.character_id=c.id AND currency='exp') AS personal_exp,(SELECT COALESCE(sum(amount),0)::text FROM guild_deposit_ledger d WHERE d.guild_id=g.id AND d.character_id=c.id AND currency='dragon_coin') AS personal_coins FROM characters c LEFT JOIN guild_members m ON m.character_id=c.id LEFT JOIN guilds g ON g.id=m.guild_id WHERE c.id=$1 AND c.account_id=$2",[id,accountId]);
  if(!r)throw Error('not_found');
  const rules=await loadGuildRules(pool);
- return {economy:r.guild_id?{zeni:r.zeni_balance,exp:r.deposited_exp,personalZeni:r.personal_zeni,personalExp:r.personal_exp,coins:r.dragon_coin_balance,personalCoins:r.personal_coins,planet:r.planet_key,buildings:Object.fromEntries(buildings.map(k=>[k,level(r,k)])),planetCost:rules.planetCost,buildingRules:rules.buildings,canUpgrade:r.leader_id===r.id||r.permissions.includes('upgrade'),
+ return {economy:r.guild_id?{zeni:r.zeni_balance,exp:r.guild_exp,personalZeni:r.personal_zeni,personalExp:r.personal_exp,coins:r.dragon_coin_balance,personalCoins:r.personal_coins,planet:r.planet_key,buildings:Object.fromEntries(buildings.map(k=>[k,level(r,k)])),planetCost:rules.planetCost,buildingRules:rules.buildings,canUpgrade:r.leader_id===r.id||r.permissions.includes('upgrade'),
   // Karty „Aktualne bonusy” i „Następny poziom” pokazują sam poziom gildii, bez budynków.
   level:r.level,levelBonuses:guildBonuses(r.level,{},rules),nextBonuses:guildBonuses(Math.min(50,r.level+1),{},rules),percentFrom:rules.levelBonuses.percentFrom}:null};
 }
@@ -43,10 +43,10 @@ export async function changeGuildEconomy(pool,accountId,id,input){
    if(old){if(old.guild_id!==g.id||old.currency!=='exp'||BigInt(old.amount)!==amount)throw Error('operation_conflict');await c.query('COMMIT');return {ok:true,replayed:true,credited:old.credited};}
    if(BigInt(own.rows[0].experience)<amount)throw Error('insufficient_exp');
    const credited=amount+amount*BigInt(level(g,'command')*rules.buildings.command.bonus)/100n;
-   if((BigInt(g.deposited_exp)+credited).toString().length>40)throw Error('wallet_overflow');
+   if((BigInt(g.guild_exp)+credited).toString().length>40)throw Error('wallet_overflow');
    result={ok:true,credited:credited.toString()};
    await c.query('UPDATE characters SET experience=experience-$2,state_version=state_version+1 WHERE id=$1',[id,amount.toString()]);
-   await c.query('UPDATE guilds SET deposited_exp=deposited_exp+$2 WHERE id=$1',[g.id,credited.toString()]);
+   await c.query('UPDATE guilds SET guild_exp=guild_exp+$2 WHERE id=$1',[g.id,credited.toString()]);
    await c.query("INSERT INTO guild_deposit_ledger(guild_id,character_id,operation_id,currency,amount,credited) VALUES($1,$2,$3,'exp',$4,$5)",[g.id,id,input.operationId,amount.toString(),credited.toString()]);
   }else if(input.action==='deposit_zeni'||input.action==='deposit_dragon_coin'){
    // Zeni i Smocze Monety: ta sama wpłata z portfela postaci, inna kolumna salda.

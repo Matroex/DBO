@@ -3,6 +3,7 @@ import {loadWorldMoveSpeedPct} from '../battle/world-travel-policy.mjs';
 import {lockWorldGameplay} from '../battle/world-gameplay-lock.mjs';
 import {validateWorldStep} from '../battle/world-movement.mjs';
 import {settleSpiritJob} from './spirit-session.mjs';
+import {isBuiltInMap} from './built-in-maps.mjs';
 
 // true = postać wciąż leci. Lot po czasie kończy się przy tym sprawdzeniu (funkcja z migracji 116).
 export async function travelling(c,characterId){
@@ -39,7 +40,7 @@ export class TravelService{
   return {unlocked,current:here?.map_id??null,currentName:names.get(here?.map_id)??null,
    travel:flight?{mapId:flight.map_id,name:names.get(flight.map_id)??flight.map_id,remainingMs:flight.ms}:null,
    // Nieodwiedzonych lokacji gracz nie dostaje; czas lotu liczy się nadal po pełnej kolejności.
-   maps:order.filter(r=>visited.has(r.mapId)||unlocked&&travelCloudMapIds.includes(r.mapId)).map(r=>({id:r.mapId,name:names.get(r.mapId),category:r.category,seconds:travelSeconds(rules,order,here?.map_id,r.mapId,pct),quest:quests.has(r.mapId)}))};
+   maps:order.filter(r=>!isBuiltInMap(r.mapId)&&(visited.has(r.mapId)||unlocked&&travelCloudMapIds.includes(r.mapId))).map(r=>({id:r.mapId,name:names.get(r.mapId),category:r.category,seconds:travelSeconds(rules,order,here?.map_id,r.mapId,pct),quest:quests.has(r.mapId)}))};
  }
  read(accountId,characterId){return this.locked(accountId,characterId,c=>this.view(c,characterId));}
  start(accountId,characterId,mapId){
@@ -50,6 +51,8 @@ export class TravelService{
    if(busy.rowCount)throw Error('travel_busy');
    // Z planety podboju wraca się tylko przez panel Ekonomia gildii.
    if((await c.query('SELECT 1 FROM planet_presence WHERE character_id=$1',[characterId])).rowCount)throw Error('travel_busy');
+   // Z kwatery gildii wraca się przyciskiem w zakładce Kwatera.
+   if((await c.query("SELECT 1 FROM character_world_location WHERE character_id=$1 AND map_id='kwatera'",[characterId])).rowCount)throw Error('travel_busy');
    const state=await this.view(c,characterId);
    if(!state.unlocked)throw Error('travel_locked');
    if(!state.current)throw Error('world_position_missing');

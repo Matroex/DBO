@@ -270,7 +270,7 @@
 /* Size the navigation against the guild panel, including when the sidebar is open. */
 .game.atlas-app .atlas-view #pageBody .dbi-guild {container-type:inline-size}
 .game.atlas-app .atlas-view #pageBody .dbi-guild .dbi-guild-tabs {
- display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:0;
+ display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;
  --guild-tab-lip:clamp(7px,.8cqi,12px);
  width:100%;min-width:0;box-sizing:border-box;overflow:visible;
 }
@@ -284,7 +284,7 @@
  width:clamp(14px,1.45cqi,21px);height:clamp(14px,1.45cqi,21px);
 }
 @container(width < 1100px){
- .game.atlas-app .atlas-view #pageBody .dbi-guild .dbi-guild-tabs {grid-template-columns:repeat(5,minmax(0,1fr))}
+ .game.atlas-app .atlas-view #pageBody .dbi-guild .dbi-guild-tabs {grid-template-columns:repeat(6,minmax(0,1fr))}
 }
 @container(width < 560px){
  .game.atlas-app .atlas-view #pageBody .dbi-guild .dbi-guild-tabs {grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -292,10 +292,10 @@
 
 /* Keep the first plate flush at the start of each row. */
 @container(min-width:1100px){
- .game.atlas-app .atlas-view #pageBody .dbi-guild .dbi-guild-tabs button[data-guild-tab]:is(:enabled,:disabled):nth-child(10n+1){width:100%;margin-left:0}
+ .game.atlas-app .atlas-view #pageBody .dbi-guild .dbi-guild-tabs button[data-guild-tab]:is(:enabled,:disabled):nth-child(6n+1){width:100%;margin-left:0}
 }
 @container(560px <= width < 1100px){
- .game.atlas-app .atlas-view #pageBody .dbi-guild .dbi-guild-tabs button[data-guild-tab]:is(:enabled,:disabled):nth-child(5n+1){width:100%;margin-left:0}
+ .game.atlas-app .atlas-view #pageBody .dbi-guild .dbi-guild-tabs button[data-guild-tab]:is(:enabled,:disabled):nth-child(6n+1){width:100%;margin-left:0}
 }
 @container(width < 560px){
  .game.atlas-app .atlas-view #pageBody .dbi-guild .dbi-guild-tabs button[data-guild-tab]:is(:enabled,:disabled):nth-child(2n+1){width:100%;margin-left:0}
@@ -328,3 +328,16 @@
  #pageBody .gp-picker select[data-gp-choice] option {color:CanvasText;background-color:Canvas}
 }
 
+
+.game.atlas-app .atlas-view #pageBody .dbi-guild-tabs button[data-guild-tab="hq"]::before{content:"";mask-image:url("/engine-art/ui/guild/planet-badge.png");-webkit-mask-image:url("/engine-art/ui/guild/planet-badge.png")}
+.game.atlas-app .atlas-view #pageBody .dbi-hq{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:14px;color:#e7eef8}
+.game.atlas-app .atlas-view #pageBody .dbi-hq h3{margin:0;color:#fff0d6;font:700 clamp(19px,1.7vw,26px)/1.2 Georgia,serif}
+.game.atlas-app .atlas-view #pageBody .dbi-hq-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;width:100%;padding-bottom:10px;border-bottom:2px solid #ad7845}
+.game.atlas-app .atlas-view #pageBody .dbi-hq-travel{display:flex;align-items:center;gap:12px}
+.game.atlas-app .atlas-view #pageBody .dbi-hq button{min-height:38px;margin:0;padding:7px 28px;border:1px solid #ffd08a;border-radius:5px;background:linear-gradient(#ffc267,#e0801f);color:#2b1704;font:700 15px Georgia,serif;cursor:pointer}
+.game.atlas-app .atlas-view #pageBody .dbi-hq button:disabled{filter:grayscale(.85);opacity:.6;cursor:default}
+.game.atlas-app .atlas-view #pageBody .dbi-hq-bar{position:relative;width:min(420px,100%);height:28px;border:1px solid #ffd08a;background:#081624}
+.game.atlas-app .atlas-view #pageBody .dbi-hq-bar i{display:block;height:100%;background:linear-gradient(#ffe36b,#f2b21b)}
+.game.atlas-app .atlas-view #pageBody .dbi-hq-bar b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;text-shadow:0 1px 3px #000,0 0 6px #000}
+.game.atlas-app .atlas-view #pageBody .dbi-hq-points{width:min(520px,100%)}
+.game.atlas-app .atlas-view #pageBody .dbi-hq-points>div{display:flex;justify-content:space-between;gap:12px;padding:7px 2px;border-bottom:1px solid #2a405c}

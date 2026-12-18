@@ -6,7 +6,7 @@ import {resolveRecordedDuel} from '../battle/duel-service.mjs';
 import {battleParticipants,battleAction} from '../battle/battle-report.mjs';
 import {settleSpiritJob} from './spirit-session.mjs';
 import {deliverMail} from './mail.mjs';
-import {planetSlugOfMap} from './guild-planets.mjs';
+import {isBuiltInMap} from './built-in-maps.mjs';
 import {consumeQuestItem} from '../content/quest-service.mjs';
 
 export const ballIdPrefix='dragon-ball-';
@@ -62,7 +62,7 @@ export class DragonBallService{
  async allowedMaps(c){
   const {rows:[row]}=await c.query("SELECT d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='combat_rules' AND d.definition_id='travel'");
   const maps=await this.loadMaps(c);
-  return travelOrder(validateTravelRules(row?.data??legacyTravelRules()),maps.map(m=>m.id)).map(r=>r.mapId).filter(id=>!planetSlugOfMap(id));
+  return travelOrder(validateTravelRules(row?.data??legacyTravelRules()),maps.map(m=>m.id)).map(r=>r.mapId).filter(id=>!isBuiltInMap(id));
  }
 
  async lostBalls(c){
