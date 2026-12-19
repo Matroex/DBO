@@ -22,6 +22,11 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-19 — Claude — wyłączone HTTP/3 na serwerze
+- Powód: gracz miał zacinającą się grę w Chrome, Firefoxie i Operze; po wyłączeniu QUIC przestała.
+- Plik: engine-v3/Caddyfile (protocols h1 h2, Alt-Svc clear).
+- Po git pull na serwerze trzeba dodatkowo: docker compose -f compose.online.yaml restart caddy.
+
 ### 2026-12-18 — Claude — wydajność: walki offline, plany zapytań, lista graczy, chodzenie
 - Gałąź i commit: Enginev3, commit „Performance: …”.
 - Test obciążenia na kopii (2 CPU silnik + 2 CPU baza): przed zmianami 500 walk offline nie nadążało (zaległość rosła bez końca). Po zmianach 1600 walk naraz ma 15–45 s zaległości; 150 graczy online w tym czasie: 95% odpowiedzi poniżej 0,2 s; 250 online: ok. 0,9 s. Trening i rozwój duchowy offline nic serwera nie kosztują (liczone przy odbiorze).

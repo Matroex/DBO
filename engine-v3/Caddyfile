@@ -1,6 +1,14 @@
+# Bez HTTP/3 (QUIC): u części graczy gra przez UDP się zawieszała.
+{
+ servers {
+  protocols h1 h2
+ }
+}
 {$DBO_PUBLIC_HOST} {
  encode zstd gzip
  header {
+  # Przeglądarki pamiętają wcześniejsze ogłoszenie HTTP/3 przez 30 dni.
+  Alt-Svc clear
   Strict-Transport-Security "max-age=31536000"
   X-Content-Type-Options nosniff
   Referrer-Policy no-referrer
