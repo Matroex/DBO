@@ -12,7 +12,7 @@ export async function openTowerDialog(api,options){
  const canvas=dialog.querySelector('canvas'),ctx=canvas.getContext('2d'),status=dialog.querySelector('[role=status]');
  const ratio=Math.min(3,window.devicePixelRatio||1)*1.2;canvas.width=Math.round(W*ratio);canvas.height=Math.round(H*ratio);
  const calm=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
- const sheet=new Image();sheet.src='/engine-art/goku-walk.png';
+ const sheet=new Image();sheet.src='/engine-art/player/goku-walk.png';
  // Gra podaje drawHero (z aktywną przemianą); bez niego rysujemy zwykły sprite. Wiersz 1 arkusza to widok od tyłu.
  const drawHero=options.drawHero??((c,pose)=>{if(sheet.naturalWidth)c.drawImage(sheet,pose*80,96,80,96,-20,-34,40,50);});
  const keys=new Set(),pointers=new Map(),map={w:1,arrowup:1,a:2,arrowleft:2,d:4,arrowright:4};

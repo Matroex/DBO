@@ -1,13 +1,13 @@
 // Visual definitions from the original world renderer. Map revisions own coordinates and interactions.
 const portraits={
- laguna:{'Opiekun Laguny':{art:'assets/opiekun-laguny.png',width:46,height:62,offsetY:3}},
- island:{Krillin:{art:'assets/krillin-npc.png',width:34,height:45}},
- forest:{'Genialny Żółw':{art:'assets/roshi-npc.png'},Bulma:{art:'assets/bulma-npc.png'}},
- mountain:{'Genialny Żółw':{art:'assets/roshi-npc.png'},'Wędrowiec':{art:'assets/wedrowiec-npc.png'}},
- centralForest:{Drwal:{art:'assets/drwal.png'},Rybak:{art:'assets/rybak.png'},'Zagubiona Kobieta':{art:'assets/zagubiona-kobieta.png'}}
+ laguna:{'Opiekun Laguny':{art:'assets/npc/opiekun-laguny.png',width:46,height:62,offsetY:3}},
+ island:{Krillin:{art:'assets/npc/krillin-npc.png',width:34,height:45}},
+ forest:{'Genialny Żółw':{art:'assets/npc/roshi-npc.png'},Bulma:{art:'assets/npc/bulma-npc.png'}},
+ mountain:{'Genialny Żółw':{art:'assets/npc/roshi-npc.png'},'Wędrowiec':{art:'assets/npc/wedrowiec-npc.png'}},
+ centralForest:{Drwal:{art:'assets/npc/drwal.png'},Rybak:{art:'assets/npc/rybak.png'},'Zagubiona Kobieta':{art:'assets/npc/zagubiona-kobieta.png'}}
 };
 const encounters={
- highTowerForest:{art:'assets/posterunek-czerwonej-wstegi.png',width:102,height:100,offsetY:2},
+ highTowerForest:{art:'assets/npc/posterunek-czerwonej-wstegi.png',width:102,height:100,offsetY:2},
  mountainLake:{art:'assets/world/polnocna-jaskinia.png',width:76,height:30,source:[170,169,1432,561]}
 };
 const scenery={
@@ -35,7 +35,7 @@ export function withLegacyMapArt(map){
   result.mobs={...structuredClone(encounters[map.id]),...map.mobs};
  }
  if(map.boss&&map.id==='centralForest'&&map.boss.art===undefined){
-  result.boss={art:'assets/lesny-wojownik-boss.png',width:52,height:66,...map.boss};
+  result.boss={art:'assets/npc/lesny-wojownik-boss.png',width:52,height:66,...map.boss};
  }
  if(map.scenery===undefined&&Object.hasOwn(scenery,map.id))result.scenery=structuredClone(scenery[map.id]);
  return result;

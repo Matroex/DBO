@@ -70,7 +70,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.addInitScript(()=>{
    const original=CanvasRenderingContext2D.prototype.drawImage;
    CanvasRenderingContext2D.prototype.drawImage=function(image,...args){
-    if(this.canvas.id==='worldOverview'&&image.src?.endsWith('/engine-art/opiekun-laguny.png')){
+    if(this.canvas.id==='worldOverview'&&image.src?.endsWith('/engine-art/npc/opiekun-laguny.png')){
      window.lagoonGuardianDraw=args;
      const transform=this.getTransform();
      window.lagoonGuardianClick={x:transform.e*this.canvas.clientWidth/this.canvas.width,y:transform.f*this.canvas.clientHeight/this.canvas.height};
@@ -117,7 +117,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.getByRole('button',{name:'Nowa postać',exact:false}).click();
   const creator=page.getByRole('dialog',{name:'Wybierz rasę wojownika'});
   await creator.waitFor();
-  assert.deepEqual(await creator.locator('.race img').evaluateAll(images=>images.map(img=>new URL(img.src).pathname.split('/').pop())),['saiyan.webp','ziemianin.webp','demon-mrozu.webp','nameczanin.webp','majin.webp']);
+  assert.deepEqual(await creator.locator('.race img').evaluateAll(images=>images.map(img=>new URL(img.src).pathname)),['/engine-art/races/saiyan.webp','/engine-art/races/ziemianin.webp','/engine-art/races/demon-mrozu.webp','/engine-art/races/nameczanin.webp','/engine-art/races/majin.webp']);
   await page.waitForFunction(()=>[...document.querySelectorAll('#creatorRaces img')].every(img=>img.complete&&img.naturalWidth>0));
   assert.equal(await creator.locator('.race button:disabled').count(),3);
   assert.equal(await creator.locator('#creatorName').getAttribute('maxlength'),'20');
@@ -720,8 +720,8 @@ test('actual online process boots with original published world and supports two
   const initialMap=(await req(root(a)+'/world-map',undefined,a.token)).map;
   assert.equal(initialMap.geometryApproved,true);
   const guardian=initialMap.markers.find(marker=>marker.label==='Opiekun Laguny');
-  assert.deepEqual([guardian.art,guardian.width,guardian.height,guardian.offsetY,guardian.questId],['assets/opiekun-laguny.png',46,62,3,'lagoon-training-dummies']);
-  for(const image of ['opiekun-laguny.png','krillin-npc.png','roshi-npc.png','bulma-npc.png','drwal.png','rybak.png','zagubiona-kobieta.png','portal-uniwersalny.png','lesny-wojownik-boss.png','posterunek-czerwonej-wstegi.png','world/wysoka-wieza-mundurowi.png','world/wysoka-wieza-oboz.png','world/wysoka-wieza.png','world/polnocna-jaskinia.png']){
+  assert.deepEqual([guardian.art,guardian.width,guardian.height,guardian.offsetY,guardian.questId],['assets/npc/opiekun-laguny.png',46,62,3,'lagoon-training-dummies']);
+  for(const image of ['npc/opiekun-laguny.png','npc/krillin-npc.png','npc/roshi-npc.png','npc/bulma-npc.png','npc/drwal.png','npc/rybak.png','npc/zagubiona-kobieta.png','maps/portal-uniwersalny.png','npc/lesny-wojownik-boss.png','npc/posterunek-czerwonej-wstegi.png','world/wysoka-wieza-mundurowi.png','world/wysoka-wieza-oboz.png','world/wysoka-wieza.png','world/polnocna-jaskinia.png']){
    const resource=await fetch(base+'/engine-art/'+image);
    assert.equal(resource.status,200,image);
    assert.equal(resource.headers.get('content-type'),'image/png',image);
