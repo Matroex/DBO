@@ -1,3 +1,17 @@
+import {rollPvpDrops} from '../../dist/domain/pvp-sources.js';
+// A battle may still be pinned to a revision predating PvP jewelry.
+async function appendPvpGear(c,row,items,{id,mapId,level},random,bonuses){
+ if(!Number.isSafeInteger(level)||level<1)return;
+ const rolls=rollPvpDrops(mapId,id,level,random,bonuses);
+ if(!rolls.length)return;
+ const {rows}=await c.query("SELECT definition_id FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=ANY($2::text[])",[row.revision_id,rolls.map(x=>x.definitionId)]);
+ for(const drop of rolls)if(rows.some(r=>r.definition_id===drop.definitionId))items.push(drop);
+}
+import {effectsAt,loadEffects} from '../character/dragon-shop.mjs';
+async function killEffects(c,row,kill){
+ const rows=kill.batch?(kill.batch.effects??=await loadEffects(c,row.character_id,kill.at)):await loadEffects(c,row.character_id,kill.at);
+ return effectsAt(rows,kill.at);
+}
 import {isParticleDrop,particleIdOf,loadParticleDefs,applyParticleBonus,ownedTechniqueIds} from '../character/particles.mjs';
 import {recordDailyActivity} from '../character/daily-activities.mjs';
 import {recordHunterProgress} from '../character/hunter-progress.mjs';
@@ -17,14 +31,17 @@ import {rollLoot} from '../../dist/domain/loot.js';
 export function mergeWorldLoot(loot,items){
  for(const item of items){
   if(typeof item.definitionId!=='string'||typeof item.qualityId!=='string'||!Number.isSafeInteger(item.quantity)||item.quantity<1)throw Error('Invalid world loot');
-  const old=loot.find(x=>x.definitionId===item.definitionId&&x.qualityId===item.qualityId);
+  const old=loot.find(x=>x.definitionId===item.definitionId&&x.qualityId===item.qualityId&&(x.upgradeLevel??0)===(item.upgradeLevel??0));
   if(old){old.quantity+=item.quantity;if(!Number.isSafeInteger(old.quantity))throw Error('Loot overflow');}
-  else loot.push({definitionId:item.definitionId,qualityId:item.qualityId,quantity:item.quantity});
+  else loot.push({definitionId:item.definitionId,qualityId:item.qualityId,quantity:item.quantity,...item.upgradeLevel!=null&&{upgradeLevel:item.upgradeLevel}});
  }
 }
 const noLootBonuses={gearPct:0,chipPct:0,spiritPct:0,doublePct:0};
 // Bonusy dropu z mobów jak dropChance w main; te same wartości pokazuje okno „Możliwy drop”.
 export const mobLootBonuses=(equipment,spiritDrop,wishPct=0)=>({...(wishPct?{relativePct:wishPct}:{}),gearPct:sumEquipment(equipment,['dropChancePct']),chipPct:sumEquipment(equipment,['chipDropChancePct']),spiritPct:spiritDrop,doublePct:sumEquipment(equipment,['doubleMobDropChance'])});
+export function playerLootBonuses(p,buff){
+ return mobLootBonuses(p.equipment,p.spirit.drop,buff.drop+(p.stats.wishDropPct??0)+(p.guild.hq?.dropPct??0));
+}
 export async function mobSmithDropPct(c,characterId,revisionId,equipment){
  const smith=(await c.query('SELECT experience FROM character_smith_progress WHERE character_id=$1',[characterId])).rows[0];
  return smithProfessionProgress(Number(smith?.experience??0),await loadSmithRules(c,revisionId)).smithDropBonus+sumEquipment(equipment,['smithDropChancePct']);
@@ -36,10 +53,18 @@ export async function rollFatherRing(c,characterId,enemy,bonuses,pendingLoot,ran
  const {rows}=await c.query("SELECT 1 FROM character_quest_progress p JOIN content_definitions d ON d.revision_id=p.revision_id AND d.kind='quest' AND d.definition_id=p.quest_id WHERE p.character_id=$1 AND NOT p.completed AND d.data->'steps'->p.step_index->>'requirement'='item' AND d.data->'steps'->p.step_index->>'target'=$2 AND NOT EXISTS(SELECT 1 FROM inventory_items WHERE character_id=$1 AND definition_id=$2)",[characterId,ring]);
  return rows.length?rollLoot([{itemId:ring,quantity:1,chancePct:10}],{...bonuses,doublePct:0},random):[];
 }
-export async function materializeWorldLoot(c,row,drops){
+export async function materializeWorldLoot(c,row,drops,killAt){
  const items=[];
  let particleDefs=null,ownedTechs=null;
  for(const d of drops){
+  if(d.itemId==='ki-particle'){
+   // Liczymy w transakcji walki, niezależnie od terminu odbioru łupu.
+   const claimed=await c.query(`INSERT INTO character_ki_particle_drops(character_id,drop_day,amount)
+    VALUES($1,$2,1) ON CONFLICT(character_id,drop_day) DO UPDATE
+    SET amount=character_ki_particle_drops.amount+1 WHERE character_ki_particle_drops.amount<150
+    RETURNING amount`,[row.character_id,dayKey.format(new Date(killAt))]);
+   if(!claimed.rowCount)continue;
+  }
   // Cząsteczka nie jest przedmiotem: trafia do łupu jako wpis „particle:<id>”, a przy odbiorze do licznika postaci.
   if(isParticleDrop(d.itemId)){
    particleDefs??=await loadParticleDefs(c,row.revision_id);
@@ -58,7 +83,7 @@ export async function materializeWorldLoot(c,row,drops){
 }
 async function calculateDungeonKill(c,row,kill,random){
  if(kill.enemy.dungeonCommander&&!kill.enemy.dungeonFinal)return {xp:0n,gold:0n,items:[]};
- const p=await snapshot(c,row,kill.batch);
+ const p=await snapshot(c,row,kill.batch),buff=await killEffects(c,row,kill);
  const {rows}=await c.query("SELECT definition_id,data FROM content_definitions WHERE revision_id=$1 AND kind='loot_table' AND definition_id IN ('world_dungeon','world_hidden','world_dungeon_completion','world_miniature')",[row.revision_id]);
  const tables=new Map(rows.map(d=>[d.definition_id,d.data]));
  const get=id=>{const table=tables.get(id);if(!table)throw Error('Missing loot table '+id);return table;};
@@ -67,12 +92,13 @@ async function calculateDungeonKill(c,row,kill,random){
   drops=rollLoot(get('world_dungeon_completion').rows,{...noLootBonuses,relativePct:(p.stats.wishDropPct??0)+(p.guild.hq?.dropPct??0)},random);
  }else{
   const hidden=get('world_hidden');
-  const bonuses={...mobLootBonuses(p.equipment,p.spirit.drop,(p.stats.wishDropPct??0)+(p.guild.hq?.dropPct??0)),doublePct:0};
+  const bonuses=playerLootBonuses(p,buff);
   drops=rollLoot(get('world_dungeon').rows,bonuses,random);
   if(kill.playerLevel>=(hidden.minimumPlayerLevel??100))drops.push(...rollLoot(hidden.rows,noLootBonuses,random));
-  drops.push(...rollMiniatureLoot(tables.get('world_miniature'),random,p.guild.hq?.miniPct));
+  drops.push(...rollMiniatureLoot(tables.get('world_miniature'),random,(p.guild.hq?.miniPct??0)+buff.mini));
  }
- return {xp:0n,gold:0n,items:await materializeWorldLoot(c,row,drops)};
+ const items=await materializeWorldLoot(c,row,drops,kill.at);
+ return {xp:0n,gold:0n,items};
 }
 // EXP za bossa jak dbiGainExp(…,true) w main: premia gildii, sprzętu i ducha, potem szansa na podwojenie.
 export function bossRewardXp(rules,exp,p,gear,random){
@@ -105,7 +131,7 @@ async function shareHqXp(c,characterId,xp,boss,pointsBonus,batch){
 }
 export async function calculateWorldKill(c,row,kill,random=Math.random){
  if(row.state?.mode==='dungeon')return calculateDungeonKill(c,row,kill,random);
- const batch=kill.batch,p=await snapshot(c,row,batch);
+ const batch=kill.batch,p=await snapshot(c,row,batch),buff=await killEffects(c,row,kill);
  const e=await loadWorldEnemy(c,row.revision_id,kill.enemy.id,kill.enemy.level);
  const inHq=e.mapId==='kwatera';
  const gear=(...keys)=>sumEquipment(p.equipment,keys);
@@ -117,17 +143,18 @@ export async function calculateWorldKill(c,row,kill,random=Math.random){
  const mobLevel=e.level+(boss||inHq?0:p.guild.mobLevel??0);
  const baseXp=boss?bossRewardXp(validateMobXpRules(rules),e.exp,p,gear,random):mobRewardXp(validateMobXpRules(rules),mobLevel,kill.playerLevel,e.variant??1,{guildEducation:p.guild.education,gearExpPct:gear('expBonusPct','experienceBonusPct'),spiritExp:p.spirit.exp,skillMobPct:p.skills.mobExp,gearMobPct:gear('mobExpPct'),skillDoublePct:p.skills.doublePvmExp,gearDoublePct:gear('doublePvmExpPct'),chipDoublePct:gear('chipDoublePvmExpPct')},random);
  // „100% do zdobywanego doświadczenia” z kwatery.
- const xp=baseXp*BigInt(100+(p.guild.hq?.expPct??0))/100n;
+ const xp=baseXp*BigInt(100+(boss?0:buff.xp)+(p.guild.hq?.expPct??0))/100n;
  const goldBase=boss?e.gold:e.combat?.gold??e.stats.gold/e.level*mobLevel;
- const goldValue=Math.floor(goldBase*(1+(gear('goldBonusPct','battleGoldBonusPct')+20*p.spirit.gold+(boss?0:p.skills.mobGold+gear('mobGoldPct')))/100))+Math.trunc(gear('killGold'));
+ const goldValue=Math.floor(goldBase*(1+(gear('goldBonusPct','battleGoldBonusPct')+20*p.spirit.gold+(boss?0:buff.gold+p.skills.mobGold+gear('mobGoldPct')))/100))+Math.trunc(gear('killGold'));
  if(!Number.isSafeInteger(goldValue)||goldValue<0)throw Error('Invalid world gold');
- const bonuses=mobLootBonuses(p.equipment,p.spirit.drop,(p.stats.wishDropPct??0)+(p.guild.hq?.dropPct??0));
+ const bonuses=playerLootBonuses(p,buff);
  const smithBonusPct=boss?0:await mobSmithDropPct(c,row.character_id,row.revision_id,p.equipment);
- const drops=boss?rollLoot(e.drops??[],{...bonuses,doublePct:p.skills.doubleBossDrop+gear('doubleBossRewardsChance')},random):rollWorldMobLoot(inHq?{...tables,particles:undefined}:tables,{mapId:e.mapId,name:e.name,playerLevel:kill.playerLevel,smithBonusPct,bonuses,customRows:e.drops,miniPct:p.guild.hq?.miniPct},random);
+ const drops=boss?rollLoot(e.drops??[],{...bonuses,doublePct:p.skills.doubleBossDrop+gear('doubleBossRewardsChance')},random):rollWorldMobLoot(inHq?{...tables,particles:undefined}:tables,{mapId:e.mapId,name:e.name,playerLevel:kill.playerLevel,smithBonusPct,bonuses,customRows:e.drops,miniPct:(p.guild.hq?.miniPct??0)+buff.mini},random);
  if(!boss)drops.push(...await rollFatherRing(c,row.character_id,e,bonuses,kill.pendingLoot??[],random));
  applyParticleBonus(drops,gear('particleDoubleChancePct'),gear('particleTripleChancePct'),random);
- const items=await materializeWorldLoot(c,row,drops);
+ const items=await materializeWorldLoot(c,row,drops,kill.at);
  if(!boss){
+  await appendPvpGear(c,row,items,e,random,bonuses);
   const points=Math.trunc(1+p.spirit.battlePoints+gear('battlePointsBonus'));
   if(!Number.isSafeInteger(points)||points<0)throw Error('Invalid battle points reward');
   if(points>0){

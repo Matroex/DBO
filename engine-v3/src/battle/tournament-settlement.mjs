@@ -1,3 +1,4 @@
+import {dragonReward} from '../character/streak.mjs';
 import {loadCompetitiveRules} from '../content/competitive-rules.mjs';
 import {randomUUID} from 'node:crypto';
 import {tournamentClock,tournamentCategory,tournamentGoldReward} from './tournament-rules.mjs';
@@ -35,7 +36,7 @@ export async function settleTournament(pool,day,category,{clock=tournamentClock,
    const qualityId=defaultItemQuality(definition?.data);
    if(!qualityId)throw Error('missing_tournament_reward');
    if(rewardRules.goldReward>0)await changeWallet(c,{characterId,currencyId:'gold',delta:BigInt(rewardRules.goldReward),operationId:randomUUID(),reason:'tournament_win'});
-   if(rules.premium>0)await changeWallet(c,{characterId,currencyId:'dragon_coin',delta:BigInt(rules.premium),operationId:t.id,reason:'tournament_win'});
+   if(rules.premium>0)await changeWallet(c,{characterId,currencyId:'dragon_coin',delta:await dragonReward(c,characterId,rules.premium),operationId:t.id,reason:'tournament_win'});
    await changeDashboardMetric(c,{characterId,metric:'tournaments',delta:1n,operationId:t.id});
    await addMedalProgress(c,characterId,'tournaments');
    // Keep the legacy direct inventory grant; mail is a fallback when the bag is full.

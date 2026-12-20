@@ -85,13 +85,13 @@ export class ShopService{
  sell(accountId,characterId,traderId,{itemIds,total,operationId}){
   return this.locked(accountId,characterId,traderId,async(c,shop)=>{
    await this.once(c,characterId,operationId,'shop_sell',[...itemIds].sort().join(','),async()=>{
-    const {rows}=await c.query('SELECT id,definition_id,quantity FROM inventory_items WHERE character_id=$1 AND id=ANY($2::uuid[]) AND bag_slot IS NOT NULL AND equipment_slot IS NULL FOR UPDATE',[characterId,itemIds]);
+    const {rows}=await c.query('SELECT id,definition_id,quantity,attributes FROM inventory_items WHERE character_id=$1 AND id=ANY($2::uuid[]) AND bag_slot IS NOT NULL AND equipment_slot IS NULL FOR UPDATE',[characterId,itemIds]);
     if(rows.length!==itemIds.length)throw Error('item_unavailable');
     const defs=new Map((await c.query(published+"d.kind='item' AND d.definition_id=ANY($1::text[])",[rows.map(r=>r.definition_id)])).rows.map(r=>[r.definition_id,r.data]));
     let sum=0n;
     for(const row of rows){
      const price=salePrice(shop.rules,row.definition_id,defs.get(row.definition_id));
-     if(!price)throw Error('item_not_sellable');
+     if(row.attributes?.dragonBound||!price)throw Error('item_not_sellable');
      sum+=BigInt(price)*BigInt(row.quantity);
     }
     if(sum.toString()!==total)throw Error('price_changed');

@@ -1,18 +1,48 @@
 // Okno Smoczego Życzenia: po najechaniu życzeniem na przedmiot PvP pokazuje, co da ulepszenie.
 // Używane w Ekwipunku oraz w ramce kowala (Ulepszanie i Kowalstwo), dlatego styl wstrzykuje samo.
 export const WISH_ID='smocze-zyczenie';
-const labels=[
- ['Wartość ataku',['attackMin','attackMax'],'range'],['Atak',['attack','physicalAttack','physicalAttackPower','attackPower'],''],
- ['Wartość ataku technik',['techniqueAttackMin','techniqueAttackMax'],'range'],['Atak technik',['techniqueAttack','techniquePower'],''],
- ['Obrona',['defense'],''],['Maksymalne HP',['hp','maxHp','health'],''],['KI',['ki','kiPoints','maxKi','mana','maxMp'],''],
- ['Szybkość ataku',['attackSpeedPct'],'%'],['Szybkość ruchu',['moveSpeedPct'],'%'],['Szansa na krytyk',['critChance','criticalChance'],'%'],
- ['Obrażenia krytyczne',['critDamage','criticalDamage'],'%'],['Krytyk technik',['techniqueCritChance','techCritChance'],'%'],
- ['Obrażenia krytyczne technik',['techniqueCritDamage','techCritDamage'],'%'],['Przebicie pancerza',['armorPenetration','enemyArmorReduction'],'%'],
- ['Szansa na krwawienie',['bleedChance'],'%'],['Szansa na ogłuszenie',['stunChance'],'%'],['Szansa na unik',['dodgeChance'],'%'],
- ['Redukcja obrażeń krytycznych',['criticalDamageReduction'],'%'],['Odporność na omdlenia',['stunResistance','faintResistance'],'%'],
- ['EXP',['expBonusPct','experienceBonusPct'],'%'],['Podwójny drop',['doubleMobDropChance'],'%'],['Podwójne nagrody bossów',['doubleBossRewardsChance'],'%'],
- ['Złoto z walk',['goldBonusPct','battleGoldBonusPct'],'%'],['Redukcja obrażeń od potworów',['monsterDamageReductionPct'],'%'],['Wszystkie statystyki',['allStats'],'']
+export const statDefs = [
+  ['Wytrzymałość',['endurancePct'],'%'],
+  ['Wartość ataku technik',['techniqueValuePct'],'%'],
+  ['Dodatkowa redukcja obrażeń technik',['extraTechniqueReductionPct'],'%'],
+  ['Szansa na ulepszenie przedmiotu',['upgradeChancePct'],'%'],
+  ['Bazowa wartość treningu',['trainingBaseBonusPercent'],'%'],
+  ['Rezultat treningu',['trainingResultPct'],'%'],
+  ['Wartość ataku',['attackMin','attackMax'],'range'],
+  ['Atak',['attack','physicalAttack','physicalAttackPower','attackPower'],''],
+  ['Wartość ataku technik',['techniqueAttackMin','techniqueAttackMax'],'range'],
+  ['Atak technik',['techniqueAttack','techniquePower'],''],
+  ['Obrona',['defense'],''],
+  ['Maksymalne HP',['hp','maxHp','health'],''],
+  ['KI',['ki','kiPoints','maxKi','mana','maxMp'],''],
+  ['Szybkość ataku',['attackSpeedPct'],'%'],
+  ['Szybkość ruchu',['moveSpeedPct'],'%'],
+  ['Szansa na krytyk',['critChance','criticalChance'],'%'],
+  ['Obrażenia krytyczne',['critDamage','criticalDamage'],'%'],
+  ['Krytyk technik',['techniqueCritChance','techCritChance'],'%'],
+  ['Obrażenia krytyczne technik',['techniqueCritDamage','techCritDamage'],'%'],
+  ['Przebicie pancerza',['armorPenetration','enemyArmorReduction'],'%'],
+  ['Szansa na krwawienie',['bleedChance'],'%'],
+  ['Szansa na ogłuszenie',['stunChance'],'%'],
+  ['Szansa na unik',['dodgeChance'],'%'],
+  ['Redukcja obrażeń krytycznych',['criticalDamageReduction'],'%'],
+  ['Odporność na omdlenia',['stunResistance','faintResistance'],'%'],
+  ['EXP',['expBonusPct','experienceBonusPct'],'%'],
+  ['Podwójny drop',['doubleMobDropChance'],'%'],
+  ['Podwójne nagrody bossów',['doubleBossRewardsChance'],'%'],
+  ['Złoto z walk',['goldBonusPct','battleGoldBonusPct'],'%'],
+  ['Redukcja obrażeń od potworów',['monsterDamageReductionPct'],'%'],
+  ['Wszystkie statystyki',['allStatsPct'],'%'],
+  ['Wartość ataku',['attackValuePct'],'%'],
+  ['Obrona',['defensePct'],'%'],
+  ['Maksymalne HP',['maxHpPct','hpPct'],'%'],
+  ['Maksymalne KI',['maxKiPct','kiPct'],'%'],
+  ['Silny przeciwko wszystkim rasom',['allRaceDamagePct'],'%'],
+  ['Redukcja obrażeń',['damageReductionPct'],'%'],
+  ['Obrażenia technik',['techniqueDamageBonusPct'],'%'],
+  ['Wszystkie statystyki',['allStats'],'']
 ];
+const labels=statDefs;
 const number=(object,key)=>Number.isFinite(Number(object?.[key]))?Number(object[key]):0;
 const show=n=>Number(n).toLocaleString('pl-PL');
 // Tylko wartości, które naprawdę się zmienią (średnie obrażenia i bonusy z planów nie są skalowane).

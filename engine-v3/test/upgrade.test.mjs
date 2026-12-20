@@ -143,7 +143,7 @@ test('resolves reforge and failure, preserving instance state and charging the q
   }
 });
 
-test('blocks special slots and preserves the browser name check on source armor', () => {
+test('blocks special slots but allows the full Earth armor chain', () => {
   for (const [index, slot] of ['Chi', 'Symbol', 'Strój treningowy', 'Esencja', 'Scouter'].entries()) {
     const id = 'blocked-' + index;
     register(id, slot);
@@ -151,7 +151,9 @@ test('blocks special slots and preserves the browser name check on source armor'
   }
   const earth = {catalog, race: 'Człowiek'};
   assert.equal(quoteUpgrade('starter-blue-kimono', 9, earth).targetId, 'earth-100-zbroja');
-  assert.equal(quoteUpgrade('earth-100-zbroja', 0, earth), null);
+  for(let level=0;level<9;level++)assert.equal(quoteUpgrade('earth-100-zbroja',level,earth).requiresReforge,false);
+  assert.equal(quoteUpgrade('earth-100-zbroja',9,earth).targetId,'earth-250-zbroja');
+  assert.equal(quoteUpgrade('earth-250-zbroja',9,earth).targetId,'earth-500-zbroja');
 });
 
 test('explicit null evolution target disables the default destination; omitted target retains it',()=>{

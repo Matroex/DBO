@@ -5597,3 +5597,29 @@ body .item-tooltip,body .item-actions{z-index:2147482000}
 .game.atlas-app .atlas-view #pageBody .dbi-dragon-mini-intro img{width:110px;height:110px;object-fit:contain}
 .game.atlas-app .atlas-view #pageBody .dbi-dragon-mini-intro>div{flex:1 1 260px}
 .game.atlas-app .atlas-view #pageBody .dbi-dragon-wish-list strong{white-space:nowrap;flex:none}
+
+#dailyStreak{margin:0 16px 16px;padding:12px 16px;background:#10283a;border:1px solid #49687a;font-size:12px;line-height:1.6;color:#adc3d6}
+#dailyStreak strong,#dragonOffers strong,#shopFeedback{color:#f3d39b}
+#dailyStreak .earned{color:#91e7b6}
+#dragonOffers article{text-align:center;gap:8px;line-height:1.45;overflow-wrap:anywhere;min-width:0}
+#dragonOffers article>img{width:72px;height:72px;object-fit:contain}
+#dragonOffers article>small{align-self:center;color:#abc4d8}
+#dragonOffers summary{cursor:pointer;color:#f6cb84}
+#shopFeedback{text-align:center;font-size:13px}
+
+/* Pasek aktywnych premii przy doświadczeniu. */
+#game .sk-res #balls{min-height:17px;align-items:center;max-width:calc(100% - 118px - var(--ki-end-gap,0px));grid-template-columns:repeat(10,minmax(0,16px))}
+#game .sk-res #bonusToggle{position:absolute;right:var(--ki-end-gap,0px);bottom:-2px;box-sizing:border-box;width:89px;height:21px;min-height:0;padding:0 4px;border:1px solid #bf9053;border-radius:4px;background:linear-gradient(#493927,#211d1e);color:#ffe0a2;font:700 12px/18px system-ui;cursor:pointer;white-space:nowrap;box-shadow:inset 0 1px #ffffff20}
+#game .sk-res #bonusToggle:is(:hover,[aria-expanded=true]){color:white;border-color:#ffe1a0;background:linear-gradient(#9b5b20,#613311)}
+#bonusPanel{position:fixed;inset:auto;margin:0;padding:13px;width:min(338px,calc(100vw - 12px));box-sizing:border-box;background:linear-gradient(145deg,#565b63ae,#25292fc4);backdrop-filter:blur(5px);border:1px solid #949ba6a8;border-radius:7px;box-shadow:0 7px 22px #0009;overflow:auto;color:#f2f3f5;font:12px system-ui;text-align:center}
+#bonusGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(54px,1fr));gap:12px 8px;justify-items:center}
+#bonusGrid>div{display:grid;justify-items:center;gap:4px}
+#bonusGrid img{width:44px;height:44px;object-fit:contain;background:#15191e;border:1px solid #9299a1;border-radius:4px;box-shadow:0 2px 3px #0007}
+#bonusGrid time{font:600 11px/14px system-ui;font-variant-numeric:tabular-nums;color:#ffdea4}
+
+#bonusGrid>div:is(:hover,:focus-visible) img{border-color:#ffe29e;box-shadow:0 0 7px #ffc76c66}
+
+#game .sk-res.stack-bonuses{padding-bottom:24px}
+#game .sk-res.stack-bonuses #balls{max-width:calc(100% - 23px)}
+#bonusPanel #gameTip{inset:auto;margin:0;max-width:calc(100vw - 12px);box-sizing:border-box;white-space:normal;text-align:center;width:max-content}
+#bonusGrid time{text-shadow:0 1px 3px #000}

@@ -1,9 +1,11 @@
+import {effectsAt,loadEffects} from '../character/dragon-shop.mjs';
+import {pvpDrops} from '../../dist/domain/pvp-sources.js';
 import {highTowerDungeon,manualHighTowerDungeonId,dungeonMinimumLevel,hasDungeonCatalog,dungeonEntriesRemaining} from './high-tower-dungeon.mjs';
 import {projectWorldVisual} from './world-visual.mjs';
 import {worldMobStats} from '../../dist/domain/world-mob.js';
 import {bossAvailability} from './boss-availability.mjs';
 import {loadPlayerSnapshot} from './player-snapshot.mjs';
-import {mobLootBonuses,mobSmithDropPct} from './world-rewards.mjs';
+import {playerLootBonuses,mobSmithDropPct} from './world-rewards.mjs';
 import {effectiveDropChance} from '../../dist/domain/loot.js';
 // Skala NPC z kreatora (scalePct 25–400 %) jak npcSize w main: 34×49 px (26 px szerokości przy wycinku z arkusza).
 const npcScale=(p,kind)=>{
@@ -29,6 +31,7 @@ async function encounterPreview(c,mapId,enemies,player){
   let stats=null;
   try{stats=e.mode==='mob'?(rules?{...worldMobStats(rules,mapId,mapId==='kwatera'&&player?player.level:d.level),...(d.combat??{})}:null):d.stats??null;}catch{stats=null;}
   const drops=(e.mode==='boss'?d.drops??[]:d.drops??lootKeys(mapId,e.name).flatMap(k=>tables[k]?.rows??[])).filter(row=>row&&typeof row.itemId==='string'&&Number(row.chancePct)>0);
+  if(e.mode==='mob')drops.push(...pvpDrops(mapId,e.id,d.level,player?.bonuses).map(r=>({...r,adjustedPvp:true})));
   lootRows.set(e.id,drops);
   // Poziom z bonusem gildii (mapMobLevel w main); statystyki liczone z poziomu bazowego.
   result.set(e.id,{...(e.mode==='mob'&&player&&d.level?{level:mapId==='kwatera'?player.level:d.level+player.mobLevel}:{}),...(stats?{stats:Object.fromEntries(['strength','speed','endurance','intelligence','ki','attack','defense','hp'].map(k=>[k,Math.round(Number(stats[k])||0)]))}:{})});
@@ -36,9 +39,8 @@ async function encounterPreview(c,mapId,enemies,player){
  const ids=[...new Set([...lootRows.values()].flat().map(r=>r.itemId))];
  const items=ids.length?new Map((await c.query("SELECT d.definition_id,d.data->>'name' AS name,d.data->>'image' AS image FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='item' AND d.definition_id=ANY($1::text[])",[ids])).rows.map(r=>[r.definition_id,r])):new Map();
  // Szanse mobów z bonusami postaci, jak formatDropChance w main.
- const modes=new Map(enemies.map(e=>[e.id,e.mode]));
- const chance=(id,r)=>player&&modes.get(id)==='mob'?effectiveDropChance(r.smithBonus?Math.min(100,Number(r.chancePct)+player.smithPct):Number(r.chancePct),player.bonuses):Number(r.chancePct);
- for(const [id,drops] of lootRows)result.get(id).drops=drops.map(r=>({itemId:r.itemId,name:items.get(r.itemId)?.name??r.itemId,image:items.get(r.itemId)?.image??null,quantity:Number(r.quantity)||1,chancePct:chance(id,r)}));
+ const chance=r=>!r.adjustedPvp&&player?effectiveDropChance(r.smithBonus?Math.min(100,Number(r.chancePct)+player.smithPct):Number(r.chancePct),player.bonuses):Number(r.chancePct);
+ for(const [id,drops] of lootRows)result.get(id).drops=drops.map(r=>({itemId:r.itemId,name:items.get(r.itemId)?.name??r.itemId,image:items.get(r.itemId)?.image??null,quantity:Number(r.quantity)||1,chancePct:chance(r)}));
  return result;
 }
 async function mobPreviewPlayer(c,characterId){
@@ -47,7 +49,8 @@ async function mobPreviewPlayer(c,characterId){
  await c.query('SAVEPOINT mob_preview');
  try{
   const p=await loadPlayerSnapshot(c,characterId,rev.id);
-  return {level:p.character.level,mobLevel:p.guild.mobLevel??0,bonuses:mobLootBonuses(p.equipment,p.spirit.drop,(p.stats.wishDropPct??0)+(p.guild.hq?.dropPct??0)),smithPct:await mobSmithDropPct(c,characterId,rev.id,p.equipment)};
+  const now=Date.now(),buff=effectsAt(await loadEffects(c,characterId,now),now);
+  return {level:p.character.level,mobLevel:p.guild.mobLevel??0,bonuses:playerLootBonuses(p,buff),smithPct:await mobSmithDropPct(c,characterId,rev.id,p.equipment)};
  }catch(error){await c.query('ROLLBACK TO SAVEPOINT mob_preview');console.error('mob_preview_failed',error.message);return null;}
 }
 // Read-only public map metadata for the owned character's current map.
@@ -75,7 +78,7 @@ export function worldMapHandler(auth,pool,loadMap,movement=null){
    const encounters=enemies.filter(e=>{const marker=e.mode==='boss'?map.boss:e.mode==='mob'?map.mobs:null;return marker&&(!marker.encounterIds||marker.encounterIds.includes(e.id));});
    const binding=map.mobs?.encounterIds;
    const mobVariants=encounters.filter(e=>e.mode==='mob').sort((a,b)=>binding?binding.indexOf(a.id)-binding.indexOf(b.id):a.variant-b.variant);
-   const player=mobVariants.length?await mobPreviewPlayer(c,m[1]):null;
+   const player=encounters.length?await mobPreviewPlayer(c,m[1]):null;
    const preview=await encounterPreview(c,map.id,[...mobVariants,...encounters.filter(e=>e.mode!=='mob')],player);
    const displayed=[...mobVariants,...encounters.filter(e=>e.mode!=='mob')].map(({id,name,mode,level,data})=>({id,name,mode,...(Number.isSafeInteger(level)&&level>0?{level}:{}),...(preview.get(id)??{}),...(mode==='boss'?{description:typeof data?.description==='string'&&data.description?data.description:legacyBossDescriptions[id]??''}:{})}));
    const bosses=displayed.filter(e=>e.mode==='boss');

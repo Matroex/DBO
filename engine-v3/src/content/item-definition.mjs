@@ -1,9 +1,9 @@
 import {validateBonusMap} from '../../dist/domain/equipment-bonuses.js';
-import {equipmentSlots,isEquipmentSlot} from '../client/item-categories.mjs';
+import {kiQualities,equipmentSlots,isEquipmentSlot} from '../client/item-categories.mjs';
 import {validateGrowth} from '../../dist/domain/item-scaling.js';
 export {isEquipmentSlot};
 export const qualityOrder=['common','uncommon','rare','epic','legendary'];
-export const itemSlots=[...equipmentSlots,'materiał','uzytkowy','quest','tytul'];
+export const itemSlots=[...equipmentSlots,'energia-ki','materiał','uzytkowy','quest','tytul'];
 export function validateItemDefinition(d){
  const need=v=>{if(!v)throw Error('invalid_content_definition');};
  need(d&&typeof d==='object'&&!Array.isArray(d));
@@ -17,7 +17,8 @@ export function validateItemDefinition(d){
  need(d.requiredLevel===undefined||Number.isSafeInteger(d.requiredLevel)&&d.requiredLevel>=1&&d.requiredLevel<=2147483647);
  need(d.requiredRace==null||typeof d.requiredRace==='string'&&/^[a-z0-9][a-z0-9_-]{0,63}$/.test(d.requiredRace));
  if(d.requiredRaces!==undefined)need(d.requiredRace==null&&Array.isArray(d.requiredRaces)&&d.requiredRaces.length>0&&new Set(d.requiredRaces).size===d.requiredRaces.length&&d.requiredRaces.every(r=>typeof r==='string'&&/^[a-z0-9][a-z0-9_-]{0,63}$/.test(r)));
- need(Array.isArray(d.qualityIds)&&d.qualityIds.length>=1&&d.qualityIds.length<=5&&d.qualityIds.every((q,i)=>qualityOrder.includes(q)&&(!i||qualityOrder.indexOf(q)>qualityOrder.indexOf(d.qualityIds[i-1]))));
+ const order=d.slot==='energia-ki'?kiQualities:qualityOrder;
+ need(Array.isArray(d.qualityIds)&&d.qualityIds.length>=1&&d.qualityIds.length<=order.length&&d.qualityIds.every((q,i)=>order.includes(q)&&(!i||order.indexOf(q)>order.indexOf(d.qualityIds[i-1]))));
  need(d.defaultQualityId===undefined||d.qualityIds.includes(d.defaultQualityId));
  if(d.image!==undefined)need(typeof d.image==='string'&&d.image.length<=512&&/^assets\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.(?:png|webp|jpe?g|gif)$/i.test(d.image));
  if(d.growth!==undefined)validateGrowth(d.growth);
@@ -37,5 +38,5 @@ export function validateItemEdit(previous,next){
 // Shared default for item acquisition paths without an explicit quality.
 export function defaultItemQuality(item){
  const qualityId=item?.defaultQualityId??item?.qualityIds?.[0];
- return Array.isArray(item?.qualityIds)&&qualityOrder.includes(qualityId)&&item.qualityIds.includes(qualityId)?qualityId:null;
+ return Array.isArray(item?.qualityIds)&&(item.slot==='energia-ki'?kiQualities:qualityOrder).includes(qualityId)&&item.qualityIds.includes(qualityId)?qualityId:null;
 }

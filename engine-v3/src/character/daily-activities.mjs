@@ -1,6 +1,8 @@
 import {legacyDailyRules,validateDailyRules,pinDailyDay,dailyTimeZone} from '../content/daily-rules.mjs';
 import {loadUsableRules} from '../content/usable-rules.mjs';
-import {buySenzuBag} from '../inventory/usable-items.mjs';
+import {shopState} from './dragon-shop.mjs';
+import {updateStreak,dragonReward} from './streak.mjs';
+import {buyDragonOffer} from '../inventory/usable-items.mjs';
 import {randomUUID} from 'node:crypto';
 import {addMedalProgress} from './medals.mjs';
 import {changeWallet} from '../economy/wallet.mjs';
@@ -38,9 +40,9 @@ export class DailyActivityService{
   try{await c.query('BEGIN');
    const owner=await c.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2 FOR UPDATE',[characterId,accountId]);
    if(!owner.rowCount)throw Error('character_missing');
-   const {rows:[clock]}=await c.query("SELECT (clock_timestamp() AT TIME ZONE $1)::date::text AS day",[dailyTimeZone]);
+   const {rows:[clock]}=await c.query("SELECT ts,(ts AT TIME ZONE $1)::date::text AS day FROM (SELECT clock_timestamp() AS ts) t",[dailyTimeZone]);
    const pin=await pinDailyDay(c,clock.day);
-   const result=await fn(c,clock.day,pin);await c.query('COMMIT');return result;
+   const result=await fn(c,clock.day,pin,clock.ts);await c.query('COMMIT');return result;
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  }
  async read(c,id,day,pin){
@@ -53,10 +55,12 @@ export class DailyActivityService{
   const ids=[...new Set(dailyRules.tasks.flatMap(t=>t.reward.items.map(i=>i.itemId)))];
   const {rows:rewardDefs}=await c.query("SELECT definition_id,data->>'name' AS name FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=ANY($2::text[])",[rewardRevision,ids]);
   const names=new Map(rewardDefs.map(d=>[d.definition_id,d.name]));
-  const tasks=dailyTasks(row,dailyRules).map(t=>({...t,reward:{...t.reward,items:t.reward.items.map(i=>({...i,name:names.get(i.itemId)??i.itemId}))}}));
-  return {day,timeZone:dailyTimeZone,points:total?.points??'0',coins:wallet?.balance??'0',tasks,completePoints:dailyRules.completePoints,displayTarget:dailyRules.displayTarget,shop:{enabled:rules.shop.enabled&&contents.length>0,price:rules.shop.price,contents}};
+  const shop=await shopState(c,id,day,rules);
+  const paid=new Map((await c.query("SELECT reason,delta FROM wallet_ledger WHERE character_id=$1 AND currency_id='dragon_coin' AND reason LIKE $2",[id,'daily_activity:'+day+':%'])).rows.map(r=>[r.reason,Number(r.delta)]));
+  const tasks=dailyTasks(row,dailyRules).map(t=>({...t,reward:{...t.reward,coins:paid.get('daily_activity:'+day+':'+t.id)??t.reward.coins+(t.reward.coins&&shop.streak.days>=30?1:0),items:t.reward.items.map(i=>({...i,name:names.get(i.itemId)??i.itemId}))}}));
+  return {day,timeZone:dailyTimeZone,points:total?.points??'0',coins:wallet?.balance??'0',tasks,completePoints:dailyRules.completePoints,displayTarget:dailyRules.displayTarget,shop:{...shop,enabled:rules.shop.enabled&&contents.length>0,price:rules.shop.price,contents}};
  }
- buy(accountId,id,operationId,expectedPrice=null){return this.access(accountId,id,async(c,day,pin)=>{const receipt=await buySenzuBag(c,{characterId:id,operationId,expectedPrice});return {...await this.read(c,id,day,pin),receipt};});}
+ buy(accountId,id,operationId,expectedPrice=null,offer){return this.access(accountId,id,async(c,day,pin,createdAt)=>{const receipt=await buyDragonOffer(c,{characterId:id,createdAt,day,offer,operationId,expectedPrice});return {...await this.read(c,id,day,pin),receipt};});}
  status(accountId,id){return this.access(accountId,id,(c,day,pin)=>this.read(c,id,day,pin));}
  claim(accountId,id,expectedDay,taskId){
   if(!Number.isInteger(taskId)||taskId<0||taskId>=dailyGoals.length||typeof expectedDay!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(expectedDay))throw Error('invalid_request');
@@ -72,9 +76,10 @@ export class DailyActivityService{
     const qualityId=defaultItemQuality(item?.data);if(!qualityId)throw Error('daily_reward_unavailable');
     await grantItem(c,{characterId:id,revisionId,definitionId:reward.itemId,qualityId,quantity:reward.quantity,capacity:defaultBagCapacity});
    }
-   if(task.reward.coins>0)await changeWallet(c,{characterId:id,currencyId:'dragon_coin',delta:BigInt(task.reward.coins),operationId:randomUUID(),reason:'daily_activity:'+day+':'+taskId});
    const mask=row.claimed_mask|(1<<taskId);
+   if(task.reward.coins>0)await changeWallet(c,{characterId:id,currencyId:'dragon_coin',delta:await dragonReward(c,id,task.reward.coins),operationId:randomUUID(),reason:'daily_activity:'+day+':'+taskId});
    await c.query('UPDATE character_daily_activities SET claimed_mask=$3 WHERE character_id=$1 AND activity_day=$2',[id,day,mask]);
+   if(mask===7)await updateStreak(c,id,day);
    if(mask===7&&rules.completePoints>0)await c.query('INSERT INTO character_daily_activity_totals(character_id,points) VALUES($1,$2) ON CONFLICT(character_id) DO UPDATE SET points=character_daily_activity_totals.points+EXCLUDED.points',[id,rules.completePoints]);
    return this.read(c,id,day,pin);
   });

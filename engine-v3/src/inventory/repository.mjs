@@ -1,9 +1,12 @@
+import {randomInt} from 'node:crypto';
+import {hasFixedAverages} from '../battle/stored-plans.mjs';
+import {rollWeaponAverages} from './plan-rules.mjs';
 import {capsuleItemId} from '../content/storage-rules.mjs';
 import {allocateBagCells,bagOccupancy,fitsBag,isTallItem} from '../client/inventory-view.mjs';
 // Internal helpers. Caller must authorize character and own the transaction.
 // The anchor stays stable while weapons, armour and training outfits reserve the square below it.
 export const defaultBagCapacity=6000;
-export const canSetInventoryUpgrade=definition=>definition?.stackable===false&&!['materiał','uzytkowy','quest','chi','symbol','stroj','esencja','scouter','tytul'].includes(definition.slot);
+export const canSetInventoryUpgrade=definition=>definition?.stackable===false&&!['energia-ki','energia','materiał','uzytkowy','quest','chi','symbol','stroj','esencja','scouter','tytul'].includes(definition.slot);
 async function lockCharacter(c,id){
  const q=await c.query('SELECT id FROM characters WHERE id=$1 FOR UPDATE',[id]);
  if(!q.rowCount)throw Error('Character missing');
@@ -40,6 +43,11 @@ export async function grantItem(c,{characterId,revisionId,definitionId,qualityId
  if(slots.length!==count)throw Error('Inventory full');
  // Allocate the already-validated slots in one statement, preserving result order.
  const {rows:result}=await c.query('INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,bag_slot,upgrade_level) SELECT $1,$2,$3,$4,slot,$6 FROM unnest($5::integer[]) AS s(slot) RETURNING id,bag_slot,quantity',[characterId,definitionId,qualityId,d.stackable?quantity:1,slots,upgradeLevel]);
+ if(hasFixedAverages(definitionId)){
+  const rolls=result.map(({id})=>({id,plans:rollWeaponAverages(()=>randomInt(1000000000)/1000000000)}));
+  await c.query(`UPDATE inventory_items i SET attributes=i.attributes||jsonb_build_object('plans',r.plans)
+    FROM jsonb_to_recordset($1::jsonb) AS r(id uuid,plans jsonb) WHERE i.id=r.id`,[JSON.stringify(rolls)]);
+ }
  result.sort((a,b)=>a.bag_slot-b.bag_slot);
  return result;
 }
@@ -49,7 +57,7 @@ export async function destroyBagItem(c,{characterId,itemId}){
  const {rows:[item]}=await c.query('SELECT quantity,definition_id FROM inventory_items WHERE id=$1 AND character_id=$2 AND bag_slot IS NOT NULL FOR UPDATE',[itemId,characterId]);
  if(!item)throw Error('Item not in bag');
  // Kapsuła CC jest przypisana do postaci, która ją zapłaciła.
- if(item.definition_id===capsuleItemId)throw Error('Item is bound');
+ if(item.definition_id===capsuleItemId||item.definition_id==='kolekcjoner-gwiazd')throw Error('Item is bound');
  if(BigInt(item.quantity)===1n)await c.query('DELETE FROM inventory_items WHERE id=$1',[itemId]);
  else await c.query('UPDATE inventory_items SET quantity=quantity-1 WHERE id=$1',[itemId]);
 }

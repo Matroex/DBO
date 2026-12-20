@@ -46,7 +46,7 @@ export async function claimWorldLoot(pool,{characterId,battleId,sell=[],accountI
    let remaining=item.quantity;
    while(remaining>0){
     const quantity=Math.min(remaining,1000000);
-    items.push(...await grantItem(c,{characterId,revisionId:row.revision_id,definitionId:item.definitionId,qualityId:item.qualityId,quantity,capacity:defaultBagCapacity}));
+    items.push(...await grantItem(c,{characterId,revisionId:row.revision_id,definitionId:item.definitionId,qualityId:item.qualityId,upgradeLevel:item.upgradeLevel??0,quantity,capacity:defaultBagCapacity}));
     remaining-=quantity;
    }
   }

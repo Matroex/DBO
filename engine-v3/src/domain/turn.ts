@@ -17,7 +17,7 @@ export interface Fighter {
  power?:number|null;
  hp:number;ki:number;attack:number;armor:number;speed:number;intelligence:number;kiStat:number;
  techniquePvm:number;techniquePvp:number;techniqueValuePct:number;techniqueDamagePct:number;
- normal:HitInput;technique:HitInput;stunChancePct:number;stunResistancePct:number;
+ normal:HitInput;technique:HitInput;bleedChancePct?:number;stunChancePct:number;stunResistancePct:number;
  bleedTurns:number;bleedDamage:number;stunTurns:number;guardTurns:number;guardReduction:number;
  lastTechniqueRound:Record<string,number>;
  // Premia z przemiany (Kaioken): % do obrażeń przez buffTurns własnych tur; transformUses liczy użycia w tej walce.
@@ -53,8 +53,10 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  if(result.dodged){events.push({kind:'dodge'});return finish();}
  const damage=Math.min(d.hp,result.damage);d.hp-=damage;events.push({kind:tech?'technique':'hit',damage,critical:result.critical});
  if(!tech&&damage>0&&d.hp>0){
- if(move.kind==='stun'&&move.rank>0&&roll(stunChance(move.rank*active.stunPerRankPct+a.stunChancePct,d.stunResistancePct))){d.stunTurns=active.stunRounds;events.push({kind:'stun'});}
- if(move.kind==='bleed'&&move.rank>0&&roll(move.rank*active.bleedPerRankPct)){d.bleedTurns=active.bleedRounds;d.bleedDamage=damage*active.bleedDamagePct/100;events.push({kind:'bleed'});}
+ const stun=move.kind==='stun'&&move.rank>0?move.rank*active.stunPerRankPct+a.stunChancePct:mode==='pvp'?a.stunChancePct:0;
+ if(stun>0&&roll(stunChance(stun,d.stunResistancePct))){d.stunTurns=active.stunRounds;events.push({kind:'stun'});}
+ const bleed=(move.kind==='bleed'?move.rank*active.bleedPerRankPct:0)+(mode==='pvp'?a.bleedChancePct??0:0);
+ if(roll(bleed)){d.bleedTurns=active.bleedRounds;d.bleedDamage=damage*active.bleedDamagePct/100;events.push({kind:'bleed'});}
  }
  return finish();
 }

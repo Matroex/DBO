@@ -2658,6 +2658,7 @@ const DBI_UPGRADE_EXCLUDED=['chi','symbol','stroj','stroj treningowy','esencja',
 function dbiUpgradeExcluded(item){
  const normalize=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pl').trim();
  const slot=normalize(item?.slot),name=normalize(item?.name);
+ if(slot==='zbroja'&&name==='stroj ucznia')return false;
  return DBI_UPGRADE_EXCLUDED.some(x=>slot===x||name===x||name.startsWith(x+' '));
 }
 const DBI_UPGRADE_TIERS=[

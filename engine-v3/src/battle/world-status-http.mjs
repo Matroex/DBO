@@ -19,9 +19,9 @@ export function publicWorldStatus(row,now=Date.now()){
   lootCount:(s.pendingLoot??[]).reduce((sum,item)=>sum+(Number.isSafeInteger(item.quantity)&&item.quantity>0?item.quantity:0),0),
   hero:{hp:s.hero.hp,ki:s.hero.ki,maxHp:s.hero.maxHp,maxKi:s.hero.maxKi,...(Number.isFinite(s.hero.greenUntil)?{greenRemainingMs:Math.max(0,s.hero.greenUntil-s.processedThrough)}:{}),...(s.hero.waveEnabled?{technique:{id:s.hero.techniqueId,remainingMs:Math.max(0,s.hero.nextWaveAt-s.processedThrough)||0}}:{})},
   enemies:s.enemies.map(e=>({id:e.id,slot:e.slot??null,hp:e.hp,maxHp:e.max,...(Number.isFinite(e.stunnedUntil)?{stunRemainingMs:Math.max(0,e.stunnedUntil-s.processedThrough)}:{}),...(Number.isFinite(e.bleedTicks)?{bleedTicks:Math.max(0,e.bleedTicks)}:{}),...(typeof e.name==='string'?{name:e.name}:{}),...(Number.isSafeInteger(e.level)?{level:e.level}:{})})),
-  earnedXp:s.earnedXp??'0',earnedGold:s.earnedGold??'0',lootClaimed:s.lootClaimed===true,pendingLoot:s.status==='finished'?(s.pendingLoot??[]).map((x,index)=>({index,definitionId:x.definitionId,qualityId:x.qualityId,quantity:x.quantity})):[],
+  earnedXp:s.earnedXp??'0',earnedGold:s.earnedGold??'0',lootClaimed:s.lootClaimed===true,pendingLoot:s.status==='finished'?(s.pendingLoot??[]).map((x,index)=>({index,definitionId:x.definitionId,qualityId:x.qualityId,quantity:x.quantity,...x.upgradeLevel!=null&&{upgradeLevel:x.upgradeLevel}})):[],
   // Podgląd dropu w trakcie walki; pendingLoot (do odbioru) pojawia się dopiero po zakończeniu.
-  droppedLoot:row.status==='running'?(s.pendingLoot??[]).map(x=>({definitionId:x.definitionId,qualityId:x.qualityId,quantity:x.quantity})):[]};
+  droppedLoot:row.status==='running'?(s.pendingLoot??[]).map(x=>({definitionId:x.definitionId,qualityId:x.qualityId,quantity:x.quantity,...x.upgradeLevel!=null&&{upgradeLevel:x.upgradeLevel}})):[]};
 }
 export async function enrichWorldLoot(pool,row,status){
  const items=[...status?.pendingLoot??[],...status?.droppedLoot??[]];

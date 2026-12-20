@@ -1,9 +1,10 @@
+import {shopTooltip,titleId} from '../character/dragon-shop.mjs';
 import {loadUsableRules} from '../content/usable-rules.mjs';
 import {openUsableItem,canOpenItem,operationPattern} from './usable-items.mjs';
 import {settleSpiritJob} from '../character/spirit-session.mjs';
 import {defaultBagCapacity,listInventory,moveBagItem,destroyBagItem,restackBag} from './repository.mjs';
 import {equipItem,unequipItem} from './equipment.mjs';
-import {itemTooltipView,loadItemViewRules} from './item-view.mjs';
+import {itemDefinitionView,itemTooltipView,loadItemViewRules} from './item-view.mjs';
 import {itemCategories} from '../client/item-categories.mjs';
 
 const uuid='[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
@@ -90,7 +91,9 @@ export function inventoryHandler(auth,pool){
     const d=byId.get(item.definition_id);
     if(d){
      const usable=d.slot==='tytul'||canOpenItem(item.definition_id,usableRules);
-     item.definition={usable,category:d.category,name:d.name,slot:d.slot,stackable:d.stackable,requiredLevel:d.requiredLevel??1,requiredRace:d.requiredRace??null,...(d.requiredRaces?{requiredRaces:d.requiredRaces}:{}),image:typeof d.image==='string'?d.image:null,description:typeof d.description==='string'?d.description:''};
+     item.definition=itemDefinitionView(d,{usable,category:d.category},item);
+     const description=shopTooltip(item.definition_id)??item.definition.description;
+     item.definition.description=[description,(item.attributes?.dragonBound||item.definition_id===titleId)?'Przypisano do postaci.':''].filter(Boolean).join(' ');
      item.definition.categories=itemCategories(item.definition_id,item.definition);
      const view=itemTooltipView(rules,item,d);
      if(view)item.view=view;

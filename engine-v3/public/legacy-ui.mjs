@@ -1,11 +1,11 @@
 import {allowedItemRaces} from './item-categories.mjs';
 import {displayNumber} from './display-number.mjs';
-import {itemCategoryLabels} from './item-categories.mjs';
+import {kiImage,itemCategoryLabels} from './item-categories.mjs';
 // Wspólne elementy interfejsu przedmiotów z gałęzi main (js/app.js): dymek przedmiotu,
-// menu kontekstowe, grafika z efektem +8/+9 i opisy bonusów planów, czipów oraz znaków.
+// menu kontekstowe, grafika z ramką jakości i efektami od +6 i opisy bonusów planów, czipów oraz znaków.
 // Dane liczy serwer Engine v3 (inventory item.view); ten moduł jedynie je wyświetla.
-export const QUALITY=['Pospolity','Zwyczajny','Rzadki','Epicki','Legendarny'];
-const QUALITY_IDS=['common','uncommon','rare','epic','legendary'];
+export const QUALITY=['Pospolity','Zwyczajny','Rzadki','Epicki','Legendarny','Mityczny','Uśpiony'];
+const QUALITY_IDS=['common','uncommon','rare','epic','legendary','mythic','dormant'];
 export const qualityIndex=id=>Math.max(0,QUALITY_IDS.indexOf(id));
 export const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const RACES={'demon-mrozu':'Demon Mrozu',nameczanin:'Nameczanin',ziemianin:'Ziemianin',saiyan:'Saiyan',human:'Ziemianin',earthling:'Ziemianin',namekian:'Nameczanin',majin:'Majin',frost:'Demon Mrozu',frostDemon:'Demon Mrozu'};
@@ -88,21 +88,31 @@ export function artSource(path){
  const version=path==='assets/items/magiczna-chmurka.png'?'?v=2':'';
  return '/engine-art/'+path.slice(7)+version;
 }
-// dbiItemArt z main: obraz przedmiotu, a dla +8/+9 animowany połysk.
+// Wyjątki spoza slotów sprzętu obecne w katalogu kowala.
+const smithExtras=new Set(['george','george-plus','high-tower-chest']);
+const gearSlots=new Set(['bron','zbroja','opaska','pas','rekawice','kolczyki','pierscien','naszyjnik','buty']);
 // Przedmioty z opcją „Otwórz”/„Użyj”/„Odblokuj”: fasolki się używa, skrzynie, sakwy i torebki otwiera, tytuły odblokowuje.
-export const isOpenable=row=>!!row.definition?.usable||row.definition?.slot==='uzytkowy';
-export const useVerb=row=>row.definition_id==='miniaturowe-smocze-kule'||String(row.definition_id).startsWith('zen-bean-')?'Użyj':row.definition?.slot==='tytul'?'Odblokuj':'Otwórz';
+export const isOpenable=row=>!!row.definition?.usable||(!['smocze-zyczenie','ki-siphon'].includes(row.definition_id)&&row.definition?.slot==='uzytkowy');
+export const useVerb=row=>['podreczny-smoczy-radar','wzmocniony-radar','esencja-zenkai','sakiewka-mr-satana','kadzidlo-mistrza-roshi'].includes(row.definition_id)||row.definition_id==='miniaturowe-smocze-kule'||String(row.definition_id).startsWith('zen-bean-')?'Użyj':row.definition?.slot==='tytul'?'Odblokuj':'Otwórz';
 export function itemArtMarkup(row){
- const d=row?.definition??row??{},src=artSource(d.image);
+ const d=row?.definition??row??{},src=artSource(d.slot==='energia-ki'&&row?.quality_id?kiImage(d.image,row.quality_id):d.image);
  const extra=row?.definition_id==='starter-black-boots'?' dbi-white-boots-art':row?.definition_id==='starter-blue-kimono'?' dbi-white-kimono-art':'';
  const art=src?`<img class="dbi-item-image${extra}" src="${esc(src)}" alt="" draggable="false">`:esc((d.name??'').slice(0,2));
+ const plus=d.slot==='materiał'&&d.name?.endsWith(' +')?'<i class="material-plus" aria-hidden="true">+</i>':'';
  const lvl=Number(row?.upgrade_level||0);
- if(lvl!==8&&lvl!==9)return art;
- return `<span class="dbi-enhance-glow dbi-enhance-${lvl}">${art}<i class="dbi-enhance-stars" aria-hidden="true"></i></span>`;
+ if(d.slot!=='energia-ki'&&!gearSlots.has(d.slot)&&!smithExtras.has(row?.definition_id)&&!(row?.quality_id&&!d.slot)&&!lvl)return art+plus;
+ const rim=`<i class="dbi-rim rim-${qualityIndex(row?.quality_id)}" aria-hidden="true"></i>`;
+ if(!src||!Number.isInteger(lvl)||lvl<6)return art+rim+plus;
+ const tier=Math.min(9,lvl);
+ let seed=0;
+ for(const ch of String(row?.id??row?.definition_id??src))seed=(seed*31+ch.charCodeAt(0))%4000;
+
+ return `<span class="dbi-enhance-glow dbi-enhance-${tier}" style="--art-mask:url(${esc(src)});--phase:-${seed}ms">${art}<dbi-sparks aria-hidden="true" data-tier="${tier}" data-seed="${seed}"></dbi-sparks></span>${rim}${plus}`;
 }
 const isMaterialSlot=slot=>slot==='materiał'||slot==='quest'||slot==='uzytkowy';
 export function tooltipMarkup(row,{level=1}={}){
  const d=row.definition??{},qi=qualityIndex(row.quality_id),q=QUALITY[qi],view=row.view;
+ if(d.slot==='energia-ki')return `<div class="tip-name quality-text-${qi}">${esc(d.name)}</div><div class="tip-icon">${itemArtMarkup(row)}</div><div class="tip-bottom"><span>Energia KI</span><strong class="quality-text-${qi}">${q.toUpperCase()}</strong></div>`;
  const categories=(d.categories??[]).map(id=>itemCategoryLabels[id]).filter(Boolean);
  const categoryLine=categories.length?'<div class="tip-level">'+esc(categories.join(' / '))+'</div>':'';
  const usable=!!d.usable||d.slot==='uzytkowy'||d.slot==='tytul';
@@ -126,11 +136,15 @@ export function tooltipMarkup(row,{level=1}={}){
  if(n('moveSpeedPct'))stats.push('Szybkość ruchu +'+displayNumber(n('moveSpeedPct'))+'%');
  if(n('trainingBaseBonusPercent'))stats.push('+'+displayNumber(n('trainingBaseBonusPercent'))+'% do bazowej wartości treningu');
  if(n('monsterDamageReductionPct'))stats.push('−'+displayNumber(n('monsterDamageReductionPct'))+'% otrzymywanych obrażeń w walce z potworami');
+ if(view.pvpWeapon||/^pvp-(?:(?:saiyan|ziemianin)-)?\d+-(naszyjnik|kolczyki|pierscien|zbroja|rekawice|pas|opaska|buty)$/.test(row.definition_id)){
+  const labels={extraTechniqueReductionPct:'Dodatkowa redukcja obrażeń technik',endurancePct:'Wytrzymałość',damageReductionPct:'Redukcja obrażeń',allRaceDamagePct:'Silny przeciwko wszystkim rasom',stunChance:'Szansa na ogłuszenie'};
+  for(const [key,value] of Object.entries(s))if(key!=='trainingBaseBonusPercent')stats.push((labels[key]??PLAN_DEFS[key]?.[0]??key)+' +'+displayNumber(value)+'%');
+ }
  const displayed=(view.planBonuses??[]).flatMap(entry=>entry[0]==='averageDamagePair'?[[AVERAGE_KEYS[0],entry[1],0],[AVERAGE_KEYS[1],entry[2],0]]:[entry]);
  const planLines=displayed.map(entry=>{const [key,value,pvp]=entry;const def=PLAN_DEFS[key];
   const maximum=!!def&&value===def[2]&&(key!=='attackPair'&&key!=='essenceAttackPair'||pvp===planPvp(key,value));
   return {text:planLabel(entry),maximum,negative:AVERAGE_KEYS.includes(key)&&value<0};});
- if(view.reinforced)planLines.unshift({text:'+5 do wszystkich statystyk · Plany wzmocnień',maximum:false});
+ if(view.reinforced)planLines.splice(displayed[0]?.[0]==='averageDamagePct'?2:0,0,{text:'+5 do wszystkich statystyk · Plany wzmocnień',maximum:false});
  const lines=(view.signBonuses?view.signBonuses.map(b=>(SIGN_LABELS[b.key]??('+{v} '+b.key)).replaceAll('{v}',displayNumber(b.value))):stats).map(t=>`<div>${esc(t)}</div>`);
  for(const {text,maximum,negative} of planLines)lines.push(`<div style="color:${negative?'#ff626c':maximum?'#598cff':'#a7ddff'} !important">${esc(text)}</div>`);
  const required=Number(d.requiredLevel)||1,locked=level<required;
@@ -179,3 +193,208 @@ export function itemActions(event,row,{open,destroy,equip}){
  document.body.append(menu);positionPopup(menu,event.clientX,event.clientY);
 }
 document.addEventListener('pointerdown',event=>{const menu=document.getElementById('itemActions');if(menu&&!menu.contains(event.target))menu.remove();});
+
+// Wspólny zegar dla widocznych ikon. Krzywa CSS ease-in-out (0.42,0,0.58,1).
+const sparkEase=Float32Array.from({length:1001},(_,ms)=>{
+ let lo=0,hi=1;
+ for(let i=0;i<16;i++){
+  const t=(lo+hi)/2;
+  if(t*(1.26+t*(-.78+.52*t))<ms/1000)lo=t;else hi=t;
+ }
+ return lo*lo*(3-2*lo);
+});
+const sparkPositions=Array.from({length:6},(_,i)=>{
+ const a=i*2.39-.89;
+ return [Math.round(5000+3200*Math.cos(a))/10000,Math.round(5000+3200*Math.sin(a))/10000];
+});
+function sparkTexture(gold,diameter){
+ const image=document.createElement('canvas');
+ image.width=image.height=diameter;
+ const ctx=image.getContext('2d');
+ ctx.scale(diameter/64,diameter/64);
+ const glow=ctx.createRadialGradient(32,32,0,32,32,32);
+ glow.addColorStop(0,gold?'#fff5b5':'#ecf9ff');
+ glow.addColorStop(.34,gold?'#ffb626a6':'#bce3ffa6');
+ glow.addColorStop(1,gold?'#ffb62600':'#bce3ff00');
+ ctx.fillStyle=glow;ctx.fillRect(0,0,64,64);
+ ctx.translate(3.84,3.84);ctx.scale(.5632,.5632);
+ ctx.fillStyle='white';ctx.fill(new Path2D('M50 0L60 39 96 50 60 60 50 100 40 60 4 50 40 39Z'));
+ return image;
+}
+// W głównym ekwipunku przechowujemy fazy poświaty tylko dla widocznych, statycznych ikon.
+const maxLayerBytes=32*1024*1024;
+let usedLayerBytes=0;
+function equipmentLayers(node,image){
+ const {width:w,height:h}=node.ctx.canvas;
+ if(!w||!h||w*h>65536||!image.naturalWidth||!image.naturalHeight)return null;
+ const steps=[2,4,4,6][node.tier],bytes=w*h*(4*(steps+2)+1);
+ if(usedLayerBytes+bytes>maxLayerBytes)return null;
+ const layer=()=>{
+  const canvas=document.createElement('canvas');
+  canvas.width=w;canvas.height=h;
+  return canvas.getContext('2d',{willReadFrequently:true});
+ };
+ const base=layer();
+ if(!base||!('filter' in base))return null;
+ const scale=Math.min(w/image.naturalWidth,h/image.naturalHeight);
+ const iw=image.naturalWidth*scale,ih=image.naturalHeight*scale;
+ base.imageSmoothingQuality='medium';
+ base.drawImage(image,(w-iw)/2,(h-ih)/2,iw,ih);
+ const frames=[];
+ const ctx=layer();
+ if(!ctx)return null;
+ const color=node.color?'255,182,38':'188,227,255';
+ for(let i=0;i<=steps;i++){
+  ctx.clearRect(0,0,w,h);
+  const radius=(2+i/2)*devicePixelRatio,opacity=node.power*(.58+.42*i/steps);
+  ctx.filter=`drop-shadow(0 0 ${radius}px rgba(${color},${opacity}))`;
+  ctx.drawImage(base.canvas,0,0);
+  frames.push(new Uint32Array(ctx.getImageData(0,0,w,h).data.buffer));
+ }
+ // Taki sam gradient 116° i szerokość 320% jak w dbi-polish.
+ const angle=26*Math.PI/180,dx=Math.cos(angle),dy=Math.sin(angle);
+ const half=(3.2*w*dx+h*dy)*.05;
+ const pixels=base.getImageData(0,0,w,h),alpha=new Uint8Array(w*h);
+ for(let i=0;i<alpha.length;i++)alpha[i]=pixels.data[4*i+3];
+ usedLayerBytes+=bytes;
+ return {bytes,frames,out:new Uint32Array(pixels.data.buffer),pixels,alpha,half:half/dx,slope:dy/dx};
+}
+function drawEquipment(node,phase){
+ const {ctx,layers:{frames,pixels,alpha,half,slope,out}}=node;
+ const index=sparkEase[Math.round(Math.abs(phase-2000)/2)]*(frames.length-1);
+ const lower=Math.floor(index),mix=index-lower,prev=frames[lower],next=frames[lower+1]||prev;
+ const weight=Math.round(mix*256);
+ // Dwa kanały naraz. Wagi sumują się do 256, zaokrąglamy przed przesunięciem.
+ const mask=0xff00ff;
+ for(let i=0;i<out.length;i++){
+  const p=prev[i],q=next[i];
+  const rb0=p&mask,ga0=p>>>8&mask;
+  const rb=((rb0<<8)+Math.imul((q&mask)-rb0,weight)+0x800080)>>>8;
+  const ga=(ga0<<8)+Math.imul((q>>>8&mask)-ga0,weight)+0x800080;
+  out[i]=(rb&mask)|(ga&0xff00ff00);
+ }
+ // Rysuj tylko piksele w obrębie przesuwającego się refleksu.
+ const {width:w,height:h}=pixels;
+ const center=w*(2.2*phase/3120-.6)-.5;
+ const r=node.color?255:236,g=node.color?245:249,b=node.color?181:255;
+ if(phase<3120)for(let y=0;y<h;y++){
+  const x0=center-(y+.5-h/2)*slope;
+  const end=Math.min(w,x0+half);
+  for(let x=Math.max(0,Math.ceil(x0-half));x<end;x++){
+   const i=y*w+x;
+   if(!alpha[i])continue;
+   const light=alpha[i]*node.power*.8*(1-Math.abs(x-x0)/half);
+   const pixel=out[i],a=pixel>>>24,sum=a+(255-a)*light/255,f=light/sum;
+   const red=pixel&255,green=(pixel>>>8)&255,blue=(pixel>>>16)&255;
+   out[i]=(red+(r-red)*f+.5)|((green+(g-green)*f+.5)<<8)|((blue+(b-blue)*f+.5)<<16)|((sum+.5)<<24);
+  }
+ }
+ ctx.putImageData(pixels,0,0);
+}
+if(globalThis.customElements&&!customElements.get('dbi-sparks')){
+ const visible=new Set(),textures=[[],[]],reduce=matchMedia('(prefers-reduced-motion: reduce)');
+ let raf=0;
+ function tick(time){
+  raf=0;
+  if(reduce.matches||!visible.size)return;
+  // Po zmianie strony plecaka przygotowuj warstwy partiami. Reszta nadal animuje się w CSS.
+  const prepareUntil=performance.now()+3;
+  for(const node of visible){
+   if(!node.cacheable||node.attempted||!node.size||!node.image.complete)continue;
+   node.prepare();
+   if(performance.now()>=prepareUntil)break;
+  }
+  for(const node of visible)node.draw(time);
+  raf=requestAnimationFrame(tick);
+ }
+ function schedule(){
+  if(!raf&&visible.size&&!reduce.matches)raf=requestAnimationFrame(tick);
+ }
+ reduce.addEventListener('change',schedule);
+ const visibility=new IntersectionObserver(entries=>{
+  for(const {target,isIntersecting} of entries){
+   if(target.isConnected&&isIntersecting){
+    if(target.layers&&target.pausedAt!=null){
+     target.start+=performance.now()-target.pausedAt;
+     target.pausedAt=null;
+    }else if(!target.layers)target.start=null;
+    visible.add(target);
+   }else{
+    if(visible.delete(target))target.pausedAt=performance.now();
+   }
+   target.parentElement?.classList.toggle('dbi-offscreen',!isIntersecting);
+  }
+  schedule();
+ });
+ // Tekstura jest wspólna dla iskier tego samego koloru i rozmiaru.
+ const box=globalThis.ResizeObserverEntry&&'devicePixelContentBoxSize' in ResizeObserverEntry.prototype
+  ?'device-pixel-content-box':'content-box';
+ const resize=new ResizeObserver(entries=>{
+  for(const {target,contentRect:{width,height}} of entries){
+   if(!width||!height||!target.isConnected)continue;
+   const scale=devicePixelRatio;
+   target.releaseLayers();
+   target.ctx.canvas.width=Math.round(width*scale);
+   target.ctx.canvas.height=Math.round(height*scale);
+   target.size=Math.min(width*.18,15)*scale;
+   const pixels=Math.max(1,Math.round(target.size));
+   target.sprite=textures[target.color][pixels]??=sparkTexture(target.color,pixels);
+  }
+ });
+ customElements.define('dbi-sparks',class extends HTMLElement{
+  connectedCallback(){
+   const tier=Number(this.dataset.tier)-6;
+   if(!Number.isInteger(tier)||tier<0||tier>3)return;
+   this.tier=tier;
+   this.count=[2,4,3,6][tier];
+   this.power=[.44,.77,.62,1][tier];
+   this.color=tier>=2?1:0;
+   const canvas=document.createElement('canvas');
+   this.image=this.parentElement.querySelector('img');
+   this.cacheable=Boolean(this.closest('#items,#equippedItems')&&
+    this.image?.matches('img[src$=".png"]:not(.dbi-white-boots-art,.dbi-white-kimono-art)'));
+   this.ctx=canvas.getContext('2d',{willReadFrequently:this.cacheable});
+   if(!this.ctx)return;
+   this.replaceChildren(canvas);
+   this.pausedAt=null;
+   resize.observe(this,{box});visibility.observe(this);
+  }
+  releaseLayers(){
+   if(this.layers)usedLayerBytes-=this.layers.bytes;
+   this.layers=null;
+   this.attempted=false;
+   this.parentElement?.classList.remove('dbi-cached');
+  }
+  disconnectedCallback(){
+   this.releaseLayers();
+   resize.unobserve(this);visibility.unobserve(this);visible.delete(this);
+  }
+  prepare(){
+   this.attempted=true;
+   // Przy braku obsługi filtra lub odczytu pikseli pozostaje dotychczasowy efekt CSS.
+   try{this.layers=equipmentLayers(this,this.image);}catch{this.layers=null;}
+   this.parentElement.classList.toggle('dbi-cached',!!this.layers);
+  }
+  draw(time){
+   const {ctx,size,power}=this,{width,height}=ctx.canvas;
+   if(!size)return;
+   // Po przewinięciu wróć do fazy zatrzymanej aury. Odczyt tylko przy wejściu w widok.
+   if(this.start===null&&this.layers)this.start=time-Number(this.dataset.seed);
+   if(this.start===null){
+    const aura=this.parentElement.querySelector('img')?.getAnimations().find(a=>a.animationName==='dbi-aura');
+    this.start=time-(aura?.currentTime??0)-Number(this.dataset.seed);
+   }
+   if(this.layers)drawEquipment(this,(time-this.start+4000)%4000);
+   else ctx.clearRect(0,0,width,height);
+   for(let i=0;i<this.count;i++){
+    // Cykl 2 s, kolejne iskry co 762 ms. Pod koniec (99–100%) iskra jest niewidoczna.
+    const ms=(Math.round(time-this.start)+762*i+2000)%2000;
+    if(ms>=1980)continue;
+    const rise=ms<1000,e=sparkEase[rise?ms:Math.round((1980-ms)/.98)];
+    const [x,y]=sparkPositions[i],d=size*(.1+(.45+.45*power)*e);
+    ctx.globalAlpha=(.56+.44*power)*e;
+    ctx.drawImage(this.sprite,x*width-d/2,y*height+(rise?1:-1)*size*.5*(1-e)-d/2,d,d);
+   }
+  }
+ });
+}

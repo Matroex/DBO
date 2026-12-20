@@ -9,7 +9,8 @@ export function validateItemScalingRules(input:unknown):ItemScalingRules{
  return {qualityMultipliers:[...q],flatGrowth:read('flatGrowth',1,100),percentTarget:read('percentTarget',0,100),percentTargetLevel:read('percentTargetLevel',1,100, true),maxUpgrade:read('maxUpgrade',1,100,true)};
 }
 const flat=new Set(['attack','attackMin','attackMax','defense','hp','maxHp','health','ki','maxKi','mana','damage','bonusDamage','physicalAttack','physicalAttackPower','attackPower','techniqueAttack','techniqueAttackMin','techniqueAttackMax','techniquePower','kiPoints','maxMp']);
-const percent=new Set(['maxHpPct','hpPct','defensePct','attackValuePct','techniqueValuePct','averageDamagePct','averageTechniqueDamagePct','techniqueDamageBonusPct','allStatsPct','maxKiPct','particleDoubleChancePct','particleTripleChancePct','attackSpeedPct','moveSpeedPct','critChance','criticalChance','critDamage','criticalDamage','techniqueCritChance','techCritChance','techniqueCritDamage','techCritDamage','armorPenetration','enemyArmorReduction','bleedChance','stunChance','dodgeChance','criticalDamageReduction','stunResistance','faintResistance','expBonusPct','experienceBonusPct','doubleMobDropChance','doubleBossRewardsChance','goldBonusPct','battleGoldBonusPct','monsterDamageReductionPct']);
+const explicitGrowth=new Set(['extraTechniqueReductionPct','endurancePct','trainingBaseBonusPercent','trainingResultPct','upgradeChancePct']);
+const percent=new Set(['damageReductionPct','allRaceDamagePct','maxHpPct','hpPct','defensePct','attackValuePct','techniqueValuePct','averageDamagePct','averageTechniqueDamagePct','techniqueDamageBonusPct','allStatsPct','maxKiPct','particleDoubleChancePct','particleTripleChancePct','attackSpeedPct','moveSpeedPct','critChance','criticalChance','critDamage','criticalDamage','techniqueCritChance','techCritChance','techniqueCritDamage','techCritDamage','armorPenetration','enemyArmorReduction','bleedChance','stunChance','dodgeChance','criticalDamageReduction','stunResistance','faintResistance','expBonusPct','experienceBonusPct','doubleMobDropChance','doubleBossRewardsChance','goldBonusPct','battleGoldBonusPct','monsterDamageReductionPct']);
 export function enhancedFlat(r:ItemScalingRules,value:number,level:number){
  let result=value;
  for(let i=0;i<level&&result<Number.MAX_SAFE_INTEGER;i++){
@@ -50,7 +51,7 @@ export function validateGrowth(input:unknown):ItemGrowth|undefined{
  }
  return out;
 }
-export function isEndlessEquipment(id:string){return id.startsWith('royal-500-')||id.startsWith('earth-500-');}
+export function isEndlessEquipment(id:string){return id.startsWith('pvp-')||id.startsWith('royal-500-')||id.startsWith('earth-500-');}
 export function scaleItem(r:ItemScalingRules,base:BonusMap,quality:number,level:number,equippable:boolean,upgradeEligible:boolean,inheritance:BonusMap={},endless=false,growth?:ItemGrowth):BonusMap{
  if(!Number.isInteger(quality)||quality<0||quality>=r.qualityMultipliers.length||!Number.isInteger(level)||level<0||level>(endless?2147483647:r.maxUpgrade))throw Error('Invalid item grade');
  const values={...validateBonusMap(base)};
@@ -59,7 +60,7 @@ export function scaleItem(r:ItemScalingRules,base:BonusMap,quality:number,level:
  if(!(equippable&&multiplier>1)&&!(level>0&&upgradeEligible))return values;
  const round=(n:number)=>multiplier===1?n:Math.round(n*multiplier*100)/100;
  for(const [key,value] of Object.entries(values)){
- const rule=percent.has(key)?(growth?.keys?.[key]??growth?.default):undefined;
+ const rule=percent.has(key)||explicitGrowth.has(key)?(growth?.keys?.[key]??growth?.default):undefined;
  // Stały przyrost na poziom działa też od wartości ujemnej (np. -10% ruchu maleje do 0% i dalej rośnie).
  if(rule?.perLevel!==undefined){const grown=value+rule.perLevel*level;values[key]=grown>0?round(grown):grown;continue;}
  if(value<=0)continue;

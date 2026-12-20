@@ -53,7 +53,7 @@
  .inv-cell.has-item:has(.dbi-white-boots-art),.inv-cell.has-item:has(.dbi-white-kimono-art){overflow:hidden}
  .inv-cell.has-item .dbi-white-boots-art{transform:none!important;width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;object-fit:contain!important;object-position:center}
  .inv-cell.has-item.inv-tall .dbi-white-kimono-art{transform:scale(1.28);transform-origin:center center;object-fit:contain}
- .dbi-enhance-glow{--dbi-shine:#dfe9f5;--dbi-light:rgba(223,233,245,.9);display:flex;align-items:center;justify-content:center;position:relative;width:100%;height:100%;min-width:0;min-height:0;isolation:isolate;overflow:hidden;pointer-events:none}
+ .dbi-enhance-glow{display:flex;align-items:center;justify-content:center;position:relative;width:100%;height:100%;min-width:0;min-height:0;isolation:isolate;overflow:hidden;pointer-events:none}
  /* Efekt musi pokrywać cały obszar przydzielony przedmiotowi w siatce,
     niezależnie od rozmiaru samego obrazka PNG. Dotyczy 1x1 i 1x2. */
  .inv-cell.has-item:has(.dbi-enhance-glow){position:relative;overflow:hidden;isolation:isolate}
@@ -85,17 +85,7 @@
  .inv-cell.has-item .dbi-enhance-glow>.dbi-item-image{
    width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;
  }
- .dbi-enhance-9{--dbi-shine:#ffe08a;--dbi-light:rgba(255,200,49,.95)}
- .dbi-enhance-glow>.dbi-item-image{position:relative;z-index:1;max-width:100%;max-height:100%;object-fit:contain}
- .dbi-enhance-glow:before{content:"";position:absolute;z-index:2;left:-70%;top:0;width:65%;height:100%;background:linear-gradient(90deg,transparent 0%,var(--dbi-light) 40%,rgba(255,255,255,.85) 50%,var(--dbi-light) 60%,transparent 100%);transform:skewX(-17deg);animation:dbi-enhance-sweep 3.4s ease-in-out infinite;mix-blend-mode:screen;pointer-events:none}
- .dbi-enhance-glow:after,.dbi-enhance-stars:before,.dbi-enhance-stars:after{content:"✦";position:absolute;z-index:3;color:var(--dbi-shine);font-size:clamp(8px,1.1vw,16px);line-height:1;text-shadow:0 0 5px var(--dbi-shine),0 0 12px var(--dbi-shine);animation:dbi-enhance-twinkle 2.1s ease-in-out infinite alternate}
- .dbi-enhance-glow:after{left:10%;top:15%}
- .dbi-enhance-stars{position:absolute;inset:0;z-index:3;pointer-events:none}
- .dbi-enhance-stars:before{right:9%;top:30%;animation-delay:-.8s}
- .dbi-enhance-stars:after{left:28%;bottom:7%;animation-delay:-1.4s}
- @keyframes dbi-enhance-sweep{0%,25%{left:-70%;opacity:0}40%{opacity:.85}65%,100%{left:110%;opacity:0}}
- @keyframes dbi-enhance-twinkle{0%{opacity:.2;transform:scale(.55) rotate(-25deg)}100%{opacity:1;transform:scale(1.25) rotate(25deg)}}
- @media(prefers-reduced-motion:reduce){.dbi-enhance-glow:before,.dbi-enhance-glow:after,.dbi-enhance-stars:before,.dbi-enhance-stars:after{animation:none}.dbi-enhance-glow:before{display:none}}
+
 #itemTooltip.dbi-level-locked{border-color:#a52b2b!important;box-shadow:0 0 0 1px #5f1515,0 8px 22px rgba(0,0,0,.7)!important;color:#ed4949!important}#itemTooltip.dbi-level-locked .tip-name,#itemTooltip.dbi-level-locked .tip-level,#itemTooltip.dbi-level-locked .tip-stats,#itemTooltip.dbi-level-locked .tip-stats div,#itemTooltip.dbi-level-locked .tip-bottom,#itemTooltip.dbi-level-locked .tip-bottom *{color:#ed4949!important}#itemTooltip.dbi-level-locked .tip-name *,#itemTooltip.dbi-level-locked .tip-stats *,#itemTooltip.dbi-level-locked .tip-level *{color:#ed4949!important}#itemTooltip.dbi-level-locked .tip-stats,#itemTooltip.dbi-level-locked .tip-bottom{border-color:#8d2929!important}#itemTooltip.dbi-level-locked hr{border-color:#8d2929!important;background-color:#8d2929!important}
 .inv-grid .inv-cell[data-reinforcement-target="valid"]{--dbi-plan-glow:#5dff8b}
 .inv-grid .inv-cell[data-reinforcement-target="invalid"]{--dbi-plan-glow:#ff626c}
@@ -525,3 +515,94 @@ dialog.tower-climb .tower-keys{display:grid;grid-template-columns:1fr 1fr 1fr;ga
 dialog.tower-climb button{width:100%;min-height:44px;font:700 15px Georgia,serif;color:#fff4dc;background:linear-gradient(#a87a2e,#725017);border:1px solid #e7bc60;border-radius:5px;cursor:pointer;user-select:none}
 dialog.tower-climb button:active{filter:brightness(1.25)}
 dialog.tower-climb button[data-close]{background:linear-gradient(#254558,#132a3c);border-color:#5ca2bc}
+
+.item-tooltip .tip-icon:has(>.material-plus){position:relative;width:fit-content;margin-inline:auto}
+i.material-plus{
+ position:absolute;top:0;right:2px;z-index:3;pointer-events:none;
+ font:900 16px/1 Arial,sans-serif;color:#c2c2c2;
+ text-shadow:1px 0 #111,-1px 0 #111,0 1px #111,0 -1px #111;
+}
+
+.eq-right .inv-grid>.inv-cell.inv-tall.has-item:has(img[src*="/items/pvp-"][src$="-zbroja.png"]){padding:0}
+.dbi-upgrade-mat-tile:has(>.material-plus){position:relative}
+
+/* Ramka jest nieruchoma. Nakładki nie przechwytują kliknięć ani przeciągania. */
+:where(.inv-cell,.eq-slot,.market-art,.market-grid-item,.engine-cell,.world-loot-tile,.tip-icon,.dbi-upgrade-float,.dbi-smith-quality-target):has(.dbi-rim){position:relative}
+:is(.inv-cell,.eq-slot,.market-grid-item,.engine-cell):has(.dbi-rim):not(:hover,.selected-upgrade,.sell-selected,[aria-pressed=true]){
+ border-color:transparent!important;
+}
+.item-tooltip .tip-icon:has(.dbi-rim){width:86px;height:86px;margin-inline:auto}
+/* W podglądzie sprzedaży ramka i maska obejmują tylko ikonę. */
+.market-picker-item .tip-icon:has(.dbi-rim){
+ width:65px;height:65px;margin-inline:auto;grid-template:minmax(0,1fr) / minmax(0,1fr);
+}
+.market-picker-item .tip-icon:has(.dbi-rim) img{width:100%;height:100%;object-fit:contain}
+/* Stare złote podświetlenie zajętego pola nie oznacza jakości. */
+#game .eq-slot.occupied:has(.dbi-rim):not(.active,.drop-target,.drop-invalid),
+.dbi-market :is(.market-art,.market-grid-item):has(.dbi-rim):not([aria-pressed=true]){
+ border-color:transparent!important;
+ box-shadow:none;
+}
+#game .eq-slot.occupied:has(.dbi-rim):is(:hover,:focus-visible),
+.dbi-market :is(.market-art,.market-grid-item):has(.dbi-rim):is(:hover,:focus-visible){
+ outline:1px solid #ffcf80;outline-offset:1px;
+}
+.item-tooltip .tip-icon:has(.dbi-rim) .dbi-item-image{max-width:100%;max-height:100%;object-fit:contain}
+i.dbi-rim{
+ display:block;position:absolute;inset:0;pointer-events:none;z-index:2;
+ background:var(--rim) center/100% 100% no-repeat;
+}
+.rim-0{--rim:url('/engine-art/ui/filigran-0.png');--tall-rim:url('/engine-art/ui/filigran-0-tall.png')}
+.rim-1{--rim:url('/engine-art/ui/filigran-1.png');--tall-rim:url('/engine-art/ui/filigran-1-tall.png')}
+.rim-2{--rim:url('/engine-art/ui/filigran-2.png');--tall-rim:url('/engine-art/ui/filigran-2-tall.png')}
+.rim-3{--rim:url('/engine-art/ui/filigran-3.png');--tall-rim:url('/engine-art/ui/filigran-3-tall.png')}
+.rim-4{--rim:url('/engine-art/ui/filigran-4.png');--tall-rim:url('/engine-art/ui/filigran-4-tall.png')}
+:is(.inv-tall,.profile-eq-slot[data-slot="bron"],.profile-eq-slot[data-slot="zbroja"]) i.dbi-rim{background-image:var(--tall-rim)}
+.dbi-enhance-glow{--shine:#bce3ff;--light:#ecf9ff;--power:.44;--bloom:3px}
+.dbi-enhance-7{--power:.77;--bloom:4px}
+.dbi-enhance-8,.dbi-enhance-9{--shine:#ffb626;--light:#fff5b5;--power:.62;--bloom:4px}
+.dbi-enhance-9{--power:1;--bloom:5px}
+.dbi-enhance-glow>.dbi-item-image{
+ position:relative;max-width:100%;max-height:100%;object-fit:contain;
+ animation:dbi-aura 4s ease-in-out var(--phase) infinite;
+}
+.dbi-enhance-glow::before{
+ content:"";position:absolute;inset:0;z-index:1;mask:var(--art-mask) center/contain no-repeat;
+ background:linear-gradient(116deg,transparent 45%,var(--light) 50%,transparent 55%) 100% center/320% 100% no-repeat;
+ opacity:calc(.8 * var(--power));animation:dbi-polish 4s linear var(--phase) infinite;
+}
+.dbi-enhance-glow dbi-sparks{position:absolute;inset:0;z-index:1;pointer-events:none}
+.dbi-enhance-glow dbi-sparks canvas{display:block;width:100%;height:100%;pointer-events:none}
+.dbi-enhance-glow.dbi-offscreen>img,.dbi-enhance-glow.dbi-offscreen::before{animation-play-state:paused!important}
+@keyframes dbi-polish{0%{background-position:100% center}78%,100%{background-position:0 center}}
+@keyframes dbi-aura{
+ 0%,100%{filter:drop-shadow(0 0 var(--bloom) color-mix(in srgb,var(--shine) calc(100% * var(--power)),transparent))}
+ 50%{filter:drop-shadow(0 0 2px color-mix(in srgb,var(--shine) calc(58% * var(--power)),transparent))}
+}
+@media(prefers-reduced-motion:reduce){
+ .dbi-enhance-glow>.dbi-item-image{animation:none;filter:drop-shadow(0 0 var(--bloom) var(--shine))}
+ .dbi-enhance-glow::before,dbi-sparks{animation:none;display:none}
+}
+
+/* Maska i obraz muszą pozostać w tym samym miejscu podczas próby u kowala. */
+.game.atlas-app .atlas-view #pageBody .dbi-forge-v2 #forgeTarget .dbi-enhance-glow > img.dbi-item-image{
+ width:100%;height:100%;max-height:100%;translate:none;
+ animation:dbi-aura 4s ease-in-out var(--phase) infinite;
+}
+@media(prefers-reduced-motion:reduce){
+ .game.atlas-app .atlas-view #pageBody .dbi-forge-v2 #forgeTarget .dbi-enhance-glow > img.dbi-item-image{
+  animation:none;filter:drop-shadow(0 0 var(--bloom) var(--shine));
+ }
+}
+
+/* Oryginalny obraz nadal ustala wymiary kratki. */
+@media(prefers-reduced-motion:no-preference){
+ .dbi-enhance-glow.dbi-cached>.dbi-item-image{opacity:0;animation:none}
+ .dbi-enhance-glow.dbi-cached::before{display:none;animation:none}
+}
+.dbi-enhance-glow.dbi-cached{contain:paint;will-change:transform}
+
+.rim-5{--rim:url('/engine-art/ui/filigran-5.png')}
+.rim-6{--rim:url('/engine-art/ui/filigran-0.png');filter:grayscale(1);opacity:.55}
+.item-tooltip .quality-text-5{color:#f8bcff;text-shadow:0 0 5px #9045c4}
+.item-tooltip .quality-text-6{color:#a1adbd}

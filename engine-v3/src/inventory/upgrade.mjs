@@ -1,3 +1,5 @@
+import {bootUtilities} from './pvp-boots.mjs';
+import {streak} from '../character/streak.mjs';
 import {settleSpiritJob} from '../character/spirit-session.mjs';
 import {effectiveInheritance,nextLineage} from './lineage.mjs';
 import {loadSpiritBonuses,spiritRewardModifiers} from '../character/spirit.mjs';
@@ -24,7 +26,7 @@ function readCatalog(rows){
   const {slot,name=id,qualityIds,defaultQualityId=qualityIds?.[0],requiredRace,base={}}=data;
   // qualityIds are ordered by the scaling rules, from lowest to highest.
   const quality=Array.isArray(qualityIds)?qualityIds.includes(defaultQualityId)?qualityRecipeTier(defaultQualityId):-1:-1;
-  catalog.set(id,{id,slot,name,quality,requiredRace,requiredRaces:data.requiredRaces,base,...(data.growth?{growth:data.growth}:{})});
+  catalog.set(id,{id,category:data.category,slot,name,quality,requiredRace,requiredRaces:data.requiredRaces,base,...(data.growth?{growth:data.growth}:{})});
  }
  return {definitions,catalog};
 }
@@ -82,7 +84,11 @@ async function loadContext(db,characterId,race,bonuses){
   const {rows:titles}=await db.query('SELECT title_id FROM character_titles WHERE character_id=$1 AND active',[characterId]);
   for(const {title_id} of titles)if(definitions.has(title_id))equipment.push({id:title_id,level:0,base:definitions.get(title_id).base??{},plans:undefined,reinforced:false});
   const signs=content.find(row=>row.definition_id==='sign_bonuses'&&row.kind==='combat_rules')?.data??{};
-  const equipmentBonuses=resolveSmithBonuses(scaling,signs,Object.fromEntries(stats.map(row=>[row.stat_id,Number(row.value)])),equipment);
+  const smithStats=Object.fromEntries(stats.map(row=>[row.stat_id,Number(row.value)]));
+  if((await streak(db,characterId)).days>=14)smithStats.upgradeChancePct=(smithStats.upgradeChancePct??0)+1;
+  const boots=await bootUtilities(db,characterId,revision.id);
+  if(boots.smith)smithStats.upgradeChancePct=(smithStats.upgradeChancePct??0)+boots.smith;
+  const equipmentBonuses=resolveSmithBonuses(scaling,signs,smithStats,equipment);
   const checkpoint=smithRules.qualityCheckpoint;
   const skill=passiveSkillBonuses({kowalstwo:progress.rank,kowalstwo2:progress.quality_rank},content.find(row=>row.definition_id==='passive_skills'&&row.kind==='combat_rules')?.data);
   const qualityBonus=skill.quality+equipmentBonuses.qualityChance+
@@ -101,7 +107,7 @@ async function loadContext(db,characterId,race,bonuses){
 // Podgląd parametrów bazowych (teraz / po operacji) dla panelu jak w głównej wersji gry. Tylko do wyświetlania.
 function previewStats(scaling,source,row,quality,kind,quote,definitions){
  try{
-  const endless=isEndlessEquipment(row.definition_id),inheritance=effectiveInheritance(scaling,definitions,row),base=source.base??{},growth=source.growth;
+  const endless=source.category==='pvp'||isEndlessEquipment(row.definition_id),inheritance=effectiveInheritance(scaling,definitions,row),base=source.base??{},growth=source.growth;
   const current=scaleItem(scaling,base,quality,row.upgrade_level,true,true,inheritance,endless,growth);
   let next=null;
   if(kind==='quality'&&quote.qualityId)next=scaleItem(scaling,base,qualityRecipeTier(quote.qualityId),row.upgrade_level,true,true,inheritance,endless,growth);

@@ -124,14 +124,14 @@ export function initTraderPanel({api,characterId,cell,bag,side,frame,onChange,on
   // Co handel zmienia w zwykłym plecaku: zaznaczanie do sprzedaży i podsumowanie pod spodem.
  const guest={
   decorate(node,row){
-   const price=open.data.prices[row.definition_id];
+   const price=row.attributes?.dragonBound?0:open.data.prices[row.definition_id];
    node.setAttribute('aria-label',name(row)+', '+(price?coins(price)+' za sztukę':'nie do sprzedania'));
    if(!price&&open.mode==='sell')node.classList.add('is-locked');
    if(open.selected.has(row.id))node.classList.add('is-selected');
    node.setAttribute('aria-pressed',String(open.selected.has(row.id)));
   },
   click(row){
-   if(open.mode!=='sell'||!open.data.prices[row.definition_id]||open.pending)return;
+   if(open.mode!=='sell'||row.attributes?.dragonBound||!open.data.prices[row.definition_id]||open.pending)return;
    if(!open.selected.delete(row.id))open.selected.add(row.id);
    bag.redraw();
   },
@@ -166,7 +166,7 @@ export function initTraderPanel({api,characterId,cell,bag,side,frame,onChange,on
   const rows=stacks(new Set([e.dataTransfer.getData('application/x-dbo-item')]));
   if(!rows.length)return;
   e.preventDefault();setDragging(false);
-  if(!open.data.prices[rows[0].definition_id]){open.message=errors.item_not_sellable;render();return;}
+  if(rows.some(r=>r.attributes?.dragonBound)||!open.data.prices[rows[0].definition_id]){open.message=errors.item_not_sellable;render();return;}
   const count=pieces(rows);
   void sell(rows,sum=>'Czy na pewno chcesz sprzedać: '+name(rows[0])+(count>1n?' ×'+count:'')+' za '+sum+'?');
  });

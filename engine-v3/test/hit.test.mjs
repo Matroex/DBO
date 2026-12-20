@@ -10,3 +10,8 @@ test('dodge precedes damage and critical',()=>{assert.deepEqual(hit({defenderSpe
 test('armor penetration and technique armor',()=>{assert.equal(hit({armor:100,penetrationPct:50}).damage,75);assert.equal(hit({armor:100,technique:true}).damage,90);});
 test('guard, critical reduction and race modifiers',()=>{assert.ok(Math.abs(hit({criticalChancePct:100,criticalReductionPct:50,guardReduction:.5}).damage-30)<1e-9);assert.ok(Math.abs(hit({outgoingRacePct:20,incomingRacePct:25}).damage-90)<1e-9);});
 test('forced critical, zero damage and stun resistance',()=>{assert.ok(Math.abs(hit({forcedCriticalMultiplier:1.1}).damage-110)<1e-9);assert.equal(hit({attack:0,criticalChancePct:100}).critical,false);assert.equal(stunChance(50,20),40);});
+
+test('Whisper boots add one point past the intelligence cap for techniques only',()=>{
+ assert.equal(hit({technique:true,intelligenceReduction:.5,extraTechniqueReductionPct:1}).damage,49);
+ assert.equal(hit({extraTechniqueReductionPct:1}).damage,100);
+});

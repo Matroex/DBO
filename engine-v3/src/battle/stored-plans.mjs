@@ -57,12 +57,25 @@ const aliases={
    };
 const averageKeys=['averageDamagePct','averageTechniqueDamagePct'];
 export function validPair(a,b){return [a,b].every(n=>Number.isInteger(n)&&n>=-30&&n<=60)&&Math.max(a,b)>=0&&Math.max(a,b)<=5+Math.floor(55*Math.max(0,-Math.min(a,b))/30);}
-export function resolveStoredPlans(base,slot,attributes={}){
- const item={...base},rolls=Array.isArray(attributes.plans)?attributes.plans.filter(Array.isArray):[];
+const universalWeapons=new Set([
+ 'zaczarowany-czarny-kij','laska-mistrza-wierzy','laska-wszechmogacego','blogoslawiony-miecz',
+ 'pvp-240-universal','pvp-380-universal','pvp-460-universal','pvp-500-universal'
+]);
+export const hasFixedAverages=id=>universalWeapons.has(id);
+export function resolveStoredPlans(base,slot,attributes={},definitionId){
+ const item={...base},stored=Array.isArray(attributes.plans)?attributes.plans.filter(Array.isArray):[];
+ const fixed=slot==='bron'&&hasFixedAverages(definitionId);
+ let rolls=stored;
+ if(fixed){
+  // Starszy egzemplarz bez zapisanej pary nie może zmieniać statystyk przy każdym odczycie.
+  const values=averageKeys.map(key=>stored.find(r=>r[0]===key)?.[1]);
+  const pair=validPair(...values)?values:[1,1];
+  rolls=[...averageKeys.map((k,i)=>[k,pair[i],0]),...stored.filter(r=>!averageKeys.includes(r[0]))];
+ }
  const reinforced=attributes.reinforced===true&&['opaska','naszyjnik','kolczyki','zbroja','bron','pierscien','pas','rekawice','buty'].includes(slot);
  if(reinforced)item.allStats=(Number(item.allStats)||0)+5;
  const accepted=[];
- const seen=new Set(),separate=slot==='esencja'&&validPair(...averageKeys.map(k=>rolls.slice(0,4).find(r=>r[0]===k)?.[1]));
+ const seen=new Set(),separate=fixed||slot==='esencja'&&validPair(...averageKeys.map(k=>rolls.slice(0,4).find(r=>r[0]===k)?.[1]));
  for(const [key,value,pvp] of rolls){
   if(seen.size+(reinforced?1:0)>=4||!Object.hasOwn(defs,key)||seen.has(key))continue;
   const [,legacyMin,legacyMax,,scale=1]=defs[key];

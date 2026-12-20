@@ -1,3 +1,4 @@
+import {dragonReward} from '../character/streak.mjs';
 import {travelling} from '../character/travel.mjs';
 import {isMigratedNorthPickup} from './north-pickup.mjs';
 import {matchesQuestKill,baseMobId} from './quest-enemy-name.mjs';
@@ -142,7 +143,7 @@ async function grant(c,p,reward){
  }
  if(type==='exp'){await grantExperience(c,p.character_id,p.revision_id,BigInt(amount));return;}
  if(['gold','dragon-coins','premium'].includes(type)){
-  if(amount)await changeWallet(c,{characterId:p.character_id,currencyId:{gold:'gold','dragon-coins':'dragon_coin',premium:'zeni'}[type],delta:BigInt(amount),operationId:randomUUID(),reason:'quest_reward'});return;
+  if(amount)await changeWallet(c,{characterId:p.character_id,currencyId:{gold:'gold','dragon-coins':'dragon_coin',premium:'zeni'}[type],delta:type==='dragon-coins'?await dragonReward(c,p.character_id,amount):BigInt(amount),operationId:randomUUID(),reason:'quest_reward'});return;
  }
  if(type==='stat-all'||attrs.some(stat=>type==='stat-'+stat)){
   for(const stat of type==='stat-all'?attrs:[type.slice(5)]){

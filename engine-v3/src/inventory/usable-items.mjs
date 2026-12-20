@@ -1,3 +1,6 @@
+import {randomInt} from 'node:crypto';
+import {packs,boosts,activate,shopState,shieldId,titleId} from '../character/dragon-shop.mjs';
+import {updateStreak} from '../character/streak.mjs';
 import {loadUsableRules,legacyUsableRules} from '../content/usable-rules.mjs';
 import {applyManualZen} from '../character/zen-effects.mjs';
 import {loadPlayerSnapshot} from '../battle/player-snapshot.mjs';
@@ -11,9 +14,10 @@ import {defaultItemQuality} from '../content/item-definition.mjs';
 import {grantItem,defaultBagCapacity,nextBagCell} from './repository.mjs';
 // Fasolki (zen-bean-*) się UŻYWA (efekt od razu), skrzynie, sakwy i torebki (kontenery) się OTWIERA.
 export const zenBeans=['zen-bean-red','zen-bean-blue','zen-bean-green','zen-bean-purple'];
-export const canOpenItem=(id,rules=legacyUsableRules())=>Object.hasOwn(rules.containers,id)||zenBeans.includes(id);
+const kiKinds=['ataku','mocy','ducha','mistrzostwa','boga','zniszczenia','demonow','zaswiatow'];
+export const canOpenItem=(id,rules=legacyUsableRules())=>id==='ki-particle'||Object.hasOwn(packs,id)||Object.hasOwn(boosts,id)||Object.hasOwn(rules.containers,id)||zenBeans.includes(id);
 export const operationPattern=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-async function once(c,{characterId,operationId,action,target},run){
+async function once(c,{characterId,operationId,action,target,createdAt=null},run){
  if(typeof operationId!=='string'||!operationPattern.test(operationId))throw Error('invalid_request');
  // Callers authorize ownership; serialize operations with all other character mutations.
  const lock=await c.query('SELECT id FROM characters WHERE id=$1 FOR UPDATE',[characterId]);
@@ -21,7 +25,7 @@ async function once(c,{characterId,operationId,action,target},run){
  const {rows:[prior]}=await c.query('SELECT action,target,result FROM character_item_operation_receipts WHERE character_id=$1 AND operation_id=$2',[characterId,operationId]);
  if(prior){if(prior.action!==action||prior.target!==target)throw Error('item_operation_conflict');return {...prior.result,replayed:true};}
  const result=await run();
- await c.query('INSERT INTO character_item_operation_receipts(character_id,operation_id,action,target,result) VALUES($1,$2,$3,$4,$5::jsonb)',[characterId,operationId,action,target,JSON.stringify(result)]);
+ await c.query('INSERT INTO character_item_operation_receipts(character_id,operation_id,action,target,result,created_at) VALUES($1,$2,$3,$4,$5::jsonb,coalesce($6,now()))',[characterId,operationId,action,target,JSON.stringify(result),createdAt]);
  return {...result,replayed:false};
 }
 async function published(c){
@@ -33,11 +37,11 @@ async function rewardDefinition(c,revisionId,id){
  const qualityId=defaultItemQuality(row?.data);if(!qualityId)throw Error('item_reward_unavailable');
  return {qualityId,data:row.data};
 }
-async function add(c,characterId,revisionId,definitionId,quantity,preferred=null){
+async function add(c,characterId,revisionId,definitionId,quantity,preferred=null,bound=false){
  const {qualityId,data}=await rewardDefinition(c,revisionId,definitionId);
  // Merge only plain stacks. Keep existing slots and avoid swallowing upgraded items.
  if(data.stackable&&preferred===null){
-  const {rows:[stack]}=await c.query("SELECT id,quantity FROM inventory_items WHERE character_id=$1 AND definition_id=$2 AND quality_id=$3 AND bag_slot IS NOT NULL AND upgrade_level=0 AND attributes='{}'::jsonb ORDER BY bag_slot LIMIT 1 FOR UPDATE",[characterId,definitionId,qualityId]);
+  const {rows:[stack]}=await c.query("SELECT id,quantity FROM inventory_items WHERE character_id=$1 AND definition_id=$2 AND quality_id=$3 AND bag_slot IS NOT NULL AND upgrade_level=0 AND attributes=$4::jsonb ORDER BY bag_slot LIMIT 1 FOR UPDATE",[characterId,definitionId,qualityId,bound?'{"dragonBound":true}':'{}']);
   if(stack){
    const next=BigInt(stack.quantity)+BigInt(quantity);if(next.toString().length>40)throw Error('item_reward_unavailable');
    await c.query('UPDATE inventory_items SET quantity=$2 WHERE id=$1',[stack.id,next.toString()]);return;
@@ -47,7 +51,8 @@ async function add(c,characterId,revisionId,definitionId,quantity,preferred=null
   const slot=await nextBagCell(c,{characterId,revisionId,slot:data.slot,preferred});
   await c.query('INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,bag_slot) VALUES($1,$2,$3,$4,$5)',[characterId,definitionId,qualityId,quantity,slot]);return;
  }
- await grantItem(c,{characterId,revisionId,definitionId,qualityId,quantity,capacity:defaultBagCapacity});
+ const granted=await grantItem(c,{characterId,revisionId,definitionId,qualityId,quantity,capacity:defaultBagCapacity});
+ if(bound)await c.query('UPDATE inventory_items SET attributes=$2::jsonb WHERE id=ANY($1::uuid[])',[granted.map(r=>r.id),JSON.stringify({dragonBound:true})]);
 }
 async function applyIdleBean(c,{characterId,color,revisionId}){
  if((await c.query("SELECT 1 FROM active_world_battles WHERE character_id=$1 AND status='running'",[characterId])).rowCount)throw Error('zen_battle_active');
@@ -69,8 +74,10 @@ export async function openUsableItem(c,{characterId,itemId,operationId}){
   const revisionId=await published(c),rules=await loadUsableRules(c,revisionId);
   const {data:definition}=await rewardDefinition(c,revisionId,item.definition_id).catch(()=>({data:null}));
   const isTitle=definition?.slot===titleSlot;
-  if(!isTitle&&!canOpenItem(item.definition_id,rules)||item.upgrade_level!==0||Object.keys(item.attributes??{}).length)throw Error('item_not_usable');
-  const contents=Object.hasOwn(rules.containers,item.definition_id)?rules.containers[item.definition_id]:null;
+  if(!isTitle&&!canOpenItem(item.definition_id,rules)||item.upgrade_level!==0||Object.keys(item.attributes??{}).some(k=>k!=='dragonBound'))throw Error('item_not_usable');
+  const contents=item.definition_id==='ki-particle'
+   ?[{itemId:'energia-ki-'+kiKinds[randomInt(kiKinds.length)],quantity:1}]
+   :packs[item.definition_id]??(Object.hasOwn(rules.containers,item.definition_id)?rules.containers[item.definition_id]:null);
   if(isTitle&&!(await c.query('INSERT INTO character_titles(character_id,title_id) VALUES($1,$2) ON CONFLICT DO NOTHING',[characterId,item.definition_id])).rowCount)throw Error('title_owned');
   if(isTitle){
    // Tytuł ma te same wymagania co sprzęt.
@@ -80,7 +87,7 @@ export async function openUsableItem(c,{characterId,itemId,operationId}){
   }
   const beanColor=item.definition_id.slice('zen-bean-'.length);
   // Czerwona i niebieska fasolka poza walką odnawiają HP i KI postaci, zielona i fioletowa włączają bonus czasowy.
-  const effect=contents||isTitle?null:['red','blue'].includes(beanColor)?await applyIdleBean(c,{characterId,color:beanColor,revisionId}):await applyManualZen(c,{characterId,color:beanColor,revisionId});
+  const effect=boosts[item.definition_id]?await activate(c,characterId,item.definition_id):contents||isTitle?null:['red','blue'].includes(beanColor)?await applyIdleBean(c,{characterId,color:beanColor,revisionId}):await applyManualZen(c,{characterId,color:beanColor,revisionId});
   const remaining=BigInt(item.quantity)-1n;
   if(remaining===0n)await c.query('DELETE FROM inventory_items WHERE id=$1',[itemId]);
   else await c.query('UPDATE inventory_items SET quantity=$2 WHERE id=$1',[itemId,remaining.toString()]);
@@ -88,7 +95,7 @@ export async function openUsableItem(c,{characterId,itemId,operationId}){
   if(effect)return {rewards:[],effect};
   for(const {itemId:definitionId,quantity} of contents){
    const preferred=item.definition_id==='skrzynia-lesnego-wojownika'&&remaining===0n&&contents.length===1&&quantity===1?item.bag_slot:null;
-   await add(c,characterId,revisionId,definitionId,quantity,preferred);
+   await add(c,characterId,revisionId,definitionId,quantity,preferred,!!item.attributes?.dragonBound||!!packs[item.definition_id]);
   }
   return {rewards:contents.map(({itemId:definitionId,quantity})=>({definitionId,quantity}))};
  });
@@ -99,7 +106,23 @@ export async function buySenzuBag(c,{characterId,operationId,expectedPrice=null}
   if(!rules.shop.enabled||!Object.hasOwn(rules.containers,'senzu-bean-bag'))throw Error('shop_unavailable');
   if(expectedPrice!==null&&expectedPrice!==rules.shop.price)throw Error('shop_price_conflict');
   await changeWallet(c,{characterId,currencyId:'dragon_coin',delta:-BigInt(rules.shop.price),operationId,reason:'dragon_shop:senzu-bean-bag'});
-  await add(c,characterId,revisionId,'senzu-bean-bag',1);
+  await add(c,characterId,revisionId,'senzu-bean-bag',1,null,true);
   return {price:rules.shop.price,rewards:[{definitionId:'senzu-bean-bag',quantity:1}]};
+ });
+}
+
+export async function buyDragonOffer(c,{characterId,operationId,day,createdAt,expectedPrice,offer='senzu-bean-bag'}){
+ if(offer==='senzu-bean-bag')return buySenzuBag(c,{characterId,operationId,expectedPrice});
+ return once(c,{characterId,operationId,action:'shop_buy',createdAt,target:'dragon:'+offer},async()=>{
+  const revisionId=await published(c),rules=await loadUsableRules(c,revisionId);
+  const state=await shopState(c,characterId,day,rules);
+  const found=state.offers.find(o=>o.key===offer);
+  if(!rules.shop.enabled||!found?.available)throw Error('shop_unavailable');
+  if(found.price!==expectedPrice)throw Error('shop_price_conflict');
+  if(found.remaining===0)throw Error('shop_limit');
+  await changeWallet(c,{characterId,currencyId:'dragon_coin',delta:-BigInt(found.price),operationId,reason:'dragon_shop:'+offer});
+  if(offer===shieldId)await updateStreak(c,characterId,day,true);
+  else await add(c,characterId,revisionId,offer,1,null,offer!==titleId);
+  return {price:found.price,rewards:[{definitionId:offer,quantity:1}]};
  });
 }

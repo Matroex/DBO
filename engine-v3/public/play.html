@@ -20,7 +20,9 @@
 <div class="sk-id"><button type="button" id="hudAvatar" aria-label="Zmień avatar" title="Zmień avatar (PNG 170×170)"></button><input type="file" id="avatarFile" accept="image/png,.png" hidden><div><b id="name">Wojownik</b><small>Poziom <strong id="level">1</strong></small></div></div>
 <div class="sk-res"><div><i class="life" title="HP" aria-label="HP">♥</i><progress id="atlasHp" aria-label="HP" max="1" value="0"></progress><b id="atlasHpValue"></b></div>
 <div><img class="hud-ki-icon" src="/engine-art/ui/attr-4.webp" alt="KI" title="KI"><progress id="atlasKi" aria-label="KI" max="1" value="0"></progress><b id="atlasKiValue"></b></div>
-<div id="balls" class="balls" tabindex="0" role="group" aria-label="Doświadczenie" aria-describedby="expText"></div><span id="expText" role="tooltip"></span></div>
+<div id="balls" class="balls" tabindex="0" role="group" aria-label="Doświadczenie" aria-describedby="expText"></div><span id="expText" role="tooltip"></span>
+<button type="button" id="bonusToggle" popovertarget="bonusPanel" aria-expanded="false">Bonusy [0]</button>
+<section popover="auto" id="bonusPanel" aria-label="Aktywne bonusy"><div id="bonusGrid"></div></section></div>
 <div class="sk-extra">
 <div id="hudActivity" class="hud-activity" data-kind="idle" hidden><div class="hud-activity-bar"><div id="hudActivityFill"></div><span id="hudActivityText">Postać odpoczywa</span><b id="hudActivityTime"></b></div><button type="button" id="hudActivityButton" hidden></button></div>
 <div class="hud-rounds"><a id="hudDiscord" class="hud-round" href="https://discord.gg/awn8xgeNg" target="_blank" rel="noopener noreferrer" title="Discord gry" aria-label="Discord gry"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19 6.3A15 15 0 0 0 15.4 5l-.5 1a13 13 0 0 0-5.8 0l-.5-1A15 15 0 0 0 5 6.3C2.700 9.700 2.100 13 2.400 16.300a15 15 0 0 0 4.500 2.300l1-1.600a9 9 0 0 1-1.600-.800l.400-.300a10.500 10.500 0 0 0 10.600 0l.400.300a9 9 0 0 1-1.600.800l1 1.600a15 15 0 0 0 4.500-2.300c.400-3.800-.600-7.100-2.600-10zM9 14.300c-.900 0-1.600-.800-1.600-1.800S8.100 10.700 9 10.700s1.600.800 1.600 1.800S9.900 14.300 9 14.300zm6 0c-.900 0-1.600-.800-1.600-1.800s.700-1.800 1.600-1.800 1.600.800 1.600 1.800-.7 1.800-1.600 1.800z"/></svg></a>
@@ -69,18 +71,12 @@
  <header class="dbi-daily-header"><h2>Aktywności</h2><div class="dbi-daily-track" aria-hidden="true"><div id="dailyProgress" class="dbi-daily-progress"></div></div><p id="dailySummary"></p></header>
  <div class="dbi-daily-count"><span id="dailyCount"></span><button id="dailyRefresh" type="button">Odśwież</button></div>
  <p id="dailyStatus" class="dbi-daily-count" role="status"></p>
+ <div id="dailyStreak"></div>
  <div id="dailyTasks" class="dbi-daily-cards"></div>
  <section class="dbi-daily-shop"><h2>Sklep Smoczych Monet</h2><p>Saldo: <strong id="dailyCoins"></strong> Smoczych Monet</p>
-  <div class="dbi-daily-shop-grid">
-   <div class="dbi-daily-shop-item dbi-senzu-bag-offer">
-    <img class="dbi-senzu-bag-main" src="/engine-art/items/torebka-fasolek-senzu.png" alt="">
-    <strong>Torebka Fasolek Senzu</strong>
-    <div class="dbi-senzu-bag-description">Otwórz torebkę w ekwipunku, aby otrzymać fasolki.</div>
-    <div class="dbi-senzu-bag-meta"><span>Koszt: <b id="senzuOffer">—</b></span><span>Limit: <b>Bez limitu</b></span></div>
-    <div id="senzuContents" class="dbi-senzu-bag-contents"></div>
-    <button id="buySenzu" type="button" disabled>Zapłać</button>
-   </div>
-  </div>
+  <p>Zakupy są przypisane do postaci. Limity odnawiają się w poniedziałek lub pierwszego dnia miesiąca o północy czasu polskiego.</p>
+  <div id="shopFeedback" role="status"></div>
+  <div class="dbi-daily-shop-grid" id="dragonOffers"></div>
  </section>
 </section>
 <template id="dailyTaskTemplate"><section class="dbi-daily-card"><div class="dbi-daily-card-head"><h3></h3><button type="button"></button></div><div class="dbi-daily-conditions"><strong>Wymogi aktywności</strong></div><div class="dbi-daily-reward"></div></section></template>

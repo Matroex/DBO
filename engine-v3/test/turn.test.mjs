@@ -18,3 +18,12 @@ test('editable active skill rules control effects without changing default rank 
  assert.equal(b.target.bleedTurns,5);assert.equal(b.target.bleedDamage,20);
  assert.throws(()=>validateActiveSkillRules({...rules,guardPerRankPct:11}),/invalid_content_definition/);
 });
+
+test('PvP normal hits apply passive stun and bleed independently',()=>{
+ const a={...fighter(),stunChancePct:5,bleedChancePct:4};
+ const resolve=n=>resolveTurn(r,t,a,fighter(),{kind:'normal'},1,'pvp',()=>n).events.map(e=>e.kind);
+ assert.deepEqual(resolve(.03),['hit','stun','bleed']);
+ assert.deepEqual(resolve(.045),['hit','stun']);
+ assert.deepEqual(resolve(.06),['hit']);
+ assert.deepEqual(turn(a,fighter(),{kind:'normal'}).events.map(e=>e.kind),['hit']);
+});

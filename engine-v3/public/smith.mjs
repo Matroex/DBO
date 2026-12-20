@@ -1,7 +1,7 @@
 import {displayNumber} from './display-number.mjs';
 import {bagPage} from '/inventory-view.mjs';
 import {confirmClick} from '/confirm-click.mjs';
-import {WISH_ID,createWishWindow} from '/wish.mjs';
+import {WISH_ID,createWishWindow,statDefs} from '/wish.mjs';
 import {bindTooltip,hideItemPopups,positionPopup,setDragging,itemArtMarkup} from '/legacy-ui.mjs';
 // Dymki przedmiotów jak w main: plecak, kapsuła i wynik; poziom postaci pochodzi z rodzica.
 let characterLevel=1;
@@ -50,35 +50,14 @@ const qualityNames = {common:'Pospolity',uncommon:'Zwyczajny',rare:'Rzadki',epic
 const qualityOrder = ['common','uncommon','rare','epic','legendary'];
 const craftTypeNames = {chi:'Chi',symbol:'Symbol',stroj:'Strój treningowy',esencja:'Esencja',scouter:'Scouter',bron:'Broń',opaska:'Opaska',kolczyki:'Kolczyki',naszyjnik:'Naszyjnik',zbroja:'Zbroja',rekawice:'Rękawice',pas:'Pas',pierscien:'Pierścień',buty:'Buty',energia:'Energia Ki'};
 const raceNames = {saiyan:'Saiyan',human:'Ziemianin',earthling:'Ziemianin',namekian:'Nameczanin',majin:'Majin',frost:'Demon Mrozu'};
-const statDefs = [
-  ['Wartość ataku',['attackMin','attackMax'],'range'],
-  ['Atak',['attack','physicalAttack','physicalAttackPower','attackPower'],''],
-  ['Wartość ataku technik',['techniqueAttackMin','techniqueAttackMax'],'range'],
-  ['Atak technik',['techniqueAttack','techniquePower'],''],
-  ['Obrona',['defense'],''],
-  ['Maksymalne HP',['hp','maxHp','health'],''],
-  ['KI',['ki','kiPoints','maxKi','mana','maxMp'],''],
-  ['Szybkość ataku',['attackSpeedPct'],'%'],
-  ['Szybkość ruchu',['moveSpeedPct'],'%'],
-  ['Szansa na krytyk',['critChance','criticalChance'],'%'],
-  ['Obrażenia krytyczne',['critDamage','criticalDamage'],'%'],
-  ['Krytyk technik',['techniqueCritChance','techCritChance'],'%'],
-  ['Obrażenia krytyczne technik',['techniqueCritDamage','techCritDamage'],'%'],
-  ['Przebicie pancerza',['armorPenetration','enemyArmorReduction'],'%'],
-  ['Szansa na krwawienie',['bleedChance'],'%'],
-  ['Szansa na ogłuszenie',['stunChance'],'%'],
-  ['Szansa na unik',['dodgeChance'],'%'],
-  ['Redukcja obrażeń krytycznych',['criticalDamageReduction'],'%'],
-  ['Odporność na omdlenia',['stunResistance','faintResistance'],'%'],
-  ['EXP',['expBonusPct','experienceBonusPct'],'%'],
-  ['Podwójny drop',['doubleMobDropChance'],'%'],
-  ['Podwójne nagrody bossów',['doubleBossRewardsChance'],'%'],
-  ['Złoto z walk',['goldBonusPct','battleGoldBonusPct'],'%'],
-  ['Redukcja obrażeń od potworów',['monsterDamageReductionPct'],'%'],
-  ['Wszystkie statystyki',['allStats'],'']
-];
+
 let token, view, pending, busy = false, embedded = false, sharedRequest = null;
 let inventory = null, inventoryTab = 0, inventoryCharacter = null;
+function smithTargetArt(entry,visual){
+  const row=rowById(entry.id);
+  return itemArtMarkup({...row,quality_id:visual?.quality??entry.qualityId,
+    upgrade_level:visual?.level??entry.level,definition:{...row?.definition,image:visual?.image??entry.image,name:entry.name}});
+}
 let smithVisual = null, upgradeMessage = '', forgeMessage = '', craftFilter = {type:'',level:'',recipe:''};
 const endpoint = () => '/api/v1/characters/' + character.value + '/' + operation.value;
 const currencyNames={gold:'Złoto',dragon_coin:'Smocze Monety',zeni:'Zeni'};
@@ -257,7 +236,7 @@ function renderUpgrade(){
   const cards=(materials.length?materials:[{name:'Smoczy pył',image:'assets/items/pyl-smoczych-kul.png',count:null,available:null}]).map(m=>m);
   while(cards.length<3)cards.push(null);
   const materialHtml=cards.map((m,index)=>m
-    ?`<div class="dbi-upgrade-mat-tile${index===0?' dbi-upgrade-dust':' dbi-material-slot'}" title="${esc(m.name)}${m.count===null?'':': '+esc(m.available)+' / '+esc(m.count)}">${itemArt(m.image)||'<span class="dbi-upgrade-mat-no-icon" aria-hidden="true">✧</span>'}<span class="dbi-upgrade-mat-meta"><b>${esc(m.name)}</b><small class="${m.count!==null&&BigInt(m.available)<BigInt(m.count)?'is-missing':''}">${m.count===null?'—':esc(displayNumber(BigInt(m.available)))+' / '+esc(displayNumber(BigInt(m.count)))}</small></span></div>`
+    ?`<div class="dbi-upgrade-mat-tile${index===0?' dbi-upgrade-dust':' dbi-material-slot'}" title="${esc(m.name)}${m.count===null?'':': '+esc(m.available)+' / '+esc(m.count)}">${m.name?.endsWith(" +")?itemArtMarkup({slot:"materiał",name:m.name,image:m.image}):itemArt(m.image)||'<span class="dbi-upgrade-mat-no-icon" aria-hidden="true">✧</span>'}<span class="dbi-upgrade-mat-meta"><b>${esc(m.name)}</b><small class="${m.count!==null&&BigInt(m.available)<BigInt(m.count)?'is-missing':''}">${m.count===null?'—':esc(displayNumber(BigInt(m.available)))+' / '+esc(displayNumber(BigInt(m.count)))}</small></span></div>`
     :`<div class="dbi-upgrade-mat-tile dbi-upgrade-mat-blank" aria-label="Dodatkowy materiał nie jest wymagany"><span class="dbi-upgrade-mat-no-icon" aria-hidden="true">—</span><span class="dbi-upgrade-mat-meta"><b>Nie wymagany</b><small>—</small></span></div>`).join('');
   const chance=quote?Math.max(0,Math.min(100,Number(quote.chance))):0;
   const success=visual?.result==='success';
@@ -274,7 +253,7 @@ function renderUpgrade(){
   <div class="dbi-upgrade-main">
    <div class="dbi-upgrade-target">
     <div class="dbi-upgrade-slot${entry?' occupied':''}" id="upgradeTarget" title="Przeciągnij przedmiot, użyj dwukliku lub kliknij włożony przedmiot, aby go wyjąć">
-     ${entry?`<span class="dbi-upgrade-float">${!visual&&rowById(entry.id)?itemArtMarkup(rowById(entry.id)):itemArt(visual?.image??entry.image)}</span>`:'<span class="dbi-upgrade-empty">Włóż przedmiot</span>'}
+     ${entry?`<span class="dbi-upgrade-float">${smithTargetArt(entry,visual)}</span>`:'<span class="dbi-upgrade-empty">Włóż przedmiot</span>'}
      <span class="dbi-upgrade-rank" aria-hidden="true">${esc(rank)}</span>
     </div>
     ${entry?`<strong class="dbi-upgrade-item-name">${esc(visual?.name??entry.name)}</strong>`:'<strong class="dbi-upgrade-item-name dbi-upgrade-item-name-empty">Wybierz wyposażenie</strong>'}
@@ -362,7 +341,7 @@ function renderForge(){
   }
   const stage=craft
     ?`<div id="forgePreview" class="dbi-smith-preview dbi-forge-item dbi-forge-item-craft">${crafted?`<div class="dbi-forge-item-content">${itemArt(crafted.image)}<span class="dbi-forge-item-caption">${esc(crafted.name)} +0</span></div>`:entry?`<div class="dbi-forge-item-content">${itemArt(entry.image)}<span class="dbi-forge-item-caption">${esc(entry.name)} +0</span></div>`:`<span class="dbi-forge-placeholder">${(view?.recipes??[]).length?'Wybierz specyfikację przedmiotu':'Brak dostępnych receptur'}</span>`}</div>`
-    :`<div class="dbi-smith-quality-target dbi-forge-item" id="forgeTarget" title="Dwuklik w ekwipunku lub przeciągnij przedmiot" aria-label="Okienko jakości">${entry?itemArt(visual?.image??entry.image):'<span class="dbi-forge-placeholder">Włóż przedmiot do kapsuły</span>'}</div>`;
+    :`<div class="dbi-smith-quality-target dbi-forge-item" id="forgeTarget" title="Dwuklik w ekwipunku lub przeciągnij przedmiot" aria-label="Okienko jakości">${entry?smithTargetArt(entry,visual):'<span class="dbi-forge-placeholder">Włóż przedmiot do kapsuły</span>'}</div>`;
   const slots=Array.from({length:Math.max(3,materials.length)},(_,i)=>materials[i]||null).map(m=>`
      <div class="dbi-forge-material ${m?(m.available===undefined||BigInt(m.available)>=BigInt(m.count)?'is-ready':'is-missing'):'is-empty'}">
       <div class="dbi-smith-slot">${m?(itemArt(m.image)||'<span class="dbi-forge-blank-slot" aria-hidden="true">✧</span>'):'<span class="dbi-forge-blank-slot" aria-hidden="true">+</span>'}</div>
@@ -522,7 +501,7 @@ function attempt(){
       throw error;
     }
     pending = undefined;
-    smithVisual={...smithVisual,result:outcome.success?'success':'failure',quality:outcome.success?(outcome.qualityId??entry?.qualityId):entry?.qualityId,name:outcome.name??entry?.name};
+    smithVisual={...smithVisual,level:outcome.level??entry?.level,result:outcome.success?'success':'failure',quality:outcome.success?(outcome.qualityId??entry?.qualityId):entry?.qualityId,name:outcome.name??entry?.name};
     const result = (outcome.success ? craftMode() ? 'Wytworzono: ' + outcome.name + '. Zaakceptuj lub usuń przedmiot.' : qualityMode() ?
       'Nowa jakość: ' + (qualityNames[outcome.qualityId] ?? outcome.qualityId) + '.' :
       'Ulepszenie udane! Poziom +' + outcome.level + '.' :

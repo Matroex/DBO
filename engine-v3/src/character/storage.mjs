@@ -7,7 +7,7 @@ import {changeWallet} from '../economy/wallet.mjs';
 import {consumeMaterials} from '../inventory/upgrade.mjs';
 import {grantItem,restackBag,stackKey,defaultBagCapacity} from '../inventory/repository.mjs';
 import {bagOccupancy,fitsBag,allocateBagCells,isTallItem} from '../client/inventory-view.mjs';
-import {itemTooltipView,loadItemViewRules} from '../inventory/item-view.mjs';
+import {itemDefinitionView,itemTooltipView,loadItemViewRules} from '../inventory/item-view.mjs';
 
 const fields='id,definition_id,quality_id,upgrade_level,quantity,attributes';
 // Nazwy kolumn tylko z tego zestawu trafiają do SQL.
@@ -43,7 +43,7 @@ async function rowsIn(c,place,characterId,owner){
 async function shown(c,rows){
  const viewRules=await loadItemViewRules(c);
  return rows.map(({definition:d,cell,...row})=>{
-  const item={...row,bag_slot:cell,quantity:String(row.quantity),definition:{name:d.name??row.definition_id,slot:d.slot,stackable:d.stackable,requiredLevel:d.requiredLevel??1,requiredRace:d.requiredRace??null,...(d.requiredRaces?{requiredRaces:d.requiredRaces}:{}),image:typeof d.image==='string'?d.image:null,description:typeof d.description==='string'?d.description:''}};
+  const item={...row,bag_slot:cell,quantity:String(row.quantity),definition:itemDefinitionView(d,{name:d.name??row.definition_id},row)};
   const view=d.slot?itemTooltipView(viewRules,item,d):null;if(view)item.view=view;
   return item;
  });
@@ -60,7 +60,7 @@ export async function moveStored(c,{characterId,box,owner,capacity,from,to,itemI
  const item=source.find(row=>row.id===itemId);
  if(!item)throw Error('item_unavailable');
  const stack=source.filter(row=>row.cell===item.cell),ids=stack.map(row=>row.id);
- if(to!=='bag'&&stack.some(row=>!tradeable(row.definition_id,row.definition)))throw Error('item_bound');
+ if(to!=='bag'&&stack.some(row=>row.attributes?.dragonBound||!tradeable(row.definition_id,row.definition)))throw Error('item_bound');
  const target=from===to?source.filter(row=>row.cell!==item.cell):await rowsIn(c,to,characterId,owner);
  let goal;
  try{goal=placeStack(target,item,cell,to==='bag'?defaultBagCapacity:capacity);}

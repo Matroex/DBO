@@ -10,3 +10,11 @@ test('boss reduction floor and special attack multiplier',()=>{const h={hp:1000}
 
 test('locked technique falls back to normal attack and spends no KI',()=>{const h={ki:100,nextWaveAt:0,waveEnabled:true,waveDefinition:null,attack:100,techniquePvm:0,techniqueKi:0,techniqueValuePct:0,techniqueDamagePct:0,stunPct:0,bleedPct:0,bossDamagePct:0};const e=enemy();const result=heroWorldAttack(r,t,h,[e],0,()=>hit,()=>.5,{boss:false,storySoldier:false,guardian:false});assert.equal(result.wave,false);assert.equal(h.ki,100);assert.equal(e.hp,900);});
 test('catalog controls technique damage and KI cost',()=>{const h={ki:80,nextWaveAt:0,waveEnabled:true,waveDefinition:{cost:80,baseDamage:70},attack:100,techniquePvm:0,techniqueKi:0,techniqueValuePct:0,techniqueDamagePct:0,stunPct:0,bleedPct:0,bossDamagePct:0};const e=enemy();const result=heroWorldAttack(r,t,h,[e],0,()=>hit,()=>.5,{boss:false,storySoldier:false,guardian:false});assert.equal(result.wave,true);assert.equal(h.ki,0);assert.equal(e.hp,930);});
+
+test('seven day streak damage multiplier affects bosses only',()=>{
+ for(const boss of [true,false]){
+  const target=enemy();
+  heroWorldAttack(r,t,{attack:100,bossDamagePct:10,stunPct:0,bleedPct:0},[target],0,()=>hit,()=>.5,{boss,guardian:false,storySoldier:false});
+  assert.equal(1000-target.hp,boss?110:100);
+ }
+});

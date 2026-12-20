@@ -1,3 +1,4 @@
+import {streak,streakStats} from '../character/streak.mjs';
 import {loadGuildBonuses} from '../character/guild-bonuses.mjs';
 import {loadSpiritBonuses} from '../character/spirit.mjs';
 import {passiveSkillBonuses} from './passive-skills.mjs';
@@ -21,14 +22,15 @@ export async function loadResolvedEquipment(c,characterId,revisionId,scaling,sig
  const titles=(await c.query("SELECT d.data FROM character_titles t JOIN content_definitions d ON d.revision_id=$2 AND d.kind='item' AND d.definition_id=t.title_id WHERE t.character_id=$1 AND t.active",[characterId,revisionId])).rows;
  // Bonusy z medali działają jak dodatkowy przedmiot (podobnie jak tytuł), w obu zestawach.
  const medals=await medalBonusTotals(c,characterId);
- return (Object.keys(medals).length?[{resolved:medals,sign:{},title:true}]:[]).concat(titles.map(t=>({resolved:{...t.data.base},sign:{},title:true}))).concat(worn.flatMap(i=>{
+ const series=streakStats((await streak(c,characterId)).days);
+ return (Object.keys(series).length?[{resolved:series,sign:{},title:true}]:[]).concat(Object.keys(medals).length?[{resolved:medals,sign:{},title:true}]:[]).concat(titles.map(t=>({resolved:{...t.data.base},sign:{},title:true}))).concat(worn.flatMap(i=>{
   const d=i.data;if(!d||!Array.isArray(d.qualityIds))throw Error('Missing equipped item definition');
   if(!d.qualityIds.includes(i.quality_id))throw Error('Invalid equipped item quality');
   if(!fitsEquipmentSet(i.definition_id,d,loadout))return [];
   const q=qualityRecipeTier(i.quality_id);
-  const base=scaleItem(scaling,d.base??{},q,i.upgrade_level,true,true,effectiveInheritance(scaling,lineageDefs,i),isEndlessEquipment(i.definition_id),d.growth);
+  const base=scaleItem(scaling,d.base??{},q,i.upgrade_level,true,true,effectiveInheritance(scaling,lineageDefs,i),d.category==='pvp'||isEndlessEquipment(i.definition_id),d.growth);
   const sign=Object.hasOwn(signRules??{},i.definition_id)?resolveSignBonuses(scaling,signRules[i.definition_id],i.upgrade_level):{};
-  return [{resolved:resolveStoredPlans({...base,...sign},d.slot,i.attributes),sign}];
+  return [{resolved:resolveStoredPlans({...base,...sign},d.slot,i.attributes,i.definition_id),sign}];
  }));
 }
 export async function loadPlayerSnapshot(c,characterId,revisionId,{mode='pvm'}={}){
@@ -51,12 +53,13 @@ export async function loadPlayerSnapshot(c,characterId,revisionId,{mode='pvm'}={
  const gear=(...keys)=>sumEquipment(items,keys);
  const attributes=Object.fromEntries(['strength','speed','endurance','intelligence','ki'].map(k=>[k,effectiveAttribute(stats[k]??0,planAttributeMultiplier(items,k),spirit.stats,gear('allStats'),skills.stats,guild.stats,guild.statsPct)]));
  // Przemiana włączona w PvM mnoży pięć statystyk; w PvP nie (tam działa jako ruch w walce).
- if(mode==='pvm'){const tf=await activeTransformation(c,characterId,revisionId);if(tf&&tf.statMultiplier!==1)for(const k of Object.keys(attributes))attributes[k]*=tf.statMultiplier;}
+ const tf=mode==='pvm'?await activeTransformation(c,characterId,revisionId):null;
+ if(tf&&tf.statMultiplier!==1)for(const k of Object.keys(attributes))attributes[k]*=tf.statMultiplier;
  const attack=pvmAttackRange(a,attributes.strength,(readBonus(stats,['attackValuePct','attackBonusPct','attackPct','attackPowerPct','physicalAttackPct','bonusAttackPct'])??0)+gear('attackValuePct','attackBonusPct','attackPct','attackPowerPct','physicalAttackPct','bonusAttackPct')+gear('pvmAttackPct'),spirit.attack,(readBonus(stats,['attack','physicalAttack','physicalAttackPower','attackPower'])??0)+guild.attack,stats.attackMin??0,stats.attackMax??0,skills.attack,items.map(i=>({flat:readBonus(i,['attack','physicalAttack','physicalAttackPower','attackPower'])??0,min:i.attackMin,max:i.attackMax,range:i.attackRange,planPvm:i.planAttackPvm})));
  const competitiveAttack=mode==='pvp'?pvpAttack(a,attributes.strength,(readBonus(stats,['attackValuePct','attackBonusPct','attackPct','attackPowerPct','physicalAttackPct','bonusAttackPct'])??0)+gear('attackValuePct','attackBonusPct','attackPct','attackPowerPct','physicalAttackPct','bonusAttackPct'),spirit.attack,gear('pvpAttack'),gear('attackMax','attackMin','attack','physicalAttack','physicalAttackPower','attackPower'),gear('attackRange'),gear('planAttackPvp'),skills.attack,guild.attack):null;
  const armor=defense(a,attributes.endurance,skills.defense,gear('defense'),stats.questDefenseBonus??0,gear('defensePct'),guild.defensePct);
  const rolled=key=>items.reduce((n,i)=>n+(i.planBonuses?.find(r=>r[0]===key)?.[1]??0),0);
  const mods=(flat,pct,skillFlat=0,guildPct=0,guildFlat=0,questFlat=0,gmOverride,gmPlanFlat=0)=>({gearFlat:flat,gmOverride,gmPlanFlat,skillFlat,questFlat,gearPct:pct,guildPct,guildFlat});
  const vitals=modifiedVitals(v,attributes.endurance,attributes.intelligence,mods(gear('hp','maxHp','health'),gear('hpPct','maxHpPct'),skills.hp,guild.hpPct,guild.hp,(stats.questMaxHp??0)+(stats.wishMaxHp??0),stats.gmMaxHp,rolled('hp')),mods(gear('kiPoints','maxKi','maxMp','mana','ki'),gear('kiPct','maxKiPct'),0,guild.kiPct,guild.ki,(stats.questMaxKi??0)+(stats.wishMaxKi??0),stats.gmMaxKi,rolled('maxKi')),mode);
- return {character,attributes,attack,competitiveAttack,stats,armor,questBonuses:{attackSpeedPct:stats.questAttackSpeedPct??0,techniqueDamagePct:stats.questTechniqueDamagePct??0},...vitals,bonuses:combatBonuses([stats],items,skills),skills,spirit,guild,equipment:items};
+ return {...tf&&{transformation:tf},character,attributes,attack,competitiveAttack,stats,armor,questBonuses:{attackSpeedPct:stats.questAttackSpeedPct??0,techniqueDamagePct:stats.questTechniqueDamagePct??0},...vitals,bonuses:combatBonuses([stats],items,skills),skills,spirit,guild,equipment:items};
 }

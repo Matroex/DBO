@@ -628,7 +628,7 @@ el('planRulesSave').onclick=()=>void run(async()=>{
 
 
 const itemQualityNames={common:'Pospolity',uncommon:'Zwyczajny',rare:'Rzadki',epic:'Epicki',legendary:'Legendarny'};
-const itemSlotNames={bron:'Broń',opaska:'Nakrycie głowy',kolczyki:'Kolczyki',naszyjnik:'Naszyjnik',zbroja:'Zbroja',rekawice:'Rękawice',pas:'Pas',pierscien:'Pierścień',buty:'Buty',energia:'Energia Ki',chi:'Chi',symbol:'Symbol',stroj:'Strój treningowy',esencja:'Esencja',scouter:'Scouter','materiał':'Materiał',uzytkowy:'Użytkowy',quest:'Przedmiot fabularny',tytul:'Tytuł (do odblokowania)'};
+const itemSlotNames={'energia-ki':'Energia KI',bron:'Broń',opaska:'Nakrycie głowy',kolczyki:'Kolczyki',naszyjnik:'Naszyjnik',zbroja:'Zbroja',rekawice:'Rękawice',pas:'Pas',pierscien:'Pierścień',buty:'Buty',energia:'Energia Ki',chi:'Chi',symbol:'Symbol',stroj:'Strój treningowy',esencja:'Esencja',scouter:'Scouter','materiał':'Materiał',uzytkowy:'Użytkowy',quest:'Przedmiot fabularny',tytul:'Tytuł (do odblokowania)'};
 const itemBasicBonuses={attack:'Atak',attackMin:'Atak minimalny',attackMax:'Atak maksymalny',defense:'Obrona',hp:'HP',ki:'KI',maxHp:'Maksymalne HP',maxKi:'Maksymalne KI',allStats:'Wszystkie statystyki',strength:'Siła',speed:'Szybkość',endurance:'Wytrzymałość',intelligence:'Inteligencja',techniqueAttack:'Atak technik',techniqueAttackMin:'Atak technik PvM',techniqueAttackMax:'Atak technik PvP',pvpAttack:'Atak PvP',attackRange:'Zakres ataku',techniqueDamagePct:'Premia do obrażeń technik',averageDamagePct:'Średnie obrażenia',averageTechniqueDamagePct:'Średnie obrażenia technik'};
 const itemRows=()=>definitions.filter(d=>d.kind==='item');
 const itemOriginal=()=>itemRows().find(d=>d.id===itemSelected);
@@ -663,20 +663,21 @@ function loadItems(){
 }
 function renderItemQualities(){
  const host=el('editItemQualities');host.replaceChildren();
+ const names=itemWorking?.slot==='energia-ki'?{dormant:'Uśpiony',...itemQualityNames,mythic:'Mityczny'}:itemQualityNames;
  const qs=itemWorking?.qualityIds??[],original=itemOriginal()?.data.qualityIds??[];
- for(const [key,name] of Object.entries(itemQualityNames)){
+ for(const [key,name] of Object.entries(names)){
   const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.checked=qs.includes(key);
   input.dataset.fixed=original.includes(key)?'true':'false';
   input.onchange=()=>{
    if(!input.checked&&qs.length===1){input.checked=true;return;}
-   itemWorking.qualityIds=Object.keys(itemQualityNames).filter(q=>q===key?input.checked:qs.includes(q));
+   itemWorking.qualityIds=Object.keys(names).filter(q=>q===key?input.checked:qs.includes(q));
    if(!itemWorking.qualityIds.includes(itemWorking.defaultQualityId))itemWorking.defaultQualityId=itemWorking.qualityIds[0];
    renderItemQualities();itemChanged();
   };
   label.append(input,document.createTextNode(name));if(key==='epic')label.style.color='#ef6666';host.append(label);
  }
- const select=el('editItemDefaultQuality');select.replaceChildren(...qs.map(q=>new Option(itemQualityNames[q]??q,q)));select.value=itemWorking?.defaultQualityId??qs[0]??'';
- const preview=el('itemPreviewQuality'),previous=preview.value;preview.replaceChildren(...qs.map(q=>new Option(itemQualityNames[q]??q,q)));preview.value=qs.includes(previous)?previous:select.value;
+ const select=el('editItemDefaultQuality');select.replaceChildren(...qs.map(q=>new Option(names[q]??q,q)));select.value=itemWorking?.defaultQualityId??qs[0]??'';
+ const preview=el('itemPreviewQuality'),previous=preview.value;preview.replaceChildren(...qs.map(q=>new Option(names[q]??q,q)));preview.value=qs.includes(previous)?previous:select.value;
 }
 function renderItemBonuses(){
  const host=el('editItemBonuses');host.replaceChildren();
@@ -829,7 +830,7 @@ el('itemPreviewRun').onclick=()=>void run(async()=>{
  if(!Number.isInteger(level)||level<0||!qualityId)throw Error('Wybierz poprawną jakość i poziom.');
  const result=await request(root+'/item-preview',{revisionId:revision.id,id,data:structuredClone(itemWorking),qualityId,level});
  const host=el('itemPreviewResult');host.replaceChildren();
- const title=document.createElement('h4');title.textContent=(itemQualityNames[result.qualityId]??result.qualityId)+' · +'+result.level;if(result.qualityId==='epic')title.style.color='#ef6666';host.append(title);
+ const title=document.createElement('h4');title.textContent=(({dormant:'Uśpiony',mythic:'Mityczny',...itemQualityNames})[result.qualityId]??result.qualityId)+' · +'+result.level;if(result.qualityId==='epic')title.style.color='#ef6666';host.append(title);
  const table=document.createElement('table');table.style.width='100%';const header=table.createTHead().insertRow();
  for(const label of ['Bonus','Bazowo','Po przeliczeniu']){const cell=document.createElement('th');cell.textContent=label;header.append(cell);}
  const tbody=table.createTBody(),keys=[...new Set([...Object.keys(result.base),...Object.keys(result.resolved)])];

@@ -1,3 +1,4 @@
+import {DailyActivityService} from '../src/character/daily-activities.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
@@ -22,6 +23,7 @@ test('published smith catalog covers both race trees and every default ingredien
   const catalog=new Map();
   for(const [id,data] of definitions){
    assert.ok(data.name,id);
+   if(id.startsWith('energia-ki-'))continue; // kule KI nie trafiają do kowala
    const defaultQualityId=defaultItemQuality(data);
    assert.ok(defaultQualityId,id);
    const quality=qualityRecipeTier(defaultQualityId);
@@ -37,10 +39,6 @@ test('published smith catalog covers both race trees and every default ingredien
     assert.equal(definitions.get(source)?.stackable,false,source);
     assert.equal(definitions.get(target)?.stackable,false,target);
     assert.equal(definitions.get(source).slot,definitions.get(target).slot,source);
-    if(source==='earth-100-zbroja'){
-     assert.equal(quoteUpgrade(source,9,context),null);
-     continue;
-    }
     for(let level=0;level<=9;level++)checkCosts(quoteUpgrade(source,level,context));
     assert.equal(quoteUpgrade(source,9,context).targetId,target,source);
    }
@@ -346,15 +344,20 @@ test('a failed upgrade burns a PvP item unless a Dragon Wish protects it, and Pv
   const add=async(definition,slot,quantity,level=0)=>(await pool.query("INSERT INTO inventory_items(character_id,definition_id,quality_id,bag_slot,quantity,upgrade_level) VALUES($1,$2,'common',$3,$4,$5) RETURNING id",[characterId,definition,slot,quantity,level])).rows[0].id;
   const exists=async id=>(await pool.query('SELECT 1 FROM inventory_items WHERE id=$1',[id])).rowCount===1;
   const wishes=async()=>Number((await pool.query("SELECT COALESCE(sum(quantity),0) AS n FROM inventory_items WHERE character_id=$1 AND definition_id='smocze-zyczenie'",[characterId])).rows[0].n);
-  const go=(itemId,extra={})=>upgradeBagItem(pool,{accountId,characterId,itemId,operationId:randomUUID(),bonuses:{smithRank:1,smithChanceBonus:0},...extra});
-  await add('smocze-zyczenie',9,2);
-  const burnt=await add('test-pvp-belt',0,1);
+  const go=(itemId,extra={})=>upgradeBagItem(pool,{accountId,characterId,itemId,operationId:randomUUID(),bonuses:{smithRank:1,smithChanceBonus:targetBonus.get(itemId)??0},...extra});
+  await pool.query("INSERT INTO wallets(character_id,currency_id,balance) VALUES($1,'dragon_coin',20)",[characterId]);
+  const targetBonus=new Map();
+  const burnt=await add('test-pvp-belt',0,1);targetBonus.set(burnt,-90);
   const lost=await go(burnt);
   assert.deepEqual([lost.success,lost.burned,await exists(burnt)],[false,true,false]);
+  await new DailyActivityService(pool).buy(accountId,characterId,randomUUID(),20,'smocze-zyczenie');
   const kept=await add('test-pvp-belt',1,1);
+  targetBonus.set(kept,-90);
   const safe=await go(kept,{useWish:true});
-  assert.deepEqual([safe.success,safe.burned,safe.wishUsed,await exists(kept),await wishes()],[false,undefined,true,true,1]);
+  assert.deepEqual([safe.success,safe.burned,safe.wishUsed,await exists(kept),await wishes()],[false,undefined,true,true,0]);
+  await add('smocze-zyczenie',9,1);
   const win=await add('test-pvp-belt',2,1,1);
+  targetBonus.set(win,15);
   const won=await go(win);
   assert.deepEqual([won.success,won.burned,await exists(win)],[true,undefined,true]);
   const pvm=await add('test-pvm-belt',3,1);

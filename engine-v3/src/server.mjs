@@ -311,6 +311,8 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
      'ui/dojo-controls/inventory-bag.svg',
      'ui/dojo-controls/map.png',
      'ui/dojo-controls/nav.webp',
+     'ui/filigran-5.png',
+     ...Array.from({length:5},(_,i)=>[`ui/filigran-${i}.png`,`ui/filigran-${i}-tall.png`]).flat(),
      'ui/dojo-controls/quests.png',
      'ui/equipment-stage-v3.webp',
      'ui/fast-travel/dolina-sosen.webp',

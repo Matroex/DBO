@@ -15,7 +15,7 @@ test('tournament enrollment and championship rewards are atomic and replay-safe'
   const a=await auth.register('tour_a_'+suffix,'test-password'),b=await auth.register('tour_b_'+suffix,'test-password');
   const hero=await chars.create(a.id,{name:'Tour '+suffix,raceId:'saiyan'});
   // Isolate this test's tournament from the actual daily schedule.
-  const day='2099-01-01',clock=phase=>async()=>({day,phase});
+  const day='2099-01-02',clock=phase=>async()=>({day,phase});
   const balance=async currency=>(await pool.query('SELECT balance::text FROM wallets WHERE character_id=$1 AND currency_id=$2',[hero.id,currency])).rows[0].balance;
   await assert.rejects(enrollTournament(pool,b.id,hero.id,'1-20',{clock:clock('open')}),/not_found/);
   await assert.rejects(enrollTournament(pool,a.id,hero.id,'1-20',{clock:clock('before')}),/registration_closed/);
@@ -37,6 +37,7 @@ test('tournament enrollment and championship rewards are atomic and replay-safe'
   await assert.rejects(settleTournament(pool,day,'1-20',{clock:clock('open')}),/tournament_not_closed/);
   // Verify the pinned snapshot rather than current stats is used.
   await pool.query("UPDATE character_stats SET value=1 WHERE character_id=$1 AND stat_id IN ('strength','speed','endurance')",[hero.id]);
+  await pool.query("INSERT INTO character_streaks(character_id,checked_day,days) VALUES($1,(now() AT TIME ZONE 'Europe/Warsaw')::date,30)",[hero.id]);
   const settle=()=>settleTournament(pool,day,'1-20',{clock:clock('closed'),random:()=>.5});
   const results=await Promise.all([settle(),settle()]);
   assert.equal(results.filter(x=>x.replayed).length,1);
@@ -45,7 +46,7 @@ test('tournament enrollment and championship rewards are atomic and replay-safe'
   assert.deepEqual(results[0].result.rounds.map(r=>r.length),[16,8,4,2,1]);
   assert.equal(results[0].result.winner.id,hero.id);
   assert.equal(await balance('gold'),'50000');
-  assert.equal(await balance('dragon_coin'),'5');
+  assert.equal(await balance('dragon_coin'),'6');
   assert.equal((await readDashboardMetrics(pool,hero.id)).tournaments,'1');
   assert.equal((await pool.query("SELECT sum(quantity)::text AS n FROM inventory_items WHERE character_id=$1 AND definition_id='turniej-skrzynka-mala'",[hero.id])).rows[0].n,'1');
   const view=await tournamentView(pool,a.id,hero.id,{clock:clock('closed')});

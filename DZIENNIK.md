@@ -22,10 +22,157 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-20 — Claude — sprawdzona i zapisana praca ChatGPT
+- Na polecenie właściciela zapisane i wypchnięte wszystkie niezapisane zmiany ChatGPT (opisane w jego wpisach, migracje 156–168). Ich „niezacommitowane” jest już nieaktualne.
+- Poprawione testy bazy pod nowe przedmioty (kule KI poza kowalem, 104 itemy PvP, rasowe bicze, Strój Ucznia do ulepszania), nowe testy dopisane do workflow. npm test 619/619, testy bazy zielone (bez backup-restore i online-*, te sprawdza GitHub).
+- Plik data/*.local.json zostaje tylko lokalnie.
+
+## 2026-12-20 — ChatGPT — Drop 9 rasowych broni PvP
+- Enginev3, niezacommitowane. src/domain/pvp-sources.ts, test/pvp-sources.test.mjs. Dziewięć mobów na różnych mapach. Bronie poziomu 1 / 50 / 100 mają odpowiednio 0,01% / 0,005% / 0,001%, losowanie jakości i +0–4 jak w pozostałym PvP.
+- Lokalny Docker, 14 testów oraz wymuszone losowania na opublikowanym katalogu. Sprawdzono 59 definicji przeciwników i 10 tabel łupu, zero broni mitycznych.
+
+## 2026-12-20 — ChatGPT — Premia broni mitycznych
+- Enginev3, niezacommitowane. Migracja 168_mythic_weapon_base.sql podnosi każdy istniejący bonus bazowy 8 uniwersalnych broni PvP o 2 p.p. przed mnożnikiem jakości. Średnie i zwoje bez zmian.
+- Lokalny Docker, porównano 38 definicji z poprzednią rewizją, przetestowano 8 poziomów ulepszeń i zwoje na tymczasowym ekwipunku.
+
+## 2026-12-20 — ChatGPT — Bronie PvP i stałe pozycje bonusów
+- Enginev3, niezacommitowane. Migracja 167_pvp_weapons.sql w lokalnym Dockerze, 22 nowe bronie z WebP, 16 istniejących uzupełnionych. Wszystkie 38 mają bonusy +1 za stopień przed jakością oraz receptury PvP (pvp-weapons.ts, pvp-jewelry.ts). Bez zmian dropu i bez mitycznej jakości.
+- 8 uniwersalnych broni ma parę średnich w miejscach 1–2. Losowanie w grantItem i zwoju zmiany według validPair, odczyt przez stored-plans z ID definicji (bez zapisanej pary +1/+1). Zmienione plan-rules, player-snapshot, item-view, legacy-ui.
+- 34 testy, na tymczasowym ekwipunku 38 broni i 8 poziomów ulepszeń, zwoje wszystkich uniwersalnych, w przeglądarce 22 ikony i test renderowania dymków.
+
+## 2026-12-20 — ChatGPT — Laska Mistrza Wieży
+- Enginev3, niezacommitowane. Migracja 166_tower_master_wand.sql poprawia nazwę laski. W lokalnej bazie potwierdzono kategorię PvP i zgodność wszystkich pól poza nazwą z poprzednią rewizją.
+
+## 2026-12-20 — ChatGPT — Strój Ucznia i Kij Mistrza Wieży
+- Enginev3, niezacommitowane. upgrade-policy.ts i js/app.js dopuszczają zbroję Strój Ucznia do ulepszania, bez zmian dla strojów treningowych. Migracja 165 poprawia nazwę kija, ID i kategoria PvP zachowane.
+- Testy upgrade i upgrade-policy zaktualizowane, 16 testów przeszło. Lokalny Docker, symulacja resolveUpgrade na opublikowanym katalogu z udanym rzutem, 28 przekuć dla każdej rasy, 800 operacji łącznie z obiema opaskami. Bez zmian kont. Laska Mistrza Wierzy pozostała bez zmian.
+
+## 2026-12-20 — ChatGPT — Cztery przedmioty KI
+- Enginev3, niezacommitowane. Migracja 164_ki_components.sql, 4 ikony WebP. Materiały ki-remnants, ki-saturation, ki-pure-fragment i użytkowy ki-siphon. Wszystkie można układać w stosy.
+- Lokalny Docker, sprawdzone kategorie w bazie oraz ładowanie ikon w przeglądarce. Wyssanie KI czeka na mechanikę, bez opcji Otwórz (legacy-ui.mjs). Brak dropu i receptur.
+
+## 2026-12-20 — ChatGPT — Uśpiona cząstka Energii KI
+- Enginev3, niezacommitowane. Migracja 163_ki_particle.sql, assets/items/ki-particle.webp, world-rewards.mjs, usable-items.mjs. Ukryty drop 0,01% od 100 poziomu postaci, do 150 na postać na dzień według Europe/Warsaw. Otwórz losuje 1 z 8 KI w jakości dormant.
+- Lokalny Docker, test/ki-particle.integration.mjs na tymczasowych tabelach (100 otwarć i powtórki, granice poziomu, szansy, limitu i dnia), 11 testów jednostkowych. Bez handlu i sprzedaży.
+
+## 2026-12-20 — ChatGPT — Koło KI, przedmioty i ramki
+- Enginev3, niezacommitowane. Migracja 162_ki_wheel.sql na lokalnym Dockerze, 8 definicji, slot i filtr energia-ki, 56 WebP. quality_id od dormant do mythic steruje ikoną i ramką. Stary slot energia i kiStage bez zmian.
+- Pliki: item-categories, item-definition, item-view, legacy-ui, legacy-runtime, server, panele GM i edytor, test/ki-wheel.test.mjs.
+- Sprawdzone: 7 testów, 8 definicji w bazie, przeglądarka załadowała 56 ikon i 7 wariantów ramek.
+- Bez dropu, handlu, zakładania, statystyk i awansu. Przyszłe koło powinno zmieniać quality_id, nie kiStage.
+
+## 2026-12-20 — ChatGPT — Wydajność pełnego ekwipunku +9
+- Gałąź i commit: Enginev3, niezacommitowane.
+- Zrobione: engine-v3/public/legacy-ui.mjs i legacy-runtime.css. Dla statycznych PNG w #items i #equippedItems płynna interpolacja warstw aury, połysk liczony w pasie refleksu, iskry jak poprzednio. Bufor do 32 MiB, przygotowanie partiami, pozostałe ikony zachowują CSS.
+- Sprawdzone: pełny lokalny /play w Edge bez okna, 1920×1080, 3×6 s requestAnimationFrame na wariant. 69 przedmiotów +9 średnio 57,9 kl./s, wymuszone 75 średnio 59,3 (58,3 / 59,7 / 59,8) wobec wcześniejszych 39,7. Zdarzają się klatki powyżej 25 ms. Porównanie 10 klatek na 24 ikonach, różnica sumarycznej jasności efektów ok. 0,4%. Pauza, wznowienie, ograniczony ruch i 31 testów Node. Konta testowe usunięte. Online bez zmian.
+
+## 2026-12-20 — ChatGPT — Wydajność iskier ulepszeń
+- Gałąź i commit: Enginev3, niezacommitowane.
+- Zrobione: engine-v3/public/legacy-ui.mjs i legacy-runtime.css. Wspólny zegar requestAnimationFrame i tekstury iskier, jedna warstwa canvas na ulepszony przedmiot. Pauza poza widokiem, powrót do fazy aury, obsługa ograniczonego ruchu. Zachowane ramki, maska, liczba i parametry iskier. Test w test/filigran.test.mjs.
+- Sprawdzone: lokalny Edge, siatka 52 px, dwie kolejności, próby 2,3 s po rozgrzewce. 9 ikon +9 i 30 mieszanych po zmianie 60 kl./s, 60 ikon +9 przed 26–29, po 60 kl./s. To pomiar requestAnimationFrame na wydzielonej siatce. Porównanie 10 klatek 24 ikon, różnica sumarycznej jasności iskier poniżej 1%. Sprawdzone przewijanie, odłączenie ikon, ograniczony ruch, 31 ikon w 7 widokach i 31 testów Node. Docker lokalny gotowy, online bez zmian.
+
+## 2026-12-19 — ChatGPT — Ramki na profilu, w ekwipunku i na targu
+- Gałąź i commit: Enginev3, niezacommitowane.
+- Zrobione: engine-v3/public/legacy-runtime.css. Kwadratowa ramka założonej broni i zbroi, wysoka w podglądzie profilu i dwupolowych kratkach. Podgląd sprzedaży 65×65 px. Usunięta dodatkowa złota poświata zajętych slotów, zachowane wyróżnienie wyboru i najechania.
+- Sprawdzone: lokalny Docker healthy, Edge na odizolowanych komponentach gry z danymi testowymi, 31 ikon w 7 widokach (założony sprzęt, cudzy profil, oferty, siatka i podgląd targu, magazyn Bulmy, Kapsuła CC). Wymiary, pobranie ramek, ruch aury, maska i iskry. Bez operacji na kontach i bez zmian online.
+
+## 2026-12-19 — ChatGPT — Filigranowe ramki jakości i animacje ulepszeń
+- Gałąź i commit: Enginev3, niezacommitowane.
+- Zrobione: pięć jakości, ramki 1×1 i 1×2, srebro +6/+7, złoto +8/+9, od +10 ten sam efekt co +9. Iskry i poświata, maska połysku z obrazu przedmiotu, ograniczony ruch. Zasady ulepszania bez zmian.
+- Pliki: assets/ui/filigran-*.png, engine-v3/src/server.mjs, public/legacy-ui.mjs, legacy-runtime.css, play.mjs, smith.mjs, test/filigran.test.mjs. Dwie ramki mityczne wyłącznie w engine-v3/docs/quality-preview.
+- Sprawdzone: lokalny Docker, pełny zestaw testów Node, listBagUpgrades na testowym plecaku z opublikowanego katalogu w wycofanej transakcji. Edge na siatce testowej z modułem i CSS gry, 167 unikatowych definicji, 6680 kombinacji kodu ikon, 10 ramek, cel kowala i ograniczony ruch. Serwer online bez zmian.
+
 ## 2026-12-19 — Claude — wyłączone HTTP/3 na serwerze
 - Powód: gracz miał zacinającą się grę w Chrome, Firefoxie i Operze; po wyłączeniu QUIC przestała.
 - Plik: engine-v3/Caddyfile (protocols h1 h2, Alt-Svc clear).
 - Po git pull na serwerze trzeba dodatkowo: docker compose -f compose.online.yaml restart caddy.
+
+## 2026-12-19 — ChatGPT — Energia KI, wygląd pięciu stopni
+- Gałąź i commit: Enginev3, niezacommitowane.
+- Zrobione: lokalna migracja 161_ki_energy.sql, 5 osobnych definicji energia-ki-{niebieska,czerwona,zielona,biala,ciemnofioletowa}, slot main:energia, po 5 animacji assets/items/*-01.webp do *-05.webp. quest-ki-energy bez zmian.
+- Dla Claude'a: zapisuj liczbę całkowitą 1–5 w inventory_items.attributes.kiStage konkretnego UUID, zachowując inne klucze. Brak lub błędna wartość daje 1. Po zmianie odśwież ekwipunek. src/inventory/item-view.mjs (itemDefinitionView, trzeci argument to wiersz instancji) wybiera ikonę i opis. Nie zmieniaj definition_id ani upgrade_level. Bez bonusów, źródeł, sprzedaży, handlu i ulepszania u kowala. Mechanika rozwoju pozostaje do ustalenia.
+- Sprawdzone: kompilacja, test/ki-energy.test.mjs i testy ekwipunku, magazynu oraz ulepszeń. Lokalnie PostgreSQL z ROLLBACK, założenie i zdjęcie 5 kul, 25 animacji przez HTTP. Docker healthy. Online bez zmian.
+
+## 2026-12-19 — ChatGPT — Buty PvP
+- Gałąź i commit: Enginev3, niezacommitowane.
+- Zrobione: 13 uniwersalnych par z ikonami, 65 receptur ze 143 składnikami. Drop 0,001% dla poziomów 1/50/70/100 na czterech mapach. 44 nowe źródła materiałów. Premie kowalskie i treningowe z założonych butów PvP, końcowa premia po zaokrągleniu, redukcja technik ponad limit inteligencji. Zachowane premie starych strojów.
+- Pliki: assets/items/pvp-*-buty.png, engine-v3/migrations/160_pvp_boots.sql, src/domain/pvp-*, item-scaling, hit, src/inventory/pvp-boots.mjs i upgrade, trening, statystyki, duel-participants, public, test, docs/buty-pvp.md i drop-pvp.md.
+- Sprawdzone: 611 testów, 2 integracyjne PostgreSQL, 5 ras, Edge 13 dymków i kowal, symulacja łupu na lokalnej bazie 4 pary i wszystkie 44 materiały. Serwer online bez zmian.
+- Zostało: drop pozostałych 9 par dopiero po dodaniu map.
+
+## 2026-12-19 — ChatGPT — Premie do łupu i przeniesienie czterech źródeł z Laguny
+- Gałąź i commit: Enginev3, niezacommitowane.
+- Zrobione: 43 moby na 15 mapach. Pierścień na Górze Króla Lasu, płetwa w Północnej części Lasu, kropla w Mieście pod Górami, kwiat w Bazie Armii. Względne premie do PvP i podwójny drop. Odświeżanie szans po otwarciu okna, ułamki procentów. Podwójny drop zwykłych mobów w lochu. Ukryte nagrody i dedykowane premie do miniaturowych kul odseparowane.
+- Pliki: engine-v3/src/domain/pvp-sources.ts, src/battle/world-rewards.mjs, world-map-http.mjs, public/play.mjs, test/drop-scopes.test.mjs, test/pvp-sources.test.mjs, docs/drop-pvp.md.
+- Sprawdzone: 608 testów, PostgreSQL, 114 składników z pyłem, 130 wpisów podglądu z radarem, symulacje świata i lochu, Edge przed i po radarze. Lokalny Docker healthy.
+- Zostało: przyszły bonus uniwersalny nie został dodany zgodnie z ustaleniami.
+
+## 2026-12-19 — ChatGPT — Mapy online i drop PvP na lokalnym serwerze
+- Gałąź i commit: Enginev3, niezacommitowane.
+- Zrobione: lokalna kopia przed zmianami, import aktywnej publikacji z serwer-20261219-0142.dump (27 map, West City zamiast Do testowania) oraz definicji świata, bez kont i podmiany itemów. 44 moby na 16 mapach, 11 elementów rasowych, 6 ozdób i 113 materiałów, bez globalnego losowania po poziomie i w lochach. Pałac zachował ukryty znacznik. Szanse 0,01% sprzęt, 0,1% biżuteria, 0,05% materiał i 0,01% wariant +.
+- Pliki: data/world-online-20261219-0142.local.json, engine-v3/src/domain/pvp-sources.ts, pvp-jewelry.ts, src/battle/world-rewards.mjs, world-map-http.mjs, testy, docs/drop-pvp.md.
+- Sprawdzone: porównanie publikacji, audyt zależności, 116 lokalnych zasobów, 605 testów, PostgreSQL, handel wyposażeniem innej rasy i zgodność podglądu z losowaniem dla 130 pozycji. Docker healthy. Bez zmian na serwerze online.
+- Zostało: przy nowych mapach lub zmianach poziomów uzupełnić źródła w pvp-sources.ts. Kolejne części 100 i wyższe odłożone.
+
+## 2026-12-19 — ChatGPT — Perspektywa wyposażenia PvP
+- Gałąź i commit: Enginev3, niezacommitowane.
+- Zrobione: ujęcia pod kątem dla 24 ikon Saiyan i 18 akcesoriów Ziemian. Sześć zbroi Ziemian pozostawionych w oryginale.
+- Pliki: assets/items/pvp-saiyan-* i pvp-ziemianin-* poza zbrojami Ziemian.
+- Sprawdzone: porównanie sum SHA-256 sześciu zbroi Ziemian, podgląd 48 ikon w plecaku w Edge.
+- Zostało: brak.
+
+## 2026-12-19 — ChatGPT — Rasowe zestawy PvP
+- Gałąź i commit: Enginev3, niezacommitowane.
+- Zrobione: 48 przedmiotów z osobnymi ikonami, po 6 zestawów dla Saiyan i Ziemian. Drop 0,01% osobno na każdy przedmiot obu ras według poziomu moba. Blokada założenia obcej rasy. 240 receptur, 100 materiałów z migracji 133 i ich warianty +. Nowe pary na +5–8 i stała trójka od +9. Dymki i szare plusy u kowala.
+- Pliki: assets/items/pvp-saiyan-*, pvp-ziemianin-*, engine-v3/migrations/159_pvp_racial_gear.sql, src/domain/pvp-gear.ts, pvp-jewelry.ts, src/battle/world-rewards.mjs, public, test, docs/rasowe-pvp.md.
+- Sprawdzone: 605 testów, PostgreSQL na oddzielnej bazie, wymuszony drop i odbiór, walka, blokada rasy, skala jakości, +17 na +18. Edge sprawdził 48 ikon i dymków oraz kowala. Lokalny Docker healthy, 24 + 24 definicje.
+- Zostało: źródła materiałów do ustalenia oddzielnie.
+
+## 2026-12-19 — ChatGPT — Materiały z szarym plusem
+- Gałąź i commit: Enginev3, niezacommitowane.
+- Zrobione: 122 warianty z osobnymi ID (-plus), nazwą zakończoną „ +” i szarym znakiem w prawym górnym rogu ikony. Pominięto smith-*, cztery pyły i Przekuwacz. Bez zmian receptur i dropu.
+- Pliki: engine-v3/migrations/158_material_plus.sql, public/legacy-ui.mjs i public/legacy-runtime.css.
+- Sprawdzone: porównanie rewizji lokalnej bazy potwierdziło 140 niezmienionych oryginałów i 122 dokładne kopie poza ID i nazwą. Edge na oddzielnej bazie sprawdził 262 ikony i dymki oraz osobne stosy Radar Kul i Radar Kul +.
+- Po restarcie Dockera: engine, postgres i backup healthy, API ready. W Edge na lokalnym serwerze sprawdzono 262 grafiki i dymki oraz szary kolor 122 oznaczeń. Ponowne porównanie rewizji bez różnic w oryginałach.
+
+## 2026-12-19 — ChatGPT — Siedem zestawów biżuterii PvP
+- Gałąź i commit: Enginev3, niezacommitowane.
+- Zrobione: 21 uniwersalnych przedmiotów i ikon, 63 różne składniki z migracji 133. Poziom moba 1–49, 50–99, 100–149, 150–200, 201–400, 401–499, 500+. Niezależne 0,1% na każdy slot, osobne próby od najwyższego stopnia. Poziom i jakość przechodzą do plecaka. Wspólna krzywa szans PvP, biżuteria z przyrostem 1 p.p. przed mnożnikiem jakości, nowe premie rasowe, redukcja, ogłuszenie i krwawienie w PvP.
+- Pliki: assets/items/pvp-*, engine-v3/migrations/157_pvp_jewelry.sql, docs/bizuteria-pvp.md, src/domain/pvp-jewelry.ts, upgrade, item-scaling, turn, battle, inventory, public i testy.
+- Sprawdzone: pakiet 602 testów oraz dodatkowy test tury, PostgreSQL na oddzielnej bazie, wymuszony legendarny drop +4 i odbiór, ulepszenie +17 → +18 z premią testową, 21 dymków i podgląd kowala w Edge. Lokalny Docker healthy, 21 ikon oraz 84 definicje potwierdzone.
+- Zostało: źródła 63 materiałów ustalimy później zgodnie z decyzją użytkownika. Bez wdrożenia na serwer publiczny.
+
+## 2026-12-18 — Claude — serwer publiczny zaktualizowany do 0202578 (Niewypchnięte)
+- Wgrana aktualizacja wydajności (31afde4 + 0202578), bez migracji. Kopia przed: serwer-20261218-1711.dump (poza Gitem).
+- Sprawdzone: kontenery Healthy, /api/v1/ready „ready”, /play, play.mjs i movement-input.mjs zgodne z repozytorium. Użytkownik: chodzenie działa płynnie.
+
+## 2026-12-18 — ChatGPT — Dymki i wyrównanie panelu bonusów
+- Gałąź i commit: Enginev3, niezacommitowane.
+- Zrobione: ikony używają gameTip jak awatary przyjaciół. Dymek nad panelem pokazuje nazwę, działanie i wartość. Panel jest półprzezroczysty, przycisk wyrównany do prawej krawędzi KI.
+- Pliki: engine-v3/public/play.mjs i engine-atlas.css.
+- Sprawdzone: 600 testów, Edge na bazie testowej, osiem ikon, znikanie dymku, szerokości 390/1100/1440 px, różnica krawędzi 0 px.
+- Uwagi: na wąskim ekranie przycisk ma osobny rząd pod kulkami.
+
+## 2026-12-18 — ChatGPT — Panel osobistych bonusów czasowych
+- Gałąź i commit: Enginev3, niezacommitowane.
+- Zrobione: przycisk Bonusy [n] obok kulek EXP. Szary panel z ikonami i czasem do wygaśnięcia. Statystyki pokazują wartości bez zegarów. Pięć efektów sklepu, dwie fasolki i przemiana PvM. Kolejne użycia tego samego wzmocnienia wydłużają jeden licznik. Na prośbę użytkownika pominięto premie gildii, ich mechanika pozostaje bez zmian.
+- Pliki: engine-v3/public/{play.html,play.mjs,engine-atlas.css}, src/character/{combat-stats-http,timed-bonuses}.mjs, src/battle/player-snapshot.mjs, test/{combat-stats-http.test,dragon-effects-db.integration}.mjs.
+- Sprawdzone: 600 testów jednostkowych, integracje PostgreSQL, Edge na osobnej bazie, przycisk 0/8/7 i wygaśnięcie zielonej fasolki, wszystkie ikony i statystyki przy sześciu aktywnych premiach gildii. Lokalny Docker healthy.
+- Uwagi: bez publikacji online.
+
+## 2026-12-18 — ChatGPT — Weryfikacja sklepu i premii serii
+- Gałąź i commit: Enginev3, niezacommitowane.
+- Zrobione: naprawiono rozliczanie walki (czas zabicia w ms konwertowany na Date przed zapytaniem do PostgreSQL). Usunięto błędne Otwórz przy Smoczym Życzeniu i Zniszcz przy Kolekcjonerze Gwiazd.
+- Pliki: engine-v3/src/character/dragon-shop.mjs, public/legacy-ui.mjs, public/play.mjs, test/dragon-effects-db.integration.mjs, test/upgrade-db.integration.mjs, test/tournament-db.integration.mjs, test/world-attacks.test.mjs.
+- Sprawdzone: 600 testów jednostkowych, osobna baza PostgreSQL, walka, łup, trening, kowal, ochrona PvP, premie 7/14/30, wypłaty dzienne, za misję i turniej. W Edge z plecaka otwarto sześć paczek, użyto pięciu wzmocnień i odblokowano tytuł. Docker lokalny healthy.
+- Uwagi: testy symulują upływ dni. Brak wdrożenia online.
+
+## 2026-12-18 — ChatGPT — Sklep Smoczych Monet i serie aktywności
+- Gałąź i commit: Enginev3, niezacommitowane.
+- Zrobione: 16 ofert w Postać → Aktywności, 12 ikon, limity na postać, przypisanie zakupów i zawartości do postaci przez dragonBound. Tytuł Kolekcjoner Gwiazd korzysta z istniejącego mechanizmu tytułów. Efekty liczone na czas zabicia lub start treningu. Komplet trzech odebranych nagród zwiększa serię. Progi 7/14/30, dwie tarcze w zapasie. Legendarna Szkatułka zawiera 13 ofert za 349 SM, bez tytułu i tarczy.
+- Pliki: assets/items, engine-v3/migrations/156_dragon_shop.sql, src/character/{dragon-shop,streak,daily-activities}, inventory, battle, quest-service, public, test.
+- Sprawdzone: 599 testów jednostkowych, integracje PostgreSQL sklepu i Senzu, zakupy w Edge na osobnej bazie, aktywacja i zdjęcie tytułu, lokalny Docker healthy, 16 różnych ikon HTTP 200.
+- Zostało: bez publikacji online. Przy kolejnych źródłach SM pamiętać o dragonReward.
 
 ### 2026-12-18 — Claude — wydajność: walki offline, plany zapytań, lista graczy, chodzenie
 - Gałąź i commit: Enginev3, commit „Performance: …”.

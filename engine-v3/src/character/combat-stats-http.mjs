@@ -1,3 +1,5 @@
+import {bootUtilities} from '../inventory/pvp-boots.mjs';
+import {timedBonuses} from './timed-bonuses.mjs';
 import {settleSpiritJob} from './spirit-session.mjs';
 import {loadPlayerSnapshot} from '../battle/player-snapshot.mjs';
 import {restoreVitals} from './current-vitals.mjs';
@@ -44,8 +46,14 @@ export function combatStatsHandler(auth,pool,{loadSnapshot=loadPlayerSnapshot,re
    const vitals={hp:p.maxHp,ki:p.maxKi,maxHp:p.maxHp,maxKi:p.maxKi};
    await restore(c,id,vitals);
    await idleRegen(c,id,revision.id,p,vitals);
+   const boots=await bootUtilities(c,id,revision.id);
+   const extras=statisticsExtras(p);
+   extras.passive.upgradeChancePct+=boots.smith??0;
+   extras.passive.trainingBaseBonusPercent+=boots.base??0;
+   if(boots.result)extras.passive.trainingResultPct=boots.result;
+   const timed=await timedBonuses(c,id,revision.id,p.transformation);
    await c.query('COMMIT');
-   return reply(200,{attributes:p.attributes,attack:p.attack,armor:p.armor,vitals,bonuses:p.bonuses??{},extras:statisticsExtras(p)});
+   return reply(200,{timed,attributes:p.attributes,attack:p.attack,armor:p.armor,vitals,bonuses:p.bonuses??{},extras});
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  };
 }

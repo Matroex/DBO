@@ -1,3 +1,5 @@
+import {bootUtilities} from '../inventory/pvp-boots.mjs';
+import {effectsAt,loadEffects} from './dragon-shop.mjs';
 import {recordHunterProgress} from './hunter-progress.mjs';
 import {recordQuestTraining} from '../content/quest-service.mjs';
 import {travelling} from './travel.mjs';
@@ -13,6 +15,7 @@ import {addMedalProgress} from './medals.mjs';
 
 export async function loadTrainingModifiers(c,id,revision){
  const snapshot=await loadPlayerSnapshot(c,id,revision);
+ const boots=await bootUtilities(c,id,revision);
  const {rows:[smith]}=await c.query('SELECT experience FROM character_smith_progress WHERE character_id=$1',[id]);
  const profession=smithProfessionProgress(Number(smith?.experience??0),await loadSmithRules(c,revision));
  const stats=Object.fromEntries((await c.query('SELECT stat_id,value FROM character_stats WHERE character_id=$1',[id])).rows.map(r=>[r.stat_id,Number(r.value)]));
@@ -20,7 +23,7 @@ export async function loadTrainingModifiers(c,id,revision){
  // Bonusy kwatery: włączone dziś (wszędzie) i Żołnierze (tylko dla treningu rozpoczętego w kwaterze).
  const {rows:[here]=[]}=await c.query('SELECT map_id FROM character_world_location WHERE character_id=$1',[id]);
  const hq=snapshot.guild.hq??{},hqPct=(hq.trainingPct??0)+(here?.map_id==='kwatera'?hq.soldiersPct??0:0);
- return {skillBase:snapshot.skills.trainingBase+hqPct,skillResult:snapshot.skills.trainingResult,smithBase:profession.trainingBaseBonus,smithResult:profession.trainingResultBonus,spirit:snapshot.spirit.training,guild:snapshot.guild.training,gearBase:gear('trainingBaseBonusPercent'),chipBase:gear('chipTrainingBasePct'),gearResult:gear('trainingResultPct'),flatBase:stats.wishTrainingBase??0};
+ return {skillBase:snapshot.skills.trainingBase+hqPct,skillResult:snapshot.skills.trainingResult+effectsAt(await loadEffects(c,id),Date.now()).training,smithBase:profession.trainingBaseBonus,smithResult:profession.trainingResultBonus,spirit:snapshot.spirit.training,guild:snapshot.guild.training,gearBase:gear('trainingBaseBonusPercent')+(boots.base??0),bootResult:boots.result??0,chipBase:gear('chipTrainingBasePct'),gearResult:gear('trainingResultPct'),flatBase:stats.wishTrainingBase??0};
 }
 export class TrainingService{
  constructor(pool,{loadModifiers=loadTrainingModifiers}={}){this.pool=pool;this.loadModifiers=loadModifiers;}

@@ -1,9 +1,10 @@
+import {jewelryCost,pvpChance} from './pvp-jewelry.js';
 import {standardUpgradeAllowed} from './upgrade-policy.js';
 import {upgradeRulesV1 as rules} from './upgrade-rules-v1.js';
 import {reforge, type ReforgeDefinition, type ReforgeInstance} from './reforge.js';
 import type {ItemScalingRules} from './item-scaling.js';
 
-export interface UpgradeDefinition extends ReforgeDefinition {name: string}
+export interface UpgradeDefinition extends ReforgeDefinition {name: string; category?:string}
 interface Ingredient {id: string; count: number}
 export interface UpgradeOverrides {
   upgradeRecipes?: Readonly<Record<string, {chance?: number; gold?: number; currency?: string; materials?: unknown; target?: string | null}>>;
@@ -61,9 +62,10 @@ export function quoteUpgrade(itemId: string, level: number, context: UpgradeCont
     endlessChanceFloor: rules.endlessChanceFloor, blockedSlots: [] as readonly string[], ...context.rules};
   const item = catalog.get(itemId);
   const tier = rules.tiers.find(entry => itemId.startsWith(entry.prefix));
-  const endless = Boolean(tier && !tier.reforge);
+  const pvp=item?.category==='pvp';
+  const endless = pvp || Boolean(tier && !tier.reforge);
   const reforgeLevel = rules.reforgeLevel;
-  if (!item || !standardUpgradeAllowed(item.slot, item.name, tuning.blockedSlots) || !Number.isSafeInteger(level) ||
+  if (!item || itemId.startsWith('energia-ki-') || !standardUpgradeAllowed(item.slot, item.name, tuning.blockedSlots) || !Number.isSafeInteger(level) ||
       level < 0 || level >= 2147483647 || (!endless && level > reforgeLevel)) return null;
 
   const race = raceId(context.race);
@@ -73,7 +75,7 @@ export function quoteUpgrade(itemId: string, level: number, context: UpgradeCont
   const evolution = level === reforgeLevel ? overrides?.evolutions?.[key] : undefined;
   const custom = overrides?.upgradeRecipes?.[key + ':' + (level + 1)];
   const targetId = custom && Object.hasOwn(custom, 'target') ? custom.target : evolution && Object.hasOwn(evolution, 'target') ? evolution.target : defaultTarget;
-  const target = level === reforgeLevel && !itemId.startsWith('earth-500-') && targetId ? catalog.get(targetId) : undefined;
+  const target = !pvp && level === reforgeLevel && !itemId.startsWith('earth-500-') && targetId ? catalog.get(targetId) : undefined;
   const destination = target && target.id !== itemId && target.slot === item.slot &&
     standardUpgradeAllowed(target.slot) &&
     (target.requiredRaces ? target.requiredRaces.some(r=>raceId(r)===race) : !target.requiredRace || raceId(target.requiredRace) === race) ? target.id : null;
@@ -82,6 +84,8 @@ export function quoteUpgrade(itemId: string, level: number, context: UpgradeCont
   const rank = smithRank(bonuses);
   const bonus = (bonuses.guild ?? 0) + (bonuses.smithChanceBonus ?? rank) + (bonuses.smithCheckpoint ?? 0) +
     (bonuses.main ?? 0) + Math.max(0, bonuses.spiritual ?? 0);
+  const jewelry=jewelryCost(itemId,level+1);
+  if(jewelry)return {version:rules.version,chance:pvpChance(level+1,bonus),gold:5000*(level+1),materials:jewelry,requiresReforge:false,targetId:null};
   const baseline = tuning.chances[Math.min(level, 8)]!;
   const penalty = endless ? Math.max(0, level - 8) * tuning.endlessPenaltyPerStep : 0;
   const customChance = custom?.chance;
@@ -91,7 +95,7 @@ export function quoteUpgrade(itemId: string, level: number, context: UpgradeCont
   const evolutionMaterials = requiresReforge && typeof evolutionGold === 'number' &&
     Number.isSafeInteger(evolutionGold) && evolutionGold >= 0 &&
     validMaterials(evolution?.materials, itemId, catalog) ? evolution.materials : null;
-  const chance = Math.min(100, customMaterials ? customChance! + bonus : requiresReforge ? 100 :
+  const chance = pvp ? pvpChance(level+1,bonus) : Math.min(100, customMaterials ? customChance! + bonus : requiresReforge ? 100 :
     Math.max(endless ? tuning.endlessChanceFloor : 0, baseline * (tier?.chanceFactor ?? 1) + bonus - penalty));
 
   const whiteSet = Object.hasOwn(rules.recipes.saiyan, itemId) && rules.recipes.saiyan[itemId]?.startsWith('sayan-50-') ||

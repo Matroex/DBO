@@ -1,4 +1,4 @@
-import {resolveStoredPlans,planRollBounds,validPair,planBonusCatalog} from '../battle/stored-plans.mjs';
+import {hasFixedAverages,resolveStoredPlans,planRollBounds,validPair,planBonusCatalog} from '../battle/stored-plans.mjs';
 const attrs=['strength','speed','endurance','intelligence','ki'].map(k=>k+'Pct');
 const races=['earthling','namekian','frostDemon','majin'];
 const damage=races.map(k=>'raceDamage_'+k),reduction=races.map(k=>'raceReduction_'+k);
@@ -24,6 +24,10 @@ const chips={
 const averages=['averageDamagePct','averageTechniqueDamagePct'];
 const pairs=[];for(let a=-30;a<=60;a++)for(let b=-30;b<=60;b++)if(validPair(a,b))pairs.push([a,b]);
 const pick=(list,random)=>{const n=random();if(!Number.isFinite(n)||n<0||n>=1||!list.length)throw Error('invalid_plan_roll');return list[Math.floor(n*list.length)];};
+export function rollWeaponAverages(random){
+ const pair=pick(pairs,random);
+ return averages.map((key,i)=>[key,pair[i],0]);
+}
 function roll(key,random,config){const {min,max,scale}={...planRollBounds(key),...config.ranges?.[key]};const n=random();if(!Number.isFinite(n)||n<0||n>=1)throw Error('invalid_plan_roll');const value=(min*scale+Math.floor(n*(max*scale-min*scale+1)))/scale;return [key,value,key==='attackPair'?Math.ceil(value/2):key==='essenceAttackPair'?value:0];}
 export const defaultPlanConfig=()=>({id:'equipment-plans',chances:[100,80,70,50],plans:structuredClone(plans),chips:structuredClone(chips)});
 export function validatePlanConfig(data){
@@ -59,18 +63,19 @@ export function quotePlanOperation(item,sourceId,config=defaultPlanConfig()){
  const catalog=isChip?config.chips:config.plans;
  let pool=Object.hasOwn(catalog,key)?[...catalog[key]]:[];
  if(!pool.length)return null;
- const current=resolveStoredPlans({},item.slot,item.attributes).planBonuses;
+ const fixed=item.slot==='bron'&&hasFixedAverages(item.id);
+ const current=resolveStoredPlans({},item.slot,item.attributes,item.id).planBonuses;
  const reinforced=item.attributes?.reinforced===true&&Object.hasOwn(plans,item.slot);
  const count=current.length+Number(reinforced);
  if(add){pool=pool.filter(k=>!current.some(([used])=>used===k));if(count>=4||!pool.length)return null;}
- else{if(isChip&&item.slot==='esencja')pool.push(...averages);if(!count||pool.length<count||pool.every(k=>averages.includes(k))&&count%2!==0)return null;}
+ else{if(isChip&&item.slot==='esencja')pool.push(...averages);if(!count||pool.length<count-(fixed?2:0)||pool.every(k=>averages.includes(k))&&count%2!==0)return null;}
  return {add,pool,count,current,chance:add?config.chances[count]:100};
 }
 export function resolvePlanOperation(item,sourceId,random,config=defaultPlanConfig()){
  const q=quotePlanOperation(item,sourceId,config);if(!q)throw Error('plan_unavailable');
  if(q.chance<100){const n=random();if(!Number.isFinite(n)||n<0||n>=1)throw Error('invalid_plan_roll');if(n*100>=q.chance)return {success:false,attributes:item.attributes};}
  if(q.add)return {success:true,attributes:{...item.attributes,plans:[...q.current,roll(pick(q.pool,random),random,config)]}};
- let remaining=q.pool.slice(),result=[];
+ let remaining=q.pool.slice(),result=item.slot==='bron'&&hasFixedAverages(item.id)?rollWeaponAverages(random):[];
  while(result.length<q.count){
   const needed=q.count-result.length;
   // If ordinary bonuses alone cannot fill the remaining slots, select the pair
