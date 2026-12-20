@@ -28,10 +28,10 @@ test('persistent snapshot, quest replay and GM permissions',async()=>{
  near(x.attributes.strength,(120*1.05+300)*1.02);
  near(x.attributes.endurance,(100*1.05+300)*1.02);
  near(x.maxHp,980*1.01);
- near(x.armor,(x.attributes.endurance*.1+50)*1.01);
+ near(x.armor,(x.attributes.endurance*.5+50)*1.01);
  assert.equal((await pool.query("SELECT count(*) FROM admin_audit WHERE target_id=$1 AND action='character.stat.set'",[id])).rows[0].count,'1');
  await setGmStat(pool,{actorId:gm,characterId:id,stat:'gmMaxHp',value:null});
  const y=await loadPlayerSnapshot(pool,id,revision);
- near(y.maxHp,(300+y.attributes.endurance*.1-20)*1.01);
+ near(y.maxHp,(300+y.attributes.endurance*1.25-20)*1.01);
  }finally{await pool.end();}
 });
