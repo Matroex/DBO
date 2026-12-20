@@ -27,6 +27,13 @@ Wzór wpisu:
 - Zrobione: medal-aura-4.png i medal-aura-5.png z engine-v3/public do assets/ui, podawane przez /engine-art/ui/ (lista w server.mjs, CSS w engine-atlas.css); stare adresy /medal-aura-*.png usunięte. Z engine-v3/docs/quality-preview: mythic-tall.png → assets/ui/filigran-5-tall.png (nieużywana), mythic.png usunięty, bo to bajt w bajt assets/ui/filigran-5.png. Wpis ChatGPT z 2026-12-19 o „ramkach mitycznych w docs/quality-preview” jest przez to nieaktualny.
 - Sprawdzone: npm test, profil z medalami 4. i 5. stopnia w przeglądarce (aura animuje się, bez 404).
 
+## 2026-12-21 — Claude — przesuwanie przedmiotów w Kowalstwie i Ulepszaniu
+- Zadanie 11 z listy poprawek. Plecak w Kowalstwie i Ulepszaniu pozwala układać przedmioty jak w Ekwipunku: przeciąganie na wolne pole (także wysokie przedmioty i przyciemnione), podgląd miejsca, przełączanie kart najechaniem. Przyciemnione dalej nie da się wybrać do ulepszenia. Przeciąganie jest zablokowane w trakcie próby.
+- Pliki: engine-v3/public/smith.mjs, smith.html, play.mjs (most dboSmithRequest przepuszcza tylko żądanie przesunięcia).
+- Uwaga: kowal działa w osobnym oknie (iframe), więc nie pożycza plecaka z Ekwipunku, tylko ma własny kod przesuwania. Bez listy kategorii (decyzja właściciela).
+- Sprawdzone: npm test 619, w przeglądarce na bazie testowej: prawdziwe przeciągnięcie myszą i zdarzenia, wysoka broń, zajęte pole, karty, zapis w bazie, dwuklik i przeciągnięcie ulepszalnego do okna.
+- Stan pozostałych zadań z listy: agenci zadań 2-5, 7-9, 12-14, 19 przerwani limitem konta, ich praca w osobnych kopiach C:\Users\mateu\dbo-wt\a,c,d (gałęzie task/a, task/c, task/d), niezakończona i niewłączona.
+
 ## 2026-12-20 — Claude — sprawdzona i zapisana praca ChatGPT
 - Na polecenie właściciela zapisane i wypchnięte wszystkie niezapisane zmiany ChatGPT (opisane w jego wpisach, migracje 156–168). Ich „niezacommitowane” jest już nieaktualne.
 - Poprawione testy bazy pod nowe przedmioty (kule KI poza kowalem, 104 itemy PvP, rasowe bicze, Strój Ucznia do ulepszania), nowe testy dopisane do workflow. npm test 619/619, testy bazy zielone (bez backup-restore i online-*, te sprawdza GitHub).

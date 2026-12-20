@@ -1,5 +1,5 @@
 import {displayNumber} from './display-number.mjs';
-import {bagPage} from '/inventory-view.mjs';
+import {bagPage,bagOccupancy,fitsBag,isTallItem} from '/inventory-view.mjs';
 import {confirmClick} from '/confirm-click.mjs';
 import {WISH_ID,createWishWindow,statDefs} from '/wish.mjs';
 import {bindTooltip,hideItemPopups,positionPopup,setDragging,itemArtMarkup} from '/legacy-ui.mjs';
@@ -123,7 +123,7 @@ function inventoryHtml(eligible){
     const tall=page.covered.has(position+6);
     const name=(row.definition?.name??row.definition_id)+(row.upgrade_level?' +'+row.upgrade_level:'');
     const usable=eligible.has(row.id)||row.definition_id===WISH_ID;
-    cells.push(`<button type="button" draggable="${usable&&!lost()}" class="inv-cell has-item ${tall?'inv-tall':''} quality-${qualityIndex(row.quality_id)}${row.id===selectedId?' selected-upgrade':''}${usable?'':' is-locked'}" data-item="${esc(row.id)}" style="grid-column:${i%6+1};grid-row:${Math.floor(i/6)+1} / span ${tall?2:1}" aria-label="${esc(name+' · '+(qualityNames[row.quality_id]??row.quality_id))}" title="${esc(name+' · '+(qualityNames[row.quality_id]??row.quality_id))}"><span class="${tall?'':'dbi-inventory-full-art'}">${itemArtMarkup(row)}</span>${page.counts.get(position)>1n?`<b class="dbi-stack-count">×${page.counts.get(position)}</b>`:''}</button>`);
+    cells.push(`<button type="button" draggable="${!locked()}" data-cell="${i}" class="inv-cell has-item ${tall?'inv-tall':''} quality-${qualityIndex(row.quality_id)}${row.id===selectedId?' selected-upgrade':''}${usable?'':' is-locked'}" data-item="${esc(row.id)}" style="grid-column:${i%6+1};grid-row:${Math.floor(i/6)+1} / span ${tall?2:1}" aria-label="${esc(name+' · '+(qualityNames[row.quality_id]??row.quality_id))}" title="${esc(name+' · '+(qualityNames[row.quality_id]??row.quality_id))}"><span class="${tall?'':'dbi-inventory-full-art'}">${itemArtMarkup(row)}</span>${page.counts.get(position)>1n?`<b class="dbi-stack-count">×${page.counts.get(position)}</b>`:''}</button>`);
   }
   const tabs=['I','II','III','IV','V','VI'].slice(0,Math.max(1,Math.min(6,page.maxPage))).map((label,i)=>`<button type="button" class="inv-tab ${i===inventoryTab?'active':''}" data-tab="${i}">${label}</button>`).join('');
   return {tabs,grid:cells.join('')};
@@ -173,19 +173,80 @@ function applyWish(entry){
     if(embedded)window.parent.postMessage({type:'dbo-smith-changed'},location.origin);
   });
 }
+// Układanie plecaka (jak w Postać → Ekwipunek): przeciągnięcie na wolne pole przesuwa przedmiot, także nieulepszalny.
+let bagDrag=null,tabTimer=null;
+function endBagDrag(){bagDrag=null;clearTimeout(tabTimer);tabTimer=null;for(const x of document.querySelectorAll('.inv-drop-preview'))x.hidden=true;for(const x of document.querySelectorAll('.tab-loading'))x.classList.remove('tab-loading');}
+// Gdy przeciągany węzeł zniknie przy zmianie karty, przeglądarka może nie wysłać dragend; ruch wskaźnika po upuszczeniu kończy przeciąganie.
+window.addEventListener('dragend',endBagDrag,true);
+window.addEventListener('drop',()=>setTimeout(endBagDrag),true);
+window.addEventListener('pointermove',()=>{if(bagDrag)endBagDrag();},true);
+function bagDestination(event,grid){
+  const box=grid.getBoundingClientRect(),style=getComputedStyle(grid);
+  const cols=style.gridTemplateColumns.split(' ').map(parseFloat),rows=style.gridTemplateRows.split(' ').map(parseFloat);
+  const gap=parseFloat(style.columnGap)||4,rowGap=parseFloat(style.rowGap)||4,stepX=cols[0]+gap,stepY=rows[0]+rowGap;
+  const tall=isTallItem(rowById(bagDrag.itemId)?.definition?.slot);
+  const col=Math.max(0,Math.min(5,Math.round((event.clientX-box.left-bagDrag.offset.x)/stepX)));
+  const row=Math.max(0,Math.min(tall?8:9,Math.round((event.clientY-box.top-bagDrag.offset.y)/stepY)));
+  return {cell:row*6+col,col,row,tall,stepX,stepY,width:cols[0],height:rows[0],rowGap};
+}
+function bagCellFits(cell,tall){
+  const start=inventoryTab*60,dragged=rowById(bagDrag.itemId),capacity=inventory?.capacity??60;
+  const {used}=bagOccupancy((inventory?.items??[]).filter(i=>Number.isSafeInteger(i.bag_slot)&&i.bag_slot>=start&&i.bag_slot<start+60&&i.bag_slot!==dragged?.bag_slot),capacity);
+  return cell>=0&&cell<60&&(!tall||cell<54)&&fitsBag(used,start+cell,tall,capacity);
+}
+function bindBagMove(grid,setMessage){
+  if(!grid)return;
+  const preview=()=>grid.querySelector('.inv-drop-preview')??grid.appendChild(Object.assign(document.createElement('div'),{className:'inv-drop-preview',hidden:true}));
+  const overWishTarget=event=>bagDrag?.wish&&event.target.closest?.('.inv-cell.has-item');
+  grid.ondragover=event=>{
+    if(!bagDrag||locked())return;
+    if(overWishTarget(event)){preview().hidden=true;return;}
+    event.preventDefault();event.dataTransfer.dropEffect='move';
+    const d=bagDestination(event,grid),ok=bagCellFits(d.cell,d.tall),box=preview();
+    box.hidden=false;box.classList.toggle('invalid',!ok);
+    Object.assign(box.style,{left:d.col*d.stepX+'px',top:d.row*d.stepY+'px',width:d.width+'px',height:(d.height*(d.tall?2:1)+d.rowGap*(d.tall?1:0))+'px'});
+  };
+  grid.ondragleave=event=>{if(!grid.contains(event.relatedTarget))preview().hidden=true;};
+  grid.ondrop=event=>{
+    if(!bagDrag||locked()||overWishTarget(event))return;
+    event.preventDefault();
+    const drag=bagDrag,d=bagDestination(event,grid);preview().hidden=true;
+    if(!bagCellFits(d.cell,d.tall)){setMessage('Nie można umieścić przedmiotu tutaj. Wymagane są wolne kratki.');return;}
+    const slot=inventoryTab*60+d.cell;
+    if(rowById(drag.itemId)?.bag_slot===slot)return;
+    run(async()=>{
+      await request('/api/v1/characters/'+character.value+'/inventory','POST',{action:'move',itemId:drag.itemId,destination:slot});
+      const note='Przesunięto przedmiot na kartę '+(inventoryTab+1)+'.';
+      if(upgradeMode())upgradeMessage=note;else forgeMessage=note;
+      await refresh();
+      if(embedded)window.parent.postMessage({type:'dbo-smith-changed'},location.origin);
+    });
+  };
+}
 function bindInventory(host,pick,setMessage){
-  for(const tab of host.querySelectorAll('[data-tab]'))tab.onclick=()=>{if(locked())return;inventoryTab=Number(tab.dataset.tab);render();};
+  const clearTab=()=>{clearTimeout(tabTimer);tabTimer=null;for(const x of host.querySelectorAll('.tab-loading'))x.classList.remove('tab-loading');};
+  for(const tab of host.querySelectorAll('[data-tab]')){
+    tab.onclick=()=>{if(locked())return;inventoryTab=Number(tab.dataset.tab);render();};
+    // Najechanie przeciąganym przedmiotem na kartę przełącza ją po chwili, jak w ekwipunku.
+    tab.ondragenter=event=>{if(!bagDrag||Number(tab.dataset.tab)===inventoryTab)return;event.preventDefault();clearTab();tab.classList.add('tab-loading');tabTimer=setTimeout(()=>{clearTab();inventoryTab=Number(tab.dataset.tab);render();},650);};
+    tab.ondragover=event=>{if(!bagDrag)return;event.preventDefault();event.dataTransfer.dropEffect='move';};
+    tab.ondragleave=event=>{if(!tab.contains(event.relatedTarget))clearTab();};
+    tab.ondrop=event=>{if(!bagDrag)return;event.preventDefault();clearTab();};
+  }
+  bindBagMove(host.querySelector('.inv-grid'),setMessage);
   for(const cell of host.querySelectorAll('[data-item]')){
     const itemId=cell.dataset.item;
     cell.ondblclick=()=>{if(!locked())pick(itemId);};
     const isWish=rowById(itemId)?.definition_id===WISH_ID;
     cell.ondragstart=event=>{
       if(locked()){event.preventDefault();return;}
-      setDragging(true);event.dataTransfer.effectAllowed='move';
+      const box=cell.getBoundingClientRect();
+      bagDrag={itemId,wish:isWish,offset:{x:event.clientX-box.left,y:event.clientY-box.top}};
+      setDragging(true);event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('application/x-dbo-item',itemId);
       if(isWish){event.dataTransfer.setData('application/x-dbo-wish',itemId);void loadWishTargets();}
-      else event.dataTransfer.setData('application/x-dbo-smith',itemId);
+      else if(!cell.classList.contains('is-locked'))event.dataTransfer.setData('application/x-dbo-smith',itemId);
     };
-    cell.ondragend=()=>{setDragging(false);wishWindow.hide();wishDrag=null;for(const mark of host.querySelectorAll('[data-reinforcement-target]'))delete mark.dataset.reinforcementTarget;};
+    cell.ondragend=()=>{endBagDrag();setDragging(false);wishWindow.hide();wishDrag=null;for(const mark of host.querySelectorAll('[data-reinforcement-target]'))delete mark.dataset.reinforcementTarget;};
     cell.ondragover=event=>{
       if(!wishDrag||isWish||!event.dataTransfer.types.includes('application/x-dbo-wish'))return;
       event.preventDefault();
