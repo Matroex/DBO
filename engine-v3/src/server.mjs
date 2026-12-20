@@ -103,8 +103,6 @@ async function sendFile(req,res,file,headers,cacheControl,transform=null){
  sendCached(req,res,body,headers,cacheControl,etag);
 }
 const playerAssets=new Map([
- ['/medal-aura-4.png',['medal-aura-4.png','image/png']],
- ['/medal-aura-5.png',['medal-aura-5.png','image/png']],
  ['/play',['play.html','text/html; charset=utf-8']],
  ['/play-start.mjs',['play-start.mjs','text/javascript; charset=utf-8']],
  ['/play.mjs',['play.mjs','text/javascript; charset=utf-8']],
@@ -312,6 +310,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
      'ui/dojo-controls/map.png',
      'ui/dojo-controls/nav.webp',
      'ui/filigran-5.png',
+     'ui/medal-aura-4.png','ui/medal-aura-5.png',
      ...Array.from({length:5},(_,i)=>[`ui/filigran-${i}.png`,`ui/filigran-${i}-tall.png`]).flat(),
      'ui/dojo-controls/quests.png',
      'ui/equipment-stage-v3.webp',
