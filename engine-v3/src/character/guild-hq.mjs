@@ -108,8 +108,8 @@ export async function changeGuildHq(pool,accountId,id,input,random=()=>randomInt
      if(!revision)throw Error('missing_content');
      const ids=members.map(m=>m.character_id);
      for(const characterId of ids)await settleSpiritJob(c,characterId);
-     const squads=await squadParticipants(c,{attackerIds:ids,npcValue:ids.length,npcBase:guildBossBase,revisionId:revision.id});
-     const battle=await resolveRecordedDuel(c,{characterId:me.id,revisionId:revision.id,mode:'pvp',presetParticipants:{player:squads.player,enemy:squads.enemy},skipReport:true});
+     const squads=await squadParticipants(c,{attackerIds:ids,npcValue:ids.length,npcBase:guildBossBase,revisionId:revision.id,mode:'pvm'});
+     const battle=await resolveRecordedDuel(c,{characterId:me.id,revisionId:revision.id,mode:'boss',presetParticipants:{player:squads.player,enemy:squads.enemy},skipReport:true});
      success=battle.outcome==='win';battleId=battle.battleId;
      const participants=await battleParticipants(c,{characterId:me.id,enemyName:'Boss gildyjny'});
      await deliverMail(c,{recipientId:me.id,senderLabel:'Raport',kind:'report',subject:'Boss gildyjny: '+(success?'wygrana':'porażka'),body:'Kliknij raport, aby zobaczyć przebieg walki.',action:battleAction(battle.battleId,participants,{role:'attack',result:success?'win':'loss'})});

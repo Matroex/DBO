@@ -15,10 +15,11 @@ export function npcSnapshot(value,base=npcDefenderBase){
  return storyEnemySnapshot({race:'saiyan',strength:b.strength*m,speed:b.speed*m,endurance:b.endurance*m,intelligence:b.intelligence*m,ki:b.ki*m,attack:b.attack*m,defense:b.defense*m,hp:b.hp*m,maxKi:b.maxKi*m});
 }
 const power=s=>attributeKeys.reduce((sum,k)=>sum+(Number(s.attributes[k])||0),0);
-export async function loadSquad(c,characterIds,revisionId){
+// mode 'pvm' (boss kwatery): statystyki i układ walki PvM jak w walkach fabularnych; domyślnie 'pvp' (wojny o planety).
+export async function loadSquad(c,characterIds,revisionId,mode='pvp'){
  if(!characterIds.length)throw Error('empty_squad');
  const members=[];
- for(const id of characterIds)members.push({id,snapshot:await loadPlayerSnapshot(c,id,revisionId,{mode:'pvp'})});
+ for(const id of characterIds)members.push({id,snapshot:await loadPlayerSnapshot(c,id,revisionId,{mode})});
  members.sort((a,b)=>power(b.snapshot)-power(a.snapshot)||(a.id<b.id?-1:1));
  const lead=members[0],sum=pick=>members.reduce((total,m)=>total+(Number(pick(m.snapshot))||0),0);
  const snapshot={...structuredClone(lead.snapshot),
@@ -27,16 +28,16 @@ export async function loadSquad(c,characterIds,revisionId){
   competitiveAttack:sum(s=>s.competitiveAttack),armor:sum(s=>s.armor),maxHp:sum(s=>s.maxHp),maxKi:sum(s=>s.maxKi)};
  return {leadId:lead.id,snapshot,size:members.length};
 }
-const movesOf=async(c,squad,revisionId)=>loadDuelTechniqueMoves(c,squad.leadId,revisionId,await loadCombatLayoutMoves(c,squad.leadId,revisionId,'pvp'));
+const movesOf=async(c,squad,revisionId,mode='pvp')=>loadDuelTechniqueMoves(c,squad.leadId,revisionId,await loadCombatLayoutMoves(c,squad.leadId,revisionId,mode==='pvm'?'story':'pvp'));
 // Uczestnicy do silnika pojedynków: napastnicy kontra obrona gildii (suma członków) albo obrońca NPC.
-export async function squadParticipants(c,{attackerIds,defenderIds=null,npcValue=null,npcBase,revisionId}){
- const attackers=await loadSquad(c,attackerIds,revisionId);
+export async function squadParticipants(c,{attackerIds,defenderIds=null,npcValue=null,npcBase,revisionId,mode='pvp'}){
+ const attackers=await loadSquad(c,attackerIds,revisionId,mode);
  if(defenderIds){
-  const defenders=await loadSquad(c,defenderIds,revisionId);
-  return {player:buildDuelParticipant(attackers.snapshot,defenders.snapshot,await movesOf(c,attackers,revisionId),{mode:'pvp'}),enemy:buildDuelParticipant(defenders.snapshot,attackers.snapshot,await movesOf(c,defenders,revisionId),{mode:'pvp'}),attackerSize:attackers.size,defenderSize:defenders.size,attackerHp:attackers.snapshot.maxHp,defenderHp:defenders.snapshot.maxHp};
+  const defenders=await loadSquad(c,defenderIds,revisionId,mode);
+  return {player:buildDuelParticipant(attackers.snapshot,defenders.snapshot,await movesOf(c,attackers,revisionId,mode),{mode}),enemy:buildDuelParticipant(defenders.snapshot,attackers.snapshot,await movesOf(c,defenders,revisionId,mode),{mode}),attackerSize:attackers.size,defenderSize:defenders.size,attackerHp:attackers.snapshot.maxHp,defenderHp:defenders.snapshot.maxHp};
  }
  const npc=npcSnapshot(npcValue,npcBase);
- return {player:buildDuelParticipant(attackers.snapshot,npc,await movesOf(c,attackers,revisionId),{mode:'pvp'}),enemy:buildDuelParticipant(npc,attackers.snapshot,[],{mode:'pvm'}),attackerSize:attackers.size,defenderSize:0,attackerHp:attackers.snapshot.maxHp,defenderHp:npc.maxHp};
+ return {player:buildDuelParticipant(attackers.snapshot,npc,await movesOf(c,attackers,revisionId,mode),{mode}),enemy:buildDuelParticipant(npc,attackers.snapshot,[],{mode:'pvm'}),attackerSize:attackers.size,defenderSize:0,attackerHp:attackers.snapshot.maxHp,defenderHp:npc.maxHp};
 }
 // Obrażenia zadane przez każdą ze stron (uderzenia, techniki i krwawienie), do rozstrzygania remisu.
 export function damageBySide(result){
