@@ -6,28 +6,37 @@ const element=()=>({textContent:'',dataset:{},disabled:false,classList:{toggle()
 const elements={};
 globalThis.document={getElementById:id=>elements[id]??=element(),createElement:element,querySelectorAll:()=>[],hidden:false};
 const {initTravelPanel}=await import('../public/travel-panel.mjs');
-const {arrivalReloader}=await import('../public/arrival.mjs');
+const {arrivalReloader,travelArrival,hqArrival}=await import('../public/arrival.mjs');
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 
-// Gra w miniaturze, jak w play.mjs: run() nic nie robi, gdy trwa inna akcja (busy).
-function game(t,{failTravel=0}={}){
- const server={map:'a',travel:null,calls:{travel:0,world:0}};
+// Gra w miniaturze. run() i refresh() mają semantykę z play.mjs: run nic nie robi, gdy trwa inna akcja (busy),
+// błędy połyka; refresh ignoruje odpowiedź, jeśli w międzyczasie ruszyło nowsze odświeżenie (viewVersion).
+// Okablowanie dotarcia (arrivalReloader + travelArrival/hqArrival + panel) jest tym samym kodem co w play.mjs.
+function game(t,{failTravel=0,oldWiring=false}={}){
+ const server={map:'a',travel:null,hq:null,calls:{travel:0,world:0,hq:0}};
  const maps=[{id:'a',name:'A',category:'miasta',seconds:5},{id:'b',name:'B',category:'miasta',seconds:5}];
  const travelView=()=>({unlocked:true,current:server.map,currentName:server.map,maps,travel:server.travel&&{...server.travel,remainingMs:Math.max(0,server.travel.at-Date.now())}});
- const settle=()=>{if(server.travel&&Date.now()>=server.travel.at){server.map=server.travel.mapId;server.travel=null;}};
+ const landed=flight=>{if(flight&&Date.now()>=flight.at){server.map=flight.mapId;return true;}return false;};
+ const g={busy:false,world:{map:'a'},version:0,server,failed:false,visible:[],hero:'hero',onTravel:null};
  const api={
-  async travel(){server.calls.travel++;if(server.travel&&Date.now()>=server.travel.at&&failTravel-->0)throw Error('world_publication_busy');settle();return travelView();},
+  async travel(){server.calls.travel++;g.onTravel?.();if(server.travel&&Date.now()>=server.travel.at&&failTravel-->0)throw Error('world_publication_busy');if(landed(server.travel))server.travel=null;return travelView();},
   async startTravel(_,mapId){server.travel={mapId,name:mapId,at:Date.now()+5000};return travelView();},
+  async guildHq(){server.calls.hq++;if(landed(server.hq))server.hq=null;return {};},
   async worldSnapshot(){server.calls.world++;return {map:server.map};}
  };
- const g={busy:false,world:{map:'a'},version:0,server,api,failed:false,visible:[]};
+ g.api=api;
  g.refresh=async()=>{const version=++g.version,next=await api.worldSnapshot();if(version===g.version)g.world=next;};
  g.run=async fn=>{if(g.busy)return;g.busy=true;try{await fn();}catch{}finally{g.busy=false;}};
- const arrival=arrivalReloader({busy:()=>g.busy,hidden:()=>document.hidden,onVisible:fn=>g.visible.push(fn),fail:()=>{g.failed=true;}});
- const reloadWorld=async()=>{let failure=null;await g.run(async()=>{try{await g.refresh();}catch(e){failure=e;throw e;}});if(failure)throw failure;};
- const panel=initTravelPanel({api,characterId:()=>'hero',onArrive:()=>arrival.start(async()=>{if(await panel.settle())await reloadWorld();})});
+ const arrival=arrivalReloader({run:fn=>g.run(fn),characterId:()=>g.hero,hidden:()=>document.hidden,onVisible:fn=>g.visible.push(fn),fail:()=>{g.failed=true;}});
+ // oldWiring: dokładnie to, co było w play.mjs przed poprawką (jedno run(refresh), bez ponowień).
+ const onArrive=oldWiring?settled=>void g.run(async()=>{if(settled||await panel.settle())await g.refresh();}):travelArrival(arrival,{settle:()=>panel.settle(),refresh:()=>g.refresh()});
+ const panel=initTravelPanel({api,characterId:()=>g.hero,onArrive});
  panel.ensure();
+ g.panel=panel;
  g.fly=async to=>{await api.startTravel('hero',to);panel.show();await flush();};
+ g.hqFly=()=>{server.hq={mapId:'kwatera',at:Date.now()+10000};g.landedCalls=0;setTimeout(hqArrival(arrival,{guildHq:api.guildHq,landed:()=>{g.landedCalls++;},refresh:()=>g.refresh()}),10500);};
+ // Inna akcja gracza (poller aktywności, klik) trwająca ms milisekund.
+ g.action=ms=>g.run(()=>new Promise(resolve=>setTimeout(resolve,ms)));
  t.mock.timers.enable({apis:['setTimeout','setInterval','Date']});
  return g;
 }
@@ -39,14 +48,32 @@ test('10 podróży tam i z powrotem: przy dotarciu trwa inna akcja, a świat i t
   const to=i%2?'a':'b';
   await g.fly(to);
   await advance(t,4900);
-  g.busy=true; // np. poller aktywności właśnie trwa
-  await advance(t,600);
+  void g.action(600); // np. poller aktywności właśnie trwa
+  await advance(t,500);
   assert.equal(g.world.map,i%2?'b':'a','w trakcie akcji świat jeszcze się nie przeładował');
-  g.busy=false;
-  await advance(t,200);
+  await advance(t,400);
   assert.equal(g.world.map,to,'po podróży '+(i+1)+' świat pokazuje mapę docelową');
  }
  assert.equal(g.server.calls.world,10,'jedno przeładowanie świata na podróż');
+});
+
+test('kontrola: stare okablowanie onArrive: run(refresh) w tej samej sytuacji zostawia mapę startową',async t=>{
+ const g=game(t,{oldWiring:true});await flush();
+ await g.fly('b');
+ await advance(t,4900);
+ void g.action(600);
+ await advance(t,2000);
+ assert.equal(g.world.map,'a','błąd z taska: dotarcie przepadło, bo trwała inna akcja');
+});
+
+test('wyścig: inna akcja rusza w trakcie zapytania o dotarcie, a świat i tak pokazuje mapę docelową',async t=>{
+ const g=game(t);await flush();
+ await g.fly('b');
+ let tried=0;
+ g.onTravel=()=>{if(Date.now()>=5000){tried++;void g.action(300);}}; // akcja startuje, gdy GET /travel jest w drodze
+ await advance(t,6000);
+ assert.ok(tried>=1);
+ assert.equal(g.world.map,'b');
 });
 
 test('nieudane zapytanie o dotarcie jest ponawiane po 2, 4 i 8 s, bez serii zapytań',async t=>{
@@ -75,17 +102,53 @@ test('po 2 minutach bez sukcesu gra pokazuje komunikat i przestaje ponawiać',as
  assert.equal(g.server.calls.travel,calls,'po poddaniu się nie ma zapytań');
 });
 
-test('w karcie w tle ponowienia czekają na powrót do karty',async t=>{
- const g=game(t);await flush();
+test('w karcie w tle ponowienia czekają na powrót, a czas w tle nie liczy się do 2 minut',async t=>{
+ const g=game(t,{failTravel:2});await flush();
  await g.fly('b');
  document.hidden=true;t.after(()=>{document.hidden=false;});
- await advance(t,30000);
+ await advance(t,300000,1000);
  assert.equal(g.world.map,'a');
  const calls=g.server.calls.travel;
  document.hidden=false;for(const fn of g.visible)fn();
  await advance(t,200);
- assert.equal(g.server.calls.travel,calls+1);
+ assert.equal(g.server.calls.travel,calls+1,'po powrocie jedna próba');
+ assert.equal(g.failed,false,'5 minut w tle nie kończy ponowień po jednej nieudanej próbie');
+ await advance(t,7000);
  assert.equal(g.world.map,'b');
+});
+
+test('zmiana postaci zatrzymuje ponowienia',async t=>{
+ const g=game(t,{failTravel:1e9});await flush();
+ await g.fly('b');
+ await advance(t,5200);
+ const calls=g.server.calls.travel;
+ g.hero='inna';
+ await advance(t,60000,1000);
+ assert.equal(g.server.calls.travel,calls);
+ assert.equal(g.failed,false);
+});
+
+test('gdy panel już rozliczył lot, dotarcie nie wysyła drugiego GET /travel',async t=>{
+ const g=game(t);await flush();
+ await g.fly('b');
+ g.hero='inna';await advance(t,6000);g.hero='hero'; // odliczanie nie zadziałało (np. inna postać przez chwilę)
+ const calls=g.server.calls.travel;
+ g.panel.show();await advance(t,200);
+ assert.equal(g.server.calls.travel,calls+1,'tylko zapytanie panelu');
+ assert.equal(g.world.map,'b');
+});
+
+test('lot do kwatery: przy dotarciu trwa inna akcja, a świat i tak się przeładowuje',async t=>{
+ const g=game(t);await flush();
+ g.hqFly();
+ await advance(t,10400);
+ void g.action(800);
+ await advance(t,500);
+ assert.equal(g.server.calls.hq,0,'czeka na koniec akcji, bez zapytań');
+ await advance(t,800);
+ assert.equal(g.server.calls.hq,1);
+ assert.equal(g.world.map,'kwatera');
+ assert.equal(g.landedCalls,1);
 });
 
 test('spóźniona odpowiedź świata wysłana przed dotarciem nie nadpisuje mapy docelowej',async t=>{

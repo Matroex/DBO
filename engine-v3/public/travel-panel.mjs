@@ -18,10 +18,10 @@ export function initTravelPanel({api,characterId,onArrive}){
  }
  async function call(send){
   const hero=characterId(),ticket=++request;if(!hero)return;
-  try{const next=await send(hero);if(ticket===request&&hero===characterId()){owner=hero;$('travelStatus').textContent='';if(apply(next))onArrive();}}
+  try{const next=await send(hero);if(ticket===request&&hero===characterId()){owner=hero;$('travelStatus').textContent='';if(apply(next))onArrive(true);}}
   catch(e){if(ticket===request)$('travelStatus').textContent=errors[e.message]??'Nie udało się połączyć z serwerem.';}
  }
- // Rozliczenie dotarcia na prośbę onArrive: błąd leci dalej (ponawia go wołający); true, gdy postać już wylądowała.
+ // onArrive(settled): settled=true, gdy to zapytanie już rozliczyło lot. Rozliczenie dotarcia na prośbę onArrive: błąd leci dalej (ponawia go wołający); true, gdy postać już wylądowała.
  async function settle(){
   const hero=characterId(),ticket=++request;if(!hero)return false;
   try{const next=await api.travel(hero);if(ticket!==request||hero!==characterId())return false;owner=hero;$('travelStatus').textContent='';apply(next);return !next.travel;}
@@ -31,7 +31,7 @@ export function initTravelPanel({api,characterId,onArrive}){
  async function act(send){if(pending)return;pending=true;render();try{await call(send);}finally{pending=false;render();}}
  function tick(){
   if(owner!==characterId())return stop();
-  if(Date.now()>=arrivesAt){stop();onArrive();}else renderDetail();
+  if(Date.now()>=arrivesAt){stop();onArrive(false);}else renderDetail();
  }
  function renderDetail(){
   const name=$('travelTargetName'),info=$('travelTargetInfo'),go=$('travelStart');
