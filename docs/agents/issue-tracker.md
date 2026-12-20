@@ -18,10 +18,22 @@ Create a task in project `6jCq67RPWjWX8fxH` with `add-tasks`. For a split featur
 
 Use `fetch-object` on the task id, or `find-tasks` with `projectId: "6jCq67RPWjWX8fxH"` and `searchText` set to the bracketed number.
 
+## Sections (board flow)
+
+| Section | Id | Meaning |
+| --- | --- | --- |
+| Do zrobienia | `6jCrjvJ4rV56HHvH` | Described, ready to implement |
+| Do akceptacji | `6jCrjvJCrfggM63H` | Design or analysis goes to the user first; no code until approved |
+| W toku | `6jCrjvJq7hq8v7pq` | An agent session is working on it |
+| Review / PR | `6jCrjvM2whcX3PWq` | PR open, waiting for the user's merge |
+
+Move a task with `update-tasks` (`sectionId`). New tasks without a section are untriaged.
+
 ## Progress and completion
 
-- When work starts, add a comment on the task naming the branch.
-- When the PR is open, add a comment with the PR link and what was verified (tests, click-through, review).
+- When work starts, move the task to **W toku** and add a comment naming the branch.
+- When the PR is open, move it to **Review / PR** and add a comment with the PR link and what was verified (tests, click-through, review).
+- A design task from **Do akceptacji** goes back as a comment with the proposal; after the user approves, move it to **Do zrobienia**.
 - Do not complete the task. The user completes it after merging the PR.
 - Questions for the user go as a task comment and the task gets the `needs-info` label.
 
