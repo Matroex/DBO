@@ -1,0 +1,16 @@
+Browser (built-in Chromium pane), navigation to /engine-art/items/smocze-zyczenie.png:
+document.contentType=image/webp, encodedBodySize=354264, natural 1254x1254, rendered (see 05-browser-smocze-zyczenie.jpg)
+
+In-browser fetch() with explicit Accept, decoded via createImageBitmap:
+items/smocze-zyczenie.png | with webp | 200 image/webp | 354264 B | 1254x1254
+items/smocze-zyczenie.png | no webp   | 200 image/png  | 2642338 B | 1254x1254
+items/stara-pamiatka-rodzinna.png | with webp | 200 image/webp | 273998 B | 1254x1254
+items/stara-pamiatka-rodzinna.png | no webp   | 200 image/png  | 2178221 B | 1254x1254
+items/pvp-500-buty.png | with webp | 200 image/webp | 220116 B | 975x1166
+items/pvp-500-buty.png | no webp   | 200 image/png  | 1613589 B | 975x1166
+items/magiczna-chmurka.png | with webp | 200 image/webp | 121530 B | 1663x945
+items/magiczna-chmurka.png | no webp   | 200 image/png  | 1036350 B | 1663x945
+forms/body-ssj3.png | with webp | 200 image/webp | 123012 B | 384x560
+forms/body-ssj3.png | no webp   | 200 image/png  | 374527 B | 384x560
+world/planets/space.png | with webp | 200 image/webp | 53036 B | 640x1056
+world/planets/space.png | no webp   | 200 image/png  | 488176 B | 640x1056

@@ -1,0 +1,50 @@
+== /engine-art/items/smocze-zyczenie.png  Accept: image/avif,image/webp,image/apng,image/*,*/*;q=0.8
+HTTP/1.1 200 OK
+Content-Type: image/webp
+Vary: Accept
+Content-Length: 354264
+== /engine-art/items/smocze-zyczenie.png  Accept: image/png,image/*;q=0.8
+HTTP/1.1 200 OK
+Content-Type: image/png
+Vary: Accept
+Content-Length: 2642338
+== /engine-art/items/stara-pamiatka-rodzinna.png  Accept: image/avif,image/webp,image/apng,image/*,*/*;q=0.8
+HTTP/1.1 200 OK
+Content-Type: image/webp
+Vary: Accept
+Content-Length: 273998
+== /engine-art/items/stara-pamiatka-rodzinna.png  Accept: image/png,image/*;q=0.8
+HTTP/1.1 200 OK
+Content-Type: image/png
+Vary: Accept
+Content-Length: 2178221
+== /engine-art/items/pvp-500-buty.png  Accept: image/avif,image/webp,image/apng,image/*,*/*;q=0.8
+HTTP/1.1 200 OK
+Content-Type: image/webp
+Vary: Accept
+Content-Length: 220116
+== /engine-art/items/pvp-500-buty.png  Accept: image/png,image/*;q=0.8
+HTTP/1.1 200 OK
+Content-Type: image/png
+Vary: Accept
+Content-Length: 1613589
+== /engine-art/forms/body-ssj3.png  Accept: image/avif,image/webp,image/apng,image/*,*/*;q=0.8
+HTTP/1.1 200 OK
+Content-Type: image/webp
+Vary: Accept
+Content-Length: 123012
+== /engine-art/forms/body-ssj3.png  Accept: image/png,image/*;q=0.8
+HTTP/1.1 200 OK
+Content-Type: image/png
+Vary: Accept
+Content-Length: 374527
+== /engine-art/world/planets/space.png  Accept: image/avif,image/webp,image/apng,image/*,*/*;q=0.8
+HTTP/1.1 200 OK
+Content-Type: image/webp
+Vary: Accept
+Content-Length: 53036
+== /engine-art/world/planets/space.png  Accept: image/png,image/*;q=0.8
+HTTP/1.1 200 OK
+Content-Type: image/png
+Vary: Accept
+Content-Length: 488176

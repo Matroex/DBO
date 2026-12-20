@@ -1,0 +1,21 @@
+In-game click-through (built-in Chromium, /play, local account verify_webp, character Webpcheck, GM via tools/grant-gm.mjs)
+Content-Type from PerformanceResourceTiming.contentType of the requests the UI made (browser Accept includes image/webp).
+
+1. Ekwipunek (Postać > Ekwipunek), items granted via GM panel "Dodaj bezpośrednio do ekwipunku":
+   items/pvp-1-buty.png              image/webp 200  42756 B
+   items/pvp-500-buty.png            image/webp 200 220116 B
+   items/bicz-demona.png             image/webp 200 219426 B
+   items/krwawe-ostrze.png           image/webp 200  87000 B
+   items/chityna-robaka-fuzji.png    image/webp 200  60426 B
+   items/stara-pamiatka-rodzinna.png image/webp 200 273998 B
+   all 6 <img> complete, naturalWidth>0, no broken images -> 07-ui-ekwipunek.jpg
+   NOTE (pre-existing, unrelated): Smocze Życzenie shows text tile "Sm" in the backpack because its
+   content definition (migration 129) has no "image" field; only the dragon shop falls back to the art.
+2. Aktywności dzienne > sklep smoczy: items/smocze-zyczenie.png image/webp 200 354264 B, 1254x1254 rendered -> 08-ui-sklep-smocze-zyczenie.jpg
+3. Gildia (created "Webp Test" [WEBP], gold set via GM wallet) > Ekonomia: .dbi-eco-map background
+   world/planets/space.png image/webp 200 53036 B, rendered -> 09-ui-gildia-ekonomia-space.jpg
+4. forms/body-ssj3.png: SSJ3 is not reachable in-game in current content (only transformation technique is
+   Kaioken; no technique with formId ssj3 in content_definitions), same before and after this change.
+   Loaded via <img> in the game page: image/webp 200 123012 B, 384x560, alpha intact -> 10-ui-body-ssj3.png
+Without WebP in Accept -> image/png (see 03-curl-accept.txt and 06-browser-fetch.txt).
+Console: no errors. Network: no HTTP >= 400 on /engine-art/.
