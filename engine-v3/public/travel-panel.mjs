@@ -14,18 +14,24 @@ export function initTravelPanel({api,characterId,onArrive}){
   state=next;stop();
   if(next.travel){arrivesAt=Date.now()+next.travel.remainingMs;timer=setInterval(tick,1000);}
   render();
-  if(flew&&!next.travel&&next.current===flew.mapId)onArrive();
+  return Boolean(flew&&!next.travel&&next.current===flew.mapId);
  }
  async function call(send){
   const hero=characterId(),ticket=++request;if(!hero)return;
-  try{const next=await send(hero);if(ticket===request&&hero===characterId()){owner=hero;$('travelStatus').textContent='';apply(next);}}
+  try{const next=await send(hero);if(ticket===request&&hero===characterId()){owner=hero;$('travelStatus').textContent='';if(apply(next))onArrive();}}
   catch(e){if(ticket===request)$('travelStatus').textContent=errors[e.message]??'Nie udało się połączyć z serwerem.';}
+ }
+ // Rozliczenie dotarcia na prośbę onArrive: błąd leci dalej (ponawia go wołający); true, gdy postać już wylądowała.
+ async function settle(){
+  const hero=characterId(),ticket=++request;if(!hero)return false;
+  try{const next=await api.travel(hero);if(ticket!==request||hero!==characterId())return false;owner=hero;$('travelStatus').textContent='';apply(next);return !next.travel;}
+  catch(e){if(ticket===request)$('travelStatus').textContent=errors[e.message]??'Nie udało się połączyć z serwerem.';throw e;}
  }
  const load=()=>call(hero=>api.travel(hero));
  async function act(send){if(pending)return;pending=true;render();try{await call(send);}finally{pending=false;render();}}
  function tick(){
   if(owner!==characterId())return stop();
-  if(Date.now()>=arrivesAt){stop();void load();}else renderDetail();
+  if(Date.now()>=arrivesAt){stop();onArrive();}else renderDetail();
  }
  function renderDetail(){
   const name=$('travelTargetName'),info=$('travelTargetInfo'),go=$('travelStart');
@@ -68,6 +74,7 @@ export function initTravelPanel({api,characterId,onArrive}){
  };
  const reset=()=>{request++;stop();state=null;owner=null;category=null;selected=null;};
  return {
+  settle,
   show(){category=null;selected=null;void load();},
   // Po wybraniu postaci: wznawia odliczanie lotu rozpoczętego przed odświeżeniem strony.
   ensure(){if(characterId()&&owner!==characterId()){reset();owner=characterId();void load();}}

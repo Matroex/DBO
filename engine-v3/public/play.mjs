@@ -14,6 +14,7 @@ import {initHud} from '/hud.mjs';
 import {WISH_ID,createWishWindow} from '/wish.mjs';
 import {initDragonBalls} from '/dragon-balls.mjs';
 import {initTravelPanel} from '/travel-panel.mjs';
+import {arrivalReloader} from '/arrival.mjs';
 import {initTraderPanel} from '/trader-panel.mjs';
 import {initForgePanel} from '/forge-panel.mjs';
 import {initHunterPanel} from '/hunter-panel.mjs';
@@ -63,7 +64,11 @@ const npcBag={
  capacity:()=>view?.inventory?.capacity??0,
  dragged:()=>bagDrag?{from:'bag',row:bagDrag.item,offset:bagDrag.offset}:null
 };
-const travelPanel=initTravelPanel({api,characterId:id,onArrive:()=>void run(refresh)});
+// Po dotarciu przeładowanie świata nie może przepaść, gdy trwa inna akcja (run() wtedy nic nie robi).
+const arrival=arrivalReloader({busy:()=>busy,hidden:()=>document.hidden,onVisible:fn=>document.addEventListener('visibilitychange',()=>{if(!document.hidden)fn();}),fail:()=>{$('gameStatus').textContent='Nie udało się wczytać mapy, odśwież stronę.';}});
+// Błąd odświeżenia leci dalej, żeby arrival ponowił; po wylogowaniu nie ma czego ponawiać.
+async function reloadWorld(){let failure=null;await run(async()=>{try{await refresh();}catch(e){failure=e;throw e;}});if(failure&&api.authenticated())throw failure;}
+const travelPanel=initTravelPanel({api,characterId:id,onArrive:()=>arrival.start(async()=>{const hero=id();if(await travelPanel.settle()&&hero===id())await reloadWorld();})});
 // Szybkie użycie (przy ścieżce, nad stroną): chmurka otwiera podróż, Kaioken i najwyższe SSJ włączają przemianę. Ukryte do odblokowania.
 // Grafiki: assets/ui/quick-slots/chmurka.png, kaioken.png, ssj.png (do czasu ich dodania kwadrat pokazuje literę).
 const ssjOrder=['ssj','ssj2','ssj3','ssj4','ssjb'];
@@ -374,7 +379,7 @@ const guildActions={
   if(busy)return;const hero=id();
   void guildAction(c=>api.changeGuildHq(c,{action:'travel'}),'Lecisz do kwatery gildii (10 s)…',hqErrors).then(ok=>{
    // Lot rozlicza dopiero zapytanie o kwaterę; bez niego mapa świata pokazałaby stare miejsce.
-   if(ok!==false)setTimeout(()=>{if(hero!==id())return;void api.guildHq(hero).then(()=>{if(hero!==id())return;if(currentPage==='guild')showPage('world','Mapa świata');return run(refresh);}).catch(()=>{});},10500);
+   if(ok!==false)setTimeout(()=>arrival.start(async()=>{if(hero!==id())return;await api.guildHq(hero);if(hero!==id())return;if(currentPage==='guild')showPage('world','Mapa świata');await reloadWorld();}),10500);
   });
  },
  hqReturn:()=>{if(!busy)void guildAction(c=>api.changeGuildHq(c,{action:'return'}),'Wracasz na poprzednie miejsce.',hqErrors).then(()=>run(refresh));},
@@ -4009,7 +4014,9 @@ async function walkFromInput(){
   if(predicted&&character===id()&&world?.position===predicted)world={...world,position:from};
   if(!['world_movement_too_soon','world_publication_busy'].includes(error.message)){
    $('status').textContent='Ruch: '+error.message;
-   try{const [{position},{map}]=await Promise.all([api.position(character),api.worldMap(character)]);if(character===id())world={...world,position,map};}catch{}
+   // Odpowiedź sprzed dotarcia po podróży nie może nadpisać nowszej mapy.
+   const version=viewVersion;
+   try{const [{position},{map}]=await Promise.all([api.position(character),api.worldMap(character)]);if(character===id()&&version===viewVersion)world={...world,position,map};}catch{}
   }
  }finally{
   moving=false;busy=false;

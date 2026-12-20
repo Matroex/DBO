@@ -123,6 +123,7 @@ const playerAssets=new Map([
  ['/legacy-ui.mjs',['legacy-ui.mjs','text/javascript; charset=utf-8']],
  ['/orb-panel.mjs',['orb-panel.mjs','text/javascript; charset=utf-8']],
  ['/travel-panel.mjs',['travel-panel.mjs','text/javascript; charset=utf-8']],
+ ['/arrival.mjs',['arrival.mjs','text/javascript; charset=utf-8']],
  ['/trader-panel.mjs',['trader-panel.mjs','text/javascript; charset=utf-8']],
  ['/forge-panel.mjs',['forge-panel.mjs','text/javascript; charset=utf-8']],
  ['/hunter-panel.mjs',['hunter-panel.mjs','text/javascript; charset=utf-8']],
