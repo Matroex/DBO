@@ -23,16 +23,17 @@ Use `fetch-object` on the task id, or `find-tasks` with `projectId: "6jCq67RPWjW
 | Section | Id | Meaning |
 | --- | --- | --- |
 | Do zrobienia | `6jCrjvJ4rV56HHvH` | Described, ready to implement |
-| Do akceptacji | `6jCrjvJCrfggM63H` | Design or analysis goes to the user first; no code until approved |
+| Do akceptacji | `6jCrjvJCrfggM63H` | Waiting for the user: a PR that passed independent review (score ≥ 8/10), or a design/analysis to approve before any code |
 | W toku | `6jCrjvJq7hq8v7pq` | An agent session is working on it |
-| Review / PR | `6jCrjvM2whcX3PWq` | PR open, waiting for the user's merge |
+| Review / PR | `6jCrjvM2whcX3PWq` | PR open, independent review still running or below 8/10 |
 
 Move a task with `update-tasks` (`sectionId`). New tasks without a section are untriaged.
 
 ## Progress and completion
 
 - When work starts, move the task to **W toku** and add a comment naming the branch.
-- When the PR is open, move it to **Review / PR** and add a comment with the PR link and what was verified (tests, click-through, review).
+- Tests alone never count: an agent clicks the change through in a real browser. For a fix, every touched section must keep its main purpose; for a feature, every requirement in the task text is checked. Evidence goes in the PR and the task comment.
+- When the PR is open, move it to **Review / PR**. An agent that did not write the code reviews the PR and gives a score X/10. Below 8: fix and review again. At 8/10 or more: move the task to **Do akceptacji** and add a comment with the PR link, the score and what was verified (tests, click-through).
 - A design task from **Do akceptacji** goes back as a comment with the proposal; after the user approves, move it to **Do zrobienia**.
 - Do not complete the task. The user completes it after merging the PR.
 - Questions for the user go as a task comment and the task gets the `needs-info` label.
