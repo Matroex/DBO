@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {validateStudioDefinition} from '../src/content/studio-validators.mjs';
 import {auditStudioContent} from '../src/content/studio-audit.mjs';
-const vitals={baseHp:300,baseKi:500,hpPerEndurance:.1,kiPerIntelligence:1};
+const vitals={baseHp:300,baseKi:500,hpPerEndurance:.1,kiPerKi:1};
 const attributes={attackPerStrength:1,defensePerEndurance:1,spiritAttackFactor:1};
 test('core rule edits use runtime validators without replacing current values',()=>{
  assert.deepEqual(validateStudioDefinition('combat_rules',vitals,'vitals'),vitals);

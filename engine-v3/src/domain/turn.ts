@@ -49,7 +49,7 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  const tech=move.kind==='technique'&&techniqueReady({...t,cooldownRounds:move.cooldownRounds??t.cooldownRounds},round,a.lastTechniqueRound[move.id],a.ki,move.cost)?move:undefined;
  if(tech){a.ki-=tech.cost;a.lastTechniqueRound[tech.id]=round;}
  const attack=(tech?techniqueAttack(t,tech.baseDamage,mode==='pvp'?a.techniquePvp:a.techniquePvm,a.kiStat,a.techniqueValuePct,a.techniqueDamagePct):a.attack)*(1+(buffActive?(a.buffPct??0):0)/100);
- const result=resolveHit(r,{...(tech?a.technique:a.normal),attack,armor:d.armor,attackerSpeed:a.speed,defenderSpeed:d.speed,technique:!!tech,intelligenceReduction:tech?intelligenceReduction(t,d.intelligence,a.kiStat):0,guardReduction:d.guardTurns>0?d.guardReduction:0,forcedCriticalMultiplier:move.kind==='kiStrike'&&move.rank>0?active.kiStrikeBasePct/100+(move.rank-1)*active.kiStrikePerRankPct/100:0},random);
+ const result=resolveHit(r,{...(tech?a.technique:a.normal),attack,armor:d.armor,attackerSpeed:a.speed,defenderSpeed:d.speed,technique:!!tech,intelligenceReduction:tech?intelligenceReduction(t,d.intelligence,a.intelligence):0,guardReduction:d.guardTurns>0?d.guardReduction:0,forcedCriticalMultiplier:move.kind==='kiStrike'&&move.rank>0?active.kiStrikeBasePct/100+(move.rank-1)*active.kiStrikePerRankPct/100:0},random);
  if(result.dodged){events.push({kind:'dodge'});return finish();}
  const damage=Math.min(d.hp,result.damage);d.hp-=damage;events.push({kind:tech?'technique':'hit',damage,critical:result.critical});
  if(!tech&&damage>0&&d.hp>0){

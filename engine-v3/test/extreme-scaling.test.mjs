@@ -14,6 +14,6 @@ test('large combined modifiers remain finite',()=>{
  const attack=pvmAttackRange({attackPerStrength:.5,defensePerEndurance:.1,spiritAttackFactor:.5},strength,50,5,0,0,0,25,[{flat:Number.MAX_SAFE_INTEGER}]);
  assert.ok(Number.isFinite(attack.min)&&attack.min>1e12);
  const m={gearFlat:1e12,gmPlanFlat:0,skillFlat:1000,questFlat:-20,gearPct:20,guildPct:16,guildFlat:0};
- const v=modifiedVitals({baseHp:300,baseKi:500,hpPerEndurance:.1,kiPerIntelligence:.01},strength,strength,m,m,'pvm');
+ const v=modifiedVitals({baseHp:300,baseKi:500,hpPerEndurance:.1,kiPerKi:.01},strength,strength,m,m,'pvm');
  assert.ok(Number.isFinite(v.maxHp)&&Number.isFinite(v.maxKi));
 });
