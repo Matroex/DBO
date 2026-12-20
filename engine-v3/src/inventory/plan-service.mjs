@@ -1,5 +1,5 @@
 import {randomInt} from 'node:crypto';
-import {quotePlanOperation,resolvePlanOperation,loadPlanConfig} from './plan-rules.mjs';
+import {quotePlanOperation,resolvePlanOperation,loadPlanConfig,lostSources} from './plan-rules.mjs';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const secureRandom=()=>randomInt(1000000000)/1000000000;
 export async function applyInventoryPlan(pool,{accountId,characterId,operationId,sourceItemId,targetItemId},random=secureRandom){
@@ -22,7 +22,7 @@ export async function applyInventoryPlan(pool,{accountId,characterId,operationId
    WHERE i.character_id=$1 AND i.id=ANY($2::uuid[]) AND i.bag_slot IS NOT NULL ORDER BY i.id FOR UPDATE OF i`,[characterId,[sourceItemId,targetItemId],revision.id]);
   const source=rows.find(r=>r.id===sourceItemId.toLowerCase()),target=rows.find(r=>r.id===targetItemId.toLowerCase());
   if(!source||!target||BigInt(source.quantity)<1n||BigInt(target.quantity)!==1n||target.data.stackable!==false)throw Error('plan_item_unavailable');
-  const item={id:target.definition_id,slot:target.data.slot,attributes:target.attributes??{}};
+  const item={id:target.definition_id,slot:target.data.slot,category:target.data.category,attributes:target.attributes??{}};
   const quote=quotePlanOperation(item,source.definition_id,config);
   if(!quote)throw Error('plan_unavailable');
   const outcome=resolvePlanOperation(item,source.definition_id,random,config);
@@ -47,11 +47,11 @@ export async function listInventoryPlans(pool,{accountId,characterId}){
   const {rows}=await c.query(`SELECT i.id,i.definition_id,i.quantity,i.bag_slot,i.attributes,i.quality_id,i.upgrade_level,d.data FROM inventory_items i
    JOIN content_definitions d ON d.revision_id=$2 AND d.kind='item' AND d.definition_id=i.definition_id
    WHERE i.character_id=$1 AND i.bag_slot IS NOT NULL ORDER BY i.bag_slot`,[characterId,revision.id]);
-  const types=['reinforcement-plans','change-scroll','addition-chip','updating-chip'];
+  const types=['reinforcement-plans','change-scroll','addition-chip','updating-chip',...lostSources];
   const sources=rows.filter(r=>types.includes(r.definition_id)&&BigInt(r.quantity)>0n).map(r=>({id:r.id,definitionId:r.definition_id,name:r.data.name??r.definition_id,quantity:String(r.quantity),bagSlot:r.bag_slot}));
   const available=[...new Set(sources.map(s=>s.definitionId))];
   const targets=rows.filter(r=>r.data.stackable===false&&BigInt(r.quantity)===1n&&!types.includes(r.definition_id)).flatMap(r=>{
-   const item={id:r.definition_id,slot:r.data.slot,attributes:r.attributes??{}};
+   const item={id:r.definition_id,slot:r.data.slot,category:r.data.category,attributes:r.attributes??{}};
    const operations=available.flatMap(sourceId=>{const q=quotePlanOperation(item,sourceId,config);return q?[{sourceId,chance:q.chance,count:q.count,pool:q.pool}]:[];});
    return operations.length?[{id:r.id,name:r.data.name??r.definition_id,bagSlot:r.bag_slot,qualityId:r.quality_id,level:r.upgrade_level,attributes:item.attributes,operations}]:[];
   });

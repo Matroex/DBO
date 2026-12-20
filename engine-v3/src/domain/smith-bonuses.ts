@@ -10,6 +10,7 @@ interface EquippedSmithItem {
   level: number;
   base: BonusMap;
   plans?: unknown;
+  lost?: unknown;
   reinforced?: boolean;
 }
 
@@ -36,6 +37,13 @@ export function resolveSmithBonuses(
           bonuses[key]=(readBonus(bonuses,[key])??0)+value;
         }
         seen.add(key);
+      }
+    }
+    // Bonusy 5-7 (Zagubiony Zwój wzmocnienia): szansa na ulepszenie ma tam stałą wartość, więc liczymy ją bez limitu zwykłych bonusów.
+    if (Array.isArray(item.lost)) {
+      for (const roll of (item.lost as unknown[]).slice(0,3)) {
+        if (!Array.isArray(roll)||roll[0]!==chanceKey||typeof roll[1]!=='number'||!Number.isFinite(roll[1])||roll[1]<1||roll[1]>100) continue;
+        bonuses[chanceKey]=(readBonus(bonuses,[chanceKey])??0)+roll[1];
       }
     }
     return bonuses;

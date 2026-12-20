@@ -4,6 +4,10 @@ import {sumEquipment} from '../../dist/domain/equipment-bonuses.js';
 // Dostępność bossa jak w main (world.js bossAvailability): dzienny limit zwycięstw oraz
 // odrodzenie 30 min po ostatnim zwycięstwie, skracane przez Rozwój Duchowy i „Czas odrodzenia bossa”.
 export const bossRespawnBaseMinutes=30;
+// Bonus „Dzienny limit walk z bossami” z założonego sprzętu PvM (Zagubiony Zwój wzmocnienia).
+export async function bossLimitBonus(c,characterId,revisionId){
+ return Math.max(0,Math.trunc(Number(sumEquipment((await loadPlayerSnapshot(c,characterId,revisionId)).equipment,['bossDailyLimit']))||0));
+}
 export async function bossAvailability(c,{characterId,bossId,revisionId,now=Date.now()}){
  const {rows:[r]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id='boss_daily'",[revisionId]);
  const rules=r?.data;
@@ -19,5 +23,6 @@ export async function bossAvailability(c,{characterId,bossId,revisionId,now=Date
   const at=new Date(last.at).getTime()+minutes*60000;
   if(at>now)respawnAt=at;
  }
- return {maxWins:rules.maxWins,remaining:Math.max(0,rules.maxWins-used),respawnAt};
+ const maxWins=rules.maxWins+await bossLimitBonus(c,characterId,revisionId);
+ return {maxWins,remaining:Math.max(0,maxWins-used),respawnAt};
 }

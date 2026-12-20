@@ -1,6 +1,8 @@
 import {hasFixedAverages,resolveStoredPlans,planRollBounds,validPair,planBonusCatalog} from '../battle/stored-plans.mjs';
+import {races as raceList,pvpPool,lostPool,lostBonusSpec,lostBonusLimit,lostSlots} from '../battle/plan-pools.mjs';
+export const lostSources=['lost-enhancement-scroll','lost-change-stone'];
 const attrs=['strength','speed','endurance','intelligence','ki'].map(k=>k+'Pct');
-const races=['earthling','namekian','frostDemon','majin'];
+const races=raceList;
 const damage=races.map(k=>'raceDamage_'+k),reduction=races.map(k=>'raceReduction_'+k);
 const plans={
  opaska:[...attrs,'bleedChance','stunResistance','doubleMobDropChance','defense','hp','critDamage',...reduction],
@@ -28,7 +30,7 @@ export function rollWeaponAverages(random){
  const pair=pick(pairs,random);
  return averages.map((key,i)=>[key,pair[i],0]);
 }
-function roll(key,random,config){const {min,max,scale}={...planRollBounds(key),...config.ranges?.[key]};const n=random();if(!Number.isFinite(n)||n<0||n>=1)throw Error('invalid_plan_roll');const value=(min*scale+Math.floor(n*(max*scale-min*scale+1)))/scale;return [key,value,key==='attackPair'?Math.ceil(value/2):key==='essenceAttackPair'?value:0];}
+function roll(key,random,config,bounds){const {min,max,scale}={...planRollBounds(key),...(bounds??config.ranges?.[key])};const n=random();if(!Number.isFinite(n)||n<0||n>=1)throw Error('invalid_plan_roll');const value=(min*scale+Math.floor(n*(max*scale-min*scale+1)))/scale;return [key,value,key==='attackPair'?Math.ceil(value/2):key==='essenceAttackPair'?value:0];}
 export const defaultPlanConfig=()=>({id:'equipment-plans',chances:[100,80,70,50],plans:structuredClone(plans),chips:structuredClone(chips)});
 export function validatePlanConfig(data){
  if(!data||data.id!=='equipment-plans'||!Array.isArray(data.chances)||data.chances.length!==4||data.chances.some(n=>typeof n!=='number'||!Number.isFinite(n)||n<0||n>100))throw Error('invalid_content_definition');
@@ -55,26 +57,50 @@ export async function loadPlanConfig(c,revisionId){
  return row?validatePlanConfig(row.data):defaultPlanConfig();
 }
 
+// Zagubiony Zwój wzmocnienia (bonus 5-7, zawsze 100%) i Zagubiony kamień zmiany (losuje te bonusy od nowa).
+export const lostBonusesOf=item=>{
+ const seen=new Set();
+ return (Array.isArray(item.attributes?.lost)?item.attributes.lost:[]).filter(r=>Array.isArray(r)&&lostBonusSpec(r[0])&&typeof r[1]==='number'&&!seen.has(r[0])&&seen.add(r[0])).slice(0,lostBonusLimit).map(([k,v])=>[k,v,0]);
+};
+function quoteLost(item,sourceId){
+ if(!lostSlots.includes(item.slot))return null;
+ const current=lostBonusesOf(item),add=sourceId==='lost-enhancement-scroll';
+ let pool=lostPool.filter(b=>!(item.category==='pvp'&&b.pvmOnly));
+ if(add){pool=pool.filter(b=>!current.some(([k])=>k===b.key));if(current.length>=lostBonusLimit)return null;}
+ else if(!current.length||pool.length<current.length)return null;
+ return pool.length?{lost:true,add,pool:pool.map(b=>b.key),count:current.length,current,chance:100}:null;
+}
 export function quotePlanOperation(item,sourceId,config=defaultPlanConfig()){
+ if(lostSources.includes(sourceId))return quoteLost(item,sourceId);
  const add=['reinforcement-plans','addition-chip'].includes(sourceId),reroll=['change-scroll','updating-chip'].includes(sourceId);
  if(!add&&!reroll)return null;
  const isChip=['addition-chip','updating-chip'].includes(sourceId);
  const key=isChip&&item.slot==='chi'?item.id:item.slot;
  const catalog=isChip?config.chips:config.plans;
- let pool=Object.hasOwn(catalog,key)?[...catalog[key]]:[];
+ // Zestaw PvP losuje z własnej puli (nie z puli PvM) i z własnymi zakresami wartości.
+ const own=item.category==='pvp'&&!isChip?pvpPool(item.slot):null;
+ let pool=own?own.map(b=>b[0]):Object.hasOwn(catalog,key)?[...catalog[key]]:[];
  if(!pool.length)return null;
+ const bounds=own?Object.fromEntries(own.map(([k,min,max])=>[k,{min,max}])):undefined;
  const fixed=item.slot==='bron'&&hasFixedAverages(item.id);
  const current=resolveStoredPlans({},item.slot,item.attributes,item.id).planBonuses;
  const reinforced=item.attributes?.reinforced===true&&Object.hasOwn(plans,item.slot);
  const count=current.length+Number(reinforced);
  if(add){pool=pool.filter(k=>!current.some(([used])=>used===k));if(count>=4||!pool.length)return null;}
  else{if(isChip&&item.slot==='esencja')pool.push(...averages);if(!count||pool.length<count-(fixed?2:0)||pool.every(k=>averages.includes(k))&&count%2!==0)return null;}
- return {add,pool,count,current,chance:add?config.chances[count]:100};
+ return {add,pool,count,current,bounds,chance:add?config.chances[count]:100};
 }
 export function resolvePlanOperation(item,sourceId,random,config=defaultPlanConfig()){
  const q=quotePlanOperation(item,sourceId,config);if(!q)throw Error('plan_unavailable');
  if(q.chance<100){const n=random();if(!Number.isFinite(n)||n<0||n>=1)throw Error('invalid_plan_roll');if(n*100>=q.chance)return {success:false,attributes:item.attributes};}
- if(q.add)return {success:true,attributes:{...item.attributes,plans:[...q.current,roll(pick(q.pool,random),random,config)]}};
+ if(q.lost){
+  const spin=key=>{const b=lostBonusSpec(key);return roll(key,random,config,{min:b.min,max:b.max});};
+  if(q.add)return {success:true,attributes:{...item.attributes,lost:[...q.current,spin(pick(q.pool,random))]}};
+  const left=q.pool.slice(),next=[];
+  while(next.length<q.count){const key=pick(left,random);left.splice(left.indexOf(key),1);next.push(spin(key));}
+  return {success:true,attributes:{...item.attributes,lost:next}};
+ }
+ if(q.add){const key=pick(q.pool,random);return {success:true,attributes:{...item.attributes,plans:[...q.current,roll(key,random,config,q.bounds?.[key])]}};}
  let remaining=q.pool.slice(),result=item.slot==='bron'&&hasFixedAverages(item.id)?rollWeaponAverages(random):[];
  while(result.length<q.count){
   const needed=q.count-result.length;
@@ -85,7 +111,7 @@ export function resolvePlanOperation(item,sourceId,random,config=defaultPlanConf
   const eligible=needed===1?ordinary:needed===2&&hasPair&&ordinary.length===0?remaining:needed===2&&hasPair&&ordinary.length===1?remaining.filter(k=>averages.includes(k)):remaining;
   const key=pick(eligible,random);
   if(averages.includes(key)){const pair=pick(pairs,random);for(const k of [key,...averages.filter(k=>k!==key)])result.push([k,pair[averages.indexOf(k)],0]);remaining=remaining.filter(k=>!averages.includes(k));}
-  else{result.push(roll(key,random,config));remaining=remaining.filter(k=>k!==key);}
+  else{result.push(roll(key,random,config,q.bounds?.[key]));remaining=remaining.filter(k=>k!==key);}
  }
  return {success:true,attributes:{...item.attributes,reinforced:false,plans:result}};
 }

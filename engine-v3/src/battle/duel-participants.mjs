@@ -13,14 +13,14 @@ export function buildDuelParticipant(p,opponent,moves,{mode='pvp'}={}){
  if(techniqueBase!==1)moves=moves.map(m=>m.kind==='technique'?{...m,baseDamage:m.baseDamage*techniqueBase}:m);
  const b=p.bonuses,ob=opponent.bonuses,ownRace=raceKey(p.character.race_id),otherRace=raceKey(opponent.character.race_id);
  const hit=technique=>({attack:0,armor:0,attackerSpeed:0,defenderSpeed:0,technique,penetrationPct:Math.max(0,b.armorPenetration-gear(opponent,'armorBoostPct')),
- criticalChancePct:technique?b.techniqueCritChance:b.critChance,criticalBonusPct:technique?b.techniqueCritDamage:b.critDamage,
+ criticalChancePct:Math.max(0,(technique?b.techniqueCritChance:b.critChance)-gear(opponent,technique?'techCritChanceReduction':'critChanceReduction')),criticalBonusPct:technique?b.techniqueCritDamage:b.critDamage,
  criticalReductionPct:ob.criticalDamageReduction,averageDamagePct:gear(p,technique?'averageTechniqueDamagePct':'averageDamagePct')+(technique?0:p.guild.damagePct??0),
- outgoingRacePct:otherRace?gear(p,'raceDamage_'+otherRace)+gear(p,'allRaceDamagePct'):0,incomingRacePct:(ownRace?gear(opponent,'raceReduction_'+ownRace):0)+gear(opponent,'damageReductionPct'),
+ outgoingRacePct:otherRace?gear(p,'raceDamage_'+otherRace)+gear(p,'allRaceDamagePct'):0,incomingRacePct:(ownRace?gear(opponent,'raceReduction_'+ownRace):0)+gear(opponent,'damageReductionPct')+(gear(p,'weaponWhipSwordStaff')>0?gear(opponent,'weaponReduction'):0),
  extraTechniqueReductionPct:technique?gear(opponent,'extraTechniqueReductionPct'):0,
- techniqueReductionPct:gear(opponent,'techniqueReductionPct'),intelligenceReduction:0,guardReduction:0});
+ techniqueReductionPct:gear(opponent,'techniqueReductionPct')+gear(opponent,'enemyTechniqueAttackReductionPct'),intelligenceReduction:0,guardReduction:0});
  const attributes=['strength','speed','endurance','intelligence','ki'].map(k=>p.attributes[k]);
  const power=attributes.every(Number.isFinite)?attributes.reduce((sum,value)=>sum+value,0):null;
- const attack=mode==='pvp'?p.competitiveAttack:p.attack.min;
+ const attack=(mode==='pvp'?p.competitiveAttack:p.attack.min)*(1-Math.min(100,gear(opponent,'enemyAttackReductionPct'))/100);
  if(!Number.isFinite(attack)||attack<0)throw Error('invalid_duel_attack');
  return {moves,enemyStatsReductionPct:gear(p,'enemyStatsReductionPct'),fighter:{
  power, hp:p.maxHp,ki:p.maxKi,attack:attack*weak('Strength'),armor:p.armor*weak('Endurance'),speed:p.attributes.speed*weak('Speed'),intelligence:p.attributes.intelligence*weak('Intelligence'),kiStat:p.attributes.ki*weak('Ki'),

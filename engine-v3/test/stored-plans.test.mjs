@@ -15,9 +15,9 @@ test('reinforcement consumes one of four bonus slots and duplicates are ignored'
  const item=resolveStoredPlans({},'bron',{reinforced:true,plans:[['critChance',2],['critChance',3],['critDamage',4],['attackSpeedPct',5],['allStatsPct',6]]});
  assert.equal(item.planBonuses.length,3);assert.equal(item.critChance,2);assert.equal(item.allStatsPct,undefined);
 });
-test('legacy race bonus rolls exclude Saiyan and retain earthling',()=>{
+test('race bonus rolls include Saiyan like the other races',()=>{
  const item=resolveStoredPlans({},'bron',{plans:[['raceDamage_saiyan',5],['raceDamage_earthling',5]]});
- assert.equal(item.raceDamage_saiyan,undefined);assert.equal(item.raceDamage_earthling,5);
+ assert.equal(item.raceDamage_saiyan,5);assert.equal(item.raceDamage_earthling,5);
 });
 test('essence signed average pair retains both values and rejects invalid combinations',()=>{
  const item=resolveStoredPlans({},'esencja',{plans:[['averageDamagePct',-30],['averageTechniqueDamagePct',60]]});

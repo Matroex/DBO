@@ -55,15 +55,24 @@ const PLAN_DEFS={
  bossDamageReductionPct:['Redukcja obrażeń od bossów',1,10,'%'],
  monsterDamageReductionPct:['Redukcja obrażeń od mobów',1,10,'%'],
  mobGoldPct:['Premia do złota z mobów',1,10,'%'],
- smithDropChancePct:['Szansa na drop materiałów kowalskich',1,10,'%']
+ smithDropChancePct:['Szansa na drop materiałów kowalskich',1,10,'%'],
+ weaponReduction:['Redukcja obrażeń od broni: bicz, miecz, kij',1,10,'%'],damageReductionPct:['Redukcja obrażeń',1,10,'%'],
+ critChanceReduction:['Redukcja szansy na trafienie krytyczne wroga',1,20,'%'],techCritChanceReduction:['Redukcja szansy na trafienie krytyczne technik wroga',1,20,'%'],
+ enemyAttackReductionPct:['Redukcja wartości ataku wroga',1,20,'%'],enemyTechniqueAttackReductionPct:['Redukcja wartości ataku technik wroga',1,20,'%'],
+ enemyStrengthReductionPct:['Redukcja siły wroga',1,10,'%'],enemySpeedReductionPct:['Redukcja szybkości wroga',1,10,'%'],enemyEnduranceReductionPct:['Redukcja wytrzymałości wroga',1,10,'%'],
+ enemyIntelligenceReductionPct:['Redukcja inteligencji wroga',1,10,'%'],enemyKiReductionPct:['Redukcja KI wroga',1,10,'%'],
+ lostAttack:['Wartość ataku',1,100000,''],techniqueAttack:['Wartość ataku technik',1,100000,''],zenkaiBoostPct:['Zenkai Boost',1,100,'%'],bossDailyLimit:['Dzienny limit walk z bossami',1,100,'']
 };
 for(const [k,label] of Object.entries({strength:'Siła',speed:'Szybkość',endurance:'Wytrzymałość',intelligence:'Inteligencja',ki:'KI'}))PLAN_DEFS[k+'Pct']=[label,1,10,'%'];
-for(const [r,[against,from]] of Object.entries({earthling:['Ziemianinowi','Ziemianina'],namekian:['Nameczaninowi','Nameczanina'],frostDemon:['Demonowi Mrozu','Demona Mrozu'],majin:['Majinowi','Majina']})){
+for(const [r,[against,from]] of Object.entries({earthling:['Ziemianinowi','Ziemianina'],namekian:['Nameczaninowi','Nameczanina'],frostDemon:['Demonowi Mrozu','Demona Mrozu'],majin:['Majinowi','Majina'],saiyan:['Saiyanowi','Saiyana']})){
  PLAN_DEFS['raceDamage_'+r]=['obrażeń przeciwko '+against,1,10,'%'];
  PLAN_DEFS['raceReduction_'+r]=['redukcji obrażeń od '+from,1,10,'%'];
  PLAN_DEFS['fixed_raceDamage_'+r]=['obrażeń przeciwko '+against,1,1,'%'];
 }
 const AVERAGE_KEYS=['averageDamagePct','averageTechniqueDamagePct'];
+// Bonusy 5-7 (Zagubiony Zwój wzmocnienia): maksimum jest stałą wartością, poza średnimi obrażeniami 10–20%.
+const LOST_RANGES={averageDamagePct:20,averageTechniqueDamagePct:20};
+const LOST_COLORS={max:'#ff7a00',other:'#ffc27a'};
 const signedPercent=v=>(v<0?'−':'+')+displayNumber(Math.abs(v))+'%';
 const planPvp=(key,value)=>key==='attackPair'?Math.ceil(value/2):key==='essenceAttackPair'?value:0;
 export function planLabel([key,value,pvp]){
@@ -154,6 +163,8 @@ export function tooltipMarkup(row,{level=1}={}){
  if(view.reinforced)planLines.splice(displayed[0]?.[0]==='averageDamagePct'?2:0,0,{text:'+5 do wszystkich statystyk · Plany wzmocnień',maximum:false});
  const lines=(view.signBonuses?view.signBonuses.map(b=>(SIGN_LABELS[b.key]??('+{v} '+b.key)).replaceAll('{v}',displayNumber(b.value))):stats).map(t=>`<div>${esc(t)}</div>`);
  for(const {text,maximum,negative} of planLines)lines.push(`<div style="color:${negative?'#ff626c':maximum?'#598cff':'#a7ddff'} !important">${esc(text)}</div>`);
+ // Bonusy 5-7 zawsze pod bonusami 1-4.
+ for(const entry of view.lostBonuses??[]){const top=LOST_RANGES[entry[0]];lines.push(`<div class="tip-lost" style="color:${top===undefined||entry[1]>=top?LOST_COLORS.max:LOST_COLORS.other} !important">${esc(planLabel(entry))}</div>`);}
  const required=Number(d.requiredLevel)||1,locked=level<required;
  return `<div class="tip-name quality-text-${qi}">${esc(name)}</div>
  <div class="tip-icon">${itemArtMarkup(row)}</div>

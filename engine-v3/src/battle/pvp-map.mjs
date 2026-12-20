@@ -11,6 +11,8 @@ import {deliverMail} from '../character/mail.mjs';
 import {battleParticipants,battleAction} from './battle-report.mjs';
 import {PRESENCE_TTL_SECONDS} from './world-presence.mjs';
 import {loadGuildBonuses} from '../character/guild-bonuses.mjs';
+import {loadPlayerSnapshot} from './player-snapshot.mjs';
+import {sumEquipment} from '../../dist/domain/equipment-bonuses.js';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/pvp$/i;
 export const pvpRules=Object.freeze({cooldownMinutes:60,shortCooldownMinutes:5,zenkaiChancePct:20,zenkaiPerLevel:10,tileSize:32});
@@ -66,7 +68,7 @@ export async function fightOnMap(pool,accountId,characterId,{opponentId,operatio
    const winner=outcome==='win'?me:them;
    ({rows:[score]}=await c.query('UPDATE guild_wars SET score_a=score_a+$2,score_b=score_b+$3 WHERE id=$1 RETURNING score_a,score_b',[war.id,winner.guild_id===war.guild_a?1:0,winner.guild_id===war.guild_b?1:0]));
    if(random()<pvpRules.zenkaiChancePct){
-    const stat=zenkaiStats[randomInt(0,zenkaiStats.length)],amount=Math.floor(winner.level*pvpRules.zenkaiPerLevel*(1+((await loadGuildBonuses(c,winner.id)).hq.zenkaiPct)/100));
+    const stat=zenkaiStats[randomInt(0,zenkaiStats.length)],gearPct=sumEquipment((await loadPlayerSnapshot(c,winner.id,revision.id,{mode:'pvp'})).equipment,['zenkaiBoostPct']),amount=Math.floor(winner.level*pvpRules.zenkaiPerLevel*(1+((await loadGuildBonuses(c,winner.id)).hq.zenkaiPct+gearPct)/100));
     await c.query('INSERT INTO character_stats(character_id,stat_id,value) VALUES($1,$2,$3) ON CONFLICT(character_id,stat_id) DO UPDATE SET value=character_stats.value+$3',[winner.id,stat,amount]);
     zenkai={characterId:winner.id,stat,amount};
    }
