@@ -10,8 +10,8 @@ function fixture({owned=true,counts={boss_wins:'3',pvp_wins:'2',tournament_battl
   calls.push({sql,args});
   if(sql.startsWith('BEGIN')||sql==='COMMIT'||sql==='ROLLBACK')return {rows:[]};
   if(sql.includes('FROM characters WHERE account_id'))return {rows:owned?[{id,name:'Test',level:1,experience:'0'}]:[]};
-  if(sql.includes('FROM character_stats'))return {rows:[{stat_id:'endurance',value:'10'},{stat_id:'intelligence',value:'10'}]};
-  if(sql.includes("definition_id='vitals'"))return {rows:[{data:{baseHp:300,baseKi:500,hpPerEndurance:.1,kiPerIntelligence:.01}}]};
+  if(sql.includes('FROM character_stats'))return {rows:[{stat_id:'endurance',value:'10'},{stat_id:'intelligence',value:'10'},{stat_id:'ki',value:'10'}]};
+  if(sql.includes("definition_id='vitals'"))return {rows:[{data:{baseHp:300,baseKi:500,hpPerEndurance:.1,kiPerKi:.01}}]};
   if(sql.includes("definition_id='experience'"))return {rows:[{data:legacyExperienceRules}]};
   if(sql.includes('FROM wallets'))return {rows:[]};
   if(sql.includes('FROM battle_records'))return {rows:[counts]};

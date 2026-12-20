@@ -29,6 +29,12 @@ Wzór wpisu:
 - Zadanie 18: w Handel → Wystaw przedmiot kratki przedmiotów mają dymek z bonusami (wcześniej tylko systemowy title).
 - Sprawdzone: npm test 621, testy bazy (poza specjalnymi), przeglądarka na bazie testowej, w tym emulacja telefonu (otwieranie fasolek, zakładanie, zdejmowanie).
 
+## 2026-12-21 — Claude — nowe wzory statystyk, trening, boss kwatery (gałąź task/c)
+- Zadania 2, 3, 7, 8 z listy poprawek. Migracja 177: atak = Siła × 0,25, obrona = Wytrzymałość × 0,5, HP = 300 + Wytrzymałość × 1,25, Maks. KI = 500 + KI × 0,75 (pole `kiPerKi` zamiast `kiPerIntelligence`), atak technik = baza + KI × 1,25, redukcja technik od Inteligencji 1% za 1% przewagi (maks. 50%, z bonusami zewnętrznymi maks. 80%). Trening: baza = 5 × poziom + 50 za 25 poziomów, dłuższy = baza × godziny^1,2 (wykładnik w `hourMultiplier`). Maks. godzin nadal w jednym miejscu: `baseTrainingHours` w training.mjs (przycisk godzin w play.mjs ma jeszcze na sztywno 1–6).
+- Obrona NIE zmieniona; raport: engine-v3/docs/raport-obrona.md (moby i bossowie mają własne statystyki i są teraz za słabi wobec graczy, PvP przy obecnym wzorze obrony kończy się remisami albo dwiema technikami).
+- Boss kwatery liczy statystyki PvM wszystkich członków gildii (nie tylko tych na mapie kwatery), walka zapisana jako tryb `boss`. Limit 1 boss i 1 wyprawa dziennie na gildię już istniał (guild_daily_uses, blokada gildii); dodany test równoległych żądań.
+- Pliki: migrations/177, src/domain/{attributes,vitals,techniques,hit,turn,world-attacks}.ts, src/character/training.mjs, src/battle/{guild-squad,world-player}.mjs, src/character/guild-hq.mjs, testy.
+
 ## 2026-12-20 — Claude — aury medali i ramka mityczna w assets/ui
 - Gałąź i commit: claude/assets-ui-medals-a0cbb0, commit z tym wpisem (PR do Enginev3).
 - Zrobione: medal-aura-4.png i medal-aura-5.png z engine-v3/public do assets/ui, podawane przez /engine-art/ui/ (lista w server.mjs, CSS w engine-atlas.css); stare adresy /medal-aura-*.png usunięte. Z engine-v3/docs/quality-preview: mythic-tall.png → assets/ui/filigran-5-tall.png (nieużywana), mythic.png usunięty, bo to bajt w bajt assets/ui/filigran-5.png. Wpis ChatGPT z 2026-12-19 o „ramkach mitycznych w docs/quality-preview” jest przez to nieaktualny.

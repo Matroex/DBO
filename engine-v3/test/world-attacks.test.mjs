@@ -18,3 +18,8 @@ test('seven day streak damage multiplier affects bosses only',()=>{
   assert.equal(1000-target.hp,boss?110:100);
  }
 });
+test('wave damage is reduced 1% per 1% more intelligence of the target than the hero, max 50%',()=>{
+ const run=(heroInt,enemyInt)=>{const h={ki:100,nextWaveAt:0,waveEnabled:true,waveDefinition:{cost:100,baseDamage:50},attack:100,techniquePvm:0,techniqueKi:0,techniqueIntelligence:heroInt,techniqueValuePct:0,techniqueDamagePct:0,stunPct:0,bleedPct:0,bossDamagePct:0};const e={...enemy(),intelligence:enemyInt};heroWorldAttack(r,{...t,intelligenceReductionFactor:1},h,[e],0,()=>hit,()=>0.99,{boss:false,storySoldier:false,guardian:false});return 1000-e.hp;};
+ assert.equal(run(100,100),50);assert.equal(run(100,50),50);
+ assert.ok(Math.abs(run(100,120)-40)<1e-3);assert.ok(Math.abs(run(100,500)-25)<1e-3);
+});

@@ -1,1 +1,3 @@
 Ports legacy js/app.js attribute ordering, PvM attack range, defense and HP/KI aggregation as pure functions. Rules are versioned content. Input modifiers must be resolved by trusted server code; never accept these from client. PvP attack aggregation differs in legacy and is not yet ported. Transformation effects, item alias normalization, skill/guild/spirit lookup and full character API wiring remain pending. No changes to legacy UI or mechanics. Preserve PvM HP floor .01 and PvP floor 1.
+
+2026-12 (migracja 177): atak = Siła × 0,25, obrona = Wytrzymałość × 0,5 (`attributes`). Maks. HP = 300 + Wytrzymałość × 1,25, Maks. KI = 500 + KI × 0,75 (`vitals`, pole `kiPerKi`). Moby mają osobną regułę `world_mob_stats`. Opis skutków: docs/raport-obrona.md.

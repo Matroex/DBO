@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {resolveHit} from '../dist/domain/hit.js';
 import {techniqueAttack,intelligenceReduction} from '../dist/domain/techniques.js';
 const r={normalCritPct:120,techniqueCritPct:200,dodgeThreshold:1000000,speedPerDodgePct:10000,techniqueArmorPct:20,minimumDamagePct:10,armorDivisor:2};
-const t={kiAttackFactor:.01,intelligenceReductionFactor:.00001,maxIntelligenceReduction:.5,cooldownRounds:13};
+const t={kiAttackFactor:1.25,intelligenceReductionFactor:1,maxIntelligenceReduction:.5,cooldownRounds:13};
 const base={attack:1000,armor:600,attackerSpeed:1000000,defenderSpeed:1000000,technique:false,penetrationPct:0,criticalChancePct:0,criticalBonusPct:0,criticalReductionPct:0,averageDamagePct:0,outgoingRacePct:0,incomingRacePct:0,techniqueReductionPct:0,intelligenceReduction:0,guardReduction:0};
 // Independent reference calculation transcribed from legacy js/story-combat.js.
 function legacy(i,random){
@@ -25,10 +25,10 @@ test('legacy hit parity across criticals, armor, speed threshold and combined bo
   assert.ok(Math.abs(actual.damage-expected.damage)<1e-8,JSON.stringify(input));
  }
 });
-test('technique power and intelligence reduction reproduce legacy formulas',()=>{
+test('technique power and intelligence reduction follow the 2026-12 formulas (KI x1.25, 1% per 1% intelligence, max 50%)',()=>{
  for(const modeAttack of [0,50,1000])for(const ki of [0,10000,100000])for(const intelligence of [0,20000,100000])for(const pct of [0,15,100]){
-  const expected=(50+modeAttack+ki*.01)*(1+pct/100)*(1+25/100);
+  const expected=(50+modeAttack+ki*1.25)*(1+pct/100)*(1+25/100);
   assert.equal(techniqueAttack(t,50,modeAttack,ki,pct,25),expected);
-  assert.equal(intelligenceReduction(t,intelligence,ki),Math.min(.5,Math.max(0,(intelligence-ki)*.00001)));
+  assert.equal(intelligenceReduction(t,intelligence,ki),ki>0?Math.min(.5,Math.max(0,intelligence/ki-1)):intelligence>0?.5:0);
  }
 });

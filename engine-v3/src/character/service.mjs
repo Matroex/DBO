@@ -102,7 +102,7 @@ export class CharacterService {
   const stats=Object.fromEntries(rows.map(r=>[r.stat_id,r.value]));
   const {rows:[config]}=await db.query("SELECT d.data FROM content_revisions r JOIN content_definitions d ON d.revision_id=r.id WHERE r.status='published' AND d.kind='combat_rules' AND d.definition_id='vitals'");
   if(!config)throw Error('missing_vital_rules');
-  const vitals=baseVitals(validateVitalRules(config.data),Number(stats.endurance),Number(stats.intelligence));
+  const vitals=baseVitals(validateVitalRules(config.data),Number(stats.endurance),Number(stats.ki));
   const {rows:[xpConfig]}=await db.query("SELECT d.data FROM content_revisions r JOIN content_definitions d ON d.revision_id=r.id WHERE r.status='published' AND d.kind='combat_rules' AND d.definition_id='experience'");
   if(!xpConfig)throw Error('missing_experience_rules');
   const progression=experienceProgress(validateExperienceRules(xpConfig.data),character.level,BigInt(character.experience));

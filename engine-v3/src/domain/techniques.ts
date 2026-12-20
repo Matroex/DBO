@@ -14,6 +14,9 @@ export function techniqueAttack(r:TechniqueRules,base:number,modeAttack:number,k
  const result=(nonnegative(base)+nonnegative(modeAttack)+nonnegative(kiStat)*r.kiAttackFactor)*(1+valuePct/100)*(1+damagePct/100);
  if(!Number.isFinite(result))throw Error('Invalid technique damage');return Math.max(0,result);
 }
-export function intelligenceReduction(r:TechniqueRules,defenderIntelligence:number,attackerKiStat:number){
- return Math.min(r.maxIntelligenceReduction,Math.max(0,(nonnegative(defenderIntelligence)-nonnegative(attackerKiStat))*r.intelligenceReductionFactor));
+// Inteligencja vs inteligencja: za każdy 1% więcej inteligencji obrońcy niż atakującego redukcja obrażeń technik rośnie o intelligenceReductionFactor p.p. (domyślnie 1), do maxIntelligenceReduction (50%).
+export function intelligenceReduction(r:TechniqueRules,defenderIntelligence:number,attackerIntelligence:number){
+ const defender=nonnegative(defenderIntelligence),attacker=nonnegative(attackerIntelligence);
+ const morePct=attacker>0?(defender/attacker-1)*100:defender>0?Infinity:0;
+ return Math.min(r.maxIntelligenceReduction,Math.max(0,morePct*r.intelligenceReductionFactor/100));
 }

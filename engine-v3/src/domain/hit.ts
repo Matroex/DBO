@@ -5,6 +5,8 @@ export interface HitInput {
  averageDamagePct:number;outgoingRacePct:number;incomingRacePct:number;techniqueReductionPct:number;
  extraTechniqueReductionPct?:number;intelligenceReduction:number;guardReduction:number;forcedCriticalMultiplier?:number;
 }
+// Redukcja z inteligencji ma własny limit 50% (reguły technik); razem z bonusami zewnętrznymi nie przekroczy 80%.
+export const maxTechniqueReduction=.8;
 export interface HitResult {damage:number;critical:boolean;dodged:boolean}
 export function resolveHit(r:CombatRules,i:HitInput,random:()=>number):HitResult{
  const finite=(n:number)=>{if(!Number.isFinite(n))throw Error('Invalid hit input');return n;};
@@ -14,7 +16,7 @@ export function resolveHit(r:CombatRules,i:HitInput,random:()=>number):HitResult
  if(roll(dodgePct(r,i.defenderSpeed,i.attackerSpeed)))return {damage:0,critical:false,dodged:true};
  const armor=effectiveArmor(r,i.armor,i.penetrationPct,i.technique);
  const base=damageAfterArmor(r,i.attack,armor)*Math.max(0,1+finite(i.averageDamagePct)/100)
- *(1-fraction(i.intelligenceReduction+(i.technique?positive(i.extraTechniqueReductionPct??0)/100:0)))*(1+positive(i.outgoingRacePct)/100)
+ *(1-Math.min(maxTechniqueReduction,positive(i.intelligenceReduction+(i.technique?positive(i.extraTechniqueReductionPct??0)/100:0))))*(1+positive(i.outgoingRacePct)/100)
  *Math.max(0,1-positive(i.incomingRacePct)/100)
  *Math.max(0,1-(i.technique?positive(i.techniqueReductionPct):0)/100);
  const forced=positive(i.forcedCriticalMultiplier??0);

@@ -31,7 +31,7 @@ export class ContentStudioRepository{
    if(!base||base.id!==expectedPublishedId)throw Error('content_revision_conflict');
    const {rows:[draft]}=await c.query('INSERT INTO content_revisions(schema_version,parent_revision_id) VALUES($1,$2) RETURNING id,revision,schema_version',[base.schema_version,base.id]);
    await c.query('INSERT INTO content_definitions(revision_id,kind,definition_id,data) SELECT $1,kind,definition_id,data FROM content_definitions WHERE revision_id=$2',[draft.id,base.id]);
-   await c.query("INSERT INTO content_definitions(revision_id,kind,definition_id,data) VALUES($1,'combat_rules','training',$2::jsonb) ON CONFLICT DO NOTHING",[draft.id,JSON.stringify({bodyBase:0,soulBase:0,levelFactor:5,hourMultiplier:1})]);
+   await c.query("INSERT INTO content_definitions(revision_id,kind,definition_id,data) VALUES($1,'combat_rules','training',$2::jsonb) ON CONFLICT DO NOTHING",[draft.id,JSON.stringify({bodyBase:0,soulBase:0,levelFactor:5,hourMultiplier:1.2})]);
    await c.query("INSERT INTO content_definitions(revision_id,kind,definition_id,data) VALUES($1,'combat_rules','spirit',$2::jsonb) ON CONFLICT DO NOTHING",[draft.id,JSON.stringify(legacySpiritRules)]);
    await c.query("INSERT INTO content_definitions(revision_id,kind,definition_id,data) VALUES($1,'combat_rules','skills',$2::jsonb) ON CONFLICT DO NOTHING",[draft.id,JSON.stringify({levelsPerPoint:5})]);
    await c.query("INSERT INTO content_definitions(revision_id,kind,definition_id,data) VALUES($1,'combat_rules','movement',$2::jsonb) ON CONFLICT DO NOTHING",[draft.id,JSON.stringify({basePixelsPerSecond:145})]);

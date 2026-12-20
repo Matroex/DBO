@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {loadPlayerSnapshot} from '../src/battle/player-snapshot.mjs';
-const rules={attributes:{attackPerStrength:.5,defensePerEndurance:.1,spiritAttackFactor:.5},vitals:{baseHp:300,baseKi:500,hpPerEndurance:.1,kiPerIntelligence:.01},item_scaling:{qualityMultipliers:[1,1.1,1.25,1.5,2],flatGrowth:1.5,percentTarget:5,percentTargetLevel:9,maxUpgrade:10},sign_bonuses:{}};
+const rules={attributes:{attackPerStrength:.5,defensePerEndurance:.1,spiritAttackFactor:.5},vitals:{baseHp:300,baseKi:500,hpPerEndurance:.1,kiPerKi:.01},item_scaling:{qualityMultipliers:[1,1.1,1.25,1.5,2],flatGrowth:1.5,percentTarget:5,percentTargetLevel:9,maxUpgrade:10},sign_bonuses:{}};
 const near=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-8,actual+' != '+expected);
 function fixture(stats,skills={},guild=null,spirit={},worn=[]){
  return {query:async(sql)=>{

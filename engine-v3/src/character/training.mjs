@@ -3,12 +3,13 @@ export const trainingAttributes=Object.freeze(['strength','speed','endurance','i
 // System zna treningi od 1 do 12 godzin; bez ulepszenia postać trenuje najwyżej baseTrainingHours (ulepszenie za Zeni odblokuje 12 h, a potem drugi trening).
 export const trainingHours=Object.freeze([1,2,3,4,5,6,7,8,9,10,11,12]);
 export const baseTrainingHours=6;
-// hourMultiplier: ile razy wartość bazowa dolicza się za każdą godzinę ponad pierwszą (1 = bazowa + bazowa × godziny).
+// hourMultiplier to wykładnik godzin: trening trwający h godzin daje wartość bazowa × h^hourMultiplier (1,2; 1 h = sama baza).
 // Wartość bazowa = poziom × levelFactor (5) + wartość kluczowa + ewentualny dodatek ciała/ducha (domyślnie 0).
-// Wartość kluczowa to najwyższa setka, którą postać osiągnęła: poziom 99 → 0, 100–199 → 100, 200–299 → 200 ... (krok 100).
-export const trainingKeyStep=100;
-export const trainingKeyValue=level=>Math.floor(level/trainingKeyStep)*trainingKeyStep;
-export const legacyTrainingRules=Object.freeze({bodyBase:0,soulBase:0,levelFactor:5,hourMultiplier:1});
+// Wartość kluczowa to 50 za każde pełne 25 poziomów: poziom 24 → 0, 25–49 → 50, 100 → 200.
+export const trainingKeyStep=25;
+export const trainingKeyBonus=50;
+export const trainingKeyValue=level=>Math.floor(level/trainingKeyStep)*trainingKeyBonus;
+export const legacyTrainingRules=Object.freeze({bodyBase:0,soulBase:0,levelFactor:5,hourMultiplier:1.2});
 export function validateTrainingRules(r){
  if(!r||typeof r!=='object'||Array.isArray(r)||Object.keys(r).length!==4||!['bodyBase','soulBase','levelFactor','hourMultiplier'].every(k=>typeof r[k]==='number'&&Number.isFinite(r[k])&&r[k]>=0&&r[k]<=1000)||r.hourMultiplier<1)throw Error('invalid_content_definition');
  return {...r};
@@ -20,8 +21,8 @@ export function trainingReward(attribute,hours,level,modifiers={},rules=legacyTr
  if(![skillBase,smithBase,spirit,gearBase,chipBase,guild,skillResult,smithResult,gearResult,bootResult,flatBase].every(Number.isFinite))throw Error('invalid_training_modifiers');
  let value=level*rules.levelFactor+trainingKeyValue(level)+(trainingAttributes.indexOf(attribute)<3?rules.bodyBase:rules.soulBase)+flatBase;
  value*=1+(skillBase+smithBase)/100;
- // Trening 1 h daje wartość bazową, dłuższy: bazowa + bazowa × godziny (10 → 1 h: 10, 2 h: 30, 3 h: 40, 4 h: 50, ...).
- if(hours>1)value=Math.ceil(value*(1+hours*rules.hourMultiplier));
+ // Trening 1 h daje wartość bazową, dłuższy: bazowa × godziny^1,2.
+ if(hours>1)value=Math.ceil(value*Math.pow(hours,rules.hourMultiplier));
  const subtotal=Math.max(1,Math.floor(value*(1+.01*(spirit+gearBase+chipBase))*(1+(guild+skillResult+smithResult+gearResult)/100)));
  const reward=subtotal+Math.floor(subtotal*bootResult/100);
  if(!Number.isSafeInteger(reward))throw Error('training_reward_overflow');

@@ -15,3 +15,8 @@ test('Whisper boots add one point past the intelligence cap for techniques only'
  assert.equal(hit({technique:true,intelligenceReduction:.5,extraTechniqueReductionPct:1}).damage,49);
  assert.equal(hit({extraTechniqueReductionPct:1}).damage,100);
 });
+test('technique reduction from intelligence and external bonuses together stops at 80%',()=>{
+ assert.ok(Math.abs(hit({technique:true,intelligenceReduction:.5,extraTechniqueReductionPct:20}).damage-30)<1e-9);
+ assert.ok(Math.abs(hit({technique:true,intelligenceReduction:.5,extraTechniqueReductionPct:30}).damage-20)<1e-9);
+ assert.ok(Math.abs(hit({technique:true,intelligenceReduction:.5,extraTechniqueReductionPct:90}).damage-20)<1e-9);
+});
