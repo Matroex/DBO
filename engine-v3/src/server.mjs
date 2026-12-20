@@ -207,6 +207,7 @@ const worldEditorAssets=new Map([
  ['/world-editor-lab.mjs',['../public/world-editor-lab.mjs','text/javascript; charset=utf-8']],
  ['/world-editor-content.mjs',['../public/world-editor-content.mjs','text/javascript; charset=utf-8']],
  ['/world-editor-npcs.mjs',['../public/world-editor-npcs.mjs','text/javascript; charset=utf-8']],
+ ['/world-editor-extra.mjs',['../public/world-editor-extra.mjs','text/javascript; charset=utf-8']],
  ['/legacy-quest-spots.mjs',['../src/content/legacy-quest-spots.mjs','text/javascript; charset=utf-8']]
 ]);
 export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRuntimeAdapters=null,worldEditorInitial=null,online=false,adminEditors=false,trustProxy=false,onInternalError=null,mailer=null,registrationOpen=true,legal={}}={}) {
