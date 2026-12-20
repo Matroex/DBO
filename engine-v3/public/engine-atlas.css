@@ -5559,6 +5559,8 @@ body .item-tooltip,body .item-actions{z-index:2147482000}
 .dbi-eco-send-box{display:grid;justify-items:center;gap:6px;margin-top:14px;color:#b9c9d8}
 @media(max-width:900px){.dbi-eco-grid{grid-template-columns:1fr;grid-template-areas:"map" "list" "war" "cand" "cap"}}
 .dbi-eco-actions{display:inline-flex;gap:6px}
+.dbi-eco-locked{display:block;margin-top:4px;color:#ffbf64;font-size:12px}
+.dbi-eco-actions button:disabled,.dbi-eco-send:disabled,.dbi-eco-planet:disabled{filter:grayscale(1)!important;opacity:.45!important;cursor:not-allowed!important}
 .dbi-eco-row{flex-wrap:wrap}
 .dbi-eco-actions .dbi-eco-attack{background:linear-gradient(180deg,#c64a38,#8a2417)!important;border-color:#ff9a86!important}
 .dbi-eco-wait{min-width:300px;padding:22px 28px;text-align:center;color:#e8d6b8;background:linear-gradient(180deg,#14284a,#0a1830);border:2px solid #95663c;border-radius:10px;box-shadow:0 14px 48px #000a}

@@ -1,6 +1,6 @@
 import {allowedItemRaces,fitsItemRace} from './item-categories.mjs';
 import {itemCategoryLabels,itemCategories,fitsEquipmentSet,planSources,equipmentSlots as slots} from './item-categories.mjs';
-import {displayNumber} from './display-number.mjs';
+import {displayNumber,compactNumber} from './display-number.mjs';
 import {confirmClick as mustConfirm} from '/confirm-click.mjs';
 // W grze nie pytamy „Na pewno?” (potwierdzenia zostają w kreatorze); mustConfirm tylko przy rzeczach nieodwracalnych: usunięcie postaci i ogłoszenie GM do wszystkich.
 const confirmClick=()=>true;
@@ -349,7 +349,7 @@ const fileToBase64=async file=>{const bytes=new Uint8Array(await file.arrayBuffe
 // createImageBitmap zamiast <img src=blob:>, bo polityka bezpieczeństwa strony nie przepuszcza adresów blob: dla obrazków.
 const imageSize=async file=>{const bitmap=await createImageBitmap(file);const size={width:bitmap.width,height:bitmap.height};bitmap.close();return size;};
 const guildArtErrors={guild_art_size:'Zły rozmiar obrazu. Sprawdź wymagane wymiary przy tej grafice.',invalid_guild_art:'To nie jest poprawny plik PNG (bez przeplotu, do 3 MB).',guild_forbidden:'Brak uprawnień do zmiany grafik gildii.'};
-const teleportErrors={guild_forbidden:'Brak uprawnienia „Teleportacja”.',teleport_limit:'Przekroczony limit Kapsuły teleportacyjnej.',teleport_not_ready:'Ktoś z wybranych wyłączył tryb gotowości.',planet_unknown:'Nieznana planeta.'};
+const teleportErrors={guild_forbidden:'Brak uprawnienia „Teleportacja”.',teleport_limit:'Przekroczony limit Kapsuły teleportacyjnej.',teleport_not_ready:'Ktoś z wybranych wyłączył tryb gotowości.',planet_unknown:'Nieznana planeta.',hq_voyages:'Najpierw kupcie w kwaterze „Podróże planetarne”.'};
 const attackErrors={guild_forbidden:'Brak uprawnienia „Teleportacja”.',planet_owned:'Twoja gildia już kontroluje tę planetę.',hq_voyages:'Najpierw kupcie w kwaterze „Podróże planetarne”.',planet_limit:'Osiągnięto limit posiadanych planet.',no_warriors:'Na tej planecie nie ma Twoich wojowników.',planet_unknown:'Nieznana planeta.'};
 const attackText=r=>r.result==='takeover'?'Przejęto planetę '+r.planetName+' bez walki.':r.result==='win'?'Zwycięstwo! Planeta '+r.planetName+' jest pod kontrolą Twojej gildii.':'Porażka. Planeta '+r.planetName+' pozostaje przy obrońcy.';
 // Okno „Zaczekaj” z odliczaniem do kolejnego ataku (odstęp między atakami gildii).
@@ -1380,8 +1380,10 @@ function renderMarketBag(){
   // Kratka jak w main: zablokowane przedmioty mają kłódkę, zaznaczenie pokazuje szczegóły po prawej.
   const offer=sellable.get(item.id),label=(item.definition?.name??item.definition_id)+(Number(item.upgrade_level)?' +'+item.upgrade_level:'')+' · '+(QUALITY[qualityIndex(item.quality_id)]);
   const cell=document.createElement('button');cell.type='button';cell.className='market-grid-item quality-'+qualityIndex(item.quality_id)+(offer?'':' market-grid-locked');
-  cell.title=label+(offer?'':' · niedostępny w handlu');cell.setAttribute('aria-label',label+' · '+marketNumber(String(page.counts.get(position)))+' szt.'+(offer?'':' · niedostępny w handlu'));
+  cell.setAttribute('aria-label',label+' · '+marketNumber(String(page.counts.get(position)))+' szt.'+(offer?'':' · niedostępny w handlu'));
   cell.innerHTML=itemArtMarkup(item);
+  // Dymek z bonusami jak w ekwipunku (zamiast systemowego title).
+  if(item.definition)bindTooltip(cell,item,tooltipContext);
   if(page.counts.get(position)>1n){const count=document.createElement('b');count.className='market-grid-count';count.textContent='×'+marketNumber(String(page.counts.get(position)));cell.append(count);}
   if(!offer){const lock=document.createElement('span');lock.className='market-grid-lock';lock.setAttribute('aria-hidden','true');lock.textContent='🔒';cell.append(lock);}
   placeBagCell(cell,index,page.covered.has(position+6));
@@ -1577,13 +1579,12 @@ function renderHud(navigate=true){
  const p=view.profile,v=view.combat?.vitals;
  $('name').textContent=p.name;$('level').textContent=p.level;showAvatar($('hudAvatar'),p);
  for(const [key,cur,max] of [['Hp',v?.hp,v?.maxHp],['Ki',v?.ki,v?.maxKi]]){
-  const meter=$('atlas'+key);meter.max=Math.max(1,Number(max)||1);meter.value=Math.max(0,Number(cur)||0);$('atlas'+key+'Value').textContent=cur==null?'—':displayNumber(cur)+' / '+displayNumber(max);
+  const meter=$('atlas'+key);meter.max=Math.max(1,Number(max)||1);meter.value=Math.max(0,Number(cur)||0);$('atlas'+key+'Value').textContent=cur==null?'—':compactNumber(cur)+' / '+compactNumber(max);
  }
  for(const [suffix,key] of [['Gold','gold'],['Dragon','dragon_coin'],['Premium','zeni']]){
   const amount=BigInt(p.wallets?.[key]??0),value=amount.toLocaleString('pl-PL');
-  const units=displayNumber((amount+500000n)/1000000n);
   const counter=$('dbiHeader'+suffix);
-  counter.textContent=amount<1000000n?value:units+'kk';
+  counter.textContent=compactNumber(amount);
   counter.parentElement.title=value;
   $('dbiHeader'+suffix+'Full').textContent=value;
  }
@@ -1939,7 +1940,8 @@ function renderInventory(){
     bag.append(occupied);
    }
    if(item){
-    cell.onclick=()=>{if(bagDrag||busy)return;if(bagGuest)bagGuest.click?.(item);else clickItem(item);};
+    // Na ekranie dotykowym nie ma dwukliku ani prawego przycisku: dotknięcie przedmiotu do otwarcia pokazuje to samo menu („Otwórz” / „Użyj”).
+    cell.onclick=e=>{if(bagDrag||busy)return;if(bagGuest)bagGuest.click?.(item);else if(!bagGuest&&isOpenable(item)&&matchMedia('(hover: none)').matches&&!capsuleWindow.isOpen())cell.oncontextmenu(e);else clickItem(item);};
     bagGuest?.decorate?.(cell,item);
     const open=row=>{
      if(row.definition_id===capsuleItemId){if(bagGuest){status.textContent='Kapsułę otworzysz w Postać → Ekwipunek.';return;}void capsuleWindow.toggle(id()).catch(()=>{status.textContent='Nie udało się otworzyć kapsuły.';});return;}
@@ -4011,7 +4013,7 @@ function renderDragonShop(data){
   }
   const period={week:'w tygodniu',month:'w miesiącu',stock:'do zapasu',total:'na postać'};
   card.append(node('small',offer.limit?'Pozostało '+offer.remaining+'/'+offer.limit+' '+period[offer.period]:'Bez limitu'));
-  const button=node('button','Kup · '+offer.price+' SM');button.type='button';
+  const button=node('button','Kup · '+compactNumber(offer.price)+' SM');button.type='button';
   button.disabled=!enabled||!offer.available||offer.remaining===0||BigInt(data.coins)<BigInt(offer.price);
   button.onclick=()=>{
    if(dailyPending||dailyShown!==id())return;

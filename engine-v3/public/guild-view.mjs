@@ -251,12 +251,13 @@ function ecoView(data,self,act){
  eco.capsule=eco.capsule.filter(id=>ready.has(id)).slice(0,t.limit);
  const selected=eco.planet?byId.get(eco.planet):null;
  const tag=value=>value?' ['+value+']':'';
- const pick=slug=>{eco.planet=slug;act.rerender();};
+ const locked=!t.voyages; // bez „Podróży planetarnych” w kwaterze nie wybieramy planet ani nie wysyłamy wojowników
+ const pick=slug=>{if(locked)return;eco.planet=slug;act.rerender();};
  const panel=(title,right,...body)=>h('section',{class:'dbi-eco-panel'},h('header',{},h('b',{},title),right),h('div',{class:'dbi-eco-body'},body));
  const map=h('div',{class:'dbi-eco-map'},t.planets.map(p=>{
   // Dymek jest doklejony do planety: nazwa, wartość i (po prawej od wartości) logo gildii, która kontroluje planetę, ze skrótem; bez kontrolera [----].
   const owner=h('span',{class:'dbi-eco-owner'},p.controller?.logo&&h('img',{src:'/guild-art/'+p.controller.logo+'.png',alt:''}),p.controller?.tag?'['+p.controller.tag+']':'[----]');
-  const button=h('button',{type:'button',class:'dbi-eco-planet'+(p.id===eco.planet?' selected':''),onclick:()=>pick(p.id),'aria-label':p.name+', wartość '+p.value+' Zeni'},
+  const button=h('button',{type:'button',class:'dbi-eco-planet'+(p.id===eco.planet?' selected':''),onclick:()=>pick(p.id),disabled:locked,'aria-label':p.name+', wartość '+p.value+' Zeni'},
    h('img',{class:'dbi-eco-orb',src:'/engine-art/world/planets/icon-'+p.id+'.png',alt:''}),
    h('span',{class:'dbi-eco-value'},h('b',{},p.name),h('span',{class:'dbi-eco-line'},h('span',{class:'dbi-eco-gain'},zeni(),String(p.value)),owner)));
   button.style.left=(p.x*100)+'%';button.style.top=(p.y*100)+'%';
@@ -264,7 +265,7 @@ function ecoView(data,self,act){
  }));
  const chosen=eco.capsule.map(id=>t.candidates.find(c=>c.id===id)).filter(Boolean);
  const pool=t.candidates.filter(c=>!eco.capsule.includes(c.id));
- const send=h('button',{type:'button',class:'dbi-eco-send',disabled:!t.canTeleport||!selected||!chosen.length,'data-pending':(!t.canTeleport||!selected||!chosen.length)&&'1',onclick:()=>{
+ const send=h('button',{type:'button',class:'dbi-eco-send',disabled:locked||!t.canTeleport||!selected||!chosen.length,'data-pending':(locked||!t.canTeleport||!selected||!chosen.length)&&'1',onclick:()=>{
   const ids=[...eco.capsule];
   Promise.resolve(act.teleportSend(eco.planet,ids)).then(ok=>{if(ok){eco.capsule=[];act.rerender();}});
  }},'Wyślij');
@@ -273,11 +274,11 @@ function ecoView(data,self,act){
    h('span',{class:'dbi-eco-mode'},'Tryb gotowości:',h('button',{type:'button',class:'dbi-eco-toggle'+(t.ready?' on':''),'aria-pressed':String(t.ready),onclick:()=>act.teleportReady(!t.ready)},t.ready?'Aktywny':'Nieaktywny')),
    t.canTeleport&&h('span',{class:'dbi-eco-mode'},'Wyślij wszystkich wojowników z powrotem:',h('button',{type:'button',class:'dbi-eco-send',onclick:()=>act.teleportRecall()},'Wyślij'))),
   h('div',{class:'dbi-eco-grid'},
-   panel('Planety',h('span',{class:'dbi-clock','aria-label':'Aktualny czas'},clockNow()),h('small',{},'Limit posiadanych planet '+t.planetsOwned+'/'+t.planetLimit),map),
+   panel('Planety',h('span',{class:'dbi-clock','aria-label':'Aktualny czas'},clockNow()),h('small',{},'Limit posiadanych planet '+t.planetsOwned+'/'+t.planetLimit),locked&&h('small',{class:'dbi-eco-locked'},'Planety są zablokowane: kupcie w kwaterze „Podróże planetarne”.'),map),
    panel('Spis planet',null,...t.planets.map(p=>h('div',{class:'dbi-eco-row'+(p.id===eco.planet?' selected':'')},
-    h('span',{class:'dbi-eco-name'},p.name,h('span',{class:'dbi-eco-gain'},zeni(),String(p.value))),h('span',{class:'dbi-eco-actions'},h('button',{type:'button',onclick:()=>pick(p.id)},'Wybierz'),
+    h('span',{class:'dbi-eco-name'},p.name,h('span',{class:'dbi-eco-gain'},zeni(),String(p.value))),h('span',{class:'dbi-eco-actions'},h('button',{type:'button',disabled:locked,onclick:()=>pick(p.id)},'Wybierz'),
      // Atakuj widać tylko tam, gdzie stoją członkowie naszej gildii, a planeta nie jest jeszcze nasza.
-     p.attackable&&t.canTeleport&&h('button',{type:'button',class:'dbi-eco-attack',onclick:()=>act.attackPlanet(p.id)},'Atakuj'))))),
+     p.attackable&&t.canTeleport&&h('button',{type:'button',class:'dbi-eco-attack',disabled:locked,onclick:()=>act.attackPlanet(p.id)},'Atakuj'))))),
    panel('Wojownicy na planecie',null,!selected?h('p',{class:'dbi-eco-empty'},'Wybierz planetę.'):(t.occupants[selected.id]??[]).length?(t.occupants[selected.id]).map(o=>h('div',{class:'dbi-eco-row'+(o.mine?' mine':'')},h('button',{type:'button',class:'guild-link',onclick:()=>act.profile(o.id)},o.name+tag(o.tag)))):h('p',{class:'dbi-eco-empty'},'Na tej planecie nikogo nie ma.')),
    panel('Członkowie Gildi do wysłania',null,pool.length?pool.map(c=>h('div',{class:'dbi-eco-row'},h('button',{type:'button',class:'guild-link',onclick:()=>{
     if(eco.capsule.length>=t.limit){act.notice('Kapsuła teleportacyjna jest pełna ('+t.limit+').',true);return;}

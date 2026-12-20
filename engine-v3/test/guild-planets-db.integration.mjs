@@ -34,6 +34,11 @@ test('guild members can be sent to a planet within the capsule limit and recalle
   for(const who of [a,b,c3])await act(who,{action:'ready',on:true});
   v=await view(leader);assert.equal(v.candidates.length,3);assert.ok(v.candidates.every(x=>x.planetId===null));
   await act(c3,{action:'ready',on:false});assert.equal((await view(leader)).candidates.length,2);
+  // Bez „Podróży planetarnych” w kwaterze nie da się wysłać nikogo, a widok to zgłasza (przyciski planet są wtedy szare).
+  assert.equal(v.voyages,false);
+  await assert.rejects(act(leader,{action:'send',planetId:'arlia',characterIds:[a.hero.id]}),/hq_voyages/);
+  await pool.query("INSERT INTO guild_hq_upgrades(guild_id,key,level) VALUES($1,'voyages',1)",[guild.id]);
+  assert.equal((await view(leader)).voyages,true);
   // Wysyłanie: brak prawa, zbyt wielu naraz, niegotowy, nieznana planeta.
   await assert.rejects(act(plain,{action:'send',planetId:'arlia',characterIds:[a.hero.id]}),/guild_forbidden/);
   await act(c3,{action:'ready',on:true});

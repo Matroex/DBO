@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {displayNumber} from '../src/client/display-number.mjs';
+import {displayNumber,compactNumber} from '../src/client/display-number.mjs';
 
 test('displayed numbers round to the nearest integer, including signed halves', () => {
   for (const [value, expected] of [
@@ -17,3 +17,13 @@ test('large decimal strings and bigint balances retain integer precision', () =>
   assert.equal(displayNumber(9007199254740993n), expected);
 });
 
+
+test('compact numbers use k, kk, kkk and kkkk without rounding up', () => {
+  for (const [value, expected] of [
+    [0, '0'], [999, '999'], [1000, '1k'], [1500, '1,5k'], [12345, '12,3k'], [999999, '999,9k'],
+    [1000000, '1kk'], [1234567, '1,2kk'], [149000000n, '149kk'], [2500000000, '2,5kkk'],
+    [7000000000000n, '7kkkk'], [123000000000000n, '123kkkk'], [1000000000000000n, '1000kkkk'], [-1500, '-1,5k'], [null, '—'], ['12000', '12k']
+  ]) {
+    assert.equal(compactNumber(value), expected, String(value));
+  }
+});

@@ -95,10 +95,10 @@ export async function guildTeleportView(pool,accountId,id){
  const {rows:ready}=await pool.query('SELECT c.id,c.name,c.level,p.planet_id FROM guild_members m JOIN characters c ON c.id=m.character_id JOIN guild_teleport_ready r ON r.character_id=c.id LEFT JOIN planet_presence p ON p.character_id=c.id WHERE m.guild_id=$1 AND r.activated_at>$2 AND c.deleted_at IS NULL ORDER BY c.level DESC,lower(c.name),c.id',[me.guild_id,new Date(reset)]);
  const {rows:controls}=await pool.query("SELECT pc.planet_id,pc.guild_id,g.tag,(SELECT sha256 FROM guild_images i WHERE i.guild_id=g.id AND i.kind='logo') AS logo FROM planet_control pc JOIN guilds g ON g.id=pc.guild_id");
  const control=new Map(controls.map(r=>[r.planet_id,r]));
- const mine=ready.some(r=>r.id===me.id);
+ const mine=ready.some(r=>r.id===me.id),effects=await guildHqEffects(pool,me.guild_id);
  return {
-  guild:{tag:me.tag??null},canTeleport:canTeleport(me),ready:mine,
-  limit:await capsuleLimit(pool,me),planetLimit:planetLimit+(await guildHqEffects(pool,me.guild_id)).extraPlanets,planetsOwned:controls.filter(r=>r.guild_id===me.guild_id).length,
+  guild:{tag:me.tag??null},canTeleport:canTeleport(me),ready:mine,voyages:effects.voyages>0,
+  limit:await capsuleLimit(pool,me),planetLimit:planetLimit+effects.extraPlanets,planetsOwned:controls.filter(r=>r.guild_id===me.guild_id).length,
   nextReset:new Date(reset+2*86400000).toISOString(),payoutAt:new Date(nextPayout(now)).toISOString(),
   planets:conquestPlanets.map(p=>({id:p.id,name:p.name,value:p.value,x:p.x,y:p.y,style:p.style,controller:control.has(p.id)?{tag:control.get(p.id).tag,logo:control.get(p.id).logo??null,mine:control.get(p.id).guild_id===me.guild_id}:null,occupants:(occupants[p.id]??[]).length,mine:(occupants[p.id]??[]).filter(o=>o.mine).length,attackable:(occupants[p.id]??[]).some(o=>o.mine)&&control.get(p.id)?.guild_id!==me.guild_id})),
   occupants,
@@ -131,6 +131,8 @@ export async function changeGuildTeleport(pool,accountId,id,input){
    if(action==='send'){
     const planet=bySlug.get(input.planetId);
     if(!planet)throw Error('planet_unknown');
+    // Bez ulepszenia kwatery „Podróże planetarne” nie wysyłamy nikogo na planety.
+    if(!(await guildHqEffects(c,me.guild_id)).voyages)throw Error('hq_voyages');
     const ids=[...new Set(input.characterIds.map(x=>x.toLowerCase()))];
     if(ids.length>await capsuleLimit(c,me))throw Error('teleport_limit');
     const reset=new Date(lastTeleportReset());

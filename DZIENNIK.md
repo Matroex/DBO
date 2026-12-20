@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-21 — Claude — drobne poprawki z listy (1, 10, 16, 17, 18)
+- Zadanie 1: na ekranie dotykowym dotknięcie przedmiotu do otwarcia pokazuje menu „Otwórz/Użyj/Zniszcz” (wcześniej nic się nie działo, bo brak dwukliku). Zakładanie i zdejmowanie dotknięciem działało.
+- Zadanie 10: bez ulepszenia kwatery „Podróże planetarne” przyciski planet (lista i mapa) oraz Wyślij są szare, serwer też odrzuca wysyłkę (hq_voyages). Test guild-planets-db rozszerzony.
+- Zadania 16 i 17: liczby na paskach HP/KI, w licznikach walut i na przyciskach „Kup · … SM” skrócone do k, kk, kkk, kkkk (compactNumber w display-number.mjs, test).
+- Zadanie 18: w Handel → Wystaw przedmiot kratki przedmiotów mają dymek z bonusami (wcześniej tylko systemowy title).
+- Sprawdzone: npm test 621, testy bazy (poza specjalnymi), przeglądarka na bazie testowej, w tym emulacja telefonu (otwieranie fasolek, zakładanie, zdejmowanie).
+
 ## 2026-12-20 — Claude — aury medali i ramka mityczna w assets/ui
 - Gałąź i commit: claude/assets-ui-medals-a0cbb0, commit z tym wpisem (PR do Enginev3).
 - Zrobione: medal-aura-4.png i medal-aura-5.png z engine-v3/public do assets/ui, podawane przez /engine-art/ui/ (lista w server.mjs, CSS w engine-atlas.css); stare adresy /medal-aura-*.png usunięte. Z engine-v3/docs/quality-preview: mythic-tall.png → assets/ui/filigran-5-tall.png (nieużywana), mythic.png usunięty, bo to bajt w bajt assets/ui/filigran-5.png. Wpis ChatGPT z 2026-12-19 o „ramkach mitycznych w docs/quality-preview” jest przez to nieaktualny.
