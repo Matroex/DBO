@@ -27,7 +27,7 @@ export function decodeIslandRaster(bytes){
  const decoded=PNG.sync.read(bytes,{checkCRC:true});
  return {version:1,width:SIZE,height:SIZE,sourceSha256:createHash('sha256').update(bytes).digest('hex'),rgba:sampleIslandRgba(decoded)};
 }
-export async function loadIslandRaster(path=new URL('../../../assets/wyspa-genialnego-zolwia.png',import.meta.url)){
+export async function loadIslandRaster(path=new URL('../../../assets/maps/wyspa-genialnego-zolwia.png',import.meta.url)){
  let bytes;try{bytes=await readFile(path);}catch(e){if(e.code==='ENOENT')return null;throw e;}
  return decodeIslandRaster(bytes);
 }

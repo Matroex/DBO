@@ -77,7 +77,7 @@
     const canvas = document.getElementById('dbiDashSprite');
     const ctx = canvas.getContext('2d');
     const sprite = new Image();
-    sprite.src = 'assets/goku-walk.png'; // ten sam arkusz sprite'ów co na mapie
+    sprite.src = 'assets/player/goku-walk.png'; // ten sam arkusz sprite'ów co na mapie
     // Kolejność wierszy arkusza: przód, tył, lewo, prawo.
     const directions = [{row:0,name:'Przód'},{row:3,name:'Prawo'},
       {row:1,name:'Tył'},{row:2,name:'Lewo'}];

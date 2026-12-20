@@ -1670,7 +1670,7 @@ function renderCharacterPanels(){
 const dashSprite=new Image(),dashDirections=[[0,'Przód'],[3,'Prawo'],[1,'Tył'],[2,'Lewo']];let dashDirection=0;
 function drawDash(){const canvas=$('dbiDashSprite'),ctx=canvas.getContext('2d');ctx.clearRect(0,0,240,280);ctx.imageSmoothingEnabled=false;if(dashSprite.naturalWidth)ctx.drawImage(dashSprite,0,dashDirections[dashDirection][0]*96,80,96,30,12,180,252);else{ctx.fillStyle='#d2a95c';ctx.textAlign='center';ctx.fillText('Model niedostępny',120,140);}$('dbiDashDirection').textContent=dashDirections[dashDirection][1];}
 function rotateDash(delta){dashDirection=(dashDirection+delta+4)%4;drawDash();}
-dashSprite.onload=drawDash;dashSprite.onerror=drawDash;dashSprite.src='/engine-art/goku-walk.png';
+dashSprite.onload=drawDash;dashSprite.onerror=drawDash;dashSprite.src='/engine-art/player/goku-walk.png';
 $('dbiDashLeft').onclick=()=>rotateDash(-1);$('dbiDashRight').onclick=()=>rotateDash(1);
 $('dbiDashSprite').onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();e.stopPropagation();rotateDash(e.key==='ArrowLeft'?-1:1);}};
 const trainingNotes=['Rozwijaj siłę fizyczną wojownika.','Trenuj szybkość swojej postaci.','Zwiększaj wytrzymałość wojownika.','Rozwijaj inteligencję swojej postaci.','Trenuj energię KI.'];
@@ -3351,7 +3351,7 @@ function renderCreatorRaces(races){
   if(!race)continue;
   const card=document.createElement('article'),title=document.createElement('h2'),figure=document.createElement('div'),image=document.createElement('img'),button=document.createElement('button');
   card.className='race';title.textContent=race.name;figure.className='figure';
-  image.src='/engine-art/'+race.id+'.webp';image.alt='Wojownik rasy '+race.name;image.draggable=false;
+  image.src='/engine-art/races/'+race.id+'.webp';image.alt='Wojownik rasy '+race.name;image.draggable=false;
   button.type='button';button.value=race.id;button.setAttribute('aria-label',(race.creationEnabled?'Wybierz ':'Wkrótce: ')+race.name);
   if(!race.creationEnabled){button.disabled=true;button.dataset.pending='1';button.textContent='Wkrótce';}
   else card.onclick=()=>{if(!busy)selectCreatorRace(race.id);};

@@ -8347,7 +8347,7 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
   border-block:1px solid #536a84;
   box-shadow:inset 0 -3px 0 #111e32,inset 0 -4px 0 #ac996680;
   background-color:#101d31;
-  background-image:linear-gradient(90deg,rgba(8,16,34,.16),rgba(8,19,37,.58) 24%,rgba(7,18,37,.87) 46%,rgba(9,24,46,.65) 78%,rgba(7,19,38,.44)),url('/engine-art/login-background.png');
+  background-image:linear-gradient(90deg,rgba(8,16,34,.16),rgba(8,19,37,.58) 24%,rgba(7,18,37,.87) 46%,rgba(9,24,46,.65) 78%,rgba(7,19,38,.44)),url('/engine-art/ui/login-background.png');
   background-size:cover,100% auto;
   background-position:center,center 45%;
   background-repeat:no-repeat;

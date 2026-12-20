@@ -95,7 +95,7 @@ export function drawWorldMarker(ctx,point,map,worldImage,time){
  }
  if(kind==='portal'){
   mapSeal(ctx,x,y,25,'#89cfe7');
-  const art=worldImage('assets/portal-uniwersalny.png');
+  const art=worldImage('assets/maps/portal-uniwersalny.png');
   const t=time/1000,pulse=.88+.09*Math.sin(t*2.1);
   ctx.save();ctx.globalAlpha=pulse;
   if(art)ctx.drawImage(art,x-29,y-66,58,72);

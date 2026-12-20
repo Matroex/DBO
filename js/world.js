@@ -9,13 +9,13 @@ const ISLAND_TRAINING={x:10.6*TILE,y:9.1*TILE};
 const ISLAND_INTERACT_RADIUS=52;
 // Krillin: nieruchomy NPC na trawie na południowo-zachodniej części wyspy.
 const ISLAND_KRILLIN={x:4.35*TILE,y:11.15*TILE};
-const lagunaArt=new Image();lagunaArt.src='assets/laguna-mapa.png';
-const lagoonNpcSprite=new Image();lagoonNpcSprite.src='assets/opiekun-laguny.png';
-const krillinSprite=new Image();krillinSprite.src='assets/krillin-npc.png';
-const roshiSprite=new Image();roshiSprite.src='assets/roshi-npc.png';
-const bulmaSprite=new Image();bulmaSprite.src='assets/bulma-npc.png'; const wandererSprite=new Image();wandererSprite.src='assets/wedrowiec-npc.png';
-const forestBossSprite=new Image();forestBossSprite.src='assets/lesny-wojownik-boss.png';
-const centralNpcSprites={};for(const [name,file] of Object.entries({'Drwal':'drwal.png','Rybak':'rybak.png','Zagubiona Kobieta':'zagubiona-kobieta.png'})){const img=new Image();img.src='assets/'+file;centralNpcSprites[name]=img;}
+const lagunaArt=new Image();lagunaArt.src='assets/maps/laguna-mapa.png';
+const lagoonNpcSprite=new Image();lagoonNpcSprite.src='assets/npc/opiekun-laguny.png';
+const krillinSprite=new Image();krillinSprite.src='assets/npc/krillin-npc.png';
+const roshiSprite=new Image();roshiSprite.src='assets/npc/roshi-npc.png';
+const bulmaSprite=new Image();bulmaSprite.src='assets/npc/bulma-npc.png'; const wandererSprite=new Image();wandererSprite.src='assets/npc/wedrowiec-npc.png';
+const forestBossSprite=new Image();forestBossSprite.src='assets/npc/lesny-wojownik-boss.png';
+const centralNpcSprites={};for(const [name,file] of Object.entries({'Drwal':'npc/drwal.png','Rybak':'npc/rybak.png','Zagubiona Kobieta':'npc/zagubiona-kobieta.png'})){const img=new Image();img.src='assets/'+file;centralNpcSprites[name]=img;}
 // Wspólny rejestr misji świata: jeden wpis tutaj automatycznie trafia do zakładki Misje.
 // Nowe questy mogą używać DBIQuestRegistry.register({id, getMissions(characterId, inventory)}).
 const questRegistry=window.DBIQuestRegistry||{
@@ -139,22 +139,22 @@ questRegistry.register({id:'central-forest-lost-father',getMissions(characterId,
  return [{id:'central-forest-lost-father',name:'Zaginiony Ojciec',location:'Las Centralny · Zagubiona Kobieta',count:count>0?1:0,total:1,description:'Oddaj Pierścień Ojca.',ready:'Wróć do Zagubionej Kobiety z pierścieniem.'}];
 }});
 const EXTRA_MAPS={
- forest:{name:'Dziki Las',sizeX:30,sizeY:30,art:'assets/dziki-las.png',spawn:{x:14.5*TILE,y:25.5*TILE},npc:[{x:14*TILE,y:14*TILE,label:'Genialny Żółw'},{x:22*TILE,y:21*TILE,label:'Bulma'}],mobs:{x:23*TILE,y:8*TILE,label:'Moby'},mobNames:[{name:'Dzikie zwierzę',level:5},{name:'Dzikie zwierzę (Silny)',level:8},{name:'Dzikie zwierzę (Super)',level:13}]},
- mountain:{name:'Góra Króla Lasu',sizeX:20,sizeY:15,art:'assets/gora-krola-lasu.png',spawn:{x:10*TILE,y:13*TILE},npc:[{x:9*TILE,y:10*TILE,label:'Genialny Żółw'},{x:4*TILE,y:11*TILE,label:'Wędrowiec'}],mobs:{x:17*TILE,y:4*TILE,label:'Moby'},mobNames:[{name:'Zamachowiec Góry',level:20},{name:'Zamachowiec Góry (Silny)',level:25},{name:'Zamachowiec Góry (Super)',level:30}]},
- stadium:{name:'Stadion 1',sizeX:10,sizeY:10,art:'assets/stadion-1.png',spawn:{x:5*TILE,y:7*TILE},npc:[{x:5*TILE,y:5*TILE,label:'Turniej sztuk walk'},{x:5*TILE,y:2.5*TILE,label:'Wrota stadionu'}],mobs:null,mobNames:[]},
- highTowerForest:{name:'Las Wysokiej Wieży',sizeX:20,sizeY:15,art:'assets/las-wysokiej-wiezy.png',spawn:{x:10*TILE,y:11.5*TILE},npc:[],mobs:{x:17*TILE,y:13*TILE,label:'Posterunek Czerwonej Wstęgi'},mobNames:[{name:'Wojownik Czerwonej Wstęgi',level:50},{name:'Wojownik Czerwonej Wstęgi (Silny)',level:60},{name:'Wojownik Czerwonej Wstęgi (Super)',level:80}],portals:[
+ forest:{name:'Dziki Las',sizeX:30,sizeY:30,art:'assets/maps/dziki-las.png',spawn:{x:14.5*TILE,y:25.5*TILE},npc:[{x:14*TILE,y:14*TILE,label:'Genialny Żółw'},{x:22*TILE,y:21*TILE,label:'Bulma'}],mobs:{x:23*TILE,y:8*TILE,label:'Moby'},mobNames:[{name:'Dzikie zwierzę',level:5},{name:'Dzikie zwierzę (Silny)',level:8},{name:'Dzikie zwierzę (Super)',level:13}]},
+ mountain:{name:'Góra Króla Lasu',sizeX:20,sizeY:15,art:'assets/maps/gora-krola-lasu.png',spawn:{x:10*TILE,y:13*TILE},npc:[{x:9*TILE,y:10*TILE,label:'Genialny Żółw'},{x:4*TILE,y:11*TILE,label:'Wędrowiec'}],mobs:{x:17*TILE,y:4*TILE,label:'Moby'},mobNames:[{name:'Zamachowiec Góry',level:20},{name:'Zamachowiec Góry (Silny)',level:25},{name:'Zamachowiec Góry (Super)',level:30}]},
+ stadium:{name:'Stadion 1',sizeX:10,sizeY:10,art:'assets/maps/stadion-1.png',spawn:{x:5*TILE,y:7*TILE},npc:[{x:5*TILE,y:5*TILE,label:'Turniej sztuk walk'},{x:5*TILE,y:2.5*TILE,label:'Wrota stadionu'}],mobs:null,mobNames:[]},
+ highTowerForest:{name:'Las Wysokiej Wieży',sizeX:20,sizeY:15,art:'assets/maps/las-wysokiej-wiezy.png',spawn:{x:10*TILE,y:11.5*TILE},npc:[],mobs:{x:17*TILE,y:13*TILE,label:'Posterunek Czerwonej Wstęgi'},mobNames:[{name:'Wojownik Czerwonej Wstęgi',level:50},{name:'Wojownik Czerwonej Wstęgi (Silny)',level:60},{name:'Wojownik Czerwonej Wstęgi (Super)',level:80}],portals:[
   {x:10*TILE,y:14.85*TILE,to:'centralForest',arrival:{x:10*TILE,y:13.25*TILE}},
   {x:10.375*TILE,y:1.2*TILE,to:'mountainLake',arrival:{x:10*TILE,y:3.2*TILE},arrivalDirection:'down'}
  ]},
- mountainLake:{name:'Północna część Lasu',sizeX:50,sizeY:30,art:'assets/jezioro-pod-gorami.png',spawn:{x:3.5*TILE,y:14.2*TILE},npc:[],
+ mountainLake:{name:'Północna część Lasu',sizeX:50,sizeY:30,art:'assets/maps/jezioro-pod-gorami.png',spawn:{x:3.5*TILE,y:14.2*TILE},npc:[],
   mobs:{x:24*TILE,y:9.55*TILE,label:'Wejście do jaskini',interactionBounds:{left:-78,right:72,top:-49,bottom:23}},
   mobNames:[{name:'Wojownik gór',level:55},{name:'Wojownik gór (Silny)',level:65},{name:'Wojownik gór (Super)',level:85}],
   dungeon:{x:46.8*TILE,y:4.7*TILE,label:'Dungeon'},
   portal:{x:.95*TILE,y:14.55*TILE,to:'highTowerForest',arrival:{x:3.5*TILE,y:14.2*TILE},arrivalDirection:'right'}},
- mountainTown:{name:'Miasto pod Górami',sizeX:50,sizeY:28,art:'assets/miasto-pod-gorami.png',
+ mountainTown:{name:'Miasto pod Górami',sizeX:50,sizeY:28,art:'assets/maps/miasto-pod-gorami.png',
   spawn:{x:4*TILE,y:4*TILE},
   npc:[
-   {x:6.8*TILE,y:5.55*TILE,label:'Podróżnik',art:'assets/wedrowiec-npc.png'},
+   {x:6.8*TILE,y:5.55*TILE,label:'Podróżnik',art:'assets/npc/wedrowiec-npc.png'},
    {x:34*TILE,y:17.7*TILE,label:'Poszukiwacz skarbów',art:'assets/world/polnocna-obiekty.png',source:[206,705,233,447]}
   ],
   city:{x:42.8*TILE,y:2.15*TILE,label:'Miasto'},
@@ -460,7 +460,7 @@ const EXTRA_MAPS={
   blocked:[[0,0,1200,20],[0,49,20,608],[1178,0,1200,608],[0,589,542,608],[580,589,1200,608],
    [114,95,565,153],[485,153,565,342],[108,403,1124,466]]
  },
- centralForest:{name:'Las centralny',sizeX:20,sizeY:40,art:'assets/las-centralny.png',spawn:{x:10*TILE,y:36*TILE},npc:[{x:8.5*TILE,y:29.7*TILE,label:'Drwal'},{x:5.8*TILE,y:15.2*TILE,label:'Rybak'},{x:15.1*TILE,y:18.2*TILE,label:'Zagubiona Kobieta'}],mobs:{x:16.7*TILE,y:6.2*TILE,label:'Moby'},mobNames:[{name:'Leśny Wojownik',level:30},{name:'Leśny Wojownik (Silny)',level:36},{name:'Leśny Wojownik (Super)',level:41}],boss:{x:15.8*TILE,y:32.0*TILE,label:'Leśny Wojownik (Boss)'},portal:{x:10*TILE,y:1.4*TILE,to:'highTowerForest',arrival:{x:10*TILE,y:2.7*TILE}}}
+ centralForest:{name:'Las centralny',sizeX:20,sizeY:40,art:'assets/maps/las-centralny.png',spawn:{x:10*TILE,y:36*TILE},npc:[{x:8.5*TILE,y:29.7*TILE,label:'Drwal'},{x:5.8*TILE,y:15.2*TILE,label:'Rybak'},{x:15.1*TILE,y:18.2*TILE,label:'Zagubiona Kobieta'}],mobs:{x:16.7*TILE,y:6.2*TILE,label:'Moby'},mobNames:[{name:'Leśny Wojownik',level:30},{name:'Leśny Wojownik (Silny)',level:36},{name:'Leśny Wojownik (Super)',level:41}],boss:{x:15.8*TILE,y:32.0*TILE,label:'Leśny Wojownik (Boss)'},portal:{x:10*TILE,y:1.4*TILE,to:'highTowerForest',arrival:{x:10*TILE,y:2.7*TILE}}}
 };
 const nativePaint={laguna:{},island:{},forest:{},mountain:{},stadium:{},centralForest:{},highTowerForest:{},mountainLake:{},mountainTown:{},armyBase:{},forestEdge:{},centralSector:{},banditLand:{},metropolis:{}};
 const paintCache=new Map();
@@ -629,7 +629,7 @@ const northernScenery=[
  {x:103,y:857,width:24,height:47,source:[206,705,233,447],label:'Samotny leśniczy'},
  {x:1491,y:875,width:75,height:74,source:[682,654,514,505],label:'Zamek władcy lasu'},
 ];
-const redRibbonOutpostSprite=new Image();redRibbonOutpostSprite.src='assets/posterunek-czerwonej-wstegi.png';
+const redRibbonOutpostSprite=new Image();redRibbonOutpostSprite.src='assets/npc/posterunek-czerwonej-wstegi.png';
 const highTowerProps=[
  {file:'wysoka-wieza-mundurowi.png',x:120,y:162},
  {file:'wysoka-wieza-oboz.png',x:539,y:187},
@@ -946,7 +946,7 @@ function gmTeleport(characterId,locationId){
  catch{return {ok:false,message:'Nie udało się zapisać pozycji postaci.'}}
 }
 
-const islandArt=new Image();islandArt.src='assets/wyspa-genialnego-zolwia.png';
+const islandArt=new Image();islandArt.src='assets/maps/wyspa-genialnego-zolwia.png';
 let islandPixels=null;
 islandArt.onload=()=>{const c=document.createElement('canvas');c.width=ISLAND_SIZE;c.height=ISLAND_SIZE;const cx=c.getContext('2d',{willReadFrequently:true});cx.drawImage(islandArt,0,0,15,15);islandPixels=cx.getImageData(0,0,15,15).data;};
 const TENT={x:6.2*TILE,y:21.2*TILE};
@@ -997,7 +997,7 @@ function drawTile(ctx,x,y,t){const sx=x*TILE,sy=y*TILE,h=hash(x,y);ctx.fillStyle
  } }
 // Sprite bohatera: 4 kolumny (klatki) × 4 wiersze (dół, góra, lewo, prawo).
 const gokuSprite=new Image();
-gokuSprite.src='assets/goku-walk.png';
+gokuSprite.src='assets/player/goku-walk.png';
 function drawGoku(ctx,x,y,dir,walking,time){
  const row=({down:0,up:1,left:2,right:3})[dir]??0;
  const frame=walking?Math.floor(time/145)%4:0;
@@ -1111,7 +1111,7 @@ function start(container,id){stop();const turtleDropKey='dboidle_turtle_first_dr
  };
  const nearForestBoss=()=>!!bossTypes[player.location]&&!!extraMap(player.location)?.boss&&Math.hypot(player.x-extraMap(player.location).boss.x,player.y-extraMap(player.location).boss.y)<70;
  const nearPortal=()=>mapPortals(extraMap(player.location)).find(portal=>portal.to&&Math.hypot(player.x-portal.x,player.y-portal.y)<58);
- const portalArt=new Image();portalArt.src='assets/portal-uniwersalny.png';
+ const portalArt=new Image();portalArt.src='assets/maps/portal-uniwersalny.png';
  const usePortal=()=>{
   const portal=nearPortal();
   if(!portal||battle?.status==='running')return;
@@ -3595,8 +3595,8 @@ function start(container,id){stop();const turtleDropKey='dboidle_turtle_first_dr
 function dbiLegacyEditorCatalog(){
  const basic=(id,name,art,sizeX,sizeY,spawn,npc=[],scenery=[])=>({id,name,art,sizeX,sizeY,spawn,npc,scenery,blocked:[],portals:[],mobNames:[]});
  const catalogue=[
-  basic('laguna','Błękitna Laguna',lagunaArt.getAttribute?.('src')||'assets/laguna-mapa.png',SIZE,32,{...SPAWN},[{...NPC,label:'Opiekun Laguny'}]),
-  basic('island','Wyspa Genialnego Żółwia',islandArt.getAttribute?.('src')||'assets/wyspa-genialnego-zolwia.png',ISLAND_SIZE,ISLAND_SIZE,{...ISLAND_SPAWN},[{...ISLAND_KRILLIN,label:'Krillin'}],[{...ISLAND_HOUSE,label:'Dom Genialnego Żółwia'},{...ISLAND_TRAINING,label:'Plac treningowy'}])
+  basic('laguna','Błękitna Laguna',lagunaArt.getAttribute?.('src')||'assets/maps/laguna-mapa.png',SIZE,32,{...SPAWN},[{...NPC,label:'Opiekun Laguny'}]),
+  basic('island','Wyspa Genialnego Żółwia',islandArt.getAttribute?.('src')||'assets/maps/wyspa-genialnego-zolwia.png',ISLAND_SIZE,ISLAND_SIZE,{...ISLAND_SPAWN},[{...ISLAND_KRILLIN,label:'Krillin'}],[{...ISLAND_HOUSE,label:'Dom Genialnego Żółwia'},{...ISLAND_TRAINING,label:'Plac treningowy'}])
  ];
  for(const [id,map] of Object.entries(EXTRA_MAPS)){
   if(!DBI_CREATOR_BUILTIN_IDS.has(id))continue;

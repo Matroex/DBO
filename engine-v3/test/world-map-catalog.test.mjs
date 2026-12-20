@@ -40,7 +40,7 @@ test('original art also works with older approved snapshots while custom art is 
  const catalog=createWorldMapCatalog({version:1,maps:[]});
  const lagoon=await catalog.loadMap(null,'laguna');
  const {art,width,height,offsetY,...savedNpc}=lagoon.npc[0];
- assert.equal(art,'assets/opiekun-laguny.png');
+ assert.equal(art,'assets/npc/opiekun-laguny.png');
  const snapshot={version:2,maps:[{...lagoon,geometry:await catalog.loadGeometry(null,'laguna'),npc:[savedNpc,{...savedNpc,x:500,art:'assets/custom-guardian.png'}]}]};
  const db={query:async()=>({rows:[{id:'old-revision',snapshot,approved_map_ids:['laguna']}]})};
  const live=createPublishedWorldCatalog(db,async()=>assert.fail('expected existing publication'));
