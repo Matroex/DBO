@@ -154,6 +154,7 @@ const playerAssets=new Map([
 const smithAssets=new Map([
  ['/item-categories.mjs',['../src/client/item-categories.mjs','text/javascript; charset=utf-8']],
  ['/display-number.mjs',['../src/client/display-number.mjs','text/javascript; charset=utf-8']],
+ ['/bonus-labels.mjs',['../src/client/bonus-labels.mjs','text/javascript; charset=utf-8']],
  ['/smith',['smith.html','text/html; charset=utf-8']],
  ['/smith.mjs',['smith.mjs','text/javascript; charset=utf-8']],
  ['/smith-legacy.css',['smith-legacy.css','text/css; charset=utf-8']]
