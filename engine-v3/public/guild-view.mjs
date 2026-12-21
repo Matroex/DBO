@@ -291,8 +291,7 @@ function ecoView(data,self,act){
 function hq({hq:state},self,act){
  if(!state?.guild)return text('Kwatera','Nie udało się pobrać danych kwatery.');
  const point=(label,value)=>h('div',{},h('span',{},label),h('strong',{},num(value)));
- const travel=state.travelMs!==null?h('button',{type:'button',disabled:true},'Lecisz do kwatery…')
-  :state.inside?h('button',{type:'button',onclick:act.hqReturn},'Wróć'):h('button',{type:'button',onclick:act.hqTravel},'Podróżuj');
+ const travel=state.inside?h('button',{type:'button',onclick:act.hqReturn},'Wróć'):h('button',{type:'button',onclick:act.hqTravel},'Podróżuj');
  const bank=h('div',{class:'dbi-hq-main'},
   h('div',{class:'dbi-hq-head'},h('h3',{},'Aktualny Poziom Gildii '+state.level),h('div',{class:'dbi-hq-travel'},h('strong',{},'Kwatera Gildii'),travel)),
   h('div',{class:'dbi-hq-bar',role:'progressbar','aria-label':'Doświadczenie do następnego poziomu','aria-valuenow':String(state.progress),'aria-valuemin':'0','aria-valuemax':'100'},h('i',{style:'width:'+state.progress+'%'}),h('b',{},state.progress+'%')),

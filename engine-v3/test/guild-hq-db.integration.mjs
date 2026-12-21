@@ -48,15 +48,15 @@ test('headquarters: travel, shadow on the old tile, attack, scaled mobs, shared 
   await pool.query('INSERT INTO guild_members(guild_id,character_id) VALUES($1,$2)',[mine,mate.id]);
   const where=async who=>(await pool.query('SELECT map_id,position_x AS x,position_y AS y FROM character_world_location WHERE character_id=$1',[who.id])).rows[0];
   const place=(who,map,x,y)=>pool.query('UPDATE character_world_location SET map_id=$2,position_x=$3,position_y=$4 WHERE character_id=$1',[who.id,map,x,y]);
-  const arrive=()=>pool.query("UPDATE character_travel SET arrives_at=clock_timestamp()-interval '1 second' WHERE map_id='kwatera'");
   const registry=async who=>{const c=await pool.connect();try{const self=(await c.query('SELECT character_id AS id,map_id,position_x,position_y FROM character_world_location WHERE character_id=$1',[who.id])).rows[0];return (await tileRegistry(c,{accountId:who.account,self})).registry.map(r=>r.id);}finally{c.release();}};
   for(const who of [member,mate,stranger])await place(who,'laguna',720,560);
 
   await changeGuildHq(pool,member.account,member.id,{action:'travel'});
+  // Podróż jest natychmiastowa: bez lotu w character_travel.
+  assert.equal((await where(member)).map_id,'kwatera');
+  assert.equal((await pool.query('SELECT 1 FROM character_travel WHERE character_id=$1',[member.id])).rowCount,0);
+  await assert.rejects(changeGuildHq(pool,member.account,member.id,{action:'travel'}),/hq_busy/);
   let v=await guildHqView(pool,member.account,member.id);
-  assert.ok(v.travelMs>0&&v.travelMs<=10000);assert.equal(v.inside,false);
-  await arrive();
-  v=await guildHqView(pool,member.account,member.id);
   assert.equal(v.inside,true);assert.equal((await where(member)).map_id,'kwatera');
 
   // Cień: na starym polu nadal go widać i można go zaatakować.
@@ -65,8 +65,8 @@ test('headquarters: travel, shadow on the old tile, attack, scaled mobs, shared 
   assert.ok(battle.battleId);
 
   // Ta sama mapa, osobny świat: obcy w swojej kwaterze nie widzi naszych.
-  await changeGuildHq(pool,stranger.account,stranger.id,{action:'travel'});await arrive();await guildHqView(pool,stranger.account,stranger.id);
-  await changeGuildHq(pool,mate.account,mate.id,{action:'travel'});await arrive();await guildHqView(pool,mate.account,mate.id);
+  await changeGuildHq(pool,stranger.account,stranger.id,{action:'travel'});
+  await changeGuildHq(pool,mate.account,mate.id,{action:'travel'});
   const seen=await registry(member);
   assert.ok(seen.includes(mate.id));assert.ok(!seen.includes(stranger.id));
   await assert.rejects(fightOnMap(pool,stranger.account,stranger.id,{opponentId:mate.id,operationId:randomUUID()}),/pvp_not_here/);

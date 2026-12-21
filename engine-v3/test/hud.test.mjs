@@ -14,3 +14,10 @@ test('the header bar shows one activity with its remaining time and button',()=>
  assert.equal(currentActivity({},{battle:{status:'finished',lootClaimed:false,pendingLoot:[1]}},now).kind,'loot');
  assert.equal(currentActivity({},{battle:{status:'finished',lootClaimed:true,pendingLoot:[1]}},now).kind,'idle');
 });
+
+test('a flight shows its own bar with the time left and a cancel button',()=>{
+ const now=Date.parse('2026-01-01T12:00:00Z');
+ const flight=currentActivity({},{},now,{},{name:'Las',arrivesAt:now+30000,totalMs:120000});
+ assert.deepEqual([flight.kind,flight.text,flight.time,flight.progress,flight.button],['travel','Podróż: Las','00:00:30',0.75,'Anuluj']);
+ assert.equal(currentActivity({},{},now,{},null).kind,'idle');
+});

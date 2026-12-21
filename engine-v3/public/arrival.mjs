@@ -1,4 +1,4 @@
-// Przeładowanie świata po dotarciu (szybka podróż, lot do kwatery gildii) nie może przepaść.
+// Przeładowanie świata po dotarciu (szybka podróż, wejście do kwatery gildii) nie może przepaść.
 // Całe zadanie (rozliczenie lotu + przeładowanie) idzie w jednym run(), więc inna akcja nie wejdzie między nie.
 // run() z play.mjs nic nie robi, gdy trwa inna akcja: wtedy czekamy i próbujemy znowu, bez zapytań.
 // Błędy ponawiamy po 2, 4, 8, potem co 15 s; w karcie w tle czekamy na powrót; po 2 min (czasu w widocznej karcie) się poddajemy.
@@ -30,5 +30,3 @@ export function arrivalReloader({run,characterId,hidden,onVisible,fail,giveUpMs=
 }
 // Szybka podróż: settled=true, gdy panel już rozliczył lot (wtedy bez drugiego GET /travel).
 export const travelArrival=(arrival,{settle,refresh})=>settled=>arrival.start(async()=>{if(settled||await settle())await refresh();});
-// Kwatera gildii: lot rozlicza dopiero GET /guild/hq; landed() np. przełącza widok na mapę świata.
-export const hqArrival=(arrival,{guildHq,landed,refresh})=>()=>arrival.start(async hero=>{await guildHq(hero);landed();await refresh();});

@@ -3,8 +3,8 @@ const $=id=>document.getElementById(id);
 const clock=ms=>{const s=Math.max(0,Math.ceil(ms/1000)),p=n=>String(n).padStart(2,'0');return p(Math.floor(s/3600))+':'+p(Math.floor(s/60)%60)+':'+p(s%60);};
 const share=(job,now)=>{const start=Date.parse(job.starts_at),end=Date.parse(job.ends_at);return end>start?Math.max(0,Math.min(1,(now-start)/(end-start))):0;};
 
-// Jedna aktywność naraz, w tej kolejności: trening, rozwój duchowy, walka.
-export function currentActivity(view,world,now=Date.now(),labels={}){
+// Jedna aktywność naraz, w tej kolejności: trening, rozwój duchowy, podróż, walka.
+export function currentActivity(view,world,now=Date.now(),labels={},travel=null){
  const t=view?.training,s=view?.spirit?.session,b=world?.battle;
  if(t){
   const done=t.ready||Date.parse(t.ends_at)<=now;
@@ -13,6 +13,10 @@ export function currentActivity(view,world,now=Date.now(),labels={}){
  if(s?.status==='active'){
   const done=Date.parse(s.ends_at)<=now;
   return {kind:'spirit',text:'Rozwój duchowy',time:done?'zakończony':clock(Date.parse(s.ends_at)-now),progress:done?1:share(s,now),button:done?'Odbierz':'Zakończ'};
+ }
+ if(travel){
+  const left=Math.max(0,travel.arrivesAt-now);
+  return {kind:'travel',text:'Podróż: '+travel.name,time:clock(left),progress:Math.max(0,Math.min(1,1-left/travel.totalMs)),button:'Anuluj'};
  }
  if(b?.status==='running'){
   // Walka ma limit (domyślnie 12 h) liczony od startu; wieża ręczna nie ma go w danych.
@@ -23,10 +27,10 @@ export function currentActivity(view,world,now=Date.now(),labels={}){
  return {kind:'idle',text:'Postać odpoczywa',time:'',progress:0,button:''};
 }
 
-export function initHud({api,characterId,view,world,labels,onActivity,showPage}){
+export function initHud({api,characterId,view,world,labels,travel=()=>null,onActivity,showPage}){
  setInterval(()=>{
   if(!characterId())return;
-  const a=currentActivity(view(),world(),Date.now(),labels);
+  const a=currentActivity(view(),world(),Date.now(),labels,travel());
   $('hudActivity').dataset.kind=a.kind;$('hudActivity').hidden=a.kind==='idle';
   $('hudActivityText').textContent=a.text;$('hudActivityTime').textContent=a.time;
   $('hudActivityFill').style.width=Math.round(a.progress*100)+'%';
@@ -36,7 +40,7 @@ export function initHud({api,characterId,view,world,labels,onActivity,showPage})
   // render() gry wygasza przyciski podczas akcji; te mają zostać klikalne.
   button.disabled=false;$('hudChat').disabled=false;$('hudMail').disabled=false;
  },500);
- $('hudActivityButton').onclick=()=>onActivity(currentActivity(view(),world(),Date.now(),labels).kind,view()?.training);
+ $('hudActivityButton').onclick=()=>onActivity(currentActivity(view(),world(),Date.now(),labels,travel()).kind,view()?.training);
 
  // Poczta: nieprzeczytane listy i zaproszenia czekające na odpowiedź.
  let counts={mail:0,friends:0,guild:0},loadedAt=0,loading=false,shownFor='';

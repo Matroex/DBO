@@ -12,7 +12,6 @@ import {resolveRecordedDuel} from '../battle/duel-service.mjs';
 import {battleParticipants,battleAction} from '../battle/battle-report.mjs';
 import {deliverMail} from './mail.mjs';
 
-export const hqTravelSeconds=10;
 // EXP potrzebny na kolejny poziom: 1 mln na drugi, potem ×1,5 do 10. poziomu, od 11. ×2.
 export function guildLevelRequirement(level){
  let need=1000000n;
@@ -40,10 +39,10 @@ export async function guildHqView(pool,accountId,id){
   await c.query('BEGIN');
   const me=await actor(c,accountId,id);
   if(!me.guild_id){await c.query('COMMIT');return {guild:null};}
-  const flying=await travelling(c,me.id);
+  // Dotarty lot (szybka podróż) rozlicza się też przy wejściu w zakładkę.
+  await travelling(c,me.id);
   const {rows:[g]}=await c.query('SELECT guild_level,guild_exp::text,guild_points::text,boss_points::text,quarters_points::text,planet_points::text FROM guilds WHERE id=$1',[me.guild_id]);
   const {rows:[here]}=await c.query('SELECT map_id FROM character_world_location WHERE character_id=$1',[me.id]);
-  const {rows:[flight]}=await c.query('SELECT map_id,GREATEST(0,CEIL(EXTRACT(EPOCH FROM arrives_at-clock_timestamp())*1000))::float8 AS ms FROM character_travel WHERE character_id=$1',[me.id]);
   const state=await hqState(c,me.guild_id);
   await c.query('COMMIT');
   const manage=has(me,'kwatera'),fight=has(me,'boss');
@@ -60,7 +59,7 @@ export async function guildHqView(pool,accountId,id){
    points:{guild:g.guild_points,boss:g.boss_points,quarters:g.quarters_points,planet:g.planet_points},
    inside:here?.map_id===hqMapId,upgrades,buffs,
    boss:{unlocked:challenge>0,used:'boss' in state.uses,won:state.uses.boss===true,reward:challenge?challengeReward(challenge):null,canFight:challenge>0&&fight&&!('boss' in state.uses)},
-   dungeon:{unlocked:dungeon>0,used:'dungeon' in state.uses,won:state.uses.dungeon===true,chance:20*dungeon,reward:dungeonReward,canGo:dungeon>0&&fight&&!('dungeon' in state.uses)},travelMs:flying&&flight?.map_id===hqMapId?flight.ms:null};
+   dungeon:{unlocked:dungeon>0,used:'dungeon' in state.uses,won:state.uses.dungeon===true,chance:20*dungeon,reward:dungeonReward,canGo:dungeon>0&&fight&&!('dungeon' in state.uses)}};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
 
@@ -141,10 +140,9 @@ export async function changeGuildHq(pool,accountId,id,input,random=()=>randomInt
     if((await c.query('SELECT 1 FROM planet_presence WHERE character_id=$1',[me.id])).rowCount)throw Error('hq_busy');
     // Postać zostaje też tam, skąd ruszyła: widać ją na tym polu i można ją zaatakować.
     await c.query('INSERT INTO kwatera_presence(character_id,guild_id,origin_map_id,origin_x,origin_y) VALUES($1,$2,$3,$4,$5) ON CONFLICT(character_id) DO UPDATE SET guild_id=$2,origin_map_id=$3,origin_x=$4,origin_y=$5',[me.id,me.guild_id,here.map_id,here.position_x,here.position_y]);
-    await c.query("INSERT INTO character_travel(character_id,map_id,x,y,arrives_at) VALUES($1,$2,$3,$4,clock_timestamp()+($5::integer*interval '1 second'))",[me.id,hqMapId,hqSpawn.x,hqSpawn.y,hqTravelSeconds]);
+    await c.query('UPDATE character_world_location SET map_id=$2,position_x=$3,position_y=$4,position_at=clock_timestamp(),updated_at=clock_timestamp(),encounter_zone=NULL WHERE character_id=$1',[me.id,hqMapId,hqSpawn.x,hqSpawn.y]);
    }else{
     const {rows:[origin]}=await c.query('DELETE FROM kwatera_presence WHERE character_id=$1 RETURNING origin_map_id,origin_x,origin_y',[me.id]);
-    await c.query('DELETE FROM character_travel WHERE character_id=$1 AND map_id=$2',[me.id,hqMapId]);
     if(here?.map_id===hqMapId){
      if(!origin)throw Error('hq_busy');
      await c.query('UPDATE character_world_location SET map_id=$2,position_x=$3,position_y=$4,position_at=clock_timestamp(),updated_at=clock_timestamp(),encounter_zone=NULL WHERE character_id=$1',[me.id,origin.origin_map_id,origin.origin_x,origin.origin_y]);
