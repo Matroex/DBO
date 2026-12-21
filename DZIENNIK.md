@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-21 — ChatGPT — Sprity ras i przemiany Demona Mrozu
+- Gałąź i commit: codex/racial-sprites-frost-forms, commit z tym wpisem.
+- Zrobione: osobne modele Ziemianina, Nameczanina, Majina i Demona Mrozu na pulpicie, mapie (także inni gracze) i w wieży. W kreatorze technik pięć wyglądów frost1–frost5. Animacje z poprawionymi ogonami, bez piorunów.
+- Pliki: assets/player, forms i techniques, engine-v3/public/play.mjs i world-forms.mjs, src/server.mjs, src/character/transformations.mjs, test/race-sprites.test.mjs.
+- Sprawdzone: 635 testów, lokalny serwer i renderowanie w Edge na testowym płótnie. Bez logowania na postacie.
+- Zostało: przypisanie technik i ich odblokowań w fabule. Bez zmian parametrów walki i globalnej blokady wyboru form. Innych graczy widać w podstawowym wyglądzie rasy.
+
 ## 2026-12-21 — Claude — Kula KI: obrażenia liczone osobno na każdego moba
 - Gałąź i commit: task/kula-ki-20a (od Enginev3), commit z tym wpisem.
 - Zrobione (decyzja właściciela: „Tak, osobno”): na mapie pasek obrażeń bierze obrażenia na pojedynczego pokonanego moba (jego HP), nie sumę sesji od „Walcz”. Boss, fabuła i PvP to nadal jedna walka każde. Wcześniejsze rozstrzygnięcie o sesji w wpisie o [20a] jest nieaktualne.
