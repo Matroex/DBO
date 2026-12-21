@@ -61,7 +61,7 @@ export function initOrbPanel({transfer,upgrade}){
   const title=el('h2','quality-text-'+quality,orb.name);title.id='orbTitle';dialog.setAttribute('aria-labelledby','orbTitle');
   const rules=el('details','orb-rules');rules.append(el('summary','','Zasady działania'));
   const list=el('ul');
-  for(const line of ['Kula daje +'+orb.bonusPct+'% do atrybutu przewodniego i do jego treningu.','Jedno miejsce na kulę dla PvM i PvP. Postęp zbiera tylko założona kula i zostaje on przy niej.','Pełny pasek przekazujesz przyciskiem. Nadmiar przechodzi dalej, a kolejne progi rosną.','Pasek obrażeń liczy jedną walkę — różne walki się nie sumują.','Ten sam przeciwnik liczy się najwyżej 10 razy dziennie. Fragi zdobywasz tylko w wojnie gildii.','Na poziomach 10, 20, 30, 40 i 49 kula czeka na „Podnieś Jakość”.'])list.append(el('li','',line));
+  for(const line of ['Kula daje +'+orb.bonusPct+'% do atrybutu przewodniego i do jego treningu.','Jedno miejsce na kulę dla PvM i PvP. Postęp zbiera tylko założona kula i zostaje on przy niej.','Pełny pasek przekazujesz przyciskiem. Nadmiar przechodzi dalej, a kolejne progi rosną.','Pasek obrażeń liczy jedną walkę, a na mapie każdy pokonany mob to osobna walka — nic się nie sumuje.','Ten sam przeciwnik liczy się najwyżej 10 razy dziennie. Fragi zdobywasz tylko w wojnie gildii.','Na poziomach 10, 20, 30, 40 i 49 kula czeka na „Podnieś Jakość”.'])list.append(el('li','',line));
   rules.append(list);rules.open=rulesOpen;
   const close=button('✕',()=>dialog.close(),false);close.className='orb-close';close.setAttribute('aria-label','Zamknij');
   header.append(title,rules,close);

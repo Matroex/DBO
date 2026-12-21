@@ -22,6 +22,12 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-21 — Claude — Kula KI: obrażenia liczone osobno na każdego moba
+- Gałąź i commit: task/kula-ki-20a (od Enginev3), commit z tym wpisem.
+- Zrobione (decyzja właściciela: „Tak, osobno”): na mapie pasek obrażeń bierze obrażenia na pojedynczego pokonanego moba (jego HP), nie sumę sesji od „Walcz”. Boss, fabuła i PvP to nadal jedna walka każde. Wcześniejsze rozstrzygnięcie o sesji w wpisie o [20a] jest nieaktualne.
+- Pliki: engine-v3/src/inventory/ki-orb.mjs (worldFightDamage), src/battle/world-settlement.mjs, public/orb-panel.mjs (zasady), test/ki-orb.test.mjs.
+- Uwaga: próg 10 000 spełni teraz tylko mob z co najmniej 10 000 HP. Postęp zebrany wcześniej z sumy sesji zostaje.
+
 ## 2026-12-21 — Claude — gniazda koła i kwadraty w oknie kuli
 - Gałąź i commit: task/kula-ki-20a → Enginev3, commit z tym wpisem.
 - Zrobione (uwagi właściciela): kwadraty mają jedną ramkę zamiast ozdobnej, która wyglądała jak kilka nałożonych; gniazda koła to kryształowe kule w złotej oprawie ze znakami 攻 力 霊 極 神 破 魔 冥, widocznymi, gdy gniazdo jest puste.

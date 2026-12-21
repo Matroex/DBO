@@ -121,6 +121,14 @@ export async function recordOrbDuel(c,characterId,{opponentId,won,frag=false,dam
  await save(c,worn.id,addOrbProgress(readOrb(worn.attributes),{damage,...counted&&{pvp:1,players:1,frags:frag?1:0}}));
 }
 
+// Na mapie każdy pokonany mob to osobna walka: zadane mu obrażenia to jego całe HP (cios nie przekracza pozostałego HP).
+// Wystarczy największy, bo pasek i tak bierze najlepszą pojedynczą walkę. Boss to jedna walka od początku do końca.
+export function worldFightDamage(state,kills,battleId){
+ if(state.mode==='boss')return state.totalDamage?{fight:battleId,total:state.totalDamage}:null;
+ const best=kills.reduce((top,kill)=>Math.max(top,kill.enemy.max),0);
+ return best?{fight:battleId+':'+state.kills,total:best}:null;
+}
+
 // Obrażenia jednej strony z dziennika pojedynku (krwawienie należy do strony przeciwnej niż tura).
 export function duelDamage(log,side){
  let total=0;

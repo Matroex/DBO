@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readOrb,addOrbProgress,transferOrbBar,upgradeOrb,orbView,orbWaiting,orbPower,orbExpTable,orbName,orbQuality,duelDamage} from '../src/inventory/ki-orb.mjs';
+import {readOrb,addOrbProgress,transferOrbBar,upgradeOrb,worldFightDamage,orbView,orbWaiting,orbPower,orbExpTable,orbName,orbQuality,duelDamage} from '../src/inventory/ki-orb.mjs';
 import {trainingReward} from '../src/character/training.mjs';
 import {fitsEquipmentSet,wornKey,itemCategories} from '../src/client/item-categories.mjs';
 
@@ -37,6 +37,15 @@ test('obrażenia: liczy się najlepsza pojedyncza walka, bez podwójnego użycia
  assert.equal(o.bars.damage.v,15000);
  assert.throws(()=>transferOrbBar(o,'damage'),/orb_bar_not_full/);
  assert.equal(addOrbProgress(o,{damage:{fight:'c',total:21000}}).bars.damage.v,21000);
+});
+
+test('na mapie obrażenia z kolejnych mobów się nie sumują, boss to jedna walka',()=>{
+ const kills=[{enemy:{max:6000}},{enemy:{max:7000}},{enemy:{max:6000}}];
+ const mobs=worldFightDamage({mode:'mob',totalDamage:19000,kills:3},kills,'b1');
+ assert.equal(mobs.total,7000);
+ assert.equal(addOrbProgress(orb(),{damage:mobs}).bars.damage.v,7000);
+ assert.equal(worldFightDamage({mode:'mob',totalDamage:500,kills:0},[],'b1'),null);
+ assert.deepEqual(worldFightDamage({mode:'boss',totalDamage:19000,kills:0},[],'b2'),{fight:'b2',total:19000});
 });
 
 test('bramka jakości: pełny EXP blokuje przekazania, paski rosną, przycisk wymaga wszystkiego',()=>{

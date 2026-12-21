@@ -9,7 +9,7 @@ import {mergeWorldLoot,createKillBatch,flushKillBatch} from './world-rewards.mjs
 import {experienceTracker} from '../character/progression.mjs';
 import {changeWallet} from '../economy/wallet.mjs';
 import {addMedalProgress} from '../character/medals.mjs';
-import {collectOrbProgress} from '../inventory/ki-orb.mjs';
+import {collectOrbProgress,worldFightDamage} from '../inventory/ki-orb.mjs';
 const beanIds={red:'zen-bean-red',blue:'zen-bean-blue',green:'zen-bean-green',purple:'zen-bean-purple'};
 // Internal only. Context and reward plans must be derived from trusted server data.
 export async function settleWorldBattle(pool,{characterId,battleId,accountId,stop=false,manual=null},buildContext,calculateKill){
@@ -41,6 +41,7 @@ export async function settleWorldBattle(pool,{characterId,battleId,accountId,sto
   if(stop&&state.stopRequestedAt==null)state.stopRequestedAt=Math.max(state.processedThrough,Date.now());
   const until=state.stopRequestedAt??Math.max(state.processedThrough,Date.now());
   let remaining=1000,hero=null,mobs=0;
+  const defeated=[];
   const batch=createKillBatch();
   while(remaining>0&&state.status==='running'){
    kills=[];
@@ -48,6 +49,7 @@ export async function settleWorldBattle(pool,{characterId,battleId,accountId,sto
    remaining-=step.events;
    let leveled=false;
    for(const kill of kills){
+   defeated.push(kill);
    if(state.mode!=='boss'&&!kill.enemy.dungeonCommander&&!kill.enemy.dungeonFinal)mobs++;
    hero??=await experienceTracker(c,characterId,row.revision_id);
    const plan=await calculateKill(c,row,{...kill,playerLevel:hero.level,playerExperience:hero.experience,pendingLoot:loot,batch});
@@ -67,7 +69,7 @@ export async function settleWorldBattle(pool,{characterId,battleId,accountId,sto
   }
   await hero?.save();
   await flushKillBatch(c,row,batch);
-  await collectOrbProgress(c,characterId,{mob:mobs,damage:state.totalDamage?{fight:row.id,total:state.totalDamage}:null});
+  await collectOrbProgress(c,characterId,{mob:mobs,damage:worldFightDamage(state,defeated,row.id)});
   // Medal „Wytrwały”: przyjęte obrażenia liczą się tylko z walk, w których nie poległeś.
   if(state.outcome!=='loss'&&(state.damageTaken??0)>takenBefore)await addMedalProgress(c,characterId,'damage_taken',state.damageTaken-takenBefore);
   if(state.status==='running'&&state.stopRequestedAt!=null&&state.processedThrough>=state.stopRequestedAt){state.status='finished';state.outcome='stopped';}
