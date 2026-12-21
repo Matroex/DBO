@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-21 — Claude — gniazda koła i kwadraty w oknie kuli
+- Gałąź i commit: task/kula-ki-20a → Enginev3, commit z tym wpisem.
+- Zrobione (uwagi właściciela): kwadraty mają jedną ramkę zamiast ozdobnej, która wyglądała jak kilka nałożonych; gniazda koła to kryształowe kule w złotej oprawie ze znakami 攻 力 霊 極 神 破 魔 冥, widocznymi, gdy gniazdo jest puste.
+- Pliki: engine-v3/public/orb-panel.mjs, legacy-runtime.css.
+- Sprawdzone: przeglądarka na kopii bazy, 1600×900.
+- Zostało / uwagi: w [20c] włożona energia ma zastąpić znak swoją grafiką.
+
 ## 2026-12-21 — Claude — nowy wygląd okna Kuli Energii KI
 - Gałąź i commit: task/kula-ki-20a → Enginev3, commit z tym wpisem.
 - Zrobione: trzy kolumny (postęp, koło, warsztat) i ekwipunek 60 pól na dole, ramki, przyciski i grafiki energii z gry; na komputerze okno skaluje się i nie ma przewijania (wymaganie z [20c]), na telefonie jedna kolumna. Bez zmian w serwerze i bazie.

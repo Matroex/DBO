@@ -654,13 +654,22 @@ i.dbi-rim{
 .orb-soon-label{position:absolute;z-index:2;top:4px;right:6px;padding:2px 9px;background:#000d;color:#ffd085;border:1px solid #916c3d;border-radius:10px;font-size:10px;text-transform:uppercase;letter-spacing:1px}
 .orb-wheel{display:flex;align-items:center;justify-content:center;border:1px solid #334a60;border-radius:10px;background:radial-gradient(circle,#1d3a5c 0,#0c1a2c 45%,#060e19 75%)}
 .orb-wheel .orb-soon-label{top:auto;bottom:8px}
-.orb-ring{position:relative;width:100%;max-width:450px;aspect-ratio:1;--radius:39%}
+.orb-ring{position:relative;width:100%;max-width:450px;aspect-ratio:1;--radius:38%}
 .orb-ring::before,.orb-ring::after{content:'';position:absolute;border-radius:50%;inset:11%;border:2px solid #b58a4d66;box-shadow:0 0 18px #4fa8ff33,inset 0 0 18px #4fa8ff33}
 .orb-ring::after{inset:25%;border-style:dashed;border-color:#7fb6e655}
 .orb-socket,.orb-art,.orb-badge{position:absolute;transform:translate(-50%,-50%)}
-.orb-socket{z-index:1;width:17%;aspect-ratio:1;left:calc(50% + var(--radius)*sin(var(--angle)));top:calc(50% - var(--radius)*cos(var(--angle)));display:flex;align-items:center;justify-content:center;border-radius:50%;border:2px solid var(--rim);background:radial-gradient(circle at 40% 30%,#24364a,#07101b);box-shadow:0 0 10px color-mix(in srgb,var(--rim) 55%,transparent)}
-.orb-socket img{width:100%;height:100%;object-fit:contain;transform:scale(1.45);filter:grayscale(.4)}
-.orb-socket small{position:absolute;top:100%;margin-top:2px;white-space:nowrap;font-size:10px;color:#c4d2df;text-shadow:0 1px 3px #000}
+.orb-socket{z-index:1;width:18%;aspect-ratio:1;left:calc(50% + var(--radius)*sin(var(--angle)));top:calc(50% - var(--radius)*cos(var(--angle)));display:flex;align-items:center;justify-content:center;border-radius:50%;container-type:inline-size;
+ /* Metalowa oprawa: stożkowe refleksy na złocie i cień pod spodem. */
+ background:conic-gradient(from 210deg,#5a4526,#f3d99b,#8a6a37,#3a2c18,#b8955a,#fff0c4,#7a5c2e,#3a2c18,#5a4526);
+ box-shadow:0 6px 12px #000c,0 0 16px color-mix(in srgb,var(--rim) 50%,transparent),inset 0 0 2px 1px #0008}
+/* Kryształowa kula w oprawie: ciemne szkło zabarwione kolorem energii, z dołu odbite światło. */
+.orb-glass{position:absolute;inset:9%;border-radius:50%;
+ background:radial-gradient(ellipse 60% 30% at 50% 88%,color-mix(in srgb,var(--rim) 75%,#fff) 0,transparent 100%),radial-gradient(circle at 50% 55%,color-mix(in srgb,var(--rim) 38%,#0a1120) 0,color-mix(in srgb,var(--rim) 20%,#050912) 55%,#010308 100%);
+ box-shadow:inset 0 0 10px 3px #000d,inset 0 0 14px color-mix(in srgb,var(--rim) 60%,transparent),0 0 0 2px #120d07}
+/* Połysk na szkle, ponad znakiem. */
+.orb-glass::after{content:'';position:absolute;z-index:2;left:17%;top:7%;width:52%;height:30%;border-radius:50%;transform:rotate(-24deg);background:linear-gradient(#ffffffb3,#ffffff0a)}
+.orb-glyph{position:relative;font:700 46cqw/1 "Yu Mincho","Hiragino Mincho ProN","Noto Serif JP","MS Mincho",serif;color:color-mix(in srgb,var(--rim) 35%,#fff);text-shadow:0 0 6px var(--rim),0 0 14px var(--rim),0 2px 2px #000}
+.orb-socket small{position:absolute;top:100%;margin-top:4px;white-space:nowrap;font-size:10px;color:#c4d2df;text-shadow:0 1px 3px #000}
 .orb-art{left:50%;top:50%;width:40%;aspect-ratio:1;display:flex;align-items:center;justify-content:center;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--glow) 45%,transparent),transparent 70%)}
 .orb-art img{width:90%;height:90%;object-fit:contain;filter:drop-shadow(0 0 14px var(--glow))}
 .orb-art .dbi-rim{display:none}
@@ -672,10 +681,10 @@ i.dbi-rim{
 .orb-resources{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;width:100%}
 .orb-resources div{display:grid;justify-items:center;align-content:start;gap:3px;text-align:center;font-size:9.5px;line-height:1.15;color:#aebdc8}
 .orb-line{display:flex;gap:6px;align-items:center;justify-content:center}
-.orb-slot{display:block;flex:none;width:44px;height:44px;border:9px solid transparent;border-image:url('/engine-art/ui/guild/inset-rim.png') 8 stretch;background:#07101b padding-box}
+.orb-slot{display:block;flex:none;width:42px;height:42px;border:1px solid #6d8bab;border-radius:8px;background:radial-gradient(circle at 50% 40%,#132238,#050b14 75%);box-shadow:inset 0 2px 8px #000c,0 1px 0 #ffffff14}
 .orb-sign{font-weight:700;color:#ffd085}
 .orb-bag{margin-top:10px;padding:4px 8px}
-.orb-bag .orb-soon-label{top:-9px;right:12px}
+.orb-bag .orb-soon-label{top:-15px;right:12px}
 .orb-tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;margin-bottom:4px}
 .orb-dialog .orb-tabs button{padding:4px 2px;font-size:11px}
 .orb-tabs-quality button:first-child{border-bottom:2px solid #b58a4d}

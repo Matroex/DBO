@@ -1,17 +1,16 @@
 // Okno „Kula Energii KI” (układ: docs/design/kula-energii-ki.webp). Liczy serwer, tu tylko widok z item.orb.
-import {itemArtMarkup,qualityIndex,artSource} from '/legacy-ui.mjs';
+import {itemArtMarkup,qualityIndex} from '/legacy-ui.mjs';
 
 const attributes={strength:'Siła',speed:'Szybkość',endurance:'Wytrzymałość',intelligence:'Inteligencja',ki:'KI'};
 const bars={mob:'Pokonane potwory',guild:'Zdobyty EXP gildii',pvp:'Wygrane pojedynki PvP',train:'Spędzony czas na treningu',damage:'Zadane obrażenia'};
 const requirements={level:'Poziom Kuli',players:'Pokonani gracze',fame:'Sława',frags:'Zdobyte Fragi',power:'Moc Kuli'};
 // Koło i energie włącza [20c]; do tego czasu są tylko narysowane.
 const qualities=['Pospolita','Zwyczajna','Rzadka','Epicka','Legendarna','Mityczna'];
-// Osiem energii: nazwa, plik grafiki i kolor gniazda z makiety.
-const wheel=[['Ataku','ataku','#4a5cff'],['Mocy','mocy','#ff8fc8'],['Ducha','ducha','#22b8ff'],['Mistrzostwa','mistrzostwa','#8d8d99'],['Boga','boga','#ff3b45'],['Zniszczenia','zniszczenia','#f2f4ff'],['Demonów','demonow','#9a55d8'],['Zaświatów','zaswiatow','#5fd6b4']];
+// Osiem energii: nazwa, kolor gniazda z makiety i znak widoczny w pustym gnieździe (atak, siła, duch, mistrzostwo, bóg, zniszczenie, demon, zaświaty).
+const wheel=[['Ataku','#4a5cff','攻'],['Mocy','#ff8fc8','力'],['Ducha','#22b8ff','霊'],['Mistrzostwa','#8d8d99','極'],['Boga','#ff3b45','神'],['Zniszczenia','#f2f4ff','破'],['Demonów','#9a55d8','魔'],['Zaświatów','#5fd6b4','冥']];
 const attributeColors={strength:'#ff4b55',speed:'#f2f4ff',endurance:'#57e06a',intelligence:'#b36bff',ki:'#38a8ff'};
 // Projekt okna w pikselach; na komputerze skaluje się w całości, żeby nie było przewijania.
 const designWidth=1200,narrow=900;
-const energyArt=slug=>{const img=el('img');img.src=artSource('assets/items/energia-ki-'+slug+'-dormant.webp');img.alt='';img.draggable=false;return img;};
 const el=(tag,className,text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;};
 const meter=(pct,label)=>{
  const bar=el('div','orb-meter');bar.setAttribute('role','progressbar');bar.setAttribute('aria-label',label);bar.setAttribute('aria-valuemin','0');bar.setAttribute('aria-valuemax','100');bar.setAttribute('aria-valuenow',String(pct));
@@ -33,9 +32,10 @@ function lockedForge(){
 function lockedWheel(item){
  const orb=item.orb,quality=qualityIndex(item.quality_id);
  const ring=el('div','orb-ring');
- wheel.forEach(([name,slug,color],i)=>{
+ wheel.forEach(([name,color,sign],i)=>{
   const socket=el('div','orb-socket');socket.style.setProperty('--angle',(i*45)+'deg');socket.style.setProperty('--rim',color);socket.title='KI '+name;
-  socket.append(energyArt(slug),el('small','','KI '+name));ring.append(socket);
+  const glyph=el('span','orb-glyph',sign);glyph.lang='ja';glyph.setAttribute('aria-hidden','true');
+  socket.append(el('span','orb-glass'),glyph,el('small','','KI '+name));ring.append(socket);
  });
  const art=el('div','orb-art'+(item.quality_id==='mythic'?' orb-mythic':''));art.style.setProperty('--glow',attributeColors[orb.attribute]??'#fff');art.innerHTML=itemArtMarkup(item);
  const badge=el('p','orb-badge quality-text-'+quality,qualities[quality]);
