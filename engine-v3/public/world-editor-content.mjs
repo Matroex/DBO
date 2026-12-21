@@ -3,7 +3,7 @@ import {saveSections} from './creator-save.mjs';
 // Zakładki kreatora jak w main: questy i dialogi, moby i bossowie, przedmioty na mapie.
 // Edycje trafiają wyłącznie do szkicu Content Studio; przypisanie NPC idzie do szkicu świata (app.changeMap).
 const root='/api/v1/gm/content-studio';
-export const requirementLabels={none:'Rozmowa / dotarcie na miejsce',story:'Walka fabularna',level:'Wymagany poziom',kill:'Pokonaj moby',boss:'Pokonaj bossa',item:'Zbierz i oddaj przedmiot',upgrade:'Ulepsz przedmiot',quest:'Ukończona inna misja',climb:'Wspinaczka','quest-victory':'Wygrana walka z innej misji','spirit-point':'Punkt rozwoju duchowego','white-belt':'Wymiana białego pasa',training:'Trenuj x godzin'};
+export const requirementLabels={none:'Rozmowa / dotarcie na miejsce',story:'Walka fabularna',level:'Wymagany poziom',kill:'Pokonaj moby',boss:'Pokonaj bossa',item:'Zbierz i oddaj przedmiot',loot:'Zdobądź przedmiot z potwora',upgrade:'Ulepsz przedmiot',quest:'Ukończona inna misja',climb:'Wspinaczka','quest-victory':'Wygrana walka z innej misji','spirit-point':'Punkt rozwoju duchowego','white-belt':'Wymiana białego pasa',training:'Trenuj x godzin'};
 export const rewardLabels={none:'Brak','random-orb':'Losowa kula',item:'Przedmiot',gold:'Złoto',premium:'Zeni',exp:'Doświadczenie postaci','stat-all':'Wszystkie pięć statystyk','stat-defense':'Obrona','stat-strength':'Siła','stat-speed':'Szybkość','stat-endurance':'Wytrzymałość','stat-intelligence':'Inteligencja','stat-ki':'KI','max-hp':'Maksymalne HP','max-ki':'Maksymalne KI (pula na techniki)','attack-speed-pct':'Szybkość ataku (%)','technique-damage-pct':'Obrażenia technik (%)','missing-exp-pct':'Brakujące doświadczenie (%)','level-exp-pct':'Doświadczenie jako % bieżącego poziomu','dragon-coins':'Smocze Monety','technique-unlock':'Odblokowanie techniki'};
 const countLabels={level:'Wymagany poziom',kill:'Liczba pokonanych',boss:'Liczba zwycięstw',item:'Liczba sztuk',story:'Liczba wygranych walk',training:'Ile godzin treningu'};
 const whenLabels={always:'Zawsze',accepted:'Po przyjęciu etapu (w trakcie)',after:'Po ukończeniu etapu',complete:'Po ukończeniu całego questa'};
@@ -24,8 +24,9 @@ export const blankStep=mapId=>({mapId,dialog:'',button:'Dalej',requirement:'none
 export const structureLocked=(quests,questId)=>quests.some(q=>q.data.steps?.some(s=>s.requirement==='quest-victory'&&s.requiredQuestId===questId)||q.data.legacyPrerequisite?.kind===questId&&q.data.legacyPrerequisite.stage!==undefined);
 export function setRequirement(step,requirement){
  if(step.requirement===requirement)return step;
- for(const key of ['climb','inventoryOnly','killVariants','upgradePolicy','upgradeFrom','upgradeTo','requiredQuestId','requiredStepIndex','scriptedDefeat'])delete step[key];
+ for(const key of ['climb','inventoryOnly','killVariants','upgradePolicy','upgradeFrom','upgradeTo','requiredQuestId','requiredStepIndex','scriptedDefeat','drop'])delete step[key];
  Object.assign(step,{requirement,target:'',count:1});
+ if(requirement==='loot'){delete step.additionalItems;delete step.teleport;step.drop={mapId:step.mapId,enemyId:''};}
  if(requirement==='story')step.enemy??={name:'Nowy przeciwnik fabularny',race:'Człowiek',level:1,strength:10,speed:10,endurance:10,intelligence:10,ki:10,attack:10,defense:10,hp:100,maxKi:10};
  if(requirement==='climb')Object.assign(step,{target:'high-tower',climb:{startButton:'Wchodzimy',goal:'Dotrzyj na szczyt wieży',rewardOnClear:true}});
  if(requirement==='white-belt')Object.assign(step,{target:'starter-white-belt',inventoryOnly:true});
@@ -39,7 +40,9 @@ export function stepProblem(s){
  if(String(s.dialog??'').length>20000)return 'dialog jest za długi';
  if(!Number.isSafeInteger(s.count)||s.count<1)return 'liczba musi być dodatnią liczbą całkowitą';
  if(s.requirement==='item'&&!s.target)return 'wybierz przedmiot';
+ if(s.requirement==='loot'&&!s.target)return 'wybierz przedmiot';
  if(s.requirement==='boss'&&!s.target)return 'wybierz bossa';
+ if(s.drop&&(!s.drop.enemyId||!(s.drop.chancePct>=0&&s.drop.chancePct<=100)))return 'uzupełnij drop: potwora i szansę od 0 do 100%';
  if(s.requirement==='kill'&&!s.target)return 'wybierz przeciwnika';
  if(['quest','quest-victory'].includes(s.requirement)&&!s.requiredQuestId)return 'wybierz wymagany quest';
  if(s.requirement==='story'&&!String(s.enemy?.name??'').trim())return 'nazwij przeciwnika fabularnego';
@@ -267,7 +270,8 @@ export function createContentTabs(app){
     },!mob&&!s.killVariants?.includes(v));
    }),help('Bez zaznaczenia liczy się sama nazwa (nazwa zwykłego moba obejmuje też Silnego i Super).')));
   }
-  if(countLabels[s.requirement])out.push(field(countLabels[s.requirement],s.count,set('count'),{type:'number',min:1}));
+  if(s.requirement==='loot')out.push(field('Przedmiot do zdobycia',s.target,set('target'),{choices:choose(items)}),help('Po odebraniu przedmiotu z łupu quest sam przejdzie do następnego etapu.'));
+  if(countLabels[s.requirement]&&!s.drop)out.push(field(countLabels[s.requirement],s.count,set('count'),{type:'number',min:1}));
   if(s.requirement==='quest'||s.requirement==='quest-victory'){
    const victory=s.requirement==='quest-victory';
    out.push(field('Wymagany quest',s.requiredQuestId,v=>redo(()=>{s.requiredQuestId=v;if(victory)s.requiredStepIndex=find('quest',v)?.data.steps.findIndex(x=>x.requirement==='story')??0;}),{choices:choose(named(victory?others.filter(d=>d.data.steps?.some(x=>x.requirement==='story')):others))}));
@@ -290,7 +294,16 @@ export function createContentTabs(app){
    if((p.mode??'exact')==='exact')out.push(field('Poziom początkowy',s.upgradeFrom??0,set('upgradeFrom'),{type:'number',min:0,max:9}),field('Poziom docelowy',s.upgradeTo??1,set('upgradeTo'),{type:'number',min:1,max:10}));
    else out.push(field(p.mode==='relative'?'Liczba dodawanych poziomów':'Poziom docelowy',p.value,v=>{p.value=v;s.upgradePolicy=p;touchQuest();},{type:'number',min:1,max:10}));
   }
-  return fields(...out);
+  return h('div',{},fields(...out),['item','loot'].includes(s.requirement)&&dropFields(s));
+ }
+ // Przedmiot fabularny z potwora: tylko na tym etapie, jedna sztuka.
+ function dropFields(s){
+  const d=s.drop,mobs=d?[...enemiesOn(d.mapId,'mob').sort((a,b)=>a.data.variant-b.data.variant),...enemiesOn(d.mapId,'boss')]:[];
+  return h('div',{},h('h4',{textContent:'Drop z potwora'}),
+   s.requirement==='item'&&check('Przedmiot wypada z potwora (gracz oddaje 1 sztukę)',!!d,on=>redo(()=>{if(on){s.drop={mapId:s.mapId,enemyId:''};s.count=1;}else delete s.drop;})),
+   d&&fields(field('Mapa dropu',d.mapId,v=>redo(()=>{d.mapId=v;d.enemyId='';}),{choices:mapChoices()}),
+    field('Potwór',d.enemyId,v=>{d.enemyId=v;touchQuest();},{choices:choose(mobs.map(e=>[e.id,(e.data.mode==='boss'?'Boss: ':variantNames[e.data.variant-1]+': ')+e.data.name]))}),
+    field('Szansa dropu (%)',d.chancePct,v=>{d.chancePct=v;touchQuest();},{type:'number',min:0,max:100})));
  }
  function storyFields(s){
   const labels={name:'Nazwa',race:'Rasa',level:'Poziom',...statLabels,maxKi:'Maks. KI'};
@@ -354,7 +367,7 @@ export function createContentTabs(app){
    fields(field(s.requirement==='story'?'Tekst przycisku po wygranej walce (przed walką gracz widzi „Walcz”)':'Tekst przycisku',s.button,v=>{s.button=v;touchQuest();}),
     field('Mapa etapu',s.mapId,v=>redo(()=>{s.mapId=v;if(s.point){delete s.point;app.status('Usunięto punkt z poprzedniej mapy.');}}),{choices:mapChoices(),pictures:mapPictures}),
     field('Wymaganie',s.requirement,v=>redo(()=>setRequirement(s,v)),{choices:Object.entries(requirementLabels)})),
-   requirementFields(s),s.requirement==='story'&&storyFields(s),itemFields(s),rewardFields(s),teleportFields(s)),
+   requirementFields(s),s.requirement==='story'&&storyFields(s),s.requirement!=='loot'&&itemFields(s),rewardFields(s),s.requirement!=='loot'&&teleportFields(s)),
    // Płótno działa mimo disabled; kliknięcia blokuje preview() w trybie tylko do odczytu.
    frozen(!editable(),pointFields(s,i)));
   return card;

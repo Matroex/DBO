@@ -82,6 +82,8 @@ export async function consumeQuestItem(c,characterId,itemId,count,{upgrade=null}
 }
 async function checkRequirement(c,p,s,hero){
  if(s.requirement==='item'){await consumeQuestItem(c,p.character_id,s.target,s.count);return;}
+ // „Zdobądź”: przedmiot zostaje u gracza. Ten przycisk to zapas, gdy miał go już przed etapem.
+ if(s.requirement==='loot'){if((await c.query('SELECT 1 FROM inventory_items WHERE character_id=$1 AND definition_id=$2 AND bag_slot IS NOT NULL LIMIT 1',[p.character_id,s.target])).rowCount)return;throw Error('quest_requirement_unmet');}
  if(s.requirement==='white-belt'){await consumeQuestItem(c,p.character_id,'starter-white-belt',1,{upgrade:0});return;}
  if(s.requirement==='spirit-point'){
   const {rows:[state]}=await c.query('SELECT level,points,bonuses FROM character_spirit_progress WHERE character_id=$1',[p.character_id]);
@@ -160,6 +162,24 @@ export async function grant(c,p,reward){
   }return;
  }
  throw Error('quest_reward_unsupported');
+}
+const stepRewards=s=>s.rewards??[{type:s.rewardType??'none',item:s.rewardItem,amount:s.rewardAmount??0}];
+async function advanceStep(c,p,total){
+ const next=p.step_index+1;
+ if(countsDailyQuest(p.quest_id,p.step_index,next===total))await recordDailyActivity(c,{characterId:p.character_id,kind:'quests'});
+ return (await c.query('UPDATE character_quest_progress SET step_index=$3,completed=$4,updated_at=now() WHERE character_id=$1 AND quest_id=$2 RETURNING *',[p.character_id,p.quest_id,next,next===total])).rows[0];
+}
+// Etap „zdobądź”: odebranie przedmiotu z łupu samo zalicza etap. Wywoływane w transakcji odbioru, pod blokadą postaci.
+export async function advanceLootQuests(c,characterId,itemIds){
+ if(!itemIds.length)return;
+ const {rows}=await c.query("SELECT p.*,d.data FROM character_quest_progress p JOIN content_definitions d ON d.revision_id=p.revision_id AND d.kind='quest' AND d.definition_id=p.quest_id WHERE p.character_id=$1 AND NOT p.completed FOR UPDATE OF p",[characterId]);
+ for(const p of rows){
+  const s=p.data.steps[p.step_index];
+  if(s?.requirement!=='loot'||!itemIds.includes(s.target))continue;
+  await c.query('INSERT INTO character_quest_step_claims(character_id,quest_id,step_index) VALUES($1,$2,$3)',[characterId,p.quest_id,p.step_index]);
+  for(const reward of stepRewards(s))await grant(c,p,reward);
+  await advanceStep(c,p,p.data.steps.length);
+ }
 }
 // Dopisane etapy (kontynuacja fabuły) otwierają ukończony quest od pierwszego nowego etapu.
 export async function reopenExtendedQuests(c,characterId){
@@ -324,7 +344,7 @@ export class QuestService{
    if((s.legacyPickup&&!isMigratedNorthPickup(questId,expectedStep,s))||(s.climb&&s.requirement!=='climb')||(s.scriptedDefeat&&(s.scriptedDefeat!==true||s.requirement!=='none')))throw Error('quest_step_unsupported');
    await checkIdle(c,characterId);await checkLocation(c,characterId,s.mapId);if(s.requirement==='upgrade')await applyQuestUpgrade(c,{characterId,revisionId:p.revision_id,step:s,itemId});else{if(itemId!==null)throw Error('quest_upgrade_item_unavailable');await checkRequirement(c,p,s,hero);}
    for(const item of s.additionalItems??[])await consumeQuestItem(c,characterId,item.itemId,item.quantity);
-   const rewards=s.rewards??[{type:s.rewardType??'none',item:s.rewardItem,amount:s.rewardAmount??0}];
+   const rewards=stepRewards(s);
    await c.query('INSERT INTO character_quest_step_claims(character_id,quest_id,step_index) VALUES($1,$2,$3)',[characterId,questId,expectedStep]);
    if(s.requirement!=='climb'||s.climb?.rewardOnClear!==true)for(const r of rewards)await grant(c,p,r);
    if(s.scriptedDefeat)await recordBattle(c,{characterId,revisionId:p.revision_id,mode:'story',outcome:'loss',rounds:0,result:{scriptedDefeat:true,questId,stepIndex:expectedStep,outcome:'loss'}});
@@ -339,9 +359,7 @@ export class QuestService{
     const moved=await c.query('UPDATE character_world_location SET map_id=$2,position_x=$3,position_y=$4,position_at=clock_timestamp(),updated_at=clock_timestamp(),encounter_zone=NULL WHERE character_id=$1',[characterId,map.id,point.x,point.y]);
     if(moved.rowCount!==1)throw Error('quest_wrong_map');
    }
-   const next=expectedStep+1;
-   if(countsDailyQuest(questId,expectedStep,next===q.steps.length))await recordDailyActivity(c,{characterId,kind:'quests'});
-   return (await c.query('UPDATE character_quest_progress SET step_index=$3,completed=$4,updated_at=now() WHERE character_id=$1 AND quest_id=$2 RETURNING *',[characterId,questId,next,next===q.steps.length])).rows[0];
+   return advanceStep(c,p,q.steps.length);
   });
  }
 }

@@ -18,6 +18,8 @@ export function reviewPendingQuestObjectives(remaining,definitions){
    if(!items.has(item)&&!(allowDeferred&&isDeferredQuestItem(id,index,item)))add('missing_required_item',item);
   };
   if(s.requirement==='item')needItem(s.target,true);
+  if(s.requirement==='loot')needItem(s.target);
+  if(s.drop&&!enemies.some(d=>d.id===s.drop.enemyId&&['mob','boss'].includes(d.data.mode)&&d.data.mapId===s.drop.mapId))add('missing_drop_enemy',s.drop.enemyId);
   if(s.requirement==='white-belt')needItem('starter-white-belt');
   for(const item of s.additionalItems??[])needItem(item.itemId);
   if(s.requirement==='boss'&&!enemies.some(d=>d.id===s.target&&d.data.mode==='boss'&&d.data.mapId===s.mapId))add('missing_required_boss',s.target);

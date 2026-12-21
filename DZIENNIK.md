@@ -22,6 +22,17 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-21 — Claude — scalenie [23] do Enginev3
+- Gałąź i commit: Enginev3 (lokalnie, niewypchnięte), merge task/drop-fabularny-23.
+- Konflikty tylko w dzienniku i liście testów CI. Wyniki testów i przebudowy w komentarzu do taska.
+
+## 2026-12-21 — Claude — Dzwoneczek i drop przedmiotów fabularnych w kreatorze (task [23])
+- Gałąź i commit: task/drop-fabularny-23 (od 78cec33), 71ea612; niewypchnięte, niescalone.
+- Zrobione: etap questa ma `drop` {mapId, enemyId, chancePct} (mob albo boss, jedna sztuka, tylko na etapie). „Zbierz i oddaj” z dropem działa jak pierścień; nowe wymaganie „Zdobądź przedmiot z potwora” (`loot`) zalicza etap przy odbiorze łupu. Pierścień Ojca przeniesiony z kodu do treści (migracja 180, która dodaje też Dzwoneczek). Questy w trakcie biorą ustawienia dropu z opublikowanej wersji etapu.
+- Pliki: migracja 180, src/battle/{world-rewards,world-loot-claim}.mjs, src/content/{quest-service,quest-catalog,studio-validators,studio-audit,studio-quest-objectives}.mjs, public/{play,content-studio,world-editor-content}.mjs, assets/items/dzwonek-mistrza-popo.png, testy.
+- Sprawdzone: 681 testów jednostkowych, test/quest-drop-db.integration.mjs (kopia i świeża baza), wybrane testy bazy; w przeglądarce na kopii: pola w kreatorze, zapis etapu, panel gracza. Próbne scalenie z 255e812: konflikt tylko w dzienniku (oba wpisy zostawić).
+- Zostało / uwagi: grafika dzwoneczka jest tymczasowa (**ChatGPT: docelowa w tym samym pliku, 160×160**). Migracja publikuje nową rewizję, więc szkic otwarty na serwerze trzeba założyć od nowa. Sam quest z dialogami układa autor. Serwer online bez zmian.
+
 ## 2026-12-21 — Claude — scalenie wyglądu sklepu do Enginev3
 - Gałąź: Enginev3 (lokalnie, niewypchnięte), scalona task/sklep-zeni (cb31770). Lokalna gra przebudowana. Serwer online bez zmian.
 

@@ -14,6 +14,7 @@ function requirementStatus(s,counter,context,questId){
  case 'level':ready=Number(level)>=count;break;
  case 'kill':case 'boss':case 'story':case 'climb':case 'training':ready=counter>=BigInt(count);break;
  case 'item':ready=quantity(s.target)>=BigInt(count);break;
+ case 'loot':ready=quantity(s.target)>=1n;break;
  case 'upgrade':ready=context.upgradeReady?.get(questId)??null;break;
  case 'white-belt':ready=quantity('starter-white-belt',0)>=1n;break;
  case 'spirit-point':ready=!!spirit&&(Number(spirit.points)>=count||Number(spirit.level)>1||Object.values(spirit.bonuses??{}).some(v=>Number(v)>0));break;
@@ -32,7 +33,7 @@ function requirementStatus(s,counter,context,questId){
 function itemRequirements(s,inventory){
  if(!s)return [];
  const list=[];
- if(s.requirement==='item')list.push({itemId:s.target,need:s.count||1});
+ if(s.requirement==='item'||s.requirement==='loot')list.push({itemId:s.target,need:s.count||1});
  if(s.requirement==='white-belt')list.push({itemId:'starter-white-belt',need:1,upgrade:0});
  for(const i of s.additionalItems??[])list.push({itemId:i.itemId,need:i.quantity});
  return list.map(({upgrade,...item})=>({...item,have:inventory?Number(inventory.filter(i=>i.definition_id===item.itemId&&(upgrade===undefined||i.upgrade_level===upgrade)).reduce((n,i)=>n+BigInt(i.quantity),0n)):0}));

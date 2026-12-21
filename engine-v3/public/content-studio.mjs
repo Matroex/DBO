@@ -26,13 +26,13 @@ import {hunterForm} from './hunter-form.mjs';
 import {storageForm} from './storage-form.mjs';
 import {createCreatorTools} from './creator-tools.mjs';
 const el=id=>document.getElementById(id),root='/api/v1/gm/content-studio';
-const requirements=['none','story','level','kill','boss','item','upgrade','quest','climb','quest-victory','spirit-point','white-belt','training'];
-const requirementLabels={none:'Rozmowa / dotarcie na miejsce',training:'Trenuj x godzin',story:'Walka fabularna',level:'Wymagany poziom',kill:'Pokonaj moby',boss:'Pokonaj bossa',item:'Zbierz i oddaj przedmiot',upgrade:'Ulepsz przedmiot',quest:'Ukończona inna misja',climb:'Wspinaczka','quest-victory':'Wygrana walka z innej misji','spirit-point':'Punkt rozwoju duchowego','white-belt':'Wymiana białego pasa'};
+const requirements=['none','story','level','kill','boss','item','upgrade','quest','climb','quest-victory','spirit-point','white-belt','training','loot'];
+const requirementLabels={loot:'Zdobądź przedmiot z potwora',none:'Rozmowa / dotarcie na miejsce',training:'Trenuj x godzin',story:'Walka fabularna',level:'Wymagany poziom',kill:'Pokonaj moby',boss:'Pokonaj bossa',item:'Zbierz i oddaj przedmiot',upgrade:'Ulepsz przedmiot',quest:'Ukończona inna misja',climb:'Wspinaczka','quest-victory':'Wygrana walka z innej misji','spirit-point':'Punkt rozwoju duchowego','white-belt':'Wymiana białego pasa'};
 el('requirement').replaceChildren(...requirements.map(v=>new Option(requirementLabels[v],v)));
 // Podpowiedzi celu z katalogu zależnie od rodzaju wymagania.
 function targetOptions(s){
  const enemies=mode=>definitions.filter(d=>d.kind==='enemy'&&d.data.mode===mode&&d.data.mapId===s.mapId);
- const rows=s.requirement==='item'||s.requirement==='upgrade'?definitions.filter(d=>d.kind==='item').map(d=>[d.id,d.data.name]):s.requirement==='boss'?enemies('boss').map(d=>[d.id,d.data.name]):s.requirement==='kill'?enemies('mob').map(d=>[d.data.name,d.data.name]):[];
+ const rows=s.requirement==='item'||s.requirement==='loot'||s.requirement==='upgrade'?definitions.filter(d=>d.kind==='item').map(d=>[d.id,d.data.name]):s.requirement==='boss'?enemies('boss').map(d=>[d.id,d.data.name]):s.requirement==='kill'?enemies('mob').map(d=>[d.data.name,d.data.name]):[];
  el('targetOptions').replaceChildren(...Array.from(new Map(rows),([value,label])=>new Option(label??value,value)));
 }
 function renderPrerequisite(){
@@ -333,7 +333,7 @@ el('steps').onchange=()=>{if(rawDirty&&!confirmClick('Odrzucić niezastosowany J
 for(const [id,key] of Object.entries({name:'name',mapId:'mapId',dialog:'dialog',button:'button',stepMap:'mapId',requirement:'requirement',target:'target',count:'count'}))el(id).oninput=()=>{
  if(!editable()||!working)return;
  if(rawDirty){status('Najpierw zastosuj lub odrzuć JSON etapu.');return;}
- const target=['name','mapId'].includes(id)?working:working.steps[index];target[key]=id==='count'?Number(el(id).value):el(id).value;changed();if(['requirement','stepMap'].includes(id)){targetOptions(working.steps[index]);renderSpecial();}
+ const target=['name','mapId'].includes(id)?working:working.steps[index];target[key]=id==='count'?Number(el(id).value):el(id).value;if(id==='requirement'&&!['item','loot'].includes(target.requirement))delete target.drop;changed();if(['requirement','stepMap'].includes(id)){targetOptions(working.steps[index]);renderSpecial();}
 };
 el('raw').oninput=()=>{el('auditPanel').hidden=true;rawDirty=true;controls();};
 el('applyRaw').onclick=()=>{try{const s=JSON.parse(el('raw').value);if(!s||typeof s!=='object'||Array.isArray(s))throw Error('Nieprawidłowy etap');working.steps[index]=s;dirty=true;render();}catch(e){status(e.message);}};

@@ -26,7 +26,7 @@ test('changing requirement drops type fields and keeps unknown ones',()=>{
  assert.equal(step.upgradePolicy,undefined);assert.equal(step.target,'high-tower');assert.equal(step.climb.rewardOnClear,true);
  for(const requirement of Object.keys(requirementLabels)){
   const s=setRequirement(blankStep('m'),requirement);
-  const needsChoice=['item','boss','kill','quest','quest-victory'].includes(requirement);
+  const needsChoice=['item','loot','boss','kill','quest','quest-victory'].includes(requirement);
   assert.equal(stepProblem(s)!==null,needsChoice,requirement);
  }
 });
@@ -56,4 +56,15 @@ test('invisible points are offered as quest targets with a number instead of a n
  const map={sizeX:20,sizeY:20,spawn:{x:5,y:6,hidden:true},npc:[{x:50,y:60,hidden:true,label:''},{x:70,y:80,label:'Ala'}],dungeon:{x:9,y:9}};
  assert.deepEqual(previewTargets(map).map(t=>[t.targetKind,t.label]),[['npc','NPC 1 (punkt)'],['npc','Ala'],['spawn','Start'],['dungeon','Loch']]);
  assert.equal(pickPoint(map,52,62,10).label,'NPC 1 (punkt)');
+});
+test('story drop: the author picks mob and chance, the server checks them',async()=>{
+ const {validateStudioDefinition}=await import('../src/content/studio-validators.mjs');
+ const s=setRequirement(blankStep('m'),'loot');
+ s.target='i';assert.ok(stepProblem(s));
+ s.drop={mapId:'m',enemyId:'m:boss',chancePct:2.5};assert.equal(stepProblem(s),null);
+ const quest=steps=>({id:'q',name:'Q',mapId:'m',steps});
+ validateStudioDefinition('quest',quest([s,{...blankStep('m'),requirement:'item',target:'i',drop:s.drop}]));
+ for(const bad of [{...s,drop:undefined},{...s,count:2},{...s,drop:{...s.drop,chancePct:101}},{...blankStep('m'),drop:s.drop}])
+  assert.throws(()=>validateStudioDefinition('quest',quest([bad])),/invalid_content_definition/);
+ setRequirement(s,'none');assert.equal(s.drop,undefined);
 });

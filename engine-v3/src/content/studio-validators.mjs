@@ -57,8 +57,11 @@ function quest(data){
  if(data.legacyPrerequisite!==undefined&&data.legacyPrerequisite!==null){const p=data.legacyPrerequisite;need(record(p)&&id(p.kind)&&p.kind!==data.id&&(p.stage===undefined||integer(p.stage,1,500)));}
  for(const s of data.steps){
   need(record(s)&&id(s.mapId)&&typeof s.dialog==='string'&&s.dialog.length<=20000&&label(s.button));
-  need(['none','story','level','kill','boss','item','upgrade','quest','climb','quest-victory','spirit-point','white-belt','training'].includes(s.requirement)&&integer(s.count,1));
-  if(['item','boss'].includes(s.requirement))need(id(s.target));
+  need(['none','story','level','kill','boss','item','upgrade','quest','climb','quest-victory','spirit-point','white-belt','training','loot'].includes(s.requirement)&&integer(s.count,1));
+  if(['item','boss','loot'].includes(s.requirement))need(id(s.target));
+  if(s.requirement==='loot')need(s.drop!==undefined&&!s.additionalItems?.length&&!s.teleport);
+  // Drop fabularny: zawsze jedna sztuka.
+  if(s.drop!==undefined)need(['item','loot'].includes(s.requirement)&&s.count===1&&record(s.drop)&&id(s.drop.mapId)&&id(s.drop.enemyId)&&number(s.drop.chancePct,0,100));
   if(s.requirement==='climb')need(s.target==='high-tower'&&record(s.climb)&&label(s.climb.startButton)&&label(s.climb.goal)&&s.climb.rewardOnClear===true);
   if(s.requirement==='white-belt')need(s.target==='starter-white-belt'&&s.inventoryOnly===true&&s.count===1);
   if(s.requirement==='kill')need(label(s.target));

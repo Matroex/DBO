@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mobLootBonuses,rollFatherRing} from '../src/battle/world-rewards.mjs';
+import {mobLootBonuses,rollQuestDrops} from '../src/battle/world-rewards.mjs';
 import {worldHitInputs,enemyStatFactor} from '../src/battle/world-hit-input.mjs';
 
 test('mob drops use the same equipment bonus keys as main',()=>{
@@ -15,15 +15,14 @@ test('enemy stat reduction from gear weakens world enemies',()=>{
  assert.equal(hit.incoming().attack,50);
  assert.equal(hit.incoming().attackerSpeed,10);
 });
-test('father ring drops only for the strong warrior on the quest step, once',async()=>{
- const bonuses=mobLootBonuses([],0),enemy={mapId:'centralForest',name:'Leśny Wojownik (Silny)'};
- const db=rows=>({query:async()=>({rows})});
- const ring=[{itemId:'pierscien-ojca',quantity:1}];
- assert.deepEqual(await rollFatherRing(db([{}]),'c',enemy,bonuses,[],()=>.05),ring);
- assert.deepEqual(await rollFatherRing(db([{}]),'c',enemy,bonuses,[],()=>.5),[]);
- assert.deepEqual(await rollFatherRing(db([]),'c',enemy,bonuses,[],()=>0),[]);
- assert.deepEqual(await rollFatherRing(db([{}]),'c',enemy,bonuses,[{definitionId:'pierscien-ojca'}],()=>0),[]);
- assert.deepEqual(await rollFatherRing(db([{}]),'c',{...enemy,name:'Leśny Wojownik'},bonuses,[],()=>0),[]);
+test('story item drops only from the configured enemy, one piece',async()=>{
+ const enemy={mapId:'centralForest',id:'centralforest:mob:1'},quests=[{item:'pierscien-ojca',drop:{mapId:'centralForest',enemyId:'centralforest:mob:1',chancePct:10}}];
+ const bonuses=mobLootBonuses([],0),ring=[{itemId:'pierscien-ojca',quantity:1}];
+ assert.deepEqual(rollQuestDrops(quests,enemy,bonuses,[],()=>.05),ring);
+ assert.deepEqual(rollQuestDrops(quests,enemy,bonuses,[],()=>.5),[]);
+ assert.deepEqual(rollQuestDrops(quests,enemy,bonuses,[{definitionId:'pierscien-ojca'}],()=>0),[]);
+ assert.deepEqual(rollQuestDrops(quests,{...enemy,id:'centralforest:mob:0'},bonuses,[],()=>0),[]);
+ assert.deepEqual(rollQuestDrops([...quests,...quests],enemy,bonuses,[],()=>0),ring);
 });
 
 test('boss EXP applies gear, guild and spirit bonuses and can be doubled',async()=>{
