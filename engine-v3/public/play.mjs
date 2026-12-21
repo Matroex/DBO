@@ -14,6 +14,7 @@ import {initHud} from '/hud.mjs';
 import {WISH_ID,createWishWindow} from '/wish.mjs';
 import {initDragonBalls} from '/dragon-balls.mjs';
 import {initTravelPanel} from '/travel-panel.mjs';
+import {arrivalReloader,travelArrival,hqArrival} from '/arrival.mjs';
 import {initTraderPanel} from '/trader-panel.mjs';
 import {initForgePanel} from '/forge-panel.mjs';
 import {initHunterPanel} from '/hunter-panel.mjs';
@@ -42,7 +43,7 @@ const quality={common:'Pospolity',uncommon:'Zwyczajny',rare:'Rzadki',epic:'Epick
 const options=(id,values)=>$(id).replaceChildren(...values.map(([value,label])=>new Option(label,value)));
 function preserveOptions(id,values){const previous=$(id).value;options(id,values);if(values.some(([value])=>value===previous))$(id).value=previous;}
 options('attribute',Object.entries(labels).slice(0,5));options('hours',[1,2,3,4,5,6].map(n=>[n,n]));options('minutes',[1,5,30,60,120].map(n=>[n,n===60?'1 godzina':n===120?'2 godziny':n+' minut']));$('minutes').value='60';options('slot',slots.map(s=>[s,s]));
-let quietRun=false,viewVersion=0,mailShown=false;
+let quietRun=false,viewVersion=0,mailShown=false,mapStale=false;
 let busy=false,view=null,world=null,upgradeSelection=null,layout=null,lastActivityRefresh=0,lastBattleAttempt=0,lastBattleDetails=0,openingBattlePollAt=null,battlePollPaused=false,lootRecovery=null,lootReceipt=null;
 let battlePollTask=null;
 let restoring=false;
@@ -63,7 +64,10 @@ const npcBag={
  capacity:()=>view?.inventory?.capacity??0,
  dragged:()=>bagDrag?{from:'bag',row:bagDrag.item,offset:bagDrag.offset}:null
 };
-const travelPanel=initTravelPanel({api,characterId:id,onArrive:()=>void run(refresh)});
+// Po dotarciu przeładowanie świata nie może przepaść, gdy trwa inna akcja (run() wtedy nic nie robi).
+const mapStaleText='Nie udało się wczytać mapy, odśwież stronę.';
+const arrival=arrivalReloader({run,characterId:id,hidden:()=>document.hidden,onVisible:fn=>document.addEventListener('visibilitychange',()=>{if(!document.hidden)fn();}),fail:()=>{mapStale=true;$('gameStatus').textContent=mapStaleText;}});
+const travelPanel=initTravelPanel({api,characterId:id,onArrive:travelArrival(arrival,{settle:()=>travelPanel.settle(),refresh})});
 // Szybkie użycie (przy ścieżce, nad stroną): chmurka otwiera podróż, Kaioken i najwyższe SSJ włączają przemianę. Ukryte do odblokowania.
 // Grafiki: assets/ui/quick-slots/chmurka.png, kaioken.png, ssj.png (do czasu ich dodania kwadrat pokazuje literę).
 const ssjOrder=['ssj','ssj2','ssj3','ssj4','ssjb'];
@@ -374,7 +378,8 @@ const guildActions={
   if(busy)return;const hero=id();
   void guildAction(c=>api.changeGuildHq(c,{action:'travel'}),'Lecisz do kwatery gildii (10 s)…',hqErrors).then(ok=>{
    // Lot rozlicza dopiero zapytanie o kwaterę; bez niego mapa świata pokazałaby stare miejsce.
-   if(ok!==false)setTimeout(()=>{if(hero!==id())return;void api.guildHq(hero).then(()=>{if(hero!==id())return;if(currentPage==='guild')showPage('world','Mapa świata');return run(refresh);}).catch(()=>{});},10500);
+   const landed=hqArrival(arrival,{guildHq:api.guildHq,landed:()=>{if(currentPage==='guild')showPage('world','Mapa świata');},refresh});
+   if(ok!==false)setTimeout(()=>{if(hero===id())landed();},10500);
   });
  },
  hqReturn:()=>{if(!busy)void guildAction(c=>api.changeGuildHq(c,{action:'return'}),'Wracasz na poprzednie miejsce.',hqErrors).then(()=>run(refresh));},
@@ -3341,7 +3346,7 @@ function questTargetName(target){
  const item=(view?.inventory?.items??[]).find(i=>i.definition_id===target);if(item?.definition?.name)return item.definition.name;
  return target;
 }
-async function refresh(){upgradeSelection=null;if(!id()){view=world=null;return;}const character=id(),version=++viewVersion;const [next,nextWorld]=await Promise.all([api.snapshot(character),api.worldSnapshot(character)]);if(id()!==character||version!==viewVersion)return;view=next;world=nextWorld;lastActivityRefresh=Date.now();travelPanel.ensure();void refreshQuickSlots();void refreshParticles();lastBattleAttempt=performance.now();openingBattlePollAt=Number.isFinite(world.battle?.openingAttackInMs)?lastBattleAttempt+world.battle.openingAttackInMs:null;battlePollPaused=false;tabStorage?.setItem(characterKey,character);}
+async function refresh(){upgradeSelection=null;if(!id()){view=world=null;return;}const character=id(),version=++viewVersion;const [next,nextWorld]=await Promise.all([api.snapshot(character),api.worldSnapshot(character)]);if(id()!==character||version!==viewVersion)return;view=next;world=nextWorld;mapStale=false;lastActivityRefresh=Date.now();travelPanel.ensure();void refreshQuickSlots();void refreshParticles();lastBattleAttempt=performance.now();openingBattlePollAt=Number.isFinite(world.battle?.openingAttackInMs)?lastBattleAttempt+world.battle.openingAttackInMs:null;battlePollPaused=false;tabStorage?.setItem(characterKey,character);}
 let characterSlots=null;
 function updateSlotPurchase(){
  const payer=characterSlots?.payers.find(row=>row.id===$('slotPayer').value),price=BigInt(characterSlots?.price??50);
@@ -3439,7 +3444,7 @@ async function roster(){
  await refresh();if(id()){void showTrainingPreview();void guildHeartbeat();}
 }
 const dimmed=()=>busy&&!quietRun;
-async function run(fn,quiet=false){if(busy)return;busy=true;quietRun=quiet;render();$('status').textContent='';$('rosterStatus').textContent='';$('gameStatus').textContent='';try{if(battlePollTask)await battlePollTask;await fn();}catch(e){$('status').textContent='Błąd: '+e.message;$('rosterStatus').textContent='Błąd: '+e.message;$('gameStatus').textContent=({ki_store_full:'Ta karta ekwipunku energii jest pełna (60).',ki_socket_taken:'To gniazdo jest już zajęte.',ki_merge_pair:'Tych energii nie można połączyć.',ki_material_missing:'Brakuje potrzebnego przedmiotu w ekwipunku.',ki_time_full:'Czasu tej energii nie da się już wydłużyć.',ki_max_level:'Energia ma najwyższy poziom.',inventory_full:'Brak miejsca w ekwipunku.',orb_waiting_quality:'Najpierw podnieś jakość kuli.',orb_bar_not_full:'Ten pasek nie jest jeszcze pełny.',orb_requirements:'Kula nie spełnia jeszcze wymagań jakości.',bag_slot_occupied:'Przedmiot nie mieści się w wybranym miejscu.',dungeon_level_required:'Wyzwanie Wysokiej Wieży jest dostępne od 50. poziomu.',dungeon_daily_limit:'Dzisiejsze wejście do Wysokiej Wieży zostało wykorzystane.'})[e.message]??'Błąd: '+e.message;if(!api.authenticated()){view=world=null;options('character',[]);}}finally{busy=false;quietRun=false;render();flushInteraction();}}
+async function run(fn,quiet=false){if(busy)return;busy=true;quietRun=quiet;render();$('status').textContent='';$('rosterStatus').textContent='';$('gameStatus').textContent=mapStale?mapStaleText:'';try{if(battlePollTask)await battlePollTask;await fn();}catch(e){$('status').textContent='Błąd: '+e.message;$('rosterStatus').textContent='Błąd: '+e.message;$('gameStatus').textContent=({ki_store_full:'Ta karta ekwipunku energii jest pełna (60).',ki_socket_taken:'To gniazdo jest już zajęte.',ki_merge_pair:'Tych energii nie można połączyć.',ki_material_missing:'Brakuje potrzebnego przedmiotu w ekwipunku.',ki_time_full:'Czasu tej energii nie da się już wydłużyć.',ki_max_level:'Energia ma najwyższy poziom.',inventory_full:'Brak miejsca w ekwipunku.',orb_waiting_quality:'Najpierw podnieś jakość kuli.',orb_bar_not_full:'Ten pasek nie jest jeszcze pełny.',orb_requirements:'Kula nie spełnia jeszcze wymagań jakości.',bag_slot_occupied:'Przedmiot nie mieści się w wybranym miejscu.',dungeon_level_required:'Wyzwanie Wysokiej Wieży jest dostępne od 50. poziomu.',dungeon_daily_limit:'Dzisiejsze wejście do Wysokiej Wieży zostało wykorzystane.'})[e.message]??'Błąd: '+e.message;if(!api.authenticated()){view=world=null;options('character',[]);}}finally{busy=false;quietRun=false;render();flushInteraction();}}
 // Akcje ekwipunku jak w main działają od ręki: odpowiedź serwera od razu podmienia plecak (bez wygaszania ekranu),
 // a statystyki, portfele i questy dociągamy w tle.
 async function quietAction(send){
@@ -4009,7 +4014,9 @@ async function walkFromInput(){
   if(predicted&&character===id()&&world?.position===predicted)world={...world,position:from};
   if(!['world_movement_too_soon','world_publication_busy'].includes(error.message)){
    $('status').textContent='Ruch: '+error.message;
-   try{const [{position},{map}]=await Promise.all([api.position(character),api.worldMap(character)]);if(character===id())world={...world,position,map};}catch{}
+   // Odpowiedź sprzed dotarcia po podróży nie może nadpisać nowszej mapy.
+   const version=viewVersion;
+   try{const [{position},{map}]=await Promise.all([api.position(character),api.worldMap(character)]);if(character===id()&&version===viewVersion)world={...world,position,map};}catch{}
   }
  }finally{
   moving=false;busy=false;
