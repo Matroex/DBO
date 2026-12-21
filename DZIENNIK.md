@@ -22,6 +22,14 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-21 — Claude — nowy wygląd Postać → Aktywności i Sklepu Smoczych Monet
+- Gałąź task/aktywnosci-wyglad (worktree dbo-wt/aktywnosci, od 0d7df81), commit z tym wpisem. Niescalone, niewypchnięte, lokalna gra i serwer bez zmian.
+- Zrobione: karty ofert jak na serwerze live (grafika, Koszt, Limit, zawartość z ikonami, „Zapłać”); górny pasek pokazuje serię (X/30 dni), zdobyte progi 7/14 świecą, bonus w dymku po najechaniu lub dotknięciu, osobna lista bonusów usunięta; dwa przyciski tarcz pod paskiem (tarczy nie ma już w siatce ofert). Próg 21 nie daje bonusu i dymek to mówi.
+- Poprawione przy okazji: wyłączone przyciski sklepu włączały się po odświeżeniu widoku (teraz `dataset.pending`).
+- Pliki: engine-v3/public/{play.mjs,play.html,engine-atlas.css}, src/character/dragon-shop.mjs (`offers[].contents`).
+- Sprawdzone: 693/693 i 3 testy integracyjne (sklep, aktywności, efekty) w Dockerze; przeglądarka na kopii bazy, komputer i telefon.
+- Uwaga: `displayTarget` i `completePoints` z reguł aktywności nie są już pokazywane (zostały „Punkty aktywności”).
+
 ## 2026-12-21 — Claude — scalenie [15e] i [21] do Enginev3
 - Gałąź i commit: Enginev3, lokalnie, niewypchnięte.
 - Scalone: task/skrzynia-postaci-15e, task/biale-kolczyki-21. Konflikty: dziennik i importy w play.mjs.

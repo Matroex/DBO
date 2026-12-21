@@ -4052,39 +4052,64 @@ async function walkFromInput(){
 }
 
 let dailyRequest=0,dailyPending=false,dailyShown=null;const pendingShopOps=new Map();
+// Progi serii muszą zgadzać się ze streakStats i dragonReward (src/character/streak.mjs).
+const streakMilestones=[[7,'+10% obrażeń przeciw bossom i +1% wartości ataku'],[14,'+1 p.p. szansy na ulepszenie i +1% obrony'],[21,'Próg pośredni, bez dodatkowego bonusu'],[30,'+1 SM do każdej nagrody w Smoczych Monetach']];
 function renderDragonShop(data){
  const {offers,streak,effects,enabled}=data.shop;
- const node=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;return el;};
- const panel=$('dailyStreak');
- panel.replaceChildren(node('strong','Seria · '+streak.days+' dni    ◆    Tarcze · '+streak.shields+'/2'),
- node('div','Odbierz wszystkie trzy nagrody w ciągu dnia. Tarcza zachowuje serię bez dodawania dnia. Premie sumują się.'));
- for(const [days,bonus] of [[7,'+10% obrażeń przeciw bossom i +1% wartości ataku'],[14,'+1 p.p. szansy na ulepszenie i +1% obrony'],[30,'+1 SM do każdej nagrody w Smoczych Monetach']]){
-  const line=node('div',(streak.days>=days?'✓ ':'')+days+' dni · '+bonus);
-  if(streak.days>=days)line.className='earned';panel.append(line);
+ const node=(tag,text='',className='')=>{const el=document.createElement(tag);el.textContent=text;if(className)el.className=className;return el;};
+ const art=(path,size,className='')=>{const image=new Image(size,size);image.alt='';image.className=className;image.src=artSource(path)??'';return image;};
+ const max=streakMilestones.at(-1)[0];
+ $('dailySummary').textContent='Seria: '+streak.days+' / '+max+' dni · Punkty aktywności: '+data.points;
+ $('dailyProgress').style.width=Math.min(100,streak.days/max*100)+'%';
+ const track=$('dailyProgress').parentElement;
+ for(const old of track.querySelectorAll('.dbi-daily-milestone'))old.remove();
+ for(const [days,bonus] of streakMilestones){
+  const reached=streak.days>=days;
+  const milestone=node('span',String(days),'dbi-daily-milestone'+(reached?' reached':''));milestone.tabIndex=0;milestone.style.left=days/max*100+'%';
+  const tip=node('span','','dbi-daily-tip');tip.id='dailyTip'+days;tip.setAttribute('role','tooltip');
+  tip.append(node('strong',days+' dni · '+(reached?'aktywny':'brakuje '+(days-streak.days))),node('span',bonus));
+  milestone.setAttribute('aria-describedby',tip.id);milestone.append(tip);track.append(milestone);
  }
+ const buy=offer=>{
+  if(dailyPending||dailyShown!==id())return;
+  if(offer.price>=20&&!mustConfirm('Kupić „'+offer.name+'” za '+offer.price+' SM? Pozostanie '+(BigInt(data.coins)-BigInt(offer.price))+' SM.'))return;
+  void refreshDaily({buy:true,offer});
+ };
+ const unavailable=offer=>!enabled||!offer.available||offer.remaining===0||BigInt(data.coins)<BigInt(offer.price);
+ // render() ustawia disabled z dataset.pending, więc sam atrybut disabled nie przetrwa odświeżenia widoku.
+ const lock=(button,off)=>{button.disabled=off;button.dataset.pending=off?'1':'0';};
+ const shield=offers.find(o=>o.key==='tarcza-serii');
+ const slots=node('div','','dbi-daily-shield-slots');
+ for(let slot=0;slot<shield.limit;slot++){
+  const owned=slot<streak.shields;
+  const button=node('button','','dbi-daily-shield'+(owned?' owned':''));button.type='button';
+  button.append(art(shield.image,28),node('span',owned?'Tarcza aktywna':'Kup tarczę · '+shield.price+' SM'));
+  lock(button,owned||unavailable(shield));button.onclick=()=>buy(shield);slots.append(button);
+ }
+ $('dailyShields').replaceChildren(slots,node('small','Komplet trzech nagród w ciągu dnia przedłuża serię. Tarcza chroni ją przez jeden opuszczony dzień.'));
  const ends=new Map();
  for(const e of effects)ends.set(e.name,Math.max(ends.get(e.name)??0,Date.parse(e.end)));
- for(const [name,end] of ends)panel.append(node('div',name+' do '+new Date(end).toLocaleString('pl-PL')));
+ $('dailyStreak').replaceChildren(...[...ends].map(([name,end])=>node('div',name+' do '+new Date(end).toLocaleString('pl-PL'))));
  const list=$('dragonOffers');list.replaceChildren();
+ const period={week:'w tygodniu',month:'w miesiącu',stock:'do zapasu',total:'na postać'};
  for(const offer of offers){
-  const card=node('article','');card.className='dbi-daily-shop-item';
-  const image=new Image(80,80);image.alt='';image.src=artSource(offer.image)??'';
-  card.append(image,node('strong',offer.name));
-  if(offer.description){
-   const desc=node('div',offer.description);
-   if(offer.key==='legendarna-szkatulka'){
-    const details=node('details','');details.append(node('summary','Pokaż zawartość · 13 ofert'),desc);card.append(details);
-   }else card.append(desc);
+  if(offer===shield)continue;
+  const card=node('article','','dbi-daily-shop-item dbi-senzu-bag-offer');
+  card.append(art(offer.image,80,'dbi-senzu-bag-main'),node('strong',offer.name));
+  if(offer.description)card.append(node('div',offer.description,'dbi-senzu-bag-description'));
+  const meta=node('div','','dbi-senzu-bag-meta');
+  const cost=node('span','Koszt: ');cost.append(node('b',compactNumber(offer.price)+' Smoczych Monet'));
+  const limit=node('span','Limit: ');limit.append(node('b',offer.limit?'Pozostało '+offer.remaining+'/'+offer.limit+' '+period[offer.period]:'Bez limitu'));
+  meta.append(cost,limit);card.append(meta);
+  if(offer.contents.length){
+   const contents=node('div','','dbi-senzu-bag-contents');
+   if(offer.contents.length>4){contents.classList.add('long');contents.tabIndex=0;}
+   for(const item of offer.contents){
+    const row=node('div','','dbi-senzu-bag-row');row.append(art(item.image,24),node('span',item.name+' ×'+item.quantity));contents.append(row);
+   }
+   card.append(contents);
   }
-  const period={week:'w tygodniu',month:'w miesiącu',stock:'do zapasu',total:'na postać'};
-  card.append(node('small',offer.limit?'Pozostało '+offer.remaining+'/'+offer.limit+' '+period[offer.period]:'Bez limitu'));
-  const button=node('button','Kup · '+compactNumber(offer.price)+' SM');button.type='button';
-  button.disabled=!enabled||!offer.available||offer.remaining===0||BigInt(data.coins)<BigInt(offer.price);
-  button.onclick=()=>{
-   if(dailyPending||dailyShown!==id())return;
-   if(offer.price>=20&&!mustConfirm('Kupić „'+offer.name+'” za '+offer.price+' SM? Pozostanie '+(BigInt(data.coins)-BigInt(offer.price))+' SM.'))return;
-   void refreshDaily({buy:true,offer});
-  };
+  const button=node('button','Zapłać');button.type='button';lock(button,unavailable(offer));button.onclick=()=>buy(offer);
   card.append(button);list.append(card);
  }
 }
@@ -4094,7 +4119,7 @@ async function refreshDaily(claim=null){
  const seq=++dailyRequest,current=()=>seq===dailyRequest&&character===id()&&currentPage==='daily'&&api.authenticated();
  dailyPending=true; $('dragonOffers').inert=true;
  // Czyścimy tylko cudzą listę; własna zostaje na ekranie do czasu pobrania nowej.
- if(dailyShown!==character){$('dailyTasks').replaceChildren();$('dragonOffers').replaceChildren();$('dailyStreak').replaceChildren();$('shopFeedback').textContent='';$('dailyStatus').textContent='Pobieranie aktywności…';}
+ if(dailyShown!==character){$('dailyTasks').replaceChildren();$('dragonOffers').replaceChildren();$('dailyStreak').replaceChildren();$('dailyShields').replaceChildren();$('shopFeedback').textContent='';$('dailyStatus').textContent='Pobieranie aktywności…';}
  try{
   const buying=claim?.buy===true;
   const pending=buying?(pendingShopOps.get(character+claim.offer.key)??{id:crypto.randomUUID(),price:claim.offer.price}):null;
@@ -4102,14 +4127,6 @@ async function refreshDaily(claim=null){
   const data=buying?await api.buySenzu(character,pending.id,pending.price,claim.offer.key):claim?await api.claimDaily(character,claim.day,claim.taskId):await api.daily(character);
   if(buying)pendingShopOps.delete(character+claim.offer.key);
   if(!current())return;
-  $('dailySummary').textContent='Postęp: '+data.points+' / '+data.displayTarget+' pkt · '+data.completePoints+' pkt za komplet';
-  $('dailyProgress').style.width=Math.min(100,Number(data.points)/data.displayTarget*100)+'%';
-  const track=$('dailyProgress').parentElement;
-  for(const old of track.querySelectorAll('.dbi-daily-milestone'))old.remove();
-  for(const value of [...new Set([7,14,21,data.displayTarget].filter(value=>value<=data.displayTarget))]){
-   const milestone=document.createElement('span');milestone.className='dbi-daily-milestone';
-   milestone.textContent=value;milestone.style.left=value/data.displayTarget*100+'%';track.append(milestone);
-  }
   $('dailyCount').textContent='Licznik dziennych aktywności: '+data.tasks.filter(task=>task.claimed).length+' / '+data.tasks.length+' · Reset o 00:00';
   $('dailyCoins').textContent=BigInt(data.coins).toLocaleString('pl-PL');
   const names={kills:'Pokonane potwory',bosses:'Pokonani bossowie',quests:'Wykonane zadania'};
@@ -4132,13 +4149,15 @@ async function refreshDaily(claim=null){
    $('dailyTasks').append(section);
   }
   renderDragonShop(data);
-  $('shopFeedback').textContent=buying?'Kupiono „'+claim.offer.name+'” za '+data.receipt.price+' SM.':'';
-  $('dailyStatus').textContent=!buying&&claim?'Nagroda rozliczona.':'';
+  // Tarczę kupuje się pod paskiem serii, więc komunikat o niej też jest na górze.
+  const atTop=claim?.offer?.key==='tarcza-serii',bought=buying?'Kupiono „'+claim.offer.name+'” za '+data.receipt.price+' SM.':'';
+  $('shopFeedback').textContent=atTop?'':bought;
+  $('dailyStatus').textContent=atTop?bought:!buying&&claim?'Nagroda rozliczona.':'';
   if(claim)await syncView();
  }catch(e){
   const errors={shop_limit:'Wyczerpano limit tej oferty.',shop_price_conflict:'Cena uległa zmianie. Odśwież oferty.',shop_unavailable:'Oferta niedostępna.',insufficient_funds:'Za mało Smoczych Monet.',inventory_full:'Brak miejsca w plecaku.'};
   if(claim?.buy&&errors[e.message])pendingShopOps.delete(character+claim.offer.key);
-  if(current())$(claim?.buy?'shopFeedback':'dailyStatus').textContent=errors[e.message]??'Nie udało się rozliczyć aktywności. '+e.message;
+  if(current())$(claim?.buy&&claim.offer.key!=='tarcza-serii'?'shopFeedback':'dailyStatus').textContent=errors[e.message]??'Nie udało się rozliczyć aktywności. '+e.message;
  }
  finally{dailyPending=false; $('dragonOffers').inert=false;}
 }
