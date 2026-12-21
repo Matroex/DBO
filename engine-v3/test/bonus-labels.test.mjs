@@ -4,6 +4,9 @@ import test from 'node:test';
 import {baseBonusLines,bonusName,creatorBonuses} from '../src/client/bonus-labels.mjs';
 import {spiritEquipmentModifiers} from '../src/character/spirit-modifiers.mjs';
 import {statisticsExtras} from '../src/character/combat-stats-http.mjs';
+import {resolveStoredPlans} from '../src/battle/stored-plans.mjs';
+import {resolveTechniqueBonuses} from '../src/battle/technique-bonuses.mjs';
+import {discounted} from '../src/character/shop.mjs';
 import {itemTooltipView} from '../src/inventory/item-view.mjs';
 
 const scaling={flatGrowth:1.5,maxUpgrade:10,percentTarget:5,percentTargetLevel:9,qualityMultipliers:[1,1.1,1.25,1.5,2]};
@@ -17,16 +20,22 @@ test('broń z bonusami z kreatora pokazuje je wszystkie',()=>{
 test('pas Saiyan po przekuciu pokazuje szansę na krytyk i odziedziczoną obronę',()=>{
  assert.deepEqual(linesFor('pas',{critChance:1},{inheritance:{defense:12}}),['Szansa na trafienie krytyczne +1%','Obrona +12']);
 });
-test('niedziałające bonusy, zera i pojedyncze atrybuty sprzętu są pomijane',()=>{
- const stats={techniqueDamagePct:5,merchantDiscountPct:2,strength:4,ki:0,attackPair:3,hp:10,maxHp:99};
- assert.deepEqual(baseBonusLines(stats,String),['HP +10']);
- assert.deepEqual(baseBonusLines({strength:4},String,{title:true}),['Siła +4']);
- for(const key of ['techniqueDamagePct','merchantDiscountPct','combineChancePct','runeChancePct','adventureChancePct','attackPair','essenceAttackPair','fixed_raceDamage_majin','strength'])assert.equal(bonusName(key),null,key);
+test('nieznane, niedziałające i zerowe bonusy nie trafiają do dymka',()=>{
+ assert.deepEqual(baseBonusLines({costam:5,combineChancePct:2,runeChancePct:1,adventureChancePct:1,ki:0,hp:10,maxHp:99},String),['HP +10']);
 });
-test('procentowe mają % w nazwie, stałe nie; lista kreatora zna tylko działające',()=>{
+test('kreator proponuje wszystkie bonusy, procentowe z „%”, czekające z dopiskiem',()=>{
  assert.equal(bonusName('critChance'),'Szansa na trafienie krytyczne (%)');
  assert.equal(bonusName('defense'),'Obrona');
- assert.ok(!('strength' in creatorBonuses()));assert.ok('strength' in creatorBonuses(true));
+ assert.equal(bonusName('runeChancePct'),'Szansa na osadzenie runy (%) — jeszcze nie działa');
+ assert.equal(bonusName('strength'),'Siła — działa tylko w tytule');assert.equal(bonusName('strength',true),'Siła');
+ for(const key of ['merchantDiscountPct','combineChancePct','adventureChancePct','techniqueDamagePct','attackPair','essenceAttackPair','fixed_raceDamage_majin','strength','speed','endurance','intelligence'])assert.ok(key in creatorBonuses(),key);
+});
+test('bonusy wpisane przedmiotowi działają jak te z planów',()=>{
+ const item=resolveStoredPlans({attackPair:10,fixed_raceDamage_majin:2},'bron',{plans:[['attackPair',4,2]]});
+ assert.deepEqual([item.planAttackPvm,item.planAttackPvp,item.raceDamage_majin],[14,7,2]);
+ assert.equal(resolveTechniqueBonuses({stats:{},equipment:[{techniqueDamagePct:1,techniqueDamageBonusPct:2}],skills:{techniqueAttack:0},questBonuses:{techniqueDamagePct:0}}).techniqueDamagePct,3);
+ assert.deepEqual(baseBonusLines({attackPair:10,merchantDiscountPct:5,strength:3},String),['Wartość ataku (PvM–PvP) +10–5','Ceny u handlarzy −5%']);
+ assert.equal(discounted(100,5),95);assert.equal(discounted(1,10),1);
 });
 test('zakresy ataku, minusy i klucze pokazane jako znaki',()=>{
  assert.deepEqual(baseBonusLines({attackMin:5,attackMax:6,bossRespawnMinutes:2,moveSpeedPct:-10,critChance:1},String,{skip:['critChance']}),

@@ -22,6 +22,14 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-21 — Claude — niedziałające bonusy przedmiotów: nie usuwać, tylko naprawić (decyzja właściciela)
+- Gałąź i commit: task/bonusy-dymek, commit z tym wpisem; niescalone, niewypchnięte. Lokalna gra przebudowana.
+- Zasada od właściciela: niedziałającego bonusu nie usuwamy; naprawiamy albo pytamy. Lista „usunięte” z wpisu niżej jest nieaktualna.
+- Naprawione: techniqueDamagePct, attackPair i essenceAttackPair oraz fixed_raceDamage_* wpisane przedmiotowi działają; merchantDiscountPct obniża ceny kupna u handlarzy (też wylosowany z czipów).
+- Na liście z dopiskiem: combineChancePct, runeChancePct, adventureChancePct („jeszcze nie działa”, brak mechaniki; po dodaniu przenieść z pending do pct w bonus-labels.mjs) oraz siła/szybkość/wytrzymałość/inteligencja („działa tylko w tytule”, celowa zasada jak w main, czeka na decyzję).
+- Sprawdzone: 650/650 testów, 5 testów bazy, zniżka u handlarza na kopii bazy (1000 → 900 przy −10%). Listy w kreatorze po tej zmianie nie oglądałem w przeglądarce.
+- Poza zakresem: bonusy ducha merchant, combine, rune, adventure też nic nie robią.
+
 ## 2026-12-21 — Claude — dymek pokazuje wszystkie działające bonusy przedmiotu (task [5] + [24])
 - Gałąź i commit: task/bonusy-dymek (od Enginev3 81fa569), 220b36e i commit z tym wpisem; niescalone, niewypchnięte. Lokalna gra :3000 przebudowana z tej gałęzi (bez migracji).
 - Zrobione: przyczyną był dymek (pokazywał wybrane pola), serwer liczył dobrze. Nowa wspólna tabela src/client/bonus-labels.mjs (tylko klucze, które gra czyta) dla dymka i kreatora. Bonusy przedmiotu białe, z dodań kolorowe, tytuły też pokazują bonusy. Procentowe mają „(%)” w kreatorze.

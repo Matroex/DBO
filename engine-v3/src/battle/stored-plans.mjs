@@ -72,6 +72,10 @@ export function resolveStoredPlans(base,slot,attributes={},definitionId){
   const pair=validPair(...values)?values:[1,1];
   rolls=[...averageKeys.map((k,i)=>[k,pair[i],0]),...stored.filter(r=>!averageKeys.includes(r[0]))];
  }
+ // Te same bonusy wpisane przedmiotowi w kreatorze działają jak wylosowane z planów.
+ const paired=Number(item.attackPair)||0,essence=Number(item.essenceAttackPair)||0;
+ if(paired||essence){item.planAttackPvm=paired+essence;item.planAttackPvp=Math.ceil(paired/2)+essence;}
+ for(const key of Object.keys(item))if(key.startsWith('fixed_raceDamage_')){const stat=key.slice(6);item[stat]=(Number(item[stat])||0)+item[key];}
  const reinforced=attributes.reinforced===true&&['opaska','naszyjnik','kolczyki','zbroja','bron','pierscien','pas','rekawice','buty'].includes(slot);
  if(reinforced)item.allStats=(Number(item.allStats)||0)+5;
  const accepted=[];
@@ -83,7 +87,7 @@ export function resolveStoredPlans(base,slot,attributes={},definitionId){
   if(typeof value!=='number'||!Number.isInteger(value*scale)||value<min||value>max||key==='attackPair'&&(!Number.isInteger(pvp)||pvp<0||pvp>500000||pvp!==Math.ceil(value/2))||key==='essenceAttackPair'&&pvp!==value)continue;
   if(averageKeys.includes(key)&&!separate||key==='averageDamagePair'&&(separate||slot!=='esencja'||!validPair(value,pvp)))continue;
   seen.add(key);accepted.push([key,value,pvp]);
-  if(key==='attackPair'||key==='essenceAttackPair'){item.planAttackPvm=value;item.planAttackPvp=pvp;}
+  if(key==='attackPair'||key==='essenceAttackPair'){item.planAttackPvm=(item.planAttackPvm??0)+value;item.planAttackPvp=(item.planAttackPvp??0)+pvp;}
   else if(key==='averageDamagePair'){item.averageDamagePct=value;item.averageTechniqueDamagePct=pvp;}
   else{const stat=key.replace(/^fixed_/,'');const names=aliases[stat]??[stat];const old=names.map(k=>item[k]).find(n=>typeof n==='number'&&Number.isFinite(n))??0;item[names[0]]=old+value;}
  }

@@ -6,11 +6,23 @@ import {changeWallet} from '../economy/wallet.mjs';
 import {grantItem,restackBag,defaultBagCapacity} from '../inventory/repository.mjs';
 import {itemTooltipView,loadItemViewRules} from '../inventory/item-view.mjs';
 import {travelling} from './travel.mjs';
+import {loadResolvedEquipment} from '../battle/player-snapshot.mjs';
+import {validateItemScalingRules} from '../../dist/domain/item-scaling.js';
+import {sumEquipment} from '../../dist/domain/equipment-bonuses.js';
 
 export const tradeRange=120; // gra pokazuje rozmowę od 60 px; zapas na ostatni krok
 export const published="SELECT d.definition_id,d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND ";
 export const qualityOf=d=>d.qualityIds?.includes('common')?'common':d.qualityIds?.[0];
 
+// Bonus „Ceny u handlarzy” z założonych przedmiotów; dotyczy tylko kupowania.
+export const discounted=(price,pct)=>Math.max(1,Math.ceil(price*(100-Math.min(100,Math.max(0,pct)))/100));
+async function merchantDiscount(c,characterId){
+ const rules=Object.fromEntries((await c.query(published+"d.kind='combat_rules' AND d.definition_id IN ('item_scaling','sign_bonuses')")).rows.map(r=>[r.definition_id,r.data]));
+ const {rows:[revision]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
+ if(!rules.item_scaling||!revision)return 0;
+ const items=await loadResolvedEquipment(c,characterId,revision.id,validateItemScalingRules(rules.item_scaling),rules.sign_bonuses);
+ return sumEquipment(items.map(i=>i.resolved),['merchantDiscountPct']);
+}
 export class ShopService{
  constructor(pool,{loadMap}){Object.assign(this,{pool,loadMap});}
  // Kowal dziedziczy po handlarzu: podmienia te trzy rzeczy.
@@ -47,12 +59,13 @@ export class ShopService{
   const ids=[...new Set([...bag,...trader.stock.map(s=>s.itemId)])];
   const defs=new Map((await c.query(published+"d.kind='item' AND d.definition_id=ANY($1::text[])",[ids])).rows.map(r=>[r.definition_id,r.data]));
   const viewRules=await loadItemViewRules(c);
+  const discount=await merchantDiscount(c,characterId);
   const stock=trader.stock.flatMap(({itemId,price})=>{
    const d=defs.get(itemId);if(!d)return [];
    const item={definition_id:itemId,quality_id:qualityOf(d),upgrade_level:0,attributes:{},quantity:'1',
     definition:{name:d.name,slot:d.slot,stackable:d.stackable,requiredLevel:d.requiredLevel??1,requiredRace:d.requiredRace??null,...(d.requiredRaces?{requiredRaces:d.requiredRaces}:{}),image:typeof d.image==='string'?d.image:null,description:typeof d.description==='string'?d.description:''}};
    const view=itemTooltipView(viewRules,item,d);if(view)item.view=view;
-   return [{...item,price}];
+   return [{...item,price:discounted(price,discount)}];
   });
   const prices={};
   for(const id of bag){const price=salePrice(rules,id,defs.get(id));if(price)prices[id]=price;}
@@ -72,7 +85,7 @@ export class ShopService{
    await this.once(c,characterId,operationId,'shop_buy',itemId+':'+quantity,async()=>{
     const row=shop.trader.stock.find(s=>s.itemId===itemId);
     if(!row)throw Error('item_unavailable');
-    if(row.price!==price)throw Error('price_changed');
+    if(discounted(row.price,await merchantDiscount(c,characterId))!==price)throw Error('price_changed');
     const {rows:[revision]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
     const {rows:[def]}=await c.query(published+"d.kind='item' AND d.definition_id=$1",[itemId]);
     if(!def)throw Error('item_unavailable');
