@@ -22,6 +22,11 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-21 — Claude — Sklep Premium w oprawie gry
+- Gałąź: task/sklep-zeni (po scaleniu z Enginev3 przesunięta na 255e812), commit z tym wpisem; niescalone, niewypchnięte.
+- Zrobione: ramki, tytuł, zakładki, kafelki i przyciski jak na Pulpicie; emoji zastąpione grafikami. Nowe przedmioty nie mają własnych grafik, więc kafelki sklepu pożyczają istniejące z gry (tylko w sklepie, w ekwipunku nadal ich brak).
+- Sprawdzone: na kopii bazy, nowe konto: Rozgrywka, Ulepszenia, Historia, zakup, ekran 1440 i 375 px; npm test.
+
 ## 2026-12-21 — Claude — scalenie [26] do Enginev3
 - Gałąź: Enginev3 (lokalnie, niewypchnięte), 2959cb6 (task/zloto-mobow-26).
 - Sprawdzone: npm test 690/690 po scaleniu. Lokalna gra przebudowana z C:\Users\mateu\dbo-wt\scal. Serwer online bez zmian.

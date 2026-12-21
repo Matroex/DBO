@@ -30,7 +30,13 @@ const texts={
  'mroczna-chmurka':['Mroczna Chmurka','Odblokowuje Szybką podróż.'],
  'strona-kapsuly':['Rozszerzenie Kapsuły CC','Kolejna strona 60 slotów w Twojej kapsule, na stałe. Maksymalnie 5.']
 };
-const images={'rozszerzenie-magazynu':'assets/items/kapsula-przenosna.png','strona-kapsuly':'assets/items/kapsula-przenosna.png'};
+// Nowe przedmioty nie mają własnych grafik, więc kafelki sklepu pożyczają je z gry.
+const images=Object.fromEntries(Object.entries({'rozszerzenie-magazynu':'kapsula-przenosna','strona-kapsuly':'specjalna-kapsula-cc',
+ 'buty-odrzutowe':'zestaw-pomaranczowy-buty','kula-doswiadczenia':'nameczanska-kula','wzmocnienie-gildii':'znak-walki',
+ 'smoczy-radar-precyzyjny':'wzmocniony-radar','umowa-handlarza':'smoczy-znak','magiczna-fasolka':'fasolka-zen-green',
+ 'punkty-transmisji':'quest-ki-energy','ulepszenie-trening':'stroj-treningowy-szkoly-zolwia',
+ 'ulepszenie-kolejka':'piasek-komnaty-ducha-i-czasu','ulepszenie-duch':'iskra-zniszczenia',[allUpgradesId]:'smocza-kula-4',
+ [starterId]:'turniej-skrzynka-duza'}).map(([key,file])=>[key,'assets/items/'+file+'.png']));
 const order=['reinforcement-plans','change-scroll','smocze-zyczenie','rozszerzenie-magazynu','buty-odrzutowe','kula-doswiadczenia',
  'wzmocnienie-gildii','smoczy-radar-precyzyjny','umowa-handlarza','magiczna-fasolka','punkty-transmisji','mroczna-chmurka',
  'lost-enhancement-scroll','lost-change-stone','strona-kapsuly'];
@@ -69,10 +75,10 @@ export async function premiumState(c,characterId){
    until:key===warehouseExtraId?await remaining(c,characterId,key):key===guildBoostId&&guild?.premium_until>new Date()?guild.premium_until:null});
  }
  const list=[];
- for(const [key,name] of Object.entries(upgrades))list.push({key,name,until:await remaining(c,characterId,key),options:upgradeOptions(false)});
+ for(const [key,name] of Object.entries(upgrades))list.push({key,name,image:images[key],until:await remaining(c,characterId,key),options:upgradeOptions(false)});
  const {rows:history}=await c.query("SELECT result,created_at FROM character_item_operation_receipts WHERE character_id=$1 AND action='premium_buy' ORDER BY created_at DESC LIMIT 100",[characterId]);
- return {zeni:String(wallet?.balance??0),offers,upgrades:list,all:{key:allUpgradesId,options:upgradeOptions(true)},
-  starter:{key:starterId,price:starterPrice,original:starterOriginalPrice,bought:await bought(c,characterId,'premium:'+starterId),
+ return {zeni:String(wallet?.balance??0),offers,upgrades:list,all:{key:allUpgradesId,image:images[allUpgradesId],options:upgradeOptions(true)},
+  starter:{key:starterId,image:images[starterId],price:starterPrice,original:starterOriginalPrice,bought:await bought(c,characterId,'premium:'+starterId),
    contents:starterContents.map(([id,quantity])=>({name:defs.get(id)?.name??id,quantity}))},
   history:history.map(r=>({name:r.result.name,price:r.result.price,at:r.created_at}))};
 }
