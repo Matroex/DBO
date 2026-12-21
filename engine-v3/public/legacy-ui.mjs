@@ -61,7 +61,7 @@ const PLAN_DEFS={
  enemyAttackReductionPct:['Redukcja wartości ataku wroga',1,20,'%'],enemyTechniqueAttackReductionPct:['Redukcja wartości ataku technik wroga',1,20,'%'],
  enemyStrengthReductionPct:['Redukcja siły wroga',1,10,'%'],enemySpeedReductionPct:['Redukcja szybkości wroga',1,10,'%'],enemyEnduranceReductionPct:['Redukcja wytrzymałości wroga',1,10,'%'],
  enemyIntelligenceReductionPct:['Redukcja inteligencji wroga',1,10,'%'],enemyKiReductionPct:['Redukcja KI wroga',1,10,'%'],
- lostAttack:['Wartość ataku',1,100000,''],techniqueAttack:['Wartość ataku technik',1,100000,''],zenkaiBoostPct:['Zenkai Boost',1,100,'%'],bossDailyLimit:['Dzienny limit walk z bossami',1,100,'']
+ flatAttack:['Wartość ataku',1,100000,''],techniqueAttack:['Wartość ataku technik',1,100000,''],zenkaiBoostPct:['Zenkai Boost',1,100,'%'],bossDailyLimit:['Dzienny limit walk z bossami',1,100,'']
 };
 for(const [k,label] of Object.entries({strength:'Siła',speed:'Szybkość',endurance:'Wytrzymałość',intelligence:'Inteligencja',ki:'KI'}))PLAN_DEFS[k+'Pct']=[label,1,10,'%'];
 for(const [r,[against,from]] of Object.entries({earthling:['Ziemianinowi','Ziemianina'],namekian:['Nameczaninowi','Nameczanina'],frostDemon:['Demonowi Mrozu','Demona Mrozu'],majin:['Majinowi','Majina'],saiyan:['Saiyanowi','Saiyana']})){
@@ -158,7 +158,7 @@ export function tooltipMarkup(row,{level=1}={}){
  }
  const displayed=(view.planBonuses??[]).flatMap(entry=>entry[0]==='averageDamagePair'?[[AVERAGE_KEYS[0],entry[1],0],[AVERAGE_KEYS[1],entry[2],0]]:[entry]);
  const planLines=displayed.map(entry=>{const [key,value,pvp]=entry;const def=PLAN_DEFS[key];
-  const maximum=!!def&&value===def[2]&&(key!=='attackPair'&&key!=='essenceAttackPair'||pvp===planPvp(key,value));
+  const maximum=!!def&&value===(view.planMax?.[key]??def[2])&&(key!=='attackPair'&&key!=='essenceAttackPair'||pvp===planPvp(key,value));
   return {text:planLabel(entry),maximum,negative:AVERAGE_KEYS.includes(key)&&value<0};});
  if(view.reinforced)planLines.splice(displayed[0]?.[0]==='averageDamagePct'?2:0,0,{text:'+5 do wszystkich statystyk · Plany wzmocnień',maximum:false});
  const lines=(view.signBonuses?view.signBonuses.map(b=>(SIGN_LABELS[b.key]??('+{v} '+b.key)).replaceAll('{v}',displayNumber(b.value))):stats).map(t=>`<div>${esc(t)}</div>`);

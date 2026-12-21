@@ -103,7 +103,7 @@ test('Zagubiony Zwój wzmocnienia: zawsze 100%, do 3 bonusów, bez powtórzeń, 
 });
 
 test('Zagubiony Zwój: wartości stałe z listy, średnie obrażenia losują 10-20, PvM-only nie trafia na PvP',()=>{
- const fixed={hp:10000,maxKi:10000,maxKiPct:20,maxHpPct:20,defensePct:20,defense:5000,strengthPct:20,allStatsPct:20,damageReductionPct:20,techniqueReductionPct:20,critDamage:20,techniqueCritDamage:20,critChanceReduction:30,techCritChanceReduction:30,critChance:15,techniqueCritChance:15,upgradeChancePct:15,expBonusPct:100,lostAttack:2000,techniqueAttack:3000,attackValuePct:20,techniqueValuePct:20,trainingResultPct:50,trainingBaseBonusPercent:15,bossDailyLimit:5,zenkaiBoostPct:15,doublePvmExpPct:20,weaponReduction:15,enemyStatsReductionPct:20,enemyKiReductionPct:20,raceDamage_saiyan:15,raceReduction_earthling:15};
+ const fixed={hp:10000,maxKi:10000,maxKiPct:20,maxHpPct:20,defensePct:20,defense:5000,strengthPct:20,allStatsPct:20,damageReductionPct:20,techniqueReductionPct:20,critDamage:20,techniqueCritDamage:20,critChanceReduction:30,techCritChanceReduction:30,critChance:15,techniqueCritChance:15,upgradeChancePct:15,expBonusPct:100,flatAttack:2000,techniqueAttack:3000,attackValuePct:20,techniqueValuePct:20,trainingResultPct:50,trainingBaseBonusPercent:15,bossDailyLimit:5,zenkaiBoostPct:15,doublePvmExpPct:20,weaponReduction:15,enemyStatsReductionPct:20,enemyKiReductionPct:20,raceDamage_saiyan:15,raceReduction_earthling:15};
  for(const [key,value] of Object.entries(fixed)){const s=lostBonusSpec(key);assert.ok(s,key);assert.equal(s.min,value,key);assert.equal(s.max,value,key);}
  assert.equal(lostPool.length,new Set(lostPool.map(b=>b.key)).size);
  assert.equal(lostPool.length,50);
@@ -155,7 +155,7 @@ test('kamień zmiany nie losuje bonusów PvM-only na PvP',()=>{
 });
 
 test('bonusy 5-7 liczą się w statystykach przedmiotu i są osobno od bonusów 1-4',()=>{
- const attributes={plans:[['critChance',2,0],['hp',100,0]],lost:[['hp',10000,0],['lostAttack',2000,0],['techniqueAttack',3000,0],['critChance',15,0],['raceReduction_saiyan',15,0]]};
+ const attributes={plans:[['critChance',2,0],['hp',100,0]],lost:[['hp',10000,0],['flatAttack',2000,0],['techniqueAttack',3000,0],['critChance',15,0],['raceReduction_saiyan',15,0]]};
  const out=resolveStoredPlans({hp:50,planAttackPvm:5,planAttackPvp:3},'zbroja',attributes,'x');
  assert.equal(out.hp,50+100+10000);
  assert.equal(out.planAttackPvm,2005);assert.equal(out.planAttackPvp,2003);
@@ -164,7 +164,7 @@ test('bonusy 5-7 liczą się w statystykach przedmiotu i są osobno od bonusów 
  assert.equal(second.averageDamagePct,15);assert.equal(second.raceReduction_saiyan,15);assert.equal(second.critChance,17);
  assert.deepEqual(out.planBonuses.map(r=>r[0]),['critChance','hp']);
  // limit 3 bonusów 5-7, nieznane i powtórzone klucze odrzucone
- assert.deepEqual(out.lostBonuses.map(r=>r[0]),['hp','lostAttack','techniqueAttack']);
+ assert.deepEqual(out.lostBonuses.map(r=>r[0]),['hp','flatAttack','techniqueAttack']);
  const bad=resolveStoredPlans({},'zbroja',{lost:[['mobExpPct',5,0],['hp','x',0],['hp',10000,0],['hp',10000,0],'x']},'x');
  assert.deepEqual(bad.lostBonuses.map(r=>r[0]),['hp']);
  // tylko sloty wyposażenia
@@ -175,4 +175,13 @@ test('bonusy 5-7 liczą się w statystykach przedmiotu i są osobno od bonusów 
 test('chip dodania i kamień nie działają na przedmiotach bez slotu wyposażenia',()=>{
  assert.equal(quotePlanOperation({id:'smith-chi-1',slot:'chi',attributes:{}},'lost-enhancement-scroll'),null);
  assert.equal(quotePlanOperation({id:'esencja',slot:'esencja',attributes:{lost:[['hp',1,0]]}},'lost-change-stone'),null);
+});
+
+test('każdy bonus z pul PvP i Zagubionego Zwoju ma opis w dymku',async()=>{
+ // W grze serwer udostępnia moduły klienta pod wspólnym adresem z public/.
+ const {readFileSync}=await import('node:fs');
+ const ui=readFileSync(new URL('../public/legacy-ui.mjs',import.meta.url),'utf8')
+  .replaceAll(/from '\.\/(item-categories|display-number)\.mjs'/g,(_,name)=>"from '"+new URL('../src/client/'+name+'.mjs',import.meta.url).href+"'");
+ const {planLabel}=await import('data:text/javascript;base64,'+Buffer.from('const document={addEventListener(){}};\n'+ui).toString('base64'));
+ for(const key of [...lostPool.map(b=>b.key),...Object.values(pvpPools).flat().map(b=>b[0])])assert.ok(!planLabel([key,1,0]).startsWith(key+' '),key);
 });

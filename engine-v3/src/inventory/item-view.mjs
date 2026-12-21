@@ -1,3 +1,4 @@
+import {pvpPool} from '../battle/plan-pools.mjs';
 import {kiImage} from '../client/item-categories.mjs';
 import {kiView} from './ki-energy.mjs';
 import {orbAttributes,orbBonusPct,orbName,orbPower,readOrb} from './ki-orb.mjs';
@@ -25,7 +26,7 @@ export function itemTooltipView(rules,item,d){
   const signRules=rules.sign_bonuses??{};
   const sign=Object.hasOwn(signRules,item.definition_id)?resolveSignBonuses(scaling,signRules[item.definition_id],Number(item.upgrade_level)):null;
   const resolved=resolveStoredPlans({...base,...(sign??{})},d.slot,item.attributes??{},item.definition_id);
-  return {...(d.slot==='bron'&&d.category==='pvp'?{pvpWeapon:true}:{}),stats:{...base,...(sign??{})},signBonuses:sign?Object.entries(sign).map(([key,value])=>({key,value})):null,planBonuses:resolved.planBonuses,lostBonuses:resolved.lostBonuses,reinforced:item.attributes?.reinforced===true&&reinforceable.includes(d.slot)};
+  return {...(d.slot==='bron'&&d.category==='pvp'?{pvpWeapon:true}:{}),stats:{...base,...(sign??{})},signBonuses:sign?Object.entries(sign).map(([key,value])=>({key,value})):null,planBonuses:resolved.planBonuses,lostBonuses:resolved.lostBonuses,...(d.category==='pvp'&&pvpPool(d.slot)?{planMax:Object.fromEntries(pvpPool(d.slot).map(([k,,max])=>[k,max]))}:{}),reinforced:item.attributes?.reinforced===true&&reinforceable.includes(d.slot)};
  }catch{return null;}
 }
 // Pola definicji potrzebne klientowi do dymka.

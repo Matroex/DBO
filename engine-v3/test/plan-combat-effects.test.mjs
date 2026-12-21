@@ -3,12 +3,21 @@ import assert from 'node:assert/strict';
 import {buildDuelParticipant} from '../src/battle/duel-participants.mjs';
 import {worldHitInputs,enemyStatFactors} from '../src/battle/world-hit-input.mjs';
 import {resolveStoredPlans} from '../src/battle/stored-plans.mjs';
+import {rolledBonuses,outsideDuelKeys} from '../src/battle/player-snapshot.mjs';
 import {simulateDuel} from '../dist/domain/duel.js';
 const snap=(race,equipment=[],extra={})=>({
  character:{race_id:race},attributes:{strength:10,speed:10,endurance:10,intelligence:10,ki:10},attack:{min:100,max:100},competitiveAttack:100,armor:50,maxHp:1000,maxKi:100,
  equipment,stats:{},guild:{damagePct:0},skills:{techniqueAttack:0},questBonuses:{techniqueDamagePct:0},
  bonuses:{armorPenetration:0,techniqueCritChance:20,critChance:30,techniqueCritDamage:0,critDamage:0,criticalDamageReduction:0,stunChance:0,stunResistance:0,bleedChance:0},...extra});
 const build=(p,o)=>buildDuelParticipant(p,o,[]);
+
+test('bonusy zwojów z zestawu PvP sumują się bez statystyk bazowych; atak zbroi PvP liczy się w całości',async()=>{
+ const rows=[{definition_id:'x',data:{slot:'rekawice'},attributes:{plans:[['upgradeChancePct',7],['hpRegenPct',3]],lost:[['upgradeChancePct',15,0]]}},
+  {definition_id:'y',data:{slot:'zbroja'},attributes:{plans:[['trainingBaseBonusPercent',9]]}}];
+ const c={query:async()=>({rows})};
+ assert.deepEqual(await rolledBonuses(c,'c','r','pvp',outsideDuelKeys),{trainingBaseBonusPercent:9,upgradeChancePct:22,hpRegenPct:3});
+ assert.equal(resolveStoredPlans({},'zbroja',{plans:[['flatAttack',100,0]]}).planAttackPvp,100);
+});
 
 test('Saiyan: obrażenia przeciwko Saiyanowi i redukcja obrażeń od Saiyana działają w PvP',()=>{
  const attacker=snap('ziemianin',[{raceDamage_saiyan:12}]),saiyan=snap('saiyan',[{raceReduction_earthling:9}]);

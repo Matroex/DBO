@@ -1,3 +1,4 @@
+import {rolledBonuses} from '../battle/player-snapshot.mjs';
 import {bootUtilities} from './pvp-boots.mjs';
 import {streak} from '../character/streak.mjs';
 import {settleSpiritJob} from '../character/spirit-session.mjs';
@@ -88,6 +89,8 @@ async function loadContext(db,characterId,race,bonuses){
   if((await streak(db,characterId)).days>=14)smithStats.upgradeChancePct=(smithStats.upgradeChancePct??0)+1;
   const boots=await bootUtilities(db,characterId,revision.id);
   if(boots.smith)smithStats.upgradeChancePct=(smithStats.upgradeChancePct??0)+boots.smith;
+  const pvp=await rolledBonuses(db,characterId,revision.id,'pvp',['upgradeChancePct']);
+  if(pvp.upgradeChancePct)smithStats.upgradeChancePct=(smithStats.upgradeChancePct??0)+pvp.upgradeChancePct;
   const equipmentBonuses=resolveSmithBonuses(scaling,signs,smithStats,equipment);
   const checkpoint=smithRules.qualityCheckpoint;
   const skill=passiveSkillBonuses({kowalstwo:progress.rank,kowalstwo2:progress.quality_rank},content.find(row=>row.definition_id==='passive_skills'&&row.kind==='combat_rules')?.data);

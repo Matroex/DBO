@@ -54,7 +54,7 @@ const defs={
  enemyStrengthReductionPct:['Redukcja siły wroga',1,10,'%'],enemySpeedReductionPct:['Redukcja szybkości wroga',1,10,'%'],
  enemyEnduranceReductionPct:['Redukcja wytrzymałości wroga',1,10,'%'],enemyIntelligenceReductionPct:['Redukcja inteligencji wroga',1,10,'%'],
  enemyKiReductionPct:['Redukcja KI wroga',1,10,'%'],
- lostAttack:['Wartość ataku',1,100000,''],techniqueAttack:['Wartość ataku technik',1,100000,''],
+ flatAttack:['Wartość ataku',1,100000,''],techniqueAttack:['Wartość ataku technik',1,100000,''],
  zenkaiBoostPct:['Zenkai Boost',1,100,'%'],bossDailyLimit:['Dzienny limit walk z bossami',1,100,'']
 };
 for(const [k,label] of Object.entries({strength:'Siła',speed:'Szybkość',endurance:'Wytrzymałość',intelligence:'Inteligencja',ki:'KI'}))defs[k+'Pct']=[label,1,10,'%'];
@@ -78,7 +78,7 @@ const universalWeapons=new Set([
 export const hasFixedAverages=id=>universalWeapons.has(id);
 function addRoll(item,key,value,pvp){
  if(key==='attackPair'||key==='essenceAttackPair'){item.planAttackPvm=value;item.planAttackPvp=pvp;}
- else if(key==='lostAttack'){item.planAttackPvm=(Number(item.planAttackPvm)||0)+value;item.planAttackPvp=(Number(item.planAttackPvp)||0)+value;}
+ else if(key==='flatAttack'){item.planAttackPvm=(Number(item.planAttackPvm)||0)+value;item.planAttackPvp=(Number(item.planAttackPvp)||0)+value;}
  else if(key==='averageDamagePair'){item.averageDamagePct=value;item.averageTechniqueDamagePct=pvp;}
  else{const stat=key.replace(/^fixed_/,'');const names=aliases[stat]??[stat];const old=names.map(k=>item[k]).find(n=>typeof n==='number'&&Number.isFinite(n))??0;item[names[0]]=old+value;}
 }
