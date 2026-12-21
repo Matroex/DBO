@@ -33,7 +33,13 @@ export function createWorldForms(getRace=()=>'saiyan'){
   {id:'ultra-ego',name:'Ultra Ego',sheet:'body-ego',color:'#b74dff',sparkPeriod:2300,ascension:true}
  ];
  const demonForms=[{...forms.find(f=>f.id==='kaioken'),sheet:frostBase.sheet},...frostForms];
- const available=()=>getRace()==='demon-mrozu'?demonForms:forms;
+ const earthForms=[
+  {id:'kaioken',name:'Kaioken',color:'#ff3c39',sheet:'body-potential',earth:true},
+  {id:'potential',name:'Wydobyty potencjał',color:'#ffffff',sheet:'body-potential',earth:true},
+  {id:'mystic',name:'Forma Mystic',color:'#b8e4ff',sheet:'body-mystic',earth:true},
+  {id:'beast',name:'Beast Form',color:'#bc6aff',sheet:'body-beast',earth:true}
+ ];
+ const available=()=>getRace()==='ziemianin'?earthForms:getRace()==='demon-mrozu'?demonForms:forms;
  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
  const key = id => 'dboidle_map_form_v1_'+(id||'test');
  const chargeBody=new Image();
@@ -89,7 +95,7 @@ export function createWorldForms(getRace=()=>'saiyan'){
   return bar;
  }
  // Panel „Przemiany” pod Technikami, jak w głównej wersji gry.
- const descriptions={kaioken:'Pulsująca czerwona aura.',ssj:'Złote włosy i świetlista aura.',ssj2:'Najeżone złote włosy i błękitne wyładowania.',ssj3:'Długie złote włosy i rozgałęzione błyskawice.',ssj4:'Czerwone futro, czarna grzywa i ognista aura.',ssjb:'Błękitne włosy i turkusowa fala energii.','ssjb-kaioken':'Błękitną energię otacza druga, czerwona aura.','ultra-instinct':'Srebrne włosy i unoszące się drobiny światła.','ultra-ego':'Ametystowe włosy i wyładowania fioletowej energii.'};
+ const descriptions={potential:'Półprzezroczysta biała aura.',mystic:'Pionowe włosy i błękitne wyładowania.',beast:'Białe włosy i fioletowe wyładowania.',kaioken:'Pulsująca czerwona aura.',ssj:'Złote włosy i świetlista aura.',ssj2:'Najeżone złote włosy i błękitne wyładowania.',ssj3:'Długie złote włosy i rozgałęzione błyskawice.',ssj4:'Czerwone futro, czarna grzywa i ognista aura.',ssjb:'Błękitne włosy i turkusowa fala energii.','ssjb-kaioken':'Błękitną energię otacza druga, czerwona aura.','ultra-instinct':'Srebrne włosy i unoszące się drobiny światła.','ultra-ego':'Ametystowe włosy i wyładowania fioletowej energii.'};
  function panel(host,id){
   useCharacter(id);
   if(!FORMS_UNLOCKED)return null;
@@ -116,11 +122,11 @@ export function createWorldForms(getRace=()=>'saiyan'){
   return section;
  }
  // A short gather, enclosing energy shell, reveal, then a smaller walking aura.
- function flame(ctx, color, width, height, time, strength){
+ function flame(ctx, color, width, height, time, strength, compact=false){
   if(height<1)return;
   ctx.save();
   ctx.globalAlpha=strength;
-  const glow=ctx.createRadialGradient(0,-12,4,0,-12,height);
+  const glow=compact?ctx.createRadialGradient(0,0,4,0,0,height*.71):ctx.createRadialGradient(0,-12,4,0,-12,height);
   glow.addColorStop(0,color+'12');glow.addColorStop(.63,color+'6e');glow.addColorStop(1,color+'00');
   ctx.translate(0,14-height*.50);ctx.scale(width/height,1);
   ctx.fillStyle=glow;ctx.fillRect(-height,-height,height*2,height*2);
@@ -193,19 +199,7 @@ export function createWorldForms(getRace=()=>'saiyan'){
   }
   ctx.restore();
  }
- function draw(ctx,base,frame,row,time){
-  if(!active||!available().includes(active))return false;
-  const auraOnly=active.id==='kaioken'&&getRace()!=='saiyan'&&getRace()!=='demon-mrozu';
-  const image=auraOnly?undefined:sheet(active);
-  if(pending&&active.frost&&(!image?.naturalWidth||!sheet(previous)?.naturalWidth))return false;
-  if(pending&&image?.naturalWidth){entered=time;pending=false}
-  const age=time-entered;
-  if(active.ascension){
-   drawAscension(ctx,base,frame,row,time,image);return true;
-  }
-  const duration=1600;
-  const charge=!reduced.matches&&age<duration;
-  const t=reduced.matches?0:time;
+ function classicAura(ctx,t,charge,age,duration){
   const pulse=1+.055*Math.sin(t/185);
   const size=charge?1+Math.sin(Math.PI*age/duration)*.35:1;
   ctx.save();
@@ -221,6 +215,74 @@ export function createWorldForms(getRace=()=>'saiyan'){
   }
   ctx.closePath();ctx.strokeStyle=active.color+'aa';ctx.fillStyle=active.color+'25';ctx.fill();ctx.stroke();
   ctx.restore();
+ }
+ function arc(ctx,strong,t,slot){
+ const period=strong?860:1640,time=t+slot*386,beat=Math.floor(time/period),part=time%period;
+ if(part>(strong?205:150))return;
+ let seed=147+slot*57139+beat*871133;const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ rnd();rnd();let side=rnd()<.5?1:-1,top=-20-rnd()*(strong?27:16),x=side*(8+rnd()*6);
+ let end=top+17+rnd()*(4-top-12),bend=6+rnd()*6;
+ const points=[[x,top]];for(let j=1;j<=13;j++){const v=j/13;points.push([side*(11+Math.sin(v*3.14)*bend+rnd()*6),top+(end-top)*v+rnd()*3])}
+ let twig=points[4],fork=[twig];for(let j=1;j<7;j++)fork.push([twig[0]+side*(j+3*rnd()),twig[1]-j*1.7+rnd()*3]);
+ let root=points[9],spark=[root];for(let j=1;j<=5;j++)spark.push([root[0]-side*(j*1.6+rnd()*3),root[1]+j*1.6+rnd()*3]);
+ ctx.save();ctx.globalAlpha=(part<42?1:part<78?.36:.9)*Math.min(1,(strong?206-part:151-part)/55);
+ ctx.lineJoin='round';ctx.lineCap='round';ctx.globalCompositeOperation='lighter';
+ for(const [path,size] of [[points,1],[fork,.48],[spark,.35]]){
+ ctx.beginPath();path.forEach(([a,b],j)=>ctx.lineTo(a+(j%2?1:-1)*Math.sin(part*.057+j)*.77,b));
+ for(const [width,col] of [[2.9,strong?'#8927ff55':'#267dff55'],[1.15,strong?'#ee65ff':'#56baff'],[.47,'#ffffff']]){ctx.strokeStyle=col;ctx.lineWidth=width*size;ctx.stroke()}}
+ ctx.restore()
+}
+
+ // Wyższe klatki 96 × 144 zostawiają miejsce na włosy. Stopy pozostają na tej samej wysokości.
+ function drawEarth(ctx,base,image,frame,row,time,age){
+  const beast=active.id==='beast',electric=beast||active.id==='mystic',col=active.color;
+  const p=reduced.matches||!Number.isFinite(age)?2000:Math.max(0,age);
+  const t=reduced.matches?0:time,burst=Math.max(0,1-Math.abs(p-810)/270);
+  ctx.save();
+  if(!electric){
+   ctx.globalAlpha=active.id==='potential'?.68:1;
+   classicAura(ctx,t,p<1600,p,1600);
+   ctx.globalAlpha=1;
+  }else{
+   const power=Math.min(1,p/600),h=(beast?67:56)+Math.sin(t/160)*3+burst*11;
+   if(beast)flame(ctx,'#7c39ff',27+burst*4,h+5,t,.82*power,true);
+   flame(ctx,beast?'#e792ff':'#cfeaff',beast?22:19,h,t*1.35,.76*power,true);
+   flame(ctx,'#ffffff',15,h*.86,t*1.75,.48*power,true);
+  }
+  if(!reduced.matches){
+ for(let j=0;j<(beast?32:14);j++){let q=(p/(640+j%4*117)+j*.618)%1;ctx.globalAlpha=Math.sin(q*Math.PI)*Math.min(1,p/400);ctx.fillStyle=j%3?col:'#fff';ctx.fillRect((j%2?1:-1)*(10+j%11+3*Math.sin(q*5+j)),13-q*(beast?78:60),.52,j%3===0?2.9:1.1)}
+ ctx.globalAlpha=1;
+
+  }
+  const pose=p<100?0:p<810?1:p<1560?2:3;
+  const lift=pose===2?3*Math.sin(Math.PI*(p-810)/750):0;
+  if(p<100)ctx.drawImage(base,0,0,80,96,-20,-34,40,50);
+  else ctx.drawImage(image,(p<1560?pose:frame)*96,(p<1560?4:row)*144,96,144,-24+(pose===1?.26*Math.sin(t*.13):0),-58-lift,48,72);
+ if(burst>0){const g=ctx.createRadialGradient(0,-10,0,0,-10,38);g.addColorStop(0,'white');g.addColorStop(.52,'#ffffffee');g.addColorStop(.72,col+'cc');g.addColorStop(1,col+'00');ctx.globalAlpha=burst;ctx.fillStyle=g;ctx.fillRect(-40,-50,80,80);ctx.globalAlpha=1}
+ if(p>800&&p<1450){const q=(p-800)/650;ctx.strokeStyle=col;ctx.globalAlpha=1-q;ctx.lineWidth=1.6-q;ctx.beginPath();ctx.ellipse(0,14,7+29*q,1+7*q,0,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1}
+
+  if(electric&&!reduced.matches&&p>830)for(let j=0;j<(beast?3:2);j++)arc(ctx,beast,p-830,j);
+  ctx.restore();
+ }
+ function draw(ctx,base,frame,row,time){
+  if(!active||!available().includes(active))return false;
+  const auraOnly=!active.earth&&active.id==='kaioken'&&getRace()!=='saiyan'&&getRace()!=='demon-mrozu';
+  const image=auraOnly?undefined:sheet(active);
+  if(active.earth&&!image?.naturalWidth)return false;
+  if(pending&&active.frost&&(!image?.naturalWidth||!sheet(previous)?.naturalWidth))return false;
+  if(pending&&image?.naturalWidth){entered=time;pending=false}
+  const age=time-entered;
+  if(active.earth){
+   drawEarth(ctx,base,image,frame,row,time,age);
+   return true;
+  }
+  if(active.ascension){
+   drawAscension(ctx,base,frame,row,time,image);return true;
+  }
+  const duration=1600;
+  const charge=!reduced.matches&&age<duration;
+  const t=reduced.matches?0:time;
+  classicAura(ctx,t,charge,age,duration);
   if(image?.naturalWidth){
    // The fifth atlas row holds four full-body action poses, independent of walk input.
    const pose=age<380?0:age<760?1:age<1190?2:3;
