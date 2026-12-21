@@ -5,6 +5,7 @@ import {displayNumber} from './display-number.mjs';
 import {bonusName,creatorBonuses} from './bonus-labels.mjs';
 import {confirmClick} from '/confirm-click.mjs';
 import {createShell} from '/creator-shell.mjs';
+import {raceLabels} from './race-labels.mjs';
 import {picture} from '/creator-gallery.mjs';
 import {createMedalPanel} from '/creator-medals.mjs';
 import {createParticlePanel} from '/creator-particles.mjs';
@@ -106,6 +107,9 @@ function renderSpecial(){
    field(line,'Ilość / wartość',reward.amount,v=>{promote();reward.amount=v;changed();},{numeric:true});
   }
   if(reward.type==='item')field(line,'Ulepszenie',reward.enhancement??0,v=>{promote();reward.enhancement=v;changed();},{numeric:true});
+  const wrap=document.createElement('label');wrap.textContent='Rasa';
+  const race=document.createElement('select');race.append(new Option('Wszystkie rasy',''),...Object.entries(raceLabels).map(([value,label])=>new Option(label,value)));
+  race.value=reward.race??'';race.disabled=!mutable();race.onchange=()=>{if(mutable()){promote();if(race.value)reward.race=race.value;else delete reward.race;changed();}};wrap.append(race);line.append(wrap);
   const remove=document.createElement('button');remove.textContent='Usuń nagrodę';remove.onclick=()=>{if(mutable()){promote();s.rewards.splice(i,1);changed();renderSpecial();}};line.append(remove);r.append(line);
  });
 }
@@ -360,6 +364,9 @@ const auditNow=()=>run(async()=>{
   const li=document.createElement('li');li.textContent=issue.id+(issue.step===null?'':' · etap '+(issue.step+1))+' — '+(issueLabels[issue.code]??issue.code)+' ['+(issue.target??'')+']';
   if(definitions.some(d=>d.kind==='quest'&&d.id===issue.id)){const b=document.createElement('button');b.textContent='Otwórz misję';b.onclick=()=>{if(!busy&&discard()){select(issue.id);if(Number.isInteger(issue.step)&&working.steps[issue.step]){index=issue.step;render();}}};li.append(' ',b);}return li;
  }));
+ for(const w of report.warnings??[]){
+  const node=document.createElement('li');node.textContent='Ostrzeżenie: '+w.id+' · etap '+(w.step+1)+' — brak nagrody dla rasy ['+w.target+']';el('auditIssues').append(node);
+ }
  for(const issue of report.runtimeIssues??[]){
   const node=document.createElement('li');
   node.textContent='Dane graczy: '+(issue.source??issue.kind)+' / '+issue.definition_id+(issue.quality_id?' / '+issue.quality_id:'')+' — '+(issue.reason??'brak definicji')+' (liczba zapisów: '+issue.affected+')';

@@ -22,6 +22,12 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-21 — Claude — [28] rasa przy nagrodzie etapu questa
+- Gałąź task/rasa-nagrod-28 (od Enginev3 bc67120), commit z tym wpisem. Niescalone, lokalna gra i serwer bez zmian.
+- Zrobione: opcjonalne `race` w `rewards`; lista „Rasa” w obu edytorach questów i podgląd nagród z nazwą rasy; filtr w widoku gracza i przy przyznawaniu; walidator; ostrzeżenie audytu (nie blokuje).
+- Pliki: public/{race-labels,content-studio,world-editor-content,creator-tools}.mjs, src/content/{quest-catalog,quest-service,studio-audit,studio-validators}.mjs, src/server.mjs, testy, engine-v3-db.yml.
+- Sprawdzone: npm test 699/699, testy bazy (rasy, przypisane nagrody, drop, runtime) na tymczasowej bazie w Dockerze, kreator w przeglądarce.
+
 ## 2026-12-21 — Claude — commit i push Działa KI (praca ChatGPT)
 - Enginev3, commit z tym wpisem (na prośbę użytkownika). Serwer online bez zmian.
 - Sprawdzone: 696/696 jednostkowych; testy bazy OK poza starter-journey i creator-release (padały lokalnie już wcześniej, w CI przechodzą); migracja 184 przeszła na czystej bazie.

@@ -39,7 +39,7 @@ async function locked(pool,accountId,characterId,fn){
  const c=await pool.connect();
  try{
   await c.query('BEGIN');
-  const {rows:[hero]}=await c.query('SELECT id,level FROM characters WHERE id=$1 AND account_id=$2 FOR UPDATE',[characterId,accountId]);
+  const {rows:[hero]}=await c.query('SELECT id,level,race_id FROM characters WHERE id=$1 AND account_id=$2 FOR UPDATE',[characterId,accountId]);
   if(!hero)throw Error('character_missing');
   const result=await fn(c,hero);
   await c.query('COMMIT');return result;
@@ -107,6 +107,8 @@ async function checkRequirement(c,p,s,hero){
 export {grant as grantReward};
 export async function grant(c,p,reward){
  const {type,amount}=reward;
+ // Nagroda innej rasy przepada bez błędu: etap zalicza się jak zwykle.
+ if(reward.race!==undefined&&!(await c.query('SELECT 1 FROM characters WHERE id=$1 AND race_id=$2',[p.character_id,reward.race])).rowCount)return;
  // Doświadczenie jako procent tego, co kosztuje cały bieżący poziom (np. 50% przy 1 000 000 do awansu = 500 000, 1000% = 10 000 000).
  if(type==='level-exp-pct'){
   if(!Number.isFinite(amount)||amount<0||amount>1000000)throw Error('quest_reward_unsupported');
@@ -256,7 +258,7 @@ export class QuestService{
      upgradeReady.set(row.id,candidates.length>0);
     }
    }
-   const catalog=projectQuestCatalog(rows,loc?.map_id,{level:hero.level,inventory,progress,counters,spirit,upgradeReady});
+   const catalog=projectQuestCatalog(rows,loc?.map_id,{level:hero.level,race:hero.race_id,inventory,progress,counters,spirit,upgradeReady});
    // Nazwy przedmiotów w nagrodach i kosztach (w main panel NPC pokazuje „Nagroda: Upominek Startowy”).
    const ids=[...new Set(catalog.flatMap(q=>[...q.rewards.filter(r=>r.type==='item'&&r.item).map(r=>r.item),...q.additionalItems.map(i=>i.itemId),...q.itemRequirements.map(i=>i.itemId)]))];
    if(ids.length){

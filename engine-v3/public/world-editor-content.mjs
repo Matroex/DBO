@@ -1,5 +1,6 @@
 import {confirmClick} from './confirm-click.mjs';
 import {saveSections} from './creator-save.mjs';
+import {raceLabels} from './race-labels.mjs';
 // Zakładki kreatora jak w main: questy i dialogi, moby i bossowie, przedmioty na mapie.
 // Edycje trafiają wyłącznie do szkicu Content Studio; przypisanie NPC idzie do szkicu świata (app.changeMap).
 const root='/api/v1/gm/content-studio';
@@ -57,6 +58,8 @@ export function stepProblem(s){
  }
  return null;
 }
+// Podgląd nagród etapu w kreatorze: wszystkie, z dopiskiem rasy.
+export const rewardPreview=(r,name=id=>id)=>'Nagroda'+(r.race?' ('+(raceLabels[r.race]??r.race)+')':'')+': '+(r.type==='item'?name(r.item)+' ×'+r.amount+(r.enhancement?' +'+r.enhancement:''):r.type==='technique-unlock'?rewardLabels[r.type]+' – '+name(r.item):(rewardLabels[r.type]??r.type)+' ×'+r.amount);
 export function pickupProblem(p){
  if(!p.itemId)return 'Wybierz przedmiot.';
  if(![p.x,p.y].every(n=>Number.isFinite(n)&&n>=0))return 'Kliknij mapę, aby wskazać miejsce.';
@@ -320,7 +323,9 @@ export function createContentTabs(app){
    r.type==='technique-unlock'&&field('Technika',r.item,edit(r,'item'),{choices:choose(named(ofKind('technique')))}),
    !['none','technique-unlock','random-orb'].includes(r.type)&&field('Ilość',r.amount,edit(r,'amount'),{type:'number'}),
    r.type==='item'&&field('Ulepszenie (+0…10)',r.enhancement??0,edit(r,'enhancement'),{type:'number',min:0,max:10}),
+   field('Rasa',r.race??'',v=>redo(()=>{promote();if(v)r.race=v;else delete r.race;}),{choices:[['','Wszystkie rasy'],...Object.entries(raceLabels)]}),
    button('Usuń nagrodę',()=>redo(()=>{promote();s.rewards.splice(i,1);}),{className:'danger'}))),
+   ...list.filter(r=>r.type!=='none').map(r=>help(rewardPreview(r,id=>[...ofKind('item'),...ofKind('technique')].find(d=>d.id===id)?.data.name??id))),
    row(button('+ Dodaj nagrodę',()=>redo(()=>{promote();s.rewards.push({type:'gold',amount:1});}),{disabled:list.length>=100})));
  }
  function itemFields(s){

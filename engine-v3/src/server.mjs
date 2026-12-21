@@ -182,6 +182,7 @@ const worldLiveLabAssets=new Map([
 const worldEditorAssets=new Map([
  ['/content-studio',['../public/content-studio.html','text/html; charset=utf-8']],
  ['/content-studio.mjs',['../public/content-studio.mjs','text/javascript; charset=utf-8']],
+ ['/race-labels.mjs',['../public/race-labels.mjs','text/javascript; charset=utf-8']],
  ['/creator-tools.mjs',['../public/creator-tools.mjs','text/javascript; charset=utf-8']],
  ['/confirm-click.mjs',['../public/confirm-click.mjs','text/javascript; charset=utf-8']],
  ['/creator-shell.mjs',['../public/creator-shell.mjs','text/javascript; charset=utf-8']],
