@@ -2,13 +2,14 @@
 import {changeWallet} from '../economy/wallet.mjs';
 import {once,add,operationPattern} from '../inventory/usable-items.mjs';
 import {npcHandler,published} from './shop.mjs';
+import {boxItemId} from './character-box-id.mjs';
 import {itemDays,timedItem,upgrades,guildBoostId,warehouseExtraId,queueEffect} from './premium-effects.mjs';
 
 export const zeniPerItem={'reinforcement-plans':35,'change-scroll':29,'smocze-zyczenie':129,'magiczna-fasolka':5,
  'punkty-transmisji':5,'lost-enhancement-scroll':150,'lost-change-stone':75};
 export const zeniPerWeek={'rozszerzenie-magazynu':45,'buty-odrzutowe':75,'kula-doswiadczenia':75,
  'smoczy-radar-precyzyjny':75,'umowa-handlarza':75};
-export const singles={'wzmocnienie-gildii':75,'mroczna-chmurka':400,'strona-kapsuly':150};
+export const singles={'skrzynia-postaci':999,'wzmocnienie-gildii':75,'mroczna-chmurka':400,'strona-kapsuly':150};
 export const upgradeDays={1:1,3:3,7:5,14:10,30:15,90:45};
 export const upgradeLimitDays=90,allUpgradesId='wszystkie-ulepszenia';
 export const starterId='pakiet-startowy',starterPrice=200,starterOriginalPrice=1000;
@@ -24,6 +25,7 @@ export const upgradeOptions=all=>Object.entries(upgradeDays).map(([days,price])=
 });
 
 const texts={
+ 'skrzynia-postaci':['Skrzynia Postaci','Zapakuj inną postać z konta i przenieś ją albo sprzedaj na targu.'],
  'punkty-transmisji':['Punkty Błyskawicznej Transmisji','Jeden teleport to jeden punkt. Liczbę zobaczysz po poznaniu techniki.'],
  'rozszerzenie-magazynu':['Rozszerzenie magazynu','Zakładki V i VI w magazynie Bulmy. Po czasie są zablokowane.'],
  'wzmocnienie-gildii':['Wzmocnienie Gildii','Dla całej gildii przez 3 godziny (maks. 24): +50% doświadczenia, +10% złota, +100% punktów gildyjnych z potworów.'],
@@ -32,11 +34,12 @@ const texts={
 };
 const images=Object.fromEntries([...Object.keys(zeniPerWeek),guildBoostId,'strona-kapsuly','magiczna-fasolka',
  'punkty-transmisji',...Object.keys(upgrades)].map(key=>[key,'assets/items/'+key+'.png']));
+images[boxItemId]='assets/items/turniej-skrzynka-duza.png';
 images[allUpgradesId]='assets/items/smocza-kula-4.png';
 images[starterId]='assets/items/turniej-skrzynka-duza.png';
 const order=['reinforcement-plans','change-scroll','smocze-zyczenie','rozszerzenie-magazynu','buty-odrzutowe','kula-doswiadczenia',
  'wzmocnienie-gildii','smoczy-radar-precyzyjny','umowa-handlarza','magiczna-fasolka','punkty-transmisji','mroczna-chmurka',
- 'lost-enhancement-scroll','lost-change-stone','strona-kapsuly'];
+ 'lost-enhancement-scroll','lost-change-stone','strona-kapsuly',boxItemId];
 
 async function definitions(c,ids){
  return new Map((await c.query(published+"d.kind='item' AND d.definition_id=ANY($1::text[])",[ids])).rows.map(r=>[r.definition_id,r.data]));
@@ -87,9 +90,9 @@ async function extendUpgrade(c,characterId,key,days){
  await queueEffect(c,characterId,key,days*24);
 }
 
-async function grant(c,characterId,definitionId,quantity){
+async function grant(c,characterId,definitionId,quantity,bound=true){
  const {rows:[revision]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
- await add(c,characterId,revision.id,definitionId,quantity,null,true);
+ await add(c,characterId,revision.id,definitionId,quantity,null,bound);
 }
 
 // Wykonuje zakup i zwraca jego nazwę do historii. Cena sprawdzona przed wywołaniem.
@@ -127,7 +130,8 @@ async function deliver(c,characterId,offer,option){
  }
  if(offer.kind==='days'){await grant(c,characterId,option===7?key:key+'-'+option,1);return offer.name+' ('+option+' dni)';}
  const quantity=key==='mroczna-chmurka'?1:option;
- await grant(c,characterId,key,quantity);
+ // Skrzynia ma być handlowa, więc jako jedyna nie jest przypisana do postaci.
+ await grant(c,characterId,key,quantity,key!==boxItemId);
  return offer.name+(quantity>1?' ×'+quantity:'');
 }
 

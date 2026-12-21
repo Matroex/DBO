@@ -9,6 +9,7 @@ import {kiInsert,kiRemove,kiMerge,kiImprove,kiBurn,kiKinds} from './ki-energy.mj
 import {readDashboardMetrics} from '../character/dashboard-metrics.mjs';
 import {itemDefinitionView,itemTooltipView,loadItemViewRules} from './item-view.mjs';
 import {itemCategories} from '../client/item-categories.mjs';
+import {boxItemId,boxCandidates,packCharacter,openCharacterBox,describeBoxes} from '../character/character-box.mjs';
 
 const uuid='[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
 const id=new RegExp('^'+uuid+'$','i');
@@ -19,6 +20,7 @@ const errors=new Map([
  ['Required race','required_race'],['Required level','required_level'],
  ['ki_store_full','ki_store_full'],['ki_socket_taken','ki_socket_taken'],['ki_merge_pair','ki_merge_pair'],['ki_material_missing','ki_material_missing'],['ki_time_full','ki_time_full'],['ki_max_level','ki_max_level'],
  ['orb_waiting_quality','orb_waiting_quality'],['orb_bar_not_full','orb_bar_not_full'],['orb_requirements','orb_requirements'],
+ ...['box_full','box_empty','box_character','box_name_mismatch','box_blocked','box_slot_limit','box_name_taken'].map(code=>[code,code]),
  ['Wrong equipment slot','wrong_slot'],['Wrong item category','wrong_item_category'],['Inventory full','inventory_full'],['Item is bound','item_bound'],['Bag slot occupied','bag_slot_occupied']
 ]);
 const reply=(status,body)=>({status,body});
@@ -57,6 +59,11 @@ async function readAction(req){
  if(action==='move'&&keys===3&&validItem&&Number.isSafeInteger(destination)&&destination>=0&&destination<defaultBagCapacity)
   return {action,itemId,destination};
  if((action==='destroy'||action==='orbUpgrade')&&keys===2&&validItem)return {action,itemId};
+ if(action==='boxCandidates'&&keys===1)return {action};
+ const operation=typeof input.operationId==='string'&&operationPattern.test(input.operationId);
+ if(action==='boxOpen'&&keys===3&&validItem&&operation)return {action,itemId,operationId:input.operationId};
+ if(action==='boxPack'&&keys===5&&validItem&&operation&&isId(input.targetId)&&typeof input.name==='string'&&input.name.length<=64)
+  return {action,itemId,targetId:input.targetId.toLowerCase(),name:input.name,operationId:input.operationId};
  if(action==='orbTransfer'&&keys===3&&validItem&&Object.hasOwn(orbBars,bar))return {action,itemId,bar};
  if(action==='open'&&keys===3&&validItem&&typeof input.operationId==='string'&&operationPattern.test(input.operationId))return {action,itemId,operationId:input.operationId};
  const validSlot=['main','pvp'].includes(set)&&typeof slot==='string'&&/^[a-z0-9_-]{1,64}$/i.test(slot);
@@ -86,6 +93,8 @@ export function inventoryHandler(auth,pool){
     await db.query('COMMIT');
    }
    await db.query(input?'BEGIN':'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+   // Skrzynia zmienia listę postaci konta; blokada konta przed postacią, jak przy tworzeniu i usuwaniu.
+   if(input?.action.startsWith('box'))await db.query('SELECT 1 FROM accounts WHERE id=$1 FOR UPDATE',[account.id]);
    const own=await db.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2'+(input?' FOR UPDATE':''),
     [characterId,account.id]);
    if(!own.rowCount){
@@ -99,6 +108,9 @@ export function inventoryHandler(auth,pool){
     const args={...input,characterId,capacity:defaultBagCapacity};
     if(input.action==='move')await moveBagItem(db,args);
     else if(input.action==='destroy')await destroyBagItem(db,args);
+    else if(input.action==='boxCandidates')receipt=await boxCandidates(db,{...args,accountId:account.id});
+    else if(input.action==='boxPack')receipt=await packCharacter(db,{...args,accountId:account.id});
+    else if(input.action==='boxOpen')receipt=await openCharacterBox(db,{...args,accountId:account.id});
     else if(input.action==='orbTransfer'||input.action==='orbUpgrade')await changeOrb(db,{...args,fame:Number((await readDashboardMetrics(db,characterId)).fame)});
     else if(input.action==='open')receipt=await openUsableItem(db,args);
     else if(input.action==='kiInsert')receipt=await kiInsert(db,args);
@@ -124,7 +136,7 @@ export function inventoryHandler(auth,pool){
    for(const item of items){
     const d=byId.get(item.definition_id);
     if(d){
-     const usable=d.slot==='tytul'||canOpenItem(item.definition_id,usableRules);
+     const usable=d.slot==='tytul'||item.definition_id===boxItemId||canOpenItem(item.definition_id,usableRules);
      item.definition=itemDefinitionView(d,{usable,category:d.category},item);
      const description=shopTooltip(item.definition_id)??item.definition.description;
      item.definition.description=[description,(isBound(item.attributes)||item.definition_id===titleId)?'Przypisano do postaci.':''].filter(Boolean).join(' ');
@@ -134,6 +146,7 @@ export function inventoryHandler(auth,pool){
      if(view)item.view=view;
     }
    }
+   await describeBoxes(db,items);
    await db.query('COMMIT');
    return reply(200,{capacity:defaultBagCapacity,items,...(receipt?{receipt}:{})});
   }catch(error){

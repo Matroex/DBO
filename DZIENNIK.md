@@ -31,6 +31,17 @@ Wzór wpisu:
 - Zrobione: górny pasek pokazuje „Podróż: cel”, czas, wypełnienie i „Anuluj” z potwierdzeniem „Na pewno?” (mustConfirm, wyjątek od gry bez potwierdzeń). Po czasie przylotu pasek znika. Wejście do kwatery gildii jest natychmiastowe: usunięte hqTravelSeconds, travelMs i hqArrival. Na telefonie czas na pasku nie jest już obcinany.
 - Sprawdzone: npm test 692/692, integracyjne guild/guild-hq 8/8, w przeglądarce na kopii bazy (konto testowe): odświeżenie w locie, telefon, anulowanie, wejście do kwatery.
 - Uwaga: lokalna baza ma migrację 182_thunder_mountain_crown, której nie ma w Enginev3, więc silnik z Enginev3 na niej nie wystartuje.
+## 2026-12-21 — Claude — [15e] pakowanie usuwa pocztę i znajomych
+- Gałąź: task/skrzynia-postaci-15e, commit z tym wpisem; niescalone, niewypchnięte.
+- Decyzja użytkownika: przy pakowaniu usuwamy pocztę i znajomych postaci (wpis niżej o tym „do decyzji” jest nieaktualny); pozostałe rozstrzygnięcia zostają.
+- Zrobione: kasowane są odebrane wiadomości, znajomi i zaproszenia po obu stronach; wysłane zostają u adresatów bez powiązania z postacią. Nieodebrany załącznik blokuje pakowanie.
+- Sprawdzone: 691 testów jednostkowych, test skrzyni i 6 testów bazy na świeżej bazie w Dockerze. Dodatkowe zdanie w oknie pakowania nie było oglądane w przeglądarce.
+
+## 2026-12-21 — Claude — Skrzynia Postaci (task [15e])
+- Gałąź: task/skrzynia-postaci-15e (od c2d1714), commit z tym wpisem; niescalone, niewypchnięte, serwer online bez zmian, lokalna gra nie przebudowana.
+- Zrobione: skrzynia w Sklepie Premium (999 Zeni), pakowanie z przepisaniem nicku i blokadami, dymek i podgląd, sprzedaż na targu, otwieranie na dowolnym koncie. Spakowana postać ma `deleted_at` + `packed_box` (klucz w attributes skrzyni), więc dotychczasowe filtry ją pomijają. Migracja **183** (182 zajęta w scal). Usunięcie postaci trzymającej pełną skrzynię jest zablokowane; `delete-account` uwzględnia skrzynie.
+- Sprawdzone: 691 testów jednostkowych, test/character-box-db.integration.mjs (kopia i świeża baza) i 10 testów bazy; w przeglądarce na kopii: zakup, pakowanie, dymek, podgląd, otwarcie, targ.
+- Zostało / uwagi: do decyzji — poczta i znajomi idą z postacią do kupującego; Smocze Kule i zapis na turniej blokują pakowanie; ten sam nick na koncie docelowym blokuje otwarcie. **ChatGPT: ikona `assets/items/skrzynia-postaci.png` — na razie pożyczona turniej-skrzynka-duza.** Nowe zapytania o postacie bez filtra konta muszą dalej dodawać `deleted_at IS NULL`.
 
 ## 2026-12-21 — ChatGPT — Dzwoneczek Mistrza Popo i grafiki kreatora
 - Enginev3. Razem ze 100 grafikami kreatora dodano docelową ikonę dzwonek-mistrza-popo.png i wersję WebP. Nazwa, zadania i drop bez zmian.

@@ -1,6 +1,7 @@
 import {loadMarketRules} from '../content/market-rules.mjs';
 import {changeMarket,contractCommission} from './market.mjs';
 import {isBound} from '../inventory/repository.mjs';
+import {describeBoxes} from './character-box.mjs';
 import {itemTooltipView,loadItemViewRules,itemDefinitionView} from '../inventory/item-view.mjs';
 const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/market(?:\/(\d{1,7}))?$/i;
 export async function marketView(pool,accountId,id,page=1){
@@ -27,6 +28,7 @@ export async function marketView(pool,accountId,id,page=1){
    row.definition=itemDefinitionView(d,{},row);
    const view=itemTooltipView(viewRules,row,d);if(view)row.view=view;
   }
+  await describeBoxes(c,[...offers,...ownOffers,...history,...sellableItems]);
   await c.query('COMMIT');return {rules,offers,ownOffers,history,items:sellableItems,gold:wallet?.balance??'0',total:count.total,page,pageSize:20};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }

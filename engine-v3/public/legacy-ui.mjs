@@ -103,7 +103,7 @@ const smithExtras=new Set(['george','george-plus','high-tower-chest']);
 const gearSlots=new Set(['bron','zbroja','opaska','pas','rekawice','kolczyki','pierscien','naszyjnik','buty']);
 // Przedmioty z opcją „Otwórz”/„Użyj”/„Odblokuj”: fasolki się używa, skrzynie, sakwy i torebki otwiera, tytuły odblokowuje.
 export const isOpenable=row=>!!row.definition?.usable||(!['smocze-zyczenie','ki-siphon'].includes(row.definition_id)&&row.definition?.slot==='uzytkowy');
-export const useVerb=row=>['podreczny-smoczy-radar','wzmocniony-radar','esencja-zenkai','sakiewka-mr-satana','kadzidlo-mistrza-roshi'].includes(row.definition_id)||row.definition_id==='miniaturowe-smocze-kule'||String(row.definition_id).startsWith('zen-bean-')?'Użyj':row.definition?.slot==='tytul'?'Odblokuj':'Otwórz';
+export const useVerb=row=>['podreczny-smoczy-radar','wzmocniony-radar','esencja-zenkai','sakiewka-mr-satana','kadzidlo-mistrza-roshi'].includes(row.definition_id)||row.definition_id==='miniaturowe-smocze-kule'||row.definition_id==='skrzynia-postaci'&&!row.box||String(row.definition_id).startsWith('zen-bean-')?'Użyj':row.definition?.slot==='tytul'?'Odblokuj':'Otwórz';
 export function itemArtMarkup(row){
  const d=row?.definition??row??{},src=artSource(d.slot==='energia-ki'&&row?.quality_id?kiImage(d.image,row.quality_id):d.image);
  const extra=row?.definition_id==='starter-black-boots'?' dbi-white-boots-art':row?.definition_id==='starter-blue-kimono'?' dbi-white-kimono-art':'';
@@ -126,6 +126,16 @@ function baseLines(view){
   ...baseBonusLines(view.stats??{},displayNumber,{skip:signs.map(b=>b.key)})].map(t=>`<div class="tip-base">${esc(t)}</div>`);
 }
 const isMaterialSlot=slot=>slot==='materiał'||slot==='quest'||slot==='uzytkowy';
+// Opis postaci zamkniętej w Skrzyni Postaci (liczy serwer).
+const boxStats=[['strength','Siła'],['speed','Szybkość'],['endurance','Wytrzymałość'],['intelligence','Inteligencja'],['ki','KI']];
+export function boxLines(box){
+ const num=v=>Number(v??0).toLocaleString('pl-PL');
+ return [box.name+' · '+box.race+' · poziom '+box.level,
+  ...boxStats.map(([key,label])=>label+': '+num(box.stats[key])),
+  'Założone przedmioty: '+box.worn.length,'Plecak: '+num(box.bagCells)+' / '+num(box.bagCapacity),
+  'Złoto: '+num(box.wallets.gold),'Zeni: '+num(box.wallets.zeni),'Smocze Monety: '+num(box.wallets.dragon_coin),
+  'Poziom Kuli: '+(box.orbLevel??'brak'),'Tytuły: '+box.titles].map(t=>'<div>'+esc(t)+'</div>').join('');
+}
 export function tooltipMarkup(row,{level=1}={}){
  const d=row.definition??{},qi=qualityIndex(row.quality_id),q=QUALITY[qi],view=row.view;
  if(d.slot==='energia-ki'){
@@ -134,6 +144,7 @@ export function tooltipMarkup(row,{level=1}={}){
   const time=ki?.timeMs==null?'':'<span>Pozostało: '+(minutes>=60?Math.floor(minutes/60)+' godz. '+minutes%60+' min':minutes+' min')+'</span>';
   return `<div class="tip-name quality-text-${qi}">${esc(d.name)}${ki?.level?' +'+ki.level:''}</div><div class="tip-icon">${itemArtMarkup(row)}</div><div class="tip-stats">${(ki?.lines??[]).map(l=>'<div>'+esc(l)+'</div>').join('')}</div><div class="tip-bottom">${time}<span>${esc(d.name)}</span><strong class="quality-text-${qi}">${q.toUpperCase()}</strong></div>`;
  }
+ if(row.box)return `<div class="tip-name quality-text-${qi}">${esc(d.name)} (zapakowana)</div><div class="tip-icon">${itemArtMarkup(row)}</div><div class="tip-stats">${boxLines(row.box)}</div>`;
  const categories=(d.categories??[]).map(id=>itemCategoryLabels[id]).filter(Boolean);
  const categoryLine=categories.length?'<div class="tip-level">'+esc(categories.join(' / '))+'</div>':'';
  const usable=!!d.usable||d.slot==='uzytkowy'||d.slot==='tytul';
@@ -194,7 +205,7 @@ export function bindTooltip(element,row,context=()=>({})){
  element.addEventListener('mouseleave',()=>document.getElementById('itemTooltip')?.setAttribute('hidden',''));
 }
 // Menu prawego przycisku (itemActions w main): Otwórz/Użyj dla przedmiotów użytkowych oraz Zniszcz.
-export function itemActions(event,row,{open,destroy,equip,unequip,upgrade}){
+export function itemActions(event,row,{open,destroy,equip,unequip,upgrade,preview}){
  event.preventDefault();hideItemPopups();
  const d=row.definition??{};
  const menu=document.createElement('div');menu.id='itemActions';menu.className='item-actions';
@@ -203,6 +214,7 @@ export function itemActions(event,row,{open,destroy,equip,unequip,upgrade}){
  if(equip){const b=document.createElement('button');b.type='button';b.dataset.action='equip';b.textContent='Załóż';b.onclick=()=>{hideItemPopups();equip(row);};menu.append(b);}
  if(unequip){const b=document.createElement('button');b.type='button';b.dataset.action='unequip';b.textContent='Zdejmij';b.onclick=()=>{hideItemPopups();unequip(row);};menu.append(b);}
  if(isOpenable(row)&&open){const b=document.createElement('button');b.type='button';b.dataset.action='open';b.textContent=useVerb(row);b.onclick=()=>{hideItemPopups();open(row);};menu.append(b);}
+if(preview){const b=document.createElement('button');b.type='button';b.dataset.action='preview';b.textContent='Podgląd';b.onclick=()=>{hideItemPopups();preview(row);};menu.append(b);}
  if(upgrade){const b=document.createElement('button');b.type='button';b.dataset.action='upgrade';b.textContent='Ulepsz';b.onclick=()=>{hideItemPopups();upgrade(row);};menu.append(b);}
  if(destroy){const b=document.createElement('button');b.type='button';b.dataset.action='destroy';b.textContent='Zniszcz';b.onclick=()=>{hideItemPopups();destroy(row);};menu.append(b);}
  document.body.append(menu);positionPopup(menu,event.clientX,event.clientY);

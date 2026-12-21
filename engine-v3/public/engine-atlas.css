@@ -5686,3 +5686,9 @@ body .item-tooltip,body .item-actions{z-index:2147482000}
 .wallet-coin.premium-open{cursor:pointer}
 .store-panel .inv-tab.locked,.capsule-window .inv-cell.locked{filter:grayscale(1);opacity:.4}
 .store-panel .inv-grid.locked{filter:grayscale(1);opacity:.45}
+.char-box{width:min(640px,calc(100% - 24px))}
+.char-box input{margin:0 8px 0 0;padding:8px 10px;color:#fff4e6;background:#0b1727;border:1px solid #667f9b;border-radius:6px}
+.char-box .box-worn{display:flex;flex-wrap:wrap;gap:8px}
+.char-box .box-worn .inv-cell{width:56px;height:56px;padding:0}
+.char-box .box-worn .inv-cell{position:relative;overflow:hidden}
+.char-box .box-worn .inv-cell img{position:absolute;inset:4px;width:calc(100% - 8px);height:calc(100% - 8px);max-width:none;object-fit:contain;transform:none}

@@ -2,6 +2,7 @@ import {randomUUID} from 'node:crypto';
 import {changeWallet} from '../economy/wallet.mjs';
 import {starterWorldPosition} from '../battle/world-starter-position.mjs';
 import {readDashboardMetrics} from './dashboard-metrics.mjs';
+import {holdsPackedBox} from './character-box.mjs';
 import {experienceProgress,validateExperienceRules} from '../../dist/domain/progression.js';
 import {validateStarterRules} from '../../dist/domain/content.js';
 import {baseVitals,validateVitalRules} from '../../dist/domain/vitals.js';
@@ -87,6 +88,7 @@ export class CharacterService {
    if(confirmName!==character.name)throw Error('name_mismatch');
    const led=await db.query('SELECT 1 FROM guilds g JOIN guild_members m ON m.guild_id=g.id WHERE g.leader_id=$1 AND m.character_id<>$1 LIMIT 1',[id]);
    if(led.rowCount)throw Error('guild_leader');
+   if(await holdsPackedBox(db,id))throw Error('holds_character_box');
    await detachCharacter(db,accountId,id);
    await db.query('COMMIT');return {deleted:true};
   }catch(error){await db.query('ROLLBACK');throw error;}finally{db.release();}

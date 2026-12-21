@@ -32,7 +32,7 @@ export function characterHandler(auth,characters){
    if(deleting){
     if(e.message==='not_found')return reply(404,{error:'not_found'});
     if(e.message==='invalid_request')return reply(400,{error:'invalid_request'});
-    if(['name_mismatch','guild_leader'].includes(e.message))return reply(409,{error:e.message});
+    if(['name_mismatch','guild_leader','holds_character_box'].includes(e.message))return reply(409,{error:e.message});
    }
    if(buying){
     if(e.message==='not_found')return reply(404,{error:'not_found'});
