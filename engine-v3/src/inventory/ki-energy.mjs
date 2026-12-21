@@ -94,10 +94,10 @@ export async function assertKiRoom(c,characterId,definitionId,quality){
  const {rows:[r]}=await c.query('SELECT count(*)::int AS n FROM inventory_items WHERE character_id=$1 AND definition_id=$2 AND quality_id=$3 AND bag_slot IS NULL AND equipment_slot IS NULL',[characterId,definitionId,quality]);
  if(r.n>=kiStoreSize)throw Error('ki_store_full');
 }
-export async function insertKi(c,characterId,{definitionId,quality,level=0,attributes}){
+export async function insertKi(c,characterId,{definitionId,quality,level=0,attributes,bound=false}){
  await assertKiRoom(c,characterId,definitionId,quality);
  const {rows:[row]}=await c.query('INSERT INTO inventory_items(character_id,definition_id,quality_id,upgrade_level,quantity,attributes) VALUES($1,$2,$3,$4,1,$5::jsonb) RETURNING id,bag_slot,quantity',
-  [characterId,definitionId,quality,level,JSON.stringify(attributes??rollKi(kiKindOf(definitionId),quality))]);
+  [characterId,definitionId,quality,level,JSON.stringify({...(attributes??rollKi(kiKindOf(definitionId),quality)),...(bound&&{dragonBound:true})})]);
  return row;
 }
 // Energie z innych źródeł (łup, poczta, depozyt, stare wiersze w plecaku) przenoszą się do ekwipunku energii i dostają bonusy.
@@ -108,7 +108,7 @@ export async function settleKiItems(c,characterId){
   const key=kiKindOf(row.definition_id);
   const keep=row.attributes?.bonuses?row.attributes:{...row.attributes,...rollKi(key,row.quality_id)};
   await c.query('UPDATE inventory_items SET bag_slot=NULL,quantity=1,attributes=$2::jsonb WHERE id=$1',[row.id,JSON.stringify(keep)]);
-  for(let i=1;i<Number(row.quantity);i++)await c.query('INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,attributes) VALUES($1,$2,$3,1,$4::jsonb)',[characterId,row.definition_id,row.quality_id,JSON.stringify(rollKi(key,row.quality_id))]);
+  for(let i=1;i<Number(row.quantity);i++)await c.query('INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,attributes) VALUES($1,$2,$3,1,$4::jsonb)',[characterId,row.definition_id,row.quality_id,JSON.stringify({...rollKi(key,row.quality_id),...(row.attributes?.dragonBound&&{dragonBound:true})})]);
  }
 }
 
@@ -125,7 +125,7 @@ async function ownedOrb(c,characterId,orbId){
 const saveWheel=(c,orbId,wheel)=>c.query("UPDATE inventory_items SET attributes=jsonb_set(attributes,'{wheel}',$2::jsonb) WHERE id=$1",[orbId,JSON.stringify(wheel)]);
 // Zużywa jedną sztukę materiału z plecaka.
 async function spend(c,characterId,definitionId){
- const {rows:[row]}=await c.query('SELECT id,quantity FROM inventory_items WHERE character_id=$1 AND definition_id=$2 AND bag_slot IS NOT NULL ORDER BY bag_slot LIMIT 1 FOR UPDATE',[characterId,definitionId]);
+ const {rows:[row]}=await c.query("SELECT id,quantity,attributes FROM inventory_items WHERE character_id=$1 AND definition_id=$2 AND bag_slot IS NOT NULL ORDER BY attributes ? 'dragonBound',bag_slot LIMIT 1 FOR UPDATE",[characterId,definitionId]);
  if(!row)throw Error('ki_material_missing');
  if(BigInt(row.quantity)===1n)await c.query('DELETE FROM inventory_items WHERE id=$1',[row.id]);
  else await c.query('UPDATE inventory_items SET quantity=quantity-1 WHERE id=$1',[row.id]);
@@ -160,7 +160,8 @@ export async function kiMerge(c,{characterId,itemId,otherId},random=randomInt){
  await assertKiRoom(c,characterId,a.definition_id,kiQualities[q+1]);
  const success=roll(random,kiMergeChancePct);
  await c.query('DELETE FROM inventory_items WHERE id=ANY($1::uuid[])',[[a.id,other.id]]);
- const row=await insertKi(c,characterId,{definitionId:a.definition_id,quality:kiQualities[success?q+1:q]});
+ const bound=!!(a.attributes?.dragonBound||other.attributes?.dragonBound);
+ const row=await insertKi(c,characterId,{definitionId:a.definition_id,quality:kiQualities[success?q+1:q],bound});
  return {kiAction:'merge',success,itemId:row.id};
 }
 // Ulepszenie (Cząstka czystej KI) albo wydłużenie (Nasycenie KI) energii z ekwipunku lub z koła.
@@ -192,7 +193,7 @@ export async function kiImprove(c,{characterId,itemId,orbId,kind:key,material},r
 export async function kiBurn(c,{characterId,itemId},grantRemnants){
  const item=await storedKi(c,characterId,itemId),amount=kiRemnants[kiQualityIndex(item.quality_id)];
  await c.query('DELETE FROM inventory_items WHERE id=$1',[item.id]);
- await grantRemnants(c,characterId,amount);
+ await grantRemnants(c,characterId,amount,!!item.attributes?.dragonBound);
  return {kiAction:'burn',success:true,amount};
 }
 

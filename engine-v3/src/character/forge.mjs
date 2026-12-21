@@ -33,10 +33,11 @@ export class ForgeService extends ShopService{
     const {rows:[revision]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
     const {rows:[def]}=await c.query(published+"d.kind='item' AND d.definition_id=$1",[target]);
     if(!def)throw Error('item_unavailable');
-    try{await consumeMaterials(c,characterId,null,[{id:source,count:cost.dust}]);}
+    let bound;
+    try{bound=await consumeMaterials(c,characterId,null,[{id:source,count:cost.dust}]);}
     catch(e){throw e.message==='Insufficient upgrade materials'?Error('not_enough_dust'):e;}
     if(cost.gold>0n)await changeWallet(c,{characterId,currencyId:'gold',delta:-cost.gold,operationId,reason:'dust_exchange:'+target});
-    await grantItem(c,{characterId,revisionId:revision.id,definitionId:target,qualityId:qualityOf(def.data),quantity,capacity:defaultBagCapacity});
+    await grantItem(c,{characterId,revisionId:revision.id,definitionId:target,qualityId:qualityOf(def.data),quantity,capacity:defaultBagCapacity,bound});
    });
    return this.view(c,characterId,shop);
   });

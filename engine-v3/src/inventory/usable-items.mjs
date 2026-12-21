@@ -50,10 +50,9 @@ export async function add(c,characterId,revisionId,definitionId,quantity,preferr
  }
  if(preferred!==null){
   const slot=await nextBagCell(c,{characterId,revisionId,slot:data.slot,preferred});
-  await c.query('INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,bag_slot) VALUES($1,$2,$3,$4,$5)',[characterId,definitionId,qualityId,quantity,slot]);return;
+  await c.query('INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,bag_slot,attributes) VALUES($1,$2,$3,$4,$5,$6::jsonb)',[characterId,definitionId,qualityId,quantity,slot,bound?'{"dragonBound":true}':'{}']);return;
  }
- const granted=await grantItem(c,{characterId,revisionId,definitionId,qualityId,quantity,capacity:defaultBagCapacity});
- if(bound)await c.query('UPDATE inventory_items SET attributes=$2::jsonb WHERE id=ANY($1::uuid[])',[granted.map(r=>r.id),JSON.stringify({dragonBound:true})]);
+ await grantItem(c,{characterId,revisionId,definitionId,qualityId,quantity,capacity:defaultBagCapacity,bound});
 }
 async function applyIdleBean(c,{characterId,color,revisionId}){
  if((await c.query("SELECT 1 FROM active_world_battles WHERE character_id=$1 AND status='running'",[characterId])).rowCount)throw Error('zen_battle_active');

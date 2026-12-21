@@ -23,6 +23,7 @@ test('daily reward transactions are owner-only and idempotent across concurrent 
   assert.equal(final.completePoints,1);assert.equal(final.displayTarget,30);assert.equal(final.tasks[0].reward.items[0].itemId,'smith-symbol');
   assert.equal(final.points,'1');assert.equal(final.coins,'3');assert.ok(final.tasks.every(t=>t.claimed));
   assert.equal((await pool.query("SELECT sum(quantity)::text AS n FROM inventory_items WHERE character_id=$1 AND definition_id='smith-symbol'",[hero.id])).rows[0].n,'3');
+  assert.equal((await pool.query("SELECT count(*)::int AS n FROM inventory_items WHERE character_id=$1 AND definition_id='smith-symbol' AND attributes->>'dragonBound' IS NULL",[hero.id])).rows[0].n,0);
   const c2=await pool.connect();try{
    await c2.query('BEGIN');
    const day='2001-02-03',rules=legacyDailyRules();rules.tasks[0].goals.kills=99;rules.tasks[0].reward.coins=7;

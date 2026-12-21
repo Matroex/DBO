@@ -90,12 +90,12 @@ export function attemptCraft(pool,input){
    const debit=await changeWallet(db,{characterId,currencyId:recipe.currency??'gold',delta:-BigInt(recipe.gold),operationId,reason:'equipment_craft'});
    if(debit.replayed)throw Error('Upgrade operation conflict');
   }
-  await consumeMaterials(db,characterId,null,recipe.materials);
+  const bound=await consumeMaterials(db,characterId,null,recipe.materials);
   const success=randomInt(1_000_000_000)/10_000_000<recipe.chance;
   const definitionId=success?recipe.outputs[randomInt(recipe.outputs.length)]:null;
   const award=await recordSmithExperience(db,{characterId,operationId,kind:'craft',tier:recipe.level,success,revisionId});
   if(award.replayed)throw Error('Upgrade operation conflict');
-  const result={success,definitionId,name:definitionId?items.get(definitionId).name:null,experienceGained:award.gained};
+  const result={success,definitionId,name:definitionId?items.get(definitionId).name:null,experienceGained:award.gained,...(bound&&{bound})};
   await db.query('INSERT INTO craft_attempts(character_id,operation_id,revision_id,recipe_id,status,result) VALUES($1,$2,$3,$4,$5,$6)',
    [characterId,operationId,revisionId,recipeId,success?'pending':'failed',JSON.stringify(result)]);
   return result;
@@ -111,7 +111,7 @@ export function finishCraft(pool,input){
   if(row.status===status)return {status,itemId:row.delivered_item_id};
   if(row.status!=='pending')throw Error('Upgrade operation conflict');
   const itemId=action==='claim'?(await grantItem(db,{characterId,revisionId:row.revision_id,
-   definitionId:row.result.definitionId,qualityId:'common',capacity:defaultBagCapacity}))[0].id:null;
+   definitionId:row.result.definitionId,qualityId:'common',capacity:defaultBagCapacity,bound:!!row.result.bound}))[0].id:null;
   await db.query('UPDATE craft_attempts SET status=$3,delivered_item_id=$4 WHERE character_id=$1 AND operation_id=$2',
    [characterId,operationId,status,itemId]);
   return {status,itemId};

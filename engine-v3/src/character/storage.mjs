@@ -6,7 +6,7 @@ import {emptyStorageRules,validateStorageRules,capsuleSlots,capsuleItemId,wareho
 import {hasEffect,warehouseExtraId} from './premium-effects.mjs';
 import {changeWallet} from '../economy/wallet.mjs';
 import {consumeMaterials} from '../inventory/upgrade.mjs';
-import {grantItem,restackBag,stackKey,defaultBagCapacity} from '../inventory/repository.mjs';
+import {isBound,grantItem,restackBag,stackKey,defaultBagCapacity} from '../inventory/repository.mjs';
 import {bagOccupancy,fitsBag,allocateBagCells,isTallItem} from '../client/inventory-view.mjs';
 import {itemDefinitionView,itemTooltipView,loadItemViewRules} from '../inventory/item-view.mjs';
 
@@ -46,6 +46,7 @@ async function shown(c,rows){
  const viewRules=await loadItemViewRules(c);
  return rows.map(({definition:d,cell,...row})=>{
   const item={...row,bag_slot:cell,quantity:String(row.quantity),definition:itemDefinitionView(d,{name:d.name??row.definition_id},row)};
+  if(isBound(row.attributes))item.definition.description=[item.definition.description,'Przypisano do postaci.'].filter(Boolean).join(' ');
   const view=d.slot?itemTooltipView(viewRules,item,d):null;if(view)item.view=view;
   return item;
  });
@@ -66,7 +67,8 @@ export async function moveStored(c,{characterId,box,owner,capacity,locked=[],fro
  if(!item)throw Error('item_unavailable');
  if(from===box&&box==='warehouse'&&item.cell>=capacity)throw Error('warehouse_page_locked');
  const stack=source.filter(row=>row.cell===item.cell),ids=stack.map(row=>row.id);
- if(to!=='bag'&&stack.some(row=>row.attributes?.dragonBound||!tradeable(row.definition_id,row.definition)))throw Error('item_bound');
+ // Przypisane wolno włożyć do kapsuły (należy do postaci), ale nie do magazynu konta.
+ if(to!=='bag'&&stack.some(row=>to==='warehouse'&&isBound(row.attributes)||!tradeable(row.definition_id,row.definition)))throw Error('item_bound');
  const target=from===to?source.filter(row=>row.cell!==item.cell):await rowsIn(c,to,characterId,owner);
  let goal;
  try{goal=placeStack(target,item,cell,to==='bag'?defaultBagCapacity:capacity,to==='bag'?[]:locked);}

@@ -40,17 +40,19 @@ export async function walletBalances(db,characterId){
 export async function consumeMaterials(db,characterId,itemId,materials){
  const costs=new Map();
  for(const {id,count} of materials)costs.set(id,(costs.get(id)??0n)+BigInt(count));
- if(!costs.size)return;
+ if(!costs.size)return false;
  const {rows}=await db.query(
-  'SELECT id,definition_id,quantity FROM inventory_items WHERE character_id=$1 AND id IS DISTINCT FROM $2 AND bag_slot IS NOT NULL AND definition_id=ANY($3::text[]) ORDER BY bag_slot DESC FOR UPDATE',
+  "SELECT id,definition_id,quantity,attributes FROM inventory_items WHERE character_id=$1 AND id IS DISTINCT FROM $2 AND bag_slot IS NOT NULL AND definition_id=ANY($3::text[]) ORDER BY attributes ? 'dragonBound',bag_slot DESC FOR UPDATE",
   [characterId,itemId,[...costs.keys()]]);
  const deductions=[];
+ let bound=false;
  for(const row of rows){
   const remaining=costs.get(row.definition_id);
   const quantity=BigInt(row.quantity);
   const consumed=remaining<quantity?remaining:quantity;
   if(!consumed)continue;
   deductions.push([row.id,quantity-consumed]);
+  bound||=!!row.attributes?.dragonBound;
   costs.set(row.definition_id,remaining-consumed);
  }
  if([...costs.values()].some(count=>count>0n))throw Error('Insufficient upgrade materials');
@@ -58,6 +60,8 @@ export async function consumeMaterials(db,characterId,itemId,materials){
   if(left)await db.query('UPDATE inventory_items SET quantity=$2 WHERE id=$1',[id,left.toString()]);
   else await db.query('DELETE FROM inventory_items WHERE id=$1',[id]);
  }
+ // Czy zeszła jakaś przypisana sztuka: wytworzony z niej przedmiot też jest przypisany.
+ return bound;
 }
 
 async function loadContext(db,characterId,race,bonuses){

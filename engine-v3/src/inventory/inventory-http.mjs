@@ -2,7 +2,7 @@ import {shopTooltip,titleId} from '../character/dragon-shop.mjs';
 import {loadUsableRules} from '../content/usable-rules.mjs';
 import {openUsableItem,canOpenItem,operationPattern} from './usable-items.mjs';
 import {settleSpiritJob} from '../character/spirit-session.mjs';
-import {defaultBagCapacity,listInventory,moveBagItem,destroyBagItem,restackBag,grantItem} from './repository.mjs';
+import {defaultBagCapacity,listInventory,moveBagItem,destroyBagItem,restackBag,grantItem,isBound} from './repository.mjs';
 import {equipItem,unequipItem} from './equipment.mjs';
 import {changeOrb,orbView,orbBars} from './ki-orb.mjs';
 import {kiInsert,kiRemove,kiMerge,kiImprove,kiBurn,kiKinds} from './ki-energy.mjs';
@@ -23,9 +23,9 @@ const errors=new Map([
 ]);
 const reply=(status,body)=>({status,body});
 
-async function grantRemnants(c,characterId,quantity){
+async function grantRemnants(c,characterId,quantity,bound){
  const {rows:[revision]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
- await grantItem(c,{characterId,revisionId:revision.id,definitionId:'ki-remnants',qualityId:'common',quantity,capacity:defaultBagCapacity});
+ await grantItem(c,{characterId,revisionId:revision.id,definitionId:'ki-remnants',qualityId:'common',quantity,capacity:defaultBagCapacity,bound});
 }
 const isId=value=>typeof value==='string'&&id.test(value);
 // Akcje energii KI: energia z ekwipunku (itemId) albo z koła (orbId + kind).
@@ -127,7 +127,7 @@ export function inventoryHandler(auth,pool){
      const usable=d.slot==='tytul'||canOpenItem(item.definition_id,usableRules);
      item.definition=itemDefinitionView(d,{usable,category:d.category},item);
      const description=shopTooltip(item.definition_id)??item.definition.description;
-     item.definition.description=[description,(item.attributes?.dragonBound||item.definition_id===titleId)?'Przypisano do postaci.':''].filter(Boolean).join(' ');
+     item.definition.description=[description,(isBound(item.attributes)||item.definition_id===titleId)?'Przypisano do postaci.':''].filter(Boolean).join(' ');
      item.definition.categories=itemCategories(item.definition_id,item.definition);
      if(d.slot==='energia')item.orb=orbView(item,fame);
      const view=itemTooltipView(rules,item,d);
