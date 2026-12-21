@@ -22,6 +22,11 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-21 — Claude — scalenie [19], [12] i [15] do Enginev3
+- Gałąź i commit: Enginev3 (lokalnie, niewypchnięte), 3d64ef7.
+- Scalone: task/kreator-map-19, task/pule-pvp-zagubiony-zwoj, task/sklep-zeni. Konflikty tylko w dzienniku i liście testów CI.
+- Sprawdzone: npm test 680/680; testy bazy przechodzą poza starter-journey i creator-release, które padają tak samo na 8ca0c10. Migracje 170, 171, 179 sprawdzone na kopii bazy. Lokalna gra przebudowana z kopii C:\Users\mateu\dbo-wt\scal (grafiki są czytane stamtąd, nie usuwać). W grze nie klikane. Serwer online bez zmian.
+
 ## 2026-12-21 — Claude — kreator map: nowe obiekty, NPC i grupy ludzi (task [19])
 - Gałąź i commit: task/kreator-map-19 (od Enginev3 8ca0c10), commit z tym wpisem; niescalone, niewypchnięte, serwer online bez zmian.
 - Zrobione: przeniesiony sam commit 1145fcd z task/d (bez dymka i podróży): 32 obiekty (m.in. Góra z piorunami), 60 NPC i 8 grup ludzi z tymczasowymi grafikami.
