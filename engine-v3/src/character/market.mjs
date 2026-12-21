@@ -2,12 +2,15 @@ import {loadMarketRules,marketCommission} from '../content/market-rules.mjs';
 import {createHash} from 'node:crypto';
 import {nextBagCell} from '../inventory/repository.mjs';
 import {kiTradeable,assertKiRoom} from '../inventory/ki-energy.mjs';
+import {hasEffect} from './premium-effects.mjs';
 import {changeWallet} from '../economy/wallet.mjs';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const validId=v=>typeof v==='string'&&uuid.test(v);
 export const tradeable=(id,d)=>!!d&&id!=='kapsula-cc'&&!id.startsWith('quest-')&&!['quest','questitem','fabularny'].includes(String(d.slot).toLowerCase())&&!d.questItem&&d.tradeable!==false;
 // Energie KI są handlowe od jakości epickiej (definicja ma tradeable:false, bo niższych nie wolno).
 const sellable=(id,d,quality)=>d?.slot==='energia-ki'?kiTradeable(quality):tradeable(id,d);
+// Umowa z Handlarzem: prowizja od wystawienia o połowę mniejsza.
+export const contractCommission=async(c,characterId,bps)=>await hasEffect(c,characterId,'umowa-handlarza')?Math.floor(bps/2):bps;
 export async function changeMarket(pool,accountId,characterId,input){
  if(!validId(characterId)||!input||!['list','buy','cancel'].includes(input.action)||!validId(input.operationId)||!validId(input.action==='list'?input.itemId:input.offerId))throw Error('invalid_request');
  characterId=characterId.toLowerCase();
@@ -28,7 +31,7 @@ export async function changeMarket(pool,accountId,characterId,input){
   if(previous){if(previous.request_hash!==hash)throw Error('operation_conflict');await c.query('COMMIT');return {...previous.result,replayed:true};}
   let result;
   if(listing){
-   const rules=await loadMarketRules(c);
+   const base=await loadMarketRules(c),rules={...base,commissionBps:await contractCommission(c,characterId,base.commissionBps)};
    if(input.expectedCommissionBps!==undefined&&input.expectedCommissionBps!==rules.commissionBps)throw Error('market_commission_conflict');
    if(input.quantity>rules.maxQuantity||input.price>rules.maxPrice)throw Error('market_listing_limit');
    const {rows:[item]}=await c.query("SELECT i.*,d.data FROM inventory_items i JOIN content_revisions r ON r.status='published' JOIN content_definitions d ON d.revision_id=r.id AND d.kind='item' AND d.definition_id=i.definition_id WHERE i.id=$1 AND i.character_id=$2 AND i.equipment_slot IS NULL AND (i.bag_slot IS NOT NULL OR d.data->>'slot'='energia-ki') FOR UPDATE OF i",[input.itemId,characterId]);

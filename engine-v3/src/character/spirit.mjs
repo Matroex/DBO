@@ -26,7 +26,7 @@ export function spiritProgressView(state,rules=legacySpiritRules){
  const required=state.level===36?null:rules.requirements[state.level-1];
  return {required,remaining:required===null?0:Math.max(0,required-state.points),maxLevel:36};
 }
-export function spiritMinute(state,{signChancePct=0,earnChancePct=0,extraPointChancePct=0,random=Math.random,rules=legacySpiritRules}={}){
+export function spiritMinute(state,{signChancePct=0,earnChancePct=0,extraPointChancePct=0,random=Math.random,rules=legacySpiritRules,premium=false}={}){
  rules=validateSpiritRules(rules);
  const level=state.level,points=Number(state.points);
  if(!Number.isInteger(level)||level<1||level>36||!Number.isFinite(points)||points<0)throw Error('invalid_spirit_state');
@@ -35,9 +35,11 @@ export function spiritMinute(state,{signChancePct=0,earnChancePct=0,extraPointCh
  const roll=()=>{const n=random();if(!Number.isFinite(n)||n<0||n>=1)throw Error('invalid_random');return n;};
  if(level===36)return {state:{...next,points:0},advances};
  const chance=Math.min(1,Math.max(rules.minimumChancePct/100,rules.initialChancePct/100-(level-1)*rules.chanceLossPerLevelPct/100)+(signChancePct+earnChancePct)/100);
- if(roll()<chance){
-  next.points+=rules.basePoints+rules.progressRankPoints*next.bonuses.progress;
-  if(extraPointChancePct>0&&roll()*100<extraPointChancePct)next.points++;
+ // Ulepszenie za Zeni: dwa losowania na minutę i podwójne punkty za każde trafione.
+ for(let attempt=0;attempt<(premium?2:1);attempt++)if(roll()<chance){
+  let gained=rules.basePoints+rules.progressRankPoints*next.bonuses.progress;
+  if(extraPointChancePct>0&&roll()*100<extraPointChancePct)gained++;
+  next.points+=premium?gained*2:gained;
   while(next.level<36&&next.points>=rules.requirements[next.level-1]){
    next.points-=rules.requirements[next.level-1];next.level++;
    const pool=next.level===2?['stats']:spiritKeys.filter(k=>next.bonuses[k]<5);

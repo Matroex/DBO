@@ -41,6 +41,13 @@ Wzór wpisu:
 - Pliki: assets/forms, assets/techniques, engine-v3/public/play.mjs i world-forms.mjs, src/server.mjs, src/character/transformations.mjs, test/race-sprites.test.mjs.
 - Sprawdzone: npm test, Edge na module gry z symulowanym odblokowaniem, 64 klatki ruchu i 16 próbek animacji.
 - Uwagi: bez publikacji nowych technik i zmian w balansie. Przed fabularnym odblokowaniem dodać kontrolę rasy po stronie serwera. Kaioken zachowuje dotychczasowe odblokowanie.
+## 2026-12-21 — Claude — Sklep Premium za Zeni [15]
+- Gałąź i commit: task/sklep-zeni (od Enginev3 ae8d189), commit z tym wpisem; niescalone, niewypchnięte.
+- Zrobione: okno po kliknięciu w Zeni (Pakiet Startowy, Rozgrywka, Ulepszenia, historia; zakup Zeni, kody i Ramki „wkrótce”), buty, Kula EXP, radar, umowa, fasolka, punkty transmisji, Wzmocnienie Gildii, zakładki V–VI magazynu, strony Kapsuły, trening 12 h i kolejka drugiego, duch 4 h i 6 h z podwójnym losowaniem. Migracja 179.
+- Pliki: engine-v3/src/character/premium-shop.mjs i premium-effects.mjs, public/premium-shop.mjs, testy test/premium-shop*.mjs.
+- Sprawdzone: npm test 654/654, testy bazy z workflow i nowy sklepu; na kopii bazy w przeglądarce (nowe konto testowe): zakup pakietu, ulepszeń i strony Kapsuły, historia, 12 h treningu z kolejką, użycie butów, strony Kapsuły. Magazyn V–VI tylko testem bazy (nie klikany przy Bulmie).
+- Przyjęte rozstrzygnięcia (do potwierdzenia): „Zwój wzmocnienia” = Plany wzmocnień; na mapie limit prędkości +100% (buty +40%, w podróży +100%; limit obejmuje też tytuł i fasolkę); Kula EXP i Wzmocnienie dają EXP z mobów i bossów, nie z questów; rozszerzenie magazynu i ulepszenia są na postać; „Aktywuj wszystkie” zaokrąglane w górę; duch ma opcje 4 h i 6 h; nowe przedmioty bez grafik.
+- Uwaga przy scalaniu: Zagubiony zwój i kamień pojawią się w sklepie same po scaleniu [12] (ich id z migracji 170). [12] też zmienia legacy-ui/play.mjs — możliwe konflikty. Punkty transmisji nie dropią (nie ma jeszcze techniki).
 
 ## 2026-12-21 — Claude — scaliłem task/bonusy-dymek do Enginev3
 - Gałąź i commit: Enginev3, fast-forward z task/bonusy-dymek (commit z tym wpisem); niewypchnięte, serwer online bez zmian.

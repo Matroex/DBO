@@ -41,7 +41,7 @@ const noLootBonuses={gearPct:0,chipPct:0,spiritPct:0,doublePct:0};
 // Bonusy dropu z mobów jak dropChance w main; te same wartości pokazuje okno „Możliwy drop”.
 export const mobLootBonuses=(equipment,spiritDrop,wishPct=0)=>({...(wishPct?{relativePct:wishPct}:{}),gearPct:sumEquipment(equipment,['dropChancePct']),chipPct:sumEquipment(equipment,['chipDropChancePct']),spiritPct:spiritDrop,doublePct:sumEquipment(equipment,['doubleMobDropChance'])});
 export function playerLootBonuses(p,buff){
- return mobLootBonuses(p.equipment,p.spirit.drop,buff.drop+(p.stats.wishDropPct??0)+(p.guild.hq?.dropPct??0));
+ return mobLootBonuses(p.equipment,p.spirit.drop,buff.drop+(buff.premiumDrop??0)+(p.stats.wishDropPct??0)+(p.guild.hq?.dropPct??0));
 }
 export async function mobSmithDropPct(c,characterId,revisionId,equipment){
  const smith=(await c.query('SELECT experience FROM character_smith_progress WHERE character_id=$1',[characterId])).rows[0];
@@ -90,13 +90,13 @@ async function calculateDungeonKill(c,row,kill,random){
  const get=id=>{const table=tables.get(id);if(!table)throw Error('Missing loot table '+id);return table;};
  let drops;
  if(kill.enemy.dungeonFinal){
-  drops=rollLoot(get('world_dungeon_completion').rows,{...noLootBonuses,relativePct:(p.stats.wishDropPct??0)+(p.guild.hq?.dropPct??0)},random);
+  drops=rollLoot(get('world_dungeon_completion').rows,{...noLootBonuses,relativePct:buff.premiumDrop+(p.stats.wishDropPct??0)+(p.guild.hq?.dropPct??0)},random);
  }else{
   const hidden=boostKiParticle(get('world_hidden'),p);
   const bonuses=playerLootBonuses(p,buff);
   drops=rollLoot(get('world_dungeon').rows,bonuses,random);
-  if(kill.playerLevel>=(hidden.minimumPlayerLevel??100))drops.push(...rollLoot(hidden.rows,noLootBonuses,random));
-  drops.push(...rollMiniatureLoot(tables.get('world_miniature'),random,(p.guild.hq?.miniPct??0)+buff.mini));
+  if(kill.playerLevel>=(hidden.minimumPlayerLevel??100))drops.push(...rollLoot(hidden.rows,{...noLootBonuses,relativePct:buff.premiumDrop},random));
+  drops.push(...rollMiniatureLoot(tables.get('world_miniature'),random,(p.guild.hq?.miniPct??0)+buff.mini+buff.premiumDrop));
  }
  const items=await materializeWorldLoot(c,row,drops,kill.at);
  return {xp:0n,gold:0n,items};
@@ -129,12 +129,12 @@ export async function flushKillBatch(c,row,batch){
 }
 const snapshot=async(c,row,batch)=>batch?batch.player??=await loadPlayerSnapshot(c,row.character_id,row.revision_id):loadPlayerSnapshot(c,row.character_id,row.revision_id);
 // W kwaterze postać dostaje 1/100 EXP, resztę gildia. Za członka gildii 1 punkt gildyjny, za bossa 5 punktów bossa.
-async function shareHqXp(c,characterId,xp,boss,pointsBonus,batch){
+async function shareHqXp(c,characterId,xp,boss,pointsBonus,batch,pointsPct=0){
  // Gracz dostaje zawsze co najmniej 1 EXP, żeby przy słabych potworach nie było zera.
  const own=xp>0n&&xp<100n?1n:xp/100n;
- if(batch){batch.hq.exp+=xp-own;batch.hq.points+=boss?0:1+pointsBonus;batch.hq.boss+=boss?5:0;return own;}
+ if(batch){batch.hq.exp+=xp-own;batch.hq.points+=boss?0:(1+pointsBonus)*(100+pointsPct)/100;batch.hq.boss+=boss?5:0;return own;}
  await collectOrbProgress(c,characterId,{guild:Number(xp-own)});
- await c.query('UPDATE guilds g SET guild_exp=guild_exp+$2,guild_points=guild_points+$3,boss_points=boss_points+$4 FROM guild_members m WHERE m.character_id=$1 AND g.id=m.guild_id',[characterId,(xp-own).toString(),boss?0:1+pointsBonus,boss?5:0]);
+ await c.query('UPDATE guilds g SET guild_exp=guild_exp+$2,guild_points=guild_points+$3,boss_points=boss_points+$4 FROM guild_members m WHERE m.character_id=$1 AND g.id=m.guild_id',[characterId,(xp-own).toString(),boss?0:(1+pointsBonus)*(100+pointsPct)/100,boss?5:0]);
  return own;
 }
 export async function calculateWorldKill(c,row,kill,random=Math.random){
@@ -151,14 +151,14 @@ export async function calculateWorldKill(c,row,kill,random=Math.random){
  const mobLevel=e.level+(boss||inHq?0:p.guild.mobLevel??0);
  const baseXp=boss?bossRewardXp(validateMobXpRules(rules),e.exp,p,gear,random):mobRewardXp(validateMobXpRules(rules),mobLevel,kill.playerLevel,e.variant??1,{guildEducation:p.guild.education,gearExpPct:gear('expBonusPct','experienceBonusPct'),spiritExp:p.spirit.exp,skillMobPct:p.skills.mobExp,gearMobPct:gear('mobExpPct'),skillDoublePct:p.skills.doublePvmExp,gearDoublePct:gear('doublePvmExpPct'),chipDoublePct:gear('chipDoublePvmExpPct')},random);
  // „100% do zdobywanego doświadczenia” z kwatery.
- const xp=baseXp*BigInt(100+(boss?0:buff.xp)+(p.guild.hq?.expPct??0))/100n;
+ const xp=baseXp*BigInt(100+(boss?0:buff.xp)+buff.premiumXp+buff.guildXp+(p.guild.hq?.expPct??0))/100n;
  const goldBase=boss?e.gold:e.combat?.gold??e.stats.gold/e.level*mobLevel;
- const goldValue=Math.floor(goldBase*(1+(gear('goldBonusPct','battleGoldBonusPct')+20*p.spirit.gold+(boss?0:buff.gold+p.skills.mobGold+gear('mobGoldPct')))/100))+Math.trunc(gear('killGold'));
+ const goldValue=Math.floor(goldBase*(1+(gear('goldBonusPct','battleGoldBonusPct')+buff.guildGold+20*p.spirit.gold+(boss?0:buff.gold+p.skills.mobGold+gear('mobGoldPct')))/100))+Math.trunc(gear('killGold'));
  if(!Number.isSafeInteger(goldValue)||goldValue<0)throw Error('Invalid world gold');
  const bonuses=playerLootBonuses(p,buff);
  const smithBonusPct=boss?0:await mobSmithDropPct(c,row.character_id,row.revision_id,p.equipment);
  if(tables.hidden)tables.hidden=boostKiParticle(tables.hidden,p);
- const drops=boss?rollLoot(e.drops??[],{...bonuses,doublePct:p.skills.doubleBossDrop+gear('doubleBossRewardsChance')},random):rollWorldMobLoot(inHq?{...tables,particles:undefined}:tables,{mapId:e.mapId,name:e.name,playerLevel:kill.playerLevel,smithBonusPct,bonuses,customRows:e.drops,miniPct:(p.guild.hq?.miniPct??0)+buff.mini},random);
+ const drops=boss?rollLoot(e.drops??[],{...bonuses,doublePct:p.skills.doubleBossDrop+gear('doubleBossRewardsChance')},random):rollWorldMobLoot(inHq?{...tables,particles:undefined}:tables,{mapId:e.mapId,name:e.name,playerLevel:kill.playerLevel,smithBonusPct,bonuses,customRows:e.drops,miniPct:(p.guild.hq?.miniPct??0)+buff.mini+buff.premiumDrop,hiddenPct:buff.premiumDrop},random);
  if(!boss)drops.push(...await rollFatherRing(c,row.character_id,e,bonuses,kill.pendingLoot??[],random));
  applyParticleBonus(drops,gear('particleDoubleChancePct'),gear('particleTripleChancePct'),random);
  const items=await materializeWorldLoot(c,row,drops,kill.at);
@@ -181,5 +181,5 @@ export async function calculateWorldKill(c,row,kill,random=Math.random){
   await recordHunterProgress(c,{characterId:row.character_id,...hunter});
   await recordQuestKill(c,{characterId:row.character_id,...quest});
  }
- return {xp:inHq?await shareHqXp(c,row.character_id,xp,boss,p.guild.hq?.guildPointsBonus??0,batch):xp,gold:BigInt(goldValue),items};
+ return {xp:inHq?await shareHqXp(c,row.character_id,xp,boss,p.guild.hq?.guildPointsBonus??0,batch,buff.guildPointsPct):xp,gold:BigInt(goldValue),items};
 }

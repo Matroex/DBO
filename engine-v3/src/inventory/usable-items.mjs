@@ -8,6 +8,7 @@ import {restoreVitals} from '../character/current-vitals.mjs';
 import {currentVitalsNow,saveVitals} from '../character/vitals-regen.mjs';
 import {validateBeanRules,legacyBeanRules} from '../../dist/domain/world-effects.js';
 import {changeWallet} from '../economy/wallet.mjs';
+import {isPremiumItem,usePremiumItem} from '../character/premium-effects.mjs';
 import {fitsItemRace} from '../client/item-categories.mjs';
 import {titleSlot} from '../character/titles.mjs';
 import {defaultItemQuality} from '../content/item-definition.mjs';
@@ -15,9 +16,9 @@ import {grantItem,defaultBagCapacity,nextBagCell} from './repository.mjs';
 // Fasolki (zen-bean-*) się UŻYWA (efekt od razu), skrzynie, sakwy i torebki (kontenery) się OTWIERA.
 export const zenBeans=['zen-bean-red','zen-bean-blue','zen-bean-green','zen-bean-purple'];
 const kiKinds=['ataku','mocy','ducha','mistrzostwa','boga','zniszczenia','demonow','zaswiatow'];
-export const canOpenItem=(id,rules=legacyUsableRules())=>id==='ki-particle'||Object.hasOwn(packs,id)||Object.hasOwn(boosts,id)||Object.hasOwn(rules.containers,id)||zenBeans.includes(id);
+export const canOpenItem=(id,rules=legacyUsableRules())=>id==='ki-particle'||Object.hasOwn(packs,id)||Object.hasOwn(boosts,id)||Object.hasOwn(rules.containers,id)||zenBeans.includes(id)||isPremiumItem(id);
 export const operationPattern=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-async function once(c,{characterId,operationId,action,target,createdAt=null},run){
+export async function once(c,{characterId,operationId,action,target,createdAt=null},run){
  if(typeof operationId!=='string'||!operationPattern.test(operationId))throw Error('invalid_request');
  // Callers authorize ownership; serialize operations with all other character mutations.
  const lock=await c.query('SELECT id FROM characters WHERE id=$1 FOR UPDATE',[characterId]);
@@ -37,7 +38,7 @@ async function rewardDefinition(c,revisionId,id){
  const qualityId=defaultItemQuality(row?.data);if(!qualityId)throw Error('item_reward_unavailable');
  return {qualityId,data:row.data};
 }
-async function add(c,characterId,revisionId,definitionId,quantity,preferred=null,bound=false){
+export async function add(c,characterId,revisionId,definitionId,quantity,preferred=null,bound=false){
  const {qualityId,data}=await rewardDefinition(c,revisionId,definitionId);
  // Merge only plain stacks. Keep existing slots and avoid swallowing upgraded items.
  if(data.stackable&&preferred===null){
@@ -87,7 +88,7 @@ export async function openUsableItem(c,{characterId,itemId,operationId}){
   }
   const beanColor=item.definition_id.slice('zen-bean-'.length);
   // Czerwona i niebieska fasolka poza walką odnawiają HP i KI postaci, zielona i fioletowa włączają bonus czasowy.
-  const effect=boosts[item.definition_id]?await activate(c,characterId,item.definition_id):contents||isTitle?null:['red','blue'].includes(beanColor)?await applyIdleBean(c,{characterId,color:beanColor,revisionId}):await applyManualZen(c,{characterId,color:beanColor,revisionId});
+  const effect=isPremiumItem(item.definition_id)?await usePremiumItem(c,characterId,item.definition_id):boosts[item.definition_id]?await activate(c,characterId,item.definition_id):contents||isTitle?null:['red','blue'].includes(beanColor)?await applyIdleBean(c,{characterId,color:beanColor,revisionId}):await applyManualZen(c,{characterId,color:beanColor,revisionId});
   const remaining=BigInt(item.quantity)-1n;
   if(remaining===0n)await c.query('DELETE FROM inventory_items WHERE id=$1',[itemId]);
   else await c.query('UPDATE inventory_items SET quantity=$2 WHERE id=$1',[itemId,remaining.toString()]);

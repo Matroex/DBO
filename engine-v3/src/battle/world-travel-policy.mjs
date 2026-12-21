@@ -1,14 +1,23 @@
 import {readZenEffects,activeZenExpiry,purpleMoveSpeedPct} from '../character/zen-effects.mjs';
 import {loadPlayerSnapshot} from './player-snapshot.mjs';
+import {hasEffect,bootsTravelPct} from '../character/premium-effects.mjs';
 import {characterBonus} from '../../dist/domain/equipment-bonuses.js';
 
-export async function loadWorldMoveSpeedPct(c,characterId){
+// Na mapie prędkość ma sufit (płynność i walidacja ruchu), a buty liczą się słabiej niż w podróży,
+// żeby do sufitu dało się dojść butami, fasolką i ekwipunkiem razem.
+export const mapSpeedCapPct=100,bootsMapPct=40;
+async function moveSpeed(c,characterId,bootsPct){
  const {rows:[revision]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
  if(!revision)throw Error('No published content');
  const snapshot=await loadPlayerSnapshot(c,characterId,revision.id);
  const effects=await readZenEffects(c,characterId);
- return characterBonus([snapshot.stats],snapshot.equipment,['moveSpeedPct'])+(activeZenExpiry(effects,'purple',Date.now())?purpleMoveSpeedPct:0);
+ return characterBonus([snapshot.stats],snapshot.equipment,['moveSpeedPct'])+(activeZenExpiry(effects,'purple',Date.now())?purpleMoveSpeedPct:0)
+  +(await hasEffect(c,characterId,'buty-odrzutowe')?bootsPct:0);
 }
+// Czas podróży.
+export const loadWorldMoveSpeedPct=(c,characterId)=>moveSpeed(c,characterId,bootsTravelPct);
+// Chodzenie po mapie.
+export const loadWorldMapSpeedPct=async(c,characterId)=>Math.min(mapSpeedCapPct,await moveSpeed(c,characterId,bootsMapPct));
 
 export function validatePortalRequirements(portal){
  if(portal.requiredLevel!==undefined&&(!Number.isSafeInteger(portal.requiredLevel)||portal.requiredLevel<1||portal.requiredLevel>2147483647))throw Error('invalid_portal_requirements');

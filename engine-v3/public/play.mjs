@@ -14,6 +14,7 @@ import {initHud} from '/hud.mjs';
 import {WISH_ID,createWishWindow} from '/wish.mjs';
 import {initDragonBalls} from '/dragon-balls.mjs';
 import {initTravelPanel} from '/travel-panel.mjs';
+import {initPremiumShop} from '/premium-shop.mjs';
 import {initTraderPanel} from '/trader-panel.mjs';
 import {initForgePanel} from '/forge-panel.mjs';
 import {initHunterPanel} from '/hunter-panel.mjs';
@@ -41,7 +42,7 @@ const labels={strength:'Siła',speed:'Szybkość',endurance:'Wytrzymałość',in
 const quality={common:'Pospolity',uncommon:'Zwyczajny',rare:'Rzadki',epic:'Epicki',legendary:'Legendarny',mythic:'Mityczny',dormant:'Uśpiony'};
 const options=(id,values)=>$(id).replaceChildren(...values.map(([value,label])=>new Option(label,value)));
 function preserveOptions(id,values){const previous=$(id).value;options(id,values);if(values.some(([value])=>value===previous))$(id).value=previous;}
-options('attribute',Object.entries(labels).slice(0,5));options('hours',[1,2,3,4,5,6].map(n=>[n,n]));options('minutes',[1,5,30,60,120].map(n=>[n,n===60?'1 godzina':n===120?'2 godziny':n+' minut']));$('minutes').value='60';options('slot',slots.map(s=>[s,s]));
+options('attribute',Object.entries(labels).slice(0,5));options('hours',[1,2,3,4,5,6,7,8,9,10,11,12].map(n=>[n,n]));options('minutes',[1,5,30,60,120,240,360].map(n=>[n,n===60?'1 godzina':n===120?'2 godziny':n===240?'4 godziny':n===360?'6 godzin':n+' minut']));$('minutes').value='60';options('slot',slots.map(s=>[s,s]));
 let quietRun=false,viewVersion=0,mailShown=false;
 let busy=false,view=null,world=null,upgradeSelection=null,layout=null,lastActivityRefresh=0,lastBattleAttempt=0,lastBattleDetails=0,openingBattlePollAt=null,battlePollPaused=false,lootRecovery=null,lootReceipt=null;
 let battlePollTask=null;
@@ -64,6 +65,8 @@ const npcBag={
  dragged:()=>bagDrag?{from:'bag',row:bagDrag.item,offset:bagDrag.offset}:null
 };
 const travelPanel=initTravelPanel({api,characterId:id,onArrive:()=>void run(refresh)});
+const premiumShop=initPremiumShop({api,characterId:id,onChange:()=>void run(refresh,true)});
+$('premiumOpen').onclick=()=>void premiumShop.open();
 // Szybkie użycie (przy ścieżce, nad stroną): chmurka otwiera podróż, Kaioken i najwyższe SSJ włączają przemianę. Ukryte do odblokowania.
 // Grafiki: assets/ui/quick-slots/chmurka.png, kaioken.png, ssj.png (do czasu ich dodania kwadrat pokazuje literę).
 const ssjOrder=['ssj','ssj2','ssj3','ssj4','ssjb'];
@@ -1697,20 +1700,25 @@ function buildTrainingChoices(){
   button.type='button';button.dataset.attr=key;img.src='/engine-art/ui/attr-'+i+'.webp';img.alt='';name.textContent=label;note.textContent=trainingNotes[i];span.append(name,note);button.append(img,span,document.createElement('i'));
   button.onclick=()=>{$('attribute').value=key;renderTraining(view.training,view.spirit);void showTrainingPreview();};$('trainingAttributes').append(button);
  }
- for(let n=1;n<=6;n++){const button=document.createElement('button');button.type='button';button.dataset.hours=String(n);button.textContent=n+' h';button.onclick=()=>{$('hours').value=String(n);renderTraining(view.training,view.spirit);void showTrainingPreview();};$('trainingHours').append(button);}
+ for(let n=1;n<=12;n++){const button=document.createElement('button');button.type='button';button.dataset.hours=String(n);button.textContent=n+' h';button.onclick=()=>{$('hours').value=String(n);renderTraining(view.training,view.spirit);void showTrainingPreview();};$('trainingHours').append(button);}
 }
 buildTrainingChoices();
+// Czy działa ulepszenie z Premium (lista aktywnych bonusów z serwera).
+const hasUpgrade=key=>currentBonuses().some(b=>b.effect===key);
 function renderTraining(t,s){
- if(t){$('attribute').value=t.parameters.attribute;$('hours').value=String(t.parameters.hours);$('trainingPreview').textContent=(labels[t.parameters.attribute]??t.parameters.attribute)+' +'+displayNumber(t.parameters.reward)+(t.support_pct>0?' (+'+displayNumber(Math.floor(t.parameters.reward*t.support_pct/100))+' ze wsparcia gildii)':'');}
- for(const button of $('trainingAttributes').children){button.disabled=dimmed()||!!t;button.setAttribute('aria-pressed',String(button.dataset.attr===$('attribute').value));}
- for(const button of $('trainingHours').children){button.disabled=dimmed()||!!t;button.setAttribute('aria-pressed',String(button.dataset.hours===$('hours').value));}
- $('train').hidden=!!t;$('claim').hidden=!t?.ready;$('cancelTraining').hidden=!t||!!t.ready;
- $('train').disabled=dimmed()||!!t||s.session?.status==='active'||world?.battle?.status==='running';
+ const canQueue=!!t&&!t.queued&&hasUpgrade('ulepszenie-kolejka'),maxHours=hasUpgrade('ulepszenie-trening')?12:6;
+ if(t&&!canQueue){$('attribute').value=t.parameters.attribute;$('hours').value=String(t.parameters.hours);$('trainingPreview').textContent=(labels[t.parameters.attribute]??t.parameters.attribute)+' +'+displayNumber(t.parameters.reward)+(t.support_pct>0?' (+'+displayNumber(Math.floor(t.parameters.reward*t.support_pct/100))+' ze wsparcia gildii)':'');}
+ for(const button of $('trainingAttributes').children){button.disabled=dimmed()||!!t&&!canQueue;button.setAttribute('aria-pressed',String(button.dataset.attr===$('attribute').value));}
+ for(const button of $('trainingHours').children){button.hidden=Number(button.dataset.hours)>maxHours;button.disabled=dimmed()||!!t&&!canQueue;button.setAttribute('aria-pressed',String(button.dataset.hours===$('hours').value));}
+ $('train').hidden=!!t&&!canQueue;$('train').dataset.label??=$('train').textContent;$('train').textContent=canQueue?'Zaplanuj drugi trening':$('train').dataset.label;
+ $('unqueueTraining').hidden=!t?.queued;$('unqueueTraining').disabled=dimmed();$('claim').hidden=!t?.ready;$('cancelTraining').hidden=!t||!!t.ready;
+ $('train').disabled=dimmed()||!!t&&!canQueue||s.session?.status==='active'||world?.battle?.status==='running';
  $('claim').disabled=dimmed()||!t?.ready;$('cancelTraining').disabled=dimmed()||!t||t.ready;
  $('training').textContent=t?(t.ready?'Trening zakończony':'Trening w toku'):'Status treningu';
  $('trainingSessionAttr').textContent=t?labels[t.parameters.attribute]??t.parameters.attribute:'';
  $('trainingSessionHours').textContent=t?'('+t.parameters.hours+' h)':'';
  $('trainingStatusMessage').textContent=t?(t.ready?'Odbierz wynik.':'Pozostały czas:'):world?.battle?.status==='running'?'Najpierw zakończ walkę z potworami.':s.session?.status==='active'?'Trwa rozwój duchowy.':'Wybierz atrybut i czas treningu.';
+ if(t?.queued)$('trainingStatusMessage').textContent+=' Następny: '+(labels[t.queued.attribute]??t.queued.attribute)+' ('+t.queued.hours+' h).';
  renderActivityClock();
 }
 const spiritLabels={stats:'Wszystkie statystyki',training:'Bazowa wartość treningu',exp:'Zdobywane doświadczenie',upgrade:'Szansa ulepszenia przedmiotu',battlePoints:'Punkty walki',adventure:'Pozytywne ukończenie przygody',drop:'Szansa na drop',progress:'Punkty postępu duchowego',gold:'Złoto z walk',boss:'Czas odrodzenia bossa',dungeon:'Limit wejść do dungeonu',attack:'Wartość ataku',combine:'Połączenie przedmiotów',rune:'Osadzenie runy',merchant:'Ceny u handlarzy'};
@@ -1720,6 +1728,8 @@ function renderSpirit(s,t){
  $('spCount').textContent=done?'MAX':displayNumber(s.state.points)+' / '+displayNumber(required);
  $('spFill').value=done?1:required>0?Math.min(1,s.state.points/required):0;
  $('minutes').disabled=dimmed()||active||done;
+ const longSpirit=hasUpgrade('ulepszenie-duch');
+ for(const option of $('minutes').options)option.disabled=option.hidden=Number(option.value)>120&&!longSpirit;
  $('learn').hidden=active;$('cancelSpirit').hidden=!active;
  $('learn').disabled=dimmed()||!s.unlocked||done||active||!!t||world?.battle?.status==='running';
  $('cancelSpirit').disabled=dimmed()||!active;
@@ -3582,7 +3592,7 @@ const pendingOpenOps=new Map();
 async function openInventoryItem(item){
  const character=id(),key=character+':'+item,operationId=pendingOpenOps.get(key)??crypto.randomUUID();
  pendingOpenOps.set(key,operationId);
- const result=await api.openItem(character,item,operationId).catch(e=>{if(e.message==='title_owned')throw Error('masz już ten tytuł.');if(e.message==='bean_not_needed'){pendingOpenOps.delete(key);throw Error('HP lub KI jest już pełne.');}if(e.message==='zen_battle_active'){pendingOpenOps.delete(key);throw Error('podczas walki używaj fasolek z paska walki.');}throw e;});
+ const result=await api.openItem(character,item,operationId).catch(e=>{if(e.message==='title_owned')throw Error('masz już ten tytuł.');if(e.message==='bean_not_needed'){pendingOpenOps.delete(key);throw Error('HP lub KI jest już pełne.');}if(e.message==='no_boss_cooldown'){pendingOpenOps.delete(key);throw Error('żaden boss nie ma teraz odliczania.');}if(e.message==='zen_battle_active'){pendingOpenOps.delete(key);throw Error('podczas walki używaj fasolek z paska walki.');}throw e;});
  pendingOpenOps.delete(key);
  return result;
 }
@@ -3592,7 +3602,8 @@ const openMessages={
  'senzu-bean-bag':'Otwarto Torebkę Fasolek Senzu: +600 czerwonych, +100 niebieskich, +50 fioletowych i +50 zielonych Fasolek Zen.',
  'skrzynia-lesnego-wojownika':'Otwarto Skrzynię Leśnego Wojownika: zdobyto George ×1.',
  'zen-bean-green':'Szybkość ataku +100% przez 10 minut.',
- 'zen-bean-purple':'Szybkość ruchu +50% przez 1 godzinę.'
+ 'zen-bean-purple':'Szybkość ruchu +50% przez 1 godzinę.',
+ 'magiczna-fasolka':'Odliczanie do bossów zakończone. Możesz atakować.'
 };
 function openReceiptMessage(receipt,row){
  if(!receipt)return '';
@@ -3600,6 +3611,7 @@ function openReceiptMessage(receipt,row){
  if(receipt.effect?.color==='red')return 'Czerwona fasolka: HP '+displayNumber(Math.round(receipt.effect.hp))+' / '+displayNumber(Math.round(receipt.effect.maxHp))+'.';
  if(receipt.effect?.color==='blue')return 'Niebieska fasolka: KI '+displayNumber(Math.round(receipt.effect.ki))+' / '+displayNumber(Math.round(receipt.effect.maxKi))+'.';
  if(openMessages[row.definition_id])return openMessages[row.definition_id];
+ if(receipt.effect?.end)return (row.definition?.name??'Bonus')+': aktywne do '+new Date(receipt.effect.end).toLocaleString('pl-PL',{dateStyle:'short',timeStyle:'short'})+'.';
  if(receipt.effect?.end)return 'Włączono '+row.definition.name+' do '+new Date(receipt.effect.end).toLocaleString('pl-PL')+'.';
  if(receipt.effect)return 'Użyto: '+(row.definition?.name??row.definition_id)+'.';
  const names=new Map((view?.inventory?.items??[]).map(i=>[i.definition_id,i.definition?.name??i.definition_id]));
@@ -3622,6 +3634,7 @@ $('attribute').addEventListener('change',showTrainingPreview);
 $('hours').addEventListener('change',showTrainingPreview);
 $('character').addEventListener('change',()=>{void showTrainingPreview();});
 $('train').onclick=()=>void trainingAction(character=>api.startTraining(character,$('attribute').value,Number($('hours').value)));
+$('unqueueTraining').onclick=()=>void trainingAction(character=>api.unqueueTraining(character));
 $('claim').onclick=()=>void trainingAction(character=>api.finishTraining(character,view.training.id));
 $('cancelTraining').onclick=()=>$('trainingCancelDialog').showModal();
 $('trainingCancelBack').onclick=()=>$('trainingCancelDialog').close();
