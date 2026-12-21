@@ -47,12 +47,28 @@ export async function mobSmithDropPct(c,characterId,revisionId,equipment){
  const smith=(await c.query('SELECT experience FROM character_smith_progress WHERE character_id=$1',[characterId])).rows[0];
  return smithProfessionProgress(Number(smith?.experience??0),await loadSmithRules(c,revisionId)).smithDropBonus+sumEquipment(equipment,['smithDropChancePct']);
 }
-// Quest „Zaginiony Ojciec” jak w main: pierścień wypada tylko na etapie oddania i maksymalnie jeden.
-export async function rollFatherRing(c,characterId,enemy,bonuses,pendingLoot,random){
- const ring='pierscien-ojca';
- if(enemy.mapId!=='centralForest'||enemy.name!=='Leśny Wojownik (Silny)'||pendingLoot.some(i=>i.definitionId===ring))return [];
- const {rows}=await c.query("SELECT 1 FROM character_quest_progress p JOIN content_definitions d ON d.revision_id=p.revision_id AND d.kind='quest' AND d.definition_id=p.quest_id WHERE p.character_id=$1 AND NOT p.completed AND d.data->'steps'->p.step_index->>'requirement'='item' AND d.data->'steps'->p.step_index->>'target'=$2 AND NOT EXISTS(SELECT 1 FROM inventory_items WHERE character_id=$1 AND definition_id=$2)",[characterId,ring]);
- return rows.length?rollLoot([{itemId:ring,quantity:1,chancePct:10}],{...bonuses,doublePct:0},random):[];
+// Przedmioty fabularne: drop z etapu questa (kreator), tylko na tym etapie i maksymalnie jedna sztuka.
+// Ustawienia dropu bierzemy z opublikowanej wersji tego samego etapu, więc działają też dla questów w trakcie.
+export async function loadQuestDrops(c,characterId,revisionId){
+ const {rows}=await c.query(`SELECT o.step->>'target' AS item,COALESCE(CASE WHEN pub.step->>'requirement'=o.step->>'requirement' AND pub.step->>'target'=o.step->>'target' THEN pub.step->'drop' END,o.step->'drop') AS drop
+  FROM character_quest_progress p
+  JOIN content_definitions d ON d.revision_id=p.revision_id AND d.kind='quest' AND d.definition_id=p.quest_id
+  CROSS JOIN LATERAL (SELECT d.data->'steps'->p.step_index AS step) o
+  LEFT JOIN LATERAL (SELECT q.data->'steps'->p.step_index AS step FROM content_definitions q JOIN content_revisions r ON r.id=q.revision_id WHERE r.status='published' AND q.kind='quest' AND q.definition_id=p.quest_id) pub ON true
+  WHERE p.character_id=$1 AND NOT p.completed AND o.step->>'requirement' IN ('item','loot')
+   AND EXISTS(SELECT 1 FROM content_definitions i WHERE i.revision_id=$2 AND i.kind='item' AND i.definition_id=o.step->>'target')
+   AND NOT EXISTS(SELECT 1 FROM inventory_items WHERE character_id=$1 AND definition_id=o.step->>'target')
+   AND NOT EXISTS(SELECT 1 FROM stored_items WHERE character_id=$1 AND definition_id=o.step->>'target')`,[characterId,revisionId]);
+ return rows.filter(r=>r.drop);
+}
+export function rollQuestDrops(quests,enemy,bonuses,pendingLoot,random){
+ const taken=new Set(pendingLoot.map(i=>i.definitionId)),drops=[];
+ for(const {item,drop} of quests){
+  if(drop.mapId!==enemy.mapId||drop.enemyId!==enemy.id||taken.has(item))continue;
+  const rolled=rollLoot([{itemId:item,quantity:1,chancePct:drop.chancePct}],{...bonuses,doublePct:0},random);
+  if(rolled.length){taken.add(item);drops.push(...rolled);}
+ }
+ return drops;
 }
 export async function materializeWorldLoot(c,row,drops,killAt){
  const items=[];
@@ -159,7 +175,10 @@ export async function calculateWorldKill(c,row,kill,random=Math.random){
  const smithBonusPct=boss?0:await mobSmithDropPct(c,row.character_id,row.revision_id,p.equipment);
  if(tables.hidden)tables.hidden=boostKiParticle(tables.hidden,p);
  const drops=boss?rollLoot(e.drops??[],{...bonuses,doublePct:p.skills.doubleBossDrop+gear('doubleBossRewardsChance')},random):rollWorldMobLoot(inHq?{...tables,particles:undefined}:tables,{mapId:e.mapId,name:e.name,playerLevel:kill.playerLevel,smithBonusPct,bonuses,customRows:e.drops,miniPct:(p.guild.hq?.miniPct??0)+buff.mini+buff.premiumDrop,hiddenPct:buff.premiumDrop},random);
- if(!boss)drops.push(...await rollFatherRing(c,row.character_id,e,bonuses,kill.pendingLoot??[],random));
+ // Postęp questów zmienia się dopiero po rozliczeniu, więc przy wielu zabójstwach czytamy go raz.
+ const questDrops=batch?batch.questDrops??=await loadQuestDrops(c,row.character_id,row.revision_id):await loadQuestDrops(c,row.character_id,row.revision_id);
+ // Drop z bieżącej walki jest już w kill.pendingLoot, więc druga sztuka nie wypadnie.
+ drops.push(...rollQuestDrops(questDrops,e,bonuses,kill.pendingLoot??[],random));
  applyParticleBonus(drops,gear('particleDoubleChancePct'),gear('particleTripleChancePct'),random);
  const items=await materializeWorldLoot(c,row,drops,kill.at);
  if(!boss){

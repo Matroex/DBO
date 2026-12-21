@@ -104,7 +104,8 @@ export function auditStudioContent(definitions,maps){
    };
    if(outside(s.point,s.mapId))add(id,i,'quest_point_outside_map',s.mapId);
    if(outside(s.teleport,s.teleport?.mapId))add(id,i,'teleport_outside_map',s.teleport.mapId);
-   if(['item','white-belt'].includes(s.requirement)&&!items.has(s.target)&&!isDeferredQuestItem(id,i,s.target))add(id,i,'missing_item',s.target);
+   if(s.drop&&!definitions.some(d=>d.kind==='enemy'&&d.id===s.drop.enemyId&&['mob','boss'].includes(d.data?.mode)&&d.data.mapId===s.drop.mapId))add(id,i,'missing_drop_enemy',s.drop.enemyId);
+   if(['item','white-belt','loot'].includes(s.requirement)&&!items.has(s.target)&&!isDeferredQuestItem(id,i,s.target))add(id,i,'missing_item',s.target);
    if(s.requirement==='boss'&&!definitions.some(d=>d.kind==='enemy'&&d.id===s.target&&d.data?.mode==='boss'&&d.data.mapId===s.mapId))add(id,i,'missing_boss',s.target);
    // Kill counters use the displayed enemy name and map, not the definition ID.
    if(s.requirement==='kill'){
