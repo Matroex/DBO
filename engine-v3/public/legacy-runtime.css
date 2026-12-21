@@ -607,39 +607,89 @@ i.dbi-rim{
 .item-tooltip .quality-text-5{color:#f8bcff;text-shadow:0 0 5px #9045c4}
 .item-tooltip .quality-text-6{color:#a1adbd}
 
-/* Okno Kuli Energii KI. */
-.orb-dialog{width:min(1120px,96vw);max-height:92vh;overflow:auto;padding:18px;background:#081624;color:#d8e6f1;border:2px solid #ae8549;border-radius:8px;box-shadow:0 20px 70px #000c;font-size:13px}
-.orb-dialog::backdrop{background:#050b14cc}
-.orb-dialog h2{margin:0 40px 8px 0;padding-bottom:8px;border-bottom:1px solid #916c3d;font-size:22px}
-.orb-dialog h3{margin:0 0 6px;font-size:14px;color:#f4cb75}
-.orb-dialog .quality-text-5{color:#f8bcff;text-shadow:0 0 5px #9045c4}
-.orb-dialog button{margin:0;padding:7px 10px;background:#371d25;border:1px solid #8e4454;color:#ffd7dc;border-radius:3px}
-.orb-dialog button:not(:disabled):hover{background:#66303c}
-.orb-dialog .orb-close{position:absolute;top:10px;right:10px}
-.orb-columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:18px;align-items:start}
-.orb-meter{position:relative;height:22px;background:#0d1b27;border:1px solid #66829a;border-radius:4px;overflow:hidden}
-.orb-meter i{position:absolute;inset:0 auto 0 0;background:linear-gradient(#59c8f0,#1c6c96)}
-.orb-meter span{position:relative;display:block;text-align:center;line-height:20px;font-weight:700;text-shadow:0 1px 2px #000}
-.orb-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;color:#f4cb75;font-weight:700}
-.orb-row{display:grid;grid-template-columns:minmax(90px,1fr) minmax(0,1.1fr) auto;gap:4px 10px;align-items:center;margin:8px 0}
-.orb-note{color:#ffd48b}
-.orb-quality{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin:14px 0}
-.orb-quality p{margin:2px 0}.orb-quality p.met{color:#8fe08f}
-.orb-soon{position:relative;filter:grayscale(1);opacity:.55;border:1px dashed #66829a;border-radius:6px;padding:10px;user-select:none}
-.orb-soon-label{position:absolute;top:6px;right:8px;padding:2px 8px;background:#000c;color:#fff;border-radius:3px;text-transform:uppercase;letter-spacing:1px}
-.orb-resources,.orb-merge,.orb-tabs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
-.orb-resources{margin-top:22px}
-.orb-resources span,.orb-slot{display:flex;align-items:center;justify-content:center;width:62px;height:52px;border:1px solid #66829a;border-radius:4px;text-align:center;font-size:11px}
-.orb-forge{display:flex;flex-wrap:wrap;gap:16px}
-.orb-ring{position:relative;width:100%;max-width:480px;aspect-ratio:1;margin:0 auto;--radius:40%}
-.orb-socket,.orb-art{position:absolute;display:flex;align-items:center;justify-content:center;transform:translate(-50%,-50%)}
-.orb-socket{width:17%;aspect-ratio:1;left:calc(50% + var(--radius)*sin(var(--angle)));top:calc(50% - var(--radius)*cos(var(--angle)));border:2px solid #8aa;border-radius:8px;background:#1b2a37;font-size:10px;text-align:center}
-.orb-art{left:50%;top:50%;width:38%;aspect-ratio:1;border:2px solid #ae8549;border-radius:50%;background:#0d1b27}
-.orb-art img{width:75%;height:75%;object-fit:contain}
-/* Sama kula zostaje w kolorze, wyszarzone jest tylko koło. */
-.orb-wheel{filter:none;opacity:1}.orb-wheel .orb-soon-label{top:auto;bottom:8px}.orb-wheel .orb-socket{filter:grayscale(1);opacity:.55}
-.orb-bag{margin-top:16px}
-.orb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:4px}
-.orb-grid span{aspect-ratio:1;border:1px solid #334a60;border-radius:3px}
-@media (max-width:520px){.orb-row{grid-template-columns:1fr auto;margin:14px 0}.orb-row .orb-meter{grid-column:1/-1;order:1}}
-#game :is(#questRewards,.npc-reward-list) .quest-reward-orb{width:35px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#9fadb7 35%,#33414d);color:#081624;font:700 18px "Segoe UI",Arial,sans-serif}
+/* Okno Kuli Energii KI: ramki i przyciski z grafik gry, projekt 1200 px skalowany przez orb-panel.mjs. */
+.orb-dialog{width:1200px;max-width:none;max-height:none;overflow:hidden;box-sizing:border-box;padding:14px 16px 16px;color:#e8e2d7;font:13px "Segoe UI",system-ui,sans-serif;background:linear-gradient(#081321d9,#060d17f2),url('/engine-art/ui/upgrade/upgrade-laboratory.webp') center/cover;border:2px solid #b58a4d;border-radius:12px;box-shadow:0 0 0 4px #0b1626,0 0 0 5px #6f5530,0 24px 80px #000d}
+.orb-dialog *{box-sizing:border-box}
+.orb-dialog::backdrop{background:#030812d9}
+.orb-dialog h2,.orb-dialog h3{margin:0;font-family:Georgia,"Times New Roman",serif}
+.orb-dialog h3{font-size:15px;color:#ffd085;text-align:center}
+.orb-dialog .quality-text-5{color:#f8bcff;text-shadow:0 0 8px #9045c4}
+.orb-dialog button{margin:0;padding:8px 12px;font:700 12px "Segoe UI",system-ui,sans-serif;color:#8d98a6;background:url('/engine-art/ui/dojo-controls/reward.webp') center/100% 100% no-repeat;border:0;cursor:pointer}
+.orb-dialog button:not(:disabled){color:#fff;background-image:url('/engine-art/ui/dojo-controls/action.webp');text-shadow:0 1px 2px #5a2400}
+.orb-dialog button:not(:disabled):hover{filter:brightness(1.15)}
+.orb-dialog button:disabled{cursor:default;opacity:1}
+.orb-header{position:relative;display:flex;align-items:center;gap:16px;margin-bottom:10px;padding:0 4px 8px;border-bottom:1px solid #916c3d}
+.orb-header h2{font-size:26px;text-shadow:0 2px 6px #000}
+.orb-rules{position:relative;margin-left:auto}
+.orb-rules summary{cursor:pointer;color:#ffd085;list-style:none;border:1px solid #916c3d;border-radius:20px;padding:5px 14px}
+.orb-rules ul{position:absolute;z-index:3;right:0;top:36px;width:min(420px,80vw);margin:0;padding:14px 16px 14px 32px;background:#0b1828;border:1px solid #b58a4d;border-radius:8px;box-shadow:0 14px 35px #000c;line-height:1.5}
+.orb-dialog .orb-close{width:34px;height:34px;padding:0;font-size:16px;color:#ffd7dc;background:#371d25;border:1px solid #8e4454;border-radius:50%}
+.orb-dialog .orb-close:not(:disabled){background-image:none}
+.orb-columns{display:grid;grid-template-columns:420px 1fr 270px;gap:12px;align-items:stretch}
+.orb-panel{border:11px solid transparent;border-image:url('/engine-art/ui/guild/panel-rim.png') 13 stretch;background:linear-gradient(145deg,#1a2c42,#0d1a2b) padding-box;padding:8px}
+.orb-top{display:flex;align-items:center;gap:12px}
+.orb-level{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;width:62px;height:62px;border-radius:50%;border:2px solid #ffc96e;background:radial-gradient(circle at 35% 25%,#31527a,#0b1626 75%);box-shadow:0 0 12px #f8892255}
+.orb-level strong{font:700 24px Georgia,serif;color:#ffe3a8;line-height:1}
+.orb-level small{font-size:10px;color:#aebdc8}
+.orb-exp{flex:1;display:grid;gap:5px;color:#aebdc8}
+.orb-meter{position:relative;height:18px;overflow:hidden;background:#07101b;border:1px solid #56708a;border-radius:10px;box-shadow:inset 0 2px 5px #000c}
+.orb-meter i{position:absolute;inset:0 auto 0 0;background:linear-gradient(#7fdcff,#2286bd 55%,#155a86);box-shadow:0 0 8px #4fc3f7aa}
+.orb-meter span{position:relative;display:block;text-align:center;font-size:11px;font-weight:700;line-height:16px;text-shadow:0 1px 2px #000}
+.orb-exp .orb-meter i,.orb-ready .orb-meter i{background:linear-gradient(#ffe39a,#e59a28 55%,#9c5a0c);box-shadow:0 0 9px #ffb52eaa}
+.orb-head{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.orb-head div{display:grid;justify-items:center;padding:5px;background:#0a1523;border:1px solid #334a60;border-radius:6px}
+.orb-head small,.orb-wanted small{color:#9aafbd;font-size:11px}
+.orb-head b{font:700 16px Georgia,serif;color:var(--glow,#ffd085)}
+.orb-row{display:grid;grid-template-columns:1fr 122px;column-gap:10px;row-gap:2px;align-items:center;margin:6px 0}
+.orb-row>span{grid-column:1;font-size:12px}
+.orb-row .orb-meter{grid-column:1}
+.orb-row button{grid-column:2;grid-row:1/3}
+.orb-note{margin:6px 0 0;color:#ffd48b;font-size:12px;text-align:center}
+.orb-quality{display:grid;gap:7px;margin-top:8px;padding-top:8px;border-top:1px solid #916c3d}
+.orb-wanted{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.orb-wanted p{display:grid;justify-items:center;align-content:space-between;margin:0;padding:4px 2px;text-align:center;background:#0a1523;border:1px solid #334a60;border-radius:5px}
+.orb-wanted p.met{border-color:#4f9e5a}.orb-wanted p.met b{color:#8fe08f}
+.orb-dialog .orb-upgrade{justify-self:center;min-width:220px;padding:10px;font-size:14px}
+.orb-soon{position:relative;user-select:none}
+.orb-soon-label{position:absolute;z-index:2;top:4px;right:6px;padding:2px 9px;background:#000d;color:#ffd085;border:1px solid #916c3d;border-radius:10px;font-size:10px;text-transform:uppercase;letter-spacing:1px}
+.orb-wheel{display:flex;align-items:center;justify-content:center;border:1px solid #334a60;border-radius:10px;background:radial-gradient(circle,#1d3a5c 0,#0c1a2c 45%,#060e19 75%)}
+.orb-wheel .orb-soon-label{top:auto;bottom:8px}
+.orb-ring{position:relative;width:100%;max-width:450px;aspect-ratio:1;--radius:39%}
+.orb-ring::before,.orb-ring::after{content:'';position:absolute;border-radius:50%;inset:11%;border:2px solid #b58a4d66;box-shadow:0 0 18px #4fa8ff33,inset 0 0 18px #4fa8ff33}
+.orb-ring::after{inset:25%;border-style:dashed;border-color:#7fb6e655}
+.orb-socket,.orb-art,.orb-badge{position:absolute;transform:translate(-50%,-50%)}
+.orb-socket{z-index:1;width:17%;aspect-ratio:1;left:calc(50% + var(--radius)*sin(var(--angle)));top:calc(50% - var(--radius)*cos(var(--angle)));display:flex;align-items:center;justify-content:center;border-radius:50%;border:2px solid var(--rim);background:radial-gradient(circle at 40% 30%,#24364a,#07101b);box-shadow:0 0 10px color-mix(in srgb,var(--rim) 55%,transparent)}
+.orb-socket img{width:100%;height:100%;object-fit:contain;transform:scale(1.45);filter:grayscale(.4)}
+.orb-socket small{position:absolute;top:100%;margin-top:2px;white-space:nowrap;font-size:10px;color:#c4d2df;text-shadow:0 1px 3px #000}
+.orb-art{left:50%;top:50%;width:40%;aspect-ratio:1;display:flex;align-items:center;justify-content:center;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--glow) 45%,transparent),transparent 70%)}
+.orb-art img{width:90%;height:90%;object-fit:contain;filter:drop-shadow(0 0 14px var(--glow))}
+.orb-art .dbi-rim{display:none}
+.orb-art.orb-mythic{background:url('/engine-art/ui/filigran-5.png') center/100% 100% no-repeat,radial-gradient(circle,color-mix(in srgb,var(--glow) 45%,transparent),transparent 70%);border-radius:0}
+.orb-badge{left:50%;top:70%;margin:0;padding:2px 12px;background:#060e19e6;border:1px solid currentColor;border-radius:10px;font-weight:700;font-size:11px;white-space:nowrap}
+.orb-workshop{display:flex;flex-direction:column;justify-content:space-between;gap:8px}
+.orb-workshop h3{text-align:left}
+.orb-block{display:grid;gap:6px;justify-items:center;padding:8px 4px;background:#0a1523aa;border:1px solid #334a60;border-radius:8px}
+.orb-resources{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;width:100%}
+.orb-resources div{display:grid;justify-items:center;align-content:start;gap:3px;text-align:center;font-size:9.5px;line-height:1.15;color:#aebdc8}
+.orb-line{display:flex;gap:6px;align-items:center;justify-content:center}
+.orb-slot{display:block;flex:none;width:44px;height:44px;border:9px solid transparent;border-image:url('/engine-art/ui/guild/inset-rim.png') 8 stretch;background:#07101b padding-box}
+.orb-sign{font-weight:700;color:#ffd085}
+.orb-bag{margin-top:10px;padding:4px 8px}
+.orb-bag .orb-soon-label{top:-9px;right:12px}
+.orb-tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;margin-bottom:4px}
+.orb-dialog .orb-tabs button{padding:4px 2px;font-size:11px}
+.orb-tabs-quality button:first-child{border-bottom:2px solid #b58a4d}
+.orb-grid{display:grid;grid-template-columns:repeat(30,1fr);gap:3px}
+.orb-grid span{aspect-ratio:1;background:#07101b;border:1px solid #38506a;border-radius:4px;box-shadow:inset 0 0 8px #000a}
+@media (max-width:899px){
+ .orb-dialog{width:min(560px,96vw);max-height:92vh;overflow:auto;padding:10px}
+ .orb-header{flex-wrap:wrap;gap:8px}.orb-header h2{font-size:19px;width:calc(100% - 44px)}
+ .orb-rules{margin-left:0}.orb-rules ul{left:0;right:auto}
+ .orb-dialog .orb-close{position:absolute;top:0;right:0}
+ .orb-columns{grid-template-columns:1fr}
+ .orb-wanted{grid-template-columns:repeat(3,1fr)}
+ .orb-row{grid-template-columns:1fr 104px}
+ .orb-wheel{padding:14px 0 24px}
+ .orb-tabs{grid-auto-flow:row;grid-template-columns:repeat(4,1fr)}
+ .orb-grid{grid-template-columns:repeat(8,1fr)}
+}

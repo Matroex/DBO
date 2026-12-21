@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-21 — Claude — nowy wygląd okna Kuli Energii KI
+- Gałąź i commit: task/kula-ki-20a → Enginev3, commit z tym wpisem.
+- Zrobione: trzy kolumny (postęp, koło, warsztat) i ekwipunek 60 pól na dole, ramki, przyciski i grafiki energii z gry; na komputerze okno skaluje się i nie ma przewijania (wymaganie z [20c]), na telefonie jedna kolumna. Bez zmian w serwerze i bazie.
+- Pliki: engine-v3/public/orb-panel.mjs, legacy-runtime.css.
+- Sprawdzone: testy jednostkowe, przeglądarka na kopii bazy 1366×700, 1600×900 i telefon.
+- Zostało / uwagi: [20c] ożywia gniazda koła, warsztat i siatkę — układ jest już na to przygotowany.
+
 ## 2026-12-21 — Claude — scalenie Kuli KI i przebudowa lokalnej gry
 - Gałąź i commit: Enginev3, 3794e05 scalony fast-forward (niewypchnięty).
 - Zrobione: kopia lokalnej bazy w DBOidle-kopie/przed-migracja-178.dump, przebudowa :3000, zastosowane migracje 177 i 178. Wpis poniżej o „niescalone” jest już nieaktualny.
