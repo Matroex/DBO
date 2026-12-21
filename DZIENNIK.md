@@ -22,6 +22,12 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-21 — Claude — scalenie Kuli KI i przebudowa lokalnej gry
+- Gałąź i commit: Enginev3, 3794e05 scalony fast-forward (niewypchnięty).
+- Zrobione: kopia lokalnej bazy w DBOidle-kopie/przed-migracja-178.dump, przebudowa :3000, zastosowane migracje 177 i 178. Wpis poniżej o „niescalone” jest już nieaktualny.
+- Sprawdzone: /api/v1/ready, /play i /orb-panel.mjs 200, pięć kul ma nową nazwę i 6 jakości, 10 postaci bez zmian liczby. Na konta użytkownika nie logowano się.
+- Zostało / uwagi: inne gałęzie muszą włączyć Enginev3 przed przebudową :3000.
+
 ## 2026-12-21 — Claude — Kula Energii KI [20a]
 - Gałąź i commit: task/kula-ki-20a (od Enginev3), commit z tym wpisem; niescalone, niewypchnięte.
 - Zrobione: nazwy wg poziomu, 6 jakości, jedno miejsce na kulę dla PvM i PvP, +20% do atrybutu i treningu, 5 pasków, poziomy 1–50, podnoszenie jakości, limit 10 dziennie na przeciwnika, nagroda questa „Losowa kula”, okno „Ulepsz” (koło i energie wyszarzone „wkrótce”). Migracja 178.
