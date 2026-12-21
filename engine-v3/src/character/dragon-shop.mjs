@@ -1,4 +1,5 @@
 import {streak} from './streak.mjs';
+import {guildBoostId,guildBoost,queueEffect} from './premium-effects.mjs';
 export const titleId='kolekcjoner-gwiazd',shieldId='tarcza-serii';
 export const boosts={
  'podreczny-smoczy-radar':[24,'mini',100,'+100% do szansy na Miniaturowe Smocze Kule'],
@@ -50,22 +51,23 @@ export async function shopState(c,id,day,rules){
   return {key,name:defs.get(key)?.name??key,image:defs.get(key)?.image??(key==='smocze-zyczenie'?'assets/items/smocze-zyczenie.png':null),price:key==='senzu-bean-bag'?rules.shop.price:price,period,limit,remaining:limit?Math.max(0,limit-used):null,description,available:defs.has(key)&&contents.every(x=>defs.has(x.itemId))};
  });
  const effects=await loadEffects(c,id);
- return {offers,streak:state,effects:effects.map(e=>({name:defs.get(e.item_id)?.name,end:e.ends_at}))};
+ return {offers,streak:state,effects:effects.filter(e=>Object.hasOwn(boosts,e.item_id)).map(e=>({name:defs.get(e.item_id)?.name,end:e.ends_at}))};
 }
 export async function activate(c,id,key){
- const {rows:[effect]}=await c.query(`WITH t AS (SELECT clock_timestamp() AS ts), last AS
- (SELECT max(ends_at) AS until FROM character_shop_effects WHERE character_id=$1 AND item_id=$2)
- INSERT INTO character_shop_effects(character_id,item_id,starts_at,ends_at)
- SELECT $1,$2,greatest(ts,until),greatest(ts,until)+$3*interval '1 hour' FROM t,last RETURNING ends_at`,[id,key,boosts[key][0]]);
- return {end:effect.ends_at.toISOString()};
+ return {end:(await queueEffect(c,id,key,boosts[key][0])).toISOString()};
 }
+// Także wzmocnienie gildii kupione w Sklepie Premium: działa jak efekt każdego członka.
 export async function loadEffects(c,id,at=null){
- return (await c.query('SELECT item_id,starts_at,ends_at FROM character_shop_effects WHERE character_id=$1 AND ends_at>COALESCE($2::timestamptz,now())',[id,at==null?null:new Date(at)])).rows;
+ return (await c.query(`SELECT item_id,starts_at,ends_at FROM character_shop_effects WHERE character_id=$1 AND ends_at>COALESCE($2::timestamptz,now())
+ UNION ALL SELECT $3::text,g.premium_from,g.premium_until FROM guild_members m JOIN guilds g ON g.id=m.guild_id WHERE m.character_id=$1 AND g.premium_until>COALESCE($2::timestamptz,now())`,[id,at==null?null:new Date(at),guildBoostId])).rows;
 }
 export function effectsAt(rows,at){
- const t=new Date(at).getTime(),out={mini:0,drop:0,xp:0,gold:0,training:0};
+ const t=new Date(at).getTime(),out={mini:0,drop:0,xp:0,gold:0,training:0,premiumXp:0,premiumDrop:0,guildXp:0,guildGold:0,guildPointsPct:0};
  for(const r of rows)if(new Date(r.starts_at)<=t&&t<new Date(r.ends_at)){
-  const [,key,value]=boosts[r.item_id];out[key]=value;
+  if(Object.hasOwn(boosts,r.item_id)){const [,key,value]=boosts[r.item_id];out[key]=value;}
+  else if(r.item_id==='kula-doswiadczenia')out.premiumXp=100;
+  else if(r.item_id==='smoczy-radar-precyzyjny')out.premiumDrop=100;
+  else if(r.item_id===guildBoostId){out.guildXp=guildBoost.xp;out.guildGold=guildBoost.gold;out.guildPointsPct=guildBoost.guildPointsPct;}
  }
  return out;
 }

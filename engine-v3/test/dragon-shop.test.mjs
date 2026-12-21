@@ -12,7 +12,7 @@ test('streak shields preserve but never advance days and thresholds accumulate',
 });
 test('effects at kill time, inclusive start, exclusive end and separate miniature chance',()=>{
  const rows=Object.keys(boosts).map(item_id=>({item_id,starts_at:100,ends_at:200}));
- assert.deepEqual(effectsAt(rows,100),{mini:100,drop:20,xp:20,gold:25,training:10});
+ assert.deepEqual(effectsAt(rows,100),{mini:100,drop:20,xp:20,gold:25,training:10,premiumXp:0,premiumDrop:0,guildXp:0,guildGold:0,guildPointsPct:0});
  assert.deepEqual(effectsAt(rows,99),effectsAt([],99));
  assert.deepEqual(effectsAt(rows,200),effectsAt([],200));
  const table={rows:[{itemId:'miniaturowe-smocze-kule',quantity:1,chancePct:0.01}]};

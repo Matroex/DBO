@@ -1,7 +1,10 @@
 import {spiritProgressView,spiritMinute,spiritBonuses,legacySpiritRules,validateSpiritRules} from './spirit.mjs';
 import {loadSpiritModifiers} from './spirit-modifiers.mjs';
 import {addMedalProgress} from './medals.mjs';
-export const spiritDurations=Object.freeze([1,5,30,60,120]);
+import {hasEffect} from './premium-effects.mjs';
+export const spiritDurations=Object.freeze([1,5,30,60,120,240,360]);
+// Dłużej niż 2 h tylko z ulepszeniem za Zeni.
+export const baseSpiritMinutes=120;
 
 // Caller must hold the character row lock and own the transaction.
 // All time and modifiers are supplied by trusted server code, never the client.
@@ -18,8 +21,10 @@ export async function settleSpiritJob(c,characterId,{cancel=false,onlyExpired=fa
  if(elapsed>processed&&modifiers===undefined)modifiers=await loadSpiritModifiers(c,characterId,job.revision_id);
  const rules=validateSpiritRules(job.parameters.rules??legacySpiritRules);
  const advances=[];
+ const {rows:boosts=[]}=elapsed>processed?await c.query("SELECT starts_at,ends_at FROM character_shop_effects WHERE character_id=$1 AND item_id='ulepszenie-duch' AND ends_at>$2",[characterId,job.starts_at]):{};
  for(let i=processed;i<elapsed;i++){
-  const result=spiritMinute(state,{...modifiers,random,rules});state=result.state;advances.push(...result.advances);
+  const at=new Date(job.starts_at).getTime()+(i+1)*60000,premium=boosts.some(b=>new Date(b.starts_at)<=at&&at<new Date(b.ends_at));
+  const result=spiritMinute(state,{...modifiers,random,rules,premium});state=result.state;advances.push(...result.advances);
  }
  for(const advance of advances)await c.query('INSERT INTO character_spirit_advancements(character_id,level,bonus_id) VALUES($1,$2,$3)',[characterId,advance.level,advance.bonus]);
  const status=elapsed===duration?'completed':cancel?'cancelled':'active';
@@ -62,6 +67,7 @@ export class SpiritService{
   if(!spiritDurations.includes(minutes))throw Error('invalid_spirit_duration');
   return this.locked(accountId,characterId,async c=>{
    await this.settle(c,characterId);
+   if(minutes>baseSpiritMinutes&&!await hasEffect(c,characterId,'ulepszenie-duch'))throw Error('spirit_duration_locked');
    const {rows:[gate]}=await c.query("SELECT step_index FROM character_quest_progress WHERE character_id=$1 AND quest_id='forest-roshi'",[characterId]);
    if((gate?.step_index??0)<1)throw Error('spirit_locked');
    const {rows:[state]}=await c.query('SELECT level FROM character_spirit_progress WHERE character_id=$1',[characterId]);

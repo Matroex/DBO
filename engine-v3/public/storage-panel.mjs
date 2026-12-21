@@ -4,7 +4,7 @@ import {npcBox,npcGoal,npcRewards} from '/hunter-panel.mjs';
 import {bagPage,bagOccupancy,fitsBag,isTallItem} from '/inventory-view.mjs';
 export {capsuleItemId} from '/storage-rules.mjs';
 
-const errors={not_enough_gold:'Masz za mało złota.',inventory_full:'Brak miejsca w ekwipunku.',storage_full:'Brak miejsca w schowku.',cell_occupied:'To miejsce jest zajęte.',item_bound:'Tego przedmiotu nie można tam schować.',item_unavailable:'Tego przedmiotu już tam nie ma.',keeper_too_far:'Podejdź bliżej Bulmy.',keeper_unavailable:'Bulma jest teraz niedostępna.',warehouse_locked:'Najpierw opłać magazyn.',no_capsule:'Ta postać nie ma jeszcze kapsuły.',no_capsule_ingredient:'Nie masz wymaganego przedmiotu.',capsule_maxed:'Kapsuła jest w pełni ulepszona.',storage_changed:'Stan kapsuły się zmienił. Spróbuj jeszcze raz.',price_changed:'Cena się zmieniła. Spróbuj jeszcze raz.',travel_active:'Postać leci.',shop_busy:'Najpierw zakończ walkę.',world_publication_busy:'Mapy są właśnie publikowane. Spróbuj za chwilę.'};
+const errors={not_enough_gold:'Masz za mało złota.',inventory_full:'Brak miejsca w ekwipunku.',storage_full:'Brak miejsca w schowku.',cell_occupied:'To miejsce jest zajęte.',item_bound:'Tego przedmiotu nie można tam schować.',item_unavailable:'Tego przedmiotu już tam nie ma.',keeper_too_far:'Podejdź bliżej Bulmy.',keeper_unavailable:'Bulma jest teraz niedostępna.',warehouse_locked:'Najpierw opłać magazyn.',warehouse_page_locked:'Zakładki V i VI odblokujesz w Sklepie Premium.',no_capsule:'Ta postać nie ma jeszcze kapsuły.',no_capsule_ingredient:'Nie masz wymaganego przedmiotu.',capsule_maxed:'Kapsuła jest w pełni ulepszona.',storage_changed:'Stan kapsuły się zmienił. Spróbuj jeszcze raz.',price_changed:'Cena się zmieniła. Spróbuj jeszcze raz.',travel_active:'Postać leci.',shop_busy:'Najpierw zakończ walkę.',world_publication_busy:'Mapy są właśnie publikowane. Spróbuj za chwilę.'};
 const explain=e=>errors[e.message]??'Nie udało się połączyć z serwerem.';
 const storeType='application/x-dbo-store',bagType='application/x-dbo-item';
 const coins=n=>BigInt(n).toLocaleString('pl-PL')+' złota';
@@ -17,7 +17,7 @@ export const draggedFromStore=()=>storeDrag;
 const clearPreview=()=>{for(const node of document.querySelectorAll('.store-preview'))node.remove();};
 
 // Jedna strona schowka, pola tam gdzie w ekwipunku. Dwuklik lub przeciągnięcie przenosi stos.
-function storeGrid({cell,rows,page,capacity,from,transfer}){
+function storeGrid({cell,rows,page,capacity,from,transfer,locked=[]}){
  const current=bagPage(rows,page,capacity),bySlot=new Map(current.items.map(row=>[row.bag_slot,row])),grid=el('div','inv-grid engine-bag-grid');
  for(let index=0;index<Math.min(60,capacity-current.start);index++){
   const slot=current.start+index;
@@ -33,13 +33,13 @@ function storeGrid({cell,rows,page,capacity,from,transfer}){
    node.ondragend=()=>{storeDrag=null;clearTimeout(tabTimer);clearPreview();setDragging(false);};
    node.ondblclick=e=>{e.preventDefault();transfer(row);};
    node.oncontextmenu=e=>e.preventDefault();
-  }else node.dataset.cell=String(index);
+  }else{node.dataset.cell=String(index);if(locked.includes(slot))node.classList.add('locked');}
   grid.append(node);
  }
  return grid;
 }
 // Pole, na które spadnie rzecz, liczone jak w plecaku (z miejscem chwytu i wysokimi przedmiotami). Poza siatką: null.
-function dropSpot(grid,e,drag,{place,rows,start,capacity}){
+function dropSpot(grid,e,drag,{place,rows,start,capacity,locked=[]}){
  const box=grid.getBoundingClientRect(),one=grid.querySelector('.inv-cell:not(.inv-tall):not([hidden])');
  if(!one||e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)return null;
  const size=one.getBoundingClientRect(),style=getComputedStyle(grid),gapX=parseFloat(style.columnGap)||4,gapY=parseFloat(style.rowGap)||4;
@@ -47,7 +47,7 @@ function dropSpot(grid,e,drag,{place,rows,start,capacity}){
  const offset=drag.offset??{x:size.width/2,y:size.height/2},clamp=(n,max)=>Math.max(0,Math.min(max,n));
  const col=clamp(Math.round((e.clientX-box.left-offset.x)/stepX),5),line=clamp(Math.round((e.clientY-box.top-offset.y)/stepY),Math.ceil(count/6)-(tall?2:1));
  const index=line*6+col,others=rows.filter(row=>row.bag_slot>=start&&row.bag_slot<start+60&&(drag.from!==place||row.bag_slot!==drag.row.bag_slot));
- const valid=index<count&&(!tall||index+6<count)&&fitsBag(bagOccupancy(others,capacity).used,start+index,tall,capacity);
+ const valid=index<count&&(!tall||index+6<count)&&fitsBag(new Set([...bagOccupancy(others,capacity).used,...locked]),start+index,tall,capacity);
  return {cell:start+index,valid,style:{left:col*stepX+'px',top:line*stepY+'px',width:size.width+'px',height:size.height*(tall?2:1)+(tall?gapY:0)+'px'}};
 }
 // Upuszczenie na okno: nad siatką decyduje podświetlone pole, obok niej serwer bierze pierwsze wolne.
@@ -181,14 +181,16 @@ export function initStoragePanel({api,characterId,cell,bag,side,frame,icon,onCha
   panel.append(box);
  }
  function renderWindows(){
-  const {data,message}=open,pages=data.warehouse.pages;
-  const grid=()=>storeGrid({cell,rows:data.warehouse.items,page:open.storePage,capacity:pages*60,from:'warehouse',transfer:row=>void move('warehouse','bag',row.id,null)});
+  const {data,message}=open,pages=data.warehouse.pages,openCells=data.warehouse.openPages*60;
+  const grid=()=>storeGrid({cell,rows:data.warehouse.items,page:open.storePage,capacity:pages*60,from:'warehouse',transfer:row=>row.bag_slot<openCells?void move('warehouse','bag',row.id,null):say('Zakładki V i VI odblokujesz w Sklepie Premium.')});
   const shown=grid();
+  const gray=()=>shown.classList.toggle('locked',(open.storePage-1)*60>=openCells);gray();
   // W trakcie przeciągania podmienia się tylko pola: źródło musi zostać w oknie, żeby przeciąganie się nie urwało.
   const pick=(n,dragging)=>{
    if(!open||open.storePage===n)return;
    open.storePage=n;
    if(!dragging)return render();
+   gray();
    const parked=storeDrag?.node?.parentNode===shown?storeDrag.node:null;
    if(parked)parked.style.cssText+=';position:absolute;left:-9999px;opacity:0';
    shown.replaceChildren(...grid().childNodes,...(parked?[parked]:[]));
@@ -196,7 +198,9 @@ export function initStoragePanel({api,characterId,cell,bag,side,frame,icon,onCha
   };
   const hint=el('p','trader-hint',message||'Przeciągnij rzecz albo kliknij ją dwa razy.');hint.setAttribute('aria-live','polite');
   const actions=el('div','inv-actions');actions.append(button('← Wróć',()=>{open.screen='talk';open.message='';render();}),button('Wyjdź',close));
-  panel.append(frameBox('Magazyn',shown,{tabs:pageTabs('Strony magazynu',pages,open.storePage,pick,dragged),below:[hint,actions]}));
+  const bar=pageTabs('Strony magazynu',pages,open.storePage,pick,dragged);
+  [...bar.children].forEach((tab,i)=>{if(i*60>=openCells){tab.classList.add('locked');tab.title='Sklep Premium: Rozszerzenie magazynu';}});
+  panel.append(frameBox('Magazyn',shown,{tabs:bar,below:[hint,actions]}));
   if(bagWindow)return;
   bagWindow=el('div','trader-bag trader-inv astral-equipment');frame.append(bagWindow);
   acceptDrop(bagWindow,'bag',{dragged,view:()=>({grid:bagWindow?.querySelector('#items'),rows:bag.rows(),start:bag.start(),capacity:bag.capacity()}),
@@ -226,7 +230,7 @@ export function initStoragePanel({api,characterId,cell,bag,side,frame,icon,onCha
 
 // Kapsuła CC: okno przykrywa wyposażenie (lewą stronę), więc plecak zostaje widoczny.
 export function initCapsuleWindow({api,cell,host,bagHost,bag,run}){
- let open=null; // {character,data,message}
+ let open=null; // {character,data,message,page}
  let box=null;
  const dragged=()=>bag.dragged()??storeDrag;
  function close(){open=null;box?.remove();box=null;}
@@ -244,16 +248,17 @@ export function initCapsuleWindow({api,cell,host,bagHost,bag,run}){
   if(!open)return;
   if(!box){
    box=el('div','capsule-window trader-inv astral-equipment');host.append(box);
-   acceptDrop(box,'capsule',{dragged,view:()=>open?{grid:box?.querySelector('.inv-grid'),rows:open.data.items,start:0,capacity:open.data.slots}:null,
+   acceptDrop(box,'capsule',{dragged,view:()=>open?{grid:box?.querySelector('.inv-grid'),rows:open.data.items,start:((open.page??1)-1)*60,capacity:open.data.slots,locked:open.data.locked}:null,
     drop:(source,target)=>void move(source.from,'capsule',source.id,target),reject:()=>say('Nie można tu położyć przedmiotu.')});
   }
   hideItemPopups();
   const {data,message}=open;
-  const grid=storeGrid({cell,rows:data.items,page:1,capacity:data.slots,from:'capsule',transfer:row=>void move('capsule','bag',row.id,null)});
-  const title=el('p','trader-hint','Kapsuła CC · '+data.slots+' slotów');
+  const page=open.page??1,grid=storeGrid({cell,rows:data.items,page,capacity:data.slots,locked:data.locked,from:'capsule',transfer:row=>void move('capsule','bag',row.id,null)});
+  const title=el('p','trader-hint','Kapsuła CC · '+(data.slots-data.locked.length)+' slotów');
+  const pages=Math.ceil(data.slots/60),bar=pages>1?pageTabs('Strony kapsuły',pages,page,n=>{if(open&&open.page!==n){open.page=n;render();}},dragged):null;
   const hint=el('p','trader-hint',message||'Przeciągnij rzecz albo kliknij ją dwa razy.');hint.setAttribute('aria-live','polite');
   const actions=el('div','inv-actions');actions.append(button('Zamknij kapsułę',close));
-  box.replaceChildren(frameBox('Kapsuła CC',grid,{below:[title,hint,actions]}));
+  box.replaceChildren(frameBox('Kapsuła CC',grid,{tabs:bar,below:[title,hint,actions]}));
  }
  // Rzecz z kapsuły upuszczona na plecak.
  // Plecak wędruje też do okna Bulmy, więc nasłuch bierze tylko rzeczy z otwartej kapsuły.

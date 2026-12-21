@@ -1,6 +1,6 @@
 import {loadIslandRaster} from './world-island-raster.mjs';
 import {readFile} from 'node:fs/promises';
-import {loadWorldMoveSpeedPct,authorizeWorldPortal,loadMovementRules} from './world-travel-policy.mjs';
+import {loadWorldMapSpeedPct,authorizeWorldPortal,loadMovementRules} from './world-travel-policy.mjs';
 import {createPortalResolver} from './world-portal-catalog.mjs';
 import {createPublishedWorldCatalog} from './world-published-catalog.mjs';
 import {createWorldMapCatalog} from './world-map-catalog.mjs';
@@ -41,7 +41,7 @@ export async function createWorldRuntime(pool,{pack,islandRaster,requireReviewed
    if(requireReviewedGeometry&&map?.geometry?.complete!==true)return null;
    return map;
   },
-  movement:{loadGeometry:(c,id)=>catalog.loadGeometry(c,id),loadMoveSpeedPct:briefly(loadWorldMoveSpeedPct,(c,id)=>id),loadMovementRules:briefly(loadMovementRules,()=>'rules'),maxElapsedMs:350,tapMs:150},
+  movement:{loadGeometry:(c,id)=>catalog.loadGeometry(c,id),loadMoveSpeedPct:briefly(loadWorldMapSpeedPct,(c,id)=>id),loadMovementRules:briefly(loadMovementRules,()=>'rules'),maxElapsedMs:350,tapMs:150},
   portals:{resolvePortal}
  }};
 }

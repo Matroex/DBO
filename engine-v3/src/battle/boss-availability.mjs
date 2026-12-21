@@ -11,7 +11,9 @@ export async function bossAvailability(c,{characterId,bossId,revisionId,now=Date
  const used=Number((await c.query('SELECT count(*)+COALESCE((SELECT used FROM legacy_boss_daily_usage WHERE character_id=$1 AND boss_id=$2 AND victory_day=(now() AT TIME ZONE $3)::date),0) AS count FROM boss_victories WHERE character_id=$1 AND boss_id=$2 AND victory_day=(now() AT TIME ZONE $3)::date',[characterId,bossId,rules.timeZone])).rows[0].count);
  const {rows:[last]}=await c.query('SELECT max(b.created_at) AS at FROM boss_victories v JOIN battle_records b ON b.id=v.battle_id WHERE v.character_id=$1 AND v.boss_id=$2',[characterId,bossId]);
  let respawnAt=null;
- if(last?.at){
+ const {rows:[hero]}=await c.query('SELECT boss_reset_at FROM characters WHERE id=$1',[characterId]);
+ // Magiczna Fasolka kasuje odliczanie po wcześniejszych zwycięstwach.
+ if(last?.at&&!(hero?.boss_reset_at&&new Date(last.at)<=new Date(hero.boss_reset_at))){
   const base=Number.isFinite(rules.respawnMinutes)&&rules.respawnMinutes>=0?rules.respawnMinutes:bossRespawnBaseMinutes;
   const spirit=spiritRewardModifiers(await loadSpiritBonuses(c,characterId)).bossRespawnMinutes;
   const p=await loadPlayerSnapshot(c,characterId,revisionId);

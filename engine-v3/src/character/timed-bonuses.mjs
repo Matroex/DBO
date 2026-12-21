@@ -1,4 +1,5 @@
 import {boosts} from './dragon-shop.mjs';
+import {upgrades,warehouseExtraId,guildBoostId,guildBoost,bootsTravelPct} from './premium-effects.mjs';
 import {purpleMoveSpeedPct} from './zen-effects.mjs';
 import {transformationForms} from './transformations.mjs';
 import {legacyWorldClockRules} from '../../dist/domain/world-clock.js';
@@ -6,7 +7,18 @@ import {legacyWorldClockRules} from '../../dist/domain/world-clock.js';
 const labels={
  xp:'Doświadczenie z potworów',gold:'Złoto z potworów',training:'Wynik treningu',
  mini:'Szansa na Miniaturowe Smocze Kule',drop:'Szansa na zwykły łup',
- attack:'Szybkość ataku',move:'Szybkość ruchu',form:'Statystyki w PvM'
+ attack:'Szybkość ataku',move:'Szybkość ruchu',form:'Statystyki w PvM',
+ guild:'Doświadczenie z potworów (gildia)',premium:'Aktywne',commission:'Niższa prowizja na targu'
+};
+// id efektu z Premium → [nazwa, grafika, etykieta, wartość]
+const premium={
+ 'buty-odrzutowe':['Buty z napędem odrzutowym','items/magiczna-chmurka.png','move',bootsTravelPct],
+ 'kula-doswiadczenia':['Smocza Kula Doświadczenia','items/smocze-zyczenie.png','xp',100],
+ 'smoczy-radar-precyzyjny':['Precyzyjny Smoczy Radar','items/podreczny-smoczy-radar.png','drop',100],
+ 'umowa-handlarza':['Umowa z Handlarzem','ui/zeni.png','commission',50],
+ [guildBoostId]:['Wzmocnienie Gildii','ui/zeni.png','guild',guildBoost.xp],
+ [warehouseExtraId]:['Rozszerzenie magazynu','items/kapsula-przenosna.png','premium',null],
+ ...Object.fromEntries(Object.entries(upgrades).map(([key,name])=>[key,[name,'ui/zeni.png','premium',null]]))
 };
 
 export async function timedBonuses(c,id,revision,form){
@@ -15,16 +27,18 @@ export async function timedBonuses(c,id,revision,form){
  SELECT e.item_id AS key,d.data->>'name' AS name,e.expiry,NULL::int AS amount
  FROM (SELECT item_id,max(ends_at) AS expiry FROM character_shop_effects
  WHERE character_id=$1 AND ends_at>now() GROUP BY item_id HAVING min(starts_at)<=now()) e
- JOIN content_definitions d ON d.revision_id=$2 AND d.kind='item' AND d.definition_id=e.item_id
+ LEFT JOIN content_definitions d ON d.revision_id=$2 AND d.kind='item' AND d.definition_id=e.item_id
  UNION ALL
  SELECT color,NULL,expires_at,(SELECT (data->>'greenAttackSpeedPct')::numeric FROM content_definitions
  WHERE revision_id=$2 AND kind='combat_rules' AND definition_id='world_clock')
  FROM character_zen_effects WHERE character_id=$1 AND expires_at>now()
-`,[id,revision]);
+ UNION ALL
+ SELECT $3::text,NULL,g.premium_until,NULL FROM guild_members m JOIN guilds g ON g.id=m.guild_id WHERE m.character_id=$1 AND g.premium_until>now()
+`,[id,revision,guildBoostId]);
  const bonuses=[],serverTime=Date.now();
- function add(name,image,key,value,until){
+ function add(name,image,key,value,until,effect){
   const expiresAt=new Date(until).getTime();
-  if(expiresAt>serverTime)bonuses.push({name,image:'/engine-art/'+image,key,label:labels[key],value,expiresAt});
+  if(expiresAt>serverTime)bonuses.push({name,image:'/engine-art/'+image,key,label:labels[key],value,expiresAt,...effect&&{effect}});
  }
  for(const {key,name,expiry,amount} of rows){
   if(key==='green')add('Zielona Fasolka Zen','items/fasolka-zen-green.png','attack',Number(amount??legacyWorldClockRules.greenAttackSpeedPct),expiry);
@@ -32,7 +46,7 @@ export async function timedBonuses(c,id,revision,form){
   else if(Object.hasOwn(boosts,key)){
    const [,stat,value]=boosts[key];
    add(name,'items/'+key+'.png',stat,value,expiry);
-  }
+  }else if(Object.hasOwn(premium,key))add(...premium[key],expiry,key);
  }
  if(form)add(transformationForms.find(f=>f.id===form.formId)?.name??form.formId,'techniques/form-'+form.formId+'.jpg','form',Math.round((form.statMultiplier-1)*10000)/100,form.activeUntil);
  return {serverTime,bonuses:bonuses.sort((a,b)=>a.expiresAt-b.expiresAt||a.name.localeCompare(b.name,'pl'))};

@@ -5625,3 +5625,47 @@ body .item-tooltip,body .item-actions{z-index:2147482000}
 #game .sk-res.stack-bonuses #balls{max-width:calc(100% - 23px)}
 #bonusPanel #gameTip{inset:auto;margin:0;max-width:calc(100vw - 12px);box-sizing:border-box;white-space:normal;text-align:center;width:max-content}
 #bonusGrid time{text-shadow:0 1px 3px #000}
+
+/* Sklep Premium za Zeni */
+.prem-shop{width:min(1180px,calc(100% - 24px));max-height:calc(100vh - 24px);padding:18px;color:#e8d6b8;background:linear-gradient(180deg,#152c45,#0b1b2d 45%,#091625);border:2px solid #95663c;border-radius:10px;box-shadow:0 18px 50px #000c;overflow:auto}
+.prem-shop::backdrop{background:rgba(2,6,14,.7)}
+.prem-shop h2,.prem-shop h3,.prem-shop h4{margin:0;font-family:Georgia,serif;color:#ffd085}
+.prem-shop h2{text-align:center;padding-bottom:10px;border-bottom:1px solid #695633}
+.prem-shop p{margin:6px 0}
+.prem-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px;margin:12px 0}
+.prem-zeni{display:flex;flex-wrap:wrap;align-items:flex-start;gap:14px}
+.prem-zeni>div{display:flex;flex-direction:column;align-items:flex-start;gap:5px}
+.prem-shop .prem-button{margin:0;padding:5px 16px;font:700 13px Georgia,serif;color:#2b1704;background:linear-gradient(#ffc267,#e0801f);border:1px solid #ffd08a;border-radius:5px;cursor:pointer}
+.prem-shop .prem-button:disabled,.prem-shop .prem-tab:disabled{filter:grayscale(.9);opacity:.55;cursor:default}
+.prem-shop .prem-close{position:absolute;top:10px;right:12px;margin:0;padding:2px 9px;color:#ffd085;background:#0b1b2d;border:1px solid #695633;border-radius:4px;cursor:pointer}
+.prem-soon{color:#9db0c2;font-size:13px}
+.prem-card{display:flex;flex-direction:column;gap:8px;padding:12px;background:#10202f;border:1px solid #695633;border-radius:8px}
+.prem-card header{display:flex;align-items:center;gap:10px}
+.prem-card footer{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:auto;padding-top:8px;border-top:1px solid #45525f}
+.prem-art{width:64px;height:64px;object-fit:contain;display:grid;place-items:center;font-size:34px;border:1px solid #45525f;border-radius:6px;flex:none}
+.prem-starter{width:min(330px,100%)}
+.prem-starter ul{margin:0;padding-left:18px;font-size:13px}
+.prem-promo{padding:2px 8px;font-size:12px;font-weight:700;color:#10240a;background:#7fdc4f;border-radius:3px}
+.prem-price{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.prem-price s{color:#8b98a6;font-size:12px}
+.prem-tabs{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid #695633}
+.prem-shop .prem-tab{margin:0;padding:8px;font:700 14px Georgia,serif;color:#cdbb99;background:none;border:0;border-bottom:3px solid transparent;border-radius:0;cursor:pointer}
+.prem-shop .prem-tab[aria-pressed=true]{color:#ffd085;border-bottom-color:#e0801f}
+.prem-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.prem-text{font-size:13px;color:#cfd8e2}
+.prem-options{display:flex;flex-direction:column;gap:5px;margin-top:auto}
+.prem-shop .prem-option{display:flex;justify-content:space-between;align-items:center;margin:0;padding:6px 9px;color:#e8d6b8;background:#0b1826;border:1px solid #45525f;border-radius:5px;cursor:pointer}
+.prem-shop .prem-option[aria-pressed=true]{border-color:#ffc267;background:#21303c}
+.prem-option em{color:#7fdc4f;font-style:normal}
+.prem-until{display:block;color:#8fd3ff;font-size:13px}
+.prem-blocked{color:#ffb19a;font-size:13px}
+.prem-upgrade{display:grid;grid-template-columns:1.3fr 1.4fr auto auto auto;align-items:center;gap:14px;padding:12px 4px;border-bottom:1px solid #45525f}
+.prem-upgrade.all{border-bottom-color:#95663c}
+.prem-upgrade select{margin:0;padding:4px 8px;color:#e8d6b8;background:#0b1826;border:1px solid #695633;border-radius:4px}
+.prem-history ul{list-style:none;padding:0}
+.prem-history li{display:grid;grid-template-columns:130px 1fr auto;gap:10px;padding:6px 0;border-bottom:1px solid #2c3d4d}
+.prem-status{min-height:18px;color:#8fd3ff}
+@media(max-width:760px){.prem-shop{padding:10px}.prem-upgrade{grid-template-columns:1fr auto}.prem-history li{grid-template-columns:1fr auto}}
+.wallet-coin.premium-open{cursor:pointer}
+.store-panel .inv-tab.locked,.capsule-window .inv-cell.locked{filter:grayscale(1);opacity:.4}
+.store-panel .inv-grid.locked{filter:grayscale(1);opacity:.45}
