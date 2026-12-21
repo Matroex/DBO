@@ -5186,6 +5186,7 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 .hud-activity-bar{position:relative;flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:8px;height:30px;padding:0 10px;border:1px solid #6d8499;border-radius:8px;background:#0a1728;overflow:hidden;font:600 12px system-ui;color:#f7ecd9}
 .hud-activity-bar>:not(#hudActivityFill){position:relative;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 3px #000}
 #hudActivityFill{position:absolute;left:0;top:0;bottom:0;width:0;background:repeating-linear-gradient(45deg,#a55418 0 10px,#c8782a 10px 20px);background-size:28px 28px;animation:hud-flow 1.2s linear infinite;transition:width .4s linear}
+#hudActivityTime{flex-shrink:0}
 @keyframes hud-flow{to{background-position:28px 0}}
 .hud-activity[data-kind=battle] #hudActivityFill{background-image:repeating-linear-gradient(45deg,#7c2222 0 10px,#a53232 10px 20px)}
 .hud-activity[data-kind=spirit] #hudActivityFill{background-image:repeating-linear-gradient(45deg,#3a3a8c 0 10px,#5252b0 10px 20px)}

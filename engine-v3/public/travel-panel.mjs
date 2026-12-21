@@ -75,6 +75,14 @@ export function initTravelPanel({api,characterId,onArrive}){
  const reset=()=>{request++;stop();state=null;owner=null;category=null;selected=null;};
  return {
   settle,
+  // Dla górnego paska: lot w toku; czas całkowity to czas lotu do celu z listy lokacji. Po czasie przylotu null.
+  activity(){
+   const flight=state?.travel;
+   if(!flight||owner!==characterId()||Date.now()>=arrivesAt)return null;
+   const total=(state.maps.find(m=>m.id===flight.mapId)?.seconds??0)*1000;
+   return {name:flight.name,arrivesAt,totalMs:Math.max(total,flight.remainingMs)};
+  },
+  cancel(){if(state?.travel)void act(hero=>api.cancelTravel(hero));},
   show(){category=null;selected=null;void load();},
   // Po wybraniu postaci: wznawia odliczanie lotu rozpoczętego przed odświeżeniem strony.
   ensure(){if(characterId()&&owner!==characterId()){reset();owner=characterId();void load();}}

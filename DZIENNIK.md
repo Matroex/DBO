@@ -22,6 +22,12 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-21 — Claude — [9] pasek podróży i natychmiastowa kwatera
+- Gałąź task/pasek-podrozy-9 (worktree dbo-wt/pasek, od c2d1714), commit z tym wpisem. Niescalone, niewypchnięte, serwer online bez zmian.
+- Zrobione: górny pasek pokazuje „Podróż: cel”, czas, wypełnienie i „Anuluj” z potwierdzeniem „Na pewno?” (mustConfirm, wyjątek od gry bez potwierdzeń). Po czasie przylotu pasek znika. Wejście do kwatery gildii jest natychmiastowe: usunięte hqTravelSeconds, travelMs i hqArrival. Na telefonie czas na pasku nie jest już obcinany.
+- Sprawdzone: npm test 692/692, integracyjne guild/guild-hq 8/8, w przeglądarce na kopii bazy (konto testowe): odświeżenie w locie, telefon, anulowanie, wejście do kwatery.
+- Uwaga: lokalna baza ma migrację 182_thunder_mountain_crown, której nie ma w Enginev3, więc silnik z Enginev3 na niej nie wystartuje.
+
 ## 2026-12-21 — ChatGPT — Dzwoneczek Mistrza Popo i grafiki kreatora
 - Enginev3. Razem ze 100 grafikami kreatora dodano docelową ikonę dzwonek-mistrza-popo.png i wersję WebP. Nazwa, zadania i drop bez zmian.
 - 54 testy edytora i zadań zaliczone. Potwierdzono przypisanie w lokalnej bazie i zgodność PNG oraz WebP z odpowiedziami serwera.

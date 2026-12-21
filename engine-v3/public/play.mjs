@@ -3,7 +3,7 @@ import {itemCategoryLabels,itemCategories,fitsEquipmentSet,planSources,equipment
 import {initOrbPanel} from './orb-panel.mjs';
 import {displayNumber,compactNumber} from './display-number.mjs';
 import {confirmClick as mustConfirm} from '/confirm-click.mjs';
-// W grze nie pytamy „Na pewno?” (potwierdzenia zostają w kreatorze); mustConfirm tylko przy rzeczach nieodwracalnych: usunięcie postaci i ogłoszenie GM do wszystkich.
+// W grze nie pytamy „Na pewno?” (potwierdzenia zostają w kreatorze); mustConfirm tylko przy usunięciu postaci, ogłoszeniu GM do wszystkich i anulowaniu lotu z górnego paska.
 const confirmClick=()=>true;
 import '/world-renderer.mjs';
 import {drawWorldGround,drawWorldScenery,drawWorldMarker,mapBadge,titleBadge,questMarkPosition} from '/world-visual.mjs';
@@ -15,7 +15,7 @@ import {WISH_ID,createWishWindow} from '/wish.mjs';
 import {initDragonBalls} from '/dragon-balls.mjs';
 import {initTravelPanel} from '/travel-panel.mjs';
 import {initPremiumShop} from '/premium-shop.mjs';
-import {arrivalReloader,travelArrival,hqArrival} from '/arrival.mjs';
+import {arrivalReloader,travelArrival} from '/arrival.mjs';
 import {initTraderPanel} from '/trader-panel.mjs';
 import {initForgePanel} from '/forge-panel.mjs';
 import {initHunterPanel} from '/hunter-panel.mjs';
@@ -379,10 +379,11 @@ const guildActions={
  profile:characterId=>void openProfile(characterId),
  hqTravel:()=>{
   if(busy)return;const hero=id();
-  void guildAction(c=>api.changeGuildHq(c,{action:'travel'}),'Lecisz do kwatery gildii (10 s)…',hqErrors).then(ok=>{
-   // Lot rozlicza dopiero zapytanie o kwaterę; bez niego mapa świata pokazałaby stare miejsce.
-   const landed=hqArrival(arrival,{guildHq:api.guildHq,landed:()=>{if(currentPage==='guild')showPage('world','Mapa świata');},refresh});
-   if(ok!==false)setTimeout(()=>{if(hero===id())landed();},10500);
+  void guildAction(c=>api.changeGuildHq(c,{action:'travel'}),'Jesteś w kwaterze gildii.',hqErrors).then(ok=>{
+   if(hero!==id())return;
+   // Przeładowanie nie może przepaść, nawet gdy gracz zdążył zmienić stronę albo odświeżenie się nie udało.
+   arrival.start(refresh);
+   if(ok)showPage('world','Mapa świata');
   });
  },
  hqReturn:()=>{if(!busy)void guildAction(c=>api.changeGuildHq(c,{action:'return'}),'Wracasz na poprzednie miejsce.',hqErrors).then(()=>run(refresh));},
@@ -3518,7 +3519,7 @@ function setChatEnabled(enabled){
 }
 setChatEnabled(localStorage.getItem('dbo.chat')!=='off');
 $('hudChat').onclick=()=>setChatEnabled($('hudChat').getAttribute('aria-pressed')!=='true');
-initHud({api,characterId:hudCharacter,view:()=>view,world:()=>world,labels,showPage:(page,label)=>{showPage(page,label);if(page==='mail'&&currentPage==='mail')void refreshMail(null,1);if(page==='guild'&&currentPage==='guild')void refreshGuild();},
+initHud({api,characterId:hudCharacter,view:()=>view,world:()=>world,labels,travel:()=>travelPanel.activity(),showPage:(page,label)=>{showPage(page,label);if(page==='mail'&&currentPage==='mail')void refreshMail(null,1);if(page==='guild'&&currentPage==='guild')void refreshGuild();},
  onActivity:(kind,training)=>{
   if(busy)return;
   if(kind==='training'){
@@ -3530,6 +3531,7 @@ initHud({api,characterId:hudCharacter,view:()=>view,world:()=>world,labels,showP
    if(session&&Date.parse(session.ends_at)<=Date.now())void spiritAction(async()=>{});
    else if(confirmClick('Przerwać rozwój duchowy?'))void spiritAction(character=>api.cancelSpirit(character));
   }else if(kind==='battle'){if(confirmClick('Zakończyć walkę?'))$('battleStop').click();}
+  else if(kind==='travel'){if(mustConfirm('Anulować podróż?'))travelPanel.cancel();}
   else if(kind==='loot')showPage('world','Mapa świata');
  }});
 $('tabLogin').onclick=()=>authMode(false);$('tabRegister').onclick=()=>authMode(true);
