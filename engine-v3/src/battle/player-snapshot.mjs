@@ -34,8 +34,23 @@ export async function loadResolvedEquipment(c,characterId,revisionId,scaling,sig
   const q=qualityRecipeTier(i.quality_id);
   const base=scaleItem(scaling,d.base??{},q,i.upgrade_level,true,true,effectiveInheritance(scaling,lineageDefs,i),d.category==='pvp'||isEndlessEquipment(i.definition_id),d.growth);
   const sign=Object.hasOwn(signRules??{},i.definition_id)?resolveSignBonuses(scaling,signRules[i.definition_id],i.upgrade_level):{};
-  return [{resolved:resolveStoredPlans({...base,...sign},d.slot,i.attributes,i.definition_id),sign}];
+  const resolved=resolveStoredPlans({...base,...sign},d.slot,i.attributes,i.definition_id);
+  // Rodzaj broni dla bonusu „Redukcja obrażeń od broni: bicz, miecz, kij” (laska liczy się jak kij, ostrze i szabla jak miecz; broń uniwersalna jak każda).
+  if(d.slot==='bron'&&(/-(whip|blade|staff|universal)$/.test(i.definition_id)||/bicz|miecz|kij|lask|ostrze|szabla/i.test(d.name??'')))resolved.weaponWhipSwordStaff=1;
+  return [{resolved,sign}];
  }));
+}
+// Bonusy zwojów z zestawu PvP, które działają poza walką (trening, ulepszanie, regeneracja).
+export const outsideDuelKeys=['trainingBaseBonusPercent','trainingResultPct','upgradeChancePct','hpRegenPct','kiRegenPct'];
+// Suma samych wylosowanych bonusów (1-4 i 5-7) jednego zestawu, bez statystyk bazowych.
+export async function rolledBonuses(c,characterId,revisionId,loadout,keys){
+ const {rows}=await c.query("SELECT i.definition_id,i.attributes,d.data FROM inventory_items i JOIN content_definitions d ON d.revision_id=$2 AND d.kind='item' AND d.definition_id=i.definition_id WHERE i.character_id=$1 AND i.equipment_slot LIKE $3",[characterId,revisionId,loadout+':%']);
+ const out={};
+ for(const row of rows){
+  const item=resolveStoredPlans({},row.data.slot,row.attributes??{},row.definition_id);
+  for(const key of keys)if(Number.isFinite(item[key]))out[key]=(out[key]??0)+item[key];
+ }
+ return out;
 }
 export async function loadPlayerSnapshot(c,characterId,revisionId,{mode='pvm'}={}){
  if(!['pvm','pvp'].includes(mode))throw Error('Invalid snapshot mode');
@@ -54,6 +69,7 @@ export async function loadPlayerSnapshot(c,characterId,revisionId,{mode='pvm'}={
  // Pojedyncze atrybuty z przedmiotów dochodzą do statystyk; „ki” na sprzęcie to maks. KI, atrybut KI daje tylko tytuł.
  for(const t of loaded)for(const k of ['strength','speed','endurance','intelligence',...t.title?['ki']:[]])stats[k]=(stats[k]??0)+(Number(t.resolved[k])||0);
  const items=loaded.map(i=>i.resolved);
+ if(mode==='pvm')items.push(await rolledBonuses(c,characterId,revisionId,'pvp',outsideDuelKeys));
  const gear=(...keys)=>sumEquipment(items,keys);
  const attributes=Object.fromEntries(['strength','speed','endurance','intelligence','ki'].map(k=>[k,effectiveAttribute(stats[k]??0,planAttributeMultiplier(items,k),spirit.stats,gear('allStats'),skills.stats,guild.stats,guild.statsPct)]));
  for(const {orb} of loaded)if(orb)attributes[orb]*=1+orbBonusPct/100;
@@ -63,7 +79,7 @@ export async function loadPlayerSnapshot(c,characterId,revisionId,{mode='pvm'}={
  const attack=pvmAttackRange(a,attributes.strength,(readBonus(stats,['attackValuePct','attackBonusPct','attackPct','attackPowerPct','physicalAttackPct','bonusAttackPct'])??0)+gear('attackValuePct','attackBonusPct','attackPct','attackPowerPct','physicalAttackPct','bonusAttackPct')+gear('pvmAttackPct'),spirit.attack,(readBonus(stats,['attack','physicalAttack','physicalAttackPower','attackPower'])??0)+guild.attack,stats.attackMin??0,stats.attackMax??0,skills.attack,items.map(i=>({flat:readBonus(i,['attack','physicalAttack','physicalAttackPower','attackPower'])??0,min:i.attackMin,max:i.attackMax,range:i.attackRange,planPvm:i.planAttackPvm})));
  const competitiveAttack=mode==='pvp'?pvpAttack(a,attributes.strength,(readBonus(stats,['attackValuePct','attackBonusPct','attackPct','attackPowerPct','physicalAttackPct','bonusAttackPct'])??0)+gear('attackValuePct','attackBonusPct','attackPct','attackPowerPct','physicalAttackPct','bonusAttackPct'),spirit.attack,gear('pvpAttack'),gear('attackMax','attackMin','attack','physicalAttack','physicalAttackPower','attackPower'),gear('attackRange'),gear('planAttackPvp'),skills.attack,guild.attack):null;
  const armor=defense(a,attributes.endurance,skills.defense,gear('defense'),stats.questDefenseBonus??0,gear('defensePct'),guild.defensePct);
- const rolled=key=>items.reduce((n,i)=>n+(i.planBonuses?.find(r=>r[0]===key)?.[1]??0),0);
+ const rolled=key=>items.reduce((n,i)=>n+([...i.planBonuses??[],...i.lostBonuses??[]].reduce((sum,r)=>r[0]===key?sum+r[1]:sum,0)),0);
  const mods=(flat,pct,skillFlat=0,guildPct=0,guildFlat=0,questFlat=0,gmOverride,gmPlanFlat=0)=>({gearFlat:flat,gmOverride,gmPlanFlat,skillFlat,questFlat,gearPct:pct,guildPct,guildFlat});
  const vitals=modifiedVitals(v,attributes.endurance,attributes.ki,mods(gear('hp','maxHp','health'),gear('hpPct','maxHpPct'),skills.hp,guild.hpPct,guild.hp,(stats.questMaxHp??0)+(stats.wishMaxHp??0),stats.gmMaxHp,rolled('hp')),mods(gear('kiPoints','maxKi','maxMp','mana','ki'),gear('kiPct','maxKiPct'),0,guild.kiPct,guild.ki,(stats.questMaxKi??0)+(stats.wishMaxKi??0),stats.gmMaxKi,rolled('maxKi')),mode);
  return {...tf&&{transformation:tf},orbAttribute:loaded.find(i=>i.orb)?.orb??null,character,attributes,attack,competitiveAttack,stats,armor,questBonuses:{attackSpeedPct:stats.questAttackSpeedPct??0,techniqueDamagePct:stats.questTechniqueDamagePct??0},...vitals,bonuses:combatBonuses([stats],items,skills),skills,spirit,guild,equipment:items};

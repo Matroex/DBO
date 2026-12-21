@@ -1,7 +1,7 @@
 export const itemCategoryLabels={
  'energia-ki':'Energia KI','kula-ki':'Kula Energii KI',pvm:'Wyposażenie (PvM)',pvp:'Ekwipunek (PvP)',materials:'Materiały',quest:'Misja',usable:'Użytkowe'
 };
-export const planSources=new Set(['reinforcement-plans','change-scroll','addition-chip','updating-chip']);
+export const planSources=new Set(['reinforcement-plans','change-scroll','addition-chip','updating-chip','lost-enhancement-scroll','lost-change-stone']);
 export const equipmentSlots=['bron','opaska','kolczyki','naszyjnik','zbroja','rekawice','pas','pierscien','buty','energia','chi','symbol','stroj','esencja','scouter'];
 export const isEquipmentSlot=slot=>equipmentSlots.includes(slot);
 // Kula Energii KI (slot „energia”) ma jedno miejsce wspólne dla PvM i PvP.

@@ -8,8 +8,10 @@ const pct={
  critChance:'Szansa na trafienie krytyczne',critDamage:'Obrażenia krytyczne',techniqueCritChance:'Szansa na trafienie krytyczne technik',techniqueCritDamage:'Obrażenia krytyczne technik',
  bleedChance:'Szansa na krwawienie',stunChance:'Szansa na ogłuszenie',stunResistance:'Odporność na omdlenia',armorPenetration:'Redukcja pancerza przeciwnika',armorBoostPct:'Wzmocnienie pancerza',defensePct:'Obrona',
  criticalDamageReduction:'Redukcja otrzymanych obrażeń krytycznych',techniqueReductionPct:'Redukcja otrzymanych obrażeń technik',extraTechniqueReductionPct:'Dodatkowa redukcja obrażeń technik',
- damageReductionPct:'Redukcja obrażeń',monsterDamageReductionPct:'Redukcja obrażeń od mobów',bossDamageReductionPct:'Redukcja obrażeń od bossów',bossDamageBonusPct:'Obrażenia zadawane bossom',allRaceDamagePct:'Silny przeciwko wszystkim rasom',
- enemyStatsReductionPct:'Statystyki przeciwnika',enemyStrengthReductionPct:'Siła przeciwnika',enemySpeedReductionPct:'Szybkość przeciwnika',enemyEnduranceReductionPct:'Wytrzymałość przeciwnika',enemyIntelligenceReductionPct:'Inteligencja przeciwnika',
+ damageReductionPct:'Redukcja obrażeń',weaponReduction:'Redukcja obrażeń od broni: bicz, miecz, kij',
+ critChanceReduction:'Redukcja szansy na trafienie krytyczne wroga',techCritChanceReduction:'Redukcja szansy na trafienie krytyczne technik wroga',
+ enemyAttackReductionPct:'Redukcja wartości ataku wroga',enemyTechniqueAttackReductionPct:'Redukcja wartości ataku technik wroga',monsterDamageReductionPct:'Redukcja obrażeń od mobów',bossDamageReductionPct:'Redukcja obrażeń od bossów',bossDamageBonusPct:'Obrażenia zadawane bossom',allRaceDamagePct:'Silny przeciwko wszystkim rasom',
+ enemyStatsReductionPct:'Statystyki przeciwnika',enemyStrengthReductionPct:'Siła przeciwnika',enemySpeedReductionPct:'Szybkość przeciwnika',enemyEnduranceReductionPct:'Wytrzymałość przeciwnika',enemyIntelligenceReductionPct:'Inteligencja przeciwnika',enemyKiReductionPct:'KI przeciwnika',
  attackSpeedPct:'Szybkość ataku',moveSpeedPct:'Szybkość ruchu',
  expBonusPct:'Premia do doświadczenia',mobExpPct:'EXP z mobów',doublePvmExpPct:'Szansa na podwójny EXP z PvM',chipDoublePvmExpPct:'Szansa na podwójne EXP z PvM',
  mobGoldPct:'Premia do złota z mobów',battleGoldBonusPct:'Premia do złota z walk i mobów',
@@ -28,10 +30,10 @@ const flat={
  attack:'Atak',attackMin:'Atak minimalny',attackMax:'Atak maksymalny',attackRange:'Zakres ataku',pvpAttack:'Atak PvP',
  techniqueAttack:'Atak technik',techniqueAttackMin:'Atak technik PvM',techniqueAttackMax:'Atak technik PvP',
  defense:'Obrona',hp:'HP',maxHp:'Maksymalne HP',ki:'KI',maxKi:'Maksymalne KI',allStats:'Wszystkie statystyki',
- bossRespawnMinutes:'Czas odrodzenia bossa',battlePointsBonus:'Dodatkowy punkt walki',dungeonEntries:'Dodatkowe wejście do dungeonu',
+ bossRespawnMinutes:'Czas odrodzenia bossa',bossDailyLimit:'Dzienny limit walk z bossami',battlePointsBonus:'Dodatkowy punkt walki',dungeonEntries:'Dodatkowe wejście do dungeonu',
  gloryBonus:'Punkty chwały z Pola Bitwy',killGold:'Złoto za zabicie',upgradeMaterialDiscount:'Materiał do ulepszenia'
 };
-for(const [r,[against,from]] of Object.entries({earthling:['Ziemianinowi','Ziemianina'],namekian:['Nameczaninowi','Nameczanina'],frostDemon:['Demonowi Mrozu','Demona Mrozu'],majin:['Majinowi','Majina']})){
+for(const [r,[against,from]] of Object.entries({earthling:['Ziemianinowi','Ziemianina'],namekian:['Nameczaninowi','Nameczanina'],frostDemon:['Demonowi Mrozu','Demona Mrozu'],majin:['Majinowi','Majina'],saiyan:['Saiyanowi','Saiyana']})){
  pct['raceDamage_'+r]='Obrażenia przeciwko '+against;pct['fixed_raceDamage_'+r]='Obrażenia przeciwko '+against+' (stałe)';pct['raceReduction_'+r]='Redukcja obrażeń od '+from;
 }
 // Inne nazwy tego samego bonusu: z jednego przedmiotu liczy się tylko pierwsza obecna.
@@ -44,7 +46,7 @@ const aliasGroups=[
 ];
 const known=key=>Object.hasOwn(pct,key)||Object.hasOwn(flat,key);
 const canonical=key=>known(key)?key:aliasGroups.find(g=>g.includes(key))?.find(known)??key;
-const minus=new Set(['merchantDiscountPct','bossRespawnMinutes','upgradeMaterialDiscount','enemyStatsReductionPct','enemyStrengthReductionPct','enemySpeedReductionPct','enemyEnduranceReductionPct','enemyIntelligenceReductionPct']);
+const minus=new Set(['merchantDiscountPct','bossRespawnMinutes','upgradeMaterialDiscount','enemyStatsReductionPct','enemyStrengthReductionPct','enemySpeedReductionPct','enemyEnduranceReductionPct','enemyIntelligenceReductionPct','enemyKiReductionPct']);
 
 function definition(key){
  const k=canonical(key);

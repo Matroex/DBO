@@ -28,6 +28,12 @@ Wzór wpisu:
 - Pliki: assets/ui/map-editor/placeholders/, engine-v3/public/world-editor-extra.mjs i world-editor-lab.mjs, src/server.mjs, tools/generate-editor-placeholders.mjs, docs/grafiki-do-zrobienia.md, test/editor-placeholders.test.mjs.
 - Sprawdzone: 654/654 testów w Dockerze; w kreatorze na kopii lokalnej bazy postawione wszystkie 100 pozycji na Błękitnej Lagunie, zapis, kandydat i zatwierdzenie geometrii 27/27. Kopia i kontenery usunięte.
 - Uwagi dla ChatGPT: docelowe grafiki wgrać pod tymi samymi nazwami i rozmiarami (lista w docs/grafiki-do-zrobienia.md). Do tego czasu nie stawiać ich na mapach widocznych dla graczy.
+## 2026-12-21 — Claude — [12] pule PvP i Zagubiony Zwój na aktualnym Enginev3
+- Gałąź i commit: task/pule-pvp-zagubiony-zwoj (od Enginev3, z dymkiem [5] i formami Ziemian), commit z tym wpisem; niescalone, niewypchnięte. Zastępuje task/a.
+- Poprawione względem wpisu z task/a: redukcje pojedynczych statystyk wroga liczy mechanizm z Energii KI (bez zmian w duel.ts, bez podwójnego naliczania). Bazowa i końcowa wartość treningu, szansa ulepszenia i regeneracja wylosowane na zestawie PvP działają poza walką (wcześniej nigdzie). „Wartość ataku” na zbroi PvP liczy się w PvP w całości (klucz flatAttack; było o połowę mniej). Maksimum PvP ma w dymku niebieski kolor wg puli PvP. Zenkai Boost liczy się z obu zestawów. Nowe bonusy mają nazwy w bonus-labels.mjs.
+- Sprawdzone: 673/673 testów; testy bazy z workflow (bez importu, online i ścieżki startowej) na jednorazowym Postgresie; na kopii bazy (konto testowe): zwoje i kamień przez API, przeciągnięcie Zagubionego Zwoju, dymek, statystyki z bonusami zestawu PvP (przeglądarka przed włączeniem dymka [5], po nim tylko testy).
+- Migracje 170 i 171 zostają: numery wolne, narzędzie dogrywa je także po 177/178. Lokalnej gry :3000 nie przebudowałem, bo po zastosowaniu 170/171 budowa z gałęzi bez nich (Enginev3, inne zadania) odmówi startu. Przebudować dopiero po scaleniu do Enginev3.
+- Do decyzji właściciela: przyjąłem, że bonusy niezwiązane z walką z zestawu PvP działają poza walką; uniwersalna broń PvP przy Zwoju Zmiany zachowuje parę średnich obrażeń jak dotąd.
 
 ## 2026-12-21 — ChatGPT — Przemiany Ziemianina
 - Gałąź i commit: codex/earthling-forms, commit z tym wpisem.
@@ -61,6 +67,13 @@ Wzór wpisu:
 - Sprawdzone: 649/649 testów; na kopii bazy: bonusy broni ustawione w kreatorze i opublikowane, dymek broni i pasa Saiyan, statystyki postaci po założeniu (skryptem).
 - Uwaga dla właściciela i drugiego: task/d (2616d21) to wcześniejsza próba zad. 5 obok zad. 4, 9 i 19. Przy scalaniu task/d zostawić dymek i kreator z tej gałęzi (bez item-stat-lines.mjs).
 - Zostało: smith-chi-1 ma w treści techniqueDamagePct 1, które nie działa (dymek go nie pokazuje; poprawka w kreatorze: techniqueDamageBonusPct).
+
+## 2026-12-21 — Claude — pule PvP zwojów, Saiyan w bonusach ras, Zagubiony Zwój wzmocnienia i kamień zmiany
+- Zadania 12, 13 (saiyan i Zagubiony Zwój) i 14 z listy poprawek, gałąź task/a (nie włączona do Enginev3).
+- Zrobione: zestaw PvP losuje zwojami z własnej puli (src/battle/plan-pools.mjs, zakresy per slot), PvM bez zmian. Saiyan w „Obrażenia przeciwko / Redukcja obrażeń od 5 ras” (migracja 171 dopisuje go do opublikowanych pul). Nowe przedmioty `lost-enhancement-scroll` i `lost-change-stone` (migracja 170, bez handlu): bonusy 5-7 w `attributes.lost`, zawsze 100%, poza limitem 4 zwykłych; kamień losuje tylko istniejące. Dymek: bonusy 5-7 pod 1-4, ciemny pomarańcz = wartość maksymalna, jasny = średnie obrażenia 10-20% poniżej maksimum.
+- Nowe działające efekty: redukcja obrażeń od broni (bicz/miecz/kij), redukcja szansy na krytyk wroga i technik, redukcja ataku i ataku technik wroga, redukcje pojedynczych statystyk wroga, ogólna redukcja obrażeń także w PvM, dzienny limit bossów (+5), Zenkai Boost (%), szansa ulepszenia z bonusów 5-7 w kowalu.
+- Pliki: src/battle/{plan-pools,stored-plans,duel-participants,world-hit-input,world-adapters,player-snapshot,boss-availability,boss-victories,world-repository,pvp-map}.mjs, src/domain/{duel,smith-bonuses}.ts, src/inventory/{plan-rules,plan-service,item-view,upgrade}.mjs, public/{legacy-ui,play}.mjs, migracje 170, 171, testy lost-bonuses, plan-combat-effects, lost-bonuses-db.
+- Uwaga: numer 169 był już zajęty (assets_subfolders), więc nowe migracje to 170 i 171. Pule PvP są w kodzie, nie w kreatorze (plan_rules w kreatorze dotyczy tylko PvM).
 
 ## 2026-12-21 — Claude — scaliłem sprite'y ras z Enginev3
 - Gałąź i commit: Enginev3, merge z codex/racial-sprites-frost-forms (8e5ce98); niewypchnięte.

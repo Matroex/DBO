@@ -14,3 +14,8 @@ test('smith bonuses combine character stats, sign thresholds and validated plans
  assert.deepEqual(resolveSmithBonuses(scaling,signs,character,[{...sign,level:8},{...chi,reinforced:false}]),
   {main:9,mainMaterialDiscount:2,qualityChance:0});
 });
+
+test('smith chance counts the fixed 15% bonus 5-7 on top of the regular four bonuses',()=>{
+ const glove={id:'g',base:{},level:0,plans:[['upgradeChancePct',4]],lost:[['hp',10000,0],['upgradeChancePct',15,0],['upgradeChancePct',0,0]]};
+ assert.equal(resolveSmithBonuses(scaling,signs,{},[glove]).main,19);
+});

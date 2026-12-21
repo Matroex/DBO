@@ -1851,21 +1851,21 @@ async function loadPlanTargets(character,sourceId){
 }
 // Zastosowanie planu jak dbiApplyReinforcement / dbiApplyChangeScroll w main — bez okna potwierdzenia.
 async function applyInventoryPlan(source,target){
- const reroll=['change-scroll','updating-chip'].includes(source.definition_id),chip=source.definition_id==='addition-chip';
+ const reroll=['change-scroll','updating-chip','lost-change-stone'].includes(source.definition_id),chip=source.definition_id==='addition-chip',lost=source.definition_id.startsWith('lost-');
  let message='';
  await inventoryAction(async character=>{
-  const before=target.view?.planBonuses?.length??0;
   const key=character+':'+source.id+':'+target.id;
   const operationId=pendingPlanOps.get(key)??crypto.randomUUID();pendingPlanOps.set(key,operationId);
   let result;
   try{result=await api.smith(character,'plans','POST',{operationId,sourceItemId:source.id,targetItemId:target.id});}
   catch(error){
    if(error.status&&error.status<500)pendingPlanOps.delete(key);
-   if(['plan_unavailable','plan_item_unavailable'].includes(error.message)){message=reroll?'Ten przedmiot nie ma bonusów do zmiany.':'Brak dostępnego miejsca na bonus.';return null;}
+   if(['plan_unavailable','plan_item_unavailable'].includes(error.message)){message=reroll?(lost?'Ten przedmiot nie ma bonusów 5-7 do zmiany.':'Ten przedmiot nie ma bonusów do zmiany.'):'Brak dostępnego miejsca na bonus.';return null;}
    throw error;
   }
   pendingPlanOps.delete(key);
-  const plans=Array.isArray(result.attributes?.plans)?result.attributes.plans:[];
+  const plans=Array.isArray(lost?result.attributes?.lost:result.attributes?.plans)?(lost?result.attributes.lost:result.attributes.plans):[];
+  const before=lost?(target.attributes?.lost?.length??0):(target.view?.planBonuses?.length??0);
   message=!result.success?(chip?'Nie udało się dodać bonusu. Zużyto jeden Czip dodania.':'Nie udało się dodać bonusu. Zużyto jeden Plan wzmocnień.')
    :reroll?'Przelosowano bonusy: '+plans.map(planLabel).join(' · ')+'.'
    :'Dodano bonus: '+(plans[before]?planLabel(plans[before]):planLabel(plans.at(-1)??['',0,0]))+'.';
