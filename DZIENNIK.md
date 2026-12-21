@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-21 — Claude — kreator map: nowe obiekty, NPC i grupy ludzi (task [19])
+- Gałąź i commit: task/kreator-map-19 (od Enginev3 8ca0c10), commit z tym wpisem; niescalone, niewypchnięte, serwer online bez zmian.
+- Zrobione: przeniesiony sam commit 1145fcd z task/d (bez dymka i podróży): 32 obiekty (m.in. Góra z piorunami), 60 NPC i 8 grup ludzi z tymczasowymi grafikami.
+- Pliki: assets/ui/map-editor/placeholders/, engine-v3/public/world-editor-extra.mjs i world-editor-lab.mjs, src/server.mjs, tools/generate-editor-placeholders.mjs, docs/grafiki-do-zrobienia.md, test/editor-placeholders.test.mjs.
+- Sprawdzone: 654/654 testów w Dockerze; w kreatorze na kopii lokalnej bazy postawione wszystkie 100 pozycji na Błękitnej Lagunie, zapis, kandydat i zatwierdzenie geometrii 27/27. Kopia i kontenery usunięte.
+- Uwagi dla ChatGPT: docelowe grafiki wgrać pod tymi samymi nazwami i rozmiarami (lista w docs/grafiki-do-zrobienia.md). Do tego czasu nie stawiać ich na mapach widocznych dla graczy.
+
 ## 2026-12-21 — ChatGPT — Przemiany Ziemianina
 - Gałąź i commit: codex/earthling-forms, commit z tym wpisem.
 - Zrobione: Kaioken na modelu A1, Wydobyty potencjał (potential), Forma Mystic (mystic) i Beast Form (beast). Białe brwi Beast, rzadsze wyładowania, cztery kierunki i miejsce na włosy pod nickiem.

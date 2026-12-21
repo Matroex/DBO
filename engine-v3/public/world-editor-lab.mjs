@@ -8,6 +8,7 @@ import {createMapStage,elementOf,removeElement,edgeEdit,edgeSets,editorArtUrl,re
 import {createContentTabs} from '/world-editor-content.mjs';
 import {saveSections} from '/creator-save.mjs';
 import {npcAssets} from '/world-editor-npcs.mjs';
+import {extraProps,extraNpcs} from '/world-editor-extra.mjs';
 import {startWalk} from '/world-walk.mjs';
 import {installItemPicker,pictureList,picture,artUrl,portraitUrl,npcPicture,questPicture} from '/creator-gallery.mjs';
 
@@ -313,8 +314,8 @@ for(const input of all('[data-visual]'))input.onchange=()=>{
 };
 
 // --- Biblioteka obiektów i NPC ---
-const propAssets=renderer.props.map(a=>({...a,group:a.group||'Podstawowe',npc:a.group==='NPC'}));
-const people=npcAssets.map(a=>({...a,group:a.series,npc:true}));
+const propAssets=[...renderer.props,...extraProps].map(a=>({...a,group:a.group||'Podstawowe',npc:a.group==='NPC'}));
+const people=[...npcAssets,...extraNpcs].map(a=>({...a,group:a.series,npc:true}));
 const library=()=>[...customAssets,...propAssets,...people];
 function fillGroups(){
  const objects=[...new Set(propAssets.filter(a=>!a.npc).map(a=>a.group))],series=[...new Set(people.map(a=>a.group))];
@@ -333,8 +334,8 @@ function renderLibrary(){
   return 'g:'+a.group===group;
  });
  el('libraryTitle').textContent='Biblioteka obiektów i NPC ('+library().length+')';
- el('libraryHint').textContent=assigning?'Wybierz grafikę dla zaznaczonego elementu.':rows.length>240?'Pokazano 240 z '+rows.length+' — zawęź zestaw lub wyszukaj.':'Kliknij grafikę, potem klikaj na mapie. Shift+klik zaznacza już postawiony element. Esc kończy.';
- el('library').replaceChildren(...rows.slice(0,240).map(a=>{
+ el('libraryHint').textContent=assigning?'Wybierz grafikę dla zaznaczonego elementu.':rows.length>400?'Pokazano 400 z '+rows.length+' — zawęź zestaw lub wyszukaj.':'Kliknij grafikę, potem klikaj na mapie. Shift+klik zaznacza już postawiony element. Esc kończy.';
+ el('library').replaceChildren(...rows.slice(0,400).map(a=>{
   const b=button('',()=>choose(a),{title:a.name,className:ui.asset?.key===a.key?'active':''});b.dataset.key=a.key;
   b.append(make('img',{src:editorArtUrl(a.art)??'',alt:'',loading:'lazy'}),a.name);return b;
  }));
