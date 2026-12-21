@@ -606,3 +606,40 @@ i.dbi-rim{
 .rim-6{--rim:url('/engine-art/ui/filigran-0.png');filter:grayscale(1);opacity:.55}
 .item-tooltip .quality-text-5{color:#f8bcff;text-shadow:0 0 5px #9045c4}
 .item-tooltip .quality-text-6{color:#a1adbd}
+
+/* Okno Kuli Energii KI. */
+.orb-dialog{width:min(1120px,96vw);max-height:92vh;overflow:auto;padding:18px;background:#081624;color:#d8e6f1;border:2px solid #ae8549;border-radius:8px;box-shadow:0 20px 70px #000c;font-size:13px}
+.orb-dialog::backdrop{background:#050b14cc}
+.orb-dialog h2{margin:0 40px 8px 0;padding-bottom:8px;border-bottom:1px solid #916c3d;font-size:22px}
+.orb-dialog h3{margin:0 0 6px;font-size:14px;color:#f4cb75}
+.orb-dialog .quality-text-5{color:#f8bcff;text-shadow:0 0 5px #9045c4}
+.orb-dialog button{margin:0;padding:7px 10px;background:#371d25;border:1px solid #8e4454;color:#ffd7dc;border-radius:3px}
+.orb-dialog button:not(:disabled):hover{background:#66303c}
+.orb-dialog .orb-close{position:absolute;top:10px;right:10px}
+.orb-columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:18px;align-items:start}
+.orb-meter{position:relative;height:22px;background:#0d1b27;border:1px solid #66829a;border-radius:4px;overflow:hidden}
+.orb-meter i{position:absolute;inset:0 auto 0 0;background:linear-gradient(#59c8f0,#1c6c96)}
+.orb-meter span{position:relative;display:block;text-align:center;line-height:20px;font-weight:700;text-shadow:0 1px 2px #000}
+.orb-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;color:#f4cb75;font-weight:700}
+.orb-row{display:grid;grid-template-columns:minmax(90px,1fr) minmax(0,1.1fr) auto;gap:4px 10px;align-items:center;margin:8px 0}
+.orb-note{color:#ffd48b}
+.orb-quality{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin:14px 0}
+.orb-quality p{margin:2px 0}.orb-quality p.met{color:#8fe08f}
+.orb-soon{position:relative;filter:grayscale(1);opacity:.55;border:1px dashed #66829a;border-radius:6px;padding:10px;user-select:none}
+.orb-soon-label{position:absolute;top:6px;right:8px;padding:2px 8px;background:#000c;color:#fff;border-radius:3px;text-transform:uppercase;letter-spacing:1px}
+.orb-resources,.orb-merge,.orb-tabs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
+.orb-resources{margin-top:22px}
+.orb-resources span,.orb-slot{display:flex;align-items:center;justify-content:center;width:62px;height:52px;border:1px solid #66829a;border-radius:4px;text-align:center;font-size:11px}
+.orb-forge{display:flex;flex-wrap:wrap;gap:16px}
+.orb-ring{position:relative;width:100%;max-width:480px;aspect-ratio:1;margin:0 auto;--radius:40%}
+.orb-socket,.orb-art{position:absolute;display:flex;align-items:center;justify-content:center;transform:translate(-50%,-50%)}
+.orb-socket{width:17%;aspect-ratio:1;left:calc(50% + var(--radius)*sin(var(--angle)));top:calc(50% - var(--radius)*cos(var(--angle)));border:2px solid #8aa;border-radius:8px;background:#1b2a37;font-size:10px;text-align:center}
+.orb-art{left:50%;top:50%;width:38%;aspect-ratio:1;border:2px solid #ae8549;border-radius:50%;background:#0d1b27}
+.orb-art img{width:75%;height:75%;object-fit:contain}
+/* Sama kula zostaje w kolorze, wyszarzone jest tylko koło. */
+.orb-wheel{filter:none;opacity:1}.orb-wheel .orb-soon-label{top:auto;bottom:8px}.orb-wheel .orb-socket{filter:grayscale(1);opacity:.55}
+.orb-bag{margin-top:16px}
+.orb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:4px}
+.orb-grid span{aspect-ratio:1;border:1px solid #334a60;border-radius:3px}
+@media (max-width:520px){.orb-row{grid-template-columns:1fr auto;margin:14px 0}.orb-row .orb-meter{grid-column:1/-1;order:1}}
+#game :is(#questRewards,.npc-reward-list) .quest-reward-orb{width:35px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#9fadb7 35%,#33414d);color:#081624;font:700 18px "Segoe UI",Arial,sans-serif}

@@ -12,6 +12,7 @@ import {loadPlayerSnapshot} from '../battle/player-snapshot.mjs';
 import {smithProfessionProgress} from '../../dist/domain/smith-profession.js';
 import {characterBonus} from '../../dist/domain/equipment-bonuses.js';
 import {addMedalProgress} from './medals.mjs';
+import {collectOrbProgress} from '../inventory/ki-orb.mjs';
 
 export async function loadTrainingModifiers(c,id,revision){
  const snapshot=await loadPlayerSnapshot(c,id,revision);
@@ -23,7 +24,7 @@ export async function loadTrainingModifiers(c,id,revision){
  // Bonusy kwatery: włączone dziś (wszędzie) i Żołnierze (tylko dla treningu rozpoczętego w kwaterze).
  const {rows:[here]=[]}=await c.query('SELECT map_id FROM character_world_location WHERE character_id=$1',[id]);
  const hq=snapshot.guild.hq??{},hqPct=(hq.trainingPct??0)+(here?.map_id==='kwatera'?hq.soldiersPct??0:0);
- return {skillBase:snapshot.skills.trainingBase+hqPct,skillResult:snapshot.skills.trainingResult+effectsAt(await loadEffects(c,id),Date.now()).training,smithBase:profession.trainingBaseBonus,smithResult:profession.trainingResultBonus,spirit:snapshot.spirit.training,guild:snapshot.guild.training,gearBase:gear('trainingBaseBonusPercent')+(boots.base??0),bootResult:boots.result??0,chipBase:gear('chipTrainingBasePct'),gearResult:gear('trainingResultPct'),flatBase:stats.wishTrainingBase??0};
+ return {orbAttribute:snapshot.orbAttribute,skillBase:snapshot.skills.trainingBase+hqPct,skillResult:snapshot.skills.trainingResult+effectsAt(await loadEffects(c,id),Date.now()).training,smithBase:profession.trainingBaseBonus,smithResult:profession.trainingResultBonus,spirit:snapshot.spirit.training,guild:snapshot.guild.training,gearBase:gear('trainingBaseBonusPercent')+(boots.base??0),bootResult:boots.result??0,chipBase:gear('chipTrainingBasePct'),gearResult:gear('trainingResultPct'),flatBase:stats.wishTrainingBase??0};
 }
 export class TrainingService{
  constructor(pool,{loadModifiers=loadTrainingModifiers}={}){this.pool=pool;this.loadModifiers=loadModifiers;}
@@ -88,6 +89,7 @@ export class TrainingService{
     await recordHunterProgress(c,{characterId:id,type:'training',amount:hours});
     await addMedalProgress(c,id,'train_hours',hours*60);
     await recordQuestTraining(c,{characterId:id,hours});
+    await collectOrbProgress(c,id,{train:hours});
    }
    return (await c.query('UPDATE training_jobs SET status=$2 WHERE id=$1 RETURNING *',[jobId,cancel?'cancelled':'completed'])).rows[0];
   });

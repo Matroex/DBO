@@ -11,7 +11,7 @@ export function validateQualityRecipes(value:unknown):readonly QualityRecipe[]{
  if(!Array.isArray(value)||value.length!==4||!value.every(r=>r&&typeof r==='object'&&Number.isFinite(r.chance)&&r.chance>=0&&r.chance<=100&&Number.isSafeInteger(r.gold)&&r.gold>=0&&(r.currency===undefined||['gold','dragon_coin','zeni'].includes(r.currency))&&Array.isArray(r.materials)&&r.materials.length<=30&&r.materials.every((m:{id:string;count:number})=>m&&typeof m.id==='string'&&/^[a-z0-9][a-z0-9_.:-]{0,127}$/.test(m.id)&&Number.isSafeInteger(m.count)&&m.count>=1&&m.count<=4000)&&new Set(r.materials.map((m:{id:string})=>m.id)).size===r.materials.length))throw Error('invalid_content_definition');
  return value as QualityRecipe[];
 }
-const slots=new Set(['opaska','bron','naszyjnik','kolczyki','zbroja','pierscien','pas','rekawice','energia','buty']);
+const slots=new Set(['opaska','bron','naszyjnik','kolczyki','zbroja','pierscien','pas','rekawice','buty']);
 export function qualityRecipeTier(qualityId:string):number{return ['common','uncommon','rare','epic','legendary'].indexOf(qualityId);}
 export function quoteQuality(definition:{slot:string;qualityIds:readonly string[]},quality:number,bonus:number,recipes=defaultQualityRecipes,blockedSlots:readonly string[]=[]) {
  if (!slots.has(definition.slot) || !standardUpgradeAllowed(definition.slot,'',blockedSlots)) return null;

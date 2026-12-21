@@ -1,4 +1,7 @@
 import {kiImage} from '../client/item-categories.mjs';
+import {orbAttributes,orbBonusPct,orbName,orbPower,readOrb} from './ki-orb.mjs';
+import {qualityOrder} from '../content/item-definition.mjs';
+const attributeNames={strength:'Siła',speed:'Szybkość',endurance:'Wytrzymałość',intelligence:'Inteligencja',ki:'KI'};
 import {resolveStoredPlans} from '../battle/stored-plans.mjs';
 import {validateItemScalingRules,scaleItem,isEndlessEquipment} from '../../dist/domain/item-scaling.js';
 import {resolveSignBonuses} from '../../dist/domain/signs.js';
@@ -27,11 +30,11 @@ export function itemTooltipView(rules,item,d){
 // Pola definicji potrzebne klientowi do dymka.
 export function itemDefinitionView(d,extra={},item){
  if(d.slot==='energia-ki')extra={...extra,image:kiImage(d.image,item?.quality_id??d.defaultQualityId)};
- if(item?.definition_id?.startsWith('energia-ki-') && d.slot==='energia'){
-  const value=item.attributes?.kiStage;
-  const kiStage=Number.isInteger(value)&&value>=1&&value<=5?value:1;
-  extra={...extra,kiStage,image:d.image?.replace(/-01\.webp$/, '-0'+kiStage+'.webp'),
-   description:[d.description,'Stopień energii: '+kiStage+'/5'].filter(Boolean).join(' ')};
+ // Kula Energii KI: nazwa zależy od poziomu, wygląd od jakości (mityczna ma wygląd legendarnej z mityczną ramką).
+ if(d.slot==='energia'&&Object.hasOwn(orbAttributes,item?.definition_id??'')){
+  const orb=readOrb(item.attributes),stage=Math.min(5,1+Math.max(0,qualityOrder.indexOf(item.quality_id)));
+  extra={...extra,name:orbName(orb.level),image:d.image?.replace(/-0\d\.webp$/,'-0'+(item.quality_id==='mythic'?5:stage)+'.webp'),
+   description:'Atrybut przewodni: '+attributeNames[orbAttributes[item.definition_id]]+' (+'+orbBonusPct+'% do atrybutu i jego treningu).\nPoziom kuli: '+orb.level+' · Moc Kuli: '+orbPower(orb)};
  }
  return {name:d.name,slot:d.slot,stackable:d.stackable,requiredLevel:d.requiredLevel??1,requiredRace:d.requiredRace??null,...(d.requiredRaces?{requiredRaces:d.requiredRaces}:{}),image:typeof d.image==='string'?d.image:null,description:typeof d.description==='string'?d.description:'',...extra};
 }

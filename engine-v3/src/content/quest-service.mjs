@@ -1,3 +1,5 @@
+import {randomInt} from 'node:crypto';
+import {orbAttributes} from '../inventory/ki-orb.mjs';
 import {dragonReward} from '../character/streak.mjs';
 import {travelling} from '../character/travel.mjs';
 import {isMigratedNorthPickup} from './north-pickup.mjs';
@@ -101,7 +103,7 @@ async function checkRequirement(c,p,s,hero){
  throw Error('quest_requirement_unmet');
 }
 export {grant as grantReward};
-async function grant(c,p,reward){
+export async function grant(c,p,reward){
  const {type,amount}=reward;
  // Doświadczenie jako procent tego, co kosztuje cały bieżący poziom (np. 50% przy 1 000 000 do awansu = 500 000, 1000% = 10 000 000).
  if(type==='level-exp-pct'){
@@ -128,6 +130,12 @@ async function grant(c,p,reward){
  }
  if(!Number.isSafeInteger(amount)||amount<0)throw Error('quest_reward_unsupported');
  if(type==='none')return;
+ if(type==='random-orb'){
+  // „Losowa kula”: jedna z pięciu po 20%.
+  const ids=Object.keys(orbAttributes);
+  await grantItem(c,{characterId:p.character_id,revisionId:p.revision_id,definitionId:ids[randomInt(ids.length)],qualityId:'common',quantity:amount,capacity:defaultBagCapacity});
+  return;
+ }
  if(type==='technique-unlock'){
   await unlockQuestTechnique(c,{characterId:p.character_id,revisionId:p.revision_id,techniqueId:reward.item,amount});return;
  }

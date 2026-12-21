@@ -1,5 +1,6 @@
 import {allowedItemRaces,fitsItemRace} from './item-categories.mjs';
-import {itemCategoryLabels,itemCategories,fitsEquipmentSet,planSources,equipmentSlots as slots} from './item-categories.mjs';
+import {itemCategoryLabels,itemCategories,fitsEquipmentSet,planSources,equipmentSlots as slots,wornKey} from './item-categories.mjs';
+import {initOrbPanel} from './orb-panel.mjs';
 import {displayNumber,compactNumber} from './display-number.mjs';
 import {confirmClick as mustConfirm} from '/confirm-click.mjs';
 // W grze nie pytamy „Na pewno?” (potwierdzenia zostają w kreatorze); mustConfirm tylko przy rzeczach nieodwracalnych: usunięcie postaci i ogłoszenie GM do wszystkich.
@@ -844,7 +845,7 @@ function profileLayout(p,{own=false}={}){
  if(own)grid.id='profileEquipment';
  const wear=loadout=>{
   hideItemPopups();grid.replaceChildren();
-  for(const slot of slots){const item=(p.equipment??[]).find(i=>i.equipment_slot===loadout+':'+slot);const cell=wornItemCell(item,slot,item?.definition?.name??equipmentNames[slot]??slot);cell.classList.add('profile-eq-slot');cell.disabled=false;if(own)cell.onclick=()=>showPage('inventory','Ekwipunek');grid.append(cell);}
+  for(const slot of slots){const item=(p.equipment??[]).find(i=>i.equipment_slot===wornKey(loadout,slot));const cell=wornItemCell(item,slot,item?.definition?.name??equipmentNames[slot]??slot);cell.classList.add('profile-eq-slot');cell.disabled=false;if(own)cell.onclick=()=>showPage('inventory','Ekwipunek');grid.append(cell);}
  };
  wear('main');
  worn.append(el('h2','','ZAŁOŻONY EKWIPUNEK'),doll);
@@ -1295,7 +1296,7 @@ function marketRows(target,rows,kind,character){
  }
 }
 // Filtry ofert jak w głównej wersji: wyszukiwanie, kategoria i sortowanie wczytanej strony.
-const marketCategories={tytul:'Tytuł',bron:'Broń',zbroja:'Zbroja',rekawice:'Rękawice',pierscien:'Pierścień',uzytkowy:'Użytkowy','użytkowy':'Użytkowy',stroj:'Strój',energia:'Energia KI','materiał':'Materiał'};
+const marketCategories={tytul:'Tytuł',bron:'Broń',zbroja:'Zbroja',rekawice:'Rękawice',pierscien:'Pierścień',uzytkowy:'Użytkowy','użytkowy':'Użytkowy',stroj:'Strój',energia:'Kula Energii KI','materiał':'Materiał'};
 const marketCategory=slot=>marketCategories[slot]??(slot?slot[0].toLocaleUpperCase('pl')+slot.slice(1):'Przedmiot');
 let marketCharacter=null;
 function filterMarketOffers(){
@@ -1783,7 +1784,7 @@ function renderSkills(){
  }
  lines('skillBonuses',Object.entries(view.skills?.bonuses??{}).filter(([,v])=>v!==0).map(([k,v])=>(labels[k]??k)+': +'+v));
 }
-const equipmentNames={bron:'Broń',opaska:'Opaska',kolczyki:'Kolczyki',naszyjnik:'Naszyjnik',zbroja:'Zbroja',rekawice:'Rękawice',pas:'Pas',pierscien:'Pierścień',buty:'Buty',energia:'Energia Ki',chi:'Chi',symbol:'Symbol',stroj:'Strój treningowy',esencja:'Esencja',scouter:'Scouter'};
+const equipmentNames={bron:'Broń',opaska:'Opaska',kolczyki:'Kolczyki',naszyjnik:'Naszyjnik',zbroja:'Zbroja',rekawice:'Rękawice',pas:'Pas',pierscien:'Pierścień',buty:'Buty',energia:'Kula Energii KI',chi:'Chi',symbol:'Symbol',stroj:'Strój treningowy',esencja:'Esencja',scouter:'Scouter'};
 
 function inventoryCell(item,label){
  const button=document.createElement('button');button.type='button';button.className='engine-cell'+(item?' quality-'+item.quality_id:' empty');
@@ -1804,6 +1805,9 @@ function wornItemCell(item,slot,label){
  return cell;
 }
 const tooltipContext=()=>({level:view?.profile?.level??1});
+const orbPanel=initOrbPanel({
+ transfer:(itemId,bar)=>void inventoryAction(character=>api.orbTransfer(character,itemId,bar),()=>'Przekazano punkty do kuli.'),
+ upgrade:itemId=>void inventoryAction(character=>api.orbUpgrade(character,itemId),()=>'Podniesiono jakość kuli.')});
 // Komórka plecaka w markupie z main (renderInventoryGrid): inv-cell has-item quality-N.
 function bagCell(item,index,tall,total){
  if(!item){const cell=document.createElement('span');cell.className='inv-cell inv-empty';cell.dataset.cell=String(index);cell.setAttribute('aria-label','Puste miejsce');placeBagCell(cell,index);return cell;}
@@ -1892,7 +1896,7 @@ function renderInventory(){
   if(!canEquip(item,profile,loadout,slot,items)){
    status.textContent=!fitsEquipmentSet(item.definition_id,item.definition,loadout)
     ?'Ten przedmiot nie pasuje do zestawu '+(loadout==='main'?'PvM.':'PvP.')
-    :items.some(row=>row.equipment_slot===loadout+':'+slot)
+    :items.some(row=>row.equipment_slot===wornKey(loadout,slot))
     ?'Ten slot jest zajęty. Zdejmij poprzedni przedmiot.'
     :profile.level<(item.definition?.requiredLevel??1)?'Wymagany poziom: '+item.definition.requiredLevel
     :!fitsItemRace(item.definition,profile.race_id)?'Wymagana rasa: '+allowedItemRaces(item.definition).map(raceLabel).join(', ')
@@ -1917,7 +1921,7 @@ function renderInventory(){
   if(!slots.includes(d.slot)){status.textContent='Tego przedmiotu nie można założyć.';return;}
   if(profile.level<(d.requiredLevel??1)){status.textContent='Wymagany poziom: '+d.requiredLevel;return;}
   if(!fitsItemRace(d,profile.race_id)){status.textContent='Wymagana rasa: '+allowedItemRaces(d).map(raceLabel).join(', ')+'.';return;}
-  if(items.some(row=>row.equipment_slot===loadout+':'+d.slot)){status.textContent='Ten slot jest zajęty. Zdejmij poprzedni przedmiot.';return;}
+  if(items.some(row=>row.equipment_slot===wornKey(loadout,d.slot))){status.textContent='Ten slot jest zajęty. Zdejmij poprzedni przedmiot.';return;}
   wear(item,d.slot);
  }
  function fillBag(keep=null){
@@ -1941,7 +1945,7 @@ function renderInventory(){
    }
    if(item){
     // Na ekranie dotykowym nie ma dwukliku ani prawego przycisku: dotknięcie przedmiotu do otwarcia pokazuje to samo menu („Otwórz” / „Użyj”).
-    cell.onclick=e=>{if(bagDrag||busy)return;if(bagGuest)bagGuest.click?.(item);else if(!bagGuest&&isOpenable(item)&&matchMedia('(hover: none)').matches&&!capsuleWindow.isOpen())cell.oncontextmenu(e);else clickItem(item);};
+    cell.onclick=e=>{if(bagDrag||busy)return;if(bagGuest)bagGuest.click?.(item);else if(!bagGuest&&(isOpenable(item)||item.orb)&&matchMedia('(hover: none)').matches&&!capsuleWindow.isOpen())cell.oncontextmenu(e);else clickItem(item);};
     bagGuest?.decorate?.(cell,item);
     const open=row=>{
      if(row.definition_id===capsuleItemId){if(bagGuest){status.textContent='Kapsułę otworzysz w Postać → Ekwipunek.';return;}void capsuleWindow.toggle(id()).catch(()=>{status.textContent='Nie udało się otworzyć kapsuły.';});return;}
@@ -1951,7 +1955,7 @@ function renderInventory(){
      void inventoryAction(()=>openInventoryItem(row.id),result=>openReceiptMessage(result?.receipt,row));
     };
     cell.ondblclick=e=>{e.preventDefault();if(bagDrag||busy||bagGuest?.dblclick?.(item))return;if(capsuleWindow.isOpen()&&item.definition_id!==capsuleItemId)void capsuleWindow.deposit(item.id);else if(isOpenable(item))open(item);};
-    cell.oncontextmenu=e=>itemActions(e,item,{open,equip:!bagGuest&&slots.includes(item.definition?.slot)&&!isOpenable(item)?()=>clickItem(item):null,destroy:[capsuleItemId,'kolekcjoner-gwiazd'].includes(item.definition_id)?null:row=>void destroyInventoryItem(row)});
+    cell.oncontextmenu=e=>itemActions(e,item,{open,equip:!bagGuest&&slots.includes(item.definition?.slot)&&!isOpenable(item)?()=>clickItem(item):null,upgrade:!bagGuest&&item.orb?row=>orbPanel.open(row):null,destroy:[capsuleItemId,'kolekcjoner-gwiazd'].includes(item.definition_id)?null:row=>void destroyInventoryItem(row)});
     cell.ondragstart=e=>{
      if(busy){e.preventDefault();return;}
      const r=cell.getBoundingClientRect();
@@ -2042,7 +2046,8 @@ function renderInventory(){
  bag.__switchTab=switchTabDuringDrag;bag.__clearTabHover=clearTabHover;
  fillBag();
  const eq=$('equippedItems');eq.replaceChildren();
- const worn=items.filter(i=>i.equipment_slot?.startsWith(loadout+':'));
+ const worn=items.filter(i=>i.equipment_slot?.startsWith(loadout+':')||i.equipment_slot===wornKey(loadout,'energia'));
+ orbPanel.sync(items);
  $('wornCount').textContent=worn.length+' / '+slots.length+' założonych przedmiotów · '+(loadout==='main'?'PvM':'PvP');
  for(const button of document.querySelectorAll('[data-loadout]')){
   const active=button.dataset.loadout===loadout;
@@ -2050,16 +2055,20 @@ function renderInventory(){
   button.onclick=()=>{$('set').value=button.dataset.loadout;renderInventory();};
  }
  for(const slot of slots){
-  const item=worn.find(i=>i.equipment_slot===loadout+':'+slot),caption=equipmentNames[slot]??slot;
+  const item=worn.find(i=>i.equipment_slot===wornKey(loadout,slot)),caption=equipmentNames[slot]??slot;
   const mismatch=item&&!fitsEquipmentSet(item.definition_id,item.definition,loadout);
   const cell=wornItemCell(item,slot,item?describe(item)+(mismatch?' — nieaktywne w tym zestawie. Kliknij, aby zdjąć.':''):caption+' — puste');
   cell.classList.toggle('active',wornSlotPicked&&$('slot').value===slot);
   cell.setAttribute('aria-pressed',String(wornSlotPicked&&$('slot').value===slot));
-  cell.onclick=()=>{
+  cell.onclick=event=>{
    $('slot').value=slot;wornSlotPicked=true;
    if(!item){status.textContent='Pusty slot: '+caption;renderInventory();return;}
-   void inventoryAction(character=>api.unequip(character,loadout,slot),()=>'Zdjęto: '+(item.definition?.name??item.definition_id));
+   // Na ekranie dotykowym dotknięcie kuli otwiera jej menu („Ulepsz” / „Zdejmij”).
+   if(item.orb&&matchMedia('(hover: none)').matches){cell.oncontextmenu(event);return;}
+   takeOff();
   };
+  const takeOff=()=>void inventoryAction(character=>api.unequip(character,loadout,slot),()=>'Zdjęto: '+(item.definition?.name??item.definition_id));
+  if(item?.orb)cell.oncontextmenu=e=>itemActions(e,item,{unequip:takeOff,upgrade:row=>orbPanel.open(row)});
   // Upuszczenie na slot postaci zakłada przedmiot (jak w main): pasujący typ i wolny slot.
   cell.ondragover=event=>{
    const dragged=bagDrag?.item;
@@ -2079,7 +2088,7 @@ function renderInventory(){
   };
   eq.append(cell);
  }
- const equipped=items.find(i=>i.equipment_slot===$('set').value+':'+$('slot').value);
+ const equipped=items.find(i=>i.equipment_slot===wornKey($('set').value,$('slot').value));
  const detail=selected??equipped;
  lines('itemDetail',detail?[describe(detail),detail.definition?.description??'', 'Wymagany poziom: '+(detail.definition?.requiredLevel??1),...(allowedItemRaces(detail.definition).length?['Wymagana rasa: '+allowedItemRaces(detail.definition).map(raceLabel).join(', ')]:[])]:['Wybierz przedmiot.']);
  $('bagPage').textContent='Strona '+page.page+' / '+page.maxPage;
@@ -2644,7 +2653,9 @@ function renderQuestRewards(rewards,describe,editor=false){
    row.append(img,name);return row;
   }
   if(editor&&r.type==='premium'){const z=document.createElement('img');z.src='/engine-art/ui/zeni.png';z.alt='';z.className='dbi-zeni-icon';row.append(z,displayNumber(r.amount)+' Zeni');return row;}
-  if(r.type!=='item'){row.textContent=describe(r);return row;}
+  // „Losowa kula”: neutralna grafika, bo kolor losuje się dopiero przy odbiorze.
+ if(r.type==='random-orb'){const art=document.createElement('span');art.className='quest-reward-icon quest-reward-orb';art.textContent='?';const name=document.createElement('span');name.className='quest-reward-name';name.textContent='Kula Energii KI - Słaba';row.append(art,name);return row;}
+ if(r.type!=='item'){row.textContent=describe(r);return row;}
   const icon=questItemIcon(r.itemImage);
   const name=document.createElement('span');name.className='quest-reward-name';name.textContent=(r.itemName??r.item??'Przedmiot')+(r.enhancement?' +'+r.enhancement:'');
   const count=document.createElement('strong');count.textContent='×'+displayNumber(Math.max(1,Number(r.amount)||1));
@@ -3406,7 +3417,7 @@ async function roster(){
  await refresh();if(id()){void showTrainingPreview();void guildHeartbeat();}
 }
 const dimmed=()=>busy&&!quietRun;
-async function run(fn,quiet=false){if(busy)return;busy=true;quietRun=quiet;render();$('status').textContent='';$('rosterStatus').textContent='';$('gameStatus').textContent='';try{if(battlePollTask)await battlePollTask;await fn();}catch(e){$('status').textContent='Błąd: '+e.message;$('rosterStatus').textContent='Błąd: '+e.message;$('gameStatus').textContent=({bag_slot_occupied:'Przedmiot nie mieści się w wybranym miejscu.',dungeon_level_required:'Wyzwanie Wysokiej Wieży jest dostępne od 50. poziomu.',dungeon_daily_limit:'Dzisiejsze wejście do Wysokiej Wieży zostało wykorzystane.'})[e.message]??'Błąd: '+e.message;if(!api.authenticated()){view=world=null;options('character',[]);}}finally{busy=false;quietRun=false;render();flushInteraction();}}
+async function run(fn,quiet=false){if(busy)return;busy=true;quietRun=quiet;render();$('status').textContent='';$('rosterStatus').textContent='';$('gameStatus').textContent='';try{if(battlePollTask)await battlePollTask;await fn();}catch(e){$('status').textContent='Błąd: '+e.message;$('rosterStatus').textContent='Błąd: '+e.message;$('gameStatus').textContent=({orb_waiting_quality:'Najpierw podnieś jakość kuli.',orb_bar_not_full:'Ten pasek nie jest jeszcze pełny.',orb_requirements:'Kula nie spełnia jeszcze wymagań jakości.',bag_slot_occupied:'Przedmiot nie mieści się w wybranym miejscu.',dungeon_level_required:'Wyzwanie Wysokiej Wieży jest dostępne od 50. poziomu.',dungeon_daily_limit:'Dzisiejsze wejście do Wysokiej Wieży zostało wykorzystane.'})[e.message]??'Błąd: '+e.message;if(!api.authenticated()){view=world=null;options('character',[]);}}finally{busy=false;quietRun=false;render();flushInteraction();}}
 // Akcje ekwipunku jak w main działają od ręki: odpowiedź serwera od razu podmienia plecak (bez wygaszania ekranu),
 // a statystyki, portfele i questy dociągamy w tle.
 async function quietAction(send){

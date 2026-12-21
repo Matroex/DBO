@@ -22,6 +22,15 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-21 — Claude — Kula Energii KI [20a]
+- Gałąź i commit: task/kula-ki-20a (od Enginev3), commit z tym wpisem; niescalone, niewypchnięte.
+- Zrobione: nazwy wg poziomu, 6 jakości, jedno miejsce na kulę dla PvM i PvP, +20% do atrybutu i treningu, 5 pasków, poziomy 1–50, podnoszenie jakości, limit 10 dziennie na przeciwnika, nagroda questa „Losowa kula”, okno „Ulepsz” (koło i energie wyszarzone „wkrótce”). Migracja 178.
+- Pliki: engine-v3/src/inventory/ki-orb.mjs (cała logika), public/orb-panel.mjs, migrations/178_ki_orb.sql oraz miejsca zbierania postępu (walki, trening, gildia, turniej).
+- Przyjęte rozstrzygnięcia (do potwierdzenia): „jedna walka” na mapie to cała sesja walki z mobami (od „Walcz” do końca), obrażenia z niej się sumują; obrońca też dostaje wygraną PvP i fraga; remis w turnieju rozstrzygnięty losem nie liczy się; walki drużynowe (boss kwatery, planety) nie liczą się ani do obrażeń, ani do PvP; na poziomie 50 paski nadal dają moc; kulom odebrano ulepszanie jakości u kowala.
+- Rozbieżności ze specyfikacją: domyślna sława postaci to 500, więc próg 500 jest spełniony od razu; kul nie dało się dotąd założyć w PvP; brak grafiki mitycznej i ikony losowej kuli (zastępcze).
+- Sprawdzone: npm test 632/632; testy bazy 88, 10 pada tak samo na czystym Enginev3; gra na kopii bazy w przeglądarce (zakładanie, menu, okno, przekazanie, podniesienie jakości, wąski ekran, walka z mobem). Nie klikane: nagroda w oknie questa, kreator questów, PvP, gildia.
+- Zostało: scalić i przebudować :3000 (lokalna gra ma starą wersję). Uwaga: po migracji 178 obraz z gałęzi bez niej nie wystartuje.
+
 ## 2026-12-21 — Claude — projekt Energii KI (grillowanie)
 - Gałąź i commit: Enginev3, niezacommitowane. Bez zmian w kodzie.
 - Zrobione: uzgodniony projekt w Todoist [20c] (scalone 20d, 20e). Zmiana w [20a]: jedna wspólna kula dla PvM i PvP, wszystkie energie działają wszędzie. Nowe pojęcia w GLOSSARY.md.

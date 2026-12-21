@@ -1,6 +1,6 @@
 import {fitsItemRace} from '../client/item-categories.mjs';
 import {nextBagCell} from './repository.mjs';
-import {isEquipmentSlot,fitsEquipmentSet} from '../client/item-categories.mjs';
+import {isEquipmentSlot,fitsEquipmentSet,wornKey} from '../client/item-categories.mjs';
 // Internal helpers; all mutations require a caller-owned transaction.
 async function lock(c,id){
  const q=await c.query('SELECT level,race_id FROM characters WHERE id=$1 FOR UPDATE',[id]);
@@ -8,7 +8,7 @@ async function lock(c,id){
 }
 function key(set,slot){
  if(!['main','pvp'].includes(set)||typeof slot!=='string'||! /^[a-zA-Z0-9_-]{1,64}$/.test(slot))throw Error('Invalid equipment slot');
- return set+':'+slot;
+ return wornKey(set,slot);
 }
 export async function equipItem(c,{characterId,itemId,revisionId,set,slot}){
  const destination=key(set,slot);

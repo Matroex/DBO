@@ -8,6 +8,7 @@ import {grantItem,defaultBagCapacity} from '../inventory/repository.mjs';
 import {defaultItemQuality} from '../content/item-definition.mjs';
 import {deliverMail} from '../character/mail.mjs';
 import {addMedalProgress} from '../character/medals.mjs';
+import {recordOrbDuel,duelDamage} from '../inventory/ki-orb.mjs';
 import {recordHunterProgress} from '../character/hunter-progress.mjs';
 import {changeDashboardMetric} from '../character/dashboard-metrics.mjs';
 // Server-only settlement. The clock and randomness are injectable only for tests.
@@ -54,6 +55,9 @@ export async function settleTournament(pool,day,category,{clock=tournamentClock,
   // Daily quest PvP: każda wygrana walka turniejowa (NPC nie mają zadań).
   const npc=new Set(result.start.filter(p=>p.npc).map(p=>p.id));
   for(const match of result.rounds.flat())if(!npc.has(match.winnerId))await recordHunterProgress(c,{characterId:match.winnerId,type:'pvp'});
+  // Kula Energii KI: walki turniejowe z graczami; remis rozstrzygnięty losem nie jest wygranym pojedynkiem.
+  for(const [round,match] of result.rounds.flat().entries())for(const [me,other,side] of [[match.a,match.b,'player'],[match.b,match.a,'enemy']])
+   if(!me.npc&&!other.npc)await recordOrbDuel(c,me.id,{opponentId:other.id,won:!match.draw&&match.winnerId===me.id,damage:{fight:t.id+':'+round,total:duelDamage(match.log,side)}});
   await c.query('UPDATE tournaments SET result=$2::jsonb,finished_at=now() WHERE id=$1',[t.id,JSON.stringify(result)]);
   await c.query('COMMIT');return {tournamentId:t.id,result,replayed:false};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}

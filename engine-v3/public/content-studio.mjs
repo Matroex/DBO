@@ -71,7 +71,7 @@ const creator=createCreatorTools({el,root,request,run:fn=>run(fn),status:s=>stat
 });
 const mutable=()=>editable()&&working&&!busy&&!rawDirty;
 const blankStep=mapId=>({mapId,dialog:'',button:'Dalej',requirement:'none',target:'',count:1,rewards:[]});
-const rewardTypes=['none','item','stat-all','stat-defense','exp','gold','premium','technique-damage-pct','missing-exp-pct','level-exp-pct','max-hp','max-ki','attack-speed-pct','dragon-coins','stat-ki','stat-strength','stat-speed','stat-endurance','stat-intelligence','technique-unlock'];
+const rewardTypes=['none','item','stat-all','stat-defense','exp','gold','premium','technique-damage-pct','missing-exp-pct','level-exp-pct','max-hp','max-ki','attack-speed-pct','dragon-coins','stat-ki','stat-strength','stat-speed','stat-endurance','stat-intelligence','technique-unlock','random-orb'];
 function changed(){el('auditPanel').hidden=true;dirty=true;el('raw').value=JSON.stringify(working.steps[index],null,2);controls();}
 function field(parent,label,value,change,{numeric=false,choices=null,list=null}={}){
  const wrap=document.createElement('label');wrap.textContent=label;
@@ -94,7 +94,7 @@ function renderSpecial(){
  const promote=()=>{if(!Array.isArray(s.rewards)){s.rewards=rows;delete s.rewardType;delete s.rewardItem;delete s.rewardAmount;}};
  rows.forEach((reward,i)=>{
   const line=document.createElement('div');line.className='fields';
-  field(line,'Typ',reward.type,v=>{promote();reward.type=v;if(v==='technique-unlock'){reward.amount=1;delete reward.enhancement;reward.item=definitions.find(d=>d.kind==='technique')?.id??'';}changed();renderSpecial();},{choices:rewardTypes});
+  field(line,'Typ',reward.type,v=>{promote();reward.type=v;if(v==='random-orb'){reward.amount=1;delete reward.enhancement;delete reward.item;}if(v==='technique-unlock'){reward.amount=1;delete reward.enhancement;reward.item=definitions.find(d=>d.kind==='technique')?.id??'';}changed();renderSpecial();},{choices:rewardTypes});
   if(reward.type==='technique-unlock'){
    const wrap=document.createElement('label');wrap.textContent='Technika do odblokowania';
    const select=document.createElement('select');select.append(new Option('Wybierz technikę',''));
@@ -628,7 +628,7 @@ el('planRulesSave').onclick=()=>void run(async()=>{
 
 
 const itemQualityNames={common:'Pospolity',uncommon:'Zwyczajny',rare:'Rzadki',epic:'Epicki',legendary:'Legendarny'};
-const itemSlotNames={'energia-ki':'Energia KI',bron:'Broń',opaska:'Nakrycie głowy',kolczyki:'Kolczyki',naszyjnik:'Naszyjnik',zbroja:'Zbroja',rekawice:'Rękawice',pas:'Pas',pierscien:'Pierścień',buty:'Buty',energia:'Energia Ki',chi:'Chi',symbol:'Symbol',stroj:'Strój treningowy',esencja:'Esencja',scouter:'Scouter','materiał':'Materiał',uzytkowy:'Użytkowy',quest:'Przedmiot fabularny',tytul:'Tytuł (do odblokowania)'};
+const itemSlotNames={'energia-ki':'Energia KI',bron:'Broń',opaska:'Nakrycie głowy',kolczyki:'Kolczyki',naszyjnik:'Naszyjnik',zbroja:'Zbroja',rekawice:'Rękawice',pas:'Pas',pierscien:'Pierścień',buty:'Buty',energia:'Kula Energii KI',chi:'Chi',symbol:'Symbol',stroj:'Strój treningowy',esencja:'Esencja',scouter:'Scouter','materiał':'Materiał',uzytkowy:'Użytkowy',quest:'Przedmiot fabularny',tytul:'Tytuł (do odblokowania)'};
 const itemBasicBonuses={attack:'Atak',attackMin:'Atak minimalny',attackMax:'Atak maksymalny',defense:'Obrona',hp:'HP',ki:'KI',maxHp:'Maksymalne HP',maxKi:'Maksymalne KI',allStats:'Wszystkie statystyki',strength:'Siła',speed:'Szybkość',endurance:'Wytrzymałość',intelligence:'Inteligencja',techniqueAttack:'Atak technik',techniqueAttackMin:'Atak technik PvM',techniqueAttackMax:'Atak technik PvP',pvpAttack:'Atak PvP',attackRange:'Zakres ataku',techniqueDamagePct:'Premia do obrażeń technik',averageDamagePct:'Średnie obrażenia',averageTechniqueDamagePct:'Średnie obrażenia technik'};
 const itemRows=()=>definitions.filter(d=>d.kind==='item');
 const itemOriginal=()=>itemRows().find(d=>d.id===itemSelected);

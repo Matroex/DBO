@@ -3,7 +3,8 @@ import {loadGuildBonuses} from '../character/guild-bonuses.mjs';
 import {loadSpiritBonuses} from '../character/spirit.mjs';
 import {passiveSkillBonuses} from './passive-skills.mjs';
 import {resolveStoredPlans} from './stored-plans.mjs';
-import {fitsEquipmentSet} from '../client/item-categories.mjs';
+import {fitsEquipmentSet,orbSlotKey} from '../client/item-categories.mjs';
+import {orbAttributes,orbBonusPct} from '../inventory/ki-orb.mjs';
 import {validateAttributeRules,effectiveAttribute,pvmAttackRange,pvpAttack,defense,modifiedVitals} from '../../dist/domain/attributes.js';
 import {validateVitalRules} from '../../dist/domain/vitals.js';
 import {qualityRecipeTier} from '../../dist/domain/quality-upgrade.js';
@@ -14,7 +15,7 @@ import {activeTransformation} from '../character/transformation-state.mjs';
 import {effectiveInheritance} from '../inventory/lineage.mjs';
 import {sumEquipment,readBonus,combatBonuses,planAttributeMultiplier} from '../../dist/domain/equipment-bonuses.js';
 export async function loadResolvedEquipment(c,characterId,revisionId,scaling,signRules,loadout='main'){
- const worn=(await c.query("SELECT i.definition_id,i.quality_id,i.upgrade_level,i.attributes,d.data FROM inventory_items i LEFT JOIN content_definitions d ON d.revision_id=$2 AND d.kind='item' AND d.definition_id=i.definition_id WHERE i.character_id=$1 AND i.equipment_slot LIKE $3 ORDER BY i.equipment_slot",[characterId,revisionId,loadout+':%'])).rows;
+ const worn=(await c.query("SELECT i.definition_id,i.quality_id,i.upgrade_level,i.attributes,d.data FROM inventory_items i LEFT JOIN content_definitions d ON d.revision_id=$2 AND d.kind='item' AND d.definition_id=i.definition_id WHERE i.character_id=$1 AND (i.equipment_slot LIKE $3 OR i.equipment_slot=$4) ORDER BY i.equipment_slot",[characterId,revisionId,loadout+':%',orbSlotKey])).rows;
  // Aktywny tytuł działa jak dodatkowy przedmiot, w obu zestawach.
  // Dziedziczenie z historii przekuć liczone z aktualnej zawartości (lineage), nie ze starej kopii.
  const lineageIds=[...new Set(worn.flatMap(i=>Array.isArray(i.attributes?.lineage)?i.attributes.lineage.map(s=>s.id):[]))];
@@ -25,6 +26,8 @@ export async function loadResolvedEquipment(c,characterId,revisionId,scaling,sig
  const series=streakStats((await streak(c,characterId)).days);
  return (Object.keys(series).length?[{resolved:series,sign:{},title:true}]:[]).concat(Object.keys(medals).length?[{resolved:medals,sign:{},title:true}]:[]).concat(titles.map(t=>({resolved:{...t.data.base},sign:{},title:true}))).concat(worn.flatMap(i=>{
   const d=i.data;if(!d||!Array.isArray(d.qualityIds))throw Error('Missing equipped item definition');
+  // Kula Energii KI nie ma statystyk przedmiotu i nie skaluje się jakością: daje tylko swój atrybut.
+  if(d.slot==='energia')return [{resolved:{},sign:{},orb:orbAttributes[i.definition_id]}];
   if(!d.qualityIds.includes(i.quality_id))throw Error('Invalid equipped item quality');
   if(!fitsEquipmentSet(i.definition_id,d,loadout))return [];
   const q=qualityRecipeTier(i.quality_id);
@@ -52,6 +55,7 @@ export async function loadPlayerSnapshot(c,characterId,revisionId,{mode='pvm'}={
  const items=loaded.map(i=>i.resolved);
  const gear=(...keys)=>sumEquipment(items,keys);
  const attributes=Object.fromEntries(['strength','speed','endurance','intelligence','ki'].map(k=>[k,effectiveAttribute(stats[k]??0,planAttributeMultiplier(items,k),spirit.stats,gear('allStats'),skills.stats,guild.stats,guild.statsPct)]));
+ for(const {orb} of loaded)if(orb)attributes[orb]*=1+orbBonusPct/100;
  // Przemiana włączona w PvM mnoży pięć statystyk; w PvP nie (tam działa jako ruch w walce).
  const tf=mode==='pvm'?await activeTransformation(c,characterId,revisionId):null;
  if(tf&&tf.statMultiplier!==1)for(const k of Object.keys(attributes))attributes[k]*=tf.statMultiplier;
@@ -61,5 +65,5 @@ export async function loadPlayerSnapshot(c,characterId,revisionId,{mode='pvm'}={
  const rolled=key=>items.reduce((n,i)=>n+(i.planBonuses?.find(r=>r[0]===key)?.[1]??0),0);
  const mods=(flat,pct,skillFlat=0,guildPct=0,guildFlat=0,questFlat=0,gmOverride,gmPlanFlat=0)=>({gearFlat:flat,gmOverride,gmPlanFlat,skillFlat,questFlat,gearPct:pct,guildPct,guildFlat});
  const vitals=modifiedVitals(v,attributes.endurance,attributes.ki,mods(gear('hp','maxHp','health'),gear('hpPct','maxHpPct'),skills.hp,guild.hpPct,guild.hp,(stats.questMaxHp??0)+(stats.wishMaxHp??0),stats.gmMaxHp,rolled('hp')),mods(gear('kiPoints','maxKi','maxMp','mana','ki'),gear('kiPct','maxKiPct'),0,guild.kiPct,guild.ki,(stats.questMaxKi??0)+(stats.wishMaxKi??0),stats.gmMaxKi,rolled('maxKi')),mode);
- return {...tf&&{transformation:tf},character,attributes,attack,competitiveAttack,stats,armor,questBonuses:{attackSpeedPct:stats.questAttackSpeedPct??0,techniqueDamagePct:stats.questTechniqueDamagePct??0},...vitals,bonuses:combatBonuses([stats],items,skills),skills,spirit,guild,equipment:items};
+ return {...tf&&{transformation:tf},orbAttribute:loaded.find(i=>i.orb)?.orb??null,character,attributes,attack,competitiveAttack,stats,armor,questBonuses:{attackSpeedPct:stats.questAttackSpeedPct??0,techniqueDamagePct:stats.questTechniqueDamagePct??0},...vitals,bonuses:combatBonuses([stats],items,skills),skills,spirit,guild,equipment:items};
 }

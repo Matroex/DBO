@@ -1,5 +1,5 @@
 import {fitsItemRace} from './item-categories.mjs';
-import {fitsEquipmentSet} from './item-categories.mjs';
+import {fitsEquipmentSet,wornKey} from './item-categories.mjs';
 const bagColumns=6,bagPageSize=60;
 const tallTypes=new Set(['bron','zbroja','stroj']);
 export const isTallItem=slot=>tallTypes.has(slot);
@@ -50,5 +50,5 @@ export function bagPage(items,page,capacity,pageSize=60){
 }
 export function canEquip(item,profile,set,slot,items){
  const d=item?.definition;
- return !!(d&&item.bag_slot!==null&&d.stackable===false&&Number(item.quantity)===1&&d.slot===slot&&profile.level>=d.requiredLevel&&fitsItemRace(d,profile.race_id)&&fitsEquipmentSet(item.definition_id,d,set)&&!items.some(i=>i.equipment_slot===set+':'+slot));
+ return !!(d&&item.bag_slot!==null&&d.stackable===false&&Number(item.quantity)===1&&d.slot===slot&&profile.level>=d.requiredLevel&&fitsItemRace(d,profile.race_id)&&fitsEquipmentSet(item.definition_id,d,set)&&!items.some(i=>i.equipment_slot===wornKey(set,slot)));
 }

@@ -100,7 +100,8 @@ export function itemArtMarkup(row){
  const art=src?`<img class="dbi-item-image${extra}" src="${esc(src)}" alt="" draggable="false">`:esc((d.name??'').slice(0,2));
  const plus=d.slot==='materiał'&&d.name?.endsWith(' +')?'<i class="material-plus" aria-hidden="true">+</i>':'';
  const lvl=Number(row?.upgrade_level||0);
- if(d.slot!=='energia-ki'&&!gearSlots.has(d.slot)&&!smithExtras.has(row?.definition_id)&&!(row?.quality_id&&!d.slot)&&!lvl)return art+plus;
+ // Kula ma ramkę tylko jako mityczna, bo tego stanu nie ma jeszcze we własnej grafice.
+ if(d.slot!=='energia-ki'&&!(d.slot==='energia'&&row?.quality_id==='mythic')&&!gearSlots.has(d.slot)&&!smithExtras.has(row?.definition_id)&&!(row?.quality_id&&!d.slot)&&!lvl)return art+plus;
  const rim=`<i class="dbi-rim rim-${qualityIndex(row?.quality_id)}" aria-hidden="true"></i>`;
  if(!src||!Number.isInteger(lvl)||lvl<6)return art+rim+plus;
  const tier=Math.min(9,lvl);
@@ -117,13 +118,14 @@ export function tooltipMarkup(row,{level=1}={}){
  const categoryLine=categories.length?'<div class="tip-level">'+esc(categories.join(' / '))+'</div>':'';
  const usable=!!d.usable||d.slot==='uzytkowy'||d.slot==='tytul';
  const material=d.slot==='materiał'||d.slot==='quest';
- const name=(d.name??row.definition_id)+(usable||material||d.stackable!==false?'':' +'+Number(row.upgrade_level||0));
+ const orb=d.slot==='energia';
+ const name=(d.name??row.definition_id)+(usable||material||orb||d.stackable!==false?'':' +'+Number(row.upgrade_level||0));
  if(usable||material||!view){
   return `<div class="tip-name quality-text-${qi}">${esc(name)}</div>
   <div class="tip-icon">${itemArtMarkup(row)}</div>
   ${categoryLine}
   <div class="tip-description">${esc(d.description||'Przedmiot użytkowy.')}</div>
-  <div class="tip-bottom"><span>${esc(row.definition_id==='pierscien-ojca'?'Przedmiot misji':row.definition_id?.startsWith('zen-bean-')?'użytkowy':d.slot==='tytul'?'tytuł':d.slot)}</span><strong class="quality-text-${qi}">${esc(q).toUpperCase()}</strong></div>`;
+  <div class="tip-bottom"><span>${esc(row.definition_id==='pierscien-ojca'?'Przedmiot misji':row.definition_id?.startsWith('zen-bean-')?'użytkowy':d.slot==='tytul'?'tytuł':orb?'Kula Energii KI':d.slot)}</span><strong class="quality-text-${qi}">${esc(orb?q.replace(/y$/,'a'):q).toUpperCase()}</strong></div>`;
  }
  const s=view.stats??{},n=k=>Number(s[k])||0,stats=[];
  if(n('attackMin')||n('attackMax'))stats.push('Wartość ataku '+displayNumber(n('attackMin'))+'–'+displayNumber(n('attackMax'))+' (PvM–PvP)');
@@ -181,14 +183,16 @@ export function bindTooltip(element,row,context=()=>({})){
  element.addEventListener('mouseleave',()=>document.getElementById('itemTooltip')?.setAttribute('hidden',''));
 }
 // Menu prawego przycisku (itemActions w main): Otwórz/Użyj dla przedmiotów użytkowych oraz Zniszcz.
-export function itemActions(event,row,{open,destroy,equip}){
+export function itemActions(event,row,{open,destroy,equip,unequip,upgrade}){
  event.preventDefault();hideItemPopups();
  const d=row.definition??{};
  const menu=document.createElement('div');menu.id='itemActions';menu.className='item-actions';
  const title=document.createElement('div');title.textContent=d.name??row.definition_id;menu.append(title);
  // Sprzęt: pierwsza opcja to „Załóż”.
  if(equip){const b=document.createElement('button');b.type='button';b.dataset.action='equip';b.textContent='Załóż';b.onclick=()=>{hideItemPopups();equip(row);};menu.append(b);}
+ if(unequip){const b=document.createElement('button');b.type='button';b.dataset.action='unequip';b.textContent='Zdejmij';b.onclick=()=>{hideItemPopups();unequip(row);};menu.append(b);}
  if(isOpenable(row)&&open){const b=document.createElement('button');b.type='button';b.dataset.action='open';b.textContent=useVerb(row);b.onclick=()=>{hideItemPopups();open(row);};menu.append(b);}
+ if(upgrade){const b=document.createElement('button');b.type='button';b.dataset.action='upgrade';b.textContent='Ulepsz';b.onclick=()=>{hideItemPopups();upgrade(row);};menu.append(b);}
  if(destroy){const b=document.createElement('button');b.type='button';b.dataset.action='destroy';b.textContent='Zniszcz';b.onclick=()=>{hideItemPopups();destroy(row);};menu.append(b);}
  document.body.append(menu);positionPopup(menu,event.clientX,event.clientY);
 }

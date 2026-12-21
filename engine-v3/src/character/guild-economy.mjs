@@ -1,3 +1,4 @@
+import {collectOrbProgress} from '../inventory/ki-orb.mjs';
 import {loadGuildRules,guildBuildingLevel} from '../content/guild-rules.mjs';
 import {settleSpiritJob} from './spirit-session.mjs';
 import {recordGuildActivity} from './guild-activity.mjs';
@@ -47,6 +48,7 @@ export async function changeGuildEconomy(pool,accountId,id,input){
    result={ok:true,credited:credited.toString()};
    await c.query('UPDATE characters SET experience=experience-$2,state_version=state_version+1 WHERE id=$1',[id,amount.toString()]);
    await c.query('UPDATE guilds SET guild_exp=guild_exp+$2 WHERE id=$1',[g.id,credited.toString()]);
+   await collectOrbProgress(c,id,{guild:Number(credited)});
    await c.query("INSERT INTO guild_deposit_ledger(guild_id,character_id,operation_id,currency,amount,credited) VALUES($1,$2,$3,'exp',$4,$5)",[g.id,id,input.operationId,amount.toString(),credited.toString()]);
   }else if(input.action==='deposit_zeni'||input.action==='deposit_dragon_coin'){
    // Zeni i Smocze Monety: ta sama wpłata z portfela postaci, inna kolumna salda.

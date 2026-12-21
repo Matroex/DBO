@@ -4,6 +4,8 @@ import {openUsableItem,canOpenItem,operationPattern} from './usable-items.mjs';
 import {settleSpiritJob} from '../character/spirit-session.mjs';
 import {defaultBagCapacity,listInventory,moveBagItem,destroyBagItem,restackBag} from './repository.mjs';
 import {equipItem,unequipItem} from './equipment.mjs';
+import {changeOrb,orbView,orbBars} from './ki-orb.mjs';
+import {readDashboardMetrics} from '../character/dashboard-metrics.mjs';
 import {itemDefinitionView,itemTooltipView,loadItemViewRules} from './item-view.mjs';
 import {itemCategories} from '../client/item-categories.mjs';
 
@@ -14,6 +16,7 @@ const errors=new Map([
  ['zen_battle_active','zen_battle_active'],['bean_not_needed','bean_not_needed'],['item_not_usable','item_not_usable'],['title_owned','title_owned'],['item_operation_conflict','item_operation_conflict'],['item_reward_unavailable','item_reward_unavailable'],['Item not available','item_unavailable'],['Item not in bag','item_unavailable'],
  ['Equipment slot empty','slot_empty'],['Equipment slot occupied','slot_occupied'],
  ['Required race','required_race'],['Required level','required_level'],
+ ['orb_waiting_quality','orb_waiting_quality'],['orb_bar_not_full','orb_bar_not_full'],['orb_requirements','orb_requirements'],
  ['Wrong equipment slot','wrong_slot'],['Wrong item category','wrong_item_category'],['Inventory full','inventory_full'],['Item is bound','item_bound'],['Bag slot occupied','bag_slot_occupied']
 ]);
 const reply=(status,body)=>({status,body});
@@ -25,12 +28,13 @@ async function readAction(req){
  for await(const chunk of req){size+=chunk.length;if(size>4096)throw Error();chunks.push(chunk);}
  const input=JSON.parse(Buffer.concat(chunks).toString('utf8'));
  if(!input||typeof input!=='object'||Array.isArray(input))throw Error();
- const {action,itemId,set,slot,destination}=input;
+ const {action,itemId,set,slot,destination,bar}=input;
  const keys=Object.keys(input).length;
  const validItem=typeof itemId==='string'&&id.test(itemId);
  if(action==='move'&&keys===3&&validItem&&Number.isSafeInteger(destination)&&destination>=0&&destination<defaultBagCapacity)
   return {action,itemId,destination};
- if(action==='destroy'&&keys===2&&validItem)return {action,itemId};
+ if((action==='destroy'||action==='orbUpgrade')&&keys===2&&validItem)return {action,itemId};
+ if(action==='orbTransfer'&&keys===3&&validItem&&Object.hasOwn(orbBars,bar))return {action,itemId,bar};
  if(action==='open'&&keys===3&&validItem&&typeof input.operationId==='string'&&operationPattern.test(input.operationId))return {action,itemId,operationId:input.operationId};
  const validSlot=['main','pvp'].includes(set)&&typeof slot==='string'&&/^[a-z0-9_-]{1,64}$/i.test(slot);
  if(action==='equip'&&keys===4&&validItem&&validSlot)return {action,itemId,set,slot};
@@ -72,6 +76,7 @@ export function inventoryHandler(auth,pool){
     const args={...input,characterId,capacity:defaultBagCapacity};
     if(input.action==='move')await moveBagItem(db,args);
     else if(input.action==='destroy')await destroyBagItem(db,args);
+    else if(input.action==='orbTransfer'||input.action==='orbUpgrade')await changeOrb(db,{...args,fame:Number((await readDashboardMetrics(db,characterId)).fame)});
     else if(input.action==='open')receipt=await openUsableItem(db,args);
     else if(input.action==='unequip')await unequipItem(db,args);
     else{
@@ -87,6 +92,7 @@ export function inventoryHandler(auth,pool){
    const byId=new Map(definitions.map(d=>[d.definition_id,d.data]));
    const usableRules=ids.length?await loadUsableRules(db):null;
    const rules=ids.length?await loadItemViewRules(db):{};
+   const fame=items.some(i=>byId.get(i.definition_id)?.slot==='energia')?Number((await readDashboardMetrics(db,characterId)).fame):0;
    for(const item of items){
     const d=byId.get(item.definition_id);
     if(d){
@@ -95,6 +101,7 @@ export function inventoryHandler(auth,pool){
      const description=shopTooltip(item.definition_id)??item.definition.description;
      item.definition.description=[description,(item.attributes?.dragonBound||item.definition_id===titleId)?'Przypisano do postaci.':''].filter(Boolean).join(' ');
      item.definition.categories=itemCategories(item.definition_id,item.definition);
+     if(d.slot==='energia')item.orb=orbView(item,fame);
      const view=itemTooltipView(rules,item,d);
      if(view)item.view=view;
     }

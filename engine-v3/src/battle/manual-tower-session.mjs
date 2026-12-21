@@ -1,6 +1,7 @@
 import {updateWorldBattle} from './world-repository.mjs';
 import {advanceManualTower,manualTowerTickMs} from './manual-high-tower.mjs';
 import {mergeWorldLoot} from './world-rewards.mjs';
+import {collectOrbProgress} from '../inventory/ki-orb.mjs';
 
 export async function stepManualTower(pool,{characterId,battleId,accountId,expectedTick,inputs},calculateKill){
  return updateWorldBattle(pool,{characterId,battleId,accountId},async(c,state,row)=>{
@@ -18,7 +19,7 @@ export async function stepManualTower(pool,{characterId,battleId,accountId,expec
    const at=state.started+tower.tick*manualTowerTickMs;
    if(defeated){
     state.kills++;
-    if(!defeated.boss)await reward({},at);
+    if(!defeated.boss){await reward({},at);await collectOrbProgress(c,characterId,{mob:1});}
    }
    if(tower.phase!=='running'){
     state.status='finished';state.outcome=tower.phase;

@@ -1,3 +1,4 @@
+import {collectOrbProgress} from '../inventory/ki-orb.mjs';
 import {rollPvpDrops} from '../../dist/domain/pvp-sources.js';
 // A battle may still be pinned to a revision predating PvP jewelry.
 async function appendPvpGear(c,row,items,{id,mapId,level},random,bonuses){
@@ -119,6 +120,7 @@ export async function flushKillBatch(c,row,batch){
  for(const q of batch.quest.values())await recordQuestKill(c,{characterId,...q});
  const {exp,points,boss}=batch.hq;
  if(exp>0n||points||boss)await c.query('UPDATE guilds g SET guild_exp=guild_exp+$2,guild_points=guild_points+$3,boss_points=boss_points+$4 FROM guild_members m WHERE m.character_id=$1 AND g.id=m.guild_id',[characterId,exp.toString(),points,boss]);
+ await collectOrbProgress(c,characterId,{guild:Number(exp)});
 }
 const snapshot=async(c,row,batch)=>batch?batch.player??=await loadPlayerSnapshot(c,row.character_id,row.revision_id):loadPlayerSnapshot(c,row.character_id,row.revision_id);
 // W kwaterze postać dostaje 1/100 EXP, resztę gildia. Za członka gildii 1 punkt gildyjny, za bossa 5 punktów bossa.
@@ -126,6 +128,7 @@ async function shareHqXp(c,characterId,xp,boss,pointsBonus,batch){
  // Gracz dostaje zawsze co najmniej 1 EXP, żeby przy słabych potworach nie było zera.
  const own=xp>0n&&xp<100n?1n:xp/100n;
  if(batch){batch.hq.exp+=xp-own;batch.hq.points+=boss?0:1+pointsBonus;batch.hq.boss+=boss?5:0;return own;}
+ await collectOrbProgress(c,characterId,{guild:Number(xp-own)});
  await c.query('UPDATE guilds g SET guild_exp=guild_exp+$2,guild_points=guild_points+$3,boss_points=boss_points+$4 FROM guild_members m WHERE m.character_id=$1 AND g.id=m.guild_id',[characterId,(xp-own).toString(),boss?0:1+pointsBonus,boss?5:0]);
  return own;
 }

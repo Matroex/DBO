@@ -58,7 +58,7 @@ export async function fightOnMap(pool,accountId,characterId,{opponentId,operatio
   const {rows:[revision]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
   if(!revision)throw Error('missing_content');
   for(const row of locked.rows)await settleSpiritJob(c,row.id);
-  const battle=await resolveRecordedDuel(c,{characterId,revisionId:revision.id,mode:'pvp',enemyCharacterId:opponentId,reportLabel:'Pojedynek PvP',skipReport:true});
+  const battle=await resolveRecordedDuel(c,{characterId,revisionId:revision.id,mode:'pvp',enemyCharacterId:opponentId,reportLabel:'Pojedynek PvP',skipReport:true,frag:!!war});
   const outcome=battle.outcome;
   if(outcome==='win'){await recordHunterProgress(c,{characterId,type:'pvp'});await addMedalProgress(c,characterId,'pvp_wins');}
   let zenkai=null,score=null;

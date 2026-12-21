@@ -119,6 +119,7 @@ const playerAssets=new Map([
  ['/engine-training.css',['engine-training.css','text/css; charset=utf-8']],
  ['/legacy-runtime.css',['legacy-runtime.css','text/css; charset=utf-8']],
  ['/legacy-ui.mjs',['legacy-ui.mjs','text/javascript; charset=utf-8']],
+ ['/orb-panel.mjs',['orb-panel.mjs','text/javascript; charset=utf-8']],
  ['/travel-panel.mjs',['travel-panel.mjs','text/javascript; charset=utf-8']],
  ['/trader-panel.mjs',['trader-panel.mjs','text/javascript; charset=utf-8']],
  ['/forge-panel.mjs',['forge-panel.mjs','text/javascript; charset=utf-8']],

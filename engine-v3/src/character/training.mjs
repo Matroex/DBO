@@ -17,10 +17,11 @@ export function validateTrainingRules(r){
 export function trainingReward(attribute,hours,level,modifiers={},rules=legacyTrainingRules){
  rules=validateTrainingRules(rules);
  if(!trainingAttributes.includes(attribute)||!trainingHours.includes(hours)||!Number.isSafeInteger(level)||level<1)throw Error('invalid_training');
- const {skillBase=0,smithBase=0,spirit=0,gearBase=0,chipBase=0,guild=0,skillResult=0,smithResult=0,gearResult=0,bootResult=0,flatBase=0}=modifiers;
+ const {skillBase=0,smithBase=0,spirit=0,gearBase=0,chipBase=0,guild=0,skillResult=0,smithResult=0,gearResult=0,bootResult=0,flatBase=0,orbAttribute=null}=modifiers;
  if(![skillBase,smithBase,spirit,gearBase,chipBase,guild,skillResult,smithResult,gearResult,bootResult,flatBase].every(Number.isFinite))throw Error('invalid_training_modifiers');
  let value=level*rules.levelFactor+trainingKeyValue(level)+(trainingAttributes.indexOf(attribute)<3?rules.bodyBase:rules.soulBase)+flatBase;
- value*=1+(skillBase+smithBase)/100;
+ // Kula Energii KI: +20% do wartości bazowej treningu swojego atrybutu.
+ value*=1+(skillBase+smithBase+(orbAttribute===attribute?20:0))/100;
  // Trening 1 h daje wartość bazową, dłuższy: bazowa × godziny^1,2.
  if(hours>1)value=Math.ceil(value*Math.pow(hours,rules.hourMultiplier));
  const subtotal=Math.max(1,Math.floor(value*(1+.01*(spirit+gearBase+chipBase))*(1+(guild+skillResult+smithResult+gearResult)/100)));
