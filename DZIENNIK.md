@@ -28,6 +28,11 @@ Wzór wpisu:
 - Pliki: public/{race-labels,content-studio,world-editor-content,creator-tools}.mjs, src/content/{quest-catalog,quest-service,studio-audit,studio-validators}.mjs, src/server.mjs, testy, engine-v3-db.yml.
 - Sprawdzone: npm test 699/699, testy bazy (rasy, przypisane nagrody, drop, runtime) na tymczasowej bazie w Dockerze, kreator w przeglądarce.
 
+## 2026-12-22 — Claude — wdrożenie na serwer i ikony łupu w oknie walki
+- Serwer zaktualizowany przez użytkownika do 910b2a2 (migracje do 184); kopia sprzed: `~/przed-910b2a2.dump`.
+- Błąd po wdrożeniu: ikona łupu w oknie walki wyświetlała się w naturalnym rozmiarze i zasłaniała okno (brak reguły dla `img` w `.world-loot-tile`). Naprawione w `legacy-runtime.css`, niezacommitowane.
+- Sprawdzone: lokalnie, kafelek 35 px, obrazek 33 px (wstawiony ręcznie w przeglądarce, nie z prawdziwej walki).
+
 ## 2026-12-21 — Claude — commit i push Działa KI (praca ChatGPT)
 - Enginev3, commit z tym wpisem (na prośbę użytkownika). Serwer online bez zmian.
 - Sprawdzone: 696/696 jednostkowych; testy bazy OK poza starter-journey i creator-release (padały lokalnie już wcześniej, w CI przechodzą); migracja 184 przeszła na czystej bazie.

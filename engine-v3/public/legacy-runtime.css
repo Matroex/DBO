@@ -244,6 +244,8 @@
 .world-loot-grid.collapsed{display:none}
 .world-loot-tile{width:35px;height:35px;font-size:17px;border-width:1px}
 .world-loot-tile.sell-selected::after{font-size:10px}
+/* Ikony przedmiotów mają po kilkaset px: bez tego wylewają się z kafelka na okno walki. */
+.world-loot-tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .world-loot .world-muted{font-size:11px}
 .world-battle-actions{margin-top:12px}
 @media(max-width:750px){.world-enemies{gap:8px}}
