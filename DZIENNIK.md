@@ -22,6 +22,14 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-21 — Claude — Energie KI [20c]
+- Gałąź i commit: task/energie-ki-20c (od Enginev3) → Enginev3, commit z tym wpisem.
+- Zrobione: koło (wkładanie, wyjmowanie 50/90%), łączenie, ulepszanie +1…+7, przepalanie, czas działania (ubywa tylko przy grze), nasycenie, ekwipunek energii 7×8×60 w oknie kuli, dymek z bonusami i licznikiem, targ i handlarz od epickiej, nowe bonusy (bazowy atak techniki, redukcje statystyk wroga, wzmocnienie pancerza, EXP kuli, szansa na cząstkę). Bez migracji bazy: energia to wiersz inventory_items bez bag_slot i equipment_slot, włożona zapisana na kuli (attributes.wheel).
+- Pliki: engine-v3/src/inventory/ki-energy.mjs (pule i wartości), public/orb-panel.mjs, testy test/ki-effects.test.mjs i ki-wheel-db.integration.mjs (dopisany do workflow).
+- Sprawdzone: npm test bez tsc (build w obrazie) i wszystkie testy bazy z workflow do ki-particle na osobnym Postgresie; na kopii bazy w przeglądarce: wkładanie, wyjmowanie, ulepszanie, łączenie, dymek, targ, telefon. Sprzedaż u handlarza tylko testem bazy. Serwer online bez zmian, niewypchnięte.
+- Przyjęte rozstrzygnięcia (do potwierdzenia): „Szansa na Uśpioną cząstkę” mnoży szansę łupu (0,01% × 1,08…); „redukcja statystyki wroga” to jedno miejsce w puli losujące jedną z pięciu statystyk; dla mobów siła = atak, wytrzymałość = obrona, KI nie ma wpływu; skrócenie odrodzenia bossa na +7 wychodzi 5,5 min (tabela mówi 5); małe punkty chwały zaokrąglone, minimum 1; „KI %” jak w planach podnosi też maks. KI; „czas ubywa przy grze” = gra wysyła zapytania o postać.
+- Zostało / uwagi: energie widać tylko w oknie kuli, więc bez żadnej kuli nie ma do nich dostępu. EXP kuli z energii działa tylko w założonej kuli. NPC wymiany Pozostałości poza zakresem.
+
 ## 2026-12-21 — Claude — Kula KI: obrażenia liczone osobno na każdego moba
 - Gałąź i commit: task/kula-ki-20a (od Enginev3), commit z tym wpisem.
 - Zrobione (decyzja właściciela: „Tak, osobno”): na mapie pasek obrażeń bierze obrażenia na pojedynczego pokonanego moba (jego HP), nie sumę sesji od „Walcz”. Boss, fabuła i PvP to nadal jedna walka każde. Wcześniejsze rozstrzygnięcie o sesji w wpisie o [20a] jest nieaktualne.

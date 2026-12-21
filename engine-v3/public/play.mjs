@@ -57,6 +57,8 @@ const npcBag={
  back(){if(!bagGuest)return;bagGuest=null;bagHome.insertBefore(bagNode,bagAfter);statusHome.append(bagStatus);bagStatus.textContent=statusText;if(view)renderInventory();},
  redraw:()=>renderInventory(),
  rows:()=>(view?.inventory?.items??[]).filter(row=>row.bag_slot!==null&&row.bag_slot!==undefined),
+ // Energie KI sprzedawalne u handlarza (od epickiej) leżą poza plecakiem.
+ energies:()=>(view?.inventory?.items??[]).filter(row=>row.definition?.slot==='energia-ki'&&row.bag_slot===null&&['epic','legendary','mythic'].includes(row.quality_id)),
  start:()=>(inventoryPage-1)*60,
  capacity:()=>view?.inventory?.capacity??0,
  dragged:()=>bagDrag?{from:'bag',row:bagDrag.item,offset:bagDrag.offset}:null
@@ -657,7 +659,7 @@ $('gmInventoryItem').onchange=()=>{
  $('gmInventoryQuality').replaceChildren(...(item?.qualities??[]).map(q=>new Option(gmQualityLabels[q]??q,q)));
  $('gmInventoryQuality').value=item?.quality_id??'';
  $('gmInventoryUpgrade').value=item?.upgrade_level??'';$('gmInventoryUpgrade').readOnly=!item?.canEditUpgrade;
- $('gmInventoryDetails').textContent=item?item.name+' · '+(item.equipment_slot??('Pole '+(item.bag_slot+1)))+' · Ilość: '+item.quantity:'';
+ $('gmInventoryDetails').textContent=item?item.name+' · '+(item.equipment_slot??(item.bag_slot===null?'Energie KI':'Pole '+(item.bag_slot+1)))+' · Ilość: '+item.quantity:'';
 };
 async function loadGmInventory(selected=''){
  const characterId=$('gmMailRecipient').value;
@@ -1327,7 +1329,7 @@ async function refreshMarket(page=marketPage){
   marketSnapshot=data;marketPage=page;$('marketPrice').max=String(data.rules.maxPrice);marketFeePreview();
   $('marketGold').textContent=marketNumber(data.gold);
   const selected=$('marketItem').value;
-  $('marketItem').replaceChildren(new Option('Wybierz przedmiot',''),...data.items.map(item=>{const option=document.createElement('option');option.value=item.id;option.textContent=marketItemName(item)+' · Pole '+(item.bag_slot+1);return option;}));
+  $('marketItem').replaceChildren(new Option('Wybierz przedmiot',''),...data.items.map(item=>{const option=document.createElement('option');option.value=item.id;option.textContent=marketItemName(item)+(item.bag_slot===null?' · Energie KI':' · Pole '+(item.bag_slot+1));return option;}));
   if(data.items.some(item=>item.id===selected))$('marketItem').value=selected;
   marketQuantityLimit();
   if($('marketInventory').open)renderMarketBag();
@@ -1365,12 +1367,18 @@ async function submitMarket(payload,successMessage=''){
 }
 function renderMarketBag(){
  const items=view?.inventory?.items??[],capacity=view?.inventory?.capacity??60;
- const page=bagPage(items,marketBagPage,capacity);
- marketBagPage=page.page;
+ // Karta „KI”: energie do wystawienia leżą poza plecakiem, więc siatkę układamy po kolei.
+ const energies=marketBagPage==='ki';
+ const page=bagPage(items,energies?1:marketBagPage,capacity);
+ if(!energies)marketBagPage=page.page;
+ else{
+  const list=items.filter(i=>i.definition?.slot==='energia-ki'&&i.bag_slot===null&&marketSnapshot?.items.some(x=>x.id===i.id));
+  Object.assign(page,{start:0,covered:new Set(),counts:new Map(list.map((_,i)=>[i,1n])),items:list.map((item,i)=>({...item,bag_slot:i}))});
+ }
  const sellable=new Map((marketSnapshot?.items??[]).map(item=>[item.id,item]));
  const bySlot=new Map(page.items.map(item=>[item.bag_slot,item]));
  const grid=$('marketBagGrid');grid.replaceChildren();
- for(let index=0;index<Math.min(60,capacity-page.start);index++){
+ for(let index=0;index<(energies?Math.max(60,page.items.length):Math.min(60,capacity-page.start));index++){
   const position=page.start+index;
   if(page.covered.has(position))continue;
   const item=bySlot.get(position);
@@ -1396,18 +1404,19 @@ function renderMarketBag(){
  details.replaceChildren();
  if(highlighted){
   const box=document.createElement('div');box.className='market-picker-item';box.innerHTML=tooltipMarkup(highlighted,tooltipContext());
-  const note=document.createElement('p');note.textContent=candidate?'Liczba w ekwipunku: '+marketNumber(String(items.filter(i=>i.bag_slot===highlighted.bag_slot&&i.bag_slot!=null).reduce((sum,i)=>sum+BigInt(i.quantity),0n))):'Tego przedmiotu nie można wystawić.';
+  const note=document.createElement('p');note.textContent=candidate?'Liczba w ekwipunku: '+marketNumber(String(items.filter(i=>highlighted.bag_slot===null?i.id===highlighted.id:i.bag_slot===highlighted.bag_slot).reduce((sum,i)=>sum+BigInt(i.quantity),0n))):'Tego przedmiotu nie można wystawić.';
   details.append(box,note);
  }else{const p=document.createElement('p');p.textContent='Kliknij przedmiot w ekwipunku, aby zobaczyć jego statystyki i bonusy.';details.append(p);}
  const roman=['I','II','III','IV','V','VI'];
- $('marketBagTabs').replaceChildren(...roman.slice(0,Math.min(6,page.maxPage)).map((label,i)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.setAttribute('aria-label','Karta '+label);b.setAttribute('aria-pressed',String(i+1===page.page));b.onclick=()=>{marketBagPage=i+1;renderMarketBag();};return b;}));
+ $('marketBagTabs').replaceChildren(...roman.slice(0,Math.min(6,page.maxPage)).map((label,i)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.setAttribute('aria-label','Karta '+label);b.setAttribute('aria-pressed',String(!energies&&i+1===page.page));b.onclick=()=>{marketBagPage=i+1;renderMarketBag();};return b;}));
+ const ki=document.createElement('button');ki.type='button';ki.textContent='KI';ki.setAttribute('aria-label','Energie KI');ki.setAttribute('aria-pressed',String(energies));ki.onclick=()=>{marketBagPage='ki';renderMarketBag();};$('marketBagTabs').append(ki);
  $('marketPickerConfirm').disabled=!candidate;$('marketPickerConfirm').dataset.pending=candidate?'0':'1';
 }
 $('marketChooseItem').onclick=()=>{
  if(busy)return;
  marketCandidate=$('marketItem').value||null;
  const selected=(view?.inventory?.items??[]).find(i=>i.id===marketCandidate);
- marketBagPage=selected?Math.min(6,Math.floor(selected.bag_slot/60)+1):1;renderMarketBag();$('marketInventory').showModal();
+ marketBagPage=!selected?1:selected.bag_slot===null?'ki':Math.min(6,Math.floor(selected.bag_slot/60)+1);renderMarketBag();$('marketInventory').showModal();
 };
 $('marketPickerCancel').onclick=$('marketPickerClose').onclick=()=>$('marketInventory').close();
 $('marketPickerConfirm').onclick=()=>{
@@ -1807,7 +1816,13 @@ function wornItemCell(item,slot,label){
 const tooltipContext=()=>({level:view?.profile?.level??1});
 const orbPanel=initOrbPanel({
  transfer:(itemId,bar)=>void inventoryAction(character=>api.orbTransfer(character,itemId,bar),()=>'Przekazano punkty do kuli.'),
- upgrade:itemId=>void inventoryAction(character=>api.orbUpgrade(character,itemId),()=>'Podniesiono jakość kuli.')});
+ upgrade:itemId=>void inventoryAction(character=>api.orbUpgrade(character,itemId),()=>'Podniesiono jakość kuli.'),
+ // Okno kuli zasłania komunikaty gry, więc dostaje wynik albo treść błędu.
+ energy:async input=>{
+  let receipt=null;
+  await inventoryAction(async character=>{const inventory=await api.kiAction(character,input);receipt=inventory.receipt;return inventory;},()=>'');
+  return receipt?{receipt}:{error:$('gameStatus').textContent||'Spróbuj jeszcze raz za chwilę.'};
+ }});
 // Komórka plecaka w markupie z main (renderInventoryGrid): inv-cell has-item quality-N.
 function bagCell(item,index,tall,total){
  if(!item){const cell=document.createElement('span');cell.className='inv-cell inv-empty';cell.dataset.cell=String(index);cell.setAttribute('aria-label','Puste miejsce');placeBagCell(cell,index);return cell;}
@@ -3417,7 +3432,7 @@ async function roster(){
  await refresh();if(id()){void showTrainingPreview();void guildHeartbeat();}
 }
 const dimmed=()=>busy&&!quietRun;
-async function run(fn,quiet=false){if(busy)return;busy=true;quietRun=quiet;render();$('status').textContent='';$('rosterStatus').textContent='';$('gameStatus').textContent='';try{if(battlePollTask)await battlePollTask;await fn();}catch(e){$('status').textContent='Błąd: '+e.message;$('rosterStatus').textContent='Błąd: '+e.message;$('gameStatus').textContent=({orb_waiting_quality:'Najpierw podnieś jakość kuli.',orb_bar_not_full:'Ten pasek nie jest jeszcze pełny.',orb_requirements:'Kula nie spełnia jeszcze wymagań jakości.',bag_slot_occupied:'Przedmiot nie mieści się w wybranym miejscu.',dungeon_level_required:'Wyzwanie Wysokiej Wieży jest dostępne od 50. poziomu.',dungeon_daily_limit:'Dzisiejsze wejście do Wysokiej Wieży zostało wykorzystane.'})[e.message]??'Błąd: '+e.message;if(!api.authenticated()){view=world=null;options('character',[]);}}finally{busy=false;quietRun=false;render();flushInteraction();}}
+async function run(fn,quiet=false){if(busy)return;busy=true;quietRun=quiet;render();$('status').textContent='';$('rosterStatus').textContent='';$('gameStatus').textContent='';try{if(battlePollTask)await battlePollTask;await fn();}catch(e){$('status').textContent='Błąd: '+e.message;$('rosterStatus').textContent='Błąd: '+e.message;$('gameStatus').textContent=({ki_store_full:'Ta karta ekwipunku energii jest pełna (60).',ki_socket_taken:'To gniazdo jest już zajęte.',ki_merge_pair:'Tych energii nie można połączyć.',ki_material_missing:'Brakuje potrzebnego przedmiotu w ekwipunku.',ki_time_full:'Czasu tej energii nie da się już wydłużyć.',ki_max_level:'Energia ma najwyższy poziom.',inventory_full:'Brak miejsca w ekwipunku.',orb_waiting_quality:'Najpierw podnieś jakość kuli.',orb_bar_not_full:'Ten pasek nie jest jeszcze pełny.',orb_requirements:'Kula nie spełnia jeszcze wymagań jakości.',bag_slot_occupied:'Przedmiot nie mieści się w wybranym miejscu.',dungeon_level_required:'Wyzwanie Wysokiej Wieży jest dostępne od 50. poziomu.',dungeon_daily_limit:'Dzisiejsze wejście do Wysokiej Wieży zostało wykorzystane.'})[e.message]??'Błąd: '+e.message;if(!api.authenticated()){view=world=null;options('character',[]);}}finally{busy=false;quietRun=false;render();flushInteraction();}}
 // Akcje ekwipunku jak w main działają od ręki: odpowiedź serwera od razu podmienia plecak (bez wygaszania ekranu),
 // a statystyki, portfele i questy dociągamy w tle.
 async function quietAction(send){

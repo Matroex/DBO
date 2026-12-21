@@ -650,10 +650,7 @@ i.dbi-rim{
 .orb-wanted p{display:grid;justify-items:center;align-content:space-between;margin:0;padding:4px 2px;text-align:center;background:#0a1523;border:1px solid #334a60;border-radius:5px}
 .orb-wanted p.met{border-color:#4f9e5a}.orb-wanted p.met b{color:#8fe08f}
 .orb-dialog .orb-upgrade{justify-self:center;min-width:220px;padding:10px;font-size:14px}
-.orb-soon{position:relative;user-select:none}
-.orb-soon-label{position:absolute;z-index:2;top:4px;right:6px;padding:2px 9px;background:#000d;color:#ffd085;border:1px solid #916c3d;border-radius:10px;font-size:10px;text-transform:uppercase;letter-spacing:1px}
 .orb-wheel{display:flex;align-items:center;justify-content:center;border:1px solid #334a60;border-radius:10px;background:radial-gradient(circle,#1d3a5c 0,#0c1a2c 45%,#060e19 75%)}
-.orb-wheel .orb-soon-label{top:auto;bottom:8px}
 .orb-ring{position:relative;width:100%;max-width:450px;aspect-ratio:1;--radius:38%}
 .orb-ring::before,.orb-ring::after{content:'';position:absolute;border-radius:50%;inset:11%;border:2px solid #b58a4d66;box-shadow:0 0 18px #4fa8ff33,inset 0 0 18px #4fa8ff33}
 .orb-ring::after{inset:25%;border-style:dashed;border-color:#7fb6e655}
@@ -684,12 +681,29 @@ i.dbi-rim{
 .orb-slot{display:block;flex:none;width:42px;height:42px;border:1px solid #6d8bab;border-radius:8px;background:radial-gradient(circle at 50% 40%,#132238,#050b14 75%);box-shadow:inset 0 2px 8px #000c,0 1px 0 #ffffff14}
 .orb-sign{font-weight:700;color:#ffd085}
 .orb-bag{margin-top:10px;padding:4px 8px}
-.orb-bag .orb-soon-label{top:-15px;right:12px}
 .orb-tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;margin-bottom:4px}
 .orb-dialog .orb-tabs button{padding:4px 2px;font-size:11px}
 .orb-tabs-quality button:first-child{border-bottom:2px solid #b58a4d}
 .orb-grid{display:grid;grid-template-columns:repeat(30,1fr);gap:3px}
-.orb-grid span{aspect-ratio:1;background:#07101b;border:1px solid #38506a;border-radius:4px;box-shadow:inset 0 0 8px #000a}
+.orb-grid .orb-slot{width:100%;height:auto;aspect-ratio:1;border-color:#38506a;border-radius:4px}
+.orb-dialog .orb-slot,.orb-dialog button.orb-slot:not(:disabled){position:relative;display:flex;align-items:center;justify-content:center;padding:1px;background:radial-gradient(circle at 50% 40%,#132238,#050b14 75%);border:1px solid #6d8bab}
+.orb-dialog .orb-slot:disabled{opacity:.45}
+.orb-slot>img,.orb-slot .dbi-item-image,.orb-energy .dbi-item-image{width:100%;height:100%;object-fit:contain}
+.orb-slot .dbi-rim,.orb-energy .dbi-rim{display:none}
+.orb-dialog .orb-slot.orb-picked{border-color:#ffd085;box-shadow:0 0 9px #ffb52e}
+.orb-plus{position:absolute;right:0;bottom:0;z-index:3;font:700 10px "Segoe UI",sans-serif;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000}
+.orb-dialog .orb-socket,.orb-dialog button.orb-socket:not(:disabled){padding:0;background:none;border:0;cursor:pointer;text-shadow:none}
+.orb-dialog .orb-socket:disabled{cursor:default}
+.orb-energy{position:absolute;inset:6%;border-radius:50%;overflow:hidden;background:#050b14;box-shadow:0 0 14px var(--rim),inset 0 0 0 2px var(--rim)}
+.orb-dialog .orb-socket.orb-fits{filter:drop-shadow(0 0 10px var(--rim)) brightness(1.5)}
+.orb-dialog .orb-socket.orb-picked{filter:drop-shadow(0 0 10px #ffd085)}
+.orb-dialog .orb-tabs button:not(:disabled){color:#aebdc8;background-image:url('/engine-art/ui/dojo-controls/reward.webp');text-shadow:none}
+.orb-dialog .orb-tabs button[aria-pressed=true]:not(:disabled){color:#fff;background-image:url('/engine-art/ui/dojo-controls/action.webp');text-shadow:0 1px 2px #5a2400}
+.orb-hint{min-height:2.4em;text-align:center;color:#aebdc8;font-size:11px;line-height:1.2}
+.orb-status{margin:0;min-width:0;color:#ffd48b;font-size:13px}
+.trader-energies{display:flex;flex-wrap:wrap;gap:4px;align-items:center;max-height:110px;overflow:auto}
+.trader-energies small{width:100%}
+.trader-energies .inv-cell{position:relative;width:40px;height:40px}
 @media (max-width:899px){
  .orb-dialog{width:min(560px,96vw);max-height:92vh;overflow:auto;padding:10px}
  .orb-header{flex-wrap:wrap;gap:8px}.orb-header h2{font-size:19px;width:calc(100% - 44px)}

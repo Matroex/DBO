@@ -2,6 +2,8 @@ import {createHash} from 'node:crypto';
 import {customAssetHandler,readCustomAsset} from './content/custom-assets.mjs';
 import {prepareStatements} from './db/prepared.mjs';
 import {worldPresenceHandler} from './battle/world-presence.mjs';
+import {tickKiEnergy} from './inventory/ki-energy.mjs';
+import {sessionHash} from './auth/credentials.mjs';
 import {onlineWorldReady,readRuntimeOptions,requestClientIp} from './online-runtime.mjs';
 import {readActiveWorldPublication} from './battle/world-published-catalog.mjs';
 import {dailyHandler} from './character/daily-http.mjs';
@@ -277,6 +279,18 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
  const presence=worldAdapters?worldPresenceHandler(service,pool,{cacheMs:500}):null;
  const worldPosition=worldAdapters?worldPositionHandler(service,createPositionService(pool,worldAdapters.movement,worldAdapters.portals)):null;
  // Caddy trzyma połączenia do silnika otwarte; domyślne 5 s po stronie Node zamykało je w trakcie użycia (zerwania, ponowne łączenie).
+ // Czas energii KI ubywa tylko przy grze: każde zapytanie o własną postać to sygnał, liczony najwyżej co 30 s.
+ const kiTicks=new Map();
+ const tickKi=async(req,path)=>{
+  const characterId=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?:\/|$)/i.exec(path)?.[1];
+  const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
+  if(!pool||!characterId||!token)return;
+  const key=characterId+token,now=Date.now();
+  if(now-(kiTicks.get(key)??0)<30000)return;
+  if(kiTicks.size>10000)kiTicks.clear();
+  kiTicks.set(key,now);
+  try{await tickKiEnergy(pool,characterId,sessionHash(token),now);}catch(error){try{onInternalError?.(error,{method:req.method});}catch{}}
+ };
  return createServer({requestTimeout:15000,headersTimeout:10000,keepAliveTimeout:65000},async(req,res)=>{
   let result;
   try{
@@ -407,7 +421,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
     }
    }else if(path==='/api/v1/ready'&&req.method==='GET'){
     result=await databaseReady(pool)&&(!online||await onlineWorldReady(pool))?{status:200,body:{status:'ready'}}:{status:503,body:{status:'not_ready'}};
-   }else result=(auth?await auth(req,path):null)??(characters?await characters(req,path):null)??(avatars?await avatars(req,path):null)??(guild?await guild(req,path):null)??(mail?await mail(req,path):null)??(friends?await friends(req,path):null)??(titles?await titles(req,path):null)??(rename?await rename(req,path):null)??(chat?await chat(req,path):null)??(moderation?await moderation(req,path):null)??(staffTitle?await staffTitle(req,path):null)??(guildWars?await guildWars(req,path):null)??(pvpMap?await pvpMap(req,path):null)??(dragonBalls?await dragonBalls(req,path):null)??(guildArt?await guildArt(req,path):null)??(gmCharacterTools?await gmCharacterTools(req,path):null)??(ranking?await ranking(req,path):null)??(market?await market(req,path):null)??(arena?await arena(req,path):null)??(tournament?await tournament(req,path):null)??(knowledge?await knowledge(req,path):null)??(skills?await skills(req,path):null)??(combatStats?await combatStats(req,path):null)??(inventory?await inventory(req,path):null)??(plans?await plans(req,path):null)??(upgrades?await upgrades(req,path):null)??(worldSettings?await worldSettings(req,path):null)??(worldStatus?await worldStatus(req,path):null)??(worldCommands?await worldCommands(req,path):null)??(worldPosition?await worldPosition(req,path):null)??(presence?await presence(req,path):null)??(worldMap?await worldMap(req,path):null)??(editor?await editor(req,path):null)??(quests?await quests(req,path):null)??(travel?await travel(req,path):null)??(shop?await shop(req,path):null)??(forge?await forge(req,path):null)??(hunter?await hunter(req,path):null)??(hunterStatus?await hunterStatus(req,path):null)??(storage?await storage(req,path):null)??(capsule?await capsule(req,path):null)??(spirit?await spirit(req,path):null)??(techniques?await techniques(req,path):null)??(combatLayouts?await combatLayouts(req,path):null)??(daily?await daily(req,path):null)??(training?await training(req,path):null)??(studio?await studio(req,path):null)??(customAssets?await customAssets(req,path):null)??route(req.method??'',path);
+   }else result=await tickKi(req,path)??(auth?await auth(req,path):null)??(characters?await characters(req,path):null)??(avatars?await avatars(req,path):null)??(guild?await guild(req,path):null)??(mail?await mail(req,path):null)??(friends?await friends(req,path):null)??(titles?await titles(req,path):null)??(rename?await rename(req,path):null)??(chat?await chat(req,path):null)??(moderation?await moderation(req,path):null)??(staffTitle?await staffTitle(req,path):null)??(guildWars?await guildWars(req,path):null)??(pvpMap?await pvpMap(req,path):null)??(dragonBalls?await dragonBalls(req,path):null)??(guildArt?await guildArt(req,path):null)??(gmCharacterTools?await gmCharacterTools(req,path):null)??(ranking?await ranking(req,path):null)??(market?await market(req,path):null)??(arena?await arena(req,path):null)??(tournament?await tournament(req,path):null)??(knowledge?await knowledge(req,path):null)??(skills?await skills(req,path):null)??(combatStats?await combatStats(req,path):null)??(inventory?await inventory(req,path):null)??(plans?await plans(req,path):null)??(upgrades?await upgrades(req,path):null)??(worldSettings?await worldSettings(req,path):null)??(worldStatus?await worldStatus(req,path):null)??(worldCommands?await worldCommands(req,path):null)??(worldPosition?await worldPosition(req,path):null)??(presence?await presence(req,path):null)??(worldMap?await worldMap(req,path):null)??(editor?await editor(req,path):null)??(quests?await quests(req,path):null)??(travel?await travel(req,path):null)??(shop?await shop(req,path):null)??(forge?await forge(req,path):null)??(hunter?await hunter(req,path):null)??(hunterStatus?await hunterStatus(req,path):null)??(storage?await storage(req,path):null)??(capsule?await capsule(req,path):null)??(spirit?await spirit(req,path):null)??(techniques?await techniques(req,path):null)??(combatLayouts?await combatLayouts(req,path):null)??(daily?await daily(req,path):null)??(training?await training(req,path):null)??(studio?await studio(req,path):null)??(customAssets?await customAssets(req,path):null)??route(req.method??'',path);
   }catch(error){
    // Optional trusted diagnostic hook; never expose internal errors to clients.
    try{onInternalError?.(error,{method:req.method});}catch{}

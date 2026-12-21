@@ -1,5 +1,6 @@
 // Kula Energii KI: postęp należy do konkretnej sztuki (inventory_items.attributes.orb), zbiera go tylko założona.
 import {orbSlotKey} from '../client/item-categories.mjs';
+import {kiView,kiKinds,kiDefinitionId,wheelBonuses} from './ki-energy.mjs';
 
 export const orbAttributes=Object.freeze({'energia-ki-niebieska':'ki','energia-ki-czerwona':'strength','energia-ki-biala':'speed','energia-ki-zielona':'endurance','energia-ki-ciemnofioletowa':'intelligence'});
 export const orbBonusPct=20;
@@ -56,7 +57,7 @@ export function addOrbProgress(orb,{mob=0,guild=0,pvp=0,train=0,players=0,frags=
  return next;
 }
 
-export function transferOrbBar(orb,key){
+export function transferOrbBar(orb,key,expPct=0){
  if(!Object.hasOwn(orbBars,key))throw Error('invalid_request');
  if(orbWaiting(orb))throw Error('orb_waiting_quality');
  const next=structuredClone(orb),bar=next.bars[key],threshold=barNeed(key,bar);
@@ -64,7 +65,7 @@ export function transferOrbBar(orb,key){
  bar.v-=threshold;bar.n++;
  if(key==='damage')bar.spent=(bar.spent??0)+threshold;
  next.power+=orbBars[key].power;
- if(next.level<orbMaxLevel){next.exp+=orbBars[key].exp;levelUp(next);}
+ if(next.level<orbMaxLevel){next.exp+=Math.floor(orbBars[key].exp*(1+expPct/100));levelUp(next);}
  return next;
 }
 
@@ -91,7 +92,8 @@ export function orbView(item,fame){
  return {level:orb.level,maxLevel:orbMaxLevel,name:orbName(orb.level),attribute:orbAttributes[item.definition_id]??null,bonusPct:orbBonusPct,
   expPct:maxed?100:Math.min(100,Math.floor(orb.exp/need(orb)*100)),power:orbPower(orb),waiting,
   bars:Object.keys(orbBars).map(key=>{const pct=Math.min(100,Math.floor(orb.bars[key].v/barNeed(key,orb.bars[key])*100));return {key,pct,ready:pct>=100&&!waiting};}),
-  requirements,canUpgrade:waiting&&requirements.every(r=>r.have>=r.required)};
+  requirements,canUpgrade:waiting&&requirements.every(r=>r.have>=r.required),
+  wheel:Object.entries(item.attributes?.wheel??{}).map(([kind,e])=>({kind,definitionId:kiDefinitionId(kind),name:'KI '+kiKinds[kind].label,quality:e.quality,ki:kiView(kiDefinitionId(kind),e.quality,e.level,e)}))};
 }
 
 async function lockWorn(c,characterId){
@@ -141,8 +143,9 @@ export function duelDamage(log,side){
 
 // Przyciski okna: przekazanie paska i podniesienie jakości (kula z plecaka albo założona).
 export async function changeOrb(c,{characterId,itemId,action,bar,fame}){
- const {rows:[item]}=await c.query('SELECT id,definition_id,attributes FROM inventory_items WHERE id=$1 AND character_id=$2 FOR UPDATE',[itemId,characterId]);
+ const {rows:[item]}=await c.query('SELECT id,definition_id,attributes,equipment_slot FROM inventory_items WHERE id=$1 AND character_id=$2 FOR UPDATE',[itemId,characterId]);
  if(!item||!Object.hasOwn(orbAttributes,item.definition_id))throw Error('Item not available');
  const orb=readOrb(item.attributes);
- await save(c,item.id,action==='orbTransfer'?transferOrbBar(orb,bar):upgradeOrb(orb,fame));
+ const expPct=item.equipment_slot===orbSlotKey?wheelBonuses(item.attributes?.wheel).orbExpPct??0:0;
+ await save(c,item.id,action==='orbTransfer'?transferOrbBar(orb,bar,expPct):upgradeOrb(orb,fame));
 }

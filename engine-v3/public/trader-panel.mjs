@@ -4,7 +4,9 @@ import {hideItemPopups,setDragging} from '/legacy-ui.mjs';
 import {allocateBagCells,isTallItem} from '/inventory-view.mjs';
 const errors={not_enough_gold:'Masz za mało złota.',inventory_full:'Brak miejsca w ekwipunku.',trader_too_far:'Podejdź bliżej handlarza.',trader_unavailable:'Ten handlarz jest teraz niedostępny.',item_unavailable:'Tego przedmiotu już nie ma.',item_not_sellable:'Tego przedmiotu nie można sprzedać.',price_changed:'Cena lub ilość się zmieniła. Spróbuj jeszcze raz.',travel_active:'Postać leci.',shop_busy:'Najpierw zakończ walkę.',world_publication_busy:'Mapy są właśnie publikowane. Spróbuj za chwilę.'};
 export const maxBuy=1000;
-export const sellTotal=(rows,prices)=>rows.reduce((sum,row)=>sum+BigInt(prices[row.definition_id]??0)*BigInt(row.quantity),0n);
+// Energie KI (od epickiej) mają stałą cenę; serwer sprawdza ją sam.
+export const kiSellPrice=100;
+export const sellTotal=(rows,prices)=>rows.reduce((sum,row)=>sum+BigInt(row.definition?.slot==='energia-ki'?kiSellPrice:prices[row.definition_id]??0)*BigInt(row.quantity),0n);
 const coins=n=>BigInt(n).toLocaleString('pl-PL')+' złota';
 const el=(tag,className,text)=>{const n=document.createElement(tag);if(className)n.className=className;if(text!==undefined&&text!==null)n.textContent=text;return n;};
 const button=(text,onclick,className='')=>{const b=el('button',className,text);b.type='button';b.onclick=onclick;return b;};
@@ -119,7 +121,17 @@ export function initTraderPanel({api,characterId,cell,bag,side,frame,onChange,on
   const actions=el('div','inv-actions');
   for(const [label,value] of [['Kup','buy'],['Sprzedaj','sell']]){const b=button(label,()=>setMode(value),mode===value?'is-on':'');b.setAttribute('aria-pressed',String(mode===value));actions.append(b);}
   actions.append(button('Wyjdź',close));
-  panel.append(inventoryWindow(data.trader.name,stockCells(),{below:[hint,actions]}));
+  const below=[hint,actions],energies=mode==='sell'?bag.energies():[];
+  if(energies.length){
+   const row=el('div','trader-energies');row.append(el('small','','Energie KI · '+coins(kiSellPrice)+' za sztukę'));
+   for(const item of energies){
+    const node=cell(item,0,false,1n);node.draggable=false;node.removeAttribute('style');
+    node.onclick=()=>void sell([item],sum=>'Czy na pewno chcesz sprzedać: '+name(item)+' za '+sum+'?');
+    row.append(node);
+   }
+   below.unshift(row);
+  }
+  panel.append(inventoryWindow(data.trader.name,stockCells(),{below}));
  }
   // Co handel zmienia w zwykłym plecaku: zaznaczanie do sprzedaży i podsumowanie pod spodem.
  const guest={

@@ -7,7 +7,8 @@ import {loadWorldSettings} from './world-settings.mjs';
 import {WorldService} from './world-service.mjs';
 import {loadWorldEnemy,worldEnemyState} from './world-enemy.mjs';
 import {refreshWorldPlayer} from './world-player.mjs';
-import {worldHitInputs,enemyStatFactor} from './world-hit-input.mjs';
+import {sumEquipment} from '../../dist/domain/equipment-bonuses.js';
+import {worldHitInputs,enemyStatFactors} from './world-hit-input.mjs';
 import {calculateWorldKill} from './world-rewards.mjs';
 import {validateCombatRules} from '../../dist/domain/combat.js';
 import {validateTechniqueRules} from '../../dist/domain/techniques.js';
@@ -51,7 +52,7 @@ export async function buildWorldStart(c,{characterId,encounterId},now=Date.now()
   const h=state.hero;
   // Bazowe obrażenia Fali bierzemy z definicji techniki (stałe 50 tylko jako zapas, gdy definicji brak).
   const {rows:[wave]}=await c.query("SELECT data->>'baseDamage' AS base FROM content_definitions WHERE revision_id=$1 AND kind='technique' AND definition_id='fala_uderzeniowa'",[revisionId]);
-  const baseDamage=Number.isFinite(Number(wave?.base))?Number(wave.base):50;
+  const baseDamage=(Number.isFinite(Number(wave?.base))?Number(wave.base):50)*(1+sumEquipment(snapshot.equipment,['techniqueBasePct'])/100);
   const technique=techniqueAttack(validateTechniqueRules(rule?.data),baseDamage,h.techniquePvm,h.techniqueKi,h.techniqueValuePct,h.techniqueDamagePct);
   state.manualTower=initialManualTower({hp:h.maxHp,ki:h.maxKi,attack:h.attack,technique,defense:snapshot.armor,speed:h.speed,attackSpeed:h.attackSpeedPct});
  }
@@ -64,8 +65,8 @@ export async function buildWorldStart(c,{characterId,encounterId},now=Date.now()
 }
 // Osłabienie przeciwników ze sprzętu dotyczy też tempa ich ataków, również w kolejnych falach dungeonu.
 function weakenEnemies(enemies,equipment,boss,clockRules,at){
- const factor=enemyStatFactor(equipment);
- if(factor<1)for(const x of enemies){x.speed*=factor;x.intelligence*=factor;x.nextAttack=at+enemyInterval(x.speed,boss,clockRules);}
+ const {speed,intelligence}=enemyStatFactors(equipment);
+ if(speed<1||intelligence<1)for(const x of enemies){x.speed*=speed;x.intelligence*=intelligence;x.nextAttack=at+enemyInterval(x.speed,boss,clockRules);}
  return enemies;
 }
 // Sklepy zwiększają leczenie czerwonej fasolki, Wydajność wydłuża zieloną.

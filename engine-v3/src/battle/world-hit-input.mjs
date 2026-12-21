@@ -10,15 +10,21 @@ export function sampleAttack(range,random){
 const raceKey=value=>({saiyan:'saiyan',sayan:'saiyan',ziemianin:'earthling',earthling:'earthling',człowiek:'earthling',nameczanin:'namekian',namekian:'namekian','demon mrozu':'frostDemon',frostdemon:'frostDemon',majin:'majin'})[String(value??'').trim().toLowerCase()];
 // Osłabienie przeciwników ze sprzętu (enemyStatFactor w main).
 export const enemyStatFactor=equipment=>1-Math.min(100,Math.max(0,sumEquipment(equipment,['enemyStatsReductionPct'])))/100;
+// Redukcje statystyk z energii KI: siła wroga to jego atak, wytrzymałość to obrona (mobki nie mają KI).
+export const enemyStatFactors=equipment=>{
+ const all=enemyStatFactor(equipment);
+ const one=key=>all*(1-Math.min(100,Math.max(0,sumEquipment(equipment,[key])))/100);
+ return {attack:one('enemyStrengthReductionPct'),defense:one('enemyEnduranceReductionPct'),speed:one('enemySpeedReductionPct'),intelligence:one('enemyIntelligenceReductionPct')};
+};
 export function worldHitInputs(player,enemy,random){
  const b=player.bonuses;
  const gear=(...keys)=>sumEquipment(player.equipment,keys);
- const factor=enemyStatFactor(player.equipment),e={...enemy.stats};
- for(const key of ['attack','defense','speed','intelligence'])if(e[key]!==undefined)e[key]*=factor;
+ const e={...enemy.stats};
+ for(const [key,factor] of Object.entries(enemyStatFactors(player.equipment)))if(e[key]!==undefined)e[key]*=factor;
  const enemyRace=raceKey(e.race??enemy.race),playerRace=raceKey(player.character?.race_id);
  const raceBonus=(prefix,key)=>key?gear(prefix+key):0;
  return {
  outgoing(wave){return {...base,attack:wave?0:sampleAttack(player.attack,random),armor:e.defense,attackerSpeed:player.attributes.speed,defenderSpeed:e.speed,technique:wave,penetrationPct:b.armorPenetration,criticalChancePct:wave?b.techniqueCritChance:b.critChance,criticalBonusPct:wave?b.techniqueCritDamage:b.critDamage,criticalReductionPct:e.criticalDamageReduction??0,averageDamagePct:gear(wave?'averageTechniqueDamagePct':'averageDamagePct'),techniqueReductionPct:e.techniqueReductionPct??0,outgoingRacePct:raceBonus('raceDamage_',enemyRace),incomingRacePct:playerRace?e['raceReduction_'+playerRace]??0:0};},
- incoming(){return {...base,attack:e.attack,armor:player.armor,attackerSpeed:e.speed,defenderSpeed:player.attributes.speed,penetrationPct:e.armorPenetration??0,criticalChancePct:e.critChance??0,criticalBonusPct:e.critDamage??0,criticalReductionPct:b.criticalDamageReduction,outgoingRacePct:playerRace?e['raceDamage_'+playerRace]??0:0,incomingRacePct:raceBonus('raceReduction_',enemyRace)};}
+ incoming(){return {...base,attack:e.attack,armor:player.armor,attackerSpeed:e.speed,defenderSpeed:player.attributes.speed,penetrationPct:Math.max(0,(e.armorPenetration??0)-gear('armorBoostPct')),criticalChancePct:e.critChance??0,criticalBonusPct:e.critDamage??0,criticalReductionPct:b.criticalDamageReduction,outgoingRacePct:playerRace?e['raceDamage_'+playerRace]??0:0,incomingRacePct:raceBonus('raceReduction_',enemyRace)};}
  };
 }

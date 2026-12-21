@@ -7,8 +7,12 @@ import {loadDuelTechniqueMoves} from './duel-techniques.mjs';
 const raceKey=value=>({saiyan:'saiyan',sayan:'saiyan',ziemianin:'earthling',earthling:'earthling','człowiek':'earthling',nameczanin:'namekian',namekian:'namekian','demon-mrozu':'frostDemon','demon mrozu':'frostDemon',frostdemon:'frostDemon',majin:'majin'})[String(value??'').trim().toLowerCase()];
 const gear=(p,...keys)=>sumEquipment(p.equipment,keys);
 export function buildDuelParticipant(p,opponent,moves,{mode='pvp'}={}){
+ // Redukcje z energii przeciwnika osłabiają tę stronę; bazowy atak techniki podnosi obrażenia samych technik.
+ const weak=stat=>1-Math.min(100,Math.max(0,gear(opponent,'enemy'+stat+'ReductionPct')))/100;
+ const techniqueBase=1+gear(p,'techniqueBasePct')/100;
+ if(techniqueBase!==1)moves=moves.map(m=>m.kind==='technique'?{...m,baseDamage:m.baseDamage*techniqueBase}:m);
  const b=p.bonuses,ob=opponent.bonuses,ownRace=raceKey(p.character.race_id),otherRace=raceKey(opponent.character.race_id);
- const hit=technique=>({attack:0,armor:0,attackerSpeed:0,defenderSpeed:0,technique,penetrationPct:b.armorPenetration,
+ const hit=technique=>({attack:0,armor:0,attackerSpeed:0,defenderSpeed:0,technique,penetrationPct:Math.max(0,b.armorPenetration-gear(opponent,'armorBoostPct')),
  criticalChancePct:technique?b.techniqueCritChance:b.critChance,criticalBonusPct:technique?b.techniqueCritDamage:b.critDamage,
  criticalReductionPct:ob.criticalDamageReduction,averageDamagePct:gear(p,technique?'averageTechniqueDamagePct':'averageDamagePct')+(technique?0:p.guild.damagePct??0),
  outgoingRacePct:otherRace?gear(p,'raceDamage_'+otherRace)+gear(p,'allRaceDamagePct'):0,incomingRacePct:(ownRace?gear(opponent,'raceReduction_'+ownRace):0)+gear(opponent,'damageReductionPct'),
@@ -19,7 +23,7 @@ export function buildDuelParticipant(p,opponent,moves,{mode='pvp'}={}){
  const attack=mode==='pvp'?p.competitiveAttack:p.attack.min;
  if(!Number.isFinite(attack)||attack<0)throw Error('invalid_duel_attack');
  return {moves,enemyStatsReductionPct:gear(p,'enemyStatsReductionPct'),fighter:{
- power, hp:p.maxHp,ki:p.maxKi,attack,armor:p.armor,speed:p.attributes.speed,intelligence:p.attributes.intelligence,kiStat:p.attributes.ki,
+ power, hp:p.maxHp,ki:p.maxKi,attack:attack*weak('Strength'),armor:p.armor*weak('Endurance'),speed:p.attributes.speed*weak('Speed'),intelligence:p.attributes.intelligence*weak('Intelligence'),kiStat:p.attributes.ki*weak('Ki'),
  ...resolveTechniqueBonuses(p),
  normal:hit(false),technique:hit(true),bleedChancePct:b.bleedChance??0,stunChancePct:b.stunChance,stunResistancePct:b.stunResistance,
  bleedTurns:0,bleedDamage:0,stunTurns:0,guardTurns:0,guardReduction:0,lastTechniqueRound:{}

@@ -2,6 +2,7 @@ import {randomInt} from 'node:crypto';
 import {hasFixedAverages} from '../battle/stored-plans.mjs';
 import {rollWeaponAverages} from './plan-rules.mjs';
 import {capsuleItemId} from '../content/storage-rules.mjs';
+import {insertKi,settleKiItems} from './ki-energy.mjs';
 import {allocateBagCells,bagOccupancy,fitsBag,isTallItem} from '../client/inventory-view.mjs';
 // Internal helpers. Caller must authorize character and own the transaction.
 // The anchor stays stable while weapons, armour and training outfits reserve the square below it.
@@ -37,6 +38,11 @@ export async function grantItem(c,{characterId,revisionId,definitionId,qualityId
  if(!def.rowCount)throw Error('Unknown item');
  const d=def.rows[0].data;
  if(!Array.isArray(d.qualityIds)||!d.qualityIds.includes(qualityId)||typeof d.stackable!=='boolean'||(upgradeLevel>0&&!canSetInventoryUpgrade(d)))throw Error('Invalid item definition or quality');
+ // Energie KI mają własny ekwipunek i nie zajmują plecaka.
+ if(d.slot==='energia-ki'){
+  const rows=[];for(let i=0;i<quantity;i++)rows.push(await insertKi(c,characterId,{definitionId,quality:qualityId,level:upgradeLevel}));
+  return rows;
+ }
  const {used}=bagOccupancy(await loadBagRows(c,characterId,revisionId),capacity);
  const count=d.stackable?1:quantity;
  const slots=allocateBagCells(used,isTallItem(d.slot),count,capacity);
@@ -101,6 +107,7 @@ export function planRestack(rows,capacity=defaultBagCapacity){
 }
 export async function restackBag(c,characterId){
  await lockCharacter(c,characterId);
+ await settleKiItems(c,characterId);
  const {rows}=await c.query(`SELECT i.id,i.definition_id,i.quality_id,i.upgrade_level,i.quantity,i.bag_slot,i.attributes,d.data FROM inventory_items i LEFT JOIN LATERAL (
   SELECT x.data FROM content_definitions x JOIN content_revisions r ON r.id=x.revision_id
   WHERE r.status='published' AND x.kind='item' AND x.definition_id=i.definition_id LIMIT 1

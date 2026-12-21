@@ -92,7 +92,7 @@ async function calculateDungeonKill(c,row,kill,random){
  if(kill.enemy.dungeonFinal){
   drops=rollLoot(get('world_dungeon_completion').rows,{...noLootBonuses,relativePct:(p.stats.wishDropPct??0)+(p.guild.hq?.dropPct??0)},random);
  }else{
-  const hidden=get('world_hidden');
+  const hidden=boostKiParticle(get('world_hidden'),p);
   const bonuses=playerLootBonuses(p,buff);
   drops=rollLoot(get('world_dungeon').rows,bonuses,random);
   if(kill.playerLevel>=(hidden.minimumPlayerLevel??100))drops.push(...rollLoot(hidden.rows,noLootBonuses,random));
@@ -100,6 +100,11 @@ async function calculateDungeonKill(c,row,kill,random){
  }
  const items=await materializeWorldLoot(c,row,drops,kill.at);
  return {xp:0n,gold:0n,items};
+}
+// „Szansa na Uśpioną cząstkę” z energii zwiększa szansę tego jednego łupu o tyle procent.
+export function boostKiParticle(table,p){
+ const pct=sumEquipment(p.equipment,['kiParticlePct']);
+ return pct?{...table,rows:table.rows.map(r=>r.itemId==='ki-particle'?{...r,chancePct:r.chancePct*(1+pct/100)}:r)}:table;
 }
 // EXP za bossa jak dbiGainExp(…,true) w main: premia gildii, sprzętu i ducha, potem szansa na podwojenie.
 export function bossRewardXp(rules,exp,p,gear,random){
@@ -152,6 +157,7 @@ export async function calculateWorldKill(c,row,kill,random=Math.random){
  if(!Number.isSafeInteger(goldValue)||goldValue<0)throw Error('Invalid world gold');
  const bonuses=playerLootBonuses(p,buff);
  const smithBonusPct=boss?0:await mobSmithDropPct(c,row.character_id,row.revision_id,p.equipment);
+ if(tables.hidden)tables.hidden=boostKiParticle(tables.hidden,p);
  const drops=boss?rollLoot(e.drops??[],{...bonuses,doublePct:p.skills.doubleBossDrop+gear('doubleBossRewardsChance')},random):rollWorldMobLoot(inHq?{...tables,particles:undefined}:tables,{mapId:e.mapId,name:e.name,playerLevel:kill.playerLevel,smithBonusPct,bonuses,customRows:e.drops,miniPct:(p.guild.hq?.miniPct??0)+buff.mini},random);
  if(!boss)drops.push(...await rollFatherRing(c,row.character_id,e,bonuses,kill.pendingLoot??[],random));
  applyParticleBonus(drops,gear('particleDoubleChancePct'),gear('particleTripleChancePct'),random);

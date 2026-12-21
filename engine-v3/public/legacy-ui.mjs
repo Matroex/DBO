@@ -113,7 +113,12 @@ export function itemArtMarkup(row){
 const isMaterialSlot=slot=>slot==='materiał'||slot==='quest'||slot==='uzytkowy';
 export function tooltipMarkup(row,{level=1}={}){
  const d=row.definition??{},qi=qualityIndex(row.quality_id),q=QUALITY[qi],view=row.view;
- if(d.slot==='energia-ki')return `<div class="tip-name quality-text-${qi}">${esc(d.name)}</div><div class="tip-icon">${itemArtMarkup(row)}</div><div class="tip-bottom"><span>Energia KI</span><strong class="quality-text-${qi}">${q.toUpperCase()}</strong></div>`;
+ if(d.slot==='energia-ki'){
+  const ki=d.ki,minutes=Math.ceil((ki?.timeMs??0)/60000);
+  // Licznik: pod kreską za bonusami, nad nazwą rodzaju.
+  const time=ki?.timeMs==null?'':'<span>Pozostało: '+(minutes>=60?Math.floor(minutes/60)+' godz. '+minutes%60+' min':minutes+' min')+'</span>';
+  return `<div class="tip-name quality-text-${qi}">${esc(d.name)}${ki?.level?' +'+ki.level:''}</div><div class="tip-icon">${itemArtMarkup(row)}</div><div class="tip-stats">${(ki?.lines??[]).map(l=>'<div>'+esc(l)+'</div>').join('')}</div><div class="tip-bottom">${time}<span>${esc(d.name)}</span><strong class="quality-text-${qi}">${q.toUpperCase()}</strong></div>`;
+ }
  const categories=(d.categories??[]).map(id=>itemCategoryLabels[id]).filter(Boolean);
  const categoryLine=categories.length?'<div class="tip-level">'+esc(categories.join(' / '))+'</div>':'';
  const usable=!!d.usable||d.slot==='uzytkowy'||d.slot==='tytul';
@@ -169,7 +174,9 @@ export function showTooltip(event,row,ctx={}){
  if(!tip){tip=document.createElement('div');tip.id='itemTooltip';tip.className='item-tooltip';document.body.append(tip);}
  const d=row.definition??{};
  tip.classList.toggle('dbi-level-locked',d.stackable===false&&!d.usable&&!isMaterialSlot(d.slot)&&(ctx.level??1)<(Number(d.requiredLevel)||1));
- tip.innerHTML=tooltipMarkup(row,ctx);tip.hidden=false;positionPopup(tip,event.clientX,event.clientY);
+ tip.innerHTML=tooltipMarkup(row,ctx);tip.hidden=false;
+ if(tip.showPopover){tip.popover='manual';if(tip.matches(':popover-open'))tip.hidePopover();tip.showPopover();Object.assign(tip.style,{margin:'0',right:'auto',bottom:'auto'});}
+ positionPopup(tip,event.clientX,event.clientY);
 }
 // Dymek jak w main: pojawia się po najechaniu, podąża za kursorem i znika po zjechaniu.
 const tooltipRows=new WeakMap();

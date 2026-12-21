@@ -1,5 +1,6 @@
 // Handel z NPC: serwer sprawdza, że postać stoi przy handlarzu, i sam liczy ceny.
 import {emptyShopRules,validateShopRules,salePrice} from '../content/shop-rules.mjs';
+import {kiSellPrice,kiTradeable} from '../inventory/ki-energy.mjs';
 import {lockWorldGameplay} from '../battle/world-gameplay-lock.mjs';
 import {changeWallet} from '../economy/wallet.mjs';
 import {grantItem,restackBag,defaultBagCapacity} from '../inventory/repository.mjs';
@@ -85,12 +86,14 @@ export class ShopService{
  sell(accountId,characterId,traderId,{itemIds,total,operationId}){
   return this.locked(accountId,characterId,traderId,async(c,shop)=>{
    await this.once(c,characterId,operationId,'shop_sell',[...itemIds].sort().join(','),async()=>{
-    const {rows}=await c.query('SELECT id,definition_id,quantity,attributes FROM inventory_items WHERE character_id=$1 AND id=ANY($2::uuid[]) AND bag_slot IS NOT NULL AND equipment_slot IS NULL FOR UPDATE',[characterId,itemIds]);
+    const {rows}=await c.query('SELECT id,definition_id,quality_id,bag_slot,quantity,attributes FROM inventory_items WHERE character_id=$1 AND id=ANY($2::uuid[]) AND equipment_slot IS NULL FOR UPDATE',[characterId,itemIds]);
     if(rows.length!==itemIds.length)throw Error('item_unavailable');
     const defs=new Map((await c.query(published+"d.kind='item' AND d.definition_id=ANY($1::text[])",[rows.map(r=>r.definition_id)])).rows.map(r=>[r.definition_id,r.data]));
     let sum=0n;
     for(const row of rows){
-     const price=salePrice(shop.rules,row.definition_id,defs.get(row.definition_id));
+     const d=defs.get(row.definition_id);
+     // Energie KI: od epickiej po 100 złota; poza plecakiem leżą tylko one.
+     const price=d?.slot==='energia-ki'?kiTradeable(row.quality_id)&&kiSellPrice:row.bag_slot!==null&&salePrice(shop.rules,row.definition_id,d);
      if(row.attributes?.dragonBound||!price)throw Error('item_not_sellable');
      sum+=BigInt(price)*BigInt(row.quantity);
     }

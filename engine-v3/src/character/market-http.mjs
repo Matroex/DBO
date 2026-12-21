@@ -14,7 +14,7 @@ export async function marketView(pool,accountId,id,page=1){
   const {rows:offers}=await c.query("SELECT "+columns+joins+" WHERE o.status='open' ORDER BY o.created_at DESC,o.id DESC LIMIT 20 OFFSET $1",[(page-1)*20]);
   const {rows:ownOffers}=await c.query("SELECT "+columns+joins+" WHERE o.status='open' AND o.seller_id=$1 ORDER BY o.created_at DESC,o.id DESC",[id]);
   const {rows:history}=await c.query("SELECT "+columns+joins+" WHERE o.status='sold' AND (o.seller_id=$1 OR o.buyer_id=$1) ORDER BY o.settled_at DESC,o.id DESC LIMIT 100",[id]);
-  const {rows:items}=await c.query("SELECT i.id,i.definition_id,i.quality_id,i.upgrade_level,i.quantity,i.bag_slot,i.attributes,COALESCE(d.data->>'name',i.definition_id) AS name,d.data AS definition_data FROM inventory_items i JOIN content_revisions r ON r.status='published' JOIN content_definitions d ON d.revision_id=r.id AND d.kind='item' AND d.definition_id=i.definition_id WHERE i.character_id=$1 AND i.bag_slot IS NOT NULL AND NOT (i.attributes ? 'dragonBound') AND i.definition_id NOT LIKE 'quest-%' AND lower(d.data->>'slot') NOT IN ('quest','questitem','fabularny') AND COALESCE(d.data->'tradeable','true'::jsonb)<>'false'::jsonb AND COALESCE(d.data->'questItem','false'::jsonb)='false'::jsonb ORDER BY i.bag_slot",[id]);
+  const {rows:items}=await c.query("SELECT i.id,i.definition_id,i.quality_id,i.upgrade_level,i.quantity,i.bag_slot,i.attributes,COALESCE(d.data->>'name',i.definition_id) AS name,d.data AS definition_data FROM inventory_items i JOIN content_revisions r ON r.status='published' JOIN content_definitions d ON d.revision_id=r.id AND d.kind='item' AND d.definition_id=i.definition_id WHERE i.character_id=$1 AND i.equipment_slot IS NULL AND NOT (i.attributes ? 'dragonBound') AND i.definition_id NOT LIKE 'quest-%' AND lower(d.data->>'slot') NOT IN ('quest','questitem','fabularny') AND (d.data->>'slot'='energia-ki' AND i.quality_id IN ('epic','legendary','mythic') OR i.bag_slot IS NOT NULL AND d.data->>'slot'<>'energia-ki' AND COALESCE(d.data->'tradeable','true'::jsonb)<>'false'::jsonb) AND COALESCE(d.data->'questItem','false'::jsonb)='false'::jsonb ORDER BY i.bag_slot",[id]);
   const {rows:[wallet]}=await c.query("SELECT balance FROM wallets WHERE character_id=$1 AND currency_id='gold'",[id]);
   const rules=await loadMarketRules(c);
   // Dymki przedmiotów w Handlu jak w głównej wersji (api.inspect): definicja + statystyki.
@@ -22,7 +22,7 @@ export async function marketView(pool,accountId,id,page=1){
   for(const row of [...offers,...ownOffers,...history,...items]){
    const d=row.definition_data;delete row.definition_data;
    if(!d)continue;
-   row.definition=itemDefinitionView(d);
+   row.definition=itemDefinitionView(d,{},row);
    const view=itemTooltipView(viewRules,row,d);if(view)row.view=view;
   }
   await c.query('COMMIT');return {rules,offers,ownOffers,history,items,gold:wallet?.balance??'0',total:count.total,page,pageSize:20};

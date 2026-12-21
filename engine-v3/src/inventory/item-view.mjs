@@ -1,4 +1,5 @@
 import {kiImage} from '../client/item-categories.mjs';
+import {kiView} from './ki-energy.mjs';
 import {orbAttributes,orbBonusPct,orbName,orbPower,readOrb} from './ki-orb.mjs';
 import {qualityOrder} from '../content/item-definition.mjs';
 const attributeNames={strength:'Siła',speed:'Szybkość',endurance:'Wytrzymałość',intelligence:'Inteligencja',ki:'KI'};
@@ -29,7 +30,10 @@ export function itemTooltipView(rules,item,d){
 }
 // Pola definicji potrzebne klientowi do dymka.
 export function itemDefinitionView(d,extra={},item){
- if(d.slot==='energia-ki')extra={...extra,image:kiImage(d.image,item?.quality_id??d.defaultQualityId)};
+ if(d.slot==='energia-ki'){
+  const ki=item&&kiView(item.definition_id,item.quality_id,Number(item.upgrade_level??0),item.attributes);
+  extra={...extra,image:kiImage(d.image,item?.quality_id??d.defaultQualityId),...ki&&{ki}};
+ }
  // Kula Energii KI: nazwa zależy od poziomu, wygląd od jakości (mityczna ma wygląd legendarnej z mityczną ramką).
  if(d.slot==='energia'&&Object.hasOwn(orbAttributes,item?.definition_id??'')){
   const orb=readOrb(item.attributes),stage=Math.min(5,1+Math.max(0,qualityOrder.indexOf(item.quality_id)));

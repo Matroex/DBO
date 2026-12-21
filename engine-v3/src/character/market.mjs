@@ -1,10 +1,13 @@
 import {loadMarketRules,marketCommission} from '../content/market-rules.mjs';
 import {createHash} from 'node:crypto';
 import {nextBagCell} from '../inventory/repository.mjs';
+import {kiTradeable,assertKiRoom} from '../inventory/ki-energy.mjs';
 import {changeWallet} from '../economy/wallet.mjs';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const validId=v=>typeof v==='string'&&uuid.test(v);
 export const tradeable=(id,d)=>!!d&&id!=='kapsula-cc'&&!id.startsWith('quest-')&&!['quest','questitem','fabularny'].includes(String(d.slot).toLowerCase())&&!d.questItem&&d.tradeable!==false;
+// Energie KI są handlowe od jakości epickiej (definicja ma tradeable:false, bo niższych nie wolno).
+const sellable=(id,d,quality)=>d?.slot==='energia-ki'?kiTradeable(quality):tradeable(id,d);
 export async function changeMarket(pool,accountId,characterId,input){
  if(!validId(characterId)||!input||!['list','buy','cancel'].includes(input.action)||!validId(input.operationId)||!validId(input.action==='list'?input.itemId:input.offerId))throw Error('invalid_request');
  characterId=characterId.toLowerCase();
@@ -28,8 +31,8 @@ export async function changeMarket(pool,accountId,characterId,input){
    const rules=await loadMarketRules(c);
    if(input.expectedCommissionBps!==undefined&&input.expectedCommissionBps!==rules.commissionBps)throw Error('market_commission_conflict');
    if(input.quantity>rules.maxQuantity||input.price>rules.maxPrice)throw Error('market_listing_limit');
-   const {rows:[item]}=await c.query("SELECT i.*,d.data FROM inventory_items i JOIN content_revisions r ON r.status='published' JOIN content_definitions d ON d.revision_id=r.id AND d.kind='item' AND d.definition_id=i.definition_id WHERE i.id=$1 AND i.character_id=$2 AND i.bag_slot IS NOT NULL FOR UPDATE OF i",[input.itemId,characterId]);
-   if(!item||item.attributes?.dragonBound||!tradeable(item.definition_id,item.data)||typeof item.data.stackable!=='boolean'||!item.data.qualityIds?.includes(item.quality_id)||BigInt(item.quantity)<BigInt(input.quantity)||(!item.data.stackable&&input.quantity!==1))throw Error('market_invalid_item');
+   const {rows:[item]}=await c.query("SELECT i.*,d.data FROM inventory_items i JOIN content_revisions r ON r.status='published' JOIN content_definitions d ON d.revision_id=r.id AND d.kind='item' AND d.definition_id=i.definition_id WHERE i.id=$1 AND i.character_id=$2 AND i.equipment_slot IS NULL AND (i.bag_slot IS NOT NULL OR d.data->>'slot'='energia-ki') FOR UPDATE OF i",[input.itemId,characterId]);
+   if(!item||item.attributes?.dragonBound||!sellable(item.definition_id,item.data,item.quality_id)||typeof item.data.stackable!=='boolean'||!item.data.qualityIds?.includes(item.quality_id)||BigInt(item.quantity)<BigInt(input.quantity)||(!item.data.stackable&&input.quantity!==1))throw Error('market_invalid_item');
    const {rows:[offer]}=await c.query('INSERT INTO market_offers(seller_id,definition_id,quality_id,upgrade_level,quantity,attributes,price,commission_bps) VALUES($1,$2,$3,$4,$5,$6::jsonb,$7,$8) RETURNING id',[characterId,item.definition_id,item.quality_id,item.upgrade_level,input.quantity,JSON.stringify(item.attributes),input.price,rules.commissionBps]);
    if(BigInt(item.quantity)===BigInt(input.quantity))await c.query('DELETE FROM inventory_items WHERE id=$1',[item.id]);
    else await c.query('UPDATE inventory_items SET quantity=quantity-$2 WHERE id=$1',[item.id,input.quantity]);
@@ -40,8 +43,10 @@ export async function changeMarket(pool,accountId,characterId,input){
    const cancel=input.action==='cancel';
    if(cancel!==(offer.seller_id===characterId))throw Error('market_forbidden');
    const {rows:[def]}=await c.query("SELECT d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='item' AND d.definition_id=$1",[offer.definition_id]);
-   if(!cancel&&(!tradeable(offer.definition_id,def?.data)||typeof def.data.stackable!=='boolean'||!def.data.qualityIds?.includes(offer.quality_id)||(!def.data.stackable&&BigInt(offer.quantity)!==1n)))throw Error('market_invalid_item');
-   const slot=await nextBagCell(c,{characterId,slot:def?.data.slot});
+   if(!cancel&&(!sellable(offer.definition_id,def?.data,offer.quality_id)||typeof def.data.stackable!=='boolean'||!def.data.qualityIds?.includes(offer.quality_id)||(!def.data.stackable&&BigInt(offer.quantity)!==1n)))throw Error('market_invalid_item');
+   const energy=def?.data.slot==='energia-ki';
+   if(energy)await assertKiRoom(c,characterId,offer.definition_id,offer.quality_id);
+   const slot=energy?null:await nextBagCell(c,{characterId,slot:def?.data.slot});
    const price=BigInt(offer.price),fee=marketCommission(price,offer.commission_bps),net=price-fee;
    if(!cancel){
     const debit=await changeWallet(c,{characterId,currencyId:'gold',delta:-price,operationId:offer.id,reason:'market_buy'});

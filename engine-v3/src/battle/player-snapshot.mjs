@@ -5,6 +5,7 @@ import {passiveSkillBonuses} from './passive-skills.mjs';
 import {resolveStoredPlans} from './stored-plans.mjs';
 import {fitsEquipmentSet,orbSlotKey} from '../client/item-categories.mjs';
 import {orbAttributes,orbBonusPct} from '../inventory/ki-orb.mjs';
+import {wheelBonuses} from '../inventory/ki-energy.mjs';
 import {validateAttributeRules,effectiveAttribute,pvmAttackRange,pvpAttack,defense,modifiedVitals} from '../../dist/domain/attributes.js';
 import {validateVitalRules} from '../../dist/domain/vitals.js';
 import {qualityRecipeTier} from '../../dist/domain/quality-upgrade.js';
@@ -26,8 +27,8 @@ export async function loadResolvedEquipment(c,characterId,revisionId,scaling,sig
  const series=streakStats((await streak(c,characterId)).days);
  return (Object.keys(series).length?[{resolved:series,sign:{},title:true}]:[]).concat(Object.keys(medals).length?[{resolved:medals,sign:{},title:true}]:[]).concat(titles.map(t=>({resolved:{...t.data.base},sign:{},title:true}))).concat(worn.flatMap(i=>{
   const d=i.data;if(!d||!Array.isArray(d.qualityIds))throw Error('Missing equipped item definition');
-  // Kula Energii KI nie ma statystyk przedmiotu i nie skaluje się jakością: daje tylko swój atrybut.
-  if(d.slot==='energia')return [{resolved:{},sign:{},orb:orbAttributes[i.definition_id]}];
+  // Kula Energii KI nie ma statystyk przedmiotu i nie skaluje się jakością: daje swój atrybut i bonusy energii z koła (w PvM i PvP).
+  if(d.slot==='energia')return [{resolved:wheelBonuses(i.attributes?.wheel),sign:{},orb:orbAttributes[i.definition_id]}];
   if(!d.qualityIds.includes(i.quality_id))throw Error('Invalid equipped item quality');
   if(!fitsEquipmentSet(i.definition_id,d,loadout))return [];
   const q=qualityRecipeTier(i.quality_id);

@@ -2,9 +2,10 @@ import {shopTooltip,titleId} from '../character/dragon-shop.mjs';
 import {loadUsableRules} from '../content/usable-rules.mjs';
 import {openUsableItem,canOpenItem,operationPattern} from './usable-items.mjs';
 import {settleSpiritJob} from '../character/spirit-session.mjs';
-import {defaultBagCapacity,listInventory,moveBagItem,destroyBagItem,restackBag} from './repository.mjs';
+import {defaultBagCapacity,listInventory,moveBagItem,destroyBagItem,restackBag,grantItem} from './repository.mjs';
 import {equipItem,unequipItem} from './equipment.mjs';
 import {changeOrb,orbView,orbBars} from './ki-orb.mjs';
+import {kiInsert,kiRemove,kiMerge,kiImprove,kiBurn,kiKinds} from './ki-energy.mjs';
 import {readDashboardMetrics} from '../character/dashboard-metrics.mjs';
 import {itemDefinitionView,itemTooltipView,loadItemViewRules} from './item-view.mjs';
 import {itemCategories} from '../client/item-categories.mjs';
@@ -16,10 +17,31 @@ const errors=new Map([
  ['zen_battle_active','zen_battle_active'],['bean_not_needed','bean_not_needed'],['item_not_usable','item_not_usable'],['title_owned','title_owned'],['item_operation_conflict','item_operation_conflict'],['item_reward_unavailable','item_reward_unavailable'],['Item not available','item_unavailable'],['Item not in bag','item_unavailable'],
  ['Equipment slot empty','slot_empty'],['Equipment slot occupied','slot_occupied'],
  ['Required race','required_race'],['Required level','required_level'],
+ ['ki_store_full','ki_store_full'],['ki_socket_taken','ki_socket_taken'],['ki_merge_pair','ki_merge_pair'],['ki_material_missing','ki_material_missing'],['ki_time_full','ki_time_full'],['ki_max_level','ki_max_level'],
  ['orb_waiting_quality','orb_waiting_quality'],['orb_bar_not_full','orb_bar_not_full'],['orb_requirements','orb_requirements'],
  ['Wrong equipment slot','wrong_slot'],['Wrong item category','wrong_item_category'],['Inventory full','inventory_full'],['Item is bound','item_bound'],['Bag slot occupied','bag_slot_occupied']
 ]);
 const reply=(status,body)=>({status,body});
+
+async function grantRemnants(c,characterId,quantity){
+ const {rows:[revision]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
+ await grantItem(c,{characterId,revisionId:revision.id,definitionId:'ki-remnants',qualityId:'common',quantity,capacity:defaultBagCapacity});
+}
+const isId=value=>typeof value==='string'&&id.test(value);
+// Akcje energii KI: energia z ekwipunku (itemId) albo z koła (orbId + kind).
+function readKiAction(input,keys){
+ const {action,itemId,otherId,orbId,kind,siphon,material}=input;
+ const socket=isId(orbId)&&Object.hasOwn(kiKinds,kind);
+ if(action==='kiInsert'&&keys===3&&isId(itemId)&&isId(orbId))return {action,itemId,orbId};
+ if(action==='kiRemove'&&keys===4&&socket&&typeof siphon==='boolean')return {action,orbId,kind,siphon};
+ if(action==='kiMerge'&&keys===3&&isId(itemId)&&isId(otherId))return {action,itemId,otherId};
+ if(action==='kiBurn'&&keys===2&&isId(itemId))return {action,itemId};
+ if(action==='kiImprove'&&['ki-pure-fragment','ki-saturation'].includes(material)){
+  if(keys===3&&isId(itemId))return {action,itemId,material};
+  if(keys===4&&socket)return {action,orbId,kind,material};
+ }
+ throw Error();
+}
 
 async function readAction(req){
  if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']??''))throw Error();
@@ -31,6 +53,7 @@ async function readAction(req){
  const {action,itemId,set,slot,destination,bar}=input;
  const keys=Object.keys(input).length;
  const validItem=typeof itemId==='string'&&id.test(itemId);
+ if(typeof action==='string'&&action.startsWith('ki'))return readKiAction(input,keys);
  if(action==='move'&&keys===3&&validItem&&Number.isSafeInteger(destination)&&destination>=0&&destination<defaultBagCapacity)
   return {action,itemId,destination};
  if((action==='destroy'||action==='orbUpgrade')&&keys===2&&validItem)return {action,itemId};
@@ -72,12 +95,17 @@ export function inventoryHandler(auth,pool){
    let receipt;
    if(input){
     // Account ownership and character lock already verified. Settle elapsed learning with the old equipment before changing it.
-    if(['equip','unequip'].includes(input.action))await settleSpiritJob(db,characterId);
+    if(['equip','unequip','kiInsert','kiRemove','kiImprove'].includes(input.action))await settleSpiritJob(db,characterId);
     const args={...input,characterId,capacity:defaultBagCapacity};
     if(input.action==='move')await moveBagItem(db,args);
     else if(input.action==='destroy')await destroyBagItem(db,args);
     else if(input.action==='orbTransfer'||input.action==='orbUpgrade')await changeOrb(db,{...args,fame:Number((await readDashboardMetrics(db,characterId)).fame)});
     else if(input.action==='open')receipt=await openUsableItem(db,args);
+    else if(input.action==='kiInsert')receipt=await kiInsert(db,args);
+    else if(input.action==='kiRemove')receipt=await kiRemove(db,args);
+    else if(input.action==='kiMerge')receipt=await kiMerge(db,args);
+    else if(input.action==='kiImprove')receipt=await kiImprove(db,args);
+    else if(input.action==='kiBurn')receipt=await kiBurn(db,args,grantRemnants);
     else if(input.action==='unequip')await unequipItem(db,args);
     else{
      const {rows:[revision]}=await db.query("SELECT id FROM content_revisions WHERE status='published'");

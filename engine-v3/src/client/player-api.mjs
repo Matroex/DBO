@@ -142,6 +142,7 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=n
   inventory:id=>request(character(id,'/inventory')),
   openItem:(id,itemId,operationId)=>post(character(id,'/inventory'),{action:'open',itemId,operationId}),
   buySenzu:(id,operationId,expectedPrice,offer)=>post(character(id,'/daily/buy'),{operationId,expectedPrice,offer}),
+  kiAction:(id,input)=>post(character(id,'/inventory'),input),
   orbTransfer:(id,itemId,bar)=>post(character(id,'/inventory'),{action:'orbTransfer',itemId,bar}),
   orbUpgrade:(id,itemId)=>post(character(id,'/inventory'),{action:'orbUpgrade',itemId}),
   move:(id,itemId,destination)=>post(character(id,'/inventory'),{action:'move',itemId,destination}),
