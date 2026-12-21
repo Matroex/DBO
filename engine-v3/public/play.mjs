@@ -15,6 +15,7 @@ import {WISH_ID,createWishWindow} from '/wish.mjs';
 import {initDragonBalls} from '/dragon-balls.mjs';
 import {initTravelPanel} from '/travel-panel.mjs';
 import {initPremiumShop} from '/premium-shop.mjs';
+import {initCharacterBox} from '/character-box.mjs';
 import {arrivalReloader,travelArrival,hqArrival} from '/arrival.mjs';
 import {initTraderPanel} from '/trader-panel.mjs';
 import {initForgePanel} from '/forge-panel.mjs';
@@ -71,6 +72,10 @@ const arrival=arrivalReloader({run,characterId:id,hidden:()=>document.hidden,onV
 const travelPanel=initTravelPanel({api,characterId:id,onArrive:travelArrival(arrival,{settle:()=>travelPanel.settle(),refresh})});
 const premiumShop=initPremiumShop({api,characterId:id,onChange:()=>void run(refresh,true)});
 $('premiumOpen').onclick=()=>void premiumShop.open();
+const boxId='skrzynia-postaci';
+// Po spakowaniu i otwarciu zmienia się też lista postaci, więc odświeżamy wybór razem z plecakiem.
+const characterBox=initCharacterBox({api,characterId:id,onDone:async(inventory,message)=>{await run(roster,true);await inventoryAction(async()=>inventory,()=>message);}});
+const useBox=row=>void(row.box?characterBox.open(row):characterBox.pack(row));
 // Szybkie użycie (przy ścieżce, nad stroną): chmurka otwiera podróż, Kaioken i najwyższe SSJ włączają przemianę. Ukryte do odblokowania.
 // Grafiki: assets/ui/quick-slots/chmurka.png, kaioken.png, ssj.png (do czasu ich dodania kwadrat pokazuje literę).
 const ssjOrder=['ssj','ssj2','ssj3','ssj4','ssjb'];
@@ -1261,6 +1266,7 @@ function marketArt(item){
  const src=item.definition?artSource(item.definition.image):null;
  if(src)button.innerHTML=itemArtMarkup(item);else button.textContent='◇';
  if(item.definition)bindTooltip(button,item,tooltipContext);
+ if(item.box)button.onclick=()=>characterBox.preview(item);
  return button;
 }
 for(const tab of document.querySelectorAll('[data-market-tab]'))tab.onclick=()=>{
@@ -1984,6 +1990,7 @@ function renderInventory(){
     cell.onclick=e=>{if(bagDrag||busy)return;if(bagGuest)bagGuest.click?.(item);else if(!bagGuest&&(isOpenable(item)||item.orb)&&matchMedia('(hover: none)').matches&&!capsuleWindow.isOpen())cell.oncontextmenu(e);else clickItem(item);};
     bagGuest?.decorate?.(cell,item);
     const open=row=>{
+     if(row.definition_id===boxId){if(bagGuest){status.textContent='Skrzyni użyjesz w Postać → Ekwipunek.';return;}useBox(row);return;}
      if(row.definition_id===capsuleItemId){if(bagGuest){status.textContent='Kapsułę otworzysz w Postać → Ekwipunek.';return;}void capsuleWindow.toggle(id()).catch(()=>{status.textContent='Nie udało się otworzyć kapsuły.';});return;}
      // „Użyj” na miniaturowych kulach prowadzi do karty, w której wypowiada się życzenie.
      if(row.definition_id==='miniaturowe-smocze-kule'){dragonPanel.showMini();showPage('dragon-balls','Smocze kule');return;}
@@ -1991,7 +1998,7 @@ function renderInventory(){
      void inventoryAction(()=>openInventoryItem(row.id),result=>openReceiptMessage(result?.receipt,row));
     };
     cell.ondblclick=e=>{e.preventDefault();if(bagDrag||busy||bagGuest?.dblclick?.(item))return;if(capsuleWindow.isOpen()&&item.definition_id!==capsuleItemId)void capsuleWindow.deposit(item.id);else if(isOpenable(item))open(item);};
-    cell.oncontextmenu=e=>itemActions(e,item,{open,equip:!bagGuest&&slots.includes(item.definition?.slot)&&!isOpenable(item)?()=>clickItem(item):null,upgrade:!bagGuest&&item.orb?row=>orbPanel.open(row):null,destroy:[capsuleItemId,'kolekcjoner-gwiazd'].includes(item.definition_id)?null:row=>void destroyInventoryItem(row)});
+    cell.oncontextmenu=e=>itemActions(e,item,{open,equip:!bagGuest&&slots.includes(item.definition?.slot)&&!isOpenable(item)?()=>clickItem(item):null,upgrade:!bagGuest&&item.orb?row=>orbPanel.open(row):null,preview:item.box?characterBox.preview:null,destroy:[capsuleItemId,boxId,'kolekcjoner-gwiazd'].includes(item.definition_id)?null:row=>void destroyInventoryItem(row)});
     cell.ondragstart=e=>{
      if(busy){e.preventDefault();return;}
      const r=cell.getBoundingClientRect();
@@ -3443,7 +3450,7 @@ async function roster(){
    if(!mustConfirm('Usunięcie postaci „'+character.name+'” jest nieodwracalne.'))return;
    void run(async()=>{
     try{await api.deleteCharacter(character.id,character.name);}
-    catch(error){if(error.message!=='guild_leader')throw error;$('rosterStatus').textContent='Najpierw przekaż przywództwo gildii innemu członkowi.';return;}
+    catch(error){const reason={guild_leader:'Najpierw przekaż przywództwo gildii innemu członkowi.',holds_character_box:'Ta postać ma zapakowaną Skrzynię Postaci. Najpierw ją otwórz, sprzedaj albo odłóż do magazynu konta.'}[error.message];if(!reason)throw error;$('rosterStatus').textContent=reason;return;}
     if($('character').value===character.id){$('character').value='';view=world=null;}
     await roster();$('rosterStatus').textContent='Usunięto postać „'+character.name+'”.';
    });
@@ -3623,7 +3630,8 @@ function openReceiptMessage(receipt,row){
  const rewards=receipt.rewards??[];
  return rewards.length?'Zdobyto '+rewards.map(r=>(names.get(r.definitionId)??r.definitionId)+' ×'+r.quantity).join(', ')+'.':'Skrzynia była pusta.';
 }
-$('openItem').onclick=command(()=>openInventoryItem($('item').value));
+const openSelectedItem=command(()=>openInventoryItem($('item').value));
+$('openItem').onclick=()=>{const row=view?.inventory?.items.find(i=>i.id===$('item').value);if(row?.definition_id===boxId)useBox(row);else void openSelectedItem();};
 $('equip').onclick=command(()=>api.equip(id(),$('item').value,$('set').value,$('slot').value));
 $('unequip').onclick=command(()=>api.unequip(id(),$('set').value,$('slot').value));
 let previewSerial=0;

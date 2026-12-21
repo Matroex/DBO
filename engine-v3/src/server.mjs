@@ -129,6 +129,7 @@ const playerAssets=new Map([
  ['/forge-panel.mjs',['forge-panel.mjs','text/javascript; charset=utf-8']],
  ['/hunter-panel.mjs',['hunter-panel.mjs','text/javascript; charset=utf-8']],
  ['/premium-shop.mjs',['premium-shop.mjs','text/javascript; charset=utf-8']],
+ ['/character-box.mjs',['character-box.mjs','text/javascript; charset=utf-8']],
  ['/storage-panel.mjs',['storage-panel.mjs','text/javascript; charset=utf-8']],
  ['/storage-rules.mjs',['../src/content/storage-rules.mjs','text/javascript; charset=utf-8']],
  ['/hunter-rules.mjs',['../src/content/hunter-rules.mjs','text/javascript; charset=utf-8']],

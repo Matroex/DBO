@@ -2,6 +2,7 @@ import {randomInt} from 'node:crypto';
 import {hasFixedAverages} from '../battle/stored-plans.mjs';
 import {rollWeaponAverages} from './plan-rules.mjs';
 import {capsuleItemId} from '../content/storage-rules.mjs';
+import {boxItemId} from '../character/character-box-id.mjs';
 import {insertKi,settleKiItems} from './ki-energy.mjs';
 import {allocateBagCells,bagOccupancy,fitsBag,isTallItem} from '../client/inventory-view.mjs';
 // Internal helpers. Caller must authorize character and own the transaction.
@@ -67,7 +68,7 @@ export async function destroyBagItem(c,{characterId,itemId}){
  const {rows:[item]}=await c.query('SELECT quantity,definition_id FROM inventory_items WHERE id=$1 AND character_id=$2 AND bag_slot IS NOT NULL FOR UPDATE',[itemId,characterId]);
  if(!item)throw Error('Item not in bag');
  // Kapsuła CC jest przypisana do postaci, która ją zapłaciła.
- if(item.definition_id===capsuleItemId||item.definition_id==='kolekcjoner-gwiazd')throw Error('Item is bound');
+ if(item.definition_id===capsuleItemId||item.definition_id==='kolekcjoner-gwiazd'||item.definition_id===boxItemId)throw Error('Item is bound');
  if(BigInt(item.quantity)===1n)await c.query('DELETE FROM inventory_items WHERE id=$1',[itemId]);
  else await c.query('UPDATE inventory_items SET quantity=quantity-1 WHERE id=$1',[itemId]);
 }

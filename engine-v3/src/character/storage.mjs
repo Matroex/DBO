@@ -9,6 +9,7 @@ import {consumeMaterials} from '../inventory/upgrade.mjs';
 import {isBound,grantItem,restackBag,stackKey,defaultBagCapacity} from '../inventory/repository.mjs';
 import {bagOccupancy,fitsBag,allocateBagCells,isTallItem} from '../client/inventory-view.mjs';
 import {itemDefinitionView,itemTooltipView,loadItemViewRules} from '../inventory/item-view.mjs';
+import {describeBoxes} from './character-box.mjs';
 
 const fields='id,definition_id,quality_id,upgrade_level,quantity,attributes';
 // Nazwy kolumn tylko z tego zestawu trafiają do SQL.
@@ -44,12 +45,12 @@ async function rowsIn(c,place,characterId,owner){
 // Ten sam opis przedmiotu, który dostaje ekwipunek, żeby okna pokazywały dymki.
 async function shown(c,rows){
  const viewRules=await loadItemViewRules(c);
- return rows.map(({definition:d,cell,...row})=>{
+ return describeBoxes(c,rows.map(({definition:d,cell,...row})=>{
   const item={...row,bag_slot:cell,quantity:String(row.quantity),definition:itemDefinitionView(d,{name:d.name??row.definition_id},row)};
   if(isBound(row.attributes))item.definition.description=[item.definition.description,'Przypisano do postaci.'].filter(Boolean).join(' ');
   const view=d.slot?itemTooltipView(viewRules,item,d):null;if(view)item.view=view;
   return item;
- });
+ }));
 }
 // Zakładki V i VI z Premium: bez aktywnego rozszerzenia nie da się z nich wyjąć ani włożyć.
 const warehouseBaseCells=warehouseCells;

@@ -11,6 +11,7 @@ import {changeWallet} from '../economy/wallet.mjs';
 import {isPremiumItem,usePremiumItem} from '../character/premium-effects.mjs';
 import {fitsItemRace} from '../client/item-categories.mjs';
 import {titleSlot} from '../character/titles.mjs';
+import {boxItemId} from '../character/character-box-id.mjs';
 import {defaultItemQuality} from '../content/item-definition.mjs';
 import {grantItem,defaultBagCapacity,nextBagCell} from './repository.mjs';
 // Fasolki (zen-bean-*) się UŻYWA (efekt od razu), skrzynie, sakwy i torebki (kontenery) się OTWIERA.
@@ -74,7 +75,8 @@ export async function openUsableItem(c,{characterId,itemId,operationId}){
   const revisionId=await published(c),rules=await loadUsableRules(c,revisionId);
   const {data:definition}=await rewardDefinition(c,revisionId,item.definition_id).catch(()=>({data:null}));
   const isTitle=definition?.slot===titleSlot;
-  if(!isTitle&&!canOpenItem(item.definition_id,rules)||item.upgrade_level!==0||Object.keys(item.attributes??{}).some(k=>k!=='dragonBound'))throw Error('item_not_usable');
+  // Skrzynia Postaci ma własne akcje; kontener z kreatora nie może jej zjeść razem z postacią.
+  if(item.definition_id===boxItemId||!isTitle&&!canOpenItem(item.definition_id,rules)||item.upgrade_level!==0||Object.keys(item.attributes??{}).some(k=>k!=='dragonBound'))throw Error('item_not_usable');
   const contents=item.definition_id==='ki-particle'
    ?[{itemId:'energia-ki-'+kiKinds[randomInt(kiKinds.length)],quantity:1}]
    :packs[item.definition_id]??(Object.hasOwn(rules.containers,item.definition_id)?rules.containers[item.definition_id]:null);

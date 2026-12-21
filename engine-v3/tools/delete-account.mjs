@@ -24,7 +24,15 @@ try{
   await c.query('SELECT 1 FROM accounts WHERE id=$1 FOR UPDATE',[account.id]);
   const {rows:roles}=await c.query('SELECT role FROM account_roles WHERE account_id=$1',[account.id]);
   if(staff(roles.map(r=>r.role)))throw Error('To konto dostało rolę gm albo admin; niczego nie usunięto');
-  const {rows:characters}=await c.query('SELECT id,account_id FROM characters WHERE account_id=$1 OR deleted_account_id=$1 ORDER BY id FOR UPDATE',[account.id]);
+  // Postać spakowana przez to konto mogła już trafić do kogoś innego, więc liczy się to, kto trzyma skrzynię.
+  const {rows:characters}=await c.query('SELECT id,account_id FROM characters WHERE account_id=$1 OR deleted_account_id=$1 AND packed_box IS NULL ORDER BY id FOR UPDATE',[account.id]);
+  for(let added=true;added;){
+   const {rows}=await c.query(`SELECT id,account_id FROM characters WHERE NOT id=ANY($1::uuid[]) AND packed_box::text IN (
+     SELECT attributes->>'characterBox' FROM inventory_items WHERE character_id=ANY($1::uuid[])
+     UNION SELECT attributes->>'characterBox' FROM stored_items WHERE character_id=ANY($1::uuid[]) OR account_id=$2
+     UNION SELECT attributes->>'characterBox' FROM market_offers WHERE seller_id=ANY($1::uuid[]) AND status='open') FOR UPDATE`,[characters.map(r=>r.id),account.id]);
+   characters.push(...rows);added=rows.length>0;
+  }
   const ids=characters.map(r=>r.id);
   for(const {id,account_id} of characters){
    if(!account_id)continue;
@@ -37,7 +45,7 @@ try{
   await c.query('UPDATE character_mail SET sender_label=$2 WHERE sender_id=ANY($1)',[ids,gone]);
   await c.query('DELETE FROM guild_invites WHERE character_id=ANY($1)',[ids]);
   await c.query('UPDATE tournament_entrants SET name=$2 WHERE character_id=ANY($1)',[ids,gone]);
-  await c.query("UPDATE characters SET name=$2,child_code='' WHERE id=ANY($1)",[ids,gone]);
+  await c.query("UPDATE characters SET name=$2,child_code='',packed_box=NULL WHERE id=ANY($1)",[ids,gone]);
   for(const table of ['sessions','account_tokens','account_roles','character_world_presence','idempotency_keys'])await c.query('DELETE FROM '+table+' WHERE account_id=$1',[account.id]);
   // Myślnik w loginie sprawia, że nikt nie zarejestruje takiej nazwy; takiego hasła nie da się dopasować.
   await c.query("UPDATE accounts SET login='usuniete-'||left(replace(id::text,'-',''),20),password_hash='deleted',email=NULL,totp_secret=NULL,totp_last_step=NULL,ban_reason=NULL,muted_until=NULL,terms_version=NULL,terms_accepted_at=NULL WHERE id=$1",[account.id]);
