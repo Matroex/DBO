@@ -22,6 +22,11 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-21 — Claude — kopie WebP ikon szybkiego użycia i wypchnięcie Enginev3
+- Gałąź: Enginev3, wypchnięta na GitHuba (razem z [22], [23], [26] i wyglądem sklepu).
+- Dodane assets/ui/quick-slots/{chmurka,kaioken,ssj}.png.webp (nie trzeba już robić tego po stronie ChatGPT).
+- Sprawdzone: npm test 691/691. Serwer online bez zmian.
+
 ## 2026-12-21 — Claude — scalenie [23] do Enginev3
 - Gałąź i commit: Enginev3 (lokalnie, niewypchnięte), merge task/drop-fabularny-23.
 - Konflikty tylko w dzienniku i liście testów CI. Wyniki testów i przebudowy w komentarzu do taska.
