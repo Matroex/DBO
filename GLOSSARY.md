@@ -1,0 +1,35 @@
+# DBO
+
+Słownik pojęć gry.
+
+## Energia KI
+
+**Kula Energii KI**:
+Przedmiot zakładany na jedno miejsce wspólne dla PvM i PvP, który zdobywa doświadczenie, poziomy i moc z aktywności postaci.
+_Unikać_: Energia KI (w znaczeniu przedmiotu zakładanego)
+
+**Energia KI**:
+Jedna z ośmiu energii wkładanych do koła Kuli Energii KI, dających bonusy.
+_Unikać_: kula, kula energii
+
+**Koło KI**:
+Osiem miejsc w Kuli Energii KI, po jednym na każdy rodzaj Energii KI.
+
+**Łączenie**:
+Zamiana dwóch Energii KI tego samego rodzaju i jakości w jedną, z szansą na wyższą jakość.
+
+**Przepalanie**:
+Zniszczenie Energii KI w zamian za Pozostałości KI.
+_Unikać_: spalanie (to nieudane ulepszenie u kowala)
+
+**Moc Kuli**:
+Punkty Kuli Energii KI zdobywane za przekazywanie postępu i za kolejne poziomy, wymagane do podniesienia jej jakości.
+
+## PvP
+
+**Wygrany pojedynek PvP**:
+Zwycięstwo nad innym graczem w dowolnym rodzaju pojedynku.
+
+**Frag**:
+Pokonanie gracza w ramach wojny gildii.
+_Unikać_: frag jako dowolny wygrany pojedynek PvP

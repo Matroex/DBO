@@ -22,6 +22,16 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-21 — Claude — projekt Energii KI (grillowanie)
+- Gałąź i commit: Enginev3, niezacommitowane. Bez zmian w kodzie.
+- Zrobione: uzgodniony projekt w Todoist [20c] (scalone 20d, 20e). Zmiana w [20a]: jedna wspólna kula dla PvM i PvP, wszystkie energie działają wszędzie. Nowe pojęcia w GLOSSARY.md.
+- Zostało: wdrożenie [20a], potem [20c].
+
+## 2026-12-21 — Claude — projekt Kuli Energii KI (grillowanie)
+- Gałąź i commit: Enginev3, niezacommitowane. Bez zmian w kodzie.
+- Zrobione: GLOSSARY.md, docs/design/kula-energii-ki.webp. Uzgodniony projekt w Todoist [20a] (scalone 20b i atrybuty z 20c).
+- Zostało: grillowanie 20c–20e (koło i energie).
+
 ## 2026-12-21 — Claude — drobne poprawki z listy (1, 10, 16, 17, 18)
 - Zadanie 1: na ekranie dotykowym dotknięcie przedmiotu do otwarcia pokazuje menu „Otwórz/Użyj/Zniszcz” (wcześniej nic się nie działo, bo brak dwukliku). Zakładanie i zdejmowanie dotknięciem działało.
 - Zadanie 10: bez ulepszenia kwatery „Podróże planetarne” przyciski planet (lista i mapa) oraz Wyślij są szare, serwer też odrzuca wysyłkę (hq_voyages). Test guild-planets-db rozszerzony.
