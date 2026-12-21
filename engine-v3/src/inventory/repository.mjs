@@ -31,7 +31,10 @@ export async function nextBagCell(c,{characterId,revisionId,slot,capacity=defaul
  if(cell===undefined)throw Error('Inventory full');
  return cell;
 }
-export async function grantItem(c,{characterId,revisionId,definitionId,qualityId,quantity=1,capacity,upgradeLevel=0}){
+// Przypisane do postaci (nagrody z zadań, zakupy za SM): bez targu, handlarza i wspólnego magazynu.
+// Kula z przypisaną energią w kole też, żeby nie dało się jej wynieść w kuli.
+export const isBound=attributes=>!!(attributes?.dragonBound||Object.values(attributes?.wheel??{}).some(e=>e?.dragonBound));
+export async function grantItem(c,{characterId,revisionId,definitionId,qualityId,quantity=1,capacity,upgradeLevel=0,bound=false}){
  if(!Number.isSafeInteger(upgradeLevel)||upgradeLevel<0||upgradeLevel>10||!Number.isSafeInteger(quantity)||quantity<1||quantity>1000000||!Number.isSafeInteger(capacity)||capacity<1||capacity>100000)throw Error('Invalid inventory grant');
  await lockCharacter(c,characterId);
  const def=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=$2",[revisionId,definitionId]);
@@ -40,7 +43,7 @@ export async function grantItem(c,{characterId,revisionId,definitionId,qualityId
  if(!Array.isArray(d.qualityIds)||!d.qualityIds.includes(qualityId)||typeof d.stackable!=='boolean'||(upgradeLevel>0&&!canSetInventoryUpgrade(d)))throw Error('Invalid item definition or quality');
  // Energie KI mają własny ekwipunek i nie zajmują plecaka.
  if(d.slot==='energia-ki'){
-  const rows=[];for(let i=0;i<quantity;i++)rows.push(await insertKi(c,characterId,{definitionId,quality:qualityId,level:upgradeLevel}));
+  const rows=[];for(let i=0;i<quantity;i++)rows.push(await insertKi(c,characterId,{definitionId,quality:qualityId,level:upgradeLevel,bound}));
   return rows;
  }
  const {used}=bagOccupancy(await loadBagRows(c,characterId,revisionId),capacity);
@@ -54,6 +57,7 @@ export async function grantItem(c,{characterId,revisionId,definitionId,qualityId
   await c.query(`UPDATE inventory_items i SET attributes=i.attributes||jsonb_build_object('plans',r.plans)
     FROM jsonb_to_recordset($1::jsonb) AS r(id uuid,plans jsonb) WHERE i.id=r.id`,[JSON.stringify(rolls)]);
  }
+ if(bound)await c.query(`UPDATE inventory_items SET attributes=attributes||'{"dragonBound":true}'::jsonb WHERE id=ANY($1::uuid[])`,[result.map(r=>r.id)]);
  result.sort((a,b)=>a.bag_slot-b.bag_slot);
  return result;
 }

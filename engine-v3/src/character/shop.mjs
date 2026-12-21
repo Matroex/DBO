@@ -3,7 +3,7 @@ import {emptyShopRules,validateShopRules,salePrice} from '../content/shop-rules.
 import {kiSellPrice,kiTradeable} from '../inventory/ki-energy.mjs';
 import {lockWorldGameplay} from '../battle/world-gameplay-lock.mjs';
 import {changeWallet} from '../economy/wallet.mjs';
-import {grantItem,restackBag,defaultBagCapacity} from '../inventory/repository.mjs';
+import {isBound,grantItem,restackBag,defaultBagCapacity} from '../inventory/repository.mjs';
 import {itemTooltipView,loadItemViewRules} from '../inventory/item-view.mjs';
 import {travelling} from './travel.mjs';
 import {loadResolvedEquipment} from '../battle/player-snapshot.mjs';
@@ -107,7 +107,7 @@ export class ShopService{
      const d=defs.get(row.definition_id);
      // Energie KI: od epickiej po 100 złota; poza plecakiem leżą tylko one.
      const price=d?.slot==='energia-ki'?kiTradeable(row.quality_id)&&kiSellPrice:row.bag_slot!==null&&salePrice(shop.rules,row.definition_id,d);
-     if(row.attributes?.dragonBound||!price)throw Error('item_not_sellable');
+     if(isBound(row.attributes)||!price)throw Error('item_not_sellable');
      sum+=BigInt(price)*BigInt(row.quantity);
     }
     if(sum.toString()!==total)throw Error('price_changed');

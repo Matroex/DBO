@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-21 — Claude — [22] nagrody przedmiotowe z zadań przypisane do postaci
+- Gałąź i commit: task/nagrody-przypisane-22 (od Enginev3 78cec33), commit z tym wpisem; niescalone, niewypchnięte, serwer online bez zmian.
+- Zrobione: nagrody z questów, Łowcy i dziennych dostają `dragonBound`; blokady targu, handlarza i magazynu konta; kapsuła CC przyjmuje przypisane (też z SM); wytwarzanie i wymiana pyłu biorą najpierw zwykłe, a z przypisanego materiału wychodzi przypisany; to samo łączenie energii KI i pozostałości po spaleniu; kula z przypisaną energią w kole też bez targu i magazynu.
+- Decyzje do potwierdzenia: przypisany materiał zużyty przy ulepszaniu nie przypisuje ulepszanego przedmiotu; przedmioty podnoszone z mapy nie są nagrodą i zostają zwykłe; oddawanie przedmiotów w zadaniach bierze jak dotąd według pola.
+- Pliki: src/inventory/*, src/character/{daily-activities,forge,market,market-http,shop,storage}.mjs, src/content/quest-service.mjs, test/bound-rewards-db.integration.mjs.
+- Sprawdzone: npm test 680/680 i testy bazy w Dockerze; padają tylko starter-journey i creator-release (jak wcześniej) oraz backup-restore (potrzebuje adresów CI, nieuruchomiony poprawnie). Na kopii bazy w przeglądarce: osobne stosy, dymek w plecaku i w kapsule, włożenie przypisanego do kapsuły. Targ, handlarz i magazyn sprawdzone testem, nie klikane. Lokalna gra nieprzebudowana.
+
 ## 2026-12-21 — Claude — scalenie [19], [12] i [15] do Enginev3
 - Gałąź i commit: Enginev3 (lokalnie, niewypchnięte), 3d64ef7.
 - Scalone: task/kreator-map-19, task/pule-pvp-zagubiony-zwoj, task/sklep-zeni. Konflikty tylko w dzienniku i liście testów CI.

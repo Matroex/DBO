@@ -74,7 +74,7 @@ export class DailyActivityService{
    for(const reward of task.reward.items){
     const {rows:[item]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=$2",[revisionId,reward.itemId]);
     const qualityId=defaultItemQuality(item?.data);if(!qualityId)throw Error('daily_reward_unavailable');
-    await grantItem(c,{characterId:id,revisionId,definitionId:reward.itemId,qualityId,quantity:reward.quantity,capacity:defaultBagCapacity});
+    await grantItem(c,{characterId:id,revisionId,definitionId:reward.itemId,qualityId,quantity:reward.quantity,capacity:defaultBagCapacity,bound:true});
    }
    const mask=row.claimed_mask|(1<<taskId);
    if(task.reward.coins>0)await changeWallet(c,{characterId:id,currencyId:'dragon_coin',delta:await dragonReward(c,id,task.reward.coins),operationId:randomUUID(),reason:'daily_activity:'+day+':'+taskId});

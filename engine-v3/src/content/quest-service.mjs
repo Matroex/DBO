@@ -133,7 +133,7 @@ export async function grant(c,p,reward){
  if(type==='random-orb'){
   // „Losowa kula”: jedna z pięciu po 20%.
   const ids=Object.keys(orbAttributes);
-  await grantItem(c,{characterId:p.character_id,revisionId:p.revision_id,definitionId:ids[randomInt(ids.length)],qualityId:'common',quantity:amount,capacity:defaultBagCapacity});
+  await grantItem(c,{characterId:p.character_id,revisionId:p.revision_id,definitionId:ids[randomInt(ids.length)],qualityId:'common',quantity:amount,capacity:defaultBagCapacity,bound:true});
   return;
  }
  if(type==='technique-unlock'){
@@ -145,7 +145,7 @@ export async function grant(c,p,reward){
   if(!qualityId||amount<1)throw Error('quest_reward_unsupported');
   const enhancement=reward.enhancement??0;
   if(!Number.isSafeInteger(enhancement)||enhancement<0||enhancement>10||(enhancement&&def.data.stackable))throw Error('quest_reward_unsupported');
-  const items=await grantItem(c,{characterId:p.character_id,revisionId:p.revision_id,definitionId:reward.item,qualityId,quantity:amount,capacity:defaultBagCapacity});
+  const items=await grantItem(c,{characterId:p.character_id,revisionId:p.revision_id,definitionId:reward.item,qualityId,quantity:amount,capacity:defaultBagCapacity,bound:true});
   for(const item of items)if(enhancement)await c.query('UPDATE inventory_items SET upgrade_level=$3 WHERE id=$1 AND character_id=$2',[item.id,p.character_id,enhancement]);
   return;
  }
