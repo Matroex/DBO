@@ -30,13 +30,10 @@ const texts={
  'mroczna-chmurka':['Mroczna Chmurka','Odblokowuje Szybką podróż.'],
  'strona-kapsuly':['Rozszerzenie Kapsuły CC','Kolejna strona 60 slotów w Twojej kapsule, na stałe. Maksymalnie 5.']
 };
-// Nowe przedmioty nie mają własnych grafik, więc kafelki sklepu pożyczają je z gry.
-const images=Object.fromEntries(Object.entries({'rozszerzenie-magazynu':'kapsula-przenosna','strona-kapsuly':'specjalna-kapsula-cc',
- 'buty-odrzutowe':'zestaw-pomaranczowy-buty','kula-doswiadczenia':'nameczanska-kula','wzmocnienie-gildii':'znak-walki',
- 'smoczy-radar-precyzyjny':'wzmocniony-radar','umowa-handlarza':'smoczy-znak','magiczna-fasolka':'fasolka-zen-green',
- 'punkty-transmisji':'quest-ki-energy','ulepszenie-trening':'stroj-treningowy-szkoly-zolwia',
- 'ulepszenie-kolejka':'piasek-komnaty-ducha-i-czasu','ulepszenie-duch':'iskra-zniszczenia',[allUpgradesId]:'smocza-kula-4',
- [starterId]:'turniej-skrzynka-duza'}).map(([key,file])=>[key,'assets/items/'+file+'.png']));
+const images=Object.fromEntries([...Object.keys(zeniPerWeek),guildBoostId,'strona-kapsuly','magiczna-fasolka',
+ 'punkty-transmisji',...Object.keys(upgrades)].map(key=>[key,'assets/items/'+key+'.png']));
+images[allUpgradesId]='assets/items/smocza-kula-4.png';
+images[starterId]='assets/items/turniej-skrzynka-duza.png';
 const order=['reinforcement-plans','change-scroll','smocze-zyczenie','rozszerzenie-magazynu','buty-odrzutowe','kula-doswiadczenia',
  'wzmocnienie-gildii','smoczy-radar-precyzyjny','umowa-handlarza','magiczna-fasolka','punkty-transmisji','mroczna-chmurka',
  'lost-enhancement-scroll','lost-change-stone','strona-kapsuly'];

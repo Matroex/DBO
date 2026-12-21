@@ -22,6 +22,11 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-21 — ChatGPT — 18 wybranych ikon przedmiotów i efektów
+- Gałąź codex/ikony-przedmiotow od Enginev3.
+- PNG i WebP w assets/items, migracja 181, premium-shop, timed-bonuses i nagroda random-orb w play.mjs. Wspólne ikony dla 7/14/30 dni. Skrzynia na mapie bez zmian.
+- Kompilacja, 47 testów, 18 par PNG/WebP i ścieżek, migracja na tymczasowej kopii katalogu (18 definicji). Wdrożono lokalnie. Edge wyświetlił 18/18 ikon z serwera gry na planszy kontrolnej. Serwer online bez zmian.
+
 ## 2026-12-21 — Claude — kopie WebP ikon szybkiego użycia i wypchnięcie Enginev3
 - Gałąź: Enginev3, wypchnięta na GitHuba (razem z [22], [23], [26] i wyglądem sklepu).
 - Dodane assets/ui/quick-slots/{chmurka,kaioken,ssj}.png.webp (nie trzeba już robić tego po stronie ChatGPT).

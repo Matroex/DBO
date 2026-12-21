@@ -2690,7 +2690,7 @@ function renderQuestRewards(rewards,describe,editor=false){
   }
   if(editor&&r.type==='premium'){const z=document.createElement('img');z.src='/engine-art/ui/zeni.png';z.alt='';z.className='dbi-zeni-icon';row.append(z,displayNumber(r.amount)+' Zeni');return row;}
   // „Losowa kula”: neutralna grafika, bo kolor losuje się dopiero przy odbiorze.
- if(r.type==='random-orb'){const art=document.createElement('span');art.className='quest-reward-icon quest-reward-orb';art.textContent='?';const name=document.createElement('span');name.className='quest-reward-name';name.textContent='Kula Energii KI - Słaba';row.append(art,name);return row;}
+ if(r.type==='random-orb'){const art=questItemIcon('assets/items/random-orb.png');const name=document.createElement('span');name.className='quest-reward-name';name.textContent='Kula Energii KI - Słaba';row.append(art,name);return row;}
  if(r.type!=='item'){row.textContent=describe(r);return row;}
   const icon=questItemIcon(r.itemImage);
   const name=document.createElement('span');name.className='quest-reward-name';name.textContent=(r.itemName??r.item??'Przedmiot')+(r.enhancement?' +'+r.enhancement:'');

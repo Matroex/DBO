@@ -12,13 +12,13 @@ const labels={
 };
 // id efektu z Premium → [nazwa, grafika, etykieta, wartość]
 const premium={
- 'buty-odrzutowe':['Buty z napędem odrzutowym','items/magiczna-chmurka.png','move',bootsTravelPct],
- 'kula-doswiadczenia':['Smocza Kula Doświadczenia','items/smocze-zyczenie.png','xp',100],
- 'smoczy-radar-precyzyjny':['Precyzyjny Smoczy Radar','items/podreczny-smoczy-radar.png','drop',100],
- 'umowa-handlarza':['Umowa z Handlarzem','ui/zeni.png','commission',50],
- [guildBoostId]:['Wzmocnienie Gildii','ui/zeni.png','guild',guildBoost.xp],
- [warehouseExtraId]:['Rozszerzenie magazynu','items/kapsula-przenosna.png','premium',null],
- ...Object.fromEntries(Object.entries(upgrades).map(([key,name])=>[key,[name,'ui/zeni.png','premium',null]]))
+ 'buty-odrzutowe':['Buty z napędem odrzutowym','items/buty-odrzutowe.png','move',bootsTravelPct],
+ 'kula-doswiadczenia':['Smocza Kula Doświadczenia','items/kula-doswiadczenia.png','xp',100],
+ 'smoczy-radar-precyzyjny':['Precyzyjny Smoczy Radar','items/smoczy-radar-precyzyjny.png','drop',100],
+ 'umowa-handlarza':['Umowa z Handlarzem','items/umowa-handlarza.png','commission',50],
+ [guildBoostId]:['Wzmocnienie Gildii','items/wzmocnienie-gildii.png','guild',guildBoost.xp],
+ [warehouseExtraId]:['Rozszerzenie magazynu','items/rozszerzenie-magazynu.png','premium',null],
+ ...Object.fromEntries(Object.entries(upgrades).map(([key,name])=>[key,[name,'items/'+key+'.png','premium',null]]))
 };
 
 export async function timedBonuses(c,id,revision,form){
