@@ -138,6 +138,7 @@ export function createCreatorTools(app){
   report.replaceChildren(make('h3',result.ok?'Brak błędów — można publikować':'Publikacja zablokowana'));
   const issues=[...result.issues.map(i=>i.id+(i.step===null||i.step===undefined?'':' · etap '+(i.step+1))+' — '+i.code+(i.target?' ['+i.target+']':'')),...(result.runtimeIssues??[]).map(i=>'dane graczy: '+(i.source??i.kind)+' / '+i.definition_id+' — '+(i.reason??'brak definicji')+' ('+i.affected+')')];
   if(issues.length)list(report,issues);
+  if(result.warnings?.length){report.append(make('h3','Ostrzeżenia (nie blokują publikacji)'));list(report,result.warnings.map(w=>w.id+' · etap '+(w.step+1)+' — brak nagrody dla rasy ['+w.target+']'));}
   if(note)report.append(make('p',note,'muted'));
   if(!result.changes.definitions.length&&!result.changes.maps.length)report.append(make('p','Nic nie różni się od tego, co jest w grze. Jeśli coś zmieniałeś, sprawdź, czy zostało zapisane.'));
   report.append(make('h3','Zmiany treści: '+result.changes.definitions.length));

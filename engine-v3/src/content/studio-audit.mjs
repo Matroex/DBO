@@ -7,11 +7,12 @@ import {questUpgradeDestination} from './quest-upgrade.mjs';
 import {isDeferredQuestItem} from './deferred-quest-items.mjs';
 import {validateCraftCatalog,craftReferenceIssues} from './craft-definition.mjs';
 import {validateStudioDefinition,editableStudioKinds} from './studio-validators.mjs';
+import {raceLabels} from '../../public/race-labels.mjs';
 import {builtInMaps} from '../character/built-in-maps.mjs';
 import {particlePrefix} from '../character/particles.mjs';
 // Read-only preflight. Catalogs must come from the server, not the browser.
 export function auditStudioContent(definitions,maps){
- const issues=[],quests=new Map(),items=new Set(),techniques=new Set();
+ const issues=[],warnings=[],quests=new Map(),items=new Set(),techniques=new Set();
  // Kwatera i planety są wbudowane w kod, więc edytor świata ich nie zna, a treść może się do nich odwoływać.
  const mapIds=new Set([...maps,...builtInMaps().map(entry=>entry.map)].map(m=>m.id));
  const add=(id,step,code,target)=>issues.push({id,step,code,target});
@@ -124,6 +125,11 @@ export function auditStudioContent(definitions,maps){
    if(s.requirement==='quest'||s.requirement==='quest-victory')dependency(s.requiredQuestId,i,s.requirement==='quest-victory'?s.requiredStepIndex:undefined);
    for(const r of Array.isArray(s.additionalItems)?s.additionalItems:[])if(!items.has(r?.itemId))add(id,i,'missing_item',r?.itemId);
    const rewards=Array.isArray(s.rewards)?s.rewards:[{type:s.rewardType,item:s.rewardItem}];
+   // Tylko ostrzeżenie: nie blokuje publikacji.
+   if(rewards.some(r=>r?.race!==undefined&&r.type!=='none')){
+    const missing=Object.keys(raceLabels).filter(race=>!rewards.some(r=>r&&r.type!=='none'&&(r.race===undefined||r.race===race)));
+    if(missing.length)warnings.push({id,step:i,code:'missing_race_reward',target:missing.map(race=>raceLabels[race]).join(', ')});
+   }
    for(const r of rewards){
     if(r?.type==='item'&&!items.has(r.item))add(id,i,'missing_reward_item',r.item);
     if(r?.type==='item'&&r.enhancement>0&&itemCatalog.get(r.item)?.stackable===true)add(id,i,'invalid_reward_enhancement',r.item);
@@ -144,5 +150,5 @@ export function auditStudioContent(definitions,maps){
   active.delete(id);done.add(id);
  }
  for(const id of quests.keys())visit(id);
- return {ok:issues.length===0,questCount:quests.size,issues};
+ return {ok:issues.length===0,questCount:quests.size,issues,warnings};
 }
