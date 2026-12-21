@@ -22,9 +22,17 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-21 — Claude — scalenie wyglądu sklepu do Enginev3
+- Gałąź: Enginev3 (lokalnie, niewypchnięte), scalona task/sklep-zeni (cb31770). Lokalna gra przebudowana. Serwer online bez zmian.
+
 ## 2026-12-21 — Claude — scalenie [22] do Enginev3
 - Gałąź: Enginev3 (lokalnie, niewypchnięte), fab52f9 (task/nagrody-przypisane-22).
 - Sprawdzone: npm test 689/690; pada asset-webp-copies, bo assets/ui/quick-slots/*.png (4b4a303) nie mają kopii WebP — dla ChatGPT: dodać kopie. Testy bazy: jak wcześniej starter-journey, creator-release i backup-restore (bez adresów CI); „runtime compatibility SQL” pada tylko w jednym przebiegu z resztą, osobno 15/15. Lokalna gra przebudowana z C:\Users\mateu\dbo-wt\scal. Serwer online bez zmian.
+
+## 2026-12-21 — Claude — Sklep Premium w oprawie gry
+- Gałąź: task/sklep-zeni (po scaleniu z Enginev3 przesunięta na 255e812), commit z tym wpisem; niescalone, niewypchnięte.
+- Zrobione: ramki, tytuł, zakładki, kafelki i przyciski jak na Pulpicie; emoji zastąpione grafikami. Nowe przedmioty nie mają własnych grafik, więc kafelki sklepu pożyczają istniejące z gry (tylko w sklepie, w ekwipunku nadal ich brak).
+- Sprawdzone: na kopii bazy, nowe konto: Rozgrywka, Ulepszenia, Historia, zakup, ekran 1440 i 375 px; npm test.
 
 ## 2026-12-21 — Claude — scalenie [26] do Enginev3
 - Gałąź: Enginev3 (lokalnie, niewypchnięte), 2959cb6 (task/zloto-mobow-26).
