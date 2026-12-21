@@ -8,6 +8,7 @@ const starters = {
   'white-headband': 'opaska',
   'quest-white-headband': 'opaska',
   'white-earrings': 'kolczyki',
+  'biale-kolczyki': 'kolczyki',
   'white-amulet': 'naszyjnik',
   'starter-blue-kimono': 'zbroja',
   'white-gloves': 'rekawice',

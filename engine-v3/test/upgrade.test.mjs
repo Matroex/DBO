@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {runInNewContext} from 'node:vm';
 import {quoteUpgrade, resolveUpgrade} from '../dist/domain/upgrade.js';
+import {upgradeRulesV1} from '../dist/domain/upgrade-rules-v1.js';
 import {scaleItem} from '../dist/domain/item-scaling.js';
 
 const browser = readFileSync(new URL('../../js/app.js', import.meta.url), 'utf8');
@@ -175,4 +176,9 @@ test('editable smith bonus does not replace the learned-rank unlock',()=>{
  assert.equal(q.materials.find(m=>m.id==='dragon-ball-dust').count,1);
  assert.equal(q.materials.find(m=>m.id==='red-ribbon-badge').count,1);
  assert.equal(resolveUpgrade({...starter,level:8},{...context,bonuses:{...context.bonuses,smithRank:0}},scaling,0),null);
+});
+
+test('every white set piece, quest copies included, can be reforged at +9',()=>{
+ for(const race of ['saiyan','ziemianin'])for(const [copy,original] of [['biale-kolczyki','white-earrings'],['quest-white-headband','white-headband']])
+  assert.equal(upgradeRulesV1.recipes[race][copy],upgradeRulesV1.recipes[race][original],copy);
 });
