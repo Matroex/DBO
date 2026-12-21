@@ -370,7 +370,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
      'ui/upgrade/icon-parameters.svg',
      'ui/mapa/ornament.webp',
      'ui/mapa/pejzaz.webp',
-     ...['kaioken','ssj','ssj2','ssj3','ssj4','ssjb','ssjb-kaioken','ultra-instinct','ultra-ego','frost1','frost2','frost3','frost4','frost5'].map(id=>'techniques/form-'+id+'.jpg'),
+     ...['kaioken','ssj','ssj2','ssj3','ssj4','ssjb','ssjb-kaioken','ultra-instinct','ultra-ego','frost1','frost2','frost3','frost4','frost5','potential','mystic','beast'].map(id=>'techniques/form-'+id+'.jpg'),
      'ui/profile-gold-silhouette.webp',
      'ui/realm-valley.webp'
     ]);

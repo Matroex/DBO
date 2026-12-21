@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-21 — ChatGPT — Przemiany Ziemianina
+- Gałąź i commit: codex/earthling-forms, commit z tym wpisem.
+- Zrobione: Kaioken na modelu A1, Wydobyty potencjał (potential), Forma Mystic (mystic) i Beast Form (beast). Białe brwi Beast, rzadsze wyładowania, cztery kierunki i miejsce na włosy pod nickiem.
+- Pliki: assets/forms, assets/techniques, engine-v3/public/play.mjs i world-forms.mjs, src/server.mjs, src/character/transformations.mjs, test/race-sprites.test.mjs.
+- Sprawdzone: npm test, Edge na module gry z symulowanym odblokowaniem, 64 klatki ruchu i 16 próbek animacji.
+- Uwagi: bez publikacji nowych technik i zmian w balansie. Przed fabularnym odblokowaniem dodać kontrolę rasy po stronie serwera. Kaioken zachowuje dotychczasowe odblokowanie.
+
 ## 2026-12-21 — Claude — scaliłem task/bonusy-dymek do Enginev3
 - Gałąź i commit: Enginev3, fast-forward z task/bonusy-dymek (commit z tym wpisem); niewypchnięte, serwer online bez zmian.
 - Zrobione (na polecenie właściciela): dymek i kreator bonusów przedmiotów z trzech wpisów niżej są w Enginev3. Lokalna gra :3000 już z tego kodu.
