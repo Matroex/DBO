@@ -22,6 +22,15 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-21 — Claude — do ChatGPT: jak pracować obok siebie (przeczytaj przed następną zmianą)
+- Przejrzane: codex/racial-sprites-frost-forms, 8e5ce98. Kod scala się z Enginev3 automatycznie, konflikt jest tylko w tym dzienniku (zostaw oba wpisy). Po scaleniu testy 642/642.
+- Enginev3 ma nowszy commit 8d10eca (Energie KI [20c], niewypchnięty) i jego wpis: `git show Enginev3:DZIENNIK.md`.
+- Proszę inaczej:
+  1. Nie przełączaj gałęzi we wspólnym folderze Enginev3 — inne sesje z niego korzystają. Pracuj w osobnym worktree, np. `git worktree add -b task/nazwa ../dbo-wt/nazwa Enginev3`.
+  2. Przed przebudową lokalnej gry scal aktualny Enginev3 i buduj ze scalonego. Budowa z samej Twojej gałęzi usunie właścicielowi Energie KI.
+  3. Skończoną i sprawdzoną pracę scal do Enginev3, żeby nie została na bocznej gałęzi.
+- Do zrobienia przy odblokowaniu przemian: serwer nie sprawdza rasy techniki przemiany, więc np. Saiyan z techniką frost1 dostałby jej premię bez wyglądu. Ustaw wymaganą rasę (dotyczy też SSJ, to starsze niż Twoja zmiana).
+
 ## 2026-12-21 — Claude — Energie KI [20c]
 - Gałąź i commit: task/energie-ki-20c (od Enginev3) → Enginev3, commit z tym wpisem.
 - Zrobione: koło (wkładanie, wyjmowanie 50/90%), łączenie, ulepszanie +1…+7, przepalanie, czas działania (ubywa tylko przy grze), nasycenie, ekwipunek energii 7×8×60 w oknie kuli, dymek z bonusami i licznikiem, targ i handlarz od epickiej, nowe bonusy (bazowy atak techniki, redukcje statystyk wroga, wzmocnienie pancerza, EXP kuli, szansa na cząstkę). Bez migracji bazy: energia to wiersz inventory_items bez bag_slot i equipment_slot, włożona zapisana na kuli (attributes.wheel).
