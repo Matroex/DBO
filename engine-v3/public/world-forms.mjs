@@ -2,8 +2,25 @@
 // Przemiany czekają na odblokowanie w fabule: dopóki to false, nie ma ich pod mapą ani w Technikach,
 // a zapisana wcześniej przemiana nie działa. Cały kod i grafiki zostają; po włączeniu wracają bez zmian.
 export const FORMS_UNLOCKED=false;
-export function createWorldForms(){
- 'use strict';
+export function createRaceSprites(redraw){
+ const images=new Map();
+ return race=>{
+  const body=['ziemianin','nameczanin','demon-mrozu','majin'].includes(race)?race:'goku';
+  if(!images.has(body)){
+   const image=new Image();
+   images.set(body,image);
+   image.onload=redraw;
+   image.src='/engine-art/player/'+body+'-walk.png';
+  }
+  return images.get(body);
+ };
+}
+export function createWorldForms(getRace=()=>'saiyan'){
+ const frostBase={sheet:'body-frost0'};
+ const frostForms=['Forma Demona 1','Forma Demona 2','Forma Demona 3','Golden Form','Black Form'].map((name,i)=>({
+  id:'frost'+(i+1),name,sheet:'body-frost'+(i+1),ascension:true,frost:true,
+  color:['#ff486b','#ed6cff','#a3eaff','#ffbb21','#a94bff'][i],outer:i===4?'#6731c9':undefined
+ }));
  const forms = [
   {id:'kaioken', name:'Kaioken', sheet:'body-kaioken', color:'#ff3c39'},
   {id:'ssj', name:'SSJ', color:'#ffd65a', sheet:'body-ssj1'},
@@ -15,6 +32,8 @@ export function createWorldForms(){
   {id:'ultra-instinct',name:'Ultra Instynkt',sheet:'body-instinct',color:'#bacffd',ascension:true},
   {id:'ultra-ego',name:'Ultra Ego',sheet:'body-ego',color:'#b74dff',sparkPeriod:2300,ascension:true}
  ];
+ const demonForms=[{...forms.find(f=>f.id==='kaioken'),sheet:frostBase.sheet},...frostForms];
+ const available=()=>getRace()==='demon-mrozu'?demonForms:forms;
  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
  const key = id => 'dboidle_map_form_v1_'+(id||'test');
  const chargeBody=new Image();
@@ -25,13 +44,15 @@ export function createWorldForms(){
   if(owner===next)return;
   owner=next;previous=undefined;
   let saved;try{saved=localStorage.getItem(owner)}catch{}
-  active=FORMS_UNLOCKED?forms.find(f=>f.id===saved):undefined;
+  active=FORMS_UNLOCKED?available().find(f=>f.id===saved):undefined;
   entered=-Infinity;pending=false;
  }
  function select(id){
-  const next=forms.find(f=>f.id===id);
+  const next=available().find(f=>f.id===id);
   if(next===active)return;
-  previous=active;active=next;pending=!!active;
+  previous=active;
+  if(next?.frost&&!previous?.frost){previous=frostBase;sheet(previous);}
+  active=next;pending=!!active;
   try{if(active)localStorage.setItem(owner,active.id);else localStorage.removeItem(owner);}catch{}
  }
  function sheet(form){
@@ -49,7 +70,7 @@ export function createWorldForms(){
   bar.setAttribute('role','group');
   bar.setAttribute('aria-label','Przemiana postaci');
   const buttons=[];
-  for(const form of [{id:'',name:'Forma podstawowa',color:'#9fb5c8'},...forms]){
+  for(const form of [{id:'',name:'Forma podstawowa',color:'#9fb5c8'},...available()]){
    const button=document.createElement('button');
    button.type='button';
    button.textContent=form.name;
@@ -76,7 +97,7 @@ export function createWorldForms(){
   const heading=document.createElement('h3');heading.textContent='Przemiany';
   const list=document.createElement('div');list.className='dbi-form-list';
   section.append(heading,list);
-  for(const f of forms){
+  for(const f of available()){
    const button=document.createElement('button');button.type='button';
    button.style.setProperty('--energy',f.color);
    const portrait=document.createElement('img'),text=document.createElement('span'),name=document.createElement('b'),small=document.createElement('small'),state=document.createElement('em');
@@ -147,7 +168,7 @@ export function createWorldForms(){
   const sprite=sourcePose?sheet(previous):image;
   if(sprite?.naturalWidth){
    ctx.drawImage(sprite,(action?pose:frame)*96,(action?4:row)*112,96,112,-24,-34-16*50/96-lift,48,112*50/96);
-  }else if(sourcePose&&action&&chargeBody.naturalWidth){
+  }else if(sourcePose&&action&&!active.frost&&chargeBody.naturalWidth){
    ctx.drawImage(chargeBody,pose*96,448,96,112,-24,-34-16*50/96,48,112*50/96);
   }else ctx.drawImage(base,frame*80,row*96,80,96,-20,-34,40,50);
   if(shell>0){
@@ -173,8 +194,10 @@ export function createWorldForms(){
   ctx.restore();
  }
  function draw(ctx,base,frame,row,time){
-  if(!active)return false;
-  const image=sheet(active);
+  if(!active||!available().includes(active))return false;
+  const auraOnly=active.id==='kaioken'&&getRace()!=='saiyan'&&getRace()!=='demon-mrozu';
+  const image=auraOnly?undefined:sheet(active);
+  if(pending&&active.frost&&(!image?.naturalWidth||!sheet(previous)?.naturalWidth))return false;
   if(pending&&image?.naturalWidth){entered=time;pending=false}
   const age=time-entered;
   if(active.ascension){
@@ -230,8 +253,8 @@ export function createWorldForms(){
  function setUnlocked(id,ids){
   useCharacter(id);unlocked=new Set(ids);
   let saved;try{saved=localStorage.getItem(owner)}catch{}
-  if(active&&!unlocked.has(active.id)){previous=active;active=undefined;}
-  else if(!active&&unlocked.has(saved)){active=forms.find(f=>f.id===saved);entered=-Infinity;pending=false;}
+  if(active&&(!unlocked.has(active.id)||!available().includes(active))){previous=active;active=undefined;}
+  else if(!active&&unlocked.has(saved)){active=available().find(f=>f.id===saved);entered=-Infinity;pending=false;}
  }
  function toggle(id){
   if(!unlocked.has(id))return '';

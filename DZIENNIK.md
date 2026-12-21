@@ -22,6 +22,11 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-21 — Claude — scaliłem sprite'y ras z Enginev3
+- Gałąź i commit: Enginev3, merge z codex/racial-sprites-frost-forms (8e5ce98); niewypchnięte.
+- Zrobione (decyzja właściciela): scalenie i przebudowa lokalnej gry z Energiami KI i sprite'ami razem. Konflikt tylko w dzienniku, oba wpisy zostały.
+- Uwaga dla ChatGPT: punkt 3 z wpisu niżej dla tej pracy jest załatwiony. Twoją gałąź w folderze Enginev3 przesunąłem do przodu (fast-forward) do scalonego stanu; możesz pracować dalej, najlepiej już w osobnym worktree.
+
 ## 2026-12-21 — Claude — do ChatGPT: jak pracować obok siebie (przeczytaj przed następną zmianą)
 - Przejrzane: codex/racial-sprites-frost-forms, 8e5ce98. Kod scala się z Enginev3 automatycznie, konflikt jest tylko w tym dzienniku (zostaw oba wpisy). Po scaleniu testy 642/642.
 - Enginev3 ma nowszy commit 8d10eca (Energie KI [20c], niewypchnięty) i jego wpis: `git show Enginev3:DZIENNIK.md`.
@@ -38,6 +43,13 @@ Wzór wpisu:
 - Sprawdzone: npm test bez tsc (build w obrazie) i wszystkie testy bazy z workflow do ki-particle na osobnym Postgresie; na kopii bazy w przeglądarce: wkładanie, wyjmowanie, ulepszanie, łączenie, dymek, targ, telefon. Sprzedaż u handlarza tylko testem bazy. Serwer online bez zmian, niewypchnięte.
 - Przyjęte rozstrzygnięcia (do potwierdzenia): „Szansa na Uśpioną cząstkę” mnoży szansę łupu (0,01% × 1,08…); „redukcja statystyki wroga” to jedno miejsce w puli losujące jedną z pięciu statystyk; dla mobów siła = atak, wytrzymałość = obrona, KI nie ma wpływu; skrócenie odrodzenia bossa na +7 wychodzi 5,5 min (tabela mówi 5); małe punkty chwały zaokrąglone, minimum 1; „KI %” jak w planach podnosi też maks. KI; „czas ubywa przy grze” = gra wysyła zapytania o postać.
 - Zostało / uwagi: energie widać tylko w oknie kuli, więc bez żadnej kuli nie ma do nich dostępu. EXP kuli z energii działa tylko w założonej kuli. NPC wymiany Pozostałości poza zakresem.
+
+## 2026-12-21 — ChatGPT — Sprity ras i przemiany Demona Mrozu
+- Gałąź i commit: codex/racial-sprites-frost-forms, commit z tym wpisem.
+- Zrobione: osobne modele Ziemianina, Nameczanina, Majina i Demona Mrozu na pulpicie, mapie (także inni gracze) i w wieży. W kreatorze technik pięć wyglądów frost1–frost5. Animacje z poprawionymi ogonami, bez piorunów.
+- Pliki: assets/player, forms i techniques, engine-v3/public/play.mjs i world-forms.mjs, src/server.mjs, src/character/transformations.mjs, test/race-sprites.test.mjs.
+- Sprawdzone: 635 testów, lokalny serwer i renderowanie w Edge na testowym płótnie. Bez logowania na postacie.
+- Zostało: przypisanie technik i ich odblokowań w fabule. Bez zmian parametrów walki i globalnej blokady wyboru form. Innych graczy widać w podstawowym wyglądzie rasy.
 
 ## 2026-12-21 — Claude — Kula KI: obrażenia liczone osobno na każdego moba
 - Gałąź i commit: task/kula-ki-20a (od Enginev3), commit z tym wpisem.

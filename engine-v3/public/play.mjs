@@ -26,7 +26,7 @@ import {stepWorldDirection} from '/world-movement.mjs';
 import {bagPage,canEquip,placeBagCell,bagOccupancy,fitsBag,isTallItem} from '/inventory-view.mjs';
 import {isOpenable,itemArtMarkup,bindTooltip,itemActions,hideItemPopups,setDragging,qualityIndex,planLabel,raceLabel,tooltipMarkup,artSource,QUALITY,positionPopup,esc as escapeHtml} from '/legacy-ui.mjs';
 import {isNearWorldEncounter} from '/world-encounter-geometry.mjs';
-import {createWorldForms} from '/world-forms.mjs';
+import {createWorldForms,createRaceSprites} from '/world-forms.mjs';
 let inventoryPage=1;
 import {pendingLootBattle,receiveBattleLoot} from '/loot-receipt.mjs';
 import {questGoalView,storyFightPending} from '/quest-goal.mjs';
@@ -34,7 +34,7 @@ import {openTowerDialog} from '/tower-dialog.mjs';
 import {remainingSeconds,formatRemaining,activityRefreshDue,battleRefreshDue} from '/activity-clock.mjs';
 const tabStorage=(()=>{try{return sessionStorage;}catch{return null;}})(),characterKey='dboidle_character';
 const api=createPlayerApi({storage:tabStorage}),$=id=>document.getElementById(id);
-const worldForms=createWorldForms();
+const worldForms=createWorldForms(()=>view?.profile?.race_id);
 let worldFormsOwner=null;
 for(const control of ['movementPad','worldPortalControls'])$('worldMapControls').append($(control));
 const labels={strength:'Siła',speed:'Szybkość',endurance:'Wytrzymałość',intelligence:'Inteligencja',ki:'KI',gold:'Złoto',zeni:'Zeni',dragon_coin:'Smocze monety'};
@@ -91,7 +91,7 @@ async function refreshQuickSlots(force=false){
   worldForms.setUnlocked(character,quickState.forms);
   // Kaioken włączony na serwerze (PvM) steruje wyglądem; SSJ pozostaje wyborem lokalnym.
   const running=tfs.find(t=>t.active);
-  if(running)worldForms.set(running.formId);else if(worldForms.activeId()==='kaioken')worldForms.set('');
+  if(running)worldForms.set(running.formId);else if(worldForms.activeId()==='kaioken'||worldForms.activeId().startsWith('frost'))worldForms.set('');
   renderQuickSlots();
  }catch{}
 }
@@ -1617,6 +1617,7 @@ function render(){
  if(quietRun)return; // cicha akcja ekwipunku: bez wygaszania przycisków w trakcie
  if(!api.authenticated()){pendingGmOperations.clear();gmMailAllowed=false;gmCreatorAllowed=false;$('gmStaffTitleForm').hidden=true;hideGmCreator();gmMailButton.hidden=true;$('gmMailForm').reset();resetGmMailChoices();$('gmMailStatus').textContent='';$('gmStatForm').reset();$('gmStatStatus').textContent='';}
  const authenticated=api.authenticated(),playing=authenticated&&Boolean(id()&&view);
+ if(playing&&lastDashRace!==view.profile.race_id){lastDashRace=view.profile.race_id;drawDash();}
  if(!playing&&$('engineBattlePanel').open)$('engineBattlePanel').close();
  $('auth').hidden=authenticated;
  $('roster').hidden=!authenticated||playing||restoring;
@@ -1678,10 +1679,15 @@ function renderCharacterPanels(){
  fill('statsBase',baseRows);fill('statsActive',active);fill('statsPassive',passive);
  renderOwnProfile();
 }
-const dashSprite=new Image(),dashDirections=[[0,'Przód'],[3,'Prawo'],[1,'Tył'],[2,'Lewo']];let dashDirection=0;
-function drawDash(){const canvas=$('dbiDashSprite'),ctx=canvas.getContext('2d');ctx.clearRect(0,0,240,280);ctx.imageSmoothingEnabled=false;if(dashSprite.naturalWidth)ctx.drawImage(dashSprite,0,dashDirections[dashDirection][0]*96,80,96,30,12,180,252);else{ctx.fillStyle='#d2a95c';ctx.textAlign='center';ctx.fillText('Model niedostępny',120,140);}$('dbiDashDirection').textContent=dashDirections[dashDirection][1];}
+const raceSprite=createRaceSprites(()=>{
+ drawDash();
+ if(world?.map&&currentPage==='world')renderWorldOverview();
+});
+const heroSprite=()=>raceSprite(view?.profile?.race_id);
+const dashDirections=[[0,'Przód'],[3,'Prawo'],[1,'Tył'],[2,'Lewo']];let dashDirection=0,lastDashRace;
+function drawDash(){const dashSprite=heroSprite(),canvas=$('dbiDashSprite'),ctx=canvas.getContext('2d');ctx.clearRect(0,0,240,280);ctx.imageSmoothingEnabled=false;if(dashSprite.naturalWidth)ctx.drawImage(dashSprite,0,dashDirections[dashDirection][0]*96,80,96,30,12,180,252);else{ctx.fillStyle='#d2a95c';ctx.textAlign='center';ctx.fillText('Model niedostępny',120,140);}$('dbiDashDirection').textContent=dashDirections[dashDirection][1];}
 function rotateDash(delta){dashDirection=(dashDirection+delta+4)%4;drawDash();}
-dashSprite.onload=drawDash;dashSprite.onerror=drawDash;dashSprite.src='/engine-art/player/goku-walk.png';
+
 $('dbiDashLeft').onclick=()=>rotateDash(-1);$('dbiDashRight').onclick=()=>rotateDash(1);
 $('dbiDashSprite').onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();e.stopPropagation();rotateDash(e.key==='ArrowLeft'?-1:1);}};
 const trainingNotes=['Rozwijaj siłę fizyczną wojownika.','Trenuj szybkość swojej postaci.','Zwiększaj wytrzymałość wojownika.','Rozwijaj inteligencję swojej postaci.','Trenuj energię KI.'];
@@ -3083,6 +3089,7 @@ function renderWorldOverview(){
  const characters=[...visiblePeers().map(p=>({...p,...(peerTracks.has(p.id)?peerPosition(peerTracks.get(p.id),time):{}),kind:'peer'})),...points.filter(point=>point.kind==='player')];
  for(const point of characters){
   const player=point.kind==='player';
+  const dashSprite=player?heroSprite():raceSprite(point.raceId);
   if(dashSprite.complete&&dashSprite.naturalWidth){
    const frame=(player?time<worldWalkUntil:point.moving)?Math.floor(time/145)%4:0;
    ctx.fillStyle='#14241c88';ctx.beginPath();ctx.ellipse(point.x,point.y+13,11,4,0,0,Math.PI*2);ctx.fill();
@@ -3701,7 +3708,7 @@ $('questClimb').onclick=()=>{
  const q=selectedQuest();if(busy||!q?.started||q.requirement!=='climb')return;
  const characterId=id();busy=true;render();$('status').textContent='';
  const finish=async()=>{try{await refresh();}catch(e){$('status').textContent='Błąd: '+e.message;}finally{busy=false;render();}};
- void openTowerDialog(api,{characterId,questId:q.id,expectedStep:q.stepIndex,drawHero:(ctx,pose,time)=>{if(!worldForms.draw(ctx,dashSprite,pose,1,time))ctx.drawImage(dashSprite,pose*80,96,80,96,-20,-34,40,50);},onClose:()=>void finish()}).catch(e=>{$('status').textContent='Błąd: '+e.message;busy=false;render();});
+ void openTowerDialog(api,{characterId,questId:q.id,expectedStep:q.stepIndex,drawHero:(ctx,pose,time)=>{const dashSprite=heroSprite();if(dashSprite.naturalWidth&&!worldForms.draw(ctx,dashSprite,pose,1,time))ctx.drawImage(dashSprite,pose*80,96,80,96,-20,-34,40,50);},onClose:()=>void finish()}).catch(e=>{$('status').textContent='Błąd: '+e.message;busy=false;render();});
 };
 $('questFight').onclick=()=>run(async()=>{
  const q=selectedQuest();if(!q?.started||q.requirement!=='story'||q.counterReady===true||q.scriptedDefeat)return;
@@ -4126,6 +4133,7 @@ function renderManualTower(tower,running){
   if(knight)ctx.drawImage(knight,380-size/2,y-size,size,size);
   else{ctx.fillStyle=foe.boss?'#df7869':'#c4ac89';ctx.fillRect(380-size/4,y-size/2,size/2,size/2);}
  }
+ const dashSprite=heroSprite();
  if(dashSprite.complete&&dashSprite.naturalWidth)ctx.drawImage(dashSprite,0,96,80,96,342,175,76,91);
  $('manualTowerTarget').textContent=target?target.name+' · '+displayNumber(target.hp)+'/'+displayNumber(target.max)+' HP':'Brama otwarta';
  $('manualTowerWalk').disabled=$('manualTowerAttack').disabled=$('manualTowerWave').disabled=!running;
