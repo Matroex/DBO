@@ -89,6 +89,16 @@ test('headquarters: travel, shadow on the old tile, attack, scaled mobs, shared 
    const before=t.exp,reward=await kill(boss.state.enemies[0],'kwatera:boss','boss');
    t=await totals();
    assert.equal(t.boss,5);assert.equal(t.points,1);assert.ok(t.exp-before>=99000);assert.ok(Number(reward.xp)>=1000);
+   // Mnożnik „złoto z mobów”: domyślnie 50%, bossów nie dotyczy.
+   const goldPct=value=>c.query("UPDATE content_definitions SET data=CASE WHEN $2::int IS NULL THEN data-'goldPct' ELSE jsonb_set(data,'{goldPct}',to_jsonb($2::int)) END WHERE revision_id=$1 AND kind='combat_rules' AND definition_id='mob_xp'",[revisionId,value]);
+   const gold=async(enemy,encounter,mode)=>Number((await kill(enemy,encounter,mode)).gold);
+   const mobGold=()=>gold(state.enemies[0],'kwatera:mob:0','mob'),bossGold=()=>gold(boss.state.enemies[0],'kwatera:boss','boss');
+   // Opublikowanej treści baza nie pozwala edytować; tylko tu, w wycofywanej transakcji, omijamy trigger.
+   await c.query('SET LOCAL session_replication_role=replica');
+   await goldPct(100);const full=await mobGold(),bossFull=await bossGold();
+   assert.ok(full>1);assert.equal(Number(reward.gold),bossFull);
+   await goldPct(null);assert.equal(await mobGold(),Math.floor(full/2));assert.equal(await bossGold(),bossFull);
+   await goldPct(0);assert.equal(await mobGold(),0);assert.equal(await bossGold(),bossFull);
    await c.query('ROLLBACK');
   }finally{c.release();}
 

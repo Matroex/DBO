@@ -6,6 +6,7 @@ export function validateMobXpRules(input:unknown):MobXpRules{
  const q=v.qualityBase;if(!Array.isArray(q)||q.length!==3||q.some(n=>typeof n!=='number'||!Number.isFinite(n)||n<0||n>1e6))throw Error('Invalid quality XP');
  const highDifference=read('highDifference',1),lowDifference=read('lowDifference',-1e6,-1);
  if(!Number.isInteger(highDifference)||!Number.isInteger(lowDifference))throw Error('Invalid level difference');
+ if(v.goldPct!==undefined)read('goldPct');
  return {qualityBase:[q[0],q[1],q[2]],highDifference,highMultiplier:read('highMultiplier'),positiveMultiplier:read('positiveMultiplier'),equalMultiplier:read('equalMultiplier'),lowDifference,lowMultiplier:read('lowMultiplier'),negativeStep:read('negativeStep'),spiritFactor:read('spiritFactor'),doubleMultiplier:read('doubleMultiplier',1)};
 }
 export interface XpBonuses {guildEducation:number;gearExpPct:number;spiritExp:number;skillMobPct:number;gearMobPct:number;skillDoublePct:number;gearDoublePct:number;chipDoublePct:number}

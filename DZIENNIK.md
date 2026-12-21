@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-21 — Claude — połowa złota z mobów (task [26])
+- Gałąź: task/zloto-mobow-26 (od 78cec33), niewypchnięta, niescalona.
+- Zrobione: złoto ze zwykłych mobów × `goldPct`/100 (domyślnie 50, bez migracji); premie liczone od obniżonej kwoty, płaskie `killGold` i bossowie bez zmian. Kreator: Parametry gry → „Doświadczenie i złoto za potwory” → „Złoto z mobów (%)”.
+- Pliki: engine-v3/src/battle/world-rewards.mjs, src/domain/mob-rewards.ts, public/content-studio.{html,mjs}, test/studio-mob-xp.test.mjs, test/guild-hq-db.integration.mjs.
+- Sprawdzone: npm test 680/680; testy bazy guild-hq, world-service, studio-runtime; na kopii lokalnej bazy 40 mobów dostaje połowę, 4 bossów bez zmian. Pole w kreatorze nie klikane. Lokalna gra nie przebudowana, serwer online bez zmian.
+- Dla [23]: zmiana w world-rewards.mjs to tylko linia `goldBase`.
+
 ## 2026-12-21 — Claude — scalenie [19], [12] i [15] do Enginev3
 - Gałąź i commit: Enginev3 (lokalnie, niewypchnięte), 3d64ef7.
 - Scalone: task/kreator-map-19, task/pule-pvp-zagubiony-zwoj, task/sklep-zeni. Konflikty tylko w dzienniku i liście testów CI.

@@ -152,7 +152,8 @@ export async function calculateWorldKill(c,row,kill,random=Math.random){
  const baseXp=boss?bossRewardXp(validateMobXpRules(rules),e.exp,p,gear,random):mobRewardXp(validateMobXpRules(rules),mobLevel,kill.playerLevel,e.variant??1,{guildEducation:p.guild.education,gearExpPct:gear('expBonusPct','experienceBonusPct'),spiritExp:p.spirit.exp,skillMobPct:p.skills.mobExp,gearMobPct:gear('mobExpPct'),skillDoublePct:p.skills.doublePvmExp,gearDoublePct:gear('doublePvmExpPct'),chipDoublePct:gear('chipDoublePvmExpPct')},random);
  // „100% do zdobywanego doświadczenia” z kwatery.
  const xp=baseXp*BigInt(100+(boss?0:buff.xp)+buff.premiumXp+buff.guildXp+(p.guild.hq?.expPct??0))/100n;
- const goldBase=boss?e.gold:e.combat?.gold??e.stats.gold/e.level*mobLevel;
+ // Mnożnik „złoto z mobów” tylko dla zwykłych mobów; premie liczą się od obniżonej kwoty.
+ const goldBase=boss?e.gold:(e.combat?.gold??e.stats.gold/e.level*mobLevel)*(rules.goldPct??50)/100;
  const goldValue=Math.floor(goldBase*(1+(gear('goldBonusPct','battleGoldBonusPct')+buff.guildGold+20*p.spirit.gold+(boss?0:buff.gold+p.skills.mobGold+gear('mobGoldPct')))/100))+Math.trunc(gear('killGold'));
  if(!Number.isSafeInteger(goldValue)||goldValue<0)throw Error('Invalid world gold');
  const bonuses=playerLootBonuses(p,buff);
