@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-21 — Claude — pule PvP zwojów, Saiyan w bonusach ras, Zagubiony Zwój wzmocnienia i kamień zmiany
+- Zadania 12, 13 (saiyan i Zagubiony Zwój) i 14 z listy poprawek, gałąź task/a (nie włączona do Enginev3).
+- Zrobione: zestaw PvP losuje zwojami z własnej puli (src/battle/plan-pools.mjs, zakresy per slot), PvM bez zmian. Saiyan w „Obrażenia przeciwko / Redukcja obrażeń od 5 ras” (migracja 171 dopisuje go do opublikowanych pul). Nowe przedmioty `lost-enhancement-scroll` i `lost-change-stone` (migracja 170, bez handlu): bonusy 5-7 w `attributes.lost`, zawsze 100%, poza limitem 4 zwykłych; kamień losuje tylko istniejące. Dymek: bonusy 5-7 pod 1-4, ciemny pomarańcz = wartość maksymalna, jasny = średnie obrażenia 10-20% poniżej maksimum.
+- Nowe działające efekty: redukcja obrażeń od broni (bicz/miecz/kij), redukcja szansy na krytyk wroga i technik, redukcja ataku i ataku technik wroga, redukcje pojedynczych statystyk wroga, ogólna redukcja obrażeń także w PvM, dzienny limit bossów (+5), Zenkai Boost (%), szansa ulepszenia z bonusów 5-7 w kowalu.
+- Pliki: src/battle/{plan-pools,stored-plans,duel-participants,world-hit-input,world-adapters,player-snapshot,boss-availability,boss-victories,world-repository,pvp-map}.mjs, src/domain/{duel,smith-bonuses}.ts, src/inventory/{plan-rules,plan-service,item-view,upgrade}.mjs, public/{legacy-ui,play}.mjs, migracje 170, 171, testy lost-bonuses, plan-combat-effects, lost-bonuses-db.
+- Uwaga: numer 169 był już zajęty (assets_subfolders), więc nowe migracje to 170 i 171. Pule PvP są w kodzie, nie w kreatorze (plan_rules w kreatorze dotyczy tylko PvM).
+
 ## 2026-12-21 — Claude — scaliłem sprite'y ras z Enginev3
 - Gałąź i commit: Enginev3, merge z codex/racial-sprites-frost-forms (8e5ce98); niewypchnięte.
 - Zrobione (decyzja właściciela): scalenie i przebudowa lokalnej gry z Energiami KI i sprite'ami razem. Konflikt tylko w dzienniku, oba wpisy zostały.
