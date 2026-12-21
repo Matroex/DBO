@@ -11,5 +11,7 @@ test('GM mob experience edits use the published runtime schema',()=>{
  assert.equal(mobRewardXp(edited,10,10,2,b,()=>0),30n);
  assert.equal(mobRewardXp({...edited,equalMultiplier:2},10,10,2,b,()=>0),60n);
  assert.throws(()=>validateStudioDefinition('combat_rules',{...rules,lowDifference:0},'mob_xp'),/invalid_content_definition/);
+ assert.equal(validateStudioDefinition('combat_rules',{...rules,goldPct:25},'mob_xp').goldPct,25);
+ assert.throws(()=>validateStudioDefinition('combat_rules',{...rules,goldPct:-1},'mob_xp'),/invalid_content_definition/);
  assert.equal(auditStudioContent([{kind:'combat_rules',id:'mob_xp',data:{...rules,qualityBase:[1]}}],[]).ok,false);
 });
