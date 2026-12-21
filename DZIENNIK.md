@@ -22,6 +22,10 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-21 — Claude — scalenie [22] do Enginev3
+- Gałąź: Enginev3 (lokalnie, niewypchnięte), fab52f9 (task/nagrody-przypisane-22).
+- Sprawdzone: npm test 689/690; pada asset-webp-copies, bo assets/ui/quick-slots/*.png (4b4a303) nie mają kopii WebP — dla ChatGPT: dodać kopie. Testy bazy: jak wcześniej starter-journey, creator-release i backup-restore (bez adresów CI); „runtime compatibility SQL” pada tylko w jednym przebiegu z resztą, osobno 15/15. Lokalna gra przebudowana z C:\Users\mateu\dbo-wt\scal. Serwer online bez zmian.
+
 ## 2026-12-21 — Claude — scalenie [26] do Enginev3
 - Gałąź: Enginev3 (lokalnie, niewypchnięte), 2959cb6 (task/zloto-mobow-26).
 - Sprawdzone: npm test 690/690 po scaleniu. Lokalna gra przebudowana z C:\Users\mateu\dbo-wt\scal. Serwer online bez zmian.
