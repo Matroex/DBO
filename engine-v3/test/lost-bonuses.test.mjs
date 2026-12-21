@@ -181,7 +181,11 @@ test('każdy bonus z pul PvP i Zagubionego Zwoju ma opis w dymku',async()=>{
  // W grze serwer udostępnia moduły klienta pod wspólnym adresem z public/.
  const {readFileSync}=await import('node:fs');
  const ui=readFileSync(new URL('../public/legacy-ui.mjs',import.meta.url),'utf8')
-  .replaceAll(/from '\.\/(item-categories|display-number)\.mjs'/g,(_,name)=>"from '"+new URL('../src/client/'+name+'.mjs',import.meta.url).href+"'");
- const {planLabel}=await import('data:text/javascript;base64,'+Buffer.from('const document={addEventListener(){}};\n'+ui).toString('base64'));
+  .replaceAll(/from '\.\/(item-categories|display-number|bonus-labels)\.mjs'/g,(_,name)=>"from '"+new URL('../src/client/'+name+'.mjs',import.meta.url).href+"'");
+ const {planLabel,tooltipMarkup}=await import('data:text/javascript;base64,'+Buffer.from('const document={addEventListener(){}};\n'+ui).toString('base64'));
  for(const key of [...lostPool.map(b=>b.key),...Object.values(pvpPools).flat().map(b=>b[0])])assert.ok(!planLabel([key,1,0]).startsWith(key+' '),key);
+ // Kolejność i kolory w dymku: bonusy 1-4 (maksimum PvP niebieskie) nad bonusami 5-7.
+ const html=tooltipMarkup({definition_id:'x',definition:{name:'Zbroja',slot:'zbroja',stackable:false},view:{stats:{},planMax:{flatAttack:100},planBonuses:[['flatAttack',100,0]],lostBonuses:[['hp',10000,0],['averageDamagePct',12,0]]}});
+ assert.ok(html.indexOf('#598cff')>0&&html.indexOf('#598cff')<html.indexOf('tip-lost'));
+ assert.match(html,/#ff7a00[^>]*>\+10/);assert.match(html,/#ffc27a[^>]*>\+12/);
 });

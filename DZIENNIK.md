@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-21 — Claude — [12] pule PvP i Zagubiony Zwój na aktualnym Enginev3
+- Gałąź i commit: task/pule-pvp-zagubiony-zwoj (od Enginev3, z dymkiem [5] i formami Ziemian), commit z tym wpisem; niescalone, niewypchnięte. Zastępuje task/a.
+- Poprawione względem wpisu z task/a: redukcje pojedynczych statystyk wroga liczy mechanizm z Energii KI (bez zmian w duel.ts, bez podwójnego naliczania). Bazowa i końcowa wartość treningu, szansa ulepszenia i regeneracja wylosowane na zestawie PvP działają poza walką (wcześniej nigdzie). „Wartość ataku” na zbroi PvP liczy się w PvP w całości (klucz flatAttack; było o połowę mniej). Maksimum PvP ma w dymku niebieski kolor wg puli PvP. Zenkai Boost liczy się z obu zestawów. Nowe bonusy mają nazwy w bonus-labels.mjs.
+- Sprawdzone: 673/673 testów; testy bazy z workflow (bez importu, online i ścieżki startowej) na jednorazowym Postgresie; na kopii bazy (konto testowe): zwoje i kamień przez API, przeciągnięcie Zagubionego Zwoju, dymek, statystyki z bonusami zestawu PvP (przeglądarka przed włączeniem dymka [5], po nim tylko testy).
+- Migracje 170 i 171 zostają: numery wolne, narzędzie dogrywa je także po 177/178. Lokalnej gry :3000 nie przebudowałem, bo po zastosowaniu 170/171 budowa z gałęzi bez nich (Enginev3, inne zadania) odmówi startu. Przebudować dopiero po scaleniu do Enginev3.
+- Do decyzji właściciela: przyjąłem, że bonusy niezwiązane z walką z zestawu PvP działają poza walką; uniwersalna broń PvP przy Zwoju Zmiany zachowuje parę średnich obrażeń jak dotąd.
+
 ## 2026-12-21 — ChatGPT — Przemiany Ziemianina
 - Gałąź i commit: codex/earthling-forms, commit z tym wpisem.
 - Zrobione: Kaioken na modelu A1, Wydobyty potencjał (potential), Forma Mystic (mystic) i Beast Form (beast). Białe brwi Beast, rzadsze wyładowania, cztery kierunki i miejsce na włosy pod nickiem.
