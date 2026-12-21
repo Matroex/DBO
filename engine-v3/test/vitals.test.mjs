@@ -7,3 +7,7 @@ test('configured base HP and KI preserve legacy stat coefficients',()=>{
  assert.deepEqual(baseVitals({...rules,baseHp:400},0,0),{maxHp:400,maxKi:500});
  assert.throws(()=>validateVitalRules({...rules,baseHp:0}));
 });
+test('walka ze starej wersji zawartości (bez kiPerKi) nadal się liczy',()=>{
+ assert.equal(validateVitalRules({baseHp:300,baseKi:500,hpPerEndurance:5,kiPerIntelligence:2}).kiPerKi,0.75);
+ assert.throws(()=>validateVitalRules({baseHp:300,baseKi:500,hpPerEndurance:5,kiPerKi:-1}));
+});

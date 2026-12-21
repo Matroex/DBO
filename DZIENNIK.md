@@ -28,6 +28,12 @@ Wzór wpisu:
 - Pliki: public/{race-labels,content-studio,world-editor-content,creator-tools}.mjs, src/content/{quest-catalog,quest-service,studio-audit,studio-validators}.mjs, src/server.mjs, testy, engine-v3-db.yml.
 - Sprawdzone: npm test 699/699, testy bazy (rasy, przypisane nagrody, drop, runtime) na tymczasowej bazie w Dockerze, kreator w przeglądarce.
 
+## 2026-12-22 — Claude — błąd 500 przy settle po aktualizacji
+- Przyczyna: walka liczy się na wersji zawartości z chwili startu, a wersje sprzed migracji 177 nie mają `kiPerKi`.
+- Poprawka: `src/domain/vitals.ts` bierze 0,75, gdy pola brak; test w `vitals.test.mjs`. Zarchiwizowanych wersji nie da się poprawić w bazie (triggery).
+- Uwaga na przyszłość: nowe wymagane pole w `combat_rules` musi mieć wartość domyślną, inaczej trwające walki padną po aktualizacji.
+- Sprawdzone: test vitals 2/2, trwające walki z kopii serwera przeliczają się. Pełne testy w toku przy commicie.
+
 ## 2026-12-22 — Claude — wdrożenie na serwer i ikony łupu w oknie walki
 - Serwer zaktualizowany przez użytkownika do 910b2a2 (migracje do 184); kopia sprzed: `~/przed-910b2a2.dump`.
 - Błąd po wdrożeniu: ikona łupu w oknie walki wyświetlała się w naturalnym rozmiarze i zasłaniała okno (brak reguły dla `img` w `.world-loot-tile`). Naprawione w `legacy-runtime.css`, niezacommitowane.
