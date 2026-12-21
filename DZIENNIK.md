@@ -22,6 +22,10 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-21 — ChatGPT — Korona Góry Grzmotów
+- Enginev3. Migracja 182, korona-gory-grzmotow w assets/items (PNG i WebP). Przedmiot quest bez przypisanego dropu ani etapu.
+- Sprawdzono lokalny katalog, odmowę założenia przez canEquip i obie wersje ikony na serwerze.
+
 ## 2026-12-21 — Claude — [9] pasek podróży i natychmiastowa kwatera
 - Gałąź task/pasek-podrozy-9 (worktree dbo-wt/pasek, od c2d1714), commit z tym wpisem. Niescalone, niewypchnięte, serwer online bez zmian.
 - Zrobione: górny pasek pokazuje „Podróż: cel”, czas, wypełnienie i „Anuluj” z potwierdzeniem „Na pewno?” (mustConfirm, wyjątek od gry bez potwierdzeń). Po czasie przylotu pasek znika. Wejście do kwatery gildii jest natychmiastowe: usunięte hqTravelSeconds, travelMs i hqArrival. Na telefonie czas na pasku nie jest już obcinany.
