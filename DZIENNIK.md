@@ -22,6 +22,10 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-21 — ChatGPT — Korona Góry Grzmotów
+- Enginev3. Migracja 182, korona-gory-grzmotow w assets/items (PNG i WebP). Przedmiot quest bez przypisanego dropu ani etapu.
+- Sprawdzono lokalny katalog, odmowę założenia przez canEquip i obie wersje ikony na serwerze.
+
 ## 2026-12-21 — ChatGPT — Dzwoneczek Mistrza Popo i grafiki kreatora
 - Enginev3. Razem ze 100 grafikami kreatora dodano docelową ikonę dzwonek-mistrza-popo.png i wersję WebP. Nazwa, zadania i drop bez zmian.
 - 54 testy edytora i zadań zaliczone. Potwierdzono przypisanie w lokalnej bazie i zgodność PNG oraz WebP z odpowiedziami serwera.
