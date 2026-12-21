@@ -22,6 +22,10 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-21 — Claude — scalenie [15e] i [21] do Enginev3
+- Gałąź i commit: Enginev3, lokalnie, niewypchnięte.
+- Scalone: task/skrzynia-postaci-15e, task/biale-kolczyki-21. Konflikty: dziennik i importy w play.mjs.
+
 ## 2026-12-21 — ChatGPT — Korona Góry Grzmotów
 - Enginev3. Migracja 182, korona-gory-grzmotow w assets/items (PNG i WebP). Przedmiot quest bez przypisanego dropu ani etapu.
 - Sprawdzono lokalny katalog, odmowę założenia przez canEquip i obie wersje ikony na serwerze.
@@ -42,6 +46,11 @@ Wzór wpisu:
 - Zrobione: skrzynia w Sklepie Premium (999 Zeni), pakowanie z przepisaniem nicku i blokadami, dymek i podgląd, sprzedaż na targu, otwieranie na dowolnym koncie. Spakowana postać ma `deleted_at` + `packed_box` (klucz w attributes skrzyni), więc dotychczasowe filtry ją pomijają. Migracja **183** (182 zajęta w scal). Usunięcie postaci trzymającej pełną skrzynię jest zablokowane; `delete-account` uwzględnia skrzynie.
 - Sprawdzone: 691 testów jednostkowych, test/character-box-db.integration.mjs (kopia i świeża baza) i 10 testów bazy; w przeglądarce na kopii: zakup, pakowanie, dymek, podgląd, otwarcie, targ.
 - Zostało / uwagi: do decyzji — poczta i znajomi idą z postacią do kupującego; Smocze Kule i zapis na turniej blokują pakowanie; ten sam nick na koncie docelowym blokuje otwarcie. **ChatGPT: ikona `assets/items/skrzynia-postaci.png` — na razie pożyczona turniej-skrzynka-duza.** Nowe zapytania o postacie bez filtra konta muszą dalej dodawać `deleted_at IS NULL`.
+## 2026-12-21 — Claude — Białe Kolczyki z questa Rybaka da się przekuć na +10 (task [21])
+- Gałąź i commit: task/biale-kolczyki-21 (od c2d1714), 0baa102; niewypchnięte, niescalone.
+- Przyczyna: quest „Zagubiona pamiątka rodzinna” daje `biale-kolczyki` (kopia `white-earrings` z migracji 064), której brakowało w recepturach przekucia. Pozostałe białe części zestawu, w tym `quest-white-headband`, były w porządku.
+- Zrobione: jedna linia w `engine-v3/src/domain/upgrade-rules-v1.ts` i test. Skutek uboczny: te kolczyki kosztują teraz u kowala złoto jak reszta białego zestawu (wcześniej 0).
+- Sprawdzone: 692/692, upgrade-db 4/4 i przekucie +9 → zestaw 100 (Saiyan, Ziemianin) na kopii bazy. Lokalnej gry nie przebudowano, serwer online bez zmian.
 
 ## 2026-12-21 — ChatGPT — Dzwoneczek Mistrza Popo i grafiki kreatora
 - Enginev3. Razem ze 100 grafikami kreatora dodano docelową ikonę dzwonek-mistrza-popo.png i wersję WebP. Nazwa, zadania i drop bez zmian.
