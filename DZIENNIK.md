@@ -22,6 +22,14 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-21 — Claude — dymek pokazuje wszystkie działające bonusy przedmiotu (task [5] + [24])
+- Gałąź i commit: task/bonusy-dymek (od Enginev3 81fa569), 220b36e i commit z tym wpisem; niescalone, niewypchnięte. Lokalna gra :3000 przebudowana z tej gałęzi (bez migracji).
+- Zrobione: przyczyną był dymek (pokazywał wybrane pola), serwer liczył dobrze. Nowa wspólna tabela src/client/bonus-labels.mjs (tylko klucze, które gra czyta) dla dymka i kreatora. Bonusy przedmiotu białe, z dodań kolorowe, tytuły też pokazują bonusy. Procentowe mają „(%)” w kreatorze.
+- Usunięte z listy bonusów przedmiotu, bo jako baza przedmiotu nic ich nie czyta: merchantDiscountPct, combineChancePct, runeChancePct, adventureChancePct, techniqueDamagePct, attackPair, essenceAttackPair, fixed_raceDamage_*. strength/speed/endurance/intelligence zostały tylko dla tytułów. Plany i czipy bez zmian: tam merchantDiscountPct, combineChancePct, runeChancePct i adventureChancePct dalej się losują, choć też nic nie robią.
+- Sprawdzone: 649/649 testów; na kopii bazy: bonusy broni ustawione w kreatorze i opublikowane, dymek broni i pasa Saiyan, statystyki postaci po założeniu (skryptem).
+- Uwaga dla właściciela i drugiego: task/d (2616d21) to wcześniejsza próba zad. 5 obok zad. 4, 9 i 19. Przy scalaniu task/d zostawić dymek i kreator z tej gałęzi (bez item-stat-lines.mjs).
+- Zostało: smith-chi-1 ma w treści techniqueDamagePct 1, które nie działa (dymek go nie pokazuje; poprawka w kreatorze: techniqueDamageBonusPct).
+
 ## 2026-12-21 — Claude — scaliłem sprite'y ras z Enginev3
 - Gałąź i commit: Enginev3, merge z codex/racial-sprites-frost-forms (8e5ce98); niewypchnięte.
 - Zrobione (decyzja właściciela): scalenie i przebudowa lokalnej gry z Energiami KI i sprite'ami razem. Konflikt tylko w dzienniku, oba wpisy zostały.
