@@ -66,8 +66,8 @@ export async function loadPlayerSnapshot(c,characterId,revisionId,{mode='pvm'}={
  const skills=passiveSkillBonuses(skillRanks,rules.passive_skills);
  const a=validateAttributeRules(rules.attributes),v=validateVitalRules(rules.vitals),scaling=validateItemScalingRules(rules.item_scaling);
  const loaded=await loadResolvedEquipment(c,characterId,revisionId,scaling,rules.sign_bonuses,mode==='pvp'?'pvp':'main');
- // Pojedyncze atrybuty ze sprzętu nie liczą się (jak w main), ale tytuł ma je dawać, więc dochodzą do statystyk.
- for(const t of loaded)if(t.title)for(const k of ['strength','speed','endurance','intelligence','ki'])stats[k]=(stats[k]??0)+(Number(t.resolved[k])||0);
+ // Pojedyncze atrybuty z przedmiotów dochodzą do statystyk; „ki” na sprzęcie to maks. KI, atrybut KI daje tylko tytuł.
+ for(const t of loaded)for(const k of ['strength','speed','endurance','intelligence',...t.title?['ki']:[]])stats[k]=(stats[k]??0)+(Number(t.resolved[k])||0);
  const items=loaded.map(i=>i.resolved);
  if(mode==='pvm')items.push(await rolledBonuses(c,characterId,revisionId,'pvp',outsideDuelKeys));
  const gear=(...keys)=>sumEquipment(items,keys);

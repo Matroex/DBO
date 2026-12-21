@@ -22,6 +22,39 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-21 — ChatGPT — Przemiany Ziemianina
+- Gałąź i commit: codex/earthling-forms, commit z tym wpisem.
+- Zrobione: Kaioken na modelu A1, Wydobyty potencjał (potential), Forma Mystic (mystic) i Beast Form (beast). Białe brwi Beast, rzadsze wyładowania, cztery kierunki i miejsce na włosy pod nickiem.
+- Pliki: assets/forms, assets/techniques, engine-v3/public/play.mjs i world-forms.mjs, src/server.mjs, src/character/transformations.mjs, test/race-sprites.test.mjs.
+- Sprawdzone: npm test, Edge na module gry z symulowanym odblokowaniem, 64 klatki ruchu i 16 próbek animacji.
+- Uwagi: bez publikacji nowych technik i zmian w balansie. Przed fabularnym odblokowaniem dodać kontrolę rasy po stronie serwera. Kaioken zachowuje dotychczasowe odblokowanie.
+
+## 2026-12-21 — Claude — scaliłem task/bonusy-dymek do Enginev3
+- Gałąź i commit: Enginev3, fast-forward z task/bonusy-dymek (commit z tym wpisem); niewypchnięte, serwer online bez zmian.
+- Zrobione (na polecenie właściciela): dymek i kreator bonusów przedmiotów z trzech wpisów niżej są w Enginev3. Lokalna gra :3000 już z tego kodu.
+- Uwaga dla pracujących na innych gałęziach: włączcie aktualny Enginev3 przed przebudową i scalaniem. Konflikty w dymku i kreatorze rozstrzygać na korzyść Enginev3 (bez item-stat-lines.mjs z task/d).
+
+## 2026-12-21 — Claude — siła, szybkość, wytrzymałość i inteligencja działają na sprzęcie (decyzja właściciela)
+- Gałąź i commit: task/bonusy-dymek, commit z tym wpisem; niescalone, niewypchnięte.
+- Świadome odejście od main: pojedyncze atrybuty z przedmiotu dochodzą do statystyk (wcześniej tylko z tytułu). „ki” na sprzęcie nadal znaczy maks. KI. Dopiski „działa tylko w tytule” z wpisu niżej są nieaktualne.
+- Sprawdzone: 650/650 testów (zmieniony test w player-snapshot.test.mjs).
+
+## 2026-12-21 — Claude — niedziałające bonusy przedmiotów: nie usuwać, tylko naprawić (decyzja właściciela)
+- Gałąź i commit: task/bonusy-dymek, commit z tym wpisem; niescalone, niewypchnięte. Lokalna gra przebudowana.
+- Zasada od właściciela: niedziałającego bonusu nie usuwamy; naprawiamy albo pytamy. Lista „usunięte” z wpisu niżej jest nieaktualna.
+- Naprawione: techniqueDamagePct, attackPair i essenceAttackPair oraz fixed_raceDamage_* wpisane przedmiotowi działają; merchantDiscountPct obniża ceny kupna u handlarzy (też wylosowany z czipów).
+- Na liście z dopiskiem: combineChancePct, runeChancePct, adventureChancePct („jeszcze nie działa”, brak mechaniki; po dodaniu przenieść z pending do pct w bonus-labels.mjs) oraz siła/szybkość/wytrzymałość/inteligencja („działa tylko w tytule”, celowa zasada jak w main, czeka na decyzję).
+- Sprawdzone: 650/650 testów, 5 testów bazy, zniżka u handlarza na kopii bazy (1000 → 900 przy −10%). Listy w kreatorze po tej zmianie nie oglądałem w przeglądarce.
+- Poza zakresem: bonusy ducha merchant, combine, rune, adventure też nic nie robią.
+
+## 2026-12-21 — Claude — dymek pokazuje wszystkie działające bonusy przedmiotu (task [5] + [24])
+- Gałąź i commit: task/bonusy-dymek (od Enginev3 81fa569), 220b36e i commit z tym wpisem; niescalone, niewypchnięte. Lokalna gra :3000 przebudowana z tej gałęzi (bez migracji).
+- Zrobione: przyczyną był dymek (pokazywał wybrane pola), serwer liczył dobrze. Nowa wspólna tabela src/client/bonus-labels.mjs (tylko klucze, które gra czyta) dla dymka i kreatora. Bonusy przedmiotu białe, z dodań kolorowe, tytuły też pokazują bonusy. Procentowe mają „(%)” w kreatorze.
+- Usunięte z listy bonusów przedmiotu, bo jako baza przedmiotu nic ich nie czyta: merchantDiscountPct, combineChancePct, runeChancePct, adventureChancePct, techniqueDamagePct, attackPair, essenceAttackPair, fixed_raceDamage_*. strength/speed/endurance/intelligence zostały tylko dla tytułów. Plany i czipy bez zmian: tam merchantDiscountPct, combineChancePct, runeChancePct i adventureChancePct dalej się losują, choć też nic nie robią.
+- Sprawdzone: 649/649 testów; na kopii bazy: bonusy broni ustawione w kreatorze i opublikowane, dymek broni i pasa Saiyan, statystyki postaci po założeniu (skryptem).
+- Uwaga dla właściciela i drugiego: task/d (2616d21) to wcześniejsza próba zad. 5 obok zad. 4, 9 i 19. Przy scalaniu task/d zostawić dymek i kreator z tej gałęzi (bez item-stat-lines.mjs).
+- Zostało: smith-chi-1 ma w treści techniqueDamagePct 1, które nie działa (dymek go nie pokazuje; poprawka w kreatorze: techniqueDamageBonusPct).
+
 ## 2026-12-21 — Claude — pule PvP zwojów, Saiyan w bonusach ras, Zagubiony Zwój wzmocnienia i kamień zmiany
 - Zadania 12, 13 (saiyan i Zagubiony Zwój) i 14 z listy poprawek, gałąź task/a (nie włączona do Enginev3).
 - Zrobione: zestaw PvP losuje zwojami z własnej puli (src/battle/plan-pools.mjs, zakresy per slot), PvM bez zmian. Saiyan w „Obrażenia przeciwko / Redukcja obrażeń od 5 ras” (migracja 171 dopisuje go do opublikowanych pul). Nowe przedmioty `lost-enhancement-scroll` i `lost-change-stone` (migracja 170, bez handlu): bonusy 5-7 w `attributes.lost`, zawsze 100%, poza limitem 4 zwykłych; kamień losuje tylko istniejące. Dymek: bonusy 5-7 pod 1-4, ciemny pomarańcz = wartość maksymalna, jasny = średnie obrażenia 10-20% poniżej maksimum.

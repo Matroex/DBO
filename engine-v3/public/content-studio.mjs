@@ -2,6 +2,7 @@ import {fitsItemRace,allowedItemRaces} from './item-categories.mjs';
 import {itemCategoryLabels,itemCategories,isEquipmentSlot} from './item-categories.mjs';
 import {saveSections,saveSummary,unsavedText} from '/creator-save.mjs';
 import {displayNumber} from './display-number.mjs';
+import {bonusName,creatorBonuses} from './bonus-labels.mjs';
 import {confirmClick} from '/confirm-click.mjs';
 import {createShell} from '/creator-shell.mjs';
 import {picture} from '/creator-gallery.mjs';
@@ -629,7 +630,6 @@ el('planRulesSave').onclick=()=>void run(async()=>{
 
 const itemQualityNames={common:'Pospolity',uncommon:'Zwyczajny',rare:'Rzadki',epic:'Epicki',legendary:'Legendarny'};
 const itemSlotNames={'energia-ki':'Energia KI',bron:'Broń',opaska:'Nakrycie głowy',kolczyki:'Kolczyki',naszyjnik:'Naszyjnik',zbroja:'Zbroja',rekawice:'Rękawice',pas:'Pas',pierscien:'Pierścień',buty:'Buty',energia:'Kula Energii KI',chi:'Chi',symbol:'Symbol',stroj:'Strój treningowy',esencja:'Esencja',scouter:'Scouter','materiał':'Materiał',uzytkowy:'Użytkowy',quest:'Przedmiot fabularny',tytul:'Tytuł (do odblokowania)'};
-const itemBasicBonuses={attack:'Atak',attackMin:'Atak minimalny',attackMax:'Atak maksymalny',defense:'Obrona',hp:'HP',ki:'KI',maxHp:'Maksymalne HP',maxKi:'Maksymalne KI',allStats:'Wszystkie statystyki',strength:'Siła',speed:'Szybkość',endurance:'Wytrzymałość',intelligence:'Inteligencja',techniqueAttack:'Atak technik',techniqueAttackMin:'Atak technik PvM',techniqueAttackMax:'Atak technik PvP',pvpAttack:'Atak PvP',attackRange:'Zakres ataku',techniqueDamagePct:'Premia do obrażeń technik',averageDamagePct:'Średnie obrażenia',averageTechniqueDamagePct:'Średnie obrażenia technik'};
 const itemRows=()=>definitions.filter(d=>d.kind==='item');
 const itemOriginal=()=>itemRows().find(d=>d.id===itemSelected);
 function creatorItemCategories(id,data){
@@ -682,10 +682,10 @@ function renderItemQualities(){
 function renderItemBonuses(){
  const host=el('editItemBonuses');host.replaceChildren();
  const bonuses=itemWorking?.base??{};
- const labels={...Object.fromEntries(Object.entries(planCatalog).map(([k,d])=>[k,d.label])),...itemBasicBonuses};
+ const labels=creatorBonuses();
  for(const [key,value] of Object.entries(bonuses)){
   const row=document.createElement('div');row.className='bar';
-  const label=document.createElement('label');label.textContent=(labels[key]??key)+' ['+key+']';
+  const label=document.createElement('label');label.textContent=(bonusName(key)??'⚠ Nie działa w grze')+' ['+key+']';
   const input=document.createElement('input');input.type='number';input.step='any';input.value=value;input.oninput=()=>{itemWorking.base[key]=input.valueAsNumber;itemChanged();};
   const remove=document.createElement('button');remove.type='button';remove.textContent='Usuń';remove.onclick=()=>{delete itemWorking.base[key];renderItemBonuses();itemChanged();};
   label.append(input);row.append(label,remove);host.append(row);
@@ -834,7 +834,7 @@ el('itemPreviewRun').onclick=()=>void run(async()=>{
  const table=document.createElement('table');table.style.width='100%';const header=table.createTHead().insertRow();
  for(const label of ['Bonus','Bazowo','Po przeliczeniu']){const cell=document.createElement('th');cell.textContent=label;header.append(cell);}
  const tbody=table.createTBody(),keys=[...new Set([...Object.keys(result.base),...Object.keys(result.resolved)])];
- for(const key of keys){const row=tbody.insertRow();for(const value of [itemBasicBonuses[key]??planCatalog[key]?.label??key,result.base[key]??0,result.resolved[key]??0])row.insertCell().textContent=displayNumber(value);}
+ for(const key of keys){const row=tbody.insertRow();for(const value of [bonusName(key)??key,result.base[key]??0,result.resolved[key]??0])row.insertCell().textContent=displayNumber(value);}
  host.append(table);
 });
 

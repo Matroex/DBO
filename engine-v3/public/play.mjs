@@ -91,7 +91,7 @@ async function refreshQuickSlots(force=false){
   worldForms.setUnlocked(character,quickState.forms);
   // Kaioken włączony na serwerze (PvM) steruje wyglądem; SSJ pozostaje wyborem lokalnym.
   const running=tfs.find(t=>t.active);
-  if(running)worldForms.set(running.formId);else if(worldForms.activeId()==='kaioken'||worldForms.activeId().startsWith('frost'))worldForms.set('');
+  if(running)worldForms.set(running.formId);else if(worldForms.activeId()==='kaioken'||worldForms.activeId().startsWith('frost')||['potential','mystic','beast'].includes(worldForms.activeId()))worldForms.set('');
   renderQuickSlots();
  }catch{}
 }
@@ -3101,8 +3101,10 @@ function renderWorldOverview(){
   // Własna postać ma ten sam podpis co inni: nick (u administracji z fioletowym „GM”), a nad nim aktywny tytuł.
   const who=player?view?.profile:point;
   if(who?.name){
-   mapBadge(ctx,who.name,point.x,point.y-40,{gm:Boolean(who.gm),time});
-   const title=who.title;if(title)titleBadge(ctx,title,player?who.title_color:who.titleColor,point.x,point.y-56);
+   const form=player?worldForms.activeId():'';
+   const labelY=point.y-(form==='beast'?60:form==='mystic'?48:40);
+   mapBadge(ctx,who.name,point.x,labelY,{gm:Boolean(who.gm),time});
+   const title=who.title;if(title)titleBadge(ctx,title,player?who.title_color:who.titleColor,point.x,labelY-16);
   }
   if(player&&pvpFloat){
    const age=time-pvpFloat.start;

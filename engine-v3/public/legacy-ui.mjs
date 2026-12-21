@@ -1,4 +1,5 @@
 import {allowedItemRaces} from './item-categories.mjs';
+import {baseBonusLines} from './bonus-labels.mjs';
 import {displayNumber} from './display-number.mjs';
 import {kiImage,itemCategoryLabels} from './item-categories.mjs';
 // Wspólne elementy interfejsu przedmiotów z gałęzi main (js/app.js): dymek przedmiotu,
@@ -119,6 +120,11 @@ export function itemArtMarkup(row){
 
  return `<span class="dbi-enhance-glow dbi-enhance-${tier}" style="--art-mask:url(${esc(src)});--phase:-${seed}ms">${art}<dbi-sparks aria-hidden="true" data-tier="${tier}" data-seed="${seed}"></dbi-sparks></span>${rim}${plus}`;
 }
+function baseLines(view){
+ const signs=view.signBonuses??[];
+ return [...signs.map(b=>(SIGN_LABELS[b.key]??('+{v} '+b.key)).replaceAll('{v}',displayNumber(b.value))),
+  ...baseBonusLines(view.stats??{},displayNumber,{skip:signs.map(b=>b.key)})].map(t=>`<div class="tip-base">${esc(t)}</div>`);
+}
 const isMaterialSlot=slot=>slot==='materiał'||slot==='quest'||slot==='uzytkowy';
 export function tooltipMarkup(row,{level=1}={}){
  const d=row.definition??{},qi=qualityIndex(row.quality_id),q=QUALITY[qi],view=row.view;
@@ -139,29 +145,16 @@ export function tooltipMarkup(row,{level=1}={}){
   <div class="tip-icon">${itemArtMarkup(row)}</div>
   ${categoryLine}
   <div class="tip-description">${esc(d.description||'Przedmiot użytkowy.')}</div>
+  ${d.slot==='tytul'&&view?'<div class="tip-stats">'+baseLines(view).join('')+'</div>':''}
   <div class="tip-bottom"><span>${esc(row.definition_id==='pierscien-ojca'?'Przedmiot misji':row.definition_id?.startsWith('zen-bean-')?'użytkowy':d.slot==='tytul'?'tytuł':orb?'Kula Energii KI':d.slot)}</span><strong class="quality-text-${qi}">${esc(orb?q.replace(/y$/,'a'):q).toUpperCase()}</strong></div>`;
- }
- const s=view.stats??{},n=k=>Number(s[k])||0,stats=[];
- if(n('attackMin')||n('attackMax'))stats.push('Wartość ataku '+displayNumber(n('attackMin'))+'–'+displayNumber(n('attackMax'))+' (PvM–PvP)');
- else if(n('attack'))stats.push('Atak +'+displayNumber(n('attack')));
- if(n('techniqueAttackMin')||n('techniqueAttackMax'))stats.push('Wartość ataku technik '+displayNumber(n('techniqueAttackMin'))+'–'+displayNumber(n('techniqueAttackMax')));
- if(n('defense'))stats.push('Obrona +'+displayNumber(n('defense')));
- if(n('ki'))stats.push('KI +'+displayNumber(n('ki')));
- if(n('hp'))stats.push('Maksymalne HP +'+displayNumber(n('hp')));
- if(n('attackSpeedPct'))stats.push('Szybkość ataku +'+displayNumber(n('attackSpeedPct'))+'%');
- if(n('moveSpeedPct'))stats.push('Szybkość ruchu +'+displayNumber(n('moveSpeedPct'))+'%');
- if(n('trainingBaseBonusPercent'))stats.push('+'+displayNumber(n('trainingBaseBonusPercent'))+'% do bazowej wartości treningu');
- if(n('monsterDamageReductionPct'))stats.push('−'+displayNumber(n('monsterDamageReductionPct'))+'% otrzymywanych obrażeń w walce z potworami');
- if(view.pvpWeapon||/^pvp-(?:(?:saiyan|ziemianin)-)?\d+-(naszyjnik|kolczyki|pierscien|zbroja|rekawice|pas|opaska|buty)$/.test(row.definition_id)){
-  const labels={extraTechniqueReductionPct:'Dodatkowa redukcja obrażeń technik',endurancePct:'Wytrzymałość',damageReductionPct:'Redukcja obrażeń',allRaceDamagePct:'Silny przeciwko wszystkim rasom',stunChance:'Szansa na ogłuszenie'};
-  for(const [key,value] of Object.entries(s))if(key!=='trainingBaseBonusPercent')stats.push((labels[key]??PLAN_DEFS[key]?.[0]??key)+' +'+displayNumber(value)+'%');
  }
  const displayed=(view.planBonuses??[]).flatMap(entry=>entry[0]==='averageDamagePair'?[[AVERAGE_KEYS[0],entry[1],0],[AVERAGE_KEYS[1],entry[2],0]]:[entry]);
  const planLines=displayed.map(entry=>{const [key,value,pvp]=entry;const def=PLAN_DEFS[key];
   const maximum=!!def&&value===(view.planMax?.[key]??def[2])&&(key!=='attackPair'&&key!=='essenceAttackPair'||pvp===planPvp(key,value));
   return {text:planLabel(entry),maximum,negative:AVERAGE_KEYS.includes(key)&&value<0};});
  if(view.reinforced)planLines.splice(displayed[0]?.[0]==='averageDamagePct'?2:0,0,{text:'+5 do wszystkich statystyk · Plany wzmocnień',maximum:false});
- const lines=(view.signBonuses?view.signBonuses.map(b=>(SIGN_LABELS[b.key]??('+{v} '+b.key)).replaceAll('{v}',displayNumber(b.value))):stats).map(t=>`<div>${esc(t)}</div>`);
+ // Bonusy samego przedmiotu są białe; bonusy z dodań niżej mają swoje kolory.
+ const lines=baseLines(view);
  for(const {text,maximum,negative} of planLines)lines.push(`<div style="color:${negative?'#ff626c':maximum?'#598cff':'#a7ddff'} !important">${esc(text)}</div>`);
  // Bonusy 5-7 zawsze pod bonusami 1-4.
  for(const entry of view.lostBonuses??[]){const top=LOST_RANGES[entry[0]];lines.push(`<div class="tip-lost" style="color:${top===undefined||entry[1]>=top?LOST_COLORS.max:LOST_COLORS.other} !important">${esc(planLabel(entry))}</div>`);}

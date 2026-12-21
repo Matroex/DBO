@@ -8,6 +8,6 @@ export function resolveTechniqueBonuses(p){
   techniquePvm:fixed+base('techniqueAttackMin')+gear('techniqueAttackMin'),
   techniquePvp:fixed+base('techniqueAttackMax')+gear('techniqueAttackMax'),
   techniqueValuePct:gear('techniqueValuePct'),
-  techniqueDamagePct:base('techniqueDamageBonusPct')+gear('techniqueDamageBonusPct')+p.questBonuses.techniqueDamagePct
+  techniqueDamagePct:base('techniqueDamageBonusPct')+gear('techniqueDamageBonusPct')+gear('techniqueDamagePct')+p.questBonuses.techniqueDamagePct
  };
 }

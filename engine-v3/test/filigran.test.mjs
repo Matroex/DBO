@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 
 // W grze serwer udostępnia moduły klienta pod wspólnym adresem z public/.
 const ui=readFileSync(new URL('../public/legacy-ui.mjs',import.meta.url),'utf8')
- .replaceAll(/from '\.\/(item-categories|display-number)\.mjs'/g,(_,name)=>"from '"+new URL('../src/client/'+name+'.mjs',import.meta.url).href+"'");
+ .replaceAll(/from '\.\/(item-categories|display-number|bonus-labels)\.mjs'/g,(_,name)=>"from '"+new URL('../src/client/'+name+'.mjs',import.meta.url).href+"'");
 const {itemArtMarkup}=await import('data:text/javascript;base64,'+Buffer.from('const document={addEventListener(){}};\n'+ui).toString('base64'));
 const image='assets/items/pvp-500-buty.png';
 test('Filigran: jakość niezależna od poziomu, wspólny efekt od +9',()=>{

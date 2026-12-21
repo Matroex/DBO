@@ -154,6 +154,7 @@ const playerAssets=new Map([
 const smithAssets=new Map([
  ['/item-categories.mjs',['../src/client/item-categories.mjs','text/javascript; charset=utf-8']],
  ['/display-number.mjs',['../src/client/display-number.mjs','text/javascript; charset=utf-8']],
+ ['/bonus-labels.mjs',['../src/client/bonus-labels.mjs','text/javascript; charset=utf-8']],
  ['/smith',['smith.html','text/html; charset=utf-8']],
  ['/smith.mjs',['smith.mjs','text/javascript; charset=utf-8']],
  ['/smith-legacy.css',['smith-legacy.css','text/css; charset=utf-8']]
@@ -369,7 +370,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
      'ui/upgrade/icon-parameters.svg',
      'ui/mapa/ornament.webp',
      'ui/mapa/pejzaz.webp',
-     ...['kaioken','ssj','ssj2','ssj3','ssj4','ssjb','ssjb-kaioken','ultra-instinct','ultra-ego','frost1','frost2','frost3','frost4','frost5'].map(id=>'techniques/form-'+id+'.jpg'),
+     ...['kaioken','ssj','ssj2','ssj3','ssj4','ssjb','ssjb-kaioken','ultra-instinct','ultra-ego','frost1','frost2','frost3','frost4','frost5','potential','mystic','beast'].map(id=>'techniques/form-'+id+'.jpg'),
      'ui/profile-gold-silhouette.webp',
      'ui/realm-valley.webp'
     ]);

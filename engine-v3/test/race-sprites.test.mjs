@@ -57,3 +57,41 @@ test('Frost forms require unlock, reset between characters and preserve Kaioken'
  forms.set('ssj');
  assert.equal(forms.activeId(),'ssj');
 });
+
+test('Earthling techniques are hidden until learned and cannot replace Saiyan or Frost forms',t=>{
+ globalThis.Image=class {naturalWidth=384};
+ globalThis.matchMedia=()=>({matches:false});
+ t.after(()=>{delete globalThis.Image;delete globalThis.matchMedia});
+ let race='ziemianin';
+ const forms=createWorldForms(()=>race);
+ const ids=['potential','mystic','beast'];
+ forms.setUnlocked('earth',['kaioken']);
+ for(const id of ids){
+  assert.ok(transformationForms.some(f=>f.id===id));
+  forms.set(id);
+  assert.equal(forms.activeId(),'');
+  const png=PNG.sync.read(art('forms/body-'+id+'.png'));
+  assert.deepEqual([png.width,png.height],[384,720]);
+  for(let n=0;n<20;n++){
+   let visible=0;
+   for(let y=0;y<144;y++)for(let x=0;x<96;x++){
+    const offset=((Math.floor(n/4)*144+y)*png.width+n%4*96+x)*4;
+    if(png.data[offset+3]>128)visible++;
+   }
+   assert.ok(visible>400&&visible<8000,id+' cell '+n);
+  }
+  assert.ok(art('techniques/form-'+id+'.jpg').length>0);
+ }
+ forms.setUnlocked('earth',['kaioken',...ids]);
+ for(const id of ['kaioken',...ids]){
+  forms.set(id);
+  assert.equal(forms.activeId(),id);
+ }
+ for(race of ['saiyan','demon-mrozu','majin','nameczanin']){
+  forms.setUnlocked(race,ids);
+  for(const id of ids){
+   forms.set(id);
+   assert.equal(forms.activeId(),'');
+  }
+ }
+});

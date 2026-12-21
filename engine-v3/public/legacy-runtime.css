@@ -20,6 +20,7 @@
 .item-tooltip .tip-name{font-size:16px;font-weight:800;margin:10px 0 7px}
 .item-tooltip .tip-icon{font-size:47px;min-height:60px;display:grid;place-items:center;text-shadow:0 0 20px #f2ad5166}
 .item-tooltip .tip-stats{font-size:12px;color:#ddd0c2;margin:7px 0}
+.item-tooltip .tip-base{color:#fff}
 .item-tooltip .tip-description{font-size:11px;color:#5bb7f5;margin:8px 0;white-space:pre-line}
 .item-tooltip .tip-bottom{border-top:1px solid #423126;padding:9px 0 2px;display:flex;flex-direction:column;gap:3px;font-size:12px}
 .item-tooltip .tip-bottom strong{font-size:11px;letter-spacing:1.2px}
