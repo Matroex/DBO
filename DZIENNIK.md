@@ -22,6 +22,9 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-21 — Claude — scalenie task/aktywnosci-wyglad do Enginev3
+- Scalone (543c8e9) i lokalna gra przebudowana; 693/693. Niewypchnięte, serwer online bez zmian.
+
 ## 2026-12-21 — Claude — nowy wygląd Postać → Aktywności i Sklepu Smoczych Monet
 - Gałąź task/aktywnosci-wyglad (worktree dbo-wt/aktywnosci, od 0d7df81), commit z tym wpisem. Niescalone, niewypchnięte, lokalna gra i serwer bez zmian.
 - Zrobione: karty ofert jak na serwerze live (grafika, Koszt, Limit, zawartość z ikonami, „Zapłać”); górny pasek pokazuje serię (X/30 dni), zdobyte progi 7/14 świecą, bonus w dymku po najechaniu lub dotknięciu, osobna lista bonusów usunięta; dwa przyciski tarcz pod paskiem (tarczy nie ma już w siatce ofert). Próg 21 nie daje bonusu i dymek to mówi.
