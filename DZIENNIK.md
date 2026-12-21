@@ -22,6 +22,11 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-21 — Claude — scaliłem task/bonusy-dymek do Enginev3
+- Gałąź i commit: Enginev3, fast-forward z task/bonusy-dymek (commit z tym wpisem); niewypchnięte, serwer online bez zmian.
+- Zrobione (na polecenie właściciela): dymek i kreator bonusów przedmiotów z trzech wpisów niżej są w Enginev3. Lokalna gra :3000 już z tego kodu.
+- Uwaga dla pracujących na innych gałęziach: włączcie aktualny Enginev3 przed przebudową i scalaniem. Konflikty w dymku i kreatorze rozstrzygać na korzyść Enginev3 (bez item-stat-lines.mjs z task/d).
+
 ## 2026-12-21 — Claude — siła, szybkość, wytrzymałość i inteligencja działają na sprzęcie (decyzja właściciela)
 - Gałąź i commit: task/bonusy-dymek, commit z tym wpisem; niescalone, niewypchnięte.
 - Świadome odejście od main: pojedyncze atrybuty z przedmiotu dochodzą do statystyk (wcześniej tylko z tytułu). „ki” na sprzęcie nadal znaczy maks. KI. Dopiski „działa tylko w tytule” z wpisu niżej są nieaktualne.
