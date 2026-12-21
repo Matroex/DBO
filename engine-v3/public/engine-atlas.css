@@ -5601,13 +5601,32 @@ body .item-tooltip,body .item-actions{z-index:2147482000}
 .game.atlas-app .atlas-view #pageBody .dbi-dragon-mini-intro>div{flex:1 1 260px}
 .game.atlas-app .atlas-view #pageBody .dbi-dragon-wish-list strong{white-space:nowrap;flex:none}
 
-#dailyStreak{margin:0 16px 16px;padding:12px 16px;background:#10283a;border:1px solid #49687a;font-size:12px;line-height:1.6;color:#adc3d6}
-#dailyStreak strong,#dragonOffers strong,#shopFeedback{color:#f3d39b}
-#dailyStreak .earned{color:#91e7b6}
-#dragonOffers article{text-align:center;gap:8px;line-height:1.45;overflow-wrap:anywhere;min-width:0}
-#dragonOffers article>img{width:72px;height:72px;object-fit:contain}
-#dragonOffers article>small{align-self:center;color:#abc4d8}
-#dragonOffers summary{cursor:pointer;color:#f6cb84}
+#dailyStreak{margin:0 7px 14px;padding:10px 13px;background:#10283a;border:1px solid #49687a;border-radius:5px;font-size:12px;line-height:1.6;color:#adc3d6}
+#dailyStreak:empty,#dailyStatus:empty{display:none}
+#dragonOffers strong,#shopFeedback{color:#f3d39b}
+#dragonOffers article{text-align:center;line-height:1.45;overflow-wrap:anywhere;min-width:0}
+/* Pasek serii: progi z bonusem w dymku (najechanie, dotknięcie lub klawiatura). */
+#game #pageBody .dbi-daily .dbi-daily-milestone{cursor:pointer}
+#game #pageBody .dbi-daily .dbi-daily-milestone.reached{border-color:#ffe39a;background:linear-gradient(180deg,#ffd879,#c7791f 75%);color:#2b1604;box-shadow:0 0 6px 2px #ffd36ecc,0 0 18px 5px #f0962e88;animation:dbi-streak-glow 1.8s ease-in-out infinite alternate}
+@keyframes dbi-streak-glow{to{box-shadow:0 0 9px 3px #ffe39a,0 0 24px 9px #f0962eaa}}
+@media(prefers-reduced-motion:reduce){#game #pageBody .dbi-daily .dbi-daily-milestone.reached{animation:none}}
+.dbi-daily-milestone:hover,.dbi-daily-milestone:focus{z-index:5!important}
+.dbi-daily-tip{display:none;position:absolute;top:calc(100% + 9px);left:50%;transform:translateX(-50%);width:200px;padding:9px 11px;border:1px solid #c79a58;border-radius:5px;background:#0a1828f7;box-shadow:0 6px 16px #000b;color:#dce7ef;font:500 12px/1.45 system-ui,sans-serif;text-align:left}
+.dbi-daily-tip strong{display:block;margin-bottom:3px;color:#ffd08a}
+.dbi-daily-milestone:hover .dbi-daily-tip,.dbi-daily-milestone:focus .dbi-daily-tip{display:block}
+.dbi-daily-milestone:last-child .dbi-daily-tip{left:auto;right:0;transform:none}
+.dbi-daily-shields{margin:12px 7px 0;text-align:left}
+.dbi-daily-shield-slots{display:flex;flex-wrap:wrap;gap:10px}
+#game #pageBody .dbi-daily .dbi-daily-shield{display:flex;align-items:center;flex:1 1 130px;max-width:210px;min-width:0;gap:8px;min-height:40px;margin:0;padding:5px 13px 5px 8px;border:1px solid #c5a05f;border-radius:4px;background:linear-gradient(180deg,#d88a35,#a85714);color:#fff4df;font:700 12px/1.2 Georgia,serif;cursor:pointer}
+#game #pageBody .dbi-daily .dbi-daily-shield img{width:28px;height:28px;object-fit:contain}
+#game #pageBody .dbi-daily .dbi-daily-shield:disabled{background:#14283d;border-color:#496782;color:#8fa4b9;cursor:not-allowed}
+#game #pageBody .dbi-daily .dbi-daily-shield.owned{opacity:1;border-color:#ffd879;color:#ffe2ac;box-shadow:0 0 10px #f0a23a88;cursor:default}
+#game #pageBody .dbi-daily .dbi-daily-shield:disabled:not(.owned) img{filter:grayscale(.8) opacity(.6)}
+.dbi-daily-shields small{display:block;margin-top:7px;color:#95b0c1;font:500 11px/1.4 system-ui,sans-serif}
+/* Długa zawartość (Legendarna Szkatułka) przewija się, żeby karty w rzędzie nie rosły. */
+#game #pageBody .dbi-daily .dbi-senzu-bag-contents.long{max-height:146px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#6686a3 transparent}
+#game #pageBody .dbi-daily .dbi-senzu-bag-offer>button{background:linear-gradient(180deg,#e2933a,#ad5a15);border-color:#f0b465}
+#game #pageBody .dbi-daily .dbi-senzu-bag-offer>button:disabled{background:#14283d;border-color:#496782;color:#8fa4b9}
 #shopFeedback{text-align:center;font-size:13px}
 
 /* Pasek aktywnych premii przy doświadczeniu. */
