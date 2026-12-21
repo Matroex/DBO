@@ -16,7 +16,7 @@ test('training knows sessions up to 12 h, a character trains at most 6 h for now
   assert.equal(baseTrainingHours,6);
   const reward=async hours=>(await service.preview(account.id,hero.id,'ki',hours)).reward;
   // Nowy bohater: poziom 1, wartość bazowa 5 × 1 + 0 = 5, więc 1 h = 5, 2 h = ceil(5 × 2^1,2) = 12, 3 h = 19, 6 h = 43.
-  assert.deepEqual([await reward(1),await reward(2),await reward(3),await reward(6)],[5,12,19,43]);
+  assert.deepEqual([await reward(1),await reward(2),await reward(3),await reward(6)],[5,11,16,33]);
   // Powyżej limitu (7–12 h) serwer odmawia, choć system zna takie treningi.
   for(const hours of [7,12]){
    await assert.rejects(service.preview(account.id,hero.id,'ki',hours),/training_hours_limit/);
@@ -24,6 +24,6 @@ test('training knows sessions up to 12 h, a character trains at most 6 h for now
   }
   await assert.rejects(service.start(account.id,hero.id,'ki',13),/invalid_training/);
   const job=await service.start(account.id,hero.id,'ki',6);
-  assert.equal(job.parameters.reward,43);
+  assert.equal(job.parameters.reward,33);
  }finally{await pool.end();}
 });

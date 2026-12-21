@@ -9,13 +9,14 @@ test('base value is 5 × level plus 50 for every full 25 levels',()=>{
  }
  assert.deepEqual([0,24,25,49,50,99,100,500].map(trainingKeyValue),[0,0,50,50,100,150,200,1000]);
 });
-test('training reward is base for 1 h and base × hours^1.2 for longer sessions',()=>{
- // Bazowa 10 (ki, poziom 2): 1 h = 10, 2 h = ceil(10 × 2^1.2) = 23, 12 h = ceil(10 × 12^1.2) = 198.
- assert.deepEqual([1,2,3,4,5,6,12].map(h=>trainingReward('ki',h,2)),[10,23,38,53,69,86,198]);
- assert.equal(trainingReward('ki',6,1),43);
- assert.equal(trainingReward('strength',3,100,{skillBase:5,smithBase:5,spirit:2,gearBase:3,chipBase:1,guild:5,skillResult:2,smithResult:5,gearResult:3}),3508);
+test('training reward is base for 1 h and 110% of base for every further hour',()=>{
+ // Arkusz użytkownika: baza 1500 (poziom 220), każda kolejna godzina +110% bazy.
+ assert.deepEqual([1,2,3,4,5,6].map(h=>trainingReward('ki',h,220)),[1500,3150,4800,6450,8100,9750]);
+ assert.deepEqual([1,2,3,4,5,6,12].map(h=>trainingReward('ki',h,2)),[10,21,32,43,54,65,131]);
+ assert.equal(trainingReward('ki',6,1),33);
+ assert.equal(trainingReward('strength',3,100,{skillBase:5,smithBase:5,spirit:2,gearBase:3,chipBase:1,guild:5,skillResult:2,smithResult:5,gearResult:3}),3003);
  // Premia z butów PvP liczy się od już zaokrąglonej nagrody.
- assert.equal(trainingReward('ki',6,2,{bootResult:10}),94);
+ assert.equal(trainingReward('ki',6,2,{bootResult:10}),71);
 });
 test('invalid training inputs fail closed',()=>{
  for(const args of [['gold',1,1],['ki',0,1],['ki',13,1],['ki',1,0],['ki',1,1.5],['ki',1,1,{gearBase:Infinity}]])assert.throws(()=>trainingReward(...args));
@@ -56,8 +57,8 @@ test('premature claim and completed cancellation report conflicts',async()=>{
 });
 
 test('training rules preserve defaults and allow independently edited base and hourly growth',()=>{
- assert.equal(trainingReward('strength',3,100,{},legacyTrainingRules),2617);
- assert.equal(trainingReward('strength',2,100,{}, {...legacyTrainingRules,bodyBase:10,hourMultiplier:2}),2840);
+ assert.equal(trainingReward('strength',3,100,{},legacyTrainingRules),2240);
+ assert.equal(trainingReward('strength',2,100,{}, {...legacyTrainingRules,bodyBase:10,hourMultiplier:2}),2130);
  assert.equal(trainingReward('ki',1,100,{}, {...legacyTrainingRules,levelFactor:2}),400);
  assert.throws(()=>validateTrainingRules({...legacyTrainingRules,hourMultiplier:0}),/invalid_content_definition/);
 });

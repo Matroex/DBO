@@ -28,6 +28,11 @@ Wzór wpisu:
 - Pliki: public/{race-labels,content-studio,world-editor-content,creator-tools}.mjs, src/content/{quest-catalog,quest-service,studio-audit,studio-validators}.mjs, src/server.mjs, testy, engine-v3-db.yml.
 - Sprawdzone: npm test 699/699, testy bazy (rasy, przypisane nagrody, drop, runtime) na tymczasowej bazie w Dockerze, kreator w przeglądarce.
 
+## 2026-12-22 — Claude — nowy wzór treningu
+- Baza × (1 + 1,1 × (godziny − 1)); `hourMultiplier` to teraz mnożnik kolejnej godziny, migracja 185 ustawia 1,1 (także w szkicach).
+- Trwające treningi bez zmian (nagroda ustalana przy starcie).
+- Testy: 700/700, bazowe poza starter-journey i creator-release (padają lokalnie od dawna).
+
 ## 2026-12-22 — Claude — błąd 500 przy settle po aktualizacji
 - Przyczyna: walka liczy się na wersji zawartości z chwili startu, a wersje sprzed migracji 177 nie mają `kiPerKi`.
 - Poprawka: `src/domain/vitals.ts` bierze 0,75, gdy pola brak; test w `vitals.test.mjs`. Zarchiwizowanych wersji nie da się poprawić w bazie (triggery).
