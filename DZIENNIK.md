@@ -22,6 +22,9 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-21 — Claude — Sklep Premium zamyka się kliknięciem w tło
+- Commit z tym wpisem, scalony do Enginev3 (lokalnie). Sprawdzone w przeglądarce: środek i ramka nie zamykają, przeciągnięcie ze środka też nie, klik w tło zamyka. Serwer online bez zmian.
+
 ## 2026-12-21 — Claude — kopie WebP ikon szybkiego użycia i wypchnięcie Enginev3
 - Gałąź: Enginev3, wypchnięta na GitHuba (razem z [22], [23], [26] i wyglądem sklepu).
 - Dodane assets/ui/quick-slots/{chmurka,kaioken,ssj}.png.webp (nie trzeba już robić tego po stronie ChatGPT).

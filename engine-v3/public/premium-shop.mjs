@@ -19,6 +19,11 @@ export function initPremiumShop({api,characterId,onChange}){
  const chosen=new Map();
  const close=()=>dialog.close();
  dialog.addEventListener('close',()=>clearInterval(timer));
+ // Zamyka kliknięcie w tło: start i koniec poza ramką, żeby przeciągnięcie ze środka nie zamykało.
+ const outside=e=>{const r=dialog.getBoundingClientRect();return e.target===dialog&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom);};
+ let pressedOutside=false;
+ dialog.addEventListener('pointerdown',e=>{pressedOutside=outside(e);});
+ dialog.addEventListener('click',e=>{if(pressedOutside&&outside(e))close();});
 
  async function buy(key,option,price){
   if(pending)return;
