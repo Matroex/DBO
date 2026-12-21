@@ -22,6 +22,12 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-21 — Claude — Białe Kolczyki z questa Rybaka da się przekuć na +10 (task [21])
+- Gałąź i commit: task/biale-kolczyki-21 (od c2d1714), 0baa102; niewypchnięte, niescalone.
+- Przyczyna: quest „Zagubiona pamiątka rodzinna” daje `biale-kolczyki` (kopia `white-earrings` z migracji 064), której brakowało w recepturach przekucia. Pozostałe białe części zestawu, w tym `quest-white-headband`, były w porządku.
+- Zrobione: jedna linia w `engine-v3/src/domain/upgrade-rules-v1.ts` i test. Skutek uboczny: te kolczyki kosztują teraz u kowala złoto jak reszta białego zestawu (wcześniej 0).
+- Sprawdzone: 692/692, upgrade-db 4/4 i przekucie +9 → zestaw 100 (Saiyan, Ziemianin) na kopii bazy. Lokalnej gry nie przebudowano, serwer online bez zmian.
+
 ## 2026-12-21 — ChatGPT — Dzwoneczek Mistrza Popo i grafiki kreatora
 - Enginev3. Razem ze 100 grafikami kreatora dodano docelową ikonę dzwonek-mistrza-popo.png i wersję WebP. Nazwa, zadania i drop bez zmian.
 - 54 testy edytora i zadań zaliczone. Potwierdzono przypisanie w lokalnej bazie i zgodność PNG oraz WebP z odpowiedziami serwera.
