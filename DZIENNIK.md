@@ -22,6 +22,11 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-21 — ChatGPT — Ikony szybkiego użycia nad mapą
+- Gałąź i commit: codex/quick-slot-art, commit z tym wpisem.
+- Dodano zatwierdzone PNG A1 (Chmurka), B2 (Kaioken), A3 (SSJ) w assets/ui/quick-slots. Bez zmian mechaniki i odblokowań.
+- Sprawdzono w Edge na funkcji i stylach gry: trzy przyciski 46 × 46 px oraz obramowania aktywnych przemian.
+
 ## 2026-12-21 — Claude — połowa złota z mobów (task [26])
 - Gałąź: task/zloto-mobow-26 (od 78cec33), niewypchnięta, niescalona.
 - Zrobione: złoto ze zwykłych mobów × `goldPct`/100 (domyślnie 50, bez migracji); premie liczone od obniżonej kwoty, płaskie `killGold` i bossowie bez zmian. Kreator: Parametry gry → „Doświadczenie i złoto za potwory” → „Złoto z mobów (%)”.
