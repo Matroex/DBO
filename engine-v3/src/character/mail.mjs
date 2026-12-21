@@ -86,7 +86,8 @@ export async function sendPlayerMail(pool,accountId,id,input){
   let recipientId=null;
   if(!toSupport){
    recipientId=input.recipientId?input.recipientId.toLowerCase():(await c.query('SELECT id FROM characters WHERE lower(name)=lower($1) AND deleted_at IS NULL',[input.recipientName.trim()])).rows[0]?.id;
-   if(!recipientId||!(await c.query('SELECT 1 FROM characters WHERE id=$1 AND deleted_at IS NULL',[recipientId])).rowCount)throw Error('not_found');
+   // Blokada wiersza: list wysyłany w chwili pakowania adresata nie trafi do skrzyni.
+   if(!recipientId||!(await c.query('SELECT 1 FROM characters WHERE id=$1 AND deleted_at IS NULL FOR SHARE',[recipientId])).rowCount)throw Error('not_found');
    if(recipientId===id.toLowerCase())throw Error('invalid_request');
    // Do postaci twórcy gry nie pisze się prywatnie (od tego jest Support).
    if((await c.query("SELECT 1 FROM characters ch JOIN account_roles r ON r.account_id=ch.account_id WHERE ch.id=$1 AND r.role='admin'",[recipientId])).rowCount)throw Error('mail_blocked');

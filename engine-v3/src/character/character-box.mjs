@@ -20,6 +20,7 @@ const blockers=[
  ['SELECT 1 FROM character_travel WHERE character_id=$1 AND arrives_at>clock_timestamp()','Zakończ podróż.'],
  ["SELECT 1 FROM active_world_battles WHERE character_id=$1 AND status='running'",'Zakończ walkę.'],
  ['SELECT 1 FROM tournament_entrants e JOIN tournaments t ON t.id=e.tournament_id WHERE e.character_id=$1 AND t.finished_at IS NULL','Poczekaj na koniec turnieju, na który postać jest zapisana.'],
+ ['SELECT 1 FROM character_mail WHERE recipient_id=$1 AND attachment IS NOT NULL AND claimed_at IS NULL AND expires_at>now()','Odbierz załączniki z poczty.'],
  ['SELECT 1 FROM dragon_balls WHERE holder_id=$1','Postać ma Smocze Kule — wypowiedz życzenie albo poczekaj, aż ktoś je odbierze.']
 ];
 export async function packBlockers(c,characterId){
@@ -52,6 +53,11 @@ export async function packCharacter(c,{accountId,characterId,itemId,targetId,nam
   if((await packBlockers(c,targetId)).length)throw Error('box_blocked');
   const token=randomUUID();
   await c.query('DELETE FROM guild_invites WHERE character_id=$1',[targetId]);
+  // Kupujący nie dostaje korespondencji ani znajomych sprzedającego. Nieodebranego załącznika nie kasujemy nigdy.
+  await c.query("DELETE FROM character_mail WHERE recipient_id=$1::uuid AND (attachment IS NULL OR claimed_at IS NOT NULL) OR action->>'type'='friend_invite' AND action->>'fromId'=$1::uuid::text",[targetId]);
+  // Wysłane zostają u adresatów, ale bez powiązania, żeby nowy właściciel nie zobaczył ich w wątku.
+  await c.query('UPDATE character_mail SET sender_id=NULL WHERE sender_id=$1',[targetId]);
+  await c.query('DELETE FROM character_friends WHERE requester_id=$1 OR addressee_id=$1',[targetId]);
   await c.query('UPDATE arena_selections SET opponents=array_remove(opponents,$1::uuid) WHERE $1::uuid=ANY(opponents)',[targetId]);
   await c.query('DELETE FROM character_world_presence WHERE character_id=$1',[targetId]);
   // Tytuły administracji wynikają z roli konta, więc nie jadą w skrzyni.

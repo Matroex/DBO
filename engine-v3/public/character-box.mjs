@@ -40,7 +40,7 @@ export function initCharacterBox({api,characterId,onDone}){
     const name=el('input');name.required=true;name.autocomplete='off';name.setAttribute('aria-label','Nick pakowanej postaci');
     confirm.onsubmit=e=>{e.preventDefault();void act(status,{action:'boxPack',itemId:item.id,targetId:candidate.id,name:name.value,operationId},r=>'Zapakowano postać „'+r.packed+'”.');};
     const submit=el('button','prem-button','Zapakuj');submit.type='submit';
-    confirm.replaceChildren(el('p','prem-text','Postać „'+candidate.name+'” zniknie z konta i trafi do skrzyni razem z ekwipunkiem i walutami. Czas bonusów płynie dalej. Aby potwierdzić, przepisz jej nick:'),name,submit);
+    confirm.replaceChildren(el('p','prem-text','Postać „'+candidate.name+'” zniknie z konta i trafi do skrzyni razem z ekwipunkiem i walutami. Czas bonusów płynie dalej. Poczta i lista znajomych tej postaci zostaną usunięte na zawsze. Aby potwierdzić, przepisz jej nick:'),name,submit);
     confirm.hidden=false;status.textContent='';name.focus();
    });
    choose.disabled=candidate.blockers.length>0;

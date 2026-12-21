@@ -65,6 +65,17 @@ test('character box: pack, block, market sale, open, limit and parallel requests
   await blocked("INSERT INTO character_travel(character_id,map_id,x,y,arrives_at) VALUES($1,'m',1,1,now()+interval '1 hour')",'DELETE FROM character_travel WHERE character_id=$1',/podróż/);
   await blocked('UPDATE dragon_balls SET holder_id=$1,map_id=NULL,x=NULL,y=NULL WHERE star=1','UPDATE dragon_balls SET holder_id=NULL WHERE holder_id=$1',/Kule/);
 
+  await blocked("INSERT INTO character_mail(recipient_id,sender_label,subject,body,attachment) VALUES($1,'GM','Prezent','x','{}')","DELETE FROM character_mail WHERE recipient_id=$1",/załączniki/);
+
+  // Poczta i znajomi nie jadą w skrzyni, także po drugiej stronie.
+  const mail=(to,from,extra={})=>pool.query('INSERT INTO character_mail(recipient_id,sender_id,sender_label,subject,body,attachment,claimed_at,action) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',[to,from,'x','Temat','x',extra.attachment??null,extra.claimed??null,extra.action??null]);
+  await mail(packed,shopper);
+  await mail(packed,null,{attachment:{},claimed:new Date()});
+  await mail(shopper,packed);
+  await mail(second,null,{action:{type:'friend_invite',fromId:packed}});
+  await mail(second,shopper);
+  await pool.query('INSERT INTO character_friends(requester_id,addressee_id,accepted_at) VALUES($1,$2,now()),($3,$1,null),($1,$4,null),($3,$4,now())',[packed,shopper,second,user]);
+
   // Dwa równoległe pakowania tej samej postaci dwiema skrzyniami z jednego stosu: powstaje jedna.
   const snapshot=async()=>({stats:(await pool.query('SELECT stat_id,value::text FROM character_stats WHERE character_id=$1 ORDER BY 1',[packed])).rows,
    wallets:(await pool.query('SELECT currency_id,balance::text FROM wallets WHERE character_id=$1 ORDER BY 1',[packed])).rows,
@@ -74,6 +85,10 @@ test('character box: pack, block, market sale, open, limit and parallel requests
   assert.deepEqual(race2.map(r=>r.status).sort(),[200,409]);
   assert.deepEqual((await characters.list(seller)).map(c=>c.name),['Uzytkownik','Drugi']);
   assert.deepEqual(await snapshot(),before);
+  assert.equal((await one('SELECT count(*)::int AS n FROM character_mail WHERE recipient_id=$1 OR sender_id=$1',[packed])).n,0);
+  assert.deepEqual((await pool.query('SELECT recipient_id,sender_id FROM character_mail WHERE recipient_id=ANY($1::uuid[]) ORDER BY sender_id NULLS LAST',[[shopper,second]])).rows,
+   [{recipient_id:second,sender_id:shopper},{recipient_id:shopper,sender_id:null}]);
+  assert.deepEqual((await pool.query('SELECT requester_id,addressee_id FROM character_friends WHERE requester_id=ANY($1::uuid[]) OR addressee_id=ANY($1::uuid[])',[[packed,second,shopper,user]])).rows,[{requester_id:second,addressee_id:user}]);
   const all=await boxes(user);
   assert.equal(all.length,2);
   box=all.find(i=>i.box);const empty=all.find(i=>!i.box);

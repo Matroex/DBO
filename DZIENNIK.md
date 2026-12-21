@@ -22,6 +22,12 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-21 — Claude — [15e] pakowanie usuwa pocztę i znajomych
+- Gałąź: task/skrzynia-postaci-15e, commit z tym wpisem; niescalone, niewypchnięte.
+- Decyzja użytkownika: przy pakowaniu usuwamy pocztę i znajomych postaci (wpis niżej o tym „do decyzji” jest nieaktualny); pozostałe rozstrzygnięcia zostają.
+- Zrobione: kasowane są odebrane wiadomości, znajomi i zaproszenia po obu stronach; wysłane zostają u adresatów bez powiązania z postacią. Nieodebrany załącznik blokuje pakowanie.
+- Sprawdzone: 691 testów jednostkowych, test skrzyni i 6 testów bazy na świeżej bazie w Dockerze. Dodatkowe zdanie w oknie pakowania nie było oglądane w przeglądarce.
+
 ## 2026-12-21 — Claude — Skrzynia Postaci (task [15e])
 - Gałąź: task/skrzynia-postaci-15e (od c2d1714), commit z tym wpisem; niescalone, niewypchnięte, serwer online bez zmian, lokalna gra nie przebudowana.
 - Zrobione: skrzynia w Sklepie Premium (999 Zeni), pakowanie z przepisaniem nicku i blokadami, dymek i podgląd, sprzedaż na targu, otwieranie na dowolnym koncie. Spakowana postać ma `deleted_at` + `packed_box` (klucz w attributes skrzyni), więc dotychczasowe filtry ją pomijają. Migracja **183** (182 zajęta w scal). Usunięcie postaci trzymającej pełną skrzynię jest zablokowane; `delete-account` uwzględnia skrzynie.
