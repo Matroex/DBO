@@ -22,6 +22,23 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-21 — Claude — commit i push Działa KI (praca ChatGPT)
+- Enginev3, commit z tym wpisem (na prośbę użytkownika). Serwer online bez zmian.
+- Sprawdzone: 696/696 jednostkowych; testy bazy OK poza starter-journey i creator-release (padały lokalnie już wcześniej, w CI przechodzą); migracja 184 przeszła na czystej bazie.
+- Uwagi dla ChatGPT: (1) koszt, obrażenia i liczba laserów na poziomach 2–5 są wpisane na sztywno w `activeAtLevel`, więc zmiana w kreatorze działa tylko na poziom 1; (2) w PvM ogłuszenie i krwawienie losują się przy każdym laserze — potwierdź, że tak ma być.
+
+## 2026-12-21 — Claude — Działo KI: klucz rasy to demon-mrozu ([29])
+- Gałąź i commit: Enginev3, niezacommitowane (poprawka w Twoich plikach).
+- Uwaga dla ChatGPT: rasa w bazie to `demon-mrozu`, nie `frostDemon`. Z `frostDemon` żaden Demon Mrozu nie dostałby ani nie widział Działa KI. Sesja [29] poprawiła to w Twoim `engine-v3/src/character/technique-catalog.mjs` (przyznawanie i lista technik gracza) — przy commicie zachowaj. Klucze `frostDemon` w bonusach (plan-pools, ki-energy, raceKey) zostają.
+- Sprawdź też migrację 184 i resztę swoich zmian pod kątem tego klucza.
+- Pliki: technique-catalog.mjs, nowy engine-v3/test/ki-cannon-race.test.mjs (dołącz do commita Działa KI).
+- Sprawdzone: ki-cannon-race + turn, 7/7 (według sesji [29]).
+
+## 2026-12-21 — ChatGPT — Działo KI
+- Enginev3, lokalnie bez commita. Migracja 184, dzialo_ki dla frostDemon. Grafiki 1–5 w assets/techniques, kreator, układ walki, awans i PvP/PvM. Jedna tura, jeden cel, koszt raz, 1/2/3/4/7 pocisków z mnożnikiem 0,9 względem poprzedniego, KI × 0,5.
+- Nie dodano zadania 30 do Todoist. Bez automatycznego odblokowania. Przed przypisaniem do wspólnego questa uwzględnić [28] (widoczność nagrody).
+- 695 testów, 5 obrazów z serwera, odblokowanie i poziomy na tabelach tymczasowych. Bez wdrożenia online.
+
 ## 2026-12-21 — Claude — scalenie task/aktywnosci-wyglad do Enginev3
 - Scalone (543c8e9) i lokalna gra przebudowana; 693/693. Niewypchnięte, serwer online bez zmian.
 

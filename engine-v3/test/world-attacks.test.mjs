@@ -23,3 +23,16 @@ test('wave damage is reduced 1% per 1% more intelligence of the target than the 
  assert.equal(run(100,100),50);assert.equal(run(100,50),50);
  assert.ok(Math.abs(run(100,120)-40)<1e-3);assert.ok(Math.abs(run(100,500)-25)<1e-3);
 });
+
+test('Działo KI: one target, 7 lasers, 15 seconds, no spillover',()=>{
+ const h={ki:10000,techniqueId:'dzialo_ki',nextWaveAt:0,waveEnabled:true,waveDefinition:{cost:5000,baseDamage:1500,cooldownMs:15000,shots:7},attack:10,techniquePvm:0,techniqueKi:200,techniqueValuePct:0,techniqueDamagePct:0,stunPct:0,bleedPct:0,bossDamagePct:0};
+ const a={...enemy(),hp:50000},b=enemy();
+ const fire=at=>heroWorldAttack(r,t,h,[a,b],at,()=>hit,()=>0.5,{boss:false,storySoldier:false,guardian:false});
+ const x=fire(100);
+ assert.equal(x.results.length,7);
+ x.results.forEach((e,j)=>assert.ok(Math.abs(e.actual-1600*0.9**j)<1e-6));
+ assert.equal(b.hp,1000);
+ assert.equal(h.ki,5000);
+ assert.equal(h.nextWaveAt,15100);
+ a.hp=1;assert.equal(fire(15100).results.length,1);assert.equal(b.hp,1000);
+});

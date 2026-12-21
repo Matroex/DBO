@@ -10,6 +10,14 @@ const nonnegative=(n:number)=>{if(!Number.isFinite(n)||n<0)throw Error('Invalid 
 export function techniqueReady(r:TechniqueRules,round:number,lastRound:number|undefined,ki:number,cost:number){
  return nonnegative(ki)>=nonnegative(cost)&&(lastRound===undefined||round-lastRound>r.cooldownRounds);
 }
+export function attackRules(r:TechniqueRules,id?:string){
+ return id==='dzialo_ki'?{...r,kiAttackFactor:0.5}:r;
+}
+export function shotFactors(id?:string,shots?:number){
+ if(id!=='dzialo_ki')return [1];
+ if(!shots||![1,2,3,4,7].includes(shots))throw Error('Invalid KI cannon volley');
+ return Array.from({length:shots},(_,i)=>0.9**i);
+}
 export function techniqueAttack(r:TechniqueRules,base:number,modeAttack:number,kiStat:number,valuePct:number,damagePct:number){
  const result=(nonnegative(base)+nonnegative(modeAttack)+nonnegative(kiStat)*r.kiAttackFactor)*(1+valuePct/100)*(1+damagePct/100);
  if(!Number.isFinite(result))throw Error('Invalid technique damage');return Math.max(0,result);

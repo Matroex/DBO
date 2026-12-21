@@ -27,3 +27,25 @@ test('PvP normal hits apply passive stun and bleed independently',()=>{
  assert.deepEqual(resolve(.06),['hit']);
  assert.deepEqual(turn(a,fighter(),{kind:'normal'}).events.map(e=>e.kind),['hit']);
 });
+
+import {activeAtLevel,validateTechniqueDefinition} from '../src/character/technique-catalog.mjs';
+import {resolveOwnedTechniqueMoves} from '../src/battle/duel-techniques.mjs';
+import {readFileSync} from 'node:fs';
+test('Działo KI: five ranks, one turn and one payment per volley',()=>{
+ const sql=readFileSync(new URL('../migrations/184_ki_cannon.sql',import.meta.url),'utf8');
+ const def=validateTechniqueDefinition(JSON.parse(sql.split("'dzialo_ki','")[1].split("'::jsonb")[0]),'dzialo_ki');
+ assert.deepEqual(def.upgrades.map(u=>u.particles.zenkai),[500,1500,5000,10000]);
+ for(let i=0;i<5;i++){
+  const t1=activeAtLevel({...def,level:i+1});
+  const [move]=resolveOwnedTechniqueMoves([{kind:'technique',id:def.id,shots:99}],[t1]);
+  const a={...fighter(),ki:12000,kiStat:200},d={...fighter(),hp:100000,guardTurns:3};
+  const v=resolveTurn(r,t,a,d,move,1,'pvp',()=>0.5);
+  assert.equal(v.actor.ki,12000-[100,300,500,1000,5000][i]);
+  assert.equal(v.events.length,[1,2,3,4,7][i]);
+  assert.equal(v.target.guardTurns,2);
+  v.events.forEach((e,j)=>assert.ok(Math.abs(e.damage-([100,200,500,1000,1500][i]+100)*0.9**j)<1e-6));
+  assert.equal(turn(v.actor,d,move,16).events[0].kind,'hit');
+  assert.equal(turn(v.actor,d,move,17).events[0].kind,'technique');
+  assert.equal(turn(a,{...d,hp:1},move).events.length,1);
+ }
+});

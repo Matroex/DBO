@@ -1,6 +1,6 @@
 import {type CombatRules} from './combat.js';
 import {resolveHit,stunChance,type HitInput} from './hit.js';
-import {type TechniqueRules,techniqueReady,techniqueAttack,intelligenceReduction} from './techniques.js';
+import {type TechniqueRules,attackRules,shotFactors,techniqueReady,techniqueAttack,intelligenceReduction} from './techniques.js';
 export const legacyActiveSkillRules=Object.freeze({"guardRounds":2,"guardPerRankPct":2,"stunRounds":2,"stunPerRankPct":1,"bleedRounds":3,"bleedPerRankPct":1,"bleedDamagePct":10,"kiStrikeBasePct":110,"kiStrikePerRankPct":0.5});
 export type ActiveSkillRules={guardRounds:number;guardPerRankPct:number;stunRounds:number;stunPerRankPct:number;bleedRounds:number;bleedPerRankPct:number;bleedDamagePct:number;kiStrikeBasePct:number;kiStrikePerRankPct:number};
 export function validateActiveSkillRules(input:unknown):ActiveSkillRules{
@@ -23,7 +23,7 @@ export interface Fighter {
  // Premia z przemiany (Kaioken): % do obrażeń przez buffTurns własnych tur; transformUses liczy użycia w tej walce.
  buffTurns?:number;buffPct?:number;transformUses?:number;
 }
-export type Move={kind:'normal'}|{kind:'guard'|'stun'|'bleed'|'kiStrike';rank:number}|{kind:'technique';id:string;cost:number;baseDamage:number;cooldownRounds?:number}|{kind:'transformation';id:string;costKi:number;costHpPct:number;damagePct:number;durationTurns:number;cooldownRounds:number;backlash:number};
+export type Move={kind:'normal'}|{kind:'guard'|'stun'|'bleed'|'kiStrike';rank:number}|{kind:'technique';id:string;cost:number;baseDamage:number;shots?:number;cooldownRounds?:number}|{kind:'transformation';id:string;costKi:number;costHpPct:number;damagePct:number;durationTurns:number;cooldownRounds:number;backlash:number};
 export interface TurnEvent {kind:string;damage?:number;critical?:boolean;buffPct?:number;kiCost?:number;hpCost?:number}
 export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:Fighter,move:Move,round:number,mode:'pvm'|'pvp',random:()=>number,active:ActiveSkillRules=legacyActiveSkillRules){
  const a={...actor,lastTechniqueRound:{...actor.lastTechniqueRound}},d={...target,lastTechniqueRound:{...target.lastTechniqueRound}};
@@ -48,15 +48,18 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  if(move.kind==='guard'&&move.rank>0){a.guardTurns=active.guardRounds;a.guardReduction=move.rank*active.guardPerRankPct/100;events.push({kind:'guard'});return finish();}
  const tech=move.kind==='technique'&&techniqueReady({...t,cooldownRounds:move.cooldownRounds??t.cooldownRounds},round,a.lastTechniqueRound[move.id],a.ki,move.cost)?move:undefined;
  if(tech){a.ki-=tech.cost;a.lastTechniqueRound[tech.id]=round;}
- const attack=(tech?techniqueAttack(t,tech.baseDamage,mode==='pvp'?a.techniquePvp:a.techniquePvm,a.kiStat,a.techniqueValuePct,a.techniqueDamagePct):a.attack)*(1+(buffActive?(a.buffPct??0):0)/100);
- const result=resolveHit(r,{...(tech?a.technique:a.normal),attack,armor:d.armor,attackerSpeed:a.speed,defenderSpeed:d.speed,technique:!!tech,intelligenceReduction:tech?intelligenceReduction(t,d.intelligence,a.intelligence):0,guardReduction:d.guardTurns>0?d.guardReduction:0,forcedCriticalMultiplier:move.kind==='kiStrike'&&move.rank>0?active.kiStrikeBasePct/100+(move.rank-1)*active.kiStrikePerRankPct/100:0},random);
- if(result.dodged){events.push({kind:'dodge'});return finish();}
+ const attack=(tech?techniqueAttack(attackRules(t,tech.id),tech.baseDamage,mode==='pvp'?a.techniquePvp:a.techniquePvm,a.kiStat,a.techniqueValuePct,a.techniqueDamagePct):a.attack)*(1+(buffActive?(a.buffPct??0):0)/100);
+ for(const factor of shotFactors(tech?.id,tech?.shots)){
+ if(d.hp<=0)break;
+ const result=resolveHit(r,{...(tech?a.technique:a.normal),attack:attack*factor,armor:d.armor,attackerSpeed:a.speed,defenderSpeed:d.speed,technique:!!tech,intelligenceReduction:tech?intelligenceReduction(t,d.intelligence,a.intelligence):0,guardReduction:d.guardTurns>0?d.guardReduction:0,forcedCriticalMultiplier:move.kind==='kiStrike'&&move.rank>0?active.kiStrikeBasePct/100+(move.rank-1)*active.kiStrikePerRankPct/100:0},random);
+ if(result.dodged){events.push({kind:'dodge'});continue;}
  const damage=Math.min(d.hp,result.damage);d.hp-=damage;events.push({kind:tech?'technique':'hit',damage,critical:result.critical});
  if(!tech&&damage>0&&d.hp>0){
  const stun=move.kind==='stun'&&move.rank>0?move.rank*active.stunPerRankPct+a.stunChancePct:mode==='pvp'?a.stunChancePct:0;
  if(stun>0&&roll(stunChance(stun,d.stunResistancePct))){d.stunTurns=active.stunRounds;events.push({kind:'stun'});}
  const bleed=(move.kind==='bleed'?move.rank*active.bleedPerRankPct:0)+(mode==='pvp'?a.bleedChancePct??0:0);
  if(roll(bleed)){d.bleedTurns=active.bleedRounds;d.bleedDamage=damage*active.bleedDamagePct/100;events.push({kind:'bleed'});}
+ }
  }
  return finish();
 }

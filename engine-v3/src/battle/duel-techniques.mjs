@@ -14,7 +14,7 @@ export function resolveOwnedTechniqueMoves(moves,owned){
    return {kind:'transformation',id:definition.id,costKi:lv.costKi,costHpPct:lv.costHpPct,damagePct:lv.damagePct,durationTurns:lv.durationRounds,cooldownRounds:lv.cooldownRounds,backlash:lv.backlashMultiplier};
   }
   const {id,cost,baseDamage,cooldownRounds}=definition;
-  return {kind:'technique',id,cost,baseDamage,...(cooldownRounds===undefined?{}:{cooldownRounds})};
+  return {kind:'technique',id,cost,baseDamage,...(definition.shots?{shots:definition.shots}:{}),...(cooldownRounds===undefined?{}:{cooldownRounds})};
  });
 }
 export async function loadDuelTechniqueMoves(c,characterId,revisionId,moves){

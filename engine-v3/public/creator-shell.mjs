@@ -117,7 +117,7 @@ export function createShell({el,shown,definitions,maps,itemArtUrl}){
  add('enemySelect',{art:enemyArt,icon:'👾',replace:true});
  add('quests',{art:questArt,icon:'📜',replace:true});
  add('craftSelect',{art:id=>{const d=find('recipe','smith-crafting')?.data?.[id];return itemArt(d?.outputs?.[0]??d?.output??d?.itemId);},icon:'🔨',replace:true});
- add('techniqueSelect',{art:()=>'/world-editor-art/techniques/fala_uderzeniowa_1.png',icon:'💥',replace:true});
+ add('techniqueSelect',{art:id=>'/world-editor-art/techniques/'+(id==='dzialo_ki'?id:'fala_uderzeniowa')+'_1.png',icon:'💥',replace:true});
  add('pickupSelect',{art:id=>itemArt(find('pickup',id)?.data.itemId),icon:'📍',replace:true});
  const particleOf=id=>find('combat_rules','particles')?.data.particles?.find(p=>'particle:'+p.id===id);
  installItemPicker(id=>!!find('item',id)||!!particleOf(id),id=>itemArt(id)||artUrl(particleOf(id)?.image),id=>find('item',id)?.data??(particleOf(id)?{slot:'particle'}:undefined));

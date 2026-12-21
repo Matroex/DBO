@@ -28,13 +28,19 @@ export function validateTechniqueDefinition(data,id){
  const levels=kind==='transformation'?validateTransformationLevels(data.levels):undefined;
  return {id,name:data.name,cost:data.cost,baseDamage:data.baseDamage,cooldownMs,...(data.description===undefined?{}:{description:data.description}),...(kind==='transformation'?{kind,formId:data.formId,levels}:{}),...(cooldownRounds===undefined?{}:{cooldownRounds}),...(upgrades===undefined?{}:{upgrades})};
 }
+export function activeAtLevel(t){
+ if(t.id!=='dzialo_ki')return t;
+ const i=t.level-1;
+ if(!Number.isInteger(i)||i<0||i>4)throw Error('invalid_technique_definition');
+ return {...t,cost:[t.cost,300,500,1000,5000][i],baseDamage:[t.baseDamage,200,500,1000,1500][i],shots:[1,2,3,4,7][i]};
+}
 // Domyślnie tylko techniki aktywne (walka, układ, ulepszenia); przemiany pobiera się z { transformations: true }.
 // all: obie rodzaje (układ walki PvP i ulepszanie). Przemiana dostaje z poziomu postaci koszt i cooldown (cost, cooldownRounds) i bieżące wartości (current).
 export async function loadOwnedTechniques(c,characterId,revisionId,{transformations=false,all=false}={}){
- const {rows}=await c.query("SELECT t.technique_id,t.level,d.data FROM character_techniques t LEFT JOIN content_definitions d ON d.revision_id=$2 AND d.kind='technique' AND d.definition_id=t.technique_id WHERE t.character_id=$1 ORDER BY t.technique_id",[characterId,revisionId]);
+ const {rows}=await c.query("SELECT t.technique_id,t.level,d.data FROM character_techniques t LEFT JOIN content_definitions d ON d.revision_id=$2 AND d.kind='technique' AND d.definition_id=t.technique_id WHERE t.character_id=$1 AND (t.technique_id<>'dzialo_ki' OR EXISTS (SELECT 1 FROM characters ch WHERE ch.id=t.character_id AND ch.race_id='demon-mrozu')) ORDER BY t.technique_id",[characterId,revisionId]);
  return rows.map(r=>{
   const t={...validateTechniqueDefinition(r.data,r.technique_id),level:r.level};
-  if(t.kind!=='transformation')return t;
+  if(t.kind!=='transformation')return activeAtLevel(t);
   const current=t.levels[Math.min(5,Math.max(1,r.level))-1];
   return {...t,cost:current.costKi,cooldownRounds:current.cooldownRounds,current};
  }).filter(t=>all||(t.kind==='transformation')===transformations);
@@ -44,6 +50,7 @@ export async function unlockQuestTechnique(c,{characterId,revisionId,techniqueId
  if(amount!==1||typeof techniqueId!=='string')throw Error('quest_reward_unsupported');
  const {rows:[def]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='technique' AND definition_id=$2",[revisionId,techniqueId]);
  try{validateTechniqueDefinition(def?.data,techniqueId);}catch{throw Error('quest_reward_unsupported');}
+ if(techniqueId==='dzialo_ki'&&!(await c.query("SELECT 1 FROM characters WHERE id=$1 AND race_id='demon-mrozu'",[characterId])).rowCount)return {techniqueId,unlocked:false};
  const result=await c.query('INSERT INTO character_techniques(character_id,technique_id,level) VALUES($1,$2,1) ON CONFLICT(character_id,technique_id) DO NOTHING',[characterId,techniqueId]);
  return {techniqueId,unlocked:result.rowCount===1};
 }

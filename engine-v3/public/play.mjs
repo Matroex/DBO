@@ -850,7 +850,7 @@ function profileLayout(p,{own=false}={}){
  for(let i=0;i<5;i++){
   const t=p.techniques?.[i],slot=el('div','profile-skill-slot');
   slot.title=t?t.name+' · poziom '+t.level:'Pusty slot techniki';
-  if(t?.id==='fala_uderzeniowa'){const img=el('img');img.src='/engine-art/techniques/fala_uderzeniowa_'+Math.max(1,Math.min(5,Number(t.level)||1))+'.png';img.alt=t.name;slot.append(img);}
+  if(['fala_uderzeniowa','dzialo_ki'].includes(t?.id)){const img=el('img');img.src='/engine-art/techniques/'+t.id+'_'+Math.max(1,Math.min(5,Number(t.level)||1))+'.png';img.alt=t.name;slot.append(img);}
   else if(t)slot.append(el('span','',t.name));
   slotsBox.append(slot);
  }
@@ -2171,6 +2171,10 @@ function combatArt(action){
  const img=document.createElement('img');img.alt='';img.draggable=false;
  if(action.startsWith('skill:'))img.src='/engine-art/skills/'+action.slice(6)+'.png';
  else if([...(layout?.techniques??[]),...(techniqueCatalog?.transformations??[])].some(t=>'tech:'+t.id===action&&t.formId))img.src='/engine-art/techniques/form-'+[...(layout?.techniques??[]),...(techniqueCatalog?.transformations??[])].find(t=>'tech:'+t.id===action).formId+'.jpg';
+ else if(action==='tech:dzialo_ki'){
+  const level=techniqueCatalog?.techniques?.find(t=>t.id==='dzialo_ki')?.level??layout?.techniques.find(t=>t.id==='dzialo_ki')?.level??1;
+  img.src='/engine-art/techniques/dzialo_ki_'+level+'.png';
+ }
  else if(action==='tech:fala_uderzeniowa')img.src='/engine-art/techniques/fala_uderzeniowa_'+Math.max(1,Math.min(5,Number(layout?.techniques.find(t=>t.id==='fala_uderzeniowa')?.level)||1))+'.png';
  else return null;
  img.onerror=()=>img.remove();return img;
@@ -2231,8 +2235,8 @@ function renderLayout(){
   const img=combatArt('tech:'+t.id);if(img)art.append(img);
   head.append(mk('h3','',t.name),mk('span','tech-level','Poziom '+t.level+'/5'));
   const rounds=t.cooldownRounds??(t.id==='fala_uderzeniowa'?13:1);
-  if(techniqueDescriptions[t.id]){const d=mk('div','tech-line tech-desc');d.append(mk('span','','Opis'),mk('p','',techniqueDescriptions[t.id]));info.append(d);}
-  info.append(line('Koszt użycia techniki',displayNumber(t.cost)+' pkt KI (Many)'),line('Czas trwania techniki',t.cooldownRounds?t.cooldownRounds+' tur':'1 tura'),line('Obrażenia techniki (bazowe)',displayNumber(t.baseDamage)+' pkt'),line('Odnowienie',displayNumber(t.cooldownMs/1000)+' s / '+rounds+' tur'),line('Obrażenia techniki',t.effectiveDamage==null?'—':displayNumber(t.effectiveDamage)+' pkt'));
+  const description=t.shots?t.description:techniqueDescriptions[t.id];if(description){const d=mk('div','tech-line tech-desc');d.append(mk('span','','Opis'),mk('p','',description));info.append(d);}
+  info.append(line('Koszt użycia techniki',displayNumber(t.cost)+' pkt KI (Many)'),line('Czas trwania techniki',t.shots?'1 tura':t.cooldownRounds?t.cooldownRounds+' tur':'1 tura'),...(t.shots?[line('Liczba laserów KI',String(t.shots))]:[]),line('Obrażenia techniki (bazowe)',displayNumber(t.baseDamage)+' pkt'),line('Odnowienie',displayNumber(t.cooldownMs/1000)+' s / '+rounds+' tur'),line(t.shots?'Obrażenia pierwszego lasera':'Obrażenia techniki',t.effectiveDamage==null?'—':displayNumber(t.effectiveDamage)+' pkt'));
   const status=mk('div','tech-status');status.setAttribute('role','status');
   const button=mk('button','tech-upgrade','Ulepsz');button.type='button';
   if(t.upgrade){
@@ -2690,10 +2694,10 @@ function renderQuestRewards(rewards,describe,editor=false){
  host.dataset.signature=signature;
  host.replaceChildren(...rewards.map(r=>{
   const row=document.createElement('div');row.className='dbi-quest-reward-item';
-  if(r.type==='technique-unlock'&&r.item==='fala_uderzeniowa'){
+  if(r.type==='technique-unlock'&&['fala_uderzeniowa','dzialo_ki'].includes(r.item)){
    // Zamiast surowego ID pokazujemy grafikę techniki (poziom 1) i jej nazwę.
-   const img=document.createElement('img');img.src='/engine-art/techniques/fala_uderzeniowa_1.png';img.alt='';img.className='quest-reward-icon';img.style.cssText='width:40px;height:40px;object-fit:contain';
-   const name=document.createElement('span');name.className='quest-reward-name';name.textContent='Technika: Fala uderzeniowa';
+   const img=document.createElement('img');img.src='/engine-art/techniques/'+r.item+'_1.png';img.alt='';img.className='quest-reward-icon';img.style.cssText='width:40px;height:40px;object-fit:contain';
+   const name=document.createElement('span');name.className='quest-reward-name';name.textContent=r.item==='dzialo_ki'?'Technika: Działo KI':'Technika: Fala uderzeniowa';
    row.append(img,name);return row;
   }
   if(editor&&r.type==='premium'){const z=document.createElement('img');z.src='/engine-art/ui/zeni.png';z.alt='';z.className='dbi-zeni-icon';row.append(z,displayNumber(r.amount)+' Zeni');return row;}
@@ -2794,7 +2798,7 @@ function renderWorldPreparation(settings,techniques){
  techs.replaceChildren();beans.replaceChildren();
  for(const technique of techniques){
   const button=prepIcon({pressed:settings.waveEnabled&&technique.id===(settings.techniqueId??'fala_uderzeniowa'),name:technique.name,
-   image:technique.id==='fala_uderzeniowa'?'/engine-art/techniques/fala_uderzeniowa_'+Math.max(1,Math.min(5,Number(technique.level)||1))+'.png':null,kind:'tech'});
+   image:['fala_uderzeniowa','dzialo_ki'].includes(technique.id)?'/engine-art/techniques/'+technique.id+'_'+Math.max(1,Math.min(5,Number(technique.level)||1))+'.png':null,kind:'tech'});
   button.dataset.technique=technique.id;
   button.onclick=()=>{
    const active=button.getAttribute('aria-pressed')!=='true';
@@ -2896,7 +2900,7 @@ for(const [toggle,target] of [['worldToggleLog','worldBattleLogRows'],['worldTog
 // Pasek technik jak w main: ikona z odliczaniem odnowienia albo informacja o braku technik.
 function renderBattleTechniques(b){
  const strip=$('battleTechniques');strip.hidden=b.status!=='running'||!!b.manualTower;
- const technique=b.hero?.technique,signature=technique?.id??'none';
+ const technique=b.hero?.technique,signature=technique?[id(),technique.id,technique.level].join(':'):'none';
  if(strip.dataset.signature!==signature){
   strip.dataset.signature=signature;strip.replaceChildren();
   if(!technique){const empty=document.createElement('span');empty.className='world-muted';empty.textContent='Nie wybrano technik do tej walki.';strip.append(empty);}
@@ -2904,13 +2908,13 @@ function renderBattleTechniques(b){
    const known=techniqueCatalog?.character===id()?techniqueCatalog.techniques.find(t=>t.id===technique.id):null,name=known?.name??'Technika';
    const entry=document.createElement('div');entry.className='world-technique-entry';entry.title=name;
    entry.innerHTML='<div class="world-technique-icon"><div class="world-technique-shade"></div><span class="world-technique-time"></span></div>';
-   if(technique.id==='fala_uderzeniowa'){const img=document.createElement('img');img.src='/engine-art/techniques/fala_uderzeniowa_'+Math.max(1,Math.min(5,Number(known?.level)||1))+'.png';img.alt=name;entry.firstChild.prepend(img);}
+   if(['fala_uderzeniowa','dzialo_ki'].includes(technique.id)){const img=document.createElement('img');img.src='/engine-art/techniques/'+technique.id+'_'+Math.max(1,Math.min(5,Number(technique.level??known?.level)||1))+'.png';img.alt=name;entry.firstChild.prepend(img);}
    strip.append(entry);
   }
  }
  if(!technique)return;
  const left=technique.remainingMs;
- strip.querySelector('.world-technique-shade').style.height=Math.min(100,left/200)+'%';
+ strip.querySelector('.world-technique-shade').style.height=Math.min(100,left*100/Math.max(1,technique.cooldownMs??20000))+'%';
  strip.querySelector('.world-technique-time').textContent=left>0?Math.ceil(left/1000)+'s':'';
 }
 function renderBattlePanel(w){
