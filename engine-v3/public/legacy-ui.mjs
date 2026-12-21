@@ -111,10 +111,10 @@ export function itemArtMarkup(row){
 
  return `<span class="dbi-enhance-glow dbi-enhance-${tier}" style="--art-mask:url(${esc(src)});--phase:-${seed}ms">${art}<dbi-sparks aria-hidden="true" data-tier="${tier}" data-seed="${seed}"></dbi-sparks></span>${rim}${plus}`;
 }
-function baseLines(view,title=false){
+function baseLines(view){
  const signs=view.signBonuses??[];
  return [...signs.map(b=>(SIGN_LABELS[b.key]??('+{v} '+b.key)).replaceAll('{v}',displayNumber(b.value))),
-  ...baseBonusLines(view.stats??{},displayNumber,{title,skip:signs.map(b=>b.key)})].map(t=>`<div class="tip-base">${esc(t)}</div>`);
+  ...baseBonusLines(view.stats??{},displayNumber,{skip:signs.map(b=>b.key)})].map(t=>`<div class="tip-base">${esc(t)}</div>`);
 }
 const isMaterialSlot=slot=>slot==='materiał'||slot==='quest'||slot==='uzytkowy';
 export function tooltipMarkup(row,{level=1}={}){
@@ -136,7 +136,7 @@ export function tooltipMarkup(row,{level=1}={}){
   <div class="tip-icon">${itemArtMarkup(row)}</div>
   ${categoryLine}
   <div class="tip-description">${esc(d.description||'Przedmiot użytkowy.')}</div>
-  ${d.slot==='tytul'&&view?'<div class="tip-stats">'+baseLines(view,true).join('')+'</div>':''}
+  ${d.slot==='tytul'&&view?'<div class="tip-stats">'+baseLines(view).join('')+'</div>':''}
   <div class="tip-bottom"><span>${esc(row.definition_id==='pierscien-ojca'?'Przedmiot misji':row.definition_id?.startsWith('zen-bean-')?'użytkowy':d.slot==='tytul'?'tytuł':orb?'Kula Energii KI':d.slot)}</span><strong class="quality-text-${qi}">${esc(orb?q.replace(/y$/,'a'):q).toUpperCase()}</strong></div>`;
  }
  const displayed=(view.planBonuses??[]).flatMap(entry=>entry[0]==='averageDamagePair'?[[AVERAGE_KEYS[0],entry[1],0],[AVERAGE_KEYS[1],entry[2],0]]:[entry]);

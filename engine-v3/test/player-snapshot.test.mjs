@@ -33,12 +33,13 @@ test('combined spirit, skills, guild, gear, quest and GM override',async()=>{
  near(x.maxKi,(600+stat*.01)*1.01);
 });
 
-test('both combat modes use flat allStats and not individual equipment attributes',async()=>{
+test('flat allStats and individual equipment attributes add up; gear ki is not the KI attribute',async()=>{
  const stats={strength:100,speed:100,endurance:100,intelligence:100,ki:100};
- const worn=[{definition_id:'test',quality_id:'common',upgrade_level:0,attributes:{},data:{slot:'bron',category:'pvp',qualityIds:['common'],base:{strength:999,allStats:20}}}];
+ const worn=[{definition_id:'test',quality_id:'common',upgrade_level:0,attributes:{},data:{slot:'bron',category:'pvp',qualityIds:['common'],base:{strength:30,ki:50,allStats:20}}}];
  for(const mode of ['pvp']){
   const x=await loadPlayerSnapshot(fixture(stats,{},null,{},worn),'hero','revision',{mode});
-  assert.equal(x.attributes.strength,120);
+  assert.equal(x.attributes.strength,150);
   assert.equal(x.attributes.speed,120);
+  assert.equal(x.attributes.ki,120);
  }
 });

@@ -27,14 +27,14 @@ test('kreator proponuje wszystkie bonusy, procentowe z „%”, czekające z dop
  assert.equal(bonusName('critChance'),'Szansa na trafienie krytyczne (%)');
  assert.equal(bonusName('defense'),'Obrona');
  assert.equal(bonusName('runeChancePct'),'Szansa na osadzenie runy (%) — jeszcze nie działa');
- assert.equal(bonusName('strength'),'Siła — działa tylko w tytule');assert.equal(bonusName('strength',true),'Siła');
+ assert.equal(bonusName('strength'),'Siła');
  for(const key of ['merchantDiscountPct','combineChancePct','adventureChancePct','techniqueDamagePct','attackPair','essenceAttackPair','fixed_raceDamage_majin','strength','speed','endurance','intelligence'])assert.ok(key in creatorBonuses(),key);
 });
 test('bonusy wpisane przedmiotowi działają jak te z planów',()=>{
  const item=resolveStoredPlans({attackPair:10,fixed_raceDamage_majin:2},'bron',{plans:[['attackPair',4,2]]});
  assert.deepEqual([item.planAttackPvm,item.planAttackPvp,item.raceDamage_majin],[14,7,2]);
  assert.equal(resolveTechniqueBonuses({stats:{},equipment:[{techniqueDamagePct:1,techniqueDamageBonusPct:2}],skills:{techniqueAttack:0},questBonuses:{techniqueDamagePct:0}}).techniqueDamagePct,3);
- assert.deepEqual(baseBonusLines({attackPair:10,merchantDiscountPct:5,strength:3},String),['Wartość ataku (PvM–PvP) +10–5','Ceny u handlarzy −5%']);
+ assert.deepEqual(baseBonusLines({attackPair:10,merchantDiscountPct:5,strength:3},String),['Wartość ataku (PvM–PvP) +10–5','Ceny u handlarzy −5%','Siła +3']);
  assert.equal(discounted(100,5),95);assert.equal(discounted(1,10),1);
 });
 test('zakresy ataku, minusy i klucze pokazane jako znaki',()=>{

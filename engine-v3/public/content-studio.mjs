@@ -682,10 +682,10 @@ function renderItemQualities(){
 function renderItemBonuses(){
  const host=el('editItemBonuses');host.replaceChildren();
  const bonuses=itemWorking?.base??{};
- const title=itemWorking?.slot==='tytul',labels=creatorBonuses(title);
+ const labels=creatorBonuses();
  for(const [key,value] of Object.entries(bonuses)){
   const row=document.createElement('div');row.className='bar';
-  const label=document.createElement('label');label.textContent=(bonusName(key,title)??'⚠ Nie działa w grze')+' ['+key+']';
+  const label=document.createElement('label');label.textContent=(bonusName(key)??'⚠ Nie działa w grze')+' ['+key+']';
   const input=document.createElement('input');input.type='number';input.step='any';input.value=value;input.oninput=()=>{itemWorking.base[key]=input.valueAsNumber;itemChanged();};
   const remove=document.createElement('button');remove.type='button';remove.textContent='Usuń';remove.onclick=()=>{delete itemWorking.base[key];renderItemBonuses();itemChanged();};
   label.append(input);row.append(label,remove);host.append(row);
@@ -744,7 +744,6 @@ for(const [id,key] of [['editItemName','name'],['editItemSlot','slot'],['editIte
  if(!itemWorking)return;const input=el(id);const value=key==='stackable'?input.value==='true':key==='requiredLevel'?input.valueAsNumber:input.value;
  if(!value&&['requiredRace','image','description'].includes(key))delete itemWorking[key];else itemWorking[key]=value;
  if(!isEquipmentSlot(itemWorking.slot)||itemWorking.stackable)delete itemWorking.category;
- if(key==='slot')renderItemBonuses();
  itemChanged();
 };
 el('editItemRace').onchange=()=>{
@@ -835,7 +834,7 @@ el('itemPreviewRun').onclick=()=>void run(async()=>{
  const table=document.createElement('table');table.style.width='100%';const header=table.createTHead().insertRow();
  for(const label of ['Bonus','Bazowo','Po przeliczeniu']){const cell=document.createElement('th');cell.textContent=label;header.append(cell);}
  const tbody=table.createTBody(),keys=[...new Set([...Object.keys(result.base),...Object.keys(result.resolved)])];
- for(const key of keys){const row=tbody.insertRow();for(const value of [bonusName(key,itemWorking?.slot==='tytul')??key,result.base[key]??0,result.resolved[key]??0])row.insertCell().textContent=displayNumber(value);}
+ for(const key of keys){const row=tbody.insertRow();for(const value of [bonusName(key)??key,result.base[key]??0,result.resolved[key]??0])row.insertCell().textContent=displayNumber(value);}
  host.append(table);
 });
 

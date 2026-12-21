@@ -22,6 +22,11 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-21 — Claude — siła, szybkość, wytrzymałość i inteligencja działają na sprzęcie (decyzja właściciela)
+- Gałąź i commit: task/bonusy-dymek, commit z tym wpisem; niescalone, niewypchnięte.
+- Świadome odejście od main: pojedyncze atrybuty z przedmiotu dochodzą do statystyk (wcześniej tylko z tytułu). „ki” na sprzęcie nadal znaczy maks. KI. Dopiski „działa tylko w tytule” z wpisu niżej są nieaktualne.
+- Sprawdzone: 650/650 testów (zmieniony test w player-snapshot.test.mjs).
+
 ## 2026-12-21 — Claude — niedziałające bonusy przedmiotów: nie usuwać, tylko naprawić (decyzja właściciela)
 - Gałąź i commit: task/bonusy-dymek, commit z tym wpisem; niescalone, niewypchnięte. Lokalna gra przebudowana.
 - Zasada od właściciela: niedziałającego bonusu nie usuwamy; naprawiamy albo pytamy. Lista „usunięte” z wpisu niżej jest nieaktualna.

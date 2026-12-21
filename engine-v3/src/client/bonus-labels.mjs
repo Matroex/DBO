@@ -23,6 +23,7 @@ const pct={
 // Czekają na mechanikę: kreator je proponuje z dopiskiem, dymek ich nie pokazuje. Po dodaniu mechaniki przenieść do pct.
 const pending={combineChancePct:'Szansa na połączenie przedmiotu',runeChancePct:'Szansa na osadzenie runy',adventureChancePct:'Szansa na ukończenie przygody'};
 const flat={
+ strength:'Siła',speed:'Szybkość',endurance:'Wytrzymałość',intelligence:'Inteligencja',
  attackPair:'Para ataku (PvM–PvP)',essenceAttackPair:'Para ataku esencji (PvM–PvP)',
  attack:'Atak',attackMin:'Atak minimalny',attackMax:'Atak maksymalny',attackRange:'Zakres ataku',pvpAttack:'Atak PvP',
  techniqueAttack:'Atak technik',techniqueAttackMin:'Atak technik PvM',techniqueAttackMax:'Atak technik PvP',
@@ -33,8 +34,6 @@ const flat={
 for(const [r,[against,from]] of Object.entries({earthling:['Ziemianinowi','Ziemianina'],namekian:['Nameczaninowi','Nameczanina'],frostDemon:['Demonowi Mrozu','Demona Mrozu'],majin:['Majinowi','Majina']})){
  pct['raceDamage_'+r]='Obrażenia przeciwko '+against;pct['fixed_raceDamage_'+r]='Obrażenia przeciwko '+against+' (stałe)';pct['raceReduction_'+r]='Redukcja obrażeń od '+from;
 }
-// Pojedyncze atrybuty dają tylko tytuły; na sprzęcie się nie liczą (jak w main).
-const titleOnly={strength:'Siła',speed:'Szybkość',endurance:'Wytrzymałość',intelligence:'Inteligencja'};
 // Inne nazwy tego samego bonusu: z jednego przedmiotu liczy się tylko pierwsza obecna.
 const aliasGroups=[
  ['hp','maxHp','health'],['kiPoints','maxKi','maxMp','mana','ki'],['hpPct','maxHpPct'],['kiPct','maxKiPct'],
@@ -47,24 +46,22 @@ const known=key=>Object.hasOwn(pct,key)||Object.hasOwn(flat,key);
 const canonical=key=>known(key)?key:aliasGroups.find(g=>g.includes(key))?.find(known)??key;
 const minus=new Set(['merchantDiscountPct','bossRespawnMinutes','upgradeMaterialDiscount','enemyStatsReductionPct','enemyStrengthReductionPct','enemySpeedReductionPct','enemyEnduranceReductionPct','enemyIntelligenceReductionPct']);
 
-function definition(key,title){
+function definition(key){
  const k=canonical(key);
  if(Object.hasOwn(pct,k))return [pct[k],'%'];
  if(Object.hasOwn(flat,k))return [flat[k],k==='bossRespawnMinutes'?' min':''];
- if(title&&Object.hasOwn(titleOnly,k))return [titleOnly[k],''];
  return null;
 }
 // Nazwa na liście i przy polu w kreatorze; procentowe mają „%”. Nieznany klucz: null.
-export function bonusName(key,title=false){
- if(!title&&Object.hasOwn(titleOnly,key))return titleOnly[key]+' — działa tylko w tytule';
+export function bonusName(key){
  if(Object.hasOwn(pending,key))return pending[key]+' (%) — jeszcze nie działa';
- const d=definition(key,title);
+ const d=definition(key);
  return d?d[0]+(d[1]==='%'?' (%)':''):null;
 }
-export const creatorBonuses=(title=false)=>Object.fromEntries([...Object.keys(flat),...Object.keys(titleOnly),...Object.keys(pct),...Object.keys(pending)].map(k=>[k,bonusName(k,title)]));
+export const creatorBonuses=()=>Object.fromEntries([...Object.keys(flat),...Object.keys(pct),...Object.keys(pending)].map(k=>[k,bonusName(k)]));
 
 // Linie dymka z bonusami przedmiotu (bez bonusów z dodań). skip: klucze pokazane już inaczej (znaki).
-export function baseBonusLines(stats,format,{title=false,skip=[]}={}){
+export function baseBonusLines(stats,format,{skip=[]}={}){
  const lines=[],n=k=>Number(stats[k])||0,used=new Set(skip);
  for(const [min,max,label] of [['attackMin','attackMax','Wartość ataku'],['techniqueAttackMin','techniqueAttackMax','Wartość ataku technik']]){
   if(used.has(min)||used.has(max)||!n(min)&&!n(max))continue;
@@ -72,7 +69,7 @@ export function baseBonusLines(stats,format,{title=false,skip=[]}={}){
  }
  for(const group of aliasGroups)for(const key of group.filter(k=>Object.hasOwn(stats,k)).slice(1))used.add(key);
  for(const [key,raw] of Object.entries(stats)){
-  const value=Number(raw),d=definition(key,title);
+  const value=Number(raw),d=definition(key);
   if(!d||!value||used.has(key))continue;
   // Para ataku: druga liczba to wartość w PvP, jak w bonusie z planów.
   if(key==='attackPair'||key==='essenceAttackPair'){lines.push('Wartość ataku (PvM–PvP) +'+format(value)+'–'+format(key==='attackPair'?Math.ceil(value/2):value));continue;}
