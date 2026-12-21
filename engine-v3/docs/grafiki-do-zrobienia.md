@@ -1,6 +1,6 @@
-# Grafiki do zrobienia (tymczasowe zamienniki w kreatorze map)
+# Grafiki kreatora map
 
-Poniższe pliki są **tymczasowymi** grafikami wygenerowanymi skryptem `engine-v3/tools/generate-editor-placeholders.mjs` (proste, ale rozpoznawalne kształty i kolory). Docelowe grafiki ma narysować ChatGPT. Wystarczy podmienić każdy plik **pod tą samą nazwą i w tym samym rozmiarze** (PNG z przezroczystym tłem); kod, katalog w kreatorze ani mapy nie wymagają żadnych zmian.
+Katalog zawiera docelowe pliki PNG. Zachowujemy historyczne ścieżki i rozmiary, aby obiekty na zapisanych mapach pozostawały na miejscu. Opcja --force zastępuje ilustracje prostymi figurami.
 
 Zasady dla wszystkich plików:
 - Format PNG z przezroczystym tłem, rozmiar dokładnie jak w tabeli (px). Jeśli docelowa grafika ma inne proporcje, trzeba też poprawić `width` i `height` w `engine-v3/public/world-editor-extra.mjs`.

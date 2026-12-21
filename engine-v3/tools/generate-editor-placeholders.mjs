@@ -277,7 +277,7 @@ const slug=s=>s.toLowerCase().replace(/[ąćęłńóśźż]/g,ch=>({ą:'a',ć:'c
 fighters.forEach((f,i)=>{
  const rel=ART+'/npc/'+slug(f.name)+'.png',s=f.spec;
  const made=put(rel,()=>fig(i));
- catalog.npcs.push({key:'ph-npc-'+slug(f.name),name:f.name,series:'Nowi wojownicy (tymczasowe)',art:rel,width:34,height:49});
+ catalog.npcs.push({key:'ph-npc-'+slug(f.name),name:f.name,series:'Nowi wojownicy',art:rel,width:34,height:49});
  const accessories=s.acc.map(a=>accPL[a]);
  list.push({rel,w:34,h:49,name:f.name,section:'Postacie NPC (kreator map → NPC)',made,
   desc:'Postać w pikselartowym stylu istniejących NPC, stojąca przodem: '+skinPL[s.sk]+', '+hairPL[s.hs]+(s.hs==='bald'||s.hs==='helmet'?'':' w kolorze '+colourPL[s.hc])+', '+outfitPL[s.o]+' ('+colourPL[s.c1]+' z dodatkiem koloru '+colourPL[s.c2]+')'+(accessories.length?', '+accessories.join(', '):'')+'. Wygląd w stylu wojowników z mangi o sztukach walki, ale oryginalny.'});
@@ -292,16 +292,14 @@ for(const g of groups){
   forward.forEach((m,i)=>c.blit(fig(m),i*26,rows>1?14:0));
   return c;
  });
- catalog.npcs.push({key:'ph-grupa-'+g.key.replace(/^grupa-/,''),name:g.name,series:'Grupy ludzi (tymczasowe)',art:rel,width:w,height:h});
+ catalog.npcs.push({key:'ph-grupa-'+g.key.replace(/^grupa-/,''),name:g.name,series:'Grupy ludzi',art:rel,width:w,height:h});
  list.push({rel,w,h,name:g.name,desc:g.desc+' Jedna grafika z całą grupą (przezroczyste tło, nogi kończą się przy dolnej krawędzi).',section:'Grupy ludzi (kreator map → NPC)',made});
 }
 writeFileSync(join(root,'public/world-editor-extra.mjs'),
- '// Wygenerowane przez tools/generate-editor-placeholders.mjs. Grafiki są tymczasowe (patrz docs/grafiki-do-zrobienia.md);\n// po podmianie plików PNG (te same nazwy i rozmiary) ten katalog zostaje bez zmian.\n'+
+ '// Wygenerowane przez tools/generate-editor-placeholders.mjs. Katalog grafik opisano w docs/grafiki-do-zrobienia.md.\n// po podmianie plików PNG (te same nazwy i rozmiary) ten katalog zostaje bez zmian.\n'+
  'export const extraProps='+JSON.stringify(catalog.props)+';\nexport const extraNpcs='+JSON.stringify(catalog.npcs)+';\n');
 const sections=[...new Set(list.map(l=>l.section))];
-let md='# Grafiki do zrobienia (tymczasowe zamienniki w kreatorze map)\n\n'+
-'Poniższe pliki są **tymczasowymi** grafikami wygenerowanymi skryptem `engine-v3/tools/generate-editor-placeholders.mjs` (proste, ale rozpoznawalne kształty i kolory). '+
-'Docelowe grafiki ma narysować ChatGPT. Wystarczy podmienić każdy plik **pod tą samą nazwą i w tym samym rozmiarze** (PNG z przezroczystym tłem); kod, katalog w kreatorze ani mapy nie wymagają żadnych zmian.\n\n'+
+let md='# Grafiki kreatora map\n\nKatalog zawiera docelowe pliki PNG. Zachowujemy historyczne ścieżki i rozmiary, aby obiekty na zapisanych mapach pozostawały na miejscu. Opcja --force zastępuje ilustracje prostymi figurami.\n\n'+
 'Zasady dla wszystkich plików:\n- Format PNG z przezroczystym tłem, rozmiar dokładnie jak w tabeli (px). Jeśli docelowa grafika ma inne proporcje, trzeba też poprawić `width` i `height` w `engine-v3/public/world-editor-extra.mjs`.\n'+
 '- Obiekty w stylu istniejących obiektów kreatora (`assets/ui/map-editor/v46/`, `realm/`, `sagi/`): malarski pixel-art, widok z góry-przodu, miękkie cieniowanie, ciemniejsza krawędź.\n'+
 '- Postacie w stylu istniejących NPC (`assets/ui/map-editor/npc/`): 34 × 49 px, pikselart, stoją przodem, stopy przy dolnej krawędzi.\n'+

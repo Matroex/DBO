@@ -22,6 +22,15 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-21 — ChatGPT — Dzwoneczek Mistrza Popo i grafiki kreatora
+- Enginev3. Razem ze 100 grafikami kreatora dodano docelową ikonę dzwonek-mistrza-popo.png i wersję WebP. Nazwa, zadania i drop bez zmian.
+- 54 testy edytora i zadań zaliczone. Potwierdzono przypisanie w lokalnej bazie i zgodność PNG oraz WebP z odpowiedziami serwera.
+
+## 2026-12-21 — ChatGPT — grafiki kreatora map
+- Enginev3, lokalnie w scal, niezatwierdzone w Git. Podmieniono 100 PNG w assets/ui/map-editor/placeholders (60 NPC, 8 grup, 32 obiekty). Dotychczasowe ścieżki, klucze i wymiary są potrzebne zapisanym mapom.
+- Zaktualizowano world-editor-extra.mjs, generator i docs/grafiki-do-zrobienia.md. Nie używać --force, bo zastąpi ilustracje figurami.
+- Lokalna gra przebudowana bez migracji. Sprawdzono przezroczystość, wymiary, zgodność 100/100 plików na obu trasach HTTP i 21 testów edytora. Bez publikacji online.
+
 ## 2026-12-21 — Claude — Sklep Premium zamyka się kliknięciem w tło
 - Commit z tym wpisem, scalony do Enginev3 (lokalnie). Sprawdzone w przeglądarce: środek i ramka nie zamykają, przeciągnięcie ze środka też nie, klik w tło zamyka. Serwer online bez zmian.
 
