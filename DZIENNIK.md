@@ -22,6 +22,10 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-21 — Claude — scalenie [26] do Enginev3
+- Gałąź: Enginev3 (lokalnie, niewypchnięte), 2959cb6 (task/zloto-mobow-26).
+- Sprawdzone: npm test 690/690 po scaleniu. Lokalna gra przebudowana z C:\Users\mateu\dbo-wt\scal. Serwer online bez zmian.
+
 ## 2026-12-21 — ChatGPT — Ikony szybkiego użycia nad mapą
 - Gałąź i commit: codex/quick-slot-art, commit z tym wpisem.
 - Dodano zatwierdzone PNG A1 (Chmurka), B2 (Kaioken), A3 (SSJ) w assets/ui/quick-slots. Bez zmian mechaniki i odblokowań.
