@@ -3,7 +3,7 @@ import type {TechniqueRules} from './techniques.js';
 import {resolveTurn,legacyActiveSkillRules,validateActiveSkillRules,type ActiveSkillRules,type Fighter,type Move,type TurnEvent} from './turn.js';
 export interface DuelRules {maxRounds:number}
 interface Opening {attributes:number[];all:number;best:number;attack:number;armor:number;hp:number;ki:number}
-export interface DuelParticipant {opening?:Opening;fighter:Fighter;moves:readonly Move[];enemyStatsReductionPct:number}
+export interface DuelParticipant {frozen?:DuelParticipant;opening?:Opening;fighter:Fighter;moves:readonly Move[];enemyStatsReductionPct:number}
 const vitals=(fighter:Fighter)=>({hp:fighter.hp,ki:fighter.ki});
 type DuelVitals={player:ReturnType<typeof vitals>;enemy:ReturnType<typeof vitals>};
 export interface DuelLog {round:number;side:'player'|'enemy';events:TurnEvent[];vitals:DuelVitals}
@@ -32,10 +32,25 @@ function startFighter(side:DuelParticipant,mode:string,random:()=>number){
   intelligence:double(3)?2*f.intelligence:f.intelligence,
   kiStat:double(4)?2*f.kiStat:f.kiStat,ki:double(4)?o.ki:f.ki};
 }
+function prepare(side:DuelParticipant,enemy:DuelParticipant,mode:string,random:()=>number){
+ if(mode!=='pvp')return weaken(side.fighter,enemy.enemyStatsReductionPct);
+ const roll=(n=0)=>n>0&&random()*100<n;
+ const frozen=roll(side.fighter.freezePct);
+ const f=weaken(startFighter(frozen?side.frozen??side:side,mode,random),frozen?0:enemy.enemyStatsReductionPct);
+ if(roll(f.agilityPct))f.incomingCount=0;
+ if(roll(f.healthBlessingPct))f.hp*=2;
+ if(frozen)return {...f,frozen:true};
+ const foe=enemy.fighter;
+ if(roll(foe.drainBonusHpPct))f.hp-=Math.max(0,f.hp-(f.baseHp??f.hp))/2;
+ if(roll(foe.drainBonusKiPct))f.ki-=Math.max(0,f.ki-(f.baseKi??f.ki))/2;
+ if(foe.enemyCurrentHpPct&&f.hp>0)f.hp=Math.max(1,f.hp*(1-foe.enemyCurrentHpPct/100));
+ if(foe.enemyDefensePct)f.armor*=Math.max(0,1-foe.enemyDefensePct/100);
+ return f;
+}
 export function simulateDuel(r:CombatRules,t:TechniqueRules,rules:DuelRules,player:DuelParticipant,enemy:DuelParticipant,mode:'pvm'|'pvp',random:()=>number,active:ActiveSkillRules=legacyActiveSkillRules){
  active=validateActiveSkillRules(active);
  const maxRounds=validateDuelRules(rules).maxRounds;
- let p=weaken(startFighter(player,mode,random),enemy.enemyStatsReductionPct),e=weaken(startFighter(enemy,mode,random),player.enemyStatsReductionPct);
+ let p=prepare(player,enemy,mode,random),e=prepare(enemy,player,mode,random);
  const order:('player'|'enemy')[]=p.speed>=e.speed?['player','enemy']:['enemy','player'];
  const log:DuelLog[]=[];
  const frame=():DuelVitals=>({player:vitals(p),enemy:vitals(e)});

@@ -216,7 +216,7 @@ function openWorldQuest(id){
 }
 const worldBossPage=initWorldBossPage({api,characterId:id,openWorld:()=>showPage('world','Mapa świata'),claimed:()=>void run(refresh,true),
  travel:mapId=>{showPage('fast-travel','Szybka podróż');if(currentPage==='fast-travel')travelPanel.start(mapId);}});
-function showPage(page,label){
+function showPage(page,label,redraw=false){
  if(currentPage==='smith'&&smithLocked()&&(page!==currentPage||label!==currentLabel)){ $('gameStatus').textContent='Najpierw zakończ lub odzyskaj wynik operacji kowalskiej.';return; }
  if(page==='stats'&&currentPage!==page)void refreshBonuses();
  if(page!=='inventory')capsuleWindow.close();
@@ -239,7 +239,8 @@ function showPage(page,label){
  if(page==='profile')void refreshOwnProfile();
  if(page==='world-bosses')queueMicrotask(()=>worldBossPage.show());
  if(page==='settings'){void refreshTitles();$('renameName').value='';$('renameMessage').textContent=$('renameCost').textContent='';if(!document.querySelector('[data-settings-panel=account]').hidden)void refreshRename();}
- if((page==='combat'||page==='techniques')&&view)queueMicrotask(()=>{if(id())void run(loadCombatAndTechniques,true);});
+ // Przerysowanie ekranu (redraw) nie jest wejściem w zakładkę: bez tego pobieranie zapętlało się z render().
+ if((page==='combat'||page==='techniques')&&view&&(!redraw||!layout))queueMicrotask(()=>{if(id())void loadCombatAndTechniques().then(()=>render(),e=>{$('status').textContent='Błąd: '+e.message;});}); // bez run(): odświeżanie nie może połykać kliknięć PvM/PvP
  updateRailSelection();
 }
 const worldButton=document.createElement('button');
@@ -1691,7 +1692,7 @@ function renderHud(navigate=true){
  const formatExp=value=>BigInt(value??0).toLocaleString('pl-PL');
  $('expText').textContent=progression?.capped?'Maksymalny poziom ('+progression.maxLevel+')':
   formatExp(earned)+' / '+formatExp(needed)+' EXP · Brakuje '+formatExp(progression?.remaining)+' EXP';
- if(navigate)showPage(currentPage,currentLabel);
+ if(navigate)showPage(currentPage,currentLabel,true);
 }
 function render(){
  if(quietRun)return; // cicha akcja ekwipunku: bez wygaszania przycisków w trakcie
@@ -3851,11 +3852,11 @@ for(const button of document.querySelectorAll('[data-layout-mode]'))button.oncli
 };
 $('techniqueRefresh').onclick=()=>run(loadCombatAndTechniques,true);
 async function loadCombatAndTechniques(){
- const character=id(),mode=$('layoutMode').value;
+ const character=id(),mode=$('layoutMode').value,before=layout;
  const [data,catalog]=await Promise.all([api.combatLayout(character,mode),api.techniques(character)]);
- if(id()!==character)return;
+ if(id()!==character||$('layoutMode').value!==mode)return;
  const unsaved=layout?.dirty&&layout.character===character&&layout.mode===mode?layout.moves:null;
- acceptLayout(data,character,mode);if(unsaved)Object.assign(layout,{moves:unsaved,dirty:true});techniqueCatalog={character,revisionId:catalog.revisionId,techniques:catalog.techniques,transformations:catalog.transformations??[],particles:catalog.particles??[]};
+ if(layout===before){acceptLayout(data,character,mode);if(unsaved)Object.assign(layout,{moves:unsaved,dirty:true});}techniqueCatalog={character,revisionId:catalog.revisionId,techniques:catalog.techniques,transformations:catalog.transformations??[],particles:catalog.particles??[]};
 }
 function saveCombatMoves(previous=null){
  return run(async()=>{

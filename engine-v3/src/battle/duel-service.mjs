@@ -21,6 +21,11 @@ export async function resolveRecordedDuel(pool,{characterId,revisionId,mode,play
  const participants=presetParticipants??(competitive?await loadCompetitiveParticipants(pool,{characterId,enemyCharacterId,revisionId}):{player:{...player,moves:await loadDuelTechniqueMoves(pool,characterId,revisionId,player.moves)},enemy});
  const {player:verifiedPlayer,enemy:verifiedEnemy}=participants;
  const result=simulateDuel(validateCombatRules(config.hit),validateTechniqueRules(config.techniques),validateDuelRules(config.duel),verifiedPlayer,verifiedEnemy,competitive?'pvp':'pvm',random,validateActiveSkillRules(config.active_skills??legacyActiveSkillRules));
+ if(mode==='pvp'&&!presetParticipants&&result.outcome!=='draw'){
+  const [winner,loser]=result.outcome==='win'?[result.player,result.enemy]:[result.enemy,result.player];
+  if(winner.doubleWinPct>0&&random()*100<winner.doubleWinPct)result.doubleWin=true;
+  if(loser.shadowPct>0&&random()*100<loser.shadowPct)result.shadow=true;
+ }
  const battleId=await recordBattle(pool,{characterId,revisionId,mode,outcome:result.outcome,rounds:result.rounds,result});
  // Medale: obrażenia zadane i przyjęte w PvP (turnieje się nie liczą); przyjęte tylko gdy nie poległeś.
  if(mode==='pvp'&&!presetParticipants){

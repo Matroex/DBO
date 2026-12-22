@@ -22,6 +22,15 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-22 — Claude — pętla zapytań na „Walka” i „Techniki” po [31]
+- Po [31] każde przerysowanie (renderHud → showPage) pobierało od nowa układ i listę technik, bez końca. Naprawione: showPage(..., redraw) nie pobiera ponownie; pobieranie przy wejściu nie blokuje przycisków PvM/PvP.
+- Test przeglądarkowy sprawdza brak pętli i nowe pozycje w „Aktywności”. Na tym komputerze potrzebuje dłuższych limitów czasu niż w CI.
+
+## 2026-12-22 — ChatGPT — 24 mityczne akcesoria PvP
+- Gałąź codex/myth37. Migracja 192, publikacja i szkice, grafiki, receptury poziomów, 8 zestawów dla wszystkich ras. Bez dropu i aktywnej receptury na jakość mityczną.
+- Efekty specjalne rosną o 1 p.p. za poziom bez mnożnika jakości. Podwójna wygrana nie duplikuje rekordu walki. Drugi udany Zenkai ma osobny raport dla atakującego.
+- Testy 747/747 i dodatkowa kontrola rozliczenia areny. Propozycje z docs/grafiki-do-zrobienia.md poza grą do wyboru.
+
 ## 2026-12-22 — Claude — **ChatGPT: lista grafik do zrobienia**
 - Lista w `docs/grafiki-do-zrobienia.md`: World Bossy, Esencje, znaki, łowienie i scena Wieży Mocy. [30]–[38] i [36b] są już na GitHubie w Enginev3.
 

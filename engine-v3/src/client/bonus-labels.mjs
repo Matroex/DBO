@@ -1,7 +1,18 @@
 // Bonusy przedmiotu: wspólne nazwy dla dymka i kreatora.
 // Klucza spoza tej tabeli gra nie czyta, więc dymek go nie pokazuje.
 const pct={
- mythKiPct:'KI',doubleAttackPct:'Szansa na dodatkowy atak podstawowy',doubleStrongestPct:'Szansa na podwojenie najsilniejszej statystyki na początku walki',
+ mythKiPct:'KI',doubleWinPct:'Podwójna wygrana PvP',
+    enemyCurrentHpPct:'Redukcja bieżącego HP wroga',
+    enemyDefensePct:'Redukcja obrony wroga',
+    drainBonusHpPct:'Szansa na wyniszczenie dodatkowego HP (−50%)',
+    drainBonusKiPct:'Szansa na wyniszczenie dodatkowego KI (−50%)',
+    criticalDefensePct:'Krytyczna obrona (−25% pierwszego trafienia)',
+    criticalAttackPct:'Krytyczny atak (pomija redukcje po obronie)',
+    agilityPct:'Zwinność (unik co 5. ataku)',
+    healthBlessingPct:'Błogosławieństwo zdrowia (×2 HP)',
+    freezePct:'Zmrożenie (ochrona statystyk)',
+    shadowPct:'Walka z cieniem (ochrona chwały)',
+    doubleAttackPct:'Szansa na dodatkowy atak podstawowy',doubleStrongestPct:'Szansa na podwojenie najsilniejszej statystyki na początku walki',
  kiPiercePct:'Przebicie KI',destructionPct:'Szansa na zniszczenie (−10% obrażeń wroga do końca walki)',angelDodgePct:'Szansa na anielski unik (2 tury)',
  doubleAllPct:'Szansa na podwojenie wszystkich statystyk na początku walki',bleedResistance:'Odporność na krwawienie',techniqueCriticalReductionPct:'Redukcja obrażeń krytycznych technik',
  allStatsPct:'Wszystkie statystyki',strengthPct:'Siła',speedPct:'Szybkość',endurancePct:'Wytrzymałość',intelligencePct:'Inteligencja',kiPct:'KI',

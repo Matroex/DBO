@@ -13,7 +13,7 @@ export async function settleArenaFame(c,{characterId,enemyCharacterId,battleId,o
  if(characterId===enemyCharacterId)throw Error('invalid_duel_opponent');
  const locked=await c.query('SELECT id FROM characters WHERE id=ANY($1::uuid[]) ORDER BY id FOR UPDATE',[[characterId,enemyCharacterId]]);
  if(locked.rowCount!==2)throw Error('not_found');
- const {rows:[battle]}=await c.query("SELECT outcome FROM battle_records WHERE id=$1 AND character_id=$2 AND mode='pvp'",[battleId,characterId]);
+ const {rows:[battle]}=await c.query("SELECT outcome,result->>'doubleWin' AS doubled,result->>'shadow' AS shadow FROM battle_records WHERE id=$1 AND character_id=$2 AND mode='pvp'",[battleId,characterId]);
  if(!battle||battle.outcome!==outcome)throw Error('invalid_arena_result');
  const {rows:[settled]}=await c.query('SELECT character_id,opponent_id,player_fame_delta::text,opponent_fame_delta::text FROM arena_matches WHERE battle_id=$1',[battleId]);
  if(settled){
@@ -24,6 +24,9 @@ export async function settleArenaFame(c,{characterId,enemyCharacterId,battleId,o
  if(prior.n)throw Error('arena_settlement_incomplete');
  const a=await readDashboardMetrics(c,characterId),b=await readDashboardMetrics(c,enemyCharacterId);
  const changes=arenaFameChange(BigInt(a.fame),BigInt(b.fame),outcome,gloryBonus,rules);
+ const winner=outcome==='win'?'player':'opponent',loser=outcome==='win'?'opponent':'player';
+ if(battle.doubled==='true'&&changes[winner]>0n)changes[winner]*=2n;
+ if(battle.shadow==='true'&&changes[loser]<0n)changes[loser]=0n;
  if(changes.player!==0n)await changeDashboardMetric(c,{characterId,metric:'fame',delta:changes.player,operationId:battleId});
  if(changes.opponent!==0n)await changeDashboardMetric(c,{characterId:enemyCharacterId,metric:'fame',delta:changes.opponent,operationId:battleId});
  return {player:changes.player.toString(),opponent:changes.opponent.toString()};

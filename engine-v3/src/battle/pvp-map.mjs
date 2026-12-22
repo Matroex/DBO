@@ -61,15 +61,15 @@ export async function fightOnMap(pool,accountId,characterId,{opponentId,operatio
   for(const row of locked.rows)await settleSpiritJob(c,row.id);
   const battle=await resolveRecordedDuel(c,{characterId,revisionId:revision.id,mode:'pvp',enemyCharacterId:opponentId,reportLabel:'Pojedynek PvP',skipReport:true,frag:!!war});
   const outcome=battle.outcome;
-  if(outcome==='win'){await recordHunterProgress(c,{characterId,type:'pvp'});await addMedalProgress(c,characterId,'pvp_wins');}
+  if(outcome==='win')for(let win=0;win<(battle.doubleWin?2:1);win++){await recordHunterProgress(c,{characterId,type:'pvp'});await addMedalProgress(c,characterId,'pvp_wins');}
   let zenkai=null,score=null;
   if(war&&outcome!=='draw'){
-   const winner=outcome==='win'?me:them;
-   ({rows:[score]}=await c.query('UPDATE guild_wars SET score_a=score_a+$2,score_b=score_b+$3 WHERE id=$1 RETURNING score_a,score_b',[war.id,winner.guild_id===war.guild_a?1:0,winner.guild_id===war.guild_b?1:0]));
-   if(random()<pvpRules.zenkaiChancePct){
+   const winner=outcome==='win'?me:them,wins=battle.doubleWin?2:1;
+   ({rows:[score]}=await c.query('UPDATE guild_wars SET score_a=score_a+$2,score_b=score_b+$3 WHERE id=$1 RETURNING score_a,score_b',[war.id,winner.guild_id===war.guild_a?wins:0,winner.guild_id===war.guild_b?wins:0]));
+   for(let i=0;i<wins;i++)if(random()<pvpRules.zenkaiChancePct){
     const stat=zenkaiStats[randomInt(0,zenkaiStats.length)],gearPct=(await Promise.all(['main','pvp'].map(set=>rolledBonuses(c,winner.id,revision.id,set,['zenkaiBoostPct'])))).reduce((sum,b)=>sum+(b.zenkaiBoostPct??0),0),amount=Math.floor(winner.level*pvpRules.zenkaiPerLevel*(1+((await loadGuildBonuses(c,winner.id)).hq.zenkaiPct+gearPct)/100));
     await c.query('INSERT INTO character_stats(character_id,stat_id,value) VALUES($1,$2,$3) ON CONFLICT(character_id,stat_id) DO UPDATE SET value=character_stats.value+$3',[winner.id,stat,amount]);
-    zenkai={characterId:winner.id,stat,amount};
+    if(zenkai)zenkai.second={stat,amount};else zenkai={characterId:winner.id,stat,amount};
    }
   }
   // Remis nie zmienia punktów, ale komunikat o wojnie ma pokazać aktualny wynik.
@@ -78,8 +78,9 @@ export async function fightOnMap(pool,accountId,characterId,{opponentId,operatio
   // Raporty (klik odtwarza walkę): obrońca dostaje je zawsze, bo nic nie klikał; atakujący tylko po przegranej.
   const participants=await battleParticipants(c,{characterId,enemyCharacterId:opponentId});
   const defenderResult={win:'loss',loss:'win',draw:'draw'}[outcome],words={win:'wygrana',loss:'porażka',draw:'remis'};
-  const boost=zenkai&&zenkai.characterId===opponentId?'\nZenkai Boost: +'+zenkai.amount+' '+statNames[zenkai.stat]+'.':'';
+  const boost=zenkai&&zenkai.characterId===opponentId?'\nZenkai Boost: +'+zenkai.amount+' '+statNames[zenkai.stat]+'.'+(zenkai.second?' Drugi Zenkai Boost: +'+zenkai.second.amount+' '+statNames[zenkai.second.stat]+'.':''):'';
   await deliverMail(c,{recipientId:opponentId,senderLabel:'Raport',kind:'report',subject:('Pojedynek PvP: '+words[defenderResult]+' z '+me.name).slice(0,200),body:'Kliknij raport, aby zobaczyć przebieg walki.'+boost,action:battleAction(battle.battleId,participants,{role:'defense',result:defenderResult})});
+  if(outcome==='win'&&zenkai?.second)await deliverMail(c,{recipientId:characterId,senderLabel:'Raport',kind:'report',subject:'Podwójna wygrana PvP',body:'Drugi Zenkai Boost: +'+zenkai.second.amount+' '+statNames[zenkai.second.stat]+'.',action:battleAction(battle.battleId,participants,{role:null,result:outcome})});
   if(outcome==='loss')await deliverMail(c,{recipientId:characterId,senderLabel:'Raport',kind:'report',subject:('Pojedynek PvP: porażka z '+them.name).slice(0,200),body:'Kliknij raport, aby zobaczyć przebieg walki.',action:battleAction(battle.battleId,participants,{role:'attack',result:'loss'})});
   await c.query('COMMIT');
   const mineIsA=war?.guild_a===me.guild_id;

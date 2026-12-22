@@ -13,6 +13,8 @@ export function validateActiveSkillRules(input:unknown):ActiveSkillRules{
  return {...data} as ActiveSkillRules;
 }
 export interface Fighter {
+ doubleWinPct?:number;enemyCurrentHpPct?:number;enemyDefensePct?:number;drainBonusHpPct?:number;drainBonusKiPct?:number;criticalDefensePct?:number;criticalAttackPct?:number;agilityPct?:number;healthBlessingPct?:number;freezePct?:number;shadowPct?:number;
+ baseHp?:number;baseKi?:number;frozen?:boolean;incomingCount?:number;firstHitTaken?:boolean;
  // Display-only sum of attributes; never used by hit or technique formulas.
  power?:number|null;
  doubleAttackPct?:number;kiPiercePct?:number;destructionPct?:number;destroyed?:boolean;
@@ -59,15 +61,19 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  const factors=shotFactors(shot?.id,shot?.shots);
  // Jeden rzut na atak, również przy siedmiu pociskach Działa KI.
  if(mode==='pvp'){
+  if(d.incomingCount!==undefined && ++d.incomingCount%5===0){events.push({kind:'dodge'});continue;}
   if((d.protectedUntil??0)<round&&roll(d.angelDodgePct??0))d.protectedUntil=round+1;
   if((d.protectedUntil??0)>=round){events.push({kind:'angelDodge'});continue;}
  }
  for(const factor of factors){
  if(d.hp<=0)break;
- const result=resolveHit(r,{...(shot?a.technique:a.normal),attack:attack*factor,armor:d.armor,attackerSpeed:a.speed,defenderSpeed:d.speed,technique:!!shot,intelligenceReduction:shot?Math.max(0,intelligenceReduction(t,d.intelligence,a.intelligence)-(mode==='pvp'?(a.kiPiercePct??0)/100:0)):0,guardReduction:d.guardTurns>0?d.guardReduction:0,forcedCriticalMultiplier:!basicExtra&&move.kind==='kiStrike'&&move.rank>0?active.kiStrikeBasePct/100+(move.rank-1)*active.kiStrikePerRankPct/100:0},random);
+ const result=resolveHit(r,{...(shot?a.technique:a.normal),attack:attack*factor,
+  bypassPct:mode==='pvp'?a.criticalAttackPct??0:0,
+  firstDefensePct:mode==='pvp'&&!d.firstHitTaken?d.criticalDefensePct??0:0,armor:d.armor,attackerSpeed:a.speed,defenderSpeed:d.speed,technique:!!shot,intelligenceReduction:shot?Math.max(0,intelligenceReduction(t,d.intelligence,a.intelligence)-(mode==='pvp'?(a.kiPiercePct??0)/100:0)):0,guardReduction:d.guardTurns>0?d.guardReduction:0,forcedCriticalMultiplier:!basicExtra&&move.kind==='kiStrike'&&move.rank>0?active.kiStrikeBasePct/100+(move.rank-1)*active.kiStrikePerRankPct/100:0},random);
  if(result.dodged){events.push({kind:'dodge'});continue;}
+ if(mode==='pvp'&&d.criticalDefensePct)d.firstHitTaken=true;
  const damage=Math.min(d.hp,result.damage*(mode==='pvp'&&a.destroyed ? 0.9:1));d.hp-=damage;events.push({kind:shot?'technique':'hit',damage,critical:result.critical});
- if(mode==='pvp'&&damage>0&&d.hp>0&&!d.destroyed&&roll(a.destructionPct??0)){
+ if(mode==='pvp'&&damage>0&&d.hp>0&&!d.frozen&&!d.destroyed&&roll(a.destructionPct??0)){
   d.destroyed=true;events.push({kind:'destruction'});
  }
  if(!shot&&damage>0&&d.hp>0){

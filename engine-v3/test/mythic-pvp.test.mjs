@@ -13,10 +13,11 @@ import {simulateDuel} from '../dist/domain/duel.js';
 import {resolveTurn} from '../dist/domain/turn.js';
 import {statDefs} from '../public/wish.mjs';
 const sql=readFileSync(new URL('../migrations/186_mythic_pvp.sql',import.meta.url),'utf8');
-const defs=new Map([...sql.matchAll(/\('(pvp-myth-[a-z-]+)','({.*})'::jsonb\)/g)].map(([,id,json])=>[id,JSON.parse(json)]));
+const jewelry=readFileSync(new URL('../migrations/192_mythic_jewelry.sql',import.meta.url),'utf8');
+const defs=new Map([...(sql+jewelry).matchAll(/\('(pvp-myth-[a-z-]+)','({.*})'::jsonb\)/g)].map(([,id,json])=>[id,JSON.parse(json)]));
 const scaling={qualityMultipliers:[1,1.1,1.25,1.5,2],flatGrowth:1.5,percentTarget:5,percentTargetLevel:9,maxUpgrade:10};
 const rules={item_scaling:scaling,attributes:{attackPerStrength:1,defensePerEndurance:1,spiritAttackFactor:1},vitals:{baseHp:5000,baseKi:100,hpPerEndurance:10,kiPerKi:1}};
-const special=['enemyStatsReductionPct','doubleStrongestPct','doubleAllPct','doubleAttackPct','angelDodgePct','destructionPct','kiPiercePct'];
+const special=['doubleWinPct','enemyCurrentHpPct','enemyDefensePct','drainBonusHpPct','drainBonusKiPct','criticalDefensePct','criticalAttackPct','agilityPct','healthBlessingPct','freezePct','shadowPct','enemyStatsReductionPct','doubleStrongestPct','doubleAllPct','doubleAttackPct','angelDodgePct','destructionPct','kiPiercePct'];
 const r={normalCritPct:120,techniqueCritPct:200,dodgeThreshold:1000000,speedPerDodgePct:10000,techniqueArmorPct:20,minimumDamagePct:10,armorDivisor:2};
 const t={kiAttackFactor:1,intelligenceReductionFactor:1,maxIntelligenceReduction:.5,cooldownRounds:13};
 const stats={strength:200,endurance:100,intelligence:100,ki:100,speed:100};
@@ -27,8 +28,8 @@ const snapshot=async(ids=[],mode='pvp',values=stats)=>loadPlayerSnapshot({async 
  const [,kind,wanted]=params,data=kind==='item'?Object.fromEntries(worn.map(id=>[id,defs.get(id)])):rules;
  return {rows:wanted.filter(id=>data[id]).map(id=>({definition_id:id,data:data[id]}))};
 }},'hero','rev',{mode});
-test('37 przedmiotów, pięć ras, tylko PvP, progi poziomu i jakość bez aktywnej receptury',async()=>{
- assert.equal(defs.size,37);
+test('61 przedmiotów, pięć ras, tylko PvP, progi poziomu i jakość bez aktywnej receptury',async()=>{
+ assert.equal(defs.size,61);
  const images=new Set();
  for(const [id,data] of defs){
   images.add(data.image);
@@ -56,9 +57,9 @@ test('37 przedmiotów, pięć ras, tylko PvP, progi poziomu i jakość bez aktyw
   }
   assert.deepEqual(await snapshot([id.slice(9)],'pvm'),await snapshot([],'pvm'));
  }
- assert.equal(images.size,37);
+ assert.equal(images.size,61);
 });
-test('Każdy z 37 przedmiotów wpływa na uczestników PvP, premie rasowe działają na pięć ras',async()=>{
+test('Każdy z 61 przedmiotów wpływa na uczestników PvP, premie rasowe działają na pięć ras',async()=>{
  const base=await snapshot();
  for(const id of defs.keys()){
   const p=await snapshot([id.slice(9)]);
@@ -117,4 +118,41 @@ test('Atak dodatkowy, zniszczenie, przebicie, anielski unik i brak aktywacji w P
  assert.ok(turn(actor,protectedSide,move,3,'pvp',()=>.9).target.hp<w.hp);
  assert.equal(turn({...protectedSide,bleedTurns:1,bleedDamage:100},actor).actor.hp,w.hp);
  assert.ok(turn(actor,w,move,1,'pvm').target.hp<w.hp);
+});
+
+test('Biżuteria: otwarcie walki, redukcje, zmrożenie i piąty atak',async()=>{
+ const p=await snapshot(['kaio-pierscien','mroz-kolczyki','kule-kolczyki']);
+ const e=await snapshot(['zniszczenia-naszyjnik','zniszczenia-pierscien']);
+ const hero=buildDuelParticipant(p,e,[]),foe=buildDuelParticipant(e,p,[]);
+ const fight=side=>simulateDuel(r,t,{maxRounds:5},side,foe,'pvp',()=>0);
+ const frozen=fight(hero);
+ assert.equal(frozen.start.player.hp,2*p.maxHp);
+ assert.equal(frozen.start.player.ki,p.maxKi);
+ assert.equal(frozen.player.armor,p.armor);
+ assert.equal(frozen.log.filter(x=>x.side==='enemy')[4].events[0].kind,'dodge');
+ const normal=fight({...hero,fighter:{...hero.fighter,freezePct:0}});
+ assert.equal(normal.start.player.hp,(2*p.maxHp+p.baseHp)/2*.98);
+ assert.equal(normal.start.player.ki,(p.maxKi+p.baseKi)/2);
+ assert.equal(normal.player.armor,p.armor*.98*.95);
+});
+test('Krytyczna obrona raz, przebicie redukcji pozostawia obronę',async()=>{
+ const p=await snapshot(['kaio-naszyjnik']),e=await snapshot(['boga-pierscien']);
+ const a=buildDuelParticipant(p,e,[]).fighter,d=buildDuelParticipant(e,p,[]).fighter;
+ const hit=(x,y)=>resolveTurn(r,t,{...x,speed:y.speed},y,{kind:'normal'},1,'pvp',()=>0);
+ const damage=(x,y)=>hit(x,y).events[0].damage;
+ assert.ok(damage(a,d)>damage({...a,criticalAttackPct:0},d));
+ assert.ok(damage(a,d)<damage(a,{...d,armor:0}));
+ const first=hit(a,{...d,criticalDefensePct:100});
+ assert.equal(first.events[0].damage,damage({...a,attack:a.attack*.75},d));
+ assert.equal(damage(a,first.target),damage(a,d));
+});
+
+test('Podwójna chwała i ochrona cienia po obu stronach areny',async()=>{
+ const {settleArenaFame,arenaFameChange}=await import('../src/battle/arena-fame.mjs');
+ for(const outcome of ['win','loss']){
+  const db={query:async sql=>({rowCount:2,rows:sql.includes('FROM battle_records')?[{outcome,doubled:'true',shadow:'true'}]:sql.includes('count(*)')?[{n:0}]:[]})};
+  const change=await settleArenaFame(db,{characterId:'a',enemyCharacterId:'b',battleId:'11111111-1111-1111-1111-111111111111',outcome});
+  const base=arenaFameChange(500n,500n,outcome);
+  for(const key of ['player','opponent'])assert.equal(change[key],base[key]>0n?String(base[key]*2n):'0');
+ }
 });

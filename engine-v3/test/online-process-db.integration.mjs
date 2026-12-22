@@ -296,6 +296,9 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.locator('#dbiNavFlyout').getByRole('button',{name:'Walka',exact:true}).click();
   await page.locator('#layoutRounds button').first().waitFor({state:'visible'});
   assert.equal(await page.locator('#layoutRounds button').count(),21);
+  let layoutReads=0;const countLayoutRead=request=>{if(request.url().includes('/combat-layout/'))layoutReads++;};
+  page.on('request',countLayoutRead);await sleep(1500);page.off('request',countLayoutRead);
+  assert.ok(layoutReads<=1,'Combat layout must not be refetched in a loop, got '+layoutReads);
   await pool.query("INSERT INTO character_skills(character_id,skill_id,level) VALUES($1,'bron',1) ON CONFLICT DO NOTHING",[playerId]);
   const pvpLayout=page.waitForResponse(response=>new URL(response.url()).pathname.endsWith('/combat-layout/pvp')&&response.ok());
   await page.locator('.dbi-combat-tabs').getByRole('button',{name:'PvP',exact:true}).click();
@@ -561,6 +564,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   assert.equal(await page.locator('iframe#gmStudioFrame').count(),0);
   const [creatorTab]=await Promise.all([page.waitForEvent('popup'),creatorLink.click()]);
   creatorTab.on('pageerror',error=>errors.push(error.message));creatorTab.on('dialog',noDialogs);
+  await creatorTab.waitForLoadState('load'); // formularz jest widoczny, zanim moduły podepną logowanie
   await creatorTab.locator('#login').waitFor({state:'visible'});
   assert.equal(new URL(creatorTab.url()).pathname,'/creator');
   const signIn=async login=>{await creatorTab.locator('#username').fill(login);await creatorTab.locator('#password').fill('private-test-only');await creatorTab.locator('#login button').click();};

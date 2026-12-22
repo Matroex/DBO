@@ -113,6 +113,8 @@
   ]
  },
  "emptyPvp": {
+  "baseHp": 300,
+  "baseKi": 500,
   "orbAttribute": null,
   "character": {
    "id": "id",
@@ -382,6 +384,8 @@
   ]
  },
  "richPvp": {
+  "baseHp": 1550,
+  "baseKi": 1250,
   "orbAttribute": "strength",
   "character": {
    "id": "id",
@@ -581,6 +585,8 @@
   ]
  },
  "richSquad": {
+  "baseHp": 1550,
+  "baseKi": 1250,
   "doubled": {
    "competitiveAttack": 1304,
    "armor": 1959.7989096,
