@@ -94,7 +94,7 @@ export async function buildWorldContext(c,state,row,random=Math.random){
  }
  const hit=e=>{const h=enemies.get(e.id);if(!h)throw Error('Unknown battle enemy');return h;};
  const nextDungeonWave=dungeon?(stage,at)=>{const wave=dungeon.wave(stage,at);return wave&&weakenEnemies(wave,p.snapshot.equipment,false,state.clockRules,at);}:undefined;
- return {nextDungeonWave,combat:validateCombatRules(rules.hit),techniques:validateTechniqueRules(rules.techniques),statusRules:validateWorldStatusRules(rules.world_status_effects??legacyWorldStatusRules),beanRules:hqBeanRules(validateBeanRules(rules.world_beans??legacyBeanRules),p.snapshot?.guild?.hq),timePct:p.snapshot?.guild?.hq?.timePct??0,beans:state.settings?.beans??{red:false,blue:false,green:false},regen:p.regen,monsterReductionPct:p.monsterReductionPct,bossReductionPct:p.bossReductionPct,outgoing:(e,w)=>hit(e).outgoing(w),incoming:e=>hit(e).incoming(),random};
+ return {snapshot:p.snapshot,nextDungeonWave,combat:validateCombatRules(rules.hit),techniques:validateTechniqueRules(rules.techniques),statusRules:validateWorldStatusRules(rules.world_status_effects??legacyWorldStatusRules),beanRules:hqBeanRules(validateBeanRules(rules.world_beans??legacyBeanRules),p.snapshot?.guild?.hq),timePct:p.snapshot?.guild?.hq?.timePct??0,beans:state.settings?.beans??{red:false,blue:false,green:false},regen:p.regen,monsterReductionPct:p.monsterReductionPct,bossReductionPct:p.bossReductionPct,outgoing:(e,w)=>hit(e).outgoing(w),incoming:e=>hit(e).incoming(),random};
 }
 export function createStagingWorldService(pool){
  return new WorldService(pool,{buildStart:buildWorldStart,buildContext:buildWorldContext,calculateKill:calculateWorldKill});

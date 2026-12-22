@@ -10,7 +10,7 @@ import {picture} from '/creator-gallery.mjs';
 import {createMedalPanel} from '/creator-medals.mjs';
 import {createParticlePanel} from '/creator-particles.mjs';
 import {createSetPanel} from '/set-panel.mjs';
-import {createBossPanel} from '/boss-panel.mjs';
+import {createBossPanel,createGroupBossPanel} from '/boss-panel.mjs';
 import {uploadPng} from '/asset-upload.mjs';
 import {itemStatuses,stateText} from '/item-status.mjs';
 let bossDailyDirty=false,coreRulesDirty=false,signRulesDirty=false;
@@ -154,9 +154,9 @@ function renderLocation(){
 }
 function lockedStructure(){return definitions.some(d=>d.kind==='quest'&&d.data.steps?.some(s=>s.requirement==='quest-victory'&&s.requiredQuestId===selected))||definitions.some(d=>d.kind==='quest'&&d.data.legacyPrerequisite?.kind===selected&&d.data.legacyPrerequisite.stage!==undefined);}
 
-function hasUnsavedChanges(){return dirty||rawDirty||techniqueDirty||pickupDirty||planDirty||itemDirty||craftDirty||upDirty||smithDirty||enemyDirty||bossDailyDirty||coreRulesDirty||signRulesDirty||setPanel.isDirty()||bossPanel.isDirty();}
+function hasUnsavedChanges(){return dirty||rawDirty||techniqueDirty||pickupDirty||planDirty||itemDirty||craftDirty||upDirty||smithDirty||enemyDirty||bossDailyDirty||coreRulesDirty||signRulesDirty||setPanel.isDirty()||bossPanel.isDirty()||groupBossPanel.isDirty();}
 function controls(){
- bossDailyControls();medals.controls();setPanel.controls();bossPanel.controls();particlePanel.controls();coreRulesControls();signRulesControls();
+ bossDailyControls();medals.controls();setPanel.controls();bossPanel.controls();groupBossPanel.controls();particlePanel.controls();coreRulesControls();signRulesControls();
  enemyControls();
  smithControls();
  upControls();
@@ -203,7 +203,7 @@ function render(){
 el('questRequires').onchange=()=>{if(!mutable())return;const kind=el('questRequires').value;if(kind)working.legacyPrerequisite={kind};else delete working.legacyPrerequisite;changed();};
 function select(id){el('auditPanel').hidden=true;const d=definitions.find(d=>d.kind==='quest'&&d.id===id);selected=d?.id??null;working=d?structuredClone(d.data):null;index=0;dirty=false;rawDirty=false;list();render();controls();}
 let shell=null;
-function load(data,isDraft=false){creator.loaded();review=null;revision={...data.revision,status:data.revision.status??(isDraft?'draft':'published')};if(revision.status==='published')publishedId=revision.id;definitions=data.definitions;loadBossDaily();medals.load();setPanel.load();bossPanel.load();particlePanel.load();loadCoreRules();loadSignRules();loadEnemyEditor();loadSmithEditor();loadItems();loadCrafts();loadUpgrades();loadPlanRules();loadTechniques();loadPickups();el('itemOptions').replaceChildren(...definitions.filter(d=>d.kind==='item').map(d=>new Option(d.data.name??d.id,d.id)));select(definitions.find(d=>d.kind==='quest')?.id);}
+function load(data,isDraft=false){creator.loaded();review=null;revision={...data.revision,status:data.revision.status??(isDraft?'draft':'published')};if(revision.status==='published')publishedId=revision.id;definitions=data.definitions;loadBossDaily();medals.load();setPanel.load();bossPanel.load();groupBossPanel.load();particlePanel.load();loadCoreRules();loadSignRules();loadEnemyEditor();loadSmithEditor();loadItems();loadCrafts();loadUpgrades();loadPlanRules();loadTechniques();loadPickups();el('itemOptions').replaceChildren(...definitions.filter(d=>d.kind==='item').map(d=>new Option(d.data.name??d.id,d.id)));select(definitions.find(d=>d.kind==='quest')?.id);}
 async function run(fn){if(busy)return;busy=true;controls();try{await fn();}catch(e){status('Błąd: '+e.message);}finally{busy=false;controls();}}
 const discard=()=>!hasUnsavedChanges()||confirmClick('Odrzucić niezapisane zmiany? (Albo kliknij „Zapisz wszystko” u góry, żeby je zachować.)');
 
@@ -238,7 +238,8 @@ function outerSections(){
   {label:'parametry, handlarze, kowale i łowcy',dirty:()=>coreRulesDirty,save:press('coreRuleSave')},
   {label:'znaki',dirty:()=>signRulesDirty,save:press('signRuleSave')},
   {label:'sety',dirty:()=>setPanel.isDirty(),save:press('setSave')},
-  {label:'World Bossy',dirty:()=>bossPanel.isDirty(),save:press('bossSave')}
+  {label:'World Bossy',dirty:()=>bossPanel.isDirty(),save:press('bossSave')},
+  {label:'Światowe World Bossy',dirty:()=>groupBossPanel.isDirty(),save:press('groupBossSave')}
  ];
 }
 const frameWindow=()=>{try{return el('mapsFrame').contentWindow;}catch{return null;}};
@@ -333,7 +334,7 @@ el('login').addEventListener('submit',e=>{
   }
  });
 });
-el('logout').onclick=()=>{if(discard())void run(async()=>{try{await request('/api/v1/auth/logout',{});}finally{token=null;revision=null;canPublish=false;review=null;publishedId=null;el('historyPanel').hidden=true;definitions=[];loadBossDaily();medals.load();setPanel.load();bossPanel.load();particlePanel.load();loadCoreRules();loadSignRules();loadEnemyEditor();loadSmithEditor();upWorking=null;upSelection=null;upDirty=false;loadUpgrades();craftSelected=null;craftWorking=null;craftDirty=false;loadCrafts();itemSelected=null;itemWorking=null;itemDirty=false;loadItems();planWorking=null;planDirty=false;loadPlanRules();pickupDirty=false;pickupId=null;techniqueDirty=false;techniqueId=null;working=null;el('auditPanel').hidden=true;dirty=false;rawDirty=false;el('raw').value='';}});};
+el('logout').onclick=()=>{if(discard())void run(async()=>{try{await request('/api/v1/auth/logout',{});}finally{token=null;revision=null;canPublish=false;review=null;publishedId=null;el('historyPanel').hidden=true;definitions=[];loadBossDaily();medals.load();setPanel.load();bossPanel.load();groupBossPanel.load();particlePanel.load();loadCoreRules();loadSignRules();loadEnemyEditor();loadSmithEditor();upWorking=null;upSelection=null;upDirty=false;loadUpgrades();craftSelected=null;craftWorking=null;craftDirty=false;loadCrafts();itemSelected=null;itemWorking=null;itemDirty=false;loadItems();planWorking=null;planDirty=false;loadPlanRules();pickupDirty=false;pickupId=null;techniqueDirty=false;techniqueId=null;working=null;el('auditPanel').hidden=true;dirty=false;rawDirty=false;el('raw').value='';}});};
 el('draft').onclick=()=>{if(publishedId&&discard())void run(async()=>{load(await request(root+'/draft',{expectedPublishedId:publishedId}),true);el('mapsFrame').contentWindow?.dboContentRefresh?.();status('Utworzono szkic.');});};
 el('resume').onclick=()=>{if(discard())void run(async()=>{load(await request(root+'/revision/'+encodeURIComponent(el('resumeId').value.trim())));status('Otwarto wersję.');});};
 el('search').oninput=list;
@@ -508,7 +509,7 @@ el('techniqueSave').onclick=()=>void run(async()=>{
  const result=await request(root+'/edit',{revisionId:revision.id,kind:'technique',id:d.id,expectedData:d.data,data});
  d.data=result.definition.data;loadTechniques();status('Zapisano technikę w szkicu.');
 });
-window.addEventListener('beforeunload',e=>{if(dirty||rawDirty||techniqueDirty||pickupDirty||planDirty||itemDirty||craftDirty||upDirty||smithDirty||enemyDirty||bossDailyDirty||coreRulesDirty||signRulesDirty||setPanel.isDirty()||bossPanel.isDirty()){e.preventDefault();e.returnValue='';}});
+window.addEventListener('beforeunload',e=>{if(dirty||rawDirty||techniqueDirty||pickupDirty||planDirty||itemDirty||craftDirty||upDirty||smithDirty||enemyDirty||bossDailyDirty||coreRulesDirty||signRulesDirty||setPanel.isDirty()||bossPanel.isDirty()||groupBossPanel.isDirty()){e.preventDefault();e.returnValue='';}});
 const pickupFields=['pickupMap','pickupItem','pickupX','pickupY','pickupAmount','pickupWhen','pickupQuest','pickupStage'];
 function loadPickups(){
  const rows=definitions.filter(d=>d.kind==='pickup');
@@ -1269,6 +1270,11 @@ const setPanel=createSetPanel({el,def:setDefinition,locked:()=>busy||!editable()
 const itemOptions=filter=>definitions.filter(d=>d.kind==='item'&&!d.data.retired&&filter(d.data)).map(d=>[d.id,d.data.name]).sort((a,b)=>a[1].localeCompare(b[1],'pl'));
 const bossPanel=createBossPanel({el,def:()=>definitions.find(d=>d.kind==='combat_rules'&&d.id==='world_bosses'),locked:()=>busy||!editable(),isBusy:()=>busy,run,status,
  items:()=>itemOptions(()=>true),essences:()=>itemOptions(d=>d.slot==='esencja'),maps:()=>maps.filter(m=>m.id!=='kwatera').map(m=>[m.id,m.name??m.id]),
+ upload:async file=>{const asset=await uploadPng(file,token);return asset.path;},
+ save:async(d,data)=>{const result=await request(root+'/edit',{revisionId:revision.id,kind:d.kind,id:d.id,expectedData:d.data,data});d.data=result.definition.data;},
+ onDirty:()=>{review=null;el('auditPanel').hidden=true;}});
+const groupBossPanel=createGroupBossPanel({el,def:()=>definitions.find(d=>d.kind==='combat_rules'&&d.id==='group_bosses'),locked:()=>busy||!editable(),isBusy:()=>busy,run,status,
+ items:()=>itemOptions(()=>true),maps:()=>maps.filter(m=>m.id!=='kwatera').map(m=>[m.id,m.name??m.id]),
  upload:async file=>{const asset=await uploadPng(file,token);return asset.path;},
  save:async(d,data)=>{const result=await request(root+'/edit',{revisionId:revision.id,kind:d.kind,id:d.id,expectedData:d.data,data});d.data=result.definition.data;},
  onDirty:()=>{review=null;el('auditPanel').hidden=true;}});

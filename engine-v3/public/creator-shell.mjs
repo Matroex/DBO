@@ -10,6 +10,7 @@ const sections=[
   ['Questy i dialogi','mapsPanel','quests','📜','Zadania, rozmowy i nagrody'],
   ['Potwory i bossowie','mapsPanel','enemies','👾','Kto walczy na której mapie'],
   ['World Bossy','bossPanel',null,'🐲','Wędrujący bossowie, łup i czasy'],
+  ['Światowe World Bossy','groupBossPanel',null,'🌍','Bossowie dla wielu graczy naraz'],
   ['Przedmioty na mapie','mapsPanel','pickups','📍','Rzeczy do podniesienia z ziemi']
  ],true],
  ['Postacie NPC',[
