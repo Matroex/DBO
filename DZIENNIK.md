@@ -22,6 +22,9 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-22 — ChatGPT — zasady jakości Kuli KI
+- codex/myth37. W „Zasadach działania” dopisano wymóg 100% EXP na progach jakości. Bez zmian mechaniki.
+
 ## 2026-12-22 — ChatGPT — wspólne okno walki Wieży Mocy
 - codex/myth37. Po przygotowaniu wspinaczki otwiera się engineBattlePanel. Ukrycie zostawia podgląd, ponowne otwarcie bez nowej walki. Wspólny zegar rozlicza ataki, serwer liczy trafienia obu stron, bez uników i krwawień.
 - 749 testów, w Edge kontrolowany przebieg walki w interfejsie gry: start, ukrycie, 7 osobnych ciosów bez powtórki, ponowne otwarcie. Bez zmian kont graczy.
