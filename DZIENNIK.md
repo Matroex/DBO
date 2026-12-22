@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-22 — Claude — [H5] lżejsze animacje Kul Energii KI
+- Gałąź i commit: claude/h5-kule-energii-ki-5bc8ec, PR do Enginev3
+- Zrobione: 25 plików `energia-ki-<kolor>-01…05.webp` przekodowane pod tymi samymi nazwami na 192 px, 50 klatek po 80 ms (103,6 → 14,0 MB), próbkę zaakceptował właściciel. Test pilnuje limitu 1,2 MB.
+- Pliki: assets/items/energia-ki-*-0[1-5].webp, engine-v3/test/asset-webp-copies.test.mjs
+- Sprawdzone: npm test 762/762; w przeglądarce na jednorazowej bazie plecak, dymek i okno Kuli (niebieska-05, czerwona-01).
+- Zostało / uwagi dla drugiego: rodzaje na Kole KI (pozostałe `energia-ki-*`) poza zakresem.
+
 ## 2026-12-22 — ChatGPT — zasady jakości Kuli KI
 - codex/myth37. W „Zasadach działania” dopisano wymóg 100% EXP na progach jakości. Bez zmian mechaniki.
 ## 2026-12-22 — Claude — Wieża Mocy [38]: cały panel w oprawie gry
