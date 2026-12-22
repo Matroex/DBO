@@ -738,20 +738,22 @@ i.dbi-rim{
 .world-damage.hurt .o{stroke:#b3121f}
 .world-damage:nth-last-child(2){translate:0 -33px;scale:.7}
 .world-damage:nth-last-child(3){translate:0 27px;scale:.7}
-/* karta średnia lub telefonowa: tekst HP się łamie lub sięga liczby, więc liczby idą pod pasek */
-@container(max-width:340px){
- .world-damage{top:9px}
- /* starsze obok najnowszego: pod spodem schowałaby je następna karta */
- .world-damage:nth-last-child(2){translate:-28cqi 6px}
- .world-damage:nth-last-child(3){translate:-54cqi 6px}
+/* karta do 440 px (telefon, trzy karty obok siebie): tekst HP się łamie lub sięga liczby, więc
+   najnowsza idzie pod pasek, a dwie starsze w osobnym rzędzie pod nią, każda w swojej połowie */
+@container(max-width:440px){
+ .world-damage{top:-3px}
+ .world-damage:nth-last-child(n+2){top:33px;margin-right:0;translate:none;scale:1;font-size:min(calc(var(--fs)*.65),calc(45cqi/(var(--w) + var(--pl) + var(--pr))))}
+ .world-damage:nth-last-child(3){right:52%}
+ .world-damage.hurt:nth-last-child(2){right:53%}
+ .world-damage.hurt:nth-last-child(3){right:auto;left:53%}
 }
 @container(max-width:200px){
  .world-damage{right:50%;margin-right:calc((var(--w) + var(--pl) + var(--pr))*-.5em);--pl:.5;--pr:.5;--fs:21px}
  .world-damage:is(.crit,.tcrit){--pl:.5;--pr:.5;--fs:24px}
  .world-damage.tech{--pl:.5;--pr:.5;--fs:20px}
  .world-damage.hurt{--pl:.5;--pr:.5;--fs:21px}
- .world-damage:nth-last-child(2){translate:0 24px}
- .world-damage:nth-last-child(3){translate:0 42px}
+ .world-damage:nth-last-child(2){right:53%}
+ .world-damage:nth-last-child(3){right:auto;left:53%}
 }
 @keyframes world-damage-pop{0%{opacity:0;transform:translateY(5px)}10%,76%{opacity:1;transform:none}100%{opacity:0;transform:none}}
 @keyframes world-damage-slam{0%{opacity:0;transform:scale(1.45)}11%,78%{opacity:1;transform:none}100%{opacity:0;transform:none}}

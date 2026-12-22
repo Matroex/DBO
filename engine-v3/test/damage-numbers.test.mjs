@@ -46,3 +46,13 @@ test('play.mjs wires the card filter and forgets the last snapshot when the tab 
  assert.match(code,/showEnemyHits\(layer,enemy\.key,hits,damageNumber\)/);
  assert.match(code,/addEventListener\('visibilitychange',\(\)=>\{previousBattleVitals=null;\}\)/);
 });
+
+// Przeglądarka nie działa w testach, więc pilnujemy na źródle, że okno walki nadal to robi.
+test('the battle panel keeps hero numbers, the cap of three, the dimmed card and the module route',()=>{
+ const read=path=>readFileSync(new URL(path,import.meta.url),'utf8'),code=read('../public/play.mjs');
+ assert.match(code,/hit\.side==='enemy'\)damageNumber\(heroLayer/);
+ assert.match(code,/b\.manualTower&&changed\)damageNumber\(heroLayer,'hurt'/);
+ assert.match(code,/children\.length>3\)layer\.firstElementChild\.remove\(\)/);
+ assert.match(read('../public/engine-atlas.css'),/\.world-enemy\.defeated::after\{/);
+ assert.match(read('../src/server.mjs'),/'\/damage-numbers\.mjs'/);
+});
