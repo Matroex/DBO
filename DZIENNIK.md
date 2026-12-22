@@ -22,6 +22,9 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-22 — ChatGPT — kopie WebP
+- Do 0965205 dodano 49 kopii WebP. Ponowne testy 748/748, w Edge 54/54 grafik w oczekiwanych rozmiarach. Lokalny silnik z migracją 193.
+
 ## 2026-12-22 — ChatGPT — grafiki bossów, esencji, znaków i łowienia
 - codex/myth37. 5 bossów A/B/A/B/B, esencje A, 21 ikon znaków i narzędzi, 23 ikony łowienia. Migracja 193 dopisuje brakujące ścieżki łowienia do nowej rewizji i szkiców.
 - Wieża z c2527d7 zachowana. Wdrożenie tylko lokalne.
