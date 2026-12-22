@@ -1,5 +1,6 @@
 import {pvpPool} from '../battle/plan-pools.mjs';
 import {kiImage} from '../client/item-categories.mjs';
+import {setView} from '../client/item-sets.mjs';
 import {kiView} from './ki-energy.mjs';
 import {orbAttributes,orbBonusPct,orbName,orbPower,readOrb} from './ki-orb.mjs';
 import {qualityOrder} from '../content/item-definition.mjs';
@@ -11,16 +12,16 @@ import {qualityRecipeTier} from '../../dist/domain/quality-upgrade.js';
 import {effectiveInheritance} from './lineage.mjs';
 const reinforceable=['opaska','naszyjnik','kolczyki','zbroja','bron','pierscien','pas','rekawice','buty'];
 export async function loadItemViewRules(db){
- const rules=Object.fromEntries((await db.query("SELECT d.definition_id,d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='combat_rules' AND d.definition_id IN ('item_scaling','sign_bonuses')")).rows.map(r=>[r.definition_id,r.data]));
+ const rules=Object.fromEntries((await db.query("SELECT d.definition_id,d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='combat_rules' AND d.definition_id IN ('item_scaling','sign_bonuses','item_sets')")).rows.map(r=>[r.definition_id,r.data]));
  // Własne zakresy pul PvP z kreatora (podświetlenie maksymalnych wartości).
  rules.pvpPools=(await db.query("SELECT d.data->'pvp' AS pvp FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='plan_rules' AND d.definition_id='equipment-plans'")).rows[0]?.pvp??{};
  // Bazy i skalowanie przedmiotów do liczenia dziedziczenia z historii przekuć (lineage).
- rules.itemDefs=new Map((await db.query("SELECT d.definition_id,jsonb_build_object('base',d.data->'base','growth',d.data->'growth') AS data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='item' AND d.data->>'stackable'='false'")).rows.map(r=>[r.definition_id,{base:r.data.base??{},...(r.data.growth?{growth:r.data.growth}:{})}]));
+ rules.itemDefs=new Map((await db.query("SELECT d.definition_id,jsonb_build_object('name',d.data->'name','base',d.data->'base','growth',d.data->'growth') AS data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='item' AND d.data->>'stackable'='false'")).rows.map(r=>[r.definition_id,{name:r.data.name,base:r.data.base??{},...(r.data.growth?{growth:r.data.growth}:{})}]));
  return rules;
 }
 // Statystyki do dymka przedmiotu (jak w głównej wersji gry): ta sama ścieżka co w walce —
 // skalowanie jakością i ulepszeniem, bonusy znaków, wzmocnienie oraz bonusy z planów/czipów.
-export function itemTooltipView(rules,item,d){
+export function itemTooltipView(rules,item,d,wornPvp=[]){
  try{
   if(d?.slot==='energia-ki'||d?.stackable!==false||!Array.isArray(d.qualityIds)||!d.qualityIds.includes(item.quality_id))return null;
   const scaling=validateItemScalingRules(rules.item_scaling);
@@ -28,7 +29,7 @@ export function itemTooltipView(rules,item,d){
   const signRules=rules.sign_bonuses??{};
   const sign=Object.hasOwn(signRules,item.definition_id)?resolveSignBonuses(scaling,signRules[item.definition_id],Number(item.upgrade_level)):null;
   const resolved=resolveStoredPlans({...base,...(sign??{})},d.slot,item.attributes??{},item.definition_id);
-  return {...(d.slot==='bron'&&d.category==='pvp'?{pvpWeapon:true}:{}),stats:{...base,...(sign??{})},signBonuses:sign?Object.entries(sign).map(([key,value])=>({key,value})):null,planBonuses:resolved.planBonuses,lostBonuses:resolved.lostBonuses,...(d.category==='pvp'&&pvpPool(d.slot)?{planMax:Object.fromEntries((rules.pvpPools?.[d.slot]??pvpPool(d.slot)).map(([k,,max])=>[k,max]))}:{}),reinforced:item.attributes?.reinforced===true&&reinforceable.includes(d.slot)};
+  return {...(d.slot==='bron'&&d.category==='pvp'?{pvpWeapon:true}:{}),stats:{...base,...(sign??{})},signBonuses:sign?Object.entries(sign).map(([key,value])=>({key,value})):null,planBonuses:resolved.planBonuses,lostBonuses:resolved.lostBonuses,...(d.category==='pvp'&&pvpPool(d.slot)?{planMax:Object.fromEntries((rules.pvpPools?.[d.slot]??pvpPool(d.slot)).map(([k,,max])=>[k,max]))}:{}),reinforced:item.attributes?.reinforced===true&&reinforceable.includes(d.slot),...(set=>set?{set}:{})(setView(rules.item_sets,item.definition_id,wornPvp,id=>rules.itemDefs?.get(id)?.name))};
  }catch{return null;}
 }
 // Pola definicji potrzebne klientowi do dymka.

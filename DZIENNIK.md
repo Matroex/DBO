@@ -39,6 +39,12 @@ Wzór wpisu:
 - Odbiór nagrody Łowcy głów dolicza 1 misję do aktywności codziennych w tej samej transakcji. Bez liczenia wstecz.
 - Pliki: engine-v3/src/character/hunter.mjs, engine-v3/test/hunter-daily-db.integration.mjs.
 - Sprawdzone (Docker, kopia bazy): nowy test (równoległy i powtórny odbiór = 1), daily-db.integration, testy 709/709.
+## 2026-12-22 — Claude — [33] bonusy setów przedmiotów PvP
+- Gałąź i commit: task/sety-pvp-33 (od 99fa905), commit z tym wpisem. Niescalone, niewypchnięte.
+- Zrobione: 8 setów `pvp-myth-*`; od 2 założonych w zestawie PvP działa bonus każdego (PvP / PvM / wszędzie). Panel „Sety” w kreatorze, blok setu w dymku (szary, od 2 sztuk zielony). Reguły w `combat_rules/item_sets`; bez migracji, definicję tworzy pierwszy zapis. Na start puste.
+- Pliki: src/client/item-sets.mjs, public/set-panel.mjs, src/battle/player-snapshot.mjs, src/inventory/{item-view,inventory-http,upgrade}.mjs, src/content/studio-*.mjs, public/{legacy-ui.mjs,content-studio.*}, test/item-sets.test.mjs.
+- Sprawdzone w Dockerze: testy jednostkowe, 24 testy bazy (czysta baza); na kopii bazy: zapis i publikacja z panelu, statystyki przy 1/2/4 elementach, dymek.
+- Zostało / uwagi: Zenkai Boost nie jest do wyboru w setach (nie ma go w tabeli nazw bonusów). Dymek w targu, magazynie i sklepie pokazuje set na szaro.
 
 ## 2026-12-22 — Claude — edycja pul zwojów w kreatorze
 - Enginev3. „Plany i czipy” → pule zwojów PvP i Zagubionego Zwoju (opcjonalne pola `pvp`/`lost` w plan_rules, bez migracji; brak = domyślne z plan-pools.mjs). Zapisane bonusy 5-7 działają także po usunięciu z puli.

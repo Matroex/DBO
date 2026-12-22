@@ -125,6 +125,12 @@ function baseLines(view){
  return [...signs.map(b=>(SIGN_LABELS[b.key]??('+{v} '+b.key)).replaceAll('{v}',displayNumber(b.value))),
   ...baseBonusLines(view.stats??{},displayNumber,{skip:signs.map(b=>b.key)})].map(t=>`<div class="tip-base">${esc(t)}</div>`);
 }
+// Blok setu pod jakością: szary; od dwóch założonych elementów aktywne pozycje na zielono.
+function setLines(set){
+ if(!set)return '';
+ const line=(text,on)=>`<div${on?' class="on"':''}>${esc(text)}</div>`;
+ return '<div class="tip-set">'+line(set.name,set.active)+set.parts.map(p=>line(p.name+(p.key?' · '+baseBonusLines({[p.key]:p.value},displayNumber)[0]+({pvp:' (PvP)',pvm:' (PvM)'}[p.where]??''):''),p.on)).join('')+'</div>';
+}
 const isMaterialSlot=slot=>slot==='materiał'||slot==='quest'||slot==='uzytkowy';
 // Opis postaci zamkniętej w Skrzyni Postaci (liczy serwer).
 const boxStats=[['strength','Siła'],['speed','Szybkość'],['endurance','Wytrzymałość'],['intelligence','Inteligencja'],['ki','KI']];
@@ -177,7 +183,7 @@ export function tooltipMarkup(row,{level=1}={}){
  ${allowedItemRaces(d).length?'<div class="tip-level">Rasa: '+esc(allowedItemRaces(d).map(raceLabel).join(', '))+'</div>':''}
  ${d.description?'<div class="tip-description">'+esc(d.description)+'</div>':''}
  <div class="tip-stats">${lines.join('')||'Brak statystyk podstawowych'}</div>
- <div class="tip-bottom"><span>${esc(d.slot)}</span><strong class="quality-text-${qi}">${esc(q).toUpperCase()}</strong></div>`;
+ <div class="tip-bottom"><span>${esc(d.slot)}</span><strong class="quality-text-${qi}">${esc(q).toUpperCase()}</strong></div>${setLines(view.set)}`;
 }
 export function positionPopup(el,x,y){const w=el.offsetWidth||240,h=el.offsetHeight||110;el.style.left=Math.max(8,Math.min(x+14,innerWidth-w-8))+'px';el.style.top=Math.max(8,Math.min(y+14,innerHeight-h-8))+'px';}
 export function hideItemPopups(){document.getElementById('itemTooltip')?.setAttribute('hidden','');document.getElementById('itemActions')?.remove();}

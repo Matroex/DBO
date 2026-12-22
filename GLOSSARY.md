@@ -27,6 +27,10 @@ Punkty Kuli Energii KI zdobywane za przekazywanie postępu i za kolejne poziomy,
 
 ## PvP
 
+**Set**:
+Nazwana grupa przedmiotów PvP jednej serii (bez broni). Gdy postać nosi co najmniej dwa jej elementy, działają ich bonusy setu.
+_Unikać_: komplet, zestaw (zestaw to całe wyposażenie PvM albo PvP)
+
 **Wygrany pojedynek PvP**:
 Zwycięstwo nad innym graczem w dowolnym rodzaju pojedynku.
 
