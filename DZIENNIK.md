@@ -22,6 +22,10 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-22 — ChatGPT — grafiki bossów, esencji, znaków i łowienia
+- codex/myth37. 5 bossów A/B/A/B/B, esencje A, 21 ikon znaków i narzędzi, 23 ikony łowienia. Migracja 193 dopisuje brakujące ścieżki łowienia do nowej rewizji i szkiców.
+- Wieża z c2527d7 zachowana. Wdrożenie tylko lokalne.
+
 ## 2026-12-22 — ChatGPT — ruchome tło Wieży Mocy
 - codex/myth37. Schody i animacje ras w panelu. Płynne mieszanie nieba na piętrach 16–25, 61–70, 151–160, ruch chmur i gwiazd, przesuwanie panoramy planet. Bez zmian mechaniki.
 - Testy Wieży 3/3, ruch czterech stref sprawdzony w Edge. Wybory bossów A/B/A/B/B, esencje A, poza zmianą wieży.
