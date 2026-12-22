@@ -3,12 +3,16 @@ import {validateTechniqueDefinition} from './technique-catalog.mjs';
 // W PvP przemiana działa jako ruch w układzie walki (koszt KI i HP, bonus do obrażeń na tury), a nie przez ten stan.
 export async function activeTransformation(c,characterId,revisionId){
  const {rows:[r]}=await c.query("SELECT s.technique_id,s.active_until,t.level,d.data FROM character_transformation_state s JOIN character_techniques t ON t.character_id=s.character_id AND t.technique_id=s.technique_id JOIN content_definitions d ON d.revision_id=$2 AND d.kind='technique' AND d.definition_id=s.technique_id WHERE s.character_id=$1 AND s.active_until>now()",[characterId,revisionId]);
- if(!r)return null;
+ return r?transformationFrom(r,r.data):null;
+}
+// r: włączona przemiana postaci (technique_id, level, active_until), data: jej definicja z treści gry.
+export function transformationFrom(r,data){
+ if(!data)return null;
  try{
-  const def=validateTechniqueDefinition(r.data,r.technique_id);
+  const def=validateTechniqueDefinition(data,r.technique_id);
   if(def.kind!=='transformation')return null;
   const current=def.levels[Math.min(5,Math.max(1,r.level))-1];
-  return {techniqueId:r.technique_id,formId:def.formId,statMultiplier:current.statMultiplier,activeUntil:r.active_until};
+  return {techniqueId:r.technique_id,formId:def.formId,statMultiplier:current.statMultiplier,activeUntil:new Date(r.active_until)};
  }catch{return null;}
 }
 export async function setTransformation(pool,accountId,characterId,input){

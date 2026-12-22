@@ -1,5 +1,6 @@
 // Cząsteczki (Zenkai, Kaio…) to liczniki postaci, nie przedmioty: dropią w łupach jako wpisy „particle:<id>”, nie trafiają do plecaka.
 // Definicje (nazwa, grafika, czy widać je na pulpicie) ustawia się w kreatorze: combat_rules „particles”.
+import {revisionContent} from '../content/content-cache.mjs';
 export const particlePrefix='particle:';
 export const isParticleDrop=itemId=>typeof itemId==='string'&&itemId.startsWith(particlePrefix);
 export const particleIdOf=itemId=>itemId.slice(particlePrefix.length);
@@ -18,7 +19,10 @@ export function validateParticleRules(data){
  }
  return data;
 }
-export async function loadParticleDefs(c,revisionId){
+export function loadParticleDefs(c,revisionId){
+ return revisionContent(c,revisionId,'particles',()=>readParticleDefs(c,revisionId));
+}
+async function readParticleDefs(c,revisionId){
  const {rows:[r]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id='particles'",[revisionId]);
  try{return new Map((r?validateParticleRules(r.data).particles:[]).map(p=>[p.id,p]));}catch{return new Map();}
 }

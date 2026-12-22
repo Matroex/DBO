@@ -1,0 +1,116 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import pg from 'pg';
+import {AuthService} from '../src/auth/service.mjs';
+import {newSession} from '../src/auth/credentials.mjs';
+import {WorldService} from '../src/battle/world-service.mjs';
+import {buildWorldStart,buildWorldContext} from '../src/battle/world-adapters.mjs';
+import {calculateWorldKill} from '../src/battle/world-rewards.mjs';
+import {worldCommandHandler} from '../src/battle/world-command-http.mjs';
+import {loadWorldEnemy} from '../src/battle/world-enemy.mjs';
+
+const serviceFor=pool=>new WorldService(pool,{buildStart:(c,args)=>buildWorldStart(c,args,Date.now()-4000),buildContext:(c,s,r)=>buildWorldContext(c,s,r,()=>.5),calculateKill:(c,r,k)=>calculateWorldKill(c,r,k,()=>.99)});
+async function hero(pool,stats){
+ const account=(await pool.query('INSERT INTO accounts(login,password_hash) VALUES($1,$2) RETURNING id',['settle_'+randomUUID(),'test'])).rows[0].id;
+ const id=(await pool.query("INSERT INTO characters(account_id,name,race_id,slot) VALUES($1,$2,'saiyan',0) RETURNING id",[account,'Q'+randomUUID().slice(0,12)])).rows[0].id;
+ for(const [stat,value] of Object.entries(stats))await pool.query('INSERT INTO character_stats(character_id,stat_id,value) VALUES($1,$2,$3)',[id,stat,value]);
+ return {account,id};
+}
+// Siła 1 i ogromna wytrzymałość: przeciwnik bije, ale w tych sekundach nikt nie ginie.
+const stats={strength:1,speed:1,endurance:100000,intelligence:1,ki:1};
+
+test('a warmed-up ordinary settlement costs at most 12 queries, counting auth, BEGIN and COMMIT',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ let counting=false;const log=[];
+ const count=text=>{if(counting)log.push(String(text?.text??text).trim().slice(0,90));};
+ const counted={query:(...args)=>{count(args[0]);return pool.query(...args);},connect:async()=>{
+  const c=await pool.connect();
+  return {query:(...args)=>{count(args[0]);return c.query(...args);},release:()=>c.release()};
+ }};
+ try{
+  const {account,id}=await hero(pool,stats);
+  const session=newSession();
+  await pool.query("INSERT INTO sessions(token_hash,account_id,expires_at) VALUES($1,$2,now()+interval '1 hour')",[session.hash,account]);
+  const service=serviceFor(counted);
+  const handler=worldCommandHandler(new AuthService(counted),service,counted);
+  const settle=async battleId=>{
+   const req={method:'POST',headers:{authorization:'Bearer '+session.token,'content-type':'application/json'},async *[Symbol.asyncIterator](){yield Buffer.from(JSON.stringify({battleId}));}};
+   const response=await handler(req,'/api/v1/characters/'+id+'/world-battle/settle');
+   assert.equal(response.status,200);return response.body.battle;
+  };
+  const battle=await service.start(account,id,'forest:mob:0');
+  // Jest łup w trakcie walki: odpowiedź dokłada mu nazwę i obrazek.
+  await pool.query(`UPDATE active_world_battles SET state=jsonb_set(state,'{pendingLoot}','[{"definitionId":"zen-bean-red","qualityId":"common","quantity":1}]') WHERE id=$1`,[battle.id]);
+  await settle(battle.id);
+  await new Promise(resolve=>setTimeout(resolve,3100));
+  counting=true;
+  const view=await settle(battle.id);
+  counting=false;
+  assert.equal(view.status,'running');assert.equal(view.kills,0);assert.equal(view.droppedLoot.length,1);assert.ok(view.droppedLoot[0].name);
+  assert.ok(view.log.some(event=>event.side==='enemy'),'the settlement had blows to resolve');
+  console.log('queries per ordinary settlement: '+log.length);
+  assert.ok(log.length<=12,log.length+' queries:\n'+log.join('\n'));
+ }finally{await pool.end();}
+});
+
+test('equipment, stat and level changes reach the very next settlement',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ try{
+  const {account,id}=await hero(pool,stats),service=serviceFor(pool);
+  const seen=[],build=service.buildContext;
+  service.buildContext=async(...args)=>{const context=await build(...args);seen.push(context);return context;};
+  const battle=await service.start(account,id,'forest:mob:0');
+  const before=(await service.settle(account,id,battle.id)).state.hero;
+  await pool.query("UPDATE character_stats SET value=2000 WHERE character_id=$1 AND stat_id='strength'",[id]);
+  const stronger=(await service.settle(account,id,battle.id)).state.hero;
+  assert.ok(stronger.attack>before.attack);
+  const {rows:[weapon]}=await pool.query("SELECT d.definition_id AS id,d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id AND r.status='published' WHERE d.kind='item' AND d.data->>'slot'='bron' AND d.data->>'category' IS DISTINCT FROM 'pvp' AND (d.data->'base'->>'attackValuePct')::numeric>0 ORDER BY d.definition_id LIMIT 1");
+  await pool.query("INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,equipment_slot) VALUES($1,$2,$3,1,'main:bron')",[id,weapon.id,weapon.data.qualityIds[0]]);
+  const armed=(await service.settle(account,id,battle.id)).state.hero;
+  assert.ok(armed.attack>stronger.attack);
+  const guild=(await pool.query('INSERT INTO guilds(name,level) VALUES($1,10) RETURNING id',['Set'+randomUUID().slice(0,8)])).rows[0].id;
+  await pool.query('INSERT INTO guild_members(character_id,guild_id) VALUES($1,$2)',[id,guild]);
+  await pool.query('UPDATE characters SET level=1000 WHERE id=$1',[id]);
+  const joined=(await service.settle(account,id,battle.id)).state.hero;
+  assert.ok(joined.maxHp>armed.maxHp);
+  assert.equal(seen.at(-1).snapshot.character.level,1000);
+  assert.ok(seen.at(-1).regen.hp>seen.at(-2).regen.hp);
+ }finally{await pool.end();}
+});
+
+test('a publication reaches new battles only; running ones keep their revision and drafts stay invisible',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ const published=async()=>(await pool.query("SELECT id FROM content_revisions WHERE status='published'")).rows[0];
+ const old=await published();
+ const switchTo=async(from,to)=>{
+  const c=await pool.connect();
+  try{await c.query('BEGIN');await c.query("UPDATE content_revisions SET status='archived' WHERE id=$1",[from]);await c.query("UPDATE content_revisions SET status='published' WHERE id=$1",[to]);await c.query('COMMIT');}
+  finally{c.release();}
+ };
+ let next=null;
+ try{
+  const service=serviceFor(pool),first=await hero(pool,stats),second=await hero(pool,stats),third=await hero(pool,stats);
+  const running=await service.start(first.account,first.id,'forest:mob:0');
+  await service.settle(first.account,first.id,running.id);
+  next=(await pool.query("INSERT INTO content_revisions(schema_version,parent_revision_id) SELECT schema_version,id FROM content_revisions WHERE id=$1 RETURNING id",[old.id])).rows[0].id;
+  await pool.query('INSERT INTO content_definitions(revision_id,kind,definition_id,data) SELECT $2,kind,definition_id,data FROM content_definitions WHERE revision_id=$1',[old.id,next]);
+  const setHp=hp=>pool.query("UPDATE content_definitions SET data=jsonb_set(data,'{combat}',COALESCE(data->'combat','{}'::jsonb)||jsonb_build_object('hp',$2::int)) WHERE revision_id=$1 AND kind='enemy' AND definition_id='forest:mob:0'",[next,hp]);
+  await setHp(111111);
+  assert.equal((await loadWorldEnemy(pool,next,'forest:mob:0')).stats.hp,111111);
+  await setHp(222222);
+  assert.equal((await loadWorldEnemy(pool,next,'forest:mob:0')).stats.hp,222222,'a draft must not be remembered');
+  const beforePublish=await service.start(second.account,second.id,'forest:mob:0');
+  assert.equal(beforePublish.revision_id,old.id);
+  await switchTo(old.id,next);
+  const fresh=await service.start(third.account,third.id,'forest:mob:0');
+  assert.equal(fresh.revision_id,next);
+  assert.equal(fresh.state.enemies[0].max,222222);
+  const kept=await service.settle(first.account,first.id,running.id);
+  assert.equal(kept.revision_id,old.id);
+  assert.equal(kept.state.enemies[0].max,running.state.enemies[0].max);
+ }finally{
+  if(next&&(await published()).id===next)await switchTo(next,old.id);
+  await pool.end();
+ }
+});

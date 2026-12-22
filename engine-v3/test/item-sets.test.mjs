@@ -37,19 +37,17 @@ test('walka: bonus z zestawu PvP trafia do PvP i PvM, brak reguł w wersji zawar
  const scaling={qualityMultipliers:[1,1.1,1.25,1.5,2],flatGrowth:1.5,percentTarget:5,percentTargetLevel:9,maxUpgrade:10};
  const combat={item_scaling:scaling,attributes:{attackPerStrength:1,defensePerEndurance:1,spiritAttackFactor:1},vitals:{baseHp:5000,baseKi:100,hpPerEndurance:10,kiPerKi:1}};
  const worn=[zbroja,rekawice,pas];
- const db=(sets,mode)=>({async query(sql){
-  if(sql.includes('FROM characters WHERE'))return {rows:[{race_id:'saiyan',level:500}]};
-  if(sql.includes('FROM character_stats'))return {rows:[{stat_id:'strength',value:200}]};
-  if(sql.includes("kind='combat_rules' AND definition_id IN"))return {rows:Object.entries(combat).map(([definition_id,data])=>({definition_id,data}))};
-  if(sql.includes("definition_id='item_sets'"))return {rows:sets?worn.map(definition_id=>({definition_id,data:sets})):[]};
-  if(sql.includes('FROM inventory_items'))return {rows:mode==='pvp'?worn.map(definition_id=>({definition_id,quality_id:'common',upgrade_level:0,attributes:{},data:defs.get(definition_id)})):[]};
-  return {rows:[]};
+ const db=sets=>({async query(sql,values){
+  if(sql.includes('FROM characters c WHERE'))return {rows:[{race_id:'saiyan',level:500,stats:{strength:200},worn:worn.map((definition_id,i)=>({equipment_slot:'pvp:'+i,definition_id,quality_id:'common',upgrade_level:0,attributes:{}}))}]};
+  if(sql.includes('FROM content_revisions'))return {rows:[]};
+  const [,kind,ids]=values,data=kind==='item'?Object.fromEntries(worn.map(id=>[id,defs.get(id)])):{...combat,...sets&&{item_sets:sets}};
+  return {rows:ids.filter(id=>data[id]).map(id=>({definition_id:id,data:data[id]}))};
  }});
  for(const mode of ['pvm','pvp']){
-  const without=await loadPlayerSnapshot(db(null,mode),'hero','rev',{mode}),withSet=await loadPlayerSnapshot(db(rules,mode),'hero','rev',{mode});
+  const without=await loadPlayerSnapshot(db(null),'hero','rev',{mode}),withSet=await loadPlayerSnapshot(db(rules),'hero','rev',{mode});
   assert.ok(withSet.attributes.strength>without.attributes.strength,mode);
   assert.equal(withSet.equipment.some(i=>i.expBonusPct===5),mode==='pvm');
   assert.equal(withSet.equipment.some(i=>i.defense===100),mode==='pvp');
  }
- assert.equal((await loadResolvedEquipment(db(rules,'pvm'),'hero','rev',scaling)).filter(i=>i.resolved.expBonusPct===5).length,1);
+ assert.equal((await loadResolvedEquipment(db(rules),'hero','rev',scaling)).filter(i=>i.resolved.expBonusPct===5).length,1);
 });

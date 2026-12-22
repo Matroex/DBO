@@ -38,6 +38,10 @@ export function activeAtLevel(t){
 // all: obie rodzaje (układ walki PvP i ulepszanie). Przemiana dostaje z poziomu postaci koszt i cooldown (cost, cooldownRounds) i bieżące wartości (current).
 export async function loadOwnedTechniques(c,characterId,revisionId,{transformations=false,all=false}={}){
  const {rows}=await c.query("SELECT t.technique_id,t.level,d.data FROM character_techniques t LEFT JOIN content_definitions d ON d.revision_id=$2 AND d.kind='technique' AND d.definition_id=t.technique_id WHERE t.character_id=$1 AND (t.technique_id<>'dzialo_ki' OR EXISTS (SELECT 1 FROM characters ch WHERE ch.id=t.character_id AND ch.race_id='demon-mrozu')) ORDER BY t.technique_id",[characterId,revisionId]);
+ return ownedTechniques(rows,{transformations,all});
+}
+// Wiersze {technique_id,level,data} → techniki postaci.
+export function ownedTechniques(rows,{transformations=false,all=false}={}){
  return rows.map(r=>{
   const t={...validateTechniqueDefinition(r.data,r.technique_id),level:r.level};
   if(t.kind!=='transformation')return activeAtLevel(t);

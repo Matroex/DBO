@@ -1,3 +1,4 @@
+import {revisionContent} from './content-cache.mjs';
 // Wieża Mocy (task [38]): zasady z kreatora (combat_rules 'power_tower'). Te same wartości startowe wstawia migracja 190.
 export const powerTowerRuleId='power_tower';
 export const towerStatKeys=['strength','speed','endurance','intelligence','ki'];
@@ -34,7 +35,10 @@ export function validatePowerTowerRules(data){
  need(new Set(data.rewards.map(r=>r.floor)).size===data.rewards.length);
  return structuredClone(data);
 }
-export async function loadPowerTowerRules(c,revisionId=null){
+export function loadPowerTowerRules(c,revisionId=null){
+ return revisionContent(c,revisionId,'power-tower-rules',()=>readPowerTowerRules(c,revisionId));
+}
+async function readPowerTowerRules(c,revisionId){
  const {rows:[row]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=COALESCE($1::uuid,(SELECT id FROM content_revisions WHERE status='published')) AND kind='combat_rules' AND definition_id=$2",[revisionId,powerTowerRuleId]);
  return validatePowerTowerRules(row?.data??legacyPowerTowerRules());
 }

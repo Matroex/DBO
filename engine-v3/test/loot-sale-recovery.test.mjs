@@ -10,7 +10,7 @@ test('loot claim forwards the selected indices without modifying selection',asyn
  assert.notEqual(sent[2],sell);assert.equal(receipt.soldGold,'100');
 });
 test('sale metadata uses pinned revision and excludes forbidden items',async()=>{
- const pool={query:async(sql,args)=>{assert.deepEqual(args,['revision',['normal','quest-turtle-stone','protected']]);return {rows:[{definition_id:'normal',data:{name:'Normal',sell:5}},{definition_id:'quest-turtle-stone',data:{sell:50}},{definition_id:'protected',data:{sell:10,sellable:false}}]};}};
+ const pool={query:async(sql,args)=>{if(sql.includes('content_revisions'))return {rows:[]};assert.deepEqual(args,['revision','item',['normal','quest-turtle-stone','protected']]);return {rows:[{definition_id:'normal',data:{name:'Normal',sell:5}},{definition_id:'quest-turtle-stone',data:{sell:50}},{definition_id:'protected',data:{sell:10,sellable:false}}]};}};
  const pendingLoot=['normal','quest-turtle-stone','protected'].map((definitionId,index)=>({definitionId,index,quantity:3}));
  const result=await enrichWorldLoot(pool,{revision_id:'revision'},{pendingLoot});
  assert.deepEqual(result.pendingLoot.map(i=>[i.sellable,i.saleGold]),[[true,'15'],[false,'0'],[false,'0']]);
