@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-22 — Claude — Wieża Mocy [38]: cały panel w oprawie gry
+- Gałąź task/lista-dropu-wiezy, teraz oparta na lokalnym Enginev3 e116849e (nie na origin; wpis niżej o fd07c56b jest nieaktualny). Niewypchnięta.
+- Zrobione: ramki planner-frame, złote nagłówki i przyciski gry; układ z makiety. Usunięte wszystko pod „Koszt resetu” (piętro, trafienia, HP, KI, przeciwnicy, podpowiedzi): te dane są w oknie walki. Podpowiedź o nieodebranym łupie jest w dymku „Rozpocznij wspinanie”. Scena i okno walki od ChatGPT bez zmian.
+- Pliki: engine-v3/public/power-tower-panel.mjs, power-tower.css.
+- Sprawdzone: npm test 749/749; przeglądarka na jednorazowej bazie, 1600 px i 375 px, wspinaczka, okno walki, okno bonusów.
+- Uwaga dla scalającego: origin/Enginev3 i lokalny Enginev3 się rozeszły (konflikt w src/battle/player-snapshot.mjs), a bramki lint i typów z origin nie były tu uruchamiane. Zmienne --realm-* są tylko w smith-legacy.css, więc reguły „realm” w legacy-runtime.css nie działają w grze.
+
 ## 2026-12-22 — Claude — Wieża Mocy [38]: drop jako kafelki
 - Gałąź task/lista-dropu-wiezy (od Enginev3 fd07c56b), niewypchnięta; serwer bez zmian.
 - Zrobione: „Lista dropu w tej sesji” to kafelki jak w łupie z walki (grafika, ×liczba, dymek, zaznaczanie kliknięciem i z klawiatury). Kafelek buduje jedna funkcja `lootTile` w legacy-ui.mjs dla okna walki i Wieży. Lista przebudowuje się tylko przy zmianie, więc dymek i fokus nie giną co odpytanie.

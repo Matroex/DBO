@@ -11,15 +11,16 @@ const stats=[['strength','Siła'],['speed','Szybkość'],['endurance','Wytrzyma�
 const el=(tag,className,...children)=>{const n=document.createElement(tag);if(className)n.className=className;n.append(...children.filter(x=>x!==null&&x!==undefined&&x!==false));return n;};
 // Globalny render() gry włącza przyciski na nowo; data-pending='1' zostawia je wyłączone.
 const lock=(b,off)=>{b.disabled=off;b.dataset.pending=off?'1':'';};
-const button=(text,onclick,disabled=false)=>{const b=el('button','',text);b.type='button';b.onclick=onclick;lock(b,disabled);return b;};
+// Przyciski gry: pomarańczowy (główna akcja) i granatowy (pozostałe).
+const button=(text,onclick,disabled=false,primary=false)=>{const b=el('button',primary?'world-action':'world-action secondary',text);b.type='button';b.onclick=onclick;lock(b,disabled);return b;};
 const image=(path,alt='',size=18)=>Object.assign(new Image(size,size),{src:path,alt});
 
 export function initPowerTower({host,api,characterId,race,openBattle,prepare,onChange}){
  const title=el('h2','ptower-title','Wieża Mocy');
  const scene=el('canvas','ptower-scene');scene.setAttribute('role','img');
  const visuals=towerScene(scene,race);
- const controls=el('div','ptower-controls'),left=el('div','ptower-left',scene,controls);
- const info=el('div','ptower-info'),loot=el('div','ptower-loot');
+ const controls=el('div','ptower-controls'),left=el('div','ptower-box ptower-left',scene,controls);
+ const info=el('div','ptower-box ptower-info'),loot=el('div','ptower-box ptower-loot');
  const status=el('p','ptower-status');status.setAttribute('role','status');
  const dialog=el('dialog','ptower-dialog');dialog.setAttribute('aria-label','Bonusy za piętra');
  host.append(title,status,el('div','ptower-grid',left,info,loot),dialog);
@@ -40,16 +41,16 @@ export function initPowerTower({host,api,characterId,race,openBattle,prepare,onC
  function renderControls(){
   const b=data.battle,unclaimed=b&&b.status==='finished'&&b.pendingLoot.length;
   const reset=button('Resetuj poziom wieży do 0',()=>void act(id=>api.powerTowerAction(id,'reset')),pending||running()||data.floor===0);
-  const start=running()?button('Przerwij wspinanie',()=>void act(async id=>{await api.stopBattle(id,b.id);}),pending)
-   :button('Rozpocznij wspinanie',()=>void prepare(async()=>{const mine=character,next=await api.powerTowerAction(mine,'start');if(mine!==characterId()||mine!==character||host.hidden)return;accept(next.tower);status.textContent='';render();openBattle(next.tower.battle);onChange();},fail),pending||!!unclaimed);
+  const start=running()?button('Przerwij wspinanie',()=>void act(async id=>{await api.stopBattle(id,b.id);}),pending,true)
+   :button('Rozpocznij wspinanie',()=>void prepare(async()=>{const mine=character,next=await api.powerTowerAction(mine,'start');if(mine!==characterId()||mine!==character||host.hidden)return;accept(next.tower);status.textContent='';render();openBattle(next.tower.battle);onChange();},fail),pending||!!unclaimed,true);
   controls.replaceChildren(el('div','ptower-buttons',reset,start),...running()?[button('Otwórz okno walki',()=>openBattle(data.battle))]:[],el('p','ptower-cost','Koszt resetu: ',image('/engine-art/ui/zeni.png','Zeni'),' '+data.resetZeni));
   if(unclaimed)start.title='Odbierz łup z listy, zanim zaczniesz od nowa.';
  }
  function renderInfo(){
   const bonus=button('Bonusy za piętra ['+data.earnedCount+']',openRewards);
   if(data.rewards.some(r=>r.earned&&!r.claimed))bonus.classList.add('due');
-  info.replaceChildren(el('p','ptower-floor','Twoje aktualne piętro w wieży: ',el('b','',String(data.floor))),el('p','','Najwyższe: '+data.bestFloor),
-   el('h3','','Zdobyte statystyki Zenkai Power:'),el('ul','',...stats.map(([key,label])=>el('li','',label+': ',el('b','',displayNumber(Number(data.zenkai[key])))))),bonus);
+  info.replaceChildren(el('h3','','Wieża'),el('p','ptower-floor','Twoje aktualne piętro w wieży: ',el('b','',String(data.floor))),el('p','ptower-best','Najwyższe: '+data.bestFloor),
+   el('h3','','Zdobyte statystyki Zenkai Power:'),el('dl','',...stats.flatMap(([key,label])=>[el('dt','',label),el('dd','',displayNumber(Number(data.zenkai[key])))])),bonus);
  }
  function renderLoot(){
   const b=data.battle,finished=b?.status==='finished',items=finished?b.pendingLoot:b?.droppedLoot??[];
@@ -60,7 +61,7 @@ export function initPowerTower({host,api,characterId,race,openBattle,prepare,onC
   if(signature===lootSignature)return;
   lootSignature=signature;
   const sell=button('Sprzedaj zaznaczone',()=>void act(id=>api.powerTowerAction(id,'sell',{battleId:b.id,version:b.version,sell:[...selected]})),pending||!finished||!selected.size);
-  const take=button('Weź wszystko',()=>void act(async id=>{await api.claimBattle(id,b.id,[]);}),pending||!finished||!items.length);
+  const take=button('Weź wszystko',()=>void act(async id=>{await api.claimBattle(id,b.id,[]);}),pending||!finished||!items.length,true);
   const tiles=items.map((item,index)=>{
    const tile=lootTile(item,{selected:selected.has(index)});
    lock(tile,!finished||!item.sellable);
@@ -80,7 +81,7 @@ export function initPowerTower({host,api,characterId,race,openBattle,prepare,onC
    data.rewards.length?el('ul','',...data.rewards.map(r=>el('li',r.claimed?'claimed':r.earned?'due':'',el('b','','Piętro '+r.floor),
     el('span','',[...r.items.map(i=>i.name+' ×'+i.quantity),r.gold&&displayNumber(r.gold)+' złota',r.zeni&&r.zeni+' Zeni'].filter(Boolean).join(', ')||'—'),
     el('small','',r.claimed?'odebrane':r.earned?'do odebrania':'jeszcze nie')))):el('p','','Nagrody za piętra nie są jeszcze ustawione.'),
-   el('div','ptower-buttons',button('Odbierz',()=>void act(id=>api.powerTowerAction(id,'rewards')).then(renderRewards),pending||!due),button('Zamknij',()=>dialog.close())));
+   el('div','ptower-buttons',button('Odbierz',()=>void act(id=>api.powerTowerAction(id,'rewards')).then(renderRewards),pending||!due,true),button('Zamknij',()=>dialog.close())));
  }
  function render(){if(!data)return;renderControls();renderInfo();renderLoot();}
  // Tylko wspólny zegar walk rozlicza ataki. Dane nagród pobieramy po zmianie piętra.
