@@ -5,6 +5,7 @@ import pg from 'pg';
 import {PowerTowerService} from '../src/character/power-tower.mjs';
 import {createStagingWorldService} from '../src/battle/world-adapters.mjs';
 import {loadPlayerSnapshot} from '../src/battle/player-snapshot.mjs';
+import {publishRevision} from './helpers/publish-revision.mjs';
 
 test('power tower: offline climb, Zenkai once per floor, reset, rewards and loot',async()=>{
  const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
@@ -20,8 +21,7 @@ test('power tower: offline climb, Zenkai once per floor, reset, rewards and loot
   await pool.query('INSERT INTO content_definitions(revision_id,kind,definition_id,data) SELECT $2,kind,definition_id,data FROM content_definitions WHERE revision_id=$1',[old,published]);
   await pool.query("UPDATE content_definitions SET data=jsonb_set(data,'{rewards}',$2::jsonb) WHERE revision_id=$1 AND kind='combat_rules' AND definition_id='power_tower'",[published,JSON.stringify([{floor:2,gold:50,zeni:200,items:[{itemId:'zen-bean-red',quantity:3}]}])]);
   await pool.query("UPDATE content_definitions SET data=data||'{\"sellable\":true,\"sell\":10}'::jsonb WHERE revision_id=$1 AND kind='item' AND definition_id='zen-bean-red'",[published]);
-  await pool.query("UPDATE content_revisions SET status='archived' WHERE id=$1",[old]);
-  await pool.query("UPDATE content_revisions SET status='published' WHERE id=$1",[published]);
+  await publishRevision(pool,old,published);
   const vitals=async()=>(await pool.query('SELECT * FROM character_current_vitals WHERE character_id=$1',[id])).rows;
   const before=await vitals();
   await assert.rejects(tower.view(other,id),/not_found/);

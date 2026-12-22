@@ -1,4 +1,5 @@
 import {DailyActivityService} from '../src/character/daily-activities.mjs';
+import {publishRevision} from './helpers/publish-revision.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
@@ -313,9 +314,7 @@ test('upgrade charges once, rolls back incomplete payment and preserves a reforg
     await pool.query('DELETE FROM characters WHERE id=$1',[characterId]);
    }
    if(accountId)await pool.query('DELETE FROM accounts WHERE id=$1',[accountId]);
-   if(previousRevision)await pool.query(
-    "UPDATE content_revisions SET status='archived' WHERE id=$1 AND status='published'",[revisionId])
-    .then(()=>pool.query("UPDATE content_revisions SET status='published' WHERE id=$1",[previousRevision]));
+   if(previousRevision)await publishRevision(pool,revisionId,previousRevision);
   }finally{await new Promise(resolve=>server.close(resolve));await pool.end();}
  }
 });
@@ -366,7 +365,7 @@ test('a failed upgrade burns a PvP item unless a Dragon Wish protects it, and Pv
   const plain=await go(pvm);
   assert.deepEqual([plain.success,plain.burned,await exists(pvm)],[false,undefined,true]);
  }finally{
-  if(revisionId&&old){await pool.query("UPDATE content_revisions SET status='archived' WHERE id=$1",[revisionId]);await pool.query("UPDATE content_revisions SET status='published' WHERE id=$1",[old]);}
+  if(revisionId&&old)await publishRevision(pool,revisionId,old);
   await pool.end();
  }
 });
