@@ -33,7 +33,7 @@ import {canPlaceCombatMove} from '/combat-placement.mjs';
 import {nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,worldInteraction,questsInRange,tradersInRange,talkAnchor,worldCamera,spriteDirection,trackPeers,peerPosition} from '/movement-input.mjs';
 import {stepWorldDirection} from '/world-movement.mjs';
 import {bagPage,canEquip,placeBagCell,bagOccupancy,fitsBag,isTallItem} from '/inventory-view.mjs';
-import {isOpenable,itemArtMarkup,bindTooltip,itemActions,hideItemPopups,setDragging,qualityIndex,planLabel,raceLabel,tooltipMarkup,artSource,QUALITY,positionPopup,esc as escapeHtml} from '/legacy-ui.mjs';
+import {isOpenable,lootTile,itemArtMarkup,bindTooltip,itemActions,hideItemPopups,setDragging,qualityIndex,planLabel,raceLabel,tooltipMarkup,artSource,QUALITY,positionPopup,esc as escapeHtml} from '/legacy-ui.mjs';
 import {isNearWorldEncounter} from '/world-encounter-geometry.mjs';
 import {createWorldForms,createRaceSprites} from '/world-forms.mjs';
 let inventoryPage=1;
@@ -3144,13 +3144,7 @@ function renderBattlePanel(w){
  // Kafelki łupu jak lootTiles w main: kliknięcie zaznacza przedmiot do sprzedaży (zielona ramka i ✓).
  for(const item of (b.status==='running'?b.droppedLoot:b.pendingLoot)??[]){
   const known=(view.inventory.items??[]).find(i=>i.definition_id===item.definitionId)?.definition;
-  const name=(item.name??known?.name??item.definitionId)+(item.upgradeLevel!=null?' +'+item.upgradeLevel+' · '+QUALITY[qualityIndex(item.qualityId)]:'');
-  const tile=document.createElement('button');tile.type='button';tile.className='world-loot-tile';
-  const marked=item.sellable&&lootSelection.has(item.index);tile.classList.toggle('sell-selected',marked);tile.setAttribute('aria-pressed',String(marked));
-  tile.title=name+' ×'+item.quantity+(item.sellable?' · sprzedaż: '+displayNumber(item.saleGold)+' złota':'')+(item.particle?' · trafi do licznika cząsteczek':'');
-  const definition={...known,name,image:item.image??known?.image};
-  tile.innerHTML=itemArtMarkup({definition,definition_id:item.definitionId,quality_id:item.qualityId,upgrade_level:item.upgradeLevel});
-  if(Number(item.quantity)>1){const count=document.createElement('b');count.className='world-stack-count';count.textContent='×'+item.quantity;tile.append(count);}
+  const tile=lootTile(item,{known,selected:item.sellable&&lootSelection.has(item.index)});
   tile.disabled=!item.sellable||busy||recovering||b.status!=='finished';
   tile.onclick=()=>{if(!item.sellable)return;if(lootSelection.has(item.index))lootSelection.delete(item.index);else lootSelection.add(item.index);renderBattlePanel(w);};
   loot.append(tile);

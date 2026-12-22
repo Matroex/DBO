@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-22 — Claude — Wieża Mocy [38]: drop jako kafelki
+- Gałąź task/lista-dropu-wiezy (od Enginev3 fd07c56b), niewypchnięta; serwer bez zmian.
+- Zrobione: „Lista dropu w tej sesji” to kafelki jak w łupie z walki (grafika, ×liczba, dymek, zaznaczanie kliknięciem i z klawiatury). Kafelek buduje jedna funkcja `lootTile` w legacy-ui.mjs dla okna walki i Wieży. Lista przebudowuje się tylko przy zmianie, więc dymek i fokus nie giną co odpytanie.
+- Pliki: engine-v3/public/{legacy-ui,play,power-tower-panel}.mjs, power-tower.css, legacy-runtime.css.
+- Sprawdzone: `npm test` w Dockerze 753/753; przeglądarka na jednorazowej bazie (dopisany łup): zaznaczanie, sprzedaż, „Weź wszystko”, stan w trakcie wspinaczki, ekran 375 px.
+- Uwaga: cena sprzedaży i nazwa są teraz w dymku, nie w wierszu.
+
 ## 2026-12-22 — ChatGPT — wspólne okno walki Wieży Mocy
 - codex/myth37. Po przygotowaniu wspinaczki otwiera się engineBattlePanel. Ukrycie zostawia podgląd, ponowne otwarcie bez nowej walki. Wspólny zegar rozlicza ataki, serwer liczy trafienia obu stron, bez uników i krwawień.
 - 749 testów, w Edge kontrolowany przebieg walki w interfejsie gry: start, ukrycie, 7 osobnych ciosów bez powtórki, ponowne otwarcie. Bez zmian kont graczy.

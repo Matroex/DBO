@@ -1,6 +1,6 @@
 // Aktywności → Wieża Mocy (task [38]), układ z makiety docs/design/wieza-mocy.webp. Wszystko liczy serwer.
 import {towerScene} from '/tower-scene.mjs';
-import {artSource} from '/legacy-ui.mjs';
+import {lootTile} from '/legacy-ui.mjs';
 import {displayNumber} from '/display-number.mjs';
 
 const errors={activity_busy:'Najpierw zakończ inne zajęcie (trening, lot, rozwój duchowy).',world_battle_busy:'Trwa inna walka.',world_loot_pending:'Najpierw odbierz łup z poprzedniej walki.',
@@ -13,20 +13,18 @@ const el=(tag,className,...children)=>{const n=document.createElement(tag);if(cl
 const lock=(b,off)=>{b.disabled=off;b.dataset.pending=off?'1':'';};
 const button=(text,onclick,disabled=false)=>{const b=el('button','',text);b.type='button';b.onclick=onclick;lock(b,disabled);return b;};
 const image=(path,alt='',size=18)=>Object.assign(new Image(size,size),{src:path,alt});
-const meter=(label,value,max,kind)=>{const bar=el('progress',kind);bar.max=Math.max(1,max);bar.value=Math.max(0,value);bar.setAttribute('aria-label',label);
- return el('div','ptower-meter',el('span','',label+': '+displayNumber(value)+' / '+displayNumber(max)),bar);};
 
 export function initPowerTower({host,api,characterId,race,openBattle,prepare,onChange}){
  const title=el('h2','ptower-title','Wieża Mocy');
  const scene=el('canvas','ptower-scene');scene.setAttribute('role','img');
  const visuals=towerScene(scene,race);
- const controls=el('div','ptower-controls'),fight=el('div','ptower-fight'),left=el('div','ptower-left',scene,controls,fight);
+ const controls=el('div','ptower-controls'),left=el('div','ptower-left',scene,controls);
  const info=el('div','ptower-info'),loot=el('div','ptower-loot');
  const status=el('p','ptower-status');status.setAttribute('role','status');
  const dialog=el('dialog','ptower-dialog');dialog.setAttribute('aria-label','Bonusy za piętra');
  host.append(title,status,el('div','ptower-grid',left,info,loot),dialog);
 
- let data=null,character=null,pending=false,selected=new Set(),lootKey='',request=0;
+ let data=null,character=null,pending=false,selected=new Set(),lootKey='',lootSignature='',request=0;
  const running=()=>data?.battle?.status==='running';
  const fail=e=>{status.textContent=errors[e.message]??'Nie udało się połączyć z serwerem.';};
 
@@ -45,19 +43,7 @@ export function initPowerTower({host,api,characterId,race,openBattle,prepare,onC
   const start=running()?button('Przerwij wspinanie',()=>void act(async id=>{await api.stopBattle(id,b.id);}),pending)
    :button('Rozpocznij wspinanie',()=>void prepare(async()=>{const mine=character,next=await api.powerTowerAction(mine,'start');if(mine!==characterId()||mine!==character||host.hidden)return;accept(next.tower);status.textContent='';render();openBattle(next.tower.battle);onChange();},fail),pending||!!unclaimed);
   controls.replaceChildren(el('div','ptower-buttons',reset,start),...running()?[button('Otwórz okno walki',()=>openBattle(data.battle))]:[],el('p','ptower-cost','Koszt resetu: ',image('/engine-art/ui/zeni.png','Zeni'),' '+data.resetZeni));
-  if(unclaimed)controls.append(el('p','ptower-hint','Odbierz łup z listy, zanim zaczniesz od nowa.'));
-  if(!running()){
-   const why={loss:'Strażnicy Cię pokonali.',stopped:'Wspinaczka przerwana.',expired:'Minęło 12 godzin wspinaczki.'}[b?.outcome];
-   fight.replaceChildren(el('p','ptower-hint',why?why+' Zostajesz na piętrze '+data.floor+'.':'Wspinaczka trwa także po wylogowaniu (najwyżej 12 godzin). Fasolki i technikę wybierasz przed startem.'));
-   return;
-  }
-  const t=b.tower;
-  fight.replaceChildren(
-   el('h3','','Piętro '+t.floor+' · '+(t.group>=t.groups?'Strażnik Piętra':'grupa '+(t.group+1)+' / '+t.groups)),
-   el('div','ptower-hint','Trafienia postaci: '+displayNumber(t.hits?.hero??0)),
-   meter('Twoje HP',b.hero.hp,b.hero.maxHp,'hp'),meter('Twoje KI',b.hero.ki,b.hero.maxKi,'ki'),
-   ...b.enemies.filter(e=>e.hp>0).map(e=>meter(e.name+' (poz. '+e.level+')',e.hp,e.maxHp,'enemy')),
-   ...(b.behindMs?[el('p','ptower-hint','Serwer nadrabia zaległą wspinaczkę…')]:[]));
+  if(unclaimed)start.title='Odbierz łup z listy, zanim zaczniesz od nowa.';
  }
  function renderInfo(){
   const bonus=button('Bonusy za piętra ['+data.earnedCount+']',openRewards);
@@ -69,17 +55,23 @@ export function initPowerTower({host,api,characterId,race,openBattle,prepare,onC
   const b=data.battle,finished=b?.status==='finished',items=finished?b.pendingLoot:b?.droppedLoot??[];
   const key=(b?.id??'')+':'+(finished?b.version:'run');
   if(key!==lootKey){lootKey=key;selected=new Set();}
+  // Przebudowa tylko przy zmianie, żeby co odpytanie serwera nie ginął dymek ani fokus klawiatury.
+  const signature=JSON.stringify([key,items,pending,running()]);
+  if(signature===lootSignature)return;
+  lootSignature=signature;
   const sell=button('Sprzedaj zaznaczone',()=>void act(id=>api.powerTowerAction(id,'sell',{battleId:b.id,version:b.version,sell:[...selected]})),pending||!finished||!selected.size);
   const take=button('Weź wszystko',()=>void act(async id=>{await api.claimBattle(id,b.id,[]);}),pending||!finished||!items.length);
-  const rows=items.map((item,index)=>{
-   const url=artSource(item.image),pick=el('input');pick.type='checkbox';pick.checked=selected.has(index);pick.disabled=!finished||!item.sellable;
-   pick.onchange=()=>{if(pick.checked)selected.add(index);else selected.delete(index);lock(sell,pending||!selected.size);};
-   return el('li','',el('label','',pick,url?image(url,'',32):el('span','ptower-noart','?'),el('span','',(item.name??item.definitionId)+' ×'+item.quantity),
-    item.sellable?el('small','',displayNumber(Number(item.saleGold))+' złota'):null));
+  const tiles=items.map((item,index)=>{
+   const tile=lootTile(item,{selected:selected.has(index)});
+   lock(tile,!finished||!item.sellable);
+   // Zaznaczenie zmienia kafelek w miejscu, więc fokus klawiatury na nim zostaje.
+   tile.onclick=()=>{const on=!selected.has(index);if(on)selected.add(index);else selected.delete(index);
+    tile.classList.toggle('sell-selected',on);tile.setAttribute('aria-pressed',String(on));lock(sell,pending||!selected.size);};
+   return tile;
   });
   loot.replaceChildren(el('div','ptower-loot-head',el('h3','','Lista dropu w tej sesji'),el('div','',sell,take)),
-   rows.length?el('ul','',...rows):el('p','ptower-hint','Na razie nic nie wypadło.'),
-   ...(running()&&rows.length?[el('p','ptower-hint','Łup odbierzesz po przerwaniu albo zakończeniu wspinaczki.')]:[]));
+   tiles.length?el('div','world-loot-grid',...tiles):el('p','ptower-hint','Na razie nic nie wypadło.'),
+   ...(running()&&tiles.length?[el('p','ptower-hint','Łup odbierzesz po przerwaniu albo zakończeniu wspinaczki.')]:[]));
  }
  function openRewards(){renderRewards();if(!dialog.open)dialog.showModal();}
  function renderRewards(){
@@ -108,7 +100,7 @@ export function initPowerTower({host,api,characterId,race,openBattle,prepare,onC
  }
  async function show(){
   ++request;
-  character=characterId();data=null;visuals.reset();lootKey='';status.textContent='';info.replaceChildren();loot.replaceChildren();controls.replaceChildren();fight.replaceChildren();if(dialog.open)dialog.close();
+  character=characterId();data=null;visuals.reset();lootKey='';lootSignature='';status.textContent='';info.replaceChildren();loot.replaceChildren();controls.replaceChildren();if(dialog.open)dialog.close();
   if(!character)return;
 
   const mine=character;
