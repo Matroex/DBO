@@ -4,16 +4,16 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.18"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "npm run lint && npm run typecheck && npm run build && node --test test/*.test.mjs tools/*.test.mjs",
+    "test": "npm run build && eslint . && node tools/typecheck.mjs && node --test test/*.test.mjs tools/*.test.mjs",
     "start": "node src/server.mjs",
     "world:review": "node tools/prepare-world.mjs review",
     "world:prepare": "node tools/prepare-world.mjs prepare",
-    "lint": "eslint .",
-    "typecheck": "node tools/typecheck.mjs"
+    "lint": "npm run build && eslint .",
+    "typecheck": "npm run build && node tools/typecheck.mjs"
   },
   "dependencies": {
     "pg": "8.16.3",

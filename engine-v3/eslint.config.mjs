@@ -9,7 +9,8 @@ export default [
   js.configs.recommended,
   {
     languageOptions: {ecmaVersion: 2023, sourceType: 'module', globals: globals.node},
-    linterOptions: {reportUnusedDisableDirectives: 'error'},
+    // No eslint-disable comments: an exception belongs in this file, where review sees it.
+      linterOptions: {noInlineConfig: true},
     rules: {
       'no-unused-vars': ['error', {args: 'none', caughtErrors: 'none', ignoreRestSiblings: true}],
       'no-empty': ['error', {allowEmptyCatch: false}],
@@ -27,6 +28,7 @@ export default [
       '@typescript-eslint/no-floating-promises': 'error',
       '@typescript-eslint/no-misused-promises': 'error',
       '@typescript-eslint/await-thenable': 'error',
+      '@typescript-eslint/ban-ts-comment': 'error',
     },
   },
   {files: ['**/*.ts'], rules: {'no-undef': 'off', 'no-unused-vars': 'off'}},

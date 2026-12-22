@@ -11,7 +11,8 @@ test('type ratchet flags only files that got worse',()=>{
 
 // CI lists database tests by hand; a test missing from the list never runs.
 test('every database test is run by the database workflow',()=>{
- const workflow=readFileSync(new URL('../../.github/workflows/engine-v3-db.yml',import.meta.url),'utf8');
+ const workflow=readFileSync(new URL('../../.github/workflows/engine-v3-db.yml',import.meta.url),'utf8')
+  .replace(/(^|\s)#.*$/gm,'');
  const missing=readdirSync(new URL('../test/',import.meta.url))
   .filter(name=>(name.endsWith('.integration.mjs')||name.endsWith('.sql'))&&!new RegExp('test/'+name.replaceAll('.','\\.')+'(?![\\w.-])').test(workflow));
  assert.deepEqual(missing,[],'add these to .github/workflows/engine-v3-db.yml');
