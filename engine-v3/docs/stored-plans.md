@@ -1,1 +1,0 @@
-Ported legacy stored roll resolution, limits, aliases, reinforcement and paired damage/attack fields. The adapter reads persisted attributes.plans only; migration of legacy encoded refs, slot-specific generation rules, skill/spirit/guild/quest modifiers and end-to-end parity tests remain pending. No public API wiring.
