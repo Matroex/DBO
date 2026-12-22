@@ -2,6 +2,7 @@ import {memoizeReads} from '../db/read-memo.mjs';
 import {applyBattleBean,validBattleBean} from './manual-beans.mjs';
 import {saveZenExpiry,purpleDurationMs} from '../character/zen-effects.mjs';
 import {registerBossVictory} from './boss-victories.mjs';
+import {releaseWorldBoss} from './world-boss.mjs';
 import {randomUUID} from 'node:crypto';
 import {advanceWorldBattle} from '../../dist/domain/world-battle.js';
 import {updateWorldBattle} from './world-repository.mjs';
@@ -59,7 +60,7 @@ export async function settleWorldBattle(pool,{characterId,battleId,accountId,sto
    xp+=plan.xp;gold+=plan.gold;
    mergeWorldLoot(loot,plan.items);
   }
-   if(state.mode==='boss'&&state.outcome==='win'){
+   if(state.mode==='boss'&&!state.worldBoss&&state.outcome==='win'){
     if(kills.length!==1)throw Error('Invalid boss victory');
     const q=await c.query("INSERT INTO battle_records(character_id,revision_id,mode,outcome,rounds,result,created_at) VALUES($1,$2,'boss','win',0,$3::jsonb,$4) RETURNING id",[characterId,row.revision_id,JSON.stringify({enemyId:row.encounter_id,worldBattleId:row.id}),new Date(kills[0].at)]);
     state.bossVictory=await registerBossVictory(c,{characterId,battleId:q.rows[0].id});
@@ -73,6 +74,7 @@ export async function settleWorldBattle(pool,{characterId,battleId,accountId,sto
   // Medal „Wytrwały”: przyjęte obrażenia liczą się tylko z walk, w których nie poległeś.
   if(state.outcome!=='loss'&&(state.damageTaken??0)>takenBefore)await addMedalProgress(c,characterId,'damage_taken',state.damageTaken-takenBefore);
   if(state.status==='running'&&state.stopRequestedAt!=null&&state.processedThrough>=state.stopRequestedAt){state.status='finished';state.outcome='stopped';}
+  if(state.worldBoss&&state.status==='finished')await releaseWorldBoss(c,state.worldBoss,{characterId,battleId:row.id,win:state.outcome==='win'});
   if(manual&&state.status==='running'){
    if(state.stopRequestedAt!=null||state.processedThrough<until)reason='battle_catchup_pending';
    else{

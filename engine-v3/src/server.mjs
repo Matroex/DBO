@@ -2,6 +2,7 @@ import {createHash} from 'node:crypto';
 import {customAssetHandler,readCustomAsset} from './content/custom-assets.mjs';
 import {prepareStatements} from './db/prepared.mjs';
 import {worldPresenceHandler} from './battle/world-presence.mjs';
+import {advanceWorldBosses} from './battle/world-boss.mjs';
 import {tickKiEnergy} from './inventory/ki-energy.mjs';
 import {sessionHash} from './auth/credentials.mjs';
 import {onlineWorldReady,readRuntimeOptions,requestClientIp} from './online-runtime.mjs';
@@ -134,6 +135,7 @@ const playerAssets=new Map([
  ['/storage-rules.mjs',['../src/content/storage-rules.mjs','text/javascript; charset=utf-8']],
  ['/hunter-rules.mjs',['../src/content/hunter-rules.mjs','text/javascript; charset=utf-8']],
  ['/forge-rules.mjs',['../src/content/forge-rules.mjs','text/javascript; charset=utf-8']],
+ ['/world-boss-path.mjs',['../src/client/world-boss-path.mjs','text/javascript; charset=utf-8']],
  ['/player-api.mjs',['../src/client/player-api.mjs','text/javascript; charset=utf-8']],
  ['/account.mjs',['account.mjs','text/javascript; charset=utf-8']],
  ['/chat.mjs',['chat.mjs','text/javascript; charset=utf-8']],
@@ -192,6 +194,8 @@ const worldEditorAssets=new Map([
  ['/creator-particles.mjs',['../public/creator-particles.mjs','text/javascript; charset=utf-8']],
  ['/set-panel.mjs',['../public/set-panel.mjs','text/javascript; charset=utf-8']],
  ['/item-sets.mjs',['../src/client/item-sets.mjs','text/javascript; charset=utf-8']],
+ ['/boss-panel.mjs',['../public/boss-panel.mjs','text/javascript; charset=utf-8']],
+ ['/world-boss-rules.mjs',['../src/content/world-boss-rules.mjs','text/javascript; charset=utf-8']],
  ['/item-status.mjs',['../public/item-status.mjs','text/javascript; charset=utf-8']],
  ['/shop-form.mjs',['../public/shop-form.mjs','text/javascript; charset=utf-8']],
  ['/forge-form.mjs',['../public/forge-form.mjs','text/javascript; charset=utf-8']],
@@ -286,7 +290,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
  const worldStatus=service?worldStatusHandler(service,pool):null;
  const worldCommands=worldAdapters?worldCommandHandler(service,createGuardedWorldService(pool,{loadMap:worldAdapters.loadMap}),pool):null;
  const worldMap=worldAdapters?.inspectMap?worldMapHandler(service,pool,worldAdapters.inspectMap,worldAdapters.movement?.loadMovementRules?worldAdapters.movement:null):null;
- const presence=worldAdapters?worldPresenceHandler(service,pool,{cacheMs:500}):null;
+ const presence=worldAdapters?worldPresenceHandler(service,pool,{cacheMs:500,worldBosses:()=>advanceWorldBosses(pool,{loadMaps:worldAdapters.loadMaps,loadGeometry:worldAdapters.movement.loadGeometry})}):null;
  const worldPosition=worldAdapters?worldPositionHandler(service,createPositionService(pool,worldAdapters.movement,worldAdapters.portals)):null;
  // Caddy trzyma połączenia do silnika otwarte; domyślne 5 s po stronie Node zamykało je w trakcie użycia (zerwania, ponowne łączenie).
  // Czas energii KI ubywa tylko przy grze: każde zapytanie o własną postać to sygnał, liczony najwyżej co 30 s.

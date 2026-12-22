@@ -3,16 +3,17 @@ import {lockWorldGameplay} from './world-gameplay-lock.mjs';
 import {legacyBeanRules,validateBeanRules,legacyWorldStatusRules,validateWorldStatusRules} from '../../dist/domain/world-effects.js';
 import {requireEncounterAccess} from './world-access.mjs';
 import {loadWorldGroup} from './world-group.mjs';
+import {claimWorldBoss,worldBossStats} from './world-boss.mjs';
 import {loadWorldSettings} from './world-settings.mjs';
 import {WorldService} from './world-service.mjs';
 import {loadWorldEnemy,worldEnemyState} from './world-enemy.mjs';
 import {refreshWorldPlayer} from './world-player.mjs';
 import {sumEquipment} from '../../dist/domain/equipment-bonuses.js';
-import {worldHitInputs,enemyStatFactors} from './world-hit-input.mjs';
+import {worldHitInputs,enemyStatFactors,raceKey} from './world-hit-input.mjs';
 import {calculateWorldKill} from './world-rewards.mjs';
 import {validateCombatRules} from '../../dist/domain/combat.js';
 import {validateTechniqueRules} from '../../dist/domain/techniques.js';
-import {WORLD_CLOCK,enemyInterval,legacyWorldClockRules,validateWorldClockRules} from '../../dist/domain/world-clock.js';
+import {WORLD_CLOCK,enemyInterval,heroInterval,legacyWorldClockRules,validateWorldClockRules} from '../../dist/domain/world-clock.js';
 import {initialManualTower} from './manual-high-tower.mjs';
 import {techniqueAttack} from '../../dist/domain/techniques.js';
 import {highTowerDungeon,manualHighTowerDungeonId,hasDungeonCatalog,loadDungeonWaves,reserveDungeonEntry} from './high-tower-dungeon.mjs';
@@ -27,13 +28,15 @@ export async function buildWorldStart(c,{characterId,encounterId},now=Date.now()
  const dungeon=manualDungeon||encounterId===highTowerDungeon.id;
  if(dungeon&&(!enforceAccess||!loadMap))throw Error('encounter_access_denied');
  const {rows:[hero]=[]}=await c.query('SELECT level FROM characters WHERE id=$1',[characterId]);
- const group=dungeon?[]:await loadWorldGroup(c,revisionId,encounterId,{loadMap:enforceAccess?loadMap:undefined,playerLevel:hero?.level});
- const e=dungeon?highTowerDungeon:group[0].enemy;
+ const bossId=encounterId.startsWith('worldboss:')?encounterId.slice(10):null;
+ const worldBoss=bossId?await claimWorldBoss(c,{bossId,characterId,revisionId,now}):null;
+ const group=dungeon||worldBoss?[]:await loadWorldGroup(c,revisionId,encounterId,{loadMap:enforceAccess?loadMap:undefined,playerLevel:hero?.level});
+ const e=dungeon?highTowerDungeon:worldBoss?{id:encounterId,mode:'boss',name:worldBoss.boss.name,level:hero.level}:group[0].enemy;
  if(dungeon){
   await requireEncounterAccess(c,characterId,e,{loadMap});
   if(!await hasDungeonCatalog(c,revisionId))throw Error('encounter_access_denied');
   await reserveDungeonEntry(c,characterId,revisionId);
- }else if(enforceAccess)for(const {enemy} of group)await requireEncounterAccess(c,characterId,enemy,{loadMap});
+ }else if(enforceAccess&&!worldBoss)for(const {enemy} of group)await requireEncounterAccess(c,characterId,enemy,{loadMap});
  const dungeonWaves=dungeon&&!manualDungeon?await loadDungeonWaves(c,revisionId,clockRules):null;
  const settings=await loadWorldSettings(c,characterId);
  const greenUntil=activeZenExpiry(await readZenEffects(c,characterId),'green',now);
@@ -47,6 +50,13 @@ export async function buildWorldStart(c,{characterId,encounterId},now=Date.now()
   enemies:dungeonWaves?dungeonWaves.wave(0,now):group.map(({enemy,slot})=>({...worldEnemyState(enemy,now,enemyInterval(enemy.stats.speed,enemy.mode==='boss',clockRules)),slot})),
   nextRegen:now+clockRules.regenMs,nextZenUse:now+clockRules.beanCheckMs,nextBossRegen:bossSpecial.healAmount>0?now+bossSpecial.healIntervalMs:null};
  const {snapshot}=await refreshWorldPlayer(c,state,{character_id:characterId,revision_id:revisionId});
+ if(worldBoss){
+  const {boss,rules}=worldBoss;
+  // Siła liczona raz, przy starcie, i zapisana w walce: stara walka nie zmienia się po publikacji.
+  const stats=worldBossStats(snapshot,state.hero,rules.strengthPct,raceKey(snapshot.character.race_id));
+  state.worldBoss={id:boss.id,name:boss.name,image:boss.image,essence:boss.essence,essenceChances:rules.essenceChances,loot:boss.loot,lootRolls:rules.lootRolls,respawnMinutes:boss.respawnMinutes,lossCooldownSeconds:rules.lossCooldownSeconds,stats};
+  state.enemies=[{...worldEnemyState({...e,stats},now,0),slot:0}];
+ }
  if(manualDungeon){
   const {rows:[rule]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id='techniques'",[revisionId]);
   const h=state.hero;
@@ -59,6 +69,8 @@ export async function buildWorldStart(c,{characterId,encounterId},now=Date.now()
  state.hero.hp=state.hero.maxHp;state.hero.ki=state.hero.maxKi;
  if(!dungeon&&e.mode==='mob'&&e.mapId!=='kwatera')for(const x of state.enemies)x.level+=snapshot.guild.mobLevel??0;
  weakenEnemies(state.enemies,snapshot.equipment,e.mode==='boss',clockRules,now);
+ // World Boss atakuje w tempie postaci (szybkość i szybkość ataku), a nie w tempie zwykłego bossa.
+ if(worldBoss)for(const x of state.enemies){x.intervalMs=heroInterval(x.speed,state.worldBoss.stats.attackSpeedPct,false,clockRules);x.nextAttack=now+x.intervalMs;}
  state.nextHeroAttack=now+WORLD_CLOCK.firstHeroAttackMs;
  state.settings=settings;
  return {revisionId,state};
@@ -78,7 +90,7 @@ export async function buildWorldContext(c,state,row,random=Math.random){
  const dungeon=state.mode==='dungeon'?await loadDungeonWaves(c,row.revision_id,state.clockRules):null;
  const enemies=new Map();
  for(const e of dungeon?.enemies??state.enemies){
-  if(!enemies.has(e.id))enemies.set(e.id,worldHitInputs(p.snapshot,dungeon?e:await loadWorldEnemy(c,row.revision_id,e.id,e.level),random));
+  if(!enemies.has(e.id))enemies.set(e.id,worldHitInputs(p.snapshot,dungeon?e:state.worldBoss?{...e,stats:state.worldBoss.stats}:await loadWorldEnemy(c,row.revision_id,e.id,e.level),random));
  }
  const hit=e=>{const h=enemies.get(e.id);if(!h)throw Error('Unknown battle enemy');return h;};
  const nextDungeonWave=dungeon?(stage,at)=>{const wave=dungeon.wave(stage,at);return wave&&weakenEnemies(wave,p.snapshot.equipment,false,state.clockRules,at);}:undefined;

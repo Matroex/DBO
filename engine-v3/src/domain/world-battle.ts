@@ -4,7 +4,7 @@ import {heroWorldAttack,enemyWorldAttack,type WorldAttackHero,type WorldAttackEn
 import {type CombatRules} from './combat.js';
 import {type TechniqueRules} from './techniques.js';
 import {type HitInput} from './hit.js';
-export interface Enemy extends WorldAttackEnemy {id:string;speed:number;nextAttack:number;rewarded:boolean}
+export interface Enemy extends WorldAttackEnemy {id:string;speed:number;intervalMs?:number;nextAttack:number;rewarded:boolean}
 export interface Hero extends BeanState,WorldAttackHero {speed:number;attackSpeedPct:number}
 export interface BossSpecial {healAmount:number;healIntervalMs:number;firstHalfHpAttackMultiplier:number}
 export interface WorldBattleEvent {at:number;side:'hero'|'enemy';kind:'attack'|'technique'|'bleed'|'dodge';damage:number;critical?:boolean}
@@ -63,7 +63,7 @@ export function advanceWorldBattle(s:Battle,now:number,c:BattleContext,maxEvents
    if(e.hp<=0)continue;
    const special=!!e.halfStrikePending&&e.stunnedUntil<=at;
    if(!special&&e.nextAttack>at)continue;
-   if(special){e.halfStrikePending=false;}else e.nextAttack+=enemyInterval(e.speed,boss,clock);
+   if(special){e.halfStrikePending=false;}else e.nextAttack+=e.intervalMs??enemyInterval(e.speed,boss,clock);
    // A special strike does not consume the ordinary attack; advance a coincident ordinary clock on the next event.
    if(special&&e.nextAttack<=at)e.nextAttack=at+enemyInterval(e.speed,boss,clock);
    if(e.stunnedUntil>at)continue;

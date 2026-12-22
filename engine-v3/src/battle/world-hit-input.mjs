@@ -7,7 +7,7 @@ export function sampleAttack(range,random){
  const n=random();if(!Number.isFinite(n)||n<0||n>=1)throw Error('Invalid random sample');
  return min+n*(max-min);
 }
-const raceKey=value=>({saiyan:'saiyan',sayan:'saiyan',ziemianin:'earthling',earthling:'earthling',człowiek:'earthling',nameczanin:'namekian',namekian:'namekian','demon mrozu':'frostDemon',frostdemon:'frostDemon',majin:'majin'})[String(value??'').trim().toLowerCase()];
+export const raceKey=value=>({saiyan:'saiyan',sayan:'saiyan',ziemianin:'earthling',earthling:'earthling',człowiek:'earthling',nameczanin:'namekian',namekian:'namekian','demon mrozu':'frostDemon',frostdemon:'frostDemon',majin:'majin'})[String(value??'').trim().toLowerCase()];
 // Osłabienie przeciwników ze sprzętu (enemyStatFactor w main).
 export const enemyStatFactor=equipment=>1-Math.min(100,Math.max(0,sumEquipment(equipment,['enemyStatsReductionPct'])))/100;
 // Redukcje statystyk z energii KI: siła wroga to jego atak, wytrzymałość to obrona (mobki nie mają KI).
