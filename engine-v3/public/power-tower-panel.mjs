@@ -1,5 +1,5 @@
 // Aktywności → Wieża Mocy (task [38]), układ z makiety docs/design/wieza-mocy.webp. Wszystko liczy serwer.
-// Góra i wieża to zaślepka; docelową grafikę dostarczy osobne zadanie.
+import {towerScene} from '/tower-scene.mjs';
 import {artSource} from '/legacy-ui.mjs';
 import {displayNumber} from '/display-number.mjs';
 
@@ -16,18 +16,17 @@ const image=(path,alt='',size=18)=>Object.assign(new Image(size,size),{src:path,
 const meter=(label,value,max,kind)=>{const bar=el('progress',kind);bar.max=Math.max(1,max);bar.value=Math.max(0,value);bar.setAttribute('aria-label',label);
  return el('div','ptower-meter',el('span','',label+': '+displayNumber(value)+' / '+displayNumber(max)),bar);};
 
-export function initPowerTower({host,api,characterId,drawHero,prepare,onChange}){
+export function initPowerTower({host,api,characterId,race,prepare,onChange}){
  const title=el('h2','ptower-title','Wieża Mocy');
- const hero=el('canvas','ptower-hero');hero.width=56;hero.height=64;hero.setAttribute('aria-hidden','true');
- const tower=el('div','ptower-tower'),mountain=el('div','ptower-mountain'),flag=el('span','ptower-flag');
- const scene=el('div','ptower-scene',mountain,tower,flag,hero);scene.setAttribute('role','img');
+ const scene=el('canvas','ptower-scene');scene.setAttribute('role','img');
+ const visuals=towerScene(scene,race);
  const controls=el('div','ptower-controls'),fight=el('div','ptower-fight'),left=el('div','ptower-left',scene,controls,fight);
  const info=el('div','ptower-info'),loot=el('div','ptower-loot');
  const status=el('p','ptower-status');status.setAttribute('role','status');
  const dialog=el('dialog','ptower-dialog');dialog.setAttribute('aria-label','Bonusy za piętra');
  host.append(title,status,el('div','ptower-grid',left,info,loot),dialog);
 
- let data=null,character=null,pending=false,timer=null,selected=new Set(),lootKey='',enemyIds=new Set(),lastPoll=0;
+ let data=null,character=null,pending=false,timer=null,selected=new Set(),lootKey='',lastPoll=0;
  const running=()=>data?.battle?.status==='running';
  const fail=e=>{status.textContent=errors[e.message]??'Nie udało się połączyć z serwerem.';};
 
@@ -39,28 +38,7 @@ export function initPowerTower({host,api,characterId,drawHero,prepare,onChange})
   catch(e){fail(e);try{accept((await api.powerTower(mine)).tower);}catch{}}
   finally{pending=false;render();}
  }
- function accept(next){
-  // Strażnik, który zniknął z pola walki, spada z wieży.
-  const now=new Set((next.battle?.status==='running'?next.battle.enemies:[]).filter(e=>e.hp>0).map(e=>e.id));
-  if(data&&next.floor>=data.floor)for(const id of [...enemyIds].filter(id=>!now.has(id)).slice(0,3))drop(id.endsWith(':0'));
-  if(data&&next.floor<data.floor){hero.classList.add('falling');setTimeout(()=>hero.classList.remove('falling'),1400);}
-  enemyIds=now;data=next;
- }
- function drop(first){
-  const guard=el('span','ptower-guard');guard.style.bottom=hero.style.bottom;guard.style.left=first?'62%':'38%';
-  scene.append(guard);setTimeout(()=>guard.remove(),1200);
- }
- // Piętra nie mają końca: wysokość zbliża się do szczytu, połowa sceny to setne piętro.
- function place(){
-  const t=data.battle?.status==='running'?data.battle.tower:null;
-  const height=data.floor+(t?t.group/(t.groups+1):0),share=height/(height+100);
-  hero.style.bottom=(2+share*84)+'%';hero.style.left=share<.5?(30+share*40)+'%':'50%';
-  scene.setAttribute('aria-label','Twoja postać na wysokości '+data.floor+' piętra');
- }
- function paintHero(time){
-  const ctx=hero.getContext('2d');ctx.clearRect(0,0,56,64);ctx.imageSmoothingEnabled=false;
-  ctx.save();ctx.translate(28,46);drawHero(ctx,running()?Math.floor(time/180)%3:0,time);ctx.restore();
- }
+ function accept(next){data=next;visuals.update(next);}
  function renderControls(){
   const b=data.battle,unclaimed=b&&b.status==='finished'&&b.pendingLoot.length;
   const reset=button('Resetuj poziom wieży do 0',()=>void act(id=>api.powerTowerAction(id,'reset')),pending||running()||data.floor===0);
@@ -111,11 +89,11 @@ export function initPowerTower({host,api,characterId,drawHero,prepare,onChange})
     el('small','',r.claimed?'odebrane':r.earned?'do odebrania':'jeszcze nie')))):el('p','','Nagrody za piętra nie są jeszcze ustawione.'),
    el('div','ptower-buttons',button('Odbierz',()=>void act(id=>api.powerTowerAction(id,'rewards')).then(renderRewards),pending||!due),button('Zamknij',()=>dialog.close())));
  }
- function render(){if(!data)return;place();renderControls();renderInfo();renderLoot();}
+ function render(){if(!data)return;renderControls();renderInfo();renderLoot();}
  async function poll(){
   if(host.hidden||!api.authenticated()){clearInterval(timer);timer=null;return;}
   if(characterId()!==character){void show();return;}
-  paintHero(performance.now());
+
   if(pending||!running()||document.hidden||performance.now()-lastPoll<1500)return;
   pending=true;lastPoll=performance.now();
   const mine=character,battle=data.battle.id;
@@ -124,7 +102,7 @@ export function initPowerTower({host,api,characterId,drawHero,prepare,onChange})
   finally{pending=false;render();}
  }
  async function show(){
-  character=characterId();data=null;enemyIds=new Set();lootKey='';status.textContent='';info.replaceChildren();loot.replaceChildren();controls.replaceChildren();fight.replaceChildren();if(dialog.open)dialog.close();
+  character=characterId();data=null;visuals.reset();lootKey='';status.textContent='';info.replaceChildren();loot.replaceChildren();controls.replaceChildren();fight.replaceChildren();if(dialog.open)dialog.close();
   if(!character)return;
   timer??=setInterval(()=>void poll(),180);
   const mine=character;

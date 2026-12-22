@@ -22,6 +22,17 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-22 — ChatGPT — ruchome tło Wieży Mocy
+- codex/myth37. Schody i animacje ras w panelu. Płynne mieszanie nieba na piętrach 16–25, 61–70, 151–160, ruch chmur i gwiazd, przesuwanie panoramy planet. Bez zmian mechaniki.
+- Testy Wieży 3/3, ruch czterech stref sprawdzony w Edge. Wybory bossów A/B/A/B/B, esencje A, poza zmianą wieży.
+
+## 2026-12-22 — ChatGPT — korekta podglądu Wieży
+- Postój u podstawy, oddech i ciosy oraz upadek z istniejących arkuszy marszu 5 ras. Esencje wybrane A. Trzech bossów do decyzji. Nadal podgląd.
+
+## 2026-12-22 — ChatGPT — projekt Wieży Mocy
+- codex/myth37, roboczo przed akceptacją. Schody spiralne, 4 strefy nieba, marsz pięciu ras, ciosy i upadki. Panel pobiera wyniki walk z istniejącego stanu. Bez zmian mechaniki.
+- Sprawdzono 3 testy Wieży i osobny podgląd w Edge. Nie wdrażano na serwer. Bossowie i esencje do wyboru.
+
 ## 2026-12-22 — Claude — pętla zapytań na „Walka” i „Techniki” po [31]
 - Po [31] każde przerysowanie (renderHud → showPage) pobierało od nowa układ i listę technik, bez końca. Naprawione: showPage(..., redraw) nie pobiera ponownie; pobieranie przy wejściu nie blokuje przycisków PvM/PvP.
 - Test przeglądarkowy sprawdza brak pętli i nowe pozycje w „Aktywności”. Na tym komputerze potrzebuje dłuższych limitów czasu niż w CI.

@@ -80,8 +80,7 @@ const travelPanel=initTravelPanel({api,characterId:id,onArrive:travelArrival(arr
 const premiumShop=initPremiumShop({api,characterId:id,onChange:()=>void run(refresh,true)});
 $('premiumOpen').onclick=()=>void premiumShop.open();
 const powerTower=initPowerTower({host:document.querySelector('[data-page="power-tower"]'),api,characterId:id,onChange:()=>void run(refresh,true),
- // Jak w oknie Wysokiej Wieży: aktualny wygląd postaci w pozie marszu.
- drawHero:(ctx,pose,time)=>{const sprite=heroSprite();if(sprite.naturalWidth&&!worldForms.draw(ctx,sprite,pose,1,time))ctx.drawImage(sprite,pose*80,96,80,96,-20,-34,40,50);},
+ race:()=>view?.profile?.race_id,
  // Fasolki i technikę wybiera się w tym samym oknie co przed walką z mobami.
  prepare:async(start,fail)=>{
   const character=id();
