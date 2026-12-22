@@ -252,6 +252,7 @@
 .world-loot-grid.collapsed{display:none}
 .world-loot-tile{width:35px;height:35px;font-size:17px;border-width:1px}
 .world-loot-tile.sell-selected::after{font-size:10px}
+.world-loot-tile:focus-visible{outline:2px solid #ffdf78;outline-offset:2px}
 /* Ikony przedmiotów mają po kilkaset px: bez tego wylewają się z kafelka na okno walki. */
 .world-loot-tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .world-loot .world-muted{font-size:11px}
@@ -326,11 +327,11 @@
 #game #engineBattlePanel .world-loot-compact .world-loot-grid{margin:0;padding:9px 12px;gap:4px;min-height:35px}
 #game #engineBattlePanel #battleLoot{gap:1px}
 #game #engineBattlePanel #battleLoot>.world-loot-tile{margin:0}
-#game #engineBattlePanel .world-loot-tile:not(.sell-selected){background-color:#101d2c;border-color:#847252}
-#game #engineBattlePanel .world-loot-tile.sell-selected{border-color:#ff9a67;box-shadow:inset 0 0 0 2px #ed813e;background-color:#492b27}
+#game :is(#engineBattlePanel,.ptower-loot) .world-loot-tile:not(.sell-selected){background-color:#101d2c;border-color:#847252}
+#game :is(#engineBattlePanel,.ptower-loot) .world-loot-tile.sell-selected{border-color:#ff9a67;box-shadow:inset 0 0 0 2px #ed813e;background-color:#492b27}
 #game #engineBattlePanel .world-active-items .world-loot-grid:not(.collapsed){align-items:flex-start;gap:6px;min-height:50px}
 #game #engineBattlePanel .world-active-items .world-loot-tile:not([hidden]){display:block;position:relative;flex:0 0 46px;width:46px;height:46px;padding:0;margin:0;overflow:hidden;border:1px solid #847252}
-#game #engineBattlePanel .world-stack-count{white-space:nowrap;position:absolute;left:1px;bottom:1px;margin:0;padding:1px 2px;border-radius:2px;background:#080d12db;color:#fff2d4;font:700 9px/1.1 Arial,sans-serif;text-shadow:0 1px 2px #000;pointer-events:none}
+#game :is(#engineBattlePanel,.ptower-loot) .world-stack-count{white-space:nowrap;position:absolute;left:1px;bottom:1px;margin:0;padding:1px 2px;border-radius:2px;background:#080d12db;color:#fff2d4;font:700 9px/1.1 Arial,sans-serif;text-shadow:0 1px 2px #000;pointer-events:none}
 #game #engineBattlePanel :is(#battleBeanStatus,#lootSaleSummary,#lootReceipt,#battleAutoStatus):empty{display:none}
 #game #engineBattlePanel .world-battle-actions{margin-top:12px}
 #game #engineBattlePanel :is(#battleStop,#battleClaim):enabled{background:linear-gradient(#d98225,#b85b16 55%,#803810);border-color:#ffd17e;color:#fff4da;box-shadow:inset 0 0 0 1px #ffbd615e;text-shadow:0 1px 2px #541f08}

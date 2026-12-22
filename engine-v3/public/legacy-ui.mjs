@@ -120,6 +120,17 @@ export function itemArtMarkup(row){
 
  return `<span class="dbi-enhance-glow dbi-enhance-${tier}" style="--art-mask:url(${esc(src)});--phase:-${seed}ms">${art}<dbi-sparks aria-hidden="true" data-tier="${tier}" data-seed="${seed}"></dbi-sparks></span>${rim}${plus}`;
 }
+// Kafelek łupu (okno walki i Wieża Mocy): grafika, liczba sztuk i dymek; zaznaczony ma ramkę i ✓.
+export function lootTile(item,{known,selected=false}={}){
+ const name=(item.name??known?.name??item.definitionId)+(item.upgradeLevel!=null?' +'+item.upgradeLevel+' · '+QUALITY[qualityIndex(item.qualityId)]:'');
+ const tile=document.createElement('button');tile.type='button';tile.className='world-loot-tile';
+ tile.classList.toggle('sell-selected',selected);tile.setAttribute('aria-pressed',String(selected));
+ tile.title=name+' ×'+item.quantity+(item.sellable?' · sprzedaż: '+displayNumber(item.saleGold)+' złota':'')+(item.particle?' · trafi do licznika cząsteczek':'');
+ tile.setAttribute('aria-label',tile.title);
+ tile.innerHTML=itemArtMarkup({definition:{...known,name,image:item.image??known?.image},definition_id:item.definitionId,quality_id:item.qualityId,upgrade_level:item.upgradeLevel});
+ if(Number(item.quantity)>1){const count=document.createElement('b');count.className='world-stack-count';count.textContent='×'+item.quantity;tile.append(count);}
+ return tile;
+}
 function baseLines(view){
  const signs=view.signBonuses??[];
  return [...signs.map(b=>(SIGN_LABELS[b.key]??('+{v} '+b.key)).replaceAll('{v}',displayNumber(b.value))),

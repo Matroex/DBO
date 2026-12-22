@@ -1,19 +1,35 @@
-.ptower-title{text-align:center;border-bottom:1px solid #c9a15a55;padding-bottom:8px;color:#f0cf8a}
-.ptower-grid{display:grid;grid-template-columns:minmax(280px,360px) minmax(200px,260px) minmax(260px,1fr);gap:18px;align-items:start}
-@media(max-width:1000px){.ptower-grid{grid-template-columns:1fr}}
-.ptower-scene{display:block;width:100%;max-width:420px;aspect-ratio:6/7;margin:auto;border:1px solid #c9a15a66;border-radius:8px;background:#0d1b33}
+/* Oprawa jak w Turnieju i Rankingu: ozdobna ramka planner-frame, złote nagłówki, przyciski gry. */
+#game #pageBody>section[data-page="power-tower"]{box-sizing:border-box;border:12px solid transparent;border-image:url('/engine-art/ui/dojo-controls/planner-frame-clean.webp') 16 stretch;background:linear-gradient(145deg,#19283d,#0b1727 72%,#142438);padding:4px 8px 10px}
+#game .ptower-title{margin:2px 0 14px;padding-bottom:8px;text-align:center;color:#ffd085;font:700 26px Georgia,serif;border-bottom:3px solid transparent;border-image:linear-gradient(90deg,transparent,#d98d35 30% 70%,transparent) 1}
+.ptower-grid{display:grid;grid-template-columns:minmax(280px,360px) minmax(200px,260px) minmax(260px,1fr);gap:14px;align-items:stretch}
+@media(max-width:1000px){.ptower-grid{grid-template-columns:minmax(0,1fr)}}
+.ptower-box{box-sizing:border-box;min-width:0;padding:6px 8px 10px;border:12px solid transparent;border-image:url('/engine-art/ui/dojo-controls/planner-frame-clean.webp') 16 stretch;background:linear-gradient(180deg,#152c45,#0e2238 30%,#0a1829)}
+#game .ptower-box h3{margin:0 0 10px;padding-bottom:7px;border-bottom:2px solid transparent;border-image:linear-gradient(90deg,#d98d35,#a55418 40%,transparent) 1;color:#ffd085;font:700 16px Georgia,serif;text-align:center}
+.ptower-scene{display:block;width:100%;max-width:420px;aspect-ratio:6/7;margin:auto;border:1px solid #866b42;border-radius:5px;background:#0a1321}
 .ptower-buttons{display:flex;gap:10px;margin-top:10px}.ptower-buttons button{flex:1}
-.ptower-grid button,.ptower-dialog button{padding:9px 12px;border:1px solid #c9a15a;border-radius:6px;background:linear-gradient(#3a2c17,#241a0c);color:#f5e2bc;font-weight:700;cursor:pointer}
-.ptower-grid button:hover:not(:disabled),.ptower-dialog button:hover:not(:disabled){filter:brightness(1.25)}
-.ptower-grid button:disabled,.ptower-dialog button:disabled{opacity:.45;cursor:default}
-.ptower-grid button.due{box-shadow:0 0 10px #f0cf8a}
-.ptower-cost{display:flex;align-items:center;gap:4px}.ptower-hint{opacity:.75;font-size:.9em}.ptower-status{min-height:1.2em;color:#ffb4a0;text-align:center}
-.ptower-meter{margin:6px 0;font-size:.85em}.ptower-meter progress{display:block;width:100%;height:9px;accent-color:#d9822b}.ptower-meter progress.hp{accent-color:#c0392b}.ptower-meter progress.ki{accent-color:#2e86c1}
-.ptower-info ul,.ptower-loot ul,.ptower-dialog ul{list-style:none;margin:0 0 12px;padding:0}.ptower-floor b{color:#f0cf8a;font-size:1.3em}
-.ptower-loot{border:1px solid #c9a15a66;border-radius:8px;padding:10px;min-height:420px}
-.ptower-loot-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center;border-bottom:1px solid #c9a15a44;padding-bottom:8px}
-.ptower-loot-head h3{margin:0}.ptower-loot-head div{display:flex;gap:8px}
-.ptower-loot ul{max-height:520px;overflow:auto}#game .ptower-loot label{display:flex;flex-direction:row;align-items:center;gap:8px;padding:4px 0}.ptower-loot small{margin-left:auto;opacity:.75}
-.ptower-noart{display:inline-grid;place-items:center;width:32px;height:32px;border:1px dashed #c9a15a88;border-radius:4px}
-.ptower-dialog{width:min(460px,92vw);border:1px solid #c9a15a;border-radius:10px;background:#15100a;color:#f5e2bc}
-.ptower-dialog li{display:grid;grid-template-columns:90px 1fr auto;gap:8px;padding:6px 0;border-bottom:1px solid #c9a15a33}.ptower-dialog li.claimed{opacity:.5}.ptower-dialog li.due small{color:#f0cf8a}
+.ptower-controls>button{width:100%;margin-top:10px}
+#game :is(.ptower-grid,.ptower-dialog) .world-action{min-height:40px;padding:8px 12px;border-radius:5px;font:700 14px Georgia,serif;cursor:pointer}
+#game :is(.ptower-grid,.ptower-dialog) .world-action.secondary{border:1px solid #9c845a;background:linear-gradient(#25394a,#0c1928);color:#ffebc6}
+#game :is(.ptower-grid,.ptower-dialog) .world-action:hover:not(:disabled){filter:brightness(1.2)}
+#game :is(.ptower-grid,.ptower-dialog) .world-action:disabled{opacity:.45;cursor:default}
+#game .ptower-grid .world-action.due{box-shadow:0 0 10px #ffc56b}
+.ptower-cost{display:flex;justify-content:center;align-items:center;gap:5px;margin:10px 0 0;color:#ffebc6}
+.ptower-status{min-height:1.2em;margin:0 0 8px;color:#ffb4a0;text-align:center}.ptower-status:empty{display:none}
+.ptower-hint{opacity:.75;font-size:.9em;text-align:center}
+.ptower-info{display:flex;flex-direction:column}
+.ptower-info h3+*{margin-top:0}.ptower-info dl+button{margin-top:4px}
+#game .ptower-info h3:not(:first-child){margin-top:10px}
+.ptower-floor,.ptower-best{margin:0 0 6px;text-align:center}.ptower-floor b{display:block;color:#ffd085;font:700 34px/1.3 Georgia,serif}.ptower-best{opacity:.75;font-size:.9em}
+.ptower-info dl{display:grid;grid-template-columns:1fr auto;margin:0 0 12px}
+.ptower-info dt,.ptower-info dd{margin:0;padding:5px 2px;border-bottom:1px solid #866b4255}.ptower-info dd{color:#ffd085;font-weight:700;text-align:right}
+.ptower-loot{min-height:420px}
+.ptower-loot-head{display:flex;flex-direction:column}
+.ptower-loot-head h3{align-self:stretch}.ptower-loot-head div{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+#game .ptower-loot-head .world-action{flex:1;min-width:120px;padding:8px 6px;font-size:13px}
+#game .ptower-loot .world-loot-grid{align-content:flex-start;gap:4px;max-height:520px;overflow:auto;margin:10px 0;padding:4px}
+.ptower-loot .world-loot-tile{margin:0}.ptower-loot .world-loot-tile:not(:disabled){cursor:pointer}
+.ptower-dialog{box-sizing:border-box;width:min(480px,94vw);padding:8px 12px 12px;border:16px solid transparent;border-image:url('/engine-art/ui/dojo-controls/planner-frame-clean.webp') 16 stretch;background:linear-gradient(180deg,#152c45,#0e2238 40%,#091625);color:#e9dfc9}
+.ptower-dialog::backdrop{background:#000a}
+.ptower-dialog h3{margin:0 0 8px;color:#ffd085;font:700 16px Georgia,serif;text-align:center}
+.ptower-dialog ul{list-style:none;margin:0 0 12px;padding:0}
+.ptower-dialog li{display:grid;grid-template-columns:90px 1fr auto;gap:8px;padding:6px 0;border-bottom:1px solid #866b4255}.ptower-dialog li.claimed{opacity:.5}.ptower-dialog li.due small{color:#ffd085}
