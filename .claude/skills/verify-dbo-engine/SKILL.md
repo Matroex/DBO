@@ -43,7 +43,7 @@ A child skill only adds its own `features/` map and gotchas. Change shared launc
 
 ## Launch
 
-1. Prepare the stack (Docker up check, Postgres, `npm install`, `npm run build`, all migrations into an empty DB). Takes ~30 s warm, longer on the first image pull:
+1. Prepare the stack (Docker up check, Postgres, `npm ci`, `npm run build`, all migrations into an empty DB). Takes ~30 s warm, longer on the first image pull:
 
    ```bash
    bash $S/launch.sh
@@ -117,28 +117,9 @@ Proof standard: go through the real UI (no direct API calls or DB writes to make
 
 Run cleanup after every failed attempt too, so broken runs do not strand the port or the container.
 
-## Helpers
-
-| Script | What it does |
-| --- | --- |
-| `scripts/env.sh` | Sourced: ports, project name, `DATABASE_URL`, `listener_pid`, `cmdline`. |
-| `scripts/launch.sh` | Preflight (Docker, free ports, no leftover container), Postgres via `compose run --publish`, deps, build, migrations. |
-| `scripts/serve.sh` | Foreground server with the marker; run in background. |
-| `scripts/doctor.sh` | Read-only health check, exit 0 only if all pass. |
-| `scripts/cleanup.sh` | Stops our server and the `dbo-verify` compose project. |
-
 ## Gotchas
 
-Found while proving this skill on Windows 11 + Docker Desktop (Compose v2.23):
+Feature-specific ones are in `features/`.
 
 - Docker Desktop may be installed but stopped: `docker` then fails with `open //./pipe/docker_engine: The system cannot find the file specified`. Start Docker Desktop, wait for `docker info`, retry. If Docker cannot run, stop and report it; there is no supported Docker-less path.
-- `compose.yaml` publishes Postgres on a fixed `127.0.0.1:5432`, which other projects' containers often hold. Compose older than 2.24 has no `!override` to replace a port list, so `launch.sh` uses `docker compose run --publish` (it skips service ports). `down -v` still removes that one-off container.
-- `npm install` writes an untracked `engine-v3/package-lock.json` (the repo has none). `launch.sh` passes `--package-lock=false`.
-- Postgres "healthy" uses `pg_isready` over the socket and can pass while the image's init server is still running; `launch.sh` retries migrations over TCP.
-- Registration does not log in: it shows `Konto utworzone. Teraz się zaloguj.` in `#message`, keeps the login in `#username` and clears the password. Fill `#password` again and click `Zaloguj`.
-- Roles are read when the roster loads. Run `grant-gm.mjs` before logging in, or log out and in again, otherwise the `GM` menu item is missing.
-- Only `Saiyan` and `Ziemianin` can be created; other races show `Wkrótce` and are disabled.
-- Many panels re-render on every change: refs go stale (`ref is stale (element removed)`). Re-run `find` after each click that changes the view.
-- The built-in browser viewport changed from 1024x768 to about 885x1241 after the character creator opened; coordinates from an older screenshot are wrong. Click by `ref`.
 - `find` also returns hidden elements of other pages: `Rozpocznij` matched the creator's submit plus `Rozpocznij trening` and others. Pick the ref whose role/type fits (`button "Rozpocznij" type="submit"` in the creator).
-- Use `form_input` (replaces the value) rather than typing into fields that may already hold text.
