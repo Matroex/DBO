@@ -24,6 +24,7 @@ const sections=[
   ['Wytwarzanie','craftPanel',null,'🔨','Co kowal robi z jakich składników'],
   ['Ulepszanie','upgradePanel',null,'✨','Koszt i szansa kolejnych poziomów (+1, +2…)'],
   ['Plany i czipy','planRulesPanel',null,'💾','Losowe bonusy z planów, czipów i zwojów'],
+  ['Sety','setPanel',null,'🛡️','Bonusy za komplet przedmiotów PvP'],
   ['Znaki','signRulesPanel',null,'🔣','Bonusy przedmiotów-znaków']
  ],true],
  ['Zasady gry',[

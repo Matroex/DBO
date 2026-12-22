@@ -4,6 +4,7 @@ import {loadSpiritBonuses} from '../character/spirit.mjs';
 import {passiveSkillBonuses} from './passive-skills.mjs';
 import {resolveStoredPlans} from './stored-plans.mjs';
 import {fitsEquipmentSet,orbSlotKey} from '../client/item-categories.mjs';
+import {setBonuses} from '../client/item-sets.mjs';
 import {orbAttributes,orbBonusPct} from '../inventory/ki-orb.mjs';
 import {wheelBonuses} from '../inventory/ki-energy.mjs';
 import {validateAttributeRules,effectiveAttribute,pvmAttackRange,pvpAttack,defense,modifiedVitals} from '../../dist/domain/attributes.js';
@@ -25,7 +26,9 @@ export async function loadResolvedEquipment(c,characterId,revisionId,scaling,sig
  // Bonusy z medali działają jak dodatkowy przedmiot (podobnie jak tytuł), w obu zestawach.
  const medals=await medalBonusTotals(c,characterId);
  const series=streakStats((await streak(c,characterId)).days);
- return (Object.keys(series).length?[{resolved:series,sign:{},title:true}]:[]).concat(Object.keys(medals).length?[{resolved:medals,sign:{},title:true}]:[]).concat(titles.map(t=>({resolved:{...t.data.base},sign:{},title:true}))).concat(worn.flatMap(i=>{
+ // Sety liczą się z zestawu PvP, a działają tam, gdzie wskazuje ich bonus.
+ const sets=(await loadSetBonuses(c,characterId,revisionId,loadout==='pvp'?'pvp':'pvm')).map(resolved=>({resolved,sign:{}}));
+ return sets.concat(Object.keys(series).length?[{resolved:series,sign:{},title:true}]:[]).concat(Object.keys(medals).length?[{resolved:medals,sign:{},title:true}]:[]).concat(titles.map(t=>({resolved:{...t.data.base},sign:{},title:true}))).concat(worn.flatMap(i=>{
   const d=i.data;if(!d||!Array.isArray(d.qualityIds))throw Error('Missing equipped item definition');
   // Kula Energii KI nie ma statystyk przedmiotu i nie skaluje się jakością: daje swój atrybut i bonusy energii z koła (w PvM i PvP).
   if(d.slot==='energia')return [{resolved:wheelBonuses(i.attributes?.wheel),sign:{},orb:orbAttributes[i.definition_id]}];
@@ -39,6 +42,10 @@ export async function loadResolvedEquipment(c,characterId,revisionId,scaling,sig
   if(d.slot==='bron'&&(/-(whip|blade|staff|universal)$/.test(i.definition_id)||/bicz|miecz|kij|lask|ostrze|szabla/i.test(d.name??'')))resolved.weaponWhipSwordStaff=1;
   return [{resolved,sign}];
  }));
+}
+export async function loadSetBonuses(c,characterId,revisionId,mode){
+ const {rows}=await c.query("SELECT i.definition_id,d.data FROM inventory_items i JOIN content_definitions d ON d.revision_id=$2 AND d.kind='combat_rules' AND d.definition_id='item_sets' WHERE i.character_id=$1 AND i.equipment_slot LIKE 'pvp:%'",[characterId,revisionId]);
+ return setBonuses(rows[0]?.data,rows.map(r=>r.definition_id),mode);
 }
 // Bonusy zwojów z zestawu PvP, które działają poza walką (trening, ulepszanie, regeneracja).
 export const outsideDuelKeys=['trainingBaseBonusPercent','trainingResultPct','upgradeChancePct','hpRegenPct','kiRegenPct'];

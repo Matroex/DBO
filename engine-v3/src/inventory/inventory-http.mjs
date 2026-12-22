@@ -133,6 +133,7 @@ export function inventoryHandler(auth,pool){
    const usableRules=ids.length?await loadUsableRules(db):null;
    const rules=ids.length?await loadItemViewRules(db):{};
    const fame=items.some(i=>byId.get(i.definition_id)?.slot==='energia')?Number((await readDashboardMetrics(db,characterId)).fame):0;
+   const wornPvp=items.filter(i=>i.equipment_slot?.startsWith('pvp:')).map(i=>i.definition_id);
    for(const item of items){
     const d=byId.get(item.definition_id);
     if(d){
@@ -142,7 +143,7 @@ export function inventoryHandler(auth,pool){
      item.definition.description=[description,(isBound(item.attributes)||item.definition_id===titleId)?'Przypisano do postaci.':''].filter(Boolean).join(' ');
      item.definition.categories=itemCategories(item.definition_id,item.definition);
      if(d.slot==='energia')item.orb=orbView(item,fame);
-     const view=itemTooltipView(rules,item,d);
+     const view=itemTooltipView(rules,item,d,wornPvp);
      if(view)item.view=view;
     }
    }

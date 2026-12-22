@@ -42,7 +42,7 @@ export async function publicCharacterProfile(pool,id,{loadMaps}={}){
  const title=await activeTitle(pool,id);
  shown.title=title?.name??null;shown.titleColor=title?.color??null;
  shown.medals=await characterMedals(pool,id);
- shown.equipment=worn.map(({data,...row})=>{const view=itemTooltipView(rules,row,data);return {...row,definition:itemDefinitionView(data,{},row),...(view?{view}:{})};});
+ shown.equipment=worn.map(({data,...row})=>{const view=itemTooltipView(rules,row,data,worn.filter(w=>w.equipment_slot.startsWith('pvp:')).map(w=>w.definition_id));return {...row,definition:itemDefinitionView(data,{},row),...(view?{view}:{})};});
  return {profile:shown};
 }
 // „Reklama” gildii dla obcych: tylko publiczne informacje, żadnych akcji ani wiadomości wewnętrznych.
