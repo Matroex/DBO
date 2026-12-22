@@ -20,6 +20,7 @@ import {arrivalReloader,travelArrival} from '/arrival.mjs';
 import {initTraderPanel} from '/trader-panel.mjs';
 import {initForgePanel} from '/forge-panel.mjs';
 import {initHunterPanel} from '/hunter-panel.mjs';
+import {initFishingPanel} from '/fishing-panel.mjs';
 import {initStoragePanel,initCapsuleWindow,capsuleItemId,draggedFromStore} from '/storage-panel.mjs';
 import {h,guildTabView,leaveDialog,leaderName,planetNames,guildArtSpecs} from '/guild-view.mjs';
 import {storyBattleView,tournamentBattle} from '/story-battle-view.mjs';
@@ -146,6 +147,8 @@ const storagePanel=initStoragePanel({api,characterId:id,icon:questItemIcon,cell:
  onClose:()=>{$('worldInteraction').hidden=Boolean(worldQuestId);if(currentPage==='world')renderWorldPrompt();}});
 const capsuleWindow=initCapsuleWindow({api,cell:bagCell,bag:npcBag,host:document.querySelector('.engine-inventory .eq-left'),bagHost:document.querySelector('.engine-inventory .eq-right'),
  run:apply=>inventoryAction(async character=>{await apply(character);return api.inventory(character);},()=>'')});
+const fishingPanel=initFishingPanel({api,characterId:id,page:$('fishingPage'),isVisible:()=>currentPage==='fishing',status:text=>{$('gameStatus').textContent=text;},
+ onChange:()=>void refresh().then(render).catch(()=>{})});
 const closeNpcPanels=()=>{traderPanel.close();forgePanel.close();hunterPanel.close();storagePanel.close();};
 // Handlarz, kowal, łowca albo Bulma, zależnie od tego, kim jest NPC.
 function openTrader(npc){
@@ -154,11 +157,12 @@ function openTrader(npc){
  if(worldQuestId)setWorldQuest();
  const quest=questsInRange(world).find(q=>q.questId===marker.questId);
  closeNpcPanels();
+ if(marker.fisher){void fishingPanel.talk();return;}
  void (marker.smithId?forgePanel:marker.hunterId?hunterPanel:marker.keeperId?storagePanel:traderPanel).start(marker,{questId:quest?.questId??null});
  $('worldInteraction').hidden=true;renderWorldPrompt();
 }
 function lines(target,values){$(target).replaceChildren(...values.map(value=>{const p=document.createElement('p');p.textContent=value;return p;}));}
-const menuGroups=[['POSTAĆ',[['Pulpit','dashboard'],['Statystyki','stats'],['Profil Postaci','profile'],['Walka','combat'],['Ekwipunek','inventory'],['Misje','quests'],['Aktywności','daily']]],['AKTYWNOŚCI',[['Turniej','tournament'],['Event','event'],['Pole bitwy','arena'],['Trening','training'],['Rozwój Duchowy','spirit'],['Szybka podróż','fast-travel']]],['WZMOCNIENIA',[['Techniki','techniques'],['Umiejętności','skills'],['Smocze kule','dragon-balls'],['Ulepszanie','smith'],['Kowalstwo','smith']]]];
+const menuGroups=[['POSTAĆ',[['Pulpit','dashboard'],['Statystyki','stats'],['Profil Postaci','profile'],['Walka','combat'],['Ekwipunek','inventory'],['Misje','quests'],['Aktywności','daily']]],['AKTYWNOŚCI',[['Turniej','tournament'],['Event','event'],['Pole bitwy','arena'],['Trening','training'],['Rozwój Duchowy','spirit'],['Szybka podróż','fast-travel'],['Łowiectwo','fishing']]],['WZMOCNIENIA',[['Techniki','techniques'],['Umiejętności','skills'],['Smocze kule','dragon-balls'],['Ulepszanie','smith'],['Kowalstwo','smith']]]];
 // Ustawienia są zawsze ostatnie w kafelku POSTAĆ; nowe pozycje dopisuj w menuGroups powyżej.
 menuGroups[0][1].push(['Ustawienia','settings']);
 let currentPage='dashboard',currentLabel='Pulpit',guildRequest=0,worldQuestId=null,worldQuestAnchor=null;
@@ -220,7 +224,7 @@ $('nav').append(worldButton);
 for(const [group,entries] of menuGroups){
  const details=document.createElement('details'),summary=document.createElement('summary');
  summary.textContent=group;details.append(summary);details.open=group==='POSTAĆ';
- for(const [label,page] of entries){const button=document.createElement('button');button.type='button';button.dataset.page=page;button.textContent=label;button.onclick=()=>{showPage(page,label);if(page==='arena'&&currentPage==='arena')void refreshArena();if(page==='tournament'&&currentPage==='tournament')void refreshTournament();if(page==='daily'&&currentPage==='daily')void refreshDaily();if(page==='fast-travel'&&currentPage==='fast-travel')travelPanel.show();};details.append(button);}
+ for(const [label,page] of entries){const button=document.createElement('button');button.type='button';button.dataset.page=page;button.textContent=label;button.onclick=()=>{showPage(page,label);if(page==='arena'&&currentPage==='arena')void refreshArena();if(page==='tournament'&&currentPage==='tournament')void refreshTournament();if(page==='daily'&&currentPage==='daily')void refreshDaily();if(page==='fast-travel'&&currentPage==='fast-travel')travelPanel.show();if(page==='fishing'&&currentPage==='fishing')fishingPanel.show();};details.append(button);}
  $('nav').append(details);
 }
 const guildButton=document.createElement('button');guildButton.type='button';guildButton.dataset.page='guild';guildButton.textContent='GILDIA';guildButton.onclick=()=>{showPage('guild','GILDIA');if(currentPage==='guild')void refreshGuild();};$('nav').append(guildButton);
@@ -1446,7 +1450,7 @@ function renderMarketBag(){
   if(item.definition)bindTooltip(cell,item,tooltipContext);
   if(page.counts.get(position)>1n){const count=document.createElement('b');count.className='market-grid-count';count.textContent='×'+marketNumber(String(page.counts.get(position)));cell.append(count);}
   if(!offer){const lock=document.createElement('span');lock.className='market-grid-lock';lock.setAttribute('aria-hidden','true');lock.textContent='🔒';cell.append(lock);}
-  placeBagCell(cell,index,page.covered.has(position+6));
+  placeBagCell(cell,index,page.covered.has(position+6)&&isTallItem(item.definition?.slot));
   cell.setAttribute('aria-pressed',String(marketCandidate===item.id));
   cell.onclick=()=>{if(busy)return;marketCandidate=item.id;renderMarketBag();};
   grid.append(cell);
@@ -2012,14 +2016,14 @@ function renderInventory(){
    if(current.covered.has(position))continue;
    const item=bySlot.get(position);
    if(keep&&item?.id===bagDrag?.item.id)continue;
-   const cell=bagCell(item,index,Boolean(item)&&current.covered.has(position+6),current.counts.get(position));
+   const cell=bagCell(item,index,Boolean(item)&&current.covered.has(position+6)&&isTallItem(item.definition?.slot),current.counts.get(position));
    if(item&&!matchesCategory(item)){
     cell.hidden=true;
     const occupied=document.createElement('span');
     occupied.className='inv-cell inv-empty';
     occupied.dataset.filteredItem='';
     occupied.title='Miejsce zajęte przez przedmiot z innej kategorii';
-    placeBagCell(occupied,index,current.covered.has(position+6));
+    placeBagCell(occupied,index,current.covered.has(position+6)&&isTallItem(item.definition?.slot));
     bag.append(occupied);
    }
    if(item){
@@ -2078,7 +2082,7 @@ function renderInventory(){
  function clearEquipTargets(){for(const x of document.querySelectorAll('.drop-ready,.drop-invalid'))x.classList.remove('drop-ready','drop-invalid');}
  function clearPlanHighlight(){if(highlighted)delete highlighted.dataset.reinforcementTarget;highlighted=null;}
  function geometry(){const r=bag.getBoundingClientRect(),style=getComputedStyle(bag);const gap=parseFloat(style.columnGap)||4,rowGap=parseFloat(style.rowGap)||4;const width=(r.width-gap*5)/6,rowHeight=(r.height-rowGap*9)/10;return {r,width,rowHeight,rowGap,stepX:width+gap,stepY:rowHeight+rowGap};}
- function destination(e){const g=geometry(),tall=isTallItem(bagDrag.item.definition?.slot);const col=Math.max(0,Math.min(5,Math.round((e.clientX-g.r.left-bagDrag.offset.x)/g.stepX))),row=Math.max(0,Math.min(tall?8:9,Math.round((e.clientY-g.r.top-bagDrag.offset.y)/g.stepY)));return {cell:row*6+col,col,row,tall,g};}
+ function destination(e){const g=geometry(),tall=isTallItem(bagDrag.item.definition?.slot);const col=Math.max(0,Math.min(5,Math.round((e.clientX-g.r.left-bagDrag.offset.x)/g.stepX))),row=Math.max(0,Math.min(tall===3?7:tall?8:9,Math.round((e.clientY-g.r.top-bagDrag.offset.y)/g.stepY)));return {cell:row*6+col,col,row,tall,g};}
  function validCell(cell,tall){const start=(inventoryPage-1)*60,{used}=bagOccupancy(items.filter(i=>Number.isSafeInteger(i.bag_slot)&&i.bag_slot>=start&&i.bag_slot<start+60&&i.bag_slot!==bagDrag.item.bag_slot),inventory.capacity);return cell>=0&&cell<60&&(!tall||cell<54)&&fitsBag(used,start+cell,tall,inventory.capacity);}
  function planCell(e){if(!bagDrag||!(planSources.has(bagDrag.item.definition_id)||bagDrag.item.definition_id===WISH_ID&&!bagGuest))return null;const cell=e.target.closest?.('.inv-cell[data-item]');return cell&&cell.dataset.item!==bagDrag.item.id?cell:null;}
  bag.ondragover=e=>{
@@ -2190,7 +2194,7 @@ function renderInventory(){
  bagGuest?.changed?.();
  $('bagPrev').disabled=dimmed()||page.page===1;$('bagNext').disabled=dimmed()||page.page===page.maxPage;
  $('move').disabled=dimmed()||!selected;
- $('openItem').textContent=selected?.definition?.slot==='tytul'?'Odblokuj':'Otwórz';$('openItem').hidden=!selected?.definition?.usable;$('openItem').disabled=dimmed()||!selected?.definition?.usable;
+ $('openItem').textContent=selected?.definition?.slot==='tytul'?'Odblokuj':selected?.definition?.food?'Zjedz':'Otwórz';$('openItem').hidden=!selected?.definition?.usable;$('openItem').disabled=dimmed()||!selected?.definition?.usable;
  $('equip').disabled=dimmed()||!canEquip(selected,profile,$('set').value,$('slot').value,items);
  $('unequip').disabled=dimmed()||!equipped;
 }
@@ -2495,6 +2499,8 @@ function nearbyWorldInteraction(skipPickups=false){
  return worldInteraction({quests,portals:nearbyPortals(p,map),pickups:nearbyPickups(),traders:tradersInRange(world),station},skipPickups);
 }
 function renderWorldPrompt(){
+ const at=world?.position;
+ fishingPanel.world($('worldFishing'),!!at&&at.mapId===world.map?.id&&(world.map.markers??[]).some(m=>m.kind==='fishing'&&Math.hypot(m.x-at.x,m.y-at.y)<60));
  const interaction=nearbyWorldInteraction(),prompt=$('worldPrompt');
  prompt.hidden=!interaction||Boolean(worldQuestId)||traderPanel.isOpen()||forgePanel.isOpen()||hunterPanel.isOpen()||storagePanel.isOpen()||world?.battle?.status==='running'||!!view?.training||view?.spirit?.session?.status==='active';
  if(!interaction)return;
@@ -2513,7 +2519,7 @@ const pvpPending=new Map();
 const pvpStatNames={strength:'Siła',speed:'Szybkość',endurance:'Wytrzymałość',intelligence:'Inteligencja',ki:'KI'};
 function pvpFailure(error){
  if(error.message==='pvp_cooldown'){const s=Math.max(1,Number(error.retryAfterSeconds)||0);return 'Na tego gracza możesz zaatakować ponownie za '+(s>=60?Math.ceil(s/60)+' min':s+' s')+'.';}
- return ({pvp_not_here:'Ten gracz nie stoi już na Twoim polu.',pvp_same_account:'Nie możesz zaatakować własnej postaci.',not_found:'Nie znaleziono tego gracza.',invalid_request:'Nie można rozpocząć tej walki.'})[error.message]??'Błąd: '+error.message;
+ return ({fishing_active:'Trwa łowienie — nie możesz teraz walczyć.',fishing_target:'Ten gracz łowi ryby i nie można go zaatakować.',pvp_not_here:'Ten gracz nie stoi już na Twoim polu.',pvp_same_account:'Nie możesz zaatakować własnej postaci.',not_found:'Nie znaleziono tego gracza.',invalid_request:'Nie można rozpocząć tej walki.'})[error.message]??'Błąd: '+error.message;
 }
 const pvpClock=seconds=>{
  const h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),s=seconds%60;
@@ -3214,7 +3220,7 @@ $('worldOverview').addEventListener('click',event=>{
  const pickup=nearbyPickups().find(p=>Math.hypot(p.x-x,p.y-y)<=32);
  if(pickup){$('pickupId').value=pickup.id;if(!$('pickupCollect').disabled)$('pickupCollect').click();return;}
  const hit=m=>Math.hypot(m.x-x,m.y-y)<=40||(!!m.art&&x>=m.x-(m.width??34)/2&&x<=m.x+(m.width??34)/2&&y>=m.y+(m.offsetY??0)-(m.height??49)&&y<=m.y+(m.offsetY??0));
- const trader=(map.markers??[]).filter(m=>m.kind==='npc'&&(m.traderId||m.smithId||m.hunterId||m.keeperId)&&hit(m)).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0];
+ const trader=(map.markers??[]).filter(m=>m.kind==='npc'&&(m.traderId||m.smithId||m.hunterId||m.keeperId||m.fisher)&&hit(m)).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0];
  if(trader){openTrader(trader);return;}
  const distanceToQuest=p=>{const mark=questMarkPosition(map,p);return Math.min(Math.hypot(p.x-x,p.y-y),Math.hypot(mark.x-x,mark.y-y));};
  const nearbyQuests=questMapMarkers(world).filter(p=>distanceToQuest(p)<=22).sort((a,b)=>distanceToQuest(a)-distanceToQuest(b));
@@ -3504,7 +3510,7 @@ async function roster(){
  await refresh();if(id()){void showTrainingPreview();void guildHeartbeat();}
 }
 const dimmed=()=>busy&&!quietRun;
-async function run(fn,quiet=false){if(busy)return;busy=true;quietRun=quiet;render();$('status').textContent='';$('rosterStatus').textContent='';$('gameStatus').textContent=mapStale?mapStaleText:'';try{if(battlePollTask)await battlePollTask;await fn();}catch(e){$('status').textContent='Błąd: '+e.message;$('rosterStatus').textContent='Błąd: '+e.message;$('gameStatus').textContent=({ki_store_full:'Ta karta ekwipunku energii jest pełna (60).',ki_socket_taken:'To gniazdo jest już zajęte.',ki_merge_pair:'Tych energii nie można połączyć.',ki_material_missing:'Brakuje potrzebnego przedmiotu w ekwipunku.',ki_time_full:'Czasu tej energii nie da się już wydłużyć.',ki_max_level:'Energia ma najwyższy poziom.',inventory_full:'Brak miejsca w ekwipunku.',orb_waiting_quality:'Najpierw podnieś jakość kuli.',orb_bar_not_full:'Ten pasek nie jest jeszcze pełny.',orb_requirements:'Kula nie spełnia jeszcze wymagań jakości.',bag_slot_occupied:'Przedmiot nie mieści się w wybranym miejscu.',dungeon_level_required:'Wyzwanie Wysokiej Wieży jest dostępne od 50. poziomu.',dungeon_daily_limit:'Dzisiejsze wejście do Wysokiej Wieży zostało wykorzystane.'})[e.message]??'Błąd: '+e.message;if(!api.authenticated()){view=world=null;options('character',[]);}}finally{busy=false;quietRun=false;render();flushInteraction();}}
+async function run(fn,quiet=false){if(busy)return;busy=true;quietRun=quiet;render();$('status').textContent='';$('rosterStatus').textContent='';$('gameStatus').textContent=mapStale?mapStaleText:'';try{if(battlePollTask)await battlePollTask;await fn();}catch(e){$('status').textContent='Błąd: '+e.message;$('rosterStatus').textContent='Błąd: '+e.message;$('gameStatus').textContent=({fishing_active:'Trwa łowienie — przerwij je, żeby to zrobić.',fishing_target:'Ta postać łowi ryby i nie można jej zaatakować.',ki_store_full:'Ta karta ekwipunku energii jest pełna (60).',ki_socket_taken:'To gniazdo jest już zajęte.',ki_merge_pair:'Tych energii nie można połączyć.',ki_material_missing:'Brakuje potrzebnego przedmiotu w ekwipunku.',ki_time_full:'Czasu tej energii nie da się już wydłużyć.',ki_max_level:'Energia ma najwyższy poziom.',inventory_full:'Brak miejsca w ekwipunku.',orb_waiting_quality:'Najpierw podnieś jakość kuli.',orb_bar_not_full:'Ten pasek nie jest jeszcze pełny.',orb_requirements:'Kula nie spełnia jeszcze wymagań jakości.',bag_slot_occupied:'Przedmiot nie mieści się w wybranym miejscu.',dungeon_level_required:'Wyzwanie Wysokiej Wieży jest dostępne od 50. poziomu.',dungeon_daily_limit:'Dzisiejsze wejście do Wysokiej Wieży zostało wykorzystane.'})[e.message]??'Błąd: '+e.message;if(!api.authenticated()){view=world=null;options('character',[]);}}finally{busy=false;quietRun=false;render();flushInteraction();}}
 // Akcje ekwipunku jak w main działają od ręki: odpowiedź serwera od razu podmienia plecak (bez wygaszania ekranu),
 // a statystyki, portfele i questy dociągamy w tle.
 async function quietAction(send){

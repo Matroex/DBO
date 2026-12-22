@@ -120,7 +120,7 @@ function inventoryHtml(eligible){
     const row=bySlot.get(position);
     const place=`grid-column:${i%6+1};grid-row:${Math.floor(i/6)+1}`;
     if(!row){cells.push(`<span class="inv-cell inv-empty" data-cell="${i}" style="${place}" aria-label="Puste miejsce"></span>`);continue;}
-    const tall=page.covered.has(position+6);
+    const tall=page.covered.has(position+6)&&isTallItem(row.definition?.slot);
     const name=(row.definition?.name??row.definition_id)+(row.upgrade_level?' +'+row.upgrade_level:'');
     const usable=eligible.has(row.id)||row.definition_id===WISH_ID;
     cells.push(`<button type="button" draggable="${!locked()}" data-cell="${i}" class="inv-cell has-item ${tall?'inv-tall':''} quality-${qualityIndex(row.quality_id)}${row.id===selectedId?' selected-upgrade':''}${usable?'':' is-locked'}" data-item="${esc(row.id)}" style="grid-column:${i%6+1};grid-row:${Math.floor(i/6)+1} / span ${tall?2:1}" aria-label="${esc(name+' · '+(qualityNames[row.quality_id]??row.quality_id))}" title="${esc(name+' · '+(qualityNames[row.quality_id]??row.quality_id))}"><span class="${tall?'':'dbi-inventory-full-art'}">${itemArtMarkup(row)}</span>${page.counts.get(position)>1n?`<b class="dbi-stack-count">×${page.counts.get(position)}</b>`:''}</button>`);

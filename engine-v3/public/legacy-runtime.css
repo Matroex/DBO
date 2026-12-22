@@ -722,3 +722,57 @@ i.dbi-rim{
  .orb-tabs{grid-auto-flow:row;grid-template-columns:repeat(4,1fr)}
  .orb-grid{grid-template-columns:repeat(8,1fr)}
 }
+/* Wędka: trzy kratki w pionie. */
+#game #items .inv-cell.inv-tall-3,#game .trader-inv .inv-grid .inv-cell.inv-tall-3,#marketBagGrid .market-grid-item.inv-tall-3{height:100%;aspect-ratio:auto}
+
+/* Łowiectwo: panel i okno łowienia. */
+.dbi-fishing{border:1px solid #395c70;background:#0c1e2c;border-radius:5px;color:#cbdde7;padding:14px}
+.fishing-title,.fishing-window h2{color:#f1cc89;text-align:center;margin:0 0 10px;font:700 18px Georgia,serif}
+.fishing-message{color:#ffd27a;text-align:center;margin:4px 0;min-height:1em}
+.fishing-locked{text-align:center;padding:30px}
+.fishing-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start;margin-bottom:10px}
+.fishing-grid>div{display:flex;flex-direction:column;gap:12px}
+@media(max-width:1000px){.fishing-grid{grid-template-columns:1fr}}
+.fishing-box{border:1px solid #456176;border-radius:6px;background:#101f30;padding:10px;text-align:center}
+.fishing-box>header{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center;border-bottom:1px solid #36536c;padding-bottom:6px;margin-bottom:8px}
+.fishing-box h3{margin:0 auto 0 0;color:#ffbf64;font:700 14px Georgia,serif}
+.fishing-hint,.fishing-empty,.fishing-box small{color:#95b0c1;font-size:11px}
+.fishing-action{padding:7px 10px;border:1px solid #566e87;border-radius:6px;background:linear-gradient(#263b51,#142333);color:#f3f2ec;font:700 13px Georgia,serif;cursor:pointer}
+.fishing-action.primary:not(:disabled){border-color:#ffb44f;background:linear-gradient(100deg,#8a4a1f,#3a2c28)}
+.fishing-action:disabled{opacity:.45;cursor:default}
+.fishing-items{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:6px 0}
+.fishing-slot{display:flex;flex-direction:column;align-items:center;gap:3px;width:84px;margin:0;padding:5px;background:#12283a;border:1px solid #36536c;border-radius:6px;color:#cbdde7;font:11px system-ui,sans-serif;cursor:pointer;overflow-wrap:anywhere}
+.fishing-slot[aria-pressed=true]{border-color:#ffbf64;box-shadow:0 0 8px #ffbf6488}
+.fishing-item.inv-cell{position:relative;display:grid;place-items:center;width:48px;height:48px;aspect-ratio:1;overflow:hidden}
+.fishing-item img{max-width:100%;max-height:100%;object-fit:contain}
+.fishing-item b{position:absolute;right:2px;bottom:1px;font-size:11px;color:#fff;text-shadow:0 0 3px #000}
+.fishing-tube{display:grid;place-items:center;height:190px;margin:0 auto 8px;width:110px;border:2px solid #6d93ad;border-radius:55px;background:radial-gradient(circle,#1d4d6b,#0b1a27)}
+.fishing-tube .fishing-item.inv-cell,.fishing-rod .fishing-item.inv-cell{width:54px;height:150px;aspect-ratio:auto}
+.fishing-offer{display:grid;grid-template-columns:auto 1fr 60px auto;gap:6px;align-items:center;text-align:left;font-size:12px;margin-bottom:5px}
+.fishing-offer input{width:100%;box-sizing:border-box;background:#0b1a27;border:1px solid #456176;border-radius:4px;color:#eef4fa;padding:4px}
+.fishing-offer .fishing-action{grid-column:4}
+.fishing-pan{display:flex;justify-content:center;align-items:center;min-height:96px}
+.fishing-meter{margin:6px 0;text-align:left;border:1px solid #36536c;border-radius:6px;padding:8px}
+.fishing-meter>div{display:flex;justify-content:space-between}
+.fishing-meter progress{width:100%;height:10px;accent-color:#ffb44f}
+.fishing-meter small{color:#95b0c1;font-size:11px}
+.fishing-window{width:min(860px,94vw);max-height:90vh;box-sizing:border-box;border:1px solid #9d7848;border-radius:8px;background:#122536;color:#eef4fa;padding:16px}
+.fishing-window::backdrop{background:#0009}
+.fishing-window h3{color:#ffbf64;font:700 14px Georgia,serif}
+.fishing-report{width:min(520px,94vw);text-align:center}
+.fishing-top{display:grid;grid-template-columns:auto 1fr 1.4fr;gap:14px;align-items:start}
+@media(max-width:700px){.fishing-top{grid-template-columns:1fr}}
+.fishing-gear-column{display:grid;grid-template-columns:auto auto;gap:6px;justify-content:center}
+.fishing-gear-column small{grid-column:1/-1;color:#95b0c1;font-size:11px;text-align:center}
+.fishing-rod{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px}
+.fishing-baits{display:flex;flex-direction:column;gap:6px}
+.fishing-bait{border:1px solid #36536c;border-radius:6px;padding:2px}
+.fishing-bait.active{border-color:#ffd27a;box-shadow:0 0 10px #ffd27a}
+.fishing-stats{margin:0;text-align:center}
+.fishing-stats dt{color:#95b0c1;font-size:11px}
+.fishing-stats dd{margin:0 0 8px;border:1px solid #36536c;border-radius:6px;padding:5px;font-weight:700}
+.fishing-actions{display:flex;gap:8px;justify-content:center}
+.world-fishing{padding:6px;text-align:center}
+.world-fishing[hidden]{display:none}
+.world-fishing .fishing-action{width:100%;font-size:15px;padding:10px}
+.fishing-capsule>small{display:block;width:100%}
