@@ -17,8 +17,9 @@ export default [
       eqeqeq: ['error', 'smart'],
     },
   },
-  // Browser code, plus Playwright tests whose page.evaluate callbacks run in the page.
-  {files: ['public/**', 'src/client/**', 'test/**'], languageOptions: {globals: {...globals.browser, ...globals.node}}},
+  // Browser code must not see Node globals; Playwright tests need both (page.evaluate).
+  {files: ['public/**', 'src/client/**'], languageOptions: {globals: {...globals.browser, ...Object.fromEntries(Object.keys(globals.node).filter(name => !(name in globals.browser)).map(name => [name, 'off']))}}},
+  {files: ['test/**'], languageOptions: {globals: {...globals.browser, ...globals.node}}},
   {
     files: ['src/**/*.mjs', 'src/**/*.ts'],
     languageOptions: {parser: tseslint.parser, parserOptions: {project: './tsconfig.check.json', tsconfigRootDir: import.meta.dirname}},
@@ -28,7 +29,7 @@ export default [
       '@typescript-eslint/no-floating-promises': 'error',
       '@typescript-eslint/no-misused-promises': 'error',
       '@typescript-eslint/await-thenable': 'error',
-      '@typescript-eslint/ban-ts-comment': 'error',
+      '@typescript-eslint/ban-ts-comment': ['error', {'ts-expect-error': true}],
     },
   },
   {files: ['**/*.ts'], rules: {'no-undef': 'off', 'no-unused-vars': 'off'}},

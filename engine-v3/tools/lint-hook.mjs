@@ -16,5 +16,9 @@ const eslint=join(root,'node_modules/eslint/bin/eslint.js');
 // Other repositories are not our business; without npm ci there is nothing to run.
 if(inside.startsWith('..')||isAbsolute(inside)||!existsSync(eslint))process.exit(0);
 const path=relative(root,file);
+if(/\.(mjs|cjs|js)$/.test(file)){
+ const syntax=spawnSync(process.execPath,['--check',file],{encoding:'utf8'});
+ if(syntax.status){process.stderr.write(syntax.stderr);process.exit(2);}
+}
 const run=spawnSync(process.execPath,[eslint,'--no-warn-ignored','--pass-on-unpruned-suppressions',path],{cwd:root,encoding:'utf8'});
 if(run.status){process.stderr.write(run.stdout+run.stderr);process.exit(2);}
