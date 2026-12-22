@@ -31,6 +31,7 @@ export function retiredItemIssues(definitions){
   if(d.kind==='enemy')for(const r of x.drops??[])check(d.id,null,r.itemId);
   if(d.kind==='loot_table')for(const r of x.rows??x.entries??[])check(d.id,null,r.itemId);
   if(d.kind==='pickup')check(d.id,null,x.itemId);
+  if(d.kind==='combat_rules'&&d.id==='world_bosses')for(const b of x.bosses??[])for(const target of [b.essence,...(b.loot??[]).map(r=>r.itemId)])check(d.id,null,target);
   if(d.kind==='quest')for(const [i,s] of (x.steps??[]).entries())for(const r of s.rewards??[{type:s.rewardType,item:s.rewardItem}])if(r?.type==='item')check(d.id,i,r.item);
   if(d.kind==='recipe'&&d.id==='smith-crafting')for(const [key,r] of Object.entries(x))for(const output of r?.outputs??[])check(key,null,output);
  }
