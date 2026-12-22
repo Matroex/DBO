@@ -1,2 +1,5 @@
 /evidence/
 /.claude/dev-state.json
+# Stan narzędzi agentów
+.claude-flow/
+.swarm/

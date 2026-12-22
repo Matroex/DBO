@@ -1,0 +1,1 @@
+{"extends":"./tsconfig.json","compilerOptions":{"noEmit":true,"allowJs":true,"checkJs":true,"rootDir":".","strict":false,"noImplicitAny":false,"strictNullChecks":true,"exactOptionalPropertyTypes":false,"noUncheckedIndexedAccess":false,"lib":["ES2022","DOM","DOM.Iterable"]},"include":["src/**/*"]}
