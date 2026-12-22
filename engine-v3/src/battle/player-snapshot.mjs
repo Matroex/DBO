@@ -69,6 +69,7 @@ export async function loadPlayerSnapshot(c,characterId,revisionId,{mode='pvm',sq
  const character=(await c.query('SELECT id,level,race_id FROM characters WHERE id=$1',[characterId])).rows[0];
  if(!character)throw Error('Character missing');
  const stats=Object.fromEntries((await c.query('SELECT stat_id,value FROM character_stats WHERE character_id=$1',[characterId])).rows.map(x=>[x.stat_id,Number(x.value)]));
+ const rawEndurance=stats.endurance??0,rawKi=stats.ki??0;
  const questBonuses=Object.fromEntries((await c.query('SELECT bonus_id,value FROM character_quest_bonuses WHERE character_id=$1',[characterId])).rows.map(x=>[x.bonus_id,Number(x.value)]));
  for(const [key,value] of Object.entries(questBonuses))stats[key]=(stats[key]??0)+value;
  // Zenkai Power z Wieży Mocy: trwały dodatek do pięciu statystyk.
@@ -103,5 +104,5 @@ export async function loadPlayerSnapshot(c,characterId,revisionId,{mode='pvm',sq
   competitiveAttack:attackFor(2*attributes.strength),armor:armorFor(2*attributes.endurance),
   ...vitalsFor(2*attributes.endurance,2*attributes.ki)
  }:null;
- return {...doubled&&{doubled},...tf&&{transformation:tf},orbAttribute:loaded.find(i=>i.orb)?.orb??null,character,attributes,attack,competitiveAttack,stats,armor,questBonuses:{attackSpeedPct:stats.questAttackSpeedPct??0,techniqueDamagePct:stats.questTechniqueDamagePct??0},...vitals,bonuses:combatBonuses([stats],items,skills),skills,spirit,guild,equipment:items};
+ return {...mode==='pvp'&&{baseHp:v.baseHp+rawEndurance*v.hpPerEndurance,baseKi:v.baseKi+rawKi*v.kiPerKi},...doubled&&{doubled},...tf&&{transformation:tf},orbAttribute:loaded.find(i=>i.orb)?.orb??null,character,attributes,attack,competitiveAttack,stats,armor,questBonuses:{attackSpeedPct:stats.questAttackSpeedPct??0,techniqueDamagePct:stats.questTechniqueDamagePct??0},...vitals,bonuses:combatBonuses([stats],items,skills),skills,spirit,guild,equipment:items};
 }

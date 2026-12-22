@@ -2,9 +2,20 @@
 // Używane w Ekwipunku oraz w ramce kowala (Ulepszanie i Kowalstwo), dlatego styl wstrzykuje samo.
 export const WISH_ID='smocze-zyczenie';
 export const statDefs = [
-  ...Object.entries({strengthPct:'Siła',speedPct:'Szybkość',intelligencePct:'Inteligencja',mythKiPct:'KI',
+  ...Object.entries({armorBoostPct:'Wzmocnienie pancerza',strengthPct:'Siła',speedPct:'Szybkość',intelligencePct:'Inteligencja',mythKiPct:'KI',
     averageDamagePct:'Średnie obrażenia',averageTechniqueDamagePct:'Średnie obrażenia technik',enemyStatsReductionPct:'Redukcja statystyk przeciwnika',
     techniqueReductionPct:'Redukcja obrażeń technik',techniqueCriticalReductionPct:'Redukcja krytycznych obrażeń technik',bleedResistance:'Odporność na krwawienie',
+    doubleWinPct:'Podwójna wygrana PvP',
+    enemyCurrentHpPct:'Redukcja bieżącego HP wroga',
+    enemyDefensePct:'Redukcja obrony wroga',
+    drainBonusHpPct:'Szansa na wyniszczenie dodatkowego HP (−50%)',
+    drainBonusKiPct:'Szansa na wyniszczenie dodatkowego KI (−50%)',
+    criticalDefensePct:'Krytyczna obrona (−25% pierwszego trafienia)',
+    criticalAttackPct:'Krytyczny atak (pomija redukcje po obronie)',
+    agilityPct:'Zwinność (unik co 5. ataku)',
+    healthBlessingPct:'Błogosławieństwo zdrowia (×2 HP)',
+    freezePct:'Zmrożenie (ochrona statystyk)',
+    shadowPct:'Walka z cieniem (ochrona chwały)',
     doubleAttackPct:'Szansa na podwójny atak',doubleStrongestPct:'Podwojenie najsilniejszej statystyki',doubleAllPct:'Podwojenie wszystkich statystyk',
     kiPiercePct:'Przebicie KI',angelDodgePct:'Anielski unik',destructionPct:'Wywołanie zniszczenia'
   }).map(([key,label])=>[label,[key],'%']),

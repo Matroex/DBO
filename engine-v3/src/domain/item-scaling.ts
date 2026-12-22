@@ -52,7 +52,7 @@ export function validateGrowth(input:unknown):ItemGrowth|undefined{
  return out;
 }
 export function isEndlessEquipment(id:string){return id.startsWith('pvp-')||id.startsWith('royal-500-')||id.startsWith('earth-500-');}
-const specialPvp=new Set(['doubleAttackPct','doubleStrongestPct','kiPiercePct','destructionPct','angelDodgePct','doubleAllPct','enemyStatsReductionPct']);
+const specialPvp=new Set(['doubleWinPct','enemyCurrentHpPct','enemyDefensePct','drainBonusHpPct','drainBonusKiPct','criticalDefensePct','criticalAttackPct','agilityPct','healthBlessingPct','freezePct','shadowPct','doubleAttackPct','doubleStrongestPct','kiPiercePct','destructionPct','angelDodgePct','doubleAllPct','enemyStatsReductionPct']);
 export function scaleItem(r:ItemScalingRules,base:BonusMap,quality:number,level:number,equippable:boolean,upgradeEligible:boolean,inheritance:BonusMap={},endless=false,growth?:ItemGrowth,definitionId?:string):BonusMap{
  if(!Number.isInteger(quality)||quality<0||quality>5||(quality===5&&!endless)||!Number.isInteger(level)||level<0||level>(endless?2147483647:r.maxUpgrade))throw Error('Invalid item grade');
  const values={...validateBonusMap(base)};

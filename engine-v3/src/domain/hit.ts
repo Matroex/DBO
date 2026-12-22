@@ -1,5 +1,6 @@
 import {type CombatRules,dodgePct,criticalMultiplier,effectiveArmor,damageAfterArmor} from './combat.js';
 export interface HitInput {
+ firstDefensePct?:number;bypassPct?:number;
  attack:number;armor:number;attackerSpeed:number;defenderSpeed:number;technique:boolean;
  penetrationPct:number;criticalChancePct:number;criticalBonusPct:number;criticalReductionPct:number;
  averageDamagePct:number;outgoingRacePct:number;incomingRacePct:number;techniqueReductionPct:number;
@@ -14,8 +15,10 @@ export function resolveHit(r:CombatRules,i:HitInput,random:()=>number):HitResult
  const fraction=(n:number)=>Math.min(1,positive(n));
  const roll=(pct:number)=>{const chance=Math.min(100,positive(pct));if(chance===0)return false;const value=random();if(!Number.isFinite(value)||value<0||value>=1)throw Error('Invalid random sample');return value*100<chance;};
  if(roll(dodgePct(r,i.defenderSpeed,i.attackerSpeed)))return {damage:0,critical:false,dodged:true};
+ const attack=roll(i.firstDefensePct??0)?i.attack*.75:i.attack;
+ if(roll(i.bypassPct??0))i={...i,intelligenceReduction:0,extraTechniqueReductionPct:0,incomingRacePct:0,techniqueReductionPct:0,criticalReductionPct:0,guardReduction:0};
  const armor=effectiveArmor(r,i.armor,i.penetrationPct,i.technique);
- const base=damageAfterArmor(r,i.attack,armor)*Math.max(0,1+finite(i.averageDamagePct)/100)
+ const base=damageAfterArmor(r,attack,armor)*Math.max(0,1+finite(i.averageDamagePct)/100)
  *(1-Math.min(maxTechniqueReduction,positive(i.intelligenceReduction+(i.technique?positive(i.extraTechniqueReductionPct??0)/100:0))))*(1+positive(i.outgoingRacePct)/100)
  *Math.max(0,1-positive(i.incomingRacePct)/100)
  *Math.max(0,1-(i.technique?positive(i.techniqueReductionPct):0)/100);

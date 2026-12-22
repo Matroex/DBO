@@ -25,7 +25,7 @@ export async function loadSquad(c,characterIds,revisionId,mode='pvp'){
  const snapshot={...structuredClone(lead.snapshot),
   attributes:Object.fromEntries(attributeKeys.map(k=>[k,sum(s=>s.attributes[k])])),
   attack:{min:sum(s=>s.attack?.min),max:sum(s=>s.attack?.max)},
-  competitiveAttack:sum(s=>s.competitiveAttack),armor:sum(s=>s.armor),maxHp:sum(s=>s.maxHp),maxKi:sum(s=>s.maxKi)};
+  baseHp:sum(s=>s.baseHp??s.maxHp),baseKi:sum(s=>s.baseKi??s.maxKi),competitiveAttack:sum(s=>s.competitiveAttack),armor:sum(s=>s.armor),maxHp:sum(s=>s.maxHp),maxKi:sum(s=>s.maxKi)};
  // The leader's proc must never replace the squad's totals with one player's stats.
  if(snapshot.doubled)for(const k of ['competitiveAttack','armor','maxHp','maxKi'])snapshot.doubled[k]=sum(s=>s.doubled[k]);
  return {leadId:lead.id,snapshot,size:members.length};
