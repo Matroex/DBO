@@ -37,3 +37,15 @@ Zwycięstwo nad innym graczem w dowolnym rodzaju pojedynku.
 **Frag**:
 Pokonanie gracza w ramach wojny gildii.
 _Unikać_: frag jako dowolny wygrany pojedynek PvP
+
+## World Bossy
+
+**World Boss**:
+Jeden wspólny dla wszystkich boss chodzący po mapie; walka zaczyna się od zderzenia z nim, a walczyć może tylko jedna postać naraz.
+_Unikać_: boss (w znaczeniu bossa mapy lub lochu)
+
+**Odrodzenie World Bossa**:
+Czas od pokonania, po którym World Boss znów pojawia się na mapie.
+
+**Esencja**:
+Przedmiot PvP z pokonanego World Bossa, zakładany na jedno miejsce „Esencja”; jej jakość losuje się raz, przy zdobyciu, i nie da się jej podnieść.
