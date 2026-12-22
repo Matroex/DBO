@@ -5,7 +5,7 @@ export const liveStoryEnemy=(step,published)=>step?.requirement==='story'&&!step
 // Read model only: mutation endpoints independently recheck every requirement.
 function requirementStatus(s,counter,context,questId){
  if(!context)return null;
- const {level,inventory=[],progress=[],counters=[],spirit}=context;
+ const {level,inventory=[],progress=[],counters=[],spiritPoints=0}=context;
  const count=s.count??0;
  const quantity=(id,upgrade)=>inventory.filter(i=>i.definition_id===id&&(upgrade===undefined||i.upgrade_level===upgrade)).reduce((n,i)=>n+BigInt(i.quantity),0n);
  let ready=null;
@@ -17,7 +17,7 @@ function requirementStatus(s,counter,context,questId){
  case 'loot':ready=quantity(s.target)>=1n;break;
  case 'upgrade':ready=context.upgradeReady?.get(questId)??null;break;
  case 'white-belt':ready=quantity('starter-white-belt',0)>=1n;break;
- case 'spirit-point':ready=!!spirit&&(Number(spirit.points)>=count||Number(spirit.level)>1||Object.values(spirit.bonuses??{}).some(v=>Number(v)>0));break;
+ case 'spirit-point':ready=spiritPoints>=count;break;
  case 'quest':ready=progress.some(q=>q.quest_id===s.requiredQuestId&&q.completed===true);break;
  case 'quest-victory':ready=counters.some(q=>q.quest_id===s.requiredQuestId&&q.step_index===s.requiredStepIndex&&BigInt(q.counter)>0n);break;
  }
@@ -44,10 +44,10 @@ export function projectQuestCatalog(rows,mapId,context){
   if(row.completed||!s||(s.mapId??q.mapId)!==mapId)return [];
   const pre=q.legacyPrerequisite;
   if(!row.quest_id&&pre&&(!row.prerequisite_completed||(pre.stage!==undefined&&row.prerequisite_step!==pre.stage)))return [];
-  const count=s.count??0,counter=BigInt(row.counter??0);
+  const count=s.count??0,counter=BigInt(s.requirement==='spirit-point'?Math.min(count,Math.floor(context?.spiritPoints??0)):row.counter??0);
   // Przeciwnik do karty z lupą; Krillin zostaje widoczny także po wygranej.
   const enemy=s.requirement==='story'?liveStoryEnemy(s,row.published_step):row.id==='island-krillin'?q.steps[0]?.enemy:null;
-  const counted=['kill','boss','story','climb','training'].includes(s.requirement);
+  const counted=['kill','boss','story','climb','training','spirit-point'].includes(s.requirement);
   // Tylko wymaganie bieżącego etapu; cele dalszych etapów nie są zapowiadane.
   const needed=itemRequirements(s,context?.inventory);
   const moved=row.published_point&&row.published_map===(s.mapId??q.mapId)?row.published_point:null;

@@ -28,6 +28,10 @@ Wzór wpisu:
 - Pliki: public/{race-labels,content-studio,world-editor-content,creator-tools}.mjs, src/content/{quest-catalog,quest-service,studio-audit,studio-validators}.mjs, src/server.mjs, testy, engine-v3-db.yml.
 - Sprawdzone: npm test 699/699, testy bazy (rasy, przypisane nagrody, drop, runtime) na tymczasowej bazie w Dockerze, kreator w przeglądarce.
 
+## 2026-12-22 — Claude — wymaganie „punkty rozwoju duchowego” liczy punkty
+- Enginev3. Liczą się punkty zdobyte łącznie (wydane na poziomy + bieżące), etap zalicza się od `count`; sam awans już nie wystarcza. Edytor map dostał pole liczby.
+- Testy: 700/700, bazowe poza starter-journey i creator-release. W przeglądarce nie klikane.
+
 ## 2026-12-22 — Claude — nowy wzór treningu
 - Baza × (1 + 1,1 × (godziny − 1)); `hourMultiplier` to teraz mnożnik kolejnej godziny, migracja 185 ustawia 1,1 (także w szkicach).
 - Trwające treningi bez zmian (nagroda ustalana przy starcie).

@@ -1,3 +1,4 @@
+import {spiritTotalPoints} from '../src/character/spirit.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {projectQuestCatalog,liveStoryEnemy} from '../src/content/quest-catalog.mjs';
@@ -26,7 +27,11 @@ test('readiness checks item costs together and never counts equipped items in th
 });
 test('spent spirit points and prior quest victories satisfy matching requirements',()=>{
  const make=s=>({...row,data:{...row.data,steps:[{mapId:'a',...s}]}});
- assert.equal(projectQuestCatalog([make({requirement:'spirit-point',count:1})],'a',{spirit:{level:2,points:0}})[0].requirementReady,true);
+ const spirit=(count,state)=>projectQuestCatalog([make({requirement:'spirit-point',count})],'a',{spiritPoints:spiritTotalPoints(state)})[0];
+ // Poziom 2 to 5 wydanych punktów: sam awans nie zalicza większej liczby.
+ assert.equal(spirit(5,{level:2,points:0}).requirementReady,true);
+ assert.equal(spirit(8,{level:2,points:2}).requirementReady,false);
+ assert.equal(spirit(8,{level:2,points:2}).counter,'7');
  assert.equal(projectQuestCatalog([{...make({requirement:'training',count:3}),counter:'3'}],'a',{})[0].requirementReady,true);
  const victory=make({requirement:'quest-victory',requiredQuestId:'old',requiredStepIndex:2});
  assert.equal(projectQuestCatalog([victory],'a',{counters:[{quest_id:'old',step_index:2,counter:'1'}]})[0].requirementReady,true);

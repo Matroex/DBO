@@ -17,6 +17,7 @@ import {recordBattle} from '../battle/repository.mjs';
 import {loadStoryParticipants} from '../battle/story-participants.mjs';
 import {resolveRecordedDuel} from '../battle/duel-service.mjs';
 import {settleSpiritJob} from '../character/spirit-session.mjs';
+import {loadSpiritTotal} from '../character/spirit.mjs';
 import {validateWorldStep} from '../battle/world-movement.mjs';
 import {defaultItemQuality} from './item-definition.mjs';
 import {grantItem,defaultBagCapacity} from '../inventory/repository.mjs';
@@ -86,9 +87,7 @@ async function checkRequirement(c,p,s,hero){
  if(s.requirement==='loot'){if((await c.query('SELECT 1 FROM inventory_items WHERE character_id=$1 AND definition_id=$2 AND bag_slot IS NOT NULL LIMIT 1',[p.character_id,s.target])).rowCount)return;throw Error('quest_requirement_unmet');}
  if(s.requirement==='white-belt'){await consumeQuestItem(c,p.character_id,'starter-white-belt',1,{upgrade:0});return;}
  if(s.requirement==='spirit-point'){
-  const {rows:[state]}=await c.query('SELECT level,points,bonuses FROM character_spirit_progress WHERE character_id=$1',[p.character_id]);
-  // Legacy considers a spent point earned as well (level or bonus advancement).
-  if(state&&(Number(state.points)>=s.count||Number(state.level)>1||Object.values(state.bonuses??{}).some(rank=>Number(rank)>0)))return;
+  if(await loadSpiritTotal(c,p.character_id)>=s.count)return;
   throw Error('quest_requirement_unmet');
  }
  if(s.requirement==='none')return;
@@ -247,7 +246,7 @@ export class QuestService{
    const inventory=(await c.query('SELECT definition_id,upgrade_level,SUM(quantity)::text AS quantity FROM inventory_items WHERE character_id=$1 AND bag_slot IS NOT NULL GROUP BY definition_id,upgrade_level',[characterId])).rows;
    const progress=(await c.query('SELECT quest_id,completed FROM character_quest_progress WHERE character_id=$1',[characterId])).rows;
    const counters=(await c.query('SELECT quest_id,step_index,counter FROM character_quest_step_counters WHERE character_id=$1',[characterId])).rows;
-   const spirit=(await c.query('SELECT level,points,bonuses FROM character_spirit_progress WHERE character_id=$1',[characterId])).rows[0];
+   const spiritPoints=await loadSpiritTotal(c,characterId);
    // A scripted upgrade is ready only when a compatible bag instance exists.
    // Use the same pinned revision and candidate policy as the mutation endpoint.
    const upgradeReady=new Map();
@@ -258,7 +257,7 @@ export class QuestService{
      upgradeReady.set(row.id,candidates.length>0);
     }
    }
-   const catalog=projectQuestCatalog(rows,loc?.map_id,{level:hero.level,race:hero.race_id,inventory,progress,counters,spirit,upgradeReady});
+   const catalog=projectQuestCatalog(rows,loc?.map_id,{level:hero.level,race:hero.race_id,inventory,progress,counters,spiritPoints,upgradeReady});
    // Nazwy przedmiotów w nagrodach i kosztach (w main panel NPC pokazuje „Nagroda: Upominek Startowy”).
    const ids=[...new Set(catalog.flatMap(q=>[...q.rewards.filter(r=>r.type==='item'&&r.item).map(r=>r.item),...q.additionalItems.map(i=>i.itemId),...q.itemRequirements.map(i=>i.itemId)]))];
    if(ids.length){

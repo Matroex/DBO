@@ -28,7 +28,7 @@ import {storageForm} from './storage-form.mjs';
 import {createCreatorTools} from './creator-tools.mjs';
 const el=id=>document.getElementById(id),root='/api/v1/gm/content-studio';
 const requirements=['none','story','level','kill','boss','item','upgrade','quest','climb','quest-victory','spirit-point','white-belt','training','loot'];
-const requirementLabels={loot:'Zdobądź przedmiot z potwora',none:'Rozmowa / dotarcie na miejsce',training:'Trenuj x godzin',story:'Walka fabularna',level:'Wymagany poziom',kill:'Pokonaj moby',boss:'Pokonaj bossa',item:'Zbierz i oddaj przedmiot',upgrade:'Ulepsz przedmiot',quest:'Ukończona inna misja',climb:'Wspinaczka','quest-victory':'Wygrana walka z innej misji','spirit-point':'Punkt rozwoju duchowego','white-belt':'Wymiana białego pasa'};
+const requirementLabels={loot:'Zdobądź przedmiot z potwora',none:'Rozmowa / dotarcie na miejsce',training:'Trenuj x godzin',story:'Walka fabularna',level:'Wymagany poziom',kill:'Pokonaj moby',boss:'Pokonaj bossa',item:'Zbierz i oddaj przedmiot',upgrade:'Ulepsz przedmiot',quest:'Ukończona inna misja',climb:'Wspinaczka','quest-victory':'Wygrana walka z innej misji','spirit-point':'Punkty rozwoju duchowego (ilość w polu „Liczba”)','white-belt':'Wymiana białego pasa'};
 el('requirement').replaceChildren(...requirements.map(v=>new Option(requirementLabels[v],v)));
 // Podpowiedzi celu z katalogu zależnie od rodzaju wymagania.
 function targetOptions(s){

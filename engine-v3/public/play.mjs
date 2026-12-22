@@ -3246,7 +3246,7 @@ const legacyJournal=(()=>{const L='Błękitna Laguna · Opiekun Laguny',I='Wyspa
  'central-forest-fisherman:2':['Zagubiona pamiątka rodzinna',C+'Rybak','Pokonaj Leśnego Wojownika (Boss).','Wróć do Rybaka.'],
  'central-forest-fisherman:3':['Zagubiona pamiątka rodzinna',C+'Rybak','Oddaj Starą Pamiątkę Rodzinną.','Wróć do Rybaka.'],
  'central-forest-lost-father:1':['Zaginiony Ojciec',C+'Zagubiona Kobieta','Oddaj Pierścień Ojca.','Wróć do Zagubionej Kobiety z pierścieniem.']};})();
-const questRequirementLabels={none:'Rozmowa',level:'Osiągnij poziom',kill:'Pokonaj przeciwników',boss:'Pokonaj bossa',story:'Pokonaj przeciwnika fabularnego',climb:'Ukończ wspinaczkę',item:'Zdobądź przedmiot',loot:'Zdobądź przedmiot','white-belt':'Zdobądź biały pas','spirit-point':'Zdobądź punkt rozwoju ducha',quest:'Ukończ zadanie','quest-victory':'Wygraj walkę fabularną',upgrade:'Ulepsz przedmiot',training:'Trenuj'};
+const questRequirementLabels={none:'Rozmowa',level:'Osiągnij poziom',kill:'Pokonaj przeciwników',boss:'Pokonaj bossa',story:'Pokonaj przeciwnika fabularnego',climb:'Ukończ wspinaczkę',item:'Zdobądź przedmiot',loot:'Zdobądź przedmiot','white-belt':'Zdobądź biały pas','spirit-point':'Zdobądź punkty rozwoju ducha',quest:'Ukończ zadanie','quest-victory':'Wygraj walkę fabularną',upgrade:'Ulepsz przedmiot',training:'Trenuj'};
 // Dziennik misji jak dbiMissionsMarkup w main: tylko aktywne zadania z paskiem postępu.
 // Nowe misje przyjmuje się u NPC na mapie (znaczniki zadań), tak jak w głównej wersji.
 function renderQuestJournal(w){
@@ -3259,12 +3259,12 @@ function renderQuestJournal(w){
   if(p.completed)continue;
   const c=(w.catalog??[]).find(x=>x.id===p.quest_id&&x.started);
   const st=p.step??{},idx=Number(p.step_index)||0,req=st.requirement,need=Number(st.count)||0;
-  const counted=['kill','boss','story','climb','training'].includes(req);
+  const counted=['kill','boss','story','climb','training','spirit-point'].includes(req);
   const total=(counted||req==='item'||req==='loot'||req==='level')&&need>0?need:1;
   const have=req==='none'?1:req==='level'?(view?.profile?.level??1):counted?Math.min(total,Number(c?.counter??p.counter)||0):c?.requirementReady===true?total:0;
   const legacy=legacyJournal[p.quest_id+':'+idx];
   const target=questTargetName(st.target);
-  const goal={none:'Porozmawiaj w punkcie zadania.',training:'Trenuj '+need+' h',level:'Osiągnij poziom '+need,kill:'Pokonaj '+target,boss:'Pokonaj '+target,story:'Pokonaj '+(c?.enemy?.name??'przeciwnika fabularnego'),item:'Oddaj '+(c?.itemRequirements?.[0]?.name??target),loot:'Zdobądź '+(c?.itemRequirements?.[0]?.name??target),quest:'Ukończ „'+(c?.requiredQuestName??'zadanie')+'”',upgrade:'Oddaj do ulepszenia: '+(c?.itemRequirements?.[0]?.name??target)}[req]??questRequirementLabels[req]??req;
+  const goal={none:'Porozmawiaj w punkcie zadania.',training:'Trenuj '+need+' h','spirit-point':'Zdobądź punkty rozwoju ducha: '+need,level:'Osiągnij poziom '+need,kill:'Pokonaj '+target,boss:'Pokonaj '+target,story:'Pokonaj '+(c?.enemy?.name??'przeciwnika fabularnego'),item:'Oddaj '+(c?.itemRequirements?.[0]?.name??target),loot:'Zdobądź '+(c?.itemRequirements?.[0]?.name??target),quest:'Ukończ „'+(c?.requiredQuestName??'zadanie')+'”',upgrade:'Oddaj do ulepszenia: '+(c?.itemRequirements?.[0]?.name??target)}[req]??questRequirementLabels[req]??req;
   entries.push({name:legacy?.[0]??p.name??p.quest_id,location:legacy?.[1]??[p.map_name??mapName(p.map_id),st.point,'Etap '+(idx+1)+'/'+(Number(p.total_steps)||1)].filter(Boolean).join(' · '),count:have,total,description:legacy?.[2]??goal,ready:legacy?.[3]??'Wróć do punktu zadania i porozmawiaj.'});
  }
  if(!entries.length){const p=document.createElement('p');p.className='dbi-missions-empty';p.textContent='Brak aktywnych questów';journal.append(p);journal.hidden=false;return;}

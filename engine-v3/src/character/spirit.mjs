@@ -12,6 +12,14 @@ export function spiritRewardModifiers(ranks){
 }
 
 export const spiritRequirements=Object.freeze([5,8,12,16,20,25,30,35,40,45,50,55,60,65,70,...Array.from({length:20},(_,i)=>75+i*5)]);
+// Punkty zdobyte łącznie: te wydane na kolejne poziomy plus niewydane.
+export const spiritTotalPoints=(state,requirements=spiritRequirements)=>state?requirements.slice(0,Number(state.level)-1).reduce((sum,n)=>sum+n,Number(state.points)):0;
+export async function loadSpiritTotal(c,characterId){
+ const {rows:[state]}=await c.query('SELECT level,points FROM character_spirit_progress WHERE character_id=$1',[characterId]);
+ if(!state)return 0;
+ const {rows:[config]}=await c.query("SELECT d.data FROM content_revisions r JOIN content_definitions d ON d.revision_id=r.id AND d.kind='combat_rules' AND d.definition_id='spirit' WHERE r.status='published'");
+ return spiritTotalPoints(state,config?.data.requirements);
+}
 export const legacySpiritRules=Object.freeze({initialChancePct:100,chanceLossPerLevelPct:5,minimumChancePct:30,basePoints:1,progressRankPoints:.5,requirements:spiritRequirements});
 export function validateSpiritRules(r){
  const keys=Object.keys(legacySpiritRules).filter(k=>k!=='requirements');
