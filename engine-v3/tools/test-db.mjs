@@ -11,7 +11,7 @@ const node=(args,env)=>spawnSync(process.execPath,args,{cwd:root,env,stdio:'inhe
 
 // Port 0 lets Docker pick a free one, so parallel worktrees do not collide.
 const id=docker('run','-d','--rm','-e','POSTGRES_PASSWORD=test','-p','127.0.0.1:0:5432','postgres:17');
-let status=1;
+let status;
 try{
  const port=docker('port',id,'5432').split(':').pop();
  // Over TCP: the socket answers already during the image's init, before the server restarts.
