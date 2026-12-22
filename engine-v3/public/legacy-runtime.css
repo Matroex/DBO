@@ -183,7 +183,6 @@
 #game #worldSide[data-station="mob"] #battleStart:disabled{opacity:.55}
 @media(max-width:850px){#game #worldSide[data-station="mob"]{height:calc(clamp(300px,56vh,480px) + 60px)}}
 /* Okno walki — reguły z main/css/style.css nieobecne w engine-atlas.css */
-@keyframes world-damage-rise{0%{opacity:0;transform:translate(-50%,8px)}20%{opacity:1}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-22px)}}
 .world-battle{margin-top:18px;background:#202527;border:1px solid #826b40;padding:18px 20px;color:#e8e1d4}
 .world-battle[hidden]{display:none}
 .world-battle-top{display:flex;justify-content:space-between;gap:12px;align-items:center}
@@ -222,8 +221,6 @@
 .world-enemy small{margin-top:18px;margin-bottom:8px}
 .world-health.monster .world-hp-trail{background:#aaa5a5;transition:width .65s cubic-bezier(.2,.7,.25,1) .16s;z-index:1}
 .world-health.monster .world-hp-fill{background:linear-gradient(90deg,#6c258c,#b65ad1);transition:width .25s cubic-bezier(.2,.75,.2,1);z-index:2}
-.world-damage-layer{position:absolute;left:0;right:0;bottom:100%;height:25px;pointer-events:none;z-index:4}
-.world-damage{position:absolute;left:50%;bottom:2px;color:#ffd1d1;font-weight:800;font-size:17px;text-shadow:0 2px 3px #000;animation:world-damage-rise .8s ease-out forwards}
 .world-log-section{border:1px solid #816c43;margin:0 0 16px;background:#15191b}
 .world-log-toggle{display:flex;justify-content:space-between;align-items:center;width:100%;padding:13px;background:#292e31;border:0;color:#e6c783;font-size:15px;font-weight:700;text-align:left;cursor:pointer}
 .world-log{height:160px;overflow:auto;border:0;padding:8px 12px;margin:0}
@@ -241,7 +238,6 @@
 @media(max-width:680px){.world-enemies{gap:6px}}
 @media(max-width:680px){.world-enemy{padding:8px}}
 @media(prefers-reduced-motion:reduce){.world-health.monster span{transition:none!important}}
-@media(prefers-reduced-motion:reduce){.world-damage{animation:none}}
 .world-battle-top{margin-bottom:18px;align-items:flex-start}
 .world-battle-top h2{font-size:17px;margin:6px 0}
 .world-battle-top #worldHide{padding:5px 11px;font-size:11px;min-height:0;line-height:1.3}
@@ -341,7 +337,7 @@
 #game #engineBattlePanel :is(#battleStop,#battleClaim):enabled:hover{background:linear-gradient(#ef9b36,#c76a20 60%,#954313)}
 @media(max-width:680px){#game #engineBattlePanel.world-modal{padding:10px}#game #engineBattlePanel .world-enemies{gap:6px}#game #engineBattlePanel .world-hero-grid{gap:20px}}
 
-.world-health.hero .world-hp-trail{background:#aaa5a5;transition:width .65s cubic-bezier(.2,.7,.25,1) .16s;z-index:1}.world-health.hero .world-hp-fill{background:linear-gradient(90deg,#9c263c,#ed4762);transition:width .25s cubic-bezier(.2,.75,.2,1);z-index:2}.world-group-defeated .world-enemy{animation:world-enemy-defeated .65s ease-out both}@keyframes world-enemy-defeated{0%{box-shadow:inset 0 0 0 1px #ef7979}55%{opacity:1}100%{opacity:.45;transform:translateY(3px)}}@media(prefers-reduced-motion:reduce){.world-group-defeated .world-enemy{animation:none}}
+.world-health.hero .world-hp-trail{background:#aaa5a5;transition:width .65s cubic-bezier(.2,.7,.25,1) .16s;z-index:1}.world-health.hero .world-hp-fill{background:linear-gradient(90deg,#9c263c,#ed4762);transition:width .25s cubic-bezier(.2,.75,.2,1);z-index:2}.world-group-defeated .world-enemy{animation:world-enemy-defeated .65s ease-out both}@keyframes world-enemy-defeated{0%{box-shadow:inset 0 0 0 1px #ef7979}100%{transform:translateY(3px)}}@media(prefers-reduced-motion:reduce){.world-group-defeated .world-enemy{animation:none}}
 #engineBattlePanel .world-active-items[hidden],#engineBattlePanel [hidden]{display:none!important}
 /* Okno walki — reguły z main/css/realm.css */
 #pageBody :is(.world-shell,.world-side,.world-enemy,.world-loot,.dbi-smith-panel,.dbi-tech-card,.dbi-guild-tabcontent,.dbi-dash-details,.bottom-panel),body :is(.auth-panel,.shell>.top,.shell>.content,.creator>header,.creator>form,.dbi-admin,.dbi-admin-grid>form){background:var(--realm-surface);border:1px solid var(--realm-line);border-radius:7px}
@@ -787,3 +783,46 @@ i.dbi-rim{
 .world-fishing[hidden]{display:none}
 .world-fishing .fishing-action{width:100%;font-size:15px;padding:10px}
 .fishing-capsule>small{display:block;width:100%}
+/* Liczby obrażeń „Wykrzyczane cyfry” (docs/design/liczby-obrazen.html); gradienty dmg-* są w play.html. */
+.world-damage-layer{position:absolute;left:0;right:0;top:50%;height:0;pointer-events:none;z-index:4;container-type:inline-size}
+.world-damage{position:absolute;right:0;--pl:.42;--pr:.42;--py:.06;--fs:24px;top:calc((-.56 - var(--py))*1em);height:1.2em;width:calc(var(--w)*1em);padding:calc(var(--py)*1em) calc(var(--pr)*1em) calc(var(--py)*1em) calc(var(--pl)*1em);overflow:visible;font-size:min(var(--fs),calc(94cqi/(var(--w) + var(--pl) + var(--pr))));background:var(--b,none) center/100% 100% no-repeat;transform-origin:70% 50%;animation:world-damage-pop 1s linear both}
+.world-damage:is(.crit,.tcrit){--fs:33px;animation:world-damage-slam 1.2s linear both}
+.world-damage:is(.tech,.hurt){--fs:27px}
+.world-damage:is(.crit,.tcrit,.tech,.hurt){--pl:.55;--pr:.75}
+.world-damage.hurt{right:50%;margin-right:calc((var(--w) + var(--pl) + var(--pr))*-.5em)}
+.world-damage:last-child{z-index:1}
+.world-damage text{font-family:"Arial Black","Roboto Black",Roboto,Arial,sans-serif;font-style:italic;font-weight:900;letter-spacing:.03em;text-anchor:middle;stroke-linejoin:round;paint-order:stroke;stroke:#0a0f1c;stroke-width:.17em;fill:url(#dmg-cream)}
+.world-damage .o{stroke:#fff;stroke-width:.38em}
+.world-damage:not(.hit) .f{stroke-width:.24em}
+.world-damage.crit{--b:url("/damage-crit.svg")}
+.world-damage.crit .f{fill:url(#dmg-red)}
+.world-damage.tech{--b:url("/damage-tech.svg")}
+.world-damage.tech .f{fill:url(#dmg-ice)}
+.world-damage.tech .o{stroke:#1c6fd6}
+.world-damage.tcrit{--b:url("/damage-tcrit.svg")}
+.world-damage.tcrit .f{fill:url(#dmg-blue)}
+.world-damage.hurt{--b:url("/damage-hurt.svg")}
+.world-damage.hurt .f{fill:url(#dmg-rose)}
+.world-damage.hurt .o{stroke:#b3121f}
+.world-damage:nth-last-child(2){translate:0 -33px;scale:.7}
+.world-damage:nth-last-child(3){translate:0 27px;scale:.7}
+/* karta do 440 px (telefon, trzy karty obok siebie): tekst HP się łamie lub sięga liczby, więc
+   najnowsza idzie pod pasek, a dwie starsze w osobnym rzędzie pod nią, każda w swojej połowie */
+@container(max-width:440px){
+ .world-damage{top:-3px}
+ .world-damage:nth-last-child(n+2){top:33px;margin-right:0;translate:none;scale:1;font-size:min(calc(var(--fs)*.65),calc(45cqi/(var(--w) + var(--pl) + var(--pr))))}
+ .world-damage:nth-last-child(3){right:52%}
+ .world-damage.hurt:nth-last-child(2){right:53%}
+ .world-damage.hurt:nth-last-child(3){right:auto;left:53%}
+}
+@container(max-width:200px){
+ .world-damage{right:50%;margin-right:calc((var(--w) + var(--pl) + var(--pr))*-.5em);--pl:.5;--pr:.5;--fs:21px}
+ .world-damage:is(.crit,.tcrit){--pl:.5;--pr:.5;--fs:24px}
+ .world-damage.tech{--pl:.5;--pr:.5;--fs:20px}
+ .world-damage.hurt{--pl:.5;--pr:.5;--fs:21px}
+ .world-damage:nth-last-child(2){right:53%}
+ .world-damage:nth-last-child(3){right:auto;left:53%}
+}
+@keyframes world-damage-pop{0%{opacity:0;transform:translateY(5px)}10%,76%{opacity:1;transform:none}100%{opacity:0;transform:none}}
+@keyframes world-damage-slam{0%{opacity:0;transform:scale(1.45)}11%,78%{opacity:1;transform:none}100%{opacity:0;transform:none}}
+@media(prefers-reduced-motion:reduce){.world-damage{animation:none!important}}

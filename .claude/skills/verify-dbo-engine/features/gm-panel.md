@@ -22,7 +22,7 @@ Preconditions:
 
 - **Open.** Click `button "GM"`. Heading `Panel GM`, section `Poczta i przedmioty`.
 - **Find character.** `form_input` `#gmMailCharacterQuery` = character name; click `button "Szukaj postaci"`. `#gmMailRecipient` lists `<name> · LV 1`; select it.
-- **Find item.** `form_input` `#gmMailItemQuery` = `rękawice`; click `button "Szukaj przedmiotu"`. `#gmMailStatus` reads `Wyniki: N` (N > 0; 16 on 2026-12-20); `#gmMailItem` lists `Rękawice Młodych Sayan (pvp-saiyan-1-rekawice)`; select it.
+- **Find item.** `form_input` `#gmMailItemQuery` = `rękawice`; click `button "Szukaj przedmiotu"`. `#gmMailStatus` reads `Wyniki: N` (N > 0); `#gmMailItem` lists `Rękawice Młodych Sayan (pvp-saiyan-1-rekawice)`; select it.
 - **Quality.** `#gmMailQuality` fills with `Pospolity`...`Legendarny`; select `common`.
 - **Grant.** Click `button "Dodaj bezpośrednio do ekwipunku"`. `#gmMailStatus` reads `Przedmioty dodane do ekwipunku.`
 - **Proof.** Screenshot of the status; `psql -c "SELECT action, details FROM admin_audit ORDER BY created_at"` shows `local_gm_granted` and `character.inventory.grant` with the definition id; the item appears in [inventory-equip](inventory-equip.md).

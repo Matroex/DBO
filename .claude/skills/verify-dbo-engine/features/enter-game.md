@@ -26,4 +26,4 @@ Preconditions:
 ## Gotchas
 
 - `GM` appears only if the account had the role when the roster loaded.
-- `Baza wiedzy` may be shown dimmed while its data loads.
+- `Baza wiedzy` is always disabled; do not click it or wait for it.

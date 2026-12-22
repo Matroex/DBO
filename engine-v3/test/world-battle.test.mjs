@@ -62,3 +62,21 @@ test('world fights retain a bounded log of damage and post authoritative totals'
  assert.ok(hit&&hit.damage>0);
  assert.ok(s.totalDamage>=hit.damage);
 });
+
+test('hero log entries name the enemy they hit, per wave, including a technique striking several',()=>{
+ const s=battle();s.enemies=[enemy('a',150),enemy('a',150)];
+ s.hero={...s.hero,ki:100,waveEnabled:true,waveDefinition:{cost:100,baseDamage:50}};
+ const c=context(()=>{});
+ advanceWorldBattle(s,3000,c);
+ assert.deepEqual(s.log.filter(e=>e.side==='hero').map(e=>[e.kind,e.enemy]),[['technique','0:0'],['technique','0:1']]);
+ assert.ok(s.log.filter(e=>e.side==='enemy').every(e=>e.enemy===undefined));
+ advanceWorldBattle(s,30000,c);
+ assert.ok(s.generation>0,'group respawned');
+ assert.ok(s.log.some(e=>e.enemy?.startsWith('1:')),'the next group gets new keys');
+});
+
+test('a bleed entry names the bleeding enemy',()=>{
+ const s=battle();Object.assign(s.enemies[1],{bleedTicks:1,bleedDamage:5,nextBleedAt:1000});
+ advanceWorldBattle(s,1000,context(()=>{}));
+ assert.deepEqual(s.log.map(e=>[e.kind,e.enemy]),[['bleed','0:1']]);
+});
