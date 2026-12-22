@@ -80,3 +80,18 @@ test('a bleed entry names the bleeding enemy',()=>{
  advanceWorldBattle(s,1000,context(()=>{}));
  assert.deepEqual(s.log.map(e=>[e.kind,e.enemy]),[['bleed','0:1']]);
 });
+
+test('Wieża liczy osobno każdy trafiony pocisk i nie powiela ich po synchronizacji',async()=>{
+ const {publicWorldStatus}=await import('../src/battle/world-status-http.mjs');
+ const s={...battle(),mode:'tower',tower:{floor:2,group:0,groups:3},enemies:[enemy('guard',100000)]};
+ Object.assign(s.hero,{waveEnabled:true,techniqueId:'dzialo_ki',ki:100,waveDefinition:{cost:10,baseDamage:100,shots:7}});
+ const c=context(()=>{});
+ advanceWorldBattle(s,3000,c);
+ const count=()=>publicWorldStatus({id:'battle',version:1,state:s,status:s.status},3000).tower.hits.hero;
+ assert.equal(count(),7);
+ advanceWorldBattle(s,3000,c);
+ assert.equal(count(),7);
+ advanceWorldBattle(s,6000,c);
+ assert.equal(count(),8);
+ assert.equal(s.log.filter(e=>e.side==='hero'&&e.damage>0).length,8);
+});

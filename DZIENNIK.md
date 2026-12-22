@@ -22,6 +22,44 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-22 — ChatGPT — zasady jakości Kuli KI
+- codex/myth37. W „Zasadach działania” dopisano wymóg 100% EXP na progach jakości. Bez zmian mechaniki.
+## 2026-12-22 — Claude — Wieża Mocy [38]: cały panel w oprawie gry
+- Gałąź task/lista-dropu-wiezy, teraz oparta na lokalnym Enginev3 e116849e (nie na origin; wpis niżej o fd07c56b jest nieaktualny). Niewypchnięta.
+- Zrobione: ramki planner-frame, złote nagłówki i przyciski gry; układ z makiety. Usunięte wszystko pod „Koszt resetu” (piętro, trafienia, HP, KI, przeciwnicy, podpowiedzi): te dane są w oknie walki. Podpowiedź o nieodebranym łupie jest w dymku „Rozpocznij wspinanie”. Scena i okno walki od ChatGPT bez zmian.
+- Pliki: engine-v3/public/power-tower-panel.mjs, power-tower.css.
+- Sprawdzone: npm test 749/749; przeglądarka na jednorazowej bazie, 1600 px i 375 px, wspinaczka, okno walki, okno bonusów.
+- Uwaga dla scalającego: origin/Enginev3 i lokalny Enginev3 się rozeszły (konflikt w src/battle/player-snapshot.mjs), a bramki lint i typów z origin nie były tu uruchamiane. Zmienne --realm-* są tylko w smith-legacy.css, więc reguły „realm” w legacy-runtime.css nie działają w grze.
+
+## 2026-12-22 — Claude — Wieża Mocy [38]: drop jako kafelki
+- Gałąź task/lista-dropu-wiezy (od Enginev3 fd07c56b), niewypchnięta; serwer bez zmian.
+- Zrobione: „Lista dropu w tej sesji” to kafelki jak w łupie z walki (grafika, ×liczba, dymek, zaznaczanie kliknięciem i z klawiatury). Kafelek buduje jedna funkcja `lootTile` w legacy-ui.mjs dla okna walki i Wieży. Lista przebudowuje się tylko przy zmianie, więc dymek i fokus nie giną co odpytanie.
+- Pliki: engine-v3/public/{legacy-ui,play,power-tower-panel}.mjs, power-tower.css, legacy-runtime.css.
+- Sprawdzone: `npm test` w Dockerze 753/753; przeglądarka na jednorazowej bazie (dopisany łup): zaznaczanie, sprzedaż, „Weź wszystko”, stan w trakcie wspinaczki, ekran 375 px.
+- Uwaga: cena sprzedaży i nazwa są teraz w dymku, nie w wierszu.
+
+## 2026-12-22 — ChatGPT — wspólne okno walki Wieży Mocy
+- codex/myth37. Po przygotowaniu wspinaczki otwiera się engineBattlePanel. Ukrycie zostawia podgląd, ponowne otwarcie bez nowej walki. Wspólny zegar rozlicza ataki, serwer liczy trafienia obu stron, bez uników i krwawień.
+- 749 testów, w Edge kontrolowany przebieg walki w interfejsie gry: start, ukrycie, 7 osobnych ciosów bez powtórki, ponowne otwarcie. Bez zmian kont graczy.
+
+## 2026-12-22 — ChatGPT — kopie WebP
+- Do 0965205 dodano 49 kopii WebP. Ponowne testy 748/748, w Edge 54/54 grafik w oczekiwanych rozmiarach. Lokalny silnik z migracją 193.
+
+## 2026-12-22 — ChatGPT — grafiki bossów, esencji, znaków i łowienia
+- codex/myth37. 5 bossów A/B/A/B/B, esencje A, 21 ikon znaków i narzędzi, 23 ikony łowienia. Migracja 193 dopisuje brakujące ścieżki łowienia do nowej rewizji i szkiców.
+- Wieża z c2527d7 zachowana. Wdrożenie tylko lokalne.
+
+## 2026-12-22 — ChatGPT — ruchome tło Wieży Mocy
+- codex/myth37. Schody i animacje ras w panelu. Płynne mieszanie nieba na piętrach 16–25, 61–70, 151–160, ruch chmur i gwiazd, przesuwanie panoramy planet. Bez zmian mechaniki.
+- Testy Wieży 3/3, ruch czterech stref sprawdzony w Edge. Wybory bossów A/B/A/B/B, esencje A, poza zmianą wieży.
+
+## 2026-12-22 — ChatGPT — korekta podglądu Wieży
+- Postój u podstawy, oddech i ciosy oraz upadek z istniejących arkuszy marszu 5 ras. Esencje wybrane A. Trzech bossów do decyzji. Nadal podgląd.
+
+## 2026-12-22 — ChatGPT — projekt Wieży Mocy
+- codex/myth37, roboczo przed akceptacją. Schody spiralne, 4 strefy nieba, marsz pięciu ras, ciosy i upadki. Panel pobiera wyniki walk z istniejącego stanu. Bez zmian mechaniki.
+- Sprawdzono 3 testy Wieży i osobny podgląd w Edge. Nie wdrażano na serwer. Bossowie i esencje do wyboru.
+
 ## 2026-12-22 — Claude — pętla zapytań na „Walka” i „Techniki” po [31]
 - Po [31] każde przerysowanie (renderHud → showPage) pobierało od nowa układ i listę technik, bez końca. Naprawione: showPage(..., redraw) nie pobiera ponownie; pobieranie przy wejściu nie blokuje przycisków PvM/PvP.
 - Test przeglądarkowy sprawdza brak pętli i nowe pozycje w „Aktywności”. Na tym komputerze potrzebuje dłuższych limitów czasu niż w CI.
