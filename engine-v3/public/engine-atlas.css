@@ -5711,3 +5711,16 @@ body .item-tooltip,body .item-actions{z-index:2147482000}
 .char-box .box-worn .inv-cell{width:56px;height:56px;padding:0}
 .char-box .box-worn .inv-cell{position:relative;overflow:hidden}
 .char-box .box-worn .inv-cell img{position:absolute;inset:4px;width:calc(100% - 8px);height:calc(100% - 8px);max-width:none;object-fit:contain;transform:none}
+/* Podsumowanie turnieju, mecze i historia */
+.game.atlas-app .atlas-view #pageBody .dbi-tournament[aria-label="Turniej"] .dbi-tournament-champion{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:10px;padding:12px;border:1px solid #9c8050;border-radius:7px;background:linear-gradient(135deg,#1d3550,#0c1b2d)}
+.game.atlas-app .atlas-view #pageBody .dbi-tournament[aria-label="Turniej"] .dbi-tournament-champion .story-avatar{width:88px;height:88px;margin:0;flex:none}
+.game.atlas-app .atlas-view #pageBody .dbi-tournament[aria-label="Turniej"] .dbi-tournament-champion>div{display:grid;gap:5px;min-width:0;overflow-wrap:anywhere;color:#c4d6e7}
+.game.atlas-app .atlas-view #pageBody .dbi-tournament[aria-label="Turniej"] .dbi-tournament-champion strong{font:700 24px Georgia,serif;color:#ffd085}
+.game.atlas-app .atlas-view #pageBody .dbi-tournament[aria-label="Turniej"] .dbi-tournament-own{margin:10px;padding:9px 12px;border-left:3px solid #d98d35;background:#112735;color:#f3e9d8}
+.game.atlas-app .atlas-view #pageBody .dbi-tournament[aria-label="Turniej"] .dbi-tournament-match{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.game.atlas-app .atlas-view #pageBody .dbi-tournament[aria-label="Turniej"] .dbi-tournament-match>span{min-width:0;overflow-wrap:anywhere}
+.game.atlas-app .atlas-view #pageBody .dbi-tournament[aria-label="Turniej"] .dbi-tournament-results button{margin:0;padding:6px 12px;border:1px solid #9c8050;border-radius:5px;background:#142739;color:#f5d296;font:700 13px Georgia,serif;cursor:pointer}
+.game.atlas-app .atlas-view #pageBody .dbi-tournament[aria-label="Turniej"] .dbi-tournament-results button:hover{border-color:#ffdb9c;background:#1d3550}
+.game.atlas-app .atlas-view #pageBody .dbi-tournament[aria-label="Turniej"] .dbi-tournament-results button:focus-visible{outline:2px solid #ffd38d}
+.game.atlas-app .atlas-view #pageBody .dbi-tournament[aria-label="Turniej"] .dbi-tournament-results button.dbi-tournament-entry{display:block;width:100%;margin:5px 0;text-align:left}
+.game.atlas-app .atlas-view #pageBody .dbi-tournament[aria-label="Turniej"] .dbi-tournament-results label[hidden]{display:none}

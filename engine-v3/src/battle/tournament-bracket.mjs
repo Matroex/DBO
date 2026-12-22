@@ -32,7 +32,7 @@ export function buildTournamentBracket(category,entrants,config,random=secureRan
    const p=buildDuelParticipant(a.snapshot,b.snapshot,a.moves),e=buildDuelParticipant(b.snapshot,a.snapshot,b.moves);
    const result=simulateDuel(hit,techniques,duel,p,e,'pvp',draw,active);
    const winner=result.outcome==='win'?a:result.outcome==='loss'?b:draw()<.5?a:b;
-   matches.push({a:publicEntry(a),b:publicEntry(b),winnerId:winner.id,draw:result.outcome==='draw',log:result.log});
+   matches.push({a:publicEntry(a),b:publicEntry(b),winnerId:winner.id,draw:result.outcome==='draw',start:result.start,log:result.log});
    winners.push(winner);
   }
   rounds.push(matches);current=winners;

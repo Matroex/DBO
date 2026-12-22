@@ -7,3 +7,18 @@ export function storyBattleView(battle){
  const format=n=>Number.isFinite(n)?displayNumber(n):'—';
  return {summary:outcomes[battle.outcome]+' · rundy: '+battle.rounds,player:'Gracz · HP: '+format(battle.player.hp)+' · KI: '+format(battle.player.ki),enemy:'Przeciwnik · HP: '+format(battle.enemy.hp)+' · KI: '+format(battle.enemy.ki),turns:battle.log.map(turn=>'Runda '+turn.round+' · '+(turn.side==='player'?'Gracz':'Przeciwnik')+' · '+turn.events.map(event=>(Object.hasOwn(events,event.kind)?events[event.kind]:event.kind)+(Number.isFinite(event.damage)?': '+format(event.damage):'')+(event.critical?' (krytyczne)':'')).join(', '))};
 }
+
+// Mecz z drabinki w postaci, której oczekuje okno walki (`a` po lewej).
+// Starsze wyniki nie mają `start`, więc odtwarzamy go z logu.
+// shortcut: koszt KI zwykłej techniki nie trafia do logu, więc przy technice w pierwszej turze starego meczu pasek KI
+// pierwszego zawodnika zaczyna się od wartości po jej użyciu; nowe wyniki mają dokładny `start`.
+export function tournamentBattle(match){
+ const log=match.log,end=log.at(-1)?.vitals??match.start??{player:{hp:0,ki:0},enemy:{hp:0,ki:0}};
+ const derive=side=>{
+  const first=log[0],own=log.find(turn=>turn.side===side),sum=(turn,key)=>(turn?.events??[]).reduce((n,event)=>n+(event[key]??0),0);
+  const lost=first?first.side===side?sum(first,'hpCost'):sum(first,'damage'):0;
+  return {hp:(first?.vitals[side].hp??end[side].hp)+lost,ki:(own?.vitals[side].ki??end[side].ki)+sum(own,'kiCost')};
+ };
+ return {outcome:match.draw?'draw':match.winnerId===match.a.id?'win':'loss',rounds:log.at(-1)?.round??0,
+  start:match.start??{player:derive('player'),enemy:derive('enemy')},player:end.player,enemy:end.enemy,log};
+}

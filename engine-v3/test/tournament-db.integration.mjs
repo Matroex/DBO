@@ -6,7 +6,7 @@ import {AuthService} from '../src/auth/service.mjs';
 import {CharacterService} from '../src/character/service.mjs';
 import {enrollTournament} from '../src/battle/tournament-enrollment.mjs';
 import {settleTournament} from '../src/battle/tournament-settlement.mjs';
-import {tournamentView,tournamentHandler} from '../src/battle/tournament-http.mjs';
+import {tournamentView,tournamentHandler,tournamentResultView} from '../src/battle/tournament-http.mjs';
 import {readDashboardMetrics} from '../src/character/dashboard-metrics.mjs';
 test('tournament enrollment and championship rewards are atomic and replay-safe',async()=>{
  const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
@@ -56,6 +56,15 @@ test('tournament enrollment and championship rewards are atomic and replay-safe'
   assert.equal(category.canEnroll,false);
   assert.equal(view.enrollment,'1-20');
   assert.equal(view.history.find(x=>x.id===entries[0].tournamentId).winner.id,hero.id);
+  assert.ok(results[0].result.rounds.flat().every(m=>m.start&&m.log.every(t=>t.vitals)));
+  assert.deepEqual(category.reward,{gold:'50000',premium:'6',chest:category.reward.chest});
+  const past=await tournamentResultView(pool,a.id,hero.id,entries[0].tournamentId);
+  assert.deepEqual([past.day,past.category,past.result,past.reward],[day,'1-20',results[0].result,category.reward]);
+  const outsider=await chars.create(b.id,{name:'Obcy '+suffix,raceId:'saiyan'});
+  await assert.rejects(tournamentResultView(pool,b.id,outsider.id,entries[0].tournamentId),/not_found/);
+  await assert.rejects(tournamentResultView(pool,b.id,hero.id,entries[0].tournamentId),/not_found/);
+  const own=tournamentHandler({authenticate:async()=>a},pool),token={authorization:'Bearer '+'a'.repeat(43)};
+  assert.equal((await own({method:'GET',headers:token},'/api/v1/characters/'+hero.id+'/tournament/results/'+entries[0].tournamentId)).status,200);
   const handler=tournamentHandler({authenticate:async()=>b},pool);
   const path='/api/v1/characters/'+hero.id+'/tournament';
   assert.equal((await handler({method:'GET',headers:{}},path)).status,401);

@@ -1,6 +1,27 @@
 import {loadCompetitiveRules} from '../content/competitive-rules.mjs';
 import {tournamentClock,tournamentCategories,tournamentCapacity,tournamentFee,tournamentGoldReward} from './tournament-rules.mjs';
 import {enrollTournament} from './tournament-enrollment.mjs';
+// Avatary i nagroda nie są częścią zapisanego wyniku, więc działa to też dla starszych turniejów.
+async function resultExtras(c,{id,category,result,revision_id},rules){
+ const ids=result.start.filter(p=>!p.npc).map(p=>p.id);
+ const {rows:avatars}=await c.query('SELECT character_id,sha256 FROM character_avatars WHERE character_id=ANY($1::uuid[])',[ids]);
+ const {chest,premium}=rules.categories[category];
+ const {rows:[item]}=await c.query("SELECT data->>'name' AS name FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=$2",[revision_id,chest]);
+ // Smocze monety mogą być podwojone serią logowań — pokazujemy to, co zwycięzca faktycznie dostał.
+ const {rows:[paid]}=await c.query("SELECT delta::text FROM wallet_ledger WHERE operation_id=$1 AND currency_id='dragon_coin' AND reason='tournament_win'",[id]);
+ return {avatars:Object.fromEntries(avatars.map(a=>[a.character_id,a.sha256])),reward:result.winner.npc?null:{gold:String(rules.goldReward),premium:paid?.delta??String(premium),chest:item?.name??chest}};
+}
+// Drabinka z historii: tylko dla postaci, która grała w tym turnieju.
+export async function tournamentResultView(pool,accountId,id,tournamentId){
+ const c=await pool.connect();
+ try{
+  await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+  const {rows:[t]}=await c.query('SELECT t.id,t.day::text,t.category,t.result,t.revision_id FROM tournaments t JOIN tournament_entrants e ON e.tournament_id=t.id JOIN characters ch ON ch.id=e.character_id WHERE t.id=$1 AND ch.id=$2 AND ch.account_id=$3 AND t.finished_at IS NOT NULL',[tournamentId,id,accountId]);
+  if(!t)throw Error('not_found');
+  const extras=await resultExtras(c,t,(await loadCompetitiveRules(c,t.revision_id)).tournament);
+  await c.query('COMMIT');return {id:t.id,day:t.day,category:t.category,result:t.result,...extras};
+ }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+}
 export async function tournamentView(pool,accountId,id,{clock:tournamentTime=tournamentClock}={}){
  const c=await pool.connect();
  try{
@@ -18,23 +39,24 @@ export async function tournamentView(pool,accountId,id,{clock:tournamentTime=tou
    const t=rows.find(r=>r.category===category);
    const entrants=entrantsToday.filter(r=>r.category===category).map(r=>({id:r.character_id,name:r.name,level:r.level}));
    const revisionId=t?.revision_id??published.id,config=t? (await loadCompetitiveRules(c,revisionId)).tournament:current;
-   return {category,...rules,...config.categories[category],revisionId,fee:String(config.fee),goldReward:String(config.goldReward),id:t?.id??null,entrants,result:t?.result??null,finishedAt:t?.finished_at??null,canEnroll:clock.phase==='open'&&!enrollment&&!t?.finished_at&&self.level>=rules.min&&self.level<=rules.max&&entrants.length<tournamentCapacity};
+   return {category,...rules,...config.categories[category],revisionId,fee:String(config.fee),goldReward:String(config.goldReward),...t?.result?await resultExtras(c,t,config):{},id:t?.id??null,entrants,result:t?.result??null,finishedAt:t?.finished_at??null,canEnroll:clock.phase==='open'&&!enrollment&&!t?.finished_at&&self.level>=rules.min&&self.level<=rules.max&&entrants.length<tournamentCapacity};
   }));
   const {rows:history}=await c.query('SELECT t.day::text,t.category,t.id,t.result->\'winner\' AS winner,t.finished_at FROM tournaments t JOIN tournament_entrants e ON e.tournament_id=t.id WHERE e.character_id=$1 AND t.finished_at IS NOT NULL ORDER BY t.day DESC LIMIT 30',[id]);
   const {rows:[wallet]}=await c.query("SELECT balance::text FROM wallets WHERE character_id=$1 AND currency_id='gold'",[id]);
   await c.query('COMMIT');return {...clock,level:self.level,enrollment,categories,history,gold:wallet?.balance??'0',fee:String(current.fee),goldReward:String(current.goldReward),capacity:tournamentCapacity};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
-const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/tournament(?:\/(enroll))?$/i;
+const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/tournament(?:\/(enroll)|\/results\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}))?$/i;
 export function tournamentHandler(auth,pool){
  return async(req,path)=>{
   const match=pattern.exec(path);if(!match)return null;
-  const [,id,action]=match,method=action?'POST':'GET';
+  const [,id,action,tournamentId]=match,method=action?'POST':'GET';
   if(req.method!==method)return {status:405,headers:{Allow:method},body:{error:'method_not_allowed'}};
   const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
   const account=token?await auth.authenticate(token):null;
   if(!account)return {status:401,body:{error:'unauthorized'}};
   try{
+   if(tournamentId)return {status:200,body:await tournamentResultView(pool,account.id,id,tournamentId)};
    if(!action)return {status:200,body:await tournamentView(pool,account.id,id)};
    let input;
    try{

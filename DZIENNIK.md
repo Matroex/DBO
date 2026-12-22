@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-22 — Claude — turnieje: podsumowanie, podgląd walk i historia [30]
+- Gałąź: task/turnieje-walki-30 (od Enginev3), niewypchnięta i niescalona.
+- Zrobione: „Zobacz walkę” przy każdym meczu (okno jak na arenie, także NPC i stare wyniki), podsumowanie ze zwycięzcą, avatarem, nagrodą i własnym wynikiem, zwijane etapy bez 32 pozycji startowych, drabinka z „Historii uczestnictwa” (GET …/tournament/results/:id, tylko dla uczestnika). Nowe wyniki zapisują `start` meczu.
+- Pliki: engine-v3/public/play.mjs, engine-atlas.css, src/battle/tournament-{bracket,http}.mjs, src/client/{player-api,story-battle-view}.mjs, test/{story-battle-view.test,tournament-db.integration}.mjs
+- Sprawdzone: testy 710/710 i integracyjny turniejów w Dockerze na kopii bazy; w przeglądarce na testowym koncie (porty i kontenery tymczasowe, już usunięte).
+- Zostało / uwagi: w starych meczach z techniką w pierwszej turze pasek KI może zaczynać się od wartości po jej użyciu. Lokalnej gry z dbo-wt/scal nie przebudowywałem.
+
 ## 2026-12-22 — Claude — edycja pul zwojów w kreatorze
 - Enginev3. „Plany i czipy” → pule zwojów PvP i Zagubionego Zwoju (opcjonalne pola `pvp`/`lost` w plan_rules, bez migracji; brak = domyślne z plan-pools.mjs). Zapisane bonusy 5-7 działają także po usunięciu z puli.
 - Testy 709/709; w przeglądarce zapis puli w szkicu na pustej bazie.
