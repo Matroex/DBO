@@ -2,6 +2,7 @@ import {allowedItemRaces,fitsItemRace} from './item-categories.mjs';
 import {itemCategoryLabels,itemCategories,fitsEquipmentSet,planSources,equipmentSlots as slots,wornKey} from './item-categories.mjs';
 import {initOrbPanel} from './orb-panel.mjs';
 import {displayNumber,compactNumber} from './display-number.mjs';
+import {damageKind,freshHits,damageSvg,damageMs} from './damage-numbers.mjs';
 import {confirmClick as mustConfirm} from '/confirm-click.mjs';
 // W grze nie pytamy „Na pewno?” (potwierdzenia zostają w kreatorze); mustConfirm tylko przy usunięciu postaci, ogłoszeniu GM do wszystkich i anulowaniu lotu z górnego paska.
 const confirmClick=()=>true;
@@ -2889,11 +2890,15 @@ function statusSlots(container,effects){
   if(effect){slot.title=effect[0];if(effect[1]){const img=document.createElement('img');img.src='/engine-art/items/'+effect[1];img.alt='';img.style.cssText='width:100%;height:100%;object-fit:contain';slot.append(img);}else slot.textContent=effect[2]??'';}
   else slot.title='Pusty slot efektu';return slot;}));
 }
-// Unosząca się liczba obrażeń nad paskiem HP (world-damage w main).
-function damageNumber(layer,amount){
- if(!layer||!(amount>0))return;
- const number=document.createElement('span');number.className='world-damage';number.textContent='-'+displayNumber(amount);layer.append(number);setTimeout(()=>number.remove(),900);
+// Liczba obrażeń na pasku HP; na karcie najwyżej trzy, najstarsza znika.
+function damageNumber(layer,kind,amount){
+ if(!layer||!kind||!(amount>0))return;
+ layer.insertAdjacentHTML('beforeend',damageSvg(kind,'-'+displayNumber(amount)));
+ const number=layer.lastElementChild;setTimeout(()=>number.remove(),damageMs(kind));
+ while(layer.children.length>3)layer.firstElementChild.remove();
 }
+// Po powrocie do karty zaległe ciosy nie są odtwarzane.
+document.addEventListener('visibilitychange',()=>{previousBattleVitals=null;});
 for(const [toggle,target] of [['worldToggleLog','worldBattleLogRows'],['worldToggleLoot','battleLoot'],['worldToggleActive','battleBeans']]){
  $(toggle).onclick=()=>{const el=$(target),hidden=el.classList.toggle('collapsed');$(toggle).setAttribute('aria-expanded',String(!hidden));$(toggle).querySelector('span').textContent=hidden?'⌄':'⌃';};
 }
@@ -2943,7 +2948,9 @@ function renderBattlePanel(w){
  host.querySelector('.world-health.ki span').style.width=(100*Number(vitals.ki)/Math.max(1,Number(vitals.maxKi)))+'%';
  host.querySelector('[data-ki]').textContent=fmt(vitals.ki)+'/'+fmt(vitals.maxKi);
  statusSlots(host.querySelector('.world-status-slots'),b.status==='running'&&b.hero.greenRemainingMs>0?[['Zielona Fasolka Zen · '+Math.ceil(b.hero.greenRemainingMs/1000)+' s','fasolka-zen-green.png']]:[]);
- if(changed&&b.hero.hp<previous.heroHp)damageNumber(host.querySelector('.world-hero-grid .hero .world-damage-layer'),previous.heroHp-b.hero.hp);
+ const heroLayer=host.querySelector('.world-hero-grid .hero .world-damage-layer'),hits=freshHits(b,previous?.at);
+ // Ręczna Wieża nie ma dziennika, więc tam zostaje różnica HP.
+ if(b.manualTower&&changed)damageNumber(heroLayer,'hurt',previous.heroHp-vitals.hp);
  if(b.manualTower)renderManualTower(b.manualTower,b.status==='running');
  const enemies=$('battleEnemies');enemies.style.setProperty('--enemy-count',String(Math.max(1,Math.min(3,b.enemies.length))));
  const signature=b.id+':'+b.enemies.map(e=>e.slot??e.id).join(',');
@@ -2965,11 +2972,13 @@ function renderBattlePanel(w){
   const pct=100*Number(enemy.hp)/Math.max(1,Number(enemy.maxHp));card.querySelector('.world-hp-fill').style.width=card.querySelector('.world-hp-trail').style.width=pct+'%';
   const effects=[];if(b.status==='running'&&enemy.hp>0){if(enemy.stunRemainingMs>0)effects.push(['Ogłuszenie · '+Math.ceil(enemy.stunRemainingMs/1000)+' s',null,'💫']);if(enemy.bleedTicks>0)effects.push(['Krwawienie · '+enemy.bleedTicks,null,'🩸']);}
   statusSlots(card.querySelector('.world-status-slots'),effects);
-  const before=changed?previous.enemies.get(enemy.slot??enemy.id):undefined;
-  if(Number.isFinite(before)&&enemy.hp<before)damageNumber(card.querySelector('.world-damage-layer'),before-enemy.hp);
+  const layer=card.querySelector('.world-damage-layer');
+  if(layer.dataset.key!==enemy.key){layer.dataset.key=enemy.key;layer.replaceChildren();}
+  for(const hit of hits)if(hit.side==='hero'&&hit.enemy===enemy.key)damageNumber(layer,damageKind(hit),hit.damage);
  });
  enemies.classList.toggle('world-group-defeated',b.status==='running'&&b.enemies.length>0&&b.enemies.every(e=>e.hp<=0));
- previousBattleVitals={id:b.id,version:b.version,heroHp:b.hero.hp,enemies:new Map(b.enemies.map(e=>[e.slot??e.id,e.hp]))};
+ for(const hit of hits)if(hit.side==='enemy')damageNumber(heroLayer,damageKind(hit),hit.damage);
+ previousBattleVitals={id:b.id,version:b.version,heroHp:vitals.hp,at:Math.max(previous?.at??0,b.processedThrough)};
  const totals=$('battleTotals'),elapsed=Math.max(1,(b.processedThrough-b.started)/1000);
  // Kafle statystyk jak w main: wielkie litery, ikona złota; po walce krótsze podpisy.
  const running=b.status==='running';

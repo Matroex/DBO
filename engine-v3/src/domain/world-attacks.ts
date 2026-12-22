@@ -28,7 +28,7 @@ export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero
    if(roll(stunChance(h.stunPct,e.stunResistancePct),random))e.stunnedUntil=at+status.stunDurationMs;
    if(e.nextBleedAt===null&&roll(h.bleedPct,random))startBleed(e,at,status);
   }
-  results.push({...hit,actual,defeated:e.hp<=0});
+  results.push({...hit,actual,defeated:e.hp<=0,target:e});
   }
   if(cannon)break;
  }

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>DBO: liczby obrażeń w walce</title>
+<style>
+:root{
+--k2crit:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 60' preserveAspectRatio='none'%3E%3Cpath d='M170 12L183.1 1.9L178.9 -1.9Z' fill='%23fff' stroke='%230a0f1c' stroke-width='1.6'/%3E%3Cpath d='M180 18L200.4 10.7L197.6 5.3Z' fill='%23fff' stroke='%230a0f1c' stroke-width='1.6'/%3E%3Cpath d='M182 29L198 31.6L198 26.4Z' fill='%23fff' stroke='%230a0f1c' stroke-width='1.6'/%3E%3C/svg%3E");
+--k2tech:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 60' preserveAspectRatio='none'%3E%3Cpath d='M10 5L11.8 12.2L19 14L11.8 15.8L10 23L8.2 15.8L1 14L8.2 12.2Z' fill='%23bff0ff' stroke='%230a0f1c' stroke-width='1.6'/%3E%3Cpath d='M190 37L192 45L200 47L192 49L190 57L188 49L180 47L188 45Z' fill='%23bff0ff' stroke='%230a0f1c' stroke-width='1.6'/%3E%3Cpath d='M178 3L179 7L183 8L179 9L178 13L177 9L173 8L177 7Z' fill='%23fff' stroke='%230a0f1c' stroke-width='1.6'/%3E%3C/svg%3E");
+--k2tcrit:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 60' preserveAspectRatio='none'%3E%3Cpath d='M8 2L10 10L18 12L10 14L8 22L6 14L-2 12L6 10Z' fill='%23bff0ff' stroke='%230a0f1c' stroke-width='1.6'/%3E%3Cpath d='M192 40L194 48L202 50L194 52L192 60L190 52L182 50L190 48Z' fill='%23bff0ff' stroke='%230a0f1c' stroke-width='1.6'/%3E%3Cpath d='M172 10L185 1L181 -3Z' fill='%23ffe27a' stroke='%230a0f1c' stroke-width='1.6'/%3E%3Cpath d='M182 17L200.4 10.7L197.6 5.3Z' fill='%23ffe27a' stroke='%230a0f1c' stroke-width='1.6'/%3E%3Cpath d='M184 28L199 30.6L199 25.4Z' fill='%23ffe27a' stroke='%230a0f1c' stroke-width='1.6'/%3E%3C/svg%3E");
+--k2hurt:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 60' preserveAspectRatio='none'%3E%3Cpath d='M12 20L7.4 2L2.6 4Z' fill='%23ff8d80' stroke='%230a0f1c' stroke-width='1.6'/%3E%3Cpath d='M24 14L24.6 -0.4L19.4 0.4Z' fill='%23ff8d80' stroke='%230a0f1c' stroke-width='1.6'/%3E%3Cpath d='M4 30L-0.3 19L-3.7 21Z' fill='%23ff8d80' stroke='%230a0f1c' stroke-width='1.6'/%3E%3C/svg%3E");
+}
+body{margin:0;padding:22px 28px;background:linear-gradient(145deg,#17263b,#0a1525 78%,#142437);color:#e4dcca;font:13px/1.35 Arial,sans-serif}
+h2{margin:0;font:700 19px Georgia,serif;color:#ffeac4}
+section{margin-bottom:26px}
+section>p{margin:3px 0 12px;color:#b9bcc0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,342px);gap:30px 20px}
+.cap{margin:0 0 5px;font-size:11px;color:#93a0ad}
+.card{position:relative;isolation:isolate;box-sizing:border-box;min-height:112px;padding:12px;border:1px solid #a58955;border-radius:6px;background:linear-gradient(130deg,#21364a,#101e30 66%,#0b1727);box-shadow:inset 0 0 0 1px #8c744b80}
+.card strong{color:#ffeac4;font-size:13px}
+.card small{display:block;margin:8px 0 5px;font-size:11px}
+.face{float:left;width:52px;height:48px;margin:0 9px 7px 0;border:1px solid #ae8b53;border-radius:4px;background:radial-gradient(circle at 50% 36%,#c99a72 0 21%,transparent 22%),radial-gradient(ellipse at 50% 105%,#7d3b2c 0 48%,transparent 49%),linear-gradient(#3d5f78,#1b2c3d)}
+.bar{position:relative;clear:both;height:9px;margin:7px 0 10px;border:1px solid #a88b5c;background:#091322}
+.bar>i{display:block;height:100%;background:linear-gradient(#ff786c,#dd333b 42%,#9f1e31 90%)}
+.slots{display:flex;flex-wrap:wrap;gap:5px}
+.slots i{width:25px;height:24px;border:1px solid #5a5c5e;border-radius:2px;background:#14181b;box-sizing:border-box}
+.trio{display:grid;grid-template-columns:repeat(3,110px);gap:6px}
+.trio .card{padding:8px}
+.dead::after{content:"";position:absolute;inset:0;z-index:3;border-radius:5px;background:#0a1525a8}
+
+.layer{position:absolute;left:0;right:0;top:50%;height:0;z-index:4;pointer-events:none;container-type:inline-size}
+.dmg{position:absolute;right:0;--pl:.42;--pr:.42;--py:.06;top:calc((-.56 - var(--py))*1em);height:1.2em;width:calc(var(--w)*1em);padding:calc(var(--py)*1em) calc(var(--pr)*1em) calc(var(--py)*1em) calc(var(--pl)*1em);overflow:visible;font-size:min(var(--fs,24px),calc(94cqi/(var(--w) + var(--pl) + var(--pr))));background:var(--b) center/100% 100% no-repeat;transform-origin:70% 50%;animation:pop 1s linear both}
+.dmg:is(.crit,.tcrit){--fs:33px;z-index:1;animation:slam 1.2s linear both}
+.dmg.tech{--fs:27px}
+.dmg.hurt{--fs:27px;right:50%;margin-right:calc((var(--w) + var(--pl) + var(--pr))*-.5em)}
+.dmg text{text-anchor:middle;font-weight:900;stroke-linejoin:round;paint-order:stroke;stroke:#0a0f1c;stroke-width:.17em;fill:url(#cream)}
+.dmg .o{stroke-width:.34em}
+.dmg:nth-last-child(2){translate:0 -33px;scale:.7}
+.dmg:nth-last-child(3){translate:0 27px;scale:.7}
+.dmg:nth-last-child(n+4){display:none}
+@container(max-width:200px){.dmg{right:50%;margin-right:calc((var(--w) + var(--pl) + var(--pr))*-.5em);top:9px;--fs:21px}.dmg:is(.crit,.tcrit){--fs:25px}.dmg.tech{--fs:22px}.dmg:nth-last-child(2){translate:0 24px}.dmg:nth-last-child(3){translate:0 42px}}
+@container(max-width:200px){.layer .dmg:is(.crit,.tcrit){--fs:24px}.layer .dmg.tech{--fs:20px}.layer .dmg{--pl:.5;--pr:.5}}
+@keyframes pop{0%{opacity:0;transform:translateY(5px)}10%,76%{opacity:1;transform:none}100%{opacity:0;transform:none}}
+@keyframes slam{0%{opacity:0;transform:scale(1.45)}11%,78%{opacity:1;transform:none}100%{opacity:0;transform:none}}
+@media(prefers-reduced-motion:reduce){:root:not(.motion) .dmg{animation:none}}
+
+
+.k2 text{font-family:"Arial Black","Roboto Black",Roboto,Arial,sans-serif;font-style:italic;letter-spacing:.03em}
+.k2 :is(.crit,.tcrit,.tech,.hurt){--pl:.55;--pr:.75}
+.k2 .o{stroke:#fff;stroke-width:.38em}
+.k2 .f{stroke-width:.24em}
+.k2 .crit{--b:var(--k2crit)}
+.k2 .crit .f{fill:url(#red)}
+.k2 .tech{--b:var(--k2tech)}
+.k2 .tech .f{fill:url(#ice)}
+.k2 .tech .o{stroke:#1c6fd6}
+.k2 .tcrit{--b:var(--k2tcrit)}
+.k2 .tcrit .f{fill:url(#blue)}
+.k2 .hurt{--b:var(--k2hurt)}
+.k2 .hurt .f{fill:url(#rose)}
+.k2 .hurt .o{stroke:#b3121f}
+
+#motion{margin-bottom:18px;padding:8px 14px;border:1px solid #a58955;border-radius:5px;background:#25394a;color:#ffebc6;font:inherit;cursor:pointer}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<linearGradient id="cream" x1="0" y1="0" x2="0" y2="1"><stop offset="52%" stop-color="#fff"/><stop offset="52%" stop-color="#d9cfb8"/></linearGradient>
+<linearGradient id="red" x1="0" y1="0" x2="0" y2="1"><stop offset="52%" stop-color="#f0382e"/><stop offset="52%" stop-color="#a80f1c"/></linearGradient>
+<linearGradient id="blue" x1="0" y1="0" x2="0" y2="1"><stop offset="52%" stop-color="#2b8cf0"/><stop offset="52%" stop-color="#0f449e"/></linearGradient>
+<linearGradient id="ice" x1="0" y1="0" x2="0" y2="1"><stop offset="52%" stop-color="#fff"/><stop offset="52%" stop-color="#8fdcff"/></linearGradient>
+<linearGradient id="rose" x1="0" y1="0" x2="0" y2="1"><stop offset="52%" stop-color="#fff"/><stop offset="52%" stop-color="#ffa99c"/></linearGradient>
+</svg>
+<button id="motion" hidden>System ma wyłączone animacje. Pokaż ruch mimo to</button>
+<main></main>
+<script>
+const names={k2:['Wykrzyczane cyfry','Rodzaj ciosu czytasz z rytmu cyfr: krytyk rośnie, technika faluje, rana opada.']};
+const glyph={k2:[.697,.3,.38]};
+const lay={crit:(i,n)=>[-.34*i/n,i%2?7:-7],tech:(i,n)=>[-.13*Math.sin(i*1.5),i%2?-4:4],tcrit:(i,n)=>[-.3*i/n-.1*(i%2),i%2?9:-8],hurt:(i,n)=>[.3*i/n-.12,[5,11,3,14][i%4]]};
+const dmg=(c,t,v)=>{const g=[...v],[d,s,m]=glyph[c],w=g.reduce((a,x)=>a+(x===' '?s:x==='-'?m:d),0);let y=0,a='';
+if(c==='k2'&&lay[t]){const p=g.map((_,i)=>lay[t](i,g.length));a=` dy="${p.map(([q])=>{const r=(q-y).toFixed(3)+'em';y=q;return r}).join(' ')}" rotate="${p.map(q=>q[1]).join(' ')}"`}
+const x=k=>`<text class="${k}" x="50%" y="${c==='k2'&&t.endsWith('crit')?1.08:.94}em"${a}>${v.replace(/ /g,'\u00a0')}</text>`;
+return `<svg class="dmg ${t}${v.length>7?' long':''}" style="--w:${w.toFixed(2)}">${t==='hit'?'':x('o')}${x('f')}</svg>`};
+const cases=[['Cios','hit','-475',62],['Krytyczny cios','crit','-1 284',34],['Technika','tech','-2 960',48],['Krytyczna technika, cios kończący','tcrit','-18 450',0],['Obrażenia bohatera','hurt','-312',55,'hero'],['Długa liczba','crit','-1 240 000',28]];
+const card=(p,hits,kind,name='Wilk z laguny')=>`<div class="card${p?'':' dead'}">${kind=='hero'?`<small>Twoje HP <span style="float:right">${p*90}/9 000</span></small>`:`<i class="face"></i><strong>${name}</strong><small>Poziom 95 · ${p*5}/500 HP</small>`}<div class="bar"><i style="width:${p}%"></i><div class="layer" data-h='${JSON.stringify(hits)}'></div></div><div class="slots">${'<i></i>'.repeat(6)}</div></div>`;
+document.querySelector('main').innerHTML=Object.keys(names).map(c=>`<section class="${c}"><h2>${names[c][0]}</h2><p>${names[c][1]}</p><div class="grid">${cases.map(([l,t,v,p,k])=>`<div><p class="cap">${l}</p>${card(p,[[t,v]],k)}</div>`).join('')}<div><p class="cap">Trzy trafienia naraz</p>${card(40,[['hit','-475'],['tech','-2 960'],['crit','-1 284']])}</div><div><p class="cap">Telefon, karty po 110 px</p><div class="trio">${card(70,[['hit','-475']],'','Wilk')+card(30,[['crit','-1 240 000']],'','Wilk')+card(50,[['tcrit','-18 450']],'','Wilk')}</div></div></div></section>`).join('');
+const q=new URLSearchParams(location.search),t=q.get('t'),layers=[...document.querySelectorAll('.layer')];
+const root=document.documentElement,btn=document.getElementById('motion');
+if(q.has('m'))root.classList.add('motion');
+let still=matchMedia('(prefers-reduced-motion:reduce)').matches&&!q.has('m');
+btn.hidden=!still||t!==null;
+btn.onclick=()=>{root.classList.add('motion');still=false;btn.hidden=true;play();setInterval(play,2200)};
+const play=()=>layers.forEach(l=>{const c=l.closest('section').className;l.replaceChildren();JSON.parse(l.dataset.h).forEach(([k,v],i)=>setTimeout(()=>{l.insertAdjacentHTML('beforeend',dmg(c,k,v));const e=l.lastChild;if(t===null&&!still)e.addEventListener('animationend',()=>e.remove())},t===null?i*260:0))});
+play();
+if(t===null){if(!still)setInterval(play,2200)}else setTimeout(()=>document.getAnimations().forEach(a=>{a.pause();a.currentTime=+t}),60);
+</script>
+</body>
+</html>
