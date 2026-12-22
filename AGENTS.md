@@ -5,7 +5,7 @@
 - Instalacja: `npm ci`
 - Lint, typy, build i testy: `npm test`
 - Sam lint: `npm run lint`. Same typy: `npm run typecheck`
-- Wybrane testy bazy na jednorazowym PostgreSQL (wymaga Dockera): `npm run test:db -- test/<nazwa>.integration.mjs`. Dodany lub zmieniony test bazy uruchom przed oddaniem.
+- Wybrane testy bazy na jednorazowym PostgreSQL (wymaga Dockera): `npm run test:db -- test/<nazwa>.integration.mjs`. Dodany lub zmieniony test bazy uruchom przed oddaniem. Tak nie uruchomisz `legacy-import`, `starter-journey`, `online-process` ani `backup-restore`: potrzebują baz o własnych nazwach i działają tylko w CI.
 - Testy bazy i przeglądarki uruchamia CI na pull requeście (`.github/workflows/engine-v3-db.yml`).
 - Działanie w przeglądarce: skill `verify-dbo-engine`.
 
@@ -19,7 +19,7 @@ Gałęzie robocze wychodzą z `Enginev3` i tam idą pull requesty (GitHub, `gh`)
 | Bez nowych błędów lintu, w tym w `src/` niezaczekanych zapytań `.query()` i promise'ów ze znanym typem (wywołań na `any` reguła nie widzi) | `npm run lint`; stary dług w `eslint-suppressions.json` |
 | Bez nowych błędów typów w `src/` | `npm run typecheck`; stary dług w `typecheck-baseline.json` |
 | Każdy test bazy jest na liście w CI | `tools/harness.test.mjs` |
-| Istniejących migracji nie zmieniasz, nie usuwasz ani nie przenosisz, dodajesz nowe | krok w `.github/workflows/engine-v3.yml` (na pull requeście) |
+| Istniejących migracji nie zmieniasz, nie usuwasz ani nie przenosisz, dodajesz nowe z numerem wyższym niż w bazie | krok w `.github/workflows/engine-v3.yml` (na pull requeście) |
 | Względne linki w plikach `.md` prowadzą do istniejących plików | `tools/links.test.mjs` (w `npm test`; bez `DZIENNIK.md` i `archiwum/`) |
 | Merge dopiero gdy `gh pr checks` pokazuje wszystkie przebiegi zakończone i zielone, także testy bazy | brak, pilnuje orkiestrator |
 

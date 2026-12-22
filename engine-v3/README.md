@@ -30,7 +30,7 @@ node tools/audit-storage.mjs
 
 ## Tryby działania
 
-`DBO_WORLD_RUNTIME` przyjmuje `core` (domyślnie), `staging` albo `online`; wymaga katalogu `data` z repozytorium dla dwóch ostatnich.
+`DBO_WORLD_RUNTIME` przyjmuje `core` (domyślnie), `staging` albo `online`; wymaga katalogu `data` z repozytorium dla dwóch ostatnich oraz dla `core` z `DBO_WORLD_LAB=1`.
 
 - `core` i `staging` działają tylko na adresie prywatnym (`127.0.0.1`, `::1` albo Docker z `DBO_LOCAL_DOCKER=1`). Uruchomienie bez Dockera: `npm run build`, potem `npm start` z `DATABASE_URL` i zmigrowaną bazą (`node tools/migrate.mjs`).
 - `DBO_WORLD_LAB=1` (ustawione w lokalnym Compose) włącza na adresie prywatnym edytory i strony laboratoryjne. Laboratorium na jednorazowej bazie: [world-live-lab](docs/world-live-lab.md).

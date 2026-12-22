@@ -22,6 +22,12 @@ jobs:
         run: |
           changed=$(git diff --no-renames --diff-filter=a --name-status "origin/$GITHUB_BASE_REF...HEAD" -- migrations)
           if [ -n "$changed" ]; then echo "Dodaj nową migrację zamiast zmieniać istniejącą:"; echo "$changed"; exit 1; fi
+          # A lower number would run first on a fresh database but last on an existing one.
+          last=$(git ls-tree --name-only "origin/$GITHUB_BASE_REF" -- migrations/ | sed 's#.*/##' | grep -oE '^[0-9]+' | sort -n | tail -1)
+          for file in $(git diff --no-renames --diff-filter=A --name-only "origin/$GITHUB_BASE_REF...HEAD" -- migrations); do
+            number=$(basename "$file" | grep -oE '^[0-9]+' || echo 0)
+            if ((10#$number <= 10#$last)); then echo "$file: numer musi być wyższy niż $last"; exit 1; fi
+          done
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
