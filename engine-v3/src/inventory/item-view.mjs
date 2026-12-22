@@ -22,7 +22,7 @@ export function itemTooltipView(rules,item,d){
  try{
   if(d?.slot==='energia-ki'||d?.stackable!==false||!Array.isArray(d.qualityIds)||!d.qualityIds.includes(item.quality_id))return null;
   const scaling=validateItemScalingRules(rules.item_scaling);
-  const base=scaleItem(scaling,d.base??{},qualityRecipeTier(item.quality_id),Number(item.upgrade_level),true,true,effectiveInheritance(scaling,rules.itemDefs,item),d.category==='pvp'||isEndlessEquipment(item.definition_id),d.growth);
+  const base=scaleItem(scaling,d.base??{},qualityRecipeTier(item.quality_id),Number(item.upgrade_level),true,true,effectiveInheritance(scaling,rules.itemDefs,item),d.category==='pvp'||isEndlessEquipment(item.definition_id),d.growth,item.definition_id);
   const signRules=rules.sign_bonuses??{};
   const sign=Object.hasOwn(signRules,item.definition_id)?resolveSignBonuses(scaling,signRules[item.definition_id],Number(item.upgrade_level)):null;
   const resolved=resolveStoredPlans({...base,...(sign??{})},d.slot,item.attributes??{},item.definition_id);

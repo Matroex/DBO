@@ -32,7 +32,7 @@ export async function loadResolvedEquipment(c,characterId,revisionId,scaling,sig
   if(!d.qualityIds.includes(i.quality_id))throw Error('Invalid equipped item quality');
   if(!fitsEquipmentSet(i.definition_id,d,loadout))return [];
   const q=qualityRecipeTier(i.quality_id);
-  const base=scaleItem(scaling,d.base??{},q,i.upgrade_level,true,true,effectiveInheritance(scaling,lineageDefs,i),d.category==='pvp'||isEndlessEquipment(i.definition_id),d.growth);
+  const base=scaleItem(scaling,d.base??{},q,i.upgrade_level,true,true,effectiveInheritance(scaling,lineageDefs,i),d.category==='pvp'||isEndlessEquipment(i.definition_id),d.growth,i.definition_id);
   const sign=Object.hasOwn(signRules??{},i.definition_id)?resolveSignBonuses(scaling,signRules[i.definition_id],i.upgrade_level):{};
   const resolved=resolveStoredPlans({...base,...sign},d.slot,i.attributes,i.definition_id);
   // Rodzaj broni dla bonusu „Redukcja obrażeń od broni: bicz, miecz, kij” (laska liczy się jak kij, ostrze i szabla jak miecz; broń uniwersalna jak każda).

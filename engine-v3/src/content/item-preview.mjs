@@ -9,7 +9,7 @@ export function previewItem(definitions,{id,data,qualityId,level}){
  const signs=definitions.find(d=>d.kind==='combat_rules'&&d.id==='sign_bonuses')?.data??{};
  const equippable=data.stackable===false&&isEquipmentSlot(data.slot);
  if(!equippable&&level!==0||level>(data.category==='pvp'||isEndlessEquipment(id)?2147483647:rules.maxUpgrade))throw Error('invalid_content_definition');
- const scaled=scaleItem(rules,data.base??{},data.slot==='energia-ki'?0:qualityRecipeTier(qualityId),level,equippable,equippable,{},data.category==='pvp'||isEndlessEquipment(id),data.growth);
+ const scaled=scaleItem(rules,data.base??{},data.slot==='energia-ki'?0:qualityRecipeTier(qualityId),level,equippable,equippable,{},data.category==='pvp'||isEndlessEquipment(id),data.growth,id);
  const sign=Object.hasOwn(signs,id)?resolveSignBonuses(rules,signs[id],level):{};
  return {base:data.base??{},resolved:{...scaled,...sign},qualityId,level};
 }

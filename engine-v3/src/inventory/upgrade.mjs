@@ -115,10 +115,10 @@ async function loadContext(db,characterId,race,bonuses){
 function previewStats(scaling,source,row,quality,kind,quote,definitions){
  try{
   const endless=source.category==='pvp'||isEndlessEquipment(row.definition_id),inheritance=effectiveInheritance(scaling,definitions,row),base=source.base??{},growth=source.growth;
-  const current=scaleItem(scaling,base,quality,row.upgrade_level,true,true,inheritance,endless,growth);
+  const current=scaleItem(scaling,base,quality,row.upgrade_level,true,true,inheritance,endless,growth,row.definition_id);
   let next=null;
-  if(kind==='quality'&&quote.qualityId)next=scaleItem(scaling,base,qualityRecipeTier(quote.qualityId),row.upgrade_level,true,true,inheritance,endless,growth);
-  else if(kind!=='quality'&&!quote.requiresReforge)next=scaleItem(scaling,base,quality,row.upgrade_level+1,true,true,inheritance,endless,growth);
+  if(kind==='quality'&&quote.qualityId)next=scaleItem(scaling,base,qualityRecipeTier(quote.qualityId),row.upgrade_level,true,true,inheritance,endless,growth,row.definition_id);
+  else if(kind!=='quality'&&!quote.requiresReforge)next=scaleItem(scaling,base,quality,row.upgrade_level+1,true,true,inheritance,endless,growth,row.definition_id);
   return {current,next};
  }catch{return null;}
 }

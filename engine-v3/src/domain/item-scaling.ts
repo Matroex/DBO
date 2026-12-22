@@ -52,7 +52,7 @@ export function validateGrowth(input:unknown):ItemGrowth|undefined{
  return out;
 }
 export function isEndlessEquipment(id:string){return id.startsWith('pvp-')||id.startsWith('royal-500-')||id.startsWith('earth-500-');}
-export function scaleItem(r:ItemScalingRules,base:BonusMap,quality:number,level:number,equippable:boolean,upgradeEligible:boolean,inheritance:BonusMap={},endless=false,growth?:ItemGrowth):BonusMap{
+export function scaleItem(r:ItemScalingRules,base:BonusMap,quality:number,level:number,equippable:boolean,upgradeEligible:boolean,inheritance:BonusMap={},endless=false,growth?:ItemGrowth,definitionId?:string):BonusMap{
  if(!Number.isInteger(quality)||quality<0||quality>=r.qualityMultipliers.length||!Number.isInteger(level)||level<0||level>(endless?2147483647:r.maxUpgrade))throw Error('Invalid item grade');
  const values={...validateBonusMap(base)};
  for(const [key,value] of Object.entries(validateBonusMap(inheritance)))if((flat.has(key)||percent.has(key))&&value>0)values[key]=(values[key]??0)+value;
@@ -62,7 +62,14 @@ export function scaleItem(r:ItemScalingRules,base:BonusMap,quality:number,level:
  for(const [key,value] of Object.entries(values)){
  const rule=percent.has(key)||explicitGrowth.has(key)?(growth?.keys?.[key]??growth?.default):undefined;
  // Stały przyrost na poziom działa też od wartości ujemnej (np. -10% ruchu maleje do 0% i dalej rośnie).
- if(rule?.perLevel!==undefined){const grown=value+rule.perLevel*level;values[key]=grown>0?round(grown):grown;continue;}
+ if(rule?.perLevel!==undefined){
+  // Buty Kowalskie rosną na +1…+10, potem na +15, +20 itd. Jakość mnoży wynik.
+  const steps=definitionId==='pvp-70-buty'&&key==='upgradeChancePct'&&level>10
+   ?10+Math.floor((level-10)/5):level;
+  const grown=value+rule.perLevel*steps;
+  values[key]=grown>0?round(grown):grown;
+  continue;
+ }
  if(value<=0)continue;
  if(flat.has(key))values[key]=enhancedFlat(r,round(value),level);
  else if(percent.has(key))values[key]=round(level>0?enhancedPercent(r,value,level,rule?.target):value);

@@ -22,6 +22,10 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-22 — ChatGPT — Buty Kowalskie
+- codex/myth37, commit z tym wpisem. Tylko pvp-70-buty i upgradeChancePct: +1 pp. na każdy poziom do +10, następnie na +15, +20 itd. przed jakością. Bez zmian kar i zapisanych poziomów.
+- item-scaling.ts i wywołania w kowalstwie, walce, dymku i kreatorze. 47/47 testów, w tym smith-boots.test.mjs. Bez migracji.
+
 ## 2026-12-22 — ChatGPT — waga szansy na ulepszenie w bonusach 5–7
 - codex/myth37, commit z tym wpisem. W plan-rules.mjs Zagubiony Zwój i Kamień losują upgradeChancePct z wagą 1 wobec 5 dla pozostałych. Nadal +15%, bez zmiany kar kowala i starych losowań.
 - Sprawdzone 14/14 w lost-bonuses.test.mjs, w tym wagi dla PvM i PvP. Mityczne przedmioty pozostają poza wdrożeniem.
