@@ -41,7 +41,7 @@ import {pendingLootBattle,receiveBattleLoot} from '/loot-receipt.mjs';
 import {questGoalView,storyFightPending} from '/quest-goal.mjs';
 import {openTowerDialog} from '/tower-dialog.mjs';
 import {initPowerTower} from '/power-tower-panel.mjs';
-import {remainingSeconds,formatRemaining,activityRefreshDue,battleRefreshDue} from '/activity-clock.mjs';
+import {remainingSeconds,formatRemaining,activityRefreshDue,battleRefreshDue,battleRefreshPlan,applyBattlePlayer} from '/activity-clock.mjs';
 const tabStorage=(()=>{try{return sessionStorage;}catch{return null;}})(),characterKey='dboidle_character';
 const api=createPlayerApi({storage:tabStorage}),$=id=>document.getElementById(id);
 const worldForms=createWorldForms(()=>view?.profile?.race_id);
@@ -53,7 +53,7 @@ const options=(id,values)=>$(id).replaceChildren(...values.map(([value,label])=>
 function preserveOptions(id,values){const previous=$(id).value;options(id,values);if(values.some(([value])=>value===previous))$(id).value=previous;}
 options('attribute',Object.entries(labels).slice(0,5));options('hours',[1,2,3,4,5,6,7,8,9,10,11,12].map(n=>[n,n]));options('minutes',[1,5,30,60,120,240,360].map(n=>[n,n===60?'1 godzina':n===120?'2 godziny':n===240?'4 godziny':n===360?'6 godzin':n+' minut']));$('minutes').value='60';options('slot',slots.map(s=>[s,s]));
 let quietRun=false,viewVersion=0,mailShown=false,mapStale=false;
-let busy=false,view=null,world=null,upgradeSelection=null,layout=null,lastActivityRefresh=0,lastBattleAttempt=0,lastBattleDetails=0,openingBattlePollAt=null,battlePollPaused=false,lootRecovery=null,lootReceipt=null;
+let busy=false,view=null,world=null,upgradeSelection=null,layout=null,lastActivityRefresh=0,lastBattleAttempt=0,lastBattleDetails=0,lastBattleInventory=0,battleOrbStale=false,openingBattlePollAt=null,battlePollPaused=false,lootRecovery=null,lootReceipt=null;
 let battlePollTask=null;
 let restoring=false;
 const selectedQuest=()=>world?.catalog?.find(q=>q.id===$('questId').value);
@@ -3552,7 +3552,7 @@ function questTargetName(target){
  const item=(view?.inventory?.items??[]).find(i=>i.definition_id===target);if(item?.definition?.name)return item.definition.name;
  return target;
 }
-async function refresh(){upgradeSelection=null;if(!id()){view=world=null;return;}const character=id(),version=++viewVersion;const [next,nextWorld]=await Promise.all([api.snapshot(character),api.worldSnapshot(character)]);if(id()!==character||version!==viewVersion)return;view=next;world=nextWorld;mapStale=false;lastActivityRefresh=Date.now();travelPanel.ensure();void refreshQuickSlots();void refreshParticles();lastBattleAttempt=performance.now();openingBattlePollAt=Number.isFinite(world.battle?.openingAttackInMs)?lastBattleAttempt+world.battle.openingAttackInMs:null;battlePollPaused=false;tabStorage?.setItem(characterKey,character);}
+async function refresh(){upgradeSelection=null;if(!id()){view=world=null;return;}const character=id(),version=++viewVersion;const [next,nextWorld]=await Promise.all([api.snapshot(character),api.worldSnapshot(character)]);if(id()!==character||version!==viewVersion)return;view=next;world=nextWorld;mapStale=false;lastActivityRefresh=Date.now();lastBattleDetails=lastBattleInventory=performance.now();battleOrbStale=false;travelPanel.ensure();void refreshQuickSlots();void refreshParticles();lastBattleAttempt=performance.now();openingBattlePollAt=Number.isFinite(world.battle?.openingAttackInMs)?lastBattleAttempt+world.battle.openingAttackInMs:null;battlePollPaused=false;tabStorage?.setItem(characterKey,character);}
 let characterSlots=null;
 function updateSlotPurchase(){
  const payer=characterSlots?.payers.find(row=>row.id===$('slotPayer').value),price=BigInt(characterSlots?.price??50);
@@ -4054,23 +4054,28 @@ setInterval(()=>{
      return;
     }
     world={...world,battle};
-    // Paint authoritative HP/​KI immediately; other player data is refreshed without rebuilding the page.
+    // Paint authoritative HP/​KI, EXP and gold immediately; other player data is refreshed without rebuilding the page.
+    const now=performance.now();
+    const plan=battleRefreshPlan(before,battle,view.profile,{sinceFull:now-lastBattleDetails,sinceInventory:now-lastBattleInventory,onInventory:currentPage==='inventory',orbStale:battleOrbStale});
+    battleOrbStale=plan.orbStale;
     if(view?.combat?.vitals)view={...view,combat:{...view.combat,vitals:{...view.combat.vitals,...battle.hero}}};
-    if(!busy){renderHud(false);renderBattleControls();}
-    const killed=battle.kills!==before.kills;
-    // Bez zabicia zmieniają się tylko HP i KI (są już w odpowiedzi), więc reszty nie pobieramy co sekundę.
-    const greenStarted=battle.hero?.greenRemainingMs>0&&!before.hero?.greenRemainingMs;
-    if(!killed&&!greenStarted&&performance.now()-lastBattleDetails<10000)return;
-    lastBattleDetails=performance.now();
-    const [profile,inventory,combat,questData]=await Promise.all([api.profile(character),api.inventory(character),api.combatStats(character),killed?api.questCatalog(character):null]);
+    if(plan.player)view={...view,profile:applyBattlePlayer(view.profile,plan.player)};
+    if(!busy){
+     renderHud(false);renderBattleControls();
+     if(plan.player&&['dashboard','stats','profile'].includes(currentPage))renderCharacterPanels();
+    }
+    if(plan.full)lastBattleDetails=now;
+    if(plan.inventory){lastBattleInventory=now;battleOrbStale=false;}
+    if(!plan.profile&&!plan.inventory&&!plan.combat&&!plan.quests)return;
+    const [profile,inventory,combat,questData]=await Promise.all([plan.profile?api.profile(character):null,plan.inventory?api.inventory(character):null,plan.combat?api.combatStats(character):null,plan.quests?api.questCatalog(character):null]);
     if(id()!==character||world?.battle?.id!==battleId)return;
-    view={...view,profile,inventory,combat};
+    view={...view,...(profile?{profile}:{}),...(inventory?{inventory}:{}),...(combat?{combat}:{})};
     if(questData)world={...world,catalog:questData.catalog??[]};
     if(!busy){
      renderHud(false);renderBattleControls(false);
      if(currentPage==='quests'&&questData)renderQuestJournal(world);
-     if(currentPage==='inventory')renderInventory();
-     if(['dashboard','stats','profile'].includes(currentPage))renderCharacterPanels();
+     if(currentPage==='inventory'&&(inventory||profile))renderInventory();
+     if((profile||combat)&&['dashboard','stats','profile'].includes(currentPage))renderCharacterPanels();
     }
    }catch(e){
     if(id()!==character||world?.battle?.id!==battleId)return;

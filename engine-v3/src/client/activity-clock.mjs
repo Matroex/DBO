@@ -18,3 +18,31 @@ export function battleRefreshDue(world,now,lastAttempt,openingDue=null){
  return world?.available===true&&world.battle?.status==='running'&&Number.isFinite(now)&&Number.isFinite(lastAttempt)&&
   (openingDue!==null?now>=openingDue:now-lastAttempt>=1000);
 }
+
+// Po rozliczeniu walki pobieramy tylko to, co się zmieniło. Pełny odczyt co 60 s łapie zmiany spoza walki (poczta, targ, GM).
+export const battleFullRefreshMs=60000;
+export function battleRefreshPlan(before,battle,profile,{sinceFull,sinceInventory,onInventory,orbStale}){
+ const full=sinceFull>=battleFullRefreshMs;
+ const player=battle.kills!==before.kills?battle.player??null:null;
+ const leveled=!!player&&player.level!==profile?.level;
+ // Piętro Wieży Mocy dolicza Zenkai do statystyk.
+ const floor=battle.tower?.floor!==before.tower?.floor;
+ const green=(battle.hero?.greenRemainingMs??0)>(before.hero?.greenRemainingMs??0);
+ // Postęp Kuli rośnie co zabójstwo i widać go tylko w Ekwipunku: poza tą kartą najwyżej raz na 10 s.
+ const orb=orbStale||battle.orbVersion!==before.orbVersion;
+ return {full,player,orbStale:orb,
+  profile:full||leveled||floor,
+  inventory:full||leveled||battle.inventoryVersion!==before.inventoryVersion||orb&&(onInventory||sinceInventory>=10000),
+  combat:full||leveled||floor||green,
+  quests:full||leveled||battle.questVersion!==before.questVersion};
+}
+// EXP, złoto i punkty walki z rozliczenia. Po awansie profil pobieramy w całości.
+export function applyBattlePlayer(profile,player){
+ if(!player||player.level!==profile.level)return profile;
+ const progression=profile.progression;
+ const left=progression&&!progression.capped?BigInt(progression.required)-BigInt(player.experience):null;
+ return {...profile,experience:player.experience,
+  ...(left===null?{}:{progression:{...progression,remaining:String(left>0n?left:0n)}}),
+  ...(player.gold==null?{}:{wallets:{...profile.wallets,gold:player.gold}}),
+  ...(player.battlePoints==null?{}:{dashboardMetrics:{...profile.dashboardMetrics,battlePoints:player.battlePoints}})};
+}

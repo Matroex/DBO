@@ -104,9 +104,12 @@ const save=(c,id,orb)=>c.query("UPDATE inventory_items SET attributes=jsonb_set(
 
 // Wewnętrzne: wywołujący ma transakcję. Bez założonej kuli nic się nie dzieje.
 export async function collectOrbProgress(c,characterId,gain){
- if(!gain.damage&&!['mob','guild','pvp','train','players','frags'].some(key=>gain[key]>0))return;
+ if(!gain.damage&&!['mob','guild','pvp','train','players','frags'].some(key=>gain[key]>0))return false;
  const worn=await lockWorn(c,characterId);
- if(worn)await save(c,worn.id,addOrbProgress(readOrb(worn.attributes),gain));
+ if(!worn)return false;
+ const orb=readOrb(worn.attributes),next=addOrbProgress(orb,gain);
+ await save(c,worn.id,next);
+ return JSON.stringify(next)!==JSON.stringify(orb);
 }
 
 // Pojedynek z graczem: obrażenia liczą się zawsze, wygrana najwyżej 10 razy dziennie z tym samym przeciwnikiem.
