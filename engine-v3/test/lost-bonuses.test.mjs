@@ -10,6 +10,25 @@ const pvp=(slot,attributes={})=>({id:'pvp-100-'+slot,slot,category:'pvp',attribu
 const pvm=(slot,attributes={})=>({id:'pvm-'+slot,slot,attributes});
 const pvmOnly=['expBonusPct','bossDailyLimit','doublePvmExpPct'];
 
+test('Bonusy 5–7: szansa kowalska ma wagę 1, pozostałe 5 na zwoju i kamieniu',()=>{
+ for(const make of [pvm,pvp]){
+  for(const source of ['lost-enhancement-scroll','lost-change-stone']){
+   const stone=source==='lost-change-stone';
+   const item=make('rekawice',{lost:stone?[['hp',10000],['defense',5000],['critChance',15]]:[]});
+   const {pool}=quotePlanOperation(item,source);
+   const total=5*(pool.length-1)+1,counts=new Map();
+   for(let i=0;i<total;i++){
+    const lost=resolvePlanOperation(item,source,seq((i+.5)/total,0,0,0,0,0)).attributes.lost;
+    assert.equal(new Set(lost.map(r=>r[0])).size,stone?3:1);
+    const [key,value]=lost[0];
+    if(key==='upgradeChancePct')assert.equal(value,15);
+    counts.set(key,(counts.get(key)??0)+1);
+   }
+   for(const key of pool)assert.equal(counts.get(key),key==='upgradeChancePct'?1:5);
+  }
+ }
+});
+
 test('Saiyan należy do losowania bonusów ras i ma etykiety',()=>{
  assert.equal(races.length,5);
  for(const prefix of ['raceDamage_','raceReduction_','fixed_raceDamage_'])assert.ok(Object.hasOwn(planBonusCatalog(),prefix+'saiyan'),prefix);

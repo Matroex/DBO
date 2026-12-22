@@ -62,6 +62,20 @@ export const lostBonusesOf=item=>{
  const seen=new Set();
  return (Array.isArray(item.attributes?.lost)?item.attributes.lost:[]).filter(r=>Array.isArray(r)&&lostBonusSpec(r[0])&&typeof r[1]==='number'&&!seen.has(r[0])&&seen.add(r[0])).slice(0,lostBonusLimit).map(([k,v])=>[k,v,0]);
 };
+// Tylko bonusy 5–7. Po każdym trafieniu kamień usuwa klucz z puli,
+// więc kolejne losowanie uwzględnia już wyłącznie pozostałe wagi.
+function pickLost(pool,random){
+ const weight=key=>key==='upgradeChancePct'?1:5;
+ const total=pool.reduce((sum,key)=>sum+weight(key),0);
+ const n=random();
+ if(!Number.isFinite(n)||n<0||n>=1||!total)throw Error('invalid_plan_roll');
+ let ticket=Math.floor(n*total);
+ for(const key of pool){
+  ticket-=weight(key);
+  if(ticket<0)return key;
+ }
+ throw Error('invalid_plan_roll');
+}
 function quoteLost(item,sourceId){
  if(!lostSlots.includes(item.slot))return null;
  const current=lostBonusesOf(item),add=sourceId==='lost-enhancement-scroll';
@@ -95,9 +109,9 @@ export function resolvePlanOperation(item,sourceId,random,config=defaultPlanConf
  if(q.chance<100){const n=random();if(!Number.isFinite(n)||n<0||n>=1)throw Error('invalid_plan_roll');if(n*100>=q.chance)return {success:false,attributes:item.attributes};}
  if(q.lost){
   const spin=key=>{const b=lostBonusSpec(key);return roll(key,random,config,{min:b.min,max:b.max});};
-  if(q.add)return {success:true,attributes:{...item.attributes,lost:[...q.current,spin(pick(q.pool,random))]}};
+  if(q.add)return {success:true,attributes:{...item.attributes,lost:[...q.current,spin(pickLost(q.pool,random))]}};
   const left=q.pool.slice(),next=[];
-  while(next.length<q.count){const key=pick(left,random);left.splice(left.indexOf(key),1);next.push(spin(key));}
+  while(next.length<q.count){const key=pickLost(left,random);left.splice(left.indexOf(key),1);next.push(spin(key));}
   return {success:true,attributes:{...item.attributes,lost:next}};
  }
  if(q.add){const key=pick(q.pool,random);return {success:true,attributes:{...item.attributes,plans:[...q.current,roll(key,random,config,q.bounds?.[key])]}};}

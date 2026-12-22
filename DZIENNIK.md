@@ -22,6 +22,10 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-22 — ChatGPT — waga szansy na ulepszenie w bonusach 5–7
+- codex/myth37, commit z tym wpisem. W plan-rules.mjs Zagubiony Zwój i Kamień losują upgradeChancePct z wagą 1 wobec 5 dla pozostałych. Nadal +15%, bez zmiany kar kowala i starych losowań.
+- Sprawdzone 14/14 w lost-bonuses.test.mjs, w tym wagi dla PvM i PvP. Mityczne przedmioty pozostają poza wdrożeniem.
+
 ## 2026-12-21 — Claude — [28] rasa przy nagrodzie etapu questa
 - Gałąź task/rasa-nagrod-28 (od Enginev3 bc67120), commit z tym wpisem. Niescalone, lokalna gra i serwer bez zmian.
 - Zrobione: opcjonalne `race` w `rewards`; lista „Rasa” w obu edytorach questów i podgląd nagród z nazwą rasy; filtr w widoku gracza i przy przyznawaniu; walidator; ostrzeżenie audytu (nie blokuje).
