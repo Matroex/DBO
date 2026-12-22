@@ -1,5 +1,4 @@
 // Port of legacy itemById plan resolution; rolls are persisted server data.
-import {lostBonusSpec} from './plan-pools.mjs';
 const defs={
  allStatsPct:['Wszystkie statystyki',1,10,'%'],
  bleedChance:['Szansa na krwawienie',1,10,'%'],stunResistance:['Odporność na omdlenia',90,90,''],
@@ -114,8 +113,8 @@ export function resolveStoredPlans(base,slot,attributes={},definitionId){
  if(Array.isArray(attributes.lost)&&bonusSlots.has(slot))for(const roll of attributes.lost){
   if(lostBonuses.length>=3)break;
   if(!Array.isArray(roll))continue;
-  const [key,value]=roll,spec=lostBonusSpec(key);
-  if(!spec||lostSeen.has(key)||typeof value!=='number'||!Number.isFinite(value)||value<0||value>1000000)continue;
+  const [key,value]=roll;
+  if(!Object.hasOwn(defs,key)||lostSeen.has(key)||typeof value!=='number'||!Number.isFinite(value)||value<0||value>1000000)continue;
   lostSeen.add(key);lostBonuses.push([key,value,0]);addRoll(item,key,value,0);
  }
  return {...item,planBonuses:accepted,lostBonuses};

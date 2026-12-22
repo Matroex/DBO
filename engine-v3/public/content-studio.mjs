@@ -18,7 +18,7 @@ let upWorking=null,upSelection=null,upDirty=false,reforgeTargetLevel=null,reforg
 let craftSelected=null,craftWorking=null,craftDirty=false;
 let itemArtCatalog=[];
 let itemWorking=null,itemSelected=null,itemDirty=false;
-let planCatalog={},planWorking=null,planDirty=false;
+let planCatalog={},planPools={pvp:{},lost:[]},planWorking=null,planDirty=false;
 import {jsonForm} from './json-form.mjs';
 import {travelOrderForm} from './travel-order-form.mjs';
 import {shopForm} from './shop-form.mjs';
@@ -298,7 +298,7 @@ async function openStudio(){
  for(const id of ['techniqueForm','newTechniqueForm'])el(id).replaceChildren(...transformationForms.map(f=>new Option(f.name,f.id)));
  el('newTechniqueFormField').hidden=true;
  reforgeTargetLevel=catalog.reforgeTargetLevel;reforgeDefaults=catalog.reforgeTargets??[];
- planCatalog=catalog.planBonuses??{};
+ planCatalog=catalog.planBonuses??{};planPools=catalog.planPools??planPools;
  itemArtCatalog=Array.isArray(catalog.itemArt)?catalog.itemArt:[];
  const uploaded=await request('/api/v1/gm/assets');
  itemArtCatalog=[...uploaded.assets.map(a=>a.path),...itemArtCatalog];
@@ -594,7 +594,35 @@ function loadPlanRules(){
  const bonuses=el('planBonusSelect'),oldBonus=bonuses.value;
  bonuses.replaceChildren(...Object.entries(planCatalog).map(([key,d])=>new Option(d.label+' ['+key+']',key)));
  if(Object.hasOwn(planCatalog,oldBonus))bonuses.value=oldBonus;
- renderPlanPool();renderPlanRange();
+ const extra=el('planExtraSelect'),oldExtra=extra.value;
+ extra.replaceChildren(new Option('Zagubiony Zwój wzmocnienia (bonusy 5–7)','lost'),...Object.keys(planPools.pvp).map(slot=>new Option('Zwoje PvP: '+(itemSlotNames[slot]??slot),slot)));
+ if([...extra.options].some(o=>o.value===oldExtra))extra.value=oldExtra;
+ renderPlanPool();renderPlanRange();renderPlanExtra();
+}
+function renderPlanExtra(){
+ const host=el('planExtraFields');host.replaceChildren();if(!planWorking)return;
+ const slot=el('planExtraSelect').value,isLost=slot==='lost';
+ // Wpisy w jednym kształcie: [klucz, min, max, tylko PvM].
+ const stored=isLost?planWorking.lost??planPools.lost:planWorking.pvp?.[slot]??planPools.pvp[slot]??[];
+ const rows=new Map(stored.map(b=>isLost?[b.key,[b.min,b.max,b.pvmOnly]]:[b[0],[b[1],b[2]]]));
+ const save=()=>{
+  if(isLost)planWorking.lost=[...rows].map(([key,[min,max,pvmOnly]])=>({key,min,max,pvmOnly:!!pvmOnly}));
+  else(planWorking.pvp??={})[slot]=[...rows].map(([key,[min,max]])=>[key,min,max]);
+  planChanged();
+ };
+ const averages=isLost?{averageDamagePct:{label:'Średnie obrażenia',min:10,max:20,scale:1},averageTechniqueDamagePct:{label:'Średnie obrażenia technik',min:10,max:20,scale:1}}:{};
+ const all=Object.entries({...planCatalog,...averages}).filter(([key])=>!isLost||!['attackPair','essenceAttackPair'].includes(key));
+ for(const [key,d] of all.sort((a,b)=>rows.has(b[0])-rows.has(a[0])||a[1].label.localeCompare(b[1].label,'pl'))){
+  const line=document.createElement('div');line.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) 9rem 9rem 8rem;gap:.5rem;align-items:center';
+  const box=(text,checked)=>{const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.checked=checked;label.append(input,document.createTextNode(text));line.append(label);return input;};
+  const used=box(d.label+' ['+key+']',rows.has(key));
+  const values=['od','do'].map((text,i)=>{const label=document.createElement('label'),input=document.createElement('input');input.type='number';input.min='0';input.max='1000000';input.step=String(1/d.scale);input.value=rows.get(key)?.[i]??(i?d.max:d.min);input.setAttribute('aria-label',d.label+' '+text);label.append(document.createTextNode(text),input);line.append(label);return input;});
+  const pvm=isLost?box('tylko PvM',!!rows.get(key)?.[2]):null;
+  const change=()=>{if(used.checked)rows.set(key,[values[0].valueAsNumber,values[1].valueAsNumber,pvm?.checked]);else rows.delete(key);save();};
+  used.onchange=change;
+  for(const input of [...values,...(pvm?[pvm]:[])])input.oninput=()=>{if(used.checked)change();};
+  host.append(line);
+ }
 }
 function selectedPlanPool(){const [kind,key]=el('planPoolSelect').value.split(':');return planWorking?.[kind]?.[key];}
 function renderPlanPool(){
@@ -613,7 +641,8 @@ function renderPlanRange(){
 function planControls(){
  const disabled=busy||!editable()||!planWorking;
  for(const id of ['planMin','planMax','planRangeApply','planRangeReset'])el(id).disabled=disabled;
- for(const id of ['planPoolSelect','planBonusSelect'])el(id).disabled=busy||!planWorking;
+ for(const id of ['planPoolSelect','planBonusSelect','planExtraSelect'])el(id).disabled=busy||!planWorking;
+ el('planExtraReset').disabled=disabled;
  for(const input of el('planRulesPanel').querySelectorAll('input'))input.disabled=disabled;
  el('planRulesSave').disabled=disabled||!planDirty;
  el('planRulesDiscard').disabled=busy||!planDirty;
@@ -626,6 +655,8 @@ el('planRangeApply').onclick=()=>{
  (planWorking.ranges??={})[key]={min,max};renderPlanRange();planChanged();
 };
 el('planRangeReset').onclick=()=>{const key=el('planBonusSelect').value;if(planWorking.ranges)delete planWorking.ranges[key];renderPlanRange();planChanged();};
+el('planExtraSelect').onchange=()=>{renderPlanExtra();planControls();};
+el('planExtraReset').onclick=()=>{const slot=el('planExtraSelect').value;if(slot==='lost')delete planWorking.lost;else delete planWorking.pvp?.[slot];renderPlanExtra();planChanged();};
 el('planRulesDiscard').onclick=()=>{loadPlanRules();controls();};
 el('planRulesSave').onclick=()=>void run(async()=>{
  const d=planDefinition();if(!d||!planWorking||!editable())return;

@@ -70,3 +70,17 @@ test('edited essence pools never produce incomplete average pairs or impossible 
   }
  }
 });
+
+test('PvP and lost scroll pools can be overridden in the creator',async()=>{
+ const {validatePlanConfig}=await import('../src/inventory/plan-rules.mjs');
+ const config=validatePlanConfig({...defaultPlanConfig(),pvp:{opaska:[['hp',7,7]]},lost:[{key:'mobExpPct',min:3,max:3,pvmOnly:false}]});
+ const item={id:'x',slot:'opaska',category:'pvp',attributes:{}};
+ assert.deepEqual(quotePlanOperation(item,'reinforcement-plans',config).pool,['hp']);
+ const added=resolvePlanOperation(item,'lost-enhancement-scroll',()=>0,config);
+ assert.equal(added.attributes.lost[0][0],'mobExpPct');
+ // Bonus spoza domyślnej puli działa i nie znika po usunięciu z puli.
+ const {resolveStoredPlans}=await import('../src/battle/stored-plans.mjs');
+ assert.equal(resolveStoredPlans({},'opaska',added.attributes).lostBonuses[0][0],'mobExpPct');
+ assert.throws(()=>validatePlanConfig({...defaultPlanConfig(),pvp:{opaska:[['nope',1,2]]}}));
+ assert.throws(()=>validatePlanConfig({...defaultPlanConfig(),lost:[{key:'hp',min:5,max:1,pvmOnly:false}]}));
+});

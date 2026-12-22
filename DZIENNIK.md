@@ -22,6 +22,11 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-22 — Claude — edycja pul zwojów w kreatorze
+- Enginev3. „Plany i czipy” → pule zwojów PvP i Zagubionego Zwoju (opcjonalne pola `pvp`/`lost` w plan_rules, bez migracji; brak = domyślne z plan-pools.mjs). Zapisane bonusy 5-7 działają także po usunięciu z puli.
+- Testy 709/709; w przeglądarce zapis puli w szkicu na pustej bazie.
+- `pvp-jewelry-db.integration.mjs` zaktualizowany o Buty Kowalskie i mnożnik mityczny ×2,5. Wagi losowania (upgradeChancePct rzadziej) zostają w kodzie.
+
 ## 2026-12-22 — ChatGPT — 37 uniwersalnych przedmiotów PvP
 - codex/myth37, commit z tym wpisem. Migracja 186 dodaje 8 zestawów i grafiki, jakość od pospolitej do mitycznej, również obsługa mitycznej dla 8 istniejących broni uniwersalnych. Bez dropu i bez receptury awansu na mityczny (decyzja właściciela).
 - Zwykłe ulepszanie jak PvP, osobne materiały. Mityczny ×2,5, siedem specjalnych efektów bez mnożnika jakości. Losowanie na starcie pojedynku oraz w turach PvP, zmiany podglądów i opisów.

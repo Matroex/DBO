@@ -28,8 +28,13 @@ test('jewelry survives settlement, claim, scaling, use and endless upgrading',as
   validateItemDefinition(data);assert.equal(data.category,'pvp');assert.equal(data.requiredRace,key.endsWith('-whip')?'nameczanin':key.match(/^pvp-(saiyan|ziemianin)-/)?.[1]);
   for(const level of [0,1,9,18,100])for(const qualityId of data.qualityIds){
    const {resolved}=previewItem(defs,{id:key,data,qualityId,level});
-   const mult=defs.find(x=>x.id==='item_scaling').data.qualityMultipliers[data.qualityIds.indexOf(qualityId)];
-   for(const [k,v] of Object.entries(data.base))assert.equal(resolved[k],Math.round((v+level)*mult*100)/100,key+' '+k);
+   const mult=defs.find(x=>x.id==='item_scaling').data.qualityMultipliers[data.qualityIds.indexOf(qualityId)]??2.5;
+   for(const [k,v] of Object.entries(data.base)){
+    // Buty Kowalskie: po +10 przyrost co 10 poziomów, legendarne mają ×1,6 w dół.
+    const boots=key==='pvp-70-buty'&&k==='upgradeChancePct';
+    const grown=v+(boots&&level>10?10+Math.floor((level-10)/10):level);
+    assert.equal(resolved[k],boots&&qualityId==='legendary'?Math.floor(grown*8/5):Math.round(grown*mult*100)/100,key+' '+k);
+   }
   }
  }
  const service=new WorldService(pool,{buildStart:(c,args)=>buildWorldStart(c,args,Date.now()-10000),buildContext:(c,s,r)=>buildWorldContext(c,s,r,()=>.99),calculateKill:(c,r,k)=>calculateWorldKill(c,r,k,()=>0)});

@@ -184,7 +184,7 @@ test('bonusy 5-7 liczą się w statystykach przedmiotu i są osobno od bonusów 
  assert.deepEqual(out.planBonuses.map(r=>r[0]),['critChance','hp']);
  // limit 3 bonusów 5-7, nieznane i powtórzone klucze odrzucone
  assert.deepEqual(out.lostBonuses.map(r=>r[0]),['hp','flatAttack','techniqueAttack']);
- const bad=resolveStoredPlans({},'zbroja',{lost:[['mobExpPct',5,0],['hp','x',0],['hp',10000,0],['hp',10000,0],'x']},'x');
+ const bad=resolveStoredPlans({},'zbroja',{lost:[['nope',5,0],['hp','x',0],['hp',10000,0],['hp',10000,0],'x']},'x');
  assert.deepEqual(bad.lostBonuses.map(r=>r[0]),['hp']);
  // tylko sloty wyposażenia
  assert.deepEqual(resolveStoredPlans({},'chi',{lost:[['hp',10000,0]]},'x').lostBonuses,[]);

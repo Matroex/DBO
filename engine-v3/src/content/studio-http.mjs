@@ -1,3 +1,4 @@
+import {pvpPools,lostPool} from '../battle/plan-pools.mjs';
 import {upgradeRulesV1} from '../../dist/domain/upgrade-rules-v1.js';
 import {previewItem} from './item-preview.mjs';
 import {planBonusCatalog} from '../battle/stored-plans.mjs';
@@ -37,7 +38,7 @@ export function contentStudioHandler(auth,repository,{loadMaps=async()=>[],loadI
    if(publication&&suffix==='/history')return reply(200,{revisions:await publication.history()});
    if(suffix==='/drafts')return reply(200,{drafts:await repository.drafts()});
    if(usage){if(!uuid(usage[1]))return reply(400,{error:'invalid_request'});await repository.revision(usage[1]);return reply(200,{references:findReferences(await repository.definitions(usage[1]),await referenceMaps(),{kind:usage[2],id:usage[3]})});}
-   if(suffix==='/catalog')return reply(200,{maps:await loadMaps(),planBonuses:planBonusCatalog(),reforgeTargetLevel:upgradeRulesV1.reforgeLevel+1,reforgeTargets:Object.values(upgradeRulesV1.recipes).flatMap(book=>Object.values(book)),medalMetrics,medalBonuses,medalTierNames,transformationForms,itemArt:await loadItemArt()});
+   if(suffix==='/catalog')return reply(200,{maps:await loadMaps(),planBonuses:planBonusCatalog(),planPools:{pvp:pvpPools,lost:lostPool},reforgeTargetLevel:upgradeRulesV1.reforgeLevel+1,reforgeTargets:Object.values(upgradeRulesV1.recipes).flatMap(book=>Object.values(book)),medalMetrics,medalBonuses,medalTierNames,transformationForms,itemArt:await loadItemArt()});
    if(suffix===''){const revision=await repository.published();return reply(200,{revision,definitions:await repository.definitions(revision.id)});}
    if(audit){if(!uuid(audit[1]))return reply(400,{error:'invalid_request'});await repository.revision(audit[1]);return reply(200,publication?await publication.review(audit[1],loadMaps):auditStudioContent(await repository.definitions(audit[1]),await loadMaps()));}
    if(match){if(!uuid(match[1]))return reply(400,{error:'invalid_request'});const revision=await repository.revision(match[1]);return reply(200,{revision,definitions:await repository.definitions(revision.id)});}
