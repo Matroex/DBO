@@ -1,8 +1,8 @@
 // Formularz z danych reguł: liczby, teksty, przełączniki, listy i słowniki. Pola odwołujące się
 // do katalogu są listą wyboru, więc nie trzeba pisać JSON-a ani przepisywać identyfikatorów.
 const labels={containers:'Skrzynie',shop:'Sklep Smoczych Monet',enabled:'Włączone',price:'Cena (Smocze Monety)',itemId:'Przedmiot',quantity:'Ilość',tasks:'Zadania',id:'ID',title:'Nazwa',goals:'Cele',kills:'Pokonane moby',bosses:'Pokonani bossowie',quests:'Ukończone misje',reward:'Nagroda',coins:'Smocze Monety',items:'Przedmioty',completePoints:'Punkty za komplet',displayTarget:'Cel licznika',arena:'Arena',tournament:'Turniej',fightLimit:'Limit pojedynków',refreshLimit:'Limit losowań',cooldownMinutes:'Odnowienie (min)',fameBand:'Próg sławy',fameTransfer:'Transfer sławy',fee:'Wpisowe',goldReward:'Złoto za zwycięstwo',categories:'Kategorie',premium:'Zeni',chest:'Skrzynia',chances:'Szanse bazowe +1…+9 (%)',goldPerStep:'Złoto za krok ulepszenia',endlessPenaltyPerStep:'Kara szansy za poziom powyżej +9 (%)',endlessChanceFloor:'Minimalna szansa powyżej +9 (%)',blockedSlots:'Rodzaje bez ulepszania i jakości',commissionBps:'Prowizja (1000 = 10%)',maxQuantity:'Maks. ilość w ofercie',maxPrice:'Maks. cena'};
-const itemKeys=new Set(['itemId','chest']);
-export function jsonForm(host,data,{items=[],onChange=()=>{}}={}){
+const itemKeys=new Set(['itemId','chest','rawId','deadId','friedId']);
+export function jsonForm(host,data,{items=[],names={},onChange=()=>{}}={}){
  const el=(tag,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node;};
  const button=(text,action)=>{const b=el('button',text);b.type='button';b.onclick=action;return b;};
  const itemSelect=(value,write)=>{
@@ -15,7 +15,7 @@ export function jsonForm(host,data,{items=[],onChange=()=>{}}={}){
  const changed=()=>onChange(data);
  function field(parent,key,value,write,path){
   const wrap=el(value&&typeof value==='object'?'fieldset':'label');
-  wrap.append(el(value&&typeof value==='object'?'legend':'span',labels[key]??key));
+  wrap.append(el(value&&typeof value==='object'?'legend':'span',names[key]??labels[key]??key));
   wrap.append(itemKeys.has(key)?itemSelect(value,v=>{write(v);changed();}):node(value,[...path,key],write));
   parent.append(wrap);return wrap;
  }
