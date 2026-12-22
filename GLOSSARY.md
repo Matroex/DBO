@@ -64,3 +64,26 @@ Rzadki połów, który można otworzyć: daje Perłę, zwój, smocze życzenie, 
 
 **Smażalnia**:
 Zamienia zabitą rybę w usmażoną, która po zjedzeniu daje czasowy bonus.
+## Znaki
+
+**Znak**:
+Wzmocnienie wkładane w jeden z trzech slotów broni, zbroi, pasa albo butów. Ma rodzaj i poziom +0…+5, którego nie da się podnieść. Jeden przedmiot nie może mieć dwóch znaków tego samego rodzaju.
+_Unikać_: przedmiot-znak (to osobne przedmioty „znak-*” z bonusami od poziomu ulepszenia, w kodzie `sign_bonuses`)
+
+**Zniszczony znak**:
+Ślad po nieudanym wkładaniu: zajmuje slot i nie daje bonusu.
+
+**Szczątki znaków**:
+Materiał ze zniszczenia znaku; więcej za wyższy poziom.
+
+**Sakwa znaków**:
+Przedmiot, który po otwarciu daje losowy znak o losowym poziomie.
+
+**Oczyszczacz ekwipunku**:
+Jednorazowe narzędzie usuwające z przedmiotu zniszczone znaki.
+
+**Zaciągnięcie energii**:
+Jednorazowe narzędzie wyjmujące wybrany znak z przedmiotu z powrotem do plecaka.
+
+**Mistrz Znaków**:
+NPC, który wymienia Szczątki znaków na Sakwę znaków i sprzedaje oba narzędzia.

@@ -121,7 +121,7 @@ export class ShopService{
 
 const uuid='[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
 export const isUuid=v=>typeof v==='string'&&new RegExp('^'+uuid+'$','i').test(v);
-const conflicts=['travel_active','shop_busy','trader_unavailable','trader_too_far','item_unavailable','item_not_sellable','price_changed','item_operation_conflict','world_publication_busy','smith_unavailable','smith_too_far','not_enough_dust','invalid_exchange','hunter_unavailable','hunter_too_far','hunter_day_conflict','hunter_not_ready','hunter_quest_unavailable','quest_reward_unsupported','quest_stat_missing','keeper_unavailable','keeper_too_far','item_bound','storage_full','cell_occupied','warehouse_locked','no_capsule','no_capsule_ingredient','capsule_maxed','storage_changed','warehouse_page_locked','premium_unavailable','premium_owned','premium_limit'];
+const conflicts=['travel_active','shop_busy','trader_unavailable','trader_too_far','item_unavailable','item_not_sellable','price_changed','item_operation_conflict','world_publication_busy','smith_unavailable','smith_too_far','not_enough_dust','invalid_exchange','hunter_unavailable','hunter_too_far','hunter_day_conflict','hunter_not_ready','hunter_quest_unavailable','quest_reward_unsupported','quest_stat_missing','keeper_unavailable','keeper_too_far','not_enough_remnants','item_bound','storage_full','cell_occupied','warehouse_locked','no_capsule','no_capsule_ingredient','capsule_maxed','storage_changed','warehouse_page_locked','premium_unavailable','premium_owned','premium_limit'];
 const walletErrors={'Insufficient funds':'not_enough_gold','Inventory full':'inventory_full'};
 const zeniSegment='premium';
 

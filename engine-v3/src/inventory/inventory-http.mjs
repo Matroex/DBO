@@ -5,6 +5,7 @@ import {openUsableItem,canOpenItem,operationPattern} from './usable-items.mjs';
 import {settleSpiritJob} from '../character/spirit-session.mjs';
 import {defaultBagCapacity,listInventory,moveBagItem,destroyBagItem,restackBag,grantItem,isBound} from './repository.mjs';
 import {equipItem,unequipItem} from './equipment.mjs';
+import {useOnItem,grantMarkRemnants} from './marks.mjs';
 import {changeOrb,orbView,orbBars} from './ki-orb.mjs';
 import {kiInsert,kiRemove,kiMerge,kiImprove,kiBurn,kiKinds} from './ki-energy.mjs';
 import {readDashboardMetrics} from '../character/dashboard-metrics.mjs';
@@ -20,6 +21,7 @@ const errors=new Map([
  ['Equipment slot empty','slot_empty'],['Equipment slot occupied','slot_occupied'],
  ['Required race','required_race'],['Required level','required_level'],
  ['ki_store_full','ki_store_full'],['ki_socket_taken','ki_socket_taken'],['ki_merge_pair','ki_merge_pair'],['ki_material_missing','ki_material_missing'],['ki_time_full','ki_time_full'],['ki_max_level','ki_max_level'],
+ ['mark_not_allowed','mark_not_allowed'],['marks_unavailable','marks_unavailable'],
  ['orb_waiting_quality','orb_waiting_quality'],['orb_bar_not_full','orb_bar_not_full'],['orb_requirements','orb_requirements'],
  ...['box_full','box_empty','box_character','box_name_mismatch','box_blocked','box_slot_limit','box_name_taken'].map(code=>[code,code]),
  ['Wrong equipment slot','wrong_slot'],['Wrong item category','wrong_item_category'],['Inventory full','inventory_full'],['Item is bound','item_bound'],['Bag slot occupied','bag_slot_occupied']
@@ -62,6 +64,9 @@ async function readAction(req){
  if((action==='destroy'||action==='orbUpgrade')&&keys===2&&validItem)return {action,itemId};
  if(action==='boxCandidates'&&keys===1)return {action};
  const operation=typeof input.operationId==='string'&&operationPattern.test(input.operationId);
+ // Znak, Oczyszczacz albo Zaciągnięcie (itemId) na przedmiot (targetId); index to numer wyciąganego znaku.
+ if(action==='mark'&&validItem&&operation&&isId(input.targetId)&&(keys===4||keys===5&&[0,1,2].includes(input.index)))
+  return {action,itemId,targetId:input.targetId,operationId:input.operationId,...keys===5&&{index:input.index}};
  if(action==='boxOpen'&&keys===3&&validItem&&operation)return {action,itemId,operationId:input.operationId};
  if(action==='boxPack'&&keys===5&&validItem&&operation&&isId(input.targetId)&&typeof input.name==='string'&&input.name.length<=64)
   return {action,itemId,targetId:input.targetId.toLowerCase(),name:input.name,operationId:input.operationId};
@@ -105,10 +110,11 @@ export function inventoryHandler(auth,pool){
    let receipt;
    if(input){
     // Account ownership and character lock already verified. Settle elapsed learning with the old equipment before changing it.
-    if(['equip','unequip','kiInsert','kiRemove','kiImprove'].includes(input.action))await settleSpiritJob(db,characterId);
+    if(['equip','unequip','kiInsert','kiRemove','kiImprove','mark'].includes(input.action))await settleSpiritJob(db,characterId);
     const args={...input,characterId,capacity:defaultBagCapacity};
     if(input.action==='move')await moveBagItem(db,args);
-    else if(input.action==='destroy')await destroyBagItem(db,args);
+    else if(input.action==='destroy'){const gone=await destroyBagItem(db,args);receipt=await grantMarkRemnants(db,characterId,gone.definition_id,!!gone.attributes?.dragonBound)??undefined;}
+    else if(input.action==='mark')receipt=await useOnItem(db,args);
     else if(input.action==='boxCandidates')receipt=await boxCandidates(db,{...args,accountId:account.id});
     else if(input.action==='boxPack')receipt=await packCharacter(db,{...args,accountId:account.id});
     else if(input.action==='boxOpen')receipt=await openCharacterBox(db,{...args,accountId:account.id});

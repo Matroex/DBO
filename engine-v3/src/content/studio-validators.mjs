@@ -10,6 +10,7 @@ import {validateMobXpRules} from '../../dist/domain/mob-rewards.js';
 import {validateActiveSkillRules} from '../../dist/domain/turn.js';
 import {validatePassiveRules} from '../battle/passive-skills.mjs';
 import {validateSignBonuses} from '../../dist/domain/signs.js';
+import {validateMarkRules} from './mark-rules.mjs';
 import {validateItemScalingRules} from '../../dist/domain/item-scaling.js';
 import {validateMovementRules} from '../battle/world-travel-policy.mjs';
 import {validateTravelRules} from './travel-rules.mjs';
@@ -145,6 +146,7 @@ export function validateStudioDefinition(kind,data,definitionId){
  else if(kind==='combat_rules'&&definitionId==='headhunters'){validateHunterRules(data);}
  else if(kind==='combat_rules'&&definitionId==='fishing'){validateFishingRules(data);}
  else if(kind==='combat_rules'&&definitionId==='keepers'){validateStorageRules(data);}
+ else if(kind==='combat_rules'&&definitionId==='mark_rules'){validateMarkRules(data);}
  else if(kind==='combat_rules'&&definitionId==='skills'){validateSkillRules(data);}
  else if(kind==='combat_rules'&&definitionId==='spirit'){validateSpiritRules(data);}
  else if(kind==='combat_rules'&&definitionId==='training'){validateTrainingRules(data);}
