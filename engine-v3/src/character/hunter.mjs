@@ -4,6 +4,7 @@ import {hunterTimeZone} from './hunter-progress.mjs';
 import {emptyHunterRules,validateHunterRules} from '../content/hunter-rules.mjs';
 import {grantReward,consumeQuestItem} from '../content/quest-service.mjs';
 import {baseMobId} from '../content/quest-enemy-name.mjs';
+import {recordDailyActivity} from './daily-activities.mjs';
 
 const pick=(list,random)=>list.length?list[Math.floor(random()*list.length)]:null;
 // Potwory/bossy, które naprawdę stoją na mapach odwiedzonych przez postać. Warianty (Silny/Super) to jeden cel.
@@ -131,6 +132,7 @@ export class HunterService extends ShopService{
    const {rows:[revision]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
    for(const reward of data.rewards)await grantReward(c,{character_id:characterId,revision_id:revision.id},reward);
    await c.query('UPDATE character_hunter_quests SET claimed=true,progress=$4 WHERE character_id=$1 AND day=$2 AND quest_id=$3',[characterId,day,input.questId,data.count]);
+   await recordDailyActivity(c,{characterId,kind:'quests'});
   }));
  }
 }

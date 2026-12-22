@@ -34,6 +34,11 @@ Wzór wpisu:
 - Zrobione: „Techniki” i „Układ Walki” pobierają świeżą listę przy każdym wejściu i po odebraniu nagrody z questa (`questClaim`); niezapisany układ zostaje.
 - Pliki: engine-v3/public/play.mjs
 - Sprawdzone: na kopii bazy w przeglądarce (quest Genialnego Żółwia, ponowne wejście w zakładkę); testy 709/709 w Dockerze (z `dist` z obrazu, bez ponownego `tsc`). Zachowanie niezapisanego układu tylko z kodu.
+## 2026-12-22 — Claude — [32] zadania Łowcy głów liczą się jako misje dnia
+- Gałąź: task-32-hunter-daily (od Enginev3 99fa905), commit z tym wpisem; niescalone i niewypchnięte.
+- Odbiór nagrody Łowcy głów dolicza 1 misję do aktywności codziennych w tej samej transakcji. Bez liczenia wstecz.
+- Pliki: engine-v3/src/character/hunter.mjs, engine-v3/test/hunter-daily-db.integration.mjs.
+- Sprawdzone (Docker, kopia bazy): nowy test (równoległy i powtórny odbiór = 1), daily-db.integration, testy 709/709.
 
 ## 2026-12-22 — Claude — edycja pul zwojów w kreatorze
 - Enginev3. „Plany i czipy” → pule zwojów PvP i Zagubionego Zwoju (opcjonalne pola `pvp`/`lost` w plan_rules, bez migracji; brak = domyślne z plan-pools.mjs). Zapisane bonusy 5-7 działają także po usunięciu z puli.
