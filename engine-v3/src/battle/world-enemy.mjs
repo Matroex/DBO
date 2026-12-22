@@ -1,7 +1,9 @@
 import {worldMobStats} from '../../dist/domain/world-mob.js';
+import {revisionContent} from '../content/content-cache.mjs';
 const statKeys=['strength','speed','endurance','intelligence','ki','attack','defense','hp'];
 export async function loadWorldEnemy(c,revisionId,enemyId,playerLevel=null){
- const {rows}=await c.query("SELECT kind,definition_id,data FROM content_definitions WHERE revision_id=$1 AND ((kind='enemy' AND definition_id=$2) OR (kind='combat_rules' AND definition_id='world_mob_stats'))",[revisionId,enemyId]);
+ // Pamiętamy surowe dane; poziom zależny od gracza liczymy po odczycie.
+ const rows=await revisionContent(c,revisionId,'enemy:'+enemyId,async()=>(await c.query("SELECT kind,definition_id,data FROM content_definitions WHERE revision_id=$1 AND ((kind='enemy' AND definition_id=$2) OR (kind='combat_rules' AND definition_id='world_mob_stats'))",[revisionId,enemyId])).rows);
  const e=rows.find(r=>r.kind==='enemy')?.data;
  if(!e||!['mob','boss'].includes(e.mode)||typeof e.name!=='string'||typeof e.mapId!=='string'||!Number.isSafeInteger(e.level)||e.level<1)throw Error('Unknown world enemy');
  const rules=rows.find(r=>r.kind==='combat_rules')?.data;

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import pg from 'pg';
+import {resetContentCache} from '../src/content/content-cache.mjs';
 import {AuthService} from '../src/auth/service.mjs';
 import {CharacterService} from '../src/character/service.mjs';
 import {changeGuildHq,guildHqView,guildLevelRequirement} from '../src/character/guild-hq.mjs';
@@ -90,7 +91,7 @@ test('headquarters: travel, shadow on the old tile, attack, scaled mobs, shared 
    t=await totals();
    assert.equal(t.boss,5);assert.equal(t.points,1);assert.ok(t.exp-before>=99000);assert.ok(Number(reward.xp)>=1000);
    // Mnożnik „złoto z mobów”: domyślnie 50%, bossów nie dotyczy.
-   const goldPct=value=>c.query("UPDATE content_definitions SET data=CASE WHEN $2::int IS NULL THEN data-'goldPct' ELSE jsonb_set(data,'{goldPct}',to_jsonb($2::int)) END WHERE revision_id=$1 AND kind='combat_rules' AND definition_id='mob_xp'",[revisionId,value]);
+   const goldPct=value=>(resetContentCache(),c.query("UPDATE content_definitions SET data=CASE WHEN $2::int IS NULL THEN data-'goldPct' ELSE jsonb_set(data,'{goldPct}',to_jsonb($2::int)) END WHERE revision_id=$1 AND kind='combat_rules' AND definition_id='mob_xp'",[revisionId,value]));
    const gold=async(enemy,encounter,mode)=>Number((await kill(enemy,encounter,mode)).gold);
    const mobGold=()=>gold(state.enemies[0],'kwatera:mob:0','mob'),bossGold=()=>gold(boss.state.enemies[0],'kwatera:boss','boss');
    // Opublikowanej treści baza nie pozwala edytować; tylko tu, w wycofywanej transakcji, omijamy trigger.

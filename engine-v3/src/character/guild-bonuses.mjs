@@ -17,5 +17,7 @@ export function guildBonuses(level=0,buildings={},rules=legacyGuildRules()){
 export async function loadGuildBonuses(c,characterId,revisionId=null){
  const catalog=revisionId?'$2::uuid':"(SELECT id FROM content_revisions WHERE status='published')";
  const {rows:[g]}=await c.query(`SELECT g.level,g.buildings,d.data AS guild_rules,(SELECT jsonb_object_agg(u.key,u.level) FROM guild_hq_upgrades u WHERE u.guild_id=g.id) AS hq_upgrades,(SELECT b.active FROM guild_hq_buffs b WHERE b.guild_id=g.id AND b.day=${warsawToday}) AS hq_buffs FROM guild_members m JOIN guilds g ON g.id=m.guild_id LEFT JOIN content_definitions d ON d.revision_id=${catalog} AND d.kind='combat_rules' AND d.definition_id='guild_rules' WHERE m.character_id=$1`,revisionId?[characterId,revisionId]:[characterId]);
- return {...guildBonuses(g?.level,g?.buildings,validateGuildRules(g?.guild_rules??legacyGuildRules())),hq:hqEffects(g?.hq_upgrades??{},g?.hq_buffs??0)};
+ return guildFrom(g,validateGuildRules(g?.guild_rules??legacyGuildRules()));
 }
+// g: wiersz gildii postaci (level, buildings, hq_upgrades, hq_buffs) albo nic.
+export const guildFrom=(g,rules)=>({...guildBonuses(g?.level,g?.buildings,rules),hq:hqEffects(g?.hq_upgrades??{},g?.hq_buffs??0)});
