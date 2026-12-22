@@ -715,7 +715,7 @@ function renderItemEditor(){
  const d=itemWorking;
  const races=allowedItemRaces(d);
  for(const option of el('editItemRace').options)option.selected=races.length?races.includes(option.value):!option.value;
- for(const [id,value] of Object.entries({editItemId:itemSelected??'',editItemName:d?.name??'',editItemSlot:d?.slot??'bron',editItemStack:String(d?.stackable??false),editItemLevel:d?.requiredLevel??1,editItemImage:d?.image??'',editItemDescription:d?.description??'',editItemSell:d?.sell??'',editItemSellable:d?.sellable===false?'false':'',editItemGrowth:d?.growth?JSON.stringify(d.growth):''}))el(id).value=value;
+ for(const [id,value] of Object.entries({editItemId:itemSelected??'',editItemName:d?.name??'',editItemSlot:d?.slot??'bron',editItemStack:String(d?.stackable??false),editItemLevel:d?.requiredLevel??1,editItemImage:d?.image??'',editItemDescription:d?.description??'',editItemSell:d?.sell??'',editItemSellable:d?.sellable===false?'false':'',editItemTradeable:d?.tradeable===false?'false':'',editItemGrowth:d?.growth?JSON.stringify(d.growth):''}))el(id).value=value;
  renderItemCategory();renderItemQualities();renderItemBonuses();renderSelectedArt();renderItemArtGrid();invalidateItemPreview();renderTitleColor();
  {const status=itemSelected?itemStatuses(definitions,reforgeDefaults).get(itemSelected):null;el('itemStateLine').textContent=status?stateText(status):'Nowy przedmiot: dodaj statystyki i źródło zdobycia (drop, quest, sklep, receptura albo znajdźka), żeby był gotowy.';el('itemStateLine').classList.toggle('todo',!status||status.state==='todo');}
 }
@@ -724,7 +724,7 @@ function itemControls(){
  for(const id of ['itemSearch','itemFilter','itemState','itemSelect'])el(id).disabled=busy;
  el('itemNew').disabled=el('titleNew').disabled=busy||!editable();
  el('editItemCategory').disabled=locked;
- for(const id of ['editItemId','editItemName','editItemSlot','editItemStack','editItemLevel','editItemRace','editItemImage','editItemDescription','editItemGrowth','editItemSell','editItemSellable','editItemDefaultQuality','editItemBonusKey','editItemAddBonus','editTitleColor'])el(id).disabled=locked||(['editItemId','editItemStack'].includes(id)&&!!itemSelected);
+ for(const id of ['editItemId','editItemName','editItemSlot','editItemStack','editItemLevel','editItemRace','editItemImage','editItemDescription','editItemGrowth','editItemSell','editItemSellable','editItemTradeable','editItemDefaultQuality','editItemBonusKey','editItemAddBonus','editTitleColor'])el(id).disabled=locked||(['editItemId','editItemStack'].includes(id)&&!!itemSelected)||(id==='editItemTradeable'&&itemWorking?.slot==='energia-ki');
  for(const input of el('editItemQualities').querySelectorAll('input'))input.disabled=locked||input.dataset.fixed==='true';
  for(const input of el('editItemBonuses').querySelectorAll('input,button'))input.disabled=locked;
  el('itemArtFile').disabled=locked;el('itemArtUpload').disabled=locked;el('itemArtSearch').disabled=busy;for(const button of el('itemArtGrid').querySelectorAll('button'))button.disabled=locked;
@@ -777,6 +777,7 @@ el('editItemId').oninput=itemChanged;
 el('editTitleColor').oninput=()=>{if(!itemWorking)return;itemWorking.titleColor=el('editTitleColor').value;itemChanged();};
 el('editItemSell').oninput=()=>{if(!itemWorking)return;const n=el('editItemSell').valueAsNumber;if(el('editItemSell').value)itemWorking.sell=n;else delete itemWorking.sell;itemChanged();};
 el('editItemSellable').oninput=()=>{if(!itemWorking)return;if(el('editItemSellable').value)itemWorking.sellable=false;else delete itemWorking.sellable;itemChanged();};
+el('editItemTradeable').oninput=()=>{if(!itemWorking)return;if(el('editItemTradeable').value)itemWorking.tradeable=false;else delete itemWorking.tradeable;itemChanged();};
 el('editItemBonusKey').onchange=()=>{el('editItemCustomKey').hidden=el('editItemBonusKey').value!=='__custom';};
 el('editItemAddBonus').onclick=()=>{
  if(!itemWorking)return;let key=el('editItemBonusKey').value;

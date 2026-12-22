@@ -16,6 +16,7 @@ export function validateItemDefinition(d){
  need(d.retired===undefined||typeof d.retired==='boolean');
  need(d.sell===undefined||Number.isSafeInteger(d.sell)&&d.sell>=0);
  need(d.sellable===undefined||typeof d.sellable==='boolean');
+ need(d.tradeable===undefined||typeof d.tradeable==='boolean');
  need(d.requiredLevel===undefined||Number.isSafeInteger(d.requiredLevel)&&d.requiredLevel>=1&&d.requiredLevel<=2147483647);
  need(d.requiredRace==null||typeof d.requiredRace==='string'&&/^[a-z0-9][a-z0-9_-]{0,63}$/.test(d.requiredRace));
  if(d.requiredRaces!==undefined)need(d.requiredRace==null&&Array.isArray(d.requiredRaces)&&d.requiredRaces.length>0&&new Set(d.requiredRaces).size===d.requiredRaces.length&&d.requiredRaces.every(r=>typeof r==='string'&&/^[a-z0-9][a-z0-9_-]{0,63}$/.test(r)));
