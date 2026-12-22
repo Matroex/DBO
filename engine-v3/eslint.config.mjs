@@ -1,6 +1,7 @@
 import js from '@eslint/js';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
+import {queryHandled} from './tools/query-rule.mjs';
 
 // Only rules that catch bugs, no style rules. Old violations are frozen in
 // eslint-suppressions.json; new ones fail. Fix some, then: npm run lint -- --prune-suppressions
@@ -23,14 +24,13 @@ export default [
   {
     files: ['src/**/*.mjs', 'src/**/*.ts'],
     languageOptions: {parser: tseslint.parser, parserOptions: {project: './tsconfig.check.json', tsconfigRootDir: import.meta.dirname}},
-    plugins: {'@typescript-eslint': tseslint.plugin},
+    plugins: {'@typescript-eslint': tseslint.plugin, local: {rules: {'query-handled': queryHandled}}},
     rules: {
       // An unhandled rejection kills the server process.
       '@typescript-eslint/no-floating-promises': 'error',
       '@typescript-eslint/no-misused-promises': 'error',
       '@typescript-eslint/await-thenable': 'error',
-      // pool and client are untyped (any), so the promise rules above cannot see database queries.
-      'no-restricted-syntax': ['error', {selector: 'ExpressionStatement > CallExpression[callee.property.name="query"]', message: 'await the query or handle it with .catch'}],
+      'local/query-handled': 'error',
       '@typescript-eslint/ban-ts-comment': ['error', {'ts-expect-error': true}],
     },
   },
