@@ -19,7 +19,7 @@ Preconditions:
 
 - In game ([enter-game](enter-game.md)). A fresh character has an empty bag, so put an item in first through the real GM tool ([gm-panel](gm-panel.md)), e.g. `Rękawice Młodych Sayan (pvp-saiyan-1-rekawice)`, quality `Pospolity`.
 
-- **Open.** Click `button "Postać"`, then `button "Ekwipunek"`. Heading `Wyposażenie`, `0 / 15 założonych przedmiotów - PvM`, slots (`Rękawice`, `Buty`, ...), and the bag with page tabs `I`–`VI`.
+- **Open.** Click `button "Postać"`, then `button "Ekwipunek"`. Heading `Wyposażenie`, `0 / 15 założonych przedmiotów · PvM`, slots (`Rękawice`, `Buty`, ...), and the bag with page tabs `I`–`VI`.
 - **Bag.** The granted item is a bag button named after it (`button "Rękawice Młodych Sayan"`, tooltip `... +0 · Pospolity ×1`).
 - **Loadout.** PvP items go to the PvP set: click `button "Ekwipunek (PvP)"`, then `find` the item again (refs are stale).
 - **Equip.** Click the bag item. Status `#eqSelection` reads `Założono: Rękawice Młodych Sayan` and the `Rękawice` slot shows the item.
