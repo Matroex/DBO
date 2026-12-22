@@ -36,6 +36,11 @@ export function battleRefreshPlan(before,battle,profile,{sinceFull,sinceInventor
   combat:full||leveled||floor||green,
   quests:full||leveled||battle.questVersion!==before.questVersion};
 }
+// Rozliczenie walki podmienia same HP/KI (atrybuty zostają tym samym obiektem): pełny odczyt nadal wchodzi, z nowszymi HP/KI.
+export function mergeRefreshedCombat(current,source,fetched){
+ if(current===source)return fetched;
+ return current?.attributes===source?.attributes?{...fetched,vitals:current.vitals}:null;
+}
 // EXP, złoto i punkty walki z rozliczenia. Po awansie profil pobieramy w całości.
 export function applyBattlePlayer(profile,player){
  if(!player||player.level!==profile.level)return profile;

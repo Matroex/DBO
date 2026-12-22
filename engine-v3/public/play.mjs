@@ -41,7 +41,7 @@ import {pendingLootBattle,receiveBattleLoot} from '/loot-receipt.mjs';
 import {questGoalView,storyFightPending} from '/quest-goal.mjs';
 import {openTowerDialog} from '/tower-dialog.mjs';
 import {initPowerTower} from '/power-tower-panel.mjs';
-import {remainingSeconds,formatRemaining,activityRefreshDue,battleRefreshDue,battleRefreshPlan,applyBattlePlayer} from '/activity-clock.mjs';
+import {remainingSeconds,formatRemaining,activityRefreshDue,battleRefreshDue,battleRefreshPlan,applyBattlePlayer,mergeRefreshedCombat} from '/activity-clock.mjs';
 const tabStorage=(()=>{try{return sessionStorage;}catch{return null;}})(),characterKey='dboidle_character';
 const api=createPlayerApi({storage:tabStorage}),$=id=>document.getElementById(id);
 const worldForms=createWorldForms(()=>view?.profile?.race_id);
@@ -1643,8 +1643,9 @@ async function refreshBonuses(){
  bonusLoading=true;
  try{
   const combat=await api.combatStats(character);
-  if(!view||character!==id()||busy||view.combat!==source)return;
-  view={...view,combat};renderHud(false);
+  if(!view||character!==id()||busy)return;
+  const merged=mergeRefreshedCombat(view.combat,source,combat);if(!merged)return;
+  view={...view,combat:merged};renderHud(false);
   if(['stats','dashboard','profile'].includes(currentPage))renderCharacterPanels();
  }catch{}finally{bonusLoading=false;}
 }
@@ -4073,8 +4074,9 @@ setInterval(()=>{
     if(questData)world={...world,catalog:questData.catalog??[]};
     if(!busy){
      renderHud(false);renderBattleControls(false);
-     if(currentPage==='quests'&&questData)renderQuestJournal(world);
-     if(currentPage==='inventory'&&(inventory||profile))renderInventory();
+     // Wejście na stronę jej nie przerysowuje, więc rysujemy także niewidoczne.
+     if(questData)renderQuestJournal(world);
+     if(inventory||profile)renderInventory();
      if((profile||combat)&&['dashboard','stats','profile'].includes(currentPage))renderCharacterPanels();
     }
    }catch(e){

@@ -10,6 +10,9 @@ import {calculateWorldKill} from '../src/battle/world-rewards.mjs';
 import {worldCommandHandler} from '../src/battle/world-command-http.mjs';
 import {loadWorldEnemy} from '../src/battle/world-enemy.mjs';
 import {publicWorldStatus} from '../src/battle/world-status-http.mjs';
+import {combatStatsHandler} from '../src/character/combat-stats-http.mjs';
+import {grantItem} from '../src/inventory/repository.mjs';
+import {equipItem} from '../src/inventory/equipment.mjs';
 
 const serviceFor=pool=>new WorldService(pool,{buildStart:(c,args)=>buildWorldStart(c,args,Date.now()-4000),buildContext:(c,s,r)=>buildWorldContext(c,s,r,()=>.5),calculateKill:(c,r,k)=>calculateWorldKill(c,r,k,()=>.99)});
 async function hero(pool,stats){
@@ -121,6 +124,15 @@ test('settlement markers report kills, quest progress, level-ups and used beans,
  try{
   const {account,id}=await hero(pool,{...stats,strength:100000});
   const service=serviceFor(pool);
+  // Założona Kula KI zbiera postęp z każdym zabójstwem.
+  const c=await pool.connect();
+  try{
+   const {rows:[{id:revisionId}]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
+   await c.query('BEGIN');
+   const [orb]=await grantItem(c,{characterId:id,revisionId,definitionId:'energia-ki-czerwona',qualityId:'common',quantity:1,capacity:60});
+   await equipItem(c,{characterId:id,itemId:orb.id,revisionId,set:'main',slot:'energia'});
+   await c.query('COMMIT');
+  }finally{c.release();}
   const start=await service.start(account,id,'forest:mob:0');
   await pool.query('UPDATE characters SET experience=999 WHERE id=$1',[id]);
   await pool.query("INSERT INTO wallets(character_id,currency_id,balance) VALUES($1,'gold',7)",[id]);
@@ -135,6 +147,7 @@ test('settlement markers report kills, quest progress, level-ups and used beans,
   assert.ok(first.kills>0);
   assert.equal(first.questVersion,1);
   assert.equal(first.inventoryVersion,0);
+  assert.equal(first.orbVersion,1);
   const {rows:[saved]}=await pool.query("SELECT level,experience,(SELECT balance FROM wallets WHERE character_id=$1 AND currency_id='gold') AS gold,(SELECT value FROM character_dashboard_metrics WHERE character_id=$1 AND metric='battlePoints') AS points FROM characters WHERE id=$1",[id]);
   assert.equal(first.player.level,2,'the hero was one EXP short of level 2');
   assert.deepEqual(first.player,{level:saved.level,experience:String(saved.experience),gold:String(saved.gold),battlePoints:String(saved.points)});
@@ -145,5 +158,27 @@ test('settlement markers report kills, quest progress, level-ups and used beans,
   const second=await view();
   assert.equal(second.inventoryVersion,1);
   assert.ok(second.hero.greenRemainingMs>0);
+ }finally{await pool.end();}
+});
+
+test('combat stats lock the character outside a battle and read without the lock during one',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ const log=[];
+ const watched={query:(...args)=>pool.query(...args),connect:async()=>{
+  const c=await pool.connect();
+  return {query:(...args)=>{log.push(String(args[0]?.text??args[0]));return c.query(...args);},release:()=>c.release()};
+ }};
+ try{
+  const {account,id}=await hero(pool,stats);
+  const handler=combatStatsHandler({authenticate:async()=>({id:account})},watched);
+  const locked=async()=>{
+   log.length=0;
+   const response=await handler({method:'GET',headers:{authorization:'Bearer '+'a'.repeat(43)}},'/api/v1/characters/'+id+'/combat-stats');
+   assert.equal(response.status,200);
+   return log.some(sql=>sql.includes('FOR UPDATE'));
+  };
+  assert.equal(await locked(),true,'idle regeneration writes outside a battle');
+  await serviceFor(pool).start(account,id,'forest:mob:0');
+  assert.equal(await locked(),false);
  }finally{await pool.end();}
 });

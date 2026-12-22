@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {battleRefreshPlan,applyBattlePlayer} from '../src/client/activity-clock.mjs';
+import {readFileSync} from 'node:fs';
+import {battleRefreshPlan,applyBattlePlayer,mergeRefreshedCombat} from '../src/client/activity-clock.mjs';
 const profile={level:3,experience:'10',progression:{required:'100',remaining:'90',capped:false},wallets:{gold:'5',zeni:'2'},dashboardMetrics:{battlePoints:'1',fame:'500'}};
 const state={kills:1,hero:{},inventoryVersion:0,orbVersion:0,questVersion:0};
 const quiet={sinceFull:1000,sinceInventory:60000,onInventory:false,orbStale:false};
@@ -31,4 +32,19 @@ test('orb progress waits up to 10 s unless the inventory is open',()=>{
 test('settlement numbers update the profile without downloading it',()=>{
  assert.deepEqual(applyBattlePlayer(profile,player),{...profile,experience:'25',progression:{...profile.progression,remaining:'75'},wallets:{gold:'9',zeni:'2'},dashboardMetrics:{battlePoints:'4',fame:'500'}});
  assert.equal(applyBattlePlayer(profile,{...player,level:4}),profile);
+});
+
+test('a combat read survives a settlement that only replaced HP and KI',()=>{
+ const source={attributes:{},vitals:{hp:10}},fetched={attributes:{},vitals:{hp:90}};
+ assert.equal(mergeRefreshedCombat(source,source,fetched),fetched);
+ assert.deepEqual(mergeRefreshedCombat({...source,vitals:{hp:5}},source,fetched),{...fetched,vitals:{hp:5}});
+ assert.equal(mergeRefreshedCombat({attributes:{},vitals:{}},source,fetched),null,'a newer full read wins');
+});
+
+// Przeglądarka nie działa w testach, więc pilnujemy na źródle.
+test('play.mjs draws fetched panels off screen and restarts the battle timers on a full load',()=>{
+ const code=readFileSync(new URL('../public/play.mjs',import.meta.url),'utf8');
+ assert.match(code,/if\(questData\)renderQuestJournal\(world\);\s+if\(inventory\|\|profile\)renderInventory\(\);/);
+ assert.match(code,/lastBattleDetails=lastBattleInventory=performance\.now\(\);battleOrbStale=false;/);
+ assert.match(code,/mergeRefreshedCombat\(view\.combat,source,combat\)/);
 });
