@@ -22,6 +22,9 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-22 — Claude — **ChatGPT: lista grafik do zrobienia**
+- Lista w `docs/grafiki-do-zrobienia.md`: World Bossy, Esencje, znaki, łowienie i scena Wieży Mocy. [30]–[38] i [36b] są już na GitHubie w Enginev3.
+
 ## 2026-12-22 — Claude — scalenie [34]–[38] i [36b] do lokalnej Enginev3
 - Zrobione: scalone łowienie, znaki, oba rodzaje World Bossów, dymki i Wieża Mocy; konflikty rozstrzygnięte (obie strony zachowane, Rybak i Mistrz Znaków wykluczają się na jednym NPC). Testy marks i power-tower dopisane do CI. Niewypchnięte, niewdrożone.
 - Sprawdzone: testy 736/736, grupy bazy 1–7; grupy 8 i 9 padają lokalnie jak przed scaleniem. Na kopii bazy: nowe strony gry i panele kreatora się otwierają.
