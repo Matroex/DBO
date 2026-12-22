@@ -10,7 +10,7 @@ export interface Enemy extends WorldAttackEnemy {id:string;speed:number;interval
 export interface Hero extends BeanState,WorldAttackHero {speed:number;attackSpeedPct:number}
 export interface BossSpecial {healAmount:number;healIntervalMs:number;firstHalfHpAttackMultiplier:number}
 export interface WorldBattleEvent {at:number;side:'hero'|'enemy';kind:'attack'|'technique'|'bleed'|'dodge';damage:number;critical?:boolean;enemy?:string}
-export interface Battle extends WorldClock {log?:WorldBattleEvent[];totalDamage?:number;damageTaken?:number;hero:Hero;enemies:Enemy[];mode:'mob'|'boss'|'dungeon'|'tower';guardian:boolean;dungeonStage?:number;bossSpecial?:BossSpecial;generation:number;kills:number;outcome?:'win'|'loss'|'expired'|'stopped'}
+export interface Battle extends WorldClock {towerHits?:{hero:number;enemy:number};log?:WorldBattleEvent[];totalDamage?:number;damageTaken?:number;hero:Hero;enemies:Enemy[];mode:'mob'|'boss'|'dungeon'|'tower';guardian:boolean;dungeonStage?:number;bossSpecial?:BossSpecial;generation:number;kills:number;outcome?:'win'|'loss'|'expired'|'stopped'}
 export interface BattleContext {
  combat:CombatRules;techniques:TechniqueRules;beans:BeanOptions;beanRules?:BeanRules;statusRules?:WorldStatusRules;regen:{hp:number;ki:number};monsterReductionPct:number;bossReductionPct:number;
  outgoing:(enemy:Enemy,wave:boolean)=>HitInput;incoming:(enemy:Enemy)=>HitInput;consume:(color:'green'|'red'|'blue')=>boolean;
@@ -25,6 +25,11 @@ export function advanceWorldBattle(s:Battle,now:number,c:BattleContext,maxEvents
   const log=s.log??(s.log=[]);
   if(log.length>=60)log.splice(0,log.length-59);
   log.push(event);
+  // Jeden wpis na trafienie, również dla pocisków tej samej techniki.
+  if(s.mode==='tower'&&event.damage>0&&(event.kind==='attack'||event.kind==='technique')){
+   const hits=s.towerHits??={hero:0,enemy:0};
+   hits[event.side]++;
+  }
   if(event.side==='hero')s.totalDamage=(s.totalDamage??0)+event.damage;
  };
  // Klucz trafionego przeciwnika; numer fali sprawia, że cios w poprzednią grupę nie trafi na nową.

@@ -24,6 +24,26 @@ export function towerScene(canvas,race){
  canvas.width=720;canvas.height=840;
  const art={};
  let current,previous,start=0,event='',frame=0,last=-100,loaded=false;
+ // Zmiana HP nie mówi, ile pocisków trafiło. Liczniki pochodzą z rozliczonej walki.
+ const pulses={hero:[],enemy:[]};
+ function schedule(side,count,now){
+  const q=pulses[side];
+  while(q.length&&q[0].end<=now)q.shift();
+  if(!count||reduce.matches||document.hidden)return;
+  const interval=Math.min(380,950/count);
+  const duration=interval*.76;
+  let at=Math.max(now,q.at(-1)?.end??now);
+  for(let i=0;i<count;i++){
+   q.push({at,end:at+duration});
+   at+=interval;
+  }
+ }
+ function pulse(side,now){
+  const q=pulses[side];
+  while(q.length&&q[0].end<=now)q.shift();
+  const p=q[0];
+  return p&&p.at<=now?(now-p.at)/(p.end-p.at):-1;
+ }
  const reduce=matchMedia('(prefers-reduced-motion: reduce)');
  const mist=document.createElement('canvas');
  mist.width=256;mist.height=64;
@@ -46,18 +66,25 @@ export function towerScene(canvas,race){
  function update(data,now=performance.now()){
   const b=data.battle,t=b?.tower,active=b?.status==='running';
   const foe=active?b.enemies.find(e=>e.hp>0):null;
-  const next={floor:active?t.floor:data.floor,group:active?t.group:0,boss:active&&t.group>=t.groups,foe,active,hp:b?.hero?.hp,id:b?.id};
+  const next={hits:t?.hits,floor:active?t.floor:data.floor,group:active?t.group:0,boss:active&&t.group>=t.groups,foe,active,hp:b?.hero?.hp,id:b?.id};
   const old=current;
   if(!old||next.floor!==to){
    from=old?skyHeight(now):next.floor;to=next.floor;changed=now;
+  }
+  if(!old?.active||old.id!==next.id||b?.behindMs||document.hidden){
+   pulses.hero.length=pulses.enemy.length=0;
+  }else if(t?.hits&&old.hits){
+   for(const side of ['hero','enemy']){
+    const count=Math.max(0,t.hits[side]-old.hits[side]);
+    if(count<=60)schedule(side,count,now);
+   }
   }
   let action='';
   if(old?.active&&b?.outcome==='loss'&&!active)action='loss';
   else if(active&&(!old?.active||old.id!==next.id))action='walk';
   else if(active&&(old.floor!==next.floor||old.group!==next.group))action='advance';
   else if(active&&old.foe&&foe?.id!==old.foe.id)action='kill';
-  else if(active&&foe?.hp<old.foe?.hp)action=next.hp<old.hp?'exchange':'hit';
-  else if(active&&next.hp<old.hp)action='hurt';
+
   if(action||!active){previous=old;event=action;start=now}
   current=next;
   canvas.setAttribute('aria-label','Wieża Mocy · piętro '+next.floor+(next.boss?' · Strażnik Piętra':''));
@@ -65,10 +92,11 @@ export function towerScene(canvas,race){
  }
  function paint(now){
   if(!loaded||!current)return;
+  const swing=pulse('hero',now),retaliation=pulse('enemy',now);
   const time=reduce.matches?10000:Math.max(0,now-start);
   const advance=event==='advance',loss=event==='loss'&&time<1150;
-  const finish=(advance||event==='kill')&&time<690;
-  const progress=event==='walk'?clamp(time/1350):advance?clamp((time-690)/800):1;
+  const finish=(advance||event==='kill')&&time<490;
+  const progress=event==='walk'?clamp(time/480):advance?clamp((time-490)/500):1;
   const walking=progress<1&&(!advance||progress>0);
   const view=(finish||loss)?previous:current;
   const base=!loss&&!current.active&&current.floor===0;
@@ -110,12 +138,11 @@ export function towerScene(canvas,race){
   }
   c.globalAlpha=1;
   const hero=race(),index=Math.max(0,raceIds.indexOf(hero)),sprite=walk(hero);
-  const attack=(finish||event==='hit'||event==='exchange')&&time<350;
-  const counter=loss||event==='hurt'||event==='exchange';
-  const reply=counter?time-(event==='exchange'?440:0):-1;
+  const attack=swing>=0;
+  const reply=retaliation*300;
   const step=Math.round(phase),[px,py]=point(phase,113,cam);
   const jump=walking?Math.abs(Math.sin(progress*turn*10))*3:0;
-  const punch=attack?Math.sin(Math.PI*time/350):0;
+  const punch=attack?Math.sin(Math.PI*swing):0;
   function actor(){
    const fall=loss?clamp((time-210)/850):0;
    if(!sprite.naturalWidth)return;
@@ -171,7 +198,7 @@ export function towerScene(canvas,race){
   for(let i=step+44;i>=step-44;i--)if((!entry||i>=-4)&&Math.cos(angle(i+.5))>=0)stair(c,i,cam);
   if(view.foe&&(finish||progress>.55)){
    const row=(view.boss?2:0)+(view.floor+view.group)%2;
-   const fall=finish?clamp((time-160)/530):0;
+   const fall=finish?clamp((time-130)/360):0;
    const pose=fall?3:reply>=0&&reply<300?reply<130?1:2:0;
    const size=view.boss?93:70;
    const edges=[[0,310,604,940,1263],[0,310,604,936,1263],[0,293,574,920,1263],[0,300,576,926,1263]][row];
@@ -183,7 +210,7 @@ export function towerScene(canvas,race){
    c.restore();
   }
   if(!behind)actor();
-  if((attack&&time>120&&time<230)||(reply>155&&reply<240)){
+  if((attack&&swing>.33&&swing<.7)||(reply>155&&reply<240)){
    c.save();c.translate(attack?195:157,py-39);
    for(let j=0;j<9;j++){c.rotate(turn/9);polygon(c,[[0,-4],[j%2?25:14,0],[0,4]],'#fff599')}
    c.restore();
@@ -192,10 +219,10 @@ export function towerScene(canvas,race){
  function animate(now){
   frame=0;
   if(!current||canvas.closest('[hidden]')||!canvas.isConnected)return;
-  const idle=now-start>1550;
+  const idle=now-start>1550&&!pulses.hero.length&&!pulses.enemy.length;
   if(now-last>(idle?80:30)){paint(now);last=now}
   if(!reduce.matches)frame=requestAnimationFrame(animate);
  }
  return {update(data,now){update(data,now);if(!frame)frame=requestAnimationFrame(animate)},
- reset(){cancelAnimationFrame(frame);frame=0;current=previous=null;event='';c.clearRect(0,0,720,840)}};
+ reset(){cancelAnimationFrame(frame);frame=0;pulses.hero.length=pulses.enemy.length=0;current=previous=null;event='';c.clearRect(0,0,720,840)}};
 }

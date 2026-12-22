@@ -22,6 +22,10 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-22 — ChatGPT — wspólne okno walki Wieży Mocy
+- codex/myth37. Po przygotowaniu wspinaczki otwiera się engineBattlePanel. Ukrycie zostawia podgląd, ponowne otwarcie bez nowej walki. Wspólny zegar rozlicza ataki, serwer liczy trafienia obu stron, bez uników i krwawień.
+- 749 testów, w Edge kontrolowany przebieg walki w interfejsie gry: start, ukrycie, 7 osobnych ciosów bez powtórki, ponowne otwarcie. Bez zmian kont graczy.
+
 ## 2026-12-22 — ChatGPT — kopie WebP
 - Do 0965205 dodano 49 kopii WebP. Ponowne testy 748/748, w Edge 54/54 grafik w oczekiwanych rozmiarach. Lokalny silnik z migracją 193.
 

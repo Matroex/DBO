@@ -81,6 +81,13 @@ const premiumShop=initPremiumShop({api,characterId:id,onChange:()=>void run(refr
 $('premiumOpen').onclick=()=>void premiumShop.open();
 const powerTower=initPowerTower({host:document.querySelector('[data-page="power-tower"]'),api,characterId:id,onChange:()=>void run(refresh,true),
  race:()=>view?.profile?.race_id,
+ openBattle:b=>{
+  if(!b?.tower||currentPage!=='power-tower')return;
+  world={...world,battle:b};hiddenBattleId=null;battlePollPaused=false;
+  lastBattleAttempt=performance.now();
+  openingBattlePollAt=Number.isFinite(b.openingAttackInMs)?lastBattleAttempt+b.openingAttackInMs:null;
+  renderBattleControls();
+ },
  // Fasolki i technikę wybiera się w tym samym oknie co przed walką z mobami.
  prepare:async(start,fail)=>{
   const character=id();
@@ -2867,7 +2874,7 @@ function renderWorld(){
 }
 function renderBattleControls(paint=true){
  const w=world,b=w?.battle;
- $('battleStop').disabled=dimmed()||!w?.available||b?.status!=='running';
+ $('battleStop').disabled=dimmed()||(!w?.available&&!b?.tower)||b?.status!=='running';
  $('battleSettle').disabled=$('battleStop').disabled||!!b?.manualTower;
  // „Przedmioty aktywne” jak w main: kafelki fasolek Zen z liczbą sztuk (kliknięcie używa fasolki).
  $('battleActiveSection').hidden=b?.status!=='running'||!!b?.manualTower;
@@ -2954,7 +2961,10 @@ $('worldPrepStart').onclick=()=>run(async()=>{
 let hiddenBattleId=null,shownBattleId=null,lootSelection=new Set();
 function syncWorldBattleWindow(battle){
  const dialog=$('engineBattlePanel');
- const visible=currentPage==='world'&&!$('game').hidden&&battle&&!battle.tower&&!battle.lootClaimed&&hiddenBattleId!==battle.id;
+ // Okno w ukrytej sekcji Świat nie jest widoczne nawet po showModal().
+ const parent=document.querySelector(battle?.tower?'section[data-page="power-tower"]':'section.engine-world');
+ if(parent&&parent!==dialog.parentElement){if(dialog.open)dialog.close();parent.append(dialog);}
+ const visible=(battle?.tower?currentPage==='power-tower':currentPage==='world')&&!$('game').hidden&&battle&&!battle.lootClaimed&&(battle.status==='running'||!battle.tower||battle.id===shownBattleId)&&hiddenBattleId!==battle.id;
  if(visible&&!dialog.open&&!document.querySelector('dialog[open]'))dialog.showModal();
  else if(!visible&&dialog.open)dialog.close();
  $('battleShow').hidden=true; // jak w main: okno walki otwiera się z panelu bocznego
@@ -3028,7 +3038,8 @@ function renderBattleTechniques(b){
 }
 function renderBattlePanel(w){
  const b=w?.battle;
- if(b?.id!==shownBattleId){shownBattleId=b?.id??null;hiddenBattleId=null;lootSelection.clear();}
+ if(currentPage==='power-tower')powerTower.sync(b);
+ if(b?.id!==shownBattleId){shownBattleId=b?.id??null;hiddenBattleId=b?.tower&&b.status!=='running'?b.id:null;lootSelection.clear();}
  syncWorldBattleWindow(b);
  $('manualTower').hidden=!b?.manualTower;$('battleEnemies').hidden=!!b?.manualTower;
  if(!b){previousBattleVitals=null;battleLootSignature=null;return;}
@@ -3036,7 +3047,7 @@ function renderBattlePanel(w){
  const previous=previousBattleVitals?.id===b.id?previousBattleVitals:null;
  const changed=previous&&previous.version!==b.version;
  // Nagłówek jak w main: „BŁĘKITNA LAGUNA · EXPowisko” / „DUNGEON · Piętro”.
- $('battleLocation').textContent=b.manualTower?'DUNGEON · Piętro '+b.manualTower.floor+' / 5':b.dungeon?'DUNGEON · Piętro '+b.dungeon.floor+' / '+b.dungeon.floors+' · fala '+b.dungeon.wave+'/'+b.dungeon.waves:(w.map?.name??'Świat').toLocaleUpperCase('pl')+(b.worldBoss?' · WORLD BOSS':b.mode==='boss'?'':' · EXPowisko');
+ $('battleLocation').textContent=b.tower?'WIEŻA MOCY · Piętro '+b.tower.floor+' · '+(b.tower.group>=b.tower.groups?'Strażnik Piętra':'Grupa '+(b.tower.group+1)+' / '+b.tower.groups):b.manualTower?'DUNGEON · Piętro '+b.manualTower.floor+' / 5':b.dungeon?'DUNGEON · Piętro '+b.dungeon.floor+' / '+b.dungeon.floors+' · fala '+b.dungeon.wave+'/'+b.dungeon.waves:(w.map?.name??'Świat').toLocaleUpperCase('pl')+(b.worldBoss?' · WORLD BOSS':b.mode==='boss'?'':' · EXPowisko');
  const outcomes={win:'Walka zakończona!',loss:'Walka zakończona!',expired:'Walka zakończona!',stopped:'Walka zakończona!'};
  $('battleTitle').textContent=b.status==='running'?(b.behindMs?'⏳ Nadrabianie walki — zostało '+Math.ceil(b.behindMs/60000)+' min':'⚔️ Trwająca walka'):outcomes[b.outcome]??'Walka zakończona!';
  const fmt=v=>displayNumber(v);
@@ -3057,7 +3068,7 @@ function renderBattlePanel(w){
  if(b.manualTower&&changed)damageNumber(heroLayer,'hurt',previous.heroHp-vitals.hp);
  if(b.manualTower)renderManualTower(b.manualTower,b.status==='running');
  const enemies=$('battleEnemies');enemies.style.setProperty('--enemy-count',String(Math.max(1,Math.min(3,b.enemies.length))));
- const signature=b.id+':'+b.enemies.map(e=>e.slot??e.id).join(',');
+ const signature=b.id+':'+(b.tower?b.tower.floor+':'+b.tower.group+':':'')+b.enemies.map(e=>e.slot??e.id).join(',');
  if(enemies.dataset.signature!==signature){
   enemies.dataset.signature=signature;enemies.replaceChildren();
   for(const enemy of b.enemies){
@@ -3068,6 +3079,13 @@ function renderBattlePanel(w){
    const slotsBox=document.createElement('div');slotsBox.className='world-status-slots';slotsBox.setAttribute('aria-label','Statusy potwora');
    const face=enemyPortrait(title.textContent,'realm-mob-face');
    // World Boss ma własną grafikę z kreatora (także wgrany PNG).
+   if(b.tower){
+    const row=(b.tower.group>=b.tower.groups?2:0)+(b.tower.floor+b.tower.group)%2;
+    face.src='/engine-art/ui/tower/guards.webp';
+    const crop=document.createElement('span');crop.className='realm-mob-face';crop.style.overflow='hidden';crop.style.display='block';
+    face.style.cssText='display:block;width:400%;height:400%;max-width:none;max-height:none;transform:translateY(-'+row*25+'%)';face.className='';crop.append(face);
+    card.append(crop,title,level,bar,slotsBox);enemies.append(card);continue;
+   }
    if(b.worldBoss?.image)face.src='/engine-art/'+b.worldBoss.image.slice(7);
    card.append(face,title,level,bar,slotsBox);enemies.append(card);
   }
@@ -3090,6 +3108,7 @@ function renderBattlePanel(w){
  const running=b.status==='running';
  const tiles=running?[['POKONANE POTWORY',b.kills],['ZDOBYTE ZŁOTO',b.earnedGold,true],['ZDOBYTE PRZEDMIOTY',b.lootCount??b.pendingLoot.reduce((sum,item)=>sum+item.quantity,0)],['ZADANE OBRAŻENIA',b.totalDamage],['ŚREDNIE OBRAŻENIA/S',b.totalDamage==null?null:b.totalDamage/elapsed],['ZDOBYTE DOŚWIADCZENIE',b.earnedXp]]
   :[['POKONANE POTWORY',b.kills],['ZŁOTO',b.earnedGold,true],['PRZEDMIOTY',b.lootCount??b.pendingLoot.reduce((sum,item)=>sum+item.quantity,0)],['ZADANE OBRAŻENIA',b.totalDamage],['ŚR. DPS',b.totalDamage==null?null:b.totalDamage/elapsed,false,'/s'],['ZDOBYTE EXP',b.earnedXp]];
+ if(b.tower)tiles.push(['TRAFIENIA POSTACI',b.tower.hits?.hero??0]);
  totals.classList.toggle('world-live-stats',running);
  syncBattleChildren(totals,tiles.map(([label,value,gold,suffix=''])=>{
   const card=document.createElement('div'),amount=document.createElement('strong'),caption=document.createElement('small');
@@ -4033,7 +4052,7 @@ $('questClaim').onclick=()=>run(async()=>{const q=selectedQuest();await api.clai
 // Refresh only activity state; preserve selected quest, equipment and unsaved combat layout.
 setInterval(()=>{
  if(!api.authenticated()||!view||busy||document.hidden)return;
- if(!world?.battle?.manualTower&&!battlePollPaused&&battleRefreshDue(world,performance.now(),lastBattleAttempt,openingBattlePollAt)){
+ if(!world?.battle?.manualTower&&!battlePollPaused&&battleRefreshDue(world?.battle?.tower?{...world,available:true}:world,performance.now(),lastBattleAttempt,openingBattlePollAt)){
   if(battlePollTask)return;
   lastBattleAttempt=performance.now();
   openingBattlePollAt=null;

@@ -16,7 +16,7 @@ const image=(path,alt='',size=18)=>Object.assign(new Image(size,size),{src:path,
 const meter=(label,value,max,kind)=>{const bar=el('progress',kind);bar.max=Math.max(1,max);bar.value=Math.max(0,value);bar.setAttribute('aria-label',label);
  return el('div','ptower-meter',el('span','',label+': '+displayNumber(value)+' / '+displayNumber(max)),bar);};
 
-export function initPowerTower({host,api,characterId,race,prepare,onChange}){
+export function initPowerTower({host,api,characterId,race,openBattle,prepare,onChange}){
  const title=el('h2','ptower-title','Wieża Mocy');
  const scene=el('canvas','ptower-scene');scene.setAttribute('role','img');
  const visuals=towerScene(scene,race);
@@ -26,7 +26,7 @@ export function initPowerTower({host,api,characterId,race,prepare,onChange}){
  const dialog=el('dialog','ptower-dialog');dialog.setAttribute('aria-label','Bonusy za piętra');
  host.append(title,status,el('div','ptower-grid',left,info,loot),dialog);
 
- let data=null,character=null,pending=false,timer=null,selected=new Set(),lootKey='',lastPoll=0;
+ let data=null,character=null,pending=false,selected=new Set(),lootKey='',request=0;
  const running=()=>data?.battle?.status==='running';
  const fail=e=>{status.textContent=errors[e.message]??'Nie udało się połączyć z serwerem.';};
 
@@ -43,8 +43,8 @@ export function initPowerTower({host,api,characterId,race,prepare,onChange}){
   const b=data.battle,unclaimed=b&&b.status==='finished'&&b.pendingLoot.length;
   const reset=button('Resetuj poziom wieży do 0',()=>void act(id=>api.powerTowerAction(id,'reset')),pending||running()||data.floor===0);
   const start=running()?button('Przerwij wspinanie',()=>void act(async id=>{await api.stopBattle(id,b.id);}),pending)
-   :button('Rozpocznij wspinanie',()=>void prepare(async()=>{const next=await api.powerTowerAction(character,'start');accept(next.tower);status.textContent='';render();onChange();},fail),pending||!!unclaimed);
-  controls.replaceChildren(el('div','ptower-buttons',reset,start),el('p','ptower-cost','Koszt resetu: ',image('/engine-art/ui/zeni.png','Zeni'),' '+data.resetZeni));
+   :button('Rozpocznij wspinanie',()=>void prepare(async()=>{const mine=character,next=await api.powerTowerAction(mine,'start');if(mine!==characterId()||mine!==character||host.hidden)return;accept(next.tower);status.textContent='';render();openBattle(next.tower.battle);onChange();},fail),pending||!!unclaimed);
+  controls.replaceChildren(el('div','ptower-buttons',reset,start),...running()?[button('Otwórz okno walki',()=>openBattle(data.battle))]:[],el('p','ptower-cost','Koszt resetu: ',image('/engine-art/ui/zeni.png','Zeni'),' '+data.resetZeni));
   if(unclaimed)controls.append(el('p','ptower-hint','Odbierz łup z listy, zanim zaczniesz od nowa.'));
   if(!running()){
    const why={loss:'Strażnicy Cię pokonali.',stopped:'Wspinaczka przerwana.',expired:'Minęło 12 godzin wspinaczki.'}[b?.outcome];
@@ -54,6 +54,7 @@ export function initPowerTower({host,api,characterId,race,prepare,onChange}){
   const t=b.tower;
   fight.replaceChildren(
    el('h3','','Piętro '+t.floor+' · '+(t.group>=t.groups?'Strażnik Piętra':'grupa '+(t.group+1)+' / '+t.groups)),
+   el('div','ptower-hint','Trafienia postaci: '+displayNumber(t.hits?.hero??0)),
    meter('Twoje HP',b.hero.hp,b.hero.maxHp,'hp'),meter('Twoje KI',b.hero.ki,b.hero.maxKi,'ki'),
    ...b.enemies.filter(e=>e.hp>0).map(e=>meter(e.name+' (poz. '+e.level+')',e.hp,e.maxHp,'enemy')),
    ...(b.behindMs?[el('p','ptower-hint','Serwer nadrabia zaległą wspinaczkę…')]:[]));
@@ -90,23 +91,28 @@ export function initPowerTower({host,api,characterId,race,prepare,onChange}){
    el('div','ptower-buttons',button('Odbierz',()=>void act(id=>api.powerTowerAction(id,'rewards')).then(renderRewards),pending||!due),button('Zamknij',()=>dialog.close())));
  }
  function render(){if(!data)return;renderControls();renderInfo();renderLoot();}
- async function poll(){
-  if(host.hidden||!api.authenticated()){clearInterval(timer);timer=null;return;}
-  if(characterId()!==character){void show();return;}
-
-  if(pending||!running()||document.hidden||performance.now()-lastPoll<1500)return;
-  pending=true;lastPoll=performance.now();
-  const mine=character,battle=data.battle.id;
-  try{await api.settleBattle(mine,battle);const next=(await api.powerTower(mine)).tower;if(mine===character){const ended=next.battle?.status!=='running';accept(next);if(ended)onChange();}}
-  catch(e){fail(e);}
-  finally{pending=false;render();}
+ // Tylko wspólny zegar walk rozlicza ataki. Dane nagród pobieramy po zmianie piętra.
+ function sync(b){
+  if(host.hidden||!data||character!==characterId()||!b?.tower||data.battle?.id!==b.id)return;
+  const old=data.battle;
+  if(BigInt(b.version)<=BigInt(old.version))return;
+  if(b.lootClaimed){accept({...data,battle:null});render();return;}
+  const floor=Math.max(0,b.tower.floor-1);
+  accept({...data,floor,battle:b});render();
+  if(old.tower.floor===b.tower.floor&&b.status==='running')return;
+  const token=++request;
+  api.powerTower(character).then(({tower})=>{
+   if(token!==request||character!==characterId()||data?.battle?.id!==b.id)return;
+   data={...tower,battle:data.battle.lootClaimed?null:data.battle};render();
+  }).catch(fail);
  }
  async function show(){
+  ++request;
   character=characterId();data=null;visuals.reset();lootKey='';status.textContent='';info.replaceChildren();loot.replaceChildren();controls.replaceChildren();fight.replaceChildren();if(dialog.open)dialog.close();
   if(!character)return;
-  timer??=setInterval(()=>void poll(),180);
+
   const mine=character;
   try{const next=(await api.powerTower(mine)).tower;if(mine===character){accept(next);render();}}catch(e){fail(e);}
  }
- return {show};
+ return {show,sync};
 }
