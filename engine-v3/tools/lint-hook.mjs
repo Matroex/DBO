@@ -13,12 +13,14 @@ const root=/^(.*[\\/]engine-v3)[\\/]/.exec(file)?.[1];
 if(!/\.(mjs|cjs|js|ts)$/.test(file)||!root)process.exit(0);
 const inside=relative(repo,root);
 const eslint=join(root,'node_modules/eslint/bin/eslint.js');
-// Other repositories are not our business; without npm ci there is nothing to run.
-if(inside.startsWith('..')||isAbsolute(inside)||!existsSync(eslint))process.exit(0);
+// Other repositories are not our business.
+if(inside.startsWith('..')||isAbsolute(inside))process.exit(0);
 const path=relative(root,file);
 if(/\.(mjs|cjs|js)$/.test(file)){
  const syntax=spawnSync(process.execPath,['--check',file],{encoding:'utf8'});
  if(syntax.status){process.stderr.write(syntax.stderr);process.exit(2);}
 }
+// The syntax check needs no dependencies; lint does.
+if(!existsSync(eslint))process.exit(0);
 const run=spawnSync(process.execPath,[eslint,'--no-warn-ignored','--pass-on-unpruned-suppressions',path],{cwd:root,encoding:'utf8'});
 if(run.status){process.stderr.write(run.stdout+run.stderr);process.exit(2);}

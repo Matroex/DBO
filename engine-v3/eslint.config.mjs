@@ -29,6 +29,8 @@ export default [
       '@typescript-eslint/no-floating-promises': 'error',
       '@typescript-eslint/no-misused-promises': 'error',
       '@typescript-eslint/await-thenable': 'error',
+      // pool and client are untyped (any), so the promise rules above cannot see database queries.
+      'no-restricted-syntax': ['error', {selector: 'ExpressionStatement > CallExpression[callee.property.name="query"]', message: 'await the query or handle it with .catch'}],
       '@typescript-eslint/ban-ts-comment': ['error', {'ts-expect-error': true}],
     },
   },

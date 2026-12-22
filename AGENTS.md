@@ -15,12 +15,12 @@ Gałęzie robocze wychodzą z `Enginev3` i tam idą pull requesty (GitHub, `gh`)
 | Reguła | Wymusza |
 |---|---|
 | Poprawna składnia `.mjs` i `.js` | `npm run check:syntax` (w `npm test`) |
-| Bez nowych błędów lintu, w tym niezaczekanych promise'ów w `src/` | `npm run lint`; stary dług w `eslint-suppressions.json` |
+| Bez nowych błędów lintu, w tym w `src/` niezaczekanych zapytań `.query()` i promise'ów ze znanym typem (wywołań na `any` reguła nie widzi) | `npm run lint`; stary dług w `eslint-suppressions.json` |
 | Bez nowych błędów typów w `src/` | `npm run typecheck`; stary dług w `typecheck-baseline.json` |
 | Każdy test bazy jest na liście w CI | `tools/harness.test.mjs` |
 | Merge dopiero gdy `gh pr checks` pokazuje wszystkie przebiegi zakończone i zielone, także testy bazy | brak, pilnuje orkiestrator |
 
-Nie dopisuj wyjątków ani nie podnoś zapisanego długu, żeby przejść bramkę. Po naprawie starych błędów zmniejsz zapis: `npm run lint -- --prune-suppressions`, `npm run typecheck -- --update`.
+Nie dopisuj wyjątków ani nie podnoś zapisanego długu, żeby przejść bramkę. Po naprawie starych błędów zmniejsz zapis: `npm run lint -- --prune-suppressions`, `npm run typecheck -- --update`. Przy przeniesieniu lub podziale pliku jego dług przechodzi razem z kodem, o ile suma nie rośnie.
 
 Gdy użytkownik poprawia Cię drugi raz za to samo, usuń przyczynę na najwyższym możliwym poziomie: architektura, typ, lint, test, dopiero na końcu tekst. Sprawdź, że nowa bramka pada na tym błędzie, i dopisz ją do tabeli.
 
