@@ -22,6 +22,10 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-22 — ChatGPT — korekta Butów Kowalskich
+- codex/myth37, commit z tym wpisem. Przyrost do +10 bez zmian, dalej co 10 poziomów. Tylko legendarne pvp-70-buty mają dla upgradeChancePct mnożnik 1,6 i zaokrąglenie wyniku w dół.
+- item-scaling.ts, smith-boots.test.mjs. Sprawdzone 47/47 testów, 5 jakości, bez zmian globalnych kar i bez migracji.
+
 ## 2026-12-22 — ChatGPT — Buty Kowalskie
 - codex/myth37, commit z tym wpisem. Tylko pvp-70-buty i upgradeChancePct: +1 pp. na każdy poziom do +10, następnie na +15, +20 itd. przed jakością. Bez zmian kar i zapisanych poziomów.
 - item-scaling.ts i wywołania w kowalstwie, walce, dymku i kreatorze. 47/47 testów, w tym smith-boots.test.mjs. Bez migracji.

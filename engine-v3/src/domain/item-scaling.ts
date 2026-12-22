@@ -63,11 +63,13 @@ export function scaleItem(r:ItemScalingRules,base:BonusMap,quality:number,level:
  const rule=percent.has(key)||explicitGrowth.has(key)?(growth?.keys?.[key]??growth?.default):undefined;
  // Stały przyrost na poziom działa też od wartości ujemnej (np. -10% ruchu maleje do 0% i dalej rośnie).
  if(rule?.perLevel!==undefined){
-  // Buty Kowalskie rosną na +1…+10, potem na +15, +20 itd. Jakość mnoży wynik.
-  const steps=definitionId==='pvp-70-buty'&&key==='upgradeChancePct'&&level>10
-   ?10+Math.floor((level-10)/5):level;
+  // Buty Kowalskie rosną na +1…+10, potem na +20, +30 itd.
+  const smithBoots=definitionId==='pvp-70-buty'&&key==='upgradeChancePct';
+  const steps=smithBoots&&level>10
+   ?10+Math.floor((level-10)/10):level;
   const grown=value+rule.perLevel*steps;
-  values[key]=grown>0?round(grown):grown;
+  // Tylko legendarne Buty Kowalskie: ×1,6 zamiast ×2, pełne punkty procentowe.
+  values[key]=smithBoots&&equippable&&quality===4?Math.floor(grown*8/5):grown>0?round(grown):grown;
   continue;
  }
  if(value<=0)continue;
