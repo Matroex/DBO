@@ -22,6 +22,11 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-22 — Claude — scalenie [34]–[38] i [36b] do lokalnej Enginev3
+- Zrobione: scalone łowienie, znaki, oba rodzaje World Bossów, dymki i Wieża Mocy; konflikty rozstrzygnięte (obie strony zachowane, Rybak i Mistrz Znaków wykluczają się na jednym NPC). Testy marks i power-tower dopisane do CI. Niewypchnięte, niewdrożone.
+- Sprawdzone: testy 736/736, grupy bazy 1–7; grupy 8 i 9 padają lokalnie jak przed scaleniem. Na kopii bazy: nowe strony gry i panele kreatora się otwierają.
+- Zostało: nie klikałem edytora map (pola Rybak / Mistrz Znaków). Po wdrożeniu: postawić Rybaka, Łowisko i Mistrza Znaków, ustawić bossów i opublikować.
+
 ## 2026-12-22 — Claude — [34] system łowienia
 - Gałąź: task/lowienie-34 (od Enginev3 4c5672a), commit z tym wpisem; niewypchnięta, niescalona, niewdrożona.
 - Zrobione: Rybak i pole „Łowisko” w kreatorze map, strona Aktywności → Łowiectwo ze sklepem i smażalnią, okno łowienia i podsumowanie, wędka na 3 kratki z ulepszaniem, ryby, ości, małże, panel „Łowienie” w content-studio. Migracja 187 (blokady działań pilnują triggery w bazie).
