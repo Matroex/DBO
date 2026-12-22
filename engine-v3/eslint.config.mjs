@@ -20,7 +20,17 @@ export default [
   },
   // Browser code must not see Node globals; Playwright tests need both (page.evaluate).
   {files: ['public/**', 'src/client/**'], languageOptions: {globals: {...globals.browser, ...Object.fromEntries(Object.keys(globals.node).filter(name => !(name in globals.browser)).map(name => [name, 'off']))}}},
-  {files: ['test/**'], languageOptions: {globals: {...globals.browser, ...globals.node}}},
+  {
+    files: ['test/**'],
+    languageOptions: {globals: {...globals.browser, ...globals.node}},
+    // A test that matches the text of a module passes while the behaviour is broken and fails on a rename.
+    rules: {'no-restricted-syntax': ['error', {
+      selector: ':matches(CallExpression, NewExpression) > Literal[value=/^\\.\\.\\/(public|src)\\/.+\\.(mjs|ts)$/]',
+      message: 'Do not assert on the source text of a module. Import the function and call it; if it is buried in public/play.mjs, move it to its own module.',
+    }]},
+  },
+  // These two walk the import graph, so the source is their subject.
+  {files: ['test/served-imports.test.mjs', 'test/play-preload.test.mjs'], rules: {'no-restricted-syntax': 'off'}},
   {
     files: ['src/**/*.mjs', 'src/**/*.ts'],
     languageOptions: {parser: tseslint.parser, parserOptions: {project: './tsconfig.check.json', tsconfigRootDir: import.meta.dirname}},

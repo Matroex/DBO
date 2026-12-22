@@ -179,8 +179,33 @@
       "count": 1
     }
   },
+  "test/battle-refresh.test.mjs": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "test/bonus-labels.test.mjs": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
   "test/daily-db.integration.mjs": {
     "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/damage-numbers.test.mjs": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "test/filigran.test.mjs": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "test/lost-bonuses.test.mjs": {
+    "no-restricted-syntax": {
       "count": 1
     }
   },
