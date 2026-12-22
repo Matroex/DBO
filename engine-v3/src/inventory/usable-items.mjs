@@ -1,4 +1,6 @@
 import {randomInt} from 'node:crypto';
+import {loadFishingRules,fishEffectKey} from '../content/fishing-rules.mjs';
+import {queueEffect} from '../character/premium-effects.mjs';
 import {packs,boosts,activate,shopState,shieldId,titleId} from '../character/dragon-shop.mjs';
 import {updateStreak} from '../character/streak.mjs';
 import {loadUsableRules,legacyUsableRules} from '../content/usable-rules.mjs';
@@ -75,8 +77,10 @@ export async function openUsableItem(c,{characterId,itemId,operationId}){
   const revisionId=await published(c),rules=await loadUsableRules(c,revisionId);
   const {data:definition}=await rewardDefinition(c,revisionId,item.definition_id).catch(()=>({data:null}));
   const isTitle=definition?.slot===titleSlot;
+  // Smażona ryba: czasowy bonus z zasad łowienia.
+  const meal=definition?.slot==='uzytkowy'?(await loadFishingRules(c)).fish.find(f=>f.friedId===item.definition_id):null;
   // Skrzynia Postaci ma własne akcje; kontener z kreatora nie może jej zjeść razem z postacią.
-  if(item.definition_id===boxItemId||!isTitle&&!canOpenItem(item.definition_id,rules)||item.upgrade_level!==0||Object.keys(item.attributes??{}).some(k=>k!=='dragonBound'))throw Error('item_not_usable');
+  if(item.definition_id===boxItemId||!isTitle&&!meal&&!canOpenItem(item.definition_id,rules)||item.upgrade_level!==0||Object.keys(item.attributes??{}).some(k=>k!=='dragonBound'))throw Error('item_not_usable');
   const contents=item.definition_id==='ki-particle'
    ?[{itemId:'energia-ki-'+kiKinds[randomInt(kiKinds.length)],quantity:1}]
    :packs[item.definition_id]??(Object.hasOwn(rules.containers,item.definition_id)?rules.containers[item.definition_id]:null);
@@ -89,7 +93,7 @@ export async function openUsableItem(c,{characterId,itemId,operationId}){
   }
   const beanColor=item.definition_id.slice('zen-bean-'.length);
   // Czerwona i niebieska fasolka poza walką odnawiają HP i KI postaci, zielona i fioletowa włączają bonus czasowy.
-  const effect=isPremiumItem(item.definition_id)?await usePremiumItem(c,characterId,item.definition_id):boosts[item.definition_id]?await activate(c,characterId,item.definition_id):contents||isTitle?null:['red','blue'].includes(beanColor)?await applyIdleBean(c,{characterId,color:beanColor,revisionId}):await applyManualZen(c,{characterId,color:beanColor,revisionId});
+  const effect=meal?{end:(await queueEffect(c,characterId,fishEffectKey(meal),meal.minutes/60)).toISOString()}:isPremiumItem(item.definition_id)?await usePremiumItem(c,characterId,item.definition_id):boosts[item.definition_id]?await activate(c,characterId,item.definition_id):contents||isTitle?null:['red','blue'].includes(beanColor)?await applyIdleBean(c,{characterId,color:beanColor,revisionId}):await applyManualZen(c,{characterId,color:beanColor,revisionId});
   const remaining=BigInt(item.quantity)-1n;
   if(remaining===0n)await c.query('DELETE FROM inventory_items WHERE id=$1',[itemId]);
   else await c.query('UPDATE inventory_items SET quantity=$2 WHERE id=$1',[itemId,remaining.toString()]);

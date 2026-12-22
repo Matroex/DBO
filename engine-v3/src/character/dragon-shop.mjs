@@ -1,4 +1,5 @@
 import {streak} from './streak.mjs';
+import {parseFishEffect} from '../content/fishing-rules.mjs';
 import {guildBoostId,guildBoost,queueEffect} from './premium-effects.mjs';
 export const titleId='kolekcjoner-gwiazd',shieldId='tarcza-serii';
 export const boosts={
@@ -65,7 +66,9 @@ export async function loadEffects(c,id,at=null){
 export function effectsAt(rows,at){
  const t=new Date(at).getTime(),out={mini:0,drop:0,xp:0,gold:0,training:0,premiumXp:0,premiumDrop:0,guildXp:0,guildGold:0,guildPointsPct:0};
  for(const r of rows)if(new Date(r.starts_at)<=t&&t<new Date(r.ends_at)){
-  if(Object.hasOwn(boosts,r.item_id)){const [,key,value]=boosts[r.item_id];out[key]=value;}
+  const meal=parseFishEffect(r.item_id);
+  if(meal)out[meal.stat]+=meal.value;
+  else if(Object.hasOwn(boosts,r.item_id)){const [,key,value]=boosts[r.item_id];out[key]+=value;}
   else if(r.item_id==='kula-doswiadczenia')out.premiumXp=100;
   else if(r.item_id==='smoczy-radar-precyzyjny')out.premiumDrop=100;
   else if(r.item_id===guildBoostId){out.guildXp=guildBoost.xp;out.guildGold=guildBoost.gold;out.guildPointsPct=guildBoost.guildPointsPct;}

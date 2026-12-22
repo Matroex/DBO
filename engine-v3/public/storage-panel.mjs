@@ -22,7 +22,7 @@ function storeGrid({cell,rows,page,capacity,from,transfer,locked=[]}){
  for(let index=0;index<Math.min(60,capacity-current.start);index++){
   const slot=current.start+index;
   if(current.covered.has(slot))continue;
-  const row=bySlot.get(slot),node=cell(row,index,Boolean(row)&&current.covered.has(slot+6),current.counts.get(slot));
+  const row=bySlot.get(slot),node=cell(row,index,Boolean(row)&&current.covered.has(slot+6)&&isTallItem(row.definition?.slot),current.counts.get(slot));
   if(row){
    node.draggable=true;
    node.ondragstart=e=>{
@@ -47,7 +47,7 @@ function dropSpot(grid,e,drag,{place,rows,start,capacity,locked=[]}){
  const offset=drag.offset??{x:size.width/2,y:size.height/2},clamp=(n,max)=>Math.max(0,Math.min(max,n));
  const col=clamp(Math.round((e.clientX-box.left-offset.x)/stepX),5),line=clamp(Math.round((e.clientY-box.top-offset.y)/stepY),Math.ceil(count/6)-(tall?2:1));
  const index=line*6+col,others=rows.filter(row=>row.bag_slot>=start&&row.bag_slot<start+60&&(drag.from!==place||row.bag_slot!==drag.row.bag_slot));
- const valid=index<count&&(!tall||index+6<count)&&fitsBag(new Set([...bagOccupancy(others,capacity).used,...locked]),start+index,tall,capacity);
+ const valid=index<count&&(!tall||index+6*(tall===3?2:1)<count)&&fitsBag(new Set([...bagOccupancy(others,capacity).used,...locked]),start+index,tall,capacity);
  return {cell:start+index,valid,style:{left:col*stepX+'px',top:line*stepY+'px',width:size.width+'px',height:size.height*(tall?2:1)+(tall?gapY:0)+'px'}};
 }
 // Upuszczenie na okno: nad siatką decyduje podświetlone pole, obok niej serwer bierze pierwsze wolne.

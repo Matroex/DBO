@@ -99,7 +99,7 @@ const toolHints={
  prop:'Klikaj na mapie, żeby stawiać wybraną grafikę. Esc kończy.',
  campfire:'Kliknij, żeby postawić ognisko.',mobs:'Kliknij, gdzie mają stać zwykłe potwory. Statystyki ustawisz w „Potwory i bossowie”.',
  boss:'Kliknij, gdzie ma stać boss.',portal:'Wybierz „Portal prowadzi do”, a potem kliknij miejsce portalu.',
- dungeon:'Kliknij, żeby postawić wejście do lochu.',city:'Kliknij, żeby postawić wejście do miasta.',
+ dungeon:'Kliknij, żeby postawić wejście do lochu.',fishing:'Kliknij brzeg wody, z którego można łowić. Łowisk może być kilka.',city:'Kliknij, żeby postawić wejście do miasta.',
  block:'Przeciągnij po mapie, żeby zablokować przejście.',
  'tile-brush':'Wybierz podłoże z palety i maluj po mapie.','tile-erase':'Przeciągaj, żeby zmazać.','tile-fill':'Kliknij obszar do wypełnienia.',
  'tile-rect':'Przeciągnij prostokąt do wypełnienia.','tile-pick':'Kliknij kafelek, żeby pobrać jego materiał.','tile-height':'Maluj, żeby zmienić wysokość terenu.',
@@ -175,7 +175,7 @@ el('resizeMap').onclick=()=>{
   if(Object.keys(m.editorOverlay?.cells??{}).length)throw Error('Mapa ma domalowane kafelki na obrazku. Zetrzyj je przed zmianą wymiarów.');
   if(m.terrain?.terrace)throw Error('Mapy z okrągłym tarasem nie można przeskalować.');
   const width=sizeX*32,height=sizeY*32;
-  const outside=[m.spawn,...(m.npc??[]),...(m.portals??[]),m.mobs,m.boss,m.dungeon,m.city].filter(p=>p&&(p.x>=width||p.y>=height));
+  const outside=[m.spawn,...(m.npc??[]),...(m.portals??[]),m.mobs,m.boss,m.dungeon,m.city,...(m.fishing??[])].filter(p=>p&&(p.x>=width||p.y>=height));
   if(outside.length)throw Error('Najpierw przesuń elementy, które wypadłyby poza mapę ('+outside.length+').');
   const before=structuredClone(m);
   if(m.scenery)m.scenery=m.scenery.filter(p=>!p.edgeTile||p.x<width&&p.y<height);
@@ -373,7 +373,7 @@ function renderElementSelect(){
  const map=currentMap(),rows=[['','— nic —']];
  if(map){
   for(const kind of ['spawn','mobs','boss','dungeon','city'])if(map[kind])rows.push([kind+':',kindNames[kind]]);
-  for(const kind of ['npc','portals','scenery'])(map[kind]??[]).forEach((p,i)=>{if(!p.edgeTile)rows.push([kind+':'+i,kindNames[kind]+' · '+(p.label||(p.to?mapName(p.to):p.art?.split('/').pop()??i+1))]);});
+  for(const kind of ['npc','portals','fishing','scenery'])(map[kind]??[]).forEach((p,i)=>{if(!p.edgeTile)rows.push([kind+':'+i,kindNames[kind]+' · '+(p.label||(p.to?mapName(p.to):p.art?.split('/').pop()??i+1))]);});
  }
  const sel=stage.selection();
  fill(el('elementSelect'),rows,sel?sel.kind+':'+(sel.index??''):'');
@@ -428,10 +428,11 @@ function renderInspector(){
   host.append(art(),hiddenToggle());
   text('Nazwa (widoczna w grze)','label');position();size([34,49]);
   pick('Quest tej postaci',[['','Brak'],...content.quests().map(q=>[q.id,q.data.name])],p.questId,value=>edit(t=>{if(value)t.questId=value;else delete t.questId;}));
-  pick('Handlarz',[['','Nie jest handlarzem'],...content.traders().map(t=>[t.id,t.name])],p.traderId??'',value=>edit(t=>{if(value){t.traderId=value;delete t.smithId;delete t.hunterId;delete t.keeperId;}else delete t.traderId;}));
-  pick('Kowal',[['','Nie jest kowalem'],...content.smiths().map(t=>[t.id,t.name])],p.smithId??'',value=>edit(t=>{if(value){t.smithId=value;delete t.traderId;delete t.hunterId;delete t.keeperId;}else delete t.smithId;}));
-  pick('Łowca głów',[['','Nie jest łowcą'],...content.hunters().map(t=>[t.id,t.name])],p.hunterId??'',value=>edit(t=>{if(value){t.hunterId=value;delete t.traderId;delete t.smithId;delete t.keeperId;}else delete t.hunterId;}));
-  pick('Bulma (magazyn)',[['','Nie jest Bulmą'],...content.keepers().map(t=>[t.id,t.name])],p.keeperId??'',value=>edit(t=>{if(value){t.keeperId=value;delete t.traderId;delete t.smithId;delete t.hunterId;}else delete t.keeperId;}));
+  pick('Handlarz',[['','Nie jest handlarzem'],...content.traders().map(t=>[t.id,t.name])],p.traderId??'',value=>edit(t=>{if(value){t.traderId=value;delete t.smithId;delete t.hunterId;delete t.keeperId;delete t.fisher;}else delete t.traderId;}));
+  pick('Kowal',[['','Nie jest kowalem'],...content.smiths().map(t=>[t.id,t.name])],p.smithId??'',value=>edit(t=>{if(value){t.smithId=value;delete t.traderId;delete t.hunterId;delete t.keeperId;delete t.fisher;}else delete t.smithId;}));
+  pick('Łowca głów',[['','Nie jest łowcą'],...content.hunters().map(t=>[t.id,t.name])],p.hunterId??'',value=>edit(t=>{if(value){t.hunterId=value;delete t.traderId;delete t.smithId;delete t.keeperId;delete t.fisher;}else delete t.hunterId;}));
+  pick('Bulma (magazyn)',[['','Nie jest Bulmą'],...content.keepers().map(t=>[t.id,t.name])],p.keeperId??'',value=>edit(t=>{if(value){t.keeperId=value;delete t.traderId;delete t.smithId;delete t.hunterId;delete t.fisher;}else delete t.keeperId;}));
+  pick('Rybak (daje wędkę)',[['','Nie jest Rybakiem'],['tak','Rybak']],p.fisher?'tak':'',value=>edit(t=>{if(value){t.fisher=true;delete t.traderId;delete t.smithId;delete t.hunterId;delete t.keeperId;}else delete t.fisher;}));
   if(p.questId)actions.append(button('✎ Edytuj dialogi i quest',()=>openTab('quests',{questId:p.questId})));
   actions.append(button('+ Nowy quest dla tej postaci',()=>void run(async()=>{
    const id=await content.newQuest(selected);if(!id)return;

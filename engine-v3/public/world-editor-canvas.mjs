@@ -3,8 +3,8 @@ import './world-editor-renderer.mjs';
 import {terrainPalette,commitTerrain} from './world-editor-terrain.mjs';
 import {drawWorldMarker} from '/world-visual.mjs';
 const renderer=()=>globalThis.DBIEditorTerrain;
-const TILE=32,ZONES=['mobs','boss','dungeon','city'],POINTS=['spawn',...ZONES],LISTS=['npc','scenery','portals'];
-export const kindNames={spawn:'Start',npc:'NPC',scenery:'Obiekt',portals:'Portal',mobs:'Expowisko',boss:'Boss',dungeon:'Loch',city:'Miasto',block:'Kolizja',circle:'Kolizja okrągła'};
+const TILE=32,ZONES=['mobs','boss','dungeon','city'],POINTS=['spawn',...ZONES],LISTS=['npc','scenery','portals','fishing'];
+export const kindNames={spawn:'Start',npc:'NPC',scenery:'Obiekt',portals:'Portal',mobs:'Expowisko',boss:'Boss',dungeon:'Loch',city:'Miasto',fishing:'Łowisko',block:'Kolizja',circle:'Kolizja okrągła'};
 const icons={spawn:'🏁',dungeon:'🕳',city:'🏙',mobs:'⚔',boss:'👑'};
 
 export function elementOf(map,sel){
@@ -234,6 +234,7 @@ export function paintMap(ctx,map,{layers={},time=0,animation=false}={}){
    drawWorldMarker(ctx,{...p,kind},view,imageFor,time);
   };
   for(const p of map.npc??[]){marker(p,'npc');if(p.questId)marker(p,'quest');}
+  for(const p of map.fishing??[])marker(p,'fishing');
   for(const p of map.portals??[])marker({...p,label:p.label||'→ '+p.to},'portal');
   for(const [key,kind] of [['mobs','mob'],['boss','boss']])if(map[key])marker(map[key],kind);
  }
@@ -269,7 +270,7 @@ function bounds(kind,p){
 const contains=(r,p)=>p.x>=r[0]&&p.x<=r[2]&&p.y>=r[1]&&p.y<=r[3];
 export function hitTest(map,point,layers={}){
  const show={scenery:true,above:true,markers:true,blocks:false,...layers},found=[];
- if(show.markers)for(const kind of [...POINTS,'portals','npc']){
+ if(show.markers)for(const kind of [...POINTS,'portals','npc','fishing']){
   const rows=LISTS.includes(kind)?(map[kind]??[]).map((p,i)=>[p,i]):[[map[kind],null]];
   for(const [p,index] of rows)if(p&&contains(bounds(kind,p),point))found.push({kind,index,rank:3,area:0});
  }
@@ -372,6 +373,7 @@ export function createMapStage(canvas,{getState,onCommit,onSelect,onPick,status}
    }else if(tool==='npc')place('npc',p,state.invisible?{hidden:true}:{label:'Nowy NPC'});
    else if(tool==='campfire')place('scenery',p,{asset:{art:'assets/ui/map-editor/props/log.png',width:48,height:32},effect:'campfire',label:'Ognisko'});
    else if(tool==='portal')place('portals',p,{to:state.portalTo});
+   else if(tool==='fishing')place('fishing',p,state.invisible?{hidden:true}:{label:'Łowisko'});
    else if(tool==='spawn')place('spawn',p,state.invisible?{hidden:true}:{label:'Start'});
    else if(ZONES.includes(tool))place(tool,p,state.invisible&&tool!=='city'?{hidden:true}:{label:tool==='mobs'?'Moby':kindNames[tool]});
   });

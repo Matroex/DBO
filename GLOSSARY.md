@@ -37,3 +37,30 @@ Zwycięstwo nad innym graczem w dowolnym rodzaju pojedynku.
 **Frag**:
 Pokonanie gracza w ramach wojny gildii.
 _Unikać_: frag jako dowolny wygrany pojedynek PvP
+
+## Łowienie
+
+**Łowisko**:
+Punkt na mapie, na którym postać może zarzucić wędkę. Na jednej mapie może być kilka.
+
+**Rybak**:
+NPC, który przy pierwszej rozmowie daje postaci wędkę i odblokowuje Łowiectwo.
+
+**Łowienie**:
+Sesja nad Łowiskiem z próbą połowu co minutę, najwyżej 12 godzin. W jej trakcie postać nie walczy, nie podróżuje i nie trenuje.
+_Unikać_: łowiectwo (to nazwa zakładki)
+
+**Doskonała wędka**:
+Wędka ulepszona do +10.
+
+**Przynęta**:
+Zużywana przy każdej próbie połowu; lepsza daje większą szansę. Łowienie zaczyna od wybranej i schodzi do gorszych.
+
+**Szczęście**:
+Premia do szansy połowu i rzadkiego połowu rosnąca po każdej nieudanej próbie, zerowana udaną.
+
+**Małż**:
+Rzadki połów, który można otworzyć: daje Perłę, zwój, smocze życzenie, miniaturową smoczą kulę albo nic.
+
+**Smażalnia**:
+Zamienia zabitą rybę w usmażoną, która po zjedzeniu daje czasowy bonus.

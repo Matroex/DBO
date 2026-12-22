@@ -1,4 +1,5 @@
 import {boosts} from './dragon-shop.mjs';
+import {parseFishEffect} from '../content/fishing-rules.mjs';
 import {upgrades,warehouseExtraId,guildBoostId,guildBoost,bootsTravelPct} from './premium-effects.mjs';
 import {purpleMoveSpeedPct} from './zen-effects.mjs';
 import {transformationForms} from './transformations.mjs';
@@ -41,7 +42,11 @@ export async function timedBonuses(c,id,revision,form){
   if(expiresAt>serverTime)bonuses.push({name,image:'/engine-art/'+image,key,label:labels[key],value,expiresAt,...effect&&{effect}});
  }
  for(const {key,name,expiry,amount} of rows){
-  if(key==='green')add('Zielona Fasolka Zen','items/fasolka-zen-green.png','attack',Number(amount??legacyWorldClockRules.greenAttackSpeedPct),expiry);
+  const meal=parseFishEffect(key);
+  if(meal){
+   const {rows:[item]=[]}=await c.query("SELECT data->>'name' AS name,data->>'image' AS image FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=$2",[revision,meal.itemId]);
+   add(item?.name??meal.itemId,item?.image?.replace(/^assets\//,'')??'items/fasolka-zen-green.png',meal.stat,meal.value,expiry);
+  }else if(key==='green')add('Zielona Fasolka Zen','items/fasolka-zen-green.png','attack',Number(amount??legacyWorldClockRules.greenAttackSpeedPct),expiry);
   else if(key==='purple')add('Fioletowa Fasolka Zen','items/fasolka-zen-purple.png','move',purpleMoveSpeedPct,expiry);
   else if(Object.hasOwn(boosts,key)){
    const [,stat,value]=boosts[key];

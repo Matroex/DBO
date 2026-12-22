@@ -22,6 +22,12 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-22 — Claude — [34] system łowienia
+- Gałąź: task/lowienie-34 (od Enginev3 4c5672a), commit z tym wpisem; niewypchnięta, niescalona, niewdrożona.
+- Zrobione: Rybak i pole „Łowisko” w kreatorze map, strona Aktywności → Łowiectwo ze sklepem i smażalnią, okno łowienia i podsumowanie, wędka na 3 kratki z ulepszaniem, ryby, ości, małże, panel „Łowienie” w content-studio. Migracja 187 (blokady działań pilnują triggery w bazie).
+- Pliki: engine-v3/migrations/187_fishing.sql, src/character/fishing{,-rolls}.mjs, src/content/fishing-rules.mjs, public/fishing-panel.mjs i punkty wpięcia w istniejących modułach.
+- Sprawdzone: testy 722/722, fishing-db i sąsiednie integracyjne w Dockerze (studio-runtime na świeżej bazie); w przeglądarce na kopii bazy i testowym koncie (port 3045, kontenery usunięte). Łowisko i Rybaka do aktywnego świata kopii wstawiłem zapytaniem, bez pełnej publikacji map.
+- Zostało / uwagi: na serwerze trzeba postawić Rybaka i Łowisko w kreatorze map i opublikować; grafiki ryb i przedmiotów to zaślepki. Atak areny (migawka) i turnieje nie są blokowane dla łowiącego. Niewidoczny NPC bez nazwy pokazuje „Naciśnij E, aby porozmawiać:” bez imienia.
 ## 2026-12-22 — Claude — turnieje: podsumowanie, podgląd walk i historia [30]
 - Gałąź: task/turnieje-walki-30 (od Enginev3), niewypchnięta i niescalona.
 - Zrobione: „Zobacz walkę” przy każdym meczu (okno jak na arenie, także NPC i stare wyniki), podsumowanie ze zwycięzcą, avatarem, nagrodą i własnym wynikiem, zwijane etapy bez 32 pozycji startowych, drabinka z „Historii uczestnictwa” (GET …/tournament/results/:id, tylko dla uczestnika). Nowe wyniki zapisują `start` meczu.

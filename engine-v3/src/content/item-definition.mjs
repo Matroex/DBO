@@ -3,7 +3,7 @@ import {kiQualities,equipmentSlots,isEquipmentSlot} from '../client/item-categor
 import {validateGrowth} from '../../dist/domain/item-scaling.js';
 export {isEquipmentSlot};
 export const qualityOrder=['common','uncommon','rare','epic','legendary'];
-export const itemSlots=[...equipmentSlots,'energia-ki','materiał','uzytkowy','quest','tytul'];
+export const itemSlots=[...equipmentSlots,'energia-ki','materiał','uzytkowy','quest','tytul','wedka'];
 // Energie KI mają stan „uśpiony”, a Kula Energii KI dochodzi do mitycznej.
 const slotQualities=(slot,category)=>slot==='energia-ki'?kiQualities:slot==='energia'||category==='pvp'?[...qualityOrder,'mythic']:qualityOrder;
 export function validateItemDefinition(d){
