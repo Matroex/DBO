@@ -10,7 +10,7 @@ test('a guild invite sends a report with a link, can be cancelled by the guild a
   const auth=new AuthService(pool),chars=new CharacterService(pool),suffix=Date.now().toString(36);
   const make=async login=>{const account=await auth.register(login+suffix,'test-password');return {account,hero:await chars.create(account.id,{name:login+' '+suffix,raceId:'saiyan'})};};
   const leader=await make('gi_l'),plain=await make('gi_p'),a=await make('gi_a'),b=await make('gi_b');
-  const {rows:[guild]}=await pool.query("INSERT INTO guilds(name,tag,leader_id) VALUES($1,$2,$3) RETURNING id",['Gildia '+suffix,'I'+suffix.slice(-3).toUpperCase(),leader.hero.id]);
+  const {rows:[guild]}=await pool.query("INSERT INTO guilds(name,tag,leader_id) VALUES($1,$2,$3) RETURNING id",['Zaproszenia '+suffix,'I'+suffix.slice(-3).toUpperCase(),leader.hero.id]);
   await pool.query('INSERT INTO guild_members(guild_id,character_id) VALUES($1,$2),($1,$3)',[guild.id,leader.hero.id,plain.hero.id]);
   const invite=(who,target)=>changeGuildInvite(pool,who.account.id,who.hero.id,{action:'invite',targetId:target.hero.id});
   const reports=async who=>(await pool.query("SELECT subject,kind,action FROM character_mail WHERE recipient_id=$1 AND action->>'type'='guild_invite'",[who.hero.id])).rows;
