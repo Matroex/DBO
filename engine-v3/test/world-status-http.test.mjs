@@ -37,3 +37,12 @@ test('running battle shows dropped loot with names; finished battle exposes it o
  const done=await enrichWorldLoot(pool,row,publicWorldStatus({...row,status:'finished',state:{...row.state,status:'finished'}}));
  assert.deepEqual(done.droppedLoot,[]);assert.equal(done.pendingLoot[0].name,'Ruda');
 });
+
+test('log entries keep the hit enemy; entries saved without it still work',()=>{
+ const row={status:'running',state:{generation:2,hero:{},enemies:[{id:'mob',hp:1,max:10},{id:'mob',hp:1,max:10}],
+  log:[{at:1,side:'hero',kind:'attack',damage:3},{at:2,side:'hero',kind:'attack',damage:4,enemy:'2:1'},{at:3,side:'hero',kind:'attack',damage:4,enemy:{secret:true}}]}};
+ const {log,enemies}=publicWorldStatus(row,10);
+ assert.deepEqual(enemies.map(e=>e.key),['2:0','2:1']);
+ assert.deepEqual(log.map(e=>e.enemy),[undefined,'2:1',undefined]);
+ assert.equal('enemy' in log[0],false);
+});

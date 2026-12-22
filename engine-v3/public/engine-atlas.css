@@ -878,7 +878,9 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 #game .world-enemy,#game .engine-battle-hero{padding:14px;background:#102336;border:1px solid #536d85;border-radius:5px;min-width:0}
 #game .world-enemy strong,#game .engine-battle-hero>strong{display:block;color:#f5d49c;margin-bottom:9px}
 #game .world-enemy small{display:block;color:#b7c9d9;margin:4px 0}
-#game .world-enemy.defeated{opacity:.55}
+/* Przyciemnienie nakładką, nie opacity: liczba obrażeń (z-index:4) zostaje jasna. */
+#game .world-enemy{isolation:isolate}
+#game .world-enemy.defeated::after{content:"";position:absolute;inset:0;z-index:3;border-radius:inherit;background:#0a1525a8;pointer-events:none}
 #game .engine-battle-meter{display:grid;gap:5px;margin:9px 0;font-size:12px;font-variant-numeric:tabular-nums}
 #game .engine-battle-meter progress{width:100%;height:11px;appearance:none;border:1px solid #4d6378;background:#081320;border-radius:4px;overflow:hidden}
 #game .engine-battle-meter progress::-webkit-progress-bar{background:#081320}
