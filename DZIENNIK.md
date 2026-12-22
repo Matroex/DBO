@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-22 — Claude — grafika przedmiotu mieści się w ramce dymka [37]
+- Gałąź i commit: task/dymki-37 (z Enginev3, niewypchnięte, niescalone)
+- Zrobione: wysoka grafika (zbroja, kij) nie wylewa się z ramki 86×86 i nie zasłania tekstu; dla +6…+9 poświata nie jest już przesunięta o 3,5 px.
+- Pliki: engine-v3/public/legacy-runtime.css
+- Sprawdzone: dymek w przeglądarce na kopii bazy (wstrzyknięte przedmioty: zbroja, kij, pas, chmurka, medal; wszystkie jakości, +0/+6/+7/+9), testy 715/715 w Dockerze. Nie klikałem osobno targu, kowala ani łupu (używają tego samego dymka).
+- Zostało / uwagi: brak.
+
 ## 2026-12-22 — Claude — turnieje: podsumowanie, podgląd walk i historia [30]
 - Gałąź: task/turnieje-walki-30 (od Enginev3), niewypchnięta i niescalona.
 - Zrobione: „Zobacz walkę” przy każdym meczu (okno jak na arenie, także NPC i stare wyniki), podsumowanie ze zwycięzcą, avatarem, nagrodą i własnym wynikiem, zwijane etapy bez 32 pozycji startowych, drabinka z „Historii uczestnictwa” (GET …/tournament/results/:id, tylko dla uczestnika). Nowe wyniki zapisują `start` meczu.

@@ -537,7 +537,8 @@ i.material-plus{
 :is(.inv-cell,.eq-slot,.market-grid-item,.engine-cell):has(.dbi-rim):not(:hover,.selected-upgrade,.sell-selected,[aria-pressed=true]){
  border-color:transparent!important;
 }
-.item-tooltip .tip-icon:has(.dbi-rim){width:86px;height:86px;margin-inline:auto}
+/* Sztywny tor siatki: inaczej wysoka grafika rozpycha wiersz i wylewa sie z ramki. */
+.item-tooltip .tip-icon:has(.dbi-rim){width:86px;height:86px;margin-inline:auto;grid-template:minmax(0,1fr) / minmax(0,1fr)}
 /* W podglądzie sprzedaży ramka i maska obejmują tylko ikonę. */
 .market-picker-item .tip-icon:has(.dbi-rim){
  width:65px;height:65px;margin-inline:auto;grid-template:minmax(0,1fr) / minmax(0,1fr);
@@ -554,6 +555,7 @@ i.material-plus{
  outline:1px solid #ffcf80;outline-offset:1px;
 }
 .item-tooltip .tip-icon:has(.dbi-rim) .dbi-item-image{max-width:100%;max-height:100%;object-fit:contain}
+.item-tooltip .tip-icon>.dbi-enhance-glow{margin:0}
 i.dbi-rim{
  display:block;position:absolute;inset:0;pointer-events:none;z-index:2;
  background:var(--rim) center/100% 100% no-repeat;
