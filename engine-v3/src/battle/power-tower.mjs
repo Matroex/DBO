@@ -1,6 +1,7 @@
 // Wieża Mocy (task [38]): wspinaczka to walka światowa w trybie 'tower' z falami bez końca.
 // Dzięki temu blokada innych działań, liczenie po wylogowaniu, fasolki i odbiór łupu są wspólne z walką z mobami.
 // Obciążenie po długiej nieobecności ogranicza world_clock.maxDurationMs (12 h), a nie numer piętra.
+import {revisionContent} from '../content/content-cache.mjs';
 import {readZenEffects,activeZenExpiry} from '../character/zen-effects.mjs';
 import {loadWorldSettings} from './world-settings.mjs';
 import {refreshWorldPlayer} from './world-player.mjs';
@@ -71,9 +72,11 @@ export function nextTowerWave(rules,state,at,equipment){
 
 // Drop: listy z kreatora dla przedziału pięter; bez nich to, co daje mob (boss) o najbliższym poziomie.
 export async function towerCatalog(c,revisionId){
- const {rows}=await c.query("SELECT definition_id,data->>'mode' AS mode,data->'level' AS level FROM content_definitions WHERE revision_id=$1 AND kind='enemy' AND data->>'mode' IN ('mob','boss') AND data->>'mapId'<>'kwatera' ORDER BY definition_id",[revisionId]);
- const tables=(await c.query("SELECT definition_id,data FROM content_definitions WHERE revision_id=$1 AND kind='loot_table' AND definition_id LIKE 'world\\_%'",[revisionId])).rows;
- return {rules:await loadPowerTowerRules(c,revisionId),enemies:rows,loaded:new Map(),tables:Object.fromEntries(tables.map(d=>[d.definition_id.slice(6),d.data]))};
+ const {enemies,tables}=await revisionContent(c,revisionId,'tower-catalog',async()=>({
+  enemies:(await c.query("SELECT definition_id,data->>'mode' AS mode,data->'level' AS level FROM content_definitions WHERE revision_id=$1 AND kind='enemy' AND data->>'mode' IN ('mob','boss') AND data->>'mapId'<>'kwatera' ORDER BY definition_id",[revisionId])).rows,
+  tables:(await c.query("SELECT definition_id,data FROM content_definitions WHERE revision_id=$1 AND kind='loot_table' AND definition_id LIKE 'world\\_%'",[revisionId])).rows
+ }));
+ return {rules:await loadPowerTowerRules(c,revisionId),enemies,loaded:new Map(),tables:Object.fromEntries(tables.map(d=>[d.definition_id.slice(6),d.data]))};
 }
 export async function similarEnemy(c,revisionId,catalog,mode,level){
  let best=null;

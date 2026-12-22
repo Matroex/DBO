@@ -14,7 +14,7 @@ test('read-only battle status authenticates, scopes ownership and projects safe 
  let calls=0;
  const auth={authenticate:async()=>({id:'owner'})};
  const row={id:'battle',encounter_id:'forest:mob:0',status:'running',version:2,state:{started:1,processedThrough:2,kills:1,hero:{hp:30,ki:40,maxHp:300,maxKi:500,attack:999},enemies:[{id:'mob',hp:1,max:10,secret:true}],pendingLoot:[{secret:true,quantity:3}]}};
- const handler=worldStatusHandler(auth,{query:async(sql,args)=>{if(sql.includes('content_definitions'))return {rows:[]};calls++;assert.deepEqual(args,[id,'owner']);assert.match(sql,/c.account_id=\$2/);return {rows:[row]};}});
+ const handler=worldStatusHandler(auth,{query:async(sql,args)=>{if(sql.includes('FROM content_'))return {rows:[]};calls++;assert.deepEqual(args,[id,'owner']);assert.match(sql,/c.account_id=\$2/);return {rows:[row]};}});
  assert.equal((await handler({...req,headers:{}},path)).status,401);
  assert.equal((await handler({...req,method:'POST'},path)).status,405);
  assert.equal(calls,0);

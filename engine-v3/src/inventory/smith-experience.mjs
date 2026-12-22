@@ -1,6 +1,10 @@
 import {smithProfessionExperience,smithProfessionProgress,smithProfessionV1,validateSmithProfessionRules} from '../../dist/domain/smith-profession.js';
+import {revisionContent} from '../content/content-cache.mjs';
 
-export async function loadSmithRules(db,revisionId){
+export function loadSmithRules(db,revisionId){
+ return revisionContent(db,revisionId,'smith-rules',()=>readSmithRules(db,revisionId));
+}
+async function readSmithRules(db,revisionId){
  const {rows:[row]}=await db.query("SELECT d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE d.kind='smith_rules' AND d.definition_id='profession' AND (($1::uuid IS NULL AND r.status='published') OR r.id=$1)",[revisionId??null]);
  return row?validateSmithProfessionRules(row.data):smithProfessionV1;
 }

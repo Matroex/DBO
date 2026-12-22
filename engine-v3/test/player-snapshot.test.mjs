@@ -4,20 +4,15 @@ import {loadPlayerSnapshot} from '../src/battle/player-snapshot.mjs';
 const rules={attributes:{attackPerStrength:.5,defensePerEndurance:.1,spiritAttackFactor:.5},vitals:{baseHp:300,baseKi:500,hpPerEndurance:.1,kiPerKi:.01},item_scaling:{qualityMultipliers:[1,1.1,1.25,1.5,2],flatGrowth:1.5,percentTarget:5,percentTargetLevel:9,maxUpgrade:10},sign_bonuses:{}};
 const near=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-8,actual+' != '+expected);
 function fixture(stats,skills={},guild=null,spirit={},worn=[]){
- return {query:async(sql)=>{
- let rows;
- if(sql.includes('FROM characters WHERE'))rows=[{id:'hero',level:100,race_id:'saiyan'}];
- else if(sql.includes('FROM character_stats'))rows=Object.entries(stats).map(([stat_id,value])=>({stat_id,value}));
- else if(sql.includes('FROM character_quest_bonuses'))rows=[];
- else if(sql.includes('FROM character_power_tower'))rows=[];
- else if(sql.includes('FROM character_skills'))rows=Object.entries(skills).map(([skill_id,level])=>({skill_id,level}));
- else if(sql.includes('FROM guild_members'))rows=guild?[guild]:[];
- else if(sql.includes('FROM character_spirit_progress'))rows=[{bonuses:spirit}];
- else if(sql.includes('FROM content_definitions'))rows=Object.entries(rules).map(([definition_id,data])=>({definition_id,data}));
- else if(sql.includes('FROM inventory_items'))rows=worn;
- else if(sql.includes('FROM character_streaks')||sql.includes('FROM character_titles')||sql.includes('FROM character_medals')||sql.includes('character_transformation_state'))rows=[];
- else throw Error('Unexpected query '+sql);
- return {rows};
+ return {query:async(sql,values)=>{
+  if(sql.includes('FROM characters c WHERE'))return {rows:[{id:'hero',level:100,race_id:'saiyan',stats,skills,guild,spirit,worn:['main','pvp'].flatMap(set=>worn.map(({data:_,...item},i)=>({equipment_slot:set+':'+i,...item})))}]};
+  if(sql.includes('FROM content_revisions'))return {rows:[]};
+  if(sql.includes('FROM content_definitions')){
+   const [,kind,ids]=values;
+   const data=kind==='item'?Object.fromEntries(worn.map(w=>[w.definition_id,w.data])):rules;
+   return {rows:ids.filter(id=>data[id]).map(id=>({definition_id:id,data:data[id]}))};
+  }
+  throw Error('Unexpected query '+sql);
  }};
 }
 test('starter snapshot matches legacy baseline',async()=>{

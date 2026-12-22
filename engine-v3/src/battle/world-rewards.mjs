@@ -1,12 +1,13 @@
 import {collectOrbProgress} from '../inventory/ki-orb.mjs';
+import {revisionContent,revisionDefinitions} from '../content/content-cache.mjs';
 import {rollPvpDrops} from '../../dist/domain/pvp-sources.js';
 // A battle may still be pinned to a revision predating PvP jewelry.
 async function appendPvpGear(c,row,items,{id,mapId,level},random,bonuses){
  if(!Number.isSafeInteger(level)||level<1)return;
  const rolls=rollPvpDrops(mapId,id,level,random,bonuses);
  if(!rolls.length)return;
- const {rows}=await c.query("SELECT definition_id FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=ANY($2::text[])",[row.revision_id,rolls.map(x=>x.definitionId)]);
- for(const drop of rolls)if(rows.some(r=>r.definition_id===drop.definitionId))items.push(drop);
+ const known=await revisionDefinitions(c,row.revision_id,'item',rolls.map(x=>x.definitionId));
+ for(const drop of rolls)if(known.has(drop.definitionId))items.push(drop);
 }
 import {effectsAt,loadEffects} from '../character/dragon-shop.mjs';
 async function killEffects(c,row,kill){
@@ -93,7 +94,7 @@ export async function materializeWorldLoot(c,row,drops,killAt){
    if(def.unlockedBy&&!(ownedTechs??=await ownedTechniqueIds(c,row.character_id)).has(def.unlockedBy))continue;
    items.push({definitionId:d.itemId,qualityId:'particle',quantity:d.quantity});continue;
   }
-  const item=(await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=$2",[row.revision_id,d.itemId])).rows[0]?.data;
+  const item=(await revisionDefinitions(c,row.revision_id,'item',[d.itemId])).get(d.itemId);
   const qualityId=defaultItemQuality(item);
   if(!qualityId)throw Error('Missing or invalid loot item '+d.itemId);
   items.push({definitionId:d.itemId,qualityId,quantity:d.quantity});
@@ -103,8 +104,7 @@ export async function materializeWorldLoot(c,row,drops,killAt){
 async function calculateDungeonKill(c,row,kill,random){
  if(kill.enemy.dungeonCommander&&!kill.enemy.dungeonFinal)return {xp:0n,gold:0n,items:[]};
  const p=await snapshot(c,row,kill.batch),buff=await killEffects(c,row,kill);
- const {rows}=await c.query("SELECT definition_id,data FROM content_definitions WHERE revision_id=$1 AND kind='loot_table' AND definition_id IN ('world_dungeon','world_hidden','world_dungeon_completion','world_miniature')",[row.revision_id]);
- const tables=new Map(rows.map(d=>[d.definition_id,d.data]));
+ const tables=await revisionDefinitions(c,row.revision_id,'loot_table',['world_dungeon','world_hidden','world_dungeon_completion','world_miniature']);
  const get=id=>{const table=tables.get(id);if(!table)throw Error('Missing loot table '+id);return table;};
  let drops;
  if(kill.enemy.dungeonFinal){
@@ -192,7 +192,7 @@ export async function calculateWorldKill(c,row,kill,random=Math.random){
  const e=await loadWorldEnemy(c,row.revision_id,kill.enemy.id,kill.enemy.level);
  const inHq=e.mapId==='kwatera';
  const gear=(...keys)=>sumEquipment(p.equipment,keys);
- const defs=(await c.query("SELECT kind,definition_id,data FROM content_definitions WHERE revision_id=$1 AND (kind='loot_table' OR (kind='combat_rules' AND definition_id='mob_xp'))",[row.revision_id])).rows;
+ const defs=await revisionContent(c,row.revision_id,'kill-tables',async()=>(await c.query("SELECT kind,definition_id,data FROM content_definitions WHERE revision_id=$1 AND (kind='loot_table' OR (kind='combat_rules' AND definition_id='mob_xp'))",[row.revision_id])).rows);
  const rules=defs.find(d=>d.kind==='combat_rules')?.data;
  const tables=Object.fromEntries(defs.filter(d=>d.kind==='loot_table'&&d.definition_id.startsWith('world_')).map(d=>[d.definition_id.slice(6),d.data]));
  const boss=e.mode==='boss';

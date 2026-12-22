@@ -11,6 +11,7 @@ import {refreshWorldPlayer} from './world-player.mjs';
 import {sumEquipment} from '../../dist/domain/equipment-bonuses.js';
 import {worldHitInputs,enemyStatFactors,raceKey} from './world-hit-input.mjs';
 import {calculateWorldKill} from './world-rewards.mjs';
+import {revisionContent,revisionDefinitions} from '../content/content-cache.mjs';
 import {towerCast,nextTowerWave} from './power-tower.mjs';
 import {loadPowerTowerRules} from '../content/power-tower-rules.mjs';
 import {validateCombatRules} from '../../dist/domain/combat.js';
@@ -85,10 +86,13 @@ function weakenEnemies(enemies,equipment,boss,clockRules,at){
 }
 // Sklepy zwiększają leczenie czerwonej fasolki, Wydajność wydłuża zieloną.
 const hqBeanRules=(rules,hq)=>({...rules,redRestorePct:Math.min(100,rules.redRestorePct+(hq?.redHealBonus??0)),greenDurationMs:Math.round(rules.greenDurationMs*(1+(hq?.timePct??0)/100))});
+// Sprawdzone reguły walki jednej rewizji. Bonusy kwatery dla fasolek dokładamy osobno, bo zależą od gildii.
+const battleRules=(c,revisionId)=>revisionContent(c,revisionId,'battle-rules',async()=>{
+ const rules=Object.fromEntries(await revisionDefinitions(c,revisionId,'combat_rules',['hit','techniques','world_beans','world_status_effects']));
+ return {combat:validateCombatRules(rules.hit),techniques:validateTechniqueRules(rules.techniques),statusRules:validateWorldStatusRules(rules.world_status_effects??legacyWorldStatusRules),beanRules:validateBeanRules(rules.world_beans??legacyBeanRules)};
+});
 export async function buildWorldContext(c,state,row,random=Math.random){
  const p=await refreshWorldPlayer(c,state,row);
- const defs=(await c.query("SELECT definition_id,data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id IN ('hit','techniques','world_beans','world_status_effects')",[row.revision_id])).rows;
- const rules=Object.fromEntries(defs.map(d=>[d.definition_id,d.data]));
  const dungeon=state.mode==='dungeon'?await loadDungeonWaves(c,row.revision_id,state.clockRules):null;
  const enemies=new Map(),tower=state.mode==='tower'?await loadPowerTowerRules(c,row.revision_id):null;
  for(const e of tower?[]:dungeon?.enemies??state.enemies){
@@ -97,9 +101,9 @@ export async function buildWorldContext(c,state,row,random=Math.random){
  // W Wieży Mocy przeciwnicy powstają w trakcie walki i niosą swoje statystyki.
  const hit=e=>{let h=enemies.get(e.id);if(!h&&tower&&e.stats)enemies.set(e.id,h=worldHitInputs(p.snapshot,e,random));if(!h)throw Error('Unknown battle enemy');return h;};
  const nextDungeonWave=dungeon?(stage,at)=>{const wave=dungeon.wave(stage,at);return wave&&weakenEnemies(wave,p.snapshot.equipment,false,state.clockRules,at);}:tower?(stage,at)=>nextTowerWave(tower,state,at,p.snapshot.equipment):undefined;
- const techniques=validateTechniqueRules(rules.techniques);
+ const {combat,techniques,statusRules,beanRules}=await battleRules(c,row.revision_id);
  const enemyCast=tower?(e,cast)=>towerCast(techniques,state.hero,e,cast,hit(e).incoming(),p.snapshot.equipment):undefined;
- return {snapshot:p.snapshot,nextDungeonWave,enemyCast,combat:validateCombatRules(rules.hit),techniques,statusRules:validateWorldStatusRules(rules.world_status_effects??legacyWorldStatusRules),beanRules:hqBeanRules(validateBeanRules(rules.world_beans??legacyBeanRules),p.snapshot?.guild?.hq),timePct:p.snapshot?.guild?.hq?.timePct??0,beans:state.settings?.beans??{red:false,blue:false,green:false},regen:p.regen,monsterReductionPct:p.monsterReductionPct,bossReductionPct:p.bossReductionPct,outgoing:(e,w)=>hit(e).outgoing(w),incoming:e=>hit(e).incoming(),random};
+ return {snapshot:p.snapshot,nextDungeonWave,enemyCast,combat,techniques,statusRules,beanRules:hqBeanRules(beanRules,p.snapshot?.guild?.hq),timePct:p.snapshot?.guild?.hq?.timePct??0,beans:state.settings?.beans??{red:false,blue:false,green:false},regen:p.regen,monsterReductionPct:p.monsterReductionPct,bossReductionPct:p.bossReductionPct,outgoing:(e,w)=>hit(e).outgoing(w),incoming:e=>hit(e).incoming(),random};
 }
 export function createStagingWorldService(pool){
  return new WorldService(pool,{buildStart:buildWorldStart,buildContext:buildWorldContext,calculateKill:calculateWorldKill});

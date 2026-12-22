@@ -1,10 +1,14 @@
 // Znaki w przedmiotach. Wywołujący sprawdził właściciela i trzyma transakcję; losuje zawsze serwer.
 import {randomInt} from 'node:crypto';
+import {revisionContent} from '../content/content-cache.mjs';
 import {markTypes,markSuccessPct,markRemnantYield,markRemnantsId,markCleanerId,markSiphonId,markItemId,parseMarkItem,storedMarks,canUseOnItem} from '../client/marks.mjs';
 import {validateMarkRules} from '../content/mark-rules.mjs';
 import {once,add} from './usable-items.mjs';
 
-export async function loadMarkRules(c,revisionId){
+export function loadMarkRules(c,revisionId){
+ return revisionContent(c,revisionId,'mark-rules',()=>readMarkRules(c,revisionId));
+}
+async function readMarkRules(c,revisionId){
  const {rows:[row]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id='mark_rules'",[revisionId]);
  return row?validateMarkRules(row.data):null;
 }
