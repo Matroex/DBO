@@ -28,6 +28,12 @@ Wzór wpisu:
 - Pliki: engine-v3/public/play.mjs, engine-atlas.css, src/battle/tournament-{bracket,http}.mjs, src/client/{player-api,story-battle-view}.mjs, test/{story-battle-view.test,tournament-db.integration}.mjs
 - Sprawdzone: testy 710/710 i integracyjny turniejów w Dockerze na kopii bazy; w przeglądarce na testowym koncie (porty i kontenery tymczasowe, już usunięte).
 - Zostało / uwagi: w starych meczach z techniką w pierwszej turze pasek KI może zaczynać się od wartości po jej użyciu. Lokalnej gry z dbo-wt/scal nie przebudowywałem.
+## 2026-12-22 — Claude — [31] techniki widoczne od razu w zakładce
+- Gałąź: task/techniki-31 (niescalona, niewdrożona).
+- Przyczyna (odtworzona): `showPage` pobierał technik i układ tylko przy pustym `layout`, więc po pierwszym wejściu lista zostawała stara.
+- Zrobione: „Techniki” i „Układ Walki” pobierają świeżą listę przy każdym wejściu i po odebraniu nagrody z questa (`questClaim`); niezapisany układ zostaje.
+- Pliki: engine-v3/public/play.mjs
+- Sprawdzone: na kopii bazy w przeglądarce (quest Genialnego Żółwia, ponowne wejście w zakładkę); testy 709/709 w Dockerze (z `dist` z obrazu, bez ponownego `tsc`). Zachowanie niezapisanego układu tylko z kodu.
 
 ## 2026-12-22 — Claude — edycja pul zwojów w kreatorze
 - Enginev3. „Plany i czipy” → pule zwojów PvP i Zagubionego Zwoju (opcjonalne pola `pvp`/`lost` w plan_rules, bez migracji; brak = domyślne z plan-pools.mjs). Zapisane bonusy 5-7 działają także po usunięciu z puli.
