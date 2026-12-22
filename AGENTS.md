@@ -5,6 +5,7 @@
 - Instalacja: `npm ci`
 - Lint, typy, build i testy: `npm test`
 - Sam lint: `npm run lint`. Same typy: `npm run typecheck`
+- Wybrane testy bazy na jednorazowym PostgreSQL (wymaga Dockera): `npm run test:db -- test/<nazwa>.integration.mjs`. Dodany lub zmieniony test bazy uruchom przed oddaniem.
 - Testy bazy i przeglądarki uruchamia CI na pull requeście (`.github/workflows/engine-v3-db.yml`).
 - Działanie w przeglądarce: skill `verify-dbo-engine`.
 
