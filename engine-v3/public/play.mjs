@@ -8,12 +8,14 @@ const confirmClick=()=>true;
 import '/world-renderer.mjs';
 import {drawWorldGround,drawWorldScenery,drawWorldMarker,mapBadge,titleBadge,questMarkPosition} from '/world-visual.mjs';
 import {createPlayerApi} from '/player-api.mjs';
+import {bossPosition,bossTouchRadius} from '/world-boss-path.mjs';
 import {initAccount} from '/account.mjs';
 import {initChat} from '/chat.mjs';
 import {initHud} from '/hud.mjs';
 import {WISH_ID,createWishWindow} from '/wish.mjs';
 import {initDragonBalls} from '/dragon-balls.mjs';
 import {initTravelPanel} from '/travel-panel.mjs';
+import {initWorldBossPage} from '/world-boss-page.mjs';
 import {initPremiumShop} from '/premium-shop.mjs';
 import {initCharacterBox} from '/character-box.mjs';
 import {arrivalReloader,travelArrival} from '/arrival.mjs';
@@ -167,7 +169,7 @@ function openTrader(npc){
  $('worldInteraction').hidden=true;renderWorldPrompt();
 }
 function lines(target,values){$(target).replaceChildren(...values.map(value=>{const p=document.createElement('p');p.textContent=value;return p;}));}
-const menuGroups=[['POSTAĆ',[['Pulpit','dashboard'],['Statystyki','stats'],['Profil Postaci','profile'],['Walka','combat'],['Ekwipunek','inventory'],['Misje','quests'],['Aktywności','daily']]],['AKTYWNOŚCI',[['Turniej','tournament'],['Event','event'],['Pole bitwy','arena'],['Trening','training'],['Rozwój Duchowy','spirit'],['Szybka podróż','fast-travel'],['Łowiectwo','fishing']]],['WZMOCNIENIA',[['Techniki','techniques'],['Umiejętności','skills'],['Smocze kule','dragon-balls'],['Ulepszanie','smith'],['Kowalstwo','smith']]]];
+const menuGroups=[['POSTAĆ',[['Pulpit','dashboard'],['Statystyki','stats'],['Profil Postaci','profile'],['Walka','combat'],['Ekwipunek','inventory'],['Misje','quests'],['Aktywności','daily']]],['AKTYWNOŚCI',[['Turniej','tournament'],['Event','event'],['Pole bitwy','arena'],['Trening','training'],['Rozwój Duchowy','spirit'],['Szybka podróż','fast-travel'],['Łowiectwo','fishing'],['World Bossy','world-bosses']]],['WZMOCNIENIA',[['Techniki','techniques'],['Umiejętności','skills'],['Smocze kule','dragon-balls'],['Ulepszanie','smith'],['Kowalstwo','smith']]]];
 // Ustawienia są zawsze ostatnie w kafelku POSTAĆ; nowe pozycje dopisuj w menuGroups powyżej.
 menuGroups[0][1].push(['Ustawienia','settings']);
 let currentPage='dashboard',currentLabel='Pulpit',guildRequest=0,worldQuestId=null,worldQuestAnchor=null;
@@ -197,6 +199,8 @@ function openWorldQuest(id){
  setWorldQuest(id);
  renderQuest();
 }
+const worldBossPage=initWorldBossPage({api,characterId:id,openWorld:()=>showPage('world','Mapa świata'),
+ travel:mapId=>{showPage('fast-travel','Szybka podróż');if(currentPage==='fast-travel')travelPanel.start(mapId);}});
 function showPage(page,label){
  if(currentPage==='smith'&&smithLocked()&&(page!==currentPage||label!==currentLabel)){ $('gameStatus').textContent='Najpierw zakończ lub odzyskaj wynik operacji kowalskiej.';return; }
  if(page==='stats'&&currentPage!==page)void refreshBonuses();
@@ -218,6 +222,7 @@ function showPage(page,label){
  if(page==='smith')mountSmith();
  if(page==='dragon-balls')queueMicrotask(()=>{void dragonPanel.refresh();});
  if(page==='profile')void refreshOwnProfile();
+ if(page==='world-bosses')queueMicrotask(()=>worldBossPage.show());
  if(page==='settings'){void refreshTitles();$('renameName').value='';$('renameMessage').textContent=$('renameCost').textContent='';if(!document.querySelector('[data-settings-panel=account]').hidden)void refreshRename();}
  if((page==='combat'||page==='techniques')&&view)queueMicrotask(()=>{if(id())void run(loadCombatAndTechniques,true);});
  updateRailSelection();
@@ -3006,7 +3011,7 @@ function renderBattlePanel(w){
  const previous=previousBattleVitals?.id===b.id?previousBattleVitals:null;
  const changed=previous&&previous.version!==b.version;
  // Nagłówek jak w main: „BŁĘKITNA LAGUNA · EXPowisko” / „DUNGEON · Piętro”.
- $('battleLocation').textContent=b.manualTower?'DUNGEON · Piętro '+b.manualTower.floor+' / 5':b.dungeon?'DUNGEON · Piętro '+b.dungeon.floor+' / '+b.dungeon.floors+' · fala '+b.dungeon.wave+'/'+b.dungeon.waves:(w.map?.name??'Świat').toLocaleUpperCase('pl')+(b.mode==='boss'?'':' · EXPowisko');
+ $('battleLocation').textContent=b.manualTower?'DUNGEON · Piętro '+b.manualTower.floor+' / 5':b.dungeon?'DUNGEON · Piętro '+b.dungeon.floor+' / '+b.dungeon.floors+' · fala '+b.dungeon.wave+'/'+b.dungeon.waves:(w.map?.name??'Świat').toLocaleUpperCase('pl')+(b.worldBoss?' · WORLD BOSS':b.mode==='boss'?'':' · EXPowisko');
  const outcomes={win:'Walka zakończona!',loss:'Walka zakończona!',expired:'Walka zakończona!',stopped:'Walka zakończona!'};
  $('battleTitle').textContent=b.status==='running'?(b.behindMs?'⏳ Nadrabianie walki — zostało '+Math.ceil(b.behindMs/60000)+' min':'⚔️ Trwająca walka'):outcomes[b.outcome]??'Walka zakończona!';
  const fmt=v=>displayNumber(v);
@@ -3034,7 +3039,10 @@ function renderBattlePanel(w){
    const level=document.createElement('small');level.innerHTML='<span data-level></span> · <span data-hp-text></span> HP';
    const bar=document.createElement('div');bar.className='world-health monster';bar.innerHTML='<span class="world-hp-trail"></span><span class="world-hp-fill"></span><div class="world-damage-layer"></div>';
    const slotsBox=document.createElement('div');slotsBox.className='world-status-slots';slotsBox.setAttribute('aria-label','Statusy potwora');
-   card.append(enemyPortrait(title.textContent,'realm-mob-face'),title,level,bar,slotsBox);enemies.append(card);
+   const face=enemyPortrait(title.textContent,'realm-mob-face');
+   // World Boss ma własną grafikę z kreatora (także wgrany PNG).
+   if(b.worldBoss?.image)face.src='/engine-art/'+b.worldBoss.image.slice(7);
+   card.append(face,title,level,bar,slotsBox);enemies.append(card);
   }
  }
  b.enemies.forEach((enemy,i)=>{
@@ -3129,6 +3137,32 @@ const pvpCooldowns=new Map();
 let pvpFloat=null;
 const peersMoving=time=>[...peerTracks.values()].some(t=>peerPosition(t,time).moving);
 function visibleRegistry(){return presenceView&&presenceView.character===id()&&presenceView.mapId===world?.map?.id&&performance.now()-presenceView.received<10000?presenceView.registry??[]:[];}
+// World Bossy: serwer podaje ścieżkę i czas startu, pozycję liczymy co klatkę.
+let bossContact=null;
+function visibleBosses(){
+ const v=presenceView;
+ if(!v?.bosses?.length||v.character!==id()||v.mapId!==world?.map?.id||performance.now()-v.received>10000)return [];
+ return v.bosses.flatMap(b=>{const at=bossPosition(b.path,b.since,Date.now()+v.clockOffset);return at&&!(world.battle?.status==='running'&&world.battle.worldBoss?.id===b.id)?[{...b,...at,cooldown:Math.max(0,b.cooldownMs-(performance.now()-v.received))}]:[];});
+}
+// Wpadnięcie na bossa zaczyna walkę; kolejna próba dopiero po odejściu i ponownym zetknięciu.
+function checkBossContact(){
+ const position=world?.position;
+ const boss=position&&visibleBosses().find(b=>Math.hypot(b.x-position.x,b.y-position.y)<=bossTouchRadius);
+ if(!boss){bossContact=null;return;}
+ if(bossContact===boss.id||busy||boss.cooldown>0||world.battle?.status==='running'||pendingLootBattle(world)||!movementAllowed())return;
+ bossContact=boss.id;
+ const character=id();
+ void run(async()=>{
+  try{await api.startBattle(character,'worldboss:'+boss.id);}
+  catch(error){
+   const text={world_boss_busy:'Ktoś już walczy z tym bossem.',world_boss_gone:'Boss właśnie zniknął.',world_boss_cooldown:'Po przegranej musisz chwilę odpocząć.'}[error.message];
+   if(error.message==='encounter_access_denied'){bossContact=null;return;}
+   if(!text)throw error;
+   $('gameStatus').textContent=text;return;
+  }
+  await refresh();
+ },true);
+}
 function visiblePeers(){return presenceView&&presenceView.character===id()&&presenceView.mapId===world?.map?.id&&performance.now()-presenceView.received<10000?presenceView.peers:[];}
 async function refreshPresence(){
  const character=id(),mapId=world?.map?.id;
@@ -3136,7 +3170,7 @@ async function refreshPresence(){
  presencePending=true;
  try{const data=await api.worldPresence(character);if(character===id()&&mapId===world?.map?.id&&data.mapId===mapId&&currentPage==='world'){
   if(presenceView?.mapId!==mapId||presenceView?.character!==character)peerTracks=new Map();
-  presenceView={character,mapId,peers:data.peers,registry:data.registry??[],instantFights:data.instantFights===true,received:performance.now()};
+  presenceView={character,mapId,peers:data.peers,registry:data.registry??[],instantFights:data.instantFights===true,bosses:data.bosses??[],clockOffset:data.now?data.now-Date.now():0,received:performance.now()};
   for(const entry of presenceView.registry){if(entry.cooldown>0)pvpCooldowns.set(entry.id,presenceView.received+entry.cooldown*1000);else pvpCooldowns.delete(entry.id);}peerTracks=trackPeers(peerTracks,data.peers,performance.now());
  }}
  catch{presenceView=null;}
@@ -3147,7 +3181,7 @@ async function refreshPresence(){
    // Listę graczy przebudowujemy tylko, gdy ktoś doszedł albo zniknął (odczyt jest dwa razy na sekundę).
    const list=JSON.stringify([visiblePeers().map(p=>[p.id,p.name,p.level]),visibleRegistry().map(p=>[p.id,p.name,p.online,p.own,p.war===true,p.cooldown>0]),presenceView?.instantFights===true]);
    if(list!==peerList){peerList=list;if(!encounterStation)renderWorldRegistry();}
-   if(!worldAnimationFrame&&peersMoving(performance.now()))worldAnimationFrame=requestAnimationFrame(drawWorldStep);
+   if(!worldAnimationFrame&&(peersMoving(performance.now())||visibleBosses().length))worldAnimationFrame=requestAnimationFrame(drawWorldStep);
   }
  }
 }
@@ -3170,8 +3204,9 @@ function drawWorldStep(time){
  worldAnimationFrame=0;
  if(currentPage!=='world'||document.hidden)return;
  renderWorldOverview();
+ checkBossContact();
  const anim=worldStepAnimation;
- if(anim&&anim.to===world?.position&&time<anim.start+anim.duration||peersMoving(time))worldAnimationFrame=requestAnimationFrame(drawWorldStep);
+ if(anim&&anim.to===world?.position&&time<anim.start+anim.duration||peersMoving(time)||visibleBosses().length)worldAnimationFrame=requestAnimationFrame(drawWorldStep);
 }
 function renderWorldOverview(){
  const canvas=$('worldOverview'),ctx=canvas.getContext('2d'),map=world?.map;
@@ -3191,6 +3226,12 @@ function renderWorldOverview(){
  drawWorldScenery(ctx,map,worldImage,renderer,time);
  for(const point of [...(map.markers??[]),...points.filter(point=>point.kind!=='player'&&point.kind!=='quest'&&point.kind!=='pickup')]){
   drawWorldMarker(ctx,point,map,worldImage,point.kind==='portal'&&reducedWorldMotion.matches?0:time);
+ }
+ for(const boss of visibleBosses()){
+  ctx.fillStyle='#14241c88';ctx.beginPath();ctx.ellipse(boss.x,boss.y+20,20,7,0,0,Math.PI*2);ctx.fill();
+  const art=worldImage(boss.image);
+  if(art)ctx.drawImage(art,boss.x-28,boss.y-34,56,56);
+  mapBadge(ctx,boss.cooldown>0?boss.name+' · odpoczynek '+Math.ceil(boss.cooldown/1000)+' s':boss.name,boss.x,boss.y-44,{time});
  }
  const characters=[...visiblePeers().map(p=>({...p,...(peerTracks.has(p.id)?peerPosition(peerTracks.get(p.id),time):{}),kind:'peer'})),...points.filter(point=>point.kind==='player')];
  for(const point of characters){

@@ -36,6 +36,17 @@ Wzór wpisu:
 - Sprawdzone: testy jednostkowe i integracyjne w Dockerze, migracja na kopii lokalnej bazy, gra i kreator w przeglądarce na koncie testowym (na kopii).
 - Zostało / uwagi: po migracji trzeba postawić Mistrza Znaków na mapie i opublikować. Domyślne ceny narzędzi (po 1 000 000 zł) i szanse Sakwy do ustawienia w kreatorze. Scalając z łowieniem: `187_fishing.sql` przepisuje listę akcji w `character_item_operation_receipts` bez 'mark' i 'mark_trade' — dopisać je tam, bo 188 wgrane przed 187 przestałoby działać.
 
+## 2026-12-22 — Claude — [36] strona World Bossów
+- Gałąź: task/world-bossy-36, niewypchnięta i niescalona.
+- Zrobione: Aktywności → World Bossy wg makiety (docs/design/world-bossy.webp): karty z poziomem, lokalizacją i odliczaniem, „Podróżuj do bossa” (zwykła szybka podróż), lupka z łupem i esencją. „Lvl” z kreatora, tylko do wyświetlenia. Zakładka „Światowe World Bossy” to pusta zapowiedź ([36b]).
+- Sprawdzone (Docker): testy 719/719, składnia 599/599, integracyjne 19/19; w przeglądarce na kopii bazy: karty, odliczanie, okno łupu, start podróży.
+
+## 2026-12-22 — Claude — [36] zwykli World Bossy i Esencje
+- Gałąź: task/world-bossy-36 (od Enginev3), niewypchnięta i niescalona. Migracja 189.
+- Zrobione: 5 bossów chodzących po mapach, jeden wspólny dla graczy; walka po zderzeniu (+50% statystyk atakującego, tylko zwykłe ciosy), przegrana = 1 min czekania, wygrana = łup (10 z listy + 1 Esencja) i odrodzenie po 6 h. Slot „Esencja” z zestawu PvP. Panel „World Bossy” w kreatorze.
+- Pliki: engine-v3/src/battle/world-*.mjs, src/content/world-boss-rules.mjs, src/client/world-boss-path.mjs, public/{boss-panel,play,content-studio}.mjs, migrations/189_world_bosses.sql, test/world-boss*
+- Sprawdzone (Docker): testy 719/719, składnia 598/598, integracyjne world-boss/world-http/world-service/studio-runtime 19/19; na kopii bazy w przeglądarce: spotkanie, walka, łup, założenie Esencji, zapis w kreatorze.
+- Zostało / uwagi: listy łupu są puste (właściciel uzupełnia w kreatorze); grafiki to zaślepki dla ChatGPT (assets/ui/moby/{szatan-serduszko,ksiaze-saiyan-vegeta,freezer,komorczak,buu}.webp, assets/items/esencja-boss-*.png); strona „gdzie jest boss” to [36b]; zabicie World Bossa nie daje EXP ani postępu questów i misji (nie było w zakresie).
 ## 2026-12-22 — Claude — turnieje: podsumowanie, podgląd walk i historia [30]
 - Gałąź: task/turnieje-walki-30 (od Enginev3), niewypchnięta i niescalona.
 - Zrobione: „Zobacz walkę” przy każdym meczu (okno jak na arenie, także NPC i stare wyniki), podsumowanie ze zwycięzcą, avatarem, nagrodą i własnym wynikiem, zwijane etapy bez 32 pozycji startowych, drabinka z „Historii uczestnictwa” (GET …/tournament/results/:id, tylko dla uczestnika). Nowe wyniki zapisują `start` meczu.

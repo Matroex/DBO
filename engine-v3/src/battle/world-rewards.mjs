@@ -25,6 +25,7 @@ import {smithProfessionProgress} from '../../dist/domain/smith-profession.js';
 import {recordQuestKill} from '../content/quest-service.mjs';
 import {loadPlayerSnapshot} from './player-snapshot.mjs';
 import {loadWorldEnemy} from './world-enemy.mjs';
+import {rollBossLoot,rollEssenceQuality} from './world-boss.mjs';
 import {sumEquipment} from '../../dist/domain/equipment-bonuses.js';
 import {mobRewardXp,validateMobXpRules} from '../../dist/domain/mob-rewards.js';
 import {rollMiniatureLoot,rollWorldMobLoot} from '../../dist/domain/world-loot.js';
@@ -153,7 +154,15 @@ async function shareHqXp(c,characterId,xp,boss,pointsBonus,batch,pointsPct=0){
  await c.query('UPDATE guilds g SET guild_exp=guild_exp+$2,guild_points=guild_points+$3,boss_points=boss_points+$4 FROM guild_members m WHERE m.character_id=$1 AND g.id=m.guild_id',[characterId,(xp-own).toString(),boss?0:(1+pointsBonus)*(100+pointsPct)/100,boss?5:0]);
  return own;
 }
+// World Boss: losowania z listy łupu i dokładnie jedna esencja bossa; bez EXP i złota.
+async function calculateWorldBossKill(c,row,kill,random){
+ const b=row.state.worldBoss,items=[];
+ mergeWorldLoot(items,await materializeWorldLoot(c,row,rollBossLoot(b.loot,b.lootRolls,random),kill.at));
+ mergeWorldLoot(items,[{definitionId:b.essence,qualityId:rollEssenceQuality(b.essenceChances,random),quantity:1}]);
+ return {xp:0n,gold:0n,items};
+}
 export async function calculateWorldKill(c,row,kill,random=Math.random){
+ if(row.state?.worldBoss)return calculateWorldBossKill(c,row,kill,random);
  if(row.state?.mode==='dungeon')return calculateDungeonKill(c,row,kill,random);
  const batch=kill.batch,p=await snapshot(c,row,batch),buff=await killEffects(c,row,kill);
  const e=await loadWorldEnemy(c,row.revision_id,kill.enemy.id,kill.enemy.level);

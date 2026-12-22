@@ -48,6 +48,7 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=n
   getGmStats:characterId=>post('/gm/stats/read',{characterId}),
   setGmStat:input=>post('/gm/stats/set',input),
   runtime:()=>request('/runtime',{authenticated:false}),
+  worldBosses:id=>request(character(id,'/world-bosses')),
   travel:id=>request(character(id,'/travel')),
   startTravel:(id,mapId)=>post(character(id,'/travel'),{mapId}),
   cancelTravel:id=>post(character(id,'/travel/cancel')),

@@ -2,6 +2,7 @@ import {travelling} from '../character/travel.mjs';
 import {settleSpiritJob} from '../character/spirit-session.mjs';
 import {restoreVitals,saveVitals} from '../character/current-vitals.mjs';
 import {bossAvailability,bossLimitBonus} from './boss-availability.mjs';
+import {attachWorldBossBattle} from './world-boss.mjs';
 // Internal service only. The caller must authorize the character and construct state from trusted content.
 function validateState(s){
  if(!s||typeof s!=='object'||!['running','finished'].includes(s.status)||!Number.isFinite(s.started)||!Number.isFinite(s.processedThrough)||s.processedThrough<s.started||!Array.isArray(s.enemies)||!s.hero)throw Error('Invalid world battle state');
@@ -20,7 +21,7 @@ export async function startWorldBattle(pool,{characterId,revisionId,encounterId,
  validateState(state);if(state.status!=='running')throw Error('Battle must start running');
  await restoreVitals(c,characterId,state.hero);
  if(state.hero.hp<=0)throw Error('Character has no HP');
- if(state.mode==='boss'){
+ if(state.mode==='boss'&&!state.worldBoss){
  const defs=await c.query("SELECT definition_id,data FROM content_definitions WHERE revision_id=$1 AND ((kind='enemy' AND definition_id=$2) OR (kind='combat_rules' AND definition_id='boss_daily'))",[revisionId,encounterId]);
  const data=Object.fromEntries(defs.rows.map(x=>[x.definition_id,x.data]));const rules=data.boss_daily;
  if(data[encounterId]?.mode!=='boss'||!Number.isSafeInteger(rules?.maxWins)||rules.maxWins<1||typeof rules.timeZone!=='string')throw Error('Invalid boss rules');
@@ -30,6 +31,7 @@ export async function startWorldBattle(pool,{characterId,revisionId,encounterId,
  }
  const q=await c.query("INSERT INTO active_world_battles(character_id,revision_id,encounter_id,state) VALUES($1,$2,$3,$4::jsonb) RETURNING *",[characterId,revisionId,encounterId,JSON.stringify(state)]);
  await saveVitals(c,characterId,state.hero);
+ if(state.worldBoss)await attachWorldBossBattle(c,state.worldBoss.id,q.rows[0].id);
  await c.query('COMMIT');return q.rows[0];
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }

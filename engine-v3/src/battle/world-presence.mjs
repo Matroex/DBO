@@ -1,4 +1,5 @@
 import {sessionHash} from '../auth/credentials.mjs';
+import {bossCooldowns} from './world-boss.mjs';
 export const PRESENCE_TTL_SECONDS=15;
 export const PRESENCE_RADIUS=640;
 const reply=(status,body)=>({status,body});
@@ -53,7 +54,7 @@ export function nearbyPeers(online,{accountId,self,guildId}){
   .sort((a,b)=>distance(a)-distance(b)||(a.id<b.id?-1:1)).slice(0,50)
   .map(({account_id,guild_id,...peer})=>peer);
 }
-export function worldPresenceHandler(auth,pool,{cacheMs=0}={}){
+export function worldPresenceHandler(auth,pool,{cacheMs=0,worldBosses=null}={}){
  const shared=sharedReads(cacheMs);
  return async(req,path)=>{
   const m=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/world-presence$/i.exec(path);
@@ -66,6 +67,8 @@ export function worldPresenceHandler(auth,pool,{cacheMs=0}={}){
    const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>128)throw Error();chunks.push(chunk);}
    const data=JSON.parse(Buffer.concat(chunks).toString('utf8'));if(!data||typeof data!=='object'||Array.isArray(data)||Object.keys(data).length)throw Error();
   }catch{return reply(400,{error:'invalid_request'});}
+  // Poza transakcją gracza: odświeżenie bossa blokuje tylko jego wiersz.
+  const bosses=worldBosses?await shared('bosses',worldBosses).catch(error=>{console.error('world_boss_failed',error.message);return [];}):[];
   const c=await pool.connect();
   try{
    await c.query('BEGIN');
@@ -81,7 +84,8 @@ export function worldPresenceHandler(auth,pool,{cacheMs=0}={}){
    const {registry,instantFights,guildId}=await tileRegistry(c,{accountId:account.id,self,shared});
    const online=await shared('map:'+self.map_id,()=>onlineOnMap(c,self.map_id));
    const peers=nearbyPeers(online,{accountId:account.id,self,guildId});
-   await c.query('COMMIT');return reply(200,{mapId:self.map_id,peers,registry,instantFights});
+   const here=bosses.filter(b=>b.mapId===self.map_id),cooldowns=here.length?await bossCooldowns(c,self.id):null;
+   await c.query('COMMIT');return reply(200,{mapId:self.map_id,peers,registry,instantFights,now:Date.now(),bosses:here.map(({mapId,...b})=>({...b,cooldownMs:cooldowns.get(b.id)??0}))});
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  };
 }

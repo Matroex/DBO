@@ -35,6 +35,7 @@ import {validateCraftCatalog} from './craft-definition.mjs';
 import {validateItemDefinition} from './item-definition.mjs';
 import {validatePlanConfig} from '../inventory/plan-rules.mjs';
 import {validateItemSets} from '../client/item-sets.mjs';
+import {validateWorldBosses} from './world-boss-rules.mjs';
 import {validatePickup} from './map-pickups.mjs';
 import {validateMedalRules} from '../character/medal-rules.mjs';
 import {validateParticleRules} from '../character/particles.mjs';
@@ -124,6 +125,7 @@ export function validateStudioDefinition(kind,data,definitionId){
  else if(kind==='combat_rules'&&definitionId==='item_scaling'){try{validateItemScalingRules(data);}catch{throw Error('invalid_content_definition');}}
  else if(kind==='combat_rules'&&definitionId==='upgrade_rules'){validateUpgradeTuning(data);}
  else if(kind==='combat_rules'&&definitionId==='item_sets'){validateItemSets(data);}
+ else if(kind==='combat_rules'&&definitionId==='world_bosses'){validateWorldBosses(data);}
  else if(kind==='combat_rules'&&definitionId==='medals'){validateMedalRules(data);}
  else if(kind==='combat_rules'&&definitionId==='particles'){validateParticleRules(data);}
  else if(kind==='combat_rules'&&definitionId==='market_rules'){validateMarketRules(data);}

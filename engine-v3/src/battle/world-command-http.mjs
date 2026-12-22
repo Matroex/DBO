@@ -9,7 +9,7 @@ const reply=(status,body)=>({status,body});
 export function parseWorldCommand(action,x){
  if(!x||typeof x!=='object'||Array.isArray(x))throw Error('invalid_request');
  const keys=Object.keys(x);
- if(action==='start'&&keys.length===1&&typeof x.encounterId==='string'&&/^[a-z0-9_-]+:(?:boss|dungeon(?:-manual)?|mob:[0-9]+|group:[0-9]+(?:,[0-9]+){0,2})$/.test(x.encounterId)&&x.encounterId.length<=128)return x;
+ if(action==='start'&&keys.length===1&&typeof x.encounterId==='string'&&/^(?:[a-z0-9_-]+:(?:boss|dungeon(?:-manual)?|mob:[0-9]+|group:[0-9]+(?:,[0-9]+){0,2})|worldboss:[a-z0-9_-]+)$/.test(x.encounterId)&&x.encounterId.length<=128)return x;
  if(typeof x.battleId!=='string'||!idPattern.test(x.battleId))throw Error('invalid_request');
  if(action==='dungeon-step'&&keys.length===3&&Number.isSafeInteger(x.expectedTick)&&x.expectedTick>=0&&Array.isArray(x.inputs)&&x.inputs.length>=1&&x.inputs.length<=40&&x.inputs.every(n=>Number.isInteger(n)&&n>=0&&n<=7))return x;
  if((action==='settle'||action==='stop')&&keys.length===1)return x;
@@ -52,6 +52,7 @@ export function worldCommandHandler(auth,service,pool=null){
  if(e.message==='world_publication_busy')return reply(409,{error:e.message});
  if(e.message==='activity_busy')return reply(409,{error:'activity_busy'});
  if(['dungeon_level_required','dungeon_daily_limit','dungeon_tick_conflict'].includes(e.message))return reply(409,{error:e.message});
+ if(['world_boss_busy','world_boss_gone','world_boss_cooldown'].includes(e.message))return reply(409,{error:e.message});
  if(e.message==='boss_respawning')return reply(409,{error:'boss_respawning'});
  if(e.message==='world_loot_pending')return reply(409,{error:'world_loot_pending'});
  if(e.message==='world_battle_busy')return reply(409,{error:e.message});
