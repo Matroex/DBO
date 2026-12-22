@@ -1,5 +1,6 @@
 import {shopTooltip,titleId} from '../character/dragon-shop.mjs';
 import {loadUsableRules} from '../content/usable-rules.mjs';
+import {loadFishingRules} from '../content/fishing-rules.mjs';
 import {openUsableItem,canOpenItem,operationPattern} from './usable-items.mjs';
 import {settleSpiritJob} from '../character/spirit-session.mjs';
 import {defaultBagCapacity,listInventory,moveBagItem,destroyBagItem,restackBag,grantItem,isBound} from './repository.mjs';
@@ -132,13 +133,14 @@ export function inventoryHandler(auth,pool){
    const byId=new Map(definitions.map(d=>[d.definition_id,d.data]));
    const usableRules=ids.length?await loadUsableRules(db):null;
    const rules=ids.length?await loadItemViewRules(db):{};
+   const meals=new Set(ids.length?(await loadFishingRules(db)).fish.map(f=>f.friedId):[]);
    const fame=items.some(i=>byId.get(i.definition_id)?.slot==='energia')?Number((await readDashboardMetrics(db,characterId)).fame):0;
    const wornPvp=items.filter(i=>i.equipment_slot?.startsWith('pvp:')).map(i=>i.definition_id);
    for(const item of items){
     const d=byId.get(item.definition_id);
     if(d){
-     const usable=d.slot==='tytul'||item.definition_id===boxItemId||canOpenItem(item.definition_id,usableRules);
-     item.definition=itemDefinitionView(d,{usable,category:d.category},item);
+     const usable=d.slot==='tytul'||item.definition_id===boxItemId||meals.has(item.definition_id)||canOpenItem(item.definition_id,usableRules);
+     item.definition=itemDefinitionView(d,{usable,category:d.category,...meals.has(item.definition_id)&&{food:true}},item);
      const description=shopTooltip(item.definition_id)??item.definition.description;
      item.definition.description=[description,(isBound(item.attributes)||item.definition_id===titleId)?'Przypisano do postaci.':''].filter(Boolean).join(' ');
      item.definition.categories=itemCategories(item.definition_id,item.definition);

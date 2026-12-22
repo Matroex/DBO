@@ -63,6 +63,8 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=n
   hunterStatus:id=>request(character(id,'/hunter-status')),
   hunter:(id,hunterId)=>request(character(id,'/hunter/'+encodeURIComponent(hunterId))),
   hunterAction:(id,hunterId,action,input)=>post(character(id,'/hunter/'+encodeURIComponent(hunterId)+'/'+action),input),
+  fishing:id=>request(character(id,'/fishing')),
+  fishingAction:(id,action,input)=>post(character(id,'/fishing/'+action),input),
   shop:(id,traderId)=>request(character(id,'/shop/'+encodeURIComponent(traderId))),
   shopBuy:(id,traderId,input)=>post(character(id,'/shop/'+encodeURIComponent(traderId)+'/buy'),input),
   shopSell:(id,traderId,input)=>post(character(id,'/shop/'+encodeURIComponent(traderId)+'/sell'),input),

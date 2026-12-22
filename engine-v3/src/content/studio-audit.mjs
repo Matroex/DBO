@@ -1,3 +1,4 @@
+import {validateFishingRules,fishingItemIds} from './fishing-rules.mjs';
 import {fitsItemRace,allowedItemRaces} from '../client/item-categories.mjs';
 import {matchesQuestEnemyName,matchesQuestKill,baseMobId} from './quest-enemy-name.mjs';
 import {validateCompetitiveRules,competitiveReferenceIssues} from './competitive-rules.mjs';
@@ -23,7 +24,7 @@ export function auditStudioContent(definitions,maps){
   if(d.kind==='combat_rules'&&d.id==='particles')for(const p of d.data?.particles??[])items.add(particlePrefix+p?.id);
   if(d.kind==='plan_rules'&&d.data?.id!==d.id)add(d.id,null,'identity_mismatch',d.data?.id);
   if(d.kind==='technique'){techniques.add(d.id);if(d.data?.id!==d.id)add(d.id,null,'identity_mismatch',d.data?.id);}
-  if(editableStudioKinds.includes(d.kind)&&(d.kind!=='combat_rules'||['boss_daily','vitals','attributes','hit','techniques','duel','experience','training','spirit','skills','movement','item_scaling','sign_bonuses','passive_skills','active_skills','mob_xp','world_mob_stats','world_regeneration','world_beans','world_status_effects','world_clock','travel','shops','blacksmiths','headhunters','keepers','usable_items','daily_activities','competitive_rules','guild_rules','market_rules','upgrade_rules','medals','particles'].includes(d.id))&&(d.kind!=='recipe'||['smith-crafting','equipment-upgrades'].includes(d.id)))try{validateStudioDefinition(d.kind,d.data,d.id);}catch{add(d.id,null,'invalid_definition',d.kind);}
+  if(editableStudioKinds.includes(d.kind)&&(d.kind!=='combat_rules'||['boss_daily','vitals','attributes','hit','techniques','duel','experience','training','spirit','skills','movement','item_scaling','sign_bonuses','passive_skills','active_skills','mob_xp','world_mob_stats','world_regeneration','world_beans','world_status_effects','world_clock','travel','shops','blacksmiths','headhunters','keepers','usable_items','fishing','daily_activities','competitive_rules','guild_rules','market_rules','upgrade_rules','medals','particles'].includes(d.id))&&(d.kind!=='recipe'||['smith-crafting','equipment-upgrades'].includes(d.id)))try{validateStudioDefinition(d.kind,d.data,d.id);}catch{add(d.id,null,'invalid_definition',d.kind);}
  }
  for(const d of definitions.filter(d=>d.kind==='pickup')){
   const p=d.data;
@@ -43,6 +44,10 @@ export function auditStudioContent(definitions,maps){
  for(const d of definitions.filter(d=>d.kind==='combat_rules'&&d.id==='usable_items')){
   let rules;try{rules=validateUsableRules(d.data);}catch{continue;}
   for(const issue of usableReferenceIssues(rules,itemCatalog))add(d.id,null,issue.code,issue.target);
+ }
+ for(const d of definitions.filter(d=>d.kind==='combat_rules'&&d.id==='fishing')){
+  let rules;try{rules=validateFishingRules(d.data);}catch{continue;}
+  for(const id of fishingItemIds(rules))if(!itemCatalog.has(id))add(d.id,null,'missing_fishing_item',id);
  }
  for(const d of definitions.filter(d=>d.kind==='combat_rules'&&d.id==='daily_activities')){
   let rules;try{rules=validateDailyRules(d.data);}catch{continue;}

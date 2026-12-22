@@ -2,38 +2,43 @@ import {fitsItemRace} from './item-categories.mjs';
 import {fitsEquipmentSet,wornKey} from './item-categories.mjs';
 const bagColumns=6,bagPageSize=60;
 const tallTypes=new Set(['bron','zbroja','stroj']);
-export const isTallItem=slot=>tallTypes.has(slot);
-const secondCell=cell=>cell%bagPageSize<bagPageSize-bagColumns?cell+bagColumns:null;
+// Wysokość w kratkach: false = 1, true = 2, wędka 3.
+export const isTallItem=slot=>slot==='wedka'?3:tallTypes.has(slot);
+const height=tall=>tall===true?2:tall||1;
+// Kratki pod kotwicą na tej samej karcie; null, gdy przedmiot wyszedłby poza kartę.
+export const lowerCells=(cell,tall)=>{
+ const cells=Array.from({length:height(tall)-1},(_,i)=>cell+bagColumns*(i+1));
+ return cells.every(c=>Math.floor(c/bagPageSize)===Math.floor(cell/bagPageSize))?cells:null;
+};
 
 export function bagOccupancy(items,capacity,excludedId=null){
  const anchors=items.filter(item=>item.id!==excludedId&&Number.isSafeInteger(item.bag_slot)&&item.bag_slot>=0&&item.bag_slot<capacity);
  const used=new Set(anchors.map(item=>item.bag_slot)),covered=new Set();
  for(const item of anchors){
-  if(!isTallItem(item.definition?.slot))continue;
-  const bottom=secondCell(item.bag_slot);
-  // A saved item on the lower square keeps its own position.
-  if(bottom!==null&&bottom<capacity&&!used.has(bottom)){used.add(bottom);covered.add(bottom);}
+  // A saved item on a lower square keeps its own position.
+  for(const bottom of lowerCells(item.bag_slot,isTallItem(item.definition?.slot))??[])if(bottom<capacity&&!used.has(bottom)){used.add(bottom);covered.add(bottom);}
  }
  return {used,covered};
 }
 export function fitsBag(used,cell,tall,capacity){
  if(!Number.isSafeInteger(cell)||cell<0||cell>=capacity||used.has(cell))return false;
- const bottom=secondCell(cell);
- return !tall||(bottom!==null&&bottom<capacity&&!used.has(bottom));
+ const below=lowerCells(cell,tall);
+ return below!==null&&below.every(bottom=>bottom<capacity&&!used.has(bottom));
 }
 export function allocateBagCells(used,tall,count,capacity){
  const slots=[];
  for(let cell=0;cell<capacity&&slots.length<count;cell++){
   if(!fitsBag(used,cell,tall,capacity))continue;
   slots.push(cell);used.add(cell);
-  if(tall)used.add(secondCell(cell));
+  for(const bottom of lowerCells(cell,tall))used.add(bottom);
  }
  return slots;
 }
 export function placeBagCell(element,index,tall=false){
  element.style.gridColumn=String(index%bagColumns+1);
- element.style.gridRow=String(Math.floor(index/bagColumns)+1)+(tall?' / span 2':'');
+ element.style.gridRow=String(Math.floor(index/bagColumns)+1)+(tall?' / span '+height(tall):'');
  if(tall)element.classList.add('inv-tall');
+ if(tall===3)element.classList.add('inv-tall-3');
 }
 export function bagPage(items,page,capacity,pageSize=60){
  const maxPage=Math.max(1,Math.ceil(capacity/pageSize));

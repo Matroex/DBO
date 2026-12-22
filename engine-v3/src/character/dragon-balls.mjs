@@ -165,6 +165,7 @@ export class DragonBallService{
    if(last&&last.age<dragonRules.attackCooldownSeconds){const e=Error('attack_cooldown');e.retryAfter=Math.ceil(dragonRules.attackCooldownSeconds-last.age);throw e;}
    const {rows:[revision]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
    if(!revision)throw Error('missing_content');
+   if((await c.query('SELECT fishing_active($1) AS busy',[holder])).rows[0]?.busy)throw Error('fishing_target');
    for(const row of locked.rows)await settleSpiritJob(c,row.id);
    const battle=await resolveRecordedDuel(c,{characterId,revisionId:revision.id,mode:'pvp',enemyCharacterId:holder,reportLabel:'Walka o Smoczą Kulę',skipReport:true});
    await c.query('INSERT INTO dragon_ball_attacks(attacker_id,attacked_at) VALUES($1,clock_timestamp()) ON CONFLICT(attacker_id) DO UPDATE SET attacked_at=excluded.attacked_at',[characterId]);

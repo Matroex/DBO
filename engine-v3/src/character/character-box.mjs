@@ -17,6 +17,7 @@ const blockers=[
  ['SELECT 1 FROM guild_members WHERE character_id=$1','Opuść gildię.'],
  ["SELECT 1 FROM market_offers WHERE seller_id=$1 AND status='open'",'Wycofaj oferty z targu.'],
  ["SELECT 1 FROM training_jobs WHERE character_id=$1 AND status='active' AND ends_at>clock_timestamp() UNION ALL SELECT 1 FROM training_queue WHERE character_id=$1",'Zakończ trening.'],
+ ['SELECT 1 FROM fishing_sessions WHERE character_id=$1','Zakończ łowienie i odbierz połów.'],
  ['SELECT 1 FROM character_travel WHERE character_id=$1 AND arrives_at>clock_timestamp()','Zakończ podróż.'],
  ["SELECT 1 FROM active_world_battles WHERE character_id=$1 AND status='running'",'Zakończ walkę.'],
  ['SELECT 1 FROM tournament_entrants e JOIN tournaments t ON t.id=e.tournament_id WHERE e.character_id=$1 AND t.finished_at IS NULL','Poczekaj na koniec turnieju, na który postać jest zapisana.'],

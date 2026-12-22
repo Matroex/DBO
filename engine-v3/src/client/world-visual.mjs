@@ -132,6 +132,8 @@ export function drawWorldMarker(ctx,point,map,worldImage,time){
   if(point.source)ctx.drawImage(art,...point.source,-width/2,-height/2,width,height);
   else ctx.drawImage(art,-width/2,-height/2,width,height);
   ctx.restore();
+ }else if(kind==='fishing'){
+  ctx.save();mapSeal(ctx,x,y,18,'#89cfe7');ctx.font='22px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('🎣',x,y-14+offsetY);ctx.restore();
  }else if(kind==='npc'){
   ctx.save();ctx.translate(Math.round(x),Math.round(y));
   ctx.fillStyle='#6b5a9d';ctx.fillRect(-8,-5,16,15);

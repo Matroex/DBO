@@ -4,11 +4,11 @@ import {rollWeaponAverages} from './plan-rules.mjs';
 import {capsuleItemId} from '../content/storage-rules.mjs';
 import {boxItemId} from '../character/character-box-id.mjs';
 import {insertKi,settleKiItems} from './ki-energy.mjs';
-import {allocateBagCells,bagOccupancy,fitsBag,isTallItem} from '../client/inventory-view.mjs';
+import {allocateBagCells,bagOccupancy,fitsBag,isTallItem,lowerCells} from '../client/inventory-view.mjs';
 // Internal helpers. Caller must authorize character and own the transaction.
 // The anchor stays stable while weapons, armour and training outfits reserve the square below it.
 export const defaultBagCapacity=6000;
-export const canSetInventoryUpgrade=definition=>definition?.stackable===false&&!['energia-ki','energia','materiał','uzytkowy','quest','chi','symbol','stroj','esencja','scouter','tytul'].includes(definition.slot);
+export const canSetInventoryUpgrade=definition=>definition?.stackable===false&&!['energia-ki','energia','materiał','uzytkowy','quest','chi','symbol','stroj','esencja','scouter','tytul','wedka'].includes(definition.slot);
 async function lockCharacter(c,id){
  const q=await c.query('SELECT id FROM characters WHERE id=$1 FOR UPDATE',[id]);
  if(!q.rowCount)throw Error('Character missing');
@@ -99,7 +99,7 @@ export function planRestack(rows,capacity=defaultBagCapacity){
   if(near===undefined){
    [group.cell]=allocateBagCells(used,tall,1,capacity);
    if(group.cell===undefined)throw Error('Inventory full');
-  }else{group.cell=page+near;used.add(group.cell);if(tall)used.add(group.cell+6);}
+  }else{group.cell=page+near;used.add(group.cell);for(const cell of lowerCells(group.cell,tall))used.add(cell);}
  }
  const moves=[],merges=[];
  for(const {members,total,cell} of ordered){

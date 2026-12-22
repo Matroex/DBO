@@ -25,6 +25,7 @@ export function validateEditableWorld(pack){
     if(kind==='dungeon'||p.encounterIds.some(id=>typeof id!=='string'||!id.startsWith(prefix)||!(kind==='boss'?id===prefix+'boss':/^[012]$/.test(id.slice((prefix+'mob:').length))&&id.startsWith(prefix+'mob:'))))throw Error('invalid_encounter_marker');
    }
   }
+  if(m.fishing!==undefined&&(!Array.isArray(m.fishing)||m.fishing.length>50||m.fishing.some(p=>!p||!isOnMap(p,m))))throw Error('invalid_encounter_marker');
   if(!Array.isArray(m.portals))throw Error('invalid_map_portals');
   const keys=new Set();
   for(const p of m.portals){

@@ -7,7 +7,7 @@ import {hasEffect,warehouseExtraId} from './premium-effects.mjs';
 import {changeWallet} from '../economy/wallet.mjs';
 import {consumeMaterials} from '../inventory/upgrade.mjs';
 import {isBound,grantItem,restackBag,stackKey,defaultBagCapacity} from '../inventory/repository.mjs';
-import {bagOccupancy,fitsBag,allocateBagCells,isTallItem} from '../client/inventory-view.mjs';
+import {bagOccupancy,fitsBag,allocateBagCells,isTallItem,lowerCells} from '../client/inventory-view.mjs';
 import {itemDefinitionView,itemTooltipView,loadItemViewRules} from '../inventory/item-view.mjs';
 import {describeBoxes} from './character-box.mjs';
 
@@ -100,7 +100,7 @@ export function capsuleLayout(rules,level,pages){
 async function capsuleView(c,characterId,rules,level,pages){
  const rows=await rowsIn(c,'capsule',characterId,characterId),layout=capsuleLayout(rules,level,pages);
  // Po zmniejszeniu slotów w kreatorze rzeczy spoza zakresu nadal da się wyjąć.
- const slots=Math.max(layout.slots,...rows.map(r=>r.cell+1+(isTallItem(r.definition.slot)?6:0)));
+ const slots=Math.max(layout.slots,...rows.map(r=>r.cell+1+6*((lowerCells(0,isTallItem(r.definition.slot))??[]).length)));
  return {slots,locked:layout.locked,items:await shown(c,rows)};
 }
 async function pay(c,characterId,price,expected,reason){
