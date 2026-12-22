@@ -1,0 +1,247 @@
+{
+  "public/content-studio.mjs": {
+    "no-empty": {
+      "count": 2
+    }
+  },
+  "public/creator-tools.mjs": {
+    "no-unused-vars": {
+      "count": 1
+    },
+    "preserve-caught-error": {
+      "count": 1
+    }
+  },
+  "public/fishing-panel.mjs": {
+    "no-empty": {
+      "count": 1
+    }
+  },
+  "public/forge-panel.mjs": {
+    "no-empty": {
+      "count": 1
+    }
+  },
+  "public/hunter-panel.mjs": {
+    "no-empty": {
+      "count": 1
+    }
+  },
+  "public/mark-panel.mjs": {
+    "no-empty": {
+      "count": 1
+    }
+  },
+  "public/play.mjs": {
+    "no-empty": {
+      "count": 15
+    },
+    "no-irregular-whitespace": {
+      "count": 1
+    },
+    "no-unused-vars": {
+      "count": 11
+    }
+  },
+  "public/power-tower-panel.mjs": {
+    "no-empty": {
+      "count": 1
+    }
+  },
+  "public/premium-shop.mjs": {
+    "no-empty": {
+      "count": 1
+    }
+  },
+  "public/smith.mjs": {
+    "no-empty": {
+      "count": 1
+    }
+  },
+  "public/storage-panel.mjs": {
+    "no-empty": {
+      "count": 3
+    }
+  },
+  "public/trader-panel.mjs": {
+    "no-empty": {
+      "count": 1
+    }
+  },
+  "public/world-editor-lab.mjs": {
+    "no-empty": {
+      "count": 1
+    }
+  },
+  "public/world-editor-renderer.mjs": {
+    "no-useless-assignment": {
+      "count": 1
+    }
+  },
+  "public/world-forms.mjs": {
+    "no-empty": {
+      "count": 3
+    }
+  },
+  "src/battle/tournament-enrollment.mjs": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/battle/tournament-http.mjs": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "src/battle/tournament-settlement.mjs": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/battle/world-editor-publication.mjs": {
+    "preserve-caught-error": {
+      "count": 3
+    }
+  },
+  "src/battle/world-gameplay-lock.mjs": {
+    "preserve-caught-error": {
+      "count": 1
+    }
+  },
+  "src/battle/world-worker-thread.mjs": {
+    "@typescript-eslint/no-misused-promises": {
+      "count": 1
+    }
+  },
+  "src/character/chat.mjs": {
+    "no-empty": {
+      "count": 1
+    }
+  },
+  "src/character/guild-create.mjs": {
+    "preserve-caught-error": {
+      "count": 1
+    }
+  },
+  "src/character/guild-wars.mjs": {
+    "preserve-caught-error": {
+      "count": 1
+    }
+  },
+  "src/character/mail.mjs": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "src/character/medals.mjs": {
+    "no-useless-assignment": {
+      "count": 1
+    }
+  },
+  "src/character/moderation.mjs": {
+    "preserve-caught-error": {
+      "count": 1
+    }
+  },
+  "src/character/rename.mjs": {
+    "preserve-caught-error": {
+      "count": 1
+    }
+  },
+  "src/character/technique-upgrade.mjs": {
+    "no-empty": {
+      "count": 1
+    }
+  },
+  "src/client/player-api.mjs": {
+    "no-empty": {
+      "count": 3
+    }
+  },
+  "src/content/custom-assets.mjs": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "src/content/studio-publication.mjs": {
+    "preserve-caught-error": {
+      "count": 1
+    }
+  },
+  "src/server.mjs": {
+    "@typescript-eslint/no-misused-promises": {
+      "count": 2
+    },
+    "no-empty": {
+      "count": 4
+    },
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/daily-db.integration.mjs": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/online-process-db.integration.mjs": {
+    "no-empty": {
+      "count": 1
+    }
+  },
+  "test/plan-combat-effects.test.mjs": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/power-tower.test.mjs": {
+    "no-constant-binary-expression": {
+      "count": 1
+    }
+  },
+  "test/pvp-war-db.integration.mjs": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/studio-runtime-db.integration.mjs": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/travel-arrival.test.mjs": {
+    "no-empty": {
+      "count": 1
+    }
+  },
+  "tools/generate-editor-placeholders.mjs": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "tools/legacy-activities.mjs": {
+    "no-empty": {
+      "count": 1
+    }
+  },
+  "tools/legacy-combat.mjs": {
+    "no-empty": {
+      "count": 1
+    }
+  },
+  "tools/legacy-world.mjs": {
+    "no-empty": {
+      "count": 2
+    }
+  },
+  "tools/load-test.mjs": {
+    "no-useless-assignment": {
+      "count": 1
+    }
+  },
+  "tools/sample-island.mjs": {
+    "no-undef": {
+      "count": 6
+    }
+  }
+}

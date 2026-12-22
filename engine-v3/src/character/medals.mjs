@@ -33,7 +33,9 @@ export async function characterMedals(c,characterId){
 }
 // Suma bonusów z medali (klucz bonusu → wartość) do ekwipunku postaci.
 export async function medalBonusTotals(c,characterId){
- const {rows}=await c.query('SELECT medal_id,tier FROM character_medals WHERE character_id=$1',[characterId]);
+ return medalTotals(c,(await c.query('SELECT medal_id,tier FROM character_medals WHERE character_id=$1',[characterId])).rows);
+}
+export async function medalTotals(c,rows){
  if(!rows.length)return {};
  const defs=new Map((await publishedMedals(c)).map(m=>[m.id,m]));const totals={};
  for(const r of rows){const m=defs.get(r.medal_id);if(m)totals[m.bonus]=(totals[m.bonus]??0)+m.tiers[r.tier-1].value;}

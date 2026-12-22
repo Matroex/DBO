@@ -1,4 +1,5 @@
 import {manualTowerView} from './manual-high-tower.mjs';
+import {revisionDefinitions} from '../content/content-cache.mjs';
 import {isParticleDrop,particleIdOf,loadParticleDefs} from '../character/particles.mjs';
 import {dungeonProgress} from './high-tower-dungeon.mjs';
 import {WORLD_CLOCK} from '../../dist/domain/world-clock.js';
@@ -29,8 +30,7 @@ export async function enrichWorldLoot(pool,row,status){
  const items=[...status?.pendingLoot??[],...status?.droppedLoot??[]];
  if(!pool||!items.length)return status;
  const ids=[...new Set(items.map(i=>i.definitionId))];
- const {rows}=await pool.query("SELECT definition_id,data FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=ANY($2::text[])",[row.revision_id,ids]);
- const defs=new Map(rows.map(r=>[r.definition_id,r.data]));
+ const defs=await revisionDefinitions(pool,row.revision_id,'item',ids);
  const particles=ids.some(isParticleDrop)?await loadParticleDefs(pool,row.revision_id):new Map();
  const describe=i=>{
   if(isParticleDrop(i.definitionId)){const p=particles.get(particleIdOf(i.definitionId));return {...i,name:p?.name??i.definitionId,image:p?.image??null,sellable:false,saleGold:'0',particle:true};}

@@ -57,9 +57,12 @@ Stan sprawdzisz poleceniem `docker compose -f compose.online.yaml ps backup` (lo
 Nie wykonano porównania całego UI ze starym silnikiem. Ten tryb nie zawiera jeszcze synchronicznych pojedynków PvP w czasie rzeczywistym. Nie wystawiaj publicznie przed weryfikacją uprawnień, kopii i map.
 
 ## Test obciążenia
+Po migracji, która zmienia opublikowaną treść w miejscu (jak 169 z wyłączonym triggerem), uruchom silnik od nowa: treść opublikowanych i archiwalnych rewizji trzyma w pamięci procesu (`src/content/content-cache.mjs`).
+
 Skrypt `tools/load-test.mjs` zakłada wirtualnych graczy, więc **uruchamiaj go tylko na lokalnej kopii** (adres inny niż localhost jest odrzucany). Wynik z 2026-12-09 na silniku z 2 CPU: do 50 graczy p95 poniżej 0,25 s, 100 graczy ok. 0,5 s, 200 graczy 2–3 s; silnik Node ma jeden wątek.
 1. Kopia: `docker compose -p lt -f compose.online.yaml -f lt.override.yaml up -d --wait postgres`, gdzie `lt.override.yaml` dodaje silnikowi `ports: ["127.0.0.1:3010:3000"]` i limity `cpus`. Odtwórz do niej kopię bazy (`pg_restore`), potem `up -d --build --wait engine`. Potrzebne zmienne `POSTGRES_PASSWORD` i `DBO_PUBLIC_HOST=localhost`.
 2. Test: `node tools/load-test.mjs 25,50,100,200 45` (opcjonalnie `DBO_LOAD_CONTAINERS="lt-engine-1 lt-postgres-1"` pokaże zużycie).
+   Walki: `DBO_LOAD_FIGHT=forest:mob:0 DBO_LOAD_DB=lt-postgres-1 node tools/load-test.mjs 50,100,200,300 60` (poziomy to liczba walczących). Co piąty nie odpytuje walki, więc liczy ją worker (`DBO_LOAD_IDLE`, domyślnie 0.2). Skrypt przez `DBO_LOAD_DB` ustawia swoje postacie przy mobach i daje im wytrzymałość; `DBO_LOAD_WARMUP` to sekundy rozgrzewki przed pomiarem (domyślnie 30).
 3. Sprzątanie: `docker compose -p lt -f compose.online.yaml down -v --rmi local`.
 
 ## Dodawanie własnej grafiki

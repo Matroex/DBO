@@ -21,12 +21,12 @@ const special=['doubleWinPct','enemyCurrentHpPct','enemyDefensePct','drainBonusH
 const r={normalCritPct:120,techniqueCritPct:200,dodgeThreshold:1000000,speedPerDodgePct:10000,techniqueArmorPct:20,minimumDamagePct:10,armorDivisor:2};
 const t={kiAttackFactor:1,intelligenceReductionFactor:1,maxIntelligenceReduction:.5,cooldownRounds:13};
 const stats={strength:200,endurance:100,intelligence:100,ki:100,speed:100};
-const snapshot=async(ids=[],mode='pvp',values=stats)=>loadPlayerSnapshot({async query(s){
- if(s.includes('FROM characters WHERE'))return {rows:[{race_id:'saiyan',level:500}]};
- if(s.includes('FROM character_stats'))return {rows:Object.entries(values).map(([stat_id,value])=>({stat_id,value}))};
- if(s.includes("kind='combat_rules' AND definition_id IN"))return {rows:Object.entries(rules).map(([definition_id,data])=>({definition_id,data}))};
- if(s.includes('FROM inventory_items'))return {rows:ids.map(short=>{const definition_id='pvp-myth-'+short;return {definition_id,quality_id:'common',upgrade_level:0,attributes:{},data:defs.get(definition_id)};})};
- return {rows:[]};
+const snapshot=async(ids=[],mode='pvp',values=stats)=>loadPlayerSnapshot({async query(s,params){
+ const worn=ids.map(short=>'pvp-myth-'+short);
+ if(s.includes('FROM characters c WHERE'))return {rows:[{race_id:'saiyan',level:500,stats:values,worn:['main','pvp'].flatMap(set=>worn.map((definition_id,i)=>({equipment_slot:set+':'+i,definition_id,quality_id:'common',upgrade_level:0,attributes:{}})))}]};
+ if(s.includes('FROM content_revisions'))return {rows:[]};
+ const [,kind,wanted]=params,data=kind==='item'?Object.fromEntries(worn.map(id=>[id,defs.get(id)])):rules;
+ return {rows:wanted.filter(id=>data[id]).map(id=>({definition_id:id,data:data[id]}))};
 }},'hero','rev',{mode});
 test('61 przedmiotów, pięć ras, tylko PvP, progi poziomu i jakość bez aktywnej receptury',async()=>{
  assert.equal(defs.size,61);
