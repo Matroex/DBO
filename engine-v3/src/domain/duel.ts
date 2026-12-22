@@ -2,7 +2,8 @@ import type {CombatRules} from './combat.js';
 import type {TechniqueRules} from './techniques.js';
 import {resolveTurn,legacyActiveSkillRules,validateActiveSkillRules,type ActiveSkillRules,type Fighter,type Move,type TurnEvent} from './turn.js';
 export interface DuelRules {maxRounds:number}
-export interface DuelParticipant {fighter:Fighter;moves:readonly Move[];enemyStatsReductionPct:number}
+interface Opening {attributes:number[];all:number;best:number;attack:number;armor:number;hp:number;ki:number}
+export interface DuelParticipant {opening?:Opening;fighter:Fighter;moves:readonly Move[];enemyStatsReductionPct:number}
 const vitals=(fighter:Fighter)=>({hp:fighter.hp,ki:fighter.ki});
 type DuelVitals={player:ReturnType<typeof vitals>;enemy:ReturnType<typeof vitals>};
 export interface DuelLog {round:number;side:'player'|'enemy';events:TurnEvent[];vitals:DuelVitals}
@@ -16,10 +17,25 @@ function weaken(f:Fighter,pct:number):Fighter{
  const scale=1-Math.min(100,Math.max(0,pct))/100;
  return {...f,...(typeof f.power==='number'&&Number.isFinite(f.power)?{power:f.power*scale}:{}),speed:f.speed*scale,attack:f.attack*scale,armor:f.armor*scale,intelligence:f.intelligence*scale,kiStat:f.kiStat*scale,lastTechniqueRound:{...f.lastTechniqueRound}};
 }
+function startFighter(side:DuelParticipant,mode:string,random:()=>number){
+ const o=side.opening,f=side.fighter;
+ if(mode!=='pvp'||!o)return f;
+ const all=o.all>0&&random()*100<o.all;
+ if(!all&&!(o.best>0&&random()*100<o.best))return f;
+ const highest=Math.max(...o.attributes);
+ const tied=o.attributes.flatMap((v,i)=>v===highest?[i]:[]);
+ const index=tied[!all&&tied.length>1?Math.floor(random()*tied.length):0];
+ const double=(i:number)=>all||i===index;
+ return {...f,power:o.attributes.reduce((n,v,i)=>n+v*(double(i)?2:1),0),
+  attack:double(0)?o.attack:f.attack,speed:double(1)?2*f.speed:f.speed,
+  armor:double(2)?o.armor:f.armor,hp:double(2)?o.hp:f.hp,
+  intelligence:double(3)?2*f.intelligence:f.intelligence,
+  kiStat:double(4)?2*f.kiStat:f.kiStat,ki:double(4)?o.ki:f.ki};
+}
 export function simulateDuel(r:CombatRules,t:TechniqueRules,rules:DuelRules,player:DuelParticipant,enemy:DuelParticipant,mode:'pvm'|'pvp',random:()=>number,active:ActiveSkillRules=legacyActiveSkillRules){
  active=validateActiveSkillRules(active);
  const maxRounds=validateDuelRules(rules).maxRounds;
- let p=weaken(player.fighter,enemy.enemyStatsReductionPct),e=weaken(enemy.fighter,player.enemyStatsReductionPct);
+ let p=weaken(startFighter(player,mode,random),enemy.enemyStatsReductionPct),e=weaken(startFighter(enemy,mode,random),player.enemyStatsReductionPct);
  const order:('player'|'enemy')[]=p.speed>=e.speed?['player','enemy']:['enemy','player'];
  const log:DuelLog[]=[];
  const frame=():DuelVitals=>({player:vitals(p),enemy:vitals(e)});

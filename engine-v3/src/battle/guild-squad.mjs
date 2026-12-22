@@ -19,13 +19,15 @@ const power=s=>attributeKeys.reduce((sum,k)=>sum+(Number(s.attributes[k])||0),0)
 export async function loadSquad(c,characterIds,revisionId,mode='pvp'){
  if(!characterIds.length)throw Error('empty_squad');
  const members=[];
- for(const id of characterIds)members.push({id,snapshot:await loadPlayerSnapshot(c,id,revisionId,{mode})});
+ for(const id of characterIds)members.push({id,snapshot:await loadPlayerSnapshot(c,id,revisionId,{mode,squad:true})});
  members.sort((a,b)=>power(b.snapshot)-power(a.snapshot)||(a.id<b.id?-1:1));
  const lead=members[0],sum=pick=>members.reduce((total,m)=>total+(Number(pick(m.snapshot))||0),0);
  const snapshot={...structuredClone(lead.snapshot),
   attributes:Object.fromEntries(attributeKeys.map(k=>[k,sum(s=>s.attributes[k])])),
   attack:{min:sum(s=>s.attack?.min),max:sum(s=>s.attack?.max)},
   competitiveAttack:sum(s=>s.competitiveAttack),armor:sum(s=>s.armor),maxHp:sum(s=>s.maxHp),maxKi:sum(s=>s.maxKi)};
+ // The leader's proc must never replace the squad's totals with one player's stats.
+ if(snapshot.doubled)for(const k of ['competitiveAttack','armor','maxHp','maxKi'])snapshot.doubled[k]=sum(s=>s.doubled[k]);
  return {leadId:lead.id,snapshot,size:members.length};
 }
 const movesOf=async(c,squad,revisionId,mode='pvp')=>loadDuelTechniqueMoves(c,squad.leadId,revisionId,await loadCombatLayoutMoves(c,squad.leadId,revisionId,mode==='pvm'?'story':'pvp'));

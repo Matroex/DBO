@@ -670,7 +670,7 @@ function loadItems(){
 }
 function renderItemQualities(){
  const host=el('editItemQualities');host.replaceChildren();
- const names=itemWorking?.slot==='energia-ki'?{dormant:'Uśpiony',...itemQualityNames,mythic:'Mityczny'}:itemQualityNames;
+ const names=itemWorking?.slot==='energia-ki'?{dormant:'Uśpiony',...itemQualityNames,mythic:'Mityczny'}:itemWorking?.qualityIds?.includes('mythic')?{...itemQualityNames,mythic:'Mityczny'}:itemQualityNames;
  const qs=itemWorking?.qualityIds??[],original=itemOriginal()?.data.qualityIds??[];
  for(const [key,name] of Object.entries(names)){
   const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.checked=qs.includes(key);

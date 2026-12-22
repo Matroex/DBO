@@ -1,6 +1,9 @@
 // Bonusy przedmiotu: wspólne nazwy dla dymka i kreatora.
 // Klucza spoza tej tabeli gra nie czyta, więc dymek go nie pokazuje.
 const pct={
+ mythKiPct:'KI',doubleAttackPct:'Szansa na dodatkowy atak podstawowy',doubleStrongestPct:'Szansa na podwojenie najsilniejszej statystyki na początku walki',
+ kiPiercePct:'Przebicie KI',destructionPct:'Szansa na zniszczenie (−10% obrażeń wroga do końca walki)',angelDodgePct:'Szansa na anielski unik (2 tury)',
+ doubleAllPct:'Szansa na podwojenie wszystkich statystyk na początku walki',bleedResistance:'Odporność na krwawienie',techniqueCriticalReductionPct:'Redukcja obrażeń krytycznych technik',
  allStatsPct:'Wszystkie statystyki',strengthPct:'Siła',speedPct:'Szybkość',endurancePct:'Wytrzymałość',intelligencePct:'Inteligencja',kiPct:'KI',
  maxHpPct:'Maksymalne HP',maxKiPct:'Maksymalne KI',hpRegenPct:'Regeneracja HP',kiRegenPct:'Regeneracja KI',
  attackValuePct:'Wartość ataku',pvmAttackPct:'Wartość ataku PvM, bossowie i fabuła',techniqueValuePct:'Wartość ataku technik',techniqueDamageBonusPct:'Obrażenia technik',techniqueBasePct:'Bazowy atak technik',
@@ -75,7 +78,7 @@ export function baseBonusLines(stats,format,{skip=[]}={}){
   if(!d||!value||used.has(key))continue;
   // Para ataku: druga liczba to wartość w PvP, jak w bonusie z planów.
   if(key==='attackPair'||key==='essenceAttackPair'){lines.push('Wartość ataku (PvM–PvP) +'+format(value)+'–'+format(key==='attackPair'?Math.ceil(value/2):value));continue;}
-  lines.push(d[0]+' '+((value<0)!==minus.has(canonical(key))?'−':'+')+format(Math.abs(value))+d[1]);
+  lines.push(d[0]+' '+((value<0)!==minus.has(canonical(key))?'−':'+')+(d[1]==='%'&&!Number.isInteger(value)?Math.abs(value).toLocaleString('pl-PL'):format(Math.abs(value)))+d[1]);
  }
  return lines;
 }

@@ -14,7 +14,7 @@ export function buildDuelParticipant(p,opponent,moves,{mode='pvp'}={}){
  const b=p.bonuses,ob=opponent.bonuses,ownRace=raceKey(p.character.race_id),otherRace=raceKey(opponent.character.race_id);
  const hit=technique=>({attack:0,armor:0,attackerSpeed:0,defenderSpeed:0,technique,penetrationPct:Math.max(0,b.armorPenetration-gear(opponent,'armorBoostPct')),
  criticalChancePct:Math.max(0,(technique?b.techniqueCritChance:b.critChance)-gear(opponent,technique?'techCritChanceReduction':'critChanceReduction')),criticalBonusPct:technique?b.techniqueCritDamage:b.critDamage,
- criticalReductionPct:ob.criticalDamageReduction,averageDamagePct:gear(p,technique?'averageTechniqueDamagePct':'averageDamagePct')+(technique?0:p.guild.damagePct??0),
+ criticalReductionPct:ob.criticalDamageReduction+(technique&&mode==='pvp'?gear(opponent,'techniqueCriticalReductionPct'):0),averageDamagePct:gear(p,technique?'averageTechniqueDamagePct':'averageDamagePct')+(technique?0:p.guild.damagePct??0),
  outgoingRacePct:otherRace?gear(p,'raceDamage_'+otherRace)+gear(p,'allRaceDamagePct'):0,incomingRacePct:(ownRace?gear(opponent,'raceReduction_'+ownRace):0)+gear(opponent,'damageReductionPct')+(gear(p,'weaponWhipSwordStaff')>0?gear(opponent,'weaponReduction'):0),
  extraTechniqueReductionPct:technique?gear(opponent,'extraTechniqueReductionPct'):0,
  techniqueReductionPct:gear(opponent,'techniqueReductionPct')+gear(opponent,'enemyTechniqueAttackReductionPct'),intelligenceReduction:0,guardReduction:0});
@@ -22,8 +22,12 @@ export function buildDuelParticipant(p,opponent,moves,{mode='pvp'}={}){
  const power=attributes.every(Number.isFinite)?attributes.reduce((sum,value)=>sum+value,0):null;
  const attack=(mode==='pvp'?p.competitiveAttack:p.attack.min)*(1-Math.min(100,gear(opponent,'enemyAttackReductionPct'))/100);
  if(!Number.isFinite(attack)||attack<0)throw Error('invalid_duel_attack');
- return {moves,enemyStatsReductionPct:gear(p,'enemyStatsReductionPct'),fighter:{
- power, hp:p.maxHp,ki:p.maxKi,attack:attack*weak('Strength'),armor:p.armor*weak('Endurance'),speed:p.attributes.speed*weak('Speed'),intelligence:p.attributes.intelligence*weak('Intelligence'),kiStat:p.attributes.ki*weak('Ki'),
+ const special=mode==='pvp'?Object.fromEntries(['doubleAttackPct','kiPiercePct','destructionPct','angelDodgePct','bleedResistance'].map(k=>[k,gear(p,k)]).filter(([,n])=>n>0)):{};
+ const opening=mode==='pvp'&&p.doubled&&(gear(p,'doubleAllPct')||gear(p,'doubleStrongestPct'))?{attributes,all:gear(p,'doubleAllPct'),best:gear(p,'doubleStrongestPct'),
+  attack:p.doubled.competitiveAttack*(1-Math.min(100,gear(opponent,'enemyAttackReductionPct'))/100)*weak('Strength'),
+  armor:p.doubled.armor*weak('Endurance'),hp:p.doubled.maxHp,ki:p.doubled.maxKi}:null;
+ return {moves,...opening&&{opening},enemyStatsReductionPct:gear(p,'enemyStatsReductionPct'),fighter:{
+ ...special,power, hp:p.maxHp,ki:p.maxKi,attack:attack*weak('Strength'),armor:p.armor*weak('Endurance'),speed:p.attributes.speed*weak('Speed'),intelligence:p.attributes.intelligence*weak('Intelligence'),kiStat:p.attributes.ki*weak('Ki'),
  ...resolveTechniqueBonuses(p),
  normal:hit(false),technique:hit(true),bleedChancePct:b.bleedChance??0,stunChancePct:b.stunChance,stunResistancePct:b.stunResistance,
  bleedTurns:0,bleedDamage:0,stunTurns:0,guardTurns:0,guardReduction:0,lastTechniqueRound:{}

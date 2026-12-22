@@ -22,6 +22,11 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-22 — ChatGPT — 37 uniwersalnych przedmiotów PvP
+- codex/myth37, commit z tym wpisem. Migracja 186 dodaje 8 zestawów i grafiki, jakość od pospolitej do mitycznej, również obsługa mitycznej dla 8 istniejących broni uniwersalnych. Bez dropu i bez receptury awansu na mityczny (decyzja właściciela).
+- Zwykłe ulepszanie jak PvP, osobne materiały. Mityczny ×2,5, siedem specjalnych efektów bez mnożnika jakości. Losowanie na starcie pojedynku oraz w turach PvP, zmiany podglądów i opisów.
+- Testy 708/708, w tym 37 × 5 ras, poziomy, sześć jakości, PvM i walka. Do ustalenia sposób pozyskania i ostatnia receptura jakości.
+
 ## 2026-12-22 — ChatGPT — korekta Butów Kowalskich
 - codex/myth37, commit z tym wpisem. Przyrost do +10 bez zmian, dalej co 10 poziomów. Tylko legendarne pvp-70-buty mają dla upgradeChancePct mnożnik 1,6 i zaokrąglenie wyniku w dół.
 - item-scaling.ts, smith-boots.test.mjs. Sprawdzone 47/47 testów, 5 jakości, bez zmian globalnych kar i bez migracji.

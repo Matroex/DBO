@@ -52,15 +52,17 @@ export function validateGrowth(input:unknown):ItemGrowth|undefined{
  return out;
 }
 export function isEndlessEquipment(id:string){return id.startsWith('pvp-')||id.startsWith('royal-500-')||id.startsWith('earth-500-');}
+const specialPvp=new Set(['doubleAttackPct','doubleStrongestPct','kiPiercePct','destructionPct','angelDodgePct','doubleAllPct','enemyStatsReductionPct']);
 export function scaleItem(r:ItemScalingRules,base:BonusMap,quality:number,level:number,equippable:boolean,upgradeEligible:boolean,inheritance:BonusMap={},endless=false,growth?:ItemGrowth,definitionId?:string):BonusMap{
- if(!Number.isInteger(quality)||quality<0||quality>=r.qualityMultipliers.length||!Number.isInteger(level)||level<0||level>(endless?2147483647:r.maxUpgrade))throw Error('Invalid item grade');
+ if(!Number.isInteger(quality)||quality<0||quality>5||(quality===5&&!endless)||!Number.isInteger(level)||level<0||level>(endless?2147483647:r.maxUpgrade))throw Error('Invalid item grade');
  const values={...validateBonusMap(base)};
  for(const [key,value] of Object.entries(validateBonusMap(inheritance)))if((flat.has(key)||percent.has(key))&&value>0)values[key]=(values[key]??0)+value;
- const multiplier=equippable?(r.qualityMultipliers[quality]??1):1;
+ const multiplier=equippable?(quality===5?2.5:r.qualityMultipliers[quality]??1):1;
  if(!(equippable&&multiplier>1)&&!(level>0&&upgradeEligible))return values;
  const round=(n:number)=>multiplier===1?n:Math.round(n*multiplier*100)/100;
  for(const [key,value] of Object.entries(values)){
- const rule=percent.has(key)||explicitGrowth.has(key)?(growth?.keys?.[key]??growth?.default):undefined;
+ const mythSet=definitionId?.startsWith('pvp-myth-');
+ const rule=mythSet||percent.has(key)||explicitGrowth.has(key)?(growth?.keys?.[key]??growth?.default):undefined;
  // Stały przyrost na poziom działa też od wartości ujemnej (np. -10% ruchu maleje do 0% i dalej rośnie).
  if(rule?.perLevel!==undefined){
   // Buty Kowalskie rosną na +1…+10, potem na +20, +30 itd.
@@ -68,6 +70,7 @@ export function scaleItem(r:ItemScalingRules,base:BonusMap,quality:number,level:
   const steps=smithBoots&&level>10
    ?10+Math.floor((level-10)/10):level;
   const grown=value+rule.perLevel*steps;
+  if(mythSet&&specialPvp.has(key)){values[key]=grown;continue;}
   // Tylko legendarne Buty Kowalskie: ×1,6 zamiast ×2, pełne punkty procentowe.
   values[key]=smithBoots&&equippable&&quality===4?Math.floor(grown*8/5):grown>0?round(grown):grown;
   continue;

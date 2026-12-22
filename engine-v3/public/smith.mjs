@@ -46,8 +46,8 @@ const errors = {
   operation_conflict: 'Identyfikator operacji został już użyty dla innej próby.',
   rate_limited: 'Odczekaj minutę przed następną próbą logowania.'
 };
-const qualityNames = {common:'Pospolity',uncommon:'Zwyczajny',rare:'Rzadki',epic:'Epicki',legendary:'Legendarny'};
-const qualityOrder = ['common','uncommon','rare','epic','legendary'];
+const qualityNames = {common:'Pospolity',uncommon:'Zwyczajny',rare:'Rzadki',epic:'Epicki',legendary:'Legendarny',mythic:'Mityczny'};
+const qualityOrder = ['common','uncommon','rare','epic','legendary','mythic'];
 const craftTypeNames = {chi:'Chi',symbol:'Symbol',stroj:'Strój treningowy',esencja:'Esencja',scouter:'Scouter',bron:'Broń',opaska:'Opaska',kolczyki:'Kolczyki',naszyjnik:'Naszyjnik',zbroja:'Zbroja',rekawice:'Rękawice',pas:'Pas',pierscien:'Pierścień',buty:'Buty',energia:'Energia Ki'};
 const raceNames = {saiyan:'Saiyan',human:'Ziemianin',earthling:'Ziemianin',namekian:'Nameczanin',majin:'Majin',frost:'Demon Mrozu'};
 
@@ -94,7 +94,7 @@ function statRows(current,next,rowClass){
     if(!obj)return '—';
     if(unit==='range')return '+'+displayNumber(num(obj,keys[0]))+'–'+displayNumber(num(obj,keys[1]));
     const key=keys.find(k=>num(current,k)!==0||num(next,k)!==0)||keys[0];
-    return (num(obj,key)>=0?'+':'')+displayNumber(num(obj,key))+(unit==='%'?'%':'');
+    return (num(obj,key)>=0?'+':'')+(unit==='%'?num(obj,key).toLocaleString('pl-PL')+'%':displayNumber(num(obj,key)));
   };
   const rows=[];
   for(const [label,keys,unit] of statDefs){

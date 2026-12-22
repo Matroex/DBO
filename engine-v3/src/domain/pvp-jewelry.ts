@@ -1,3 +1,4 @@
+import {mythicMaterials} from './mythic-materials.js';
 import {weaponMaterials} from './pvp-weapons.js';
 import {bootMaterials} from './pvp-boots.js';
 import {gearMaterials} from './pvp-gear.js';
@@ -30,7 +31,7 @@ export function pvpChance(step:number,bonus:number){
  return Math.max(0,Math.min(100,base+bonus));
 }
 export function jewelryCost(id:string,step:number){
- const gear=Object.hasOwn(gearMaterials,id)?gearMaterials[id]:Object.hasOwn(bootMaterials,id)?bootMaterials[id]:Object.hasOwn(weaponMaterials,id)?weaponMaterials[id]:undefined;
+ const gear=Object.hasOwn(mythicMaterials,id)?mythicMaterials[id]:Object.hasOwn(gearMaterials,id)?gearMaterials[id]:Object.hasOwn(bootMaterials,id)?bootMaterials[id]:Object.hasOwn(weaponMaterials,id)?weaponMaterials[id]:undefined;
  if(!gear&&!Object.hasOwn(jewelryMaterials,id))return null;
  const pair=(step-5)*2;
  const ingredients=gear?(step<5?[]:step<9?gear.slice(pair,pair+2):gear.slice(8)):jewelryMaterials[id]!.slice(0,step<5?0:step<9?2:3);

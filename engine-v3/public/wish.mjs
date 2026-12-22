@@ -2,6 +2,15 @@
 // Używane w Ekwipunku oraz w ramce kowala (Ulepszanie i Kowalstwo), dlatego styl wstrzykuje samo.
 export const WISH_ID='smocze-zyczenie';
 export const statDefs = [
+  ...Object.entries({strengthPct:'Siła',speedPct:'Szybkość',intelligencePct:'Inteligencja',mythKiPct:'KI',
+    averageDamagePct:'Średnie obrażenia',averageTechniqueDamagePct:'Średnie obrażenia technik',enemyStatsReductionPct:'Redukcja statystyk przeciwnika',
+    techniqueReductionPct:'Redukcja obrażeń technik',techniqueCriticalReductionPct:'Redukcja krytycznych obrażeń technik',bleedResistance:'Odporność na krwawienie',
+    doubleAttackPct:'Szansa na podwójny atak',doubleStrongestPct:'Podwojenie najsilniejszej statystyki',doubleAllPct:'Podwojenie wszystkich statystyk',
+    kiPiercePct:'Przebicie KI',angelDodgePct:'Anielski unik',destructionPct:'Wywołanie zniszczenia'
+  }).map(([key,label])=>[label,[key],'%']),
+  ...Object.entries({earthling:'Ziemianin',saiyan:'Saiyan',namekian:'Nameczanin',majin:'Majin',frostDemon:'Demon Mrozu'}).flatMap(([key,race])=>[
+    ['Odporność · '+race,['raceReduction_'+key],'%'],['Silny przeciwko · '+race,['raceDamage_'+key],'%']
+  ]),
   ['Wytrzymałość',['endurancePct'],'%'],
   ['Wartość ataku technik',['techniqueValuePct'],'%'],
   ['Dodatkowa redukcja obrażeń technik',['extraTechniqueReductionPct'],'%'],

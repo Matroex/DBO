@@ -125,7 +125,7 @@ function previewStats(scaling,source,row,quality,kind,quote,definitions){
 function itemQuality(source,row,scaling){
  if(source?.stackable!==false||typeof source.slot!=='string'||!Array.isArray(source.qualityIds))return -1;
  const quality=source.qualityIds.includes(row.quality_id)?qualityRecipeTier(row.quality_id):-1;
- return quality<scaling.qualityMultipliers.length?quality:-1;
+ return (quality<scaling.qualityMultipliers.length||(quality===5&&source.category==='pvp'))?quality:-1;
 }
 const quoteKey=(revision,row,quote)=>createHash('sha256')
  .update(JSON.stringify([revision.id,row.definition_id,row.quality_id,row.upgrade_level,quote])).digest('hex');
@@ -195,7 +195,7 @@ export async function upgradeBagItem(pool,{accountId,characterId,itemId,operatio
   const {quote,success,item}=outcome;
   if(expectedQuote!==undefined&&expectedQuote!==quoteKey(revision,row,quote))throw Error('Upgrade item changed');
   const target=definitions.get(item.definitionId);
-  const qualityId=['common','uncommon','rare','epic','legendary'][item.quality];
+  const qualityId=['common','uncommon','rare','epic','legendary','mythic'][item.quality];
   if(target?.stackable!==false||!target.qualityIds?.includes(qualityId)||item.level>2147483647)throw Error('Invalid upgrade result');
   if(quote.gold){
    const debit=await changeWallet(db,{characterId,currencyId:quote.currency??'gold',delta:-BigInt(quote.gold),operationId,

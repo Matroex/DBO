@@ -20,7 +20,7 @@ export function characterBonus(sources:readonly BonusMap[],items:readonly BonusM
  return base+sumEquipment(items,aliases);
 }
 export function planAttributeMultiplier(items:readonly BonusMap[],key:'strength'|'speed'|'endurance'|'intelligence'|'ki'){
- return 1+(sumEquipment(items,['allStatsPct'])+sumEquipment(items,[key+'Pct']))/100;
+ return 1+(sumEquipment(items,['allStatsPct'])+sumEquipment(items,[key+'Pct'])+(key==='ki'?sumEquipment(items,['mythKiPct']):0))/100;
 }
 export function combatBonuses(sources:readonly BonusMap[],items:readonly BonusMap[],skills:{critDamage:number;techCritChance:number;techCritDamage:number}){
  const value=(...keys:string[])=>characterBonus(sources,items,keys);
