@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-22 — Claude — system znaków [35]
+- Gałąź: task/znaki-35 (od lokalnej Enginev3 4c5672a), niewypchnięta i niescalona.
+- Zrobione: 3 sloty znaków w broni, zbroi, pasie i butach (16 rodzajów, +0…+5), wkładanie przeciąganiem (50%, porażka = zniszczony znak), Oczyszczacz, Zaciągnięcie energii, Szczątki i Sakwa znaków, NPC „Mistrz Znaków”, panel w kreatorze, tooltip. Grafiki to zaślepki `assets/items/znak-*.png` itd. (do podmiany).
+- Pliki: engine-v3/src/{client/marks,content/mark-rules,inventory/marks,character/mark-trader}.mjs, public/{mark-panel,mark-form}.mjs, migrations/188_item_marks.sql + miejsca wpięcia.
+- Sprawdzone: testy jednostkowe i integracyjne w Dockerze, migracja na kopii lokalnej bazy, gra i kreator w przeglądarce na koncie testowym (na kopii).
+- Zostało / uwagi: po migracji trzeba postawić Mistrza Znaków na mapie i opublikować. Domyślne ceny narzędzi (po 1 000 000 zł) i szanse Sakwy do ustawienia w kreatorze. Scalając z łowieniem: `187_fishing.sql` przepisuje listę akcji w `character_item_operation_receipts` bez 'mark' i 'mark_trade' — dopisać je tam, bo 188 wgrane przed 187 przestałoby działać.
+
 ## 2026-12-22 — Claude — turnieje: podsumowanie, podgląd walk i historia [30]
 - Gałąź: task/turnieje-walki-30 (od Enginev3), niewypchnięta i niescalona.
 - Zrobione: „Zobacz walkę” przy każdym meczu (okno jak na arenie, także NPC i stare wyniki), podsumowanie ze zwycięzcą, avatarem, nagrodą i własnym wynikiem, zwijane etapy bez 32 pozycji startowych, drabinka z „Historii uczestnictwa” (GET …/tournament/results/:id, tylko dla uczestnika). Nowe wyniki zapisują `start` meczu.

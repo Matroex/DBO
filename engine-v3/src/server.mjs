@@ -135,6 +135,7 @@ const playerAssets=new Map([
  ['/storage-rules.mjs',['../src/content/storage-rules.mjs','text/javascript; charset=utf-8']],
  ['/marks.mjs',['../src/client/marks.mjs','text/javascript; charset=utf-8']],
  ['/mark-rules.mjs',['../src/content/mark-rules.mjs','text/javascript; charset=utf-8']],
+ ['/client/marks.mjs',['../src/client/marks.mjs','text/javascript; charset=utf-8']],
  ['/mark-panel.mjs',['mark-panel.mjs','text/javascript; charset=utf-8']],
  ['/hunter-rules.mjs',['../src/content/hunter-rules.mjs','text/javascript; charset=utf-8']],
  ['/forge-rules.mjs',['../src/content/forge-rules.mjs','text/javascript; charset=utf-8']],
