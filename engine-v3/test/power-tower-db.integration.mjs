@@ -9,6 +9,7 @@ import {publishRevision} from './helpers/publish-revision.mjs';
 
 test('power tower: offline climb, Zenkai once per floor, reset, rewards and loot',async()=>{
  const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ let restore;
  try{
   const account=async()=>(await pool.query('INSERT INTO accounts(login,password_hash) VALUES($1,$2) RETURNING id',['tower_'+randomUUID(),'test'])).rows[0].id;
   const owner=await account(),other=await account();
@@ -22,6 +23,7 @@ test('power tower: offline climb, Zenkai once per floor, reset, rewards and loot
   await pool.query("UPDATE content_definitions SET data=jsonb_set(data,'{rewards}',$2::jsonb) WHERE revision_id=$1 AND kind='combat_rules' AND definition_id='power_tower'",[published,JSON.stringify([{floor:2,gold:50,zeni:200,items:[{itemId:'zen-bean-red',quantity:3}]}])]);
   await pool.query("UPDATE content_definitions SET data=data||'{\"sellable\":true,\"sell\":10}'::jsonb WHERE revision_id=$1 AND kind='item' AND definition_id='zen-bean-red'",[published]);
   await publishRevision(pool,old,published);
+  restore=()=>publishRevision(pool,published,old);
   const vitals=async()=>(await pool.query('SELECT * FROM character_current_vitals WHERE character_id=$1',[id])).rows;
   const before=await vitals();
   await assert.rejects(tower.view(other,id),/not_found/);
@@ -70,5 +72,5 @@ test('power tower: offline climb, Zenkai once per floor, reset, rewards and loot
   await pool.query("UPDATE wallets SET balance=0 WHERE character_id=$1 AND currency_id='zeni'",[id]);
   await assert.rejects(tower.reset(owner,id),/Insufficient funds/);
   assert.equal((await tower.view(owner,id)).floor,1);
- }finally{await pool.end();}
+ }finally{try{await restore?.();}finally{await pool.end();}}
 });
