@@ -159,13 +159,16 @@ const dayKey=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Warsaw'});
 const count=(map,key,value)=>{const old=map.get(key);if(old)old.amount++;else map.set(key,{...value,amount:1});};
 export async function flushKillBatch(c,row,batch){
  const characterId=row.character_id;
- if(batch.points>0n)await changeDashboardMetric(c,{characterId,metric:'battlePoints',delta:batch.points,operationId:randomUUID()});
+ // Zwracamy to, co się zmieniło: klient pobiera po rozliczeniu tylko te zasoby.
+ const battlePoints=batch.points>0n?(await changeDashboardMetric(c,{characterId,metric:'battlePoints',delta:batch.points,operationId:randomUUID()})).value:null;
+ let quests=0;
  for(const d of batch.daily.values())await recordDailyActivity(c,{characterId,kind:d.kind,at:d.at,amount:d.amount});
  for(const h of batch.hunter.values())await recordHunterProgress(c,{characterId,type:h.type,target:h.target,at:h.at,amount:h.amount});
- for(const q of batch.quest.values())await recordQuestKill(c,{characterId,...q});
+ for(const q of batch.quest.values())quests+=await recordQuestKill(c,{characterId,...q});
  const {exp,points,boss}=batch.hq;
  if(exp>0n||points||boss)await c.query('UPDATE guilds g SET guild_exp=guild_exp+$2,guild_points=guild_points+$3,boss_points=boss_points+$4 FROM guild_members m WHERE m.character_id=$1 AND g.id=m.guild_id',[characterId,exp.toString(),points,boss]);
- await collectOrbProgress(c,characterId,{guild:Number(exp)});
+ const orb=await collectOrbProgress(c,characterId,{guild:Number(exp)});
+ return {battlePoints,quests,orb};
 }
 const snapshot=async(c,row,batch)=>batch?batch.player??=await loadPlayerSnapshot(c,row.character_id,row.revision_id):loadPlayerSnapshot(c,row.character_id,row.revision_id);
 // W kwaterze postać dostaje 1/100 EXP, resztę gildia. Za członka gildii 1 punkt gildyjny, za bossa 5 punktów bossa.

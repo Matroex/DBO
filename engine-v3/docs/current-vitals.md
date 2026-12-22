@@ -1,1 +1,0 @@
-World battle start and settlement persist current HP and KI in the same transaction as the battle state. Starting a new fight restores full HP when the previous fight left the character at zero. Positive HP and remaining KI carry over, capped at the current maxima. Returning to a running fight continues from its saved state, including damage taken before logout.

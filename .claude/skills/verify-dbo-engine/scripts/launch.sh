@@ -22,7 +22,7 @@ for i in $(seq 60); do
 done
 
 cd "$ENGINE"
-npm install --ignore-scripts --no-audit --no-fund --package-lock=false
+npm ci --ignore-scripts --no-audit --no-fund
 npm run build
 # Healthy can still mean the image's init server (socket only); retry until TCP migrations succeed.
 for i in $(seq 10); do

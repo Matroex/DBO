@@ -6,4 +6,4 @@ From engine-v3, install dependencies and build with npm install and npm run buil
 
 The server binds only 127.0.0.1:3001 by default. Open /world-live-lab. Register a disposable account through the existing auth API and create a character through the character API before logging into the panel. New characters spawn in Laguna. Encounters remain denied until trusted test setup grants the appropriate location. Movement and portals deliberately fail closed while real map adapters are incomplete. The HTTP integration test provides its own disposable encounter fixture. No production data or legacy UI should be used.
 
-This launcher checks the database name and migration 037; it does not automatically migrate or seed a database. The operator is responsible for ensuring the database is disposable.
+This launcher checks the database name and a list of required migrations (in the script, up to 062); it does not automatically migrate or seed a database. The operator is responsible for ensuring the database is disposable.

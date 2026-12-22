@@ -1,1 +1,0 @@
-Internal bridge from authoritative snapshot to existing world hero state. Preserves current HP/KI and cooldowns, clamps to new maxima. Uses minimum attack provisionally; legacy attack range sampling, enemy hit inputs, race modifiers, settings, initial state and rewards must be integrated before public use. Not yet wired into world service; dedicated tests pending.

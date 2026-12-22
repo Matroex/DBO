@@ -36,10 +36,16 @@ export function combatStatsHandler(auth,pool,{loadSnapshot=loadPlayerSnapshot,re
   const account=token?await auth.authenticate(token):null;if(!account)return reply(401,{error:'unauthorized'});
   const c=await pool.connect();
   try{
-   await c.query('BEGIN');
-   const own=await c.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2 FOR UPDATE',[id,account.id]);
-   if(!own.rowCount){await c.query('ROLLBACK');return reply(404,{error:'not_found'});}
-   await settleSpiritJob(c,id);
+   // Blokada postaci tylko, gdy odczyt może coś zapisać (sesja ducha albo regeneracja poza walką): w walce nie wstrzymuje rozliczenia.
+   await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+   const {rows:[hero]}=await c.query("SELECT EXISTS(SELECT 1 FROM training_jobs t WHERE t.character_id=c.id AND t.kind='spirit' AND t.status='active') OR NOT EXISTS(SELECT 1 FROM active_world_battles b WHERE b.character_id=c.id AND b.status='running') AS writes FROM characters c WHERE c.id=$1 AND c.account_id=$2",[id,account.id]);
+   if(!hero){await c.query('ROLLBACK');return reply(404,{error:'not_found'});}
+   if(hero.writes){
+    await c.query('COMMIT');await c.query('BEGIN');
+    const own=await c.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2 FOR UPDATE',[id,account.id]);
+    if(!own.rowCount){await c.query('ROLLBACK');return reply(404,{error:'not_found'});}
+    await settleSpiritJob(c,id);
+   }
    const {rows:[revision]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
    if(!revision)throw Error('missing_content');
    const p=await loadSnapshot(c,id,revision.id);

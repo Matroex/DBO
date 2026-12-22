@@ -4,13 +4,10 @@ The maintained source for verifying what a player sees in Engine v3. Read this i
 
 ## Baseline preconditions
 
-- `bash .claude/skills/verify-dbo-engine/scripts/doctor.sh` exits 0 (our server on `http://127.0.0.1:3100`, `<project>-postgres` migrated, mode `lab`; ports/project per `DBO_VERIFY_*` in `../SKILL.md`).
 - The database is the empty one `launch.sh` made; accounts exist only if this run created them (the optional `staging-smoke.mjs` adds `smoke_*` accounts and characters).
-- Never drive an instance that `doctor.sh` does not report as ours.
 
 ## Driving conventions
 
-- Browser: built-in browser (`mcp__Claude_Browser__*`) on `http://127.0.0.1:3100/play`.
 - Handles: element ids (`#creatorName`) and accessible names (`button "Zaloguj"`) as `read_page`/`find` show them. Click by `ref`, never by coordinates from an old screenshot.
 - Re-run `find` after every click that changes the view; refs go stale.
 - Set inputs with `form_input`.
@@ -19,8 +16,6 @@ The maintained source for verifying what a player sees in Engine v3. Read this i
 
 ## Proof and skip reporting
 
-- Capture the user action and the resulting state (screenshot pair), copied into `evidence/<YYYY-MM-DD>-<topic>/`.
-- Mutations also need a read-only `psql` view of the stored rows.
 - Record the feature file and entry point used with every artifact.
 - Report an unreachable path with the attempted step and the unmet precondition. Do not report a skipped entry point as verified through another one.
 

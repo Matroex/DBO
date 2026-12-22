@@ -18,6 +18,7 @@ export function publicWorldStatus(row,now=Date.now()){
    ?{openingAttackInMs:Math.max(0,s.nextHeroAttack-now)}:{}),
   // Zaległość np. po wyłączeniu serwera: okno walki pokazuje wtedy nadrabianie zamiast starego stanu jako bieżącego.
   ...(row.status==='running'&&!s.manualTower&&now-s.processedThrough>30000?{behindMs:now-s.processedThrough}:{}),
+  inventoryVersion:s.inventoryVersion??0,orbVersion:s.orbVersion??0,questVersion:s.questVersion??0,...(s.player?{player:s.player}:{}),
   totalDamage:Number.isFinite(s.totalDamage)?s.totalDamage:null,log:Array.isArray(s.log)?s.log.slice(-60).flatMap(event=>event&&['hero','enemy'].includes(event.side)&&['attack','technique','bleed','dodge'].includes(event.kind)&&Number.isFinite(event.at)&&Number.isFinite(event.damage)?[{at:event.at,side:event.side,kind:event.kind,damage:event.damage,critical:event.critical===true,...(typeof event.enemy==='string'?{enemy:event.enemy}:{})}]:[]):[],
   lootCount:(s.pendingLoot??[]).reduce((sum,item)=>sum+(Number.isSafeInteger(item.quantity)&&item.quantity>0?item.quantity:0),0),
   hero:{hp:s.hero.hp,ki:s.hero.ki,maxHp:s.hero.maxHp,maxKi:s.hero.maxKi,...(Number.isFinite(s.hero.greenUntil)?{greenRemainingMs:Math.max(0,s.hero.greenUntil-s.processedThrough)}:{}),...(s.hero.waveEnabled?{technique:{id:s.hero.techniqueId,...(s.hero.waveDefinition?.level?{level:s.hero.waveDefinition.level,cooldownMs:s.hero.waveDefinition.cooldownMs}:{}),remainingMs:Math.max(0,s.hero.nextWaveAt-s.processedThrough)||0}}:{})},

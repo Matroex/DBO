@@ -69,9 +69,9 @@ export async function settleWorldBattle(pool,{characterId,battleId,accountId,sto
    if(!step.pending||step.events===0)break;
   }
   await hero?.save();
-  await flushKillBatch(c,row,batch);
+  const flushed=await flushKillBatch(c,row,batch);
   // Nieskończona wieża nie liczy postępu Kuli ani medali: nagrodami są tylko Zenkai, drop i progi pięter.
-  if(state.mode!=='tower')await collectOrbProgress(c,characterId,{mob:mobs,damage:worldFightDamage(state,defeated,row.id)});
+  const orb=state.mode!=='tower'&&await collectOrbProgress(c,characterId,{mob:mobs,damage:worldFightDamage(state,defeated,row.id)});
   // Medal „Wytrwały”: przyjęte obrażenia liczą się tylko z walk, w których nie poległeś.
   if(state.mode!=='tower'&&state.outcome!=='loss'&&(state.damageTaken??0)>takenBefore)await addMedalProgress(c,characterId,'damage_taken',state.damageTaken-takenBefore);
   if(state.status==='running'&&state.stopRequestedAt!=null&&state.processedThrough>=state.stopRequestedAt){state.status='finished';state.outcome='stopped';}
@@ -93,7 +93,13 @@ export async function settleWorldBattle(pool,{characterId,battleId,accountId,sto
    else await c.query('UPDATE inventory_items SET quantity=$2 WHERE id=$1 AND character_id=$3',[id,qty,characterId]);
   }
   if(state.hero.greenUntil!==initialGreenUntil)await saveZenExpiry(c,characterId,'green',state.hero.greenUntil);
-  if(gold>0n)await changeWallet(c,{characterId,currencyId:'gold',delta:gold,operationId:randomUUID(),reason:'world_battle_reward'});
+  const wallet=gold>0n?await changeWallet(c,{characterId,currencyId:'gold',delta:gold,operationId:randomUUID(),reason:'world_battle_reward'}):null;
+  // Znaczniki zmian rosną w stanie walki (nie w odpowiedzi), więc klient widzi też to, co rozliczył worker.
+  if(used.size)state.inventoryVersion=(state.inventoryVersion??0)+1;
+  if(orb||flushed.orb)state.orbVersion=(state.orbVersion??0)+1;
+  if(flushed.quests)state.questVersion=(state.questVersion??0)+1;
+  // Po zabójstwie klient bierze EXP, poziom, złoto i punkty walki stąd zamiast pobierać profil.
+  if(hero)state.player={level:hero.level,experience:hero.experience,...wallet&&{gold:wallet.balance},...flushed.battlePoints!=null&&{battlePoints:flushed.battlePoints}};
   state.pendingLoot=loot;state.earnedXp=(BigInt(state.earnedXp??'0')+xp).toString();state.earnedGold=(BigInt(state.earnedGold??'0')+gold).toString();
   return state;
  });
