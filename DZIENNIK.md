@@ -54,6 +54,13 @@ Wzór wpisu:
 - Pliki: engine-v3/src/battle/world-*.mjs, src/content/world-boss-rules.mjs, src/client/world-boss-path.mjs, public/{boss-panel,play,content-studio}.mjs, migrations/189_world_bosses.sql, test/world-boss*
 - Sprawdzone (Docker): testy 719/719, składnia 598/598, integracyjne world-boss/world-http/world-service/studio-runtime 19/19; na kopii bazy w przeglądarce: spotkanie, walka, łup, założenie Esencji, zapis w kreatorze.
 - Zostało / uwagi: listy łupu są puste (właściciel uzupełnia w kreatorze); grafiki to zaślepki dla ChatGPT (assets/ui/moby/{szatan-serduszko,ksiaze-saiyan-vegeta,freezer,komorczak,buu}.webp, assets/items/esencja-boss-*.png); strona „gdzie jest boss” to [36b]; zabicie World Bossa nie daje EXP ani postępu questów i misji (nie było w zakresie).
+## 2026-12-22 — Claude — grafika przedmiotu mieści się w ramce dymka [37]
+- Gałąź i commit: task/dymki-37 (z Enginev3, niewypchnięte, niescalone)
+- Zrobione: wysoka grafika (zbroja, kij) nie wylewa się z ramki 86×86 i nie zasłania tekstu; dla +6…+9 poświata nie jest już przesunięta o 3,5 px.
+- Pliki: engine-v3/public/legacy-runtime.css
+- Sprawdzone: dymek w przeglądarce na kopii bazy (wstrzyknięte przedmioty: zbroja, kij, pas, chmurka, medal; wszystkie jakości, +0/+6/+7/+9), testy 715/715 w Dockerze. Nie klikałem osobno targu, kowala ani łupu (używają tego samego dymka).
+- Zostało / uwagi: brak.
+
 ## 2026-12-22 — Claude — turnieje: podsumowanie, podgląd walk i historia [30]
 - Gałąź: task/turnieje-walki-30 (od Enginev3), niewypchnięta i niescalona.
 - Zrobione: „Zobacz walkę” przy każdym meczu (okno jak na arenie, także NPC i stare wyniki), podsumowanie ze zwycięzcą, avatarem, nagrodą i własnym wynikiem, zwijane etapy bez 32 pozycji startowych, drabinka z „Historii uczestnictwa” (GET …/tournament/results/:id, tylko dla uczestnika). Nowe wyniki zapisują `start` meczu.
