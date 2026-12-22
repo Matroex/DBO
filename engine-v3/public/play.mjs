@@ -210,7 +210,7 @@ function showPage(page,label){
  if(page==='dragon-balls')queueMicrotask(()=>{void dragonPanel.refresh();});
  if(page==='profile')void refreshOwnProfile();
  if(page==='settings'){void refreshTitles();$('renameName').value='';$('renameMessage').textContent=$('renameCost').textContent='';if(!document.querySelector('[data-settings-panel=account]').hidden)void refreshRename();}
- if((page==='combat'||page==='techniques')&&view&&!busy&&!layout)queueMicrotask(()=>{if(!busy&&!layout&&id())$('techniqueRefresh').click();});
+ if((page==='combat'||page==='techniques')&&view)queueMicrotask(()=>{if(id())void run(loadCombatAndTechniques,true);});
  updateRailSelection();
 }
 const worldButton=document.createElement('button');
@@ -3673,7 +3673,8 @@ async function loadCombatAndTechniques(){
  const character=id(),mode=$('layoutMode').value;
  const [data,catalog]=await Promise.all([api.combatLayout(character,mode),api.techniques(character)]);
  if(id()!==character)return;
- acceptLayout(data,character,mode);techniqueCatalog={character,revisionId:catalog.revisionId,techniques:catalog.techniques,transformations:catalog.transformations??[],particles:catalog.particles??[]};
+ const unsaved=layout?.dirty&&layout.character===character&&layout.mode===mode?layout.moves:null;
+ acceptLayout(data,character,mode);if(unsaved)Object.assign(layout,{moves:unsaved,dirty:true});techniqueCatalog={character,revisionId:catalog.revisionId,techniques:catalog.techniques,transformations:catalog.transformations??[],particles:catalog.particles??[]};
 }
 function saveCombatMoves(previous=null){
  return run(async()=>{
@@ -3845,7 +3846,8 @@ $('storyBattleDialog').addEventListener('click',event=>{
  if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)dialog.close();
 });
 $('storyBattleClose').onclick=()=>$('storyBattleDialog').close();
-$('questClaim').onclick=command(()=>{const q=selectedQuest();return api.claimQuest(id(),q.id,q.stepIndex,q.requirement==='upgrade'?$('questItem').value:undefined);});
+// Nagroda może odblokować technikę, więc po odebraniu pobieramy listę od nowa.
+$('questClaim').onclick=()=>run(async()=>{const q=selectedQuest();await api.claimQuest(id(),q.id,q.stepIndex,q.requirement==='upgrade'?$('questItem').value:undefined);await refresh();await loadCombatAndTechniques();},true);
 
 // Refresh only activity state; preserve selected quest, equipment and unsaved combat layout.
 setInterval(()=>{
