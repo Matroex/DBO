@@ -14,7 +14,7 @@ export async function loadBossRules(c,revisionId=null){
  return row?validateWorldBosses(row.data):null;
 }
 // Mapy dostępne dla graczy: z zatwierdzoną geometrią, bez kwatery i planet podboju; boss może mieć węższą listę.
-async function eligibleMaps(c,catalog){
+export async function eligibleMaps(c,catalog){
  const excluded=excludedMaps(),out=[];
  for(const map of await catalog.loadMaps(c)){
   if(excluded.has(map.id))continue;

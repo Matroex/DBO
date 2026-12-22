@@ -190,7 +190,7 @@ function openWorldQuest(id){
  setWorldQuest(id);
  renderQuest();
 }
-const worldBossPage=initWorldBossPage({api,characterId:id,openWorld:()=>showPage('world','Mapa świata'),
+const worldBossPage=initWorldBossPage({api,characterId:id,openWorld:()=>showPage('world','Mapa świata'),claimed:()=>void run(refresh,true),
  travel:mapId=>{showPage('fast-travel','Szybka podróż');if(currentPage==='fast-travel')travelPanel.start(mapId);}});
 function showPage(page,label){
  if(currentPage==='smith'&&smithLocked()&&(page!==currentPage||label!==currentLabel)){ $('gameStatus').textContent='Najpierw zakończ lub odzyskaj wynik operacji kowalskiej.';return; }
@@ -2573,6 +2573,7 @@ function renderWorldRegistry(){
  if(!p)return;
  const x=Math.floor(p.x/32),y=Math.floor(p.y/32);
  $('worldRegistryPosition').textContent='Gracze na polu ('+x+', '+y+')';
+ renderGroupBossSide();
  // Dane z serwera: wszyscy na tym polu, także offline i z mojego konta; przy każdym jest pięść.
  const peers=visibleRegistry();
  for(const entry of [{name:(view?.profile?.name??'Postać')+' (Ty)'},...peers]){
@@ -3101,6 +3102,33 @@ function visibleBosses(){
  if(!v?.bosses?.length||v.character!==id()||v.mapId!==world?.map?.id||performance.now()-v.received>10000)return [];
  return v.bosses.flatMap(b=>{const at=bossPosition(b.path,b.since,Date.now()+v.clockOffset);return at&&!(world.battle?.status==='running'&&world.battle.worldBoss?.id===b.id)?[{...b,...at,cooldown:Math.max(0,b.cooldownMs-(performance.now()-v.received))}]:[];});
 }
+// Światowy boss stoi w miejscu i sam bije stojących na jego polu (32 px), więc tu tylko go pokazujemy.
+function visibleGroupBosses(){
+ const v=presenceView;
+ return v&&v.character===id()&&v.mapId===world?.map?.id&&performance.now()-v.received<10000?v.groupBosses??[]:[];
+}
+function groupBossHere(){
+ const p=world?.position,tile=n=>Math.floor(n/32);
+ return p&&visibleGroupBosses().find(b=>tile(b.x)===tile(p.x)&&tile(b.y)===tile(p.y));
+}
+function renderGroupBossSide(){
+ const boss=groupBossHere();
+ let box=$('worldGroupBoss');
+ // Usunięty przycisk 🔍 nie dostaje mouseleave, więc dymek trzeba zdjąć ręcznie.
+ const hideTip=()=>box?.querySelector('.world-mob-stats-trigger')?.onmouseleave?.();
+ if(!boss){hideTip();box?.remove();return;}
+ const s=boss.stats,signature=JSON.stringify([boss.id,boss.name,boss.level,s]);
+ if(!box){box=document.createElement('div');box.id='worldGroupBoss';$('worldRegistryPosition').before(box);}
+ // Przebudowa tylko przy zmianie bossa; co rundę zmienia się samo HP, a dymek ma zostać otwarty.
+ if(box.dataset.signature!==signature){
+  hideTip();box.dataset.signature=signature;
+  const name=document.createElement('strong');name.textContent=boss.name;box.replaceChildren(name);
+  appendEncounterTools(box,{name:boss.name,opponent:true,stats:{level:boss.level,speed:s.speed,intelligence:s.intelligence,attack:s.attack,defense:s.defense,hp:s.hp}});
+  box.append(document.createElement('small'));
+ }
+ const hp='HP '+displayNumber(boss.hp)+' / '+displayNumber(boss.maxHp)+' · boss sam atakuje co rundę';
+ if(box.lastChild.textContent!==hp)box.lastChild.textContent=hp;
+}
 // Wpadnięcie na bossa zaczyna walkę; kolejna próba dopiero po odejściu i ponownym zetknięciu.
 function checkBossContact(){
  const position=world?.position;
@@ -3127,7 +3155,7 @@ async function refreshPresence(){
  presencePending=true;
  try{const data=await api.worldPresence(character);if(character===id()&&mapId===world?.map?.id&&data.mapId===mapId&&currentPage==='world'){
   if(presenceView?.mapId!==mapId||presenceView?.character!==character)peerTracks=new Map();
-  presenceView={character,mapId,peers:data.peers,registry:data.registry??[],instantFights:data.instantFights===true,bosses:data.bosses??[],clockOffset:data.now?data.now-Date.now():0,received:performance.now()};
+  presenceView={character,mapId,peers:data.peers,registry:data.registry??[],instantFights:data.instantFights===true,bosses:data.bosses??[],groupBosses:data.groupBosses??[],clockOffset:data.now?data.now-Date.now():0,received:performance.now()};
   for(const entry of presenceView.registry){if(entry.cooldown>0)pvpCooldowns.set(entry.id,presenceView.received+entry.cooldown*1000);else pvpCooldowns.delete(entry.id);}peerTracks=trackPeers(peerTracks,data.peers,performance.now());
  }}
  catch{presenceView=null;}
@@ -3136,7 +3164,7 @@ async function refreshPresence(){
   if(currentPage==='world'&&world?.map){
    renderWorldOverview();
    // Listę graczy przebudowujemy tylko, gdy ktoś doszedł albo zniknął (odczyt jest dwa razy na sekundę).
-   const list=JSON.stringify([visiblePeers().map(p=>[p.id,p.name,p.level]),visibleRegistry().map(p=>[p.id,p.name,p.online,p.own,p.war===true,p.cooldown>0]),presenceView?.instantFights===true]);
+   const list=JSON.stringify([visiblePeers().map(p=>[p.id,p.name,p.level]),visibleRegistry().map(p=>[p.id,p.name,p.online,p.own,p.war===true,p.cooldown>0]),presenceView?.instantFights===true,visibleGroupBosses().map(b=>[b.id,b.hp])]);
    if(list!==peerList){peerList=list;if(!encounterStation)renderWorldRegistry();}
    if(!worldAnimationFrame&&(peersMoving(performance.now())||visibleBosses().length))worldAnimationFrame=requestAnimationFrame(drawWorldStep);
   }
@@ -3183,6 +3211,12 @@ function renderWorldOverview(){
  drawWorldScenery(ctx,map,worldImage,renderer,time);
  for(const point of [...(map.markers??[]),...points.filter(point=>point.kind!=='player'&&point.kind!=='quest'&&point.kind!=='pickup')]){
   drawWorldMarker(ctx,point,map,worldImage,point.kind==='portal'&&reducedWorldMotion.matches?0:time);
+ }
+ for(const boss of visibleGroupBosses()){
+  ctx.fillStyle='#14241c88';ctx.beginPath();ctx.ellipse(boss.x,boss.y+20,24,8,0,0,Math.PI*2);ctx.fill();
+  const art=worldImage(boss.image);
+  if(art)ctx.drawImage(art,boss.x-34,boss.y-42,68,68);
+  mapBadge(ctx,boss.name,boss.x,boss.y-52,{time});
  }
  for(const boss of visibleBosses()){
   ctx.fillStyle='#14241c88';ctx.beginPath();ctx.ellipse(boss.x,boss.y+20,20,7,0,0,Math.PI*2);ctx.fill();

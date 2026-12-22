@@ -82,6 +82,10 @@ export function auditStudioContent(definitions,maps){
   for(const row of boss.loot??[])if(!items.has(row?.itemId))add(d.id,null,'missing_drop_item',row?.itemId);
   for(const map of boss.maps??[])if(!mapIds.has(map))add(d.id,null,'missing_map',map);
  }
+ for(const d of definitions.filter(d=>d.kind==='combat_rules'&&d.id==='group_bosses'))for(const boss of d.data?.bosses??[]){
+  for(const row of boss.loot??[])if(!items.has(row?.itemId))add(d.id,null,'missing_drop_item',row?.itemId);
+  for(const map of boss.maps??[])if(!mapIds.has(map))add(d.id,null,'missing_map',map);
+ }
  for(const d of definitions.filter(d=>d.kind==='loot_table')){
   const rows=d.data?.rows??d.data?.entries;
   for(const drop of Array.isArray(rows)?rows:[])if(!items.has(drop?.itemId))add(d.id,null,'missing_drop_item',drop?.itemId);

@@ -44,6 +44,16 @@ _Unikać_: frag jako dowolny wygrany pojedynek PvP
 Jeden wspólny dla wszystkich boss chodzący po mapie; walka zaczyna się od zderzenia z nim, a walczyć może tylko jedna postać naraz.
 _Unikać_: boss (w znaczeniu bossa mapy lub lochu)
 
+**Światowy World Boss**:
+Boss dla wielu graczy naraz, stojący w jednym miejscu mapy; sam co rundę atakuje każdego na swoim polu, a łup dzieli się według obrażeń.
+_Unikać_: grupowy boss, raid
+
+**Udział w walce**:
+Postać bierze udział, gdy w chwili rundy stoi na polu bossa i nie jest zajęta (walką, Wieżą Mocy, treningiem, podróżą, łowieniem); wylogowanie go nie przerywa.
+
+**Pula łupu**:
+Liczba losowań ze światowego World Bossa dzielona według udziału w obrażeniach; od 1% co najmniej jedno.
+
 **Odrodzenie World Bossa**:
 Czas od pokonania, po którym World Boss znów pojawia się na mapie.
 

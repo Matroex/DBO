@@ -54,7 +54,7 @@ export function nearbyPeers(online,{accountId,self,guildId}){
   .sort((a,b)=>distance(a)-distance(b)||(a.id<b.id?-1:1)).slice(0,50)
   .map(({account_id,guild_id,...peer})=>peer);
 }
-export function worldPresenceHandler(auth,pool,{cacheMs=0,worldBosses=null}={}){
+export function worldPresenceHandler(auth,pool,{cacheMs=0,worldBosses=null,groupBosses=null}={}){
  const shared=sharedReads(cacheMs);
  return async(req,path)=>{
   const m=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/world-presence$/i.exec(path);
@@ -69,6 +69,7 @@ export function worldPresenceHandler(auth,pool,{cacheMs=0,worldBosses=null}={}){
   }catch{return reply(400,{error:'invalid_request'});}
   // Poza transakcją gracza: odświeżenie bossa blokuje tylko jego wiersz.
   const bosses=worldBosses?await shared('bosses',worldBosses).catch(error=>{console.error('world_boss_failed',error.message);return [];}):[];
+  const giants=groupBosses?await shared('groupBosses',groupBosses).catch(error=>{console.error('group_boss_failed',error.message);return [];}):[];
   const c=await pool.connect();
   try{
    await c.query('BEGIN');
@@ -85,7 +86,7 @@ export function worldPresenceHandler(auth,pool,{cacheMs=0,worldBosses=null}={}){
    const online=await shared('map:'+self.map_id,()=>onlineOnMap(c,self.map_id));
    const peers=nearbyPeers(online,{accountId:account.id,self,guildId});
    const here=bosses.filter(b=>b.mapId===self.map_id),cooldowns=here.length?await bossCooldowns(c,self.id):null;
-   await c.query('COMMIT');return reply(200,{mapId:self.map_id,peers,registry,instantFights,now:Date.now(),bosses:here.map(({mapId,...b})=>({...b,cooldownMs:cooldowns.get(b.id)??0}))});
+   await c.query('COMMIT');return reply(200,{mapId:self.map_id,peers,registry,instantFights,now:Date.now(),bosses:here.map(({mapId,...b})=>({...b,cooldownMs:cooldowns.get(b.id)??0})),groupBosses:giants.filter(b=>b.mapId===self.map_id).map(({mapId,...b})=>b)});
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  };
 }

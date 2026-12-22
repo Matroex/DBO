@@ -22,6 +22,14 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-22 — Claude — [36b] światowi (grupowi) World Bossy
+- Gałąź: task/grupowe-bossy-36b (od task/world-bossy-36), niewypchnięta i niescalona. Migracja 191.
+- Zrobione: boss stoi w jednym punkcie losowej mapy (15 h, wraca po 24 h), co minutę serwer rozgrywa rundę z postaciami na jego polu (jeden cios postaci, jeden bossa, fasolki czerwone/niebieskie), po śmierci pula łupu dzielona wg obrażeń i „Odbierz” w zakładce. Panel w kreatorze (na start żadnego bossa). Poległy zostaje z 1 HP i wraca po pełnym wyleczeniu.
+- Pliki: engine-v3/src/battle/group-boss.mjs, public/{play,world-boss-page,boss-panel}.mjs, migrations/191_group_bosses.sql, test/group-boss*
+- Uwagi do scalania: zajętość postaci liczy funkcja SQL group_boss_busy (migracja 191) i obejmuje łowienie [34] oraz Wieżę [38] bez zmian w ich gałęziach. server.mjs, studio-*.mjs, content-studio.mjs i play.mjs zmieniają też [34] i [38].
+- Zostało / uwagi: ogłuszenie i krwawienie nie działają na światowego bossa; boss nie ma rasy (bonusy „przeciw rasie” nie liczą się); walka nie daje EXP ani postępu misji.
+- Sprawdzone (Docker): testy jednostkowe 721/721; integracyjne bazy przechodzą poza 2, które tak samo padają na samym [36] (nagrody startowe na wyspie, wydanie z kreatora: editor_occupied_map_conflict). Testów CI dla importu, online i kopii nie uruchamiałem. W przeglądarce na kopii bazy: rundy na polu, śmierć bossa, odliczanie powrotu, „Odbierz”, panel i zapis w kreatorze. Po tych testach poprawiony jeszcze dymek statystyk w play.mjs (sprawdzony w przeglądarce).
+
 ## 2026-12-22 — Claude — [36] strona World Bossów
 - Gałąź: task/world-bossy-36, niewypchnięta i niescalona.
 - Zrobione: Aktywności → World Bossy wg makiety (docs/design/world-bossy.webp): karty z poziomem, lokalizacją i odliczaniem, „Podróżuj do bossa” (zwykła szybka podróż), lupka z łupem i esencją. „Lvl” z kreatora, tylko do wyświetlenia. Zakładka „Światowe World Bossy” to pusta zapowiedź ([36b]).
