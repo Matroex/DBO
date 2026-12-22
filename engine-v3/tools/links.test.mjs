@@ -12,7 +12,7 @@ const withoutCode=text=>text.replace(/\r\n/g,'\n')
 
 // Inline and reference links plus HTML href/src; a target may be <with spaces> or contain (parentheses).
 export function localLinks(markdown){
- const pattern=/\]\(\s*(?:<([^>\n]+)>|((?:[^()\s]|\([^()\s]*\))+))|^ {0,3}\[[^\]]+\]:\s*(?:<([^>\n]+)>|(\S+))|\b(?:href|src)="([^"]+)"/gm;
+ const pattern=/\]\(\s*(?:<([^>\n]+)>|((?:[^()\s]|\([^()\s]*\))+))|^ {0,3}\[[^^\]][^\]]*\]:\s*(?:<([^>\n]+)>|(\S+))|\b(?:href|src)="([^"]+)"/gm;
  return [...withoutCode(markdown).matchAll(pattern)]
   .map(match=>match.slice(1).find(Boolean))
   .filter(link=>!/^([a-z][a-z0-9+.-]*:|#)/i.test(link));
@@ -20,7 +20,7 @@ export function localLinks(markdown){
 const decoded=path=>{try{return decodeURI(path);}catch{return path;}};
 
 test('link extraction ignores code and reads every link form',()=>{
- assert.deepEqual(localLinks('[a](a_(1).md) [b](<b c.md>) <img src="d.png"> 100% `[x](no.md)`\n~~~\n[y](no.md)\n~~~\nprose ``` here\n[e](e.md)\nand ``` there\n[f]: f.md\n[g](https://x.invalid)'),
+ assert.deepEqual(localLinks('[a](a_(1).md) [b](<b c.md>) <img src="d.png"> 100% `[x](no.md)`\n~~~\n[y](no.md)\n~~~\nprose ``` here\n[e](e.md)\nand ``` there\n[f]: f.md\n[^1]: Source note\n[g](https://x.invalid)'),
   ['a_(1).md','b c.md','d.png','e.md','f.md']);
  assert.equal(decoded('100%.md'),'100%.md');
 });
