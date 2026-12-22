@@ -22,6 +22,11 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-22 — Claude — [36] strona World Bossów
+- Gałąź: task/world-bossy-36, niewypchnięta i niescalona.
+- Zrobione: Aktywności → World Bossy wg makiety (docs/design/world-bossy.webp): karty z poziomem, lokalizacją i odliczaniem, „Podróżuj do bossa” (zwykła szybka podróż), lupka z łupem i esencją. „Lvl” z kreatora, tylko do wyświetlenia. Zakładka „Światowe World Bossy” to pusta zapowiedź ([36b]).
+- Sprawdzone (Docker): testy 719/719, składnia 599/599, integracyjne 19/19; w przeglądarce na kopii bazy: karty, odliczanie, okno łupu, start podróży.
+
 ## 2026-12-22 — Claude — [36] zwykli World Bossy i Esencje
 - Gałąź: task/world-bossy-36 (od Enginev3), niewypchnięta i niescalona. Migracja 189.
 - Zrobione: 5 bossów chodzących po mapach, jeden wspólny dla graczy; walka po zderzeniu (+50% statystyk atakującego, tylko zwykłe ciosy), przegrana = 1 min czekania, wygrana = łup (10 z listy + 1 Esencja) i odrodzenie po 6 h. Slot „Esencja” z zestawu PvP. Panel „World Bossy” w kreatorze.

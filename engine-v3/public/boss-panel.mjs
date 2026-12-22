@@ -35,7 +35,7 @@ export function createBossPanel(ctx){
   chooser.value=String(selected);chooser.setAttribute('aria-label','Boss');chooser.onchange=()=>{selected=Number(chooser.value);render();};
   list.append(chooser,button('+ Nowy boss',()=>{
    let n=working.bosses.length+1;while(working.bosses.some(b=>b.id==='boss-'+n))n++;
-   working.bosses.push({id:'boss-'+n,name:'Nowy boss',image:'assets/ui/moby/przeciwnik-domyslny.webp',essence:ctx.essences()[0]?.[0]??'',respawnMinutes:360,maps:[],loot:[]});selected=working.bosses.length-1;
+   working.bosses.push({id:'boss-'+n,name:'Nowy boss',image:'assets/ui/moby/przeciwnik-domyslny.webp',essence:ctx.essences()[0]?.[0]??'',level:1,respawnMinutes:360,maps:[],loot:[]});selected=working.bosses.length-1;
   }));
   root.append(general,list);
   const boss=working.bosses[selected];
@@ -43,6 +43,7 @@ export function createBossPanel(ctx){
   list.append(button('Usuń tego bossa',()=>{working.bosses.splice(selected,1);selected=0;}));
   const own=make('div');own.className='fields';
   field(own,'Nazwa',boss.name,v=>boss.name=v,{maxLength:100});
+  field(own,'Poziom (tylko do wyświetlenia)',boss.level??1,v=>boss.level=v,{type:'number',min:'1',step:'1'});
   field(own,'Odrodzenie po pokonaniu (min)',boss.respawnMinutes,v=>boss.respawnMinutes=v,number);
   pick(own,'Esencja w łupie',boss.essence,ctx.essences(),v=>boss.essence=v);
   const image=field(own,'Grafika (ścieżka)',boss.image,v=>boss.image=v,{maxLength:200});

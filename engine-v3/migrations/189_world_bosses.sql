@@ -38,7 +38,7 @@ BEGIN
  INSERT INTO content_definitions(revision_id,kind,definition_id,data)
  SELECT new_id,'combat_rules','world_bosses',jsonb_build_object('roamMinutes',5,'lossCooldownSeconds',60,'strengthPct',50,'lootRolls',10,
   'essenceChances','{"uncommon":75,"rare":50,"epic":10,"legendary":1,"mythic":0.01}'::jsonb,
-  'bosses',(SELECT jsonb_agg(jsonb_build_object('id',id,'name',name,'image','assets/ui/moby/'||portrait||'.webp','essence','esencja-boss-'||essence,'respawnMinutes',360,'maps','[]'::jsonb,'loot','[]'::jsonb) ORDER BY n)
+  'bosses',(SELECT jsonb_agg(jsonb_build_object('id',id,'name',name,'image','assets/ui/moby/'||portrait||'.webp','essence','esencja-boss-'||essence,'level',1,'respawnMinutes',360,'maps','[]'::jsonb,'loot','[]'::jsonb) ORDER BY n)
    FROM (VALUES
     (1,'szatan-serduszko','Szatan Serduszko','szatan-serduszko','szatan'),
     (2,'vegeta','Książę Saiyan Vegeta','ksiaze-saiyan-vegeta','vegeta'),

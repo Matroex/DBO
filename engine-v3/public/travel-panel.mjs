@@ -75,6 +75,8 @@ export function initTravelPanel({api,characterId,onArrive}){
  const reset=()=>{request++;stop();state=null;owner=null;category=null;selected=null;};
  return {
   settle,
+  // Podróż zlecona spoza panelu (strona World Bossów): te same warunki i ten sam lot.
+  start(mapId){category=null;selected=mapId;void act(hero=>api.startTravel(hero,mapId));},
   // Dla górnego paska: lot w toku; czas całkowity to czas lotu do celu z listy lokacji. Po czasie przylotu null.
   activity(){
    const flight=state?.travel;

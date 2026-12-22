@@ -15,6 +15,7 @@ import {initHud} from '/hud.mjs';
 import {WISH_ID,createWishWindow} from '/wish.mjs';
 import {initDragonBalls} from '/dragon-balls.mjs';
 import {initTravelPanel} from '/travel-panel.mjs';
+import {initWorldBossPage} from '/world-boss-page.mjs';
 import {initPremiumShop} from '/premium-shop.mjs';
 import {initCharacterBox} from '/character-box.mjs';
 import {arrivalReloader,travelArrival} from '/arrival.mjs';
@@ -159,7 +160,7 @@ function openTrader(npc){
  $('worldInteraction').hidden=true;renderWorldPrompt();
 }
 function lines(target,values){$(target).replaceChildren(...values.map(value=>{const p=document.createElement('p');p.textContent=value;return p;}));}
-const menuGroups=[['POSTAĆ',[['Pulpit','dashboard'],['Statystyki','stats'],['Profil Postaci','profile'],['Walka','combat'],['Ekwipunek','inventory'],['Misje','quests'],['Aktywności','daily']]],['AKTYWNOŚCI',[['Turniej','tournament'],['Event','event'],['Pole bitwy','arena'],['Trening','training'],['Rozwój Duchowy','spirit'],['Szybka podróż','fast-travel']]],['WZMOCNIENIA',[['Techniki','techniques'],['Umiejętności','skills'],['Smocze kule','dragon-balls'],['Ulepszanie','smith'],['Kowalstwo','smith']]]];
+const menuGroups=[['POSTAĆ',[['Pulpit','dashboard'],['Statystyki','stats'],['Profil Postaci','profile'],['Walka','combat'],['Ekwipunek','inventory'],['Misje','quests'],['Aktywności','daily']]],['AKTYWNOŚCI',[['Turniej','tournament'],['Event','event'],['Pole bitwy','arena'],['Trening','training'],['Rozwój Duchowy','spirit'],['Szybka podróż','fast-travel'],['World Bossy','world-bosses']]],['WZMOCNIENIA',[['Techniki','techniques'],['Umiejętności','skills'],['Smocze kule','dragon-balls'],['Ulepszanie','smith'],['Kowalstwo','smith']]]];
 // Ustawienia są zawsze ostatnie w kafelku POSTAĆ; nowe pozycje dopisuj w menuGroups powyżej.
 menuGroups[0][1].push(['Ustawienia','settings']);
 let currentPage='dashboard',currentLabel='Pulpit',guildRequest=0,worldQuestId=null,worldQuestAnchor=null;
@@ -189,6 +190,8 @@ function openWorldQuest(id){
  setWorldQuest(id);
  renderQuest();
 }
+const worldBossPage=initWorldBossPage({api,characterId:id,openWorld:()=>showPage('world','Mapa świata'),
+ travel:mapId=>{showPage('fast-travel','Szybka podróż');if(currentPage==='fast-travel')travelPanel.start(mapId);}});
 function showPage(page,label){
  if(currentPage==='smith'&&smithLocked()&&(page!==currentPage||label!==currentLabel)){ $('gameStatus').textContent='Najpierw zakończ lub odzyskaj wynik operacji kowalskiej.';return; }
  if(page==='stats'&&currentPage!==page)void refreshBonuses();
@@ -210,6 +213,7 @@ function showPage(page,label){
  if(page==='smith')mountSmith();
  if(page==='dragon-balls')queueMicrotask(()=>{void dragonPanel.refresh();});
  if(page==='profile')void refreshOwnProfile();
+ if(page==='world-bosses')queueMicrotask(()=>worldBossPage.show());
  if(page==='settings'){void refreshTitles();$('renameName').value='';$('renameMessage').textContent=$('renameCost').textContent='';if(!document.querySelector('[data-settings-panel=account]').hidden)void refreshRename();}
  if((page==='combat'||page==='techniques')&&view)queueMicrotask(()=>{if(id())void run(loadCombatAndTechniques,true);});
  updateRailSelection();

@@ -15,6 +15,8 @@ export function validateWorldBosses(data){
  need(Array.isArray(data.bosses)&&data.bosses.length<=50&&new Set(data.bosses.map(b=>b?.id)).size===data.bosses.length);
  for(const b of data.bosses){
   need(record(b)&&id(b.id)&&typeof b.name==='string'&&b.name.trim()&&b.name.length<=100&&itemId(b.essence)&&int(b.respawnMinutes,0,525600));
+  // Poziom tylko się wyświetla; nie ogranicza, kto może walczyć.
+  need(b.level===undefined||int(b.level,1,1000000));
   need(typeof b.image==='string'&&/^assets\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.(?:png|webp|jpe?g|gif)$/i.test(b.image));
   need(Array.isArray(b.maps)&&b.maps.length<=200&&b.maps.every(m=>typeof m==='string'&&m.length>0&&m.length<=128));
   need(Array.isArray(b.loot)&&b.loot.length<=maxBossLoot&&b.loot.every(r=>record(r)&&itemId(r.itemId)&&num(r.weight,0.000001,1e9)&&int(r.quantity,1,1000000)));

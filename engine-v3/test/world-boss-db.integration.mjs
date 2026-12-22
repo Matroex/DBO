@@ -33,6 +33,7 @@ test('world boss: one fighter at a time, loss cooldown, win gives essence and hi
     // Serwer trzyma listę bossów w pamięci 500 ms.
     presence:async()=>{await new Promise(r=>setTimeout(r,600));return (await call(at('world-presence'),{})).body;},
     touch:async boss=>{const p=bossPosition(boss.path,boss.since,Date.now());await pool.query('UPDATE character_world_location SET position_x=$2,position_y=$3 WHERE character_id=$1',[id,p.x,p.y]);},
+    board:async()=>(await fetch(base+at('world-bosses'),{headers:{Authorization:'Bearer '+token}})).json(),
     start:boss=>call(at('world-battle/start'),{encounterId:'worldboss:'+boss}),
     command:(name,body)=>call(at('world-battle/'+name),body)};
   };
@@ -76,5 +77,9 @@ test('world boss: one fighter at a time, loss cooldown, win gives essence and hi
   const {rows:[dead]}=await pool.query("SELECT available_at FROM world_boss_state WHERE boss_id='buu'");
   assert.ok(Number(dead.available_at)-Date.now()>5*3600000);
   assert.deepEqual((await first.start('buu')).body,{error:'world_boss_gone'});
+  const board=(await first.board()).bosses;
+  const buu=board.find(b=>b.id==='buu'),alive=board.find(b=>b.id==='freezer');
+  assert.ok(buu.respawnMs>5*3600000);assert.equal(buu.mapName,null);
+  assert.deepEqual([alive.mapName,alive.level,alive.respawnMs,alive.essence.id],['Las',1,0,'esencja-boss-freezer']);
  }finally{await new Promise(resolve=>server.close(resolve));await pool.end();}
 });

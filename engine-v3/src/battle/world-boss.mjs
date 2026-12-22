@@ -144,3 +144,34 @@ export function rollBossLoot(rows,rolls,random=Math.random){
  }
  return out;
 }
+
+// Strona World Bossów: gdzie kto jest, kiedy wróci i co z niego wypada.
+export async function worldBossBoard(pool,catalog,{now=Date.now()}={}){
+ await advanceWorldBosses(pool,catalog,{now});
+ const rules=await loadBossRules(pool);
+ if(!rules?.bosses.length)return {bosses:[]};
+ const names=new Map((await catalog.loadMaps(pool)).map(m=>[m.id,m.name??m.id]));
+ const states=new Map((await pool.query(selectState)).rows.map(r=>[r.boss_id,r]));
+ const ids=[...new Set(rules.bosses.flatMap(b=>[b.essence,...b.loot.map(r=>r.itemId)]))];
+ const items=new Map((await pool.query("SELECT d.definition_id,d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='item' AND d.definition_id=ANY($1::text[])",[ids])).rows.map(r=>[r.definition_id,r.data]));
+ const item=id=>({id,name:items.get(id)?.name??id,image:items.get(id)?.image??null});
+ return {bosses:rules.bosses.map(boss=>{
+  const s=states.get(boss.id),respawnMs=Math.max(0,Number(s?.available_at??0)-now),mapId=respawnMs?null:s?.map_id??null;
+  const total=boss.loot.reduce((n,r)=>n+r.weight,0);
+  return {id:boss.id,name:boss.name,image:boss.image,level:boss.level??1,respawnMs,mapId,mapName:mapId?names.get(mapId)??mapId:null,fighting:!!s?.fighting,
+   essence:{...item(boss.essence),base:items.get(boss.essence)?.base??{}},
+   lootRolls:rules.lootRolls,loot:boss.loot.map(r=>({...item(r.itemId),quantity:r.quantity,chancePct:100*r.weight/total}))};
+ })};
+}
+export function worldBossHandler(auth,pool,catalog){
+ return async(req,path)=>{
+  const m=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/world-bosses$/i.exec(path);
+  if(!m)return null;
+  if(req.method!=='GET')return {status:405,body:{error:'method_not_allowed'},headers:{Allow:'GET'}};
+  const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
+  const account=token?await auth.authenticate(token):null;
+  if(!account)return {status:401,body:{error:'unauthorized'}};
+  const {rowCount}=await pool.query('SELECT 1 FROM characters WHERE id=$1 AND account_id=$2 AND deleted_at IS NULL',[m[1],account.id]);
+  return rowCount?{status:200,body:await worldBossBoard(pool,catalog)}:{status:404,body:{error:'not_found'}};
+ };
+}

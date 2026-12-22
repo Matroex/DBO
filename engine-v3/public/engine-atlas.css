@@ -5724,3 +5724,23 @@ body .item-tooltip,body .item-actions{z-index:2147482000}
 .game.atlas-app .atlas-view #pageBody .dbi-tournament[aria-label="Turniej"] .dbi-tournament-results button:focus-visible{outline:2px solid #ffd38d}
 .game.atlas-app .atlas-view #pageBody .dbi-tournament[aria-label="Turniej"] .dbi-tournament-results button.dbi-tournament-entry{display:block;width:100%;margin:5px 0;text-align:left}
 .game.atlas-app .atlas-view #pageBody .dbi-tournament[aria-label="Turniej"] .dbi-tournament-results label[hidden]{display:none}
+
+.world-boss-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;border-bottom:1px solid #385062;padding-bottom:10px;margin-bottom:18px}
+.world-boss-tabs button{background:#102334;border:1px solid #385062;border-radius:6px;color:#c4cfd6;padding:10px;cursor:pointer}
+.world-boss-tabs button[aria-pressed=true]{border-color:#b08c52;color:#f1cb83}
+#worldBossCards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(360px,100%),1fr));gap:14px}
+.world-boss-card{position:relative;display:flex;flex-wrap:wrap;gap:16px;background:#102334;border:1px solid #b08c52;border-radius:11px;padding:18px;color:#e7edf1}
+.world-boss-art{width:120px;height:120px;border:1px solid #385062;border-radius:8px;display:flex;align-items:center;justify-content:center}
+.world-boss-art img{max-width:100%;max-height:100%;object-fit:contain}
+.world-boss-info{flex:1;min-width:190px}
+.world-boss-info h3{margin:0 36px 6px 0;color:#f1cb83}
+.world-boss-info p{margin:4px 0}
+.world-boss-state{color:#8fd08a}
+.world-boss-state.is-dead{color:#e79a7f}
+.world-boss-go{margin-top:8px}
+.world-boss-reason{display:block;margin-top:4px;color:#9fb0bb}
+.world-boss-lens{position:absolute;top:10px;right:10px;width:32px;height:32px;border-radius:50%;background:#0b1a27;border:1px solid #b08c52;cursor:pointer}
+.market-dialog.world-boss-loot{width:min(650px,calc(100% - 30px));max-height:80vh;overflow:auto}
+.world-boss-essence{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+.world-boss-essence img,.world-boss-loot .world-drop-item img{width:42px;height:42px;object-fit:contain}
+.world-boss-loot>button{margin-top:14px}
