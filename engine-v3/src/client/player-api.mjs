@@ -58,6 +58,8 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=n
   capsule:id=>request(character(id,'/capsule/own')),
   unqueueTraining:id=>post(character(id,'/training/unqueue'),{}),
   premium:id=>request(character(id,'/premium/own')),
+  powerTower:id=>request(character(id,'/power-tower')),
+  powerTowerAction:(id,action,input={})=>post(character(id,'/power-tower/'+action),input),
   premiumBuy:(id,input)=>post(character(id,'/premium/own/buy'),input),
   capsuleMove:(id,input)=>post(character(id,'/capsule/own/move'),input),
   hunterStatus:id=>request(character(id,'/hunter-status')),

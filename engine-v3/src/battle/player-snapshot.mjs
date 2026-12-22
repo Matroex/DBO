@@ -66,6 +66,9 @@ export async function loadPlayerSnapshot(c,characterId,revisionId,{mode='pvm',sq
  const stats=Object.fromEntries((await c.query('SELECT stat_id,value FROM character_stats WHERE character_id=$1',[characterId])).rows.map(x=>[x.stat_id,Number(x.value)]));
  const questBonuses=Object.fromEntries((await c.query('SELECT bonus_id,value FROM character_quest_bonuses WHERE character_id=$1',[characterId])).rows.map(x=>[x.bonus_id,Number(x.value)]));
  for(const [key,value] of Object.entries(questBonuses))stats[key]=(stats[key]??0)+value;
+ // Zenkai Power z Wieży Mocy: trwały dodatek do pięciu statystyk.
+ const zenkai=(await c.query('SELECT zenkai_strength,zenkai_speed,zenkai_endurance,zenkai_intelligence,zenkai_ki FROM character_power_tower WHERE character_id=$1',[characterId])).rows[0];
+ for(const [key,value] of Object.entries(zenkai??{}))stats[key.slice(7)]=(stats[key.slice(7)]??0)+Number(value);
  const skillRanks=Object.fromEntries((await c.query('SELECT skill_id,level FROM character_skills WHERE character_id=$1',[characterId])).rows.map(x=>[x.skill_id,x.level]));
  const guild=await loadGuildBonuses(c,characterId,revisionId);
  const spirit=await loadSpiritBonuses(c,characterId);

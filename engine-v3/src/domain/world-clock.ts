@@ -17,10 +17,10 @@ export function heroInterval(speed:number,attackSpeedPct:number,greenActive:bool
  if(!Number.isFinite(attackSpeedPct))throw Error('Invalid attack speed bonus');
  return Math.max(r.minHeroMs,enemyInterval(speed,false,r)/(1+Math.max(0,attackSpeedPct+(greenActive?r.greenAttackSpeedPct:0))/100));
 }
-export interface EnemyClock {hp:number;nextAttack:number;nextBleedAt?:number|null}
+export interface EnemyClock {hp:number;nextAttack:number;nextBleedAt?:number|null;nextHealAt?:number;nextCastAt?:number}
 export interface WorldClock {clockRules?:WorldClockRules;started:number;processedThrough:number;nextHeroAttack:number;nextRegen:number;nextZenUse:number;nextBossRegen?:number|null;enemies:EnemyClock[];status:'running'|'finished'}
 export function nextWorldEvent(s:WorldClock){
- return Math.min(s.nextHeroAttack,s.nextRegen,s.nextZenUse,s.nextBossRegen??Infinity,...s.enemies.filter(e=>e.hp>0).map(e=>Math.min(e.nextAttack,e.nextBleedAt??Infinity)));
+ return Math.min(s.nextHeroAttack,s.nextRegen,s.nextZenUse,s.nextBossRegen??Infinity,...s.enemies.filter(e=>e.hp>0).map(e=>Math.min(e.nextAttack,e.nextBleedAt??Infinity,e.nextHealAt??Infinity,e.nextCastAt??Infinity)));
 }
 // The caller processes all events at the selected instant in legacy order and advances their clocks.
 // A bounded batch must not mark unprocessed time as processed or expire a fight prematurely.

@@ -34,8 +34,8 @@ export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero
  }
  return {wave,techniqueId:wave?(h.techniqueId??'fala_uderzeniowa'):null,results};
 }
-export function enemyWorldAttack(r:CombatRules,h:{hp:number},input:HitInput,random:()=>number,opts:{boss:boolean;monsterReductionPct:number;bossReductionPct:number;special:boolean;specialMultiplier?:number}){
- const hit=resolveHit(r,{...input,technique:false,intelligenceReduction:0},random);
+export function enemyWorldAttack(r:CombatRules,h:{hp:number},input:HitInput,random:()=>number,opts:{boss:boolean;monsterReductionPct:number;bossReductionPct:number;special:boolean;specialMultiplier?:number;technique?:boolean}){
+ const hit=resolveHit(r,opts.technique?input:{...input,technique:false,intelligenceReduction:0},random);
  const reduction=Math.max(0,opts.monsterReductionPct);
  const multiplier=opts.boss?Math.max(.5,(1-Math.min(100,reduction)/100)*(1-Math.min(50,opts.bossReductionPct)/100)):Math.max(0,1-reduction/100);
  const damage=hit.damage*multiplier*(opts.special?(opts.specialMultiplier??3):1);

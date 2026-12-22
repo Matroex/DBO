@@ -3,6 +3,11 @@ import {isParticleDrop,particleIdOf,addParticles} from '../character/particles.m
 import {addMedalProgress} from '../character/medals.mjs';
 import {advanceLootQuests} from '../content/quest-service.mjs';
 import {grantItem,defaultBagCapacity} from '../inventory/repository.mjs';
+export async function lootSaleGold(c,revisionId,item){
+ const d=(await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=$2",[revisionId,item.definitionId])).rows[0]?.data;
+ if(!d||d.sellable===false||item.definitionId==='quest-turtle-stone'||!Number.isSafeInteger(d.sell)||d.sell<=0)throw Error('Item cannot be sold');
+ return BigInt(d.sell)*BigInt(item.quantity);
+}
 // Internal only. Ownership must be verified by the service before calling.
 export async function claimWorldLoot(pool,{characterId,battleId,sell=[],accountId}){
  const c=await pool.connect();
@@ -26,10 +31,7 @@ export async function claimWorldLoot(pool,{characterId,battleId,sell=[],accountI
   for(const [index,item] of loot.entries()){
    if(!Number.isSafeInteger(item.quantity)||item.quantity<1)throw Error('Invalid pending loot quantity');
    if(selected.has(index)){
-    const def=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=$2",[row.revision_id,item.definitionId]);
-    const d=def.rows[0]?.data;
-    if(!d||d.sellable===false||item.definitionId==='quest-turtle-stone'||!Number.isSafeInteger(d.sell)||d.sell<=0)throw Error('Item cannot be sold');
-    soldGold+=BigInt(d.sell)*BigInt(item.quantity);continue;
+    soldGold+=await lootSaleGold(c,row.revision_id,item);continue;
    }
    // Cząsteczki nie zajmują miejsca w plecaku: idą do licznika postaci przy odbiorze.
    if(isParticleDrop(item.definitionId)){particleGrants.push(item);continue;}

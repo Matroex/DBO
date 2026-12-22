@@ -9,6 +9,7 @@ function fixture(stats,skills={},guild=null,spirit={},worn=[]){
  if(sql.includes('FROM characters WHERE'))rows=[{id:'hero',level:100,race_id:'saiyan'}];
  else if(sql.includes('FROM character_stats'))rows=Object.entries(stats).map(([stat_id,value])=>({stat_id,value}));
  else if(sql.includes('FROM character_quest_bonuses'))rows=[];
+ else if(sql.includes('FROM character_power_tower'))rows=[];
  else if(sql.includes('FROM character_skills'))rows=Object.entries(skills).map(([skill_id,level])=>({skill_id,level}));
  else if(sql.includes('FROM guild_members'))rows=guild?[guild]:[];
  else if(sql.includes('FROM character_spirit_progress'))rows=[{bonuses:spirit}];
