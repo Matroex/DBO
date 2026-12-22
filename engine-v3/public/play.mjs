@@ -21,6 +21,8 @@ import {initTraderPanel} from '/trader-panel.mjs';
 import {initForgePanel} from '/forge-panel.mjs';
 import {initHunterPanel} from '/hunter-panel.mjs';
 import {initStoragePanel,initCapsuleWindow,capsuleItemId,draggedFromStore} from '/storage-panel.mjs';
+import {initMarkPanel} from '/mark-panel.mjs';
+import {isMarkTool,canUseOnItem,markSiphonId} from '/marks.mjs';
 import {h,guildTabView,leaveDialog,leaderName,planetNames,guildArtSpecs} from '/guild-view.mjs';
 import {storyBattleView,tournamentBattle} from '/story-battle-view.mjs';
 import {canPlaceCombatMove} from '/combat-placement.mjs';
@@ -144,9 +146,12 @@ const hunterPanel=initHunterPanel({api,characterId:id,icon:questItemIcon,side:$(
 const storagePanel=initStoragePanel({api,characterId:id,icon:questItemIcon,cell:bagCell,bag:npcBag,side:$('worldSide'),frame:$('worldFrame'),
  onChange:()=>void refresh().then(render).catch(()=>{}),onQuest:questId=>openWorldQuest(questId),
  onClose:()=>{$('worldInteraction').hidden=Boolean(worldQuestId);if(currentPage==='world')renderWorldPrompt();}});
+const markPanel=initMarkPanel({api,characterId:id,icon:questItemIcon,side:$('worldSide'),
+ onChange:()=>void refresh().then(render).catch(()=>{}),onQuest:questId=>openWorldQuest(questId),
+ onClose:()=>{$('worldInteraction').hidden=Boolean(worldQuestId);if(currentPage==='world')renderWorldPrompt();}});
 const capsuleWindow=initCapsuleWindow({api,cell:bagCell,bag:npcBag,host:document.querySelector('.engine-inventory .eq-left'),bagHost:document.querySelector('.engine-inventory .eq-right'),
  run:apply=>inventoryAction(async character=>{await apply(character);return api.inventory(character);},()=>'')});
-const closeNpcPanels=()=>{traderPanel.close();forgePanel.close();hunterPanel.close();storagePanel.close();};
+const closeNpcPanels=()=>{traderPanel.close();forgePanel.close();hunterPanel.close();storagePanel.close();markPanel.close();};
 // Handlarz, kowal, łowca albo Bulma, zależnie od tego, kim jest NPC.
 function openTrader(npc){
  const marker={...npc,mapId:world.map.id};
@@ -154,7 +159,7 @@ function openTrader(npc){
  if(worldQuestId)setWorldQuest();
  const quest=questsInRange(world).find(q=>q.questId===marker.questId);
  closeNpcPanels();
- void (marker.smithId?forgePanel:marker.hunterId?hunterPanel:marker.keeperId?storagePanel:traderPanel).start(marker,{questId:quest?.questId??null});
+ void (marker.smithId?forgePanel:marker.hunterId?hunterPanel:marker.keeperId?storagePanel:marker.markTraderId?markPanel:traderPanel).start(marker,{questId:quest?.questId??null});
  $('worldInteraction').hidden=true;renderWorldPrompt();
 }
 function lines(target,values){$(target).replaceChildren(...values.map(value=>{const p=document.createElement('p');p.textContent=value;return p;}));}
@@ -1930,6 +1935,33 @@ async function applyInventoryPlan(source,target){
   return api.inventory(character);
  },()=>message);
 }
+// Znaki: przeciągnięcie znaku, Oczyszczacza albo Zaciągnięcia energii na przedmiot (w plecaku lub założony).
+const markFits=(source,target)=>!!target?.view?.marks&&canUseOnItem(source.definition_id,target.definition,target.view.marks);
+// Zaciągnięcie energii: gracz wybiera, który znak wraca. Anuluj = null.
+function pickMark(target){
+ const dialog=document.createElement('dialog');dialog.className='trader-dialog';
+ const text=document.createElement('p');text.textContent='Który znak ma wrócić do ekwipunku?';dialog.append(text);
+ const choose=(label,value)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>dialog.close(value);dialog.append(b);};
+ target.view.marks.forEach((mark,index)=>{if(!mark.broken)choose(mark.name+' +'+mark.level,String(index));});
+ choose('Anuluj','');
+ document.body.append(dialog);dialog.showModal();
+ return new Promise(resolve=>dialog.addEventListener('close',()=>{dialog.remove();resolve(dialog.returnValue===''?null:Number(dialog.returnValue));},{once:true}));
+}
+async function applyMark(source,target){
+ // Czerwony cel: nic się nie dzieje i nic się nie zużywa.
+ if(!markFits(source,target))return;
+ const index=source.definition_id===markSiphonId?await pickMark(target):undefined;
+ if(index===null)return;
+ let receipt;
+ await inventoryAction(async character=>{
+  const key=character+':'+source.id+':'+target.id+':'+(index??'');
+  const operationId=pendingPlanOps.get(key)??crypto.randomUUID();pendingPlanOps.set(key,operationId);
+  let inventory;
+  try{inventory=await api.markItem(character,{itemId:source.id,targetId:target.id,operationId,...index!==undefined&&{index}});}
+  catch(error){if(error.status&&error.status<500)pendingPlanOps.delete(key);throw error;}
+  pendingPlanOps.delete(key);receipt=inventory.receipt;return inventory;
+ },()=>!receipt?'':receipt.cleaned?'Usunięto zniszczone znaki.':receipt.extracted?'Znak wrócił do ekwipunku.':receipt.success?'Znak został osadzony.':'Nie udało się — w slocie został zniszczony znak.');
+}
 // Smocze Życzenie: przeciągnięte na przedmiot PvP chroni go przed spaleniem przy ulepszaniu.
 // Działa tylko w Ekwipunku; panele NPC pożyczające plecak (bagGuest) go nie obsługują.
 const wishWindow=createWishWindow();
@@ -1957,7 +1989,7 @@ async function applyWish(entry){
 }
 async function destroyInventoryItem(item){
  const name=item.definition?.name??item.definition_id;
- await inventoryAction(character=>api.destroy(character,item.id),()=>'Zniszczono: '+name);
+ await inventoryAction(character=>api.destroy(character,item.id),result=>'Zniszczono: '+name+(result?.receipt?.remnants?'. Szczątki znaków +'+result.receipt.remnants+'.':''));
 }
 // Stan przeciągania w plecaku (dbiBindSharedInventory w main).
 let bagDrag=null,tabHoverTimer=null;
@@ -2042,13 +2074,13 @@ function renderInventory(){
      bagDrag={item,cell,offset:{x:e.clientX-r.left,y:e.clientY-r.top},completed:false};draggedBagItem=item.id;setDragging(true);markEquipTargets(item);
      e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('application/x-dbo-item',item.id);
      const wishDrag=item.definition_id===WISH_ID&&currentPage==='inventory'&&!bagGuest;
-     if(planSources.has(item.definition_id)||wishDrag){
+     if(planSources.has(item.definition_id)||wishDrag||isMarkTool(item.definition_id)&&!bagGuest){
       if(bagCategory.value){
        bagCategory.value='';
        for(const hidden of bag.querySelectorAll('.inv-cell[hidden]'))hidden.hidden=false;
        for(const placeholder of bag.querySelectorAll('[data-filtered-item]'))placeholder.remove();
       }
-      if(wishDrag)void loadWishTargets(id());else void loadPlanTargets(id(),item.definition_id);
+      if(wishDrag)void loadWishTargets(id());else if(planSources.has(item.definition_id))void loadPlanTargets(id(),item.definition_id);
      }
     };
     cell.ondragend=event=>{
@@ -2080,7 +2112,7 @@ function renderInventory(){
  function geometry(){const r=bag.getBoundingClientRect(),style=getComputedStyle(bag);const gap=parseFloat(style.columnGap)||4,rowGap=parseFloat(style.rowGap)||4;const width=(r.width-gap*5)/6,rowHeight=(r.height-rowGap*9)/10;return {r,width,rowHeight,rowGap,stepX:width+gap,stepY:rowHeight+rowGap};}
  function destination(e){const g=geometry(),tall=isTallItem(bagDrag.item.definition?.slot);const col=Math.max(0,Math.min(5,Math.round((e.clientX-g.r.left-bagDrag.offset.x)/g.stepX))),row=Math.max(0,Math.min(tall?8:9,Math.round((e.clientY-g.r.top-bagDrag.offset.y)/g.stepY)));return {cell:row*6+col,col,row,tall,g};}
  function validCell(cell,tall){const start=(inventoryPage-1)*60,{used}=bagOccupancy(items.filter(i=>Number.isSafeInteger(i.bag_slot)&&i.bag_slot>=start&&i.bag_slot<start+60&&i.bag_slot!==bagDrag.item.bag_slot),inventory.capacity);return cell>=0&&cell<60&&(!tall||cell<54)&&fitsBag(used,start+cell,tall,inventory.capacity);}
- function planCell(e){if(!bagDrag||!(planSources.has(bagDrag.item.definition_id)||bagDrag.item.definition_id===WISH_ID&&!bagGuest))return null;const cell=e.target.closest?.('.inv-cell[data-item]');return cell&&cell.dataset.item!==bagDrag.item.id?cell:null;}
+ function planCell(e){if(!bagDrag||!(planSources.has(bagDrag.item.definition_id)||isMarkTool(bagDrag.item.definition_id)&&!bagGuest||bagDrag.item.definition_id===WISH_ID&&!bagGuest))return null;const cell=e.target.closest?.('.inv-cell[data-item]');return cell&&cell.dataset.item!==bagDrag.item.id?cell:null;}
  bag.ondragover=e=>{
   if(!bagDrag)return;
   e.preventDefault();e.dataTransfer.dropEffect='move';
@@ -2089,7 +2121,8 @@ function renderInventory(){
    if(bagDrag.item.definition_id===WISH_ID){
     const entry=wishTargets?.list?.get(row?.id);target.dataset.reinforcementTarget=entry?.pvp?'valid':'invalid';
     if(entry)wishWindow.open(entry,{gold:wishTargets.gold,wishes:wishTargets.wishes,anchor:target});
-   }else target.dataset.reinforcementTarget=row?.definition?.stackable===false&&(planTargets?.ids?planTargets.ids.has(row.id):true)?'valid':'invalid';
+   }else if(isMarkTool(bagDrag.item.definition_id))target.dataset.reinforcementTarget=markFits(bagDrag.item,row)?'valid':'invalid';
+   else target.dataset.reinforcementTarget=row?.definition?.stackable===false&&(planTargets?.ids?planTargets.ids.has(row.id):true)?'valid':'invalid';
    highlighted=target;}}
   if(target){preview.hidden=true;proposed=null;return;}
   const {cell,col,row,tall,g}=destination(e),valid=validCell(cell,tall);proposed=cell;
@@ -2106,7 +2139,7 @@ function renderInventory(){
    if(target.dataset.reinforcementTarget==='invalid')return;
    const row=items.find(i=>i.id===target.dataset.item);drag.completed=true;preview.hidden=true;wishWindow.hide();
    if(drag.item.definition_id===WISH_ID){const entry=wishTargets?.list?.get(row?.id);if(entry)void applyWish(entry);return;}
-   if(row)void applyInventoryPlan(drag.item,row);return;
+   if(row)void(isMarkTool(drag.item.definition_id)?applyMark:applyInventoryPlan)(drag.item,row);return;
   }
   bag.ondragover(e);
   const cell=proposed,tall=isTallItem(drag.item.definition?.slot);drag.completed=true;preview.hidden=true;proposed=null;
@@ -2152,14 +2185,18 @@ function renderInventory(){
   // Upuszczenie na slot postaci zakłada przedmiot (jak w main): pasujący typ i wolny slot.
   cell.ondragover=event=>{
    const dragged=bagDrag?.item;
+   if(!busy&&dragged&&isMarkTool(dragged.definition_id)){
+    event.preventDefault();event.dataTransfer.dropEffect='move';cell.classList.add(markFits(dragged,item)?'drop-ready':'drop-invalid');return;
+   }
    if(busy||!dragged||!canEquip(dragged,profile,loadout,slot,items))return;
    event.preventDefault();event.dataTransfer.dropEffect='move';cell.classList.add('drop-target');
   };
-  cell.ondragleave=()=>cell.classList.remove('drop-target');
+  cell.ondragleave=()=>cell.classList.remove('drop-target','drop-ready','drop-invalid');
   cell.ondrop=event=>{
    event.preventDefault();event.stopPropagation();cell.classList.remove('drop-target');
    const dragged=bagDrag?.item;if(bagDrag)bagDrag.completed=true;
    if(!dragged)return;
+   if(isMarkTool(dragged.definition_id)){cell.classList.remove('drop-ready','drop-invalid');void applyMark(dragged,item);return;}
    if(dragged.definition?.slot!==slot){status.textContent='Ten przedmiot nie pasuje do wybranego slotu.';return;}
    if(profile.level<(dragged.definition?.requiredLevel??1)){status.textContent='Wymagany poziom: '+dragged.definition.requiredLevel;return;}
    if(!fitsItemRace(dragged.definition,profile.race_id)){status.textContent='Wymagana rasa: '+allowedItemRaces(dragged.definition).map(raceLabel).join(', ')+'.';return;}
@@ -3214,7 +3251,7 @@ $('worldOverview').addEventListener('click',event=>{
  const pickup=nearbyPickups().find(p=>Math.hypot(p.x-x,p.y-y)<=32);
  if(pickup){$('pickupId').value=pickup.id;if(!$('pickupCollect').disabled)$('pickupCollect').click();return;}
  const hit=m=>Math.hypot(m.x-x,m.y-y)<=40||(!!m.art&&x>=m.x-(m.width??34)/2&&x<=m.x+(m.width??34)/2&&y>=m.y+(m.offsetY??0)-(m.height??49)&&y<=m.y+(m.offsetY??0));
- const trader=(map.markers??[]).filter(m=>m.kind==='npc'&&(m.traderId||m.smithId||m.hunterId||m.keeperId)&&hit(m)).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0];
+ const trader=(map.markers??[]).filter(m=>m.kind==='npc'&&(m.traderId||m.smithId||m.hunterId||m.keeperId||m.markTraderId)&&hit(m)).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0];
  if(trader){openTrader(trader);return;}
  const distanceToQuest=p=>{const mark=questMarkPosition(map,p);return Math.min(Math.hypot(p.x-x,p.y-y),Math.hypot(mark.x-x,mark.y-y));};
  const nearbyQuests=questMapMarkers(world).filter(p=>distanceToQuest(p)<=22).sort((a,b)=>distanceToQuest(a)-distanceToQuest(b));

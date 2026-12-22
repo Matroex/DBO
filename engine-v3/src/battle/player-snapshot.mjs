@@ -15,6 +15,8 @@ import {resolveSignBonuses} from '../../dist/domain/signs.js';
 import {medalBonusTotals} from '../character/medals.mjs';
 import {activeTransformation} from '../character/transformation-state.mjs';
 import {effectiveInheritance} from '../inventory/lineage.mjs';
+import {loadMarkRules,markStats} from '../inventory/marks.mjs';
+import {storedMarks,takesMarks} from '../client/marks.mjs';
 import {sumEquipment,readBonus,combatBonuses,planAttributeMultiplier} from '../../dist/domain/equipment-bonuses.js';
 export async function loadResolvedEquipment(c,characterId,revisionId,scaling,signRules,loadout='main'){
  const worn=(await c.query("SELECT i.definition_id,i.quality_id,i.upgrade_level,i.attributes,d.data FROM inventory_items i LEFT JOIN content_definitions d ON d.revision_id=$2 AND d.kind='item' AND d.definition_id=i.definition_id WHERE i.character_id=$1 AND (i.equipment_slot LIKE $3 OR i.equipment_slot=$4) ORDER BY i.equipment_slot",[characterId,revisionId,loadout+':%',orbSlotKey])).rows;
@@ -28,6 +30,8 @@ export async function loadResolvedEquipment(c,characterId,revisionId,scaling,sig
  const series=streakStats((await streak(c,characterId)).days);
  // Sety liczą się z zestawu PvP, a działają tam, gdzie wskazuje ich bonus.
  const sets=(await loadSetBonuses(c,characterId,revisionId,loadout==='pvp'?'pvp':'pvm')).map(resolved=>({resolved,sign:{}}));
+ // Wersja zawartości bez reguł znaków (stare walki) = znaki bez bonusów.
+ const markRules=worn.some(i=>storedMarks(i.attributes).length)?await loadMarkRules(c,revisionId):null;
  return sets.concat(Object.keys(series).length?[{resolved:series,sign:{},title:true}]:[]).concat(Object.keys(medals).length?[{resolved:medals,sign:{},title:true}]:[]).concat(titles.map(t=>({resolved:{...t.data.base},sign:{},title:true}))).concat(worn.flatMap(i=>{
   const d=i.data;if(!d||!Array.isArray(d.qualityIds))throw Error('Missing equipped item definition');
   // Kula Energii KI nie ma statystyk przedmiotu i nie skaluje się jakością: daje swój atrybut i bonusy energii z koła (w PvM i PvP).
@@ -40,7 +44,8 @@ export async function loadResolvedEquipment(c,characterId,revisionId,scaling,sig
   const resolved=resolveStoredPlans({...base,...sign},d.slot,i.attributes,i.definition_id);
   // Rodzaj broni dla bonusu „Redukcja obrażeń od broni: bicz, miecz, kij” (laska liczy się jak kij, ostrze i szabla jak miecz; broń uniwersalna jak każda).
   if(d.slot==='bron'&&(/-(whip|blade|staff|universal)$/.test(i.definition_id)||/bicz|miecz|kij|lask|ostrze|szabla/i.test(d.name??'')))resolved.weaponWhipSwordStaff=1;
-  return [{resolved,sign}];
+  const marks=markRules&&takesMarks(d)?markStats(markRules,i.attributes).map(stats=>({resolved:stats,sign:{}})):[];
+  return [{resolved,sign},...marks];
  }));
 }
 export async function loadSetBonuses(c,characterId,revisionId,mode){

@@ -10,9 +10,11 @@ import {validateItemScalingRules,scaleItem,isEndlessEquipment} from '../../dist/
 import {resolveSignBonuses} from '../../dist/domain/signs.js';
 import {qualityRecipeTier} from '../../dist/domain/quality-upgrade.js';
 import {effectiveInheritance} from './lineage.mjs';
+import {markView} from './marks.mjs';
+import {takesMarks} from '../client/marks.mjs';
 const reinforceable=['opaska','naszyjnik','kolczyki','zbroja','bron','pierscien','pas','rekawice','buty'];
 export async function loadItemViewRules(db){
- const rules=Object.fromEntries((await db.query("SELECT d.definition_id,d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='combat_rules' AND d.definition_id IN ('item_scaling','sign_bonuses','item_sets')")).rows.map(r=>[r.definition_id,r.data]));
+ const rules=Object.fromEntries((await db.query("SELECT d.definition_id,d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='combat_rules' AND d.definition_id IN ('item_scaling','sign_bonuses','item_sets','mark_rules')")).rows.map(r=>[r.definition_id,r.data]));
  // Własne zakresy pul PvP z kreatora (podświetlenie maksymalnych wartości).
  rules.pvpPools=(await db.query("SELECT d.data->'pvp' AS pvp FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='plan_rules' AND d.definition_id='equipment-plans'")).rows[0]?.pvp??{};
  // Bazy i skalowanie przedmiotów do liczenia dziedziczenia z historii przekuć (lineage).
@@ -29,7 +31,7 @@ export function itemTooltipView(rules,item,d,wornPvp=[]){
   const signRules=rules.sign_bonuses??{};
   const sign=Object.hasOwn(signRules,item.definition_id)?resolveSignBonuses(scaling,signRules[item.definition_id],Number(item.upgrade_level)):null;
   const resolved=resolveStoredPlans({...base,...(sign??{})},d.slot,item.attributes??{},item.definition_id);
-  return {...(d.slot==='bron'&&d.category==='pvp'?{pvpWeapon:true}:{}),stats:{...base,...(sign??{})},signBonuses:sign?Object.entries(sign).map(([key,value])=>({key,value})):null,planBonuses:resolved.planBonuses,lostBonuses:resolved.lostBonuses,...(d.category==='pvp'&&pvpPool(d.slot)?{planMax:Object.fromEntries((rules.pvpPools?.[d.slot]??pvpPool(d.slot)).map(([k,,max])=>[k,max]))}:{}),reinforced:item.attributes?.reinforced===true&&reinforceable.includes(d.slot),...(set=>set?{set}:{})(setView(rules.item_sets,item.definition_id,wornPvp,id=>rules.itemDefs?.get(id)?.name))};
+  return {...(d.slot==='bron'&&d.category==='pvp'?{pvpWeapon:true}:{}),stats:{...base,...(sign??{})},signBonuses:sign?Object.entries(sign).map(([key,value])=>({key,value})):null,planBonuses:resolved.planBonuses,lostBonuses:resolved.lostBonuses,...(d.category==='pvp'&&pvpPool(d.slot)?{planMax:Object.fromEntries((rules.pvpPools?.[d.slot]??pvpPool(d.slot)).map(([k,,max])=>[k,max]))}:{}),reinforced:item.attributes?.reinforced===true&&reinforceable.includes(d.slot),...(takesMarks(d)&&rules.mark_rules?{marks:markView(rules.mark_rules,item.attributes)}:{}),...(set=>set?{set}:{})(setView(rules.item_sets,item.definition_id,wornPvp,id=>rules.itemDefs?.get(id)?.name))};
  }catch{return null;}
 }
 // Pola definicji potrzebne klientowi do dymka.

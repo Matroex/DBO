@@ -14,10 +14,13 @@ import {titleSlot} from '../character/titles.mjs';
 import {boxItemId} from '../character/character-box-id.mjs';
 import {defaultItemQuality} from '../content/item-definition.mjs';
 import {grantItem,defaultBagCapacity,nextBagCell} from './repository.mjs';
+import {markBagId,markItemId} from '../client/marks.mjs';
+import {rollMarkFromBag} from '../content/mark-rules.mjs';
+import {loadMarkRules} from './marks.mjs';
 // Fasolki (zen-bean-*) się UŻYWA (efekt od razu), skrzynie, sakwy i torebki (kontenery) się OTWIERA.
 export const zenBeans=['zen-bean-red','zen-bean-blue','zen-bean-green','zen-bean-purple'];
 const kiKinds=['ataku','mocy','ducha','mistrzostwa','boga','zniszczenia','demonow','zaswiatow'];
-export const canOpenItem=(id,rules=legacyUsableRules())=>id==='ki-particle'||Object.hasOwn(packs,id)||Object.hasOwn(boosts,id)||Object.hasOwn(rules.containers,id)||zenBeans.includes(id)||isPremiumItem(id);
+export const canOpenItem=(id,rules=legacyUsableRules())=>id==='ki-particle'||id===markBagId||Object.hasOwn(packs,id)||Object.hasOwn(boosts,id)||Object.hasOwn(rules.containers,id)||zenBeans.includes(id)||isPremiumItem(id);
 export const operationPattern=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export async function once(c,{characterId,operationId,action,target,createdAt=null},run){
  if(typeof operationId!=='string'||!operationPattern.test(operationId))throw Error('invalid_request');
@@ -77,7 +80,11 @@ export async function openUsableItem(c,{characterId,itemId,operationId}){
   const isTitle=definition?.slot===titleSlot;
   // Skrzynia Postaci ma własne akcje; kontener z kreatora nie może jej zjeść razem z postacią.
   if(item.definition_id===boxItemId||!isTitle&&!canOpenItem(item.definition_id,rules)||item.upgrade_level!==0||Object.keys(item.attributes??{}).some(k=>k!=='dragonBound'))throw Error('item_not_usable');
-  const contents=item.definition_id==='ki-particle'
+  // Sakwa znaków losuje rodzaj i poziom według szans z kreatora.
+  const markRules=item.definition_id===markBagId?await loadMarkRules(c,revisionId):null;
+  if(item.definition_id===markBagId&&!markRules)throw Error('item_not_usable');
+  const drawn=markRules&&rollMarkFromBag(markRules,randomInt);
+  const contents=drawn?[{itemId:markItemId(drawn.type,drawn.level),quantity:1}]:item.definition_id==='ki-particle'
    ?[{itemId:'energia-ki-'+kiKinds[randomInt(kiKinds.length)],quantity:1}]
    :packs[item.definition_id]??(Object.hasOwn(rules.containers,item.definition_id)?rules.containers[item.definition_id]:null);
   if(isTitle&&!(await c.query('INSERT INTO character_titles(character_id,title_id) VALUES($1,$2) ON CONFLICT DO NOTHING',[characterId,item.definition_id])).rowCount)throw Error('title_owned');

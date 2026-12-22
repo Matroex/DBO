@@ -34,7 +34,7 @@ export async function nextBagCell(c,{characterId,revisionId,slot,capacity=defaul
 }
 // Przypisane do postaci (nagrody z zadań, zakupy za SM): bez targu, handlarza i wspólnego magazynu.
 // Kula z przypisaną energią w kole też, żeby nie dało się jej wynieść w kuli.
-export const isBound=attributes=>!!(attributes?.dragonBound||Object.values(attributes?.wheel??{}).some(e=>e?.dragonBound));
+export const isBound=attributes=>!!(attributes?.dragonBound||Object.values(attributes?.wheel??{}).some(e=>e?.dragonBound)||attributes?.marks?.some(m=>m.dragonBound));
 export async function grantItem(c,{characterId,revisionId,definitionId,qualityId,quantity=1,capacity,upgradeLevel=0,bound=false}){
  if(!Number.isSafeInteger(upgradeLevel)||upgradeLevel<0||upgradeLevel>10||!Number.isSafeInteger(quantity)||quantity<1||quantity>1000000||!Number.isSafeInteger(capacity)||capacity<1||capacity>100000)throw Error('Invalid inventory grant');
  await lockCharacter(c,characterId);
@@ -65,12 +65,13 @@ export async function grantItem(c,{characterId,revisionId,definitionId,qualityId
 // „Zniszcz” z menu przedmiotu w głównej wersji: usuwa jedną sztukę stosu z plecaka (nie z wyposażenia).
 export async function destroyBagItem(c,{characterId,itemId}){
  await lockCharacter(c,characterId);
- const {rows:[item]}=await c.query('SELECT quantity,definition_id FROM inventory_items WHERE id=$1 AND character_id=$2 AND bag_slot IS NOT NULL FOR UPDATE',[itemId,characterId]);
+ const {rows:[item]}=await c.query('SELECT quantity,definition_id,attributes FROM inventory_items WHERE id=$1 AND character_id=$2 AND bag_slot IS NOT NULL FOR UPDATE',[itemId,characterId]);
  if(!item)throw Error('Item not in bag');
  // Kapsuła CC jest przypisana do postaci, która ją zapłaciła.
  if(item.definition_id===capsuleItemId||item.definition_id==='kolekcjoner-gwiazd'||item.definition_id===boxItemId)throw Error('Item is bound');
  if(BigInt(item.quantity)===1n)await c.query('DELETE FROM inventory_items WHERE id=$1',[itemId]);
  else await c.query('UPDATE inventory_items SET quantity=quantity-1 WHERE id=$1',[itemId]);
+ return item;
 }
 // Stos jak w głównej wersji: identyczne sztuki (przedmiot, jakość, ulepszenie, bonusy) dzielą jedno pole.
 export const stackKey=row=>JSON.stringify([row.definition_id,row.quality_id,row.upgrade_level,row.attributes??{}]);

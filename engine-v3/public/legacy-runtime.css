@@ -21,6 +21,15 @@
 .item-tooltip .tip-icon{font-size:47px;min-height:60px;display:grid;place-items:center;text-shadow:0 0 20px #f2ad5166}
 .item-tooltip .tip-stats{font-size:12px;color:#ddd0c2;margin:7px 0}
 .item-tooltip .tip-base{color:#fff}
+.item-tooltip .tip-marks{padding:2px 0 7px;font-size:11px;line-height:1.5;color:#e8d3a4}
+.item-tooltip .tip-mark-slots{display:flex;justify-content:center;gap:6px;margin-bottom:4px}
+.item-tooltip .tip-mark{position:relative;width:28px;height:28px;border:1px solid #916c3d;border-radius:4px;background:#14100d;box-shadow:inset 0 0 6px #000}
+.item-tooltip .tip-mark img{width:100%;height:100%;object-fit:contain}
+.item-tooltip .tip-mark b{position:absolute;right:1px;bottom:-1px;font-size:9px;color:#ffdf9a;text-shadow:0 1px 2px #000}
+.item-tooltip .tip-mark.broken{border-color:#7d2f2f}
+.item-tooltip .tip-marks .broken{color:#ff626c}
+#game #worldSide .npc-quest.mark-npc{grid-template-columns:minmax(0,1fr)}
+#game #worldSide .mark-npc :is(button,.dbi-quest-reward-item){white-space:normal;flex-wrap:wrap}
 .item-tooltip .tip-set{border-top:1px solid #423126;padding:7px 0 2px;font-size:11px;line-height:1.6;color:#8b8580}
 .item-tooltip .tip-set>div:first-child{font-weight:800}
 .item-tooltip .tip-set .on{color:#63d471}

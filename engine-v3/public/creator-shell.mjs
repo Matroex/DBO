@@ -16,7 +16,8 @@ const sections=[
   ['Skup od graczy','coreRulesPanel','sale','💰','Co gracz może sprzedać i za ile'],
   ['Kowale','coreRulesPanel','blacksmiths','⚒️','Kowale NPC i wymiana pyłu'],
   ['Łowcy głów','coreRulesPanel','headhunters','🎯','Zlecenia dzienne i nagrody'],
-  ['Bulma','coreRulesPanel','keepers','💊','Magazyn i przenośne kapsuły']
+  ['Bulma','coreRulesPanel','keepers','💊','Magazyn i przenośne kapsuły'],
+  ['Mistrz Znaków','coreRulesPanel','mark_rules','🔷','Znaki: procenty, szanse Sakwy, ceny i NPC']
  ],true],
  ['Przedmioty',[
   ['Przedmioty','itemPanel',null,'⚔️','Lista, statystyki, obrazki; co jest do dokończenia'],
@@ -69,7 +70,7 @@ export function createShell({el,shown,definitions,maps,itemArtUrl}){
  // Która pozycja menu pasuje do wybranego zestawu parametrów.
  function rulesTab(){
   const value=el('coreRuleSelect').value;
-  return value==='shops'?el('coreRulesPanel').dataset.shop??'shops':value==='blacksmiths'||value==='headhunters'||value==='keepers'?value:'';
+  return value==='shops'?el('coreRulesPanel').dataset.shop??'shops':['blacksmiths','headhunters','keepers','mark_rules'].includes(value)?value:'';
  }
  function mark(){
   for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.panel===current&&(current!=='mapsPanel'||b.dataset.tab===tab)&&(current!=='coreRulesPanel'||(b.dataset.tab??'')===rulesTab())));

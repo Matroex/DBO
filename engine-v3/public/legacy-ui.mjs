@@ -125,6 +125,12 @@ function baseLines(view){
  return [...signs.map(b=>(SIGN_LABELS[b.key]??('+{v} '+b.key)).replaceAll('{v}',displayNumber(b.value))),
   ...baseBonusLines(view.stats??{},displayNumber,{skip:signs.map(b=>b.key)})].map(t=>`<div class="tip-base">${esc(t)}</div>`);
 }
+// Trzy sloty znaków pod wszystkimi bonusami, wypełniane od lewej; bonusy pod nimi w tej samej kolejności.
+function markBlock(marks){
+ if(!marks)return '';
+ const slots=[0,1,2].map(i=>{const m=marks[i],src=m&&artSource('assets/items/znak-'+(m.broken?'zniszczony':m.type)+'.png');return `<span class="tip-mark${m?.broken?' broken':''}">${src?`<img src="${esc(src)}" alt="">`+(m.broken?'':`<b>+${m.level}</b>`):''}</span>`;}).join('');
+ return `<div class="tip-marks"><div class="tip-mark-slots">${slots}</div>${marks.map(m=>m.broken?'<div class="broken">Zniszczony znak</div>':`<div>${esc(m.name)}: ${esc(m.effect)} +${esc(displayNumber(m.percent))}%</div>`).join('')}</div>`;
+}
 // Blok setu pod jakością: szary; od dwóch założonych elementów aktywne pozycje na zielono.
 function setLines(set){
  if(!set)return '';
@@ -182,7 +188,7 @@ export function tooltipMarkup(row,{level=1}={}){
  ${categoryLine}
  ${allowedItemRaces(d).length?'<div class="tip-level">Rasa: '+esc(allowedItemRaces(d).map(raceLabel).join(', '))+'</div>':''}
  ${d.description?'<div class="tip-description">'+esc(d.description)+'</div>':''}
- <div class="tip-stats">${lines.join('')||'Brak statystyk podstawowych'}</div>
+ <div class="tip-stats">${lines.join('')||'Brak statystyk podstawowych'}</div>${markBlock(view.marks)}
  <div class="tip-bottom"><span>${esc(d.slot)}</span><strong class="quality-text-${qi}">${esc(q).toUpperCase()}</strong></div>${setLines(view.set)}`;
 }
 export function positionPopup(el,x,y){const w=el.offsetWidth||240,h=el.offsetHeight||110;el.style.left=Math.max(8,Math.min(x+14,innerWidth-w-8))+'px';el.style.top=Math.max(8,Math.min(y+14,innerHeight-h-8))+'px';}
