@@ -325,7 +325,7 @@
 #game #engineBattlePanel :is(#battleStop,#battleClaim):enabled:hover{background:linear-gradient(#ef9b36,#c76a20 60%,#954313)}
 @media(max-width:680px){#game #engineBattlePanel.world-modal{padding:10px}#game #engineBattlePanel .world-enemies{gap:6px}#game #engineBattlePanel .world-hero-grid{gap:20px}}
 
-.world-health.hero .world-hp-trail{background:#aaa5a5;transition:width .65s cubic-bezier(.2,.7,.25,1) .16s;z-index:1}.world-health.hero .world-hp-fill{background:linear-gradient(90deg,#9c263c,#ed4762);transition:width .25s cubic-bezier(.2,.75,.2,1);z-index:2}.world-group-defeated .world-enemy{animation:world-enemy-defeated .65s ease-out both}@keyframes world-enemy-defeated{0%{box-shadow:inset 0 0 0 1px #ef7979}55%{opacity:1}100%{opacity:.45;transform:translateY(3px)}}@media(prefers-reduced-motion:reduce){.world-group-defeated .world-enemy{animation:none}}
+.world-health.hero .world-hp-trail{background:#aaa5a5;transition:width .65s cubic-bezier(.2,.7,.25,1) .16s;z-index:1}.world-health.hero .world-hp-fill{background:linear-gradient(90deg,#9c263c,#ed4762);transition:width .25s cubic-bezier(.2,.75,.2,1);z-index:2}.world-group-defeated .world-enemy{animation:world-enemy-defeated .65s ease-out both}@keyframes world-enemy-defeated{0%{box-shadow:inset 0 0 0 1px #ef7979}100%{transform:translateY(3px)}}@media(prefers-reduced-motion:reduce){.world-group-defeated .world-enemy{animation:none}}
 #engineBattlePanel .world-active-items[hidden],#engineBattlePanel [hidden]{display:none!important}
 /* Okno walki — reguły z main/css/realm.css */
 #pageBody :is(.world-shell,.world-side,.world-enemy,.world-loot,.dbi-smith-panel,.dbi-tech-card,.dbi-guild-tabcontent,.dbi-dash-details,.bottom-panel),body :is(.auth-panel,.shell>.top,.shell>.content,.creator>header,.creator>form,.dbi-admin,.dbi-admin-grid>form){background:var(--realm-surface);border:1px solid var(--realm-line);border-radius:7px}
@@ -738,8 +738,15 @@ i.dbi-rim{
 .world-damage.hurt .o{stroke:#b3121f}
 .world-damage:nth-last-child(2){translate:0 -33px;scale:.7}
 .world-damage:nth-last-child(3){translate:0 27px;scale:.7}
+/* karta średnia lub telefonowa: tekst HP się łamie lub sięga liczby, więc liczby idą pod pasek */
+@container(max-width:340px){
+ .world-damage{top:9px}
+ /* starsze obok najnowszego: pod spodem schowałaby je następna karta */
+ .world-damage:nth-last-child(2){translate:-28cqi 6px}
+ .world-damage:nth-last-child(3){translate:-54cqi 6px}
+}
 @container(max-width:200px){
- .world-damage{right:50%;margin-right:calc((var(--w) + var(--pl) + var(--pr))*-.5em);top:9px;--pl:.5;--pr:.5;--fs:21px}
+ .world-damage{right:50%;margin-right:calc((var(--w) + var(--pl) + var(--pr))*-.5em);--pl:.5;--pr:.5;--fs:21px}
  .world-damage:is(.crit,.tcrit){--pl:.5;--pr:.5;--fs:24px}
  .world-damage.tech{--pl:.5;--pr:.5;--fs:20px}
  .world-damage.hurt{--pl:.5;--pr:.5;--fs:21px}

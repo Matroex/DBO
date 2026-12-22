@@ -31,3 +31,9 @@ export function damageSvg(kind,text){
  const copy=name=>'<text class="'+name+'" x="50%" y="'+(kind.endsWith('crit')?1.08:.94)+'em"'+shape+'>'+text.replace(/\s/g,'\u00a0')+'</text>';
  return '<svg aria-hidden="true" class="world-damage '+kind+'" style="--w:'+width.toFixed(2)+'">'+(kind==='hit'?'':copy('o'))+copy('f')+'</svg>';
 }
+
+// A card is reused by the next wave: drop the old enemy's numbers before showing this one's hits.
+export function showEnemyHits(layer,key,hits,show){
+ if(layer.dataset.key!==key){layer.dataset.key=key;layer.replaceChildren();}
+ for(const hit of hits)if(hit.side==='hero'&&hit.enemy===key)show(layer,damageKind(hit),hit.damage);
+}

@@ -74,3 +74,9 @@ test('hero log entries name the enemy they hit, per wave, including a technique 
  assert.ok(s.generation>0,'group respawned');
  assert.ok(s.log.some(e=>e.enemy?.startsWith('1:')),'the next group gets new keys');
 });
+
+test('a bleed entry names the bleeding enemy',()=>{
+ const s=battle();Object.assign(s.enemies[1],{bleedTicks:1,bleedDamage:5,nextBleedAt:1000});
+ advanceWorldBattle(s,1000,context(()=>{}));
+ assert.deepEqual(s.log.map(e=>[e.kind,e.enemy]),[['bleed','0:1']]);
+});

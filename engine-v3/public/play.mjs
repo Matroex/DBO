@@ -2,7 +2,7 @@ import {allowedItemRaces,fitsItemRace} from './item-categories.mjs';
 import {itemCategoryLabels,itemCategories,fitsEquipmentSet,planSources,equipmentSlots as slots,wornKey} from './item-categories.mjs';
 import {initOrbPanel} from './orb-panel.mjs';
 import {displayNumber,compactNumber} from './display-number.mjs';
-import {damageKind,freshHits,damageSvg,damageMs} from './damage-numbers.mjs';
+import {damageKind,freshHits,showEnemyHits,damageSvg,damageMs} from './damage-numbers.mjs';
 import {confirmClick as mustConfirm} from '/confirm-click.mjs';
 // W grze nie pytamy „Na pewno?” (potwierdzenia zostają w kreatorze); mustConfirm tylko przy usunięciu postaci, ogłoszeniu GM do wszystkich i anulowaniu lotu z górnego paska.
 const confirmClick=()=>true;
@@ -2973,8 +2973,7 @@ function renderBattlePanel(w){
   const effects=[];if(b.status==='running'&&enemy.hp>0){if(enemy.stunRemainingMs>0)effects.push(['Ogłuszenie · '+Math.ceil(enemy.stunRemainingMs/1000)+' s',null,'💫']);if(enemy.bleedTicks>0)effects.push(['Krwawienie · '+enemy.bleedTicks,null,'🩸']);}
   statusSlots(card.querySelector('.world-status-slots'),effects);
   const layer=card.querySelector('.world-damage-layer');
-  if(layer.dataset.key!==enemy.key){layer.dataset.key=enemy.key;layer.replaceChildren();}
-  for(const hit of hits)if(hit.side==='hero'&&hit.enemy===enemy.key)damageNumber(layer,damageKind(hit),hit.damage);
+  showEnemyHits(layer,enemy.key,hits,damageNumber);
  });
  enemies.classList.toggle('world-group-defeated',b.status==='running'&&b.enemies.length>0&&b.enemies.every(e=>e.hp<=0));
  for(const hit of hits)if(hit.side==='enemy')damageNumber(heroLayer,damageKind(hit),hit.damage);
