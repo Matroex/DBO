@@ -19,7 +19,8 @@ export async function startWorldBattle(pool,{characterId,revisionId,encounterId,
  if(prepare){const prepared=await prepare(c,{characterId,encounterId});revisionId=prepared.revisionId;state=prepared.state;}
  if(await findRunningWorldBattle(c,characterId))throw Error('world_battle_busy');
  validateState(state);if(state.status!=='running')throw Error('Battle must start running');
- await restoreVitals(c,characterId,state.hero);
+ // Wieża Mocy jest odizolowana: start z pełnym HP i KI i bez zapisu ich do postaci (inaczej start i przerwanie leczyłoby za darmo).
+ if(state.mode!=='tower')await restoreVitals(c,characterId,state.hero);
  if(state.hero.hp<=0)throw Error('Character has no HP');
  if(state.mode==='boss'&&!state.worldBoss){
  const defs=await c.query("SELECT definition_id,data FROM content_definitions WHERE revision_id=$1 AND ((kind='enemy' AND definition_id=$2) OR (kind='combat_rules' AND definition_id='boss_daily'))",[revisionId,encounterId]);
@@ -30,7 +31,7 @@ export async function startWorldBattle(pool,{characterId,revisionId,encounterId,
  if((await bossAvailability(c,{characterId,bossId:encounterId,revisionId})).respawnAt)throw Error('boss_respawning');
  }
  const q=await c.query("INSERT INTO active_world_battles(character_id,revision_id,encounter_id,state) VALUES($1,$2,$3,$4::jsonb) RETURNING *",[characterId,revisionId,encounterId,JSON.stringify(state)]);
- await saveVitals(c,characterId,state.hero);
+ if(state.mode!=='tower')await saveVitals(c,characterId,state.hero);
  if(state.worldBoss)await attachWorldBossBattle(c,state.worldBoss.id,q.rows[0].id);
  await c.query('COMMIT');return q.rows[0];
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
@@ -45,7 +46,7 @@ export async function updateWorldBattle(pool,{characterId,battleId,accountId},ad
  const state=await advance(c,structuredClone(row.state),row);validateState(state);
  if(state.started!==row.state.started||state.processedThrough<row.state.processedThrough)throw Error('Invalid battle clock transition');
  const saved=await c.query('UPDATE active_world_battles SET state=$2::jsonb,status=$3,version=version+1,updated_at=now() WHERE id=$1 RETURNING *',[battleId,JSON.stringify(state),state.status]);
- await saveVitals(c,characterId,state.hero);
+ if(state.mode!=='tower')await saveVitals(c,characterId,state.hero);
  await c.query('COMMIT');return saved.rows[0];
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }

@@ -11,6 +11,8 @@ import {refreshWorldPlayer} from './world-player.mjs';
 import {sumEquipment} from '../../dist/domain/equipment-bonuses.js';
 import {worldHitInputs,enemyStatFactors,raceKey} from './world-hit-input.mjs';
 import {calculateWorldKill} from './world-rewards.mjs';
+import {towerCast,nextTowerWave} from './power-tower.mjs';
+import {loadPowerTowerRules} from '../content/power-tower-rules.mjs';
 import {validateCombatRules} from '../../dist/domain/combat.js';
 import {validateTechniqueRules} from '../../dist/domain/techniques.js';
 import {WORLD_CLOCK,enemyInterval,heroInterval,legacyWorldClockRules,validateWorldClockRules} from '../../dist/domain/world-clock.js';
@@ -88,13 +90,16 @@ export async function buildWorldContext(c,state,row,random=Math.random){
  const defs=(await c.query("SELECT definition_id,data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id IN ('hit','techniques','world_beans','world_status_effects')",[row.revision_id])).rows;
  const rules=Object.fromEntries(defs.map(d=>[d.definition_id,d.data]));
  const dungeon=state.mode==='dungeon'?await loadDungeonWaves(c,row.revision_id,state.clockRules):null;
- const enemies=new Map();
- for(const e of dungeon?.enemies??state.enemies){
+ const enemies=new Map(),tower=state.mode==='tower'?await loadPowerTowerRules(c,row.revision_id):null;
+ for(const e of tower?[]:dungeon?.enemies??state.enemies){
   if(!enemies.has(e.id))enemies.set(e.id,worldHitInputs(p.snapshot,dungeon?e:state.worldBoss?{...e,stats:state.worldBoss.stats}:await loadWorldEnemy(c,row.revision_id,e.id,e.level),random));
  }
- const hit=e=>{const h=enemies.get(e.id);if(!h)throw Error('Unknown battle enemy');return h;};
- const nextDungeonWave=dungeon?(stage,at)=>{const wave=dungeon.wave(stage,at);return wave&&weakenEnemies(wave,p.snapshot.equipment,false,state.clockRules,at);}:undefined;
- return {snapshot:p.snapshot,nextDungeonWave,combat:validateCombatRules(rules.hit),techniques:validateTechniqueRules(rules.techniques),statusRules:validateWorldStatusRules(rules.world_status_effects??legacyWorldStatusRules),beanRules:hqBeanRules(validateBeanRules(rules.world_beans??legacyBeanRules),p.snapshot?.guild?.hq),timePct:p.snapshot?.guild?.hq?.timePct??0,beans:state.settings?.beans??{red:false,blue:false,green:false},regen:p.regen,monsterReductionPct:p.monsterReductionPct,bossReductionPct:p.bossReductionPct,outgoing:(e,w)=>hit(e).outgoing(w),incoming:e=>hit(e).incoming(),random};
+ // W Wieży Mocy przeciwnicy powstają w trakcie walki i niosą swoje statystyki.
+ const hit=e=>{let h=enemies.get(e.id);if(!h&&tower&&e.stats)enemies.set(e.id,h=worldHitInputs(p.snapshot,e,random));if(!h)throw Error('Unknown battle enemy');return h;};
+ const nextDungeonWave=dungeon?(stage,at)=>{const wave=dungeon.wave(stage,at);return wave&&weakenEnemies(wave,p.snapshot.equipment,false,state.clockRules,at);}:tower?(stage,at)=>nextTowerWave(tower,state,at,p.snapshot.equipment):undefined;
+ const techniques=validateTechniqueRules(rules.techniques);
+ const enemyCast=tower?(e,cast)=>towerCast(techniques,state.hero,e,cast,hit(e).incoming(),p.snapshot.equipment):undefined;
+ return {snapshot:p.snapshot,nextDungeonWave,enemyCast,combat:validateCombatRules(rules.hit),techniques,statusRules:validateWorldStatusRules(rules.world_status_effects??legacyWorldStatusRules),beanRules:hqBeanRules(validateBeanRules(rules.world_beans??legacyBeanRules),p.snapshot?.guild?.hq),timePct:p.snapshot?.guild?.hq?.timePct??0,beans:state.settings?.beans??{red:false,blue:false,green:false},regen:p.regen,monsterReductionPct:p.monsterReductionPct,bossReductionPct:p.bossReductionPct,outgoing:(e,w)=>hit(e).outgoing(w),incoming:e=>hit(e).incoming(),random};
 }
 export function createStagingWorldService(pool){
  return new WorldService(pool,{buildStart:buildWorldStart,buildContext:buildWorldContext,calculateKill:calculateWorldKill});

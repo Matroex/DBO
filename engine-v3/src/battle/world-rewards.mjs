@@ -30,6 +30,7 @@ import {sumEquipment} from '../../dist/domain/equipment-bonuses.js';
 import {mobRewardXp,validateMobXpRules} from '../../dist/domain/mob-rewards.js';
 import {rollMiniatureLoot,rollWorldMobLoot} from '../../dist/domain/world-loot.js';
 import {rollLoot} from '../../dist/domain/loot.js';
+import {towerCatalog,similarEnemy,completeTowerFloor} from './power-tower.mjs';
 export function mergeWorldLoot(loot,items){
  for(const item of items){
   if(typeof item.definitionId!=='string'||typeof item.qualityId!=='string'||!Number.isSafeInteger(item.quantity)||item.quantity<1)throw Error('Invalid world loot');
@@ -118,6 +119,28 @@ async function calculateDungeonKill(c,row,kill,random){
  const items=await materializeWorldLoot(c,row,drops,kill.at);
  return {xp:0n,gold:0n,items};
 }
+async function calculateTowerKill(c,row,kill,random){
+ const batch=kill.batch,p=await snapshot(c,row,batch),buff=await killEffects(c,row,kill);
+ const catalog=batch?batch.tower??=await towerCatalog(c,row.revision_id):await towerCatalog(c,row.revision_id);
+ const {rules,tables}=catalog,{floor,towerBoss}=kill.enemy;
+ const range=rules.drops.find(r=>floor>=r.fromFloor&&floor<=r.toFloor);
+ const similar=await similarEnemy(c,row.revision_id,catalog,towerBoss?'boss':'mob',floor);
+ const bonuses=playerLootBonuses(p,buff);
+ let drops;
+ if(towerBoss){
+  const rows=range?.boss.length?range.boss:similar?.drops??[];
+  drops=rollLoot(rows,{...bonuses,doublePct:p.skills.doubleBossDrop+sumEquipment(p.equipment,['doubleBossRewardsChance'])},random);
+  const hidden=tables.hidden&&boostKiParticle(tables.hidden,p);
+  if(hidden&&kill.playerLevel>=(hidden.minimumPlayerLevel??100))drops.push(...rollLoot(hidden.rows,{...noLootBonuses,relativePct:buff.premiumDrop+rules.bossHiddenDropBonusPct},random));
+ }else{
+  const smithBonusPct=await mobSmithDropPct(c,row.character_id,row.revision_id,p.equipment);
+  drops=rollWorldMobLoot(tables.hidden?{...tables,hidden:boostKiParticle(tables.hidden,p)}:tables,{mapId:similar?.mapId??'',name:similar?.name??'',playerLevel:kill.playerLevel,smithBonusPct,bonuses,customRows:range?.mob.length?range.mob:similar?.drops,miniPct:(p.guild.hq?.miniPct??0)+buff.mini+buff.premiumDrop,hiddenPct:buff.premiumDrop},random);
+ }
+ applyParticleBonus(drops,sumEquipment(p.equipment,['particleDoubleChancePct']),sumEquipment(p.equipment,['particleTripleChancePct']),random);
+ const items=await materializeWorldLoot(c,row,drops,kill.at);
+ if(towerBoss)await completeTowerFloor(c,{characterId:row.character_id,floor,level:kill.playerLevel,perLevel:rules.zenkaiPerLevel,random});
+ return {xp:0n,gold:0n,items};
+}
 // „Szansa na Uśpioną cząstkę” z energii zwiększa szansę tego jednego łupu o tyle procent.
 export function boostKiParticle(table,p){
  const pct=sumEquipment(p.equipment,['kiParticlePct']);
@@ -164,6 +187,7 @@ async function calculateWorldBossKill(c,row,kill,random){
 export async function calculateWorldKill(c,row,kill,random=Math.random){
  if(row.state?.worldBoss)return calculateWorldBossKill(c,row,kill,random);
  if(row.state?.mode==='dungeon')return calculateDungeonKill(c,row,kill,random);
+ if(row.state?.mode==='tower')return calculateTowerKill(c,row,kill,random);
  const batch=kill.batch,p=await snapshot(c,row,batch),buff=await killEffects(c,row,kill);
  const e=await loadWorldEnemy(c,row.revision_id,kill.enemy.id,kill.enemy.level);
  const inHq=e.mapId==='kwatera';

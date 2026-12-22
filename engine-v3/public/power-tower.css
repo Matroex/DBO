@@ -1,0 +1,28 @@
+.ptower-title{text-align:center;border-bottom:1px solid #c9a15a55;padding-bottom:8px;color:#f0cf8a}
+.ptower-grid{display:grid;grid-template-columns:minmax(280px,360px) minmax(200px,260px) minmax(260px,1fr);gap:18px;align-items:start}
+@media(max-width:1000px){.ptower-grid{grid-template-columns:1fr}}
+.ptower-scene{position:relative;height:420px;overflow:hidden;border:1px solid #c9a15a66;border-radius:8px;background:linear-gradient(#0d1b33,#38618c)}
+.ptower-mountain{position:absolute;inset:45% 0 0;background:repeating-linear-gradient(168deg,#6b5438 0 34px,#c9a15a 34px 39px);clip-path:polygon(0 100%,18% 62%,30% 45%,42% 0,58% 0,68% 40%,82% 70%,100% 100%)}
+.ptower-tower{position:absolute;left:42%;width:16%;top:0;bottom:55%;background:repeating-linear-gradient(160deg,#8f8a80 0 30px,#4d4a45 30px 35px);border-inline:3px solid #3a3733}
+.ptower-flag{position:absolute;left:58%;bottom:54%;width:0;height:0;border:8px solid transparent;border-left:18px solid #c0392b}
+.ptower-hero{position:absolute;bottom:2%;left:30%;width:56px;height:64px;transform:translateX(-50%);transition:bottom 1s linear,left 1s linear;z-index:2}
+.ptower-hero.falling{transition:bottom 1.3s ease-in,left 1.3s ease-in;animation:ptower-spin 1.3s linear}
+.ptower-guard{position:absolute;width:14px;height:22px;border-radius:6px 6px 2px 2px;background:#d9822b;border:2px solid #4a2a0c;animation:ptower-fall 1.2s ease-in forwards;z-index:1}
+@keyframes ptower-fall{to{bottom:-10%;transform:translateX(40px) rotate(420deg)}}
+@keyframes ptower-spin{to{transform:translateX(-50%) rotate(720deg)}}
+@media(prefers-reduced-motion:reduce){.ptower-hero,.ptower-hero.falling{transition:none;animation:none}.ptower-guard{display:none}}
+.ptower-buttons{display:flex;gap:10px;margin-top:10px}.ptower-buttons button{flex:1}
+.ptower-grid button,.ptower-dialog button{padding:9px 12px;border:1px solid #c9a15a;border-radius:6px;background:linear-gradient(#3a2c17,#241a0c);color:#f5e2bc;font-weight:700;cursor:pointer}
+.ptower-grid button:hover:not(:disabled),.ptower-dialog button:hover:not(:disabled){filter:brightness(1.25)}
+.ptower-grid button:disabled,.ptower-dialog button:disabled{opacity:.45;cursor:default}
+.ptower-grid button.due{box-shadow:0 0 10px #f0cf8a}
+.ptower-cost{display:flex;align-items:center;gap:4px}.ptower-hint{opacity:.75;font-size:.9em}.ptower-status{min-height:1.2em;color:#ffb4a0;text-align:center}
+.ptower-meter{margin:6px 0;font-size:.85em}.ptower-meter progress{display:block;width:100%;height:9px;accent-color:#d9822b}.ptower-meter progress.hp{accent-color:#c0392b}.ptower-meter progress.ki{accent-color:#2e86c1}
+.ptower-info ul,.ptower-loot ul,.ptower-dialog ul{list-style:none;margin:0 0 12px;padding:0}.ptower-floor b{color:#f0cf8a;font-size:1.3em}
+.ptower-loot{border:1px solid #c9a15a66;border-radius:8px;padding:10px;min-height:420px}
+.ptower-loot-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center;border-bottom:1px solid #c9a15a44;padding-bottom:8px}
+.ptower-loot-head h3{margin:0}.ptower-loot-head div{display:flex;gap:8px}
+.ptower-loot ul{max-height:520px;overflow:auto}#game .ptower-loot label{display:flex;flex-direction:row;align-items:center;gap:8px;padding:4px 0}.ptower-loot small{margin-left:auto;opacity:.75}
+.ptower-noart{display:inline-grid;place-items:center;width:32px;height:32px;border:1px dashed #c9a15a88;border-radius:4px}
+.ptower-dialog{width:min(460px,92vw);border:1px solid #c9a15a;border-radius:10px;background:#15100a;color:#f5e2bc}
+.ptower-dialog li{display:grid;grid-template-columns:90px 1fr auto;gap:8px;padding:6px 0;border-bottom:1px solid #c9a15a33}.ptower-dialog li.claimed{opacity:.5}.ptower-dialog li.due small{color:#f0cf8a}

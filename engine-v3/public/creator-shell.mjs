@@ -31,6 +31,7 @@ const sections=[
   ['Znaki','signRulesPanel',null,'🔣','Bonusy przedmiotów-znaków']
  ],true],
  ['Zasady gry',[
+  ['Wieża Mocy','coreRulesPanel','power_tower','🗼','Piętra, bossowie, drop i nagrody za progi'],
   ['Techniki walki','techniquePanel',null,'💥','Ataki specjalne i ich ulepszenia'],
   ['Medale','medalPanel',null,'🏅','20 medali: licznik, bonus i 5 stopni'],
   ['Cząsteczki','particlePanel',null,'✨','Nazwy, grafiki i widoczność cząsteczek'],
@@ -72,7 +73,7 @@ export function createShell({el,shown,definitions,maps,itemArtUrl}){
  // Która pozycja menu pasuje do wybranego zestawu parametrów.
  function rulesTab(){
   const value=el('coreRuleSelect').value;
-  return value==='shops'?el('coreRulesPanel').dataset.shop??'shops':['blacksmiths','headhunters','keepers','mark_rules'].includes(value)?value:'';
+  return value==='shops'?el('coreRulesPanel').dataset.shop??'shops':['blacksmiths','headhunters','keepers','mark_rules'].includes(value)||value==='power_tower'?value:'';
  }
  function mark(){
   for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.panel===current&&(current!=='mapsPanel'||b.dataset.tab===tab)&&(current!=='coreRulesPanel'||(b.dataset.tab??'')===rulesTab())));

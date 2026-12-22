@@ -60,6 +60,13 @@ Wzór wpisu:
 - Pliki: engine-v3/public/legacy-runtime.css
 - Sprawdzone: dymek w przeglądarce na kopii bazy (wstrzyknięte przedmioty: zbroja, kij, pas, chmurka, medal; wszystkie jakości, +0/+6/+7/+9), testy 715/715 w Dockerze. Nie klikałem osobno targu, kowala ani łupu (używają tego samego dymka).
 - Zostało / uwagi: brak.
+## 2026-12-22 — Claude — Wieża Mocy [38]
+- Gałąź: task/wieza-mocy-38 (od lokalnej Enginev3), niewypchnięta i niescalona.
+- Zrobione: Aktywności → Wieża Mocy (wspinaczka, Zenkai Power, drop ze sprzedażą zaznaczonych, progi, reset) i zakładka w kreatorze. Migracja 190 dodaje tabelę i reguły `power_tower` w nowej rewizji treści.
+- Jak działa: to walka świata w trybie `tower`, więc blokady, fasolki i liczenie offline są te same co przy mobach. Obciążenie po długiej nieobecności nie rośnie bez końca: wspinaczka trwa najwyżej 12 h (`world_clock.maxDurationMs`), potem kończy się na ostatnim zaliczonym piętrze.
+- Przyjęte bez uzgodnienia (do potwierdzenia): obrażenia technik bossa = (atak + KI × mnożnik KI) × `powerPct` (Fala 200%, poziom 5: 300%, Działo 300%); liczba grup 10 + 1 co 10 pięter, mnożnik grupy nie dotyczy bossa; wieża nie daje EXP, złota, postępu questów ani medali; start z pełnym HP/KI i bez zapisu HP/KI po walce; nagrody progów odbiera się przyciskiem; pusty przedział dropu = drop mobów/bossów o najbliższym poziomie.
+- Sprawdzone: testy 718/718 i integracyjne w Dockerze; na kopii lokalnej bazy w przeglądarce start, dwa piętra, przerwanie, odbiór łupu, reset bez Zeni, zapis progu w kreatorze. Sprzedaż zaznaczonych i odbiór progu tylko w teście integracyjnym, nie klikane.
+- Zostało / uwagi: grafika góry, wieży i strażników to zaślepki. Scalanie z [34] (migracja 187), [35] (188) i [36] (189) może dać konflikty w server.mjs, play.mjs, world-battle.ts i kreatorze. Lokalnej gry z dbo-wt/scal nie przebudowywałem.
 
 ## 2026-12-22 — Claude — turnieje: podsumowanie, podgląd walk i historia [30]
 - Gałąź: task/turnieje-walki-30 (od Enginev3), niewypchnięta i niescalona.

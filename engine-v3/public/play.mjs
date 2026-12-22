@@ -39,6 +39,7 @@ let inventoryPage=1;
 import {pendingLootBattle,receiveBattleLoot} from '/loot-receipt.mjs';
 import {questGoalView,storyFightPending} from '/quest-goal.mjs';
 import {openTowerDialog} from '/tower-dialog.mjs';
+import {initPowerTower} from '/power-tower-panel.mjs';
 import {remainingSeconds,formatRemaining,activityRefreshDue,battleRefreshDue} from '/activity-clock.mjs';
 const tabStorage=(()=>{try{return sessionStorage;}catch{return null;}})(),characterKey='dboidle_character';
 const api=createPlayerApi({storage:tabStorage}),$=id=>document.getElementById(id);
@@ -77,6 +78,19 @@ const arrival=arrivalReloader({run,characterId:id,hidden:()=>document.hidden,onV
 const travelPanel=initTravelPanel({api,characterId:id,onArrive:travelArrival(arrival,{settle:()=>travelPanel.settle(),refresh})});
 const premiumShop=initPremiumShop({api,characterId:id,onChange:()=>void run(refresh,true)});
 $('premiumOpen').onclick=()=>void premiumShop.open();
+const powerTower=initPowerTower({host:document.querySelector('[data-page="power-tower"]'),api,characterId:id,onChange:()=>void run(refresh,true),
+ // Jak w oknie Wysokiej Wieży: aktualny wygląd postaci w pozie marszu.
+ drawHero:(ctx,pose,time)=>{const sprite=heroSprite();if(sprite.naturalWidth&&!worldForms.draw(ctx,sprite,pose,1,time))ctx.drawImage(sprite,pose*80,96,80,96,-20,-34,40,50);},
+ // Fasolki i technikę wybiera się w tym samym oknie co przed walką z mobami.
+ prepare:async(start,fail)=>{
+  const character=id();
+  try{
+   const [{settings},{techniques}]=await Promise.all([api.worldSettings(character),api.techniques(character)]);
+   if(currentPage!=='power-tower'||character!==id())return;
+   renderWorldPreparation(settings,techniques);
+   preparedBattle={character,start,fail};$('worldPrepStatus').textContent='';worldPrep.showModal();
+  }catch(error){fail(error);}
+ }});
 const boxId='skrzynia-postaci';
 // Po spakowaniu i otwarciu zmienia się też lista postaci, więc odświeżamy wybór razem z plecakiem.
 const characterBox=initCharacterBox({api,characterId:id,onDone:async(inventory,message)=>{await run(roster,true);await inventoryAction(async()=>inventory,()=>message);}});
@@ -169,7 +183,7 @@ function openTrader(npc){
  $('worldInteraction').hidden=true;renderWorldPrompt();
 }
 function lines(target,values){$(target).replaceChildren(...values.map(value=>{const p=document.createElement('p');p.textContent=value;return p;}));}
-const menuGroups=[['POSTAĆ',[['Pulpit','dashboard'],['Statystyki','stats'],['Profil Postaci','profile'],['Walka','combat'],['Ekwipunek','inventory'],['Misje','quests'],['Aktywności','daily']]],['AKTYWNOŚCI',[['Turniej','tournament'],['Event','event'],['Pole bitwy','arena'],['Trening','training'],['Rozwój Duchowy','spirit'],['Szybka podróż','fast-travel'],['Łowiectwo','fishing'],['World Bossy','world-bosses']]],['WZMOCNIENIA',[['Techniki','techniques'],['Umiejętności','skills'],['Smocze kule','dragon-balls'],['Ulepszanie','smith'],['Kowalstwo','smith']]]];
+const menuGroups=[['POSTAĆ',[['Pulpit','dashboard'],['Statystyki','stats'],['Profil Postaci','profile'],['Walka','combat'],['Ekwipunek','inventory'],['Misje','quests'],['Aktywności','daily']]],['AKTYWNOŚCI',[['Turniej','tournament'],['Event','event'],['Pole bitwy','arena'],['Trening','training'],['Rozwój Duchowy','spirit'],['Szybka podróż','fast-travel'],['Łowiectwo','fishing'],['World Bossy','world-bosses'],['Wieża Mocy','power-tower']]],['WZMOCNIENIA',[['Techniki','techniques'],['Umiejętności','skills'],['Smocze kule','dragon-balls'],['Ulepszanie','smith'],['Kowalstwo','smith']]]];
 // Ustawienia są zawsze ostatnie w kafelku POSTAĆ; nowe pozycje dopisuj w menuGroups powyżej.
 menuGroups[0][1].push(['Ustawienia','settings']);
 let currentPage='dashboard',currentLabel='Pulpit',guildRequest=0,worldQuestId=null,worldQuestAnchor=null;
@@ -234,7 +248,7 @@ $('nav').append(worldButton);
 for(const [group,entries] of menuGroups){
  const details=document.createElement('details'),summary=document.createElement('summary');
  summary.textContent=group;details.append(summary);details.open=group==='POSTAĆ';
- for(const [label,page] of entries){const button=document.createElement('button');button.type='button';button.dataset.page=page;button.textContent=label;button.onclick=()=>{showPage(page,label);if(page==='arena'&&currentPage==='arena')void refreshArena();if(page==='tournament'&&currentPage==='tournament')void refreshTournament();if(page==='daily'&&currentPage==='daily')void refreshDaily();if(page==='fast-travel'&&currentPage==='fast-travel')travelPanel.show();if(page==='fishing'&&currentPage==='fishing')fishingPanel.show();};details.append(button);}
+ for(const [label,page] of entries){const button=document.createElement('button');button.type='button';button.dataset.page=page;button.textContent=label;button.onclick=()=>{showPage(page,label);if(page==='arena'&&currentPage==='arena')void refreshArena();if(page==='tournament'&&currentPage==='tournament')void refreshTournament();if(page==='daily'&&currentPage==='daily')void refreshDaily();if(page==='fast-travel'&&currentPage==='fast-travel')travelPanel.show();if(page==='fishing'&&currentPage==='fishing')fishingPanel.show();if(page==='power-tower'&&currentPage==='power-tower')void powerTower.show();};details.append(button);}
  $('nav').append(details);
 }
 const guildButton=document.createElement('button');guildButton.type='button';guildButton.dataset.page='guild';guildButton.textContent='GILDIA';guildButton.onclick=()=>{showPage('guild','GILDIA');if(currentPage==='guild')void refreshGuild();};$('nav').append(guildButton);
@@ -2678,9 +2692,14 @@ function renderWorldStation(map,position){
   if(fightMode){
    const h=document.createElement('h2'),p=document.createElement('p'),actions=document.createElement('div'),open=document.createElement('button');
    h.textContent=fightMode==='running'?'⚔️ Trwa walka':'🎒 Walka zakończona';
-   p.textContent=fight.manualTower?'Wieża jest sterowana ręcznie. Otwórz okno walki, aby grać dalej.':fightMode==='running'?'Walka trwa również po ukryciu jej okna lub przejściu do innej zakładki. Maksymalny czas: 12 godzin.':'Odbierz zdobyte złoto i doświadczenie. Z mobów mogą wypaść Czerwona i Niebieska Fasolka Zen oraz Pył smoczych kul.';
+   if(fight.tower){
+    h.textContent=fightMode==='running'?'🗼 Trwa wspinaczka':'🎒 Wspinaczka zakończona';
+    p.textContent=fightMode==='running'?'Twoja postać wspina się w Wieży Mocy.':'Odbierz łup w Wieży Mocy.';
+    open.textContent='Otwórz Wieżę Mocy';open.onclick=()=>{showPage('power-tower','Wieża Mocy');if(currentPage==='power-tower')void powerTower.show();};
+   }else{p.textContent=fight.manualTower?'Wieża jest sterowana ręcznie. Otwórz okno walki, aby grać dalej.':fightMode==='running'?'Walka trwa również po ukryciu jej okna lub przejściu do innej zakładki. Maksymalny czas: 12 godzin.':'Odbierz zdobyte złoto i doświadczenie. Z mobów mogą wypaść Czerwona i Niebieska Fasolka Zen oraz Pył smoczych kul.';
    actions.className='world-side-actions';open.type='button';open.className='world-action';open.textContent=fightMode==='running'?'Otwórz okno walki':'Otwórz wyniki walki';
-   open.onclick=()=>{hiddenBattleId=null;renderBattlePanel(world);};actions.append(open);side.append(h,p,actions);
+   open.onclick=()=>{hiddenBattleId=null;renderBattlePanel(world);};}
+   actions.append(open);side.append(h,p,actions);
   }
  }
  side.hidden=!fightMode;
@@ -2915,13 +2934,13 @@ for(const button of worldPrep.querySelectorAll('.world-prep-close'))button.oncli
 worldPrep.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
 worldPrep.addEventListener('close',()=>{preparedBattle=null;});
 $('worldPrepStart').onclick=()=>run(async()=>{
- if(!preparedBattle||preparedBattle.character!==id()||preparedBattle.map!==world?.map?.id)return;
- const {character,encounter}=preparedBattle,techniqueId=$('worldPrepTechniques').querySelector('[aria-pressed="true"]')?.dataset.technique;
+ if(!preparedBattle||preparedBattle.character!==id()||(!preparedBattle.start&&preparedBattle.map!==world?.map?.id))return;
+ const {character,encounter,start,fail}=preparedBattle,techniqueId=$('worldPrepTechniques').querySelector('[aria-pressed="true"]')?.dataset.technique;
  const beans={};
  for(const [color] of prepBeans)beans[color]=$('worldPrepBeans').querySelector('[data-bean="'+color+'"]').getAttribute('aria-pressed')==='true';
  for(const range of $('worldPrepBeans').querySelectorAll('input'))beans[range.dataset.key]=Number(range.value);
  $('worldPrepStatus').textContent='';
- try{await api.saveWorldSettings(character,{waveEnabled:!!techniqueId,beans,...(techniqueId?{techniqueId}:{})});await api.startBattle(character,encounter);if(encounter.includes(':group:'))selectedEncounterSlots.clear();}
+ try{await api.saveWorldSettings(character,{waveEnabled:!!techniqueId,beans,...(techniqueId?{techniqueId}:{})});if(start){worldPrep.close();try{await start();}catch(error){fail(error);}return;}await api.startBattle(character,encounter);if(encounter.includes(':group:'))selectedEncounterSlots.clear();}
  catch(error){
   if(['world_battle_busy','world_loot_pending'].includes(error.message)){
    worldPrep.close();hiddenBattleId=null;await refresh();return;
@@ -2934,7 +2953,7 @@ $('worldPrepStart').onclick=()=>run(async()=>{
 let hiddenBattleId=null,shownBattleId=null,lootSelection=new Set();
 function syncWorldBattleWindow(battle){
  const dialog=$('engineBattlePanel');
- const visible=currentPage==='world'&&!$('game').hidden&&battle&&!battle.lootClaimed&&hiddenBattleId!==battle.id;
+ const visible=currentPage==='world'&&!$('game').hidden&&battle&&!battle.tower&&!battle.lootClaimed&&hiddenBattleId!==battle.id;
  if(visible&&!dialog.open&&!document.querySelector('dialog[open]'))dialog.showModal();
  else if(!visible&&dialog.open)dialog.close();
  $('battleShow').hidden=true; // jak w main: okno walki otwiera się z panelu bocznego

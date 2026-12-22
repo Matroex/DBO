@@ -108,3 +108,26 @@ Czas od pokonania, po którym World Boss znów pojawia się na mapie.
 
 **Esencja**:
 Przedmiot PvP z pokonanego World Bossa, zakładany na jedno miejsce „Esencja”; jej jakość losuje się raz, przy zdobyciu, i nie da się jej podnieść.
+## Wieża Mocy
+
+**Wieża Mocy**:
+Nieskończona wspinaczka (Aktywności): postać walczy automatycznie, piętro po piętrze, także po wylogowaniu.
+_Unikać_: Wysoka Wieża (to osobna, ręczna walka)
+
+**Piętro**:
+Grupy Strażników Wieży Mocy i na końcu Strażnik Piętra. Zaliczone dopiero po pokonaniu Strażnika Piętra.
+
+**Strażnik Wieży Mocy**:
+Mob w grupie na piętrze.
+
+**Strażnik Piętra**:
+Boss piętra, o poziomie równym numerowi piętra.
+
+**Zenkai Power**:
+Trwały przyrost losowej z pięciu statystyk za zaliczone piętro. Reset wieży go nie zabiera.
+
+**Próg pięter**:
+Numer piętra z jednorazową nagrodą ustawioną w kreatorze.
+
+**Reset wieży**:
+Płatny w Zeni powrót na początek. Najwyższe piętro i odebrane progi zostają.

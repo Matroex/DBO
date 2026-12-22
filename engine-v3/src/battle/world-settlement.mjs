@@ -51,7 +51,7 @@ export async function settleWorldBattle(pool,{characterId,battleId,accountId,sto
    let leveled=false;
    for(const kill of kills){
    defeated.push(kill);
-   if(state.mode!=='boss'&&!kill.enemy.dungeonCommander&&!kill.enemy.dungeonFinal)mobs++;
+   if(state.mode!=='boss'&&state.mode!=='tower'&&!kill.enemy.dungeonCommander&&!kill.enemy.dungeonFinal)mobs++;
    hero??=await experienceTracker(c,characterId,row.revision_id);
    const plan=await calculateKill(c,row,{...kill,playerLevel:hero.level,playerExperience:hero.experience,pendingLoot:loot,batch});
    if(typeof plan.xp!=='bigint'||plan.xp<0n||typeof plan.gold!=='bigint'||plan.gold<0n||!Array.isArray(plan.items))throw Error('Invalid world reward plan');
@@ -70,9 +70,10 @@ export async function settleWorldBattle(pool,{characterId,battleId,accountId,sto
   }
   await hero?.save();
   await flushKillBatch(c,row,batch);
-  await collectOrbProgress(c,characterId,{mob:mobs,damage:worldFightDamage(state,defeated,row.id)});
+  // Nieskończona wieża nie liczy postępu Kuli ani medali: nagrodami są tylko Zenkai, drop i progi pięter.
+  if(state.mode!=='tower')await collectOrbProgress(c,characterId,{mob:mobs,damage:worldFightDamage(state,defeated,row.id)});
   // Medal „Wytrwały”: przyjęte obrażenia liczą się tylko z walk, w których nie poległeś.
-  if(state.outcome!=='loss'&&(state.damageTaken??0)>takenBefore)await addMedalProgress(c,characterId,'damage_taken',state.damageTaken-takenBefore);
+  if(state.mode!=='tower'&&state.outcome!=='loss'&&(state.damageTaken??0)>takenBefore)await addMedalProgress(c,characterId,'damage_taken',state.damageTaken-takenBefore);
   if(state.status==='running'&&state.stopRequestedAt!=null&&state.processedThrough>=state.stopRequestedAt){state.status='finished';state.outcome='stopped';}
   if(state.worldBoss&&state.status==='finished')await releaseWorldBoss(c,state.worldBoss,{characterId,battleId:row.id,win:state.outcome==='win'});
   if(manual&&state.status==='running'){

@@ -4,15 +4,18 @@ import {heroWorldAttack,enemyWorldAttack,type WorldAttackHero,type WorldAttackEn
 import {type CombatRules} from './combat.js';
 import {type TechniqueRules} from './techniques.js';
 import {type HitInput} from './hit.js';
-export interface Enemy extends WorldAttackEnemy {id:string;speed:number;intervalMs?:number;nextAttack:number;rewarded:boolean}
+export interface EnemyCast {id:string;level:number;powerPct:number}
+// Pola leczenia i techniki mają tylko bossowie Wieży Mocy.
+export interface Enemy extends WorldAttackEnemy {id:string;speed:number;intervalMs?:number;nextAttack:number;rewarded:boolean;healAmount?:number;healEveryMs?:number;nextHealAt?:number;casts?:EnemyCast[];castIndex?:number;castEveryMs?:number;nextCastAt?:number}
 export interface Hero extends BeanState,WorldAttackHero {speed:number;attackSpeedPct:number}
 export interface BossSpecial {healAmount:number;healIntervalMs:number;firstHalfHpAttackMultiplier:number}
 export interface WorldBattleEvent {at:number;side:'hero'|'enemy';kind:'attack'|'technique'|'bleed'|'dodge';damage:number;critical?:boolean}
-export interface Battle extends WorldClock {log?:WorldBattleEvent[];totalDamage?:number;damageTaken?:number;hero:Hero;enemies:Enemy[];mode:'mob'|'boss'|'dungeon';guardian:boolean;dungeonStage?:number;bossSpecial?:BossSpecial;generation:number;kills:number;outcome?:'win'|'loss'|'expired'|'stopped'}
+export interface Battle extends WorldClock {log?:WorldBattleEvent[];totalDamage?:number;damageTaken?:number;hero:Hero;enemies:Enemy[];mode:'mob'|'boss'|'dungeon'|'tower';guardian:boolean;dungeonStage?:number;bossSpecial?:BossSpecial;generation:number;kills:number;outcome?:'win'|'loss'|'expired'|'stopped'}
 export interface BattleContext {
  combat:CombatRules;techniques:TechniqueRules;beans:BeanOptions;beanRules?:BeanRules;statusRules?:WorldStatusRules;regen:{hp:number;ki:number};monsterReductionPct:number;bossReductionPct:number;
  outgoing:(enemy:Enemy,wave:boolean)=>HitInput;incoming:(enemy:Enemy)=>HitInput;consume:(color:'green'|'red'|'blue')=>boolean;
  nextDungeonWave?:(stage:number,at:number)=>Enemy[]|null;
+ enemyCast?:(enemy:Enemy,cast:EnemyCast)=>{input:HitInput;shots:readonly number[]};
  onKill:(enemy:Enemy,at:number)=>void;random:()=>number;
 }
 export function advanceWorldBattle(s:Battle,now:number,c:BattleContext,maxEvents:number=WORLD_CLOCK.maxEventsPerBatch){
@@ -31,7 +34,7 @@ export function advanceWorldBattle(s:Battle,now:number,c:BattleContext,maxEvents
   if(e.hp>0||e.rewarded)return;
   e.rewarded=true;s.kills++;c.onKill(e,at);
   if(boss){finish('win');return;}
-  if(s.mode!=='dungeon'||s.enemies.some(enemy=>!enemy.rewarded))return;
+  if((s.mode!=='dungeon'&&s.mode!=='tower')||s.enemies.some(enemy=>!enemy.rewarded))return;
   if(s.dungeonStage===undefined||!c.nextDungeonWave)throw Error('Invalid dungeon battle');
   const next=c.nextDungeonWave(s.dungeonStage+1,at);
   if(next===null){finish('win');return;}
@@ -72,6 +75,23 @@ export function advanceWorldBattle(s:Battle,now:number,c:BattleContext,maxEvents
    record({at,side:'enemy',kind:hit.dodged?'dodge':'attack',damage:Math.max(0,before-s.hero.hp),critical:hit.critical});
    s.damageTaken=(s.damageTaken??0)+Math.max(0,before-s.hero.hp);
    if(s.hero.hp<=0){finish('loss');return;}
+  }
+  for(const e of s.enemies){
+   if(e.hp<=0)continue;
+   if(e.nextHealAt!=null&&e.nextHealAt<=at){e.hp=Math.min(e.max,e.hp+(e.healAmount??0));e.nextHealAt+=e.healEveryMs??20000;}
+   if(e.nextCastAt==null||e.nextCastAt>at)continue;
+   e.nextCastAt+=e.castEveryMs??30000;
+   if(e.stunnedUntil>at||!e.casts?.length||!c.enemyCast)continue;
+   const cast=e.casts[(e.castIndex??0)%e.casts.length]!;
+   e.castIndex=(e.castIndex??0)+1;
+   const {input,shots}=c.enemyCast(e,cast);
+   for(const factor of shots){
+    const before=s.hero.hp;
+    const hit=enemyWorldAttack(c.combat,s.hero,{...input,attack:input.attack*factor},c.random,{boss:true,monsterReductionPct:c.monsterReductionPct,bossReductionPct:c.bossReductionPct,special:false,technique:true});
+    record({at,side:'enemy',kind:hit.dodged?'dodge':'technique',damage:Math.max(0,before-s.hero.hp),critical:hit.critical});
+    s.damageTaken=(s.damageTaken??0)+Math.max(0,before-s.hero.hp);
+    if(s.hero.hp<=0){finish('loss');return;}
+   }
   }
   if(s.nextZenUse<=at){autoBeans(s.hero,at,c.beans,c.consume,c.beanRules);s.nextZenUse+=clock.beanCheckMs;}
  },maxEvents);

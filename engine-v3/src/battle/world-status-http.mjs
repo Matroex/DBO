@@ -9,6 +9,7 @@ export function publicWorldStatus(row,now=Date.now()){
  if(!row)return null;
  const s=row.state;
  return {id:row.id,encounterId:row.encounter_id,status:row.status,version:String(row.version),
+  ...(s.tower?{tower:{floor:s.tower.floor,group:s.tower.group,groups:s.tower.groups}}:{}),
   ...(s.manualTower?{manualTower:manualTowerView(s.manualTower)}:s.mode==='dungeon'?{dungeon:dungeonProgress(s.dungeonStage)}:{}),
   ...(s.worldBoss?{worldBoss:{id:s.worldBoss.id,name:s.worldBoss.name,image:s.worldBoss.image}}:{}),
   started:s.started,maxDurationMs:s.clockRules?.maxDurationMs??WORLD_CLOCK.maxDurationMs,processedThrough:s.processedThrough,outcome:s.outcome??null,kills:s.kills,
