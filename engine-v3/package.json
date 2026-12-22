@@ -8,17 +8,25 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "npm run check:syntax && npm run build && node --test test/*.test.mjs tools/*.test.mjs",
+    "test": "npm run lint && npm run typecheck && npm run build && node --test test/*.test.mjs tools/*.test.mjs",
     "start": "node src/server.mjs",
     "world:review": "node tools/prepare-world.mjs review",
     "world:prepare": "node tools/prepare-world.mjs prepare",
-    "check:syntax": "node tools/check-syntax.mjs"
+    "lint": "eslint .",
+    "typecheck": "node tools/typecheck.mjs"
   },
   "dependencies": {
     "pg": "8.16.3",
     "pngjs": "7.0.0"
   },
   "devDependencies": {
-    "typescript": "5.8.3"
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.8",
+    "@types/pg": "^8.23.1",
+    "@types/pngjs": "^6.0.5",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
+    "typescript": "5.8.3",
+    "typescript-eslint": "^8.77.0"
   }
 }

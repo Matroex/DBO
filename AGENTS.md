@@ -1,5 +1,28 @@
 # DBO
 
+## Komendy (w `engine-v3/`)
+
+- Instalacja: `npm ci`
+- Lint, typy, build i testy: `npm test`
+- Sam lint: `npm run lint`. Same typy: `npm run typecheck`
+- Testy bazy i przeglądarki uruchamia CI na pull requeście (`.github/workflows/engine-v3-db.yml`).
+- Działanie w przeglądarce: skill `verify-dbo-engine`.
+
+Gałęzie robocze wychodzą z `Enginev3` i tam idą pull requesty (GitHub, `gh`).
+
+## Reguły i co je wymusza
+
+| Reguła | Wymusza |
+|---|---|
+| Bez nowych błędów lintu, w tym niezaczekanych promise'ów w `src/` | `npm run lint`; stary dług w `eslint-suppressions.json` |
+| Bez nowych błędów typów w `src/` | `npm run typecheck`; stary dług w `typecheck-baseline.json` |
+| Każdy test bazy jest na liście w CI | `tools/harness.test.mjs` |
+| Merge dopiero gdy `gh pr checks` pokazuje wszystkie przebiegi zakończone i zielone, także testy bazy | brak, pilnuje orkiestrator |
+
+Nie dopisuj wyjątków ani nie podnoś zapisanego długu, żeby przejść bramkę. Po naprawie starych błędów zmniejsz zapis: `npm run lint -- --prune-suppressions`, `npm run typecheck -- --update`.
+
+Gdy użytkownik poprawia Cię drugi raz za to samo, usuń przyczynę na najwyższym możliwym poziomie: architektura, typ, lint, test, dopiero na końcu tekst. Sprawdź, że nowa bramka pada na tym błędzie, i dopisz ją do tabeli.
+
 ## Subagenci ECC
 
 Deleguj zadania subagentom, gdy użytkownik wskaże rolę ECC albo gdy większe zadanie w DBO wymaga niezależnego rozpoznania kodu, przeglądu zmian lub sprawdzenia dokumentacji. Przekaż każdemu subagentowi zakres zadania oraz instrukcje odpowiedniej roli. Wszystkie trzy role analizują i raportują ustalenia bez edycji plików.
