@@ -22,6 +22,14 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-23 — Claude — [47a] Szkatułki i klucze
+- Gałąź i commit: claude/47a-szkatulki-klucze-dc6e79 (z Enginev3), commit z tym wpisem
+- Zrobione: 8 przedmiotów (migracja 204), otwieranie szkatułka+klucz z losowaniem z wag, ukryty drop ze wszystkich mobów i bossów (tylko Precyzyjny Radar ×2), kreator „Szkatułki i klucze”, zaślepki grafik dla [47b].
+- Pliki: engine-v3/{src/content/chest-rules.mjs,src/inventory/usable-items.mjs,src/battle/{world-rewards,group-boss}.mjs,public/chest-form.mjs,migrations/204_chests_and_keys.sql}, assets/items/{szkatulka,klucz}-*.png
+- Sprawdzone: npm test, test/chests-db.integration.mjs, przeglądarka na jednorazowej bazie (kreator, publikacja, drop w Wieży, otwarcie).
+- Zostało / uwagi: szanse startowe do akceptacji właściciela (tabela w PR). [47b]: podmień 8 plików PNG pod tymi samymi nazwami.
+- Po review: migracja 204 (203 zajęta), pełny plecak odmawia otwarcia przed losowaniem, wycofane przedmioty zgłaszane w chest_rules i pomijane w puli.
+
 ## 2026-12-23 — ChatGPT — [44c] Chód i przemiany Nameczanina i Majina, łuki Saiyanów
 - Gałąź codex/44c-walk, PR do Enginev3.
 - Po 5 form na rasę, 8 arkuszy po 20 klatek (trzy białe Pakty dzielą sylwetkę), 42 ikony technik z WebP. Wspólne wyładowania według wzoru Ziemianina dla SSJ2, SSJ3, Ultra Ego i elektrycznych form obu ras. Podpis nad większą postacią wyżej, szybsze odświeżanie przy wejściu i błysku. Stan formy nadal z serwera.
