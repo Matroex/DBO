@@ -1,0 +1,176 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {heroWorldAttack,enemyWorldAttack,enemyWorldTurn} from '../dist/domain/world-attacks.js';
+import {advanceWorldBattle} from '../dist/domain/world-battle.js';
+import {applyPassive} from '../src/battle/world-player.mjs';
+
+const r={normalCritPct:120,techniqueCritPct:200,dodgeThreshold:1000000,speedPerDodgePct:10000,techniqueArmorPct:100,minimumDamagePct:10,armorDivisor:2};
+const t={kiAttackFactor:0,intelligenceReductionFactor:0,maxIntelligenceReduction:.5,cooldownRounds:0};
+const hit={attack:100,armor:0,attackerSpeed:0,defenderSpeed:0,technique:false,penetrationPct:0,criticalChancePct:0,criticalBonusPct:0,criticalReductionPct:0,averageDamagePct:0,outgoingRacePct:0,incomingRacePct:0,techniqueReductionPct:0,intelligenceReduction:0,guardReduction:0};
+const enemy=(over={})=>({id:'e',hp:10000,max:10000,speed:0,intelligence:0,stunResistancePct:0,stunnedUntil:0,bleedTicks:0,bleedDamage:0,nextBleedAt:null,nextAttack:3000,rewarded:false,...over});
+const hero=(effects,over={},wave={})=>({hp:1000,maxHp:1000,ki:1000,maxKi:1000,nextWaveAt:0,waveEnabled:true,techniqueId:'x',attack:100,techniquePvm:0,techniqueKi:0,techniqueValuePct:0,techniqueDamagePct:0,stunPct:0,bleedPct:0,bossDamagePct:0,speed:0,attackSpeedPct:0,nextGreenAt:0,greenUntil:0,
+ waveDefinition:{cost:10,baseDamage:200,cooldownMs:600000,durationRounds:2,effects,...wave},...over});
+const attack=(h,targets,at=0,opts={})=>heroWorldAttack(r,t,h,targets,at,()=>hit,()=>0,{boss:false,storySoldier:false,guardian:false,...opts});
+const enemyHit=(h,attackValue=100)=>enemyWorldAttack(r,h,{...hit,attack:attackValue},()=>0,{boss:false,monsterReductionPct:0,bossReductionPct:0,special:false});
+
+test('obrażenia: technika z efektem i obrażeniami 0 nie zadaje ciosu, ale efekt działa',()=>{
+ const h=hero({stun:{chancePct:100}},{},{baseDamage:0}),e=enemy();
+ attack(h,[e]);
+ assert.equal(e.hp,10000);
+ assert.equal(e.fx.stunTurns,2);
+});
+
+test('ładowanie: zwykłe ataki przez N tur, potem strzał zamiast ciosu; KI i cooldown od startu',()=>{
+ const h=hero({charge:{turns:2}}),e=enemy();
+ assert.equal(attack(h,[e],100).action,'charge');
+ assert.equal(h.ki,990);assert.equal(h.nextWaveAt,600100);assert.equal(e.hp,9900);
+ assert.equal(attack(h,[e],200).wave,false);
+ assert.equal(attack(h,[e],300).wave,true);
+ assert.equal(e.hp,9600);assert.equal(h.ki,990);assert.equal(h.charge,undefined);
+});
+
+test('zbieranie: zabiera turę, odnawia się po 4 turach i wzmacnia następny rzut',()=>{
+ const h=hero({gather:{bonusPct:50,cooldownRounds:4}}),e=enemy();
+ assert.equal(attack(h,[e]).action,'gather');
+ assert.equal(e.hp,10000);
+ assert.equal(attack(h,[e]).wave,true);
+ assert.equal(e.hp,9700);assert.equal(h.gathered.x,0);
+ const actions=Array.from({length:8},()=>attack(h,[e]).action);
+ assert.deepEqual(actions,[null,null,null,'gather',null,null,null,null]);
+ assert.equal(h.gathered.x,50);
+ assert.equal(attack(h,[e]).action,'gather');
+ assert.equal(h.gathered.x,100);
+});
+
+test('seria ciosów: efekt przemiany, zwykły atak uderza kilka razy, technika bez zmian',()=>{
+ const h=hero(undefined,{waveEnabled:false,passive:{series:{shots:3}}}),e=enemy();
+ assert.equal(attack(h,[e]).results.length,3);
+ assert.ok(Math.abs(10000-e.hp-271)<1e-6);
+ const w=hero(undefined,{passive:{series:{shots:3}}});
+ assert.equal(attack(w,[enemy()]).results.length,1);
+});
+
+test('kradzież życia leczy z zadanych obrażeń',()=>{
+ const h=hero({lifesteal:{pct:50}},{hp:500});
+ attack(h,[enemy()]);
+ assert.equal(h.hp,600);
+});
+
+test('regeneracja HP i KI trwa tyle własnych tur, ile „Czas (tury)”',()=>{
+ const h=hero({regenHp:{pct:5},regenKi:{pct:3}},{hp:500,ki:510}),e=enemy();
+ attack(h,[e]);
+ assert.equal(h.hp,500);
+ for(let i=0;i<4;i++)attack(h,[e]);
+ assert.equal(h.hp,600);assert.equal(h.ki,500+60);
+});
+
+test('wyssanie KI: mobki nie mają KI, więc z maks. KI postaci, raz na atak',()=>{
+ const h=hero({drainKi:{pct:10}},{ki:100});
+ attack(h,[enemy(),enemy()]);
+ assert.equal(h.ki,190);
+});
+
+test('ogłuszenie zabiera przeciwnikowi jego tury; odporność i World Boss je blokują',()=>{
+ const h=hero({stun:{chancePct:100}}),e=enemy();
+ attack(h,[e]);
+ assert.deepEqual([enemyWorldTurn(e).stunned,enemyWorldTurn(e).stunned,enemyWorldTurn(e).stunned],[true,true,false]);
+ const resistant=enemy({stunResistancePct:100}),boss=enemy();
+ attack(hero({stun:{chancePct:100}}),[resistant]);
+ attack(hero({stun:{chancePct:100}}),[boss],0,{noControl:true});
+ assert.equal(resistant.fx,undefined);assert.equal(boss.fx,undefined);
+});
+
+test('krwawienie: co turę przeciwnika procent zadanych obrażeń, także na World Bossie',()=>{
+ const e=enemy();
+ attack(hero({bleed:{damagePct:10}}),[e],0,{noControl:true});
+ assert.deepEqual([enemyWorldTurn(e).bleed,enemyWorldTurn(e).bleed,enemyWorldTurn(e).bleed],[20,20,0]);
+ assert.equal(e.hp,9760);
+});
+
+test('tarcza pochłania obrażenia i gaśnie po czasie',()=>{
+ const h=hero({shield:{pct:20}},{},{cost:10}),e=enemy();
+ attack(h,[e]);
+ enemyHit(h,150);
+ assert.equal(h.hp,1000);assert.equal(h.techShield,50);
+ attack(h,[e]);attack(h,[e]);
+ enemyHit(h,150);
+ assert.equal(h.hp,850);
+});
+
+test('redukcja obrażeń i unik trwają przez „Czas (tury)”',()=>{
+ const h=hero({guard:{pct:40}}),e=enemy();
+ attack(h,[e]);enemyHit(h);
+ assert.equal(h.hp,940);
+ attack(h,[e]);attack(h,[e]);enemyHit(h);
+ assert.equal(h.hp,840);
+ const d=hero({dodge:{chancePct:90}}),f=enemy();
+ attack(d,[f]);
+ assert.equal(enemyHit(d).dodged,true);assert.equal(d.hp,1000);
+ attack(d,[f]);attack(d,[f]);
+ assert.equal(enemyHit(d).dodged,false);
+});
+
+test('przebicie pomija część obrony, dobicie dodaje obrażenia przy niskim HP',()=>{
+ const armored=(effects,target)=>{const before=target.hp;heroWorldAttack(r,t,hero(effects),[target],0,()=>({...hit,armor:100}),()=>0,{boss:false,storySoldier:false,guardian:false});return before-target.hp;};
+ assert.equal(armored(undefined,enemy()),150);
+ assert.equal(armored({pierce:{pct:100}},enemy()),200);
+ const e=enemy({hp:2000});
+ attack(hero({execute:{belowHpPct:30,bonusPct:50}}),[e]);
+ assert.equal(e.hp,1700);
+});
+
+test('kumulacja oddaje przyjęte obrażenia po swoim czasie',()=>{
+ const h=hero({counter:{returnPct:200}}),e=enemy();
+ attack(h,[e]);enemyHit(h);
+ assert.equal(attack(h,[e]).counter,null);
+ enemyHit(h);
+ const released=attack(h,[e]).counter;
+ assert.equal(released.damage,400);
+ assert.equal(e.hp,10000-200-100-100-400);
+});
+
+test('cukierek: przeciwnik traci turę, potem bije słabiej; World Boss odporny',()=>{
+ const h=hero({candy:{weakenPct:30}}),e=enemy();
+ attack(h,[e]);
+ assert.equal(enemyWorldTurn(e).stunned,true);
+ assert.deepEqual([enemyWorldTurn(e).weaken,enemyWorldTurn(e).weaken,enemyWorldTurn(e).weaken],[30,30,0]);
+ const boss=enemy();
+ attack(hero({candy:{weakenPct:30}}),[boss],0,{noControl:true});
+ assert.equal(boss.fx,undefined);
+});
+
+test('przemiana: tarcza tylko raz na walkę, znika po wyłączeniu',()=>{
+ const h=hero(undefined),tf={techniqueId:'kaioken',effects:{shield:{pct:20}}};
+ applyPassive(h,tf);
+ assert.equal(h.shield,200);
+ enemyHit(h);applyPassive(h,tf);
+ assert.equal(h.shield,100);
+ applyPassive(h,null);applyPassive(h,tf);
+ assert.equal(h.shield,0);
+});
+
+const context=()=>({combat:r,techniques:t,beans:{red:false,blue:false},regen:{hp:0,ki:0},monsterReductionPct:0,bossReductionPct:0,outgoing:()=>hit,incoming:()=>hit,consume:()=>false,onKill:()=>{},random:()=>0});
+const battle=(h,enemies,over={})=>({started:0,processedThrough:0,nextHeroAttack:500,nextRegen:5000,nextZenUse:1000,status:'running',mode:'mob',guardian:false,generation:0,kills:0,hero:h,enemies,...over});
+
+test('walka na mapie: ogłuszony mob nie atakuje, krwawienie zabija i daje nagrodę, dziennik pokazuje zbieranie',()=>{
+ const stunned=battle(hero({stun:{chancePct:100}}),[enemy()]);
+ advanceWorldBattle(stunned,6000,context());
+ assert.equal(stunned.hero.hp,1000);
+ advanceWorldBattle(stunned,9000,context());
+ assert.equal(stunned.hero.hp,900);
+ const bleeding=battle(hero({bleed:{damagePct:100}}),[enemy({hp:300,max:300})]);
+ advanceWorldBattle(bleeding,3000,context());
+ assert.equal(bleeding.kills,1);
+ assert.ok(bleeding.log.some(e=>e.kind==='bleed'&&e.damage===100));
+ const gathering=battle(hero({gather:{bonusPct:50,cooldownRounds:4}}),[enemy()]);
+ advanceWorldBattle(gathering,500,context());
+ assert.deepEqual(gathering.log.map(e=>e.kind),['gather']);
+});
+
+test('walka na mapie: ogłuszenie działa na bossa mapy, nie na World Bossa',()=>{
+ for(const [worldBoss,hp] of [[undefined,1000],[{id:'b'},900]]){
+  const s=battle(hero({stun:{chancePct:100}}),[enemy()],{mode:'boss',worldBoss});
+  advanceWorldBattle(s,3000,context());
+  assert.equal(s.hero.hp,hp);
+ }
+});

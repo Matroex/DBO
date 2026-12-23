@@ -3011,8 +3011,8 @@ function battleHpChange(target,previous,current){
 }
 // Sześć slotów efektów pod paskiem HP (statusSlots w main); aktywne efekty wypełniają kolejne sloty.
 function statusSlots(container,effects){
- const key=JSON.stringify(effects);if(container.dataset.effects===key&&container.children.length===6)return;container.dataset.effects=key;
- container.replaceChildren(...Array.from({length:6},(_,i)=>{const slot=document.createElement('span');slot.className='world-status-slot';const effect=effects[i];
+ const key=JSON.stringify(effects);if(container.dataset.effects===key&&container.children.length===Math.max(6,effects.length))return;container.dataset.effects=key;
+ container.replaceChildren(...Array.from({length:Math.max(6,effects.length)},(_,i)=>{const slot=document.createElement('span');slot.className='world-status-slot';const effect=effects[i];
   if(effect){slot.title=effect[0];if(effect[1]){const img=document.createElement('img');img.src='/engine-art/items/'+effect[1];img.alt='';img.style.cssText='width:100%;height:100%;object-fit:contain';slot.append(img);}else slot.textContent=effect[2]??'';}
   else slot.title='Pusty slot efektu';return slot;}));
 }
@@ -3048,6 +3048,9 @@ function renderBattleTechniques(b){
  strip.querySelector('.world-technique-shade').style.height=Math.min(100,left*100/Math.max(1,technique.cooldownMs??20000))+'%';
  strip.querySelector('.world-technique-time').textContent=left>0?Math.ceil(left/1000)+'s':'';
 }
+// [40c] Efekty technik w oknie walki na mapie.
+const effectSlotLabels={shield:['Tarcza','🛡️',''],guard:['Redukcja obrażeń','🧱',' tur'],dodge:['Unik','💨',' tur'],regenHp:['Regeneracja HP','💚',' tur'],regenKi:['Regeneracja KI','💙',' tur'],counter:['Kumulacja','💢',' tur'],charge:['Ładowanie','⏳',' tur'],gathered:['Zebrana energia','✨','%'],stun:['Ogłuszenie','💫',' tur'],bleed:['Krwawienie','🩸',' tur'],candy:['Cukierek','🍬',' tur']};
+const effectSlots=effects=>Object.entries(effects??{}).filter(([key])=>effectSlotLabels[key]).map(([key,n])=>{const [name,icon,unit]=effectSlotLabels[key];return [name+' · '+displayNumber(n)+unit,null,icon];});
 function renderBattlePanel(w){
  const b=w?.battle;
  if(currentPage==='power-tower')powerTower.sync(b);
@@ -3074,7 +3077,7 @@ function renderBattlePanel(w){
  host.querySelector('[data-hp]').textContent=fmt(vitals.hp)+'/'+fmt(vitals.maxHp);
  host.querySelector('.world-health.ki span').style.width=(100*Number(vitals.ki)/Math.max(1,Number(vitals.maxKi)))+'%';
  host.querySelector('[data-ki]').textContent=fmt(vitals.ki)+'/'+fmt(vitals.maxKi);
- statusSlots(host.querySelector('.world-status-slots'),b.status==='running'&&b.hero.greenRemainingMs>0?[['Zielona Fasolka Zen · '+Math.ceil(b.hero.greenRemainingMs/1000)+' s','fasolka-zen-green.png']]:[]);
+ statusSlots(host.querySelector('.world-status-slots'),b.status!=='running'?[]:[...(b.hero.greenRemainingMs>0?[['Zielona Fasolka Zen · '+Math.ceil(b.hero.greenRemainingMs/1000)+' s','fasolka-zen-green.png']]:[]),...effectSlots(b.hero.effects)]);
  const heroLayer=host.querySelector('.world-hero-grid .hero .world-damage-layer'),hits=freshHits(b,previous?.at);
  // Ręczna Wieża nie ma dziennika, więc tam zostaje różnica HP.
  if(b.manualTower&&changed)damageNumber(heroLayer,'hurt',previous.heroHp-vitals.hp);
@@ -3107,7 +3110,7 @@ function renderBattlePanel(w){
   card.classList.toggle('defeated',enemy.hp<=0);
   card.querySelector('[data-level]').textContent='Poziom '+(enemy.level??'—');card.querySelector('[data-hp-text]').textContent=fmt(enemy.hp)+'/'+fmt(enemy.maxHp);
   const pct=100*Number(enemy.hp)/Math.max(1,Number(enemy.maxHp));card.querySelector('.world-hp-fill').style.width=card.querySelector('.world-hp-trail').style.width=pct+'%';
-  const effects=[];if(b.status==='running'&&enemy.hp>0){if(enemy.stunRemainingMs>0)effects.push(['Ogłuszenie · '+Math.ceil(enemy.stunRemainingMs/1000)+' s',null,'💫']);if(enemy.bleedTicks>0)effects.push(['Krwawienie · '+enemy.bleedTicks,null,'🩸']);}
+  const effects=[];if(b.status==='running'&&enemy.hp>0){if(enemy.stunRemainingMs>0)effects.push(['Ogłuszenie · '+Math.ceil(enemy.stunRemainingMs/1000)+' s',null,'💫']);if(enemy.bleedTicks>0)effects.push(['Krwawienie · '+enemy.bleedTicks,null,'🩸']);effects.push(...effectSlots(enemy.effects));}
   statusSlots(card.querySelector('.world-status-slots'),effects);
   const layer=card.querySelector('.world-damage-layer');
   showEnemyHits(layer,enemy.key,hits,damageNumber);
@@ -3135,10 +3138,10 @@ function renderBattlePanel(w){
  $('worldBattleLog').hidden=!!b.manualTower||b.status!=='running';
  const log=$('worldBattleLogRows');
  if(changed||!previous){
-  const actions={attack:'Atak',technique:'Technika',bleed:'Krwawienie',dodge:'Unik'};
+  const actions={attack:'Atak',technique:'Technika',bleed:'Krwawienie',dodge:'Unik',gather:'Zbieranie energii',charge:'Ładowanie'};
   log.replaceChildren(...(b.log??[]).map(event=>{
    const line=document.createElement('div');line.className=event.side==='hero'?'battle-log-hero':'battle-log-enemy';
-   line.textContent=(event.side==='hero'?'Wojownik':'Przeciwnik')+' · '+(actions[event.kind]??event.kind)+(event.kind==='dodge'?'':' · '+displayNumber(event.damage)+' obrażeń')+(event.critical?' · krytyczne':'');
+   line.textContent=(event.side==='hero'?'Wojownik':'Przeciwnik')+' · '+(actions[event.kind]??event.kind)+(['dodge','gather','charge'].includes(event.kind)?'':' · '+displayNumber(event.damage)+' obrażeń')+(event.critical?' · krytyczne':'');
    return line;
   }));
  }

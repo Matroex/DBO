@@ -17,13 +17,14 @@ test('group boss: only the field fights, one round per tick, fallen wait, loot s
  const adapters={loadMap,inspectMap:loadMap,loadMaps:catalog.loadMaps,movement:{loadGeometry:catalog.loadGeometry,loadMoveSpeedPct:async()=>0,maxElapsedMs:100},portals:{resolvePortal:async()=>null}};
  const server=makeServer({pool,worldRuntimeAdapters:adapters,onInternalError:error=>console.error(error.stack)}).listen(0,'127.0.0.1');
  // Opublikowana treść jest niezmienna, więc publikujemy nową wersję jak kreator.
- const setRules=async bosses=>{
+ const setRules=async(bosses,waveLevel)=>{
   const c=await pool.connect();
   try{
    await c.query('BEGIN');
    const {rows:[old]}=await c.query("SELECT id,schema_version FROM content_revisions WHERE status='published' FOR UPDATE");
    const {rows:[next]}=await c.query('INSERT INTO content_revisions(schema_version,parent_revision_id) VALUES($1,$2) RETURNING id',[old.schema_version,old.id]);
    await c.query("INSERT INTO content_definitions(revision_id,kind,definition_id,data) SELECT $1,kind,definition_id,CASE WHEN definition_id='group_bosses' AND kind='combat_rules' THEN $3::jsonb ELSE data END FROM content_definitions WHERE revision_id=$2",[next.id,old.id,JSON.stringify({bosses})]);
+   if(waveLevel)await c.query("UPDATE content_definitions SET data=jsonb_set(data,'{levels}',$2::jsonb) WHERE revision_id=$1 AND kind='technique' AND definition_id='fala_uderzeniowa'",[next.id,JSON.stringify(Array(5).fill(waveLevel))]);
    await c.query("UPDATE content_revisions SET status='archived' WHERE id=$1",[old.id]);
    await c.query("UPDATE content_revisions SET status='published' WHERE id=$1",[next.id]);
    await c.query('COMMIT');
@@ -114,6 +115,29 @@ test('group boss: only the field fights, one round per tick, fallen wait, loot s
   await tick(21*60000+39*3600000);
   assert.equal((await state()).map_id,null);
   assert.equal((await first.call('group-bosses')).body.rewards.length,0);
+  // [40c] Efekty technik trwają między rundami: zbieranie, rzut z krwawieniem, krwawienie w kolejnej rundzie.
+  // Ogłuszenie na światowym World Bossie nie działa.
+  await setRules([{...groupBossDefaults,id:'titan',name:'Tytan',image:'assets/ui/moby/buu.webp',maps:[],
+   stats:{...Object.fromEntries(groupBossStats.map(k=>[k,0])),hp:1000000,attack:1},loot:[{itemId:'zen-bean-red',weight:1,quantity:1}]}],
+   {costKi:0,baseDamage:100,cooldownMs:0,durationRounds:5,effects:{gather:{bonusPct:50,cooldownRounds:4},bleed:{damagePct:10},stun:{chancePct:100}}});
+  await pool.query("INSERT INTO character_techniques(character_id,technique_id,level) VALUES($1,'fala_uderzeniowa',1) ON CONFLICT DO NOTHING",[first.id]);
+  await pool.query('DELETE FROM character_current_vitals WHERE character_id=$1',[first.id]);
+  await pool.query("UPDATE group_boss_state SET available_at=0 WHERE boss_id='titan'");
+  const later=60*3600000;
+  await tick(later);
+  const third=await state();
+  await first.move(third.x,third.y);
+  const effects=async()=>(await pool.query('SELECT damage,effects FROM group_boss_damage WHERE character_id=$1',[first.id])).rows[0];
+  await tick(later+61000);
+  const gathered=await effects();
+  assert.equal(gathered.damage,0,'zbieranie zabiera turę');
+  assert.equal(gathered.effects.hero.gathered.fala_uderzeniowa,50);
+  await tick(later+122000);
+  const fired=await effects();
+  assert.ok(fired.damage>0);
+  assert.equal(fired.effects.enemy.stunTurns,0);
+  assert.equal(fired.effects.enemy.bleedTurns,4,'pierwsza tura krwawienia od razu w tej rundzie');
+  assert.ok(fired.effects.enemy.bleedDamage>0);
   assert.deepEqual(errors,[]);
  }finally{
   try{await setRules([]);await pool.query('DELETE FROM group_boss_state');}finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));await pool.end();}

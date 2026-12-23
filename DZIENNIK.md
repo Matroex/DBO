@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-23 — Claude: [40c] efekty technik w walkach na mapie
+- Gałąź i commit: claude/40c-efekty-na-mapie, PR do Enginev3
+- Zrobione: lista efektów z [40b] działa na mapie (moby, bossowie, lochy, Wieża Mocy, World Bossy, światowe). Tury liczy ten, kto ma efekt. Zbieranie i Ładowanie same. Ogłuszenie i cukierek nie działają na World Bossy. Migracja 196: `group_boss_damage.effects`.
+- Pliki: engine-v3 (src/domain/turn.ts, world-attacks.ts, world-battle.ts, src/battle/group-boss.mjs, world-player.mjs, world-status-http.mjs, public/play.mjs, testy)
+- Sprawdzone: `npm test`, testy bazy (świat, Wieża, World Bossy, przemiany, Kaioken), w przeglądarce walka w Wieży Mocy (zbieranie, tarcza, regeneracja, ogłuszenie, krwawienie).
+- Uwaga dla [41a]: `hitEffects`, `beginTurn`, `selfEffects` w turn.ts są wspólne dla obu silników. Przeciwnicy na mapie nie mają KI, więc Wyssanie KI liczy % maks. KI postaci, raz na atak.
+
 ## 2026-12-23 — Claude: [40b] poprawki po review (PR #18)
 
 - Seria ciosów losuje ogłuszenie, krwawienie i zniszczenie raz na atak; naładowany strzał nie bierze krytyka `kiStrike`; kumulacja nie omija ochrony PvP; słabsze krwawienie nie nadpisuje mocniejszego.
