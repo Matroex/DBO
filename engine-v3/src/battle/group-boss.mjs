@@ -12,7 +12,7 @@ import {advanceLootQuests} from '../content/quest-service.mjs';
 import {grantItem,defaultBagCapacity} from '../inventory/repository.mjs';
 import {validateGroupBosses} from '../content/world-boss-rules.mjs';
 import {memoizeReads} from '../db/read-memo.mjs';
-import {heroWorldAttack,enemyWorldAttack} from '../../dist/domain/world-attacks.js';
+import {heroWorldAttack,enemyWorldAttack,enemyWorldTurn} from '../../dist/domain/world-attacks.js';
 import {autoBeans} from '../../dist/domain/world-effects.js';
 
 const hour=3600000,pathLength=2000;
@@ -64,14 +64,18 @@ async function reward(c,state,random){
  await c.query('DELETE FROM group_boss_damage WHERE boss_id=$1',[state.boss_id]);
 }
 
+const effectFields=['turn','charge','gathered','gatheredAt','regenHp','regenKi','reduce','evade','shield','shieldTurns','techShield','techShieldTurns','counter','passive','passiveId','passiveStarted'];
+const keptEffects=hero=>Object.fromEntries(effectFields.flatMap(k=>hero[k]===undefined?[]:[[k,hero[k]]]));
+
 // Jedna postać w rundzie: regeneracja z minionego czasu, fasolki, jeden jej cios i jeden cios bossa.
 async function fight(c,state,boss,characterId,revisionId,now,random){
  const settings=await loadWorldSettings(c,characterId);
- const {rows:[mine]}=await c.query('SELECT damage,down,next_wave_at FROM group_boss_damage WHERE boss_id=$1 AND cycle=$2 AND character_id=$3',[state.boss_id,state.cycle,characterId]);
+ const {rows:[mine]}=await c.query('SELECT damage,down,next_wave_at,effects FROM group_boss_damage WHERE boss_id=$1 AND cycle=$2 AND character_id=$3',[state.boss_id,state.cycle,characterId]);
  const stats=state.spec.stats;
  const battle={mode:'boss',settings,worldBoss:{stats},
-  hero:{hp:0,ki:0,nextWaveAt:Number(mine?.next_wave_at??0),waveEnabled:settings.waveEnabled,techniqueId:settings.techniqueId??'fala_uderzeniowa'},
-  enemies:[{id:'groupboss:'+state.boss_id,hp:boss.hp,max:state.max_hp,speed:stats.speed,intelligence:stats.intelligence,stunResistancePct:0,stunnedUntil:0,bleedTicks:0,bleedDamage:0,nextBleedAt:null}]};
+  // [40c] Efekty technik trwają przez rundy; poległy zaczyna od zera.
+  hero:{...(mine?.down?null:mine?.effects?.hero),hp:0,ki:0,nextWaveAt:Number(mine?.next_wave_at??0),waveEnabled:settings.waveEnabled,techniqueId:settings.techniqueId??'fala_uderzeniowa'},
+  enemies:[{id:'groupboss:'+state.boss_id,hp:boss.hp,max:state.max_hp,speed:stats.speed,intelligence:stats.intelligence,stunResistancePct:0,stunnedUntil:0,bleedTicks:0,bleedDamage:0,nextBleedAt:null,fx:mine?.down?undefined:mine?.effects?.enemy}]};
  const context=await buildWorldContext(c,battle,{character_id:characterId,revision_id:revisionId},random);
  const hero=battle.hero,enemy=battle.enemies[0];
  const vitals=await currentVitalsNow(c,characterId,revisionId,context.snapshot,restoreVitals);
@@ -88,8 +92,10 @@ async function fight(c,state,boss,characterId,revisionId,now,random){
  const beans=()=>autoBeans(hero,now,{...context.beans,green:false},consume,context.beanRules);
  beans();
  // storySoldier wyłącza ogłuszenie i krwawienie: nie miałyby kiedy działać między rundami.
- const attack=heroWorldAttack(context.combat,context.techniques,hero,[enemy],now,(e,wave)=>context.outgoing(e,wave),random,{boss:true,storySoldier:true,guardian:false});
- const dealt=attack.results.reduce((n,h)=>n+h.actual,0);
+ const attack=heroWorldAttack(context.combat,context.techniques,hero,[enemy],now,(e,wave)=>context.outgoing(e,wave),random,{boss:true,storySoldier:true,guardian:false,noControl:true});
+ let dealt=attack.results.reduce((n,h)=>n+h.actual,0)+(attack.counter?.damage??0);
+ const turn=enemy.hp>0?enemyWorldTurn(enemy):null;
+ dealt+=turn?.bleed??0;
  if(enemy.hp>0){
   enemyWorldAttack(context.combat,hero,context.incoming(enemy),random,{boss:true,monsterReductionPct:context.monsterReductionPct,bossReductionPct:context.bossReductionPct,special:false});
   beans();
@@ -101,9 +107,9 @@ async function fight(c,state,boss,characterId,revisionId,now,random){
   if(qty==='0')await c.query('DELETE FROM inventory_items WHERE id=$1 AND character_id=$2',[id,characterId]);
   else await c.query('UPDATE inventory_items SET quantity=$2 WHERE id=$1 AND character_id=$3',[id,qty,characterId]);
  }
- await c.query(`INSERT INTO group_boss_damage(boss_id,cycle,character_id,damage,down,next_wave_at) VALUES($1,$2,$3,$4,$5,$6)
-  ON CONFLICT(boss_id,cycle,character_id) DO UPDATE SET damage=group_boss_damage.damage+excluded.damage,down=excluded.down,next_wave_at=excluded.next_wave_at`,
-  [state.boss_id,state.cycle,characterId,dealt,down,hero.nextWaveAt]);
+ await c.query(`INSERT INTO group_boss_damage(boss_id,cycle,character_id,damage,down,next_wave_at,effects) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb)
+  ON CONFLICT(boss_id,cycle,character_id) DO UPDATE SET damage=group_boss_damage.damage+excluded.damage,down=excluded.down,next_wave_at=excluded.next_wave_at,effects=excluded.effects`,
+  [state.boss_id,state.cycle,characterId,dealt,down,hero.nextWaveAt,JSON.stringify({hero:keptEffects(hero),enemy:enemy.fx})]);
  boss.hp=round(enemy.hp);
 }
 

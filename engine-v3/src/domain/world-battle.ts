@@ -1,16 +1,16 @@
 import {advanceWorldClock,enemyInterval,heroInterval,WORLD_CLOCK,legacyWorldClockRules,type WorldClock} from './world-clock.js';
 import {applyRegeneration,autoBeans,tickBleed,type BeanState,type BeanOptions,type BeanRules,type WorldStatusRules} from './world-effects.js';
-import {heroWorldAttack,enemyWorldAttack,type WorldAttackHero,type WorldAttackEnemy} from './world-attacks.js';
+import {heroWorldAttack,enemyWorldAttack,enemyWorldTurn,weakenPct,type WorldAttackHero,type WorldAttackEnemy} from './world-attacks.js';
 import {type CombatRules} from './combat.js';
 import {type TechniqueRules} from './techniques.js';
 import {type HitInput} from './hit.js';
 export interface EnemyCast {id:string;level:number;powerPct:number}
 // Pola leczenia i techniki mają tylko bossowie Wieży Mocy.
 export interface Enemy extends WorldAttackEnemy {id:string;speed:number;intervalMs?:number;nextAttack:number;rewarded:boolean;healAmount?:number;healEveryMs?:number;nextHealAt?:number;casts?:EnemyCast[];castIndex?:number;castEveryMs?:number;nextCastAt?:number}
-export interface Hero extends BeanState,WorldAttackHero {speed:number;attackSpeedPct:number}
+export interface Hero extends BeanState,Omit<WorldAttackHero,'hp'|'ki'|'maxHp'|'maxKi'> {speed:number;attackSpeedPct:number}
 export interface BossSpecial {healAmount:number;healIntervalMs:number;firstHalfHpAttackMultiplier:number}
-export interface WorldBattleEvent {at:number;side:'hero'|'enemy';kind:'attack'|'technique'|'bleed'|'dodge';damage:number;critical?:boolean;enemy?:string}
-export interface Battle extends WorldClock {towerHits?:{hero:number;enemy:number};log?:WorldBattleEvent[];totalDamage?:number;damageTaken?:number;hero:Hero;enemies:Enemy[];mode:'mob'|'boss'|'dungeon'|'tower';guardian:boolean;dungeonStage?:number;bossSpecial?:BossSpecial;generation:number;kills:number;outcome?:'win'|'loss'|'expired'|'stopped'}
+export interface WorldBattleEvent {at:number;side:'hero'|'enemy';kind:'attack'|'technique'|'bleed'|'dodge'|'gather'|'charge';damage:number;critical?:boolean;enemy?:string}
+export interface Battle extends WorldClock {towerHits?:{hero:number;enemy:number};log?:WorldBattleEvent[];totalDamage?:number;damageTaken?:number;hero:Hero;enemies:Enemy[];mode:'mob'|'boss'|'dungeon'|'tower';guardian:boolean;worldBoss?:unknown;dungeonStage?:number;bossSpecial?:BossSpecial;generation:number;kills:number;outcome?:'win'|'loss'|'expired'|'stopped'}
 export interface BattleContext {
  combat:CombatRules;techniques:TechniqueRules;beans:BeanOptions;beanRules?:BeanRules;statusRules?:WorldStatusRules;regen:{hp:number;ki:number};monsterReductionPct:number;bossReductionPct:number;
  outgoing:(enemy:Enemy,wave:boolean)=>HitInput;incoming:(enemy:Enemy)=>HitInput;consume:(color:'green'|'red'|'blue')=>boolean;
@@ -60,10 +60,12 @@ export function advanceWorldBattle(s:Battle,now:number,c:BattleContext,maxEvents
    const living=s.enemies.filter(e=>e.hp>0);
    if(!living.length){
     if(boss){finish('win');return;}
-    for(const e of s.enemies){e.hp=e.max;e.rewarded=false;e.stunnedUntil=0;e.nextBleedAt=null;e.bleedTicks=0;e.nextAttack=at+enemyInterval(e.speed,false,clock);}
+    for(const e of s.enemies){e.hp=e.max;e.rewarded=false;e.stunnedUntil=0;e.nextBleedAt=null;e.bleedTicks=0;delete e.fx;e.nextAttack=at+enemyInterval(e.speed,false,clock);}
     s.generation++;
    }else{
-    const attack=heroWorldAttack(c.combat,c.techniques,s.hero,living,at,(e,w)=>c.outgoing(e as Enemy,w),c.random,{boss,storySoldier:false,guardian:halfStrike&&specialRules.firstHalfHpAttackMultiplier>1,...(c.statusRules===undefined?{}:{statusRules:c.statusRules})});
+    const attack=heroWorldAttack(c.combat,c.techniques,s.hero,living,at,(e,w)=>c.outgoing(e as Enemy,w),c.random,{boss,storySoldier:false,guardian:halfStrike&&specialRules.firstHalfHpAttackMultiplier>1,noControl:!!s.worldBoss,...(c.statusRules===undefined?{}:{statusRules:c.statusRules})});
+    if(attack.counter)record({at,side:'hero',kind:'technique',damage:attack.counter.damage,enemy:keyOf(attack.counter.target)});
+    if(attack.action)record({at,side:'hero',kind:attack.action,damage:0});
     for(const hit of attack.results)record({at,side:'hero',kind:hit.dodged?'dodge':attack.wave?'technique':'attack',damage:hit.actual,critical:hit.critical,enemy:keyOf(hit.target)});
     for(const e of living){reward(e,at);if(s.status!=='running')return;}
    }
@@ -71,14 +73,18 @@ export function advanceWorldBattle(s:Battle,now:number,c:BattleContext,maxEvents
   }
   for(const e of s.enemies){
    if(e.hp<=0)continue;
-   const special=!!e.halfStrikePending&&e.stunnedUntil<=at;
+   const special=!!e.halfStrikePending&&e.stunnedUntil<=at&&!e.fx?.stunTurns;
    if(!special&&e.nextAttack>at)continue;
    if(special){e.halfStrikePending=false;}else e.nextAttack+=e.intervalMs??enemyInterval(e.speed,boss,clock);
    // A special strike does not consume the ordinary attack; advance a coincident ordinary clock on the next event.
    if(special&&e.nextAttack<=at)e.nextAttack=at+enemyInterval(e.speed,boss,clock);
-   if(e.stunnedUntil>at)continue;
+   // Cios specjalny jest dodatkowy, więc nie zużywa tur efektów.
+   const turn=special?{bleed:0,stunned:false,weaken:weakenPct(e.fx)}:enemyWorldTurn(e);
+   if(turn.bleed>0){record({at,side:'hero',kind:'bleed',damage:turn.bleed,enemy:keyOf(e)});threshold(e);reward(e,at);if(s.status!=='running')return;}
+   if(e.hp<=0||turn.stunned||e.stunnedUntil>at)continue;
    const before=s.hero.hp;
-   const hit=enemyWorldAttack(c.combat,s.hero,c.incoming(e),c.random,{boss,monsterReductionPct:c.monsterReductionPct,bossReductionPct:c.bossReductionPct,special,specialMultiplier:specialRules.firstHalfHpAttackMultiplier});
+   const input=c.incoming(e);
+   const hit=enemyWorldAttack(c.combat,s.hero,{...input,attack:input.attack*(1-turn.weaken/100)},c.random,{boss,monsterReductionPct:c.monsterReductionPct,bossReductionPct:c.bossReductionPct,special,specialMultiplier:specialRules.firstHalfHpAttackMultiplier});
    record({at,side:'enemy',kind:hit.dodged?'dodge':'attack',damage:Math.max(0,before-s.hero.hp),critical:hit.critical});
    s.damageTaken=(s.damageTaken??0)+Math.max(0,before-s.hero.hp);
    if(s.hero.hp<=0){finish('loss');return;}
@@ -88,13 +94,13 @@ export function advanceWorldBattle(s:Battle,now:number,c:BattleContext,maxEvents
    if(e.nextHealAt!=null&&e.nextHealAt<=at){e.hp=Math.min(e.max,e.hp+(e.healAmount??0));e.nextHealAt+=e.healEveryMs??20000;}
    if(e.nextCastAt==null||e.nextCastAt>at)continue;
    e.nextCastAt+=e.castEveryMs??30000;
-   if(e.stunnedUntil>at||!e.casts?.length||!c.enemyCast)continue;
+   if(e.stunnedUntil>at||e.fx?.stunTurns||!e.casts?.length||!c.enemyCast)continue;
    const cast=e.casts[(e.castIndex??0)%e.casts.length]!;
    e.castIndex=(e.castIndex??0)+1;
    const {input,shots}=c.enemyCast(e,cast);
    for(const factor of shots){
     const before=s.hero.hp;
-    const hit=enemyWorldAttack(c.combat,s.hero,{...input,attack:input.attack*factor},c.random,{boss:true,monsterReductionPct:c.monsterReductionPct,bossReductionPct:c.bossReductionPct,special:false,technique:true});
+    const hit=enemyWorldAttack(c.combat,s.hero,{...input,attack:input.attack*factor*(1-weakenPct(e.fx)/100)},c.random,{boss:true,monsterReductionPct:c.monsterReductionPct,bossReductionPct:c.bossReductionPct,special:false,technique:true});
     record({at,side:'enemy',kind:hit.dodged?'dodge':'technique',damage:Math.max(0,before-s.hero.hp),critical:hit.critical});
     s.damageTaken=(s.damageTaken??0)+Math.max(0,before-s.hero.hp);
     if(s.hero.hp<=0){finish('loss');return;}

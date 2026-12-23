@@ -6,6 +6,15 @@ import {WORLD_CLOCK} from '../../dist/domain/world-clock.js';
 const uuid='[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
 const pathPattern=new RegExp('^/api/v1/characters/('+uuid+')/world-battle$','i');
 const reply=(status,body)=>({status,body});
+// [40c] Aktywne efekty technik postaci: tury (tarcza: punkty, zbieranie: % bonusu).
+function heroEffects(h){
+ const out={},add=(key,n)=>{if(n>0)out[key]=n;};
+ add('shield',Math.round((h.shield??0)+(h.techShield??0)));
+ add('guard',h.reduce?.turns);add('dodge',h.evade?.turns);add('regenHp',h.regenHp?.turns);add('regenKi',h.regenKi?.turns);
+ add('counter',h.counter?.turns);add('charge',h.charge?.turns);
+ add('gathered',h.gathered?.[h.techniqueId??'fala_uderzeniowa']);
+ return out;
+}
 export function publicWorldStatus(row,now=Date.now()){
  if(!row)return null;
  const s=row.state;
@@ -19,10 +28,10 @@ export function publicWorldStatus(row,now=Date.now()){
   // Zaległość np. po wyłączeniu serwera: okno walki pokazuje wtedy nadrabianie zamiast starego stanu jako bieżącego.
   ...(row.status==='running'&&!s.manualTower&&now-s.processedThrough>30000?{behindMs:now-s.processedThrough}:{}),
   inventoryVersion:s.inventoryVersion??0,orbVersion:s.orbVersion??0,questVersion:s.questVersion??0,...(s.player?{player:s.player}:{}),
-  totalDamage:Number.isFinite(s.totalDamage)?s.totalDamage:null,log:Array.isArray(s.log)?s.log.slice(-60).flatMap(event=>event&&['hero','enemy'].includes(event.side)&&['attack','technique','bleed','dodge'].includes(event.kind)&&Number.isFinite(event.at)&&Number.isFinite(event.damage)?[{at:event.at,side:event.side,kind:event.kind,damage:event.damage,critical:event.critical===true,...(typeof event.enemy==='string'?{enemy:event.enemy}:{})}]:[]):[],
+  totalDamage:Number.isFinite(s.totalDamage)?s.totalDamage:null,log:Array.isArray(s.log)?s.log.slice(-60).flatMap(event=>event&&['hero','enemy'].includes(event.side)&&['attack','technique','bleed','dodge','gather','charge'].includes(event.kind)&&Number.isFinite(event.at)&&Number.isFinite(event.damage)?[{at:event.at,side:event.side,kind:event.kind,damage:event.damage,critical:event.critical===true,...(typeof event.enemy==='string'?{enemy:event.enemy}:{})}]:[]):[],
   lootCount:(s.pendingLoot??[]).reduce((sum,item)=>sum+(Number.isSafeInteger(item.quantity)&&item.quantity>0?item.quantity:0),0),
-  hero:{hp:s.hero.hp,ki:s.hero.ki,maxHp:s.hero.maxHp,maxKi:s.hero.maxKi,...(Number.isFinite(s.hero.greenUntil)?{greenRemainingMs:Math.max(0,s.hero.greenUntil-s.processedThrough)}:{}),...(s.hero.waveEnabled?{technique:{id:s.hero.techniqueId,...(s.hero.waveDefinition?.level?{level:s.hero.waveDefinition.level,cooldownMs:s.hero.waveDefinition.cooldownMs}:{}),remainingMs:Math.max(0,s.hero.nextWaveAt-s.processedThrough)||0}}:{})},
-  enemies:s.enemies.map((e,i)=>({id:e.id,key:s.generation+':'+i,slot:e.slot??null,hp:e.hp,maxHp:e.max,...(Number.isFinite(e.stunnedUntil)?{stunRemainingMs:Math.max(0,e.stunnedUntil-s.processedThrough)}:{}),...(Number.isFinite(e.bleedTicks)?{bleedTicks:Math.max(0,e.bleedTicks)}:{}),...(typeof e.name==='string'?{name:e.name}:{}),...(Number.isSafeInteger(e.level)?{level:e.level}:{})})),
+  hero:{effects:s.manualTower?{}:heroEffects(s.hero),hp:s.hero.hp,ki:s.hero.ki,maxHp:s.hero.maxHp,maxKi:s.hero.maxKi,...(Number.isFinite(s.hero.greenUntil)?{greenRemainingMs:Math.max(0,s.hero.greenUntil-s.processedThrough)}:{}),...(s.hero.waveEnabled?{technique:{id:s.hero.techniqueId,...(s.hero.waveDefinition?.level?{level:s.hero.waveDefinition.level,cooldownMs:s.hero.waveDefinition.cooldownMs}:{}),remainingMs:Math.max(0,s.hero.nextWaveAt-s.processedThrough)||0}}:{})},
+  enemies:s.enemies.map((e,i)=>({id:e.id,key:s.generation+':'+i,slot:e.slot??null,hp:e.hp,maxHp:e.max,...(Number.isFinite(e.stunnedUntil)?{stunRemainingMs:Math.max(0,e.stunnedUntil-s.processedThrough)}:{}),...(Number.isFinite(e.bleedTicks)?{bleedTicks:Math.max(0,e.bleedTicks)}:{}),...(e.fx?{effects:{...e.fx.stunTurns>0&&{stun:e.fx.stunTurns},...e.fx.bleedTurns>0&&{bleed:e.fx.bleedTurns},...e.fx.weaken?.turns>0&&{candy:e.fx.weaken.turns}}}:{}),...(typeof e.name==='string'?{name:e.name}:{}),...(Number.isSafeInteger(e.level)?{level:e.level}:{})})),
   earnedXp:s.earnedXp??'0',earnedGold:s.earnedGold??'0',lootClaimed:s.lootClaimed===true,pendingLoot:s.status==='finished'?(s.pendingLoot??[]).map((x,index)=>({index,definitionId:x.definitionId,qualityId:x.qualityId,quantity:x.quantity,...x.upgradeLevel!=null&&{upgradeLevel:x.upgradeLevel}})):[],
   // Podgląd dropu w trakcie walki; pendingLoot (do odbioru) pojawia się dopiero po zakończeniu.
   droppedLoot:row.status==='running'?(s.pendingLoot??[]).map(x=>({definitionId:x.definitionId,qualityId:x.qualityId,quantity:x.quantity,...x.upgradeLevel!=null&&{upgradeLevel:x.upgradeLevel}})):[]};

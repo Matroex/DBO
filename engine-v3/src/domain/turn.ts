@@ -45,19 +45,22 @@ export interface Effects {
  counter?:{returnPct:number;rounds?:number};candy?:{weakenPct:number;chancePct?:number;rounds?:number};
 }
 interface Timed {pct:number;turns:number}
+// Pola efektów wspólne dla walk turowych i mapy (tam postać nie jest całym Fighter).
+export type EffectState=Pick<Fighter,'hp'|'ki'|'maxHp'|'maxKi'|'passive'|'buffEffects'|'buffTurns'|'regenHp'|'regenKi'|'reduce'|'evade'|'shield'|'shieldTurns'|'techShield'|'techShieldTurns'|'counter'>;
+export type EffectTarget=Pick<Fighter,'hp'|'ki'|'maxKi'|'stunTurns'|'stunResistancePct'|'bleedTurns'|'bleedDamage'|'weaken'>;
 export type TechniqueMove={kind:'technique';id:string;cost:number;baseDamage:number;shots?:number;cooldownRounds?:number;kiAttackFactor?:number;effects?:Effects;durationRounds?:number};
 export type Move={kind:'normal'}|{kind:'guard'|'stun'|'bleed'|'kiStrike';rank:number}|TechniqueMove|{kind:'gather';id:string;bonusPct:number;cooldownRounds:number}|{kind:'transformation';id:string;costKi:number;costHpPct:number;damagePct:number;durationTurns:number;cooldownRounds:number;backlash:number;effects?:Effects};
 export interface TurnEvent {kind:string;damage?:number;critical?:boolean;buffPct?:number;kiCost?:number;hpCost?:number;amount?:number;counter?:boolean}
 // Efekty włączonej przemiany: w PvM stale, w PvP dopóki trwa jej premia.
-const passiveOf=(f:Fighter,buffed=(f.buffTurns??0)>0)=>f.passive??(buffed?f.buffEffects:undefined);
+const passiveOf=(f:EffectState,buffed=(f.buffTurns??0)>0)=>f.passive??(buffed?f.buffEffects:undefined);
 // Tarcza i kumulacja przemiany muszą działać, zanim przeciwnik zaatakuje.
-export function startEffects(f:Fighter,fx:Effects|undefined,turns?:number):Fighter{
+export function startEffects<F extends EffectState>(f:F,fx:Effects|undefined,turns?:number):F{
  if(fx?.shield){f.shield=(f.maxHp??f.hp)*fx.shield.pct/100;f.shieldTurns=turns;}
  if(fx?.counter){const every=fx.counter.rounds??1;f.counter={turns:every,every,pct:fx.counter.returnPct,stored:0};}
  return f;
 }
 // Obrażenia po redukcji i tarczy; zwraca, ile HP zeszło.
-function hurt(f:Fighter,amount:number){
+export function hurt(f:EffectState,amount:number){
  const reduction=f.reduce&&f.reduce.turns>0?f.reduce.pct:0,passive=passiveOf(f)?.guard?.pct??0;
  let damage=amount*(1-reduction/100)*(1-passive/100);
  for(const pool of ['techShield','shield'] as const){
@@ -68,7 +71,60 @@ function hurt(f:Fighter,amount:number){
  if(f.counter)f.counter={...f.counter,stored:f.counter.stored+damage};
  return damage;
 }
-const tick=(t:Timed|undefined)=>t&&t.turns>0?{...t,turns:t.turns-1}:undefined;
+export const tick=(t:Timed|undefined)=>t&&t.turns>0?{...t,turns:t.turns-1}:undefined;
+const share=(max:number|undefined,pct:number|undefined)=>(max??0)*(pct??0)/100;
+function heal(a:EffectState,key:'hp'|'ki',amount:number,events:TurnEvent[]){
+ const gain=Math.max(0,Math.min(amount,((key==='hp'?a.maxHp:a.maxKi)??a[key])-a[key]));
+ if(gain>0){a[key]+=gain;events.push({kind:key==='hp'?'heal':'kiRegen',amount:gain});}
+}
+// Początek własnej tury: regeneracja i upływ czasu efektów. Zwraca obrażenia oddane przez kumulację.
+export function beginTurn(a:EffectState,events:TurnEvent[]){
+ const mine=passiveOf(a);
+ if(a.regenHp&&a.regenHp.turns>0)heal(a,'hp',share(a.maxHp,a.regenHp.pct),events);
+ if(a.regenKi&&a.regenKi.turns>0)heal(a,'ki',share(a.maxKi,a.regenKi.pct),events);
+ heal(a,'hp',share(a.maxHp,mine?.regenHp?.pct),events);heal(a,'ki',share(a.maxKi,mine?.regenKi?.pct),events);
+ a.regenHp=tick(a.regenHp);a.regenKi=tick(a.regenKi);
+ if(a.shieldTurns&&--a.shieldTurns===0)a.shield=0;
+ if(a.techShieldTurns&&--a.techShieldTurns===0)a.techShield=0;
+ a.reduce=tick(a.reduce);a.evade=tick(a.evade);
+ if(a.counter?.every&&!mine?.counter)a.counter=undefined;
+ let released=0;
+ if(a.counter){
+  const turns=a.counter.turns-1;
+  if(turns>0)a.counter={...a.counter,turns};
+  else{
+   const {stored,pct,every}=a.counter;a.counter=every?{turns:every,every,pct,stored:0}:undefined;
+   released=stored*pct/100;
+  }
+ }
+ // Kumulacja z techniki chwilowo zastępuje kumulację przemiany.
+ if(!a.counter&&mine?.counter)startEffects(a,{counter:mine.counter});
+ return released;
+}
+// Efekty, które technika nakłada na swojego użytkownika; `duration` w jego turach.
+export function selfEffects(a:EffectState,fx:Effects|undefined,duration:number,events:TurnEvent[]){
+ if(fx?.regenHp)a.regenHp={pct:fx.regenHp.pct,turns:duration};
+ if(fx?.regenKi)a.regenKi={pct:fx.regenKi.pct,turns:duration};
+ if(fx?.shield){a.techShield=share(a.maxHp??a.hp,fx.shield.pct);a.techShieldTurns=duration;events.push({kind:'shield',amount:a.techShield});}
+ if(fx?.guard){a.reduce={pct:fx.guard.pct,turns:duration};events.push({kind:'damageReduction'});}
+ if(fx?.dodge){a.evade={pct:fx.dodge.chancePct,turns:duration};events.push({kind:'evasion'});}
+ if(fx?.counter){a.counter={turns:duration,pct:fx.counter.returnPct,stored:0};events.push({kind:'accumulate'});}
+}
+// Efekty po udanym ataku: z techniki albo z włączonej przemiany.
+export function hitEffects(a:EffectState,d:EffectTarget,e:Effects,rounds:number,damage:number,roll:(pct:number)=>boolean,events:TurnEvent[]){
+ if(e.lifesteal)heal(a,'hp',damage*e.lifesteal.pct/100,events);
+ if(e.drainKi){
+  const drained=Math.min(d.ki,share(d.maxKi??d.ki,e.drainKi.pct));
+  if(drained>0){d.ki-=drained;a.ki=Math.max(a.ki,Math.min(a.maxKi??a.ki,a.ki+drained));events.push({kind:'kiDrain',amount:drained});}
+ }
+ if(d.hp<=0)return;
+ if(e.stun&&roll(stunChance(e.stun.chancePct,d.stunResistancePct))){d.stunTurns=Math.max(d.stunTurns,e.stun.rounds??rounds);events.push({kind:'stun'});}
+ if(e.bleed&&damage>0){
+  const perTurn=damage*e.bleed.damagePct/100;
+  if(!(d.bleedTurns>0&&d.bleedDamage>perTurn)){d.bleedTurns=e.bleed.rounds??rounds;d.bleedDamage=perTurn;events.push({kind:'bleed'});}
+ }
+ if(e.candy&&(e.candy.chancePct===undefined||roll(e.candy.chancePct))){d.stunTurns=Math.max(d.stunTurns,1);d.weaken={pct:e.candy.weakenPct,turns:e.candy.rounds??rounds};events.push({kind:'candy'});}
+}
 export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:Fighter,move:Move,round:number,mode:'pvm'|'pvp',random:()=>number,active:ActiveSkillRules=legacyActiveSkillRules){
  const a={...actor,lastTechniqueRound:{...actor.lastTechniqueRound}},d={...target,lastTechniqueRound:{...target.lastTechniqueRound}};
  const events:TurnEvent[]=[];
@@ -76,30 +132,9 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  const finish=()=>{if(d.guardTurns>0)d.guardTurns--;return {actor:a,target:d,events};};
  if(a.hp<=0||d.hp<=0)return {actor:a,target:d,events};
  if(a.bleedTurns>0){a.bleedTurns--;const damage=mode==='pvp'&&(a.protectedUntil??0)>=round?0:hurt(a,a.bleedDamage*(1-(a.guardTurns>0?a.guardReduction:0)));events.push({kind:'bleedTick',damage});if(a.hp<=0)return finish();}
- const heal=(key:'hp'|'ki',amount:number)=>{
-  const gain=Math.max(0,Math.min(amount,((key==='hp'?a.maxHp:a.maxKi)??a[key])-a[key]));
-  if(gain>0){a[key]+=gain;events.push({kind:key==='hp'?'heal':'kiRegen',amount:gain});}
- };
- const share=(max:number|undefined,pct:number|undefined)=>(max??0)*(pct??0)/100;
  const mine=passiveOf(a);
- if(a.regenHp&&a.regenHp.turns>0)heal('hp',share(a.maxHp,a.regenHp.pct));
- if(a.regenKi&&a.regenKi.turns>0)heal('ki',share(a.maxKi,a.regenKi.pct));
- heal('hp',share(a.maxHp,mine?.regenHp?.pct));heal('ki',share(a.maxKi,mine?.regenKi?.pct));
- a.regenHp=tick(a.regenHp);a.regenKi=tick(a.regenKi);
- if(a.shieldTurns&&--a.shieldTurns===0)a.shield=0;
- if(a.techShieldTurns&&--a.techShieldTurns===0)a.techShield=0;
- a.reduce=tick(a.reduce);a.evade=tick(a.evade);
- if(a.counter?.every&&!mine?.counter)a.counter=undefined;
- if(a.counter){
-  const turns=a.counter.turns-1;
-  if(turns>0)a.counter={...a.counter,turns};
-  else{
-   const {stored,pct,every}=a.counter;a.counter=every?{turns:every,every,pct,stored:0}:undefined;
-   if(stored>0){events.push({kind:'technique',counter:true,damage:mode==='pvp'&&(d.protectedUntil??0)>=round?0:hurt(d,stored*pct/100)});if(d.hp<=0)return finish();}
-  }
- }
- // Kumulacja z techniki chwilowo zastępuje kumulację przemiany.
- if(!a.counter&&mine?.counter)startEffects(a,{counter:mine.counter});
+ const released=beginTurn(a,events);
+ if(released>0){events.push({kind:'technique',counter:true,damage:mode==='pvp'&&(d.protectedUntil??0)>=round?0:hurt(d,released)});if(d.hp<=0)return finish();}
  if(a.charge)a.charge={...a.charge,turns:a.charge.turns-1};
  if(a.stunTurns>0){a.stunTurns--;events.push({kind:'stunned'});return finish();}
  const weakened=a.weaken&&a.weaken.turns>0?a.weaken.pct:0;a.weaken=tick(a.weaken);
@@ -137,12 +172,7 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  const fx=tech?.effects,duration=tech?.durationRounds??1;
  const gathered=tech?1+(a.gathered?.[tech.id]??0)/100:1;
  if(tech&&a.gathered?.[tech.id])a.gathered={...a.gathered,[tech.id]:0};
- if(fx?.regenHp)a.regenHp={pct:fx.regenHp.pct,turns:duration};
- if(fx?.regenKi)a.regenKi={pct:fx.regenKi.pct,turns:duration};
- if(fx?.shield){a.techShield=share(a.maxHp??a.hp,fx.shield.pct);a.techShieldTurns=duration;events.push({kind:'shield',amount:a.techShield});}
- if(fx?.guard){a.reduce={pct:fx.guard.pct,turns:duration};events.push({kind:'damageReduction'});}
- if(fx?.dodge){a.evade={pct:fx.dodge.chancePct,turns:duration};events.push({kind:'evasion'});}
- if(fx?.counter){a.counter={turns:duration,pct:fx.counter.returnPct,stored:0};events.push({kind:'accumulate'});}
+ selfEffects(a,fx,duration,events);
  // Obrażenia 0 i efekty: technika wspierająca, bez ciosu.
  const support=!!fx&&tech?.baseDamage===0;
  const theirs=passiveOf(d);
@@ -188,21 +218,7 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  }
  }
  // Efekty po ciosach: z techniki (czas z jej poziomu) i z włączonej przemiany (czas z efektu).
- const onHit=(e:Effects,rounds:number,damage:number)=>{
-  if(e.lifesteal)heal('hp',damage*e.lifesteal.pct/100);
-  if(e.drainKi){
-   const drained=Math.min(d.ki,share(d.maxKi??d.ki,e.drainKi.pct));
-   if(drained>0){d.ki-=drained;a.ki=Math.max(a.ki,Math.min(a.maxKi??a.ki,a.ki+drained));events.push({kind:'kiDrain',amount:drained});}
-  }
-  if(d.hp<=0)return;
-  if(e.stun&&roll(stunChance(e.stun.chancePct,d.stunResistancePct))){d.stunTurns=Math.max(d.stunTurns,e.stun.rounds??rounds);events.push({kind:'stun'});}
-  if(e.bleed&&damage>0){
-   const perTurn=damage*e.bleed.damagePct/100;
-   if(!(d.bleedTurns>0&&d.bleedDamage>perTurn)){d.bleedTurns=e.bleed.rounds??rounds;d.bleedDamage=perTurn;events.push({kind:'bleed'});}
-  }
-  if(e.candy&&(e.candy.chancePct===undefined||roll(e.candy.chancePct))){d.stunTurns=Math.max(d.stunTurns,1);d.weaken={pct:e.candy.weakenPct,turns:e.candy.rounds??rounds};events.push({kind:'candy'});}
- };
- if(fx&&shotLanded)onHit(fx,duration,shotDealt);
- if(mine&&landed)onHit(mine,1,dealt);
+ if(fx&&shotLanded)hitEffects(a,d,fx,duration,shotDealt,roll,events);
+ if(mine&&landed)hitEffects(a,d,mine,1,dealt,roll,events);
  return finish();
 }

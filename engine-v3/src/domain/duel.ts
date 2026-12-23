@@ -50,7 +50,7 @@ function prepare(side:DuelParticipant,enemy:DuelParticipant,mode:string,random:(
 export function simulateDuel(r:CombatRules,t:TechniqueRules,rules:DuelRules,player:DuelParticipant,enemy:DuelParticipant,mode:'pvm'|'pvp',random:()=>number,active:ActiveSkillRules=legacyActiveSkillRules){
  active=validateActiveSkillRules(active);
  const maxRounds=validateDuelRules(rules).maxRounds;
- const ready=(f:Fighter)=>startEffects({...f,maxHp:f.hp,maxKi:f.ki},f.passive);
+ const ready=(f:Fighter):Fighter=>startEffects({...f,maxHp:f.hp,maxKi:f.ki},f.passive);
  let p=ready(prepare(player,enemy,mode,random)),e=ready(prepare(enemy,player,mode,random));
  const order:('player'|'enemy')[]=p.speed>=e.speed?['player','enemy']:['enemy','player'];
  const log:DuelLog[]=[];
