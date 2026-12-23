@@ -99,6 +99,8 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=n
   combatStats:id=>request(character(id,'/combat-stats')),
   guild:id=>request(character(id,'/guild')),
   chat:(id,channel)=>request(character(id,'/chat/'+channel)),
+  chatUnread:(id,seen)=>request(character(id,'/chat/unread?'+new URLSearchParams(seen))),
+  mailCounts:id=>request(character(id,'/mail/counts')),
   sendChat:(id,channel,body)=>post(character(id,'/chat/'+channel),{body}),
   moderate:input=>post('/gm/moderation',input),
   gmStaffTitle:input=>post('/gm/staff-title',input),

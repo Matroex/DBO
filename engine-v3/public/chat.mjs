@@ -60,6 +60,28 @@ function moderationDialog(api,changed){
  return {dialog,open,setLimited};
 }
 
+// Wynik licznika z serwera. „sent” to kopia ID z chwili zapytania.
+export function applyUnread(seen,unread,sent,{inGuild,channels}){
+ if(!inGuild)unread.delete('guild');
+ for(const [key,counted] of Object.entries(channels)){
+  // Kanał otwarty w międzyczasie zostaje wyzerowany.
+  if(seen.get(key)!==sent.get(key))continue;
+  // Pierwsze wejście: serwer podaje punkt startu.
+  if(!seen.has(key))seen.set(key,Number(counted.seen));
+  unread.set(key,counted.unread);
+ }
+}
+
+// Jedno zapytanie licznika. „state” oddaje bieżące mapy: zmiana postaci i wyłączenie czatu je podmieniają,
+// a wtedy odpowiedź jest do wyrzucenia.
+export async function refreshUnread(state,request,current){
+ const {seen}=state(),sent=new Map(seen);
+ const data=await request(Object.fromEntries(sent));
+ const now=state();
+ if(now.seen!==seen||!current())return;
+ applyUnread(now.seen,now.unread,sent,data);
+}
+
 export function initChat(api,characterId){
  let channel='general',shownFor='',loadedAt=0,loading=false,version=0,last='',enabled=true;
  // Nieprzeczytane od zalogowania: ostatnio widziane ID na kanał i licznik nowszych cudzych wiadomości.
@@ -80,15 +102,7 @@ export function initChat(api,characterId){
   const character=characterId();if(!character||counting||!enabled)return;
   counting=true;countedAt=Date.now();
   try{
-   let inGuild=false;
-   for(const key of ['general','trade','help','guild']){
-    if(key==='guild'&&!inGuild)continue;
-    const data=await api.chat(character,key);if(character!==characterId()||!enabled)return;
-    inGuild||=data.inGuild===true;
-    if(!seen.has(key))markSeen(key,data.messages);
-    else unread.set(key,data.messages.filter(m=>!m.mine&&Number(m.id)>seen.get(key)).length);
-   }
-   if(!inGuild)unread.delete('guild');
+   await refreshUnread(()=>({seen,unread}),since=>api.chatUnread(character,since),()=>character===characterId()&&enabled);
    drawUnread();
   }catch{/* licznik poczeka na następną próbę */}
   finally{counting=false;}

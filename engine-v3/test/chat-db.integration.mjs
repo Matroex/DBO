@@ -78,3 +78,66 @@ test('chat channels: ownership, guild privacy, order and send limit',async()=>{
   assert.equal(rows.length,7);
  }finally{await new Promise(resolve=>server.close(resolve));await pool.end();}
 });
+
+test('unread counts: only others, capped, own guild only, owner and id checks',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ const server=makeServer({pool}).listen(0,'127.0.0.1');
+ try{
+  await once(server,'listening');
+  const auth=new AuthService(pool),chars=new CharacterService(pool),suffix=Date.now().toString(36);
+  const player=async name=>{
+   const account=await auth.register(name+'_'+suffix,'test-password');
+   const hero=await chars.create(account.id,{name:name+' '+suffix,raceId:'saiyan'});
+   return {hero,token:await auth.login(account.login,'test-password')};
+  };
+  const ola=await player('ola'),piotr=await player('piotr'),obcy=await player('obcy'),sam=await player('sam');
+  const unread=async(who,query='',hero=who.hero,method='GET')=>{
+   const r=await fetch('http://127.0.0.1:'+server.address().port+'/api/v1/characters/'+hero.id+'/chat/unread'+query,{method,headers:{Authorization:'Bearer '+who.token}});
+   return {status:r.status,...await r.json()};
+  };
+  const guild=async(name,...members)=>{
+   const {rows:[row]}=await pool.query('INSERT INTO guilds(name) VALUES($1) RETURNING id',[name+' '+suffix]);
+   for(const who of members)await pool.query('INSERT INTO guild_members(character_id,guild_id) VALUES($1,$2)',[who.hero.id,row.id]);
+   return row.id;
+  };
+  const ours=await guild('Liczniki',ola,piotr);await guild('Obca',obcy);
+  const write=async(who,count,channel='guild')=>(await pool.query("INSERT INTO chat_messages(channel,guild_id,character_id,sender_name,body) SELECT $1,$2,$3,'x','x' FROM generate_series(1,$4) RETURNING id::text",[channel,channel==='guild'?ours:null,who.hero.id,count])).rows.map(r=>r.id);
+
+  // Pusty kanał i pierwsze wejście: licznik 0 oraz punkt startu.
+  assert.deepEqual((await unread(ola)).channels.guild,{unread:0,seen:'0'});
+  const [start]=await write(piotr,1);
+  assert.deepEqual((await unread(ola)).channels.guild,{unread:0,seen:start});
+
+  await write(ola,3);
+  assert.equal((await unread(ola,'?guild='+start)).channels.guild.unread,0);
+  const others=await write(piotr,80);
+  assert.equal((await unread(ola,'?guild='+start)).channels.guild.unread,80);
+  await pool.query('DELETE FROM chat_messages WHERE id=$1',[others[0]]);
+  assert.equal((await unread(ola,'?guild='+start)).channels.guild.unread,79);
+  await write(piotr,50);
+  assert.equal((await unread(ola,'?guild='+start)).channels.guild.unread,100);
+
+  // Ogólne kanały dzielą bazę z innymi plikami testów, więc bez dokładnej liczby.
+  const general=(await unread(ola)).channels.general.seen;
+  await write(piotr,1,'general');
+  assert.ok((await unread(ola,'?general='+general)).channels.general.unread>=1);
+
+  // Obca gildia widzi tylko swój (pusty) kanał, gracz bez gildii nie widzi go wcale.
+  const foreign=await unread(obcy,'?guild=0');
+  assert.equal(foreign.inGuild,true);assert.equal(foreign.channels.guild.unread,0);
+  const alone=await unread(sam,'?guild=0');
+  assert.equal(alone.inGuild,false);assert.equal(alone.channels.guild,undefined);
+  assert.deepEqual(Object.keys(alone.channels),['general','trade','help']);
+
+  // Po wejściu do gildii ze starym ID liczą się tylko wiadomości od dołączenia.
+  await pool.query('INSERT INTO guild_members(character_id,guild_id) VALUES($1,$2)',[sam.hero.id,ours]);
+  assert.equal((await unread(sam,'?guild='+start)).channels.guild.unread,0);
+  await write(piotr,2);
+  assert.equal((await unread(sam,'?guild='+start)).channels.guild.unread,2);
+
+  assert.equal((await unread(sam,'',ola.hero)).status,404);
+  for(const bad of ['?general=abc','?general=-1','?trade=','?guild=1.5','?help='+'9'.repeat(19)])assert.equal((await unread(ola,bad)).status,400,bad);
+  assert.equal((await unread(ola,'',ola.hero,'POST')).status,405);
+  assert.equal((await unread({token:'a'.repeat(43)},'',ola.hero)).status,401);
+ }finally{await new Promise(resolve=>server.close(resolve));await pool.end();}
+});
