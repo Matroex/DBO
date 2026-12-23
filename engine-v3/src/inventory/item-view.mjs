@@ -4,6 +4,7 @@ import {setView} from '../client/item-sets.mjs';
 import {kiView} from './ki-energy.mjs';
 import {orbAttributes,orbBonusPct,orbName,orbPower,readOrb} from './ki-orb.mjs';
 import {qualityOrder} from '../content/item-definition.mjs';
+import {catalogContent,publishedRevisionId,revisionItems} from '../content/content-cache.mjs';
 const attributeNames={strength:'Siła',speed:'Szybkość',endurance:'Wytrzymałość',intelligence:'Inteligencja',ki:'KI'};
 import {resolveStoredPlans} from '../battle/stored-plans.mjs';
 import {validateItemScalingRules,scaleItem,isEndlessEquipment} from '../../dist/domain/item-scaling.js';
@@ -13,12 +14,17 @@ import {effectiveInheritance} from './lineage.mjs';
 import {markView} from './marks.mjs';
 import {takesMarks} from '../client/marks.mjs';
 const reinforceable=['opaska','naszyjnik','kolczyki','zbroja','bron','pierscien','pas','rekawice','buty'];
-export async function loadItemViewRules(db){
- const rules=Object.fromEntries((await db.query("SELECT d.definition_id,d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='combat_rules' AND d.definition_id IN ('item_scaling','sign_bonuses','item_sets','mark_rules')")).rows.map(r=>[r.definition_id,r.data]));
+// Wynik jest wspólny dla żądań i zamrożony. Bez revisionId czyta aktualną opublikowaną rewizję.
+export async function loadItemViewRules(db,revisionId){
+ revisionId??=await publishedRevisionId(db);
+ return catalogContent(revisionId,'item-view-rules',()=>readItemViewRules(db,revisionId));
+}
+async function readItemViewRules(db,revisionId){
+ const rules=Object.fromEntries((await db.query("SELECT definition_id,data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id IN ('item_scaling','sign_bonuses','item_sets','mark_rules')",[revisionId])).rows.map(r=>[r.definition_id,r.data]));
  // Własne zakresy pul PvP z kreatora (podświetlenie maksymalnych wartości).
- rules.pvpPools=(await db.query("SELECT d.data->'pvp' AS pvp FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='plan_rules' AND d.definition_id='equipment-plans'")).rows[0]?.pvp??{};
+ rules.pvpPools=(await db.query("SELECT data->'pvp' AS pvp FROM content_definitions WHERE revision_id=$1 AND kind='plan_rules' AND definition_id='equipment-plans'",[revisionId])).rows[0]?.pvp??{};
  // Bazy i skalowanie przedmiotów do liczenia dziedziczenia z historii przekuć (lineage).
- rules.itemDefs=new Map((await db.query("SELECT d.definition_id,jsonb_build_object('name',d.data->'name','base',d.data->'base','growth',d.data->'growth') AS data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='item' AND d.data->>'stackable'='false'")).rows.map(r=>[r.definition_id,{name:r.data.name,base:r.data.base??{},...(r.data.growth?{growth:r.data.growth}:{})}]));
+ rules.itemDefs=new Map([...await revisionItems(db,revisionId)].filter(([,d])=>String(d.stackable)==='false').map(([id,d])=>[id,{name:d.name,base:d.base??{},...(d.growth?{growth:d.growth}:{})}]));
  return rules;
 }
 // Statystyki do dymka przedmiotu (jak w głównej wersji gry): ta sama ścieżka co w walce —

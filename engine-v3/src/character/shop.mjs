@@ -6,6 +6,7 @@ import {changeWallet} from '../economy/wallet.mjs';
 import {isBound,grantItem,restackBag,defaultBagCapacity} from '../inventory/repository.mjs';
 import {itemTooltipView,loadItemViewRules} from '../inventory/item-view.mjs';
 import {travelling} from './travel.mjs';
+import {publishedRevisionId,revisionItems} from '../content/content-cache.mjs';
 import {loadResolvedEquipment} from '../battle/player-snapshot.mjs';
 import {validateItemScalingRules} from '../../dist/domain/item-scaling.js';
 import {sumEquipment} from '../../dist/domain/equipment-bonuses.js';
@@ -16,11 +17,12 @@ export const qualityOf=d=>d.qualityIds?.includes('common')?'common':d.qualityIds
 
 // Bonus „Ceny u handlarzy” z założonych przedmiotów; dotyczy tylko kupowania.
 export const discounted=(price,pct)=>Math.max(1,Math.ceil(price*(100-Math.min(100,Math.max(0,pct)))/100));
-async function merchantDiscount(c,characterId){
- const rules=Object.fromEntries((await c.query(published+"d.kind='combat_rules' AND d.definition_id IN ('item_scaling','sign_bonuses')")).rows.map(r=>[r.definition_id,r.data]));
- const {rows:[revision]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
- if(!rules.item_scaling||!revision)return 0;
- const items=await loadResolvedEquipment(c,characterId,revision.id,validateItemScalingRules(rules.item_scaling),rules.sign_bonuses);
+async function merchantDiscount(c,characterId,revisionId){
+ revisionId??=await publishedRevisionId(c);
+ if(!revisionId)return 0;
+ const rules=await loadItemViewRules(c,revisionId);
+ if(!rules.item_scaling)return 0;
+ const items=await loadResolvedEquipment(c,characterId,revisionId,validateItemScalingRules(rules.item_scaling),rules.sign_bonuses);
  return sumEquipment(items.map(i=>i.resolved),['merchantDiscountPct']);
 }
 export class ShopService{
@@ -56,10 +58,10 @@ export class ShopService{
  async view(c,characterId,{rules,trader}){
   await restackBag(c,characterId);
   const bag=(await c.query('SELECT definition_id FROM inventory_items WHERE character_id=$1 AND bag_slot IS NOT NULL',[characterId])).rows.map(r=>r.definition_id);
-  const ids=[...new Set([...bag,...trader.stock.map(s=>s.itemId)])];
-  const defs=new Map((await c.query(published+"d.kind='item' AND d.definition_id=ANY($1::text[])",[ids])).rows.map(r=>[r.definition_id,r.data]));
-  const viewRules=await loadItemViewRules(c);
-  const discount=await merchantDiscount(c,characterId);
+  const revisionId=await publishedRevisionId(c);
+  const defs=await revisionItems(c,revisionId);
+  const viewRules=await loadItemViewRules(c,revisionId);
+  const discount=await merchantDiscount(c,characterId,revisionId);
   const stock=trader.stock.flatMap(({itemId,price})=>{
    const d=defs.get(itemId);if(!d)return [];
    const item={definition_id:itemId,quality_id:qualityOf(d),upgrade_level:0,attributes:{},quantity:'1',

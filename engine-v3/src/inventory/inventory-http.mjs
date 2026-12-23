@@ -1,6 +1,7 @@
 import {shopTooltip,titleId} from '../character/dragon-shop.mjs';
 import {loadUsableRules} from '../content/usable-rules.mjs';
 import {loadFishingRules} from '../content/fishing-rules.mjs';
+import {publishedRevisionId,revisionContent,revisionItems} from '../content/content-cache.mjs';
 import {openUsableItem,canOpenItem,operationPattern} from './usable-items.mjs';
 import {settleSpiritJob} from '../character/spirit-session.mjs';
 import {defaultBagCapacity,listInventory,moveBagItem,destroyBagItem,restackBag,grantItem,isBound} from './repository.mjs';
@@ -135,11 +136,12 @@ export function inventoryHandler(auth,pool){
    if(input)await restackBag(db,characterId);
    const items=await listInventory(db,characterId);
    const ids=[...new Set(items.map(i=>i.definition_id))];
-   const definitions=ids.length?(await db.query("SELECT d.definition_id,d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='item' AND d.definition_id=ANY($1::text[])",[ids])).rows:[];
-   const byId=new Map(definitions.map(d=>[d.definition_id,d.data]));
-   const usableRules=ids.length?await loadUsableRules(db):null;
-   const rules=ids.length?await loadItemViewRules(db):{};
-   const meals=new Set(ids.length?(await loadFishingRules(db)).fish.map(f=>f.friedId):[]);
+   // Jedna rewizja dla całej odpowiedzi; reszta treści gry pochodzi z pamięci pod jej kluczem.
+   const revisionId=ids.length?await publishedRevisionId(db):null;
+   const byId=revisionId?await revisionItems(db,revisionId):new Map();
+   const usableRules=ids.length?await revisionContent(db,revisionId,'usable-rules',()=>loadUsableRules(db,revisionId)):null;
+   const rules=ids.length?await loadItemViewRules(db,revisionId):{};
+   const meals=new Set(ids.length?(await revisionContent(db,revisionId,'fishing-rules',()=>loadFishingRules(db,revisionId))).fish.map(f=>f.friedId):[]);
    const fame=items.some(i=>byId.get(i.definition_id)?.slot==='energia')?Number((await readDashboardMetrics(db,characterId)).fame):0;
    const wornPvp=items.filter(i=>i.equipment_slot?.startsWith('pvp:')).map(i=>i.definition_id);
    for(const item of items){
@@ -155,7 +157,7 @@ export function inventoryHandler(auth,pool){
      if(view)item.view=view;
     }
    }
-   await describeBoxes(db,items);
+   await describeBoxes(db,items,revisionId);
    await db.query('COMMIT');
    return reply(200,{capacity:defaultBagCapacity,items,...(receipt?{receipt}:{})});
   }catch(error){

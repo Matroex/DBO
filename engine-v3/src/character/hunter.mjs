@@ -5,6 +5,7 @@ import {emptyHunterRules,validateHunterRules} from '../content/hunter-rules.mjs'
 import {grantReward,consumeQuestItem} from '../content/quest-service.mjs';
 import {baseMobId} from '../content/quest-enemy-name.mjs';
 import {recordDailyActivity} from './daily-activities.mjs';
+import {publishedRevisionId,revisionItems} from '../content/content-cache.mjs';
 
 const pick=(list,random)=>list.length?list[Math.floor(random()*list.length)]:null;
 // Potwory/bossy, które naprawdę stoją na mapach odwiedzonych przez postać. Warianty (Silny/Super) to jeden cel.
@@ -37,6 +38,7 @@ export class HunterService extends ShopService{
   const {rows}=await c.query(published+'d.kind=$1 AND ($2::text[] IS NULL OR d.definition_id=ANY($2::text[]))',[kind,ids]);
   return new Map(rows.map(r=>[r.definition_id,r.data]));
  }
+ async items(c){return revisionItems(c,await publishedRevisionId(c));}
  async targets(c,characterId,mode){
   const {rows}=await c.query('SELECT map_id FROM character_visited_maps WHERE character_id=$1 ORDER BY map_id',[characterId]);
   const maps=(await Promise.all(rows.map(r=>this.loadMap(c,r.map_id)))).filter(Boolean);
@@ -46,7 +48,7 @@ export class HunterService extends ShopService{
  // Dzisiejsze wiersze postaci; brakujące (lub nieaktualne, nieprzyjęte) zadania są losowane na nowo.
  async rows(c,characterId,quests,day){
   const {rows}=await c.query('SELECT quest_id,data,progress::text,accepted,claimed FROM character_hunter_quests WHERE character_id=$1 AND day=$2',[characterId,day]);
-  const have=new Map(rows.map(r=>[r.quest_id,r])),items=await this.definitions(c,'item'),cache={};
+  const have=new Map(rows.map(r=>[r.quest_id,r])),items=await this.items(c),cache={};
   const targets=async mode=>cache[mode]??=await this.targets(c,characterId,mode);
   for(const q of quests){
    const row=have.get(q.id);
@@ -109,7 +111,7 @@ export class HunterService extends ShopService{
    // Jeszcze nielosowane: liczą się tylko te, dla których jest dziś jakiś cel.
    const fresh=quests.filter(q=>!claimed.has(q.id));
    if(fresh.some(q=>q.type==='training'||q.type==='pvp'))return true;
-   const items=fresh.some(q=>q.type==='deliver')?await this.definitions(c,'item'):null;
+   const items=fresh.some(q=>q.type==='deliver')?await this.items(c):null;
    for(const q of fresh){
     if(q.type==='deliver'?q.pool.some(p=>items.has(p.itemId)):(await this.targets(c,characterId,q.type==='boss'?'boss':'mob')).length)return true;
    }

@@ -19,17 +19,30 @@ import {travelItemIds} from '../content/travel-rules.mjs';
 // Kapsuła CC i chmurki (przedmioty podróży) mają własny sposób rozwoju, więc nie wchodzą do ulepszania ani podnoszenia jakości.
 export const notSmithable=id=>id===capsuleItemId||travelItemIds.includes(id);
 import {validateUpgradeTuning} from '../content/upgrade-definition.mjs';
+import {catalogContent,publishedRevisionId,revisionItems} from '../content/content-cache.mjs';
 
-function readCatalog(rows){
- const definitions=new Map(),catalog=new Map();
- for(const {definition_id:id,data} of rows){
-  definitions.set(id,data);
+function readCatalog(definitions){
+ const catalog=new Map();
+ for(const [id,data] of definitions){
   const {slot,name=id,qualityIds,defaultQualityId=qualityIds?.[0],requiredRace,base={}}=data;
   // qualityIds are ordered by the scaling rules, from lowest to highest.
   const quality=Array.isArray(qualityIds)?qualityIds.includes(defaultQualityId)?qualityRecipeTier(defaultQualityId):-1:-1;
   catalog.set(id,{id,category:data.category,slot,name,quality,requiredRace,requiredRaces:data.requiredRaces,base,...(data.growth?{growth:data.growth}:{})});
  }
- return {definitions,catalog};
+ return catalog;
+}
+// Treść gry potrzebna kowalowi: sparsowana raz na rewizję, wspólna i zamrożona.
+async function readSmithContent(db,revisionId){
+ const definitions=await revisionItems(db,revisionId);
+ const {rows}=await db.query(
+  "SELECT kind,definition_id,data FROM content_definitions WHERE revision_id=$1 AND ((kind='combat_rules' AND definition_id IN ('item_scaling','sign_bonuses','passive_skills','upgrade_rules')) OR (kind='recipe' AND definition_id='equipment-upgrades') OR (kind='quality_rules' AND definition_id='equipment-quality'))",[revisionId]);
+ const combat=id=>rows.find(row=>row.kind==='combat_rules'&&row.definition_id===id)?.data;
+ const qualityRules=rows.find(row=>row.kind==='quality_rules')?.data;
+ const tuning=combat('upgrade_rules');
+ return {definitions,catalog:readCatalog(definitions),scaling:validateItemScalingRules(combat('item_scaling')),signs:combat('sign_bonuses')??{},passiveSkills:combat('passive_skills'),
+  overrides:rows.find(row=>row.kind==='recipe')?.data,
+  qualityRecipes:qualityRules?validateQualityRecipes(qualityRules.recipes):defaultQualityRecipes,
+  ...(tuning?{rules:validateUpgradeTuning(tuning)}:{})};
 }
 
 export async function walletBalances(db,characterId){
@@ -65,12 +78,10 @@ export async function consumeMaterials(db,characterId,itemId,materials){
 }
 
 async function loadContext(db,characterId,race,bonuses){
- const {rows:[revision]}=await db.query("SELECT id FROM content_revisions WHERE status='published'");
- if(!revision)throw Error('Missing published content');
- const {rows:content}=await db.query(
-  "SELECT kind,definition_id,data FROM content_definitions WHERE revision_id=$1 AND (kind='item' OR (kind='combat_rules' AND definition_id IN ('item_scaling','sign_bonuses','passive_skills','upgrade_rules')) OR (kind='recipe' AND definition_id='equipment-upgrades') OR (kind='quality_rules' AND definition_id='equipment-quality'))",[revision.id]);
- const {definitions,catalog}=readCatalog(content.filter(row=>row.kind==='item'));
- const scaling=validateItemScalingRules(content.find(row=>row.definition_id==='item_scaling'&&row.kind==='combat_rules')?.data);
+ const revisionId=await publishedRevisionId(db);
+ if(!revisionId)throw Error('Missing published content');
+ const revision={id:revisionId};
+ const {definitions,catalog,scaling,signs,passiveSkills,overrides,qualityRecipes,rules}=await catalogContent(revisionId,'smith',()=>readSmithContent(db,revisionId));
  const smithRules=await loadSmithRules(db,revision.id);
  let profession;
  if(!bonuses){
@@ -88,7 +99,6 @@ async function loadContext(db,characterId,race,bonuses){
   // Aktywny tytuł daje premie kowalskie tak jak założony przedmiot.
   const {rows:titles}=await db.query('SELECT title_id FROM character_titles WHERE character_id=$1 AND active',[characterId]);
   for(const {title_id} of titles)if(definitions.has(title_id))equipment.push({id:title_id,level:0,base:definitions.get(title_id).base??{},plans:undefined,reinforced:false});
-  const signs=content.find(row=>row.definition_id==='sign_bonuses'&&row.kind==='combat_rules')?.data??{};
   const smithStats=Object.fromEntries(stats.map(row=>[row.stat_id,Number(row.value)]));
   if((await streak(db,characterId)).days>=14)smithStats.upgradeChancePct=(smithStats.upgradeChancePct??0)+1;
   const boots=await bootUtilities(db,characterId,revision.id);
@@ -98,18 +108,14 @@ async function loadContext(db,characterId,race,bonuses){
   for(const bonus of await loadSetBonuses(db,characterId,revision.id,'pvm'))for(const key of ['upgradeChancePct','upgradeMaterialDiscount','qualityChancePct'])if(bonus[key])smithStats[key]=(smithStats[key]??0)+bonus[key];
   const equipmentBonuses=resolveSmithBonuses(scaling,signs,smithStats,equipment);
   const checkpoint=smithRules.qualityCheckpoint;
-  const skill=passiveSkillBonuses({kowalstwo:progress.rank,kowalstwo2:progress.quality_rank},content.find(row=>row.definition_id==='passive_skills'&&row.kind==='combat_rules')?.data);
+  const skill=passiveSkillBonuses({kowalstwo:progress.rank,kowalstwo2:progress.quality_rank},passiveSkills);
   const qualityBonus=skill.quality+equipmentBonuses.qualityChance+
    (profession.level>=checkpoint.level?checkpoint.chance:0);
   const spiritual=spiritRewardModifiers(await loadSpiritBonuses(db,characterId)).upgradePct;
   const guild=(await loadGuildBonuses(db,characterId)).smith;
   bonuses={smithRank:progress.rank,smithChanceBonus:skill.upgrade,smithMaterialDiscount:skill.materialDiscount,smithCheckpoint:profession.upgradeBonus,...equipmentBonuses,qualityBonus,spiritual,guild};
  }
- const overrides=content.find(row=>row.kind==='recipe')?.data;
- const qualityRules=content.find(row=>row.kind==='quality_rules')?.data;
- const qualityRecipes=qualityRules?validateQualityRecipes(qualityRules.recipes):defaultQualityRecipes;
- const tuning=content.find(row=>row.kind==='combat_rules'&&row.definition_id==='upgrade_rules')?.data;
- return {revision,definitions,scaling,profession,context:{race,catalog,bonuses,overrides,qualityRecipes,smithRules,...(tuning?{rules:validateUpgradeTuning(tuning)}:{})}};
+ return {revision,definitions,scaling,profession,context:{race,catalog,bonuses,overrides,qualityRecipes,smithRules,...(rules?{rules}:{})}};
 }
 
 // Podgląd parametrów bazowych (teraz / po operacji) dla panelu jak w głównej wersji gry. Tylko do wyświetlania.

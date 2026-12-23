@@ -3,7 +3,7 @@
 // opublikowaną treść w miejscu (jak 169), silnik trzeba uruchomić od nowa. Worker walk ma własną pamięć.
 const limit=20000;
 const cache=new Map();
-export function resetContentCache(){cache.clear();}
+export function resetContentCache(){cache.clear();catalog={revisionId:null,values:new Map()};}
 // Zapamiętane obiekty są wspólne dla wszystkich walk, więc próba zmiany ma kończyć się błędem.
 export function freeze(value){
  if(value&&typeof value==='object'&&!Object.isFrozen(value)){
@@ -47,4 +47,24 @@ export async function revisionDefinitions(c,revisionId,kind,ids){
   if(keep)remember(revisionId+'\0'+kind+'\0'+id,loaded.get(id)??null);
  }
  return found;
+}
+
+// Całe katalogi (np. wszystkie przedmioty) są duże, więc trzymamy je tylko dla jednej, ostatnio używanej opublikowanej rewizji.
+let catalog={revisionId:null,values:new Map()};
+// Id czytamy przy każdym żądaniu, dzięki temu publikację widać od razu. Tylko ono trafia do catalogContent.
+export async function publishedRevisionId(c){
+ const {rows:[row]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
+ return row?.id??null;
+}
+// revisionId pochodzi z publishedRevisionId(), a load() czyta wyłącznie tę rewizję.
+export async function catalogContent(revisionId,name,load){
+ if(!revisionId)return load();
+ if(catalog.revisionId!==revisionId)catalog={revisionId,values:new Map()};
+ const {values}=catalog;
+ if(!values.has(name))values.set(name,freeze(await load()));
+ return values.get(name);
+}
+// Wszystkie przedmioty rewizji: Map id → dane definicji.
+export function revisionItems(c,revisionId){
+ return catalogContent(revisionId,'items',async()=>new Map((await c.query("SELECT definition_id,data FROM content_definitions WHERE revision_id=$1 AND kind='item'",[revisionId])).rows.map(r=>[r.definition_id,r.data])));
 }

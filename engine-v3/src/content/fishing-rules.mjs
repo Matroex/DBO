@@ -47,8 +47,8 @@ export function validateFishingRules(data){
  list(data.shell,1,100,r=>{keys(r,2);need((r.itemId===null||r.itemId===''||id(r.itemId))&&int(r.weight,1,1000000));});
  return structuredClone(data);
 }
-export async function loadFishingRules(c){
- const {rows:[row]}=await c.query("SELECT d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='combat_rules' AND d.definition_id='fishing'");
+export async function loadFishingRules(c,revisionId=null){
+ const {rows:[row]}=await c.query("SELECT d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE d.kind='combat_rules' AND d.definition_id='fishing' AND (($1::uuid IS NULL AND r.status='published') OR r.id=$1)",[revisionId]);
  return validateFishingRules(row?.data??defaultFishingRules());
 }
 // Efekt zjedzonej ryby w character_shop_effects: bonus zapisany w kluczu, więc zmiana zasad nie przelicza go wstecz.

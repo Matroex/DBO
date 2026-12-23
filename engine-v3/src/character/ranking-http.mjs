@@ -3,6 +3,7 @@ import {raceAllowed} from '../client/technique-levels.mjs';
 import {activeTitle} from './titles.mjs';
 import {characterMedals} from './medals.mjs';
 import {itemTooltipView,loadItemViewRules,itemDefinitionView} from '../inventory/item-view.mjs';
+import {publishedRevisionId,revisionItems} from '../content/content-cache.mjs';
 const metrics={exp:'c.experience',level:'c.level',bosses:"COALESCE(b.wins,0)",pvpWins:"COALESCE(b.wins,0)",spirit:"COALESCE(s.level,1)",battlePoints:"COALESCE(bp.value,0)",fame:"COALESCE(fm.value,500)",tournaments:"COALESCE(tw.value,0)",dragonBalls:"COALESCE(db.value,0)",medals:"COALESCE(md.value,0)",achievements:"COALESCE(ac.value,0)"};
 export async function characterRanking(pool,{category='exp',query='',page=1}={}){
  if(!Object.hasOwn(metrics,category)||typeof query!=='string'||query.length>64||!Number.isSafeInteger(page)||page<1||page>1000000)throw Error('invalid_request');
@@ -26,18 +27,22 @@ export async function characterRanking(pool,{category='exp',query='',page=1}={})
 }
 export async function publicCharacterProfile(pool,id,{loadMaps}={}){
  if(typeof id!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id))throw Error('invalid_request');
- const {rows:[profile]}=await pool.query("SELECT c.id,c.name,c.race_id,c.level,c.experience::text,g.id AS guild_id,(SELECT sha256 FROM character_avatars v WHERE v.character_id=c.id) AS avatar,(SELECT d.data->>'name' FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='race' AND d.definition_id=c.race_id) AS race_name,(SELECT map_id FROM character_world_location w WHERE w.character_id=c.id) AS map_id,g.name AS guild_name,g.tag AS guild_tag,(SELECT sha256 FROM guild_images i WHERE i.guild_id=g.id AND i.kind='logo') AS guild_logo,COALESCE(s.level,1) AS spirit_level,(SELECT count(*)::text FROM battle_records b WHERE b.character_id=c.id AND b.mode='boss' AND b.outcome='win') AS boss_wins,(SELECT COALESCE(sum(CASE WHEN result->>'doubleWin'='true' THEN 2 ELSE 1 END),0)::text FROM battle_records b WHERE b.character_id=c.id AND b.mode='pvp' AND b.outcome='win') AS pvp_wins FROM characters c LEFT JOIN guild_members m ON m.character_id=c.id LEFT JOIN guilds g ON g.id=m.guild_id LEFT JOIN character_spirit_progress s ON s.character_id=c.id WHERE c.id=$1 AND c.deleted_at IS NULL",[id]);
+ // Profil czyta poza transakcją, więc id rewizji ustalamy raz dla wszystkich odczytów treści.
+ const revisionId=await publishedRevisionId(pool);
+ const {rows:[profile]}=await pool.query("SELECT c.id,c.name,c.race_id,c.level,c.experience::text,g.id AS guild_id,(SELECT sha256 FROM character_avatars v WHERE v.character_id=c.id) AS avatar,(SELECT d.data->>'name' FROM content_definitions d WHERE d.revision_id=$2 AND d.kind='race' AND d.definition_id=c.race_id) AS race_name,(SELECT map_id FROM character_world_location w WHERE w.character_id=c.id) AS map_id,g.name AS guild_name,g.tag AS guild_tag,(SELECT sha256 FROM guild_images i WHERE i.guild_id=g.id AND i.kind='logo') AS guild_logo,COALESCE(s.level,1) AS spirit_level,(SELECT count(*)::text FROM battle_records b WHERE b.character_id=c.id AND b.mode='boss' AND b.outcome='win') AS boss_wins,(SELECT COALESCE(sum(CASE WHEN result->>'doubleWin'='true' THEN 2 ELSE 1 END),0)::text FROM battle_records b WHERE b.character_id=c.id AND b.mode='pvp' AND b.outcome='win') AS pvp_wins FROM characters c LEFT JOIN guild_members m ON m.character_id=c.id LEFT JOIN guilds g ON g.id=m.guild_id LEFT JOIN character_spirit_progress s ON s.character_id=c.id WHERE c.id=$1 AND c.deleted_at IS NULL",[id,revisionId]);
  if(!profile)throw Error('not_found');
  // Podgląd profilu jak w main (renderCharacterProfile w trybie tylko do odczytu): atrybuty i założony zestaw główny.
  const {rows:stats}=await pool.query("SELECT stat_id,value FROM character_stats WHERE character_id=$1 AND stat_id IN ('strength','speed','endurance','intelligence','ki','divineKi')",[id]);
  profile.attributes=Object.fromEntries(stats.filter(r=>r.stat_id!=='divineKi'||Number(r.value)).map(r=>[r.stat_id,Number(r.value)]));
- const {rows:worn}=await pool.query("SELECT i.definition_id,i.quality_id,i.upgrade_level,i.quantity,i.attributes,i.equipment_slot,d.data FROM inventory_items i JOIN content_revisions r ON r.status='published' JOIN content_definitions d ON d.revision_id=r.id AND d.kind='item' AND d.definition_id=i.definition_id WHERE i.character_id=$1 AND (i.equipment_slot LIKE 'main:%' OR i.equipment_slot LIKE 'pvp:%')",[id]);
- const rules=worn.length?await loadItemViewRules(pool):{};
+ const {rows:equipped}=await pool.query("SELECT definition_id,quality_id,upgrade_level,quantity,attributes,equipment_slot FROM inventory_items WHERE character_id=$1 AND (equipment_slot LIKE 'main:%' OR equipment_slot LIKE 'pvp:%')",[id]);
+ const definitions=equipped.length?await revisionItems(pool,revisionId):new Map();
+ const worn=equipped.flatMap(row=>definitions.has(row.definition_id)?[{...row,data:definitions.get(row.definition_id)}]:[]);
+ const rules=worn.length?await loadItemViewRules(pool,revisionId):{};
  const {map_id:mapId,...shown}=profile;
  const maps=mapId&&loadMaps?await loadMaps():[];
  shown.location=maps.find(m=>m.id===mapId)?.name??null;
  // shortcut: „najsilniejsze” = największe bazowe obrażenia, potem poziom; ulepszenia technik nie są liczone.
- const {rows:known}=await pool.query("SELECT t.technique_id AS id,t.level,d.data FROM character_techniques t JOIN content_revisions r ON r.status='published' JOIN content_definitions d ON d.revision_id=r.id AND d.kind='technique' AND d.definition_id=t.technique_id WHERE t.character_id=$1 ORDER BY COALESCE((d.data->>'baseDamage')::numeric,0) DESC,t.level DESC,t.technique_id",[id]);
+ const {rows:known}=await pool.query("SELECT t.technique_id AS id,t.level,d.data FROM character_techniques t JOIN content_definitions d ON d.revision_id=$2 AND d.kind='technique' AND d.definition_id=t.technique_id WHERE t.character_id=$1 ORDER BY COALESCE((d.data->>'baseDamage')::numeric,0) DESC,t.level DESC,t.technique_id",[id,revisionId]);
  shown.techniques=known.filter(t=>raceAllowed(t.data,profile.race_id)).slice(0,5).map(t=>({id:t.id,level:t.level,name:t.data.name,formId:t.data.formId}));
  shown.friends=await friendsOf(pool,id);
  const title=await activeTitle(pool,id);
