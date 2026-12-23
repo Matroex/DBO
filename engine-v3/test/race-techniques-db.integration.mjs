@@ -33,7 +33,7 @@ const effects={
  solar_kamehameha:{'stun.chancePct':[15,20,25,30,35]},
  rozproszone_ki:{shots:[3,4,5,6,7]},
  wilczy_kiel:{shots:each(3),rounds:each(2),'dodge.chancePct':[5,9,13,16,20]},
- sterowana_kula:{},
+ sterowana_kula:{'boost.pct':[0,10,20,30,40]},
  sbc:{'charge.turns':each(3),'pierce.pct':[40,48,55,63,70]},
  granat_swiatla:{'stun.chancePct':each(20),'regenKi.pct':[5,8,10,13,15]},
  masenko:{'lifesteal.pct':[10,15,20,25,30]},
@@ -179,7 +179,11 @@ test('[41b] walka turowa: każdy efekt działa jak w tabeli (poziom 5)',async()=
  }
  // Nie do uniknięcia.
  const dodger=()=>fighter({evade:{pct:90,turns:2}});
- close(dealt(fire(defs,'sterowana_kula',{d:dodger(),random:()=>0})),base('sterowana_kula'),'sterowana_kula');
+ close(dealt(fire(defs,'sterowana_kula',{d:dodger(),random:()=>0})),base('sterowana_kula')*1.4,'sterowana_kula');
+ // Premia liczy się od całego ataku, także od części z KI, i tylko dla tego ataku.
+ const kiRules={...t,kiAttackFactor:1.25},orb=resolveTurn(r,kiRules,fighter(),fighter(),moveOf(defs,'sterowana_kula'),1,'pvm',()=>.99);
+ close(dealt(orb),(base('sterowana_kula')+100*1.25)*1.4,'premia z KI');
+ close(resolveTurn(r,kiRules,orb.actor,fighter(),normal,2,'pvm',()=>.99).events[0].damage,100,'zwykły atak bez premii');
  assert.deepEqual(kinds(fire(defs,'galick_gun',{d:dodger(),random:()=>0})),['dodge']);
  // Koszt 10% aktualnego HP i tarcza 30% maks. HP.
  for(const id of ['kiko','eksplozja_ki'])assert.equal(fire(defs,id).actor.hp,big/2*.9,id);
@@ -236,5 +240,10 @@ test('[41b] mapa: każda z 29 technik odpala, płaci KI i nakłada swoje efekty'
   if(fx.drainKi)assert.ok(h.ki>big/2-wave.cost,id);
   if(fx.absorb)assert.equal(h.absorbed.attack,30,id);
   if(fx.crit)assert.equal(x.results[0].critical,true,id);
+  // Ten sam cios z premią i bez: premia +40% całego ataku.
+  if(fx.boost){
+   const shot=boost=>heroWorldAttack(r,{...t,kiAttackFactor:1.25},{...h,ki:big/2,nextWaveAt:0,techniqueKi:100,waveDefinition:{...wave,effects:{...fx,boost}}},[{...e,hp:big/2}],0,()=>hit,()=>.99,{boss:false,storySoldier:false,guardian:false}).results[0].actual;
+   close(shot(fx.boost),shot({pct:0})*1.4,id+' premia');
+  }
  }
 });
