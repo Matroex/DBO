@@ -4,6 +4,7 @@
 import {loadPlayerSnapshot} from './player-snapshot.mjs';
 import {randomInt} from 'node:crypto';
 import {resolveRecordedDuel} from './duel-service.mjs';
+import {assertFreeToFight} from './world-repository.mjs';
 import {settleSpiritJob} from '../character/spirit-session.mjs';
 import {addMedalProgress} from '../character/medals.mjs';
 import {recordHunterProgress} from '../character/hunter-progress.mjs';
@@ -37,6 +38,8 @@ export async function fightOnMap(pool,accountId,characterId,{opponentId,operatio
    const {rows:[battle]}=await c.query('SELECT result FROM battle_records WHERE id=$1',[previous.battle_id]);
    await c.query('COMMIT');return {battleId:previous.battle_id,...battle.result,zenkai:previous.outcome==='win'?previous.zenkai:null,replayed:true};
   }
+  // Blokada tylko atakującego: trenującego albo walczącego obrońcę nadal można zaatakować.
+  await assertFreeToFight(c,characterId);
   await settleEndedWars(c);
   const {rows:people}=await c.query(`SELECT h.id,h.name,h.level,l.map_id,floor(l.position_x/$3::int)::int AS tx,floor(l.position_y/$3::int)::int AS ty,m.guild_id,
    COALESCE(p.seen_at>clock_timestamp()-($2::int*interval '1 second'),false) AS online
@@ -110,7 +113,7 @@ export function pvpMapHandler(auth,pool){
   try{return {status:200,body:await fightOnMap(pool,account.id,match[1],input)};}
   catch(error){
    if(error.message==='pvp_cooldown')return {status:429,body:{error:error.message,retryAfterSeconds:error.retryAfter}};
-   const status={invalid_request:400,not_found:404,pvp_not_here:409,pvp_same_account:409,operation_conflict:409,pvp_instant_unavailable:403}[error.message];
+   const status={invalid_request:400,not_found:404,pvp_not_here:409,pvp_same_account:409,operation_conflict:409,activity_busy:409,world_battle_busy:409,pvp_instant_unavailable:403}[error.message];
    if(!status)throw error;
    return {status,body:{error:error.message}};
   }

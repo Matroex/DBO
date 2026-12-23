@@ -7,17 +7,22 @@ import {attachWorldBossBattle} from './world-boss.mjs';
 function validateState(s){
  if(!s||typeof s!=='object'||!['running','finished'].includes(s.status)||!Number.isFinite(s.started)||!Number.isFinite(s.processedThrough)||s.processedThrough<s.started||!Array.isArray(s.enemies)||!s.hero)throw Error('Invalid world battle state');
 }
+// Jedna blokada dla każdej nowej walki atakującego (mapa, obie Wieże, PvP): trening, rozwój duchowy, lot i trwająca walka.
+// Wywołujący trzyma już blokadę wiersza postaci.
+export async function assertFreeToFight(c,characterId){
+ await settleSpiritJob(c,characterId,{onlyExpired:true});
+ const busy=await c.query("SELECT 1 FROM training_jobs WHERE character_id=$1 AND status='active'",[characterId]);
+ if(busy.rowCount||await travelling(c,characterId))throw Error('activity_busy');
+ if(await findRunningWorldBattle(c,characterId))throw Error('world_battle_busy');
+}
 export async function startWorldBattle(pool,{characterId,revisionId,encounterId,state,accountId,prepare}){
  const c=await pool.connect();
  try{await c.query('BEGIN');
  const lock=await c.query('SELECT id FROM characters WHERE id=$1 AND ($2::uuid IS NULL OR account_id=$2) FOR UPDATE',[characterId,accountId??null]);if(!lock.rowCount)throw Error('Character missing');
- await settleSpiritJob(c,characterId,{onlyExpired:true});
- const busy=await c.query("SELECT 1 FROM training_jobs WHERE character_id=$1 AND status='active'",[characterId]);
- if(busy.rowCount||await travelling(c,characterId))throw Error('activity_busy');
+ await assertFreeToFight(c,characterId);
  const pending=await c.query("SELECT id FROM active_world_battles WHERE character_id=$1 AND status='finished' AND state->'lootClaimed' IS DISTINCT FROM 'true'::jsonb AND CASE WHEN jsonb_typeof(state->'pendingLoot')='array' THEN jsonb_array_length(state->'pendingLoot')>0 ELSE false END LIMIT 1",[characterId]);
  if(pending.rowCount)throw Error('world_loot_pending');
  if(prepare){const prepared=await prepare(c,{characterId,encounterId});revisionId=prepared.revisionId;state=prepared.state;}
- if(await findRunningWorldBattle(c,characterId))throw Error('world_battle_busy');
  validateState(state);if(state.status!=='running')throw Error('Battle must start running');
  // Wieża Mocy jest odizolowana: start z pełnym HP i KI i bez zapisu ich do postaci (inaczej start i przerwanie leczyłoby za darmo).
  if(state.mode!=='tower')await restoreVitals(c,characterId,state.hero);

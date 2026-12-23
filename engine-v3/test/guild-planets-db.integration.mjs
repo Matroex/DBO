@@ -4,6 +4,7 @@ import pg from 'pg';
 import {AuthService} from '../src/auth/service.mjs';
 import {CharacterService} from '../src/character/service.mjs';
 import {changeGuildTeleport,guildTeleportView,lastTeleportReset,nextPayout,conquestPlanets,planetMapId} from '../src/character/guild-planets.mjs';
+import {attackPlanet} from '../src/character/guild-conquest.mjs';
 import {createPublishedWorldCatalog} from '../src/battle/world-published-catalog.mjs';
 test('reset time is every second day at 20:00 Warsaw and payout every day at 20:00',()=>{
  const reset=t=>new Date(lastTeleportReset(Date.parse(t))).toISOString();
@@ -68,5 +69,57 @@ test('guild members can be sent to a planet within the capsule limit and recalle
   const catalog=createPublishedWorldCatalog(pool,async()=>({version:2,maps:[]}));
   const map=await catalog.loadMapWithGeometry(null,planetMapId('vegeta'));
   assert.equal(map.name,'Vegeta');assert.equal(map.geometry.complete,true);assert.equal(map.geometry.blocked.length,4);assert.equal(map.sizeX,8);
+ }finally{await pool.end();}
+});
+test('a training member moves without stopping, a fighting one sends a shadow that lands after the battle',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ try{
+  const auth=new AuthService(pool),chars=new CharacterService(pool),suffix=Date.now().toString(36);
+  const make=async login=>{const account=await auth.register(login+suffix,'test-password');return {account,hero:await chars.create(account.id,{name:login+' '+suffix,raceId:'saiyan'})};};
+  const leader=await make('gs_l'),trainee=await make('gs_t'),fighter=await make('gs_f');
+  const {rows:[guild]}=await pool.query("INSERT INTO guilds(name,tag,leader_id) VALUES($1,$2,$3) RETURNING id",['Cienie '+suffix,'C'+suffix.slice(-3).toUpperCase(),leader.hero.id]);
+  for(const who of [leader,trainee,fighter]){
+   await pool.query('INSERT INTO guild_members(guild_id,character_id) VALUES($1,$2)',[guild.id,who.hero.id]);
+   await pool.query("UPDATE character_world_location SET map_id='laguna',position_x=100,position_y=120 WHERE character_id=$1",[who.hero.id]);
+  }
+  await pool.query("INSERT INTO guild_hq_upgrades(guild_id,key,level) VALUES($1,'voyages',1)",[guild.id]);
+  const act=input=>changeGuildTeleport(pool,leader.account.id,leader.hero.id,input);
+  for(const who of [trainee,fighter])await changeGuildTeleport(pool,who.account.id,who.hero.id,{action:'ready',on:true});
+  const {rows:[{id:revisionId}]}=await pool.query("SELECT id FROM content_revisions WHERE status='published'");
+  await pool.query("INSERT INTO training_jobs(character_id,revision_id,kind,status,starts_at,ends_at,parameters) VALUES($1,$2,'body','active',now(),now()+interval '1 hour','{}')",[trainee.hero.id,revisionId]);
+  const fight=()=>pool.query("INSERT INTO active_world_battles(character_id,revision_id,encounter_id,state) VALUES($1,$2,'test','{}')",[fighter.hero.id,revisionId]);
+  const finish=(c=pool)=>c.query("UPDATE active_world_battles SET status='finished' WHERE character_id=$1 AND status='running'",[fighter.hero.id]);
+  const map=async who=>(await pool.query('SELECT map_id FROM character_world_location WHERE character_id=$1',[who.hero.id])).rows[0].map_id;
+  const presence=async()=>(await pool.query('SELECT shadow FROM planet_presence WHERE character_id=$1',[fighter.hero.id])).rows[0]?.shadow;
+  const send=()=>act({action:'send',planetId:'arlia',characterIds:[trainee.hero.id,fighter.hero.id]});
+  await fight();
+  assert.equal((await send()).moved.length,2);
+  assert.equal(await map(trainee),planetMapId('arlia'));assert.equal(await map(fighter),'laguna');assert.equal(await presence(),true);
+  // Cień walczy w podboju razem z resztą.
+  assert.equal((await attackPlanet(pool,leader.account.id,leader.hero.id,'arlia')).attackers,2);
+  await finish();
+  assert.equal(await map(fighter),planetMapId('arlia'));assert.equal(await presence(),false);
+  await act({action:'recall'});
+  assert.equal(await map(fighter),'laguna');assert.equal(await map(trainee),'laguna');
+  assert.equal((await pool.query("SELECT status FROM training_jobs WHERE character_id=$1",[trainee.hero.id])).rows[0].status,'active');
+  // Odwołanie przed końcem walki usuwa cień; postać zostaje w walce i nigdzie nie leci po jej zakończeniu.
+  await fight();await send();
+  await act({action:'recall'});
+  assert.equal(await presence(),undefined);assert.equal(await map(fighter),'laguna');
+  assert.equal((await pool.query("SELECT count(*)::int AS n FROM active_world_battles WHERE character_id=$1 AND status='running'",[fighter.hero.id])).rows[0].n,1);
+  await finish();assert.equal(await map(fighter),'laguna');
+  // Walka kończy się w chwili wysłania i odwołania: teleport czeka na jej koniec i nie zostawia wiszącego cienia.
+  const during=async action=>{
+   const c=await pool.connect();
+   try{
+    await c.query('BEGIN');await c.query('SELECT id FROM characters WHERE id=$1 FOR UPDATE',[fighter.hero.id]);await finish(c);
+    const pending=action();await new Promise(done=>setTimeout(done,200));await c.query('COMMIT');return await pending;
+   }finally{c.release();}
+  };
+  await fight();await during(send);
+  assert.equal(await map(fighter),planetMapId('arlia'));assert.equal(await presence(),false);
+  await act({action:'recall'});
+  await fight();await send();await during(()=>act({action:'recall'}));
+  assert.equal(await map(fighter),'laguna');assert.equal(await presence(),undefined);
  }finally{await pool.end();}
 });

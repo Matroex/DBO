@@ -116,6 +116,19 @@ test('map PvP has an hour cooldown that shrinks to five minutes in a guild war, 
   assert.ok(blitz.outcome);
   assert.equal((await tileRegistry(pool,{accountId:a.account.id,self:here})).instantFights,true);
   assert.ok((await entry(e)).cooldown>0);
+  // Atakujący w treningu, rozwoju duchowym albo innej walce nie może zacząć pojedynku; obrońcę w tym stanie nadal można zaatakować.
+  const g=await make('pw_g'),h=await make('pw_h');await place(g);await place(h);
+  const {rows:[{id:revisionId}]}=await pool.query("SELECT id FROM content_revisions WHERE status='published'");
+  const train=(who,kind)=>pool.query("INSERT INTO training_jobs(character_id,revision_id,kind,status,starts_at,ends_at,parameters) VALUES($1,$2,$3,'active',now(),now()+interval '1 hour','{}')",[who.hero.id,revisionId,kind]);
+  const stop=who=>pool.query("UPDATE training_jobs SET status='cancelled' WHERE character_id=$1",[who.hero.id]);
+  for(const kind of ['body','spirit']){
+   await train(g,kind);await assert.rejects(fight(g,h),/activity_busy/);await stop(g);
+  }
+  await pool.query("INSERT INTO active_world_battles(character_id,revision_id,encounter_id,state) VALUES($1,$2,'test','{}')",[g.hero.id,revisionId]);
+  await assert.rejects(fight(g,h),/world_battle_busy/);
+  await pool.query("UPDATE active_world_battles SET status='finished' WHERE character_id=$1",[g.hero.id]);
+  await train(h,'body');
+  assert.ok((await fight(g,h)).outcome);
   // Po wojnie można ją wypowiedzieć ponownie.
   assert.equal((await declareWar(pool,a.account.id,a.hero.id,{tag:'B'+suffix})).active.length,1);
  }finally{await pool.end();}
