@@ -3,6 +3,7 @@
 import {raceLabels} from '/race-labels.mjs';
 import {techniqueRaces} from '/technique-levels.mjs';
 import {toForm,toData,formField,activeDefaults,five} from '/technique-form.mjs';
+import {effectList,effectDefaults,usesDuration} from '/technique-effects.mjs';
 import {legacyTechniqueUpgrades} from '/technique-upgrade-rules.mjs';
 import {techniqueImage} from '/technique-art.mjs';
 import {confirmClick} from '/confirm-click.mjs';
@@ -10,8 +11,7 @@ import {confirmClick} from '/confirm-click.mjs';
 const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 const kindLabels={active:'Technika bojowa',transformation:'Przemiana'};
 // Kolumny tabeli poziomów: [klucz, nagłówek, {puste pole}].
-const activeColumns=[['cost','Koszt KI'],['baseDamage','Obrażenia'],['cooldownMs','Odnowienie na mapie (s)'],['cooldownRounds','Odnowienie (tury)','domyślne'],['shots','Pociski','1']];
-// Czas techniki bojowej dotyczy efektów z [40b]; do tego czasu pole jest ukryte, a zapisana wartość zostaje.
+const activeColumns=[['cost','Koszt KI'],['baseDamage','Obrażenia'],['cooldownMs','Odnowienie na mapie (s)'],['cooldownRounds','Odnowienie (tury)','domyślne'],['shots','Seria ciosów (pociski)','1']];
 const formColumns={pvm:[['statMultiplier','Mnożnik statystyk'],['durationMinutes','Czas (minuty)']],
  pvp:[['cost','Koszt KI'],['costHpPct','Koszt % aktualnego HP'],['damagePct','Bonus do obrażeń %'],['durationRounds','Czas (tury)'],['cooldownRounds','Odnowienie (tury)'],['backlashMultiplier','Mnożnik obrażeń zwrotnych']]};
 const number=value=>value===''?undefined:Number(value);
@@ -92,7 +92,9 @@ export function createTechniquePanel(ctx){
    for(const [key,label] of [['pvm','PvM'],['pvp','PvP']]){const b=make('button',label);b.type='button';b.setAttribute('role','tab');b.setAttribute('aria-selected',String(tab===key));b.onclick=()=>{tab=key;render();ctx.controls();};tabs.append(b);}
    s.append(tabs,make('p',tab==='pvm'?'PvM: gracz włącza przemianę na czas; mnoży pięć statystyk.':'PvP: ruch w układzie walki; koszt, bonus do obrażeń i tury.','muted'));
   }
-  const columns=transformation?formColumns[tab]:activeColumns,rows=transformation?f.forms:f.active;
+  const rows=transformation?f.forms:f.active;
+  // „Czas (tury)” techniki bojowej pokazuje się, gdy używa go któryś zaznaczony efekt.
+  const columns=transformation?formColumns[tab]:[...activeColumns,...usesDuration(rows)?[['durationRounds','Czas (tury)']]:[]];
   const {wrap,t}=table(['Poziom',...columns.map(c=>c[1])]);
   rows.forEach((level,i)=>{
    const tr=make('tr');tr.append(make('td',String(i+1)));
@@ -110,8 +112,35 @@ export function createTechniquePanel(ctx){
   });
   s.append(wrap);
  }
+ // Zaznaczony efekt dostaje tabelę z własnymi polami na każdy poziom. Przemiana: osobno dla otwartej zakładki PvM albo PvP.
  function effects(){
-  section('Efekty').append(make('p','Efekty techniki (krwawienie, ogłuszenie i inne) pojawią się w kolejnej aktualizacji. Teraz technika działa samymi wartościami z tabeli poziomów.','muted'));
+  const f=working,transformation=f.kind==='transformation',passive=transformation,name=transformation&&tab==='pvm'?'pvmEffects':'effects',rows=transformation?f.forms:f.active;
+  const s=section(transformation?'Efekty '+(tab==='pvm'?'PvM':'PvP'):'Efekty');
+  s.append(make('p',!transformation?'Działają w walkach turowych (arena, turniej, fabuła, gildie). Obrażenia i serię ciosów ustawisz w tabeli poziomów; obrażenia 0 przy zaznaczonym efekcie to technika bez ciosu.'
+   :tab==='pvm'?'Działają w walkach turowych, dopóki przemiana jest włączona.':'Działają w walce przez tyle tur, ile trwa przemiana.','muted'));
+  for(const effect of effectList(passive)){
+   const on=rows[0][name]?.[effect.id]!==undefined;
+   const box=checkbox(effect.label+(effect.hint?' — '+effect.hint:''),on,checked=>{
+    for(const level of rows){
+     if(checked)level[name]={...level[name],[effect.id]:effectDefaults(effect.id,passive)};
+     else{delete level[name][effect.id];if(!Object.keys(level[name]).length)delete level[name];}
+    }
+    render();ctx.controls();
+   },'levels.0.'+name+'.'+effect.id);
+   s.append(box);
+   if(!on)continue;
+   const fields=Object.entries(effect.fields),{wrap,t}=table(['Poziom',...fields.map(([,def])=>def[0])]);
+   rows.forEach((level,i)=>{
+    const tr=make('tr');tr.append(make('td',String(i+1)));
+    for(const [key,def] of fields){
+     const td=make('td'),values=level[name][effect.id];
+     const n=input(values[key],v=>values[key]=v,{type:'number'});
+     n.dataset.field='levels.'+i+'.'+name+'.'+effect.id+'.'+key;n.setAttribute('aria-label',effect.label+': '+def[0]+', poziom '+(i+1));td.append(n);tr.append(td);
+    }
+    t.append(tr);
+   });
+   s.append(wrap);
+  }
  }
  function requirements(){
   const s=section('Wymagania'),f=working,list=particles();
@@ -172,7 +201,7 @@ export function createTechniquePanel(ctx){
   catch(e){if(!e.details)throw e;invalid={...e.details,field:formField(e.details.field)};}
   if(invalid){
    const key=invalid.field.split('.').at(-1);
-   if(working.kind==='transformation'&&invalid.field.startsWith('levels.'))tab=formColumns.pvm.some(c=>c[0]===key)?'pvm':'pvp';
+   if(working.kind==='transformation'&&invalid.field.startsWith('levels.'))tab=invalid.field.includes('.pvmEffects')||formColumns.pvm.some(c=>c[0]===key)?'pvm':'pvp';
    render();el('techniqueEditor').querySelector('.field-error')?.scrollIntoView({block:'center'});
    ctx.status('Nie zapisano: '+invalid.message);return;
   }

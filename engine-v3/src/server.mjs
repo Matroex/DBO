@@ -213,6 +213,7 @@ const worldEditorAssets=new Map([
  ['/creator-particles.mjs',['../public/creator-particles.mjs','text/javascript; charset=utf-8']],
  ['/creator-techniques.mjs',['../public/creator-techniques.mjs','text/javascript; charset=utf-8']],
  ['/technique-levels.mjs',['../src/client/technique-levels.mjs','text/javascript; charset=utf-8']],
+ ['/technique-effects.mjs',['../src/client/technique-effects.mjs','text/javascript; charset=utf-8']],
  ['/technique-form.mjs',['../src/client/technique-form.mjs','text/javascript; charset=utf-8']],
  ['/technique-upgrade-rules.mjs',['../src/character/technique-upgrade-rules.mjs','text/javascript; charset=utf-8']],
  ['/technique-art.mjs',['../src/client/technique-art.mjs','text/javascript; charset=utf-8']],

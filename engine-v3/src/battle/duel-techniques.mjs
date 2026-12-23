@@ -5,16 +5,21 @@ import {loadOwnedTechniques} from '../character/technique-catalog.mjs';
 export function resolveOwnedTechniqueMoves(moves,owned){
  const byId=new Map(owned.map(t=>[t.id,t]));
  return moves.map(move=>{
-  if(move?.kind!=='technique')return move;
+  if(!['technique','gather'].includes(move?.kind))return move;
   const definition=byId.get(move.id);
   if(!definition)throw Error('technique_locked');
+  if(move.kind==='gather'){
+   const gather=definition.effects?.gather;
+   if(!gather)throw Error('technique_locked');
+   return {kind:'gather',id:definition.id,bonusPct:gather.bonusPct,cooldownRounds:gather.cooldownRounds};
+  }
   // Przemiana (Kaioken) w PvP: koszt, premia i czas z poziomu techniki postaci.
   if(definition.kind==='transformation'){
    const lv=definition.current;
-   return {kind:'transformation',id:definition.id,costKi:lv.costKi??0,...(lv.costKiPct?{costKiPct:lv.costKiPct}:{}),costHpPct:lv.costHpPct,damagePct:lv.damagePct,durationTurns:lv.durationRounds,cooldownRounds:lv.cooldownRounds,backlash:lv.backlashMultiplier};
+   return {kind:'transformation',id:definition.id,costKi:lv.costKi??0,...(lv.costKiPct?{costKiPct:lv.costKiPct}:{}),costHpPct:lv.costHpPct,damagePct:lv.damagePct,durationTurns:lv.durationRounds,cooldownRounds:lv.cooldownRounds,backlash:lv.backlashMultiplier,...(lv.effects?{effects:lv.effects}:{})};
   }
-  const {id,cost,costKiPct,baseDamage,cooldownRounds,kiAttackFactor}=definition;
-  return {kind:'technique',id,cost,...(costKiPct?{costKiPct}:{}),baseDamage,...(definition.shots?{shots:definition.shots}:{}),...(kiAttackFactor===undefined?{}:{kiAttackFactor}),...(cooldownRounds===undefined?{}:{cooldownRounds})};
+  const {id,cost,costKiPct,baseDamage,cooldownRounds,kiAttackFactor,effects,durationRounds}=definition;
+  return {kind:'technique',id,cost,...(costKiPct?{costKiPct}:{}),baseDamage,...(definition.shots?{shots:definition.shots}:{}),...(kiAttackFactor===undefined?{}:{kiAttackFactor}),...(cooldownRounds===undefined?{}:{cooldownRounds}),...(effects&&Object.keys(effects).length?{effects,durationRounds}:{})};
  });
 }
 // Koszt w % maks. KI zamienia się na liczbę, gdy znamy maks. KI walczącego.

@@ -5,12 +5,12 @@ export function validateCombatLayout(moves){
  if(!Array.isArray(moves)||moves.length!==21)throw Error('invalid_combat_layout');
  return Array.from(moves,m=>{
   if(m===null||m==='normal')return null;
-  if(typeof m!=='string'||!( /^tech:[a-z0-9][a-z0-9_.:-]{0,127}$/.test(m)||m.startsWith('skill:')&&Object.hasOwn(activeSkills,m.slice(6))))throw Error('invalid_combat_layout');
+  if(typeof m!=='string'||!( /^(?:tech|gather):[a-z0-9][a-z0-9_.:-]{0,127}$/.test(m)||m.startsWith('skill:')&&Object.hasOwn(activeSkills,m.slice(6))))throw Error('invalid_combat_layout');
   return m;
  });
 }
-const techniqueIds=owned=>new Set(owned.map(t=>t.id));
-const isLocked=(m,ids)=>m?.startsWith('tech:')===true&&!ids.has(m.slice(5));
+const techniqueIds=owned=>new Set([...owned.map(t=>'tech:'+t.id),...owned.filter(t=>t.effects?.gather).map(t=>'gather:'+t.id)]);
+const isLocked=(m,ids)=>/^(?:tech|gather):/.test(m??'')&&!ids.has(m);
 // Zapisana technika, której postać już nie może użyć (np. GM ograniczył rasy), staje się zwykłym atakiem.
 export function dropLockedTechniques(moves,owned){
  const ids=techniqueIds(owned);
@@ -20,9 +20,10 @@ export function resolveCombatLayout(moves,ranks,owned){
  const ids=techniqueIds(owned);
  return validateCombatLayout(moves).map(m=>{
   if(m===null)return {kind:'normal'};
-  if(m.startsWith('tech:')){
+  if(!m.startsWith('skill:')){
    if(isLocked(m,ids))throw Error('technique_locked');
-   return {kind:'technique',id:m.slice(5)};
+   const [prefix,...rest]=m.split(':');
+   return {kind:prefix==='gather'?'gather':'technique',id:rest.join(':')};
   }
   const id=m.slice(6),rank=Number(ranks[id]??0);
   if(!Number.isSafeInteger(rank)||rank<1||rank>10)throw Error('skill_locked');

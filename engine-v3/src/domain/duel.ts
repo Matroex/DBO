@@ -1,6 +1,6 @@
 import type {CombatRules} from './combat.js';
 import type {TechniqueRules} from './techniques.js';
-import {resolveTurn,legacyActiveSkillRules,validateActiveSkillRules,type ActiveSkillRules,type Fighter,type Move,type TurnEvent} from './turn.js';
+import {resolveTurn,startEffects,legacyActiveSkillRules,validateActiveSkillRules,type ActiveSkillRules,type Fighter,type Move,type TurnEvent} from './turn.js';
 export interface DuelRules {maxRounds:number}
 interface Opening {attributes:number[];all:number;best:number;attack:number;armor:number;hp:number;ki:number}
 export interface DuelParticipant {frozen?:DuelParticipant;opening?:Opening;fighter:Fighter;moves:readonly Move[];enemyStatsReductionPct:number}
@@ -50,7 +50,8 @@ function prepare(side:DuelParticipant,enemy:DuelParticipant,mode:string,random:(
 export function simulateDuel(r:CombatRules,t:TechniqueRules,rules:DuelRules,player:DuelParticipant,enemy:DuelParticipant,mode:'pvm'|'pvp',random:()=>number,active:ActiveSkillRules=legacyActiveSkillRules){
  active=validateActiveSkillRules(active);
  const maxRounds=validateDuelRules(rules).maxRounds;
- let p=prepare(player,enemy,mode,random),e=prepare(enemy,player,mode,random);
+ const ready=(f:Fighter)=>startEffects({...f,maxHp:f.hp,maxKi:f.ki},f.passive);
+ let p=ready(prepare(player,enemy,mode,random)),e=ready(prepare(enemy,player,mode,random));
  const order:('player'|'enemy')[]=p.speed>=e.speed?['player','enemy']:['enemy','player'];
  const log:DuelLog[]=[];
  const frame=():DuelVitals=>({player:vitals(p),enemy:vitals(e)});
