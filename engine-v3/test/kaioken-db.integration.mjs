@@ -56,6 +56,13 @@ test('Kaioken: PvM stat multiplier, PvP move, Kaio particle unlock and upgrade c
   assert.equal((await loadPlayerSnapshot(pool,hero.id,rev.id,{squad:true})).maxHp,plain.maxHp);
   await setTransformation(pool,account.id,hero.id,{techniqueId:'form-42a-test',action:'deactivate'});
   await pool.query("DELETE FROM character_techniques WHERE character_id=$1 AND technique_id='form-42a-test'",[hero.id]);
+  // CI puszcza testy bazy na jednej bazie: definicja testowa nie może zostać w opublikowanej treści.
+  const cleaner=await pool.connect();
+  try{
+   await cleaner.query('BEGIN');await cleaner.query('SET LOCAL session_replication_role=replica');
+   await cleaner.query("DELETE FROM content_definitions WHERE revision_id=$1 AND kind='technique' AND definition_id='form-42a-test'",[rev.id]);
+   await cleaner.query('COMMIT');
+  }finally{cleaner.release();}
   // PvP: ruch w układzie PvP (nie w fabularnym), wartości z poziomu techniki.
   const slots=Array(21).fill(null);slots[0]='tech:kaioken';
   const c=await pool.connect();
