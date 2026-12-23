@@ -1,6 +1,6 @@
 import {settleSpiritJob} from './spirit-session.mjs';
 import {beginGmReceipt,saveGmReceipt} from './gm-receipt.mjs';
-const allowed=new Set(['strength','speed','endurance','intelligence','ki','gmMaxHp','gmMaxKi','attack','attackMin','attackMax']);
+const allowed=new Set(['strength','speed','endurance','intelligence','ki','divineKi','gmMaxHp','gmMaxKi','attack','attackMin','attackMax']);
 export async function setGmStat(pool,{actorId,characterId,stat,value,operationId}){
  if(!allowed.has(stat)||value!==null&&(!Number.isSafeInteger(value)||value<0)||value===null&&!['gmMaxHp','gmMaxKi'].includes(stat))throw Error('Invalid stat');
  if(typeof characterId!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(characterId))throw Error('invalid_request');

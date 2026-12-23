@@ -8,10 +8,12 @@ export function validateTechniqueUpgrades(rows){
  if(!Array.isArray(rows)||rows.length>4)fail('upgrades','Ulepszeń może być najwyżej 4 (poziomy 2–5).');
  for(const [i,s] of rows.entries()){
   const at='upgrades.'+i,rank='Ulepszenie na poziom '+(i+2)+': ';
-  if(!s||typeof s!=='object'||Array.isArray(s)||Object.keys(s).length!==(s.particles===undefined?4:5)||s.to!==i+2)fail(at,rank+'poziomy muszą iść po kolei, bez przerw.');
+  if(!s||typeof s!=='object'||Array.isArray(s)||Object.keys(s).length!==4+Number(s.particles!==undefined)+Number(s.divineKi!==undefined)||s.to!==i+2)fail(at,rank+'poziomy muszą iść po kolei, bez przerw.');
   if(s.particles!==undefined&&!validParticleCost(s.particles))fail(at+'.particles',rank+'koszt w cząsteczkach to liczby całkowite większe od 0.');
   if(!int(s.gold,0,Number.MAX_SAFE_INTEGER))fail(at+'.gold',rank+'złoto to liczba całkowita, 0 lub więcej.');
   if(!int(s.kiStat,0,Number.MAX_SAFE_INTEGER))fail(at+'.kiStat',rank+'statystyka KI to liczba całkowita, 0 lub więcej.');
+  // Próg Boskiej KI jest opcjonalny i niczego nie zużywa.
+  if(s.divineKi!==undefined&&!int(s.divineKi,1,Number.MAX_SAFE_INTEGER))fail(at+'.divineKi',rank+'Boska KI to liczba całkowita większa od 0.');
   // Poziom postaci to liczba albo odrodzenie (G200, B50), dopóki system odrodzeń nie istnieje.
   if(!int(s.level,1,2147483647)&&(typeof s.level!=='string'||!/^[GB][1-9][0-9]{0,8}$/.test(s.level)))fail(at+'.level',rank+'poziom to liczba albo odrodzenie, np. G200.');
  }

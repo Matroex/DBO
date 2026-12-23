@@ -39,3 +39,10 @@ test('rank sequences cannot skip levels or bypass rebirth locks',()=>{
  assert.equal(validateTechniqueUpgrades([...d.slice(0,2),{...d[2],level:180}])[2].level,180);
  for(const invalid of [[d[1]], [{...d[0],gold:-1}], [{...d[0],kiStat:1.5}], [...d.slice(0,2),{...d[2],level:'X1'}], [...d,{to:5,gold:1,kiStat:1,level:'G'}]])assert.throws(()=>validateTechniqueUpgrades(invalid),/invalid_technique_definition/);
 });
+test('Boska KI threshold is optional, checked and never consumed',()=>{
+ const t={id:'god',level:1,upgrades:[{to:2,gold:0,kiStat:0,divineKi:1000,level:1}]};
+ assert.equal(techniqueUpgradeQuote(t,{level:1,ki:0,gold:0}).reason,'required_divine_ki');
+ assert.equal(techniqueUpgradeQuote(t,{level:1,ki:0,divineKi:'999.99999999',gold:0}).reason,'required_divine_ki');
+ assert.equal(techniqueUpgradeQuote(t,{level:1,ki:0,divineKi:'1000.00000000',gold:0}).available,true);
+ for(const divineKi of [0,-1,1.5,'5'])assert.throws(()=>validateTechniqueUpgrades([{...t.upgrades[0],divineKi}]),/invalid_technique_definition/);
+});

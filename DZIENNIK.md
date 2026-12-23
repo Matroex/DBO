@@ -28,6 +28,13 @@ Wzór wpisu:
 - Pliki: engine-v3/migrations/197_race_battle_techniques.sql, test/race-techniques-db.integration.mjs, .github/workflows/engine-v3-db.yml
 - Sprawdzone: `npm test`; testy bazy technik i grupa walk z CI; w przeglądarce kreator (29 zapisanych bez zmian), arena i Wieża Mocy na technikach Ziemianina.
 - Zostało / uwagi dla drugiego: „+0/10/20/30/40% obrażeń” Sterowanej Kuli NIE jest zrobione (brak takiego pola; wpisanie w obrażenia bazowe dałoby w walce tylko ok. +5%, bo KI×1,25 dodaje się obok bazy). Cukierkowy Laser to ogłuszenie na 2 tury (efekt `candy` nie ma szansy ani 2 tur). Cząsteczki Kaio z wymagań dropią tylko posiadaczom Kaiokena.
+## 2026-12-23 — Claude: [42b] statystyka Boska KI
+- Gałąź i commit: claude/42b-boska-ki-e0c291, PR do Enginev3
+- Zrobione: statystyka `divineKi` (tabela `character_stats`, bez migracji). Ustawia ją GM w „Edycja statystyk”. Przy braku lub 0 nie ma jej w statystykach, profilu, Skrzyni Postaci ani w odpowiedziach API poza narzędziami GM. Ulepszenia technik mają opcjonalny próg `divineKi` (nie zużywa się), także w kreatorze. Wpis w GLOSSARY.md. Zdobywania nie ma.
+- Pliki: engine-v3 (src/character/*, src/client/technique-form.mjs, public/play.mjs, play.html, legacy-ui.mjs, creator-techniques.mjs, testy)
+- Sprawdzone: `npm test`, testy bazy (ranking, ulepszanie technik), w przeglądarce panel GM, statystyki, profil, kreator i ulepszenie techniki z progiem.
+- Zostało / uwagi dla drugiego: [42c] może wpisać progi SSJ God / Blue jako `upgrades[].divineKi`. Próg patrzy na zapisaną wartość, bez mnożników.
+
 ## 2026-12-23 — ChatGPT — Kreator map, Zaświaty i Droga Węża
 - Gałąź codex/map-pack na bazie Enginev3 90826263, commit „Kreator map: 1223 nowe pozycje i Zaświaty”. Lokalny engine na porcie 3000 z dodatkowym plikiem map-local.yaml obok katalogu map-pack. Bez migracji, publikacji map i zmian online.
 - Dodano 830 dekoracji (350 pojedynczych i 480 kompozycji), 215 NPC (100 podstawowych, 99 dusz i 16 poległych), 58 obramowań po 47 masek i 120 podłoży. ID 80 to biel, 180–184 blokują przejście, 185–189 są przechodnie, 196–199 łączą Drogę Węża. Nie zmieniaj numeracji.
