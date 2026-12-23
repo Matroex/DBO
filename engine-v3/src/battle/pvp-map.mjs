@@ -1,6 +1,6 @@
 // Pojedynek PvP z mapy świata: atakujący i obrońca stoją na tym samym polu (obrońca może być offline, może to być też inna postać tego samego konta).
 // Cooldown ataku na tego samego gracza: 1 godzina; 5 minut przy remisie i podczas wojny ich gildii.
-// Podczas wojny wygrany pojedynek daje punkt gildii zwycięzcy i 20% szans na Zenkai Boost (poziom × 10 do losowej statystyki).
+// Podczas wojny wygrany pojedynek daje punkt gildii zwycięzcy i 20% szans na Zenkai Boost (poziom × mnożnik z kreatora do losowej statystyki).
 import {loadPlayerSnapshot} from './player-snapshot.mjs';
 import {randomInt} from 'node:crypto';
 import {resolveRecordedDuel} from './duel-service.mjs';
@@ -13,9 +13,10 @@ import {battleParticipants,battleAction} from './battle-report.mjs';
 import {PRESENCE_TTL_SECONDS} from './world-presence.mjs';
 import {loadGuildBonuses} from '../character/guild-bonuses.mjs';
 import {rolledBonuses} from './player-snapshot.mjs';
+import {loadCompetitiveRules} from '../content/competitive-rules.mjs';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/pvp$/i;
-export const pvpRules=Object.freeze({cooldownMinutes:60,shortCooldownMinutes:5,zenkaiChancePct:20,zenkaiPerLevel:10,tileSize:32});
+export const pvpRules=Object.freeze({cooldownMinutes:60,shortCooldownMinutes:5,zenkaiChancePct:20,tileSize:32});
 export const zenkaiStats=Object.freeze(['strength','speed','endurance','intelligence','ki']);
 const statNames={strength:'Siła',speed:'Szybkość',endurance:'Wytrzymałość',intelligence:'Inteligencja',ki:'KI'};
 export async function fightOnMap(pool,accountId,characterId,{opponentId,operationId,instant=false}={},random=()=>randomInt(0,1000000)/10000){
@@ -69,8 +70,9 @@ export async function fightOnMap(pool,accountId,characterId,{opponentId,operatio
    ({rows:[score]}=await c.query('UPDATE guild_wars SET score_a=score_a+$2,score_b=score_b+$3 WHERE id=$1 RETURNING score_a,score_b',[war.id,winner.guild_id===war.guild_a?wins:0,winner.guild_id===war.guild_b?wins:0]));
    // [43a] Pula włączonej formy zwycięzcy: szansa (punkty procentowe) i siła Zenkai Boost.
    const form=(await loadPlayerSnapshot(c,winner.id,revision.id)).formPool??{};
+   const perLevel=(await loadCompetitiveRules(c,revision.id)).pvp.zenkaiBoostPerLevel;
    for(let i=0;i<wins;i++)if(random()<pvpRules.zenkaiChancePct+(form.zenkaiBoostChancePct??0)){
-    const stat=zenkaiStats[randomInt(0,zenkaiStats.length)],gearPct=(await Promise.all(['main','pvp'].map(set=>rolledBonuses(c,winner.id,revision.id,set,['zenkaiBoostPct'])))).reduce((sum,b)=>sum+(b.zenkaiBoostPct??0),0),amount=Math.floor(winner.level*pvpRules.zenkaiPerLevel*(1+((await loadGuildBonuses(c,winner.id)).hq.zenkaiPct+gearPct+(form.zenkaiBoostPct??0))/100));
+    const stat=zenkaiStats[randomInt(0,zenkaiStats.length)],gearPct=(await Promise.all(['main','pvp'].map(set=>rolledBonuses(c,winner.id,revision.id,set,['zenkaiBoostPct'])))).reduce((sum,b)=>sum+(b.zenkaiBoostPct??0),0),amount=Math.floor(winner.level*perLevel*(1+((await loadGuildBonuses(c,winner.id)).hq.zenkaiPct+gearPct+(form.zenkaiBoostPct??0))/100));
     await c.query('INSERT INTO character_stats(character_id,stat_id,value) VALUES($1,$2,$3) ON CONFLICT(character_id,stat_id) DO UPDATE SET value=character_stats.value+$3',[winner.id,stat,amount]);
     if(zenkai)zenkai.second={stat,amount};else zenkai={characterId:winner.id,stat,amount};
    }
