@@ -53,6 +53,7 @@ export function createParticlePanel(ctx){
   const d=ctx.def();if(!d||!working)return;
   for(const p of working.particles)if(!p.name.trim())throw Error('Każda cząsteczka musi mieć nazwę.');
   if(Object.values(chances).some(n=>!(n>=0&&n<=100)))throw Error('Szansa dropu to liczba od 0 do 100.');
+  ctx.checkChances(chances);
   await ctx.save(d,working);await ctx.saveChances(chances);load();ctx.status('Zapisano cząsteczki w szkicu.');
  });
  return {load,controls:()=>{if(current())render();else el('particleEditor').hidden=true;},isDirty:()=>dirty};
