@@ -15,7 +15,8 @@ export function buildDuelParticipant(p,opponent,moves,{mode='pvp',protectedStats
  const weak=stat=>1-Math.min(100,Math.max(0,gear(opponent,'enemy'+stat+'ReductionPct')))/100;
  const techniqueBase=1+gear(p,'techniqueBasePct')/100;
  moves=resolveKiCosts(moves,p.maxKi);
- if(techniqueBase!==1)moves=moves.map(m=>m.kind==='technique'?{...m,baseDamage:m.baseDamage*techniqueBase}:m);
+ // Boska technika: dodatkowo +% z Boskiej KI, mnożnikowo do premii ze sprzętu.
+ moves=moves.map(m=>m.kind==='technique'?{...m,baseDamage:m.baseDamage*techniqueBase*(m.divine?1+(p.divinePct??0)/100:1)}:m);
  const b=p.bonuses,ob=opponent.bonuses,ownRace=raceKey(p.character.race_id),otherRace=raceKey(opponent.character.race_id);
  const hit=technique=>({attack:0,armor:0,attackerSpeed:0,defenderSpeed:0,technique,penetrationPct:Math.max(0,b.armorPenetration-gear(opponent,'armorBoostPct')),
  criticalChancePct:Math.max(0,(technique?b.techniqueCritChance:b.critChance)-gear(opponent,technique?'techCritChanceReduction':'critChanceReduction')),criticalBonusPct:technique?b.techniqueCritDamage:b.critDamage,

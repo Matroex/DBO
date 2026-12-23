@@ -15,6 +15,12 @@ test('references, retired sources and diff',()=>{
  assert.equal(diffDefinitions(defs,defs.slice(1))[0].change,'removed');
 });
 
+test('retired items are reported in chest rules',()=>{
+ const retired=id=>({kind:'item',id,data:{retired:true}});
+ const chests={kind:'combat_rules',id:'chest_rules',data:{chests:[{chestId:'skrzynka',keyId:'klucz',pool:[{itemId:'ruda'}]}]}};
+ assert.deepEqual(retiredItemIssues([retired('skrzynka'),retired('klucz'),retired('ruda'),chests]).map(i=>i.target),['skrzynka','klucz','ruda']);
+});
+
 test('published upgrade tuning changes quotes; defaults stay as main',()=>{
  const catalog=new Map([['starter-red-staff',{id:'starter-red-staff',name:'Kij',slot:'weapon'}]]);
  const quote=rules=>quoteUpgrade('starter-red-staff',0,{race:'saiyan',catalog,rules});

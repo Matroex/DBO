@@ -5,7 +5,7 @@ import {raceLabels} from './race-labels.mjs';
 // Edycje trafiają wyłącznie do szkicu Content Studio; przypisanie NPC idzie do szkicu świata (app.changeMap).
 const root='/api/v1/gm/content-studio';
 export const requirementLabels={none:'Rozmowa / dotarcie na miejsce',story:'Walka fabularna',level:'Wymagany poziom',kill:'Pokonaj moby',boss:'Pokonaj bossa',item:'Zbierz i oddaj przedmiot',loot:'Zdobądź przedmiot z potwora',upgrade:'Ulepsz przedmiot',quest:'Ukończona inna misja',climb:'Wspinaczka','quest-victory':'Wygrana walka z innej misji','spirit-point':'Punkty rozwoju duchowego','white-belt':'Wymiana białego pasa',training:'Trenuj x godzin'};
-export const rewardLabels={none:'Brak','random-orb':'Losowa kula',item:'Przedmiot',gold:'Złoto',premium:'Zeni',exp:'Doświadczenie postaci','stat-all':'Wszystkie pięć statystyk','stat-defense':'Obrona','stat-strength':'Siła','stat-speed':'Szybkość','stat-endurance':'Wytrzymałość','stat-intelligence':'Inteligencja','stat-ki':'KI','divine-ki':'Boska KI','max-hp':'Maksymalne HP','max-ki':'Maksymalne KI (pula na techniki)','attack-speed-pct':'Szybkość ataku (%)','technique-damage-pct':'Obrażenia technik (%)','missing-exp-pct':'Brakujące doświadczenie (%)','level-exp-pct':'Doświadczenie jako % bieżącego poziomu','dragon-coins':'Smocze Monety','technique-unlock':'Odblokowanie techniki'};
+export const rewardLabels={none:'Brak','random-orb':'Losowa kula',item:'Przedmiot',gold:'Złoto',premium:'Zeni',exp:'Doświadczenie postaci','stat-all':'Wszystkie pięć statystyk','stat-defense':'Obrona','stat-strength':'Siła','stat-speed':'Szybkość','stat-endurance':'Wytrzymałość','stat-intelligence':'Inteligencja','stat-ki':'KI','divine-ki':'Boska KI','max-hp':'Maksymalne HP','max-ki':'Maksymalne KI (pula na techniki)','attack-speed-pct':'Szybkość ataku (%)','technique-damage-pct':'Obrażenia technik (%)','missing-exp-pct':'Brakujące doświadczenie (%)','level-exp-pct':'Doświadczenie jako % bieżącego poziomu','dragon-coins':'Smocze Monety','technique-unlock':'Odblokowanie techniki','technique-ascension':'Wyniesienie techniki'};
 const countLabels={level:'Wymagany poziom',kill:'Liczba pokonanych',boss:'Liczba zwycięstw',item:'Liczba sztuk',story:'Liczba wygranych walk',training:'Ile godzin treningu','spirit-point':'Ile punktów rozwoju duchowego'};
 const whenLabels={always:'Zawsze',accepted:'Po przyjęciu etapu (w trakcie)',after:'Po ukończeniu etapu',complete:'Po ukończeniu całego questa'};
 const variantNames=['Zwykły','Silny','Super'];
@@ -318,10 +318,10 @@ export function createContentTabs(app){
   const promote=()=>{if(!Array.isArray(s.rewards)){s.rewards=list;delete s.rewardType;delete s.rewardItem;delete s.rewardAmount;}};
   const edit=(r,key)=>v=>{promote();r[key]=v;touchQuest();};
   return h('div',{},h('h4',{textContent:'Nagrody'}),...list.map((r,i)=>row(
-   field('Typ',r.type,v=>redo(()=>{promote();r.type=v;if(!['item','technique-unlock'].includes(v)){delete r.item;delete r.enhancement;}else{r.item='';delete r.enhancement;r.amount=1;}r.amount??=1;if(v==='random-orb')r.amount=1;}),{choices:Object.entries(rewardLabels)}),
+   field('Typ',r.type,v=>redo(()=>{promote();r.type=v;if(!['item','technique-unlock'].includes(v)){delete r.item;delete r.enhancement;}else{r.item='';delete r.enhancement;r.amount=1;}r.amount??=1;if(v==='random-orb'||v==='technique-ascension')r.amount=1;}),{choices:Object.entries(rewardLabels)}),
    r.type==='item'&&field('Przedmiot',r.item,edit(r,'item'),{choices:choose(named(ofKind('item')))}),
    r.type==='technique-unlock'&&field('Technika',r.item,edit(r,'item'),{choices:choose(named(ofKind('technique')))}),
-   !['none','technique-unlock','random-orb'].includes(r.type)&&field('Ilość',r.amount,edit(r,'amount'),{type:'number'}),
+   !['none','technique-unlock','technique-ascension','random-orb'].includes(r.type)&&field('Ilość',r.amount,edit(r,'amount'),{type:'number'}),
    r.type==='item'&&field('Ulepszenie (+0…10)',r.enhancement??0,edit(r,'enhancement'),{type:'number',min:0,max:10}),
    field('Rasa',r.race??'',v=>redo(()=>{promote();if(v)r.race=v;else delete r.race;}),{choices:[['','Wszystkie rasy'],...Object.entries(raceLabels)]}),
    button('Usuń nagrodę',()=>redo(()=>{promote();s.rewards.splice(i,1);}),{className:'danger'}))),

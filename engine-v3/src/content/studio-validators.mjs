@@ -12,6 +12,7 @@ import {validatePassiveRules} from '../battle/passive-skills.mjs';
 import {validateSignBonuses} from '../../dist/domain/signs.js';
 import {validateMarkRules} from './mark-rules.mjs';
 import {validateChestRules} from './chest-rules.mjs';
+import {validateAscensionRules} from './ascension-rules.mjs';
 import {validateItemScalingRules} from '../../dist/domain/item-scaling.js';
 import {validateMovementRules} from '../battle/world-travel-policy.mjs';
 import {validateTravelRules} from './travel-rules.mjs';
@@ -52,11 +53,12 @@ const id=v=>typeof v==='string'&&/^[a-z0-9][a-z0-9_.:-]{0,127}$/i.test(v);
 const need=(ok)=>{if(!ok)throw Error('invalid_content_definition');};
 const stats=['strength','speed','endurance','intelligence','ki'];
 function drops(rows){need(Array.isArray(rows)&&rows.length<=1000);for(const r of rows)need(record(r)&&id(r.itemId)&&integer(r.quantity,1)&&number(r.chancePct,0,100)&&(r.smithBonus===undefined||typeof r.smithBonus==='boolean'));}
-const rewardKinds=['none','item','stat-all','stat-defense','exp','gold','premium','technique-damage-pct','missing-exp-pct','level-exp-pct','max-hp','max-ki','attack-speed-pct','dragon-coins','stat-ki','stat-strength','stat-speed','stat-endurance','stat-intelligence','divine-ki','technique-unlock','random-orb'];
+const rewardKinds=['none','item','stat-all','stat-defense','exp','gold','premium','technique-damage-pct','missing-exp-pct','level-exp-pct','max-hp','max-ki','attack-speed-pct','dragon-coins','stat-ki','stat-strength','stat-speed','stat-endurance','stat-intelligence','divine-ki','technique-unlock','technique-ascension','random-orb'];
 function reward(type,item,amount){
  need(rewardKinds.includes(type)&&(type==='max-hp'?integer(amount,-2147483647,2147483647):type==='missing-exp-pct'?number(amount,0,100):type==='level-exp-pct'?number(amount,0,1000000):integer(amount,0)));
  if(type==='item')need(id(item)&&amount>0);
  if(type==='technique-unlock')need(id(item)&&amount===1);
+ if(type==='technique-ascension')need(amount===1);
  if(type==='random-orb')need(amount===1);
 }
 function quest(data){
@@ -154,6 +156,7 @@ export function validateStudioDefinition(kind,data,definitionId){
  else if(kind==='combat_rules'&&definitionId==='headhunters'){validateHunterRules(data);}
  else if(kind==='combat_rules'&&definitionId==='fishing'){validateFishingRules(data);}
  else if(kind==='combat_rules'&&definitionId==='keepers'){validateStorageRules(data);}
+ else if(kind==='combat_rules'&&definitionId==='ascension'){validateAscensionRules(data);}
  else if(kind==='combat_rules'&&definitionId==='mark_rules'){validateMarkRules(data);}
  else if(kind==='combat_rules'&&definitionId==='chest_rules'){validateChestRules(data);}
  else if(kind==='combat_rules'&&definitionId==='skills'){validateSkillRules(data);}

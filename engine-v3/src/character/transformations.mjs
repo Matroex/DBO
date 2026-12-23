@@ -10,3 +10,9 @@ export const transformationForms=Object.freeze([
  {id:'namek-giant',name:'Powiększenie'},{id:'namek-pakt-rasy',name:'Pakt Rasy'},{id:'namek-pakt-krwi',name:'Pakt Krwi'},{id:'namek-pakt-wyniesienia',name:'Pakt Wyniesienia'},{id:'namek-pakt-smoka',name:'Pakt Smoka'},
  {id:'buu-kai',name:'Postać Boga Światów'},{id:'buu-fuzja',name:'Postać Fuzyjna'},{id:'buu-mystic',name:'Postać Mystic'},{id:'buu-pierwotna',name:'Postać Pierwotna'},{id:'buu-ssj',name:'Postać Super Saiyana'}
 ]);
+// [b] Aktywna forma wzmacnia Boską technikę (% do jej obrażeń), wg poziomu formy 1…5.
+const divineTechniquePct={'ssj-god':[10,20,30,40,50],ssjb:[20,40,60,80,100],'ssjb-kaioken':[100,100,100,100,100],'ssjb-perfect':[100,100,100,100,100]};
+export function withDivineTechniqueBonus(formId,level,effects){
+ const pct=divineTechniquePct[formId]?.[Math.min(5,Math.max(1,level))-1];
+ return pct?{...effects,divineTechPct:{pct}}:effects;
+}

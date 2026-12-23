@@ -19,6 +19,7 @@ import {statBonus} from '../../dist/domain/turn.js';
 import {medalTotals} from '../character/medals.mjs';
 import {transformationFrom} from '../character/transformation-state.mjs';
 import {validateFormPool,formPoolValues} from '../client/form-pool.mjs';
+import {validateAscensionRules,defaultAscensionRules} from '../content/ascension-rules.mjs';
 import {effectiveInheritance} from '../inventory/lineage.mjs';
 import {loadMarkRules,markStats} from '../inventory/marks.mjs';
 import {storedMarks,takesMarks} from '../client/marks.mjs';
@@ -41,7 +42,7 @@ async function readCharacterState(c,characterId,at=null){
  (SELECT json_agg(json_build_object('medal_id',medal_id,'tier',tier)) FROM character_medals WHERE character_id=c.id) AS medals,
  (SELECT json_build_object('days',days,'shields',shields,'missed',(now() AT TIME ZONE 'Europe/Warsaw')::date-checked_day-1) FROM character_streaks WHERE character_id=c.id) AS streak,
  (SELECT json_build_object('technique_id',s.technique_id,'active_until',s.active_until,'level',t.level,'race_id',c.race_id,'bonuses',(SELECT json_object_agg(b.bonus_id,b.level) FROM character_form_bonuses b WHERE b.character_id=c.id AND b.technique_id=s.technique_id)) FROM character_transformation_state s JOIN character_techniques t ON t.character_id=s.character_id AND t.technique_id=s.technique_id WHERE s.character_id=c.id AND s.active_until>COALESCE($2::timestamptz,now()) AND ($2::timestamptz IS NULL OR s.activated_at<=$2::timestamptz)) AS transformation,
- (SELECT json_agg(json_build_object('technique_id',technique_id,'level',level) ORDER BY technique_id) FROM character_techniques WHERE character_id=c.id) AS techniques
+ (SELECT json_agg(json_build_object('technique_id',t.technique_id,'level',t.level,'ascension',a.kind) ORDER BY t.technique_id) FROM character_techniques t LEFT JOIN character_ascensions a ON a.character_id=t.character_id AND a.technique_id=t.technique_id WHERE t.character_id=c.id) AS techniques
  FROM characters c WHERE c.id=$1`,[characterId,at]);
  return state;
 }
@@ -165,5 +166,7 @@ export async function loadPlayerState(c,characterId,revisionId,{mode='pvm',squad
  }:null;
  const bonuses=combatBonuses([stats],items,skills);
  bonuses.critDamage+=formPool.critDamagePct??0;bonuses.techniqueCritDamage+=formPool.techCritDamagePct??0;
- return {snapshot:{...Object.keys(formPool).length&&{formPool},...mode==='pvp'&&{baseHp:v.baseHp+rawEndurance*v.hpPerEndurance,baseKi:v.baseKi+rawKi*v.kiPerKi},...doubled&&{doubled},...tf&&{transformation:tf},orbAttribute:loaded.find(i=>i.orb)?.orb??null,character,attributes,attack,competitiveAttack,stats,armor,questBonuses:{attackSpeedPct:stats.questAttackSpeedPct??0,techniqueDamagePct:stats.questTechniqueDamagePct??0},...vitals,bonuses,skills,spirit,guild,equipment:items},techniques:state.techniques??[]};
+ // [b] % do bazowych obrażeń Boskiej techniki, z punktów Boskiej KI.
+ const divinePct=state.techniques?.some(t=>t.ascension==='divine')?(stats.divineKi??0)*validateAscensionRules((await revisionDefinitions(c,revisionId,'combat_rules',['ascension'])).get('ascension')??defaultAscensionRules).divinePctPerPoint:0;
+ return {snapshot:{...divinePct&&{divinePct},...Object.keys(formPool).length&&{formPool},...mode==='pvp'&&{baseHp:v.baseHp+rawEndurance*v.hpPerEndurance,baseKi:v.baseKi+rawKi*v.kiPerKi},...doubled&&{doubled},...tf&&{transformation:tf},orbAttribute:loaded.find(i=>i.orb)?.orb??null,character,attributes,attack,competitiveAttack,stats,armor,questBonuses:{attackSpeedPct:stats.questAttackSpeedPct??0,techniqueDamagePct:stats.questTechniqueDamagePct??0},...vitals,bonuses,skills,spirit,guild,equipment:items},techniques:state.techniques??[]};
 }

@@ -16,7 +16,8 @@ import {fitsItemRace} from '../client/item-categories.mjs';
 import {titleSlot} from '../character/titles.mjs';
 import {boxItemId} from '../character/character-box-id.mjs';
 import {defaultItemQuality} from '../content/item-definition.mjs';
-import {grantItem,defaultBagCapacity,nextBagCell} from './repository.mjs';
+import {grantItem,defaultBagCapacity,nextBagCell,loadBagRows} from './repository.mjs';
+import {allocateBagCells,bagOccupancy,isTallItem} from '../client/inventory-view.mjs';
 import {markBagId,markItemId} from '../client/marks.mjs';
 import {rollMarkFromBag} from '../content/mark-rules.mjs';
 import {loadMarkRules} from './marks.mjs';
@@ -124,9 +125,12 @@ async function openChest(c,{characterId,revisionId,item,chest}){
  const {rows:keys}=await c.query('SELECT id,quantity,upgrade_level,attributes FROM inventory_items WHERE character_id=$1 AND definition_id=$2 AND bag_slot IS NOT NULL ORDER BY bag_slot FOR UPDATE',[characterId,chest.keyId]);
  const key=keys.find(plain);
  if(!key)throw Error('chest_key_missing');
- const drawn=drawFromPool(chest.pool,randomInt);
  await consumeOne(c,item);await consumeOne(c,key);
- // Pełny plecak rzuca tu błąd i cofa całą transakcję, więc nic nie przepada.
+ // Miejsce sprawdzamy przed losowaniem i pod największą rzecz z puli: inaczej przy pełnym plecaku dałoby się losować od nowa za darmo.
+ const {rows:pool}=await c.query("SELECT data->>'slot' AS slot FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=ANY($2)",[revisionId,chest.pool.map(r=>r.itemId)]);
+ const tallest=pool.map(r=>isTallItem(r.slot)).reduce((a,b)=>Number(b)>Number(a)?b:a,false);
+ if(!allocateBagCells(bagOccupancy(await loadBagRows(c,characterId,revisionId),defaultBagCapacity).used,tallest,1,defaultBagCapacity).length)throw Error('Inventory full');
+ const drawn=drawFromPool(chest.pool,randomInt);
  await add(c,characterId,revisionId,drawn.itemId,drawn.quantity,null,!!(item.attributes?.dragonBound||key.attributes?.dragonBound),drawn.qualityId??null);
  return {rewards:[{definitionId:drawn.itemId,quantity:drawn.quantity}]};
 }

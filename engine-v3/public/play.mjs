@@ -32,6 +32,7 @@ import {storyBattleView,tournamentBattle} from '/story-battle-view.mjs';
 import {describeEffects,effectDefs} from '/technique-effects.mjs';
 import {canPlaceCombatMove} from '/combat-placement.mjs';
 import {techniqueImage} from '/technique-art.mjs';
+import {initAscensionPicker} from '/ascension-picker.mjs';
 import {nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,worldInteraction,questsInRange,tradersInRange,talkAnchor,worldCamera,spriteDirection,trackPeers,peerPosition} from '/movement-input.mjs';
 import {stepWorldDirection} from '/world-movement.mjs';
 import {bagPage,canEquip,placeBagCell,bagOccupancy,fitsBag,isTallItem} from '/inventory-view.mjs';
@@ -43,7 +44,7 @@ import {pendingLootBattle,receiveBattleLoot} from '/loot-receipt.mjs';
 import {questGoalView,storyFightPending} from '/quest-goal.mjs';
 import {openTowerDialog} from '/tower-dialog.mjs';
 import {initPowerTower} from '/power-tower-panel.mjs';
-import {remainingSeconds,formatRemaining,activityRefreshDue,battleRefreshDue,battleRefreshPlan,applyBattlePlayer,mergeRefreshedCombat} from '/activity-clock.mjs';
+import {remainingSeconds,formatRemaining,activityRefreshDue,battleRefreshDue,battleRefreshPlan,applyBattlePlayer,mergeRefreshedCombat,spiritRefresher} from '/activity-clock.mjs';
 const tabStorage=(()=>{try{return sessionStorage;}catch{return null;}})(),characterKey='dboidle_character';
 const api=createPlayerApi({storage:tabStorage}),$=id=>document.getElementById(id);
 const worldForms=createWorldForms(()=>view?.profile?.race_id,formId=>chooseForm(formId));
@@ -3524,6 +3525,7 @@ function renderQuestJournal(w){
  }
  journal.hidden=false;
 }
+const ascensionPicker=initAscensionPicker({api,characterId:()=>id(),host:$('questAscension'),onChange:()=>renderQuest()});
 $('questReturn').onclick=()=>{if(worldQuestId)setWorldQuest();else showPage('world','Mapa świata');};
 function renderQuest(){
  const q=selectedQuest();
@@ -3557,9 +3559,9 @@ function renderQuest(){
  }
  if(special?.enemy&&q.enemy)renderQuestOpponent(q,special.enemy);
 
- const rewardLabels={'level-exp-pct':'EXP bieżącego poziomu (%)','missing-exp-pct':'Brakujące EXP (%)','stat-defense':'Obrona','max-hp':'Maks. HP','max-ki':'Maks. KI','attack-speed-pct':'Szybkość ataku (%)','technique-damage-pct':'Obrażenia technik (%)','exp':'EXP','gold':'Złoto','dragon-coins':'Smocze monety','premium':'Zeni','stat-all':'Wszystkie statystyki','stat-strength':'Siła','stat-speed':'Szybkość','stat-endurance':'Wytrzymałość','stat-intelligence':'Inteligencja','stat-ki':'KI','divine-ki':'Boska KI'};
+ const rewardLabels={'level-exp-pct':'EXP bieżącego poziomu (%)','missing-exp-pct':'Brakujące EXP (%)','stat-defense':'Obrona','max-hp':'Maks. HP','max-ki':'Maks. KI','attack-speed-pct':'Szybkość ataku (%)','technique-damage-pct':'Obrażenia technik (%)','exp':'EXP','gold':'Złoto','dragon-coins':'Smocze monety','premium':'Zeni','stat-all':'Wszystkie statystyki','stat-strength':'Siła','stat-speed':'Szybkość','stat-endurance':'Wytrzymałość','stat-intelligence':'Inteligencja','stat-ki':'KI','divine-ki':'Boska KI','technique-ascension':'Wyniesienie techniki'};
  // Nagrody jak w main: nazwa przedmiotu (×N tylko przy wielu) i opisy typu „+10 do wszystkich statystyk.”.
- const rewardText={'level-exp-pct':n=>'+'+n+'% doświadczenia bieżącego poziomu.','stat-all':n=>'+'+n+' do wszystkich statystyk.','stat-ki':n=>'+'+n+' KI.','divine-ki':n=>'+'+n+' Boskiej KI.','stat-strength':n=>'+'+n+' Siły.','stat-speed':n=>'+'+n+' Szybkości.','stat-endurance':n=>'+'+n+' Wytrzymałości.','stat-intelligence':n=>'+'+n+' Inteligencji.','stat-defense':n=>'+'+n+' do obrony.','max-hp':n=>'+'+n+' maksymalnego HP.','max-ki':n=>'+'+n+' maksymalnego KI.','exp':n=>'+'+n+' EXP.','gold':n=>'+'+n+' złota.','dragon-coins':n=>'+'+n+' Smoczych Monet.','premium':n=>'+'+n+' Zeni.'};
+ const rewardText={'level-exp-pct':n=>'+'+n+'% doświadczenia bieżącego poziomu.','stat-all':n=>'+'+n+' do wszystkich statystyk.','stat-ki':n=>'+'+n+' KI.','divine-ki':n=>'+'+n+' Boskiej KI.','stat-strength':n=>'+'+n+' Siły.','stat-speed':n=>'+'+n+' Szybkości.','stat-endurance':n=>'+'+n+' Wytrzymałości.','stat-intelligence':n=>'+'+n+' Inteligencji.','stat-defense':n=>'+'+n+' do obrony.','max-hp':n=>'+'+n+' maksymalnego HP.','max-ki':n=>'+'+n+' maksymalnego KI.','exp':n=>'+'+n+' EXP.','gold':n=>'+'+n+' złota.','dragon-coins':n=>'+'+n+' Smoczych Monet.','premium':n=>'+'+n+' Zeni.','technique-ascension':()=>'Wyniesienie wybranej techniki na Boską.'};
  // Misje z edytora: formaty z rewardMarkup w main („N EXP”, „N Złoto”, „+N · Siła”).
  const editorRewardLabels={strength:'Siła',speed:'Szybkość',endurance:'Wytrzymałość',intelligence:'Inteligencja',ki:'KI',all:'Wszystkie pięć statystyk'};
  const editorRewardText=r=>{const n=displayNumber(r.amount);if(r.type==='exp')return n+' EXP';if(r.type==='gold')return n+' Złoto';if(r.type.startsWith('stat-')&&editorRewardLabels[r.type.slice(5)])return '+'+n+' · '+editorRewardLabels[r.type.slice(5)];};
@@ -3568,6 +3570,7 @@ function renderQuest(){
  $('questRewardTiming').textContent=q?.rewardOnClear?'Nagrody są przyznawane po zaliczeniu wspinaczki.':'';
  const upgrade=q?.started&&q.requirement==='upgrade',loaded=upgrade&&upgradeSelection?.character===id()&&upgradeSelection.quest===q.id&&upgradeSelection.step===q.stepIndex;
  $('questRewardsPanel').hidden=!q?.rewards?.length;
+ ascensionPicker.render(q,blocked);
  $('questItemLabel').hidden=!upgrade; $('questCandidates').hidden=!upgrade;
  $('questCandidates').disabled=blocked;
  preserveOptions('questItem',loaded?upgradeSelection.items.map(i=>[i.id,i.name+' +'+i.from+' → +'+i.to]):[]);
@@ -3584,7 +3587,7 @@ function renderQuest(){
  $('questClimb').textContent=q?.climbButton||'Wspinaj się';
  // Jak w main: w walce fabularnej jest sam „Walcz”; przycisk z napisem etapu pojawia się dopiero po wygranej.
  $('questClaim').hidden=!q?.started||climbPending||storyFightPending(q);
- $('questClaim').disabled=blocked||!q?.started||q.counterReady===false||q.requirementReady===false||(upgrade&&(!$('questItem').value||!loaded));
+ $('questClaim').disabled=blocked||!q?.started||q.counterReady===false||q.requirementReady===false||ascensionPicker.blocked()||(upgrade&&(!$('questItem').value||!loaded));
  $('questClaim').textContent=q?.button||'Odbierz etap';
  if(!worldQuestId&&q?.started&&q.requirementReady===false){const note=document.createElement('p');note.textContent='Wymagania etapu nie zostały jeszcze spełnione.';$('questDialog').append(note);}
  if(worldQuestId){
@@ -3612,7 +3615,7 @@ function questTargetName(target){
  const item=(view?.inventory?.items??[]).find(i=>i.definition_id===target);if(item?.definition?.name)return item.definition.name;
  return target;
 }
-async function refresh(){upgradeSelection=null;if(!id()){view=world=null;return;}const character=id(),version=++viewVersion;const [next,nextWorld]=await Promise.all([api.snapshot(character),api.worldSnapshot(character)]);if(id()!==character||version!==viewVersion)return;view=next;world=nextWorld;mapStale=false;lastActivityRefresh=Date.now();lastBattleDetails=lastBattleInventory=performance.now();battleOrbStale=false;travelPanel.ensure();void refreshQuickSlots();void refreshParticles();lastBattleAttempt=performance.now();openingBattlePollAt=Number.isFinite(world.battle?.openingAttackInMs)?lastBattleAttempt+world.battle.openingAttackInMs:null;battlePollPaused=false;tabStorage?.setItem(characterKey,character);}
+async function refresh(){upgradeSelection=null;ascensionPicker.reset();if(!id()){view=world=null;return;}const character=id(),version=++viewVersion;const [next,nextWorld]=await Promise.all([api.snapshot(character),api.worldSnapshot(character)]);if(id()!==character||version!==viewVersion)return;view=next;world=nextWorld;mapStale=false;lastActivityRefresh=Date.now();lastBattleDetails=lastBattleInventory=performance.now();battleOrbStale=false;travelPanel.ensure();void refreshQuickSlots();void refreshParticles();lastBattleAttempt=performance.now();openingBattlePollAt=Number.isFinite(world.battle?.openingAttackInMs)?lastBattleAttempt+world.battle.openingAttackInMs:null;battlePollPaused=false;tabStorage?.setItem(characterKey,character);}
 let characterSlots=null;
 function updateSlotPurchase(){
  const payer=characterSlots?.payers.find(row=>row.id===$('slotPayer').value),price=BigInt(characterSlots?.price??50);
@@ -3710,7 +3713,7 @@ async function roster(){
  await refresh();if(id()){void showTrainingPreview();void guildHeartbeat();}
 }
 const dimmed=()=>busy&&!quietRun;
-async function run(fn,quiet=false){if(busy)return;busy=true;quietRun=quiet;render();$('status').textContent='';$('rosterStatus').textContent='';$('gameStatus').textContent=mapStale?mapStaleText:'';try{if(battlePollTask)await battlePollTask;await fn();}catch(e){$('status').textContent='Błąd: '+e.message;$('rosterStatus').textContent='Błąd: '+e.message;$('gameStatus').textContent=({quest_choice_required:'Wybierz jedną z form do odblokowania.',fishing_active:'Trwa łowienie — przerwij je, żeby to zrobić.',fishing_target:'Ta postać łowi ryby i nie można jej zaatakować.',ki_store_full:'Ta karta ekwipunku energii jest pełna (60).',ki_socket_taken:'To gniazdo jest już zajęte.',ki_merge_pair:'Tych energii nie można połączyć.',ki_material_missing:'Brakuje potrzebnego przedmiotu w ekwipunku.',ki_time_full:'Czasu tej energii nie da się już wydłużyć.',ki_max_level:'Energia ma najwyższy poziom.',inventory_full:'Brak miejsca w ekwipunku.',orb_waiting_quality:'Najpierw podnieś jakość kuli.',orb_bar_not_full:'Ten pasek nie jest jeszcze pełny.',orb_requirements:'Kula nie spełnia jeszcze wymagań jakości.',bag_slot_occupied:'Przedmiot nie mieści się w wybranym miejscu.',dungeon_level_required:'Wyzwanie Wysokiej Wieży jest dostępne od 50. poziomu.',dungeon_daily_limit:'Dzisiejsze wejście do Wysokiej Wieży zostało wykorzystane.'})[e.message]??'Błąd: '+e.message;if(!api.authenticated()){view=world=null;options('character',[]);}}finally{busy=false;quietRun=false;render();flushInteraction();}}
+async function run(fn,quiet=false){if(busy)return;busy=true;quietRun=quiet;render();$('status').textContent='';$('rosterStatus').textContent='';$('gameStatus').textContent=mapStale?mapStaleText:'';try{if(battlePollTask)await battlePollTask;await fn();}catch(e){$('status').textContent='Błąd: '+e.message;$('rosterStatus').textContent='Błąd: '+e.message;$('gameStatus').textContent=({quest_choice_required:'Dokonaj wyboru przed zatwierdzeniem.',ascension_resource_missing:'Brakuje Ci co najmniej 1 punktu Boskiej KI.',fishing_active:'Trwa łowienie — przerwij je, żeby to zrobić.',fishing_target:'Ta postać łowi ryby i nie można jej zaatakować.',ki_store_full:'Ta karta ekwipunku energii jest pełna (60).',ki_socket_taken:'To gniazdo jest już zajęte.',ki_merge_pair:'Tych energii nie można połączyć.',ki_material_missing:'Brakuje potrzebnego przedmiotu w ekwipunku.',ki_time_full:'Czasu tej energii nie da się już wydłużyć.',ki_max_level:'Energia ma najwyższy poziom.',inventory_full:'Brak miejsca w ekwipunku.',orb_waiting_quality:'Najpierw podnieś jakość kuli.',orb_bar_not_full:'Ten pasek nie jest jeszcze pełny.',orb_requirements:'Kula nie spełnia jeszcze wymagań jakości.',bag_slot_occupied:'Przedmiot nie mieści się w wybranym miejscu.',dungeon_level_required:'Wyzwanie Wysokiej Wieży jest dostępne od 50. poziomu.',dungeon_daily_limit:'Dzisiejsze wejście do Wysokiej Wieży zostało wykorzystane.'})[e.message]??'Błąd: '+e.message;if(!api.authenticated()){view=world=null;options('character',[]);}}finally{busy=false;quietRun=false;render();flushInteraction();}}
 // Akcje ekwipunku jak w main działają od ręki: odpowiedź serwera od razu podmienia plecak (bez wygaszania ekranu),
 // a statystyki, portfele i questy dociągamy w tle.
 async function quietAction(send){
@@ -4092,7 +4095,7 @@ $('storyBattleClose').onclick=()=>$('storyBattleDialog').close();
 // Nagroda może odblokować technikę, więc po odebraniu pobieramy listę od nowa.
 $('questClaim').onclick=()=>run(async()=>{const q=selectedQuest();const choices=[...$('questRewards').querySelectorAll('input[name=questChoice]')],choice=choices.find(x=>x.checked)?.value;
  if(choices.length&&!choice)throw Error('quest_choice_required');
- await api.claimQuest(id(),q.id,q.stepIndex,q.requirement==='upgrade'?$('questItem').value:undefined,choice);await refresh();await loadCombatAndTechniques();},true);
+ await api.claimQuest(id(),q.id,q.stepIndex,q.requirement==='upgrade'?$('questItem').value:undefined,choice??ascensionPicker.value());await refresh();await loadCombatAndTechniques();},true);
 
 // Refresh only activity state; preserve selected quest, equipment and unsaved combat layout.
 setInterval(()=>{
@@ -4159,7 +4162,14 @@ setInterval(async()=>{
  const character=id();
  try{const combat=await api.combatStats(character);if(id()!==character||busy)return;view={...view,combat};renderHud(false);if(['dashboard','stats','profile'].includes(currentPage))renderCharacterPanels();}catch{}
 },12000);
+const spiritTick=spiritRefresher({api,
+ current:()=>({character:id(),version:viewVersion,view:api.authenticated()?view:null,world}),
+ apply:(patch,catalog,advanced)=>{view={...view,...patch};if(catalog)world={...world,catalog};if(!busy)render();if(advanced)void showTrainingPreview();},
+ reload:async()=>{await refresh();if(!busy)render();void showTrainingPreview();},
+ fail:e=>{if(!api.authenticated()){view=world=null;options('character',[]);render();}$('gameStatus').textContent='Błąd: '+e.message;}
+});
 setInterval(()=>{
+ void spiritTick(busy||document.hidden);
  if(!api.authenticated()||!view||busy||document.hidden)return;
  renderActivityClock();
  if(battlePollTask||!activityRefreshDue(view,Date.now(),lastActivityRefresh))return;

@@ -24,10 +24,18 @@ Wzór wpisu:
 
 ## 2026-12-23 — Claude — [47a] Szkatułki i klucze
 - Gałąź i commit: claude/47a-szkatulki-klucze-dc6e79 (z Enginev3), commit z tym wpisem
-- Zrobione: 8 przedmiotów (migracja 203), otwieranie szkatułka+klucz z losowaniem z wag, ukryty drop ze wszystkich mobów i bossów (tylko Precyzyjny Radar ×2), kreator „Szkatułki i klucze”, zaślepki grafik dla [47b].
-- Pliki: engine-v3/{src/content/chest-rules.mjs,src/inventory/usable-items.mjs,src/battle/{world-rewards,group-boss}.mjs,public/chest-form.mjs,migrations/203_chests_and_keys.sql}, assets/items/{szkatulka,klucz}-*.png
+- Zrobione: 8 przedmiotów (migracja 204), otwieranie szkatułka+klucz z losowaniem z wag, ukryty drop ze wszystkich mobów i bossów (tylko Precyzyjny Radar ×2), kreator „Szkatułki i klucze”, zaślepki grafik dla [47b].
+- Pliki: engine-v3/{src/content/chest-rules.mjs,src/inventory/usable-items.mjs,src/battle/{world-rewards,group-boss}.mjs,public/chest-form.mjs,migrations/204_chests_and_keys.sql}, assets/items/{szkatulka,klucz}-*.png
 - Sprawdzone: npm test, test/chests-db.integration.mjs, przeglądarka na jednorazowej bazie (kreator, publikacja, drop w Wieży, otwarcie).
 - Zostało / uwagi: szanse startowe do akceptacji właściciela (tabela w PR). [47b]: podmień 8 plików PNG pod tymi samymi nazwami.
+- Po review: migracja 204 (203 zajęta), pełny plecak odmawia otwarcia przed losowaniem, wycofane przedmioty zgłaszane w chest_rules i pomijane w puli.
+
+## 2026-12-23 — Claude — [b] Wyniesienie techniki na Boską (Whis)
+- Gałąź i commit: claude/boska-ki-b-wyniesienie (PR do Enginev3).
+- Zrobione: nagroda questa „Wyniesienie technik (Boska)” z oknem wyboru grafikami, jedno wyniesienie na postać, Boska technika w PvM i PvP (procent bazy za punkt Boskiej KI, premie form SSJ God i wyżej, przechodzi przez blok Perfect SSB), dopisek „Boska” i złota ramka, NPC Whis (zaślepka) w kreatorze, pole procentu w „Wyniesienie technik”, słownik.
+- Pliki: engine-v3/migrations/203_technique_ascension.sql, src/character/ascension.mjs, src/content/ascension-rules.mjs, src/content/quest-service.mjs, src/domain/turn.ts, src/domain/world-attacks.ts, public/ascension-picker.mjs, test/ascension*.mjs.
+- Sprawdzone: npm test 875/875, test bazy ascension-db, w przeglądarce okno wyboru, zatwierdzenie, ramka i zapis pola w kreatorze. Walki z Boską techniką nie klikałem w przeglądarce (pokrywają ją testy).
+- Zostało / uwagi: quest u Whisa pisze użytkownik; grafika Whisa do zrobienia (docs/grafiki-do-zrobienia.md). Podgląd obrażeń przy ulepszaniu techniki nie liczy bonusu Boskiej.
 
 ## 2026-12-23 — Claude — [45] Nowy wzór na Zenkai Boost
 - Gałąź i commit: claude/45-zenkai-boost-wzor-f6e597 (PR do Enginev3)

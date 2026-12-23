@@ -51,6 +51,13 @@ test('chest opens with its own key exactly once, and only the radar raises the h
   assert.equal(again.replayed,true);assert.deepEqual(again.rewards,first.rewards);
   assert.equal(await count('szkatulka-skarbu'),0);assert.equal(await count('klucz-skarbu'),1);
 
+  // Pełny plecak: odmowa niezależnie od tego, czy nagroda dołożyłaby się do stosu, i nic nie znika.
+  await pool.query('DELETE FROM inventory_items WHERE character_id=$1',[id]);
+  const full=await give('szkatulka-skarbu',2,0);await give('klucz-skarbu',2,1);
+  await pool.query("INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,bag_slot) SELECT $1,'malz','common',1,g FROM generate_series(2,5999) g",[id]);
+  await assert.rejects(open(full),/Inventory full/);
+  assert.equal(await count('szkatulka-skarbu'),2);assert.equal(await count('klucz-skarbu'),2);
+
   // Drop: rzut 0,19% jest powyżej szansy bazowej (0,18%), więc wypada tylko z radarem (×2).
   const row={character_id:id,revision_id:rev.id,state:{mode:'mob'}};
   const {rows:[boss]}=await pool.query("SELECT definition_id AS id,(data->>'level')::int AS level FROM content_definitions WHERE revision_id=$1 AND kind='enemy' AND data->>'mode'='boss' ORDER BY definition_id LIMIT 1",[rev.id]);
