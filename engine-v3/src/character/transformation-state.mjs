@@ -11,8 +11,8 @@ export function transformationFrom(r,data){
  try{
   const def=validateTechniqueDefinition(data,r.technique_id);
   if(def.kind!=='transformation'||(r.race_id!==undefined&&!raceAllowed(def,r.race_id)))return null;
-  const current=def.levels[Math.min(5,Math.max(1,r.level))-1];
-  return {techniqueId:r.technique_id,formId:def.formId,statMultiplier:current.statMultiplier,activeUntil:new Date(r.active_until)};
+  const current=/** @type {any[]} */(def.levels)[Math.min(5,Math.max(1,r.level))-1];
+  return {techniqueId:r.technique_id,formId:def.formId,statMultiplier:current.statMultiplier,...(current.pvmEffects?{effects:current.pvmEffects}:{}),activeUntil:new Date(r.active_until)};
  }catch{return null;}
 }
 export async function setTransformation(pool,accountId,characterId,input){
@@ -32,7 +32,7 @@ export async function setTransformation(pool,accountId,characterId,input){
   let def;try{def=validateTechniqueDefinition(r.data,input.techniqueId);}catch{throw Error('technique_locked');}
   if(!raceAllowed(def,own.rows[0].race_id))throw Error('technique_locked');
   if(def.kind!=='transformation')throw Error('technique_not_transformation');
-  const minutes=def.levels[Math.min(5,Math.max(1,r.level))-1].durationMinutes;
+  const minutes=/** @type {any[]} */(def.levels)[Math.min(5,Math.max(1,r.level))-1].durationMinutes;
   const {rows:[saved]}=await c.query("INSERT INTO character_transformation_state(character_id,technique_id,active_until) VALUES($1,$2,now()+make_interval(mins=>$3)) ON CONFLICT(character_id) DO UPDATE SET technique_id=EXCLUDED.technique_id,active_until=EXCLUDED.active_until RETURNING active_until",[characterId,input.techniqueId,minutes]);
   await c.query('COMMIT');return {activeId:def.formId,activeUntil:saved.active_until};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}

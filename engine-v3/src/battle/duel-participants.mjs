@@ -31,7 +31,10 @@ export function buildDuelParticipant(p,opponent,moves,{mode='pvp',protectedStats
  const opening=mode==='pvp'&&p.doubled&&(gear(p,'doubleAllPct')||gear(p,'doubleStrongestPct'))?{attributes,all:gear(p,'doubleAllPct'),best:gear(p,'doubleStrongestPct'),
   attack:p.doubled.competitiveAttack*(1-Math.min(100,gear(opponent,'enemyAttackReductionPct'))/100)*weak('Strength'),
   armor:p.doubled.armor*weak('Endurance'),hp:p.doubled.maxHp,ki:p.doubled.maxKi}:null;
+ // Efekty przemiany włączonej w PvM działają przez całą walkę.
+ const passive=mode==='pvm'?p.transformation?.effects:undefined;
  return {moves,...frozen&&{frozen},...opening&&{opening},enemyStatsReductionPct:gear(p,'enemyStatsReductionPct'),fighter:{
+ ...passive&&{passive},
  ...special,...mode==='pvp'&&p.baseHp!=null&&{baseHp:p.baseHp,baseKi:p.baseKi},power, hp:p.maxHp,ki:p.maxKi,attack:attack*weak('Strength'),armor:p.armor*weak('Endurance'),speed:p.attributes.speed*weak('Speed'),intelligence:p.attributes.intelligence*weak('Intelligence'),kiStat:p.attributes.ki*weak('Ki'),
  ...resolveTechniqueBonuses(p),
  normal:hit(false),technique:hit(true),bleedChancePct:b.bleedChance??0,stunChancePct:b.stunChance,stunResistancePct:b.stunResistance,

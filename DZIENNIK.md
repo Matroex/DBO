@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-23 — Claude — [40b] efekty technik w walkach turowych i Zbieranie energii
+- Gałąź i commit: claude/40b-efekty-turowe, PR do Enginev3
+- Zrobione: zamknięta lista efektów technik (arena, turniej, fabuła, gildie) z polami per poziom w kreatorze, Zbieranie energii jako drugi ruch w układzie, ładowanie N tur, efekty przemiany osobno PvM i PvP, opisy na karcie i w powtórce walki. Bez migracji.
+- Pliki: engine-v3 (src/client/technique-effects.mjs, src/domain/turn.ts i duel.ts, src/character/technique-catalog.mjs, src/battle/duel-*.mjs i combat-layout.mjs, public/creator-techniques.mjs i play.mjs, test/technique-effects.test.mjs)
+- Sprawdzone: `npm test`, `npm run test:db` (arena, turniej, techniki, przemiany, Kaioken, gildie, walka), w przeglądarce na jednorazowej bazie: kreator, publikacja, układ, walka na arenie. Technikę postaci testowej dopisano w bazie (bez questa). Turnieju, fabuły i walk gildii w przeglądarce nie rozegrano.
+- Zostało / uwagi dla drugiego: efekty na mapie to [40c]. Ładowanie nie zabiera tur: do strzału postać wykonuje zwykłe ataki i ruchy z układu. „Obrażenia 0” z efektem to technika bez ciosu. Przemiana nie ma Ładowania, Zbierania ani Obrażeń (ma mnożnik i bonus).
+
 ## 2026-12-23 — Claude — [40a] techniki: rasy, 5 poziomów, nowy formularz w kreatorze
 - Gałąź i commit: claude/40a-techniki-poziomy-4eb7e0, PR do Enginev3
 - Zrobione: rasa przy technice (zastępuje wyjątek `dzialo_ki`), tabela 5 poziomów w treści gry (migracja 194), ulepszanie z progiem G/B na każdym poziomie, kreator technik z filtrami, kopiowaniem i walidacją przy polach, grafika per poziom z zaślepką.

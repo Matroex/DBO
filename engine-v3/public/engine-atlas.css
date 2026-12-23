@@ -5754,3 +5754,5 @@ body .item-tooltip,body .item-actions{z-index:2147482000}
 /* Zaślepka grafiki techniki, gdy brak pliku assets/techniques/<id>_<poziom>.png. */
 .tech-art .tech-placeholder{width:100%;height:100%}
 .tech-placeholder{display:flex;flex:none;align-items:center;justify-content:center;width:48px;height:48px;border:1px dashed #b89452;border-radius:6px;color:#efd39a;font-size:22px;background:#0c1b27}
+/* [40b] Kafel techniki ze Zbieraniem energii: jedna grafika, dwa ruchy. */
+#game .dbi-combat-tile{display:grid;grid-template-columns:50px minmax(0,1fr);gap:6px;align-items:center;padding:8px;border:1px solid #54677a;border-radius:5px;background:#1c3040;font-size:12px}#game .dbi-combat-tile img{width:50px;height:50px;object-fit:cover;border-radius:4px}#game .dbi-combat-tile .dbi-combat-source{grid-column:1/-1;min-height:36px;justify-content:center}

@@ -29,6 +29,7 @@ import {initMarkPanel} from '/mark-panel.mjs';
 import {isMarkTool,canUseOnItem,markSiphonId} from '/marks.mjs';
 import {h,guildTabView,leaveDialog,leaderName,planetNames,guildArtSpecs} from '/guild-view.mjs';
 import {storyBattleView,tournamentBattle} from '/story-battle-view.mjs';
+import {describeEffects,effectDefs} from '/technique-effects.mjs';
 import {canPlaceCombatMove} from '/combat-placement.mjs';
 import {techniqueImage} from '/technique-art.mjs';
 import {nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,worldInteraction,questsInRange,tradersInRange,talkAnchor,worldCamera,spriteDirection,trackPeers,peerPosition} from '/movement-input.mjs';
@@ -2273,6 +2274,7 @@ function renderActivityClock(){
 let selectedCombatAction=null,techniqueCatalog=null;
 const combatSkillNames={ogluszenie:'Ogłuszający Cios',bron:'Mistrz obrony',uderzenie:'Uderzenie KI',krwawe:'Krwawe Uderzenie'};
 function combatArt(action){
+  if(action.startsWith('gather:'))action='tech:'+action.slice(7);
  if(action.startsWith('tech:')){
   const known=[...(techniqueCatalog?.techniques??[]),...(techniqueCatalog?.transformations??[]),...(layout?.techniques??[])];
   const t=known.find(t=>'tech:'+t.id===action);
@@ -2293,6 +2295,7 @@ function transformationCard(t,knownParticles,unsaved){
  if(t.description){const d=mk('div','tech-line tech-desc');d.append(mk('span','','Opis'),mk('p','',t.description));info.append(d);}
  info.append(line('Koszt użycia techniki',(lv.costKiPct?fmt(lv.costKiPct)+'% maks. KI':displayNumber(lv.costKi)+' KI')+' oraz -'+fmt(lv.costHpPct)+'% aktualnego HP'));
  const effect=mk('div','tech-line');effect.append(mk('strong','','Zwiększenie wszystkich statystyk x'+fmt(lv.statMultiplier)+' / Zwiększa obrażenia o '+fmt(lv.damagePct)+'%'));info.append(effect);
+ for(const [label,effects] of [['Efekty PvM',lv.pvmEffects],['Efekty PvP',lv.effects]])if(effects)info.append(line(label,describeEffects(effects).join('; ')));
  info.append(line('Czas trwania techniki',span(lv.durationMinutes)+' / '+lv.durationRounds+' tur'),line('Odnowienie','0 / '+lv.cooldownRounds+' tur'),line('Obrażenia zwrotne','Każde kolejne użycie w walce mnoży korzyści oraz koszty użycia x'+fmt(lv.backlashMultiplier)));
  const status=mk('div','tech-status');status.setAttribute('role','status');
  const use=mk('button','tech-use',t.active?'Wyłącz':'Użyj');use.type='button';
@@ -2339,7 +2342,9 @@ function renderLayout(){
   head.append(mk('h3','',t.name),mk('span','tech-level','Poziom '+t.level+'/5'));
   const rounds=t.cooldownRounds??13;
   const description=t.description??techniqueDescriptions[t.id];if(description){const d=mk('div','tech-line tech-desc');d.append(mk('span','','Opis'),mk('p','',description));info.append(d);}
-  info.append(line('Koszt użycia techniki',t.costKiPct?String(t.costKiPct).replace('.',',')+'% maks. KI':displayNumber(t.cost)+' pkt KI (Many)'),...(t.shots?[line('Liczba laserów KI',String(t.shots))]:[]),line('Obrażenia techniki (bazowe)',displayNumber(t.baseDamage)+' pkt'),line('Odnowienie',displayNumber(t.cooldownMs/1000)+' s / '+rounds+' tur'),line(t.shots?'Obrażenia pierwszego lasera':'Obrażenia techniki',t.effectiveDamage==null?'—':displayNumber(t.effectiveDamage)+' pkt'));
+  info.append(line('Koszt użycia techniki',t.costKiPct?String(t.costKiPct).replace('.',',')+'% maks. KI':displayNumber(t.cost)+' pkt KI (Many)'),...(t.shots?[line('Liczba laserów KI',String(t.shots))]:[]),line('Obrażenia techniki (bazowe)',displayNumber(t.baseDamage)+' pkt'),line('Odnowienie',displayNumber(t.cooldownMs/1000)+' s / '+rounds+' tur'),line(t.shots?'Obrażenia pierwszego lasera':'Obrażenia techniki',t.baseDamage===0&&t.effects?'bez ciosu':t.effectiveDamage==null?'—':displayNumber(t.effectiveDamage)+' pkt'));
+  for(const text of describeEffects(t.effects)){const [label,...value]=text.split(': ');info.append(line(label,value.join(': ')));}
+  if(Object.keys(t.effects??{}).some(key=>effectDefs[key]?.timed))info.append(line('Czas (tury)',String(t.durationRounds)));
   const status=mk('div','tech-status');status.setAttribute('role','status');
   const button=mk('button','tech-upgrade','Ulepsz');button.type='button';
   if(t.upgrade){
@@ -2359,7 +2364,8 @@ function renderLayout(){
   const list=techniqueCatalog?.character===id()?techniqueCatalog.transformations??[]:[];
   passive.hidden=!list.length;passive.replaceChildren(...list.map(t=>transformationCard(t,knownParticles,unsaved)));}
  const formsHost=$('techniquesFormsHost');if(id()&&formsHost.dataset.character!==id()){formsHost.replaceChildren();worldForms.panel(formsHost,id());formsHost.dataset.character=id();}
- const actions=[...techniques.map(t=>({id:'tech:'+t.id,name:t.name})),...skills.map(s=>({id:'skill:'+s.id,name:combatSkillNames[s.id]??s.id}))];
+ // Technika ze Zbieraniem energii to jeden kafel i dwa ruchy.
+ const actions=[...techniques.flatMap(t=>t.effects?.gather?[{id:'gather:'+t.id,name:'Zbieranie: '+t.name,short:'Zbieranie energii',tile:t},{id:'tech:'+t.id,name:t.name,short:'Użycie',tile:t}]:[{id:'tech:'+t.id,name:t.name}]),...skills.map(s=>({id:'skill:'+s.id,name:combatSkillNames[s.id]??s.id}))];
  const lookup=new Map(actions.map(x=>[x.id,x]));
  if(!lookup.has(selectedCombatAction))selectedCombatAction=null;
  function markBlocked(action){
@@ -2381,14 +2387,21 @@ function renderLayout(){
   $('combatFeedback').textContent='Zapisywanie ruchu '+(index+1)+'…';
   void saveCombatMoves(previous);
  }
- for(const [target,prefix] of [['combatTechniqueSources','tech:'],['combatSkillSources','skill:']]){
-  const host=$(target);host.replaceChildren();
-  for(const action of actions.filter(a=>a.id.startsWith(prefix))){
+ for(const [target,skill] of [['combatTechniqueSources',false],['combatSkillSources',true]]){
+  const host=$(target);host.replaceChildren();let tile=null;
+  for(const action of actions.filter(a=>a.id.startsWith('skill:')===skill)){
    const button=document.createElement('button');button.type='button';button.className='dbi-combat-source';button.disabled=dimmed();button.draggable=!dimmed();button.setAttribute('aria-pressed',String(selectedCombatAction===action.id));
-   const img=combatArt(action.id);if(img)button.append(img);const span=document.createElement('span');span.textContent=action.name;button.append(span);
+   const img=action.tile?null:combatArt(action.id);if(img)button.append(img);const span=document.createElement('span');span.textContent=action.short??action.name;button.append(span);
+   if(action.short)button.setAttribute('aria-label',action.tile.name+': '+action.short);
    button.onclick=()=>{selectedCombatAction=selectedCombatAction===action.id?null:action.id;renderLayout();};
    button.ondragstart=e=>{draggedAction=action.id;markBlocked(draggedAction);e.dataTransfer.setData('application/x-dbo-combat',action.id);e.dataTransfer.effectAllowed='copy';};
-   button.ondragend=()=>{draggedAction=null;markBlocked(selectedCombatAction);};host.append(button);
+   button.ondragend=()=>{draggedAction=null;markBlocked(selectedCombatAction);};
+   if(!action.tile){host.append(button);continue;}
+   if(tile?.dataset.technique!==action.tile.id){
+    tile=document.createElement('div');tile.className='dbi-combat-tile';tile.dataset.technique=action.tile.id;
+    const art=combatArt(action.id),name=document.createElement('strong');name.textContent=action.tile.name;if(art)tile.append(art);tile.append(name);host.append(tile);
+   }
+   tile.append(button);
   }
   if(!host.children.length)host.textContent='Brak odblokowanych zdolności.';
  }
