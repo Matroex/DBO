@@ -8,7 +8,7 @@ const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const validId=v=>typeof v==='string'&&uuid.test(v);
 export const tradeable=(id,d)=>!!d&&id!=='kapsula-cc'&&!id.startsWith('quest-')&&!['quest','questitem','fabularny'].includes(String(d.slot).toLowerCase())&&!d.questItem&&d.tradeable!==false;
 // Energie KI są handlowe od jakości epickiej (definicja ma tradeable:false, bo niższych nie wolno).
-const sellable=(id,d,quality)=>d?.slot==='energia-ki'?kiTradeable(quality):tradeable(id,d);
+export const sellable=(id,d,quality)=>d?.slot==='energia-ki'?kiTradeable(quality):tradeable(id,d);
 // Umowa z Handlarzem: prowizja od wystawienia o połowę mniejsza.
 export const contractCommission=async(c,characterId,bps)=>await hasEffect(c,characterId,'umowa-handlarza')?Math.floor(bps/2):bps;
 export async function changeMarket(pool,accountId,characterId,input){
