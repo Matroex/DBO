@@ -33,6 +33,7 @@ const sections=[
  ['Zasady gry',[
   ['Wieża Mocy','coreRulesPanel','power_tower','🗼','Piętra, bossowie, drop i nagrody za progi'],
   ['Techniki walki','techniquePanel',null,'💥','Ataki specjalne i ich ulepszenia'],
+  ['Bonusy form finalnych','coreRulesPanel','form_pool','🌟','Pula bonusów: nazwy, kroki, maks. poziom i ceny'],
   ['Medale','medalPanel',null,'🏅','20 medali: licznik, bonus i 5 stopni'],
   ['Cząsteczki','particlePanel',null,'✨','Nazwy, grafiki i szansa dropu cząsteczek'],
   ['Parametry gry','coreRulesPanel',null,'📊','Wzory, limity, ceny i nagrody (wybierz z listy)'],

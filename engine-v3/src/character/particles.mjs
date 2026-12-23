@@ -31,18 +31,22 @@ export async function addParticles(c,characterId,particleId,amount){
  const add=BigInt(amount);if(add<=0n)return;
  await c.query('INSERT INTO character_particles(character_id,particle_id,amount) VALUES($1,$2,$3) ON CONFLICT(character_id,particle_id) DO UPDATE SET amount=character_particles.amount+EXCLUDED.amount',[characterId,particleId,add.toString()]);
 }
-// Cząsteczki, które postać zbiera: wymagane do ulepszenia posiadanej techniki (albo z unlockedBy).
+// Cząsteczki, które postać zbiera: wymagane do ulepszenia posiadanej techniki, waluta puli jej formy (albo unlockedBy).
 // Kto już ma licznik, zbiera dalej, więc nikomu nic nie znika.
 export async function collectedParticles(c,characterId,revisionId){
  const {rows:techniques}=await c.query('SELECT technique_id FROM character_techniques WHERE character_id=$1',[characterId]);
  const owned=new Set(techniques.map(r=>r.technique_id));
  const {rows:counters}=await c.query('SELECT particle_id FROM character_particles WHERE character_id=$1',[characterId]);
  const ids=new Set(counters.map(r=>r.particle_id));
- for(const t of (await revisionDefinitions(c,revisionId,'technique',[...owned])).values())
+ for(const t of (await revisionDefinitions(c,revisionId,'technique',[...owned])).values()){
+  if(t.poolCurrency)ids.add(t.poolCurrency);
   for(const step of techniqueUpgradeSteps(t))for(const id of Object.keys(step.particles??{}))ids.add(id);
+ }
  for(const def of (await loadParticleDefs(c,revisionId)).values())if(def.unlockedBy&&owned.has(def.unlockedBy))ids.add(def.id);
  return ids;
 }
+// [43a] Bonus puli „Szansa dropu cząsteczek”: względnie podnosi szansę każdego wiersza z cząsteczką.
+export const boostParticleRows=(rows,pct)=>pct&&rows?rows.map(r=>isParticleDrop(r.itemId)?{...r,chancePct:Math.min(100,r.chancePct*(1+pct/100))}:r):rows;
 // Wszystkie zdefiniowane cząsteczki z ilościami postaci (visible = pokazuj na pulpicie i w technikach).
 export async function characterParticles(c,characterId,revisionId){
  const defs=await loadParticleDefs(c,revisionId);

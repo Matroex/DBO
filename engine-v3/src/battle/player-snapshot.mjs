@@ -18,6 +18,7 @@ import {resolveSignBonuses} from '../../dist/domain/signs.js';
 import {statBonus} from '../../dist/domain/turn.js';
 import {medalTotals} from '../character/medals.mjs';
 import {transformationFrom} from '../character/transformation-state.mjs';
+import {validateFormPool,formPoolValues} from '../client/form-pool.mjs';
 import {effectiveInheritance} from '../inventory/lineage.mjs';
 import {loadMarkRules,markStats} from '../inventory/marks.mjs';
 import {storedMarks,takesMarks} from '../client/marks.mjs';
@@ -26,7 +27,8 @@ export async function loadResolvedEquipment(c,characterId,revisionId,scaling,sig
  return resolveEquipment(c,await readCharacterState(c,characterId),revisionId,scaling,signRules,loadout);
 }
 // Cały stan postaci jednym zapytaniem. Niczego nie pamiętamy między rozliczeniami; treść gry bierze content-cache.
-async function readCharacterState(c,characterId){
+// at: chwila, dla której liczy się przemiana (start treningu z kolejki); null = teraz.
+async function readCharacterState(c,characterId,at=null){
  const {rows:[state]}=await c.query(`SELECT c.id,c.level,c.race_id,
  (SELECT json_object_agg(stat_id,value) FROM character_stats WHERE character_id=c.id) AS stats,
  (SELECT json_object_agg(bonus_id,value) FROM character_quest_bonuses WHERE character_id=c.id) AS quest_bonuses,
@@ -38,9 +40,9 @@ async function readCharacterState(c,characterId){
  (SELECT json_agg(title_id) FROM character_titles WHERE character_id=c.id AND active) AS titles,
  (SELECT json_agg(json_build_object('medal_id',medal_id,'tier',tier)) FROM character_medals WHERE character_id=c.id) AS medals,
  (SELECT json_build_object('days',days,'shields',shields,'missed',(now() AT TIME ZONE 'Europe/Warsaw')::date-checked_day-1) FROM character_streaks WHERE character_id=c.id) AS streak,
- (SELECT json_build_object('technique_id',s.technique_id,'active_until',s.active_until,'level',t.level,'race_id',c.race_id) FROM character_transformation_state s JOIN character_techniques t ON t.character_id=s.character_id AND t.technique_id=s.technique_id WHERE s.character_id=c.id AND s.active_until>now()) AS transformation,
+ (SELECT json_build_object('technique_id',s.technique_id,'active_until',s.active_until,'level',t.level,'race_id',c.race_id,'bonuses',(SELECT json_object_agg(b.bonus_id,b.level) FROM character_form_bonuses b WHERE b.character_id=c.id AND b.technique_id=s.technique_id)) FROM character_transformation_state s JOIN character_techniques t ON t.character_id=s.character_id AND t.technique_id=s.technique_id WHERE s.character_id=c.id AND s.active_until>COALESCE($2::timestamptz,now()) AND ($2::timestamptz IS NULL OR s.activated_at<=$2::timestamptz)) AS transformation,
  (SELECT json_agg(json_build_object('technique_id',technique_id,'level',level) ORDER BY technique_id) FROM character_techniques WHERE character_id=c.id) AS techniques
- FROM characters c WHERE c.id=$1`,[characterId]);
+ FROM characters c WHERE c.id=$1`,[characterId,at]);
  return state;
 }
 // Przedmioty, tytuł, medale, seria i sety z już odczytanego stanu postaci.
@@ -107,9 +109,9 @@ export async function loadPlayerSnapshot(c,characterId,revisionId,options){
  return (await loadPlayerState(c,characterId,revisionId,options)).snapshot;
 }
 // Snapshot i wiersze posiadanych technik z tego samego odczytu.
-export async function loadPlayerState(c,characterId,revisionId,{mode='pvm',squad=false}={}){
+export async function loadPlayerState(c,characterId,revisionId,{mode='pvm',squad=false,at=null}={}){
  if(!['pvm','pvp'].includes(mode))throw Error('Invalid snapshot mode');
- const state=await readCharacterState(c,characterId);
+ const state=await readCharacterState(c,characterId,at);
  if(!state)throw Error('Character missing');
  const character={id:state.id,level:state.level,race_id:state.race_id};
  const stats=Object.fromEntries(Object.entries(state.stats??{}).map(([k,v])=>[k,Number(v)]));
@@ -139,6 +141,14 @@ export async function loadPlayerState(c,characterId,revisionId,{mode='pvm',squad
  // [42a] W walkach gildyjnych (squad) też nie.
  const active=mode==='pvm'&&!squad?state.transformation:null;
  const tf=active?transformationFrom(active,(await revisionDefinitions(c,revisionId,'technique',[active.technique_id])).get(active.technique_id)):null;
+ // [43a] Pula bonusów włączonej formy. Forma z pulą nie ma własnego mnożnika: daje go bonus „stats”.
+ let formPool={};
+ if(tf?.poolCurrency){
+  const pool=(await revisionDefinitions(c,revisionId,'combat_rules',['form_pool'])).get('form_pool');
+  if(pool)formPool=formPoolValues(validateFormPool(pool),active.bonuses);
+  tf.statMultiplier=Math.max(1,formPool.stats??1);
+  guild.mobLevel=(guild.mobLevel??0)+(formPool.mobLevel??0);
+ }
  if(tf){const bonus=statBonus(tf.effects,attributes);for(const k of Object.keys(attributes))attributes[k]*=tf.statMultiplier*(1+bonus[k]/100);}
  const attack=pvmAttackRange(a,attributes.strength,(readBonus(stats,['attackValuePct','attackBonusPct','attackPct','attackPowerPct','physicalAttackPct','bonusAttackPct'])??0)+gear('attackValuePct','attackBonusPct','attackPct','attackPowerPct','physicalAttackPct','bonusAttackPct')+gear('pvmAttackPct'),spirit.attack,(readBonus(stats,['attack','physicalAttack','physicalAttackPower','attackPower'])??0)+guild.attack,stats.attackMin??0,stats.attackMax??0,skills.attack,items.map(i=>({flat:readBonus(i,['attack','physicalAttack','physicalAttackPower','attackPower'])??0,min:i.attackMin,max:i.attackMax,range:i.attackRange,planPvm:i.planAttackPvm})));
  const attackFor=strength=>mode==='pvp'?pvpAttack(a,strength,(readBonus(stats,['attackValuePct','attackBonusPct','attackPct','attackPowerPct','physicalAttackPct','bonusAttackPct'])??0)+gear('attackValuePct','attackBonusPct','attackPct','attackPowerPct','physicalAttackPct','bonusAttackPct'),spirit.attack,gear('pvpAttack'),gear('attackMax','attackMin','attack','physicalAttack','physicalAttackPower','attackPower'),gear('attackRange'),gear('planAttackPvp'),skills.attack,guild.attack):null;
@@ -153,5 +163,7 @@ export async function loadPlayerState(c,characterId,revisionId,{mode='pvm',squad
   competitiveAttack:attackFor(2*attributes.strength),armor:armorFor(2*attributes.endurance),
   ...vitalsFor(2*attributes.endurance,2*attributes.ki)
  }:null;
- return {snapshot:{...mode==='pvp'&&{baseHp:v.baseHp+rawEndurance*v.hpPerEndurance,baseKi:v.baseKi+rawKi*v.kiPerKi},...doubled&&{doubled},...tf&&{transformation:tf},orbAttribute:loaded.find(i=>i.orb)?.orb??null,character,attributes,attack,competitiveAttack,stats,armor,questBonuses:{attackSpeedPct:stats.questAttackSpeedPct??0,techniqueDamagePct:stats.questTechniqueDamagePct??0},...vitals,bonuses:combatBonuses([stats],items,skills),skills,spirit,guild,equipment:items},techniques:state.techniques??[]};
+ const bonuses=combatBonuses([stats],items,skills);
+ bonuses.critDamage+=formPool.critDamagePct??0;bonuses.techniqueCritDamage+=formPool.techCritDamagePct??0;
+ return {snapshot:{...Object.keys(formPool).length&&{formPool},...mode==='pvp'&&{baseHp:v.baseHp+rawEndurance*v.hpPerEndurance,baseKi:v.baseKi+rawKi*v.kiPerKi},...doubled&&{doubled},...tf&&{transformation:tf},orbAttribute:loaded.find(i=>i.orb)?.orb??null,character,attributes,attack,competitiveAttack,stats,armor,questBonuses:{attackSpeedPct:stats.questAttackSpeedPct??0,techniqueDamagePct:stats.questTechniqueDamagePct??0},...vitals,bonuses,skills,spirit,guild,equipment:items},techniques:state.techniques??[]};
 }

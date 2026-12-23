@@ -177,6 +177,7 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=n
   particles:id=>request(character(id,'/particles')),
   setTransformation:(id,techniqueId,action)=>post(character(id,'/transformations'),{techniqueId,action}),
   upgradeTechnique:(id,techniqueId,expectedRank,expectedRevisionId)=>post(character(id,'/techniques'),{techniqueId,expectedRank,expectedRevisionId}),
+  buyFormBonus:(id,techniqueId,bonusId,expectedRank,expectedRevisionId)=>post(character(id,'/techniques'),{techniqueId,bonusId,expectedRank,expectedRevisionId}),
   combatLayout:(id,mode)=>request(character(id,'/combat-layout/'+combatMode(mode))),
   saveCombatLayout:(id,mode,moves)=>post(character(id,'/combat-layout/'+combatMode(mode)),{moves}),
   worldSettings:id=>request(character(id,'/world-settings')),

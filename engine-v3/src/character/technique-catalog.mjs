@@ -84,12 +84,14 @@ export function validateTechniqueDefinition(data,id){
  const kind=data.kind===undefined?'active':data.kind;
  if(!['active','transformation'].includes(kind))invalidTechnique('kind','Wybierz typ: Technika bojowa albo Przemiana.');
  if(kind==='transformation'?!transformationForms.some(f=>f.id===data.formId):data.formId!==undefined)invalidTechnique('formId','Wybierz wygląd przemiany.');
+ // [43a] Forma z pulą bonusów: waluta to cząsteczka; mnożnik PvM formy pochodzi wtedy z puli.
+ if(data.poolCurrency!==undefined&&(kind!=='transformation'||typeof data.poolCurrency!=='string'||!/^[a-z0-9-]{1,40}$/.test(data.poolCurrency)))invalidTechnique('poolCurrency','Waluta puli: identyfikator cząsteczki, tylko dla przemiany.');
  if(data.description!==undefined&&(typeof data.description!=='string'||data.description.length>600))invalidTechnique('description','Opis: najwyżej 600 znaków.');
  if(data.races!==undefined&&(!Array.isArray(data.races)||!data.races.length||new Set(data.races).size!==data.races.length||data.races.some(r=>!raceIds.includes(r))))invalidTechnique('races','Zaznacz co najmniej jedną rasę albo „wszystkie”.');
  if(data.singleTarget!==undefined&&typeof data.singleTarget!=='boolean')invalidTechnique('singleTarget','Wybierz, w ilu przeciwników trafia technika na mapie.');
  if(data.kiAttackFactor!==undefined&&!decimal(0,1e6)[0](data.kiAttackFactor))invalidTechnique('kiAttackFactor','Współczynnik KI: liczba 0 lub więcej.');
  const levels=kind==='transformation'?validateTransformationLevels(data.levels):data.levels===undefined?undefined:validateLevels(data.levels,activeFields,new Set([...optionalFields,'cooldownRounds']),{effects:false});
- const optional=Object.fromEntries(['description','races','singleTarget','kiAttackFactor'].filter(k=>data[k]!==undefined).map(k=>[k,data[k]]));
+ const optional=Object.fromEntries(['description','races','singleTarget','kiAttackFactor','poolCurrency'].filter(k=>data[k]!==undefined).map(k=>[k,data[k]]));
  return {id,name:data.name,cost:data.cost,baseDamage:data.baseDamage,cooldownMs,...optional,...(kind==='transformation'?{kind,formId:data.formId}:{}),...(levels===undefined?{}:{levels}),...(cooldownRounds===undefined?{}:{cooldownRounds}),...(upgrades===undefined?{}:{upgrades})};
 }
 // Technika z wartościami poziomu postaci: cost / costKiPct, obrażenia, cooldown, czas, pociski.

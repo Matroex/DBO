@@ -2293,10 +2293,10 @@ function transformationCard(t,knownParticles,unsaved){
  const lv=t.current,fmt=n=>String(n).replace('.',','),span=m=>m%60===0?m/60+'h':m+' min';
  const card=mk('article','tech-card'),art=mk('div','tech-art'),body=mk('div','tech-body'),head=mk('div','tech-head'),cols=mk('div','tech-cols'),info=mk('div','tech-info'),req=mk('div','tech-req');
  art.append(techniqueImage(t));
- head.append(mk('h3','',t.name),mk('span','tech-level','Poziom '+t.level+'/5'));
+ head.append(mk('h3','',t.name));if(!t.pool)head.append(mk('span','tech-level','Poziom '+t.level+'/5'));
  if(t.description){const d=mk('div','tech-line tech-desc');d.append(mk('span','','Opis'),mk('p','',t.description));info.append(d);}
  info.append(line('Koszt użycia techniki',(lv.costKiPct?fmt(lv.costKiPct)+'% maks. KI':displayNumber(lv.costKi)+' KI')+' oraz -'+fmt(lv.costHpPct)+'% aktualnego HP'));
- const effect=mk('div','tech-line');effect.append(mk('strong','','Zwiększenie wszystkich statystyk x'+fmt(lv.statMultiplier)+' / Zwiększa obrażenia o '+fmt(lv.damagePct)+'%'));info.append(effect);
+ const effect=mk('div','tech-line');effect.append(mk('strong','','Zwiększenie wszystkich statystyk x'+fmt(t.pool?formPoolMultiplier(t.pool):lv.statMultiplier)+' / Zwiększa obrażenia o '+fmt(lv.damagePct)+'%'));info.append(effect);
  for(const [label,effects] of [['Efekty PvM',lv.pvmEffects],['Efekty PvP',lv.effects]])if(effects)info.append(line(label,describeEffects(effects).join('; ')));
  info.append(line('Czas trwania techniki',span(lv.durationMinutes)+' / '+lv.durationRounds+' tur'),line('Odnowienie','0 / '+lv.cooldownRounds+' tur'),line('Obrażenia zwrotne','Każde kolejne użycie w walce mnoży korzyści oraz koszty użycia x'+fmt(lv.backlashMultiplier)));
  const status=mk('div','tech-status');status.setAttribute('role','status');
@@ -2313,9 +2313,33 @@ function transformationCard(t,knownParticles,unsaved){
   button.disabled=dimmed()||unsaved||techniqueCatalog?.character!==id()||!techniqueCatalog?.revisionId;
   const reason=({rebirth_required:'Wymagane odrodzenie.',required_level:'Wymagany poziom postaci: '+q.level+'.',required_ki:'Za niska statystyka KI.',required_divine_ki:'Za niska Boska KI.',insufficient_gold:'Za mało złota.',insufficient_particles:'Za mało cząsteczek.'})[q.reason]??'Nie można teraz ulepszyć techniki.';
   button.onclick=()=>{if(!q.available){status.textContent=reason;return;}void run(async()=>{await api.upgradeTechnique(id(),t.id,t.level,techniqueCatalog?.revisionId);await refresh();await loadCombatAndTechniques();void refreshParticles(true);},true);};
- }else{req.append(mk('h4','','Poziom maksymalny'),mk('p','','Osiągnięto poziom 5/5.'));button.disabled=true;}
- const actions=mk('div','tech-actions');actions.append(use,button);req.append(status,actions);
- cols.append(info,req);body.append(head,cols);card.append(art,body);return card;
+ }else if(!t.pool){req.append(mk('h4','','Poziom maksymalny'),mk('p','','Osiągnięto poziom 5/5.'));button.disabled=true;}
+ const actions=mk('div','tech-actions');actions.append(use);if(!t.pool)actions.append(button);req.append(status,actions);
+ cols.append(info,req);body.append(head,cols);if(t.pool)body.append(formPoolPanel(t,knownParticles,unsaved));card.append(art,body);return card;
+}
+const formPoolMultiplier=pool=>{const b=pool.bonuses.find(b=>b.id==='stats');return Math.max(1,Math.round((b?.level??0)*(b?.step??0)*100)/100);};
+// [43a] Pula bonusów formy: poziom, obecna wartość i zakup następnego poziomu z kosztem w walucie formy.
+function formPoolPanel(t,knownParticles,unsaved){
+ const mk=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
+ const pool=t.pool,currency=knownParticles.find(p=>p.id===pool.particleId),name=currency?.name??pool.particleId;
+ const box=mk('section','tech-pool'),head=mk('h4','',pool.name),list=mk('ul');
+ head.append(mk('span','tech-pool-wallet',name+': '+displayNumber(currency?.amount??0)));
+ for(const b of pool.bonuses){
+  const row=mk('li'),value=b.level?'+'+String(Math.round(b.level*b.step*100)/100).replace('.',',')+b.unit:'—';
+  const text=mk('div');text.append(mk('strong','',b.name),mk('small','','Poziom '+b.level+'/'+b.maxLevel+' · '+value));row.append(text);
+  const action=mk('div','tech-pool-buy');
+  if(b.reason==='bonus_unavailable')action.append(mk('small','','Jeszcze niedostępne'));
+  else if(b.cost===null)action.append(mk('small','','Maksymalny poziom'));
+  else{
+   const button=mk('button','tech-upgrade',b.level?'Ulepsz':'Odblokuj');button.type='button';
+   button.disabled=dimmed()||unsaved||b.reason!==null||techniqueCatalog?.character!==id()||!techniqueCatalog?.revisionId;
+   button.setAttribute('aria-label',button.textContent+': '+b.name+', koszt '+b.cost+' '+name);
+   button.onclick=()=>void run(async()=>{await api.buyFormBonus(id(),t.id,b.id,b.level,techniqueCatalog?.revisionId);await refresh();await loadCombatAndTechniques();void refreshParticles(true);},true);
+   action.append(mk('small',b.reason==='insufficient_particles'?'is-missing':'',displayNumber(b.cost)+' × '+name),button);
+  }
+  row.append(action);list.append(row);
+ }
+ box.append(head,list);return box;
 }
 function renderLayout(){
  const loaded=layout?.character===id()&&layout.mode===$('layoutMode').value;

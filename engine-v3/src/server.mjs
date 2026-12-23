@@ -142,6 +142,7 @@ const playerAssets=new Map([
  ['/power-tower.css',['power-tower.css','text/css; charset=utf-8']],
  ['/character-box.mjs',['character-box.mjs','text/javascript; charset=utf-8']],
  ['/storage-panel.mjs',['storage-panel.mjs','text/javascript; charset=utf-8']],
+ ['/form-pool.mjs',['../src/client/form-pool.mjs','text/javascript; charset=utf-8']],
  ['/storage-rules.mjs',['../src/content/storage-rules.mjs','text/javascript; charset=utf-8']],
  ['/marks.mjs',['../src/client/marks.mjs','text/javascript; charset=utf-8']],
  ['/mark-rules.mjs',['../src/content/mark-rules.mjs','text/javascript; charset=utf-8']],

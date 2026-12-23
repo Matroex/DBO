@@ -5,6 +5,8 @@ import {sumEquipment} from '../../dist/domain/equipment-bonuses.js';
 import {techniqueAtLevel,loadOwnedTechniques} from './technique-catalog.mjs';
 import {transformationForms} from './transformations.mjs';
 import {characterParticles} from './particles.mjs';
+import {validateFormPool,formBonusCost,formBonusKinds,unavailableFormBonuses} from '../client/form-pool.mjs';
+import {revisionDefinitions} from '../content/content-cache.mjs';
 import {loadPlayerSnapshot} from '../battle/player-snapshot.mjs';
 import {resolveTechniqueBonuses} from '../battle/technique-bonuses.mjs';
 import {validateTechniqueRules,attackRules,techniqueAttack} from '../../dist/domain/techniques.js';
@@ -16,7 +18,16 @@ export function techniqueUpgradeQuote(technique,hero){
  const reason=typeof step.level!=='number'?'rebirth_required':hero.level<step.level?'required_level':!meetsTechniqueKi(hero.ki,step.kiStat)?'required_ki':!meetsTechniqueKi(hero.divineKi??0,step.divineKi??0)?'required_divine_ki':BigInt(hero.gold)<BigInt(step.gold)?'insufficient_gold':Object.entries(step.particles??{}).some(([id,n])=>BigInt(hero.particles?.[id]??0)<BigInt(n))?'insufficient_particles':null;
  return {...step,available:reason===null,reason};
 }
-export async function techniqueUpgradeService(pool,accountId,characterId,input=null){
+// [43a] Pula formy w widoku: poziom, cena następnego poziomu i powód, dla którego nie można kupić.
+export function formPoolView(pool,technique,levels,particles){
+ const particleId=technique.poolCurrency,amount=particles[particleId]??'0';
+ return {name:pool.name,particleId,bonuses:pool.bonuses.map(b=>{
+  const level=Math.min(b.maxLevel,levels[b.id]??0),cost=level<b.maxLevel?formBonusCost(pool,level+1):null;
+  const reason=unavailableFormBonuses.includes(b.id)?'bonus_unavailable':cost===null?'max_level':BigInt(amount)<BigInt(cost)?'insufficient_particles':null;
+  return {id:b.id,name:b.name,step:b.step,unit:formBonusKinds[b.id],level,maxLevel:b.maxLevel,cost,reason};
+ })};
+}
+export async function techniqueUpgradeService(pool,accountId,characterId,/** @type {any} */input=null){
  const c=await pool.connect();
  try{
   await c.query('BEGIN');
@@ -31,7 +42,26 @@ export async function techniqueUpgradeService(pool,accountId,characterId,input=n
   const {rows:owns}=await c.query('SELECT particle_id,amount::text AS amount FROM character_particles WHERE character_id=$1'+(input?' FOR UPDATE':''),[characterId]);
   const state={level:hero.level,ki:kiStats.ki??0,divineKi:kiStats.divineKi??0,gold:gold?.balance??0,particles:Object.fromEntries(owns.map(r=>[r.particle_id,r.amount]))};
   let owned=await loadOwnedTechniques(c,characterId,revision.id,{all:true});
-  if(input){
+  const formRules=(await revisionDefinitions(c,revision.id,'combat_rules',['form_pool'])).get('form_pool');
+  const formRulesValid=formRules?validateFormPool(formRules):null;
+  const {rows:bought}=await c.query('SELECT technique_id,bonus_id,level FROM character_form_bonuses WHERE character_id=$1',[characterId]);
+  const levelsOf=id=>Object.fromEntries(bought.filter(r=>r.technique_id===id).map(r=>[r.bonus_id,r.level]));
+  if(input?.bonusId){
+   // Zakup bonusu: blokada postaci (wyżej) i porównanie z oczekiwanym poziomem, więc dwa kliknięcia płacą raz.
+   if(input.expectedRevisionId!==revision.id)throw Error('technique_revision_conflict');
+   const technique=owned.find(t=>t.id===input.techniqueId);
+   if(!technique)throw Error('technique_locked');
+   const bonus=technique.poolCurrency&&formRulesValid?formPoolView(formRulesValid,technique,levelsOf(technique.id),state.particles).bonuses.find(b=>b.id===input.bonusId):null;
+   if(!bonus)throw Error('technique_upgrade_unavailable');
+   if(bonus.level!==input.expectedRank)throw Error('technique_rank_conflict');
+   if(bonus.reason)throw Error(bonus.reason==='max_level'?'technique_upgrade_unavailable':bonus.reason);
+   const spent=await c.query('UPDATE character_particles SET amount=amount-$3 WHERE character_id=$1 AND particle_id=$2 AND amount>=$3 RETURNING amount::text AS amount',[characterId,technique.poolCurrency,bonus.cost]);
+   if(spent.rowCount!==1)throw Error('insufficient_particles');
+   state.particles[technique.poolCurrency]=spent.rows[0].amount;
+   await c.query('INSERT INTO character_form_bonuses(character_id,technique_id,bonus_id,level) VALUES($1,$2,$3,$4) ON CONFLICT(character_id,technique_id,bonus_id) DO UPDATE SET level=EXCLUDED.level',[characterId,technique.id,bonus.id,bonus.level+1]);
+   const row=bought.find(r=>r.technique_id===technique.id&&r.bonus_id===bonus.id);
+   if(row)row.level++;else bought.push({technique_id:technique.id,bonus_id:bonus.id,level:1});
+  }else if(input){
    if(input.expectedRevisionId!==revision.id)throw Error('technique_revision_conflict');
    const technique=owned.find(t=>t.id===input.techniqueId);
    if(!technique)throw Error('technique_locked');
@@ -62,7 +92,7 @@ export async function techniqueUpgradeService(pool,accountId,characterId,input=n
   }catch{}
   // Przemiany to techniki pasywne: nie mają układu walki PvM; włącza się je przyciskiem (PvM) albo wstawia w układ PvP.
   const {rows:[active]}=await c.query('SELECT technique_id,active_until FROM character_transformation_state WHERE character_id=$1 AND active_until>now()',[characterId]);
-  const view=t=>({...t,upgrade:techniqueUpgradeQuote(t,state)});
+  const view=t=>({...t,upgrade:techniqueUpgradeQuote(t,state),...(t.poolCurrency&&formRulesValid?{pool:formPoolView(formRulesValid,t,levelsOf(t.id),state.particles)}:{})});
   const formOrder=t=>transformationForms.findIndex(f=>f.id===t.formId);
   const transformations=owned.filter(t=>t.kind==='transformation').sort((a,b)=>formOrder(a)-formOrder(b)).map(t=>({...view(t),active:active?.technique_id===t.id,activeUntil:active?.technique_id===t.id?active.active_until:null}));
   return {revisionId:revision.id,techniques:owned.filter(t=>t.kind!=='transformation').map(t=>({...view(t),effectiveDamage:damageOf(t)})),transformations,particles:await characterParticles(c,characterId,revision.id)};

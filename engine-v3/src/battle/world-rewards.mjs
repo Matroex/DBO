@@ -14,7 +14,7 @@ async function killEffects(c,row,kill){
  const rows=kill.batch?(kill.batch.effects??=await loadEffects(c,row.character_id,kill.at)):await loadEffects(c,row.character_id,kill.at);
  return effectsAt(rows,kill.at);
 }
-import {isParticleDrop,particleIdOf,loadParticleDefs,applyParticleBonus,collectedParticles} from '../character/particles.mjs';
+import {isParticleDrop,particleIdOf,loadParticleDefs,applyParticleBonus,collectedParticles,boostParticleRows} from '../character/particles.mjs';
 import {recordDailyActivity} from '../character/daily-activities.mjs';
 import {recordHunterProgress} from '../character/hunter-progress.mjs';
 import {baseMobId} from '../content/quest-enemy-name.mjs';
@@ -44,8 +44,10 @@ const noLootBonuses={gearPct:0,chipPct:0,spiritPct:0,doublePct:0};
 // Bonusy dropu z mobów jak dropChance w main; te same wartości pokazuje okno „Możliwy drop”.
 export const mobLootBonuses=(equipment,spiritDrop,wishPct=0)=>({...(wishPct?{relativePct:wishPct}:{}),gearPct:sumEquipment(equipment,['dropChancePct']),chipPct:sumEquipment(equipment,['chipDropChancePct']),spiritPct:spiritDrop,doublePct:sumEquipment(equipment,['doubleMobDropChance'])});
 export function playerLootBonuses(p,buff){
- return mobLootBonuses(p.equipment,p.spirit.drop,buff.drop+(buff.premiumDrop??0)+(p.stats.wishDropPct??0)+(p.guild.hq?.dropPct??0));
+ return mobLootBonuses(p.equipment,p.spirit.drop,buff.drop+(buff.premiumDrop??0)+(p.stats.wishDropPct??0)+(p.guild.hq?.dropPct??0)+(p.formPool?.mobDropPct??0));
 }
+// [43a] Tabele łupów z podniesioną szansą cząsteczek (bonus puli włączonej formy).
+const boostTables=(tables,pct)=>pct?Object.fromEntries(Object.entries(tables).map(([k,t])=>[k,t&&{...t,rows:boostParticleRows(t.rows,pct)}])):tables;
 export async function mobSmithDropPct(c,characterId,revisionId,equipment){
  const smith=(await c.query('SELECT experience FROM character_smith_progress WHERE character_id=$1',[characterId])).rows[0];
  return smithProfessionProgress(Number(smith?.experience??0),await loadSmithRules(c,revisionId)).smithDropBonus+sumEquipment(equipment,['smithDropChancePct']);
@@ -104,7 +106,7 @@ async function calculateDungeonKill(c,row,kill,random){
  if(kill.enemy.dungeonCommander&&!kill.enemy.dungeonFinal)return {xp:0n,gold:0n,items:[]};
  const p=await snapshot(c,row,kill.batch),buff=await killEffects(c,row,kill);
  const tables=await revisionDefinitions(c,row.revision_id,'loot_table',['world_dungeon','world_hidden','world_dungeon_completion','world_miniature']);
- const get=id=>{const table=tables.get(id);if(!table)throw Error('Missing loot table '+id);return table;};
+ const get=id=>{const table=tables.get(id);if(!table)throw Error('Missing loot table '+id);return {...table,rows:boostParticleRows(table.rows,p.formPool?.particleDropPct)};};
  let drops;
  if(kill.enemy.dungeonFinal){
   drops=rollLoot(get('world_dungeon_completion').rows,{...noLootBonuses,relativePct:buff.premiumDrop+(p.stats.wishDropPct??0)+(p.guild.hq?.dropPct??0)},random);
@@ -127,17 +129,17 @@ async function calculateTowerKill(c,row,kill,random){
  const bonuses=playerLootBonuses(p,buff);
  let drops;
  if(towerBoss){
-  const rows=range?.boss.length?range.boss:similar?.drops??[];
+  const rows=boostParticleRows(range?.boss.length?range.boss:similar?.drops??[],p.formPool?.particleDropPct);
   drops=rollLoot(rows,{...bonuses,doublePct:p.skills.doubleBossDrop+sumEquipment(p.equipment,['doubleBossRewardsChance'])},random);
   const hidden=tables.hidden&&boostKiParticle(tables.hidden,p);
   if(hidden&&kill.playerLevel>=(hidden.minimumPlayerLevel??100))drops.push(...rollLoot(hidden.rows,{...noLootBonuses,relativePct:buff.premiumDrop+rules.bossHiddenDropBonusPct},random));
  }else{
   const smithBonusPct=await mobSmithDropPct(c,row.character_id,row.revision_id,p.equipment);
-  drops=rollWorldMobLoot(tables.hidden?{...tables,hidden:boostKiParticle(tables.hidden,p)}:tables,{mapId:similar?.mapId??'',name:similar?.name??'',playerLevel:kill.playerLevel,smithBonusPct,bonuses,customRows:range?.mob.length?range.mob:similar?.drops,miniPct:(p.guild.hq?.miniPct??0)+buff.mini+buff.premiumDrop,hiddenPct:buff.premiumDrop},random);
+  drops=rollWorldMobLoot(boostTables(tables.hidden?{...tables,hidden:boostKiParticle(tables.hidden,p)}:tables,p.formPool?.particleDropPct),{mapId:similar?.mapId??'',name:similar?.name??'',playerLevel:kill.playerLevel,smithBonusPct,bonuses,customRows:boostParticleRows(range?.mob.length?range.mob:similar?.drops,p.formPool?.particleDropPct),miniPct:(p.guild.hq?.miniPct??0)+buff.mini+buff.premiumDrop,hiddenPct:buff.premiumDrop},random);
  }
  applyParticleBonus(drops,sumEquipment(p.equipment,['particleDoubleChancePct']),sumEquipment(p.equipment,['particleTripleChancePct']),random);
  const items=await materializeWorldLoot(c,row,drops,kill.at);
- if(towerBoss)await completeTowerFloor(c,{characterId:row.character_id,floor,level:kill.playerLevel,perLevel:rules.zenkaiPerLevel,random});
+ if(towerBoss)await completeTowerFloor(c,{characterId:row.character_id,floor,level:kill.playerLevel,perLevel:rules.zenkaiPerLevel*(1+(p.formPool?.zenkaiPowerPct??0)/100),random});
  return {xp:0n,gold:0n,items};
 }
 // „Szansa na Uśpioną cząstkę” z energii zwiększa szansę tego jednego łupu o tyle procent.
@@ -202,15 +204,16 @@ export async function calculateWorldKill(c,row,kill,random=Math.random){
  const mobLevel=e.level+(boss||inHq?0:p.guild.mobLevel??0);
  const baseXp=boss?bossRewardXp(validateMobXpRules(rules),e.exp,p,gear,random):mobRewardXp(validateMobXpRules(rules),mobLevel,kill.playerLevel,e.variant??1,{guildEducation:p.guild.education,gearExpPct:gear('expBonusPct','experienceBonusPct'),spiritExp:p.spirit.exp,skillMobPct:p.skills.mobExp,gearMobPct:gear('mobExpPct'),skillDoublePct:p.skills.doublePvmExp,gearDoublePct:gear('doublePvmExpPct'),chipDoublePct:gear('chipDoublePvmExpPct')},random);
  // „100% do zdobywanego doświadczenia” z kwatery.
- const xp=baseXp*BigInt(100+(boss?0:buff.xp)+buff.premiumXp+buff.guildXp+(p.guild.hq?.expPct??0))/100n;
+ const xp=baseXp*BigInt(100+(boss?0:buff.xp)+buff.premiumXp+buff.guildXp+(p.guild.hq?.expPct??0)+Math.round(p.formPool?.expPct??0))/100n;
  // Mnożnik „złoto z mobów” tylko dla zwykłych mobów; premie liczą się od obniżonej kwoty.
  const goldBase=boss?e.gold:(e.combat?.gold??e.stats.gold/e.level*mobLevel)*(rules.goldPct??50)/100;
- const goldValue=Math.floor(goldBase*(1+(gear('goldBonusPct','battleGoldBonusPct')+buff.guildGold+20*p.spirit.gold+(boss?0:buff.gold+p.skills.mobGold+gear('mobGoldPct')))/100))+Math.trunc(gear('killGold'));
+ const goldValue=Math.floor(goldBase*(1+(gear('goldBonusPct','battleGoldBonusPct')+buff.guildGold+20*p.spirit.gold+(p.formPool?.goldPct??0)+(boss?0:buff.gold+p.skills.mobGold+gear('mobGoldPct')))/100))+Math.trunc(gear('killGold'));
  if(!Number.isSafeInteger(goldValue)||goldValue<0)throw Error('Invalid world gold');
  const bonuses=playerLootBonuses(p,buff);
  const smithBonusPct=boss?0:await mobSmithDropPct(c,row.character_id,row.revision_id,p.equipment);
  if(tables.hidden)tables.hidden=boostKiParticle(tables.hidden,p);
- const drops=boss?rollLoot(e.drops??[],{...bonuses,doublePct:p.skills.doubleBossDrop+gear('doubleBossRewardsChance')},random):rollWorldMobLoot(inHq?{...tables,particles:undefined}:tables,{mapId:e.mapId,name:e.name,playerLevel:kill.playerLevel,smithBonusPct,bonuses,customRows:e.drops,miniPct:(p.guild.hq?.miniPct??0)+buff.mini+buff.premiumDrop,hiddenPct:buff.premiumDrop},random);
+ const particlePct=p.formPool?.particleDropPct;
+ const drops=boss?rollLoot(boostParticleRows(e.drops??[],particlePct),{...bonuses,doublePct:p.skills.doubleBossDrop+gear('doubleBossRewardsChance')},random):rollWorldMobLoot(boostTables(inHq?{...tables,particles:undefined}:tables,particlePct),{mapId:e.mapId,name:e.name,playerLevel:kill.playerLevel,smithBonusPct,bonuses,customRows:boostParticleRows(e.drops,particlePct),miniPct:(p.guild.hq?.miniPct??0)+buff.mini+buff.premiumDrop,hiddenPct:buff.premiumDrop},random);
  // Postęp questów zmienia się dopiero po rozliczeniu, więc przy wielu zabójstwach czytamy go raz.
  const questDrops=batch?batch.questDrops??=await loadQuestDrops(c,row.character_id,row.revision_id):await loadQuestDrops(c,row.character_id,row.revision_id);
  // Drop z bieżącej walki jest już w kill.pendingLoot, więc druga sztuka nie wypadnie.

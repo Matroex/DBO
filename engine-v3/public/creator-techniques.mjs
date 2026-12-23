@@ -65,8 +65,11 @@ export function createTechniquePanel(ctx){
   const id=field(grid,'Identyfikator (mały, bez spacji; nie zmienisz go później)',input(f.id,v=>f.id=v,{max:128}),'id');id.dataset.fixed=isNew?'':'1';
   field(grid,'Nazwa',input(f.name,v=>f.name=v,{max:200}),'name');
   field(grid,'Typ',select(Object.entries(kindLabels),f.kind,v=>{f.kind=v;f.formId??=ctx.forms()[0]?.id;render();}),'kind');
-  if(f.kind==='transformation')field(grid,'Wygląd postaci',select(ctx.forms().map(x=>[x.id,x.name]),f.formId,v=>f.formId=v),'formId');
-  else{
+  if(f.kind==='transformation'){
+   field(grid,'Wygląd postaci',select(ctx.forms().map(x=>[x.id,x.name]),f.formId,v=>f.formId=v),'formId');
+   field(grid,'Waluta puli bonusów (forma finalna)',select([['','— bez puli —'],...particles().map(p=>[p.id,p.name])],f.poolCurrency,v=>{f.poolCurrency=v;render();}),'poolCurrency');
+   if(f.poolCurrency)s.append(make('p','Forma z pulą nie ma własnego mnożnika PvM: „Mnożnik statystyk” z poziomów jest pomijany (wpisz 1), a mnożnik kupuje gracz w puli.','muted'));
+  }else{
    field(grid,'Trafia na mapie',select([['all','Wszystkich przeciwników'],['one','Jeden cel']],f.singleTarget?'one':'all',v=>f.singleTarget=v==='one'),'singleTarget');
    field(grid,'Współczynnik statystyki KI',input(f.kiAttackFactor,v=>f.kiAttackFactor=v,{type:'number',placeholder:f.id==='dzialo_ki'?'0.5':'z Mechaniki technik'}),'kiAttackFactor');
   }
