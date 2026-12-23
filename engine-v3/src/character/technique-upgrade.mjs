@@ -3,6 +3,7 @@ import {randomUUID} from 'node:crypto';
 import {changeWallet} from '../economy/wallet.mjs';
 import {sumEquipment} from '../../dist/domain/equipment-bonuses.js';
 import {techniqueAtLevel,loadOwnedTechniques} from './technique-catalog.mjs';
+import {transformationForms} from './transformations.mjs';
 import {characterParticles} from './particles.mjs';
 import {loadPlayerSnapshot} from '../battle/player-snapshot.mjs';
 import {resolveTechniqueBonuses} from '../battle/technique-bonuses.mjs';
@@ -62,7 +63,8 @@ export async function techniqueUpgradeService(pool,accountId,characterId,input=n
   // Przemiany to techniki pasywne: nie mają układu walki PvM; włącza się je przyciskiem (PvM) albo wstawia w układ PvP.
   const {rows:[active]}=await c.query('SELECT technique_id,active_until FROM character_transformation_state WHERE character_id=$1 AND active_until>now()',[characterId]);
   const view=t=>({...t,upgrade:techniqueUpgradeQuote(t,state)});
-  const transformations=owned.filter(t=>t.kind==='transformation').map(t=>({...view(t),active:active?.technique_id===t.id,activeUntil:active?.technique_id===t.id?active.active_until:null}));
+  const formOrder=t=>transformationForms.findIndex(f=>f.id===t.formId);
+  const transformations=owned.filter(t=>t.kind==='transformation').sort((a,b)=>formOrder(a)-formOrder(b)).map(t=>({...view(t),active:active?.technique_id===t.id,activeUntil:active?.technique_id===t.id?active.active_until:null}));
   return {revisionId:revision.id,techniques:owned.filter(t=>t.kind!=='transformation').map(t=>({...view(t),effectiveDamage:damageOf(t)})),transformations,particles:await characterParticles(c,characterId,revision.id)};
  }catch(error){await c.query('ROLLBACK');throw error;}finally{c.release();}
 }

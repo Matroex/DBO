@@ -5,6 +5,8 @@ export const transformationForms=Object.freeze([
  {id:'frost1',name:'Forma Demona 1'},{id:'frost2',name:'Forma Demona 2'},{id:'frost3',name:'Forma Demona 3'},
  {id:'frost4',name:'Golden Form'},{id:'frost5',name:'Black Form'},
  {id:'kaioken',name:'Kaioken'},{id:'ssj',name:'Super Saiyan'},{id:'ssj2',name:'Super Saiyan 2'},{id:'ssj3',name:'Super Saiyan 3'},
- {id:'ssj4',name:'Super Saiyan 4'},{id:'ssjb',name:'Super Saiyan Blue'},{id:'ssjb-kaioken',name:'SSJB z Kaiokenem'},
- {id:'ultra-instinct',name:'Ultra Instynkt'},{id:'ultra-ego',name:'Ultra Ego'}
+ {id:'ssj4',name:'Super Saiyan 4'},{id:'ssj-god',name:'SSJ God'},{id:'ssjb',name:'Super Saiyan Blue'},{id:'ssjb-kaioken',name:'SSJB z Kaiokenem'},
+ {id:'ultra-instinct',name:'Ultra Instynkt'},{id:'ultra-ego',name:'Ultra Ego'},
+ {id:'namek-giant',name:'Powiększenie'},{id:'namek-pakt-rasy',name:'Pakt Rasy'},{id:'namek-pakt-krwi',name:'Pakt Krwi'},{id:'namek-pakt-wyniesienia',name:'Pakt Wyniesienia'},
+ {id:'buu-kai',name:'Postać Boga Światów'},{id:'buu-fuzja',name:'Postać Fuzyjna'},{id:'buu-mystic',name:'Postać Mystic'},{id:'buu-pierwotna',name:'Postać Pierwotna'}
 ]);
