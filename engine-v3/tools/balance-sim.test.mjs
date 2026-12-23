@@ -92,3 +92,10 @@ test('formy z pulą bonusów mają w PvM mnożnik statystyk z rozdanej puli',asy
   assert.ok(full.attributes.strength>empty.attributes.strength*30);
  }
 });
+
+test('zmęczenie mnożone co rundę kończy przed limitem walkę, która bez niego jest remisem',async()=>{
+ const f=await loadFighter('wytrzymalosc','saiyan',500),pair=duelPair(f,f,{after:true});
+ const run=async from=>duel((await loadEngines(100,{turnCurve:.25,fatigue:from})).after,pair,1,{maxRounds:30});
+ assert.equal((await run({from:6,pct:100})).outcome,'draw');
+ assert.notEqual((await run({from:10,geo:2})).outcome,'draw');
+});

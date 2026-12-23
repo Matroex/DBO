@@ -56,19 +56,26 @@ async function engineFrom(url){
  const [duel,world]=await Promise.all([load('duel'),load('world-battle')]);
  return {simulateDuel:duel.simulateDuel,advanceWorldBattle:world.advanceWorldBattle};
 }
-// Propozycje nowych zasad, tylko w kopii „po zmianie”. fatigue: od rundy `from` obrażenia ciosów rosną o `pct`% co rundę.
-// turnCurve: wszystkie obrażenia S w jednej turze działają jak S×L/(S+L), L = turnCurve × maks. HP ofiary, więc zbliżają się do L, ale go nie osiągają.
-export async function loadEngines(k=K,{fatigue,turnCurve}={}){
+// Propozycje nowych zasad, tylko w kopii „po zmianie”. fatigue: od rundy `from` obrażenia ciosów rosną o `pct`% co rundę
+// albo (geo) mnożą się co rundę przez `geo`. turnCurve: wszystkie obrażenia S w jednej turze działają jak S×L/(S+L),
+// L = turnCurve × maks. HP ofiary; capGrowth powiększa L od rundy `from`. noHealFrom: od tej rundy nie ma leczenia.
+export async function loadEngines(k=K,{fatigue,turnCurve,capGrowth,noHealFrom}={}){
  const dir=await mkdtemp(join(tmpdir(),'dbo-balance-'));
  await writeFile(join(dir,'package.json'),'{"type":"module"}');
+ const since=from=>'Math.max(0, round - '+Number(from-1)+')';
+ // Ustawiane na początku każdej tury obu postaciom.
+ let reset=turnCurve?' a.turnDamage = d.turnDamage = 0;':'';
+ if(capGrowth)reset+=' a.capMult = d.capMult = 1 + '+Number(capGrowth.pct/100)+' * '+since(capGrowth.from)+';';
+ if(noHealFrom)reset+=' a.healMult = d.healMult = round < '+Number(noHealFrom)+' ? 1 : 0;';
  for(const name of await readdir(fileURLToPath(dist))){
   let code=await readFile(new URL(name,dist),'utf8');
   const mine=patches.filter(p=>p[0]===name);
-  if(turnCurve&&name==='turn.js')mine.push(
-   // Licznik obrażeń tury zeruje się na początku każdej tury.
-   [name,'lastTechniqueRound: { ...target.lastTechniqueRound } };','lastTechniqueRound: { ...target.lastTechniqueRound } };\n    a.turnDamage = d.turnDamage = 0;'],
-   [name,'damage = Math.min(f.hp, damage);','{ const limit = '+Number(turnCurve)+' * (f.maxHp ?? f.hp), soft = x => x * limit / (x + limit || 1), before = f.turnDamage ?? 0; f.turnDamage = before + damage; damage = soft(f.turnDamage) - soft(before); }\n    damage = Math.min(f.hp, damage);']);
-  if(fatigue&&name==='turn.js')mine.push([name,'hurt(d, result.damage *','hurt(d, result.damage * (1 + '+Number(fatigue.pct/100)+' * Math.max(0, round - '+Number(fatigue.from-1)+')) *']);
+  if(name==='turn.js'){
+   if(reset)mine.push([name,'lastTechniqueRound: { ...target.lastTechniqueRound } };','lastTechniqueRound: { ...target.lastTechniqueRound } };\n   '+reset]);
+   if(turnCurve)mine.push([name,'damage = Math.min(f.hp, damage);','{ const limit = '+Number(turnCurve)+' * (f.capMult ?? 1) * (f.maxHp ?? f.hp), soft = x => x * limit / (x + limit || 1), before = f.turnDamage ?? 0; f.turnDamage = before + damage; damage = soft(f.turnDamage) - soft(before); }\n    damage = Math.min(f.hp, damage);']);
+   if(noHealFrom)mine.push([name,'Math.min(amount, ((key','Math.min(amount * (a.healMult ?? 1), ((key']);
+   if(fatigue)mine.push([name,'hurt(d, result.damage *','hurt(d, result.damage * '+(fatigue.geo?'Math.pow('+Number(fatigue.geo)+', '+since(fatigue.from)+')':'(1 + '+Number(fatigue.pct/100)+' * '+since(fatigue.from)+')')+' *']);
+  }
   for(const [,from,to] of mine){
    if(code.split(from).length!==2)throw Error('Krzywa nie pasuje do dist/domain/'+name+': '+from);
    code=code.replace(from,()=>to);

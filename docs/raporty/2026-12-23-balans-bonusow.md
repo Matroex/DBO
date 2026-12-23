@@ -99,6 +99,27 @@ Wygrane / przegrane (%), wszystkie buildy z bonusami.
 
 Reszta procentów to remisy. Na poziomie 500 dziś rasy są do siebie zbliżone; na poziomie 100 już dziś nie (wygrane od 14% do 26%). W pakiecie walki rzadziej kończą się remisem i różnice wychodzą na wierzch: na poziomie 500 wyraźnie prowadzi Nameczanin, na poziomie 100 Nameczanin, Ziemianin i Saiyanin są przed Demonem Mrozu i Majinem. Przyczyny (technika, forma czy efekt formy) symulator nie rozdziela.
 
+## Remisy: co je usuwa (pytanie 3)
+
+**Dlaczego walki dobijają do limitu:** dwie mocne postacie mają pancerz 4–8 razy większy od ataku, więc każdy cios zadaje tylko minimum (10% ataku, ułamek procenta życia). Leczenie i krzywa tury prawie nic tu nie zmieniają.
+
+**Rekomendacja: zmęczenie ×2 co rundę od 10. rundy** (runda 10: ×2, 11: ×4, 12: ×8 i dalej), zamiast „+100% co rundę od 6.”. Limit 30 i krzywa tury 25% bez zmian.
+
+| | Pakiet dotąd | Z rekomendacją |
+|---|---|---|
+| Remisy dwóch „najlepszych” (poziom 500 / 100) | 72% / 100% | 0% / 0% |
+| Remisy dwóch „Wytrzymałości” (500 / 100) | 100% / 70% | 0% / 0% |
+| Krótsze niż 5 rund, jednym ciosem | 0% | 0% |
+| Średnio rund (500 / 100) | 13,3 / 14,4 | 12,5 / 13,9 |
+| „Redukcja” wygrywa (500 / 100) | 79% / 87% | 71% / 87% |
+| Nameczanin wygrywa (500 / 100) | 64% / 58% | 73% / 62% |
+
+**Spełnia cały cel z [46] na obu poziomach**, przy takim odczytaniu: brak walk poniżej 5 rund i jednym ciosem, remisy najwyżej 1% w każdej parze buildów, a „nikt nie do pokonania” znaczy, że każdy build przegrywa co najmniej 20% walk z jakimś innym. **Ceny:** na poziomie 100 „Redukcja” nadal wygrywa 87% wszystkich walk, a Nameczanin zyskuje.
+
+Inne warianty spełniające cały cel: ×2 od 6. (Redukcja słabsza: 64% / 84%, ale Nameczanin 79% / 73%), ×1,5 od 10., „+1000% od 6.”, ×2 od 6. z wyższym minimum obrażeń lub słabszymi redukcjami. Sam wyższy limit, inny próg krzywej tury i wyłączenie leczenia nie wystarczają. Wszystkie warianty: [tabele](2026-12-23-balans-remisy-tabele.md).
+
+Nie sprawdzone: jak często przy ostrym zmęczeniu wygrywa po prostu ten, kto rusza się pierwszy; walki z potworami.
+
 ## Proponowany pakiet
 
 1. **Krzywa suma/(suma+K), K = 100** na tym, co zabiera lub blokuje przeciwnika (ustalone w [46]).
@@ -174,8 +195,8 @@ Pula form daje w walkach z potworami do ×60 statystyk, a wyników z potworami n
 ## Pytania do akceptacji
 
 1. Czy wdrażać **krzywą obrażeń w turze 25%**? Bez niej nie ma „zera zabójstw jednym ciosem” na poziomie 500. Ceną jest mniejsze znaczenie premii ataku. Rekomendacja: tak.
-2. Czy wdrażać **zmęczenie od 6. rundy +100%** i **limit 30 rund**? Rekomendacja: tak.
-3. Dwie „najlepsze” postacie nadal często remisują (72% i 100%). Czy przyjąć to na start, czy najpierw policzyć mocniejsze zmęczenie? Rekomendacja: policzyć przed [46b].
+2. Czy wdrażać **zmęczenie ×2 co rundę od 10. rundy** i **limit 30 rund**? Rekomendacja: tak.
+3. Remisy policzone (sekcja „Remisy”). Czy przyjąć, że przy tym zmęczeniu Nameczanin zyskuje, a „Redukcję” na poziomie 100 i rasy poprawiamy osobnym zadaniem? Rekomendacja: tak.
 4. Czy zmniejszyć **redukcje na przedmiotach** (np. ×0,25) w osobnym zadaniu? Rekomendacja: tak, bo na poziomie 500 wyraźnie zmniejsza to przewagę Redukcji i pomaga Atakowi. Na przewagę na poziomie 100 to prawie nie działa i trzeba tam szukać innego rozwiązania.
 5. Każdy rodzaj (statystyki, obrażenia, przebicie, unik, ogłuszenie) ma **własną krzywą**, nie jedną wspólną pulę. Tak zostawić?
 6. Unik z szybkości i unik z techniki lub formy są liczone **osobno**, nie sumowane. Tak zostawić?

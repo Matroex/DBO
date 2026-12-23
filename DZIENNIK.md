@@ -22,6 +22,12 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-23 — Claude — [46a] Policzone remisy
+- Gałąź i commit: claude/46a-remisy
+- Zrobione: tools/balance-draws.mjs, sekcja o remisach w raporcie i tabele; gra bez zmian.
+- Sprawdzone: npm test.
+- Zostało: decyzja właściciela; nie sprawdzony wpływ kolejności ruchu.
+
 ## 2026-12-23 — Claude — [46a] Poprawki tekstu raportu
 - Gałąź i commit: claude/46a-symulator-balansu-1f6875 (PR 36)
 - Zrobione: cztery uściślenia w raporcie balansu (bez zmian w symulatorze), scalony Enginev3.
