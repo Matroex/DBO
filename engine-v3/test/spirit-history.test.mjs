@@ -12,10 +12,10 @@ test('settlement records advancement once and does not repeat completed jobs',as
   if(sql.startsWith('UPDATE training_jobs'))completed=true;
   return {rows:[]};
  }};
- const result=await settleSpiritJob(c,id,{modifiers:{},random:()=>0});
+ const result=await settleSpiritJob(c,id,{loadModifiers:async()=>({}),random:()=>0});
  assert.equal(result.status,'completed');
  assert.deepEqual(result.advances,[{level:2,bonus:'stats'}]);
- assert.equal(await settleSpiritJob(c,id,{modifiers:{},random:()=>0}),null);
+ assert.equal(await settleSpiritJob(c,id,{loadModifiers:async()=>({}),random:()=>0}),null);
  assert.deepEqual(calls.filter(x=>x.sql.startsWith('INSERT INTO character_spirit_advancements')).map(x=>x.args),[[id,2,'stats']]);
 });
 test('owned spirit status returns durable and imported history',async()=>{

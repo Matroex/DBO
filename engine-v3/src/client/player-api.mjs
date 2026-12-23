@@ -201,6 +201,7 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=n
   climbTick:(id,questId,expectedStep,sessionId,expectedTick,inputs)=>post(character(id,'/quests/climb-tick'),{questId,expectedStep,sessionId,expectedTick,inputs}),
   pickups:id=>request(character(id,'/quests/pickups')),
   pickup:(id,pickupId)=>post(character(id,'/quests/pickup'),{pickupId}),
+  ascension:id=>request(character(id,'/quests/ascension')),
   questUpgradeCandidates:(id,questId,expectedStep)=>post(character(id,'/quests/upgrade-candidates'),{questId,expectedStep}),
   startQuest:(id,questId)=>post(character(id,'/quests/start'),{questId}),
   claimQuest:(id,questId,expectedStep,itemId,choice)=>post(character(id,'/quests/claim'),{questId,expectedStep,...(itemId?{itemId}:{}),...(choice?{choice}:{})}),

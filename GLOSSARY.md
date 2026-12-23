@@ -41,6 +41,12 @@ _Unikać_: technika aktywna
 Technika wzmacniająca postać, z osobnym działaniem w PvM i w PvP.
 _Unikać_: transformacja
 
+**Wyniesienie**:
+Jednorazowe podniesienie wybranej Techniki bojowej na Boską, Zniszczenia albo Smoczą. Postać ma najwyżej jedno naraz.
+
+**Technika boska**:
+Technika bojowa wyniesiona na Boską; jej atak jest boskim atakiem.
+
 **Tura**:
 Jeden ruch postaci. Czas trwania efektu liczy się w turach postaci, której dotyczy.
 

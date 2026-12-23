@@ -29,6 +29,20 @@ Wzór wpisu:
 - Sprawdzone: npm test (w tym test symulatora); zrzut danych powtórzony na czystej bazie, identyczny.
 - Zostało / uwagi dla drugiego: [46b] czeka na akceptację raportu. Zmiana w combat/hit/turn/duel/world-attacks w liniach, które symulator podmienia, wywróci test balance-sim — popraw listę `patches`.
 
+## 2026-12-23 — Claude — [b] Wyniesienie techniki na Boską (Whis)
+- Gałąź i commit: claude/boska-ki-b-wyniesienie (PR do Enginev3).
+- Zrobione: nagroda questa „Wyniesienie technik (Boska)” z oknem wyboru grafikami, jedno wyniesienie na postać, Boska technika w PvM i PvP (procent bazy za punkt Boskiej KI, premie form SSJ God i wyżej, przechodzi przez blok Perfect SSB), dopisek „Boska” i złota ramka, NPC Whis (zaślepka) w kreatorze, pole procentu w „Wyniesienie technik”, słownik.
+- Pliki: engine-v3/migrations/203_technique_ascension.sql, src/character/ascension.mjs, src/content/ascension-rules.mjs, src/content/quest-service.mjs, src/domain/turn.ts, src/domain/world-attacks.ts, public/ascension-picker.mjs, test/ascension*.mjs.
+- Sprawdzone: npm test 875/875, test bazy ascension-db, w przeglądarce okno wyboru, zatwierdzenie, ramka i zapis pola w kreatorze. Walki z Boską techniką nie klikałem w przeglądarce (pokrywają ją testy).
+- Zostało / uwagi: quest u Whisa pisze użytkownik; grafika Whisa do zrobienia (docs/grafiki-do-zrobienia.md). Podgląd obrażeń przy ulepszaniu techniki nie liczy bonusu Boskiej.
+
+## 2026-12-23 — Claude — [45] Nowy wzór na Zenkai Boost
+- Gałąź i commit: claude/45-zenkai-boost-wzor-f6e597 (PR do Enginev3)
+- Zrobione: Zenkai Boost z PvP to `poziom zwycięzcy × 2` (było × 10). Mnożnik ustawia się w kreatorze: Parametry gry → Arena i turnieje → PvP na mapie (`competitive_rules.pvp.zenkaiBoostPerLevel`, migracja 202). Premie, szansa i losowanie bez zmian, zdobytych statystyk nie przeliczamy. Zenkai Power z Wieży Mocy bez zmian.
+- Pliki: engine-v3/src/battle/pvp-map.mjs, src/content/competitive-rules.mjs, public/json-form.mjs, migrations/202_zenkai_boost_multiplier.sql, testy
+- Sprawdzone: npm test 868/868; testy bazy form-bonuses, pvp-war, power-tower, tournament, studio-runtime; w przeglądarce pole w kreatorze, zapis do szkicu i porównanie przed publikacją (sama publikacja i walka w grze nieklikane).
+- Zostało / uwagi dla drugiego: opisy w grze nie podawały starej liczby.
+
 ## 2026-12-23 — Claude — [a] Boska KI jako nagroda z questa
 - Gałąź i commit: claude/boska-ki-a-nagroda-8436be (PR do Enginev3)
 - Zrobione: nowy typ nagrody `divine-ki` („Boska KI”) w obu kreatorach questów, z wyborem rasy; dopisuje punkty do statystyki `divineKi` i tworzy ją, gdy postać jej nie ma.

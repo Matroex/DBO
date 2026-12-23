@@ -6,7 +6,7 @@ import {beginTurn,selfEffects,hitEffects,hurt,tick,absorbStats,tickAbsorbed,hpPr
 const round=(n:number)=>Math.round(n*100000)/100000;
 const roll=(pct:number,random:()=>number)=>{if(!Number.isFinite(pct))throw Error('Invalid chance');if(pct<=0)return false;const n=random();if(!Number.isFinite(n)||n<0||n>=1)throw Error('Invalid random sample');return n*100<Math.min(100,pct);};
 // Pola efektów technik [40c] są te same co w walkach turowych (EffectState). Tury liczy ten, kto ma efekt.
-export interface WorldAttackHero extends Omit<EffectState,'hp'|'ki'> {hp?:number;ki:number;nextWaveAt:number;waveEnabled:boolean;techniqueId?:string;waveDefinition?:{shots?:number;cost:number;baseDamage:number;cooldownMs?:number;singleTarget?:boolean;kiAttackFactor?:number;effects?:Effects;durationRounds?:number}|null;attack:number;attackMax?:number;strength?:number;techniquePvm:number;techniqueKi:number;techniqueIntelligence?:number;techniqueValuePct:number;techniqueDamagePct:number;stunPct:number;bleedPct:number;bossDamagePct:number;turn?:number;charge?:{turns:number;id:string}|undefined;gathered?:Record<string,number>;gatheredAt?:Record<string,number>;passiveId?:string;passiveStarted?:string[]}
+export interface WorldAttackHero extends Omit<EffectState,'hp'|'ki'> {hp?:number;ki:number;nextWaveAt:number;waveEnabled:boolean;techniqueId?:string;waveDefinition?:{shots?:number;cost:number;baseDamage:number;cooldownMs?:number;singleTarget?:boolean;kiAttackFactor?:number;effects?:Effects;durationRounds?:number;divine?:boolean}|null;attack:number;attackMax?:number;strength?:number;techniquePvm:number;techniqueKi:number;techniqueIntelligence?:number;techniqueValuePct:number;techniqueDamagePct:number;stunPct:number;bleedPct:number;bossDamagePct:number;turn?:number;charge?:{turns:number;id:string}|undefined;gathered?:Record<string,number>;gatheredAt?:Record<string,number>;passiveId?:string;passiveStarted?:string[]}
 // Efekty nałożone przez technikę; ogłuszenie i krwawienie z ekwipunku zostają w polach czasowych przeciwnika.
 export interface EnemyEffects {stunTurns:number;bleedTurns:number;bleedDamage:number;weaken?:{pct:number;turns:number}|undefined;absorbed?:Absorbed|undefined}
 export interface WorldAttackEnemy extends BleedingEnemy {intelligence:number;stunResistancePct:number;stunnedUntil:number;max:number;halfStrikeTriggered?:boolean;halfStrikePending?:boolean;fx?:EnemyEffects|undefined;stats?:{ki?:number}}
@@ -51,7 +51,7 @@ export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero
  const support=!!fx&&definition?.baseDamage===0;
  let power=h.attack;
  if(wave&&definition){
-  power=techniqueAttack(attackRules(t,h.techniqueId,definition.kiAttackFactor),definition.baseDamage,h.techniquePvm,h.techniqueKi+(h.absorbed?.ki??0),h.techniqueValuePct,h.techniqueDamagePct)*(1+(h.gathered?.[id]??0)/100);
+  power=techniqueAttack(attackRules(t,h.techniqueId,definition.kiAttackFactor),definition.baseDamage,h.techniquePvm,h.techniqueKi+(h.absorbed?.ki??0),h.techniqueValuePct,h.techniqueDamagePct)*(1+(h.gathered?.[id]??0)/100)*(1+(definition.divine?mine?.divineTechPct?.pct??0:0)/100);
   if(h.gathered?.[id])h.gathered={...h.gathered,[id]:0};
  }
  // World Bossa nie da się ogłuszyć, zamienić w cukierka ani zabrać mu statystyk.

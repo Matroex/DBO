@@ -129,4 +129,4 @@ Silne postacie zabijają moby jednym ciosem. Krzywa tego nie zmienia, bo chodzi 
 
 ## Czego symulator nie liczy
 
-Zestawy przedmiotów, dziedziczenie z przekucia, znaki, symbole, wzmocnienia +5, tytuły, serie, bonusy z questów, wieża mocy zenkai, aktywne ruchy bojowe (ogłuszenie, garda, krwawienie jako ruchy), fasolki w PvM, bossowie światowi i grupowi, lochy, Wieża. Walki z potworami są liczone tylko do pierwszego zabicia, z limitem 600 ciosów.
+Zestawy przedmiotów, dziedziczenie z przekucia, znaki, symbole, wyniesienie techniki na Boską, wzmocnienia +5, tytuły, serie, bonusy z questów, wieża mocy zenkai, aktywne ruchy bojowe (ogłuszenie, garda, krwawienie jako ruchy), fasolki w PvM, bossowie światowi i grupowi, lochy, Wieża. Walki z potworami są liczone tylko do pierwszego zabicia, z limitem 600 ciosów.
