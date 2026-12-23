@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-23 — Claude — [c] Zapomnienie wyniesienia i NPC Starszy Kai
+- Gałąź i commit: claude/boska-ki-c-zapomnienie (PR do Enginev3).
+- Zrobione: przedmiot „Zapomnienie wyniesienia” („Użyj” z potwierdzeniem; bez wyniesienia się nie zużywa), NPC „Starszy Kai” (rola w edytorze mapy, zaślepka), ponowne wyniesienie tym samym oknem co w [b], dopiero po pierwszym wyniesieniu (wiersz w character_ascensions zostaje z pustą techniką).
+- Pliki: engine-v3/migrations/208_forget_ascension.sql, src/character/elder-kai.mjs, src/character/ascension.mjs, src/inventory/usable-items.mjs, public/elder-kai-panel.mjs, test/ascension-db.integration.mjs.
+- Sprawdzone: npm test, test bazy ascension-db, w przeglądarce kreator (postawienie NPC, publikacja), odmowa przed pierwszym wyniesieniem, użycie przedmiotu z potwierdzeniem i bez wyniesienia, wybór techniki u Kaia. Pierwsze wyniesienie i punkty Boskiej KI ustawiłem w jednorazowej bazie SQL-em.
+- Zostało / uwagi: sklep za Zeni ma ofertę w kodzie, więc z kreatora przedmiot da się dodać tylko do handlarzy (złoto), dropu i nagród. tools/generate-editor-placeholders.mjs jest nieaktualny: uruchomiony kasuje ręczne wpisy z public/world-editor-extra.mjs (realmProps, realmNpcs), więc wpis Kaia dodałem ręcznie.
+
 ## 2026-12-23 — Claude — [48] Otwieranie po kilka i menu przedmiotu
 - Gałąź i commit: claude/48-wiele-przedmiotow-menu (PR do Enginev3).
 - Zrobione: menu (prawy klik, na telefonie dotknięcie): Załóż/Zdejmij, Ulepsz, Podgląd, Otwórz 1/5/10, Sprzedaj, Zniszcz. Otwieranie po 5/10 z częściowym wynikiem przy pełnym plecaku lub braku kluczy, okno z grafikami wypadu, niszczenie podanej ilości („Max”), szczątki znaków za każdą sztukę.

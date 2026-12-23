@@ -21,12 +21,14 @@ import {allocateBagCells,bagOccupancy,isTallItem} from '../client/inventory-view
 import {markBagId,markItemId} from '../client/marks.mjs';
 import {rollMarkFromBag} from '../content/mark-rules.mjs';
 import {loadMarkRules} from './marks.mjs';
+import {forgetAscension} from '../character/ascension.mjs';
 import {assertKiRoom} from './ki-energy.mjs';
 import {parseBook,readBook,rewindReads,rewinderId} from '../character/technique-books.mjs';
 // Fasolki (zen-bean-*) się UŻYWA (efekt od razu), skrzynie, sakwy i torebki (kontenery) się OTWIERA.
 export const zenBeans=['zen-bean-red','zen-bean-blue','zen-bean-green','zen-bean-purple'];
 const kiKinds=['ataku','mocy','ducha','mistrzostwa','boga','zniszczenia','demonow','zaswiatow'];
-export const canOpenItem=(id,rules=legacyUsableRules())=>!!parseBook(id)||id===rewinderId||id==='ki-particle'||id===markBagId||Object.hasOwn(packs,id)||Object.hasOwn(boosts,id)||Object.hasOwn(rules.containers,id)||zenBeans.includes(id)||isPremiumItem(id);
+export const forgetItemId='zapomnienie-wyniesienia';
+export const canOpenItem=(id,rules=legacyUsableRules())=>id===forgetItemId||!!parseBook(id)||id===rewinderId||id==='ki-particle'||id===markBagId||Object.hasOwn(packs,id)||Object.hasOwn(boosts,id)||Object.hasOwn(rules.containers,id)||zenBeans.includes(id)||isPremiumItem(id);
 // Przedmioty, z których wypadają inne przedmioty (poza szkatułkami): tylko je otwiera się po kilka.
 export const givesItems=(id,rules)=>id==='ki-particle'||id===markBagId||Object.hasOwn(packs,id)||Object.hasOwn(rules.containers,id);
 export const operationPattern=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -137,8 +139,9 @@ async function openOne(c,{characterId,itemId,roll}){
   }
   const beanColor=item.definition_id.slice('zen-bean-'.length);
   // Czerwona i niebieska fasolka poza walką odnawiają HP i KI postaci, zielona i fioletowa włączają bonus czasowy.
+  // Bez wyniesienia rzuca błąd, więc przedmiot się nie zużywa.
   const book=parseBook(item.definition_id);
-  const effect=book?{book:await readBook(c,{characterId,revisionId,...book,roll})}:item.definition_id===rewinderId?{book:await rewindReads(c,characterId)}:meal?{end:(await queueEffect(c,characterId,fishEffectKey(meal),meal.minutes/60)).toISOString()}:isPremiumItem(item.definition_id)?await usePremiumItem(c,characterId,item.definition_id):boosts[item.definition_id]?await activate(c,characterId,item.definition_id):contents||isTitle?null:['red','blue'].includes(beanColor)?await applyIdleBean(c,{characterId,color:beanColor,revisionId}):await applyManualZen(c,{characterId,color:beanColor,revisionId});
+  const effect=item.definition_id===forgetItemId?(await forgetAscension(c,characterId),{forgot:true}):book?{book:await readBook(c,{characterId,revisionId,...book,roll})}:item.definition_id===rewinderId?{book:await rewindReads(c,characterId)}:meal?{end:(await queueEffect(c,characterId,fishEffectKey(meal),meal.minutes/60)).toISOString()}:isPremiumItem(item.definition_id)?await usePremiumItem(c,characterId,item.definition_id):boosts[item.definition_id]?await activate(c,characterId,item.definition_id):contents||isTitle?null:['red','blue'].includes(beanColor)?await applyIdleBean(c,{characterId,color:beanColor,revisionId}):await applyManualZen(c,{characterId,color:beanColor,revisionId});
   const remaining=BigInt(item.quantity)-1n;
   if(remaining===0n)await c.query('DELETE FROM inventory_items WHERE id=$1',[itemId]);
   else await c.query('UPDATE inventory_items SET quantity=$2 WHERE id=$1',[itemId,remaining.toString()]);

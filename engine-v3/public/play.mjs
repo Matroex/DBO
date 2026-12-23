@@ -4,7 +4,7 @@ import {initOrbPanel} from './orb-panel.mjs';
 import {displayNumber,compactNumber} from './display-number.mjs';
 import {damageKind,freshHits,showEnemyHits,damageSvg,damageMs} from './damage-numbers.mjs';
 import {confirmClick as mustConfirm} from '/confirm-click.mjs';
-// W grze nie pytamy „Na pewno?” (potwierdzenia zostają w kreatorze); mustConfirm tylko przy usunięciu postaci, ogłoszeniu GM do wszystkich i anulowaniu lotu z górnego paska.
+// W grze nie pytamy „Na pewno?” (potwierdzenia zostają w kreatorze); mustConfirm tylko przy usunięciu postaci, ogłoszeniu GM do wszystkich, zapomnieniu wyniesienia i anulowaniu lotu z górnego paska.
 const confirmClick=()=>true;
 import '/world-renderer.mjs';
 import {drawWorldGround,drawWorldScenery,drawWorldMarker,mapBadge,titleBadge,questMarkPosition} from '/world-visual.mjs';
@@ -26,6 +26,7 @@ import {initHunterPanel} from '/hunter-panel.mjs';
 import {initFishingPanel} from '/fishing-panel.mjs';
 import {initStoragePanel,initCapsuleWindow,capsuleItemId,draggedFromStore} from '/storage-panel.mjs';
 import {initMarkPanel} from '/mark-panel.mjs';
+import {initElderKaiPanel} from '/elder-kai-panel.mjs';
 import {isMarkTool,canUseOnItem,markSiphonId} from '/marks.mjs';
 import {h,guildTabView,leaveDialog,leaderName,planetNames,guildArtSpecs} from '/guild-view.mjs';
 import {storyBattleView,tournamentBattle} from '/story-battle-view.mjs';
@@ -175,11 +176,14 @@ const storagePanel=initStoragePanel({api,characterId:id,icon:questItemIcon,cell:
 const markPanel=initMarkPanel({api,characterId:id,icon:questItemIcon,side:$('worldSide'),
  onChange:()=>void refresh().then(render).catch(()=>{}),onQuest:questId=>openWorldQuest(questId),
  onClose:()=>{$('worldInteraction').hidden=Boolean(worldQuestId);if(currentPage==='world')renderWorldPrompt();}});
+const elderKaiPanel=initElderKaiPanel({api,characterId:id,side:$('worldSide'),
+ onChange:()=>void refresh().then(render).catch(()=>{}),onQuest:questId=>openWorldQuest(questId),
+ onClose:()=>{$('worldInteraction').hidden=Boolean(worldQuestId);if(currentPage==='world')renderWorldPrompt();}});
 const capsuleWindow=initCapsuleWindow({api,cell:bagCell,bag:npcBag,host:document.querySelector('.engine-inventory .eq-left'),bagHost:document.querySelector('.engine-inventory .eq-right'),
  run:apply=>inventoryAction(async character=>{await apply(character);return api.inventory(character);},()=>'')});
 const fishingPanel=initFishingPanel({api,characterId:id,page:$('fishingPage'),isVisible:()=>currentPage==='fishing',status:text=>{$('gameStatus').textContent=text;},
  onChange:()=>void refresh().then(render).catch(()=>{})});
-const closeNpcPanels=()=>{traderPanel.close();forgePanel.close();hunterPanel.close();storagePanel.close();markPanel.close();};
+const closeNpcPanels=()=>{traderPanel.close();forgePanel.close();hunterPanel.close();storagePanel.close();markPanel.close();elderKaiPanel.close();};
 // Handlarz, kowal, łowca albo Bulma, zależnie od tego, kim jest NPC.
 function openTrader(npc){
  const marker={...npc,mapId:world.map.id};
@@ -188,7 +192,7 @@ function openTrader(npc){
  const quest=questsInRange(world).find(q=>q.questId===marker.questId);
  closeNpcPanels();
  if(marker.fisher){void fishingPanel.talk();return;}
- void (marker.smithId?forgePanel:marker.hunterId?hunterPanel:marker.keeperId?storagePanel:marker.markTraderId?markPanel:traderPanel).start(marker,{questId:quest?.questId??null});
+ void (marker.smithId?forgePanel:marker.hunterId?hunterPanel:marker.keeperId?storagePanel:marker.markTraderId?markPanel:marker.elderKai?elderKaiPanel:traderPanel).start(marker,{questId:quest?.questId??null});
  $('worldInteraction').hidden=true;renderWorldPrompt();
 }
 function lines(target,values){$(target).replaceChildren(...values.map(value=>{const p=document.createElement('p');p.textContent=value;return p;}));}
@@ -2646,7 +2650,7 @@ function renderWorldPrompt(){
  const at=world?.position;
  fishingPanel.world($('worldFishing'),!!at&&at.mapId===world.map?.id&&(world.map.markers??[]).some(m=>m.kind==='fishing'&&Math.hypot(m.x-at.x,m.y-at.y)<60));
  const interaction=nearbyWorldInteraction(),prompt=$('worldPrompt');
- prompt.hidden=!interaction||Boolean(worldQuestId)||traderPanel.isOpen()||forgePanel.isOpen()||hunterPanel.isOpen()||storagePanel.isOpen()||world?.battle?.status==='running'||!!view?.training||view?.spirit?.session?.status==='active';
+ prompt.hidden=!interaction||Boolean(worldQuestId)||traderPanel.isOpen()||forgePanel.isOpen()||hunterPanel.isOpen()||storagePanel.isOpen()||elderKaiPanel.isOpen()||world?.battle?.status==='running'||!!view?.training||view?.spirit?.session?.status==='active';
  if(!interaction)return;
  const {kind,target}=interaction;
  switch(kind){
@@ -2938,7 +2942,7 @@ function renderWorld(){
  }
  // Jak w main: okno NPC znika po wyjściu z zasięgu.
  if(worldQuestId&&!(worldQuestAnchor=talkAnchor(w,worldQuestAnchor)))setWorldQuest();
- traderPanel.sync(w);forgePanel.sync(w);hunterPanel.sync(w);storagePanel.sync(w);
+ traderPanel.sync(w);forgePanel.sync(w);hunterPanel.sync(w);storagePanel.sync(w);elderKaiPanel.sync(w);
  renderQuestJournal(w);
  $('worldCommands').disabled=$('questCommands').disabled=dimmed()||!w?.available;
  preserveOptions('questId',(w?.catalog??[]).map(q=>[q.id,q.name+(q.started?' · etap '+(q.stepIndex+1):' · nowe')]));
@@ -3460,7 +3464,7 @@ $('worldOverview').addEventListener('click',event=>{
  const pickup=nearbyPickups().find(p=>Math.hypot(p.x-x,p.y-y)<=32);
  if(pickup){$('pickupId').value=pickup.id;if(!$('pickupCollect').disabled)$('pickupCollect').click();return;}
  const hit=m=>Math.hypot(m.x-x,m.y-y)<=40||(!!m.art&&x>=m.x-(m.width??34)/2&&x<=m.x+(m.width??34)/2&&y>=m.y+(m.offsetY??0)-(m.height??49)&&y<=m.y+(m.offsetY??0));
- const trader=(map.markers??[]).filter(m=>m.kind==='npc'&&(m.traderId||m.smithId||m.hunterId||m.keeperId||m.fisher||m.markTraderId)&&hit(m)).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0];
+ const trader=(map.markers??[]).filter(m=>m.kind==='npc'&&(m.traderId||m.smithId||m.hunterId||m.keeperId||m.fisher||m.markTraderId||m.elderKai)&&hit(m)).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0];
  if(trader){openTrader(trader);return;}
  const distanceToQuest=p=>{const mark=questMarkPosition(map,p);return Math.min(Math.hypot(p.x-x,p.y-y),Math.hypot(mark.x-x,mark.y-y));};
  const nearbyQuests=questMapMarkers(world).filter(p=>distanceToQuest(p)<=22).sort((a,b)=>distanceToQuest(a)-distanceToQuest(b));
@@ -3892,9 +3896,10 @@ for(const key of ['item','set','slot'])$(key).onchange=()=>{if(view&&!busy)rende
 $('move').onclick=command(()=>api.move(id(),$('item').value,Number($('bagSlot').value)-1));
 const pendingOpenOps=new Map();
 async function openInventoryItem(item,quantity=1){
+ if(view?.inventory?.items.find(i=>i.id===item)?.definition_id==='zapomnienie-wyniesienia'&&!mustConfirm('Zapomnieć wyniesienie techniki?'))return null;
  const character=id(),key=character+':'+item+':'+quantity,operationId=pendingOpenOps.get(key)??crypto.randomUUID();
  pendingOpenOps.set(key,operationId);
- const result=await api.openItem(character,item,operationId,quantity>1?quantity:undefined).catch(e=>{if(e.message==='not_enough_items'){pendingOpenOps.delete(key);throw Error('w stosie nie ma już tylu sztuk.');}if(e.message==='title_owned')throw Error('masz już ten tytuł.');if(e.message==='chest_key_missing'){pendingOpenOps.delete(key);throw Error('nie masz klucza do tej szkatułki.');}const bookError={technique_owned:'masz już tę technikę.',technique_book_missing:'najpierw przeczytaj Księgę tej techniki.',technique_read_today:'dziś już czytano o tej technice. Wróć jutro.',rewinder_no_limit:'nie ma czego cofać.'}[e.message];if(bookError){pendingOpenOps.delete(key);throw Error(bookError);}if(e.message==='bean_not_needed'){pendingOpenOps.delete(key);throw Error('HP lub KI jest już pełne.');}if(e.message==='no_boss_cooldown'){pendingOpenOps.delete(key);throw Error('żaden boss nie ma teraz odliczania.');}if(e.message==='zen_battle_active'){pendingOpenOps.delete(key);throw Error('podczas walki używaj fasolek z paska walki.');}throw e;});
+ const result=await api.openItem(character,item,operationId,quantity>1?quantity:undefined).catch(e=>{if(e.message==='not_enough_items'){pendingOpenOps.delete(key);throw Error('w stosie nie ma już tylu sztuk.');}if(e.message==='title_owned')throw Error('masz już ten tytuł.');if(e.message==='chest_key_missing'){pendingOpenOps.delete(key);throw Error('nie masz klucza do tej szkatułki.');}const bookError={technique_owned:'masz już tę technikę.',technique_book_missing:'najpierw przeczytaj Księgę tej techniki.',technique_read_today:'dziś już czytano o tej technice. Wróć jutro.',rewinder_no_limit:'nie ma czego cofać.'}[e.message];if(bookError){pendingOpenOps.delete(key);throw Error(bookError);}if(e.message==='ascension_missing'){pendingOpenOps.delete(key);throw Error('nie masz wyniesionej techniki.');}if(e.message==='bean_not_needed'){pendingOpenOps.delete(key);throw Error('HP lub KI jest już pełne.');}if(e.message==='no_boss_cooldown'){pendingOpenOps.delete(key);throw Error('żaden boss nie ma teraz odliczania.');}if(e.message==='zen_battle_active'){pendingOpenOps.delete(key);throw Error('podczas walki używaj fasolek z paska walki.');}throw e;});
  pendingOpenOps.delete(key);
  return result;
 }
@@ -3920,6 +3925,7 @@ function openReceiptMessage(receipt,row,items=view?.inventory?.items??[]){
  if(book?.type==='unlock')return 'Poznano technikę „'+book.name+'”. Jest zablokowana, czytaj Księgi rozwoju.';
  if(book)return (book.success?'Udane czytanie':'Nieudane czytanie, postęp bez zmian')+': '+book.name+' '+book.successes+'/10.'+(book.unlocked?' Technika odblokowana!':'');
  if(receipt.title)return 'Odblokowano tytuł „'+receipt.title+'”. Wybierzesz go w Postać → Ustawienia.';
+ if(receipt.effect?.forgot)return 'Wyniesienie zapomniane. Starszy Kai może wynieść technikę na nowo.';
  if(receipt.effect?.color==='red')return 'Czerwona fasolka: HP '+displayNumber(Math.round(receipt.effect.hp))+' / '+displayNumber(Math.round(receipt.effect.maxHp))+'.';
  if(receipt.effect?.color==='blue')return 'Niebieska fasolka: KI '+displayNumber(Math.round(receipt.effect.ki))+' / '+displayNumber(Math.round(receipt.effect.maxKi))+'.';
  if(receipt.requested)return openedNote(receipt)+' '+openReceiptMessage({rewards:receipt.rewards},{},items);
