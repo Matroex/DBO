@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-23 — Claude — [46a] Poprawki symulatora po przeglądzie, raport od nowa
+- Gałąź i commit: claude/46a-symulator-balansu-1f6875 (PR 36)
+- Zrobione: przedmioty PvM w eksporcie i w walkach z potworami, osobna rewizja na zestaw mnożników, krzywa tylko na ogłuszeniu (nie na krwawieniu), 6 bonusów na energię, pełne zwoje, punkty umiejętności według poziomu, układ walki z odnowieniami, „jednym ciosem” po uniku, maxSums przez scaleItem.
+- Pliki: engine-v3/tools/balance-{sim,export}.mjs, balance-sim.test.mjs, balance-content.json, docs/raporty/2026-12-23-balans-bonusow.md
+- Sprawdzone: npm test; pełny przebieg symulatora.
+- Zostało / uwagi dla drugiego: pakiet nie spełnia całego celu (remisy dwóch najlepszych, przewaga Redukcji na poziomie 100); raport czeka na akceptację.
+
 ## 2026-12-23 — Claude — [46a] Symulator walk i raport balansu bonusów
 - Gałąź i commit: claude/46a-symulator-balansu-1f6875 (PR do Enginev3)
 - Zrobione: symulator PvP i PvM na prawdziwych funkcjach walki, „po zmianie” liczone na tymczasowej kopii dist/domain z krzywą; raport [balans bonusów](docs/raporty/2026-12-23-balans-bonusow.md). Gra bez zmian.
