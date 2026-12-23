@@ -71,7 +71,7 @@ export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero
  };
  for(const e of targets){
   if(e.hp<=0)continue;
-  let landed=false,dealt=0,bonus=1;
+  let landed=false,dealt=0,bonus=1+(fx?.boost?.pct??0)/100;
   for(const x of [fx?.execute,mine?.execute])if(x&&e.hp<e.max*x.belowHpPct/100)bonus*=1+x.bonusPct/100;
   const pierce=Math.max(fx?.pierce?.pct??0,mine?.pierce?.pct??0);
   if(support)results.push({damage:0,critical:false,dodged:false,actual:0,defeated:false,target:e});

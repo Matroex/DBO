@@ -44,7 +44,7 @@ export interface Effects {
  pierce?:{pct:number};execute?:{belowHpPct:number;bonusPct:number};gather?:{bonusPct:number;cooldownRounds:number};
  stun?:{chancePct:number;rounds?:number};bleed?:{damagePct:number;rounds?:number};
  counter?:{returnPct:number;rounds?:number};candy?:{weakenPct:number;chancePct?:number;rounds?:number};
- crit?:{chancePct:number;multiplier:number};unavoidable?:object;hpCost?:{pct:number};absorb?:{pct:number;rounds:number};seriesBonus?:{pct:number};
+ crit?:{chancePct:number;multiplier:number};unavoidable?:object;hpCost?:{pct:number};absorb?:{pct:number;rounds:number};seriesBonus?:{pct:number};boost?:{pct:number};
 }
 interface Timed {pct:number;turns:number}
 // [41a] Wchłonięcie: tyle statystyk użytkownik ma więcej, a przeciwnik mniej, przez turns tur użytkownika.
@@ -197,6 +197,7 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  const shot=basicExtra?undefined:tech;
  let attack=(shot?techniqueAttack(attackRules(t,shot.id,shot.kiAttackFactor),shot.baseDamage,mode==='pvp'?a.techniquePvp:a.techniquePvm,net(a.kiStat,'ki',a,d),a.techniqueValuePct,a.techniqueDamagePct)*gathered:net(a.attack,'attack',a,d))*(1+(buffActive?(a.buffPct??0):0)/100)*(1-weakened/100);
  for(const e of [shot&&fx?.execute,mine?.execute])if(e&&d.hp<(d.maxHp??d.hp)*e.belowHpPct/100)attack*=1+e.bonusPct/100;
+ if(shot)attack*=1+(fx?.boost?.pct??0)/100;
  const pierce=Math.max(shot?fx?.pierce?.pct??0:0,mine?.pierce?.pct??0);
  const volley=shot?.id==='dzialo_ki';
  const factors=strikeFactors(shot?shot.shots:mine?.series?.shots,shot?fx?.seriesBonus?.pct:mine?.seriesBonus?.pct,volley);

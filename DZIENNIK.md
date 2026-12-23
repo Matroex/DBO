@@ -22,6 +22,12 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-23 — Claude: [41b] 29 technik bojowych dla 5 ras
+- Gałąź i commit: claude/41b-techniki-ras, PR do Enginev3 z `[41b]` w tytule
+- Zrobione: migracja 197 dodaje 29 technik z taska [41] (rasy, 5 poziomów, wymagania, opisy). Istniejące identyfikatory pomija.
+- Pliki: engine-v3/migrations/197_race_battle_techniques.sql, test/race-techniques-db.integration.mjs, .github/workflows/engine-v3-db.yml
+- Sprawdzone: `npm test`; testy bazy technik i grupa walk z CI; w przeglądarce kreator (29 zapisanych bez zmian), arena i Wieża Mocy na technikach Ziemianina.
+- Zostało / uwagi dla drugiego: Sterowana Kula: premia +0/10/20/30/40% to nowy efekt `boost` (od całego ataku, walka turowa i mapa). Cukierkowy Laser to ogłuszenie na 2 tury (efekt `candy` nie ma szansy ani 2 tur).
 ## 2026-12-23 — Claude: [42b] statystyka Boska KI
 - Gałąź i commit: claude/42b-boska-ki-e0c291, PR do Enginev3
 - Zrobione: statystyka `divineKi` (tabela `character_stats`, bez migracji). Ustawia ją GM w „Edycja statystyk”. Przy braku lub 0 nie ma jej w statystykach, profilu, Skrzyni Postaci ani w odpowiedziach API poza narzędziami GM. Ulepszenia technik mają opcjonalny próg `divineKi` (nie zużywa się), także w kreatorze. Wpis w GLOSSARY.md. Zdobywania nie ma.
