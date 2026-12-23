@@ -25,9 +25,16 @@ Wzór wpisu:
 ## 2026-12-23 — Claude — [H8] [M43] [L2] lekkie liczniki czatu i poczty
 - Gałąź i commit: claude/h8-chat-mail-counters-528c1e (z Enginev3), commit z tym wpisem
 - Zrobione: GET `…/chat/unread` (liczby cudzych wiadomości, do 100 na kanał) i `…/mail/counts` (listy, znajomi, gildia) zamiast pobierania historii czatu i trzech list; indeks `chat_messages(created_at)`.
-- Pliki: engine-v3/{src/character/{chat,mail,mail-http}.mjs,src/client/player-api.mjs,public/{chat,hud}.mjs,migrations/208_chat_created_at_index.sql}
+- Pliki: engine-v3/{src/character/{chat,mail,mail-http}.mjs,src/client/player-api.mjs,public/{chat,hud}.mjs,migrations/209_chat_created_at_index.sql}
 - Sprawdzone: npm test, test/{chat,mail}-db.integration.mjs, przeglądarka na dwóch kontach, pomiar żądań w PR.
 - Zostało / uwagi: odświeżanie otwartego czatu co 4 s to osobne [M42].
+
+## 2026-12-23 — Claude — [c] Zapomnienie wyniesienia i NPC Starszy Kai
+- Gałąź i commit: claude/boska-ki-c-zapomnienie (PR do Enginev3).
+- Zrobione: przedmiot „Zapomnienie wyniesienia” („Użyj” z potwierdzeniem; bez wyniesienia się nie zużywa), NPC „Starszy Kai” (rola w edytorze mapy, zaślepka), ponowne wyniesienie tym samym oknem co w [b], dopiero po pierwszym wyniesieniu (wiersz w character_ascensions zostaje z pustą techniką).
+- Pliki: engine-v3/migrations/208_forget_ascension.sql, src/character/elder-kai.mjs, src/character/ascension.mjs, src/inventory/usable-items.mjs, public/elder-kai-panel.mjs, test/ascension-db.integration.mjs.
+- Sprawdzone: npm test, test bazy ascension-db, w przeglądarce kreator (postawienie NPC, publikacja), odmowa przed pierwszym wyniesieniem, użycie przedmiotu z potwierdzeniem i bez wyniesienia, wybór techniki u Kaia. Pierwsze wyniesienie i punkty Boskiej KI ustawiłem w jednorazowej bazie SQL-em.
+- Zostało / uwagi: sklep za Zeni ma ofertę w kodzie, więc z kreatora przedmiot da się dodać tylko do handlarzy (złoto), dropu i nagród. tools/generate-editor-placeholders.mjs jest nieaktualny: uruchomiony kasuje ręczne wpisy z public/world-editor-extra.mjs (realmProps, realmNpcs), więc wpis Kaia dodałem ręcznie.
 
 ## 2026-12-23 — Claude — [48] Otwieranie po kilka i menu przedmiotu
 - Gałąź i commit: claude/48-wiele-przedmiotow-menu (PR do Enginev3).

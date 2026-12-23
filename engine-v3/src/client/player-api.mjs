@@ -58,6 +58,8 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=n
   forgeExchange:(id,smithId,input)=>post(character(id,'/forge/'+encodeURIComponent(smithId)+'/exchange'),input),
   storage:(id,keeperId)=>request(character(id,'/storage/'+encodeURIComponent(keeperId))),
   storageAction:(id,keeperId,action,input)=>post(character(id,'/storage/'+encodeURIComponent(keeperId)+'/'+action),input),
+  elderKai:id=>request(character(id,'/elder-kai/elder-kai')),
+  elderKaiAscend:(id,techniqueId)=>post(character(id,'/elder-kai/elder-kai/ascend'),{techniqueId}),
   markTrader:(id,keeperId)=>request(character(id,'/mark-trader/'+encodeURIComponent(keeperId))),
   markTraderAction:(id,keeperId,action,input)=>post(character(id,'/mark-trader/'+encodeURIComponent(keeperId)+'/'+action),input),
   markItem:(id,input)=>post(character(id,'/inventory'),{action:'mark',...input}),
