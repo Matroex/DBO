@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-23 — Claude — [53a] 31 skrzyń bossów
+- Gałąź i commit: claude/53a-skrzynie-bossow-e4d007 (z Enginev3), commit z tym wpisem
+- Zrobione: 31 przedmiotów `skrzynia-boss-*`, lista `bossChests` w `chest_rules` (bossowie, szansa 100%, pula; bez klucza, pusta pula = nie otwiera się). Drop z bossów mapy, World Bossów i bossów grupowych; kreator w „Szkatułki i klucze”. Przypięte od razu: Szatan Serduszko, Vegeta, Freezer, Komórczak (World Bossy); „Wielki Król Piccolo” i „Buu” zostają do przypięcia ręcznie.
+- Pliki: engine-v3/{migrations/210_boss_chests.sql,src/content/chest-rules.mjs,src/battle/{world-rewards,group-boss}.mjs,public/chest-form.mjs}, assets/items/skrzynia-boss-*.png (zaślepki dla [53b])
+- Sprawdzone: npm test, test/{boss-chests,chests}-db.integration.mjs, kreator i otwarcie pustej skrzyni w przeglądarce na jednorazowej bazie.
+- Zostało / uwagi: [53b] ikony pod tymi samymi nazwami plików. Pule i resztę bossów ustawia właściciel.
+
 ## 2026-12-23 — Claude — [H8] [M43] [L2] lekkie liczniki czatu i poczty
 - Gałąź i commit: claude/h8-chat-mail-counters-528c1e (z Enginev3), commit z tym wpisem
 - Zrobione: GET `…/chat/unread` (liczby cudzych wiadomości, do 100 na kanał) i `…/mail/counts` (listy, znajomi, gildia) zamiast pobierania historii czatu i trzech list; indeks `chat_messages(created_at)`.
