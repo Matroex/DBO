@@ -13,13 +13,14 @@ import {readDashboardMetrics} from '../character/dashboard-metrics.mjs';
 import {itemDefinitionView,itemTooltipView,loadItemViewRules} from './item-view.mjs';
 import {itemCategories} from '../client/item-categories.mjs';
 import {parseBook,rewinderId} from '../character/technique-books.mjs';
+import {loadChestRules} from '../content/chest-rules.mjs';
 import {boxItemId,boxCandidates,packCharacter,openCharacterBox,describeBoxes} from '../character/character-box.mjs';
 
 const uuid='[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
 const id=new RegExp('^'+uuid+'$','i');
 const pathPattern=new RegExp('^/api/v1/characters/('+uuid+')/inventory$','i');
 const errors=new Map([
- ['zen_battle_active','zen_battle_active'],['bean_not_needed','bean_not_needed'],['item_not_usable','item_not_usable'],['technique_owned','technique_owned'],['technique_book_missing','technique_book_missing'],['technique_read_today','technique_read_today'],['rewinder_no_limit','rewinder_no_limit'],['title_owned','title_owned'],['no_boss_cooldown','no_boss_cooldown'],['item_operation_conflict','item_operation_conflict'],['item_reward_unavailable','item_reward_unavailable'],['Item not available','item_unavailable'],['Item not in bag','item_unavailable'],
+ ['zen_battle_active','zen_battle_active'],['bean_not_needed','bean_not_needed'],['item_not_usable','item_not_usable'],['technique_owned','technique_owned'],['technique_book_missing','technique_book_missing'],['technique_read_today','technique_read_today'],['rewinder_no_limit','rewinder_no_limit'],['chest_key_missing','chest_key_missing'],['title_owned','title_owned'],['no_boss_cooldown','no_boss_cooldown'],['item_operation_conflict','item_operation_conflict'],['item_reward_unavailable','item_reward_unavailable'],['Item not available','item_unavailable'],['Item not in bag','item_unavailable'],
  ['Equipment slot empty','slot_empty'],['Equipment slot occupied','slot_occupied'],
  ['Required race','required_race'],['Required level','required_level'],
  ['ki_store_full','ki_store_full'],['ki_socket_taken','ki_socket_taken'],['ki_merge_pair','ki_merge_pair'],['ki_material_missing','ki_material_missing'],['ki_time_full','ki_time_full'],['ki_max_level','ki_max_level'],
@@ -142,13 +143,14 @@ export function inventoryHandler(auth,pool){
    const byId=ids.length?await revisionItems(db,revisionId):new Map();
    const usableRules=ids.length?await revisionContent(db,revisionId,'usable-rules',()=>loadUsableRules(db,revisionId)):null;
    const rules=ids.length?await loadItemViewRules(db,revisionId):{};
+   const chests=new Set(ids.length?(await loadChestRules(db,revisionId))?.chests.map(x=>x.chestId):[]);
    const meals=new Set(ids.length?(await revisionContent(db,revisionId,'fishing-rules',()=>loadFishingRules(db,revisionId))).fish.map(f=>f.friedId):[]);
    const fame=items.some(i=>byId.get(i.definition_id)?.slot==='energia')?Number((await readDashboardMetrics(db,characterId)).fame):0;
    const wornPvp=items.filter(i=>i.equipment_slot?.startsWith('pvp:')).map(i=>i.definition_id);
    for(const item of items){
     const d=byId.get(item.definition_id);
     if(d){
-     const usable=d.slot==='tytul'||item.definition_id===boxItemId||meals.has(item.definition_id)||canOpenItem(item.definition_id,usableRules);
+     const usable=d.slot==='tytul'||item.definition_id===boxItemId||meals.has(item.definition_id)||chests.has(item.definition_id)||canOpenItem(item.definition_id,usableRules);
      item.definition=itemDefinitionView(d,{usable,category:d.category,...meals.has(item.definition_id)&&{food:true},...parseBook(item.definition_id)&&{read:true},...item.definition_id===rewinderId&&{use:true}},item);
      const description=shopTooltip(item.definition_id)??item.definition.description;
      item.definition.description=[description,(isBound(item.attributes)||item.definition_id===titleId)?'Przypisano do postaci.':''].filter(Boolean).join(' ');

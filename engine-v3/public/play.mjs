@@ -3383,7 +3383,7 @@ function renderWorldOverview(){
   const who=player?view?.profile:point;
   if(who?.name){
    const form=player?worldForms.activeId():'';
-   const labelY=point.y-(form==='beast'?60:form==='mystic'?48:40);
+   const labelY=point.y-(form==='beast'||form==='namek-giant'?60:form==='mystic'||form==='namek-pakt-smoka'?48:40);
    mapBadge(ctx,who.name,point.x,labelY,{gm:Boolean(who.gm),time});
    const title=who.title;if(title)titleBadge(ctx,title,player?who.title_color:who.titleColor,point.x,labelY-16);
   }
@@ -3419,7 +3419,7 @@ setInterval(()=>{
  const map=world?.map,now=performance.now();
  if(currentPage!=='world'||!map||document.hidden)return;
  const otherAnimation=worldWalkUntil>0||pvpFloat||worldForms.active()||world.pickups?.length||map.terrain||map.scenery?.some(p=>p.effect);
- if(!portalInView(map)&&(!otherAnimation||now-lastWorldAnimation<120))return;
+ if(!portalInView(map)&&!worldForms.needsFastFrame(now)&&(!otherAnimation||now-lastWorldAnimation<120))return;
  lastWorldAnimation=now;
  renderWorldOverview();
  if(now>=worldWalkUntil)worldWalkUntil=0;
@@ -3866,7 +3866,7 @@ const pendingOpenOps=new Map();
 async function openInventoryItem(item){
  const character=id(),key=character+':'+item,operationId=pendingOpenOps.get(key)??crypto.randomUUID();
  pendingOpenOps.set(key,operationId);
- const result=await api.openItem(character,item,operationId).catch(e=>{if(e.message==='title_owned')throw Error('masz już ten tytuł.');const bookError={technique_owned:'masz już tę technikę.',technique_book_missing:'najpierw przeczytaj Księgę tej techniki.',technique_read_today:'dziś już czytano o tej technice. Wróć jutro.',rewinder_no_limit:'nie ma czego cofać.'}[e.message];if(bookError){pendingOpenOps.delete(key);throw Error(bookError);}if(e.message==='bean_not_needed'){pendingOpenOps.delete(key);throw Error('HP lub KI jest już pełne.');}if(e.message==='no_boss_cooldown'){pendingOpenOps.delete(key);throw Error('żaden boss nie ma teraz odliczania.');}if(e.message==='zen_battle_active'){pendingOpenOps.delete(key);throw Error('podczas walki używaj fasolek z paska walki.');}throw e;});
+ const result=await api.openItem(character,item,operationId).catch(e=>{if(e.message==='title_owned')throw Error('masz już ten tytuł.');if(e.message==='chest_key_missing'){pendingOpenOps.delete(key);throw Error('nie masz klucza do tej szkatułki.');}const bookError={technique_owned:'masz już tę technikę.',technique_book_missing:'najpierw przeczytaj Księgę tej techniki.',technique_read_today:'dziś już czytano o tej technice. Wróć jutro.',rewinder_no_limit:'nie ma czego cofać.'}[e.message];if(bookError){pendingOpenOps.delete(key);throw Error(bookError);}if(e.message==='bean_not_needed'){pendingOpenOps.delete(key);throw Error('HP lub KI jest już pełne.');}if(e.message==='no_boss_cooldown'){pendingOpenOps.delete(key);throw Error('żaden boss nie ma teraz odliczania.');}if(e.message==='zen_battle_active'){pendingOpenOps.delete(key);throw Error('podczas walki używaj fasolek z paska walki.');}throw e;});
  pendingOpenOps.delete(key);
  return result;
 }
