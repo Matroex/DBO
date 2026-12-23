@@ -131,7 +131,7 @@ export class StudioPublication{
    if(!restore&&target.parent_revision_id!==base.id)throw Error('content_revision_conflict');
    // Refuse publication while any audited gameplay table
    // is being modified. NOWAIT avoids deadlocks with character-first transactions.
-   await c.query("LOCK TABLE active_world_battles, daily_activity_day_rules, character_daily_activities, character_mail, character_map_pickup_claims, character_quest_progress, character_techniques, characters, craft_attempts, inventory_items, market_offers, stored_items, tournaments IN SHARE MODE NOWAIT");
+   await c.query("LOCK TABLE active_world_battles, daily_activity_day_rules, character_daily_activities, character_mail, character_map_pickup_claims, character_quest_progress, character_technique_books, character_techniques, characters, craft_attempts, inventory_items, market_offers, stored_items, tournaments IN SHARE MODE NOWAIT");
    let rows=await readDefinitions(c,revisionId);const maps=await loadMaps(c);
    if(fingerprint(revisionId,rows,maps)!==expectedFingerprint)throw Error('content_review_conflict');
    let activatedId=revisionId,kept=[];

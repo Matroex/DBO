@@ -1,4 +1,5 @@
 import {streak} from './streak.mjs';
+import {previewName} from './technique-books.mjs';
 import {parseFishEffect} from '../content/fishing-rules.mjs';
 import {guildBoostId,guildBoost,queueEffect} from './premium-effects.mjs';
 export const titleId='kolekcjoner-gwiazd',shieldId='tarcza-serii';
@@ -50,7 +51,7 @@ export async function shopState(c,id,day,rules){
   const contents=packs[key]??rules.containers[key]??[];
   const open=key==='senzu-bean-bag'?'Otwórz torebkę w ekwipunku, aby otrzymać fasolki.':'Otwórz w ekwipunku, aby otrzymać zawartość.';
   const description=key==='smocze-zyczenie'?'Przeciągnij na przedmiot PvP, aby ochronić go przed spaleniem podczas ulepszania.':key==='sakiewka-pylu'?shopTooltip(key):boosts[key]?boosts[key][3]+' · '+boosts[key][0]+' godz.':key===titleId?'Odblokuj w plecaku. Ustawiony tytuł daje +50% szybkości ruchu.':key===shieldId?'Automatycznie chroni serię przez jeden opuszczony dzień.':contents.length?open:'';
-  return {key,name:defs.get(key)?.name??key,image:defs.get(key)?.image??(key==='smocze-zyczenie'?'assets/items/smocze-zyczenie.png':null),price:key==='senzu-bean-bag'?rules.shop.price:price,period,limit,remaining:limit?Math.max(0,limit-used):null,description,contents:contents.map(x=>({name:defs.get(x.itemId)?.name??x.itemId,image:defs.get(x.itemId)?.image??null,quantity:x.quantity})),available:defs.has(key)&&contents.every(x=>defs.has(x.itemId))};
+  return {key,name:defs.get(key)?.name??key,image:defs.get(key)?.image??(key==='smocze-zyczenie'?'assets/items/smocze-zyczenie.png':null),price:key==='senzu-bean-bag'?rules.shop.price:price,period,limit,remaining:limit?Math.max(0,limit-used):null,description,contents:contents.map(x=>({name:previewName(x.itemId,defs.get(x.itemId)?.name??x.itemId),image:defs.get(x.itemId)?.image??null,quantity:x.quantity})),available:defs.has(key)&&contents.every(x=>defs.has(x.itemId))};
  });
  const effects=await loadEffects(c,id);
  return {offers,streak:state,effects:effects.filter(e=>Object.hasOwn(boosts,e.item_id)).map(e=>({name:defs.get(e.item_id)?.name,end:e.ends_at}))};

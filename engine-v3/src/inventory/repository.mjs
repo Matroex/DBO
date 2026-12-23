@@ -87,7 +87,7 @@ export async function destroyBagItem(c,{characterId,itemId,quantity=1,expected})
   if(take===has)await c.query('DELETE FROM inventory_items WHERE id=$1',[row.id]);
   else await c.query('UPDATE inventory_items SET quantity=$2 WHERE id=$1',[row.id,(has-take).toString()]);
  }
- return item;
+ return {...item,destroyed:Number(quantity)};
 }
 // Stos jak w głównej wersji: identyczne sztuki (przedmiot, jakość, ulepszenie, bonusy) dzielą jedno pole.
 export const stackKey=row=>JSON.stringify([row.definition_id,row.quality_id,row.upgrade_level,row.attributes??{}]);

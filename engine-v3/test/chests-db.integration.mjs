@@ -5,7 +5,7 @@ import {randomUUID} from 'node:crypto';
 import {AuthService} from '../src/auth/service.mjs';
 import {openUsableItem} from '../src/inventory/usable-items.mjs';
 import {inventoryHandler} from '../src/inventory/inventory-http.mjs';
-import {markItemId,markRemnantsId,markRemnantYield} from '../src/client/marks.mjs';
+import {markBagId,markItemId,markRemnantsId,markRemnantYield} from '../src/client/marks.mjs';
 import {calculateWorldKill,createKillBatch} from '../src/battle/world-rewards.mjs';
 import {loadChestRules,validateChestRules} from '../src/content/chest-rules.mjs';
 
@@ -144,5 +144,40 @@ test('opening many and destroying a chosen quantity never exceed the stack',asyn
   assert.equal(clicks.find(r=>r.status===409).body.error,'stack_changed');
   assert.equal(await count(markItemId('zolw',1)),6);
   assert.equal(await count(markRemnantsId),4*markRemnantYield[1]);
+ }finally{await pool.end();}
+});
+
+// [48] po review: odmowa z braku miejsca nie zależy od losu, a udana dziesiątka zużywa dokładnie dziesięć.
+test('random bags check for room before drawing and ten chests open in one go',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ try{
+  const {rows:[rev]}=await pool.query("SELECT id FROM content_revisions WHERE status='published'");
+  const account=await new AuthService(pool).register('room_'+randomUUID().slice(0,8),'test-password');
+  const {rows:[{id}]}=await pool.query("INSERT INTO characters(account_id,name,race_id,slot,level,experience,creation_revision_id) VALUES($1,$2,'saiyan',0,1,0,$3) RETURNING id",[account.id,'Room '+randomUUID().slice(0,8),rev.id]);
+  const handle=inventoryHandler({authenticate:async()=>account},pool);
+  const open=(itemId,quantity)=>handle({method:'POST',headers:{authorization:'Bearer '+'a'.repeat(43),'content-type':'application/json'},async *[Symbol.asyncIterator](){yield Buffer.from(JSON.stringify({action:'open',itemId,quantity,operationId:randomUUID()}));}},'/api/v1/characters/'+id+'/inventory');
+  const give=async(definitionId,quantity,slot)=>(await pool.query("INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,bag_slot) VALUES($1,$2,'common',$3,$4) RETURNING id",[id,definitionId,quantity,slot])).rows[0].id;
+  const count=async pattern=>Number((await pool.query('SELECT coalesce(sum(quantity),0) AS n FROM inventory_items WHERE character_id=$1 AND definition_id LIKE $2',[id,pattern])).rows[0].n);
+  const clear=()=>pool.query('DELETE FROM inventory_items WHERE character_id=$1',[id]);
+
+  const chest=await give('szkatulka-skarbu',10,0);await give('klucz-skarbu',10,1);
+  const chests=(await open(chest,10)).body;
+  assert.deepEqual([chests.receipt.opened,chests.receipt.stopped],[10,undefined]);
+  assert.equal(await count('szkatulka-skarbu'),0);assert.equal(await count('klucz-skarbu'),0);
+
+  // Sakwa znaków: w każdym wolnym polu coś leży, a stos sakw zostaje, więc odmowa za każdym razem.
+  await clear();
+  const bags=await give(markBagId,5,0);
+  await pool.query("INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,bag_slot,attributes) SELECT $1,'malz','common',1,g,jsonb_build_object('n',g) FROM generate_series(1,5999) g",[id]);
+  for(let i=0;i<5;i++)assert.equal((await open(bags,5)).body.error,'inventory_full');
+  assert.equal(await count(markBagId),5);assert.equal(await count('mark-%'),0);
+
+  // Jedna karta energii pełna: cząstka odmawia przy każdej próbie, niezależnie od wylosowanego rodzaju.
+  await clear();
+  const particles=await give('ki-particle',10,0);
+  const {rows:[{quality}]}=await pool.query("SELECT data->'qualityIds'->>0 AS quality FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id='energia-ki-boga'",[rev.id]);
+  await pool.query("INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,attributes) SELECT $1,'energia-ki-boga',$2,1,'{\"bonuses\":[\"raceReduction\"]}'::jsonb FROM generate_series(1,60)",[id,quality]);
+  for(let i=0;i<5;i++)assert.equal((await open(particles,5)).body.error,'ki_store_full');
+  assert.equal(await count('ki-particle'),10);assert.equal(await count('energia-ki-%'),60);
  }finally{await pool.end();}
 });

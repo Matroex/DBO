@@ -27,7 +27,13 @@ Wzór wpisu:
 - Zrobione: menu (prawy klik, na telefonie dotknięcie): Załóż/Zdejmij, Ulepsz, Podgląd, Otwórz 1/5/10, Sprzedaj, Zniszcz. Otwieranie po 5/10 z częściowym wynikiem przy pełnym plecaku lub braku kluczy, okno z grafikami wypadu, niszczenie podanej ilości („Max”), szczątki znaków za każdą sztukę.
 - Pliki: engine-v3/src/inventory/{usable-items,repository,inventory-http,marks}.mjs, src/character/market.mjs, src/client/player-api.mjs, public/{play.mjs,legacy-ui.mjs,play.html,legacy-runtime.css}, test/chests-db.integration.mjs.
 - Sprawdzone: npm test, test:db (skrzynie, przedmioty, znaki, nagrody przypisane, skrzynia postaci, ekwipunek), przeglądarka na jednorazowej bazie (komputer i widok telefonu).
-- Zostało / uwagi: Sakwa znaków przy pełnym plecaku nadal pozwala losować od nowa (stare zachowanie pojedynczego otwarcia, nie ruszane).
+- Po review (7,5/10): scalone z księgami [49]; Sakwa znaków i Uśpiona cząstka sprawdzają miejsce przed losowaniem (plecak / wszystkie karty energii KI), osobny komunikat o pełnej karcie KI; readAction bez wyciszania typów.
+
+## 2026-12-23 — Claude — [49] Księga techniki i Księga rozwoju techniki
+- Gałąź: claude/49-ksiegi-technik-97e441 (PR do Enginev3). Migracja 206.
+- Zrobione: księgi każdej techniki bojowej, czytanie z limitem dziennym na technikę, szanse 90→40% w Kreator → Parametry gry → Księgi technik, Miniaturowy cofacz czasu, zablokowane techniki w oknie Techniki. Technika z ksiąg działa niezależnie od rasy (`character_techniques.from_book`). Księga = przedmiot o ID `ksiega-techniki-<id techniki>` lub `ksiega-rozwoju-<id techniki>`; dla nowej techniki z kreatora trzeba dodać takie przedmioty.
+- Sprawdzone: npm test, testy bazy, przeglądarka na jednorazowej instancji.
+- Zostało: grafiki to zaślepki (podtask ChatGPT). Uwaga: `tools/generate-editor-placeholders.mjs` uruchomiony teraz kasuje ręczne dopiski w `world-editor-extra.mjs` (błąd sprzed tej zmiany).
 
 ## 2026-12-23 — Claude — [47a] Szkatułki i klucze
 - Gałąź i commit: claude/47a-szkatulki-klucze-dc6e79 (z Enginev3), commit z tym wpisem

@@ -42,8 +42,8 @@ export async function publicCharacterProfile(pool,id,{loadMaps}={}){
  const maps=mapId&&loadMaps?await loadMaps():[];
  shown.location=maps.find(m=>m.id===mapId)?.name??null;
  // shortcut: „najsilniejsze” = największe bazowe obrażenia, potem poziom; ulepszenia technik nie są liczone.
- const {rows:known}=await pool.query("SELECT t.technique_id AS id,t.level,d.data,a.kind AS ascension FROM character_techniques t LEFT JOIN character_ascensions a ON a.character_id=t.character_id AND a.technique_id=t.technique_id JOIN content_definitions d ON d.revision_id=$2 AND d.kind='technique' AND d.definition_id=t.technique_id WHERE t.character_id=$1 ORDER BY COALESCE((d.data->>'baseDamage')::numeric,0) DESC,t.level DESC,t.technique_id",[id,revisionId]);
- shown.techniques=known.filter(t=>raceAllowed(t.data,profile.race_id)).slice(0,5).map(t=>({id:t.id,level:t.level,name:t.data.name+(t.ascension==='divine'?' (Boska)':''),formId:t.data.formId,...(t.ascension==='divine'?{divine:true}:{})}));
+ const {rows:known}=await pool.query("SELECT t.technique_id AS id,t.level,t.from_book,d.data,a.kind AS ascension FROM character_techniques t LEFT JOIN character_ascensions a ON a.character_id=t.character_id AND a.technique_id=t.technique_id JOIN content_definitions d ON d.revision_id=$2 AND d.kind='technique' AND d.definition_id=t.technique_id WHERE t.character_id=$1 ORDER BY COALESCE((d.data->>'baseDamage')::numeric,0) DESC,t.level DESC,t.technique_id",[id,revisionId]);
+ shown.techniques=known.filter(t=>t.from_book||raceAllowed(t.data,profile.race_id)).slice(0,5).map(t=>({id:t.id,level:t.level,name:t.data.name+(t.ascension==='divine'?' (Boska)':''),formId:t.data.formId,...(t.ascension==='divine'?{divine:true}:{})}));
  shown.friends=await friendsOf(pool,id);
  const title=await activeTitle(pool,id);
  shown.title=title?.name??null;shown.titleColor=title?.color??null;

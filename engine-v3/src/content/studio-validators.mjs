@@ -13,6 +13,7 @@ import {validateSignBonuses} from '../../dist/domain/signs.js';
 import {validateMarkRules} from './mark-rules.mjs';
 import {validateChestRules} from './chest-rules.mjs';
 import {validateAscensionRules} from './ascension-rules.mjs';
+import {validateTechniqueBookRules} from './technique-book-rules.mjs';
 import {validateItemScalingRules} from '../../dist/domain/item-scaling.js';
 import {validateMovementRules} from '../battle/world-travel-policy.mjs';
 import {validateTravelRules} from './travel-rules.mjs';
@@ -156,6 +157,7 @@ export function validateStudioDefinition(kind,data,definitionId){
  else if(kind==='combat_rules'&&definitionId==='headhunters'){validateHunterRules(data);}
  else if(kind==='combat_rules'&&definitionId==='fishing'){validateFishingRules(data);}
  else if(kind==='combat_rules'&&definitionId==='keepers'){validateStorageRules(data);}
+ else if(kind==='combat_rules'&&definitionId==='technique_books'){validateTechniqueBookRules(data);}
  else if(kind==='combat_rules'&&definitionId==='ascension'){validateAscensionRules(data);}
  else if(kind==='combat_rules'&&definitionId==='mark_rules'){validateMarkRules(data);}
  else if(kind==='combat_rules'&&definitionId==='chest_rules'){validateChestRules(data);}
