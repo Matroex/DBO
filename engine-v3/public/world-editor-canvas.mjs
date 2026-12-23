@@ -130,7 +130,7 @@ export function paintCells(map,indexes,{tile,height=null,erase=false}){
 const finishPaint=(before,after)=>after.terrain?commitTerrain(before,after):dirtyGeometry(after);
 
 // Obramowania: te same zestawy i samoczynne łączenie co w kreatorze z main.
-export const edgeSets=[['forest','Las HD — zwarte drzewa'],['hedge','Żywopłot'],['rock','Kamienie i skały'],['brick','Mur ceglany'],['wood','Płot drewniany'],['desert','Pustkowia — skały piaskowe'],['cliff','Klify górskie'],['snow','Lodowe skały'],['volcano','Wulkaniczne skały'],['namek-rock','Namek — niebieskie skały'],['namek-tree','Namek — turkusowa roślinność'],['army','Baza armii — stalowe mury'],['capsule','Metropolia — panele'],['arena','Arena turniejowa — mur'],['temple','Świątynia — czerwone ogrodzenie'],['space','Kosmiczna baza — panele']];
+export const edgeSets=[...[["emma0","Zaświaty · Złote obłoki"],["emma1","Zaświaty · Białe obłoki"],["emma2","Zaświaty · Chmury zachodu"],["emma3","Zaświaty · Chmury dusz"],["emma4","Zaświaty · Chmury nocy"],["emma5","Zaświaty · Mur zamku Emmy"],["emma6","Zaświaty · Karmazynowa balustrada"],["emma7","Zaświaty · Złote ogrodzenie"]],...[["realm0","Krainy · Palmy kokosowe"],["realm1","Krainy · Palmy wachlarzowe"],["realm2","Krainy · Palmy szkarłatne"],["realm3","Krainy · Palmy astralne"],["realm4","Krainy · Złote daktylowce"],["realm5","Krainy · Dąb górski"],["realm6","Krainy · Klony ogniste"],["realm7","Krainy · Klony złote"],["realm8","Krainy · Wiśnie"],["realm9","Krainy · Drzewa gwiezdne"],["realm10","Krainy · Świerki"],["realm11","Krainy · Jodły mrozu"],["realm12","Krainy · Sosny jesienne"],["realm13","Krainy · Cedry"],["realm14","Krainy · Iglice ametystu"],["realm15","Krainy · Gaj różowy"],["realm16","Krainy · Gaj perłowy"],["realm17","Krainy · Gaj fioletowy"],["realm18","Krainy · Gaj Nameczan"],["realm19","Krainy · Gaj limonkowy"],["realm20","Krainy · Kaktusy"],["realm21","Krainy · Kaktusy w kwiatach"],["realm22","Krainy · Opuncje"],["realm23","Krainy · Kwiaty lodowe"],["realm24","Krainy · Ciernie demonów"],["realm25","Krainy · Filary pustyni"],["realm26","Krainy · Skalne iglice"],["realm27","Krainy · Płaskowyż"],["realm28","Krainy · Łuki skalne"],["realm29","Krainy · Wąwóz"],["realm30","Krainy · Ośnieżone szczyty"],["realm31","Krainy · Kry lodowe"],["realm32","Krainy · Góry lodowe"],["realm33","Krainy · Wulkany"],["realm34","Krainy · Góry popiołu"],["realm35","Krainy · Skały planety oceanów"],["realm36","Krainy · Pierścień pustynnej planety"],["realm37","Krainy · Skały planety róż"],["realm38","Krainy · Lodowe asteroidy"],["realm39","Krainy · Odłamki lawy"],["realm40","Krainy · Mur smoczego miasta"],["realm41","Krainy · Bastion stolicy"],["realm42","Krainy · Mur świątyni"],["realm43","Krainy · Mur nocnego pałacu"],["realm44","Krainy · Wał pustyni"],["realm45","Krainy · Granica kosmodromu"],["realm46","Krainy · Bunkier lodowy"],["realm47","Krainy · Mur ogrodu"],["realm48","Krainy · Baza bojowa"],["realm49","Krainy · Granica zaświatów"]],['forest','Las HD — zwarte drzewa'],['hedge','Żywopłot'],['rock','Kamienie i skały'],['brick','Mur ceglany'],['wood','Płot drewniany'],['desert','Pustkowia — skały piaskowe'],['cliff','Klify górskie'],['snow','Lodowe skały'],['volcano','Wulkaniczne skały'],['namek-rock','Namek — niebieskie skały'],['namek-tree','Namek — turkusowa roślinność'],['army','Baza armii — stalowe mury'],['capsule','Metropolia — panele'],['arena','Arena turniejowa — mur'],['temple','Świątynia — czerwone ogrodzenie'],['space','Kosmiczna baza — panele']];
 const overlaps=(a,b)=>a.x<b.x+b.width&&a.x+a.width>b.x&&a.y<b.y+b.height&&a.y+a.height>b.y;
 function blobMask(p,tiles){
  let mask=0;const same=tiles.filter(q=>q!==p&&q.edgeStyle===p.edgeStyle);
@@ -193,7 +193,11 @@ function drawSprite(ctx,image,p,x,y,w,h){
  if(Array.isArray(p.source)&&p.source.length===4)ctx.drawImage(image,...p.source,-w/2,-h/2,w,h);else ctx.drawImage(image,-w/2,-h/2,w,h);
  ctx.restore();
 }
-const terrainCache=new WeakMap();
+let terrainCache=new WeakMap();
+renderer().onReady(()=>{
+ terrainCache=new WeakMap();
+ for(const fn of [...waiting])fn();
+});
 function terrainLayer(map){
  let layer=terrainCache.get(map);
  if(layer)return layer;
@@ -206,6 +210,9 @@ function terrainLayer(map){
   const tiles=Array(map.sizeX*map.sizeY).fill(0);for(const [i,t] of cells)tiles[i]=t;
   const view={...map,terrain:{version:1,tiles}};
   for(const [i] of cells){const x=i%map.sizeX,y=Math.floor(i/map.sizeX);ctx.save();ctx.beginPath();ctx.rect(x*TILE,y*TILE,TILE,TILE);ctx.clip();renderer().drawCell(ctx,view,x,y);ctx.restore();}
+ }
+ if(!renderer().realmReady()&&(map.terrain?.tiles?.some(id=>id>=80)||Object.values(map.editorOverlay?.cells??{}).some(id=>id>=80))){
+  complete=false;missing=true;
  }
  if(complete)terrainCache.set(map,canvas);
  return canvas;
@@ -369,7 +376,7 @@ export function createMapStage(canvas,{getState,onCommit,onSelect,onPick,status}
     // Shift+klik zaznacza istniejącą dekorację bez opuszczania trybu stawiania.
     const existing=e.shiftKey?hitTest(map,p,state.layers):null;
     if(existing){selection=existing;onSelect(existing);draw();}
-    else place(state.assetKind,p,{asset:state.asset,label:state.assetKind==='npc'?state.asset.name:''});
+    else place(state.assetKind,p,{asset:state.asset,label:state.assetKind==='npc'?(state.asset.mapLabel??state.asset.name):''});
    }else if(tool==='npc')place('npc',p,state.invisible?{hidden:true}:{label:'Nowy NPC'});
    else if(tool==='campfire')place('scenery',p,{asset:{art:'assets/ui/map-editor/props/log.png',width:48,height:32},effect:'campfire',label:'Ognisko'});
    else if(tool==='portal')place('portals',p,{to:state.portalTo});

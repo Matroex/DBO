@@ -1,3 +1,4 @@
+import {terrainPalette} from '../public/world-editor-terrain.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {validateWorldStep} from '../src/battle/world-movement.mjs';
@@ -7,8 +8,11 @@ test('server palette matches legacy terrain source',async()=>{
  const source=await readFile(new URL('../../js/world-tiles.js',import.meta.url),'utf8');
  const raw=source.slice(source.indexOf('const data='),source.indexOf('const palette'));
  const rows=[...raw.matchAll(/\[\s*['"]([^'"]+)['"]\s*,\s*['"]([^'"]+)['"]\s*,\s*([01])\s*,/g)];
- assert.equal(rows.length,TERRAIN_PALETTE_SIZE);
- assert.deepEqual(rows.flatMap((r,i)=>r[3]==='1'?[i]:[]),BLOCKED_TERRAIN_IDS);
+ assert.equal(rows.length,80);
+ assert.deepEqual(terrainPalette.slice(0,80).map(t=>t.key),rows.map(r=>r[1]));
+ assert.equal(terrainPalette.length,TERRAIN_PALETTE_SIZE);
+ assert.deepEqual(terrainPalette.filter(t=>t.blocked).map(t=>t.id),BLOCKED_TERRAIN_IDS);
+ assert.deepEqual(rows.flatMap((r,i)=>r[3]==='1'?[i]:[]),BLOCKED_TERRAIN_IDS.filter(id=>id<80));
  assert.equal(rows[38][1],'gold');
 });
 test('terrain imports contiguous blocked runs and preserves explicit obstacles',()=>{
@@ -20,7 +24,7 @@ test('terrain imports contiguous blocked runs and preserves explicit obstacles',
  const g=creatorTerrainGeometry(map);
  assert.deepEqual(g.blocked,[[1,1,2,2],[64,32,128,64]]);
  assert.equal(g.complete,false);
- map.terrain.tiles[0]=80;assert.throws(()=>creatorTerrainGeometry(map),/invalid_creator_terrain/);
+ map.terrain.tiles[0]=TERRAIN_PALETTE_SIZE;assert.throws(()=>creatorTerrainGeometry(map),/invalid_creator_terrain/);
 });
 test('gold terrace uses legacy circular boundary',()=>{
  const map={sizeX:10,sizeY:10,blocked:[],scenery:[],terrain:{version:1,tiles:Array(100).fill(38),terrace:{x:160,y:160,r:64}}};
