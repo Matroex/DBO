@@ -165,3 +165,15 @@ test('mapa: chybiona technika z dodatkowym ciosem nie odpala efektów techniki',
  assert.deepEqual(x.results.map(y=>[y.wave,y.dodged]),[[true,true],[false,false]]);
  assert.equal(e.fx,undefined);assert.equal(h.hp,500);assert.equal(h.absorbed,undefined);
 });
+
+test('powrót do życia przerywa resztę ataku: serię i dodatkowy cios',()=>{
+ const passive={basicSeries:{chancePct:100,shots:3,perTenThousand:0,limit:3},extraAttack:{chancePct:100}};
+ const x=turn(fighter({attack:500,passive}),fighter({hp:400,passive:{revive:{pct:20}}}));
+ assert.equal(x.target.hp,200);assert.equal(damage(x).length,1);
+});
+
+test('zmiana formy zdejmuje tarczę starej',()=>{
+ const [a,d]=activate({shield:{pct:50}},fighter(),undefined,{durationTurns:21});
+ assert.equal(a.shield,500);
+ assert.equal(turn(a,d,form({},{id:'other'}),2).actor.shield,0);
+});

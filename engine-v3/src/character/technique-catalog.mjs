@@ -39,7 +39,7 @@ function validateEffects(effects,at,level,passive,pvm){
 }
 const effectKeys={effects:true,pvmEffects:true};
 // Efekty, które zmieniają cios: przy obrażeniach 0 technika nie robiłaby nic.
-const hitEffects=['charge','gather','pierce','execute','lifesteal','bleed','crit','unavoidable','seriesBonus'];
+const hitEffects=['charge','gather','pierce','execute','lifesteal','bleed','crit','unavoidable','seriesBonus','boost'];
 function validateLevels(levels,fields,optional,effects){
  const result=validateValues(levels,fields,optional,Object.keys(effects));
  for(const [name,passive] of Object.entries(effects))result.forEach((l,i)=>{

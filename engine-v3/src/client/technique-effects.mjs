@@ -30,6 +30,7 @@ export const effectDefs=Object.freeze({
  guard:{label:'Redukcja obrażeń',timed:true,fields:{pct:['Redukcja %',1,90,false,20]}},
  dodge:{label:'Unik',timed:true,fields:{chancePct:['Szansa na unik %',1,90,false,20]}},
  pierce:{label:'Przebicie obrony',fields:{pct:['Pomija % obrony',1,100,false,30]}},
+ boost:{label:'Premia do obrażeń',hint:'Więcej obrażeń tym atakiem, liczonych od całego ataku (baza, KI i atak).',activeOnly:true,fields:{pct:['Premia %',0,1000,false,10]}},
  execute:{label:'Dobicie',hint:'Bonus, gdy przeciwnik ma mało HP.',fields:{belowHpPct:['Poniżej % HP',1,99,false,30],bonusPct:['Bonus do obrażeń %',1,1000,false,50]}},
  counter:{label:'Kumulacja i oddanie obrażeń',hint:'Zbiera przyjęte obrażenia i po czasie je oddaje.',timed:true,offensive:true,fields:{returnPct:['Oddaje %',1,500,false,100]}},
  candy:{label:'Zamiana w cukierka',hint:'Przeciwnik traci turę, potem zadaje mniej.',timed:true,offensive:true,fields:{weakenPct:['Zadaje mniej o %',1,100,false,30]}},

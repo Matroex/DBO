@@ -25,6 +25,9 @@ _Unikać_: spalanie (to nieudane ulepszenie u kowala)
 **Moc Kuli**:
 Punkty Kuli Energii KI zdobywane za przekazywanie postępu i za kolejne poziomy, wymagane do podniesienia jej jakości.
 
+**Boska KI**:
+Statystyka postaci zdobywana osobno od KI, widoczna dopiero po zdobyciu.
+
 ## Techniki
 
 **Technika**:

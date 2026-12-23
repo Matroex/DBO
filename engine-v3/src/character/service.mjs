@@ -102,6 +102,7 @@ export class CharacterService {
   if(!character){await db.query('COMMIT');return null;}
   const {rows}=await db.query('SELECT stat_id,value FROM character_stats WHERE character_id=$1',[id]);
   const stats=Object.fromEntries(rows.map(r=>[r.stat_id,r.value]));
+  if(!Number(stats.divineKi))delete stats.divineKi;
   const {rows:[config]}=await db.query("SELECT d.data FROM content_revisions r JOIN content_definitions d ON d.revision_id=r.id WHERE r.status='published' AND d.kind='combat_rules' AND d.definition_id='vitals'");
   if(!config)throw Error('missing_vital_rules');
   const vitals=baseVitals(validateVitalRules(config.data),Number(stats.endurance),Number(stats.ki));

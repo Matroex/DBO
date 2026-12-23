@@ -13,14 +13,14 @@ export function toForm(data,legacyUpgrades={}){
   singleTarget:data.singleTarget??cannon,kiAttackFactor:data.kiAttackFactor??(cannon&&!data.levels?legacyCannon.kiAttackFactor:undefined),
   active:kind==='active'?structuredClone(techniqueLevels(data)):five(activeDefaults),
   forms:kind==='transformation'?structuredClone(data.levels):five(formDefaults),
-  upgrades:ranks.map(to=>{const s=saved.find(r=>r.to===to);return s?{enabled:true,level:String(s.level),kiStat:s.kiStat,gold:s.gold,particles:{...s.particles}}:{enabled:false,level:'1',kiStat:0,gold:0,particles:{}};})};
+  upgrades:ranks.map(to=>{const s=saved.find(r=>r.to===to);return s?{enabled:true,level:String(s.level),kiStat:s.kiStat,divineKi:s.divineKi,gold:s.gold,particles:{...s.particles}}:{enabled:false,level:'1',kiStat:0,gold:0,particles:{}};})};
 }
 export function toData(f){
  const transformation=f.kind==='transformation',levels=structuredClone(transformation?f.forms:f.active),first=levels[0];
  const upgrades=f.upgrades.map((u,i)=>({u,to:i+2})).filter(x=>x.u.enabled).map(({u,to})=>{
   const particles=Object.fromEntries(Object.entries(u.particles).filter(([,n])=>n!==undefined&&n!==0));
   const level=/^\d+$/.test(u.level.trim())?Number(u.level.trim()):u.level.trim().toUpperCase();
-  return {to,gold:u.gold??null,kiStat:u.kiStat??null,level,...(Object.keys(particles).length?{particles}:{})};
+  return {to,gold:u.gold??null,kiStat:u.kiStat??null,...(u.divineKi?{divineKi:u.divineKi}:{}),level,...(Object.keys(particles).length?{particles}:{})};
  });
  return {id:f.id.trim(),name:f.name.trim(),cost:transformation?0:first.costKi??0,baseDamage:transformation?0:first.baseDamage??0,cooldownMs:transformation?0:first.cooldownMs??0,
   // Pusty wybór ras ma dojść do walidacji; brak pola znaczy „wszystkie”.

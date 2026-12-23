@@ -871,7 +871,7 @@ function profileLayout(p,{own=false}={}){
  const details=card('profile-details'),level=el('h2','profile-level'),attrs=el('div','profile-attributes');
  const a=p.attributes??{},keys=[['Siła','strength'],['Szybkość','speed'],['Wytrzymałość','endurance'],['Inteligencja','intelligence'],['KI','ki']];
  const power=p.power??keys.reduce((s,[,k])=>s+(Number(a[k])||0),0);
- for(const [label,value] of [...keys.map(([l,k])=>[l,a[k]??'—']),['Moc',power]])attrs.append(row(label,displayNumber(value)));
+ for(const [label,value] of [...keys.map(([l,k])=>[l,a[k]??'—']),...(a.divineKi?[['Boska KI',a.divineKi]]:[]),['Moc',power]])attrs.append(row(label,displayNumber(value)));
  // Zdobyte medale (niezdobytych nie widać); dymek podaje stopień i bonus. Grafiki podmienia się w kreatorze.
  if(p.medals?.length){
   const medalGrid=el('div','profile-medals');
@@ -1051,7 +1051,7 @@ function renderOwnProfile(){
  const p=view?.profile;if(!p)return;
  const c=view.combat,shared=ownProfile?.id===id()?ownProfile:{};
  const data={...shared,id:id(),name:p.name,level:p.level,race_id:p.race_id,avatar:p.avatar,
-  attributes:Object.fromEntries(['strength','speed','endurance','intelligence','ki'].map(key=>[key,c?.attributes?.[key]])),power:c?.extras?.power,
+  attributes:{...Object.fromEntries(['strength','speed','endurance','intelligence','ki'].map(key=>[key,c?.attributes?.[key]])),divineKi:c?.attributes?.divineKi},power:c?.extras?.power,
   equipment:view.inventory?.items??[]};
  // Przerysowanie tylko przy zmianie danych: inaczej kafelki migają i gubią dymki przy każdym odświeżeniu gry.
  const shown=JSON.stringify(data);
@@ -1740,7 +1740,7 @@ function renderCharacterPanels(){
  statRows('dashboardRows',[['Poziom',p.level],['Doświadczenie',p.experience],['Rasa',p.race_id?p.race_id[0].toUpperCase()+p.race_id.slice(1):'—'],['Punkty walki',p.dashboardMetrics?.battlePoints??'Niedostępne w API'],['Wygrane turnieje',p.dashboardMetrics?.tournaments??'Niedostępne w API'],['Wygrane pojedynki PvP',p.battleStats?.pvpWins??'Niedostępne w API'],['Punkty sławy',p.dashboardMetrics?.fame??'Niedostępne w API'],['Tytuł',p.title??'[Brak]'],['Pokonane bossy',p.battleStats?.bossWins??'Niedostępne w API'],['Zebrane smocze kule',p.dashboardMetrics?.dragonBalls??'Niedostępne w API'],['Zdobyte medale',p.dashboardMetrics?.medals??'Niedostępne w API'],['Osiągnięcia',p.dashboardMetrics?.achievements??'Niedostępne w API'],...(particleState.character===id()?particleState.list:[]).filter(x=>x.visible).map(x=>[x.name,x.amount])],'dbi-dash-row');
  // Statystyki w układzie DBI_STAT_GROUPS z main: Podstawowe (z Mocą), Aktywne i Pasywne.
  const x=c?.extras??{},b=c?.bonuses??{};
- const baseRows=[...attributes,['Moc',x.power]];
+ const baseRows=[...attributes,...(c?.attributes?.divineKi?[['Boska KI',c.attributes.divineKi]]:[]),['Moc',x.power]];
  const active=[['Wartość ataku',c?.attack?displayNumber(c.attack.min)+'–'+displayNumber(c.attack.max):'—']];
  if(x.techniqueAttack)active.push(['Wartość ataku technik',x.techniqueAttack.fixed!=null?displayNumber(x.techniqueAttack.fixed):displayNumber(x.techniqueAttack.min)+'–'+displayNumber(x.techniqueAttack.max)]);
  const pct=(label,value)=>{if(Number(value))active.push([label,displayNumber(value)+'%']);};
@@ -2306,10 +2306,10 @@ function transformationCard(t,knownParticles,unsaved){
  if(t.upgrade){
   const q=t.upgrade;
   req.append(mk('h4','','Wymagania na awans'));
-  req.append(line('Statystyka KI',displayNumber(q.kiStat),q.reason==='required_ki'?'is-missing':''),line('Poziom postaci',String(q.level),['required_level','rebirth_required'].includes(q.reason)?'is-missing':''),line('Złoto',q.gold.toLocaleString('pl-PL'),q.reason==='insufficient_gold'?'is-missing':''));
+  if(q.divineKi)req.append(line('Boska KI',displayNumber(q.divineKi),q.reason==='required_divine_ki'?'is-missing':''));req.append(line('Statystyka KI',displayNumber(q.kiStat),q.reason==='required_ki'?'is-missing':''),line('Poziom postaci',String(q.level),['required_level','rebirth_required'].includes(q.reason)?'is-missing':''),line('Złoto',q.gold.toLocaleString('pl-PL'),q.reason==='insufficient_gold'?'is-missing':''));
   for(const [particleId,cost] of Object.entries(q.particles??{})){const def=knownParticles.find(p=>p.id===particleId);req.append(line(def?.name??particleId,Number(cost).toLocaleString('pl-PL')+' (masz '+displayNumber(def?.amount??0)+')',BigInt(def?.amount??0)<BigInt(cost)?'is-missing':''));}
   button.disabled=dimmed()||unsaved||techniqueCatalog?.character!==id()||!techniqueCatalog?.revisionId;
-  const reason=({rebirth_required:'Wymagane odrodzenie.',required_level:'Wymagany poziom postaci: '+q.level+'.',required_ki:'Za niska statystyka KI.',insufficient_gold:'Za mało złota.',insufficient_particles:'Za mało cząsteczek.'})[q.reason]??'Nie można teraz ulepszyć techniki.';
+  const reason=({rebirth_required:'Wymagane odrodzenie.',required_level:'Wymagany poziom postaci: '+q.level+'.',required_ki:'Za niska statystyka KI.',required_divine_ki:'Za niska Boska KI.',insufficient_gold:'Za mało złota.',insufficient_particles:'Za mało cząsteczek.'})[q.reason]??'Nie można teraz ulepszyć techniki.';
   button.onclick=()=>{if(!q.available){status.textContent=reason;return;}void run(async()=>{await api.upgradeTechnique(id(),t.id,t.level,techniqueCatalog?.revisionId);await refresh();await loadCombatAndTechniques();void refreshParticles(true);},true);};
  }else{req.append(mk('h4','','Poziom maksymalny'),mk('p','','Osiągnięto poziom 5/5.'));button.disabled=true;}
  const actions=mk('div','tech-actions');actions.append(use,button);req.append(status,actions);
@@ -2350,10 +2350,10 @@ function renderLayout(){
   if(t.upgrade){
    const q=t.upgrade;
    req.append(mk('h4','','Wymagania na awans do poziomu '+q.to));
-   req.append(line('Statystyka KI',displayNumber(q.kiStat),q.reason==='required_ki'?'is-missing':''),line('Poziom postaci',String(q.level),['required_level','rebirth_required'].includes(q.reason)?'is-missing':''),line('Złoto',q.gold.toLocaleString('pl-PL'),q.reason==='insufficient_gold'?'is-missing':''));
+   if(q.divineKi)req.append(line('Boska KI',displayNumber(q.divineKi),q.reason==='required_divine_ki'?'is-missing':''));req.append(line('Statystyka KI',displayNumber(q.kiStat),q.reason==='required_ki'?'is-missing':''),line('Poziom postaci',String(q.level),['required_level','rebirth_required'].includes(q.reason)?'is-missing':''),line('Złoto',q.gold.toLocaleString('pl-PL'),q.reason==='insufficient_gold'?'is-missing':''));
    for(const [particleId,cost] of Object.entries(q.particles??{})){const def=knownParticles.find(p=>p.id===particleId);req.append(line(def?.name??particleId,Number(cost).toLocaleString('pl-PL')+' (masz '+displayNumber(def?.amount??0)+')',BigInt(def?.amount??0)<BigInt(cost)?'is-missing':''));}
    button.disabled=dimmed()||unsaved||techniqueCatalog?.character!==id()||!techniqueCatalog?.revisionId;
-   const reason=({rebirth_required:'Wymagane odrodzenie.',required_level:'Wymagany poziom postaci: '+q.level+'.',required_ki:'Za niska statystyka KI.',insufficient_gold:'Za mało złota.',insufficient_particles:'Za mało cząsteczek.'})[q.reason]??'Nie można teraz ulepszyć techniki.';
+   const reason=({rebirth_required:'Wymagane odrodzenie.',required_level:'Wymagany poziom postaci: '+q.level+'.',required_ki:'Za niska statystyka KI.',required_divine_ki:'Za niska Boska KI.',insufficient_gold:'Za mało złota.',insufficient_particles:'Za mało cząsteczek.'})[q.reason]??'Nie można teraz ulepszyć techniki.';
    button.onclick=()=>{if(!q.available){status.textContent=reason;return;}void run(async()=>{await api.upgradeTechnique(id(),t.id,t.level,techniqueCatalog?.revisionId);await refresh();await loadCombatAndTechniques();void refreshParticles(true);},true);};
   }else{req.append(mk('h4','','Poziom maksymalny'),mk('p','','Osiągnięto poziom 5/5.'));button.disabled=true;}
   req.append(status,button);cols.append(info,req);body.append(head,cols);card.append(art,body);return card;

@@ -29,6 +29,19 @@ Wzór wpisu:
 - Sprawdzone: npm test, testy bazy (kaioken, guild-conquest, guild-hq, transformation-techniques, world-service), przeglądarka na jednorazowej bazie: kreator i publikacja, karta techniki, włączenie PvM, walka na arenie.
 - Zostało / uwagi: definicje form to [42c]. Boss gildyjny używa układu fabularnego, więc nie ma w nim ruchu przemiany (jak dotąd). Premie w walce turowej: siła = atak, wytrzymałość = obrona, KI = statystyka KI (jak Wchłonięcie). Boss grupowy nie ma wytrzymałości, więc seria SSJ4 liczy się tam z samej siły.
 
+## 2026-12-23 — Claude: [41b] 29 technik bojowych dla 5 ras
+- Gałąź i commit: claude/41b-techniki-ras, PR do Enginev3 z `[41b]` w tytule
+- Zrobione: migracja 197 dodaje 29 technik z taska [41] (rasy, 5 poziomów, wymagania, opisy). Istniejące identyfikatory pomija.
+- Pliki: engine-v3/migrations/197_race_battle_techniques.sql, test/race-techniques-db.integration.mjs, .github/workflows/engine-v3-db.yml
+- Sprawdzone: `npm test`; testy bazy technik i grupa walk z CI; w przeglądarce kreator (29 zapisanych bez zmian), arena i Wieża Mocy na technikach Ziemianina.
+- Zostało / uwagi dla drugiego: Sterowana Kula: premia +0/10/20/30/40% to nowy efekt `boost` (od całego ataku, walka turowa i mapa). Cukierkowy Laser to ogłuszenie na 2 tury (efekt `candy` nie ma szansy ani 2 tur).
+## 2026-12-23 — Claude: [42b] statystyka Boska KI
+- Gałąź i commit: claude/42b-boska-ki-e0c291, PR do Enginev3
+- Zrobione: statystyka `divineKi` (tabela `character_stats`, bez migracji). Ustawia ją GM w „Edycja statystyk”. Przy braku lub 0 nie ma jej w statystykach, profilu, Skrzyni Postaci ani w odpowiedziach API poza narzędziami GM. Ulepszenia technik mają opcjonalny próg `divineKi` (nie zużywa się), także w kreatorze. Wpis w GLOSSARY.md. Zdobywania nie ma.
+- Pliki: engine-v3 (src/character/*, src/client/technique-form.mjs, public/play.mjs, play.html, legacy-ui.mjs, creator-techniques.mjs, testy)
+- Sprawdzone: `npm test`, testy bazy (ranking, ulepszanie technik), w przeglądarce panel GM, statystyki, profil, kreator i ulepszenie techniki z progiem.
+- Zostało / uwagi dla drugiego: [42c] może wpisać progi SSJ God / Blue jako `upgrades[].divineKi`. Próg patrzy na zapisaną wartość, bez mnożników.
+
 ## 2026-12-23 — ChatGPT — Kreator map, Zaświaty i Droga Węża
 - Gałąź codex/map-pack na bazie Enginev3 90826263, commit „Kreator map: 1223 nowe pozycje i Zaświaty”. Lokalny engine na porcie 3000 z dodatkowym plikiem map-local.yaml obok katalogu map-pack. Bez migracji, publikacji map i zmian online.
 - Dodano 830 dekoracji (350 pojedynczych i 480 kompozycji), 215 NPC (100 podstawowych, 99 dusz i 16 poległych), 58 obramowań po 47 masek i 120 podłoży. ID 80 to biel, 180–184 blokują przejście, 185–189 są przechodnie, 196–199 łączą Drogę Węża. Nie zmieniaj numeracji.

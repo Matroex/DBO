@@ -6,6 +6,7 @@ import pg from 'pg';
 import {AuthService} from '../src/auth/service.mjs';
 import {CharacterService} from '../src/character/service.mjs';
 import {characterRanking,publicCharacterProfile,rankingHandler} from '../src/character/ranking-http.mjs';
+import {setGmStat} from '../src/character/gm-stats.mjs';
 test('global rankings preserve numeric ordering, global positions and public profile privacy',async()=>{
  const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
  try{
@@ -52,6 +53,14 @@ test('global rankings preserve numeric ordering, global positions and public pro
   const {profile}=await publicCharacterProfile(pool,a.id);
   assert.equal(profile.boss_wins,'1');assert.equal(profile.spirit_level,1);
   assert.deepEqual(Object.keys(profile).sort(),['id','name','race_id','level','experience','guild_id','guild_name','guild_tag','guild_logo','avatar','race_name','location','techniques','friends','title','titleColor','medals','spirit_level','boss_wins','pvp_wins','attributes','equipment'].sort());
+  // Boska KI: przy braku i przy 0 nie ma jej w żadnej odpowiedzi; GM ustawia ją i wtedy widać.
+  await pool.query("INSERT INTO account_roles(account_id,role) VALUES($1,'gm')",[accounts[1].id]);
+  for(const value of [0,1234,0]){
+   await setGmStat(pool,{actorId:accounts[1].id,characterId:a.id,stat:'divineKi',value,operationId:randomUUID()});
+   const shown=(await publicCharacterProfile(pool,a.id)).profile.attributes,own=(await chars.get(accounts[0].id,a.id)).stats;
+   assert.equal('divineKi' in shown,value>0);assert.equal('divineKi' in own,value>0);
+   if(value)assert.equal(shown.divineKi,value);
+  }
   await assert.rejects(publicCharacterProfile(pool,randomUUID()),/not_found/);
   const handler=rankingHandler({authenticate:async()=>({id:accounts[1].id})},pool);
   const headers={authorization:'Bearer '+'a'.repeat(43),'content-type':'application/json'};

@@ -80,6 +80,7 @@ export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero
    if(shot&&support)continue;
    const own=shot?fx:undefined;
    let bonus=1+((shot?mine?.damageBoost?.techniquePct:mine?.damageBoost?.attackPct)??0)/100;
+   bonus*=1+(own?.boost?.pct??0)/100;
    for(const x of [own?.execute,mine?.execute])if(x&&e.hp<e.max*x.belowHpPct/100)bonus*=1+x.bonusPct/100;
    const pierce=Math.max(own?.pierce?.pct??0,mine?.pierce?.pct??0);
    const crit=own?.crit,pellets=shot&&volley;
