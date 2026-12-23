@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-23 — Claude — [H7] Fragi na liście członków gildii bez skanu historii PvP
+- Gałąź i commit: claude/h7-guild-frags-index-64b8b6 (z Enginev3), commit z tym wpisem
+- Zrobione: indeksy atakującego i obrońcy po czasie (migracja 207), Fragi liczone dwoma zapytaniami od północy czasu polskiego, okno cooldownów po now(). Liczby bez zmian.
+- Pliki: engine-v3/{migrations/207_pvp_map_fights_frags.sql,src/character/guild-http.mjs,src/battle/world-presence.mjs,test/guild-frags-db.integration.mjs}, .github/workflows/engine-v3-db.yml
+- Sprawdzone: npm test, testy bazy (guild-frags, guild-art, pvp-war, guild-hq), pomiar na 1 mln walk, przeglądarka na jednorazowej bazie.
+- Zostało / uwagi: numery 205 i 206 mają otwarte PR-y #40 i #41; jeśli ten wejdzie przed nimi, muszą dostać numery wyższe niż 207.
+
 ## 2026-12-23 — Claude — [47a] Szkatułki i klucze
 - Gałąź i commit: claude/47a-szkatulki-klucze-dc6e79 (z Enginev3), commit z tym wpisem
 - Zrobione: 8 przedmiotów (migracja 204), otwieranie szkatułka+klucz z losowaniem z wag, ukryty drop ze wszystkich mobów i bossów (tylko Precyzyjny Radar ×2), kreator „Szkatułki i klucze”, zaślepki grafik dla [47b].
