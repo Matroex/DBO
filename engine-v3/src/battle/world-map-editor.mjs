@@ -1,4 +1,4 @@
-import {validateCreatorTerrain} from './world-terrain-geometry.mjs';
+import {validateCreatorTerrain,TERRAIN_PALETTE_SIZE} from './world-terrain-geometry.mjs';
 import {validGeometry} from './world-geometry-structure.mjs';
 import {isOnMap,validateMapMarkers} from './world-map-markers.mjs';
 
@@ -15,7 +15,7 @@ export function validateEditableWorld(pack){
   ids.add(m.id);
   validateMapMarkers(m);
   if(m.terrain)validateCreatorTerrain(m);
-  if(m.editorOverlay!==undefined){const o=m.editorOverlay;if(o?.version!==1||!o.cells||typeof o.cells!=='object'||Array.isArray(o.cells)||!Number.isInteger(m.sizeX)||!Number.isInteger(m.sizeY)||Object.entries(o.cells).some(([k,v])=>!/^\d+$/.test(k)||Number(k)>=m.sizeX*m.sizeY||!Number.isInteger(v)||v<0||v>=80))throw Error('invalid_editable_map');}
+  if(m.editorOverlay!==undefined){const o=m.editorOverlay;if(o?.version!==1||!o.cells||typeof o.cells!=='object'||Array.isArray(o.cells)||!Number.isInteger(m.sizeX)||!Number.isInteger(m.sizeY)||Object.entries(o.cells).some(([k,v])=>!/^\d+$/.test(k)||Number(k)>=m.sizeX*m.sizeY||!Number.isInteger(v)||v<0||v>=TERRAIN_PALETTE_SIZE))throw Error('invalid_editable_map');}
   for(const kind of ['mobs','boss','dungeon']){
    const p=m[kind];if(p==null)continue;
    if(!isOnMap(p,m))throw Error('invalid_encounter_marker');
