@@ -43,7 +43,7 @@ import {pendingLootBattle,receiveBattleLoot} from '/loot-receipt.mjs';
 import {questGoalView,storyFightPending} from '/quest-goal.mjs';
 import {openTowerDialog} from '/tower-dialog.mjs';
 import {initPowerTower} from '/power-tower-panel.mjs';
-import {remainingSeconds,formatRemaining,activityRefreshDue,battleRefreshDue,battleRefreshPlan,applyBattlePlayer,mergeRefreshedCombat} from '/activity-clock.mjs';
+import {remainingSeconds,formatRemaining,activityRefreshDue,battleRefreshDue,battleRefreshPlan,applyBattlePlayer,mergeRefreshedCombat,spiritRefresher} from '/activity-clock.mjs';
 const tabStorage=(()=>{try{return sessionStorage;}catch{return null;}})(),characterKey='dboidle_character';
 const api=createPlayerApi({storage:tabStorage}),$=id=>document.getElementById(id);
 const worldForms=createWorldForms(()=>view?.profile?.race_id,formId=>chooseForm(formId));
@@ -4159,7 +4159,14 @@ setInterval(async()=>{
  const character=id();
  try{const combat=await api.combatStats(character);if(id()!==character||busy)return;view={...view,combat};renderHud(false);if(['dashboard','stats','profile'].includes(currentPage))renderCharacterPanels();}catch{}
 },12000);
+const spiritTick=spiritRefresher({api,
+ current:()=>({character:id(),version:viewVersion,view:api.authenticated()?view:null,world}),
+ apply:(patch,catalog,advanced)=>{view={...view,...patch};if(catalog)world={...world,catalog};if(!busy)render();if(advanced)void showTrainingPreview();},
+ reload:async()=>{await refresh();if(!busy)render();void showTrainingPreview();},
+ fail:e=>{if(!api.authenticated()){view=world=null;options('character',[]);render();}$('gameStatus').textContent='Błąd: '+e.message;}
+});
 setInterval(()=>{
+ void spiritTick(busy||document.hidden);
  if(!api.authenticated()||!view||busy||document.hidden)return;
  renderActivityClock();
  if(battlePollTask||!activityRefreshDue(view,Date.now(),lastActivityRefresh))return;
