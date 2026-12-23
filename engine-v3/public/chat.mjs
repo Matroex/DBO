@@ -72,6 +72,16 @@ export function applyUnread(seen,unread,sent,{inGuild,channels}){
  }
 }
 
+// Jedno zapytanie licznika. „state” oddaje bieżące mapy: zmiana postaci i wyłączenie czatu je podmieniają,
+// a wtedy odpowiedź jest do wyrzucenia.
+export async function refreshUnread(state,request,current){
+ const {seen}=state(),sent=new Map(seen);
+ const data=await request(Object.fromEntries(sent));
+ const now=state();
+ if(now.seen!==seen||!current())return;
+ applyUnread(now.seen,now.unread,sent,data);
+}
+
 export function initChat(api,characterId){
  let channel='general',shownFor='',loadedAt=0,loading=false,version=0,last='',enabled=true;
  // Nieprzeczytane od zalogowania: ostatnio widziane ID na kanał i licznik nowszych cudzych wiadomości.
@@ -92,10 +102,7 @@ export function initChat(api,characterId){
   const character=characterId();if(!character||counting||!enabled)return;
   counting=true;countedAt=Date.now();
   try{
-   const map=seen,sent=new Map(seen);
-   const data=await api.chatUnread(character,Object.fromEntries(sent));
-   if(character!==characterId()||map!==seen||!enabled)return;
-   applyUnread(seen,unread,sent,data);
+   await refreshUnread(()=>({seen,unread}),since=>api.chatUnread(character,since),()=>character===characterId()&&enabled);
    drawUnread();
   }catch{/* licznik poczeka na następną próbę */}
   finally{counting=false;}
