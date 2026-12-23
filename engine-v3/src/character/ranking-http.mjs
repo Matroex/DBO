@@ -38,7 +38,7 @@ export async function publicCharacterProfile(pool,id,{loadMaps}={}){
  shown.location=maps.find(m=>m.id===mapId)?.name??null;
  // shortcut: „najsilniejsze” = największe bazowe obrażenia, potem poziom; ulepszenia technik nie są liczone.
  const {rows:known}=await pool.query("SELECT t.technique_id AS id,t.level,d.data FROM character_techniques t JOIN content_revisions r ON r.status='published' JOIN content_definitions d ON d.revision_id=r.id AND d.kind='technique' AND d.definition_id=t.technique_id WHERE t.character_id=$1 ORDER BY COALESCE((d.data->>'baseDamage')::numeric,0) DESC,t.level DESC,t.technique_id",[id]);
- shown.techniques=known.filter(t=>raceAllowed(t.data,profile.race_id)).slice(0,5).map(t=>({id:t.id,level:t.level,name:t.data.name}));
+ shown.techniques=known.filter(t=>raceAllowed(t.data,profile.race_id)).slice(0,5).map(t=>({id:t.id,level:t.level,name:t.data.name,formId:t.data.formId}));
  shown.friends=await friendsOf(pool,id);
  const title=await activeTitle(pool,id);
  shown.title=title?.name??null;shown.titleColor=title?.color??null;

@@ -2,7 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import pg from 'pg';
 import {randomUUID} from 'node:crypto';
-import {loadOwnedTechniques,unlockQuestTechnique} from '../src/character/technique-catalog.mjs';
+import {loadOwnedTechniques,unlockQuestTechnique,validateTechniqueDefinition} from '../src/character/technique-catalog.mjs';
+import {toForm,toData} from '../src/client/technique-form.mjs';
+import {legacyTechniqueUpgrades} from '../src/character/technique-upgrade-rules.mjs';
+import {publicCharacterProfile} from '../src/character/ranking-http.mjs';
 import {techniqueUpgradeService} from '../src/character/technique-upgrade.mjs';
 import {setTransformation} from '../src/character/transformation-state.mjs';
 import {loadWorldSettings,saveWorldSettings} from '../src/battle/world-settings.mjs';
@@ -22,6 +25,12 @@ test('[40a] poziomy z migracji, rasy techniki dla 5 ras i koszt w % maks. KI',as
   for(const l of fala.levels)assert.deepEqual([l.costKi,l.baseDamage,l.cooldownMs,l.cooldownRounds,l.shots],[100,500,20000,undefined,undefined]);
   assert.deepEqual(cannon.levels.map(l=>[l.costKi,l.baseDamage,l.shots,l.cooldownMs,l.cooldownRounds]),[[100,100,1,15000,15],[300,200,2,15000,15],[500,500,3,15000,15],[1000,1000,4,15000,15],[5000,1500,7,15000,15]]);
   assert.deepEqual([cannon.races,cannon.singleTarget,cannon.kiAttackFactor],[['demon-mrozu'],true,0.5]);
+  // Otwarcie w kreatorze i zapis bez zmian nie rusza wartości; po zapisie formularz wygląda tak samo.
+  for(const before of [fala,cannon,await data('kaioken')]){
+   const form=toForm(before,legacyTechniqueUpgrades),after=validateTechniqueDefinition(toData(form),before.id);
+   assert.deepEqual(toForm(after,legacyTechniqueUpgrades),form,before.id);
+   for(const key of ['levels','races','cost','baseDamage','singleTarget','kiAttackFactor','formId','kind'])assert.deepEqual(after[key],before[key],before.id+' '+key);
+  }
 
   const namek={id:'namek-test',name:'Namek',cost:0,baseDamage:10,races:['nameczanin'],levels:Array.from({length:5},()=>({costKiPct:50,baseDamage:10,cooldownMs:1000,durationRounds:1})),
    upgrades:[{to:2,gold:0,kiStat:0,level:'G5'}]};
@@ -67,6 +76,10 @@ test('[40a] poziomy z migracji, rasy techniki dla 5 ras i koszt w % maks. KI',as
     await save(layout(0,20));
     await save(layout(20));
     await assert.rejects(save(layout(0,20)),/technique_locked/);
+    // Profil: tylko techniki swojej rasy, a przemiana z formId, żeby miała grafikę wyglądu.
+    const {profile}=await publicCharacterProfile(pool,hero.id);
+    assert.equal(profile.techniques.find(t=>t.id==='majin-form-test').formId,'mystic');
+    assert.equal(profile.techniques.some(t=>t.id==='namek-test'),false);
    }
   }
  }finally{

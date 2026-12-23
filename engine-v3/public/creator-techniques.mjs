@@ -1,46 +1,20 @@
 // Panel „Techniki walki”: lista z filtrem rasa/typ i formularz Podstawy → Poziomy → Efekty → Wymagania → Grafiki.
 // Poprawność sprawdza serwer i odpowiada nazwą pola (details.field), które tu podświetlamy.
 import {raceLabels} from '/race-labels.mjs';
-import {techniqueLevels,techniqueRaces,legacyCannon} from '/technique-levels.mjs';
+import {techniqueRaces} from '/technique-levels.mjs';
+import {toForm,toData,formField,activeDefaults,five} from '/technique-form.mjs';
 import {legacyTechniqueUpgrades} from '/technique-upgrade-rules.mjs';
 import {techniqueImage} from '/technique-art.mjs';
 import {confirmClick} from '/confirm-click.mjs';
 
 const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 const kindLabels={active:'Technika bojowa',transformation:'Przemiana'};
-const ranks=[2,3,4,5];
 // Kolumny tabeli poziomów: [klucz, nagłówek, {puste pole}].
 const activeColumns=[['cost','Koszt KI'],['baseDamage','Obrażenia'],['cooldownMs','Odnowienie na mapie (s)'],['cooldownRounds','Odnowienie (tury)','domyślne'],['shots','Pociski','1']];
 // Czas techniki bojowej dotyczy efektów z [40b]; do tego czasu pole jest ukryte, a zapisana wartość zostaje.
 const formColumns={pvm:[['statMultiplier','Mnożnik statystyk'],['durationMinutes','Czas (minuty)']],
  pvp:[['cost','Koszt KI'],['costHpPct','Koszt % aktualnego HP'],['damagePct','Bonus do obrażeń %'],['durationRounds','Czas (tury)'],['cooldownRounds','Odnowienie (tury)'],['backlashMultiplier','Mnożnik obrażeń zwrotnych']]};
-const formDefaults=()=>({costKi:100,costHpPct:5,statMultiplier:1.2,damagePct:5,durationMinutes:60,durationRounds:3,cooldownRounds:10,backlashMultiplier:2});
-const activeDefaults=()=>({costKi:100,baseDamage:100,cooldownMs:20000,durationRounds:1});
-const five=factory=>Array.from({length:5},factory);
 const number=value=>value===''?undefined:Number(value);
-
-// Definicja z treści → pola formularza (i z powrotem w toData).
-function toForm(data){
- const kind=data.kind??'active',cannon=data.id==='dzialo_ki';
- const saved=data.upgrades??(Object.hasOwn(legacyTechniqueUpgrades,data.id)?legacyTechniqueUpgrades[data.id]:[]);
- return {id:data.id,name:data.name??'',kind,description:data.description??'',races:techniqueRaces(data)?.slice()??[],formId:data.formId,
-  singleTarget:data.singleTarget??cannon,kiAttackFactor:data.kiAttackFactor??(cannon&&!data.levels?legacyCannon.kiAttackFactor:undefined),
-  active:kind==='active'?structuredClone(techniqueLevels(data)):five(activeDefaults),
-  forms:kind==='transformation'?structuredClone(data.levels):five(formDefaults),
-  upgrades:ranks.map(to=>{const s=saved.find(r=>r.to===to);return s?{enabled:true,level:String(s.level),kiStat:s.kiStat,gold:s.gold,particles:{...s.particles}}:{enabled:false,level:'1',kiStat:0,gold:0,particles:{}};})};
-}
-function toData(f){
- const transformation=f.kind==='transformation',levels=structuredClone(transformation?f.forms:f.active),first=levels[0];
- const upgrades=f.upgrades.map((u,i)=>({u,to:i+2})).filter(x=>x.u.enabled).map(({u,to})=>{
-  const particles=Object.fromEntries(Object.entries(u.particles).filter(([,n])=>n!==undefined&&n!==0));
-  const level=/^\d+$/.test(u.level.trim())?Number(u.level.trim()):u.level.trim().toUpperCase();
-  return {to,gold:u.gold??null,kiStat:u.kiStat??null,level,...(Object.keys(particles).length?{particles}:{})};
- });
- return {id:f.id.trim(),name:f.name.trim(),cost:transformation?0:first.costKi??0,baseDamage:transformation?0:first.baseDamage??0,cooldownMs:transformation?0:first.cooldownMs??0,
-  ...(f.description.trim()?{description:f.description.trim()}:{}),...(f.races.length?{races:f.races}:{}),
-  ...(transformation?{kind:'transformation',formId:f.formId}:{...(f.singleTarget||f.id==='dzialo_ki'?{singleTarget:f.singleTarget}:{}),...(f.kiAttackFactor===undefined?{}:{kiAttackFactor:f.kiAttackFactor}),...(first.cooldownRounds===undefined?{}:{cooldownRounds:first.cooldownRounds})}),
-  levels:levels.map(l=>Object.fromEntries(Object.entries(l).filter(([,v])=>v!==undefined))),upgrades};
-}
 
 export function createTechniquePanel(ctx){
  const {el}=ctx;let selected=null,working=null,isNew=false,dirty=false,tab='pvm',invalid=null;
@@ -48,7 +22,7 @@ export function createTechniquePanel(ctx){
  const current=()=>rows().find(d=>d.id===selected);
  const particles=()=>ctx.definitions().find(d=>d.kind==='combat_rules'&&d.id==='particles')?.data.particles??[];
  const art=(data,level)=>techniqueImage({id:data.id,formId:data.kind==='transformation'?data.formId:undefined},{base:'/world-editor-art/',level,alt:data.name??data.id});
- function open(id){selected=id;const d=current();working=d?toForm(d.data):null;isNew=false;dirty=false;invalid=null;}
+ function open(id){selected=id;const d=current();working=d?toForm(d.data,legacyTechniqueUpgrades):null;isNew=false;dirty=false;invalid=null;}
  function load(){open(rows().some(d=>d.id===selected)?selected:rows()[0]?.id??null);render();}
  function start(form){working=form;selected=null;isNew=true;dirty=true;invalid=null;ctx.onDirty();render();ctx.controls();}
  function touch(){dirty=true;ctx.onDirty();ctx.controls();}
@@ -99,8 +73,8 @@ export function createTechniquePanel(ctx){
   const description=make('textarea');description.value=f.description;description.maxLength=600;description.oninput=()=>{f.description=description.value;touch();};
   field(s,'Opis dla gracza',description,'description');
   const races=make('div',undefined,'tech-races');races.dataset.field='races';
-  races.append(make('strong','Rasy:'),checkbox('Wszystkie',!f.races.length,on=>{f.races=on?[]:Object.keys(raceLabels);render();}),
-   ...Object.entries(raceLabels).map(([value,label])=>checkbox(label,f.races.includes(value),on=>{f.races=on?[...f.races,value]:f.races.filter(r=>r!==value);render();})));
+  races.append(make('strong','Rasy:'),checkbox('Wszystkie',f.allRaces,on=>{f.allRaces=on;f.races=on?[]:Object.keys(raceLabels);render();}),
+   ...Object.entries(raceLabels).map(([value,label])=>checkbox(label,f.races.includes(value),on=>{f.allRaces=false;f.races=on?[...f.races,value]:f.races.filter(r=>r!==value);render();})));
   s.append(races);
  }
  function costCell(level,i){
@@ -195,7 +169,7 @@ export function createTechniquePanel(ctx){
   const data=toData(working);invalid=null;mark();
   if(isNew&&rows().some(d=>d.id===data.id))invalid={field:'id',message:'Taki identyfikator już istnieje.'};
   else try{await ctx.save(isNew?'create':'edit',current(),data);}
-  catch(e){if(!e.details)throw e;invalid=e.details;}
+  catch(e){if(!e.details)throw e;invalid={...e.details,field:formField(e.details.field)};}
   if(invalid){
    const key=invalid.field.split('.').at(-1);
    if(working.kind==='transformation'&&invalid.field.startsWith('levels.'))tab=formColumns.pvm.some(c=>c[0]===key)?'pvm':'pvp';

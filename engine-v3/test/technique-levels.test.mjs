@@ -4,6 +4,7 @@ import {validateTechniqueDefinition,techniqueAtLevel,ownedTechniques} from '../s
 import {resolveOwnedTechniqueMoves,resolveKiCosts} from '../src/battle/duel-techniques.mjs';
 import {heroWorldAttack} from '../dist/domain/world-attacks.js';
 import {shotFactors} from '../dist/domain/techniques.js';
+import {toForm,toData,formField} from '../src/client/technique-form.mjs';
 import {towerCast} from '../src/battle/power-tower.mjs';
 import {resolveCombatLayout,dropLockedTechniques} from '../src/battle/combat-layout.mjs';
 const races=['saiyan','ziemianin','demon-mrozu','nameczanin','majin'];
@@ -54,6 +55,17 @@ test('zapisana technika, której nie można już użyć, to zwykły atak',()=>{
  const moves=['tech:t1','tech:t2',...Array(19).fill(null)];
  const owned=[{id:'t2'}];
  assert.deepEqual(resolveCombatLayout(dropLockedTechniques(moves,owned),{},owned).slice(0,2),[{kind:'normal'},{kind:'technique',id:'t2'}]);
+});
+
+test('błąd w kopii poziomu 1 wskazuje pole tabeli, a pusty wybór ras nie znaczy „wszystkie”',()=>{
+ for(const [key,value,target] of [['costKi',-1,'levels.0.costKi'],['baseDamage',-1,'levels.0.baseDamage'],['cooldownMs',-1,'levels.0.cooldownMs'],['cooldownRounds',-1,'levels.0.cooldownRounds']]){
+  const form=toForm({id:'t1',name:'T',cost:10,baseDamage:100});form.active[0][key]=value;
+  assert.equal(formField(field(toData(form))),target,key);
+ }
+ const form=toForm({id:'t1',name:'T',cost:10,baseDamage:100});
+ assert.equal(field(toData(form)),null);
+ form.allRaces=false;
+ assert.equal(field(toData(form)),'races');
 });
 
 test('na mapie „jeden cel” i współczynnik KI z definicji',()=>{
