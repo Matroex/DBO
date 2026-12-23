@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-24 — Claude — [52a] Wieża: tryb ręczny na silniku walki i zasady w kreatorze
+- Gałąź i commit: claude/52a-wieza-tryb-reczny-660b11 (z Enginev3), commit z tym wpisem
+- Zrobione: tryb ręczny liczy walkę tym samym kodem co mapa (world-attacks), sterowanie 1–4 (Techniki), 5 (Przemiana), atak, odskok, zapowiadany cios, przyciski dotykowe; ręcznie 2 skrzynie, automatycznie 1; zasady „Wysoka Wieża” w kreatorze (poziom, piętra, fale, wejścia, skrzynie, zawartość). Skrzynia losuje z puli, domyślnie pustej (nie da się otworzyć i nie przepada).
+- Pliki: engine-v3/{src/battle/{manual-high-tower,manual-tower-session,high-tower-dungeon,world-battle-rules,world-adapters,world-rewards}.mjs,src/content/high-tower-rules.mjs,src/inventory/usable-items.mjs,public/{play.mjs,play.html}} i kreator.
+- Sprawdzone: npm test (902), testy bazy (w tym równoległe kroki i odbiór nagrody), przeglądarka na komputerze i w widoku telefonu. Bez migracji.
+- Zostało / uwagi: grafiki i animacje to [52b]–[52e]; zawartość skrzyni trzeba ustawić i opublikować na serwerze.
+
 ## 2026-12-23 — Claude — [H8] [M43] [L2] lekkie liczniki czatu i poczty
 - Gałąź i commit: claude/h8-chat-mail-counters-528c1e (z Enginev3), commit z tym wpisem
 - Zrobione: GET `…/chat/unread` (liczby cudzych wiadomości, do 100 na kanał) i `…/mail/counts` (listy, znajomi, gildia) zamiast pobierania historii czatu i trzech list; indeks `chat_messages(created_at)`.

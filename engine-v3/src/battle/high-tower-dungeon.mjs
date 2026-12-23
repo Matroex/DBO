@@ -3,20 +3,23 @@ import {dailyTimeZone} from '../content/daily-rules.mjs';
 import {worldMobStats} from '../../dist/domain/world-mob.js';
 import {enemyInterval} from '../../dist/domain/world-clock.js';
 import {worldEnemyState} from './world-enemy.mjs';
+import {enemyStatFactors} from './world-hit-input.mjs';
 import {loadSpiritBonuses} from '../character/spirit.mjs';
 import {loadPlayerSnapshot} from './player-snapshot.mjs';
 import {sumEquipment} from '../../dist/domain/equipment-bonuses.js';
+import {loadHighTowerRules,legacyHighTowerRules} from '../content/high-tower-rules.mjs';
 
 export const highTowerDungeon={id:'mountainlake:dungeon',mapId:'mountainLake',mode:'dungeon',name:'Wyzwanie Wysokiej Wieży'};
 export const manualHighTowerDungeonId='mountainlake:dungeon-manual';
-export const dungeonMinimumLevel=50;
 const names=['Rycerz wieży','Rycerz elity','Strażnik wieży'];
-const waves=Array.from({length:5},(_,floor)=>Array.from({length:4+floor},(_,wave)=>({floor,wave,commander:wave===3+floor}))).flat();
+// Piętro ma waves + piętro × wavesPerFloor fal; ostatnia fala to dowódca.
+export const floorWaves=(rules,floor)=>rules.waves+floor*rules.wavesPerFloor;
+const stages=rules=>Array.from({length:rules.floors},(_,floor)=>Array.from({length:floorWaves(rules,floor)},(_,wave)=>({floor,wave,commander:wave===floorWaves(rules,floor)-1}))).flat();
 
-export function dungeonProgress(stage){
- const current=waves[stage];
+export function dungeonProgress(stage,shape=legacyHighTowerRules()){
+ const current=stages(shape)[stage];
  if(!current)throw Error('Invalid dungeon stage');
- return {floor:current.floor+1,wave:current.wave+1,waves:4+current.floor,floors:5};
+ return {floor:current.floor+1,wave:current.wave+1,waves:floorWaves(shape,current.floor),floors:shape.floors};
 }
 
 export async function hasDungeonCatalog(c,revisionId=null){
@@ -27,12 +30,12 @@ export async function hasDungeonCatalog(c,revisionId=null){
  return row.available===4;
 }
 
-// Dzienny limit: 1 + rangi „Limit wejść do dungeonu” z Rozwoju Duchowego + dodatkowe wejścia z chipów/planów (dungeonEntries).
+// Dzienny limit: liczba z kreatora (domyślnie 1) + rangi „Limit wejść do dungeonu” z Rozwoju Duchowego + dodatkowe wejścia z chipów/planów (dungeonEntries).
 export async function dungeonEntryLimit(c,characterId,revisionId=null){
  const revision=revisionId??(await c.query("SELECT id FROM content_revisions WHERE status='published'")).rows[0]?.id;
  const spirit=(await loadSpiritBonuses(c,characterId)).dungeon;
  const gear=revision?Math.trunc(Number(sumEquipment((await loadPlayerSnapshot(c,characterId,revision)).equipment,['dungeonEntries']))||0):0;
- return 1+spirit+Math.max(0,gear);
+ return (await loadHighTowerRules(c,revision)).entries+spirit+Math.max(0,gear);
 }
 
 export async function dungeonEntriesRemaining(c,characterId,revisionId=null){
@@ -43,7 +46,7 @@ export async function dungeonEntriesRemaining(c,characterId,revisionId=null){
 
 export async function reserveDungeonEntry(c,characterId,revisionId=null){
  const {rows:[character]}=await c.query('SELECT level FROM characters WHERE id=$1',[characterId]);
- if(character.level<dungeonMinimumLevel)throw Error('dungeon_level_required');
+ if(character.level<(await loadHighTowerRules(c,revisionId)).requiredLevel)throw Error('dungeon_level_required');
  const saved=await c.query(
   'INSERT INTO character_high_tower_entries(character_id,entry_day,used) VALUES($1,(clock_timestamp() AT TIME ZONE $2)::date,1) ON CONFLICT(character_id,entry_day) DO UPDATE SET used=character_high_tower_entries.used+1 WHERE character_high_tower_entries.used<$3 RETURNING used',
   [characterId,dailyTimeZone,await dungeonEntryLimit(c,characterId,revisionId)]
@@ -51,18 +54,30 @@ export async function reserveDungeonEntry(c,characterId,revisionId=null){
  if(!saved.rowCount)throw Error('dungeon_daily_limit');
 }
 
-export async function loadDungeonWaves(c,revisionId,clockRules){
+// Osłabienie przeciwników ze sprzętu dotyczy też tempa ich ataków, również w kolejnych falach dungeonu.
+export function weakenEnemies(enemies,equipment,boss,clockRules,at){
+ const {speed,intelligence}=enemyStatFactors(equipment);
+ if(speed<1||intelligence<1)for(const x of enemies){x.speed*=speed;x.intelligence*=intelligence;x.nextAttack=at+enemyInterval(x.speed,boss,clockRules);}
+ return enemies;
+}
+// base: poziom, od którego liczą się strażnicy (automat: stała 50, tryb ręczny: poziom postaci).
+export async function loadDungeonWaves(c,revisionId,clockRules,{base=50}={}){
+ const rules=await loadHighTowerRules(c,revisionId);
  const mobRules=(await revisionDefinitions(c,revisionId,'combat_rules',['world_mob_stats'])).get('world_mob_stats');
- const definitions=waves.map(({floor,commander},stage)=>Array.from({length:commander?1:3},(_,slot)=>{
-  const level=50+floor*5+(commander?8:slot*2);
+ const all=stages(rules);
+ const definitions=all.map(({floor,commander},stage)=>Array.from({length:commander?1:3},(_,slot)=>{
+  const level=base+floor*5+(commander?8:slot*2);
   const stats=worldMobStats(mobRules,highTowerDungeon.mapId,level);
   const multiplier=commander?1.15:1;
   return {id:'high-tower:'+floor+':'+(commander?'commander':slot),slot,level,name:commander?'Dowódca piętra '+(floor+1):names[slot],
    stats:{...stats,hp:Math.round(stats.hp*(commander?2:1)),attack:stats.attack*multiplier,defense:stats.defense*multiplier},
-   dungeonCommander:commander,dungeonFinal:stage===waves.length-1};
+   dungeonCommander:commander,dungeonFinal:stage===all.length-1};
  }));
+ const enemy=(e,at)=>({...worldEnemyState(e,at,enemyInterval(e.stats.speed,false,clockRules)),slot:e.slot,dungeonCommander:e.dungeonCommander,dungeonFinal:e.dungeonFinal});
  return {
-  enemies:definitions.flat(),
-  wave:(stage,at)=>definitions[stage]?.map(e=>({...worldEnemyState(e,at,enemyInterval(e.stats.speed,false,clockRules)),slot:e.slot,dungeonCommander:e.dungeonCommander,dungeonFinal:e.dungeonFinal}))??null
+  rules,enemies:definitions.flat(),
+  wave:(stage,at)=>definitions[stage]?.map(e=>enemy(e,at))??null,
+  // Tryb ręczny: piętro to jeden szereg strażników (po jednym na falę) zakończony dowódcą.
+  floor:(floor,at)=>{const list=definitions.filter((_,stage)=>all[stage].floor===floor);return list.length?list.map((wave,i)=>{const e=wave[i%wave.length];return {...enemy(e,at),stats:e.stats};}):null;}
  };
 }

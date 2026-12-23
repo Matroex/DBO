@@ -18,6 +18,7 @@ import {boxItemId} from '../character/character-box-id.mjs';
 import {defaultItemQuality} from '../content/item-definition.mjs';
 import {grantItem,defaultBagCapacity,nextBagCell,loadBagRows,stackRows,stackTotal} from './repository.mjs';
 import {allocateBagCells,bagOccupancy,isTallItem} from '../client/inventory-view.mjs';
+import {loadHighTowerRules,towerChestId} from '../content/high-tower-rules.mjs';
 import {markBagId,markItemId} from '../client/marks.mjs';
 import {rollMarkFromBag} from '../content/mark-rules.mjs';
 import {loadMarkRules} from './marks.mjs';
@@ -28,9 +29,9 @@ import {parseBook,readBook,rewindReads,rewinderId} from '../character/technique-
 export const zenBeans=['zen-bean-red','zen-bean-blue','zen-bean-green','zen-bean-purple'];
 const kiKinds=['ataku','mocy','ducha','mistrzostwa','boga','zniszczenia','demonow','zaswiatow'];
 export const forgetItemId='zapomnienie-wyniesienia';
-export const canOpenItem=(id,rules=legacyUsableRules())=>id===forgetItemId||!!parseBook(id)||id===rewinderId||id==='ki-particle'||id===markBagId||Object.hasOwn(packs,id)||Object.hasOwn(boosts,id)||Object.hasOwn(rules.containers,id)||zenBeans.includes(id)||isPremiumItem(id);
+export const canOpenItem=(id,rules=legacyUsableRules())=>id===towerChestId||id===forgetItemId||!!parseBook(id)||id===rewinderId||id==='ki-particle'||id===markBagId||Object.hasOwn(packs,id)||Object.hasOwn(boosts,id)||Object.hasOwn(rules.containers,id)||zenBeans.includes(id)||isPremiumItem(id);
 // Przedmioty, z których wypadają inne przedmioty (poza szkatułkami): tylko je otwiera się po kilka.
-export const givesItems=(id,rules)=>id==='ki-particle'||id===markBagId||Object.hasOwn(packs,id)||Object.hasOwn(rules.containers,id);
+export const givesItems=(id,rules)=>id===towerChestId||id==='ki-particle'||id===markBagId||Object.hasOwn(packs,id)||Object.hasOwn(rules.containers,id);
 export const operationPattern=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export async function once(c,{characterId,operationId,action,target,createdAt=null},run){
  if(typeof operationId!=='string'||!operationPattern.test(operationId))throw Error('invalid_request');
@@ -121,6 +122,12 @@ async function openOne(c,{characterId,itemId,roll}){
   // Szkatułka: zużywa się razem ze swoim kluczem i daje jedną rzecz z puli.
   const chest=(await loadChestRules(c,revisionId))?.chests.find(x=>x.chestId===item.definition_id);
   if(chest)return openChest(c,{characterId,revisionId,item,chest});
+  // Skrzynia Wieży: pula z kreatora, bez klucza. Pustej nie da się otworzyć i się nie zużywa.
+  if(item.definition_id===towerChestId){
+   const pool=(await loadHighTowerRules(c,revisionId)).contents;
+   if(!pool.length)throw Error('item_not_usable');
+   return openChest(c,{characterId,revisionId,item,chest:{pool}});
+  }
   // Skrzynia Postaci ma własne akcje; kontener z kreatora nie może jej zjeść razem z postacią.
   if(item.definition_id===boxItemId||!isTitle&&!meal&&!canOpenItem(item.definition_id,rules)||item.upgrade_level!==0||Object.keys(item.attributes??{}).some(k=>k!=='dragonBound'))throw Error('item_not_usable');
   // Sakwa znaków losuje rodzaj i poziom według szans z kreatora.
@@ -169,14 +176,21 @@ const consumeOne=(c,row)=>BigInt(row.quantity)===1n?c.query('DELETE FROM invento
 async function openChest(c,{characterId,revisionId,item,chest}){
  const plain=row=>row.upgrade_level===0&&Object.keys(row.attributes??{}).every(k=>k==='dragonBound');
  if(!plain(item))throw Error('item_not_usable');
+  if(!chest.keyId){
+  await consumeOne(c,item);
+  return drawChest(c,{characterId,revisionId,pool:chest.pool,bound:!!item.attributes?.dragonBound});
+ }
  const {rows:keys}=await c.query('SELECT id,quantity,upgrade_level,attributes FROM inventory_items WHERE character_id=$1 AND definition_id=$2 AND bag_slot IS NOT NULL ORDER BY bag_slot FOR UPDATE',[characterId,chest.keyId]);
  const key=keys.find(plain);
  if(!key)throw Error('chest_key_missing');
  await consumeOne(c,item);await consumeOne(c,key);
+ return drawChest(c,{characterId,revisionId,pool:chest.pool,bound:!!(item.attributes?.dragonBound||key.attributes?.dragonBound)});
+}
+async function drawChest(c,{characterId,revisionId,pool,bound}){
  // Miejsce sprawdzamy przed losowaniem i pod największą rzecz z puli: inaczej przy pełnym plecaku dałoby się losować od nowa za darmo.
- await assertBagRoom(c,characterId,revisionId,chest.pool.map(r=>r.itemId));
- const drawn=drawFromPool(chest.pool,randomInt);
- await add(c,characterId,revisionId,drawn.itemId,drawn.quantity,null,!!(item.attributes?.dragonBound||key.attributes?.dragonBound),drawn.qualityId??null);
+ await assertBagRoom(c,characterId,revisionId,pool.map(r=>r.itemId));
+ const drawn=drawFromPool(pool,randomInt);
+ await add(c,characterId,revisionId,drawn.itemId,drawn.quantity,null,bound,drawn.qualityId??null);
  return {rewards:[{definitionId:drawn.itemId,quantity:drawn.quantity}]};
 }
 export async function buySenzuBag(c,{characterId,operationId,expectedPrice=null}){
