@@ -8,17 +8,19 @@ export const baseSpiritMinutes=120;
 
 // Caller must hold the character row lock and own the transaction.
 // All time and modifiers are supplied by trusted server code, never the client.
-export async function settleSpiritJob(c,characterId,{cancel=false,onlyExpired=false,modifiers,random=Math.random}={}){
+export async function settleSpiritJob(c,characterId,{cancel=false,onlyExpired=false,loadModifiers=loadSpiritModifiers,random=Math.random}={}){
  const {rows:[job]}=await c.query("SELECT id,revision_id,parameters,LEAST(ends_at,clock_timestamp()) AS cutoff,starts_at,ends_at FROM training_jobs WHERE character_id=$1 AND kind='spirit' AND status='active' AND (NOT $2::boolean OR ends_at<=clock_timestamp()) FOR UPDATE",[characterId,onlyExpired]);
  if(!job)return null;
  const processed=job.parameters.processed??0;
  const duration=(new Date(job.ends_at)-new Date(job.starts_at))/60000;
  if(!spiritDurations.includes(duration)||!Number.isSafeInteger(processed)||processed<0||processed>duration)throw Error('invalid_spirit_job');
  const elapsed=Math.max(processed,Math.min(duration,Math.floor((new Date(job.cutoff)-new Date(job.starts_at))/60000)));
- await c.query('INSERT INTO character_spirit_progress(character_id) VALUES($1) ON CONFLICT DO NOTHING',[characterId]);
- const {rows:[row]}=await c.query('SELECT level,points,bonuses FROM character_spirit_progress WHERE character_id=$1 FOR UPDATE',[characterId]);
- let state={level:row.level,points:Number(row.points),bonuses:spiritBonuses(row.bonuses)};
- if(elapsed>processed&&modifiers===undefined)modifiers=await loadSpiritModifiers(c,characterId,job.revision_id);
+ // Bez nowej minuty, końca i przerwania odczyt niczego nie zapisuje.
+ const idle=elapsed===processed&&elapsed<duration&&!cancel;
+ if(!idle)await c.query('INSERT INTO character_spirit_progress(character_id) VALUES($1) ON CONFLICT DO NOTHING',[characterId]);
+ const {rows:[row]}=await c.query('SELECT level,points,bonuses FROM character_spirit_progress WHERE character_id=$1'+(idle?'':' FOR UPDATE'),[characterId]);
+ let state={level:row?.level??1,points:Number(row?.points??0),bonuses:spiritBonuses(row?.bonuses)};
+ const modifiers=elapsed>processed?await loadModifiers(c,characterId,job.revision_id):undefined;
  const rules=validateSpiritRules(job.parameters.rules??legacySpiritRules);
  const advances=[];
  const {rows:boosts=[]}=elapsed>processed?await c.query("SELECT starts_at,ends_at FROM character_shop_effects WHERE character_id=$1 AND item_id='ulepszenie-duch' AND ends_at>$2",[characterId,job.starts_at]):{};
@@ -29,9 +31,13 @@ export async function settleSpiritJob(c,characterId,{cancel=false,onlyExpired=fa
  for(const advance of advances)await c.query('INSERT INTO character_spirit_advancements(character_id,level,bonus_id) VALUES($1,$2,$3)',[characterId,advance.level,advance.bonus]);
  const status=elapsed===duration?'completed':cancel?'cancelled':'active';
  if(elapsed>processed)await addMedalProgress(c,characterId,'train_hours',elapsed-processed);
- await c.query('UPDATE character_spirit_progress SET level=$2,points=$3,bonuses=$4 WHERE character_id=$1',[characterId,state.level,state.points,JSON.stringify(state.bonuses)]);
- await c.query('UPDATE training_jobs SET status=$2,parameters=jsonb_set(parameters,\'{processed}\',to_jsonb($3::integer),true) WHERE id=$1',[job.id,status,elapsed]);
- return {id:job.id,starts_at:job.starts_at,ends_at:job.ends_at,state,advances,processed:elapsed,status,progress:spiritProgressView(state,rules)};
+ if(!idle){
+  await c.query('UPDATE character_spirit_progress SET level=$2,points=$3,bonuses=$4 WHERE character_id=$1',[characterId,state.level,state.points,JSON.stringify(state.bonuses)]);
+  await c.query('UPDATE training_jobs SET status=$2,parameters=jsonb_set(parameters,\'{processed}\',to_jsonb($3::integer),true) WHERE id=$1',[job.id,status,elapsed]);
+ }
+ // nextMs: tyle zostało (zegar serwera) do kolejnej minuty sesji; klient nie zależy od zegara gracza.
+ const nextMs=status==='active'?new Date(job.starts_at).getTime()+(elapsed+1)*60000-new Date(job.cutoff).getTime():undefined;
+ return {id:job.id,starts_at:job.starts_at,ends_at:job.ends_at,state,advances,processed:elapsed,status,nextMs,progress:spiritProgressView(state,rules)};
 }
 
 export class SpiritService{
@@ -48,7 +54,7 @@ export class SpiritService{
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  }
  async settle(c,characterId,cancel=false){
-  return settleSpiritJob(c,characterId,{cancel,modifiers:this.loadModifiers?await this.loadModifiers(c,characterId):undefined,random:this.random});
+  return settleSpiritJob(c,characterId,{cancel,loadModifiers:this.loadModifiers,random:this.random});
  }
  async status(accountId,characterId){
   return this.locked(accountId,characterId,async c=>{

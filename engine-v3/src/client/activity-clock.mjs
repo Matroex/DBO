@@ -9,8 +9,34 @@ export function formatRemaining(seconds){
 }
 export function activityRefreshDue(view,now,lastRefresh){
  if(!view||!Number.isFinite(now)||now-lastRefresh<5000)return false;
- const t=view.training,s=view.spirit?.session;
- return !!(t&&!t.ready&&remainingSeconds(t.ends_at,now)===0||s?.status==='active'&&now-lastRefresh>=15000||s?.status==='active'&&remainingSeconds(s.ends_at,now)===0);
+ const t=view.training;
+ return !!(t&&!t.ready&&remainingSeconds(t.ends_at,now)===0);
+}
+
+// Rozwój Duchowy w tle. Serwer podaje nextMs (czas do kolejnej minuty sesji), więc zegar gracza nie ma znaczenia.
+// current() to {character,version,view,world}; odpowiedź sprzed zmiany którejkolwiek z pierwszych dwóch jest odrzucana.
+export function spiritRefresher({api,current,apply,reload,fail,now=()=>performance.now()}){
+ let seen,due=Infinity,running=false;
+ const schedule=(spirit,at)=>{seen=spirit;const s=spirit?.session;due=s?.status==='active'?at+(s.nextMs??60000)+500:Infinity;};
+ return async paused=>{
+  const {character,version,view,world}=current(),spirit=view?.spirit;
+  if(spirit!==seen)schedule(spirit,now());
+  if(paused||running||now()<due)return;
+  running=true;due=now()+60000; // po błędzie ponawiamy dopiero za minutę
+  const stale=()=>{const latest=current();return latest.character!==character||latest.version!==version||!latest.view;};
+  try{
+   const next=await api.spirit(character),received=now();
+   if(stale())return;
+   if(next.session?.status!=='active'){await reload().catch(fail);return;}
+   const advanced=next.state.level>spirit.state.level;
+   const questWaits=(advanced||next.state.points>spirit.state.points)&&world?.catalog?.some(q=>q.requirement==='spirit-point'&&!q.requirementReady);
+   const [quests,combat]=await Promise.all([questWaits?api.questCatalog(character):null,advanced?api.combatStats(character):null]);
+   if(stale())return;
+   apply({spirit:next,...(combat?{combat}:{})},quests?.catalog,advanced);
+   schedule(next,received);
+  }catch(e){if(!stale())fail(e);}
+  finally{running=false;}
+ };
 }
 
 // Polling never invents battle events; only the settlement endpoint advances combat.
