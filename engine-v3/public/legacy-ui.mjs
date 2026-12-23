@@ -103,7 +103,7 @@ const smithExtras=new Set(['george','george-plus','high-tower-chest']);
 const gearSlots=new Set(['bron','zbroja','opaska','pas','rekawice','kolczyki','pierscien','naszyjnik','buty']);
 // Przedmioty z opcją „Otwórz”/„Użyj”/„Odblokuj”: fasolki się używa, skrzynie, sakwy i torebki otwiera, tytuły odblokowuje.
 export const isOpenable=row=>!!row.definition?.usable||(!['smocze-zyczenie','ki-siphon'].includes(row.definition_id)&&row.definition?.slot==='uzytkowy');
-export const useVerb=row=>['podreczny-smoczy-radar','wzmocniony-radar','esencja-zenkai','sakiewka-mr-satana','kadzidlo-mistrza-roshi','zapomnienie-wyniesienia'].includes(row.definition_id)||row.definition_id==='miniaturowe-smocze-kule'||row.definition_id==='skrzynia-postaci'&&!row.box||String(row.definition_id).startsWith('zen-bean-')?'Użyj':row.definition?.slot==='tytul'?'Odblokuj':'Otwórz';
+export const useVerb=row=>['podreczny-smoczy-radar','wzmocniony-radar','esencja-zenkai','sakiewka-mr-satana','kadzidlo-mistrza-roshi'].includes(row.definition_id)||row.definition_id==='miniaturowe-smocze-kule'||row.definition_id==='skrzynia-postaci'&&!row.box||String(row.definition_id).startsWith('zen-bean-')?'Użyj':row.definition?.slot==='tytul'?'Odblokuj':row.definition?.food?'Zjedz':row.definition?.read?'Przeczytaj':row.definition?.use?'Użyj':'Otwórz';
 export function itemArtMarkup(row){
  const d=row?.definition??row??{},src=artSource(d.slot==='energia-ki'&&row?.quality_id?kiImage(d.image,row.quality_id):d.image);
  const extra=row?.definition_id==='starter-black-boots'?' dbi-white-boots-art':row?.definition_id==='starter-blue-kimono'?' dbi-white-kimono-art':'';
@@ -227,19 +227,24 @@ export function bindTooltip(element,row,context=()=>({})){
  element.addEventListener('mousemove',e=>{const tip=document.getElementById('itemTooltip');if(tip&&!tip.hidden)positionPopup(tip,e.clientX,e.clientY);});
  element.addEventListener('mouseleave',()=>document.getElementById('itemTooltip')?.setAttribute('hidden',''));
 }
-// Menu prawego przycisku (itemActions w main): Otwórz/Użyj dla przedmiotów użytkowych oraz Zniszcz.
-export function itemActions(event,row,{open,destroy,equip,unequip,upgrade,preview}){
+// Menu przedmiotu (prawy przycisk, na telefonie dotknięcie). count to liczba sztuk w stosie.
+export function itemActions(event,row,{equip,unequip,upgrade,preview,open,sell,destroy,count=1}){
  event.preventDefault();hideItemPopups();
  const d=row.definition??{};
  const menu=document.createElement('div');menu.id='itemActions';menu.className='item-actions';
  const title=document.createElement('div');title.textContent=d.name??row.definition_id;menu.append(title);
- // Sprzęt: pierwsza opcja to „Załóż”.
- if(equip){const b=document.createElement('button');b.type='button';b.dataset.action='equip';b.textContent='Załóż';b.onclick=()=>{hideItemPopups();equip(row);};menu.append(b);}
- if(unequip){const b=document.createElement('button');b.type='button';b.dataset.action='unequip';b.textContent='Zdejmij';b.onclick=()=>{hideItemPopups();unequip(row);};menu.append(b);}
- if(isOpenable(row)&&open){const b=document.createElement('button');b.type='button';b.dataset.action='open';b.textContent=useVerb(row);b.onclick=()=>{hideItemPopups();open(row);};menu.append(b);}
-if(preview){const b=document.createElement('button');b.type='button';b.dataset.action='preview';b.textContent='Podgląd';b.onclick=()=>{hideItemPopups();preview(row);};menu.append(b);}
- if(upgrade){const b=document.createElement('button');b.type='button';b.dataset.action='upgrade';b.textContent='Ulepsz';b.onclick=()=>{hideItemPopups();upgrade(row);};menu.append(b);}
- if(destroy){const b=document.createElement('button');b.type='button';b.dataset.action='destroy';b.textContent='Zniszcz';b.onclick=()=>{hideItemPopups();destroy(row);};menu.append(b);}
+ const add=(action,label,run)=>{const b=document.createElement('button');b.type='button';b.dataset.action=action;b.textContent=label;b.onclick=()=>{hideItemPopups();run();};menu.append(b);};
+ if(equip)add('equip','Załóż',()=>equip(row));
+ if(unequip)add('unequip','Zdejmij',()=>unequip(row));
+ if(upgrade)add('upgrade','Ulepsz',()=>upgrade(row));
+ if(preview)add('preview','Podgląd',()=>preview(row));
+ if(isOpenable(row)&&open){
+  // Po 5 i 10 tylko to, co daje inne przedmioty, i tylko przy wystarczającym stosie.
+  if(d.multi&&useVerb(row)==='Otwórz')for(const n of [1,5,10].filter(n=>n<=count))add(n>1?'open'+n:'open','Otwórz '+n,()=>open(row,n));
+  else add('open',useVerb(row),()=>open(row,1));
+ }
+ if(sell)add('sell','Sprzedaj',()=>sell(row));
+ if(destroy)add('destroy','Zniszcz',()=>destroy(row));
  document.body.append(menu);positionPopup(menu,event.clientX,event.clientY);
 }
 document.addEventListener('pointerdown',event=>{const menu=document.getElementById('itemActions');if(menu&&!menu.contains(event.target))menu.remove();});
