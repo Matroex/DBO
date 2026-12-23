@@ -1,4 +1,4 @@
-import {validateCreatorTerrain} from './world-terrain-geometry.mjs';
+import {validateCreatorTerrain,TERRAIN_PALETTE_SIZE} from './world-terrain-geometry.mjs';
 const safeArt=p=>typeof p==='string'&&/^assets\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.(png|webp|jpe?g|gif)$/i.test(p)?p:null;
 const effects=new Set(['fire','campfire','smoke','fireflies','ripple','waterfall']);
 export function projectWorldVisual(map){
@@ -6,7 +6,7 @@ export function projectWorldVisual(map){
  let terrain=null;
  if(map.terrain){const t=validateCreatorTerrain(map);terrain={version:1,tiles:t.tiles,...(t.heights?{heights:t.heights}:{}),...(t.terrace?{terrace:{x:t.terrace.x,y:t.terrace.y,r:t.terrace.r}}:{}),...(t.visual?{visual:t.visual}:{})};}
  const cells=map.editorOverlay?.version===1&&map.editorOverlay.cells;
- const editorOverlay=!terrain&&cells&&Number.isInteger(sizeX)&&Number.isInteger(sizeY)?{version:1,cells:Object.fromEntries(Object.entries(cells).filter(([k,v])=>/^\d+$/.test(k)&&Number(k)<sizeX*sizeY&&Number.isInteger(v)&&v>=0&&v<80))}:null;
+ const editorOverlay=!terrain&&cells&&Number.isInteger(sizeX)&&Number.isInteger(sizeY)?{version:1,cells:Object.fromEntries(Object.entries(cells).filter(([k,v])=>/^\d+$/.test(k)&&Number(k)<sizeX*sizeY&&Number.isInteger(v)&&v>=0&&v<TERRAIN_PALETTE_SIZE))}:null;
  const scenery=(map.scenery??[]).flatMap(p=>{
   const art=safeArt(p.art)??(map.id==='armyBase'&&['walls.png','hq.png'].includes(p.file)?'assets/world/army/'+p.file:null);
   if(![p.x,p.y,p.width,p.height].every(Number.isFinite)||p.width<=0||p.height<=0||p.width>3200||p.height>3200||!art)return [];
