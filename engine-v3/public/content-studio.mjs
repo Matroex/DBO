@@ -8,6 +8,7 @@ import {createShell} from '/creator-shell.mjs';
 import {raceLabels} from './race-labels.mjs';
 import {picture} from '/creator-gallery.mjs';
 import {createMedalPanel} from '/creator-medals.mjs';
+import {creatorSections} from '/creator-sections.mjs';
 import {createParticlePanel} from '/creator-particles.mjs';
 import {createSetPanel} from '/set-panel.mjs';
 import {createBossPanel,createGroupBossPanel} from '/boss-panel.mjs';
@@ -155,7 +156,14 @@ function renderLocation(){
 }
 function lockedStructure(){return definitions.some(d=>d.kind==='quest'&&d.data.steps?.some(s=>s.requirement==='quest-victory'&&s.requiredQuestId===selected))||definitions.some(d=>d.kind==='quest'&&d.data.legacyPrerequisite?.kind===selected&&d.data.legacyPrerequisite.stage!==undefined);}
 
-function hasUnsavedChanges(){return dirty||rawDirty||techniquePanel.isDirty()||pickupDirty||planDirty||itemDirty||craftDirty||upDirty||smithDirty||enemyDirty||bossDailyDirty||coreRulesDirty||signRulesDirty||setPanel.isDirty()||bossPanel.isDirty()||groupBossPanel.isDirty();}
+const sections=()=>creatorSections({
+ raw:()=>rawDirty,quest:()=>dirty,questName:()=>working?.name,technique:()=>techniquePanel.isDirty(),pickup:()=>pickupDirty,plan:()=>planDirty,
+ item:()=>itemDirty,itemName:()=>itemWorking?.name,craft:()=>craftDirty,craftName:()=>craftWorking?.name,upgrade:()=>upDirty,smith:()=>smithDirty,
+ particles:()=>particlePanel.isDirty(),medals:()=>medals.isDirty(),enemy:()=>enemyDirty,enemyName:()=>enemyWorking?.name,
+ bossDaily:()=>bossDailyDirty,coreRules:()=>coreRulesDirty,signRules:()=>signRulesDirty,sets:()=>setPanel.isDirty(),
+ bosses:()=>bossPanel.isDirty(),groupBosses:()=>groupBossPanel.isDirty()
+});
+function hasUnsavedChanges(){return sections().some(s=>s.dirty());}
 function controls(){
  bossDailyControls();medals.controls();setPanel.controls();bossPanel.controls();groupBossPanel.controls();particlePanel.controls();coreRulesControls();signRulesControls();
  enemyControls();
@@ -222,27 +230,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const idle=async()=>{for(let i=0;i<400&&busy;i++)await sleep(25);};
 // Przycisk zapisu danej sekcji: klika go (tak jak człowiek) i czeka, aż skończy.
 const press=id=>async()=>{await idle();const b=el(id);if(b.disabled)throw Error('zapis jest teraz niedostępny');b.click();await idle();};
-function outerSections(){
- const name=v=>v?' „'+v+'”':'';
- return [
-  {label:'JSON etapu',dirty:()=>rawDirty,save:async()=>{el('applyRaw').click();}},
-  {label:'misja'+name(working?.name),dirty:()=>dirty,save:press('save')},
-  {label:'technika',dirty:()=>techniquePanel.isDirty(),save:press('techniqueSave')},
-  {label:'przedmiot na mapie (formularz)',dirty:()=>pickupDirty,save:press('pickupSave')},
-  {label:'plany i czipy',dirty:()=>planDirty,save:press('planRulesSave')},
-  {label:'przedmiot'+name(itemWorking?.name),dirty:()=>itemDirty,save:press('itemSave')},
-  {label:'receptura'+name(craftWorking?.name),dirty:()=>craftDirty,save:press('craftSave')},
-  {label:'ulepszanie',dirty:()=>upDirty,save:press('upSave')},
-  {label:'kowalstwo',dirty:()=>smithDirty,save:press('smithRulesSave')},
-  {label:'przeciwnik / łupy'+name(enemyWorking?.name),dirty:()=>enemyDirty,save:press('enemySave')},
-  {label:'limit bossów',dirty:()=>bossDailyDirty,save:press('bossDailySave')},
-  {label:'parametry, handlarze, kowale i łowcy',dirty:()=>coreRulesDirty,save:press('coreRuleSave')},
-  {label:'znaki',dirty:()=>signRulesDirty,save:press('signRuleSave')},
-  {label:'sety',dirty:()=>setPanel.isDirty(),save:press('setSave')},
-  {label:'World Bossy',dirty:()=>bossPanel.isDirty(),save:press('bossSave')},
-  {label:'Światowe World Bossy',dirty:()=>groupBossPanel.isDirty(),save:press('groupBossSave')}
- ];
-}
+const outerSections=()=>sections().map(s=>({...s,save:s.button==='applyRaw'?async()=>{el('applyRaw').click();}:press(s.button)}));
 const frameWindow=()=>{try{return el('mapsFrame').contentWindow;}catch{return null;}};
 function unsavedLabels(){
  let inner=[];try{inner=frameWindow()?.dboUnsaved?.().what??[];}catch{}
@@ -403,7 +391,7 @@ async function activate(action){
 }
 el('publish').onclick=()=>void run(()=>activate('publish'));
 el('restore').onclick=()=>void run(()=>activate('restore'));
-window.addEventListener('beforeunload',e=>{if(dirty||rawDirty||techniquePanel.isDirty()||pickupDirty||planDirty||itemDirty||craftDirty||upDirty||smithDirty||enemyDirty||bossDailyDirty||coreRulesDirty||signRulesDirty||setPanel.isDirty()||bossPanel.isDirty()||groupBossPanel.isDirty()){e.preventDefault();e.returnValue='';}});
+window.addEventListener('beforeunload',e=>{if(hasUnsavedChanges()){e.preventDefault();e.returnValue='';}});
 const pickupFields=['pickupMap','pickupItem','pickupX','pickupY','pickupAmount','pickupWhen','pickupQuest','pickupStage'];
 function loadPickups(){
  const rows=definitions.filter(d=>d.kind==='pickup');
@@ -1153,11 +1141,14 @@ techniquePanel=createTechniquePanel({el,definitions:()=>definitions,forms:()=>tr
 const particleTable=()=>definitions.find(d=>d.kind==='loot_table'&&d.id==='world_particles');
 const particlePanel=createParticlePanel({el,
  chance:id=>particleTable()?.data.rows.find(r=>r.itemId==='particle:'+id)?.chancePct??0,
- saveChances:async chances=>{
-  const d=particleTable(),entries=Object.entries(chances);if(!entries.length)return;
+ checkChances:chances=>{
+  const d=particleTable();if(!Object.keys(chances).length)return;
   if(!d)throw Error('Ten szkic nie ma tabeli dropu cząsteczek (world_particles).');
   // Niezapisana kopia tej tabeli w edytorze łupów nadpisałaby potem nową szansę.
   if(enemyDirty&&enemySelected===d.id)throw Error('Najpierw zapisz albo odrzuć zmiany tabeli „world_particles” w edytorze łupów.');
+ },
+ saveChances:async chances=>{
+  const d=particleTable(),entries=Object.entries(chances);if(!entries.length)return;
   const data=structuredClone(d.data);
   for(const [id,chancePct] of entries){const row=data.rows.find(r=>r.itemId==='particle:'+id);if(row)row.chancePct=chancePct;else data.rows.push({itemId:'particle:'+id,quantity:1,chancePct});}
   const result=await request(root+'/edit',{revisionId:revision.id,kind:d.kind,id:d.id,expectedData:d.data,data});d.data=result.definition.data;

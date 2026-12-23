@@ -10,6 +10,7 @@ import {isBound,grantItem,restackBag,stackKey,defaultBagCapacity} from '../inven
 import {bagOccupancy,fitsBag,allocateBagCells,isTallItem,lowerCells} from '../client/inventory-view.mjs';
 import {itemDefinitionView,itemTooltipView,loadItemViewRules} from '../inventory/item-view.mjs';
 import {describeBoxes} from './character-box.mjs';
+import {publishedRevisionId,revisionItems} from '../content/content-cache.mjs';
 
 const fields='id,definition_id,quality_id,upgrade_level,quantity,attributes';
 // Nazwy kolumn tylko z tego zestawu trafiają do SQL.
@@ -32,25 +33,22 @@ export function placeStack(target,moving,cell,capacity,locked=[]){
  return cell;
 }
 
-async function definitions(c,ids){
- return new Map((await c.query(published+"d.kind='item' AND d.definition_id=ANY($1::text[])",[[...new Set(ids)]])).rows.map(r=>[r.definition_id,r.data]));
-}
-async function rowsIn(c,place,characterId,owner){
+async function rowsIn(c,place,characterId,owner,revisionId){
  const {rows}=place==='bag'
   ?await c.query('SELECT '+fields+',bag_slot AS cell FROM inventory_items WHERE character_id=$1 AND bag_slot IS NOT NULL ORDER BY bag_slot,id',[characterId])
   :await c.query('SELECT '+fields+',cell FROM stored_items WHERE '+owners[place]+'=$1 ORDER BY cell,id',[owner]);
- const defs=await definitions(c,rows.map(r=>r.definition_id));
+ const defs=await revisionItems(c,revisionId??await publishedRevisionId(c));
  return rows.map(row=>({...row,definition:defs.get(row.definition_id)??{}}));
 }
 // Ten sam opis przedmiotu, który dostaje ekwipunek, żeby okna pokazywały dymki.
-async function shown(c,rows){
- const viewRules=await loadItemViewRules(c);
+async function shown(c,rows,revisionId){
+ const viewRules=await loadItemViewRules(c,revisionId);
  return describeBoxes(c,rows.map(({definition:d,cell,...row})=>{
   const item={...row,bag_slot:cell,quantity:String(row.quantity),definition:itemDefinitionView(d,{name:d.name??row.definition_id},row)};
   if(isBound(row.attributes))item.definition.description=[item.definition.description,'Przypisano do postaci.'].filter(Boolean).join(' ');
   const view=d.slot?itemTooltipView(viewRules,item,d):null;if(view)item.view=view;
   return item;
- }));
+ }),revisionId);
 }
 // Zakładki V i VI z Premium: bez aktywnego rozszerzenia nie da się z nich wyjąć ani włożyć.
 const warehouseBaseCells=warehouseCells;
@@ -98,10 +96,11 @@ export function capsuleLayout(rules,level,pages){
  return pages?{slots:(pages+1)*60,locked:Array.from({length:60-base},(_,i)=>base+i)}:{slots:base,locked:[]};
 }
 async function capsuleView(c,characterId,rules,level,pages){
- const rows=await rowsIn(c,'capsule',characterId,characterId),layout=capsuleLayout(rules,level,pages);
+ const revisionId=await publishedRevisionId(c);
+ const rows=await rowsIn(c,'capsule',characterId,characterId,revisionId),layout=capsuleLayout(rules,level,pages);
  // Po zmniejszeniu slotów w kreatorze rzeczy spoza zakresu nadal da się wyjąć.
  const slots=Math.max(layout.slots,...rows.map(r=>r.cell+1+6*((lowerCells(0,isTallItem(r.definition.slot))??[]).length)));
- return {slots,locked:layout.locked,items:await shown(c,rows)};
+ return {slots,locked:layout.locked,items:await shown(c,rows,revisionId)};
 }
 async function pay(c,characterId,price,expected,reason){
  if(price!==expected)throw Error('price_changed');
@@ -118,13 +117,14 @@ export class StorageService extends ShopService{
   return {rules,keeper};
  }
  async view(c,characterId,{rules,keeper}){
-  await restackBag(c,characterId);
+  const revisionId=await publishedRevisionId(c);
+  await restackBag(c,characterId,revisionId);
   const own=await state(c,characterId),level=own.level;
   const {rows:[account]}=await c.query('SELECT account_id FROM characters WHERE id=$1',[characterId]);
-  const items=own.warehouse?await shown(c,await rowsIn(c,'warehouse',characterId,account.account_id)):[];
+  const items=own.warehouse?await shown(c,await rowsIn(c,'warehouse',characterId,account.account_id,revisionId),revisionId):[];
   const extra=await hasEffect(c,characterId,warehouseExtraId);
   const {rows:[wallet]}=await c.query("SELECT balance FROM wallets WHERE character_id=$1 AND currency_id='gold'",[characterId]);
-  const ingredient=(await definitions(c,[rules.ingredientId])).get(rules.ingredientId);
+  const ingredient=(await revisionItems(c,revisionId)).get(rules.ingredientId);
   const {rows:[held]}=await c.query('SELECT coalesce(sum(quantity),0)::text AS total FROM inventory_items WHERE character_id=$1 AND bag_slot IS NOT NULL AND definition_id=$2',[characterId,rules.ingredientId]);
   return {keeper,gold:String(wallet?.balance??0),
    warehouse:{paid:own.warehouse,price:rules.warehousePrice,text:rules.warehouseText,pages:warehousePages+2,openPages:warehousePages+(extra?2:0),items},
@@ -154,10 +154,10 @@ export class StorageService extends ShopService{
    try{await consumeMaterials(c,characterId,null,[{id:rules.ingredientId,count:1n}]);}
    catch(e){throw e.message==='Insufficient upgrade materials'?Error('no_capsule_ingredient'):e;}
    await pay(c,characterId,rules.capsulePrice,price,'storage_capsule');
-   const {rows:[revision]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
-   const def=(await definitions(c,[capsuleItemId])).get(capsuleItemId);
+   const revisionId=await publishedRevisionId(c);
+   const def=(await revisionItems(c,revisionId)).get(capsuleItemId);
    if(!def)throw Error('item_unavailable');
-   await grantItem(c,{characterId,revisionId:revision.id,definitionId:capsuleItemId,qualityId:qualityOf(def),quantity:1,capacity:defaultBagCapacity});
+   await grantItem(c,{characterId,revisionId,definitionId:capsuleItemId,qualityId:qualityOf(def),quantity:1,capacity:defaultBagCapacity});
    await save(c,characterId,'capsule_level',0);
   });
  }

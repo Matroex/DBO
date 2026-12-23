@@ -1,6 +1,7 @@
 import {shopTooltip,titleId} from '../character/dragon-shop.mjs';
 import {loadUsableRules} from '../content/usable-rules.mjs';
 import {loadFishingRules} from '../content/fishing-rules.mjs';
+import {publishedRevisionId,revisionContent,revisionItems} from '../content/content-cache.mjs';
 import {openUsableItem,canOpenItem,operationPattern} from './usable-items.mjs';
 import {settleSpiritJob} from '../character/spirit-session.mjs';
 import {defaultBagCapacity,listInventory,moveBagItem,destroyBagItem,restackBag,grantItem,isBound} from './repository.mjs';
@@ -92,10 +93,12 @@ export function inventoryHandler(auth,pool){
   }
   const db=await pool.connect();
   try{
+   // Jedna rewizja dla porządkowania stosów i całej odpowiedzi; reszta treści gry pochodzi z pamięci pod jej kluczem.
+   let revisionId=null;
    // Odczyt najpierw porządkuje stosy: przedmioty z walki, questów, poczty czy kowala trafiają na wspólne pole.
    if(!input){
     await db.query('BEGIN');
-    if((await db.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2 FOR UPDATE',[characterId,account.id])).rowCount)await restackBag(db,characterId);
+    if((await db.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2 FOR UPDATE',[characterId,account.id])).rowCount)await restackBag(db,characterId,revisionId=await publishedRevisionId(db));
     await db.query('COMMIT');
    }
    await db.query(input?'BEGIN':'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
@@ -132,14 +135,13 @@ export function inventoryHandler(auth,pool){
      await equipItem(db,{...args,revisionId:revision.id});
     }
    }
-   if(input)await restackBag(db,characterId);
+   if(input)await restackBag(db,characterId,revisionId=await publishedRevisionId(db));
    const items=await listInventory(db,characterId);
    const ids=[...new Set(items.map(i=>i.definition_id))];
-   const definitions=ids.length?(await db.query("SELECT d.definition_id,d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='item' AND d.definition_id=ANY($1::text[])",[ids])).rows:[];
-   const byId=new Map(definitions.map(d=>[d.definition_id,d.data]));
-   const usableRules=ids.length?await loadUsableRules(db):null;
-   const rules=ids.length?await loadItemViewRules(db):{};
-   const meals=new Set(ids.length?(await loadFishingRules(db)).fish.map(f=>f.friedId):[]);
+   const byId=ids.length?await revisionItems(db,revisionId):new Map();
+   const usableRules=ids.length?await revisionContent(db,revisionId,'usable-rules',()=>loadUsableRules(db,revisionId)):null;
+   const rules=ids.length?await loadItemViewRules(db,revisionId):{};
+   const meals=new Set(ids.length?(await revisionContent(db,revisionId,'fishing-rules',()=>loadFishingRules(db,revisionId))).fish.map(f=>f.friedId):[]);
    const fame=items.some(i=>byId.get(i.definition_id)?.slot==='energia')?Number((await readDashboardMetrics(db,characterId)).fame):0;
    const wornPvp=items.filter(i=>i.equipment_slot?.startsWith('pvp:')).map(i=>i.definition_id);
    for(const item of items){
@@ -155,7 +157,7 @@ export function inventoryHandler(auth,pool){
      if(view)item.view=view;
     }
    }
-   await describeBoxes(db,items);
+   await describeBoxes(db,items,revisionId);
    await db.query('COMMIT');
    return reply(200,{capacity:defaultBagCapacity,items,...(receipt?{receipt}:{})});
   }catch(error){

@@ -4,6 +4,7 @@ import {randomUUID} from 'node:crypto';
 import {once} from '../inventory/usable-items.mjs';
 import {loadBagRows,nextBagCell,defaultBagCapacity} from '../inventory/repository.mjs';
 import {bagOccupancy} from '../client/inventory-view.mjs';
+import {publishedRevisionId,revisionItems} from '../content/content-cache.mjs';
 import {itemDefinitionView,itemTooltipView,loadItemViewRules} from '../inventory/item-view.mjs';
 import {orbView} from '../inventory/ki-orb.mjs';
 import {boxItemId} from './character-box-id.mjs';
@@ -104,16 +105,16 @@ export async function holdsPackedBox(c,characterId){
 }
 
 const itemColumns='id,definition_id,quality_id,upgrade_level,quantity,attributes,equipment_slot';
-async function summary(c,token,viewRules){
+async function summary(c,token,viewRules,revisionId){
  const {rows:[hero]}=await c.query(`SELECT h.id,h.name,h.race_id,h.level,coalesce(d.data->>'name',h.race_id) AS race
-  FROM characters h LEFT JOIN content_revisions r ON r.status='published' LEFT JOIN content_definitions d ON d.revision_id=r.id AND d.kind='race' AND d.definition_id=h.race_id WHERE h.packed_box=$1`,[token]);
+  FROM characters h LEFT JOIN content_definitions d ON d.revision_id=$2 AND d.kind='race' AND d.definition_id=h.race_id WHERE h.packed_box=$1`,[token,revisionId]);
  if(!hero)return null;
  const id=hero.id;
  const {rows:stats}=await c.query('SELECT stat_id,value::text FROM character_stats WHERE character_id=$1',[id]);
  const {rows:wallets}=await c.query('SELECT currency_id,balance::text FROM wallets WHERE character_id=$1',[id]);
  const {rows:items}=await c.query('SELECT '+itemColumns+' FROM inventory_items WHERE character_id=$1',[id]);
  const {rows:[titles]}=await c.query('SELECT count(*)::int AS n FROM character_titles WHERE character_id=$1',[id]);
- const definitions=new Map((await c.query("SELECT d.definition_id,d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='item' AND d.definition_id=ANY($1::text[])",[[...new Set(items.map(i=>i.definition_id))]])).rows.map(r=>[r.definition_id,r.data]));
+ const definitions=await revisionItems(c,revisionId);
  const worn=items.filter(i=>i.equipment_slot!==null).map(({attributes,...item})=>{
   const d=definitions.get(item.definition_id)??{},row={...item,attributes,quantity:String(item.quantity),definition:itemDefinitionView(d,{name:d.name??item.definition_id},{...item,attributes})};
   const view=d.slot?itemTooltipView(viewRules,row,d):null;if(view)row.view=view;
@@ -126,10 +127,11 @@ async function summary(c,token,viewRules){
   orbLevel:orbs.length?Math.max(...orbs):null,titles:titles.n};
 }
 // Dokleja opis postaci do zapakowanych skrzyń w dowolnej liście przedmiotów (plecak, targ, magazyn).
-export async function describeBoxes(c,rows){
+export async function describeBoxes(c,rows,revisionId){
  const boxes=rows.filter(r=>r.definition_id===boxItemId&&r.attributes?.characterBox);
  if(!boxes.length)return rows;
- const viewRules=await loadItemViewRules(c);
- for(const row of boxes){const box=await summary(c,row.attributes.characterBox,viewRules);if(box)row.box=box;}
+ revisionId??=await publishedRevisionId(c);
+ const viewRules=await loadItemViewRules(c,revisionId);
+ for(const row of boxes){const box=await summary(c,row.attributes.characterBox,viewRules,revisionId);if(box)row.box=box;}
  return rows;
 }

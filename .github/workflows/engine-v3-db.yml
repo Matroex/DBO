@@ -122,6 +122,14 @@ jobs:
       - run: node --test test/creator-release-db.integration.mjs
         env:
           DATABASE_URL: postgresql://dboidle:ci-disposable-only@127.0.0.1:5432/dboidle_creator_lab
+      # [H4] Osobna baza: test publikuje własne rewizje sklepu, łowcy i przedmiotów.
+      - run: docker compose exec -T postgres createdb -U dboidle dboidle_cache_lab
+      - run: node tools/migrate.mjs
+        env:
+          DATABASE_URL: postgresql://dboidle:ci-disposable-only@127.0.0.1:5432/dboidle_cache_lab
+      - run: node --test test/item-cache-db.integration.mjs
+        env:
+          DATABASE_URL: postgresql://dboidle:ci-disposable-only@127.0.0.1:5432/dboidle_cache_lab
       - if: always()
         env:
           DBO_PUBLIC_HOST: localhost
