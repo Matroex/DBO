@@ -15,8 +15,9 @@ import {characterBonus} from '../../dist/domain/equipment-bonuses.js';
 import {addMedalProgress} from './medals.mjs';
 import {collectOrbProgress} from '../inventory/ki-orb.mjs';
 
-export async function loadTrainingModifiers(c,id,revision){
- const snapshot=await loadPlayerSnapshot(c,id,revision);
+// at: chwila startu treningu (drugi z kolejki rusza w przeszłości); null = teraz.
+export async function loadTrainingModifiers(c,id,revision,at=null){
+ const snapshot=await loadPlayerSnapshot(c,id,revision,{at});
  const boots=await bootUtilities(c,id,revision);
  const {rows:[smith]}=await c.query('SELECT experience FROM character_smith_progress WHERE character_id=$1',[id]);
  const profession=smithProfessionProgress(Number(smith?.experience??0),await loadSmithRules(c,revision));
@@ -25,7 +26,7 @@ export async function loadTrainingModifiers(c,id,revision){
  // Bonusy kwatery: włączone dziś (wszędzie) i Żołnierze (tylko dla treningu rozpoczętego w kwaterze).
  const {rows:[here]=[]}=await c.query('SELECT map_id FROM character_world_location WHERE character_id=$1',[id]);
  const hq=snapshot.guild.hq??{},hqPct=(hq.trainingPct??0)+(here?.map_id==='kwatera'?hq.soldiersPct??0:0);
- return {orbAttribute:snapshot.orbAttribute,skillBase:snapshot.skills.trainingBase+hqPct,skillResult:snapshot.skills.trainingResult+effectsAt(await loadEffects(c,id),Date.now()).training,smithBase:profession.trainingBaseBonus,smithResult:profession.trainingResultBonus,spirit:snapshot.spirit.training,guild:snapshot.guild.training,gearBase:gear('trainingBaseBonusPercent')+(boots.base??0),bootResult:boots.result??0,chipBase:gear('chipTrainingBasePct'),gearResult:gear('trainingResultPct'),flatBase:stats.wishTrainingBase??0};
+ return {orbAttribute:snapshot.orbAttribute,skillBase:snapshot.skills.trainingBase+hqPct+(snapshot.formPool?.trainingBasePct??0),skillResult:snapshot.skills.trainingResult+effectsAt(await loadEffects(c,id),Date.now()).training+(snapshot.formPool?.trainingResultPct??0),smithBase:profession.trainingBaseBonus,smithResult:profession.trainingResultBonus,spirit:snapshot.spirit.training,guild:snapshot.guild.training,gearBase:gear('trainingBaseBonusPercent')+(boots.base??0),bootResult:boots.result??0,chipBase:gear('chipTrainingBasePct'),gearResult:gear('trainingResultPct'),flatBase:stats.wishTrainingBase??0};
 }
 export class TrainingService{
  constructor(pool,{loadModifiers=loadTrainingModifiers}={}){this.pool=pool;this.loadModifiers=loadModifiers;}
@@ -57,7 +58,7 @@ export class TrainingService{
   if(!revision)throw Error('missing_content');
   const {rows:[trainingConfig]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id='training'",[revision.id]);
   const rules=trainingConfig?validateTrainingRules(trainingConfig.data):legacyTrainingRules;
-  const reward=trainingReward(attribute,hours,level,await this.loadModifiers(c,id,revision.id),rules);
+  const reward=trainingReward(attribute,hours,level,await this.loadModifiers(c,id,revision.id,startsAt),rules);
   const params=JSON.stringify({attribute,hours,reward,levelAtStart:level});
   const {rows:[job]}=await c.query("INSERT INTO training_jobs(character_id,revision_id,kind,starts_at,ends_at,status,parameters) SELECT $1,$2,'attribute',t,t+($3::integer*interval '1 hour'),'active',$4::jsonb FROM (SELECT COALESCE($5::timestamptz,clock_timestamp()) AS t) AS stamp RETURNING *",[id,revision.id,hours,params,startsAt]);
   return job;

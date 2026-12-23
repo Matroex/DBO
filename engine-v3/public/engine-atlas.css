@@ -5758,3 +5758,12 @@ body .item-tooltip,body .item-actions{z-index:2147482000}
 #game .dbi-combat-tile{display:grid;grid-template-columns:50px minmax(0,1fr);gap:6px;align-items:center;padding:8px;border:1px solid #54677a;border-radius:5px;background:#1c3040;font-size:12px}#game .dbi-combat-tile img{width:50px;height:50px;object-fit:cover;border-radius:4px}#game .dbi-combat-tile .dbi-combat-source{grid-column:1/-1;min-height:36px;justify-content:center}
 
 #game .dbi-map-form[hidden],.dbi-forms[hidden]{display:none}
+/* [43a] Pula bonusów formy w karcie przemiany */
+.tech-pool h4{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 12px;margin:0 0 6px;padding:7px 2px;border-bottom:1px solid #54718d;color:#f3d399;font:700 15px Georgia,serif}
+.tech-pool-wallet{color:#ffe0a6}
+.tech-pool ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:6px;margin:0;padding:0;list-style:none}
+.tech-pool li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border:1px solid #54718d80;border-radius:6px;background:#0d1c2c;color:#d7e3ee;font:14px/1.3 system-ui,sans-serif}
+.tech-pool small{display:block;color:#a9bccb;font-size:12px}
+.tech-pool small.is-missing{color:#ff9d8a}
+.tech-pool-buy{display:flex;flex-direction:column;align-items:flex-end;gap:4px;text-align:right}
+.tech-pool .tech-upgrade{margin:0;min-width:96px;min-height:32px;padding:5px 12px;font-size:14px}

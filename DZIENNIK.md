@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-23 — Claude — [43a] Formy finalne: pula bonusów
+- Gałąź i commit: claude/43a-pula-bonusow, PR do Enginev3 z `[43a]` w tytule
+- Zrobione: migracja 199 (tabela `character_form_bonuses`, `activated_at` przemiany, parametr `form_pool` z 16 bonusami, ceny 10/20/30, maks. 30). Przemiana może mieć walutę puli (`poolCurrency`); w oknie formy zakup i ulepszanie, w Kreatorze edytor puli i wybór waluty. Forma z pulą nie ma własnego mnożnika PvM. „Szansa na Zenkai Power” i „Szansa połączenia przedmiotów” są widoczne, ale niekupowalne (nie ma takich mechanik).
+- Pliki: engine-v3/src/client/form-pool.mjs, src/character/technique-upgrade.mjs, src/battle/{player-snapshot,world-rewards,pvp-map}.mjs, public/{play,content-studio,creator-techniques}.mjs, test/form-bonuses-db.integration.mjs, .github/workflows/engine-v3-db.yml
+- Sprawdzone: `npm test` 857/857, `npm run test:db -- test/form-bonuses-db.integration.mjs`, w przeglądarce (jednorazowa baza): edytor puli, publikacja formy, zakup, podwójne kliknięcie bez podwójnego pobrania, włączenie formy.
+- Zostało / uwagi dla drugiego: 8 form i działanie w PvP to [43b]. Do decyzji właściciela: dwie brakujące mechaniki; „Krytyki technik” liczone jako obrażenia krytyczne technik; „Szansa na Zenkai Boost” dodaje punkty procentowe.
+
 ## 2026-12-23 — Claude — [42c] Przemiany: definicje 5 ras i włączenie wyglądu
 - Gałąź i commit: claude/42c-definicje-ras, PR do Enginev3 z `[42c]` w tytule
 - Zrobione: migracja 198 dodaje 20 przemian z taska [42] (rasy, 5 poziomów, wymagania, opisy); istniejące identyfikatory pomija. Nowe `formId`: ssj-god, namek-*, buu-*. Wygląd przemian włączony: przyciski pod mapą i panel pod Technikami pokazują tylko posiadane formy i włączają je na serwerze (wcześniej sam wygląd, z localStorage). Forma bez grafiki to zwykła postać, jej ikona w Bonusach to zaślepka.
