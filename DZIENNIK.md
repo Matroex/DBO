@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-23 — Claude — Walki fabularne: premia do technik z ekwipunku
+- Gałąź i commit: claude/fabula-premia-technik-50d4ed (PR do Enginev3)
+- Zrobione: `resolveRecordedDuel` nie rozwiązuje już drugi raz ruchów zbudowanego uczestnika, więc `techniqueBasePct` działa w walkach fabularnych. Siły wrogów bez zmian.
+- Pliki: engine-v3/src/battle/duel-service.mjs, engine-v3/test/battle-db.integration.mjs
+- Sprawdzone: test bazy padał przed poprawką (1750 = 1750), po niej przechodzi; npm test 866/866.
+- Zostało / uwagi dla drugiego: gracze z premią są teraz mocniejsi w fabule (uzgodnione).
+
 ## 2026-12-23 — Claude — [43b] Poprawki po review PR 28
 - Gałąź i commit: claude/43b-formy-finalne (PR 28), niezmergowane
 - Zrobione: boskość działa tylko przy aktywnej formie (także w ostatniej turze); druga forma SSB i powrót SSJ Blue są wykluczane według opublikowanej treści, także ze starego questa; oddane obrażenia nie dobijają przeciwnika w turze, w której wstał (wracają później); wyboru SSB nie wymaga się od postaci, która i tak nic nie dostanie; testy form w CI idą po kolei.
