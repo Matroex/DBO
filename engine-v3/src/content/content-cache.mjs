@@ -54,12 +54,13 @@ let catalog={revisionId:null,values:new Map()};
 // Id czytamy przy każdym żądaniu, dzięki temu publikację widać od razu. Tylko ono trafia do catalogContent.
 export async function publishedRevisionId(c){
  const {rows:[row]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
+ // Tylko tu zmienia się trzymana rewizja: spóźnione żądanie ze starym id nie wyrzuci nowego katalogu.
+ if(row&&row.id!==catalog.revisionId)catalog={revisionId:row.id,values:new Map()};
  return row?.id??null;
 }
 // revisionId pochodzi z publishedRevisionId(), a load() czyta wyłącznie tę rewizję.
 export async function catalogContent(revisionId,name,load){
- if(!revisionId)return load();
- if(catalog.revisionId!==revisionId)catalog={revisionId,values:new Map()};
+ if(revisionId!==catalog.revisionId)return load();
  const {values}=catalog;
  if(!values.has(name))values.set(name,freeze(await load()));
  return values.get(name);

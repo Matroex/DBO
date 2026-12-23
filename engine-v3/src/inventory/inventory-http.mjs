@@ -93,10 +93,12 @@ export function inventoryHandler(auth,pool){
   }
   const db=await pool.connect();
   try{
+   // Jedna rewizja dla porządkowania stosów i całej odpowiedzi; reszta treści gry pochodzi z pamięci pod jej kluczem.
+   let revisionId=null;
    // Odczyt najpierw porządkuje stosy: przedmioty z walki, questów, poczty czy kowala trafiają na wspólne pole.
    if(!input){
     await db.query('BEGIN');
-    if((await db.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2 FOR UPDATE',[characterId,account.id])).rowCount)await restackBag(db,characterId);
+    if((await db.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2 FOR UPDATE',[characterId,account.id])).rowCount)await restackBag(db,characterId,revisionId=await publishedRevisionId(db));
     await db.query('COMMIT');
    }
    await db.query(input?'BEGIN':'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
@@ -133,12 +135,10 @@ export function inventoryHandler(auth,pool){
      await equipItem(db,{...args,revisionId:revision.id});
     }
    }
-   if(input)await restackBag(db,characterId);
+   if(input)await restackBag(db,characterId,revisionId=await publishedRevisionId(db));
    const items=await listInventory(db,characterId);
    const ids=[...new Set(items.map(i=>i.definition_id))];
-   // Jedna rewizja dla całej odpowiedzi; reszta treści gry pochodzi z pamięci pod jej kluczem.
-   const revisionId=ids.length?await publishedRevisionId(db):null;
-   const byId=revisionId?await revisionItems(db,revisionId):new Map();
+   const byId=ids.length?await revisionItems(db,revisionId):new Map();
    const usableRules=ids.length?await revisionContent(db,revisionId,'usable-rules',()=>loadUsableRules(db,revisionId)):null;
    const rules=ids.length?await loadItemViewRules(db,revisionId):{};
    const meals=new Set(ids.length?(await revisionContent(db,revisionId,'fishing-rules',()=>loadFishingRules(db,revisionId))).fish.map(f=>f.friedId):[]);

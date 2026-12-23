@@ -26,8 +26,7 @@ test('item catalog is read once per published revision',async()=>{
   await pool.query("DELETE FROM inventory_items WHERE character_id=$1 AND definition_id='skrzynia-postaci'",[hero]);
   await run.inventory();
   const {content}=await measure('inventory');
-  // Porządkowanie stosów (loadBagRows, [M25]) czyta przy tym definicje z bazy; to osobne zadanie.
-  assert.deepEqual(content.map(q=>q.sql).filter(sql=>!sql.includes('LEFT JOIN LATERAL')),["SELECT id FROM content_revisions WHERE status='published'"]);
+  assert.deepEqual(content.map(q=>q.sql),["SELECT id FROM content_revisions WHERE status='published'"]);
 
   // Zmiana w plecaku jest widoczna w następnym pobraniu.
   const dust=async()=>(await run.inventory()).items.find(i=>i.definition_id==='dragon-ball-dust').quantity;

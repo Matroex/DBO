@@ -117,10 +117,10 @@ export class StorageService extends ShopService{
   return {rules,keeper};
  }
  async view(c,characterId,{rules,keeper}){
-  await restackBag(c,characterId);
+  const revisionId=await publishedRevisionId(c);
+  await restackBag(c,characterId,revisionId);
   const own=await state(c,characterId),level=own.level;
   const {rows:[account]}=await c.query('SELECT account_id FROM characters WHERE id=$1',[characterId]);
-  const revisionId=await publishedRevisionId(c);
   const items=own.warehouse?await shown(c,await rowsIn(c,'warehouse',characterId,account.account_id,revisionId),revisionId):[];
   const extra=await hasEffect(c,characterId,warehouseExtraId);
   const {rows:[wallet]}=await c.query("SELECT balance FROM wallets WHERE character_id=$1 AND currency_id='gold'",[characterId]);

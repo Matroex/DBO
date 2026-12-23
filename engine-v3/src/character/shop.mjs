@@ -56,9 +56,9 @@ export class ShopService{
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  }
  async view(c,characterId,{rules,trader}){
-  await restackBag(c,characterId);
-  const bag=(await c.query('SELECT definition_id FROM inventory_items WHERE character_id=$1 AND bag_slot IS NOT NULL',[characterId])).rows.map(r=>r.definition_id);
   const revisionId=await publishedRevisionId(c);
+  await restackBag(c,characterId,revisionId);
+  const bag=(await c.query('SELECT definition_id FROM inventory_items WHERE character_id=$1 AND bag_slot IS NOT NULL',[characterId])).rows.map(r=>r.definition_id);
   const defs=await revisionItems(c,revisionId);
   const viewRules=await loadItemViewRules(c,revisionId);
   const discount=await merchantDiscount(c,characterId,revisionId);
