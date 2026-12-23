@@ -29,6 +29,20 @@ Wzór wpisu:
 - Sprawdzone: npm test 868/868; testy bazy form-bonuses, pvp-war, power-tower, tournament, studio-runtime; w przeglądarce pole w kreatorze, zapis do szkicu i porównanie przed publikacją (sama publikacja i walka w grze nieklikane).
 - Zostało / uwagi dla drugiego: opisy w grze nie podawały starej liczby.
 
+## 2026-12-23 — Claude — [a] Boska KI jako nagroda z questa
+- Gałąź i commit: claude/boska-ki-a-nagroda-8436be (PR do Enginev3)
+- Zrobione: nowy typ nagrody `divine-ki` („Boska KI”) w obu kreatorach questów, z wyborem rasy; dopisuje punkty do statystyki `divineKi` i tworzy ją, gdy postać jej nie ma.
+- Pliki: engine-v3/src/content/quest-service.mjs, studio-validators.mjs, public/{play,content-studio,world-editor-content}.mjs, test/divine-ki-reward-db.integration.mjs, .github/workflows/engine-v3-db.yml
+- Sprawdzone: npm test 866/866; testy bazy divine-ki i race-rewards; przeglądarka na jednorazowej bazie (kreator → publikacja → odbiór → Statystyki i Profil).
+- Zostało / uwagi dla drugiego: bonus formy „Zdobywanie Boskiej KI” (`divineKiPct`) nie powiększa nagrody z questa (tak jak „Złoto” i „Doświadczenie” z tej puli); do decyzji. Łowcy głów i Wieża Mocy mają własne listy nagród i nie dają Boskiej KI.
+
+## 2026-12-23 — Claude — Kreator: panele Cząsteczki i Medale objęte zapisem
+- Gałąź i commit: claude/kreator-zapis-paneli-546b5f (z Enginev3), commit z tym wpisem
+- Zrobione: jedna lista formularzy `public/creator-sections.mjs` dla „Zapisz wszystko”, Ctrl+S, „Opublikuj” i ostrzeżenia przy zamknięciu; są na niej Cząsteczki i Medale. Konflikt o `world_particles` sprawdzany przed zapisem. Wpisanie progu lub bonusu medalu włącza „Zapisz medal” (wcześniej zostawał szary).
+- Pliki: engine-v3/public/{creator-sections,content-studio,creator-particles,creator-medals}.mjs, src/server.mjs, test/creator-sections.test.mjs, AGENTS.md
+- Sprawdzone: npm test 867/867; przeglądarka na jednorazowej bazie (przycisk, Ctrl+S, Opublikuj, konflikt, odczyt z bazy). Publikacji wydania nie klikałem.
+- Zostało / uwagi: przy „Zapisz wszystko” z konfliktem panel Cząsteczki nic nie zapisuje, edytor łupów zapisuje swoją tabelę; drugie kliknięcie zapisuje Cząsteczki i ich szansa wygrywa dla zmienionych wierszy.
+
 ## 2026-12-23 — Claude — Walki fabularne: premia do technik z ekwipunku
 - Gałąź i commit: claude/fabula-premia-technik-50d4ed (PR do Enginev3)
 - Zrobione: `resolveRecordedDuel` nie rozwiązuje już drugi raz ruchów zbudowanego uczestnika, więc `techniqueBasePct` działa w walkach fabularnych. Siły wrogów bez zmian.

@@ -41,9 +41,9 @@ export function createMedalPanel(ctx){
   m.tiers.forEach((t,i)=>{
    const tr=make('tr'),name=make('td',info.tiers[i]??'Stopień '+(i+1));
    const req=make('input');req.type='number';req.min='0';req.step='1';req.value=String(t.required||'');req.disabled=locked;req.setAttribute('aria-label','Wymagana liczba, '+name.textContent);
-   req.oninput=()=>{t.required=Math.max(0,Math.trunc(Number(req.value)||0));dirty=true;ctx.onDirty();renderState();renderList();};
+   req.oninput=()=>{t.required=Math.max(0,Math.trunc(Number(req.value)||0));dirty=true;ctx.onDirty();el('medalSave').disabled=ctx.locked();renderState();renderList();};
    const val=make('input');val.type='number';val.min='0';val.step='any';val.value=String(t.value||'');val.disabled=locked;val.setAttribute('aria-label','Bonus, '+name.textContent);
-   val.oninput=()=>{t.value=Math.max(0,Number(val.value)||0);dirty=true;ctx.onDirty();renderState();};
+   val.oninput=()=>{t.value=Math.max(0,Number(val.value)||0);dirty=true;ctx.onDirty();el('medalSave').disabled=ctx.locked();renderState();};
    const art=make('td'),img=make('img');img.alt='';img.width=44;img.height=44;img.style.objectFit='contain';
    const url=t.image?ctx.artUrl(t.image):null;if(url){img.src=url;art.append(img);}
    const pick=make('button','Wybierz grafikę');pick.type='button';pick.disabled=locked;pick.onclick=()=>{artTier=i;renderArt();};
