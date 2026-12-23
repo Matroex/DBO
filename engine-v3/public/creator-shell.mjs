@@ -20,7 +20,8 @@ const sections=[
   ['Łowcy głów','coreRulesPanel','headhunters','🎯','Zlecenia dzienne i nagrody'],
   ['Bulma','coreRulesPanel','keepers','💊','Magazyn i przenośne kapsuły'],
   ['Mistrz Znaków','coreRulesPanel','mark_rules','🔷','Znaki: procenty, szanse Sakwy, ceny i NPC'],
-  ['Wyniesienie technik','coreRulesPanel','ascension','✨','Boska technika: % za punkt Boskiej KI']
+  ['Wyniesienie technik','coreRulesPanel','ascension','✨','Boska technika: % za punkt Boskiej KI'],
+  ['Księgi technik','coreRulesPanel','technique_books','📖','Szansa udanego czytania Księgi rozwoju']
  ],true],
  ['Przedmioty',[
   ['Przedmioty','itemPanel',null,'⚔️','Lista, statystyki, obrazki; co jest do dokończenia'],
@@ -75,7 +76,7 @@ export function createShell({el,shown,definitions,maps,itemArtUrl}){
  // Która pozycja menu pasuje do wybranego zestawu parametrów.
  function rulesTab(){
   const value=el('coreRuleSelect').value;
-  return value==='shops'?el('coreRulesPanel').dataset.shop??'shops':['blacksmiths','headhunters','keepers','mark_rules','ascension'].includes(value)||value==='power_tower'?value:'';
+  return value==='shops'?el('coreRulesPanel').dataset.shop??'shops':['blacksmiths','headhunters','keepers','mark_rules','ascension','technique_books'].includes(value)||value==='power_tower'?value:'';
  }
  function mark(){
   for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.panel===current&&(current!=='mapsPanel'||b.dataset.tab===tab)&&(current!=='coreRulesPanel'||(b.dataset.tab??'')===rulesTab())));

@@ -12,13 +12,14 @@ import {kiInsert,kiRemove,kiMerge,kiImprove,kiBurn,kiKinds} from './ki-energy.mj
 import {readDashboardMetrics} from '../character/dashboard-metrics.mjs';
 import {itemDefinitionView,itemTooltipView,loadItemViewRules} from './item-view.mjs';
 import {itemCategories} from '../client/item-categories.mjs';
+import {parseBook,rewinderId} from '../character/technique-books.mjs';
 import {boxItemId,boxCandidates,packCharacter,openCharacterBox,describeBoxes} from '../character/character-box.mjs';
 
 const uuid='[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
 const id=new RegExp('^'+uuid+'$','i');
 const pathPattern=new RegExp('^/api/v1/characters/('+uuid+')/inventory$','i');
 const errors=new Map([
- ['zen_battle_active','zen_battle_active'],['bean_not_needed','bean_not_needed'],['item_not_usable','item_not_usable'],['title_owned','title_owned'],['no_boss_cooldown','no_boss_cooldown'],['item_operation_conflict','item_operation_conflict'],['item_reward_unavailable','item_reward_unavailable'],['Item not available','item_unavailable'],['Item not in bag','item_unavailable'],
+ ['zen_battle_active','zen_battle_active'],['bean_not_needed','bean_not_needed'],['item_not_usable','item_not_usable'],['technique_owned','technique_owned'],['technique_book_missing','technique_book_missing'],['technique_read_today','technique_read_today'],['rewinder_no_limit','rewinder_no_limit'],['title_owned','title_owned'],['no_boss_cooldown','no_boss_cooldown'],['item_operation_conflict','item_operation_conflict'],['item_reward_unavailable','item_reward_unavailable'],['Item not available','item_unavailable'],['Item not in bag','item_unavailable'],
  ['Equipment slot empty','slot_empty'],['Equipment slot occupied','slot_occupied'],
  ['Required race','required_race'],['Required level','required_level'],
  ['ki_store_full','ki_store_full'],['ki_socket_taken','ki_socket_taken'],['ki_merge_pair','ki_merge_pair'],['ki_material_missing','ki_material_missing'],['ki_time_full','ki_time_full'],['ki_max_level','ki_max_level'],
@@ -148,7 +149,7 @@ export function inventoryHandler(auth,pool){
     const d=byId.get(item.definition_id);
     if(d){
      const usable=d.slot==='tytul'||item.definition_id===boxItemId||meals.has(item.definition_id)||canOpenItem(item.definition_id,usableRules);
-     item.definition=itemDefinitionView(d,{usable,category:d.category,...meals.has(item.definition_id)&&{food:true}},item);
+     item.definition=itemDefinitionView(d,{usable,category:d.category,...meals.has(item.definition_id)&&{food:true},...parseBook(item.definition_id)&&{read:true},...item.definition_id===rewinderId&&{use:true}},item);
      const description=shopTooltip(item.definition_id)??item.definition.description;
      item.definition.description=[description,(isBound(item.attributes)||item.definition_id===titleId)?'Przypisano do postaci.':''].filter(Boolean).join(' ');
      item.definition.categories=itemCategories(item.definition_id,item.definition);

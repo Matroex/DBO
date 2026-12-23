@@ -22,6 +22,12 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-23 — Claude — [49] Księga techniki i Księga rozwoju techniki
+- Gałąź: claude/49-ksiegi-technik-97e441 (PR do Enginev3). Migracja 206.
+- Zrobione: księgi każdej techniki bojowej, czytanie z limitem dziennym na technikę, szanse 90→40% w Kreator → Parametry gry → Księgi technik, Miniaturowy cofacz czasu, zablokowane techniki w oknie Techniki. Technika z ksiąg działa niezależnie od rasy (`character_techniques.from_book`). Księga = przedmiot o ID `ksiega-techniki-<id techniki>` lub `ksiega-rozwoju-<id techniki>`; dla nowej techniki z kreatora trzeba dodać takie przedmioty.
+- Sprawdzone: npm test, testy bazy, przeglądarka na jednorazowej instancji.
+- Zostało: grafiki to zaślepki (podtask ChatGPT). Uwaga: `tools/generate-editor-placeholders.mjs` uruchomiony teraz kasuje ręczne dopiski w `world-editor-extra.mjs` (błąd sprzed tej zmiany).
+
 ## 2026-12-23 — Claude — [b] Wyniesienie techniki na Boską (Whis)
 - Gałąź i commit: claude/boska-ki-b-wyniesienie (PR do Enginev3).
 - Zrobione: nagroda questa „Wyniesienie technik (Boska)” z oknem wyboru grafikami, jedno wyniesienie na postać, Boska technika w PvM i PvP (procent bazy za punkt Boskiej KI, premie form SSJ God i wyżej, przechodzi przez blok Perfect SSB), dopisek „Boska” i złota ramka, NPC Whis (zaślepka) w kreatorze, pole procentu w „Wyniesienie technik”, słownik.
