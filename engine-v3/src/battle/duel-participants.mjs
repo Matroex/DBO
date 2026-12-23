@@ -35,7 +35,7 @@ export function buildDuelParticipant(p,opponent,moves,{mode='pvp',protectedStats
  const passive=mode==='pvm'?p.transformation?.effects:undefined;
  return {moves,...frozen&&{frozen},...opening&&{opening},enemyStatsReductionPct:gear(p,'enemyStatsReductionPct'),fighter:{
  ...passive&&{passive},
- ...special,...mode==='pvp'&&p.baseHp!=null&&{baseHp:p.baseHp,baseKi:p.baseKi},power, hp:p.maxHp,ki:p.maxKi,attack:attack*weak('Strength'),armor:p.armor*weak('Endurance'),speed:p.attributes.speed*weak('Speed'),intelligence:p.attributes.intelligence*weak('Intelligence'),kiStat:p.attributes.ki*weak('Ki'),
+ ...special,...mode==='pvp'&&p.baseHp!=null&&{baseHp:p.baseHp,baseKi:p.baseKi},power, hp:p.maxHp,ki:p.maxKi,attack:attack*weak('Strength'),armor:p.armor*weak('Endurance'),strength:p.attributes.strength*weak('Strength'),endurance:p.attributes.endurance*weak('Endurance'),speed:p.attributes.speed*weak('Speed'),intelligence:p.attributes.intelligence*weak('Intelligence'),kiStat:p.attributes.ki*weak('Ki'),
  ...resolveTechniqueBonuses(p),
  normal:hit(false),technique:hit(true),bleedChancePct:b.bleedChance??0,stunChancePct:b.stunChance,stunResistancePct:b.stunResistance,
  bleedTurns:0,bleedDamage:0,stunTurns:0,guardTurns:0,guardReduction:0,lastTechniqueRound:{}

@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-23 — Claude — [42a] Przemiany: brakujące efekty i walki gildyjne
+- Gałąź i commit: claude/42a-przemiany-efekty-96b490 (PR do Enginev3)
+- Zrobione: nowe efekty przemian (premie do statystyk i maks. HP, wzmocnienie i podatność na obrażenia, koszt KI na turę do wyczerpania, seria pełnych zwykłych ciosów, dodatkowy atak, powrót do życia, blokada innych form). W walkach gildyjnych mnożnik przemiany z PvM nie działa, także Kaioken. Bez migracji.
+- Pliki: engine-v3/src/domain/{turn,duel,world-attacks}.ts, src/client/technique-effects.mjs, src/battle/player-snapshot.mjs, test/form-effects.test.mjs
+- Sprawdzone: npm test, testy bazy (kaioken, guild-conquest, guild-hq, transformation-techniques, world-service), przeglądarka na jednorazowej bazie: kreator i publikacja, karta techniki, włączenie PvM, walka na arenie.
+- Zostało / uwagi: definicje form to [42c]. Boss gildyjny używa układu fabularnego, więc nie ma w nim ruchu przemiany (jak dotąd). Premie w walce turowej: siła = atak, wytrzymałość = obrona, KI = statystyka KI (jak Wchłonięcie).
+
 ## 2026-12-23 — Claude: [41a] krytyk, nie do uniknięcia, koszt HP, Wchłonięcie, reguła serii
 - Gałąź i commit: claude/41a-efekty-technik, PR https://github.com/Matroex/DBO/pull/21
 - Zrobione: efekty `crit`, `unavoidable`, `hpCost`, `absorb`, `seriesBonus` w walkach turowych i na mapie, z polami w kreatorze. Seria (kolumna „Seria” i efekt przemiany) dzieli obrażenia po równo, każdy cios chybia i krytykuje osobno; Działo KI bez zmian. Bez migracji. Ręczna Wysoka Wieża bez zmian.

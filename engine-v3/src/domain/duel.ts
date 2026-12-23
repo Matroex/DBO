@@ -4,7 +4,8 @@ import {resolveTurn,startEffects,legacyActiveSkillRules,validateActiveSkillRules
 export interface DuelRules {maxRounds:number}
 interface Opening {attributes:number[];all:number;best:number;attack:number;armor:number;hp:number;ki:number}
 export interface DuelParticipant {frozen?:DuelParticipant;opening?:Opening;fighter:Fighter;moves:readonly Move[];enemyStatsReductionPct:number}
-const vitals=(fighter:Fighter)=>({hp:fighter.hp,ki:fighter.ki});
+// maxHp tylko przy formie, która je powiększa (pasek w oknie walki).
+const vitals=(fighter:Fighter)=>({hp:fighter.hp,ki:fighter.ki,...fighter.formHp?{maxHp:fighter.maxHp}:{}});
 type DuelVitals={player:ReturnType<typeof vitals>;enemy:ReturnType<typeof vitals>};
 export interface DuelLog {round:number;side:'player'|'enemy';events:TurnEvent[];vitals:DuelVitals}
 export function validateDuelRules(input:unknown):DuelRules{
@@ -15,7 +16,7 @@ export function validateDuelRules(input:unknown):DuelRules{
 function weaken(f:Fighter,pct:number):Fighter{
  if(!Number.isFinite(pct))throw Error('Invalid stat reduction');
  const scale=1-Math.min(100,Math.max(0,pct))/100;
- return {...f,...(typeof f.power==='number'&&Number.isFinite(f.power)?{power:f.power*scale}:{}),speed:f.speed*scale,attack:f.attack*scale,armor:f.armor*scale,intelligence:f.intelligence*scale,kiStat:f.kiStat*scale,lastTechniqueRound:{...f.lastTechniqueRound}};
+ return {...f,...(typeof f.power==='number'&&Number.isFinite(f.power)?{power:f.power*scale}:{}),speed:f.speed*scale,...f.strength!==undefined&&{strength:f.strength*scale},...f.endurance!==undefined&&{endurance:f.endurance*scale},attack:f.attack*scale,armor:f.armor*scale,intelligence:f.intelligence*scale,kiStat:f.kiStat*scale,lastTechniqueRound:{...f.lastTechniqueRound}};
 }
 function startFighter(side:DuelParticipant,mode:string,random:()=>number){
  const o=side.opening,f=side.fighter;
@@ -27,6 +28,7 @@ function startFighter(side:DuelParticipant,mode:string,random:()=>number){
  const index=tied[!all&&tied.length>1?Math.floor(random()*tied.length):0];
  const double=(i:number)=>all||i===index;
  return {...f,power:o.attributes.reduce((n,v,i)=>n+v*(double(i)?2:1),0),
+  ...f.strength!==undefined&&{strength:double(0)?2*f.strength:f.strength},...f.endurance!==undefined&&{endurance:double(2)?2*f.endurance:f.endurance},
   attack:double(0)?o.attack:f.attack,speed:double(1)?2*f.speed:f.speed,
   armor:double(2)?o.armor:f.armor,hp:double(2)?o.hp:f.hp,
   intelligence:double(3)?2*f.intelligence:f.intelligence,

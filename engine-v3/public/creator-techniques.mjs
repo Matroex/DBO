@@ -118,7 +118,7 @@ export function createTechniquePanel(ctx){
   const s=section(transformation?'Efekty '+(tab==='pvm'?'PvM':'PvP'):'Efekty');
   s.append(make('p',!transformation?'Działają w walkach turowych (arena, turniej, fabuła, gildie) i na mapie. Seria ciosów z tabeli dzieli obrażenia po równo (Działo KI: każdy pocisk o 10% słabszy). Obrażenia i serię ciosów ustawisz w tabeli poziomów; obrażenia 0 przy zaznaczonym efekcie to technika bez ciosu.'
    :tab==='pvm'?'Działają w walkach turowych i na mapie, dopóki przemiana jest włączona.':'Działają w walce przez tyle tur, ile trwa przemiana.','muted'));
-  for(const effect of effectList(passive)){
+  for(const effect of effectList(passive,name==='pvmEffects')){
    const on=rows[0][name]?.[effect.id]!==undefined;
    const box=checkbox(effect.label+(effect.hint?' — '+effect.hint:''),on,checked=>{
     for(const level of rows){

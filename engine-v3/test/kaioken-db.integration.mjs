@@ -33,9 +33,29 @@ test('Kaioken: PvM stat multiplier, PvP move, Kaio particle unlock and upgrade c
   for(const k of Object.keys(base))assert.ok(Math.abs(boosted[k]-base[k]*1.5)<1e-6,k);
   const pvp=(await loadPlayerSnapshot(pool,hero.id,rev.id,{mode:'pvp'})).attributes;
   assert.deepEqual(pvp,base,'w PvP statystyki się nie mnożą');
+  // [42a] Walki gildyjne: mnożnik PvM nie działa (PvM i PvP).
+  for(const mode of ['pvm','pvp'])assert.deepEqual((await loadPlayerSnapshot(pool,hero.id,rev.id,{mode,squad:true})).attributes,base,mode);
   await assert.rejects(setTransformation(pool,account.id,other.hero.id,{techniqueId:'kaioken',action:'activate'}),/not_found/);
   await setTransformation(pool,account.id,hero.id,{techniqueId:'kaioken',action:'deactivate'});
   assert.deepEqual((await loadPlayerSnapshot(pool,hero.id,rev.id)).attributes,base);
+  // [42a] Premia do statystyk i maks. HP z efektów PvM.
+  const level={costKi:0,costHpPct:0,statMultiplier:2,damagePct:0,durationMinutes:60,durationRounds:1,cooldownRounds:0,backlashMultiplier:1,pvmEffects:{statsAll:{pct:50},maxHp:{pct:20}}};
+  const writer=await pool.connect();
+  try{
+   await writer.query('BEGIN');await writer.query('SET LOCAL session_replication_role=replica');
+   await writer.query("INSERT INTO content_definitions(revision_id,kind,definition_id,data) VALUES($1,'technique','form-42a-test',$2::jsonb) ON CONFLICT DO NOTHING",[rev.id,JSON.stringify({id:'form-42a-test',name:'Test',cost:0,baseDamage:0,kind:'transformation',formId:'ssj',levels:Array.from({length:5},()=>level)})]);
+   await writer.query('COMMIT');
+  }finally{writer.release();}
+  await pool.query("INSERT INTO character_techniques(character_id,technique_id,level) VALUES($1,'form-42a-test',1)",[hero.id]);
+  const plain=await loadPlayerSnapshot(pool,hero.id,rev.id);
+  await setTransformation(pool,account.id,hero.id,{techniqueId:'form-42a-test',action:'activate'});
+  const formed=await loadPlayerSnapshot(pool,hero.id,rev.id);
+  for(const k of Object.keys(base))assert.ok(Math.abs(formed.attributes[k]-base[k]*3)<1e-6,k);
+  // HP liczone z wytrzymałości po premii, potem +20%.
+  assert.ok(formed.maxHp>plain.maxHp*1.2);
+  assert.equal((await loadPlayerSnapshot(pool,hero.id,rev.id,{squad:true})).maxHp,plain.maxHp);
+  await setTransformation(pool,account.id,hero.id,{techniqueId:'form-42a-test',action:'deactivate'});
+  await pool.query("DELETE FROM character_techniques WHERE character_id=$1 AND technique_id='form-42a-test'",[hero.id]);
   // PvP: ruch w układzie PvP (nie w fabularnym), wartości z poziomu techniki.
   const slots=Array(21).fill(null);slots[0]='tech:kaioken';
   const c=await pool.connect();

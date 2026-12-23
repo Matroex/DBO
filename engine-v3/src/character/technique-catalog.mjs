@@ -23,9 +23,9 @@ export function invalidTechnique(field,message){
  throw Object.assign(Error('invalid_technique_definition'),{details:{field,message}});
 }
 // [40b] Efekty poziomu; passive: efekty włączonej przemiany.
-function validateEffects(effects,at,level,passive){
+function validateEffects(effects,at,level,passive,pvm){
  if(!effects||typeof effects!=='object'||Array.isArray(effects))invalidTechnique(at,'Poziom '+level+': nieprawidłowe efekty.');
- const list=effectList(passive);
+ const list=effectList(passive,pvm);
  for(const [id,values] of Object.entries(effects)){
   const def=list.find(e=>e.id===id);
   if(!def)return invalidTechnique(at+'.'+id,'Nieznany efekt: '+id+'.');
@@ -43,7 +43,7 @@ const hitEffects=['charge','gather','pierce','execute','lifesteal','bleed','crit
 function validateLevels(levels,fields,optional,effects){
  const result=validateValues(levels,fields,optional,Object.keys(effects));
  for(const [name,passive] of Object.entries(effects))result.forEach((l,i)=>{
-  if(l[name]!==undefined)validateEffects(l[name],'levels.'+i+'.'+name,i+1,passive);
+  if(l[name]!==undefined)validateEffects(l[name],'levels.'+i+'.'+name,i+1,passive,name==='pvmEffects');
   const hitEffect=l.baseDamage===0&&hitEffects.find(id=>l[name]?.[id]);
   if(hitEffect)invalidTechnique('levels.'+i+'.baseDamage','Poziom '+(i+1)+': efekt „'+effectList(passive).find(e=>e.id===hitEffect)?.label+'” wymaga obrażeń większych niż 0.');
   // W PvP kumulacja dłuższa niż przemiana nigdy by nie oddała obrażeń.

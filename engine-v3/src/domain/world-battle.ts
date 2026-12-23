@@ -66,7 +66,7 @@ export function advanceWorldBattle(s:Battle,now:number,c:BattleContext,maxEvents
     const attack=heroWorldAttack(c.combat,c.techniques,s.hero,living,at,(e,w)=>c.outgoing(e as Enemy,w),c.random,{boss,storySoldier:false,guardian:halfStrike&&specialRules.firstHalfHpAttackMultiplier>1,noControl:!!s.worldBoss,enemyAttack:e=>c.incoming(e as Enemy).attack,...(c.statusRules===undefined?{}:{statusRules:c.statusRules})});
     if(attack.counter)record({at,side:'hero',kind:'technique',damage:attack.counter.damage,enemy:keyOf(attack.counter.target)});
     if(attack.action)record({at,side:'hero',kind:attack.action,damage:0});
-    for(const hit of attack.results)record({at,side:'hero',kind:hit.dodged?'dodge':attack.wave?'technique':'attack',damage:hit.actual,critical:hit.critical,enemy:keyOf(hit.target)});
+    for(const hit of attack.results)record({at,side:'hero',kind:hit.dodged?'dodge':hit.wave?'technique':'attack',damage:hit.actual,critical:hit.critical,enemy:keyOf(hit.target)});
     for(const e of living){reward(e,at);if(s.status!=='running')return;}
    }
    s.nextHeroAttack+=heroInterval(s.hero.speed+(s.hero.absorbed?.speed??0),s.hero.attackSpeedPct,at<s.hero.greenUntil,clock);
