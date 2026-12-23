@@ -29,6 +29,12 @@ Wzór wpisu:
 - Sprawdzone: npm test, test/{chat,mail}-db.integration.mjs, przeglądarka na dwóch kontach, pomiar żądań w PR.
 - Zostało / uwagi: odświeżanie otwartego czatu co 4 s to osobne [M42].
 
+## 2026-12-23 — Claude — [49] Księga techniki i Księga rozwoju techniki
+- Gałąź: claude/49-ksiegi-technik-97e441 (PR do Enginev3). Migracja 206.
+- Zrobione: księgi każdej techniki bojowej, czytanie z limitem dziennym na technikę, szanse 90→40% w Kreator → Parametry gry → Księgi technik, Miniaturowy cofacz czasu, zablokowane techniki w oknie Techniki. Technika z ksiąg działa niezależnie od rasy (`character_techniques.from_book`). Księga = przedmiot o ID `ksiega-techniki-<id techniki>` lub `ksiega-rozwoju-<id techniki>`; dla nowej techniki z kreatora trzeba dodać takie przedmioty.
+- Sprawdzone: npm test, testy bazy, przeglądarka na jednorazowej instancji.
+- Zostało: grafiki to zaślepki (podtask ChatGPT). Uwaga: `tools/generate-editor-placeholders.mjs` uruchomiony teraz kasuje ręczne dopiski w `world-editor-extra.mjs` (błąd sprzed tej zmiany).
+
 ## 2026-12-23 — Claude — [47a] Szkatułki i klucze
 - Gałąź i commit: claude/47a-szkatulki-klucze-dc6e79 (z Enginev3), commit z tym wpisem
 - Zrobione: 8 przedmiotów (migracja 204), otwieranie szkatułka+klucz z losowaniem z wag, ukryty drop ze wszystkich mobów i bossów (tylko Precyzyjny Radar ×2), kreator „Szkatułki i klucze”, zaślepki grafik dla [47b].
