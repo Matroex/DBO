@@ -59,7 +59,7 @@ export function combatStatsHandler(auth,pool,{loadSnapshot=loadPlayerSnapshot,re
    if(boots.result)extras.passive.trainingResultPct=boots.result;
    const timed=await timedBonuses(c,id,revision.id,p.transformation);
    await c.query('COMMIT');
-   return reply(200,{timed,attributes:p.attributes,attack:p.attack,armor:p.armor,vitals,bonuses:p.bonuses??{},extras});
+   return reply(200,{timed,attributes:{...p.attributes,...(p.stats?.divineKi?{divineKi:p.stats.divineKi}:{})},attack:p.attack,armor:p.armor,vitals,bonuses:p.bonuses??{},extras});
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  };
 }

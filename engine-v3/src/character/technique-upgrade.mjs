@@ -12,7 +12,7 @@ export {legacyTechniqueUpgrades};
 export function techniqueUpgradeQuote(technique,hero){
  const step=techniqueUpgradeSteps(technique).find(s=>s.to===technique.level+1);
  if(!step)return null;
- const reason=typeof step.level!=='number'?'rebirth_required':hero.level<step.level?'required_level':!meetsTechniqueKi(hero.ki,step.kiStat)?'required_ki':BigInt(hero.gold)<BigInt(step.gold)?'insufficient_gold':Object.entries(step.particles??{}).some(([id,n])=>BigInt(hero.particles?.[id]??0)<BigInt(n))?'insufficient_particles':null;
+ const reason=typeof step.level!=='number'?'rebirth_required':hero.level<step.level?'required_level':!meetsTechniqueKi(hero.ki,step.kiStat)?'required_ki':!meetsTechniqueKi(hero.divineKi??0,step.divineKi??0)?'required_divine_ki':BigInt(hero.gold)<BigInt(step.gold)?'insufficient_gold':Object.entries(step.particles??{}).some(([id,n])=>BigInt(hero.particles?.[id]??0)<BigInt(n))?'insufficient_particles':null;
  return {...step,available:reason===null,reason};
 }
 export async function techniqueUpgradeService(pool,accountId,characterId,input=null){
@@ -24,10 +24,11 @@ export async function techniqueUpgradeService(pool,accountId,characterId,input=n
   if(!hero)throw Error('not_found');
   const {rows:[revision]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
   if(!revision)throw Error('missing_content');
-  const {rows:[ki]}=await c.query("SELECT value FROM character_stats WHERE character_id=$1 AND stat_id='ki'",[characterId]);
+  const {rows:kiRows}=await c.query("SELECT stat_id,value FROM character_stats WHERE character_id=$1 AND stat_id IN ('ki','divineKi')",[characterId]);
+  const kiStats=Object.fromEntries(kiRows.map(r=>[r.stat_id,r.value]));
   const {rows:[gold]}=await c.query("SELECT balance FROM wallets WHERE character_id=$1 AND currency_id='gold'",[characterId]);
   const {rows:owns}=await c.query('SELECT particle_id,amount::text AS amount FROM character_particles WHERE character_id=$1'+(input?' FOR UPDATE':''),[characterId]);
-  const state={level:hero.level,ki:ki?.value??0,gold:gold?.balance??0,particles:Object.fromEntries(owns.map(r=>[r.particle_id,r.amount]))};
+  const state={level:hero.level,ki:kiStats.ki??0,divineKi:kiStats.divineKi??0,gold:gold?.balance??0,particles:Object.fromEntries(owns.map(r=>[r.particle_id,r.amount]))};
   let owned=await loadOwnedTechniques(c,characterId,revision.id,{all:true});
   if(input){
    if(input.expectedRevisionId!==revision.id)throw Error('technique_revision_conflict');

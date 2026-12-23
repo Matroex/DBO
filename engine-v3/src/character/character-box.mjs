@@ -120,7 +120,7 @@ async function summary(c,token,viewRules){
   return row;
  });
  const orbs=items.filter(i=>definitions.get(i.definition_id)?.slot==='energia').map(i=>orbView(i,0).level);
- return {name:hero.name,race:hero.race,level:hero.level,stats:Object.fromEntries(stats.map(s=>[s.stat_id,s.value])),
+ return {name:hero.name,race:hero.race,level:hero.level,stats:Object.fromEntries(stats.filter(s=>s.stat_id!=='divineKi'||Number(s.value)).map(s=>[s.stat_id,s.value])),
   wallets:Object.fromEntries(wallets.map(w=>[w.currency_id,w.balance])),
   worn,bagCells:bagOccupancy(await loadBagRows(c,id),defaultBagCapacity).used.size,bagCapacity:defaultBagCapacity,
   orbLevel:orbs.length?Math.max(...orbs):null,titles:titles.n};

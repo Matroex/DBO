@@ -50,7 +50,7 @@ export function techniqueHandler(auth,pool){
   try{return reply(200,await techniqueUpgradeService(pool,account.id,id,input));}
   catch(e){
    if(e.message==='not_found')return reply(404,{error:e.message});
-   if(['technique_locked','technique_rank_conflict','technique_revision_conflict','technique_upgrade_unavailable','rebirth_required','required_level','required_ki','insufficient_gold','insufficient_particles','Insufficient funds'].includes(e.message))return reply(409,{error:e.message==='Insufficient funds'?'insufficient_gold':e.message});
+   if(['technique_locked','technique_rank_conflict','technique_revision_conflict','technique_upgrade_unavailable','rebirth_required','required_level','required_ki','required_divine_ki','insufficient_gold','insufficient_particles','Insufficient funds'].includes(e.message))return reply(409,{error:e.message==='Insufficient funds'?'insufficient_gold':e.message});
    throw e;
   }
  };
