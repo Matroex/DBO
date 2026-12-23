@@ -109,13 +109,15 @@ export function techniqueAtLevel(t){
 // Domyślnie tylko techniki aktywne (walka, układ, ulepszenia); przemiany pobiera się z { transformations: true }.
 // all: obie rodzaje (układ walki PvP i ulepszanie). Techniki cudzej rasy są pomijane.
 export async function loadOwnedTechniques(c,characterId,revisionId,{transformations=false,all=false}={}){
- const {rows}=await c.query("SELECT t.technique_id,t.level,d.data,ch.race_id FROM character_techniques t JOIN characters ch ON ch.id=t.character_id LEFT JOIN content_definitions d ON d.revision_id=$2 AND d.kind='technique' AND d.definition_id=t.technique_id WHERE t.character_id=$1 ORDER BY t.technique_id",[characterId,revisionId]);
+ const {rows}=await c.query("SELECT t.technique_id,t.level,d.data,ch.race_id,a.kind AS ascension FROM character_techniques t JOIN characters ch ON ch.id=t.character_id LEFT JOIN character_ascensions a ON a.character_id=t.character_id AND a.technique_id=t.technique_id LEFT JOIN content_definitions d ON d.revision_id=$2 AND d.kind='technique' AND d.definition_id=t.technique_id WHERE t.character_id=$1 ORDER BY t.technique_id",[characterId,revisionId]);
  return ownedTechniques(rows,{transformations,all,raceId:rows[0]?.race_id});
 }
-// Wiersze {technique_id,level,data} → techniki postaci rasy raceId.
+// [b] Technika boska: dopisek w nazwie i znacznik, po którym walka liczy premię i boski atak.
+const ascended=(t,kind)=>kind==='divine'&&t.kind!=='transformation'?{...t,divine:true,name:t.name+' (Boska)'}:t;
+// Wiersze {technique_id,level,data,ascension} → techniki postaci rasy raceId.
 /** @param {any[]} rows @param {{transformations?:boolean,all?:boolean,raceId?:string}} [options] */
 export function ownedTechniques(rows,{transformations=false,all=false,raceId}={}){
- return rows.map(r=>techniqueAtLevel({...validateTechniqueDefinition(r.data,r.technique_id),level:r.level}))
+ return rows.map(r=>ascended(techniqueAtLevel({...validateTechniqueDefinition(r.data,r.technique_id),level:r.level}),r.ascension))
   .filter(t=>raceAllowed(t,raceId)&&(all||(t.kind==='transformation')===transformations));
 }
 

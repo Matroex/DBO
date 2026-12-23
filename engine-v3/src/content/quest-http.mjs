@@ -1,4 +1,4 @@
-const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/quests(?:\/(start|claim|fight|climb-start|climb-tick|pickup|pickups|upgrade-candidates|techniques|catalog))?$/i;
+const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/quests(?:\/(start|claim|fight|climb-start|climb-tick|pickup|pickups|upgrade-candidates|techniques|ascension|catalog))?$/i;
 const reply=(status,body)=>({status,body});
 async function read(req){
  if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']??''))throw Error();
@@ -9,7 +9,7 @@ async function read(req){
 export function questHandler(auth,service){
  return async(req,path)=>{
   const m=pattern.exec(path);if(!m)return null;
-  const action=m[2]?.toLowerCase(),method=action&&!['pickups','techniques','catalog'].includes(action)?'POST':'GET';
+  const action=m[2]?.toLowerCase(),method=action&&!['pickups','techniques','ascension','catalog'].includes(action)?'POST':'GET';
   if(req.method!==method)return {...reply(405,{error:'method_not_allowed'}),headers:{Allow:method}};
   const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
   const account=token?await auth.authenticate(token):null;
@@ -21,6 +21,7 @@ export function questHandler(auth,service){
    if(action==='catalog')return reply(200,{catalog:await service.catalog(account.id,m[1])});
    if(action==='upgrade-candidates')return reply(200,{items:await service.upgradeCandidates(account.id,m[1],x.questId,x.expectedStep)});
    if(action==='techniques')return reply(200,{techniques:await service.techniques(account.id,m[1])});
+   if(action==='ascension')return reply(200,{ascension:await service.ascension(account.id,m[1])});
    if(action==='pickups')return reply(200,{pickups:await service.pickups(account.id,m[1])});
    if(action==='pickup')return reply(200,{pickup:await service.pickup(account.id,m[1],x.pickupId)});
    if(action==='climb-start')return reply(200,{session:await service.climbStart(account.id,m[1],x.questId,x.expectedStep)});
@@ -30,7 +31,7 @@ export function questHandler(auth,service){
   }catch(e){
    if(e.message==='invalid_climb_input')return reply(400,{error:e.message});
    if(['character_missing','quest_missing','quest_not_started','pickup_missing'].includes(e.message))return reply(404,{error:e.message});
-   if(['world_publication_busy','quest_wrong_map','quest_busy','quest_requirement_unmet','quest_step_conflict','technique_locked','skill_locked','climb_session_conflict','climb_tick_conflict','pickup_out_of_range','pickup_unavailable','pickup_already_claimed','quest_upgrade_selection_required','quest_upgrade_item_unavailable','quest_choice_required','quest_choice_unavailable'].includes(e.message))return reply(409,{error:e.message});
+   if(['world_publication_busy','quest_wrong_map','quest_busy','quest_requirement_unmet','quest_step_conflict','technique_locked','skill_locked','climb_session_conflict','climb_tick_conflict','pickup_out_of_range','pickup_unavailable','pickup_already_claimed','quest_upgrade_selection_required','quest_upgrade_item_unavailable','quest_choice_required','quest_choice_unavailable','ascension_resource_missing'].includes(e.message))return reply(409,{error:e.message});
    if(['quest_requirement_unsupported','quest_reward_unsupported','quest_step_unsupported'].includes(e.message))return reply(503,{error:e.message});
    throw e;
   }

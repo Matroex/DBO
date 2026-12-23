@@ -1,4 +1,5 @@
 import {validateTechniqueDefinition,raceAllowed} from './technique-catalog.mjs';
+import {withDivineTechniqueBonus} from './transformations.mjs';
 // Przemiana w PvM (expienie, fabuła, bossy, dungeony): włączona na durationMinutes mnoży pięć statystyk. Jedna przemiana naraz.
 // W PvP przemiana działa jako ruch w układzie walki (koszt KI i HP, bonus do obrażeń na tury), a nie przez ten stan.
 export async function activeTransformation(c,characterId,revisionId){
@@ -12,7 +13,8 @@ export function transformationFrom(r,data){
   const def=/** @type {any} */(validateTechniqueDefinition(data,r.technique_id));
   if(def.kind!=='transformation'||(r.race_id!==undefined&&!raceAllowed(def,r.race_id)))return null;
   const current=/** @type {any[]} */(def.levels)[Math.min(5,Math.max(1,r.level))-1];
-  return {techniqueId:r.technique_id,formId:def.formId,statMultiplier:current.statMultiplier,...(def.poolCurrency?{poolCurrency:def.poolCurrency}:{}),...(current.pvmEffects?{effects:current.pvmEffects}:{}),activeUntil:new Date(r.active_until)};
+  const effects=withDivineTechniqueBonus(def.formId,r.level,current.pvmEffects);
+  return {techniqueId:r.technique_id,formId:def.formId,statMultiplier:current.statMultiplier,...(def.poolCurrency?{poolCurrency:def.poolCurrency}:{}),...(effects?{effects}:{}),activeUntil:new Date(r.active_until)};
  }catch{return null;}
 }
 export async function setTransformation(pool,accountId,characterId,input){
