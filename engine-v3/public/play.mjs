@@ -3400,7 +3400,7 @@ function renderWorldOverview(){
   const who=player?view?.profile:point;
   if(who?.name){
    const form=player?worldForms.activeId():'';
-   const labelY=point.y-(form==='beast'?60:form==='mystic'?48:40);
+   const labelY=point.y-(form==='beast'||form==='namek-giant'?60:form==='mystic'||form==='namek-pakt-smoka'?48:40);
    mapBadge(ctx,who.name,point.x,labelY,{gm:Boolean(who.gm),time});
    const title=who.title;if(title)titleBadge(ctx,title,player?who.title_color:who.titleColor,point.x,labelY-16);
   }
@@ -3436,7 +3436,7 @@ setInterval(()=>{
  const map=world?.map,now=performance.now();
  if(currentPage!=='world'||!map||document.hidden)return;
  const otherAnimation=worldWalkUntil>0||pvpFloat||worldForms.active()||world.pickups?.length||map.terrain||map.scenery?.some(p=>p.effect);
- if(!portalInView(map)&&(!otherAnimation||now-lastWorldAnimation<120))return;
+ if(!portalInView(map)&&!worldForms.needsFastFrame(now)&&(!otherAnimation||now-lastWorldAnimation<120))return;
  lastWorldAnimation=now;
  renderWorldOverview();
  if(now>=worldWalkUntil)worldWalkUntil=0;
