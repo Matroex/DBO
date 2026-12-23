@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {heroWorldAttack,enemyWorldAttack,enemyWorldTurn} from '../dist/domain/world-attacks.js';
 import {advanceWorldBattle} from '../dist/domain/world-battle.js';
 import {applyPassive} from '../src/battle/world-player.mjs';
+import {publicWorldStatus} from '../src/battle/world-status-http.mjs';
+import {initialManualTower} from '../src/battle/manual-high-tower.mjs';
 
 const r={normalCritPct:120,techniqueCritPct:200,dodgeThreshold:1000000,speedPerDodgePct:10000,techniqueArmorPct:100,minimumDamagePct:10,armorDivisor:2};
 const t={kiAttackFactor:0,intelligenceReductionFactor:0,maxIntelligenceReduction:.5,cooldownRounds:0};
@@ -173,4 +175,33 @@ test('walka na mapie: ogłuszenie działa na bossa mapy, nie na World Bossa',()=
   advanceWorldBattle(s,3000,context());
   assert.equal(s.hero.hp,hp);
  }
+});
+
+test('ładowanie przepada po zmianie techniki: drogiej nie da się strzelić za koszt taniej',()=>{
+ const h=hero({charge:{turns:1}}),e=enemy();
+ attack(h,[e],100);
+ Object.assign(h,{techniqueId:'droga',waveDefinition:{cost:900,baseDamage:5000,cooldownMs:600000,durationRounds:1,effects:{charge:{turns:1}}}});
+ const next=attack(h,[e],200);
+ assert.equal(next.wave,false);assert.equal(h.charge,undefined);
+ assert.equal(e.hp,9800);assert.equal(h.ki,990);
+});
+
+test('technika wspierająca nie odpala efektów przemiany bez ciosu',()=>{
+ const h=hero({regenHp:{pct:5}},{ki:100,passive:{stun:{chancePct:100,rounds:2},candy:{weakenPct:30,chancePct:100,rounds:2},drainKi:{pct:10}}},{baseDamage:0}),e=enemy();
+ attack(h,[e]);
+ assert.equal(e.fx,undefined);assert.equal(h.ki,90);
+ attack(h,[e]);
+ assert.ok(e.fx.stunTurns>0);assert.equal(h.ki,190);
+});
+
+test('zmiana przemiany na inną bez tarczy zabiera tarczę poprzedniej',()=>{
+ const h=hero(undefined);
+ applyPassive(h,{techniqueId:'a',effects:{shield:{pct:20},counter:{returnPct:100,rounds:2}}});
+ applyPassive(h,{techniqueId:'b',effects:{guard:{pct:10}}});
+ assert.equal(h.shield,0);assert.equal(h.counter,undefined);
+});
+
+test('ręczna Wysoka Wieża nie pokazuje efektów, które tam nie działają',()=>{
+ const state={hero:{hp:1,ki:1,maxHp:1,maxKi:1,shield:200,counter:{turns:2,pct:100,stored:0}},enemies:[],mode:'dungeon',manualTower:initialManualTower({hp:100,ki:100,attack:1,technique:1,defense:0,speed:1,attackSpeed:0})};
+ assert.deepEqual(publicWorldStatus({id:'b',version:1,status:'running',state},0).hero.effects,{});
 });

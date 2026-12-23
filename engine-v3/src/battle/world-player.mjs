@@ -7,12 +7,11 @@ import {startEffects} from '../../dist/domain/turn.js';
 import {regeneration,legacyRegenRules,validateRegenRules} from '../../dist/domain/world-effects.js';
 // [40c] Efekty włączonej przemiany w PvM działają przez całą walkę. Tarcza dostaje pulę tylko raz na walkę.
 export function applyPassive(h,transformation){
- const fx=transformation?.effects;
- if(!fx){
-  if(h.passive){delete h.passive;h.shield=0;if(h.counter?.every)delete h.counter;}
-  return;
- }
- h.passive=fx;
+ const fx=transformation?.effects,id=fx?transformation.techniqueId:undefined;
+ // Wyłączona albo zmieniona przemiana zabiera swoją tarczę i kumulację.
+ if(h.passive&&h.passiveId!==id){h.shield=0;if(h.counter?.every)delete h.counter;}
+ if(!fx){delete h.passive;delete h.passiveId;return;}
+ h.passive=fx;h.passiveId=id;
  if(h.passiveStarted?.includes(transformation.techniqueId))return;
  h.passiveStarted=[...h.passiveStarted??[],transformation.techniqueId];
  startEffects(h,fx);

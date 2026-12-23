@@ -6,7 +6,7 @@ import {beginTurn,selfEffects,hitEffects,hurt,tick,type EffectState,type Effects
 const round=(n:number)=>Math.round(n*100000)/100000;
 const roll=(pct:number,random:()=>number)=>{if(!Number.isFinite(pct))throw Error('Invalid chance');if(pct<=0)return false;const n=random();if(!Number.isFinite(n)||n<0||n>=1)throw Error('Invalid random sample');return n*100<Math.min(100,pct);};
 // Pola efektów technik [40c] są te same co w walkach turowych (EffectState). Tury liczy ten, kto ma efekt.
-export interface WorldAttackHero extends Omit<EffectState,'hp'|'ki'> {hp?:number;ki:number;nextWaveAt:number;waveEnabled:boolean;techniqueId?:string;waveDefinition?:{shots?:number;cost:number;baseDamage:number;cooldownMs?:number;singleTarget?:boolean;kiAttackFactor?:number;effects?:Effects;durationRounds?:number}|null;attack:number;attackMax?:number;techniquePvm:number;techniqueKi:number;techniqueIntelligence?:number;techniqueValuePct:number;techniqueDamagePct:number;stunPct:number;bleedPct:number;bossDamagePct:number;turn?:number;charge?:{turns:number}|undefined;gathered?:Record<string,number>;gatheredAt?:Record<string,number>;passiveStarted?:string[]}
+export interface WorldAttackHero extends Omit<EffectState,'hp'|'ki'> {hp?:number;ki:number;nextWaveAt:number;waveEnabled:boolean;techniqueId?:string;waveDefinition?:{shots?:number;cost:number;baseDamage:number;cooldownMs?:number;singleTarget?:boolean;kiAttackFactor?:number;effects?:Effects;durationRounds?:number}|null;attack:number;attackMax?:number;techniquePvm:number;techniqueKi:number;techniqueIntelligence?:number;techniqueValuePct:number;techniqueDamagePct:number;stunPct:number;bleedPct:number;bossDamagePct:number;turn?:number;charge?:{turns:number;id:string}|undefined;gathered?:Record<string,number>;gatheredAt?:Record<string,number>;passiveId?:string;passiveStarted?:string[]}
 // Efekty nałożone przez technikę; ogłuszenie i krwawienie z ekwipunku zostają w polach czasowych przeciwnika.
 export interface EnemyEffects {stunTurns:number;bleedTurns:number;bleedDamage:number;weaken?:{pct:number;turns:number}|undefined}
 export interface WorldAttackEnemy extends BleedingEnemy {intelligence:number;stunResistancePct:number;stunnedUntil:number;max:number;halfStrikeTriggered?:boolean;halfStrikePending?:boolean;fx?:EnemyEffects|undefined}
@@ -23,7 +23,8 @@ export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero
   if(e){const damage=Math.min(e.hp,released);e.hp=round(e.hp-damage);half(e);counter={target:e,damage};}
  }
  const usable=h.waveEnabled?definition:null;
- if(h.charge)h.charge={turns:h.charge.turns-1};
+ // Ładowanie należy do jednej techniki (KI i cooldown zapłacone): po jej zmianie przepada.
+ if(h.charge)h.charge=h.charge.id===id&&usable?.effects?.charge?{turns:h.charge.turns-1,id}:undefined;
  // Naładowana technika strzela zamiast zwykłego ciosu.
  let wave=!!h.charge&&h.charge.turns<=0&&!!usable,action:'charge'|null=null;
  if(h.charge&&h.charge.turns<=0)h.charge=undefined;
@@ -37,7 +38,7 @@ export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero
   if(at>=h.nextWaveAt&&h.ki>=usable.cost&&!(usable.effects?.charge&&h.charge)){
    h.ki=round(h.ki-usable.cost);h.nextWaveAt=at+(usable.cooldownMs??20000);
    // Ładowanie nie zabiera tury: w tej jeszcze zwykły atak.
-   if(usable.effects?.charge){h.charge={turns:usable.effects.charge.turns};action='charge';}
+   if(usable.effects?.charge){h.charge={turns:usable.effects.charge.turns,id};action='charge';}
    else wave=true;
   }
  }
@@ -65,7 +66,7 @@ export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero
  };
  for(const e of targets){
   if(e.hp<=0)continue;
-  let landed=support,dealt=0,bonus=1;
+  let landed=false,dealt=0,bonus=1;
   for(const x of [fx?.execute,mine?.execute])if(x&&e.hp<e.max*x.belowHpPct/100)bonus*=1+x.bonusPct/100;
   const pierce=Math.max(fx?.pierce?.pct??0,mine?.pierce?.pct??0);
   if(support)results.push({damage:0,critical:false,dodged:false,actual:0,defeated:false,target:e});
@@ -80,10 +81,12 @@ export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero
    results.push({...hit,actual,defeated:e.hp<=0,target:e});
   }
   if(!wave&&landed)gearProcs(e);
-  if(landed&&(own||passive)){
+  // Jak w turn.ts: efekty techniki wspierającej bez ciosu, efekty przemiany tylko po trafieniu.
+  const applies=[[support||landed?own:undefined,duration],[landed?passive:undefined,1]] as const;
+  if(applies.some(([effects])=>effects)){
    // Mobki nie mają paska KI: wyssanie liczy się od maks. KI postaci, raz na atak.
    const view={hp:e.hp,ki:me.maxKi??0,maxKi:me.maxKi??0,stunResistancePct:e.stunResistancePct,stunTurns:e.fx?.stunTurns??0,bleedTurns:e.fx?.bleedTurns??0,bleedDamage:e.fx?.bleedDamage??0,weaken:e.fx?.weaken};
-   for(const [effects,rounds] of [[own,duration],[passive,1]] as const){
+   for(const [effects,rounds] of applies){
     if(!effects)continue;
     const applied={...effects};if(drained)delete applied.drainKi;
     hitEffects(me,view,applied,rounds,dealt,p=>roll(p,random),events);
