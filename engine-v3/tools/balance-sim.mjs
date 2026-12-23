@@ -261,7 +261,9 @@ export function duel(engine,pair,seed,{maxRounds=rule('duel').maxRounds,hit,tech
  }
  // Czy rozstrzygniętą walkę wygrała strona ruszająca się jako pierwsza.
  const firstWon=result.outcome==='draw'?null:(result.outcome==='win'?'player':'enemy')===result.log[0]?.side;
- return {outcome:result.outcome,rounds:result.rounds,oneShot,firstWon};
+ // Rozstrzygnięta, choć po ostatnim ruchu obie strony żyją: zdecydowała utrata życia na koniec rundy.
+ const end=result.log.at(-1)?.vitals,drained=result.outcome!=='draw'&&!!end&&end.player.hp>0&&end.enemy.hp>0;
+ return {outcome:result.outcome,rounds:result.rounds,oneShot,firstWon,drained};
 }
 
 // Walka z mobem albo bossem na mapie: stan jak w buildWorldStart, liczenie prawdziwym advanceWorldBattle.
@@ -303,9 +305,9 @@ export const fighterList=async(level,options)=>{
  for(const buildId of Object.keys(builds))for(const race of Object.keys(races))out.push(await loadFighter(buildId,race,level,options));
  return out;
 };
-const tally=()=>({fights:0,wins:0,losses:0,draws:0,rounds:0,oneShots:0,short:0,first:0});
-function count(t,{rounds,oneShot,firstWon},outcome){
- if(firstWon)t.first++;
+const tally=()=>({fights:0,wins:0,losses:0,draws:0,rounds:0,oneShots:0,short:0,first:0,drained:0});
+function count(t,{rounds,oneShot,firstWon,drained},outcome){
+ if(firstWon)t.first++;if(drained)t.drained++;
  t.fights++;t[outcome==='win'?'wins':outcome==='loss'?'losses':'draws']++;t.rounds+=rounds;
  if(oneShot)t.oneShots++;if(rounds<5)t.short++;
 }

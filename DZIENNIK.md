@@ -22,6 +22,12 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-23 — Claude — [46a] Remisy po drugim przeglądzie
+- Gałąź i commit: claude/46a-remisy (PR 45)
+- Zrobione: ocena na 100 powtórzeniach, udział walk rozstrzyganych utratą życia, test rundy i ilości, raport przebudowany dla właściciela (stare liczby w załączniku).
+- Sprawdzone: npm test.
+- Zostało: decyzje właściciela (pytania 1–5).
+
 ## 2026-12-23 — Claude — [46a] Remisy po przeglądzie
 - Gałąź i commit: claude/46a-remisy (PR 45)
 - Zrobione: pomiar przewagi pierwszego ruchu, warianty symetryczne, ocena po postaciach, poprawiony raport; nowa rekomendacja (utrata życia obu stron od 10. rundy).

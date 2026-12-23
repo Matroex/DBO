@@ -1,5 +1,6 @@
-// [46a] Co usuwa remisy w pakiecie: warianty zmęczenia, limitu, krzywej tury i minimum obrażeń.
-// node tools/balance-draws.mjs [liczba powtórzeń]  (po npm run build)
+// [46a] Co usuwa remisy w pakiecie: warianty zmęczenia, utraty życia obu stron na koniec rundy, limitu, krzywej tury i minimum obrażeń.
+// node tools/balance-draws.mjs [liczba powtórzeń, domyślnie 100] [poziom]  (po npm run build)
+// Progi oceny są czułe na ziarno, więc poniżej 100 powtórzeń nie wyciągaj z nich wniosków.
 import {fileURLToPath} from 'node:url';
 import {K,loadEngines,fighterList,pvpMatrix,builds,races,scaled,reductionKeys} from './balance-sim.mjs';
 
@@ -52,14 +53,16 @@ export function judge(r,clean){
  const build=id=>id.split(':')[0];
  const unbeaten=Object.entries(r.pairs).filter(([a,row])=>Object.entries(row).every(([b,t])=>build(a)===build(b)||share(t,'losses')<20)).map(([a])=>a);
  const firstOf=id=>{const own=Object.entries(r.pairs).filter(([a,row])=>(!id||build(a)===id)&&row[a]).map(([a,row])=>row[a]),sum=key=>own.reduce((n,t)=>n+t[key],0);const decided=sum('fights')-sum('draws');return decided?100*sum('first')/decided:null;};
- const out={short:share(r.total,'short'),oneShot:share(r.total,'oneShots'),draws:share(r.total,'draws'),first:firstOf(),firstBest:firstOf('wszystko'),firstTough:firstOf('wytrzymalosc'),worstDraws:Math.max(share(clean.total,'draws'),...pairs.map(t=>share(t,'draws'))),rounds:r.total.rounds/r.total.fights,unbeaten,
+ // Najsilniejsza postać: tyle przegrywa z najgorszym dla niej przeciwnikiem innego buildu.
+ const worstLoss=Object.entries(r.pairs).map(([a,row])=>Math.max(0,...Object.entries(row).filter(([b])=>build(a)!==build(b)).map(([,t])=>share(t,'losses'))));
+ const out={strongest:worstLoss.length?Math.min(...worstLoss):null,drained:share(r.total,'drained')||0,short:share(r.total,'short'),oneShot:share(r.total,'oneShots'),draws:share(r.total,'draws'),first:firstOf(),firstBest:firstOf('wszystko'),firstTough:firstOf('wytrzymalosc'),worstDraws:Math.max(share(clean.total,'draws'),...pairs.map(t=>share(t,'draws'))),rounds:r.total.rounds/r.total.fights,unbeaten,
   cleanShort:share(clean.total,'short')};
  out.ok=!r.total.short&&!clean.total.short&&!r.total.oneShots&&!clean.total.oneShots&&out.worstDraws<=1&&!unbeaten.length;
  return out;
 }
 const n=x=>x===null?'—':String(Math.round(x*10)/10).replace('.',',');
-async function main(seeds){
- for(const level of [500,100]){
+async function main(seeds,levels){
+ for(const level of levels){
   const all=await fighterList(level),rows=[],builds_=[],race=[];
   for(const x of drawVariants){
    const changed=x.items?await fighterList(level,{items:x.items}):all;
@@ -67,14 +70,14 @@ async function main(seeds){
    const r=pvpMatrix(after,changed.filter(f=>f.buildId!=='czyste'),options);
    const clean=pvpMatrix(after,changed.filter(f=>f.buildId==='czyste'),options);
    const j=judge(r,clean),mirror=id=>n(share(r.versus[id][id],'draws'))+'%';
-   rows.push(`| ${x.name} | ${n(j.draws)}% | ${mirror('wszystko')} | ${mirror('wytrzymalosc')} | ${n(j.worstDraws)}% | ${n(j.short)}% / ${n(j.cleanShort)}% | ${n(j.oneShot)}% | ${n(j.rounds)} | ${n(j.first)}% | ${n(j.firstBest)}% | ${n(j.firstTough)}% | ${j.unbeaten.map(id=>{const [b,race_]=id.split(':');return builds[b].name+' ('+races[race_].name+')';}).join(', ')||'nikt'} | ${j.ok?'TAK':'nie'} |`);
+   rows.push(`| ${x.name} | ${n(j.draws)}% | ${mirror('wszystko')} | ${mirror('wytrzymalosc')} | ${n(j.worstDraws)}% | ${n(j.short)}% / ${n(j.cleanShort)}% | ${n(j.oneShot)}% | ${n(j.rounds)} | ${n(j.drained)}% | ${n(j.strongest)}% | ${n(j.first)}% | ${n(j.firstBest)}% | ${n(j.firstTough)}% | ${j.unbeaten.map(id=>{const [b,race_]=id.split(':');return builds[b].name+' ('+races[race_].name+')';}).join(', ')||'nikt'} | ${j.ok?'TAK':'nie'} |`);
    const cells=(by,ids)=>ids.map(id=>Math.round(share(by[id],'wins'))+' / '+Math.round(share(by[id],'losses'))).join(' | ');
    builds_.push(`| ${x.name} | ${cells(r.byBuild,geared)} |`);race.push(`| ${x.name} | ${cells(r.byRace,Object.keys(races))} |`);
   }
   const head=names=>[`| Wariant | ${names.join(' | ')} |`,`|---|${names.map(()=>'---').join('|')}|`];
-  console.log([`### Remisy, poziom ${level}`,'',...head(['Remisy ogółem','Para „najlepsze”','Para „Wytrzymałość”','Najgorsza para','Krótsze niż 5 (bonusy / czyste)','Jednym ciosem','Średnio rund','Lustra: wygrywa pierwszy','w tym „najlepsze”','w tym „Wytrzymałość”','Nie do pokonania','Cały cel']),...rows,'',
+  console.log([`### Remisy, poziom ${level}`,'',...head(['Remisy ogółem','Para „najlepsze”','Para „Wytrzymałość”','Najgorsza para','Krótsze niż 5 (bonusy / czyste)','Jednym ciosem','Średnio rund','Rozstrzyga utrata życia','Najsilniejsza postać przegrywa najwyżej','Lustra: wygrywa pierwszy','w tym „najlepsze”','w tym „Wytrzymałość”','Nie do pokonania','Cały cel']),...rows,'',
    `#### Buildy, poziom ${level} (wygrane / przegrane, %)`,'',...head(geared.map(id=>builds[id].name)),...builds_,'',
    `#### Rasy, poziom ${level} (wygrane / przegrane, %)`,'',...head(Object.values(races).map(x=>x.name)),...race,''].join('\n').replaceAll('—%','—'));
  }
 }
-if(process.argv[1]===fileURLToPath(import.meta.url))await main(Number(process.argv[2])||20);
+if(process.argv[1]===fileURLToPath(import.meta.url))await main(Number(process.argv[2])||100,process.argv[3]?[Number(process.argv[3])]:[500,100]);
