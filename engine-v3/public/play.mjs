@@ -106,7 +106,7 @@ const characterBox=initCharacterBox({api,characterId:id,onDone:async(inventory,m
 const useBox=row=>void(row.box?characterBox.open(row):characterBox.pack(row));
 // Szybkie użycie (przy ścieżce, nad stroną): chmurka otwiera podróż, Kaioken i najwyższe SSJ włączają przemianę. Widoczne po odblokowaniu.
 // Grafiki: assets/ui/quick-slots/chmurka.png, kaioken.png, ssj.png (do czasu ich dodania kwadrat pokazuje literę).
-const ssjOrder=['ssj','ssj2','ssj3','ssj4','ssj-god','ssjb'];
+const ssjOrder=['ssj','ssj2','ssj3','ssj4','ssj-god','ssjb','ssjb-kaioken','ssjb-perfect'];
 const quickSlotInfo={travel:{title:'Szybka podróż',line:'Otwiera podróż Magiczną Chmurką.',art:'ui/quick-slots/chmurka.png',glyph:'☁'},kaioken:{title:'Kaioken',line:'Włącza lub wyłącza przemianę.',art:'ui/quick-slots/kaioken.png',glyph:'K'},ssj:{title:'Super Saiyan',line:'Włącza lub wyłącza najwyższą odblokowaną przemianę SSJ.',art:'ui/quick-slots/ssj.png',glyph:'S'}};
 // Cząsteczki (Zenkai…): liczniki postaci; na pulpicie i w technikach widać te, które kreator oznaczył jako widoczne.
 let particleState={character:null,at:0,list:[]};
@@ -2293,7 +2293,9 @@ function transformationCard(t,knownParticles,unsaved){
  const lv=t.current,fmt=n=>String(n).replace('.',','),span=m=>m%60===0?m/60+'h':m+' min';
  const card=mk('article','tech-card'),art=mk('div','tech-art'),body=mk('div','tech-body'),head=mk('div','tech-head'),cols=mk('div','tech-cols'),info=mk('div','tech-info'),req=mk('div','tech-req');
  art.append(techniqueImage(t));
- head.append(mk('h3','',t.name));if(!t.pool)head.append(mk('span','tech-level','Poziom '+t.level+'/5'));
+ // Forma bez ulepszeń (upgrades: []) nie ma poziomów; forma z pulą ma „Ulepsz” tylko, gdy są ulepszenia poziomów.
+ const leveled=!!t.upgrade||!t.pool&&t.upgrades?.length!==0;
+ head.append(mk('h3','',t.name));if(leveled)head.append(mk('span','tech-level','Poziom '+t.level+'/5'));
  if(t.description){const d=mk('div','tech-line tech-desc');d.append(mk('span','','Opis'),mk('p','',t.description));info.append(d);}
  info.append(line('Koszt użycia techniki',(lv.costKiPct?fmt(lv.costKiPct)+'% maks. KI':displayNumber(lv.costKi)+' KI')+' oraz -'+fmt(lv.costHpPct)+'% aktualnego HP'));
  const effect=mk('div','tech-line');effect.append(mk('strong','','Zwiększenie wszystkich statystyk x'+fmt(t.pool?formPoolMultiplier(t.pool):lv.statMultiplier)+' / Zwiększa obrażenia o '+fmt(lv.damagePct)+'%'));info.append(effect);
@@ -2313,8 +2315,8 @@ function transformationCard(t,knownParticles,unsaved){
   button.disabled=dimmed()||unsaved||techniqueCatalog?.character!==id()||!techniqueCatalog?.revisionId;
   const reason=({rebirth_required:'Wymagane odrodzenie.',required_level:'Wymagany poziom postaci: '+q.level+'.',required_ki:'Za niska statystyka KI.',required_divine_ki:'Za niska Boska KI.',insufficient_gold:'Za mało złota.',insufficient_particles:'Za mało cząsteczek.'})[q.reason]??'Nie można teraz ulepszyć techniki.';
   button.onclick=()=>{if(!q.available){status.textContent=reason;return;}void run(async()=>{await api.upgradeTechnique(id(),t.id,t.level,techniqueCatalog?.revisionId);await refresh();await loadCombatAndTechniques();void refreshParticles(true);},true);};
- }else if(!t.pool){req.append(mk('h4','','Poziom maksymalny'),mk('p','','Osiągnięto poziom 5/5.'));button.disabled=true;}
- const actions=mk('div','tech-actions');actions.append(use);if(!t.pool)actions.append(button);req.append(status,actions);
+ }else if(leveled){req.append(mk('h4','','Poziom maksymalny'),mk('p','','Osiągnięto poziom 5/5.'));button.disabled=true;}
+ const actions=mk('div','tech-actions');actions.append(use);if(leveled)actions.append(button);req.append(status,actions);
  cols.append(info,req);body.append(head,cols);if(t.pool)body.append(formPoolPanel(t,knownParticles,unsaved));card.append(art,body);return card;
 }
 const formPoolMultiplier=pool=>{const b=pool.bonuses.find(b=>b.id==='stats');return Math.max(1,Math.round((b?.level??0)*(b?.step??0)*100)/100);};
@@ -2848,6 +2850,11 @@ function renderQuestRewards(rewards,describe,editor=false){
    // Zamiast surowego ID pokazujemy grafikę techniki (poziom 1) i jej nazwę.
    const img=techniqueImage({id:r.item,formId:r.itemFormId},{level:1});img.classList.add('quest-reward-icon');img.style.cssText='width:40px;height:40px;object-fit:contain';
    const name=document.createElement('span');name.className='quest-reward-name';name.textContent='Technika: '+(r.itemName??r.item);
+   // [43b] Dwie formy zastępujące tę samą: gracz wybiera jedną przed odebraniem etapu.
+   if(r.replaces&&rewards.some(o=>o!==r&&o.replaces===r.replaces)){
+    const pick=document.createElement('label'),radio=document.createElement('input');radio.type='radio';radio.name='questChoice';radio.value=r.item;
+    pick.style.cssText='display:flex;flex-direction:row;align-items:center;gap:8px;cursor:pointer';pick.append(radio,img,name);row.append(pick);return row;
+   }
    row.append(img,name);return row;
   }
   if(editor&&r.type==='premium'){const z=document.createElement('img');z.src='/engine-art/ui/zeni.png';z.alt='';z.className='dbi-zeni-icon';row.append(z,displayNumber(r.amount)+' Zeni');return row;}
@@ -3703,7 +3710,7 @@ async function roster(){
  await refresh();if(id()){void showTrainingPreview();void guildHeartbeat();}
 }
 const dimmed=()=>busy&&!quietRun;
-async function run(fn,quiet=false){if(busy)return;busy=true;quietRun=quiet;render();$('status').textContent='';$('rosterStatus').textContent='';$('gameStatus').textContent=mapStale?mapStaleText:'';try{if(battlePollTask)await battlePollTask;await fn();}catch(e){$('status').textContent='Błąd: '+e.message;$('rosterStatus').textContent='Błąd: '+e.message;$('gameStatus').textContent=({fishing_active:'Trwa łowienie — przerwij je, żeby to zrobić.',fishing_target:'Ta postać łowi ryby i nie można jej zaatakować.',ki_store_full:'Ta karta ekwipunku energii jest pełna (60).',ki_socket_taken:'To gniazdo jest już zajęte.',ki_merge_pair:'Tych energii nie można połączyć.',ki_material_missing:'Brakuje potrzebnego przedmiotu w ekwipunku.',ki_time_full:'Czasu tej energii nie da się już wydłużyć.',ki_max_level:'Energia ma najwyższy poziom.',inventory_full:'Brak miejsca w ekwipunku.',orb_waiting_quality:'Najpierw podnieś jakość kuli.',orb_bar_not_full:'Ten pasek nie jest jeszcze pełny.',orb_requirements:'Kula nie spełnia jeszcze wymagań jakości.',bag_slot_occupied:'Przedmiot nie mieści się w wybranym miejscu.',dungeon_level_required:'Wyzwanie Wysokiej Wieży jest dostępne od 50. poziomu.',dungeon_daily_limit:'Dzisiejsze wejście do Wysokiej Wieży zostało wykorzystane.'})[e.message]??'Błąd: '+e.message;if(!api.authenticated()){view=world=null;options('character',[]);}}finally{busy=false;quietRun=false;render();flushInteraction();}}
+async function run(fn,quiet=false){if(busy)return;busy=true;quietRun=quiet;render();$('status').textContent='';$('rosterStatus').textContent='';$('gameStatus').textContent=mapStale?mapStaleText:'';try{if(battlePollTask)await battlePollTask;await fn();}catch(e){$('status').textContent='Błąd: '+e.message;$('rosterStatus').textContent='Błąd: '+e.message;$('gameStatus').textContent=({quest_choice_required:'Wybierz jedną z form do odblokowania.',fishing_active:'Trwa łowienie — przerwij je, żeby to zrobić.',fishing_target:'Ta postać łowi ryby i nie można jej zaatakować.',ki_store_full:'Ta karta ekwipunku energii jest pełna (60).',ki_socket_taken:'To gniazdo jest już zajęte.',ki_merge_pair:'Tych energii nie można połączyć.',ki_material_missing:'Brakuje potrzebnego przedmiotu w ekwipunku.',ki_time_full:'Czasu tej energii nie da się już wydłużyć.',ki_max_level:'Energia ma najwyższy poziom.',inventory_full:'Brak miejsca w ekwipunku.',orb_waiting_quality:'Najpierw podnieś jakość kuli.',orb_bar_not_full:'Ten pasek nie jest jeszcze pełny.',orb_requirements:'Kula nie spełnia jeszcze wymagań jakości.',bag_slot_occupied:'Przedmiot nie mieści się w wybranym miejscu.',dungeon_level_required:'Wyzwanie Wysokiej Wieży jest dostępne od 50. poziomu.',dungeon_daily_limit:'Dzisiejsze wejście do Wysokiej Wieży zostało wykorzystane.'})[e.message]??'Błąd: '+e.message;if(!api.authenticated()){view=world=null;options('character',[]);}}finally{busy=false;quietRun=false;render();flushInteraction();}}
 // Akcje ekwipunku jak w main działają od ręki: odpowiedź serwera od razu podmienia plecak (bez wygaszania ekranu),
 // a statystyki, portfele i questy dociągamy w tle.
 async function quietAction(send){
@@ -4083,7 +4090,9 @@ $('storyBattleDialog').addEventListener('click',event=>{
 });
 $('storyBattleClose').onclick=()=>$('storyBattleDialog').close();
 // Nagroda może odblokować technikę, więc po odebraniu pobieramy listę od nowa.
-$('questClaim').onclick=()=>run(async()=>{const q=selectedQuest();await api.claimQuest(id(),q.id,q.stepIndex,q.requirement==='upgrade'?$('questItem').value:undefined);await refresh();await loadCombatAndTechniques();},true);
+$('questClaim').onclick=()=>run(async()=>{const q=selectedQuest();const choices=[...$('questRewards').querySelectorAll('input[name=questChoice]')],choice=choices.find(x=>x.checked)?.value;
+ if(choices.length&&!choice)throw Error('quest_choice_required');
+ await api.claimQuest(id(),q.id,q.stepIndex,q.requirement==='upgrade'?$('questItem').value:undefined,choice);await refresh();await loadCombatAndTechniques();},true);
 
 // Refresh only activity state; preserve selected quest, equipment and unsaved combat layout.
 setInterval(()=>{

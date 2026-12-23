@@ -203,7 +203,7 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=n
   pickup:(id,pickupId)=>post(character(id,'/quests/pickup'),{pickupId}),
   questUpgradeCandidates:(id,questId,expectedStep)=>post(character(id,'/quests/upgrade-candidates'),{questId,expectedStep}),
   startQuest:(id,questId)=>post(character(id,'/quests/start'),{questId}),
-  claimQuest:(id,questId,expectedStep,itemId)=>post(character(id,'/quests/claim'),{questId,expectedStep,...(itemId?{itemId}:{})}),
+  claimQuest:(id,questId,expectedStep,itemId,choice)=>post(character(id,'/quests/claim'),{questId,expectedStep,...(itemId?{itemId}:{}),...(choice?{choice}:{})}),
   fightQuest:(id,questId,expectedStep)=>post(character(id,'/quests/fight'),{questId,expectedStep}),
   async worldSnapshot(id){
    let battle=null;

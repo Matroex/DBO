@@ -4,6 +4,7 @@ import {unlockQuestTechnique} from '../src/character/technique-catalog.mjs';
 const def={id:'dzialo_ki',name:'Działo KI',cost:1,baseDamage:1};
 const client=raceId=>({async query(sql,p){
  if(sql.includes('FROM content_definitions'))return {rows:[{data:def}]};
+ if(sql.includes('FROM character_techniques'))return {rows:[]};
  if(sql.includes('FROM characters'))return {rows:[{race_id:raceId}]};
  return {rowCount:1};
 }});

@@ -27,6 +27,7 @@ export function createWorldForms(getRace=()=>'saiyan',choose=()=>{}){
   {id:'ssj3', name:'SSJ3', color:'#ffbf35', sheet:'body-ssj3', lightning:2400},
   {id:'ssj4',name:'SSJ4',sheet:'body-ssj4',color:'#ff973e',ascension:true},
   {id:'ssjb',name:'SSJB',sheet:'body-ssjb',color:'#24deff',ascension:true},
+  {id:'ssjb-perfect',name:'Perfect SSB',sheet:'body-ssjb',color:'#24deff',ascension:true},
   {id:'ssjb-kaioken',name:'SSJB z Kaiokenem',sheet:'body-bluekai',color:'#38e5ff',outer:'#ff253d',ascension:true},
   {id:'ultra-instinct',name:'Ultra Instynkt',sheet:'body-instinct',color:'#bacffd',ascension:true},
   {id:'ultra-ego',name:'Ultra Ego',sheet:'body-ego',color:'#b74dff',sparkPeriod:2300,ascension:true}
