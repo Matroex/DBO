@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validateChestRules,rollChestDrops,drawFromPool,chestReferenceIssues} from '../src/content/chest-rules.mjs';
+import {validateChestRules,rollBossChests,rollChestDrops,drawFromPool,chestReferenceIssues} from '../src/content/chest-rules.mjs';
 
 const chest=(n,extra={})=>({chestId:'chest-'+n,keyId:'key-'+n,chestChancePct:0.18,keyChancePct:0.1,pool:[{itemId:'a',quantity:1,weight:3},{itemId:'b',quantity:2,weight:1}],...extra});
 
@@ -24,4 +24,16 @@ test('hidden chest drop is raised only by the radar percent and draws follow wei
  assert.deepEqual(rollChestDrops(rules,100,roll).map(x=>x.itemId),['chest-1','key-1']);
  assert.deepEqual(rollChestDrops(null,100,roll),[]);
  assert.deepEqual([0,2,3].map(n=>drawFromPool(chest(1).pool,()=>n).itemId),['a','a','b']);
+});
+
+test('boss chests drop only from their bosses, may have an empty pool and never share an item',()=>{
+ const boss={chestId:'boss-chest',chancePct:100,bosses:['freezer'],pool:[]};
+ const rules=validateChestRules({chests:[chest(1)],bossChests:[boss]});
+ assert.deepEqual(rollBossChests(rules,'freezer',()=>.999999),[{itemId:'boss-chest',quantity:1}]);
+ assert.deepEqual(rollBossChests(rules,'vegeta',()=>0),[]);
+ assert.deepEqual(rollBossChests(validateChestRules({chests:[],bossChests:[{...boss,chancePct:25}]}),'freezer',()=>.25),[]);
+ assert.deepEqual(rollBossChests({chests:[]},'freezer',()=>0),[]);
+ for(const bad of [{...boss,chestId:'key-1'},{...boss,chancePct:101},{...boss,bosses:['freezer','freezer']},{...boss,keyId:'k'}])
+  assert.throws(()=>validateChestRules({chests:[chest(1)],bossChests:[bad]}),/invalid_content_definition/);
+ assert.deepEqual(chestReferenceIssues(rules,new Map([['chest-1',{}],['key-1',{}],['a',{qualityIds:['common']}],['b',{qualityIds:['common']}]])),[{code:'missing_chest_item',target:'boss-chest'}]);
 });
