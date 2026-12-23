@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-23 — Claude — [48] Otwieranie po kilka i menu przedmiotu
+- Gałąź i commit: claude/48-wiele-przedmiotow-menu (PR do Enginev3).
+- Zrobione: menu (prawy klik, na telefonie dotknięcie): Załóż/Zdejmij, Ulepsz, Podgląd, Otwórz 1/5/10, Sprzedaj, Zniszcz. Otwieranie po 5/10 z częściowym wynikiem przy pełnym plecaku lub braku kluczy, okno z grafikami wypadu, niszczenie podanej ilości („Max”), szczątki znaków za każdą sztukę.
+- Pliki: engine-v3/src/inventory/{usable-items,repository,inventory-http,marks}.mjs, src/character/market.mjs, src/client/player-api.mjs, public/{play.mjs,legacy-ui.mjs,play.html,legacy-runtime.css}, test/chests-db.integration.mjs.
+- Sprawdzone: npm test, test:db (skrzynie, przedmioty, znaki, nagrody przypisane, skrzynia postaci, ekwipunek), przeglądarka na jednorazowej bazie (komputer i widok telefonu).
+- Po review (7,5/10): scalone z księgami [49]; Sakwa znaków i Uśpiona cząstka sprawdzają miejsce przed losowaniem (plecak / wszystkie karty energii KI), osobny komunikat o pełnej karcie KI; readAction bez wyciszania typów.
+
 ## 2026-12-23 — Claude — [H7] Fragi na liście członków gildii bez skanu historii PvP
 - Gałąź i commit: claude/h7-guild-frags-index-64b8b6 (z Enginev3), commit z tym wpisem
 - Zrobione: indeksy atakującego i obrońcy po czasie (migracja 207), Fragi liczone dwoma zapytaniami od północy czasu polskiego, okno cooldownów po now(). Liczby bez zmian.
