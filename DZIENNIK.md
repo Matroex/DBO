@@ -27,7 +27,7 @@ Wzór wpisu:
 - Zrobione: migracja 197 dodaje 29 technik z taska [41] (rasy, 5 poziomów, wymagania, opisy). Istniejące identyfikatory pomija.
 - Pliki: engine-v3/migrations/197_race_battle_techniques.sql, test/race-techniques-db.integration.mjs, .github/workflows/engine-v3-db.yml
 - Sprawdzone: `npm test`; testy bazy technik i grupa walk z CI; w przeglądarce kreator (29 zapisanych bez zmian), arena i Wieża Mocy na technikach Ziemianina.
-- Zostało / uwagi dla drugiego: „+0/10/20/30/40% obrażeń” Sterowanej Kuli NIE jest zrobione (brak takiego pola). Cukierkowy Laser to ogłuszenie na 2 tury (efekt `candy` nie ma szansy ani 2 tur). Cząsteczki Kaio z wymagań dropią tylko posiadaczom Kaiokena.
+- Zostało / uwagi dla drugiego: „+0/10/20/30/40% obrażeń” Sterowanej Kuli NIE jest zrobione (brak takiego pola; wpisanie w obrażenia bazowe dałoby w walce tylko ok. +5%, bo KI×1,25 dodaje się obok bazy). Cukierkowy Laser to ogłuszenie na 2 tury (efekt `candy` nie ma szansy ani 2 tur). Cząsteczki Kaio z wymagań dropią tylko posiadaczom Kaiokena.
 ## 2026-12-23 — ChatGPT — Kreator map, Zaświaty i Droga Węża
 - Gałąź codex/map-pack na bazie Enginev3 90826263, commit „Kreator map: 1223 nowe pozycje i Zaświaty”. Lokalny engine na porcie 3000 z dodatkowym plikiem map-local.yaml obok katalogu map-pack. Bez migracji, publikacji map i zmian online.
 - Dodano 830 dekoracji (350 pojedynczych i 480 kompozycji), 215 NPC (100 podstawowych, 99 dusz i 16 poległych), 58 obramowań po 47 masek i 120 podłoży. ID 80 to biel, 180–184 blokują przejście, 185–189 są przechodnie, 196–199 łączą Drogę Węża. Nie zmieniaj numeracji.
