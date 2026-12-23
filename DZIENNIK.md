@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-23 — Claude — [47a] Szkatułki i klucze
+- Gałąź i commit: claude/47a-szkatulki-klucze-dc6e79 (z Enginev3), commit z tym wpisem
+- Zrobione: 8 przedmiotów (migracja 203), otwieranie szkatułka+klucz z losowaniem z wag, ukryty drop ze wszystkich mobów i bossów (tylko Precyzyjny Radar ×2), kreator „Szkatułki i klucze”, zaślepki grafik dla [47b].
+- Pliki: engine-v3/{src/content/chest-rules.mjs,src/inventory/usable-items.mjs,src/battle/{world-rewards,group-boss}.mjs,public/chest-form.mjs,migrations/203_chests_and_keys.sql}, assets/items/{szkatulka,klucz}-*.png
+- Sprawdzone: npm test, test/chests-db.integration.mjs, przeglądarka na jednorazowej bazie (kreator, publikacja, drop w Wieży, otwarcie).
+- Zostało / uwagi: szanse startowe do akceptacji właściciela (tabela w PR). [47b]: podmień 8 plików PNG pod tymi samymi nazwami.
+
 ## 2026-12-23 — Claude — Kreator: panele Cząsteczki i Medale objęte zapisem
 - Gałąź i commit: claude/kreator-zapis-paneli-546b5f (z Enginev3), commit z tym wpisem
 - Zrobione: jedna lista formularzy `public/creator-sections.mjs` dla „Zapisz wszystko”, Ctrl+S, „Opublikuj” i ostrzeżenia przy zamknięciu; są na niej Cząsteczki i Medale. Konflikt o `world_particles` sprawdzany przed zapisem. Wpisanie progu lub bonusu medalu włącza „Zapisz medal” (wcześniej zostawał szary).

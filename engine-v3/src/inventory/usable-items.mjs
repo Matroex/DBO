@@ -4,6 +4,7 @@ import {queueEffect} from '../character/premium-effects.mjs';
 import {packs,boosts,activate,shopState,shieldId,titleId} from '../character/dragon-shop.mjs';
 import {updateStreak} from '../character/streak.mjs';
 import {loadUsableRules,legacyUsableRules} from '../content/usable-rules.mjs';
+import {loadChestRules,drawFromPool} from '../content/chest-rules.mjs';
 import {applyManualZen} from '../character/zen-effects.mjs';
 import {loadPlayerSnapshot} from '../battle/player-snapshot.mjs';
 import {restoreVitals} from '../character/current-vitals.mjs';
@@ -44,8 +45,8 @@ async function rewardDefinition(c,revisionId,id){
  const qualityId=defaultItemQuality(row?.data);if(!qualityId)throw Error('item_reward_unavailable');
  return {qualityId,data:row.data};
 }
-export async function add(c,characterId,revisionId,definitionId,quantity,preferred=null,bound=false){
- const {qualityId,data}=await rewardDefinition(c,revisionId,definitionId);
+export async function add(c,characterId,revisionId,definitionId,quantity,preferred=null,bound=false,quality=null){
+ const reward=await rewardDefinition(c,revisionId,definitionId),data=reward.data,qualityId=quality??reward.qualityId;
  // Merge only plain stacks. Keep existing slots and avoid swallowing upgraded items.
  if(data.stackable&&preferred===null){
   const {rows:[stack]}=await c.query("SELECT id,quantity FROM inventory_items WHERE character_id=$1 AND definition_id=$2 AND quality_id=$3 AND bag_slot IS NOT NULL AND upgrade_level=0 AND attributes=$4::jsonb ORDER BY bag_slot LIMIT 1 FOR UPDATE",[characterId,definitionId,qualityId,bound?'{"dragonBound":true}':'{}']);
@@ -82,6 +83,9 @@ export async function openUsableItem(c,{characterId,itemId,operationId}){
   const isTitle=definition?.slot===titleSlot;
   // Smażona ryba: czasowy bonus z zasad łowienia.
   const meal=definition?.slot==='uzytkowy'?(await loadFishingRules(c)).fish.find(f=>f.friedId===item.definition_id):null;
+  // Szkatułka: zużywa się razem ze swoim kluczem i daje jedną rzecz z puli.
+  const chest=(await loadChestRules(c,revisionId))?.chests.find(x=>x.chestId===item.definition_id);
+  if(chest)return openChest(c,{characterId,revisionId,item,chest});
   // Skrzynia Postaci ma własne akcje; kontener z kreatora nie może jej zjeść razem z postacią.
   if(item.definition_id===boxItemId||!isTitle&&!meal&&!canOpenItem(item.definition_id,rules)||item.upgrade_level!==0||Object.keys(item.attributes??{}).some(k=>k!=='dragonBound'))throw Error('item_not_usable');
   // Sakwa znaków losuje rodzaj i poziom według szans z kreatora.
@@ -112,6 +116,19 @@ export async function openUsableItem(c,{characterId,itemId,operationId}){
   }
   return {rewards:contents.map(({itemId:definitionId,quantity})=>({definitionId,quantity}))};
  });
+}
+const consumeOne=(c,row)=>BigInt(row.quantity)===1n?c.query('DELETE FROM inventory_items WHERE id=$1',[row.id]):c.query('UPDATE inventory_items SET quantity=$2 WHERE id=$1',[row.id,(BigInt(row.quantity)-1n).toString()]);
+async function openChest(c,{characterId,revisionId,item,chest}){
+ const plain=row=>row.upgrade_level===0&&Object.keys(row.attributes??{}).every(k=>k==='dragonBound');
+ if(!plain(item))throw Error('item_not_usable');
+ const {rows:keys}=await c.query('SELECT id,quantity,upgrade_level,attributes FROM inventory_items WHERE character_id=$1 AND definition_id=$2 AND bag_slot IS NOT NULL ORDER BY bag_slot FOR UPDATE',[characterId,chest.keyId]);
+ const key=keys.find(plain);
+ if(!key)throw Error('chest_key_missing');
+ const drawn=drawFromPool(chest.pool,randomInt);
+ await consumeOne(c,item);await consumeOne(c,key);
+ // Pełny plecak rzuca tu błąd i cofa całą transakcję, więc nic nie przepada.
+ await add(c,characterId,revisionId,drawn.itemId,drawn.quantity,null,!!(item.attributes?.dragonBound||key.attributes?.dragonBound),drawn.qualityId??null);
+ return {rewards:[{definitionId:drawn.itemId,quantity:drawn.quantity}]};
 }
 export async function buySenzuBag(c,{characterId,operationId,expectedPrice=null}){
  return once(c,{characterId,operationId,action:'buy_senzu',target:'senzu-bean-bag'},async()=>{

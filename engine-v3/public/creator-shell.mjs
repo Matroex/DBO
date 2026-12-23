@@ -23,6 +23,7 @@ const sections=[
  ],true],
  ['Przedmioty',[
   ['Przedmioty','itemPanel',null,'⚔️','Lista, statystyki, obrazki; co jest do dokończenia'],
+  ['Szkatułki i klucze','coreRulesPanel','chest_rules','🎁','Ukryty drop i losowana zawartość'],
   ['Tytuły','itemPanel','titles','🏷️','Nazwa, kolor i statystyki tytułu; „+ Nowy tytuł”'],
   ['Wytwarzanie','craftPanel',null,'🔨','Co kowal robi z jakich składników'],
   ['Ulepszanie','upgradePanel',null,'✨','Koszt i szansa kolejnych poziomów (+1, +2…)'],
@@ -74,7 +75,7 @@ export function createShell({el,shown,definitions,maps,itemArtUrl}){
  // Która pozycja menu pasuje do wybranego zestawu parametrów.
  function rulesTab(){
   const value=el('coreRuleSelect').value;
-  return value==='shops'?el('coreRulesPanel').dataset.shop??'shops':['blacksmiths','headhunters','keepers','mark_rules'].includes(value)||value==='power_tower'?value:'';
+  return value==='shops'?el('coreRulesPanel').dataset.shop??'shops':['blacksmiths','headhunters','keepers','mark_rules','chest_rules'].includes(value)||value==='power_tower'?value:'';
  }
  function mark(){
   for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.panel===current&&(current!=='mapsPanel'||b.dataset.tab===tab)&&(current!=='coreRulesPanel'||(b.dataset.tab??'')===rulesTab())));
