@@ -244,6 +244,12 @@ npc('Mistrz Wody','blue','bald','black','gi','cyan','white','headband');
 npc('Kapitan Straży Księżyca','light','mohawk','teal','armor','navy','cyan','cape','pauldrons');
 npc('Wędrowna Wojowniczka','dark','long','black','gi','red','gold','scarf');
 
+// NPC z własną rolą (nazwę zmienia się w kreatorze).
+const special=[
+ {key:'npc-whis-wyniesienie',file:'whis',name:'Whis',series:'Wyniesienie technik',spec:{sk:'blue',hs:'mohawk',hc:'white',o:'robe',c1:'purple',c2:'orange',acc:['halo']},desc:'Mistrz, który w misji wynosi technikę na Boską.'},
+ {key:'npc-starszy-kai',file:'starszy-kai',name:'Starszy Kai',series:'Wyniesienie technik',spec:{sk:'purple',hs:'bald',hc:'white',o:'robe',c1:'navy',c2:'gold',acc:['beard','antennae']},desc:'Sędziwy mędrzec w długiej szacie, z siwą brodą; wynosi technikę na nowo.'}
+];
+
 // ---------- Grupy ludzi ----------
 const groups=[];
 const group=(key,name,desc,members)=>groups.push({key,name,desc,members});
@@ -270,6 +276,12 @@ for(const o of objects){
  const made=put(rel,o.draw);
  catalog.props.push({key:o.key,name:o.name,group:o.group,art:rel,width:o.w,height:o.h});
  list.push({rel,w:o.w,h:o.h,name:o.name,desc:o.desc,section:'Obiekty (kreator map → Obiekty)',made});
+}
+for(const s of special){
+ const rel=ART+'/npc/'+s.file+'.png';
+ const made=put(rel,()=>fighter(s.spec));
+ catalog.npcs.push({key:s.key,name:s.name,series:s.series,art:rel,width:34,height:49});
+ list.push({rel,w:34,h:49,name:s.name,desc:s.desc,section:'Postacie NPC (kreator map → NPC)',made});
 }
 const fighterCache=new Map();
 const fig=i=>fighterCache.get(i)??(fighterCache.set(i,fighter(fighters[i].spec)),fighterCache.get(i));

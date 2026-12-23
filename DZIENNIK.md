@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-23 — Claude — [c] Zapomnienie wyniesienia i NPC Starszy Kai
+- Gałąź i commit: claude/boska-ki-c-zapomnienie (PR do Enginev3).
+- Zrobione: przedmiot „Zapomnienie wyniesienia” („Użyj” z potwierdzeniem; bez wyniesienia się nie zużywa), NPC „Starszy Kai” (rola w edytorze mapy, zaślepka), ponowne wyniesienie tym samym oknem co w [b], dopiero po pierwszym wyniesieniu (wiersz w character_ascensions zostaje z pustą techniką).
+- Pliki: engine-v3/migrations/205_forget_ascension.sql, src/character/elder-kai.mjs, src/character/ascension.mjs, src/inventory/usable-items.mjs, public/elder-kai-panel.mjs, test/ascension-db.integration.mjs.
+- Sprawdzone: npm test, test bazy ascension-db, w przeglądarce kreator (postawienie NPC, publikacja), odmowa przed pierwszym wyniesieniem, użycie przedmiotu z potwierdzeniem i bez wyniesienia, wybór techniki u Kaia. Pierwsze wyniesienie i punkty Boskiej KI ustawiłem w jednorazowej bazie SQL-em.
+- Zostało / uwagi: sklep za Zeni ma ofertę w kodzie, więc z kreatora przedmiot da się dodać tylko do handlarzy (złoto), dropu i nagród. tools/generate-editor-placeholders.mjs jest nieaktualny: uruchomiony kasuje ręczne wpisy z public/world-editor-extra.mjs (realmProps, realmNpcs), więc wpis Kaia dodałem ręcznie.
+
 ## 2026-12-23 — Claude — [b] Wyniesienie techniki na Boską (Whis)
 - Gałąź i commit: claude/boska-ki-b-wyniesienie (PR do Enginev3).
 - Zrobione: nagroda questa „Wyniesienie technik (Boska)” z oknem wyboru grafikami, jedno wyniesienie na postać, Boska technika w PvM i PvP (procent bazy za punkt Boskiej KI, premie form SSJ God i wyżej, przechodzi przez blok Perfect SSB), dopisek „Boska” i złota ramka, NPC Whis (zaślepka) w kreatorze, pole procentu w „Wyniesienie technik”, słownik.

@@ -80,7 +80,7 @@ export function spriteDirection(previous,next,fallback=0){
 export function tradersInRange(world){
  const p=world?.position,map=world?.map;
  if(!p||p.mapId!==map?.id)return [];
- return (map.markers??[]).filter(m=>m.kind==='npc'&&(m.traderId||m.smithId||m.hunterId||m.keeperId||m.fisher||m.markTraderId))
+ return (map.markers??[]).filter(m=>m.kind==='npc'&&(m.traderId||m.smithId||m.hunterId||m.keeperId||m.fisher||m.markTraderId||m.elderKai))
   .map(m=>({...m,mapId:map.id,distance:Math.hypot(m.x-p.x,m.y-p.y)}))
   .filter(m=>m.distance<60).sort((a,b)=>a.distance-b.distance);
 }

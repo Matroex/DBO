@@ -9,7 +9,7 @@ Zasady dla wszystkich plików:
 - Postacie mają przypominać wojowników z anime o sztukach walki, ale muszą być **oryginalne**: żadnych istniejących, chronionych prawem autorskim bohaterów, ich fryzur-znaków rozpoznawczych ani strojów 1:1.
 - Skrypt nie nadpisuje istniejących plików (bez `--force`), więc po wgraniu docelowych grafik można go bezpiecznie uruchomić ponownie.
 
-Razem plików: 100.
+Razem plików: 102.
 
 ## Obiekty (kreator map → Obiekty)
 
@@ -52,6 +52,8 @@ Razem plików: 100.
 
 | Plik | Rozmiar | Nazwa w kreatorze | Co ma przedstawiać |
 |---|---|---|---|
+| `assets/ui/map-editor/placeholders/npc/whis.png` | 34 × 49 | Whis | Mistrz, który w misji wynosi technikę na Boską. |
+| `assets/ui/map-editor/placeholders/npc/starszy-kai.png` | 34 × 49 | Starszy Kai | Sędziwy mędrzec w długiej szacie, z siwą brodą; wynosi technikę na nowo. |
 | `assets/ui/map-editor/placeholders/npc/wojownik-burzy.png` | 34 × 49 | Wojownik Burzy | Postać w pikselartowym stylu istniejących NPC, stojąca przodem: opalona skóra, kolczaste włosy w kolorze czarny, strój do walki (gi) (niebieski z dodatkiem koloru pomarańczowy), opaska na czole. Wygląd w stylu wojowników z mangi o sztukach walki, ale oryginalny. |
 | `assets/ui/map-editor/placeholders/npc/mistrz-plomienia.png` | 34 × 49 | Mistrz Płomienia | Postać w pikselartowym stylu istniejących NPC, stojąca przodem: jasna skóra, kolczaste włosy w kolorze czerwony, strój do walki (gi) (czerwony z dodatkiem koloru czarny), szalik. Wygląd w stylu wojowników z mangi o sztukach walki, ale oryginalny. |
 | `assets/ui/map-editor/placeholders/npc/strazniczka-wiatru.png` | 34 × 49 | Strażniczka Wiatru | Postać w pikselartowym stylu istniejących NPC, stojąca przodem: jasna skóra, dwa warkocze w kolorze morski, obcisły kombinezon (morski z dodatkiem koloru biały). Wygląd w stylu wojowników z mangi o sztukach walki, ale oryginalny. |
@@ -112,7 +114,6 @@ Razem plików: 100.
 | `assets/ui/map-editor/placeholders/npc/mistrz-wody.png` | 34 × 49 | Mistrz Wody | Postać w pikselartowym stylu istniejących NPC, stojąca przodem: niebieska skóra, łysy, strój do walki (gi) (błękitny z dodatkiem koloru biały), opaska na czole. Wygląd w stylu wojowników z mangi o sztukach walki, ale oryginalny. |
 | `assets/ui/map-editor/placeholders/npc/kapitan-strazy-ksiezyca.png` | 34 × 49 | Kapitan Straży Księżyca | Postać w pikselartowym stylu istniejących NPC, stojąca przodem: jasna skóra, irokez w kolorze morski, lekka zbroja (granatowy z dodatkiem koloru błękitny), peleryna, naramienniki. Wygląd w stylu wojowników z mangi o sztukach walki, ale oryginalny. |
 | `assets/ui/map-editor/placeholders/npc/wedrowna-wojowniczka.png` | 34 × 49 | Wędrowna Wojowniczka | Postać w pikselartowym stylu istniejących NPC, stojąca przodem: ciemna skóra, długie, rozwiane włosy w kolorze czarny, strój do walki (gi) (czerwony z dodatkiem koloru złoty), szalik. Wygląd w stylu wojowników z mangi o sztukach walki, ale oryginalny. |
-| `assets/ui/map-editor/placeholders/npc/whis.png` | 34 × 49 | Whis (wyniesienie technik) | Postać w pikselartowym stylu istniejących NPC, stojąca przodem: wysoki, spokojny mistrz-anioł z długim berłem, strój w odcieniach fioletu i granatu, jasna poświata. Oryginalny wygląd. |
 
 ## Grupy ludzi (kreator map → NPC)
 
