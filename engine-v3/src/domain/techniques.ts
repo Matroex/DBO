@@ -20,6 +20,12 @@ export function shotFactors(shots=1){
  if(!Number.isInteger(shots)||shots<1||shots>20)throw Error('Invalid KI volley');
  return Array.from({length:shots},(_,i)=>0.9**i);
 }
+// [41a] Seria: suma obrażeń dzielona po równo na ciosy, każdy cios +bonusPct % sumy. Pancerz dzieli wołający: armor*factor.
+// volley: Działo KI, pociski jak w shotFactors, każdy przeciw całemu pancerzowi.
+export function strikeFactors(shots=1,bonusPct=0,volley=false){
+ const factors=shotFactors(shots);
+ return volley?factors:factors.map(()=>1/shots+(shots>1?nonnegative(bonusPct)/100:0));
+}
 export function techniqueAttack(r:TechniqueRules,base:number,modeAttack:number,kiStat:number,valuePct:number,damagePct:number){
  const result=(nonnegative(base)+nonnegative(modeAttack)+nonnegative(kiStat)*r.kiAttackFactor)*(1+valuePct/100)*(1+damagePct/100);
  if(!Number.isFinite(result))throw Error('Invalid technique damage');return Math.max(0,result);

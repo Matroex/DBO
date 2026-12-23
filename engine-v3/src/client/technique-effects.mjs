@@ -1,5 +1,6 @@
 // [40b] Zamknięta lista efektów technik w walkach turowych: wspólna dla serwera, kreatora i karty techniki.
 // „obrażenia” i „seria ciosów” technik bojowych to kolumny tabeli poziomów (baseDamage, shots).
+// Efekty działają w walkach turowych i na mapie.
 // Pole: [etykieta, min, max, całkowite, domyślne]. timed: efekt trwa „Czas (tury)” postaci, której dotyczy.
 /** @typedef {[string,number,number,boolean,number]} EffectField */
 /** @typedef {{label:string,hint?:string,activeOnly?:boolean,passiveOnly?:boolean,timed?:boolean,offensive?:boolean,fields:Record<string,EffectField>}} EffectDef */
@@ -9,7 +10,12 @@ const turns=['Czas (tury)',1,21,true,3];
 export const effectDefs=Object.freeze({
  charge:{label:'Ładowanie',hint:'Ładuje się samo przez N tur, potem strzela zamiast ruchu z tej tury.',activeOnly:true,fields:{turns:['Tury ładowania',1,20,true,3]}},
  gather:{label:'Zbieranie energii',hint:'Osobny ruch w układzie; każde zebranie zwiększa obrażenia następnego użycia.',activeOnly:true,fields:{bonusPct:['Bonus za zebranie %',1,1000,false,50],cooldownRounds:['Odnowienie zbierania (tury)',0,100,true,4]}},
- series:{label:'Seria ciosów',hint:'Zwykłe ataki uderzają kilka razy, każdy kolejny cios o 10% słabszy.',passiveOnly:true,fields:{shots:['Liczba ciosów',2,20,true,2]}},
+ series:{label:'Seria ciosów',hint:'Obrażenia zwykłego ataku dzielą się po równo na ciosy; każdy trafia, chybia i krytykuje osobno.',passiveOnly:true,fields:{shots:['Liczba ciosów',2,20,true,2]}},
+ seriesBonus:{label:'Premia za cios serii',hint:'Każdy cios serii dostaje dodatkowo % całych obrażeń (10% i 4 ciosy = 140%). Działa KI to nie dotyczy.',fields:{pct:['% sumy na cios',0.1,100,false,10]}},
+ crit:{label:'Krytyk',hint:'Tylko ten atak. Mnożnik 1 zostawia zwykłe obrażenia krytyka; większy działa, gdy przewyższa zwykły.',activeOnly:true,fields:{chancePct:['Szansa na krytyk +pkt proc.',1,100,false,10],multiplier:['Mnożnik obrażeń',1,10,false,1]}},
+ unavoidable:{label:'Nie do uniknięcia',hint:'Omija każdy unik; tarcza i redukcja obrażeń działają.',activeOnly:true,fields:{}},
+ hpCost:{label:'Koszt HP',hint:'Procent aktualnego HP; nie zabija.',activeOnly:true,fields:{pct:['% aktualnego HP',1,95,false,10]}},
+ absorb:{label:'Wchłonięcie',hint:'Zabiera siłę, szybkość, wytrzymałość, inteligencję i KI i dodaje sobie. Nie nakłada się; nie działa na World Bossy.',activeOnly:true,fields:{pct:['% statystyk',1,100,false,10],rounds:['Czas (tury)',1,21,true,5]}},
  lifesteal:{label:'Kradzież życia',fields:{pct:['% zadanych obrażeń',1,100,false,20]}},
  regenHp:{label:'Regeneracja HP',timed:true,fields:{pct:['% maks. HP na turę',0.1,100,false,5]}},
  regenKi:{label:'Regeneracja KI',timed:true,fields:{pct:['% maks. KI na turę',0.1,100,false,5]}},
@@ -36,10 +42,13 @@ export const effectDefaults=(id,passive)=>Object.fromEntries(Object.entries(effe
 /** @param {{effects?:Record<string,unknown>}[]} levels */
 export const usesDuration=levels=>levels.some(l=>Object.keys(l.effects??{}).some(id=>effectDefs[id]?.timed));
 /** @type {Record<string,string>} */
-const shortLabels={pct:'',chancePct:'szansa ',damagePct:'obrażenia na turę ',turns:'tury: ',bonusPct:'bonus ',cooldownRounds:'odnowienie (tury): ',belowHpPct:'poniżej ',returnPct:'oddaje ',weakenPct:'słabsze ciosy o ',shots:'ciosy: ',rounds:'tury: '};
+const shortLabels={pct:'',chancePct:'szansa ',damagePct:'obrażenia na turę ',turns:'tury: ',bonusPct:'bonus ',cooldownRounds:'odnowienie (tury): ',belowHpPct:'poniżej ',returnPct:'oddaje ',weakenPct:'słabsze ciosy o ',shots:'ciosy: ',rounds:'tury: ',multiplier:'obrażenia krytyka ×'};
 // Jedna linia na efekt, np. „Krwawienie: obrażenia na turę 10%”.
 /** @param {Record<string,Record<string,number>>} [effects] */
 export function describeEffects(effects){
- return Object.entries(effects??{}).filter(([id])=>effectDefs[id]).map(([id,values])=>effectDefs[id]?.label+': '+Object.entries(values)
-  .map(([key,n])=>shortLabels[key]+String(n).replace('.',',')+(/Pct|^pct$/.test(key)?'%':'')).join(', '));
+ return Object.entries(effects??{}).filter(([id])=>effectDefs[id]).map(([id,values])=>{
+  const text=Object.entries(values).filter(([key,n])=>key!=='multiplier'||n>1)
+   .map(([key,n])=>shortLabels[key]+String(n).replace('.',',')+(/Pct|^pct$/.test(key)?'%':'')).join(', ');
+  return effectDefs[id]?.label+(text?': '+text:'');
+ });
 }

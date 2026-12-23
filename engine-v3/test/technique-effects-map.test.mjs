@@ -4,6 +4,7 @@ import {heroWorldAttack,enemyWorldAttack,enemyWorldTurn} from '../dist/domain/wo
 import {advanceWorldBattle} from '../dist/domain/world-battle.js';
 import {applyPassive} from '../src/battle/world-player.mjs';
 import {publicWorldStatus} from '../src/battle/world-status-http.mjs';
+import {towerCast} from '../src/battle/power-tower.mjs';
 import {initialManualTower} from '../src/battle/manual-high-tower.mjs';
 
 const r={normalCritPct:120,techniqueCritPct:200,dodgeThreshold:1000000,speedPerDodgePct:10000,techniqueArmorPct:100,minimumDamagePct:10,armorDivisor:2};
@@ -47,7 +48,7 @@ test('zbieranie: zabiera turę, odnawia się po 4 turach i wzmacnia następny rz
 test('seria ciosów: efekt przemiany, zwykły atak uderza kilka razy, technika bez zmian',()=>{
  const h=hero(undefined,{waveEnabled:false,passive:{series:{shots:3}}}),e=enemy();
  assert.equal(attack(h,[e]).results.length,3);
- assert.ok(Math.abs(10000-e.hp-271)<1e-6);
+ assert.ok(Math.abs(10000-e.hp-100)<1e-4);
  const w=hero(undefined,{passive:{series:{shots:3}}});
  assert.equal(attack(w,[enemy()]).results.length,1);
 });
@@ -204,4 +205,75 @@ test('zmiana przemiany na inną bez tarczy zabiera tarczę poprzedniej',()=>{
 test('ręczna Wysoka Wieża nie pokazuje efektów, które tam nie działają',()=>{
  const state={hero:{hp:1,ki:1,maxHp:1,maxKi:1,shield:200,counter:{turns:2,pct:100,stored:0}},enemies:[],mode:'dungeon',manualTower:initialManualTower({hp:100,ki:100,attack:1,technique:1,defense:0,speed:1,attackSpeed:0})};
  assert.deepEqual(publicWorldStatus({id:'b',version:1,status:'running',state},0).hero.effects,{});
+});
+
+test('[41a] mapa: seria dzieli obrażenia, premia na cios, Działo KI bez zmian',()=>{
+ const dealt=(effects,id='x')=>attack(hero(effects,{techniqueId:id},{shots:4}),[enemy()]).results.map(h=>Math.round(h.actual));
+ assert.deepEqual(dealt(undefined),[50,50,50,50]);
+ assert.deepEqual(dealt({seriesBonus:{pct:10}}),[70,70,70,70]);
+ assert.deepEqual(dealt(undefined,'dzialo_ki'),[200,180,162,146]);
+});
+
+test('[41a] mapa: krytyk z techniki i cios nie do uniknięcia',()=>{
+ const crit=attack(hero({crit:{chancePct:100,multiplier:3}}),[enemy()]).results[0];
+ assert.deepEqual([crit.critical,crit.actual],[true,600]);
+ const strike=effects=>heroWorldAttack(r,t,hero(effects),[enemy()],0,()=>({...hit,defenderSpeed:1e9}),()=>0,{boss:false,storySoldier:false,guardian:false}).results[0];
+ assert.equal(strike(undefined).dodged,true);
+ assert.equal(strike({unavoidable:{}}).actual,200);
+});
+
+test('[41a] mapa: koszt % HP nie zabija',()=>{
+ const h=hero({hpCost:{pct:10}},{hp:500});
+ attack(h,[enemy()]);assert.equal(h.hp,450);
+ const low=hero({hpCost:{pct:95}},{hp:1});
+ attack(low,[enemy()]);assert.equal(low.hp,1);
+});
+
+test('[41a] mapa: Wchłonięcie z jednego moba na N tur, nie nakłada się, nie działa na World Bossa',()=>{
+ const h=hero({absorb:{pct:20,rounds:2}},{},{baseDamage:0,cooldownMs:0}),a=enemy(),b=enemy();
+ const foe={enemyAttack:()=>300};
+ heroWorldAttack(r,t,h,[a,b],0,()=>({...hit,armor:50,defenderSpeed:100}),()=>0,{boss:false,storySoldier:false,guardian:false,...foe});
+ assert.deepEqual(h.absorbed,{turns:2,attack:60,armor:10,speed:20,intelligence:0,ki:0});
+ assert.deepEqual([a.fx.absorbed,b.fx,h.hp,h.ki],[h.absorbed,undefined,1000,990]);
+ attack(h,[a],1,foe);assert.equal(h.absorbed.turns,1);
+ // Wróg: atak 100−60 w pancerz postaci 0+10.
+ assert.equal(Math.round(enemyWorldAttack(r,h,{...hit,attack:100},()=>.9,{boss:false,monsterReductionPct:0,bossReductionPct:0,special:false,lost:a.fx.absorbed}).damage),35);
+ h.waveEnabled=false;
+ const before=a.hp;attack(h,[a],2,foe);assert.equal(before-a.hp,160,'postać bije mocniej o zabraną siłę');
+ attack(h,[a],3,foe);assert.equal(h.absorbed,undefined);assert.equal(a.fx.absorbed,undefined);
+ const boss=hero({absorb:{pct:20,rounds:2}},{},{baseDamage:0}),e=enemy();
+ attack(boss,[e],0,{noControl:true,...foe});
+ assert.equal(boss.absorbed,undefined);assert.equal(e.fx,undefined);
+});
+
+test('[41a] mapa: walka przekazuje Wchłonięcie do ciosu moba i pokazuje czas w oknie walki',()=>{
+ const s=battle(hero({absorb:{pct:50,rounds:5}},{},{baseDamage:0}),[enemy()]);
+ advanceWorldBattle(s,3000,context());
+ assert.equal(s.hero.hp,950,'atak moba 100 minus zabrana połowa');
+ assert.equal(publicWorldStatus({id:'b',version:1,status:'running',state:s},0).hero.effects.absorb,5);
+});
+
+test('[41a] mapa: Wchłonięcie zabiera KI przeciwnikowi, który ją ma, i osłabia rzuty bossa Wieży Mocy',()=>{
+ const h=hero({absorb:{pct:50,rounds:2}},{techniqueIntelligence:100},{baseDamage:0}),boss=enemy({intelligence:200,stats:{ki:400}});
+ attack(h,[boss],0,{enemyAttack:()=>300});
+ assert.equal(h.absorbed.ki,200);
+ const rules={...t,intelligenceReductionFactor:1},weak=towerCast({...rules,kiAttackFactor:1},h,boss,{id:'fala_uderzeniowa',level:1,powerPct:100},{...hit,attack:300},[]).input;
+ // Siła 300−150, KI 400−200; inteligencja boss 200−100 przeciw postaci 100+100: redukcja do limitu.
+ assert.deepEqual([weak.attack,weak.intelligenceReduction],[350,.5]);
+ const full=towerCast({...rules,kiAttackFactor:1},hero(undefined,{techniqueIntelligence:100}),enemy({intelligence:200,stats:{ki:400}}),{id:'fala_uderzeniowa',level:1,powerPct:100},{...hit,attack:300},[]).input;
+ assert.deepEqual([full.attack,full.intelligenceReduction],[700,0]);
+});
+
+test('[41a] mapa: premia za cios serii nie działa bez serii; ikona Wchłonięcia do końca działania',()=>{
+ assert.equal(attack(hero({seriesBonus:{pct:50}}),[enemy()]).results[0].actual,200);
+ const state={hero:{hp:1,ki:1,maxHp:1,maxKi:1,absorbed:{turns:0,attack:1,armor:0,speed:0,intelligence:0,ki:0}},enemies:[],mode:'mob'};
+ assert.equal(publicWorldStatus({id:'b',version:1,status:'running',state},0).hero.effects.absorb,1);
+});
+
+test('[41a] mapa: seria dzieli pancerz, Działo KI bez zmian',()=>{
+ const dealt=(effects,id='x',shots=4)=>heroWorldAttack(r,t,hero(effects,{techniqueId:id},{shots}),[enemy()],0,()=>({...hit,armor:200}),()=>0,{boss:false,storySoldier:false,guardian:false}).results.reduce((sum,h)=>sum+Math.round(h.actual),0);
+ assert.equal(dealt(undefined,'x',1),100);
+ assert.equal(dealt(undefined),100);
+ assert.equal(dealt({seriesBonus:{pct:10}}),140);
+ assert.equal(dealt(undefined,'dzialo_ki'),100+80+62+46);
 });

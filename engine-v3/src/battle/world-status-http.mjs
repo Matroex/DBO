@@ -11,7 +11,8 @@ function heroEffects(h){
  const out={},add=(key,n)=>{if(n>0)out[key]=n;};
  add('shield',Math.round((h.shield??0)+(h.techShield??0)));
  add('guard',h.reduce?.turns);add('dodge',h.evade?.turns);add('regenHp',h.regenHp?.turns);add('regenKi',h.regenKi?.turns);
- add('counter',h.counter?.turns);add('charge',h.charge?.turns);
+ add('counter',h.counter?.turns);// Przy 0 Wchłonięcie działa jeszcze do następnego ciosu postaci.
+ add('absorb',h.absorbed&&Math.max(1,h.absorbed.turns));add('charge',h.charge?.turns);
  add('gathered',h.gathered?.[h.techniqueId??'fala_uderzeniowa']);
  return out;
 }

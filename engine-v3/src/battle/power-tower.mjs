@@ -36,9 +36,11 @@ export function towerWave(rules,{floor,group,groups},at,clockRules,equipment){
 // Technika bossa: (atak + KI bossa × współczynnik techniki) × moc z kreatora; Działo KI strzela serią jak u gracza.
 export function towerCast(techniques,hero,enemy,cast,input,equipment,definition){
  const factor=attackRules(techniques,cast.id,definition?.kiAttackFactor).kiAttackFactor;
- const attack=(input.attack+enemy.stats.ki*factor)*cast.powerPct/100;
+ // [41a] Wchłonięcie: postać zabrała bossowi siłę, KI i inteligencję.
+ const gain=hero.absorbed,loss=enemy.fx?.absorbed;
+ const attack=(Math.max(0,input.attack-(loss?.attack??0))+Math.max(0,enemy.stats.ki-(loss?.ki??0))*factor)*cast.powerPct/100;
  return {
-  input:{...input,attack,technique:true,intelligenceReduction:intelligenceReduction(techniques,hero.techniqueIntelligence??0,enemy.intelligence),techniqueReductionPct:sumEquipment(equipment,['techniqueReductionPct'])},
+  input:{...input,attack,technique:true,intelligenceReduction:intelligenceReduction(techniques,(hero.techniqueIntelligence??0)+(gain?.intelligence??0),Math.max(0,enemy.intelligence-(loss?.intelligence??0))),techniqueReductionPct:sumEquipment(equipment,['techniqueReductionPct'])},
   shots:shotFactors(definition&&techniqueLevels(definition)[cast.level-1].shots)
  };
 }

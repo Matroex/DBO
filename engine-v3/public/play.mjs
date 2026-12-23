@@ -2342,8 +2342,8 @@ function renderLayout(){
   head.append(mk('h3','',t.name),mk('span','tech-level','Poziom '+t.level+'/5'));
   const rounds=t.cooldownRounds??13;
   const description=t.description??techniqueDescriptions[t.id];if(description){const d=mk('div','tech-line tech-desc');d.append(mk('span','','Opis'),mk('p','',description));info.append(d);}
-  info.append(line('Koszt użycia techniki',t.costKiPct?String(t.costKiPct).replace('.',',')+'% maks. KI':displayNumber(t.cost)+' pkt KI (Many)'),...(t.shots?[line('Liczba laserów KI',String(t.shots))]:[]),line('Obrażenia techniki (bazowe)',displayNumber(t.baseDamage)+' pkt'),line('Odnowienie',displayNumber(t.cooldownMs/1000)+' s / '+rounds+' tur'),line(t.shots?'Obrażenia pierwszego lasera':'Obrażenia techniki',t.baseDamage===0&&t.effects?'bez ciosu':t.effectiveDamage==null?'—':displayNumber(t.effectiveDamage)+' pkt'));
-  for(const text of describeEffects(t.effects)){const [label,...value]=text.split(': ');info.append(line(label,value.join(': ')));}
+  info.append(line('Koszt użycia techniki',t.costKiPct?String(t.costKiPct).replace('.',',')+'% maks. KI':displayNumber(t.cost)+' pkt KI (Many)'),...(t.shots?[line(t.id==='dzialo_ki'?'Liczba laserów KI':'Liczba ciosów serii',String(t.shots))]:[]),line('Obrażenia techniki (bazowe)',displayNumber(t.baseDamage)+' pkt'),line('Odnowienie',displayNumber(t.cooldownMs/1000)+' s / '+rounds+' tur'),line(t.shots&&t.id==='dzialo_ki'?'Obrażenia pierwszego lasera':'Obrażenia techniki',t.baseDamage===0&&t.effects?'bez ciosu':t.effectiveDamage==null?'—':displayNumber(t.effectiveDamage)+' pkt'));
+  for(const text of describeEffects(t.effects)){const [label,...value]=text.split(': ');info.append(line(label,value.join(': ')||'tak'));}
   if(Object.keys(t.effects??{}).some(key=>effectDefs[key]?.timed))info.append(line('Czas (tury)',String(t.durationRounds)));
   const status=mk('div','tech-status');status.setAttribute('role','status');
   const button=mk('button','tech-upgrade','Ulepsz');button.type='button';
@@ -3049,7 +3049,7 @@ function renderBattleTechniques(b){
  strip.querySelector('.world-technique-time').textContent=left>0?Math.ceil(left/1000)+'s':'';
 }
 // [40c] Efekty technik w oknie walki na mapie.
-const effectSlotLabels={shield:['Tarcza','🛡️',''],guard:['Redukcja obrażeń','🧱',' tur'],dodge:['Unik','💨',' tur'],regenHp:['Regeneracja HP','💚',' tur'],regenKi:['Regeneracja KI','💙',' tur'],counter:['Kumulacja','💢',' tur'],charge:['Ładowanie','⏳',' tur'],gathered:['Zebrana energia','✨','%'],stun:['Ogłuszenie','💫',' tur'],bleed:['Krwawienie','🩸',' tur'],candy:['Cukierek','🍬',' tur']};
+const effectSlotLabels={shield:['Tarcza','🛡️',''],guard:['Redukcja obrażeń','🧱',' tur'],dodge:['Unik','💨',' tur'],regenHp:['Regeneracja HP','💚',' tur'],regenKi:['Regeneracja KI','💙',' tur'],counter:['Kumulacja','💢',' tur'],charge:['Ładowanie','⏳',' tur'],gathered:['Zebrana energia','✨','%'],stun:['Ogłuszenie','💫',' tur'],bleed:['Krwawienie','🩸',' tur'],candy:['Cukierek','🍬',' tur'],absorb:['Wchłonięcie','🌀',' tur']};
 const effectSlots=effects=>Object.entries(effects??{}).filter(([key])=>effectSlotLabels[key]).map(([key,n])=>{const [name,icon,unit]=effectSlotLabels[key];return [name+' · '+displayNumber(n)+unit,null,icon];});
 function renderBattlePanel(w){
  const b=w?.battle;
