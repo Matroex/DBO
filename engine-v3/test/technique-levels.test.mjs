@@ -78,5 +78,5 @@ test('na mapie „jeden cel” i współczynnik KI z definicji',()=>{
  };
  assert.equal(results({cost:1,baseDamage:100,singleTarget:false}).length,2);
  const one=results({cost:1,baseDamage:100,singleTarget:true,kiAttackFactor:1,shots:3});
- assert.equal(one.length,3);assert.equal(one[0].actual,1100);
+ assert.equal(one.length,3);assert.ok(Math.abs(one[0].actual-1100/3)<1e-6);
 });
