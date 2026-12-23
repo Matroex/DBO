@@ -73,7 +73,8 @@ export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero
  };
  for(const e of targets){
   if(e.hp<=0)continue;
-  let landed=false,dealt=0;
+  // Jak w turn.ts: efekty techniki tylko po trafieniu techniką, przemiany po dowolnym ciosie.
+  let landed=false,dealt=0,shotLanded=false,shotDealt=0;
   if(support)results.push({damage:0,critical:false,dodged:false,actual:0,defeated:false,target:e,wave});
   for(const {shot,flurry,factors} of strikes){
    if(shot&&support)continue;
@@ -94,26 +95,26 @@ export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero
     const actual=Math.min(e.hp,hit.damage*(opts.boss?1+Math.max(0,h.bossDamagePct)/100:1));
     e.hp=round(Math.max(0,e.hp-actual));
     half(e);
-    if(!hit.dodged){landed=true;struck=true;dealt+=actual;if(shot)gearProcs(e);}
+    if(!hit.dodged){landed=true;struck=true;dealt+=actual;if(shot){shotLanded=true;shotDealt+=actual;gearProcs(e);}}
     results.push({...hit,actual,defeated:e.hp<=0,target:e,wave:shot});
    }
    if(!shot&&struck)gearProcs(e);
   }
   // Jak w turn.ts: efekty techniki wspierającej bez ciosu, efekty przemiany tylko po trafieniu.
-  const applies=[[support||landed?own:undefined,duration],[landed?passive:undefined,1]] as const;
+  const applies=[[support||shotLanded?own:undefined,duration,shotDealt],[landed?passive:undefined,1,dealt]] as const;
   if(applies.some(([effects])=>effects)){
    // Mobki nie mają paska KI: wyssanie liczy się od maks. KI postaci, raz na atak.
    const view={hp:e.hp,ki:me.maxKi??0,maxKi:me.maxKi??0,stunResistancePct:e.stunResistancePct,stunTurns:e.fx?.stunTurns??0,bleedTurns:e.fx?.bleedTurns??0,bleedDamage:e.fx?.bleedDamage??0,weaken:e.fx?.weaken};
-   for(const [effects,rounds] of applies){
+   for(const [effects,rounds,total] of applies){
     if(!effects)continue;
     const applied={...effects};if(drained)delete applied.drainKi;
-    hitEffects(me,view,applied,rounds,dealt,p=>roll(p,random),events);
+    hitEffects(me,view,applied,rounds,total,p=>roll(p,random),events);
     if(applied.drainKi)drained=true;
    }
    if(view.stunTurns||view.bleedTurns||view.weaken)e.fx={...e.fx,stunTurns:view.stunTurns,bleedTurns:view.bleedTurns,bleedDamage:view.bleedDamage,weaken:view.weaken};
   }
   // Tylko jeden przeciwnik naraz. KI mają przeciwnicy Wieży Mocy; mobki nie mają, więc nie ma z czego zabrać.
-  if(own?.absorb&&(support||landed)&&e.hp>0&&!h.absorbed){
+  if(own?.absorb&&(support||shotLanded)&&e.hp>0&&!h.absorbed){
    const stats=hitInput(e,true);
    h.absorbed=absorbStats(own.absorb,{attack:opts.enemyAttack?.(e)??0,armor:stats.armor,speed:stats.defenderSpeed,intelligence:e.intelligence,ki:e.stats?.ki??0});
    e.fx={...(e.fx??{stunTurns:0,bleedTurns:0,bleedDamage:0}),absorbed:h.absorbed};

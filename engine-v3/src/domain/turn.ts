@@ -51,7 +51,8 @@ export function statBonus(fx:Effects|undefined,values:Record<Stat,number>){
 }
 export const basicSeriesHits=(s:NonNullable<Effects['basicSeries']>,strength:number,enemyEndurance:number)=>Math.max(1,Math.min(s.limit,Math.floor(s.shots+s.perTenThousand*(strength-enemyEndurance)/10000)));
 function endForm(f:Fighter){
- if(f.formHp){f.maxHp=(f.maxHp??f.hp)-f.formHp;f.hp=Math.min(f.hp,f.maxHp);}
+ // HP skaluje się w tej samej proporcji co maks. HP, więc wyłączanie i włączanie formy nie leczy.
+ if(f.formHp){const max=f.maxHp??f.hp;f.maxHp=max-f.formHp;f.hp*=f.maxHp/max;}
  f.formHp=undefined;f.formStats=undefined;
 }
 // Kształt z src/client/technique-effects.mjs (sprawdzany przy zapisie treści). rounds ma tylko przemiana.
@@ -173,7 +174,7 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  const upkeep=a.stunTurns<=0&&(a.buffTurns??0)>0?a.buffEffects?.kiUpkeep?.pct??0:0;
  if(upkeep){
   const kiCost=Math.round((a.maxKi??a.ki)*upkeep/100);
-  if(a.ki<kiCost){a.buffTurns=0;endForm(a);events.push({kind:'formEnd'});}
+  if(a.ki<kiCost){a.buffTurns=0;if(a.buffEffects?.shield)a.shield=0;endForm(a);events.push({kind:'formEnd'});}
   else{a.ki-=kiCost;events.push({kind:'formUpkeep',kiCost});}
  }
  const mine=passiveOf(a);
@@ -203,7 +204,7 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
    a.ki-=kiCost;a.hp-=hpCost;a.lastTechniqueRound[move.id]=round;a.transformUses=uses+1;a.buffTurns=move.durationTurns;a.buffPct=move.damagePct*factor;
    endForm(a);
    a.formStats=statBonus(move.effects,{strength:a.strength??0,speed:a.speed,endurance:a.endurance??0,intelligence:a.intelligence,ki:a.kiStat});
-   if(move.effects?.maxHp){a.formHp=(a.maxHp??a.hp)*move.effects.maxHp.pct/100;a.maxHp=(a.maxHp??a.hp)+a.formHp;a.hp+=a.formHp;}
+   if(move.effects?.maxHp){const max=a.maxHp??a.hp,grow=move.effects.maxHp.pct/100;a.formHp=max*grow;a.maxHp=max+a.formHp;a.hp*=1+grow;}
    if(move.effects?.lockForms)a.formLock=move.id;
    a.buffEffects=move.effects;startEffects(a,move.effects,move.durationTurns);
    events.push({kind:'transformation',buffPct:a.buffPct,kiCost,hpCost});return finish();

@@ -27,7 +27,7 @@ Wzór wpisu:
 - Zrobione: nowe efekty przemian (premie do statystyk i maks. HP, wzmocnienie i podatność na obrażenia, koszt KI na turę do wyczerpania, seria pełnych zwykłych ciosów, dodatkowy atak, powrót do życia, blokada innych form). W walkach gildyjnych mnożnik przemiany z PvM nie działa, także Kaioken. Bez migracji.
 - Pliki: engine-v3/src/domain/{turn,duel,world-attacks}.ts, src/client/technique-effects.mjs, src/battle/player-snapshot.mjs, test/form-effects.test.mjs
 - Sprawdzone: npm test, testy bazy (kaioken, guild-conquest, guild-hq, transformation-techniques, world-service), przeglądarka na jednorazowej bazie: kreator i publikacja, karta techniki, włączenie PvM, walka na arenie.
-- Zostało / uwagi: definicje form to [42c]. Boss gildyjny używa układu fabularnego, więc nie ma w nim ruchu przemiany (jak dotąd). Premie w walce turowej: siła = atak, wytrzymałość = obrona, KI = statystyka KI (jak Wchłonięcie).
+- Zostało / uwagi: definicje form to [42c]. Boss gildyjny używa układu fabularnego, więc nie ma w nim ruchu przemiany (jak dotąd). Premie w walce turowej: siła = atak, wytrzymałość = obrona, KI = statystyka KI (jak Wchłonięcie). Boss grupowy nie ma wytrzymałości, więc seria SSJ4 liczy się tam z samej siły.
 
 ## 2026-12-23 — ChatGPT — Kreator map, Zaświaty i Droga Węża
 - Gałąź codex/map-pack na bazie Enginev3 90826263, commit „Kreator map: 1223 nowe pozycje i Zaświaty”. Lokalny engine na porcie 3000 z dodatkowym plikiem map-local.yaml obok katalogu map-pack. Bez migracji, publikacji map i zmian online.

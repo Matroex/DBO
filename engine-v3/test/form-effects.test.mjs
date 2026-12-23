@@ -139,3 +139,29 @@ test('kreator: każdy efekt przechodzi walidację z domyślnymi wartościami; ko
  const text=describeEffects({statsSelected:{strengthPct:10,speedPct:0,endurancePct:10,intelligencePct:0,kiPct:0},basicSeries:{chancePct:20,shots:2,perTenThousand:1,limit:10}});
  assert.deepEqual(text,['Premia do wybranych statystyk: siła +10%, wytrzymałość +10%','Szansa na serię zwykłych ataków: szansa 20%, ciosy: 2, ciosy za 10 000 różnicy: 1, limit ciosów: 10']);
 });
+
+test('maks. HP: ponowne włączenie i wygaśnięcie formy nie leczy',()=>{
+ let a=fighter({hp:200}),d=fighter({hp:1e9,maxHp:1e9});
+ for(const round of [1,3,5]){
+  const x=turn(a,d,form({maxHp:{pct:50}},{durationTurns:2,cooldownRounds:0}),round);
+  assert.deepEqual([x.actor.hp,x.actor.maxHp],[300,1500]);a=x.actor;d=x.target;
+ }
+ a=turn(turn(a,d,normal,6).actor,d,normal,7).actor;
+ assert.deepEqual([a.hp,a.maxHp],[200,1000]);
+});
+
+test('koniec formy z braku KI zdejmuje też jej tarczę',()=>{
+ const [a,d]=activate({shield:{pct:50},kiUpkeep:{pct:60}},fighter({ki:500}),undefined,{durationTurns:21});
+ assert.equal(a.shield,500);
+ const x=turn(a,d,normal,2);assert.equal(x.events[0].kind,'formEnd');assert.equal(x.actor.shield,0);
+});
+
+test('mapa: chybiona technika z dodatkowym ciosem nie odpala efektów techniki',()=>{
+ const effects={stun:{chancePct:100},bleed:{damagePct:10},lifesteal:{pct:100},absorb:{pct:10,rounds:5}};
+ const h=hero({extraAttack:{chancePct:100}},{hp:500,waveEnabled:true,waveDefinition:{cost:0,baseDamage:200,cooldownMs:1,durationRounds:2,effects}});
+ const e=enemy();
+ // Przeciwnik unika tylko techniki.
+ const x=heroWorldAttack(r,t,h,[e],0,(_,technique)=>({...hit,attack:100,defenderSpeed:technique?1e9:0}),()=>0,{boss:false,storySoldier:false,guardian:false});
+ assert.deepEqual(x.results.map(y=>[y.wave,y.dodged]),[[true,true],[false,false]]);
+ assert.equal(e.fx,undefined);assert.equal(h.hp,500);assert.equal(h.absorbed,undefined);
+});
