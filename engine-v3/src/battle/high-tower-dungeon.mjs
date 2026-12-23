@@ -47,9 +47,12 @@ export async function dungeonEntriesRemaining(c,characterId,revisionId=null){
 export async function reserveDungeonEntry(c,characterId,revisionId=null){
  const {rows:[character]}=await c.query('SELECT level FROM characters WHERE id=$1',[characterId]);
  if(character.level<(await loadHighTowerRules(c,revisionId)).requiredLevel)throw Error('dungeon_level_required');
+ const limit=await dungeonEntryLimit(c,characterId,revisionId);
+ // Pierwsze wejście dnia to INSERT bez warunku, więc limit 0 trzeba odrzucić wcześniej.
+ if(limit<1)throw Error('dungeon_daily_limit');
  const saved=await c.query(
   'INSERT INTO character_high_tower_entries(character_id,entry_day,used) VALUES($1,(clock_timestamp() AT TIME ZONE $2)::date,1) ON CONFLICT(character_id,entry_day) DO UPDATE SET used=character_high_tower_entries.used+1 WHERE character_high_tower_entries.used<$3 RETURNING used',
-  [characterId,dailyTimeZone,await dungeonEntryLimit(c,characterId,revisionId)]
+  [characterId,dailyTimeZone,limit]
  );
  if(!saved.rowCount)throw Error('dungeon_daily_limit');
 }

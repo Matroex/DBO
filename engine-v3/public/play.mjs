@@ -4512,10 +4512,15 @@ async function fillManualSetup(battleId){
  const character=id(),{techniques,transformations}=await api.techniques(character);
  if(id()!==character||manualSetupBattle!==battleId)return;
  let saved={};try{saved=JSON.parse(localStorage.getItem('dbi.tower.'+character))??{};}catch{/* brak pamięci przeglądarki: wybór domyślny */}
- const fill=(select,list,value)=>{select.replaceChildren(new Option('— brak —',''),...list.map(t=>new Option(t.name,t.id)));select.value=list.some(t=>t.id===value)?value:'';};
+ // Ta sama technika nie może stać w dwóch slotach (serwer to odrzuca).
+ const taken=new Set(),fill=(select,list,value)=>{select.replaceChildren(new Option('— brak —',''),...list.map(t=>new Option(t.name,t.id)));select.value=!taken.has(value)&&list.some(t=>t.id===value)?value:'';if(select.value)taken.add(select.value);};
  document.querySelectorAll('[data-tower-slot]').forEach((select,i)=>fill(select,techniques,saved.techniques?saved.techniques[i]:techniques[i]?.id));
  fill($('manualTowerForm'),transformations,saved.form===undefined?transformations[0]?.id:saved.form);
+ $('manualTowerStart').disabled=false;
 }
+for(const select of document.querySelectorAll('[data-tower-slot]'))select.onchange=()=>{
+ for(const other of document.querySelectorAll('[data-tower-slot]'))if(other!==select&&other.value===select.value)other.value='';
+};
 $('manualTowerStart').onclick=()=>{
  manualLoadout={techniques:[...document.querySelectorAll('[data-tower-slot]')].map(select=>select.value||null),form:$('manualTowerForm').value||null};
  try{localStorage.setItem('dbi.tower.'+id(),JSON.stringify(manualLoadout));}catch{/* brak pamięci przeglądarki: wybór domyślny */}
@@ -4525,7 +4530,9 @@ function renderManualTower(battle,running){
  const tower=battle.manualTower,canvas=$('manualTowerScene'),ctx=canvas.getContext('2d'),now=performance.now();
  if(manualSetupBattle!==battle.id){
   manualSetupBattle=battle.id;manualLoadout=null;manualHits=[];manualSeen=null;resetManualControls();
-  if(!tower.slots&&running)void fillManualSetup(battle.id).catch(error=>{$('gameStatus').textContent='Wysoka Wieża: '+error.message;});
+  // Start dopiero z wczytanymi technikami; po błędzie następne odświeżenie próbuje jeszcze raz.
+  $('manualTowerStart').disabled=true;
+  if(!tower.slots&&running)void fillManualSetup(battle.id).catch(error=>{manualSetupBattle=null;$('gameStatus').textContent='Wysoka Wieża: '+error.message;});
  }
  $('manualTowerSetup').hidden=!running||!!tower.slots||!!manualLoadout;
  // Liczby obrażeń nad przeciwnikami z różnicy HP między krokami.
@@ -4585,7 +4592,8 @@ const manualPress=action=>manualPending.set(action,performance.now()+700);
 document.addEventListener('keydown',event=>{
  if(!manualBattleVisible()||event.target?.closest?.('input,select,textarea,[contenteditable]')||event.target?.closest?.('dialog:not(#engineBattlePanel)'))return;
  const key=event.key.toLowerCase(),action=manualKeys[key];
- if(!action)return;
+ // Enter i spacja na przycisku naciskają ten przycisk, zamiast robić odskok.
+ if(!action||(key===' '||key==='enter')&&event.target?.closest?.('button'))return;
  event.preventDefault();manualHeld.set(key,action);
  if(!event.repeat)manualPress(action);
 });
@@ -4594,7 +4602,9 @@ window.addEventListener('blur',resetManualControls);
 document.addEventListener('visibilitychange',resetManualControls);
 for(const button of document.querySelectorAll('[data-tower]')){
  const action=button.dataset.tower;
- button.onpointerdown=event=>{button.setPointerCapture(event.pointerId);manualHeld.set(event.pointerId,action);manualPress(action);};
+ // Klik bez wskaźnika (detail 0) to klawiatura; preventDefault nie zostawia fokusu po dotyku i myszy.
+ button.onclick=event=>{if(event.detail===0)manualPress(action);};
+ button.onpointerdown=event=>{event.preventDefault();button.setPointerCapture(event.pointerId);manualHeld.set(event.pointerId,action);manualPress(action);};
  button.onpointerup=button.onpointercancel=button.onlostpointercapture=event=>{manualHeld.delete(event.pointerId);};
 }
 setInterval(async()=>{

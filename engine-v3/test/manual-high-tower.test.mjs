@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {initialManualTower,placeFloor,advanceManualTower,manualTowerInput,manualTowerTickMs,telegraphMs} from '../src/battle/manual-high-tower.mjs';
+import {initialManualTower,placeFloor,advanceManualTower,manualTowerInput,manualTowerTickMs,telegraphMs,dropTowerForm,mergeEffects} from '../src/battle/manual-high-tower.mjs';
+import {chooseLoadout} from '../src/battle/manual-tower-session.mjs';
 import {legacyHighTowerRules,validateHighTowerRules} from '../src/content/high-tower-rules.mjs';
 
 const combat={normalCritPct:120,techniqueCritPct:200,dodgeThreshold:1000000,speedPerDodgePct:10000,techniqueArmorPct:100,minimumDamagePct:10,armorDivisor:2};
@@ -44,4 +45,55 @@ test('[52a] zasady Wieży: domyślnie 2 skrzynie ręcznie, 1 automatycznie, zła
  assert.deepEqual([rules.manualChests,rules.autoChests],[2,1]);
  validateHighTowerRules(rules);
  assert.throws(()=>validateHighTowerRules({...rules,floors:0}));
+});
+
+test('[52a] ta sama technika w dwóch slotach jest odrzucana',()=>{
+ const owned=[{id:'a'},{id:'b'}];
+ assert.throws(()=>chooseLoadout({techniques:['a','a',null,null],form:null},owned,[]),/invalid_request/);
+ assert.equal(chooseLoadout({techniques:['a','b',null,null],form:null},owned,[]).techniques.length,4);
+});
+
+test('[52a] Przemiana: koszt utrzymania gasi formę przy braku KI, a zebrane obrażenia wracają na jej koniec',()=>{
+ for(const [upkeep,ki,alive] of [[50,100,true],[50,10,false]]){
+  const {h,s,ctx,step}=fight(false);
+  h.ki=ki;s.form={turns:5,total:5,damagePct:0};s.formShield=0;s.formOption={effects:{kiUpkeep:{pct:upkeep},endRelease:{pct:100}}};h.formDamage=300;
+  step(manualTowerInput.attack);
+  assert.equal(!!s.form,alive);
+  if(alive)assert.equal(h.ki,ki-50);
+  else assert.ok(s.foes[0].hp<=10000-300-1,'oddane obrażenia i zwykły cios');
+  assert.ok(ctx.at>0);
+ }
+});
+
+test('[52a] przerwanie z Przemianą wraca do HP bez formy',()=>{
+ const h={hp:1500,maxHp:2000},s={form:{},formOption:{effects:{maxHp:{pct:100}}}};
+ dropTowerForm(s,h);
+ assert.deepEqual([h.hp,h.maxHp,s.form],[750,1000,null]);
+});
+
+test('[52a] Przemiana nie osłabia formy PvM',()=>{
+ const merged=mergeEffects({dodge:{chancePct:30},vulnerable:{pct:10}},{dodge:{chancePct:10},vulnerable:{pct:40},guard:{pct:5}});
+ assert.deepEqual(merged,{dodge:{chancePct:30},vulnerable:{pct:10},guard:{pct:5}});
+});
+
+test('[52a] drugiego ładowania nie da się zacząć, a ładowanie przechodzi na następne piętro',()=>{
+ const {h,s,ctx,step}=fight(true);
+ ctx.incoming=()=>({...hit,attack:0});
+ s.slots[1]={id:'y',name:'y',cost:10,readyAt:0};ctx.slots[1]={...ctx.slots[0],id:'y'};
+ step(manualTowerInput.technique);
+ const charge=s.charge;
+ assert.ok(charge);
+ for(let i=0;i<200;i++)step(manualTowerInput.technique<<1);
+ assert.deepEqual([s.charge.id,h.ki],['x',90]);
+ placeFloor(s,[foe()]);
+ assert.equal(s.charge,charge);
+ assert.equal(h.charge.id,'x');
+});
+
+test('[52a] wróg trafiany z dystansu podchodzi i atakuje',()=>{
+ const {s,step,until}=fight(false);
+ s.position=s.foes[0].z-150;
+ step();
+ until(()=>s.foes[0].strikeAt!==null);
+ assert.ok(s.foes[0].z-s.position<=48);
 });

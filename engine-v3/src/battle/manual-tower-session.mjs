@@ -1,5 +1,6 @@
 import {updateWorldBattle} from './world-repository.mjs';
-import {advanceManualTower,manualTowerTickMs,techniqueCost} from './manual-high-tower.mjs';
+import {advanceManualTower,manualTowerTickMs,techniqueCost,mergeEffects} from './manual-high-tower.mjs';
+import {resolveOwnedTechniqueMoves,resolveKiCosts} from './duel-techniques.mjs';
 import {mergeWorldLoot} from './world-rewards.mjs';
 import {collectOrbProgress} from '../inventory/ki-orb.mjs';
 import {loadDungeonWaves,weakenEnemies} from './high-tower-dungeon.mjs';
@@ -7,12 +8,15 @@ import {refreshWorldPlayer,waveDefinitionFor} from './world-player.mjs';
 import {worldHitInputs} from './world-hit-input.mjs';
 import {battleRules} from './world-battle-rules.mjs';
 import {loadOwnedTechniques} from '../character/technique-catalog.mjs';
-import {statBonus} from '../../dist/domain/turn.js';
+import {statBonus,formRamp} from '../../dist/domain/turn.js';
 import {legacyWorldClockRules} from '../../dist/domain/world-clock.js';
 
 // Wybór gracza z pierwszego kroku; serwer przyjmuje tylko techniki i przemiany, które postać ma.
-function chooseLoadout(loadout,active,forms){
+export function chooseLoadout(loadout,active,forms){
  const pick=(list,id)=>{if(id==null)return null;const found=list.find(t=>t.id===id);if(!found)throw Error('invalid_request');return found;};
+ // Ta sama technika w dwóch slotach omijałaby odnowienie.
+ const chosen=(loadout?.techniques??[]).filter(id=>id!=null);
+ if(new Set(chosen).size!==chosen.length)throw Error('invalid_request');
  if(loadout)return {techniques:Array.from({length:4},(_,i)=>pick(active,loadout.techniques[i])),form:pick(forms,loadout.form)};
  return {techniques:Array.from({length:4},(_,i)=>active[i]??null),form:forms[0]??null};
 }
@@ -22,11 +26,13 @@ function formedPlayer(snapshot,base,option,form){
  const fx=option.effects??{},bonus=statBonus(fx,snapshot.attributes),up=key=>1+bonus[key]/100;
  const attributes=Object.fromEntries(Object.entries(snapshot.attributes).map(([k,v])=>[k,v*up(k)]));
  const boost=base.passive?.damageBoost;
+ // Premia rosnąca mnoży premię formy, jak w resolveTurn.
+ const damagePct=((1+form.damagePct/100)*(1+formRamp(fx,form.total-form.turns)/100)-1)*100;
  return {
   snapshot:{...snapshot,attributes,armor:snapshot.armor*up('endurance'),attack:{min:snapshot.attack.min*up('strength'),max:snapshot.attack.max*up('strength')}},
   hero:{attack:base.attack*up('strength'),attackMax:base.attackMax*up('strength'),speed:base.speed*up('speed'),strength:base.strength*up('strength'),
    techniqueKi:base.techniqueKi*up('ki'),techniqueIntelligence:base.techniqueIntelligence*up('intelligence'),maxHp:base.maxHp*(1+(fx.maxHp?.pct??0)/100),
-   passive:{...base.passive,...fx,damageBoost:{attackPct:(boost?.attackPct??0)+(fx.damageBoost?.attackPct??0)+form.damagePct,techniquePct:(boost?.techniquePct??0)+(fx.damageBoost?.techniquePct??0)+form.damagePct}}}
+   passive:{...mergeEffects(base.passive,fx),damageBoost:{attackPct:(boost?.attackPct??0)+(fx.damageBoost?.attackPct??0)+damagePct,techniquePct:(boost?.techniquePct??0)+(fx.damageBoost?.techniquePct??0)+damagePct}}}
  };
 }
 const formKeys=['attack','attackMax','speed','strength','techniqueKi','techniqueIntelligence','maxHp','passive'];
@@ -49,7 +55,8 @@ export async function stepManualTower(pool,{characterId,battleId,accountId,expec
    const chosen=chooseLoadout(loadout,active,await loadOwnedTechniques(c,characterId,row.revision_id,{transformations:true}));
    tower.slots=chosen.techniques.map(t=>({id:t?.id??null,name:t?.name??null,cost:t?techniqueCost(t,hero.maxKi):0,readyAt:0}));
    const form=chosen.form;
-   tower.formOption=form?{id:form.id,name:form.name,cost:techniqueCost(form.current,hero.maxKi),...form.current}:null;
+   // Ruch przemiany budowany tym samym kodem co w walkach turowych (koszty, czas, efekty z premią boskiej formy).
+   tower.formOption=form?{name:form.name,...resolveKiCosts(resolveOwnedTechniqueMoves([{kind:'technique',id:form.id}],[form]),hero.maxKi)[0]}:null;
   }
   const slots=tower.slots.map(slot=>{const t=active.find(x=>x.id===slot.id);return t?{...waveDefinitionFor(t,snapshot),id:t.id}:null;});
   tower.slots.forEach((slot,i)=>{if(slots[i])slot.cost=slots[i].cost;});
