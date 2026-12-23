@@ -9,6 +9,7 @@ import {lockWorldGameplay} from '../battle/world-gameplay-lock.mjs';
 import {projectQuestCatalog,liveStoryEnemy} from './quest-catalog.mjs';
 import {deferredItemNames} from './deferred-quest-items.mjs';
 import {unlockQuestTechnique,loadOwnedTechniques,raceAllowed} from '../character/technique-catalog.mjs';
+import {ascendTechnique,ascensionOptions} from '../character/ascension.mjs';
 import {applyQuestUpgrade,listQuestUpgradeItems} from './quest-upgrade.mjs';
 import {collectMapPickup,listMapPickups} from './map-pickups.mjs';
 import {ballIdPrefix} from '../character/dragon-balls.mjs';
@@ -181,6 +182,8 @@ export async function grant(c,p,reward){
  throw Error('quest_reward_unsupported');
 }
 const stepRewards=s=>s.rewards??[{type:s.rewardType??'none',item:s.rewardItem,amount:s.rewardAmount??0}];
+// [b] „Wyniesienie techniki” wymaga wyboru gracza, więc przyznaje je tylko claim(), nigdy grant().
+const ascension='technique-ascension';
 async function advanceStep(c,p,total){
  const next=p.step_index+1;
  if(countsDailyQuest(p.quest_id,p.step_index,next===total))await recordDailyActivity(c,{characterId:p.character_id,kind:'quests'});
@@ -193,7 +196,8 @@ export async function advanceLootQuests(c,characterId,itemIds){
  for(const p of rows){
   const s=p.data.steps[p.step_index];
   if(s?.requirement!=='loot'||!itemIds.includes(s.target))continue;
-  // Etap z wyborem formy gracz odbiera sam, przyciskiem.
+  // Etap z wyborem (formy albo techniki) gracz odbiera sam, przyciskiem.
+  if(stepRewards(s).some(r=>r.type===ascension))continue;
   if((await choiceRewards(c,p.revision_id,stepRewards(s),characterId)).size)continue;
   await c.query('INSERT INTO character_quest_step_claims(character_id,quest_id,step_index) VALUES($1,$2,$3)',[characterId,p.quest_id,p.step_index]);
   for(const reward of stepRewards(s))await grant(c,p,reward);
@@ -217,6 +221,9 @@ export class QuestService{
    if(!r)throw Error('content_revision_missing');
    return loadOwnedTechniques(c,characterId,r.id);
   });
+ }
+ async ascension(accountId,characterId){
+  return locked(this.pool,accountId,characterId,async c=>ascensionOptions(c,characterId));
  }
  async upgradeCandidates(accountId,characterId,questId,expectedStep){
   return locked(this.pool,accountId,characterId,async c=>{
@@ -346,7 +353,7 @@ export class QuestService{
     if(s.climb?.rewardOnClear===true){
      const options=await choiceRewards(c,p.revision_id,s.rewards??[],characterId);
      // Formę do wyboru daje dopiero „Odbierz etap”.
-     for(const reward of s.rewards??[])if(!options.has(reward.item))await grant(c,p,reward);
+     for(const reward of s.rewards??[])if(!options.has(reward.item)&&reward.type!==ascension)await grant(c,p,reward);
     }
    }
    return {sessionId,state};
@@ -379,10 +386,13 @@ export class QuestService{
    for(const item of s.additionalItems??[])await consumeQuestItem(c,characterId,item.itemId,item.quantity);
    const rewards=stepRewards(s),options=await choiceRewards(c,p.revision_id,rewards,characterId);
    if(options.size&&!options.has(choice))throw Error('quest_choice_required');
-   if(!options.size&&choice!==null)throw Error('quest_choice_unavailable');
+   // shortcut: jeden `choice` na etap, więc wyniesienia nie łączy się w etapie z wyborem form.
+   const ascends=rewards.some(r=>r.type===ascension&&(r.race===undefined||r.race===hero.race_id));
+   if(!options.size&&!ascends&&choice!==null)throw Error('quest_choice_unavailable');
    await c.query('INSERT INTO character_quest_step_claims(character_id,quest_id,step_index) VALUES($1,$2,$3)',[characterId,questId,expectedStep]);
    const atClear=s.requirement==='climb'&&s.climb?.rewardOnClear===true;
-   for(const r of rewards)if(options.has(r.item)?r.item===choice:!atClear)await grant(c,p,r);
+   if(ascends)await ascendTechnique(c,characterId,choice);
+   for(const r of rewards)if(r.type!==ascension&&(options.has(r.item)?r.item===choice:!atClear))await grant(c,p,r);
    if(s.scriptedDefeat)await recordBattle(c,{characterId,revisionId:p.revision_id,mode:'story',outcome:'loss',rounds:0,result:{scriptedDefeat:true,questId,stepIndex:expectedStep,outcome:'loss'}});
    if(s.teleport){
     await lockWorldGameplay(c);

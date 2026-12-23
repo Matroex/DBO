@@ -112,6 +112,7 @@ Razem plików: 100.
 | `assets/ui/map-editor/placeholders/npc/mistrz-wody.png` | 34 × 49 | Mistrz Wody | Postać w pikselartowym stylu istniejących NPC, stojąca przodem: niebieska skóra, łysy, strój do walki (gi) (błękitny z dodatkiem koloru biały), opaska na czole. Wygląd w stylu wojowników z mangi o sztukach walki, ale oryginalny. |
 | `assets/ui/map-editor/placeholders/npc/kapitan-strazy-ksiezyca.png` | 34 × 49 | Kapitan Straży Księżyca | Postać w pikselartowym stylu istniejących NPC, stojąca przodem: jasna skóra, irokez w kolorze morski, lekka zbroja (granatowy z dodatkiem koloru błękitny), peleryna, naramienniki. Wygląd w stylu wojowników z mangi o sztukach walki, ale oryginalny. |
 | `assets/ui/map-editor/placeholders/npc/wedrowna-wojowniczka.png` | 34 × 49 | Wędrowna Wojowniczka | Postać w pikselartowym stylu istniejących NPC, stojąca przodem: ciemna skóra, długie, rozwiane włosy w kolorze czarny, strój do walki (gi) (czerwony z dodatkiem koloru złoty), szalik. Wygląd w stylu wojowników z mangi o sztukach walki, ale oryginalny. |
+| `assets/ui/map-editor/placeholders/npc/whis.png` | 34 × 49 | Whis (wyniesienie technik) | Postać w pikselartowym stylu istniejących NPC, stojąca przodem: wysoki, spokojny mistrz-anioł z długim berłem, strój w odcieniach fioletu i granatu, jasna poświata. Oryginalny wygląd. |
 
 ## Grupy ludzi (kreator map → NPC)
 

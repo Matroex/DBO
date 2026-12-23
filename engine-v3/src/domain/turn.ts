@@ -72,6 +72,8 @@ export interface Effects {
  blockNonDivine?:object;ramp?:{pct:number};endRelease?:{pct:number};
  // [43b] Nie jest efektem z kreatora: dokłada go serwer przemianom o boskim wyglądzie (transformations.mjs).
  divine?:object;
+ // [b] Też od serwera: premia formy do obrażeń Boskiej techniki (transformations.mjs).
+ divineTechPct?:{pct:number};
 }
 interface Timed {pct:number;turns:number}
 // [41a] Wchłonięcie: tyle statystyk użytkownik ma więcej, a przeciwnik mniej, przez turns tur użytkownika.
@@ -84,7 +86,7 @@ export const hpPrice=(hp:number,pct:number)=>Math.min(Math.max(0,hp-1),Math.floo
 // Pola efektów wspólne dla walk turowych i mapy (tam postać nie jest całym Fighter).
 export type EffectState=Pick<Fighter,'hp'|'ki'|'maxHp'|'maxKi'|'formDamage'|'passive'|'buffEffects'|'buffTurns'|'regenHp'|'regenKi'|'reduce'|'evade'|'shield'|'shieldTurns'|'techShield'|'techShieldTurns'|'counter'|'absorbed'|'revived'>;
 export type EffectTarget=Pick<Fighter,'hp'|'ki'|'maxKi'|'stunTurns'|'stunResistancePct'|'bleedTurns'|'bleedDamage'|'weaken'>;
-export type TechniqueMove={kind:'technique';id:string;cost:number;baseDamage:number;shots?:number;cooldownRounds?:number;kiAttackFactor?:number;effects?:Effects;durationRounds?:number};
+export type TechniqueMove={kind:'technique';id:string;cost:number;baseDamage:number;shots?:number;cooldownRounds?:number;kiAttackFactor?:number;effects?:Effects;durationRounds?:number;divine?:boolean};
 export type Move={kind:'normal'}|{kind:'guard'|'stun'|'bleed'|'kiStrike';rank:number}|TechniqueMove|{kind:'gather';id:string;bonusPct:number;cooldownRounds:number}|{kind:'transformation';id:string;costKi:number;costHpPct:number;damagePct:number;durationTurns:number;cooldownRounds:number;backlash:number;effects?:Effects};
 export interface TurnEvent {kind:string;damage?:number;critical?:boolean;buffPct?:number;kiCost?:number;hpCost?:number;amount?:number;counter?:boolean}
 // Efekty włączonej przemiany: w PvM stale, w PvP dopóki trwa jej premia.
@@ -259,7 +261,7 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  const shot=basicExtra?undefined:tech;
  let attack=(shot?techniqueAttack(attackRules(t,shot.id,shot.kiAttackFactor),shot.baseDamage,mode==='pvp'?a.techniquePvp:a.techniquePvm,net(a.kiStat,'ki',a,d),a.techniqueValuePct,a.techniqueDamagePct)*gathered:net(a.attack,'attack',a,d))*(1+(buffActive?(a.buffPct??0):0)/100)*(1+ramp/100)*(1-weakened/100)*(1+((shot?mine?.damageBoost?.techniquePct:mine?.damageBoost?.attackPct)??0)/100);
  for(const e of [shot&&fx?.execute,mine?.execute])if(e&&d.hp<(d.maxHp??d.hp)*e.belowHpPct/100)attack*=1+e.bonusPct/100;
- if(shot)attack*=1+(fx?.boost?.pct??0)/100;
+ if(shot)attack*=(1+(fx?.boost?.pct??0)/100)*(1+(shot.divine?mine?.divineTechPct?.pct??0:0)/100);
  const pierce=Math.max(shot?fx?.pierce?.pct??0:0,mine?.pierce?.pct??0);
  const volley=shot?.id==='dzialo_ki';
  let factors=strikeFactors(shot?shot.shots:mine?.series?.shots,shot?fx?.seriesBonus?.pct:mine?.seriesBonus?.pct,volley);
@@ -273,7 +275,7 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
   if((d.protectedUntil??0)<round&&roll(d.angelDodgePct??0))d.protectedUntil=round+1;
   if((d.protectedUntil??0)>=round){events.push({kind:'angelDodge'});continue;}
  }
- if(blocked(mine?.divine)){events.push({kind:'blocked'});continue;}
+ if(blocked(mine?.divine||shot?.divine)){events.push({kind:'blocked'});continue;}
  const evadePct=sure?0:Math.max(d.evade&&d.evade.turns>0?d.evade.pct:0,theirs?.dodge?.chancePct??0);
  // Seria: każdy cios chybia osobno. Salwa Działa KI i pojedynczy cios: jeden rzut na atak.
  const perHit=!volley&&!support&&factors.length>1;
