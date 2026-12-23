@@ -120,7 +120,8 @@ async function openOne(c,{characterId,itemId,roll}){
   // Smażona ryba: czasowy bonus z zasad łowienia.
   const meal=definition?.slot==='uzytkowy'?(await loadFishingRules(c)).fish.find(f=>f.friedId===item.definition_id):null;
   // Szkatułka: zużywa się razem ze swoim kluczem i daje jedną rzecz z puli.
-  const chest=(await loadChestRules(c,revisionId))?.chests.find(x=>x.chestId===item.definition_id);
+  const chestRules=await loadChestRules(c,revisionId);
+  const chest=[...chestRules?.chests??[],...chestRules?.bossChests??[]].find(x=>x.chestId===item.definition_id);
   if(chest)return openChest(c,{characterId,revisionId,item,chest});
   // Skrzynia Wieży: pula z kreatora, bez klucza. Pustej nie da się otworzyć i się nie zużywa.
   if(item.definition_id===towerChestId){
@@ -176,21 +177,19 @@ const consumeOne=(c,row)=>BigInt(row.quantity)===1n?c.query('DELETE FROM invento
 async function openChest(c,{characterId,revisionId,item,chest}){
  const plain=row=>row.upgrade_level===0&&Object.keys(row.attributes??{}).every(k=>k==='dragonBound');
  if(!plain(item))throw Error('item_not_usable');
-  if(!chest.keyId){
-  await consumeOne(c,item);
-  return drawChest(c,{characterId,revisionId,pool:chest.pool,bound:!!item.attributes?.dragonBound});
+ // [53a] Skrzynia bossa nie ma klucza; z pustą pulą nie otwiera się i nie zużywa.
+ if(!chest.pool.length)throw Error('chest_empty');
+ let key=null;
+ if(chest.keyId){
+  const {rows:keys}=await c.query('SELECT id,quantity,upgrade_level,attributes FROM inventory_items WHERE character_id=$1 AND definition_id=$2 AND bag_slot IS NOT NULL ORDER BY bag_slot FOR UPDATE',[characterId,chest.keyId]);
+  key=keys.find(plain);
+  if(!key)throw Error('chest_key_missing');
  }
- const {rows:keys}=await c.query('SELECT id,quantity,upgrade_level,attributes FROM inventory_items WHERE character_id=$1 AND definition_id=$2 AND bag_slot IS NOT NULL ORDER BY bag_slot FOR UPDATE',[characterId,chest.keyId]);
- const key=keys.find(plain);
- if(!key)throw Error('chest_key_missing');
- await consumeOne(c,item);await consumeOne(c,key);
- return drawChest(c,{characterId,revisionId,pool:chest.pool,bound:!!(item.attributes?.dragonBound||key.attributes?.dragonBound)});
-}
-async function drawChest(c,{characterId,revisionId,pool,bound}){
+ await consumeOne(c,item);if(key)await consumeOne(c,key);
  // Miejsce sprawdzamy przed losowaniem i pod największą rzecz z puli: inaczej przy pełnym plecaku dałoby się losować od nowa za darmo.
- await assertBagRoom(c,characterId,revisionId,pool.map(r=>r.itemId));
- const drawn=drawFromPool(pool,randomInt);
- await add(c,characterId,revisionId,drawn.itemId,drawn.quantity,null,bound,drawn.qualityId??null);
+ await assertBagRoom(c,characterId,revisionId,chest.pool.map(r=>r.itemId));
+ const drawn=drawFromPool(chest.pool,randomInt);
+ await add(c,characterId,revisionId,drawn.itemId,drawn.quantity,null,!!(item.attributes?.dragonBound||key?.attributes?.dragonBound),drawn.qualityId??null);
  return {rewards:[{definitionId:drawn.itemId,quantity:drawn.quantity}]};
 }
 export async function buySenzuBag(c,{characterId,operationId,expectedPrice=null}){
