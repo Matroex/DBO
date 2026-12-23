@@ -42,7 +42,7 @@ Technika wzmacniająca postać, z osobnym działaniem w PvM i w PvP.
 _Unikać_: transformacja
 
 **Wyniesienie**:
-Jednorazowe podniesienie wybranej Techniki bojowej na Boską, Zniszczenia albo Smoczą. Postać ma najwyżej jedno naraz.
+Jednorazowe podniesienie wybranej Techniki bojowej na Boską, Zniszczenia albo Smoczą. Postać ma najwyżej jedno naraz. Można je usunąć przedmiotem „Zapomnienie wyniesienia”, a po pierwszym wyniesieniu w fabule Starszy Kai wynosi na nowo.
 
 **Technika boska**:
 Technika bojowa wyniesiona na Boską; jej atak jest boskim atakiem.

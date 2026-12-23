@@ -830,9 +830,11 @@ i.dbi-rim{
 
 /* [b] Boska technika: złota ramka na grafice, i okno wyboru techniki do wyniesienia. */
 #game .tech-divine,.ascension-dialog .tech-divine{border:2px solid #ffd257;border-radius:6px;box-shadow:0 0 6px #ffd257aa,inset 0 0 4px #ffd25788;box-sizing:border-box}
-#game #questAscension{border:1px solid #6d6856;border-left:3px solid #c29752;border-radius:6px;padding:9px 11px;background:#142437;text-align:center}
-#game #questAscension h3{margin:0 0 6px;color:#ffdf9a;font:700 15px Georgia,serif}
-#game #questAscension .ascension-note{margin:6px 0 0;font:12px/18px Georgia,serif;color:#aeb8bd}
+/* Okienko techniki jest wysokie: panel Kaia nie może się ścisnąć, bo ozdoba dołu zakryłaby przyciski. */
+#game #worldSide .trader-panel.kai-panel{flex:0 0 auto;height:auto;min-height:0}
+#game #questAscension,#game .quest-ascension{border:1px solid #6d6856;border-left:3px solid #c29752;border-radius:6px;padding:9px 11px;background:#142437;text-align:center}
+#game #questAscension h3,#game .quest-ascension h3{margin:0 0 6px;color:#ffdf9a;font:700 15px Georgia,serif}
+#game #questAscension .ascension-note,#game .quest-ascension .ascension-note{margin:6px 0 0;font:12px/18px Georgia,serif;color:#aeb8bd}
 #game .ascension-slot,.ascension-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#f2e7d0;background:#0d1a29;border:2px dashed #8d7748;border-radius:8px;padding:6px;font:12px/15px Georgia,serif;cursor:pointer;overflow-wrap:anywhere}
 #game .ascension-slot{width:112px;min-height:112px;margin:0 auto}
 #game .ascension-slot:disabled{opacity:.5;cursor:default}
@@ -845,3 +847,6 @@ i.dbi-rim{
 .ascension-tile{border-style:solid}
 .ascension-tile:hover,.ascension-tile:focus-visible,.ascension-tile[aria-pressed=true]{border-color:#ffd257;background:#1b2f47}
 .ascension-close{margin-top:12px;padding:7px 18px;color:#f2e7d0;background:#223448;border:1px solid #8d7748;border-radius:6px;font:13px Georgia,serif;cursor:pointer}
+
+.opened-items{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;max-height:50vh;overflow:auto;margin-bottom:12px}
+.opened-items figure{display:grid;justify-items:center;align-content:start;gap:4px;width:92px;margin:0;font-size:12px;text-align:center;overflow-wrap:anywhere}

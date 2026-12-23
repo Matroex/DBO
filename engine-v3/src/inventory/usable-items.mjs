@@ -16,16 +16,21 @@ import {fitsItemRace} from '../client/item-categories.mjs';
 import {titleSlot} from '../character/titles.mjs';
 import {boxItemId} from '../character/character-box-id.mjs';
 import {defaultItemQuality} from '../content/item-definition.mjs';
-import {grantItem,defaultBagCapacity,nextBagCell,loadBagRows} from './repository.mjs';
+import {grantItem,defaultBagCapacity,nextBagCell,loadBagRows,stackRows,stackTotal} from './repository.mjs';
 import {allocateBagCells,bagOccupancy,isTallItem} from '../client/inventory-view.mjs';
 import {markBagId,markItemId} from '../client/marks.mjs';
 import {rollMarkFromBag} from '../content/mark-rules.mjs';
 import {loadMarkRules} from './marks.mjs';
+import {forgetAscension} from '../character/ascension.mjs';
+import {assertKiRoom} from './ki-energy.mjs';
 import {parseBook,readBook,rewindReads,rewinderId} from '../character/technique-books.mjs';
 // Fasolki (zen-bean-*) się UŻYWA (efekt od razu), skrzynie, sakwy i torebki (kontenery) się OTWIERA.
 export const zenBeans=['zen-bean-red','zen-bean-blue','zen-bean-green','zen-bean-purple'];
 const kiKinds=['ataku','mocy','ducha','mistrzostwa','boga','zniszczenia','demonow','zaswiatow'];
-export const canOpenItem=(id,rules=legacyUsableRules())=>!!parseBook(id)||id===rewinderId||id==='ki-particle'||id===markBagId||Object.hasOwn(packs,id)||Object.hasOwn(boosts,id)||Object.hasOwn(rules.containers,id)||zenBeans.includes(id)||isPremiumItem(id);
+export const forgetItemId='zapomnienie-wyniesienia';
+export const canOpenItem=(id,rules=legacyUsableRules())=>id===forgetItemId||!!parseBook(id)||id===rewinderId||id==='ki-particle'||id===markBagId||Object.hasOwn(packs,id)||Object.hasOwn(boosts,id)||Object.hasOwn(rules.containers,id)||zenBeans.includes(id)||isPremiumItem(id);
+// Przedmioty, z których wypadają inne przedmioty (poza szkatułkami): tylko je otwiera się po kilka.
+export const givesItems=(id,rules)=>id==='ki-particle'||id===markBagId||Object.hasOwn(packs,id)||Object.hasOwn(rules.containers,id);
 export const operationPattern=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export async function once(c,{characterId,operationId,action,target,createdAt=null},run){
  if(typeof operationId!=='string'||!operationPattern.test(operationId))throw Error('invalid_request');
@@ -76,8 +81,36 @@ async function applyIdleBean(c,{characterId,color,revisionId}){
  await saveVitals(c,characterId,vitals);
  return {color,hp:vitals.hp,ki:vitals.ki,maxHp:vitals.maxHp,maxKi:vitals.maxKi};
 }
-export async function openUsableItem(c,{characterId,itemId,operationId,roll=randomInt}){
- return once(c,{characterId,operationId,action:'open',target:itemId},async()=>{
+export async function openUsableItem(c,{characterId,itemId,operationId,quantity=1,roll=randomInt}){
+ const many=quantity>1;
+ return once(c,{characterId,operationId,action:'open',target:many?itemId+':'+quantity:itemId},()=>many?openMany(c,{characterId,itemId,quantity,roll}):openOne(c,{characterId,itemId,roll}));
+}
+// „Otwórz 5/10”: każda sztuka w osobnym SAVEPOINT, więc przy pełnym plecaku lub braku klucza zostaje to, co już otwarto.
+const stops={'Inventory full':'inventory_full',ki_store_full:'ki_store_full',chest_key_missing:'chest_key_missing'};
+async function openMany(c,{characterId,itemId,quantity,roll}){
+ const rows=await stackRows(c,characterId,itemId);
+ if(stackTotal(rows)<BigInt(quantity))throw Error('not_enough_items');
+ const units=rows.flatMap(row=>Array(Math.min(quantity,Number(row.quantity))).fill(row.id)).slice(0,quantity);
+ const rewards=new Map();let opened=0,stopped;
+ for(const unit of units){
+  await c.query('SAVEPOINT open_unit');
+  try{
+   const result=await openOne(c,{characterId,itemId:unit,roll});
+   // Fasolki, wzmocnienia i tytuły nie dają przedmiotów: używa się ich po jednym.
+   if(result.effect||result.title!==undefined)throw Error('item_not_usable');
+   for(const r of result.rewards)rewards.set(r.definitionId,(rewards.get(r.definitionId)??0)+r.quantity);
+  }catch(error){
+   await c.query('ROLLBACK TO SAVEPOINT open_unit');
+   stopped=stops[error.message];
+   if(!opened||!stopped)throw error;
+   break;
+  }
+  await c.query('RELEASE SAVEPOINT open_unit');
+  opened++;
+ }
+ return {rewards:[...rewards].map(([definitionId,count])=>({definitionId,quantity:count})),opened,requested:quantity,...stopped&&{stopped}};
+}
+async function openOne(c,{characterId,itemId,roll}){
   const {rows:[item]}=await c.query('SELECT id,definition_id,quantity,bag_slot,upgrade_level,attributes FROM inventory_items WHERE id=$1 AND character_id=$2 AND bag_slot IS NOT NULL FOR UPDATE',[itemId,characterId]);
   if(!item)throw Error('Item not available');
   const revisionId=await published(c),rules=await loadUsableRules(c,revisionId);
@@ -106,19 +139,31 @@ export async function openUsableItem(c,{characterId,itemId,operationId,roll=rand
   }
   const beanColor=item.definition_id.slice('zen-bean-'.length);
   // Czerwona i niebieska fasolka poza walką odnawiają HP i KI postaci, zielona i fioletowa włączają bonus czasowy.
+  // Bez wyniesienia rzuca błąd, więc przedmiot się nie zużywa.
   const book=parseBook(item.definition_id);
-  const effect=book?{book:await readBook(c,{characterId,revisionId,...book,roll})}:item.definition_id===rewinderId?{book:await rewindReads(c,characterId)}:meal?{end:(await queueEffect(c,characterId,fishEffectKey(meal),meal.minutes/60)).toISOString()}:isPremiumItem(item.definition_id)?await usePremiumItem(c,characterId,item.definition_id):boosts[item.definition_id]?await activate(c,characterId,item.definition_id):contents||isTitle?null:['red','blue'].includes(beanColor)?await applyIdleBean(c,{characterId,color:beanColor,revisionId}):await applyManualZen(c,{characterId,color:beanColor,revisionId});
+  const effect=item.definition_id===forgetItemId?(await forgetAscension(c,characterId),{forgot:true}):book?{book:await readBook(c,{characterId,revisionId,...book,roll})}:item.definition_id===rewinderId?{book:await rewindReads(c,characterId)}:meal?{end:(await queueEffect(c,characterId,fishEffectKey(meal),meal.minutes/60)).toISOString()}:isPremiumItem(item.definition_id)?await usePremiumItem(c,characterId,item.definition_id):boosts[item.definition_id]?await activate(c,characterId,item.definition_id):contents||isTitle?null:['red','blue'].includes(beanColor)?await applyIdleBean(c,{characterId,color:beanColor,revisionId}):await applyManualZen(c,{characterId,color:beanColor,revisionId});
   const remaining=BigInt(item.quantity)-1n;
   if(remaining===0n)await c.query('DELETE FROM inventory_items WHERE id=$1',[itemId]);
   else await c.query('UPDATE inventory_items SET quantity=$2 WHERE id=$1',[itemId,remaining.toString()]);
   if(isTitle)return {rewards:[],title:definition.name};
   if(effect)return {rewards:[],effect};
+  // Jak przy szkatułce: odmowa nie może zależeć od wylosowanej rzeczy, inaczej pełny plecak (lub karta energii) to darmowe przelosowanie.
+  if(markRules)await assertBagRoom(c,characterId,revisionId,Object.keys(markRules.typeWeights).flatMap(type=>markRules.levelWeights.map((_,level)=>markItemId(type,level))));
+  if(item.definition_id==='ki-particle')for(const kind of kiKinds){
+   const definitionId='energia-ki-'+kind;
+   await assertKiRoom(c,characterId,definitionId,(await rewardDefinition(c,revisionId,definitionId)).qualityId);
+  }
   for(const {itemId:definitionId,quantity} of contents){
    const preferred=item.definition_id==='skrzynia-lesnego-wojownika'&&remaining===0n&&contents.length===1&&quantity===1?item.bag_slot:null;
    await add(c,characterId,revisionId,definitionId,quantity,preferred,!!item.attributes?.dragonBound||!!packs[item.definition_id]);
   }
   return {rewards:contents.map(({itemId:definitionId,quantity})=>({definitionId,quantity}))};
- });
+}
+// Wolne pole pod największą z możliwych nagród.
+async function assertBagRoom(c,characterId,revisionId,itemIds){
+ const {rows}=await c.query("SELECT data->>'slot' AS slot FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=ANY($2)",[revisionId,itemIds]);
+ const tallest=rows.map(r=>isTallItem(r.slot)).reduce((a,b)=>Number(b)>Number(a)?b:a,false);
+ if(!allocateBagCells(bagOccupancy(await loadBagRows(c,characterId,revisionId),defaultBagCapacity).used,tallest,1,defaultBagCapacity).length)throw Error('Inventory full');
 }
 const consumeOne=(c,row)=>BigInt(row.quantity)===1n?c.query('DELETE FROM inventory_items WHERE id=$1',[row.id]):c.query('UPDATE inventory_items SET quantity=$2 WHERE id=$1',[row.id,(BigInt(row.quantity)-1n).toString()]);
 async function openChest(c,{characterId,revisionId,item,chest}){
@@ -129,9 +174,7 @@ async function openChest(c,{characterId,revisionId,item,chest}){
  if(!key)throw Error('chest_key_missing');
  await consumeOne(c,item);await consumeOne(c,key);
  // Miejsce sprawdzamy przed losowaniem i pod największą rzecz z puli: inaczej przy pełnym plecaku dałoby się losować od nowa za darmo.
- const {rows:pool}=await c.query("SELECT data->>'slot' AS slot FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=ANY($2)",[revisionId,chest.pool.map(r=>r.itemId)]);
- const tallest=pool.map(r=>isTallItem(r.slot)).reduce((a,b)=>Number(b)>Number(a)?b:a,false);
- if(!allocateBagCells(bagOccupancy(await loadBagRows(c,characterId,revisionId),defaultBagCapacity).used,tallest,1,defaultBagCapacity).length)throw Error('Inventory full');
+ await assertBagRoom(c,characterId,revisionId,chest.pool.map(r=>r.itemId));
  const drawn=drawFromPool(chest.pool,randomInt);
  await add(c,characterId,revisionId,drawn.itemId,drawn.quantity,null,!!(item.attributes?.dragonBound||key.attributes?.dragonBound),drawn.qualityId??null);
  return {rewards:[{definitionId:drawn.itemId,quantity:drawn.quantity}]};

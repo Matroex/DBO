@@ -4,7 +4,7 @@ import {initOrbPanel} from './orb-panel.mjs';
 import {displayNumber,compactNumber} from './display-number.mjs';
 import {damageKind,freshHits,showEnemyHits,damageSvg,damageMs} from './damage-numbers.mjs';
 import {confirmClick as mustConfirm} from '/confirm-click.mjs';
-// W grze nie pytamy „Na pewno?” (potwierdzenia zostają w kreatorze); mustConfirm tylko przy usunięciu postaci, ogłoszeniu GM do wszystkich i anulowaniu lotu z górnego paska.
+// W grze nie pytamy „Na pewno?” (potwierdzenia zostają w kreatorze); mustConfirm tylko przy usunięciu postaci, ogłoszeniu GM do wszystkich, zapomnieniu wyniesienia i anulowaniu lotu z górnego paska.
 const confirmClick=()=>true;
 import '/world-renderer.mjs';
 import {drawWorldGround,drawWorldScenery,drawWorldMarker,mapBadge,titleBadge,questMarkPosition} from '/world-visual.mjs';
@@ -26,6 +26,7 @@ import {initHunterPanel} from '/hunter-panel.mjs';
 import {initFishingPanel} from '/fishing-panel.mjs';
 import {initStoragePanel,initCapsuleWindow,capsuleItemId,draggedFromStore} from '/storage-panel.mjs';
 import {initMarkPanel} from '/mark-panel.mjs';
+import {initElderKaiPanel} from '/elder-kai-panel.mjs';
 import {isMarkTool,canUseOnItem,markSiphonId} from '/marks.mjs';
 import {h,guildTabView,leaveDialog,leaderName,planetNames,guildArtSpecs} from '/guild-view.mjs';
 import {storyBattleView,tournamentBattle} from '/story-battle-view.mjs';
@@ -175,11 +176,14 @@ const storagePanel=initStoragePanel({api,characterId:id,icon:questItemIcon,cell:
 const markPanel=initMarkPanel({api,characterId:id,icon:questItemIcon,side:$('worldSide'),
  onChange:()=>void refresh().then(render).catch(()=>{}),onQuest:questId=>openWorldQuest(questId),
  onClose:()=>{$('worldInteraction').hidden=Boolean(worldQuestId);if(currentPage==='world')renderWorldPrompt();}});
+const elderKaiPanel=initElderKaiPanel({api,characterId:id,side:$('worldSide'),
+ onChange:()=>void refresh().then(render).catch(()=>{}),onQuest:questId=>openWorldQuest(questId),
+ onClose:()=>{$('worldInteraction').hidden=Boolean(worldQuestId);if(currentPage==='world')renderWorldPrompt();}});
 const capsuleWindow=initCapsuleWindow({api,cell:bagCell,bag:npcBag,host:document.querySelector('.engine-inventory .eq-left'),bagHost:document.querySelector('.engine-inventory .eq-right'),
  run:apply=>inventoryAction(async character=>{await apply(character);return api.inventory(character);},()=>'')});
 const fishingPanel=initFishingPanel({api,characterId:id,page:$('fishingPage'),isVisible:()=>currentPage==='fishing',status:text=>{$('gameStatus').textContent=text;},
  onChange:()=>void refresh().then(render).catch(()=>{})});
-const closeNpcPanels=()=>{traderPanel.close();forgePanel.close();hunterPanel.close();storagePanel.close();markPanel.close();};
+const closeNpcPanels=()=>{traderPanel.close();forgePanel.close();hunterPanel.close();storagePanel.close();markPanel.close();elderKaiPanel.close();};
 // Handlarz, kowal, łowca albo Bulma, zależnie od tego, kim jest NPC.
 function openTrader(npc){
  const marker={...npc,mapId:world.map.id};
@@ -188,7 +192,7 @@ function openTrader(npc){
  const quest=questsInRange(world).find(q=>q.questId===marker.questId);
  closeNpcPanels();
  if(marker.fisher){void fishingPanel.talk();return;}
- void (marker.smithId?forgePanel:marker.hunterId?hunterPanel:marker.keeperId?storagePanel:marker.markTraderId?markPanel:traderPanel).start(marker,{questId:quest?.questId??null});
+ void (marker.smithId?forgePanel:marker.hunterId?hunterPanel:marker.keeperId?storagePanel:marker.markTraderId?markPanel:marker.elderKai?elderKaiPanel:traderPanel).start(marker,{questId:quest?.questId??null});
  $('worldInteraction').hidden=true;renderWorldPrompt();
 }
 function lines(target,values){$(target).replaceChildren(...values.map(value=>{const p=document.createElement('p');p.textContent=value;return p;}));}
@@ -2023,9 +2027,37 @@ async function applyWish(entry){
   return api.inventory(character);
  },()=>message);
 }
-async function destroyInventoryItem(item){
- const name=item.definition?.name??item.definition_id;
- await inventoryAction(character=>api.destroy(character,item.id),result=>'Zniszczono: '+name+(result?.receipt?.remnants?'. Szczątki znaków +'+result.receipt.remnants+'.':''));
+// Jedna sztuka znika od razu; przy większym stosie gracz podaje ilość.
+let destroyTarget=null;
+function askDestroy(item,count){
+ if(count<=1n){void destroyInventoryItem(item);return;}
+ destroyTarget={item,count};
+ $('bagDestroyText').textContent=(item.definition?.name??item.definition_id)+' — w stosie: '+count;
+ const input=$('bagDestroyQuantity');input.max=String(count);input.value='1';
+ $('bagDestroyDialog').showModal();
+}
+$('bagDestroyMax').onclick=()=>{$('bagDestroyQuantity').value=$('bagDestroyQuantity').max;};
+$('bagDestroyCancel').onclick=()=>$('bagDestroyDialog').close();
+$('bagDestroyForm').onsubmit=event=>{
+ event.preventDefault();
+ const value=$('bagDestroyQuantity').value;
+ if(busy||!destroyTarget||!/^[1-9]\d*$/.test(value)||BigInt(value)>destroyTarget.count)return;
+ $('bagDestroyDialog').close();
+ void destroyInventoryItem(destroyTarget.item,value,String(destroyTarget.count));
+};
+// „Sprzedaj” otwiera formularz targu z wybranym przedmiotem; wystawia dopiero gracz.
+async function sellInventoryItem(item){
+ if(busy)return;
+ showPage('market','Handel');if(currentPage!=='market')return;
+ document.querySelector('[data-market-tab="list"]').click();
+ await refreshMarket(1);
+ if(currentPage!=='market')return;
+ $('marketQuantity').value='1';$('marketPrice').value='';
+ $('marketItem').value=item.id;marketQuantityLimit();
+}
+async function destroyInventoryItem(item,quantity,expected){
+ const name=(item.definition?.name??item.definition_id)+(quantity?' ×'+quantity:'');
+ await inventoryAction(character=>api.destroy(character,item.id,quantity,expected).catch(e=>{if(e.message==='stack_changed'){void syncView();throw Error('stos zmienił się w międzyczasie. Spróbuj jeszcze raz.');}throw e;}),result=>'Zniszczono: '+name+(result?.receipt?.remnants?'. Szczątki znaków +'+result.receipt.remnants+'.':''));
 }
 // Stan przeciągania w plecaku (dbiBindSharedInventory w main).
 let bagDrag=null,tabHoverTimer=null;
@@ -2092,18 +2124,18 @@ function renderInventory(){
    }
    if(item){
     // Na ekranie dotykowym nie ma dwukliku ani prawego przycisku: dotknięcie przedmiotu do otwarcia pokazuje to samo menu („Otwórz” / „Użyj”).
-    cell.onclick=e=>{if(bagDrag||busy)return;if(bagGuest)bagGuest.click?.(item);else if(!bagGuest&&(isOpenable(item)||item.orb)&&matchMedia('(hover: none)').matches&&!capsuleWindow.isOpen())cell.oncontextmenu(e);else clickItem(item);};
+    cell.onclick=e=>{if(bagDrag||busy)return;if(bagGuest)bagGuest.click?.(item);else if(!bagGuest&&matchMedia('(hover: none)').matches&&!capsuleWindow.isOpen()){if(planSources.has(item.definition_id))status.textContent=item.definition?.description||'';cell.oncontextmenu(e);}else clickItem(item);};
     bagGuest?.decorate?.(cell,item);
-    const open=row=>{
+    const open=(row,quantity=1)=>{
      if(row.definition_id===boxId){if(bagGuest){status.textContent='Skrzyni użyjesz w Postać → Ekwipunek.';return;}useBox(row);return;}
      if(row.definition_id===capsuleItemId){if(bagGuest){status.textContent='Kapsułę otworzysz w Postać → Ekwipunek.';return;}void capsuleWindow.toggle(id()).catch(()=>{status.textContent='Nie udało się otworzyć kapsuły.';});return;}
      // „Użyj” na miniaturowych kulach prowadzi do karty, w której wypowiada się życzenie.
      if(row.definition_id==='miniaturowe-smocze-kule'){dragonPanel.showMini();showPage('dragon-balls','Smocze kule');return;}
      if(!row.definition?.usable){status.textContent=row.definition_id.startsWith('zen-bean-')?'Fasolkę odnawiającą HP lub KI można użyć podczas trwającej walki.':'Ten przedmiot nie ma jeszcze określonej zawartości.';return;}
-     void inventoryAction(()=>openInventoryItem(row.id),result=>openReceiptMessage(result?.receipt,row));
+     void openRow(row,quantity);
     };
     cell.ondblclick=e=>{e.preventDefault();if(bagDrag||busy||bagGuest?.dblclick?.(item))return;if(capsuleWindow.isOpen()&&item.definition_id!==capsuleItemId)void capsuleWindow.deposit(item.id);else if(isOpenable(item))open(item);};
-    cell.oncontextmenu=e=>itemActions(e,item,{open,equip:!bagGuest&&slots.includes(item.definition?.slot)&&!isOpenable(item)?()=>clickItem(item):null,upgrade:!bagGuest&&item.orb?row=>orbPanel.open(row):null,preview:item.box?characterBox.preview:null,destroy:[capsuleItemId,boxId,'kolekcjoner-gwiazd'].includes(item.definition_id)?null:row=>void destroyInventoryItem(row)});
+    cell.oncontextmenu=e=>itemActions(e,item,{open,equip:!bagGuest&&slots.includes(item.definition?.slot)&&!isOpenable(item)?()=>clickItem(item):null,upgrade:!bagGuest&&item.orb?row=>orbPanel.open(row):null,preview:item.box?characterBox.preview:null,sell:!bagGuest&&item.sellable?row=>void sellInventoryItem(row):null,count:current.counts.get(position),destroy:[capsuleItemId,boxId,'kolekcjoner-gwiazd'].includes(item.definition_id)?null:row=>askDestroy(row,current.counts.get(position))});
     cell.ondragstart=e=>{
      if(busy){e.preventDefault();return;}
      const r=cell.getBoundingClientRect();
@@ -2212,12 +2244,12 @@ function renderInventory(){
   cell.onclick=event=>{
    $('slot').value=slot;wornSlotPicked=true;
    if(!item){status.textContent='Pusty slot: '+caption;renderInventory();return;}
-   // Na ekranie dotykowym dotknięcie kuli otwiera jej menu („Ulepsz” / „Zdejmij”).
-   if(item.orb&&matchMedia('(hover: none)').matches){cell.oncontextmenu(event);return;}
+   // Na ekranie dotykowym dotknięcie otwiera menu („Zdejmij”, przy kuli też „Ulepsz”).
+   if(matchMedia('(hover: none)').matches){cell.oncontextmenu(event);return;}
    takeOff();
   };
   const takeOff=()=>void inventoryAction(character=>api.unequip(character,loadout,slot),()=>'Zdjęto: '+(item.definition?.name??item.definition_id));
-  if(item?.orb)cell.oncontextmenu=e=>itemActions(e,item,{unequip:takeOff,upgrade:row=>orbPanel.open(row)});
+  if(item)cell.oncontextmenu=e=>itemActions(e,item,{unequip:takeOff,upgrade:item.orb?row=>orbPanel.open(row):null});
   // Upuszczenie na slot postaci zakłada przedmiot (jak w main): pasujący typ i wolny slot.
   cell.ondragover=event=>{
    const dragged=bagDrag?.item;
@@ -2618,7 +2650,7 @@ function renderWorldPrompt(){
  const at=world?.position;
  fishingPanel.world($('worldFishing'),!!at&&at.mapId===world.map?.id&&(world.map.markers??[]).some(m=>m.kind==='fishing'&&Math.hypot(m.x-at.x,m.y-at.y)<60));
  const interaction=nearbyWorldInteraction(),prompt=$('worldPrompt');
- prompt.hidden=!interaction||Boolean(worldQuestId)||traderPanel.isOpen()||forgePanel.isOpen()||hunterPanel.isOpen()||storagePanel.isOpen()||world?.battle?.status==='running'||!!view?.training||view?.spirit?.session?.status==='active';
+ prompt.hidden=!interaction||Boolean(worldQuestId)||traderPanel.isOpen()||forgePanel.isOpen()||hunterPanel.isOpen()||storagePanel.isOpen()||elderKaiPanel.isOpen()||world?.battle?.status==='running'||!!view?.training||view?.spirit?.session?.status==='active';
  if(!interaction)return;
  const {kind,target}=interaction;
  switch(kind){
@@ -2910,7 +2942,7 @@ function renderWorld(){
  }
  // Jak w main: okno NPC znika po wyjściu z zasięgu.
  if(worldQuestId&&!(worldQuestAnchor=talkAnchor(w,worldQuestAnchor)))setWorldQuest();
- traderPanel.sync(w);forgePanel.sync(w);hunterPanel.sync(w);storagePanel.sync(w);
+ traderPanel.sync(w);forgePanel.sync(w);hunterPanel.sync(w);storagePanel.sync(w);elderKaiPanel.sync(w);
  renderQuestJournal(w);
  $('worldCommands').disabled=$('questCommands').disabled=dimmed()||!w?.available;
  preserveOptions('questId',(w?.catalog??[]).map(q=>[q.id,q.name+(q.started?' · etap '+(q.stepIndex+1):' · nowe')]));
@@ -3432,7 +3464,7 @@ $('worldOverview').addEventListener('click',event=>{
  const pickup=nearbyPickups().find(p=>Math.hypot(p.x-x,p.y-y)<=32);
  if(pickup){$('pickupId').value=pickup.id;if(!$('pickupCollect').disabled)$('pickupCollect').click();return;}
  const hit=m=>Math.hypot(m.x-x,m.y-y)<=40||(!!m.art&&x>=m.x-(m.width??34)/2&&x<=m.x+(m.width??34)/2&&y>=m.y+(m.offsetY??0)-(m.height??49)&&y<=m.y+(m.offsetY??0));
- const trader=(map.markers??[]).filter(m=>m.kind==='npc'&&(m.traderId||m.smithId||m.hunterId||m.keeperId||m.fisher||m.markTraderId)&&hit(m)).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0];
+ const trader=(map.markers??[]).filter(m=>m.kind==='npc'&&(m.traderId||m.smithId||m.hunterId||m.keeperId||m.fisher||m.markTraderId||m.elderKai)&&hit(m)).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0];
  if(trader){openTrader(trader);return;}
  const distanceToQuest=p=>{const mark=questMarkPosition(map,p);return Math.min(Math.hypot(p.x-x,p.y-y),Math.hypot(mark.x-x,mark.y-y));};
  const nearbyQuests=questMapMarkers(world).filter(p=>distanceToQuest(p)<=22).sort((a,b)=>distanceToQuest(a)-distanceToQuest(b));
@@ -3863,10 +3895,11 @@ for(const button of $('bagActions').querySelectorAll('button'))button.onclick=()
 for(const key of ['item','set','slot'])$(key).onchange=()=>{if(view&&!busy)renderInventory();};
 $('move').onclick=command(()=>api.move(id(),$('item').value,Number($('bagSlot').value)-1));
 const pendingOpenOps=new Map();
-async function openInventoryItem(item){
- const character=id(),key=character+':'+item,operationId=pendingOpenOps.get(key)??crypto.randomUUID();
+async function openInventoryItem(item,quantity=1){
+ if(view?.inventory?.items.find(i=>i.id===item)?.definition_id==='zapomnienie-wyniesienia'&&!mustConfirm('Zapomnieć wyniesienie techniki?'))return null;
+ const character=id(),key=character+':'+item+':'+quantity,operationId=pendingOpenOps.get(key)??crypto.randomUUID();
  pendingOpenOps.set(key,operationId);
- const result=await api.openItem(character,item,operationId).catch(e=>{if(e.message==='title_owned')throw Error('masz już ten tytuł.');if(e.message==='chest_key_missing'){pendingOpenOps.delete(key);throw Error('nie masz klucza do tej szkatułki.');}const bookError={technique_owned:'masz już tę technikę.',technique_book_missing:'najpierw przeczytaj Księgę tej techniki.',technique_read_today:'dziś już czytano o tej technice. Wróć jutro.',rewinder_no_limit:'nie ma czego cofać.'}[e.message];if(bookError){pendingOpenOps.delete(key);throw Error(bookError);}if(e.message==='bean_not_needed'){pendingOpenOps.delete(key);throw Error('HP lub KI jest już pełne.');}if(e.message==='no_boss_cooldown'){pendingOpenOps.delete(key);throw Error('żaden boss nie ma teraz odliczania.');}if(e.message==='zen_battle_active'){pendingOpenOps.delete(key);throw Error('podczas walki używaj fasolek z paska walki.');}throw e;});
+ const result=await api.openItem(character,item,operationId,quantity>1?quantity:undefined).catch(e=>{if(e.message==='not_enough_items'){pendingOpenOps.delete(key);throw Error('w stosie nie ma już tylu sztuk.');}if(e.message==='title_owned')throw Error('masz już ten tytuł.');if(e.message==='chest_key_missing'){pendingOpenOps.delete(key);throw Error('nie masz klucza do tej szkatułki.');}const bookError={technique_owned:'masz już tę technikę.',technique_book_missing:'najpierw przeczytaj Księgę tej techniki.',technique_read_today:'dziś już czytano o tej technice. Wróć jutro.',rewinder_no_limit:'nie ma czego cofać.'}[e.message];if(bookError){pendingOpenOps.delete(key);throw Error(bookError);}if(e.message==='ascension_missing'){pendingOpenOps.delete(key);throw Error('nie masz wyniesionej techniki.');}if(e.message==='bean_not_needed'){pendingOpenOps.delete(key);throw Error('HP lub KI jest już pełne.');}if(e.message==='no_boss_cooldown'){pendingOpenOps.delete(key);throw Error('żaden boss nie ma teraz odliczania.');}if(e.message==='zen_battle_active'){pendingOpenOps.delete(key);throw Error('podczas walki używaj fasolek z paska walki.');}throw e;});
  pendingOpenOps.delete(key);
  return result;
 }
@@ -3879,25 +3912,49 @@ const openMessages={
  'zen-bean-purple':'Szybkość ruchu +50% przez 1 godzinę.',
  'magiczna-fasolka':'Odliczanie do bossów zakończone. Możesz atakować.'
 };
-function openReceiptMessage(receipt,row){
+// Ile z zamówionych sztuk otwarto i dlaczego nie wszystkie.
+function openedNote({opened,requested,stopped}){
+ if(!requested)return '';
+ if(!stopped)return 'Otwarto '+opened+'.';
+ return 'Otwarto '+opened+' z '+requested+'. '+({inventory_full:'Plecak jest pełny.',ki_store_full:'Karta energii KI jest pełna.',chest_key_missing:'Zabrakło kluczy.'}[stopped])+' Reszta została w plecaku.';
+}
+function openReceiptMessage(receipt,row,items=view?.inventory?.items??[]){
  if(!receipt)return '';
  const book=receipt.effect?.book;
  if(book?.type==='rewind')return 'Cofnięto dzienny limit czytania ('+book.reset+').';
  if(book?.type==='unlock')return 'Poznano technikę „'+book.name+'”. Jest zablokowana, czytaj Księgi rozwoju.';
  if(book)return (book.success?'Udane czytanie':'Nieudane czytanie, postęp bez zmian')+': '+book.name+' '+book.successes+'/10.'+(book.unlocked?' Technika odblokowana!':'');
  if(receipt.title)return 'Odblokowano tytuł „'+receipt.title+'”. Wybierzesz go w Postać → Ustawienia.';
+ if(receipt.effect?.forgot)return 'Wyniesienie zapomniane. Starszy Kai może wynieść technikę na nowo.';
  if(receipt.effect?.color==='red')return 'Czerwona fasolka: HP '+displayNumber(Math.round(receipt.effect.hp))+' / '+displayNumber(Math.round(receipt.effect.maxHp))+'.';
  if(receipt.effect?.color==='blue')return 'Niebieska fasolka: KI '+displayNumber(Math.round(receipt.effect.ki))+' / '+displayNumber(Math.round(receipt.effect.maxKi))+'.';
+ if(receipt.requested)return openedNote(receipt)+' '+openReceiptMessage({rewards:receipt.rewards},{},items);
  if(openMessages[row.definition_id])return openMessages[row.definition_id];
  if(receipt.effect?.end)return (row.definition?.name??'Bonus')+': aktywne do '+new Date(receipt.effect.end).toLocaleString('pl-PL',{dateStyle:'short',timeStyle:'short'})+'.';
  if(receipt.effect?.end)return 'Włączono '+row.definition.name+' do '+new Date(receipt.effect.end).toLocaleString('pl-PL')+'.';
  if(receipt.effect)return 'Użyto: '+(row.definition?.name??row.definition_id)+'.';
- const names=new Map((view?.inventory?.items??[]).map(i=>[i.definition_id,i.definition?.name??i.definition_id]));
+ const names=new Map(items.map(i=>[i.definition_id,i.definition?.name??i.definition_id]));
  const rewards=receipt.rewards??[];
  return rewards.length?'Zdobyto '+rewards.map(r=>(names.get(r.definitionId)??r.definitionId)+' ×'+r.quantity).join(', ')+'.':'Skrzynia była pusta.';
 }
-const openSelectedItem=command(()=>openInventoryItem($('item').value));
-$('openItem').onclick=()=>{const row=view?.inventory?.items.find(i=>i.id===$('item').value);if(row?.definition_id===boxId)useBox(row);else void openSelectedItem();};
+// Okno z grafikami tego, co wypadło.
+function showOpenedItems(receipt,items){
+ $('openedSummary').textContent=openedNote(receipt);
+ $('openedItems').replaceChildren(...receipt.rewards.map(reward=>{
+  const row=items.find(i=>i.definition_id===reward.definitionId),figure=document.createElement('figure'),caption=document.createElement('figcaption');
+  const tile=lootTile({definitionId:reward.definitionId,quantity:reward.quantity,qualityId:row?.quality_id},{known:row?.definition});
+  if(row?.definition)bindTooltip(tile,row,tooltipContext);
+  caption.textContent=(row?.definition?.name??reward.definitionId)+' ×'+reward.quantity;
+  figure.append(tile,caption);return figure;
+ }));
+ $('openedDialog').showModal();
+}
+async function openRow(row,quantity=1){
+ let opened;
+ await inventoryAction(async()=>opened=await openInventoryItem(row.id,quantity),result=>openReceiptMessage(result?.receipt,row,result?.items));
+ if(opened?.receipt?.rewards?.length)showOpenedItems(opened.receipt,opened.items);
+}
+$('openItem').onclick=()=>{const row=view?.inventory?.items.find(i=>i.id===$('item').value);if(row?.definition_id===boxId)useBox(row);else if(row)void openRow(row);};
 $('equip').onclick=command(()=>api.equip(id(),$('item').value,$('set').value,$('slot').value));
 $('unequip').onclick=command(()=>api.unequip(id(),$('set').value,$('slot').value));
 let previewSerial=0;

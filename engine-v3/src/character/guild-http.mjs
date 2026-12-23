@@ -12,6 +12,11 @@ import {updateGuildText} from './guild-notes.mjs';
 import {createGuild} from './guild-create.mjs';
 import {guildBonuses} from './guild-bonuses.mjs';
 const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/guild(?:\/(members|planet|notes|invites|economy|activity|group|presence|teleport|hq|training))?$/i;
+// Fragi: wygrane ataki i wygrane obrony na mapie od północy czasu polskiego. Dwa liczenia zamiast OR, żeby każde szło własnym indeksem.
+export function fragsTodaySql(member,now='now()'){
+ const count=(side,outcome)=>`(SELECT count(*) FROM pvp_map_fights f WHERE f.${side}=${member} AND f.outcome='${outcome}' AND f.created_at>=date_trunc('day',${now} AT TIME ZONE 'Europe/Warsaw') AT TIME ZONE 'Europe/Warsaw')`;
+ return '('+count('attacker_id','win')+'+'+count('defender_id','loss')+')::int';
+}
 export function guildHandler(auth,pool){
  return async(req,path)=>{
   const match=pattern.exec(path);if(!match)return null;
@@ -85,7 +90,7 @@ export function guildHandler(auth,pool){
   }
   if(resource){
    if(!row.guild_id)return {status:200,body:{members:[]}};
-   const {rows:members}=await pool.query('SELECT c.id,c.name,c.level,c.race_id,m.permissions,(SELECT COALESCE(sum(d.amount),0)::text FROM guild_deposit_ledger d WHERE d.guild_id=m.guild_id AND d.character_id=c.id AND d.currency=\'zeni\') AS contributed_zeni,(SELECT COALESCE(sum(d.amount),0)::text FROM guild_deposit_ledger d WHERE d.guild_id=m.guild_id AND d.character_id=c.id AND d.currency=\'exp\') AS contributed_exp,(SELECT sha256 FROM character_avatars v WHERE v.character_id=c.id) AS avatar,(SELECT count(*)::int FROM pvp_map_fights f WHERE ((f.attacker_id=c.id AND f.outcome=\'win\') OR (f.defender_id=c.id AND f.outcome=\'loss\')) AND (f.created_at AT TIME ZONE \'Europe/Warsaw\')::date=(now() AT TIME ZONE \'Europe/Warsaw\')::date) AS frags_today,CASE WHEN (SELECT banned_at FROM accounts a WHERE a.id=c.account_id) IS NOT NULL THEN \'ban\' WHEN c.last_seen_at>now()-interval \'90 seconds\' THEN \'online\' WHEN c.last_seen_at<now()-interval \'7 days\' THEN \'away\' ELSE \'offline\' END AS status FROM guild_members m JOIN characters c ON c.id=m.character_id WHERE m.guild_id=$1 AND EXISTS (SELECT 1 FROM guild_members own JOIN characters owner ON owner.id=own.character_id WHERE own.guild_id=m.guild_id AND owner.id=$2 AND owner.account_id=$3) ORDER BY c.level DESC,c.experience DESC,lower(c.name),c.id',[row.guild_id,id,account.id]);
+   const {rows:members}=await pool.query('SELECT c.id,c.name,c.level,c.race_id,m.permissions,(SELECT COALESCE(sum(d.amount),0)::text FROM guild_deposit_ledger d WHERE d.guild_id=m.guild_id AND d.character_id=c.id AND d.currency=\'zeni\') AS contributed_zeni,(SELECT COALESCE(sum(d.amount),0)::text FROM guild_deposit_ledger d WHERE d.guild_id=m.guild_id AND d.character_id=c.id AND d.currency=\'exp\') AS contributed_exp,(SELECT sha256 FROM character_avatars v WHERE v.character_id=c.id) AS avatar,'+fragsTodaySql('c.id')+' AS frags_today,CASE WHEN (SELECT banned_at FROM accounts a WHERE a.id=c.account_id) IS NOT NULL THEN \'ban\' WHEN c.last_seen_at>now()-interval \'90 seconds\' THEN \'online\' WHEN c.last_seen_at<now()-interval \'7 days\' THEN \'away\' ELSE \'offline\' END AS status FROM guild_members m JOIN characters c ON c.id=m.character_id WHERE m.guild_id=$1 AND EXISTS (SELECT 1 FROM guild_members own JOIN characters owner ON owner.id=own.character_id WHERE own.guild_id=m.guild_id AND owner.id=$2 AND owner.account_id=$3) ORDER BY c.level DESC,c.experience DESC,lower(c.name),c.id',[row.guild_id,id,account.id]);
    return {status:200,body:{members}};
   }
   const rules=await loadGuildRules(pool);

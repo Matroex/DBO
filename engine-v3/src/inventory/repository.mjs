@@ -63,16 +63,31 @@ export async function grantItem(c,{characterId,revisionId,definitionId,qualityId
  result.sort((a,b)=>a.bag_slot-b.bag_slot);
  return result;
 }
-// „Zniszcz” z menu przedmiotu w głównej wersji: usuwa jedną sztukę stosu z plecaka (nie z wyposażenia).
-export async function destroyBagItem(c,{characterId,itemId}){
+// Wiersze stosu z pola, na którym leży wskazany przedmiot (ilość w polu to ich suma); on sam pierwszy.
+export async function stackRows(c,characterId,itemId){
+ const {rows}=await c.query('SELECT id,definition_id,quality_id,upgrade_level,quantity,attributes FROM inventory_items WHERE character_id=$1 AND bag_slot=(SELECT bag_slot FROM inventory_items WHERE id=$2 AND character_id=$1) ORDER BY id<>$2,id FOR UPDATE',[characterId,itemId]);
+ if(!rows.length)throw Error('Item not in bag');
+ return rows.filter(row=>stackKey(row)===stackKey(rows[0]));
+}
+export const stackTotal=rows=>rows.reduce((sum,row)=>sum+BigInt(row.quantity),0n);
+// „Zniszcz” z menu przedmiotu: domyślnie jedna sztuka stosu z plecaka (nie z wyposażenia).
+// expected to stos widziany przez gracza: drugie, równoległe kliknięcie widzi już inny i nic nie niszczy.
+export async function destroyBagItem(c,{characterId,itemId,quantity=1,expected}){
  await lockCharacter(c,characterId);
- const {rows:[item]}=await c.query('SELECT quantity,definition_id,attributes FROM inventory_items WHERE id=$1 AND character_id=$2 AND bag_slot IS NOT NULL FOR UPDATE',[itemId,characterId]);
- if(!item)throw Error('Item not in bag');
+ const rows=await stackRows(c,characterId,itemId),[item]=rows;
  // Kapsuła CC jest przypisana do postaci, która ją zapłaciła.
  if(item.definition_id===capsuleItemId||item.definition_id==='kolekcjoner-gwiazd'||item.definition_id===boxItemId)throw Error('Item is bound');
- if(BigInt(item.quantity)===1n)await c.query('DELETE FROM inventory_items WHERE id=$1',[itemId]);
- else await c.query('UPDATE inventory_items SET quantity=quantity-1 WHERE id=$1',[itemId]);
- return item;
+ const total=stackTotal(rows);
+ if(expected!==undefined&&BigInt(expected)!==total)throw Error('stack_changed');
+ let left=BigInt(quantity);
+ if(left<1n||left>total)throw Error('not_enough_items');
+ for(const row of rows){
+  if(!left)break;
+  const has=BigInt(row.quantity),take=left<has?left:has;left-=take;
+  if(take===has)await c.query('DELETE FROM inventory_items WHERE id=$1',[row.id]);
+  else await c.query('UPDATE inventory_items SET quantity=$2 WHERE id=$1',[row.id,(has-take).toString()]);
+ }
+ return {...item,destroyed:Number(quantity)};
 }
 // Stos jak w głównej wersji: identyczne sztuki (przedmiot, jakość, ulepszenie, bonusy) dzielą jedno pole.
 export const stackKey=row=>JSON.stringify([row.definition_id,row.quality_id,row.upgrade_level,row.attributes??{}]);

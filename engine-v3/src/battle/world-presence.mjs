@@ -31,7 +31,7 @@ export async function tileRegistry(c,{accountId,self,shared=fresh}){
    WHERE l.map_id=$1 AND floor(l.position_x/32)=$2 AND floor(l.position_y/32)=$3 AND h.deleted_at IS NULL AND (l.map_id<>'kwatera' OR tm.guild_id=$5::uuid)
    ORDER BY online DESC,h.name LIMIT 51`,[self.map_id,tileX,tileY,PRESENCE_TTL_SECONDS,guildOnly])).rows);
  const wars=mine?.guild_id?await shared('wars',async()=>new Set((await c.query("SELECT guild_a,guild_b FROM guild_wars WHERE status='active' AND ends_at>clock_timestamp()")).rows.map(w=>pair(w.guild_a,w.guild_b)))):null;
- const {rows:fights}=await c.query("SELECT DISTINCT ON (defender_id) defender_id,outcome,extract(epoch FROM clock_timestamp()-created_at)::float AS age FROM pvp_map_fights WHERE attacker_id=$1 AND created_at>clock_timestamp()-interval '1 hour' ORDER BY defender_id,created_at DESC",[self.id]);
+ const {rows:fights}=await c.query("SELECT DISTINCT ON (defender_id) defender_id,outcome,extract(epoch FROM clock_timestamp()-created_at)::float AS age FROM pvp_map_fights WHERE attacker_id=$1 AND created_at>now()-interval '1 hour' ORDER BY defender_id,created_at DESC",[self.id]);
  const last=new Map(fights.map(f=>[f.defender_id,f]));
  const registry=standing.filter(e=>e.id!==self.id).slice(0,50).map(e=>{
   const war=Boolean(wars&&e.guild_id&&e.guild_id!==mine.guild_id&&wars.has(pair(mine.guild_id,e.guild_id))),fight=last.get(e.id);
