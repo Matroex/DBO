@@ -1,0 +1,94 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {canPlaceCombatMove} from '../src/client/combat-placement.mjs';
+import {K,curve,curveEquipment,loadEngines,loadFighter,duelPair,duel,worldFight,proposal,builds,races,buildEquipment,characterState,skillRanks,memoryClient} from './balance-sim.mjs';
+
+const content=JSON.parse(await readFile(new URL('./balance-content.json',import.meta.url),'utf8'));
+const rule=id=>content.find(d=>d.kind==='combat_rules'&&d.id===id).data;
+
+test('krzywa: premia +200% i redukcja 200% znoszą się dokładnie',()=>{
+ assert.ok(Math.abs(3*(1-curve(200)/100)-1)<1e-12);
+ assert.equal(curve(K),50);
+ const [a,b,sum]=curveEquipment([{enemyStatsReductionPct:150},{enemyStatsReductionPct:50,hp:10}]);
+ assert.deepEqual([a,b],[{},{hp:10}]);
+ assert.equal(sum.enemyStrengthReductionPct,curve(200));
+});
+
+test('symulator woła prawdziwe walki, a to samo ziarno daje ten sam wynik',async()=>{
+ // loadEngines rzuca błąd, gdy któryś fragment kodu gry pod krzywą się zmienił.
+ const engines=await loadEngines(K,proposal.engine);
+ const a=await loadFighter('wszystko','saiyan',500),b=await loadFighter('atak','majin',500);
+ const fight=()=>duel(engines.today,duelPair(a,b),7);
+ assert.deepEqual(fight(),fight());
+ // Dziś suma redukcji statystyk przekracza 100%, więc przeciwnik walczy bez ataku.
+ assert.ok(duelPair(a,b).player.enemyStatsReductionPct>=100);
+ const after=duelPair(a,b,{after:true});
+ assert.ok(after.player.enemyStatsReductionPct<100);
+ assert.equal(duelPair(a,b,{tune:{hp:3}}).player.fighter.hp,3*duelPair(a,b).player.fighter.hp);
+ // Krzywa obrażeń tury: nikt nie ginie przed piątą rundą.
+ assert.ok(duel(engines.after,after,7,proposal.tune).rounds>=5);
+ assert.deepEqual(await worldFight(engines.today,b,'forestedge:boss',3),await worldFight(engines.today,b,'forestedge:boss',3));
+});
+
+test('PvM: przedmioty PvM są założone i zmieniają atak, HP i obronę',async()=>{
+ const full=await loadFighter('atak','saiyan',500);
+ const {loadPlayerSnapshot}=await import('../src/battle/player-snapshot.mjs');
+ const state=characterState('atak','saiyan',500,{pvm:true});
+ assert.ok(state.worn.filter(i=>i.equipment_slot.startsWith('main:')).length>5);
+ const snap=worn=>loadPlayerSnapshot(memoryClient({...state,worn}),state.id,'balance{}',{mode:'pvm'});
+ const geared=await snap(state.worn),bare=await snap(state.worn.filter(i=>i.equipment_slot==='main:energia'));
+ assert.ok(geared.attack.min>bare.attack.min*1.2);
+ assert.ok(geared.equipment.length>bare.equipment.length);
+ assert.ok(full.snapshot.equipment.length>5);
+});
+
+test('mnożnik przedmiotów zmienia też statystyki bazowe, po wczytaniu bez mnożnika',async()=>{
+ const plain=await loadFighter('wytrzymalosc','majin',500);
+ const items={maxHpPct:3,defensePct:3};
+ const boosted=await loadFighter('wytrzymalosc','majin',500,{items});
+ // Sama baza: zwoje zerujemy mnożnikiem 1, więc porównujemy przedmiot bez zwojów.
+ const base=f=>f.snapshot.equipment.reduce((n,i)=>n+(Number(i.maxHpPct)||0)-[...i.planBonuses??[],...i.lostBonuses??[]].reduce((m,[k,v])=>m+(k==='maxHpPct'?v:0),0),0);
+ assert.ok(base(boosted)>base(plain));
+});
+
+test('po zmianie krzywa obejmuje ogłuszenie, a krwawienia nie',async()=>{
+ const engines=await loadEngines(K);
+ const a=await loadFighter('atak','saiyan',500);
+ const events=engine=>{
+  const pair=duelPair(a,a);
+  pair.player.moves=pair.enemy.moves=[];
+  for(const {fighter} of Object.values(pair))Object.assign(fighter,{hp:1e12,stunChancePct:100,bleedChancePct:100,stunResistancePct:0,bleedResistance:0,angelDodgePct:0});
+  // Los zawsze 0,6: szansa 100% trafia, a po krzywej (50%) już nie.
+  return engine.simulateDuel(rule('hit'),rule('techniques'),{maxRounds:1},pair.player,pair.enemy,'pvp',()=>.6).log.flatMap(t=>t.events.map(e=>e.kind));
+ };
+ assert.ok(events(engines.today).includes('stun'));
+ assert.ok(!events(engines.after).includes('stun'));
+ assert.ok(events(engines.after).includes('bleed'));
+});
+
+test('buildy: komplet zwojów, 6 bonusów na energię, dozwolone umiejętności i układ walki',async()=>{
+ for(const id of Object.keys(builds).filter(id=>id!=='czyste'))for(const race of Object.keys(races)){
+  const worn=buildEquipment(id,race,500);
+  for(const item of worn.filter(i=>i.attributes.plans))assert.deepEqual([item.attributes.plans.length,item.attributes.lost.length],[4,3],id+' '+item.equipment_slot);
+  for(const energy of Object.values(worn.at(-1).attributes.wheel))assert.equal(energy.bonuses.length,6);
+  for(const level of [100,500])assert.ok(Object.values(skillRanks(id,level)).reduce((a,b)=>a+b)<=level/5);
+ }
+ const ranks=skillRanks('atak',100);
+ assert.ok(ranks.medytacja&&ranks.ogluszenie&&ranks.kowalstwo&&ranks.ki);
+ const fighter=await loadFighter('atak','saiyan',500);
+ const moves=fighter.moves.map(m=>m.kind==='technique'||m.kind==='transformation'?'tech:'+m.id:null);
+ const techniques=fighter.moves.filter(m=>m.id).map(m=>({id:m.id,cooldownRounds:m.cooldownRounds}));
+ assert.ok(moves.every((m,i)=>canPlaceCombatMove(moves,i,m,techniques)));
+});
+
+test('formy z pulą bonusów mają w PvM mnożnik statystyk z rozdanej puli',async()=>{
+ const {loadPlayerSnapshot}=await import('../src/battle/player-snapshot.mjs');
+ for(const [build,race] of [['atak','nameczanin'],['unik','saiyan']]){
+  const state=characterState(build,race,500,{pvm:true});
+  const snap=bonuses=>loadPlayerSnapshot(memoryClient({...state,transformation:{...state.transformation,bonuses}}),state.id,'balance{}',{mode:'pvm'});
+  const full=await snap(state.transformation.bonuses),empty=await snap(null);
+  assert.equal(full.formPool.stats,60);
+  assert.ok(full.attributes.strength>empty.attributes.strength*30);
+ }
+});
