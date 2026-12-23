@@ -89,9 +89,9 @@ test('krwawienie: % zadanych obrażeń na początku tur ofiary',()=>{
 
 test('tarcza: pochłania obrażenia i wygasa po N turach właściciela',()=>{
  let a=turn(fighter(),fighter(),tech({shield:{pct:15}},{baseDamage:0})).actor;
- const x=turn(fighter(),a,normal,1);assert.equal(x.target.hp,1000);assert.equal(x.target.shield,50);
- a=turn(x.target,fighter(),normal,2).actor;assert.equal(a.shield,50);
- assert.equal(turn(a,fighter(),normal,3).actor.shield,0);
+ const x=turn(fighter(),a,normal,1);assert.equal(x.target.hp,1000);assert.equal(x.target.techShield,50);
+ a=turn(x.target,fighter(),normal,2).actor;assert.equal(a.techShield,50);
+ assert.equal(turn(a,fighter(),normal,3).actor.techShield,0);
 });
 
 test('redukcja obrażeń: przez N tur właściciela',()=>{
@@ -149,7 +149,7 @@ test('przemiana PvP: efekty działają tylko dopóki trwa przemiana',()=>{
 
 test('włączenie przemiany nie kasuje tarczy z techniki, a kumulacja przemiany wraca po kumulacji z techniki',()=>{
  const kaioken={kind:'transformation',id:'k',costKi:0,costHpPct:0,damagePct:0,durationTurns:2,cooldownRounds:12,backlash:1};
- assert.equal(turn(fighter({shield:50,shieldTurns:3}),fighter(),kaioken,1,'pvp',()=>.9).actor.shield,50);
+ assert.equal(turn(fighter({techShield:50,techShieldTurns:3}),fighter(),kaioken,1,'pvp',()=>.9).actor.techShield,50);
  let a=fighter({passive:{counter:{rounds:5,returnPct:100}},counter:{turns:1,pct:100,stored:0}});
  a=turn(a,fighter(),normal,2).actor;
  assert.equal(a.counter.every,5);
@@ -168,7 +168,7 @@ const fieldOf=data=>{try{validateTechniqueDefinition(data,data.id);return null;}
 test('walidacja: każdy efekt z domyślnymi wartościami przechodzi, błąd wskazuje pole',()=>{
  for(const passive of [false,true])for(const {id} of effectList(passive)){
   const effects={[id]:effectDefaults(id,passive)};
-  const form={costKi:1,costHpPct:1,statMultiplier:2,damagePct:1,durationMinutes:1,durationRounds:1,cooldownRounds:1,backlashMultiplier:1,effects,pvmEffects:effects};
+  const form={costKi:1,costHpPct:1,statMultiplier:2,damagePct:1,durationMinutes:1,durationRounds:3,cooldownRounds:1,backlashMultiplier:1,effects,pvmEffects:effects};
   const data=passive?{id:'f',name:'F',cost:0,baseDamage:0,kind:'transformation',formId:'kaioken',levels:five(()=>form)}:definition(effects);
   assert.equal(fieldOf(data),null,id);
   assert.equal(describeEffects(effects).length,1);
@@ -197,4 +197,48 @@ test('układ: zbieranie ma własne odnowienie, nigdy dwa pod rząd; bez efektu r
  assert.equal(canPlaceCombatMove(moves,1,'gather:genki',owned(0)),false);
  assert.equal(canPlaceCombatMove(moves,1,'tech:genki',owned(4)),true);
  assert.deepEqual(dropLockedTechniques(['gather:genki','tech:genki'],[{id:'genki'}]),[null,'tech:genki']);
+});
+
+test('seria ciosów: ogłuszenie, krwawienie i zniszczenie losują się raz na atak',()=>{
+ const rolls=over=>{let n=0;turn(fighter({passive:{series:{shots:5}},...over}),fighter(),normal,1,'pvp',()=>{n++;return .99;});return n;};
+ const chances={stunChancePct:50,bleedChancePct:50,destructionPct:50};
+ assert.equal(rolls(chances)-rolls({}),3);
+ const x=turn(fighter({passive:{series:{shots:5}},...chances}),fighter(),normal,1,'pvp');
+ for(const kind of ['stun','bleed','destruction'])assert.equal(kinds(x).filter(k=>k===kind).length,1,kind);
+});
+
+test('naładowany strzał nie przejmuje krytyka kiStrike z tej tury',()=>{
+ const charged=turn(fighter(),fighter({hp:1e6}),tech({charge:{turns:1}}),1);
+ const shot=turn(charged.actor,charged.target,{kind:'kiStrike',rank:100},2,'pvm',()=>.99);
+ assert.deepEqual([shot.events[0].damage,shot.events[0].critical],[200,false]);
+});
+
+test('krwawienie przemiany nie nadpisuje mocniejszego z techniki',()=>{
+ const x=turn(fighter({passive:{bleed:{damagePct:5,rounds:5}}}),fighter(),tech({bleed:{damagePct:50}}));
+ assert.deepEqual([x.target.bleedDamage,x.target.bleedTurns],[100,2]);
+});
+
+test('PvP: ochrona zatrzymuje oddanie skumulowanych obrażeń, tarcza i krwawienie działają',()=>{
+ const counter={counter:{turns:1,pct:100,stored:300}};
+ assert.equal(turn(fighter(counter),fighter({protectedUntil:2}),normal,2,'pvp',()=>.9).events[0].damage,0);
+ assert.equal(turn(fighter(counter),fighter(),normal,2,'pvp',()=>.9).events[0].damage,300);
+ const x=turn(fighter(),fighter({techShield:50}),tech({bleed:{damagePct:10},stun:{chancePct:100}}),1,'pvp');
+ assert.equal(x.target.hp,850);assert.equal(x.target.bleedDamage,15);assert.equal(x.target.stunTurns,2);
+});
+
+test('tarcza z techniki nie kasuje stałej tarczy przemiany PvM',()=>{
+ let a=turn(fighter({shield:400}),fighter(),tech({shield:{pct:10}},{baseDamage:0,durationRounds:1})).actor;
+ assert.deepEqual([a.shield,a.techShield],[400,100]);
+ a=turn(fighter({attack:150}),a).target;
+ assert.deepEqual([a.shield,a.techShield],[350,0]);
+ assert.equal(turn(a,fighter(),normal,2).actor.shield,350);
+});
+
+test('walidacja: obrażenia 0 tylko z efektami wspierającymi, kumulacja PvP nie dłuższa niż przemiana',()=>{
+ for(const id of ['charge','gather','pierce','execute','lifesteal','bleed'])
+  assert.equal(fieldOf({...definition({}),levels:five(()=>({...activeDefaults(),baseDamage:0,effects:{[id]:effectDefaults(id,false)}}))}),'levels.0.baseDamage',id);
+ assert.equal(fieldOf({...definition({}),levels:five(()=>({...activeDefaults(),baseDamage:0,effects:{stun:{chancePct:5}}}))}),null);
+ const form=rounds=>({costKi:1,costHpPct:1,statMultiplier:2,damagePct:1,durationMinutes:1,durationRounds:3,cooldownRounds:1,backlashMultiplier:1,effects:{counter:{rounds,returnPct:100}},pvmEffects:{counter:{rounds:9,returnPct:100}}});
+ const data=rounds=>({id:'f',name:'F',cost:0,baseDamage:0,kind:'transformation',formId:'kaioken',levels:five(()=>form(rounds))});
+ assert.equal(fieldOf(data(3)),null);assert.equal(fieldOf(data(4)),'levels.0.effects.counter.rounds');
 });

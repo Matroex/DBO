@@ -30,7 +30,8 @@ export interface Fighter {
  maxHp?:number;maxKi?:number;
  passive?:Effects|undefined;buffEffects?:Effects|undefined;
  regenHp?:Timed|undefined;regenKi?:Timed|undefined;reduce?:Timed|undefined;evade?:Timed|undefined;weaken?:Timed|undefined;
- shield?:number|undefined;shieldTurns?:number|undefined;
+ shield?:number|undefined;shieldTurns?:number|undefined; // przemiana (w PvM bez końca)
+ techShield?:number|undefined;techShieldTurns?:number|undefined;
  counter?:{turns:number;pct:number;stored:number;every?:number|undefined}|undefined;
  charge?:{turns:number;move:TechniqueMove}|undefined;
  gathered?:Record<string,number>;
@@ -59,8 +60,10 @@ export function startEffects(f:Fighter,fx:Effects|undefined,turns?:number):Fight
 function hurt(f:Fighter,amount:number){
  const reduction=f.reduce&&f.reduce.turns>0?f.reduce.pct:0,passive=passiveOf(f)?.guard?.pct??0;
  let damage=amount*(1-reduction/100)*(1-passive/100);
- const absorbed=Math.min(f.shield??0,damage);
- if(absorbed>0){f.shield=(f.shield??0)-absorbed;damage-=absorbed;}
+ for(const pool of ['techShield','shield'] as const){
+  const absorbed=Math.min(f[pool]??0,damage);
+  if(absorbed>0){f[pool]=(f[pool]??0)-absorbed;damage-=absorbed;}
+ }
  damage=Math.min(f.hp,damage);f.hp-=damage;
  if(f.counter)f.counter={...f.counter,stored:f.counter.stored+damage};
  return damage;
@@ -84,6 +87,7 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  heal('hp',share(a.maxHp,mine?.regenHp?.pct));heal('ki',share(a.maxKi,mine?.regenKi?.pct));
  a.regenHp=tick(a.regenHp);a.regenKi=tick(a.regenKi);
  if(a.shieldTurns&&--a.shieldTurns===0)a.shield=0;
+ if(a.techShieldTurns&&--a.techShieldTurns===0)a.techShield=0;
  a.reduce=tick(a.reduce);a.evade=tick(a.evade);
  if(a.counter?.every&&!mine?.counter)a.counter=undefined;
  if(a.counter){
@@ -91,7 +95,7 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
   if(turns>0)a.counter={...a.counter,turns};
   else{
    const {stored,pct,every}=a.counter;a.counter=every?{turns:every,every,pct,stored:0}:undefined;
-   if(stored>0){events.push({kind:'technique',counter:true,damage:hurt(d,stored*pct/100)});if(d.hp<=0)return finish();}
+   if(stored>0){events.push({kind:'technique',counter:true,damage:mode==='pvp'&&(d.protectedUntil??0)>=round?0:hurt(d,stored*pct/100)});if(d.hp<=0)return finish();}
   }
  }
  // Kumulacja z techniki chwilowo zastępuje kumulację przemiany.
@@ -135,7 +139,7 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  if(tech&&a.gathered?.[tech.id])a.gathered={...a.gathered,[tech.id]:0};
  if(fx?.regenHp)a.regenHp={pct:fx.regenHp.pct,turns:duration};
  if(fx?.regenKi)a.regenKi={pct:fx.regenKi.pct,turns:duration};
- if(fx?.shield){a.shield=share(a.maxHp??a.hp,fx.shield.pct);a.shieldTurns=duration;events.push({kind:'shield',amount:a.shield});}
+ if(fx?.shield){a.techShield=share(a.maxHp??a.hp,fx.shield.pct);a.techShieldTurns=duration;events.push({kind:'shield',amount:a.techShield});}
  if(fx?.guard){a.reduce={pct:fx.guard.pct,turns:duration};events.push({kind:'damageReduction'});}
  if(fx?.dodge){a.evade={pct:fx.dodge.chancePct,turns:duration};events.push({kind:'evasion'});}
  if(fx?.counter){a.counter={turns:duration,pct:fx.counter.returnPct,stored:0};events.push({kind:'accumulate'});}
@@ -160,24 +164,27 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  }
  if(roll(Math.max(d.evade&&d.evade.turns>0?d.evade.pct:0,theirs?.dodge?.chancePct??0))){events.push({kind:'dodge'});continue;}
  if(shot&&support){shotLanded=true;continue;}
+ // Seria to jeden atak: ogłuszenie, krwawienie i zniszczenie losują się po niej raz.
+ let attackDamage=0;
+ const destroy=()=>{if(mode==='pvp'&&d.hp>0&&!d.frozen&&!d.destroyed&&roll(a.destructionPct??0)){d.destroyed=true;events.push({kind:'destruction'});}};
  for(const factor of factors){
  if(d.hp<=0)break;
  const result=resolveHit(r,{...(shot?a.technique:a.normal),attack:attack*factor,
   bypassPct:mode==='pvp'?a.criticalAttackPct??0:0,
-  firstDefensePct:mode==='pvp'&&!d.firstHitTaken?d.criticalDefensePct??0:0,armor:d.armor*(1-pierce/100),attackerSpeed:a.speed,defenderSpeed:d.speed,technique:!!shot,intelligenceReduction:shot?Math.max(0,intelligenceReduction(t,d.intelligence,a.intelligence)-(mode==='pvp'?(a.kiPiercePct??0)/100:0)):0,guardReduction:d.guardTurns>0?d.guardReduction:0,forcedCriticalMultiplier:!basicExtra&&move.kind==='kiStrike'&&move.rank>0?active.kiStrikeBasePct/100+(move.rank-1)*active.kiStrikePerRankPct/100:0},random);
+  firstDefensePct:mode==='pvp'&&!d.firstHitTaken?d.criticalDefensePct??0:0,armor:d.armor*(1-pierce/100),attackerSpeed:a.speed,defenderSpeed:d.speed,technique:!!shot,intelligenceReduction:shot?Math.max(0,intelligenceReduction(t,d.intelligence,a.intelligence)-(mode==='pvp'?(a.kiPiercePct??0)/100:0)):0,guardReduction:d.guardTurns>0?d.guardReduction:0,forcedCriticalMultiplier:!shot&&!basicExtra&&move.kind==='kiStrike'&&move.rank>0?active.kiStrikeBasePct/100+(move.rank-1)*active.kiStrikePerRankPct/100:0},random);
  if(result.dodged){events.push({kind:'dodge'});continue;}
  if(mode==='pvp'&&d.criticalDefensePct)d.firstHitTaken=true;
  const damage=hurt(d,result.damage*(mode==='pvp'&&a.destroyed ? 0.9:1));events.push({kind:shot?'technique':'hit',damage,critical:result.critical});
- landed=true;dealt+=damage;if(shot){shotLanded=true;shotDealt+=damage;}
- if(mode==='pvp'&&damage>0&&d.hp>0&&!d.frozen&&!d.destroyed&&roll(a.destructionPct??0)){
-  d.destroyed=true;events.push({kind:'destruction'});
+ landed=true;dealt+=damage;attackDamage+=damage;
+ // Pociski techniki losują zniszczenie osobno, jak przed [40b].
+ if(shot){shotLanded=true;shotDealt+=damage;if(damage>0)destroy();}
  }
- if(!shot&&damage>0&&d.hp>0){
+ if(!shot&&attackDamage>0&&d.hp>0){
+ destroy();
  const stun=!basicExtra&&move.kind==='stun'&&move.rank>0?move.rank*active.stunPerRankPct+a.stunChancePct:mode==='pvp'?a.stunChancePct:0;
  if(stun>0&&roll(stunChance(stun,d.stunResistancePct))){d.stunTurns=active.stunRounds;events.push({kind:'stun'});}
  const bleed=(!basicExtra&&move.kind==='bleed'?move.rank*active.bleedPerRankPct:0)+(mode==='pvp'?a.bleedChancePct??0:0);
- if(roll(mode==='pvp'?stunChance(bleed,d.bleedResistance??0):bleed)){d.bleedTurns=active.bleedRounds;d.bleedDamage=damage*active.bleedDamagePct/100;events.push({kind:'bleed'});}
- }
+ if(roll(mode==='pvp'?stunChance(bleed,d.bleedResistance??0):bleed)){d.bleedTurns=active.bleedRounds;d.bleedDamage=attackDamage*active.bleedDamagePct/100;events.push({kind:'bleed'});}
  }
  }
  // Efekty po ciosach: z techniki (czas z jej poziomu) i z włączonej przemiany (czas z efektu).
@@ -189,7 +196,10 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
   }
   if(d.hp<=0)return;
   if(e.stun&&roll(stunChance(e.stun.chancePct,d.stunResistancePct))){d.stunTurns=Math.max(d.stunTurns,e.stun.rounds??rounds);events.push({kind:'stun'});}
-  if(e.bleed&&damage>0){d.bleedTurns=e.bleed.rounds??rounds;d.bleedDamage=damage*e.bleed.damagePct/100;events.push({kind:'bleed'});}
+  if(e.bleed&&damage>0){
+   const perTurn=damage*e.bleed.damagePct/100;
+   if(!(d.bleedTurns>0&&d.bleedDamage>perTurn)){d.bleedTurns=e.bleed.rounds??rounds;d.bleedDamage=perTurn;events.push({kind:'bleed'});}
+  }
   if(e.candy&&(e.candy.chancePct===undefined||roll(e.candy.chancePct))){d.stunTurns=Math.max(d.stunTurns,1);d.weaken={pct:e.candy.weakenPct,turns:e.candy.rounds??rounds};events.push({kind:'candy'});}
  };
  if(fx&&shotLanded)onHit(fx,duration,shotDealt);

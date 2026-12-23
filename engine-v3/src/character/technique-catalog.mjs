@@ -38,10 +38,16 @@ function validateEffects(effects,at,level,passive){
  }
 }
 const effectKeys={effects:true,pvmEffects:true};
+// Efekty, które zmieniają cios: przy obrażeniach 0 technika nie robiłaby nic.
+const hitEffects=['charge','gather','pierce','execute','lifesteal','bleed'];
 function validateLevels(levels,fields,optional,effects){
  const result=validateValues(levels,fields,optional,Object.keys(effects));
  for(const [name,passive] of Object.entries(effects))result.forEach((l,i)=>{
   if(l[name]!==undefined)validateEffects(l[name],'levels.'+i+'.'+name,i+1,passive);
+  const hitEffect=l.baseDamage===0&&hitEffects.find(id=>l[name]?.[id]);
+  if(hitEffect)invalidTechnique('levels.'+i+'.baseDamage','Poziom '+(i+1)+': efekt „'+effectList(passive).find(e=>e.id===hitEffect)?.label+'” wymaga obrażeń większych niż 0.');
+  // W PvP kumulacja dłuższa niż przemiana nigdy by nie oddała obrażeń.
+  if(name==='effects'&&l[name]?.counter?.rounds>l.durationRounds)invalidTechnique('levels.'+i+'.effects.counter.rounds','Poziom '+(i+1)+': kumulacja nie może trwać dłużej niż przemiana ('+l.durationRounds+' tur).');
   // Te same efekty na każdym poziomie, różnią się tylko wartości.
   if(Object.keys(l[name]??{}).sort().join()!==Object.keys(result[0][name]??{}).sort().join())invalidTechnique('levels.'+i+'.'+name,'Poziom '+(i+1)+': efekty muszą być te same na każdym poziomie.');
  });

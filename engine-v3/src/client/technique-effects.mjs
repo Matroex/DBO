@@ -7,7 +7,7 @@
 const turns=['Czas (tury)',1,21,true,3];
 /** @type {Readonly<Record<string,EffectDef>>} */
 export const effectDefs=Object.freeze({
- charge:{label:'Ładowanie',hint:'Ładuje się samo przez N tur, potem strzela.',activeOnly:true,fields:{turns:['Tury ładowania',1,20,true,3]}},
+ charge:{label:'Ładowanie',hint:'Ładuje się samo przez N tur, potem strzela zamiast ruchu z tej tury.',activeOnly:true,fields:{turns:['Tury ładowania',1,20,true,3]}},
  gather:{label:'Zbieranie energii',hint:'Osobny ruch w układzie; każde zebranie zwiększa obrażenia następnego użycia.',activeOnly:true,fields:{bonusPct:['Bonus za zebranie %',1,1000,false,50],cooldownRounds:['Odnowienie zbierania (tury)',0,100,true,4]}},
  series:{label:'Seria ciosów',hint:'Zwykłe ataki uderzają kilka razy, każdy kolejny cios o 10% słabszy.',passiveOnly:true,fields:{shots:['Liczba ciosów',2,20,true,2]}},
  lifesteal:{label:'Kradzież życia',fields:{pct:['% zadanych obrażeń',1,100,false,20]}},

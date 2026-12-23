@@ -22,6 +22,12 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-23 — Claude: [40b] poprawki po review (PR #18)
+
+- Seria ciosów losuje ogłuszenie, krwawienie i zniszczenie raz na atak; naładowany strzał nie bierze krytyka `kiStrike`; kumulacja nie omija ochrony PvP; słabsze krwawienie nie nadpisuje mocniejszego.
+- Tarcza z techniki ma osobną pulę (`techShield`), więc nie kasuje stałej tarczy przemiany.
+- Walidator: obrażenia 0 odrzucone przy ładowaniu, zbieraniu, przebiciu, dobiciu, kradzieży życia i krwawieniu; kumulacja przemiany w PvP nie dłuższa niż przemiana.
+
 ## 2026-12-23 — Claude — [40b] efekty technik w walkach turowych i Zbieranie energii
 - Gałąź i commit: claude/40b-efekty-turowe, PR do Enginev3
 - Zrobione: zamknięta lista efektów technik (arena, turniej, fabuła, gildie) z polami per poziom w kreatorze, Zbieranie energii jako drugi ruch w układzie, ładowanie N tur, efekty przemiany osobno PvM i PvP, opisy na karcie i w powtórce walki. Bez migracji.
