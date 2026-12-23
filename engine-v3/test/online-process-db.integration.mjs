@@ -467,7 +467,9 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await definition.fill(JSON.stringify({...map,name:map.name+' — po konflikcie'}));
   await page.locator('#apply').click();
   await page.locator('#save').click();
-  await page.locator('#status').getByText('Zapisano szkic. Był zmieniony gdzie indziej, więc Twoje mapy dołączyłem do najnowszej wersji.',{exact:true}).waitFor();
+  await page.locator('#status').getByText('Zapisano szkic. Był zmieniony gdzie indziej, więc Twoje mapy dołączyłem do najnowszej wersji.',{exact:true}).waitFor()
+   // Ten krok bywa niestabilny, a sam timeout nie mówi dlaczego: pokaż, co naprawdę stało w pasku i na przycisku.
+   .catch(async e=>{throw Error(e.message+'\n#status: '+await page.locator('#status').textContent()+'\n#save: '+await page.locator('#save').evaluate(b=>b.textContent+(b.disabled?' (disabled)':'')),{cause:e});});
   await page.locator('[data-tab=publish]').click();
   await confirmTwice(page.locator('#publish'));
   await page.locator('#status').getByText('Zapisano kandydata. Aktywny świat pozostaje bez zmian.',{exact:true}).waitFor();

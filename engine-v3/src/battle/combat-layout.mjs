@@ -9,13 +9,20 @@ export function validateCombatLayout(moves){
   return m;
  });
 }
+const techniqueIds=owned=>new Set(owned.map(t=>t.id));
+const isLocked=(m,ids)=>m?.startsWith('tech:')===true&&!ids.has(m.slice(5));
+// Zapisana technika, której postać już nie może użyć (np. GM ograniczył rasy), staje się zwykłym atakiem.
+export function dropLockedTechniques(moves,owned){
+ const ids=techniqueIds(owned);
+ return moves.map(m=>isLocked(m,ids)?null:m);
+}
 export function resolveCombatLayout(moves,ranks,owned){
- const ids=new Set(owned.map(t=>t.id));
+ const ids=techniqueIds(owned);
  return validateCombatLayout(moves).map(m=>{
   if(m===null)return {kind:'normal'};
   if(m.startsWith('tech:')){
-   const id=m.slice(5);if(!ids.has(id))throw Error('technique_locked');
-   return {kind:'technique',id};
+   if(isLocked(m,ids))throw Error('technique_locked');
+   return {kind:'technique',id:m.slice(5)};
   }
   const id=m.slice(6),rank=Number(ranks[id]??0);
   if(!Number.isSafeInteger(rank)||rank<1||rank>10)throw Error('skill_locked');
@@ -32,7 +39,8 @@ export async function loadCombatLayoutMoves(c,id,revisionId,mode){
  const ranks=Object.fromEntries((await c.query('SELECT skill_id,level FROM character_skills WHERE character_id=$1',[id])).rows.map(r=>[r.skill_id,r.level]));
  const {loadOwnedTechniques}=await import('../character/technique-catalog.mjs');
  // Przemiany (Kaioken) są ruchami tylko w układzie PvP.
- return resolveCombatLayout(moves,ranks,await loadOwnedTechniques(c,id,revisionId,{all:mode==='pvp'}));
+ const owned=await loadOwnedTechniques(c,id,revisionId,{all:mode==='pvp'});
+ return resolveCombatLayout(dropLockedTechniques(moves,owned),ranks,owned);
 }
 // Caller must authorize character and own transaction.
 export async function saveCombatLayout(c,id,revisionId,mode,input){
@@ -41,8 +49,10 @@ export async function saveCombatLayout(c,id,revisionId,mode,input){
  const ranks=Object.fromEntries((await c.query('SELECT skill_id,level FROM character_skills WHERE character_id=$1',[id])).rows.map(r=>[r.skill_id,r.level]));
  const {loadOwnedTechniques}=await import('../character/technique-catalog.mjs');
  const techniques=await loadOwnedTechniques(c,id,revisionId,{all:mode==='pvp'});
- resolveCombatLayout(moves,ranks,techniques);
- const previous=await readCombatLayout(c,id,mode);
+ resolveCombatLayout(dropLockedTechniques(moves,techniques),ranks,techniques);
+ const previous=await readCombatLayout(c,id,mode),ids=techniqueIds(techniques);
+ // Odrzucamy tylko nowo wstawiane; to, co już leży w układzie, nie blokuje zapisu.
+ if(moves.some((action,i)=>action!==previous[i]&&isLocked(action,ids)))throw Error('technique_locked');
  if(moves.some((action,i)=>action!==previous[i]&&!canPlaceCombatMove(moves,i,action,techniques)))throw Error('invalid_combat_layout');
  await c.query('INSERT INTO character_combat_layouts(character_id,mode,moves) VALUES($1,$2,$3::jsonb) ON CONFLICT(character_id,mode) DO UPDATE SET moves=excluded.moves,updated_at=now()',[id,mode,JSON.stringify(moves)]);
  return moves;

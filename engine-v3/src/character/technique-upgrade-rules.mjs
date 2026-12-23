@@ -4,12 +4,16 @@ const int=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
 // Koszt w cząsteczkach: { zenkai: 500 }.
 const validParticleCost=p=>!!p&&typeof p==='object'&&!Array.isArray(p)&&Object.keys(p).length>0&&Object.keys(p).length<=12&&Object.entries(p).every(([id,n])=>/^[a-z0-9-]{1,40}$/.test(id)&&int(n,1,Number.MAX_SAFE_INTEGER));
 export function validateTechniqueUpgrades(rows){
- if(!Array.isArray(rows)||rows.length>4)throw Error('invalid_technique_definition');
+ const fail=(field,message)=>{throw Object.assign(Error('invalid_technique_definition'),{details:{field,message}});};
+ if(!Array.isArray(rows)||rows.length>4)fail('upgrades','Ulepszeń może być najwyżej 4 (poziomy 2–5).');
  for(const [i,s] of rows.entries()){
-  if(!s||typeof s!=='object'||Array.isArray(s)||Object.keys(s).length!==(s.particles===undefined?4:5)||s.to!==i+2||(s.particles!==undefined&&!validParticleCost(s.particles))||!int(s.gold,0,Number.MAX_SAFE_INTEGER)||!int(s.kiStat,0,Number.MAX_SAFE_INTEGER))throw Error('invalid_technique_definition');
-  // Ranks 4/5 require the original rebirth tiers until the rebirth system exists.
-  // Poziom postaci jest liczbą; stare techniki rang 4-5 mogą mieć wymóg odrodzenia (G/B) zamiast liczby.
-  if(!int(s.level,1,2147483647)&&(s.to<=3||typeof s.level!=='string'||!(s.to===4?/^G[1-9][0-9]{0,8}$/:/^B[1-9][0-9]{0,8}$/).test(s.level)))throw Error('invalid_technique_definition');
+  const at='upgrades.'+i,rank='Ulepszenie na poziom '+(i+2)+': ';
+  if(!s||typeof s!=='object'||Array.isArray(s)||Object.keys(s).length!==(s.particles===undefined?4:5)||s.to!==i+2)fail(at,rank+'poziomy muszą iść po kolei, bez przerw.');
+  if(s.particles!==undefined&&!validParticleCost(s.particles))fail(at+'.particles',rank+'koszt w cząsteczkach to liczby całkowite większe od 0.');
+  if(!int(s.gold,0,Number.MAX_SAFE_INTEGER))fail(at+'.gold',rank+'złoto to liczba całkowita, 0 lub więcej.');
+  if(!int(s.kiStat,0,Number.MAX_SAFE_INTEGER))fail(at+'.kiStat',rank+'statystyka KI to liczba całkowita, 0 lub więcej.');
+  // Poziom postaci to liczba albo odrodzenie (G200, B50), dopóki system odrodzeń nie istnieje.
+  if(!int(s.level,1,2147483647)&&(typeof s.level!=='string'||!/^[GB][1-9][0-9]{0,8}$/.test(s.level)))fail(at+'.level',rank+'poziom to liczba albo odrodzenie, np. G200.');
  }
  return structuredClone(rows);
 }

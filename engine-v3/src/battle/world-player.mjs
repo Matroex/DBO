@@ -10,9 +10,10 @@ export async function refreshWorldPlayer(c,state,row){
  const gear=(...keys)=>sumEquipment(p.equipment,keys);
  const h=state.hero;
  const definitions=await revisionDefinitions(c,row.revision_id,'technique',techniques.map(t=>t.technique_id));
- const owned=ownedTechniques(techniques.map(t=>({...t,data:definitions.get(t.technique_id)})));
+ const owned=ownedTechniques(techniques.map(t=>({...t,data:definitions.get(t.technique_id)})),{raceId:p.character.race_id});
  const wave=owned.find(t=>t.id===(h.techniqueId??'fala_uderzeniowa'));
- h.waveDefinition=wave?{level:wave.level,...(wave.shots?{shots:wave.shots}:{}),cost:wave.cost,baseDamage:wave.baseDamage*(1+gear('techniqueBasePct')/100),cooldownMs:wave.cooldownMs}:null;
+ h.waveDefinition=wave?{level:wave.level,...(wave.shots?{shots:wave.shots}:{}),singleTarget:wave.singleTarget,...(wave.kiAttackFactor===undefined?{}:{kiAttackFactor:wave.kiAttackFactor}),
+  cost:wave.costKiPct?Math.round(p.maxKi*wave.costKiPct/100):wave.cost,baseDamage:wave.baseDamage*(1+gear('techniqueBasePct')/100),cooldownMs:wave.cooldownMs}:null;
  Object.assign(h,{maxHp:p.maxHp,maxKi:p.maxKi,speed:p.attributes.speed,attack:p.attack.min,attackMax:p.attack.max,
   attackSpeedPct:characterBonus([p.stats],p.equipment,['attackSpeedPct','attackSpeed'])+p.questBonuses.attackSpeedPct,techniqueKi:p.attributes.ki,techniqueIntelligence:p.attributes.intelligence,
   ...resolveTechniqueBonuses(p),

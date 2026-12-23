@@ -13,7 +13,7 @@ import {worldHitInputs,enemyStatFactors,raceKey} from './world-hit-input.mjs';
 import {calculateWorldKill} from './world-rewards.mjs';
 import {revisionContent,revisionDefinitions} from '../content/content-cache.mjs';
 import {towerCast,nextTowerWave} from './power-tower.mjs';
-import {loadPowerTowerRules} from '../content/power-tower-rules.mjs';
+import {loadPowerTowerRules,towerAttackIds} from '../content/power-tower-rules.mjs';
 import {validateCombatRules} from '../../dist/domain/combat.js';
 import {validateTechniqueRules} from '../../dist/domain/techniques.js';
 import {WORLD_CLOCK,enemyInterval,heroInterval,legacyWorldClockRules,validateWorldClockRules} from '../../dist/domain/world-clock.js';
@@ -102,7 +102,8 @@ export async function buildWorldContext(c,state,row,random=Math.random){
  const hit=e=>{let h=enemies.get(e.id);if(!h&&tower&&e.stats)enemies.set(e.id,h=worldHitInputs(p.snapshot,e,random));if(!h)throw Error('Unknown battle enemy');return h;};
  const nextDungeonWave=dungeon?(stage,at)=>{const wave=dungeon.wave(stage,at);return wave&&weakenEnemies(wave,p.snapshot.equipment,false,state.clockRules,at);}:tower?(stage,at)=>nextTowerWave(tower,state,at,p.snapshot.equipment):undefined;
  const {combat,techniques,statusRules,beanRules}=await battleRules(c,row.revision_id);
- const enemyCast=tower?(e,cast)=>towerCast(techniques,state.hero,e,cast,hit(e).incoming(),p.snapshot.equipment):undefined;
+ const bossAttacks=await revisionDefinitions(c,row.revision_id,'technique',tower?towerAttackIds:[]);
+ const enemyCast=tower?(e,cast)=>towerCast(techniques,state.hero,e,cast,hit(e).incoming(),p.snapshot.equipment,bossAttacks.get(cast.id)):undefined;
  return {snapshot:p.snapshot,nextDungeonWave,enemyCast,combat,techniques,statusRules,beanRules:hqBeanRules(beanRules,p.snapshot?.guild?.hq),timePct:p.snapshot?.guild?.hq?.timePct??0,beans:state.settings?.beans??{red:false,blue:false,green:false},regen:p.regen,monsterReductionPct:p.monsterReductionPct,bossReductionPct:p.bossReductionPct,outgoing:(e,w)=>hit(e).outgoing(w),incoming:e=>hit(e).incoming(),random};
 }
 export function createStagingWorldService(pool){

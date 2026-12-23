@@ -4,7 +4,7 @@ import {unlockQuestTechnique} from '../src/character/technique-catalog.mjs';
 const def={id:'dzialo_ki',name:'Działo KI',cost:1,baseDamage:1};
 const client=raceId=>({async query(sql,p){
  if(sql.includes('FROM content_definitions'))return {rows:[{data:def}]};
- if(sql.includes('FROM characters'))return {rowCount:p[0]&&sql.includes(`race_id='${raceId}'`)?1:0};
+ if(sql.includes('FROM characters'))return {rows:[{race_id:raceId}]};
  return {rowCount:1};
 }});
 test('Działo KI trafia do Demona Mrozu (race_id demon-mrozu), nie do starego klucza',async()=>{

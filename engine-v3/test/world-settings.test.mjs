@@ -8,7 +8,7 @@ test('settings defaults are isolated and strict validation rejects invalid value
  assert.throws(()=>validateWorldSettings({...b,beans:{...b.beans,redAt:101}}));
  assert.throws(()=>validateWorldSettings({...b,waveEnabled:'true'}));
  assert.throws(()=>validateWorldSettings({...b,beans:{...b.beans,greenMinutes:0}}));
- let saved;const db={query:async(sql,args)=>{if(sql.startsWith('INSERT'))saved=JSON.parse(args[1]);return {rowCount:1,rows:[]};}};
+ let saved;const db={query:async(sql,args)=>{if(sql.startsWith('INSERT'))saved=JSON.parse(args[1]);return {rowCount:1,rows:sql.includes('character_techniques')?[{}]:[]};}};
  b.waveEnabled=true;b.beans.red=true;await saveWorldSettings(db,'x',b);assert.deepEqual(saved,b);
 });
 

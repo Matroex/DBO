@@ -2,7 +2,7 @@ import {legacyTechniqueUpgrades,techniqueUpgradeSteps,meetsTechniqueKi} from './
 import {randomUUID} from 'node:crypto';
 import {changeWallet} from '../economy/wallet.mjs';
 import {sumEquipment} from '../../dist/domain/equipment-bonuses.js';
-import {activeAtLevel,loadOwnedTechniques} from './technique-catalog.mjs';
+import {techniqueAtLevel,loadOwnedTechniques} from './technique-catalog.mjs';
 import {characterParticles} from './particles.mjs';
 import {loadPlayerSnapshot} from '../battle/player-snapshot.mjs';
 import {resolveTechniqueBonuses} from '../battle/technique-bonuses.mjs';
@@ -47,7 +47,7 @@ export async function techniqueUpgradeService(pool,accountId,characterId,input=n
     if(spent.rowCount!==1)throw Error('insufficient_particles');
     state.particles[particleId]=spent.rows[0].amount;
    }
-   owned=owned.map(t=>t.id!==technique.id?t:t.kind==='transformation'?{...t,level:quote.to,cost:t.levels[quote.to-1].costKi,cooldownRounds:t.levels[quote.to-1].cooldownRounds,current:t.levels[quote.to-1]}:activeAtLevel({...t,level:quote.to}));
+   owned=owned.map(t=>t.id!==technique.id?t:techniqueAtLevel({...t,level:quote.to}));
   }
   await c.query('COMMIT');
   // Obecne obrażenia techniki (PvM) z Twoimi statystykami i bonusami, do karty techniki.
@@ -56,7 +56,7 @@ export async function techniqueUpgradeService(pool,accountId,characterId,input=n
    const snapshot=await loadPlayerSnapshot(c,characterId,revision.id),bonus=resolveTechniqueBonuses(snapshot);
    const {rows:[rules]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id='techniques'",[revision.id]);
    const parsed=validateTechniqueRules(rules?.data);
-   damageOf=t=>Math.round(techniqueAttack(attackRules(parsed,t.id),t.baseDamage*(t.shots?1+sumEquipment(snapshot.equipment,['techniqueBasePct'])/100:1),bonus.techniquePvm,snapshot.attributes.ki,bonus.techniqueValuePct,bonus.techniqueDamagePct));
+   damageOf=t=>Math.round(techniqueAttack(attackRules(parsed,t.id,t.kiAttackFactor),t.baseDamage*(t.shots?1+sumEquipment(snapshot.equipment,['techniqueBasePct'])/100:1),bonus.techniquePvm,snapshot.attributes.ki,bonus.techniqueValuePct,bonus.techniqueDamagePct));
   }catch{}
   // Przemiany to techniki pasywne: nie mają układu walki PvM; włącza się je przyciskiem (PvM) albo wstawia w układ PvP.
   const {rows:[active]}=await c.query('SELECT technique_id,active_until FROM character_transformation_state WHERE character_id=$1 AND active_until>now()',[characterId]);

@@ -4,7 +4,7 @@ import {validateCombatRules} from '../../dist/domain/combat.js';
 import {validateTechniqueRules} from '../../dist/domain/techniques.js';
 import {validateDuelRules,simulateDuel} from '../../dist/domain/duel.js';
 import {loadCompetitiveParticipants} from './duel-participants.mjs';
-import {loadDuelTechniqueMoves} from './duel-techniques.mjs';
+import {loadDuelTechniqueMoves,resolveKiCosts} from './duel-techniques.mjs';
 import {recordBattle} from './repository.mjs';
 import {deliverMail} from '../character/mail.mjs';
 import {addMedalProgress} from '../character/medals.mjs';
@@ -18,7 +18,7 @@ export async function resolveRecordedDuel(pool,{characterId,revisionId,mode,play
  const config=Object.fromEntries(q.rows.map(x=>[x.definition_id,x.data]));
  const competitive=['pvp','tournament'].includes(mode);
  // Walki gildyjne o planety składają uczestników same (suma członków); to zaufany kod serwera, nigdy dane z HTTP.
- const participants=presetParticipants??(competitive?await loadCompetitiveParticipants(pool,{characterId,enemyCharacterId,revisionId}):{player:{...player,moves:await loadDuelTechniqueMoves(pool,characterId,revisionId,player.moves)},enemy});
+ const participants=presetParticipants??(competitive?await loadCompetitiveParticipants(pool,{characterId,enemyCharacterId,revisionId}):{player:{...player,moves:resolveKiCosts(await loadDuelTechniqueMoves(pool,characterId,revisionId,player.moves),player.fighter?.ki)},enemy});
  const {player:verifiedPlayer,enemy:verifiedEnemy}=participants;
  const result=simulateDuel(validateCombatRules(config.hit),validateTechniqueRules(config.techniques),validateDuelRules(config.duel),verifiedPlayer,verifiedEnemy,competitive?'pvp':'pvm',random,validateActiveSkillRules(config.active_skills??legacyActiveSkillRules));
  if(mode==='pvp'&&!presetParticipants&&result.outcome!=='draw'){

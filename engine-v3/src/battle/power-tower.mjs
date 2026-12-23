@@ -10,10 +10,10 @@ import {loadPowerTowerRules,groupsOnFloor,towerStats,techniqueSchedule,towerStat
 import {enemyStatFactors} from './world-hit-input.mjs';
 import {WORLD_CLOCK,enemyInterval,legacyWorldClockRules,validateWorldClockRules} from '../../dist/domain/world-clock.js';
 import {attackRules,shotFactors,intelligenceReduction} from '../../dist/domain/techniques.js';
+import {techniqueLevels} from '../client/technique-levels.mjs';
 import {sumEquipment} from '../../dist/domain/equipment-bonuses.js';
 
 export const powerTowerEncounterId='power-tower:climb';
-const cannonShots=[1,2,3,4,7];
 
 // Fala przeciwników: grupy mobów 0..groups-1, a po nich boss piętra.
 export function towerWave(rules,{floor,group,groups},at,clockRules,equipment){
@@ -34,12 +34,12 @@ export function towerWave(rules,{floor,group,groups},at,clockRules,equipment){
  });
 }
 // Technika bossa: (atak + KI bossa × współczynnik techniki) × moc z kreatora; Działo KI strzela serią jak u gracza.
-export function towerCast(techniques,hero,enemy,cast,input,equipment){
- const factor=attackRules(techniques,cast.id).kiAttackFactor;
+export function towerCast(techniques,hero,enemy,cast,input,equipment,definition){
+ const factor=attackRules(techniques,cast.id,definition?.kiAttackFactor).kiAttackFactor;
  const attack=(input.attack+enemy.stats.ki*factor)*cast.powerPct/100;
  return {
   input:{...input,attack,technique:true,intelligenceReduction:intelligenceReduction(techniques,hero.techniqueIntelligence??0,enemy.intelligence),techniqueReductionPct:sumEquipment(equipment,['techniqueReductionPct'])},
-  shots:shotFactors(cast.id,cannonShots[cast.level-1])
+  shots:shotFactors(definition&&techniqueLevels(definition)[cast.level-1].shots)
  };
 }
 export async function buildTowerStart(c,{characterId},now=Date.now()){

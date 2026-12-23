@@ -25,6 +25,22 @@ _Unikać_: spalanie (to nieudane ulepszenie u kowala)
 **Moc Kuli**:
 Punkty Kuli Energii KI zdobywane za przekazywanie postępu i za kolejne poziomy, wymagane do podniesienia jej jakości.
 
+## Techniki
+
+**Technika**:
+Zdolność, którą postać odblokowuje i ulepsza, a potem używa w walce. To Technika bojowa albo Przemiana.
+
+**Technika bojowa**:
+Technika będąca atakiem.
+_Unikać_: technika aktywna
+
+**Przemiana**:
+Technika wzmacniająca postać, z osobnym działaniem w PvM i w PvP.
+_Unikać_: transformacja
+
+**Tura**:
+Jeden ruch postaci. Czas trwania efektu liczy się w turach postaci, której dotyczy.
+
 ## PvP
 
 **Set**:

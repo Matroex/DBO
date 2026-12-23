@@ -27,7 +27,7 @@ export interface Fighter {
  // Premia z przemiany (Kaioken): % do obrażeń przez buffTurns własnych tur; transformUses liczy użycia w tej walce.
  buffTurns?:number;buffPct?:number;transformUses?:number;
 }
-export type Move={kind:'normal'}|{kind:'guard'|'stun'|'bleed'|'kiStrike';rank:number}|{kind:'technique';id:string;cost:number;baseDamage:number;shots?:number;cooldownRounds?:number}|{kind:'transformation';id:string;costKi:number;costHpPct:number;damagePct:number;durationTurns:number;cooldownRounds:number;backlash:number};
+export type Move={kind:'normal'}|{kind:'guard'|'stun'|'bleed'|'kiStrike';rank:number}|{kind:'technique';id:string;cost:number;baseDamage:number;shots?:number;cooldownRounds?:number;kiAttackFactor?:number}|{kind:'transformation';id:string;costKi:number;costHpPct:number;damagePct:number;durationTurns:number;cooldownRounds:number;backlash:number};
 export interface TurnEvent {kind:string;damage?:number;critical?:boolean;buffPct?:number;kiCost?:number;hpCost?:number}
 export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:Fighter,move:Move,round:number,mode:'pvm'|'pvp',random:()=>number,active:ActiveSkillRules=legacyActiveSkillRules){
  const a={...actor,lastTechniqueRound:{...actor.lastTechniqueRound}},d={...target,lastTechniqueRound:{...target.lastTechniqueRound}};
@@ -57,8 +57,8 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  const basicExtra=strike===1;
  if(basicExtra)events.push({kind:'doubleAttack'});
  const shot=basicExtra?undefined:tech;
- const attack=(shot?techniqueAttack(attackRules(t,shot.id),shot.baseDamage,mode==='pvp'?a.techniquePvp:a.techniquePvm,a.kiStat,a.techniqueValuePct,a.techniqueDamagePct):a.attack)*(1+(buffActive?(a.buffPct??0):0)/100);
- const factors=shotFactors(shot?.id,shot?.shots);
+ const attack=(shot?techniqueAttack(attackRules(t,shot.id,shot.kiAttackFactor),shot.baseDamage,mode==='pvp'?a.techniquePvp:a.techniquePvm,a.kiStat,a.techniqueValuePct,a.techniqueDamagePct):a.attack)*(1+(buffActive?(a.buffPct??0):0)/100);
+ const factors=shotFactors(shot?.shots);
  // Jeden rzut na atak, również przy siedmiu pociskach Działa KI.
  if(mode==='pvp'){
   if(d.incomingCount!==undefined && ++d.incomingCount%5===0){events.push({kind:'dodge'});continue;}

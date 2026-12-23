@@ -260,6 +260,11 @@ export class QuestService{
    const catalog=projectQuestCatalog(rows,loc?.map_id,{level:hero.level,race:hero.race_id,inventory,progress,counters,spiritPoints,upgradeReady});
    // Nazwy przedmiotów w nagrodach i kosztach (w main panel NPC pokazuje „Nagroda: Upominek Startowy”).
    const ids=[...new Set(catalog.flatMap(q=>[...q.rewards.filter(r=>r.type==='item'&&r.item).map(r=>r.item),...q.additionalItems.map(i=>i.itemId),...q.itemRequirements.map(i=>i.itemId)]))];
+   const unlocks=catalog.flatMap(q=>q.rewards.filter(r=>r.type==='technique-unlock'));
+   if(unlocks.length){
+    const {rows:named}=await c.query("SELECT d.definition_id,d.data->>'name' AS name,d.data->>'formId' AS form FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='technique' AND d.definition_id=ANY($1::text[])",[unlocks.map(r=>r.item)]);
+    for(const r of unlocks){const technique=named.find(n=>n.definition_id===r.item);r.itemName=technique?.name;r.itemFormId=technique?.form??undefined;}
+   }
    if(ids.length){
     const names=new Map((await c.query("SELECT d.definition_id,d.data->>'name' AS name,d.data->>'image' AS image FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='item' AND d.definition_id=ANY($1::text[])",[ids])).rows.map(r=>[r.definition_id,r]));
     for(const q of catalog){for(const r of q.rewards)if(r.type==='item'&&names.has(r.item)){r.itemName=names.get(r.item).name;r.itemImage=names.get(r.item).image;}for(const i of q.additionalItems)if(names.has(i.itemId))i.name=names.get(i.itemId).name;for(const i of q.itemRequirements){i.name=names.get(i.itemId)?.name??deferredItemNames[i.itemId];i.image=names.get(i.itemId)?.image;}}

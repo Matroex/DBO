@@ -17,7 +17,7 @@ test('race rewards: each race receives the common reward and only its own techni
   // Pięć różnych technik: Działo KI dla Demona Mrozu i cztery testowe kopie dla pozostałych ras.
   const {rows:[base]}=await pool.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='technique' AND definition_id='dzialo_ki'",[draft.id]);
   const technique=Object.fromEntries(raceIds.map(race=>[race,race==='demon-mrozu'?'dzialo_ki':'race-'+race]));
-  for(const race of raceIds)if(race!=='demon-mrozu')await pool.query("INSERT INTO content_definitions(revision_id,kind,definition_id,data) VALUES($1,'technique',$2,$3)",[draft.id,technique[race],{...base.data,id:technique[race]}]);
+  for(const race of raceIds)if(race!=='demon-mrozu')await pool.query("INSERT INTO content_definitions(revision_id,kind,definition_id,data) VALUES($1,'technique',$2,$3)",[draft.id,technique[race],{...base.data,id:technique[race],races:undefined}]);
   const id='race-'+suffix,data={id,name:'Rasy',mapId:'centralForest',steps:[{mapId:'centralForest',dialog:'',button:'Dalej',requirement:'none',target:'',count:1,rewards:[{type:'gold',amount:7},...raceIds.map(race=>({type:'technique-unlock',item:technique[race],amount:1,race}))]}]};
   await pool.query("INSERT INTO content_definitions(revision_id,kind,definition_id,data) VALUES($1,'quest',$2,$3)",[draft.id,id,data]);
   for(const [i,race] of raceIds.entries()){

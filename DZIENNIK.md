@@ -22,6 +22,21 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-23 — Claude — [40a] techniki: rasy, 5 poziomów, nowy formularz w kreatorze
+- Gałąź i commit: claude/40a-techniki-poziomy-4eb7e0, PR do Enginev3
+- Zrobione: rasa przy technice (zastępuje wyjątek `dzialo_ki`), tabela 5 poziomów w treści gry (migracja 194), ulepszanie z progiem G/B na każdym poziomie, kreator technik z filtrami, kopiowaniem i walidacją przy polach, grafika per poziom z zaślepką.
+- Pliki: engine-v3 (migrations/194, src/client/technique-levels.mjs i technique-art.mjs, public/creator-techniques.mjs, walka i kreator), .github/workflows/engine-v3-db.yml, GLOSSARY.md
+- Sprawdzone: `npm test`, testy bazy przez `npm run test:db`, w przeglądarce na jednorazowej bazie: kreator, nagroda questa, karty technik, układ walki, walka na mapie z Falą. Walki turowej w przeglądarce nie rozegrano.
+- Po review: zapisana technika cudzej rasy to w walce zwykły atak (zapis odrzuca tylko nowo wstawianą); brak „Pocisków” = 1; „Czas (tury)” technik bojowych ukryty do [40b].
+- Zostało / uwagi dla drugiego: efekty to [40b]; grafiki to pliki `assets/techniques/<id>_<poziom>.png` (kreator ich nie wgrywa; `:` w identyfikatorze to `-` w nazwie pliku).
+
+## 2026-12-23 — Claude — grillowanie technik [40]
+- Gałąź i commit: Enginev3, niezacommitowane.
+- Zrobione: ustalenia w Todoist: [40] z podtaskami [40a]–[40d], komentarze przy [41] i [42]. Nowe pojęcia w słowniku. Bez zmian w kodzie.
+- Pliki: GLOSSARY.md, DZIENNIK.md
+- Sprawdzone: stan kodu technik tylko czytany, bez uruchamiania.
+- Zostało / uwagi dla drugiego: implementacja od [40a].
+
 ## 2026-12-22 — Claude — [H5] lżejsze animacje Kul Energii KI
 - Gałąź i commit: claude/h5-kule-energii-ki-5bc8ec, PR do Enginev3
 - Zrobione: 25 plików `energia-ki-<kolor>-01…05.webp` przekodowane pod tymi samymi nazwami na 192 px, 50 klatek po 80 ms (103,6 → 14,0 MB), próbkę zaakceptował właściciel. Test pilnuje limitu 1,2 MB.

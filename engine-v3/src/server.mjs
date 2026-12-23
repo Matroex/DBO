@@ -161,6 +161,7 @@ const playerAssets=new Map([
  ['/prywatnosc',['prywatnosc.html','text/html; charset=utf-8']],
  ['/story-battle-view.mjs',['../src/client/story-battle-view.mjs','text/javascript; charset=utf-8']],
  ['/combat-placement.mjs',['../src/client/combat-placement.mjs','text/javascript; charset=utf-8']],
+ ['/technique-art.mjs',['../src/client/technique-art.mjs','text/javascript; charset=utf-8']],
  ['/movement-input.mjs',['../src/client/movement-input.mjs','text/javascript; charset=utf-8']],
  ['/quest-goal.mjs',['../src/client/quest-goal.mjs','text/javascript; charset=utf-8']],
  ['/inventory-view.mjs',['../src/client/inventory-view.mjs','text/javascript; charset=utf-8']],
@@ -210,6 +211,11 @@ const worldEditorAssets=new Map([
  ['/creator-gallery.mjs',['../public/creator-gallery.mjs','text/javascript; charset=utf-8']],
  ['/creator-medals.mjs',['../public/creator-medals.mjs','text/javascript; charset=utf-8']],
  ['/creator-particles.mjs',['../public/creator-particles.mjs','text/javascript; charset=utf-8']],
+ ['/creator-techniques.mjs',['../public/creator-techniques.mjs','text/javascript; charset=utf-8']],
+ ['/technique-levels.mjs',['../src/client/technique-levels.mjs','text/javascript; charset=utf-8']],
+ ['/technique-form.mjs',['../src/client/technique-form.mjs','text/javascript; charset=utf-8']],
+ ['/technique-upgrade-rules.mjs',['../src/character/technique-upgrade-rules.mjs','text/javascript; charset=utf-8']],
+ ['/technique-art.mjs',['../src/client/technique-art.mjs','text/javascript; charset=utf-8']],
  ['/set-panel.mjs',['../public/set-panel.mjs','text/javascript; charset=utf-8']],
  ['/item-sets.mjs',['../src/client/item-sets.mjs','text/javascript; charset=utf-8']],
  ['/boss-panel.mjs',['../public/boss-panel.mjs','text/javascript; charset=utf-8']],
@@ -412,7 +418,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
      'ui/profile-gold-silhouette.webp',
      'ui/realm-valley.webp'
     ]);
-    if((worldAdapters&&/^(?:world\/|ui\/map-editor\/)[A-Za-z0-9_./-]+\.(png|webp|jpe?g|gif)$/i.test(relative)&&relative.split('/').every(p=>/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/.test(p)))||allowed.has(relative)||/^forms\/body-[a-z0-9]+\.png$/.test(relative)||/^ui\/moby\/[a-z0-9-]+\.webp$/.test(relative)||/^techniques\/(?:fala_uderzeniowa|dzialo_ki)_[1-5]\.png$/.test(relative)||/^skills\/(medytacja|trening|ogluszenie|kowalstwo|mistrz|ki|kowalstwo2|postawa|bron|uderzenie|wszystko|pogromca|krwawe)\.png$/.test(relative)||/^items\/[A-Za-z0-9_.-]+\.(png|webp|jpe?g|gif)$/i.test(relative)){
+    if((worldAdapters&&/^(?:world\/|ui\/map-editor\/)[A-Za-z0-9_./-]+\.(png|webp|jpe?g|gif)$/i.test(relative)&&relative.split('/').every(p=>/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/.test(p)))||allowed.has(relative)||/^forms\/body-[a-z0-9]+\.png$/.test(relative)||/^ui\/moby\/[a-z0-9-]+\.webp$/.test(relative)||/^techniques\/[a-z0-9][a-z0-9_.-]*_[1-5]\.png$/.test(relative)||/^skills\/(medytacja|trening|ogluszenie|kowalstwo|mistrz|ki|kowalstwo2|postawa|bron|uderzenie|wszystko|pogromca|krwawe)\.png$/.test(relative)||/^items\/[A-Za-z0-9_.-]+\.(png|webp|jpe?g|gif)$/i.test(relative)){
      try{
       const root=await realpath(fileURLToPath(new URL('../../assets/',import.meta.url)));
       const target=await realpath(resolve(root,relative));if(!target.startsWith(root+sep))throw Error('outside assets');
