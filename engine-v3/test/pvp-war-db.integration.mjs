@@ -96,7 +96,7 @@ test('map PvP has an hour cooldown that shrinks to five minutes in a guild war, 
   else{
    assert.equal(score.rows[0].score_a+score.rows[0].score_b,1);
    assert.equal(score.rows[0][war.outcome==='win'?'score_a':'score_b'],1);
-   if(war.outcome==='win')assert.equal(war.zenkai.amount,10);
+   if(war.outcome==='win')assert.equal(war.zenkai.amount,2);
   }
   // Koniec wojny: więcej punktów wygrywa i dostaje EXP gildii, raport trafia do członków obu stron.
   await pool.query("UPDATE guild_wars SET score_a=3,score_b=1,ends_at=clock_timestamp()-interval '1 second' WHERE status='active' AND guild_a=$1",[ga]);

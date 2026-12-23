@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-23 — Claude — [45] Nowy wzór na Zenkai Boost
+- Gałąź i commit: claude/45-zenkai-boost-wzor-f6e597 (PR do Enginev3)
+- Zrobione: Zenkai Boost z PvP to `poziom zwycięzcy × 2` (było × 10). Mnożnik ustawia się w kreatorze: Parametry gry → Arena i turnieje → PvP na mapie (`competitive_rules.pvp.zenkaiBoostPerLevel`, migracja 202). Premie, szansa i losowanie bez zmian, zdobytych statystyk nie przeliczamy. Zenkai Power z Wieży Mocy bez zmian.
+- Pliki: engine-v3/src/battle/pvp-map.mjs, src/content/competitive-rules.mjs, public/json-form.mjs, migrations/202_zenkai_boost_multiplier.sql, testy
+- Sprawdzone: npm test 868/868; testy bazy form-bonuses, pvp-war, power-tower, tournament, studio-runtime; w przeglądarce pole w kreatorze, zapis do szkicu i porównanie przed publikacją (sama publikacja i walka w grze nieklikane).
+- Zostało / uwagi dla drugiego: opisy w grze nie podawały starej liczby.
+
 ## 2026-12-23 — Claude — Walki fabularne: premia do technik z ekwipunku
 - Gałąź i commit: claude/fabula-premia-technik-50d4ed (PR do Enginev3)
 - Zrobione: `resolveRecordedDuel` nie rozwiązuje już drugi raz ruchów zbudowanego uczestnika, więc `techniqueBasePct` działa w walkach fabularnych. Siły wrogów bez zmian.

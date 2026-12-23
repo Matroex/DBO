@@ -142,14 +142,24 @@ test('[43a] final form bonus pool: purchases, and every bonus works only while t
    await pool.query("UPDATE character_world_location SET map_id='laguna',position_x=164,position_y=228 WHERE character_id=$1",[h.id]);
   }
   await declareWar(pool,hero.account,hero.id,{tag:tags[1]});
-  const boost=async()=>{
+  const boost=async(roll=30)=>{
    await pool.query('DELETE FROM pvp_map_fights WHERE attacker_id=$1',[hero.id]);
-   const fight=await fightOnMap(pool,hero.account,hero.id,{opponentId:foe.id,operationId:randomUUID()},()=>30);
+   const fight=await fightOnMap(pool,hero.account,hero.id,{opponentId:foe.id,operationId:randomUUID()},()=>roll);
    assert.equal(fight.outcome,'win');return fight.zenkai;
   };
   await only();assert.equal(await boost(),null);
-  await only('zenkaiBoostChancePct');assert.equal((await boost()).amount,2000);
-  await only('zenkaiBoostChancePct','zenkaiBoostPct');assert.equal((await boost()).amount,2600);
+  await only('zenkaiBoostChancePct');assert.equal((await boost()).amount,400);
+  await only('zenkaiBoostChancePct','zenkaiBoostPct');assert.equal((await boost()).amount,520);
+  // [45] Poziom 100 bez premii: +200; mnożnik zmieniony w kreatorze działa od następnej walki.
+  await pool.query('UPDATE characters SET level=100 WHERE id=$1',[hero.id]);
+  await only();assert.equal((await boost(0)).amount,200);
+  const {rows:[{data:competitive}]}=await pool.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id='competitive_rules'",[rev.id]);
+  assert.equal(competitive.pvp.zenkaiBoostPerLevel,2);
+  const save=data=>content(pool,"UPDATE content_definitions SET data=$2::jsonb WHERE revision_id=$1 AND kind='combat_rules' AND definition_id='competitive_rules'",[rev.id,JSON.stringify(data)]);
+  try{
+   await save({...competitive,pvp:{zenkaiBoostPerLevel:3}});
+   assert.equal((await boost(0)).amount,300);
+  }finally{await save(competitive);}
  }finally{
   // CI puszcza testy bazy na jednej bazie: definicje testowe nie mogą zostać w opublikowanej treści.
   await content(pool,"DELETE FROM content_definitions WHERE revision_id=$1 AND kind='technique' AND definition_id=ANY($2::text[])",[rev.id,forms]);
