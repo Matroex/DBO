@@ -12,8 +12,8 @@ export function validateWorldSettings(input){
 }
 // Odblokowana i dla rasy postaci (rasa techniki z opublikowanej treści).
 async function canUse(c,id,techniqueId='fala_uderzeniowa'){
- const {rows:[r]}=await c.query("SELECT ch.race_id,d.data FROM character_techniques t JOIN characters ch ON ch.id=t.character_id LEFT JOIN content_revisions v ON v.status='published' LEFT JOIN content_definitions d ON d.revision_id=v.id AND d.kind='technique' AND d.definition_id=t.technique_id WHERE t.character_id=$1 AND t.technique_id=$2",[id,techniqueId]);
- return !!r&&raceAllowed({...r.data,id:techniqueId},r.race_id);
+ const {rows:[r]}=await c.query("SELECT ch.race_id,t.from_book,d.data FROM character_techniques t JOIN characters ch ON ch.id=t.character_id LEFT JOIN content_revisions v ON v.status='published' LEFT JOIN content_definitions d ON d.revision_id=v.id AND d.kind='technique' AND d.definition_id=t.technique_id WHERE t.character_id=$1 AND t.technique_id=$2",[id,techniqueId]);
+ return !!r&&(r.from_book||raceAllowed({...r.data,id:techniqueId},r.race_id));
 }
 export async function loadWorldSettings(c,id){
  const row=(await c.query('SELECT settings FROM character_world_settings WHERE character_id=$1',[id])).rows[0];

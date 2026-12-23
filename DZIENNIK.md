@@ -27,7 +27,13 @@ Wzór wpisu:
 - Zrobione: indeksy atakującego i obrońcy po czasie (migracja 207), Fragi liczone dwoma zapytaniami od północy czasu polskiego, okno cooldownów po now(). Liczby bez zmian.
 - Pliki: engine-v3/{migrations/207_pvp_map_fights_frags.sql,src/character/guild-http.mjs,src/battle/world-presence.mjs,test/guild-frags-db.integration.mjs}, .github/workflows/engine-v3-db.yml
 - Sprawdzone: npm test, testy bazy (guild-frags, guild-art, pvp-war, guild-hq), pomiar na 1 mln walk, przeglądarka na jednorazowej bazie.
-- Zostało / uwagi: numery 205 i 206 mają otwarte PR-y #40 i #41; jeśli ten wejdzie przed nimi, muszą dostać numery wyższe niż 207.
+- Zostało / uwagi: #41 (206) już scalony; otwarty #40 ma migrację 205 i po tym PR potrzebuje numeru wyższego niż 207.
+
+## 2026-12-23 — Claude — [49] Księga techniki i Księga rozwoju techniki
+- Gałąź: claude/49-ksiegi-technik-97e441 (PR do Enginev3). Migracja 206.
+- Zrobione: księgi każdej techniki bojowej, czytanie z limitem dziennym na technikę, szanse 90→40% w Kreator → Parametry gry → Księgi technik, Miniaturowy cofacz czasu, zablokowane techniki w oknie Techniki. Technika z ksiąg działa niezależnie od rasy (`character_techniques.from_book`). Księga = przedmiot o ID `ksiega-techniki-<id techniki>` lub `ksiega-rozwoju-<id techniki>`; dla nowej techniki z kreatora trzeba dodać takie przedmioty.
+- Sprawdzone: npm test, testy bazy, przeglądarka na jednorazowej instancji.
+- Zostało: grafiki to zaślepki (podtask ChatGPT). Uwaga: `tools/generate-editor-placeholders.mjs` uruchomiony teraz kasuje ręczne dopiski w `world-editor-extra.mjs` (błąd sprzed tej zmiany).
 
 ## 2026-12-23 — Claude — [47a] Szkatułki i klucze
 - Gałąź i commit: claude/47a-szkatulki-klucze-dc6e79 (z Enginev3), commit z tym wpisem
