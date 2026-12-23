@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-23 — Claude: [41b] 29 technik bojowych dla 5 ras
+- Gałąź i commit: claude/41b-techniki-ras, PR do Enginev3 z `[41b]` w tytule
+- Zrobione: migracja 197 dodaje 29 technik z taska [41] (rasy, 5 poziomów, wymagania, opisy). Istniejące identyfikatory pomija.
+- Pliki: engine-v3/migrations/197_race_battle_techniques.sql, test/race-techniques-db.integration.mjs, .github/workflows/engine-v3-db.yml
+- Sprawdzone: `npm test`; testy bazy technik i grupa walk z CI; w przeglądarce kreator (29 zapisanych bez zmian), arena i Wieża Mocy na technikach Ziemianina.
+- Zostało / uwagi dla drugiego: „+0/10/20/30/40% obrażeń” Sterowanej Kuli NIE jest zrobione (brak takiego pola). Cukierkowy Laser to ogłuszenie na 2 tury (efekt `candy` nie ma szansy ani 2 tur). Cząsteczki Kaio z wymagań dropią tylko posiadaczom Kaiokena.
+
 ## 2026-12-23 — Claude: [41a] krytyk, nie do uniknięcia, koszt HP, Wchłonięcie, reguła serii
 - Gałąź i commit: claude/41a-efekty-technik, PR https://github.com/Matroex/DBO/pull/21
 - Zrobione: efekty `crit`, `unavoidable`, `hpCost`, `absorb`, `seriesBonus` w walkach turowych i na mapie, z polami w kreatorze. Seria (kolumna „Seria” i efekt przemiany) dzieli obrażenia po równo, każdy cios chybia i krytykuje osobno; Działo KI bez zmian. Bez migracji. Ręczna Wysoka Wieża bez zmian.
