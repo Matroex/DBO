@@ -22,6 +22,11 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-23 — Claude — [46a] Poprawki tekstu raportu
+- Gałąź i commit: claude/46a-symulator-balansu-1f6875 (PR 36)
+- Zrobione: cztery uściślenia w raporcie balansu (bez zmian w symulatorze), scalony Enginev3.
+- Sprawdzone: npm test.
+
 ## 2026-12-23 — Claude — [46a] Druga poprawka po przeglądzie
 - Gałąź i commit: claude/46a-symulator-balansu-1f6875 (PR 36)
 - Zrobione: pula form rozdana na maksimum (PvM), warianty redukcji skalują wszystkie klucze z przedmiotów, tabele ras dla pakietu, sumy redukcji z prawdziwych buildów, budynki gildii do swojego limitu; scalony Enginev3 (PR 37, migracja 204).
@@ -42,6 +47,12 @@ Wzór wpisu:
 - Sprawdzone: npm test (w tym test symulatora); zrzut danych powtórzony na czystej bazie, identyczny.
 - Zostało / uwagi dla drugiego: [46b] czeka na akceptację raportu. Zmiana w combat/hit/turn/duel/world-attacks w liniach, które symulator podmienia, wywróci test balance-sim — popraw listę `patches`.
 
+## 2026-12-23 — Claude — [49] Księga techniki i Księga rozwoju techniki
+- Gałąź: claude/49-ksiegi-technik-97e441 (PR do Enginev3). Migracja 206.
+- Zrobione: księgi każdej techniki bojowej, czytanie z limitem dziennym na technikę, szanse 90→40% w Kreator → Parametry gry → Księgi technik, Miniaturowy cofacz czasu, zablokowane techniki w oknie Techniki. Technika z ksiąg działa niezależnie od rasy (`character_techniques.from_book`). Księga = przedmiot o ID `ksiega-techniki-<id techniki>` lub `ksiega-rozwoju-<id techniki>`; dla nowej techniki z kreatora trzeba dodać takie przedmioty.
+- Sprawdzone: npm test, testy bazy, przeglądarka na jednorazowej instancji.
+- Zostało: grafiki to zaślepki (podtask ChatGPT). Uwaga: `tools/generate-editor-placeholders.mjs` uruchomiony teraz kasuje ręczne dopiski w `world-editor-extra.mjs` (błąd sprzed tej zmiany).
+
 ## 2026-12-23 — Claude — [47a] Szkatułki i klucze
 - Gałąź i commit: claude/47a-szkatulki-klucze-dc6e79 (z Enginev3), commit z tym wpisem
 - Zrobione: 8 przedmiotów (migracja 204), otwieranie szkatułka+klucz z losowaniem z wag, ukryty drop ze wszystkich mobów i bossów (tylko Precyzyjny Radar ×2), kreator „Szkatułki i klucze”, zaślepki grafik dla [47b].
@@ -49,6 +60,12 @@ Wzór wpisu:
 - Sprawdzone: npm test, test/chests-db.integration.mjs, przeglądarka na jednorazowej bazie (kreator, publikacja, drop w Wieży, otwarcie).
 - Zostało / uwagi: szanse startowe do akceptacji właściciela (tabela w PR). [47b]: podmień 8 plików PNG pod tymi samymi nazwami.
 - Po review: migracja 204 (203 zajęta), pełny plecak odmawia otwarcia przed losowaniem, wycofane przedmioty zgłaszane w chest_rules i pomijane w puli.
+
+## 2026-12-23 — ChatGPT — [44c] Chód i przemiany Nameczanina i Majina, łuki Saiyanów
+- Gałąź codex/44c-walk, PR do Enginev3.
+- Po 5 form na rasę, 8 arkuszy po 20 klatek (trzy białe Pakty dzielą sylwetkę), 42 ikony technik z WebP. Wspólne wyładowania według wzoru Ziemianina dla SSJ2, SSJ3, Ultra Ego i elektrycznych form obu ras. Podpis nad większą postacią wyżej, szybsze odświeżanie przy wejściu i błysku. Stan formy nadal z serwera.
+- Pliki w assets/forms, assets/techniques, engine-v3/public/{world-forms,play}.mjs i test/race-sprites.test.mjs.
+- Sprawdzone npm test 878/878, testy bazy race-transformations i final-forms 3/3, Edge na izolowanym serwerze (1200 prób rysowania w module klienta, 42 ikony). Kreator pokazuje obie rasy jako „Wkrótce”, więc ruch sprawdzony z testowym wyborem formy. Bez odblokowania ras, zmian zasad ani wdrożenia na serwer graczy.
 
 ## 2026-12-23 — Claude — [b] Wyniesienie techniki na Boską (Whis)
 - Gałąź i commit: claude/boska-ki-b-wyniesienie (PR do Enginev3).

@@ -95,3 +95,98 @@ test('Earthling techniques are hidden until learned and cannot replace Saiyan or
   }
  }
 });
+
+const walkForms={
+ nameczanin:['namek-giant','namek-pakt-rasy','namek-pakt-krwi','namek-pakt-wyniesienia','namek-pakt-smoka'],
+ majin:['buu-kai','buu-fuzja','buu-mystic','buu-pierwotna','buu-ssj']
+};
+
+test('Namek and Majin sheets contain a complete walk and charge, with art for each technique level',()=>{
+ for(const sheet of ['namek','namekgiant','namekdragon','buukai','buufusion','buumystic','buuprimal','buussj']){
+  const png=PNG.sync.read(art('forms/body-'+sheet+'.png'));
+  assert.deepEqual([png.width,png.height],[384,560]);
+  for(let row=0;row<5;row++){
+   const frames=new Set();
+   for(let frame=0;frame<4;frame++){
+    const pixels=[];
+    for(let y=0;y<112;y++)for(let x=0;x<96;x++){
+     const offset=((row*112+y)*png.width+frame*96+x)*4;
+     if(png.data[offset+3]>128){
+      assert.ok(x>0&&x<95&&y>0&&y<111,sheet+' clipped');
+      pixels.push(y*96+x);
+     }
+    }
+    assert.ok(pixels.length>400,sheet);
+    frames.add(pixels.join(','));
+   }
+   assert.ok(frames.size>=3,sheet+' row '+row);
+  }
+ }
+ for(const id of Object.values(walkForms).flat()){
+  assert.ok(transformationForms.some(f=>f.id===id));
+  for(let level=1;level<=(id==='buu-ssj'||id==='namek-pakt-smoka'?1:5);level++)
+   assert.ok(art('techniques/'+id+'_'+level+'.png').length>0);
+ }
+});
+
+test('World forms keep race, enter only on change, restore arcs on reconnect and respect reduced motion',t=>{
+ const motion={matches:false};
+ globalThis.Image=class {naturalWidth=384};
+ globalThis.matchMedia=()=>motion;
+ t.after(()=>{delete globalThis.Image;delete globalThis.matchMedia});
+ let race,body,strokes=[];
+ const ctx=new Proxy({
+  drawImage(...args){body=args;},
+  createRadialGradient(){return {addColorStop(){}};},
+  stroke(){strokes.push(this.strokeStyle);}
+ },{get:(obj,key)=>obj[key]??(()=>{})});
+ const forms=createWorldForms(()=>race),base={};
+ function draw(time){
+  strokes=[];assert.equal(forms.draw(ctx,base,3,2,time),true);
+ }
+ const arcs={'namek-pakt-krwi':'#ffffff','namek-pakt-smoka':'#ff7b08','buu-mystic':'#9e001c','buu-ssj':'#ff67c2',
+  ssj2:'#56baff',ssj3:'#69adff','ultra-ego':'#cf69ff',mystic:'#56baff',beast:'#ee65ff'};
+ for(const [key,ids] of Object.entries({...walkForms,saiyan:['ssj2','ssj3','ultra-ego'],ziemianin:['mystic','beast']})){
+  race=key;
+  for(const id of ids){
+   const foreign=key==='majin'?'namek-giant':'buu-mystic';
+   forms.setUnlocked(id,[foreign]);forms.set(foreign);assert.equal(forms.activeId(),'');
+   forms.set(id);assert.equal(forms.activeId(),'');
+   forms.setUnlocked(id,[id]);forms.set(id);
+   assert.equal(forms.activeId(),id);
+   draw(1000);draw(1450);
+   assert.equal(body[2],4*body[4]);
+   draw(1935);
+   if(arcs[id])assert.ok(strokes.includes(arcs[id]),id);
+   draw(3650);
+   assert.deepEqual(body.slice(1,3),[288,2*body[4]]);
+   if(walkForms[key])assert.ok(body[0].src.startsWith('/engine-art/forms/body-'+(key==='majin'?'buu':'namek')));
+   forms.setUnlocked('reload-'+id,[id]);forms.set(id);draw(935);
+   assert.equal(body[2],2*body[4]);
+   assert.equal(forms.needsFastFrame(935),Boolean(arcs[id]));
+   if(arcs[id])assert.ok(strokes.includes(arcs[id]),id);
+   motion.matches=true;draw(935);assert.equal(forms.needsFastFrame(935),false);
+   if(arcs[id])assert.ok(!strokes.includes(arcs[id]));
+   motion.matches=false;forms.set('');assert.equal(forms.draw(ctx,base,0,0,1000),false);
+  }
+ }
+});
+
+test('The first SSJ2 frame waits for the sheet and starts the effect clock when ready',t=>{
+ const assets=[];
+ globalThis.Image=class {naturalWidth=0;constructor(){assets.push(this);}};
+ globalThis.matchMedia=()=>({matches:false});
+ t.after(()=>{delete globalThis.Image;delete globalThis.matchMedia;});
+ const forms=createWorldForms();
+ forms.setUnlocked('hero',['ssj2']);forms.set('');forms.set('ssj2');
+ assert.equal(forms.draw({},null,0,0,4000),false);
+ const image=assets.find(a=>a.src.endsWith('body-ssj2.png'));
+ image.naturalWidth=384;
+ let frame;
+ const ctx=new Proxy({drawImage(...args){frame=args;},createRadialGradient(){return {addColorStop(){}};}},{get:(obj,key)=>obj[key]??(()=>{})});
+ assert.equal(forms.draw(ctx,null,0,0,8000),true);
+ assert.deepEqual(frame.slice(0,3),[image,0,448]);
+ assert.equal(forms.needsFastFrame(8000),true);
+ assert.equal(forms.needsFastFrame(9850),false);
+ assert.equal(forms.needsFastFrame(10500),true);
+});

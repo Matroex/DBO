@@ -21,10 +21,11 @@ import {allocateBagCells,bagOccupancy,isTallItem} from '../client/inventory-view
 import {markBagId,markItemId} from '../client/marks.mjs';
 import {rollMarkFromBag} from '../content/mark-rules.mjs';
 import {loadMarkRules} from './marks.mjs';
+import {parseBook,readBook,rewindReads,rewinderId} from '../character/technique-books.mjs';
 // Fasolki (zen-bean-*) się UŻYWA (efekt od razu), skrzynie, sakwy i torebki (kontenery) się OTWIERA.
 export const zenBeans=['zen-bean-red','zen-bean-blue','zen-bean-green','zen-bean-purple'];
 const kiKinds=['ataku','mocy','ducha','mistrzostwa','boga','zniszczenia','demonow','zaswiatow'];
-export const canOpenItem=(id,rules=legacyUsableRules())=>id==='ki-particle'||id===markBagId||Object.hasOwn(packs,id)||Object.hasOwn(boosts,id)||Object.hasOwn(rules.containers,id)||zenBeans.includes(id)||isPremiumItem(id);
+export const canOpenItem=(id,rules=legacyUsableRules())=>!!parseBook(id)||id===rewinderId||id==='ki-particle'||id===markBagId||Object.hasOwn(packs,id)||Object.hasOwn(boosts,id)||Object.hasOwn(rules.containers,id)||zenBeans.includes(id)||isPremiumItem(id);
 export const operationPattern=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export async function once(c,{characterId,operationId,action,target,createdAt=null},run){
  if(typeof operationId!=='string'||!operationPattern.test(operationId))throw Error('invalid_request');
@@ -75,7 +76,7 @@ async function applyIdleBean(c,{characterId,color,revisionId}){
  await saveVitals(c,characterId,vitals);
  return {color,hp:vitals.hp,ki:vitals.ki,maxHp:vitals.maxHp,maxKi:vitals.maxKi};
 }
-export async function openUsableItem(c,{characterId,itemId,operationId}){
+export async function openUsableItem(c,{characterId,itemId,operationId,roll=randomInt}){
  return once(c,{characterId,operationId,action:'open',target:itemId},async()=>{
   const {rows:[item]}=await c.query('SELECT id,definition_id,quantity,bag_slot,upgrade_level,attributes FROM inventory_items WHERE id=$1 AND character_id=$2 AND bag_slot IS NOT NULL FOR UPDATE',[itemId,characterId]);
   if(!item)throw Error('Item not available');
@@ -105,7 +106,8 @@ export async function openUsableItem(c,{characterId,itemId,operationId}){
   }
   const beanColor=item.definition_id.slice('zen-bean-'.length);
   // Czerwona i niebieska fasolka poza walką odnawiają HP i KI postaci, zielona i fioletowa włączają bonus czasowy.
-  const effect=meal?{end:(await queueEffect(c,characterId,fishEffectKey(meal),meal.minutes/60)).toISOString()}:isPremiumItem(item.definition_id)?await usePremiumItem(c,characterId,item.definition_id):boosts[item.definition_id]?await activate(c,characterId,item.definition_id):contents||isTitle?null:['red','blue'].includes(beanColor)?await applyIdleBean(c,{characterId,color:beanColor,revisionId}):await applyManualZen(c,{characterId,color:beanColor,revisionId});
+  const book=parseBook(item.definition_id);
+  const effect=book?{book:await readBook(c,{characterId,revisionId,...book,roll})}:item.definition_id===rewinderId?{book:await rewindReads(c,characterId)}:meal?{end:(await queueEffect(c,characterId,fishEffectKey(meal),meal.minutes/60)).toISOString()}:isPremiumItem(item.definition_id)?await usePremiumItem(c,characterId,item.definition_id):boosts[item.definition_id]?await activate(c,characterId,item.definition_id):contents||isTitle?null:['red','blue'].includes(beanColor)?await applyIdleBean(c,{characterId,color:beanColor,revisionId}):await applyManualZen(c,{characterId,color:beanColor,revisionId});
   const remaining=BigInt(item.quantity)-1n;
   if(remaining===0n)await c.query('DELETE FROM inventory_items WHERE id=$1',[itemId]);
   else await c.query('UPDATE inventory_items SET quantity=$2 WHERE id=$1',[itemId,remaining.toString()]);

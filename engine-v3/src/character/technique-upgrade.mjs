@@ -5,6 +5,7 @@ import {sumEquipment} from '../../dist/domain/equipment-bonuses.js';
 import {techniqueAtLevel,loadOwnedTechniques} from './technique-catalog.mjs';
 import {transformationForms} from './transformations.mjs';
 import {characterParticles} from './particles.mjs';
+import {lockedTechniques} from './technique-books.mjs';
 import {validateFormPool,formBonusCost,formBonusKinds,unavailableFormBonuses} from '../client/form-pool.mjs';
 import {revisionDefinitions} from '../content/content-cache.mjs';
 import {loadPlayerSnapshot} from '../battle/player-snapshot.mjs';
@@ -95,6 +96,6 @@ export async function techniqueUpgradeService(pool,accountId,characterId,/** @ty
   const view=t=>({...t,upgrade:techniqueUpgradeQuote(t,state),...(t.poolCurrency&&formRulesValid?{pool:formPoolView(formRulesValid,t,levelsOf(t.id),state.particles)}:{})});
   const formOrder=t=>transformationForms.findIndex(f=>f.id===t.formId);
   const transformations=owned.filter(t=>t.kind==='transformation').sort((a,b)=>formOrder(a)-formOrder(b)).map(t=>({...view(t),active:active?.technique_id===t.id,activeUntil:active?.technique_id===t.id?active.active_until:null}));
-  return {revisionId:revision.id,techniques:owned.filter(t=>t.kind!=='transformation').map(t=>({...view(t),effectiveDamage:damageOf(t)})),transformations,particles:await characterParticles(c,characterId,revision.id)};
+  return {revisionId:revision.id,techniques:owned.filter(t=>t.kind!=='transformation').map(t=>({...view(t),effectiveDamage:damageOf(t)})),transformations,particles:await characterParticles(c,characterId,revision.id),locked:await lockedTechniques(c,characterId,revision.id)};
  }catch(error){await c.query('ROLLBACK');throw error;}finally{c.release();}
 }

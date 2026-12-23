@@ -11,7 +11,7 @@ Data: 2026-12-23, wersja 3 (po dwóch przeglądach). Gra nie została zmieniona.
 3. **Pakiet „krzywa + dwie nowe zasady + limit 30” usuwa walki krótsze niż 5 rund i zabójstwa jednym ciosem** (0% i 0%), ale **nie spełnia reszty celu:**
    - dwie takie same postacie często dobijają do limitu: dwie z najlepszymi bonusami w 72% walk na poziomie 500 i 100% na poziomie 100, dwie „Wytrzymałości” w 100% i 70%,
    - na poziomie 100 build „Redukcja i siła ataku” jest praktycznie nie do pokonania (wygrywa 75–100% walk z każdym innym buildem).
-4. Buildy ofensywne (Atak, KI) są wyraźnie słabsze od obronnych.
+4. Na poziomie 500 buildy ofensywne (Atak, KI) są wyraźnie słabsze od obronnych. Na poziomie 100 KI też, ale Atak (36%) wygrywa częściej niż Szybkość i unik (27%).
 5. **W pakiecie rasy przestają być równe.** Na poziomie 500 Nameczanin wygrywa 64% walk, pozostałe rasy 41–44%.
 6. **Walki z potworami krzywa zmienia niewiele.** Postać z pełnym ekwipunkiem zabija moby, a często i bossa poziomu 500, jednym ciosem. To osobny temat.
 
@@ -89,15 +89,15 @@ Dwie takie same postacie w pakiecie:
 
 Wygrane / przegrane (%), wszystkie buildy z bonusami.
 
-| Rasa | Poziom 500 dziś | Poziom 500 sama krzywa | Poziom 500 pakiet | Poziom 100 pakiet |
-|---|---|---|---|---|
-| Saiyanin | 29 / 27 | 38 / 34 | 42 / 51 | 48 / 45 |
-| Ziemianin | 27 / 28 | 34 / 40 | 44 / 53 | 53 / 43 |
-| Nameczanin | 26 / 29 | 33 / 35 | **64 / 26** | **58 / 36** |
-| Demon Mrozu | 26 / 30 | 32 / 39 | 42 / 51 | 39 / 55 |
-| Majin | 30 / 25 | 41 / 30 | 41 / 51 | 37 / 57 |
+| Rasa | Poziom 500 dziś | Poziom 500 sama krzywa | Poziom 500 pakiet | Poziom 100 dziś | Poziom 100 sama krzywa | Poziom 100 pakiet |
+|---|---|---|---|---|---|---|
+| Saiyanin | 29 / 27 | 38 / 34 | 42 / 51 | 26 / 17 | 43 / 22 | 48 / 45 |
+| Ziemianin | 27 / 28 | 34 / 40 | 44 / 53 | 26 / 27 | 39 / 34 | 53 / 43 |
+| Nameczanin | 26 / 29 | 33 / 35 | **64 / 26** | 18 / 12 | 28 / 26 | **58 / 36** |
+| Demon Mrozu | 26 / 30 | 32 / 39 | 42 / 51 | 16 / 22 | 23 / 38 | 39 / 55 |
+| Majin | 30 / 25 | 41 / 30 | 41 / 51 | 14 / 23 | 24 / 36 | 37 / 57 |
 
-Reszta procentów to remisy. Dziś rasy są do siebie zbliżone. W pakiecie walki rzadziej kończą się remisem i różnice wychodzą na wierzch: na poziomie 500 wyraźnie prowadzi Nameczanin, na poziomie 100 Nameczanin, Ziemianin i Saiyanin są przed Demonem Mrozu i Majinem. Przyczyny (technika, forma czy efekt formy) symulator nie rozdziela.
+Reszta procentów to remisy. Na poziomie 500 dziś rasy są do siebie zbliżone; na poziomie 100 już dziś nie (wygrane od 14% do 26%). W pakiecie walki rzadziej kończą się remisem i różnice wychodzą na wierzch: na poziomie 500 wyraźnie prowadzi Nameczanin, na poziomie 100 Nameczanin, Ziemianin i Saiyanin są przed Demonem Mrozu i Majinem. Przyczyny (technika, forma czy efekt formy) symulator nie rozdziela.
 
 ## Proponowany pakiet
 
@@ -152,7 +152,7 @@ Wszystkie z krzywą, 5 powtórzeń (tabele wyżej: 20). Ostatnia kolumna: procen
 Wnioski o poprawkach:
 
 - **Na poziomie 500 samymi liczbami (życie, premie, redukcje) nie udało się usunąć zabójstw jednym ciosem.** Na poziomie 100 da się to bez krzywej tury (premie ataku ×0,25 i życie ×5: 0% i 0%), ale to bardzo duża zmiana i remisów jest 24%.
-- **Redukcje na przedmiotach ×0,25** to najlepsza sprawdzona dźwignia na Atak i na przewagę Redukcji: Atak 25% → 31% (poziom 500) i 36% → 48% (poziom 100), Redukcja 79% → 69% i 87% → 83%. Nie wystarcza, żeby Redukcję na poziomie 100 dało się pokonać. Wariant ×0,5 na poziomie 100 jeszcze ją wzmacnia (90%).
+- **Redukcje na przedmiotach ×0,25** to sprawdzona dźwignia na Atak: 25% → 31% wygranych (poziom 500) i 36% → 48% (poziom 100). Przewagę Redukcji zmniejszają mocno na poziomie 500 (79% → 69%), a na poziomie 100 prawie wcale (87% → 83%; samo życie ×2 daje tam 78%). Wariant ×0,5 na poziomie 100 jeszcze ją wzmacnia (90%).
 
 ## Czy poprawiać premie
 
@@ -169,12 +169,14 @@ Liczba ciosów postaci do końca walki. Liczona jest tylko krzywa: krzywa tury i
 | Mob poziom 500 (Członek gildii) | 4 ciosy, wygrana | 1 cios | bez zmian |
 | Boss poziom 500 (Strażnik Lasu) | przegrana | 1 cios: każdy build zabija go od razu | bez zmian |
 
+Pula form daje w walkach z potworami do ×60 statystyk, a wyników z potworami nie rozbito na rasy.
+
 ## Pytania do akceptacji
 
 1. Czy wdrażać **krzywą obrażeń w turze 25%**? Bez niej nie ma „zera zabójstw jednym ciosem” na poziomie 500. Ceną jest mniejsze znaczenie premii ataku. Rekomendacja: tak.
 2. Czy wdrażać **zmęczenie od 6. rundy +100%** i **limit 30 rund**? Rekomendacja: tak.
 3. Dwie „najlepsze” postacie nadal często remisują (72% i 100%). Czy przyjąć to na start, czy najpierw policzyć mocniejsze zmęczenie? Rekomendacja: policzyć przed [46b].
-4. Czy zmniejszyć **redukcje na przedmiotach** (np. ×0,25) w osobnym zadaniu? Rekomendacja: tak, ze względu na poziom 100.
+4. Czy zmniejszyć **redukcje na przedmiotach** (np. ×0,25) w osobnym zadaniu? Rekomendacja: tak, bo na poziomie 500 wyraźnie zmniejsza to przewagę Redukcji i pomaga Atakowi. Na przewagę na poziomie 100 to prawie nie działa i trzeba tam szukać innego rozwiązania.
 5. Każdy rodzaj (statystyki, obrażenia, przebicie, unik, ogłuszenie) ma **własną krzywą**, nie jedną wspólną pulę. Tak zostawić?
 6. Unik z szybkości i unik z techniki lub formy są liczone **osobno**, nie sumowane. Tak zostawić?
 7. Ogłuszenie z techniki też idzie przez krzywą (szansa 55% spada do 35%). Krwawienie nie. Tak zostawić?
