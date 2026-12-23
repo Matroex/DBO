@@ -24,6 +24,13 @@ export async function characterInbox(pool,accountId,id,page=1,kind=undefined){
  await c.query('COMMIT');return {messages,page,pageSize:mailPageSize,total:counts.total,unread:counts.unread,unreadKinds,isGm};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
+// Plakietka poczty w HUD. Warunki jak w skrzynce, liście znajomych i zaproszeniach do gildii.
+export async function mailCounts(pool,accountId,id){
+ if(typeof id!=='string'||!uuid.test(id))throw Error('invalid_request');
+ const {rows:[counts]}=await pool.query('SELECT (SELECT count(*)::int FROM character_mail m WHERE m.recipient_id=c.id AND m.expires_at>now() AND m.read_at IS NULL) AS mail,(SELECT count(*)::int FROM character_friends f JOIN characters o ON o.id=f.requester_id WHERE f.addressee_id=c.id AND f.accepted_at IS NULL AND o.deleted_at IS NULL) AS friends,(SELECT count(*)::int FROM guild_invites i WHERE i.character_id=c.id) AS guild FROM characters c WHERE c.id=$1 AND c.account_id=$2',[id,accountId]);
+ if(!counts)throw Error('not_found');
+ return counts;
+}
 export async function markMailRead(pool,accountId,id,messageId){
  if(typeof id!=='string'||!uuid.test(id)||typeof messageId!=='string'||!uuid.test(messageId))throw Error('invalid_request');
  const result=await pool.query('UPDATE character_mail m SET read_at=COALESCE(m.read_at,now()) FROM characters c WHERE m.recipient_id=c.id AND c.id=$1 AND c.account_id=$2 AND m.id=$3 RETURNING m.id,m.read_at',[id,accountId,messageId]);

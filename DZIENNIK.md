@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-23 — Claude — [H8] [M43] [L2] lekkie liczniki czatu i poczty
+- Gałąź i commit: claude/h8-chat-mail-counters-528c1e (z Enginev3), commit z tym wpisem
+- Zrobione: GET `…/chat/unread` (liczby cudzych wiadomości, do 100 na kanał) i `…/mail/counts` (listy, znajomi, gildia) zamiast pobierania historii czatu i trzech list; indeks `chat_messages(created_at)`.
+- Pliki: engine-v3/{src/character/{chat,mail,mail-http}.mjs,src/client/player-api.mjs,public/{chat,hud}.mjs,migrations/208_chat_created_at_index.sql}
+- Sprawdzone: npm test, test/{chat,mail}-db.integration.mjs, przeglądarka na dwóch kontach, pomiar żądań w PR.
+- Zostało / uwagi: odświeżanie otwartego czatu co 4 s to osobne [M42].
+
 ## 2026-12-23 — Claude — [47a] Szkatułki i klucze
 - Gałąź i commit: claude/47a-szkatulki-klucze-dc6e79 (z Enginev3), commit z tym wpisem
 - Zrobione: 8 przedmiotów (migracja 204), otwieranie szkatułka+klucz z losowaniem z wag, ukryty drop ze wszystkich mobów i bossów (tylko Precyzyjny Radar ×2), kreator „Szkatułki i klucze”, zaślepki grafik dla [47b].

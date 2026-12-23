@@ -2,7 +2,7 @@ import {getGmInventory,editGmInventory} from './gm-inventory.mjs';
 import {setGmStat,getGmStats,getGmHistory} from './gm-stats.mjs';
 import {grantGmItem} from './gm-items.mjs';
 import {sendGmMail,gmMailCatalog,broadcastGmMail} from './gm-mail.mjs';
-import {sendPlayerMail,characterInbox,markMailRead,claimMailAttachment,deleteMail,mailThread,mailBattle} from './mail.mjs';
+import {sendPlayerMail,characterInbox,markMailRead,claimMailAttachment,deleteMail,mailThread,mailBattle,mailCounts} from './mail.mjs';
 const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/mail(?:\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/(read|claim|thread|battle))?$/i;
 export function mailHandler(auth,pool){
  return async(req,path)=>{
@@ -40,6 +40,15 @@ export function mailHandler(auth,pool){
    }catch{return {status:400,body:{error:'invalid_request'}};}
    try{return {status:200,body:await sendPlayerMail(pool,account.id,sendMatch[1],input)};}
    catch(e){const status={invalid_request:400,not_found:404,chat_muted:403,rate_limited:429,mail_blocked:403}[e.message];if(status)return {status,body:{error:e.message}};throw e;}
+  }
+  const countsMatch=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/mail\/counts$/i.exec(path);
+  if(countsMatch){
+   if(req.method!=='GET')return {status:405,headers:{Allow:'GET'},body:{error:'method_not_allowed'}};
+   const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
+   const account=token?await auth.authenticate(token):null;
+   if(!account)return {status:401,body:{error:'unauthorized'}};
+   try{return {status:200,body:await mailCounts(pool,account.id,countsMatch[1])};}
+   catch(e){if(e.message==='not_found')return {status:404,body:{error:'not_found'}};throw e;}
   }
   const pageMatch=/^(.+\/mail)(?:\/(message|report|system|support))?\/page\/(\d{1,7})$/.exec(path);
   const deleteMatch=/^(.+\/mail)\/delete$/.exec(path);

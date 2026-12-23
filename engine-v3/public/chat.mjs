@@ -80,15 +80,16 @@ export function initChat(api,characterId){
   const character=characterId();if(!character||counting||!enabled)return;
   counting=true;countedAt=Date.now();
   try{
-   let inGuild=false;
-   for(const key of ['general','trade','help','guild']){
-    if(key==='guild'&&!inGuild)continue;
-    const data=await api.chat(character,key);if(character!==characterId()||!enabled)return;
-    inGuild||=data.inGuild===true;
-    if(!seen.has(key))markSeen(key,data.messages);
-    else unread.set(key,data.messages.filter(m=>!m.mine&&Number(m.id)>seen.get(key)).length);
+   // Kopia wysłanych ID: odpowiedź nie może przywrócić licznika kanału otwartego w międzyczasie.
+   const map=seen,sent=new Map(seen);
+   const data=await api.chatUnread(character,Object.fromEntries(sent));
+   if(character!==characterId()||map!==seen||!enabled)return;
+   if(!data.inGuild)unread.delete('guild');
+   for(const [key,counted] of Object.entries(data.channels)){
+    if(seen.get(key)!==sent.get(key))continue;
+    if(!seen.has(key))seen.set(key,Number(counted.seen));
+    unread.set(key,counted.unread);
    }
-   if(!inGuild)unread.delete('guild');
    drawUnread();
   }catch{/* licznik poczeka na następną próbę */}
   finally{counting=false;}

@@ -53,8 +53,8 @@ export function initHud({api,characterId,view,world,labels,travel=()=>null,onAct
   const character=characterId();if(!character||loading)return;
   loading=true;loadedAt=Date.now();
   try{
-   const [inbox,friends,invites]=await Promise.all([api.inbox(character,1),api.friends(character),api.guildInvites(character)]);
-   if(character===characterId()){counts={mail:Number(inbox.unread)||0,friends:friends.incoming.length,guild:invites.invites.length};draw();}
+   const next=await api.mailCounts(character);
+   if(character===characterId()){counts=next;draw();}
   }catch{/* liczniki poczekają na następną próbę */}
   finally{loading=false;}
  }
