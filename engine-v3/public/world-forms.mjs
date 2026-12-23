@@ -23,14 +23,14 @@ export function createWorldForms(getRace=()=>'saiyan',choose=()=>{}){
  const forms = [
   {id:'kaioken', name:'Kaioken', sheet:'body-kaioken', color:'#ff3c39'},
   {id:'ssj', name:'SSJ', color:'#ffd65a', sheet:'body-ssj1'},
-  {id:'ssj2', name:'SSJ2', color:'#ffe37a', sheet:'body-ssj2', lightning:3100},
-  {id:'ssj3', name:'SSJ3', color:'#ffbf35', sheet:'body-ssj3', lightning:2400},
+  {id:'ssj2', name:'SSJ2', color:'#ffe37a', sheet:'body-ssj2'},
+  {id:'ssj3', name:'SSJ3', color:'#ffbf35', sheet:'body-ssj3'},
   {id:'ssj4',name:'SSJ4',sheet:'body-ssj4',color:'#ff973e',ascension:true},
   {id:'ssjb',name:'SSJB',sheet:'body-ssjb',color:'#24deff',ascension:true},
   {id:'ssjb-perfect',name:'Perfect SSB',sheet:'body-ssjb',color:'#24deff',ascension:true},
   {id:'ssjb-kaioken',name:'SSJB z Kaiokenem',sheet:'body-bluekai',color:'#38e5ff',outer:'#ff253d',ascension:true},
   {id:'ultra-instinct',name:'Ultra Instynkt',sheet:'body-instinct',color:'#bacffd',ascension:true},
-  {id:'ultra-ego',name:'Ultra Ego',sheet:'body-ego',color:'#b74dff',sparkPeriod:2300,ascension:true}
+  {id:'ultra-ego',name:'Ultra Ego',sheet:'body-ego',color:'#b74dff',ascension:true}
  ];
  const demonForms=[{...forms.find(f=>f.id==='kaioken'),sheet:frostBase.sheet},...frostForms];
  const earthForms=[
@@ -39,7 +39,24 @@ export function createWorldForms(getRace=()=>'saiyan',choose=()=>{}){
   {id:'mystic',name:'Forma Mystic',color:'#b8e4ff',sheet:'body-mystic',earth:true},
   {id:'beast',name:'Beast Form',color:'#bc6aff',sheet:'body-beast',earth:true}
  ];
- const available=()=>getRace()==='ziemianin'?earthForms:getRace()==='demon-mrozu'?demonForms:forms;
+ const namekForms=[
+  {id:'namek-giant',name:'Powiększenie',sheet:'body-namekgiant',color:'#b8ee7d',scale:1.45,aura:'growth'},
+  {id:'namek-pakt-rasy',name:'Pakt Rasy',sheet:'body-namek',color:'#ffffff',aura:'classic'},
+  {id:'namek-pakt-krwi',name:'Pakt Krwi',sheet:'body-namek',color:'#ffffff',aura:'classic'},
+  {id:'namek-pakt-wyniesienia',name:'Pakt Wyniesienia',sheet:'body-namek',color:'#ffffff',aura:'flame'},
+  {id:'namek-pakt-smoka',name:'Pakt Smoka',sheet:'body-namekdragon',color:'#ffcd32',outer:'#ff7512',scale:1.22,aura:'flame'}
+ ];
+ const majinForms=[
+  {id:'buu-kai',name:'Postać Boga Światów',sheet:'body-buukai',color:'#ff489d',aura:'compact'},
+  {id:'buu-fuzja',name:'Postać Fuzyjna',sheet:'body-buufusion',color:'#ff489d',aura:'classic'},
+  {id:'buu-mystic',name:'Postać Mystic',sheet:'body-buumystic',color:'#ff489d',aura:'classic'},
+  {id:'buu-pierwotna',name:'Postać Pierwotna',sheet:'body-buuprimal',scale:.88,color:'#ff489d',aura:'flame'},
+  {id:'buu-ssj',name:'Postać Super Saiyana',sheet:'body-buussj',color:'#ffbbe9',outer:'#ff3998',aura:'flame'}
+ ];
+ const kaioken=forms[0];
+ const byRace={saiyan:forms,ziemianin:earthForms,'demon-mrozu':demonForms,
+  nameczanin:[kaioken,...namekForms],majin:[kaioken,...majinForms]};
+ const available=()=>byRace[getRace()]??forms;
  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
  const chargeBody=new Image();
  chargeBody.src='/engine-art/forms/body-kaioken.png';
@@ -103,7 +120,8 @@ export function createWorldForms(getRace=()=>'saiyan',choose=()=>{}){
   rows.append(...forms.map(f=>{
    const button=formButton(f),portrait=document.createElement('img'),text=document.createElement('span'),name=document.createElement('b'),small=document.createElement('small'),state=document.createElement('em');
    portrait.className='dbi-form-portrait';portrait.alt='';portrait.onerror=()=>{portrait.style.visibility='hidden';};
-   portrait.src='/engine-art/techniques/form-'+f.id+'.jpg';
+   portrait.src=available().some(item=>item.id===f.id&&item.aura)
+    ?'/engine-art/techniques/'+f.id+'_1.png':'/engine-art/techniques/form-'+f.id+'.jpg';
    name.textContent=f.name;small.textContent=f.description;text.append(name,small);
    state.textContent=running===f.id?'Cofnij przemianę':'Przemień się';
    button.append(portrait,text,state);button.onclick=()=>choose(running===f.id?'':f.id);
@@ -178,8 +196,6 @@ export function createWorldForms(getRace=()=>'saiyan',choose=()=>{}){
    ctx.beginPath();ctx.ellipse(0,13,9+36*f,3+9*f,0,0,2*Math.PI);ctx.stroke();ctx.globalAlpha=1;
   }
   if(!reduced.matches){
-   const period=active.sparkPeriod;
-   if(period&&t%period<200)bolt(ctx,t);
    if(active.id==='ultra-instinct'){
     for(let i=0;i<6;i++){
      const f=(t/1600+i/6)%1;ctx.globalAlpha=Math.sin(f*Math.PI)*.8;
@@ -206,23 +222,6 @@ export function createWorldForms(getRace=()=>'saiyan',choose=()=>{}){
   ctx.closePath();ctx.strokeStyle=active.color+'aa';ctx.fillStyle=active.color+'25';ctx.fill();ctx.stroke();
   ctx.restore();
  }
- function arc(ctx,strong,t,slot){
- const period=strong?860:1640,time=t+slot*386,beat=Math.floor(time/period),part=time%period;
- if(part>(strong?205:150))return;
- let seed=147+slot*57139+beat*871133;const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
- rnd();rnd();let side=rnd()<.5?1:-1,top=-20-rnd()*(strong?27:16),x=side*(8+rnd()*6);
- let end=top+17+rnd()*(4-top-12),bend=6+rnd()*6;
- const points=[[x,top]];for(let j=1;j<=13;j++){const v=j/13;points.push([side*(11+Math.sin(v*3.14)*bend+rnd()*6),top+(end-top)*v+rnd()*3])}
- let twig=points[4],fork=[twig];for(let j=1;j<7;j++)fork.push([twig[0]+side*(j+3*rnd()),twig[1]-j*1.7+rnd()*3]);
- let root=points[9],spark=[root];for(let j=1;j<=5;j++)spark.push([root[0]-side*(j*1.6+rnd()*3),root[1]+j*1.6+rnd()*3]);
- ctx.save();ctx.globalAlpha=(part<42?1:part<78?.36:.9)*Math.min(1,(strong?206-part:151-part)/55);
- ctx.lineJoin='round';ctx.lineCap='round';ctx.globalCompositeOperation='lighter';
- for(const [path,size] of [[points,1],[fork,.48],[spark,.35]]){
- ctx.beginPath();path.forEach(([a,b],j)=>ctx.lineTo(a+(j%2?1:-1)*Math.sin(part*.057+j)*.77,b));
- for(const [width,col] of [[2.9,strong?'#8927ff55':'#267dff55'],[1.15,strong?'#ee65ff':'#56baff'],[.47,'#ffffff']]){ctx.strokeStyle=col;ctx.lineWidth=width*size;ctx.stroke()}}
- ctx.restore()
-}
-
  // Wyższe klatki 96 × 144 zostawiają miejsce na włosy. Stopy pozostają na tej samej wysokości.
  function drawEarth(ctx,base,image,frame,row,time,age){
   const beast=active.id==='beast',electric=beast||active.id==='mystic',col=active.color;
@@ -251,17 +250,65 @@ export function createWorldForms(getRace=()=>'saiyan',choose=()=>{}){
  if(burst>0){const g=ctx.createRadialGradient(0,-10,0,0,-10,38);g.addColorStop(0,'white');g.addColorStop(.52,'#ffffffee');g.addColorStop(.72,col+'cc');g.addColorStop(1,col+'00');ctx.globalAlpha=burst;ctx.fillStyle=g;ctx.fillRect(-40,-50,80,80);ctx.globalAlpha=1}
  if(p>800&&p<1450){const q=(p-800)/650;ctx.strokeStyle=col;ctx.globalAlpha=1-q;ctx.lineWidth=1.6-q;ctx.beginPath();ctx.ellipse(0,14,7+29*q,1+7*q,0,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1}
 
-  if(electric&&!reduced.matches&&p>830)for(let j=0;j<(beast?3:2);j++)arc(ctx,beast,p-830,j);
   ctx.restore();
  }
- function draw(ctx,base,frame,row,time){
+ // Skala względem stóp. W wierszu 4 są pozy skupienia, wybuchu i powrotu do chodu.
+ function drawPact(ctx,base,image,frame,row,time,age){
+  const t=reduced.matches?0:time;
+  const p=reduced.matches||!Number.isFinite(age)?1600:Math.max(0,age);
+  const charge=p<1600,burst=Math.max(0,1-Math.abs(p-750)/240);
+  const initial=previous?.scale??1;
+  const scale=initial+((active.scale??1)-initial)*Math.min(1,Math.max(0,(p-150)/750));
+  ctx.save();
+  ctx.translate(0,14);ctx.scale(scale,scale);ctx.translate(0,-14);
+  const power=Math.min(1,p/550),height=57+Math.sin(t/180)*3+burst*11;
+  if(active.aura==='classic')classicAura(ctx,t,charge,p,1600);
+  if(active.aura==='compact')flame(ctx,active.color,25,height-2,t,.78*power,true);
+  if(active.aura==='flame'){
+   if(active.outer)flame(ctx,active.outer,23,height+5,t+120,.82*power);
+   flame(ctx,active.color,active.outer?19:21,height,t,.9*power);
+  }
+  if(charge){
+   ctx.save();ctx.strokeStyle=active.color;ctx.lineWidth=1.2;
+   for(let j=0;j<12;j++){
+    const q=(p/610+j*.618)%1,x=(j%2?1:-1)*(14+6*Math.cos(j));
+    ctx.globalAlpha=Math.sin(q*Math.PI)*Math.sin(p*Math.PI/1600);
+    ctx.beginPath();ctx.moveTo(x,14-q*53);ctx.lineTo(x*.94,10-q*53);ctx.stroke();
+   }
+   ctx.restore();
+  }
+  const pose=p<320?0:p<740?1:p<1270?2:3;
+  const lift=pose===2?3*Math.sin(Math.PI*(p-740)/530):0;
+  if(p<150){
+   const source=previous?.aura&&previous.image?.naturalWidth?previous.image:null;
+   if(source)ctx.drawImage(source,0,0,96,112,-24,-42,48,58);
+   else ctx.drawImage(base,0,0,80,96,-20,-34,40,50);
+  }else{
+   ctx.drawImage(image,(charge?pose:frame)*96,(charge?4:row)*112,96,112,
+    -24+(pose===1?.32*Math.sin(t*.12):0),-42-lift,48,58);
+  }
+  if(burst>0){
+   const g=ctx.createRadialGradient(0,-10,0,0,-10,38);
+   g.addColorStop(0,'white');g.addColorStop(.51,'#ffffffed');
+   g.addColorStop(.73,active.color+'bc');g.addColorStop(1,active.color+'00');
+   ctx.globalAlpha=burst;ctx.fillStyle=g;ctx.fillRect(-40,-50,80,80);ctx.globalAlpha=1;
+  }
+  if(p>740&&p<1450){
+   const q=(p-740)/710;ctx.strokeStyle=active.color;ctx.globalAlpha=1-q;ctx.lineWidth=1.8-q;
+   ctx.beginPath();ctx.ellipse(0,14,7+29*q,1+7*q,0,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1;
+  }
+  drawFormLightning(ctx,active.id,Number.isFinite(age)?age:time,reduced.matches);
+  ctx.restore();
+ }
+ function drawBody(ctx,base,frame,row,time){
   if(!active||!available().includes(active))return false;
   const auraOnly=!active.earth&&active.id==='kaioken'&&getRace()!=='saiyan'&&getRace()!=='demon-mrozu';
   const image=auraOnly?undefined:sheet(active);
-  if(active.earth&&!image?.naturalWidth)return false;
-  if(pending&&active.frost&&(!image?.naturalWidth||!sheet(previous)?.naturalWidth))return false;
-  if(pending&&image?.naturalWidth){entered=time;pending=false}
+  if(!auraOnly&&!image?.naturalWidth)return false;
+  if(pending&&active.frost&&!sheet(previous)?.naturalWidth)return false;
+  if(pending){entered=time;pending=false}
   const age=time-entered;
+  if(active.aura){drawPact(ctx,base,image,frame,row,time,age);return true;}
   if(active.earth){
    drawEarth(ctx,base,image,frame,row,time,age);
    return true;
@@ -288,17 +335,13 @@ export function createWorldForms(getRace=()=>'saiyan',choose=()=>{}){
    for(let i=0;i<7;i++){const y=9-((p*60+i*9)%57);ctx.fillStyle=active.color;ctx.fillRect((i%2?1:-1)*(12+i),y,1.5,6)}
    ctx.restore();
   }
-  const phase=Number.isFinite(entered)?age:time;
-  if(active.lightning&&!reduced.matches&&phase%active.lightning<300)bolt(ctx,time);
   return true;
  }
- function bolt(ctx,time){
-  ctx.save();
-  const side=Math.floor(time/160)%2?1:-1;
-  ctx.beginPath();ctx.moveTo(-14*side,-34);ctx.lineTo(-21*side,-22);ctx.lineTo(-16*side,-24);ctx.lineTo(-23*side,-9);
-  ctx.moveTo(15*side,-13);ctx.lineTo(22*side,-4);ctx.lineTo(17*side,-5);ctx.lineTo(21*side,8);
-  if(active.id==='ssj3'){ctx.moveTo(-20*side,-19);ctx.lineTo(-27*side,-16);ctx.lineTo(-24*side,-12)}
-  ctx.strokeStyle=active.ascension?active.color:'#69adff';ctx.lineWidth=2.8;ctx.stroke();ctx.strokeStyle='#efffff';ctx.lineWidth=1;ctx.stroke();ctx.restore();
+ function draw(ctx,base,frame,row,time){
+  if(!drawBody(ctx,base,frame,row,time))return false;
+  // Formy skalowane rysują łuki jeszcze w układzie współrzędnych postaci.
+  if(!active.aura)drawFormLightning(ctx,active.id,Number.isFinite(entered)?time-entered:time,reduced.matches);
+  return true;
  }
  // Przemiany odblokowuje się technikami pasywnymi; gra podaje tu formId posiadanych form i ich nazwy.
  function setUnlocked(id,ids,labels={}){
@@ -314,5 +357,58 @@ export function createWorldForms(getRace=()=>'saiyan',choose=()=>{}){
   if(!synced){synced=true;entered=-Infinity;pending=false;}
   if(changed)refresh();
  }
- return {selector,panel,draw,active:()=>Boolean(active),activeId:()=>active?.id??'',setUnlocked,set};
+ // Poza wejściem i błyskiem mapa zachowuje oszczędny rytm odświeżania.
+ function needsFastFrame(time){
+  if(!active||reduced.matches)return false;
+  const age=time-entered;
+  if(pending)return false;
+  if(age<(active.ascension?2100:1600))return true;
+  const profile=lightningProfiles[active.id];
+  if(!profile)return false;
+  const [strong]=profile;
+  const elapsed=(Number.isFinite(age)?age:time)-830;
+  for(let j=0;j<(strong?3:2);j++){
+   if(arcTime(strong,elapsed,j).visible)return true;
+  }
+  return false;
+ }
+ return {selector,panel,draw,needsFastFrame,active:()=>Boolean(active),activeId:()=>active?.id??'',setUnlocked,set};
+}
+
+const lightningProfiles={
+ mystic:[false,'#267dff55','#56baff','#ffffff'],
+ beast:[true,'#8927ff55','#ee65ff','#ffffff'],
+ ssj2:[false,'#267dff55','#56baff','#ffffff'],
+ ssj3:[true,'#267dff55','#69adff','#efffff'],
+ 'ultra-ego':[true,'#8927ff55','#cf69ff','#fff5ff'],
+ 'namek-pakt-krwi':[false,'#cfecff66','#ffffff','#ffffff'],
+ 'namek-pakt-smoka':[true,'#ff630050','#ff7b08','#ffe495'],
+ 'buu-mystic':[false,'#6e001680','#9e001c','#ff5142'],
+ 'buu-ssj':[true,'#f714914d','#ff67c2','#fff4fa']
+};
+function drawFormLightning(ctx,id,elapsed,reducedMotion=false){
+ const profile=lightningProfiles[id];
+ if(!profile||reducedMotion||!Number.isFinite(elapsed)||elapsed<=830)return;
+ const [strong,glow,edge,core]=profile;
+ for(let j=0;j<(strong?3:2);j++)arc(ctx,strong,elapsed-830,j,glow,edge,core);
+}
+function arcTime(strong,t,slot){
+ const period=strong?860:1640,time=t+slot*386,part=time%period;
+ return {beat:Math.floor(time/period),part,visible:t>=0&&part<=(strong?205:150)};
+}
+function arc(ctx,strong,t,slot,glow,edge,core){
+ const {beat,part,visible}=arcTime(strong,t,slot);
+ if(!visible)return;
+ let seed=147+slot*57139+beat*871133;const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ rnd();rnd();let side=rnd()<.5?1:-1,top=-20-rnd()*(strong?27:16),x=side*(8+rnd()*6);
+ let end=top+17+rnd()*(4-top-12),bend=6+rnd()*6;
+ const points=[[x,top]];for(let j=1;j<=13;j++){const v=j/13;points.push([side*(11+Math.sin(v*3.14)*bend+rnd()*6),top+(end-top)*v+rnd()*3])}
+ let twig=points[4],fork=[twig];for(let j=1;j<7;j++)fork.push([twig[0]+side*(j+3*rnd()),twig[1]-j*1.7+rnd()*3]);
+ let root=points[9],spark=[root];for(let j=1;j<=5;j++)spark.push([root[0]-side*(j*1.6+rnd()*3),root[1]+j*1.6+rnd()*3]);
+ ctx.save();ctx.globalAlpha=(part<42?1:part<78?.36:.9)*Math.min(1,(strong?206-part:151-part)/55);
+ ctx.lineJoin='round';ctx.lineCap='round';ctx.globalCompositeOperation=edge==='#9e001c'?'source-over':'lighter';
+ for(const [path,size] of [[points,1],[fork,.48],[spark,.35]]){
+ ctx.beginPath();path.forEach(([a,b],j)=>ctx.lineTo(a+(j%2?1:-1)*Math.sin(part*.057+j)*.77,b));
+ for(const [width,col] of [[2.9,glow],[1.15,edge],[.47,core]]){ctx.strokeStyle=col;ctx.lineWidth=width*size;ctx.stroke()}}
+ ctx.restore()
 }

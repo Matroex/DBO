@@ -46,5 +46,13 @@ export function initElderKaiPanel({api,characterId,side,onChange,onQuest,onClose
   action('Zamknij',close,false,'world-action secondary');
   panel.replaceChildren(box);
  }
- return {start,close,isOpen:()=>!!open};
+ return {
+  start,close,isOpen:()=>!!open,
+  // Odejście od NPC, zmiana mapy, walka albo zmiana postaci kończą rozmowę.
+  sync(world){
+   if(!open)return;
+   const p=world?.position;
+   if(open.character!==characterId()||world?.battle?.status==='running'||!p||world.map?.id!==open.npc.mapId||Math.hypot(p.x-open.npc.x,p.y-open.npc.y)>=80)close();
+  }
+ };
 }

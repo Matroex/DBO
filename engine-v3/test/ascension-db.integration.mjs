@@ -74,6 +74,11 @@ test('technique ascension: needs divine KI and a choice, only one per character,
   await assert.rejects(forget(),/ascension_missing/);
   assert.equal((await scrolls()).quantity,1);
 
+  // Z daleka Starszy Kai ani nie rozmawia, ani nie wynosi.
+  await pool.query('UPDATE character_world_location SET position_x=1000 WHERE character_id=$1',[hero]);
+  await assert.rejects(kai.read(account.id,hero,'elder-kai'),/kai_too_far/);
+  await assert.rejects(ascend('fala_uderzeniowa'),/kai_too_far/);
+  await pool.query('UPDATE character_world_location SET position_x=100 WHERE character_id=$1',[hero]);
   await assert.rejects(ascend('kaioken'),/quest_choice_required/);
   assert.equal((await ascend('fala_uderzeniowa')).ascension.taken.techniqueId,'fala_uderzeniowa');
   assert.equal((await waveOf()).divine,true);

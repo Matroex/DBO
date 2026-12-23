@@ -25,9 +25,15 @@ Wzór wpisu:
 ## 2026-12-23 — Claude — [c] Zapomnienie wyniesienia i NPC Starszy Kai
 - Gałąź i commit: claude/boska-ki-c-zapomnienie (PR do Enginev3).
 - Zrobione: przedmiot „Zapomnienie wyniesienia” („Użyj” z potwierdzeniem; bez wyniesienia się nie zużywa), NPC „Starszy Kai” (rola w edytorze mapy, zaślepka), ponowne wyniesienie tym samym oknem co w [b], dopiero po pierwszym wyniesieniu (wiersz w character_ascensions zostaje z pustą techniką).
-- Pliki: engine-v3/migrations/205_forget_ascension.sql, src/character/elder-kai.mjs, src/character/ascension.mjs, src/inventory/usable-items.mjs, public/elder-kai-panel.mjs, test/ascension-db.integration.mjs.
+- Pliki: engine-v3/migrations/207_forget_ascension.sql, src/character/elder-kai.mjs, src/character/ascension.mjs, src/inventory/usable-items.mjs, public/elder-kai-panel.mjs, test/ascension-db.integration.mjs.
 - Sprawdzone: npm test, test bazy ascension-db, w przeglądarce kreator (postawienie NPC, publikacja), odmowa przed pierwszym wyniesieniem, użycie przedmiotu z potwierdzeniem i bez wyniesienia, wybór techniki u Kaia. Pierwsze wyniesienie i punkty Boskiej KI ustawiłem w jednorazowej bazie SQL-em.
 - Zostało / uwagi: sklep za Zeni ma ofertę w kodzie, więc z kreatora przedmiot da się dodać tylko do handlarzy (złoto), dropu i nagród. tools/generate-editor-placeholders.mjs jest nieaktualny: uruchomiony kasuje ręczne wpisy z public/world-editor-extra.mjs (realmProps, realmNpcs), więc wpis Kaia dodałem ręcznie.
+
+## 2026-12-23 — Claude — [49] Księga techniki i Księga rozwoju techniki
+- Gałąź: claude/49-ksiegi-technik-97e441 (PR do Enginev3). Migracja 206.
+- Zrobione: księgi każdej techniki bojowej, czytanie z limitem dziennym na technikę, szanse 90→40% w Kreator → Parametry gry → Księgi technik, Miniaturowy cofacz czasu, zablokowane techniki w oknie Techniki. Technika z ksiąg działa niezależnie od rasy (`character_techniques.from_book`). Księga = przedmiot o ID `ksiega-techniki-<id techniki>` lub `ksiega-rozwoju-<id techniki>`; dla nowej techniki z kreatora trzeba dodać takie przedmioty.
+- Sprawdzone: npm test, testy bazy, przeglądarka na jednorazowej instancji.
+- Zostało: grafiki to zaślepki (podtask ChatGPT). Uwaga: `tools/generate-editor-placeholders.mjs` uruchomiony teraz kasuje ręczne dopiski w `world-editor-extra.mjs` (błąd sprzed tej zmiany).
 
 ## 2026-12-23 — Claude — [47a] Szkatułki i klucze
 - Gałąź i commit: claude/47a-szkatulki-klucze-dc6e79 (z Enginev3), commit z tym wpisem
@@ -36,6 +42,12 @@ Wzór wpisu:
 - Sprawdzone: npm test, test/chests-db.integration.mjs, przeglądarka na jednorazowej bazie (kreator, publikacja, drop w Wieży, otwarcie).
 - Zostało / uwagi: szanse startowe do akceptacji właściciela (tabela w PR). [47b]: podmień 8 plików PNG pod tymi samymi nazwami.
 - Po review: migracja 204 (203 zajęta), pełny plecak odmawia otwarcia przed losowaniem, wycofane przedmioty zgłaszane w chest_rules i pomijane w puli.
+
+## 2026-12-23 — ChatGPT — [44c] Chód i przemiany Nameczanina i Majina, łuki Saiyanów
+- Gałąź codex/44c-walk, PR do Enginev3.
+- Po 5 form na rasę, 8 arkuszy po 20 klatek (trzy białe Pakty dzielą sylwetkę), 42 ikony technik z WebP. Wspólne wyładowania według wzoru Ziemianina dla SSJ2, SSJ3, Ultra Ego i elektrycznych form obu ras. Podpis nad większą postacią wyżej, szybsze odświeżanie przy wejściu i błysku. Stan formy nadal z serwera.
+- Pliki w assets/forms, assets/techniques, engine-v3/public/{world-forms,play}.mjs i test/race-sprites.test.mjs.
+- Sprawdzone npm test 878/878, testy bazy race-transformations i final-forms 3/3, Edge na izolowanym serwerze (1200 prób rysowania w module klienta, 42 ikony). Kreator pokazuje obie rasy jako „Wkrótce”, więc ruch sprawdzony z testowym wyborem formy. Bez odblokowania ras, zmian zasad ani wdrożenia na serwer graczy.
 
 ## 2026-12-23 — Claude — [b] Wyniesienie techniki na Boską (Whis)
 - Gałąź i commit: claude/boska-ki-b-wyniesienie (PR do Enginev3).

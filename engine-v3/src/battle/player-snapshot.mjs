@@ -42,7 +42,7 @@ async function readCharacterState(c,characterId,at=null){
  (SELECT json_agg(json_build_object('medal_id',medal_id,'tier',tier)) FROM character_medals WHERE character_id=c.id) AS medals,
  (SELECT json_build_object('days',days,'shields',shields,'missed',(now() AT TIME ZONE 'Europe/Warsaw')::date-checked_day-1) FROM character_streaks WHERE character_id=c.id) AS streak,
  (SELECT json_build_object('technique_id',s.technique_id,'active_until',s.active_until,'level',t.level,'race_id',c.race_id,'bonuses',(SELECT json_object_agg(b.bonus_id,b.level) FROM character_form_bonuses b WHERE b.character_id=c.id AND b.technique_id=s.technique_id)) FROM character_transformation_state s JOIN character_techniques t ON t.character_id=s.character_id AND t.technique_id=s.technique_id WHERE s.character_id=c.id AND s.active_until>COALESCE($2::timestamptz,now()) AND ($2::timestamptz IS NULL OR s.activated_at<=$2::timestamptz)) AS transformation,
- (SELECT json_agg(json_build_object('technique_id',t.technique_id,'level',t.level,'ascension',a.kind) ORDER BY t.technique_id) FROM character_techniques t LEFT JOIN character_ascensions a ON a.character_id=t.character_id AND a.technique_id=t.technique_id WHERE t.character_id=c.id) AS techniques
+ (SELECT json_agg(json_build_object('technique_id',t.technique_id,'level',t.level,'from_book',t.from_book,'ascension',a.kind) ORDER BY t.technique_id) FROM character_techniques t LEFT JOIN character_ascensions a ON a.character_id=t.character_id AND a.technique_id=t.technique_id WHERE t.character_id=c.id) AS techniques
  FROM characters c WHERE c.id=$1`,[characterId,at]);
  return state;
 }

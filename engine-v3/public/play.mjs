@@ -2267,7 +2267,7 @@ function renderInventory(){
  bagGuest?.changed?.();
  $('bagPrev').disabled=dimmed()||page.page===1;$('bagNext').disabled=dimmed()||page.page===page.maxPage;
  $('move').disabled=dimmed()||!selected;
- $('openItem').textContent=selected?.definition?.slot==='tytul'?'Odblokuj':selected?.definition?.food?'Zjedz':'Otwórz';$('openItem').hidden=!selected?.definition?.usable;$('openItem').disabled=dimmed()||!selected?.definition?.usable;
+ $('openItem').textContent=selected?.definition?.slot==='tytul'?'Odblokuj':selected?.definition?.food?'Zjedz':selected?.definition?.read?'Przeczytaj':selected?.definition?.use?'Użyj':'Otwórz';$('openItem').hidden=!selected?.definition?.usable;$('openItem').disabled=dimmed()||!selected?.definition?.usable;
  $('equip').disabled=dimmed()||!canEquip(selected,profile,$('set').value,$('slot').value,items);
  $('unequip').disabled=dimmed()||!equipped;
 }
@@ -2391,7 +2391,18 @@ function renderLayout(){
   }else{req.append(mk('h4','','Poziom maksymalny'),mk('p','','Osiągnięto poziom 5/5.'));button.disabled=true;}
   req.append(status,button);cols.append(info,req);body.append(head,cols);card.append(art,body);return card;
  }));
- if(!catalog.length){const empty=document.createElement('div');empty.className='dbi-tech-empty';empty.textContent='Nie masz jeszcze odblokowanych technik bojowych';$('layoutTechniques').replaceChildren(empty);}
+// [49] Techniki poznane z ksiąg, jeszcze zablokowane.
+ const lockedList=techniqueCatalog?.character===id()?techniqueCatalog.locked??[]:[];
+ $('layoutTechniques').append(...lockedList.map(t=>{
+  const mk=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
+  const line=(label,value)=>{const r=mk('div','tech-line');r.append(mk('span','',label),mk('strong','',value));return r;};
+  const card=mk('article','tech-card tech-locked'),art=mk('div','tech-art'),body=mk('div','tech-body'),head=mk('div','tech-head');
+  art.append(techniqueImage({id:t.id,level:1}));head.append(mk('h3','',t.name),mk('span','tech-level','Zablokowana'));body.append(head);
+  if(t.description){const d=mk('div','tech-line tech-desc');d.append(mk('span','','Opis'),mk('p','',t.description));body.append(d);}
+  body.append(line('Udane czytania Księgi rozwoju',t.successes+'/'+t.reads),line('Szansa następnego czytania',String(t.chancePct).replace('.',',')+'%'),line('Dzisiejsze czytanie',t.readToday?'wykorzystane':'dostępne'));
+  card.append(art,body);return card;
+ }));
+ if(!catalog.length&&!lockedList.length){const empty=document.createElement('div');empty.className='dbi-tech-empty';empty.textContent='Nie masz jeszcze odblokowanych technik bojowych';$('layoutTechniques').replaceChildren(empty);}
  // Techniki pasywne (przemiany, np. Kaioken): osobne karty z przyciskiem Użyj (PvM) i Ulepsz; w PvP wstawia się je w układ walki.
  {let passive=$('passiveTechniques');if(!passive){passive=document.createElement('div');passive.id='passiveTechniques';passive.className='dbi-passive-techniques';$('layoutTechniques').after(passive);}
   const list=techniqueCatalog?.character===id()?techniqueCatalog.transformations??[]:[];
@@ -2903,7 +2914,7 @@ function renderWorld(){
  }
  // Jak w main: okno NPC znika po wyjściu z zasięgu.
  if(worldQuestId&&!(worldQuestAnchor=talkAnchor(w,worldQuestAnchor)))setWorldQuest();
- traderPanel.sync(w);forgePanel.sync(w);hunterPanel.sync(w);storagePanel.sync(w);
+ traderPanel.sync(w);forgePanel.sync(w);hunterPanel.sync(w);storagePanel.sync(w);elderKaiPanel.sync(w);
  renderQuestJournal(w);
  $('worldCommands').disabled=$('questCommands').disabled=dimmed()||!w?.available;
  preserveOptions('questId',(w?.catalog??[]).map(q=>[q.id,q.name+(q.started?' · etap '+(q.stepIndex+1):' · nowe')]));
@@ -3376,7 +3387,7 @@ function renderWorldOverview(){
   const who=player?view?.profile:point;
   if(who?.name){
    const form=player?worldForms.activeId():'';
-   const labelY=point.y-(form==='beast'?60:form==='mystic'?48:40);
+   const labelY=point.y-(form==='beast'||form==='namek-giant'?60:form==='mystic'||form==='namek-pakt-smoka'?48:40);
    mapBadge(ctx,who.name,point.x,labelY,{gm:Boolean(who.gm),time});
    const title=who.title;if(title)titleBadge(ctx,title,player?who.title_color:who.titleColor,point.x,labelY-16);
   }
@@ -3412,7 +3423,7 @@ setInterval(()=>{
  const map=world?.map,now=performance.now();
  if(currentPage!=='world'||!map||document.hidden)return;
  const otherAnimation=worldWalkUntil>0||pvpFloat||worldForms.active()||world.pickups?.length||map.terrain||map.scenery?.some(p=>p.effect);
- if(!portalInView(map)&&(!otherAnimation||now-lastWorldAnimation<120))return;
+ if(!portalInView(map)&&!worldForms.needsFastFrame(now)&&(!otherAnimation||now-lastWorldAnimation<120))return;
  lastWorldAnimation=now;
  renderWorldOverview();
  if(now>=worldWalkUntil)worldWalkUntil=0;
@@ -3860,7 +3871,7 @@ async function openInventoryItem(item){
  if(view?.inventory?.items.find(i=>i.id===item)?.definition_id==='zapomnienie-wyniesienia'&&!mustConfirm('Zapomnieć wyniesienie techniki?'))return null;
  const character=id(),key=character+':'+item,operationId=pendingOpenOps.get(key)??crypto.randomUUID();
  pendingOpenOps.set(key,operationId);
- const result=await api.openItem(character,item,operationId).catch(e=>{if(e.message==='title_owned')throw Error('masz już ten tytuł.');if(e.message==='chest_key_missing'){pendingOpenOps.delete(key);throw Error('nie masz klucza do tej szkatułki.');}if(e.message==='ascension_missing'){pendingOpenOps.delete(key);throw Error('nie masz wyniesionej techniki.');}if(e.message==='bean_not_needed'){pendingOpenOps.delete(key);throw Error('HP lub KI jest już pełne.');}if(e.message==='no_boss_cooldown'){pendingOpenOps.delete(key);throw Error('żaden boss nie ma teraz odliczania.');}if(e.message==='zen_battle_active'){pendingOpenOps.delete(key);throw Error('podczas walki używaj fasolek z paska walki.');}throw e;});
+ const result=await api.openItem(character,item,operationId).catch(e=>{if(e.message==='title_owned')throw Error('masz już ten tytuł.');if(e.message==='chest_key_missing'){pendingOpenOps.delete(key);throw Error('nie masz klucza do tej szkatułki.');}const bookError={technique_owned:'masz już tę technikę.',technique_book_missing:'najpierw przeczytaj Księgę tej techniki.',technique_read_today:'dziś już czytano o tej technice. Wróć jutro.',rewinder_no_limit:'nie ma czego cofać.'}[e.message];if(bookError){pendingOpenOps.delete(key);throw Error(bookError);}if(e.message==='ascension_missing'){pendingOpenOps.delete(key);throw Error('nie masz wyniesionej techniki.');}if(e.message==='bean_not_needed'){pendingOpenOps.delete(key);throw Error('HP lub KI jest już pełne.');}if(e.message==='no_boss_cooldown'){pendingOpenOps.delete(key);throw Error('żaden boss nie ma teraz odliczania.');}if(e.message==='zen_battle_active'){pendingOpenOps.delete(key);throw Error('podczas walki używaj fasolek z paska walki.');}throw e;});
  pendingOpenOps.delete(key);
  return result;
 }
@@ -3875,6 +3886,10 @@ const openMessages={
 };
 function openReceiptMessage(receipt,row){
  if(!receipt)return '';
+ const book=receipt.effect?.book;
+ if(book?.type==='rewind')return 'Cofnięto dzienny limit czytania ('+book.reset+').';
+ if(book?.type==='unlock')return 'Poznano technikę „'+book.name+'”. Jest zablokowana, czytaj Księgi rozwoju.';
+ if(book)return (book.success?'Udane czytanie':'Nieudane czytanie, postęp bez zmian')+': '+book.name+' '+book.successes+'/10.'+(book.unlocked?' Technika odblokowana!':'');
  if(receipt.title)return 'Odblokowano tytuł „'+receipt.title+'”. Wybierzesz go w Postać → Ustawienia.';
  if(receipt.effect?.forgot)return 'Wyniesienie zapomniane. Starszy Kai może wynieść technikę na nowo.';
  if(receipt.effect?.color==='red')return 'Czerwona fasolka: HP '+displayNumber(Math.round(receipt.effect.hp))+' / '+displayNumber(Math.round(receipt.effect.maxHp))+'.';
@@ -3925,7 +3940,7 @@ async function loadCombatAndTechniques(){
  const [data,catalog]=await Promise.all([api.combatLayout(character,mode),api.techniques(character)]);
  if(id()!==character||$('layoutMode').value!==mode)return;
  const unsaved=layout?.dirty&&layout.character===character&&layout.mode===mode?layout.moves:null;
- if(layout===before){acceptLayout(data,character,mode);if(unsaved)Object.assign(layout,{moves:unsaved,dirty:true});}techniqueCatalog={character,revisionId:catalog.revisionId,techniques:catalog.techniques,transformations:catalog.transformations??[],particles:catalog.particles??[]};
+ if(layout===before){acceptLayout(data,character,mode);if(unsaved)Object.assign(layout,{moves:unsaved,dirty:true});}techniqueCatalog={character,revisionId:catalog.revisionId,techniques:catalog.techniques,locked:catalog.locked??[],transformations:catalog.transformations??[],particles:catalog.particles??[]};
 }
 function saveCombatMoves(previous=null){
  return run(async()=>{

@@ -127,3 +127,11 @@ Razem plików: 102.
 | `assets/ui/map-editor/placeholders/grupy/karawana-handlarzy.png` | 86 × 49 | Karawana handlarzy | Trzy osoby podróżne z workami i plecakami, jedna prowadzi zwierzę jucznego (może być tylko zarys). Jedna grafika z całą grupą (przezroczyste tło, nogi kończą się przy dolnej krawędzi). |
 | `assets/ui/map-editor/placeholders/grupy/banda-najemnikow.png` | 99 × 63 | Banda najemników | Pięciu groźnie wyglądających najemników o różnych rasach (zielony, czerwony, niebieski, szary), z bronią. Jedna grafika z całą grupą (przezroczyste tło, nogi kończą się przy dolnej krawędzi). |
 | `assets/ui/map-editor/placeholders/grupy/druzyna-bohaterow.png` | 99 × 63 | Drużyna bohaterów | Pięciu bohaterów w pozie zwycięstwa: wojownik z przodu, obok mag, łuczniczka, silacz i uczennica. Jedna grafika z całą grupą (przezroczyste tło, nogi kończą się przy dolnej krawędzi). |
+
+## Przedmioty (księgi technik)
+
+| Plik | Rozmiar | Nazwa w kreatorze | Co ma przedstawiać |
+|---|---|---|---|
+| `assets/items/ksiega-techniki.png` | 96 × 96 | Księga techniki | Stara księga z dziwnymi znakami i pieczęcią, jedna grafika dla wszystkich technik. |
+| `assets/items/ksiega-rozwoju-techniki.png` | 96 × 96 | Księga rozwoju techniki | Jak Księga techniki, ale zamiast pieczęci świecące znaki z energią. |
+| `assets/items/miniaturowy-cofacz-czasu.png` | 96 × 96 | Miniaturowy cofacz czasu | Małe urządzenie cofające czas. |

@@ -307,6 +307,17 @@ for(const g of groups){
  catalog.npcs.push({key:'ph-grupa-'+g.key.replace(/^grupa-/,''),name:g.name,series:'Grupy ludzi',art:rel,width:w,height:h});
  list.push({rel,w,h,name:g.name,desc:g.desc+' Jedna grafika z całą grupą (przezroczyste tło, nogi kończą się przy dolnej krawędzi).',section:'Grupy ludzi (kreator map → NPC)',made});
 }
+// ---------- Przedmioty [49] ----------
+const book=sign=>()=>{const c=new Canvas(96,96);c.rect(22,12,54,72,C.brown);c.rect(22,12,9,72,shade(C.brown,.6));c.rect(31,82,45,5,C.sand);
+ if(sign==='seal'){c.ellipse(54,46,14,14,C.red);c.ellipse(54,46,7,7,C.gold);}else for(let i=0;i<4;i++)c.rect(42,28+i*12,24-i%2*8,5,C.cyan);c.outline();return c;};
+const rewinder=()=>{const c=new Canvas(96,96);c.ellipse(48,50,32,32,C.gold);c.ellipse(48,50,25,25,C.white);c.line(48,50,48,32,C.black,4);c.line(48,50,34,58,C.black,4);c.rect(43,9,10,10,C.gold);c.outline();return c;};
+for(const [file,draw,name,desc] of [
+ ['ksiega-techniki',book('seal'),'Księga techniki','Stara księga z dziwnymi znakami i pieczęcią, jedna grafika dla wszystkich technik.'],
+ ['ksiega-rozwoju-techniki',book('glow'),'Księga rozwoju techniki','Jak Księga techniki, ale zamiast pieczęci świecące znaki z energią.'],
+ ['miniaturowy-cofacz-czasu',rewinder,'Miniaturowy cofacz czasu','Małe urządzenie cofające czas.']]){
+ const rel='assets/items/'+file+'.png';
+ list.push({rel,w:96,h:96,name,desc,section:'Przedmioty (księgi technik)',made:put(rel,draw,96,96)});
+}
 writeFileSync(join(root,'public/world-editor-extra.mjs'),
  '// Wygenerowane przez tools/generate-editor-placeholders.mjs. Katalog grafik opisano w docs/grafiki-do-zrobienia.md.\n// po podmianie plików PNG (te same nazwy i rozmiary) ten katalog zostaje bez zmian.\n'+
  'export const extraProps='+JSON.stringify(catalog.props)+';\nexport const extraNpcs='+JSON.stringify(catalog.npcs)+';\n');

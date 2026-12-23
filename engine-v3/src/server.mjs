@@ -313,7 +313,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
  const storage=worldAdapters?.loadMap?storageHandler(service,new StorageService(pool,{loadMap:worldAdapters.loadMap})):null;
  const capsule=service?capsuleHandler(service,new CapsuleService(pool)):null;
  const markTrader=worldAdapters?.loadMap?markTraderHandler(service,new MarkTraderService(pool,{loadMap:worldAdapters.loadMap})):null;
- const elderKai=markTrader&&elderKaiHandler(service,new ElderKaiService(pool,worldAdapters||{loadMap:null}));
+ const elderKai=worldAdapters?elderKaiHandler(service,new ElderKaiService(pool,worldAdapters)):null;
  const premium=service?premiumHandler(service,new PremiumShopService(pool)):null;
  const fishing=service?fishingHandler(service,new FishingService(pool,{loadMap:worldAdapters?.loadMap})):null;
  const powerTower=service?powerTowerHandler(service,new PowerTowerService(pool)):null;
