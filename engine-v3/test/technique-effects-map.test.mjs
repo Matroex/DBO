@@ -47,7 +47,7 @@ test('zbieranie: zabiera turę, odnawia się po 4 turach i wzmacnia następny rz
 test('seria ciosów: efekt przemiany, zwykły atak uderza kilka razy, technika bez zmian',()=>{
  const h=hero(undefined,{waveEnabled:false,passive:{series:{shots:3}}}),e=enemy();
  assert.equal(attack(h,[e]).results.length,3);
- assert.ok(Math.abs(10000-e.hp-271)<1e-6);
+ assert.ok(Math.abs(10000-e.hp-100)<1e-4);
  const w=hero(undefined,{passive:{series:{shots:3}}});
  assert.equal(attack(w,[enemy()]).results.length,1);
 });
@@ -204,4 +204,50 @@ test('zmiana przemiany na inną bez tarczy zabiera tarczę poprzedniej',()=>{
 test('ręczna Wysoka Wieża nie pokazuje efektów, które tam nie działają',()=>{
  const state={hero:{hp:1,ki:1,maxHp:1,maxKi:1,shield:200,counter:{turns:2,pct:100,stored:0}},enemies:[],mode:'dungeon',manualTower:initialManualTower({hp:100,ki:100,attack:1,technique:1,defense:0,speed:1,attackSpeed:0})};
  assert.deepEqual(publicWorldStatus({id:'b',version:1,status:'running',state},0).hero.effects,{});
+});
+
+test('[41a] mapa: seria dzieli obrażenia, premia na cios, Działo KI bez zmian',()=>{
+ const dealt=(effects,id='x')=>attack(hero(effects,{techniqueId:id},{shots:4}),[enemy()]).results.map(h=>Math.round(h.actual));
+ assert.deepEqual(dealt(undefined),[50,50,50,50]);
+ assert.deepEqual(dealt({seriesBonus:{pct:10}}),[70,70,70,70]);
+ assert.deepEqual(dealt(undefined,'dzialo_ki'),[200,180,162,146]);
+});
+
+test('[41a] mapa: krytyk z techniki i cios nie do uniknięcia',()=>{
+ const crit=attack(hero({crit:{chancePct:100,multiplier:3}}),[enemy()]).results[0];
+ assert.deepEqual([crit.critical,crit.actual],[true,600]);
+ const strike=effects=>heroWorldAttack(r,t,hero(effects),[enemy()],0,()=>({...hit,defenderSpeed:1e9}),()=>0,{boss:false,storySoldier:false,guardian:false}).results[0];
+ assert.equal(strike(undefined).dodged,true);
+ assert.equal(strike({unavoidable:{}}).actual,200);
+});
+
+test('[41a] mapa: koszt % HP nie zabija',()=>{
+ const h=hero({hpCost:{pct:10}},{hp:500});
+ attack(h,[enemy()]);assert.equal(h.hp,450);
+ const low=hero({hpCost:{pct:95}},{hp:1});
+ attack(low,[enemy()]);assert.equal(low.hp,1);
+});
+
+test('[41a] mapa: Wchłonięcie z jednego moba na N tur, nie nakłada się, nie działa na World Bossa',()=>{
+ const h=hero({absorb:{pct:20,rounds:2}},{},{baseDamage:0,cooldownMs:0}),a=enemy(),b=enemy();
+ const foe={enemyAttack:()=>300};
+ heroWorldAttack(r,t,h,[a,b],0,()=>({...hit,armor:50,defenderSpeed:100}),()=>0,{boss:false,storySoldier:false,guardian:false,...foe});
+ assert.deepEqual(h.absorbed,{turns:2,attack:60,armor:10,speed:20,intelligence:0,ki:0});
+ assert.deepEqual([a.fx.absorbed,b.fx,h.hp,h.ki],[h.absorbed,undefined,1000,990]);
+ attack(h,[a],1,foe);assert.equal(h.absorbed.turns,1);
+ // Wróg: atak 100−60 w pancerz postaci 0+10.
+ assert.equal(Math.round(enemyWorldAttack(r,h,{...hit,attack:100},()=>.9,{boss:false,monsterReductionPct:0,bossReductionPct:0,special:false,lost:a.fx.absorbed}).damage),35);
+ h.waveEnabled=false;
+ const before=a.hp;attack(h,[a],2,foe);assert.equal(before-a.hp,160,'postać bije mocniej o zabraną siłę');
+ attack(h,[a],3,foe);assert.equal(h.absorbed,undefined);assert.equal(a.fx.absorbed,undefined);
+ const boss=hero({absorb:{pct:20,rounds:2}},{},{baseDamage:0}),e=enemy();
+ attack(boss,[e],0,{noControl:true,...foe});
+ assert.equal(boss.absorbed,undefined);assert.equal(e.fx,undefined);
+});
+
+test('[41a] mapa: walka przekazuje Wchłonięcie do ciosu moba i pokazuje czas w oknie walki',()=>{
+ const s=battle(hero({absorb:{pct:50,rounds:5}},{},{baseDamage:0}),[enemy()]);
+ advanceWorldBattle(s,3000,context());
+ assert.equal(s.hero.hp,950,'atak moba 100 minus zabrana połowa');
+ assert.equal(publicWorldStatus({id:'b',version:1,status:'running',state:s},0).hero.effects.absorb,5);
 });

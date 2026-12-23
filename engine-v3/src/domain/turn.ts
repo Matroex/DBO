@@ -1,6 +1,6 @@
 import {type CombatRules} from './combat.js';
 import {resolveHit,stunChance,type HitInput} from './hit.js';
-import {type TechniqueRules,attackRules,shotFactors,techniqueReady,techniqueAttack,intelligenceReduction} from './techniques.js';
+import {type TechniqueRules,attackRules,strikeFactors,techniqueReady,techniqueAttack,intelligenceReduction} from './techniques.js';
 export const legacyActiveSkillRules=Object.freeze({"guardRounds":2,"guardPerRankPct":2,"stunRounds":2,"stunPerRankPct":1,"bleedRounds":3,"bleedPerRankPct":1,"bleedDamagePct":10,"kiStrikeBasePct":110,"kiStrikePerRankPct":0.5});
 export type ActiveSkillRules={guardRounds:number;guardPerRankPct:number;stunRounds:number;stunPerRankPct:number;bleedRounds:number;bleedPerRankPct:number;bleedDamagePct:number;kiStrikeBasePct:number;kiStrikePerRankPct:number};
 export function validateActiveSkillRules(input:unknown):ActiveSkillRules{
@@ -34,6 +34,7 @@ export interface Fighter {
  techShield?:number|undefined;techShieldTurns?:number|undefined;
  counter?:{turns:number;pct:number;stored:number;every?:number|undefined}|undefined;
  charge?:{turns:number;move:TechniqueMove}|undefined;
+ absorbed?:Absorbed|undefined;
  gathered?:Record<string,number>;
 }
 // Kształt z src/client/technique-effects.mjs (sprawdzany przy zapisie treści). rounds ma tylko przemiana.
@@ -43,10 +44,18 @@ export interface Effects {
  pierce?:{pct:number};execute?:{belowHpPct:number;bonusPct:number};gather?:{bonusPct:number;cooldownRounds:number};
  stun?:{chancePct:number;rounds?:number};bleed?:{damagePct:number;rounds?:number};
  counter?:{returnPct:number;rounds?:number};candy?:{weakenPct:number;chancePct?:number;rounds?:number};
+ crit?:{chancePct:number;multiplier:number};unavoidable?:object;hpCost?:{pct:number};absorb?:{pct:number;rounds:number};seriesBonus?:{pct:number};
 }
 interface Timed {pct:number;turns:number}
+// [41a] Wchłonięcie: tyle statystyk użytkownik ma więcej, a przeciwnik mniej, przez turns tur użytkownika.
+// Statystyk nie zmieniamy w postaciach, więc po wygaśnięciu nie ma czego przywracać.
+export interface Absorbed {turns:number;attack:number;armor:number;speed:number;intelligence:number;ki:number}
+export const absorbStats=(fx:{pct:number;rounds:number},victim:Omit<Absorbed,'turns'>):Absorbed=>({turns:fx.rounds,attack:victim.attack*fx.pct/100,armor:victim.armor*fx.pct/100,speed:victim.speed*fx.pct/100,intelligence:victim.intelligence*fx.pct/100,ki:victim.ki*fx.pct/100});
+export const tickAbsorbed=(a:Absorbed|undefined)=>a&&a.turns>0?{...a,turns:a.turns-1}:undefined;
+// Koszt w % aktualnego HP nie zabija.
+export const hpPrice=(hp:number,pct:number)=>Math.min(Math.max(0,hp-1),Math.floor(hp*pct/100));
 // Pola efektów wspólne dla walk turowych i mapy (tam postać nie jest całym Fighter).
-export type EffectState=Pick<Fighter,'hp'|'ki'|'maxHp'|'maxKi'|'passive'|'buffEffects'|'buffTurns'|'regenHp'|'regenKi'|'reduce'|'evade'|'shield'|'shieldTurns'|'techShield'|'techShieldTurns'|'counter'>;
+export type EffectState=Pick<Fighter,'hp'|'ki'|'maxHp'|'maxKi'|'passive'|'buffEffects'|'buffTurns'|'regenHp'|'regenKi'|'reduce'|'evade'|'shield'|'shieldTurns'|'techShield'|'techShieldTurns'|'counter'|'absorbed'>;
 export type EffectTarget=Pick<Fighter,'hp'|'ki'|'maxKi'|'stunTurns'|'stunResistancePct'|'bleedTurns'|'bleedDamage'|'weaken'>;
 export type TechniqueMove={kind:'technique';id:string;cost:number;baseDamage:number;shots?:number;cooldownRounds?:number;kiAttackFactor?:number;effects?:Effects;durationRounds?:number};
 export type Move={kind:'normal'}|{kind:'guard'|'stun'|'bleed'|'kiStrike';rank:number}|TechniqueMove|{kind:'gather';id:string;bonusPct:number;cooldownRounds:number}|{kind:'transformation';id:string;costKi:number;costHpPct:number;damagePct:number;durationTurns:number;cooldownRounds:number;backlash:number;effects?:Effects};
@@ -133,6 +142,7 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  if(a.hp<=0||d.hp<=0)return {actor:a,target:d,events};
  if(a.bleedTurns>0){a.bleedTurns--;const damage=mode==='pvp'&&(a.protectedUntil??0)>=round?0:hurt(a,a.bleedDamage*(1-(a.guardTurns>0?a.guardReduction:0)));events.push({kind:'bleedTick',damage});if(a.hp<=0)return finish();}
  const mine=passiveOf(a);
+ a.absorbed=tickAbsorbed(a.absorbed);
  const released=beginTurn(a,events);
  if(released>0){events.push({kind:'technique',counter:true,damage:mode==='pvp'&&(d.protectedUntil??0)>=round?0:hurt(d,released)});if(d.hp<=0)return finish();}
  if(a.charge)a.charge={...a.charge,turns:a.charge.turns-1};
@@ -154,7 +164,7 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
   const uses=a.transformUses??0,factor=Math.pow(move.backlash,uses),last=a.lastTechniqueRound[move.id];
   const kiCost=Math.round(move.costKi*factor),hpPct=Math.min(95,move.costHpPct*factor);
   if(a.ki>=kiCost&&(last===undefined||round-last>move.cooldownRounds)){
-   const hpCost=Math.min(Math.max(0,a.hp-1),Math.floor(a.hp*hpPct/100));
+   const hpCost=hpPrice(a.hp,hpPct);
    a.ki-=kiCost;a.hp-=hpCost;a.lastTechniqueRound[move.id]=round;a.transformUses=uses+1;a.buffTurns=move.durationTurns;a.buffPct=move.damagePct*factor;
    a.buffEffects=move.effects;startEffects(a,move.effects,move.durationTurns);
    events.push({kind:'transformation',buffPct:a.buffPct,kiCost,hpCost});return finish();
@@ -165,6 +175,7 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  if(fired)a.charge=undefined;
  else if(move.kind==='technique'&&!(move.effects?.charge&&a.charge)&&techniqueReady({...t,cooldownRounds:move.cooldownRounds??t.cooldownRounds},round,a.lastTechniqueRound[move.id],a.ki,move.cost)){
   a.ki-=move.cost;a.lastTechniqueRound[move.id]=round;
+  if(move.effects?.hpCost){const hpCost=hpPrice(a.hp,move.effects.hpCost.pct);a.hp-=hpCost;events.push({kind:'hpCost',hpCost});}
   // Ładowanie nie zabiera tury: w tej rundzie postać jeszcze zwykle atakuje.
   if(move.effects?.charge){a.charge={turns:move.effects.charge.turns,move};events.push({kind:'charging'});}
   else tech=move;
@@ -176,32 +187,42 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  // Obrażenia 0 i efekty: technika wspierająca, bez ciosu.
  const support=!!fx&&tech?.baseDamage===0;
  const theirs=passiveOf(d);
+ // [41a] Statystyki po Wchłonięciu: moje plus zabrane przeze mnie, minus zabrane mi.
+ const net=(base:number,key:'attack'|'armor'|'speed'|'intelligence'|'ki',own:Fighter,other:Fighter)=>Math.max(0,base+(own.absorbed?.[key]??0)-(other.absorbed?.[key]??0));
  let landed=false,dealt=0,shotLanded=false,shotDealt=0;
  const extra=mode==='pvp'&&roll(a.doubleAttackPct??0);
  for(let strike=0;strike<=(extra?1:0)&&d.hp>0;strike++){
  const basicExtra=strike===1;
  if(basicExtra)events.push({kind:'doubleAttack'});
  const shot=basicExtra?undefined:tech;
- let attack=(shot?techniqueAttack(attackRules(t,shot.id,shot.kiAttackFactor),shot.baseDamage,mode==='pvp'?a.techniquePvp:a.techniquePvm,a.kiStat,a.techniqueValuePct,a.techniqueDamagePct)*gathered:a.attack)*(1+(buffActive?(a.buffPct??0):0)/100)*(1-weakened/100);
+ let attack=(shot?techniqueAttack(attackRules(t,shot.id,shot.kiAttackFactor),shot.baseDamage,mode==='pvp'?a.techniquePvp:a.techniquePvm,net(a.kiStat,'ki',a,d),a.techniqueValuePct,a.techniqueDamagePct)*gathered:net(a.attack,'attack',a,d))*(1+(buffActive?(a.buffPct??0):0)/100)*(1-weakened/100);
  for(const e of [shot&&fx?.execute,mine?.execute])if(e&&d.hp<(d.maxHp??d.hp)*e.belowHpPct/100)attack*=1+e.bonusPct/100;
  const pierce=Math.max(shot?fx?.pierce?.pct??0:0,mine?.pierce?.pct??0);
- const factors=shotFactors(shot?shot.shots:mine?.series?.shots);
+ const volley=shot?.id==='dzialo_ki';
+ const factors=strikeFactors(shot?shot.shots:mine?.series?.shots,shot?fx?.seriesBonus?.pct:mine?.seriesBonus?.pct,volley);
+ const sure=!!shot&&!!fx?.unavoidable,crit=shot?fx?.crit:undefined;
  // Jeden rzut na atak, również przy siedmiu pociskach Działa KI.
- if(mode==='pvp'){
+ if(mode==='pvp'&&!sure){
   if(d.incomingCount!==undefined && ++d.incomingCount%5===0){events.push({kind:'dodge'});continue;}
   if((d.protectedUntil??0)<round&&roll(d.angelDodgePct??0))d.protectedUntil=round+1;
   if((d.protectedUntil??0)>=round){events.push({kind:'angelDodge'});continue;}
  }
- if(roll(Math.max(d.evade&&d.evade.turns>0?d.evade.pct:0,theirs?.dodge?.chancePct??0))){events.push({kind:'dodge'});continue;}
+ const evadePct=sure?0:Math.max(d.evade&&d.evade.turns>0?d.evade.pct:0,theirs?.dodge?.chancePct??0);
+ // Seria: każdy cios chybia osobno. Salwa Działa KI i pojedynczy cios: jeden rzut na atak.
+ const perHit=!volley&&!support&&factors.length>1;
+ if(!perHit&&roll(evadePct)){events.push({kind:'dodge'});continue;}
  if(shot&&support){shotLanded=true;continue;}
  // Seria to jeden atak: ogłuszenie, krwawienie i zniszczenie losują się po niej raz.
  let attackDamage=0;
  const destroy=()=>{if(mode==='pvp'&&d.hp>0&&!d.frozen&&!d.destroyed&&roll(a.destructionPct??0)){d.destroyed=true;events.push({kind:'destruction'});}};
  for(const factor of factors){
  if(d.hp<=0)break;
- const result=resolveHit(r,{...(shot?a.technique:a.normal),attack:attack*factor,
+ if(perHit&&roll(evadePct)){events.push({kind:'dodge'});continue;}
+ const base=shot?a.technique:a.normal;
+ const result=resolveHit(r,{...base,attack:attack*factor,noDodge:sure,
+  ...(crit?{criticalChancePct:base.criticalChancePct+crit.chancePct,minCriticalMultiplier:crit.multiplier}:{}),
   bypassPct:mode==='pvp'?a.criticalAttackPct??0:0,
-  firstDefensePct:mode==='pvp'&&!d.firstHitTaken?d.criticalDefensePct??0:0,armor:d.armor*(1-pierce/100),attackerSpeed:a.speed,defenderSpeed:d.speed,technique:!!shot,intelligenceReduction:shot?Math.max(0,intelligenceReduction(t,d.intelligence,a.intelligence)-(mode==='pvp'?(a.kiPiercePct??0)/100:0)):0,guardReduction:d.guardTurns>0?d.guardReduction:0,forcedCriticalMultiplier:!shot&&!basicExtra&&move.kind==='kiStrike'&&move.rank>0?active.kiStrikeBasePct/100+(move.rank-1)*active.kiStrikePerRankPct/100:0},random);
+  firstDefensePct:mode==='pvp'&&!d.firstHitTaken?d.criticalDefensePct??0:0,armor:net(d.armor,'armor',d,a)*(1-pierce/100),attackerSpeed:net(a.speed,'speed',a,d),defenderSpeed:net(d.speed,'speed',d,a),technique:!!shot,intelligenceReduction:shot?Math.max(0,intelligenceReduction(t,net(d.intelligence,'intelligence',d,a),net(a.intelligence,'intelligence',a,d))-(mode==='pvp'?(a.kiPiercePct??0)/100:0)):0,guardReduction:d.guardTurns>0?d.guardReduction:0,forcedCriticalMultiplier:!shot&&!basicExtra&&move.kind==='kiStrike'&&move.rank>0?active.kiStrikeBasePct/100+(move.rank-1)*active.kiStrikePerRankPct/100:0},random);
  if(result.dodged){events.push({kind:'dodge'});continue;}
  if(mode==='pvp'&&d.criticalDefensePct)d.firstHitTaken=true;
  const damage=hurt(d,result.damage*(mode==='pvp'&&a.destroyed ? 0.9:1));events.push({kind:shot?'technique':'hit',damage,critical:result.critical});
@@ -219,6 +240,8 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  }
  // Efekty po ciosach: z techniki (czas z jej poziomu) i z włączonej przemiany (czas z efektu).
  if(fx&&shotLanded)hitEffects(a,d,fx,duration,shotDealt,roll,events);
+ // Nie nakłada się na siebie; liczy się od statystyk przeciwnika sprzed wchłonięć.
+ if(fx?.absorb&&shotLanded&&d.hp>0&&!a.absorbed){a.absorbed=absorbStats(fx.absorb,{attack:d.attack,armor:d.armor,speed:d.speed,intelligence:d.intelligence,ki:d.kiStat});events.push({kind:'absorb'});}
  if(mine&&landed)hitEffects(a,d,mine,1,dealt,roll,events);
  return finish();
 }

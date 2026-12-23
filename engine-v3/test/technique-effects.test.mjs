@@ -26,7 +26,7 @@ test('obrażenia: 0 przy efekcie to technika bez ciosu, bez efektu cios zostaje'
 
 test('seria ciosów przemiany: zwykły atak uderza kilka razy',()=>{
  const x=turn(fighter({passive:{series:{shots:3}}}),fighter());
- assert.deepEqual(x.events.map(e=>Math.round(e.damage)),[100,90,81]);
+ assert.deepEqual(x.events.map(e=>Math.round(e.damage)),[33,33,33]);
 });
 
 test('ładowanie: ustawione w turze 1 przy 3 turach strzela w 4, koszt raz, w międzyczasie zwykłe ataki',()=>{
@@ -241,4 +241,69 @@ test('walidacja: obrażenia 0 tylko z efektami wspierającymi, kumulacja PvP nie
  const form=rounds=>({costKi:1,costHpPct:1,statMultiplier:2,damagePct:1,durationMinutes:1,durationRounds:3,cooldownRounds:1,backlashMultiplier:1,effects:{counter:{rounds,returnPct:100}},pvmEffects:{counter:{rounds:9,returnPct:100}}});
  const data=rounds=>({id:'f',name:'F',cost:0,baseDamage:0,kind:'transformation',formId:'kaioken',levels:five(()=>form(rounds))});
  assert.equal(fieldOf(data(3)),null);assert.equal(fieldOf(data(4)),'levels.0.effects.counter.rounds');
+});
+
+const rounded=x=>x.events.filter(e=>e.damage!==undefined).map(e=>Math.round(e.damage));
+const samples=values=>{let i=0;return ()=>values[i++]??.99;};
+
+test('[41a] seria techniki: suma dzielona po równo, premia % sumy na cios, Działo KI bez zmian',()=>{
+ assert.deepEqual(rounded(turn(fighter(),fighter(),tech(undefined,{shots:4}))),[50,50,50,50]);
+ assert.deepEqual(rounded(turn(fighter(),fighter(),tech({seriesBonus:{pct:10}},{shots:4}))),[70,70,70,70]);
+ assert.deepEqual(rounded(turn(fighter(),fighter(),tech(undefined,{id:'dzialo_ki',shots:3}))),[200,180,162]);
+});
+
+test('[41a] seria: każdy cios chybia i krytykuje osobno, Działo KI ma jeden rzut na unik',()=>{
+ const evading=()=>fighter({evade:{pct:50,turns:2}}),critical=fighter({technique:{...hit,criticalChancePct:50}});
+ assert.deepEqual(kinds(turn(fighter(),evading(),tech(undefined,{shots:3}),1,'pvm',samples([.1,.9,.1]))),['dodge','technique','dodge']);
+ assert.deepEqual(kinds(turn(fighter(),evading(),tech(undefined,{id:'dzialo_ki',shots:3}),1,'pvm',samples([.1]))),['dodge']);
+ assert.deepEqual(turn(critical,fighter(),tech(undefined,{shots:2}),1,'pvm',samples([.1,.9])).events.map(e=>e.critical),[true,false]);
+});
+
+test('[41a] krytyk: szansa dodana do zwykłej i mnożnik, tylko dla tego ataku',()=>{
+ const x=turn(fighter(),fighter(),tech({crit:{chancePct:25,multiplier:3}}),1,'pvm',()=>.2);
+ assert.deepEqual([x.events[0].critical,x.events[0].damage],[true,600]);
+ assert.equal(turn(fighter(),fighter(),tech({crit:{chancePct:25,multiplier:3}}),1,'pvm',()=>.3).events[0].damage,200);
+ assert.equal(turn(fighter(),fighter(),tech({crit:{chancePct:100,multiplier:1}})).events[0].damage,400,'zwykły mnożnik technik ×2 zostaje');
+ assert.equal(turn(x.actor,fighter(),normal,2,'pvm',()=>.2).events[0].critical,false);
+});
+
+test('[41a] nie do uniknięcia: omija unik z szybkości, efektów i PvP; tarcza i redukcja działają',()=>{
+ const d=()=>fighter({speed:1e9,evade:{pct:90,turns:2},passive:{dodge:{chancePct:90}},angelDodgePct:100,incomingCount:4,techShield:50,reduce:{pct:50,turns:2}});
+ assert.deepEqual(kinds(turn(fighter(),d(),tech(undefined),1,'pvp')),['dodge']);
+ assert.equal(turn(fighter(),d(),tech({unavoidable:{}}),1,'pvp').target.hp,950);
+ const fast=fighter({speed:1e9});
+ assert.equal(turn(fighter(),fast,tech(undefined)).target.hp,1000);
+ assert.equal(turn(fighter(),fast,tech({unavoidable:{}})).target.hp,800);
+});
+
+test('[41a] koszt HP: % aktualnego HP razem z KI, nie zabija, płatny raz przy ładowaniu',()=>{
+ const move=tech({hpCost:{pct:10}});
+ const x=turn(fighter({hp:500}),fighter(),move);
+ assert.equal(x.actor.hp,450);assert.deepEqual(x.events[0],{kind:'hpCost',hpCost:50});
+ assert.equal(turn(fighter({hp:1}),fighter(),tech({hpCost:{pct:95}})).actor.hp,1);
+ assert.equal(turn(fighter({ki:0}),fighter(),move).actor.hp,1000);
+ const charged=turn(fighter(),fighter(),tech({hpCost:{pct:10},charge:{turns:1}}));
+ assert.equal(charged.actor.hp,900);assert.equal(turn(charged.actor,charged.target,normal,2).actor.hp,900);
+});
+
+test('[41a] Wchłonięcie: zabiera pięć statystyk na N tur, bez HP i paska KI, nie nakłada się',()=>{
+ const move=tech({absorb:{pct:20,rounds:2}},{baseDamage:0});
+ const foe=()=>fighter({attack:200,armor:50,speed:300,intelligence:400,kiStat:500,hp:1e6,maxHp:1e6});
+ let x=turn(fighter(),foe(),move,1);
+ assert.deepEqual(x.actor.absorbed,{turns:2,attack:40,armor:10,speed:60,intelligence:80,ki:100});
+ assert.deepEqual([x.actor.hp,x.actor.maxKi,x.target.hp,x.target.ki],[1000,1000,1e6,1000]);
+ assert.equal(1000-turn(x.target,x.actor,normal,1).target.hp,155,'atak 200−40 w pancerz 0+10');
+ const again=turn(x.actor,x.target,move,2);
+ assert.ok(!kinds(again).includes('absorb'));assert.equal(again.actor.absorbed.turns,1);
+ let a=again.actor,dealt=[];
+ for(let round=3;round<=4;round++){x=turn(a,foe(),normal,round,'pvm',()=>.9);a=x.actor;dealt.push(Math.round(x.events[0].damage));}
+ assert.deepEqual(dealt,[120,75]);assert.equal(a.absorbed,undefined);
+});
+
+test('[41a] kreator: nowe efekty przechodzą walidację i opis; przemiana ich nie ma',()=>{
+ const effects={crit:{chancePct:10,multiplier:2},unavoidable:{},hpCost:{pct:10},absorb:{pct:5,rounds:5},seriesBonus:{pct:10}};
+ assert.equal(fieldOf(definition(effects)),null);
+ assert.deepEqual(describeEffects(effects),['Krytyk: szansa 10%, obrażenia krytyka ×2','Nie do uniknięcia','Koszt HP: 10%','Wchłonięcie: 5%, tury: 5','Premia za cios serii: 10%']);
+ assert.deepEqual(toData(toForm(definition(effects))).levels[0].effects,effects);
+ assert.deepEqual(effectList(true).filter(e=>Object.hasOwn(effects,e.id)).map(e=>e.id),['seriesBonus']);
 });

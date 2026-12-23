@@ -63,19 +63,20 @@ export function advanceWorldBattle(s:Battle,now:number,c:BattleContext,maxEvents
     for(const e of s.enemies){e.hp=e.max;e.rewarded=false;e.stunnedUntil=0;e.nextBleedAt=null;e.bleedTicks=0;delete e.fx;e.nextAttack=at+enemyInterval(e.speed,false,clock);}
     s.generation++;
    }else{
-    const attack=heroWorldAttack(c.combat,c.techniques,s.hero,living,at,(e,w)=>c.outgoing(e as Enemy,w),c.random,{boss,storySoldier:false,guardian:halfStrike&&specialRules.firstHalfHpAttackMultiplier>1,noControl:!!s.worldBoss,...(c.statusRules===undefined?{}:{statusRules:c.statusRules})});
+    const attack=heroWorldAttack(c.combat,c.techniques,s.hero,living,at,(e,w)=>c.outgoing(e as Enemy,w),c.random,{boss,storySoldier:false,guardian:halfStrike&&specialRules.firstHalfHpAttackMultiplier>1,noControl:!!s.worldBoss,enemyAttack:e=>c.incoming(e as Enemy).attack,...(c.statusRules===undefined?{}:{statusRules:c.statusRules})});
     if(attack.counter)record({at,side:'hero',kind:'technique',damage:attack.counter.damage,enemy:keyOf(attack.counter.target)});
     if(attack.action)record({at,side:'hero',kind:attack.action,damage:0});
     for(const hit of attack.results)record({at,side:'hero',kind:hit.dodged?'dodge':attack.wave?'technique':'attack',damage:hit.actual,critical:hit.critical,enemy:keyOf(hit.target)});
     for(const e of living){reward(e,at);if(s.status!=='running')return;}
    }
-   s.nextHeroAttack+=heroInterval(s.hero.speed,s.hero.attackSpeedPct,at<s.hero.greenUntil,clock);
+   s.nextHeroAttack+=heroInterval(s.hero.speed+(s.hero.absorbed?.speed??0),s.hero.attackSpeedPct,at<s.hero.greenUntil,clock);
   }
   for(const e of s.enemies){
    if(e.hp<=0)continue;
    const special=!!e.halfStrikePending&&e.stunnedUntil<=at&&!e.fx?.stunTurns;
    if(!special&&e.nextAttack>at)continue;
-   if(special){e.halfStrikePending=false;}else e.nextAttack+=e.intervalMs??enemyInterval(e.speed,boss,clock);
+   const interval=e.intervalMs??enemyInterval(Math.max(0,e.speed-(e.fx?.absorbed?.speed??0)),boss,clock);
+   if(special){e.halfStrikePending=false;}else e.nextAttack+=interval;
    // A special strike does not consume the ordinary attack; advance a coincident ordinary clock on the next event.
    if(special&&e.nextAttack<=at)e.nextAttack=at+enemyInterval(e.speed,boss,clock);
    // Cios specjalny jest dodatkowy, więc nie zużywa tur efektów.
@@ -84,7 +85,7 @@ export function advanceWorldBattle(s:Battle,now:number,c:BattleContext,maxEvents
    if(e.hp<=0||turn.stunned||e.stunnedUntil>at)continue;
    const before=s.hero.hp;
    const input=c.incoming(e);
-   const hit=enemyWorldAttack(c.combat,s.hero,{...input,attack:input.attack*(1-turn.weaken/100)},c.random,{boss,monsterReductionPct:c.monsterReductionPct,bossReductionPct:c.bossReductionPct,special,specialMultiplier:specialRules.firstHalfHpAttackMultiplier});
+   const hit=enemyWorldAttack(c.combat,s.hero,{...input,attack:input.attack*(1-turn.weaken/100)},c.random,{boss,monsterReductionPct:c.monsterReductionPct,bossReductionPct:c.bossReductionPct,special,specialMultiplier:specialRules.firstHalfHpAttackMultiplier,lost:e.fx?.absorbed});
    record({at,side:'enemy',kind:hit.dodged?'dodge':'attack',damage:Math.max(0,before-s.hero.hp),critical:hit.critical});
    s.damageTaken=(s.damageTaken??0)+Math.max(0,before-s.hero.hp);
    if(s.hero.hp<=0){finish('loss');return;}
@@ -100,7 +101,7 @@ export function advanceWorldBattle(s:Battle,now:number,c:BattleContext,maxEvents
    const {input,shots}=c.enemyCast(e,cast);
    for(const factor of shots){
     const before=s.hero.hp;
-    const hit=enemyWorldAttack(c.combat,s.hero,{...input,attack:input.attack*factor*(1-weakenPct(e.fx)/100)},c.random,{boss:true,monsterReductionPct:c.monsterReductionPct,bossReductionPct:c.bossReductionPct,special:false,technique:true});
+    const hit=enemyWorldAttack(c.combat,s.hero,{...input,attack:input.attack*factor*(1-weakenPct(e.fx)/100)},c.random,{boss:true,monsterReductionPct:c.monsterReductionPct,bossReductionPct:c.bossReductionPct,special:false,technique:true,lost:e.fx?.absorbed});
     record({at,side:'enemy',kind:hit.dodged?'dodge':'technique',damage:Math.max(0,before-s.hero.hp),critical:hit.critical});
     s.damageTaken=(s.damageTaken??0)+Math.max(0,before-s.hero.hp);
     if(s.hero.hp<=0){finish('loss');return;}
