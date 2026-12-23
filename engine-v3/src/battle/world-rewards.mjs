@@ -30,7 +30,7 @@ import {sumEquipment} from '../../dist/domain/equipment-bonuses.js';
 import {mobRewardXp,validateMobXpRules} from '../../dist/domain/mob-rewards.js';
 import {rollMiniatureLoot,rollWorldMobLoot} from '../../dist/domain/world-loot.js';
 import {rollLoot} from '../../dist/domain/loot.js';
-import {loadChestRules,rollChestDrops} from '../content/chest-rules.mjs';
+import {loadChestRules,rollBossChests,rollChestDrops} from '../content/chest-rules.mjs';
 import {towerCatalog,similarEnemy,completeTowerFloor} from './power-tower.mjs';
 export function mergeWorldLoot(loot,items){
  for(const item of items){
@@ -188,7 +188,8 @@ async function shareHqXp(c,characterId,xp,boss,pointsBonus,batch,pointsPct=0){
 async function calculateWorldBossKill(c,row,kill,random){
  const b=row.state.worldBoss,items=[],buff=await killEffects(c,row,kill);
  mergeWorldLoot(items,await materializeWorldLoot(c,row,rollBossLoot(b.loot,b.lootRolls,random),kill.at));
- mergeWorldLoot(items,await materializeWorldLoot(c,row,rollChestDrops(await loadChestRules(c,row.revision_id),buff.premiumDrop,random),kill.at));
+ const chests=await loadChestRules(c,row.revision_id);
+ mergeWorldLoot(items,await materializeWorldLoot(c,row,[...rollChestDrops(chests,buff.premiumDrop,random),...rollBossChests(chests,b.id,random)],kill.at));
  mergeWorldLoot(items,[{definitionId:b.essence,qualityId:rollEssenceQuality(b.essenceChances,random),quantity:1}]);
  return {xp:0n,gold:0n,items};
 }
@@ -223,7 +224,10 @@ export async function calculateWorldKill(c,row,kill,random=Math.random){
  // Drop z bieżącej walki jest już w kill.pendingLoot, więc druga sztuka nie wypadnie.
  drops.push(...rollQuestDrops(questDrops,e,bonuses,kill.pendingLoot??[],random));
  applyParticleBonus(drops,gear('particleDoubleChancePct'),gear('particleTripleChancePct'),random);
- drops.push(...rollChestDrops(await loadChestRules(c,row.revision_id),buff.premiumDrop,random));
+ const chests=await loadChestRules(c,row.revision_id);
+ drops.push(...rollChestDrops(chests,buff.premiumDrop,random));
+ // Po wyczerpanym limicie dziennym registerBossVictory cofa całe rozliczenie, razem ze skrzynią.
+ if(boss)drops.push(...rollBossChests(chests,e.id,random));
  const items=await materializeWorldLoot(c,row,drops,kill.at);
  if(!boss){
   await appendPvpGear(c,row,items,e,random,bonuses);

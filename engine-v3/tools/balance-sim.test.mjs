@@ -120,7 +120,7 @@ test('utrata życia na koniec rundy kończy przed limitem walkę, która bez nie
  assert.notEqual(duel(after,pair,1,{maxRounds:30}).outcome,'draw');
 });
 
-test('rekomendowana utrata życia: 2% po 10. rundzie, koniec najpóźniej po 15.',async()=>{
+test('rekomendowana utrata życia: 2% po 10. rundzie, koniec najpóźniej po 16.',async()=>{
  const x=drawVariants.find(v=>v.name==='bez mocniejszych ciosów, tylko utrata życia od 10. po 2%');
  const f=await loadFighter('wytrzymalosc','saiyan',500),pair=duelPair(f,f,{after:true});
  const fight=async engine=>(await loadEngines(100,engine)).after.simulateDuel(rule('hit'),rule('techniques'),{maxRounds:30},structuredClone(pair.player),structuredClone(pair.enemy),'pvp',seeded(1));
@@ -129,5 +129,5 @@ test('rekomendowana utrata życia: 2% po 10. rundzie, koniec najpóźniej po 15.
  assert.deepEqual(at(drained,10).vitals,at(plain,10).vitals);
  const second=at(plain,11).side==='player'?'enemy':'player';
  assert.ok(Math.abs(at(plain,11).vitals[second].hp-at(drained,11).vitals[second].hp-.02*drained.start[second].hp)<1);
- assert.ok(drained.rounds<=15);
+ assert.ok(drained.rounds<=16);
 });

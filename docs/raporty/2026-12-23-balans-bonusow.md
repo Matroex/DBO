@@ -4,17 +4,17 @@ Data: 2026-12-23, wersja 4. Gra nie została zmieniona. Liczby pochodzą z symul
 
 ## W skrócie dla właściciela
 
-**Co proponuję:** ograniczyć obrażenia zadawane w jednej turze, od 10. rundy zabierać obu stronom naraz coraz więcej życia, a w osobnym zadaniu zmniejszyć redukcje na przedmiotach do jednej czwartej. **Co to daje:** walka dwóch mocnych postaci trwa co najmniej 5 i najwyżej 15 rund, nikt nie ginie od jednego ciosu, nie ma remisów i żadna postać nie wygrywa prawie ze wszystkimi. **Cena:** to w praktyce twardy koniec walki, który rozstrzyga ok. 44% walk na poziomie 500 i 68% na poziomie 100. **Druga cena:** rasy się rozjeżdżają (Nameczanin wygrywa 87–88% walk), a premie ataku powyżej pewnego poziomu przestają się liczyć. **Twoja decyzja:** pytania 1–5 poniżej; pozostałe to szczegóły.
+**Co proponuję:** ograniczyć obrażenia zadawane w jednej turze, od 10. rundy zabierać obu stronom naraz coraz więcej życia, a w osobnym zadaniu zmniejszyć redukcje na przedmiotach do jednej czwartej. **Co to daje w walkach między graczami:** walka trwa co najmniej 5 rund, prawie zawsze do 15 (najpóźniej po 16), nikt nie ginie od jednego ciosu i nie ma remisów. Z potworami to się nie zmienia: nadal giną od jednego ciosu. **Czego nie daje:** Nameczanin z buildem „Redukcja” nadal wygrywa ok. 97–99% walk z pozostałymi postaciami. Każda postać ma wprawdzie jednego przeciwnika, z którym przegrywa co najmniej 20% walk, więc cel „nikt nie jest nie do pokonania” jest spełniony tylko w tym słabym sensie. **Cena:** to w praktyce twardy koniec walki, który rozstrzyga ok. 44% walk na poziomie 500 i 68% na poziomie 100. **Druga cena:** rasy się rozjeżdżają (Nameczanin wygrywa 87–88% walk), a premie ataku powyżej pewnego poziomu przestają się liczyć. **Twoja decyzja:** pytania 1–5 poniżej; pozostałe to szczegóły.
 
 **Runda** to jeden ruch każdej ze stron. **Jednym ciosem** to walka, w której ktoś z pełnym życiem pada od jednego ciosu lub jednej tury przeciwnika.
 
 ## Pytania do akceptacji
 
 1. Czy wdrażać **ograniczenie obrażeń w jednej turze** (krzywa tury 25%)? To miękki limit, a w zadaniu [46] zapisano „twardych limitów nie dodawać”. Bez niego zostają zabójstwa jednym ciosem. Rekomendacja: tak.
-2. Czy zgadzasz się na **utratę życia od 10. rundy**? To działa jak twardy limit: żadna walka nie przekroczy 15 rund, a ok. 44% (poziom 500) i 68% (poziom 100) walk rozstrzyga utrata życia, nie ostatni cios. Rekomendacja: tak.
-3. Czy w osobnym zadaniu zmniejszyć **redukcje na przedmiotach do ¼**? Bez tego na poziomie 500 jedna postać (Redukcja, Nameczanin) przegrywa z każdym najwyżej w 15,5% walk. Rekomendacja: tak.
-4. Czy **progi** są dobre: remisy najwyżej 1%, a każda postać przegrywa z kimś co najmniej 20% walk? Rekomendacja: tak.
-5. **Rasy:** po zmianie Nameczanin wygrywa 81–88% walk. Przyjąć na start czy wyrównać przed [46b] osobnym zadaniem? Rekomendacja: osobne zadanie przed [46b].
+2. Czy zgadzasz się na **utratę życia od 10. rundy**? To działa jak twardy limit: walka kończy się prawie zawsze do 15. rundy, a najpóźniej po 16., a ok. 44% (poziom 500) i 68% (poziom 100) walk rozstrzyga utrata życia, nie ostatni cios. Rekomendacja: tak.
+3. Czy w osobnym zadaniu zmniejszyć **redukcje na przedmiotach do ¼**? Bez tego na poziomie 500 jedna postać (Redukcja, Nameczanin) przegrywa z każdym najwyżej w 15,5% walk. Ze zmniejszeniem przegrywa z najgorszym dla niej przeciwnikiem w 22,5% walk, ale z pozostałymi postaciami razem i tak wygrywa ok. 98%. Cena na poziomie 100: Majin spada z 34% do 25% wygranych, Demon Mrozu z 39% do 33%, a Nameczanin rośnie z 79% do 87%. Rekomendacja: tak.
+4. Czy **progi** są dobre: remisy najwyżej 1%, a każda postać przegrywa z kimś co najmniej 20% walk? To słaby warunek: przechodzi go także postać, która z resztą wygrywa ok. 98% walk (Nameczanin, „Redukcja”). Rekomendacja: tak na start, a tę postać poprawić razem z rasami.
+5. **Rasy:** po zmianie Nameczanin wygrywa 87–88% walk (bez zmniejszenia redukcji 79–81%). Przyjąć na start czy wyrównać przed [46b] osobnym zadaniem? Rekomendacja: osobne zadanie przed [46b].
 6. Każdy rodzaj (statystyki, obrażenia, przebicie, unik, ogłuszenie) ma **własną krzywą**, nie jedną wspólną pulę. Tak zostawić?
 7. Unik z szybkości i unik z techniki lub formy są liczone **osobno**, nie sumowane. Tak zostawić?
 8. Ogłuszenie z techniki też idzie przez krzywą (szansa 55% spada do 35%). Krwawienie nie. Tak zostawić?
@@ -25,10 +25,10 @@ Data: 2026-12-23, wersja 4. Gra nie została zmieniona. Liczby pochodzą z symul
 
 1. **Krzywa suma/(suma+K), K = 100** na tym, co zabiera lub blokuje przeciwnika (ustalone w [46]).
 2. **Ograniczenie obrażeń w turze (nowa zasada).** L to 25% maksymalnego życia ofiary, S to obrażenia zadane w jednej turze. Ofiara traci S × L / (S + L). Mały cios działa prawie jak dziś, ogromny zbliża się do 25% życia i nigdy go nie przekracza. Przykład dla życia 200 000: cios 10 000 zabiera 8 333, cios 200 000 zabiera 40 000.
-3. **Utrata życia (nowa zasada).** Po 10. rundzie obie strony naraz tracą 2% maksymalnego życia, po 11. 4%, po 12. 8%, i tak dalej, co rundę dwa razy więcej. Łącznie po 15. rundzie to 126%, więc wtedy walka zawsze się kończy. Komu zostaje procentowo więcej życia, wygrywa; przy idealnie równym decyduje rzut monetą.
+3. **Utrata życia (nowa zasada).** Po 10. rundzie obie strony naraz tracą 2% maksymalnego życia, po 11. 4%, po 12. 8%, i tak dalej, co rundę dwa razy więcej. Łącznie po 15. rundzie to 126%, więc walka prawie zawsze się wtedy kończy; leczenie może ją w rzadkich przypadkach przeciągnąć do 16. rundy, nigdy dalej. Komu zostaje procentowo więcej życia, wygrywa; przy idealnie równym decyduje rzut monetą.
 4. **Osobne zadanie:** redukcje na przedmiotach ×0,25.
 
-Limit rund w grze (21) może zostać bez zmian: walka i tak kończy się najpóźniej po 15.
+Limit rund w grze (21) może zostać bez zmian: walka i tak kończy się najpóźniej po 16.
 
 **Cena punktu 2:** przy dużych obrażeniach każdy cios i tak zabiera około 25% życia, więc **premie ataku i technik powyżej pewnego poziomu przestają mieć znaczenie**. Liczy się wtedy obrona, redukcje i szybkość.
 
@@ -66,7 +66,7 @@ Pełne liczby: [tabele](2026-12-23-balans-remisy-tabele.md). Nie sprawdzone: wal
 
 ## Walki z potworami (na swoim poziomie)
 
-Liczba ciosów postaci do końca walki. Liczona jest tylko krzywa: krzywa tury i zmęczenie **nie są** sprawdzone w walkach z potworami.
+Liczba ciosów postaci do końca walki. Liczona jest tylko krzywa: krzywa tury i utrata życia **nie są** sprawdzone w walkach z potworami.
 
 | Przeciwnik | Bez bonusów | Z pełnym ekwipunkiem, dziś | Po krzywej |
 |---|---|---|---|
