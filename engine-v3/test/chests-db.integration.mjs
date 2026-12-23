@@ -54,8 +54,9 @@ test('chest opens with its own key exactly once, and only the radar raises the h
   // Pełny plecak: odmowa niezależnie od tego, czy nagroda dołożyłaby się do stosu, i nic nie znika.
   await pool.query('DELETE FROM inventory_items WHERE character_id=$1',[id]);
   const full=await give('szkatulka-skarbu',2,0);await give('klucz-skarbu',2,1);
-  await pool.query("INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,bag_slot) SELECT $1,'malz','common',1,g FROM generate_series(2,5999) g",[id]);
-  await assert.rejects(open(full),/Inventory full/);
+  await pool.query("INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,bag_slot) SELECT $1,coalesce(($2::text[])[g-1],'malz'),'common',1,g FROM generate_series(2,5999) g",[id,rules.chests.find(c=>c.chestId==='szkatulka-skarbu').pool.map(r=>r.itemId)]);
+  // Każda pozycja puli ma już stos, więc bez sprawdzenia z góry większość losowań by się udała.
+  for(let i=0;i<5;i++)await assert.rejects(open(full),/Inventory full/);
   assert.equal(await count('szkatulka-skarbu'),2);assert.equal(await count('klucz-skarbu'),2);
 
   // Drop: rzut 0,19% jest powyżej szansy bazowej (0,18%), więc wypada tylko z radarem (×2).
