@@ -845,3 +845,6 @@ i.dbi-rim{
 .ascension-tile{border-style:solid}
 .ascension-tile:hover,.ascension-tile:focus-visible,.ascension-tile[aria-pressed=true]{border-color:#ffd257;background:#1b2f47}
 .ascension-close{margin-top:12px;padding:7px 18px;color:#f2e7d0;background:#223448;border:1px solid #8d7748;border-radius:6px;font:13px Georgia,serif;cursor:pointer}
+
+.opened-items{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;max-height:50vh;overflow:auto;margin-bottom:12px}
+.opened-items figure{display:grid;justify-items:center;align-content:start;gap:4px;width:92px;margin:0;font-size:12px;text-align:center;overflow-wrap:anywhere}

@@ -16,7 +16,7 @@ import {fitsItemRace} from '../client/item-categories.mjs';
 import {titleSlot} from '../character/titles.mjs';
 import {boxItemId} from '../character/character-box-id.mjs';
 import {defaultItemQuality} from '../content/item-definition.mjs';
-import {grantItem,defaultBagCapacity,nextBagCell,loadBagRows} from './repository.mjs';
+import {grantItem,defaultBagCapacity,nextBagCell,loadBagRows,stackRows,stackTotal} from './repository.mjs';
 import {allocateBagCells,bagOccupancy,isTallItem} from '../client/inventory-view.mjs';
 import {markBagId,markItemId} from '../client/marks.mjs';
 import {rollMarkFromBag} from '../content/mark-rules.mjs';
@@ -25,6 +25,8 @@ import {loadMarkRules} from './marks.mjs';
 export const zenBeans=['zen-bean-red','zen-bean-blue','zen-bean-green','zen-bean-purple'];
 const kiKinds=['ataku','mocy','ducha','mistrzostwa','boga','zniszczenia','demonow','zaswiatow'];
 export const canOpenItem=(id,rules=legacyUsableRules())=>id==='ki-particle'||id===markBagId||Object.hasOwn(packs,id)||Object.hasOwn(boosts,id)||Object.hasOwn(rules.containers,id)||zenBeans.includes(id)||isPremiumItem(id);
+// Przedmioty, z których wypadają inne przedmioty (poza szkatułkami): tylko je otwiera się po kilka.
+export const givesItems=(id,rules)=>id==='ki-particle'||id===markBagId||Object.hasOwn(packs,id)||Object.hasOwn(rules.containers,id);
 export const operationPattern=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export async function once(c,{characterId,operationId,action,target,createdAt=null},run){
  if(typeof operationId!=='string'||!operationPattern.test(operationId))throw Error('invalid_request');
@@ -75,8 +77,36 @@ async function applyIdleBean(c,{characterId,color,revisionId}){
  await saveVitals(c,characterId,vitals);
  return {color,hp:vitals.hp,ki:vitals.ki,maxHp:vitals.maxHp,maxKi:vitals.maxKi};
 }
-export async function openUsableItem(c,{characterId,itemId,operationId}){
- return once(c,{characterId,operationId,action:'open',target:itemId},async()=>{
+export async function openUsableItem(c,{characterId,itemId,operationId,quantity=1}){
+ const many=quantity>1;
+ return once(c,{characterId,operationId,action:'open',target:many?itemId+':'+quantity:itemId},()=>many?openMany(c,{characterId,itemId,quantity}):openOne(c,{characterId,itemId}));
+}
+// „Otwórz 5/10”: każda sztuka w osobnym SAVEPOINT, więc przy pełnym plecaku lub braku klucza zostaje to, co już otwarto.
+const stops={'Inventory full':'inventory_full',chest_key_missing:'chest_key_missing'};
+async function openMany(c,{characterId,itemId,quantity}){
+ const rows=await stackRows(c,characterId,itemId);
+ if(stackTotal(rows)<BigInt(quantity))throw Error('not_enough_items');
+ const units=rows.flatMap(row=>Array(Math.min(quantity,Number(row.quantity))).fill(row.id)).slice(0,quantity);
+ const rewards=new Map();let opened=0,stopped;
+ for(const unit of units){
+  await c.query('SAVEPOINT open_unit');
+  try{
+   const result=await openOne(c,{characterId,itemId:unit});
+   // Fasolki, wzmocnienia i tytuły nie dają przedmiotów: używa się ich po jednym.
+   if(result.effect||result.title!==undefined)throw Error('item_not_usable');
+   for(const r of result.rewards)rewards.set(r.definitionId,(rewards.get(r.definitionId)??0)+r.quantity);
+  }catch(error){
+   await c.query('ROLLBACK TO SAVEPOINT open_unit');
+   stopped=stops[error.message];
+   if(!opened||!stopped)throw error;
+   break;
+  }
+  await c.query('RELEASE SAVEPOINT open_unit');
+  opened++;
+ }
+ return {rewards:[...rewards].map(([definitionId,count])=>({definitionId,quantity:count})),opened,requested:quantity,...stopped&&{stopped}};
+}
+async function openOne(c,{characterId,itemId}){
   const {rows:[item]}=await c.query('SELECT id,definition_id,quantity,bag_slot,upgrade_level,attributes FROM inventory_items WHERE id=$1 AND character_id=$2 AND bag_slot IS NOT NULL FOR UPDATE',[itemId,characterId]);
   if(!item)throw Error('Item not available');
   const revisionId=await published(c),rules=await loadUsableRules(c,revisionId);
@@ -116,7 +146,6 @@ export async function openUsableItem(c,{characterId,itemId,operationId}){
    await add(c,characterId,revisionId,definitionId,quantity,preferred,!!item.attributes?.dragonBound||!!packs[item.definition_id]);
   }
   return {rewards:contents.map(({itemId:definitionId,quantity})=>({definitionId,quantity}))};
- });
 }
 const consumeOne=(c,row)=>BigInt(row.quantity)===1n?c.query('DELETE FROM inventory_items WHERE id=$1',[row.id]):c.query('UPDATE inventory_items SET quantity=$2 WHERE id=$1',[row.id,(BigInt(row.quantity)-1n).toString()]);
 async function openChest(c,{characterId,revisionId,item,chest}){

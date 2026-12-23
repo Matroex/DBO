@@ -60,11 +60,11 @@ export async function useOnItem(c,{characterId,itemId,targetId,operationId,index
  });
 }
 // Zniszczenie znaku z plecaka daje Szczątki znaków zależnie od poziomu.
-export async function grantMarkRemnants(c,characterId,definitionId,bound){
+export async function grantMarkRemnants(c,characterId,definitionId,bound,count=1){
  const mark=parseMarkItem(definitionId);
  if(!mark)return null;
  const {rows:[revision]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
- const quantity=markRemnantYield[mark.level];
+ const quantity=markRemnantYield[mark.level]*count;
  await add(c,characterId,revision.id,markRemnantsId,quantity,null,bound);
  return {remnants:quantity};
 }

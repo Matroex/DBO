@@ -227,19 +227,24 @@ export function bindTooltip(element,row,context=()=>({})){
  element.addEventListener('mousemove',e=>{const tip=document.getElementById('itemTooltip');if(tip&&!tip.hidden)positionPopup(tip,e.clientX,e.clientY);});
  element.addEventListener('mouseleave',()=>document.getElementById('itemTooltip')?.setAttribute('hidden',''));
 }
-// Menu prawego przycisku (itemActions w main): Otwórz/Użyj dla przedmiotów użytkowych oraz Zniszcz.
-export function itemActions(event,row,{open,destroy,equip,unequip,upgrade,preview}){
+// Menu przedmiotu (prawy przycisk, na telefonie dotknięcie). count to liczba sztuk w stosie.
+export function itemActions(event,row,{equip,unequip,upgrade,preview,open,sell,destroy,count=1}){
  event.preventDefault();hideItemPopups();
  const d=row.definition??{};
  const menu=document.createElement('div');menu.id='itemActions';menu.className='item-actions';
  const title=document.createElement('div');title.textContent=d.name??row.definition_id;menu.append(title);
- // Sprzęt: pierwsza opcja to „Załóż”.
- if(equip){const b=document.createElement('button');b.type='button';b.dataset.action='equip';b.textContent='Załóż';b.onclick=()=>{hideItemPopups();equip(row);};menu.append(b);}
- if(unequip){const b=document.createElement('button');b.type='button';b.dataset.action='unequip';b.textContent='Zdejmij';b.onclick=()=>{hideItemPopups();unequip(row);};menu.append(b);}
- if(isOpenable(row)&&open){const b=document.createElement('button');b.type='button';b.dataset.action='open';b.textContent=useVerb(row);b.onclick=()=>{hideItemPopups();open(row);};menu.append(b);}
-if(preview){const b=document.createElement('button');b.type='button';b.dataset.action='preview';b.textContent='Podgląd';b.onclick=()=>{hideItemPopups();preview(row);};menu.append(b);}
- if(upgrade){const b=document.createElement('button');b.type='button';b.dataset.action='upgrade';b.textContent='Ulepsz';b.onclick=()=>{hideItemPopups();upgrade(row);};menu.append(b);}
- if(destroy){const b=document.createElement('button');b.type='button';b.dataset.action='destroy';b.textContent='Zniszcz';b.onclick=()=>{hideItemPopups();destroy(row);};menu.append(b);}
+ const add=(action,label,run)=>{const b=document.createElement('button');b.type='button';b.dataset.action=action;b.textContent=label;b.onclick=()=>{hideItemPopups();run();};menu.append(b);};
+ if(equip)add('equip','Załóż',()=>equip(row));
+ if(unequip)add('unequip','Zdejmij',()=>unequip(row));
+ if(upgrade)add('upgrade','Ulepsz',()=>upgrade(row));
+ if(preview)add('preview','Podgląd',()=>preview(row));
+ if(isOpenable(row)&&open){
+  // Po 5 i 10 tylko to, co daje inne przedmioty, i tylko przy wystarczającym stosie.
+  if(d.multi&&useVerb(row)==='Otwórz')for(const n of [1,5,10].filter(n=>n<=count))add(n>1?'open'+n:'open','Otwórz '+n,()=>open(row,n));
+  else add('open',useVerb(row),()=>open(row,1));
+ }
+ if(sell)add('sell','Sprzedaj',()=>sell(row));
+ if(destroy)add('destroy','Zniszcz',()=>destroy(row));
  document.body.append(menu);positionPopup(menu,event.clientX,event.clientY);
 }
 document.addEventListener('pointerdown',event=>{const menu=document.getElementById('itemActions');if(menu&&!menu.contains(event.target))menu.remove();});
