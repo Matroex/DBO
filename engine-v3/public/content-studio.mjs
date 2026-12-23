@@ -1149,7 +1149,21 @@ let transformationForms=[];
 techniquePanel=createTechniquePanel({el,definitions:()=>definitions,forms:()=>transformationForms,locked:()=>busy||!editable(),isBusy:()=>busy,run,status,
  save:async(kind,d,data)=>{if(kind==='create'){const result=await request(root+'/create',{revisionId:revision.id,kind:'technique',id:data.id,data});definitions.push(result.definition);}else{const result=await request(root+'/edit',{revisionId:revision.id,kind:'technique',id:d.id,expectedData:d.data,data});d.data=result.definition.data;}},
  onDirty:()=>{review=null;el('auditPanel').hidden=true;},controls:()=>controls()});
-const particlePanel=createParticlePanel({el,def:()=>definitions.find(d=>d.kind==='combat_rules'&&d.id==='particles'),locked:()=>busy||!editable()||!definitions.some(d=>d.kind==='combat_rules'&&d.id==='particles'),isBusy:()=>busy,run,status,
+// Szansa dropu cząsteczki z mobów to jej wiersz w tabeli łupów world_particles.
+const particleTable=()=>definitions.find(d=>d.kind==='loot_table'&&d.id==='world_particles');
+const particlePanel=createParticlePanel({el,
+ chance:id=>particleTable()?.data.rows.find(r=>r.itemId==='particle:'+id)?.chancePct??0,
+ saveChances:async chances=>{
+  const d=particleTable(),entries=Object.entries(chances);if(!entries.length)return;
+  if(!d)throw Error('Ten szkic nie ma tabeli dropu cząsteczek (world_particles).');
+  // Niezapisana kopia tej tabeli w edytorze łupów nadpisałaby potem nową szansę.
+  if(enemyDirty&&enemySelected===d.id)throw Error('Najpierw zapisz albo odrzuć zmiany tabeli „world_particles” w edytorze łupów.');
+  const data=structuredClone(d.data);
+  for(const [id,chancePct] of entries){const row=data.rows.find(r=>r.itemId==='particle:'+id);if(row)row.chancePct=chancePct;else data.rows.push({itemId:'particle:'+id,quantity:1,chancePct});}
+  const result=await request(root+'/edit',{revisionId:revision.id,kind:d.kind,id:d.id,expectedData:d.data,data});d.data=result.definition.data;
+  if(!enemyDirty)loadEnemyEditor();
+ },
+ def:()=>definitions.find(d=>d.kind==='combat_rules'&&d.id==='particles'),locked:()=>busy||!editable()||!definitions.some(d=>d.kind==='combat_rules'&&d.id==='particles'),isBusy:()=>busy,run,status,
  save:async(d,data)=>{const result=await request(root+'/edit',{revisionId:revision.id,kind:d.kind,id:d.id,expectedData:d.data,data});d.data=result.definition.data;},
  artList:()=>itemArtCatalog,artUrl:itemArtUrl,techniques:()=>definitions.filter(d=>d.kind==='technique').map(d=>({id:d.id,name:d.data.name})),onDirty:()=>{review=null;el('auditPanel').hidden=true;}});
 // Cząsteczki jako „przedmioty” w tabelach łupów: id particle:<id>.

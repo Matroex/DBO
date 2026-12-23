@@ -14,7 +14,7 @@ async function killEffects(c,row,kill){
  const rows=kill.batch?(kill.batch.effects??=await loadEffects(c,row.character_id,kill.at)):await loadEffects(c,row.character_id,kill.at);
  return effectsAt(rows,kill.at);
 }
-import {isParticleDrop,particleIdOf,loadParticleDefs,applyParticleBonus,ownedTechniqueIds} from '../character/particles.mjs';
+import {isParticleDrop,particleIdOf,loadParticleDefs,applyParticleBonus,collectedParticles} from '../character/particles.mjs';
 import {recordDailyActivity} from '../character/daily-activities.mjs';
 import {recordHunterProgress} from '../character/hunter-progress.mjs';
 import {baseMobId} from '../content/quest-enemy-name.mjs';
@@ -75,7 +75,7 @@ export function rollQuestDrops(quests,enemy,bonuses,pendingLoot,random){
 }
 export async function materializeWorldLoot(c,row,drops,killAt){
  const items=[];
- let particleDefs=null,ownedTechs=null;
+ let particleDefs=null,collected=null;
  for(const d of drops){
   if(d.itemId==='ki-particle'){
    // Liczymy w transakcji walki, niezależnie od terminu odbioru łupu.
@@ -88,10 +88,9 @@ export async function materializeWorldLoot(c,row,drops,killAt){
   // Cząsteczka nie jest przedmiotem: trafia do łupu jako wpis „particle:<id>”, a przy odbiorze do licznika postaci.
   if(isParticleDrop(d.itemId)){
    particleDefs??=await loadParticleDefs(c,row.revision_id);
-   const def=particleDefs.get(particleIdOf(d.itemId));
-   if(!def)continue;
-   // Cząsteczki odblokowywane techniką (np. Kaio przez Kaiokena) nie dropią bez niej.
-   if(def.unlockedBy&&!(ownedTechs??=await ownedTechniqueIds(c,row.character_id)).has(def.unlockedBy))continue;
+   const id=particleIdOf(d.itemId);
+   // Cząsteczka dropi dopiero postaci z techniką, która jej wymaga.
+   if(!particleDefs.has(id)||!(collected??=await collectedParticles(c,row.character_id,row.revision_id)).has(id))continue;
    items.push({definitionId:d.itemId,qualityId:'particle',quantity:d.quantity});continue;
   }
   const item=(await revisionDefinitions(c,row.revision_id,'item',[d.itemId])).get(d.itemId);

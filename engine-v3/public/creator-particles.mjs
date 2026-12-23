@@ -1,19 +1,19 @@
-// Panel „Cząsteczki” w kreatorze: nazwa, grafika i widoczność (pulpit, techniki) każdej cząsteczki. Drop ustawia się w tabelach łupów.
+// Panel „Cząsteczki” w kreatorze: nazwa, grafika i szansa dropu z mobów każdej cząsteczki. Kto ją widzi i zbiera, wynika z wymagań technik.
 const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 export function createParticlePanel(ctx){
- const {el}=ctx;let working=null,index=0,dirty=false,picking=false;
+ const {el}=ctx;let working=null,index=0,dirty=false,picking=false,chances={};
  const list=()=>working?.particles??[];
  const current=()=>list()[index];
  const touch=()=>{dirty=true;ctx.onDirty();render();};
  function load(){
   const d=ctx.def();working=d?structuredClone(d.data):null;
-  index=Math.min(index,Math.max(0,list().length-1));dirty=false;picking=false;render();
+  index=Math.min(index,Math.max(0,list().length-1));chances={};dirty=false;picking=false;render();
  }
  function render(){
   const host=el('particleList');host.replaceChildren();
   list().forEach((p,i)=>{
    const b=make('button','','medal-item');b.type='button';b.setAttribute('aria-pressed',String(i===index));
-   b.append(make('strong',p.name),make('small',p.visible?'widoczna':'ukryta'));b.classList.toggle('todo',!p.visible);
+   b.append(make('strong',p.name),make('small','drop '+String(chances[p.id]??ctx.chance(p.id)).replace('.',',')+'%'));
    b.onclick=()=>{index=i;picking=false;render();};host.append(b);
   });
   const p=current(),box=el('particleEditor');
@@ -23,6 +23,7 @@ export function createParticlePanel(ctx){
   el('particleName').value=p.name;el('particleName').disabled=locked;
   el('particleVisible').checked=p.visible;el('particleVisible').disabled=locked;
   const unlock=el('particleUnlock');unlock.replaceChildren(new Option('— nie wymaga techniki —',''),...ctx.techniques().map(t=>new Option(t.name+' ['+t.id+']',t.id)));unlock.value=p.unlockedBy??'';unlock.disabled=locked;
+  const chance=el('particleChance');if(document.activeElement!==chance)chance.value=chances[p.id]??ctx.chance(p.id);chance.disabled=locked;
   el('particleId').textContent='Identyfikator w tabelach łupów: particle:'+p.id;
   const thumb=el('particleThumb');const url=p.image?ctx.artUrl(p.image):null;thumb.hidden=!url;if(url)thumb.src=url;
   el('particlePick').disabled=locked;el('particleClear').disabled=locked||!p.image;
@@ -40,6 +41,7 @@ export function createParticlePanel(ctx){
   }
  }
  el('particleName').oninput=()=>{const p=current();if(p){p.name=el('particleName').value;dirty=true;ctx.onDirty();el('particleSave').disabled=ctx.locked()||!dirty;}};
+ el('particleChance').oninput=()=>{const p=current();if(p){chances[p.id]=el('particleChance').valueAsNumber;dirty=true;ctx.onDirty();el('particleSave').disabled=ctx.locked();el('particleDiscard').disabled=false;}};
  el('particleVisible').onchange=()=>{const p=current();if(p){p.visible=el('particleVisible').checked;touch();}};
  el('particleUnlock').onchange=()=>{const p=current();if(p){if(el('particleUnlock').value)p.unlockedBy=el('particleUnlock').value;else delete p.unlockedBy;touch();}};
  el('particlePick').onclick=()=>{picking=true;renderArt();};
@@ -50,7 +52,8 @@ export function createParticlePanel(ctx){
  el('particleSave').onclick=()=>void ctx.run(async()=>{
   const d=ctx.def();if(!d||!working)return;
   for(const p of working.particles)if(!p.name.trim())throw Error('Każda cząsteczka musi mieć nazwę.');
-  await ctx.save(d,working);load();ctx.status('Zapisano cząsteczki w szkicu.');
+  if(Object.values(chances).some(n=>!(n>=0&&n<=100)))throw Error('Szansa dropu to liczba od 0 do 100.');
+  await ctx.save(d,working);await ctx.saveChances(chances);load();ctx.status('Zapisano cząsteczki w szkicu.');
  });
  return {load,controls:()=>{if(current())render();else el('particleEditor').hidden=true;},isDirty:()=>dirty};
 }
