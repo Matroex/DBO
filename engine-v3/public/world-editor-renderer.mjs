@@ -1,5 +1,6 @@
 /* DBO Idle — Kreator GM v4: wspólny renderer, stabilne warianty, automatyczne przejścia.
    Format terrain.version=1 oraz identyfikatory 0–9 pozostają kompatybilne. */
+import {realmFloors,realmGroups} from './world-realm.mjs';
 (()=>{'use strict';
  const TILE=32,ATLAS_TILE=64,MAX=100,COLS=8,VARIANTS=4;
  const data=[
@@ -344,8 +345,10 @@
  ]
 
 ];
+ const legacyCount=data.length;
+ data.push(...realmFloors);
  const palette=Object.freeze(data.map(([key,name,blocked,group,color],id)=>Object.freeze({id,key,name,blocked:!!blocked,group,color})));
- const groups=[['grass','ground','Trawy i podłoże'],['path','sand','Drogi i piasek'],['water','lava','Woda i lawa'],['forest','rock','Las i góry'],['floor','wall','Budowle i podłogi'],['sky','palace','Niebo i podniebny pałac'],['planet','tech','Obce światy i technologia'],['namekGrass','namekGround','Namek · łąki i osady'],['namekWater','namekRock','Namek · jeziora i urwiska'],['worldGround',null,'Inne krainy']];
+ const groups=[['grass','ground','Trawy i podłoże'],['path','sand','Drogi i piasek'],['water','lava','Woda i lawa'],['forest','rock','Las i góry'],['floor','wall','Budowle i podłogi'],['sky','palace','Niebo i podniebny pałac'],['planet','tech','Obce światy i technologia'],['namekGrass','namekGround','Namek · łąki i osady'],['namekWater','namekRock','Namek · jeziora i urwiska'],['worldGround',null,'Inne krainy'],...realmGroups];
  const props=Object.freeze([
  ['tree','Drzewo',44,62],['oak','Duże drzewo',64,76],['pine','Sosna',46,64],['autumn-tree','Jesienne drzewo',52,68],['alien-tree','Obce drzewo',52,72],['rock','Kamień',34,28],['boulder','Głaz',58,48],['bush','Krzew',42,30],['blue-flowers','Niebieskie kwiaty',46,32],['red-flowers','Czerwone kwiaty',46,32],['white-flowers','Białe kwiaty',46,32],['log','Powalone drzewo',50,24],['crate','Skrzynia',36,36],['bridge','Kładka (dekoracja)',40,80],['sign','Drogowskaz',36,36]
  ].map(([key,name,width,height])=>Object.freeze({key,name,width,height,art:'assets/ui/map-editor/props/'+key+'.png'})));
@@ -1571,7 +1574,9 @@
  const naturalGroups=new Set(['grass','ground','path','sand','forest','rock','planet','namekGrass','namekGround','namekRock']);
  const limit=(n,a,b,d)=>Number.isFinite(Number(n))?Math.max(a,Math.min(b,Math.round(Number(n)))):d;
  function settings(map){const s=map?.terrain?.visual||{};return {enabled:s.enabled!==false,transitions:s.transitions!==false,hardness:limit(s.hardness,0,3,1),variation:limit(s.variation,0,3,2),details:limit(s.details,0,3,1),organic:limit(s.organic,0,3,2)}}
- const readiness=()=>[ready,hdReady,detailReady,!!marble?.naturalWidth].join(':');
+ const realmAtlas=new Image();let realmReady=false;
+ realmAtlas.onload=()=>{realmReady=realmAtlas.naturalWidth===1280&&realmAtlas.naturalHeight===1536;signal()};
+ const readiness=()=>[realmReady,ready,hdReady,detailReady,!!marble?.naturalWidth].join(':');
  function signal(){for(const fn of listeners)try{fn()}catch(e){console.warn(e)}}
  hdAtlas.addEventListener('load',()=>{hdReady=hdAtlas.naturalWidth===2048&&hdAtlas.naturalHeight===2560;hdCache.clear();signal()});
  detailAtlas.addEventListener('load',()=>{detailReady=detailAtlas.naturalWidth===256&&detailAtlas.naturalHeight===32;signal()});
@@ -1691,7 +1696,54 @@
   }
   return true
  }
- function drawCell(ctx,map,x,y){const id=getTile(map,x,y);if(id<0)return;const t=palette[id],v=variant(x,y,id),px=x*TILE,py=y*TILE,s=settings(map),hd=s.enabled&&hdReady;if(hd)texture(ctx,id,x,y);else base(ctx,id,v,px,py);
+// Droga Węża łączy się z sąsiadami. Na zakrętach używamy łuku o promieniu połowy pola.
+function drawSerpent(ctx,map,x,y,id){
+ const dirs=[[0,-1],[1,0],[0,1],[-1,0]].filter(([dx,dy])=>getTile(map,x+dx,y+dy)>=196);
+ const path=new Path2D();
+ const turn=dirs.length===2&&dirs[0][0]!==dirs[1][0]&&dirs[0][1]!==dirs[1][1];
+ if(turn){
+  const [[u,v],[a,b]]=dirs;
+  path.moveTo(16*u,16*v);path.arcTo(0,0,16*a,16*b,16);
+ }else{
+  for(const [u,v] of dirs){path.moveTo(0,0);path.lineTo(16*u,16*v)}
+  if(!dirs.length){path.moveTo(-1,0);path.lineTo(1,0)}
+ }
+ ctx.save();ctx.translate(x*TILE+16,y*TILE+16);
+ ctx.beginPath();ctx.rect(-16,-16,32,32);ctx.clip();ctx.lineCap='round';
+ const scale=['#fae1ab','#b8e4d4','#ffc75e','#d1d9ff'][id-196];
+ for(const [width,color] of [[32,'#743029'],[29,'#c94124'],[25,'#ffc554'],[22,'#81503d'],[20,scale]]){
+  ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke(path);
+ }
+ ctx.lineCap='butt';
+ if(dirs.length===2&&!turn){
+  if(dirs[0][0])ctx.rotate(Math.PI/2);
+  for(let j=-16;j<16;j+=8){
+   for(let k=-1;k<=1;k++){
+    const u=k*6.4,v=j+(k===0?0:4);
+    ctx.beginPath();ctx.moveTo(u-3.2,v);ctx.quadraticCurveTo(u,v+6,u+3.2,v);
+    ctx.strokeStyle='#85463290';ctx.lineWidth=1;ctx.stroke();
+    ctx.translate(0,1);ctx.strokeStyle='#fff9df';ctx.stroke();ctx.translate(0,-1);
+   }
+   for(const side of [-1,1]){
+    ctx.beginPath();ctx.moveTo(side*11,j);ctx.lineTo(side*15,j+3);ctx.lineTo(side*11,j+7);
+    ctx.fillStyle='#ffce62';ctx.fill();
+   }
+  }
+ }else{
+  ctx.setLineDash([1,7]);ctx.lineWidth=19;ctx.strokeStyle='#80432a7a';ctx.stroke(path);
+  ctx.lineDashOffset=1;ctx.strokeStyle='#fff9d8';ctx.stroke(path);
+ }
+ ctx.restore();
+}
+ function drawCell(ctx,map,x,y){const id=getTile(map,x,y);if(id<0)return;const t=palette[id],v=variant(x,y,id),px=x*TILE,py=y*TILE,s=settings(map),hd=s.enabled&&hdReady;
+  if(id>=legacyCount){
+   const cloud=id<196?null:[[0,-1],[1,0],[0,1],[-1,0]].map(([dx,dy])=>getTile(map,x+dx,y+dy)).find(t=>t>=180&&t<190);
+   const slot=(id>=196?(cloud??180):id)-legacyCount;
+   if(!realmAtlas.src)realmAtlas.src='/engine-art/ui/map-editor/realm-floors.png';
+   if(realmReady)ctx.drawImage(realmAtlas,slot%10*128+x%4*TILE,Math.floor(slot/10)*128+y%4*TILE,TILE,TILE,px,py,TILE,TILE);
+   else{ctx.fillStyle=t.color;ctx.fillRect(px,py,TILE,TILE)}
+   if(id>=196)drawSerpent(ctx,map,x,y,id);
+  }else if(hd)texture(ctx,id,x,y);else base(ctx,id,v,px,py);
   if(drawTerrace(ctx,map,t,px,py)&&!map.terrain.heights?.[y*map.sizeX+x])return;
   if(ready&&['sky','cloud','twilight'].includes(t.key)){
    const band=t.key==='sky'?0:t.key==='cloud'?1:2;
@@ -1762,5 +1814,5 @@
    art: 'assets/ui/map-editor/ploty/' + finish + '-' + shape + '.png'
   }))
  );
- globalThis.DBIEditorTerrain={marble,hdAtlas,detailAtlas,settings,readiness,hdSwatch,palette,groups,props:[...props,...catalog,...realmObjects,...palaceObjects,...spaceProps,...sagaProps,...fenceProps],drawEffect,drawWater,swatch,create,valid,draw,drawCell,redrawNeighborhood,isBlocked,onReady,getTile,atlas,TILE};
+ globalThis.DBIEditorTerrain={realmReady:()=>realmReady,marble,hdAtlas,detailAtlas,settings,readiness,hdSwatch,palette,groups,props:[...props,...catalog,...realmObjects,...palaceObjects,...spaceProps,...sagaProps,...fenceProps],drawEffect,drawWater,swatch,create,valid,draw,drawCell,redrawNeighborhood,isBlocked,onReady,getTile,atlas,TILE};
 })();
