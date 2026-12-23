@@ -22,6 +22,7 @@ export async function auditPersistedItems(c,revisionId){
 export async function auditPersistedIdentities(c,revisionId){
  const {rows}=await c.query(`WITH used AS (
  SELECT 'technique' AS kind,technique_id AS definition_id FROM character_techniques
+ UNION ALL SELECT 'technique',technique_id FROM character_technique_books
  UNION ALL SELECT 'race',race_id FROM characters
  UNION ALL SELECT 'quest',quest_id FROM character_quest_progress WHERE NOT completed
  ) SELECT u.kind,u.definition_id,count(*)::text AS affected FROM used u
