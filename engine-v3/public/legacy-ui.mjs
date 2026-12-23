@@ -103,7 +103,7 @@ const smithExtras=new Set(['george','george-plus','high-tower-chest']);
 const gearSlots=new Set(['bron','zbroja','opaska','pas','rekawice','kolczyki','pierscien','naszyjnik','buty']);
 // Przedmioty z opcją „Otwórz”/„Użyj”/„Odblokuj”: fasolki się używa, skrzynie, sakwy i torebki otwiera, tytuły odblokowuje.
 export const isOpenable=row=>!!row.definition?.usable||(!['smocze-zyczenie','ki-siphon'].includes(row.definition_id)&&row.definition?.slot==='uzytkowy');
-export const useVerb=row=>['podreczny-smoczy-radar','wzmocniony-radar','esencja-zenkai','sakiewka-mr-satana','kadzidlo-mistrza-roshi'].includes(row.definition_id)||row.definition_id==='miniaturowe-smocze-kule'||row.definition_id==='skrzynia-postaci'&&!row.box||String(row.definition_id).startsWith('zen-bean-')?'Użyj':row.definition?.slot==='tytul'?'Odblokuj':'Otwórz';
+export const useVerb=row=>['podreczny-smoczy-radar','wzmocniony-radar','esencja-zenkai','sakiewka-mr-satana','kadzidlo-mistrza-roshi'].includes(row.definition_id)||row.definition_id==='miniaturowe-smocze-kule'||row.definition_id==='skrzynia-postaci'&&!row.box||String(row.definition_id).startsWith('zen-bean-')?'Użyj':row.definition?.slot==='tytul'?'Odblokuj':row.definition?.food?'Zjedz':row.definition?.read?'Przeczytaj':row.definition?.use?'Użyj':'Otwórz';
 export function itemArtMarkup(row){
  const d=row?.definition??row??{},src=artSource(d.slot==='energia-ki'&&row?.quality_id?kiImage(d.image,row.quality_id):d.image);
  const extra=row?.definition_id==='starter-black-boots'?' dbi-white-boots-art':row?.definition_id==='starter-blue-kimono'?' dbi-white-kimono-art':'';
