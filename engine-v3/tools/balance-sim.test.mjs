@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {canPlaceCombatMove} from '../src/client/combat-placement.mjs';
-import {K,curve,curveEquipment,loadEngines,loadFighter,duelPair,duel,worldFight,proposal,builds,races,buildEquipment,characterState,skillRanks} from './balance-sim.mjs';
+import {K,curve,curveEquipment,loadEngines,loadFighter,duelPair,duel,worldFight,proposal,builds,races,buildEquipment,characterState,skillRanks,memoryClient} from './balance-sim.mjs';
 
 const content=JSON.parse(await readFile(new URL('./balance-content.json',import.meta.url),'utf8'));
 const rule=id=>content.find(d=>d.kind==='combat_rules'&&d.id===id).data;
@@ -34,7 +34,6 @@ test('symulator woła prawdziwe walki, a to samo ziarno daje ten sam wynik',asyn
 test('PvM: przedmioty PvM są założone i zmieniają atak, HP i obronę',async()=>{
  const full=await loadFighter('atak','saiyan',500);
  const {loadPlayerSnapshot}=await import('../src/battle/player-snapshot.mjs');
- const {memoryClient}=await import('./balance-sim.mjs');
  const state=characterState('atak','saiyan',500,{pvm:true});
  assert.ok(state.worn.filter(i=>i.equipment_slot.startsWith('main:')).length>5);
  const snap=worn=>loadPlayerSnapshot(memoryClient({...state,worn}),state.id,'balance{}',{mode:'pvm'});
@@ -81,4 +80,15 @@ test('buildy: komplet zwojów, 6 bonusów na energię, dozwolone umiejętności 
  const moves=fighter.moves.map(m=>m.kind==='technique'||m.kind==='transformation'?'tech:'+m.id:null);
  const techniques=fighter.moves.filter(m=>m.id).map(m=>({id:m.id,cooldownRounds:m.cooldownRounds}));
  assert.ok(moves.every((m,i)=>canPlaceCombatMove(moves,i,m,techniques)));
+});
+
+test('formy z pulą bonusów mają w PvM mnożnik statystyk z rozdanej puli',async()=>{
+ const {loadPlayerSnapshot}=await import('../src/battle/player-snapshot.mjs');
+ for(const [build,race] of [['atak','nameczanin'],['unik','saiyan']]){
+  const state=characterState(build,race,500,{pvm:true});
+  const snap=bonuses=>loadPlayerSnapshot(memoryClient({...state,transformation:{...state.transformation,bonuses}}),state.id,'balance{}',{mode:'pvm'});
+  const full=await snap(state.transformation.bonuses),empty=await snap(null);
+  assert.equal(full.formPool.stats,60);
+  assert.ok(full.attributes.strength>empty.attributes.strength*30);
+ }
 });

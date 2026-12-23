@@ -1,6 +1,6 @@
 # [46a] Raport balansu bonusów (do akceptacji)
 
-Data: 2026-12-23, wersja 2 (po przeglądzie; poprzednia miała błędy w symulatorze). Gra nie została zmieniona. Liczby pochodzą z symulatora, który rozgrywa walki tym samym kodem co gra.
+Data: 2026-12-23, wersja 3 (po dwóch przeglądach). Gra nie została zmieniona. Liczby pochodzą z symulatora, który rozgrywa walki tym samym kodem co gra.
 
 **Runda** w PvP to jeden ruch każdej ze stron. **Jednym ciosem** to walka, w której ktoś z pełnym życiem pada od jednego ciosu lub jednej tury przeciwnika.
 
@@ -9,10 +9,11 @@ Data: 2026-12-23, wersja 2 (po przeglądzie; poprzednia miała błędy w symulat
 1. **Dziś cel nie jest spełniony.** Na poziomie 500, w walkach buildów z bonusami: 47% walk kończy się przed 5. rundą, 20% to zabójstwo jednym ciosem, 45% to remis (limit 21 rund).
 2. **Sama krzywa suma/(suma+100) nie wystarcza, a zabójstw jednym ciosem robi więcej** (29% zamiast 20%). Krzywa osłabia redukcje, a premie ataku i obrażeń zostają bez zmian.
 3. **Pakiet „krzywa + dwie nowe zasady + limit 30” usuwa walki krótsze niż 5 rund i zabójstwa jednym ciosem** (0% i 0%), ale **nie spełnia reszty celu:**
-   - dwie postacie z najlepszymi bonusami zbyt często dobijają do limitu (72% walk na poziomie 500, 100% na poziomie 100),
+   - dwie takie same postacie często dobijają do limitu: dwie z najlepszymi bonusami w 72% walk na poziomie 500 i 100% na poziomie 100, dwie „Wytrzymałości” w 100% i 70%,
    - na poziomie 100 build „Redukcja i siła ataku” jest praktycznie nie do pokonania (wygrywa 75–100% walk z każdym innym buildem).
 4. Buildy ofensywne (Atak, KI) są wyraźnie słabsze od obronnych.
-5. **Walki z potworami krzywa zmienia niewiele.** Postać z pełnym ekwipunkiem zabija moby, a często i bossa poziomu 500, jednym ciosem. To osobny temat.
+5. **W pakiecie rasy przestają być równe.** Na poziomie 500 Nameczanin wygrywa 64% walk, pozostałe rasy 41–44%.
+6. **Walki z potworami krzywa zmienia niewiele.** Postać z pełnym ekwipunkiem zabija moby, a często i bossa poziomu 500, jednym ciosem. To osobny temat.
 
 ## Co się zmieniło od poprzedniej wersji
 
@@ -36,6 +37,12 @@ Poprawione błędy symulatora:
 | Pakiet, poziom 100: Redukcja wygrywa | 84% | 88% |
 | Walki z bossem poziomu 100 | 7–13 ciosów, 80% wygranych | 3–14 ciosów, 100% wygranych (KI 80%) |
 | Największa redukcja obrażeń na postaci | 226% | 363% |
+
+### Od wersji 2 do 3
+
+- Formy z pulą bonusów (Pakt Smoka, Ultra Instynkt) mają teraz pulę rozdaną na maksimum. Gra liczy ją tylko w walkach z potworami, więc PvP się nie zmienia, a z bossem poziomu 100 buildy wygrywają 100% walk w 1,6–5,4 ciosu (było 80–100% w 3–14).
+- Warianty „redukcje ×…” skalują teraz wszystkie redukcje z przedmiotów (wcześniej bez części kluczy). Wyniki zmieniają się o 1–2 punkty.
+- Dodane tabele ras dla pakietu. Poprzednie „żadna rasa nie odstaje” było dla pakietu nieprawdą.
 
 ## Dziś i po samej krzywej
 
@@ -65,7 +72,7 @@ Wygrane / przegrane / remisy (%) w walkach ze wszystkimi buildami.
 | Szybkość i unik | 33 / 0 / 67 | 36 / 44 / 20 | 39 / 57 / 5 | 27 / 73 / 0 |
 | Wszystkie najlepsze naraz | 33 / 0 / 67 | 45 / 2 / 53 | 73 / 12 / 15 | 68 / 13 / 20 |
 
-Dziś cztery buildy obronne nie przegrywają. Powód: na jednej postaci da się zebrać ponad 200% redukcji statystyk i ponad 300% redukcji obrażeń, a dziś takie sumy kasują przeciwnika.
+Dziś cztery buildy obronne nie przegrywają. Powód: build „Wszystkie najlepsze naraz” na poziomie 500 ma **jednocześnie** 217% redukcji statystyk (a do siły 234%) i 303% redukcji obrażeń, a dziś takie sumy kasują przeciwnika.
 
 Dwie takie same postacie w pakiecie:
 
@@ -78,7 +85,19 @@ Dwie takie same postacie w pakiecie:
 | Szybkość i unik | 11,5 / 0% | 12,2 / 0% |
 | Wszystkie najlepsze naraz | 28,2 / 72% | 30,0 / 100% |
 
-Rasy (poziom 500): dziś wygrane od 26% do 30%, po samej krzywej od 32% (Demon Mrozu) do 41% (Majin). Żadna rasa nie odstaje mocno.
+## Rasy
+
+Wygrane / przegrane (%), wszystkie buildy z bonusami.
+
+| Rasa | Poziom 500 dziś | Poziom 500 sama krzywa | Poziom 500 pakiet | Poziom 100 pakiet |
+|---|---|---|---|---|
+| Saiyanin | 29 / 27 | 38 / 34 | 42 / 51 | 48 / 45 |
+| Ziemianin | 27 / 28 | 34 / 40 | 44 / 53 | 53 / 43 |
+| Nameczanin | 26 / 29 | 33 / 35 | **64 / 26** | **58 / 36** |
+| Demon Mrozu | 26 / 30 | 32 / 39 | 42 / 51 | 39 / 55 |
+| Majin | 30 / 25 | 41 / 30 | 41 / 51 | 37 / 57 |
+
+Reszta procentów to remisy. Dziś rasy są do siebie zbliżone. W pakiecie walki rzadziej kończą się remisem i różnice wychodzą na wierzch: na poziomie 500 wyraźnie prowadzi Nameczanin, na poziomie 100 Nameczanin, Ziemianin i Saiyanin są przed Demonem Mrozu i Majinem. Przyczyny (technika, forma czy efekt formy) symulator nie rozdziela.
 
 ## Proponowany pakiet
 
@@ -101,7 +120,7 @@ Wszystkie z krzywą, 5 powtórzeń (tabele wyżej: 20). Ostatnia kolumna: procen
 |---|---|---|---|---|---|
 | sama krzywa | 9,1 | 52% | 29% | 29% | 24 / 24 / 30 / 55 / 36 / 45 |
 | życie w PvP ×3 | 12,8 | 30% | 10% | 43% | 20 / 16 / 38 / 40 / 22 / 35 |
-| wszystkie redukcje na przedmiotach ×0,5 | 8,8 | 54% | 30% | 26% | 27 / 22 / 35 / 60 / 36 / 43 |
+| wszystkie redukcje na przedmiotach ×0,5 | 8,7 | 55% | 31% | 26% | 27 / 22 / 33 / 61 / 37 / 43 |
 | tylko zmęczenie, limit 30 | 8,1 | 52% | 29% | 5% | 24 / 39 / 30 / 82 / 38 / 73 |
 | tylko krzywa tury 25% | 14,0 | 0% | 0% | 35% | 22 / 26 / 17 / 53 / 34 / 43 |
 | krzywa tury 35% + zmęczenie, limit 30 | 11,8 | 4% | 0% | 6% | 22 / 43 / 22 / 81 / 38 / 74 |
@@ -110,7 +129,8 @@ Wszystkie z krzywą, 5 powtórzeń (tabele wyżej: 20). Ostatnia kolumna: procen
 | pakiet + słabszy pancerz (dzielnik 2 → 4) | 12,3 | 0% | 0% | 4% | 26 / 45 / 22 / 75 / 39 / 82 |
 | pakiet + KI w technikach 1,25 → 3 | 12,7 | 0% | 0% | 6% | 27 / 43 / 20 / 75 / 42 / 75 |
 | pakiet + premie ataku i technik ×1,5 | 12,8 | 0% | 0% | 6% | 26 / 41 / 21 / 77 / 40 / 75 |
-| pakiet + wszystkie redukcje ×0,25 | 12,3 | 0% | 0% | 5% | 32 / 46 / 23 / 69 / 48 / 67 |
+| pakiet + wszystkie redukcje ×0,5 | 12,8 | 0% | 0% | 8% | 28 / 43 / 23 / 74 / 43 / 67 |
+| pakiet + wszystkie redukcje ×0,25 | 12,2 | 0% | 0% | 4% | 31 / 46 / 24 / 69 / 49 / 69 |
 | bez krzywej tury: zmęczenie, premie ataku ×0,5, życie ×3 | 12,7 | 26% | 8% | 16% | 16 / 37 / 33 / 79 / 31 / 56 |
 | bez krzywej tury: zmęczenie, premie ataku ×0,25, życie ×5 | 15,0 | 15% | 5% | 23% | 11 / 33 / 31 / 71 / 35 / 50 |
 
@@ -122,14 +142,17 @@ Wszystkie z krzywą, 5 powtórzeń (tabele wyżej: 20). Ostatnia kolumna: procen
 | **pakiet (25%)** | 14,4 | 0% | 0% | 6% | 36 / 48 / 17 / 87 / 27 / 67 |
 | pakiet + życie ×2 | 17,1 | 0% | 0% | 14% | 36 / 47 / 17 / 78 / 26 / 56 |
 | pakiet + premie ataku i technik ×1,5 | 14,0 | 0% | 0% | 5% | 39 / 46 / 17 / 89 / 27 / 68 |
-| pakiet + wszystkie redukcje ×0,25 | 13,5 | 0% | 0% | 4% | 49 / 50 / 21 / 83 / 28 / 60 |
+| pakiet + wszystkie redukcje ×0,5 | 13,8 | 0% | 0% | 7% | 37 / 46 / 18 / 90 / 27 / 62 |
+| pakiet + wszystkie redukcje ×0,25 | 13,3 | 0% | 0% | 3% | 48 / 50 / 21 / 83 / 28 / 62 |
 | bez krzywej tury: zmęczenie, premie ataku ×0,5, życie ×3 | 16,2 | 4% | 0,3% | 17% | 29 / 47 / 27 / 71 / 22 / 53 |
 | bez krzywej tury: zmęczenie, premie ataku ×0,25, życie ×5 | 19,6 | 0% | 0% | 24% | 29 / 36 / 20 / 66 / 27 / 50 |
+
+**Co dokładnie skalują warianty „redukcje ×…”** (podstawowe statystyki i zwoje przedmiotów): redukcja obrażeń, obrażeń technik (także dodatkowa), krytyków i krytyków technik, obrażeń od broni, od ras, od mobów i bossów, szansy na krytyk wroga, redukcje statystyk wroga (wszystkich, siły, szybkości, wytrzymałości, inteligencji, KI) oraz ataku i ataku technik wroga. **Nie** skalują Kuli KI (np. 44 punkty redukcji siły, technik i krytyków), medali ani gildii.
 
 Wnioski o poprawkach:
 
 - **Na poziomie 500 samymi liczbami (życie, premie, redukcje) nie udało się usunąć zabójstw jednym ciosem.** Na poziomie 100 da się to bez krzywej tury (premie ataku ×0,25 i życie ×5: 0% i 0%), ale to bardzo duża zmiana i remisów jest 24%.
-- **Redukcje na przedmiotach ×0,25** to najlepsza sprawdzona dźwignia na Atak i na przewagę Redukcji: Atak 25% → 32% (poziom 500) i 36% → 49% (poziom 100), Redukcja 79% → 69% i 87% → 83%. Nie wystarcza, żeby Redukcję na poziomie 100 dało się pokonać.
+- **Redukcje na przedmiotach ×0,25** to najlepsza sprawdzona dźwignia na Atak i na przewagę Redukcji: Atak 25% → 31% (poziom 500) i 36% → 48% (poziom 100), Redukcja 79% → 69% i 87% → 83%. Nie wystarcza, żeby Redukcję na poziomie 100 dało się pokonać. Wariant ×0,5 na poziomie 100 jeszcze ją wzmacnia (90%).
 
 ## Czy poprawiać premie
 
@@ -142,9 +165,9 @@ Liczba ciosów postaci do końca walki. Liczona jest tylko krzywa: krzywa tury i
 | Przeciwnik | Bez bonusów | Z pełnym ekwipunkiem, dziś | Po krzywej |
 |---|---|---|---|
 | Mob poziom 100 (Najemnik) | 12 ciosów, wygrana | 1 cios | bez zmian |
-| Boss poziom 100 (Strażnik kwatery) | ginie od 1 ciosu | 3–14 ciosów, wygrane 100% (KI 80%); w 20% walk Ataku i 60% walk KI ktoś pada od jednego ciosu | 4–15 ciosów, wygrane bez zmian |
+| Boss poziom 100 (Strażnik kwatery) | ginie od 1 ciosu | 1,6–5,4 ciosu, wygrane 100%; w części walk (Atak 40%, KI 60%, Unik 12%) ktoś pada od jednego ciosu | praktycznie bez zmian |
 | Mob poziom 500 (Członek gildii) | 4 ciosy, wygrana | 1 cios | bez zmian |
-| Boss poziom 500 (Strażnik Lasu) | przegrana | 1–1,5 ciosu, w 80–100% walk pada od pierwszego | bez zmian |
+| Boss poziom 500 (Strażnik Lasu) | przegrana | 1 cios: każdy build zabija go od razu | bez zmian |
 
 ## Pytania do akceptacji
 
@@ -157,6 +180,7 @@ Liczba ciosów postaci do końca walki. Liczona jest tylko krzywa: krzywa tury i
 7. Ogłuszenie z techniki też idzie przez krzywą (szansa 55% spada do 35%). Krwawienie nie. Tak zostawić?
 8. Poza krzywą zostały: **Wchłonięcie** (zabiera statystyki), osłabienie ataku z technik, odporność na ogłuszenie, redukcja szansy krytyka, zamrożenie, garda i redukcja obrażeń technik z formy. Czy któreś mają wejść?
 9. Czy założyć osobne zadania na **siłę mobów i bossów** oraz na **słabość KI**?
+10. W pakiecie **Nameczanin** wygrywa dużo częściej niż inne rasy (64% na poziomie 500). Czy przyjąć to na start, czy wyrównać rasy przed [46b] osobnym zadaniem? Rekomendacja: osobne zadanie przed [46b].
 
 ## Jak to policzone
 
@@ -169,9 +193,9 @@ Liczba ciosów postaci do końca walki. Liczona jest tylko krzywa: krzywa tury i
 
 - Poziomy 100 i 500. Każda z pięciu statystyk to 20 × poziom, dwie główne buildu dostają wagę ×2 (suma bez zmian).
 - Ekwipunek: w PvP przedmioty PvP, w walkach z potworami przedmioty PvM. Na każde miejsce najlepszy przedmiot dla buildu, najwyższa jakość, +10 (PvM: do limitu ulepszeń), 4 zwoje i 3 Zagubione Zwoje na maksimum (gdzie miejsce je przyjmuje), Kula KI z ośmioma mitycznymi energiami +7.
-- **Medale na maksimum, gildia 50 ze wszystkimi budynkami 50 i duch 5 także na poziomie 100.** To postać „dopieszczona”; zwykła postać na 100 poziomie ma raczej dużo mniej.
+- **Medale na maksimum, gildia 50 z budynkami na 50 i duch 5 także na poziomie 100.** To postać „dopieszczona”; zwykła postać na 100 poziomie ma raczej dużo mniej.
 - Umiejętności pasywne: tyle punktów, ile daje poziom (20 na poziomie 100, 100 na 500), z wymaganymi poprzednikami.
-- Techniki: fala uderzeniowa i dwie rasowe na 5. poziomie, do tego forma, dostępne na obu poziomach. Układ zgodny z odnowieniami: najpierw przemiana, potem technika, gdy wolno, inaczej zwykły atak. Postać bez bonusów tylko atakuje.
+- Techniki: fala uderzeniowa i dwie rasowe na 5. poziomie, do tego forma, dostępne na obu poziomach. Formy z pulą bonusów (Pakt Smoka, Ultra Instynkt) mają pulę na maksimum (działa w walkach z potworami, nie w PvP). Budynki gildii 50, „wars” do swojego limitu 5. Układ zgodny z odnowieniami: najpierw przemiana, potem technika, gdy wolno, inaczej zwykły atak. Postać bez bonusów tylko atakuje.
 - Kontrola wrażliwości: przy statystykach 2000 × poziom (poziom 500) obraz jest ten sam: dziś 36% jednym ciosem, po samej krzywej 41%.
 - Przedmioty i zasady wzięte z migracji w repozytorium. **Zawartość poprawiona w kreatorze na serwerze może się różnić.**
 

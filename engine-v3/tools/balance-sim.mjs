@@ -166,6 +166,8 @@ export function skillRanks(buildId,level){
   ranks[next]=(ranks[next]??0)+1;
  }
 }
+// Pula bonusów form finalnych (Pakt Smoka, Ultra Instynkt) rozdana na maksimum; gra liczy ją tylko w walkach z potworami.
+const maxFormPool=Object.fromEntries(definitions.combat_rules.get('form_pool').bonuses.map(b=>[b.id,b.maxLevel]));
 // Stan postaci w kształcie zapytania z player-snapshot. Każda statystyka to 20 × poziom, dwie główne buildu ×2, suma stała.
 export function characterState(buildId,race,level,{statPerLevel=20,pvm=false}={}){
  const build=builds[buildId],full=!!build.priority.length,total=statPerLevel*level*5,weight=key=>build.focus.includes(key)?2:1;
@@ -178,9 +180,9 @@ export function characterState(buildId,race,level,{statPerLevel=20,pvm=false}={}
   worn:equipped,titles:[],medals:full?medals:[],quest_bonuses:null,zenkai:null,streak:null,
   skills:full?skillRanks(buildId,level):null,
   spirit:full?{stats:5,attack:5}:null,
-  guild:full?{level:50,buildings:Object.fromEntries(Object.keys(definitions.combat_rules.get('guild_rules').buildings).map(id=>[id,50])),hq_upgrades:{},hq_buffs:[]}:null,
+  guild:full?{level:50,buildings:Object.fromEntries(Object.entries(definitions.combat_rules.get('guild_rules').buildings).map(([id,b])=>[id,Math.min(50,b.maxLevel)])),hq_upgrades:{},hq_buffs:[]}:null,
   techniques:['fala_uderzeniowa',...full?[...raceTechniques[race],form]:[]].map(technique_id=>({technique_id,level:5})),
-  transformation:pvm&&full?{technique_id:form,level:5,race_id:race,active_until:new Date(8e15),bonuses:null}:null};
+  transformation:pvm&&full?{technique_id:form,level:5,race_id:race,active_until:new Date(8e15),bonuses:maxFormPool}:null};
 }
 
 // Klient bazy z pamięci: odpowiada tylko na zapytania, których używają prawdziwe funkcje ładowania postaci.
@@ -355,7 +357,9 @@ const summary=(name,t)=>`| ${name} | ${(t.rounds/t.fights).toFixed(1)} | ${pct(t
 export const proposal={engine:{turnCurve:.25,fatigue:{from:6,pct:100}},tune:{maxRounds:30}};
 // Poprawki premii na przedmiotach (items): gra liczy z nich postać od nowa.
 const attackKeys=['attackValuePct','critDamage','averageDamagePct','flatAttack','techniqueValuePct','techniqueCritDamage','averageTechniqueDamagePct','techniqueAttack'];
-const reductionKeys=['damageReductionPct','techniqueReductionPct',...['Stats','Strength','Endurance','Speed','Attack','TechniqueAttack'].map(n=>'enemy'+n+'ReductionPct'),...['saiyan','earthling','namekian','frostDemon','majin'].map(r=>'raceReduction_'+r)];
+// Klucze skalowane w wariantach redukcji (baza i zwoje przedmiotów). Koło KI, medale i gildia zostają bez zmian.
+export const reductionKeys=['damageReductionPct','techniqueReductionPct','extraTechniqueReductionPct','techniqueCriticalReductionPct','criticalDamageReduction','weaponReduction','critChanceReduction','techCritChanceReduction','monsterDamageReductionPct','bossDamageReductionPct',
+ ...['Stats','Strength','Speed','Endurance','Intelligence','Ki','Attack','TechniqueAttack'].map(n=>'enemy'+n+'ReductionPct'),...['saiyan','earthling','namekian','frostDemon','majin'].map(r=>'raceReduction_'+r)];
 // Warianty do porównania, wszystkie liczone z krzywą: [nazwa, opcje loadEngines, tune, items].
 export const variants=[
  ['sama krzywa',{},{}],
@@ -371,6 +375,7 @@ export const variants=[
  ['pakiet + KI w technikach 1,25→3',proposal.engine,{...proposal.tune,techniques:{kiAttackFactor:3}}],
  ['pakiet + premie ataku i technik ×1,5',proposal.engine,proposal.tune,scaled(attackKeys,1.5)],
  ['pakiet + wszystkie redukcje ×0,25',proposal.engine,proposal.tune,scaled(reductionKeys,.25)],
+ ['pakiet + wszystkie redukcje ×0,5',proposal.engine,proposal.tune,scaled(reductionKeys,.5)],
  ['bez krzywej tury: zmęczenie, limit 30, premie ataku ×0,5, HP ×3',{fatigue:{from:6,pct:100}},{maxRounds:30,hp:3},scaled(attackKeys,.5)],
  ['bez krzywej tury: zmęczenie, limit 30, premie ataku ×0,25, HP ×5',{fatigue:{from:6,pct:100}},{maxRounds:30,hp:5},scaled(attackKeys,.25)]
 ];
@@ -397,7 +402,7 @@ async function main(seeds){
   const best=(await loadEngines(K,proposal.engine)).after;
   const r=pvpMatrix(best,fighters,{seeds,after:true,tune:proposal.tune});
   const clean=pvpMatrix(best,all.filter(f=>f.buildId==='czyste'),{seeds,after:true,tune:proposal.tune});
-  print('',`### Pakiet, poziom ${level}`,'','| | Średnio rund | Poniżej 5 | Jednym ciosem | Remisy |','|---|---|---|---|---|',summary('buildy z bonusami między sobą',r.total),summary('czyste kontra czyste',clean.total),'',table('Build',r.byBuild,builds),'',matrix(r.versus),'',
+  print('',`### Pakiet, poziom ${level}`,'','| | Średnio rund | Poniżej 5 | Jednym ciosem | Remisy |','|---|---|---|---|---|',summary('buildy z bonusami między sobą',r.total),summary('czyste kontra czyste',clean.total),'',table('Build',r.byBuild,builds),'',table('Rasa',r.byRace,races),'',matrix(r.versus),'',
    '| Para (ten sam build) | Średnio rund | Poniżej 5 | Jednym ciosem | Remisy |','|---|---|---|---|---|',...geared.map(id=>summary(builds[id].name,r.versus[id][id])));
  }
  for(const [level,enemies] of [[100,['armybase:mob:0','kwatera:boss']],[500,['kwatera:mob:0','forestedge:boss']]]){
@@ -406,6 +411,10 @@ async function main(seeds){
    const r=await pveTable(after?engines.after:engines.today,fighters,enemies,{seeds:Math.ceil(seeds/4),after});
    for(const enemyId of enemies)print('',`### PvM poziom ${level}, ${enemyId} (${definitions.enemy.get(enemyId).name}), ${after?'PO ZMIANIE':'DZIŚ'}`,'',table('Build',r[enemyId],builds,'ciosów'));
   }
+ }
+ for(const level of [500,100])for(const id of ['redukcja','wszystko']){
+  const {equipment}=(await loadFighter(id,'saiyan',level)).snapshot;
+  print('',`Sumy redukcji naraz, ${builds[id].name}, poziom ${level}: `+['enemyStatsReductionPct','enemyStrengthReductionPct','damageReductionPct','techniqueReductionPct'].map(k=>k+'='+Math.round(equipment.reduce((n,i)=>n+(Number(i[k])||0),0))).join(', '));
  }
  print('','### Najwyższe sumy na jednej postaci','',JSON.stringify(maxSums()));
 }

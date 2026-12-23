@@ -22,6 +22,12 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-23 — Claude — [46a] Druga poprawka po przeglądzie
+- Gałąź i commit: claude/46a-symulator-balansu-1f6875 (PR 36)
+- Zrobione: pula form rozdana na maksimum (PvM), warianty redukcji skalują wszystkie klucze z przedmiotów, tabele ras dla pakietu, sumy redukcji z prawdziwych buildów, budynki gildii do swojego limitu; scalony Enginev3 (PR 37, migracja 204).
+- Sprawdzone: npm test; pełny przebieg symulatora.
+- Zostało / uwagi dla drugiego: w pakiecie Nameczanin odstaje; raport czeka na akceptację.
+
 ## 2026-12-23 — Claude — [46a] Poprawki symulatora po przeglądzie, raport od nowa
 - Gałąź i commit: claude/46a-symulator-balansu-1f6875 (PR 36)
 - Zrobione: przedmioty PvM w eksporcie i w walkach z potworami, osobna rewizja na zestaw mnożników, krzywa tylko na ogłuszeniu (nie na krwawieniu), 6 bonusów na energię, pełne zwoje, punkty umiejętności według poziomu, układ walki z odnowieniami, „jednym ciosem” po uniku, maxSums przez scaleItem.
@@ -35,6 +41,14 @@ Wzór wpisu:
 - Pliki: engine-v3/tools/balance-{sim,export}.mjs, balance-content.json, balance-sim.test.mjs, docs/raporty/2026-12-23-balans-bonusow.md
 - Sprawdzone: npm test (w tym test symulatora); zrzut danych powtórzony na czystej bazie, identyczny.
 - Zostało / uwagi dla drugiego: [46b] czeka na akceptację raportu. Zmiana w combat/hit/turn/duel/world-attacks w liniach, które symulator podmienia, wywróci test balance-sim — popraw listę `patches`.
+
+## 2026-12-23 — Claude — [47a] Szkatułki i klucze
+- Gałąź i commit: claude/47a-szkatulki-klucze-dc6e79 (z Enginev3), commit z tym wpisem
+- Zrobione: 8 przedmiotów (migracja 204), otwieranie szkatułka+klucz z losowaniem z wag, ukryty drop ze wszystkich mobów i bossów (tylko Precyzyjny Radar ×2), kreator „Szkatułki i klucze”, zaślepki grafik dla [47b].
+- Pliki: engine-v3/{src/content/chest-rules.mjs,src/inventory/usable-items.mjs,src/battle/{world-rewards,group-boss}.mjs,public/chest-form.mjs,migrations/204_chests_and_keys.sql}, assets/items/{szkatulka,klucz}-*.png
+- Sprawdzone: npm test, test/chests-db.integration.mjs, przeglądarka na jednorazowej bazie (kreator, publikacja, drop w Wieży, otwarcie).
+- Zostało / uwagi: szanse startowe do akceptacji właściciela (tabela w PR). [47b]: podmień 8 plików PNG pod tymi samymi nazwami.
+- Po review: migracja 204 (203 zajęta), pełny plecak odmawia otwarcia przed losowaniem, wycofane przedmioty zgłaszane w chest_rules i pomijane w puli.
 
 ## 2026-12-23 — Claude — [b] Wyniesienie techniki na Boską (Whis)
 - Gałąź i commit: claude/boska-ki-b-wyniesienie (PR do Enginev3).
