@@ -145,7 +145,7 @@ export function createTechniquePanel(ctx){
  function requirements(){
   const s=section('Wymagania'),f=working,list=particles();
   s.append(make('p','Poziom 1 daje nagroda questa „Odblokowanie techniki”. Poniżej koszt ulepszeń. Wymagany poziom to liczba albo odrodzenie, np. G200.','muted'));
-  const {wrap,t}=table(['Na poziom','Dostępne','Poziom postaci','Statystyka KI','Złoto',...list.map(p=>p.name)]);
+  const {wrap,t}=table(['Na poziom','Dostępne','Poziom postaci','Statystyka KI','Boska KI','Złoto',...list.map(p=>p.name)]);
   f.upgrades.forEach((u,i)=>{
    const to=i+2,tr=make('tr');tr.append(make('td',String(to)));
    const enabled=document.createElement('input');enabled.type='checkbox';enabled.checked=u.enabled;enabled.setAttribute('aria-label','Ulepszenie na poziom '+to+' dostępne');enabled.onchange=()=>{u.enabled=enabled.checked;touch();};
@@ -153,6 +153,7 @@ export function createTechniquePanel(ctx){
    cell(enabled,'Dostępne');
    cell(input(u.level,v=>u.level=v,{max:10}),'Poziom postaci','level');
    cell(input(u.kiStat,v=>u.kiStat=v,{type:'number',step:'1'}),'Statystyka KI','kiStat');
+   cell(input(u.divineKi,v=>u.divineKi=v,{type:'number',step:'1',placeholder:'0'}),'Boska KI','divineKi');
    cell(input(u.gold,v=>u.gold=v,{type:'number',step:'1'}),'Złoto','gold');
    for(const p of list)cell(input(u.particles[p.id],v=>u.particles[p.id]=v,{type:'number',step:'1',placeholder:'0'}),p.name,'particles');
    t.append(tr);

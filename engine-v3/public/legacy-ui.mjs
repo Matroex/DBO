@@ -154,7 +154,7 @@ const boxStats=[['strength','Siła'],['speed','Szybkość'],['endurance','Wytrzy
 export function boxLines(box){
  const num=v=>Number(v??0).toLocaleString('pl-PL');
  return [box.name+' · '+box.race+' · poziom '+box.level,
-  ...boxStats.map(([key,label])=>label+': '+num(box.stats[key])),
+  ...boxStats.map(([key,label])=>label+': '+num(box.stats[key])),...(box.stats.divineKi?['Boska KI: '+num(box.stats.divineKi)]:[]),
   'Założone przedmioty: '+box.worn.length,'Plecak: '+num(box.bagCells)+' / '+num(box.bagCapacity),
   'Złoto: '+num(box.wallets.gold),'Zeni: '+num(box.wallets.zeni),'Smocze Monety: '+num(box.wallets.dragon_coin),
   'Poziom Kuli: '+(box.orbLevel??'brak'),'Tytuły: '+box.titles].map(t=>'<div>'+esc(t)+'</div>').join('');
