@@ -231,6 +231,7 @@ const worldEditorAssets=new Map([
  ['/hunter-form.mjs',['../public/hunter-form.mjs','text/javascript; charset=utf-8']],
  ['/storage-form.mjs',['../public/storage-form.mjs','text/javascript; charset=utf-8']],
  ['/mark-form.mjs',['../public/mark-form.mjs','text/javascript; charset=utf-8']],
+ ['/chest-form.mjs',['../public/chest-form.mjs','text/javascript; charset=utf-8']],
  ['/shop-rules.mjs',['../src/content/shop-rules.mjs','text/javascript; charset=utf-8']],
  ['/travel-order-form.mjs',['../public/travel-order-form.mjs','text/javascript; charset=utf-8']],
  ['/json-form.mjs',['../public/json-form.mjs','text/javascript; charset=utf-8']],
