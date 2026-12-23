@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-23 — Claude — [42c] Przemiany: definicje 5 ras i włączenie wyglądu
+- Gałąź i commit: claude/42c-definicje-ras, PR do Enginev3 z `[42c]` w tytule
+- Zrobione: migracja 198 dodaje 20 przemian z taska [42] (rasy, 5 poziomów, wymagania, opisy); istniejące identyfikatory pomija. Nowe `formId`: ssj-god, namek-*, buu-*. Wygląd przemian włączony: przyciski pod mapą i panel pod Technikami pokazują tylko posiadane formy i włączają je na serwerze (wcześniej sam wygląd, z localStorage). Forma bez grafiki to zwykła postać, jej ikona w Bonusach to zaślepka.
+- Pliki: engine-v3/migrations/198_race_transformations.sql, public/{world-forms,play}.mjs, engine-atlas.css, src/character/transformations.mjs, test/race-transformations-db.integration.mjs, .github/workflows/engine-v3-db.yml
+- Sprawdzone: `npm test` 857/857, testy bazy przemian i technik, w przeglądarce (jednorazowa baza): włączanie, wygląd SSJ na mapie, SSJ God bez grafiki, wyłączanie.
+- Zostało / uwagi dla drugiego: premie „boskich mocy” SSJ God i „techniki boskiej” SSJ Blue nie istnieją (task o Boskiej KI). Zdobywanie form to [28], formy finalne [43], grafiki [44].
+
 ## 2026-12-23 — Claude — [42a] Przemiany: brakujące efekty i walki gildyjne
 - Gałąź i commit: claude/42a-przemiany-efekty-96b490 (PR do Enginev3)
 - Zrobione: nowe efekty przemian (premie do statystyk i maks. HP, wzmocnienie i podatność na obrażenia, koszt KI na turę do wyczerpania, seria pełnych zwykłych ciosów, dodatkowy atak, powrót do życia, blokada innych form). W walkach gildyjnych mnożnik przemiany z PvM nie działa, także Kaioken. Bez migracji.

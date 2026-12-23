@@ -78,11 +78,6 @@
       "count": 1
     }
   },
-  "public/world-forms.mjs": {
-    "no-empty": {
-      "count": 3
-    }
-  },
   "src/battle/tournament-enrollment.mjs": {
     "no-unused-vars": {
       "count": 1

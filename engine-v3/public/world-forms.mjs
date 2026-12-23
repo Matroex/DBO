@@ -1,7 +1,4 @@
 /* Visual transformations share the original walk cycle and foot position. */
-// Przemiany czekają na odblokowanie w fabule: dopóki to false, nie ma ich pod mapą ani w Technikach,
-// a zapisana wcześniej przemiana nie działa. Cały kod i grafiki zostają; po włączeniu wracają bez zmian.
-export const FORMS_UNLOCKED=false;
 export function createRaceSprites(redraw){
  const images=new Map();
  return race=>{
@@ -15,7 +12,9 @@ export function createRaceSprites(redraw){
   return images.get(body);
  };
 }
-export function createWorldForms(getRace=()=>'saiyan'){
+// Wygląd i przyciski przemian. Serwer jest źródłem prawdy: kliknięcie woła choose(formId, '' = forma podstawowa),
+// a włączoną formę gra podaje przez set(). Forma bez grafiki zostawia zwykłą postać.
+export function createWorldForms(getRace=()=>'saiyan',choose=()=>{}){
  const frostBase={sheet:'body-frost0'};
  const frostForms=['Forma Demona 1','Forma Demona 2','Forma Demona 3','Golden Form','Black Form'].map((name,i)=>({
   id:'frost'+(i+1),name,sheet:'body-frost'+(i+1),ascension:true,frost:true,
@@ -41,17 +40,14 @@ export function createWorldForms(getRace=()=>'saiyan'){
  ];
  const available=()=>getRace()==='ziemianin'?earthForms:getRace()==='demon-mrozu'?demonForms:forms;
  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
- const key = id => 'dboidle_map_form_v1_'+(id||'test');
  const chargeBody=new Image();
  chargeBody.src='/engine-art/forms/body-kaioken.png';
- let owner, active, previous, entered, pending;
+ let owner, active, previous, entered, pending, synced;
+ let unlocked=new Set(), names={}, running='', bar, list;
  function useCharacter(id) {
-  const next=key(id);
-  if(owner===next)return;
-  owner=next;previous=undefined;
-  let saved;try{saved=localStorage.getItem(owner)}catch{}
-  active=FORMS_UNLOCKED?available().find(f=>f.id===saved):undefined;
-  entered=-Infinity;pending=false;
+  if(owner===id)return;
+  owner=id;unlocked=new Set();names={};running='';active=previous=undefined;
+  entered=-Infinity;pending=false;synced=false;
  }
  function select(id){
   const next=available().find(f=>f.id===id);
@@ -59,7 +55,6 @@ export function createWorldForms(getRace=()=>'saiyan'){
   previous=active;
   if(next?.frost&&!previous?.frost){previous=frostBase;sheet(previous);}
   active=next;pending=!!active;
-  try{if(active)localStorage.setItem(owner,active.id);else localStorage.removeItem(owner);}catch{}
  }
  function sheet(form){
   if(form?.sheet&&!form.image){
@@ -68,58 +63,53 @@ export function createWorldForms(getRace=()=>'saiyan'){
   }
   return form?.image;
  }
- function selector(id,canvas,onChange){
+ // Przyciski tylko dla posiadanych form; serwer oddaje już tylko formy rasy postaci.
+ const owned=()=>[...unlocked].map(id=>{const f=available().find(x=>x.id===id);return {id,name:names[id]??f?.name??id,color:f?.color??'#9fb5c8'};});
+ const formButton=form=>{
+  const button=document.createElement('button');button.type='button';button.dataset.form=form.id;
+  button.style.setProperty('--energy',form.color);
+  button.setAttribute('aria-pressed',String(running===form.id));
+  return button;
+ };
+ function selector(id){
   useCharacter(id);
-  if(!FORMS_UNLOCKED){const none=document.createElement('div');none.hidden=true;return none;}
-  const bar=document.createElement('div');
+  bar=document.createElement('div');
   bar.className='dbi-map-form';
   bar.setAttribute('role','group');
   bar.setAttribute('aria-label','Przemiana postaci');
-  const buttons=[];
-  for(const form of [{id:'',name:'Forma podstawowa',color:'#9fb5c8'},...available()]){
-   const button=document.createElement('button');
-   button.type='button';
-   button.textContent=form.name;
-   button.dataset.form=form.id;
-   button.style.setProperty('--energy',form.color);
-   button.setAttribute('aria-pressed',String((active?.id||'')===form.id));
-   button.onclick=()=>{
-    select(form.id);
-    for(const item of buttons)item.setAttribute('aria-pressed',String(item===button));
-    onChange();
-    canvas.focus({preventScroll:true});
-   };
-   buttons.push(button);
-   bar.append(button);
-  }
+  refresh();
   return bar;
  }
  // Panel „Przemiany” pod Technikami, jak w głównej wersji gry.
- const descriptions={potential:'Półprzezroczysta biała aura.',mystic:'Pionowe włosy i błękitne wyładowania.',beast:'Białe włosy i fioletowe wyładowania.',kaioken:'Pulsująca czerwona aura.',ssj:'Złote włosy i świetlista aura.',ssj2:'Najeżone złote włosy i błękitne wyładowania.',ssj3:'Długie złote włosy i rozgałęzione błyskawice.',ssj4:'Czerwone futro, czarna grzywa i ognista aura.',ssjb:'Błękitne włosy i turkusowa fala energii.','ssjb-kaioken':'Błękitną energię otacza druga, czerwona aura.','ultra-instinct':'Srebrne włosy i unoszące się drobiny światła.','ultra-ego':'Ametystowe włosy i wyładowania fioletowej energii.'};
+ const descriptions={potential:'Półprzezroczysta biała aura.',mystic:'Pionowe włosy i błękitne wyładowania.',beast:'Białe włosy i fioletowe wyładowania.',kaioken:'Pulsująca czerwona aura.',ssj:'Złote włosy i świetlista aura.',ssj2:'Najeżone złote włosy i wyładowania.',ssj3:'Długie włosy i silne wyładowania.'};
  function panel(host,id){
   useCharacter(id);
-  if(!FORMS_UNLOCKED)return null;
-  const section=document.createElement('section');section.className='dbi-forms';
-  const heading=document.createElement('h3');heading.textContent='Przemiany';
-  const list=document.createElement('div');list.className='dbi-form-list';
-  section.append(heading,list);
-  for(const f of available()){
-   const button=document.createElement('button');button.type='button';
-   button.style.setProperty('--energy',f.color);
-   const portrait=document.createElement('img'),text=document.createElement('span'),name=document.createElement('b'),small=document.createElement('small'),state=document.createElement('em');
-   portrait.className='dbi-form-portrait';
-   portrait.src='/engine-art/techniques/form-'+f.id+'.jpg';portrait.alt='';
-   name.textContent=f.name;small.textContent=descriptions[f.id]??'';text.append(name,small);
-   button.append(portrait,text,state);button.dataset.form=f.id;
-   button.onclick=()=>{select(active===f?'':f.id);refresh();};
-   list.append(button);
+  list=document.createElement('section');list.className='dbi-forms';
+  host.append(list);refresh();
+  return list;
+ }
+ function refresh(){
+  const forms=owned();
+  if(bar){
+   bar.hidden=!forms.length;
+   bar.replaceChildren(...[{id:'',name:'Forma podstawowa',color:'#9fb5c8'},...forms].map(form=>{
+    const button=formButton(form);button.textContent=form.name;button.onclick=()=>choose(form.id);return button;
+   }));
   }
-  function refresh(){for(const b of list.querySelectorAll('button')){
-   const on=active?.id===b.dataset.form;b.setAttribute('aria-pressed',String(on));
-   b.lastElementChild.textContent=on?'Cofnij przemianę':'Przemień się';
-  }}
-  refresh();host.append(section);
-  return section;
+  if(!list)return;
+  list.hidden=!forms.length;
+  const heading=document.createElement('h3');heading.textContent='Przemiany';
+  const rows=document.createElement('div');rows.className='dbi-form-list';
+  rows.append(...forms.map(f=>{
+   const button=formButton(f),portrait=document.createElement('img'),text=document.createElement('span'),name=document.createElement('b'),small=document.createElement('small'),state=document.createElement('em');
+   portrait.className='dbi-form-portrait';portrait.alt='';portrait.onerror=()=>{portrait.style.visibility='hidden';};
+   portrait.src='/engine-art/techniques/form-'+f.id+'.jpg';
+   name.textContent=f.name;small.textContent=descriptions[f.id]??'';text.append(name,small);
+   state.textContent=running===f.id?'Cofnij przemianę':'Przemień się';
+   button.append(portrait,text,state);button.onclick=()=>choose(running===f.id?'':f.id);
+   return button;
+  }));
+  list.replaceChildren(heading,rows);
  }
  // A short gather, enclosing energy shell, reveal, then a smaller walking aura.
  function flame(ctx, color, width, height, time, strength, compact=false){
@@ -310,19 +300,19 @@ export function createWorldForms(getRace=()=>'saiyan'){
   if(active.id==='ssj3'){ctx.moveTo(-20*side,-19);ctx.lineTo(-27*side,-16);ctx.lineTo(-24*side,-12)}
   ctx.strokeStyle=active.ascension?active.color:'#69adff';ctx.lineWidth=2.8;ctx.stroke();ctx.strokeStyle='#efffff';ctx.lineWidth=1;ctx.stroke();ctx.restore();
  }
- // Przemiany odblokowuje się technikami pasywnymi; gra podaje tu listę formId, które postać ma.
- let unlocked=new Set();
- function setUnlocked(id,ids){
-  useCharacter(id);unlocked=new Set(ids);
-  let saved;try{saved=localStorage.getItem(owner)}catch{}
-  if(active&&(!unlocked.has(active.id)||!available().includes(active))){previous=active;active=undefined;}
-  else if(!active&&unlocked.has(saved)){active=available().find(f=>f.id===saved);entered=-Infinity;pending=false;}
+ // Przemiany odblokowuje się technikami pasywnymi; gra podaje tu formId posiadanych form i ich nazwy.
+ function setUnlocked(id,ids,labels={}){
+  useCharacter(id);unlocked=new Set(ids);names=labels;
+  if(!unlocked.has(running)){running='';select('');}
+  refresh();
  }
- function toggle(id){
-  if(!unlocked.has(id))return '';
-  select(active?.id===id?'':id);return active?.id??'';
+ // Włączona forma według serwera; '' wyłącza. Stan zastany po wejściu do gry nie odtwarza animacji.
+ function set(id){
+  if(id&&!unlocked.has(id))return;
+  const changed=running!==(id||'');
+  running=id||'';select(running);
+  if(!synced){synced=true;entered=-Infinity;pending=false;}
+  if(changed)refresh();
  }
- // set: serwer jest źródłem prawdy o włączonej przemianie (Kaioken); '' wyłącza.
- function set(id){if(!id||unlocked.has(id))select(id||'');}
- return {selector,panel,draw,active:()=>Boolean(active),activeId:()=>active?.id??'',setUnlocked,toggle,set};
+ return {selector,panel,draw,active:()=>Boolean(active),activeId:()=>active?.id??'',setUnlocked,set};
 }

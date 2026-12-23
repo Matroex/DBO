@@ -179,7 +179,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   assert.match(await page.locator('#worldRegistryPlayers').textContent(),/\(Ty\)/);
   assert.equal(await page.locator('#worldEncounterPanel').isVisible(),false,'The mob list belongs at the encounter site');
   assert.equal(await page.locator('#worldPreparation').isVisible(),false);
-  // Przemiany są ukryte do czasu odblokowania w fabule (FORMS_UNLOCKED w world-forms.mjs).
+  // Bez posiadanej przemiany nie ma przycisków pod mapą.
   assert.equal(await page.getByRole('group',{name:'Przemiana postaci'}).count(),0);
   await page.locator('#worldInteraction').waitFor({state:'visible'});
   const movePath='**/world-position/move';

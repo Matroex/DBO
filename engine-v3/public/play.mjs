@@ -46,7 +46,7 @@ import {initPowerTower} from '/power-tower-panel.mjs';
 import {remainingSeconds,formatRemaining,activityRefreshDue,battleRefreshDue,battleRefreshPlan,applyBattlePlayer,mergeRefreshedCombat} from '/activity-clock.mjs';
 const tabStorage=(()=>{try{return sessionStorage;}catch{return null;}})(),characterKey='dboidle_character';
 const api=createPlayerApi({storage:tabStorage}),$=id=>document.getElementById(id);
-const worldForms=createWorldForms(()=>view?.profile?.race_id);
+const worldForms=createWorldForms(()=>view?.profile?.race_id,formId=>chooseForm(formId));
 let worldFormsOwner=null;
 for(const control of ['movementPad','worldPortalControls'])$('worldMapControls').append($(control));
 const labels={strength:'Siła',speed:'Szybkość',endurance:'Wytrzymałość',intelligence:'Inteligencja',ki:'KI',gold:'Złoto',zeni:'Zeni',dragon_coin:'Smocze monety'};
@@ -104,9 +104,9 @@ const boxId='skrzynia-postaci';
 // Po spakowaniu i otwarciu zmienia się też lista postaci, więc odświeżamy wybór razem z plecakiem.
 const characterBox=initCharacterBox({api,characterId:id,onDone:async(inventory,message)=>{await run(roster,true);await inventoryAction(async()=>inventory,()=>message);}});
 const useBox=row=>void(row.box?characterBox.open(row):characterBox.pack(row));
-// Szybkie użycie (przy ścieżce, nad stroną): chmurka otwiera podróż, Kaioken i najwyższe SSJ włączają przemianę. Ukryte do odblokowania.
+// Szybkie użycie (przy ścieżce, nad stroną): chmurka otwiera podróż, Kaioken i najwyższe SSJ włączają przemianę. Widoczne po odblokowaniu.
 // Grafiki: assets/ui/quick-slots/chmurka.png, kaioken.png, ssj.png (do czasu ich dodania kwadrat pokazuje literę).
-const ssjOrder=['ssj','ssj2','ssj3','ssj4','ssjb'];
+const ssjOrder=['ssj','ssj2','ssj3','ssj4','ssj-god','ssjb'];
 const quickSlotInfo={travel:{title:'Szybka podróż',line:'Otwiera podróż Magiczną Chmurką.',art:'ui/quick-slots/chmurka.png',glyph:'☁'},kaioken:{title:'Kaioken',line:'Włącza lub wyłącza przemianę.',art:'ui/quick-slots/kaioken.png',glyph:'K'},ssj:{title:'Super Saiyan',line:'Włącza lub wyłącza najwyższą odblokowaną przemianę SSJ.',art:'ui/quick-slots/ssj.png',glyph:'S'}};
 // Cząsteczki (Zenkai…): liczniki postaci; na pulpicie i w technikach widać te, które kreator oznaczył jako widoczne.
 let particleState={character:null,at:0,list:[]};
@@ -117,7 +117,7 @@ async function refreshParticles(force=false){
  particleState={...particleState,character,at:Date.now()};
  try{const {particles}=await api.particles(character);if(character!==id())return;particleState={character,at:Date.now(),list:particles};if(view)renderCharacterPanels();}catch{}
 }
-let quickState={character:null,at:0,travel:false,forms:[]};
+let quickState={character:null,at:0,travel:false,forms:[],running:''};
 async function refreshQuickSlots(force=false){
  const character=id();
  if(!character||!api.authenticated()){$('quickSlots').hidden=true;return;}
@@ -127,13 +127,18 @@ async function refreshQuickSlots(force=false){
   const [travel,known]=await Promise.all([api.travel(character),api.techniques(character)]);
   if(character!==id())return;
   const tfs=known.transformations??[];
-  quickState={character,at:Date.now(),travel:!!travel.unlocked,forms:tfs.map(t=>t.formId),techByForm:Object.fromEntries(tfs.map(t=>[t.formId,t.id]))};
-  worldForms.setUnlocked(character,quickState.forms);
-  // Kaioken włączony na serwerze (PvM) steruje wyglądem; SSJ pozostaje wyborem lokalnym.
-  const running=tfs.find(t=>t.active);
-  if(running)worldForms.set(running.formId);else if(worldForms.activeId()==='kaioken'||worldForms.activeId().startsWith('frost')||['potential','mystic','beast'].includes(worldForms.activeId()))worldForms.set('');
+  const running=tfs.find(t=>t.active)?.formId??'';
+  quickState={character,at:Date.now(),travel:!!travel.unlocked,forms:tfs.map(t=>t.formId),running,techByForm:Object.fromEntries(tfs.map(t=>[t.formId,t.id]))};
+  worldForms.setUnlocked(character,quickState.forms,Object.fromEntries(tfs.map(t=>[t.formId,t.name])));
+  worldForms.set(running);
   renderQuickSlots();
  }catch{}
+}
+// '' albo włączona forma wyłącza przemianę, inna ją włącza; wygląd i przyciski biorą stan z serwera.
+function chooseForm(formId){
+ const running=quickState.running,techniqueId=quickState.techByForm?.[formId||running];
+ if(!techniqueId||busy)return;
+ void run(async()=>{await api.setTransformation(id(),techniqueId,!formId||formId===running?'deactivate':'activate');await refreshQuickSlots(true);if(currentPage==='techniques')await loadCombatAndTechniques();if(currentPage==='world')renderWorldOverview();},true);
 }
 function renderQuickSlots(){
  const host=$('quickSlots'),owned=new Set(quickState.forms),topSsj=[...ssjOrder].reverse().find(f=>owned.has(f));
@@ -142,20 +147,14 @@ function renderQuickSlots(){
  host.replaceChildren(...slots.map(key=>{
   const info=quickSlotInfo[key],button=document.createElement('button');button.type='button';button.className='quick-slot';button.dataset.slot=key;
   button.setAttribute('aria-label',info.title);
-  const activeForm=worldForms.activeId(),on=key==='kaioken'?activeForm==='kaioken':key==='ssj'?ssjOrder.includes(activeForm):false;
+  const activeForm=quickState.running,on=key==='kaioken'?activeForm==='kaioken':key==='ssj'?ssjOrder.includes(activeForm):false;
   button.setAttribute('aria-pressed',String(on));
   const glyph=document.createElement('span');glyph.textContent=info.glyph;button.append(glyph);
   const img=document.createElement('img');img.alt='';img.src='/engine-art/'+info.art;img.onload=()=>glyph.remove();img.onerror=()=>img.remove();button.append(img);
   gameTip(button,info.title,info.line);
   button.onclick=()=>{
    if(key==='travel'){showPage('fast-travel','Szybka podróż');if(currentPage==='fast-travel')travelPanel.show();return;}
-   if(key==='kaioken'){
-    const techniqueId=quickState.techByForm?.kaioken;if(!techniqueId||busy)return;
-    void run(async()=>{await api.setTransformation(id(),techniqueId,worldForms.activeId()==='kaioken'?'deactivate':'activate');await refreshQuickSlots(true);if(currentPage==='techniques')await loadCombatAndTechniques();},true);
-    return;
-   }
-   else worldForms.toggle(ssjOrder.includes(activeForm)?activeForm:topSsj);
-   renderQuickSlots();if(currentPage==='world')renderWorldOverview();
+   chooseForm(key==='kaioken'?'kaioken':ssjOrder.includes(activeForm)?activeForm:topSsj);
   };
   return button;
  }));
@@ -1629,7 +1628,10 @@ function paintBonuses(){
   if(!active.length)bonusGrid.textContent='Brak aktywnych bonusów czasowych.';
   for(const effect of active){
    const tile=document.createElement('div'),image=new Image(44,44),time=document.createElement('time');
-   image.src=effect.image;image.alt='';
+   image.alt='';
+   // Forma bez grafiki: zaślepka zamiast zepsutej ikony.
+   image.onerror=()=>image.replaceWith(Object.assign(document.createElement('span'),{className:'tech-placeholder',textContent:'✦'}));
+   image.src=effect.image;
    time.dateTime=new Date(effect.expiresAt).toISOString();
    const description=effect.label+' +'+displayNumber(effect.value)+'%';
    tile.tabIndex=0;tile.setAttribute('aria-label',effect.name+' · '+description);
@@ -2843,7 +2845,7 @@ function renderWorld(){
  if(id()&&worldFormsOwner!==id()){
   selectedEncounterSlots.clear();
   worldFormsOwner=id();
-  $('worldForms').replaceChildren(worldForms.selector(id(),$('worldOverview'),renderWorldOverview));
+  $('worldForms').replaceChildren(worldForms.selector(id()));
  }
  $('worldRegionTitle').textContent=w?.map?.name??'Mapa świata';
  // Jak w main (world.js): pozycja w kratkach, breadcrumb z nazwą lokacji i podpowiedź zależna od mapy.
