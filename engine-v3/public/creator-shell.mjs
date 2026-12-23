@@ -34,7 +34,7 @@ const sections=[
   ['Wieża Mocy','coreRulesPanel','power_tower','🗼','Piętra, bossowie, drop i nagrody za progi'],
   ['Techniki walki','techniquePanel',null,'💥','Ataki specjalne i ich ulepszenia'],
   ['Medale','medalPanel',null,'🏅','20 medali: licznik, bonus i 5 stopni'],
-  ['Cząsteczki','particlePanel',null,'✨','Nazwy, grafiki i widoczność cząsteczek'],
+  ['Cząsteczki','particlePanel',null,'✨','Nazwy, grafiki i szansa dropu cząsteczek'],
   ['Parametry gry','coreRulesPanel',null,'📊','Wzory, limity, ceny i nagrody (wybierz z listy)'],
   ['Poziomy kowalstwa','smithRulesPanel',null,'📈','Ile doświadczenia daje kowalowi każda próba'],
   ['Limit bossów','bossDailyPanel',null,'⏳','Ile razy dziennie można walczyć z bossem']
