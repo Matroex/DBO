@@ -60,6 +60,18 @@ function moderationDialog(api,changed){
  return {dialog,open,setLimited};
 }
 
+// Wynik licznika z serwera. „sent” to kopia ID z chwili zapytania.
+export function applyUnread(seen,unread,sent,{inGuild,channels}){
+ if(!inGuild)unread.delete('guild');
+ for(const [key,counted] of Object.entries(channels)){
+  // Kanał otwarty w międzyczasie zostaje wyzerowany.
+  if(seen.get(key)!==sent.get(key))continue;
+  // Pierwsze wejście: serwer podaje punkt startu.
+  if(!seen.has(key))seen.set(key,Number(counted.seen));
+  unread.set(key,counted.unread);
+ }
+}
+
 export function initChat(api,characterId){
  let channel='general',shownFor='',loadedAt=0,loading=false,version=0,last='',enabled=true;
  // Nieprzeczytane od zalogowania: ostatnio widziane ID na kanał i licznik nowszych cudzych wiadomości.
@@ -80,16 +92,10 @@ export function initChat(api,characterId){
   const character=characterId();if(!character||counting||!enabled)return;
   counting=true;countedAt=Date.now();
   try{
-   // Kopia wysłanych ID: odpowiedź nie może przywrócić licznika kanału otwartego w międzyczasie.
    const map=seen,sent=new Map(seen);
    const data=await api.chatUnread(character,Object.fromEntries(sent));
    if(character!==characterId()||map!==seen||!enabled)return;
-   if(!data.inGuild)unread.delete('guild');
-   for(const [key,counted] of Object.entries(data.channels)){
-    if(seen.get(key)!==sent.get(key))continue;
-    if(!seen.has(key))seen.set(key,Number(counted.seen));
-    unread.set(key,counted.unread);
-   }
+   applyUnread(seen,unread,sent,data);
    drawUnread();
   }catch{/* licznik poczeka na następną próbę */}
   finally{counting=false;}

@@ -11,12 +11,15 @@ export function chatText(value){
 }
 // Liczby nowszych cudzych wiadomości (najwyżej 100 na kanał). Kanał bez „since”: licznik 0 i punkt startu w „seen”.
 async function unreadCounts(pool,characterId,guildId,since){
+ // Po zmianie gildii klient przysyła stare ID, więc wiadomości sprzed dołączenia odcina data.
+ const joined=' AND created_at>=(SELECT joined_at FROM guild_members WHERE character_id=$3)';
  const channels={};
  for(const channel of channelNames){
   if(channel==='guild'&&!guildId)continue;
-  // Osobne warunki, żeby każde zapytanie szło po swoim częściowym indeksie.
+  // Warunki pasują do częściowych indeksów, ale planer może wybrać klucz główny: przy planie ogólnym
+  // cichy kanał czyta wtedy całą tabelę (ok. 40 ms na 500 tys. wierszy).
   const where=channel==='guild'?'guild_id=$1':'guild_id IS NULL AND channel=$1';
-  const {rows:[row]}=await pool.query('SELECT CASE WHEN $2::bigint IS NULL THEN 0 ELSE (SELECT count(*)::int FROM (SELECT 1 FROM chat_messages WHERE '+where+' AND id>$2 AND character_id<>$3 LIMIT 100) newer) END AS unread,COALESCE($2::bigint,(SELECT max(id) FROM chat_messages WHERE '+where+'),0)::text AS seen',[channel==='guild'?guildId:channel,since.get(channel),characterId]);
+  const {rows:[row]}=await pool.query('SELECT CASE WHEN $2::bigint IS NULL THEN 0 ELSE (SELECT count(*)::int FROM (SELECT 1 FROM chat_messages WHERE '+where+' AND id>$2 AND character_id<>$3'+(channel==='guild'?joined:'')+' LIMIT 100) newer) END AS unread,COALESCE($2::bigint,(SELECT max(id) FROM chat_messages WHERE '+where+'),0)::text AS seen',[channel==='guild'?guildId:channel,since.get(channel),characterId]);
   channels[channel]=row;
  }
  return channels;

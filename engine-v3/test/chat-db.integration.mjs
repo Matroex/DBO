@@ -129,6 +129,12 @@ test('unread counts: only others, capped, own guild only, owner and id checks',a
   assert.equal(alone.inGuild,false);assert.equal(alone.channels.guild,undefined);
   assert.deepEqual(Object.keys(alone.channels),['general','trade','help']);
 
+  // Po wejściu do gildii ze starym ID liczą się tylko wiadomości od dołączenia.
+  await pool.query('INSERT INTO guild_members(character_id,guild_id) VALUES($1,$2)',[sam.hero.id,ours]);
+  assert.equal((await unread(sam,'?guild='+start)).channels.guild.unread,0);
+  await write(piotr,2);
+  assert.equal((await unread(sam,'?guild='+start)).channels.guild.unread,2);
+
   assert.equal((await unread(sam,'',ola.hero)).status,404);
   for(const bad of ['?general=abc','?general=-1','?trade=','?guild=1.5','?help='+'9'.repeat(19)])assert.equal((await unread(ola,bad)).status,400,bad);
   assert.equal((await unread(ola,'',ola.hero,'POST')).status,405);
