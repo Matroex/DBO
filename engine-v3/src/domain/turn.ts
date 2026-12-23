@@ -169,11 +169,13 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  const events:TurnEvent[]=[];
  const roll=(pct:number)=>{const p=Math.min(100,Math.max(0,pct));if(p===0)return false;const n=random();if(!Number.isFinite(n)||n<0||n>=1)throw Error('Invalid random sample');return n*100<p;};
  // [43b] Boskie ataki (aktywna boska forma) przechodzą przez blokadę nieboskich ataków.
- const blocked=()=>!!passiveOf(d)?.blockNonDivine&&!passiveOf(a,true)?.divine;
+ const blocked=(divine:unknown)=>!!passiveOf(d)?.blockNonDivine&&!divine;
  // Koniec formy: jeden atak z obrażeń zebranych podczas niej.
  const releaseForm=()=>{
+  // Przeciwnik, który właśnie wstał, nie dostaje oddanych obrażeń w tej turze: zostają na później.
+  if(d.revived&&!target.revived)return;
   const stored=a.formDamage??0,pct=a.buffEffects?.endRelease?.pct??0;a.formDamage=undefined;
-  if(stored>0&&pct>0&&a.hp>0&&d.hp>0)events.push({kind:'technique',counter:true,damage:blocked()||mode==='pvp'&&(d.protectedUntil??0)>=round?0:hurt(d,stored*pct/100)});
+  if(stored>0&&pct>0&&a.hp>0&&d.hp>0)events.push({kind:'technique',counter:true,damage:blocked(a.passive?.divine??a.buffEffects?.divine)||mode==='pvp'&&(d.protectedUntil??0)>=round?0:hurt(d,stored*pct/100)});
  };
  const finish=()=>{
   if(!a.buffTurns)releaseForm();
@@ -195,7 +197,7 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  const mine=passiveOf(a);
  a.absorbed=tickAbsorbed(a.absorbed);
  const released=beginTurn(a,events);
- if(released>0){events.push({kind:'technique',counter:true,damage:blocked()||mode==='pvp'&&(d.protectedUntil??0)>=round?0:hurt(d,released)});if(d.hp<=0)return finish();}
+ if(released>0){events.push({kind:'technique',counter:true,damage:blocked(mine?.divine)||mode==='pvp'&&(d.protectedUntil??0)>=round?0:hurt(d,released)});if(d.hp<=0)return finish();}
  if(a.charge)a.charge={...a.charge,turns:a.charge.turns-1};
  if(a.stunTurns>0){a.stunTurns--;events.push({kind:'stunned'});return finish();}
  const weakened=a.weaken&&a.weaken.turns>0?a.weaken.pct:0;a.weaken=tick(a.weaken);
@@ -271,7 +273,7 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
   if((d.protectedUntil??0)<round&&roll(d.angelDodgePct??0))d.protectedUntil=round+1;
   if((d.protectedUntil??0)>=round){events.push({kind:'angelDodge'});continue;}
  }
- if(blocked()){events.push({kind:'blocked'});continue;}
+ if(blocked(mine?.divine)){events.push({kind:'blocked'});continue;}
  const evadePct=sure?0:Math.max(d.evade&&d.evade.turns>0?d.evade.pct:0,theirs?.dodge?.chancePct??0);
  // Seria: każdy cios chybia osobno. Salwa Działa KI i pojedynczy cios: jeden rzut na atak.
  const perHit=!volley&&!support&&factors.length>1;

@@ -22,6 +22,12 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-23 — Claude — [43b] Poprawki po review PR 28
+- Gałąź i commit: claude/43b-formy-finalne (PR 28), niezmergowane
+- Zrobione: boskość działa tylko przy aktywnej formie (także w ostatniej turze); druga forma SSB i powrót SSJ Blue są wykluczane według opublikowanej treści, także ze starego questa; oddane obrażenia nie dobijają przeciwnika w turze, w której wstał (wracają później); wyboru SSB nie wymaga się od postaci, która i tak nic nie dostanie; testy form w CI idą po kolei.
+- Sprawdzone: `npm test` 866/866, testy bazy form (2/2) i główna grupa CI (44/44).
+- Do decyzji właściciela: forma SSB zastępuje SSJ Blue i postać traci przy tym poziom SSJ Blue (nowa forma startuje od 1). Zostawione jak w zadaniu.
+
 ## 2026-12-23 — Claude — [43b] Formy finalne: 8 form i działanie w PvP
 - Gałąź i commit: claude/43b-formy-finalne, PR do Enginev3 z `[43b]` w tytule
 - Zrobione: migracja 200 dodaje 8 form (brakujące; `ssjb-perfect`, `namek-pakt-smoka`, `buu-ssj` to nowe wyglądy). Nowe efekty PvP: blokada nieboskich ataków, premia rosnąca z turą, oddanie obrażeń na koniec formy (2 ciosy SSB Kaioken to istniejąca „seria zwykłych ataków” 100%, 2 ciosy). Boskość to cecha wyglądu w `transformations.mjs` (SSJ God, SSJ Blue, obie formy SSB, Ultra Instynkt). Nowe pole przemiany `replaces` (w Kreatorze): gracz ma najwyżej jedną z form zastępujących tę samą, zastąpiona znika, a w układzie walki wchodzi nowa; quest z dwiema takimi nagrodami wymaga wyboru (`choice` w odbiorze etapu). Karta formy bez ulepszeń nie pokazuje poziomu i „Ulepsz”, a forma z pulą i ulepszeniami ma przycisk.

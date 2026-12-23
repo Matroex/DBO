@@ -128,7 +128,8 @@ export async function unlockQuestTechnique(c,{characterId,revisionId,techniqueId
   if(!raceAllowed(technique,hero?.race_id))return {techniqueId,unlocked:false};
  }
  // Forma zastąpiona nie wraca, a druga z pary zastępującej tę samą formę jest wykluczona.
- const {rows:[excluded]}=await c.query("SELECT 1 FROM character_techniques t JOIN content_definitions d ON d.revision_id=$2 AND d.kind='technique' AND d.definition_id=t.technique_id WHERE t.character_id=$1 AND t.technique_id<>$3 AND (d.data->>'replaces'=$3 OR d.data->>'replaces'=$4)",[characterId,revisionId,techniqueId,technique.replaces??null]);
+ // Według opublikowanej treści: rewizja starego questa może nie znać nowych form.
+ const {rows:[excluded]}=await c.query("SELECT 1 FROM character_techniques t JOIN content_definitions d ON d.kind='technique' AND d.definition_id=t.technique_id JOIN content_revisions r ON r.id=d.revision_id AND r.status='published' WHERE t.character_id=$1 AND t.technique_id<>$2 AND (d.data->>'replaces'=$2 OR d.data->>'replaces'=$3)",[characterId,techniqueId,technique.replaces??null]);
  if(excluded)return {techniqueId,unlocked:false};
  const result=await c.query('INSERT INTO character_techniques(character_id,technique_id,level) VALUES($1,$2,1) ON CONFLICT(character_id,technique_id) DO NOTHING',[characterId,techniqueId]);
  if(result.rowCount===1&&technique.replaces){

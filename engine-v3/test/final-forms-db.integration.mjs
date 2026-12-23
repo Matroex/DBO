@@ -43,7 +43,7 @@ test('[43b] 8 form, wybór SSB w nagrodzie questa i zastąpienie SSJ Blue',async
   assert.deepEqual(after.raw,{...raw,beast:edited});
 
   const {rows:[account]}=await c.query("INSERT INTO accounts(login,password_hash) VALUES($1,'test') RETURNING id",['ff_'+Date.now()]);
-  const hero=async slot=>(await c.query("INSERT INTO characters(account_id,name,race_id,slot,level,experience,creation_revision_id) VALUES($1,$2,'saiyan',$3,10,0,$4) RETURNING id",[account.id,'Ff'+slot+' '+Date.now().toString(36).slice(-6),slot,after.revisionId])).rows[0].id;
+  const hero=async(slot,race='saiyan')=>(await c.query("INSERT INTO characters(account_id,name,race_id,slot,level,experience,creation_revision_id) VALUES($1,$2,$3,$4,10,0,$5) RETURNING id",[account.id,'Ff'+slot+' '+Date.now().toString(36).slice(-6),race,slot,after.revisionId])).rows[0].id;
   const unlock=async(id,techniqueId)=>(await unlockQuestTechnique(c,{characterId:id,revisionId:after.revisionId,techniqueId,amount:1})).unlocked;
   const owned=async id=>(await loadOwnedTechniques(c,id,after.revisionId,{transformations:true})).map(x=>x.id).sort();
 
@@ -66,14 +66,34 @@ test('[43b] 8 form, wybór SSB w nagrodzie questa i zastąpienie SSJ Blue',async
   await c.query('SET LOCAL session_replication_role=replica');
   await c.query("INSERT INTO content_definitions(revision_id,kind,definition_id,data) VALUES($1,'quest','ff-quest',$2::jsonb)",[after.revisionId,JSON.stringify(quest)]);
   await c.query('SET LOCAL session_replication_role=origin');
-  await c.query("INSERT INTO character_world_location(character_id,map_id,position_x,position_y,position_at) VALUES($1,'laguna',164,228,now()) ON CONFLICT(character_id) DO UPDATE SET map_id='laguna',position_x=164,position_y=228,position_at=now()",[second]);
-  await c.query('INSERT INTO character_quest_progress(character_id,quest_id,revision_id) VALUES($1,$2,$3)',[second,'ff-quest',after.revisionId]);
+  const startQuest=async id=>{
+   await c.query("INSERT INTO character_world_location(character_id,map_id,position_x,position_y,position_at) VALUES($1,'laguna',164,228,now()) ON CONFLICT(character_id) DO UPDATE SET map_id='laguna',position_x=164,position_y=228,position_at=now()",[id]);
+   await c.query('INSERT INTO character_quest_progress(character_id,quest_id,revision_id) VALUES($1,$2,$3)',[id,'ff-quest',after.revisionId]);
+  };
+  await startQuest(second);
   // Usługa dostaje to samo połączenie; jej BEGIN/COMMIT zamieniamy na punkty zapisu.
   const nested={connect:async()=>({release(){},query:(sql,args)=>c.query(sql==='BEGIN'?'SAVEPOINT q':sql==='COMMIT'?'RELEASE SAVEPOINT q':sql==='ROLLBACK'?'ROLLBACK TO SAVEPOINT q':sql,args)})};
   const service=new QuestService(nested);
   await assert.rejects(service.claim(account.id,second,'ff-quest',0),/quest_choice_required/);
   await assert.rejects(service.claim(account.id,second,'ff-quest',0,null,'ssj'),/quest_choice_required/);
   await service.claim(account.id,second,'ff-quest',0,null,'ssjb-kaioken');
+  assert.deepEqual(await owned(second),['ssjb-kaioken']);
+
+  // Kto i tak nic nie dostanie, odbiera etap bez wyboru: ma już jedną z form albo jest innej rasy.
+  const offered=async id=>(await service.catalog(account.id,id)).find(q=>q.id==='ff-quest').rewards.map(x=>x.replaces);
+  await startQuest(first);
+  assert.deepEqual(await offered(first),[undefined,undefined]);
+  await service.claim(account.id,first,'ff-quest',0);
+  assert.deepEqual(await owned(first),['ssjb-perfect']);
+  const other=await hero(2,'majin');
+  await startQuest(other);
+  await service.claim(account.id,other,'ff-quest',0);
+  assert.deepEqual(await owned(other),[]);
+
+  // Stary quest przypięty do rewizji bez ssjb-*: nie oddaje SSJ Blue temu, kto ma już formę SSB.
+  const {rows:[old]}=await c.query("INSERT INTO content_revisions(schema_version) VALUES(1) RETURNING id");
+  await c.query("INSERT INTO content_definitions(revision_id,kind,definition_id,data) VALUES($1,'technique','ssjb',$2::jsonb)",[old.id,JSON.stringify(after.raw.ssjb)]);
+  assert.equal((await unlockQuestTechnique(c,{characterId:second,revisionId:old.id,techniqueId:'ssjb',amount:1})).unlocked,false);
   assert.deepEqual(await owned(second),['ssjb-kaioken']);
  }finally{await c.query('ROLLBACK');c.release();await pool.end();}
 });

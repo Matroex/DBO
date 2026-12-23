@@ -79,3 +79,23 @@ test('kreator: nowe efekty i „zastępuje przemianę” zapisują się i mają 
  assert.throws(()=>validateTechniqueDefinition(def('ssjb',{replaces:'x'}),'x'),/invalid_technique_definition/);
  assert.deepEqual(describeEffects(level.effects),['Blokada nieboskich ataków','Premia rosnąca z każdą turą: 3%','Oddanie obrażeń na koniec formy: 100%']);
 });
+
+test('po wygaśnięciu boskiej formy atak jest blokowany',()=>{
+ let [divine]=activate({divine:{}},{durationTurns:1});
+ const [perfect]=activate({blockNonDivine:{},divine:{}});
+ const last=turn(divine,perfect,normal,2);
+ assert.deepEqual(hits(last),[100],'w ostatniej turze formy jeszcze przechodzi');
+ const after=turn(last.actor,last.target,normal,3);
+ assert.deepEqual([hits(after),after.events.some(e=>e.kind==='blocked')],[[],true]);
+});
+
+test('oddane obrażenia nie dobijają przeciwnika w turze, w której wstał; wracają później',()=>{
+ let [ego]=activate({endRelease:{pct:100}},{durationTurns:1});
+ let [buu]=activate({revive:{pct:50}});
+ ego={...ego,formDamage:6e5};buu={...buu,hp:50};
+ const x=turn(ego,buu,normal,2);
+ assert.deepEqual([hits(x),x.target.hp,x.actor.formDamage],[[50],5e5,6e5]);
+ const y=turn(x.actor,x.target,normal,3);
+ assert.deepEqual(hits(y),[100,5e5-100]);
+ assert.equal(y.actor.formDamage,undefined);
+});
