@@ -9,9 +9,13 @@ test('legacy competitive defaults and configurable fame transfer',()=>{
  assert.equal(competitiveReferenceIssues(d,new Map()).length,12);
 });
 test('invalid economic and admission parameters are rejected',()=>{
- for(const mutate of [d=>d.arena.refreshLimit=101,d=>d.arena.fameBand=0,d=>d.arena.cooldownMinutes=-1,d=>d.tournament.fee=-1,d=>delete d.tournament.categories['1-20'],d=>d.tournament.categories['1-20'].premium=1.5]){
+ for(const mutate of [d=>d.arena.refreshLimit=101,d=>d.arena.fameBand=0,d=>d.arena.cooldownMinutes=-1,d=>d.tournament.fee=-1,d=>delete d.tournament.categories['1-20'],d=>d.tournament.categories['1-20'].premium=1.5,d=>d.pvp.zenkaiBoostPerLevel=-1,d=>d.pvp.zenkaiBoostPerLevel='2',d=>d.pvp={}]){
   const d=legacyCompetitiveRules();mutate(d);assert.throws(()=>validateCompetitiveRules(d),/invalid_content_definition/);
  }
+});
+test('rules published before the Zenkai Boost multiplier get the default',()=>{
+ const old=legacyCompetitiveRules();delete old.pvp;
+ assert.equal(validateCompetitiveRules(old).pvp.zenkaiBoostPerLevel,2);
 });
 test('tournament categories run from 1-20 to 500+ with small, medium and large chests',()=>{
  const names=Object.keys(tournamentCategories);
