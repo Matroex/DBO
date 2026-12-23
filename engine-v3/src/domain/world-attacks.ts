@@ -14,7 +14,7 @@ export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero
  const power=wave&&definition?techniqueAttack(attackRules(t,h.techniqueId,definition.kiAttackFactor),definition.baseDamage,h.techniquePvm,h.techniqueKi,h.techniqueValuePct,h.techniqueDamagePct):h.attack;
  const results=[];
  const single=wave&&(definition?.singleTarget??h.techniqueId==='dzialo_ki');
- const factors=shotFactors(wave?h.techniqueId:undefined,wave?definition?.shots:undefined);
+ const factors=shotFactors(wave?definition?.shots:undefined);
  for(const e of targets){
   if(e.hp<=0)continue;
   for(const factor of factors){

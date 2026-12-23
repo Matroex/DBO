@@ -16,9 +16,8 @@ export function attackRules(r:TechniqueRules,id?:string,kiAttackFactor?:number){
  return factor===undefined?r:{...r,kiAttackFactor:factor};
 }
 // Seria pocisków: każdy kolejny o 10% słabszy.
-export function shotFactors(id?:string,shots?:number){
- if(shots===undefined&&id!=='dzialo_ki')return [1];
- if(!shots||!Number.isInteger(shots)||shots<1||shots>20)throw Error('Invalid KI volley');
+export function shotFactors(shots=1){
+ if(!Number.isInteger(shots)||shots<1||shots>20)throw Error('Invalid KI volley');
  return Array.from({length:shots},(_,i)=>0.9**i);
 }
 export function techniqueAttack(r:TechniqueRules,base:number,modeAttack:number,kiStat:number,valuePct:number,damagePct:number){

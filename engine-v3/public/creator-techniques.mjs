@@ -10,7 +10,8 @@ const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefi
 const kindLabels={active:'Technika bojowa',transformation:'Przemiana'};
 const ranks=[2,3,4,5];
 // Kolumny tabeli poziomów: [klucz, nagłówek, {puste pole}].
-const activeColumns=[['cost','Koszt KI'],['baseDamage','Obrażenia'],['cooldownMs','Odnowienie na mapie (s)'],['cooldownRounds','Odnowienie (tury)','domyślne'],['durationRounds','Czas (tury)'],['shots','Pociski','1']];
+const activeColumns=[['cost','Koszt KI'],['baseDamage','Obrażenia'],['cooldownMs','Odnowienie na mapie (s)'],['cooldownRounds','Odnowienie (tury)','domyślne'],['shots','Pociski','1']];
+// Czas techniki bojowej dotyczy efektów z [40b]; do tego czasu pole jest ukryte, a zapisana wartość zostaje.
 const formColumns={pvm:[['statMultiplier','Mnożnik statystyk'],['durationMinutes','Czas (minuty)']],
  pvp:[['cost','Koszt KI'],['costHpPct','Koszt % aktualnego HP'],['damagePct','Bonus do obrażeń %'],['durationRounds','Czas (tury)'],['cooldownRounds','Odnowienie (tury)'],['backlashMultiplier','Mnożnik obrażeń zwrotnych']]};
 const formDefaults=()=>({costKi:100,costHpPct:5,statMultiplier:1.2,damagePct:5,durationMinutes:60,durationRounds:3,cooldownRounds:10,backlashMultiplier:2});
@@ -93,7 +94,7 @@ export function createTechniquePanel(ctx){
   if(f.kind==='transformation')field(grid,'Wygląd postaci',select(ctx.forms().map(x=>[x.id,x.name]),f.formId,v=>f.formId=v),'formId');
   else{
    field(grid,'Trafia na mapie',select([['all','Wszystkich przeciwników'],['one','Jeden cel']],f.singleTarget?'one':'all',v=>f.singleTarget=v==='one'),'singleTarget');
-   field(grid,'Współczynnik statystyki KI',input(f.kiAttackFactor,v=>f.kiAttackFactor=v,{type:'number',placeholder:'z Mechaniki technik'}),'kiAttackFactor');
+   field(grid,'Współczynnik statystyki KI',input(f.kiAttackFactor,v=>f.kiAttackFactor=v,{type:'number',placeholder:f.id==='dzialo_ki'?'0.5':'z Mechaniki technik'}),'kiAttackFactor');
   }
   const description=make('textarea');description.value=f.description;description.maxLength=600;description.oninput=()=>{f.description=description.value;touch();};
   field(s,'Opis dla gracza',description,'description');
@@ -159,7 +160,7 @@ export function createTechniquePanel(ctx){
   const s=section('Grafiki'),f=working,row=make('div',undefined,'tech-art-row');
   s.append(make('p','Każdy poziom ma własny plik w assets/techniques. Gdy pliku brak, gracz widzi zaślepkę.','muted'),row);
   for(let level=1;level<=5;level++){
-   const figure=make('figure');figure.append(art({id:f.id||'nowa',name:'Poziom '+level,kind:f.kind,formId:f.formId},level),make('figcaption','Poziom '+level+': '+(f.id||'<identyfikator>')+'_'+level+'.png'));row.append(figure);
+   const figure=make('figure');figure.append(art({id:f.id||'nowa',name:'Poziom '+level,kind:f.kind,formId:f.formId},level),make('figcaption','Poziom '+level+': '+(f.id.replaceAll(':','-')||'<identyfikator>')+'_'+level+'.png'));row.append(figure);
   }
  }
  function render(){

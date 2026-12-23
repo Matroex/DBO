@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import {validateTechniqueDefinition,techniqueAtLevel,ownedTechniques} from '../src/character/technique-catalog.mjs';
 import {resolveOwnedTechniqueMoves,resolveKiCosts} from '../src/battle/duel-techniques.mjs';
 import {heroWorldAttack} from '../dist/domain/world-attacks.js';
+import {shotFactors} from '../dist/domain/techniques.js';
+import {towerCast} from '../src/battle/power-tower.mjs';
+import {resolveCombatLayout,dropLockedTechniques} from '../src/battle/combat-layout.mjs';
 const races=['saiyan','ziemianin','demon-mrozu','nameczanin','majin'];
 const level=(i)=>({costKi:10*(i+1),baseDamage:100*(i+1),cooldownMs:1000*(i+1),cooldownRounds:i,durationRounds:i+1});
 const def=extra=>({id:'t1',name:'T',cost:10,baseDamage:100,levels:Array.from({length:5},(_,i)=>level(i)),...extra});
@@ -36,6 +39,21 @@ test('rasy techniki: jedna, kilka albo wszystkie, dla 5 ras',()=>{
   assert.equal(ids.includes('t1'),['nameczanin','majin'].includes(raceId),raceId);
   assert.equal(ids.includes('dzialo_ki'),raceId==='demon-mrozu',raceId);
  }
+});
+
+test('brak pocisków to jeden pocisk, także dla Działa KI; boss Wieży bierze serię z tabeli',()=>{
+ assert.deepEqual(shotFactors(undefined),[1]);
+ const rules={kiAttackFactor:1,intelligenceReductionFactor:0,maxIntelligenceReduction:0,cooldownRounds:13};
+ const shots=definition=>towerCast(rules,{},{stats:{ki:1},intelligence:0},{id:'dzialo_ki',level:5,powerPct:100},{attack:0},[],definition).shots.length;
+ const cannon={id:'dzialo_ki',cost:100,baseDamage:100};
+ assert.equal(shots(cannon),7);
+ assert.equal(shots({...cannon,levels:Array.from({length:5},()=>level(0))}),1);
+});
+
+test('zapisana technika, której nie można już użyć, to zwykły atak',()=>{
+ const moves=['tech:t1','tech:t2',...Array(19).fill(null)];
+ const owned=[{id:'t2'}];
+ assert.deepEqual(resolveCombatLayout(dropLockedTechniques(moves,owned),{},owned).slice(0,2),[{kind:'normal'},{kind:'technique',id:'t2'}]);
 });
 
 test('na mapie „jeden cel” i współczynnik KI z definicji',()=>{

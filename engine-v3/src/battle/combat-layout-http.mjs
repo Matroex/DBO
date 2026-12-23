@@ -1,5 +1,5 @@
 import {loadOwnedTechniques} from '../character/technique-catalog.mjs';
-import {readCombatLayout,saveCombatLayout,validateCombatLayout} from './combat-layout.mjs';
+import {dropLockedTechniques,readCombatLayout,saveCombatLayout,validateCombatLayout} from './combat-layout.mjs';
 const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/combat-layout\/(story|pvp)$/i;
 const reply=(status,body)=>({status,body});
 async function read(req){
@@ -31,7 +31,7 @@ export function combatLayoutHandler(auth,pool){
    }else moves=await readCombatLayout(c,id,mode);
    const techniques=await loadOwnedTechniques(c,id,rev,{all:mode==='pvp'});
    const skills=(await c.query("SELECT skill_id,level FROM character_skills WHERE character_id=$1 AND skill_id IN ('ogluszenie','bron','uderzenie','krwawe') AND level BETWEEN 1 AND 10 ORDER BY skill_id",[id])).rows.map(r=>({id:r.skill_id,rank:r.level}));
-   await c.query('COMMIT');return reply(200,{mode,moves,techniques,skills});
+   await c.query('COMMIT');return reply(200,{mode,moves:dropLockedTechniques(moves,techniques),techniques,skills});
   }catch(e){
    await c.query('ROLLBACK');
    if(['technique_locked','skill_locked'].includes(e.message))return reply(409,{error:e.message});

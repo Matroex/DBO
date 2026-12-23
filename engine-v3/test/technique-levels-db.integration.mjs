@@ -7,6 +7,7 @@ import {techniqueUpgradeService} from '../src/character/technique-upgrade.mjs';
 import {setTransformation} from '../src/character/transformation-state.mjs';
 import {loadWorldSettings,saveWorldSettings} from '../src/battle/world-settings.mjs';
 import {refreshWorldPlayer} from '../src/battle/world-player.mjs';
+import {loadCombatLayoutMoves,saveCombatLayout} from '../src/battle/combat-layout.mjs';
 const races=['saiyan','ziemianin','demon-mrozu','nameczanin','majin'];
 
 test('[40a] poziomy z migracji, rasy techniki dla 5 ras i koszt w % maks. KI',async()=>{
@@ -53,6 +54,19 @@ test('[40a] poziomy z migracji, rasy techniki dla 5 ras i koszt w % maks. KI',as
    }else{
     await assert.rejects(saveWorldSettings(pool,hero.id,settings),/technique_locked/);
     assert.equal(state.hero.waveDefinition,null);
+   }
+   if(raceId==='majin'){
+    // GM odbiera rasie technikę, która już leży w układzie: walka i zapis działają dalej, tylko nowej nie wstawisz.
+    const limit=list=>content(c=>c.query("UPDATE content_definitions SET data=$2::jsonb WHERE revision_id=$1 AND kind='technique' AND definition_id='namek-test'",[rev.id,JSON.stringify({...namek,races:list})]));
+    const layout=(...slots)=>Array.from({length:21},(_,i)=>slots.includes(i)?'tech:namek-test':null);
+    const save=moves=>saveCombatLayout(pool,hero.id,rev.id,'pvp',moves);
+    await limit(['majin']);
+    await save(layout(0,20));
+    await limit(namek.races);
+    assert.deepEqual((await loadCombatLayoutMoves(pool,hero.id,rev.id,'pvp')).filter(m=>m.kind!=='normal'),[]);
+    await save(layout(0,20));
+    await save(layout(20));
+    await assert.rejects(save(layout(0,20)),/technique_locked/);
    }
   }
  }finally{

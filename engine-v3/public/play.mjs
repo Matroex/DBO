@@ -2339,7 +2339,7 @@ function renderLayout(){
   head.append(mk('h3','',t.name),mk('span','tech-level','Poziom '+t.level+'/5'));
   const rounds=t.cooldownRounds??13;
   const description=t.description??techniqueDescriptions[t.id];if(description){const d=mk('div','tech-line tech-desc');d.append(mk('span','','Opis'),mk('p','',description));info.append(d);}
-  info.append(line('Koszt użycia techniki',t.costKiPct?String(t.costKiPct).replace('.',',')+'% maks. KI':displayNumber(t.cost)+' pkt KI (Many)'),line('Czas trwania techniki',t.durationRounds>1?t.durationRounds+' tur':'1 tura'),...(t.shots?[line('Liczba laserów KI',String(t.shots))]:[]),line('Obrażenia techniki (bazowe)',displayNumber(t.baseDamage)+' pkt'),line('Odnowienie',displayNumber(t.cooldownMs/1000)+' s / '+rounds+' tur'),line(t.shots?'Obrażenia pierwszego lasera':'Obrażenia techniki',t.effectiveDamage==null?'—':displayNumber(t.effectiveDamage)+' pkt'));
+  info.append(line('Koszt użycia techniki',t.costKiPct?String(t.costKiPct).replace('.',',')+'% maks. KI':displayNumber(t.cost)+' pkt KI (Many)'),...(t.shots?[line('Liczba laserów KI',String(t.shots))]:[]),line('Obrażenia techniki (bazowe)',displayNumber(t.baseDamage)+' pkt'),line('Odnowienie',displayNumber(t.cooldownMs/1000)+' s / '+rounds+' tur'),line(t.shots?'Obrażenia pierwszego lasera':'Obrażenia techniki',t.effectiveDamage==null?'—':displayNumber(t.effectiveDamage)+' pkt'));
   const status=mk('div','tech-status');status.setAttribute('role','status');
   const button=mk('button','tech-upgrade','Ulepsz');button.type='button';
   if(t.upgrade){
