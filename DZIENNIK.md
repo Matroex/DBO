@@ -27,7 +27,8 @@ Wzór wpisu:
 - Zrobione: rasa przy technice (zastępuje wyjątek `dzialo_ki`), tabela 5 poziomów w treści gry (migracja 194), ulepszanie z progiem G/B na każdym poziomie, kreator technik z filtrami, kopiowaniem i walidacją przy polach, grafika per poziom z zaślepką.
 - Pliki: engine-v3 (migrations/194, src/client/technique-levels.mjs i technique-art.mjs, public/creator-techniques.mjs, walka i kreator), .github/workflows/engine-v3-db.yml, GLOSSARY.md
 - Sprawdzone: `npm test`, testy bazy przez `npm run test:db`, w przeglądarce na jednorazowej bazie: kreator, nagroda questa, karty technik, układ walki, walka na mapie z Falą. Walki turowej w przeglądarce nie rozegrano.
-- Zostało / uwagi dla drugiego: efekty to [40b]; grafiki to pliki `assets/techniques/<id>_<poziom>.png` (kreator ich nie wgrywa).
+- Po review: zapisana technika cudzej rasy to w walce zwykły atak (zapis odrzuca tylko nowo wstawianą); brak „Pocisków” = 1; „Czas (tury)” technik bojowych ukryty do [40b].
+- Zostało / uwagi dla drugiego: efekty to [40b]; grafiki to pliki `assets/techniques/<id>_<poziom>.png` (kreator ich nie wgrywa; `:` w identyfikatorze to `-` w nazwie pliku).
 
 ## 2026-12-23 — Claude — grillowanie technik [40]
 - Gałąź i commit: Enginev3, niezacommitowane.
