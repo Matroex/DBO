@@ -9,7 +9,7 @@ const roll=(pct:number,random:()=>number)=>{if(!Number.isFinite(pct))throw Error
 export interface WorldAttackHero extends Omit<EffectState,'hp'|'ki'> {hp?:number;ki:number;nextWaveAt:number;waveEnabled:boolean;techniqueId?:string;waveDefinition?:{shots?:number;cost:number;baseDamage:number;cooldownMs?:number;singleTarget?:boolean;kiAttackFactor?:number;effects?:Effects;durationRounds?:number}|null;attack:number;attackMax?:number;techniquePvm:number;techniqueKi:number;techniqueIntelligence?:number;techniqueValuePct:number;techniqueDamagePct:number;stunPct:number;bleedPct:number;bossDamagePct:number;turn?:number;charge?:{turns:number;id:string}|undefined;gathered?:Record<string,number>;gatheredAt?:Record<string,number>;passiveId?:string;passiveStarted?:string[]}
 // Efekty nałożone przez technikę; ogłuszenie i krwawienie z ekwipunku zostają w polach czasowych przeciwnika.
 export interface EnemyEffects {stunTurns:number;bleedTurns:number;bleedDamage:number;weaken?:{pct:number;turns:number}|undefined;absorbed?:Absorbed|undefined}
-export interface WorldAttackEnemy extends BleedingEnemy {intelligence:number;stunResistancePct:number;stunnedUntil:number;max:number;halfStrikeTriggered?:boolean;halfStrikePending?:boolean;fx?:EnemyEffects|undefined}
+export interface WorldAttackEnemy extends BleedingEnemy {intelligence:number;stunResistancePct:number;stunnedUntil:number;max:number;halfStrikeTriggered?:boolean;halfStrikePending?:boolean;fx?:EnemyEffects|undefined;stats?:{ki?:number}}
 export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero,targets:WorldAttackEnemy[],at:number,hitInput:(e:WorldAttackEnemy,technique:boolean)=>HitInput,random:()=>number,opts:{boss:boolean;storySoldier:boolean;guardian:boolean;noControl?:boolean;statusRules?:WorldStatusRules;enemyAttack?:(e:WorldAttackEnemy)=>number}){
  const status=opts.statusRules??legacyWorldStatusRules;
  const definition=h.waveDefinition,id=h.techniqueId??'fala_uderzeniowa';
@@ -101,10 +101,10 @@ export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero
    }
    if(view.stunTurns||view.bleedTurns||view.weaken)e.fx={...e.fx,stunTurns:view.stunTurns,bleedTurns:view.bleedTurns,bleedDamage:view.bleedDamage,weaken:view.weaken};
   }
-  // Tylko jeden przeciwnik naraz. Mobki nie mają KI, więc tej statystyki nie ma z czego zabrać.
+  // Tylko jeden przeciwnik naraz. KI mają przeciwnicy Wieży Mocy; mobki nie mają, więc nie ma z czego zabrać.
   if(own?.absorb&&(support||landed)&&e.hp>0&&!h.absorbed){
    const stats=hitInput(e,true);
-   h.absorbed=absorbStats(own.absorb,{attack:opts.enemyAttack?.(e)??0,armor:stats.armor,speed:stats.defenderSpeed,intelligence:e.intelligence,ki:0});
+   h.absorbed=absorbStats(own.absorb,{attack:opts.enemyAttack?.(e)??0,armor:stats.armor,speed:stats.defenderSpeed,intelligence:e.intelligence,ki:e.stats?.ki??0});
    e.fx={...(e.fx??{stunTurns:0,bleedTurns:0,bleedDamage:0}),absorbed:h.absorbed};
   }
   if(single)break;
@@ -126,8 +126,7 @@ export function enemyWorldTurn(e:{hp:number;fx?:EnemyEffects|undefined}){
 export const weakenPct=(f:EnemyEffects|undefined)=>f?.weaken&&f.weaken.turns>0?f.weaken.pct:0;
 export function enemyWorldAttack(r:CombatRules,h:Partial<EffectState>&{hp:number},input:HitInput,random:()=>number,opts:{boss:boolean;monsterReductionPct:number;bossReductionPct:number;special:boolean;specialMultiplier?:number;technique?:boolean;lost?:Absorbed|undefined}){
  if(roll(Math.max(h.evade&&h.evade.turns>0?h.evade.pct:0,h.passive?.dodge?.chancePct??0),random))return {damage:0,critical:false,dodged:true,defeated:false};
- // [41a] Wchłonięcie: bossowy rzut techniką liczy się z KI, więc zabrana siła go nie osłabia.
- // shortcut: redukcja z inteligencji przy rzutach bossów Wieży Mocy nie widzi Wchłonięcia; poprawić w towerCast, gdy będzie odczuwalne.
+ // [41a] Wchłonięcie. Przy rzucie bossa zabraną siłę, KI i inteligencję liczy już towerCast.
  const gain=h.absorbed,loss=opts.lost;
  const changed={...input,attack:opts.technique?input.attack:Math.max(0,input.attack-(loss?.attack??0)),armor:input.armor+(gain?.armor??0),attackerSpeed:Math.max(0,input.attackerSpeed-(loss?.speed??0)),defenderSpeed:input.defenderSpeed+(gain?.speed??0)};
  const hit=resolveHit(r,opts.technique?changed:{...changed,technique:false,intelligenceReduction:0},random);

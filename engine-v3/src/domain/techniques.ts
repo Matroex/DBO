@@ -23,7 +23,7 @@ export function shotFactors(shots=1){
 // [41a] Seria: suma obrażeń dzielona po równo na ciosy, każdy cios +bonusPct % sumy. volley: Działo KI, pociski jak w shotFactors.
 export function strikeFactors(shots=1,bonusPct=0,volley=false){
  const factors=shotFactors(shots);
- return volley?factors:factors.map(()=>1/shots+nonnegative(bonusPct)/100);
+ return volley?factors:factors.map(()=>1/shots+(shots>1?nonnegative(bonusPct)/100:0));
 }
 export function techniqueAttack(r:TechniqueRules,base:number,modeAttack:number,kiStat:number,valuePct:number,damagePct:number){
  const result=(nonnegative(base)+nonnegative(modeAttack)+nonnegative(kiStat)*r.kiAttackFactor)*(1+valuePct/100)*(1+damagePct/100);

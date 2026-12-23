@@ -4,6 +4,7 @@ import {heroWorldAttack,enemyWorldAttack,enemyWorldTurn} from '../dist/domain/wo
 import {advanceWorldBattle} from '../dist/domain/world-battle.js';
 import {applyPassive} from '../src/battle/world-player.mjs';
 import {publicWorldStatus} from '../src/battle/world-status-http.mjs';
+import {towerCast} from '../src/battle/power-tower.mjs';
 import {initialManualTower} from '../src/battle/manual-high-tower.mjs';
 
 const r={normalCritPct:120,techniqueCritPct:200,dodgeThreshold:1000000,speedPerDodgePct:10000,techniqueArmorPct:100,minimumDamagePct:10,armorDivisor:2};
@@ -251,3 +252,21 @@ test('[41a] mapa: walka przekazuje Wchłonięcie do ciosu moba i pokazuje czas w
  assert.equal(s.hero.hp,950,'atak moba 100 minus zabrana połowa');
  assert.equal(publicWorldStatus({id:'b',version:1,status:'running',state:s},0).hero.effects.absorb,5);
 });
+
+test('[41a] mapa: Wchłonięcie zabiera KI przeciwnikowi, który ją ma, i osłabia rzuty bossa Wieży Mocy',()=>{
+ const h=hero({absorb:{pct:50,rounds:2}},{techniqueIntelligence:100},{baseDamage:0}),boss=enemy({intelligence:200,stats:{ki:400}});
+ attack(h,[boss],0,{enemyAttack:()=>300});
+ assert.equal(h.absorbed.ki,200);
+ const rules={...t,intelligenceReductionFactor:1},weak=towerCast({...rules,kiAttackFactor:1},h,boss,{id:'fala_uderzeniowa',level:1,powerPct:100},{...hit,attack:300},[]).input;
+ // Siła 300−150, KI 400−200; inteligencja boss 200−100 przeciw postaci 100+100: redukcja do limitu.
+ assert.deepEqual([weak.attack,weak.intelligenceReduction],[350,.5]);
+ const full=towerCast({...rules,kiAttackFactor:1},hero(undefined,{techniqueIntelligence:100}),enemy({intelligence:200,stats:{ki:400}}),{id:'fala_uderzeniowa',level:1,powerPct:100},{...hit,attack:300},[]).input;
+ assert.deepEqual([full.attack,full.intelligenceReduction],[700,0]);
+});
+
+test('[41a] mapa: premia za cios serii nie działa bez serii; ikona Wchłonięcia do końca działania',()=>{
+ assert.equal(attack(hero({seriesBonus:{pct:50}}),[enemy()]).results[0].actual,200);
+ const state={hero:{hp:1,ki:1,maxHp:1,maxKi:1,absorbed:{turns:0,attack:1,armor:0,speed:0,intelligence:0,ki:0}},enemies:[],mode:'mob'};
+ assert.equal(publicWorldStatus({id:'b',version:1,status:'running',state},0).hero.effects.absorb,1);
+});
+

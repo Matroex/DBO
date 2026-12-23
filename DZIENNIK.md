@@ -28,6 +28,7 @@ Wzór wpisu:
 - Pliki: engine-v3 (src/domain/turn.ts, world-attacks.ts, world-battle.ts, hit.ts, techniques.ts, src/client/technique-effects.mjs, public/play.mjs, creator-techniques.mjs, testy)
 - Sprawdzone: `npm test` 831/831, testy bazy (poziomy i ulepszenia technik, przemiany, Kaioken, bossowie grupowi, walka, Koło KI), w przeglądarce kreator, walka na mapie, arena i karta techniki.
 - Zostało / uwagi dla drugiego: pancerz działa na każdy cios serii osobno, więc serie są słabsze przeciw obronie. [41b]: Stardust Breaker = „Seria” 2/3/3/4/4 + `seriesBonus` 10; Wchłonięcie ma własne pole „Czas (tury)” (5).
+- Po review PR #21: na mapie Wchłonięcie zabiera KI przeciwnikom, którzy je mają, i osłabia rzuty bossów Wieży Mocy; `seriesBonus` liczy się tylko przy więcej niż 1 ciosie; ikona Wchłonięcia widoczna do końca. Pancerz na cios serii czeka na decyzję właściciela. `npm test` 833/833.
 
 ## 2026-12-23 — Claude: [40c] efekty technik w walkach na mapie
 - Gałąź i commit: claude/40c-efekty-na-mapie, PR do Enginev3
