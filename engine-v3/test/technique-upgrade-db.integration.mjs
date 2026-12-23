@@ -32,10 +32,16 @@ test('technique upgrades enforce revision, exact decimal KI and atomic single pa
   await pool.query("UPDATE content_definitions SET data=data||jsonb_build_object('upgrades',$2::jsonb) WHERE revision_id=$1 AND kind='technique' AND definition_id='fala_uderzeniowa'",[next.id,JSON.stringify([{to:2,gold:0,kiStat:0,level:1},{to:3,gold:0,kiStat:0,divineKi:1000,level:1}])]);
   await pool.query("UPDATE content_revisions SET status='archived' WHERE id=$1",[rev.id]);
   await pool.query("UPDATE content_revisions SET status='published' WHERE id=$1",[next.id]);
+  // CI puszcza kolejne testy na tej samej bazie, więc po sprawdzeniu wraca oryginalna treść.
+  try{
   const god={...input,expectedRank:2,expectedRevisionId:next.id};
   await assert.rejects(upgrade(god),/required_divine_ki/);
   await pool.query("INSERT INTO character_stats(character_id,stat_id,value) VALUES($1,'divineKi',1000)",[hero.id]);
   assert.equal((await upgrade(god)).techniques[0].level,3);
   assert.equal((await pool.query("SELECT value FROM character_stats WHERE character_id=$1 AND stat_id='divineKi'",[hero.id])).rows[0].value,'1000.00000000');
+  }finally{
+   await pool.query("UPDATE content_revisions SET status='archived' WHERE id=$1",[next.id]);
+   await pool.query("UPDATE content_revisions SET status='published' WHERE id=$1",[rev.id]);
+  }
  }finally{await pool.end();}
 });
