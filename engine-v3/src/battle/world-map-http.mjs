@@ -2,7 +2,7 @@ import {effectsAt,loadEffects} from '../character/dragon-shop.mjs';
 import {pvpDrops} from '../../dist/domain/pvp-sources.js';
 import {highTowerDungeon,manualHighTowerDungeonId,dungeonMinimumLevel,hasDungeonCatalog,dungeonEntriesRemaining} from './high-tower-dungeon.mjs';
 import {projectWorldVisual} from './world-visual.mjs';
-import {worldMobStats} from '../../dist/domain/world-mob.js';
+import {loadEnemyStatRules,enemyStats} from './enemy-stats.mjs';
 import {bossAvailability} from './boss-availability.mjs';
 import {loadPlayerSnapshot} from './player-snapshot.mjs';
 import {playerLootBonuses,mobSmithDropPct} from './world-rewards.mjs';
@@ -22,14 +22,16 @@ const lootKeys=(mapId,name)=>['common',...(['forest','mountain'].includes(mapId)
 async function encounterPreview(c,mapId,enemies,player){
  const result=new Map();
  if(!enemies.length)return result;
- const {rows}=await c.query("SELECT d.kind,d.definition_id,d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND ((d.kind='combat_rules' AND d.definition_id='world_mob_stats') OR (d.kind='loot_table' AND d.definition_id LIKE 'world\\_%'))");
- const rules=rows.find(r=>r.kind==='combat_rules')?.data;
+ const {rows}=await c.query("SELECT d.kind,d.definition_id,d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND ((d.kind='loot_table' AND d.definition_id LIKE 'world\\_%'))");
+ const {rows:[rev]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
+ let rules=null;
+ try{rules=rev?await loadEnemyStatRules(c,rev.id):null;}catch(error){console.error('mob_preview_failed',error.message);}
  const tables=Object.fromEntries(rows.filter(r=>r.kind==='loot_table').map(r=>[r.definition_id.slice(6),r.data]));
  const lootRows=new Map();
  for(const e of enemies){
   const d=e.data??{};
   let stats=null;
-  try{stats=e.mode==='mob'?(rules?{...worldMobStats(rules,mapId,mapId==='kwatera'&&player?player.level:d.level),...(d.combat??{})}:null):d.stats??null;}catch{stats=null;}
+  try{if(rules)stats=enemyStats(rules,e.mode,e.mode==='mob'&&mapId==='kwatera'&&player?player.level:d.level,e.mode==='mob'?d.combat:d.stats);}catch{stats=null;}
   const drops=(e.mode==='boss'?d.drops??[]:d.drops??lootKeys(mapId,e.name).flatMap(k=>tables[k]?.rows??[])).filter(row=>row&&typeof row.itemId==='string'&&Number(row.chancePct)>0);
   if(e.mode==='mob')drops.push(...pvpDrops(mapId,e.id,d.level,player?.bonuses).map(r=>({...r,adjustedPvp:true})));
   lootRows.set(e.id,drops);

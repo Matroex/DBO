@@ -47,7 +47,8 @@ export async function buildWorldStart(c,{characterId,encounterId},now=Date.now()
  const special=e.mode==='boss'?e.special??{}:{};
  const bossSpecial={healAmount:special.healAmount??(guardian?2000:0),healIntervalMs:special.healIntervalMs??3000,firstHalfHpAttackMultiplier:special.firstHalfHpAttackMultiplier??(guardian?3:1)};
  if(!Number.isSafeInteger(bossSpecial.healAmount)||bossSpecial.healAmount<0||!Number.isSafeInteger(bossSpecial.healIntervalMs)||bossSpecial.healIntervalMs<100||bossSpecial.healIntervalMs>86400000||!Number.isFinite(bossSpecial.firstHalfHpAttackMultiplier)||bossSpecial.firstHalfHpAttackMultiplier<1||bossSpecial.firstHalfHpAttackMultiplier>100)throw Error('Invalid boss special rules');
- const state={started:now,processedThrough:now,status:'running',mode:e.mode,guardian,bossSpecial,clockRules,generation:0,kills:0,
+ // [55] Zwykły atak dzieli się na grupę tylko na mapie i w automatycznej Wieży (World Boss to jeden przeciwnik).
+ const state={started:now,processedThrough:now,status:'running',mode:e.mode,splitBasic:true,guardian,bossSpecial,clockRules,generation:0,kills:0,
   hero:{hp:0,ki:0,nextWaveAt:now,waveEnabled:settings.waveEnabled,techniqueId:settings.techniqueId??'fala_uderzeniowa',nextGreenAt:now,greenUntil},
   ...(dungeon?{dungeonStage:0}:{}),
   enemies:dungeonWaves?dungeonWaves.wave(0,now):group.map(({enemy,slot})=>({...worldEnemyState(enemy,now,enemyInterval(enemy.stats.speed,enemy.mode==='boss',clockRules)),slot})),

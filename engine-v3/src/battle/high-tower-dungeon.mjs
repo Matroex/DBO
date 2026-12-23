@@ -1,6 +1,5 @@
-import {revisionDefinitions} from '../content/content-cache.mjs';
 import {dailyTimeZone} from '../content/daily-rules.mjs';
-import {worldMobStats} from '../../dist/domain/world-mob.js';
+import {loadEnemyStatRules,enemyStats,minHitPct} from './enemy-stats.mjs';
 import {enemyInterval} from '../../dist/domain/world-clock.js';
 import {worldEnemyState} from './world-enemy.mjs';
 import {loadSpiritBonuses} from '../character/spirit.mjs';
@@ -52,14 +51,14 @@ export async function reserveDungeonEntry(c,characterId,revisionId=null){
 }
 
 export async function loadDungeonWaves(c,revisionId,clockRules){
- const mobRules=(await revisionDefinitions(c,revisionId,'combat_rules',['world_mob_stats'])).get('world_mob_stats');
+ const statRules=await loadEnemyStatRules(c,revisionId);
  const definitions=waves.map(({floor,commander},stage)=>Array.from({length:commander?1:3},(_,slot)=>{
   const level=50+floor*5+(commander?8:slot*2);
-  const stats=worldMobStats(mobRules,highTowerDungeon.mapId,level);
+  const stats=enemyStats(statRules,'mob',level);
   const multiplier=commander?1.15:1;
   return {id:'high-tower:'+floor+':'+(commander?'commander':slot),slot,level,name:commander?'Dowódca piętra '+(floor+1):names[slot],
    stats:{...stats,hp:Math.round(stats.hp*(commander?2:1)),attack:stats.attack*multiplier,defense:stats.defense*multiplier},
-   dungeonCommander:commander,dungeonFinal:stage===waves.length-1};
+   dungeonCommander:commander,dungeonFinal:stage===waves.length-1,minHitPct:minHitPct(statRules,'mob')};
  }));
  return {
   enemies:definitions.flat(),

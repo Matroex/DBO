@@ -107,7 +107,8 @@ export function validateStudioDefinition(kind,data,definitionId){
    if(definitionId!==undefined)need(definitionId===data.mapId.toLowerCase()+':mob:'+(data.variant-1));
   }
   else if(data.mode==='boss'){
-   need(record(data.stats)&&[...stats,'attack','defense'].every(k=>number(data.stats[k]))&&number(data.stats.hp,1)&&integer(data.gold)&&integer(data.exp));
+   // [55] Wymagane tylko HP; zapisana statystyka to wyjątek od wzoru z poziomu.
+   need(record(data.stats)&&[...stats,'attack','defense'].every(k=>data.stats[k]===undefined||number(data.stats[k]))&&number(data.stats.hp,1)&&integer(data.gold)&&integer(data.exp));
    drops(data.drops);
    if(definitionId!==undefined)need(definitionId===data.mapId.toLowerCase()+':boss');
    if(data.special!==undefined){

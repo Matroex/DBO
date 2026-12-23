@@ -98,9 +98,9 @@ export function startEffects<F extends EffectState>(f:F,fx:Effects|undefined,tur
  return f;
 }
 // Obrażenia po redukcji i tarczy; zwraca, ile HP zeszło.
-export function hurt(f:EffectState,amount:number){
+export function hurt(f:EffectState,amount:number,floor=0){
  const reduction=f.reduce&&f.reduce.turns>0?f.reduce.pct:0,form=passiveOf(f);
- let damage=amount*(1-reduction/100)*(1-(form?.guard?.pct??0)/100)*(1+(form?.vulnerable?.pct??0)/100);
+ let damage=Math.max(floor,amount*(1-reduction/100)*(1-(form?.guard?.pct??0)/100)*(1+(form?.vulnerable?.pct??0)/100));
  for(const pool of ['techShield','shield'] as const){
   const absorbed=Math.min(f[pool]??0,damage);
   if(absorbed>0){f[pool]=(f[pool]??0)-absorbed;damage-=absorbed;}

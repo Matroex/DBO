@@ -182,3 +182,20 @@ test('combat stats lock the character outside a battle and read without the lock
   assert.equal(await locked(),false);
  }finally{await pool.end();}
 });
+
+test('[55] published content: mob rules describe the reference character and bosses keep only manual HP',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ try{
+  const {rows}=await pool.query("SELECT d.kind,d.definition_id,d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND ((d.kind='enemy' AND d.data->>'mode'='boss') OR d.definition_id='world_mob_stats')");
+  assert.deepEqual(rows.find(r=>r.definition_id==='world_mob_stats').data,{goldPerLevel:5,trainingsPerLevel:1,mobHits:3,mobStatPct:50,bossStatPct:100,mobMinDamagePct:1,bossMinDamagePct:3});
+  const bosses=rows.filter(r=>r.kind==='enemy');
+  assert.ok(bosses.length);
+  for(const {definition_id,data} of bosses){
+   assert.ok(data.stats.hp>0,definition_id);
+   for(const key of ['strength','speed','endurance','intelligence','ki','attack','defense'])assert.equal(data.stats[key],undefined,definition_id+' '+key);
+  }
+  const revision=(await pool.query("SELECT id FROM content_revisions WHERE status='published'")).rows[0].id;
+  const boss=await loadWorldEnemy(pool,revision,'centralforest:boss');
+  assert.equal(boss.stats.hp,6000);assert.ok(boss.stats.attack>1000);assert.equal(boss.minHitPct,3);
+ }finally{await pool.end();}
+});

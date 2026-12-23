@@ -22,6 +22,19 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-24 — Claude — [55] statystyki mobów i bossów od wzorcowej postaci
+- Gałąź i commit: claude/55-statystyki-mobow-6296aa (z Enginev3), commit z tym wpisem
+- Zrobione: wzorcowa postać (start + jeden 6 h trening na poziom, podzielony na 5 statystyk); mob = HP na 3 ciosy, atak/obrona/szybkość 50%; boss = 100% i ręczne HP; minimum trafienia 1%/3% maks. HP; zwykły atak dzielony na żywych przeciwników, techniki nie; parametry w kreatorze (`world_mob_stats`). Migracja 211 usuwa bossom stare statystyki poza HP.
+- Pliki: engine-v3/{migrations/211_reference_enemy_stats.sql,src/battle/enemy-stats.mjs,src/domain/{world-mob,world-attacks,world-battle,turn}.ts,src/battle/{world-enemy,world-adapters,world-map-http,high-tower-dungeon}.mjs,public/content-studio.mjs}
+- Zostało / uwagi: unik z samej szybkości (bez zmian, [46]) przy mobach od ok. 700. poziomu daje wzorcowej postaci 100% uniku. PR 47 ([52a]) liczy ręczną Wieżę przez `loadDungeonWaves`, więc po scaleniu dostanie nowe statystyki mobów.
+
+## 2026-12-23 — Claude — [43a] Formy finalne: pula bonusów
+- Gałąź i commit: claude/43a-pula-bonusow, PR do Enginev3 z `[43a]` w tytule
+- Zrobione: migracja 199 (tabela `character_form_bonuses`, `activated_at` przemiany, parametr `form_pool` z 16 bonusami, ceny 10/20/30, maks. 30). Przemiana może mieć walutę puli (`poolCurrency`); w oknie formy zakup i ulepszanie, w Kreatorze edytor puli i wybór waluty. Forma z pulą nie ma własnego mnożnika PvM. „Szansa na Zenkai Power” i „Szansa połączenia przedmiotów” są widoczne, ale niekupowalne (nie ma takich mechanik).
+- Pliki: engine-v3/src/client/form-pool.mjs, src/character/technique-upgrade.mjs, src/battle/{player-snapshot,world-rewards,pvp-map}.mjs, public/{play,content-studio,creator-techniques}.mjs, test/form-bonuses-db.integration.mjs, .github/workflows/engine-v3-db.yml
+- Sprawdzone: `npm test` 857/857, `npm run test:db -- test/form-bonuses-db.integration.mjs`, w przeglądarce (jednorazowa baza): edytor puli, publikacja formy, zakup, podwójne kliknięcie bez podwójnego pobrania, włączenie formy.
+- Zostało / uwagi dla drugiego: 8 form i działanie w PvP to [43b]. Do decyzji właściciela: dwie brakujące mechaniki; „Krytyki technik” liczone jako obrażenia krytyczne technik; „Szansa na Zenkai Boost” dodaje punkty procentowe.
+
 ## 2026-12-23 — Claude — [53a] 31 skrzyń bossów
 - Gałąź i commit: claude/53a-skrzynie-bossow-e4d007 (z Enginev3), commit z tym wpisem
 - Zrobione: 31 przedmiotów `skrzynia-boss-*`, lista `bossChests` w `chest_rules` (bossowie, szansa 100%, pula; bez klucza, pusta pula = nie otwiera się). Drop z bossów mapy, World Bossów i bossów grupowych; kreator w „Szkatułki i klucze”. Przypięte od razu: Szatan Serduszko, Vegeta, Freezer, Komórczak (World Bossy); „Wielki Król Piccolo” i „Buu” zostają do przypięcia ręcznie.
