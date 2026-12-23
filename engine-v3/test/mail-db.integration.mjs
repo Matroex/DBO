@@ -5,7 +5,8 @@ import {randomUUID} from 'node:crypto';
 import {AuthService} from '../src/auth/service.mjs';
 import {CharacterService} from '../src/character/service.mjs';
 import {sendGmMail,gmMailCatalog,broadcastGmMail} from '../src/character/gm-mail.mjs';
-import {characterInbox,markMailRead,claimMailAttachment,sendPlayerMail,deleteMail,mailThread} from '../src/character/mail.mjs';
+import {characterInbox,markMailRead,claimMailAttachment,sendPlayerMail,deleteMail,mailThread,mailCounts} from '../src/character/mail.mjs';
+import {guildInvites} from '../src/character/guild-invites.mjs';
 const uuidSample='00000000-0000-4000-8000-000000000000';
 import {publicCharacterProfile,publicGuild} from '../src/character/ranking-http.mjs';
 import {characterFriends,changeFriend} from '../src/character/friends.mjs';
@@ -279,5 +280,39 @@ test('mail thread shows both sides of a conversation and nothing from other play
   assert.deepEqual(thread.map(m=>m.body).sort(),['Odpowiedź','Pierwsza']);
   assert.equal(thread.find(m=>m.body==='Odpowiedź').own,true);
   await assert.rejects(mailThread(pool,c.id,hc.id,first.id),/not_found/);
+ }finally{await pool.end();}
+});
+
+test('HUD mail counts match the inbox, friend and guild invite lists',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ try{
+  const auth=new AuthService(pool),chars=new CharacterService(pool),suffix=Date.now().toString(36);
+  const player=async name=>{
+   const account=await auth.register('mc_'+name+'_'+suffix,'test-password');
+   return {account,hero:await chars.create(account.id,{name:'Mc '+name+' '+suffix,raceId:'saiyan'})};
+  };
+  const me=await player('me'),waiting=await player('wait'),gone=await player('gone'),friend=await player('friend'),invited=await player('inv');
+  const id=me.hero.id;
+  const mail=(read,expires)=>pool.query("INSERT INTO character_mail(recipient_id,sender_label,subject,body,read_at,expires_at) VALUES($1,'x','x','x',$2,now()+$3::interval)",[id,read,expires]);
+  await mail(null,'1 day');await mail(null,'1 day');await mail(new Date(),'1 day');await mail(null,'-1 day');
+  const friendship=(from,to,accepted)=>pool.query('INSERT INTO character_friends(requester_id,addressee_id,accepted_at) VALUES($1,$2,$3)',[from.hero.id,to.hero.id,accepted]);
+  await friendship(waiting,me,null);await friendship(gone,me,null);await friendship(friend,me,new Date());await friendship(me,invited,null);
+  await pool.query('UPDATE characters SET deleted_account_id=account_id,account_id=NULL,deleted_at=now() WHERE id=$1',[gone.hero.id]);
+  const {rows:[guild]}=await pool.query('INSERT INTO guilds(name) VALUES($1) RETURNING id',['Mc '+suffix]);
+  await pool.query('INSERT INTO guild_invites(guild_id,character_id,invited_by) VALUES($1,$2,$3)',[guild.id,id,waiting.hero.id]);
+
+  const counts=await mailCounts(pool,me.account.id,id);
+  assert.deepEqual(counts,{mail:2,friends:1,guild:1});
+  assert.equal(counts.mail,Number((await characterInbox(pool,me.account.id,id)).unread));
+  assert.equal(counts.friends,(await characterFriends(pool,me.account.id,id)).incoming.length);
+  assert.equal(counts.guild,(await guildInvites(pool,me.account.id,id)).invites.length);
+
+  const handler=mailHandler({authenticate:async()=>({id:me.account.id})},pool);
+  const get=(path,method='GET',token='a'.repeat(43))=>handler({method,headers:{authorization:'Bearer '+token}},path);
+  assert.deepEqual((await get('/api/v1/characters/'+id+'/mail/counts')).body,counts);
+  assert.equal((await get('/api/v1/characters/'+waiting.hero.id+'/mail/counts')).status,404);
+  assert.equal((await get('/api/v1/characters/'+id+'/mail/counts','POST')).status,405);
+  assert.equal((await get('/api/v1/characters/'+id+'/mail/counts','GET','zle')).status,401);
+  await pool.query('DELETE FROM guilds WHERE id=$1',[guild.id]);
  }finally{await pool.end();}
 });
