@@ -8,7 +8,7 @@ import {recordDailyActivity,countsDailyQuest} from '../character/daily-activitie
 import {lockWorldGameplay} from '../battle/world-gameplay-lock.mjs';
 import {projectQuestCatalog,liveStoryEnemy} from './quest-catalog.mjs';
 import {deferredItemNames} from './deferred-quest-items.mjs';
-import {unlockQuestTechnique,loadOwnedTechniques} from '../character/technique-catalog.mjs';
+import {unlockQuestTechnique,loadOwnedTechniques,raceAllowed} from '../character/technique-catalog.mjs';
 import {applyQuestUpgrade,listQuestUpgradeItems} from './quest-upgrade.mjs';
 import {collectMapPickup,listMapPickups} from './map-pickups.mjs';
 import {ballIdPrefix} from '../character/dragon-balls.mjs';
@@ -104,6 +104,18 @@ async function checkRequirement(c,p,s,hero){
  throw Error('quest_requirement_unmet');
 }
 export {grant as grantReward};
+// [43b] Odblokowania, z których gracz wybiera jedno: techniki zastępujące tę samą przemianę.
+// shortcut: jeden wybór na etap; druga taka para w tym samym etapie wymagałaby listy wyborów.
+async function choiceRewards(c,revisionId,rewards,characterId){
+ const ids=rewards.filter(r=>r.type==='technique-unlock').map(r=>r.item);
+ if(ids.length<2)return new Set();
+ const {rows}=await c.query("SELECT definition_id,data,data->>'replaces' AS replaces FROM content_definitions WHERE revision_id=$1 AND kind='technique' AND definition_id=ANY($2::text[]) AND data ? 'replaces'",[revisionId,ids]);
+ const pairs=rows.filter(r=>rows.some(o=>o!==r&&o.replaces===r.replaces));
+ if(!pairs.length)return new Set();
+ // Nie ma czego wybierać, gdy postać i tak nic nie dostanie: inna rasa albo ma już jedną z form.
+ const {rows:[hero]}=await c.query("SELECT h.race_id,EXISTS(SELECT 1 FROM character_techniques t JOIN content_definitions d ON d.kind='technique' AND d.definition_id=t.technique_id JOIN content_revisions r ON r.id=d.revision_id AND r.status='published' WHERE t.character_id=h.id AND d.data->>'replaces'=ANY($2::text[])) AS taken FROM characters h WHERE h.id=$1",[characterId,pairs.map(r=>r.replaces)]);
+ return new Set(hero?.taken?[]:pairs.filter(r=>raceAllowed(r.data,hero?.race_id)).map(r=>r.definition_id));
+}
 export async function grant(c,p,reward){
  const {type,amount}=reward;
  // Nagroda innej rasy przepada bez błędu: etap zalicza się jak zwykle.
@@ -177,6 +189,8 @@ export async function advanceLootQuests(c,characterId,itemIds){
  for(const p of rows){
   const s=p.data.steps[p.step_index];
   if(s?.requirement!=='loot'||!itemIds.includes(s.target))continue;
+  // Etap z wyborem formy gracz odbiera sam, przyciskiem.
+  if((await choiceRewards(c,p.revision_id,stepRewards(s),characterId)).size)continue;
   await c.query('INSERT INTO character_quest_step_claims(character_id,quest_id,step_index) VALUES($1,$2,$3)',[characterId,p.quest_id,p.step_index]);
   for(const reward of stepRewards(s))await grant(c,p,reward);
   await advanceStep(c,p,p.data.steps.length);
@@ -262,8 +276,13 @@ export class QuestService{
    const ids=[...new Set(catalog.flatMap(q=>[...q.rewards.filter(r=>r.type==='item'&&r.item).map(r=>r.item),...q.additionalItems.map(i=>i.itemId),...q.itemRequirements.map(i=>i.itemId)]))];
    const unlocks=catalog.flatMap(q=>q.rewards.filter(r=>r.type==='technique-unlock'));
    if(unlocks.length){
-    const {rows:named}=await c.query("SELECT d.definition_id,d.data->>'name' AS name,d.data->>'formId' AS form FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='technique' AND d.definition_id=ANY($1::text[])",[unlocks.map(r=>r.item)]);
+    const {rows:named}=await c.query("SELECT d.definition_id,d.data->>'name' AS name,d.data->>'formId' AS form,d.data->>'replaces' AS replaces FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='technique' AND d.definition_id=ANY($1::text[])",[unlocks.map(r=>r.item)]);
     for(const r of unlocks){const technique=named.find(n=>n.definition_id===r.item);r.itemName=technique?.name;r.itemFormId=technique?.form??undefined;}
+    // „replaces” dostaje tylko nagroda, którą ta postać może wybrać.
+    for(const q of catalog){
+     const options=await choiceRewards(c,rows.find(row=>row.id===q.id)?.revision_id,q.rewards,characterId);
+     for(const r of q.rewards)if(options.has(r.item))r.replaces=named.find(n=>n.definition_id===r.item)?.replaces;
+    }
    }
    if(ids.length){
     const names=new Map((await c.query("SELECT d.definition_id,d.data->>'name' AS name,d.data->>'image' AS image FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='item' AND d.definition_id=ANY($1::text[])",[ids])).rows.map(r=>[r.definition_id,r]));
@@ -320,7 +339,11 @@ export class QuestService{
    await c.query('UPDATE character_tower_sessions SET state=$2 WHERE session_id=$1',[sessionId,JSON.stringify(state)]);
    if(state.cleared){
     await c.query('INSERT INTO character_quest_step_counters(character_id,quest_id,step_index,counter) VALUES($1,$2,$3,1)',[characterId,questId,expectedStep]);
-    if(s.climb?.rewardOnClear===true)for(const reward of s.rewards??[])await grant(c,p,reward);
+    if(s.climb?.rewardOnClear===true){
+     const options=await choiceRewards(c,p.revision_id,s.rewards??[],characterId);
+     // Formę do wyboru daje dopiero „Odbierz etap”.
+     for(const reward of s.rewards??[])if(!options.has(reward.item))await grant(c,p,reward);
+    }
    }
    return {sessionId,state};
   });
@@ -341,7 +364,7 @@ export class QuestService{
    return {...result,opponent:{name:live.enemy.name,race:live.enemy.race,level:live.enemy.level}};
   });
  }
- async claim(accountId,characterId,questId,expectedStep,itemId=null){
+ async claim(accountId,characterId,questId,expectedStep,itemId=null,choice=null){
   return locked(this.pool,accountId,characterId,async(c,hero)=>{
    const p=await progress(c,characterId,questId);if(!p)throw Error('quest_not_started');
    if(p.completed||p.step_index!==expectedStep)throw Error('quest_step_conflict');
@@ -350,9 +373,12 @@ export class QuestService{
    if((s.legacyPickup&&!isMigratedNorthPickup(questId,expectedStep,s))||(s.climb&&s.requirement!=='climb')||(s.scriptedDefeat&&(s.scriptedDefeat!==true||s.requirement!=='none')))throw Error('quest_step_unsupported');
    await checkIdle(c,characterId);await checkLocation(c,characterId,s.mapId);if(s.requirement==='upgrade')await applyQuestUpgrade(c,{characterId,revisionId:p.revision_id,step:s,itemId});else{if(itemId!==null)throw Error('quest_upgrade_item_unavailable');await checkRequirement(c,p,s,hero);}
    for(const item of s.additionalItems??[])await consumeQuestItem(c,characterId,item.itemId,item.quantity);
-   const rewards=stepRewards(s);
+   const rewards=stepRewards(s),options=await choiceRewards(c,p.revision_id,rewards,characterId);
+   if(options.size&&!options.has(choice))throw Error('quest_choice_required');
+   if(!options.size&&choice!==null)throw Error('quest_choice_unavailable');
    await c.query('INSERT INTO character_quest_step_claims(character_id,quest_id,step_index) VALUES($1,$2,$3)',[characterId,questId,expectedStep]);
-   if(s.requirement!=='climb'||s.climb?.rewardOnClear!==true)for(const r of rewards)await grant(c,p,r);
+   const atClear=s.requirement==='climb'&&s.climb?.rewardOnClear===true;
+   for(const r of rewards)if(options.has(r.item)?r.item===choice:!atClear)await grant(c,p,r);
    if(s.scriptedDefeat)await recordBattle(c,{characterId,revisionId:p.revision_id,mode:'story',outcome:'loss',rounds:0,result:{scriptedDefeat:true,questId,stepIndex:expectedStep,outcome:'loss'}});
    if(s.teleport){
     await lockWorldGameplay(c);

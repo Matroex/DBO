@@ -47,6 +47,10 @@ export const effectDefs=Object.freeze({
  extraAttack:{label:'Dodatkowy zwykły atak',passiveOnly:true,fields:{chancePct:['Szansa %',1,100,false,20]}},
  revive:{label:'Powrót do życia',hint:'Raz na walkę, tylko przy aktywnej formie.',passiveOnly:true,fields:pct('Wraca z % maks. HP',100,20)},
  lockForms:{label:'Blokada innych przemian',hint:'Po włączeniu żadna inna przemiana do końca walki.',passiveOnly:true,pvpOnly:true,fields:{}},
+ // [43b] Formy finalne. Boskie są ataki formy: SSJ God, SSJ Blue, SSB Kaioken, Perfect SSB i Ultra Instynkt.
+ blockNonDivine:{label:'Blokada nieboskich ataków',hint:'W czasie formy ataki przeciwnika bez boskiej formy nie trafiają.',passiveOnly:true,pvpOnly:true,fields:{}},
+ ramp:{label:'Premia rosnąca z każdą turą',hint:'Więcej obrażeń za każdą turę formy (3% w 10. turze = +30%).',passiveOnly:true,pvpOnly:true,fields:pct('% obrażeń za turę',100,3)},
+ endRelease:{label:'Oddanie obrażeń na koniec formy',hint:'Zbiera przyjęte obrażenia i oddaje je jednym atakiem, gdy forma się kończy.',passiveOnly:true,pvpOnly:true,fields:pct('Oddaje %',500,100)},
 });
 // passive: efekty włączonej przemiany. Nie ma czasu technik, więc efekty nakładane na przeciwnika mają własny,
 // a cukierek także szansę (inaczej każdy cios zamieniałby przeciwnika bez końca).

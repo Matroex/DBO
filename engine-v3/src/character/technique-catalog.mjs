@@ -86,12 +86,14 @@ export function validateTechniqueDefinition(data,id){
  if(kind==='transformation'?!transformationForms.some(f=>f.id===data.formId):data.formId!==undefined)invalidTechnique('formId','Wybierz wygląd przemiany.');
  // [43a] Forma z pulą bonusów: waluta to cząsteczka; mnożnik PvM formy pochodzi wtedy z puli.
  if(data.poolCurrency!==undefined&&(kind!=='transformation'||typeof data.poolCurrency!=='string'||!/^[a-z0-9-]{1,40}$/.test(data.poolCurrency)))invalidTechnique('poolCurrency','Waluta puli: identyfikator cząsteczki, tylko dla przemiany.');
+ // [43b] Forma zastępuje inną przemianę; z form zastępujących tę samą postać ma najwyżej jedną.
+ if(data.replaces!==undefined&&(kind!=='transformation'||typeof data.replaces!=='string'||!/^[a-z0-9][a-z0-9_.:-]{0,127}$/.test(data.replaces)||data.replaces===id))invalidTechnique('replaces','Zastępowana forma: identyfikator innej przemiany.');
  if(data.description!==undefined&&(typeof data.description!=='string'||data.description.length>600))invalidTechnique('description','Opis: najwyżej 600 znaków.');
  if(data.races!==undefined&&(!Array.isArray(data.races)||!data.races.length||new Set(data.races).size!==data.races.length||data.races.some(r=>!raceIds.includes(r))))invalidTechnique('races','Zaznacz co najmniej jedną rasę albo „wszystkie”.');
  if(data.singleTarget!==undefined&&typeof data.singleTarget!=='boolean')invalidTechnique('singleTarget','Wybierz, w ilu przeciwników trafia technika na mapie.');
  if(data.kiAttackFactor!==undefined&&!decimal(0,1e6)[0](data.kiAttackFactor))invalidTechnique('kiAttackFactor','Współczynnik KI: liczba 0 lub więcej.');
  const levels=kind==='transformation'?validateTransformationLevels(data.levels):data.levels===undefined?undefined:validateLevels(data.levels,activeFields,new Set([...optionalFields,'cooldownRounds']),{effects:false});
- const optional=Object.fromEntries(['description','races','singleTarget','kiAttackFactor','poolCurrency'].filter(k=>data[k]!==undefined).map(k=>[k,data[k]]));
+ const optional=Object.fromEntries(['description','races','singleTarget','kiAttackFactor','poolCurrency','replaces'].filter(k=>data[k]!==undefined).map(k=>[k,data[k]]));
  return {id,name:data.name,cost:data.cost,baseDamage:data.baseDamage,cooldownMs,...optional,...(kind==='transformation'?{kind,formId:data.formId}:{}),...(levels===undefined?{}:{levels}),...(cooldownRounds===undefined?{}:{cooldownRounds}),...(upgrades===undefined?{}:{upgrades})};
 }
 // Technika z wartościami poziomu postaci: cost / costKiPct, obrażenia, cooldown, czas, pociski.
@@ -120,11 +122,21 @@ export function ownedTechniques(rows,{transformations=false,all=false,raceId}={}
 export async function unlockQuestTechnique(c,{characterId,revisionId,techniqueId,amount}){
  if(amount!==1||typeof techniqueId!=='string')throw Error('quest_reward_unsupported');
  const {rows:[def]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='technique' AND definition_id=$2",[revisionId,techniqueId]);
- let technique;try{technique=validateTechniqueDefinition(def?.data,techniqueId);}catch{throw Error('quest_reward_unsupported');}
+ let technique;try{technique=/** @type {any} */(validateTechniqueDefinition(def?.data,techniqueId));}catch{throw Error('quest_reward_unsupported');}
  if(techniqueRaces(technique)){
   const {rows:[hero]}=await c.query('SELECT race_id FROM characters WHERE id=$1',[characterId]);
   if(!raceAllowed(technique,hero?.race_id))return {techniqueId,unlocked:false};
  }
+ // Forma zastąpiona nie wraca, a druga z pary zastępującej tę samą formę jest wykluczona.
+ // Według opublikowanej treści: rewizja starego questa może nie znać nowych form.
+ const {rows:[excluded]}=await c.query("SELECT 1 FROM character_techniques t JOIN content_definitions d ON d.kind='technique' AND d.definition_id=t.technique_id JOIN content_revisions r ON r.id=d.revision_id AND r.status='published' WHERE t.character_id=$1 AND t.technique_id<>$2 AND (d.data->>'replaces'=$2 OR d.data->>'replaces'=$3)",[characterId,techniqueId,technique.replaces??null]);
+ if(excluded)return {techniqueId,unlocked:false};
  const result=await c.query('INSERT INTO character_techniques(character_id,technique_id,level) VALUES($1,$2,1) ON CONFLICT(character_id,technique_id) DO NOTHING',[characterId,techniqueId]);
+ if(result.rowCount===1&&technique.replaces){
+  await c.query('DELETE FROM character_techniques WHERE character_id=$1 AND technique_id=$2',[characterId,technique.replaces]);
+  await c.query('DELETE FROM character_transformation_state WHERE character_id=$1 AND technique_id=$2',[characterId,technique.replaces]);
+  // W zapisanym układzie walki nowa forma wchodzi w miejsce zastąpionej.
+  await c.query('UPDATE character_combat_layouts SET moves=(SELECT jsonb_agg(CASE WHEN m=to_jsonb($2::text) THEN to_jsonb($3::text) ELSE m END ORDER BY n) FROM jsonb_array_elements(moves) WITH ORDINALITY AS x(m,n)),updated_at=now() WHERE character_id=$1 AND moves ? $2',[characterId,'tech:'+technique.replaces,'tech:'+techniqueId]);
+ }
  return {techniqueId,unlocked:result.rowCount===1};
 }

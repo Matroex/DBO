@@ -53,7 +53,7 @@ jobs:
       # Publishes content mid-test and shares the boss field, so it cannot run next to other files.
       - run: node --test test/group-boss-db.integration.mjs
       # [43a] Osobno: dokłada do opublikowanej treści formy testowe (i je usuwa).
-      - run: node --test test/form-bonuses-db.integration.mjs
+      - run: node --test --test-concurrency=1 test/form-bonuses-db.integration.mjs test/final-forms-db.integration.mjs
       - run: node --test --test-concurrency=1 test/player-snapshot-parity-db.integration.mjs test/settlement-queries-db.integration.mjs
       - run: docker compose exec -T postgres createdb -U dboidle dboidle_import_lab
       - run: node tools/migrate.mjs
