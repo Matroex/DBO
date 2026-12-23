@@ -129,7 +129,7 @@ async function refreshQuickSlots(force=false){
   const tfs=known.transformations??[];
   const running=tfs.find(t=>t.active)?.formId??'';
   quickState={character,at:Date.now(),travel:!!travel.unlocked,forms:tfs.map(t=>t.formId),running,techByForm:Object.fromEntries(tfs.map(t=>[t.formId,t.id]))};
-  worldForms.setUnlocked(character,quickState.forms,Object.fromEntries(tfs.map(t=>[t.formId,t.name])));
+  worldForms.setUnlocked(character,quickState.forms,Object.fromEntries(tfs.map(t=>[t.formId,t])));
   worldForms.set(running);
   renderQuickSlots();
  }catch{}
@@ -138,7 +138,7 @@ async function refreshQuickSlots(force=false){
 function chooseForm(formId){
  const running=quickState.running,techniqueId=quickState.techByForm?.[formId||running];
  if(!techniqueId||busy)return;
- void run(async()=>{await api.setTransformation(id(),techniqueId,!formId||formId===running?'deactivate':'activate');await refreshQuickSlots(true);if(currentPage==='techniques')await loadCombatAndTechniques();if(currentPage==='world')renderWorldOverview();},true);
+ void run(async()=>{await api.setTransformation(id(),techniqueId,!formId||formId===running?'deactivate':'activate');await refresh();await refreshQuickSlots(true);if(currentPage==='techniques')await loadCombatAndTechniques();if(currentPage==='world')renderWorldOverview();},true);
 }
 function renderQuickSlots(){
  const host=$('quickSlots'),owned=new Set(quickState.forms),topSsj=[...ssjOrder].reverse().find(f=>owned.has(f));
@@ -2303,7 +2303,7 @@ function transformationCard(t,knownParticles,unsaved){
  const use=mk('button','tech-use',t.active?'Wyłącz':'Użyj');use.type='button';
  if(t.active&&t.activeUntil){const left=Math.max(0,Math.ceil((new Date(t.activeUntil)-Date.now())/60000));status.textContent='Aktywna w PvM jeszcze około '+left+' min.';}
  use.disabled=dimmed()||techniqueCatalog?.character!==id();
- use.onclick=()=>void run(async()=>{await api.setTransformation(id(),t.id,t.active?'deactivate':'activate');await loadCombatAndTechniques();void refreshQuickSlots(true);},true);
+ use.onclick=()=>void run(async()=>{await api.setTransformation(id(),t.id,t.active?'deactivate':'activate');await refresh();await loadCombatAndTechniques();void refreshQuickSlots(true);},true);
  const button=mk('button','tech-upgrade','Ulepsz');button.type='button';
  if(t.upgrade){
   const q=t.upgrade;

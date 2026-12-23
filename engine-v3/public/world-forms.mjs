@@ -64,7 +64,7 @@ export function createWorldForms(getRace=()=>'saiyan',choose=()=>{}){
   return form?.image;
  }
  // Przyciski tylko dla posiadanych form; serwer oddaje już tylko formy rasy postaci.
- const owned=()=>[...unlocked].map(id=>{const f=available().find(x=>x.id===id);return {id,name:names[id]??f?.name??id,color:f?.color??'#9fb5c8'};});
+ const owned=()=>[...unlocked].map(id=>{const f=available().find(x=>x.id===id);return {id,name:names[id]?.name??f?.name??id,description:names[id]?.description??'',color:f?.color??'#9fb5c8'};});
  const formButton=form=>{
   const button=document.createElement('button');button.type='button';button.dataset.form=form.id;
   button.style.setProperty('--energy',form.color);
@@ -81,7 +81,6 @@ export function createWorldForms(getRace=()=>'saiyan',choose=()=>{}){
   return bar;
  }
  // Panel „Przemiany” pod Technikami, jak w głównej wersji gry.
- const descriptions={potential:'Półprzezroczysta biała aura.',mystic:'Pionowe włosy i błękitne wyładowania.',beast:'Białe włosy i fioletowe wyładowania.',kaioken:'Pulsująca czerwona aura.',ssj:'Złote włosy i świetlista aura.',ssj2:'Najeżone złote włosy i wyładowania.',ssj3:'Długie włosy i silne wyładowania.'};
  function panel(host,id){
   useCharacter(id);
   list=document.createElement('section');list.className='dbi-forms';
@@ -104,7 +103,7 @@ export function createWorldForms(getRace=()=>'saiyan',choose=()=>{}){
    const button=formButton(f),portrait=document.createElement('img'),text=document.createElement('span'),name=document.createElement('b'),small=document.createElement('small'),state=document.createElement('em');
    portrait.className='dbi-form-portrait';portrait.alt='';portrait.onerror=()=>{portrait.style.visibility='hidden';};
    portrait.src='/engine-art/techniques/form-'+f.id+'.jpg';
-   name.textContent=f.name;small.textContent=descriptions[f.id]??'';text.append(name,small);
+   name.textContent=f.name;small.textContent=f.description;text.append(name,small);
    state.textContent=running===f.id?'Cofnij przemianę':'Przemień się';
    button.append(portrait,text,state);button.onclick=()=>choose(running===f.id?'':f.id);
    return button;

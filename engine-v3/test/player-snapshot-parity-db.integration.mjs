@@ -44,7 +44,7 @@ test('PvM and PvP snapshots match the values from the old separate reads',async(
   const [medals]=await content("kind='combat_rules' AND definition_id='medals'");
   for(const medal of (medals?.data.medals??[]).slice(0,3))await q('INSERT INTO character_medals(character_id,medal_id,tier) VALUES($1,$2,1)',[rich,medal.id]);
   await q("INSERT INTO character_streaks(character_id,checked_day,days,shields) VALUES($1,(now() AT TIME ZONE 'Europe/Warsaw')::date-1,20,0)",[rich]);
-  const transformation=(await content("kind='technique' AND data->>'kind'='transformation' ORDER BY definition_id"))[0];
+  const transformation=(await content("kind='technique' AND definition_id='kaioken'"))[0];
   await q('INSERT INTO character_techniques(character_id,technique_id,level) VALUES($1,$2,2),($1,$3,1)',[rich,transformation.id,'fala_uderzeniowa']);
   await q("INSERT INTO character_transformation_state(character_id,technique_id,active_until) VALUES($1,$2,now()+interval '1 hour')",[rich,transformation.id]);
   const snapshot=async(id,options)=>{
