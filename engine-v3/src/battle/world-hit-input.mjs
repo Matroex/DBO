@@ -19,12 +19,12 @@ export const enemyStatFactors=equipment=>{
 export function worldHitInputs(player,enemy,random){
  const b=player.bonuses;
  const gear=(...keys)=>sumEquipment(player.equipment,keys);
- const e={...enemy.stats};
- for(const [key,factor] of Object.entries(enemyStatFactors(player.equipment)))if(e[key]!==undefined)e[key]*=factor;
+ const e={...enemy.stats},factors=enemyStatFactors(player.equipment);
+ for(const [key,factor] of Object.entries(factors))if(e[key]!==undefined)e[key]*=factor;
  const enemyRace=raceKey(e.race??enemy.race),playerRace=raceKey(player.character?.race_id);
  const raceBonus=(prefix,key)=>key?gear(prefix+key):0;
  return {
- outgoing(wave){return {...base,attack:wave?0:sampleAttack(player.attack,random),armor:e.defense,attackerSpeed:player.attributes.speed,defenderSpeed:e.speed,technique:wave,penetrationPct:b.armorPenetration,criticalChancePct:wave?b.techniqueCritChance:b.critChance,criticalBonusPct:wave?b.techniqueCritDamage:b.critDamage,criticalReductionPct:e.criticalDamageReduction??0,averageDamagePct:gear(wave?'averageTechniqueDamagePct':'averageDamagePct'),techniqueReductionPct:e.techniqueReductionPct??0,outgoingRacePct:raceBonus('raceDamage_',enemyRace),incomingRacePct:playerRace?e['raceReduction_'+playerRace]??0:0};},
+ outgoing(wave){return {...base,endurance:(e.endurance??0)*factors.defense,attack:wave?0:sampleAttack(player.attack,random),armor:e.defense,attackerSpeed:player.attributes.speed,defenderSpeed:e.speed,technique:wave,penetrationPct:b.armorPenetration,criticalChancePct:wave?b.techniqueCritChance:b.critChance,criticalBonusPct:wave?b.techniqueCritDamage:b.critDamage,criticalReductionPct:e.criticalDamageReduction??0,averageDamagePct:gear(wave?'averageTechniqueDamagePct':'averageDamagePct'),techniqueReductionPct:e.techniqueReductionPct??0,outgoingRacePct:raceBonus('raceDamage_',enemyRace),incomingRacePct:playerRace?e['raceReduction_'+playerRace]??0:0};},
  incoming(){return {...base,attack:e.attack*(1-Math.min(100,gear('enemyAttackReductionPct'))/100),armor:player.armor,attackerSpeed:e.speed,defenderSpeed:player.attributes.speed,penetrationPct:Math.max(0,(e.armorPenetration??0)-gear('armorBoostPct')),criticalChancePct:Math.max(0,(e.critChance??0)-gear('critChanceReduction')),criticalBonusPct:e.critDamage??0,criticalReductionPct:b.criticalDamageReduction,outgoingRacePct:playerRace?e['raceDamage_'+playerRace]??0:0,incomingRacePct:raceBonus('raceReduction_',enemyRace)+gear('damageReductionPct')};}
  };
 }

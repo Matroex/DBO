@@ -36,6 +36,25 @@ export interface Fighter {
  charge?:{turns:number;move:TechniqueMove}|undefined;
  absorbed?:Absorbed|undefined;
  gathered?:Record<string,number>;
+ // [42a] Siła i wytrzymałość liczą serię zwykłych ataków i premie do statystyk.
+ strength?:number;endurance?:number;
+ // Premie i dodatkowe HP przemiany włączonej w walce (% statystyk, punkty HP).
+ formStats?:Record<Stat,number>|undefined;formHp?:number|undefined;formLock?:string;
+ revived?:boolean;
+}
+export const statKeys=['strength','speed','endurance','intelligence','ki'] as const;
+export type Stat=typeof statKeys[number];
+// [42a] Procent premii do każdej statystyki; najsilniejsze liczone od podanych wartości, remis wg kolejności statKeys.
+export function statBonus(fx:Effects|undefined,values:Record<Stat,number>){
+ const order=[...statKeys].sort((a,b)=>values[b]-values[a]);
+ return Object.fromEntries(statKeys.map(k=>[k,(fx?.statsAll?.pct??0)+(k===order[0]?fx?.statStrongest?.pct??0:0)+(order.indexOf(k)<3?fx?.statTop3?.pct??0:0)+(fx?.statsSelected?.[`${k}Pct`]??0)])) as Record<Stat,number>;
+}
+export const basicSeriesHits=(s:NonNullable<Effects['basicSeries']>,strength:number,enemyEndurance:number)=>Math.max(1,Math.min(s.limit,Math.floor(s.shots+s.perTenThousand*(strength-enemyEndurance)/10000)));
+function endForm(f:Fighter){
+ // HP skaluje się w tej samej proporcji co maks. HP, więc wyłączanie i włączanie formy nie leczy.
+ if(f.formHp){const max=f.maxHp??f.hp;f.maxHp=max-f.formHp;f.hp*=f.maxHp/max;}
+ f.formHp=undefined;f.formStats=undefined;
+ if(f.buffEffects?.shield)f.shield=0;
 }
 // Kształt z src/client/technique-effects.mjs (sprawdzany przy zapisie treści). rounds ma tylko przemiana.
 export interface Effects {
@@ -45,6 +64,9 @@ export interface Effects {
  stun?:{chancePct:number;rounds?:number};bleed?:{damagePct:number;rounds?:number};
  counter?:{returnPct:number;rounds?:number};candy?:{weakenPct:number;chancePct?:number;rounds?:number};
  crit?:{chancePct:number;multiplier:number};unavoidable?:object;hpCost?:{pct:number};absorb?:{pct:number;rounds:number};seriesBonus?:{pct:number};boost?:{pct:number};
+ statsAll?:{pct:number};statStrongest?:{pct:number};statTop3?:{pct:number};statsSelected?:Partial<Record<`${Stat}Pct`,number>>;maxHp?:{pct:number};
+ damageBoost?:{attackPct:number;techniquePct:number};vulnerable?:{pct:number};kiUpkeep?:{pct:number};extraAttack?:{chancePct:number};revive?:{pct:number};lockForms?:object;
+ basicSeries?:{chancePct:number;shots:number;perTenThousand:number;limit:number};
 }
 interface Timed {pct:number;turns:number}
 // [41a] Wchłonięcie: tyle statystyk użytkownik ma więcej, a przeciwnik mniej, przez turns tur użytkownika.
@@ -55,7 +77,7 @@ export const tickAbsorbed=(a:Absorbed|undefined)=>a&&a.turns>0?{...a,turns:a.tur
 // Koszt w % aktualnego HP nie zabija.
 export const hpPrice=(hp:number,pct:number)=>Math.min(Math.max(0,hp-1),Math.floor(hp*pct/100));
 // Pola efektów wspólne dla walk turowych i mapy (tam postać nie jest całym Fighter).
-export type EffectState=Pick<Fighter,'hp'|'ki'|'maxHp'|'maxKi'|'passive'|'buffEffects'|'buffTurns'|'regenHp'|'regenKi'|'reduce'|'evade'|'shield'|'shieldTurns'|'techShield'|'techShieldTurns'|'counter'|'absorbed'>;
+export type EffectState=Pick<Fighter,'hp'|'ki'|'maxHp'|'maxKi'|'passive'|'buffEffects'|'buffTurns'|'regenHp'|'regenKi'|'reduce'|'evade'|'shield'|'shieldTurns'|'techShield'|'techShieldTurns'|'counter'|'absorbed'|'revived'>;
 export type EffectTarget=Pick<Fighter,'hp'|'ki'|'maxKi'|'stunTurns'|'stunResistancePct'|'bleedTurns'|'bleedDamage'|'weaken'>;
 export type TechniqueMove={kind:'technique';id:string;cost:number;baseDamage:number;shots?:number;cooldownRounds?:number;kiAttackFactor?:number;effects?:Effects;durationRounds?:number};
 export type Move={kind:'normal'}|{kind:'guard'|'stun'|'bleed'|'kiStrike';rank:number}|TechniqueMove|{kind:'gather';id:string;bonusPct:number;cooldownRounds:number}|{kind:'transformation';id:string;costKi:number;costHpPct:number;damagePct:number;durationTurns:number;cooldownRounds:number;backlash:number;effects?:Effects};
@@ -70,14 +92,16 @@ export function startEffects<F extends EffectState>(f:F,fx:Effects|undefined,tur
 }
 // Obrażenia po redukcji i tarczy; zwraca, ile HP zeszło.
 export function hurt(f:EffectState,amount:number){
- const reduction=f.reduce&&f.reduce.turns>0?f.reduce.pct:0,passive=passiveOf(f)?.guard?.pct??0;
- let damage=amount*(1-reduction/100)*(1-passive/100);
+ const reduction=f.reduce&&f.reduce.turns>0?f.reduce.pct:0,form=passiveOf(f);
+ let damage=amount*(1-reduction/100)*(1-(form?.guard?.pct??0)/100)*(1+(form?.vulnerable?.pct??0)/100);
  for(const pool of ['techShield','shield'] as const){
   const absorbed=Math.min(f[pool]??0,damage);
   if(absorbed>0){f[pool]=(f[pool]??0)-absorbed;damage-=absorbed;}
  }
  damage=Math.min(f.hp,damage);f.hp-=damage;
  if(f.counter)f.counter={...f.counter,stored:f.counter.stored+damage};
+ // [42a] Raz na walkę, gdy forma jest aktywna w chwili śmierci.
+ if(f.hp<=0&&form?.revive&&!f.revived){f.revived=true;f.hp=(f.maxHp??0)*form.revive.pct/100;}
  return damage;
 }
 export const tick=(t:Timed|undefined)=>t&&t.turns>0?{...t,turns:t.turns-1}:undefined;
@@ -138,9 +162,22 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  const a={...actor,lastTechniqueRound:{...actor.lastTechniqueRound}},d={...target,lastTechniqueRound:{...target.lastTechniqueRound}};
  const events:TurnEvent[]=[];
  const roll=(pct:number)=>{const p=Math.min(100,Math.max(0,pct));if(p===0)return false;const n=random();if(!Number.isFinite(n)||n<0||n>=1)throw Error('Invalid random sample');return n*100<p;};
- const finish=()=>{if(d.guardTurns>0)d.guardTurns--;return {actor:a,target:d,events};};
+ const finish=()=>{
+  if(d.guardTurns>0)d.guardTurns--;
+  if(!a.buffTurns)endForm(a);
+  if(a.revived&&!actor.revived)events.push({kind:'revive'});
+  if(d.revived&&!target.revived)events.push({kind:'reviveTarget'});
+  return {actor:a,target:d,events};
+ };
  if(a.hp<=0||d.hp<=0)return {actor:a,target:d,events};
  if(a.bleedTurns>0){a.bleedTurns--;const damage=mode==='pvp'&&(a.protectedUntil??0)>=round?0:hurt(a,a.bleedDamage*(1-(a.guardTurns>0?a.guardReduction:0)));events.push({kind:'bleedTick',damage});if(a.hp<=0)return finish();}
+ // [42a] Koszt utrzymania formy; ogłuszenie nie zużywa jej tur, więc i KI.
+ const upkeep=a.stunTurns<=0&&(a.buffTurns??0)>0?a.buffEffects?.kiUpkeep?.pct??0:0;
+ if(upkeep){
+  const kiCost=Math.round((a.maxKi??a.ki)*upkeep/100);
+  if(a.ki<kiCost){a.buffTurns=0;endForm(a);events.push({kind:'formEnd'});}
+  else{a.ki-=kiCost;events.push({kind:'formUpkeep',kiCost});}
+ }
  const mine=passiveOf(a);
  a.absorbed=tickAbsorbed(a.absorbed);
  const released=beginTurn(a,events);
@@ -163,9 +200,13 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
   // Każde kolejne użycie w walce mnoży koszt KI, koszt % aktualnego HP i premię przez backlash (x2, x4, ...).
   const uses=a.transformUses??0,factor=Math.pow(move.backlash,uses),last=a.lastTechniqueRound[move.id];
   const kiCost=Math.round(move.costKi*factor),hpPct=Math.min(95,move.costHpPct*factor);
-  if(a.ki>=kiCost&&(last===undefined||round-last>move.cooldownRounds)){
+  if(a.ki>=kiCost&&(last===undefined||round-last>move.cooldownRounds)&&(!a.formLock||a.formLock===move.id)){
    const hpCost=hpPrice(a.hp,hpPct);
    a.ki-=kiCost;a.hp-=hpCost;a.lastTechniqueRound[move.id]=round;a.transformUses=uses+1;a.buffTurns=move.durationTurns;a.buffPct=move.damagePct*factor;
+   endForm(a);
+   a.formStats=statBonus(move.effects,{strength:a.strength??0,speed:a.speed,endurance:a.endurance??0,intelligence:a.intelligence,ki:a.kiStat});
+   if(move.effects?.maxHp){const max=a.maxHp??a.hp,grow=move.effects.maxHp.pct/100;a.formHp=max*grow;a.maxHp=max+a.formHp;a.hp*=1+grow;}
+   if(move.effects?.lockForms)a.formLock=move.id;
    a.buffEffects=move.effects;startEffects(a,move.effects,move.durationTurns);
    events.push({kind:'transformation',buffPct:a.buffPct,kiCost,hpCost});return finish();
   }
@@ -188,19 +229,25 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  const support=!!fx&&tech?.baseDamage===0;
  const theirs=passiveOf(d);
  // [41a] Statystyki po Wchłonięciu: moje plus zabrane przeze mnie, minus zabrane mi.
- const net=(base:number,key:'attack'|'armor'|'speed'|'intelligence'|'ki',own:Fighter,other:Fighter)=>Math.max(0,base+(own.absorbed?.[key]??0)-(other.absorbed?.[key]??0));
+ const boosted=(base:number,stat:Stat,own:Fighter)=>base*(1+(own.formStats?.[stat]??0)/100);
+ const net=(base:number,key:'attack'|'armor'|'speed'|'intelligence'|'ki',own:Fighter,other:Fighter)=>Math.max(0,boosted(base,key==='attack'?'strength':key==='armor'?'endurance':key,own)+(own.absorbed?.[key]??0)-(other.absorbed?.[key]??0));
  let landed=false,dealt=0,shotLanded=false,shotDealt=0;
- const extra=mode==='pvp'&&roll(a.doubleAttackPct??0);
- for(let strike=0;strike<=(extra?1:0)&&d.hp>0;strike++){
- const basicExtra=strike===1;
+ const extras=Number(mode==='pvp'&&roll(a.doubleAttackPct??0))+Number(roll(mine?.extraAttack?.chancePct??0));
+ // [42a] Powrót do życia przerywa pozostałe ciosy, inaczej ta sama seria od razu zabija.
+ let rose=false;
+ for(let strike=0;strike<=extras&&d.hp>0&&!rose;strike++){
+ const basicExtra=strike>0;
  if(basicExtra)events.push({kind:'doubleAttack'});
  const shot=basicExtra?undefined:tech;
- let attack=(shot?techniqueAttack(attackRules(t,shot.id,shot.kiAttackFactor),shot.baseDamage,mode==='pvp'?a.techniquePvp:a.techniquePvm,net(a.kiStat,'ki',a,d),a.techniqueValuePct,a.techniqueDamagePct)*gathered:net(a.attack,'attack',a,d))*(1+(buffActive?(a.buffPct??0):0)/100)*(1-weakened/100);
+ let attack=(shot?techniqueAttack(attackRules(t,shot.id,shot.kiAttackFactor),shot.baseDamage,mode==='pvp'?a.techniquePvp:a.techniquePvm,net(a.kiStat,'ki',a,d),a.techniqueValuePct,a.techniqueDamagePct)*gathered:net(a.attack,'attack',a,d))*(1+(buffActive?(a.buffPct??0):0)/100)*(1-weakened/100)*(1+((shot?mine?.damageBoost?.techniquePct:mine?.damageBoost?.attackPct)??0)/100);
  for(const e of [shot&&fx?.execute,mine?.execute])if(e&&d.hp<(d.maxHp??d.hp)*e.belowHpPct/100)attack*=1+e.bonusPct/100;
  if(shot)attack*=1+(fx?.boost?.pct??0)/100;
  const pierce=Math.max(shot?fx?.pierce?.pct??0:0,mine?.pierce?.pct??0);
  const volley=shot?.id==='dzialo_ki';
- const factors=strikeFactors(shot?shot.shots:mine?.series?.shots,shot?fx?.seriesBonus?.pct:mine?.seriesBonus?.pct,volley);
+ let factors=strikeFactors(shot?shot.shots:mine?.series?.shots,shot?fx?.seriesBonus?.pct:mine?.seriesBonus?.pct,volley);
+ // [42a] Seria zwykłych ataków: każdy cios pełny (inaczej niż seria technik).
+ const flurry=shot?undefined:mine?.basicSeries;
+ if(flurry&&roll(flurry.chancePct))factors=Array<number>(basicSeriesHits(flurry,boosted(a.strength??0,'strength',a),boosted(d.endurance??0,'endurance',d))).fill(1);
  const sure=!!shot&&!!fx?.unavoidable,crit=shot?fx?.crit:undefined;
  // Jeden rzut na atak, również przy siedmiu pociskach Działa KI.
  if(mode==='pvp'&&!sure){
@@ -217,7 +264,7 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  let attackDamage=0;
  const destroy=()=>{if(mode==='pvp'&&d.hp>0&&!d.frozen&&!d.destroyed&&roll(a.destructionPct??0)){d.destroyed=true;events.push({kind:'destruction'});}};
  for(const factor of factors){
- if(d.hp<=0)break;
+ if(d.hp<=0||rose)break;
  if(perHit&&roll(evadePct)){events.push({kind:'dodge'});continue;}
  const base=shot?a.technique:a.normal;
  const result=resolveHit(r,{...base,attack:attack*factor,noDodge:sure,
@@ -226,7 +273,7 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
   firstDefensePct:mode==='pvp'&&!d.firstHitTaken?d.criticalDefensePct??0:0,armor:net(d.armor,'armor',d,a)*(1-pierce/100)*(volley?1:factor),attackerSpeed:net(a.speed,'speed',a,d),defenderSpeed:net(d.speed,'speed',d,a),technique:!!shot,intelligenceReduction:shot?Math.max(0,intelligenceReduction(t,net(d.intelligence,'intelligence',d,a),net(a.intelligence,'intelligence',a,d))-(mode==='pvp'?(a.kiPiercePct??0)/100:0)):0,guardReduction:d.guardTurns>0?d.guardReduction:0,forcedCriticalMultiplier:!shot&&!basicExtra&&move.kind==='kiStrike'&&move.rank>0?active.kiStrikeBasePct/100+(move.rank-1)*active.kiStrikePerRankPct/100:0},random);
  if(result.dodged){events.push({kind:'dodge'});continue;}
  if(mode==='pvp'&&d.criticalDefensePct)d.firstHitTaken=true;
- const damage=hurt(d,result.damage*(mode==='pvp'&&a.destroyed ? 0.9:1));events.push({kind:shot?'technique':'hit',damage,critical:result.critical});
+ const revived=d.revived,damage=hurt(d,result.damage*(mode==='pvp'&&a.destroyed ? 0.9:1));rose=!!d.revived&&!revived;events.push({kind:shot?'technique':'hit',damage,critical:result.critical});
  landed=true;dealt+=damage;attackDamage+=damage;
  // Pociski techniki losują zniszczenie osobno, jak przed [40b].
  if(shot){shotLanded=true;shotDealt+=damage;if(damage>0)destroy();}

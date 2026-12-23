@@ -64,7 +64,7 @@ async function reward(c,state,random){
  await c.query('DELETE FROM group_boss_damage WHERE boss_id=$1',[state.boss_id]);
 }
 
-const effectFields=['turn','charge','gathered','gatheredAt','regenHp','regenKi','reduce','evade','shield','shieldTurns','techShield','techShieldTurns','counter','passive','passiveId','passiveStarted'];
+const effectFields=['turn','charge','gathered','gatheredAt','regenHp','regenKi','reduce','evade','shield','shieldTurns','techShield','techShieldTurns','counter','passive','passiveId','passiveStarted','revived'];
 const keptEffects=hero=>Object.fromEntries(effectFields.flatMap(k=>hero[k]===undefined?[]:[[k,hero[k]]]));
 
 // Jedna postać w rundzie: regeneracja z minionego czasu, fasolki, jeden jej cios i jeden cios bossa.

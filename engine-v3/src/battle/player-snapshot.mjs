@@ -15,6 +15,7 @@ import {validateVitalRules} from '../../dist/domain/vitals.js';
 import {qualityRecipeTier} from '../../dist/domain/quality-upgrade.js';
 import {validateItemScalingRules,scaleItem,isEndlessEquipment} from '../../dist/domain/item-scaling.js';
 import {resolveSignBonuses} from '../../dist/domain/signs.js';
+import {statBonus} from '../../dist/domain/turn.js';
 import {medalTotals} from '../character/medals.mjs';
 import {transformationFrom} from '../character/transformation-state.mjs';
 import {effectiveInheritance} from '../inventory/lineage.mjs';
@@ -135,9 +136,10 @@ export async function loadPlayerState(c,characterId,revisionId,{mode='pvm',squad
  const attributes=Object.fromEntries(['strength','speed','endurance','intelligence','ki'].map(k=>[k,effectiveAttribute(stats[k]??0,planAttributeMultiplier(items,k),spirit.stats,gear('allStats'),skills.stats,guild.stats,guild.statsPct)]));
  for(const {orb} of loaded)if(orb)attributes[orb]*=1+orbBonusPct/100;
  // Przemiana włączona w PvM mnoży pięć statystyk; w PvP nie (tam działa jako ruch w walce).
- const active=mode==='pvm'?state.transformation:null;
+ // [42a] W walkach gildyjnych (squad) też nie.
+ const active=mode==='pvm'&&!squad?state.transformation:null;
  const tf=active?transformationFrom(active,(await revisionDefinitions(c,revisionId,'technique',[active.technique_id])).get(active.technique_id)):null;
- if(tf&&tf.statMultiplier!==1)for(const k of Object.keys(attributes))attributes[k]*=tf.statMultiplier;
+ if(tf){const bonus=statBonus(tf.effects,attributes);for(const k of Object.keys(attributes))attributes[k]*=tf.statMultiplier*(1+bonus[k]/100);}
  const attack=pvmAttackRange(a,attributes.strength,(readBonus(stats,['attackValuePct','attackBonusPct','attackPct','attackPowerPct','physicalAttackPct','bonusAttackPct'])??0)+gear('attackValuePct','attackBonusPct','attackPct','attackPowerPct','physicalAttackPct','bonusAttackPct')+gear('pvmAttackPct'),spirit.attack,(readBonus(stats,['attack','physicalAttack','physicalAttackPower','attackPower'])??0)+guild.attack,stats.attackMin??0,stats.attackMax??0,skills.attack,items.map(i=>({flat:readBonus(i,['attack','physicalAttack','physicalAttackPower','attackPower'])??0,min:i.attackMin,max:i.attackMax,range:i.attackRange,planPvm:i.planAttackPvm})));
  const attackFor=strength=>mode==='pvp'?pvpAttack(a,strength,(readBonus(stats,['attackValuePct','attackBonusPct','attackPct','attackPowerPct','physicalAttackPct','bonusAttackPct'])??0)+gear('attackValuePct','attackBonusPct','attackPct','attackPowerPct','physicalAttackPct','bonusAttackPct'),spirit.attack,gear('pvpAttack'),gear('attackMax','attackMin','attack','physicalAttack','physicalAttackPower','attackPower'),gear('attackRange'),gear('planAttackPvp'),skills.attack,guild.attack):null;
  const armorFor=endurance=>defense(a,endurance,skills.defense,gear('defense'),stats.questDefenseBonus??0,gear('defensePct'),guild.defensePct);
@@ -145,6 +147,7 @@ export async function loadPlayerState(c,characterId,revisionId,{mode='pvm',squad
  const mods=(flat,pct,skillFlat=0,guildPct=0,guildFlat=0,questFlat=0,gmOverride,gmPlanFlat=0)=>({gearFlat:flat,gmOverride,gmPlanFlat,skillFlat,questFlat,gearPct:pct,guildPct,guildFlat});
  const vitalsFor=(endurance,ki)=>modifiedVitals(v,endurance,ki,mods(gear('hp','maxHp','health'),gear('hpPct','maxHpPct'),skills.hp,guild.hpPct,guild.hp,(stats.questMaxHp??0)+(stats.wishMaxHp??0),stats.gmMaxHp,rolled('hp')),mods(gear('kiPoints','maxKi','maxMp','mana','ki'),gear('kiPct','maxKiPct'),0,guild.kiPct,guild.ki,(stats.questMaxKi??0)+(stats.wishMaxKi??0),stats.gmMaxKi,rolled('maxKi')),mode);
  const competitiveAttack=attackFor(attributes.strength),armor=armorFor(attributes.endurance),vitals=vitalsFor(attributes.endurance,attributes.ki);
+ if(tf?.effects?.maxHp)vitals.maxHp*=1+tf.effects.maxHp.pct/100;
  // Recalculate derived values with the same rules, leaving flat equipment bonuses unchanged.
  const doubled=mode==='pvp'&&(squad||gear('doubleAllPct')||gear('doubleStrongestPct'))?{
   competitiveAttack:attackFor(2*attributes.strength),armor:armorFor(2*attributes.endurance),

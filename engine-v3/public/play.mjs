@@ -3998,7 +3998,8 @@ function openDuelReplay(battle,opponent,attacker=null){
   });
   host.replaceChildren(portrait,...meters.map(m=>m.box),...values.map(entry=>entry.row));
   return {name,setVitals(current){for(const {kind,bar,value} of meters){
-   bar.value=current[kind];value.textContent=displayNumber(current[kind])+'/'+displayNumber(start[side][kind]);
+   const max=kind==='hp'&&current.maxHp?current.maxHp:start[side][kind];
+   bar.max=Math.max(1,max);bar.value=current[kind];value.textContent=displayNumber(current[kind])+'/'+displayNumber(max);
   }},damage(event){
    const type=(event.kind==='technique'?1:0)+(event.critical?2:0);
    totals[type]+=event.damage;values[type].value.textContent=displayNumber(totals[type]);

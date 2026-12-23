@@ -168,7 +168,7 @@ const fieldOf=data=>{try{validateTechniqueDefinition(data,data.id);return null;}
 test('walidacja: każdy efekt z domyślnymi wartościami przechodzi, błąd wskazuje pole',()=>{
  for(const passive of [false,true])for(const {id} of effectList(passive)){
   const effects={[id]:effectDefaults(id,passive)};
-  const form={costKi:1,costHpPct:1,statMultiplier:2,damagePct:1,durationMinutes:1,durationRounds:3,cooldownRounds:1,backlashMultiplier:1,effects,pvmEffects:effects};
+  const form={costKi:1,costHpPct:1,statMultiplier:2,damagePct:1,durationMinutes:1,durationRounds:3,cooldownRounds:1,backlashMultiplier:1,effects,...effectList(passive,true).some(e=>e.id===id)&&{pvmEffects:effects}};
   const data=passive?{id:'f',name:'F',cost:0,baseDamage:0,kind:'transformation',formId:'kaioken',levels:five(()=>form)}:definition(effects);
   assert.equal(fieldOf(data),null,id);
   assert.equal(describeEffects(effects).length,1);
