@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-23 — Claude — [a] Boska KI jako nagroda z questa
+- Gałąź i commit: claude/boska-ki-a-nagroda-8436be (PR do Enginev3)
+- Zrobione: nowy typ nagrody `divine-ki` („Boska KI”) w obu kreatorach questów, z wyborem rasy; dopisuje punkty do statystyki `divineKi` i tworzy ją, gdy postać jej nie ma.
+- Pliki: engine-v3/src/content/quest-service.mjs, studio-validators.mjs, public/{play,content-studio,world-editor-content}.mjs, test/divine-ki-reward-db.integration.mjs, .github/workflows/engine-v3-db.yml
+- Sprawdzone: npm test 866/866; testy bazy divine-ki i race-rewards; przeglądarka na jednorazowej bazie (kreator → publikacja → odbiór → Statystyki i Profil).
+- Zostało / uwagi dla drugiego: bonus formy „Zdobywanie Boskiej KI” (`divineKiPct`) nie powiększa nagrody z questa (tak jak „Złoto” i „Doświadczenie” z tej puli); do decyzji. Łowcy głów i Wieża Mocy mają własne listy nagród i nie dają Boskiej KI.
+
 ## 2026-12-23 — Claude — Kreator: panele Cząsteczki i Medale objęte zapisem
 - Gałąź i commit: claude/kreator-zapis-paneli-546b5f (z Enginev3), commit z tym wpisem
 - Zrobione: jedna lista formularzy `public/creator-sections.mjs` dla „Zapisz wszystko”, Ctrl+S, „Opublikuj” i ostrzeżenia przy zamknięciu; są na niej Cząsteczki i Medale. Konflikt o `world_particles` sprawdzany przed zapisem. Wpisanie progu lub bonusu medalu włącza „Zapisz medal” (wcześniej zostawał szary).

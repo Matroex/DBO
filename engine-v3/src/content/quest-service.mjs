@@ -145,6 +145,10 @@ export async function grant(c,p,reward){
  }
  if(!Number.isSafeInteger(amount)||amount<0)throw Error('quest_reward_unsupported');
  if(type==='none')return;
+ if(type==='divine-ki'){
+  // Postać bez Boskiej KI nie ma wiersza statystyki, więc nie UPDATE jak przy „stat-*”.
+  await c.query("INSERT INTO character_stats(character_id,stat_id,value) VALUES($1,'divineKi',$2) ON CONFLICT(character_id,stat_id) DO UPDATE SET value=character_stats.value+excluded.value",[p.character_id,amount]);return;
+ }
  if(type==='random-orb'){
   // „Losowa kula”: jedna z pięciu po 20%.
   const ids=Object.keys(orbAttributes);

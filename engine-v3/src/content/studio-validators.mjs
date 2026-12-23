@@ -51,7 +51,7 @@ const id=v=>typeof v==='string'&&/^[a-z0-9][a-z0-9_.:-]{0,127}$/i.test(v);
 const need=(ok)=>{if(!ok)throw Error('invalid_content_definition');};
 const stats=['strength','speed','endurance','intelligence','ki'];
 function drops(rows){need(Array.isArray(rows)&&rows.length<=1000);for(const r of rows)need(record(r)&&id(r.itemId)&&integer(r.quantity,1)&&number(r.chancePct,0,100)&&(r.smithBonus===undefined||typeof r.smithBonus==='boolean'));}
-const rewardKinds=['none','item','stat-all','stat-defense','exp','gold','premium','technique-damage-pct','missing-exp-pct','level-exp-pct','max-hp','max-ki','attack-speed-pct','dragon-coins','stat-ki','stat-strength','stat-speed','stat-endurance','stat-intelligence','technique-unlock','random-orb'];
+const rewardKinds=['none','item','stat-all','stat-defense','exp','gold','premium','technique-damage-pct','missing-exp-pct','level-exp-pct','max-hp','max-ki','attack-speed-pct','dragon-coins','stat-ki','stat-strength','stat-speed','stat-endurance','stat-intelligence','divine-ki','technique-unlock','random-orb'];
 function reward(type,item,amount){
  need(rewardKinds.includes(type)&&(type==='max-hp'?integer(amount,-2147483647,2147483647):type==='missing-exp-pct'?number(amount,0,100):type==='level-exp-pct'?number(amount,0,1000000):integer(amount,0)));
  if(type==='item')need(id(item)&&amount>0);
