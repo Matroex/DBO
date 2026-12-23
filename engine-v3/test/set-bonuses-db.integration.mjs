@@ -47,6 +47,7 @@ import {AuthService} from '../src/auth/service.mjs';
 import {CharacterService} from '../src/character/service.mjs';
 import {loadItemViewRules,itemTooltipView} from '../src/inventory/item-view.mjs';
 import {loadPlayerSnapshot} from '../src/battle/player-snapshot.mjs';
+import {resetContentCache} from '../src/content/content-cache.mjs';
 // Już przekute przedmioty biorą bonusy z historii przekuć i aktualnej zawartości, więc zmiany w kreatorze też je odświeżają.
 test('reforged items recompute inherited bonuses from their lineage when content changes',async()=>{
  const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
@@ -66,6 +67,7 @@ test('reforged items recompute inherited bonuses from their lineage when content
    await c.query("UPDATE content_definitions SET data=jsonb_set(data,'{growth,keys,moveSpeedPct,target}','40') WHERE revision_id=$1 AND kind='item' AND definition_id='sayan-50-buty'",[rev.id]);
    await c.query('COMMIT');
   }finally{c.release();}
+  resetContentCache(); // zmiana w miejscu, bez nowej rewizji: pamięć po id rewizji by jej nie zobaczyła
   stats=await view();
   assert.equal(stats.moveSpeedPct,20,'połowa z nowych 40% ruchu, nie ze starej kopii 99');
   // Ten sam wynik w statystykach walki (snapshot): założony przedmiot z historią.

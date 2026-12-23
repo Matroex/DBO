@@ -4,6 +4,7 @@ import {rollWeaponAverages} from './plan-rules.mjs';
 import {capsuleItemId} from '../content/storage-rules.mjs';
 import {boxItemId} from '../character/character-box-id.mjs';
 import {insertKi,settleKiItems} from './ki-energy.mjs';
+import {publishedRevisionId,revisionItems} from '../content/content-cache.mjs';
 import {allocateBagCells,bagOccupancy,fitsBag,isTallItem,lowerCells} from '../client/inventory-view.mjs';
 // Internal helpers. Caller must authorize character and own the transaction.
 // The anchor stays stable while weapons, armour and training outfits reserve the square below it.
@@ -111,14 +112,12 @@ export function planRestack(rows,capacity=defaultBagCapacity){
  }
  return {moves,merges};
 }
-export async function restackBag(c,characterId){
+export async function restackBag(c,characterId,revisionId=null){
  await lockCharacter(c,characterId);
  await settleKiItems(c,characterId);
- const {rows}=await c.query(`SELECT i.id,i.definition_id,i.quality_id,i.upgrade_level,i.quantity,i.bag_slot,i.attributes,d.data FROM inventory_items i LEFT JOIN LATERAL (
-  SELECT x.data FROM content_definitions x JOIN content_revisions r ON r.id=x.revision_id
-  WHERE r.status='published' AND x.kind='item' AND x.definition_id=i.definition_id LIMIT 1
- ) d ON true WHERE i.character_id=$1 AND i.bag_slot IS NOT NULL ORDER BY i.bag_slot,i.id`,[characterId]);
- const {moves,merges}=planRestack(rows.map(({data,...row})=>({...row,definition:{slot:data?.slot,stackable:data?.stackable}})));
+ const {rows}=await c.query('SELECT id,definition_id,quality_id,upgrade_level,quantity,bag_slot,attributes FROM inventory_items WHERE character_id=$1 AND bag_slot IS NOT NULL ORDER BY bag_slot,id',[characterId]);
+ const items=rows.length?await revisionItems(c,revisionId??await publishedRevisionId(c)):new Map();
+ const {moves,merges}=planRestack(rows.map(row=>{const data=items.get(row.definition_id);return {...row,definition:{slot:data?.slot,stackable:data?.stackable}};}));
  for(const {id,quantity,remove} of merges){
   await c.query('DELETE FROM inventory_items WHERE character_id=$1 AND id=ANY($2::uuid[])',[characterId,remove]);
   await c.query('UPDATE inventory_items SET quantity=$2 WHERE id=$1',[id,quantity]);
