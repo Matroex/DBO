@@ -3,12 +3,11 @@ import {applyBattleBean,validBattleBean} from './manual-beans.mjs';
 import {saveZenExpiry,purpleDurationMs} from '../character/zen-effects.mjs';
 import {registerBossVictory} from './boss-victories.mjs';
 import {releaseWorldBoss} from './world-boss.mjs';
-import {randomUUID} from 'node:crypto';
 import {advanceWorldBattle} from '../../dist/domain/world-battle.js';
 import {updateWorldBattle} from './world-repository.mjs';
 import {mergeWorldLoot,createKillBatch,flushKillBatch} from './world-rewards.mjs';
 import {experienceTracker} from '../character/progression.mjs';
-import {changeWallet} from '../economy/wallet.mjs';
+import {addBattleGold} from '../economy/wallet.mjs';
 import {addMedalProgress} from '../character/medals.mjs';
 import {collectOrbProgress,worldFightDamage} from '../inventory/ki-orb.mjs';
 const beanIds={red:'zen-bean-red',blue:'zen-bean-blue',green:'zen-bean-green',purple:'zen-bean-purple'};
@@ -93,7 +92,7 @@ export async function settleWorldBattle(pool,{characterId,battleId,accountId,sto
    else await c.query('UPDATE inventory_items SET quantity=$2 WHERE id=$1 AND character_id=$3',[id,qty,characterId]);
   }
   if(state.hero.greenUntil!==initialGreenUntil)await saveZenExpiry(c,characterId,'green',state.hero.greenUntil);
-  const wallet=gold>0n?await changeWallet(c,{characterId,currencyId:'gold',delta:gold,operationId:randomUUID(),reason:'world_battle_reward'}):null;
+  const wallet=gold>0n?await addBattleGold(c,{characterId,delta:gold}):null;
   // Znaczniki zmian rosną w stanie walki (nie w odpowiedzi), więc klient widzi też to, co rozliczył worker.
   if(used.size)state.inventoryVersion=(state.inventoryVersion??0)+1;
   if(orb||flushed.orb)state.orbVersion=(state.orbVersion??0)+1;

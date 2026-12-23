@@ -18,8 +18,7 @@ import {isParticleDrop,particleIdOf,loadParticleDefs,applyParticleBonus,collecte
 import {recordDailyActivity} from '../character/daily-activities.mjs';
 import {recordHunterProgress} from '../character/hunter-progress.mjs';
 import {baseMobId} from '../content/quest-enemy-name.mjs';
-import {randomUUID} from 'node:crypto';
-import {changeDashboardMetric} from '../character/dashboard-metrics.mjs';
+import {addBattlePoints} from '../character/dashboard-metrics.mjs';
 import {defaultItemQuality} from '../content/item-definition.mjs';
 import {loadSmithRules} from '../inventory/smith-experience.mjs';
 import {smithProfessionProgress} from '../../dist/domain/smith-profession.js';
@@ -161,7 +160,7 @@ const count=(map,key,value)=>{const old=map.get(key);if(old)old.amount++;else ma
 export async function flushKillBatch(c,row,batch){
  const characterId=row.character_id;
  // Zwracamy to, co się zmieniło: klient pobiera po rozliczeniu tylko te zasoby.
- const battlePoints=batch.points>0n?(await changeDashboardMetric(c,{characterId,metric:'battlePoints',delta:batch.points,operationId:randomUUID()})).value:null;
+ const battlePoints=batch.points>0n?await addBattlePoints(c,characterId,batch.points):null;
  let quests=0;
  for(const d of batch.daily.values())await recordDailyActivity(c,{characterId,kind:d.kind,at:d.at,amount:d.amount});
  for(const h of batch.hunter.values())await recordHunterProgress(c,{characterId,type:h.type,target:h.target,at:h.at,amount:h.amount});
@@ -226,7 +225,7 @@ export async function calculateWorldKill(c,row,kill,random=Math.random){
   if(!Number.isSafeInteger(points)||points<0)throw Error('Invalid battle points reward');
   if(points>0){
    if(batch)batch.points+=BigInt(points);
-   else await changeDashboardMetric(c,{characterId:row.character_id,metric:'battlePoints',delta:BigInt(points),operationId:randomUUID()});
+   else await addBattlePoints(c,row.character_id,BigInt(points));
   }
  }
  const at=new Date(kill.at),day=dayKey.format(at);

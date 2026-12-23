@@ -19,3 +19,9 @@ export async function changeDashboardMetric(c,{characterId,metric,delta,operatio
  await c.query('INSERT INTO character_dashboard_events(character_id,metric,operation_id,delta) VALUES($1,$2,$3,$4)',[characterId,metric,operationId,delta.toString()]);
  return {value:next.toString(),replayed:false};
 }
+// Punkty walki: bez wiersza w character_dashboard_events i bez blokady postaci, którą rozliczenie walki już trzyma.
+export async function addBattlePoints(c,characterId,delta){
+ const {rows:[metric]}=await c.query(`INSERT INTO character_dashboard_metrics(character_id,metric,value) VALUES($1,'battlePoints',$2) ON CONFLICT(character_id,metric) DO UPDATE SET value=character_dashboard_metrics.value+EXCLUDED.value RETURNING value::text`,[characterId,delta.toString()]);
+ if(metric.value.length>40)throw Error('dashboard_metric_range');
+ return metric.value;
+}
