@@ -11,10 +11,18 @@ export function resolveOwnedTechniqueMoves(moves,owned){
   // Przemiana (Kaioken) w PvP: koszt, premia i czas z poziomu techniki postaci.
   if(definition.kind==='transformation'){
    const lv=definition.current;
-   return {kind:'transformation',id:definition.id,costKi:lv.costKi,costHpPct:lv.costHpPct,damagePct:lv.damagePct,durationTurns:lv.durationRounds,cooldownRounds:lv.cooldownRounds,backlash:lv.backlashMultiplier};
+   return {kind:'transformation',id:definition.id,costKi:lv.costKi??0,...(lv.costKiPct?{costKiPct:lv.costKiPct}:{}),costHpPct:lv.costHpPct,damagePct:lv.damagePct,durationTurns:lv.durationRounds,cooldownRounds:lv.cooldownRounds,backlash:lv.backlashMultiplier};
   }
-  const {id,cost,baseDamage,cooldownRounds}=definition;
-  return {kind:'technique',id,cost,baseDamage,...(definition.shots?{shots:definition.shots}:{}),...(cooldownRounds===undefined?{}:{cooldownRounds})};
+  const {id,cost,costKiPct,baseDamage,cooldownRounds,kiAttackFactor}=definition;
+  return {kind:'technique',id,cost,...(costKiPct?{costKiPct}:{}),baseDamage,...(definition.shots?{shots:definition.shots}:{}),...(kiAttackFactor===undefined?{}:{kiAttackFactor}),...(cooldownRounds===undefined?{}:{cooldownRounds})};
+ });
+}
+// Koszt w % maks. KI zamienia się na liczbę, gdy znamy maks. KI walczącego.
+export function resolveKiCosts(moves,maxKi){
+ return moves.map(move=>{
+  if(!move?.costKiPct)return move;
+  const {costKiPct,...rest}=move,cost=Math.round(maxKi*costKiPct/100);
+  return move.kind==='transformation'?{...rest,costKi:cost}:{...rest,cost};
  });
 }
 export async function loadDuelTechniqueMoves(c,characterId,revisionId,moves){

@@ -84,7 +84,7 @@ export function contentStudioHandler(auth,repository,{loadMaps=async()=>[],loadI
   }catch(e){
    if(e.message==='content_revision_missing')return reply(404,{error:e.message});
    if(['content_revision_conflict','content_definition_conflict','content_not_draft','content_review_conflict','content_audit_failed','content_runtime_conflict','content_runtime_busy','item_structure_conflict','content_definition_referenced','content_definition_owned','release_geometry_failed','release_reference_failed','editor_revision_conflict','editor_publication_conflict','editor_occupied_map_conflict','editor_required_world_conflict','editor_runtime_busy'].includes(e.message))return reply(409,{error:e.message,...(e.details?{details:e.details}:{})});
-   if(['invalid_content_identity','invalid_content_definition','invalid_technique_definition','invalid_pickup_definition','unsupported_content_kind'].includes(e.message))return reply(400,{error:e.message});
+   if(['invalid_content_identity','invalid_content_definition','invalid_technique_definition','invalid_pickup_definition','unsupported_content_kind'].includes(e.message))return reply(400,{error:e.message,...(e.details?{details:e.details}:{})});
    throw e;
   }
  };

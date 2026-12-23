@@ -12,6 +12,7 @@ import {createParticlePanel} from '/creator-particles.mjs';
 import {createSetPanel} from '/set-panel.mjs';
 import {createBossPanel,createGroupBossPanel} from '/boss-panel.mjs';
 import {uploadPng} from '/asset-upload.mjs';
+import {createTechniquePanel} from '/creator-techniques.mjs';
 import {itemStatuses,stateText} from '/item-status.mjs';
 let bossDailyDirty=false,coreRulesDirty=false,signRulesDirty=false;
 let enemySelected=null,enemyWorking=null,enemyDirty=false;
@@ -45,13 +46,13 @@ function renderPrerequisite(){
  select.value=working?.legacyPrerequisite?.kind??'';
 }
 let maps=[],review=null,publishedId=null,canPublish=false;
-let techniqueId=null,techniqueDirty=false;
+let techniquePanel;
 let pickupId=null,pickupDirty=false;
 let token=null,revision=null,definitions=[],selected=null,working=null,index=0,busy=false,dirty=false,rawDirty=false;
 const status=s=>el('status').textContent=s;
 async function request(path,payload){
  const response=await fetch(path,{method:payload===undefined?'GET':'POST',headers:{...(token?{Authorization:'Bearer '+token}:{}),...(payload===undefined?{}:{'Content-Type':'application/json'})},...(payload===undefined?{}:{body:JSON.stringify(payload)}),cache:'no-store'});
- const data=await response.json();if(!response.ok)throw Error(data.error??'request_failed');return data;
+ const data=await response.json();if(!response.ok)throw Object.assign(Error(data.error??'request_failed'),{details:data.details});return data;
 }
 const editable=()=>revision?.status==='draft';
 // Kreator map w ramce korzysta z tej samej sesji.
@@ -154,7 +155,7 @@ function renderLocation(){
 }
 function lockedStructure(){return definitions.some(d=>d.kind==='quest'&&d.data.steps?.some(s=>s.requirement==='quest-victory'&&s.requiredQuestId===selected))||definitions.some(d=>d.kind==='quest'&&d.data.legacyPrerequisite?.kind===selected&&d.data.legacyPrerequisite.stage!==undefined);}
 
-function hasUnsavedChanges(){return dirty||rawDirty||techniqueDirty||pickupDirty||planDirty||itemDirty||craftDirty||upDirty||smithDirty||enemyDirty||bossDailyDirty||coreRulesDirty||signRulesDirty||setPanel.isDirty()||bossPanel.isDirty()||groupBossPanel.isDirty();}
+function hasUnsavedChanges(){return dirty||rawDirty||techniquePanel.isDirty()||pickupDirty||planDirty||itemDirty||craftDirty||upDirty||smithDirty||enemyDirty||bossDailyDirty||coreRulesDirty||signRulesDirty||setPanel.isDirty()||bossPanel.isDirty()||groupBossPanel.isDirty();}
 function controls(){
  bossDailyControls();medals.controls();setPanel.controls();bossPanel.controls();groupBossPanel.controls();particlePanel.controls();coreRulesControls();signRulesControls();
  enemyControls();
@@ -164,7 +165,7 @@ function controls(){
  itemControls();
  planControls();
  pickupControls();
- techniqueControls();
+ techniquePanel.controls();
  el('workspace').hidden=!revision;el('logout').hidden=!token;el('login').hidden=!!token;
  for(const n of el('login').elements)n.disabled=busy;
  for(const id of ['draft','resume','resumeId','search','quests','steps','logout'])el(id).disabled=busy;
@@ -203,7 +204,7 @@ function render(){
 el('questRequires').onchange=()=>{if(!mutable())return;const kind=el('questRequires').value;if(kind)working.legacyPrerequisite={kind};else delete working.legacyPrerequisite;changed();};
 function select(id){el('auditPanel').hidden=true;const d=definitions.find(d=>d.kind==='quest'&&d.id===id);selected=d?.id??null;working=d?structuredClone(d.data):null;index=0;dirty=false;rawDirty=false;list();render();controls();}
 let shell=null;
-function load(data,isDraft=false){creator.loaded();review=null;revision={...data.revision,status:data.revision.status??(isDraft?'draft':'published')};if(revision.status==='published')publishedId=revision.id;definitions=data.definitions;loadBossDaily();medals.load();setPanel.load();bossPanel.load();groupBossPanel.load();particlePanel.load();loadCoreRules();loadSignRules();loadEnemyEditor();loadSmithEditor();loadItems();loadCrafts();loadUpgrades();loadPlanRules();loadTechniques();loadPickups();el('itemOptions').replaceChildren(...definitions.filter(d=>d.kind==='item').map(d=>new Option(d.data.name??d.id,d.id)));select(definitions.find(d=>d.kind==='quest')?.id);}
+function load(data,isDraft=false){creator.loaded();review=null;revision={...data.revision,status:data.revision.status??(isDraft?'draft':'published')};if(revision.status==='published')publishedId=revision.id;definitions=data.definitions;loadBossDaily();medals.load();setPanel.load();bossPanel.load();groupBossPanel.load();particlePanel.load();loadCoreRules();loadSignRules();loadEnemyEditor();loadSmithEditor();loadItems();loadCrafts();loadUpgrades();loadPlanRules();techniquePanel.load();loadPickups();el('itemOptions').replaceChildren(...definitions.filter(d=>d.kind==='item').map(d=>new Option(d.data.name??d.id,d.id)));select(definitions.find(d=>d.kind==='quest')?.id);}
 async function run(fn){if(busy)return;busy=true;controls();try{await fn();}catch(e){status('Błąd: '+e.message);}finally{busy=false;controls();}}
 const discard=()=>!hasUnsavedChanges()||confirmClick('Odrzucić niezapisane zmiany? (Albo kliknij „Zapisz wszystko” u góry, żeby je zachować.)');
 
@@ -226,7 +227,7 @@ function outerSections(){
  return [
   {label:'JSON etapu',dirty:()=>rawDirty,save:async()=>{el('applyRaw').click();}},
   {label:'misja'+name(working?.name),dirty:()=>dirty,save:press('save')},
-  {label:'technika',dirty:()=>techniqueDirty,save:press('techniqueSave')},
+  {label:'technika',dirty:()=>techniquePanel.isDirty(),save:press('techniqueSave')},
   {label:'przedmiot na mapie (formularz)',dirty:()=>pickupDirty,save:press('pickupSave')},
   {label:'plany i czipy',dirty:()=>planDirty,save:press('planRulesSave')},
   {label:'przedmiot'+name(itemWorking?.name),dirty:()=>itemDirty,save:press('itemSave')},
@@ -301,8 +302,6 @@ async function openStudio(){
  maps=catalog.maps;
  medals.load({metrics:catalog.medalMetrics??{},bonuses:catalog.medalBonuses??{},tiers:catalog.medalTierNames??[]});
  transformationForms=catalog.transformationForms??[];
- for(const id of ['techniqueForm','newTechniqueForm'])el(id).replaceChildren(...transformationForms.map(f=>new Option(f.name,f.id)));
- el('newTechniqueFormField').hidden=true;
  reforgeTargetLevel=catalog.reforgeTargetLevel;reforgeDefaults=catalog.reforgeTargets??[];
  planCatalog=catalog.planBonuses??{};planPools=catalog.planPools??planPools;
  itemArtCatalog=Array.isArray(catalog.itemArt)?catalog.itemArt:[];
@@ -334,7 +333,7 @@ el('login').addEventListener('submit',e=>{
   }
  });
 });
-el('logout').onclick=()=>{if(discard())void run(async()=>{try{await request('/api/v1/auth/logout',{});}finally{token=null;revision=null;canPublish=false;review=null;publishedId=null;el('historyPanel').hidden=true;definitions=[];loadBossDaily();medals.load();setPanel.load();bossPanel.load();groupBossPanel.load();particlePanel.load();loadCoreRules();loadSignRules();loadEnemyEditor();loadSmithEditor();upWorking=null;upSelection=null;upDirty=false;loadUpgrades();craftSelected=null;craftWorking=null;craftDirty=false;loadCrafts();itemSelected=null;itemWorking=null;itemDirty=false;loadItems();planWorking=null;planDirty=false;loadPlanRules();pickupDirty=false;pickupId=null;techniqueDirty=false;techniqueId=null;working=null;el('auditPanel').hidden=true;dirty=false;rawDirty=false;el('raw').value='';}});};
+el('logout').onclick=()=>{if(discard())void run(async()=>{try{await request('/api/v1/auth/logout',{});}finally{token=null;revision=null;canPublish=false;review=null;publishedId=null;el('historyPanel').hidden=true;definitions=[];loadBossDaily();medals.load();setPanel.load();bossPanel.load();groupBossPanel.load();particlePanel.load();loadCoreRules();loadSignRules();loadEnemyEditor();loadSmithEditor();upWorking=null;upSelection=null;upDirty=false;loadUpgrades();craftSelected=null;craftWorking=null;craftDirty=false;loadCrafts();itemSelected=null;itemWorking=null;itemDirty=false;loadItems();planWorking=null;planDirty=false;loadPlanRules();pickupDirty=false;pickupId=null;techniquePanel.load();working=null;el('auditPanel').hidden=true;dirty=false;rawDirty=false;el('raw').value='';}});};
 el('draft').onclick=()=>{if(publishedId&&discard())void run(async()=>{load(await request(root+'/draft',{expectedPublishedId:publishedId}),true);el('mapsFrame').contentWindow?.dboContentRefresh?.();status('Utworzono szkic.');});};
 el('resume').onclick=()=>{if(discard())void run(async()=>{load(await request(root+'/revision/'+encodeURIComponent(el('resumeId').value.trim())));status('Otwarto wersję.');});};
 el('search').oninput=list;
@@ -404,112 +403,7 @@ async function activate(action){
 }
 el('publish').onclick=()=>void run(()=>activate('publish'));
 el('restore').onclick=()=>void run(()=>activate('restore'));
-function readRounds(id){const input=el(id);if(input.value==='')return undefined;const n=input.valueAsNumber;if(!Number.isSafeInteger(n)||n<0||n>100000)throw Error('Nieprawidłowe odnowienie turowe.');return n;}
-function loadTechniques(){
- const rows=definitions.filter(d=>d.kind==='technique');
- el('techniqueSelect').replaceChildren(...rows.map(d=>new Option(d.data.name+' ['+d.id+']',d.id)));
- techniqueId=rows.some(d=>d.id===techniqueId)?techniqueId:rows[0]?.id??null;
- renderTechnique();
-}
-// Poziomy przemiany (Kaioken): 5 wierszy z wartościami PvM i PvP.
-const levelFields=[['costKi','Koszt KI',1],['costHpPct','Koszt % aktualnego HP',.5],['statMultiplier','Mnożnik statystyk (PvM)',.1],['damagePct','Bonus do obrażeń % (PvP)',.5],['durationMinutes','Czas w PvM (minuty)',1],['durationRounds','Czas w PvP (tury)',1],['cooldownRounds','Cooldown (tury)',1],['backlashMultiplier','Mnożnik obrażeń zwrotnych',.5]];
-const defaultLevels=()=>Array.from({length:5},()=>({costKi:100,costHpPct:5,statMultiplier:1.2,damagePct:5,durationMinutes:60,durationRounds:3,cooldownRounds:10,backlashMultiplier:2}));
-function renderTechniqueLevels(d){
- const box=el('techniqueLevelsBox'),table=el('techniqueLevels');
- box.hidden=(d?.data.kind??'active')!=='transformation'&&el('techniqueKind').value!=='transformation';
- const levels=d?.data.levels??defaultLevels();
- const head=document.createElement('tr');head.append(...['Poziom',...levelFields.map(f=>f[1])].map(t=>Object.assign(document.createElement('th'),{textContent:t})));
- table.replaceChildren(head,...levels.map((lv,i)=>{
-  const tr=document.createElement('tr');tr.append(Object.assign(document.createElement('td'),{textContent:String(i+1)}));
-  for(const [key,,step] of levelFields){const td=document.createElement('td'),input=document.createElement('input');input.type='number';input.step=String(step);input.min='0';input.value=String(lv[key]??0);input.dataset.key=key;input.dataset.level=String(i);input.style.width='84px';input.oninput=()=>{techniqueDirty=true;review=null;el('auditPanel').hidden=true;controls();};td.append(input);tr.append(td);}
-  return tr;
- }));
-}
-function readTechniqueLevels(){
- const levels=defaultLevels();
- for(const input of el('techniqueLevels').querySelectorAll('input')){const v=input.valueAsNumber;if(!Number.isFinite(v))throw Error('Uzupełnij wszystkie wartości poziomów przemiany.');levels[Number(input.dataset.level)][input.dataset.key]=v;}
- return levels;
-}
-function renderTechnique(){
- const d=definitions.find(d=>d.kind==='technique'&&d.id===techniqueId);
- el('techniqueSelect').value=techniqueId??'';
- el('techniqueName').value=d?.data.name??'';
- el('techniqueCost').value=d?.data.cost??'';
- el('techniqueDamage').value=d?.data.baseDamage??'';
- el('techniqueCooldown').value=d?(d.data.cooldownMs??20000)/1000:'';
- el('techniqueRounds').value=d?.data.cooldownRounds??'';
- el('techniqueDescription').value=d?.data.description??'';renderTechniqueLevels(d);
- el('techniqueKind').value=d?.data.kind??'active';el('techniqueForm').value=d?.data.formId??transformationForms[0]?.id??'';el('techniqueFormField').hidden=el('techniqueKind').value!=='transformation';
- const host=el('techniqueUpgradeRows');host.replaceChildren();
- const defaults=[{"to":2,"gold":5000,"kiStat":200,"level":250,"particles":{"zenkai":500}},{"to":3,"gold":15000,"kiStat":10000,"level":500,"particles":{"zenkai":1500}},{"to":4,"gold":50000,"kiStat":1000000,"level":"G200","particles":{"zenkai":5000}},{"to":5,"gold":1000000,"kiStat":100000000,"level":"B50","particles":{"zenkai":10000}}];
- const configured=d?.data.upgrades??(d?.id==='fala_uderzeniowa'?defaults:[]);
- for(let rank=2;rank<=5;rank++){
-  const saved=configured.find(r=>r.to===rank),section=document.createElement('div');section.className='fields';section.dataset.rank=String(rank);
-  for(const [key,label,type,value] of [
-   ['enabled','Poziom '+rank+' — dostępne ulepszenie','checkbox',!!saved],
-   ['gold','Koszt złota','number',saved?.gold??0],
-   ['kiStat','Wymagana statystyka KI','number',saved?.kiStat??0],
-   ['zenkai','Koszt: cząsteczki Zenkai','number',saved?.particles?.zenkai??0],
-   ['kaio','Koszt: cząsteczki Kaio','number',saved?.particles?.kaio??0],
-   ['level',rank>=4?'Wymagane odrodzenie (zablokowane w V2)':'Wymagany poziom',rank>=4?'text':'number',saved?.level??(rank===4?'G200':rank===5?'B50':1)]
-  ]){
-   const wrapper=document.createElement('label');wrapper.textContent=label;const input=document.createElement('input');
-   input.type=type;input.dataset.key=key;if(type==='checkbox')input.checked=value;else{input.value=value;if(type==='number'){input.min=key==='level'?'1':'0';input.max=key==='level'?'2147483647':String(Number.MAX_SAFE_INTEGER);input.step='1';}else input.maxLength=10;}
-   input.oninput=()=>{techniqueDirty=true;review=null;el('auditPanel').hidden=true;controls();};wrapper.append(input);section.append(wrapper);
-  }
-  host.append(section);
- }
- techniqueDirty=false;
-}
-function techniqueControls(){
- for(const id of ['newTechniqueId','newTechniqueName','newTechniqueKind','newTechniqueForm','newTechniqueCost','newTechniqueDamage','newTechniqueCooldown','newTechniqueRounds','createTechnique'])el(id).disabled=busy||!editable()||techniqueDirty;
- const disabled=busy||!editable()||!techniqueId;
- el('techniqueSelect').disabled=busy||!techniqueId;
- for(const input of el('techniqueLevels').querySelectorAll('input'))input.disabled=disabled;
- el('techniqueDescription').disabled=disabled;
- for(const id of ['techniqueName','techniqueKind','techniqueForm','techniqueCost','techniqueDamage','techniqueCooldown','techniqueRounds'])el(id).disabled=disabled;
- for(const input of el('techniqueUpgradeRows').querySelectorAll('input'))input.disabled=disabled;
- el('techniqueSave').disabled=disabled||!techniqueDirty;
- el('techniqueDiscard').disabled=busy||!techniqueDirty;
-}
-el('techniqueKind').onchange=()=>{el('techniqueFormField').hidden=el('techniqueKind').value!=='transformation';el('techniqueLevelsBox').hidden=el('techniqueKind').value!=='transformation';techniqueDirty=true;review=null;el('auditPanel').hidden=true;controls();};
-el('techniqueForm').onchange=()=>{techniqueDirty=true;review=null;el('auditPanel').hidden=true;controls();};
-el('newTechniqueKind').onchange=()=>{el('newTechniqueFormField').hidden=el('newTechniqueKind').value!=='transformation';};
-el('techniqueSelect').onchange=()=>{
- if(techniqueDirty&&!confirmClick('Odrzucić niezapisane zmiany techniki?')){el('techniqueSelect').value=techniqueId;return;}
- techniqueId=el('techniqueSelect').value;renderTechnique();controls();
-};
-for(const id of ['techniqueName','techniqueCost','techniqueDamage','techniqueCooldown','techniqueRounds'])el(id).oninput=()=>{techniqueDirty=true;review=null;el('auditPanel').hidden=true;controls();};
-el('techniqueDiscard').onclick=()=>{renderTechnique();controls();};
-el('createTechnique').onclick=()=>void run(async()=>{
- const id=el('newTechniqueId').value.trim(),name=el('newTechniqueName').value.trim(),cost=el('newTechniqueCost').valueAsNumber,baseDamage=el('newTechniqueDamage').valueAsNumber,cooldownMs= Math.round(el('newTechniqueCooldown').valueAsNumber*1000);
- if(!/^[a-z0-9][a-z0-9_.:-]{0,127}$/.test(id)||!name||!Number.isSafeInteger(cost)||cost<0||!Number.isFinite(baseDamage)||baseDamage<0||!Number.isSafeInteger(cooldownMs)||cooldownMs<0||cooldownMs>86400000)throw Error('Nieprawidłowa definicja techniki.');
- const cooldownRounds=readRounds('newTechniqueRounds');
- const result=await request(root+'/create',{revisionId:revision.id,kind:'technique',id,data:{id,name,cost,baseDamage,cooldownMs,...(el('newTechniqueKind').value==='transformation'?{kind:'transformation',formId:el('newTechniqueForm').value,levels:defaultLevels()}:{}),...(cooldownRounds===undefined?{}:{cooldownRounds})}});
- definitions.push(result.definition);techniqueId=id;loadTechniques();review=null;el('auditPanel').hidden=true;
- el('newTechniqueId').value='';el('newTechniqueName').value='';status('Dodano technikę do szkicu.');
-});
-el('techniqueSave').onclick=()=>void run(async()=>{
- const d=definitions.find(d=>d.kind==='technique'&&d.id===techniqueId);
- const name=el('techniqueName').value.trim(),cost=el('techniqueCost').valueAsNumber,baseDamage=el('techniqueDamage').valueAsNumber,cooldownMs=Math.round(el('techniqueCooldown').valueAsNumber*1000);
- if(!name||!Number.isSafeInteger(cost)||cost<0||!Number.isFinite(baseDamage)||baseDamage<0||!Number.isSafeInteger(cooldownMs)||cooldownMs<0||cooldownMs>86400000)throw Error('Nieprawidłowe parametry techniki.');
- const cooldownRounds=readRounds('techniqueRounds');
- const upgrades=[];
- for(const row of el('techniqueUpgradeRows').children){
-  if(!row.querySelector('[data-key=enabled]').checked)continue;
-  const to=Number(row.dataset.rank),gold=row.querySelector('[data-key=gold]').valueAsNumber,kiStat=row.querySelector('[data-key=kiStat]').valueAsNumber,zenkai=row.querySelector('[data-key=zenkai]').valueAsNumber||0,kaio=row.querySelector('[data-key=kaio]').valueAsNumber||0,raw=row.querySelector('[data-key=level]'),level=to>=4?(/^\d+$/.test(raw.value.trim())?Number(raw.value.trim()):raw.value.trim()):raw.valueAsNumber;
-  if(to!==upgrades.length+2||!Number.isSafeInteger(gold)||gold<0||!Number.isSafeInteger(kiStat)||kiStat<0||(Number.isSafeInteger(level)?(level<1||level>2147483647):(to<=3||!(to===4?/^G[1-9][0-9]{0,8}$/:/^B[1-9][0-9]{0,8}$/).test(level))))throw Error('Uzupełnij kolejne poziomy techniki bez przerw i podaj poprawne wymagania.');
-  if(!Number.isSafeInteger(zenkai)||zenkai<0||!Number.isSafeInteger(kaio)||kaio<0)throw Error('Koszt w cząsteczkach musi być liczbą całkowitą, 0 lub więcej.');
-  // Zachowujemy koszty w innych cząsteczkach ustawione wcześniej; Zenkai i Kaio bierzemy z pól.
-  const rest={...(d.data.upgrades?.find(u=>u.to===to)?.particles??{})};delete rest.zenkai;delete rest.kaio;
-  const particles={...rest,...(zenkai>0?{zenkai}:{}),...(kaio>0?{kaio}:{})};
-  upgrades.push({to,gold,kiStat,level,...(Object.keys(particles).length?{particles}:{})});
- }
- const data={...d.data,name,cost,baseDamage,cooldownMs,upgrades};delete data.kind;delete data.formId;delete data.levels;delete data.description;if(el('techniqueDescription').value.trim())data.description=el('techniqueDescription').value.trim();if(el('techniqueKind').value==='transformation'){data.kind='transformation';data.formId=el('techniqueForm').value;data.levels=readTechniqueLevels();}delete data.cooldownRounds;if(cooldownRounds!==undefined)data.cooldownRounds=cooldownRounds;
- const result=await request(root+'/edit',{revisionId:revision.id,kind:'technique',id:d.id,expectedData:d.data,data});
- d.data=result.definition.data;loadTechniques();status('Zapisano technikę w szkicu.');
-});
-window.addEventListener('beforeunload',e=>{if(dirty||rawDirty||techniqueDirty||pickupDirty||planDirty||itemDirty||craftDirty||upDirty||smithDirty||enemyDirty||bossDailyDirty||coreRulesDirty||signRulesDirty||setPanel.isDirty()||bossPanel.isDirty()||groupBossPanel.isDirty()){e.preventDefault();e.returnValue='';}});
+window.addEventListener('beforeunload',e=>{if(dirty||rawDirty||techniquePanel.isDirty()||pickupDirty||planDirty||itemDirty||craftDirty||upDirty||smithDirty||enemyDirty||bossDailyDirty||coreRulesDirty||signRulesDirty||setPanel.isDirty()||bossPanel.isDirty()||groupBossPanel.isDirty()){e.preventDefault();e.returnValue='';}});
 const pickupFields=['pickupMap','pickupItem','pickupX','pickupY','pickupAmount','pickupWhen','pickupQuest','pickupStage'];
 function loadPickups(){
  const rows=definitions.filter(d=>d.kind==='pickup');
@@ -1252,6 +1146,9 @@ el('enemySave').onclick=()=>void run(async()=>{
 
 
 let transformationForms=[];
+techniquePanel=createTechniquePanel({el,definitions:()=>definitions,forms:()=>transformationForms,locked:()=>busy||!editable(),isBusy:()=>busy,run,status,
+ save:async(kind,d,data)=>{if(kind==='create'){const result=await request(root+'/create',{revisionId:revision.id,kind:'technique',id:data.id,data});definitions.push(result.definition);}else{const result=await request(root+'/edit',{revisionId:revision.id,kind:'technique',id:d.id,expectedData:d.data,data});d.data=result.definition.data;}},
+ onDirty:()=>{review=null;el('auditPanel').hidden=true;},controls:()=>controls()});
 const particlePanel=createParticlePanel({el,def:()=>definitions.find(d=>d.kind==='combat_rules'&&d.id==='particles'),locked:()=>busy||!editable()||!definitions.some(d=>d.kind==='combat_rules'&&d.id==='particles'),isBusy:()=>busy,run,status,
  save:async(d,data)=>{const result=await request(root+'/edit',{revisionId:revision.id,kind:d.kind,id:d.id,expectedData:d.data,data});d.data=result.definition.data;},
  artList:()=>itemArtCatalog,artUrl:itemArtUrl,techniques:()=>definitions.filter(d=>d.kind==='technique').map(d=>({id:d.id,name:d.data.name})),onDirty:()=>{review=null;el('auditPanel').hidden=true;}});

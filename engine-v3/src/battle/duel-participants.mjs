@@ -2,7 +2,7 @@ import {resolveTechniqueBonuses} from './technique-bonuses.mjs';
 import {loadPlayerSnapshot} from './player-snapshot.mjs';
 import {sumEquipment} from '../../dist/domain/equipment-bonuses.js';
 import {loadCombatLayoutMoves} from './combat-layout.mjs';
-import {loadDuelTechniqueMoves} from './duel-techniques.mjs';
+import {loadDuelTechniqueMoves,resolveKiCosts} from './duel-techniques.mjs';
 
 const raceKey=value=>({saiyan:'saiyan',sayan:'saiyan',ziemianin:'earthling',earthling:'earthling','człowiek':'earthling',nameczanin:'namekian',namekian:'namekian','demon-mrozu':'frostDemon','demon mrozu':'frostDemon',frostdemon:'frostDemon',majin:'majin'})[String(value??'').trim().toLowerCase()];
 const gear=(p,...keys)=>sumEquipment(p.equipment,keys);
@@ -14,6 +14,7 @@ export function buildDuelParticipant(p,opponent,moves,{mode='pvp',protectedStats
  // Redukcje z energii przeciwnika osłabiają tę stronę; bazowy atak techniki podnosi obrażenia samych technik.
  const weak=stat=>1-Math.min(100,Math.max(0,gear(opponent,'enemy'+stat+'ReductionPct')))/100;
  const techniqueBase=1+gear(p,'techniqueBasePct')/100;
+ moves=resolveKiCosts(moves,p.maxKi);
  if(techniqueBase!==1)moves=moves.map(m=>m.kind==='technique'?{...m,baseDamage:m.baseDamage*techniqueBase}:m);
  const b=p.bonuses,ob=opponent.bonuses,ownRace=raceKey(p.character.race_id),otherRace=raceKey(opponent.character.race_id);
  const hit=technique=>({attack:0,armor:0,attackerSpeed:0,defenderSpeed:0,technique,penetrationPct:Math.max(0,b.armorPenetration-gear(opponent,'armorBoostPct')),

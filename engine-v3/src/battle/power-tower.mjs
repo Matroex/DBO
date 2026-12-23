@@ -39,7 +39,7 @@ export function towerCast(techniques,hero,enemy,cast,input,equipment){
  const attack=(input.attack+enemy.stats.ki*factor)*cast.powerPct/100;
  return {
   input:{...input,attack,technique:true,intelligenceReduction:intelligenceReduction(techniques,hero.techniqueIntelligence??0,enemy.intelligence),techniqueReductionPct:sumEquipment(equipment,['techniqueReductionPct'])},
-  shots:shotFactors(cast.id,cannonShots[cast.level-1])
+  shots:shotFactors(cast.id,cast.id==='dzialo_ki'?cannonShots[cast.level-1]:undefined)
  };
 }
 export async function buildTowerStart(c,{characterId},now=Date.now()){

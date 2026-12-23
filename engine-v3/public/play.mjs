@@ -30,6 +30,7 @@ import {isMarkTool,canUseOnItem,markSiphonId} from '/marks.mjs';
 import {h,guildTabView,leaveDialog,leaderName,planetNames,guildArtSpecs} from '/guild-view.mjs';
 import {storyBattleView,tournamentBattle} from '/story-battle-view.mjs';
 import {canPlaceCombatMove} from '/combat-placement.mjs';
+import {techniqueImage} from '/technique-art.mjs';
 import {nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,worldInteraction,questsInRange,tradersInRange,talkAnchor,worldCamera,spriteDirection,trackPeers,peerPosition} from '/movement-input.mjs';
 import {stepWorldDirection} from '/world-movement.mjs';
 import {bagPage,canEquip,placeBagCell,bagOccupancy,fitsBag,isTallItem} from '/inventory-view.mjs';
@@ -886,8 +887,7 @@ function profileLayout(p,{own=false}={}){
  for(let i=0;i<5;i++){
   const t=p.techniques?.[i],slot=el('div','profile-skill-slot');
   slot.title=t?t.name+' · poziom '+t.level:'Pusty slot techniki';
-  if(['fala_uderzeniowa','dzialo_ki'].includes(t?.id)){const img=el('img');img.src='/engine-art/techniques/'+t.id+'_'+Math.max(1,Math.min(5,Number(t.level)||1))+'.png';img.alt=t.name;slot.append(img);}
-  else if(t)slot.append(el('span','',t.name));
+  if(t)slot.append(techniqueImage(t,{alt:t.name}));
   slotsBox.append(slot);
  }
  level.append(el('span','','Poziom '+p.level));
@@ -2273,15 +2273,13 @@ function renderActivityClock(){
 let selectedCombatAction=null,techniqueCatalog=null;
 const combatSkillNames={ogluszenie:'Ogłuszający Cios',bron:'Mistrz obrony',uderzenie:'Uderzenie KI',krwawe:'Krwawe Uderzenie'};
 function combatArt(action){
- const img=document.createElement('img');img.alt='';img.draggable=false;
- if(action.startsWith('skill:'))img.src='/engine-art/skills/'+action.slice(6)+'.png';
- else if([...(layout?.techniques??[]),...(techniqueCatalog?.transformations??[])].some(t=>'tech:'+t.id===action&&t.formId))img.src='/engine-art/techniques/form-'+[...(layout?.techniques??[]),...(techniqueCatalog?.transformations??[])].find(t=>'tech:'+t.id===action).formId+'.jpg';
- else if(action==='tech:dzialo_ki'){
-  const level=techniqueCatalog?.techniques?.find(t=>t.id==='dzialo_ki')?.level??layout?.techniques.find(t=>t.id==='dzialo_ki')?.level??1;
-  img.src='/engine-art/techniques/dzialo_ki_'+level+'.png';
+ if(action.startsWith('tech:')){
+  const known=[...(techniqueCatalog?.techniques??[]),...(techniqueCatalog?.transformations??[]),...(layout?.techniques??[])];
+  const t=known.find(t=>'tech:'+t.id===action);
+  return techniqueImage(t??{id:action.slice(5),level:1});
  }
- else if(action==='tech:fala_uderzeniowa')img.src='/engine-art/techniques/fala_uderzeniowa_'+Math.max(1,Math.min(5,Number(layout?.techniques.find(t=>t.id==='fala_uderzeniowa')?.level)||1))+'.png';
- else return null;
+ if(!action.startsWith('skill:'))return null;
+ const img=document.createElement('img');img.alt='';img.draggable=false;img.src='/engine-art/skills/'+action.slice(6)+'.png';
  img.onerror=()=>img.remove();return img;
 }
 // Karta przemiany (Kaioken) według makiety: opis, koszt KI i % HP, efekty, czas, cooldown, obrażenia zwrotne, wymagania, Użyj i Ulepsz.
@@ -2290,10 +2288,10 @@ function transformationCard(t,knownParticles,unsaved){
  const line=(label,value,state)=>{const r=mk('div','tech-line'+(state?' '+state:''));r.append(mk('span','',label),mk('strong','',value));return r;};
  const lv=t.current,fmt=n=>String(n).replace('.',','),span=m=>m%60===0?m/60+'h':m+' min';
  const card=mk('article','tech-card'),art=mk('div','tech-art'),body=mk('div','tech-body'),head=mk('div','tech-head'),cols=mk('div','tech-cols'),info=mk('div','tech-info'),req=mk('div','tech-req');
- const img=document.createElement('img');img.alt='';img.draggable=false;img.src='/engine-art/techniques/form-'+t.formId+'.jpg';img.onerror=()=>img.remove();art.append(img);
+ art.append(techniqueImage(t));
  head.append(mk('h3','',t.name),mk('span','tech-level','Poziom '+t.level+'/5'));
  if(t.description){const d=mk('div','tech-line tech-desc');d.append(mk('span','','Opis'),mk('p','',t.description));info.append(d);}
- info.append(line('Koszt użycia techniki',displayNumber(lv.costKi)+' KI oraz -'+fmt(lv.costHpPct)+'% aktualnego HP'));
+ info.append(line('Koszt użycia techniki',(lv.costKiPct?fmt(lv.costKiPct)+'% maks. KI':displayNumber(lv.costKi)+' KI')+' oraz -'+fmt(lv.costHpPct)+'% aktualnego HP'));
  const effect=mk('div','tech-line');effect.append(mk('strong','','Zwiększenie wszystkich statystyk x'+fmt(lv.statMultiplier)+' / Zwiększa obrażenia o '+fmt(lv.damagePct)+'%'));info.append(effect);
  info.append(line('Czas trwania techniki',span(lv.durationMinutes)+' / '+lv.durationRounds+' tur'),line('Odnowienie','0 / '+lv.cooldownRounds+' tur'),line('Obrażenia zwrotne','Każde kolejne użycie w walce mnoży korzyści oraz koszty użycia x'+fmt(lv.backlashMultiplier)));
  const status=mk('div','tech-status');status.setAttribute('role','status');
@@ -2339,9 +2337,9 @@ function renderLayout(){
   const card=mk('article','tech-card'),art=mk('div','tech-art'),body=mk('div','tech-body'),head=mk('div','tech-head'),cols=mk('div','tech-cols'),info=mk('div','tech-info'),req=mk('div','tech-req');
   const img=combatArt('tech:'+t.id);if(img)art.append(img);
   head.append(mk('h3','',t.name),mk('span','tech-level','Poziom '+t.level+'/5'));
-  const rounds=t.cooldownRounds??(t.id==='fala_uderzeniowa'?13:1);
-  const description=t.shots?t.description:techniqueDescriptions[t.id];if(description){const d=mk('div','tech-line tech-desc');d.append(mk('span','','Opis'),mk('p','',description));info.append(d);}
-  info.append(line('Koszt użycia techniki',displayNumber(t.cost)+' pkt KI (Many)'),line('Czas trwania techniki',t.shots?'1 tura':t.cooldownRounds?t.cooldownRounds+' tur':'1 tura'),...(t.shots?[line('Liczba laserów KI',String(t.shots))]:[]),line('Obrażenia techniki (bazowe)',displayNumber(t.baseDamage)+' pkt'),line('Odnowienie',displayNumber(t.cooldownMs/1000)+' s / '+rounds+' tur'),line(t.shots?'Obrażenia pierwszego lasera':'Obrażenia techniki',t.effectiveDamage==null?'—':displayNumber(t.effectiveDamage)+' pkt'));
+  const rounds=t.cooldownRounds??13;
+  const description=t.description??techniqueDescriptions[t.id];if(description){const d=mk('div','tech-line tech-desc');d.append(mk('span','','Opis'),mk('p','',description));info.append(d);}
+  info.append(line('Koszt użycia techniki',t.costKiPct?String(t.costKiPct).replace('.',',')+'% maks. KI':displayNumber(t.cost)+' pkt KI (Many)'),line('Czas trwania techniki',t.durationRounds>1?t.durationRounds+' tur':'1 tura'),...(t.shots?[line('Liczba laserów KI',String(t.shots))]:[]),line('Obrażenia techniki (bazowe)',displayNumber(t.baseDamage)+' pkt'),line('Odnowienie',displayNumber(t.cooldownMs/1000)+' s / '+rounds+' tur'),line(t.shots?'Obrażenia pierwszego lasera':'Obrażenia techniki',t.effectiveDamage==null?'—':displayNumber(t.effectiveDamage)+' pkt'));
   const status=mk('div','tech-status');status.setAttribute('role','status');
   const button=mk('button','tech-upgrade','Ulepsz');button.type='button';
   if(t.upgrade){
@@ -2807,10 +2805,10 @@ function renderQuestRewards(rewards,describe,editor=false){
  host.dataset.signature=signature;
  host.replaceChildren(...rewards.map(r=>{
   const row=document.createElement('div');row.className='dbi-quest-reward-item';
-  if(r.type==='technique-unlock'&&['fala_uderzeniowa','dzialo_ki'].includes(r.item)){
+  if(r.type==='technique-unlock'){
    // Zamiast surowego ID pokazujemy grafikę techniki (poziom 1) i jej nazwę.
-   const img=document.createElement('img');img.src='/engine-art/techniques/'+r.item+'_1.png';img.alt='';img.className='quest-reward-icon';img.style.cssText='width:40px;height:40px;object-fit:contain';
-   const name=document.createElement('span');name.className='quest-reward-name';name.textContent=r.item==='dzialo_ki'?'Technika: Działo KI':'Technika: Fala uderzeniowa';
+   const img=techniqueImage({id:r.item,formId:r.itemFormId},{level:1});img.classList.add('quest-reward-icon');img.style.cssText='width:40px;height:40px;object-fit:contain';
+   const name=document.createElement('span');name.className='quest-reward-name';name.textContent='Technika: '+(r.itemName??r.item);
    row.append(img,name);return row;
   }
   if(editor&&r.type==='premium'){const z=document.createElement('img');z.src='/engine-art/ui/zeni.png';z.alt='';z.className='dbi-zeni-icon';row.append(z,displayNumber(r.amount)+' Zeni');return row;}
@@ -2902,7 +2900,7 @@ let preparedBattle=null;
 function prepIcon({pressed,name,image,kind}){
  const button=document.createElement('button');button.type='button';button.className='world-prep-'+kind+'-icon';
  button.setAttribute('aria-label',name);button.title=name;
- if(image){const art=document.createElement('img');art.src=image;art.alt='';button.append(art);}else button.textContent=name;
+ if(typeof image==='string'){const art=document.createElement('img');art.src=image;art.alt='';button.append(art);}else if(image)button.append(image);else button.textContent=name;
  setPrepToggle(button,pressed);return button;
 }
 function setPrepToggle(button,active){button.setAttribute('aria-pressed',String(active));button.classList.toggle('is-disabled',!active);}
@@ -2911,7 +2909,7 @@ function renderWorldPreparation(settings,techniques){
  techs.replaceChildren();beans.replaceChildren();
  for(const technique of techniques){
   const button=prepIcon({pressed:settings.waveEnabled&&technique.id===(settings.techniqueId??'fala_uderzeniowa'),name:technique.name,
-   image:['fala_uderzeniowa','dzialo_ki'].includes(technique.id)?'/engine-art/techniques/'+technique.id+'_'+Math.max(1,Math.min(5,Number(technique.level)||1))+'.png':null,kind:'tech'});
+   image:techniqueImage(technique),kind:'tech'});
   button.dataset.technique=technique.id;
   button.onclick=()=>{
    const active=button.getAttribute('aria-pressed')!=='true';
@@ -3028,7 +3026,7 @@ function renderBattleTechniques(b){
    const known=techniqueCatalog?.character===id()?techniqueCatalog.techniques.find(t=>t.id===technique.id):null,name=known?.name??'Technika';
    const entry=document.createElement('div');entry.className='world-technique-entry';entry.title=name;
    entry.innerHTML='<div class="world-technique-icon"><div class="world-technique-shade"></div><span class="world-technique-time"></span></div>';
-   if(['fala_uderzeniowa','dzialo_ki'].includes(technique.id)){const img=document.createElement('img');img.src='/engine-art/techniques/'+technique.id+'_'+Math.max(1,Math.min(5,Number(technique.level??known?.level)||1))+'.png';img.alt=name;entry.firstChild.prepend(img);}
+   entry.firstChild.prepend(techniqueImage({id:technique.id,level:technique.level??known?.level},{alt:name}));
    strip.append(entry);
   }
  }
