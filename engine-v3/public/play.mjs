@@ -3860,7 +3860,7 @@ async function openInventoryItem(item){
  if(view?.inventory?.items.find(i=>i.id===item)?.definition_id==='zapomnienie-wyniesienia'&&!mustConfirm('Zapomnieć wyniesienie techniki?'))return null;
  const character=id(),key=character+':'+item,operationId=pendingOpenOps.get(key)??crypto.randomUUID();
  pendingOpenOps.set(key,operationId);
- const result=await api.openItem(character,item,operationId).catch(e=>{if(e.message==='title_owned')throw Error('masz już ten tytuł.');if(e.message==='ascension_missing'){pendingOpenOps.delete(key);throw Error('nie masz wyniesionej techniki.');}if(e.message==='bean_not_needed'){pendingOpenOps.delete(key);throw Error('HP lub KI jest już pełne.');}if(e.message==='no_boss_cooldown'){pendingOpenOps.delete(key);throw Error('żaden boss nie ma teraz odliczania.');}if(e.message==='zen_battle_active'){pendingOpenOps.delete(key);throw Error('podczas walki używaj fasolek z paska walki.');}throw e;});
+ const result=await api.openItem(character,item,operationId).catch(e=>{if(e.message==='title_owned')throw Error('masz już ten tytuł.');if(e.message==='chest_key_missing'){pendingOpenOps.delete(key);throw Error('nie masz klucza do tej szkatułki.');}if(e.message==='ascension_missing'){pendingOpenOps.delete(key);throw Error('nie masz wyniesionej techniki.');}if(e.message==='bean_not_needed'){pendingOpenOps.delete(key);throw Error('HP lub KI jest już pełne.');}if(e.message==='no_boss_cooldown'){pendingOpenOps.delete(key);throw Error('żaden boss nie ma teraz odliczania.');}if(e.message==='zen_battle_active'){pendingOpenOps.delete(key);throw Error('podczas walki używaj fasolek z paska walki.');}throw e;});
  pendingOpenOps.delete(key);
  return result;
 }

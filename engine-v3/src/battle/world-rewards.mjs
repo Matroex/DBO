@@ -30,6 +30,7 @@ import {sumEquipment} from '../../dist/domain/equipment-bonuses.js';
 import {mobRewardXp,validateMobXpRules} from '../../dist/domain/mob-rewards.js';
 import {rollMiniatureLoot,rollWorldMobLoot} from '../../dist/domain/world-loot.js';
 import {rollLoot} from '../../dist/domain/loot.js';
+import {loadChestRules,rollChestDrops} from '../content/chest-rules.mjs';
 import {towerCatalog,similarEnemy,completeTowerFloor} from './power-tower.mjs';
 export function mergeWorldLoot(loot,items){
  for(const item of items){
@@ -102,8 +103,10 @@ export async function materializeWorldLoot(c,row,drops,killAt){
  return items;
 }
 async function calculateDungeonKill(c,row,kill,random){
- if(kill.enemy.dungeonCommander&&!kill.enemy.dungeonFinal)return {xp:0n,gold:0n,items:[]};
- const p=await snapshot(c,row,kill.batch),buff=await killEffects(c,row,kill);
+ const buff=await killEffects(c,row,kill);
+ const chests=rollChestDrops(await loadChestRules(c,row.revision_id),buff.premiumDrop,random);
+ if(kill.enemy.dungeonCommander&&!kill.enemy.dungeonFinal)return {xp:0n,gold:0n,items:await materializeWorldLoot(c,row,chests,kill.at)};
+ const p=await snapshot(c,row,kill.batch);
  const tables=await revisionDefinitions(c,row.revision_id,'loot_table',['world_dungeon','world_hidden','world_dungeon_completion','world_miniature']);
  const get=id=>{const table=tables.get(id);if(!table)throw Error('Missing loot table '+id);return {...table,rows:boostParticleRows(table.rows,p.formPool?.particleDropPct)};};
  let drops;
@@ -116,7 +119,7 @@ async function calculateDungeonKill(c,row,kill,random){
   if(kill.playerLevel>=(hidden.minimumPlayerLevel??100))drops.push(...rollLoot(hidden.rows,{...noLootBonuses,relativePct:buff.premiumDrop},random));
   drops.push(...rollMiniatureLoot(tables.get('world_miniature'),random,(p.guild.hq?.miniPct??0)+buff.mini+buff.premiumDrop));
  }
- const items=await materializeWorldLoot(c,row,drops,kill.at);
+ const items=await materializeWorldLoot(c,row,[...drops,...chests],kill.at);
  return {xp:0n,gold:0n,items};
 }
 async function calculateTowerKill(c,row,kill,random){
@@ -137,6 +140,7 @@ async function calculateTowerKill(c,row,kill,random){
   drops=rollWorldMobLoot(boostTables(tables.hidden?{...tables,hidden:boostKiParticle(tables.hidden,p)}:tables,p.formPool?.particleDropPct),{mapId:similar?.mapId??'',name:similar?.name??'',playerLevel:kill.playerLevel,smithBonusPct,bonuses,customRows:boostParticleRows(range?.mob.length?range.mob:similar?.drops,p.formPool?.particleDropPct),miniPct:(p.guild.hq?.miniPct??0)+buff.mini+buff.premiumDrop,hiddenPct:buff.premiumDrop},random);
  }
  applyParticleBonus(drops,sumEquipment(p.equipment,['particleDoubleChancePct']),sumEquipment(p.equipment,['particleTripleChancePct']),random);
+ drops.push(...rollChestDrops(await loadChestRules(c,row.revision_id),buff.premiumDrop,random));
  const items=await materializeWorldLoot(c,row,drops,kill.at);
  if(towerBoss)await completeTowerFloor(c,{characterId:row.character_id,floor,level:kill.playerLevel,perLevel:rules.zenkaiPerLevel*(1+(p.formPool?.zenkaiPowerPct??0)/100),random});
  return {xp:0n,gold:0n,items};
@@ -182,8 +186,9 @@ async function shareHqXp(c,characterId,xp,boss,pointsBonus,batch,pointsPct=0){
 }
 // World Boss: losowania z listy łupu i dokładnie jedna esencja bossa; bez EXP i złota.
 async function calculateWorldBossKill(c,row,kill,random){
- const b=row.state.worldBoss,items=[];
+ const b=row.state.worldBoss,items=[],buff=await killEffects(c,row,kill);
  mergeWorldLoot(items,await materializeWorldLoot(c,row,rollBossLoot(b.loot,b.lootRolls,random),kill.at));
+ mergeWorldLoot(items,await materializeWorldLoot(c,row,rollChestDrops(await loadChestRules(c,row.revision_id),buff.premiumDrop,random),kill.at));
  mergeWorldLoot(items,[{definitionId:b.essence,qualityId:rollEssenceQuality(b.essenceChances,random),quantity:1}]);
  return {xp:0n,gold:0n,items};
 }
@@ -218,6 +223,7 @@ export async function calculateWorldKill(c,row,kill,random=Math.random){
  // Drop z bieżącej walki jest już w kill.pendingLoot, więc druga sztuka nie wypadnie.
  drops.push(...rollQuestDrops(questDrops,e,bonuses,kill.pendingLoot??[],random));
  applyParticleBonus(drops,gear('particleDoubleChancePct'),gear('particleTripleChancePct'),random);
+ drops.push(...rollChestDrops(await loadChestRules(c,row.revision_id),buff.premiumDrop,random));
  const items=await materializeWorldLoot(c,row,drops,kill.at);
  if(!boss){
   await appendPvpGear(c,row,items,e,random,bonuses);

@@ -29,6 +29,14 @@ Wzór wpisu:
 - Sprawdzone: npm test, test bazy ascension-db, w przeglądarce kreator (postawienie NPC, publikacja), odmowa przed pierwszym wyniesieniem, użycie przedmiotu z potwierdzeniem i bez wyniesienia, wybór techniki u Kaia. Pierwsze wyniesienie i punkty Boskiej KI ustawiłem w jednorazowej bazie SQL-em.
 - Zostało / uwagi: sklep za Zeni ma ofertę w kodzie, więc z kreatora przedmiot da się dodać tylko do handlarzy (złoto), dropu i nagród. tools/generate-editor-placeholders.mjs jest nieaktualny: uruchomiony kasuje ręczne wpisy z public/world-editor-extra.mjs (realmProps, realmNpcs), więc wpis Kaia dodałem ręcznie.
 
+## 2026-12-23 — Claude — [47a] Szkatułki i klucze
+- Gałąź i commit: claude/47a-szkatulki-klucze-dc6e79 (z Enginev3), commit z tym wpisem
+- Zrobione: 8 przedmiotów (migracja 204), otwieranie szkatułka+klucz z losowaniem z wag, ukryty drop ze wszystkich mobów i bossów (tylko Precyzyjny Radar ×2), kreator „Szkatułki i klucze”, zaślepki grafik dla [47b].
+- Pliki: engine-v3/{src/content/chest-rules.mjs,src/inventory/usable-items.mjs,src/battle/{world-rewards,group-boss}.mjs,public/chest-form.mjs,migrations/204_chests_and_keys.sql}, assets/items/{szkatulka,klucz}-*.png
+- Sprawdzone: npm test, test/chests-db.integration.mjs, przeglądarka na jednorazowej bazie (kreator, publikacja, drop w Wieży, otwarcie).
+- Zostało / uwagi: szanse startowe do akceptacji właściciela (tabela w PR). [47b]: podmień 8 plików PNG pod tymi samymi nazwami.
+- Po review: migracja 204 (203 zajęta), pełny plecak odmawia otwarcia przed losowaniem, wycofane przedmioty zgłaszane w chest_rules i pomijane w puli.
+
 ## 2026-12-23 — Claude — [b] Wyniesienie techniki na Boską (Whis)
 - Gałąź i commit: claude/boska-ki-b-wyniesienie (PR do Enginev3).
 - Zrobione: nagroda questa „Wyniesienie technik (Boska)” z oknem wyboru grafikami, jedno wyniesienie na postać, Boska technika w PvM i PvP (procent bazy za punkt Boskiej KI, premie form SSJ God i wyżej, przechodzi przez blok Perfect SSB), dopisek „Boska” i złota ramka, NPC Whis (zaślepka) w kreatorze, pole procentu w „Wyniesienie technik”, słownik.
