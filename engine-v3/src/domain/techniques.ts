@@ -20,7 +20,8 @@ export function shotFactors(shots=1){
  if(!Number.isInteger(shots)||shots<1||shots>20)throw Error('Invalid KI volley');
  return Array.from({length:shots},(_,i)=>0.9**i);
 }
-// [41a] Seria: suma obrażeń dzielona po równo na ciosy, każdy cios +bonusPct % sumy. volley: Działo KI, pociski jak w shotFactors.
+// [41a] Seria: suma obrażeń dzielona po równo na ciosy, każdy cios +bonusPct % sumy. Pancerz dzieli wołający: armor*factor.
+// volley: Działo KI, pociski jak w shotFactors, każdy przeciw całemu pancerzowi.
 export function strikeFactors(shots=1,bonusPct=0,volley=false){
  const factors=shotFactors(shots);
  return volley?factors:factors.map(()=>1/shots+(shots>1?nonnegative(bonusPct)/100:0));

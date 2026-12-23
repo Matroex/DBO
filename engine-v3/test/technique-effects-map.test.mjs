@@ -270,3 +270,10 @@ test('[41a] mapa: premia za cios serii nie działa bez serii; ikona Wchłonięci
  assert.equal(publicWorldStatus({id:'b',version:1,status:'running',state},0).hero.effects.absorb,1);
 });
 
+test('[41a] mapa: seria dzieli pancerz, Działo KI bez zmian',()=>{
+ const dealt=(effects,id='x',shots=4)=>heroWorldAttack(r,t,hero(effects,{techniqueId:id},{shots}),[enemy()],0,()=>({...hit,armor:200}),()=>0,{boss:false,storySoldier:false,guardian:false}).results.reduce((sum,h)=>sum+Math.round(h.actual),0);
+ assert.equal(dealt(undefined,'x',1),100);
+ assert.equal(dealt(undefined),100);
+ assert.equal(dealt({seriesBonus:{pct:10}}),140);
+ assert.equal(dealt(undefined,'dzialo_ki'),100+80+62+46);
+});

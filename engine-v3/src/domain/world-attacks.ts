@@ -59,7 +59,8 @@ export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero
  const own=allowed(fx),passive=allowed(mine);
  const results:(ReturnType<typeof resolveHit>&{actual:number;defeated:boolean;target:WorldAttackEnemy})[]=[];
  const single=wave&&(definition?.singleTarget??h.techniqueId==='dzialo_ki');
- const factors=strikeFactors(wave?definition?.shots:mine?.series?.shots,wave?fx?.seriesBonus?.pct:mine?.seriesBonus?.pct,wave&&h.techniqueId==='dzialo_ki');
+ const volley=wave&&h.techniqueId==='dzialo_ki';
+ const factors=strikeFactors(wave?definition?.shots:mine?.series?.shots,wave?fx?.seriesBonus?.pct:mine?.seriesBonus?.pct,volley);
  const crit=wave?fx?.crit:undefined,sure=wave&&!!fx?.unavoidable;
  let drained=false;
  // Ogłuszenie i krwawienie z ekwipunku: raz na pocisk techniki, raz na serię zwykłych ciosów.
@@ -78,7 +79,7 @@ export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero
    if(e.hp<=0)break;
    const input=hitInput(e,wave),gain=h.absorbed,loss=e.fx?.absorbed;
    const base=wave?power:(h.attackMax===undefined?power:input.attack)+(gain?.attack??0);
-   const hit=resolveHit(r,{...input,attack:base*factor*bonus,armor:Math.max(0,input.armor-(loss?.armor??0))*(1-pierce/100),attackerSpeed:input.attackerSpeed+(gain?.speed??0),defenderSpeed:Math.max(0,input.defenderSpeed-(loss?.speed??0)),technique:wave,noDodge:sure,
+   const hit=resolveHit(r,{...input,attack:base*factor*bonus,armor:Math.max(0,input.armor-(loss?.armor??0))*(1-pierce/100)*(volley?1:factor),attackerSpeed:input.attackerSpeed+(gain?.speed??0),defenderSpeed:Math.max(0,input.defenderSpeed-(loss?.speed??0)),technique:wave,noDodge:sure,
     ...(crit?{criticalChancePct:input.criticalChancePct+crit.chancePct,minCriticalMultiplier:crit.multiplier}:{}),
     intelligenceReduction:wave?intelligenceReduction(t,Math.max(0,e.intelligence-(loss?.intelligence??0)),(h.techniqueIntelligence??0)+(gain?.intelligence??0)):0},random);
    const actual=Math.min(e.hp,hit.damage*(opts.boss?1+Math.max(0,h.bossDamagePct)/100:1));

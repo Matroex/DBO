@@ -307,3 +307,11 @@ test('[41a] kreator: nowe efekty przechodzą walidację i opis; przemiana ich ni
  assert.deepEqual(toData(toForm(definition(effects))).levels[0].effects,effects);
  assert.deepEqual(effectList(true).filter(e=>Object.hasOwn(effects,e.id)).map(e=>e.id),['seriesBonus']);
 });
+
+test('[41a] seria dzieli pancerz: bez premii tyle co jeden cios, premia działa też przeciw obronie',()=>{
+ const sum=(effects,over)=>rounded(turn(fighter(),fighter({armor:200}),tech(effects,over))).reduce((a,b)=>a+b,0);
+ assert.equal(sum(undefined),100);
+ assert.equal(sum(undefined,{shots:4}),100);
+ assert.equal(sum({seriesBonus:{pct:10}},{shots:4}),140);
+ assert.equal(sum(undefined,{id:'dzialo_ki',shots:3}),100+80+62);
+});
