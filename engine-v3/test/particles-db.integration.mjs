@@ -28,9 +28,18 @@ test('particles go to the counter at claim, never the bag, and pay for technique
   const player=await auth.register('prt_'+suffix,'test-password'),hero=await chars.create(player.id,{name:'Prt '+suffix,raceId:'saiyan'});
   const {rows:[rev]}=await pool.query("SELECT id FROM content_revisions WHERE status='published'");
   const defs=await characterParticles(pool,hero.id,rev.id);
-  assert.equal(defs.find(p=>p.id==='zenkai').visible,true);assert.equal(defs.find(p=>p.id==='kaio').visible,false);
+  assert.ok(defs.every(p=>!p.visible),'bez technik nie widać żadnej cząsteczki');
+  const {rows:[table]}=await pool.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='loot_table' AND definition_id='world_particles'",[rev.id]);
+  assert.deepEqual(defs.map(p=>table.data.rows.find(r=>r.itemId==='particle:'+p.id)?.chancePct),defs.map(()=>0.1));
+  const row={character_id:hero.id,revision_id:rev.id},every=table.data.rows.map(r=>({itemId:r.itemId,quantity:1}));
+  const dropped=async()=>(await materializeWorldLoot(pool,row,every)).map(i=>i.definitionId.slice(9)).sort();
+  assert.deepEqual(await dropped(),[]);
+  // Technika otwiera dokładnie te cząsteczki, których wymaga do ulepszeń.
+  await pool.query("INSERT INTO character_techniques(character_id,technique_id,level) VALUES($1,'fala_uderzeniowa',1)",[hero.id]);
+  assert.deepEqual(await dropped(),['zenkai']);
+  assert.deepEqual((await characterParticles(pool,hero.id,rev.id)).filter(p=>p.visible).map(p=>p.id),['zenkai']);
   // Wpis łupu z cząsteczką: bez definicji przedmiotu, z nazwą w podsumowaniu, nieznane cząsteczki są pomijane.
-  const loot=await materializeWorldLoot(pool,{revision_id:rev.id},[{itemId:'particle:zenkai',quantity:3},{itemId:'particle:nope',quantity:1}]);
+  const loot=await materializeWorldLoot(pool,row,[{itemId:'particle:zenkai',quantity:3},{itemId:'particle:nope',quantity:1}]);
   assert.deepEqual(loot,[{definitionId:'particle:zenkai',qualityId:'particle',quantity:3}]);
   const shown=await enrichWorldLoot(pool,{revision_id:rev.id},{pendingLoot:[{index:0,...loot[0]}]});
   assert.equal(shown.pendingLoot[0].name,'Cząsteczki Zenkai');assert.equal(shown.pendingLoot[0].sellable,false);assert.equal(shown.pendingLoot[0].particle,true);
@@ -42,6 +51,11 @@ test('particles go to the counter at claim, never the bag, and pay for technique
   assert.equal((await pool.query('SELECT count(*)::int AS n FROM inventory_items WHERE character_id=$1 AND definition_id LIKE $2',[hero.id,'particle:%'])).rows[0].n,0);
   // Ulepszanie techniki: 500 Zenkai na poziom 2.
   await pool.query("INSERT INTO character_techniques(character_id,technique_id,level) VALUES($1,'fala_uderzeniowa',1) ON CONFLICT DO NOTHING",[hero.id]);
+  // Licznik zostaje widoczny i dalej dropi, nawet gdy postać nie ma już techniki.
+  const other=await chars.create((await auth.register('prk_'+suffix,'test-password')).id,{name:'Prk '+suffix,raceId:'saiyan'});
+  await addParticles(pool,other.id,'smocze',2);
+  assert.deepEqual((await characterParticles(pool,other.id,rev.id)).filter(p=>p.visible).map(p=>[p.id,p.amount]),[['smocze','2']]);
+  assert.equal((await materializeWorldLoot(pool,{...row,character_id:other.id},[{itemId:'particle:smocze',quantity:1}])).length,1);
   await pool.query('UPDATE characters SET level=250 WHERE id=$1',[hero.id]);
   await pool.query("UPDATE character_stats SET value=1000 WHERE character_id=$1 AND stat_id='ki'",[hero.id]);
   await pool.query("INSERT INTO wallets(character_id,currency_id,balance) VALUES($1,'gold',100000) ON CONFLICT(character_id,currency_id) DO UPDATE SET balance=100000",[hero.id]);

@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-23 — Claude — [40d] cząsteczki wymagane do ulepszeń
+- Gałąź i commit: claude/40d-czasteczki-3b72e9, PR do Enginev3
+- Zrobione: cząsteczkę widzi i zbiera postać z techniką, która jej wymaga (albo z `unlockedBy`), oraz ta, która ma już licznik. Migracja 195: drop 0,1% z mobów dla pozostałych 9 cząsteczek, Zenkai bez „widoczna zawsze”. Pole szansy dropu w panelu „Cząsteczki” (zapisuje wiersz w `world_particles`).
+- Pliki: engine-v3 (migrations/195, src/character/particles.mjs, src/battle/world-rewards.mjs, public/creator-particles.mjs, content-studio.*, creator-shell.mjs, test/particles-db)
+- Sprawdzone: `npm test`, testy bazy dotykające cząsteczek i technik, w przeglądarce kreator, publikacja, pulpit i ulepszenie Fali. Dropu z walki w przeglądarce nie rozegrano (test bazy).
+- Uwaga: postać bez Fali i bez licznika Zenkai przestaje widzieć i zbierać Zenkai.
+
 ## 2026-12-23 — Claude — [40a] techniki: rasy, 5 poziomów, nowy formularz w kreatorze
 - Gałąź i commit: claude/40a-techniki-poziomy-4eb7e0, PR do Enginev3
 - Zrobione: rasa przy technice (zastępuje wyjątek `dzialo_ki`), tabela 5 poziomów w treści gry (migracja 194), ulepszanie z progiem G/B na każdym poziomie, kreator technik z filtrami, kopiowaniem i walidacją przy polach, grafika per poziom z zaślepką.

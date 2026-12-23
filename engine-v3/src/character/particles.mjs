@@ -1,6 +1,7 @@
 // Cząsteczki (Zenkai, Kaio…) to liczniki postaci, nie przedmioty: dropią w łupach jako wpisy „particle:<id>”, nie trafiają do plecaka.
 // Definicje (nazwa, grafika, czy widać je na pulpicie) ustawia się w kreatorze: combat_rules „particles”.
-import {revisionContent} from '../content/content-cache.mjs';
+import {revisionContent,revisionDefinitions} from '../content/content-cache.mjs';
+import {techniqueUpgradeSteps} from './technique-upgrade-rules.mjs';
 export const particlePrefix='particle:';
 export const isParticleDrop=itemId=>typeof itemId==='string'&&itemId.startsWith(particlePrefix);
 export const particleIdOf=itemId=>itemId.slice(particlePrefix.length);
@@ -13,7 +14,7 @@ export function validateParticleRules(data){
   if(typeof p.id!=='string'||!/^[a-z0-9-]{1,40}$/.test(p.id)||ids.has(p.id))fail();
   ids.add(p.id);
   if(typeof p.name!=='string'||!p.name.trim()||p.name.length>60||typeof p.visible!=='boolean')fail();
-  // unlockedBy: id techniki; cząsteczka dropi i jest widoczna dopiero dla postaci, które ją odblokowały.
+  // unlockedBy: id techniki, która też otwiera cząsteczkę (obok technik mających ją w wymaganiach ulepszeń).
   if(p.unlockedBy!==undefined&&(typeof p.unlockedBy!=='string'||!/^[a-z0-9][a-z0-9_.:-]{0,127}$/.test(p.unlockedBy)))fail();
   if(p.image!==undefined&&(typeof p.image!=='string'||p.image.length>200||!/^assets\/[A-Za-z0-9_./-]+$/.test(p.image)||p.image.includes('..')))fail();
  }
@@ -30,18 +31,24 @@ export async function addParticles(c,characterId,particleId,amount){
  const add=BigInt(amount);if(add<=0n)return;
  await c.query('INSERT INTO character_particles(character_id,particle_id,amount) VALUES($1,$2,$3) ON CONFLICT(character_id,particle_id) DO UPDATE SET amount=character_particles.amount+EXCLUDED.amount',[characterId,particleId,add.toString()]);
 }
-export async function ownedTechniqueIds(c,characterId){
- const {rows}=await c.query('SELECT technique_id FROM character_techniques WHERE character_id=$1',[characterId]);
- return new Set(rows.map(r=>r.technique_id));
+// Cząsteczki, które postać zbiera: wymagane do ulepszenia posiadanej techniki (albo z unlockedBy).
+// Kto już ma licznik, zbiera dalej, więc nikomu nic nie znika.
+export async function collectedParticles(c,characterId,revisionId){
+ const {rows:techniques}=await c.query('SELECT technique_id FROM character_techniques WHERE character_id=$1',[characterId]);
+ const owned=new Set(techniques.map(r=>r.technique_id));
+ const {rows:counters}=await c.query('SELECT particle_id FROM character_particles WHERE character_id=$1',[characterId]);
+ const ids=new Set(counters.map(r=>r.particle_id));
+ for(const t of (await revisionDefinitions(c,revisionId,'technique',[...owned])).values())
+  for(const step of techniqueUpgradeSteps(t))for(const id of Object.keys(step.particles??{}))ids.add(id);
+ for(const def of (await loadParticleDefs(c,revisionId)).values())if(def.unlockedBy&&owned.has(def.unlockedBy))ids.add(def.id);
+ return ids;
 }
-// Cząsteczka z unlockedBy jest dostępna (drop i widoczność) dopiero po odblokowaniu tej techniki.
-export const particleUnlocked=(def,owned)=>!def.unlockedBy||owned.has(def.unlockedBy);
-// Wszystkie zdefiniowane cząsteczki z ilościami postaci (visible = pokazuj na pulpicie i w technikach; odblokowane techniką też są widoczne).
+// Wszystkie zdefiniowane cząsteczki z ilościami postaci (visible = pokazuj na pulpicie i w technikach).
 export async function characterParticles(c,characterId,revisionId){
  const defs=await loadParticleDefs(c,revisionId);
  const {rows}=await c.query('SELECT particle_id,amount::text AS amount FROM character_particles WHERE character_id=$1',[characterId]);
- const own=new Map(rows.map(r=>[r.particle_id,r.amount])),owned=await ownedTechniqueIds(c,characterId);
- return [...defs.values()].map(p=>({id:p.id,name:p.name,image:p.image??null,visible:p.visible||(!!p.unlockedBy&&owned.has(p.unlockedBy)),amount:own.get(p.id)??'0'}));
+ const own=new Map(rows.map(r=>[r.particle_id,r.amount])),collected=await collectedParticles(c,characterId,revisionId);
+ return [...defs.values()].map(p=>({id:p.id,name:p.name,image:p.image??null,visible:p.visible||collected.has(p.id),amount:own.get(p.id)??'0'}));
 }
 // Szansa na podwójny i potrójny drop dotyczy tylko cząsteczek (osobne losowanie, potrójny ma pierwszeństwo).
 export function applyParticleBonus(drops,doublePct,triplePct,random){
