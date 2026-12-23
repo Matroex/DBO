@@ -4,32 +4,39 @@ Wynik `node tools/balance-draws.mjs 20` (w `engine-v3/`). Omówienie: [raport](2
 
 ### Remisy, poziom 500
 
-| Wariant | Remisy ogółem | Para „najlepsze” | Para „Wytrzymałość” | Najgorsza para | Krótsze niż 5 (bonusy / czyste) | Jednym ciosem | Średnio rund | Nie do pokonania | Cały cel |
-|---|---|---|---|---|---|---|---|---|---|
-| pakiet (od 6. rundy +100%, limit 30) | 7,2% | 71,8% | 100% | 100% | 0% / 0% | 0% | 13,3 | nikt | nie |
-| zmęczenie od 4. rundy +100% | 6,1% | 66,8% | 99,2% | 99,2% | 0% / 0% | 0% | 12,5 | nikt | nie |
-| zmęczenie od 6. rundy +300% | 2,4% | 22% | 60,6% | 60,6% | 0% / 0% | 0% | 11,8 | nikt | nie |
-| zmęczenie od 6. rundy +1000% | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 10,4 | nikt | TAK |
-| zmęczenie od 10. rundy +500% | 2% | 15% | 51,6% | 51,6% | 0% / 0% | 0% | 12,9 | nikt | nie |
-| zmęczenie od 6. rundy +500% | 0,5% | 1,8% | 13,2% | 13,2% | 0% / 0% | 0% | 11,2 | nikt | nie |
-| limit 50 | 2,2% | 14,4% | 65,2% | 65,2% | 0% / 0% | 0% | 14,2 | nikt | nie |
-| zmęczenie od 6. rundy +300%, limit 50 | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 11,9 | nikt | TAK |
-| zmęczenie ×1,5 co rundę od 6. | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 11,8 | nikt | TAK |
-| zmęczenie ×2 co rundę od 6. | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 10,7 | nikt | TAK |
-| zmęczenie ×2 co rundę od 10. | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 12,5 | nikt | TAK |
-| zmęczenie ×1,5 co rundę od 10. | 0% | 0% | 0,4% | 0,4% | 0% / 0% | 0% | 13,5 | nikt | TAK |
-| zmęczenie ×2 co rundę od 6., limit 40 | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 10,7 | nikt | TAK |
-| krzywa tury 20% | 8% | 75,8% | 100% | 100% | 0% / 0% | 0% | 14,5 | nikt | nie |
-| krzywa tury 35% | 6,3% | 68,2% | 100% | 100% | 3,5% / 0% | 0% | 11,9 | nikt | nie |
-| krzywa tury rośnie co rundę o 10% od 10. | 5,7% | 66,2% | 99,2% | 99,2% | 0% / 0% | 0% | 12,8 | nikt | nie |
-| bez leczenia od 6. rundy | 6,5% | 69% | 100% | 100% | 0% / 0% | 0% | 12,7 | nikt | nie |
-| minimum obrażeń 30% zamiast 10% | 3,9% | 36,8% | 73,4% | 73,4% | 0% / 0% | 0% | 12,7 | nikt | nie |
-| minimum obrażeń 60% | 0,5% | 1,6% | 9,2% | 9,2% | 0% / 0% | 0% | 11,8 | Wszystkie najlepsze naraz | nie |
-| pancerz słabszy (dzielnik 2→8) | 2,1% | 0,6% | 69,2% | 69,2% | 0% / 0% | 0% | 11,7 | Wszystkie najlepsze naraz | nie |
-| ×2 od 6. + minimum 30% | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 10,3 | nikt | TAK |
-| ×2 od 8. + minimum 30% | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 11,3 | nikt | TAK |
-| ×2 od 6. + redukcje na przedmiotach ×0,25 | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 10,1 | nikt | TAK |
-| ×2 od 6. + minimum 30% + redukcje ×0,25 | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 9,7 | nikt | TAK |
+| Wariant | Remisy ogółem | Para „najlepsze” | Para „Wytrzymałość” | Najgorsza para | Krótsze niż 5 (bonusy / czyste) | Jednym ciosem | Średnio rund | Lustra: wygrywa pierwszy | w tym „najlepsze” | w tym „Wytrzymałość” | Nie do pokonania | Cały cel |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| pakiet (od 6. rundy +100%, limit 30) | 7,2% | 71,8% | 100% | 100% | 0% / 0% | 0% | 13,3 | 63,8% | 45% | — | nikt | nie |
+| zmęczenie od 4. rundy +100% | 6,1% | 66,8% | 99,2% | 99,2% | 0% / 0% | 0% | 12,5 | 62,3% | 40% | 50% | nikt | nie |
+| zmęczenie od 6. rundy +300% | 2,4% | 22% | 60,6% | 60,6% | 0% / 0% | 0% | 11,8 | 60,8% | 49,2% | 34,6% | nikt | nie |
+| zmęczenie od 6. rundy +1000% | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 10,4 | 60% | 53% | 52% | nikt | TAK |
+| zmęczenie od 10. rundy +500% | 2% | 15% | 51,6% | 51,6% | 0% / 0% | 0% | 12,9 | 59,4% | 51,4% | 41,9% | nikt | nie |
+| zmęczenie od 6. rundy +500% | 0,5% | 1,8% | 13,2% | 13,2% | 0% / 0% | 0% | 11,2 | 60,6% | 50% | 47,6% | nikt | nie |
+| limit 50 | 2,2% | 14,4% | 65,2% | 65,2% | 0% / 0% | 0% | 14,2 | 61% | 43,2% | 52,2% | nikt | nie |
+| zmęczenie od 6. rundy +300%, limit 50 | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 11,9 | 59,2% | 48% | 50% | nikt | TAK |
+| zmęczenie ×1,5 co rundę od 6. | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 11,8 | 62,7% | 59% | 56% | nikt | TAK |
+| zmęczenie ×2 co rundę od 6. | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 10,7 | 60,5% | 53% | 52% | nikt | TAK |
+| zmęczenie ×2 co rundę od 10. | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 12,5 | 61,5% | 59% | 60% | nikt | TAK |
+| zmęczenie ×1,5 co rundę od 10. | 0% | 0% | 0,4% | 0,4% | 0% / 0% | 0% | 13,5 | 58,6% | 50% | 57,6% | nikt | TAK |
+| zmęczenie ×2 co rundę od 6., limit 40 | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 10,7 | 60,5% | 53% | 52% | nikt | TAK |
+| krzywa tury 20% | 8% | 75,8% | 100% | 100% | 0% / 0% | 0% | 14,5 | 60,7% | 45% | — | nikt | nie |
+| krzywa tury 35% | 6,3% | 68,2% | 100% | 100% | 3,5% / 0% | 0% | 11,9 | 64,8% | 50% | — | nikt | nie |
+| krzywa tury rośnie co rundę o 10% od 10. | 5,7% | 66,2% | 99,2% | 99,2% | 0% / 0% | 0% | 12,8 | 64,4% | 50% | 50% | Redukcja i siła ataku (Nameczanin) | nie |
+| bez leczenia od 6. rundy | 6,5% | 69% | 100% | 100% | 0% / 0% | 0% | 12,7 | 64% | 45% | — | nikt | nie |
+| na koniec rundy od 10. obie strony tracą 1%, 2%, 4%… życia | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 10,7 | 56,8% | 43% | 44% | Redukcja i siła ataku (Nameczanin) | nie |
+| na koniec rundy od 10. obie strony tracą 5%, 10%, 20%… życia | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 10 | 58,2% | 53% | 49% | Redukcja i siła ataku (Nameczanin) | nie |
+| na koniec rundy od 6. obie strony tracą 1%, 2%, 4%… życia | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 9,2 | 61,3% | 54% | 56% | nikt | TAK |
+| bez mocniejszych ciosów, tylko utrata życia od 10. po 2% | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 11,2 | 53,7% | 54% | 53% | Redukcja i siła ataku (Nameczanin) | nie |
+| utrata życia od 10. po 2% + minimum 30% | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 11,1 | 54,8% | 56% | 54% | Redukcja i siła ataku (Nameczanin) | nie |
+| utrata życia od 10. po 2% + redukcje ×0,25 | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 10,8 | 58,2% | 54% | 57% | nikt | TAK |
+| utrata życia od 10. po 2% + minimum 30% + redukcje ×0,25 | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 10,8 | 58,5% | 56% | 53% | nikt | TAK |
+| minimum obrażeń 30% zamiast 10% | 3,9% | 36,8% | 73,4% | 73,4% | 0% / 0% | 0% | 12,7 | 64,2% | 48,9% | 60% | nikt | nie |
+| minimum obrażeń 60% | 0,5% | 1,6% | 9,2% | 9,2% | 0% / 0% | 0% | 11,8 | 60,5% | 51,1% | 48,8% | Wszystkie najlepsze naraz (Nameczanin) | nie |
+| pancerz słabszy (dzielnik 2→8) | 2,1% | 0,6% | 69,2% | 69,2% | 0% / 0% | 0% | 11,7 | 63,3% | 55,1% | 50% | nikt | nie |
+| ×2 od 6. + minimum 30% | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 10,3 | 60% | 46% | 54% | nikt | TAK |
+| ×2 od 8. + minimum 30% | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 11,3 | 60,3% | 53% | 51% | nikt | TAK |
+| ×2 od 6. + redukcje na przedmiotach ×0,25 | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 10,1 | 62,5% | 56% | 57% | nikt | TAK |
+| ×2 od 6. + minimum 30% + redukcje ×0,25 | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 9,7 | 62,7% | 59% | 55% | nikt | TAK |
 
 #### Buildy, poziom 500 (wygrane / przegrane, %)
 
@@ -52,6 +59,13 @@ Wynik `node tools/balance-draws.mjs 20` (w `engine-v3/`). Omówienie: [raport](2
 | krzywa tury 35% | 22 / 78 | 43 / 35 | 22 / 78 | 82 / 18 | 39 / 58 | 74 / 13 |
 | krzywa tury rośnie co rundę o 10% od 10. | 24 / 76 | 44 / 36 | 20 / 80 | 80 / 20 | 40 / 58 | 75 / 13 |
 | bez leczenia od 6. rundy | 19 / 81 | 46 / 32 | 18 / 82 | 83 / 17 | 40 / 56 | 74 / 13 |
+| na koniec rundy od 10. obie strony tracą 1%, 2%, 4%… życia | 25 / 75 | 54 / 46 | 23 / 77 | 78 / 22 | 42 / 58 | 78 / 22 |
+| na koniec rundy od 10. obie strony tracą 5%, 10%, 20%… życia | 25 / 75 | 54 / 46 | 24 / 77 | 77 / 23 | 44 / 56 | 77 / 23 |
+| na koniec rundy od 6. obie strony tracą 1%, 2%, 4%… życia | 25 / 75 | 55 / 45 | 24 / 76 | 76 / 24 | 44 / 56 | 76 / 24 |
+| bez mocniejszych ciosów, tylko utrata życia od 10. po 2% | 25 / 75 | 55 / 45 | 24 / 76 | 78 / 22 | 44 / 56 | 75 / 25 |
+| utrata życia od 10. po 2% + minimum 30% | 27 / 73 | 56 / 44 | 24 / 76 | 69 / 31 | 44 / 56 | 80 / 20 |
+| utrata życia od 10. po 2% + redukcje ×0,25 | 31 / 69 | 57 / 43 | 25 / 75 | 73 / 27 | 48 / 52 | 65 / 35 |
+| utrata życia od 10. po 2% + minimum 30% + redukcje ×0,25 | 33 / 67 | 59 / 41 | 27 / 73 | 63 / 37 | 50 / 50 | 69 / 31 |
 | minimum obrażeń 30% zamiast 10% | 26 / 74 | 48 / 38 | 24 / 76 | 65 / 35 | 44 / 56 | 82 / 9 |
 | minimum obrażeń 60% | 27 / 73 | 56 / 42 | 26 / 74 | 57 / 43 | 46 / 54 | 87 / 12 |
 | pancerz słabszy (dzielnik 2→8) | 26 / 74 | 45 / 43 | 24 / 76 | 69 / 31 | 42 / 58 | 87 / 12 |
@@ -81,6 +95,13 @@ Wynik `node tools/balance-draws.mjs 20` (w `engine-v3/`). Omówienie: [raport](2
 | krzywa tury 35% | 42 / 51 | 44 / 53 | 61 / 31 | 42 / 51 | 44 / 49 |
 | krzywa tury rośnie co rundę o 10% od 10. | 42 / 52 | 45 / 52 | 64 / 29 | 43 / 51 | 42 / 52 |
 | bez leczenia od 6. rundy | 45 / 49 | 46 / 51 | 55 / 37 | 44 / 48 | 44 / 49 |
+| na koniec rundy od 10. obie strony tracą 1%, 2%, 4%… życia | 45 / 55 | 43 / 57 | 77 / 23 | 43 / 57 | 42 / 58 |
+| na koniec rundy od 10. obie strony tracą 5%, 10%, 20%… życia | 45 / 55 | 41 / 59 | 80 / 20 | 43 / 57 | 42 / 58 |
+| na koniec rundy od 6. obie strony tracą 1%, 2%, 4%… życia | 45 / 55 | 39 / 61 | 81 / 19 | 43 / 57 | 42 / 58 |
+| bez mocniejszych ciosów, tylko utrata życia od 10. po 2% | 47 / 53 | 39 / 61 | 81 / 19 | 43 / 58 | 41 / 59 |
+| utrata życia od 10. po 2% + minimum 30% | 45 / 55 | 38 / 62 | 84 / 16 | 42 / 58 | 41 / 59 |
+| utrata życia od 10. po 2% + redukcje ×0,25 | 45 / 55 | 39 / 61 | 88 / 12 | 41 / 59 | 38 / 62 |
+| utrata życia od 10. po 2% + minimum 30% + redukcje ×0,25 | 45 / 55 | 37 / 63 | 88 / 12 | 42 / 58 | 38 / 62 |
 | minimum obrażeń 30% zamiast 10% | 42 / 54 | 43 / 56 | 73 / 22 | 42 / 54 | 41 / 55 |
 | minimum obrażeń 60% | 44 / 56 | 41 / 59 | 77 / 21 | 44 / 56 | 43 / 56 |
 | pancerz słabszy (dzielnik 2→8) | 43 / 54 | 42 / 58 | 72 / 25 | 44 / 54 | 44 / 54 |
@@ -91,32 +112,39 @@ Wynik `node tools/balance-draws.mjs 20` (w `engine-v3/`). Omówienie: [raport](2
 
 ### Remisy, poziom 100
 
-| Wariant | Remisy ogółem | Para „najlepsze” | Para „Wytrzymałość” | Najgorsza para | Krótsze niż 5 (bonusy / czyste) | Jednym ciosem | Średnio rund | Nie do pokonania | Cały cel |
-|---|---|---|---|---|---|---|---|---|---|
-| pakiet (od 6. rundy +100%, limit 30) | 5,9% | 100% | 70,4% | 100% | 0% / 0% | 0% | 14,4 | Redukcja i siła ataku | nie |
-| zmęczenie od 4. rundy +100% | 4,8% | 100% | 64% | 100% | 0% / 0% | 0% | 13,2 | Redukcja i siła ataku | nie |
-| zmęczenie od 6. rundy +300% | 1,8% | 64% | 0% | 64% | 0% / 0% | 0% | 12,1 | Redukcja i siła ataku | nie |
-| zmęczenie od 6. rundy +1000% | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 10,4 | nikt | TAK |
-| zmęczenie od 10. rundy +500% | 1,8% | 64% | 0% | 64% | 0% / 0% | 0% | 14 | Redukcja i siła ataku | nie |
-| zmęczenie od 6. rundy +500% | 0,3% | 12,2% | 0% | 12,2% | 0% / 0% | 0% | 11,3 | nikt | nie |
-| limit 50 | 2% | 72,8% | 0% | 72,8% | 0% / 0% | 0% | 15,1 | Redukcja i siła ataku | nie |
-| zmęczenie od 6. rundy +300%, limit 50 | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 12,2 | Redukcja i siła ataku | nie |
-| zmęczenie ×1,5 co rundę od 6. | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 12,6 | Redukcja i siła ataku | nie |
-| zmęczenie ×2 co rundę od 6. | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 11,1 | nikt | TAK |
-| zmęczenie ×2 co rundę od 10. | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 13,9 | nikt | TAK |
-| zmęczenie ×1,5 co rundę od 10. | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 15,3 | nikt | TAK |
-| zmęczenie ×2 co rundę od 6., limit 40 | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 11,1 | nikt | TAK |
-| krzywa tury 20% | 6,6% | 100% | 72% | 100% | 0% / 0% | 0% | 15,3 | Redukcja i siła ataku | nie |
-| krzywa tury 35% | 5,2% | 100% | 64% | 100% | 0,2% / 0% | 0% | 13,3 | Redukcja i siła ataku | nie |
-| krzywa tury rośnie co rundę o 10% od 10. | 5,1% | 100% | 64% | 100% | 0% / 0% | 0% | 14 | Redukcja i siła ataku | nie |
-| bez leczenia od 6. rundy | 5,7% | 100% | 70,4% | 100% | 0% / 0% | 0% | 13,8 | Redukcja i siła ataku | nie |
-| minimum obrażeń 30% zamiast 10% | 2,6% | 94,8% | 0% | 94,8% | 0% / 0% | 0% | 13,9 | nikt | nie |
-| minimum obrażeń 60% | 0% | 0,4% | 0% | 0,4% | 0% / 0% | 0% | 12,8 | Wszystkie najlepsze naraz | nie |
-| pancerz słabszy (dzielnik 2→8) | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 12,2 | nikt | TAK |
-| ×2 od 6. + minimum 30% | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 10,9 | nikt | TAK |
-| ×2 od 8. + minimum 30% | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 12,3 | nikt | TAK |
-| ×2 od 6. + redukcje na przedmiotach ×0,25 | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 10,7 | nikt | TAK |
-| ×2 od 6. + minimum 30% + redukcje ×0,25 | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 10,4 | nikt | TAK |
+| Wariant | Remisy ogółem | Para „najlepsze” | Para „Wytrzymałość” | Najgorsza para | Krótsze niż 5 (bonusy / czyste) | Jednym ciosem | Średnio rund | Lustra: wygrywa pierwszy | w tym „najlepsze” | w tym „Wytrzymałość” | Nie do pokonania | Cały cel |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| pakiet (od 6. rundy +100%, limit 30) | 5,9% | 100% | 70,4% | 100% | 0% / 0% | 0% | 14,4 | 68,3% | — | 75% | Redukcja i siła ataku (Saiyanin), Redukcja i siła ataku (Ziemianin), Redukcja i siła ataku (Nameczanin) | nie |
+| zmęczenie od 4. rundy +100% | 4,8% | 100% | 64% | 100% | 0% / 0% | 0% | 13,2 | 65,2% | — | 80% | Redukcja i siła ataku (Saiyanin), Redukcja i siła ataku (Ziemianin), Redukcja i siła ataku (Nameczanin) | nie |
+| zmęczenie od 6. rundy +300% | 1,8% | 64% | 0% | 64% | 0% / 0% | 0% | 12,1 | 71,9% | 65% | 75% | Redukcja i siła ataku (Saiyanin), Redukcja i siła ataku (Ziemianin), Redukcja i siła ataku (Nameczanin) | nie |
+| zmęczenie od 6. rundy +1000% | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 10,4 | 72,8% | 64% | 76% | Redukcja i siła ataku (Nameczanin) | nie |
+| zmęczenie od 10. rundy +500% | 1,8% | 64% | 0% | 64% | 0% / 0% | 0% | 14 | 73,8% | 50% | 83% | Redukcja i siła ataku (Saiyanin), Redukcja i siła ataku (Ziemianin) | nie |
+| zmęczenie od 6. rundy +500% | 0,3% | 12,2% | 0% | 12,2% | 0% / 0% | 0% | 11,3 | 67,4% | 63,3% | 70% | Redukcja i siła ataku (Saiyanin), Redukcja i siła ataku (Nameczanin) | nie |
+| limit 50 | 2% | 72,8% | 0% | 72,8% | 0% / 0% | 0% | 15,1 | 67,8% | 50% | 70% | Redukcja i siła ataku (Saiyanin), Redukcja i siła ataku (Ziemianin), Redukcja i siła ataku (Nameczanin) | nie |
+| zmęczenie od 6. rundy +300%, limit 50 | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 12,2 | 69,7% | 57% | 75% | Redukcja i siła ataku (Saiyanin), Redukcja i siła ataku (Ziemianin), Redukcja i siła ataku (Nameczanin) | nie |
+| zmęczenie ×1,5 co rundę od 6. | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 12,6 | 72,2% | 70% | 77% | Redukcja i siła ataku (Saiyanin), Redukcja i siła ataku (Ziemianin) | nie |
+| zmęczenie ×2 co rundę od 6. | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 11,1 | 77% | 80% | 83% | Redukcja i siła ataku (Nameczanin) | nie |
+| zmęczenie ×2 co rundę od 10. | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 13,9 | 85% | 99% | 100% | Redukcja i siła ataku (Saiyanin), Redukcja i siła ataku (Ziemianin) | nie |
+| zmęczenie ×1,5 co rundę od 10. | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 15,3 | 74,2% | 76% | 83% | Redukcja i siła ataku (Saiyanin), Redukcja i siła ataku (Ziemianin) | nie |
+| zmęczenie ×2 co rundę od 6., limit 40 | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 11,1 | 77% | 80% | 83% | Redukcja i siła ataku (Nameczanin) | nie |
+| krzywa tury 20% | 6,6% | 100% | 72% | 100% | 0% / 0% | 0% | 15,3 | 65,2% | — | 75% | Redukcja i siła ataku (Saiyanin), Redukcja i siła ataku (Ziemianin), Redukcja i siła ataku (Nameczanin), Redukcja i siła ataku (Demon Mrozu), Redukcja i siła ataku (Majin) | nie |
+| krzywa tury 35% | 5,2% | 100% | 64% | 100% | 0,2% / 0% | 0% | 13,3 | 70% | — | 85% | Redukcja i siła ataku (Saiyanin), Redukcja i siła ataku (Ziemianin), Redukcja i siła ataku (Nameczanin) | nie |
+| krzywa tury rośnie co rundę o 10% od 10. | 5,1% | 100% | 64% | 100% | 0% / 0% | 0% | 14 | 69,3% | — | 85% | Redukcja i siła ataku (Saiyanin), Redukcja i siła ataku (Ziemianin), Redukcja i siła ataku (Nameczanin) | nie |
+| bez leczenia od 6. rundy | 5,7% | 100% | 70,4% | 100% | 0% / 0% | 0% | 13,8 | 71,7% | — | 75% | Redukcja i siła ataku (Saiyanin), Redukcja i siła ataku (Ziemianin), Redukcja i siła ataku (Nameczanin) | nie |
+| na koniec rundy od 10. obie strony tracą 1%, 2%, 4%… życia | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 11,9 | 55,8% | 50% | 37% | Redukcja i siła ataku (Ziemianin), Redukcja i siła ataku (Nameczanin) | nie |
+| na koniec rundy od 10. obie strony tracą 5%, 10%, 20%… życia | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 11 | 53,5% | 50% | 41% | Redukcja i siła ataku (Nameczanin) | nie |
+| na koniec rundy od 6. obie strony tracą 1%, 2%, 4%… życia | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 10,1 | 56,7% | 50% | 41% | Redukcja i siła ataku (Nameczanin) | nie |
+| bez mocniejszych ciosów, tylko utrata życia od 10. po 2% | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 13 | 49,2% | 47% | 38% | nikt | TAK |
+| utrata życia od 10. po 2% + minimum 30% | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 13 | 50,8% | 49% | 39% | nikt | TAK |
+| utrata życia od 10. po 2% + redukcje ×0,25 | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 12,9 | 49,5% | 51% | 40% | nikt | TAK |
+| utrata życia od 10. po 2% + minimum 30% + redukcje ×0,25 | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 12,8 | 48,7% | 51% | 34% | nikt | TAK |
+| minimum obrażeń 30% zamiast 10% | 2,6% | 94,8% | 0% | 94,8% | 0% / 0% | 0% | 13,9 | 68,4% | 57,1% | 74% | nikt | nie |
+| minimum obrażeń 60% | 0% | 0,4% | 0% | 0,4% | 0% / 0% | 0% | 12,8 | 69,8% | 61,6% | 81% | Wszystkie najlepsze naraz (Nameczanin) | nie |
+| pancerz słabszy (dzielnik 2→8) | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 12,2 | 68,2% | 62% | 60% | Wszystkie najlepsze naraz (Ziemianin), Wszystkie najlepsze naraz (Nameczanin) | nie |
+| ×2 od 6. + minimum 30% | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 10,9 | 78% | 79% | 89% | nikt | TAK |
+| ×2 od 8. + minimum 30% | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 12,3 | 80,2% | 85% | 95% | nikt | TAK |
+| ×2 od 6. + redukcje na przedmiotach ×0,25 | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 10,7 | 77,7% | 89% | 90% | nikt | TAK |
+| ×2 od 6. + minimum 30% + redukcje ×0,25 | 0% | 0% | 0% | 0% | 0% / 0% | 0% | 10,4 | 74,3% | 76% | 81% | nikt | TAK |
 
 #### Buildy, poziom 100 (wygrane / przegrane, %)
 
@@ -139,6 +167,13 @@ Wynik `node tools/balance-draws.mjs 20` (w `engine-v3/`). Omówienie: [raport](2
 | krzywa tury 35% | 35 / 65 | 48 / 41 | 19 / 81 | 89 / 10 | 26 / 74 | 68 / 14 |
 | krzywa tury rośnie co rundę o 10% od 10. | 36 / 64 | 48 / 41 | 17 / 83 | 89 / 10 | 27 / 73 | 68 / 14 |
 | bez leczenia od 6. rundy | 35 / 65 | 49 / 39 | 17 / 84 | 88 / 9 | 27 / 73 | 67 / 13 |
+| na koniec rundy od 10. obie strony tracą 1%, 2%, 4%… życia | 37 / 63 | 51 / 49 | 20 / 80 | 88 / 12 | 27 / 73 | 78 / 22 |
+| na koniec rundy od 10. obie strony tracą 5%, 10%, 20%… życia | 37 / 63 | 50 / 50 | 22 / 78 | 85 / 15 | 27 / 73 | 79 / 21 |
+| na koniec rundy od 6. obie strony tracą 1%, 2%, 4%… życia | 38 / 62 | 53 / 47 | 24 / 76 | 83 / 17 | 26 / 74 | 76 / 24 |
+| bez mocniejszych ciosów, tylko utrata życia od 10. po 2% | 39 / 61 | 51 / 49 | 30 / 70 | 82 / 18 | 23 / 77 | 75 / 25 |
+| utrata życia od 10. po 2% + minimum 30% | 41 / 59 | 51 / 49 | 31 / 69 | 73 / 27 | 22 / 78 | 81 / 19 |
+| utrata życia od 10. po 2% + redukcje ×0,25 | 49 / 51 | 55 / 45 | 33 / 67 | 76 / 24 | 27 / 73 | 61 / 39 |
+| utrata życia od 10. po 2% + minimum 30% + redukcje ×0,25 | 55 / 45 | 51 / 49 | 35 / 65 | 69 / 31 | 28 / 72 | 62 / 38 |
 | minimum obrażeń 30% zamiast 10% | 40 / 60 | 51 / 49 | 19 / 81 | 77 / 23 | 25 / 75 | 80 / 4 |
 | minimum obrażeń 60% | 43 / 57 | 49 / 51 | 25 / 75 | 70 / 30 | 24 / 76 | 89 / 11 |
 | pancerz słabszy (dzielnik 2→8) | 41 / 60 | 47 / 53 | 23 / 77 | 77 / 23 | 26 / 74 | 87 / 13 |
@@ -168,6 +203,13 @@ Wynik `node tools/balance-draws.mjs 20` (w `engine-v3/`). Omówienie: [raport](2
 | krzywa tury 35% | 49 / 44 | 55 / 43 | 58 / 37 | 38 / 56 | 37 / 57 |
 | krzywa tury rośnie co rundę o 10% od 10. | 48 / 45 | 54 / 43 | 58 / 37 | 39 / 55 | 37 / 57 |
 | bez leczenia od 6. rundy | 49 / 43 | 54 / 42 | 54 / 40 | 40 / 54 | 38 / 56 |
+| na koniec rundy od 10. obie strony tracą 1%, 2%, 4%… życia | 51 / 49 | 54 / 46 | 68 / 32 | 40 / 60 | 37 / 63 |
+| na koniec rundy od 10. obie strony tracą 5%, 10%, 20%… życia | 51 / 49 | 51 / 49 | 73 / 27 | 39 / 61 | 35 / 65 |
+| na koniec rundy od 6. obie strony tracą 1%, 2%, 4%… życia | 51 / 49 | 49 / 51 | 78 / 22 | 38 / 62 | 34 / 66 |
+| bez mocniejszych ciosów, tylko utrata życia od 10. po 2% | 51 / 49 | 47 / 53 | 79 / 21 | 39 / 61 | 34 / 66 |
+| utrata życia od 10. po 2% + minimum 30% | 50 / 50 | 47 / 53 | 82 / 18 | 38 / 62 | 33 / 67 |
+| utrata życia od 10. po 2% + redukcje ×0,25 | 53 / 47 | 52 / 48 | 87 / 13 | 32 / 68 | 25 / 75 |
+| utrata życia od 10. po 2% + minimum 30% + redukcje ×0,25 | 55 / 45 | 49 / 51 | 90 / 10 | 33 / 67 | 24 / 76 |
 | minimum obrażeń 30% zamiast 10% | 50 / 48 | 54 / 44 | 64 / 34 | 40 / 58 | 37 / 61 |
 | minimum obrażeń 60% | 52 / 48 | 50 / 50 | 74 / 26 | 39 / 61 | 36 / 64 |
 | pancerz słabszy (dzielnik 2→8) | 53 / 47 | 50 / 50 | 71 / 29 | 39 / 61 | 37 / 63 |

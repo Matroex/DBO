@@ -22,6 +22,12 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-23 — Claude — [46a] Remisy po przeglądzie
+- Gałąź i commit: claude/46a-remisy (PR 45)
+- Zrobione: pomiar przewagi pierwszego ruchu, warianty symetryczne, ocena po postaciach, poprawiony raport; nowa rekomendacja (utrata życia obu stron od 10. rundy).
+- Sprawdzone: npm test.
+- Zostało: decyzja właściciela o progach i redukcjach; rasy (Nameczanin) do osobnego zadania.
+
 ## 2026-12-23 — Claude — [46a] Policzone remisy
 - Gałąź i commit: claude/46a-remisy
 - Zrobione: tools/balance-draws.mjs, sekcja o remisach w raporcie i tabele; gra bez zmian.

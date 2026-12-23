@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {canPlaceCombatMove} from '../src/client/combat-placement.mjs';
+import {judge} from './balance-draws.mjs';
 import {K,curve,curveEquipment,loadEngines,loadFighter,duelPair,duel,worldFight,proposal,builds,races,buildEquipment,characterState,skillRanks,memoryClient} from './balance-sim.mjs';
 
 const content=JSON.parse(await readFile(new URL('./balance-content.json',import.meta.url),'utf8'));
@@ -98,4 +99,23 @@ test('zmęczenie mnożone co rundę kończy przed limitem walkę, która bez nie
  const run=async from=>duel((await loadEngines(100,{turnCurve:.25,fatigue:from})).after,pair,1,{maxRounds:30});
  assert.equal((await run({from:6,pct:100})).outcome,'draw');
  assert.notEqual((await run({from:10,geo:2})).outcome,'draw');
+});
+
+test('judge: remisy, postać nie do pokonania i przewaga pierwszego ruchu',()=>{
+ const t=(wins,losses,draws,first=0)=>({fights:wins+losses+draws,wins,losses,draws,rounds:10,oneShots:0,short:0,first});
+ const ids=Object.keys(builds).filter(id=>id!=='czyste');
+ const versus=Object.fromEntries(ids.map(a=>[a,Object.fromEntries(ids.map(b=>[b,t(5,5,0,8)]))]));
+ const pairs={'atak:saiyan':{'atak:saiyan':t(5,5,0,8),'ki:saiyan':t(7,3,0)},'ki:saiyan':{'atak:saiyan':t(9,1,0),'ki:majin':t(0,10,0)}};
+ const r={total:t(50,50,0),versus,pairs},clean=t(1,1,0);
+ const j=judge(r,{total:clean});
+ assert.deepEqual(j.unbeaten,['ki:saiyan']);
+ assert.equal(j.first,80);
+ assert.equal(j.ok,false);
+ assert.equal(judge({...r,pairs:{}},{total:clean}).ok,true);
+});
+
+test('utrata życia na koniec rundy kończy przed limitem walkę, która bez niej jest remisem',async()=>{
+ const f=await loadFighter('wytrzymalosc','saiyan',500),pair=duelPair(f,f,{after:true});
+ const {after}=await loadEngines(100,{turnCurve:.25,fatigue:{from:6,pct:100},drain:{from:10,pct:1}});
+ assert.notEqual(duel(after,pair,1,{maxRounds:30}).outcome,'draw');
 });

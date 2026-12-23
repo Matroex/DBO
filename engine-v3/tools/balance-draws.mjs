@@ -6,6 +6,7 @@ import {K,loadEngines,fighterList,pvpMatrix,builds,races,scaled,reductionKeys} f
 const base={turnCurve:.25,fatigue:{from:6,pct:100}};
 const v=(name,engine={},{rounds=30,hit,items}={})=>({name,engine:{...base,...engine},tune:{maxRounds:rounds,...hit&&{hit}},items});
 const tired=(from,pct)=>({fatigue:{from,pct}}),doubled=(from,geo=2)=>({fatigue:{from,geo}});
+const only={fatigue:undefined,drain:{from:10,pct:2}};
 export const drawVariants=[
  v('pakiet (od 6. rundy +100%, limit 30)'),
  v('zmęczenie od 4. rundy +100%',tired(4,100)),
@@ -24,6 +25,13 @@ export const drawVariants=[
  v('krzywa tury 35%',{turnCurve:.35}),
  v('krzywa tury rośnie co rundę o 10% od 10.',{capGrowth:{from:10,pct:10}}),
  v('bez leczenia od 6. rundy',{noHealFrom:6}),
+ v('na koniec rundy od 10. obie strony tracą 1%, 2%, 4%… życia',{drain:{from:10,pct:1}}),
+ v('na koniec rundy od 10. obie strony tracą 5%, 10%, 20%… życia',{drain:{from:10,pct:5}}),
+ v('na koniec rundy od 6. obie strony tracą 1%, 2%, 4%… życia',{drain:{from:6,pct:1}}),
+ v('bez mocniejszych ciosów, tylko utrata życia od 10. po 2%',only),
+ v('utrata życia od 10. po 2% + minimum 30%',only,{hit:{minimumDamagePct:30}}),
+ v('utrata życia od 10. po 2% + redukcje ×0,25',only,{items:scaled(reductionKeys,.25)}),
+ v('utrata życia od 10. po 2% + minimum 30% + redukcje ×0,25',only,{hit:{minimumDamagePct:30},items:scaled(reductionKeys,.25)}),
  v('minimum obrażeń 30% zamiast 10%',{},{hit:{minimumDamagePct:30}}),
  v('minimum obrażeń 60%',{},{hit:{minimumDamagePct:60}}),
  v('pancerz słabszy (dzielnik 2→8)',{},{hit:{armorDivisor:8}}),
@@ -36,16 +44,20 @@ export const drawVariants=[
 const geared=Object.keys(builds).filter(id=>id!=='czyste');
 const share=(t,key)=>100*t[key]/t.fights;
 // Cel z [46]: nic krótszego niż 5 rund, zero jednym ciosem, koniec przed limitem (remisy ≤1% w każdej parze buildów),
-// nikt nie do pokonania (każdy build przegrywa co najmniej 20% walk z jakimś innym).
+// nikt nie do pokonania (każda postać build+rasa przegrywa co najmniej 20% walk z jakąś postacią innego buildu).
+// Progi 1% i 20% to propozycja do akceptacji właściciela.
+// first: jaki procent rozstrzygniętych walk dwóch identycznych postaci (build i rasa) wygrała strona ruszająca się pierwsza.
 export function judge(r,clean){
  const pairs=geared.flatMap(a=>geared.map(b=>r.versus[a][b]));
- const unbeaten=geared.filter(a=>geared.every(b=>a===b||share(r.versus[a][b],'losses')<20));
- const out={short:share(r.total,'short'),oneShot:share(r.total,'oneShots'),draws:share(r.total,'draws'),worstDraws:Math.max(share(clean.total,'draws'),...pairs.map(t=>share(t,'draws'))),rounds:r.total.rounds/r.total.fights,unbeaten,
+ const build=id=>id.split(':')[0];
+ const unbeaten=Object.entries(r.pairs).filter(([a,row])=>Object.entries(row).every(([b,t])=>build(a)===build(b)||share(t,'losses')<20)).map(([a])=>a);
+ const firstOf=id=>{const own=Object.entries(r.pairs).filter(([a,row])=>(!id||build(a)===id)&&row[a]).map(([a,row])=>row[a]),sum=key=>own.reduce((n,t)=>n+t[key],0);const decided=sum('fights')-sum('draws');return decided?100*sum('first')/decided:null;};
+ const out={short:share(r.total,'short'),oneShot:share(r.total,'oneShots'),draws:share(r.total,'draws'),first:firstOf(),firstBest:firstOf('wszystko'),firstTough:firstOf('wytrzymalosc'),worstDraws:Math.max(share(clean.total,'draws'),...pairs.map(t=>share(t,'draws'))),rounds:r.total.rounds/r.total.fights,unbeaten,
   cleanShort:share(clean.total,'short')};
  out.ok=!r.total.short&&!clean.total.short&&!r.total.oneShots&&!clean.total.oneShots&&out.worstDraws<=1&&!unbeaten.length;
  return out;
 }
-const n=x=>String(Math.round(x*10)/10).replace('.',',');
+const n=x=>x===null?'—':String(Math.round(x*10)/10).replace('.',',');
 async function main(seeds){
  for(const level of [500,100]){
   const all=await fighterList(level),rows=[],builds_=[],race=[];
@@ -55,14 +67,14 @@ async function main(seeds){
    const r=pvpMatrix(after,changed.filter(f=>f.buildId!=='czyste'),options);
    const clean=pvpMatrix(after,changed.filter(f=>f.buildId==='czyste'),options);
    const j=judge(r,clean),mirror=id=>n(share(r.versus[id][id],'draws'))+'%';
-   rows.push(`| ${x.name} | ${n(j.draws)}% | ${mirror('wszystko')} | ${mirror('wytrzymalosc')} | ${n(j.worstDraws)}% | ${n(j.short)}% / ${n(j.cleanShort)}% | ${n(j.oneShot)}% | ${n(j.rounds)} | ${j.unbeaten.map(id=>builds[id].name).join(', ')||'nikt'} | ${j.ok?'TAK':'nie'} |`);
+   rows.push(`| ${x.name} | ${n(j.draws)}% | ${mirror('wszystko')} | ${mirror('wytrzymalosc')} | ${n(j.worstDraws)}% | ${n(j.short)}% / ${n(j.cleanShort)}% | ${n(j.oneShot)}% | ${n(j.rounds)} | ${n(j.first)}% | ${n(j.firstBest)}% | ${n(j.firstTough)}% | ${j.unbeaten.map(id=>{const [b,race_]=id.split(':');return builds[b].name+' ('+races[race_].name+')';}).join(', ')||'nikt'} | ${j.ok?'TAK':'nie'} |`);
    const cells=(by,ids)=>ids.map(id=>Math.round(share(by[id],'wins'))+' / '+Math.round(share(by[id],'losses'))).join(' | ');
    builds_.push(`| ${x.name} | ${cells(r.byBuild,geared)} |`);race.push(`| ${x.name} | ${cells(r.byRace,Object.keys(races))} |`);
   }
   const head=names=>[`| Wariant | ${names.join(' | ')} |`,`|---|${names.map(()=>'---').join('|')}|`];
-  console.log([`### Remisy, poziom ${level}`,'',...head(['Remisy ogółem','Para „najlepsze”','Para „Wytrzymałość”','Najgorsza para','Krótsze niż 5 (bonusy / czyste)','Jednym ciosem','Średnio rund','Nie do pokonania','Cały cel']),...rows,'',
+  console.log([`### Remisy, poziom ${level}`,'',...head(['Remisy ogółem','Para „najlepsze”','Para „Wytrzymałość”','Najgorsza para','Krótsze niż 5 (bonusy / czyste)','Jednym ciosem','Średnio rund','Lustra: wygrywa pierwszy','w tym „najlepsze”','w tym „Wytrzymałość”','Nie do pokonania','Cały cel']),...rows,'',
    `#### Buildy, poziom ${level} (wygrane / przegrane, %)`,'',...head(geared.map(id=>builds[id].name)),...builds_,'',
-   `#### Rasy, poziom ${level} (wygrane / przegrane, %)`,'',...head(Object.values(races).map(x=>x.name)),...race,''].join('\n'));
+   `#### Rasy, poziom ${level} (wygrane / przegrane, %)`,'',...head(Object.values(races).map(x=>x.name)),...race,''].join('\n').replaceAll('—%','—'));
  }
 }
 if(process.argv[1]===fileURLToPath(import.meta.url))await main(Number(process.argv[2])||20);

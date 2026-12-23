@@ -6,6 +6,8 @@ Data: 2026-12-23, wersja 3 (po dwóch przeglądach). Gra nie została zmieniona.
 
 ## Wnioski w skrócie
 
+**Punkty 3–5 liczone przy starym zmęczeniu (+100% od 6. rundy). Aktualna propozycja i liczby: sekcja „Remisy”.**
+
 1. **Dziś cel nie jest spełniony.** Na poziomie 500, w walkach buildów z bonusami: 47% walk kończy się przed 5. rundą, 20% to zabójstwo jednym ciosem, 45% to remis (limit 21 rund).
 2. **Sama krzywa suma/(suma+100) nie wystarcza, a zabójstw jednym ciosem robi więcej** (29% zamiast 20%). Krzywa osłabia redukcje, a premie ataku i obrażeń zostają bez zmian.
 3. **Pakiet „krzywa + dwie nowe zasady + limit 30” usuwa walki krótsze niż 5 rund i zabójstwa jednym ciosem** (0% i 0%), ale **nie spełnia reszty celu:**
@@ -61,6 +63,8 @@ Postacie bez żadnych bonusów: dziś 100% remisów po 21 rundach (obrona blokuj
 
 ## Kto wygrywa
 
+**„Pakiet” i pary w tej sekcji liczone przy +100% od 6. rundy.**
+
 Wygrane / przegrane / remisy (%) w walkach ze wszystkimi buildami.
 
 | Build | Poziom 500 dziś | Poziom 500 sama krzywa | Poziom 500 pakiet | Poziom 100 pakiet |
@@ -87,6 +91,8 @@ Dwie takie same postacie w pakiecie:
 
 ## Rasy
 
+**Kolumny „pakiet” liczone przy +100% od 6. rundy.**
+
 Wygrane / przegrane (%), wszystkie buildy z bonusami.
 
 | Rasa | Poziom 500 dziś | Poziom 500 sama krzywa | Poziom 500 pakiet | Poziom 100 dziś | Poziom 100 sama krzywa | Poziom 100 pakiet |
@@ -101,30 +107,39 @@ Reszta procentów to remisy. Na poziomie 500 dziś rasy są do siebie zbliżone;
 
 ## Remisy: co je usuwa (pytanie 3)
 
-**Dlaczego walki dobijają do limitu:** dwie mocne postacie mają pancerz 4–8 razy większy od ataku, więc każdy cios zadaje tylko minimum (10% ataku, ułamek procenta życia). Leczenie i krzywa tury prawie nic tu nie zmieniają.
+**Dlaczego walki dobijają do limitu:** w remisach dwóch takich samych mocnych postaci pancerz jest zwykle 2–7,5 razy większy od ataku i 62–87% ciosów zadaje tylko „minimum obrażeń”, czyli 10% ataku, które wchodzi zawsze, nawet przez najmocniejszy pancerz. To ułamek procenta życia na cios.
 
-**Rekomendacja: zmęczenie ×2 co rundę od 10. rundy** (runda 10: ×2, 11: ×4, 12: ×8 i dalej), zamiast „+100% co rundę od 6.”. Limit 30 i krzywa tury 25% bez zmian.
+**Uwaga na kolejność ruchu.** Przy równej szybkości pierwszy rusza się ten, kto zaczął walkę. Gdy zmęczenie mocno podbija ciosy, ten ruch rozstrzyga. Przy „×2 co rundę od 10.” dwie identyczne postacie na poziomie 100 wygrywa pierwsza w 85% walk („najlepsze” 99%, „Wytrzymałość” 100%). Dlatego poprzednia rekomendacja odpada.
 
-| | Pakiet dotąd | Z rekomendacją |
-|---|---|---|
-| Remisy dwóch „najlepszych” (poziom 500 / 100) | 72% / 100% | 0% / 0% |
-| Remisy dwóch „Wytrzymałości” (500 / 100) | 100% / 70% | 0% / 0% |
-| Krótsze niż 5 rund, jednym ciosem | 0% | 0% |
-| Średnio rund (500 / 100) | 13,3 / 14,4 | 12,5 / 13,9 |
-| „Redukcja” wygrywa (500 / 100) | 79% / 87% | 71% / 87% |
-| Nameczanin wygrywa (500 / 100) | 64% / 58% | 73% / 62% |
+**Rekomendacja: zamiast mocniejszych ciosów od 10. rundy obie strony naraz tracą życie.** Po rundzie 11 każda traci 2% maksymalnego życia, po 12. 4%, po 13. 8% i tak dalej. Kto wtedy zostaje z życiem (ma go procentowo więcej), wygrywa, a przy idealnie równym decyduje rzut monetą. Limit 30 i krzywa tury 25% bez zmian. Do tego, w osobnym zadaniu, redukcje na przedmiotach ×0,25.
 
-**Spełnia cały cel z [46] na obu poziomach**, przy takim odczytaniu: brak walk poniżej 5 rund i jednym ciosem, remisy najwyżej 1% w każdej parze buildów, a „nikt nie do pokonania” znaczy, że każdy build przegrywa co najmniej 20% walk z jakimś innym. **Ceny:** na poziomie 100 „Redukcja” nadal wygrywa 87% wszystkich walk, a Nameczanin zyskuje.
+| Poziom 500 / 100 | Pakiet dotąd | ×2 od 10. (poprzednio) | Utrata życia | Utrata życia + redukcje ×0,25 |
+|---|---|---|---|---|
+| Remisy dwóch „najlepszych” | 72% / 100% | 0% / 0% | 0% / 0% | 0% / 0% |
+| Remisy dwóch „Wytrzymałości” | 100% / 70% | 0% / 0% | 0% / 0% | 0% / 0% |
+| Krótsze niż 5 rund, jednym ciosem | 0% | 0% | 0% | 0% |
+| Średnio rund | 13,3 / 14,4 | 12,5 / 13,9 | 11,2 / 13 | 10,8 / 12,9 |
+| Z dwóch identycznych wygrywa pierwsza | 64% / 68% | 62% / 85% | 54% / 49% | 58% / 50% |
+| „Redukcja” wygrywa | 79% / 87% | 71% / 87% | 78% / 82% | 73% / 76% |
+| Nameczanin wygrywa | 64% / 58% | 73% / 62% | 81% / 79% | 88% / 87% |
+| Najsilniejsza postać: tyle przegrywa z najgorszym dla niej przeciwnikiem | 27,5% / 0% | 50% / 7,5% | 15% / 27,5% | 30% / 32,5% |
+| Cały cel z [46] | nie / nie | tak / nie | nie / tak | **tak / tak** |
 
-Inne warianty spełniające cały cel: ×2 od 6. (Redukcja słabsza: 64% / 84%, ale Nameczanin 79% / 73%), ×1,5 od 10., „+1000% od 6.”, ×2 od 6. z wyższym minimum obrażeń lub słabszymi redukcjami. Sam wyższy limit, inny próg krzywej tury i wyłączenie leczenia nie wystarczają. Wszystkie warianty: [tabele](2026-12-23-balans-remisy-tabele.md).
+„[46]” to zadanie „Zbalansować bonusy statystyk”. Jego cel: walka trwa co najmniej 5 rund, nikt nie ginie od jednego ciosu, nikt nie jest nie do pokonania, walka kończy się przed limitem.
 
-Nie sprawdzone: jak często przy ostrym zmęczeniu wygrywa po prostu ten, kto rusza się pierwszy; walki z potworami.
+**Ceny:** Nameczanin wygrywa wyraźnie częściej niż inne rasy (to wymaga osobnego zadania). Sama utrata życia bez zmiany redukcji zostawia na poziomie 500 jedną postać (Redukcja, Nameczanin), która z nikim nie przegrywa częściej niż w 15% walk. Atak i KI dalej są słabe.
+
+**Dwa progi przyjąłem sam i są do akceptacji:**
+- „kończy się przed limitem”: remisy najwyżej 1% w każdej parze buildów (rekomendacja ma 0%, pakiet dotąd do 100%),
+- „nikt nie do pokonania”: każda postać (build i rasa) przegrywa co najmniej 20% walk z jakąś postacią innego buildu. Przy progu 10% sama utrata życia spełnia cel na obu poziomach (15% i 27,5%). Przy 30% spełnia go tylko wariant z redukcjami (30% i 32,5%).
+
+Inne warianty i pełne liczby: [tabele](2026-12-23-balans-remisy-tabele.md). Nie sprawdzone: walki z potworami; utrata życia pomija wskrzeszenie i tarcze z form.
 
 ## Proponowany pakiet
 
 1. **Krzywa suma/(suma+K), K = 100** na tym, co zabiera lub blokuje przeciwnika (ustalone w [46]).
 2. **Krzywa obrażeń w turze (nowa zasada).** L to 25% maksymalnego życia ofiary, S to obrażenia zadane w jednej turze. Ofiara traci S × L / (S + L). Mały cios działa prawie jak dziś, ogromny zbliża się do 25% życia i nigdy go nie przekracza. Przykład dla życia 200 000: cios 10 000 zabiera 8 333, cios 200 000 zabiera 40 000.
-3. **Zmęczenie (nowa zasada).** Od 6. rundy obrażenia ciosów rosną o 100% co rundę (runda 6: ×2, runda 7: ×3 i tak dalej), przed krzywą obrażeń w turze.
+3. **Koniec długich walk (nowa zasada).** Od 10. rundy obie strony naraz tracą coraz więcej życia (opis i liczby w sekcji „Remisy”). Wcześniejsza wersja, ciosy mocniejsze o 100% co rundę od 6., nie usuwała remisów; tabele poniżej są liczone właśnie z nią.
 4. **Limit walki 30 rund zamiast 21** (ustawialne w kreatorze). Układ walki w grze ma 21 pól, więc w rundach 22–30 padają zwykłe ataki. Dłuższy układ (30 pól) sprawdzony: prawie nic nie zmienia.
 
 **Cena punktu 2:** przy dużych obrażeniach każdy cios i tak zabiera około 25% życia, więc **premie ataku i technik powyżej pewnego poziomu przestają mieć znaczenie**. Liczy się wtedy obrona, redukcje i szybkość.
@@ -132,6 +147,8 @@ Nie sprawdzone: jak często przy ostrym zmęczeniu wygrywa po prostu ten, kto ru
 Punkt 2 działa jak miękki limit. W [46] zapisano „twardych limitów nie dodawać”, więc potrzebna jest Twoja wyraźna zgoda.
 
 ## Sprawdzone poprawki
+
+**Liczone przy +100% od 6. rundy (stary pakiet).**
 
 Wszystkie z krzywą, 5 powtórzeń (tabele wyżej: 20). Ostatnia kolumna: procent wygranych, w kolejności Atak / Wytrzymałość / KI / Redukcja / Unik / Wszystkie.
 
@@ -177,6 +194,9 @@ Wnioski o poprawkach:
 
 ## Czy poprawiać premie
 
+Z utratą życia z sekcji „Remisy” cały cel spełnia się dopiero po zmniejszeniu redukcji na przedmiotach (×0,25). Proponuję to jako osobne zadanie, razem z KI i rasami.
+
+**Poprzedni wniosek, liczony przy +100% od 6. rundy:**
 Pakiet załatwia „minimum 5 rund, bez jednego ciosu”, ale nie „walka kończy się przed limitem” ani „nikt nie jest nie do pokonania”. Proponuję wdrożyć pakiet, a potem w osobnym zadaniu zmniejszać redukcje na przedmiotach (punkt startowy ×0,25) i osobno zająć się KI.
 
 ## Walki z potworami (na swoim poziomie)
@@ -195,15 +215,15 @@ Pula form daje w walkach z potworami do ×60 statystyk, a wyników z potworami n
 ## Pytania do akceptacji
 
 1. Czy wdrażać **krzywą obrażeń w turze 25%**? Bez niej nie ma „zera zabójstw jednym ciosem” na poziomie 500. Ceną jest mniejsze znaczenie premii ataku. Rekomendacja: tak.
-2. Czy wdrażać **zmęczenie ×2 co rundę od 10. rundy** i **limit 30 rund**? Rekomendacja: tak.
-3. Remisy policzone (sekcja „Remisy”). Czy przyjąć, że przy tym zmęczeniu Nameczanin zyskuje, a „Redukcję” na poziomie 100 i rasy poprawiamy osobnym zadaniem? Rekomendacja: tak.
-4. Czy zmniejszyć **redukcje na przedmiotach** (np. ×0,25) w osobnym zadaniu? Rekomendacja: tak, bo na poziomie 500 wyraźnie zmniejsza to przewagę Redukcji i pomaga Atakowi. Na przewagę na poziomie 100 to prawie nie działa i trzeba tam szukać innego rozwiązania.
+2. Czy wdrażać **utratę życia obu stron od 10. rundy** (2%, podwajaną) i **limit 30 rund**? Rekomendacja: tak.
+3. Czy progi są dobre: remisy najwyżej 1%, a każda postać przegrywa z kimś co najmniej 20% walk? Liczby dla 10%, 20% i 30% są w sekcji „Remisy”. Rekomendacja: tak.
+4. Czy zmniejszyć **redukcje na przedmiotach** (×0,25) w osobnym zadaniu? Rekomendacja: tak, bo bez tego na poziomie 500 jedna postać przegrywa z każdym najwyżej w 15% walk.
 5. Każdy rodzaj (statystyki, obrażenia, przebicie, unik, ogłuszenie) ma **własną krzywą**, nie jedną wspólną pulę. Tak zostawić?
 6. Unik z szybkości i unik z techniki lub formy są liczone **osobno**, nie sumowane. Tak zostawić?
 7. Ogłuszenie z techniki też idzie przez krzywą (szansa 55% spada do 35%). Krwawienie nie. Tak zostawić?
 8. Poza krzywą zostały: **Wchłonięcie** (zabiera statystyki), osłabienie ataku z technik, odporność na ogłuszenie, redukcja szansy krytyka, zamrożenie, garda i redukcja obrażeń technik z formy. Czy któreś mają wejść?
 9. Czy założyć osobne zadania na **siłę mobów i bossów** oraz na **słabość KI**?
-10. W pakiecie **Nameczanin** wygrywa dużo częściej niż inne rasy (64% na poziomie 500). Czy przyjąć to na start, czy wyrównać rasy przed [46b] osobnym zadaniem? Rekomendacja: osobne zadanie przed [46b].
+10. Po zmianie **Nameczanin** wygrywa dużo częściej niż inne rasy (81% na poziomie 500, z redukcjami ×0,25 88%). Czy przyjąć to na start, czy wyrównać rasy przed [46b] osobnym zadaniem? Rekomendacja: osobne zadanie przed [46b].
 
 ## Jak to policzone
 
@@ -211,6 +231,7 @@ Pula form daje w walkach z potworami do ×60 statystyk, a wyników z potworami n
 - „Dziś” to prawdziwy kod gry. „Po zmianie” to **tymczasowa kopia** skompilowanego kodu walki, w której w kilkunastu miejscach wstawiono krzywą (i nowe zasady). Redukcje statystyk i obrażeń od potworów są przeliczane na ekwipunku przed wejściem do gry. Pliki gry się nie zmieniają.
 - Jeśli ktoś zmieni w grze któreś z tych miejsc, symulator i jego test w `npm test` zgłoszą błąd. Po [46b] listę miejsc trzeba usunąć lub poprawić.
 - PvP: każdy build i rasa przeciw każdemu, w obu kolejnościach.
+- Remisy: `engine-v3/tools/balance-draws.mjs` (`node tools/balance-draws.mjs 20`), te same walki w wariantach zmęczenia, limitu i minimum obrażeń.
 
 ## Założenia
 
