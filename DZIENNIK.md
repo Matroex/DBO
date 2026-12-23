@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-23 — Claude — [46a] Symulator walk i raport balansu bonusów
+- Gałąź i commit: claude/46a-symulator-balansu-1f6875 (PR do Enginev3)
+- Zrobione: symulator PvP i PvM na prawdziwych funkcjach walki, „po zmianie” liczone na tymczasowej kopii dist/domain z krzywą; raport [balans bonusów](docs/raporty/2026-12-23-balans-bonusow.md). Gra bez zmian.
+- Pliki: engine-v3/tools/balance-{sim,export}.mjs, balance-content.json, balance-sim.test.mjs, docs/raporty/2026-12-23-balans-bonusow.md
+- Sprawdzone: npm test (w tym test symulatora); zrzut danych powtórzony na czystej bazie, identyczny.
+- Zostało / uwagi dla drugiego: [46b] czeka na akceptację raportu. Zmiana w combat/hit/turn/duel/world-attacks w liniach, które symulator podmienia, wywróci test balance-sim — popraw listę `patches`.
+
 ## 2026-12-23 — Claude — [a] Boska KI jako nagroda z questa
 - Gałąź i commit: claude/boska-ki-a-nagroda-8436be (PR do Enginev3)
 - Zrobione: nowy typ nagrody `divine-ki` („Boska KI”) w obu kreatorach questów, z wyborem rasy; dopisuje punkty do statystyki `divineKi` i tworzy ją, gdy postać jej nie ma.
