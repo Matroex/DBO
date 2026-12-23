@@ -22,6 +22,12 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-23 — ChatGPT — Kreator map, Zaświaty i Droga Węża
+- Gałąź codex/map-pack na bazie Enginev3 90826263, commit „Kreator map: 1223 nowe pozycje i Zaświaty”. Lokalny engine na porcie 3000 z dodatkowym plikiem map-local.yaml obok katalogu map-pack. Bez migracji, publikacji map i zmian online.
+- Dodano 830 dekoracji (350 pojedynczych i 480 kompozycji), 215 NPC (100 podstawowych, 99 dusz i 16 poległych), 58 obramowań po 47 masek i 120 podłoży. ID 80 to biel, 180–184 blokują przejście, 185–189 są przechodnie, 196–199 łączą Drogę Węża. Nie zmieniaj numeracji.
+- Pliki w assets/ui/map-editor, engine-v3/public/world-editor-*, world-realm.mjs, src/server.mjs, src/battle/world-{map-editor,visual,terrain-geometry}.mjs i testach. Wyszukiwanie po aliasach, ładowanie kolejnych wyników.
+- Przeszły 822 testy. W Edge z lokalnym serwerem sprawdzono 1045 grafik obiektów i NPC, palety i wyszukiwanie na podglądzie bez konta. Render testowy Zaświatów bez zapisu. Nie przenosić map z ID 80+ na starszą wersję silnika.
+
 ## 2026-12-23 — Claude: [40c] efekty technik w walkach na mapie
 - Gałąź i commit: claude/40c-efekty-na-mapie, PR do Enginev3
 - Zrobione: lista efektów z [40b] działa na mapie (moby, bossowie, lochy, Wieża Mocy, World Bossy, światowe). Tury liczy ten, kto ma efekt. Zbieranie i Ładowanie same. Ogłuszenie i cukierek nie działają na World Bossy. Migracja 196: `group_boss_damage.effects`.

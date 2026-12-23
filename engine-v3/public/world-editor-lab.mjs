@@ -8,7 +8,7 @@ import {createMapStage,elementOf,removeElement,edgeEdit,edgeSets,editorArtUrl,re
 import {createContentTabs} from '/world-editor-content.mjs';
 import {saveSections} from '/creator-save.mjs';
 import {npcAssets} from '/world-editor-npcs.mjs';
-import {extraProps,extraNpcs} from '/world-editor-extra.mjs';
+import {extraProps,extraNpcs,realmProps,realmNpcs} from '/world-editor-extra.mjs';
 import {startWalk} from '/world-walk.mjs';
 import {installItemPicker,pictureList,picture,artUrl,portraitUrl,npcPicture,questPicture} from '/creator-gallery.mjs';
 
@@ -280,6 +280,11 @@ function endWalk(){stopWalk?.();stopWalk=null;el('walkToggle').textContent='Prze
 
 // --- Paleta terenu i obramowania ---
 function swatch(id,hd){
+ if(id>=80){
+  const node=make('span',{className:'gme-swatch'}),slot=id-80;
+  node.style.background="url('/world-editor-art/ui/map-editor/realm-floors.png') "+(slot%10*100/9)+"% "+(Math.floor(slot/10)*100/11)+"% / 1000% 1200%";
+  return node;
+ }
  const hdPos=hd&&renderer.hdSwatch(id),pos=hdPos||renderer.swatch(id),node=make('span',{className:'gme-swatch'});
  node.style.cssText="background-image:url('/world-editor-art/ui/map-editor/"+(hdPos?'terrain-v452.webp':'terrain-v411.png')+"');background-size:"+(hdPos?'6400% 8000%':'800% 5200%')+';background-position:'+pos.x+'% '+pos.y+'%';
  return node;
@@ -314,8 +319,8 @@ for(const input of all('[data-visual]'))input.onchange=()=>{
 };
 
 // --- Biblioteka obiektów i NPC ---
-const propAssets=[...renderer.props,...extraProps].map(a=>({...a,group:a.group||'Podstawowe',npc:a.group==='NPC'}));
-const people=[...npcAssets,...extraNpcs].map(a=>({...a,group:a.series,npc:true}));
+const propAssets=[...renderer.props,...extraProps,...realmProps].map(a=>({...a,group:a.group||'Podstawowe',npc:a.group==='NPC'}));
+const people=[...npcAssets,...extraNpcs,...realmNpcs].map(a=>({...a,group:a.series,npc:true}));
 const library=()=>[...customAssets,...propAssets,...people];
 function fillGroups(){
  const objects=[...new Set(propAssets.filter(a=>!a.npc).map(a=>a.group))],series=[...new Set(people.map(a=>a.group))];
@@ -324,21 +329,27 @@ function fillGroups(){
  select.replaceChildren(group('Obiekty',[['objects','Wszystkie obiekty'],...objects.map(g=>['g:'+g,g])]),group('NPC',[['npc','Wszyscy NPC ('+people.length+')'],...series.map(g=>['g:'+g,g])]),group('Moje',[['custom','Własne grafiki ('+customAssets.length+')']]));
  select.value=old;
 }
-function renderLibrary(){
- const group=el('libraryGroup').value,q=el('librarySearch').value.trim().toLowerCase();
+const searchText=text=>text.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replaceAll('ł','l');
+function renderLibrary(limit=160){
+ if(!Number.isInteger(limit))limit=160;
+ const group=el('libraryGroup').value,q=searchText(el('librarySearch').value.trim()).split(/\s+/).filter(Boolean);
  const rows=library().filter(a=>{
-  if(q)return (a.name+' '+(a.alias??'')).toLowerCase().includes(q);
+  if(q.length){
+   const text=searchText(a.name+' '+(a.alias??'')+' '+(a.group??''));
+   return q.every(word=>text.includes(word));
+  }
   if(group==='custom')return a.custom;
   if(group==='npc')return a.npc;
   if(group==='objects')return !a.npc&&!a.custom;
   return 'g:'+a.group===group;
  });
  el('libraryTitle').textContent='Biblioteka obiektów i NPC ('+library().length+')';
- el('libraryHint').textContent=assigning?'Wybierz grafikę dla zaznaczonego elementu.':rows.length>400?'Pokazano 400 z '+rows.length+' — zawęź zestaw lub wyszukaj.':'Kliknij grafikę, potem klikaj na mapie. Shift+klik zaznacza już postawiony element. Esc kończy.';
- el('library').replaceChildren(...rows.slice(0,400).map(a=>{
+ el('libraryHint').textContent=assigning?'Wybierz grafikę dla zaznaczonego elementu.':rows.length>limit?'Pokazano '+limit+' z '+rows.length+'. Więcej na dole listy.':'Kliknij grafikę, potem klikaj na mapie. Shift+klik zaznacza już postawiony element. Esc kończy.';
+ el('library').replaceChildren(...rows.slice(0,limit).map(a=>{
   const b=button('',()=>choose(a),{title:a.name,className:ui.asset?.key===a.key?'active':''});b.dataset.key=a.key;
   b.append(make('img',{src:editorArtUrl(a.art)??'',alt:'',loading:'lazy'}),a.name);return b;
  }));
+ if(rows.length>limit)el('library').append(button('Pokaż więcej ('+(rows.length-limit)+')',()=>renderLibrary(limit+160)));
 }
 function choose(a){
  if(assigning){

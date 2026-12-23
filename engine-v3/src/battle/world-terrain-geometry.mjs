@@ -1,7 +1,7 @@
-// Palette IDs mirror js/world-tiles.js. Keep the parity test when extending the editor.
+// IDs 0–79 mirror js/world-tiles.js. 180–184 are impassable cloud banks. Keep the parity test when extending the editor.
 import {creatorRectangleGeometry} from './world-creator-geometry.mjs';
-export const TERRAIN_PALETTE_SIZE=80;
-export const BLOCKED_TERRAIN_IDS=Object.freeze([5,6,7,8,14,15,16,17,18,19,23,28,29,32,33,34,35,42,54,55,56,57,64,65,66,67,70,71,74]);
+export const TERRAIN_PALETTE_SIZE=200;
+export const BLOCKED_TERRAIN_IDS=Object.freeze([5,6,7,8,14,15,16,17,18,19,23,28,29,32,33,34,35,42,54,55,56,57,64,65,66,67,70,71,74,180,181,182,183,184]);
 const blocked=new Set(BLOCKED_TERRAIN_IDS);
 export function validateCreatorTerrain(map){
  const t=map?.terrain;
