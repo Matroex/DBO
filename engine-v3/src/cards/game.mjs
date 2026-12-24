@@ -132,7 +132,7 @@ function leave(ctx,creature,zone,{battleWith}=/** @type {any} */({})){
  if(destroyed&&state.players[p].protected)return false;
  const card=def(state,creature.u),death=destroyed?[card,...absorbedDefs(state,creature)].flatMap(d=>d.death):[];
  let to=zone;
- if(destroyed)to=card.deathZone??(state.players[other(p)].field.some(c=>staticsOf(state,c).some(s=>s.type==='enemyToMana'))?'mana':'grave');
+ if(destroyed)to=card.deathZone??'grave';
  drop(state.players[p].field,creature);
  for(const u of [creature.u,...creature.under]){
   const owner=state.players[ownerOf(creature,u)];
@@ -428,14 +428,16 @@ const effects={
 };
 
 // ---------- Walka i tura ----------
-const readyToAttack=(state,p,c)=>!c.tapped&&state.players[p].noAttackTurn!==state.turnNo&&(c.entered<state.turnNo||c.evolved===state.turnNo||stats(state,p,c).keywords.has('SA'));
+const readyToAttack=(state,p,c)=>!c.tapped&&state.players[p].noAttackTurn!==state.turnNo&&(c.entered<state.turnNo||c.evolved===state.turnNo||['SA','NGentry'].some(k=>stats(state,p,c).keywords.has(k)));
 export function attackTargets(state,p,creature){
  if(!readyToAttack(state,p,creature))return [];
  const mine=stats(state,p,creature,{attacking:true}),q=other(p);
  const list=state.players[q].field.filter(c=>(c.tapped||mine.keywords.has('hunter'))&&!stats(state,q,c).keywords.has('unattackable'));
  const taunts=list.filter(c=>c.tapped&&staticsOf(state,c).some(s=>s.type==='taunt'));
  if(taunts.length)return taunts.map(c=>c.u);
- return [...mine.keywords.has('NG')?[]:['player'],...list.map(c=>c.u)];
+ // „NG przy wejściu”: w turze wejścia atakuje od razu, ale tylko wojowników.
+ const noFace=mine.keywords.has('NG')||mine.keywords.has('NGentry')&&creature.entered===state.turnNo&&creature.evolved!==state.turnNo;
+ return [...noFace?[]:['player'],...list.map(c=>c.u)];
 }
 const forced=(state,p)=>state.players[p].field.some(c=>(staticsOf(state,c).some(s=>s.type==='mustAttack')||c.mods.some(m=>m.mustAttackTurn===state.turnNo))&&attackTargets(state,p,c).length);
 
@@ -649,7 +651,8 @@ export function act(state,p,action,rnd,now){
 }
 export function forfeit(state,p,reason){
  if(state.winner!==null)return;
- state.winner=other(p);state.pending=null;note(state,state.players[p].name+reason);
+ // `p` puste: remis, obaj przegrywają.
+ state.winner=p===null?-1:other(p);state.pending=null;note(state,(p===null?'Remis: obaj gracze':state.players[p].name)+reason);
 }
 
 // ---------- Widok gracza: bez ukrytych kart przeciwnika i bez kolejności talii ----------
@@ -682,7 +685,7 @@ export function view(state,p){
  const {pending}=state;
  const choice=pending&&pending.p===p?{title:pending.title,min:pending.min,max:pending.max,items:pending.items.map(({own,...i})=>{if(i.card)shown.add(i.card);return {...i,...own!==undefined&&{mine:own===p}};})}:null;
  return {turnNo:state.turnNo,myTurn:state.turn===p,waiting:!!pending&&pending.p!==p,deadline:deadline(state),
-  winner:state.winner===null?null:state.winner===p?'me':'opponent',me,opponent:enemy,choice,moves:moves(state,p),
+  winner:state.winner===null?null:state.winner===-1?'draw':state.winner===p?'me':'opponent',me,opponent:enemy,choice,moves:moves(state,p),
   log:state.log.filter(entry=>entry.only===undefined||entry.only===p).map(({n,text})=>({n,text})),
   cards:Object.fromEntries([...shown].map(id=>[id,state.defs[id]]))};
 }

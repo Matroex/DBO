@@ -9,6 +9,12 @@ Wspólny plik dla obu asystentów pracujących nad tym repozytorium.
 3. Nie poprawiaj ani nie usuwaj cudzych wpisów. Jeśli coś jest nieaktualne, napisz o tym w nowym wpisie.
 4. Pisz po polsku i krótko. Nie wpisuj haseł, tokenów ani danych kont.
 
+## 2026-12-24 — Claude — [57c] odpowiedzi właściciela A1–A8
+- Gałąź i commit: claude/57c-karty-gra (commit „[57c] Decyzje właściciela…”)
+- Zrobione: „NG przy wejściu” atakuje w turze wejścia tylko wojowników; nowy opis Enma Daio (przy wejściu do 3 wojowników przeciwnika do jego many), poprawiony też w lokalnych docs/karty; remis (obu graczy nie ma 3 min) daje obu −1
+- Sprawdzone: npm test, test bazy card-play, lokalna lista 289 kart
+- Zostało / uwagi: sekcje B i C niezaakceptowane; serwer potrzebuje zaimportować nową listę kart, stary opis Enma Daio nie jest już obsługiwany
+
 ## 2026-12-24 — Claude — [57c] poprawki po przeglądzie PR 56
 - Gałąź i commit: claude/57c-karty-gra (commit „[57c] Poprawki…”)
 - Zrobione: UUID wielkimi literami nie pokazuje widoku przeciwnika; parowanie i przyjęcia po kolei (blokada doradcza); błąd jednej partii nie zatrzymuje workera; przy wyłączonych kartach nie ma nagród; ewolucja na przejętym wojowniku wraca do właściciela karty; testy silnika bez opisów i nazw prawdziwych kart

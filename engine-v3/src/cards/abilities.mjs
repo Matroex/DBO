@@ -5,7 +5,7 @@
 const races=[[/^Saiyan/,'Saiyanin'],[/^Android/,'Android'],[/^Demony Mrozu/,'Demon Mrozu'],[/^Demon/,'Demon'],[/^Namecza/,'Nameczanin'],[/^Majin/,'Majin'],[/^[sS]mok/,'Smok'],[/^Ginyu Force/,'Ginyu Force']];
 export const raceOf=word=>races.find(([pattern])=>pattern.test(word))?.[1]??null;
 
-const keywords={B:['B'],SA:['SA'],DB:['DB'],TB:['TB'],SL:['SL'],ST:['ST'],NG:['NG'],NB:['NB'],'NG przy wejściu':['NG'],'nie blokuje':['noBlock'],
+const keywords={B:['B'],SA:['SA'],DB:['DB'],TB:['TB'],SL:['SL'],ST:['ST'],NG:['NG'],NB:['NB'],'NG przy wejściu':['NGentry'],'nie blokuje':['noBlock'],
  'nie można go wybrać':['untargetable'],'nie można go wybrać zaklęciem ani efektem':['untargetable'],'nie można go wybrać ani zakręcić':['untargetable','untappable']};
 const endings={'wraca na rękę na końcu tury':'return','niszczony na końcu tury':'destroy','niszczony na końcu Twojej następnej tury':'destroyNext','odkręca się na końcu tury':'untap'};
 
@@ -56,6 +56,7 @@ const effects=[
  [/^cofnij wszystkich innych wojowników do rąk$/,()=>[op('bounceAll',{others:true})]],
  [/^cofnij ewolucję(?::|$)/,()=>[op('unevolve')]],
  [/^wojownik przeciwnika(?: o sile do (\d+))? idzie do jego many$/,m=>[op('toMana',{count:1,...m[1]&&{maxPower:n(m[1])}})]],
+ [/^do (\d+) wojowników przeciwnika idzie do jego many$/,m=>[op('toMana',{count:n(m[1]),upTo:true})]],
  [/^przeciwnik odrzuca kartę$/,()=>[op('oppDiscard',{count:1,by:'owner'})]],
  [/^Twój (.+) kosztuje (\d+) mniej do końca gry$/,m=>[op('gameDiscount',{character:m[1],value:n(m[2])})]],
  [/^przeciwnik odrzuca (\d+) kart(?:ę|y)?$/,m=>[op('oppDiscard',{count:n(m[1]),by:'owner'})]],
@@ -164,7 +165,6 @@ const statics=[
  [/^(?:Twoje )?(.+?) kosztują (\d+) mniej$/,m=>raceOf(m[1])&&{type:'cheaper',race:raceOf(m[1]),value:n(m[2])}],
  [/^Twój (.+) kosztuje (\d+) mniej$/,m=>({type:'cheaper',character:m[1],value:n(m[2])})],
  [/^przeciwnik rzuca tylko żółte zaklęcia$/,()=>({type:'spellLock',color:'yellow'})],
- [/^zniszczeni wojownicy przeciwnika idą do many$/,()=>({type:'enemyToMana'})],
  [/^rozbite tarcze idą na cmentarz$/,()=>({type:'burnsShields'})],
  [/^wygrywa walkę z wojownikami z B$/,()=>({type:'beatsBlockers'})],
 ];

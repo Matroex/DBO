@@ -68,13 +68,13 @@ async function save(c,row,now,changed){
  const {state}=row,finished=state.winner!==null;
  await c.query('UPDATE card_games SET state=$2::jsonb,version=version+$3,a_seen=$4,b_seen=$5,next_at=$6,status=$7,finished_at=$8 WHERE id=$1',
   [row.id,JSON.stringify(state),changed?1:0,row.a_seen,row.b_seen,nextAt(state,[row.a_seen,row.b_seen]),finished?'finished':'active',finished?now:null]);
- if(finished)await score(c,row,state.winner===0?row.a_id:row.b_id,now);
+ if(finished)await score(c,row,[row.a_id,row.b_id][state.winner],now);
  row.version+=changed?1:0;
 }
-// Najpierw nieobecność (przegrywa ten, kogo nie ma dłużej), potem upływ czasu. `row` jest zablokowany.
+// Najpierw nieobecność (gdy nie ma obu, jest remis), potem upływ czasu. `row` jest zablokowany.
 function advance(row,now){
- const absent=[row.a_seen,row.b_seen].map((seen,p)=>({p,away:now.getTime()-seen.getTime()})).filter(x=>x.away>=absenceMs).sort((a,b)=>b.away-a.away)[0];
- if(absent){forfeit(row.state,absent.p,' nie wraca od 3 minut.');return true;}
+ const absent=[row.a_seen,row.b_seen].flatMap((seen,p)=>now.getTime()-seen.getTime()>=absenceMs?[p]:[]);
+ if(absent.length){forfeit(row.state,absent.length>1?null:absent[0],absent.length>1?' nie wracają od 3 minut.':' nie wraca od 3 minut.');return true;}
  return tick(row.state,rnd,now.getTime());
 }
 export async function advanceCardGames(pool,now=new Date(),onError=error=>{throw error;}){

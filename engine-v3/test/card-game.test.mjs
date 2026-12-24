@@ -135,6 +135,18 @@ test('evolution sits on a matching character, attacks at once and leaves as a wh
  assert.deepEqual(g.grave(1).sort(),['evolved','hero']);
 });
 
+test('entry: up to three enemy warriors to mana, and a warrior that attacks only warriors on the turn it enters',()=>{
+ const g=board([warrior('keeper',{enter:[{op:'toMana',count:3,upTo:true}]}),warrior('rush',{keywords:['NGentry']}),warrior('a'),warrior('b'),warrior('c'),warrior('d')],
+  {hand:['keeper','rush']},{field:['a','b','c',{id:'d',tapped:true}]});
+ g.play('keeper');g.pick('a','b');
+ assert.deepEqual(g.field(1),['c','d']);assert.equal(g.state.players[1].mana.length,12);
+ g.play('rush');
+ const targets=()=>moves(g.state,0).attack.find(m=>g.state.cards[m.u]==='rush').targets;
+ assert.deepEqual(targets(),[g.u(1,'field','d')]);
+ g.end();g.end();
+ assert.ok(targets().includes('player'));
+});
+
 test('evolving a taken warrior never hands the evolution card to the opponent',()=>{
  const g=board([warrior('victim',{},{character:'Hero'}),warrior('form',{evolves:['Hero']}),spell('kill',{spell:[{op:'destroy',side:'opp',count:1}]})],
   {hand:['form'],field:['victim']},{hand:['kill']});
@@ -275,9 +287,7 @@ test('death effects and where destroyed cards go',()=>{
  const chaotzu=board([warrior('ch',{death:[{op:'takeAlong',maxCost:4}]},{power:100}),warrior('hit',{},{power:9000,cost:3})],{field:['hit']},{field:[{id:'ch',tapped:true}]});
  chaotzu.attack('hit','ch');assert.deepEqual(chaotzu.field(0),[]);
 
- const enma=board([warrior('keeper',{statics:[{type:'enemyToMana'}]}),warrior('mine'),spell('kill',{spell:[{op:'destroy',side:'opp',count:1}]})],{hand:['kill'],field:['keeper']},{field:['mine']});
- enma.play('kill');assert.equal(enma.ids(1,'mana').at(-1),'mine');
-});
+ });
 
 test('attack triggers, shield triggers, burnt shields and the spell lock',()=>{
  const g=board([warrior('hero',{attack:[{op:'draw',count:1}]}),warrior('tr',{attack:[{op:'tap',count:1}]}),warrior('gg',{attack:[{op:'destroy',side:'opp',count:1,blocker:true}]}),warrior('wall',{keywords:['B']}),warrior('idle')],

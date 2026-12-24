@@ -133,11 +133,20 @@ test('live card games: matchmaking, hidden cards, clocks, absence, ranking and o
   assert.equal(accepted.find(r=>r.status==='rejected').reason.message,'invite_gone');
   assert.equal((await active()).length,1);
 
+  // Obu nie ma od 3 minut: remis, w rankingowej obaj tracą punkt.
+  await send(a,{action:'move',gameId:(await active())[0].id,move:{type:'surrender'}},501);
+  const before=await points();
+  await send(a,{action:'queue',deckId:deckA},502);await send(b,{action:'queue',deckId:deckB},502);
+  await advanceCardGames(pool,at(700));
+  assert.equal((await view(a,700)).game.winner,'draw');
+  assert.deepEqual((await points()).map(([name,p,w,g])=>[name,p,w,g]).sort(),before.map(([name,p,w,g])=>[name,p-1,w,g+1]).sort());
+  await send(a,{action:'queue',deckId:deckA},701);await send(b,{action:'queue',deckId:deckB},701);
+
   // Wyłączenie systemu przerywa trwającą partię bez punktów i wstrzymuje nagrody.
   await pool.query("INSERT INTO card_ranking(kind,period,character_id,points,wins,games,reached_at) VALUES('week','2026-01-12',$1,3,1,1,now())",[a.id]);
   await publishCards({enabled:false});
-  await advanceCardGames(pool,at(502));
+  await advanceCardGames(pool,at(702));
   assert.equal((await active()).length,0);
-  assert.equal(await settleCardRewards(pool,at(503)),0);
+  assert.equal(await settleCardRewards(pool,at(703)),0);
  }finally{await pool.end();}
 });
