@@ -83,11 +83,12 @@ button.dbo-card:is(:hover,:focus-visible){box-shadow:0 0 0 3px #ffd085}
 .dbo-card{--fire:#ff9d00;--fire-hot:#fff3a6}
 .dbo-card-blue{--fire:#008cff;--fire-hot:#b9f4ff}.dbo-card-black{--fire:#9b2cff;--fire-hot:#f0c2ff}
 .dbo-card-green{--fire:#00d94a;--fire-hot:#e4ff9a}.dbo-card-red{--fire:#ff2a00;--fire-hot:#ffd23c}
-.dbo-card.is-holo{content-visibility:auto;isolation:isolate;box-shadow:0 0 5px 2px var(--fire-hot),0 0 14px 5px var(--fire)}
+.dbo-card.is-holo{isolation:isolate;box-shadow:0 0 5px 2px var(--fire-hot),0 0 14px 5px var(--fire)}
 /* Ramka jeszcze raz, nasycona: leży nad tłem karty, pod ilustracją i napisami. */
 .dbo-card.is-holo::before{content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;background:var(--frame,none) center/100% 100%;filter:saturate(2.1) contrast(1.12)}
 .dbo-card.is-holo::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:0 0 22px 9px var(--fire);animation:dbo-flicker .7s ease-in-out infinite alternate}
 .is-holo :is(.dbo-card-art img,img.dbo-card-figure){filter:saturate(1.7) contrast(1.12) brightness(1.05)}
+.dbo-card.is-holo img.dbo-card-figure{z-index:3}
 .is-holo .dbo-card-art{box-shadow:0 0 0 .8cqw var(--fire-hot),0 0 4cqw 1.2cqw var(--fire)}
 .is-holo .dbo-card-placeholder{color:#fff;text-shadow:0 0 8px var(--fire-hot)}
 .dbo-card>.dbo-card-spark{left:14.6%;top:14.1%;width:80.7%;height:48.7%;display:block;z-index:2;pointer-events:none;animation:dbo-spark 1.6s ease-in-out infinite alternate;
@@ -103,8 +104,10 @@ button.dbo-card:is(:hover,:focus-visible){box-shadow:0 0 0 3px #ffd085}
 .dbo-card-fire::before,.dbo-card-fire::after{content:'';position:absolute;left:0;right:0;top:0;-webkit-mask-repeat:repeat;mask-repeat:repeat}
 .dbo-card-fire::before{height:calc(100% + 46cqw);background:var(--fire-hot);opacity:.95;-webkit-mask-image:url(/card-flames-big.svg);mask-image:url(/card-flames-big.svg);-webkit-mask-size:17cqw 46cqw;mask-size:17cqw 46cqw;animation:dbo-rise-big 1.5s linear infinite}
 .dbo-card-fire::after{height:calc(100% + 34cqw);background:color-mix(in srgb,var(--fire) 65%,#000);opacity:.7;-webkit-mask-image:url(/card-flames-small.svg);mask-image:url(/card-flames-small.svg);-webkit-mask-size:13cqw 34cqw;mask-size:13cqw 34cqw;-webkit-mask-position:5cqw 0;mask-position:5cqw 0;animation:dbo-rise-small .85s linear infinite}
-/* Na małych kartach (album na telefonie) jedna warstwa płomieni wystarcza, a klatki nie gubią się przy 40 kartach. */
-@container (max-width:150px){.dbo-card.is-holo::after{animation:none}.dbo-card-fire::after,.dbo-card>.dbo-card-spark{display:none}}
+/* Na małych kartach (album na telefonie) ogień stoi, w jednej warstwie: z ruchem 40 kart gubiło klatki. */
+@container (max-width:150px){.dbo-card.is-holo::after,.dbo-card-fire::before{animation:none}.dbo-card-fire::after,.dbo-card>.dbo-card-spark{display:none}}
+/* Poza ekranem nic się nie rusza (klasę ustawia card-view.mjs). */
+.dbo-card.is-away::after,.is-away>.dbo-card-spark,.is-away>.dbo-card-fire::before,.is-away>.dbo-card-fire::after{animation:none}
 @keyframes dbo-rise-big{to{transform:translateY(-46cqw)}}
 @keyframes dbo-rise-small{to{transform:translateY(-34cqw)}}
 @keyframes dbo-flicker{from{opacity:.35}to{opacity:1}}
