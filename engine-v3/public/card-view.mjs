@@ -32,20 +32,20 @@ function follow(tile){
  };
  tile.onpointerleave=tile.onpointercancel=()=>tile.classList.remove('is-pointed');
 }
-// Cyfry kosztu, many i siły rysujemy sami: ciężkie i wąskie, tak samo wyśrodkowane na każdym urządzeniu.
-// [szerokość, ścieżka] w siatce o wysokości 18.
-const six='M7.5 2.5C4 3 2 6 2 11V12.5C2 15 3 16 5 16S8 15 8 12.5 7 9 5 9 2.5 10 2 11.5';
+// Cyfry kosztu, many i siły to własne kształty (wąskie, ciężkie, z szeryfami): tak samo wyśrodkowane na każdym
+// urządzeniu i bez obcej czcionki. [szerokość, kontur] w polu o wysokości 100; dziury wycina reguła evenodd.
+const six='M31 0C49 0 59 9 59 27V30H37V27C37 22 35 20 31 20S25 23 25 32V42C28 38 33 36 39 36C53 36 61 46 61 66C61 88 50 100 31 100S2 88 2 66V34C2 12 13 0 31 0ZM31 54C27 54 25 58 25 67S27 80 31 80 37 76 37 67 35 54 31 54Z';
 const glyphs={
- 0:[10,'M5 2C3 2 2 3 2 5V13C2 15 3 16 5 16S8 15 8 13V5C8 3 7 2 5 2Z'],
- 1:[7.5,'M1 6L5.5 2.5V17.8'],
- 2:[10,'M2 6C2 3 3 2 5 2S8 3 8 5.5C8 8 6 10 2 16H10'],
- 3:[10,'M2 4C2.5 2.5 3.5 2 5 2S8 3 8 5.5 6.5 9 4 9C6.5 9 8 10 8 12.5S7 16 5 16 2.5 15.5 2 14'],
- 4:[10,'M7 17.8V2L2 12.5H10'],
- 5:[10,'M9 2H3L2.5 9C3.5 8 4.5 8 5 8C7 8 8 9.5 8 12S7 16 5 16 3 15.5 2 14'],
- 6:[10,six],
- 7:[10,'M0 2H8L4 17.8'],
- 8:[10,'M5 2C3 2 2.3 3.5 2.3 5.5S3 9 5 9 7.7 7.5 7.7 5.5 7 2 5 2ZM5 9C3 9 2 10.5 2 12.5S3 16 5 16 8 14.5 8 12.5 7 9 5 9Z'],
- 9:[10,six,'rotate(180 5 9)'],
+ 0:[66,'M24 0H42C58 0 66 10 66 28V72C66 90 58 100 42 100H24C8 100 0 90 0 72V28C0 10 8 0 24 0ZM29 17Q26 17 26 22V78Q26 83 29 83H37Q40 83 40 78V22Q40 17 37 17Z'],
+ 1:[50,'M18 0H40V82H50V100H0V82H12V30L0 34V17Z'],
+ 2:[64,'M2 30C2 10 15 0 33 0S62 10 62 29C62 43 55 53 42 68L32 80H49V72H64V100H0V83L31 48C35 43 36 39 36 30C36 22 35 18 31 18S26 22 26 29V36H2Z'],
+ 3:[62,'M3 30C3 10 15 0 31 0S59 9 59 26C59 37 54 44 47 48C55 52 61 60 61 72C61 90 49 100 31 100S2 90 2 70V65H25V72C25 78 27 80 31 80S37 77 37 70 34 59 27 59H21V41H27C33 41 36 36 36 29S34 20 31 20 25 23 25 30V34H3Z'],
+ 4:[64,'M34 0H55V62H63V80H55V100H32V80H1V63ZM32 31L19 62H32Z'],
+ 5:[64,'M4 0H60V20H28V37C31 35 35 34 40 34C55 34 64 45 64 65C64 88 51 100 32 100C13 100 1 90 1 72V65H27V74C27 80 28 82 32 82S38 77 38 66 36 52 32 52C29 52 28 53 27 56H4Z'],
+ 6:[62,six],
+ 7:[62,'M2 0H61V18L39 100H14L36 21H23V30H2Z'],
+ 8:[62,'M31 0C49 0 59 10 59 26C59 36 54 44 47 48C55 52 61 61 61 72C61 90 49 100 31 100S1 90 1 72C1 61 7 52 15 48C8 44 3 36 3 26C3 10 13 0 31 0ZM31 18C27 18 25 22 25 29S27 39 31 39 37 36 37 29 35 18 31 18ZM31 58C27 58 25 62 25 70S27 81 31 81 37 78 37 70 35 58 31 58Z'],
+ 9:[62,six,'rotate(180 31.5 50)'],
 };
 const svgNode=(tag,attributes)=>{
  const node=document.createElementNS('http://www.w3.org/2000/svg',tag);
@@ -53,16 +53,18 @@ const svgNode=(tag,attributes)=>{
  return node;
 };
 function digits(text){
- const list=[...text].map(char=>glyphs[char]),width=list.reduce((sum,[w])=>sum+w+.8,-.8);
- const svg=svgNode('svg',{class:'dbo-digits',viewBox:'-1 -1 '+(width+2)+' 20',role:'img','aria-label':text,fill:'none'});
- // Najpierw ciemny obrys wszystkich cyfr, na nim białe wnętrze.
- for(const [color,stroke] of [['#14101c',6],['#fff',3.6]]){
-  let x=0;
-  for(const [w,d,turn] of list){
-   const group=svgNode('g',{transform:'translate('+x+' 0)'});
-   group.append(svgNode('path',{d,stroke:color,'stroke-width':stroke,...turn&&{transform:turn}}));
-   svg.append(group);x+=w+.8;
+ const list=[...text].map(char=>glyphs[char]),width=list.reduce((sum,[w])=>sum+w+4,-4);
+ const svg=svgNode('svg',{class:'dbo-digits',viewBox:'-5 -5 '+(width+12)+' 112',role:'img','aria-label':text});
+ let x=0;
+ for(const [w,d,turn] of list){
+  // Najpierw cień przesunięty w prawo i w dół, na nim cyfra z cienkim ciemnym obrysem.
+  const glyph=svgNode('g',{transform:'translate('+x+' 0)'});
+  for(const [className,shift] of [['shade','translate(5 5)'],['face','']]){
+   const layer=svgNode('g',{class:className,transform:shift});
+   layer.append(svgNode('path',{d,'fill-rule':'evenodd',...turn&&{transform:turn}}));
+   glyph.append(layer);
   }
+  svg.append(glyph);x+=w+4;
  }
  return svg;
 }
@@ -125,7 +127,7 @@ export function cardTile(card,{holo=card.holo===true,locked=false,onClick}={}){
   // Liczba many jak w Duel Masters: każda karta daje jedną.
   description,numeral('dbo-card-mana','1'),numeral('dbo-card-power',card.kind==='spell'?'':String(card.power??'')),
   el('span','dbo-card-rarity',raritySigns[card.rarity]));
- if(holo){tile.append(el('span','dbo-card-prism'),el('span','dbo-card-foil'),el('span','dbo-card-glare'));follow(tile);}
+ if(holo){tile.prepend(el('span','dbo-card-foil'));tile.append(el('span','dbo-card-prism'),el('span','dbo-card-glare'));follow(tile);}
  tile.title=card.name+' · '+rarityNames[card.rarity]+(holo?' · Holo':'')+(locked?' · jeszcze niezdobyta':'');
  return tile;
 }

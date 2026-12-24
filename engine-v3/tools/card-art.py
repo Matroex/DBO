@@ -9,11 +9,63 @@ warstw z tabeli „Nakładanie warstw Super Rare” w LISTA.md. Wymaga Pillow.
 """
 import json, os, re, sys, tempfile
 from pathlib import Path
-from PIL import Image
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
 
 WIDTH = 600  # 2x szerokość okna w powiększeniu karty
 CARD_W, CARD_H = 864, 1152  # makieta, w której LISTA.md podaje położenie warstw
 BACKGROUNDS = ('album-ksiega', 'pole-bitwy')
+DARK = 42  # piksel ramki ciemniejszy niż to (w każdym kanale) jest „czarny”
+GOLD = ((0, '#8a6414'), (.14, '#e9c45c'), (.24, '#fff4bd'), (.36, '#b8891f'), (.52, '#f6d878'),
+        (.62, '#fffbe0'), (.74, '#a5760f'), (.88, '#f0cc66'), (1, '#8a6414'))
+
+
+def gold(image, name=''):
+    """Warstwa Holo: czerń ramki połączona z jej brzegiem (tło, wycięcie, obwódka many, klamra) jako złoto."""
+    image = image.convert('RGBA')
+    r, g, b, alpha = image.split()
+    value = ImageChops.lighter(r, ImageChops.lighter(g, b))
+    w, h = image.size
+    # W czarnej ramce pole koloru samo jest ciemne, więc złoto bierze tylko prawdziwą czerń.
+    limit = 24 if 'czarna' in name else DARK
+    dark = value.point(lambda v: 255 if v < limit else 0)
+    # Przy samym brzegu złotem staje się też ciemny kolor (czerwona ramka nie ma tam czystej czerni).
+    edge = round(w * (.052 if 'ewolucja' in name or 'czerwona' in name else .04))
+    rim = value.point(lambda v: 255 if v < 110 else 0)
+    ImageDraw.Draw(rim).rectangle((edge, edge, w - edge - 1, h - edge - 1), fill=0)
+    # Zwężenie i rozszerzenie odcina cienkie „nitki”, którymi złoto wchodziło w ciemny wzór ramki.
+    core = ImageOps.expand(ImageChops.lighter(dark, rim), 1, 255).filter(ImageFilter.MinFilter(5))
+    # Sam brzeg zawsze się łączy, także gdy plik ma na krawędzi jasną linię.
+    ImageDraw.Draw(core).rectangle((0, 0, w + 1, h + 1), outline=255, width=8)
+    core.paste(255, (0, 0, w + 2, 2))
+    core.paste(255, (0, h, w + 2, h + 2))
+    core.paste(255, (0, 0, 2, h + 2))
+    core.paste(255, (w, 0, w + 2, h + 2))
+    ImageDraw.floodfill(core, (0, 0), 128)
+    mask = core.crop((1, 1, w + 1, h + 1)).point(lambda v: 255 if v == 128 else 0)
+    mask = ImageChops.multiply(mask.filter(ImageFilter.MaxFilter(5)), ImageChops.lighter(dark, rim))
+    # Obwódka kółka many bywa odcięta od brzegu ozdobną linią, więc dostaje złoto osobno.
+    ring = Image.new('L', (w, h), 0)
+    cx, cy, radius = w * .497, h * .937, w * .09
+    ImageDraw.Draw(ring).ellipse((cx - radius, cy - radius, cx + radius, cy + radius), fill=255)
+    mask = ImageChops.lighter(mask, ImageChops.multiply(ring, dark))
+    if 'ewolucja' in name:
+        # Klamra ewolucji jest zamknięta w srebrnej obwódce, więc zalewanie od brzegu do niej nie sięga.
+        box = (0, round(h * .575), round(w * .125), round(h * .745))
+        mask.paste(ImageChops.lighter(mask.crop(box), dark.crop(box)), box)
+    mask = ImageChops.multiply(mask.filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(.6)), alpha)
+    # Ukośny gradient: każdy wiersz to ten sam pasek przesunięty o kawałek.
+    length = image.width + image.height // 2
+    strip = Image.new('RGB', (length, 1))
+    for (start, first), (end, second) in zip(GOLD, GOLD[1:]):
+        left, right = round(start * length), round(end * length)
+        for x in range(left, right):
+            part = (x - left) / max(1, right - left)
+            strip.putpixel((x, 0), tuple(round(int(first[i:i + 2], 16) * (1 - part) + int(second[i:i + 2], 16) * part) for i in (1, 3, 5)))
+    out = Image.new('RGB', image.size)
+    for y in range(image.height):
+        out.paste(strip.crop((y // 2, 0, y // 2 + image.width, 1)), (0, y))
+    out.putalpha(mask)
+    return out
 
 
 def layers(text):
@@ -27,13 +79,15 @@ def layers(text):
     return out
 
 
-def save(src, dst, width):
+def save(src, dst, width, change=None):
     # webp dostaje datę źródła, więc każda podmiana (też na starszy plik) jest widoczna.
     stamp = src.stat().st_mtime_ns
     if dst.exists() and dst.stat().st_mtime_ns == stamp:
         return
     image = Image.open(src)
     image.thumbnail((width, width * 2), Image.LANCZOS)
+    if change:
+        image = change(image)
     image.save(dst, 'WEBP', quality=82)
     os.utime(dst, ns=(stamp, stamp))
 
@@ -64,6 +118,8 @@ def build(source, target, frames=None):
         for src in [*frames.glob('ramka-*.png'), *(frames / (name + '.png') for name in BACKGROUNDS)]:
             if src.exists():
                 save(src, target / (src.stem + '.webp'), 1344 if src.stem in BACKGROUNDS else CARD_W)
+                if src.stem not in BACKGROUNDS:
+                    save(src, target / (src.stem + '-zloto.webp'), CARD_W, lambda image: gold(image, src.stem))
     else:
         print('BEZ RAMEK: brak folderu', frames, file=sys.stderr)
     (target / 'manifest.json').write_text(json.dumps(manifest, separators=(',', ':')), 'utf-8')
@@ -80,6 +136,12 @@ def selftest():
         Image.new('RGBA', (430, 608)).save(source / 'ramka-zolta.png')
         manifest = build(source, Path(tmp, 'frames-out'), source)
         assert Image.open(Path(tmp, 'frames-out', 'ramka-zolta.webp')).size == (430, 608)
+        # Czarny brzeg robi się złoty, jasny środek i czerń w nim zamknięta nie.
+        frame = Image.new('RGBA', (60, 80), 'black')
+        ImageDraw.Draw(frame).rectangle((10, 10, 49, 69), fill='white')
+        ImageDraw.Draw(frame).rectangle((25, 35, 34, 44), fill='black')
+        layer = gold(frame).getchannel('A')
+        assert (layer.getpixel((2, 40)), layer.getpixel((15, 20)), layer.getpixel((30, 40))) == (255, 0, 0)
         (source / 'ramka-zolta.png').unlink()
         manifest = build(source, target)
         assert set(manifest) == {'a', 'b'}, manifest
