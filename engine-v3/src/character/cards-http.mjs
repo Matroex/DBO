@@ -16,7 +16,7 @@ async function readInput(req){
  if(input.action==='saveDeck'){
   input.name=typeof input.name==='string'?input.name.trim():'';
   const {cards}=input;
-  if(!input.name||input.name.length>30||!cards||typeof cards!=='object'||Array.isArray(cards)||!Object.values(cards).every(n=>Number.isSafeInteger(n)&&n>=1))throw Error('invalid_request');
+  if(!input.name||input.name.length>30||input.name.includes('\0')||!cards||typeof cards!=='object'||Array.isArray(cards)||!Object.values(cards).every(n=>Number.isSafeInteger(n)&&n>=1))throw Error('invalid_request');
  }
  if(input.action==='destroy'&&(typeof input.holo!=='boolean'||!Number.isSafeInteger(input.quantity)||input.quantity<1||input.quantity>100000))throw Error('invalid_request');
  return input;

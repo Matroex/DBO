@@ -14,11 +14,11 @@ export const addCards=(c,characterId,cardId,holo,quantity=1,bound=false)=>{
   ON CONFLICT(character_id,card_id) DO UPDATE SET ${col}=character_cards.${col}+EXCLUDED.${col},bound_${col}=character_cards.bound_${col}+EXCLUDED.bound_${col}`,[characterId,cardId,quantity,bound?quantity:0]);
 };
 // W albumie zawsze zostaje co najmniej jedna sztuka zdobytej karty i wszystkie sztuki z talii startowej.
-// Na targ idą tylko kopie nieprzypisane; niszczenie zużywa najpierw przypisane.
+// Na targ idą tylko kopie nieprzypisane ponad liczbę z talii startowej; niszczenie zużywa najpierw przypisane.
 export async function takeCards(c,characterId,cardId,holo,quantity,{trade=false}={}){
  const col=column(holo);
  const {rowCount}=await c.query(`UPDATE character_cards SET ${col}=${col}-$3${trade?'':`,bound_${col}=GREATEST(bound_${col}-$3,0)`}
-  WHERE character_id=$1 AND card_id=$2 AND ${col}${trade?`-bound_${col}`:''}>=$3 AND normal+holo-$3>=GREATEST(starter,1)`,[characterId,cardId,quantity]);
+  WHERE character_id=$1 AND card_id=$2 AND ${col}${trade?`-bound_${col}`:''}>=$3 AND normal+holo-$3>=GREATEST(starter,1)${trade?' AND normal+holo-bound_normal-bound_holo-$3>=starter':''}`,[characterId,cardId,quantity]);
  if(!rowCount)throw Error('card_unavailable');
 }
 
@@ -54,6 +54,7 @@ async function changeDecks(c,accountId,characterId,{action,deckId,name,cards}){
  if(action==='starter'){
   // Sztuk startowych nie da się usunąć, więc ich obecność oznacza, że talia została już odebrana.
   if((await c.query('SELECT 1 FROM character_cards WHERE character_id=$1 AND starter>0 LIMIT 1',[characterId])).rowCount)throw Error('starter_claimed');
+  if((await c.query('SELECT count(*)::int AS n FROM character_card_decks WHERE character_id=$1',[characterId])).rows[0].n>=deckLimit)throw Error('deck_limit');
   const deck=starterDeck(rules,raceColors[race]);
   if(!deck)throw Error('starter_unavailable');
   for(const [cardId,quantity] of Object.entries(deck))

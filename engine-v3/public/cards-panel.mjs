@@ -114,7 +114,7 @@ export function initCards({root,menuButton,api,characterId,visible}){
   quantity.max=String(max);if(Number(quantity.value)>max||!quantity.value)quantity.value=String(Math.min(max,1));
   $('#cardDestroy').textContent='Zniszcz (+'+number(data.dustValues[card.rarity]*Number(quantity.value))+' Pyłu)';
   $('#cardDestroy').disabled=busy;
-  const free=Math.min(spare,version.value==='holo'?card.holo-card.boundHolo:card.normal-card.boundNormal);
+  const free=Math.min(spare,total-bound-card.starter,version.value==='holo'?card.holo-card.boundHolo:card.normal-card.boundNormal);
   $('#cardList').disabled=busy||commissionBps===null||Number(quantity.value)>free;
   $('#cardFee').textContent=commissionBps===null?'':'Prowizja targu: '+(commissionBps/100).toLocaleString('pl-PL')+'%';
   $('#cardDialogStatus').textContent=message;
