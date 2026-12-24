@@ -93,3 +93,15 @@ export function baseBonusLines(stats,format,{skip=[]}={}){
  }
  return lines;
 }
+
+// [46b] Malejące redukcje: sumują się z całego sprzętu, a działa suma/(suma+K). Silnik liczy to samo w dist/domain/combat.js.
+const curved=/^(enemy\w+ReductionPct|armorPenetration|enemyArmorReduction|stunChance|damageReductionPct|weaponReduction|raceReduction_\w+|(extraTechnique|technique|techniqueCritical|monsterDamage|bossDamage)ReductionPct|criticalDamageReduction)$/;
+export const isCurved=key=>curved.test(key);
+export function workingText(sum,k,format){
+ const works=sum>0?100*sum/(sum+(k??100)):0;
+ return format(sum)+'% (działa '+format(Math.round(works*10)/10)+'%)';
+}
+// Wiersze ekranu Statystyki z sum przed krzywą (snapshot.reductions).
+export function reductionRows(reductions,format){
+ return Object.entries(reductions?.raw??{}).map(([key,sum])=>[String(bonusName(key)??key).replace(' (%)','')+(/^(raceReduction_|weaponReduction)/.test(key)?' (razem z ogólną)':''),workingText(sum,reductions.k,format)]);
+}

@@ -1,5 +1,5 @@
 import {allowedItemRaces} from './item-categories.mjs';
-import {baseBonusLines} from './bonus-labels.mjs';
+import {baseBonusLines,isCurved} from './bonus-labels.mjs';
 import {displayNumber} from './display-number.mjs';
 import {kiImage,itemCategoryLabels} from './item-categories.mjs';
 // Wspólne elementy interfejsu przedmiotów z gałęzi main (js/app.js): dymek przedmiotu,
@@ -192,6 +192,7 @@ export function tooltipMarkup(row,{level=1}={}){
  for(const {text,maximum,negative} of planLines)lines.push(`<div style="color:${negative?'#ff626c':maximum?'#598cff':'#a7ddff'} !important">${esc(text)}</div>`);
  // Bonusy 5-7 zawsze pod bonusami 1-4.
  for(const entry of view.lostBonuses??[]){const top=LOST_RANGES[entry[0]];lines.push(`<div class="tip-lost" style="color:${top===undefined||entry[1]>=top?LOST_COLORS.max:LOST_COLORS.other} !important">${esc(planLabel(entry))}</div>`);}
+ if([...Object.keys(view.stats??{}),...[...displayed,...view.lostBonuses??[]].map(e=>e[0])].some(isCurved))lines.push('<div class="tip-base">Redukcje, przebicie i ogłuszenie sumują się z całego sprzętu i działają malejąco (ekran Statystyki).</div>');
  const required=Number(d.requiredLevel)||1,locked=level<required;
  return `<div class="tip-name quality-text-${qi}">${esc(name)}</div>
  <div class="tip-icon">${itemArtMarkup(row)}</div>

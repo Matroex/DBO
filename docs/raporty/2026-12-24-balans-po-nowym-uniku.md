@@ -3,6 +3,8 @@
 Data: 2026-12-24. Unik z [46c] jest policzony tak, jak w grze. Pozostałych propozycji w grze nie ma.
 Wyniki dotyczą walk między graczami. Walk z potworami nie sprawdziłem.
 
+**Wdrożone w [46b]** (punkty 1–3; bez punktu 4). `node tools/balance-bonuses.mjs` liczy teraz wprost z gry i w wierszu „gra” daje liczby z wiersza „PAKIET”. Wierszy „gra po [46c]”, „krzywa redukcji” i „malejące zyski z przedmiotów” nie da się już powtórzyć tym narzędziem; `balance-draws.mjs` usunięto.
+
 ## Założenia (ważne: liczby dotyczą tylko takich postaci)
 
 - **Poziomy:** tylko 100 i 500.

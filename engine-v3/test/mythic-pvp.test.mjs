@@ -75,8 +75,9 @@ test('Każdy z 61 przedmiotów wpływa na uczestników PvP, premie rasowe dział
  }
  const reducer=await snapshot(['goku-zbroja']);
  const result=simulateDuel(r,t,{maxRounds:1},buildDuelParticipant(reducer,base,[]),buildDuelParticipant(base,reducer,[]),'pvp',()=>.9);
- assert.equal(result.enemy.speed,95);
- assert.equal(result.enemy.attack,190);
+ // [46b] 5% redukcji z przedmiotu działa jak 5/105.
+ assert.ok(Math.abs(result.enemy.speed-100*100/105)<1e-9);
+ assert.ok(Math.abs(result.enemy.attack-200*100/105)<1e-9);
 });
 test('Podwojenia na starcie liczą atrybuty, HP i KI bez zmiany zapisu',async()=>{
  const enemy=await snapshot(),other=buildDuelParticipant(enemy,enemy,[]);
@@ -131,9 +132,9 @@ test('Biżuteria: otwarcie walki, redukcje, zmrożenie i piąty atak',async()=>{
  assert.equal(frozen.player.armor,p.armor);
  assert.equal(frozen.log.filter(x=>x.side==='enemy')[4].events[0].kind,'dodge');
  const normal=fight({...hero,fighter:{...hero.fighter,freezePct:0}});
- assert.equal(normal.start.player.hp,(2*p.maxHp+p.baseHp)/2*.98);
+ assert.ok(Math.abs(normal.start.player.hp-(2*p.maxHp+p.baseHp)/2*100/102)<1e-6);
  assert.equal(normal.start.player.ki,(p.maxKi+p.baseKi)/2);
- assert.equal(normal.player.armor,p.armor*.98*.95);
+ assert.ok(Math.abs(normal.player.armor-p.armor*100/102*100/105)<1e-6);
 });
 test('Krytyczna obrona raz, przebicie redukcji pozostawia obronę',async()=>{
  const p=await snapshot(['kaio-naszyjnik']),e=await snapshot(['boga-pierscien']);

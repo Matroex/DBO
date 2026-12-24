@@ -116,7 +116,7 @@ test('redukcja obrażeń i unik trwają przez „Czas (tury)”',()=>{
 test('przebicie pomija część obrony, dobicie dodaje obrażenia przy niskim HP',()=>{
  const armored=(effects,target)=>{const before=target.hp;heroWorldAttack(r,t,hero(effects),[target],0,()=>({...hit,armor:100}),()=>0,{boss:false,storySoldier:false,guardian:false});return before-target.hp;};
  assert.equal(armored(undefined,enemy()),150);
- assert.equal(armored({pierce:{pct:100}},enemy()),200);
+ assert.equal(armored({pierce:{pct:100}},enemy()),175);
  const e=enemy({hp:2000});
  attack(hero({execute:{belowHpPct:30,bonusPct:50}}),[e]);
  assert.equal(e.hp,1700);

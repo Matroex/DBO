@@ -1,4 +1,4 @@
-import type {CombatRules} from './combat.js';
+import {type CombatRules,curve} from './combat.js';
 import type {TechniqueRules} from './techniques.js';
 import {resolveTurn,startEffects,legacyActiveSkillRules,validateActiveSkillRules,type ActiveSkillRules,type Fighter,type Move,type TurnEvent} from './turn.js';
 export interface DuelRules {maxRounds:number}
@@ -34,7 +34,7 @@ function startFighter(side:DuelParticipant,mode:string,random:()=>number){
   intelligence:double(3)?2*f.intelligence:f.intelligence,
   kiStat:double(4)?2*f.kiStat:f.kiStat,ki:double(4)?o.ki:f.ki};
 }
-function prepare(side:DuelParticipant,enemy:DuelParticipant,mode:string,random:()=>number){
+function prepare(side:DuelParticipant,enemy:DuelParticipant,mode:string,random:()=>number,curveK?:number){
  if(mode!=='pvp')return weaken(side.fighter,enemy.enemyStatsReductionPct);
  const roll=(n=0)=>n>0&&random()*100<n;
  const frozen=roll(side.fighter.freezePct);
@@ -45,15 +45,17 @@ function prepare(side:DuelParticipant,enemy:DuelParticipant,mode:string,random:(
  const foe=enemy.fighter;
  if(roll(foe.drainBonusHpPct))f.hp-=Math.max(0,f.hp-(f.baseHp??f.hp))/2;
  if(roll(foe.drainBonusKiPct))f.ki-=Math.max(0,f.ki-(f.baseKi??f.ki))/2;
- if(foe.enemyCurrentHpPct&&f.hp>0)f.hp=Math.max(1,f.hp*(1-foe.enemyCurrentHpPct/100));
- if(foe.enemyDefensePct)f.armor*=Math.max(0,1-foe.enemyDefensePct/100);
+ if(foe.enemyCurrentHpPct&&f.hp>0)f.hp=Math.max(1,f.hp*(1-curve(foe.enemyCurrentHpPct,curveK)/100));
+ if(foe.enemyDefensePct)f.armor*=1-curve(foe.enemyDefensePct,curveK)/100;
  return f;
 }
+// [46b] Po tej rundzie obie strony naraz tracą co rundę drainStartPct% maks. HP, za każdym razem dwa razy więcej.
+export const drainAfterRound=10,drainStartPct=2;
 export function simulateDuel(r:CombatRules,t:TechniqueRules,rules:DuelRules,player:DuelParticipant,enemy:DuelParticipant,mode:'pvm'|'pvp',random:()=>number,active:ActiveSkillRules=legacyActiveSkillRules){
  active=validateActiveSkillRules(active);
  const maxRounds=validateDuelRules(rules).maxRounds;
- const ready=(f:Fighter):Fighter=>startEffects({...f,maxHp:f.hp,maxKi:f.ki},f.passive);
- let p=ready(prepare(player,enemy,mode,random)),e=ready(prepare(enemy,player,mode,random));
+ const ready=(f:Fighter):Fighter=>startEffects({...f,maxHp:f.hp,maxKi:f.ki,turnDamage:0},f.passive);
+ let p=ready(prepare(player,enemy,mode,random,r.reductionCurveK)),e=ready(prepare(enemy,player,mode,random,r.reductionCurveK));
  const order:('player'|'enemy')[]=p.speed>=e.speed?['player','enemy']:['enemy','player'];
  const log:DuelLog[]=[];
  const frame=():DuelVitals=>({player:vitals(p),enemy:vitals(e)});
@@ -61,6 +63,15 @@ export function simulateDuel(r:CombatRules,t:TechniqueRules,rules:DuelRules,play
  const finish=(outcome:'win'|'loss'|'draw',rounds:number)=>({outcome,rounds,maxRounds,start,player:p,enemy:e,log});
  if(p.hp<=0||e.hp<=0)return finish(p.hp>0?'win':'loss',0);
  for(let round=1;round<=maxRounds;round++){
+  if(round>drainAfterRound){
+   const lost=drainStartPct/100*2**(round-1-drainAfterRound),x=p.hp/p.maxHp!-lost,y=e.hp/e.maxHp!-lost;
+   for(const [side,f,left] of [['player',p,x],['enemy',e,y]] as const){
+    const hp=Math.max(0,left*f.maxHp!),damage=f.hp-hp;f.hp=hp;
+    log.push({round,side,events:[{kind:'drain',damage}],vitals:frame()});
+   }
+   // Gdy życie kończy się obu, wygrywa ten, komu zostało go więcej; przy równym rzut monetą.
+   if(x<=0||y<=0)return finish(x>y||x===y&&random()<.5?'win':'loss',round-1);
+  }
   for(const side of order){
    const isPlayer=side==='player';
    const move=(isPlayer?player.moves:enemy.moves)[round-1]??{kind:'normal'};

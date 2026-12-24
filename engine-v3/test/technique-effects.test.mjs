@@ -111,7 +111,7 @@ test('unik: szansa na uniknięcie całego ataku, efekty nie wchodzą',()=>{
 test('przebicie obrony: technika pomija część pancerza',()=>{
  const d=()=>fighter({armor:200});
  const plain=1000-turn(fighter(),d(),tech(undefined)).target.hp,pierced=1000-turn(fighter(),d(),tech({pierce:{pct:100}})).target.hp;
- assert.equal(pierced,200);assert.ok(plain<pierced);
+ assert.equal(pierced,150);assert.ok(plain<pierced);
 });
 
 test('dobicie: bonus tylko poniżej progu HP',()=>{

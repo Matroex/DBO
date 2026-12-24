@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
-import {baseBonusLines,bonusName,creatorBonuses} from '../src/client/bonus-labels.mjs';
+import {reductionRows,isCurved,baseBonusLines,bonusName,creatorBonuses} from '../src/client/bonus-labels.mjs';
 import {spiritEquipmentModifiers} from '../src/character/spirit-modifiers.mjs';
 import {statisticsExtras} from '../src/character/combat-stats-http.mjs';
 import {resolveStoredPlans} from '../src/battle/stored-plans.mjs';
@@ -54,4 +54,9 @@ test('dymek: bonusy przedmiotu białe, z dodań kolorowe, tytuł też je pokazuj
  const html=tooltipMarkup({definition_id:'x',quality_id:'common',definition:{name:'Pas',slot:'pas',stackable:false},view:{stats:{critChance:1},planBonuses:[['dropChancePct',1,0]]}});
  assert.match(html,/<div class="tip-base">Szansa na trafienie krytyczne \+1%<\/div><div style="color:#598cff !important">\+1% Szansa na drop/);
  assert.match(tooltipMarkup({definition_id:'t',quality_id:'common',definition:{name:'T',slot:'tytul',stackable:false},view:{stats:{strength:2}}}),/<div class="tip-base">Siła \+2<\/div>/);
+});
+
+test('[46b] statystyki pokazują, ile redukcji naprawdę działa',()=>{
+ assert.deepEqual(reductionRows({k:100,raw:{enemyStrengthReductionPct:150,raceReduction_majin:300}},String),[['Siła przeciwnika','150% (działa 60%)'],['Redukcja obrażeń od Majina (razem z ogólną)','300% (działa 75%)']]);
+ assert.ok(isCurved('armorPenetration')&&!isCurved('critChance'));
 });
