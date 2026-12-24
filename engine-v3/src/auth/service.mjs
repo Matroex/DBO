@@ -101,9 +101,9 @@ export class AuthService {
   return true;
  }
  // Zwraca false, gdy hasło jest złe; adres zapisze dopiero kliknięcie linku.
- async changeEmail(accountId,password,email){
+ async changeEmail(accountId,password,email,send=(...link)=>this.sendLink(...link)){
   if(!await this.passwordHashFor(accountId,password))return false;
-  await this.sendLink(accountId,email,'verify_email');
+  await send(accountId,email,'verify_email');
   return true;
  }
  async forgotPassword(email){
