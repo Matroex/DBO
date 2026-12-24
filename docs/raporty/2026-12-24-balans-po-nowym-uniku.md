@@ -10,6 +10,10 @@ Wyniki dotyczą walk między graczami. Walk z potworami nie sprawdziłem.
 - **Ale buildy nie są wyrównane.** „Redukcja” i „Szybkość” wygrywają 65–79% walk, „KI i techniki” 13–16%, „Atak” około 30%.
 - **Nie znalazłem sposobu liczenia bonusów, który to wyrówna.** Sprawdziłem osłabianie bonusów z przedmiotów na kilka sposobów.
 
+## Uwaga: walki z potworami po nowym uniku
+
+Zwykły potwór ma 2 punkty szybkości na poziom. **Postać, która ma ich 12 lub więcej na poziom, unika 90% jego ciosów**, czyli moby prawie przestają jej szkodzić. Dawny wzór dawał w tym miejscu ułamki procenta przy niskich poziomach. Tak wynika z tabeli „na każdym poziomie, PvP i PvM”, ale warto to potwierdzić przed wdrożeniem [46c]. Możliwe rozwiązania: szybsze moby (ustawienie w kreatorze) albo nowy unik tylko w walkach graczy.
+
 ## Co proponuję
 
 1. **Sumowanie:** wszystko, co zabiera lub blokuje przeciwnika, sumować w obrębie rodzaju i liczyć jako suma/(suma+100) (tak ustalono w [46]).
@@ -27,6 +31,7 @@ Sprawdzone i niewystarczające: redukcje z przedmiotów ×¼, premie ataku ×½,
 
 ## Pytania do właściciela
 
+0. Czy unik 90% na zwykłych mobach jest w porządku?
 1. Czy wdrożyć punkty 2 i 3? Bez nich cel z [46] nie jest spełniony.
 2. Czy wdrożyć punkt 4?
 3. Czy założyć osobne zadania: (a) słaby build KI, (b) przegląd konkretnych przedmiotów dających redukcje i szybkość, (c) rasy?
