@@ -1,44 +1,64 @@
 /* [57f] Stół i animacje. Wygląd samej karty (.dbo-card) należy do cards.css; tu tylko jej rozmiar na stole.
-   Układ: ręka i mana przeciwnika, jego stosy i tarcze, pola bitwy, moje tarcze i stosy, moja mana. */
-.card-table-head,.card-controls{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:8px 0}
+   Układ: ręka, tarcze i mana przeciwnika w jednym rzędzie, dwa pola bitwy, moje tarcze i mana; na telefonie w pionie każda strefa osobno.
+   Rozmiary kart: --cf pole, --cm mana, --ch ręka, --cs tarcze i stosy. */
+.card-battle,.card-graves{--cf:clamp(58px,min(13dvh,8.5vw),130px);--cm:clamp(46px,min(9.5dvh,5.5vw),90px);--ch:clamp(60px,13dvh,120px);--cs:clamp(40px,min(7dvh,4vw),62px);box-sizing:border-box;padding:6px 10px;border:2px solid #b08c52;border-radius:12px;background:linear-gradient(180deg,#152c45,#091625);color:#eaf4ff;overflow:auto}
+.card-battle{width:min(1500px,98vw);max-width:98vw;height:98dvh;max-height:98dvh}
+.card-graves{width:min(900px,96vw);max-width:96vw;max-height:92dvh}
+.card-battle::backdrop,.card-graves::backdrop{background:#000c}
+.card-battle>.market-status:empty{display:none}
+.card-table-head,.card-controls{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:4px 0}
 .card-controls{justify-content:flex-end}
 .card-turn{font:700 20px Georgia,serif;color:#ffd085}.card-clock{min-width:48px;font-weight:800;color:#9fe6ea}
-.card-table{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:10px}
-.card-board{display:flex;flex-direction:column;border:2px solid #b08c52;border-radius:10px;background:radial-gradient(ellipse,#1d3b58,#081321)}
+.card-table{display:grid;grid-template-columns:minmax(0,1fr) 210px;gap:10px}
+.card-board{display:grid;grid-template-columns:auto auto minmax(0,1fr);align-content:start;border:2px solid #b08c52;border-radius:10px;background:radial-gradient(ellipse,#1d3b58,#081321)}
+.card-board>:nth-child(1){grid-area:1/1}.card-board>:nth-child(2){grid-area:1/3}.card-board>:nth-child(3){grid-area:1/2}
+.card-board>:nth-child(4){grid-area:2/1/3/4}.card-board>:nth-child(5){grid-area:3/1/4/4}.card-board>:nth-child(6){grid-area:4/1/5/3}.card-board>:nth-child(7){grid-area:4/3}
 .card-zone{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:6px}
-.card-board>.card-zone{border-bottom:1px solid #2b4763}.card-board>.card-zone:last-child{border-bottom:0}
-.card-field{min-height:128px}
-.card-mana{min-height:40px}.card-zone-name{font:600 12px system-ui;color:#9fe6ea}
+.card-board>.card-zone{min-width:0;border-bottom:1px solid #2b4763}
+.card-field,.card-mana{flex-wrap:nowrap}
+/* Tło [57g] to grafika spoza gita; bez pliku zostaje gradient. Widać jej środek (linia podziału z ozdobą) pod polami bitwy. */
+.card-field{min-height:calc(var(--cf)*1.34);gap:6px}
+.card-board [data-zone="opp:field"]{background:url(/engine-art/cards/pole-bitwy.webp) 50% 39.4%/auto 573% no-repeat;border-bottom:0}
+.card-board [data-zone="me:field"]{background:url(/engine-art/cards/pole-bitwy.webp) 50% 60.6%/auto 573% no-repeat}
+.card-mana{min-height:calc(var(--cm)*1.34);gap:4px}.card-zone-name{flex:none;font:600 12px system-ui;color:#9fe6ea}
+.card-field .card-piece{flex:0 1 var(--cf);width:var(--cf);min-width:0}
+/* Przy dużej manie kurczy się miejsce, nie karta: kolejne zachodzą na siebie i ilustracje zostają czytelne. */
+.card-mana .card-piece{flex:0 1 var(--cm);width:var(--cm);min-width:0}.card-mana .card-piece .dbo-card{width:var(--cm)}.card-mana .card-piece:last-child{flex-shrink:0}
 .card-shield-row{justify-content:space-between;flex-wrap:nowrap}
 .card-shields,.card-piles{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;min-width:0}
-.card-shields{flex:1;min-height:84px}
-.card-opponent-hand{min-height:30px;gap:3px}
-.card-board .card-opponent-hand .card-shield,.card-board .card-opponent-hand .card-back{width:24px}
+.card-shields{min-height:calc(var(--cs)*1.34);gap:4px}
+/* Rewersy w ręce przeciwnika zachodzą na siebie, żeby były duże i nie zabierały miejsca. */
+.card-opponent-hand{flex-wrap:nowrap;gap:0;min-width:var(--cs)}
+.card-opponent-hand .card-piece+.card-piece{margin-left:calc(var(--cs)*-.55)}
 .dbi-cards button.card-piece,.dbi-cards button.card-piece:hover:not(:disabled){display:block;min-height:0;padding:0;border:0;background:none;color:inherit;font-weight:400}
-.card-piece{position:relative;width:84px;border-radius:10px;transition:transform .15s}
-.card-piece .dbo-card{width:84px}
+.card-piece{position:relative;width:var(--cs);border-radius:10px;transition:transform .15s}
+.card-piece .dbo-card{width:100%}
 .card-piece .dbo-card .dbo-card-text{display:none}
 .card-piece.is-ready{box-shadow:0 0 0 2px #8fe3a0}.card-piece.is-target{box-shadow:0 0 0 3px #ff6f5e;cursor:crosshair}
 .card-piece.is-selected{box-shadow:0 0 0 3px #ffd085;transform:translateY(-4px)}
 .card-piece.is-tapped{transform:rotate(12deg);filter:brightness(.6)}
-.card-mana .card-piece{width:auto}
-.card-chip{display:block;max-width:110px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:3px 7px;border:2px solid var(--edge);border-radius:6px;background:#0d1c2c;font:11px system-ui}
-.card-power{position:absolute;right:-4px;bottom:-4px;padding:1px 5px;border-radius:8px;background:#c78d42;color:#10202e;font:800 12px system-ui}
+.card-power{position:absolute;z-index:6;left:-3px;bottom:-3px;padding:1px 5px;border-radius:8px;background:#c78d42;color:#10202e;font:800 12px system-ui}
 .card-unit .dbo-card-power{visibility:hidden}
-.card-back{display:flex;flex-direction:column;align-items:center;justify-content:center;box-sizing:border-box;width:60px;aspect-ratio:5/7;border:3px solid #b08c52;border-radius:8px;background:url(/engine-art/cards/rewers.webp) center/cover,repeating-linear-gradient(45deg,#1b3350,#1b3350 6px,#12263d 6px,#12263d 12px);color:#ffe0a3;font:700 11px system-ui;text-align:center;text-shadow:0 0 3px #000,0 1px 3px #000}
-.card-shield{width:60px}.card-shield .dbo-card{width:60px}
-.dbi-cards button.card-pile{display:flex;flex-direction:column;align-items:center;justify-content:center;width:64px;aspect-ratio:5/7;padding:2px;font-size:11px}
-.card-pile strong{font-size:18px}
+.card-back{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;box-sizing:border-box;width:var(--cs);aspect-ratio:3/4;border:2px solid #b08c52;border-radius:6px;background:url(/engine-art/cards/rewers.webp) center/cover,repeating-linear-gradient(45deg,#1b3350,#1b3350 6px,#12263d 6px,#12263d 12px);color:#ffe0a3;font:700 9px system-ui;text-align:center;text-shadow:0 0 3px #000,0 1px 3px #000}
+.card-ghost .card-back{width:100%}
+.dbi-cards button.card-pile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:var(--cs);min-height:0;aspect-ratio:3/4;padding:0;font-size:9px}
+.card-pile strong{padding:0 5px;border-radius:8px;background:#000b;color:#ffe0a3;font-size:14px}
+.card-grave .dbo-card{position:absolute;inset:0}.card-grave .card-pile-name,.card-grave strong{position:relative;z-index:6}
+.card-grave .dbo-card~.card-pile-name{display:none}.card-grave .dbo-card~strong{position:absolute;right:-4px;bottom:-4px}
+.card-grave-body{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:10px}.card-grave-body .card-zone{justify-content:flex-start}.card-grave-body .card-piece{width:var(--cf)}
+.card-grave-detail{position:sticky;top:0;align-self:start;font-size:13px}.card-grave-detail .dbo-card .dbo-card-text{display:none}
 /* Przyciski i ręka zostają na dole ekranu, więc kartę da się przeciągnąć na pole także na telefonie. */
 .card-foot{position:sticky;bottom:0;z-index:5;background:#0d1c2cf2}.card-foot .card-controls{margin:0;padding:6px}
 .card-hand{flex-wrap:nowrap;justify-content:safe center;overflow-x:auto;padding:8px;border:1px solid #4b697f;border-radius:8px;background:#0d1c2cf2}
-.card-hand .card-piece{flex:none}
+.card-hand .card-piece{flex:none;width:var(--ch)}
 /* Palec w bok przewija rękę, w górę przeciąga kartę. */
 .card-hand .card-piece.is-draggable{touch-action:pan-x}
+.card-side{display:flex;flex-direction:column;contain:size;overflow:auto}
 .card-inspect{display:flex;flex-direction:column;align-items:stretch;gap:6px;font-size:13px}
 .card-inspect .dbo-card .dbo-card-text{display:none}.card-inspect p{margin:0}.card-inspect-text{line-height:1.4}
 .card-choice{border:2px solid #ffd085;border-radius:10px;background:#0d1c2c;padding:10px;margin:8px 0;text-align:center}
 .card-choice .card-controls{justify-content:center}.card-choice p{margin:0 0 6px}
+.card-choice .card-piece{width:var(--ch)}
 .card-owner{display:block;font-size:11px;color:#c9d6e2}
 .card-log{margin:8px 0;padding-left:20px;font-size:12px;color:#c9d6e2}
 
@@ -54,7 +74,6 @@
 .card-fx{position:fixed;inset:0;z-index:1000;pointer-events:none;overflow:hidden}
 .card-ghost{position:fixed!important;margin:0;pointer-events:none;transform-origin:0 0;z-index:1001}
 .card-fx .card-ghost .dbo-card,.card-fx .card-ghost .card-back{width:100%;max-width:none;height:100%;margin:0}
-.card-fx .card-ghost .card-chip{max-width:none}
 .card-ghost.is-dragged{opacity:.85;transform:rotate(-4deg)}
 .card-banner{position:fixed;left:50%;top:45%;max-width:90vw;padding:10px 22px;border:2px solid #b08c52;border-radius:10px;background:#0d1c2cee;color:#eaf4ff;font:700 20px Georgia,serif;text-align:center;transform:translate(-50%,-50%)}
 .card-banner.is-gold{border-color:#ffd85a;color:#ffd085;box-shadow:0 0 30px #ffd85a88}
@@ -66,59 +85,41 @@
 .card-search h3{margin:0 0 8px;font:700 20px Georgia,serif;color:#ffd085}
 .card-search button{min-height:40px;padding:8px 22px;border:1px solid #efca80;border-radius:6px;background:linear-gradient(#efca80,#c78d42);color:#1c1720;font-weight:700;cursor:pointer}
 
-@media(max-width:720px),(max-height:500px){
- .card-shield-row{flex-wrap:wrap}
- .card-piece,.card-piece .dbo-card{width:64px}
- .card-shield,.card-shield .dbo-card,.card-back{width:44px}
- .dbi-cards button.card-pile{width:44px;font-size:9px}
- .card-shields,.card-piles{gap:4px}
- .card-shields{min-height:62px}
- .card-field{min-height:96px}
-}
-@media(max-width:720px){.card-table{grid-template-columns:minmax(0,1fr)}
+@media(max-width:720px){.card-table{grid-template-columns:minmax(0,1fr)}.card-side{contain:none;overflow:visible}
  /* Podgląd karty obok jej opisu, żeby nie odsuwał ręki od pola bitwy. */
  .card-inspect{flex-direction:row;flex-wrap:wrap;align-items:flex-start}.card-inspect>.dbo-card{width:96px;margin:0;font-size:10px}.card-inspect>:is(p,ul){flex:1;min-width:140px}
+ .card-grave-body{grid-template-columns:minmax(0,1fr)}.card-grave-detail{position:static;order:-1}.card-grave-detail>.dbo-card{width:160px}
 }
-@media(max-height:500px){.card-table{grid-template-columns:minmax(0,1fr) 140px}.card-field{min-height:92px}
- /* Niski ekran: przyciski obok ręki, żeby przyklejony dół nie zasłaniał stołu. */
+@media(max-width:720px) and (orientation:portrait){
+ .card-battle,.card-graves{--cf:min(19vw,82px);--cm:min(14vw,56px);--ch:min(20vw,80px);--cs:min(11vw,46px)}
+ /* Ręka przeciwnika dzieli rząd z jego maną, żeby oba pola i moja ręka mieściły się na ekranie. */
+ .card-board{grid-template-columns:auto minmax(0,1fr)}
+ .card-board>:nth-child(1){grid-area:1/1}.card-board>:nth-child(2){grid-area:1/2}.card-board>:nth-child(3){grid-area:2/1/3/3}
+ .card-board>:nth-child(4){grid-area:3/1/4/3}.card-board>:nth-child(5){grid-area:4/1/5/3}.card-board>:nth-child(6){grid-area:5/1/6/3}.card-board>:nth-child(7){grid-area:6/1/7/3}
+ .card-board>.card-zone{padding:4px 2px}.card-mana{gap:2px}.card-zone-name{width:34px;font-size:10px;text-align:center}
+ .card-battle .card-table-head{gap:6px;font-size:12px}.card-battle .card-turn{font-size:16px}
+ .card-battle .card-table-head>span:not([class]){display:none}
+ .card-shield-row{justify-content:center;gap:6px;padding:4px 2px}.card-shields,.card-piles{gap:3px;flex-wrap:nowrap}
+ .card-field{gap:4px}
+}
+/* Telefon: okno walki zajmuje cały ekran. */
+@media(max-width:720px),(max-height:500px){
+ .card-battle{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;padding:2px 4px;border:0;border-radius:0}
+}
+/* Telefon w poziomie: ręka stoi w kolumnie obok stołu, więc nie zasłania pól bitwy. */
+@media(max-height:500px) and (orientation:landscape){
+ .card-battle,.card-graves{--cf:min(13dvh,9vw);--cm:min(10dvh,7vw);--ch:60px;--cs:min(9dvh,6vw)}
+ .card-battle .card-table-head button{min-height:0;margin:0;padding:3px 10px}.card-board>.card-zone{padding:2px}
+ .card-battle[open]{display:grid;grid-template-columns:minmax(0,1fr) 150px;grid-template-rows:auto;align-content:start;column-gap:4px}
+ .card-battle>*{grid-column:1/-1}.card-battle>.card-table{grid-column:1;grid-template-columns:minmax(0,1fr)}
+ .card-battle .card-table-head{margin:0 0 2px;font-size:12px}.card-battle .card-turn{font-size:15px}
+ .card-side{contain:none;overflow:visible}
+ .card-battle>.card-foot{grid-column:2;top:0;bottom:auto;align-self:start;flex-direction:column;max-height:calc(100dvh - 44px);overflow-y:auto;margin:0}
+ .card-foot .card-controls{order:-1;width:100%;margin:0;padding:2px}.card-foot .card-hand{flex-wrap:wrap;overflow:visible;width:100%;box-sizing:border-box;padding:4px;gap:4px}
+ .card-foot .card-hand .card-piece.is-draggable{touch-action:pan-y}
+}
+@media(orientation:landscape) and (min-height:501px){
+ /* Poziomy ekran: przyciski obok ręki, żeby przyklejony dół nie zasłaniał stołu. */
  .card-foot{display:flex;align-items:center;gap:4px}.card-foot .card-controls{order:-1;flex-direction:column;justify-content:center;padding:0 4px}.card-foot .card-hand{flex:1;min-width:0;min-height:0;padding:4px}
 }
 @media(prefers-reduced-motion:reduce){.card-piece{transition:none}}
-/* Pięć tarcz i dwa stosy w jednym rzędzie na wąskim telefonie. */
-@media(max-width:420px){.card-shield,.card-shield .dbo-card,.card-board .card-back,.dbi-cards button.card-pile{width:38px}.card-shields,.card-piles{gap:3px}.card-board .card-back,.card-board .card-shield .dbo-card{font-size:8px}.card-shield-row{gap:4px;padding:4px 2px}}
-
-/* Tło [57g] to grafika spoza gita; bez pliku zostaje gradient. Strefy leżą w ramkach narysowanych na grafice (1344×756). */
-@media(min-width:721px),(orientation:landscape){
- .card-board{position:relative;align-self:start;aspect-ratio:16/9;container-type:inline-size;background:url(/engine-art/cards/pole-bitwy.webp) center/100% 100% no-repeat,radial-gradient(ellipse,#1d3b58,#081321)}
- .card-board .card-shield-row{display:contents}
- .card-board>.card-zone,.card-board .card-shields,.card-board .card-piles{position:absolute;box-sizing:border-box;flex-wrap:nowrap;min-width:0;min-height:0;margin:0;padding:0;border:0;gap:1.71cqw}
- .card-board>.card-field{left:2.5%;width:95%;height:17.2%;gap:1cqw}
- .card-board>[data-zone="opp:field"]{top:32.5%}.card-board>[data-zone="me:field"]{top:50.3%}
- .card-board>.card-opponent-hand{left:2.5%;top:1.8%;width:33%;height:11.9%;gap:.3cqw}
- .card-board>.card-mana{flex-wrap:wrap;align-content:center;overflow:auto;left:2.5%;width:95%;height:11.9%;gap:.5cqw}
- .card-board>[data-zone="opp:mana"]{left:36%;width:61.5%;top:1.8%}.card-board>[data-zone="me:mana"]{top:86.7%}
- .card-board .card-shields{left:33.11%;width:33.78%;height:12.83%;justify-content:flex-start}
- .card-board [data-zone="opp:shields"]{top:16.53%}.card-board [data-zone="me:shields"]{top:70.5%}
- .card-shields>.market-primary{position:absolute;left:106%;white-space:nowrap}
- .card-board .card-piles{width:12.43%;height:12.83%;justify-content:flex-start}
- .card-board .card-piles:has(+[data-zone="opp:shields"]){left:3.94%;top:16.53%}
- .card-board [data-zone="me:shields"]+.card-piles{left:83.63%;top:70.5%}
- .card-board .card-piece{flex:0 1 6.8cqw;width:6.8cqw;min-width:0}
- .card-board .card-piece .dbo-card{width:100%}
- .card-board .card-mana .card-piece{flex:none;width:auto}
- .card-board .card-chip{max-width:max(34px,7cqw);font-size:max(8px,1.1cqw);padding:1px 4px}
- .card-board .card-power{right:-2px;bottom:-2px;padding:0 3px;font-size:max(8px,1.1cqw)}
- .card-board .card-shield{flex:none;width:5.36cqw}
- .card-board .card-back{width:100%;aspect-ratio:3/4;font-size:max(7px,1.1cqw)}
- .card-board .card-opponent-hand .card-shield{flex:0 1 4cqw;width:4cqw;min-width:0}
- .card-board .card-opponent-hand .card-back{width:100%}
- .dbi-cards .card-board .card-pile{flex:none;width:5.36cqw;aspect-ratio:3/4;font-size:max(7px,1cqw)}
- .card-board .card-pile strong{font-size:max(10px,1.8cqw)}
-}
-/* Telefon w pionie: cała grafika 16:9 byłaby za mała, więc widać jej środek pod polami bitwy (linia podziału z ozdobą), bez bocznych ramek. */
-@media(max-width:720px) and (orientation:portrait){
- /* Pole w jednym rzędzie (karty się zwężają), więc linia podziału zostaje między polami. */
- .card-board .card-field{flex-wrap:nowrap;gap:4px}.card-board .card-field .card-piece{flex:0 1 64px;min-width:0}.card-board .card-field .card-piece .dbo-card{width:100%}
- .card-board [data-zone="opp:field"]{background:url(/engine-art/cards/pole-bitwy.webp) 50% 39.4%/auto 573% no-repeat;border-bottom:0}
- .card-board [data-zone="me:field"]{background:url(/engine-art/cards/pole-bitwy.webp) 50% 60.6%/auto 573% no-repeat}
-}

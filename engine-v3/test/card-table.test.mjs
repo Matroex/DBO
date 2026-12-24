@@ -14,7 +14,7 @@ class Fake{
  constructor(){this.className='';this.children=[];this.dataset={};this.style={};this.hidden=false;this.scrollLeft=0;this.classList={add(){},remove(){}};}
  append(...nodes){this.children.push(...nodes);}
  replaceChildren(...nodes){this.children=nodes;}
- setAttribute(){}
+ setAttribute(name,value){if(name==='aria-label')this.ariaLabel=value;}
  showModal(){this.open=true;}
  close(){this.open=false;}
  remove(){this.removed=true;}
@@ -52,6 +52,7 @@ async function openTable(t,api){
   play,body,sent,
   text:label=>play.all().find(n=>n.children.includes(label)),
   card:u=>play.all().find(n=>n.dataset.u===u),
+  battle:()=>play.all().find(n=>n.className==='card-battle'),
   emit:(type,event)=>{for(const fn of [...listeners[type]??[]])fn({type,clientX:0,clientY:0,...event});},
  };
 }
@@ -87,11 +88,33 @@ test('a second finger neither takes over nor finishes a drag',async t=>{
 });
 
 test('a drag taken over by scrolling drops the ghost without rebuilding the table',async t=>{
- const table=await openTable(t),shown=table.play.children;
+ const table=await openTable(t),shown=table.battle().children;
  table.card(1).onpointerdown({button:0,pointerId:1,clientX:0,clientY:0});
  table.emit('pointermove',{pointerId:1,clientX:20});
  table.emit('pointercancel',{pointerId:1});
- assert.equal(table.body.children.at(-1).removed,true);
- assert.equal(table.play.children,shown);
+ assert.equal(table.battle().children.at(-1).removed,true);
+ assert.equal(table.battle().children,shown);
  assert.deepEqual(table.sent,[]);
+});
+
+test('the battle window can be folded and reopened without touching the game',async t=>{
+ const table=await openTable(t);
+ assert.equal(table.battle().open,true);
+ let prevented=false;
+ table.battle().oncancel({preventDefault:()=>{prevented=true;}});
+ assert.deepEqual([prevented,table.battle().open,table.sent],[true,false,[]]);
+ table.text('Wróć do walki').onclick();
+ assert.equal(table.battle().open,true);
+});
+
+test('the graveyard window lists both players, last destroyed card first',async t=>{
+ const view=state(1);
+ view.game.me.grave=[{u:7,card:'k'},{u:8,card:'z'}];
+ view.game.cards.z={name:'Z',color:'red'};
+ const table=await openTable(t,{cardGame:async()=>view});
+ table.play.all().find(n=>n.className.includes('card-grave')&&n.onclick&&!n.disabled).onclick();
+ const graves=table.play.all().find(n=>n.className==='card-graves');
+ assert.equal(graves.open,true);
+ assert.deepEqual(graves.all().filter(n=>n.className==='card-piece').map(n=>n.ariaLabel),['Z','K']);
+ assert.ok(graves.all().some(n=>n.children.includes('Cmentarz: B (0)')));
 });

@@ -40,7 +40,7 @@ export function createCardFx(){
   skip();
   if(still.matches)return;
   const run=token,speed=events.length>6?0.6:1;
-  layer=document.createElement('div');layer.className='card-fx';layer.setAttribute('aria-hidden','true');document.body.append(layer);
+  layer=document.createElement('div');layer.className='card-fx';layer.setAttribute('aria-hidden','true');root.append(layer);
   addEventListener('pointerdown',skip,true);
   const find=u=>u===undefined?null:root.querySelector('[data-u="'+u+'"]');
   const zone=name=>root.querySelector('[data-zone="'+name+'"]')?.getBoundingClientRect()??before.zones.get(name);
