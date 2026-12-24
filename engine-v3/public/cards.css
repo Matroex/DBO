@@ -79,45 +79,46 @@ button.dbo-card:is(:hover,:focus-visible){box-shadow:0 0 0 3px #ffd085}
 @container (max-width:200px){.dbo-card .dbo-card-text{display:none}}
 .card-abilities{list-style:none;margin:10px 0 0;padding:0;text-align:left;line-height:1.45}.card-abilities li{padding-left:1.3em;text-indent:-1.3em}.card-abilities i{opacity:.8}
 .dbo-card.is-locked{filter:grayscale(1);opacity:.45}
-/* Holo [57g]: żywsze kolory postaci i ramki, a ramka płonie w kolorze karty. Ruch tylko przez transform i opacity, żeby album nie przycinał na telefonie. */
-.dbo-card{--fire:#ff9d00;--fire-hot:#fff3a6}
-.dbo-card-blue{--fire:#008cff;--fire-hot:#b9f4ff}.dbo-card-black{--fire:#9b2cff;--fire-hot:#f0c2ff}
-.dbo-card-green{--fire:#00d94a;--fire-hot:#e4ff9a}.dbo-card-red{--fire:#ff2a00;--fire-hot:#ffd23c}
-.dbo-card.is-holo{isolation:isolate;box-shadow:0 0 5px 2px var(--fire-hot),0 0 14px 5px var(--fire)}
-/* Ramka jeszcze raz, nasycona: leży nad tłem karty, pod ilustracją i napisami. */
-.dbo-card.is-holo::before{content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;background:var(--frame,none) center/100% 100%;filter:saturate(2.1) contrast(1.12)}
-.dbo-card.is-holo::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:0 0 22px 9px var(--fire);animation:dbo-flicker .7s ease-in-out infinite alternate}
-.is-holo :is(.dbo-card-art img,img.dbo-card-figure){filter:saturate(1.7) contrast(1.12) brightness(1.05)}
+/* Holo [57g]: ramka pryzmatyczna, jej czarne części pryzmatyczne w ciemnym odcieniu, ilustracja żywsza z ruchomą folią.
+   Kolor karty zostaje na pasku typu i kółku many. Ruch tylko przez transform, żeby album nie przycinał na telefonie. */
+.dbo-card{--prism:repeating-linear-gradient(115deg,#ff2f6d 0,#ffb01f 5%,#d8ff2f 10%,#1fff9d 15%,#1fc8ff 20%,#7d4dff 25%,#ff3fd8 30%,#ff2f6d 35%);
+ --prism-dark:repeating-linear-gradient(115deg,#5c0b2a 0,#553a00 5%,#38530a 10%,#005238 15%,#004264 20%,#2b1470 25%,#570f52 30%,#5c0b2a 35%)}
+.dbo-card.is-holo{isolation:isolate;box-shadow:0 0 0 1px #eafcff,0 0 6px 2px #7fe3ffaa,0 0 14px 4px #c58cff77}
+/* Dwie warstwy nad ramką, pod ilustracją i napisami: „color” przebarwia kolorowe pole na tęczę,
+   „screen” rozświetla czerń tylko do ciemnej tęczy, więc obie części ramki widać osobno. */
+.dbo-card.is-holo::before,.dbo-card.is-holo::after{content:'';position:absolute;top:0;bottom:0;left:-100%;width:300%;z-index:-1;pointer-events:none;animation:dbo-holo 3.6s ease-in-out infinite alternate}
+.dbo-card.is-holo::before{background:var(--prism);mix-blend-mode:color}
+.dbo-card.is-holo::after{background:var(--prism-dark);mix-blend-mode:screen}
+/* Pasek typu i kółko many pokazane jeszcze raz z ramki, w kolorze karty. */
+.dbo-card>.dbo-card-keep{position:absolute;inset:0;display:block;pointer-events:none;background:var(--frame,none) center/100% 100%;
+ clip-path:polygon(var(--band-left) var(--band-top),var(--band-end) var(--band-top),var(--band-end) calc(var(--band-top) + 2.8%),var(--band-left) calc(var(--band-top) + 2.8%),var(--band-left) var(--band-top),
+  calc(var(--mana-x) - 2.7%) calc(var(--mana-y) - 5%),calc(var(--mana-x) + 2.7%) calc(var(--mana-y) - 5%),calc(var(--mana-x) + 6.6%) calc(var(--mana-y) - 2%),calc(var(--mana-x) + 6.6%) calc(var(--mana-y) + 2%),
+  calc(var(--mana-x) + 2.7%) calc(var(--mana-y) + 5%),calc(var(--mana-x) - 2.7%) calc(var(--mana-y) + 5%),calc(var(--mana-x) - 6.6%) calc(var(--mana-y) + 2%),calc(var(--mana-x) - 6.6%) calc(var(--mana-y) - 2%),calc(var(--mana-x) - 2.7%) calc(var(--mana-y) - 5%),var(--band-left) var(--band-top))}
+.is-holo :is(.dbo-card-art img,img.dbo-card-figure){filter:saturate(1.6) contrast(1.1) brightness(1.06)}
 .dbo-card.is-holo img.dbo-card-figure{z-index:3}
-.is-holo .dbo-card-art{box-shadow:0 0 0 .8cqw var(--fire-hot),0 0 4cqw 1.2cqw var(--fire)}
-.is-holo .dbo-card-placeholder{color:#fff;text-shadow:0 0 8px var(--fire-hot)}
-.dbo-card>.dbo-card-spark{left:14.6%;top:14.1%;width:80.7%;height:48.7%;display:block;z-index:2;pointer-events:none;animation:dbo-spark 1.6s ease-in-out infinite alternate;
+.is-holo .dbo-card-art{box-shadow:0 0 0 .8cqw #eafcff}
+.is-holo .dbo-card-placeholder{color:#fff;text-shadow:0 0 8px #7fe3ff}
+/* Folia na ilustracji: ukośne pasma tęczy i iskry. */
+.dbo-card>.dbo-card-spark{left:14.6%;top:14.1%;width:80.7%;height:48.7%;display:block;overflow:hidden;z-index:2;pointer-events:none;mix-blend-mode:overlay}
+.dbo-card.is-evo>.dbo-card-spark{left:15.4%;top:14.9%;width:77.7%;height:46.9%}
+.dbo-card-spark::before{content:'';position:absolute;top:0;bottom:0;left:-100%;width:300%;
+ background:linear-gradient(115deg,#0000 44%,#ffffffd0 50%,#0000 56%),var(--prism);opacity:.45;animation:dbo-holo 2.6s ease-in-out infinite alternate}
+.dbo-card-spark::after{content:'';position:absolute;inset:0;animation:dbo-spark 1.6s ease-in-out infinite alternate;
  background:radial-gradient(ellipse 1px 8px at 18% 22%,#fff,transparent),radial-gradient(ellipse 8px 1px at 18% 22%,#fff,transparent),
  radial-gradient(ellipse 1px 6px at 82% 40%,#fff,transparent),radial-gradient(ellipse 6px 1px at 82% 40%,#fff,transparent),
  radial-gradient(ellipse 1px 9px at 30% 78%,#fff,transparent),radial-gradient(ellipse 9px 1px at 30% 78%,#fff,transparent),
  radial-gradient(circle 2px at 62% 16%,#fff,transparent),radial-gradient(circle 1.5px at 68% 72%,#fff,transparent)}
-.dbo-card.is-evo>.dbo-card-spark{left:15.4%;top:14.9%;width:77.7%;height:46.9%}
-/* Ogień tylko na pierścieniu ramki, lekko poza kartę; koszt i kółko many zostają odsłonięte, napisy leżą wyżej. */
-.dbo-card>.dbo-card-fire{position:absolute;inset:-2.6% -3.5%;display:block;overflow:hidden;z-index:2;pointer-events:none;border-radius:8%/6%;
- clip-path:polygon(19% 0,100% 0,100% 100%,58% 100%,58% 93%,89% 93%,89% 7%,19% 7%,19% 0,0 13%,11% 13%,11% 93%,42% 93%,42% 100%,0 100%,0 13%);
- box-shadow:inset 0 0 5cqw 3.6cqw var(--fire)}
-.dbo-card-fire::before,.dbo-card-fire::after{content:'';position:absolute;left:0;right:0;top:0;-webkit-mask-repeat:repeat;mask-repeat:repeat}
-.dbo-card-fire::before{height:calc(100% + 46cqw);background:var(--fire-hot);opacity:.95;-webkit-mask-image:url(/card-flames-big.svg);mask-image:url(/card-flames-big.svg);-webkit-mask-size:17cqw 46cqw;mask-size:17cqw 46cqw;animation:dbo-rise-big 1.5s linear infinite}
-.dbo-card-fire::after{height:calc(100% + 34cqw);background:color-mix(in srgb,var(--fire) 65%,#000);opacity:.7;-webkit-mask-image:url(/card-flames-small.svg);mask-image:url(/card-flames-small.svg);-webkit-mask-size:13cqw 34cqw;mask-size:13cqw 34cqw;-webkit-mask-position:5cqw 0;mask-position:5cqw 0;animation:dbo-rise-small .85s linear infinite}
-/* Na małych kartach (album na telefonie) ogień stoi, w jednej warstwie: z ruchem 40 kart gubiło klatki. */
-@container (max-width:150px){.dbo-card.is-holo::after,.dbo-card-fire::before{animation:none}.dbo-card-fire::after,.dbo-card>.dbo-card-spark{display:none}}
-/* Poza ekranem nic się nie rusza (klasę ustawia card-view.mjs). */
-.dbo-card.is-away::after,.is-away>.dbo-card-spark,.is-away>.dbo-card-fire::before,.is-away>.dbo-card-fire::after{animation:none}
-@keyframes dbo-rise-big{to{transform:translateY(-46cqw)}}
-@keyframes dbo-rise-small{to{transform:translateY(-34cqw)}}
-@keyframes dbo-flicker{from{opacity:.35}to{opacity:1}}
+/* Poza ekranem i na małych kartach (album na telefonie) nic się nie rusza: z ruchem 40 kart gubiło klatki. */
+.dbo-card.is-away::before,.dbo-card.is-away::after,.is-away>.dbo-card-spark::before,.is-away>.dbo-card-spark::after{animation:none}
+@container (max-width:150px){.dbo-card.is-holo::before,.dbo-card.is-holo::after,.dbo-card-spark::before,.dbo-card-spark::after{animation:none}}
+@keyframes dbo-holo{from{transform:translateX(-12%)}to{transform:translateX(12%)}}
 @keyframes dbo-spark{from{opacity:.25}to{opacity:1}}
 .dbo-card-glare{position:absolute;z-index:3;left:-100%;top:-100%;width:200%;height:200%;pointer-events:none;mix-blend-mode:screen;opacity:0;
  background:radial-gradient(circle closest-side,#ffffffb0,#ffe9a066 16%,transparent 38%);
  transform:translate(calc(var(--mx,.5)*50%),calc(var(--my,.5)*50%))}
 .dbo-card.is-pointed .dbo-card-glare{opacity:1}
-.dbo-card.is-pointed>.dbo-card-fire{box-shadow:inset 0 0 7cqw 2.4cqw var(--fire-hot)}
-@media(prefers-reduced-motion:reduce){.dbo-card.is-holo::after,.dbo-card>.dbo-card-spark,.dbo-card-fire::before,.dbo-card-fire::after{animation:none}.dbo-card-glare{display:none}}
+.dbo-card.is-pointed::before,.dbo-card.is-pointed::after,.dbo-card.is-pointed>.dbo-card-spark::before{animation:none;transform:translateX(calc((var(--mx,.5) - .5)*24%))}
+@media(prefers-reduced-motion:reduce){.dbo-card.is-holo::before,.dbo-card.is-holo::after,.dbo-card.is-holo>.dbo-card-spark::before,.dbo-card.is-holo>.dbo-card-spark::after{animation:none;transform:none}.dbo-card-glare{display:none}}
 .card-dialog{max-height:calc(100vh - 32px);overflow:auto}
 .card-dialog-view{width:min(300px,100%);margin:0 auto}
 .card-dialog-view .dbo-card{max-width:300px}

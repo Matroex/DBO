@@ -98,7 +98,7 @@ function fit(node,floor){
   for(let size=parseFloat(getComputedStyle(node).fontSize);size-.25>=floor&&spills();)node.style.fontSize=(size-=.25)+'px';
  }).observe(node);
 }
-// Ogień animuje się tylko na kartach widocznych na ekranie; przy całym albumie w Holo telefon gubił klatki.
+// Holo animuje się tylko na kartach widocznych na ekranie; przy całym albumie w Holo telefon gubił klatki.
 let holoWatch;
 function whileVisible(tile){
  holoWatch??=new IntersectionObserver(entries=>{for(const entry of entries)entry.target.classList.toggle('is-away',!entry.isIntersecting);});
@@ -135,7 +135,7 @@ export function cardTile(card,{holo=card.holo===true,locked=false,onClick}={}){
   // Liczba many jak w Duel Masters: każda karta daje jedną.
   description,numeral('dbo-card-mana','1'),numeral('dbo-card-power',card.kind==='spell'?'':String(card.power??'')),
   el('span','dbo-card-rarity',raritySigns[card.rarity]));
- if(holo){tile.append(el('span','dbo-card-spark'),el('span','dbo-card-fire'),el('span','dbo-card-glare'));follow(tile);whileVisible(tile);}
+ if(holo){tile.prepend(el('span','dbo-card-keep'));tile.append(el('span','dbo-card-spark'),el('span','dbo-card-glare'));follow(tile);whileVisible(tile);}
  tile.title=card.name+' · '+rarityNames[card.rarity]+(holo?' · Holo':'')+(locked?' · jeszcze niezdobyta':'');
  return tile;
 }

@@ -5,7 +5,7 @@ Nauka: repo jest publiczne, więc grafiki kart idą poza gitem i serwer nie wyda
 ## Zrobione
 - Ilustracje, ramki i tła: `python engine-v3/tools/card-art.py <folder z PNG i LISTA.md> [wyjście] [ramki]` → `assets/cards/` (poza gitem); kolejne grafiki bez zmian w kodzie, na serwer skopiować `assets/cards/`. `/engine-art/cards/*` daje 404, dopóki system kart jest wyłączony.
 - Karta na kolorowych ramkach: cyfry kosztu, many i siły to własne kształty SVG, typ w pasku ramki, zdolności po wierszu z objaśnieniem kursywą (`public/card-text.mjs`), ta sama lista w powiększeniu w albumie i na stole.
-- Holo (po uwagach właściciela, zamiast złotych elementów): żywsze kolory ilustracji i ramki, płonąca ramka w kolorze karty (`public/card-flames-*.svg`; CSP nie przepuszcza `data:`), połysk za wskaźnikiem, przy `prefers-reduced-motion` ogień stoi. Animują się tylko karty widoczne na ekranie, na kartach do 150 px ogień stoi. 40 kart Holo na 375×812 przy CPU 4× (Edge w tle): przed 32–35 FPS, po 60, jak zwykłe.
+- Holo (trzecia wersja po uwagach właściciela, zastępuje złoto i ogień): pryzmatyczna ramka (`mix-blend-mode` `color`), jej czerń w ciemnej tęczy (`screen`), pasek typu i kółko many w kolorze karty, żywsza ilustracja z ruchomą folią za wskaźnikiem. Poza ekranem, na kartach do 150 px i przy `prefers-reduced-motion` bez ruchu. 40 kart Holo na 375×812 przy CPU 4× (Edge w tle): ok. 60 FPS, jak zwykłe.
 
 ## Sprawdzone
 - `npm test`; przeglądarka: pięć kolorów, ramki zwykłe i ewolucji, zwykła obok Holo, 375×812, cyfry 0–9 obok wzoru.

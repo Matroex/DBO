@@ -189,8 +189,6 @@ const playerAssets=new Map([
 ]);
 const smithAssets=new Map([
  ['/item-categories.mjs',['../src/client/item-categories.mjs','text/javascript; charset=utf-8']],
- ['/card-flames-big.svg',['card-flames-big.svg','image/svg+xml']],
- ['/card-flames-small.svg',['card-flames-small.svg','image/svg+xml']],
  ['/damage-crit.svg',['../public/damage-crit.svg','image/svg+xml']],
  ['/damage-tech.svg',['../public/damage-tech.svg','image/svg+xml']],
  ['/damage-tcrit.svg',['../public/damage-tcrit.svg','image/svg+xml']],
