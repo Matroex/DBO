@@ -23,3 +23,17 @@ test('every database test is run by the database workflow',()=>{
   .filter(name=>usesDatabase(name)&&!new RegExp('test/'+name.replaceAll('.','\\.')+'(?![\\w.-])').test(workflow));
  assert.deepEqual(missing,[],'add these to .github/workflows/engine-v3-db.yml');
 });
+
+// Two open pull requests can each take the next free number; the second one to land must fail.
+test('migration and ADR numbers are unique',()=>{
+ for(const folder of ['../migrations/','../../docs/adr/']){
+  const numbers=readdirSync(new URL(folder,import.meta.url)).map(name=>Number.parseInt(name,10)).filter(Number.isFinite);
+  assert.deepEqual(numbers.filter((number,index)=>numbers.indexOf(number)!==index),[],'duplicate numbers in '+folder);
+ }
+});
+
+// Every agent reads AGENTS.md in full: replace or enforce a rule before adding one.
+test('AGENTS.md stays short',()=>{
+ const length=readFileSync(new URL('../../AGENTS.md',import.meta.url),'utf8').replace(/\r\n/g,'\n').length;
+ assert.ok(length<=8000,`AGENTS.md has ${length} characters, limit 8000: turn a rule into a check or delete one`);
+});

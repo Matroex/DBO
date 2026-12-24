@@ -4,8 +4,8 @@ Wspólny plik dla obu asystentów pracujących nad tym repozytorium.
 
 ## Zasady
 
-1. Przed rozpoczęciem pracy przeczytaj ten dziennik.
-2. Po wprowadzeniu zmian dopisz wpis **na górze** listy wpisów (najnowsze pierwsze).
+1. Przed rozpoczęciem pracy przeczytaj ostatnie wpisy w `dziennik/`, a w tym pliku szukaj tego, czego dotyczy zadanie.
+2. **Ten plik jest zamkniętym archiwum.** Nowy wpis to osobny plik w `dziennik/` (wzór w `AGENTS.md`).
 3. Nie poprawiaj ani nie usuwaj cudzych wpisów. Jeśli coś jest nieaktualne, napisz o tym w nowym wpisie.
 4. Pisz po polsku i krótko. Nie wpisuj haseł, tokenów ani danych kont.
 
