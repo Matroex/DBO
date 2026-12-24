@@ -23,8 +23,7 @@ Gałęzie robocze wychodzą z `Enginev3` i tam idą pull requesty (GitHub, `gh`)
 | Test woła kod, a nie dopasowuje tekstu modułu z `src/` lub `public/` | `npm run lint` (`no-restricted-syntax`); stare w `eslint-suppressions.json` |
 | Istniejących migracji nie zmieniasz, nie usuwasz ani nie przenosisz, dodajesz nowe z numerem wyższym niż w bazie | krok w `.github/workflows/engine-v3.yml` (na pull requeście) |
 | Względne linki w plikach `.md` prowadzą do istniejących plików | `tools/links.test.mjs` (w `npm test`; bez `DZIENNIK.md` i `archiwum/`) |
-| PR z kodem uczy czegoś harness i ma własny wpis w `dziennik/` | `tools/harness-gate.mjs` (`.github/workflows/harness.yml`) |
-| Nowe wpisy trafiają do `dziennik/`, nie do `DZIENNIK.md` (konflikty równoległych PR) | `tools/harness-gate.mjs` |
+| PR z kodem ma wpis w `dziennik/` (niżej); `DZIENNIK.md` jest zamknięty | `tools/harness-gate.mjs` (`.github/workflows/harness.yml`) |
 | Numery migracji i ADR się nie powtarzają | `tools/harness.test.mjs` |
 | `AGENTS.md` ma najwyżej 8000 znaków | `tools/harness.test.mjs` |
 | Zabezpieczenie (blokada, `freeze`, odrzucenie spóźnionej odpowiedzi) ma test, który pada po jego usunięciu; sprawdź to, usuwając je | brak, pilnuje review |
@@ -33,7 +32,6 @@ Gałęzie robocze wychodzą z `Enginev3` i tam idą pull requesty (GitHub, `gh`)
 | Merge dopiero gdy `gh pr checks` pokazuje wszystkie przebiegi zakończone i zielone, także testy bazy | brak, pilnuje orkiestrator |
 
 Nie dopisuj wyjątków ani nie podnoś zapisanego długu, żeby przejść bramkę. Po naprawie starych błędów zmniejsz zapis: `npm run lint -- --prune-suppressions`, `npm run typecheck -- --update`. Przy przeniesieniu lub podziale pliku jego dług przechodzi razem z kodem, o ile suma nie rośnie.
-
 
 ## Harness rośnie z każdą zmianą
 

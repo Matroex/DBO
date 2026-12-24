@@ -3,6 +3,8 @@ name: Harness gate
 on:
   pull_request:
     branches: [Enginev3]
+    # edited: a pull request retargeted to Enginev3 is checked without waiting for a push.
+    types: [opened, synchronize, reopened, edited]
 permissions:
   contents: read
 jobs:

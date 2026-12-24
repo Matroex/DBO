@@ -1,4 +1,4 @@
-# 0001. Harness rośnie z każdą zmianą
+# 0002. Harness rośnie z każdą zmianą
 
 Data: 2026-12-24. Status: przyjęte.
 
@@ -15,7 +15,7 @@ Każdy PR z kodem dodaje własny plik w `dziennik/`, który wskazuje zmieniony w
 - Wymóg zmiany w `AGENTS.md` w każdym PR: plik puchnie, a czyta go każdy agent.
 - Dowolny diff w plikach harnessu, bez wpisu: każdy test przechodzi bramkę i nikt nie nazywa lekcji.
 - Deklaracja w opisie PR: nie zostaje w repozytorium.
-- `merge=union` dla `DZIENNIK.md`: GitHub nie stosuje go przy scalaniu PR.
+- `merge=union` dla `DZIENNIK.md`: według zgłoszeń społeczności GitHub nie stosuje go przy scalaniu PR (w dokumentacji GitHuba potwierdzenia nie ma).
 
 ## Skutki
 
