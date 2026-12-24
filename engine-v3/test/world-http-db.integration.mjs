@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {once} from 'node:events';
+import {setTimeout as sleep} from 'node:timers/promises';
 import pg from 'pg';
+import {manualTowerTickMs} from '../src/battle/manual-high-tower.mjs';
 import {makeServer} from '../src/server.mjs';
 import {AuthService} from '../src/auth/service.mjs';
 import {createWorldApi} from '../src/client/world-api.mjs';
@@ -127,6 +129,8 @@ test('both modes of High Tower share one daily entry and grant a single chest on
   const tick=(expectedTick,inputs)=>request(root+'/world-battle/dungeon-step',{battleId:manual.id,expectedTick,inputs});
   assert.equal((await tick(5,[1])).error,'dungeon_tick_conflict');
   assert.equal((await tick(0,[256])).status,400);
+  // Przed upływem pierwszego taktu każdy krok to 409, zanim serwer sprawdzi loadout.
+  await sleep(2*manualTowerTickMs);
   assert.equal((await request(root+'/world-battle/dungeon-step',{battleId:manual.id,expectedTick:0,inputs:[0],loadout:{techniques:['cudza_technika',null,null,null],form:null}})).status,400);
   const result=await pool.query("SELECT state FROM active_world_battles WHERE id=$1",[manual.id]);
   const manualState=result.rows[0].state;
