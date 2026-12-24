@@ -1,6 +1,5 @@
 import {readZenEffects,activeZenExpiry} from '../character/zen-effects.mjs';
 import {lockWorldGameplay} from './world-gameplay-lock.mjs';
-import {legacyBeanRules,validateBeanRules,legacyWorldStatusRules,validateWorldStatusRules} from '../../dist/domain/world-effects.js';
 import {requireEncounterAccess} from './world-access.mjs';
 import {loadWorldGroup} from './world-group.mjs';
 import {claimWorldBoss,worldBossStats} from './world-boss.mjs';
@@ -8,18 +7,16 @@ import {loadWorldSettings} from './world-settings.mjs';
 import {WorldService} from './world-service.mjs';
 import {loadWorldEnemy,worldEnemyState} from './world-enemy.mjs';
 import {refreshWorldPlayer} from './world-player.mjs';
-import {sumEquipment} from '../../dist/domain/equipment-bonuses.js';
-import {worldHitInputs,enemyStatFactors,raceKey} from './world-hit-input.mjs';
+import {worldHitInputs,raceKey} from './world-hit-input.mjs';
 import {calculateWorldKill} from './world-rewards.mjs';
-import {revisionContent,revisionDefinitions} from '../content/content-cache.mjs';
+import {revisionDefinitions} from '../content/content-cache.mjs';
 import {towerCast,nextTowerWave} from './power-tower.mjs';
 import {loadPowerTowerRules,towerAttackIds} from '../content/power-tower-rules.mjs';
-import {validateCombatRules} from '../../dist/domain/combat.js';
-import {validateTechniqueRules} from '../../dist/domain/techniques.js';
 import {WORLD_CLOCK,enemyInterval,heroInterval,legacyWorldClockRules,validateWorldClockRules} from '../../dist/domain/world-clock.js';
-import {initialManualTower} from './manual-high-tower.mjs';
-import {techniqueAttack} from '../../dist/domain/techniques.js';
-import {highTowerDungeon,manualHighTowerDungeonId,hasDungeonCatalog,loadDungeonWaves,reserveDungeonEntry} from './high-tower-dungeon.mjs';
+import {initialManualTower,placeFloor} from './manual-high-tower.mjs';
+import {loadHighTowerRules} from '../content/high-tower-rules.mjs';
+import {battleRules} from './world-battle-rules.mjs';
+import {highTowerDungeon,manualHighTowerDungeonId,hasDungeonCatalog,loadDungeonWaves,reserveDungeonEntry,weakenEnemies} from './high-tower-dungeon.mjs';
 // Internal staging only: callers must enforce map access and encounter availability.
 export async function buildWorldStart(c,{characterId,encounterId},now=Date.now(),{enforceAccess=false,loadMap}={}){
  if(enforceAccess)await lockWorldGameplay(c);
@@ -60,16 +57,15 @@ export async function buildWorldStart(c,{characterId,encounterId},now=Date.now()
   state.worldBoss={id:boss.id,name:boss.name,image:boss.image,essence:boss.essence,essenceChances:rules.essenceChances,loot:boss.loot,lootRolls:rules.lootRolls,respawnMinutes:boss.respawnMinutes,lossCooldownSeconds:rules.lossCooldownSeconds,stats};
   state.enemies=[{...worldEnemyState({...e,stats},now,0),slot:0}];
  }
- if(manualDungeon){
-  const {rows:[rule]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id='techniques'",[revisionId]);
-  const h=state.hero;
-  // Bazowe obrażenia Fali bierzemy z definicji techniki (stałe 50 tylko jako zapas, gdy definicji brak).
-  const {rows:[wave]}=await c.query("SELECT data->>'baseDamage' AS base FROM content_definitions WHERE revision_id=$1 AND kind='technique' AND definition_id='fala_uderzeniowa'",[revisionId]);
-  const baseDamage=(Number.isFinite(Number(wave?.base))?Number(wave.base):50)*(1+sumEquipment(snapshot.equipment,['techniqueBasePct'])/100);
-  const technique=techniqueAttack(validateTechniqueRules(rule?.data),baseDamage,h.techniquePvm,h.techniqueKi,h.techniqueValuePct,h.techniqueDamagePct);
-  state.manualTower=initialManualTower({hp:h.maxHp,ki:h.maxKi,attack:h.attack,technique,defense:snapshot.armor,speed:h.speed,attackSpeed:h.attackSpeedPct});
- }
  state.hero.hp=state.hero.maxHp;state.hero.ki=state.hero.maxKi;
+ if(manualDungeon){
+  // Strażnicy trybu ręcznego mają poziomy liczone od poziomu postaci.
+  const waves=await loadDungeonWaves(c,revisionId,clockRules,{base:hero.level});
+  const tower={...initialManualTower(waves.rules.floors),level:hero.level};
+  Object.assign(state,{manualTower:tower});
+  placeFloor(tower,weakenEnemies(waves.floor(0,now),snapshot.equipment,false,clockRules,now));
+ }
+ if(dungeon)Object.assign(state,{dungeonShape:await loadHighTowerRules(c,revisionId)});
  if(!dungeon&&e.mode==='mob'&&e.mapId!=='kwatera')for(const x of state.enemies)x.level+=snapshot.guild.mobLevel??0;
  weakenEnemies(state.enemies,snapshot.equipment,e.mode==='boss',clockRules,now);
  // World Boss atakuje w tempie postaci (szybkość i szybkość ataku), a nie w tempie zwykłego bossa.
@@ -78,19 +74,8 @@ export async function buildWorldStart(c,{characterId,encounterId},now=Date.now()
  state.settings=settings;
  return {revisionId,state};
 }
-// Osłabienie przeciwników ze sprzętu dotyczy też tempa ich ataków, również w kolejnych falach dungeonu.
-function weakenEnemies(enemies,equipment,boss,clockRules,at){
- const {speed,intelligence}=enemyStatFactors(equipment);
- if(speed<1||intelligence<1)for(const x of enemies){x.speed*=speed;x.intelligence*=intelligence;x.nextAttack=at+enemyInterval(x.speed,boss,clockRules);}
- return enemies;
-}
 // Sklepy zwiększają leczenie czerwonej fasolki, Wydajność wydłuża zieloną.
 const hqBeanRules=(rules,hq)=>({...rules,redRestorePct:Math.min(100,rules.redRestorePct+(hq?.redHealBonus??0)),greenDurationMs:Math.round(rules.greenDurationMs*(1+(hq?.timePct??0)/100))});
-// Sprawdzone reguły walki jednej rewizji. Bonusy kwatery dla fasolek dokładamy osobno, bo zależą od gildii.
-const battleRules=(c,revisionId)=>revisionContent(c,revisionId,'battle-rules',async()=>{
- const rules=Object.fromEntries(await revisionDefinitions(c,revisionId,'combat_rules',['hit','techniques','world_beans','world_status_effects']));
- return {combat:validateCombatRules(rules.hit),techniques:validateTechniqueRules(rules.techniques),statusRules:validateWorldStatusRules(rules.world_status_effects??legacyWorldStatusRules),beanRules:validateBeanRules(rules.world_beans??legacyBeanRules)};
-});
 export async function buildWorldContext(c,state,row,random=Math.random){
  const p=await refreshWorldPlayer(c,state,row);
  const dungeon=state.mode==='dungeon'?await loadDungeonWaves(c,row.revision_id,state.clockRules):null;

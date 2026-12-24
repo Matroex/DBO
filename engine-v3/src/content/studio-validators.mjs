@@ -34,6 +34,7 @@ import {validateVitalRules} from '../../dist/domain/vitals.js';
 import {validateAttributeRules} from '../../dist/domain/attributes.js';
 import {validateSmithProfessionRules} from '../../dist/domain/smith-profession.js';
 import {validatePowerTowerRules} from './power-tower-rules.mjs';
+import {validateHighTowerRules} from './high-tower-rules.mjs';
 import {validateUpgradeCatalog,validateQualityCatalog,validateUpgradeTuning} from './upgrade-definition.mjs';
 import {validateCraftCatalog} from './craft-definition.mjs';
 import {validateItemDefinition} from './item-definition.mjs';
@@ -131,6 +132,7 @@ export function validateStudioDefinition(kind,data,definitionId){
  else if(kind==='combat_rules'&&definitionId==='item_scaling'){try{validateItemScalingRules(data);}catch{throw Error('invalid_content_definition');}}
  else if(kind==='combat_rules'&&definitionId==='upgrade_rules'){validateUpgradeTuning(data);}
  else if(kind==='combat_rules'&&definitionId==='power_tower'){validatePowerTowerRules(data);}
+ else if(kind==='combat_rules'&&definitionId==='high_tower'){validateHighTowerRules(data);}
  else if(kind==='combat_rules'&&definitionId==='item_sets'){validateItemSets(data);}
  else if(kind==='combat_rules'&&definitionId==='world_bosses'){validateWorldBosses(data);}
  else if(kind==='combat_rules'&&definitionId==='group_bosses'){validateGroupBosses(data);}

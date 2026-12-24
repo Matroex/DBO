@@ -16,6 +16,11 @@ export function applyPassive(h,transformation){
  h.passiveStarted=[...h.passiveStarted??[],transformation.techniqueId];
  startEffects(h,fx);
 }
+// Technika postaci w kształcie, którego używa heroWorldAttack (koszt i obrażenia już z bonusami).
+export function waveDefinitionFor(wave,p){
+ return {level:wave.level,...(wave.shots?{shots:wave.shots}:{}),singleTarget:wave.singleTarget,...(wave.kiAttackFactor===undefined?{}:{kiAttackFactor:wave.kiAttackFactor}),
+  cost:wave.costKiPct?Math.round(p.maxKi*wave.costKiPct/100):wave.cost,baseDamage:wave.baseDamage*(1+sumEquipment(p.equipment,['techniqueBasePct'])/100)*(wave.divine?1+(p.divinePct??0)/100:1),...(wave.divine?{divine:true}:{}),cooldownMs:wave.cooldownMs,...(wave.effects?{effects:wave.effects,durationRounds:wave.durationRounds}:{})};
+}
 // Apply authoritative character state without resetting damage, cooldowns or consumed KI.
 export async function refreshWorldPlayer(c,state,row){
  const {snapshot:p,techniques}=await loadPlayerState(c,row.character_id,row.revision_id);
@@ -24,8 +29,7 @@ export async function refreshWorldPlayer(c,state,row){
  const definitions=await revisionDefinitions(c,row.revision_id,'technique',techniques.map(t=>t.technique_id));
  const owned=ownedTechniques(techniques.map(t=>({...t,data:definitions.get(t.technique_id)})),{raceId:p.character.race_id});
  const wave=owned.find(t=>t.id===(h.techniqueId??'fala_uderzeniowa'));
- h.waveDefinition=wave?{level:wave.level,...(wave.shots?{shots:wave.shots}:{}),singleTarget:wave.singleTarget,...(wave.kiAttackFactor===undefined?{}:{kiAttackFactor:wave.kiAttackFactor}),
-  cost:wave.costKiPct?Math.round(p.maxKi*wave.costKiPct/100):wave.cost,baseDamage:wave.baseDamage*(1+gear('techniqueBasePct')/100)*(wave.divine?1+(p.divinePct??0)/100:1),...(wave.divine?{divine:true}:{}),cooldownMs:wave.cooldownMs,...(wave.effects?{effects:wave.effects,durationRounds:wave.durationRounds}:{})}:null;
+ h.waveDefinition=wave?waveDefinitionFor(wave,p):null;
  Object.assign(h,{maxHp:p.maxHp,maxKi:p.maxKi,speed:p.attributes.speed,strength:p.attributes.strength,attack:p.attack.min,attackMax:p.attack.max,
   attackSpeedPct:characterBonus([p.stats],p.equipment,['attackSpeedPct','attackSpeed'])+p.questBonuses.attackSpeedPct,techniqueKi:p.attributes.ki,techniqueIntelligence:p.attributes.intelligence,
   ...resolveTechniqueBonuses(p),

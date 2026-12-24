@@ -3,6 +3,8 @@ import {WorldService} from './world-service.mjs';
 import {buildWorldStart,buildWorldContext} from './world-adapters.mjs';
 import {calculateWorldKill} from './world-rewards.mjs';
 const uuid='[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
+const techniqueRef=v=>v===null||typeof v==='string'&&v.length<=128;
+const validLoadout=v=>!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===2&&Array.isArray(v.techniques)&&v.techniques.length===4&&v.techniques.every(techniqueRef)&&techniqueRef(v.form);
 const pathPattern=new RegExp('^/api/v1/characters/('+uuid+')/world-battle/(start|settle|stop|claim|bean|dungeon-step)$','i');
 const idPattern=new RegExp('^'+uuid+'$','i');
 const reply=(status,body)=>({status,body});
@@ -11,7 +13,7 @@ export function parseWorldCommand(action,x){
  const keys=Object.keys(x);
  if(action==='start'&&keys.length===1&&typeof x.encounterId==='string'&&/^(?:[a-z0-9_-]+:(?:boss|dungeon(?:-manual)?|mob:[0-9]+|group:[0-9]+(?:,[0-9]+){0,2})|worldboss:[a-z0-9_-]+)$/.test(x.encounterId)&&x.encounterId.length<=128)return x;
  if(typeof x.battleId!=='string'||!idPattern.test(x.battleId))throw Error('invalid_request');
- if(action==='dungeon-step'&&keys.length===3&&Number.isSafeInteger(x.expectedTick)&&x.expectedTick>=0&&Array.isArray(x.inputs)&&x.inputs.length>=1&&x.inputs.length<=40&&x.inputs.every(n=>Number.isInteger(n)&&n>=0&&n<=7))return x;
+ if(action==='dungeon-step'&&(keys.length===3||keys.length===4&&validLoadout(x.loadout))&&Number.isSafeInteger(x.expectedTick)&&x.expectedTick>=0&&Array.isArray(x.inputs)&&x.inputs.length>=1&&x.inputs.length<=40&&x.inputs.every(n=>Number.isInteger(n)&&n>=0&&n<=255))return x;
  if((action==='settle'||action==='stop')&&keys.length===1)return x;
  if(action==='bean'&&keys.length===3&&['red','blue','green','purple'].includes(x.color)&&typeof x.operationId==='string'&&idPattern.test(x.operationId))return x;
  if(action==='claim'&&keys.every(k=>['battleId','sell'].includes(k))&&(x.sell===undefined||(Array.isArray(x.sell)&&x.sell.length<=1000&&x.sell.every(n=>Number.isSafeInteger(n)&&n>=0)&&new Set(x.sell).size===x.sell.length)))return x;

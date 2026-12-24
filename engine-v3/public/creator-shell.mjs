@@ -35,6 +35,7 @@ const sections=[
  ],true],
  ['Zasady gry',[
   ['Wieża Mocy','coreRulesPanel','power_tower','🗼','Piętra, bossowie, drop i nagrody za progi'],
+  ['Wysoka Wieża','coreRulesPanel','high_tower','🏯','Dungeon: poziom, piętra, wejścia i skrzynie'],
   ['Techniki walki','techniquePanel',null,'💥','Ataki specjalne i ich ulepszenia'],
   ['Bonusy form finalnych','coreRulesPanel','form_pool','🌟','Pula bonusów: nazwy, kroki, maks. poziom i ceny'],
   ['Medale','medalPanel',null,'🏅','20 medali: licznik, bonus i 5 stopni'],
@@ -77,7 +78,7 @@ export function createShell({el,shown,definitions,maps,itemArtUrl}){
  // Która pozycja menu pasuje do wybranego zestawu parametrów.
  function rulesTab(){
   const value=el('coreRuleSelect').value;
-  return value==='shops'?el('coreRulesPanel').dataset.shop??'shops':['blacksmiths','headhunters','keepers','mark_rules','chest_rules','ascension','technique_books'].includes(value)||value==='power_tower'?value:'';
+  return value==='shops'?el('coreRulesPanel').dataset.shop??'shops':['blacksmiths','headhunters','keepers','mark_rules','chest_rules','ascension','technique_books'].includes(value)||value==='power_tower'||value==='high_tower'?value:'';
  }
  function mark(){
   for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.panel===current&&(current!=='mapsPanel'||b.dataset.tab===tab)&&(current!=='coreRulesPanel'||(b.dataset.tab??'')===rulesTab())));
