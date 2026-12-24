@@ -59,15 +59,7 @@ export function cardForm(host,data,{onChange=()=>{},upload}={}){
     data.cards=keepImages(data.cards,cards);renderList();changed();note.textContent='Wczytano '+cards.length+' kart. Kliknij „Zapisz parametry”, potem „Opublikuj”.';
    }catch(e){note.textContent='Błąd: '+e.message;}
   };
-  // [57f] Tło pola bitwy na stole gry; puste zostawia gradient.
-  const table=el('label','Tło pola bitwy'),tablePath=el('input');tablePath.value=data.tableImage??'';
-  tablePath.oninput=()=>{const value=tablePath.value.trim();if(value)data.tableImage=value;else delete data.tableImage;changed();};table.append(tablePath);
-  if(upload){
-   const file=el('input');file.type='file';file.accept='image/png';file.setAttribute('aria-label','Wgraj tło pola bitwy');
-   file.onchange=async()=>{if(!file.files[0])return;try{tablePath.value=data.tableImage=await upload(file.files[0]);changed();}catch(e){file.setCustomValidity(e.message);file.reportValidity();}};
-   table.append(file);
-  }
-  host.replaceChildren(toggle,table,
+  host.replaceChildren(toggle,
    fields('Drop i Holo',number('Szansa na kartę z jednego zabójstwa (%)',data.dropPct,v=>data.dropPct=v),number('Holo kosztuje tyle razy więcej Pyłu niż daje zniszczenie',data.holoMultiplier,v=>data.holoMultiplier=v,'1')),
    fields('Szanse rzadkości (%)',...Object.entries(rarityNames).map(([key,label])=>number(label,data.rarityWeights[key],v=>data.rarityWeights[key]=v))),
    fields('Gwarantowana karta w Boosterze (%)',...['very_rare','super_rare'].map(key=>number(rarityNames[key],data.boosterTopWeights[key],v=>data.boosterTopWeights[key]=v))),

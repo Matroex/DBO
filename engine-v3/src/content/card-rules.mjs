@@ -18,15 +18,12 @@ const whole=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
 const text=(v,max,min=0)=>typeof v==='string'&&v.length>=min&&v.length<=max;
 const cardKeys=['id','name','kind','color','cost','power','rarity','text','character','race','image'];
 
-// Te same ścieżki, które wyświetla artSource (public/legacy-ui.mjs).
-const artPath=v=>v===undefined||v===''||text(v,200)&&/^assets\/(?:items\/[A-Za-z0-9_.-]+\.(?:png|webp|jpe?g|gif)|custom\/[a-f0-9]{64}\.png)$/i.test(v);
 function validateWeights(weights,keys){
  need(record(weights)&&Object.keys(weights).every(k=>keys.includes(k))&&keys.every(k=>num(weights[k],0,100))&&keys.some(k=>weights[k]>0));
 }
 export function validateCardRules(data){
- need(record(data)&&Object.keys(data).every(k=>['enabled','dropPct','rarityWeights','boosterTopWeights','dust','holoMultiplier','cards','tableImage'].includes(k)));
+ need(record(data)&&Object.keys(data).every(k=>['enabled','dropPct','rarityWeights','boosterTopWeights','dust','holoMultiplier','cards'].includes(k)));
  need(typeof data.enabled==='boolean'&&num(data.dropPct,0,100)&&whole(data.holoMultiplier,1,1000));
- need(artPath(data.tableImage));
  validateWeights(data.rarityWeights,rarities);
  validateWeights(data.boosterTopWeights,['very_rare','super_rare']);
  need(record(data.dust)&&Object.keys(data.dust).length===rarities.length&&rarities.every(r=>whole(data.dust[r],1,1e9)));
@@ -38,7 +35,8 @@ export function validateCardRules(data){
   need(text(c.name,80,1)&&['warrior','spell'].includes(c.kind)&&cardColors.includes(c.color)&&rarities.includes(c.rarity));
   need(whole(c.cost,0,99)&&(c.kind==='spell'?c.power===undefined:whole(c.power,0,1e6))&&text(c.text,400));
   need([c.character,c.race].every(v=>v===undefined||text(v,60)));
-  need(artPath(c.image));
+  // Te same ścieżki, które wyświetla artSource (public/legacy-ui.mjs).
+  need(c.image===undefined||c.image===''||text(c.image,200)&&/^assets\/(?:items\/[A-Za-z0-9_.-]+\.(?:png|webp|jpe?g|gif)|custom\/[a-f0-9]{64}\.png)$/i.test(c.image));
  }
  // Włączony system nie może wylosować rzadkości, w której nie ma żadnej karty.
  if(data.enabled)for(const weights of [data.rarityWeights,data.boosterTopWeights])

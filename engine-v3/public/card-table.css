@@ -4,7 +4,7 @@
 .card-controls{justify-content:flex-end}
 .card-turn{font:700 20px Georgia,serif;color:#ffd085}.card-clock{min-width:48px;font-weight:800;color:#9fe6ea}
 .card-table{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:10px}
-.card-board{display:flex;flex-direction:column;border:2px solid #b08c52;border-radius:10px;background:var(--card-background,radial-gradient(ellipse,#1d3b58,#081321)) center/cover}
+.card-board{display:flex;flex-direction:column;border:2px solid #b08c52;border-radius:10px;background:radial-gradient(ellipse,#1d3b58,#081321)}
 .card-zone{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:6px}
 .card-board>.card-zone{border-bottom:1px solid #2b4763}.card-board>.card-zone:last-child{border-bottom:0}
 .card-field{min-height:128px}
@@ -17,14 +17,14 @@
 .dbi-cards button.card-piece,.dbi-cards button.card-piece:hover:not(:disabled){display:block;min-height:0;padding:0;border:0;background:none;color:inherit;font-weight:400}
 .card-piece{position:relative;width:84px;border-radius:10px;transition:transform .15s}
 .card-piece .dbo-card{width:84px;padding:3px;border-width:3px;font-size:10px}
-.card-piece .dbo-card-text{display:none}.card-piece .dbo-card-name{min-height:24px}
+.card-piece .dbo-card-text{display:none}.card-piece .dbo-card-name{min-height:0}
 .card-piece.is-ready{box-shadow:0 0 0 2px #8fe3a0}.card-piece.is-target{box-shadow:0 0 0 3px #ff6f5e;cursor:crosshair}
 .card-piece.is-selected{box-shadow:0 0 0 3px #ffd085;transform:translateY(-4px)}
 .card-piece.is-tapped{transform:rotate(12deg);filter:brightness(.6)}
 .card-mana .card-piece{width:auto}
 .card-chip{display:block;max-width:110px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:3px 7px;border:2px solid var(--edge);border-radius:6px;background:#0d1c2c;font:11px system-ui}
 .card-power{position:absolute;right:-4px;bottom:-4px;padding:1px 5px;border-radius:8px;background:#c78d42;color:#10202e;font:800 12px system-ui}
-.card-unit .dbo-card-foot{visibility:hidden}
+.card-unit .dbo-card-power{visibility:hidden}
 .card-back{display:flex;flex-direction:column;align-items:center;justify-content:center;box-sizing:border-box;width:60px;aspect-ratio:5/7;border:3px solid #b08c52;border-radius:8px;background:repeating-linear-gradient(45deg,#1b3350,#1b3350 6px,#12263d 6px,#12263d 12px);color:#ffe0a3;font:700 11px system-ui;text-align:center}
 .card-shield{width:60px}.card-shield .dbo-card{width:60px}
 .dbi-cards button.card-pile{display:flex;flex-direction:column;align-items:center;justify-content:center;width:64px;aspect-ratio:5/7;padding:2px;font-size:11px}
@@ -81,3 +81,36 @@
 @media(prefers-reduced-motion:reduce){.card-piece{transition:none}}
 /* Pięć tarcz i dwa stosy w jednym rzędzie na wąskim telefonie. */
 @media(max-width:420px){.card-shield,.card-shield .dbo-card,.card-board .card-back,.dbi-cards button.card-pile{width:38px}.card-shields,.card-piles{gap:3px}.card-board .card-back,.card-board .card-shield .dbo-card{font-size:8px}.card-shield-row{gap:4px;padding:4px 2px}}
+
+/* Tło [57g] to grafika spoza gita; bez pliku zostaje gradient. Strefy leżą w ramkach narysowanych na grafice (1344×756). */
+@media(min-width:721px),(orientation:landscape){
+ .card-board{position:relative;align-self:start;aspect-ratio:16/9;container-type:inline-size;background:url(/engine-art/cards/pole-bitwy.webp) center/100% 100% no-repeat,radial-gradient(ellipse,#1d3b58,#081321)}
+ .card-board .card-shield-row{display:contents}
+ .card-board>.card-zone,.card-board .card-shields,.card-board .card-piles{position:absolute;box-sizing:border-box;flex-wrap:nowrap;min-width:0;min-height:0;margin:0;padding:0;border:0;gap:1.71cqw}
+ .card-board>.card-field{left:2.5%;width:95%;height:17.2%;gap:1cqw}
+ .card-board>[data-zone="opp:field"]{top:32.5%}.card-board>[data-zone="me:field"]{top:50.3%}
+ .card-board>.card-opponent-hand{left:2.5%;top:1.8%;width:45%;height:11.9%;gap:.3cqw}
+ .card-board>.card-mana{flex-wrap:wrap;align-content:center;overflow:auto;left:2.5%;width:95%;height:11.9%;gap:.5cqw}
+ .card-board>[data-zone="opp:mana"]{left:50%;width:47.5%;top:1.8%}.card-board>[data-zone="me:mana"]{top:86.7%}
+ .card-board .card-shields{left:33.11%;width:33.78%;height:12.83%;justify-content:flex-start}
+ .card-board [data-zone="opp:shields"]{top:16.53%}.card-board [data-zone="me:shields"]{top:70.5%}
+ .card-shields>.market-primary{position:absolute;left:106%;white-space:nowrap}
+ .card-board .card-piles{width:12.43%;height:12.83%;justify-content:flex-start}
+ .card-board .card-piles:has(+[data-zone="opp:shields"]){left:3.94%;top:16.53%}
+ .card-board [data-zone="me:shields"]+.card-piles{left:83.63%;top:70.5%}
+ .card-board .card-piece{flex:0 1 6.8cqw;width:6.8cqw;min-width:0}
+ .card-board .card-piece .dbo-card{width:100%;padding:2px;font-size:8px}
+ .card-board .card-mana .card-piece{flex:none;width:auto}
+ .card-board .card-chip{font-size:max(8px,1.2cqw);padding:1px 4px}
+ .card-board .card-shield{flex:none;width:5.36cqw}
+ .card-board .card-back{width:100%;aspect-ratio:3/4;font-size:max(7px,1.1cqw)}
+ .card-board .card-opponent-hand .card-shield{flex:0 1 4cqw;width:4cqw;min-width:0}
+ .card-board .card-opponent-hand .card-back{width:100%}
+ .dbi-cards .card-board .card-pile{flex:none;width:5.36cqw;aspect-ratio:3/4;font-size:max(7px,1cqw)}
+ .card-board .card-pile strong{font-size:max(10px,1.8cqw)}
+}
+/* Telefon w pionie: cała grafika 16:9 byłaby za mała, więc widać jej środek pod polami bitwy (linia podziału z ozdobą), bez bocznych ramek. */
+@media(max-width:720px) and (orientation:portrait){
+ .card-board [data-zone="opp:field"]{background:url(/engine-art/cards/pole-bitwy.webp) 50% 39.4%/auto 573% no-repeat;border-bottom:0}
+ .card-board [data-zone="me:field"]{background:url(/engine-art/cards/pole-bitwy.webp) 50% 60.6%/auto 573% no-repeat}
+}

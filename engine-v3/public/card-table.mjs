@@ -1,6 +1,5 @@
 // Karty DBOIdle [57c][57f]: poczekalnia, stół do gry na żywo i ranking. Zasady i czas liczy serwer; animacje: card-fx.mjs.
 import {cardTile} from '/card-view.mjs';
-import {artSource} from '/legacy-ui.mjs';
 import {confirmClick} from '/confirm-click.mjs';
 import {createCardFx} from '/card-fx.mjs';
 
@@ -313,8 +312,6 @@ export function initCardTable({root,api,characterId,enabled,open}){
   const log=el('ol','card-log',...game.log.slice(-8).map(entry=>el('li','',entry.text)));
   const board=el('div','card-board',opponentHand(game),manaRow(game,game.opponent,false),shieldRow(game,game.opponent,false),field(game,game.opponent,false),
    field(game,game.me,true),shieldRow(game,game.me,true),manaRow(game,game.me,true));
-  // Tło pola bitwy to grafika wgrywana w Kreatorze; bez niej zostaje gradient.
-  if(game.background)board.style.setProperty('--card-background','url("'+artSource(game.background)+'")');
   const prompt=!over&&game.mulligan?mulliganPanel(game):choicePanel(game);
   return [head,prompt,el('div','card-table',board,el('aside','card-inspect',...preview(game))),el('div','card-foot',controls,...over||game.mulligan?[]:[hand(game)]),log].filter(Boolean);
  }
