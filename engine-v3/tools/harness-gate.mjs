@@ -14,7 +14,7 @@ const noCode=/\.(md|png|jpe?g|webp|gif)$/i;
 const base=process.argv[2];
 if(!base){console.error('Usage: node engine-v3/tools/harness-gate.mjs <base ref>');process.exit(1);}
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:1<<28});
-const diff=(...args)=>git('diff','--no-renames',...args,base+'...HEAD');
+const diff=(...args)=>git('diff','--no-renames',base+'...HEAD',...args);
 
 const fields=diff('--name-status','-z').split('\0').filter(Boolean);
 const changed=new Map();
