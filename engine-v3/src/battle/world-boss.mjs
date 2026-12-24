@@ -121,11 +121,12 @@ export function worldBossStats(snapshot,hero,strengthPct,raceKey){
   attack:(hero.attack+hero.attackMax)/2*m*(1+Math.max(0,gear('averageDamagePct'))*m/100),
   defense:snapshot.armor*m,hp:Math.max(1,hero.maxHp*m),
   attackSpeedPct:Math.max(0,hero.attackSpeedPct*m),
-  critChance:capped(b.critChance,100),critDamage:b.critDamage*m,armorPenetration:capped(b.armorPenetration,100),
-  criticalDamageReduction:capped(b.criticalDamageReduction,100),stunResistancePct:capped(b.stunResistance,100),
-  techniqueReductionPct:capped(gear('techniqueReductionPct'),90),
+  critChance:capped(b.critChance,100),critDamage:b.critDamage*m,armorPenetration:Math.max(0,b.armorPenetration*m),
+  criticalDamageReduction:Math.max(0,b.criticalDamageReduction*m),stunResistancePct:capped(b.stunResistance,100),
+  // [46b] Przebicie i redukcje bez limitu: silnik liczy je malejąco, tak samo jak graczowi.
+  techniqueReductionPct:Math.max(0,gear('techniqueReductionPct')*m),
   // Redukcja obrażeń gracza działa u bossa przeciw jego rasie.
-  ...(raceKey?{['raceReduction_'+raceKey]:capped(gear('damageReductionPct'),90)}:{})
+  ...(raceKey?{['raceReduction_'+raceKey]:Math.max(0,gear('damageReductionPct')*m)}:{})
  };
 }
 export function rollEssenceQuality(chances,random=Math.random){

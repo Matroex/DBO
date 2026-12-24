@@ -131,6 +131,8 @@ test('cards stay off until enabled; album keeps the last copy; dust, holo and ma
   // Karta usunięta z listy: oferty nie da się kupić, wycofać można.
   const gone=(await list(false)).offerId;
   await publishCards(pool,{cards:cards.map(x=>x.id===common?{...x,id:'test-common-new'}:x)});
+  assert.ok(!(await marketView(pool,buyer.account,buyer.id)).offers.some(o=>o.id===gone));
+  assert.equal((await marketView(pool,seller.account,seller.id)).ownOffers.find(o=>o.id===gone).name,'Karta usunięta z listy');
   await assert.rejects(changeMarket(pool,buyer.account,buyer.id,{action:'buy',operationId:randomUUID(),offerId:gone}),/card_unavailable/);
   assert.equal((await changeMarket(pool,seller.account,seller.id,{action:'cancel',operationId:randomUUID(),offerId:gone})).status,'cancelled');
   await publishCards(pool,{cards});

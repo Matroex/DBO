@@ -150,8 +150,11 @@ test('[41b] walka turowa: każdy efekt działa jak w tabeli (poziom 5)',async()=
   assert.equal(fire(defs,id,{random:()=>(chance+1)/100}).events[0].critical,false,id);
   close(dealt(fire(defs,id,{random:()=>0})),base(id)*2,id);
  }
+ // [46b] Ogłuszenie i przebicie działają malejąco: z p% z tabeli działa p/(p+100).
+ const works=p=>100*p/(p+100);
  // Ogłuszenie: szansa i liczba straconych tur.
- for(const [id,chance,turns] of [['big_bang',25,1],['solar_kamehameha',35,1],['granat_swiatla',20,1],['uscisk',45,1],['telekineza',55,1],['cukierkowy_laser',40,2]]){
+ for(const [id,pct,turns] of [['big_bang',25,1],['solar_kamehameha',35,1],['granat_swiatla',20,1],['uscisk',45,1],['telekineza',55,1],['cukierkowy_laser',40,2]]){
+  const chance=works(pct);
   assert.equal(fire(defs,id,{random:()=>(chance-1)/100}).target.stunTurns,turns,id);
   assert.equal(fire(defs,id,{random:()=>(chance+1)/100}).target.stunTurns,0,id);
  }
@@ -159,7 +162,7 @@ test('[41b] walka turowa: każdy efekt działa jak w tabeli (poziom 5)',async()=
  for(const [id,pct] of [['final_flash',50],['kiko',30],['sbc',70],['super_nova',40]]){
   const armored=dealt(fire(defs,id,{d:fighter({armor:base(id)})}));
   const plain={...moveOf(defs,id),effects:undefined};
-  close(armored,dealt(resolveTurn(r,t,fighter(),fighter({armor:base(id)*(1-pct/100)}),plain,1,'pvm',()=>.99)),id);
+  close(armored,dealt(resolveTurn(r,t,fighter(),fighter({armor:base(id)*(1-works(pct)/100)}),plain,1,'pvm',()=>.99)),id);
  }
  // Serie: liczba ciosów i suma obrażeń.
  for(const [id,shots,total] of [['stardust_breaker',4,1.4],['rozproszone_ki',7,1],['wilczy_kiel',3,1],['atak_zaglady',8,1]]){

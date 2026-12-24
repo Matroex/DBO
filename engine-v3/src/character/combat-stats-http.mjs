@@ -23,6 +23,7 @@ export function statisticsExtras(p){
   averageAttackDamage:p.attack?Number((p.attack.min*(1+averagePct/100)).toFixed(2)):null,
   criticalDamageReduction:total('criticalDamageReduction'),
   stunResistance:total('stunResistance','faintResistance'),
+  ...p.reductions&&{reductions:p.reductions},
   passive:{expBonusPct:total('expBonusPct','experienceBonusPct'),doubleMobDropChance:total('doubleMobDropChance'),particleDoubleChancePct:total('particleDoubleChancePct'),particleTripleChancePct:total('particleTripleChancePct'),doubleBossRewardsChance:total('doubleBossRewardsChance'),
    battleGoldBonusPct:total('goldBonusPct','battleGoldBonusPct'),monsterDamageReductionPct:total('monsterDamageReductionPct'),trainingBaseBonusPercent:total('trainingBaseBonusPercent'),
    upgradeChancePct:total('upgradeChancePct'),spiritualPointChancePct:total('spiritualPointChancePct')}
@@ -54,6 +55,9 @@ export function combatStatsHandler(auth,pool,{loadSnapshot=loadPlayerSnapshot,re
    await idleRegen(c,id,revision.id,p,vitals);
    const boots=await bootUtilities(c,id,revision.id);
    const extras=statisticsExtras(p);
+   // Ekran pokazuje zestaw PvM, a większość redukcji jest na przedmiotach PvP.
+   const pvp=(await loadSnapshot(c,id,revision.id,{mode:'pvp'})).reductions;
+   if(pvp)extras.pvpReductions=pvp;
    extras.passive.upgradeChancePct+=boots.smith??0;
    extras.passive.trainingBaseBonusPercent+=boots.base??0;
    if(boots.result)extras.passive.trainingResultPct=boots.result;

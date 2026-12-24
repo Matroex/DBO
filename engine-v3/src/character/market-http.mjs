@@ -13,10 +13,12 @@ export async function marketView(pool,accountId,id,page=1){
   await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
   if(!(await c.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2',[id,accountId])).rowCount)throw Error('not_found');
   const cards=await publishedCardRules(c),hidden=cards?.enabled?[]:cardItemIds;
-  const {rows:[count]}=await c.query("SELECT count(*)::text AS total FROM market_offers WHERE status='open' AND definition_id<>ALL($1::text[])",[hidden]);
+  // Oferta karty usuniętej z listy nie jest do kupienia: znika z targu, a wystawca widzi ją w swoich i może wycofać.
+  const known=cards?.cards.map(x=>x.id)??[];
+  const {rows:[count]}=await c.query("SELECT count(*)::text AS total FROM market_offers WHERE status='open' AND definition_id<>ALL($1::text[]) AND (attributes->>'cardId' IS NULL OR attributes->>'cardId'=ANY($2::text[]))",[hidden,known]);
   const columns="o.id,o.seller_id,s.name AS seller_name,o.buyer_id,b.name AS buyer_name,o.definition_id,o.quality_id,o.upgrade_level,o.quantity,o.attributes,o.price,o.commission_bps,o.status,o.created_at,o.settled_at,COALESCE(d.data->>'name',o.definition_id) AS name,d.data->>'slot' AS slot,d.data->>'image' AS image,d.data AS definition_data";
   const joins=" FROM market_offers o JOIN characters s ON s.id=o.seller_id LEFT JOIN characters b ON b.id=o.buyer_id LEFT JOIN content_revisions r ON r.status='published' LEFT JOIN content_definitions d ON d.revision_id=r.id AND d.kind='item' AND d.definition_id=o.definition_id";
-  const {rows:offers}=await c.query("SELECT "+columns+joins+" WHERE o.status='open' AND o.definition_id<>ALL($2::text[]) ORDER BY o.created_at DESC,o.id DESC LIMIT 20 OFFSET $1",[(page-1)*20,hidden]);
+  const {rows:offers}=await c.query("SELECT "+columns+joins+" WHERE o.status='open' AND o.definition_id<>ALL($2::text[]) AND (o.attributes->>'cardId' IS NULL OR o.attributes->>'cardId'=ANY($3::text[])) ORDER BY o.created_at DESC,o.id DESC LIMIT 20 OFFSET $1",[(page-1)*20,hidden,known]);
   const {rows:ownOffers}=await c.query("SELECT "+columns+joins+" WHERE o.status='open' AND o.seller_id=$1 ORDER BY o.created_at DESC,o.id DESC",[id]);
   const {rows:history}=await c.query("SELECT "+columns+joins+" WHERE o.status='sold' AND (o.seller_id=$1 OR o.buyer_id=$1) ORDER BY o.settled_at DESC,o.id DESC LIMIT 100",[id]);
   const {rows:items}=await c.query("SELECT i.id,i.definition_id,i.quality_id,i.upgrade_level,i.quantity,i.bag_slot,i.attributes,COALESCE(d.data->>'name',i.definition_id) AS name,d.data AS definition_data FROM inventory_items i JOIN content_revisions r ON r.status='published' JOIN content_definitions d ON d.revision_id=r.id AND d.kind='item' AND d.definition_id=i.definition_id WHERE i.character_id=$1 AND i.equipment_slot IS NULL AND i.definition_id NOT LIKE 'quest-%' AND lower(d.data->>'slot') NOT IN ('quest','questitem','fabularny') AND (d.data->>'slot'='energia-ki' AND i.quality_id IN ('epic','legendary','mythic') OR i.bag_slot IS NOT NULL AND d.data->>'slot'<>'energia-ki' AND COALESCE(d.data->'tradeable','true'::jsonb)<>'false'::jsonb) AND COALESCE(d.data->'questItem','false'::jsonb)='false'::jsonb ORDER BY i.bag_slot",[id]);
@@ -33,7 +35,9 @@ export async function marketView(pool,accountId,id,page=1){
   }
   // Oferta karty z albumu pokazuje nazwę i ilustrację karty, nie przedmiotu „Karta DBOIdle”.
   for(const row of [...offers,...ownOffers,...history]){
-   const card=cards?.cards.find(x=>x.id===row.attributes?.cardId);if(!card)continue;
+   if(!row.attributes?.cardId)continue;
+   const card=cards?.cards.find(x=>x.id===row.attributes.cardId);
+   if(!card){row.name='Karta usunięta z listy';if(row.definition)row.definition={...row.definition,name:row.name};delete row.view;continue;}
    const name=card.name+(row.attributes.holo?' (Holo)':'');
    row.name=name;row.card={color:card.color,rarity:card.rarity,holo:row.attributes.holo};
    row.definition={...row.definition,name,...card.image&&{image:card.image}};delete row.view;

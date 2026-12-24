@@ -1,3 +1,4 @@
+import {curve,defaultCurveK} from '../../dist/domain/combat.js';
 import {projectStreak,streakStats} from '../character/streak.mjs';
 import {guildFrom} from '../character/guild-bonuses.mjs';
 import {warsawToday} from '../character/guild-hq-rules.mjs';
@@ -101,9 +102,28 @@ function sumRolled(rows,keys){
  }
  return out;
 }
+// [46b] Redukcje czytane z ekwipunku poza dist/domain: najpierw suma ze wszystkich źródeł, potem krzywa.
+// „Statystyki przeciwnika” dokładają się do każdej z pięciu redukcji. raw: sumy przed krzywą dla ekranu Statystyki.
+export function curveReductions(equipment,k=defaultCurveK){
+ const sum=key=>equipment.reduce((n,item)=>n+(Number(item[key])||0),0);
+ const all=sum('enemyStatsReductionPct'),raw={};
+ for(const key of ['enemyAttackReductionPct','monsterDamageReductionPct','bossDamageReductionPct'])raw[key]=sum(key);
+ for(const stat of ['Strength','Speed','Endurance','Intelligence','Ki'])raw['enemy'+stat+'ReductionPct']=all+sum('enemy'+stat+'ReductionPct');
+ const curved=Object.fromEntries(Object.entries(raw).map(([key,value])=>[key,curve(value,k)]));
+ const rest=equipment.map(item=>Object.fromEntries(Object.entries(item).filter(([key])=>key!=='enemyStatsReductionPct'&&!Object.hasOwn(curved,key))));
+ // Redukcje trafień liczy krzywą dopiero silnik walki; tu tylko sumy do pokazania, razem tak, jak działają.
+ const damage=sum('damageReductionPct');
+ raw.damageReductionPct=damage;
+ for(const r of ['saiyan','earthling','namekian','frostDemon','majin'])if(sum('raceReduction_'+r))raw['raceReduction_'+r]=damage+sum('raceReduction_'+r);
+ if(sum('weaponReduction'))raw.weaponReduction=damage+sum('weaponReduction');
+ raw.techniqueReductionPct=sum('techniqueReductionPct')+sum('enemyTechniqueAttackReductionPct');
+ raw.extraTechniqueReductionPct=sum('extraTechniqueReductionPct');
+ raw.techniqueCriticalReductionPct=sum('techniqueCriticalReductionPct');
+ return {equipment:rest.concat(curved),raw:Object.fromEntries(Object.entries(raw).filter(([,value])=>value>0))};
+}
 const playerRules=(c,revisionId)=>revisionContent(c,revisionId,'player-rules',async()=>{
- const rules=Object.fromEntries(await revisionDefinitions(c,revisionId,'combat_rules',['attributes','vitals','item_scaling','sign_bonuses','passive_skills']));
- return {a:validateAttributeRules(rules.attributes),v:validateVitalRules(rules.vitals),scaling:validateItemScalingRules(rules.item_scaling),signs:rules.sign_bonuses,passive:rules.passive_skills};
+ const rules=Object.fromEntries(await revisionDefinitions(c,revisionId,'combat_rules',['attributes','vitals','item_scaling','sign_bonuses','passive_skills','hit']));
+ return {a:validateAttributeRules(rules.attributes),v:validateVitalRules(rules.vitals),scaling:validateItemScalingRules(rules.item_scaling),signs:rules.sign_bonuses,passive:rules.passive_skills,curveK:rules.hit?.reductionCurveK??defaultCurveK};
 });
 const guildRules=(c,revisionId)=>revisionContent(c,revisionId,'guild-rules',async()=>validateGuildRules((await revisionDefinitions(c,revisionId,'combat_rules',['guild_rules'])).get('guild_rules')??legacyGuildRules()));
 export async function loadPlayerSnapshot(c,characterId,revisionId,options){
@@ -124,7 +144,7 @@ export async function loadPlayerState(c,characterId,revisionId,{mode='pvm',squad
  const skillRanks=state.skills??{};
  const guild=guildFrom(state.guild,await guildRules(c,revisionId));
  const spirit=spiritBonuses(state.spirit);
- const {a,v,scaling,signs,passive}=await playerRules(c,revisionId);
+ const {a,v,scaling,signs,passive,curveK}=await playerRules(c,revisionId);
  const skills=passiveSkillBonuses(skillRanks,passive);
  const loaded=await resolveEquipment(c,state,revisionId,scaling,signs,mode==='pvp'?'pvp':'main');
  // Pojedyncze atrybuty z przedmiotów dochodzą do statystyk; „ki” na sprzęcie to maks. KI, atrybut KI daje tylko tytuł.
@@ -168,5 +188,11 @@ export async function loadPlayerState(c,characterId,revisionId,{mode='pvm',squad
  bonuses.critDamage+=formPool.critDamagePct??0;bonuses.techniqueCritDamage+=formPool.techCritDamagePct??0;
  // [b] % do bazowych obrażeń Boskiej techniki, z punktów Boskiej KI.
  const divinePct=state.techniques?.some(t=>t.ascension==='divine')?(stats.divineKi??0)*validateAscensionRules((await revisionDefinitions(c,revisionId,'combat_rules',['ascension'])).get('ascension')??defaultAscensionRules).divinePctPerPoint:0;
- return {snapshot:{...divinePct&&{divinePct},...Object.keys(formPool).length&&{formPool},...mode==='pvp'&&{baseHp:v.baseHp+rawEndurance*v.hpPerEndurance,baseKi:v.baseKi+rawKi*v.kiPerKi},...doubled&&{doubled},...tf&&{transformation:tf},orbAttribute:loaded.find(i=>i.orb)?.orb??null,character,attributes,attack,competitiveAttack,stats,armor,questBonuses:{attackSpeedPct:stats.questAttackSpeedPct??0,techniqueDamagePct:stats.questTechniqueDamagePct??0},...vitals,bonuses,skills,spirit,guild,equipment:items},techniques:state.techniques??[]};
+ const reductions=curveReductions(items,curveK),raw=reductions.raw;
+ // [46b] Krytyki technik: silnik sumuje obie redukcje przed krzywą, i to tylko w PvP.
+ if(mode==='pvp'&&raw.techniqueCriticalReductionPct)raw.techniqueCriticalReductionPct+=bonuses.criticalDamageReduction;
+ else delete raw.techniqueCriticalReductionPct;
+ // Zestaw PvP nie ma własnych wierszy na ekranie Statystyki, więc jego sumy dochodzą tutaj.
+ if(mode==='pvp')for(const [key,value] of Object.entries({armorPenetration:bonuses.armorPenetration,stunChance:bonuses.stunChance,criticalDamageReduction:bonuses.criticalDamageReduction,enemyDefensePct:gear('enemyDefensePct'),enemyCurrentHpPct:gear('enemyCurrentHpPct')}))if(value>0)raw[key]=value;
+ return {snapshot:{reductions:{k:curveK,raw:reductions.raw},...divinePct&&{divinePct},...Object.keys(formPool).length&&{formPool},...mode==='pvp'&&{baseHp:v.baseHp+rawEndurance*v.hpPerEndurance,baseKi:v.baseKi+rawKi*v.kiPerKi},...doubled&&{doubled},...tf&&{transformation:tf},orbAttribute:loaded.find(i=>i.orb)?.orb??null,character,attributes,attack,competitiveAttack,stats,armor,questBonuses:{attackSpeedPct:stats.questAttackSpeedPct??0,techniqueDamagePct:stats.questTechniqueDamagePct??0},...vitals,bonuses,skills,spirit,guild,equipment:reductions.equipment},techniques:state.techniques??[]};
 }

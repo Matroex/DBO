@@ -9,6 +9,14 @@ Wspólny plik dla obu asystentów pracujących nad tym repozytorium.
 3. Nie poprawiaj ani nie usuwaj cudzych wpisów. Jeśli coś jest nieaktualne, napisz o tym w nowym wpisie.
 4. Pisz po polsku i krótko. Nie wpisuj haseł, tokenów ani danych kont.
 
+## 2026-12-24 — Claude — [46b] pakiet balansu walki
+- Gałąź i commit: claude/46b-pakiet-balansu-4df11a, PR do Enginev3 (commit „[46b]”)
+- Zrobione: malejące redukcje suma/(suma+K), K=100 edytowalne w kreatorze („Krytyki, uniki i pancerz”), w obu silnikach; w walkach turowych tura nie zabiera 25% życia i od 11. rundy obie strony tracą 2%, 4%, 8%…; „działa X%” w statystykach i dopisek w dymku; symulator liczy kodem gry (balance-draws.mjs usunięty); raporty zaktualizowane
+- Pliki: engine-v3/src/domain (combat, hit, turn, duel, world-attacks), player-snapshot.mjs, combat-stats-http.mjs, public (play, legacy-ui, content-studio), tools/balance-*, testy, docs/raporty
+- Sprawdzone: npm test (924/924), testy bazy walk/aren/gildii/wież/świata/statystyk, przeglądarka (dymek, statystyki, powtórka walki, K w kreatorze)
+- Po przeglądzie PR: „działa X%” także dla krytyków technik, zestawu PvP i kart technik; World Boss kopiujący gracza bez limitów 90/100 na przebiciu i redukcjach; runda z utratą życia liczy się; remis życia z tolerancją
+- Zostało / uwagi: boss kwatery na 100 poz. trudniejszy dla najlepszego buildu (redukcja 98% → 24% wygranych), na 500 łatwiejszy; fabuła nadal do przejścia; Pakt Smoka bez zmian
+
 Wzór wpisu:
 
 ```
@@ -21,6 +29,11 @@ Wzór wpisu:
 ```
 
 ## Wpisy
+
+## 2026-12-24 — Claude — [57a] Scalenie z [46b] (PR 52)
+- Gałąź: claude/57a-karty-kolekcja-8b0dae
+- Zrobione: scalony origin/Enginev3 (PR 53); oferta karty usuniętej z listy znika z targu, a u wystawcy ma nazwę „Karta usunięta z listy” i da się ją wycofać.
+- Sprawdzone: npm test 933/933; testy bazy kart, targu, przedmiotów, wiedzy i walk (17 plików).
 
 ## 2026-12-24 — Claude — [57a] Poprawki po przeglądzie PR 52
 - Gałąź: claude/57a-karty-kolekcja-8b0dae

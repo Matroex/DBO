@@ -1,21 +1,37 @@
-# Jak liczy się walka (stan po PR 50, 2026-12-24)
+# Jak liczy się walka (stan po [46b], 2026-12-24)
 
-Raport opisuje to, co gra **liczy teraz** na gałęzi `Enginev3` (razem z PR 49 i PR 50). Niczego w grze nie zmienia.
+Raport opisuje to, co gra **liczy teraz**, razem z pakietem balansu z [46b]: malejącymi redukcjami, limitem obrażeń w turze i utratą życia od 11. rundy.
+Numery linii w odsyłaczach `plik:linia` pochodzą sprzed [46b] i mogą być przesunięte o kilkanaście linii.
 Ścieżki `plik:linia` są względem `engine-v3/`.
 
 ## Najważniejsze w skrócie
 
 - Są **dwa silniki walki**. Turowy (PvP, arena, turnieje, pojedynki na mapie, wojny gildii, walki fabularne) i mapowy (moby, bossowie, World Bossy, Światowe World Bossy, obie Wieże); boss kwatery gildii liczy się turowo. Mają wspólny wzór na jedno trafienie, ale nie wszystko działa w obu.
-- Pancerz może zabrać najwyżej 90% ciosu. Redukcje procentowe liczone po pancerzu **nie mają takiego limitu**: suma „redukcji od rasy + redukcji obrażeń + redukcji od broni” równa 100% daje zero obrażeń.
-- Postacie z samych treningów trafiają się w PvP za ok. 10% ataku, a jedna technika zabiera ok. 95% życia albo więcej.
+- Pancerz może zabrać najwyżej 90% ciosu. **Redukcje, przebicie pancerza i ogłuszenie działają malejąco:** najpierw suma ze wszystkich źródeł, a działa `suma / (suma + 100)`, więc nigdy 100% (punkt 1.0).
+- **W walkach turowych jedna tura nigdy nie zabiera 25% życia**, a od 11. rundy obie strony tracą naraz 2%, 4%, 8%… życia, więc walka kończy się najpóźniej w 16. rundzie.
+- Postacie z samych treningów trafiają się w PvP za ok. 10% ataku (ok. 2% życia na turę), a jedna technika zabiera ok. 20% życia. W walkach turowych o wyniku długiej walki decyduje to, komu zostało więcej życia.
 - **Obrażenia % z gildii** wzmacniają tylko zwykłe ciosy w walkach turowych. Na techniki i na mapie nie działają.
 - Kilka bonusów i efektów działa tylko w jednym z silników. Lista jest w punkcie 2.5.
 
 ## 1. Kolejność liczenia jednego ciosu
 
+### 1.0. Malejące redukcje (oba silniki)
+
+`działa = 100 × suma / (suma + K)`, K = 100, zmienne w kreatorze (reguły „hit”, `reductionCurveK`). Suma 50 daje 33%, 100 daje 50%, 300 daje 75% (`src/domain/combat.ts`).
+
+| Co idzie przez krzywą | Gdzie |
+|---|---|
+| redukcje statystyk wroga (każda z pięciu osobno, „statystyki przeciwnika” doliczane do każdej), wartości ataku wroga, obrażeń od mobów i od bossów | przy wczytaniu postaci (`src/battle/player-snapshot.mjs`, `curveReductions`) |
+| redukcje od rasy, od obrażeń i od broni (razem), redukcja technik (z redukcją ataku technik), dodatkowa redukcja technik, redukcja krytyków | w trafieniu (`src/domain/hit.ts`) |
+| przebicie pancerza ze sprzętu oraz z technik i form | `combat.ts`, `turn.ts`, `world-attacks.ts` |
+| szansa na ogłuszenie (ze sprzętu, umiejętności, techniki) | `turn.ts`, `world-attacks.ts` |
+| obniżenie HP i obrony wroga na start walki (PvP) | `src/domain/duel.ts` |
+
+**Bez krzywej zostały:** wszystkie uniki (z szybkości, technik, form, anielski, zręczność), redukcja z inteligencji i przebicie KI, redukcje i tarcze z technik i form, umiejętność „obrona”, redukcja szansy na krytyk, „redukcja przebicia”, odporności na ogłuszenie i krwawienie, zniszczenie, zamrożenie, odbieranie HP/KI na start, osłabienie cukierkiem. Tak liczył zaakceptowany pakiet; [46] wymienia też unik, ale pakiet go nie objął.
+
 ### 1.1. Zanim padnie cios (tura w walce turowej)
 
-1. Kto pierwszy: szybsza postać, przy remisie atakujący (`src/domain/duel.ts:57`). Walka ma najwyżej 21 rund; jeśli obie strony żyją, jest remis (`src/domain/duel.ts:63-73`).
+1. Kto pierwszy: szybsza postać, przy remisie atakujący (`src/domain/duel.ts:57`). Walka ma najwyżej 21 rund. Od 11. rundy przed ruchami obie strony tracą 2%, 4%, 8%, 16%, 32%, 64% maks. HP (tarcze i powrót do życia tego nie zatrzymują); gdy życie kończy się obu, wygrywa ten, komu zostało go więcej, a przy równym rzut monetą (`src/domain/duel.ts`). Gracz widzi to w przebiegu walki jako „Utrata życia (długa walka)”. Remis zostaje tylko, gdy kreator ustawi limit 10 rund lub mniej.
 2. Na początku tury: krwawienie, koszt KI formy, regeneracja, wygaszanie tarcz i efektów, oddanie skumulowanych obrażeń (`src/domain/turn.ts:199-210`, `:131-153`). Ogłuszona postać traci turę (`:212`).
 3. Ruch z układu: zbieranie energii, przemiana, umiejętność albo technika. Technika wymaga KI i minionego odnowienia (`:218-249`, `src/domain/techniques.ts:10`). Technika z ładowaniem strzela dopiero po N turach, a w turze startu postać bije zwykle (`turn.ts:246-248`).
 
@@ -42,7 +58,7 @@ Oba uniki są niezależne: 90% z formy i 50% z szybkości dają razem 95%.
 
 1. PvP, pierwsze trafienie w obrońcę z bonusem: szansa na atak × 0,75 (`hit.ts:21`).
 2. PvP „krytyczny atak”: szansa, że wszystkie redukcje procentowe z kroków 5 i 7 znikają (`hit.ts:22`).
-3. **Pancerz skuteczny** = obrona × (technika ? 20% : 100%) × (1 − przebicie z ekwipunku, najwyżej 100%) (`combat.ts:23-25`). Wcześniej obrona jest już zmniejszona o przebicie z techniki/formy, a w serii podzielona przez liczbę ciosów (`turn.ts:302`; salwa Działa KI: każdy pocisk przeciw całej obronie).
+3. **Pancerz skuteczny** = obrona × (technika ? 20% : 100%) × (1 − przebicie z ekwipunku po krzywej) (`combat.ts:23-25`). Wcześniej obrona jest już zmniejszona o przebicie z techniki/formy, a w serii podzielona przez liczbę ciosów (`turn.ts:302`; salwa Działa KI: każdy pocisk przeciw całej obronie).
 4. **Po pancerzu** = atak × max(10%, 1 − pancerz / (2 × atak)) (`combat.ts:26-29`). Czyli minimum to 10% ataku.
 5. Mnożniki, każdy osobno (`hit.ts:24-27`):
    - × (1 + średnie obrażenia %),
@@ -60,7 +76,8 @@ Osobnego „minimum 1 punkt” nie ma. Mnożniki z kroków 5–7 mogą zejść p
 1. Obrażenia × (1 − redukcja z techniki) × (1 − redukcja formy) × (1 + „większe obrażenia otrzymywane” formy).
 2. Na mapie: nie mniej niż minimum procentowe maks. HP (moby 1%, bossowie 3%), jeśli cios nie został uniknięty (`src/domain/world-attacks.ts:154`, `src/battle/enemy-stats.mjs:44`). Turowo takiego minimum nie ma.
 3. Najpierw tarcza z techniki, potem tarcza z formy (to minimum też mogą pochłonąć).
-4. Nie więcej niż zostało HP. Raz na walkę „powrót do życia”, jeśli forma go daje.
+4. **Tylko walki turowe: limit tury.** Wszystkie obrażenia S, które postać przyjmie w jednej turze, działają jak `S × L / (S + L)`, L = 25% maks. HP. Tura nigdy nie zabiera całego L.
+5. Nie więcej niż zostało HP. Raz na walkę „powrót do życia”, jeśli forma go daje.
 
 W walce turowej postać po „zniszczeniu” (bonus PvP) zadaje 90% (`turn.ts:305`).
 
@@ -148,7 +165,7 @@ Krytyki, przebicie, ogłuszenie, krwawienie i redukcje: suma ze statystyk postac
 
 | Tryb | Silnik i statystyki przeciwnika | Szczególne zasady |
 |---|---|---|
-| PvP na mapie, arena, turniej | turowy, obie postacie z zestawu PvP | 21 rund; bonusy PvP; przemiany jako ruchy (`src/battle/duel-service.mjs:21-23`) |
+| PvP na mapie, arena, turniej | turowy, obie postacie z zestawu PvP | 21 rund; limit tury i utrata życia od 11. rundy; bonusy PvP; przemiany jako ruchy (`src/battle/duel-service.mjs:21-23`) |
 | Wojny gildii o planety | turowy, strona = **suma** statystyk, ataku, obrony, HP członków; bonusy i układ lidera | `src/battle/guild-squad.mjs:19-33` |
 | Fabuła | turowy w trybie PvM | przemiana mnoży statystyki, efekty formy stałe |
 | Boss kwatery gildii | turowy w trybie PvM; strona gildii = suma statystyk, ataku, obrony i HP wszystkich członków (bonusy i układ lidera), przeciw bossowi o statystykach „baza × liczba członków” (`src/character/guild-hq.mjs:105-112`, `src/character/guild-hq-rules.mjs:32`) | bez przemian; atak bierze dolną granicę rozrzutu (`duel-participants.mjs:29`); raz dziennie |
@@ -163,6 +180,8 @@ Na mapie przeciwnik nie losuje redukcji z inteligencji (moby nie mają inteligen
 
 ## 4. Liczby
 
+Limit tury i utrata życia dotyczą **wszystkich walk turowych** (PvP, fabuła, boss kwatery, wojny gildii); silnik mapowy nie ma żadnego z nich.
+
 ### 4.1. Założenia
 
 - Liczone **prawdziwym kodem gry** (`resolveTurn` dla PvP, `heroWorldAttack` dla mapy) na treści z `tools/balance-content.json` (eksport po migracji 204) z ręcznie dołożonymi ustawieniami z migracji 212 (moby) i 213 (unik).
@@ -173,14 +192,14 @@ Na mapie przeciwnik nie losuje redukcji z inteligencji (moby nie mają inteligen
 
 ### 4.2. Postać wzorcowa i zwykły atak
 
-| Poziom | Statystyka (każda ok.) | Atak | Obrona | HP | KI | Cios w obronę | Ciosów do zabicia | Cios w moba | HP moba | Ciosów w moba |
+| Poziom | Statystyka (każda ok.) | Atak | Obrona | HP | KI | Cios w obronę (po limicie tury) | Tur do zabicia bez utraty życia | Cios w moba | HP moba | Ciosów w moba |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 50 | 10 050 | 2 513 | 5 026 | 12 864 | 8 035 | 251 | 52 | 1 257 | 3 769 | 3 |
-| 200 | 176 685 | 44 171 | 88 343 | 221 158 | 133 012 | 4 417 | 51 | 22 085 | 66 255 | 3 |
-| 500 | 1 124 205 | 281 051 | 562 103 | 1 405 558 | 843 652 | 28 105 | 51 | 140 525 | 421 575 | 3 |
-| 1000 | 4 523 405 | 1 130 851 | 2 261 703 | 5 654 558 | 3 393 052 | 113 085 | 51 | 565 425 | 1 696 275 | 3 |
+| 50 | 10 050 | 2 513 | 5 026 | 12 864 | 8 035 | 233 | 56 | 1 257 | 3 769 | 3 |
+| 200 | 176 685 | 44 171 | 88 343 | 221 158 | 133 012 | 4 090 | 55 | 22 085 | 66 255 | 3 |
+| 500 | 1 124 205 | 281 051 | 562 103 | 1 405 558 | 843 652 | 26 024 | 55 | 140 525 | 421 575 | 3 |
+| 1000 | 4 523 405 | 1 130 851 | 2 261 703 | 5 654 558 | 3 393 052 | 104 709 | 55 | 565 425 | 1 696 275 | 3 |
 
-W PvP 51 ciosów nie mieści się w 21 rundach, więc bez technik jest remis.
+Tylu tur walka nie trwa: bez technik kończy ją utrata życia w 15.–16. rundzie (przy równych postaciach rzut monetą).
 
 **Mob bije postać wzorcową** za ok. 1% jej maks. HP (poziom 50: 129; poziom 200: 2 212), bo pancerz zostawia 10% ataku, a to mniej niż minimum procentowe. Potrzebuje ok. 100 trafień, a przy 50% uniku ok. 200 ataków.
 
@@ -191,7 +210,7 @@ W PvP 51 ciosów nie mieści się w 21 rundach, więc bez technik jest remis.
 Zwykły atak 44 171 w postać z obroną 88 343:
 1. Pancerz = 88 343 (brak przebicia).
 2. 1 − 88 343 / (2 × 44 171) = 0, więc działa minimum 10%: **4 417**.
-3. HP 221 158 / 4 417 → 51 ciosów.
+3. Limit tury (tylko walki turowe): L = 55 290, więc wchodzi 4 417 × 55 290 / 59 707 = **4 090**.
 
 Ten sam atak w moba (obrona 44 172): 1 − 44 172 / 88 342 = 0,5 → **22 085**; HP moba 66 255 → 3 ciosy.
 
@@ -200,9 +219,11 @@ Big Bang (baza 1 950, KI postaci 176 682) w moba:
 2. Pancerz = 44 172 × 20% = 8 834.
 3. 222 803 − 8 834 / 2 = **218 385** → mob pada od jednego strzału (3,3 raza więcej niż ma HP).
 
-Big Bang w postać: pancerz 17 669 → **213 968** z 221 158 HP (97%). Gdyby był krytyk: × 2.
+Big Bang w postać: pancerz 17 669 → 213 968, a po limicie tury **43 939** z 221 158 HP (20%). Na mapie limitu nie ma.
 
 ### 4.4. Techniki (obrażenia w obronę / w moba)
+
+Liczby przed limitem tury: w walce turowej w postać wejdzie z nich `S × L / (S + L)`.
 
 Gwiazdka przy koszcie: więcej KI, niż postać wzorcowa poziomu 50 ma w ogóle (8 035).
 
@@ -215,22 +236,22 @@ Gwiazdka przy koszcie: więcej KI, niż postać wzorcowa poziomu 50 ma w ogóle 
 | Działo KI | Demon Mrozu | 1500 / 5000 | 7 poc. | 30 515 / 32 274 | 406 863 / 437 783 | 2 546 852 / 2 743 588 | 10 223 998 / 11 015 594 |
 | Eksplozja KI | Majin | 2850 / 10 000* | koszt HP, tarcza | 14 906 / 15 157 | 214 868 / 219 285 | 1 351 892 / 1 379 997 | 5 430 932 / 5 544 017 |
 | Fala uderzeniowa | każda | 500 / 100 | – | 12 556 / 12 807 | 212 518 / 216 935 | 1 349 542 / 1 377 647 | 5 428 582 / 5 541 667 |
-| Final Flash | Saiyanin | 2700 / 12 500* | ładowanie, przebicie | 15 007 / 15 133 | 219 135 / 221 344 | 1 379 847 / 1 393 900 | 5 543 867 / 5 600 410 |
+| Final Flash | Saiyanin | 2700 / 12 500* | ładowanie, przebicie | 14 923 / 15 091 | 217 663 / 220 608 | 1 370 479 / 1 389 216 | 5 506 172 / 5 581 562 |
 | Galick Gun | Saiyanin | 1650 / 5000 | krytyk | 13 706 / 13 957 | 213 668 / 218 085 | 1 350 692 / 1 378 797 | 5 429 732 / 5 542 817 |
 | Genki Dama | Saiyanin | 2250 / 5000 | zbieranie | 14 306 / 14 557 | 214 268 / 218 685 | 1 351 292 / 1 379 397 | 5 430 332 / 5 543 417 |
 | Granat Światła | Nameczanin | 1800 / 6000 | ogłuszenie, regen. KI | 13 856 / 14 107 | 213 818 / 218 235 | 1 350 842 / 1 378 947 | 5 429 882 / 5 542 967 |
 | Hakai | Saiyanin | 2400 / 15 000* | dobicie | 14 456 / 14 707 | 214 418 / 218 835 | 1 351 442 / 1 379 547 | 5 430 482 / 5 543 567 |
-| KiKo | Ziemianin | 3000 / 5000 | koszt HP, przebicie | 15 207 / 15 383 | 217 668 / 220 760 | 1 368 905 / 1 388 579 | 5 498 933 / 5 578 093 |
+| KiKo | Ziemianin | 3000 / 5000 | koszt HP, przebicie | 15 172 / 15 366 | 217 056 / 220 454 | 1 365 014 / 1 386 633 | 5 483 275 / 5 570 264 |
 | Masenko | Nameczanin | 1650 / 4500 | kradzież życia | 13 706 / 13 957 | 213 668 / 218 085 | 1 350 692 / 1 378 797 | 5 429 732 / 5 542 817 |
 | Planet Burst | Demon Mrozu | 3300 / 20 000* | ładowanie, dobicie | 15 356 / 15 607 | 215 318 / 219 735 | 1 352 342 / 1 380 447 | 5 431 382 / 5 544 467 |
 | Pochłanianie KI | Majin | 900 / 2500 | wyssanie KI | 12 956 / 13 207 | 212 918 / 217 335 | 1 349 942 / 1 378 047 | 5 428 982 / 5 542 067 |
 | Regeneracja Nameczańska | Nameczanin | 0 / 10 000* | regen. HP | bez obrażeń | bez obrażeń | bez obrażeń | bez obrażeń |
 | Rozproszone KI | Ziemianin | 1350 / 4500 | 7 poc. | 13 406 / 13 657 | 213 368 / 217 785 | 1 350 392 / 1 378 497 | 5 429 432 / 5 542 517 |
-| Special Beam Cannon | Nameczanin | 3750 / 10 000* | ładowanie, przebicie | 16 158 / 16 233 | 221 952 / 223 277 | 1 392 139 / 1 400 571 | 5 590 151 / 5 624 077 |
+| Special Beam Cannon | Nameczanin | 3750 / 10 000* | ładowanie, przebicie | 16 013 / 16 161 | 219 406 / 222 004 | 1 375 937 / 1 392 470 | 5 524 961 / 5 591 482 |
 | Solar Kamehameha | Ziemianin | 2100 / 7500 | ogłuszenie | 14 156 / 14 407 | 214 118 / 218 535 | 1 351 142 / 1 379 247 | 5 430 182 / 5 543 267 |
 | Stardust Breaker | Saiyanin | 1500 / 6000 | 4 poc., premia serii | 18 979 / 19 330 | 298 925 / 305 109 | 1 890 759 / 1 930 106 | 7 601 415 / 7 759 734 |
 | Sterowana Kula | Ziemianin | 1800 / 5500 | premia, bez uniku | 19 600 / 19 851 | 302 879 / 307 296 | 1 913 663 / 1 941 768 | 7 692 303 / 7 805 388 |
-| Super Nova | Demon Mrozu | 3000 / 15 000* | przebicie | 15 257 / 15 408 | 218 552 / 221 202 | 1 374 526 / 1 391 389 | 5 521 550 / 5 589 401 |
+| Super Nova | Demon Mrozu | 3000 / 15 000* | przebicie | 15 200 / 15 379 | 217 542 / 220 697 | 1 368 102 / 1 388 177 | 5 495 702 / 5 576 477 |
 | Telekinetyczny Uścisk | Demon Mrozu | 1050 / 7500 | ogłuszenie | 13 106 / 13 357 | 213 068 / 217 485 | 1 350 092 / 1 378 197 | 5 429 132 / 5 542 217 |
 | Tnący Dysk | Ziemianin | 1500 / 4000 | krwawienie | 13 556 / 13 807 | 213 518 / 217 935 | 1 350 542 / 1 378 647 | 5 429 582 / 5 542 667 |
 | Uderzenie Novy | Demon Mrozu | 1800 / 6000 | krytyk | 13 856 / 14 107 | 213 818 / 218 235 | 1 350 842 / 1 378 947 | 5 429 882 / 5 542 967 |
@@ -240,20 +261,11 @@ Gwiazdka przy koszcie: więcej KI, niż postać wzorcowa poziomu 50 ma w ogóle 
 | Pięść Wilczego Kła | Ziemianin | 1650 / 3000 | 3 poc., unik | 13 706 / 13 957 | 213 668 / 218 085 | 1 350 692 / 1 378 797 | 5 429 732 / 5 542 817 |
 | Wyssanie Życia | Nameczanin | 1350 / 7500 | kradzież życia | 13 406 / 13 657 | 213 368 / 217 785 | 1 350 392 / 1 378 497 | 5 429 432 / 5 542 517 |
 
-Ile strzałów zabija drugą postać wzorcową: na poziomie 50 wystarcza jeden dla prawie każdej techniki (wyjątki: Fala Uderzeniowa i Cukierkowy Laser, tuż poniżej 12 864 HP). Od poziomu 200 większość potrzebuje dwóch; jeden wystarcza dla Działa KI, Stardust Breaker, Sterowanej Kuli (i SBC na poziomie 200). Moba tego samego poziomu każda technika z obrażeniami zabija jednym strzałem.
+Ile strzałów zabija drugą postać wzorcową: w walce turowej jedna technika zabiera ok. 20% życia (poziom 200), więc żadna nie zabija sama; długą walkę rozstrzyga utrata życia. Moba tego samego poziomu każda technika z obrażeniami zabija jednym strzałem (mapa nie ma limitu).
 
-### 4.5. Postać z pełnym wyposażeniem (dla porównania)
+### 4.5. Postacie z pełnym wyposażeniem
 
-Jeden przykład z symulatora: Saiyanin, build „Atak”, najlepszy dostępny sprzęt na maks, medale, umiejętności, gildia i Duch (`tools/balance-sim.mjs`, `characterState`), statystyki treningowe jak u wzorcowej. Przemiana wyłączona. Krytyk liczony: szansa ponad 100%, więc każdy zwykły cios jest krytyczny.
-
-| Poziom | Atak PvP | Obrona | HP | Cios w taką samą | Cios w moba (zestaw PvM) |
-|---|---|---|---|---|---|
-| 50 | 67 035 | 60 948 | 240 031 | 148 582 (2 ciosy) | 292 696 (1) |
-| 200 | 1 001 442 | 654 740 | 1 901 559 | 1 420 181 (2) | 3 331 633 (1) |
-| 500 | 10 079 441 | 5 375 544 | 11 828 799 | 43 347 090 (1) | 35 629 394 (1) |
-| 1000 | 40 502 577 | 21 525 145 | 47 175 095 | 174 294 683 (1) | 142 965 049 (1) |
-
-To przykład mocnej postaci z symulatora, nie typowy gracz i nie górna granica (bez przemiany, jeden build z kilku). Skoku między 200 a 500 nie rozbijałem na poszczególne bonusy. Liczby „ciosów” nie uwzględniają uników ani efektów na start walki.
+Ich cios bywa wielokrotnie większy niż całe życie przeciwnika, więc w walce turowej decyduje limit tury: z pełnego życia nie da się zabić w mniej niż 5 turach. Liczby po [46b] drukuje `node tools/balance-bonuses.mjs` (po `npm run build`); są zgodne z wierszami „PAKIET” w [raporcie o balansie](2026-12-24-balans-po-nowym-uniku.md): 0% walk krótszych niż 5 rund, jednym ciosem i remisów na poziomach 100 i 500.
 
 ### 4.6. Czego nie policzono
 

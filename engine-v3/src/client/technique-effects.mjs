@@ -68,11 +68,14 @@ export const usesDuration=levels=>levels.some(l=>Object.keys(l.effects??{}).some
 const shortLabels={pct:'',chancePct:'szansa ',damagePct:'obrażenia na turę ',turns:'tury: ',bonusPct:'bonus ',cooldownRounds:'odnowienie (tury): ',belowHpPct:'poniżej ',returnPct:'oddaje ',weakenPct:'słabsze ciosy o ',shots:'ciosy: ',rounds:'tury: ',multiplier:'obrażenia krytyka ×',
  strengthPct:'siła +',speedPct:'szybkość +',endurancePct:'wytrzymałość +',intelligencePct:'inteligencja +',kiPct:'KI +',attackPct:'ataki +',techniquePct:'techniki +',perTenThousand:'ciosy za 10 000 różnicy: ',limit:'limit ciosów: '};
 // Jedna linia na efekt, np. „Krwawienie: obrażenia na turę 10%”.
-/** @param {Record<string,Record<string,number>>} [effects] */
-export function describeEffects(effects){
+// [46b] curveK: ogłuszenie i przebicie działają malejąco, więc opis pokazuje też, ile działa.
+const curvedFields=new Set(['stun.chancePct','pierce.pct']);
+/** @param {Record<string,Record<string,number>>} [effects] @param {number} [curveK] */
+export function describeEffects(effects,curveK){
  return Object.entries(effects??{}).filter(([id])=>effectDefs[id]).map(([id,values])=>{
   const text=Object.entries(values).filter(([key,n])=>key==='multiplier'?n>1:n!==0)
-   .map(([key,n])=>shortLabels[key]+String(n).replace('.',',')+(/Pct|^pct$/.test(key)?'%':'')).join(', ');
+   .map(([key,n])=>shortLabels[key]+String(n).replace('.',',')+(/Pct|^pct$/.test(key)?'%':'')
+    +(curveK&&curvedFields.has(id+'.'+key)?' (działa '+String(Math.round(1000*n/(n+curveK))/10).replace('.',',')+'%)':'')).join(', ');
   return effectDefs[id]?.label+(text?': '+text:'');
  });
 }

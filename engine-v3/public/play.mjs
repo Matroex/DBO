@@ -3,6 +3,7 @@ import {itemCategoryLabels,itemCategories,fitsEquipmentSet,planSources,equipment
 import {initOrbPanel} from './orb-panel.mjs';
 import {displayNumber,compactNumber} from './display-number.mjs';
 import {damageKind,freshHits,showEnemyHits,damageSvg,damageMs} from './damage-numbers.mjs';
+import {reductionRows,workingText} from './bonus-labels.mjs';
 import {confirmClick as mustConfirm} from '/confirm-click.mjs';
 // W grze nie pytamy „Na pewno?” (potwierdzenia zostają w kreatorze); mustConfirm tylko przy usunięciu postaci, ogłoszeniu GM do wszystkich, zapomnieniu wyniesienia i anulowaniu lotu z górnego paska.
 const confirmClick=()=>true;
@@ -1765,13 +1766,15 @@ function renderCharacterPanels(){
  for(const [key,effect] of extra)if(!['attack','move'].includes(key))pct(effect.label,effect.value);
  active.push(['Obrona',c?.armor==null?'—':displayNumber(c.armor)],['Punkty życia',v?.maxHp==null?'—':displayNumber(v.maxHp)],['Punkty KI',v?.maxKi==null?'—':displayNumber(v.maxKi)]);
  pct('Szansa na trafienie krytyczne',b.critChance);pct('Obrażenia trafienia krytycznego',b.critDamage);pct('Szansa na krytyczne obrażenia techniki',b.techniqueCritChance);pct('Obrażenia krytycznego trafienia technik',b.techniqueCritDamage);
- pct('Redukcja pancerza wroga',b.armorPenetration);pct('Szansa na wywołanie krwawienia',b.bleedChance);pct('Szansa na ogłuszenie',b.stunChance);
+ // [46b] Redukcje, przebicie i ogłuszenie działają malejąco: obok sumy pokazujemy, ile naprawdę działa.
+ const curveK=x.reductions?.k,soft=(label,value)=>{if(Number(value))active.push([label,workingText(Number(value),curveK,displayNumber)]);};
+ soft('Redukcja pancerza wroga',b.armorPenetration);pct('Szansa na wywołanie krwawienia',b.bleedChance);soft('Szansa na ogłuszenie',b.stunChance);
  if(x.averageAttackDamage!=null)active.push(['Średnie obrażenia ataku',displayNumber(x.averageAttackDamage)]);
- pct('Redukcja obrażeń krytycznych',b.criticalDamageReduction??x.criticalDamageReduction);pct('Odporność na omdlenia',b.stunResistance??x.stunResistance);
+ soft('Redukcja obrażeń krytycznych',b.criticalDamageReduction??x.criticalDamageReduction);pct('Odporność na omdlenia',b.stunResistance??x.stunResistance);
+ active.push(...reductionRows(x.reductions,displayNumber),...reductionRows(x.pvpReductions,displayNumber).map(([label,value])=>[label+' (PvP)',value]));
  const p2=x.passive??{},passive=[];
  for(const [label,key] of [['% do zdobywanego doświadczenia','expBonusPct'],['% na podwójny drop z mobów','doubleMobDropChance'],['% na podwójny drop cząsteczek','particleDoubleChancePct'],['% na potrójny drop cząsteczek','particleTripleChancePct'],['% na podwójne nagrody bossów','doubleBossRewardsChance'],['% do zyskiwanego złota z walk','battleGoldBonusPct'],['Bonus do bazowej wartości treningu','trainingBaseBonusPercent'],['Premia do końcowego wyniku treningu z butów PvP','trainingResultPct'],['Bonus do szansy ulepszenia przedmiotu','upgradeChancePct'],['Bonus do szansy na punkt Rozwoju Duchowego','spiritualPointChancePct']])
   if(Number(p2[key]))passive.push([label,displayNumber(p2[key])+'%']);
- if(Number(p2.monsterDamageReductionPct)>0)passive.splice(4,0,['Otrzymywane obrażenia od potworów','−'+displayNumber(p2.monsterDamageReductionPct)+'%']);
  const spiritDefs=[['stats','Wszystkie statystyki',1,'%'],['training','Bazowa wartość treningu',1,'%'],['exp','Zdobywane doświadczenie',20,'%'],['upgrade','Szansa na ulepszenie przedmiotu',1,'%'],['battlePoints','Punkty walki',1,''],['adventure','Pozytywne ukończenie przygody',5,'%'],['drop','Szansa na drop przedmiotu',1,'%'],['progress','Punkty postępu Rozwoju Duchowego',0.5,' pkt'],['gold','Złoto zdobywane z walk',20,'%'],['boss','Skrócenie czasu odrodzenia bossa',1,' min'],['dungeon','Limit wejść do dungeonu',1,''],['attack','Wartość ataku',0.5,'%'],['combine','Pozytywne połączenie przedmiotów',1,'%'],['rune','Pomyślne umieszczenie runy',1,'%'],['merchant','Obniżenie cen u handlarzy',10,'%']];
  const spirit=view.spirit?.state?.bonuses??{};
  for(const [key,label,per,unit] of spiritDefs){const rank=Math.min(5,Math.max(0,Math.floor(Number(spirit[key])||0)));if(rank>0)passive.push([label,(key==='boss'||key==='merchant'?'−':'+')+displayNumber(rank*per)+unit]);}
@@ -2336,7 +2339,7 @@ function transformationCard(t,knownParticles,unsaved){
  if(t.description){const d=mk('div','tech-line tech-desc');d.append(mk('span','','Opis'),mk('p','',t.description));info.append(d);}
  info.append(line('Koszt użycia techniki',(lv.costKiPct?fmt(lv.costKiPct)+'% maks. KI':displayNumber(lv.costKi)+' KI')+' oraz -'+fmt(lv.costHpPct)+'% aktualnego HP'));
  const effect=mk('div','tech-line');effect.append(mk('strong','','Zwiększenie wszystkich statystyk x'+fmt(t.pool?formPoolMultiplier(t.pool):lv.statMultiplier)+' / Zwiększa obrażenia o '+fmt(lv.damagePct)+'%'));info.append(effect);
- for(const [label,effects] of [['Efekty PvM',lv.pvmEffects],['Efekty PvP',lv.effects]])if(effects)info.append(line(label,describeEffects(effects).join('; ')));
+ for(const [label,effects] of [['Efekty PvM',lv.pvmEffects],['Efekty PvP',lv.effects]])if(effects)info.append(line(label,describeEffects(effects,techniqueCatalog?.curveK??100).join('; ')));
  info.append(line('Czas trwania techniki',span(lv.durationMinutes)+' / '+lv.durationRounds+' tur'),line('Odnowienie','0 / '+lv.cooldownRounds+' tur'),line('Obrażenia zwrotne','Każde kolejne użycie w walce mnoży korzyści oraz koszty użycia x'+fmt(lv.backlashMultiplier)));
  const status=mk('div','tech-status');status.setAttribute('role','status');
  const use=mk('button','tech-use',t.active?'Wyłącz':'Użyj');use.type='button';
@@ -2408,7 +2411,7 @@ function renderLayout(){
   const rounds=t.cooldownRounds??13;
   const description=t.description??techniqueDescriptions[t.id];if(description){const d=mk('div','tech-line tech-desc');d.append(mk('span','','Opis'),mk('p','',description));info.append(d);}
   info.append(line('Koszt użycia techniki',t.costKiPct?String(t.costKiPct).replace('.',',')+'% maks. KI':displayNumber(t.cost)+' pkt KI (Many)'),...(t.shots?[line(t.id==='dzialo_ki'?'Liczba laserów KI':'Liczba ciosów serii',String(t.shots))]:[]),line('Obrażenia techniki (bazowe)',displayNumber(t.baseDamage)+' pkt'),line('Odnowienie',displayNumber(t.cooldownMs/1000)+' s / '+rounds+' tur'),line(t.shots&&t.id==='dzialo_ki'?'Obrażenia pierwszego lasera':'Obrażenia techniki',t.baseDamage===0&&t.effects?'bez ciosu':t.effectiveDamage==null?'—':displayNumber(t.effectiveDamage)+' pkt'));
-  for(const text of describeEffects(t.effects)){const [label,...value]=text.split(': ');info.append(line(label,value.join(': ')||'tak'));}
+  for(const text of describeEffects(t.effects,techniqueCatalog?.curveK??100)){const [label,...value]=text.split(': ');info.append(line(label,value.join(': ')||'tak'));}
   if(Object.keys(t.effects??{}).some(key=>effectDefs[key]?.timed))info.append(line('Czas (tury)',String(t.durationRounds)));
   const status=mk('div','tech-status');status.setAttribute('role','status');
   const button=mk('button','tech-upgrade','Ulepsz');button.type='button';
@@ -4004,7 +4007,7 @@ async function loadCombatAndTechniques(){
  const [data,catalog]=await Promise.all([api.combatLayout(character,mode),api.techniques(character)]);
  if(id()!==character||$('layoutMode').value!==mode)return;
  const unsaved=layout?.dirty&&layout.character===character&&layout.mode===mode?layout.moves:null;
- if(layout===before){acceptLayout(data,character,mode);if(unsaved)Object.assign(layout,{moves:unsaved,dirty:true});}techniqueCatalog={character,revisionId:catalog.revisionId,techniques:catalog.techniques,locked:catalog.locked??[],transformations:catalog.transformations??[],particles:catalog.particles??[]};
+ if(layout===before){acceptLayout(data,character,mode);if(unsaved)Object.assign(layout,{moves:unsaved,dirty:true});}techniqueCatalog={character,revisionId:catalog.revisionId,curveK:catalog.curveK,techniques:catalog.techniques,locked:catalog.locked??[],transformations:catalog.transformations??[],particles:catalog.particles??[]};
 }
 function saveCombatMoves(previous=null){
  return run(async()=>{
@@ -4140,7 +4143,7 @@ function openDuelReplay(battle,opponent,attacker=null){
   const turn=battle.log[index];
   const line=document.createElement('div');line.className='story-line '+turn.side;
   line.textContent=result.turns[index];log.append(line);
-  for(const event of turn.events)if(Number.isFinite(event.damage)){
+  for(const event of turn.events)if(Number.isFinite(event.damage)&&event.kind!=='drain'){
    const receivesCredit=event.kind==='bleedTick'?turn.side!=='player':turn.side==='player';
    (receivesCredit?player:enemy).damage(event);
   }
