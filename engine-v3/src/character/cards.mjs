@@ -75,11 +75,33 @@ async function changeDecks(c,accountId,characterId,{action,deckId,name,cards}){
  return {};
 }
 
-// action: 'holo' (ulepsza jedną zwykłą sztukę) albo 'destroy' (niszczy nadmiar za Pył).
+// Niszczy wszystko ponad `copyLimit` kopii każdej karty: najpierw zwykłe, Holo tylko gdy zwykłych nie starczy.
+// Liczba z talii startowej nie przekracza limitu, więc zostaje w albumie.
+async function destroyExcess(c,characterId,operationId){
+ return once(c,{characterId,operationId,action:'card_destroy',target:'excess'},async()=>{
+  const rules=await publishedCardRules(c);
+  if(!rules?.enabled)throw Error('cards_disabled');
+  const rarity=new Map(rules.cards.map(card=>[card.id,card.rarity]));
+  const {rows}=await c.query('SELECT card_id,normal,holo FROM character_cards WHERE character_id=$1 AND normal+holo>$2',[characterId,copyLimit]);
+  let destroyed=0,delta=0n;
+  // Karta zdjęta z listy nie ma wartości w Pyle, więc zostaje.
+  for(const row of rows.filter(r=>rarity.has(r.card_id))){
+   const extra=row.normal+row.holo-copyLimit,normal=Math.min(extra,row.normal);
+   if(normal)await takeCards(c,characterId,row.card_id,false,normal);
+   if(extra>normal)await takeCards(c,characterId,row.card_id,true,extra-normal);
+   destroyed+=extra;delta+=BigInt(rules.dust[rarity.get(row.card_id)])*BigInt(extra);
+  }
+  if(delta)await changeWallet(c,{characterId,currencyId:dustCurrency,delta,operationId,reason:'card_destroy:excess'});
+  return {destroyed};
+ });
+}
+
+// action: 'holo' (ulepsza jedną zwykłą sztukę), 'destroy' (niszczy wybrane sztuki za Pył) albo 'destroyExcess'.
 export async function changeCards(c,accountId,characterId,input){
  const {action,cardId,holo=false,quantity=1,operationId}=input;
  if(['starter','saveDeck','deleteDeck'].includes(action))return changeDecks(c,accountId,characterId,input);
  await ownCharacter(c,accountId,characterId);
+ if(action==='destroyExcess')return destroyExcess(c,characterId,operationId);
  const target=cardId+':'+(holo?'holo':'normal')+':'+quantity;
  return once(c,{characterId,operationId,action:'card_'+action,target},async()=>{
   const rules=await publishedCardRules(c);

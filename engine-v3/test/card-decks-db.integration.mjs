@@ -70,10 +70,22 @@ test('decks: starter deck once and locked, limits, and a deck stops being playab
   await assert.rejects(offer(),/card_unavailable/);
 
   // Talia startowa też mieści się w limicie talii.
-  const full10=await hero('saiyan');
-  for(let i=0;i<10;i++)await change({action:'saveDeck',deckId:randomUUID(),name:'Pusta',cards:{}},full10);
-  await assert.rejects(change({action:'starter'},full10),/deck_limit/);
-  assert.equal((await view(full10)).starter.claimed,false);
+  const full5=await hero('saiyan');
+  for(let i=0;i<5;i++)await change({action:'saveDeck',deckId:randomUUID(),name:'Pusta',cards:{}},full5);
+  await assert.rejects(change({action:'starter'},full5),/deck_limit/);
+  assert.equal((await view(full5)).starter.claimed,false);
+
+  // [57e] Niszczenie nadmiaru: z każdej karty zostają 4 sztuki, najpierw idą zwykłe; równoległe kliknięcia płacą raz.
+  const hoarder=await hero('saiyan');
+  await pool.query(`INSERT INTO character_cards(character_id,card_id,normal,holo,bound_normal,starter)
+   VALUES($1,'y0',6,1,2,4),($1,'y1',1,6,0,0),($1,'y2',4,0,0,0)`,[hoarder.id]);
+  const clear=(operationId=randomUUID())=>change({action:'destroyExcess',operationId},hoarder);
+  const operationId=randomUUID();
+  const clicks=await Promise.all([clear(operationId),clear(operationId),clear(),clear()]);
+  assert.equal(clicks.reduce((sum,r)=>sum+(r.replayed?0:r.destroyed),0),6);
+  const after=await view(hoarder),kept=Object.fromEntries(after.cards.filter(c=>c.normal+c.holo).map(c=>[c.id,[c.normal,c.holo]]));
+  assert.deepEqual(kept,{y0:[3,1],y1:[0,4],y2:[4,0]});
+  assert.equal(after.dust,'30');
 
   // Limity talii.
   const deckId=randomUUID(),save=(deck,id=deckId)=>change({action:'saveDeck',deckId:id,name:'Test',cards:deck});
@@ -90,7 +102,7 @@ test('decks: starter deck once and locked, limits, and a deck stops being playab
   await assert.rejects(change({action:'saveDeck',deckId,name:'Cudza',cards:{}},majin),/not_found/);
   await change({action:'deleteDeck',deckId},majin);
   assert.equal((await view()).decks.length,1);
-  for(let i=1;i<10;i++)await save({},randomUUID());
+  for(let i=1;i<5;i++)await save({},randomUUID());
   await assert.rejects(save({},randomUUID()),/deck_limit/);
 
   // Karta znika z albumu (sprzedaż/zniszczenie nadmiaru): talia przestaje być gotowa do gry.
@@ -100,9 +112,10 @@ test('decks: starter deck once and locked, limits, and a deck stops being playab
   // Żądania przez HTTP: zła postać danych odrzucona.
   const handle=cardsHandler({authenticate:async()=>({id:me.account})},pool),path='/api/v1/characters/'+me.id+'/cards';
   const post=body=>handle({method:'POST',headers:{authorization:'Bearer '+'a'.repeat(43),'content-type':'application/json'},async*[Symbol.asyncIterator](){yield Buffer.from(JSON.stringify(body));}},path);
-  for(const body of [{action:'saveDeck',deckId,name:' ',cards:{}},{action:'saveDeck',deckId,name:'A',cards:{y0:0}},{action:'saveDeck',deckId:'x',name:'A',cards:{}},{action:'starter',cardId:'y0'},{action:'saveDeck',deckId,name:'A\0B',cards:{}}])
+  for(const body of [{action:'saveDeck',deckId,name:' ',cards:{}},{action:'saveDeck',deckId,name:'A',cards:{y0:0}},{action:'saveDeck',deckId:'x',name:'A',cards:{}},{action:'starter',cardId:'y0'},{action:'saveDeck',deckId,name:'A\0B',cards:{}},{action:'destroyExcess'}])
    assert.equal((await post(body)).status,400);
   assert.equal((await post({action:'saveDeck',deckId,name:'Po HTTP',cards:{y1:2}})).status,200);
+  assert.equal((await post({action:'destroyExcess',operationId:randomUUID()})).status,200);
   // Kolejne kroki CI zastają system kart wyłączony.
   await publishCards({enabled:false});
  }finally{await pool.end();}

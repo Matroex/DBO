@@ -8,7 +8,7 @@ export const cardItemIds=[cardItemId,boosterId,holoBoosterId];
 export const rarities=['common','uncommon','rare','very_rare','super_rare'];
 export const cardColors=['yellow','blue','black','green','red'];
 export const boosterSize=10;
-export const deckSize=40,copyLimit=4,deckLimit=10;
+export const deckSize=40,copyLimit=4,deckLimit=5;
 export const raceColors={saiyan:'yellow',ziemianin:'blue','demon-mrozu':'black',nameczanin:'green',majin:'red'};
 
 const record=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
