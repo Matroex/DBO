@@ -115,6 +115,10 @@ test('mobs on the starter maps keep the old stats, HP and no minimum damage',()=
  assert.equal(minHitPct(now,'mob','forest'),1);
 });
 
+test('stats of a level above the creator limit are those of the limit',()=>{
+ assert.deepEqual(enemyStats(rules,'mob',5e9,{},'forest'),enemyStats(rules,'mob',1000000,{},'forest'));
+});
+
 test('creator accepts a boss with only manual HP and rejects one without it',async()=>{
  const {validateStudioDefinition}=await import('../src/content/studio-validators.mjs');
  const boss=stats=>({mode:'boss',name:'Boss',mapId:'forest',level:10,gold:0,exp:0,drops:[],stats});

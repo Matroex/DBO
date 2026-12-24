@@ -35,6 +35,8 @@ export const isStarterMob=(mode,mapId)=>mode==='mob'&&(mapId==='laguna'||mapId==
 const oldWay=(rules,mode,mapId)=>!rules.mob||isStarterMob(mode,mapId);
 // mode: 'mob' albo 'boss'; own: statystyki z definicji (mob: combat, boss: stats).
 export function enemyStats(rules,mode,level,own,mapId){
+ // Przycięte do limitu kreatora: starsza zawartość i poziom gracza nie mogą wydłużyć liczenia treningów.
+ level=Math.min(1000000,level);
  if(oldWay(rules,mode,mapId))return mode==='boss'?own:{...legacyMobStats(rules.legacy,mapId,level),...own};
  const ref=referenceStats(rules,level);
  return mode==='boss'?worldBossStats(rules.mob,ref,own??{}):{...worldMobStats(rules.mob,rules.hit,level,ref),...own};

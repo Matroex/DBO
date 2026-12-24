@@ -22,6 +22,11 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-24 — Claude — [55] scalenie PR 48 i przycinanie poziomu
+- Gałąź i commit: claude/55-statystyki-mobow-6296aa, commit z tym wpisem
+- Zrobione: scalony Enginev3 (PR 48); poziom do 1 000 000 przycinany w `enemyStats` (także podgląd mapy).
+- Sprawdzone: `npm test`, testy bazy `world-http-db` i `starter-journey`.
+
 ## 2026-12-24 — Claude — [55] uwagi z ponownego review PR 49
 - Gałąź i commit: claude/55-statystyki-mobow-6296aa, commit z tym wpisem
 - Zrobione: `world-http-db` cofa czas walki przed pierwszym krokiem (flake z PR 47); `starter-journey` ma limit 35 śmierci (pomiary 29 i 30); walidacja wymaga pól starego wzoru; moby startowe bez podziału ataku; poziom przeciwnika przycięty do 1 000 000.
@@ -54,6 +59,13 @@ Wzór wpisu:
 - Pliki: engine-v3/src/client/form-pool.mjs, src/character/technique-upgrade.mjs, src/battle/{player-snapshot,world-rewards,pvp-map}.mjs, public/{play,content-studio,creator-techniques}.mjs, test/form-bonuses-db.integration.mjs, .github/workflows/engine-v3-db.yml
 - Sprawdzone: `npm test` 857/857, `npm run test:db -- test/form-bonuses-db.integration.mjs`, w przeglądarce (jednorazowa baza): edytor puli, publikacja formy, zakup, podwójne kliknięcie bez podwójnego pobrania, włączenie formy.
 - Zostało / uwagi dla drugiego: 8 form i działanie w PvP to [43b]. Do decyzji właściciela: dwie brakujące mechaniki; „Krytyki technik” liczone jako obrażenia krytyczne technik; „Szansa na Zenkai Boost” dodaje punkty procentowe.
+
+## 2026-12-24 — Claude — [50] Blokada walki i cień przy teleporcie gildii
+- Gałąź i commit: claude/50-blokady-walki-cien-6443c0 (z Enginev3), commit z tym wpisem
+- Zrobione: wspólna blokada `assertFreeToFight` (trening, rozwój duchowy, lot, trwająca walka) w `world-repository.mjs`; doszedł do niej atakujący w PvP na mapie (obie Wysokie Wieże już przez nią szły, doszedł test). Teleport gildii wysyła i odwołuje trenujących; walczący zostawia na planecie cień, który po końcu walki zamienia się w postać (trigger z migracji 211).
+- Pliki: engine-v3/{migrations/211_planet_shadow.sql,src/battle/{world-repository,pvp-map}.mjs,src/character/guild-planets.mjs,public/play.mjs}, testy {guild-planets,pvp-war,power-tower}-db
+- Sprawdzone: npm test, test/{guild-planets,pvp-war,power-tower}-db.integration.mjs, wysłanie cienia i wejście po walce w przeglądarce na jednorazowej bazie (walkę wstawioną i kończoną SQL-em).
+- Zostało / uwagi: postać fizycznie stojąca na planecie i walcząca (Wieża Mocy) po „Odwołaj” wraca od razu na miejsce wysłania (inaczej utknęłaby na planecie bez obecności).
 
 ## 2026-12-24 — Claude — [46a] Scalenie i dwa zdania w raporcie
 - Gałąź i commit: claude/46a-remisy (PR 45)
