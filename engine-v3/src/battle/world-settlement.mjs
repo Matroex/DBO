@@ -1,3 +1,4 @@
+import {dropTowerForm} from './manual-high-tower.mjs';
 import {memoizeReads} from '../db/read-memo.mjs';
 import {applyBattleBean,validBattleBean} from './manual-beans.mjs';
 import {saveZenExpiry,purpleDurationMs} from '../character/zen-effects.mjs';
@@ -24,7 +25,8 @@ export async function settleWorldBattle(pool,{characterId,battleId,accountId,sto
  const rowResult=await updateWorldBattle(pool,{characterId,battleId,accountId},async(conn,state,row)=>{
   const c=memoizeReads(conn);
   if(state.manualTower){
-   if(stop){state.status='finished';state.outcome='stopped';}
+   // Walka ręczna sprzed [52a] (bez v:2) nie ma czym dalej iść, więc kończy się przy pierwszej synchronizacji.
+   if(stop||state.manualTower.v!==2){dropTowerForm(state.manualTower,state.hero);state.status='finished';state.outcome='stopped';}
    return state;
   }
   if(manual&&await receipt(c))return state;

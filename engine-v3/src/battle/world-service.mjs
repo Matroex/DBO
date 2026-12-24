@@ -33,10 +33,10 @@ export class WorldService {
   if(typeof battleId!=='string'||!uuid.test(battleId))throw Error('not_found');
   return settleWorldBattle(this.pool,{characterId,battleId,accountId,stop:true},this.buildContext,this.calculateKill);
  }
- async stepTower(accountId,characterId,{battleId,expectedTick,inputs}){
+ async stepTower(accountId,characterId,{battleId,expectedTick,inputs,loadout}){
   await requireWorldCharacter(this.pool,accountId,characterId);
   if(typeof battleId!=='string'||!uuid.test(battleId))throw Error('not_found');
-  return stepManualTower(this.pool,{characterId,battleId,accountId,expectedTick,inputs},this.calculateKill);
+  return stepManualTower(this.pool,{characterId,battleId,accountId,expectedTick,inputs,loadout},this.calculateKill);
  }
  async claim(accountId,characterId,battleId,sell=[]){
   await requireWorldCharacter(this.pool,accountId,characterId);

@@ -31,6 +31,7 @@ import {mobRewardXp,validateMobXpRules} from '../../dist/domain/mob-rewards.js';
 import {rollMiniatureLoot,rollWorldMobLoot} from '../../dist/domain/world-loot.js';
 import {rollLoot} from '../../dist/domain/loot.js';
 import {loadChestRules,rollBossChests,rollChestDrops} from '../content/chest-rules.mjs';
+import {loadHighTowerRules,towerChestId} from '../content/high-tower-rules.mjs';
 import {towerCatalog,similarEnemy,completeTowerFloor} from './power-tower.mjs';
 export function mergeWorldLoot(loot,items){
  for(const item of items){
@@ -111,7 +112,10 @@ async function calculateDungeonKill(c,row,kill,random){
  const get=id=>{const table=tables.get(id);if(!table)throw Error('Missing loot table '+id);return {...table,rows:boostParticleRows(table.rows,p.formPool?.particleDropPct)};};
  let drops;
  if(kill.enemy.dungeonFinal){
-  drops=rollLoot(get('world_dungeon_completion').rows,{...noLootBonuses,relativePct:buff.premiumDrop+(p.stats.wishDropPct??0)+(p.guild.hq?.dropPct??0)},random);
+  // Skrzyń Wieży jest tyle, ile ustawiono w kreatorze (osobno dla trybu ręcznego); reszta tabeli losuje się jak dotąd.
+  const rules=await loadHighTowerRules(c,row.revision_id),count=row.state.manualTower?rules.manualChests:rules.autoChests;
+  drops=rollLoot(get('world_dungeon_completion').rows.filter(r=>r.itemId!==towerChestId),{...noLootBonuses,relativePct:buff.premiumDrop+(p.stats.wishDropPct??0)+(p.guild.hq?.dropPct??0)},random);
+  if(count)drops.push({itemId:towerChestId,quantity:count});
  }else{
   const hidden=boostKiParticle(get('world_hidden'),p);
   const bonuses=playerLootBonuses(p,buff);

@@ -108,6 +108,12 @@ test('a training member moves without stopping, a fighting one sends a shadow th
   assert.equal(await presence(),undefined);assert.equal(await map(fighter),'laguna');
   assert.equal((await pool.query("SELECT count(*)::int AS n FROM active_world_battles WHERE character_id=$1 AND status='running'",[fighter.hero.id])).rows[0].n,1);
   await finish();assert.equal(await map(fighter),'laguna');
+  // Postać fizycznie na planecie z trwającą walką (np. Wieża Mocy): „Odwołaj” zwraca ją na miejsce wysłania, walka trwa.
+  await send();await fight();
+  assert.equal(await map(fighter),planetMapId('arlia'));
+  await act({action:'recall'});
+  assert.equal(await map(fighter),'laguna');assert.equal(await presence(),undefined);
+  await finish();assert.equal(await map(fighter),'laguna');
   // Walka kończy się w chwili wysłania i odwołania: teleport czeka na jej koniec i nie zostawia wiszącego cienia.
   const during=async action=>{
    const c=await pool.connect();

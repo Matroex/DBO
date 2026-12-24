@@ -119,7 +119,8 @@ export async function changeGuildTeleport(pool,accountId,id,input){
  try{
   await c.query('BEGIN');
   await c.query('SELECT pg_advisory_xact_lock_shared(21472040)');
-  const me=await actor(c,accountId,id,true);
+  // Wysłanie i odwołanie blokują wywołującego razem z resztą postaci, jednym zapytaniem w kolejności id (bez zakleszczeń).
+  const me=await actor(c,accountId,id,action==='ready');
   if(!me.guild_id)throw Error('guild_forbidden');
   let result={ok:true};
   if(action==='ready'){
@@ -136,6 +137,7 @@ export async function changeGuildTeleport(pool,accountId,id,input){
     const ids=[...new Set(input.characterIds.map(x=>x.toLowerCase()))];
     if(ids.length>await capsuleLimit(c,me))throw Error('teleport_limit');
     const reset=new Date(lastTeleportReset());
+    await c.query('SELECT id FROM characters WHERE id=ANY($1::uuid[]) ORDER BY id FOR UPDATE',[[me.id,...ids]]);
     const {rows:eligible}=await c.query('SELECT c.id FROM guild_members m JOIN characters c ON c.id=m.character_id JOIN guild_teleport_ready r ON r.character_id=c.id WHERE m.guild_id=$1 AND c.id=ANY($2::uuid[]) AND r.activated_at>$3 AND c.deleted_at IS NULL ORDER BY c.id FOR UPDATE OF c',[me.guild_id,ids,reset]);
     if(eligible.length!==ids.length)throw Error('teleport_not_ready');
     const moved=[],skipped=[];
@@ -154,7 +156,7 @@ export async function changeGuildTeleport(pool,accountId,id,input){
    }else{
     // Cień znika od razu, a postać zostaje w swojej walce; reszta wraca tam, skąd ją wysłano, bez przerywania zajęć.
     // Postacie blokujemy przed odczytem, żeby koniec walki (i wejście cienia na planetę) nie wbił się w środek odwołania.
-    await c.query('SELECT c.id FROM characters c JOIN planet_presence p ON p.character_id=c.id WHERE p.guild_id=$1 ORDER BY c.id FOR UPDATE OF c',[me.guild_id]);
+    await c.query('SELECT id FROM characters WHERE id=$1 OR id IN (SELECT character_id FROM planet_presence WHERE guild_id=$2) ORDER BY id FOR UPDATE',[me.id,me.guild_id]);
     const {rows}=await c.query('SELECT character_id,origin_map_id,origin_x,origin_y,shadow FROM planet_presence WHERE guild_id=$1 ORDER BY character_id FOR UPDATE',[me.guild_id]);
     const moved=[];
     for(const row of rows){

@@ -187,7 +187,7 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=n
   worldSettings:id=>request(character(id,'/world-settings')),
   saveWorldSettings:(id,settings)=>post(character(id,'/world-settings'),settings),
   battle:id=>request(character(id,'/world-battle')),
-  stepManualTower:(id,battleId,expectedTick,inputs)=>post(character(id,'/world-battle/dungeon-step'),{battleId,expectedTick,inputs}),
+  stepManualTower:(id,battleId,expectedTick,inputs,loadout)=>post(character(id,'/world-battle/dungeon-step'),{battleId,expectedTick,inputs,...loadout&&{loadout}}),
   startBattle:(id,encounterId)=>post(character(id,'/world-battle/start'),{encounterId}),
   useBattleBean:(id,battleId,color,operationId)=>post(character(id,'/world-battle/bean'),{battleId,color,operationId}),
   settleBattle:(id,battleId)=>post(character(id,'/world-battle/settle'),{battleId}),

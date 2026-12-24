@@ -429,6 +429,8 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.locator('#worldBattleSide').getByRole('button',{name:'Otwórz okno walki'}).click();
   await page.locator('#manualTowerScene').waitFor({state:'visible'});
   const moving=page.waitForResponse(async response=>response.url().endsWith('/world-battle/dungeon-step')&&response.ok()&&(await response.json()).battle.manualTower.position>0);
+  // [52a] Walka rusza po wyborze technik.
+  await page.locator('#manualTowerStart').click();
   await page.keyboard.down('w');
   try{await moving;}finally{await page.keyboard.up('w');}
   await page.locator('#battleStop').click();
