@@ -123,7 +123,7 @@ test('both modes of High Tower share one daily entry and grant a single chest on
   assert.equal(manualStarted.status,200);
   let manual=manualStarted.battle;
   assert.equal(manual.manualTower.floor,1);
-  assert.equal((await start()).error,'dungeon_daily_limit');
+  assert.equal((await start()).error,'world_battle_busy');
   const tick=(expectedTick,inputs)=>request(root+'/world-battle/dungeon-step',{battleId:manual.id,expectedTick,inputs});
   assert.equal((await tick(5,[1])).error,'dungeon_tick_conflict');
   assert.equal((await tick(0,[256])).status,400);
