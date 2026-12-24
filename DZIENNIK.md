@@ -9,6 +9,31 @@ Wspólny plik dla obu asystentów pracujących nad tym repozytorium.
 3. Nie poprawiaj ani nie usuwaj cudzych wpisów. Jeśli coś jest nieaktualne, napisz o tym w nowym wpisie.
 4. Pisz po polsku i krótko. Nie wpisuj haseł, tokenów ani danych kont.
 
+## 2026-12-24 — Claude — [57c] akceptacja sekcji B i C
+- Gałąź i commit: claude/57c-karty-gra (commit „[57c] Cofanie bez dopisku…”)
+- Zrobione: właściciel zaakceptował sekcje B i C; kod sprawdzony z nimi, jedyna poprawka: cofanie na rękę bez dopisku może wskazać też kartę, która je wywołała
+- Sprawdzone: npm test, lokalna lista 289 kart
+- Zostało / uwagi: przypisania ras i postaci (karty-postacie-rasy.md) mają nadal dopisek „do akceptacji”
+
+## 2026-12-24 — Claude — [57c] odpowiedzi właściciela A1–A8
+- Gałąź i commit: claude/57c-karty-gra (commit „[57c] Decyzje właściciela…”)
+- Zrobione: „NG przy wejściu” atakuje w turze wejścia tylko wojowników; nowy opis Enma Daio (przy wejściu do 3 wojowników przeciwnika do jego many), poprawiony też w lokalnych docs/karty; remis (obu graczy nie ma 3 min) daje obu −1
+- Sprawdzone: npm test, test bazy card-play, lokalna lista 289 kart
+- Zostało / uwagi: sekcje B i C niezaakceptowane; serwer potrzebuje zaimportować nową listę kart, stary opis Enma Daio nie jest już obsługiwany
+
+## 2026-12-24 — Claude — [57c] poprawki po przeglądzie PR 56
+- Gałąź i commit: claude/57c-karty-gra (commit „[57c] Poprawki…”)
+- Zrobione: UUID wielkimi literami nie pokazuje widoku przeciwnika; parowanie i przyjęcia po kolei (blokada doradcza); błąd jednej partii nie zatrzymuje workera; przy wyłączonych kartach nie ma nagród; ewolucja na przejętym wojowniku wraca do właściciela karty; testy silnika bez opisów i nazw prawdziwych kart
+- Sprawdzone: npm test, test bazy card-play, lokalna lista 289 kart kompiluje się tak samo jak przed zmianą
+- Zostało / uwagi: opisy z pierwszego commita [57c] są nadal w historii publicznej gałęzi (decyzja właściciela); nabijanie rankingu drugim kontem bez zmian (decyzja właściciela)
+
+## 2026-12-24 — Claude — [57c] karty: gra na żywo, ranking i nagrody
+- Gałąź i commit: claude/57c-karty-gra, PR do Enginev3 (commit „[57c]”)
+- Zrobione: zakładki Graj i Ranking; kolejka i zaproszenia; zasady liczy serwer (90 s tura, 20 s reakcja, 3 min nieobecności); ranking tygodnia i miesiąca z nagrodami pocztą raz za okres; migracja 216. System kart nadal wyłączony.
+- Pliki: src/cards/, src/character/card-play.mjs i cards-http.mjs, public/card-table.mjs, migracja, testy, GLOSSARY, CI
+- Sprawdzone: npm test, testy bazy card-play i card-decks, przeglądarka (dwóch graczy: zaproszenie, mana, wystawienie, atak, blok, poddanie, ranking); wszystkie 289 kart z lokalnej listy kompiluje się (CARD_LIST=… node --test test/card-game.test.mjs)
+- Zostało / uwagi: właściciel ma rozstrzygnąć niejasne karty (docs/karty/57c-niejasne-karty.md, punkty A1–A8); w grze są na razie propozycje z tego pliku. Zaklęcia, ewolucje i limity czasu sprawdzone testami, nie klikane w przeglądarce.
+
 ## 2026-12-24 — Claude — [57b] poprawki po przeglądzie PR 54
 - Gałąź i commit: claude/57b-talie-poprawki, PR do Enginev3 (commit „[57b]”)
 - Zrobione: przypisanej karty nie da się sprzedać kosztem startowej; talia startowa liczy się do limitu 10; test talii wyłącza karty po sobie; NUL w nazwie talii daje 400

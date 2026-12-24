@@ -5,7 +5,7 @@ import {confirmClick} from '/confirm-click.mjs';
 const errors={cards_disabled:'Karty są teraz wyłączone.',card_unavailable:'Nie masz tej karty w takiej liczbie (ostatnia sztuka zostaje w albumie).','Insufficient funds':'Masz za mało Pyłu kart.',starter_claimed:'Ta postać odebrała już talię startową.',starter_unavailable:'Talia startowa nie jest jeszcze gotowa.',deck_invalid:'Talia ma za dużo kart albo kopii, których nie masz w albumie.',deck_limit:'Masz już tyle talii, ile można.',market_commission_conflict:'Zmieniła się prowizja. Spróbuj ponownie.',market_listing_limit:'Za duża liczba lub cena.'};
 const number=v=>BigInt(v).toLocaleString('pl-PL');
 
-export function initCards({root,menuButton,api,characterId,visible}){
+export function initCards({root,menuButton,api,characterId,visible,onTab}){
  const $=sel=>root.querySelector(sel);
  const grid=$('#cardsGrid'),status=$('#cardsStatus'),dialog=$('#cardDialog'),filters=$('#cardsFilters');
  let data=null,selected=null,tab='album',draft=null,commissionBps=null,busy=false,probed='',request=0;
@@ -25,6 +25,7 @@ export function initCards({root,menuButton,api,characterId,visible}){
  async function show(){
   const id=characterId(),mine=++request;if(!id)return;
   status.textContent='Ładowanie…';
+  if(tab==='play'||tab==='ranking')onTab(tab);
   try{
    const result=await api.cards(id);
    if(mine!==request||characterId()!==id||!visible())return;
@@ -38,7 +39,9 @@ export function initCards({root,menuButton,api,characterId,visible}){
   for(const node of root.querySelectorAll('[data-cards-tab]'))node.setAttribute('aria-pressed',String(node.dataset.cardsTab===tab));
   $('#cardsDecks').hidden=tab!=='decks'||editing;
   $('#deckEditor').hidden=!editing;
-  filters.hidden=grid.hidden=tab==='decks'&&!editing;
+  const table=tab==='play'||tab==='ranking';
+  $('#cardsPlay').hidden=tab!=='play';$('#cardsRanking').hidden=tab!=='ranking';
+  filters.hidden=grid.hidden=table||tab==='decks'&&!editing;
   filters.owned.parentElement.hidden=editing;
   if(!enabled)return;
   const {starter,decks}=data,names=new Map(data.cards.map(c=>[c.id,c.name]));
@@ -148,10 +151,12 @@ export function initCards({root,menuButton,api,characterId,visible}){
   void act(api.changeMarket,{action:'listCard',cardId:selected,holo,quantity,price,expectedCommissionBps:commissionBps},'Wystawiono na targ (Handel → Moje oferty).');
  };
  $('#cardDialogClose').onclick=()=>dialog.close();
- for(const node of root.querySelectorAll('[data-cards-tab]'))node.onclick=()=>{tab=node.dataset.cardsTab;draft=null;status.textContent='';render();};
+ for(const node of root.querySelectorAll('[data-cards-tab]'))node.onclick=()=>{tab=node.dataset.cardsTab;draft=null;status.textContent='';render();onTab(tab);};
  $('#cardsStarterClaim').onclick=()=>void deckAction({action:'starter'},'Talia startowa trafiła do albumu i do Twoich talii.');
  $('#deckNew').onclick=()=>{draft={id:crypto.randomUUID(),cards:{}};$('#deckEditor').elements.name.value='Talia '+(data.decks.length+1);status.textContent='';render();};
  $('#deckCancel').onclick=()=>{draft=null;status.textContent='';render();};
  $('#deckEditor').onsubmit=event=>{event.preventDefault();void deckAction({action:'saveDeck',deckId:draft.id,name:$('#deckEditor').elements.name.value,cards:draft.cards},'Talia zapisana.');};
- return {probe,show};
+ // Otwarcie stołu z powiadomienia o zaproszeniu albo trwającej partii.
+ const openTab=name=>{tab=name;draft=null;render();onTab(tab);};
+ return {probe,show,openTab,enabled:()=>!menuButton.hidden};
 }

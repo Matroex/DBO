@@ -26,7 +26,8 @@ import {createStagingWorldService} from './battle/world-adapters.mjs';
 import {tournamentHandler} from './battle/tournament-http.mjs';
 import {arenaHandler} from './battle/arena-http.mjs';
 import {marketHandler} from './character/market-http.mjs';
-import {cardsHandler} from './character/cards-http.mjs';
+import {cardsHandler,cardPlayHandler} from './character/cards-http.mjs';
+import {startCardWorker} from './character/card-play.mjs';
 import {rankingHandler} from './character/ranking-http.mjs';
 import {mailHandler} from './character/mail-http.mjs';
 import {friendsHandler} from './character/friends.mjs';
@@ -140,6 +141,7 @@ const playerAssets=new Map([
  ['/premium-shop.mjs',['premium-shop.mjs','text/javascript; charset=utf-8']],
  ['/cards-panel.mjs',['cards-panel.mjs','text/javascript; charset=utf-8']],
  ['/card-view.mjs',['card-view.mjs','text/javascript; charset=utf-8']],
+ ['/card-table.mjs',['card-table.mjs','text/javascript; charset=utf-8']],
  ['/card-form.mjs',['card-form.mjs','text/javascript; charset=utf-8']],
  ['/fishing-panel.mjs',['fishing-panel.mjs','text/javascript; charset=utf-8']],
  ['/tower-scene.mjs',['tower-scene.mjs','text/javascript; charset=utf-8']],
@@ -283,6 +285,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
  const ranking=service?rankingHandler(service,pool,{loadMaps:async()=>await worldAdapters?.loadMaps?.()??[]}):null;
  const market=service?marketHandler(service,pool):null;
  const cards=service?cardsHandler(service,pool):null;
+ const cardPlay=service?cardPlayHandler(service,pool):null;
  const arena=service?arenaHandler(service,pool):null;
  const tournament=service?tournamentHandler(service,pool):null;
  const knowledge=service?knowledgeHandler(service,pool):null;
@@ -482,7 +485,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
     }
    }else if(path==='/api/v1/ready'&&req.method==='GET'){
     result=await databaseReady(pool)&&(!online||await onlineWorldReady(pool))?{status:200,body:{status:'ready'}}:{status:503,body:{status:'not_ready'}};
-   }else result=await tickKi(req,path)??(auth?await auth(req,path):null)??(premium?await premium(req,path):null)??(fishing?await fishing(req,path):null)??(worldBosses?await worldBosses(req,path):null)??(groupBosses?await groupBosses(req,path):null)??(powerTower?await powerTower(req,path):null)??(characters?await characters(req,path):null)??(avatars?await avatars(req,path):null)??(guild?await guild(req,path):null)??(mail?await mail(req,path):null)??(friends?await friends(req,path):null)??(titles?await titles(req,path):null)??(rename?await rename(req,path):null)??(chat?await chat(req,path):null)??(moderation?await moderation(req,path):null)??(staffTitle?await staffTitle(req,path):null)??(guildWars?await guildWars(req,path):null)??(pvpMap?await pvpMap(req,path):null)??(dragonBalls?await dragonBalls(req,path):null)??(guildArt?await guildArt(req,path):null)??(gmCharacterTools?await gmCharacterTools(req,path):null)??(ranking?await ranking(req,path):null)??(market?await market(req,path):null)??(cards?await cards(req,path):null)??(arena?await arena(req,path):null)??(tournament?await tournament(req,path):null)??(knowledge?await knowledge(req,path):null)??(skills?await skills(req,path):null)??(combatStats?await combatStats(req,path):null)??(inventory?await inventory(req,path):null)??(plans?await plans(req,path):null)??(upgrades?await upgrades(req,path):null)??(worldSettings?await worldSettings(req,path):null)??(worldStatus?await worldStatus(req,path):null)??(worldCommands?await worldCommands(req,path):null)??(worldPosition?await worldPosition(req,path):null)??(presence?await presence(req,path):null)??(worldMap?await worldMap(req,path):null)??(editor?await editor(req,path):null)??(quests?await quests(req,path):null)??(travel?await travel(req,path):null)??(shop?await shop(req,path):null)??(forge?await forge(req,path):null)??(hunter?await hunter(req,path):null)??(hunterStatus?await hunterStatus(req,path):null)??(storage?await storage(req,path):null)??(capsule?await capsule(req,path):null)??(elderKai?await elderKai(req,path):null)??(markTrader?await markTrader(req,path):null)??(spirit?await spirit(req,path):null)??(techniques?await techniques(req,path):null)??(combatLayouts?await combatLayouts(req,path):null)??(daily?await daily(req,path):null)??(training?await training(req,path):null)??(studio?await studio(req,path):null)??(customAssets?await customAssets(req,path):null)??route(req.method??'',path);
+   }else result=await tickKi(req,path)??(auth?await auth(req,path):null)??(premium?await premium(req,path):null)??(fishing?await fishing(req,path):null)??(worldBosses?await worldBosses(req,path):null)??(groupBosses?await groupBosses(req,path):null)??(powerTower?await powerTower(req,path):null)??(characters?await characters(req,path):null)??(avatars?await avatars(req,path):null)??(guild?await guild(req,path):null)??(mail?await mail(req,path):null)??(friends?await friends(req,path):null)??(titles?await titles(req,path):null)??(rename?await rename(req,path):null)??(chat?await chat(req,path):null)??(moderation?await moderation(req,path):null)??(staffTitle?await staffTitle(req,path):null)??(guildWars?await guildWars(req,path):null)??(pvpMap?await pvpMap(req,path):null)??(dragonBalls?await dragonBalls(req,path):null)??(guildArt?await guildArt(req,path):null)??(gmCharacterTools?await gmCharacterTools(req,path):null)??(ranking?await ranking(req,path):null)??(market?await market(req,path):null)??(cards?await cards(req,path):null)??(cardPlay?await cardPlay(req,path):null)??(arena?await arena(req,path):null)??(tournament?await tournament(req,path):null)??(knowledge?await knowledge(req,path):null)??(skills?await skills(req,path):null)??(combatStats?await combatStats(req,path):null)??(inventory?await inventory(req,path):null)??(plans?await plans(req,path):null)??(upgrades?await upgrades(req,path):null)??(worldSettings?await worldSettings(req,path):null)??(worldStatus?await worldStatus(req,path):null)??(worldCommands?await worldCommands(req,path):null)??(worldPosition?await worldPosition(req,path):null)??(presence?await presence(req,path):null)??(worldMap?await worldMap(req,path):null)??(editor?await editor(req,path):null)??(quests?await quests(req,path):null)??(travel?await travel(req,path):null)??(shop?await shop(req,path):null)??(forge?await forge(req,path):null)??(hunter?await hunter(req,path):null)??(hunterStatus?await hunterStatus(req,path):null)??(storage?await storage(req,path):null)??(capsule?await capsule(req,path):null)??(elderKai?await elderKai(req,path):null)??(markTrader?await markTrader(req,path):null)??(spirit?await spirit(req,path):null)??(techniques?await techniques(req,path):null)??(combatLayouts?await combatLayouts(req,path):null)??(daily?await daily(req,path):null)??(training?await training(req,path):null)??(studio?await studio(req,path):null)??(customAssets?await customAssets(req,path):null)??route(req.method??'',path);
   }catch(error){
    // Optional trusted diagnostic hook; never expose internal errors to clients.
    // Blokady z bazy (migracja 187): postać łowi albo cel ataku łowi.
@@ -527,9 +530,11 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  // Wojny gildii kończą się same po godzinie: wynik i nagrodę liczymy co pół minuty (także przy każdym wejściu w zakładkę Wojny).
  const warTimer=pool?setInterval(()=>{void settleGuildWars(pool).catch(()=>console.error('War settlement failed'));void settlePlanetPayout(pool).catch(()=>console.error('Planet payout failed'));},30000):null;
  warTimer?.unref();
+ // Partie kart: upływ czasu i nieobecność także wtedy, gdy nikt nie patrzy, oraz nagrody za zakończony tydzień i miesiąc.
+ const stopCards=pool?startCardWorker(pool,{onError:error=>console.error('Card games failed',error.message)}):()=>{};
  const stopTournaments=pool?startTournamentWorker(pool,{onError:(error,row)=>console.error('Tournament settlement failed',row?.day??'',row?.category??'',error.message)}):async()=>{};
  const stopWorldBattles=worldRuntimeAdapters?startWorldBattleThread():async()=>{};
  const stopGroupBosses=worldRuntimeAdapters?startGroupBossWorker(pool,{loadMaps:worldRuntimeAdapters.loadMaps,loadGeometry:worldRuntimeAdapters.movement.loadGeometry}):async()=>{};
  server.listen(port,host,()=>console.log('DBOidle API listening on '+host+':'+port));
- for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>server.close(async()=>{if(cleanup)clearInterval(cleanup);if(warTimer)clearInterval(warTimer);await stopTournaments();await stopGroupBosses();await stopWorldBattles();await pool?.end();}));
+ for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>server.close(async()=>{if(cleanup)clearInterval(cleanup);if(warTimer)clearInterval(warTimer);stopCards();await stopTournaments();await stopGroupBosses();await stopWorldBattles();await pool?.end();}));
 }
