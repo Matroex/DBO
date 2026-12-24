@@ -315,3 +315,6 @@ test('[41a] seria dzieli pancerz: bez premii tyle co jeden cios, premia działa 
  assert.equal(sum({seriesBonus:{pct:10}},{shots:4}),140);
  assert.equal(sum(undefined,{id:'dzialo_ki',shots:3}),100+80+62);
 });
+test('[46b] opis techniki pokazuje, ile ogłuszenia i przebicia działa',()=>{
+ assert.deepEqual(describeEffects({stun:{chancePct:25},pierce:{pct:100}},100),['Ogłuszenie: szansa 25% (działa 20%)','Przebicie obrony: 100% (działa 50%)']);
+});

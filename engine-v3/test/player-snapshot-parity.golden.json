@@ -429,7 +429,9 @@
  "richPvp": {
   "reductions": {
    "k": 100,
-   "raw": {}
+   "raw": {
+    "armorPenetration": 15
+   }
   },
   "baseHp": 1550,
   "baseKi": 1250,
@@ -644,7 +646,9 @@
  "richSquad": {
   "reductions": {
    "k": 100,
-   "raw": {}
+   "raw": {
+    "armorPenetration": 15
+   }
   },
   "baseHp": 1550,
   "baseKi": 1250,

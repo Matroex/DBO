@@ -2335,7 +2335,7 @@ function transformationCard(t,knownParticles,unsaved){
  if(t.description){const d=mk('div','tech-line tech-desc');d.append(mk('span','','Opis'),mk('p','',t.description));info.append(d);}
  info.append(line('Koszt użycia techniki',(lv.costKiPct?fmt(lv.costKiPct)+'% maks. KI':displayNumber(lv.costKi)+' KI')+' oraz -'+fmt(lv.costHpPct)+'% aktualnego HP'));
  const effect=mk('div','tech-line');effect.append(mk('strong','','Zwiększenie wszystkich statystyk x'+fmt(t.pool?formPoolMultiplier(t.pool):lv.statMultiplier)+' / Zwiększa obrażenia o '+fmt(lv.damagePct)+'%'));info.append(effect);
- for(const [label,effects] of [['Efekty PvM',lv.pvmEffects],['Efekty PvP',lv.effects]])if(effects)info.append(line(label,describeEffects(effects).join('; ')));
+ for(const [label,effects] of [['Efekty PvM',lv.pvmEffects],['Efekty PvP',lv.effects]])if(effects)info.append(line(label,describeEffects(effects,techniqueCatalog?.curveK??100).join('; ')));
  info.append(line('Czas trwania techniki',span(lv.durationMinutes)+' / '+lv.durationRounds+' tur'),line('Odnowienie','0 / '+lv.cooldownRounds+' tur'),line('Obrażenia zwrotne','Każde kolejne użycie w walce mnoży korzyści oraz koszty użycia x'+fmt(lv.backlashMultiplier)));
  const status=mk('div','tech-status');status.setAttribute('role','status');
  const use=mk('button','tech-use',t.active?'Wyłącz':'Użyj');use.type='button';
@@ -2407,7 +2407,7 @@ function renderLayout(){
   const rounds=t.cooldownRounds??13;
   const description=t.description??techniqueDescriptions[t.id];if(description){const d=mk('div','tech-line tech-desc');d.append(mk('span','','Opis'),mk('p','',description));info.append(d);}
   info.append(line('Koszt użycia techniki',t.costKiPct?String(t.costKiPct).replace('.',',')+'% maks. KI':displayNumber(t.cost)+' pkt KI (Many)'),...(t.shots?[line(t.id==='dzialo_ki'?'Liczba laserów KI':'Liczba ciosów serii',String(t.shots))]:[]),line('Obrażenia techniki (bazowe)',displayNumber(t.baseDamage)+' pkt'),line('Odnowienie',displayNumber(t.cooldownMs/1000)+' s / '+rounds+' tur'),line(t.shots&&t.id==='dzialo_ki'?'Obrażenia pierwszego lasera':'Obrażenia techniki',t.baseDamage===0&&t.effects?'bez ciosu':t.effectiveDamage==null?'—':displayNumber(t.effectiveDamage)+' pkt'));
-  for(const text of describeEffects(t.effects)){const [label,...value]=text.split(': ');info.append(line(label,value.join(': ')||'tak'));}
+  for(const text of describeEffects(t.effects,techniqueCatalog?.curveK??100)){const [label,...value]=text.split(': ');info.append(line(label,value.join(': ')||'tak'));}
   if(Object.keys(t.effects??{}).some(key=>effectDefs[key]?.timed))info.append(line('Czas (tury)',String(t.durationRounds)));
   const status=mk('div','tech-status');status.setAttribute('role','status');
   const button=mk('button','tech-upgrade','Ulepsz');button.type='button';
@@ -3994,7 +3994,7 @@ async function loadCombatAndTechniques(){
  const [data,catalog]=await Promise.all([api.combatLayout(character,mode),api.techniques(character)]);
  if(id()!==character||$('layoutMode').value!==mode)return;
  const unsaved=layout?.dirty&&layout.character===character&&layout.mode===mode?layout.moves:null;
- if(layout===before){acceptLayout(data,character,mode);if(unsaved)Object.assign(layout,{moves:unsaved,dirty:true});}techniqueCatalog={character,revisionId:catalog.revisionId,techniques:catalog.techniques,locked:catalog.locked??[],transformations:catalog.transformations??[],particles:catalog.particles??[]};
+ if(layout===before){acceptLayout(data,character,mode);if(unsaved)Object.assign(layout,{moves:unsaved,dirty:true});}techniqueCatalog={character,revisionId:catalog.revisionId,curveK:catalog.curveK,techniques:catalog.techniques,locked:catalog.locked??[],transformations:catalog.transformations??[],particles:catalog.particles??[]};
 }
 function saveCombatMoves(previous=null){
  return run(async()=>{

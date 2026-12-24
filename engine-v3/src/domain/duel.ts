@@ -70,7 +70,7 @@ export function simulateDuel(r:CombatRules,t:TechniqueRules,rules:DuelRules,play
     log.push({round,side,events:[{kind:'drain',damage}],vitals:frame()});
    }
    // Gdy życie kończy się obu, wygrywa ten, komu zostało go więcej; przy równym rzut monetą.
-   if(x<=0||y<=0)return finish(x>y||x===y&&random()<.5?'win':'loss',round-1);
+   if(x<=0||y<=0)return finish(Math.abs(x-y)<1e-9?random()<.5?'win':'loss':x>y?'win':'loss',round);
   }
   for(const side of order){
    const isPlayer=side==='player';

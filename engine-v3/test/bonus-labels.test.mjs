@@ -4,6 +4,7 @@ import test from 'node:test';
 import {reductionRows,isCurved,baseBonusLines,bonusName,creatorBonuses} from '../src/client/bonus-labels.mjs';
 import {spiritEquipmentModifiers} from '../src/character/spirit-modifiers.mjs';
 import {statisticsExtras} from '../src/character/combat-stats-http.mjs';
+import {curveReductions} from '../src/battle/player-snapshot.mjs';
 import {resolveStoredPlans} from '../src/battle/stored-plans.mjs';
 import {resolveTechniqueBonuses} from '../src/battle/technique-bonuses.mjs';
 import {discounted} from '../src/character/shop.mjs';
@@ -59,4 +60,12 @@ test('dymek: bonusy przedmiotu białe, z dodań kolorowe, tytuł też je pokazuj
 test('[46b] statystyki pokazują, ile redukcji naprawdę działa',()=>{
  assert.deepEqual(reductionRows({k:100,raw:{enemyStrengthReductionPct:150,raceReduction_majin:300}},String),[['Siła przeciwnika','150% (działa 60%)'],['Redukcja obrażeń od Majina (razem z ogólną)','300% (działa 75%)']]);
  assert.ok(isCurved('armorPenetration')&&!isCurved('critChance'));
+});
+
+test('[46b] redukcje ze sprzętu: suma ze wszystkich przedmiotów, potem krzywa',()=>{
+ const x=curveReductions([{enemyStrengthReductionPct:60,enemyStatsReductionPct:40},{enemyStrengthReductionPct:50,enemyAttackReductionPct:300,damageReductionPct:20,raceReduction_majin:10}],100);
+ const sum=key=>x.equipment.reduce((n,item)=>n+(item[key]??0),0);
+ assert.equal(sum('enemyStrengthReductionPct'),60);assert.equal(sum('enemySpeedReductionPct'),100*40/140);assert.equal(sum('enemyAttackReductionPct'),75);
+ assert.equal(sum('enemyStatsReductionPct'),0);assert.equal(sum('damageReductionPct'),20,'redukcje trafień liczy silnik');
+ assert.equal(x.raw.enemyStrengthReductionPct,150);assert.equal(x.raw.raceReduction_majin,30);
 });

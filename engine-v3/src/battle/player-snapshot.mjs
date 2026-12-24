@@ -188,6 +188,11 @@ export async function loadPlayerState(c,characterId,revisionId,{mode='pvm',squad
  bonuses.critDamage+=formPool.critDamagePct??0;bonuses.techniqueCritDamage+=formPool.techCritDamagePct??0;
  // [b] % do bazowych obrażeń Boskiej techniki, z punktów Boskiej KI.
  const divinePct=state.techniques?.some(t=>t.ascension==='divine')?(stats.divineKi??0)*validateAscensionRules((await revisionDefinitions(c,revisionId,'combat_rules',['ascension'])).get('ascension')??defaultAscensionRules).divinePctPerPoint:0;
- const reductions=curveReductions(items,curveK);
+ const reductions=curveReductions(items,curveK),raw=reductions.raw;
+ // [46b] Krytyki technik: silnik sumuje obie redukcje przed krzywą, i to tylko w PvP.
+ if(mode==='pvp'&&raw.techniqueCriticalReductionPct)raw.techniqueCriticalReductionPct+=bonuses.criticalDamageReduction;
+ else delete raw.techniqueCriticalReductionPct;
+ // Zestaw PvP nie ma własnych wierszy na ekranie Statystyki, więc jego sumy dochodzą tutaj.
+ if(mode==='pvp')for(const [key,value] of Object.entries({armorPenetration:bonuses.armorPenetration,stunChance:bonuses.stunChance,criticalDamageReduction:bonuses.criticalDamageReduction,enemyDefensePct:gear('enemyDefensePct'),enemyCurrentHpPct:gear('enemyCurrentHpPct')}))if(value>0)raw[key]=value;
  return {snapshot:{reductions:{k:curveK,raw:reductions.raw},...divinePct&&{divinePct},...Object.keys(formPool).length&&{formPool},...mode==='pvp'&&{baseHp:v.baseHp+rawEndurance*v.hpPerEndurance,baseKi:v.baseKi+rawKi*v.kiPerKi},...doubled&&{doubled},...tf&&{transformation:tf},orbAttribute:loaded.find(i=>i.orb)?.orb??null,character,attributes,attack,competitiveAttack,stats,armor,questBonuses:{attackSpeedPct:stats.questAttackSpeedPct??0,techniqueDamagePct:stats.questTechniqueDamagePct??0},...vitals,bonuses,skills,spirit,guild,equipment:reductions.equipment},techniques:state.techniques??[]};
 }
