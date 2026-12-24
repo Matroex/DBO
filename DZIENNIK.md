@@ -32,6 +32,7 @@ Wzór wpisu:
 - Gałąź i commit: claude/46c-unik
 - Zrobione: tabela przewagi szybkości (100%→50 … 500%+→90) w PvP i PvM, progi w kreatorze (Parametry gry, walka), migracja 213.
 - Sprawdzone: npm test; test bazy race-techniques-db (z migracją 213). Kreatora nie klikałem w przeglądarce.
+- Uwaga: moby mają 2 szybkości na poziom, więc postać z 12 i więcej na poziom unika 90% ich ciosów. Testy bazy bossa grupowego i rozliczeń poprawione pod nowy unik.
 - Zostało: przeliczenie symulatora [46a]; jeśli PR z migracją 211/212 wejdzie po tym, trzeba mu podnieść numer.
 
 ## 2026-12-24 — Claude — [46a] Scalenie i dwa zdania w raporcie

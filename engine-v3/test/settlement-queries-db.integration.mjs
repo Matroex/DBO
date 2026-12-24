@@ -122,7 +122,7 @@ test('a publication reaches new battles only; running ones keep their revision a
 test('settlement markers report kills, quest progress, level-ups and used beans, and loot alone changes no inventory',async()=>{
  const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
  try{
-  const {account,id}=await hero(pool,{...stats,strength:100000});
+  const {account,id}=await hero(pool,{...stats,strength:100000,speed:100000}); // wolniejszą postać mob unikałby do 90% ciosów [46c]
   const service=serviceFor(pool);
   // Założona Kula KI zbiera postęp z każdym zabójstwem.
   const c=await pool.connect();
