@@ -1,6 +1,6 @@
 // Karty DBOIdle [57a]: przełącznik systemu, szanse losowania, Pył i lista kart. Edycja: Kreator → Karty DBOIdle.
 import {rollLoot} from '../../dist/domain/loot.js';
-import {revisionDefinitions} from './content-cache.mjs';
+import {revisionDefinitions,publishedRevisionId} from './content-cache.mjs';
 
 export const cardRuleId='card_rules';
 export const cardItemId='karta-dbo',boosterId='booster-dbo',holoBoosterId='booster-holo-dbo';
@@ -33,7 +33,8 @@ export function validateCardRules(data){
   need(text(c.name,80,1)&&['warrior','spell'].includes(c.kind)&&cardColors.includes(c.color)&&rarities.includes(c.rarity));
   need(whole(c.cost,0,99)&&(c.kind==='spell'?c.power===undefined:whole(c.power,0,1e6))&&text(c.text,400));
   need([c.character,c.race].every(v=>v===undefined||text(v,60)));
-  need(c.image===undefined||text(c.image,200)&&/^(assets\/[A-Za-z0-9_./-]+)?$/.test(c.image)&&!c.image.includes('..'));
+  // Te same ścieżki, które wyświetla artSource (public/legacy-ui.mjs).
+  need(c.image===undefined||c.image===''||text(c.image,200)&&/^assets\/(?:items\/[A-Za-z0-9_.-]+\.(?:png|webp|jpe?g|gif)|custom\/[a-f0-9]{64}\.png)$/i.test(c.image));
  }
  // Włączony system nie może wylosować rzadkości, w której nie ma żadnej karty.
  if(data.enabled)for(const weights of [data.rarityWeights,data.boosterTopWeights])
@@ -42,6 +43,12 @@ export function validateCardRules(data){
 }
 export async function loadCardRules(c,revisionId){
  return (await revisionDefinitions(c,revisionId,'combat_rules',[cardRuleId])).get(cardRuleId)??null;
+}
+export const publishedCardRules=async c=>loadCardRules(c,await publishedRevisionId(c));
+// Drop w walce: zasady rewizji walki, ale wyłączenie systemu działa od razu także w trwających walkach.
+export async function dropCardRules(c,revisionId){
+ const pinned=await loadCardRules(c,revisionId);
+ return pinned?.enabled&&(await publishedCardRules(c))?.enabled?pinned:null;
 }
 // Ukryty drop jednej karty; zwiększa go ten sam bonus co szkatułki. Wyłączony system nie zużywa losowania.
 export function rollCardDrop(rules,hiddenPct,random){

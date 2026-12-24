@@ -22,6 +22,11 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-24 — Claude — [57a] Poprawki po przeglądzie PR 52
+- Gałąź: claude/57a-karty-kolekcja-8b0dae
+- Zrobione: karty z przypisanych przedmiotów nie idą na targ (liczniki bound_* w migracji 214); nie da się kupić karty usuniętej z listy; Baza wiedzy ukrywa przedmioty kart przy wyłączonym systemie; drop w trwających walkach kończy się od razu po wyłączeniu; import zachowuje ilustracje; menu kart po pierwszym wejściu; walidacja ścieżek grafik; docs/karty/ w .gitignore.
+- Sprawdzone: npm test 930/930; testy bazy cards, market, usable-items, chests, studio-runtime, knowledge, group-boss, boss-chests, world-boss, world-service; przeglądarka: publikacja w kreatorze i menu kart od razu po wejściu.
+
 ## 2026-12-24 — Claude — [57a] Karty DBOIdle: kolekcja
 - Gałąź: claude/57a-karty-kolekcja-8b0dae, PR do Enginev3
 - Zrobione: przedmioty Karta/Booster/Booster Holo, ukryty drop 0,1%, album, Pył, Holo, targ kart, sekcja w kreatorze (włącznik, szanse, Pył, import i edycja kart). System startuje **wyłączony** i z pustą listą kart.

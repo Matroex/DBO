@@ -19,5 +19,5 @@ test('knowledge validates authorization, method, filters and pagination',async()
  assert.equal(calls.length,0);
  const result=await h(req('/api/v1/knowledge?kind=race&q=%25&page=2'),'/api/v1/knowledge');
  assert.equal(result.status,200);assert.equal(result.body.entries.length,30);assert.equal(result.body.hasNext,true);assert.equal(result.body.page,2);
- assert.deepEqual(calls[0].args,['race','%',31,30]);assert.match(calls[0].sql,/status='published'/);
+ assert.deepEqual(calls[0].args,['race','%',31,30,['karta-dbo','booster-dbo','booster-holo-dbo']]);assert.match(calls[0].sql,/status='published'/);
 });

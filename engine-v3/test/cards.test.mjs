@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {validateCardRules,rollCardDrop,openPack,rarities,cardItemId,boosterId,holoBoosterId} from '../src/content/card-rules.mjs';
+import {keepImages} from '../public/card-form.mjs';
 
 const rules=()=>({enabled:true,dropPct:0.1,holoMultiplier:10,
  rarityWeights:{common:50,uncommon:28,rare:14,very_rare:6.5,super_rare:1.5},boosterTopWeights:{very_rare:80,super_rare:20},
@@ -44,4 +45,11 @@ test('booster: nine normal draws and a guaranteed Very Rare or Super Rare; the h
  assert.ok(low.every(c=>!c.holo));
  const holo=openPack(rules(),holoBoosterId,()=>0);
  assert.equal(holo.length,10);assert.ok(holo.every(c=>c.holo));
+});
+
+test('card images: only paths the game can show; re-import keeps an uploaded illustration', () => {
+ const withImage=image=>({...rules(),cards:rules().cards.map(c=>({...c,image}))});
+ for(const image of ['','assets/items/karta-dbo.png','assets/custom/'+'a'.repeat(64)+'.png'])validateCardRules(withImage(image));
+ for(const image of ['assets/cards/a.png','assets/items/a.svg','assets/custom/a.png','https://x/a.png'])assert.throws(()=>validateCardRules(withImage(image)),/invalid_content_definition/);
+ assert.deepEqual(keepImages([{id:'a',image:'old'},{id:'b',image:'old'}],[{id:'a'},{id:'b',image:'new'},{id:'c'}]),[{id:'a',image:'old'},{id:'b',image:'new'},{id:'c'}]);
 });

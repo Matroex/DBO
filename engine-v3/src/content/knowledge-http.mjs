@@ -1,4 +1,5 @@
 // Player-facing, read-only projection of the current published catalog.
+import {cardItemIds} from './card-rules.mjs';
 const categories=new Set(['item','race','technique','enemy']);
 const reply=(status,body)=>({status,body});
 export function projectKnowledge(row){
@@ -26,9 +27,10 @@ export function knowledgeHandler(auth,pool){
    JOIN content_revisions r ON r.id=d.revision_id AND r.status='published'
    WHERE d.kind=$1 AND jsonb_typeof(d.data->'name')='string'
    AND ($1<>'item' OR d.data->>'slot' IS DISTINCT FROM 'quest')
+   AND ($1<>'item' OR d.definition_id<>ALL($5::text[]) OR EXISTS(SELECT 1 FROM content_definitions x WHERE x.revision_id=r.id AND x.kind='combat_rules' AND x.definition_id='card_rules' AND x.data->>'enabled'='true'))
    AND ($1<>'enemy' OR d.data->>'mode' IN ('mob','boss'))
    AND strpos(lower(d.data->>'name'),lower($2))>0
-   ORDER BY lower(d.data->>'name'),d.definition_id LIMIT $3 OFFSET $4`,[kind,query,size+1,(page-1)*size]);
+   ORDER BY lower(d.data->>'name'),d.definition_id LIMIT $3 OFFSET $4`,[kind,query,size+1,(page-1)*size,cardItemIds]);
   return reply(200,{page,hasNext:rows.length>size,entries:rows.slice(0,size).map(projectKnowledge).filter(Boolean)});
  };
 }

@@ -184,7 +184,7 @@ async function openCards(c,{characterId,revisionId,item,roll}){
  if(!rules?.enabled||!rules.cards.length||item.upgrade_level!==0)throw Error('item_not_usable');
  const cards=openPack(rules,item.definition_id,roll);
  await consumeOne(c,item);
- for(const {cardId,holo} of cards)await addCards(c,characterId,cardId,holo);
+ for(const {cardId,holo} of cards)await addCards(c,characterId,cardId,holo,1,!!item.attributes?.dragonBound);
  return {rewards:[],cards:cards.map(({cardId,holo})=>{return {cardId,holo,...rules.cards.find(x=>x.id===cardId)};})};
 }
 async function openChest(c,{characterId,revisionId,item,chest}){

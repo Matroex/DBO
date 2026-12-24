@@ -4,6 +4,9 @@ CREATE TABLE character_cards (
  card_id text NOT NULL,
  normal integer NOT NULL DEFAULT 0 CHECK(normal>=0),
  holo integer NOT NULL DEFAULT 0 CHECK(holo>=0),
+ -- Kopie z przypisanych przedmiotów (część normal/holo): nie można ich wystawić na targ.
+ bound_normal integer NOT NULL DEFAULT 0 CHECK(bound_normal BETWEEN 0 AND normal),
+ bound_holo integer NOT NULL DEFAULT 0 CHECK(bound_holo BETWEEN 0 AND holo),
  PRIMARY KEY(character_id,card_id),
  -- Zdobyta karta zostaje w albumie na zawsze.
  CHECK(normal+holo>=1)

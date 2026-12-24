@@ -56,7 +56,8 @@ export function initCards({root,menuButton,api,characterId,visible}){
   const total=card.normal+card.holo,holoCost=data.dustValues[card.rarity]*data.holoMultiplier;
   $('#cardDialogView').replaceChildren(cardTile(card,{holo:card.holo>0}));
   $('#cardDialogInfo').textContent=[rarityNames[card.rarity],colorNames[card.color],card.character,card.race].filter(Boolean).join(' · ');
-  $('#cardDialogCounts').textContent='Zwykłe: '+card.normal+' · Holo: '+card.holo;
+  const bound=card.boundNormal+card.boundHolo;
+  $('#cardDialogCounts').textContent='Zwykłe: '+card.normal+' · Holo: '+card.holo+(bound?' · Przypisane (nie na targ): '+bound:'');
   const upgrade=$('#cardUpgrade');
   upgrade.textContent='Ulepsz do Holo ('+number(holoCost)+' Pyłu)';
   upgrade.disabled=busy||card.normal<1||BigInt(data.dust)<BigInt(holoCost);
@@ -68,7 +69,8 @@ export function initCards({root,menuButton,api,characterId,visible}){
   quantity.max=String(max);if(Number(quantity.value)>max||!quantity.value)quantity.value=String(Math.min(max,1));
   $('#cardDestroy').textContent='Zniszcz (+'+number(data.dustValues[card.rarity]*Number(quantity.value))+' Pyłu)';
   $('#cardDestroy').disabled=busy;
-  $('#cardList').disabled=busy||commissionBps===null;
+  const free=version.value==='holo'?card.holo-card.boundHolo:card.normal-card.boundNormal;
+  $('#cardList').disabled=busy||commissionBps===null||Number(quantity.value)>free;
   $('#cardFee').textContent=commissionBps===null?'':'Prowizja targu: '+(commissionBps/100).toLocaleString('pl-PL')+'%';
   $('#cardDialogStatus').textContent=message;
  }

@@ -160,7 +160,7 @@ Płatny w Zeni powrót na początek. Najwyższe piętro i odebrane progi zostaj�
 ## Karty DBOIdle
 
 **Wojownik**:
-Karta, która wchodzi na pole bitwy (w Duel Masters: stwór).
+Karta, która wchodzi na pole bitwy.
 
 **Album**:
 Zebrane karty postaci. Zdobyta karta zostaje w nim na zawsze w co najmniej jednej sztuce.

@@ -31,7 +31,7 @@ import {mobRewardXp,validateMobXpRules} from '../../dist/domain/mob-rewards.js';
 import {rollMiniatureLoot,rollWorldMobLoot} from '../../dist/domain/world-loot.js';
 import {rollLoot} from '../../dist/domain/loot.js';
 import {loadChestRules,rollBossChests,rollChestDrops} from '../content/chest-rules.mjs';
-import {loadCardRules,rollCardDrop} from '../content/card-rules.mjs';
+import {dropCardRules,rollCardDrop} from '../content/card-rules.mjs';
 import {loadHighTowerRules,towerChestId} from '../content/high-tower-rules.mjs';
 import {towerCatalog,similarEnemy,completeTowerFloor} from './power-tower.mjs';
 export function mergeWorldLoot(loot,items){
@@ -106,7 +106,7 @@ export async function materializeWorldLoot(c,row,drops,killAt){
 }
 async function calculateDungeonKill(c,row,kill,random){
  const buff=await killEffects(c,row,kill);
- const chests=[...rollChestDrops(await loadChestRules(c,row.revision_id),buff.premiumDrop,random),...rollCardDrop(await loadCardRules(c,row.revision_id),buff.premiumDrop,random)];
+ const chests=[...rollChestDrops(await loadChestRules(c,row.revision_id),buff.premiumDrop,random),...rollCardDrop(await dropCardRules(c,row.revision_id),buff.premiumDrop,random)];
  if(kill.enemy.dungeonCommander&&!kill.enemy.dungeonFinal)return {xp:0n,gold:0n,items:await materializeWorldLoot(c,row,chests,kill.at)};
  const p=await snapshot(c,row,kill.batch);
  const tables=await revisionDefinitions(c,row.revision_id,'loot_table',['world_dungeon','world_hidden','world_dungeon_completion','world_miniature']);
@@ -145,7 +145,7 @@ async function calculateTowerKill(c,row,kill,random){
   drops=rollWorldMobLoot(boostTables(tables.hidden?{...tables,hidden:boostKiParticle(tables.hidden,p)}:tables,p.formPool?.particleDropPct),{mapId:similar?.mapId??'',name:similar?.name??'',playerLevel:kill.playerLevel,smithBonusPct,bonuses,customRows:boostParticleRows(range?.mob.length?range.mob:similar?.drops,p.formPool?.particleDropPct),miniPct:(p.guild.hq?.miniPct??0)+buff.mini+buff.premiumDrop,hiddenPct:buff.premiumDrop},random);
  }
  applyParticleBonus(drops,sumEquipment(p.equipment,['particleDoubleChancePct']),sumEquipment(p.equipment,['particleTripleChancePct']),random);
- drops.push(...rollChestDrops(await loadChestRules(c,row.revision_id),buff.premiumDrop,random),...rollCardDrop(await loadCardRules(c,row.revision_id),buff.premiumDrop,random));
+ drops.push(...rollChestDrops(await loadChestRules(c,row.revision_id),buff.premiumDrop,random),...rollCardDrop(await dropCardRules(c,row.revision_id),buff.premiumDrop,random));
  const items=await materializeWorldLoot(c,row,drops,kill.at);
  if(towerBoss)await completeTowerFloor(c,{characterId:row.character_id,floor,level:kill.playerLevel,perLevel:rules.zenkaiPerLevel*(1+(p.formPool?.zenkaiPowerPct??0)/100),random});
  return {xp:0n,gold:0n,items};
@@ -194,7 +194,7 @@ async function calculateWorldBossKill(c,row,kill,random){
  const b=row.state.worldBoss,items=[],buff=await killEffects(c,row,kill);
  mergeWorldLoot(items,await materializeWorldLoot(c,row,rollBossLoot(b.loot,b.lootRolls,random),kill.at));
  const chests=await loadChestRules(c,row.revision_id);
- mergeWorldLoot(items,await materializeWorldLoot(c,row,[...rollChestDrops(chests,buff.premiumDrop,random),...rollBossChests(chests,b.id,random),...rollCardDrop(await loadCardRules(c,row.revision_id),buff.premiumDrop,random)],kill.at));
+ mergeWorldLoot(items,await materializeWorldLoot(c,row,[...rollChestDrops(chests,buff.premiumDrop,random),...rollBossChests(chests,b.id,random),...rollCardDrop(await dropCardRules(c,row.revision_id),buff.premiumDrop,random)],kill.at));
  mergeWorldLoot(items,[{definitionId:b.essence,qualityId:rollEssenceQuality(b.essenceChances,random),quantity:1}]);
  return {xp:0n,gold:0n,items};
 }
@@ -230,7 +230,7 @@ export async function calculateWorldKill(c,row,kill,random=Math.random){
  drops.push(...rollQuestDrops(questDrops,e,bonuses,kill.pendingLoot??[],random));
  applyParticleBonus(drops,gear('particleDoubleChancePct'),gear('particleTripleChancePct'),random);
  const chests=await loadChestRules(c,row.revision_id);
- drops.push(...rollChestDrops(chests,buff.premiumDrop,random),...rollCardDrop(await loadCardRules(c,row.revision_id),buff.premiumDrop,random));
+ drops.push(...rollChestDrops(chests,buff.premiumDrop,random),...rollCardDrop(await dropCardRules(c,row.revision_id),buff.premiumDrop,random));
  // Po wyczerpanym limicie dziennym registerBossVictory cofa całe rozliczenie, razem ze skrzynią.
  if(boss)drops.push(...rollBossChests(chests,e.id,random));
  const items=await materializeWorldLoot(c,row,drops,kill.at);

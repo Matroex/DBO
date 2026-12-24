@@ -2,6 +2,12 @@
 const rarityNames={common:'Common',uncommon:'Uncommon',rare:'Rare',very_rare:'Very Rare',super_rare:'Super Rare'};
 const colorNames={yellow:'żółty',blue:'niebieski',black:'czarny',green:'zielony',red:'czerwony'};
 
+// Import bez ilustracji nie kasuje tej, którą karta o tym samym id ma już w kreatorze.
+export function keepImages(current,imported){
+ const images=new Map(current.map(c=>[c.id,c.image]));
+ return imported.map(c=>!c.image&&images.get(c.id)?{...c,image:images.get(c.id)}:c);
+}
+
 export function cardForm(host,data,{onChange=()=>{},upload}={}){
  const el=(tag,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node;};
  const changed=()=>onChange(data);
@@ -50,7 +56,7 @@ export function cardForm(host,data,{onChange=()=>{},upload}={}){
    try{
     const cards=JSON.parse(await file.files[0].text());
     if(!Array.isArray(cards)||!cards.length||cards.some(c=>!c||typeof c.id!=='string'||typeof c.name!=='string'))throw Error('to nie jest lista kart');
-    data.cards=cards;renderList();changed();note.textContent='Wczytano '+cards.length+' kart. Kliknij „Zapisz parametry”, potem „Opublikuj”.';
+    data.cards=keepImages(data.cards,cards);renderList();changed();note.textContent='Wczytano '+cards.length+' kart. Kliknij „Zapisz parametry”, potem „Opublikuj”.';
    }catch(e){note.textContent='Błąd: '+e.message;}
   };
   host.replaceChildren(toggle,

@@ -13,7 +13,7 @@ import {grantItem,defaultBagCapacity} from '../inventory/repository.mjs';
 import {validateGroupBosses} from '../content/world-boss-rules.mjs';
 import {memoizeReads} from '../db/read-memo.mjs';
 import {loadChestRules,rollBossChests,rollChestDrops} from '../content/chest-rules.mjs';
-import {loadCardRules,rollCardDrop} from '../content/card-rules.mjs';
+import {dropCardRules,rollCardDrop} from '../content/card-rules.mjs';
 import {loadEffects,effectsAt} from '../character/dragon-shop.mjs';
 import {heroWorldAttack,enemyWorldAttack,enemyWorldTurn} from '../../dist/domain/world-attacks.js';
 import {autoBeans} from '../../dist/domain/world-effects.js';
@@ -65,7 +65,7 @@ async function reward(c,state,random){
   if(lootCount(spec.pool,r.damage,total)){
    const chests=await loadChestRules(c,spec.revisionId);
    const hidden=effectsAt(await loadEffects(c,r.character_id),Date.now()).premiumDrop;
-   items.push(...rollChestDrops(chests,hidden,random),...rollBossChests(chests,state.boss_id,random),...rollCardDrop(await loadCardRules(c,spec.revisionId),hidden,random));
+   items.push(...rollChestDrops(chests,hidden,random),...rollBossChests(chests,state.boss_id,random),...rollCardDrop(await dropCardRules(c,spec.revisionId),hidden,random));
   }
   if(items.length)await c.query(`INSERT INTO group_boss_rewards(boss_id,cycle,character_id,boss_name,revision_id,items,damage_pct)
    VALUES($1,$2,$3,$4,$5,$6::jsonb,$7) ON CONFLICT DO NOTHING`,[state.boss_id,state.cycle,r.character_id,spec.name,spec.revisionId,JSON.stringify(items),100*r.damage/total]);

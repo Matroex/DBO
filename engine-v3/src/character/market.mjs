@@ -40,7 +40,7 @@ export async function changeMarket(pool,accountId,characterId,input){
     const cards=await publishedCardRules(c);
     if(!cards?.enabled)throw Error('cards_disabled');
     if(!cards.cards.some(x=>x.id===input.cardId))throw Error('card_unavailable');
-    await takeCards(c,characterId,input.cardId,input.holo,input.quantity);
+    await takeCards(c,characterId,input.cardId,input.holo,input.quantity,{trade:true});
     const {rows:[offer]}=await c.query("INSERT INTO market_offers(seller_id,definition_id,quality_id,upgrade_level,quantity,attributes,price,commission_bps) VALUES($1,$2,'common',0,$3,$4::jsonb,$5,$6) RETURNING id",[characterId,cardItemId,input.quantity,JSON.stringify({cardId:input.cardId,holo:input.holo}),input.price,rules.commissionBps]);
     result={offerId:offer.id,status:'open',commissionBps:rules.commissionBps};
    }else{
@@ -60,7 +60,12 @@ export async function changeMarket(pool,accountId,characterId,input){
    const {rows:[def]}=await c.query("SELECT d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='item' AND d.definition_id=$1",[offer.definition_id]);
    if(!cancel&&(!sellable(offer.definition_id,def?.data,offer.quality_id)||typeof def.data.stackable!=='boolean'||!def.data.qualityIds?.includes(offer.quality_id)||(!def.data.stackable&&BigInt(offer.quantity)!==1n)))throw Error('market_invalid_item');
    // Wycofać ofertę można zawsze; kupić coś z kart tylko przy włączonym systemie.
-   if(!cancel&&cardItemIds.includes(offer.definition_id)&&!(await publishedCardRules(c))?.enabled)throw Error('cards_disabled');
+   if(!cancel&&cardItemIds.includes(offer.definition_id)){
+    const cards=await publishedCardRules(c);
+    if(!cards?.enabled)throw Error('cards_disabled');
+    // Karty usuniętej z listy nie da się kupić; wystawca może ją wycofać.
+    if(offer.attributes.cardId&&!cards.cards.some(x=>x.id===offer.attributes.cardId))throw Error('card_unavailable');
+   }
    // Karta z albumu wraca albo trafia do albumu, nie do plecaka.
    const card=offer.attributes.cardId;
    const energy=def?.data.slot==='energia-ki';

@@ -9,6 +9,7 @@ import {changeMarket} from '../src/character/market.mjs';
 import {marketView} from '../src/character/market-http.mjs';
 import {calculateWorldKill,createKillBatch} from '../src/battle/world-rewards.mjs';
 import {loadCardRules,validateCardRules,rarities} from '../src/content/card-rules.mjs';
+import {knowledgeHandler} from '../src/content/knowledge-http.mjs';
 import {publishRevision} from './helpers/publish-revision.mjs';
 
 const cards=rarities.map(rarity=>({id:'test-'+rarity.replace('_','-'),name:'Test '+rarity,kind:'warrior',color:'red',cost:1,power:1000,rarity,text:''}));
@@ -43,6 +44,9 @@ test('cards stay off until enabled; album keeps the last copy; dust, holo and ma
   const change=(input,operationId=randomUUID())=>tx(c=>changeCards(c,seller.account,seller.id,{operationId,cardId:common,...input}));
   const dust=async()=>(await view(seller)).dust;
 
+  const knowledge=async()=>(await knowledgeHandler({authenticate:async()=>({id:1})},pool)({method:'GET',url:'/api/v1/knowledge?kind=item&q=Booster',headers:{authorization:'Bearer '+'a'.repeat(43)}},'/api/v1/knowledge')).body.entries.map(e=>e.id);
+  assert.deepEqual(await knowledge(),[]);
+
   // Wyłączony system: przedmiot się nie zużywa, album i akcje są niedostępne.
   const pack=await give('booster-dbo',2,0);
   await assert.rejects(open(pack),/item_not_usable/);
@@ -50,6 +54,8 @@ test('cards stay off until enabled; album keeps the last copy; dust, holo and ma
   await assert.rejects(change({action:'holo'}),/cards_disabled/);
 
   await publishCards(pool,{enabled:true,cards});
+
+  assert.ok((await knowledge()).includes('booster-dbo'));
 
   const opened=await open(pack,2);
   assert.equal(opened.cards.length,20);
@@ -103,10 +109,38 @@ test('cards stay off until enabled; album keeps the last copy; dust, holo and ma
   assert.equal((await pool.query("SELECT balance::text AS b FROM wallets WHERE character_id=$1 AND currency_id='gold'",[buyer.id])).rows[0].b,'900');
   assert.equal((await pool.query('SELECT count(*)::int AS n FROM inventory_items WHERE character_id=$1',[buyer.id])).rows[0].n,0);
 
+  // Karty z przypisanego Boostera zostają przypisane: nie na targ, także po ulepszeniu do Holo.
+  await pool.query('DELETE FROM character_cards WHERE character_id=$1',[seller.id]);
+  const boundPack=await give('booster-dbo',1,1);
+  await pool.query(`UPDATE inventory_items SET attributes='{"dragonBound":true}' WHERE id=$1`,[boundPack]);
+  await open(boundPack);
+  const mine=(await view(seller)).cards.filter(x=>x.normal);
+  assert.equal(mine.reduce((n,x)=>n+x.boundNormal,0),10);
+  await pool.query('DELETE FROM character_cards WHERE character_id=$1',[seller.id]);
+  await pool.query('INSERT INTO character_cards(character_id,card_id,normal,bound_normal) VALUES($1,$2,2,2)',[seller.id,common]);
+  await assert.rejects(list(false),/card_unavailable/);
+  await pool.query("UPDATE wallets SET balance=50 WHERE character_id=$1 AND currency_id='card_dust'",[seller.id]);
+  await change({action:'holo'});
+  assert.deepEqual([(await card(seller)).boundNormal,(await card(seller)).boundHolo],[1,1]);
+  await assert.rejects(list(true),/card_unavailable/);
+  await assert.rejects(list(false),/card_unavailable/);
+  await change({action:'destroy',holo:true,quantity:1});
+  assert.equal((await card(seller)).boundHolo,0);
+  await pool.query('UPDATE character_cards SET normal=2,bound_normal=0 WHERE character_id=$1 AND card_id=$2',[seller.id,common]);
+
+  // Karta usunięta z listy: oferty nie da się kupić, wycofać można.
+  const gone=(await list(false)).offerId;
+  await publishCards(pool,{cards:cards.map(x=>x.id===common?{...x,id:'test-common-new'}:x)});
+  await assert.rejects(changeMarket(pool,buyer.account,buyer.id,{action:'buy',operationId:randomUUID(),offerId:gone}),/card_unavailable/);
+  assert.equal((await changeMarket(pool,seller.account,seller.id,{action:'cancel',operationId:randomUUID(),offerId:gone})).status,'cancelled');
+  await publishCards(pool,{cards});
+
   // Po wyłączeniu oferty z kartami znikają z targu i nie da się ich kupić, a wystawca może je wycofać.
   await pool.query('UPDATE character_cards SET normal=normal+1 WHERE character_id=$1',[seller.id]);
   const second=(await list(false)).offerId;
   await publishCards(pool,{enabled:false});
+  // Walka przypięta do rewizji z włączonym systemem też przestaje dawać karty.
+  assert.ok(!(await kill(()=>0)).items.some(i=>i.definitionId==='karta-dbo'));
   assert.ok(!(await marketView(pool,buyer.account,buyer.id)).offers.some(o=>o.id===second));
   await assert.rejects(changeMarket(pool,buyer.account,buyer.id,{action:'buy',operationId:randomUUID(),offerId:second}),/cards_disabled/);
   await assert.rejects(list(false),/cards_disabled/);
