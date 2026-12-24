@@ -56,19 +56,28 @@ async function engineFrom(url){
  const [duel,world]=await Promise.all([load('duel'),load('world-battle')]);
  return {simulateDuel:duel.simulateDuel,advanceWorldBattle:world.advanceWorldBattle};
 }
-// Propozycje nowych zasad, tylko w kopii „po zmianie”. fatigue: od rundy `from` obrażenia ciosów rosną o `pct`% co rundę.
-// turnCurve: wszystkie obrażenia S w jednej turze działają jak S×L/(S+L), L = turnCurve × maks. HP ofiary, więc zbliżają się do L, ale go nie osiągają.
-export async function loadEngines(k=K,{fatigue,turnCurve}={}){
+// Propozycje nowych zasad, tylko w kopii „po zmianie”. fatigue: od rundy `from` obrażenia ciosów rosną o `pct`% co rundę
+// albo (geo) mnożą się co rundę przez `geo`. turnCurve: wszystkie obrażenia S w jednej turze działają jak S×L/(S+L),
+// L = turnCurve × maks. HP ofiary; capGrowth powiększa L od rundy `from`. noHealFrom: od tej rundy nie ma leczenia HP.
+// drain: po każdej rundzie od `from` obie strony naraz tracą `pct`% maks. HP, co rundę dwa razy więcej; kto wtedy ma więcej, wygrywa (przy równym: rzut monetą).
+export async function loadEngines(k=K,{fatigue,turnCurve,capGrowth,noHealFrom,drain}={}){
  const dir=await mkdtemp(join(tmpdir(),'dbo-balance-'));
  await writeFile(join(dir,'package.json'),'{"type":"module"}');
+ const since=from=>'Math.max(0, round - '+Number(from-1)+')';
+ // Ustawiane na początku każdej tury obu postaciom.
+ let reset=turnCurve?' a.turnDamage = d.turnDamage = 0;':'';
+ if(capGrowth)reset+=' a.capMult = d.capMult = 1 + '+Number(capGrowth.pct/100)+' * '+since(capGrowth.from)+';';
+ if(noHealFrom)reset+=' a.healMult = d.healMult = round < '+Number(noHealFrom)+' ? 1 : 0;';
  for(const name of await readdir(fileURLToPath(dist))){
   let code=await readFile(new URL(name,dist),'utf8');
   const mine=patches.filter(p=>p[0]===name);
-  if(turnCurve&&name==='turn.js')mine.push(
-   // Licznik obrażeń tury zeruje się na początku każdej tury.
-   [name,'lastTechniqueRound: { ...target.lastTechniqueRound } };','lastTechniqueRound: { ...target.lastTechniqueRound } };\n    a.turnDamage = d.turnDamage = 0;'],
-   [name,'damage = Math.min(f.hp, damage);','{ const limit = '+Number(turnCurve)+' * (f.maxHp ?? f.hp), soft = x => x * limit / (x + limit || 1), before = f.turnDamage ?? 0; f.turnDamage = before + damage; damage = soft(f.turnDamage) - soft(before); }\n    damage = Math.min(f.hp, damage);']);
-  if(fatigue&&name==='turn.js')mine.push([name,'hurt(d, result.damage *','hurt(d, result.damage * (1 + '+Number(fatigue.pct/100)+' * Math.max(0, round - '+Number(fatigue.from-1)+')) *']);
+  if(drain&&name==='duel.js')mine.push([name,'for (const side of order) {','if (round > '+Number(drain.from)+') { const lost = '+Number(drain.pct/100)+' * Math.pow(2, round - 1 - '+Number(drain.from)+'), x = p.hp / p.maxHp - lost, y = e.hp / e.maxHp - lost;\n if (x <= 0 || y <= 0) return finish(x > y || x === y && random() < .5 ? \'win\' : \'loss\', round - 1);\n p.hp = x * p.maxHp; e.hp = y * e.maxHp; }\n for (const side of order) {']);
+  if(name==='turn.js'){
+   if(reset)mine.push([name,'lastTechniqueRound: { ...target.lastTechniqueRound } };','lastTechniqueRound: { ...target.lastTechniqueRound } };\n   '+reset]);
+   if(turnCurve)mine.push([name,'damage = Math.min(f.hp, damage);','{ const limit = '+Number(turnCurve)+' * (f.capMult ?? 1) * (f.maxHp ?? f.hp), soft = x => x * limit / (x + limit || 1), before = f.turnDamage ?? 0; f.turnDamage = before + damage; damage = soft(f.turnDamage) - soft(before); }\n    damage = Math.min(f.hp, damage);']);
+   if(noHealFrom)mine.push([name,'Math.min(amount, ((key','Math.min(amount * (key === \'hp\' ? a.healMult ?? 1 : 1), ((key']);
+   if(fatigue)mine.push([name,'hurt(d, result.damage *','hurt(d, result.damage * '+(fatigue.geo?'Math.pow('+Number(fatigue.geo)+', '+since(fatigue.from)+')':'(1 + '+Number(fatigue.pct/100)+' * '+since(fatigue.from)+')')+' *']);
+  }
   for(const [,from,to] of mine){
    if(code.split(from).length!==2)throw Error('Krzywa nie pasuje do dist/domain/'+name+': '+from);
    code=code.replace(from,()=>to);
@@ -250,7 +259,11 @@ export function duel(engine,pair,seed,{maxRounds=rule('duel').maxRounds,hit,tech
   if(turn.vitals[victim].hp<=0&&previous[victim].hp>=result.start[victim].hp*.999)oneShot=turn.side;
   previous=turn.vitals;
  }
- return {outcome:result.outcome,rounds:result.rounds,oneShot};
+ // Czy rozstrzygniętą walkę wygrała strona ruszająca się jako pierwsza.
+ const firstWon=result.outcome==='draw'?null:(result.outcome==='win'?'player':'enemy')===result.log[0]?.side;
+ // Rozstrzygnięta, choć po ostatnim ruchu obie strony żyją: zdecydowała utrata życia na koniec rundy.
+ const end=result.log.at(-1)?.vitals,drained=result.outcome!=='draw'&&!!end&&end.player.hp>0&&end.enemy.hp>0;
+ return {outcome:result.outcome,rounds:result.rounds,oneShot,firstWon,drained};
 }
 
 // Walka z mobem albo bossem na mapie: stan jak w buildWorldStart, liczenie prawdziwym advanceWorldBattle.
@@ -292,34 +305,36 @@ export const fighterList=async(level,options)=>{
  for(const buildId of Object.keys(builds))for(const race of Object.keys(races))out.push(await loadFighter(buildId,race,level,options));
  return out;
 };
-const tally=()=>({fights:0,wins:0,losses:0,draws:0,rounds:0,oneShots:0,short:0});
-function count(t,outcome,rounds,oneShot){
+const tally=()=>({fights:0,wins:0,losses:0,draws:0,rounds:0,oneShots:0,short:0,first:0,drained:0});
+function count(t,{rounds,oneShot,firstWon,drained},outcome){
+ if(firstWon)t.first++;if(drained)t.drained++;
  t.fights++;t[outcome==='win'?'wins':outcome==='loss'?'losses':'draws']++;t.rounds+=rounds;
  if(oneShot)t.oneShots++;if(rounds<5)t.short++;
 }
 const flip={win:'loss',loss:'win',draw:'draw'};
 // Każdy z każdym (wszystkie buildy × rasy, obie kolejności), `seeds` powtórzeń z ustalonym ziarnem.
 export function pvpMatrix(engine,fighters,{seeds=20,after=false,k=K,tune}={}){
- const total=tally(),byBuild={},byRace={},versus={};
+ const total=tally(),byBuild={},byRace={},versus={},pairs={};
  for(const a of fighters)for(const b of fighters){
   const pair=duelPair(a,b,{after,k,tune});
   for(let seed=0;seed<seeds;seed++){
    const r=duel(engine,pair,hash(a.id+'|'+b.id)+seed,tune);
-   count(total,r.outcome,r.rounds,r.oneShot);
+   count(total,r,r.outcome);
    for(const [x,y,outcome] of [[a,b,r.outcome],[b,a,flip[r.outcome]]]){
-    count(byBuild[x.buildId]??=tally(),outcome,r.rounds,r.oneShot);
-    count(byRace[x.race]??=tally(),outcome,r.rounds,r.oneShot);
-    count((versus[x.buildId]??={})[y.buildId]??=tally(),outcome,r.rounds,r.oneShot);
+    count(byBuild[x.buildId]??=tally(),r,outcome);
+    count(byRace[x.race]??=tally(),r,outcome);
+    count((versus[x.buildId]??={})[y.buildId]??=tally(),r,outcome);
+    count((pairs[x.id]??={})[y.id]??=tally(),r,outcome);
    }
   }
  }
- return {total,byBuild,byRace,versus};
+ return {total,byBuild,byRace,versus,pairs};
 }
 export async function pveTable(engine,fighters,enemies,{seeds=5,after=false,k=K}={}){
  const out={};
  for(const enemyId of enemies)for(const f of fighters){
   const t=(out[enemyId]??={})[f.buildId]??=tally();
-  for(let seed=0;seed<seeds;seed++){const r=await worldFight(engine,f,enemyId,hash(f.id+enemyId)+seed,{after,k});count(t,r.outcome,r.moves,r.oneShot);}
+  for(let seed=0;seed<seeds;seed++){const r=await worldFight(engine,f,enemyId,hash(f.id+enemyId)+seed,{after,k});count(t,{rounds:r.moves,oneShot:r.oneShot},r.outcome);}
  }
  return out;
 }
