@@ -28,8 +28,16 @@ test('power tower: offline climb, Zenkai once per floor, reset, rewards and loot
   const before=await vitals();
   await assert.rejects(tower.view(other,id),/not_found/);
   await assert.rejects(tower.start(other,id),/not_found/);
+  // Wysoka Wieża (auto i ręczna) ma tę samą blokadę co mapa: trening i rozwój duchowy, potem trwająca walka (niżej).
+  const dungeons=['mountainlake:dungeon','mountainlake:dungeon-manual'];
+  for(const kind of ['body','spirit']){
+   await pool.query("INSERT INTO training_jobs(character_id,revision_id,kind,status,starts_at,ends_at,parameters) VALUES($1,$2,$3,'active',now(),now()+interval '1 hour','{}')",[id,published,kind]);
+   for(const dungeon of dungeons)await assert.rejects(world.start(owner,id,dungeon),/activity_busy/);
+   await pool.query('DELETE FROM training_jobs WHERE character_id=$1',[id]);
+  }
   let view=await tower.start(owner,id);
   const battleId=view.battle.id;
+  for(const dungeon of dungeons)await assert.rejects(world.start(owner,id,dungeon),/world_battle_busy/);
   await assert.rejects(tower.start(owner,id),/world_battle_busy/);
   await assert.rejects(tower.reset(owner,id),/tower_running/);
   await assert.rejects(world.start(owner,id,'forest:mob:0'),/world_battle_busy/);

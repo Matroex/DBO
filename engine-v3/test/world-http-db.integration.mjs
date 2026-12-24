@@ -90,7 +90,7 @@ test('both modes of High Tower share one daily entry and grant a single chest on
   await pool.query('UPDATE character_stats SET value=100000 WHERE character_id=$1',[id]);
   const starts=await Promise.all([start(),start()]);
   assert.deepEqual(starts.map(x=>x.status).sort(),[200,409]);
-  assert.equal(starts.find(x=>x.status===409).error,'dungeon_daily_limit');
+  assert.equal(starts.find(x=>x.status===409).error,'world_battle_busy');
   const battle=starts.find(x=>x.status===200).battle;
   assert.deepEqual(battle.dungeon,{floor:1,wave:1,waves:4,floors:5});
   const {rows:[row]}=await pool.query('SELECT state FROM active_world_battles WHERE id=$1',[battle.id]);
@@ -123,15 +123,16 @@ test('both modes of High Tower share one daily entry and grant a single chest on
   assert.equal(manualStarted.status,200);
   let manual=manualStarted.battle;
   assert.equal(manual.manualTower.floor,1);
-  assert.equal((await start()).error,'dungeon_daily_limit');
+  assert.equal((await start()).error,'world_battle_busy');
   const tick=(expectedTick,inputs)=>request(root+'/world-battle/dungeon-step',{battleId:manual.id,expectedTick,inputs});
-  assert.equal((await tick(5,[1])).error,'dungeon_tick_conflict');
-  assert.equal((await tick(0,[256])).status,400);
-  assert.equal((await request(root+'/world-battle/dungeon-step',{battleId:manual.id,expectedTick:0,inputs:[0],loadout:{techniques:['cudza_technika',null,null,null],form:null}})).status,400);
+  // Cofnięty czas przed pierwszym krokiem: tuż po starcie serwer odrzuciłby krok jako dungeon_tick_conflict.
   const result=await pool.query("SELECT state FROM active_world_battles WHERE id=$1",[manual.id]);
   const manualState=result.rows[0].state;
   manualState.started-=480000;manualState.processedThrough-=480000;
   await pool.query('UPDATE active_world_battles SET state=$2::jsonb WHERE id=$1',[manual.id,JSON.stringify(manualState)]);
+  assert.equal((await tick(5,[1])).error,'dungeon_tick_conflict');
+  assert.equal((await tick(0,[256])).status,400);
+  assert.equal((await request(root+'/world-battle/dungeon-step',{battleId:manual.id,expectedTick:0,inputs:[0],loadout:{techniques:['cudza_technika',null,null,null],form:null}})).status,400);
   for(let attempt=0;attempt<180&&manual.status==='running';attempt++){
    // Dwa równoległe kroki z tego samego ticku: serwer przyjmuje jeden.
    const pair=await Promise.all([1,2].map(()=>tick(manual.manualTower.tick,Array(40).fill(3))));

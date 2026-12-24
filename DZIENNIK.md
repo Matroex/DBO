@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-24 — Claude — [50] Blokada walki i cień przy teleporcie gildii
+- Gałąź i commit: claude/50-blokady-walki-cien-6443c0 (z Enginev3), commit z tym wpisem
+- Zrobione: wspólna blokada `assertFreeToFight` (trening, rozwój duchowy, lot, trwająca walka) w `world-repository.mjs`; doszedł do niej atakujący w PvP na mapie (obie Wysokie Wieże już przez nią szły, doszedł test). Teleport gildii wysyła i odwołuje trenujących; walczący zostawia na planecie cień, który po końcu walki zamienia się w postać (trigger z migracji 211).
+- Pliki: engine-v3/{migrations/211_planet_shadow.sql,src/battle/{world-repository,pvp-map}.mjs,src/character/guild-planets.mjs,public/play.mjs}, testy {guild-planets,pvp-war,power-tower}-db
+- Sprawdzone: npm test, test/{guild-planets,pvp-war,power-tower}-db.integration.mjs, wysłanie cienia i wejście po walce w przeglądarce na jednorazowej bazie (walkę wstawioną i kończoną SQL-em).
+- Zostało / uwagi: postać fizycznie stojąca na planecie i walcząca (Wieża Mocy) po „Odwołaj” wraca od razu na miejsce wysłania (inaczej utknęłaby na planecie bez obecności).
+
 ## 2026-12-24 — Claude — [46a] Scalenie i dwa zdania w raporcie
 - Gałąź i commit: claude/46a-remisy (PR 45)
 - Zrobione: scalony Enginev3, doprecyzowany zakres nowych zasad i walki z potworami.
