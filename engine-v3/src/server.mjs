@@ -5,6 +5,7 @@ import {worldPresenceHandler} from './battle/world-presence.mjs';
 import {advanceWorldBosses,worldBossHandler} from './battle/world-boss.mjs';
 import {groupBossHandler,groupBossesOnMaps,startGroupBossWorker} from './battle/group-boss.mjs';
 import {tickKiEnergy} from './inventory/ki-energy.mjs';
+import {publishedCardRules} from './content/card-rules.mjs';
 import {sessionHash} from './auth/credentials.mjs';
 import {onlineWorldReady,readRuntimeOptions,requestClientIp} from './online-runtime.mjs';
 import {readActiveWorldPublication} from './battle/world-published-catalog.mjs';
@@ -346,6 +347,12 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
  // Caddy trzyma połączenia do silnika otwarte; domyślne 5 s po stronie Node zamykało je w trakcie użycia (zerwania, ponowne łączenie).
  // Czas energii KI ubywa tylko przy grze: każde zapytanie o własną postać to sygnał, liczony najwyżej co 30 s.
  const kiTicks=new Map();
+ // Spis i ilustracje kart zdradzają listę kart, więc przy wyłączonym systemie ich nie ma. Stan czytamy najwyżej co 5 s.
+ let cardArt={at:-Infinity,on:false};
+ const cardsOn=async()=>{
+  if(Date.now()-cardArt.at>=5000)cardArt={at:Date.now(),on:await publishedCardRules(pool).then(r=>r?.enabled===true,()=>false)};
+  return cardArt.on;
+ };
  const tickKi=async(req,path)=>{
   const characterId=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?:\/|$)/i.exec(path)?.[1];
   const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
@@ -438,7 +445,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
      'ui/profile-gold-silhouette.webp',
      'ui/realm-valley.webp'
     ]);
-    if((worldAdapters&&/^(?:world\/|ui\/map-editor\/)[A-Za-z0-9_./-]+\.(png|webp|jpe?g|gif)$/i.test(relative)&&relative.split('/').every(p=>/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/.test(p)))||allowed.has(relative)||/^forms\/body-[a-z0-9]+\.png$/.test(relative)||/^cards\/(?:[a-z0-9-]+\.webp|manifest\.json)$/.test(relative)||/^ui\/moby\/[a-z0-9-]+\.webp$/.test(relative)||/^techniques\/[a-z0-9][a-z0-9_.-]*_[1-5]\.png$/.test(relative)||/^skills\/(medytacja|trening|ogluszenie|kowalstwo|mistrz|ki|kowalstwo2|postawa|bron|uderzenie|wszystko|pogromca|krwawe)\.png$/.test(relative)||/^items\/[A-Za-z0-9_.-]+\.(png|webp|jpe?g|gif)$/i.test(relative)){
+    if((worldAdapters&&/^(?:world\/|ui\/map-editor\/)[A-Za-z0-9_./-]+\.(png|webp|jpe?g|gif)$/i.test(relative)&&relative.split('/').every(p=>/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/.test(p)))||allowed.has(relative)||/^forms\/body-[a-z0-9]+\.png$/.test(relative)||(/^cards\/(?:[a-z0-9-]+\.webp|manifest\.json)$/.test(relative)&&await cardsOn())||/^ui\/moby\/[a-z0-9-]+\.webp$/.test(relative)||/^techniques\/[a-z0-9][a-z0-9_.-]*_[1-5]\.png$/.test(relative)||/^skills\/(medytacja|trening|ogluszenie|kowalstwo|mistrz|ki|kowalstwo2|postawa|bron|uderzenie|wszystko|pogromca|krwawe)\.png$/.test(relative)||/^items\/[A-Za-z0-9_.-]+\.(png|webp|jpe?g|gif)$/i.test(relative)){
      try{
       const root=await realpath(fileURLToPath(new URL('../../assets/',import.meta.url)));
       const target=await realpath(resolve(root,relative));if(!target.startsWith(root+sep))throw Error('outside assets');
@@ -451,7 +458,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
     const relative=path.slice('/world-editor-art/'.length);
     const types={'.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.jpeg':'image/jpeg','.gif':'image/gif'};
     const type=types[extname(relative).toLowerCase()];
-    if(type&&relative.split('/').every(p=>/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/.test(p))){
+    if(type&&!/^cards\//i.test(relative)&&relative.split('/').every(p=>/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/.test(p))){
      try{
       const root=await realpath(fileURLToPath(new URL('../../assets/',import.meta.url)));
       const target=await realpath(resolve(root,relative));

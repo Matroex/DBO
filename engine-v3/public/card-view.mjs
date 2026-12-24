@@ -47,7 +47,9 @@ export function abilityList(card){
 function fit(node){
  new ResizeObserver(()=>{
   node.style.fontSize='';
-  for(let size=3.4;size>2&&node.scrollHeight>node.clientHeight;)node.style.fontSize=(size-=.2)+'cqw';
+  // Nie schodzimy poniżej 7 px; reszta opisu jest w liście pod powiększoną kartą.
+  const width=node.parentElement.clientWidth;
+  for(let size=3.4;(size-.2)*width>=700&&node.scrollHeight>node.clientHeight;)node.style.fontSize=(size-=.2)+'cqw';
  }).observe(node);
 }
 // Stół przekazuje samą definicję, więc Holo czytamy też z niej (w albumie `holo` to liczba sztuk).

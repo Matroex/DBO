@@ -7,7 +7,7 @@ Ramki (ramka-*.png), tło albumu i tło stołu bierze domyślnie z docs/karty/gr
 Nazwa pliku to identyfikator karty. Super Rare: ID-tlo.png i ID-postac.png, a położenie
 warstw z tabeli „Nakładanie warstw Super Rare” w LISTA.md. Wymaga Pillow.
 """
-import json, re, sys, tempfile
+import json, os, re, sys, tempfile
 from pathlib import Path
 from PIL import Image
 
@@ -28,11 +28,14 @@ def layers(text):
 
 
 def save(src, dst, width):
-    if dst.exists() and dst.stat().st_mtime >= int(src.stat().st_mtime):
+    # webp dostaje datę źródła, więc każda podmiana (też na starszy plik) jest widoczna.
+    stamp = src.stat().st_mtime_ns
+    if dst.exists() and dst.stat().st_mtime_ns == stamp:
         return
     image = Image.open(src)
     image.thumbnail((width, width * 2), Image.LANCZOS)
     image.save(dst, 'WEBP', quality=82)
+    os.utime(dst, ns=(stamp, stamp))
 
 
 def build(source, target, frames=None):
@@ -54,7 +57,7 @@ def build(source, target, frames=None):
             if card + '-postac' not in files or card not in figures:
                 print('POMINIĘTO', card, '- brak warstwy -postac albo wiersza w tabeli warstw', file=sys.stderr)
                 continue
-            manifest[card] = {'v': max(convert(stem), convert(card + '-postac')), 'figure': figures[card]}
+            manifest[card] = {'v': convert(stem) + convert(card + '-postac'), 'figure': figures[card]}
         else:
             manifest[stem] = {'v': convert(stem)}
     if frames and frames.is_dir():
@@ -82,6 +85,10 @@ def selftest():
         assert set(manifest) == {'a', 'b'}, manifest
         assert manifest['b']['figure'] == [0.0, 50.0, 50.0, 50.0], manifest
         assert Image.open(target / 'a.webp').size == (600, 450)
+        Image.new('RGBA', (600, 600)).save(source / 'a.png')
+        os.utime(source / 'a.png', (1000, 1000))
+        assert build(source, target)['a']['v'] == 1000
+        assert Image.open(target / 'a.webp').size == (600, 600)
     print('ok')
 
 
