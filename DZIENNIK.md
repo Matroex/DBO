@@ -11,10 +11,10 @@ Wspólny plik dla obu asystentów pracujących nad tym repozytorium.
 
 ## 2026-12-24 — Claude — [57g] ilustracje kart i efekt Holo
 - Gałąź i commit: claude/57g-karty-ilustracje-holo-cfb624 (commit „[57g] …”)
-- Zrobione: ilustracje z folderu poza gitem (`engine-v3/tools/card-art.py` → `assets/cards/`), Super Rare warstwami, nowy wygląd Holo (tęcza, iskry, żywe kolory, reakcja na wskaźnik); na stole Holo widać wg posiadacza karty (serwer)
-- Kolejne grafiki: `python engine-v3/tools/card-art.py <folder z PNG i LISTA.md>`, potem na serwer skopiować `assets/cards/`
+- Zrobione: karta według wzoru na kolorowych ramkach (zwykłych i ewolucji, format 3/4), tło albumu; ramki i tła tym samym skryptem spoza gita (domyślnie z `docs/karty/grafiki`); tło stołu dla [57f]: `/engine-art/cards/pole-bitwy.webp`; ilustracje z folderu poza gitem (`engine-v3/tools/card-art.py` → `assets/cards/`), Super Rare warstwami, nowy wygląd Holo (tęcza, iskry, żywe kolory, reakcja na wskaźnik); na stole Holo widać wg posiadacza karty (serwer)
+- Kolejne grafiki: `python engine-v3/tools/card-art.py <folder z PNG i LISTA.md> [folder wyjściowy] [folder z ramkami]`, potem na serwer skopiować `assets/cards/`
 - Sprawdzone: npm test, test bazy card-play; przeglądarka: komputer i 375×812 (album, powiększenie, edytor talii, stół, ograniczony ruch)
-- Zostało / uwagi: wygląd Holo czeka na akceptację użytkownika; płynność nie sprawdzona na prawdziwym telefonie; test `cards-db` bywa niestabilny (losowania); ramki PNG z docs/karty nadal nieużyte
+- Zostało / uwagi: wygląd Holo czeka na akceptację użytkownika; płynność nie sprawdzona na prawdziwym telefonie; test `cards-db` bywa niestabilny (losowania); niebieska, czarna i zielona ramka ewolucji są w małej rozdzielczości (podmiana pliku wystarczy); siła jest w lewym dolnym rogu (wzór jej nie pokazuje)
 
 ## 2026-12-24 — Claude — [51] ograniczenia Wieży Mocy
 - Gałąź i commit: claude/51-wieza-mocy-limit-65f408 (commit „[51] …”)

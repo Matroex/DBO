@@ -21,50 +21,51 @@
 .cards-book{display:flex;gap:0}
 .cards-page{flex:1;min-width:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-content:start;gap:10px}
 /* Otwarta księga: tymczasowa do czasu tła z [57d]. */
-.cards-book.is-album{padding:10px;border:3px solid #6b4a24;border-radius:14px;background:#4a3018;box-shadow:inset 0 0 0 2px #b08c52}
-.is-album .cards-page{padding:12px;background:linear-gradient(90deg,#d9c296,#efe0bd 12%,#f3e6c6 70%,#d5bd8e);border-radius:8px 3px 3px 8px;min-height:420px}
-.is-album .cards-page+.cards-page{background:linear-gradient(270deg,#d9c296,#efe0bd 12%,#f3e6c6 70%,#d5bd8e);border-radius:3px 8px 8px 3px;border-left:2px solid #8d6d3f}
+.cards-book.is-album{padding:5% 7%;border-radius:14px;background:url(/engine-art/cards/album-ksiega.webp) center/100% 100%,#d9c296}
+.is-album .cards-page{padding:12px;min-height:420px}
+.is-album .cards-page+.cards-page{margin-left:3%}
 .is-editing .cards-page{grid-template-columns:repeat(5,minmax(0,1fr))}
 .cards-page figure{margin:0;text-align:center}
 .cards-page figcaption{margin-top:3px;font:700 12px system-ui;color:#c9d6e2}
 .is-album figcaption{color:#3b2a14}
-.cards-page .dbo-card{padding:4px;border-width:3px;font-size:10px}
-.cards-page .dbo-card-text{display:none}
-.cards-page .dbo-card-cost{min-width:18px;line-height:18px}
+.cards-page .dbo-card .dbo-card-text{display:none}
 .cards-page .dbo-card[aria-disabled=true]{opacity:.55;cursor:default}
 .cards-page .dbo-card.is-locked{opacity:.6}
-.dbo-card{--edge:#888;position:relative;display:flex;flex-direction:column;gap:3px;width:100%;max-width:190px;aspect-ratio:5/7;margin:0 auto;padding:6px;border:4px solid var(--edge);border-radius:10px;background:#0d1c2c;color:#eef5fb;font:12px system-ui;text-align:center;overflow:hidden}
+/* Karta według wzoru: pola ułożone w procentach makiety 864×1152, ramka (spoza gita) rozciągana na całą kartę. Bez pliku ramki zostaje sam kolor. */
+.dbo-card{--edge:#888;position:relative;display:block;width:100%;max-width:190px;aspect-ratio:3/4;margin:0 auto;padding:0;border:0;border-radius:5%/3.75%;container-type:inline-size;background:var(--frame,none) center/100% 100%,var(--edge);color:#16121a;font:12px system-ui;text-align:center;overflow:hidden}
 button.dbo-card{cursor:pointer;min-height:0}
 button.dbo-card:is(:hover,:focus-visible){box-shadow:0 0 0 3px #ffd085}
-.dbo-card-yellow{--edge:#e2b93b}.dbo-card-blue{--edge:#3f86d6}.dbo-card-black{--edge:#6d6a7c}.dbo-card-green{--edge:#3f9d5a}.dbo-card-red{--edge:#c4483c}
-.dbo-card-cost{position:absolute;top:2px;left:2px;min-width:22px;border-radius:50%;background:var(--edge);color:#10202e;font-weight:800;line-height:22px}
-.dbo-card-name{min-height:30px;padding:0 0 0 20px;font-weight:700;line-height:1.2;overflow-wrap:anywhere}
-.dbo-card-art{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;border-radius:6px;background:radial-gradient(circle,#ffffff22,#00000055);overflow:hidden}
+.dbo-card-yellow{--edge:#e2b93b;--frame:url(/engine-art/cards/ramka-zolta.webp)}.dbo-card-yellow.is-evo{--frame:url(/engine-art/cards/ramka-ewolucja-zolta.webp)}
+.dbo-card-blue{--edge:#3f86d6;--frame:url(/engine-art/cards/ramka-niebieska.webp)}.dbo-card-blue.is-evo{--frame:url(/engine-art/cards/ramka-ewolucja-niebieska.webp)}
+.dbo-card-black{--edge:#6d6a7c;--frame:url(/engine-art/cards/ramka-czarna.webp)}.dbo-card-black.is-evo{--frame:url(/engine-art/cards/ramka-ewolucja-czarna.webp)}
+.dbo-card-green{--edge:#3f9d5a;--frame:url(/engine-art/cards/ramka-zielona.webp)}.dbo-card-green.is-evo{--frame:url(/engine-art/cards/ramka-ewolucja-zielona.webp)}
+.dbo-card-red{--edge:#c4483c;--frame:url(/engine-art/cards/ramka-czerwona.webp)}.dbo-card-red.is-evo{--frame:url(/engine-art/cards/ramka-ewolucja-czerwona.webp)}
+.dbo-card>span{position:absolute;display:flex;align-items:center;justify-content:center;box-sizing:border-box;line-height:1.05}
+.dbo-card .dbo-card-cost{left:7%;top:4.5%;width:11%;height:8.5%;color:#fff;font-weight:800;font-size:max(11px,8cqw)}
+.dbo-card .dbo-card-name{left:20%;right:8%;top:3.4%;height:10.7%;line-height:1;overflow:hidden;font-weight:800;font-size:max(8px,4.6cqw);text-transform:uppercase;overflow-wrap:anywhere}
+.dbo-card .dbo-card-name.is-long{font-size:max(6px,3.7cqw)}
+@container (max-width:100px){.dbo-card .dbo-card-name{font-size:6px}}
+.dbo-card .dbo-card-art{left:14.6%;top:14.1%;width:80.7%;height:48.7%;overflow:hidden;background:radial-gradient(circle,#2b3a4d,#0d1c2c)}
+.dbo-card.is-evo .dbo-card-art{left:15.4%;top:14.9%;width:77.7%;height:46.9%}
 .dbo-card-art img{width:100%;height:100%;object-fit:cover}
-.dbo-card-placeholder{font:700 34px Georgia,serif;color:var(--edge)}
-.dbo-card-text{font-size:10px;line-height:1.25;max-height:38px;overflow:hidden;color:#c9d6e2}
-.dbo-card-foot{display:flex;justify-content:center;gap:5px;font-weight:700}
-/* Ramka ewolucji: podwójny brzeg, narożnik kosztu, pasek z napisem i duża siła po lewej (tymczasowa, [57d]). */
-.dbo-card.is-evo{border-style:double;border-width:6px;background:linear-gradient(160deg,#2a2140,#0d1c2c 45%)}
-.is-evo .dbo-card-cost{min-width:28px;line-height:28px;border-radius:0;background:linear-gradient(135deg,#ffe6a8,var(--edge) 70%);clip-path:polygon(50% 0,65% 30%,100% 30%,75% 55%,85% 100%,50% 75%,15% 100%,25% 55%,0 30%,35% 30%)}
-.dbo-card-evo{flex:none;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:1px 3px;border-radius:4px;background:linear-gradient(90deg,transparent,var(--edge),transparent);color:#fff;font-size:.82em;font-weight:800;text-shadow:0 1px 2px #000}
-.is-evo .dbo-card-foot{justify-content:space-between;align-items:flex-end}
-.is-evo .dbo-card-power{font:800 1.5em Georgia,serif;color:#ffe0a3}
+/* Super Rare: postać leży na ramce i wychodzi poza okno, napisy są nad nią. */
+.dbo-card img.dbo-card-figure{position:absolute;object-fit:contain;object-position:bottom;z-index:1;pointer-events:none}
+.dbo-card-placeholder{font:700 max(24px,22cqw) Georgia,serif;color:var(--edge)}
+.dbo-card .dbo-card-type{left:13%;top:63.8%;min-width:30%;max-width:70%;height:3%;justify-content:flex-start;padding:0 1.5%;overflow:hidden;background:var(--edge);border-radius:2cqw;white-space:nowrap;font-weight:700;font-size:max(5px,2.9cqw);z-index:4}
+.dbo-card .dbo-card-text{left:15%;right:13%;top:69.5%;height:17%;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:.6cqw;overflow:hidden;text-align:left;font-weight:700;font-size:max(7px,3.4cqw);text-transform:uppercase;z-index:4}
+.dbo-card .dbo-card-mana{left:44.3%;top:87.8%;width:11%;height:8.4%;color:#fff;font-weight:800;font-size:max(9px,6cqw);transform:rotate(180deg);z-index:4}
+.dbo-card .dbo-card-foot{left:0;right:0;top:87.5%;height:8.5%;justify-content:space-between;padding:0 9% 0 11%;color:#fff;font-weight:800;text-shadow:0 1px 2px #000,0 0 3px #000;z-index:4}
+.dbo-card-power{font:800 max(9px,7cqw) Georgia,serif}
+.dbo-card-rarity{font-size:max(8px,5cqw)}
+.dbo-card :is(.dbo-card-cost,.dbo-card-name){z-index:4}
+.dbo-card .dbo-card-cost{text-shadow:0 1px 2px #000,0 0 4px #000}
 .dbo-card.is-locked{filter:grayscale(1);opacity:.45}
-/* Warstwy Super Rare [57g]: tło w oknie, postać wychodzi poza nie, napisy na wierzchu. */
-.dbo-card-art{position:relative}
-.dbo-card-art img{border-radius:inherit}
-.dbo-card-art.is-layered{overflow:visible;flex:0 1 auto;width:100%;margin:auto 0}
-.dbo-card-art.is-layered>img:first-child{position:absolute;inset:0}
-.dbo-card-art img.dbo-card-figure{position:absolute;max-width:none;object-fit:contain;border-radius:0;z-index:1;pointer-events:none}
-.dbo-card :is(.dbo-card-name,.dbo-card-evo,.dbo-card-text,.dbo-card-foot){position:relative;z-index:4;text-shadow:0 1px 2px #000,0 0 4px #000}
-.dbo-card-cost{z-index:4}
 /* Holo [57g]: żywe kolory, tęczowy połysk i iskry. Ruch tylko przez transform i opacity, żeby album nie przycinał na telefonie. */
 .dbo-card.is-holo{isolation:isolate;box-shadow:0 0 0 1px #fff,0 0 9px 2px #7fe9ff,0 0 16px 3px #ff7ae6aa}
-.is-holo .dbo-card-art img{filter:saturate(1.85) contrast(1.25) brightness(.98)}
+.is-holo :is(.dbo-card-art img,img.dbo-card-figure){filter:saturate(1.7) contrast(1.18)}
 .is-holo .dbo-card-placeholder{color:#fff;text-shadow:0 0 8px #7fe9ff,0 0 16px #ff7ae6}
-.dbo-card.is-holo::after{content:'';position:absolute;z-index:3;top:0;bottom:0;left:-100%;width:300%;pointer-events:none;mix-blend-mode:screen;
- background:linear-gradient(115deg,transparent 36%,#ff3d8166 42%,#ffd93d66 46%,#eaffff99 50%,#3dffb066 54%,#3d9bff66 58%,#c24dff66 62%,transparent 68%),repeating-linear-gradient(115deg,#ff3d8124 0,#ffd93d24 4%,#3dffb024 8%,#3d9bff24 12%,#c24dff24 16%,#ff3d8124 20%);
+.dbo-card.is-holo::after{content:'';position:absolute;z-index:3;top:0;bottom:0;left:-100%;width:300%;pointer-events:none;mix-blend-mode:hard-light;
+ background:linear-gradient(115deg,transparent 38%,#ff3d8170 43%,#ffd93d70 47%,#ffffff80 50%,#3dffb070 53%,#3d9bff70 57%,#c24dff70 61%,transparent 66%),repeating-linear-gradient(115deg,#ff3d8138 0,#ffd93d38 4%,#3dffb038 8%,#3d9bff38 12%,#c24dff38 16%,#ff3d8138 20%);
  animation:dbo-holo 3.2s ease-in-out infinite alternate}
 @keyframes dbo-holo{from{transform:translateX(-24%)}to{transform:translateX(24%)}}
 .dbo-card.is-holo::before{content:'';position:absolute;z-index:3;inset:0;pointer-events:none;mix-blend-mode:screen;
@@ -83,8 +84,7 @@ button.dbo-card:is(:hover,:focus-visible){box-shadow:0 0 0 3px #ffd085}
 @media(prefers-reduced-motion:reduce){.dbo-card.is-holo::after,.dbo-card.is-holo::before{animation:none}.dbo-card.is-holo::after{opacity:.6}.dbo-card.is-holo::before{opacity:.85}.dbo-card-glare{display:none}.dbo-card.is-holo.is-pointed::after{transform:none}}
 .card-dialog{max-height:calc(100vh - 32px);overflow:auto}
 .card-dialog-view{width:min(300px,100%);margin:0 auto}
-.card-dialog-view .dbo-card{max-width:300px;font-size:15px}
-.card-dialog-view .dbo-card-text{font-size:13px;max-height:none}
+.card-dialog-view .dbo-card{max-width:300px}
 .card-dialog form{display:flex;flex-direction:column;gap:8px;margin:12px 0}
 .card-dialog [hidden]{display:none}
 .opened-items .dbo-card{width:130px}
@@ -94,7 +94,7 @@ button.dbo-card:is(:hover,:focus-visible){box-shadow:0 0 0 3px #ffd085}
 .deck-list{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
 .deck-tile{width:150px;display:flex;flex-direction:column;gap:6px;text-align:center}
 .dbi-cards .deck-list button.deck-open{display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px;overflow-wrap:anywhere}
-.deck-open .dbo-card{width:130px}.deck-open .dbo-card-text{display:none}
+.deck-open .dbo-card{width:130px}.deck-open .dbo-card .dbo-card-text{display:none}
 .deck-open .card-back{width:130px;font-size:14px}
 .deck-open strong{color:#ffd085}
 .dbi-cards .deck-list button.deck-new{aspect-ratio:5/7;border:2px dashed #b08c52;font:400 64px Georgia,serif;color:#ffd085}
@@ -139,8 +139,8 @@ button.dbo-card:is(:hover,:focus-visible){box-shadow:0 0 0 3px #ffd085}
 .card-shields{flex:1}
 .dbi-cards button.card-piece,.dbi-cards button.card-piece:hover:not(:disabled){display:block;min-height:0;padding:0;border:0;background:none;color:inherit;font-weight:400}
 .card-piece{position:relative;width:84px;border-radius:10px;transition:transform .15s}
-.card-piece .dbo-card{width:84px;padding:3px;border-width:3px;font-size:10px}
-.card-piece .dbo-card-text{display:none}.card-piece .dbo-card-name{min-height:24px}
+.card-piece .dbo-card{width:84px}
+.card-piece .dbo-card .dbo-card-text{display:none}
 .card-piece.is-ready{box-shadow:0 0 0 2px #8fe3a0}.card-piece.is-target{box-shadow:0 0 0 3px #ff6f5e;cursor:crosshair}
 .card-piece.is-selected{box-shadow:0 0 0 3px #ffd085;transform:translateY(-4px)}
 .card-piece.is-tapped{transform:rotate(12deg);filter:brightness(.6)}
@@ -153,7 +153,7 @@ button.dbo-card:is(:hover,:focus-visible){box-shadow:0 0 0 3px #ffd085}
 .card-pile strong{font-size:18px}
 .card-hand{min-height:120px;border:1px solid #4b697f;border-radius:8px}
 .card-inspect{display:flex;flex-direction:column;align-items:stretch;gap:6px;font-size:13px}
-.card-inspect .dbo-card-text{display:none}.card-inspect p{margin:0}.card-inspect-text{line-height:1.4}
+.card-inspect .dbo-card .dbo-card-text{display:none}.card-inspect p{margin:0}.card-inspect-text{line-height:1.4}
 .card-choice{border:2px solid #ffd085;border-radius:10px;background:#0d1c2c;padding:10px;margin:8px 0;text-align:center}
 .card-owner{display:block;font-size:11px;color:#c9d6e2}
 .card-log{margin:8px 0;padding-left:20px;font-size:12px;color:#c9d6e2}
@@ -162,11 +162,12 @@ button.dbo-card:is(:hover,:focus-visible){box-shadow:0 0 0 3px #ffd085}
 .card-toast button{padding:6px 12px;border:1px solid #4b697f;border-radius:6px;background:#162c3e;color:#e1ecf5;cursor:pointer}
 .card-toast button.market-primary{background:linear-gradient(#efca80,#c78d42);color:#1c1720}
 @media(max-width:720px){.card-table{grid-template-columns:minmax(0,1fr)}.card-shield-row{flex-wrap:wrap}.card-piece,.card-piece .dbo-card{width:64px}.card-shield,.card-shield .dbo-card,.card-back{width:44px}}
-.card-unit .dbo-card-foot{visibility:hidden}
+.card-unit .dbo-card-power{visibility:hidden}
 @media(max-width:720px){
  .cards-work.is-editing{grid-template-columns:minmax(0,1fr)}
  .cards-page,.is-editing .cards-page{grid-template-columns:repeat(3,minmax(0,1fr))}
- .cards-book.is-album{padding:5px}.is-album .cards-page{padding:8px;min-height:0}
+ /* Jedna strona: widać lewą połowę księgi. */
+ .cards-book.is-album{padding:8% 6% 8% 12%;background-size:200% 100%;background-position:left}.is-album .cards-page{padding:4px;min-height:0}
  .cards-pager{margin:0 auto}
  .deck-tile{width:calc(50% - 8px)}
  .deck-cards{max-height:none}

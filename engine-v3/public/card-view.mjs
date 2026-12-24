@@ -14,7 +14,7 @@ export function onCardArt(card,use){
   if(card.image){const src=artSource(card.image);if(src)use({src});return;}
   const entry=art[card.id];if(!entry)return;
   const url=name=>'/engine-art/cards/'+name+'.webp?v='+entry.v;
-  use(entry.figure?{src:url(card.id+'-tlo'),figure:url(card.id+'-postac'),box:entry.figure,ratio:entry.ratio}:{src:url(card.id)});
+  use(entry.figure?{src:url(card.id+'-tlo'),figure:url(card.id+'-postac'),box:entry.figure}:{src:url(card.id)});
  };
  if(art){found();return;}
  loading??=fetch('/engine-art/cards/manifest.json',{cache:'no-cache'}).then(r=>r.ok?r.json():{}).catch(()=>({})).then(m=>{art=m;});
@@ -33,29 +33,32 @@ function follow(tile){
 }
 // Stół przekazuje samą definicję, więc Holo czytamy też z niej (w albumie `holo` to liczba sztuk).
 export function cardTile(card,{holo=card.holo===true,locked=false,onClick}={}){
- // Ramka ewolucji jest tymczasowa do czasu grafik z [57d]; napis na pasku nakłada gra.
- const evolves=/(?:^|; )EW: ([^;]+)/.exec(card.text??'')?.[1];
+ // Układ pól według wzoru karty; położenie na ramce ustawia cards.css.
+ const parts=(card.text??'').split(';').map(part=>part.trim()).filter(Boolean);
+ const evolves=parts.find(part=>part.startsWith('EW: '))?.slice(4);
  const tile=el(onClick?'button':'div','dbo-card dbo-card-'+card.color+(evolves?' is-evo':'')+(holo?' is-holo':'')+(locked?' is-locked':''));
  if(onClick){tile.type='button';tile.onclick=onClick;}
  const frame=el('span','dbo-card-art'),placeholder=el('span','dbo-card-placeholder',card.kind==='spell'?'✦':'?');
  frame.append(placeholder);
- onCardArt(card,({src,figure,box,ratio})=>{
+ onCardArt(card,({src,figure,box})=>{
   const image=picture(src);image.onerror=()=>frame.replaceChildren(placeholder);
   frame.replaceChildren(image);
   if(!figure)return;
-  // Super Rare: postać wychodzi poza okno ilustracji.
+  // Super Rare: postać leży na karcie, więc wychodzi poza okno ilustracji.
   const front=picture(figure,'dbo-card-figure');front.onerror=()=>front.remove();
   [front.style.left,front.style.top,front.style.width,front.style.height]=box.map(value=>value+'%');
-  // Okno ma proporcje tła z makiety, inaczej postać nie trafiłaby na swoje miejsce.
-  frame.style.aspectRatio=String(ratio);frame.classList.add('is-layered');frame.append(front);
+  tile.append(front);
  });
+ const description=el('span','dbo-card-text');
+ description.append(...parts.filter(part=>!part.startsWith('EW: ')).map(part=>el('span','','■ '+part)));
  const foot=el('span','dbo-card-foot');
- foot.append(el('span','dbo-card-power',card.kind==='spell'?'Zaklęcie':String(card.power??'')),el('span','',raritySigns[card.rarity]));
+ foot.append(el('span','dbo-card-power',card.kind==='spell'?'':String(card.power??'')),el('span','dbo-card-rarity',raritySigns[card.rarity]));
  tile.append(
   el('span','dbo-card-cost',card.cost===undefined?'':String(card.cost)),
-  el('span','dbo-card-name',card.name),frame,
-  ...evolves?[el('span','dbo-card-evo','Ewolucja: '+evolves)]:[],
-  el('span','dbo-card-text',card.text??''),foot);
+  el('span','dbo-card-name'+(card.name.length>20?' is-long':''),card.name),frame,
+  el('span','dbo-card-type',evolves?'Ewolucja: '+evolves:card.kind==='spell'?'Zaklęcie':'Wojownik'),
+  // Liczba many jak w Duel Masters: każda karta daje jedną.
+  description,el('span','dbo-card-mana','1'),foot);
  if(holo){tile.append(el('span','dbo-card-glare'));follow(tile);}
  tile.title=card.name+' · '+rarityNames[card.rarity]+(holo?' · Holo':'')+(locked?' · jeszcze niezdobyta':'');
  return tile;
