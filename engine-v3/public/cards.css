@@ -27,3 +27,20 @@ button.dbo-card:is(:hover,:focus-visible){box-shadow:0 0 0 3px #ffd085}
 .card-dialog form{display:flex;flex-direction:column;gap:8px;margin:12px 0}
 .card-dialog [hidden]{display:none}
 .opened-items .dbo-card{width:130px}
+.dbi-cards :is(#cardsDecks,.deck-editor,.cards-grid,.cards-filters)[hidden],.cards-starter[hidden]{display:none}
+.cards-starter{border:1px solid #b08c52;border-radius:8px;background:#0d1c2c;padding:10px 12px;margin:12px 0}
+.deck-list,.deck-cards{list-style:none;margin:12px 0;padding:0}
+.deck-list li{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #2b4763}
+.deck-list strong{flex:1;color:#ffd085;overflow-wrap:anywhere}
+.deck-list .is-ready{color:#8fe3a0}.deck-list .is-broken{color:#ff9d8f}
+.deck-editor{margin:12px 0}.deck-editor>strong{display:inline-block;margin-left:12px;color:#9fe6ea}
+.deck-cards{display:flex;flex-wrap:wrap;gap:6px}
+
+.dbi-cards{--market-edge:#2b4763}
+.dbi-cards button:not(.dbo-card){min-height:38px;padding:7px 12px;border:1px solid #4b697f;border-radius:6px;background:#162c3e;color:#e1ecf5;font:600 13px system-ui,sans-serif;cursor:pointer}
+.dbi-cards button:not(.dbo-card):hover:not(:disabled){border-color:#dfb973}
+.dbi-cards button:not(.dbo-card):disabled{opacity:.52;cursor:default}
+.dbi-cards .market-tabs button[aria-pressed=true]{background:#503922;border-color:#9a773f;color:#ffe0a3}
+.dbi-cards button.market-primary:not(.dbo-card){background:linear-gradient(#efca80,#c78d42);border-color:#efca80;color:#1c1720}
+.deck-editor input{margin-left:6px;padding:7px 10px;border:1px solid #4b697f;border-radius:6px;background:#0d1c2c;color:#eef5fb}
+.dbi-cards .deck-cards button.is-broken{border-color:#ff9d8f;color:#ff9d8f}

@@ -54,6 +54,7 @@ jobs:
       - run: node --test test/boss-chests-db.integration.mjs
       # [57a] Publikuje treść w trakcie testu, więc też osobno.
       - run: node --test test/cards-db.integration.mjs
+      - run: node --test test/card-decks-db.integration.mjs
       # Publishes content mid-test and shares the boss field, so it cannot run next to other files.
       - run: node --test test/group-boss-db.integration.mjs
       # [43a] Osobno: dokłada do opublikowanej treści formy testowe (i je usuwa).
