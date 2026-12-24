@@ -7,7 +7,7 @@ import {validateTechniqueDefinition} from '../src/character/technique-catalog.mj
 import {toForm,toData} from '../src/client/technique-form.mjs';
 import {describeEffects} from '../src/client/technique-effects.mjs';
 
-const r={normalCritPct:200,techniqueCritPct:200,dodgeThreshold:1000000,speedPerDodgePct:10000,techniqueArmorPct:100,minimumDamagePct:10,armorDivisor:2};
+const r={normalCritPct:200,techniqueCritPct:200,techniqueArmorPct:100,minimumDamagePct:10,armorDivisor:2};
 const t={kiAttackFactor:1,intelligenceReductionFactor:0,maxIntelligenceReduction:.5,cooldownRounds:0};
 const hit={attack:0,armor:0,attackerSpeed:0,defenderSpeed:0,technique:false,penetrationPct:0,criticalChancePct:0,criticalBonusPct:0,criticalReductionPct:0,averageDamagePct:0,outgoingRacePct:0,incomingRacePct:0,techniqueReductionPct:0,intelligenceReduction:0,guardReduction:0};
 const fighter=(over={})=>({hp:1e6,ki:1000,maxHp:1e6,maxKi:1000,attack:100,armor:0,speed:100,strength:100,endurance:50,intelligence:40,kiStat:30,techniquePvm:0,techniquePvp:0,techniqueValuePct:0,techniqueDamagePct:0,normal:hit,technique:hit,stunChancePct:0,stunResistancePct:0,bleedTurns:0,bleedDamage:0,stunTurns:0,guardTurns:0,guardReduction:0,lastTechniqueRound:{},...over});

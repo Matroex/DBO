@@ -32,7 +32,6 @@ const definitions={combat_rules:byKind('combat_rules'),item:byKind('item'),techn
 
 // Każde miejsce: [plik, fragment w dist, zamiennik]. Fragment musi wystąpić dokładnie raz, inaczej gra się zmieniła.
 const patches=[
- ['combat.js','Math.min(100, low >= r.dodgeThreshold ? 100 * diff / low : diff / r.speedPerDodgePct)','curve(low >= r.dodgeThreshold ? 100 * diff / low : diff / r.speedPerDodgePct)'],
  ['combat.js','Math.min(100, nonnegative(penetrationPct)) / 100','curve(nonnegative(penetrationPct)) / 100'],
  ['hit.js','positive(i.incomingRacePct) / 100','curve(positive(i.incomingRacePct)) / 100'],
  ['hit.js','positive(i.techniqueReductionPct) : 0) / 100','curve(positive(i.techniqueReductionPct)) : 0) / 100'],
@@ -42,12 +41,9 @@ const patches=[
  ['turn.js','roll(stunChance(stun, d.stunResistancePct))','roll(stunChance(curve(stun), d.stunResistancePct))'],
  ['world-attacks.js','stunChance(h.stunPct, e.stunResistancePct)','stunChance(curve(h.stunPct), e.stunResistancePct)'],
  ['turn.js','Math.max(shot ? fx?.pierce?.pct ?? 0 : 0, mine?.pierce?.pct ?? 0)','curve(Math.max(shot ? fx?.pierce?.pct ?? 0 : 0, mine?.pierce?.pct ?? 0))'],
- ['turn.js','Math.max(d.evade && d.evade.turns > 0 ? d.evade.pct : 0, theirs?.dodge?.chancePct ?? 0)','curve(Math.max(d.evade && d.evade.turns > 0 ? d.evade.pct : 0, theirs?.dodge?.chancePct ?? 0))'],
- ['turn.js','roll(d.angelDodgePct ?? 0)','roll(curve(d.angelDodgePct ?? 0))'],
  ['duel.js','f.hp * (1 - foe.enemyCurrentHpPct / 100)','f.hp * (1 - curve(foe.enemyCurrentHpPct) / 100)'],
  ['duel.js','1 - foe.enemyDefensePct / 100','1 - curve(foe.enemyDefensePct) / 100'],
- ['world-attacks.js','Math.max(own?.pierce?.pct ?? 0, mine?.pierce?.pct ?? 0)','curve(Math.max(own?.pierce?.pct ?? 0, mine?.pierce?.pct ?? 0))'],
- ['world-attacks.js','Math.max(h.evade && h.evade.turns > 0 ? h.evade.pct : 0, h.passive?.dodge?.chancePct ?? 0)','curve(Math.max(h.evade && h.evade.turns > 0 ? h.evade.pct : 0, h.passive?.dodge?.chancePct ?? 0))']
+ ['world-attacks.js','Math.max(own?.pierce?.pct ?? 0, mine?.pierce?.pct ?? 0)','curve(Math.max(own?.pierce?.pct ?? 0, mine?.pierce?.pct ?? 0))']
 ];
 export const curve=(x,k=K)=>x>0?100*x/(x+k):0;
 const dist=new URL('../dist/domain/',import.meta.url);

@@ -17,7 +17,7 @@ Nie usuwać zapisów źródłowych.
 ## Kontrakt zgodności
 Poniższe zasady są wymaganiami projektowymi, nie potwierdzonym stanem kodu.
 - Krytyk: zwykły atak 120%, technika 200%; premia dodawana do mnożnika.
-- Unik: przypadki graniczne przy różnicy szybkości 10 000 i 1 000 000;
+- Unik: [46c] zastąpił próg i dzielnik z migracji 008 tabelą przewagi procentowej (migracja 213);
   porównać z zatwierdzoną regułą i ustalić limit oraz zaokrąglenia.
 - Redukcja pancerza: procent od całkowitego pancerza przeciwnika.
 - Trening i rozwój duchowy: blokada podczas walki z mobami.

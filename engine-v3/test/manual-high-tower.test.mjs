@@ -4,7 +4,7 @@ import {initialManualTower,placeFloor,advanceManualTower,manualTowerInput,manual
 import {chooseLoadout} from '../src/battle/manual-tower-session.mjs';
 import {legacyHighTowerRules,validateHighTowerRules} from '../src/content/high-tower-rules.mjs';
 
-const combat={normalCritPct:120,techniqueCritPct:200,dodgeThreshold:1000000,speedPerDodgePct:10000,techniqueArmorPct:100,minimumDamagePct:10,armorDivisor:2};
+const combat={normalCritPct:120,techniqueCritPct:200,techniqueArmorPct:100,minimumDamagePct:10,armorDivisor:2};
 const techniques={kiAttackFactor:0,intelligenceReductionFactor:0,maxIntelligenceReduction:.5,cooldownRounds:0};
 const hit={attack:100,armor:0,attackerSpeed:0,defenderSpeed:0,technique:false,penetrationPct:0,criticalChancePct:0,criticalBonusPct:0,criticalReductionPct:0,averageDamagePct:0,outgoingRacePct:0,incomingRacePct:0,techniqueReductionPct:0,intelligenceReduction:0,guardReduction:0};
 const clock={baseIntervalMs:3000,minimumIntervalMs:600,speedReductionCap:.5,speedReductionScale:100,regenMs:60000};
