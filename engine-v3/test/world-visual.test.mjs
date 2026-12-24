@@ -1,4 +1,4 @@
-import {drawWorldMarker,questMarkPosition} from '../src/client/world-visual.mjs';
+import {drawWorldGround,drawWorldMarker,questMarkPosition} from '../src/client/world-visual.mjs';
 import {legacyQuestSpot} from '../src/content/legacy-quest-spots.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {projectWorldVisual} from '../src/battle/world-visual.mjs';
@@ -60,4 +60,26 @@ test('hidden map points are not drawn in the game, but the quest mark still is',
  assert.deepEqual(calls,[]);
  drawWorldMarker(ctx,{kind:'quest',x:10,y:10,hidden:true},{id:'forest',width:100,height:100},()=>null,0);
  assert.ok(calls.length>0);
+});
+
+test('the tile layer is redrawn only when the map content or its tile art changes',t=>{
+ const before=globalThis.document;t.after(()=>{globalThis.document=before;});
+ globalThis.document={createElement:()=>({getContext:()=>({save(){},restore(){},beginPath(){},rect(){},clip(){}})})};
+ let draws=0,ready='a';
+ const renderer={readiness:()=>ready,draw:()=>++draws,drawCell:()=>++draws,drawWater(){}};
+ const ctx={fillRect(){},drawImage(){}};
+ // Jak w grze: każde pobranie świata daje świeżą kopię mapy.
+ const ground=map=>{drawWorldGround(ctx,structuredClone(map),()=>null,renderer,0);return draws;};
+ const map={id:'m',width:64,height:32,sizeX:2,sizeY:1,spawn:{x:16,y:16},terrain:{version:1,tiles:[0,1]}};
+ assert.equal(ground(map),1);
+ assert.equal(ground(map),1,'the same map fetched again reuses the layer');
+ assert.equal(ground({...map,terrain:{version:1,tiles:[0,2]}}),2,'a changed tile');
+ assert.equal(ground({...map,terrain:{version:1,tiles:[0,2],visual:{details:0}}}),3,'changed visual settings');
+ assert.equal(ground({...map,spawn:{x:48,y:16}}),4,'a moved spawn');
+ ready='b';
+ assert.equal(ground({...map,spawn:{x:48,y:16}}),5,'tile art finished loading');
+ const overlay={...map,terrain:null,editorOverlay:{version:1,cells:{0:5}}};
+ assert.equal(ground(overlay),6,'a built-in map with painted cells');
+ assert.equal(ground(overlay),6);
+ assert.equal(ground({...overlay,editorOverlay:{version:1,cells:{1:5}}}),7,'a moved painted cell');
 });

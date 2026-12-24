@@ -1,9 +1,13 @@
-// Reuse the editor renderer and cache the expensive tile pass per map response.
-let cachedMap,cachedReady,cachedLayer;
+// Reuse the editor renderer and cache the expensive tile pass per map content.
+let cachedMap,cachedKey,cachedReady,cachedLayer;
 function tileLayer(map,renderer){
  const ready=renderer.readiness();
  if(cachedMap===map&&cachedReady===ready)return cachedLayer;
- cachedMap=map;cachedReady=ready;cachedLayer=null;
+ // Każde pobranie świata daje nowy obiekt tej samej mapy, więc porównujemy to, co trafia na warstwę.
+ const key=JSON.stringify([map.width,map.height,map.sizeX,map.sizeY,map.spawn,map.terrain,map.editorOverlay]);
+ cachedMap=map;
+ if(cachedKey===key&&cachedReady===ready)return cachedLayer;
+ cachedKey=key;cachedReady=ready;cachedLayer=null;
  if(!map.terrain&&!map.editorOverlay)return null;
  const canvas=document.createElement('canvas');canvas.width=map.width;canvas.height=map.height;
  const ctx=canvas.getContext('2d');
