@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {canPlaceCombatMove} from '../src/client/combat-placement.mjs';
-import {K,curve,curveEquipment,loadEngines,loadFighter,duelPair,duel,worldFight,proposal,builds,races,buildEquipment,characterState,skillRanks,memoryClient} from './balance-sim.mjs';
+import {judge,drawVariants} from './balance-draws.mjs';
+import {K,curve,curveEquipment,loadEngines,loadFighter,duelPair,duel,worldFight,proposal,builds,races,buildEquipment,characterState,skillRanks,memoryClient,seeded} from './balance-sim.mjs';
 
 const content=JSON.parse(await readFile(new URL('./balance-content.json',import.meta.url),'utf8'));
 const rule=id=>content.find(d=>d.kind==='combat_rules'&&d.id===id).data;
@@ -91,4 +92,42 @@ test('formy z pulą bonusów mają w PvM mnożnik statystyk z rozdanej puli',asy
   assert.equal(full.formPool.stats,60);
   assert.ok(full.attributes.strength>empty.attributes.strength*30);
  }
+});
+
+test('zmęczenie mnożone co rundę kończy przed limitem walkę, która bez niego jest remisem',async()=>{
+ const f=await loadFighter('wytrzymalosc','saiyan',500),pair=duelPair(f,f,{after:true});
+ const run=async from=>duel((await loadEngines(100,{turnCurve:.25,fatigue:from})).after,pair,1,{maxRounds:30});
+ assert.equal((await run({from:6,pct:100})).outcome,'draw');
+ assert.notEqual((await run({from:10,geo:2})).outcome,'draw');
+});
+
+test('judge: remisy, postać nie do pokonania i przewaga pierwszego ruchu',()=>{
+ const t=(wins,losses,draws,first=0)=>({fights:wins+losses+draws,wins,losses,draws,rounds:10,oneShots:0,short:0,first});
+ const ids=Object.keys(builds).filter(id=>id!=='czyste');
+ const versus=Object.fromEntries(ids.map(a=>[a,Object.fromEntries(ids.map(b=>[b,t(5,5,0,8)]))]));
+ const pairs={'atak:saiyan':{'atak:saiyan':t(5,5,0,8),'ki:saiyan':t(7,3,0)},'ki:saiyan':{'atak:saiyan':t(9,1,0),'ki:majin':t(0,10,0)}};
+ const r={total:t(50,50,0),versus,pairs},clean=t(1,1,0);
+ const j=judge(r,{total:clean});
+ assert.deepEqual(j.unbeaten,['ki:saiyan']);
+ assert.equal(j.first,80);
+ assert.equal(j.ok,false);
+ assert.equal(judge({...r,pairs:{}},{total:clean}).ok,true);
+});
+
+test('utrata życia na koniec rundy kończy przed limitem walkę, która bez niej jest remisem',async()=>{
+ const f=await loadFighter('wytrzymalosc','saiyan',500),pair=duelPair(f,f,{after:true});
+ const {after}=await loadEngines(100,{turnCurve:.25,fatigue:{from:6,pct:100},drain:{from:10,pct:1}});
+ assert.notEqual(duel(after,pair,1,{maxRounds:30}).outcome,'draw');
+});
+
+test('rekomendowana utrata życia: 2% po 10. rundzie, koniec najpóźniej po 16.',async()=>{
+ const x=drawVariants.find(v=>v.name==='bez mocniejszych ciosów, tylko utrata życia od 10. po 2%');
+ const f=await loadFighter('wytrzymalosc','saiyan',500),pair=duelPair(f,f,{after:true});
+ const fight=async engine=>(await loadEngines(100,engine)).after.simulateDuel(rule('hit'),rule('techniques'),{maxRounds:30},structuredClone(pair.player),structuredClone(pair.enemy),'pvp',seeded(1));
+ const drained=await fight(x.engine),plain=await fight({...x.engine,drain:undefined});
+ const at=(r,round)=>r.log.find(t=>t.round===round);
+ assert.deepEqual(at(drained,10).vitals,at(plain,10).vitals);
+ const second=at(plain,11).side==='player'?'enemy':'player';
+ assert.ok(Math.abs(at(plain,11).vitals[second].hp-at(drained,11).vitals[second].hp-.02*drained.start[second].hp)<1);
+ assert.ok(drained.rounds<=16);
 });
