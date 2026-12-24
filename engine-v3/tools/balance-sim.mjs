@@ -56,7 +56,7 @@ async function engineFrom(url){
 // albo (geo) mnożą się co rundę przez `geo`. turnCurve: wszystkie obrażenia S w jednej turze działają jak S×L/(S+L),
 // L = turnCurve × maks. HP ofiary; capGrowth powiększa L od rundy `from`. noHealFrom: od tej rundy nie ma leczenia HP.
 // drain: po każdej rundzie od `from` obie strony naraz tracą `pct`% maks. HP, co rundę dwa razy więcej; kto wtedy ma więcej, wygrywa (przy równym: rzut monetą).
-export async function loadEngines(k=K,{fatigue,turnCurve,capGrowth,noHealFrom,drain}={}){
+export async function loadEngines(k=K,{fatigue,turnCurve,capGrowth,noHealFrom,drain,plain}={}){
  const dir=await mkdtemp(join(tmpdir(),'dbo-balance-'));
  await writeFile(join(dir,'package.json'),'{"type":"module"}');
  const since=from=>'Math.max(0, round - '+Number(from-1)+')';
@@ -66,7 +66,7 @@ export async function loadEngines(k=K,{fatigue,turnCurve,capGrowth,noHealFrom,dr
  if(noHealFrom)reset+=' a.healMult = d.healMult = round < '+Number(noHealFrom)+' ? 1 : 0;';
  for(const name of await readdir(fileURLToPath(dist))){
   let code=await readFile(new URL(name,dist),'utf8');
-  const mine=patches.filter(p=>p[0]===name);
+  const mine=plain?[]:patches.filter(p=>p[0]===name);
   if(drain&&name==='duel.js')mine.push([name,'for (const side of order) {','if (round > '+Number(drain.from)+') { const lost = '+Number(drain.pct/100)+' * Math.pow(2, round - 1 - '+Number(drain.from)+'), x = p.hp / p.maxHp - lost, y = e.hp / e.maxHp - lost;\n if (x <= 0 || y <= 0) return finish(x > y || x === y && random() < .5 ? \'win\' : \'loss\', round - 1);\n p.hp = x * p.maxHp; e.hp = y * e.maxHp; }\n for (const side of order) {']);
   if(name==='turn.js'){
    if(reset)mine.push([name,'lastTechniqueRound: { ...target.lastTechniqueRound } };','lastTechniqueRound: { ...target.lastTechniqueRound } };\n   '+reset]);
@@ -174,7 +174,7 @@ export function skillRanks(buildId,level){
 // Pula bonusów form finalnych (Pakt Smoka, Ultra Instynkt) rozdana na maksimum; gra liczy ją tylko w walkach z potworami.
 const maxFormPool=Object.fromEntries(definitions.combat_rules.get('form_pool').bonuses.map(b=>[b.id,b.maxLevel]));
 // Stan postaci w kształcie zapytania z player-snapshot. Każda statystyka to 20 × poziom, dwie główne buildu ×2, suma stała.
-export function characterState(buildId,race,level,{statPerLevel=20,pvm=false}={}){
+export function characterState(buildId,race,level,{statPerLevel=20,pvm=false,naked=false}={}){
  const build=builds[buildId],full=!!build.priority.length,total=statPerLevel*level*5,weight=key=>build.focus.includes(key)?2:1;
  const keys=['strength','speed','endurance','intelligence','ki'],parts=keys.reduce((n,key)=>n+weight(key),0);
  // PvM liczy się z zestawu głównego (przedmioty PvM), PvP z zestawu PvP.
@@ -182,7 +182,7 @@ export function characterState(buildId,race,level,{statPerLevel=20,pvm=false}={}
  const form=build.skillForm&&race==='saiyan'?build.skillForm:raceForms[race];
  return {id:buildId+':'+race,level,race_id:race,
   stats:Object.fromEntries(keys.map(key=>[key,Math.round(total*weight(key)/parts)])),
-  worn:equipped,titles:[],medals:full?medals:[],quest_bonuses:null,zenkai:null,streak:null,
+  worn:naked?[]:equipped,titles:[],medals:full?medals:[],quest_bonuses:null,zenkai:null,streak:null,
   skills:full?skillRanks(buildId,level):null,
   spirit:full?{stats:5,attack:5}:null,
   guild:full?{level:50,buildings:Object.fromEntries(Object.entries(definitions.combat_rules.get('guild_rules').buildings).map(([id,b])=>[id,Math.min(50,b.maxLevel)])),hq_upgrades:{},hq_buffs:[]}:null,
@@ -235,6 +235,14 @@ export async function loadFighter(buildId,race,level,options){
 }
 // tune: proponowane poprawki. hp: mnożnik życia, maxRounds, hit, techniques: reguły z kreatora, longLayout: układ 30 ruchów.
 export const scaled=(keys,factor)=>Object.fromEntries(keys.map(key=>[key,factor]));
+// Malejące zyski z przedmiotów: to, co przedmioty dają ponad postać bez nich, liczy się jako zysk×M/(zysk+M).
+// Statystyka rośnie więc najwyżej (1+M) razy, a premia procentowa o mniej niż 100×M punktów.
+export function diminish(value,bare,M){
+ if(value&&typeof value==='object')return Array.isArray(value)?value:Object.fromEntries(Object.entries(value).map(([k,v])=>[k,diminish(v,bare?.[k],M)]));
+ if(typeof value!=='number'||typeof bare!=='number'||value<=bare)return value;
+ const gain=bare>0?value/bare-1:(value-bare)/100,kept=gain*M/(gain+M);
+ return bare>0?bare*(1+kept):bare+100*kept;
+}
 export function duelPair(a,b,{after=false,k=K,tune}={}){
  const view=f=>{
   return after?{...f.snapshot,equipment:curveEquipment(f.snapshot.equipment,k)}:f.snapshot;
@@ -242,6 +250,10 @@ export function duelPair(a,b,{after=false,k=K,tune}={}){
  const p=view(a),e=view(b);
  const moves=tune?.longLayout?'longMoves':'moves';
  const pair={player:buildDuelParticipant(p,e,a[moves]),enemy:buildDuelParticipant(e,p,b[moves])};
+ if(tune?.ceiling){
+  const bare={player:buildDuelParticipant(view(a.bare),view(b.bare),a[moves]),enemy:buildDuelParticipant(view(b.bare),view(a.bare),b[moves])};
+  for(const side of ['player','enemy'])pair[side]={...pair[side],fighter:diminish(pair[side].fighter,bare[side].fighter,tune.ceiling)};
+ }
  if(tune?.hp)for(const side of Object.values(pair))side.fighter.hp*=tune.hp;
  return pair;
 }
@@ -367,7 +379,7 @@ const summary=(name,t)=>`| ${name} | ${(t.rounds/t.fights).toFixed(1)} | ${pct(t
 // Proponowany pakiet ponad samą krzywą: krzywa obrażeń tury, zmęczenie od 6. rundy i limit 30 rund.
 export const proposal={engine:{turnCurve:.25,fatigue:{from:6,pct:100}},tune:{maxRounds:30}};
 // Poprawki premii na przedmiotach (items): gra liczy z nich postać od nowa.
-const attackKeys=['attackValuePct','critDamage','averageDamagePct','flatAttack','techniqueValuePct','techniqueCritDamage','averageTechniqueDamagePct','techniqueAttack'];
+export const attackKeys=['attackValuePct','critDamage','averageDamagePct','flatAttack','techniqueValuePct','techniqueCritDamage','averageTechniqueDamagePct','techniqueAttack'];
 // Klucze skalowane w wariantach redukcji (baza i zwoje przedmiotów). Koło KI, medale i gildia zostają bez zmian.
 export const reductionKeys=['damageReductionPct','techniqueReductionPct','extraTechniqueReductionPct','techniqueCriticalReductionPct','criticalDamageReduction','weaponReduction','critChanceReduction','techCritChanceReduction','monsterDamageReductionPct','bossDamageReductionPct',
  ...['Stats','Strength','Speed','Endurance','Intelligence','Ki','Attack','TechniqueAttack'].map(n=>'enemy'+n+'ReductionPct'),...['saiyan','earthling','namekian','frostDemon','majin'].map(r=>'raceReduction_'+r)];

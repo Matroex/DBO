@@ -22,6 +22,12 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-24 — Claude — [46a] Propozycja naliczania bonusów po nowym uniku
+- Gałąź: claude/46a-bonusy
+- Zrobione: raport docs/raporty/2026-12-24-balans-po-nowym-uniku.md i tools/balance-bonuses.mjs. Gry nie zmieniałem.
+- Sprawdzone: npm test; porównanie na 100 powtórzeniach, poziomy 500 i 100, tylko walki graczy.
+- Zostało: decyzja właściciela; słaby build KI i rasy to osobne sprawy.
+
 ## 2026-12-24 — Claude — [46a] Scalenie i dwa zdania w raporcie
 - Gałąź i commit: claude/46a-remisy (PR 45)
 - Zrobione: scalony Enginev3, doprecyzowany zakres nowych zasad i walki z potworami.
