@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
 import {compileCard} from '../src/cards/abilities.mjs';
-import {createGame,presetCard,act,tick,view,moves,stats,cost,turnMs,reactionMs} from '../src/cards/game.mjs';
+import {createGame,presetCard,act,tick,view,moves,stats,cost,turnMs,reactionMs,mulliganMs} from '../src/cards/game.mjs';
 
 const rnd=()=>0;
 // `fx` to gotowe zdolności: opisów prawdziwych kart nie ma w repozytorium.
@@ -17,7 +17,7 @@ function board(cards,a={},b={}){
  const deck=Array(40).fill('blank');
  const state=createGame({players:[{id:'a',name:'A',deck},{id:'b',name:'B',deck}],defs,rnd,now:0});
  for(const card of Object.values(defs))presetCard(state,card.id,compiled(card));
- state.turn=0;state.turnNo=3;
+ state.turn=0;state.turnNo=3;state.mulligan=null;state.clock.wait='turn';
  let next=1000;
  const make=cardId=>{const u=next++;state.cards[u]=cardId;return u;};
  [a,b].forEach((setup,p)=>{
@@ -530,4 +530,58 @@ test('every card of the local list compiles and random games with them finish',{
   assert.ok(state.winner!==null,'game '+game+' did not finish');
  }
  assert.ok(played.size>list.length*0.9,'only '+played.size+' cards were played');
+});
+
+// [57f]
+const fresh=()=>{const deck=Array(40).fill('blank');let n=0;const random=max=>(n+=7)%max;return {state:createGame({players:[{id:'a',name:'A',deck},{id:'b',name:'B',deck}],defs:{blank:warrior('blank')},rnd:random,now:0}),random};};
+const swap=(game,p,cards,now=1000)=>act(game.state,p,{type:'mulligan',cards},game.random,now);
+
+test('mulligan swaps zero to five cards before they return to the deck, once, without touching shields',()=>{
+ for(let count=0;count<=5;count++){
+  const game=fresh(),{state}=game,player=state.players[0],hand=[...player.hand],shields=[...player.shields],top=player.deck.slice(0,count),chosen=hand.slice(0,count);
+  assert.equal(moves(state,state.turn).end,false);
+  assert.throws(()=>act(state,state.turn,{type:'end'},game.random,0),/invalid_move/);
+  swap(game,0,chosen);
+  assert.deepEqual(player.hand,[...hand.slice(count),...top]);
+  assert.deepEqual(player.shields,shields);
+  assert.equal(player.deck.length,30);
+  assert.ok(chosen.every(u=>player.deck.includes(u)));
+  assert.throws(()=>swap(game,0,[]),/invalid_move/);
+  assert.deepEqual(view(state,1).mulligan,{done:false,opponentDone:true});
+  assert.equal(view(state,1).events.find(e=>e.type==='mulligan').count,count);
+  swap(game,1,[],2000);
+  assert.equal(state.mulligan,null);
+  assert.equal(view(state,0).deadline,2000+turnMs);
+  assert.ok(moves(state,state.turn).end);
+ }
+});
+
+test('mulligan refuses foreign, repeated or missing cards and keeps the hand after thirty seconds',()=>{
+ const game=fresh(),{state}=game,hand=[...state.players[0].hand];
+ for(const cards of [[state.players[1].hand[0]],[hand[0],hand[0]],[...hand,state.players[0].deck[0]],undefined])assert.throws(()=>swap(game,0,cards),/invalid_move/);
+ swap(game,1,[state.players[1].hand[0]],10000);
+ assert.equal(tick(state,game.random,mulliganMs-1),false);
+ assert.equal(tick(state,game.random,mulliganMs),true);
+ assert.equal(state.mulligan,null);
+ assert.deepEqual(state.players[0].hand,hand);
+ assert.equal(view(state,0).deadline,mulliganMs+turnMs);
+ assert.throws(()=>swap(game,0,[]),/invalid_move/);
+});
+
+test('events carry the moves as data and never show the opponent a hidden card',()=>{
+ const game=fresh(),{state,random}=game;
+ swap(game,0,state.players[0].hand.slice(0,3));swap(game,1,[]);
+ const mine=view(state,0).events.filter(e=>e.type==='draw'),theirs=view(state,1).events.filter(e=>e.type==='draw');
+ assert.ok(mine.every(e=>e.mine&&e.u&&e.card));
+ assert.ok(theirs.length===3&&theirs.every(e=>!e.mine&&!('u' in e)&&!('card' in e)));
+ const p=state.turn,u=state.players[p].hand[0];
+ act(state,p,{type:'charge',card:u},random,3000);
+ assert.partialDeepStrictEqual(view(state,1-p).events.at(-1),{type:'charge',u,card:'blank',mine:false});
+
+ const g=board([warrior('fast',{keywords:['SA']})],{field:['fast']});
+ g.attack('fast');g.settle('min');
+ const shield=view(g.state,0).events.find(e=>e.type==='shield');
+ assert.ok(shield.u&&!('card' in shield));
+ assert.equal(view(g.state,1).events.find(e=>e.type==='shield').card,'blank');
+ assert.equal(view(g.state,0).events.find(e=>e.type==='attack').target,'player');
 });

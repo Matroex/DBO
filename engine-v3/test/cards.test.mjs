@@ -50,6 +50,8 @@ test('booster: nine normal draws and a guaranteed Very Rare or Super Rare; the h
 test('card images: only paths the game can show; re-import keeps an uploaded illustration', () => {
  const withImage=image=>({...rules(),cards:rules().cards.map(c=>({...c,image}))});
  for(const image of ['','assets/items/karta-dbo.png','assets/custom/'+'a'.repeat(64)+'.png'])validateCardRules(withImage(image));
+ validateCardRules({...rules(),tableImage:'assets/custom/'+'a'.repeat(64)+'.png'});
+ assert.throws(()=>validateCardRules({...rules(),tableImage:'https://x/a.png'}),/invalid_content_definition/);
  for(const image of ['assets/cards/a.png','assets/items/a.svg','assets/custom/a.png','https://x/a.png'])assert.throws(()=>validateCardRules(withImage(image)),/invalid_content_definition/);
  assert.deepEqual(keepImages([{id:'a',image:'old'},{id:'b',image:'old'}],[{id:'a'},{id:'b',image:'new'},{id:'c'}]),[{id:'a',image:'old'},{id:'b',image:'new'},{id:'c'}]);
 });

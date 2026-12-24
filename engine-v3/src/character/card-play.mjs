@@ -93,7 +93,7 @@ export async function advanceCardGames(pool,now=new Date(),onError=error=>{throw
 }
 
 // Jedna odpowiedź dla klienta: partia (albo ostatnio zakończona), kolejka i zaproszenia.
-async function playView(c,characterId,now){
+async function playView(c,rules,characterId,now){
  const {rows:[row]}=await c.query(`SELECT * FROM card_games WHERE (a_id=$1 AND NOT a_closed OR b_id=$1 AND NOT b_closed)
   AND (status='active' OR status='finished' AND finished_at>$2) ORDER BY started_at DESC LIMIT 1`,[characterId,new Date(now.getTime()-600000)]);
  const {rows:[queued]}=await c.query('SELECT joined_at FROM card_queue WHERE character_id=$1',[characterId]);
@@ -103,16 +103,17 @@ async function playView(c,characterId,now){
  let game=null;
  if(row){
   const {deadline:until,...shown}=view(row.state,row.a_id===characterId?0:1);
-  game={id:row.id,version:row.version,ranked:row.ranked,remainingMs:Math.max(0,until-now.getTime()),...shown};
+  game={id:row.id,version:row.version,ranked:row.ranked,background:rules.tableImage??null,remainingMs:Math.max(0,until-now.getTime()),...shown};
  }
- return {enabled:true,game,queued:!!queued,invites,sent:sent?.name??null};
+ return {enabled:true,game,queued:!!queued,queuedMs:queued?Math.max(0,now.getTime()-queued.joined_at.getTime()):0,invites,sent:sent?.name??null};
 }
 
 export async function cardPlayView(pool,accountId,characterId,now=new Date()){
  return transaction(pool,async c=>{
   // Identyfikator z bazy: adres przyjmuje też wielkie litery, a porównania z a_id/b_id są tekstowe.
   const {id}=await ownCharacter(c,accountId,characterId);
-  if(!(await publishedCardRules(c))?.enabled)return {enabled:false};
+  const rules=await publishedCardRules(c);
+  if(!rules?.enabled)return {enabled:false};
   // Odświeżenie widoku to znak obecności.
   await c.query('UPDATE card_queue SET seen_at=$2 WHERE character_id=$1',[id,now]);
   const {rows:[row]}=await c.query("SELECT * FROM card_games WHERE status='active' AND (a_id=$1 OR b_id=$1) FOR UPDATE",[id]);
@@ -121,7 +122,7 @@ export async function cardPlayView(pool,accountId,characterId,now=new Date()){
    if(row.state.winner===null)row[row.a_id===id?'a_seen':'b_seen']=now;
    await save(c,row,now,changed);
   }
-  return playView(c,id,now);
+  return playView(c,rules,id,now);
  });
 }
 
@@ -193,7 +194,7 @@ export async function playCards(pool,accountId,characterId,input,now=new Date())
   const rules=await publishedCardRules(c);
   if(!rules?.enabled)throw Error('cards_disabled');
   const outcome=await actions[input.action](c,{rules,me,input,now});
-  return {...await playView(c,me.id,now),...outcome};
+  return {...await playView(c,rules,me.id,now),...outcome};
  });
 }
 
