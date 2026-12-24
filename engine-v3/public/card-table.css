@@ -25,6 +25,14 @@
 .card-field .card-piece{flex:0 1 var(--cf);width:var(--cf);min-width:0}
 /* Przy dużej manie kurczy się miejsce, nie karta: kolejne zachodzą na siebie i ilustracje zostają czytelne. */
 .card-mana .card-piece{flex:0 1 var(--cm);width:var(--cm);min-width:0}.card-mana .card-piece .dbo-card{width:var(--cm)}.card-mana .card-piece:last-child{flex-shrink:0}
+/* [57i] Mana do góry nogami: liczba many („1”) stoi prosto na górze karty. Zapłacona leży na boku. */
+.card-mana .card-piece .dbo-card{rotate:180deg}
+.card-mana .card-piece.is-tapped{transform:rotate(90deg) scale(.75)}
+.card-mana .card-piece.is-selected{transform:none}
+.card-stack{display:flex;flex:none;flex-direction:column;align-self:flex-end}
+.card-mana .card-stack .card-piece{flex:none}
+.card-stack .card-piece+.card-piece{margin-top:calc(var(--cm) * -1.113)}
+.card-warning{z-index:9;border-color:#ff6f5e;color:#ffd0c8;pointer-events:none}
 .card-shield-row{justify-content:space-between;flex-wrap:nowrap}
 .card-shields,.card-piles{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;min-width:0}
 .card-shields{min-height:calc(var(--cs)*1.34);gap:4px}

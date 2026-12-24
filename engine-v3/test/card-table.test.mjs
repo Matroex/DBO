@@ -269,3 +269,49 @@ test('the round button is off when more cards are picked than allowed',async t=>
  table.play.all().find(n=>n.className==='card-choice').all().find(n=>n.onclick&&n.className.startsWith('card-piece')).onclick();
  assert.equal(action(table).disabled,true);
 });
+
+// [57i] Ręczne płacenie.
+const paying=game=>{
+ game.moves.charge=[];
+ game.moves.play=[{u:1,pay:true}];
+ game.me.mana=[{u:11,card:'k',tapped:false},{u:12,card:'k',tapped:false},{u:13,card:'k',tapped:true}];
+};
+const playIt=async(t,table)=>{table.card(1).onclick();t.mock.timers.tick(500);action(table).onclick();await settle();};
+
+test('the clicked mana goes with the play in the order of clicking',async t=>{
+ const table=await open(t,paying);
+ // Zapłacona karta tylko pokazuje opis, nie da się jej wybrać.
+ table.card(13).onclick();
+ table.card(12).onclick();table.card(11).onclick();
+ await playIt(t,table);
+ assert.deepEqual(table.sent.map(input=>input.move),[{type:'play',card:1,mana:[12,11]}]);
+});
+
+test('a second click takes a mana card back',async t=>{
+ const table=await open(t,paying);
+ table.card(12).onclick();table.card(11).onclick();table.card(12).onclick();
+ await playIt(t,table);
+ assert.deepEqual(table.sent[0].move.mana,[11]);
+});
+
+test('a refused payment shows the reason for three seconds and keeps the chosen mana',async t=>{
+ const view=state(1);paying(view.game);
+ const sent=[];
+ const table=await openTable(t,{cardGame:async()=>view,playCards:async(id,input)=>{sent.push(input);return {...view,rejected:'mana_short'};}});
+ table.card(11).onclick();
+ await playIt(t,table);
+ const warning=table.battle().children.find(n=>n.textContent==='Za mało many');
+ assert.equal(warning.hidden,false);
+ t.mock.timers.tick(3000);
+ assert.equal(warning.hidden,true);
+ await playIt(t,table);
+ assert.deepEqual(sent[1].move.mana,[11]);
+});
+
+test('the round button cannot end the turn while an evolution waits for its warrior',async t=>{
+ const table=await open(t,game=>{game.moves.charge=[];game.moves.play=[{u:1,targets:[9],pay:true}];});
+ table.card(1).onclick();t.mock.timers.tick(500);
+ assert.equal(action(table).children[0],'Ewoluuj');
+ action(table).onclick();t.mock.timers.tick(500);
+ assert.deepEqual([action(table).children[0],action(table).disabled],['Koniec tury',true]);
+});

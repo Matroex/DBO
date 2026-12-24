@@ -100,7 +100,11 @@ export function createCardFx(){
    },
    async charge(event){
     const target=find(event.u);
-    await fly(face(event),from(event.u,side(event)+':hand'),target?.getBoundingClientRect(),{target,ms:450});
+    const card=face(event);
+    // [57i] Karta obraca się w locie i pojawia się w manie już do góry nogami.
+    if(card.firstChild)void animate(card.firstChild,[{rotate:'0deg'},{rotate:'180deg'}],{duration:450*speed});
+    await fly(card,from(event.u,side(event)+':hand'),target?.getBoundingClientRect(),{target,ms:450});
+    await flash(target,'#9fe6eacc',350);
    },
    async summon(event){
     const target=find(event.u),a=from(event.u,side(event)+':hand');
@@ -174,6 +178,11 @@ export function createCardFx(){
    },
    async turn(event){await banner(event.mine?'Twoja tura':'Tura przeciwnika',event.mine?'is-gold':'',700);},
   };
+  // [57i] Zapłacona mana obraca się razem, a na początku tury tak samo wraca.
+  for(const who of ['me','opponent'])for(const mana of next[who].mana){
+   const was=prev?.[who].mana.find(m=>m.u===mana.u),node=was&&was.tapped!==mana.tapped?find(mana.u):null;
+   if(node)void animate(node,[{transform:was.tapped?'rotate(90deg) scale(.75)':'none',offset:0}],{duration:500*speed,fill:'none'});
+  }
   // Karty, które dopiero dolecą, nie mogą być widoczne przed swoim ruchem.
   if(!events.some(e=>e.type==='deal'))for(const event of events)if(moving.includes(event.type))hide(find(event.u));
   for(const event of events){

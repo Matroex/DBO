@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
 import {compileCard} from '../src/cards/abilities.mjs';
 import {createGame,presetCard,act,tick,view,moves,stats,cost,turnMs,reactionMs,mulliganMs} from '../src/cards/game.mjs';
+import {cardPlayInput} from '../src/character/cards-http.mjs';
 
 const rnd=()=>0;
 // `fx` to gotowe zdolności: opisów prawdziwych kart nie ma w repozytorium.
@@ -32,7 +33,8 @@ function board(cards,a={},b={}){
  const ids=(p,zone)=>state.players[p][zone].map(x=>state.cards[typeof x==='number'?x:x.u]);
  const u=(p,zone,cardId)=>{const found=state.players[p][zone].find(x=>state.cards[typeof x==='number'?x:x.u]===cardId);return typeof found==='number'?found:found?.u;};
  const game={state,ids,u,
-  play:(cardId,target)=>act(state,state.turn,{type:'play',card:u(state.turn,'hand',cardId),target},rnd,0),
+  // Cała wolna mana: serwer sam odrzuci nadmiar od końca.
+  play:(cardId,target)=>act(state,state.turn,{type:'play',card:u(state.turn,'hand',cardId),target,mana:state.players[state.turn].mana.filter(m=>!m.tapped).map(m=>m.u)},rnd,0),
   attack:(cardId,target='player')=>act(state,0,{type:'attack',attacker:u(0,'field',cardId),target:target==='player'?target:u(1,'field',target)},rnd,0),
   // Wybór po nazwach kart albo po identyfikatorach z `choice`.
   pick:(...wanted)=>{
@@ -68,7 +70,7 @@ test('a new game deals five shields and five cards and hides the opponent and th
 test('mana: one card a turn, the card colour is required and discounts never go below one',()=>{
  const g=board([warrior('blue1',{},{color:'blue'}),warrior('cheap',{statics:[{type:'cheaper',race:'Demon',value:9}]},{race:'Android'}),warrior('demon',{},{cost:5})],
   {hand:['blue1','demon','cheap','blank','blank'],mana:['mana','mana']});
- assert.throws(()=>g.play('blue1'),/invalid_move/);
+ assert.throws(()=>g.play('blue1'),/mana_color/);
  act(g.state,0,{type:'charge',card:g.u(0,'hand','blank')},rnd,0);
  assert.throws(()=>act(g.state,0,{type:'charge',card:g.u(0,'hand','blank')},rnd,0),/invalid_move/);
  g.play('cheap');
@@ -516,7 +518,7 @@ test('every card of the local list compiles and random games with them finish',{
     act(state,p,{type:'pick',ids},random,now);continue;
    }
    const options=moves(state,state.turn),all=[
-    ...options.play.map(m=>({type:'play',card:m.u,target:m.targets?.[random(m.targets.length)]})),
+    ...options.play.filter(m=>m.pay).map(m=>({type:'play',card:m.u,target:m.targets?.[random(m.targets.length)],mana:state.players[state.turn].mana.filter(x=>!x.tapped).map(x=>x.u)})),
     ...options.attack.map(m=>({type:'attack',attacker:m.u,target:m.targets[random(m.targets.length)]})),
    ];
    if(options.charge.length&&random(2))all.push({type:'charge',card:options.charge[random(options.charge.length)]});
@@ -619,4 +621,55 @@ test('a shield trigger asks with the „use” kind',()=>{
  g.attack('fast');
  while(g.state.pending&&!g.state.pending.title.startsWith('Shield Trigger'))g.pick(g.state.pending.items[0].id);
  assert.equal(view(g.state,1).choice.kind,'use');
+});
+
+// [57i] Płaci gracz: serwer sprawdza wybraną manę, nadmiar odznacza od ostatnio dodanej.
+const paying=()=>{
+ const g=board([warrior('card',{},{cost:3}),warrior('blue',{},{color:'blue'})],{hand:['card'],mana:['mana','mana','mana','blue','blue','blue','blue']},{});
+ const mana=g.state.players[0].mana.map(m=>m.u),[r1,r2,r3,b1,b2,b3,b4]=mana;
+ return {g,r1,r2,r3,b1,b2,b3,b4,
+  play:(...chosen)=>act(g.state,0,{type:'play',card:g.u(0,'hand','card'),mana:chosen},rnd,0),
+  tapped:()=>g.state.players[0].mana.filter(m=>m.tapped).map(m=>m.u)};
+};
+
+test('paying: too little, nothing, or no mana of the card colour keeps the card in hand',()=>{
+ const t=paying();
+ assert.throws(()=>t.play(),/mana_short/);
+ assert.throws(()=>t.play(t.r1,t.r2),/mana_short/);
+ assert.throws(()=>act(t.g.state,0,{type:'play',card:t.g.u(0,'hand','card')},rnd,0),/mana_short/);
+ assert.throws(()=>t.play(t.b1,t.b2,t.b3),/mana_color/);
+ assert.throws(()=>t.play(t.b1,t.b2,t.b3,t.b4),/mana_color/);
+ assert.deepEqual(t.tapped(),[]);assert.deepEqual(t.g.hand(0),['card']);
+});
+
+for(const [name,chosen,paid] of [
+ ['the last added card is left untapped',['r1','b1','b2','b3'],['r1','b1','b2']],
+ ['the only card of the colour stays even when added last',['b1','b2','b3','r1'],['r1','b1','b2']],
+ ['one of two coloured cards can be dropped, then the other is protected',['b1','b2','r1','b3','r2'],['r1','b1','b2']],
+ ['several extra cards, the only coloured one last',['b1','b2','b3','b4','r1'],['r1','b1','b2']],
+])test('paying too much: '+name,()=>{
+ const t=paying();
+ t.play(...chosen.map(k=>t[k]));
+ assert.deepEqual(t.tapped().sort(),paid.map(k=>t[k]).sort());
+ assert.deepEqual(t.g.field(0),['card']);
+});
+
+test('paying with foreign, already tapped, repeated or malformed mana is rejected',()=>{
+ const t=paying(),foreign=t.g.state.players[1].mana[0].u;
+ assert.throws(()=>t.play(t.r1,t.r2,foreign),/invalid_move/);
+ t.g.state.players[0].mana[2].tapped=true;
+ assert.throws(()=>t.play(t.r1,t.r2,t.r3),/invalid_move/);
+ assert.throws(()=>t.play(t.r1,t.r2,t.r2),/invalid_move/);
+ assert.throws(()=>act(t.g.state,0,{type:'play',card:t.g.u(0,'hand','card'),mana:'x'},rnd,0),/invalid_move/);
+ assert.deepEqual(t.tapped(),[t.r3]);assert.deepEqual(t.g.hand(0),['card']);
+});
+
+test('a card that cannot be afforded can still be tried, and is marked as such',()=>{
+ const g=board([warrior('dear',{},{cost:9})],{hand:['dear','blank'],mana:['mana','mana']});
+ assert.deepEqual(moves(g.state,0).play.map(m=>m.pay),[false,true]);
+});
+
+test('the server accepts the chosen mana in a play request',()=>{
+ const body={action:'move',gameId:'00000000-0000-0000-0000-000000000000',move:{type:'play',card:1,mana:[2,3]}};
+ assert.deepEqual(cardPlayInput(JSON.stringify(body)),body);
 });

@@ -85,6 +85,9 @@ test('live card games: matchmaking, hidden cards, clocks, absence, ranking and o
   const rejected=await send(waiter,{action:'move',gameId:seenByA.id,move:{type:'end'}});
   assert.equal(rejected.rejected,'invalid_move');
   assert.equal(rejected.game.version,started.version);
+  // [57i] Zagranie bez wybranej many: odpowiedź z powodem, partia bez zmian.
+  const [dear]=(await view(mover)).game.me.hand,unpaid=await send(mover,{action:'move',gameId:seenByA.id,move:{type:'play',card:dear.u,mana:[]}});
+  assert.equal(unpaid.rejected,'mana_short');assert.ok(unpaid.game.me.hand.some(c=>c.u===dear.u));
   // 90 sekund na turę: po czasie tura przechodzi także wtedy, gdy liczy to sam serwer w tle.
   await advanceCardGames(pool,at(91));
   assert.equal((await view(waiter,92)).game.myTurn,true);

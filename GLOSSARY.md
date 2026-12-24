@@ -182,7 +182,7 @@ Paczka 10 losowych kart.
 Jedna z 5 zakrytych kart chroniących gracza. Złamana trafia na rękę; po złamaniu wszystkich następny udany atak na gracza wygrywa partię.
 
 **Mana**:
-Karty odłożone do płacenia za zagrania, najwyżej jedna z ręki na turę.
+Karty odłożone do płacenia za zagrania, najwyżej jedna z ręki na turę. Za kartę z ręki płaci gracz: sam zaznacza manę (jedną w jej kolorze), a serwer sprawdza i odznacza nadmiar od ostatnio dodanej.
 
 **Wymiana kart startowych**:
 Raz na partię, przed pierwszą turą, obaj gracze naraz odkładają od 0 do 5 kart z ręki i dobierają tyle samo; odłożone wracają do talii dopiero potem. Po 30 sekundach ręka zostaje.
