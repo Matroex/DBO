@@ -78,9 +78,11 @@ export function initCardTable({root,api,characterId,enabled,open}){
  }
  async function send(input){
   const id=characterId();if(busy||!id)return;busy=true;sent++;message='';
-  try{const result=await api.playCards(id,input);if(characterId()===id){message=errors[result.rejected]??'';reset();accept(result);}}
+  // accept rysuje sam i startuje animację; drugie przerysowanie by ją skasowało.
+  let drew=false;
+  try{const result=await api.playCards(id,input);if(characterId()===id){message=errors[result.rejected]??'';reset();drawn='';accept(result);drew=true;}}
   catch(e){message=errors[e.message]??'Błąd: '+e.message;}
-  busy=false;draw(true);schedule(1000);
+  busy=false;if(!drew)draw(true);schedule(1000);
  }
  const move=action=>void send({action:'move',gameId:data.game.id,move:action});
 
@@ -93,7 +95,9 @@ export function initCardTable({root,api,characterId,enabled,open}){
   const note=el('p','market-status',message);note.setAttribute('role','status');
   fx.skip();
   const before=fx.snapshot(play),{events,prev}=fresh;fresh={events:[],prev:null};
+  const scrolled=play.querySelector('.card-hand')?.scrollLeft??0;
   play.replaceChildren(note,...data?data.game?table(data.game):lobby():[el('p','','Ładowanie…')]);
+  const row=play.querySelector('.card-hand');if(row)row.scrollLeft=scrolled;
   clock();
   if(data?.game&&events.length)void fx.play({root:play,events,before,prev,next:data.game});
  }
@@ -137,12 +141,14 @@ export function initCardTable({root,api,characterId,enabled,open}){
  function draggable(node,kind,u,game){
   node.classList.add('is-draggable');
   node.onpointerdown=down=>{
-   if(down.button!==0||busy)return;
+   if(down.button!==0||busy||dragging)return;
    let ghost=null;
    const origin=node.getBoundingClientRect();
+   // Drugi palec nie może ruszyć ani dokończyć cudzego przeciągania.
    const shift=event=>{
-    if(!dragging){
-     if(Math.hypot(event.clientX-down.clientX,event.clientY-down.clientY)<8)return;
+    if(event.pointerId!==down.pointerId)return;
+    if(!ghost){
+     if(dragging||Math.hypot(event.clientX-down.clientX,event.clientY-down.clientY)<8)return;
      dragging=true;fx.skip();
      if(kind==='hand'){ghost=node.cloneNode(true);ghost.className='card-piece card-ghost is-dragged';ghost.style.width=origin.width+'px';}
      else{ghost=document.createElementNS('http://www.w3.org/2000/svg','svg');ghost.setAttribute('class','card-arrow');ghost.innerHTML='<defs><marker id="cardArrowHead" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff6f5e"/></marker></defs><line marker-end="url(#cardArrowHead)"/>';}
@@ -153,8 +159,9 @@ export function initCardTable({root,api,characterId,enabled,open}){
     else{const line=ghost.querySelector('line');for(const [key,value] of Object.entries({x1:origin.x+origin.width/2,y1:origin.y+origin.height/2,x2:event.clientX,y2:event.clientY}))line.setAttribute(key,String(value));}
    };
    const end=event=>{
+    if(event.pointerId!==down.pointerId)return;
     removeEventListener('pointermove',shift);removeEventListener('pointerup',end);removeEventListener('pointercancel',end);
-    if(!dragging)return;
+    if(!ghost)return;
     dragging=false;ghost.remove();
     // Puszczenie nad tą samą kartą nie może jeszcze zaliczyć się jako kliknięcie.
     const swallow=click=>{click.stopPropagation();click.preventDefault();};

@@ -9,6 +9,12 @@ Wspólny plik dla obu asystentów pracujących nad tym repozytorium.
 3. Nie poprawiaj ani nie usuwaj cudzych wpisów. Jeśli coś jest nieaktualne, napisz o tym w nowym wpisie.
 4. Pisz po polsku i krótko. Nie wpisuj haseł, tokenów ani danych kont.
 
+## 2026-12-24 — Claude — [57f] poprawki po review PR 62
+- Gałąź: claude/57f-karty-stol-14774e
+- Zrobione: własne ruchy się animują (po udanym ruchu stół rysuje się raz), rękę na telefonie można przewijać, drugi palec nie przejmuje przeciągania, przewinięcie ręki zostaje po zmianie stanu
+- Sprawdzone: npm test (w tym nowy test/card-table.test.mjs); przeglądarka 1280×800 i 375×812
+- Zostało / uwagi: gesty dotykiem na prawdziwym telefonie niesprawdzone
+
 ## 2026-12-24 — Claude — [57f] karty: interaktywny stół i animacje gry
 - Gałąź i commit: claude/57f-karty-stol-14774e (commit „[57f] …”)
 - Zrobione: wymiana kart startowych 0–5 (30 s, pilnuje serwer), zdarzenia partii jako dane bez ukrytych kart przeciwnika, stół z przeciąganiem i strzałką ataku (klikanie działa dalej), animacje (kliknięcie pomija, `prefers-reduced-motion` wyłącza), okno szukania z „Anuluj”, tło `pole-bitwy` z mechanizmu [57g] (`/engine-art/cards/pole-bitwy.webp`, bez pliku gradient), strefy w ramkach grafiki, a na telefonie w pionie środek grafiki pod polami bitwy

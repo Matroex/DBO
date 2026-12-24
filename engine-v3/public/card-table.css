@@ -33,6 +33,8 @@
 .card-foot{position:sticky;bottom:0;z-index:5;background:#0d1c2cf2}.card-foot .card-controls{margin:0;padding:6px}
 .card-hand{flex-wrap:nowrap;justify-content:safe center;overflow-x:auto;padding:8px;border:1px solid #4b697f;border-radius:8px;background:#0d1c2cf2}
 .card-hand .card-piece{flex:none}
+/* Palec w bok przewija rękę, w górę przeciąga kartę. */
+.card-hand .card-piece.is-draggable{touch-action:pan-x}
 .card-inspect{display:flex;flex-direction:column;align-items:stretch;gap:6px;font-size:13px}
 .card-inspect .dbo-card-text{display:none}.card-inspect p{margin:0}.card-inspect-text{line-height:1.4}
 .card-choice{border:2px solid #ffd085;border-radius:10px;background:#0d1c2c;padding:10px;margin:8px 0;text-align:center}
