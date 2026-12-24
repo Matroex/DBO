@@ -22,6 +22,28 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-24 — Claude — [46a] Poprawki po przeglądzie PR 51
+- Gałąź: claude/46a-bonusy
+- Zrobione: założenia i kontrola ze statystykami wzorcowymi w raporcie balansu (`balance-bonuses.mjs ... wzorcowe`); poprawione reguły w raporcie o walce (gildia, World Bossy, boss kwatery, brakujące bonusy); usunięty zdublowany wpis [46c].
+- Sprawdzone: npm test 925/925; symulacja kontrolna 100 powtórzeń na poziomach 100 i 500.
+
+## 2026-12-24 — Claude — [46a] Raport: jak liczy się walka
+- Gałąź: claude/46a-bonusy
+- Zrobione: docs/raporty/2026-12-24-jak-liczy-sie-walka.md (kolejność liczenia ciosu, źródła bonusów, tryby, liczby). Gra bez zmian.
+- Znalezione przy okazji: obrażenia % z gildii nie działają na mapie ani w Wieży.
+- Sprawdzone: npm test.
+
+## 2026-12-24 — Claude — [46a] Scalenie Enginev3 (PR 49 i 50)
+- Gałąź: claude/46a-bonusy
+- Zrobione: raport opisuje potwory po [55]; liczby walk graczy bez zmian.
+- Sprawdzone: npm test; symulator na 100 powtórzeniach (poziom 100) i 1 powtórzeniu (poziom 500) daje te same tabele.
+
+## 2026-12-24 — Claude — [46a] Propozycja naliczania bonusów po nowym uniku
+- Gałąź: claude/46a-bonusy
+- Zrobione: raport docs/raporty/2026-12-24-balans-po-nowym-uniku.md i tools/balance-bonuses.mjs. Gry nie zmieniałem.
+- Sprawdzone: npm test; porównanie na 100 powtórzeniach, poziomy 500 i 100, tylko walki graczy.
+- Zostało: decyzja właściciela; słaby build KI i rasy to osobne sprawy.
+
 ## 2026-12-24 — Claude — [46c] Nowy unik z szybkości
 - Gałąź i commit: claude/46c-unik
 - Zrobione: tabela przewagi szybkości (100%→50 … 500%+→90) w PvP i PvM, progi w kreatorze (Parametry gry, walka), migracja 213.

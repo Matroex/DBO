@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {canPlaceCombatMove} from '../src/client/combat-placement.mjs';
 import {judge,drawVariants} from './balance-draws.mjs';
-import {K,curve,curveEquipment,loadEngines,loadFighter,duelPair,duel,worldFight,proposal,builds,races,buildEquipment,characterState,skillRanks,memoryClient,seeded} from './balance-sim.mjs';
+import {K,curve,curveEquipment,loadEngines,loadFighter,duelPair,duel,worldFight,proposal,builds,races,buildEquipment,characterState,skillRanks,memoryClient,seeded,diminish} from './balance-sim.mjs';
 
 const content=JSON.parse(await readFile(new URL('./balance-content.json',import.meta.url),'utf8'));
 const rule=id=>content.find(d=>d.kind==='combat_rules'&&d.id===id).data;
@@ -130,4 +130,12 @@ test('rekomendowana utrata życia: 2% po 10. rundzie, koniec najpóźniej po 16.
  const second=at(plain,11).side==='player'?'enemy':'player';
  assert.ok(Math.abs(at(plain,11).vitals[second].hp-at(drained,11).vitals[second].hp-.02*drained.start[second].hp)<1);
  assert.ok(drained.rounds<=16);
+});
+
+test('[46a] malejące zyski z przedmiotów: statystyka rośnie najwyżej (1+M) razy, premia o mniej niż 100×M punktów',()=>{
+ assert.equal(diminish(200,100,1),150);
+ assert.ok(diminish(1e9,100,1)<200);
+ assert.equal(diminish(100,0,1),50);
+ assert.equal(diminish(80,100,1),80);
+ assert.deepEqual(diminish({a:{b:300},list:[1]},{a:{b:100},list:[1]},2),{a:{b:200},list:[1]});
 });

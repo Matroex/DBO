@@ -1,5 +1,7 @@
 # [46a] Raport balansu bonusów (do akceptacji)
 
+> Liczby w tym raporcie są sprzed nowego uniku [46c] i nowych statystyk potworów [55]. Aktualna propozycja: [balans po nowym uniku](2026-12-24-balans-po-nowym-uniku.md).
+
 Data: 2026-12-23, wersja 4. Gra nie została zmieniona. Liczby pochodzą z symulatora, który rozgrywa walki tym samym kodem co gra.
 
 ## W skrócie dla właściciela
