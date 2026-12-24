@@ -1,15 +1,23 @@
 import {cardsView,changeCards} from './cards.mjs';
 
 const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/cards$/i;
-const errors={not_found:404,cards_disabled:409,card_unavailable:409,'Insufficient funds':409,item_operation_conflict:409,invalid_request:400};
+const errors={not_found:404,cards_disabled:409,card_unavailable:409,starter_claimed:409,starter_unavailable:409,deck_invalid:409,deck_limit:409,'Insufficient funds':409,item_operation_conflict:409,invalid_request:400};
 
 async function readInput(req){
  if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']??''))throw Error('invalid_request');
  const chunks=[];let size=0;
- for await(const chunk of req){size+=chunk.length;if(size>4096)throw Error('invalid_request');chunks.push(chunk);}
+ for await(const chunk of req){size+=chunk.length;if(size>8192)throw Error('invalid_request');chunks.push(chunk);}
  let input;try{input=JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{throw Error('invalid_request');}
- const keys={holo:['action','cardId','operationId'],destroy:['action','cardId','operationId','holo','quantity']}[input?.action];
- if(!keys||Object.keys(input).length!==keys.length||!keys.every(k=>Object.hasOwn(input,k))||typeof input.cardId!=='string'||input.cardId.length>64)throw Error('invalid_request');
+ const keys={holo:['action','cardId','operationId'],destroy:['action','cardId','operationId','holo','quantity'],
+  starter:['action'],saveDeck:['action','deckId','name','cards'],deleteDeck:['action','deckId']}[input?.action];
+ if(!keys||Object.keys(input).length!==keys.length||!keys.every(k=>Object.hasOwn(input,k)))throw Error('invalid_request');
+ if(keys.includes('cardId')&&(typeof input.cardId!=='string'||input.cardId.length>64))throw Error('invalid_request');
+ if(keys.includes('deckId')&&!(typeof input.deckId==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(input.deckId)))throw Error('invalid_request');
+ if(input.action==='saveDeck'){
+  input.name=typeof input.name==='string'?input.name.trim():'';
+  const {cards}=input;
+  if(!input.name||input.name.length>30||!cards||typeof cards!=='object'||Array.isArray(cards)||!Object.values(cards).every(n=>Number.isSafeInteger(n)&&n>=1))throw Error('invalid_request');
+ }
  if(input.action==='destroy'&&(typeof input.holo!=='boolean'||!Number.isSafeInteger(input.quantity)||input.quantity<1||input.quantity>100000))throw Error('invalid_request');
  return input;
 }

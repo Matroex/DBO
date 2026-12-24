@@ -174,3 +174,9 @@ Ozdobna wersja karty, bez przewagi w grze.
 
 **Booster**:
 Paczka 10 losowych kart.
+
+**Talia**:
+40 kart z albumu, najwyżej 4 kopie jednej karty, dowolne kolory. Niepełna albo z kartą, której brakuje w albumie, jest niegotowa do gry.
+
+**Talia startowa**:
+Darmowa talia w kolorze rasy, raz na postać. Jej kart nie można sprzedać ani zniszczyć.

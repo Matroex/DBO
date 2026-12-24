@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validateCardRules,rollCardDrop,openPack,rarities,cardItemId,boosterId,holoBoosterId} from '../src/content/card-rules.mjs';
+import {validateCardRules,rollCardDrop,openPack,rarities,cardItemId,boosterId,holoBoosterId,deckLegal,starterDeck} from '../src/content/card-rules.mjs';
 import {keepImages} from '../public/card-form.mjs';
 
 const rules=()=>({enabled:true,dropPct:0.1,holoMultiplier:10,
@@ -52,4 +52,25 @@ test('card images: only paths the game can show; re-import keeps an uploaded ill
  for(const image of ['','assets/items/karta-dbo.png','assets/custom/'+'a'.repeat(64)+'.png'])validateCardRules(withImage(image));
  for(const image of ['assets/cards/a.png','assets/items/a.svg','assets/custom/a.png','https://x/a.png'])assert.throws(()=>validateCardRules(withImage(image)),/invalid_content_definition/);
  assert.deepEqual(keepImages([{id:'a',image:'old'},{id:'b',image:'old'}],[{id:'a'},{id:'b',image:'new'},{id:'c'}]),[{id:'a',image:'old'},{id:'b',image:'new'},{id:'c'}]);
+});
+
+test('deck limits: exactly 40, at most 4 copies, only cards still in the album',()=>{
+ const deck=Object.fromEntries(Array.from({length:10},(_,i)=>['c'+i,4])),owned=new Map(Object.keys(deck).map(id=>[id,4]));
+ assert.ok(deckLegal(deck,owned));
+ assert.ok(!deckLegal({...deck,c0:3},owned));
+ assert.ok(!deckLegal({...deck,c0:5,c1:3},new Map([...owned,['c0',5]])));
+ assert.ok(!deckLegal(deck,new Map([...owned,['c0',3]])));
+});
+
+test('starter deck: 40 weak cards of the race colour, spread evenly, uncommons only when needed',()=>{
+ const card=(id,rarity,extra={})=>({id,color:'red',rarity,cost:1,power:1000,text:'',...extra});
+ const commons=Array.from({length:12},(_,i)=>card('c'+i,'common'));
+ const list={cards:[...commons,card('evo','common',{text:'EW: Goku'}),card('blue','common',{color:'blue'}),card('u','uncommon'),card('r','rare')]};
+ const deck=starterDeck(list,'red');
+ assert.equal(Object.values(deck).reduce((a,b)=>a+b),40);
+ assert.deepEqual(Object.keys(deck).sort(),commons.map(c=>c.id).sort());
+ assert.ok(Object.values(deck).every(n=>n===3||n===4));
+ assert.ok(starterDeck({cards:[...commons.slice(0,9),card('u','uncommon')]},'red').u);
+ assert.equal(starterDeck({cards:commons.slice(0,9)},'red'),null);
+ assert.equal(starterDeck(list,undefined),null);
 });

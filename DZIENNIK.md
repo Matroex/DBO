@@ -9,6 +9,13 @@ Wspólny plik dla obu asystentów pracujących nad tym repozytorium.
 3. Nie poprawiaj ani nie usuwaj cudzych wpisów. Jeśli coś jest nieaktualne, napisz o tym w nowym wpisie.
 4. Pisz po polsku i krótko. Nie wpisuj haseł, tokenów ani danych kont.
 
+## 2026-12-24 — Claude — [57b] karty: talie i talia startowa
+- Gałąź i commit: claude/57b-karty-talie, PR do Enginev3 (commit „[57b]”)
+- Zrobione: Karty DBOIdle → zakładka Talie (do 10 talii; 40 kart, maks. 4 kopie, tylko z albumu); darmowa talia startowa w kolorze rasy raz na postać, jej sztuk nie da się sprzedać ani zniszczyć; migracja 215. System kart nadal wyłączony.
+- Pliki: migrations/215_card_decks.sql, src/character/cards*.mjs, src/content/card-rules.mjs, public (cards-panel, cards.css, play.html), testy, GLOSSARY, CI
+- Sprawdzone: npm test 935/935, testy bazy cards i card-decks (osobne bazy), przeglądarka
+- Zostało / uwagi: [57c] ma brać do gry tylko talie z `legal` (deckLegal); talia po utracie kopii zostaje zapisana, ale jest „niegotowa”
+
 ## 2026-12-24 — Claude — [46b] pakiet balansu walki
 - Gałąź i commit: claude/46b-pakiet-balansu-4df11a, PR do Enginev3 (commit „[46b]”)
 - Zrobione: malejące redukcje suma/(suma+K), K=100 edytowalne w kreatorze („Krytyki, uniki i pancerz”), w obu silnikach; w walkach turowych tura nie zabiera 25% życia i od 11. rundy obie strony tracą 2%, 4%, 8%…; „działa X%” w statystykach i dopisek w dymku; symulator liczy kodem gry (balance-draws.mjs usunięty); raporty zaktualizowane

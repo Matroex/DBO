@@ -225,6 +225,17 @@
 </section>
 <section data-page="cards" class="dbi-cards" hidden aria-label="Karty DBOIdle">
  <header class="cards-header"><div><h2>Karty DBOIdle</h2><p id="cardsProgress"></p></div><div class="cards-wallet"><span>Pył kart</span><strong id="cardsDust">—</strong></div></header>
+ <nav class="market-tabs" aria-label="Karty DBOIdle"><button type="button" data-cards-tab="album" aria-pressed="true">Album</button><button type="button" data-cards-tab="decks" aria-pressed="false">Talie</button></nav>
+ <div id="cardsDecks" hidden>
+  <div id="cardsStarter" class="cards-starter" hidden><p id="cardsStarterInfo"></p><button id="cardsStarterClaim" type="button" class="market-primary">Odbierz talię startową</button></div>
+  <ul id="deckList" class="deck-list"></ul><button id="deckNew" type="button" class="market-primary">Nowa talia</button>
+ </div>
+ <form id="deckEditor" class="deck-editor" hidden>
+  <label>Nazwa talii <input name="name" maxlength="30" required></label><strong id="deckCount" aria-live="polite"></strong>
+  <p>Kliknij kartę poniżej, aby dodać kopię. Kliknij pozycję w talii, aby zdjąć jedną.</p>
+  <ul id="deckCards" class="deck-cards" aria-label="Karty w talii"></ul>
+  <button type="submit" class="market-primary">Zapisz talię</button><button id="deckCancel" type="button">Anuluj</button>
+ </form>
  <form id="cardsFilters" class="cards-filters" role="search"><label>Szukaj <input name="query" type="search" placeholder="Nazwa karty"></label><label>Kolor <select name="color"><option value="">Wszystkie</option></select></label><label>Rzadkość <select name="rarity"><option value="">Wszystkie</option></select></label><label>Pokaż <select name="owned"><option value="">Cały album</option><option value="yes">Zebrane</option><option value="no">Brakujące</option></select></label></form>
  <p id="cardsStatus" class="market-status" role="status"></p>
  <div id="cardsGrid" class="cards-grid"></div>
