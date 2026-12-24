@@ -125,7 +125,8 @@ export function cardTile(card,{holo=card.holo===true,locked=false,onClick}={}){
  description.append(...rows.map(row=>ability('span',row)));
  // Opis, którego nie mieści pole, czeka w liście pod powiększoną kartą.
  fit(description,7);
- const type=el('span','dbo-card-type',evolves?'Ewolucja: '+evolves:card.kind==='spell'?'Zaklęcie':'Wojownik');
+ // Dwie postacie („X albo Y”) nie mieszczą się na pasku z przedrostkiem; ewolucję pokazuje sama ramka.
+ const type=el('span','dbo-card-type',evolves?(evolves.includes(' albo ')?'':'Ewolucja: ')+evolves:card.kind==='spell'?'Zaklęcie':'Wojownik');
  fit(type,5);
  const name=el('span','dbo-card-name'+(card.name.length>20?' is-long':''),card.name);
  fit(name,4);

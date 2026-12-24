@@ -15,6 +15,8 @@ Nauka: repo jest publiczne, więc grafiki kart idą poza gitem i serwer nie wyda
 
 - Siła zmniejszona, mieści się w kolorowym polu (5 cyfr, 10 ramek).
 
+- Rewers zakrytych kart: `rewers.png` obok ilustracji → `rewers.webp` (bez wpisu w manifeście); trasę sprawdza card-art-route. Komplet ilustracji: 289/289.
+
 ## Zostało
 - Akceptacja wyglądu przez właściciela. Płynność na prawdziwym telefonie niesprawdzona. Test `cards-db` bywa niestabilny (losowania).
 - Niebieska, czarna i zielona ramka ewolucji są w małej rozdzielczości.

@@ -7,7 +7,7 @@ import {makeServer} from '../src/server.mjs';
 
 const dir=fileURLToPath(new URL('../../assets/cards/',import.meta.url));
 // Grafik kart nie ma w repo: test dokłada brakujące pliki i sprząta tylko swoje.
-const files=['zz-route-test.webp','zz-route-test.png','zz-route-test.json','manifest.json'];
+const files=['zz-route-test.webp','zz-route-test.png','zz-route-test.json','manifest.json','rewers.webp'];
 
 let reads=0;
 async function statuses(enabled){
@@ -33,6 +33,7 @@ test('card art exists for the browser only while the card system is enabled',asy
  for(const name of made)writeFileSync(dir+name,'{}');
  try{
   assert.deepEqual(await statuses(true),{'/engine-art/cards/x.webp':200,'/engine-art/cards/manifest.json':200,
+   '/engine-art/cards/rewers.webp':200,
    '/engine-art/cards/x.png':404,'/engine-art/cards/x.json':404,'/world-editor-art/cards/x.webp':404});
   assert.deepEqual([...new Set(Object.values(await statuses(false)))],[404]);
  }finally{

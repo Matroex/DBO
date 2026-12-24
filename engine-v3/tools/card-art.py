@@ -135,6 +135,8 @@ def build(source, target, frames=None):
                 print('POMINIĘTO', card, '- brak warstwy -postac albo wiersza w tabeli warstw', file=sys.stderr)
                 continue
             manifest[card] = {'v': convert(stem) + convert(card + '-postac'), 'figure': figures[card]}
+        elif stem == 'rewers':  # rewers zakrytej karty to nie karta, więc bez wpisu w manifeście
+            convert(stem)
         else:
             manifest[stem] = {'v': convert(stem)}
     if frames and frames.is_dir():
@@ -155,7 +157,7 @@ def selftest():
     with tempfile.TemporaryDirectory() as tmp:
         source, target = Path(tmp, 'in'), Path(tmp, 'out')
         source.mkdir()
-        for name in ('a', 'b-tlo', 'b-postac', 'c-tlo'):
+        for name in ('a', 'b-tlo', 'b-postac', 'c-tlo', 'rewers'):
             Image.new('RGBA', (1200, 900)).save(source / (name + '.png'))
         (source / 'LISTA.md').write_text('| `b-tlo.png` | Be |\n| Be | 100, 100, 200, 100 | 0, 576, 432, 576 |\n', 'utf-8')
         Image.new('RGBA', (430, 608)).save(source / 'ramka-zolta.png')
@@ -170,6 +172,7 @@ def selftest():
         (source / 'ramka-zolta.png').unlink()
         manifest = build(source, target)
         assert set(manifest) == {'a', 'b'}, manifest
+        assert (target / 'rewers.webp').exists()
         assert manifest['b']['figure'] == [0.0, 50.0, 50.0, 50.0], manifest
         assert Image.open(target / 'a.webp').size == (600, 450)
         Image.new('RGBA', (600, 600)).save(source / 'a.png')
