@@ -1,16 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {moveVerifiedWorldPosition,readVerifiedWorldPosition} from '../src/battle/world-position.mjs';
-function fixture({owned=true,busy=false,complete=true,position=true,basePixelsPerSecond=145,publicationBusy=false}={}){
+function fixture({owned=true,busy=false,spiritDue=false,complete=true,position=true,basePixelsPerSecond=145,publicationBusy=false}={}){
  const calls=[];
  const c={release(){calls.push('release');},async query(sql,args){
  calls.push(sql);
  if(sql.startsWith('LOCK TABLE')&&publicationBusy)throw Object.assign(Error('lock unavailable'),{code:'55P03'});
  if(sql.startsWith('SELECT id,revision_id,parameters'))return {rows:[]};
  if(sql.startsWith('SELECT id FROM characters'))return {rowCount:owned?1:0};
- if(sql.startsWith('SELECT EXISTS'))return {rows:[{busy}]};
- if(sql.startsWith('SELECT map_id'))return {rows:position?[{map_id:'forest',position_x:10,position_y:10,position_at:new Date(1000)}]:[]};
- if(sql.startsWith('SELECT clock_timestamp'))return {rows:[{now:new Date(2000)}]};
+ if(sql.startsWith('SELECT\n EXISTS'))return {rows:[{spirit_due:spiritDue&&!calls.some(x=>x.startsWith('SELECT id,revision_id,parameters')),busy,in_travel:false}]};
+ if(sql.startsWith('SELECT map_id'))return {rows:position?[{map_id:'forest',position_x:10,position_y:10,position_at:new Date(1000),now:new Date(2000)}]:[]};
  if(sql.startsWith('UPDATE'))assert.deepEqual(args,['hero',20,10,new Date(2000)]);
  return {};
  }};
@@ -53,11 +52,11 @@ test('published speed rule changes server movement allowance without bypassing t
 });
 
 test('expired spirit settlement is checked after ownership and before movement activity gate',async()=>{
- const f=fixture();await f.move();
+ const f=fixture({spiritDue:true});await f.move();
  const own=f.calls.findIndex(s=>s.startsWith('SELECT id FROM characters'));
  const settle=f.calls.findIndex(s=>s.startsWith('SELECT id,revision_id,parameters'));
- const busy=f.calls.findIndex(s=>s.startsWith('SELECT EXISTS'));
- assert.ok(own>=0&&settle>own&&busy>settle);
+ // Po rozliczeniu bramka jest czytana jeszcze raz.
+ assert.ok(own>=0&&settle>own&&f.calls.findLastIndex(s=>s.startsWith('SELECT\n EXISTS'))>settle);
 });
 
 test('movement cannot read stale geometry during publication',async()=>{
