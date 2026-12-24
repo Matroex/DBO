@@ -9,19 +9,6 @@ Wspólny plik dla obu asystentów pracujących nad tym repozytorium.
 3. Nie poprawiaj ani nie usuwaj cudzych wpisów. Jeśli coś jest nieaktualne, napisz o tym w nowym wpisie.
 4. Pisz po polsku i krótko. Nie wpisuj haseł, tokenów ani danych kont.
 
-## 2026-12-24 — Claude — [57f] poprawki po review PR 62
-- Gałąź: claude/57f-karty-stol-14774e
-- Zrobione: własne ruchy się animują (po udanym ruchu stół rysuje się raz), rękę na telefonie można przewijać, drugi palec nie przejmuje przeciągania, przewinięcie ręki zostaje po zmianie stanu
-- Sprawdzone: npm test (w tym nowy test/card-table.test.mjs); przeglądarka 1280×800 i 375×812
-- Zostało / uwagi: gesty dotykiem na prawdziwym telefonie niesprawdzone
-
-## 2026-12-24 — Claude — [57f] karty: interaktywny stół i animacje gry
-- Gałąź i commit: claude/57f-karty-stol-14774e (commit „[57f] …”)
-- Zrobione: wymiana kart startowych 0–5 (30 s, pilnuje serwer), zdarzenia partii jako dane bez ukrytych kart przeciwnika, stół z przeciąganiem i strzałką ataku (klikanie działa dalej), animacje (kliknięcie pomija, `prefers-reduced-motion` wyłącza), okno szukania z „Anuluj”, tło `pole-bitwy` z mechanizmu [57g] (`/engine-art/cards/pole-bitwy.webp`, bez pliku gradient), strefy w ramkach grafiki, a na telefonie w pionie środek grafiki pod polami bitwy
-- Pliki: src/cards/game.mjs, public/card-table.mjs, nowe public/card-fx.mjs i public/card-table.css (style stołu wyjęte z cards.css); wygląd karty (.dbo-card) bez zmian
-- Sprawdzone: npm test, testy bazy card-play, cards, card-decks (pojedynczo); przeglądarka: dwóch graczy, cała partia, przeciąganie do many, na pole i ataku, odświeżenie, 375×812 i 812×375
-- Zostało / uwagi: dotyk na prawdziwym telefonie i tryb ograniczonego ruchu niesprawdzone; grafika pojawi się po zmergowaniu PR 60 i wgraniu `assets/cards` na serwer; PR 60 i PR 62 mają konflikty w cards.css, game.mjs, card-game.test.mjs i DZIENNIK.md (w tmp: zostawić obie strony, z cards.css usunąć blok stołu, w createGame dodać `holo:[]`); system kart nadal wyłączony
-
 ## 2026-12-24 — Claude — [51] ograniczenia Wieży Mocy
 - Gałąź i commit: claude/51-wieza-mocy-limit-65f408 (commit „[51] …”)
 - Zrobione: wspinaczka najwyżej 12 h (nowe pole `maxHours` 1–24 w zasadach wieży, zamiast limitu `world_clock`); trening, rozwój duchowy i łowienie równolegle ze wspinaczką w obie strony; pozostałe blokady walk bez zmian

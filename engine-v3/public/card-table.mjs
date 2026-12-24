@@ -163,10 +163,12 @@ export function initCardTable({root,api,characterId,enabled,open}){
     removeEventListener('pointermove',shift);removeEventListener('pointerup',end);removeEventListener('pointercancel',end);
     if(!ghost)return;
     dragging=false;ghost.remove();
+    // Przeglądarka przejęła gest (przewijanie ręki): bez przebudowy, bo urwałaby je.
+    if(event.type==='pointercancel'){for(const node of play.querySelectorAll('.is-drop'))node.classList.remove('is-drop');draw();return;}
     // Puszczenie nad tą samą kartą nie może jeszcze zaliczyć się jako kliknięcie.
     const swallow=click=>{click.stopPropagation();click.preventDefault();};
     addEventListener('click',swallow,{capture:true,once:true});setTimeout(()=>removeEventListener('click',swallow,true));
-    const action=event.type==='pointerup'?dropAction(kind,u,game,document.elementFromPoint(event.clientX,event.clientY)):null;
+    const action=dropAction(kind,u,game,document.elementFromPoint(event.clientX,event.clientY));
     if(action)move(action);
     draw(true);
    };
