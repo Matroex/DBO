@@ -29,6 +29,56 @@ Wzór wpisu:
 - Uwaga: moby mają 2 szybkości na poziom, więc postać z 12 i więcej na poziom unika 90% ich ciosów. Testy bazy bossa grupowego i rozliczeń poprawione pod nowy unik.
 - Zostało: przeliczenie symulatora [46a]; jeśli PR z migracją 211/212 wejdzie po tym, trzeba mu podnieść numer.
 
+## 2026-12-24 — Claude — [55] CI `starter-journey`: `Earn level 60`
+- Gałąź i commit: claude/55-statystyki-mobow-6296aa, commit z tym wpisem
+- Zrobione: pętla do poziomu 60 w Górskim Miasteczku nie miała zapasu (60 z 60 polowań); bohater testu trenuje tam trzy tury zamiast jednej, próg pada na 43. polowaniu.
+- Sprawdzone: 4 przebiegi lokalne (43 polowania, 27 śmierci).
+
+## 2026-12-24 — Claude — [55] scalenie PR 48 i przycinanie poziomu
+- Gałąź i commit: claude/55-statystyki-mobow-6296aa, commit z tym wpisem
+- Zrobione: scalony Enginev3 (PR 48); poziom do 1 000 000 przycinany w `enemyStats` (także podgląd mapy).
+- Sprawdzone: `npm test`, testy bazy `world-http-db` i `starter-journey`.
+
+## 2026-12-24 — Claude — [55] uwagi z ponownego review PR 49
+- Gałąź i commit: claude/55-statystyki-mobow-6296aa, commit z tym wpisem
+- Zrobione: `world-http-db` cofa czas walki przed pierwszym krokiem (flake z PR 47); `starter-journey` ma limit 35 śmierci (pomiary 29 i 30); walidacja wymaga pól starego wzoru; moby startowe bez podziału ataku; poziom przeciwnika przycięty do 1 000 000.
+- Zostało / uwagi: PR 48 nie był jeszcze w Enginev3; po jego merge scalić (ten sam test).
+
+## 2026-12-24 — Claude — [55] flake ręcznej Wieży w CI i scalenie Enginev3
+- Gałąź i commit: claude/55-statystyki-mobow-6296aa, bd51fabc
+- Zrobione: scalony Enginev3 (PR 45); `world-http-db` czeka na pierwszy takt przed sprawdzeniem loadoutu (takt 25 ms, wcześniej 409 `dungeon_tick_conflict`).
+- Zostało / uwagi: po merge PR 48 trzeba scalić jeszcze raz (ten sam test).
+
+## 2026-12-24 — Claude — [55] moby startowe po staremu
+- Gałąź i commit: claude/55-statystyki-mobow-6296aa, commit z tym wpisem
+- Zrobione: decyzja właściciela — moby (nie bossowie) z map `laguna` i `island` mają dotychczasowe statystyki i HP, bez minimalnych obrażeń; reszta po nowemu. Ręczne statystyki mobów zostają i nadpisują wzór.
+- Zostało / uwagi: pola starego wzoru (`strengthPerLevel` itd.) nadal sterują mobami startowymi, ale kreator ich nie pokazuje.
+
+## 2026-12-24 — Claude — [55] poprawki po review PR 49 i scalenie [52a]
+- Gałąź i commit: claude/55-statystyki-mobow-6296aa, commit z tym wpisem
+- Zrobione: unik nie zabiera minimum 1%/3%; podział ataku nie zwiększa obrażeń; poziom moba i bossa w kreatorze do 1 000 000; walki na wersji sprzed [55] liczą się po staremu; tryb ręczny Wieży zostaje na starym wzorze (`legacy:true`, pola `strengthPerLevel` itd. zostają w `world_mob_stats`, ale kreator ich już nie pokazuje). Migracja przenumerowana na 212 (211 ma PR 48).
+- Zostało / uwagi: decyzja właściciela o mobach startowych (nowy gracz bije je dużo dłużej, CI `starter-journey`) i o ręcznych statystykach mobów.
+
+## 2026-12-24 — Claude — [55] statystyki mobów i bossów od wzorcowej postaci
+- Gałąź i commit: claude/55-statystyki-mobow-6296aa (z Enginev3), commit z tym wpisem
+- Zrobione: wzorcowa postać (start + jeden 6 h trening na poziom, podzielony na 5 statystyk); mob = HP na 3 ciosy, atak/obrona/szybkość 50%; boss = 100% i ręczne HP; minimum trafienia 1%/3% maks. HP; zwykły atak dzielony na żywych przeciwników, techniki nie; parametry w kreatorze (`world_mob_stats`). Migracja 211 usuwa bossom stare statystyki poza HP.
+- Pliki: engine-v3/{migrations/211_reference_enemy_stats.sql,src/battle/enemy-stats.mjs,src/domain/{world-mob,world-attacks,world-battle,turn}.ts,src/battle/{world-enemy,world-adapters,world-map-http,high-tower-dungeon}.mjs,public/content-studio.mjs}
+- Zostało / uwagi: unik z samej szybkości (bez zmian, [46]) przy mobach od ok. 700. poziomu daje wzorcowej postaci 100% uniku. PR 47 ([52a]) liczy ręczną Wieżę przez `loadDungeonWaves`, więc po scaleniu dostanie nowe statystyki mobów.
+
+## 2026-12-23 — Claude — [43a] Formy finalne: pula bonusów
+- Gałąź i commit: claude/43a-pula-bonusow, PR do Enginev3 z `[43a]` w tytule
+- Zrobione: migracja 199 (tabela `character_form_bonuses`, `activated_at` przemiany, parametr `form_pool` z 16 bonusami, ceny 10/20/30, maks. 30). Przemiana może mieć walutę puli (`poolCurrency`); w oknie formy zakup i ulepszanie, w Kreatorze edytor puli i wybór waluty. Forma z pulą nie ma własnego mnożnika PvM. „Szansa na Zenkai Power” i „Szansa połączenia przedmiotów” są widoczne, ale niekupowalne (nie ma takich mechanik).
+- Pliki: engine-v3/src/client/form-pool.mjs, src/character/technique-upgrade.mjs, src/battle/{player-snapshot,world-rewards,pvp-map}.mjs, public/{play,content-studio,creator-techniques}.mjs, test/form-bonuses-db.integration.mjs, .github/workflows/engine-v3-db.yml
+- Sprawdzone: `npm test` 857/857, `npm run test:db -- test/form-bonuses-db.integration.mjs`, w przeglądarce (jednorazowa baza): edytor puli, publikacja formy, zakup, podwójne kliknięcie bez podwójnego pobrania, włączenie formy.
+- Zostało / uwagi dla drugiego: 8 form i działanie w PvP to [43b]. Do decyzji właściciela: dwie brakujące mechaniki; „Krytyki technik” liczone jako obrażenia krytyczne technik; „Szansa na Zenkai Boost” dodaje punkty procentowe.
+
+## 2026-12-24 — Claude — [50] Blokada walki i cień przy teleporcie gildii
+- Gałąź i commit: claude/50-blokady-walki-cien-6443c0 (z Enginev3), commit z tym wpisem
+- Zrobione: wspólna blokada `assertFreeToFight` (trening, rozwój duchowy, lot, trwająca walka) w `world-repository.mjs`; doszedł do niej atakujący w PvP na mapie (obie Wysokie Wieże już przez nią szły, doszedł test). Teleport gildii wysyła i odwołuje trenujących; walczący zostawia na planecie cień, który po końcu walki zamienia się w postać (trigger z migracji 211).
+- Pliki: engine-v3/{migrations/211_planet_shadow.sql,src/battle/{world-repository,pvp-map}.mjs,src/character/guild-planets.mjs,public/play.mjs}, testy {guild-planets,pvp-war,power-tower}-db
+- Sprawdzone: npm test, test/{guild-planets,pvp-war,power-tower}-db.integration.mjs, wysłanie cienia i wejście po walce w przeglądarce na jednorazowej bazie (walkę wstawioną i kończoną SQL-em).
+- Zostało / uwagi: postać fizycznie stojąca na planecie i walcząca (Wieża Mocy) po „Odwołaj” wraca od razu na miejsce wysłania (inaczej utknęłaby na planecie bez obecności).
+
 ## 2026-12-24 — Claude — [46a] Scalenie i dwa zdania w raporcie
 - Gałąź i commit: claude/46a-remisy (PR 45)
 - Zrobione: scalony Enginev3, doprecyzowany zakres nowych zasad i walki z potworami.

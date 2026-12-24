@@ -84,6 +84,8 @@ test('new player earns starter quest rewards and travels to the island through a
   }
   assert.ok(Math.hypot(marker.x-pos.x,marker.y-pos.y)<=15,'walk reached tent');
   const {battle}=await post('/world-battle/start',{encounterId:'laguna:mob:0'});
+  // Moby startowe po staremu: zwykły atak nie dzieli się na grupę.
+  assert.equal((await pool.query('SELECT state FROM active_world_battles WHERE id=$1',[battle.id])).rows[0].state.splitBasic,false);
   assert.equal((await claim(quest,1,409)).error,'quest_busy');
   const stopped=await advanceAndStop(battle.id,300000);
   assert.equal(stopped.status,'finished');assert.ok(stopped.kills>=10,'Actual combat kills: '+stopped.kills);
@@ -187,12 +189,18 @@ test('new player earns starter quest rewards and travels to the island through a
   const originalRandom=Math.random;let seed=0x6d2b79f5;
   Math.random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
   try{
+   // [55] Moby poza mapami startowymi są liczone od postaci trenującej co poziom:
+   // po śmierci w walce gracz trenuje normalnie, a bez ani jednego zabójstwa próbuje znowu.
+   let deaths=0;
    async function hunt(encounterId,offset=600000){
-    const {battle}=await post('/world-battle/start',{encounterId});
-    const result=await advanceAndStop(battle.id,offset);
-    assert.ok(result.kills>0,'Battle failed to earn kills: '+JSON.stringify(result));
-    await post('/world-battle/claim',{battleId:battle.id,sell:[]});
-    return result;
+    for(let attempt=0;;attempt++){
+     const {battle}=await post('/world-battle/start',{encounterId});
+     const result=await advanceAndStop(battle.id,offset);
+     await post('/world-battle/claim',{battleId:battle.id,sell:[]});
+     if(result.outcome==='loss'){deaths++;for(const attribute of ['strength','speed','endurance','intelligence','ki'])await train(attribute,6);}
+     if(result.kills>0)return result;
+     assert.ok(attempt<20,'Battle failed to earn kills: '+JSON.stringify(result));
+    }
    }
    // Stone is a 1% drop: earn it through settlement, never inject a reward.
    for(let attempt=0;attempt<12;attempt++){
@@ -508,10 +516,14 @@ test('new player earns starter quest rewards and travels to the island through a
    if((await get('')).level<60)assert.equal((await claim(traveler,3,409)).error,'quest_requirement_unmet');
    await start('mountain-town-treasures');await claim('mountain-town-treasures',0);
    assert.equal((await claim('mountain-town-treasures',1,409)).error,'quest_requirement_unmet');
-   for(const attribute of ['strength','speed','endurance','intelligence','ki'])await train(attribute,6);
+   // [55] Moby miasteczka są liczone od postaci z treningiem na każdy poziom. Po jednej turze
+   // próg 60 wypadał dokładnie na ostatnim z 60 polowań, więc bohater trenuje trzy tury.
+   for(let i=0;i<3;i++)for(const attribute of ['strength','speed','endurance','intelligence','ki'])await train(attribute,6);
    await walkTo(town,p=>isNearWorldEncounter(town,{...p,mapId:town.id},'mob'));
-   for(let attempt=0;attempt<60&&(await get('')).level<60;attempt++)await hunt('mountaintown:mob:0',600000);
+   let townHunts=0;
+   for(;townHunts<60&&(await get('')).level<60;townHunts++)await hunt('mountaintown:mob:0',600000);
    assert.ok((await get('')).level>=60,'Earn level 60');
+   console.log('town hunts',townHunts);
    await claim(traveler,3);assert.equal((await claim(traveler,4)).progress.completed,true);
    const armyPortal=town.portals.find(p=>p.to==='armyBase');assert.ok(armyPortal);
    await walkTo(town,p=>Math.hypot(p.x-armyPortal.x,p.y-armyPortal.y)<50);
@@ -620,6 +632,9 @@ test('new player earns starter quest rewards and travels to the island through a
    assert.equal(progress.find(q=>q.quest_id===chapter).completed,true);
    assert.equal(progress.find(q=>q.quest_id===tournament).completed,true);
    assert.equal((await get('/world-position')).position.mapId,'nowa-mapa-5');
+   console.log('journey deaths',deaths);
+   // Pomiar: 29. Więcej znaczy, że gra zrobiła się trudniejsza, a trening po śmierci to ukrywa.
+   assert.ok(deaths<=35,'Deaths in the journey: '+deaths);
 
   }finally{Math.random=originalRandom;}
  }finally{if(server)await new Promise(resolve=>server.close(resolve));await pool.end();}

@@ -203,9 +203,10 @@ export function memoryClient(state,items={}){
  return {async query(sql,params=[]){
   if(sql.includes('FROM characters c WHERE c.id'))return {rows:[state]};
   if(sql.startsWith('SELECT status FROM content_revisions'))return {rows:[{status:'published'}]};
+  if(sql.startsWith('SELECT definition_id,data FROM content_definitions WHERE revision_id=$1 AND ((kind'))return {rows:['world_mob_stats','training','attributes','hit'].map(id=>({definition_id:id,data:definitions.combat_rules.get(id)}))};
   if(sql.startsWith('SELECT definition_id,data FROM content_definitions'))return {rows:params[2].flatMap(id=>definitions[params[1]]?.has(id)?[{definition_id:id,data:data(params[1],id)}]:[])};
   if(sql.includes("definition_id='medals'"))return {rows:[{data:definitions.combat_rules.get('medals')}]};
-  if(sql.startsWith('SELECT kind,definition_id,data'))return {rows:[{kind:'enemy',definition_id:params[1],data:definitions.enemy.get(params[1])},{kind:'combat_rules',definition_id:'world_mob_stats',data:definitions.combat_rules.get('world_mob_stats')}]};
+  if(sql.startsWith("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='enemy'"))return {rows:[{data:definitions.enemy.get(params[1])}]};
   throw Error('Symulator nie zna zapytania: '+sql);
  }};
 }
