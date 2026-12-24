@@ -16,8 +16,8 @@
 .card-board .card-opponent-hand .card-shield,.card-board .card-opponent-hand .card-back{width:24px}
 .dbi-cards button.card-piece,.dbi-cards button.card-piece:hover:not(:disabled){display:block;min-height:0;padding:0;border:0;background:none;color:inherit;font-weight:400}
 .card-piece{position:relative;width:84px;border-radius:10px;transition:transform .15s}
-.card-piece .dbo-card{width:84px;padding:3px;border-width:3px;font-size:10px}
-.card-piece .dbo-card-text{display:none}.card-piece .dbo-card-name{min-height:0}
+.card-piece .dbo-card{width:84px}
+.card-piece .dbo-card .dbo-card-text{display:none}
 .card-piece.is-ready{box-shadow:0 0 0 2px #8fe3a0}.card-piece.is-target{box-shadow:0 0 0 3px #ff6f5e;cursor:crosshair}
 .card-piece.is-selected{box-shadow:0 0 0 3px #ffd085;transform:translateY(-4px)}
 .card-piece.is-tapped{transform:rotate(12deg);filter:brightness(.6)}
@@ -25,7 +25,7 @@
 .card-chip{display:block;max-width:110px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:3px 7px;border:2px solid var(--edge);border-radius:6px;background:#0d1c2c;font:11px system-ui}
 .card-power{position:absolute;right:-4px;bottom:-4px;padding:1px 5px;border-radius:8px;background:#c78d42;color:#10202e;font:800 12px system-ui}
 .card-unit .dbo-card-power{visibility:hidden}
-.card-back{display:flex;flex-direction:column;align-items:center;justify-content:center;box-sizing:border-box;width:60px;aspect-ratio:5/7;border:3px solid #b08c52;border-radius:8px;background:repeating-linear-gradient(45deg,#1b3350,#1b3350 6px,#12263d 6px,#12263d 12px);color:#ffe0a3;font:700 11px system-ui;text-align:center}
+.card-back{display:flex;flex-direction:column;align-items:center;justify-content:center;box-sizing:border-box;width:60px;aspect-ratio:5/7;border:3px solid #b08c52;border-radius:8px;background:url(/engine-art/cards/rewers.webp) center/cover,repeating-linear-gradient(45deg,#1b3350,#1b3350 6px,#12263d 6px,#12263d 12px);color:#ffe0a3;font:700 11px system-ui;text-align:center;text-shadow:0 0 3px #000,0 1px 3px #000}
 .card-shield{width:60px}.card-shield .dbo-card{width:60px}
 .dbi-cards button.card-pile{display:flex;flex-direction:column;align-items:center;justify-content:center;width:64px;aspect-ratio:5/7;padding:2px;font-size:11px}
 .card-pile strong{font-size:18px}
@@ -36,7 +36,7 @@
 /* Palec w bok przewija rękę, w górę przeciąga kartę. */
 .card-hand .card-piece.is-draggable{touch-action:pan-x}
 .card-inspect{display:flex;flex-direction:column;align-items:stretch;gap:6px;font-size:13px}
-.card-inspect .dbo-card-text{display:none}.card-inspect p{margin:0}.card-inspect-text{line-height:1.4}
+.card-inspect .dbo-card .dbo-card-text{display:none}.card-inspect p{margin:0}.card-inspect-text{line-height:1.4}
 .card-choice{border:2px solid #ffd085;border-radius:10px;background:#0d1c2c;padding:10px;margin:8px 0;text-align:center}
 .card-choice .card-controls{justify-content:center}.card-choice p{margin:0 0 6px}
 .card-owner{display:block;font-size:11px;color:#c9d6e2}
@@ -77,7 +77,7 @@
 }
 @media(max-width:720px){.card-table{grid-template-columns:minmax(0,1fr)}
  /* Podgląd karty obok jej opisu, żeby nie odsuwał ręki od pola bitwy. */
- .card-inspect{flex-direction:row;flex-wrap:wrap;align-items:flex-start}.card-inspect>.dbo-card{width:96px;margin:0;font-size:10px}.card-inspect>p{flex:1;min-width:140px}
+ .card-inspect{flex-direction:row;flex-wrap:wrap;align-items:flex-start}.card-inspect>.dbo-card{width:96px;margin:0;font-size:10px}.card-inspect>:is(p,ul){flex:1;min-width:140px}
 }
 @media(max-height:500px){.card-table{grid-template-columns:minmax(0,1fr) 140px}.card-field{min-height:92px}
  /* Niski ekran: przyciski obok ręki, żeby przyklejony dół nie zasłaniał stołu. */
@@ -104,7 +104,7 @@
  .card-board .card-piles:has(+[data-zone="opp:shields"]){left:3.94%;top:16.53%}
  .card-board [data-zone="me:shields"]+.card-piles{left:83.63%;top:70.5%}
  .card-board .card-piece{flex:0 1 6.8cqw;width:6.8cqw;min-width:0}
- .card-board .card-piece .dbo-card{width:100%;padding:2px;font-size:8px}
+ .card-board .card-piece .dbo-card{width:100%}
  .card-board .card-mana .card-piece{flex:none;width:auto}
  .card-board .card-chip{max-width:max(34px,7cqw);font-size:max(8px,1.1cqw);padding:1px 4px}
  .card-board .card-power{right:-2px;bottom:-2px;padding:0 3px;font-size:max(8px,1.1cqw)}

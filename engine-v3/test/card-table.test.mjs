@@ -4,7 +4,7 @@ import {registerHooks} from 'node:module';
 
 // Stół z public/ na udawanym DOM-ie: moduły przeglądarkowe zastępują zaślepki, a animacje tylko notują wywołania.
 const stubs={
- '/card-view.mjs':'export const cardTile=()=>{const tile=document.createElement("div"),cost=document.createElement("span");cost.className="dbo-card-cost";tile.append(cost);return tile;};',
+ '/card-view.mjs':'export const abilityList=()=>document.createElement("ul");export const cardTile=()=>{const tile=document.createElement("div"),cost=document.createElement("span");cost.className="dbo-card-cost";tile.append(cost);return tile;};',
  '/confirm-click.mjs':'export const confirmClick=()=>true;',
  '/card-fx.mjs':'export const createCardFx=()=>({snapshot:()=>null,play:async()=>{globalThis.fxCalls.push("play");},skip:()=>{globalThis.fxCalls.push("skip");}});',
 };

@@ -1,5 +1,5 @@
 // Karty DBOIdle [57c][57f]: poczekalnia, stół do gry na żywo i ranking. Zasady i czas liczy serwer; animacje: card-fx.mjs.
-import {cardTile} from '/card-view.mjs';
+import {abilityList,cardTile} from '/card-view.mjs';
 import {confirmClick} from '/confirm-click.mjs';
 import {createCardFx} from '/card-fx.mjs';
 
@@ -125,7 +125,7 @@ export function initCardTable({root,api,characterId,enabled,open}){
  function preview(game){
   const card=game.cards[inspected];
   if(!card)return [el('p','','Wskaż kartę, aby ją przeczytać.')];
-  return [cardTile(card),el('p','',[card.race,card.character].filter(Boolean).join(' · ')),el('p','card-inspect-text',card.text||'Bez zdolności.')];
+  return [cardTile(card),el('p','',[card.race,card.character].filter(Boolean).join(' · ')),abilityList(card)];
  }
  function inspect(game,cardId){inspected=cardId;play.querySelector('.card-inspect')?.replaceChildren(...preview(game));}
  // Karta na stole: podgląd po najechaniu, klik zależnie od kontekstu.

@@ -30,12 +30,12 @@ const find=(state,u)=>{for(const p of [0,1]){const creature=state.players[p].fie
 export const presetCard=(state,cardId,compiledCard)=>{cardDef(state,cardId);compiled.get(state).set(cardId,compiledCard);};
 
 export function createGame({players,defs,rnd,now}){
- const state=/** @type {any} */({v:1,defs,cards:{},players:[],turn:rnd(2),turnNo:1,queue:[],pending:null,attack:null,charged:false,attacked:false,expired:false,winner:null,log:[],events:[],seq:0,mulligan:{done:[false,false]},clock:{left:turnMs,since:now,wait:'mulligan'}});
+ const state=/** @type {any} */({v:1,defs,cards:{},holo:[],players:[],turn:rnd(2),turnNo:1,queue:[],pending:null,attack:null,charged:false,attacked:false,expired:false,winner:null,log:[],events:[],seq:0,mulligan:{done:[false,false]},clock:{left:turnMs,since:now,wait:'mulligan'}});
  const total=players.reduce((sum,player)=>sum+player.deck.length,0);
  // Numer egzemplarza nie może zdradzać ani karty, ani miejsca w talii.
  const ids=shuffle(Array.from({length:total},(_,i)=>i+1),rnd);
- for(const {id,name:nick,deck} of players){
-  const pile=shuffle(deck.map(cardId=>{if(!compileCard(defs[cardId],Object.values(defs)))throw Error('card_unsupported');const u=ids.pop();state.cards[u]=cardId;return u;}),rnd);
+ for(const {id,name:nick,deck,holo=[]} of players){
+  const pile=shuffle(deck.map(cardId=>{if(!compileCard(defs[cardId],Object.values(defs)))throw Error('card_unsupported');const u=ids.pop();state.cards[u]=cardId;if(holo.includes(cardId))state.holo.push(u);return u;}),rnd);
   state.players.push({id,name:nick,shields:pile.splice(0,shieldCount),hand:pile.splice(0,handSize),deck:pile,mana:[],grave:[],field:[],
    brokenShields:0,protected:false,noAttackTurn:0,discount:{evolution:0,next:0},gameDiscount:{},raceBoost:{},seen:[]});
  }
@@ -713,7 +713,9 @@ export function moves(state,p){
 }
 export function view(state,p){
  const shown=new Set();
- const card=u=>{shown.add(state.cards[u]);return {u,card:state.cards[u]};};
+ // Holo to osobny klucz w `cards`, bo tę samą kartę przeciwnik może mieć zwykłą.
+ const key=u=>{const id=state.cards[u]+(state.holo?.includes(u)?'*':'');shown.add(id);return id;};
+ const card=u=>({u,card:key(u)});
  const side=i=>{
   const player=state.players[i],own=i===p;
   return {name:player.name,deck:player.deck.length,
@@ -726,14 +728,16 @@ export function view(state,p){
  const me=side(p),enemy=side(other(p));
  const events=(state.events??[]).map(({secret,p:actor,...event})=>{
   if(secret&&actor!==p)for(const key of secret)delete event[key];
-  if(event.card)shown.add(event.card);
+  // Animacja ma lecieć tą samą kartą co na stole, więc Holo dostaje swój klucz także tutaj.
+  if(event.card&&event.card===state.cards[event.u])event.card=key(event.u);
+  else if(event.card)shown.add(event.card);
   return {...event,...actor!==undefined&&{mine:actor===p}};
  });
  const mulligan=state.mulligan?{done:state.mulligan.done[p],opponentDone:state.mulligan.done[other(p)]}:null;
  const {pending}=state;
- const choice=pending&&pending.p===p?{title:pending.title,min:pending.min,max:pending.max,items:pending.items.map(({own,...i})=>{if(i.card)shown.add(i.card);return {...i,...own!==undefined&&{mine:own===p}};})}:null;
+ const choice=pending&&pending.p===p?{title:pending.title,min:pending.min,max:pending.max,items:pending.items.map(({own,...i})=>{if(i.card)i.card=key(i.id);return {...i,...own!==undefined&&{mine:own===p}};})}:null;
  return {turnNo:state.turnNo,myTurn:state.turn===p,waiting:!!pending&&pending.p!==p,deadline:deadline(state),
   winner:state.winner===null?null:state.winner===-1?'draw':state.winner===p?'me':'opponent',me,opponent:enemy,choice,moves:moves(state,p),mulligan,events,
   log:state.log.filter(entry=>entry.only===undefined||entry.only===p).map(({n,text})=>({n,text})),
-  cards:Object.fromEntries([...shown].map(id=>[id,state.defs[id]]))};
+  cards:Object.fromEntries([...shown].map(id=>[id,id.endsWith('*')?{...state.defs[id.slice(0,-1)],holo:true}:state.defs[id]]))};
 }
