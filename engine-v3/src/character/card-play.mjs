@@ -77,7 +77,7 @@ function advance(row,now){
  if(absent){forfeit(row.state,absent.p,' nie wraca od 3 minut.');return true;}
  return tick(row.state,rnd,now.getTime());
 }
-export async function advanceCardGames(pool,now=new Date()){
+export async function advanceCardGames(pool,now=new Date(),onError=error=>{throw error;}){
  const enabled=(await publishedCardRules(pool))?.enabled;
  // Wyłączenie systemu przerywa partie bez wyniku.
  if(!enabled)await pool.query("UPDATE card_games SET status='cancelled',finished_at=$1 WHERE status='active'",[now]);
@@ -85,10 +85,11 @@ export async function advanceCardGames(pool,now=new Date()){
  await pool.query('DELETE FROM card_invites WHERE created_at<$1',[new Date(now.getTime()-inviteMs)]);
  if(!enabled)return;
  const {rows}=await pool.query("SELECT id FROM card_games WHERE status='active' AND next_at<=$1 LIMIT 100",[now]);
+ // Jedna zepsuta partia nie zatrzymuje pozostałych.
  for(const {id} of rows)await transaction(pool,async c=>{
   const {rows:[row]}=await c.query("SELECT * FROM card_games WHERE id=$1 AND status='active' FOR UPDATE SKIP LOCKED",[id]);
   if(row)await save(c,row,now,advance(row,now));
- });
+ }).catch(onError);
 }
 
 // Jedna odpowiedź dla klienta: partia (albo ostatnio zakończona), kolejka i zaproszenia.
@@ -109,28 +110,33 @@ async function playView(c,characterId,now){
 
 export async function cardPlayView(pool,accountId,characterId,now=new Date()){
  return transaction(pool,async c=>{
-  await ownCharacter(c,accountId,characterId);
+  // Identyfikator z bazy: adres przyjmuje też wielkie litery, a porównania z a_id/b_id są tekstowe.
+  const {id}=await ownCharacter(c,accountId,characterId);
   if(!(await publishedCardRules(c))?.enabled)return {enabled:false};
   // Odświeżenie widoku to znak obecności.
-  await c.query('UPDATE card_queue SET seen_at=$2 WHERE character_id=$1',[characterId,now]);
-  const {rows:[row]}=await c.query("SELECT * FROM card_games WHERE status='active' AND (a_id=$1 OR b_id=$1) FOR UPDATE",[characterId]);
+  await c.query('UPDATE card_queue SET seen_at=$2 WHERE character_id=$1',[id,now]);
+  const {rows:[row]}=await c.query("SELECT * FROM card_games WHERE status='active' AND (a_id=$1 OR b_id=$1) FOR UPDATE",[id]);
   if(row){
    const changed=advance(row,now);
-   if(row.state.winner===null)row[row.a_id===characterId?'a_seen':'b_seen']=now;
+   if(row.state.winner===null)row[row.a_id===id?'a_seen':'b_seen']=now;
    await save(c,row,now,changed);
   }
-  return playView(c,characterId,now);
+  return playView(c,id,now);
  });
 }
 
+// Parowanie po kolei: inaczej dwóch szukających naraz nie widzi się nawzajem, a wzajemne przyjęcia się zakleszczają.
+const matchLock=c=>c.query("SELECT pg_advisory_xact_lock(hashtext('card_match'))");
+
 const actions={
  async queue(c,{rules,me,input,now}){
+  await matchLock(c);
   await lockCharacters(c,[me.id]);
   if(await activeGame(c,me.id))throw Error('already_playing');
   const deck=await playableDeck(c,rules,me.id,input.deckId);
-  // Dwie postacie jednego konta nie grają ze sobą. SKIP LOCKED: dwóch dołączających nie bierze tego samego gracza.
+  // Dwie postacie jednego konta nie grają ze sobą.
   const {rows:[found]}=await c.query(`SELECT q.character_id,q.deck,ch.name FROM card_queue q JOIN characters ch ON ch.id=q.character_id
-   WHERE q.seen_at>$2 AND ch.deleted_at IS NULL AND ch.account_id<>(SELECT account_id FROM characters WHERE id=$1) ORDER BY q.joined_at LIMIT 1 FOR UPDATE OF q SKIP LOCKED`,[me.id,new Date(now.getTime()-queueStaleMs)]);
+   WHERE q.seen_at>$2 AND ch.deleted_at IS NULL AND ch.account_id<>(SELECT account_id FROM characters WHERE id=$1) ORDER BY q.joined_at LIMIT 1 FOR UPDATE OF q`,[me.id,new Date(now.getTime()-queueStaleMs)]);
   if(!found){
    await c.query('INSERT INTO card_queue(character_id,deck,joined_at,seen_at) VALUES($1,$2::jsonb,$3,$3) ON CONFLICT(character_id) DO UPDATE SET deck=EXCLUDED.deck,seen_at=EXCLUDED.seen_at',[me.id,JSON.stringify(deck),now]);
    return;
@@ -152,6 +158,7 @@ const actions={
  async cancelInvite(c,{me}){await c.query('DELETE FROM card_invites WHERE from_id=$1',[me.id]);},
  async decline(c,{me,input}){await c.query('DELETE FROM card_invites WHERE id=$1 AND to_id=$2',[input.inviteId,me.id]);},
  async accept(c,{rules,me,input,now}){
+  await matchLock(c);
   const {rows:[invite]}=await c.query('SELECT i.from_id,i.deck,ch.name FROM card_invites i JOIN characters ch ON ch.id=i.from_id WHERE i.id=$1 AND i.to_id=$2 AND i.created_at>$3 AND ch.deleted_at IS NULL FOR UPDATE OF i',[input.inviteId,me.id,new Date(now.getTime()-inviteMs)]);
   if(!invite)throw Error('invite_gone');
   await lockCharacters(c,[me.id,invite.from_id]);
@@ -186,7 +193,7 @@ export async function playCards(pool,accountId,characterId,input,now=new Date())
   const rules=await publishedCardRules(c);
   if(!rules?.enabled)throw Error('cards_disabled');
   const outcome=await actions[input.action](c,{rules,me,input,now});
-  return {...await playView(c,characterId,now),...outcome};
+  return {...await playView(c,me.id,now),...outcome};
  });
 }
 
@@ -195,13 +202,13 @@ export async function playCards(pool,accountId,characterId,input,now=new Date())
 const order='r.points DESC,r.wins DESC,r.games,r.reached_at,r.character_id';
 export async function cardRanking(pool,accountId,characterId,now=new Date()){
  return transaction(pool,async c=>{
-  await ownCharacter(c,accountId,characterId);
+  const {id}=await ownCharacter(c,accountId,characterId);
   if(!(await publishedCardRules(c))?.enabled)return {enabled:false};
   const result={enabled:true};
   for(const kind of ['week','month']){
    const {rows}=await c.query(`WITH ranked AS (SELECT r.character_id,ch.name,r.points,r.wins,r.games,row_number() OVER (ORDER BY ${order})::int AS place
     FROM card_ranking r JOIN characters ch ON ch.id=r.character_id AND ch.deleted_at IS NULL WHERE r.kind=$2 AND r.period=${periodStart(kind)})
-    SELECT place,name,points,wins,games,character_id=$3 AS me FROM ranked WHERE place<=20 OR character_id=$3 ORDER BY place`,[now,kind,characterId]);
+    SELECT place,name,points,wins,games,character_id=$3 AS me FROM ranked WHERE place<=20 OR character_id=$3 ORDER BY place`,[now,kind,id]);
    result[kind]={minGames:rewards[kind].minGames,rows};
   }
   return result;
@@ -209,6 +216,8 @@ export async function cardRanking(pool,accountId,characterId,now=new Date()){
 }
 // Rozsyła nagrody za zakończone okresy. Wpis w card_reward_periods i listy powstają razem, więc tylko raz.
 export async function settleCardRewards(pool,now=new Date()){
+ // Przy wyłączonym systemie nic nie wychodzi; zaległe okresy rozliczą się po włączeniu.
+ if(!(await publishedCardRules(pool))?.enabled)return 0;
  let sent=0;
  for(const [kind,plan] of Object.entries(rewards)){
   const {rows}=await pool.query(`SELECT DISTINCT r.period::text AS period FROM card_ranking r WHERE r.kind=$2 AND r.period<${periodStart(kind)}
@@ -235,7 +244,10 @@ export function startCardWorker(pool,{onError}){
  let running=false,pass=0;
  const timer=setInterval(()=>{
   if(running)return;running=true;
-  void (async()=>{await advanceCardGames(pool);if(pass++%12===0)await settleCardRewards(pool);})().catch(onError).finally(()=>{running=false;});
+  void (async()=>{
+   await advanceCardGames(pool,new Date(),onError).catch(onError);
+   if(pass++%12===0)await settleCardRewards(pool);
+  })().catch(onError).finally(()=>{running=false;});
  },5000);
  timer.unref();
  return ()=>clearInterval(timer);

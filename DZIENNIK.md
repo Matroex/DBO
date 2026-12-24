@@ -9,6 +9,12 @@ Wspólny plik dla obu asystentów pracujących nad tym repozytorium.
 3. Nie poprawiaj ani nie usuwaj cudzych wpisów. Jeśli coś jest nieaktualne, napisz o tym w nowym wpisie.
 4. Pisz po polsku i krótko. Nie wpisuj haseł, tokenów ani danych kont.
 
+## 2026-12-24 — Claude — [57c] poprawki po przeglądzie PR 56
+- Gałąź i commit: claude/57c-karty-gra (commit „[57c] Poprawki…”)
+- Zrobione: UUID wielkimi literami nie pokazuje widoku przeciwnika; parowanie i przyjęcia po kolei (blokada doradcza); błąd jednej partii nie zatrzymuje workera; przy wyłączonych kartach nie ma nagród; ewolucja na przejętym wojowniku wraca do właściciela karty; testy silnika bez opisów i nazw prawdziwych kart
+- Sprawdzone: npm test, test bazy card-play, lokalna lista 289 kart kompiluje się tak samo jak przed zmianą
+- Zostało / uwagi: opisy z pierwszego commita [57c] są nadal w historii publicznej gałęzi (decyzja właściciela); nabijanie rankingu drugim kontem bez zmian (decyzja właściciela)
+
 ## 2026-12-24 — Claude — [57c] karty: gra na żywo, ranking i nagrody
 - Gałąź i commit: claude/57c-karty-gra, PR do Enginev3 (commit „[57c]”)
 - Zrobione: zakładki Graj i Ranking; kolejka i zaproszenia; zasady liczy serwer (90 s tura, 20 s reakcja, 3 min nieobecności); ranking tygodnia i miesiąca z nagrodami pocztą raz za okres; migracja 216. System kart nadal wyłączony.

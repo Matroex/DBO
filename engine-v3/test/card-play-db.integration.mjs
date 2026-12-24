@@ -62,6 +62,12 @@ test('live card games: matchmaking, hidden cards, clocks, absence, ranking and o
   assert.ok(seenByA.me.shields.every(s=>Object.keys(s).join()==='u'));
   assert.equal(seenByA.state,undefined);
 
+  // Wielkie litery w adresie to nadal ta sama postać: nie widok przeciwnika.
+  const upper=(await cardPlayView(pool,a.account,a.id.toUpperCase(),at(1))).game;
+  assert.deepEqual(upper.me,seenByA.me);assert.equal(typeof upper.opponent.hand,'number');
+  const {rows:[seen]}=await pool.query('SELECT CASE WHEN a_id=$1 THEN a_seen ELSE b_seen END AS mine FROM card_games WHERE id=$2',[a.id,upper.id]);
+  assert.equal(seen.mine.getTime(),at(1).getTime());
+
   const [mover,waiter]=seenByA.myTurn?[a,b]:[b,a];
   const rejected=await send(waiter,{action:'move',gameId:seenByA.id,move:{type:'end'}});
   assert.equal(rejected.rejected,'invalid_move');
@@ -111,11 +117,27 @@ test('live card games: matchmaking, hidden cards, clocks, absence, ranking and o
    assert.equal((await post(body)).status,400,JSON.stringify(body));
   assert.equal((await post({action:'cancelInvite'})).status,200);
 
-  // Wyłączenie systemu przerywa trwającą partię bez punktów.
-  await send(a,{action:'queue',deckId:deckA},500);
-  await send(b,{action:'queue',deckId:deckB},501);
+  // Dwóch szukających w tej samej chwili trafia na siebie.
+  const active=async()=>(await pool.query("SELECT id FROM card_games WHERE status='active'")).rows;
+  for(let i=0;i<5;i++){
+   await Promise.all([send(a,{action:'queue',deckId:deckA},500),send(b,{action:'queue',deckId:deckB},500)]);
+   const [game,...rest]=await active();assert.ok(game&&!rest.length);
+   await send(a,{action:'move',gameId:game.id,move:{type:'surrender'}},500);
+  }
+  // Wzajemne zaproszenia przyjęte naraz: jedna partia, bez zakleszczenia.
+  await send(a,{action:'invite',name:b.name,deckId:deckA},501);
+  await send(b,{action:'invite',name:a.name,deckId:deckB},501);
+  const [toA]=(await view(a,501)).invites,[toB]=(await view(b,501)).invites;
+  const accepted=await Promise.allSettled([send(a,{action:'accept',inviteId:toA.id,deckId:deckA},501),send(b,{action:'accept',inviteId:toB.id,deckId:deckB},501)]);
+  assert.deepEqual(accepted.map(r=>r.status).sort(),['fulfilled','rejected']);
+  assert.equal(accepted.find(r=>r.status==='rejected').reason.message,'invite_gone');
+  assert.equal((await active()).length,1);
+
+  // Wyłączenie systemu przerywa trwającą partię bez punktów i wstrzymuje nagrody.
+  await pool.query("INSERT INTO card_ranking(kind,period,character_id,points,wins,games,reached_at) VALUES('week','2026-01-12',$1,3,1,1,now())",[a.id]);
   await publishCards({enabled:false});
   await advanceCardGames(pool,at(502));
-  assert.equal((await pool.query("SELECT count(*)::int AS n FROM card_games WHERE status='active'")).rows[0].n,0);
+  assert.equal((await active()).length,0);
+  assert.equal(await settleCardRewards(pool,at(503)),0);
  }finally{await pool.end();}
 });

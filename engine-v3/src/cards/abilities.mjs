@@ -43,7 +43,7 @@ const effects=[
  [/^zniszcz swojego wojownika i wojownika przeciwnika$/,()=>[op('destroy',{...own,count:1}),op('destroy',{...opp,count:1})]],
  [/^zniszcz swojego wojownika i dobierz (\d+)$/,m=>[op('sacrifice',{then:[op('draw',{count:n(m[1])})]})]],
  [/^zniszcz swojego wojownika: następny kosztuje (\d+) mniej$/,m=>[op('sacrifice',{then:[op('discount',{next:n(m[1])})]})]],
- [/^zniszcz swojego Androida, Cell dostaje jego zdolności$/,()=>[op('absorb',{race:'Android'})]],
+ [/^zniszcz swojego Androida, .+ dostaje jego zdolności$/,()=>[op('absorb',{race:'Android'})]],
  [/^zniszcz też atakującego o koszcie do (\d+)$/,m=>[op('takeAlong',{maxCost:n(m[1])})]],
  [/^cofnij wojownika do ręki właściciela$/,()=>[op('bounce',{...any,count:1})]],
  [/^cofnij do rąk (\d+) wojowników$/,m=>[op('bounce',{...any,count:n(m[1])})]],
@@ -54,7 +54,7 @@ const effects=[
  [/^cofnij swojego wojownika na rękę i dobierz kartę$/,()=>[op('bounce',{...own,count:1}),op('draw',{count:1})]],
  [/^cofnij na rękę wszystkich wojowników o sile do (\d+)$/,m=>[op('bounceAll',{maxPower:n(m[1])})]],
  [/^cofnij wszystkich innych wojowników do rąk$/,()=>[op('bounceAll',{others:true})]],
- [/^cofnij ewolucję: zdejmij górną kartę z wojownika na rękę właściciela$/,()=>[op('unevolve')]],
+ [/^cofnij ewolucję(?::|$)/,()=>[op('unevolve')]],
  [/^wojownik przeciwnika(?: o sile do (\d+))? idzie do jego many$/,m=>[op('toMana',{count:1,...m[1]&&{maxPower:n(m[1])}})]],
  [/^przeciwnik odrzuca kartę$/,()=>[op('oppDiscard',{count:1,by:'owner'})]],
  [/^Twój (.+) kosztuje (\d+) mniej do końca gry$/,m=>[op('gameDiscount',{character:m[1],value:n(m[2])})]],
@@ -66,11 +66,11 @@ const effects=[
  [/^przeciwnik niszczy (\d+) swoich wojowników$/,m=>[op('oppSacrifice',{count:n(m[1])})]],
  [/^przeciwnik niszczy (\d+) kartę ze swojej many i (\d+) wojownika$/,m=>[op('oppManaBurn',{count:n(m[1]),by:'owner'}),op('oppSacrifice',{count:n(m[2])})]],
  [/^zniszcz (\d+) kartę z many przeciwnika$/,m=>[op('oppManaBurn',{count:n(m[1]),by:'caster'})]],
- [/^obaj gracze zostawiają w manie po (\d+) kart, resztę na cmentarz$/,m=>[op('manaLimit',{keep:n(m[1])})]],
+ [/^obaj gracze zostawiają w manie po (\d+) kart\b/,m=>[op('manaLimit',{keep:n(m[1])})]],
  [/^przenieś (\d+) tarczę przeciwnika na jego cmentarz$/,m=>[op('burnShield',{count:n(m[1])})]],
  [/^przeciwnik pokazuje rękę$/,()=>[]],
  [/^skopiuj jedno jego zaklęcie i użyj$/,()=>[op('copySpell')]],
- [/^usuń z gry 1 wojownika \(nie trafia na cmentarz\)$/,()=>[op('exile',{count:1})]],
+ [/^usuń z gry 1 wojownika\b/,()=>[op('exile',{count:1})]],
  [/^(\d+) kart[ay] z talii do many$/,m=>[op('deckToMana',{count:n(m[1])})]],
  [/^1 karta z talii do many, a 1 z many na rękę$/,()=>[op('deckToMana',{count:1}),op('manaToHand',{count:1})]],
  [/^karta z many na rękę$/,()=>[op('manaToHand',{count:1})]],
@@ -112,7 +112,7 @@ const effects=[
  [/^za każdego Twojego wojownika z siłą (\d+)\+ dobierz kartę$/,m=>[op('drawPerStrong',{power:n(m[1])})]],
  [/^2 wojowników do końca tury zamienia się siłą$/,()=>[op('swapPower')]],
  [/^zamień się siłą z wojownikiem$/,()=>[op('swapSelf')]],
- [/^przejmij wojownika o sile do (\d+), póki Bebi żyje$/,m=>[op('steal',{maxPower:n(m[1])})]],
+ [/^przejmij wojownika o sile do (\d+)\b/,m=>[op('steal',{maxPower:n(m[1])})]],
  [/^zamień do (\d+) kart między ręką a maną$/,m=>[op('handManaSwap',{count:n(m[1])})]],
  [/^Twój wojownik może od razu ewoluować za (\d+) mniej$/,m=>[op('quickEvolve',{discount:n(m[1])})]],
 ];
@@ -125,7 +125,7 @@ function effect(text,all){
  }
  const both=/^dwa z efektów (.+)$/.exec(text);
  if(both){
-  // „Smoka Ziemi” w dopełniaczu: te same możliwości co na tamtej karcie, ale dwie różne.
+  // Nazwa karty stoi w dopełniaczu; te same możliwości co na tamtej karcie, ale dwie różne.
   const source=all.find(card=>card.text.includes('wybierz jedno: ')&&both[1].endsWith(card.name.split(' ').at(-1)));
   const modes=source&&effect(source.text.slice(source.text.indexOf('wybierz jedno: ')),all);
   return modes?[{...modes[0],count:2}]:null;

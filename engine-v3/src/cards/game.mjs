@@ -7,6 +7,9 @@ export const turnMs=90000,reactionMs=20000;
 const shieldCount=5,handSize=5,logLimit=80;
 const compiled=new WeakMap();
 const def=(state,u)=>cardDef(state,state.cards[u]);
+// Czyja jest karta w stosie: ewolucja na przejętym wojowniku należy do przejmującego.
+const ownerOf=(creature,u)=>creature.foreign?.[u]??creature.owner;
+/** @returns {any} */
 function cardDef(state,cardId){
  let cache=compiled.get(state);
  if(!cache)compiled.set(state,cache=new Map());
@@ -20,6 +23,9 @@ const drop=(list,value)=>{const index=list.indexOf(value);if(index>=0)list.splic
 const shuffle=(list,rnd)=>{for(let i=list.length-1;i>0;i--){const j=rnd(i+1);[list[i],list[j]]=[list[j],list[i]];}return list;};
 /** @returns {any} */
 const find=(state,u)=>{for(const p of [0,1]){const creature=state.players[p].field.find(c=>c.u===u);if(creature)return {p,creature};}return null;};
+
+// Dla testów: gotowa definicja karty, bo opisy prawdziwych kart nie trafiają do repozytorium.
+export const presetCard=(state,cardId,compiledCard)=>{cardDef(state,cardId);compiled.get(state).set(cardId,compiledCard);};
 
 export function createGame({players,defs,rnd,now}){
  const state=/** @type {any} */({v:1,defs,cards:{},players:[],turn:rnd(2),turnNo:1,queue:[],pending:null,attack:null,charged:false,attacked:false,expired:false,winner:null,log:[],seq:0,clock:{left:turnMs,since:now,wait:'turn'}});
@@ -101,6 +107,7 @@ function summon(ctx,p,u,target){
  if(card.evolves){
   const base=player.field.find(c=>c.u===target);
   if(!base||!card.evolves.includes(def(state,base.u).character))throw Error('invalid_move');
+  if(base.owner!==p)(base.foreign??={})[u]=p;
   base.under.push(base.u);base.u=u;base.absorbed=[];base.evolved=state.turnNo;
   note(state,player.name+': '+card.name+' (ewolucja).');
  }else{
@@ -127,9 +134,11 @@ function leave(ctx,creature,zone,{battleWith}=/** @type {any} */({})){
  let to=zone;
  if(destroyed)to=card.deathZone??(state.players[other(p)].field.some(c=>staticsOf(state,c).some(s=>s.type==='enemyToMana'))?'mana':'grave');
  drop(state.players[p].field,creature);
- const owner=state.players[creature.owner],stack=[creature.u,...creature.under];
- if(to==='mana')owner.mana.push(...stack.map(u=>({u,tapped:false})));
- else if(to!=='exile')owner[to].push(...stack);
+ for(const u of [creature.u,...creature.under]){
+  const owner=state.players[ownerOf(creature,u)];
+  if(to==='mana')owner.mana.push({u,tapped:false});
+  else if(to!=='exile')owner[to].push(u);
+ }
  note(state,card.name+({grave:' zostaje zniszczony.',hand:' wraca na rękę.',mana:' trafia do many.',exile:' znika z gry.'})[to]);
  // Efekty, które trwały tylko, póki ta karta była na stole.
  for(const player of state.players)for(const c of player.field)c.mods=c.mods.filter(m=>m.src!==creature.u);
@@ -231,7 +240,7 @@ const effects={
   const {state,task}=ctx,self=find(state,task.src);
   if(!self)return;
   const list=targets(state,task.p,{side:'own'},task.src).filter(c=>def(state,c.u).race===task.race);
-  const [victim]=pickCreatures(ctx,'Cell wchłania Androida',list);
+  const [victim]=pickCreatures(ctx,'Wchłoń Androida',list);
   if(!victim)return;
   const cardId=state.cards[victim.u];
   if(leave(ctx,victim,'destroy'))self.creature.absorbed.push(cardId);
@@ -253,7 +262,7 @@ const effects={
   const {state,task}=ctx,[c]=pickCreatures(ctx,'Cofnij ewolucję',targets(state,task.p,{side:'any'}).filter(c=>c.under.length));
   if(!c)return;
   note(state,name(state,c.u)+' traci ewolucję.');
-  state.players[c.owner].hand.push(c.u);c.u=c.under.pop();c.absorbed=[];
+  state.players[ownerOf(c,c.u)].hand.push(c.u);c.u=c.under.pop();c.absorbed=[];
  },
  toMana(ctx){
   const {state,task}=ctx;

@@ -3,17 +3,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
 import {compileCard} from '../src/cards/abilities.mjs';
-import {createGame,act,tick,view,moves,stats,cost,turnMs,reactionMs} from '../src/cards/game.mjs';
+import {createGame,presetCard,act,tick,view,moves,stats,cost,turnMs,reactionMs} from '../src/cards/game.mjs';
 
 const rnd=()=>0;
-const warrior=(id,text='',extra={})=>({id,name:id,kind:'warrior',color:'red',cost:2,power:3000,rarity:'common',text,character:id,race:'Demon',...extra});
-const spell=(id,text,extra={})=>({id,name:id,kind:'spell',color:'red',cost:2,rarity:'common',text,...extra});
+// `fx` to gotowe zdolności: opisów prawdziwych kart nie ma w repozytorium.
+const warrior=(id,fx={},extra={})=>({id,name:id,kind:'warrior',color:'red',cost:2,power:3000,rarity:'common',text:'',character:id,race:'Demon',...extra,fx});
+const spell=(id,fx,extra={})=>({id,name:id,kind:'spell',color:'red',cost:2,rarity:'common',text:'',...extra,fx});
+const compiled=card=>({...compileCard(card),...card.fx});
 
 // Plansza testowa: `a` i `b` to strefy gracza na ruchu i przeciwnika, podane listami id kart.
 function board(cards,a={},b={}){
  const defs=Object.fromEntries([warrior('mana'),warrior('blank'),...cards].map(c=>[c.id,c]));
  const deck=Array(40).fill('blank');
  const state=createGame({players:[{id:'a',name:'A',deck},{id:'b',name:'B',deck}],defs,rnd,now:0});
+ for(const card of Object.values(defs))presetCard(state,card.id,compiled(card));
  state.turn=0;state.turnNo=3;
  let next=1000;
  const make=cardId=>{const u=next++;state.cards[u]=cardId;return u;};
@@ -63,20 +66,20 @@ test('a new game deals five shields and five cards and hides the opponent and th
 });
 
 test('mana: one card a turn, the card colour is required and discounts never go below one',()=>{
- const g=board([warrior('blue1','',{color:'blue'}),warrior('cheap','Twoje Demony kosztują 9 mniej',{race:'Android'}),warrior('demon','',{cost:5})],
+ const g=board([warrior('blue1',{},{color:'blue'}),warrior('cheap',{statics:[{type:'cheaper',race:'Demon',value:9}]},{race:'Android'}),warrior('demon',{},{cost:5})],
   {hand:['blue1','demon','cheap','blank','blank'],mana:['mana','mana']});
  assert.throws(()=>g.play('blue1'),/invalid_move/);
  act(g.state,0,{type:'charge',card:g.u(0,'hand','blank')},rnd,0);
  assert.throws(()=>act(g.state,0,{type:'charge',card:g.u(0,'hand','blank')},rnd,0),/invalid_move/);
  g.play('cheap');
- assert.equal(cost(g.state,0,compileCard(warrior('demon','',{cost:5}))),1);
+ assert.equal(cost(g.state,0,compiled(warrior('demon',{},{cost:5}))),1);
  g.play('demon');
  assert.deepEqual(g.field(0),['cheap','demon']);
  assert.equal(g.state.players[0].mana.filter(m=>!m.tapped).length,0);
 });
 
 test('summoning sickness, SA, NG, hunting untapped warriors and breaking one, two or three shields',()=>{
- const g=board([warrior('plain'),warrior('fast','SA, DB'),warrior('huge','SA, TB'),warrior('noface','NG, SA'),warrior('hunter','SA, może atakować odkręconych wojowników'),warrior('prey')],
+ const g=board([warrior('plain'),warrior('fast',{keywords:['SA','DB']}),warrior('huge',{keywords:['SA','TB']}),warrior('noface',{keywords:['NG','SA']}),warrior('hunter',{keywords:['SA'],statics:[{type:'hunter'}]}),warrior('prey')],
   {hand:['plain','fast','huge','noface','hunter'],mana:Array(12).fill('mana')},{field:['prey']});
  for(const id of ['plain','fast','huge','noface','hunter'])g.play(id);
  const can=id=>moves(g.state,0).attack.find(m=>g.state.cards[m.u]===id)?.targets;
@@ -93,7 +96,7 @@ test('summoning sickness, SA, NG, hunting untapped warriors and breaking one, tw
 });
 
 test('blockers, battles, Slayer, Power Attacker and block limits',()=>{
- const g=board([warrior('attacker','PA+2000'),warrior('wall','B',{power:4000}),warrior('slayer','SL',{power:1000}),warrior('big','',{power:9000})],
+ const g=board([warrior('attacker',{statics:[{type:'pa',value:2000}]}),warrior('wall',{keywords:['B']},{power:4000}),warrior('slayer',{keywords:['SL']},{power:1000}),warrior('big',{},{power:9000})],
   {field:['attacker','slayer']},{field:['wall',{id:'big',tapped:true}]});
  assert.equal(power(g,0,'attacker'),3000);assert.equal(power(g,0,'attacker',{attacking:true}),5000);
  g.attack('attacker');
@@ -106,41 +109,51 @@ test('blockers, battles, Slayer, Power Attacker and block limits',()=>{
  const tie=board([warrior('twin')],{field:['twin']},{field:[{id:'twin',tapped:true}]});
  tie.attack('twin','twin');assert.deepEqual([tie.field(0),tie.field(1)],[[],[]]);
 
- const limits=board([warrior('a','nie blokują go wojownicy do 5000'),warrior('b','nie blokują go wojownicy o koszcie do 4'),warrior('c','NB'),
-  warrior('d','nie blokują go wojownicy słabsi niż 6000'),warrior('wall','B',{power:5000,cost:4})],{field:['a','b','c','d']},{field:['wall']});
+ const limits=board([warrior('a',{statics:[{type:'blockLimit',maxPower:5000}]}),warrior('b',{statics:[{type:'blockLimit',maxCost:4}]}),warrior('c',{keywords:['NB']}),
+  warrior('d',{statics:[{type:'blockLimit',maxPower:5999}]}),warrior('wall',{keywords:['B']},{power:5000,cost:4})],{field:['a','b','c','d']},{field:['wall']});
  for(const id of ['a','b','c','d']){limits.attack(id);assert.notEqual(limits.state.pending?.p,1,id);limits.settle('min');}
 
- const beats=board([warrior('ackman','wygrywa walkę z wojownikami z B',{power:100}),warrior('wall','B',{power:9000}),warrior('passive','B, nie blokuje')],
-  {field:['ackman']},{field:['wall','passive']});
- beats.attack('ackman');
+ const beats=board([warrior('breaker',{statics:[{type:'beatsBlockers'}]},{power:100}),warrior('wall',{keywords:['B']},{power:9000}),warrior('passive',{keywords:['B','noBlock']})],
+  {field:['breaker']},{field:['wall','passive']});
+ beats.attack('breaker');
  assert.deepEqual(beats.state.pending.items.map(i=>beats.state.cards[i.id]),['wall']);
  beats.pick('wall');
- assert.deepEqual(beats.grave(1),['wall']);assert.deepEqual(beats.field(0),['ackman']);
+ assert.deepEqual(beats.grave(1),['wall']);assert.deepEqual(beats.field(0),['breaker']);
 });
 
 test('evolution sits on a matching character, attacks at once and leaves as a whole stack',()=>{
- const g=board([warrior('goku','',{character:'Goku'}),warrior('ssj','EW: Goku albo Vegeta; DB',{character:'Goku',power:7000}),spell('back','cofnij ewolucję: zdejmij górną kartę z wojownika na rękę właściciela'),spell('kill','zniszcz 1 wojownika')],
-  {hand:['ssj','back','kill'],field:['goku'],mana:Array(20).fill('mana')});
- assert.throws(()=>g.play('ssj'),/invalid_move/);
- g.play('ssj',g.u(0,'field','goku'));
- assert.deepEqual(g.field(0),['ssj']);assert.ok(moves(g.state,0).attack.length);
+ const g=board([warrior('hero',{},{character:'Hero'}),warrior('evolved',{keywords:['DB'],evolves:['Hero','Rival']},{character:'Hero',power:7000}),spell('back',{spell:[{op:'unevolve'}]}),spell('kill',{spell:[{op:'destroy',side:'opp',count:1}]})],
+  {hand:['evolved','back','kill'],field:['hero'],mana:Array(20).fill('mana')});
+ assert.throws(()=>g.play('evolved'),/invalid_move/);
+ g.play('evolved',g.u(0,'field','hero'));
+ assert.deepEqual(g.field(0),['evolved']);assert.ok(moves(g.state,0).attack.length);
  g.play('back');
- assert.deepEqual(g.field(0),['goku']);assert.ok(g.hand(0).includes('ssj'));
- g.play('ssj',g.u(0,'field','goku'));
+ assert.deepEqual(g.field(0),['hero']);assert.ok(g.hand(0).includes('evolved'));
+ g.play('evolved',g.u(0,'field','hero'));
  g.state.players[1].field.push({...g.state.players[0].field.pop(),owner:1});
  g.play('kill');
- assert.deepEqual(g.grave(1).sort(),['goku','ssj']);
+ assert.deepEqual(g.grave(1).sort(),['evolved','hero']);
+});
+
+test('evolving a taken warrior never hands the evolution card to the opponent',()=>{
+ const g=board([warrior('victim',{},{character:'Hero'}),warrior('form',{evolves:['Hero']}),spell('kill',{spell:[{op:'destroy',side:'opp',count:1}]})],
+  {hand:['form'],field:['victim']},{hand:['kill']});
+ creature(g,0,'victim').owner=1;
+ g.play('form',g.u(0,'field','victim'));
+ g.end();g.play('kill');g.settle();
+ assert.deepEqual(g.grave(0),['form']);
+ assert.ok(g.grave(1).includes('victim')&&!g.grave(1).includes('form'));
 });
 
 test('static power: conditions, auras, per-card bonuses and whole-game boosts',()=>{
  const g=board([
-  warrior('a','+1000 za każdego innego Saiyana',{race:'Saiyanin'}),warrior('b','Twoi Saiyanie mają +1000',{race:'Saiyanin'}),
-  warrior('c','+4000 i DB, gdy masz friend'),warrior('friend','dobierz kartę, gdy masz a'),warrior('d','SA, gdy masz friend'),
-  warrior('e','+4000, gdy Twoja tarcza została rozbita w tej grze'),warrior('f','+1000 za każdą rozbitą swoją tarczę'),
-  warrior('h','przy ataku +1000 za każdą czerwoną kartę na Twoim cmentarzu'),warrior('v','+6000 przeciw Majinom'),warrior('maj','',{race:'Majin'}),
-  warrior('s','Twój goku ma +3000'),warrior('goku'),warrior('boost','wejście: Twoi Nameczanie mają +3000 do końca gry'),warrior('nam','',{race:'Nameczanin'}),
-  warrior('k','Twoje Demony mają SA'),warrior('andek','Twoje Androidy mają +2000'),warrior('and','',{race:'Android'}),warrior('plus','+3000, gdy masz a')],
-  {field:['a','b','c','friend','d','e','f','h','v','s','goku','nam','k','andek','and','plus'],grave:['blank','blank'],hand:['boost','friend']},{field:['maj']});
+  warrior('a',{statics:[{type:'perOther',value:1000,race:'Saiyanin'}]},{race:'Saiyanin'}),warrior('b',{statics:[{type:'aura',race:'Saiyanin',power:1000}]},{race:'Saiyanin'}),
+  warrior('c',{statics:[{type:'ifOwn',power:4000,keyword:'DB',name:'friend'}]}),warrior('friend',{statics:[{type:'enterIfOwn',name:'a'}]}),warrior('d',{statics:[{type:'ifOwn',keyword:'SA',name:'friend'}]}),
+  warrior('e',{statics:[{type:'ifShieldBroken',value:4000}]}),warrior('f',{statics:[{type:'perBrokenShield',value:1000}]}),
+  warrior('h',{statics:[{type:'perGraveColor',value:1000,color:'red'}]}),warrior('v',{statics:[{type:'versus',value:6000,race:'Majin'}]}),warrior('other',{},{race:'Majin'}),
+  warrior('s',{statics:[{type:'aura',character:'hero',power:3000}]}),warrior('hero'),warrior('boost',{enter:[{op:'raceBoost',race:'Nameczanin',power:3000}]}),warrior('green',{},{race:'Nameczanin'}),
+  warrior('k',{statics:[{type:'aura',race:'Demon',keyword:'SA'}]}),warrior('metal',{statics:[{type:'aura',race:'Android',power:2000}]}),warrior('iron',{},{race:'Android'}),warrior('plus',{statics:[{type:'ifOwn',power:3000,name:'a'}]})],
+  {field:['a','b','c','friend','d','e','f','h','v','s','hero','green','k','metal','iron','plus'],grave:['blank','blank'],hand:['boost','friend']},{field:['other']});
  assert.equal(power(g,0,'a'),5000,'no other Saiyan counts itself; its own race aura applies');
  assert.equal(power(g,0,'c'),7000);assert.ok(has(g,0,'c','DB'));assert.ok(has(g,0,'d','SA'));
  assert.equal(power(g,0,'plus'),6000);
@@ -148,27 +161,27 @@ test('static power: conditions, auras, per-card bonuses and whole-game boosts',(
  g.state.players[0].brokenShields=2;
  assert.equal(power(g,0,'e'),7000);assert.equal(power(g,0,'f'),5000);
  assert.equal(power(g,0,'h',{attacking:true}),5000);
- assert.equal(power(g,0,'v',{versus:creature(g,1,'maj')}),9000);
- assert.equal(power(g,0,'goku'),6000);
- assert.equal(power(g,0,'and'),5000);
+ assert.equal(power(g,0,'v',{versus:creature(g,1,'other')}),9000);
+ assert.equal(power(g,0,'hero'),6000);
+ assert.equal(power(g,0,'iron'),5000);
  assert.ok(has(g,0,'c','SA'),'Demons get SA from the aura');
  g.play('boost');
- assert.equal(power(g,0,'nam'),6000);
+ assert.equal(power(g,0,'green'),6000);
  const before=g.state.players[0].hand.length;
  g.play('friend');
  assert.equal(g.state.players[0].hand.length,before,'the enter draw replaces the card played');
 });
 
 test('enter effects: draw, discard, search, mana, peek and recovering cards',()=>{
- const g=board([warrior('d','wejście: dobierz 2, odrzuć 1'),warrior('one','wejście: dobierz kartę'),warrior('s','wejście: poszukaj w talii Trunks Z'),warrior('tz','',{name:'Trunks Z'}),
-  warrior('r','wejście: poszukaj Majina w talii'),warrior('maj','',{race:'Majin'}),warrior('m','wejście: 2 karty z talii do many'),
-  warrior('h','wejście: karta z many na rękę'),warrior('g','wejście: karta z cmentarza na rękę'),warrior('v','wejście: obejrzyj 3 karty z talii, weź 1'),warrior('z','wejście: odzyskaj zaklęcie z cmentarza'),spell('old','dobierz 2')],
-  {hand:['d','one','s','r','m','h','g','v','z'],mana:Array(30).fill('mana'),deck:['blank','blank','blank','maj','tz','blank','blank','blank','blank','blank','blank','blank'],grave:['old']});
+ const g=board([warrior('d',{enter:[{op:'draw',count:2},{op:'discardOwn',count:1}]}),warrior('one',{enter:[{op:'draw',count:1}]}),warrior('s',{enter:[{op:'search',filter:{named:'Wanted'}}]}),warrior('wanted',{},{name:'Wanted'}),
+  warrior('r',{enter:[{op:'search',filter:{race:'Majin'}}]}),warrior('other',{},{race:'Majin'}),warrior('m',{enter:[{op:'deckToMana',count:2}]}),
+  warrior('h',{enter:[{op:'manaToHand',count:1}]}),warrior('g',{enter:[{op:'recover',from:['grave'],count:1}]}),warrior('v',{enter:[{op:'peekDeck',look:3,take:1}]}),warrior('z',{enter:[{op:'recover',from:['grave'],count:1,kind:'spell'}]}),spell('old',{spell:[{op:'draw',count:2}]})],
+  {hand:['d','one','s','r','m','h','g','v','z'],mana:Array(30).fill('mana'),deck:['blank','blank','blank','other','wanted','blank','blank','blank','blank','blank','blank','blank'],grave:['old']});
  const size=()=>g.state.players[0].hand.length,mana=()=>g.state.players[0].mana.length;
  let before=size();g.play('d');g.pick('blank');assert.equal(size(),before);
  before=size();g.play('one');assert.equal(size(),before);
- g.play('s');g.pick('tz');assert.ok(g.hand(0).includes('tz'));
- g.play('r');g.settle();assert.ok(g.hand(0).includes('maj'));
+ g.play('s');g.pick('wanted');assert.ok(g.hand(0).includes('wanted'));
+ g.play('r');g.settle();assert.ok(g.hand(0).includes('other'));
  let cards=mana();g.play('m');assert.equal(mana(),cards+2);
  cards=mana();g.play('h');g.pick(g.state.pending.items[0].id);assert.equal(mana(),cards-1);
  g.play('z');assert.ok(g.hand(0).includes('old'));
@@ -178,13 +191,13 @@ test('enter effects: draw, discard, search, mana, peek and recovering cards',()=
 });
 
 test('enter effects: tap, bounce, destroy, send to mana, sacrifices and discards',()=>{
- const g=board([warrior('t','wejście: zakręć 2 wojowników przeciwnika'),warrior('ta','wejście: zakręć wszystkich wojowników o sile do 3000'),warrior('t1','wejście: zakręć wojownika'),
-  warrior('k','wejście: zniszcz wojownika o sile do 6000'),warrior('kb','wejście: zniszcz wojownika z B'),warrior('kbp','wejście: zniszcz wojownika z B o sile do 3000'),
-  warrior('r','wejście: cofnij wojownika do ręki właściciela'),warrior('r2','wejście: cofnij do rąk 2 wojowników'),warrior('tm','wejście: wojownik przeciwnika idzie do jego many'),
-  warrior('beerus','wejście: przeciwnik niszczy 2 swoich wojowników'),warrior('disc','wejście: przeciwnik odrzuca kartę'),warrior('disc2','wejście: przeciwnik odrzuca 2 karty'),
-  warrior('own','wejście: rozbij 1 swoją tarczę'),warrior('eye','wejście: podejrzyj 1 tarczę'),warrior('others','wejście: cofnij wszystkich innych wojowników do rąk'),
-  warrior('wall','B',{power:2000}),warrior('p1'),warrior('p2'),warrior('p3')],
-  {hand:['t','ta','t1','k','kb','kbp','r','r2','tm','beerus','disc','disc2','own','eye','others'],mana:Array(40).fill('mana')},
+ const g=board([warrior('t',{enter:[{op:'tap',count:2}]}),warrior('ta',{enter:[{op:'tapAll',maxPower:3000}]}),warrior('t1',{enter:[{op:'tap',count:1}]}),
+  warrior('k',{enter:[{op:'destroy',side:'opp',count:1,maxPower:6000}]}),warrior('kb',{enter:[{op:'destroy',side:'opp',count:1,blocker:true}]}),warrior('kbp',{enter:[{op:'destroy',side:'opp',count:1,blocker:true,maxPower:3000}]}),
+  warrior('r',{enter:[{op:'bounce',side:'any',count:1}]}),warrior('r2',{enter:[{op:'bounce',side:'any',count:2}]}),warrior('tm',{enter:[{op:'toMana',count:1}]}),
+  warrior('ruin',{enter:[{op:'oppSacrifice',count:2}]}),warrior('disc',{enter:[{op:'oppDiscard',count:1,by:'owner'}]}),warrior('disc2',{enter:[{op:'oppDiscard',count:2,by:'owner'}]}),
+  warrior('own',{enter:[{op:'breakOwn',count:1}]}),warrior('eye',{enter:[{op:'peekShield'}]}),warrior('others',{enter:[{op:'bounceAll',others:true}]}),
+  warrior('wall',{keywords:['B']},{power:2000}),warrior('p1'),warrior('p2'),warrior('p3')],
+  {hand:['t','ta','t1','k','kb','kbp','r','r2','tm','ruin','disc','disc2','own','eye','others'],mana:Array(40).fill('mana')},
   {field:['wall','p1','p2','p3','p1','p2'],hand:['blank','p1','p2','p3']});
  const enemy=g.state.players[1],tapped=()=>enemy.field.filter(c=>c.tapped).length;
  g.play('t');g.pick('p1','p2');assert.equal(tapped(),2);
@@ -201,7 +214,7 @@ test('enter effects: tap, bounce, destroy, send to mana, sacrifices and discards
  hand=enemy.hand.length;g.play('disc2');assert.equal(g.state.pending.p,1);g.settle('min');assert.equal(enemy.hand.length,hand-2);
  const all=g.field(0).length+g.field(1).length;
  g.play('r2');g.settle();assert.equal(g.field(0).length+g.field(1).length,all-1);
- g.play('beerus');assert.equal(g.field(1).length,0);
+ g.play('ruin');assert.equal(g.field(1).length,0);
  const shields=g.state.players[0].shields.length;g.play('own');g.settle();assert.equal(g.state.players[0].shields.length,shields-1);assert.equal(g.state.players[0].brokenShields,1);
  g.play('eye');g.settle();assert.equal(g.state.players[0].seen.length,1);
  assert.equal(view(g.state,1).log.some(entry=>entry.text.startsWith('Pod tarczą')),false,'a peek stays private');
@@ -209,7 +222,7 @@ test('enter effects: tap, bounce, destroy, send to mana, sacrifices and discards
 });
 
 test('enter effects that wipe the board',()=>{
- const g=board([warrior('black','wejście: zniszcz wszystkich nieczarnych wojowników',{color:'black'}),warrior('small','wejście: zniszcz wszystkich wojowników do 2000'),warrior('tiny','',{power:2000}),warrior('dark','',{color:'black'}),warrior('red')],
+ const g=board([warrior('black',{enter:[{op:'destroyAll',side:'any',notColor:'black'}]},{color:'black'}),warrior('small',{enter:[{op:'destroyAll',side:'any',maxPower:2000}]}),warrior('tiny',{},{power:2000}),warrior('dark',{},{color:'black'}),warrior('red')],
   {hand:['small','black'],field:['tiny','red']},{field:['tiny','dark','red']});
  g.play('small');assert.deepEqual(g.field(0),['red','small']);assert.deepEqual(g.field(1),['dark','red']);
  g.state.players[0].mana.push({u:9999,tapped:false});g.state.cards[9999]='dark';
@@ -217,80 +230,80 @@ test('enter effects that wipe the board',()=>{
 });
 
 test('special enters: absorb, swap strength, steal and give back',()=>{
- const g=board([warrior('cell','wejście: zniszcz swojego Androida, Cell dostaje jego zdolności',{race:'Android'}),warrior('a16','B, NG',{race:'Android'}),
-  warrior('ginyu','wejście: zamień się siłą z wojownikiem; Ginyu Force kosztują 1 mniej',{power:4000}),warrior('giant','',{power:9000}),
-  warrior('bebi','wejście: przejmij wojownika o sile do 3000, póki Bebi żyje'),warrior('loot'),spell('kill','zniszcz 1 wojownika')],
-  {hand:['cell','ginyu','bebi','kill'],field:['a16'],mana:Array(20).fill('mana')},{field:['giant','loot']});
- g.play('cell');
- assert.deepEqual(g.field(0),['cell']);assert.ok(has(g,0,'cell','B'));assert.ok(has(g,0,'cell','NG'));
- g.play('ginyu');g.pick('giant');
- assert.equal(power(g,0,'ginyu'),9000);assert.equal(power(g,1,'giant'),4000);
- g.play('bebi');
+ const g=board([warrior('eater',{enter:[{op:'absorb',race:'Android'}]},{race:'Android'}),warrior('part',{keywords:['B','NG']},{race:'Android'}),
+  warrior('trader',{statics:[{type:'cheaper',race:'Demon',value:1}],enter:[{op:'swapSelf'}]},{power:4000}),warrior('giant',{},{power:9000}),
+  warrior('taker',{enter:[{op:'steal',maxPower:3000}]}),warrior('loot'),spell('kill',{spell:[{op:'destroy',side:'opp',count:1}]})],
+  {hand:['eater','trader','taker','kill'],field:['part'],mana:Array(20).fill('mana')},{field:['giant','loot']});
+ g.play('eater');
+ assert.deepEqual(g.field(0),['eater']);assert.ok(has(g,0,'eater','B'));assert.ok(has(g,0,'eater','NG'));
+ g.play('trader');g.pick('giant');
+ assert.equal(power(g,0,'trader'),9000);assert.equal(power(g,1,'giant'),4000);
+ g.play('taker');
  assert.ok(g.field(0).includes('loot'));assert.ok(!moves(g.state,0).attack.some(m=>g.state.cards[m.u]==='loot'));
- g.state.players[1].field.push(...g.state.players[0].field.splice(g.state.players[0].field.indexOf(creature(g,0,'bebi')),1));
- g.play('kill');g.pick('bebi');
+ g.state.players[1].field.push(...g.state.players[0].field.splice(g.state.players[0].field.indexOf(creature(g,0,'taker')),1));
+ g.play('kill');g.pick('taker');
  assert.ok(g.field(1).includes('loot'),'the stolen warrior returns when Bebi leaves');
 });
 
 test('special enters: hand-mana swap, quick evolution, choose one or two and summon from the deck',()=>{
- const g=board([warrior('j','wejście: zamień do 2 kart między ręką a maną'),warrior('ro','wejście: Twój wojownik może od razu ewoluować za 2 mniej'),
-  warrior('base','',{character:'Buu'}),warrior('evo','EW: Buu; DB',{character:'Buu',cost:4,power:8000}),warrior('x'),warrior('y'),
-  warrior('smok','wejście: wybierz jedno: dobierz 3, 2 karty z cmentarza na rękę albo 2 karty z talii do many',{name:'Smok Ziemi'}),
-  warrior('big','wejście: dwa z efektów Smoka Ziemi'),warrior('daimao','wejście: wystaw z talii wojownika o koszcie do 3')],
-  {hand:['j','ro','evo','x','y','smok','big','daimao'],field:['base'],mana:Array(30).fill('mana')});
+ const g=board([warrior('j',{enter:[{op:'handManaSwap',count:2}]}),warrior('ro',{enter:[{op:'quickEvolve',discount:2}]}),
+  warrior('base',{},{character:'Blob'}),warrior('evo',{keywords:['DB'],evolves:['Blob']},{character:'Blob',cost:4,power:8000}),warrior('x'),warrior('y'),
+  warrior('giver',{enter:[{op:'modes',count:1,options:[[{op:'draw',count:3}],[{op:'recover',from:['grave'],count:2}],[{op:'deckToMana',count:2}]],labels:['efekt 1','efekt 2','efekt 3']}]},{name:'Dawca'}),
+  warrior('big',{enter:[{op:'modes',count:2,options:[[{op:'draw',count:3}],[{op:'recover',from:['grave'],count:2}],[{op:'deckToMana',count:2}]],labels:['efekt 1','efekt 2','efekt 3']}]}),warrior('caller',{enter:[{op:'summonFrom',from:'deck',maxCost:3}]})],
+  {hand:['j','ro','evo','x','y','giver','big','caller'],field:['base'],mana:Array(30).fill('mana')});
  const me=g.state.players[0];
  g.play('j');g.pick('x');g.pick(g.state.pending.items[0].id);
  assert.ok(!g.hand(0).includes('x'));assert.ok(g.ids(0,'mana').includes('x'));
  g.play('ro');g.pick('evo');assert.ok(g.field(0).includes('evo'));
- let size=me.hand.length;g.play('smok');g.pick(0);assert.equal(me.hand.length,size+2);
+ let size=me.hand.length;g.play('giver');g.pick(0);assert.equal(me.hand.length,size+2);
  let mana=me.mana.length;size=me.hand.length;g.play('big');g.pick(0,2);assert.equal(me.mana.length,mana+2);assert.equal(me.hand.length,size+2);
- const field=me.field.length;g.play('daimao');g.pick(g.state.pending.items[0].id);assert.equal(me.field.length,field+2);
+ const field=me.field.length;g.play('caller');g.pick(g.state.pending.items[0].id);assert.equal(me.field.length,field+2);
 });
 
 test('death effects and where destroyed cards go',()=>{
- const g=board([warrior('v','zgon: zniszcz wojownika o sile do 4000'),warrior('cz','zgon: dobierz 2'),warrior('cp','zgon: wraca na rękę'),warrior('dg','zgon: idzie do many'),warrior('mb','zgon: wraca do many odkręcony'),
-  warrior('kiwi','zgon: przeciwnik odrzuca kartę'),warrior('bardock','zgon: Twój goku kosztuje 3 mniej do końca gry'),spell('boom','zniszcz wszystkich wojowników z siłą do 5000, obu graczy'),warrior('mine')],
-  {hand:['boom','blank'],field:['mine']},{field:['v','cz','cp','dg','mb','kiwi','bardock']});
+ const g=board([warrior('v',{death:[{op:'destroy',side:'opp',count:1,maxPower:4000}]}),warrior('reader',{death:[{op:'draw',count:2}]}),warrior('back',{deathZone:'hand'}),warrior('seed',{deathZone:'mana'}),warrior('bud',{deathZone:'mana'}),
+  warrior('spite',{death:[{op:'oppDiscard',count:1,by:'owner'}]}),warrior('legacy',{death:[{op:'gameDiscount',character:'hero',value:3}]}),spell('boom',{spell:[{op:'destroyAll',side:'any',maxPower:5000}]}),warrior('mine')],
+  {hand:['boom','blank'],field:['mine']},{field:['v','reader','back','seed','bud','spite','legacy']});
  const before=g.state.players[1].hand.length;
  g.play('boom');g.settle('min');
- assert.ok(g.hand(1).includes('cp'));
- assert.deepEqual(g.ids(1,'mana').slice(-2).sort(),['dg','mb']);
+ assert.ok(g.hand(1).includes('back'));
+ assert.deepEqual(g.ids(1,'mana').slice(-2).sort(),['bud','seed']);
  assert.ok(g.state.players[1].hand.length>=before+2);
- assert.equal(cost(g.state,1,compileCard(warrior('goku','',{cost:5}))),2);
+ assert.equal(cost(g.state,1,compiled(warrior('hero',{},{cost:5}))),2);
  assert.equal(g.state.winner,null);
 
- const chaotzu=board([warrior('ch','zgon: zniszcz też atakującego o koszcie do 4',{power:100}),warrior('hit','',{power:9000,cost:3})],{field:['hit']},{field:[{id:'ch',tapped:true}]});
+ const chaotzu=board([warrior('ch',{death:[{op:'takeAlong',maxCost:4}]},{power:100}),warrior('hit',{},{power:9000,cost:3})],{field:['hit']},{field:[{id:'ch',tapped:true}]});
  chaotzu.attack('hit','ch');assert.deepEqual(chaotzu.field(0),[]);
 
- const enma=board([warrior('enma','zniszczeni wojownicy przeciwnika idą do many'),warrior('mine'),spell('kill','zniszcz 1 wojownika')],{hand:['kill'],field:['enma']},{field:['mine']});
+ const enma=board([warrior('keeper',{statics:[{type:'enemyToMana'}]}),warrior('mine'),spell('kill',{spell:[{op:'destroy',side:'opp',count:1}]})],{hand:['kill'],field:['keeper']},{field:['mine']});
  enma.play('kill');assert.equal(enma.ids(1,'mana').at(-1),'mine');
 });
 
 test('attack triggers, shield triggers, burnt shields and the spell lock',()=>{
- const g=board([warrior('goku','przy ataku: dobierz kartę'),warrior('tr','przy ataku: zakręć wojownika'),warrior('gg','przy ataku: zniszcz wojownika z B'),warrior('wall','B'),warrior('idle')],
-  {field:['goku','tr','gg']},{field:['wall','idle']});
+ const g=board([warrior('hero',{attack:[{op:'draw',count:1}]}),warrior('tr',{attack:[{op:'tap',count:1}]}),warrior('gg',{attack:[{op:'destroy',side:'opp',count:1,blocker:true}]}),warrior('wall',{keywords:['B']}),warrior('idle')],
+  {field:['hero','tr','gg']},{field:['wall','idle']});
  g.attack('gg');assert.deepEqual(g.grave(1),['wall']);g.settle('min');
  g.attack('tr');assert.ok(creature(g,1,'idle').tapped);g.settle('min');
- const hand=g.state.players[0].hand.length;g.attack('goku');assert.equal(g.state.players[0].hand.length,hand+1);
+ const hand=g.state.players[0].hand.length;g.attack('hero');assert.equal(g.state.players[0].hand.length,hand+1);
 
- const discard=board([warrior('frost','przy ataku: gdy przeciwnik ma 4+ kart, odrzuca losową'),warrior('gold','przy ataku: przeciwnik odrzuca kartę')],
-  {field:['frost','gold']},{hand:['blank','blank','blank','blank']});
- discard.attack('frost');discard.settle('min');assert.equal(discard.state.players[1].hand.length,4,'three left after the discard, plus the shield');
- discard.attack('gold');assert.equal(discard.state.pending.p,1);discard.settle('min');assert.equal(discard.state.players[1].hand.length,4);
+ const discard=board([warrior('cold',{attack:[{op:'oppDiscard',count:1,by:'random',minHand:4}]}),warrior('gilt',{attack:[{op:'oppDiscard',count:1,by:'owner'}]})],
+  {field:['cold','gilt']},{hand:['blank','blank','blank','blank']});
+ discard.attack('cold');discard.settle('min');assert.equal(discard.state.players[1].hand.length,4,'three left after the discard, plus the shield');
+ discard.attack('gilt');assert.equal(discard.state.pending.p,1);discard.settle('min');assert.equal(discard.state.players[1].hand.length,4);
 
- const shields=board([spell('st','ST. zniszcz 1 wojownika'),warrior('gine','ST, B'),warrior('a'),warrior('b')],
-  {field:['a','b']},{shields:['st','gine','blank','blank','blank']});
+ const shields=board([spell('st',{keywords:['ST'],spell:[{op:'destroy',side:'opp',count:1}]}),warrior('guard',{keywords:['ST','B']}),warrior('a'),warrior('b')],
+  {field:['a','b']},{shields:['st','guard','blank','blank','blank']});
  shields.attack('a');shields.pick('st');
  assert.equal(shields.state.pending.p,1,'the trigger is offered to the defender');
  shields.pick('st');assert.equal(shields.state.pending.p,1);shields.pick('a');
  assert.deepEqual(shields.field(0),['b']);assert.deepEqual(shields.grave(1),['st']);
- shields.attack('b');shields.pick('gine');shields.pick('gine');assert.ok(shields.field(1).includes('gine'));
+ shields.attack('b');shields.pick('guard');shields.pick('guard');assert.ok(shields.field(1).includes('guard'));
 
- const burn=board([warrior('gohan','rozbite tarcze idą na cmentarz'),warrior('gine','ST, B')],{field:['gohan']},{shields:['gine','gine']});
- burn.attack('gohan');burn.settle('min');
- assert.deepEqual(burn.grave(1),['gine']);assert.equal(burn.state.players[1].hand.length,0);assert.equal(burn.state.pending,null);
+ const burn=board([warrior('burner',{statics:[{type:'burnsShields'}]}),warrior('guard',{keywords:['ST','B']})],{field:['burner']},{shields:['guard','guard']});
+ burn.attack('burner');burn.settle('min');
+ assert.deepEqual(burn.grave(1),['guard']);assert.equal(burn.state.players[1].hand.length,0);assert.equal(burn.state.pending,null);
 
- const lock=board([warrior('ui','przeciwnik rzuca tylko żółte zaklęcia'),spell('red','dobierz 2'),spell('yellow','dobierz 2',{color:'yellow'})],
+ const lock=board([warrior('ui',{statics:[{type:'spellLock',color:'yellow'}]}),spell('red',{spell:[{op:'draw',count:2}]}),spell('yellow',{spell:[{op:'draw',count:2}]},{color:'yellow'})],
   {hand:['red','yellow'],mana:['mana','mana','yellow','mana']},{field:['ui']});
  assert.throws(()=>lock.play('red'),/invalid_move/);
  lock.play('yellow');
@@ -298,17 +311,17 @@ test('attack triggers, shield triggers, burnt shields and the spell lock',()=>{
 
 test('spells: tapping, bouncing, destroying, mana and hand attack',()=>{
  const spells={
-  tapAll:'zakręć wszystkich wojowników przeciwnika',tap2:'zakręć do 2 wojowników przeciwnika',tapCost:'zakręć wojownika o koszcie do 3',
-  kill4:'zniszcz wojownika o sile do 4000',kill2:'zniszcz do 2 wojowników o sile do 4000',killTapped:'zniszcz 1 zakręconego wojownika',killAttacked:'zniszcz wojownika, który zaatakował w tej turze',
-  exile:'usuń z gry 1 wojownika (nie trafia na cmentarz)',absorb:'zniszcz swojego wojownika i wojownika przeciwnika',sac:'zniszcz swojego wojownika i dobierz 3',pact:'zniszcz swojego wojownika: następny kosztuje 3 mniej',
-  bounce:'wojownik o koszcie do 6 wraca na rękę właściciela',bounceP:'cofnij na rękę wojownika o sile do 4000',bounce2:'cofnij na rękę do 2 wojowników',
-  tele:'cofnij na rękę zakręconego wojownika i dobierz kartę',kai:'cofnij swojego wojownika na rękę i dobierz kartę',wave:'cofnij na rękę wszystkich wojowników o sile do 3000',
-  seal:'wojownik przeciwnika o sile do 5000 idzie do jego many',burnMana:'zniszcz 1 kartę z many przeciwnika',planet:'przeciwnik niszczy 1 kartę ze swojej many i 1 wojownika',
-  limit:'obaj gracze zostawiają w manie po 5 kart, resztę na cmentarz',rand:'przeciwnik odrzuca 1 losową kartę',rand2:'przeciwnik odrzuca 2 losowe karty',all:'przeciwnik odrzuca całą rękę',
-  look:'Charger; przeciwnik odrzuca 1 kartę',scout:'obejrzyj rękę przeciwnika i wybierz 1 kartę do odrzucenia',thief:'przenieś 1 tarczę przeciwnika na jego cmentarz',
-  copy:'przeciwnik pokazuje rękę; skopiuj jedno jego zaklęcie i użyj',nova:'zniszcz wszystkich wojowników o sile do 6000',rubber:'wojownik z cmentarza na rękę i zniszcz wojownika z B o sile do 3000',loot:'dobierz 2',
+  tapAll:{spell:[{op:'tapAll'}]},tap2:{spell:[{op:'tap',count:2,upTo:true}]},tapCost:{spell:[{op:'tap',count:1,maxCost:3}]},
+  kill4:{spell:[{op:'destroy',side:'opp',count:1,maxPower:4000}]},kill2:{spell:[{op:'destroy',side:'opp',count:2,upTo:true,maxPower:4000}]},killTapped:{spell:[{op:'destroy',side:'opp',count:1,tapped:true}]},killAttacked:{spell:[{op:'destroy',side:'opp',count:1,attacked:true}]},
+  exile:{spell:[{op:'exile',count:1}]},absorb:{spell:[{op:'destroy',side:'own',count:1},{op:'destroy',side:'opp',count:1}]},sac:{spell:[{op:'sacrifice',then:[{op:'draw',count:3}]}]},pact:{spell:[{op:'sacrifice',then:[{op:'discount',next:3}]}]},
+  bounce:{spell:[{op:'bounce',side:'any',count:1,maxCost:6}]},bounceP:{spell:[{op:'bounce',side:'any',count:1,maxPower:4000}]},bounce2:{spell:[{op:'bounce',side:'any',count:2,upTo:true}]},
+  tele:{spell:[{op:'bounce',side:'any',count:1,tapped:true},{op:'draw',count:1}]},kai:{spell:[{op:'bounce',side:'own',count:1},{op:'draw',count:1}]},wave:{spell:[{op:'bounceAll',maxPower:3000}]},
+  seal:{spell:[{op:'toMana',count:1,maxPower:5000}]},burnMana:{spell:[{op:'oppManaBurn',count:1,by:'caster'}]},planet:{spell:[{op:'oppManaBurn',count:1,by:'owner'},{op:'oppSacrifice',count:1}]},
+  limit:{spell:[{op:'manaLimit',keep:5}]},rand:{spell:[{op:'oppDiscard',count:1,by:'random'}]},rand2:{spell:[{op:'oppDiscard',count:2,by:'random'}]},all:{spell:[{op:'oppDiscard',count:99,by:'random'}]},
+  look:{spell:[{op:'oppDiscard',count:1,by:'owner'}],charger:true},scout:{spell:[{op:'oppDiscard',count:1,by:'caster'}]},thief:{spell:[{op:'burnShield',count:1}]},
+  copy:{spell:[{op:'copySpell'}]},nova:{spell:[{op:'destroyAll',side:'opp',maxPower:6000}]},rubber:{spell:[{op:'recover',from:['grave'],count:1,kind:'warrior'},{op:'destroy',side:'opp',count:1,blocker:true,maxPower:3000}]},loot:{spell:[{op:'draw',count:2}]},
  };
- const cards=[...Object.entries(spells).map(([id,text])=>spell(id,text)),warrior('mine'),warrior('a'),warrior('b'),warrior('c'),warrior('wall','B')];
+ const cards=[...Object.entries(spells).map(([id,text])=>spell(id,text)),warrior('mine'),warrior('a'),warrior('b'),warrior('c'),warrior('wall',{keywords:['B']})];
  const cast=(id,a={},b={})=>{
   const g=board(cards,{hand:[id],field:['mine'],grave:['a'],...a},{field:['a','b','c','wall'],hand:['loot','blank','blank'],mana:Array(8).fill('mana'),...b});
   g.play(id);g.settle();
@@ -344,19 +357,19 @@ test('spells: tapping, bouncing, destroying, mana and hand attack',()=>{
 
 test('spells: shields, mana, searching and temporary effects',()=>{
  const spells={
-  wall:'połóż kartę z wierzchu talii na swoje tarcze i zakręć 1 wojownika',ring:'połóż 2 karty z wierzchu talii na swoje tarcze',radar:'obejrzyj 1 tarczę przeciwnika albo swoją',
-  ramp:'1 karta z talii do many',ramp2:'2 karty z talii do many',unlock:'1 karta z talii do many, a 1 z many na rękę',gift:'karta z cmentarza do many',regen:'karta z many albo cmentarza na rękę',
-  pod:'2 wojowników z cmentarza na rękę',revive:'wojownik o koszcie do 5 z cmentarza wraca na stół',wish:'wojownik o koszcie do 6 z many na stół',zen:'wojownik z cmentarza wraca na rękę i odkręć swoich wojowników',
-  findSpell:'poszukaj w talii zaklęcia i weź na rękę',porunga:'poszukaj w talii dowolnego wojownika i weź na rękę',cheap:'poszukaj w talii karty o koszcie do 3 i weź na rękę',
-  lab:'obejrzyj 5 kart z talii, weź 2',elders:'weź na rękę do 2 ewolucji z wierzchnich 5 kart talii',roots:'za każdego Twojego wojownika z siłą 5000+ dobierz kartę',
-  train:'Twoi wojownicy mają +3000 do końca tury',honor:'Twoi wojownicy mogą w tej turze atakować odkręconych wojowników',buu:'Twoi wojownicy mają SA w tej turze i wracają na rękę na końcu tury',
-  nimbus:'Twój wojownik nie może być zablokowany w tej turze',trick:'Twój wojownik nie może być atakowany do Twojej następnej tury',dark:'Twój wojownik ma SL i jest niszczony na końcu tury',
-  maka:'Twój wojownik ma +4000 i SL do końca tury',sword:'Twój wojownik ma DB i +2000 do końca tury',giga:'Twój wojownik ma +6000 i DB, gdy atakuje, do końca tury',
-  wrath:'Twój wojownik ma PA+4000 w tej turze',sign:'Twój wojownik ma SA i +2000',senzu:'odkręć wszystkich swoich wojowników; mają B do Twojej następnej tury',
-  curse:'wojownicy przeciwnika do końca jego tury nie mogą atakować',bond:'ewolucja w tej turze kosztuje 3 mniej',ginyu:'2 wojowników do końca tury zamienia się siłą',
-  more:'Charger; dobierz kartę',ki:'Twoi wojownicy nie mogą być niszczeni do Twojej następnej tury',kill:'zniszcz wszystkich wojowników o sile do 6000',
+  wall:{spell:[{op:'shieldFromDeck',count:1},{op:'tap',count:1}]},ring:{spell:[{op:'shieldFromDeck',count:2}]},radar:{spell:[{op:'peekShield'}]},
+  ramp:{spell:[{op:'deckToMana',count:1}]},ramp2:{spell:[{op:'deckToMana',count:2}]},unlock:{spell:[{op:'deckToMana',count:1},{op:'manaToHand',count:1}]},gift:{spell:[{op:'graveToMana',count:1}]},regen:{spell:[{op:'recover',from:['grave','mana'],count:1}]},
+  pod:{spell:[{op:'recover',from:['grave'],count:2,kind:'warrior'}]},revive:{spell:[{op:'summonFrom',from:'grave',maxCost:5}]},wish:{spell:[{op:'summonFrom',from:'mana',maxCost:6}]},zen:{spell:[{op:'recover',from:['grave'],count:1,kind:'warrior'},{op:'untapAll'}]},
+  findSpell:{spell:[{op:'search',filter:{kind:'spell'}}]},porunga:{spell:[{op:'search',filter:{kind:'warrior'}}]},cheap:{spell:[{op:'search',filter:{maxCost:3}}]},
+  lab:{spell:[{op:'peekDeck',look:5,take:2}]},elders:{spell:[{op:'peekDeck',look:5,take:2,evolutionOnly:true}]},roots:{spell:[{op:'drawPerStrong',power:5000}]},
+  train:{spell:[{op:'grantAll',power:3000,until:'turnEnd'}]},honor:{spell:[{op:'grantAll',keywords:['hunter'],until:'turnEnd'}]},buu:{spell:[{op:'grantAll',keywords:['SA','returnAtEnd'],until:'turnEnd'}]},
+  nimbus:{spell:[{op:'grant',keywords:['NB'],until:'turnEnd'}]},trick:{spell:[{op:'grant',keywords:['unattackable'],until:'ownTurn'}]},dark:{spell:[{op:'grant',keywords:['SL','destroyAtEnd'],until:'turnEnd'}]},
+  maka:{spell:[{op:'grant',power:4000,keywords:['SL'],until:'turnEnd'}]},sword:{spell:[{op:'grant',power:2000,keywords:['DB'],until:'turnEnd'}]},giga:{spell:[{op:'grant',attackPower:6000,keywords:['DB'],until:'turnEnd'}]},
+  wrath:{spell:[{op:'grant',attackPower:4000,until:'turnEnd'}]},sign:{spell:[{op:'grant',power:2000,keywords:['SA'],until:'turnEnd'}]},senzu:{spell:[{op:'untapAll'},{op:'grantAll',keywords:['B'],until:'ownTurn'}]},
+  curse:{spell:[{op:'curse'}]},bond:{spell:[{op:'discount',evolution:3}]},trader:{spell:[{op:'swapPower'}]},
+  more:{spell:[{op:'draw',count:1}],charger:true},ki:{spell:[{op:'protect'}]},kill:{spell:[{op:'destroyAll',side:'opp',maxPower:6000}]},
  };
- const cards=[...Object.entries(spells).map(([id,text])=>spell(id,text)),warrior('mine'),warrior('evo','EW: mine',{character:'mine'}),warrior('foe','',{power:9000})];
+ const cards=[...Object.entries(spells).map(([id,text])=>spell(id,text)),warrior('mine'),warrior('evo',{evolves:['mine']},{character:'mine'}),warrior('foe',{},{power:9000})];
  const cast=(id,a={},b={})=>{
   const g=board(cards,{hand:[id],field:['mine'],grave:['mine','mine','train'],deck:['evo','train','evo','blank','blank','blank','blank','blank'],...a},{field:['foe'],...b});
   g.play(id);g.settle();
@@ -382,13 +395,13 @@ test('spells: shields, mana, searching and temporary effects',()=>{
  const rested=cast('senzu',{field:[{id:'mine',tapped:true}]});assert.ok(has(rested,0,'mine','B')&&!creature(rested,0,'mine').tapped);rested.end();assert.ok(has(rested,0,'mine','B'));rested.end();assert.ok(!has(rested,0,'mine','B'));
  const cursed=cast('curse',{},{field:[{id:'foe'}]});cursed.end();assert.equal(moves(cursed.state,1).attack.length,0);
  assert.equal(me('bond').discount.evolution,3);
- const swapped=cast('ginyu');assert.equal(power(swapped,0,'mine'),9000);assert.equal(power(swapped,1,'foe'),3000);
+ const swapped=cast('trader');assert.equal(power(swapped,0,'mine'),9000);assert.equal(power(swapped,1,'foe'),3000);
  assert.equal(me('more').mana.length,11);assert.equal(me('more').hand.length,1);
  const barrier=cast('ki',{hand:['ki','kill']});barrier.play('kill');assert.deepEqual(barrier.field(0),['mine']);
 });
 
 test('end of turn: return, destroy now or on the next turn, untap',()=>{
- const g=board([warrior('ret','SA, wraca na rękę na końcu tury'),warrior('die','niszczony na końcu tury'),warrior('later','niszczony na końcu Twojej następnej tury'),warrior('my','odkręca się na końcu tury')],
+ const g=board([warrior('ret',{keywords:['SA'],endOfTurn:'return'}),warrior('die',{endOfTurn:'destroy'}),warrior('later',{endOfTurn:'destroyNext'}),warrior('my',{endOfTurn:'untap'})],
   {hand:['later'],field:['ret','die',{id:'my',tapped:true}]});
  g.play('later');g.end();
  assert.deepEqual(g.field(0),['my','later']);assert.equal(creature(g,0,'my').tapped,false);assert.ok(g.hand(0).includes('ret'));
@@ -397,35 +410,35 @@ test('end of turn: return, destroy now or on the next turn, untap',()=>{
 });
 
 test('winning fights: untap once, untap always, grow, die; a taunt and forced attacks',()=>{
- const g=board([warrior('tf','po ataku zostaje odkręcony raz na turę'),warrior('a19','po wygranej walce odkręca się',{power:5000}),warrior('ego','+3000 po każdej wygranej walce',{power:5000}),
-  warrior('yamu','niszczony po wygranej walce',{power:5000}),warrior('weak','',{power:100})],
-  {field:['tf','a19','ego','yamu']},{field:[{id:'weak',tapped:true},{id:'weak',tapped:true},{id:'weak',tapped:true}]});
+ const g=board([warrior('tf',{statics:[{type:'untapAfterAttack'}]}),warrior('a19',{statics:[{type:'onWin',untap:true}]},{power:5000}),warrior('ego',{statics:[{type:'onWin',power:3000}]},{power:5000}),
+  warrior('fragile',{statics:[{type:'onWin',destroy:true}]},{power:5000}),warrior('weak',{},{power:100})],
+  {field:['tf','a19','ego','fragile']},{field:[{id:'weak',tapped:true},{id:'weak',tapped:true},{id:'weak',tapped:true}]});
  g.attack('tf');g.settle('min');assert.equal(creature(g,0,'tf').tapped,false);g.attack('tf');g.settle('min');assert.equal(creature(g,0,'tf').tapped,true);
  g.attack('a19','weak');assert.equal(creature(g,0,'a19').tapped,false);
  g.attack('ego','weak');assert.equal(power(g,0,'ego'),8000);
- g.attack('yamu','weak');assert.ok(!g.field(0).includes('yamu'));
+ g.attack('fragile','weak');assert.ok(!g.field(0).includes('fragile'));
 
- const satan=board([warrior('satan','gdy zakręcony, przeciwnik musi atakować jego'),warrior('mad','atakuje w każdej turze, jeśli może')],
-  {field:['mad']},{field:[{id:'satan',tapped:true}]});
- assert.deepEqual(moves(satan.state,0).attack[0].targets,[satan.u(1,'field','satan')]);
+ const satan=board([warrior('taunter',{statics:[{type:'taunt'}]}),warrior('mad',{statics:[{type:'mustAttack'}]})],
+  {field:['mad']},{field:[{id:'taunter',tapped:true}]});
+ assert.deepEqual(moves(satan.state,0).attack[0].targets,[satan.u(1,'field','taunter')]);
  assert.throws(()=>satan.end(),/must_attack/);
- satan.attack('mad','satan');satan.end();
+ satan.attack('mad','taunter');satan.end();
 
- const provoke=board([warrior('bab','wejście: wojownik przeciwnika musi atakować w jego turze'),warrior('foe')],{hand:['bab']},{field:['foe']});
- provoke.play('bab');provoke.end();
+ const provoke=board([warrior('goad',{enter:[{op:'provoke'}]}),warrior('foe')],{hand:['goad']},{field:['foe']});
+ provoke.play('goad');provoke.end();
  assert.throws(()=>provoke.end(),/must_attack/);
 });
 
 test('untargetable and untappable warriors: single effects skip them, mass effects do not',()=>{
- const g=board([warrior('god','nie można go wybrać zaklęciem ani efektem'),warrior('jiren','nie można go wybrać ani zakręcić'),spell('kill','zniszcz 1 wojownika'),spell('tapAll','zakręć wszystkich wojowników przeciwnika'),spell('nova','zniszcz wszystkich wojowników o sile do 6000')],
-  {hand:['kill','tapAll','nova']},{field:['god','jiren']});
+ const g=board([warrior('god',{keywords:['untargetable']}),warrior('still',{keywords:['untargetable','untappable']}),spell('kill',{spell:[{op:'destroy',side:'opp',count:1}]}),spell('tapAll',{spell:[{op:'tapAll'}]}),spell('nova',{spell:[{op:'destroyAll',side:'opp',maxPower:6000}]})],
+  {hand:['kill','tapAll','nova']},{field:['god','still']});
  g.play('kill');assert.equal(g.field(1).length,2);
  g.play('tapAll');assert.deepEqual(g.state.players[1].field.map(c=>c.tapped),[true,false]);
  g.play('nova');assert.deepEqual(g.field(1),[]);
 });
 
 test('clocks: a turn lasts 90 s, a reaction 20 s, and a timeout forfeits only the move',()=>{
- const g=board([warrior('a'),warrior('wall','B',{power:9000})],{field:['a']},{field:['wall']});
+ const g=board([warrior('a'),warrior('wall',{keywords:['B']},{power:9000})],{field:['a']},{field:['wall']});
  act(g.state,0,{type:'attack',attacker:g.u(0,'field','a'),target:'player'},rnd,30000);
  assert.equal(view(g.state,1).deadline,30000+reactionMs);
  assert.equal(tick(g.state,rnd,30000+reactionMs-1),false);
@@ -438,19 +451,19 @@ test('clocks: a turn lasts 90 s, a reaction 20 s, and a timeout forfeits only th
  assert.equal(g.state.turn,1);
 
  // Wybór obowiązkowy po czasie robi serwer losowo, a tura się kończy.
- const late=board([warrior('d','wejście: dobierz 2, odrzuć 1')],{hand:['d']});
+ const late=board([warrior('d',{enter:[{op:'draw',count:2},{op:'discardOwn',count:1}]})],{hand:['d']});
  late.play('d');
  tick(late.state,rnd,turnMs);
  assert.equal(late.state.pending,null);assert.equal(late.state.turn,1);assert.equal(late.state.players[0].grave.length,1);
 
  // Nieodpowiedziany Shield Trigger przepada.
- const trigger=board([warrior('a'),spell('st','ST. dobierz 2')],{field:['a']},{shields:['st']});
+ const trigger=board([warrior('a'),spell('st',{keywords:['ST'],spell:[{op:'draw',count:2}]})],{field:['a']},{shields:['st']});
  trigger.attack('a');tick(trigger.state,rnd,reactionMs);
  assert.ok(trigger.hand(1).includes('st'));assert.equal(trigger.state.players[1].hand.length,1);
 });
 
 test('a choice belongs to its player, surrender ends the game and an empty deck loses',()=>{
- const g=board([warrior('d','wejście: przeciwnik odrzuca kartę')],{hand:['d']},{hand:['blank','blank']});
+ const g=board([warrior('d',{enter:[{op:'oppDiscard',count:1,by:'owner'}]})],{hand:['d']},{hand:['blank','blank']});
  g.play('d');
  const ids=[g.state.pending.items[0].id];
  assert.throws(()=>act(g.state,0,{type:'pick',ids},rnd,0),/invalid_move/);
@@ -465,9 +478,11 @@ test('a choice belongs to its player, surrender ends the game and an empty deck 
 });
 
 test('a description outside the grammar keeps the card out of the game',()=>{
- assert.equal(compileCard(warrior('x','lata i strzela laserem')),null);
- assert.equal(compileCard(warrior('x','wejście: wysadź planetę')),null);
- assert.equal(compileCard(spell('x','zrób coś miłego')),null);
+ const raw=(text,kind='warrior')=>compileCard({id:'x',name:'x',kind,color:'red',cost:2,power:3000,rarity:'common',text});
+ assert.deepEqual(raw('SA, DB; wejście: dobierz 7').enter,[{op:'draw',count:7}]);
+ assert.equal(raw('lata i strzela laserem'),null);
+ assert.equal(raw('wejście: wysadź planetę'),null);
+ assert.equal(raw('zrób coś miłego','spell'),null);
 });
 
 // Prawdziwa lista kart nie jest w repozytorium; ten test działa tylko tam, gdzie leży lokalnie (CARD_LIST=ścieżka).
