@@ -98,44 +98,10 @@ button.dbo-card:is(:hover,:focus-visible){box-shadow:0 0 0 3px #ffd085}
 .card-ranking{width:100%;border-collapse:collapse}
 .card-ranking :is(th,td){padding:5px 8px;border-bottom:1px solid #2b4763;text-align:left}
 .card-ranking tr.is-me{color:#9fe6ea;font-weight:700}
-.card-table-head,.card-controls{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:8px 0}
-.card-controls{justify-content:flex-end}
-.card-turn{font:700 20px Georgia,serif;color:#ffd085}.card-clock{min-width:48px;font-weight:800;color:#9fe6ea}
-.card-table{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:10px}
-.card-board{display:flex;flex-direction:column;border:2px solid #b08c52;border-radius:10px;background:radial-gradient(ellipse,#1d3b58,#081321)}
-.card-zone{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:6px}
-.card-board>.card-zone{border-bottom:1px solid #2b4763}.card-board>.card-zone:last-child{border-bottom:0}
-.card-field{min-height:128px}
-.card-mana{min-height:34px}.card-zone-name{font:600 12px system-ui;color:#9fe6ea}
-.card-shield-row{justify-content:space-between;flex-wrap:nowrap}
-.card-shields,.card-piles{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px}
-.card-shields{flex:1}
-.dbi-cards button.card-piece,.dbi-cards button.card-piece:hover:not(:disabled){display:block;min-height:0;padding:0;border:0;background:none;color:inherit;font-weight:400}
-.card-piece{position:relative;width:84px;border-radius:10px;transition:transform .15s}
-.card-piece .dbo-card{width:84px;padding:3px;border-width:3px;font-size:10px}
-.card-piece .dbo-card-text{display:none}.card-piece .dbo-card-name{min-height:24px}
-.card-piece.is-ready{box-shadow:0 0 0 2px #8fe3a0}.card-piece.is-target{box-shadow:0 0 0 3px #ff6f5e;cursor:crosshair}
-.card-piece.is-selected{box-shadow:0 0 0 3px #ffd085;transform:translateY(-4px)}
-.card-piece.is-tapped{transform:rotate(12deg);filter:brightness(.6)}
-.card-mana .card-piece{width:auto}
-.card-chip{display:block;max-width:110px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:3px 7px;border:2px solid var(--edge);border-radius:6px;background:#0d1c2c;font:11px system-ui}
-.card-power{position:absolute;right:-4px;bottom:-4px;padding:1px 5px;border-radius:8px;background:#c78d42;color:#10202e;font:800 12px system-ui}
-.card-back{display:flex;flex-direction:column;align-items:center;justify-content:center;box-sizing:border-box;width:60px;aspect-ratio:5/7;border:3px solid #b08c52;border-radius:8px;background:repeating-linear-gradient(45deg,#1b3350,#1b3350 6px,#12263d 6px,#12263d 12px);color:#ffe0a3;font:700 11px system-ui;text-align:center}
-.card-shield{width:60px}.card-shield .dbo-card{width:60px}
-.dbi-cards button.card-pile{display:flex;flex-direction:column;align-items:center;justify-content:center;width:64px;aspect-ratio:5/7;padding:2px;font-size:11px}
-.card-pile strong{font-size:18px}
-.card-hand{min-height:120px;border:1px solid #4b697f;border-radius:8px}
-.card-inspect{display:flex;flex-direction:column;align-items:stretch;gap:6px;font-size:13px}
-.card-inspect .dbo-card-text{display:none}.card-inspect p{margin:0}.card-inspect-text{line-height:1.4}
-.card-choice{border:2px solid #ffd085;border-radius:10px;background:#0d1c2c;padding:10px;margin:8px 0;text-align:center}
-.card-owner{display:block;font-size:11px;color:#c9d6e2}
-.card-log{margin:8px 0;padding-left:20px;font-size:12px;color:#c9d6e2}
 .card-toast{position:fixed;right:16px;bottom:16px;z-index:1000;display:flex;flex-wrap:wrap;align-items:center;gap:8px;max-width:360px;padding:12px 14px;border:1px solid #b08c52;border-radius:9px;background:linear-gradient(180deg,#152c45,#091625);color:#eaf4ff;font:14px system-ui}
 .card-toast[hidden]{display:none}
 .card-toast button{padding:6px 12px;border:1px solid #4b697f;border-radius:6px;background:#162c3e;color:#e1ecf5;cursor:pointer}
 .card-toast button.market-primary{background:linear-gradient(#efca80,#c78d42);color:#1c1720}
-@media(max-width:720px){.card-table{grid-template-columns:minmax(0,1fr)}.card-shield-row{flex-wrap:wrap}.card-piece,.card-piece .dbo-card{width:64px}.card-shield,.card-shield .dbo-card,.card-back{width:44px}}
-.card-unit .dbo-card-foot{visibility:hidden}
 @media(max-width:720px){
  .cards-work.is-editing{grid-template-columns:minmax(0,1fr)}
  .cards-page,.is-editing .cards-page{grid-template-columns:repeat(3,minmax(0,1fr))}

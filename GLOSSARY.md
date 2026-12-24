@@ -184,6 +184,9 @@ Jedna z 5 zakrytych kart chroniących gracza. Złamana trafia na rękę; po zła
 **Mana**:
 Karty odłożone do płacenia za zagrania, najwyżej jedna z ręki na turę.
 
+**Wymiana kart startowych**:
+Raz na partię, przed pierwszą turą, obaj gracze naraz odkładają od 0 do 5 kart z ręki i dobierają tyle samo; odłożone wracają do talii dopiero potem. Po 30 sekundach ręka zostaje.
+
 **Partia rankingowa**:
 Gra z losowym przeciwnikiem z kolejki, za punkty (wygrana +3, przegrana −1).
 

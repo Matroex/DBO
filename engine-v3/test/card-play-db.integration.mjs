@@ -69,9 +69,22 @@ test('live card games: matchmaking, hidden cards, clocks, absence, ranking and o
   assert.equal(seen.mine.getTime(),at(1).getTime());
 
   const [mover,waiter]=seenByA.myTurn?[a,b]:[b,a];
+  // [57f] Wymiana kart startowych: przed nią nie ma ruchów; każdy wymienia raz, przeciwnik zna tylko liczbę.
+  const swap=(who,cards)=>send(who,{action:'move',gameId:seenByA.id,move:{type:'mulligan',cards}});
+  assert.equal((await send(mover,{action:'move',gameId:seenByA.id,move:{type:'end'}})).rejected,'invalid_move');
+  const before57f=seenByA.me.hand.map(c=>c.u),swapped=(await swap(a,before57f.slice(0,3))).game;
+  assert.deepEqual(swapped.me.hand.slice(0,2).map(c=>c.u),before57f.slice(3));
+  assert.equal(swapped.me.hand.length,5);assert.ok(swapped.me.hand.every(c=>!before57f.slice(0,3).includes(c.u)));
+  assert.equal((await swap(a,[])).rejected,'invalid_move');
+  const other=(await view(b)).game;
+  assert.deepEqual(other.mulligan,{done:false,opponentDone:true});
+  assert.equal(other.events.find(e=>e.type==='mulligan').count,3);
+  assert.ok(other.events.filter(e=>e.type==='draw').every(e=>!('u' in e)&&!('card' in e)));
+  assert.equal((await swap(b,[])).game.mulligan,null);
+  const started=(await view(waiter)).game;
   const rejected=await send(waiter,{action:'move',gameId:seenByA.id,move:{type:'end'}});
   assert.equal(rejected.rejected,'invalid_move');
-  assert.equal(rejected.game.version,seenByA.version);
+  assert.equal(rejected.game.version,started.version);
   // 90 sekund na turę: po czasie tura przechodzi także wtedy, gdy liczy to sam serwer w tle.
   await advanceCardGames(pool,at(91));
   assert.equal((await view(waiter,92)).game.myTurn,true);
@@ -137,16 +150,21 @@ test('live card games: matchmaking, hidden cards, clocks, absence, ranking and o
   await send(a,{action:'move',gameId:(await active())[0].id,move:{type:'surrender'}},501);
   const before=await points();
   await send(a,{action:'queue',deckId:deckA},502);await send(b,{action:'queue',deckId:deckB},502);
-  await advanceCardGames(pool,at(700));
-  assert.equal((await view(a,700)).game.winner,'draw');
+  // [57f] Po 30 s bez decyzji ręka zostaje, a pierwsza tura rusza także bez żadnego gracza przy stole.
+  const hand=(await view(a,503)).game.me.hand.map(c=>c.u);
+  await advanceCardGames(pool,at(540));
+  const kept=(await view(a,541)).game;
+  assert.equal(kept.mulligan,null);assert.deepEqual(kept.me.hand.map(c=>c.u).slice(0,5),hand);
+  await advanceCardGames(pool,at(741));
+  assert.equal((await view(a,741)).game.winner,'draw');
   assert.deepEqual((await points()).map(([name,p,w,g])=>[name,p,w,g]).sort(),before.map(([name,p,w,g])=>[name,p-1,w,g+1]).sort());
-  await send(a,{action:'queue',deckId:deckA},701);await send(b,{action:'queue',deckId:deckB},701);
+  await send(a,{action:'queue',deckId:deckA},742);await send(b,{action:'queue',deckId:deckB},742);
 
   // Wyłączenie systemu przerywa trwającą partię bez punktów i wstrzymuje nagrody.
   await pool.query("INSERT INTO card_ranking(kind,period,character_id,points,wins,games,reached_at) VALUES('week','2026-01-12',$1,3,1,1,now())",[a.id]);
   await publishCards({enabled:false});
-  await advanceCardGames(pool,at(702));
+  await advanceCardGames(pool,at(743));
   assert.equal((await active()).length,0);
-  assert.equal(await settleCardRewards(pool,at(703)),0);
+  assert.equal(await settleCardRewards(pool,at(744)),0);
  }finally{await pool.end();}
 });
