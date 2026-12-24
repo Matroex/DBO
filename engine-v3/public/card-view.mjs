@@ -84,8 +84,10 @@ const ability=(tag,{text,hint})=>{
 };
 // Pełna lista zdolności zwykłym rozmiarem, pod powiększoną kartą.
 export function abilityList(card){
+ const rows=abilityRows(card.text);
+ if(!rows.length)return el('p','card-abilities','Bez zdolności.');
  const list=el('ul','card-abilities');
- list.append(...abilityRows(card.text).map(row=>ability('li',row)));
+ list.append(...rows.map(row=>ability('li',row)));
  return list;
 }
 // Długi napis zmniejsza czcionkę, aż zmieści się w polu na ramce, ale nie poniżej `floor` px.

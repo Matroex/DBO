@@ -728,7 +728,9 @@ export function view(state,p){
  const me=side(p),enemy=side(other(p));
  const events=(state.events??[]).map(({secret,p:actor,...event})=>{
   if(secret&&actor!==p)for(const key of secret)delete event[key];
-  if(event.card)shown.add(event.card);
+  // Animacja ma lecieć tą samą kartą co na stole, więc Holo dostaje swój klucz także tutaj.
+  if(event.card&&event.card===state.cards[event.u])event.card=key(event.u);
+  else if(event.card)shown.add(event.card);
   return {...event,...actor!==undefined&&{mine:actor===p}};
  });
  const mulligan=state.mulligan?{done:state.mulligan.done[p],opponentDone:state.mulligan.done[other(p)]}:null;

@@ -540,6 +540,14 @@ test('a Holo copy looks Holo only for the player who owns it',()=>{
  assert.ok(shown.me.hand.every(entry=>shown.cards[entry.card].holo===true));
  const other=view(state,1);
  assert.ok(other.me.hand.every(entry=>!other.cards[entry.card].holo));
+ // Zdarzenie dla animacji wskazuje tę samą kartę Holo co strefa.
+ state.mulligan=null;
+ const u=state.players[state.turn].hand[0];
+ if(state.turn===0){
+  act(state,0,{type:'charge',card:u},()=>0,1);
+  const after=view(state,0),event=after.events.findLast(entry=>entry.type==='charge');
+  assert.equal(after.cards[event.card].holo,true);
+ }else assert.fail('the Holo owner should start');
 });
 
 // [57f]
