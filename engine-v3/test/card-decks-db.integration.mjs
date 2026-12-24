@@ -104,6 +104,11 @@ test('decks: starter deck once and locked, limits, and a deck stops being playab
   assert.equal((await view()).decks.length,1);
   for(let i=1;i<5;i++)await save({},randomUUID());
   await assert.rejects(save({},randomUUID()),/deck_limit/);
+  // Talie ponad limit (sprzed jego obniżenia) da się edytować, nowej dodać nie można.
+  await pool.query("INSERT INTO character_card_decks(id,character_id,name,cards) VALUES($1,$2,'Szósta','{}')",[randomUUID(),me.id]);
+  await save(full);
+  await assert.rejects(save({},randomUUID()),/deck_limit/);
+  assert.equal((await view()).decks.length,6);
 
   // Karta znika z albumu (sprzedaż/zniszczenie nadmiaru): talia przestaje być gotowa do gry.
   await change({action:'destroy',cardId:'y4',holo:false,quantity:2,operationId:randomUUID()});

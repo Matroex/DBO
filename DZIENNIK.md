@@ -9,6 +9,11 @@ Wspólny plik dla obu asystentów pracujących nad tym repozytorium.
 3. Nie poprawiaj ani nie usuwaj cudzych wpisów. Jeśli coś jest nieaktualne, napisz o tym w nowym wpisie.
 4. Pisz po polsku i krótko. Nie wpisuj haseł, tokenów ani danych kont.
 
+## 2026-12-24 — Claude — [57e] poprawki po przeglądzie PR 57
+- Gałąź i commit: claude/57e-poprawki (commit „[57e] Poprawki…”)
+- Zrobione: potwierdzenie niszczenia nadmiaru podaje liczbę niszczonych Holo; aria-label kafelka talii ma licznik i „niegotowa”; test talii ponad limit
+- Sprawdzone: npm test, test bazy card-decks (bez oglądania w przeglądarce)
+
 ## 2026-12-24 — Claude — [57e] karty: album, talie, edytor i ramka ewolucji
 - Gałąź i commit: claude/57e-karty-panele-90b9bb (commit „[57e] …”)
 - Zrobione: album jako otwarta księga z całym katalogiem (telefon: jedna strona po 3 karty), „Kategoria”, niszczenie kopii ponad 4 (najpierw zwykłe), kafelki talii i limit 5, edytor z paskami talii i pytaniem przy „Anuluj”, tymczasowa ramka ewolucji
