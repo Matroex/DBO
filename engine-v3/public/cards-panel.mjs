@@ -1,18 +1,27 @@
 // Społeczność → Karty DBOIdle [57a]: album, Pył, Holo i wystawianie nadmiaru na targ.
 import {cardTile,colorNames,rarityNames} from '/card-view.mjs';
+import {artSource} from '/legacy-ui.mjs';
 import {confirmClick} from '/confirm-click.mjs';
 
 const errors={cards_disabled:'Karty są teraz wyłączone.',card_unavailable:'Nie masz tej karty w takiej liczbie (ostatnia sztuka zostaje w albumie).','Insufficient funds':'Masz za mało Pyłu kart.',starter_claimed:'Ta postać odebrała już talię startową.',starter_unavailable:'Talia startowa nie jest jeszcze gotowa.',deck_invalid:'Talia ma za dużo kart albo kopii, których nie masz w albumie.',deck_limit:'Masz już tyle talii, ile można.',market_commission_conflict:'Zmieniła się prowizja. Spróbuj ponownie.',market_listing_limit:'Za duża liczba lub cena.'};
 const number=v=>BigInt(v).toLocaleString('pl-PL');
+const colorOrder=Object.keys(colorNames),rarityOrder=Object.keys(rarityNames);
+const catalogOrder=(a,b)=>colorOrder.indexOf(a.color)-colorOrder.indexOf(b.color)||a.cost-b.cost||a.name.localeCompare(b.name,'pl');
+const deckTotal=cards=>Object.values(cards).reduce((sum,n)=>sum+n,0);
+const snapshot=(name,cards)=>JSON.stringify([name,Object.entries(cards).sort()]);
 
 export function initCards({root,menuButton,api,characterId,visible,onTab}){
  const $=sel=>root.querySelector(sel);
  const grid=$('#cardsGrid'),status=$('#cardsStatus'),dialog=$('#cardDialog'),filters=$('#cardsFilters');
- let data=null,selected=null,tab='album',draft=null,commissionBps=null,busy=false,probed='',request=0;
+ let data=null,selected=null,tab='album',draft=null,page=0,commissionBps=null,busy=false,probed='',request=0;
+ const narrow=matchMedia('(max-width:720px)');
  const pending=new Map();
  for(const [value,label] of Object.entries(colorNames))filters.color.add(new Option(label,value));
  for(const [value,label] of Object.entries(rarityNames))filters.rarity.add(new Option(label,value));
- filters.oninput=()=>render();filters.onsubmit=event=>event.preventDefault();
+ filters.oninput=()=>{page=0;render();};filters.onsubmit=event=>event.preventDefault();
+ narrow.addEventListener('change',()=>{page=0;if(data)render();});
+ $('#cardsPrev').onclick=()=>{page--;render();};
+ $('#cardsNext').onclick=()=>{page++;render();};
 
  // Menu „Karty DBOIdle” istnieje tylko, gdy właściciel włączył system.
  async function probe(){
@@ -32,38 +41,54 @@ export function initCards({root,menuButton,api,characterId,visible,onTab}){
    data=result;menuButton.hidden=!result.enabled;status.textContent=result.enabled?'':errors.cards_disabled;render();
   }catch(e){status.textContent='Błąd: '+e.message;}
  }
- const deckTotal=cards=>Object.values(cards).reduce((sum,n)=>sum+n,0);
  const button=(label,onClick,className='')=>{const node=document.createElement('button');node.type='button';node.textContent=label;node.className=className;node.onclick=onClick;return node;};
+ const el=(tag,className,text)=>{const node=document.createElement(tag);node.className=className;if(text!==undefined)node.textContent=text;return node;};
+ const find=id=>data.cards.find(c=>c.id===id);
+ const form=$('#deckEditor');
+ const edit=(id,name,cards)=>{draft={id,cards:{...cards},saved:snapshot(name,cards)};form.elements.name.value=name;page=0;status.textContent='';render();};
+ // Kafelek talii pokazuje kartę o najwyższej rzadkości (przy remisie z większą siłą).
+ function deckTile(deck){
+  const best=Object.keys(deck.cards).map(find).filter(Boolean).sort((a,b)=>rarityOrder.indexOf(b.rarity)-rarityOrder.indexOf(a.rarity)||(b.power??0)-(a.power??0))[0];
+  const item=el('li','deck-tile'),open=button('',()=>edit(deck.id,deck.name,deck.cards),'deck-open');
+  open.setAttribute('aria-label','Edytuj talię '+deck.name);
+  open.append(best?cardTile(best,{holo:best.holo>0}):el('span','card-back','Pusta'),
+   el('strong','',deck.name),el('span',deck.legal?'is-ready':'is-broken',deckTotal(deck.cards)+'/'+data.deckSize+(deck.legal?'':' · niegotowa')));
+  const remove=button('Usuń',()=>{if(confirmClick('Usunąć talię „'+deck.name+'”? Karty zostają w albumie.'))void deckAction({action:'deleteDeck',deckId:deck.id},'Talia usunięta.');},'deck-remove');
+  item.append(open,remove);
+  return item;
+ }
  function renderDecks(){
   const enabled=!!data?.enabled,editing=tab==='decks'&&!!draft;
   for(const node of root.querySelectorAll('[data-cards-tab]'))node.setAttribute('aria-pressed',String(node.dataset.cardsTab===tab));
   $('#cardsDecks').hidden=tab!=='decks'||editing;
-  $('#deckEditor').hidden=!editing;
-  const table=tab==='play'||tab==='ranking';
+  form.hidden=!editing;
   $('#cardsPlay').hidden=tab!=='play';$('#cardsRanking').hidden=tab!=='ranking';
-  filters.hidden=grid.hidden=table||tab==='decks'&&!editing;
-  filters.owned.parentElement.hidden=editing;
+  $('#cardsWork').hidden=!enabled||!(tab==='album'||editing);
+  $('#cardsWork').classList.toggle('is-editing',editing);
+  $('#cardsDestroyAll').hidden=editing;
+  for(const node of root.querySelectorAll('[data-album-only]'))node.hidden=editing;
   if(!enabled)return;
-  const {starter,decks}=data,names=new Map(data.cards.map(c=>[c.id,c.name]));
+  const {starter,decks}=data;
   $('#cardsStarter').hidden=starter.claimed||!starter.color;
   $('#cardsStarterInfo').textContent=starter.available?'Darmowa talia startowa: '+data.deckSize+' kart, kolor '+(colorNames[starter.color]??'').toLocaleLowerCase('pl')+'. Raz na postać; tych kart nie można sprzedać ani zniszczyć.':errors.starter_unavailable;
   $('#cardsStarterClaim').disabled=busy||!starter.available;
-  $('#deckNew').disabled=busy||decks.length>=data.deckLimit;
-  $('#deckList').replaceChildren(...decks.map(deck=>{
-   const row=document.createElement('li'),name=document.createElement('strong'),state=document.createElement('span');
-   name.textContent=deck.name;
-   state.textContent=deckTotal(deck.cards)+' / '+data.deckSize+' · '+(deck.legal?'gotowa do gry':'niegotowa');
-   state.className=deck.legal?'is-ready':'is-broken';
-   row.append(name,state,button('Edytuj',()=>{draft={id:deck.id,cards:{...deck.cards}};$('#deckEditor').elements.name.value=deck.name;status.textContent='';render();}),
-    button('Usuń',()=>{if(confirmClick('Usunąć talię „'+deck.name+'”? Karty zostają w albumie.'))void deckAction({action:'deleteDeck',deckId:deck.id},'Talia usunięta.');}));
-   return row;
-  }));
+  $('#deckTotal').textContent='Twoje talie: '+decks.length+'/'+data.deckLimit;
+  const tiles=decks.map(deckTile);
+  if(decks.length<data.deckLimit){
+   const item=el('li','deck-tile'),add=button('+',()=>edit(crypto.randomUUID(),'Talia '+(decks.length+1),{}),'deck-new');
+   add.setAttribute('aria-label','Nowa talia');add.disabled=busy;item.append(add);tiles.push(item);
+  }
+  $('#deckList').replaceChildren(...tiles);
   if(!editing)return;
-  $('#deckCount').textContent='Karty: '+deckTotal(draft.cards)+' / '+data.deckSize;
-  $('#deckCards').replaceChildren(...Object.entries(draft.cards).map(([id,n])=>{
-   const card=data.cards.find(c=>c.id===id),owned=card?card.normal+card.holo:0,row=document.createElement('li');
-   row.append(button((names.get(id)??'Karta usunięta z listy')+' ×'+n+(n>owned?' (masz '+owned+')':''),()=>{if(n>1)draft.cards[id]=n-1;else delete draft.cards[id];render();},n>owned?'is-broken':''));
-   return row;
+  $('#deckCount').textContent=deckTotal(draft.cards)+'/'+data.deckSize;
+  $('#deckCards').replaceChildren(...Object.entries(draft.cards).sort(([a],[b])=>{const x=find(a),y=find(b);return x&&y?catalogOrder(x,y):0;}).map(([id,n])=>{
+   const card=find(id),owned=card?card.normal+card.holo:0,item=el('li','');
+   const strip=button('',()=>{if(n>1)draft.cards[id]=n-1;else delete draft.cards[id];render();},'deck-strip dbo-card-'+(card?.color??'black')+(n>owned?' is-broken':''));
+   const art=card?.image&&artSource(card.image);
+   if(art)strip.style.setProperty('--art','url("'+art+'")');
+   strip.append(el('span','',card?.name??'Karta usunięta z listy'),el('b','',(n>1?'x'+n:'')+(n>owned?' (masz '+owned+')':'')));
+   item.append(strip);
+   return item;
   }));
  }
  const canAdd=card=>{const n=draft.cards[card.id]??0;return n<Math.min(data.copyLimit,card.normal+card.holo)&&deckTotal(draft.cards)<data.deckSize;};
@@ -75,21 +100,40 @@ export function initCards({root,menuButton,api,characterId,visible,onTab}){
   try{const result=await api.cards(id);if(characterId()===id)data=result;}catch(e){message='Błąd: '+e.message;}
   busy=false;status.textContent=message;render();
  }
+ // Kopie ponad limit i Pył, który za nie przyjdzie (to samo liczy serwer).
+ const excessCopies=()=>(data?.cards??[]).reduce((sum,card)=>{const extra=Math.max(0,card.normal+card.holo-data.copyLimit);return {count:sum.count+extra,dust:sum.dust+extra*data.dustValues[card.rarity]};},{count:0,dust:0});
+ function slot(card,editing){
+  const count=card.normal+card.holo,node=el('figure',''),inDeck=editing?draft.cards[card.id]??0:0;
+  const onClick=editing?()=>{if(!canAdd(card))return;draft.cards[card.id]=inDeck+1;render();}:()=>void open(card.id);
+  const tile=cardTile(card,{holo:card.holo>0,locked:!count,onClick});
+  if(editing&&!canAdd(card))tile.setAttribute('aria-disabled','true');
+  node.append(tile,el('figcaption','',editing?'w talii '+inDeck+'/'+Math.min(data.copyLimit,count):count+'/'+data.copyLimit));
+  return node;
+ }
  function render(){
   renderDecks();
   const editing=tab==='decks'&&!!draft;
   const cards=data?.cards??[],owned=cards.filter(c=>c.normal+c.holo>0);
   $('#cardsDust').textContent=data?.enabled?number(data.dust):'—';
   $('#cardsProgress').textContent=data?.enabled?'Zebrane: '+owned.length+' / '+cards.length:'';
+  $('#cardsDestroyAll').disabled=busy||!excessCopies().count;
+  const costs=[...new Set(cards.map(c=>c.cost))].sort((a,b)=>a-b),cost=filters.cost.value;
+  filters.cost.replaceChildren(new Option('Wszystkie',''),...costs.map(value=>new Option(String(value),String(value))));
+  filters.cost.value=costs.includes(Number(cost))?cost:'';
   const query=filters.query.value.trim().toLocaleLowerCase('pl');
   const shown=cards.filter(c=>(!filters.color.value||c.color===filters.color.value)&&(!filters.rarity.value||c.rarity===filters.rarity.value)
-   &&(editing?c.normal+c.holo>0:!filters.owned.value||(filters.owned.value==='yes')===(c.normal+c.holo>0))&&(!query||c.name.toLocaleLowerCase('pl').includes(query)));
-  grid.replaceChildren(...shown.map(card=>{
-   const count=card.normal+card.holo,slot=document.createElement('figure'),caption=document.createElement('figcaption');
-   caption.textContent=editing?'w talii '+(draft.cards[card.id]??0)+' / '+Math.min(data.copyLimit,count):count?'×'+card.normal+(card.holo?' · Holo ×'+card.holo:''):'brak';
-   const onClick=editing?(canAdd(card)?()=>{draft.cards[card.id]=(draft.cards[card.id]??0)+1;render();}:undefined):count?()=>void open(card.id):undefined;
-   slot.append(cardTile(card,{holo:card.holo>0,locked:!count,onClick}),caption);
-   return slot;
+   &&(!filters.cost.value||c.cost===Number(filters.cost.value))&&(!filters.kind.value||c.kind===filters.kind.value)
+   &&(editing?c.normal+c.holo>0:!filters.owned.value||(filters.owned.value==='yes')===(c.normal+c.holo>0))&&(!query||c.name.toLocaleLowerCase('pl').includes(query))).sort(catalogOrder);
+  // Album: rozkładówka 2 strony po 4×5 (telefon: jedna strona po 3 w rzędzie). Edytor: 2×5.
+  const perPage=editing?(narrow.matches?9:10):(narrow.matches?12:20),sheets=editing||narrow.matches?1:2,size=perPage*sheets;
+  const last=Math.max(1,Math.ceil(shown.length/size));page=Math.min(Math.max(page,0),last-1);
+  $('#cardsPage').textContent='Strona '+(page+1)+'/'+last;
+  $('#cardsPrev').disabled=page===0;$('#cardsNext').disabled=page===last-1;
+  grid.classList.toggle('is-album',!editing);
+  grid.replaceChildren(...Array.from({length:sheets},(_,sheet)=>{
+   const node=el('div','cards-page');
+   node.append(...shown.slice(page*size+sheet*perPage,page*size+(sheet+1)*perPage).map(card=>slot(card,editing)));
+   return node;
   }));
  }
  async function open(cardId){
@@ -107,6 +151,7 @@ export function initCards({root,menuButton,api,characterId,visible,onTab}){
   $('#cardDialogCounts').textContent='Zwykłe: '+card.normal+' · Holo: '+card.holo+(bound?' · Przypisane (nie na targ): '+bound:'')+(card.starter?' · Z talii startowej (zostają w albumie): '+card.starter:'');
   const spare=total-Math.max(card.starter,1);
   const upgrade=$('#cardUpgrade');
+  upgrade.hidden=!total;
   upgrade.textContent='Ulepsz do Holo ('+number(holoCost)+' Pyłu)';
   upgrade.disabled=busy||card.normal<1||BigInt(data.dust)<BigInt(holoCost);
   const excess=$('#cardExcess'),version=excess.version,quantity=excess.quantity;
@@ -131,7 +176,7 @@ export function initCards({root,menuButton,api,characterId,visible,onTab}){
   try{await send(id,{...payload,operationId:pending.get(key)});pending.delete(key);}
   catch(e){if(errors[e.message])pending.delete(key);message=errors[e.message]??'Błąd: '+e.message;}
   try{data=await api.cards(id);}catch(e){message='Błąd: '+e.message;}
-  busy=false;render();if(dialog.open)renderDialog(message);
+  busy=false;render();if(dialog.open)renderDialog(message);else status.textContent=message;
  }
  const excess=()=>{const form=$('#cardExcess');return {holo:form.version.value==='holo',quantity:Number(form.quantity.value)};};
  $('#cardUpgrade').onclick=()=>void act(api.changeCards,{action:'holo',cardId:selected},'Karta jest teraz Holo.');
@@ -150,13 +195,21 @@ export function initCards({root,menuButton,api,characterId,visible,onTab}){
   if(!confirmClick('Wystawić '+quantity+' szt. za '+number(price)+' złota?'))return;
   void act(api.changeMarket,{action:'listCard',cardId:selected,holo,quantity,price,expectedCommissionBps:commissionBps},'Wystawiono na targ (Handel → Moje oferty).');
  };
+ $('#cardsDestroyAll').onclick=()=>{
+  const {count,dust}=excessCopies();
+  if(!confirmClick('Zniszczyć '+count+' nadmiarowych kopii (ponad '+data.copyLimit+' z karty) za '+number(dust)+' Pyłu kart? Najpierw zwykłe, Holo zostają. Tego nie da się cofnąć.'))return;
+  void act(api.changeCards,{action:'destroyExcess'},'Zniszczono nadmiarowe kopie.');
+ };
  $('#cardDialogClose').onclick=()=>dialog.close();
- for(const node of root.querySelectorAll('[data-cards-tab]'))node.onclick=()=>{tab=node.dataset.cardsTab;draft=null;status.textContent='';render();onTab(tab);};
+ for(const node of root.querySelectorAll('[data-cards-tab]'))node.onclick=()=>{tab=node.dataset.cardsTab;page=0;status.textContent='';render();onTab(tab);};
  $('#cardsStarterClaim').onclick=()=>void deckAction({action:'starter'},'Talia startowa trafiła do albumu i do Twoich talii.');
- $('#deckNew').onclick=()=>{draft={id:crypto.randomUUID(),cards:{}};$('#deckEditor').elements.name.value='Talia '+(data.decks.length+1);status.textContent='';render();};
- $('#deckCancel').onclick=()=>{draft=null;status.textContent='';render();};
- $('#deckEditor').onsubmit=event=>{event.preventDefault();void deckAction({action:'saveDeck',deckId:draft.id,name:$('#deckEditor').elements.name.value,cards:draft.cards},'Talia zapisana.');};
+ // Przełączenie zakładki nie porzuca szkicu; robi to tylko „Anuluj”.
+ $('#deckCancel').onclick=()=>{
+  if(snapshot(form.elements.name.value,draft.cards)!==draft.saved&&!confirmClick('Porzucić niezapisane zmiany w talii?'))return;
+  draft=null;page=0;status.textContent='';render();
+ };
+ form.onsubmit=event=>{event.preventDefault();void deckAction({action:'saveDeck',deckId:draft.id,name:form.elements.name.value,cards:draft.cards},'Talia zapisana.');};
  // Otwarcie stołu z powiadomienia o zaproszeniu albo trwającej partii.
- const openTab=name=>{tab=name;draft=null;render();onTab(tab);};
+ const openTab=name=>{tab=name;render();onTab(tab);};
  return {probe,show,openTab,enabled:()=>!menuButton.hidden};
 }

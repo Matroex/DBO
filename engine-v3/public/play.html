@@ -230,17 +230,26 @@
  <div id="cardsRanking" class="card-lobby" hidden></div>
  <div id="cardsDecks" hidden>
   <div id="cardsStarter" class="cards-starter" hidden><p id="cardsStarterInfo"></p><button id="cardsStarterClaim" type="button" class="market-primary">Odbierz talię startową</button></div>
-  <ul id="deckList" class="deck-list"></ul><button id="deckNew" type="button" class="market-primary">Nowa talia</button>
+  <h3 id="deckTotal"></h3>
+  <ul id="deckList" class="deck-list"></ul>
  </div>
- <form id="deckEditor" class="deck-editor" hidden>
-  <label>Nazwa talii <input name="name" maxlength="30" required></label><strong id="deckCount" aria-live="polite"></strong>
-  <p>Kliknij kartę poniżej, aby dodać kopię. Kliknij pozycję w talii, aby zdjąć jedną.</p>
-  <ul id="deckCards" class="deck-cards" aria-label="Karty w talii"></ul>
-  <button type="submit" class="market-primary">Zapisz talię</button><button id="deckCancel" type="button">Anuluj</button>
- </form>
- <form id="cardsFilters" class="cards-filters" role="search"><label>Szukaj <input name="query" type="search" placeholder="Nazwa karty"></label><label>Kolor <select name="color"><option value="">Wszystkie</option></select></label><label>Rzadkość <select name="rarity"><option value="">Wszystkie</option></select></label><label>Pokaż <select name="owned"><option value="">Cały album</option><option value="yes">Zebrane</option><option value="no">Brakujące</option></select></label></form>
  <p id="cardsStatus" class="market-status" role="status"></p>
- <div id="cardsGrid" class="cards-grid"></div>
+ <div id="cardsWork" class="cards-work">
+  <div class="cards-browse">
+   <div class="cards-toolbar">
+    <button id="cardsDestroyAll" type="button">Zniszcz wszystkie nadmiarowe kopie</button>
+    <form id="cardsFilters" class="cards-filters" role="search"><input name="query" type="search" placeholder="Wyszukaj w kolekcji" aria-label="Wyszukaj w kolekcji"><details class="cards-category"><summary>Kategoria</summary><div><label>Kolor <select name="color"><option value="">Wszystkie</option></select></label><label>Rzadkość <select name="rarity"><option value="">Wszystkie</option></select></label><label>Koszt <select name="cost"><option value="">Wszystkie</option></select></label><label>Typ <select name="kind"><option value="">Wszystkie</option><option value="warrior">Wojownik</option><option value="spell">Zaklęcie</option></select></label><label data-album-only>Pokaż <select name="owned"><option value="">Cały album</option><option value="yes">Zebrane</option><option value="no">Brakujące</option></select></label></div></details></form>
+    <div class="cards-pager"><button id="cardsPrev" type="button" aria-label="Poprzednia strona">◀</button><span id="cardsPage" aria-live="polite"></span><button id="cardsNext" type="button" aria-label="Następna strona">▶</button></div>
+   </div>
+   <div id="cardsGrid" class="cards-book"></div>
+  </div>
+  <form id="deckEditor" class="deck-editor" hidden>
+   <div class="deck-actions"><button id="deckCancel" type="button">Anuluj</button><button type="submit" class="market-primary">Zapisz</button></div>
+   <input name="name" maxlength="30" required aria-label="Nazwa talii" placeholder="Nazwa talii">
+   <ul id="deckCards" class="deck-cards" aria-label="Karty w talii (kliknięcie zdejmuje jedną kopię)"></ul>
+   <p class="deck-count">Liczba kart w talii <strong id="deckCount" aria-live="polite"></strong></p>
+  </form>
+ </div>
  <dialog id="cardDialog" class="market-dialog card-dialog" aria-label="Karta">
   <div id="cardDialogView" class="card-dialog-view"></div><p id="cardDialogInfo"></p><p id="cardDialogCounts"></p>
   <button id="cardUpgrade" type="button" class="market-primary">Ulepsz do Holo</button>

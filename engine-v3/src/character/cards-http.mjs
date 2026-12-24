@@ -9,7 +9,7 @@ async function readInput(req){
  const chunks=[];let size=0;
  for await(const chunk of req){size+=chunk.length;if(size>8192)throw Error('invalid_request');chunks.push(chunk);}
  let input;try{input=JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{throw Error('invalid_request');}
- const keys={holo:['action','cardId','operationId'],destroy:['action','cardId','operationId','holo','quantity'],
+ const keys={holo:['action','cardId','operationId'],destroy:['action','cardId','operationId','holo','quantity'],destroyExcess:['action','operationId'],
   starter:['action'],saveDeck:['action','deckId','name','cards'],deleteDeck:['action','deckId']}[input?.action];
  if(!keys||Object.keys(input).length!==keys.length||!keys.every(k=>Object.hasOwn(input,k)))throw Error('invalid_request');
  if(keys.includes('cardId')&&(typeof input.cardId!=='string'||input.cardId.length>64))throw Error('invalid_request');
