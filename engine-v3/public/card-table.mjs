@@ -14,9 +14,11 @@ export function initCardTable({root,api,characterId,enabled,open}){
  let data=null,decks=[],owner='',selected=null,picked=new Set(),inspected=null,until=0,drawn='',message='',busy=false,timer=0,sent=0,announced='';
  // Ręka [57h]: karta wyciągnięta (`raised`) i ręka wysunięta dotykiem (`opened`).
  let raised=null,opened=false;
+ // Napis guzika akcji i chwila, od której go widać.
+ let armed={key:'',at:0};
  const toast=el('div','card-toast');toast.setAttribute('role','status');toast.hidden=true;document.body.append(toast);
  const watching=()=>!root.hidden&&!play.hidden;
- const reset=()=>{selected=null;picked=new Set();raised=null;opened=false;};
+ const reset=()=>{selected=null;picked=new Set();};
  const fx=createCardFx();
  // `fresh`: zdarzenia i widok sprzed zmiany, czekające na najbliższe przerysowanie.
  let seen={id:'',n:0},fresh={events:[],prev:null},dragging=false,searchSince=0;
@@ -70,6 +72,8 @@ export function initCardTable({root,api,characterId,enabled,open}){
  function accept(result){
   if(!result.enabled){data=null;draw(true);syncSearch();return;}
   const game=result.game,prev=data?.game;
+  // Nowy stan tej samej partii nie chowa karty spod palca.
+  if(game?.id!==prev?.id){raised=null;opened=false;}
   if(game?.id!==prev?.id||game?.version!==prev?.version){
    // Ruch przeciwnika w trakcie wymiany nie może kasować mojego zaznaczenia.
    if(!(game?.mulligan&&!game.mulligan.done&&prev?.id===game.id&&prev.mulligan&&!prev.mulligan.done))reset();
@@ -338,7 +342,12 @@ export function initCardTable({root,api,characterId,enabled,open}){
    draggable(node,'hand',u,game);
    return node;
   }));
-  zone.onpointermove=event=>{if(event.pointerType==='mouse'&&!dragging&&event.clientY>=zone.getBoundingClientRect().y)raiseAt(game,event.clientX);};
+  // Mysz nad paskiem ręki chowa kartę, żeby nie zasłaniała pola; to samo fokus, który wychodzi z ręki.
+  zone.onpointermove=event=>{
+   if(event.pointerType!=='mouse'||dragging)return;
+   if(event.clientY<zone.getBoundingClientRect().y)raise(null);else raiseAt(game,event.clientX);
+  };
+  zone.onfocusout=event=>{if(event.relatedTarget&&!event.relatedTarget.closest?.('.card-hand')){opened=false;raise(null);}};
   zone.onpointerleave=event=>{if(event.pointerType==='mouse'&&!dragging)raise(null);};
   zone.onwheel=event=>{
    event.preventDefault();
@@ -391,7 +400,12 @@ export function initCardTable({root,api,characterId,enabled,open}){
  }
  // [57h] Okrągły guzik po prawej: jedno miejsce na zatwierdzenie tego, co gracz teraz robi.
  function actionButton(game){
-  const make=(label,onClick,state='')=>{const node=button(label,onClick??(()=>{}),'card-action '+state);node.disabled=!onClick;return node;};
+  const make=(label,onClick,state='')=>{
+   // Drugie kliknięcie podwójnego nie może wykonać akcji, która dopiero się pod nim pojawiła.
+   const key=game.id+' '+game.version+' '+label;
+   if(key!==armed.key)armed={key,at:Date.now()};
+   const node=button(label,()=>{if(Date.now()-armed.at>=500)onClick?.();},'card-action '+state);node.disabled=!onClick;return node;
+  };
   if(game.winner!==null)return make('Poczekalnia',()=>void send({action:'close',gameId:game.id}));
   if(game.mulligan){
    if(game.mulligan.done)return make('Czekaj',null);
@@ -409,7 +423,9 @@ export function initCardTable({root,api,characterId,enabled,open}){
   if(option)return make(option.targets?'Ewoluuj':'Zagraj',()=>{if(option.targets){selected={kind:'evolve',u:option.u};draw(true);}else move({type:'play',card:option.u});});
   // Przygaszony, gdy został jakiś ruch; świeci, gdy nie ma żadnego.
   const {charge,play:cards,attack,end}=game.moves,busyTurn=charge.length||cards.length||attack.length;
-  return make('Koniec tury',end?()=>move({type:'end'}):null,busyTurn?'is-idle':'is-done');
+  // Wybrany atakujący albo ewolucja czekają na cel: guzik nie może wyglądać na ich potwierdzenie.
+  const aiming=selected?.kind==='attack'||selected?.kind==='evolve';
+  return make('Koniec tury',end&&!aiming?()=>move({type:'end'}):null,busyTurn?'is-idle':'is-done');
  }
  function table(game){
   const over=game.winner!==null;

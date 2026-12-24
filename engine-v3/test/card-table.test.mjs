@@ -11,7 +11,7 @@ const stubs={
 registerHooks({resolve:(specifier,context,next)=>specifier in stubs?{url:'data:text/javascript,'+encodeURIComponent(stubs[specifier]),shortCircuit:true}:next(specifier,context)});
 
 class Fake{
- constructor(){this.className='';this.children=[];this.dataset={};this.style={};this.hidden=false;this.scrollLeft=0;this.classList={add(){},remove(){},toggle(){}};}
+ constructor(){this.className='';this.children=[];this.dataset={};this.style={};this.hidden=false;this.scrollLeft=0;this.toggled={};this.classList={add(){},remove(){},toggle:(name,on)=>{this.toggled[name]=on;}};}
  append(...nodes){this.children.push(...nodes);}
  replaceChildren(...nodes){this.children=nodes;}
  setAttribute(name,value){if(name==='aria-label')this.ariaLabel=value;}
@@ -34,10 +34,10 @@ const settle=()=>new Promise(setImmediate);
 
 // Otwarty stół z pierwszym stanem partii; `api` można podmienić przed ruchem.
 async function openTable(t,api){
- t.mock.timers.enable({apis:['setTimeout','setInterval']});
+ t.mock.timers.enable({apis:['setTimeout','setInterval','Date']});
  const listeners={},sent=[],body=new Fake(),play=new Fake();
  globalThis.document={createElement:()=>new Fake(),body,elementFromPoint:()=>({closest:s=>s==='[data-zone]'?{dataset:{zone:'me:mana'}}:null})};
- globalThis.HTMLButtonElement=class{};
+ globalThis.HTMLButtonElement=Fake;
  globalThis.addEventListener=(type,fn)=>{(listeners[type]??=new Set()).add(fn);};
  globalThis.removeEventListener=(type,fn)=>{listeners[type]?.delete(fn);};
  globalThis.fxCalls=[];
@@ -49,6 +49,8 @@ async function openTable(t,api){
  const table=initCardTable({root,api:calls,characterId:()=>who.id,enabled:()=>who.on,open(){}});
  await table.tab('play');
  t.mock.timers.tick(1);await settle();
+ // Guzik akcji ignoruje kliknięcia tuż po zmianie napisu.
+ t.mock.timers.tick(600);
  return {
   play,body,sent,who,root,
   text:label=>play.all().find(n=>n.children.includes(label)),
@@ -183,4 +185,87 @@ test('a finger sliding sideways pulls out the next card, and dragging it up play
  table.emit('pointermove',{pointerId:1,clientX:70,clientY:100});
  table.emit('pointerup',{pointerId:1});
  assert.deepEqual(table.sent.map(input=>input.move),[{type:'charge',card:2}]);
+});
+
+const choose=(kind,version,extra={})=>{const view=state(version);Object.assign(view.game,{myTurn:false,choice:{kind,title:'?',min:0,max:1,items:[{id:1,card:'k'}]}},extra);return view;};
+
+test('the second click of a double click does not reach the choice that just appeared',async t=>{
+ const sent=[];
+ const table=await openTable(t,{cardGame:async()=>choose('block',1),playCards:async(id,input)=>{sent.push(input);return choose('use',2);}});
+ action(table).onclick();await settle();
+ assert.equal(action(table).children[0],'Nie używaj');
+ action(table).onclick();await settle();
+ assert.equal(sent.length,1);
+ t.mock.timers.tick(500);
+ action(table).onclick();await settle();
+ assert.equal(sent.length,2);
+});
+
+test('the round button is off while the number of picked cards is outside the limits',async t=>{
+ const table=await open(t,game=>{game.choice={title:'?',min:1,max:1,items:[{id:1,card:'k'},{id:2,card:'k'}]};});
+ assert.equal(action(table).disabled,true);
+ action(table).onclick();await settle();
+ assert.deepEqual(table.sent,[]);
+});
+
+for(const [label,change] of [['Tura przeciwnika',game=>{game.myTurn=false;}],['Czekaj',game=>{game.waiting=true;}]])
+ test('the round button shows „'+label+'” and does nothing',async t=>{
+  const table=await open(t,change);
+  assert.deepEqual([action(table).children[0],action(table).disabled],[label,true]);
+  action(table).onclick();await settle();
+  assert.deepEqual(table.sent,[]);
+ });
+
+const attacking=targets=>game=>{
+ game.me.field=[{u:5,card:'k',tapped:false,power:1,keywords:[],under:0}];
+ game.moves.attack=[{u:5,targets}];
+};
+
+test('the round button attacks the player with the selected warrior',async t=>{
+ const table=await open(t,attacking(['player']));
+ table.card(5).onclick();t.mock.timers.tick(500);
+ assert.equal(action(table).children[0],'Atakuj');
+ action(table).onclick();await settle();
+ assert.deepEqual(table.sent.map(input=>input.move),[{type:'attack',attacker:5,target:'player'}]);
+});
+
+test('a warrior waiting for its target cannot be mistaken for ending the turn',async t=>{
+ const table=await open(t,attacking([9]));
+ table.card(5).onclick();t.mock.timers.tick(500);
+ assert.equal(action(table).disabled,true);
+});
+
+test('a finger dragging up a card that cannot be played moves nothing',async t=>{
+ const table=await open(t,game=>{game.moves.charge=[1];});
+ table.card(2).onpointerdown({button:0,pointerId:1,pointerType:'touch',clientX:0,clientY:200});
+ table.emit('pointermove',{pointerId:1,clientX:0,clientY:100});
+ assert.ok(!table.battle().children.some(n=>n.className?.includes('card-ghost')));
+ table.emit('pointerup',{pointerId:1});
+ assert.deepEqual(table.sent,[]);
+});
+
+test('the pulled-out card goes back when the mouse leaves upwards or the focus leaves the hand',async t=>{
+ const table=await openTable(t),hand=table.play.querySelector('.card-hand');
+ hand.getBoundingClientRect=()=>({x:0,y:500,width:60,height:80});
+ table.card(1).onfocus();
+ assert.equal(table.card(1).toggled['is-raised'],true);
+ hand.onpointermove({pointerType:'mouse',clientX:0,clientY:400});
+ assert.equal(table.card(1).toggled['is-raised'],false);
+ table.card(1).onfocus();
+ hand.onfocusout({relatedTarget:{closest:()=>null}});
+ assert.equal(table.card(1).toggled['is-raised'],false);
+});
+
+test('a new state of the same game keeps the card under the finger pulled out',async t=>{
+ let version=0;
+ const table=await openTable(t,{cardGame:async()=>state(++version)});
+ table.card(1).onfocus();
+ t.mock.timers.tick(1500);await settle();
+ assert.ok(table.card(1).className.includes('is-raised'));
+});
+
+test('the round button is off when more cards are picked than allowed',async t=>{
+ const table=await open(t,game=>{game.choice={title:'?',min:0,max:0,items:[{id:1,card:'k'}]};});
+ table.play.all().find(n=>n.className==='card-choice').all().find(n=>n.onclick&&n.className.startsWith('card-piece')).onclick();
+ assert.equal(action(table).disabled,true);
 });

@@ -613,3 +613,10 @@ test('a fresh warrior is marked asleep unless it can attack at once, and choices
  g.attack('fast');
  assert.equal(view(g.state,1).choice.kind,'block');
 });
+
+test('a shield trigger asks with the „use” kind',()=>{
+ const g=board([warrior('fast',{keywords:['SA']}),warrior('trap',{keywords:['ST']})],{field:['fast']},{shields:['trap']});
+ g.attack('fast');
+ while(g.state.pending&&!g.state.pending.title.startsWith('Shield Trigger'))g.pick(g.state.pending.items[0].id);
+ assert.equal(view(g.state,1).choice.kind,'use');
+});
