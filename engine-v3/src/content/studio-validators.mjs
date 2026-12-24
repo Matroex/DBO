@@ -12,6 +12,7 @@ import {validatePassiveRules} from '../battle/passive-skills.mjs';
 import {validateSignBonuses} from '../../dist/domain/signs.js';
 import {validateMarkRules} from './mark-rules.mjs';
 import {validateChestRules} from './chest-rules.mjs';
+import {validateCardRules} from './card-rules.mjs';
 import {validateAscensionRules} from './ascension-rules.mjs';
 import {validateTechniqueBookRules} from './technique-book-rules.mjs';
 import {validateItemScalingRules} from '../../dist/domain/item-scaling.js';
@@ -165,6 +166,7 @@ export function validateStudioDefinition(kind,data,definitionId){
  else if(kind==='combat_rules'&&definitionId==='ascension'){validateAscensionRules(data);}
  else if(kind==='combat_rules'&&definitionId==='mark_rules'){validateMarkRules(data);}
  else if(kind==='combat_rules'&&definitionId==='chest_rules'){validateChestRules(data);}
+ else if(kind==='combat_rules'&&definitionId==='card_rules'){validateCardRules(data);}
  else if(kind==='combat_rules'&&definitionId==='skills'){validateSkillRules(data);}
  else if(kind==='combat_rules'&&definitionId==='spirit'){validateSpiritRules(data);}
  else if(kind==='combat_rules'&&definitionId==='training'){validateTrainingRules(data);}

@@ -139,6 +139,8 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=n
   fightArena:(id,opponentId,operationId)=>post(character(id,'/arena/fight'),{opponentId,operationId}),
   market:(id,page=1)=>request(character(id,'/market/'+encodeURIComponent(page))),
   changeMarket:(id,input)=>post(character(id,'/market'),input),
+  cards:id=>request(character(id,'/cards')),
+  changeCards:(id,input)=>post(character(id,'/cards'),input),
   ranking:(category,query,page=1)=>post('/community/ranking',{category,query,page}),
   inbox:(id,page=1,kind)=>request(character(id,'/mail/'+(kind?kind+'/':'')+'page/'+encodeURIComponent(page))),
   mailBattle:(id,messageId)=>request(character(id,'/mail/'+encodeURIComponent(messageId)+'/battle')),

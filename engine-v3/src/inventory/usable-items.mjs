@@ -23,15 +23,17 @@ import {markBagId,markItemId} from '../client/marks.mjs';
 import {rollMarkFromBag} from '../content/mark-rules.mjs';
 import {loadMarkRules} from './marks.mjs';
 import {forgetAscension} from '../character/ascension.mjs';
+import {cardItemIds,loadCardRules,openPack} from '../content/card-rules.mjs';
+import {addCards} from '../character/cards.mjs';
 import {assertKiRoom} from './ki-energy.mjs';
 import {parseBook,readBook,rewindReads,rewinderId} from '../character/technique-books.mjs';
 // Fasolki (zen-bean-*) się UŻYWA (efekt od razu), skrzynie, sakwy i torebki (kontenery) się OTWIERA.
 export const zenBeans=['zen-bean-red','zen-bean-blue','zen-bean-green','zen-bean-purple'];
 const kiKinds=['ataku','mocy','ducha','mistrzostwa','boga','zniszczenia','demonow','zaswiatow'];
 export const forgetItemId='zapomnienie-wyniesienia';
-export const canOpenItem=(id,rules=legacyUsableRules())=>id===towerChestId||id===forgetItemId||!!parseBook(id)||id===rewinderId||id==='ki-particle'||id===markBagId||Object.hasOwn(packs,id)||Object.hasOwn(boosts,id)||Object.hasOwn(rules.containers,id)||zenBeans.includes(id)||isPremiumItem(id);
+export const canOpenItem=(id,rules=legacyUsableRules())=>id===towerChestId||id===forgetItemId||!!parseBook(id)||id===rewinderId||id==='ki-particle'||id===markBagId||cardItemIds.includes(id)||Object.hasOwn(packs,id)||Object.hasOwn(boosts,id)||Object.hasOwn(rules.containers,id)||zenBeans.includes(id)||isPremiumItem(id);
 // Przedmioty, z których wypadają inne przedmioty (poza szkatułkami): tylko je otwiera się po kilka.
-export const givesItems=(id,rules)=>id===towerChestId||id==='ki-particle'||id===markBagId||Object.hasOwn(packs,id)||Object.hasOwn(rules.containers,id);
+export const givesItems=(id,rules)=>id===towerChestId||cardItemIds.includes(id)||id==='ki-particle'||id===markBagId||Object.hasOwn(packs,id)||Object.hasOwn(rules.containers,id);
 export const operationPattern=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export async function once(c,{characterId,operationId,action,target,createdAt=null},run){
  if(typeof operationId!=='string'||!operationPattern.test(operationId))throw Error('invalid_request');
@@ -92,13 +94,14 @@ async function openMany(c,{characterId,itemId,quantity,roll}){
  const rows=await stackRows(c,characterId,itemId);
  if(stackTotal(rows)<BigInt(quantity))throw Error('not_enough_items');
  const units=rows.flatMap(row=>Array(Math.min(quantity,Number(row.quantity))).fill(row.id)).slice(0,quantity);
- const rewards=new Map();let opened=0,stopped;
+ const rewards=new Map(),cards=[];let opened=0,stopped;
  for(const unit of units){
   await c.query('SAVEPOINT open_unit');
   try{
    const result=await openOne(c,{characterId,itemId:unit,roll});
    // Fasolki, wzmocnienia i tytuły nie dają przedmiotów: używa się ich po jednym.
    if(result.effect||result.title!==undefined)throw Error('item_not_usable');
+   cards.push(...result.cards??[]);
    for(const r of result.rewards)rewards.set(r.definitionId,(rewards.get(r.definitionId)??0)+r.quantity);
   }catch(error){
    await c.query('ROLLBACK TO SAVEPOINT open_unit');
@@ -109,7 +112,7 @@ async function openMany(c,{characterId,itemId,quantity,roll}){
   await c.query('RELEASE SAVEPOINT open_unit');
   opened++;
  }
- return {rewards:[...rewards].map(([definitionId,count])=>({definitionId,quantity:count})),opened,requested:quantity,...stopped&&{stopped}};
+ return {rewards:[...rewards].map(([definitionId,count])=>({definitionId,quantity:count})),opened,requested:quantity,...cards.length&&{cards},...stopped&&{stopped}};
 }
 async function openOne(c,{characterId,itemId,roll}){
   const {rows:[item]}=await c.query('SELECT id,definition_id,quantity,bag_slot,upgrade_level,attributes FROM inventory_items WHERE id=$1 AND character_id=$2 AND bag_slot IS NOT NULL FOR UPDATE',[itemId,characterId]);
@@ -123,6 +126,7 @@ async function openOne(c,{characterId,itemId,roll}){
   const chestRules=await loadChestRules(c,revisionId);
   const chest=[...chestRules?.chests??[],...chestRules?.bossChests??[]].find(x=>x.chestId===item.definition_id);
   if(chest)return openChest(c,{characterId,revisionId,item,chest});
+  if(cardItemIds.includes(item.definition_id))return openCards(c,{characterId,revisionId,item,roll});
   // Skrzynia Wieży: pula z kreatora, bez klucza. Pustej nie da się otworzyć i się nie zużywa.
   if(item.definition_id===towerChestId){
    const pool=(await loadHighTowerRules(c,revisionId)).contents;
@@ -174,6 +178,15 @@ async function assertBagRoom(c,characterId,revisionId,itemIds){
  if(!allocateBagCells(bagOccupancy(await loadBagRows(c,characterId,revisionId),defaultBagCapacity).used,tallest,1,defaultBagCapacity).length)throw Error('Inventory full');
 }
 const consumeOne=(c,row)=>BigInt(row.quantity)===1n?c.query('DELETE FROM inventory_items WHERE id=$1',[row.id]):c.query('UPDATE inventory_items SET quantity=$2 WHERE id=$1',[row.id,(BigInt(row.quantity)-1n).toString()]);
+// Karty i Boostery nie trafiają do plecaka, tylko do albumu. Wyłączony system niczego nie zużywa.
+async function openCards(c,{characterId,revisionId,item,roll}){
+ const rules=await loadCardRules(c,revisionId);
+ if(!rules?.enabled||!rules.cards.length||item.upgrade_level!==0)throw Error('item_not_usable');
+ const cards=openPack(rules,item.definition_id,roll);
+ await consumeOne(c,item);
+ for(const {cardId,holo} of cards)await addCards(c,characterId,cardId,holo,1,!!item.attributes?.dragonBound);
+ return {rewards:[],cards:cards.map(({cardId,holo})=>{return {cardId,holo,...rules.cards.find(x=>x.id===cardId)};})};
+}
 async function openChest(c,{characterId,revisionId,item,chest}){
  const plain=row=>row.upgrade_level===0&&Object.keys(row.attributes??{}).every(k=>k==='dragonBound');
  if(!plain(item))throw Error('item_not_usable');

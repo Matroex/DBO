@@ -19,6 +19,8 @@ import {initDragonBalls} from '/dragon-balls.mjs';
 import {initTravelPanel} from '/travel-panel.mjs';
 import {initWorldBossPage} from '/world-boss-page.mjs';
 import {initPremiumShop} from '/premium-shop.mjs';
+import {initCards} from '/cards-panel.mjs';
+import {cardTile} from '/card-view.mjs';
 import {initCharacterBox} from '/character-box.mjs';
 import {arrivalReloader,travelArrival} from '/arrival.mjs';
 import {initTraderPanel} from '/trader-panel.mjs';
@@ -241,7 +243,7 @@ function showPage(page,label,redraw=false){
  if(page!=='mail')clearMailView();
  if(page!=='guild')clearGuildView();
  for(const section of document.querySelectorAll('#pageBody > section[data-page]'))section.hidden=section.dataset.page!==page;
- const crumbGroup=[...menuGroups,['SPOŁECZNOŚĆ',[['Ranking','ranking'],['Handel','market']]]].find(([,entries])=>entries.some(([name,key])=>key===page&&name===label))?.[0];
+ const crumbGroup=[...menuGroups,['SPOŁECZNOŚĆ',[['Ranking','ranking'],['Handel','market'],['Karty DBOIdle','cards']]]].find(([,entries])=>entries.some(([name,key])=>key===page&&name===label))?.[0];
  $('breadcrumb').textContent=page==='world'?'':({'dragon-balls':'Smocze kule'})[page]??(crumbGroup?crumbGroup+' / '+label.toLocaleUpperCase('pl'):label.toLocaleUpperCase('pl'));
  $('game').classList.toggle('equipment-view',page==='inventory');
  $('game').classList.toggle('world-view',page==='world');
@@ -1383,8 +1385,8 @@ function marketRows(target,rows,kind,character){
   button.onclick=()=>{
    if(busy||currentPage!=='market'||id()!==character)return;
    const label=marketLabel(offer);
-   marketConfirm(own?'Wycofać ofertę?':'Kupić przedmiot?',own?label+' ×'+marketNumber(offer.quantity)+' wróci do ekwipunku.':label+' ×'+marketNumber(offer.quantity)+' za '+marketMoney(offer.price)+'. Przedmioty trafią do ekwipunku.',
-    ()=>void submitMarket({action:own?'cancel':'buy',offerId:offer.id},own?'Oferta wycofana. Przedmioty wróciły do ekwipunku.':'Kupiono '+label+' ×'+marketNumber(offer.quantity)+'.'));
+   marketConfirm(own?'Wycofać ofertę?':'Kupić przedmiot?',own?label+' ×'+marketNumber(offer.quantity)+' wróci do '+(offer.card?'albumu.':'ekwipunku.'):label+' ×'+marketNumber(offer.quantity)+' za '+marketMoney(offer.price)+(offer.card?'. Karty trafią do albumu.':'. Przedmioty trafią do ekwipunku.'),
+    ()=>void submitMarket({action:own?'cancel':'buy',offerId:offer.id},own?'Oferta wycofana. '+(offer.card?'Karty wróciły do albumu.':'Przedmioty wróciły do ekwipunku.'):'Kupiono '+label+' ×'+marketNumber(offer.quantity)+'.'));
   };
   actions.append(button);
   line.append(marketArt(offer),info,actions);host.append(line);
@@ -1528,7 +1530,9 @@ $('marketListForm').onsubmit=e=>{
 $('marketRefresh').onclick=()=>void refreshMarket();$('marketPrev').onclick=()=>{if(marketPage>1)void refreshMarket(marketPage-1);};$('marketNext').onclick=()=>void refreshMarket(marketPage+1);
 const marketButton=document.createElement('button');marketButton.type='button';marketButton.dataset.page='market';marketButton.textContent='Handel';
 marketButton.onclick=()=>{showPage('market','Handel');if(currentPage==='market')void refreshMarket(1);};
-communityMenu.append(communityTitle,rankingButton,marketButton);$('nav').append(communityMenu);
+const cardsButton=document.createElement('button');cardsButton.type='button';cardsButton.dataset.page='cards';cardsButton.textContent='Karty DBOIdle';cardsButton.hidden=true;
+cardsButton.onclick=()=>{showPage('cards','Karty DBOIdle');if(currentPage==='cards')void cardsPanel.show();};
+communityMenu.append(communityTitle,rankingButton,marketButton,cardsButton);$('nav').append(communityMenu);
 let knowledgeRequest=0,knowledgePage=1;
 const knowledgeKinds={item:'Przedmiot',race:'Rasa',technique:'Technika',enemy:'Przeciwnik'};
 const qualityNames={common:'Pospolity',uncommon:'Zwyczajny',rare:'Rzadki',epic:'Epicki',legendary:'Legendarny',mythic:'Mityczny',dormant:'Uśpiony'};
@@ -1718,7 +1722,7 @@ function render(){
  if(!playing&&$('engineBattlePanel').open)$('engineBattlePanel').close();
  $('auth').hidden=authenticated;
  $('roster').hidden=!authenticated||playing||restoring;
- $('game').hidden=!playing;
+ $('game').hidden=!playing;if(playing)void cardsPanel.probe();
  if(!playing&&bonusPanel.matches(':popover-open'))bonusPanel.hidePopover();
  for(const b of document.querySelectorAll('button'))b.disabled=dimmed()||b.dataset.pending==='1';
  $('storyBattleClose').disabled=false;
@@ -3759,7 +3763,7 @@ async function roster(){
  await refresh();if(id()){void showTrainingPreview();void guildHeartbeat();}
 }
 const dimmed=()=>busy&&!quietRun;
-async function run(fn,quiet=false){if(busy)return;busy=true;quietRun=quiet;render();$('status').textContent='';$('rosterStatus').textContent='';$('gameStatus').textContent=mapStale?mapStaleText:'';try{if(battlePollTask)await battlePollTask;await fn();}catch(e){$('status').textContent='Błąd: '+e.message;$('rosterStatus').textContent='Błąd: '+e.message;$('gameStatus').textContent=({quest_choice_required:'Dokonaj wyboru przed zatwierdzeniem.',ascension_resource_missing:'Brakuje Ci co najmniej 1 punktu Boskiej KI.',fishing_active:'Trwa łowienie — przerwij je, żeby to zrobić.',fishing_target:'Ta postać łowi ryby i nie można jej zaatakować.',ki_store_full:'Ta karta ekwipunku energii jest pełna (60).',ki_socket_taken:'To gniazdo jest już zajęte.',ki_merge_pair:'Tych energii nie można połączyć.',ki_material_missing:'Brakuje potrzebnego przedmiotu w ekwipunku.',ki_time_full:'Czasu tej energii nie da się już wydłużyć.',ki_max_level:'Energia ma najwyższy poziom.',inventory_full:'Brak miejsca w ekwipunku.',orb_waiting_quality:'Najpierw podnieś jakość kuli.',orb_bar_not_full:'Ten pasek nie jest jeszcze pełny.',orb_requirements:'Kula nie spełnia jeszcze wymagań jakości.',bag_slot_occupied:'Przedmiot nie mieści się w wybranym miejscu.',dungeon_level_required:'Wyzwanie Wysokiej Wieży jest dostępne od 50. poziomu.',dungeon_daily_limit:'Dzisiejsze wejście do Wysokiej Wieży zostało wykorzystane.'})[e.message]??'Błąd: '+e.message;if(!api.authenticated()){view=world=null;options('character',[]);}}finally{busy=false;quietRun=false;render();flushInteraction();}}
+async function run(fn,quiet=false){if(busy)return;busy=true;quietRun=quiet;render();$('status').textContent='';$('rosterStatus').textContent='';$('gameStatus').textContent=mapStale?mapStaleText:'';try{if(battlePollTask)await battlePollTask;await fn();}catch(e){$('status').textContent='Błąd: '+e.message;$('rosterStatus').textContent='Błąd: '+e.message;$('gameStatus').textContent=({quest_choice_required:'Dokonaj wyboru przed zatwierdzeniem.',cards_disabled:'Karty są teraz wyłączone.',card_unavailable:'Tej karty nie ma już na liście kart.',ascension_resource_missing:'Brakuje Ci co najmniej 1 punktu Boskiej KI.',fishing_active:'Trwa łowienie — przerwij je, żeby to zrobić.',fishing_target:'Ta postać łowi ryby i nie można jej zaatakować.',ki_store_full:'Ta karta ekwipunku energii jest pełna (60).',ki_socket_taken:'To gniazdo jest już zajęte.',ki_merge_pair:'Tych energii nie można połączyć.',ki_material_missing:'Brakuje potrzebnego przedmiotu w ekwipunku.',ki_time_full:'Czasu tej energii nie da się już wydłużyć.',ki_max_level:'Energia ma najwyższy poziom.',inventory_full:'Brak miejsca w ekwipunku.',orb_waiting_quality:'Najpierw podnieś jakość kuli.',orb_bar_not_full:'Ten pasek nie jest jeszcze pełny.',orb_requirements:'Kula nie spełnia jeszcze wymagań jakości.',bag_slot_occupied:'Przedmiot nie mieści się w wybranym miejscu.',dungeon_level_required:'Wyzwanie Wysokiej Wieży jest dostępne od 50. poziomu.',dungeon_daily_limit:'Dzisiejsze wejście do Wysokiej Wieży zostało wykorzystane.'})[e.message]??'Błąd: '+e.message;if(!api.authenticated()){view=world=null;options('character',[]);}}finally{busy=false;quietRun=false;render();flushInteraction();}}
 // Akcje ekwipunku jak w main działają od ręki: odpowiedź serwera od razu podmienia plecak (bez wygaszania ekranu),
 // a statystyki, portfele i questy dociągamy w tle.
 async function quietAction(send){
@@ -3815,6 +3819,7 @@ initAccount(api);
 const hudCharacter=()=>api.authenticated()&&view&&!$('game').hidden?id():'';
 const dragonPanel=initDragonBalls({root:$('dragonBalls'),api,characterId:hudCharacter,visible:()=>currentPage==='dragon-balls',changed:()=>void run(refresh,true)});
 const chat=initChat(api,hudCharacter);
+const cardsPanel=initCards({root:document.querySelector('section[data-page=cards]'),menuButton:cardsButton,api,characterId:hudCharacter,visible:()=>currentPage==='cards'});
 function setChatEnabled(enabled){
  chat.setEnabled(enabled);localStorage.setItem('dbo.chat',enabled?'on':'off');
  $('hudChat').setAttribute('aria-pressed',String(enabled));$('hudChat').title=enabled?'Czat włączony — kliknij, aby wyłączyć':'Czat wyłączony — kliknij, aby włączyć';$('hudChat').setAttribute('aria-label',$('hudChat').title);
@@ -3937,6 +3942,7 @@ function openReceiptMessage(receipt,row,items=view?.inventory?.items??[]){
  if(receipt.effect?.end)return 'Włączono '+row.definition.name+' do '+new Date(receipt.effect.end).toLocaleString('pl-PL')+'.';
  if(receipt.effect)return 'Użyto: '+(row.definition?.name??row.definition_id)+'.';
  const names=new Map(items.map(i=>[i.definition_id,i.definition?.name??i.definition_id]));
+ if(receipt.cards)return 'Do albumu trafiło: '+receipt.cards.map(c=>c.name+(c.holo?' (Holo)':'')).join(', ')+'.';
  const rewards=receipt.rewards??[];
  return rewards.length?'Zdobyto '+rewards.map(r=>(names.get(r.definitionId)??r.definitionId)+' ×'+r.quantity).join(', ')+'.':'Skrzynia była pusta.';
 }
@@ -3952,10 +3958,17 @@ function showOpenedItems(receipt,items){
  }));
  $('openedDialog').showModal();
 }
+// Karty z otwartej Karty albo Boostera.
+function showOpenedCards(receipt){
+ $('openedSummary').textContent=openedNote(receipt);
+ $('openedItems').replaceChildren(...receipt.cards.map(card=>cardTile(card,{holo:card.holo})));
+ $('openedDialog').showModal();
+}
 async function openRow(row,quantity=1){
  let opened;
  await inventoryAction(async()=>opened=await openInventoryItem(row.id,quantity),result=>openReceiptMessage(result?.receipt,row,result?.items));
- if(opened?.receipt?.rewards?.length)showOpenedItems(opened.receipt,opened.items);
+ if(opened?.receipt?.cards)showOpenedCards(opened.receipt);
+ else if(opened?.receipt?.rewards?.length)showOpenedItems(opened.receipt,opened.items);
 }
 $('openItem').onclick=()=>{const row=view?.inventory?.items.find(i=>i.id===$('item').value);if(row?.definition_id===boxId)useBox(row);else if(row)void openRow(row);};
 $('equip').onclick=command(()=>api.equip(id(),$('item').value,$('set').value,$('slot').value));

@@ -1,5 +1,5 @@
 // Internal operation; caller must own the transaction and authorize the character.
-const currencies=new Set(['gold','zeni','dragon_coin']);
+const currencies=new Set(['gold','zeni','dragon_coin','card_dust']);
 export async function changeWallet(client,{characterId,currencyId,delta,operationId,reason}){
  if(!currencies.has(currencyId)||typeof reason!=='string'||!reason.trim()||reason.length>256)throw Error('Invalid wallet operation');
  if(typeof delta!=='bigint'||delta===0n||delta.toString().replace('-','').length>40)throw Error('Invalid wallet delta');

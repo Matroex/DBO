@@ -1,0 +1,29 @@
+/* Karty DBOIdle [57a]: album i kafelki. Ramki są tymczasowe do czasu grafik z [57d]. */
+.dbi-cards{border:1px solid #b08c52;border-radius:9px;background:linear-gradient(180deg,#152c45,#091625);padding:14px 16px;color:#eaf4ff}
+.cards-header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.cards-header h2{margin:0;font:700 26px Georgia,serif;color:#ffd085}
+.cards-wallet{text-align:right}.cards-wallet strong{display:block;font-size:22px;color:#9fe6ea}
+.cards-filters{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}
+.cards-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:12px}
+.cards-grid figure{margin:0;text-align:center}
+.cards-grid figcaption{margin-top:4px;font-size:12px;color:#c9d6e2}
+.dbo-card{--edge:#888;position:relative;display:flex;flex-direction:column;gap:3px;width:100%;max-width:190px;aspect-ratio:5/7;margin:0 auto;padding:6px;border:4px solid var(--edge);border-radius:10px;background:#0d1c2c;color:#eef5fb;font:12px system-ui;text-align:center;overflow:hidden}
+button.dbo-card{cursor:pointer;min-height:0}
+button.dbo-card:is(:hover,:focus-visible){box-shadow:0 0 0 3px #ffd085}
+.dbo-card-yellow{--edge:#e2b93b}.dbo-card-blue{--edge:#3f86d6}.dbo-card-black{--edge:#6d6a7c}.dbo-card-green{--edge:#3f9d5a}.dbo-card-red{--edge:#c4483c}
+.dbo-card-cost{position:absolute;top:2px;left:2px;min-width:22px;border-radius:50%;background:var(--edge);color:#10202e;font-weight:800;line-height:22px}
+.dbo-card-name{min-height:30px;padding:0 0 0 20px;font-weight:700;line-height:1.2;overflow-wrap:anywhere}
+.dbo-card-art{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;border-radius:6px;background:radial-gradient(circle,#ffffff22,#00000055);overflow:hidden}
+.dbo-card-art img{width:100%;height:100%;object-fit:cover}
+.dbo-card-placeholder{font:700 34px Georgia,serif;color:var(--edge)}
+.dbo-card-text{font-size:10px;line-height:1.25;max-height:38px;overflow:hidden;color:#c9d6e2}
+.dbo-card-foot{font-weight:700}
+.dbo-card.is-locked{filter:grayscale(1);opacity:.45}
+.dbo-card.is-holo::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 30%,#8ff2ff55 45%,#ff9bf255 55%,transparent 70%);mix-blend-mode:screen;background-size:300% 100%;animation:dbo-holo 3s linear infinite}
+@keyframes dbo-holo{from{background-position:100% 0}to{background-position:-50% 0}}
+@media(prefers-reduced-motion:reduce){.dbo-card.is-holo::after{animation:none}}
+.card-dialog{max-height:calc(100vh - 32px);overflow:auto}
+.card-dialog-view{width:190px;margin:0 auto}
+.card-dialog form{display:flex;flex-direction:column;gap:8px;margin:12px 0}
+.card-dialog [hidden]{display:none}
+.opened-items .dbo-card{width:130px}

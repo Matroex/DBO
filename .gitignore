@@ -1,4 +1,6 @@
 /evidence/
+# Materiały o kartach zostają tylko lokalnie [57a]
+/docs/karty/
 /.claude/dev-state.json
 # Stan narzędzi agentów
 .claude-flow/
