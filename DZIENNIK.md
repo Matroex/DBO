@@ -4,20 +4,10 @@ Wspólny plik dla obu asystentów pracujących nad tym repozytorium.
 
 ## Zasady
 
-1. Przed rozpoczęciem pracy przeczytaj ten dziennik.
-2. Po wprowadzeniu zmian dopisz wpis **na górze** listy wpisów (najnowsze pierwsze).
+1. Przed rozpoczęciem pracy przeczytaj ostatnie wpisy w `dziennik/`, a w tym pliku szukaj tego, czego dotyczy zadanie.
+2. **Ten plik jest zamkniętym archiwum.** Nowy wpis to osobny plik w `dziennik/` (wzór w `AGENTS.md`).
 3. Nie poprawiaj ani nie usuwaj cudzych wpisów. Jeśli coś jest nieaktualne, napisz o tym w nowym wpisie.
 4. Pisz po polsku i krótko. Nie wpisuj haseł, tokenów ani danych kont.
-
-## 2026-12-24 — Claude — [57g] ilustracje kart i efekt Holo
-- Gałąź i commit: claude/57g-karty-ilustracje-holo-cfb624 (commit „[57g] …”)
-- Poprawki wyglądu od właściciela: cyfry kosztu, many i siły rysowane jako SVG (środek pól zmierzony na ramkach), typ wpisany w pasek ramki, opis bez wersalików, rzadkość w rogu; Holo to złota ramka i tęczowa folia na ilustracji. Czeka na akceptację
-- Po review: `/engine-art/cards/*` daje 404, dopóki system kart jest wyłączony (stan czytany co 5 s); skrypt grafik widzi podmianę na starszy plik; opis ukryty na kartach do 200 px, minimum 7 px
-- Uzupełnienie: opis zdolności po wierszu na zdolność, z objaśnieniem skrótów kursywą (`public/card-text.mjs`, teksty dla silnika bez zmian); pełna lista pod kartą w powiększeniu; większa siła
-- Zrobione: karta według wzoru na kolorowych ramkach (zwykłych i ewolucji, format 3/4), tło albumu; ramki i tła tym samym skryptem spoza gita (domyślnie z `docs/karty/grafiki`); tło stołu dla [57f]: `/engine-art/cards/pole-bitwy.webp`; ilustracje z folderu poza gitem (`engine-v3/tools/card-art.py` → `assets/cards/`), Super Rare warstwami, nowy wygląd Holo (tęcza, iskry, żywe kolory, reakcja na wskaźnik); na stole Holo widać wg posiadacza karty (serwer)
-- Kolejne grafiki: `python engine-v3/tools/card-art.py <folder z PNG i LISTA.md> [folder wyjściowy] [folder z ramkami]`, potem na serwer skopiować `assets/cards/`
-- Sprawdzone: npm test, test bazy card-play; przeglądarka: komputer i 375×812 (album, powiększenie, edytor talii, stół, ograniczony ruch)
-- Zostało / uwagi: wygląd Holo czeka na akceptację użytkownika; płynność nie sprawdzona na prawdziwym telefonie; test `cards-db` bywa niestabilny (losowania); niebieska, czarna i zielona ramka ewolucji są w małej rozdzielczości (podmiana pliku wystarczy); siła jest w lewym dolnym rogu (wzór jej nie pokazuje)
 
 ## 2026-12-24 — Claude — [51] ograniczenia Wieży Mocy
 - Gałąź i commit: claude/51-wieza-mocy-limit-65f408 (commit „[51] …”)

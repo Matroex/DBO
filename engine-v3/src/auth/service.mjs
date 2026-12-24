@@ -86,24 +86,30 @@ export class AuthService {
   });
  }
  // Najwyżej jeden link danego rodzaju na 2 minuty, żeby nikt nie zasypał cudzej skrzynki.
- async sendLink(accountId,email,purpose){
+ async sendLink(accountId,email,purpose,reserve=()=>()=>{}){
   const {token,hash}=newSession();
-  const created=await this.locked(accountId,async db=>{
-   const recent=await db.query("SELECT 1 FROM account_tokens WHERE account_id=$1 AND purpose=$2 AND created_at>now()-interval '2 minutes'",[accountId,purpose]);
-   if(recent.rowCount)return false;
-   await db.query('DELETE FROM account_tokens WHERE account_id=$1 AND purpose=$2',[accountId,purpose]);
-   await db.query('INSERT INTO account_tokens(token_hash,account_id,purpose,email,expires_at) VALUES($1,$2,$3,$4,now()+$5::interval)',[hash,accountId,purpose,email,purpose==='reset_password'?'30 minutes':'24 hours']);
+  /** @type {(()=>void)|undefined} */
+  let free;
+  try{
+   const created=await this.locked(accountId,async db=>{
+    const recent=await db.query("SELECT 1 FROM account_tokens WHERE account_id=$1 AND purpose=$2 AND created_at>now()-interval '2 minutes'",[accountId,purpose]);
+    if(recent.rowCount)return false;
+    // Miejsce w limicie wysyłek: dopiero gdy mail ma wyjść i przed usunięciem starego linku.
+    free=reserve();
+    await db.query('DELETE FROM account_tokens WHERE account_id=$1 AND purpose=$2',[accountId,purpose]);
+    await db.query('INSERT INTO account_tokens(token_hash,account_id,purpose,email,expires_at) VALUES($1,$2,$3,$4,now()+$5::interval)',[hash,accountId,purpose,email,purpose==='reset_password'?'30 minutes':'24 hours']);
+    return true;
+   });
+   if(!created)return false;
+   try{await this.mailer(purpose,email,token);}
+   catch(e){await this.pool.query('DELETE FROM account_tokens WHERE token_hash=$1',[hash]);throw Error('mail_failed',{cause:e});}
    return true;
-  });
-  if(!created)return false;
-  try{await this.mailer(purpose,email,token);}
-  catch(e){await this.pool.query('DELETE FROM account_tokens WHERE token_hash=$1',[hash]);throw Error('mail_failed',{cause:e});}
-  return true;
+  }finally{free?.();}
  }
  // Zwraca false, gdy hasło jest złe; adres zapisze dopiero kliknięcie linku.
- async changeEmail(accountId,password,email){
+ async changeEmail(accountId,password,email,send=(...link)=>this.sendLink(...link)){
   if(!await this.passwordHashFor(accountId,password))return false;
-  await this.sendLink(accountId,email,'verify_email');
+  await send(accountId,email,'verify_email');
   return true;
  }
  async forgotPassword(email){

@@ -107,7 +107,7 @@ async function playView(c,characterId,now){
   const {deadline:until,...shown}=view(row.state,row.a_id===characterId?0:1);
   game={id:row.id,version:row.version,ranked:row.ranked,remainingMs:Math.max(0,until-now.getTime()),...shown};
  }
- return {enabled:true,game,queued:!!queued,invites,sent:sent?.name??null};
+ return {enabled:true,game,queued:!!queued,queuedMs:queued?Math.max(0,now.getTime()-queued.joined_at.getTime()):0,invites,sent:sent?.name??null};
 }
 
 export async function cardPlayView(pool,accountId,characterId,now=new Date()){

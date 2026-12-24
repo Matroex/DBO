@@ -1,6 +1,7 @@
-// Karty DBOIdle [57c]: poczekalnia, stół do gry na żywo i ranking. Zasady i czas liczy serwer.
-import {cardTile} from '/card-view.mjs';
+// Karty DBOIdle [57c][57f]: poczekalnia, stół do gry na żywo i ranking. Zasady i czas liczy serwer; animacje: card-fx.mjs.
+import {abilityList,cardTile} from '/card-view.mjs';
 import {confirmClick} from '/confirm-click.mjs';
+import {createCardFx} from '/card-fx.mjs';
 
 const errors={cards_disabled:'Karty są teraz wyłączone.',already_playing:'Jedno z Was jest już w grze.',deck_invalid:'Ta talia nie jest gotowa do gry.',card_unsupported:'W talii jest karta, której gra jeszcze nie obsługuje.',player_not_found:'Nie ma takiego gracza.',invite_gone:'To zaproszenie już wygasło.',game_over:'Ta partia jest już zakończona.',invalid_move:'Ten ruch jest teraz niedozwolony.',must_attack:'Któryś z Twoich wojowników musi jeszcze zaatakować.'};
 const keywordNames={B:'Blocker',SA:'atakuje od razu',DB:'łamie 2 tarcze',TB:'łamie 3 tarcze',SL:'Slayer',NG:'nie atakuje graczy',NGentry:'w turze wejścia atakuje tylko wojowników',NB:'nie można go zablokować',noBlock:'nie blokuje',untargetable:'nie można go wybrać',untappable:'nie można go skręcić',hunter:'atakuje odkręconych'};
@@ -10,10 +11,23 @@ const button=(label,onClick,className='')=>{const node=el('button',className,lab
 
 export function initCardTable({root,api,characterId,enabled,open}){
  const play=root.querySelector('#cardsPlay'),ranking=root.querySelector('#cardsRanking');
- let data=null,decks=[],owner='',selected=null,picked=new Set(),inspected=null,until=0,drawn='',message='',busy=false,timer=0,announced='';
+ let data=null,decks=[],owner='',selected=null,picked=new Set(),inspected=null,until=0,drawn='',message='',busy=false,timer=0,sent=0,announced='';
  const toast=el('div','card-toast');toast.setAttribute('role','status');toast.hidden=true;document.body.append(toast);
  const watching=()=>!root.hidden&&!play.hidden;
  const reset=()=>{selected=null;picked=new Set();};
+ const fx=createCardFx();
+ // `fresh`: zdarzenia i widok sprzed zmiany, czekające na najbliższe przerysowanie.
+ let seen={id:'',n:0},fresh={events:[],prev:null},dragging=false,searchSince=0;
+ const search=el('dialog','card-search'),searchTime=el('p','card-search-time'),cancel=button('Anuluj',()=>void send({action:'leaveQueue'}),'market-primary');
+ search.setAttribute('aria-label','Szukanie przeciwnika');
+ search.append(el('h3','','Szukamy przeciwnika…'),searchTime,cancel);
+ search.oncancel=event=>{event.preventDefault();cancel.click();};
+ document.body.append(search);
+ function syncSearch(){
+  const on=!!data?.queued&&watching()&&!(data.game&&data.game.winner===null);
+  if(on&&!search.open){searchSince=Date.now()-(data.queuedMs??0);search.showModal();clock();}
+  if(!on&&search.open)search.close();
+ }
 
  async function loadDecks(){
   const id=characterId();if(!id)return;
@@ -23,19 +37,33 @@ export function initCardTable({root,api,characterId,enabled,open}){
  function schedule(delay){clearTimeout(timer);timer=setTimeout(()=>void poll(),delay);}
  async function poll(){
   const id=characterId();
-  if(id!==owner){owner=id;data=null;decks=[];message='';drawn='';announced='';reset();toast.hidden=true;}
-  if(!id||!enabled()){toast.hidden=true;schedule(5000);return;}
-  try{const result=await api.cardGame(id);if(characterId()===id&&!busy)accept(result);}
+  if(id!==owner){owner=id;fx.skip();search.close();data=null;decks=[];message='';drawn='';announced='';reset();toast.hidden=true;}
+  if(!id||!enabled()){toast.hidden=true;search.close();schedule(5000);return;}
+  // Odpowiedź na pytanie wysłane przed moim ruchem jest już nieaktualna.
+  const asked=sent;
+  try{const result=await api.cardGame(id);if(characterId()===id&&!busy&&asked===sent)accept(result);}
   catch(e){message='Brak połączenia: '+e.message;draw();}
+  if(asked!==sent)return;
   const live=data?.game&&data.game.winner===null||data?.queued||data?.sent;
   schedule(live?1500:8000);
  }
  function accept(result){
-  if(!result.enabled){data=null;draw(true);return;}
-  if(result.game?.id!==data?.game?.id||result.game?.version!==data?.game?.version){reset();if(result.game&&!data?.game)inspected=null;}
+  if(!result.enabled){data=null;draw(true);syncSearch();return;}
+  const game=result.game,prev=data?.game;
+  if(game?.id!==prev?.id||game?.version!==prev?.version){
+   // Ruch przeciwnika w trakcie wymiany nie może kasować mojego zaznaczenia.
+   if(!(game?.mulligan&&!game.mulligan.done&&prev?.id===game.id&&prev.mulligan&&!prev.mulligan.done))reset();
+   if(game&&!prev)inspected=null;
+  }
+  if(game){
+   // Po odświeżeniu strony nic nie odgrywamy; partia znaleziona na naszych oczach zaczyna się od rozdania.
+   const news=seen.id===game.id?game.events.filter(e=>e.n>seen.n):data?game.events:[];
+   seen={id:game.id,n:Math.max(0,...game.events.map(e=>e.n))};
+   if(news.length&&watching())fresh={events:[...fresh.events,...news],prev:fresh.prev??(prev?.id===game.id?prev:null)};
+  }
   data=result;
   if(data.game)until=Date.now()+data.game.remainingMs;
-  notify();draw();
+  notify();draw();syncSearch();
  }
  // Gracz poza stołem dowiaduje się o zaproszeniu i o rozpoczętej partii.
  function notify(){
@@ -49,22 +77,29 @@ export function initCardTable({root,api,characterId,enabled,open}){
   toast.hidden=false;
  }
  async function send(input){
-  const id=characterId();if(busy||!id)return;busy=true;message='';
-  try{const result=await api.playCards(id,input);if(characterId()===id){message=errors[result.rejected]??'';reset();accept(result);}}
+  const id=characterId();if(busy||!id)return;busy=true;sent++;message='';
+  // accept rysuje sam i startuje animację; drugie przerysowanie by ją skasowało.
+  let drew=false;
+  try{const result=await api.playCards(id,input);if(characterId()===id){message=errors[result.rejected]??'';reset();drawn='';accept(result);drew=true;}}
   catch(e){message=errors[e.message]??'Błąd: '+e.message;}
-  busy=false;draw(true);schedule(1000);
+  busy=false;if(!drew)draw(true);schedule(1000);
  }
  const move=action=>void send({action:'move',gameId:data.game.id,move:action});
 
  function draw(force=false){
-  if(!watching())return;
+  if(!watching()||dragging)return;
   // Bez zmiany stanu nie przebudowujemy widoku, żeby nie gubić pola tekstowego ani kliknięć.
-  const signature=JSON.stringify([data&&{...data,game:data.game&&{...data.game,remainingMs:0}},message,decks.map(d=>d.id)]);
+  const signature=JSON.stringify([data&&{...data,queuedMs:0,game:data.game&&{...data.game,remainingMs:0}},message,decks.map(d=>d.id)]);
   if(!force&&signature===drawn)return;
   drawn=signature;
   const note=el('p','market-status',message);note.setAttribute('role','status');
+  fx.skip();
+  const before=fx.snapshot(play),{events,prev}=fresh;fresh={events:[],prev:null};
+  const scrolled=play.querySelector('.card-hand')?.scrollLeft??0;
   play.replaceChildren(note,...data?data.game?table(data.game):lobby():[el('p','','Ładowanie…')]);
+  const row=play.querySelector('.card-hand');if(row)row.scrollLeft=scrolled;
   clock();
+  if(data?.game&&events.length)void fx.play({root:play,events,before,prev,next:data.game});
  }
  function lobby(){
   const deck=el('select');deck.name='deck';
@@ -72,7 +107,7 @@ export function initCardTable({root,api,characterId,enabled,open}){
   const kept=play.querySelector('select[name=deck]')?.value;if(kept&&decks.some(d=>d.id===kept))deck.value=kept;
   const name=el('input');name.name='opponent';name.maxLength=32;name.placeholder='Nazwa postaci';name.value=play.querySelector('input[name=opponent]')?.value??'';
   const none=!decks.length;
-  const search=data.queued?button('Przestań szukać',()=>void send({action:'leaveQueue'})):button('Szukaj przeciwnika',()=>void send({action:'queue',deckId:deck.value}),'market-primary');
+  const search=data.queued?button('Przestań szukać',()=>void send({action:'leaveQueue'})):button('Szukaj przeciwnika rankingowego',()=>void send({action:'queue',deckId:deck.value}),'market-primary');
   search.disabled=none&&!data.queued;
   const queue=el('div','card-lobby-box',el('h3','','Gra rankingowa'),el('p','',data.queued?'Szukamy przeciwnika…':'Losowy przeciwnik. Wygrana +3 punkty, przegrana −1.'),search);
   const form=el('form','card-lobby-box',el('h3','','Gra towarzyska'),el('label','','Zaproś gracza ',name));
@@ -90,15 +125,80 @@ export function initCardTable({root,api,characterId,enabled,open}){
  function preview(game){
   const card=game.cards[inspected];
   if(!card)return [el('p','','Wskaż kartę, aby ją przeczytać.')];
-  return [cardTile(card),el('p','',[card.race,card.character].filter(Boolean).join(' · ')),el('p','card-inspect-text',card.text||'Bez zdolności.')];
+  return [cardTile(card),el('p','',[card.race,card.character].filter(Boolean).join(' · ')),abilityList(card)];
  }
  function inspect(game,cardId){inspected=cardId;play.querySelector('.card-inspect')?.replaceChildren(...preview(game));}
  // Karta na stole: podgląd po najechaniu, klik zależnie od kontekstu.
- function piece(game,node,cardId,onClick,marks=''){
+ function piece(game,node,cardId,onClick,marks='',u){
   const wrap=el(onClick||cardId?'button':'div','card-piece '+marks,node);
+  if(u!==undefined)wrap.dataset.u=u;
   if(wrap instanceof HTMLButtonElement){wrap.type='button';wrap.onclick=onClick??(()=>inspect(game,cardId));}
   if(cardId){wrap.onpointerenter=wrap.onfocus=()=>inspect(game,cardId);wrap.setAttribute('aria-label',game.cards[cardId].name);}
   return wrap;
+ }
+ // Przeciąganie myszą i palcem: karta z ręki na pole albo do many, strzałka od wojownika na cel.
+ // Zwykłe kliknięcie działa obok, bo ruch poniżej 8 px nie zaczyna przeciągania.
+ function draggable(node,kind,u,game){
+  node.classList.add('is-draggable');
+  node.onpointerdown=down=>{
+   if(down.button!==0||busy||dragging)return;
+   let ghost=null;
+   const origin=node.getBoundingClientRect();
+   // Drugi palec nie może ruszyć ani dokończyć cudzego przeciągania.
+   const shift=event=>{
+    if(event.pointerId!==down.pointerId)return;
+    if(!ghost){
+     if(dragging||Math.hypot(event.clientX-down.clientX,event.clientY-down.clientY)<8)return;
+     dragging=true;fx.skip();
+     if(kind==='hand'){ghost=node.cloneNode(true);ghost.className='card-piece card-ghost is-dragged';ghost.style.width=origin.width+'px';}
+     else{ghost=document.createElementNS('http://www.w3.org/2000/svg','svg');ghost.setAttribute('class','card-arrow');ghost.innerHTML='<defs><marker id="cardArrowHead" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff6f5e"/></marker></defs><line marker-end="url(#cardArrowHead)"/>';}
+     document.body.append(ghost);
+     markDrops(kind,u,game);
+    }
+    if(kind==='hand')Object.assign(ghost.style,{left:event.clientX-origin.width/2+'px',top:event.clientY-origin.height*.7+'px'});
+    else{const line=ghost.querySelector('line');for(const [key,value] of Object.entries({x1:origin.x+origin.width/2,y1:origin.y+origin.height/2,x2:event.clientX,y2:event.clientY}))line.setAttribute(key,String(value));}
+   };
+   const end=event=>{
+    if(event.pointerId!==down.pointerId)return;
+    removeEventListener('pointermove',shift);removeEventListener('pointerup',end);removeEventListener('pointercancel',end);
+    if(!ghost)return;
+    dragging=false;ghost.remove();
+    // Przeglądarka przejęła gest (przewijanie ręki): bez przebudowy, bo urwałaby je.
+    if(event.type==='pointercancel'){for(const node of play.querySelectorAll('.is-drop'))node.classList.remove('is-drop');draw();return;}
+    // Puszczenie nad tą samą kartą nie może jeszcze zaliczyć się jako kliknięcie.
+    const swallow=click=>{click.stopPropagation();click.preventDefault();};
+    addEventListener('click',swallow,{capture:true,once:true});setTimeout(()=>removeEventListener('click',swallow,true));
+    const action=dropAction(kind,u,game,document.elementFromPoint(event.clientX,event.clientY));
+    if(action)move(action);
+    draw(true);
+   };
+   addEventListener('pointermove',shift);addEventListener('pointerup',end);addEventListener('pointercancel',end);
+  };
+ }
+ function dropAction(kind,u,game,hit){
+  // Przez czas przeciągania mógł przyjść nowy stan; ruch i tak sprawdza serwer.
+  const zone=hit?.closest('[data-zone]')?.dataset.zone,onto=Number(hit?.closest('[data-u]')?.dataset.u);
+  if(kind==='attack'){
+   const targets=game.moves.attack.find(m=>m.u===u)?.targets??[];
+   if(targets.includes(onto))return {type:'attack',attacker:u,target:onto};
+   return zone==='opp:shields'&&targets.includes('player')?{type:'attack',attacker:u,target:'player'}:null;
+  }
+  if(zone==='me:mana')return game.moves.charge.includes(u)?{type:'charge',card:u}:null;
+  const option=game.moves.play.find(m=>m.u===u);
+  if(zone!=='me:field'||!option)return null;
+  if(!option.targets)return {type:'play',card:u};
+  if(option.targets.includes(onto))return {type:'play',card:u,target:onto};
+  selected={kind:'evolve',u};return null;
+ }
+ // W trakcie przeciągania podświetlone są miejsca, na które można upuścić.
+ function markDrops(kind,u,game){
+  const mark=selector=>{for(const node of play.querySelectorAll(selector))node.classList.add('is-drop');};
+  if(kind==='attack'){
+   for(const target of game.moves.attack.find(m=>m.u===u)?.targets??[])mark(target==='player'?'[data-zone="opp:shields"]':'[data-u="'+target+'"]');
+   return;
+  }
+  if(game.moves.charge.includes(u))mark('[data-zone="me:mana"]');
+  if(game.moves.play.some(m=>m.u===u))mark('[data-zone="me:field"]');
  }
  const pickTarget=target=>{
   const {kind,u}=selected;
@@ -111,36 +211,72 @@ export function initCardTable({root,api,characterId,enabled,open}){
  const select=(kind,u)=>{selected=selected&&selected.u===u&&selected.kind===kind?null:{kind,u};draw(true);};
  function field(game,side,own){
   const targets=targetsOfSelection(game);
-  return el('div','card-zone card-field',...side.field.map(entry=>{
+  const zone=el('div','card-zone card-field',...side.field.map(entry=>{
    const {u}=entry,target=targets.includes(u),attacker=own&&game.moves.attack.some(m=>m.u===u);
    const onClick=target?()=>pickTarget(u):attacker?()=>select('attack',u):null;
    const tile=el('div','card-unit',cardTile(game.cards[entry.card]),el('span','card-power',String(entry.power)+(entry.under?' ⬆':'')));
-   const node=piece(game,tile,entry.card,onClick,(entry.tapped?'is-tapped ':'')+(target?'is-target ':'')+(attacker?'is-ready ':'')+(selected?.u===u?'is-selected':''));
+   const node=piece(game,tile,entry.card,onClick,(entry.tapped?'is-tapped ':'')+(target?'is-target ':'')+(attacker?'is-ready ':'')+(selected?.u===u?'is-selected':''),u);
+   if(attacker)draggable(node,'attack',u,game);
    node.title=[game.cards[entry.card].name,...entry.keywords.map(k=>keywordNames[k]).filter(Boolean),entry.tapped?'skręcony':''].filter(Boolean).join(' · ');
    return node;
   }));
+  zone.dataset.zone=(own?'me':'opp')+':field';
+  return zone;
  }
  function shieldRow(game,side,own){
   const face=!own&&targetsOfSelection(game).includes('player'),attack=face?()=>pickTarget('player'):null;
-  const shields=side.shields.map(entry=>piece(game,entry.card?cardTile(game.cards[entry.card]):el('div','card-back','Tarcza'),entry.card??null,attack,'card-shield '+(face?'is-target':'')));
+  const shields=side.shields.map(entry=>piece(game,entry.card?cardTile(game.cards[entry.card]):el('div','card-back','Tarcza'),entry.card??null,attack,'card-shield '+(face?'is-target':''),entry.u));
   const grave=button('',()=>play.querySelector('.card-inspect')?.replaceChildren(el('h4','','Cmentarz: '+side.name),...side.grave.map(e=>button(game.cards[e.card].name,()=>inspect(game,e.card)))),'card-pile');
   grave.append(el('span','','Cmentarz'),el('strong','',String(side.grave.length)));grave.disabled=!side.grave.length;
   const deck=el('div','card-pile card-back',el('span','','Talia'),el('strong','',String(side.deck)));
+  const who=own?'me':'opp';grave.dataset.zone=who+':grave';deck.dataset.zone=who+':deck';
   const piles=el('div','card-piles',...own?[deck,grave]:[grave,deck]);
   const row=el('div','card-shields',...shields);
   if(face)row.append(button('Atakuj gracza',attack,'market-primary'));
+  row.dataset.zone=who+':shields';
   return el('div','card-zone card-shield-row',...own?[row,piles]:[piles,row]);
  }
- const manaRow=(game,side)=>el('div','card-zone card-mana',el('span','card-zone-name','Mana '+side.mana.filter(m=>!m.tapped).length+'/'+side.mana.length),...side.mana.map(entry=>{
-  const card=game.cards[entry.card];
-  return piece(game,el('span','card-chip dbo-card-'+card.color,card.name),entry.card,null,entry.tapped?'is-tapped':'');
- }));
- function hand(game){
-  return el('div','card-zone card-hand',...game.me.hand.map(entry=>{
-   const {u}=entry,usable=game.moves.charge.includes(u)||game.moves.play.some(m=>m.u===u);
-   const node=cardTile(game.cards[entry.card]);node.querySelector('.dbo-card-cost').textContent=String(entry.cost);
-   return piece(game,node,entry.card,usable?()=>{inspected=entry.card;select('hand',u);}:null,(usable?'is-ready ':'')+(selected?.u===u?'is-selected':''));
+ function manaRow(game,side,own){
+  const zone=el('div','card-zone card-mana',el('span','card-zone-name','Mana '+side.mana.filter(m=>!m.tapped).length+'/'+side.mana.length),...side.mana.map(entry=>{
+   const card=game.cards[entry.card];
+   return piece(game,el('span','card-chip dbo-card-'+card.color,card.name),entry.card,null,entry.tapped?'is-tapped':'',entry.u);
   }));
+  zone.dataset.zone=(own?'me':'opp')+':mana';
+  return zone;
+ }
+ // Kafelek z ręki z aktualnym kosztem (po zniżkach).
+ function handCard(game,entry){
+  const node=cardTile(game.cards[entry.card]);node.querySelector('.dbo-card-cost').textContent=String(entry.cost);
+  return node;
+ }
+ function hand(game){
+  const zone=el('div','card-zone card-hand',...game.me.hand.map(entry=>{
+   const {u}=entry,usable=game.moves.charge.includes(u)||game.moves.play.some(m=>m.u===u);
+   const node=piece(game,handCard(game,entry),entry.card,usable?()=>{inspected=entry.card;select('hand',u);}:null,(usable?'is-ready ':'')+(selected?.u===u?'is-selected':''),u);
+   if(usable)draggable(node,'hand',u,game);
+   return node;
+  }));
+  zone.dataset.zone='me:hand';
+  return zone;
+ }
+ function opponentHand(game){
+  const zone=el('div','card-zone card-opponent-hand',...Array.from({length:game.opponent.hand},()=>el('div','card-piece card-shield',el('div','card-back'))));
+  zone.dataset.zone='opp:hand';zone.setAttribute('aria-label','Ręka przeciwnika: '+game.opponent.hand);
+  return zone;
+ }
+ // [57f] Wymiana kart startowych: do pięciu kart, raz; po czasie ręka zostaje.
+ function mulliganPanel(game){
+  const {done,opponentDone}=game.mulligan;
+  if(done)return el('div','card-choice',el('h3','','Czekamy na przeciwnika…'));
+  const items=game.me.hand.map(entry=>{
+   const node=piece(game,handCard(game,entry),entry.card,()=>{picked.has(entry.u)?picked.delete(entry.u):picked.add(entry.u);draw(true);},picked.has(entry.u)?'is-selected':'',entry.u);
+   node.setAttribute('aria-pressed',String(picked.has(entry.u)));
+   return node;
+  });
+  const zone=el('div','card-zone',...items);zone.dataset.zone='me:hand';
+  const swap=button('Wymień wybrane ('+picked.size+')',()=>move({type:'mulligan',cards:[...picked]}),'market-primary');swap.disabled=!picked.size;
+  return el('div','card-choice',el('h3','','Wymiana kart startowych'),el('p','','Zaznacz karty, które chcesz wymienić na nowe.'+(opponentDone?' Przeciwnik już wybrał.':'')),
+   zone,el('div','card-controls',swap,button('Zostaw rękę',()=>move({type:'mulligan',cards:[]}))));
  }
  function handActions(game){
   if(!selected)return [];
@@ -173,22 +309,25 @@ export function initCardTable({root,api,characterId,enabled,open}){
   const over=game.winner!==null;
   const head=el('div','card-table-head',
    el('strong','',game.opponent.name+' · ręka: '+game.opponent.hand),
-   el('span','card-turn',over?{me:'Wygrana!',opponent:'Przegrana',draw:'Remis'}[game.winner]:game.choice?'Twój wybór':game.waiting?'Przeciwnik wybiera':game.myTurn?'Twoja tura':'Tura przeciwnika'),
+   el('span','card-turn',over?{me:'Wygrana!',opponent:'Przegrana',draw:'Remis'}[game.winner]:game.mulligan?'Wymiana kart':game.choice?'Twój wybór':game.waiting?'Przeciwnik wybiera':game.myTurn?'Twoja tura':'Tura przeciwnika'),
    el('span','card-clock'),el('span','',game.ranked?'Rankingowa':'Towarzyska'));
   const controls=el('div','card-controls',...handActions(game));
   if(over)controls.append(button('Wróć do poczekalni',()=>void send({action:'close',gameId:game.id}),'market-primary'));
+  else if(game.mulligan)controls.append(button('Poddaj się',()=>{if(confirmClick('Poddać partię?'))move({type:'surrender'});}));
   else{
    const end=button('Zakończ turę',()=>move({type:'end'}),'market-primary');end.disabled=!game.moves.end;
    controls.append(end,button('Poddaj się',()=>{if(confirmClick('Poddać partię?'))move({type:'surrender'});}));
   }
   const log=el('ol','card-log',...game.log.slice(-8).map(entry=>el('li','',entry.text)));
-  const board=el('div','card-board',manaRow(game,game.opponent),shieldRow(game,game.opponent,false),field(game,game.opponent,false),
-   field(game,game.me,true),shieldRow(game,game.me,true),manaRow(game,game.me));
-  return [head,choicePanel(game),el('div','card-table',board,el('aside','card-inspect',...preview(game))),controls,over?null:hand(game),log].filter(Boolean);
+  const board=el('div','card-board',opponentHand(game),manaRow(game,game.opponent,false),shieldRow(game,game.opponent,false),field(game,game.opponent,false),
+   field(game,game.me,true),shieldRow(game,game.me,true),manaRow(game,game.me,true));
+  const prompt=!over&&game.mulligan?mulliganPanel(game):choicePanel(game);
+  return [head,prompt,el('div','card-table',board,el('aside','card-inspect',...preview(game))),el('div','card-foot',controls,...over||game.mulligan?[]:[hand(game)]),log].filter(Boolean);
  }
  function clock(){
   const node=play.querySelector('.card-clock');
   if(node&&data?.game)node.textContent=data.game.winner===null?Math.max(0,Math.ceil((until-Date.now())/1000))+' s':'';
+  if(search.open)searchTime.textContent='Czas szukania: '+Math.max(0,Math.floor((Date.now()-searchSince)/1000))+' s';
  }
  setInterval(clock,500);
 
@@ -212,8 +351,8 @@ export function initCardTable({root,api,characterId,enabled,open}){
   async tab(name){
    if(name==='ranking')void showRanking();
    if(name!=='play')return;
-   toast.hidden=true;drawn='';play.replaceChildren(el('p','','Ładowanie…'));
-   await loadDecks();draw(true);schedule(0);
+   toast.hidden=true;drawn='';fresh={events:[],prev:null};play.replaceChildren(el('p','','Ładowanie…'));
+   await loadDecks();draw(true);syncSearch();schedule(0);
   },
  };
 }

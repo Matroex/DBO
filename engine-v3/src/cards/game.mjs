@@ -3,8 +3,8 @@
 // wraca na jej początek i czeka w `pending`. Zadanie pyta o wszystko, zanim cokolwiek zmieni.
 import {compileCard} from './abilities.mjs';
 
-export const turnMs=90000,reactionMs=20000;
-const shieldCount=5,handSize=5,logLimit=80;
+export const turnMs=90000,reactionMs=20000,mulliganMs=30000;
+const shieldCount=5,handSize=5,logLimit=80,eventLimit=80;
 const compiled=new WeakMap();
 const def=(state,u)=>cardDef(state,state.cards[u]);
 // Czyja jest karta w stosie: ewolucja na przejętym wojowniku należy do przejmującego.
@@ -19,6 +19,8 @@ function cardDef(state,cardId){
 const other=p=>1-p;
 const name=(state,u)=>def(state,u).name;
 const note=(state,text,only)=>{state.log.push({n:++state.seq,text,...only!==undefined&&{only}});if(state.log.length>logLimit)state.log.shift();};
+// [57f] Zdarzenia partii jako dane, dla animacji. Pola z `secret` widzi tylko gracz `p`.
+const emit=(state,type,data={},secret)=>{const events=state.events??=[];events.push({n:++state.seq,type,...data,...secret&&{secret}});if(events.length>eventLimit)events.shift();};
 const drop=(list,value)=>{const index=list.indexOf(value);if(index>=0)list.splice(index,1);return index>=0;};
 const shuffle=(list,rnd)=>{for(let i=list.length-1;i>0;i--){const j=rnd(i+1);[list[i],list[j]]=[list[j],list[i]];}return list;};
 /** @returns {any} */
@@ -28,7 +30,7 @@ const find=(state,u)=>{for(const p of [0,1]){const creature=state.players[p].fie
 export const presetCard=(state,cardId,compiledCard)=>{cardDef(state,cardId);compiled.get(state).set(cardId,compiledCard);};
 
 export function createGame({players,defs,rnd,now}){
- const state=/** @type {any} */({v:1,defs,cards:{},holo:[],players:[],turn:rnd(2),turnNo:1,queue:[],pending:null,attack:null,charged:false,attacked:false,expired:false,winner:null,log:[],seq:0,clock:{left:turnMs,since:now,wait:'turn'}});
+ const state=/** @type {any} */({v:1,defs,cards:{},holo:[],players:[],turn:rnd(2),turnNo:1,queue:[],pending:null,attack:null,charged:false,attacked:false,expired:false,winner:null,log:[],events:[],seq:0,mulligan:{done:[false,false]},clock:{left:turnMs,since:now,wait:'mulligan'}});
  const total=players.reduce((sum,player)=>sum+player.deck.length,0);
  // Numer egzemplarza nie może zdradzać ani karty, ani miejsca w talii.
  const ids=shuffle(Array.from({length:total},(_,i)=>i+1),rnd);
@@ -38,6 +40,7 @@ export function createGame({players,defs,rnd,now}){
    brokenShields:0,protected:false,noAttackTurn:0,discount:{evolution:0,next:0},gameDiscount:{},raceBoost:{},seen:[]});
  }
  note(state,'Zaczyna '+state.players[state.turn].name+'.');
+ emit(state,'deal');
  return state;
 }
 
@@ -110,9 +113,11 @@ function summon(ctx,p,u,target){
   if(base.owner!==p)(base.foreign??={})[u]=p;
   base.under.push(base.u);base.u=u;base.absorbed=[];base.evolved=state.turnNo;
   note(state,player.name+': '+card.name+' (ewolucja).');
+  emit(state,'evolve',{p,u,card:state.cards[u]});
  }else{
   player.field.push({u,under:[],owner:p,tapped:false,entered:state.turnNo,mods:[],absorbed:[]});
   note(state,player.name+' wystawia: '+card.name+'.');
+  emit(state,'summon',{p,u,card:state.cards[u]});
  }
  const creature=player.field.find(c=>c.u===u||c.under.includes(u));
  creature.destroyAtTurn=card.endOfTurn==='destroyNext'?state.turnNo+(state.turn===p?2:1):undefined;
@@ -122,6 +127,7 @@ function summon(ctx,p,u,target){
 function cast(ctx,p,u){
  const card=def(ctx.state,u);
  note(ctx.state,ctx.state.players[p].name+' rzuca: '+card.name+'.');
+ emit(ctx.state,'spell',{p,u,card:ctx.state.cards[u]});
  ctx.next.push(...card.spell.map(op=>({t:'fx',p,src:u,...op})),{t:'spent',p,u,charger:card.charger});
 }
 // Zdejmuje wojownika ze stołu i kładzie cały stos w strefie właściciela. Zwraca false, gdy jest chroniony.
@@ -139,6 +145,7 @@ function leave(ctx,creature,zone,{battleWith}=/** @type {any} */({})){
   if(to==='mana')owner.mana.push({u,tapped:false});
   else if(to!=='exile')owner[to].push(u);
  }
+ emit(state,'leave',{p,u:creature.u,card:state.cards[creature.u],to});
  note(state,card.name+({grave:' zostaje zniszczony.',hand:' wraca na rękę.',mana:' trafia do many.',exile:' znika z gry.'})[to]);
  // Efekty, które trwały tylko, póki ta karta była na stole.
  for(const player of state.players)for(const c of player.field)c.mods=c.mods.filter(m=>m.src!==creature.u);
@@ -150,13 +157,16 @@ function leave(ctx,creature,zone,{battleWith}=/** @type {any} */({})){
 }
 function draw(state,p,count=1){
  const player=state.players[p];
- for(let i=0;i<count&&player.deck.length;i++)player.hand.push(player.deck.shift());
+ for(let i=0;i<count&&player.deck.length;i++){const u=player.deck.shift();player.hand.push(u);emit(state,'draw',{p,u,card:state.cards[u]},['u','card']);}
 }
+const discard=(state,p,u)=>{const player=state.players[p];drop(player.hand,u);player.grave.push(u);emit(state,'discard',{p,u,card:state.cards[u]});};
 function breakShields(ctx,p,shields,burn){
  const {state}=ctx,player=state.players[p];
  for(const u of shields){
   if(!drop(player.shields,u))continue;
   player.brokenShields++;
+  // Numer tarczy był jawny; kartę zna tylko właściciel, chyba że spłonęła.
+  emit(state,'shield',{p,u,burn:!!burn,card:state.cards[u]},burn?undefined:['card']);
   if(burn){player.grave.push(u);note(state,'Tarcza gracza '+player.name+' idzie na cmentarz: '+name(state,u)+'.');continue;}
   player.hand.push(u);note(state,player.name+' traci tarczę.');
   if(def(state,u).keywords.includes('ST'))ctx.next.push({t:'st',p,u});
@@ -197,7 +207,7 @@ const effects={
  discardOwn(ctx){
   const {state,task}=ctx,player=state.players[task.p];
   const picked=choose(ctx,{p:task.p,title:'Odrzuć kartę',items:cardItems(state,player.hand),min:task.count});
-  for(const u of picked){drop(player.hand,u);player.grave.push(u);}
+  for(const u of picked)discard(state,task.p,u);
  },
  search(ctx){
   const {state,task,rnd}=ctx,player=state.players[task.p],{kind,race,named,maxCost}=task.filter;
@@ -277,7 +287,7 @@ const effects={
   if(task.minHand&&victim.hand.length<task.minHand)return;
   const picked=task.by==='random'?shuffle([...victim.hand],rnd).slice(0,task.count)
    :choose(ctx,{p:task.by==='owner'?q:task.p,title:task.by==='owner'?'Odrzuć kartę':'Ręka przeciwnika: wybierz kartę do odrzucenia',items:cardItems(state,victim.hand),min:task.count});
-  for(const u of picked){drop(victim.hand,u);victim.grave.push(u);note(state,victim.name+' odrzuca: '+name(state,u)+'.');}
+  for(const u of picked){discard(state,q,u);note(state,victim.name+' odrzuca: '+name(state,u)+'.');}
  },
  oppSacrifice(ctx){
   const {state,task}=ctx,q=other(task.p);
@@ -465,8 +475,14 @@ function battle(ctx,a,d){
 
 const steps={
  fx(ctx){
+  const {state,task}=ctx,before=state.seq;
   ctx.asked=0;
-  effects[ctx.task.op](ctx);
+  effects[task.op](ctx);
+  // Efekt zapowiadamy przed jego skutkami; gdy czeka na wybór, Pause przerywa wcześniej.
+  const card=state.cards[task.src];
+  emit(state,'effect',{p:task.p,u:task.src,card,op:task.op});
+  const events=state.events,announce=events.pop(),at=events.findIndex(e=>e.n>before);
+  events.splice(at<0?events.length:at,0,announce);
  },
  spent({state,task}){
   const player=state.players[task.p];
@@ -487,6 +503,7 @@ const steps={
   const [u]=choose(ctx,{p:task.p,title:name(state,found.creature.u)+' atakuje. Blokujesz?',items:creatureItems(state,blockers),min:0,max:1});
   if(u===undefined)return;
   blockers.find(c=>c.u===u).tapped=true;state.attack.t=u;
+  emit(state,'block',{p:task.p,u});
   note(state,name(state,u)+' blokuje.');
  },
  strike(ctx){
@@ -512,6 +529,7 @@ const steps={
   const [u]=choose(ctx,{p:task.p,title:'Shield Trigger: zagrać za darmo?',items:cardItems(state,[task.u]),min:0,max:1});
   if(u===undefined)return;
   drop(player.hand,u);
+  emit(state,'st',{p:task.p,u,card:state.cards[u]});
   if(card.kind==='spell')cast(ctx,task.p,u);else summon(ctx,task.p,u);
  },
  attackEnd({state}){
@@ -542,6 +560,7 @@ const steps={
   for(const c of player.field)c.tapped=false;
   draw(state,p);
   note(state,'Tura gracza '+player.name+'.');
+  emit(state,'turn',{p});
  },
 };
 
@@ -568,7 +587,7 @@ function run(state,rnd){
 
 // ---------- Zegar ----------
 const waiting=state=>state.pending&&state.pending.p!==state.turn?'reaction':'turn';
-export const deadline=state=>state.clock.since+(state.clock.wait==='turn'?state.clock.left:reactionMs);
+export const deadline=state=>state.clock.since+(state.clock.wait==='turn'?state.clock.left:state.clock.wait==='mulligan'?mulliganMs:reactionMs);
 // Czas reakcji przeciwnika nie zjada tury gracza.
 function restart(state,at){
  if(!state.clock.fresh&&state.clock.wait==='turn')state.clock.left=Math.max(0,state.clock.left-(at-state.clock.since));
@@ -583,12 +602,31 @@ function timeoutAnswer(state,rnd){
  const {items,min}=state.pending;
  answer(state,shuffle(items.map(i=>i.id),rnd).slice(0,min));
 }
+// [57f] Wymiana kart startowych: obaj naraz, raz na partię; po niej rusza zegar pierwszej tury.
+function mulligan(state,p,cards,rnd,now){
+ const player=state.players[p];
+ if(!state.mulligan||state.mulligan.done[p]||!Array.isArray(cards)||cards.length>handSize||new Set(cards).size!==cards.length||!cards.every(u=>player.hand.includes(u)))throw Error('invalid_move');
+ state.mulligan.done[p]=true;
+ emit(state,'mulligan',{p,count:cards.length});
+ note(state,player.name+' wymienia karty: '+cards.length+'.');
+ for(const u of cards)drop(player.hand,u);
+ // Najpierw dobiera nowe, dopiero potem odrzucone wracają do talii.
+ draw(state,p,cards.length);
+ if(cards.length){player.deck.push(...cards);shuffle(player.deck,rnd);}
+ if(state.mulligan.done.every(Boolean))endMulligan(state,now);
+}
+function endMulligan(state,now){
+ state.mulligan=null;state.clock={left:turnMs,since:now,wait:'turn'};
+ emit(state,'turn',{p:state.turn});
+}
 // Zastosowanie wszystkich upływów czasu do chwili `now`. Zwraca true, gdy stan się zmienił.
 export function tick(state,rnd,now){
  let changed=false;
  for(let i=0;i<200&&state.winner===null&&deadline(state)<=now;i++){
   const at=deadline(state);
   changed=true;
+  // Po czasie ręka zostaje.
+  if(state.mulligan){endMulligan(state,at);continue;}
   if(state.clock.wait==='turn'){
    if(!state.expired)note(state,'Czas gracza '+state.players[state.turn].name+' minął.');
    state.expired=true;state.clock.left=0;
@@ -611,6 +649,8 @@ export function act(state,p,action,rnd,now){
   state.winner=other(p);state.pending=null;note(state,player.name+' poddaje grę.');
   return;
  }
+ if(action.type==='mulligan')return mulligan(state,p,action.cards,rnd,now);
+ if(state.mulligan)throw Error('invalid_move');
  if(action.type==='pick'){
   const {pending}=state,ids=action.ids;
   if(!pending||pending.p!==p||!Array.isArray(ids)||ids.length<pending.min||ids.length>pending.max||new Set(ids).size!==ids.length||!ids.every(id=>pending.items.some(i=>i.id===id)))throw Error('invalid_move');
@@ -621,6 +661,7 @@ export function act(state,p,action,rnd,now){
   if(action.type==='charge'){
    if(state.charged||state.attacked||!inHand)throw Error('invalid_move');
    drop(player.hand,action.card);player.mana.push({u:action.card,tapped:false});state.charged=true;
+   emit(state,'charge',{p,u:action.card,card:state.cards[action.card]});
    note(state,player.name+' kładzie do many: '+name(state,action.card)+'.');
   }else if(action.type==='play'){
    if(state.attacked||!inHand)throw Error('invalid_move');
@@ -639,6 +680,7 @@ export function act(state,p,action,rnd,now){
    if(!creature||!attackTargets(state,p,creature).includes(action.target))throw Error('invalid_move');
    creature.tapped=true;creature.attackedTurn=state.turnNo;state.attacked=true;
    state.attack={a:creature.u,t:action.target};
+   emit(state,'attack',{p,u:creature.u,target:action.target});
    note(state,name(state,creature.u)+' atakuje '+(action.target==='player'?'gracza '+state.players[other(p)].name:name(state,action.target))+'.');
    const triggered=[def(state,creature.u),...absorbedDefs(state,creature)].flatMap(d=>d.attack).map(op=>({t:'fx',p,src:creature.u,...op}));
    state.queue.push(...triggered,{t:'block',p:other(p)},{t:'strike'},{t:'attackEnd'});run(state,rnd);
@@ -657,7 +699,7 @@ export function forfeit(state,p,reason){
 
 // ---------- Widok gracza: bez ukrytych kart przeciwnika i bez kolejności talii ----------
 export function moves(state,p){
- if(state.winner!==null||state.turn!==p||state.pending||state.queue.length)return {charge:[],play:[],attack:[],end:false};
+ if(state.winner!==null||state.mulligan||state.turn!==p||state.pending||state.queue.length)return {charge:[],play:[],attack:[],end:false};
  const player=state.players[p];
  const play=state.attacked?[]:player.hand.flatMap(u=>{
   const card=def(state,u);
@@ -684,10 +726,16 @@ export function view(state,p){
    field:player.field.map(c=>{const s=stats(state,i,c);return {...card(c.u),tapped:c.tapped,power:s.power,keywords:[...s.keywords],under:c.under.length};})};
  };
  const me=side(p),enemy=side(other(p));
+ const events=(state.events??[]).map(({secret,p:actor,...event})=>{
+  if(secret&&actor!==p)for(const key of secret)delete event[key];
+  if(event.card)shown.add(event.card);
+  return {...event,...actor!==undefined&&{mine:actor===p}};
+ });
+ const mulligan=state.mulligan?{done:state.mulligan.done[p],opponentDone:state.mulligan.done[other(p)]}:null;
  const {pending}=state;
  const choice=pending&&pending.p===p?{title:pending.title,min:pending.min,max:pending.max,items:pending.items.map(({own,...i})=>{if(i.card)i.card=key(i.id);return {...i,...own!==undefined&&{mine:own===p}};})}:null;
  return {turnNo:state.turnNo,myTurn:state.turn===p,waiting:!!pending&&pending.p!==p,deadline:deadline(state),
-  winner:state.winner===null?null:state.winner===-1?'draw':state.winner===p?'me':'opponent',me,opponent:enemy,choice,moves:moves(state,p),
+  winner:state.winner===null?null:state.winner===-1?'draw':state.winner===p?'me':'opponent',me,opponent:enemy,choice,moves:moves(state,p),mulligan,events,
   log:state.log.filter(entry=>entry.only===undefined||entry.only===p).map(({n,text})=>({n,text})),
   cards:Object.fromEntries([...shown].map(id=>[id,id.endsWith('*')?{...state.defs[id.slice(0,-1)],holo:true}:state.defs[id]]))};
 }
