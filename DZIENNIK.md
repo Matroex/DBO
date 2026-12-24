@@ -22,6 +22,11 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-24 — Claude — [55] flake ręcznej Wieży w CI i scalenie Enginev3
+- Gałąź i commit: claude/55-statystyki-mobow-6296aa, bd51fabc
+- Zrobione: scalony Enginev3 (PR 45); `world-http-db` czeka na pierwszy takt przed sprawdzeniem loadoutu (takt 25 ms, wcześniej 409 `dungeon_tick_conflict`).
+- Zostało / uwagi: po merge PR 48 trzeba scalić jeszcze raz (ten sam test).
+
 ## 2026-12-24 — Claude — [55] moby startowe po staremu
 - Gałąź i commit: claude/55-statystyki-mobow-6296aa, commit z tym wpisem
 - Zrobione: decyzja właściciela — moby (nie bossowie) z map `laguna` i `island` mają dotychczasowe statystyki i HP, bez minimalnych obrażeń; reszta po nowemu. Ręczne statystyki mobów zostają i nadpisują wzór.
