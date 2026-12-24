@@ -23,11 +23,36 @@ Gałęzie robocze wychodzą z `Enginev3` i tam idą pull requesty (GitHub, `gh`)
 | Test woła kod, a nie dopasowuje tekstu modułu z `src/` lub `public/` | `npm run lint` (`no-restricted-syntax`); stare w `eslint-suppressions.json` |
 | Istniejących migracji nie zmieniasz, nie usuwasz ani nie przenosisz, dodajesz nowe z numerem wyższym niż w bazie | krok w `.github/workflows/engine-v3.yml` (na pull requeście) |
 | Względne linki w plikach `.md` prowadzą do istniejących plików | `tools/links.test.mjs` (w `npm test`; bez `DZIENNIK.md` i `archiwum/`) |
+| PR z kodem ma wpis w `dziennik/` (niżej); `DZIENNIK.md` jest zamknięty | `tools/harness-gate.mjs` (`.github/workflows/harness.yml`) |
+| Numery migracji i ADR się nie powtarzają | `tools/harness.test.mjs` |
+| `AGENTS.md` ma najwyżej 8000 znaków | `tools/harness.test.mjs` |
+| Zabezpieczenie (blokada, `freeze`, odrzucenie spóźnionej odpowiedzi) ma test, który pada po jego usunięciu; sprawdź to, usuwając je | brak, pilnuje review |
+| Testy bazy w CI dzielą bazę: test nie zakłada pustych tabel i nie zostawia danych, które zmieniają wynik innych (np. progów medali); test publikujący treść dostaje osobny krok albo bazę | brak, pilnuje review |
+| Po review nie powtarzasz testów ręcznych, które przeszły, chyba że zmiana ich dotyka; testujesz nowe i niesprawdzone. CI leci w całości | brak, decyzja użytkownika |
 | Merge dopiero gdy `gh pr checks` pokazuje wszystkie przebiegi zakończone i zielone, także testy bazy | brak, pilnuje orkiestrator |
 
 Nie dopisuj wyjątków ani nie podnoś zapisanego długu, żeby przejść bramkę. Po naprawie starych błędów zmniejsz zapis: `npm run lint -- --prune-suppressions`, `npm run typecheck -- --update`. Przy przeniesieniu lub podziale pliku jego dług przechodzi razem z kodem, o ile suma nie rośnie.
 
-Gdy użytkownik poprawia Cię drugi raz za to samo, usuń przyczynę na najwyższym możliwym poziomie: architektura, typ, lint, test, dopiero na końcu tekst. Sprawdź, że nowa bramka pada na tym błędzie, i dopisz ją do tabeli.
+## Harness rośnie z każdą zmianą
+
+Harness to ten plik, `docs/adr/`, `GLOSSARY.md` i bramki. Aktualizuje go każdy feature, fix, decyzja i wybór podejścia, a także każda lekcja z błędu (czerwone CI, ustalenie review, poprawka użytkownika), już za pierwszym razem. Wybierz najwyższy poziom, który działa:
+
+1. Usuń przyczynę: architektura, typ, lint, test, skrypt. Sprawdź, że nowa bramka pada na tym błędzie, i dopisz ją do tabeli.
+2. Decyzja albo wybór podejścia, którego kod sam nie tłumaczy: ADR w `docs/adr/`.
+3. Tekst w tym pliku dopiero na końcu.
+
+Poprawka strukturalna zastępuje instrukcję: usuń zdanie, które bramka już wymusza.
+
+PR z kodem dodaje jeden plik `dziennik/RRRR-MM-DD-<gałąź>.md`:
+
+```
+# [nr] Tytuł
+Harness: engine-v3/test/x.test.mjs, docs/adr/0002-nazwa.md
+Nauka: czego następny agent już nie zepsuje albo co postanowiono.
+Zrobione, sprawdzone, co zostało.
+```
+
+`Harness:` to pliki harnessu zmienione w tym PR (dozwolone wymienia `engine-v3/tools/harness-gate.mjs`). Lokalnie, po commicie: `node engine-v3/tools/harness-gate.mjs origin/Enginev3`.
 
 ## Subagenci ECC
 

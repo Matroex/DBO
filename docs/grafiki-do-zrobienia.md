@@ -96,4 +96,4 @@ Podpięcie: `.ptower-scene`, `.ptower-mountain`, `.ptower-tower`, `.ptower-guard
 
 ## Po zrobieniu
 
-Testy (`npm test`), przebudowa lokalnej gry, wpis w `DZIENNIK.md`. Serwera online nie aktualizować.
+Testy (`npm test`), przebudowa lokalnej gry, wpis w `dziennik/`. Serwera online nie aktualizować.
