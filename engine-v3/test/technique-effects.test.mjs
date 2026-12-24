@@ -111,7 +111,7 @@ test('unik: szansa na uniknięcie całego ataku, efekty nie wchodzą',()=>{
 test('przebicie obrony: technika pomija część pancerza',()=>{
  const d=()=>fighter({armor:200});
  const plain=1000-turn(fighter(),d(),tech(undefined)).target.hp,pierced=1000-turn(fighter(),d(),tech({pierce:{pct:100}})).target.hp;
- assert.equal(pierced,200);assert.ok(plain<pierced);
+ assert.equal(pierced,150);assert.ok(plain<pierced);
 });
 
 test('dobicie: bonus tylko poniżej progu HP',()=>{
@@ -314,4 +314,7 @@ test('[41a] seria dzieli pancerz: bez premii tyle co jeden cios, premia działa 
  assert.equal(sum(undefined,{shots:4}),100);
  assert.equal(sum({seriesBonus:{pct:10}},{shots:4}),140);
  assert.equal(sum(undefined,{id:'dzialo_ki',shots:3}),100+80+62);
+});
+test('[46b] opis techniki pokazuje, ile ogłuszenia i przebicia działa',()=>{
+ assert.deepEqual(describeEffects({stun:{chancePct:25},pierce:{pct:100}},100),['Ogłuszenie: szansa 25% (działa 20%)','Przebicie obrony: 100% (działa 50%)']);
 });

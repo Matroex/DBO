@@ -14,4 +14,4 @@ test('[46c] progi uniku są edytowalne i nie mogą maleć',()=>{
  assert.equal(dodgePct(validateCombatRules({...r,speedDodgePct100:30}),200,100),30);
  assert.throws(()=>validateCombatRules({...r,speedDodgePct300:10}));
 });
-test('armor reduction and technique armor share same calculation',()=>{assert.equal(effectiveArmor(r,1000,30,false),700);assert.equal(effectiveArmor(r,1000,30,true),140);assert.equal(damageAfterArmor(r,100,100),50);assert.equal(damageAfterArmor(r,100,10000),10);});
+test('armor reduction and technique armor share same calculation',()=>{assert.equal(effectiveArmor(r,1000,100,false),500);assert.equal(effectiveArmor(r,1000,100,true),100);assert.equal(damageAfterArmor(r,100,100),50);assert.equal(damageAfterArmor(r,100,10000),10);});

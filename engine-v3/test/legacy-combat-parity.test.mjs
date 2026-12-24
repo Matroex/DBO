@@ -8,17 +8,19 @@ const base={attack:1000,armor:600,attackerSpeed:1000000,defenderSpeed:1000000,te
 // Independent reference calculation transcribed from legacy js/story-combat.js.
 function legacy(i,random){
  const n=v=>Math.max(0,Number(v)||0),roll=p=>Math.min(100,n(p))>0&&random()*100<Math.min(100,n(p));
+ // [46b] Redukcje i przebicie świadomie różnią się od starej gry: działa suma/(suma+100).
+ const soft=v=>100*n(v)/(n(v)+100);
  const diff=Math.max(0,i.defenderSpeed-i.attackerSpeed);
  // [46c] Unik świadomie różni się od starej gry: tabela przewagi procentowej, limit 90.
  const adv=diff===0?0:100*diff/i.attackerSpeed;
  const dodge=adv>=500?90:adv>=400?85+(adv-400)*.05:adv>=300?80+(adv-300)*.05:adv>=200?75+(adv-200)*.05:adv>=100?50+(adv-100)*.25:adv*.5;
  if(roll(dodge))return {damage:0,critical:false,dodged:true};
- const armor=i.armor*(i.technique?.2:1)*(1-Math.min(100,n(i.penetrationPct))/100);
+ const armor=i.armor*(i.technique?.2:1)*(1-soft(i.penetrationPct)/100);
  const dealt=i.attack>0?i.attack*Math.max(.1,1-armor/(2*i.attack)):0;
- const damage=dealt*Math.max(0,1+i.averageDamagePct/100)*(1-i.intelligenceReduction)*(1+n(i.outgoingRacePct)/100)*Math.max(0,1-n(i.incomingRacePct)/100)*Math.max(0,1-(i.technique?n(i.techniqueReductionPct):0)/100);
+ const damage=dealt*Math.max(0,1+i.averageDamagePct/100)*(1-i.intelligenceReduction)*(1+n(i.outgoingRacePct)/100)*Math.max(0,1-soft(i.incomingRacePct)/100)*Math.max(0,1-(i.technique?soft(i.techniqueReductionPct):0)/100);
  const critical=damage>0&&(i.forcedCriticalMultiplier>0||roll(i.criticalChancePct));
  const multiplier=i.forcedCriticalMultiplier||((i.technique?2:1.2)+n(i.criticalBonusPct)/100);
- return {damage:(critical?damage*multiplier*(1-Math.min(100,n(i.criticalReductionPct))/100):damage)*(1-i.guardReduction),critical,dodged:false};
+ return {damage:(critical?damage*multiplier*(1-soft(i.criticalReductionPct)/100):damage)*(1-i.guardReduction),critical,dodged:false};
 }
 test('legacy hit parity across criticals, armor, speed dodge table and combined bonuses',()=>{
  for(const technique of [false,true])for(const attackerSpeed of [0,999999,1000000,1100000,2000000])for(const defenderSpeed of [0,1000000,2000000])for(const sample of [0,.009,.5,.9,.999])for(const patch of [{},{armor:100000,penetrationPct:35,criticalChancePct:100,criticalBonusPct:7},{averageDamagePct:-20,outgoingRacePct:25,incomingRacePct:10,techniqueReductionPct:15,intelligenceReduction:.3,guardReduction:.1,criticalChancePct:65,criticalReductionPct:20},{forcedCriticalMultiplier:1.125,criticalReductionPct:25}]){

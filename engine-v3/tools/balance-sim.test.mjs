@@ -1,35 +1,29 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
 import {canPlaceCombatMove} from '../src/client/combat-placement.mjs';
-import {judge,drawVariants} from './balance-draws.mjs';
-import {K,curve,curveEquipment,loadEngines,loadFighter,duelPair,duel,worldFight,proposal,builds,races,buildEquipment,characterState,skillRanks,memoryClient,seeded,diminish} from './balance-sim.mjs';
-
-const content=JSON.parse(await readFile(new URL('./balance-content.json',import.meta.url),'utf8'));
-const rule=id=>content.find(d=>d.kind==='combat_rules'&&d.id===id).data;
-
-test('krzywa: premia +200% i redukcja 200% znoszą się dokładnie',()=>{
- assert.ok(Math.abs(3*(1-curve(200)/100)-1)<1e-12);
- assert.equal(curve(K),50);
- const [a,b,sum]=curveEquipment([{enemyStatsReductionPct:150},{enemyStatsReductionPct:50,hp:10}]);
- assert.deepEqual([a,b],[{},{hp:10}]);
- assert.equal(sum.enemyStrengthReductionPct,curve(200));
-});
+import {judge} from './balance-bonuses.mjs';
+import {loadFighter,duelPair,duel,worldFight,builds,races,buildEquipment,characterState,skillRanks,memoryClient} from './balance-sim.mjs';
 
 test('symulator woła prawdziwe walki, a to samo ziarno daje ten sam wynik',async()=>{
- // loadEngines rzuca błąd, gdy któryś fragment kodu gry pod krzywą się zmienił.
- const engines=await loadEngines(K,proposal.engine);
  const a=await loadFighter('wszystko','saiyan',500),b=await loadFighter('atak','majin',500);
- const fight=()=>duel(engines.today,duelPair(a,b),7);
+ const fight=()=>duel(duelPair(a,b),7);
  assert.deepEqual(fight(),fight());
- // Dziś suma redukcji statystyk przekracza 100%, więc przeciwnik walczy bez ataku.
- assert.ok(duelPair(a,b).player.enemyStatsReductionPct>=100);
- const after=duelPair(a,b,{after:true});
- assert.ok(after.player.enemyStatsReductionPct<100);
- assert.equal(duelPair(a,b,{tune:{hp:3}}).player.fighter.hp,3*duelPair(a,b).player.fighter.hp);
- // Krzywa obrażeń tury: nikt nie ginie przed piątą rundą.
- assert.ok(duel(engines.after,after,7,proposal.tune).rounds>=5);
- assert.deepEqual(await worldFight(engines.today,b,'forestedge:boss',3),await worldFight(engines.today,b,'forestedge:boss',3));
+ // [46b] Suma redukcji statystyk grubo ponad 100% nie zabiera przeciwnikowi całego ataku.
+ assert.ok(a.snapshot.reductions.raw.enemyStrengthReductionPct>=100);
+ assert.ok(duelPair(a,b).enemy.fighter.attack>0);
+ assert.ok(fight().rounds>=5);
+ assert.deepEqual(await worldFight(b,'forestedge:boss',3),await worldFight(b,'forestedge:boss',3));
+});
+
+// [46b] Cel z [46] na najmocniejszych postaciach: nikt nie ginie przed 5. rundą ani jednym ciosem, a lustro nie kończy się remisem.
+test('[46b] walka kończy się po co najmniej 5 rundach, bez remisu i jednego ciosu',async()=>{
+ for(const [build,race] of [['wytrzymalosc','saiyan'],['wszystko','nameczanin'],['atak','majin']]){
+  const f=await loadFighter(build,race,500);
+  for(let seed=0;seed<5;seed++){
+   const r=duel(duelPair(f,f),seed);
+   assert.notEqual(r.outcome,'draw');assert.ok(r.rounds>=5&&r.rounds<=16,build+' '+r.rounds);assert.equal(r.oneShot,null);
+  }
+ }
 });
 
 test('PvM: przedmioty PvM są założone i zmieniają atak, HP i obronę',async()=>{
@@ -51,21 +45,6 @@ test('mnożnik przedmiotów zmienia też statystyki bazowe, po wczytaniu bez mno
  // Sama baza: zwoje zerujemy mnożnikiem 1, więc porównujemy przedmiot bez zwojów.
  const base=f=>f.snapshot.equipment.reduce((n,i)=>n+(Number(i.maxHpPct)||0)-[...i.planBonuses??[],...i.lostBonuses??[]].reduce((m,[k,v])=>m+(k==='maxHpPct'?v:0),0),0);
  assert.ok(base(boosted)>base(plain));
-});
-
-test('po zmianie krzywa obejmuje ogłuszenie, a krwawienia nie',async()=>{
- const engines=await loadEngines(K);
- const a=await loadFighter('atak','saiyan',500);
- const events=engine=>{
-  const pair=duelPair(a,a);
-  pair.player.moves=pair.enemy.moves=[];
-  for(const {fighter} of Object.values(pair))Object.assign(fighter,{hp:1e12,stunChancePct:100,bleedChancePct:100,stunResistancePct:0,bleedResistance:0,angelDodgePct:0});
-  // Los zawsze 0,6: szansa 100% trafia, a po krzywej (50%) już nie.
-  return engine.simulateDuel(rule('hit'),rule('techniques'),{maxRounds:1},pair.player,pair.enemy,'pvp',()=>.6).log.flatMap(t=>t.events.map(e=>e.kind));
- };
- assert.ok(events(engines.today).includes('stun'));
- assert.ok(!events(engines.after).includes('stun'));
- assert.ok(events(engines.after).includes('bleed'));
 });
 
 test('buildy: komplet zwojów, 6 bonusów na energię, dozwolone umiejętności i układ walki',async()=>{
@@ -94,13 +73,6 @@ test('formy z pulą bonusów mają w PvM mnożnik statystyk z rozdanej puli',asy
  }
 });
 
-test('zmęczenie mnożone co rundę kończy przed limitem walkę, która bez niego jest remisem',async()=>{
- const f=await loadFighter('wytrzymalosc','saiyan',500),pair=duelPair(f,f,{after:true});
- const run=async from=>duel((await loadEngines(100,{turnCurve:.25,fatigue:from})).after,pair,1,{maxRounds:30});
- assert.equal((await run({from:6,pct:100})).outcome,'draw');
- assert.notEqual((await run({from:10,geo:2})).outcome,'draw');
-});
-
 test('judge: remisy, postać nie do pokonania i przewaga pierwszego ruchu',()=>{
  const t=(wins,losses,draws,first=0)=>({fights:wins+losses+draws,wins,losses,draws,rounds:10,oneShots:0,short:0,first});
  const ids=Object.keys(builds).filter(id=>id!=='czyste');
@@ -114,28 +86,3 @@ test('judge: remisy, postać nie do pokonania i przewaga pierwszego ruchu',()=>{
  assert.equal(judge({...r,pairs:{}},{total:clean}).ok,true);
 });
 
-test('utrata życia na koniec rundy kończy przed limitem walkę, która bez niej jest remisem',async()=>{
- const f=await loadFighter('wytrzymalosc','saiyan',500),pair=duelPair(f,f,{after:true});
- const {after}=await loadEngines(100,{turnCurve:.25,fatigue:{from:6,pct:100},drain:{from:10,pct:1}});
- assert.notEqual(duel(after,pair,1,{maxRounds:30}).outcome,'draw');
-});
-
-test('rekomendowana utrata życia: 2% po 10. rundzie, koniec najpóźniej po 16.',async()=>{
- const x=drawVariants.find(v=>v.name==='bez mocniejszych ciosów, tylko utrata życia od 10. po 2%');
- const f=await loadFighter('wytrzymalosc','saiyan',500),pair=duelPair(f,f,{after:true});
- const fight=async engine=>(await loadEngines(100,engine)).after.simulateDuel(rule('hit'),rule('techniques'),{maxRounds:30},structuredClone(pair.player),structuredClone(pair.enemy),'pvp',seeded(1));
- const drained=await fight(x.engine),plain=await fight({...x.engine,drain:undefined});
- const at=(r,round)=>r.log.find(t=>t.round===round);
- assert.deepEqual(at(drained,10).vitals,at(plain,10).vitals);
- const second=at(plain,11).side==='player'?'enemy':'player';
- assert.ok(Math.abs(at(plain,11).vitals[second].hp-at(drained,11).vitals[second].hp-.02*drained.start[second].hp)<1);
- assert.ok(drained.rounds<=16);
-});
-
-test('[46a] malejące zyski z przedmiotów: statystyka rośnie najwyżej (1+M) razy, premia o mniej niż 100×M punktów',()=>{
- assert.equal(diminish(200,100,1),150);
- assert.ok(diminish(1e9,100,1)<200);
- assert.equal(diminish(100,0,1),50);
- assert.equal(diminish(80,100,1),80);
- assert.deepEqual(diminish({a:{b:300},list:[1]},{a:{b:100},list:[1]},2),{a:{b:200},list:[1]});
-});

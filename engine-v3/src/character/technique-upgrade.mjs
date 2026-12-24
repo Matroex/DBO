@@ -84,9 +84,10 @@ export async function techniqueUpgradeService(pool,accountId,characterId,/** @ty
   }
   await c.query('COMMIT');
   // Obecne obrażenia techniki (PvM) z Twoimi statystykami i bonusami, do karty techniki.
-  let damageOf=()=>null;
+  let damageOf=()=>null,curveK;
   try{
    const snapshot=await loadPlayerSnapshot(c,characterId,revision.id),bonus=resolveTechniqueBonuses(snapshot);
+   curveK=snapshot.reductions?.k;
    const {rows:[rules]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id='techniques'",[revision.id]);
    const parsed=validateTechniqueRules(rules?.data);
    damageOf=t=>Math.round(techniqueAttack(attackRules(parsed,t.id,t.kiAttackFactor),t.baseDamage*(t.shots?1+sumEquipment(snapshot.equipment,['techniqueBasePct'])/100:1),bonus.techniquePvm,snapshot.attributes.ki,bonus.techniqueValuePct,bonus.techniqueDamagePct));
@@ -96,6 +97,6 @@ export async function techniqueUpgradeService(pool,accountId,characterId,/** @ty
   const view=t=>({...t,upgrade:techniqueUpgradeQuote(t,state),...(t.poolCurrency&&formRulesValid?{pool:formPoolView(formRulesValid,t,levelsOf(t.id),state.particles)}:{})});
   const formOrder=t=>transformationForms.findIndex(f=>f.id===t.formId);
   const transformations=owned.filter(t=>t.kind==='transformation').sort((a,b)=>formOrder(a)-formOrder(b)).map(t=>({...view(t),active:active?.technique_id===t.id,activeUntil:active?.technique_id===t.id?active.active_until:null}));
-  return {revisionId:revision.id,techniques:owned.filter(t=>t.kind!=='transformation').map(t=>({...view(t),effectiveDamage:damageOf(t)})),transformations,particles:await characterParticles(c,characterId,revision.id),locked:await lockedTechniques(c,characterId,revision.id)};
+  return {revisionId:revision.id,curveK,techniques:owned.filter(t=>t.kind!=='transformation').map(t=>({...view(t),effectiveDamage:damageOf(t)})),transformations,particles:await characterParticles(c,characterId,revision.id),locked:await lockedTechniques(c,characterId,revision.id)};
  }catch(error){await c.query('ROLLBACK');throw error;}finally{c.release();}
 }

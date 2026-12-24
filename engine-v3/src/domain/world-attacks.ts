@@ -1,5 +1,5 @@
 import {resolveHit,stunChance,type HitInput} from './hit.js';
-import {type CombatRules} from './combat.js';
+import {type CombatRules,curve} from './combat.js';
 import {attackRules,strikeFactors,techniqueAttack,intelligenceReduction,type TechniqueRules} from './techniques.js';
 import {startBleed,legacyWorldStatusRules,type WorldStatusRules,type BleedingEnemy} from './world-effects.js';
 import {beginTurn,selfEffects,hitEffects,hurt,tick,absorbStats,tickAbsorbed,hpPrice,basicSeriesHits,type Absorbed,type EffectState,type Effects,type TurnEvent} from './turn.js';
@@ -68,7 +68,7 @@ export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero
  // Ogłuszenie i krwawienie z ekwipunku: raz na pocisk techniki, raz na serię zwykłych ciosów.
  const gearProcs=(e:WorldAttackEnemy)=>{
   if(opts.storySoldier||e.hp<=0)return;
-  if(roll(stunChance(h.stunPct,e.stunResistancePct),random))e.stunnedUntil=at+status.stunDurationMs;
+  if(roll(stunChance(curve(h.stunPct,r.reductionCurveK),e.stunResistancePct),random))e.stunnedUntil=at+status.stunDurationMs;
   if(e.nextBleedAt===null&&roll(h.bleedPct,random))startBleed(e,at,status);
  };
  // [55] Zwykły atak dzieli się przez liczbę żywych na początku tury; technika bije każdego w pełni.
@@ -84,7 +84,7 @@ export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero
    let bonus=1+((shot?mine?.damageBoost?.techniquePct:mine?.damageBoost?.attackPct)??0)/100;
    bonus*=1+(own?.boost?.pct??0)/100;
    for(const x of [own?.execute,mine?.execute])if(x&&e.hp<e.max*x.belowHpPct/100)bonus*=1+x.bonusPct/100;
-   const pierce=Math.max(own?.pierce?.pct??0,mine?.pierce?.pct??0);
+   const pierce=curve(Math.max(own?.pierce?.pct??0,mine?.pierce?.pct??0),r.reductionCurveK);
    const crit=own?.crit,pellets=shot&&volley;
    const full=flurry?Array<number>(basicSeriesHits(mine!.basicSeries!,h.strength??0,hitInput(e,false).endurance??0)).fill(1):factors;
    let struck=false;
@@ -112,7 +112,7 @@ export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero
    for(const [effects,rounds,total] of applies){
     if(!effects)continue;
     const applied={...effects};if(drained)delete applied.drainKi;
-    hitEffects(me,view,applied,rounds,total,p=>roll(p,random),events);
+    hitEffects(me,view,applied,rounds,total,p=>roll(p,random),events,r.reductionCurveK);
     if(applied.drainKi)drained=true;
    }
    if(view.stunTurns||view.bleedTurns||view.weaken)e.fx={...e.fx,stunTurns:view.stunTurns,bleedTurns:view.bleedTurns,bleedDamage:view.bleedDamage,weaken:view.weaken};

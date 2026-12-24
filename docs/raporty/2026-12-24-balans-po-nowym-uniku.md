@@ -3,6 +3,8 @@
 Data: 2026-12-24. Unik z [46c] jest policzony tak, jak w grze. Pozostałych propozycji w grze nie ma.
 Wyniki dotyczą walk między graczami. Walk z potworami nie sprawdziłem.
 
+**Wdrożone w [46b]** (punkty 1–3; bez punktu 4). `node tools/balance-bonuses.mjs` liczy teraz wprost z gry i w wierszu „gra” daje liczby z wiersza „PAKIET”. Wierszy „gra po [46c]”, „krzywa redukcji” i „malejące zyski z przedmiotów” nie da się już powtórzyć tym narzędziem; `balance-draws.mjs` usunięto. Po przeglądzie runda, w której utrata życia kończy walkę, też się liczy, więc średnia długość w wierszu „gra” to 11,9 rundy (poz. 500) i 14,1 (poz. 100) zamiast 11,4 i 13,4; pozostałe liczby bez zmian.
+
 ## Założenia (ważne: liczby dotyczą tylko takich postaci)
 
 - **Poziomy:** tylko 100 i 500.
