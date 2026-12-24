@@ -7,3 +7,6 @@
 .swarm/
 # Ilustracje kart dostarcza tools/card-art.py, nie git [57g]
 /assets/cards/
+
+# Grafiki od ChatGPT: repo jest publiczne.
+/grafiki-od-chatgpt/
