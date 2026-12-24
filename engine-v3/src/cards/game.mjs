@@ -178,13 +178,13 @@ class Pause{constructor(pending){this.pending=pending;}}
 const cardItems=(state,list)=>list.map(u=>({id:u,card:state.cards[u]}));
 const shieldItems=(state,p,viewer)=>state.players[p].shields.map((u,i)=>({id:u,label:'Tarcza '+(i+1)+(p===viewer?'':' przeciwnika'),...state.players[viewer].seen.includes(u)&&{card:state.cards[u]}}));
 // `min` to liczba wymagana: gdy kandydatów jest nie więcej, wybór jest przesądzony i nikogo nie pytamy.
-function choose(ctx,{p,title,items,min=1,max=min}){
+function choose(ctx,{p,title,items,min=1,max=min,kind=/** @type {string|undefined} */(undefined)}){
  const {task}=ctx;
  task.answers??=[];
  if(ctx.asked<task.answers.length)return task.answers[ctx.asked++];
  const need=Math.min(min,items.length),limit=Math.min(max,items.length);
  if(items.length<=need||!limit){const all=items.slice(0,need).map(i=>i.id);task.answers.push(all);ctx.asked++;return all;}
- throw new Pause({p,title,items,min:need,max:limit});
+ throw new Pause({p,title,items,min:need,max:limit,...kind&&{kind}});
 }
 // Wojownicy, których efekt gracza `p` może wskazać; `source` nie celuje w siebie.
 /** @param {any} state @param {number} p @param {any} filter @param {any} [source] */
@@ -438,7 +438,9 @@ const effects={
 };
 
 // ---------- Walka i tura ----------
-const readyToAttack=(state,p,c)=>!c.tapped&&state.players[p].noAttackTurn!==state.turnNo&&(c.entered<state.turnNo||c.evolved===state.turnNo||['SA','NGentry'].some(k=>stats(state,p,c).keywords.has(k)));
+// Świeżo wystawiony wojownik jeszcze nie atakuje („zzz”), chyba że ewoluował albo ma atak od razu.
+const asleep=(state,c,keywords)=>c.entered>=state.turnNo&&c.evolved!==state.turnNo&&!keywords.has('SA')&&!keywords.has('NGentry');
+const readyToAttack=(state,p,c)=>!c.tapped&&state.players[p].noAttackTurn!==state.turnNo&&!asleep(state,c,stats(state,p,c).keywords);
 export function attackTargets(state,p,creature){
  if(!readyToAttack(state,p,creature))return [];
  const mine=stats(state,p,creature,{attacking:true}),q=other(p);
@@ -500,7 +502,7 @@ const steps={
     &&!limits.some(l=>l.maxPower!==undefined?s.power<=l.maxPower:def(state,c.u).cost<=l.maxCost);
   });
   ctx.asked=0;
-  const [u]=choose(ctx,{p:task.p,title:name(state,found.creature.u)+' atakuje. Blokujesz?',items:creatureItems(state,blockers),min:0,max:1});
+  const [u]=choose(ctx,{p:task.p,kind:'block',title:name(state,found.creature.u)+' atakuje. Blokujesz?',items:creatureItems(state,blockers),min:0,max:1});
   if(u===undefined)return;
   blockers.find(c=>c.u===u).tapped=true;state.attack.t=u;
   emit(state,'block',{p:task.p,u});
@@ -526,7 +528,7 @@ const steps={
   const {state,task}=ctx,player=state.players[task.p],card=def(state,task.u);
   if(!player.hand.includes(task.u)||(card.kind==='spell'?spellLocked(state,task.p,card):card.evolves))return;
   ctx.asked=0;
-  const [u]=choose(ctx,{p:task.p,title:'Shield Trigger: zagrać za darmo?',items:cardItems(state,[task.u]),min:0,max:1});
+  const [u]=choose(ctx,{p:task.p,kind:'use',title:'Shield Trigger: zagrać za darmo?',items:cardItems(state,[task.u]),min:0,max:1});
   if(u===undefined)return;
   drop(player.hand,u);
   emit(state,'st',{p:task.p,u,card:state.cards[u]});
@@ -723,7 +725,7 @@ export function view(state,p){
    shields:player.shields.map(u=>state.players[p].seen.includes(u)?card(u):{u}),
    mana:player.mana.map(m=>({...card(m.u),tapped:m.tapped})),
    grave:player.grave.map(card),
-   field:player.field.map(c=>{const s=stats(state,i,c);return {...card(c.u),tapped:c.tapped,power:s.power,keywords:[...s.keywords],under:c.under.length};})};
+   field:player.field.map(c=>{const s=stats(state,i,c);return {...card(c.u),tapped:c.tapped,power:s.power,keywords:[...s.keywords],under:c.under.length,asleep:asleep(state,c,s.keywords)};})};
  };
  const me=side(p),enemy=side(other(p));
  const events=(state.events??[]).map(({secret,p:actor,...event})=>{
@@ -735,7 +737,7 @@ export function view(state,p){
  });
  const mulligan=state.mulligan?{done:state.mulligan.done[p],opponentDone:state.mulligan.done[other(p)]}:null;
  const {pending}=state;
- const choice=pending&&pending.p===p?{title:pending.title,min:pending.min,max:pending.max,items:pending.items.map(({own,...i})=>{if(i.card)i.card=key(i.id);return {...i,...own!==undefined&&{mine:own===p}};})}:null;
+ const choice=pending&&pending.p===p?{kind:pending.kind,title:pending.title,min:pending.min,max:pending.max,items:pending.items.map(({own,...i})=>{if(i.card)i.card=key(i.id);return {...i,...own!==undefined&&{mine:own===p}};})}:null;
  return {turnNo:state.turnNo,myTurn:state.turn===p,waiting:!!pending&&pending.p!==p,deadline:deadline(state),
   winner:state.winner===null?null:state.winner===-1?'draw':state.winner===p?'me':'opponent',me,opponent:enemy,choice,moves:moves(state,p),mulligan,events,
   log:state.log.filter(entry=>entry.only===undefined||entry.only===p).map(({n,text})=>({n,text})),

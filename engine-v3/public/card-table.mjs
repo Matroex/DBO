@@ -12,6 +12,10 @@ const button=(label,onClick,className='')=>{const node=el('button',className,lab
 export function initCardTable({root,api,characterId,enabled,open}){
  const play=root.querySelector('#cardsPlay'),ranking=root.querySelector('#cardsRanking');
  let data=null,decks=[],owner='',selected=null,picked=new Set(),inspected=null,until=0,drawn='',message='',busy=false,timer=0,sent=0,announced='';
+ // Ręka [57h]: karta wyciągnięta (`raised`) i ręka wysunięta dotykiem (`opened`).
+ let raised=null,opened=false;
+ // Napis guzika akcji i chwila, od której go widać.
+ let armed={key:'',at:0};
  const toast=el('div','card-toast');toast.setAttribute('role','status');toast.hidden=true;document.body.append(toast);
  const watching=()=>!root.hidden&&!play.hidden;
  const reset=()=>{selected=null;picked=new Set();};
@@ -31,6 +35,8 @@ export function initCardTable({root,api,characterId,enabled,open}){
  play.append(panel,battle,graves);
  const minimize=()=>{minimized=data.game.id;syncBattle();};
  battle.oncancel=event=>{event.preventDefault();minimize();};
+ // Dotknięcie poza ręką chowa ją z powrotem.
+ battle.onpointerdown=event=>{if((opened||raised!==null)&&!event.target?.closest?.('.card-hand')){opened=false;raise(null);}};
  function syncBattle(){
   const on=!!data?.game&&watching()&&minimized!==data.game.id;
   if(on&&!battle.open)battle.showModal();
@@ -66,6 +72,8 @@ export function initCardTable({root,api,characterId,enabled,open}){
  function accept(result){
   if(!result.enabled){data=null;draw(true);syncSearch();return;}
   const game=result.game,prev=data?.game;
+  // Nowy stan tej samej partii nie chowa karty spod palca.
+  if(game?.id!==prev?.id){raised=null;opened=false;}
   if(game?.id!==prev?.id||game?.version!==prev?.version){
    // Ruch przeciwnika w trakcie wymiany nie może kasować mojego zaznaczenia.
    if(!(game?.mulligan&&!game.mulligan.done&&prev?.id===game.id&&prev.mulligan&&!prev.mulligan.done))reset();
@@ -111,13 +119,12 @@ export function initCardTable({root,api,characterId,enabled,open}){
   drawn=signature;
   fx.skip();
   const before=fx.snapshot(play),{events,prev}=fresh;fresh={events:[],prev:null};
-  const scrolled=play.querySelector('.card-hand')?.scrollLeft??0;
   const game=data?.game;
   panel.replaceChildren(note(),...data?game?[away(game)]:lobby():[el('p','','Ładowanie…')]);
   battle.replaceChildren(...game?[note(),...table(game)]:[]);
   syncBattle();
   if(graves.open)fillGraves();
-  const row=play.querySelector('.card-hand');if(row)row.scrollLeft=scrolled;
+  lift();
   clock();
   if(battle.open&&events.length)void fx.play({root:battle,events,before,prev,next:data.game});
  }
@@ -161,24 +168,58 @@ export function initCardTable({root,api,characterId,enabled,open}){
   if(cardId){wrap.onpointerenter=wrap.onfocus=()=>inspect(game,cardId);wrap.setAttribute('aria-label',game.cards[cardId].name);}
   return wrap;
  }
+ // Wyciągnięta karta z ręki stoi w całości przy dolnej krawędzi, nad swoim paskiem, ale nie poza ekranem.
+ function lift(){
+  const row=play.querySelector('.card-hand');if(!row)return;
+  row.classList.toggle('is-open',opened);
+  for(const node of row.children){
+   const on=Number(node.dataset.u)===raised,tile=node.children[0];
+   node.classList.toggle('is-raised',on);tile.style.left='';
+   if(!on)continue;
+   const rect=node.getBoundingClientRect(),width=tile.offsetWidth;
+   tile.style.left=Math.max(4,Math.min(globalThis.innerWidth-width-4,rect.x+rect.width/2-width/2))+'px';
+  }
+ }
+ function raise(u){if(u===raised&&u!==null)return;raised=u;lift();}
+ // Karta, której pasek leży pod palcem albo myszą.
+ function raiseAt(game,x){
+  for(const node of play.querySelector('.card-hand')?.children??[]){
+   const rect=node.getBoundingClientRect();
+   if(x<rect.x||x>=rect.x+rect.width)continue;
+   const u=Number(node.dataset.u),entry=game.me.hand.find(e=>e.u===u);
+   if(entry&&u!==raised){raise(u);inspect(game,entry.card);}
+   return;
+  }
+ }
+ const usable=(game,u)=>game.moves.charge.includes(u)||game.moves.play.some(m=>m.u===u);
  // Przeciąganie myszą i palcem: karta z ręki na pole albo do many, strzałka od wojownika na cel.
  // Zwykłe kliknięcie działa obok, bo ruch poniżej 8 px nie zaczyna przeciągania.
  function draggable(node,kind,u,game){
-  node.classList.add('is-draggable');
+  if(kind!=='hand'||usable(game,u))node.classList.add('is-draggable');
   node.onpointerdown=down=>{
    if(down.button!==0||busy||dragging)return;
-   let ghost=null;
-   const origin=node.getBoundingClientRect();
+   const touch=kind==='hand'&&down.pointerType==='touch';
+   if(touch){opened=true;raise(u);lift();}
+   let ghost=null,held=u,source=node,origin=node.getBoundingClientRect();
    // Drugi palec nie może ruszyć ani dokończyć cudzego przeciągania.
    const shift=event=>{
     if(event.pointerId!==down.pointerId)return;
     if(!ghost){
-     if(dragging||Math.hypot(event.clientX-down.clientX,event.clientY-down.clientY)<8)return;
+     if(dragging)return;
+     // Palec w bok powiększa kolejne karty, dopiero ruch w górę wyciąga kartę.
+     if(touch&&down.clientY-event.clientY<40){raiseAt(game,event.clientX);return;}
+     if(!touch&&Math.hypot(event.clientX-down.clientX,event.clientY-down.clientY)<8)return;
+     if(touch&&raised!==null){held=raised;source=[...play.querySelector('.card-hand').children].find(n=>Number(n.dataset.u)===held)??node;}
+     if(kind==='hand'){
+      if(!usable(game,held))return;
+      opened=false;raise(null);lift();
+      const tile=source.children?.[0]??source;origin=tile.getBoundingClientRect();
+     }
      dragging=true;fx.skip();
-     if(kind==='hand'){ghost=node.cloneNode(true);ghost.className='card-piece card-ghost is-dragged';ghost.style.width=origin.width+'px';}
+     if(kind==='hand'){ghost=el('div','card-piece card-ghost is-dragged',(source.children?.[0]??source).cloneNode(true));ghost.style.width=origin.width+'px';}
      else{ghost=document.createElementNS('http://www.w3.org/2000/svg','svg');ghost.setAttribute('class','card-arrow');ghost.innerHTML='<defs><marker id="cardArrowHead" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff6f5e"/></marker></defs><line marker-end="url(#cardArrowHead)"/>';}
      battle.append(ghost);
-     markDrops(kind,u,game);
+     markDrops(kind,held,game);
     }
     if(kind==='hand')Object.assign(ghost.style,{left:event.clientX-origin.width/2+'px',top:event.clientY-origin.height*.7+'px'});
     else{const line=ghost.querySelector('line');for(const [key,value] of Object.entries({x1:origin.x+origin.width/2,y1:origin.y+origin.height/2,x2:event.clientX,y2:event.clientY}))line.setAttribute(key,String(value));}
@@ -193,7 +234,7 @@ export function initCardTable({root,api,characterId,enabled,open}){
     // Puszczenie nad tą samą kartą nie może jeszcze zaliczyć się jako kliknięcie.
     const swallow=click=>{click.stopPropagation();click.preventDefault();};
     addEventListener('click',swallow,{capture:true,once:true});setTimeout(()=>removeEventListener('click',swallow,true));
-    const action=dropAction(kind,u,game,document.elementFromPoint(event.clientX,event.clientY));
+    const action=dropAction(kind,held,game,document.elementFromPoint(event.clientX,event.clientY));
     if(action)move(action);
     draw(true);
    };
@@ -240,9 +281,10 @@ export function initCardTable({root,api,characterId,enabled,open}){
    const {u}=entry,target=targets.includes(u),attacker=own&&game.moves.attack.some(m=>m.u===u);
    const onClick=target?()=>pickTarget(u):attacker?()=>select('attack',u):null;
    const tile=el('div','card-unit',cardTile(game.cards[entry.card]),el('span','card-power',String(entry.power)+(entry.under?' ⬆':'')));
+   if(entry.asleep)tile.append(el('span','card-zzz','zzz'));
    const node=piece(game,tile,entry.card,onClick,(entry.tapped?'is-tapped ':'')+(target?'is-target ':'')+(attacker?'is-ready ':'')+(selected?.u===u?'is-selected':''),u);
    if(attacker)draggable(node,'attack',u,game);
-   node.title=[game.cards[entry.card].name,...entry.keywords.map(k=>keywordNames[k]).filter(Boolean),entry.tapped?'skręcony':''].filter(Boolean).join(' · ');
+   node.title=[game.cards[entry.card].name,...entry.keywords.map(k=>keywordNames[k]).filter(Boolean),entry.tapped?'skręcony':'',entry.asleep?'jeszcze nie atakuje':''].filter(Boolean).join(' · ');
    return node;
   }));
   zone.dataset.zone=(own?'me':'opp')+':field';
@@ -275,7 +317,6 @@ export function initCardTable({root,api,characterId,enabled,open}){
   const who=own?'me':'opp';grave.dataset.zone=who+':grave';deck.dataset.zone=who+':deck';
   const piles=el('div','card-piles',...own?[deck,grave]:[grave,deck]);
   const row=el('div','card-shields',...shields);
-  if(face)row.append(button('Atakuj gracza',attack,'market-primary'));
   row.dataset.zone=who+':shields';
   return el('div','card-zone card-shield-row',...own?[row,piles]:[piles,row]);
  }
@@ -292,12 +333,27 @@ export function initCardTable({root,api,characterId,enabled,open}){
   return node;
  }
  function hand(game){
-  const zone=el('div','card-zone card-hand',...game.me.hand.map(entry=>{
-   const {u}=entry,usable=game.moves.charge.includes(u)||game.moves.play.some(m=>m.u===u);
-   const node=piece(game,handCard(game,entry),entry.card,usable?()=>{inspected=entry.card;select('hand',u);}:null,(usable?'is-ready ':'')+(selected?.u===u?'is-selected':''),u);
-   if(usable)draggable(node,'hand',u,game);
+  const zone=el('div','card-zone card-hand'+(opened?' is-open':''),...game.me.hand.map(entry=>{
+   const {u}=entry,ready=usable(game,u);
+   const node=piece(game,handCard(game,entry),entry.card,ready?()=>{inspected=entry.card;select('hand',u);}:null,(ready?'is-ready ':'')+(selected?.u===u?'is-selected ':'')+(raised===u?'is-raised':''),u);
+   // Nazwa na widocznym pasku karty, bo sąsiednia zasłania tę z ramki.
+   node.append(el('span','card-hand-name',game.cards[entry.card].name));
+   node.onfocus=()=>{inspect(game,entry.card);raise(u);};
+   draggable(node,'hand',u,game);
    return node;
   }));
+  // Mysz nad paskiem ręki chowa kartę, żeby nie zasłaniała pola; to samo fokus, który wychodzi z ręki.
+  zone.onpointermove=event=>{
+   if(event.pointerType!=='mouse'||dragging)return;
+   if(event.clientY<zone.getBoundingClientRect().y)raise(null);else raiseAt(game,event.clientX);
+  };
+  zone.onfocusout=event=>{if(event.relatedTarget&&!event.relatedTarget.closest?.('.card-hand')){opened=false;raise(null);}};
+  zone.onpointerleave=event=>{if(event.pointerType==='mouse'&&!dragging)raise(null);};
+  zone.onwheel=event=>{
+   event.preventDefault();
+   const list=game.me.hand.map(e=>e.u),at=list.indexOf(raised),next=at<0?0:Math.max(0,Math.min(list.length-1,at+Math.sign(event.deltaY||event.deltaX)));
+   if(list.length){raise(list[next]);inspect(game,game.me.hand[next].card);}
+  };
   zone.dataset.zone='me:hand';
   return zone;
  }
@@ -316,24 +372,19 @@ export function initCardTable({root,api,characterId,enabled,open}){
    return node;
   });
   const zone=el('div','card-zone',...items);zone.dataset.zone='me:hand';
-  const swap=button('Wymień wybrane ('+picked.size+')',()=>move({type:'mulligan',cards:[...picked]}),'market-primary');swap.disabled=!picked.size;
-  return el('div','card-choice',el('h3','','Wymiana kart startowych'),el('p','','Zaznacz karty, które chcesz wymienić na nowe.'+(opponentDone?' Przeciwnik już wybrał.':'')),
-   zone,el('div','card-controls',swap,button('Zostaw rękę',()=>move({type:'mulligan',cards:[]}))));
+  return el('div','card-choice',el('h3','','Wymiana kart startowych'),el('p','','Zaznacz karty, które chcesz wymienić na nowe.'+(opponentDone?' Przeciwnik już wybrał.':'')),zone);
  }
  function handActions(game){
   if(!selected)return [];
   if(selected.kind==='attack')return [el('span','','Wskaż cel ataku.')];
-  const {u}=selected,option=game.moves.play.find(m=>m.u===u),actions=[];
+  const {u}=selected,actions=[];
   if(game.moves.charge.includes(u))actions.push(button('Połóż do many',()=>move({type:'charge',card:u})));
   if(selected.kind==='evolve')actions.push(el('span','','Wskaż wojownika do ewolucji.'));
-  else if(option)actions.push(button(option.targets?'Ewoluuj':'Zagraj',()=>{if(option.targets){selected={kind:'evolve',u};draw(true);}else move({type:'play',card:u});},'market-primary'));
   return actions;
  }
  function choicePanel(game){
   const {choice}=game;
   if(!choice)return null;
-  const confirm=button('Zatwierdź',()=>move({type:'pick',ids:[...picked]}),'market-primary');
-  confirm.disabled=picked.size<choice.min||picked.size>choice.max;
   const items=choice.items.map((item,index)=>{
    const node=item.card?cardTile(game.cards[item.card]):el('div','card-back',item.label??'Tarcza '+(index+1));
    const wrap=piece(game,node,item.card??null,()=>{
@@ -345,7 +396,36 @@ export function initCardTable({root,api,characterId,enabled,open}){
    return wrap;
   });
   const limits=choice.min===choice.max?String(choice.min):choice.min+'–'+choice.max;
-  return el('div','card-choice',el('h3','',choice.title+' ('+limits+')'),el('div','card-zone',...items),confirm);
+  return el('div','card-choice',el('h3','',choice.title+' ('+limits+')'),el('div','card-zone',...items));
+ }
+ // [57h] Okrągły guzik po prawej: jedno miejsce na zatwierdzenie tego, co gracz teraz robi.
+ function actionButton(game){
+  const make=(label,onClick,state='')=>{
+   // Drugie kliknięcie podwójnego nie może wykonać akcji, która dopiero się pod nim pojawiła.
+   const key=game.id+' '+game.version+' '+label;
+   if(key!==armed.key)armed={key,at:Date.now()};
+   const node=button(label,()=>{if(Date.now()-armed.at>=500)onClick?.();},'card-action '+state);node.disabled=!onClick;return node;
+  };
+  if(game.winner!==null)return make('Poczekalnia',()=>void send({action:'close',gameId:game.id}));
+  if(game.mulligan){
+   if(game.mulligan.done)return make('Czekaj',null);
+   return make(picked.size?'Wymień ('+picked.size+')':'Zostaw rękę',()=>move({type:'mulligan',cards:[...picked]}));
+  }
+  const {choice}=game;
+  if(choice){
+   const words={block:['Blokuj','Nie blokuj'],use:['Użyj','Nie używaj']}[choice.kind]??['Zatwierdź','Pomiń'];
+   return make(words[!picked.size&&!choice.min?1:0],picked.size<choice.min||picked.size>choice.max?null:()=>move({type:'pick',ids:[...picked]}));
+  }
+  if(!game.myTurn)return make('Tura przeciwnika',null);
+  if(game.waiting)return make('Czekaj',null);
+  if(selected?.kind==='attack'&&targetsOfSelection(game).includes('player'))return make('Atakuj',()=>pickTarget('player'));
+  const option=selected?.kind==='hand'?game.moves.play.find(m=>m.u===selected.u):null;
+  if(option)return make(option.targets?'Ewoluuj':'Zagraj',()=>{if(option.targets){selected={kind:'evolve',u:option.u};draw(true);}else move({type:'play',card:option.u});});
+  // Przygaszony, gdy został jakiś ruch; świeci, gdy nie ma żadnego.
+  const {charge,play:cards,attack,end}=game.moves,busyTurn=charge.length||cards.length||attack.length;
+  // Wybrany atakujący albo ewolucja czekają na cel: guzik nie może wyglądać na ich potwierdzenie.
+  const aiming=selected?.kind==='attack'||selected?.kind==='evolve';
+  return make('Koniec tury',end&&!aiming?()=>move({type:'end'}):null,busyTurn?'is-idle':'is-done');
  }
  function table(game){
   const over=game.winner!==null;
@@ -354,17 +434,12 @@ export function initCardTable({root,api,characterId,enabled,open}){
    el('span','card-turn',turnText(game)),
    el('span','card-clock'),el('span','',game.ranked?'Rankingowa':'Towarzyska'),button('Zwiń ✕',minimize));
   const controls=el('div','card-controls',...handActions(game));
-  if(over)controls.append(button('Wróć do poczekalni',()=>void send({action:'close',gameId:game.id}),'market-primary'));
-  else if(game.mulligan)controls.append(button('Poddaj się',()=>{if(confirmClick('Poddać partię?'))move({type:'surrender'});}));
-  else{
-   const end=button('Zakończ turę',()=>move({type:'end'}),'market-primary');end.disabled=!game.moves.end;
-   controls.append(end,button('Poddaj się',()=>{if(confirmClick('Poddać partię?'))move({type:'surrender'});}));
-  }
+  if(!over)controls.append(button('Poddaj się',()=>{if(confirmClick('Poddać partię?'))move({type:'surrender'});}));
   const log=el('ol','card-log',...game.log.slice(-8).map(entry=>el('li','',entry.text)));
   const board=el('div','card-board',opponentHand(game),manaRow(game,game.opponent,false),shieldRow(game,game.opponent,false),field(game,game.opponent,false),
    field(game,game.me,true),shieldRow(game,game.me,true),manaRow(game,game.me,true));
   const prompt=!over&&game.mulligan?mulliganPanel(game):choicePanel(game);
-  return [head,prompt,el('div','card-table',board,el('div','card-side',el('aside','card-inspect',...preview(game)),log)),el('div','card-foot',controls,...over||game.mulligan?[]:[hand(game)])].filter(Boolean);
+  return [head,prompt,el('div','card-table',board,el('div','card-side',el('aside','card-inspect',...preview(game)),log)),el('div','card-foot',controls),over||game.mulligan?null:hand(game),actionButton(game)].filter(Boolean);
  }
  function clock(){
   if(data?.game)for(const node of play.querySelectorAll('.card-clock'))node.textContent=data.game.winner===null?Math.max(0,Math.ceil((until-Date.now())/1000))+' s':'';
