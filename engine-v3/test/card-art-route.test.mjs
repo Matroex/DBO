@@ -9,14 +9,20 @@ const dir=fileURLToPath(new URL('../../assets/cards/',import.meta.url));
 // Grafik kart nie ma w repo: test dokłada brakujące pliki i sprząta tylko swoje.
 const files=['zz-route-test.webp','zz-route-test.png','zz-route-test.json','manifest.json'];
 
+let reads=0;
 async function statuses(enabled){
- const pool={query:async sql=>({rows:sql.includes("status='published'")?[{id:'cards-'+enabled}]
-  :sql.startsWith('SELECT status')?[{status:'published'}]:[{definition_id:'card_rules',data:{enabled}}]})};
+ const pool={query:async sql=>({rows:(reads+=sql.includes("status='published'"),
+  sql.includes("status='published'")?[{id:'cards-'+enabled}]
+  :sql.startsWith('SELECT status')?[{status:'published'}]:[{definition_id:'card_rules',data:{enabled}}])})};
  const server=makeServer({pool,adminEditors:true}).listen(0,'127.0.0.1');await once(server,'listening');
  try{
   const root='http://127.0.0.1:'+server.address().port,result={};
   for(const path of [...files.map(name=>'/engine-art/cards/'+name),'/world-editor-art/cards/zz-route-test.webp'])
    result[path.replace('zz-route-test','x')]=(await fetch(root+path)).status;
+  reads=0;
+  const second=makeServer({pool,adminEditors:true}).listen(0,'127.0.0.1');await once(second,'listening');
+  await Promise.all(Array.from({length:8},()=>fetch('http://127.0.0.1:'+second.address().port+'/engine-art/cards/manifest.json')));
+  second.close();assert.equal(reads,1,'parallel art requests read the rules once');
   return result;
  }finally{await new Promise(resolve=>server.close(resolve));}
 }

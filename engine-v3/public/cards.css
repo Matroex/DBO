@@ -59,7 +59,7 @@ button.dbo-card:is(:hover,:focus-visible){box-shadow:0 0 0 3px #ffd085}
 .dbo-card .dbo-card-mana svg{height:max(7px,52%)}
 .dbo-card .dbo-card-power{left:6.5%;top:87.4%;height:9%;justify-content:flex-start;z-index:4}
 .dbo-card .dbo-card-power svg{height:100%}
-.dbo-card .dbo-card-rarity{right:2.4%;bottom:1.6%;line-height:1;color:#fff;font-size:max(7px,4.6cqw);text-shadow:0 1px 2px #000,0 0 3px #000;z-index:4}
+.dbo-card .dbo-card-rarity{right:5.4%;bottom:4.1%;line-height:1;color:#fff;font-size:max(7px,4.6cqw);text-shadow:0 1px 2px #000,0 0 3px #000;z-index:4}
 .dbo-card .dbo-card-name{z-index:4;left:20%;right:8%;top:3.4%;height:10.7%;line-height:1;overflow:hidden;font-weight:800;font-size:max(8px,4.6cqw);text-transform:uppercase;overflow-wrap:anywhere}
 .dbo-card .dbo-card-name.is-long{font-size:max(6px,3.7cqw)}
 @container (max-width:100px){.dbo-card .dbo-card-name{font-size:6px}}

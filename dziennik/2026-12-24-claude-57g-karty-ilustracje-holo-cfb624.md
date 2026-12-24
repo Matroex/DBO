@@ -10,6 +10,9 @@ Nauka: repo jest publiczne, więc grafiki kart idą poza gitem i serwer nie wyda
 ## Sprawdzone
 - `npm test`; przeglądarka: pięć kolorów, ramki zwykłe i ewolucji, zwykła obok Holo, 375×812, cyfry 0–9 obok wzoru.
 
+- Partia na stole (przeglądarka): obniżony koszt w ręce, mana, wystawienie, Holo, lista zdolności w podglądzie; znak rzadkości wewnątrz kolorowego pola na 10 ramkach.
+- `cardsOn` w server.mjs pamięta obietnicę, więc równoległe żądania grafik czytają zasady raz (test w card-art-route).
+
 ## Zostało
 - Akceptacja wyglądu przez właściciela. Płynność na prawdziwym telefonie niesprawdzona. Test `cards-db` bywa niestabilny (losowania).
 - Niebieska, czarna i zielona ramka ewolucji są w małej rozdzielczości.

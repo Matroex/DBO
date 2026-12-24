@@ -350,9 +350,10 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
  // Czas energii KI ubywa tylko przy grze: każde zapytanie o własną postać to sygnał, liczony najwyżej co 30 s.
  const kiTicks=new Map();
  // Spis i ilustracje kart zdradzają listę kart, więc przy wyłączonym systemie ich nie ma. Stan czytamy najwyżej co 5 s.
- let cardArt={at:-Infinity,on:false};
- const cardsOn=async()=>{
-  if(Date.now()-cardArt.at>=5000)cardArt={at:Date.now(),on:await publishedCardRules(pool).then(r=>r?.enabled===true,()=>false)};
+ // Trzymamy obietnicę, nie wynik: równoległe żądania grafik czekają na jeden odczyt.
+ let cardArt={at:-Infinity,on:Promise.resolve(false)};
+ const cardsOn=()=>{
+  if(Date.now()-cardArt.at>=5000)cardArt={at:Date.now(),on:publishedCardRules(pool).then(r=>r?.enabled===true,()=>false)};
   return cardArt.on;
  };
  const tickKi=async(req,path)=>{
