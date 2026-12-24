@@ -516,10 +516,14 @@ test('new player earns starter quest rewards and travels to the island through a
    if((await get('')).level<60)assert.equal((await claim(traveler,3,409)).error,'quest_requirement_unmet');
    await start('mountain-town-treasures');await claim('mountain-town-treasures',0);
    assert.equal((await claim('mountain-town-treasures',1,409)).error,'quest_requirement_unmet');
-   for(const attribute of ['strength','speed','endurance','intelligence','ki'])await train(attribute,6);
+   // [55] Moby miasteczka są liczone od postaci z treningiem na każdy poziom. Po jednej turze
+   // próg 60 wypadał dokładnie na ostatnim z 60 polowań, więc bohater trenuje trzy tury.
+   for(let i=0;i<3;i++)for(const attribute of ['strength','speed','endurance','intelligence','ki'])await train(attribute,6);
    await walkTo(town,p=>isNearWorldEncounter(town,{...p,mapId:town.id},'mob'));
-   for(let attempt=0;attempt<60&&(await get('')).level<60;attempt++)await hunt('mountaintown:mob:0',600000);
+   let townHunts=0;
+   for(;townHunts<60&&(await get('')).level<60;townHunts++)await hunt('mountaintown:mob:0',600000);
    assert.ok((await get('')).level>=60,'Earn level 60');
+   console.log('town hunts',townHunts);
    await claim(traveler,3);assert.equal((await claim(traveler,4)).progress.completed,true);
    const armyPortal=town.portals.find(p=>p.to==='armyBase');assert.ok(armyPortal);
    await walkTo(town,p=>Math.hypot(p.x-armyPortal.x,p.y-armyPortal.y)<50);

@@ -22,6 +22,11 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-24 — Claude — [55] CI `starter-journey`: `Earn level 60`
+- Gałąź i commit: claude/55-statystyki-mobow-6296aa, commit z tym wpisem
+- Zrobione: pętla do poziomu 60 w Górskim Miasteczku nie miała zapasu (60 z 60 polowań); bohater testu trenuje tam trzy tury zamiast jednej, próg pada na 43. polowaniu.
+- Sprawdzone: 4 przebiegi lokalne (43 polowania, 27 śmierci).
+
 ## 2026-12-24 — Claude — [55] scalenie PR 48 i przycinanie poziomu
 - Gałąź i commit: claude/55-statystyki-mobow-6296aa, commit z tym wpisem
 - Zrobione: scalony Enginev3 (PR 48); poziom do 1 000 000 przycinany w `enemyStats` (także podgląd mapy).
