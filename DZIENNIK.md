@@ -22,6 +22,11 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-24 — Claude — [55] uwagi z ponownego review PR 49
+- Gałąź i commit: claude/55-statystyki-mobow-6296aa, commit z tym wpisem
+- Zrobione: `world-http-db` cofa czas walki przed pierwszym krokiem (flake z PR 47); `starter-journey` ma limit 35 śmierci (pomiary 29 i 30); walidacja wymaga pól starego wzoru; moby startowe bez podziału ataku; poziom przeciwnika przycięty do 1 000 000.
+- Zostało / uwagi: PR 48 nie był jeszcze w Enginev3; po jego merge scalić (ten sam test).
+
 ## 2026-12-24 — Claude — [55] flake ręcznej Wieży w CI i scalenie Enginev3
 - Gałąź i commit: claude/55-statystyki-mobow-6296aa, bd51fabc
 - Zrobione: scalony Enginev3 (PR 45); `world-http-db` czeka na pierwszy takt przed sprawdzeniem loadoutu (takt 25 ms, wcześniej 409 `dungeon_tick_conflict`).

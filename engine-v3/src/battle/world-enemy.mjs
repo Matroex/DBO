@@ -6,7 +6,8 @@ export async function loadWorldEnemy(c,revisionId,enemyId,playerLevel=null){
  const e=await revisionContent(c,revisionId,'enemy:'+enemyId,async()=>(await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='enemy' AND definition_id=$2",[revisionId,enemyId])).rows[0]?.data);
  if(!e||!['mob','boss'].includes(e.mode)||typeof e.name!=='string'||typeof e.mapId!=='string'||!Number.isSafeInteger(e.level)||e.level<1)throw Error('Unknown world enemy');
  // Potwory kwatery mają poziom walczącej postaci.
- const level=e.mapId==='kwatera'&&e.mode==='mob'&&playerLevel?playerLevel:e.level;
+ // Przycięte do limitu kreatora: starsza zawartość i poziom gracza nie mogą wydłużyć liczenia treningów.
+ const level=Math.min(1000000,e.mapId==='kwatera'&&e.mode==='mob'&&playerLevel?playerLevel:e.level);
  if(e.mode==='boss'&&!(e.stats?.hp>0))throw Error('Invalid world enemy stats');
  const rules=await loadEnemyStatRules(c,revisionId);
  const stats=enemyStats(rules,e.mode,level,e.mode==='mob'?e.combat:e.stats,e.mapId);

@@ -2,9 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {once} from 'node:events';
-import {setTimeout as sleep} from 'node:timers/promises';
 import pg from 'pg';
-import {manualTowerTickMs} from '../src/battle/manual-high-tower.mjs';
 import {makeServer} from '../src/server.mjs';
 import {AuthService} from '../src/auth/service.mjs';
 import {createWorldApi} from '../src/client/world-api.mjs';
@@ -126,16 +124,15 @@ test('both modes of High Tower share one daily entry and grant a single chest on
   let manual=manualStarted.battle;
   assert.equal(manual.manualTower.floor,1);
   assert.equal((await start()).error,'dungeon_daily_limit');
-  const tick=(expectedTick,inputs)=>request(root+'/world-battle/dungeon-step',{battleId:manual.id,expectedTick,inputs});
-  assert.equal((await tick(5,[1])).error,'dungeon_tick_conflict');
-  assert.equal((await tick(0,[256])).status,400);
-  // Przed upływem pierwszego taktu każdy krok to 409, zanim serwer sprawdzi loadout.
-  await sleep(2*manualTowerTickMs);
-  assert.equal((await request(root+'/world-battle/dungeon-step',{battleId:manual.id,expectedTick:0,inputs:[0],loadout:{techniques:['cudza_technika',null,null,null],form:null}})).status,400);
+  // Czas cofnięty od razu: przed upływem pierwszego taktu każdy krok to 409, zanim serwer sprawdzi loadout.
   const result=await pool.query("SELECT state FROM active_world_battles WHERE id=$1",[manual.id]);
   const manualState=result.rows[0].state;
   manualState.started-=480000;manualState.processedThrough-=480000;
   await pool.query('UPDATE active_world_battles SET state=$2::jsonb WHERE id=$1',[manual.id,JSON.stringify(manualState)]);
+  const tick=(expectedTick,inputs)=>request(root+'/world-battle/dungeon-step',{battleId:manual.id,expectedTick,inputs});
+  assert.equal((await tick(5,[1])).error,'dungeon_tick_conflict');
+  assert.equal((await tick(0,[256])).status,400);
+  assert.equal((await request(root+'/world-battle/dungeon-step',{battleId:manual.id,expectedTick:0,inputs:[0],loadout:{techniques:['cudza_technika',null,null,null],form:null}})).status,400);
   for(let attempt=0;attempt<180&&manual.status==='running';attempt++){
    // Dwa równoległe kroki z tego samego ticku: serwer przyjmuje jeden.
    const pair=await Promise.all([1,2].map(()=>tick(manual.manualTower.tick,Array(40).fill(3))));

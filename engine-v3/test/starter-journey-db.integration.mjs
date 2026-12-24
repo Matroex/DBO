@@ -84,6 +84,8 @@ test('new player earns starter quest rewards and travels to the island through a
   }
   assert.ok(Math.hypot(marker.x-pos.x,marker.y-pos.y)<=15,'walk reached tent');
   const {battle}=await post('/world-battle/start',{encounterId:'laguna:mob:0'});
+  // Moby startowe po staremu: zwykły atak nie dzieli się na grupę.
+  assert.equal((await pool.query('SELECT state FROM active_world_battles WHERE id=$1',[battle.id])).rows[0].state.splitBasic,false);
   assert.equal((await claim(quest,1,409)).error,'quest_busy');
   const stopped=await advanceAndStop(battle.id,300000);
   assert.equal(stopped.status,'finished');assert.ok(stopped.kills>=10,'Actual combat kills: '+stopped.kills);
@@ -189,12 +191,13 @@ test('new player earns starter quest rewards and travels to the island through a
   try{
    // [55] Moby poza mapami startowymi są liczone od postaci trenującej co poziom:
    // po śmierci w walce gracz trenuje normalnie, a bez ani jednego zabójstwa próbuje znowu.
+   let deaths=0;
    async function hunt(encounterId,offset=600000){
     for(let attempt=0;;attempt++){
      const {battle}=await post('/world-battle/start',{encounterId});
      const result=await advanceAndStop(battle.id,offset);
      await post('/world-battle/claim',{battleId:battle.id,sell:[]});
-     if(result.outcome==='loss')for(const attribute of ['strength','speed','endurance','intelligence','ki'])await train(attribute,6);
+     if(result.outcome==='loss'){deaths++;for(const attribute of ['strength','speed','endurance','intelligence','ki'])await train(attribute,6);}
      if(result.kills>0)return result;
      assert.ok(attempt<20,'Battle failed to earn kills: '+JSON.stringify(result));
     }
@@ -625,6 +628,9 @@ test('new player earns starter quest rewards and travels to the island through a
    assert.equal(progress.find(q=>q.quest_id===chapter).completed,true);
    assert.equal(progress.find(q=>q.quest_id===tournament).completed,true);
    assert.equal((await get('/world-position')).position.mapId,'nowa-mapa-5');
+   console.log('journey deaths',deaths);
+   // Pomiar: 29. Więcej znaczy, że gra zrobiła się trudniejsza, a trening po śmierci to ukrywa.
+   assert.ok(deaths<=35,'Deaths in the journey: '+deaths);
 
   }finally{Math.random=originalRandom;}
  }finally{if(server)await new Promise(resolve=>server.close(resolve));await pool.end();}

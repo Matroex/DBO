@@ -31,7 +31,8 @@ export function loadEnemyStatRules(c,revisionId){
  });
 }
 // Moby map startowych zostają po staremu, bez minimalnych obrażeń (decyzja właściciela).
-const oldWay=(rules,mode,mapId)=>!rules.mob||(mode==='mob'&&(mapId==='laguna'||mapId==='island'));
+export const isStarterMob=(mode,mapId)=>mode==='mob'&&(mapId==='laguna'||mapId==='island');
+const oldWay=(rules,mode,mapId)=>!rules.mob||isStarterMob(mode,mapId);
 // mode: 'mob' albo 'boss'; own: statystyki z definicji (mob: combat, boss: stats).
 export function enemyStats(rules,mode,level,own,mapId){
  if(oldWay(rules,mode,mapId))return mode==='boss'?own:{...legacyMobStats(rules.legacy,mapId,level),...own};

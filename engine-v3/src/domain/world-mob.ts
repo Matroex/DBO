@@ -2,9 +2,12 @@ import {damageAfterArmor,type CombatRules} from './combat.js';
 // [55] Statystyki przeciwników mapy liczą się od wzorcowej postaci z ich poziomu.
 export interface WorldMobRules {goldPerLevel:number;trainingsPerLevel:number;mobHits:number;mobStatPct:number;bossStatPct:number;mobMinDamagePct:number;bossMinDamagePct:number}
 const bounds={goldPerLevel:[0,1e12],trainingsPerLevel:[0,1000],mobHits:[1,1000],mobStatPct:[0,10000],bossStatPct:[0,10000],mobMinDamagePct:[0,100],bossMinDamagePct:[0,100]} as const;
+// Wzór sprzed [55] nadal liczy moby startowe i tryb ręczny Wieży, więc jego pola też są wymagane.
+const legacyKeys=['strengthPerLevel','lagunaStrengthPerLevel','speedPerLevel','endurancePerLevel','attackPerStrength','defensePerEndurance','hpPerLevel','hpBonusThreshold','hpBonus'];
 export function validateWorldMobRules(input:unknown):WorldMobRules{
  if(!input||typeof input!=='object'||Array.isArray(input))throw Error('invalid_content_definition');
  const data=input as Record<string,unknown>;
+ if(!legacyKeys.every(k=>{const n=data[k];return typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=1e12&&(k!=='hpPerLevel'||n>0)&&(k!=='hpBonusThreshold'||Number.isSafeInteger(n));}))throw Error('invalid_content_definition');
  return Object.fromEntries(Object.entries(bounds).map(([key,[min,max]])=>{
   const n=data[key];
   if(typeof n!=='number'||!Number.isFinite(n)||n<min||n>max)throw Error('invalid_content_definition');

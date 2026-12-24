@@ -7,7 +7,7 @@ import {referenceStats,enemyStats,minHitPct} from '../src/battle/enemy-stats.mjs
 
 // Opublikowane reguły po migracjach 177 i 185.
 const hit={normalCritPct:120,techniqueCritPct:200,dodgeThreshold:1000000,speedPerDodgePct:10000,techniqueArmorPct:20,minimumDamagePct:10,armorDivisor:2};
-const rules={mob:validateWorldMobRules({goldPerLevel:5,trainingsPerLevel:1,mobHits:3,mobStatPct:50,bossStatPct:100,mobMinDamagePct:1,bossMinDamagePct:3}),training:{bodyBase:0,soulBase:0,levelFactor:5,hourMultiplier:1.1},
+const rules={mob:validateWorldMobRules({strengthPerLevel:4,lagunaStrengthPerLevel:0,speedPerLevel:2,endurancePerLevel:3,attackPerStrength:.5,defensePerEndurance:.1,hpPerLevel:5,hpBonusThreshold:100,hpBonus:5000,goldPerLevel:5,trainingsPerLevel:1,mobHits:3,mobStatPct:50,bossStatPct:100,mobMinDamagePct:1,bossMinDamagePct:3}),training:{bodyBase:0,soulBase:0,levelFactor:5,hourMultiplier:1.1},
  attributes:{attackPerStrength:.25,defensePerEndurance:.5,spiritAttackFactor:.5},hit,starter:{strength:4,speed:5,endurance:6,intelligence:2,ki:2}};
 const input=(attack,armor)=>({attack,armor,attackerSpeed:0,defenderSpeed:0,technique:false,penetrationPct:0,criticalChancePct:0,criticalBonusPct:0,criticalReductionPct:0,averageDamagePct:0,outgoingRacePct:0,incomingRacePct:0,techniqueReductionPct:0,intelligenceReduction:0,guardReduction:0});
 
@@ -69,10 +69,14 @@ test('a normal attack is split over living enemies, a technique is not',()=>{
 });
 
 test('mob rules: every [55] field is required and bounded',()=>{
+ const legacy={strengthPerLevel:4,lagunaStrengthPerLevel:0,speedPerLevel:2,endurancePerLevel:3,attackPerStrength:.5,defensePerEndurance:.1,hpPerLevel:5,hpBonusThreshold:100,hpBonus:5000};
  const full={goldPerLevel:5,trainingsPerLevel:1,mobHits:3,mobStatPct:50,bossStatPct:100,mobMinDamagePct:1,bossMinDamagePct:3};
- assert.deepEqual(validateWorldMobRules({...full,strengthPerLevel:4}),full);
+ assert.deepEqual(validateWorldMobRules({...legacy,...full}),full);
  assert.throws(()=>validateWorldMobRules({goldPerLevel:5}),/invalid_content_definition/);
- assert.throws(()=>validateWorldMobRules({...full,mobHits:0}),/invalid_content_definition/);
+ assert.throws(()=>validateWorldMobRules({...legacy,...full,mobHits:0}),/invalid_content_definition/);
+ // Pola starego wzoru: brak, ujemne, zerowe HP i ułamkowy próg są odrzucane.
+ for(const key of Object.keys(legacy))assert.throws(()=>validateWorldMobRules({...full,...legacy,[key]:undefined}),/invalid_content_definition/,key);
+ for(const bad of [{speedPerLevel:-1},{hpPerLevel:0},{hpBonus:2e12},{hpBonusThreshold:1.5}])assert.throws(()=>validateWorldMobRules({...full,...legacy,...bad}),/invalid_content_definition/);
 });
 
 test('a dodged hit takes nothing even with a minimum damage',()=>{
