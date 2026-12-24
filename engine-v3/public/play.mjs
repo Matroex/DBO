@@ -18,6 +18,8 @@ import {initDragonBalls} from '/dragon-balls.mjs';
 import {initTravelPanel} from '/travel-panel.mjs';
 import {initWorldBossPage} from '/world-boss-page.mjs';
 import {initPremiumShop} from '/premium-shop.mjs';
+import {initCards} from '/cards-panel.mjs';
+import {cardTile} from '/card-view.mjs';
 import {initCharacterBox} from '/character-box.mjs';
 import {arrivalReloader,travelArrival} from '/arrival.mjs';
 import {initTraderPanel} from '/trader-panel.mjs';
@@ -240,7 +242,7 @@ function showPage(page,label,redraw=false){
  if(page!=='mail')clearMailView();
  if(page!=='guild')clearGuildView();
  for(const section of document.querySelectorAll('#pageBody > section[data-page]'))section.hidden=section.dataset.page!==page;
- const crumbGroup=[...menuGroups,['SPOŁECZNOŚĆ',[['Ranking','ranking'],['Handel','market']]]].find(([,entries])=>entries.some(([name,key])=>key===page&&name===label))?.[0];
+ const crumbGroup=[...menuGroups,['SPOŁECZNOŚĆ',[['Ranking','ranking'],['Handel','market'],['Karty DBOIdle','cards']]]].find(([,entries])=>entries.some(([name,key])=>key===page&&name===label))?.[0];
  $('breadcrumb').textContent=page==='world'?'':({'dragon-balls':'Smocze kule'})[page]??(crumbGroup?crumbGroup+' / '+label.toLocaleUpperCase('pl'):label.toLocaleUpperCase('pl'));
  $('game').classList.toggle('equipment-view',page==='inventory');
  $('game').classList.toggle('world-view',page==='world');
@@ -1382,8 +1384,8 @@ function marketRows(target,rows,kind,character){
   button.onclick=()=>{
    if(busy||currentPage!=='market'||id()!==character)return;
    const label=marketLabel(offer);
-   marketConfirm(own?'Wycofać ofertę?':'Kupić przedmiot?',own?label+' ×'+marketNumber(offer.quantity)+' wróci do ekwipunku.':label+' ×'+marketNumber(offer.quantity)+' za '+marketMoney(offer.price)+'. Przedmioty trafią do ekwipunku.',
-    ()=>void submitMarket({action:own?'cancel':'buy',offerId:offer.id},own?'Oferta wycofana. Przedmioty wróciły do ekwipunku.':'Kupiono '+label+' ×'+marketNumber(offer.quantity)+'.'));
+   marketConfirm(own?'Wycofać ofertę?':'Kupić przedmiot?',own?label+' ×'+marketNumber(offer.quantity)+' wróci do '+(offer.card?'albumu.':'ekwipunku.'):label+' ×'+marketNumber(offer.quantity)+' za '+marketMoney(offer.price)+(offer.card?'. Karty trafią do albumu.':'. Przedmioty trafią do ekwipunku.'),
+    ()=>void submitMarket({action:own?'cancel':'buy',offerId:offer.id},own?'Oferta wycofana. '+(offer.card?'Karty wróciły do albumu.':'Przedmioty wróciły do ekwipunku.'):'Kupiono '+label+' ×'+marketNumber(offer.quantity)+'.'));
   };
   actions.append(button);
   line.append(marketArt(offer),info,actions);host.append(line);
@@ -1527,7 +1529,9 @@ $('marketListForm').onsubmit=e=>{
 $('marketRefresh').onclick=()=>void refreshMarket();$('marketPrev').onclick=()=>{if(marketPage>1)void refreshMarket(marketPage-1);};$('marketNext').onclick=()=>void refreshMarket(marketPage+1);
 const marketButton=document.createElement('button');marketButton.type='button';marketButton.dataset.page='market';marketButton.textContent='Handel';
 marketButton.onclick=()=>{showPage('market','Handel');if(currentPage==='market')void refreshMarket(1);};
-communityMenu.append(communityTitle,rankingButton,marketButton);$('nav').append(communityMenu);
+const cardsButton=document.createElement('button');cardsButton.type='button';cardsButton.dataset.page='cards';cardsButton.textContent='Karty DBOIdle';cardsButton.hidden=true;
+cardsButton.onclick=()=>{showPage('cards','Karty DBOIdle');if(currentPage==='cards')void cardsPanel.show();};
+communityMenu.append(communityTitle,rankingButton,marketButton,cardsButton);$('nav').append(communityMenu);
 let knowledgeRequest=0,knowledgePage=1;
 const knowledgeKinds={item:'Przedmiot',race:'Rasa',technique:'Technika',enemy:'Przeciwnik'};
 const qualityNames={common:'Pospolity',uncommon:'Zwyczajny',rare:'Rzadki',epic:'Epicki',legendary:'Legendarny',mythic:'Mityczny',dormant:'Uśpiony'};
@@ -3658,7 +3662,7 @@ function questTargetName(target){
  const item=(view?.inventory?.items??[]).find(i=>i.definition_id===target);if(item?.definition?.name)return item.definition.name;
  return target;
 }
-async function refresh(){upgradeSelection=null;ascensionPicker.reset();if(!id()){view=world=null;return;}const character=id(),version=++viewVersion;const [next,nextWorld]=await Promise.all([api.snapshot(character),api.worldSnapshot(character)]);if(id()!==character||version!==viewVersion)return;view=next;world=nextWorld;mapStale=false;lastActivityRefresh=Date.now();lastBattleDetails=lastBattleInventory=performance.now();battleOrbStale=false;travelPanel.ensure();void refreshQuickSlots();void refreshParticles();lastBattleAttempt=performance.now();openingBattlePollAt=Number.isFinite(world.battle?.openingAttackInMs)?lastBattleAttempt+world.battle.openingAttackInMs:null;battlePollPaused=false;tabStorage?.setItem(characterKey,character);}
+async function refresh(){void cardsPanel.probe();upgradeSelection=null;ascensionPicker.reset();if(!id()){view=world=null;return;}const character=id(),version=++viewVersion;const [next,nextWorld]=await Promise.all([api.snapshot(character),api.worldSnapshot(character)]);if(id()!==character||version!==viewVersion)return;view=next;world=nextWorld;mapStale=false;lastActivityRefresh=Date.now();lastBattleDetails=lastBattleInventory=performance.now();battleOrbStale=false;travelPanel.ensure();void refreshQuickSlots();void refreshParticles();lastBattleAttempt=performance.now();openingBattlePollAt=Number.isFinite(world.battle?.openingAttackInMs)?lastBattleAttempt+world.battle.openingAttackInMs:null;battlePollPaused=false;tabStorage?.setItem(characterKey,character);}
 let characterSlots=null;
 function updateSlotPurchase(){
  const payer=characterSlots?.payers.find(row=>row.id===$('slotPayer').value),price=BigInt(characterSlots?.price??50);
@@ -3812,6 +3816,7 @@ initAccount(api);
 const hudCharacter=()=>api.authenticated()&&view&&!$('game').hidden?id():'';
 const dragonPanel=initDragonBalls({root:$('dragonBalls'),api,characterId:hudCharacter,visible:()=>currentPage==='dragon-balls',changed:()=>void run(refresh,true)});
 const chat=initChat(api,hudCharacter);
+const cardsPanel=initCards({root:document.querySelector('section[data-page=cards]'),menuButton:cardsButton,api,characterId:hudCharacter,visible:()=>currentPage==='cards'});
 function setChatEnabled(enabled){
  chat.setEnabled(enabled);localStorage.setItem('dbo.chat',enabled?'on':'off');
  $('hudChat').setAttribute('aria-pressed',String(enabled));$('hudChat').title=enabled?'Czat włączony — kliknij, aby wyłączyć':'Czat wyłączony — kliknij, aby włączyć';$('hudChat').setAttribute('aria-label',$('hudChat').title);
@@ -3934,6 +3939,7 @@ function openReceiptMessage(receipt,row,items=view?.inventory?.items??[]){
  if(receipt.effect?.end)return 'Włączono '+row.definition.name+' do '+new Date(receipt.effect.end).toLocaleString('pl-PL')+'.';
  if(receipt.effect)return 'Użyto: '+(row.definition?.name??row.definition_id)+'.';
  const names=new Map(items.map(i=>[i.definition_id,i.definition?.name??i.definition_id]));
+ if(receipt.cards)return 'Do albumu trafiło: '+receipt.cards.map(c=>c.name+(c.holo?' (Holo)':'')).join(', ')+'.';
  const rewards=receipt.rewards??[];
  return rewards.length?'Zdobyto '+rewards.map(r=>(names.get(r.definitionId)??r.definitionId)+' ×'+r.quantity).join(', ')+'.':'Skrzynia była pusta.';
 }
@@ -3949,10 +3955,17 @@ function showOpenedItems(receipt,items){
  }));
  $('openedDialog').showModal();
 }
+// Karty z otwartej Karty albo Boostera.
+function showOpenedCards(receipt){
+ $('openedSummary').textContent=openedNote(receipt);
+ $('openedItems').replaceChildren(...receipt.cards.map(card=>cardTile(card,{holo:card.holo})));
+ $('openedDialog').showModal();
+}
 async function openRow(row,quantity=1){
  let opened;
  await inventoryAction(async()=>opened=await openInventoryItem(row.id,quantity),result=>openReceiptMessage(result?.receipt,row,result?.items));
- if(opened?.receipt?.rewards?.length)showOpenedItems(opened.receipt,opened.items);
+ if(opened?.receipt?.cards)showOpenedCards(opened.receipt);
+ else if(opened?.receipt?.rewards?.length)showOpenedItems(opened.receipt,opened.items);
 }
 $('openItem').onclick=()=>{const row=view?.inventory?.items.find(i=>i.id===$('item').value);if(row?.definition_id===boxId)useBox(row);else if(row)void openRow(row);};
 $('equip').onclick=command(()=>api.equip(id(),$('item').value,$('set').value,$('slot').value));

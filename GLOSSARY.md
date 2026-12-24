@@ -156,3 +156,21 @@ Numer piętra z jednorazową nagrodą ustawioną w kreatorze.
 
 **Reset wieży**:
 Płatny w Zeni powrót na początek. Najwyższe piętro i odebrane progi zostają.
+
+## Karty DBOIdle
+
+**Wojownik**:
+Karta, która wchodzi na pole bitwy (w Duel Masters: stwór).
+
+**Album**:
+Zebrane karty postaci. Zdobyta karta zostaje w nim na zawsze w co najmniej jednej sztuce.
+
+**Pył kart**:
+Waluta z niszczenia kart, służy tylko do Holo.
+_Unikać_: pył (sam „pył” to składnik u kowala)
+
+**Holo**:
+Ozdobna wersja karty, bez przewagi w grze.
+
+**Booster**:
+Paczka 10 losowych kart.

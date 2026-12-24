@@ -1,0 +1,67 @@
+// Karty DBOIdle [57a]: przełącznik systemu, szanse losowania, Pył i lista kart. Edycja: Kreator → Karty DBOIdle.
+import {rollLoot} from '../../dist/domain/loot.js';
+import {revisionDefinitions} from './content-cache.mjs';
+
+export const cardRuleId='card_rules';
+export const cardItemId='karta-dbo',boosterId='booster-dbo',holoBoosterId='booster-holo-dbo';
+export const cardItemIds=[cardItemId,boosterId,holoBoosterId];
+export const rarities=['common','uncommon','rare','very_rare','super_rare'];
+export const cardColors=['yellow','blue','black','green','red'];
+export const boosterSize=10;
+
+const record=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
+const need=ok=>{if(!ok)throw Error('invalid_content_definition');};
+const num=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;
+const whole=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
+const text=(v,max,min=0)=>typeof v==='string'&&v.length>=min&&v.length<=max;
+const cardKeys=['id','name','kind','color','cost','power','rarity','text','character','race','image'];
+
+function validateWeights(weights,keys){
+ need(record(weights)&&Object.keys(weights).every(k=>keys.includes(k))&&keys.every(k=>num(weights[k],0,100))&&keys.some(k=>weights[k]>0));
+}
+export function validateCardRules(data){
+ need(record(data)&&Object.keys(data).every(k=>['enabled','dropPct','rarityWeights','boosterTopWeights','dust','holoMultiplier','cards'].includes(k)));
+ need(typeof data.enabled==='boolean'&&num(data.dropPct,0,100)&&whole(data.holoMultiplier,1,1000));
+ validateWeights(data.rarityWeights,rarities);
+ validateWeights(data.boosterTopWeights,['very_rare','super_rare']);
+ need(record(data.dust)&&Object.keys(data.dust).length===rarities.length&&rarities.every(r=>whole(data.dust[r],1,1e9)));
+ need(Array.isArray(data.cards)&&data.cards.length<=2000);
+ const seen=new Set();
+ for(const c of data.cards){
+  need(record(c)&&Object.keys(c).every(k=>cardKeys.includes(k)));
+  need(typeof c.id==='string'&&/^[a-z0-9][a-z0-9-]{0,63}$/.test(c.id)&&!seen.has(c.id));seen.add(c.id);
+  need(text(c.name,80,1)&&['warrior','spell'].includes(c.kind)&&cardColors.includes(c.color)&&rarities.includes(c.rarity));
+  need(whole(c.cost,0,99)&&(c.kind==='spell'?c.power===undefined:whole(c.power,0,1e6))&&text(c.text,400));
+  need([c.character,c.race].every(v=>v===undefined||text(v,60)));
+  need(c.image===undefined||text(c.image,200)&&/^(assets\/[A-Za-z0-9_./-]+)?$/.test(c.image)&&!c.image.includes('..'));
+ }
+ // Włączony system nie może wylosować rzadkości, w której nie ma żadnej karty.
+ if(data.enabled)for(const weights of [data.rarityWeights,data.boosterTopWeights])
+  for(const [rarity,weight] of Object.entries(weights))need(!weight||data.cards.some(c=>c.rarity===rarity));
+ return structuredClone(data);
+}
+export async function loadCardRules(c,revisionId){
+ return (await revisionDefinitions(c,revisionId,'combat_rules',[cardRuleId])).get(cardRuleId)??null;
+}
+// Ukryty drop jednej karty; zwiększa go ten sam bonus co szkatułki. Wyłączony system nie zużywa losowania.
+export function rollCardDrop(rules,hiddenPct,random){
+ if(!rules?.enabled||!rules.cards.length)return [];
+ return rollLoot([{itemId:cardItemId,quantity:1,chancePct:rules.dropPct}],{gearPct:0,chipPct:0,spiritPct:0,doublePct:0,relativePct:hiddenPct},random);
+}
+// `roll(n)` zwraca liczbę całkowitą z [0, n). Wagi mają do trzech miejsc po przecinku.
+function weighted(weights,roll){
+ const keys=Object.keys(weights),size=key=>Math.round(weights[key]*1000);
+ let left=roll(keys.reduce((sum,key)=>sum+size(key),0));
+ for(const key of keys){if(left<size(key))return key;left-=size(key);}
+ throw Error('Invalid card weights');
+}
+function drawCard(rules,weights,roll){
+ const rarity=weighted(weights,roll),pool=rules.cards.filter(c=>c.rarity===rarity);
+ return pool[roll(pool.length)].id;
+}
+// Zawartość przedmiotu: karta to jedno losowanie, Booster to 9 zwykłych i 1 gwarantowana Very Rare albo Super Rare.
+export function openPack(rules,itemId,roll){
+ const draw=weights=>({cardId:drawCard(rules,weights,roll),holo:itemId===holoBoosterId});
+ if(itemId===cardItemId)return [draw(rules.rarityWeights)];
+ return [...Array.from({length:boosterSize-1},()=>draw(rules.rarityWeights)),draw(rules.boosterTopWeights)];
+}

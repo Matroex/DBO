@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-24 — Claude — [57a] Karty DBOIdle: kolekcja
+- Gałąź: claude/57a-karty-kolekcja-8b0dae, PR do Enginev3
+- Zrobione: przedmioty Karta/Booster/Booster Holo, ukryty drop 0,1%, album, Pył, Holo, targ kart, sekcja w kreatorze (włącznik, szanse, Pył, import i edycja kart). System startuje **wyłączony** i z pustą listą kart.
+- Pliki: migracja 214_cards, src/content/card-rules.mjs, src/character/cards*.mjs, market*.mjs, public/cards-panel.mjs, card-view.mjs, card-form.mjs, cards.css, słownik.
+- Sprawdzone: npm test 929/929; testy bazy cards, market, usable-items, chests, studio-runtime; przeglądarka: kreator → publikacja → Booster → album → zniszczenie → Holo → oferta na targu.
+- Zostało / uwagi: lista kart nie jest w repo — w kreatorze wgrywa się lokalny docs/karty/karty-import.json. Postacie i rasy (docs/karty/karty-postacie-rasy.md) czekają na akceptację właściciela. Karta z przedmiotu przypisanego do postaci trafia do albumu i da się ją sprzedać. Grafiki tymczasowe ([57d]).
+
 ## 2026-12-24 — Claude — [46a] Poprawki po przeglądzie PR 51
 - Gałąź: claude/46a-bonusy
 - Zrobione: założenia i kontrola ze statystykami wzorcowymi w raporcie balansu (`balance-bonuses.mjs ... wzorcowe`); poprawione reguły w raporcie o walce (gildia, World Bossy, boss kwatery, brakujące bonusy); usunięty zdublowany wpis [46c].

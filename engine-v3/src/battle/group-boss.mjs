@@ -13,6 +13,7 @@ import {grantItem,defaultBagCapacity} from '../inventory/repository.mjs';
 import {validateGroupBosses} from '../content/world-boss-rules.mjs';
 import {memoizeReads} from '../db/read-memo.mjs';
 import {loadChestRules,rollBossChests,rollChestDrops} from '../content/chest-rules.mjs';
+import {loadCardRules,rollCardDrop} from '../content/card-rules.mjs';
 import {loadEffects,effectsAt} from '../character/dragon-shop.mjs';
 import {heroWorldAttack,enemyWorldAttack,enemyWorldTurn} from '../../dist/domain/world-attacks.js';
 import {autoBeans} from '../../dist/domain/world-effects.js';
@@ -63,7 +64,8 @@ async function reward(c,state,random){
   // Ukryte szkatułki i klucze: każdy z udziałem w łupie losuje je raz, jak przy zwykłym bossie.
   if(lootCount(spec.pool,r.damage,total)){
    const chests=await loadChestRules(c,spec.revisionId);
-   items.push(...rollChestDrops(chests,effectsAt(await loadEffects(c,r.character_id),Date.now()).premiumDrop,random),...rollBossChests(chests,state.boss_id,random));
+   const hidden=effectsAt(await loadEffects(c,r.character_id),Date.now()).premiumDrop;
+   items.push(...rollChestDrops(chests,hidden,random),...rollBossChests(chests,state.boss_id,random),...rollCardDrop(await loadCardRules(c,spec.revisionId),hidden,random));
   }
   if(items.length)await c.query(`INSERT INTO group_boss_rewards(boss_id,cycle,character_id,boss_name,revision_id,items,damage_pct)
    VALUES($1,$2,$3,$4,$5,$6::jsonb,$7) ON CONFLICT DO NOTHING`,[state.boss_id,state.cycle,r.character_id,spec.name,spec.revisionId,JSON.stringify(items),100*r.damage/total]);
