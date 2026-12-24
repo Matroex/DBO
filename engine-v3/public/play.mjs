@@ -1806,6 +1806,8 @@ function buildTrainingChoices(){
 buildTrainingChoices();
 // Czy działa ulepszenie z Premium (lista aktywnych bonusów z serwera).
 const hasUpgrade=key=>currentBonuses().some(b=>b.effect===key);
+// Wspinaczka w Wieży Mocy nie blokuje treningu ani rozwoju duchowego.
+const fightBlocksActivity=()=>world?.battle?.status==='running'&&!world.battle.tower;
 function renderTraining(t,s){
  const canQueue=!!t&&!t.queued&&hasUpgrade('ulepszenie-kolejka'),maxHours=hasUpgrade('ulepszenie-trening')?12:6;
  if(t&&!canQueue){$('attribute').value=t.parameters.attribute;$('hours').value=String(t.parameters.hours);$('trainingPreview').textContent=(labels[t.parameters.attribute]??t.parameters.attribute)+' +'+displayNumber(t.parameters.reward)+(t.support_pct>0?' (+'+displayNumber(Math.floor(t.parameters.reward*t.support_pct/100))+' ze wsparcia gildii)':'');}
@@ -1813,12 +1815,12 @@ function renderTraining(t,s){
  for(const button of $('trainingHours').children){button.hidden=Number(button.dataset.hours)>maxHours;button.disabled=dimmed()||!!t&&!canQueue;button.setAttribute('aria-pressed',String(button.dataset.hours===$('hours').value));}
  $('train').hidden=!!t&&!canQueue;$('train').dataset.label??=$('train').textContent;$('train').textContent=canQueue?'Zaplanuj drugi trening':$('train').dataset.label;
  $('unqueueTraining').hidden=!t?.queued;$('unqueueTraining').disabled=dimmed();$('claim').hidden=!t?.ready;$('cancelTraining').hidden=!t||!!t.ready;
- $('train').disabled=dimmed()||!!t&&!canQueue||s.session?.status==='active'||world?.battle?.status==='running';
+ $('train').disabled=dimmed()||!!t&&!canQueue||s.session?.status==='active'||fightBlocksActivity();
  $('claim').disabled=dimmed()||!t?.ready;$('cancelTraining').disabled=dimmed()||!t||t.ready;
  $('training').textContent=t?(t.ready?'Trening zakończony':'Trening w toku'):'Status treningu';
  $('trainingSessionAttr').textContent=t?labels[t.parameters.attribute]??t.parameters.attribute:'';
  $('trainingSessionHours').textContent=t?'('+t.parameters.hours+' h)':'';
- $('trainingStatusMessage').textContent=t?(t.ready?'Odbierz wynik.':'Pozostały czas:'):world?.battle?.status==='running'?'Najpierw zakończ walkę z potworami.':s.session?.status==='active'?'Trwa rozwój duchowy.':'Wybierz atrybut i czas treningu.';
+ $('trainingStatusMessage').textContent=t?(t.ready?'Odbierz wynik.':'Pozostały czas:'):fightBlocksActivity()?'Najpierw zakończ walkę z potworami.':s.session?.status==='active'?'Trwa rozwój duchowy.':'Wybierz atrybut i czas treningu.';
  if(t?.queued)$('trainingStatusMessage').textContent+=' Następny: '+(labels[t.queued.attribute]??t.queued.attribute)+' ('+t.queued.hours+' h).';
  renderActivityClock();
 }
@@ -1832,9 +1834,9 @@ function renderSpirit(s,t){
  const longSpirit=hasUpgrade('ulepszenie-duch');
  for(const option of $('minutes').options)option.disabled=option.hidden=Number(option.value)>120&&!longSpirit;
  $('learn').hidden=active;$('cancelSpirit').hidden=!active;
- $('learn').disabled=dimmed()||!s.unlocked||done||active||!!t||world?.battle?.status==='running';
+ $('learn').disabled=dimmed()||!s.unlocked||done||active||!!t||fightBlocksActivity();
  $('cancelSpirit').disabled=dimmed()||!active;
- $('spStatus').textContent=active?'Nauka trwa · ruch zablokowany':done?'Osiągnięto maksymalny poziom.':!s.unlocked?'Ucz się odblokuje się, gdy Genialny Żółw poprosi o zdobycie punktu rozwoju ducha.':world?.battle?.status==='running'?'Najpierw zakończ walkę z potworami.':t?'Najpierw zakończ inny trening.':'Gotowy do nauki.';
+ $('spStatus').textContent=active?'Nauka trwa · ruch zablokowany':done?'Osiągnięto maksymalny poziom.':!s.unlocked?'Ucz się odblokuje się, gdy Genialny Żółw poprosi o zdobycie punktu rozwoju ducha.':fightBlocksActivity()?'Najpierw zakończ walkę z potworami.':t?'Najpierw zakończ inny trening.':'Gotowy do nauki.';
  const grid=$('spirit');grid.replaceChildren();
  for(const [key,label] of Object.entries(spiritLabels)){
   const row=document.createElement('div'),name=document.createElement('span'),rank=document.createElement('strong');

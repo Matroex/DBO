@@ -6,7 +6,7 @@ export const towerAttackIds=['fala_uderzeniowa','dzialo_ki'];
 const combatKeys=[...towerStatKeys,'attack','defense','hp'];
 const flat=(value,hp)=>({...Object.fromEntries([...towerStatKeys,'attack','defense'].map(k=>[k,value])),hp});
 const wave=powerPct=>({id:'fala_uderzeniowa',level:powerPct>200?5:1,powerPct});
-const defaults={groups:10,groupsEveryFloors:10,mobsPerGroup:3,mob:flat(5,500),boss:flat(20,2000),floorGrowthPct:1,groupGrowthPct:1.1,
+const defaults={maxHours:12,groups:10,groupsEveryFloors:10,mobsPerGroup:3,mob:flat(5,500),boss:flat(20,2000),floorGrowthPct:1,groupGrowthPct:1.1,
  bossHealPct:20,bossHealSeconds:20,bossHiddenDropBonusPct:50,resetZeni:100,zenkaiPerLevel:2,
  techniques:[
   {fromFloor:1,everySeconds:30,attacks:[wave(200)]},
@@ -24,8 +24,10 @@ const itemId=x=>typeof x==='string'&&/^[a-z0-9][a-z0-9_.:-]{0,127}$/.test(x);
 const list=(x,max)=>Array.isArray(x)&&x.length<=max;
 const dropRows=rows=>list(rows,100)&&rows.every(r=>record(r)&&itemId(r.itemId)&&int(r.quantity,1,1000000)&&num(r.chancePct,0,100));
 export function validatePowerTowerRules(data){
+ // Rewizje sprzed [51] nie mają limitu wspinaczki.
+ if(record(data))data={maxHours:defaults.maxHours,...data};
  need(record(data)&&Object.keys(data).length===Object.keys(defaults).length&&Object.keys(defaults).every(k=>Object.hasOwn(data,k)));
- need(int(data.groups,1,100)&&int(data.groupsEveryFloors,1,100000)&&int(data.mobsPerGroup,1,3));
+ need(int(data.maxHours,1,24)&&int(data.groups,1,100)&&int(data.groupsEveryFloors,1,100000)&&int(data.mobsPerGroup,1,3));
  for(const stats of [data.mob,data.boss])need(record(stats)&&Object.keys(stats).length===combatKeys.length&&combatKeys.every(k=>num(stats[k],k==='hp'?1:0,1e12)));
  need(num(data.floorGrowthPct,0,100)&&num(data.groupGrowthPct,0,100)&&num(data.bossHealPct,0,100)&&int(data.bossHealSeconds,1,3600)&&num(data.bossHiddenDropBonusPct,0,10000));
  need(int(data.resetZeni,0,1000000000)&&num(data.zenkaiPerLevel,0,1000));

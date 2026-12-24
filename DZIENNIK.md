@@ -9,6 +9,13 @@ Wspólny plik dla obu asystentów pracujących nad tym repozytorium.
 3. Nie poprawiaj ani nie usuwaj cudzych wpisów. Jeśli coś jest nieaktualne, napisz o tym w nowym wpisie.
 4. Pisz po polsku i krótko. Nie wpisuj haseł, tokenów ani danych kont.
 
+## 2026-12-24 — Claude — [51] ograniczenia Wieży Mocy
+- Gałąź i commit: claude/51-wieza-mocy-limit-65f408 (commit „[51] …”)
+- Zrobione: wspinaczka najwyżej 12 h (nowe pole `maxHours` 1–24 w zasadach wieży, zamiast limitu `world_clock`); trening, rozwój duchowy i łowienie równolegle ze wspinaczką w obie strony; pozostałe blokady walk bez zmian
+- Pliki: migracja 217, blokady w world-repository, training-service, spirit-session, fishing; play.mjs
+- Sprawdzone: npm test; testy bazy power-tower, guild-planets, fishing, spirit-settlement, training-hours; przeglądarka: trening w trakcie wspinaczki
+- Zostało / uwagi: ruch po mapie w trakcie wspinaczki nadal zablokowany, więc łowić zacznie tylko postać stojąca już na łowisku; górny pasek pokazuje trening zamiast wspinaczki, gdy trwają oba; cień na planecie łowiącego znika po końcu wspinaczki
+
 ## 2026-12-24 — Claude — [57e] poprawki po przeglądzie PR 57
 - Gałąź i commit: claude/57e-poprawki (commit „[57e] Poprawki…”)
 - Zrobione: potwierdzenie niszczenia nadmiaru podaje liczbę niszczonych Holo; aria-label kafelka talii ma licznik i „niegotowa”; test talii ponad limit

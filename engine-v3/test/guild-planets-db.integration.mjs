@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
 import pg from 'pg';
 import {AuthService} from '../src/auth/service.mjs';
 import {CharacterService} from '../src/character/service.mjs';
@@ -127,5 +128,13 @@ test('a training member moves without stopping, a fighting one sends a shadow th
   await act({action:'recall'});
   await fight();await send();await during(()=>act({action:'recall'}));
   assert.equal(await map(fighter),'laguna');assert.equal(await presence(),undefined);
+  // [51] Łowiący, który się wspina, idzie jako cień; koniec wspinaczki w trakcie łowienia usuwa cień, więc następna walka go nie przenosi.
+  await pool.query("INSERT INTO active_world_battles(character_id,revision_id,encounter_id,state) VALUES($1,$2,'power-tower:climb','{}')",[fighter.hero.id,revisionId]);
+  await pool.query("INSERT INTO fishing_sessions(character_id,rod_id,starts_at,ends_at,setup,state) VALUES($1,$2,now(),now()+interval '1 hour','{}','{}')",[fighter.hero.id,randomUUID()]);
+  await send();assert.equal(await presence(),true);
+  await finish();
+  assert.equal(await presence(),undefined);assert.equal(await map(fighter),'laguna');
+  await pool.query('DELETE FROM fishing_sessions WHERE character_id=$1',[fighter.hero.id]);
+  await fight();await finish();assert.equal(await map(fighter),'laguna');
  }finally{await pool.end();}
 });

@@ -136,7 +136,7 @@ Przedmiot PvP z pokonanego World Bossa, zakładany na jedno miejsce „Esencja�
 ## Wieża Mocy
 
 **Wieża Mocy**:
-Nieskończona wspinaczka (Aktywności): postać walczy automatycznie, piętro po piętrze, także po wylogowaniu.
+Nieskończona wspinaczka (Aktywności): postać walczy automatycznie, piętro po piętrze, także po wylogowaniu. Jedna wspinaczka trwa do porażki, najwyżej 12 h (edytowalne w kreatorze); w jej trakcie działają trening, rozwój duchowy, łowienie, Pole Bitwy, turniej i podbój planet, ale nie ma walk na mapie (także PvP), w Wysokiej Wieży ani fabularnych.
 _Unikać_: Wysoka Wieża (to osobna, ręczna walka)
 
 **Piętro**:

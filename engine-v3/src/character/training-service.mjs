@@ -101,7 +101,7 @@ export class TrainingService{
     if(!queued.rowCount)throw Error('training_busy');
     return {...running,queued:{attribute,hours}};
    }
-   const busy=await c.query("SELECT 1 FROM training_jobs WHERE character_id=$1 AND status='active' UNION ALL SELECT 1 FROM active_world_battles WHERE character_id=$1 AND status='running'",[id]);
+   const busy=await c.query("SELECT 1 FROM training_jobs WHERE character_id=$1 AND status='active' UNION ALL SELECT 1 FROM active_world_battles WHERE character_id=$1 AND status='running' AND encounter_id<>'power-tower:climb'",[id]);
    if(busy.rowCount||await travelling(c,id))throw Error('training_busy');
    return this.insertJob(c,id,hero.level,attribute,hours);
   });
