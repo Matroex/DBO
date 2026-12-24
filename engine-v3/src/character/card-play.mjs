@@ -45,7 +45,9 @@ async function startGame(c,rules,players,ranked,now){
  const used=new Set(players.flatMap(p=>Object.keys(p.deck)));
  // Karta „dwa z efektów…” czyta opis karty źródłowej, więc źródło jedzie z partią.
  const defs=Object.fromEntries(rules.cards.filter(card=>used.has(card.id)||card.text.includes('wybierz jedno: ')).map(card=>[card.id,card]));
- const state=createGame({players:players.map(p=>({id:p.id,name:p.name,deck:Object.entries(p.deck).flatMap(([id,n])=>Array(n).fill(id))})),defs,rnd,now:now.getTime()});
+ // Holo tylko dla wyglądu stołu [57g]: karta jest Holo, gdy gracz ma choć jedną taką sztukę.
+ const {rows:holo}=await c.query('SELECT character_id,card_id FROM character_cards WHERE character_id=ANY($1::uuid[]) AND holo>0',[players.map(p=>p.id)]);
+ const state=createGame({players:players.map(p=>({id:p.id,name:p.name,holo:holo.filter(r=>r.character_id===p.id).map(r=>r.card_id),deck:Object.entries(p.deck).flatMap(([id,n])=>Array(n).fill(id))})),defs,rnd,now:now.getTime()});
  await c.query('INSERT INTO card_games(id,a_id,b_id,ranked,state,a_seen,b_seen,next_at,started_at) VALUES($1,$2,$3,$4,$5::jsonb,$6,$6,$7,$6)',
   [randomUUID(),players[0].id,players[1].id,ranked,JSON.stringify(state),now,nextAt(state,[now])]);
  const ids=players.map(p=>p.id);

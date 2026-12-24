@@ -9,6 +9,13 @@ Wspólny plik dla obu asystentów pracujących nad tym repozytorium.
 3. Nie poprawiaj ani nie usuwaj cudzych wpisów. Jeśli coś jest nieaktualne, napisz o tym w nowym wpisie.
 4. Pisz po polsku i krótko. Nie wpisuj haseł, tokenów ani danych kont.
 
+## 2026-12-24 — Claude — [57g] ilustracje kart i efekt Holo
+- Gałąź i commit: claude/57g-karty-ilustracje-holo-cfb624 (commit „[57g] …”)
+- Zrobione: ilustracje z folderu poza gitem (`engine-v3/tools/card-art.py` → `assets/cards/`), Super Rare warstwami, nowy wygląd Holo (tęcza, iskry, żywe kolory, reakcja na wskaźnik); na stole Holo widać wg posiadacza karty (serwer)
+- Kolejne grafiki: `python engine-v3/tools/card-art.py <folder z PNG i LISTA.md>`, potem na serwer skopiować `assets/cards/`
+- Sprawdzone: npm test, test bazy card-play; przeglądarka: komputer i 375×812 (album, powiększenie, edytor talii, stół, ograniczony ruch)
+- Zostało / uwagi: wygląd Holo czeka na akceptację użytkownika; płynność nie sprawdzona na prawdziwym telefonie; test `cards-db` bywa niestabilny (losowania); ramki PNG z docs/karty nadal nieużyte
+
 ## 2026-12-24 — Claude — [51] ograniczenia Wieży Mocy
 - Gałąź i commit: claude/51-wieza-mocy-limit-65f408 (commit „[51] …”)
 - Zrobione: wspinaczka najwyżej 12 h (nowe pole `maxHours` 1–24 w zasadach wieży, zamiast limitu `world_clock`); trening, rozwój duchowy i łowienie równolegle ze wspinaczką w obie strony; pozostałe blokady walk bez zmian

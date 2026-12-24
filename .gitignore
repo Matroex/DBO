@@ -5,3 +5,5 @@
 # Stan narzędzi agentów
 .claude-flow/
 .swarm/
+# Ilustracje kart dostarcza tools/card-art.py, nie git [57g]
+/assets/cards/

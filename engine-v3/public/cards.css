@@ -51,9 +51,36 @@ button.dbo-card:is(:hover,:focus-visible){box-shadow:0 0 0 3px #ffd085}
 .is-evo .dbo-card-foot{justify-content:space-between;align-items:flex-end}
 .is-evo .dbo-card-power{font:800 1.5em Georgia,serif;color:#ffe0a3}
 .dbo-card.is-locked{filter:grayscale(1);opacity:.45}
-.dbo-card.is-holo::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 30%,#8ff2ff55 45%,#ff9bf255 55%,transparent 70%);mix-blend-mode:screen;background-size:300% 100%;animation:dbo-holo 3s linear infinite}
-@keyframes dbo-holo{from{background-position:100% 0}to{background-position:-50% 0}}
-@media(prefers-reduced-motion:reduce){.dbo-card.is-holo::after{animation:none}}
+/* Warstwy Super Rare [57g]: tło w oknie, postać wychodzi poza nie, napisy na wierzchu. */
+.dbo-card-art{position:relative}
+.dbo-card-art img{border-radius:inherit}
+.dbo-card-art.is-layered{overflow:visible;flex:0 1 auto;width:100%;margin:auto 0}
+.dbo-card-art.is-layered>img:first-child{position:absolute;inset:0}
+.dbo-card-art img.dbo-card-figure{position:absolute;max-width:none;object-fit:contain;border-radius:0;z-index:1;pointer-events:none}
+.dbo-card :is(.dbo-card-name,.dbo-card-evo,.dbo-card-text,.dbo-card-foot){position:relative;z-index:4;text-shadow:0 1px 2px #000,0 0 4px #000}
+.dbo-card-cost{z-index:4}
+/* Holo [57g]: żywe kolory, tęczowy połysk i iskry. Ruch tylko przez transform i opacity, żeby album nie przycinał na telefonie. */
+.dbo-card.is-holo{isolation:isolate;box-shadow:0 0 0 1px #fff,0 0 9px 2px #7fe9ff,0 0 16px 3px #ff7ae6aa}
+.is-holo .dbo-card-art img{filter:saturate(1.85) contrast(1.25) brightness(.98)}
+.is-holo .dbo-card-placeholder{color:#fff;text-shadow:0 0 8px #7fe9ff,0 0 16px #ff7ae6}
+.dbo-card.is-holo::after{content:'';position:absolute;z-index:3;top:0;bottom:0;left:-100%;width:300%;pointer-events:none;mix-blend-mode:screen;
+ background:linear-gradient(115deg,transparent 36%,#ff3d8166 42%,#ffd93d66 46%,#eaffff99 50%,#3dffb066 54%,#3d9bff66 58%,#c24dff66 62%,transparent 68%),repeating-linear-gradient(115deg,#ff3d8124 0,#ffd93d24 4%,#3dffb024 8%,#3d9bff24 12%,#c24dff24 16%,#ff3d8124 20%);
+ animation:dbo-holo 3.2s ease-in-out infinite alternate}
+@keyframes dbo-holo{from{transform:translateX(-24%)}to{transform:translateX(24%)}}
+.dbo-card.is-holo::before{content:'';position:absolute;z-index:3;inset:0;pointer-events:none;mix-blend-mode:screen;
+ background:radial-gradient(ellipse 1px 8px at 18% 22%,#fff,transparent),radial-gradient(ellipse 8px 1px at 18% 22%,#fff,transparent),
+ radial-gradient(ellipse 1px 6px at 82% 40%,#fff,transparent),radial-gradient(ellipse 6px 1px at 82% 40%,#fff,transparent),
+ radial-gradient(ellipse 1px 9px at 30% 68%,#fff,transparent),radial-gradient(ellipse 9px 1px at 30% 68%,#fff,transparent),
+ radial-gradient(ellipse 1px 5px at 70% 85%,#fff,transparent),radial-gradient(ellipse 5px 1px at 70% 85%,#fff,transparent),
+ radial-gradient(circle 2px at 62% 16%,#fff,transparent),radial-gradient(circle 2px at 12% 50%,#fff,transparent),radial-gradient(circle 1.5px at 50% 44%,#fff,transparent),radial-gradient(circle 1.5px at 90% 70%,#fff,transparent);
+ animation:dbo-spark 1.6s ease-in-out infinite alternate}
+@keyframes dbo-spark{from{opacity:.25;transform:scale(1)}to{opacity:1;transform:scale(1.06)}}
+.dbo-card-glare{position:absolute;z-index:3;left:-100%;top:-100%;width:200%;height:200%;pointer-events:none;mix-blend-mode:screen;opacity:0;
+ background:radial-gradient(circle closest-side,#ffffffcc,#8ff2ff77 14%,#ff9bf244 24%,transparent 40%);
+ transform:translate(calc(var(--mx,.5)*50%),calc(var(--my,.5)*50%))}
+.dbo-card.is-pointed .dbo-card-glare{opacity:1}
+.dbo-card.is-holo.is-pointed::after{animation:none;transform:translateX(calc((var(--mx,.5) - .5)*60%))}
+@media(prefers-reduced-motion:reduce){.dbo-card.is-holo::after,.dbo-card.is-holo::before{animation:none}.dbo-card.is-holo::after{opacity:.6}.dbo-card.is-holo::before{opacity:.85}.dbo-card-glare{display:none}.dbo-card.is-holo.is-pointed::after{transform:none}}
 .card-dialog{max-height:calc(100vh - 32px);overflow:auto}
 .card-dialog-view{width:min(300px,100%);margin:0 auto}
 .card-dialog-view .dbo-card{max-width:300px;font-size:15px}

@@ -531,3 +531,13 @@ test('every card of the local list compiles and random games with them finish',{
  }
  assert.ok(played.size>list.length*0.9,'only '+played.size+' cards were played');
 });
+
+test('a Holo copy looks Holo only for the player who owns it',()=>{
+ const ids=['a','b'],defs=Object.fromEntries(ids.map(id=>[id,{id,name:id,kind:'warrior',color:'red',cost:1,power:1000,rarity:'common',text:''}]));
+ const deck=Array.from({length:40},(_,i)=>ids[i%2]);
+ const state=createGame({players:[{id:'1',name:'A',deck,holo:ids},{id:'2',name:'B',deck}],defs,rnd:()=>0,now:0});
+ const shown=view(state,0);
+ assert.ok(shown.me.hand.every(entry=>shown.cards[entry.card].holo===true));
+ const other=view(state,1);
+ assert.ok(other.me.hand.every(entry=>!other.cards[entry.card].holo));
+});
