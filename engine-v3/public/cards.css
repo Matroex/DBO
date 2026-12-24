@@ -79,46 +79,42 @@ button.dbo-card:is(:hover,:focus-visible){box-shadow:0 0 0 3px #ffd085}
 @container (max-width:200px){.dbo-card .dbo-card-text{display:none}}
 .card-abilities{list-style:none;margin:10px 0 0;padding:0;text-align:left;line-height:1.45}.card-abilities li{padding-left:1.3em;text-indent:-1.3em}.card-abilities i{opacity:.8}
 .dbo-card.is-locked{filter:grayscale(1);opacity:.45}
-/* Holo [57g]: ramka pryzmatyczna, jej czarne części pryzmatyczne w ciemnym odcieniu, ilustracja żywsza z ruchomą folią.
-   Kolor karty zostaje na pasku typu i kółku many. Ruch tylko przez transform, żeby album nie przycinał na telefonie. */
-.dbo-card{--prism:repeating-linear-gradient(115deg,#ff2f6d 0,#ffb01f 5%,#d8ff2f 10%,#1fff9d 15%,#1fc8ff 20%,#7d4dff 25%,#ff3fd8 30%,#ff2f6d 35%);
- --prism-dark:repeating-linear-gradient(115deg,#5c0b2a 0,#553a00 5%,#38530a 10%,#005238 15%,#004264 20%,#2b1470 25%,#570f52 30%,#5c0b2a 35%)}
-.dbo-card.is-holo{isolation:isolate;box-shadow:0 0 0 1px #eafcff,0 0 6px 2px #7fe3ffaa,0 0 14px 4px #c58cff77}
-/* Dwie warstwy nad ramką, pod ilustracją i napisami: „color” przebarwia kolorowe pole na tęczę,
-   „screen” rozświetla czerń tylko do ciemnej tęczy, więc obie części ramki widać osobno. */
-.dbo-card.is-holo::before,.dbo-card.is-holo::after{content:'';position:absolute;top:0;bottom:0;left:-100%;width:300%;z-index:-1;pointer-events:none;animation:dbo-holo 3.6s ease-in-out infinite alternate}
-.dbo-card.is-holo::before{background:var(--prism);mix-blend-mode:color}
-.dbo-card.is-holo::after{background:var(--prism-dark);mix-blend-mode:screen}
-/* Pasek typu i kółko many pokazane jeszcze raz z ramki, w kolorze karty. */
-.dbo-card>.dbo-card-keep{position:absolute;inset:0;display:block;pointer-events:none;background:var(--frame,none) center/100% 100%;
- clip-path:polygon(var(--band-left) var(--band-top),var(--band-end) var(--band-top),var(--band-end) calc(var(--band-top) + 2.8%),var(--band-left) calc(var(--band-top) + 2.8%),var(--band-left) var(--band-top),
-  calc(var(--mana-x) - 2.7%) calc(var(--mana-y) - 5%),calc(var(--mana-x) + 2.7%) calc(var(--mana-y) - 5%),calc(var(--mana-x) + 6.6%) calc(var(--mana-y) - 2%),calc(var(--mana-x) + 6.6%) calc(var(--mana-y) + 2%),
-  calc(var(--mana-x) + 2.7%) calc(var(--mana-y) + 5%),calc(var(--mana-x) - 2.7%) calc(var(--mana-y) + 5%),calc(var(--mana-x) - 6.6%) calc(var(--mana-y) + 2%),calc(var(--mana-x) - 6.6%) calc(var(--mana-y) - 2%),calc(var(--mana-x) - 2.7%) calc(var(--mana-y) - 5%),var(--band-left) var(--band-top))}
-.is-holo :is(.dbo-card-art img,img.dbo-card-figure){filter:saturate(1.6) contrast(1.1) brightness(1.06)}
-.dbo-card.is-holo img.dbo-card-figure{z-index:3}
-.is-holo .dbo-card-art{box-shadow:0 0 0 .8cqw #eafcff}
-.is-holo .dbo-card-placeholder{color:#fff;text-shadow:0 0 8px #7fe3ff}
-/* Folia na ilustracji: ukośne pasma tęczy i iskry. */
-.dbo-card>.dbo-card-spark{left:14.6%;top:14.1%;width:80.7%;height:48.7%;display:block;overflow:hidden;z-index:2;pointer-events:none;mix-blend-mode:overlay}
+/* Holo [57g]: ramkę (ciemny metaliczny błękit-fiolet i jasny pryzmat) składa tools/card-art.py jako ramka-*-holo.webp.
+   Tu zostaje żywsza grafika z połyskiem. Ruch tylko przez transform, żeby album nie przycinał na telefonie. */
+.dbo-card-yellow.is-holo{--frame:url(/engine-art/cards/ramka-zolta-holo.webp)}.dbo-card-yellow.is-holo.is-evo{--frame:url(/engine-art/cards/ramka-ewolucja-zolta-holo.webp)}
+.dbo-card-blue.is-holo{--frame:url(/engine-art/cards/ramka-niebieska-holo.webp)}.dbo-card-blue.is-holo.is-evo{--frame:url(/engine-art/cards/ramka-ewolucja-niebieska-holo.webp)}
+.dbo-card-black.is-holo{--frame:url(/engine-art/cards/ramka-czarna-holo.webp)}.dbo-card-black.is-holo.is-evo{--frame:url(/engine-art/cards/ramka-ewolucja-czarna-holo.webp)}
+.dbo-card-green.is-holo{--frame:url(/engine-art/cards/ramka-zielona-holo.webp)}.dbo-card-green.is-holo.is-evo{--frame:url(/engine-art/cards/ramka-ewolucja-zielona-holo.webp)}
+.dbo-card-red.is-holo{--frame:url(/engine-art/cards/ramka-czerwona-holo.webp)}.dbo-card-red.is-holo.is-evo{--frame:url(/engine-art/cards/ramka-ewolucja-czerwona-holo.webp)}
+.dbo-card.is-holo{--edge:#1c2256;isolation:isolate;box-shadow:0 0 0 1px #8fa4ef,0 0 9px 2px #7d8cf088}
+.dbo-card.is-holo .dbo-card-type{color:#eef2ff;text-shadow:0 1px 1px #05071c}
+.dbo-card.is-holo .dbo-card-mana{--digit:#fff;--digit-line:#05071c;--digit-shade:#05071c}
+/* Kontrast i nasycenie pogłębiają cienie bez obracania barw. */
+.is-holo :is(.dbo-card-art img,img.dbo-card-figure){filter:saturate(1.22) contrast(1.2) brightness(.98)}
+.is-holo .dbo-card-art{box-shadow:0 0 0 .8cqw #6f84d8}
+.is-holo .dbo-card-placeholder{color:#fff;text-shadow:0 0 8px #8fa4ef}
+/* Połysk na całej grafice: stałe odbicie, przesuwający się błysk i iskry, sama biel. */
+.dbo-card>.dbo-card-spark{left:14.6%;top:14.1%;width:80.7%;height:48.7%;display:block;overflow:hidden;z-index:2;pointer-events:none;
+ background:linear-gradient(160deg,#ffffff4d,#ffffff14 24%,#0000 40%,#0000 80%,#ffffff1f)}
 .dbo-card.is-evo>.dbo-card-spark{left:15.4%;top:14.9%;width:77.7%;height:46.9%}
 .dbo-card-spark::before{content:'';position:absolute;top:0;bottom:0;left:-100%;width:300%;
- background:linear-gradient(115deg,#0000 44%,#ffffffd0 50%,#0000 56%),var(--prism);opacity:.45;animation:dbo-holo 2.6s ease-in-out infinite alternate}
+ background:linear-gradient(115deg,#0000 41%,#ffffff24 45%,#0000 47%,#0000 48.5%,#ffffff80 50%,#0000 53%);animation:dbo-holo 2.8s ease-in-out infinite alternate}
 .dbo-card-spark::after{content:'';position:absolute;inset:0;animation:dbo-spark 1.6s ease-in-out infinite alternate;
  background:radial-gradient(ellipse 1px 8px at 18% 22%,#fff,transparent),radial-gradient(ellipse 8px 1px at 18% 22%,#fff,transparent),
  radial-gradient(ellipse 1px 6px at 82% 40%,#fff,transparent),radial-gradient(ellipse 6px 1px at 82% 40%,#fff,transparent),
  radial-gradient(ellipse 1px 9px at 30% 78%,#fff,transparent),radial-gradient(ellipse 9px 1px at 30% 78%,#fff,transparent),
  radial-gradient(circle 2px at 62% 16%,#fff,transparent),radial-gradient(circle 1.5px at 68% 72%,#fff,transparent)}
 /* Poza ekranem i na małych kartach (album na telefonie) nic się nie rusza: z ruchem 40 kart gubiło klatki. */
-.dbo-card.is-away::before,.dbo-card.is-away::after,.is-away>.dbo-card-spark::before,.is-away>.dbo-card-spark::after{animation:none}
-@container (max-width:150px){.dbo-card.is-holo::before,.dbo-card.is-holo::after,.dbo-card-spark::before,.dbo-card-spark::after{animation:none}}
-@keyframes dbo-holo{from{transform:translateX(-12%)}to{transform:translateX(12%)}}
+.is-away>.dbo-card-spark::before,.is-away>.dbo-card-spark::after{animation:none}
+@container (max-width:150px){.dbo-card-spark::before,.dbo-card-spark::after{animation:none}}
+@keyframes dbo-holo{from{transform:translateX(-22%)}to{transform:translateX(22%)}}
 @keyframes dbo-spark{from{opacity:.25}to{opacity:1}}
 .dbo-card-glare{position:absolute;z-index:3;left:-100%;top:-100%;width:200%;height:200%;pointer-events:none;mix-blend-mode:screen;opacity:0;
  background:radial-gradient(circle closest-side,#ffffffb0,#ffe9a066 16%,transparent 38%);
  transform:translate(calc(var(--mx,.5)*50%),calc(var(--my,.5)*50%))}
 .dbo-card.is-pointed .dbo-card-glare{opacity:1}
-.dbo-card.is-pointed::before,.dbo-card.is-pointed::after,.dbo-card.is-pointed>.dbo-card-spark::before{animation:none;transform:translateX(calc((var(--mx,.5) - .5)*24%))}
-@media(prefers-reduced-motion:reduce){.dbo-card.is-holo::before,.dbo-card.is-holo::after,.dbo-card.is-holo>.dbo-card-spark::before,.dbo-card.is-holo>.dbo-card-spark::after{animation:none;transform:none}.dbo-card-glare{display:none}}
+.dbo-card.is-pointed>.dbo-card-spark::before{animation:none;transform:translateX(calc((var(--mx,.5) - .5)*44%))}
+@media(prefers-reduced-motion:reduce){.dbo-card.is-holo>.dbo-card-spark::before,.dbo-card.is-holo>.dbo-card-spark::after{animation:none;transform:none}.dbo-card-glare{display:none}}
 .card-dialog{max-height:calc(100vh - 32px);overflow:auto}
 .card-dialog-view{width:min(300px,100%);margin:0 auto}
 .card-dialog-view .dbo-card{max-width:300px}

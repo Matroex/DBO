@@ -135,7 +135,7 @@ export function cardTile(card,{holo=card.holo===true,locked=false,onClick}={}){
   // Liczba many jak w Duel Masters: każda karta daje jedną.
   description,numeral('dbo-card-mana','1'),numeral('dbo-card-power',card.kind==='spell'?'':String(card.power??'')),
   el('span','dbo-card-rarity',raritySigns[card.rarity]));
- if(holo){tile.prepend(el('span','dbo-card-keep'));tile.append(el('span','dbo-card-spark'),el('span','dbo-card-glare'));follow(tile);whileVisible(tile);}
+ if(holo){tile.append(el('span','dbo-card-spark'),el('span','dbo-card-glare'));follow(tile);whileVisible(tile);}
  tile.title=card.name+' · '+rarityNames[card.rarity]+(holo?' · Holo':'')+(locked?' · jeszcze niezdobyta':'');
  return tile;
 }
