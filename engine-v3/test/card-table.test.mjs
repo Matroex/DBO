@@ -11,7 +11,7 @@ const stubs={
 registerHooks({resolve:(specifier,context,next)=>specifier in stubs?{url:'data:text/javascript,'+encodeURIComponent(stubs[specifier]),shortCircuit:true}:next(specifier,context)});
 
 class Fake{
- constructor(){this.className='';this.children=[];this.dataset={};this.style={};this.hidden=false;this.scrollLeft=0;this.classList={add(){},remove(){}};}
+ constructor(){this.className='';this.children=[];this.dataset={};this.style={};this.hidden=false;this.scrollLeft=0;this.classList={add(){},remove(){},toggle(){}};}
  append(...nodes){this.children.push(...nodes);}
  replaceChildren(...nodes){this.children=nodes;}
  setAttribute(name,value){if(name==='aria-label')this.ariaLabel=value;}
@@ -58,12 +58,10 @@ async function openTable(t,api){
  };
 }
 
-test('own move: the animation is not cancelled by a second redraw and the hand stays scrolled',async t=>{
+test('own move: the animation is not cancelled by a second redraw',async t=>{
  const table=await openTable(t);
- table.play.querySelector('.card-hand').scrollLeft=120;
- table.text('Zakończ turę').onclick();await settle();
+ table.text('Koniec tury').onclick();await settle();
  assert.equal(globalThis.fxCalls.at(-1),'play');
- assert.equal(table.play.querySelector('.card-hand').scrollLeft,120);
 });
 
 test('a poll answered after my move does not bring the old table back',async t=>{
@@ -71,7 +69,7 @@ test('a poll answered after my move does not bring the old table back',async t=>
  let polls=0;
  const table=await openTable(t,{cardGame:()=>++polls===1?Promise.resolve(state(1)):new Promise(resolve=>{late=resolve;})});
  t.mock.timers.tick(1500);await settle();
- table.text('Zakończ turę').onclick();await settle();
+ table.text('Koniec tury').onclick();await settle();
  late(state(1));await settle();
  assert.ok(table.text('Tura przeciwnika'));
 });
@@ -154,4 +152,35 @@ test('a folded window still shows whose turn it is and the time left',async t=>{
  const panel=table.play.children[0];
  assert.ok(panel.all().some(n=>n.children.includes('Twoja tura')));
  assert.equal(panel.querySelector('.card-clock').textContent,'1 s');
+});
+
+const action=table=>table.play.all().find(n=>n.className.startsWith('card-action'));
+const open=(t,change)=>{const view=state(1);change(view.game);return openTable(t,{cardGame:async()=>view});};
+
+test('the round button ends the turn, dimmed while a move is left and glowing when none is',async t=>{
+ const busy=await openTable(t);
+ assert.deepEqual([action(busy).children[0],action(busy).className,action(busy).disabled],['Koniec tury','card-action is-idle',false]);
+});
+test('the round button glows when there is nothing else to do',async t=>{
+ const table=await open(t,game=>{game.moves.charge=[];});
+ assert.equal(action(table).className,'card-action is-done');
+ action(table).onclick();await settle();
+ assert.deepEqual(table.sent.map(input=>input.move),[{type:'end'}]);
+});
+for(const [kind,label] of [['block','Nie blokuj'],['use','Nie używaj']])test('the round button declines a '+kind+' choice with „'+label+'”',async t=>{
+ const table=await open(t,game=>{game.myTurn=false;game.choice={kind,title:'?',min:0,max:1,items:[{id:1,card:'k'}]};});
+ assert.equal(action(table).children[0],label);
+ action(table).onclick();await settle();
+ assert.deepEqual(table.sent.map(input=>input.move),[{type:'pick',ids:[]}]);
+});
+
+test('a finger sliding sideways pulls out the next card, and dragging it up plays that one',async t=>{
+ const table=await openTable(t);
+ const second=table.card(2);
+ second.getBoundingClientRect=()=>({x:60,y:0,width:60,height:80});
+ table.card(1).onpointerdown({button:0,pointerId:1,pointerType:'touch',clientX:10,clientY:200});
+ table.emit('pointermove',{pointerId:1,clientX:70,clientY:195});
+ table.emit('pointermove',{pointerId:1,clientX:70,clientY:100});
+ table.emit('pointerup',{pointerId:1});
+ assert.deepEqual(table.sent.map(input=>input.move),[{type:'charge',card:2}]);
 });

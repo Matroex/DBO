@@ -603,3 +603,13 @@ test('events carry the moves as data and never show the opponent a hidden card',
  assert.equal(view(g.state,1).events.find(e=>e.type==='shield').card,'blank');
  assert.equal(view(g.state,0).events.find(e=>e.type==='attack').target,'player');
 });
+
+test('a fresh warrior is marked asleep unless it can attack at once, and choices say what they confirm',()=>{
+ const g=board([warrior('plain'),warrior('fast',{keywords:['SA']}),warrior('wall',{keywords:['B']})],
+  {hand:['plain','fast'],mana:Array(6).fill('mana')},{field:['wall']});
+ g.play('plain');g.play('fast');
+ assert.deepEqual(view(g.state,0).me.field.map(c=>c.asleep),[true,false]);
+ assert.deepEqual(view(g.state,0).opponent.field.map(c=>c.asleep),[false]);
+ g.attack('fast');
+ assert.equal(view(g.state,1).choice.kind,'block');
+});

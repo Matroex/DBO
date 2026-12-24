@@ -23,9 +23,11 @@ export function createCardFx(){
   removeEventListener('pointerdown',skip,true);
  }
  // Położenia i wygląd kart sprzed przerysowania: stąd startują ruchy.
+ // W ręce pudełkiem karty jest tylko jej widoczny pasek, więc ruch liczymy od samej karty.
+ const box=node=>(node.closest('.card-hand')?node.firstElementChild:node).getBoundingClientRect();
  function snapshot(root){
   const cards=new Map(),zones=new Map();
-  for(const node of root.querySelectorAll('[data-u]'))cards.set(node.dataset.u,{rect:node.getBoundingClientRect(),node:node.cloneNode(true)});
+  for(const node of root.querySelectorAll('[data-u]'))cards.set(node.dataset.u,{rect:box(node),node:node.cloneNode(true)});
   for(const node of root.querySelectorAll('[data-zone]'))zones.set(node.dataset.zone,node.getBoundingClientRect());
   return {cards,zones};
  }
@@ -82,7 +84,7 @@ export function createCardFx(){
     for(const who of ['me','opp']){
      const deck=spot(zone(who+':deck'));
      root.querySelectorAll('[data-zone="'+who+':shields"] .card-piece, [data-zone="'+who+':hand"] .card-piece').forEach((target,i)=>{
-      const rect=target.getBoundingClientRect();hide(target);moves.push(fly(face({}),deck,rect,{ms:300,delay:i*60,target}));
+      const rect=box(target);hide(target);moves.push(fly(face({}),deck,rect,{ms:300,delay:i*60,target}));
      });
     }
     await Promise.all(moves);
@@ -94,7 +96,7 @@ export function createCardFx(){
    },
    async draw(event){
     const target=find(event.u);
-    await fly(face(event),spot(zone(side(event)+':deck')),target?.getBoundingClientRect()??spot(zone(side(event)+':hand')),{target,ms:300});
+    await fly(face(event),spot(zone(side(event)+':deck')),(target&&box(target))??spot(zone(side(event)+':hand')),{target,ms:300});
    },
    async charge(event){
     const target=find(event.u);
@@ -104,6 +106,13 @@ export function createCardFx(){
     const target=find(event.u),a=from(event.u,side(event)+':hand');
     if(!target||!a){reveal(target);return;}
     const b=target.getBoundingClientRect();
+    // Kto jeszcze nie może atakować, „upada” na pole: zawisa wysoko, spada z rozpędu i rozpłaszcza się [57h].
+    if([...next.me.field,...next.opponent.field].find(c=>c.u===event.u)?.asleep){
+     const over=(grow,x,y,w=grow,h=grow)=>move(a,new DOMRect(b.x-b.width*(w-1)/2+x,b.y+y,b.width*w,b.height*h));
+     await fly(face(event),a,b,{target,ms:800,via:[{transform:over(1.7,0,-b.height*.9)+' rotate(-10deg)',offset:.45,easing:'cubic-bezier(.6,0,1,.6)'},{transform:over(1,0,b.height*.2,1.25,.8),offset:.82}]});
+     await animate(target,[{transform:'translateY(0)'},{transform:'translateY(-7px)'},{transform:'translateY(0)'}],{duration:220*speed,fill:'none'});
+     return;
+    }
     // „Rzut”: karta leci nad pole powiększona i opada.
     await fly(face(event),a,b,{target,ms:500,via:[{transform:'translate('+(b.x-a.x)+'px,'+(b.y-a.y-24)+'px) scale(1.35)',offset:.7}]});
     await flash(target,'#ffffffaa',250);
