@@ -28,6 +28,12 @@ Wzór wpisu:
 - Sprawdzone: npm test; porównanie na 100 powtórzeniach, poziomy 500 i 100, tylko walki graczy.
 - Zostało: decyzja właściciela; słaby build KI i rasy to osobne sprawy.
 
+## 2026-12-24 — Claude — [46c] Nowy unik z szybkości
+- Gałąź i commit: claude/46c-unik
+- Zrobione: tabela przewagi szybkości (100%→50 … 500%+→90) w PvP i PvM, progi w kreatorze (Parametry gry, walka), migracja 213.
+- Sprawdzone: npm test; test bazy race-techniques-db (z migracją 213). Kreatora nie klikałem w przeglądarce.
+- Zostało: przeliczenie symulatora [46a]; jeśli PR z migracją 211/212 wejdzie po tym, trzeba mu podnieść numer.
+
 ## 2026-12-24 — Claude — [46a] Scalenie i dwa zdania w raporcie
 - Gałąź i commit: claude/46a-remisy (PR 45)
 - Zrobione: scalony Enginev3, doprecyzowany zakres nowych zasad i walki z potworami.
@@ -61,6 +67,7 @@ Wzór wpisu:
 - Zrobione: tabela przewagi szybkości (100%→50 … 500%+→90) w PvP i PvM, progi w kreatorze (Parametry gry, walka), migracja 213.
 - Sprawdzone: npm test; test bazy race-techniques-db (z migracją 213). Kreatora nie klikałem w przeglądarce.
 - Zostało: przeliczenie symulatora [46a]; jeśli PR z migracją 211/212 wejdzie po tym, trzeba mu podnieść numer.
+
 
 ## 2026-12-24 — Claude — [52a] poprawki po review PR 47
 - Gałąź i commit: claude/52a-wieza-tryb-reczny-660b11 (scalone Enginev3 z PR 46), commit z tym wpisem
