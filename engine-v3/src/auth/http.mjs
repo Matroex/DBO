@@ -21,18 +21,17 @@ export function windowCounter(ms){
 }
 // Zmień po każdej istotnej zmianie public/regulamin.html albo prywatnosc.html.
 const termsVersion='2026-12-08';
-export function authHandler(auth,{clientIp=req=>req.socket.remoteAddress??'unknown',onError=()=>{},registrationOpen=true}={}){
+export function authHandler(auth,{clientIp=req=>req.socket.remoteAddress??'unknown',onError=/** @type {(error:any)=>void} */(()=>{}),registrationOpen=true}={}){
  // Żądania na adres: 10 na minutę. Błędne logowania na login: 10 na 15 minut, z dowolnych adresów.
  // Nowe konta na adres: 10 na godzinę.
  const requests=windowCounter(60000),failures=windowCounter(900000),signups=windowCounter(3600000);
  let inFlight=0,mailing=0;
  // Poczta potrafi czekać 10 s, więc nie trzyma slotu na scrypt: ma własny limit. Pełny limit to błąd wysyłki.
- async function deliver(release,...link){
-  release();
-  if(mailing>=16)throw Error('mail_failed');
-  mailing++;
-  try{return await auth.sendLink(...link);}finally{mailing--;}
- }
+ const reserve=()=>{
+  if(mailing>=16){onError(Error('mail_pool_full'));throw Error('mail_failed');}
+  mailing++;return ()=>{mailing--;};
+ };
+ const deliver=(release,...link)=>{release();return auth.sendLink(...link,reserve);};
  const reply=(status,body)=>({status,body});
  const token=req=>/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
  async function body(req){

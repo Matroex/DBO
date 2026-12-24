@@ -1,6 +1,5 @@
 {
  "src/auth/credentials.mjs": 2,
- "src/auth/http.mjs": 2,
  "src/auth/totp.mjs": 1,
  "src/battle/arena-admission.mjs": 3,
  "src/battle/arena-http.mjs": 1,

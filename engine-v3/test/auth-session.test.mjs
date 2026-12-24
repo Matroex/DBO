@@ -77,15 +77,16 @@ test('mail is off online without a key and logged only locally',async()=>{
 });
 
 test('slow mail frees the scrypt slot and concurrent sends stay capped',async()=>{
- const pending=[];let broken=false,sends=0;
- const auth=Object.assign(new AuthService({},{mailer:true}),{
+ const pending=[],errors=[],sql=[];let broken=false,fresh=false,sends=0;
+ const db={query:async text=>{sql.push(text);return {rowCount:fresh?1:0};}};
+ const auth=Object.assign(new AuthService({query:async()=>({})},{mailer:()=>{sends++;return broken?Promise.reject(Error('brevo')):new Promise(resolve=>pending.push(resolve));}}),{
   register:async login=>({id:login,login}),
   login:async()=>'session',
   authenticate:async()=>({id:1}),
   passwordHashFor:async()=>'hash',
-  sendLink:()=>{sends++;return broken?Promise.reject(Error('mail_failed')):new Promise(resolve=>pending.push(resolve));}
+  locked:async(id,work)=>work(db)
  });
- const handler=authHandler(auth);let n=0;
+ const handler=authHandler(auth,{onError:e=>errors.push(e.message)});let n=0;
  const ip=()=>'10.1.0.'+n++;
  const register=()=>send(handler,'register',{login:'slow'+n,password:'long-enough',acceptTerms:true,email:'a@example.test'},ip());
  const change=()=>handler({method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+'a'.repeat(43)},socket:{remoteAddress:ip()},async *[Symbol.asyncIterator](){yield Buffer.from('{"password":"long-enough","email":"a@example.test"}');}},'/api/v1/auth/email');
@@ -94,23 +95,46 @@ test('slow mail frees the scrypt slot and concurrent sends stay capped',async()=
  assert.equal((await send(handler,'login',{login:'hero',password:'long-enough'},ip())).status,200);
  for(let i=0;i<12;i++){waiting.push(register());await tick();}
  assert.equal(sends,16);
- // Pełna pula poczty działa jak błąd wysyłki: konto zostaje, link nie powstaje.
+ // Pełna pula poczty działa jak błąd wysyłki: konto zostaje, stary link też, nowy nie powstaje.
+ sql.length=0;
  assert.equal((await register()).body.emailSent,false);
  assert.deepEqual(await change(),{status:502,body:{error:'mail_failed'}});
+ assert.deepEqual(errors,['mail_pool_full','mail_failed','mail_pool_full','mail_failed']);
+ assert.equal(sql.filter(text=>!text.startsWith('SELECT')).length,0);
+ // Świeży link nie potrzebuje miejsca w puli.
+ fresh=true;
+ assert.equal((await change()).status,200);
+ fresh=false;
  assert.equal(sends,16);
- pending.splice(0).forEach(resolve=>resolve(true));
+ pending.splice(0).forEach(resolve=>resolve());
  assert.deepEqual((await Promise.all(waiting)).map(r=>r.status),[201,201,200,200,...Array(12).fill(201)]);
- // Nieudana wysyłka też zwalnia miejsce.
+ // Nieudana wysyłka i nieudany zapis linku też zwalniają miejsce.
  broken=true;
  for(let i=0;i<20;i++)assert.equal((await change()).status,502);
  assert.equal(sends,36);
+ const query=db.query;db.query=async text=>{if(text.startsWith('INSERT'))throw Error('db_down');return {rowCount:0};};
+ for(let i=0;i<20;i++)await assert.rejects(change(),/db_down/);
+ db.query=query;broken=false;
+ const last=change();await tick();pending.splice(0).forEach(resolve=>resolve());
+ assert.equal((await last).status,200);
+ assert.equal(sends,37);
 });
 
-test('at most four password hashes run at once',async()=>{
- const pending=[];
- const handler=authHandler({login:()=>new Promise(resolve=>pending.push(resolve))});
+test('at most four password hashes run at once, also after mail was sent',async()=>{
+ const pending=[];let fail=false;
+ const handler=authHandler({
+  mailer:true,
+  register:async login=>({id:1,login}),
+  sendLink:async()=>{if(fail)throw Error('mail_failed');return true;},
+  login:()=>new Promise(resolve=>pending.push(resolve))
+ });
+ for(const [i,failing] of [false,false,false,true,true].entries()){
+  fail=failing;
+  assert.equal((await send(handler,'register',{login:'mail'+i,password:'long-enough',acceptTerms:true,email:'a@example.test'},'10.3.0.'+i)).body.emailSent,!failing);
+ }
  const attempt=i=>send(handler,'login',{login:'hero'+i,password:'long-enough'},'10.2.0.'+i);
- const first=[0,1,2,3].map(attempt);await new Promise(resolve=>setImmediate(resolve));
- assert.deepEqual(await attempt(4),{status:429,body:{error:'rate_limited'},headers:{'Retry-After':'2'}});
- pending.forEach(resolve=>resolve('session'));await Promise.all(first);
+ const first=[0,1,2,3,4,5,6,7].map(attempt);await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(pending.length,4);
+ pending.forEach(resolve=>resolve('session'));
+ assert.deepEqual((await Promise.all(first)).map(r=>r.status).sort(),[200,200,200,200,429,429,429,429]);
 });

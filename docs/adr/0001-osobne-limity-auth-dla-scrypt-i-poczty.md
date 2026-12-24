@@ -7,7 +7,7 @@ Globalny limit 4 operacji auth chroni procesor i pamięć przy scrypt, więc nie
 ## Decyzja
 
 - Slot scrypt jest zwalniany przed wysyłką poczty.
-- Wysyłki, na które czeka żądanie (rejestracja z e-mailem, `/auth/email`), mają własny limit 16 na serwer. Pełny limit działa jak błąd poczty: link nie powstaje.
+- Wysyłki, na które czeka żądanie (rejestracja z e-mailem, `/auth/email`), mają własny limit 16 na serwer. Miejsce w puli zajmuje `sendLink` dopiero, gdy mail ma wyjść (świeży link go nie potrzebuje). Pełny limit działa jak błąd poczty: nowy link nie powstaje, stary zostaje, w logu jest `mail_pool_full`.
 - `/auth/password/forgot` nie korzysta z tej puli. Zajętość wspólnej puli pokazywałaby z zewnątrz, czy adres ma konto.
 
 ## Skutki
