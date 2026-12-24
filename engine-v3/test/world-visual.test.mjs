@@ -75,11 +75,27 @@ test('the tile layer is redrawn only when the map content or its tile art change
  assert.equal(ground(map),1,'the same map fetched again reuses the layer');
  assert.equal(ground({...map,terrain:{version:1,tiles:[0,2]}}),2,'a changed tile');
  assert.equal(ground({...map,terrain:{version:1,tiles:[0,2],visual:{details:0}}}),3,'changed visual settings');
- assert.equal(ground({...map,spawn:{x:48,y:16}}),4,'a moved spawn');
+ // Każdy krok zmienia jedno pole względem poprzedniego, inaczej przerysowanie mogłoby wynikać z czego innego.
+ let current={...map,terrain:{version:1,tiles:[0,2],visual:{details:0}}};
+ for(const [i,[field,value]] of [['spawn',{x:48,y:16}],['width',96],['height',64],['sizeX',3],['sizeY',2]].entries()){
+  current={...current,[field]:value};
+  assert.equal(ground(current),4+i,'changed '+field);
+ }
  ready='b';
- assert.equal(ground({...map,spawn:{x:48,y:16}}),5,'tile art finished loading');
+ assert.equal(ground(current),9,'tile art finished loading');
  const overlay={...map,terrain:null,editorOverlay:{version:1,cells:{0:5}}};
- assert.equal(ground(overlay),6,'a built-in map with painted cells');
- assert.equal(ground(overlay),6);
- assert.equal(ground({...overlay,editorOverlay:{version:1,cells:{1:5}}}),7,'a moved painted cell');
+ assert.equal(ground(overlay),10,'a built-in map with painted cells');
+ assert.equal(ground(overlay),10);
+ assert.equal(ground({...overlay,editorOverlay:{version:1,cells:{1:5}}}),11,'a moved painted cell');
+});
+
+test('the tile layer renderer sees only the map fields that make up the cache key',t=>{
+ const before=globalThis.document;t.after(()=>{globalThis.document=before;});
+ globalThis.document={createElement:()=>({getContext:()=>({save(){},restore(){},beginPath(){},rect(){},clip(){}})})};
+ const seen=[],renderer={readiness:()=>'key-fields',draw:(_,map)=>seen.push(map),drawCell:(_,map)=>seen.push(map),drawWater(){}};
+ const map={id:'m',name:'n',width:64,height:32,sizeX:2,sizeY:1,spawn:{x:16,y:16},scenery:[],unkeyed:1};
+ for(const source of [{...map,terrain:{version:1,tiles:[0,1]}},{...map,editorOverlay:{version:1,cells:{0:5}}}])
+  drawWorldGround({fillRect(){},drawImage(){}},source,()=>null,renderer,0);
+ assert.equal(seen.length,2);
+ for(const view of seen)for(const field of ['id','name','scenery','unkeyed'])assert.equal(field in view,false,field);
 });

@@ -3,19 +3,21 @@ let cachedMap,cachedKey,cachedReady,cachedLayer;
 function tileLayer(map,renderer){
  const ready=renderer.readiness();
  if(cachedMap===map&&cachedReady===ready)return cachedLayer;
- // Każde pobranie świata daje nowy obiekt tej samej mapy, więc porównujemy to, co trafia na warstwę.
- const key=JSON.stringify([map.width,map.height,map.sizeX,map.sizeY,map.spawn,map.terrain,map.editorOverlay]);
+ // Każde pobranie świata daje nowy obiekt tej samej mapy, więc porównujemy treść. Warstwa jest rysowana
+ // tylko z `view`: pole, którego renderer potrzebuje, trzeba dodać tutaj i wtedy samo trafia do klucza.
+ const {width,height,sizeX,sizeY,spawn,terrain,editorOverlay}=map;
+ const view={width,height,sizeX,sizeY,spawn,terrain,editorOverlay},key=JSON.stringify(view);
  cachedMap=map;
  if(cachedKey===key&&cachedReady===ready)return cachedLayer;
  cachedKey=key;cachedReady=ready;cachedLayer=null;
- if(!map.terrain&&!map.editorOverlay)return null;
- const canvas=document.createElement('canvas');canvas.width=map.width;canvas.height=map.height;
+ if(!terrain&&!editorOverlay)return null;
+ const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
  const ctx=canvas.getContext('2d');
- if(map.terrain){if(!renderer.draw(ctx,map))return null;}
+ if(terrain){if(!renderer.draw(ctx,view))return null;}
  else{
-  const cells=map.editorOverlay.cells,overlay={...map,terrain:{version:1,tiles:Array(map.sizeX*map.sizeY).fill(0)}};
+  const cells=editorOverlay.cells,overlay={...view,terrain:{version:1,tiles:Array(sizeX*sizeY).fill(0)}};
   for(const [key,tile] of Object.entries(cells))overlay.terrain.tiles[Number(key)]=tile;
-  for(const key of Object.keys(cells)){const i=Number(key),x=i%map.sizeX,y=Math.floor(i/map.sizeX);ctx.save();ctx.beginPath();ctx.rect(x*32,y*32,32,32);ctx.clip();renderer.drawCell(ctx,overlay,x,y);ctx.restore();}
+  for(const key of Object.keys(cells)){const i=Number(key),x=i%sizeX,y=Math.floor(i/sizeX);ctx.save();ctx.beginPath();ctx.rect(x*32,y*32,32,32);ctx.clip();renderer.drawCell(ctx,overlay,x,y);ctx.restore();}
  }
  cachedLayer=canvas;return canvas;
 }
