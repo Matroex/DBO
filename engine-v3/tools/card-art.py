@@ -16,6 +16,7 @@ from PIL import Image
 WIDTH = 600  # 2x szerokość okna w powiększeniu karty
 CARD_W, CARD_H = 864, 1152  # makieta, w której LISTA.md podaje położenie warstw
 BACKGROUNDS = ('album-ksiega', 'pole-bitwy')
+ITEMS = ('karta-dbo', 'booster-dbo', 'booster-holo-dbo')  # ikony przedmiotów
 HOLO = 'holo-gwiezdny-pyl.webp'
 
 
@@ -63,6 +64,8 @@ def build(source, target, frames=None):
             manifest[card] = {'v': convert(stem) + convert(card + '-postac'), 'figure': figures[card]}
         elif stem == 'rewers':  # rewers zakrytej karty to nie karta, więc bez wpisu w manifeście
             convert(stem)
+        elif stem in ITEMS:
+            save(files[stem], target / (stem + '.webp'), 256)
         else:
             manifest[stem] = {'v': convert(stem)}
     if (source / HOLO).exists():
@@ -83,7 +86,7 @@ def selftest():
     with tempfile.TemporaryDirectory() as tmp:
         source, target = Path(tmp, 'in'), Path(tmp, 'out')
         source.mkdir()
-        for name in ('a', 'b-tlo', 'b-postac', 'c-tlo', 'rewers'):
+        for name in ('a', 'b-tlo', 'b-postac', 'c-tlo', 'rewers', 'booster-dbo'):
             Image.new('RGBA', (1200, 900)).save(source / (name + '.png'))
         (source / 'LISTA.md').write_text('| `b-tlo.png` | Be |\n| Be | 100, 100, 200, 100 | 0, 576, 432, 576 |\n', 'utf-8')
         Image.new('RGBA', (430, 608)).save(source / 'ramka-zolta.png')
@@ -95,6 +98,7 @@ def selftest():
         manifest = build(source, target)
         assert set(manifest) == {'a', 'b'}, manifest
         assert (target / 'rewers.webp').exists()
+        assert Image.open(target / 'booster-dbo.webp').size == (256, 192)
         assert (target / 'holo.webp').read_bytes() == (source / HOLO).read_bytes()
         with Image.open(target / 'holo-klatka.webp') as still:
             assert not getattr(still, 'is_animated', False) and still.convert('RGBA').getpixel((0, 0))[3] == 0
