@@ -22,6 +22,12 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-24 — Claude — [46a] Raport: jak liczy się walka
+- Gałąź: claude/46a-bonusy
+- Zrobione: docs/raporty/2026-12-24-jak-liczy-sie-walka.md (kolejność liczenia ciosu, źródła bonusów, tryby, liczby). Gra bez zmian.
+- Znalezione przy okazji: obrażenia % z gildii nie działają na mapie ani w Wieży.
+- Sprawdzone: npm test.
+
 ## 2026-12-24 — Claude — [46a] Scalenie Enginev3 (PR 49 i 50)
 - Gałąź: claude/46a-bonusy
 - Zrobione: raport opisuje potwory po [55]; liczby walk graczy bez zmian.
