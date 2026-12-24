@@ -1,0 +1,17 @@
+name: Harness gate
+# No path filter: every pull request is checked, also one that touches only js/ or server/.
+on:
+  pull_request:
+    branches: [Enginev3]
+    # edited: a pull request retargeted to Enginev3 is checked without waiting for a push.
+    types: [opened, synchronize, reopened, edited]
+permissions:
+  contents: read
+jobs:
+  harness:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: node engine-v3/tools/harness-gate.mjs "origin/$GITHUB_BASE_REF"

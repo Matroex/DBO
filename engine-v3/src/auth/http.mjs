@@ -21,11 +21,17 @@ export function windowCounter(ms){
 }
 // Zmień po każdej istotnej zmianie public/regulamin.html albo prywatnosc.html.
 const termsVersion='2026-12-08';
-export function authHandler(auth,{clientIp=req=>req.socket.remoteAddress??'unknown',onError=()=>{},registrationOpen=true}={}){
+export function authHandler(auth,{clientIp=req=>req.socket.remoteAddress??'unknown',onError=/** @type {(error:any)=>void} */(()=>{}),registrationOpen=true}={}){
  // Żądania na adres: 10 na minutę. Błędne logowania na login: 10 na 15 minut, z dowolnych adresów.
  // Nowe konta na adres: 10 na godzinę.
  const requests=windowCounter(60000),failures=windowCounter(900000),signups=windowCounter(3600000);
- let inFlight=0;
+ let inFlight=0,mailing=0;
+ // Poczta potrafi czekać 10 s, więc nie trzyma slotu na scrypt: ma własny limit. Pełny limit to błąd wysyłki.
+ const reserve=()=>{
+  if(mailing>=16){onError(Error('mail_pool_full'));throw Error('mail_failed');}
+  mailing++;return ()=>{mailing--;};
+ };
+ const deliver=(release,...link)=>{release();return auth.sendLink(...link,reserve);};
  const reply=(status,body)=>({status,body});
  const token=req=>/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
  async function body(req){
@@ -43,11 +49,11 @@ export function authHandler(auth,{clientIp=req=>req.socket.remoteAddress??'unkno
    if(typeof v.current!=='string'||!validPassword(v.password))return reply(400,{error:'invalid_request'});
    return await auth.changePassword(session.account.id,session.token,v.current,v.password)?reply(200,{status:'ok'}):reply(403,{error:'invalid_credentials'});
   },
-  '/api/v1/auth/email':async(v,req)=>{
+  '/api/v1/auth/email':async(v,req,release)=>{
    const session=await signedIn(req);if(!session)return reply(401,{error:'unauthorized'});
    if(typeof v.password!=='string'||!validEmail(v.email))return reply(400,{error:'invalid_request'});
    if(!auth.mailer)return noMail();
-   try{return await auth.changeEmail(session.account.id,v.password,v.email)?reply(200,{status:'sent'}):reply(403,{error:'invalid_credentials'});}
+   try{return await auth.changeEmail(session.account.id,v.password,v.email,(...link)=>deliver(release,...link))?reply(200,{status:'sent'}):reply(403,{error:'invalid_credentials'});}
    catch(e){if(e.message!=='mail_failed')throw e;onError(e);return reply(502,{error:'mail_failed'});}
   },
   '/api/v1/auth/email/verify':async v=>{
@@ -76,8 +82,9 @@ export function authHandler(auth,{clientIp=req=>req.socket.remoteAddress??'unkno
    let v;try{v=await body(req);}catch{return reply(400,{error:'invalid_request'});}
    if(inFlight>=4)return {...reply(429,{error:'rate_limited'}),headers:{'Retry-After':'2'}};
    inFlight++;
+   let held=true;const release=()=>{if(held){held=false;inFlight--;}};
    try{
-    if(Object.hasOwn(guarded,path))return await guarded[path](v,req);
+    if(Object.hasOwn(guarded,path))return await guarded[path](v,req,release);
     if(typeof v.login!=='string'||typeof v.password!=='string')return reply(400,{error:'invalid_request'});
     if(path.endsWith('/register')){
      if(!registrationOpen)return reply(403,{error:'registration_closed'});
@@ -89,7 +96,7 @@ export function authHandler(auth,{clientIp=req=>req.socket.remoteAddress??'unkno
      signups.add(ip);
      if(email==='')return reply(201,account);
      // Konto już istnieje, więc błąd poczty nie może go cofnąć; adres można dodać później.
-     let emailSent=false;if(auth.mailer)try{emailSent=await auth.sendLink(account.id,email,'verify_email');}catch(e){onError(e);}
+     let emailSent=false;if(auth.mailer)try{emailSent=await deliver(release,account.id,email,'verify_email');}catch(e){onError(e);}
      return reply(201,{...account,emailSent});
     }
     const name=v.login.slice(0,64).toLowerCase();
@@ -103,7 +110,7 @@ export function authHandler(auth,{clientIp=req=>req.socket.remoteAddress??'unkno
     }
     if(!t){failures.add(name);return reply(401,{error:'invalid_credentials'});}
     failures.clear(name);return reply(200,{token:t});
-   }finally{inFlight--;}
+   }finally{release();}
   }
   const t=token(req);
   if(!t)return reply(401,{error:'unauthorized'});
