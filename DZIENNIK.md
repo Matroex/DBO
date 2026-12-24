@@ -11,10 +11,10 @@ Wspólny plik dla obu asystentów pracujących nad tym repozytorium.
 
 ## 2026-12-24 — Claude — [57f] karty: interaktywny stół i animacje gry
 - Gałąź i commit: claude/57f-karty-stol-14774e (commit „[57f] …”)
-- Zrobione: wymiana kart startowych 0–5 (30 s, pilnuje serwer), zdarzenia partii jako dane bez ukrytych kart przeciwnika, stół z przeciąganiem i strzałką ataku (klikanie działa dalej), animacje (kliknięcie pomija, `prefers-reduced-motion` wyłącza), okno szukania z „Anuluj”, tło pola bitwy wgrywane w Kreator → Karty DBOIdle (pole `tableImage`)
+- Zrobione: wymiana kart startowych 0–5 (30 s, pilnuje serwer), zdarzenia partii jako dane bez ukrytych kart przeciwnika, stół z przeciąganiem i strzałką ataku (klikanie działa dalej), animacje (kliknięcie pomija, `prefers-reduced-motion` wyłącza), okno szukania z „Anuluj”, tło `pole-bitwy` z mechanizmu [57g] (`/engine-art/cards/pole-bitwy.webp`, bez pliku gradient), strefy w ramkach grafiki, a na telefonie w pionie środek grafiki pod polami bitwy
 - Pliki: src/cards/game.mjs, public/card-table.mjs, nowe public/card-fx.mjs i public/card-table.css (style stołu wyjęte z cards.css); wygląd karty (.dbo-card) bez zmian
 - Sprawdzone: npm test, testy bazy card-play, cards, card-decks (pojedynczo); przeglądarka: dwóch graczy, cała partia, przeciąganie do many, na pole i ataku, odświeżenie, 375×812 i 812×375
-- Zostało / uwagi: dotyk na prawdziwym telefonie i tryb ograniczonego ruchu niesprawdzone; narysowane w tle ramki nie pokrywają się z polami stołu; po [57f] i [57g] trzeba wgrać tło na serwerze; system kart nadal wyłączony
+- Zostało / uwagi: dotyk na prawdziwym telefonie i tryb ograniczonego ruchu niesprawdzone; grafika pojawi się po zmergowaniu PR 60 i wgraniu `assets/cards` na serwer; PR 60 i PR 62 mają konflikty w cards.css, game.mjs, card-game.test.mjs i DZIENNIK.md (w tmp: zostawić obie strony, z cards.css usunąć blok stołu, w createGame dodać `holo:[]`); system kart nadal wyłączony
 
 ## 2026-12-24 — Claude — [51] ograniczenia Wieży Mocy
 - Gałąź i commit: claude/51-wieza-mocy-limit-65f408 (commit „[51] …”)

@@ -77,7 +77,10 @@
  /* Podgląd karty obok jej opisu, żeby nie odsuwał ręki od pola bitwy. */
  .card-inspect{flex-direction:row;flex-wrap:wrap;align-items:flex-start}.card-inspect>.dbo-card{width:96px;margin:0;font-size:10px}.card-inspect>p{flex:1;min-width:140px}
 }
-@media(max-height:500px){.card-table{grid-template-columns:minmax(0,1fr) 140px}.card-field{min-height:92px}}
+@media(max-height:500px){.card-table{grid-template-columns:minmax(0,1fr) 140px}.card-field{min-height:92px}
+ /* Niski ekran: przyciski obok ręki, żeby przyklejony dół nie zasłaniał stołu. */
+ .card-foot{display:flex;align-items:center;gap:4px}.card-foot .card-controls{order:-1;flex-direction:column;justify-content:center;padding:0 4px}.card-foot .card-hand{flex:1;min-width:0;min-height:0;padding:4px}
+}
 @media(prefers-reduced-motion:reduce){.card-piece{transition:none}}
 /* Pięć tarcz i dwa stosy w jednym rzędzie na wąskim telefonie. */
 @media(max-width:420px){.card-shield,.card-shield .dbo-card,.card-board .card-back,.dbi-cards button.card-pile{width:38px}.card-shields,.card-piles{gap:3px}.card-board .card-back,.card-board .card-shield .dbo-card{font-size:8px}.card-shield-row{gap:4px;padding:4px 2px}}
@@ -89,9 +92,9 @@
  .card-board>.card-zone,.card-board .card-shields,.card-board .card-piles{position:absolute;box-sizing:border-box;flex-wrap:nowrap;min-width:0;min-height:0;margin:0;padding:0;border:0;gap:1.71cqw}
  .card-board>.card-field{left:2.5%;width:95%;height:17.2%;gap:1cqw}
  .card-board>[data-zone="opp:field"]{top:32.5%}.card-board>[data-zone="me:field"]{top:50.3%}
- .card-board>.card-opponent-hand{left:2.5%;top:1.8%;width:45%;height:11.9%;gap:.3cqw}
+ .card-board>.card-opponent-hand{left:2.5%;top:1.8%;width:33%;height:11.9%;gap:.3cqw}
  .card-board>.card-mana{flex-wrap:wrap;align-content:center;overflow:auto;left:2.5%;width:95%;height:11.9%;gap:.5cqw}
- .card-board>[data-zone="opp:mana"]{left:50%;width:47.5%;top:1.8%}.card-board>[data-zone="me:mana"]{top:86.7%}
+ .card-board>[data-zone="opp:mana"]{left:36%;width:61.5%;top:1.8%}.card-board>[data-zone="me:mana"]{top:86.7%}
  .card-board .card-shields{left:33.11%;width:33.78%;height:12.83%;justify-content:flex-start}
  .card-board [data-zone="opp:shields"]{top:16.53%}.card-board [data-zone="me:shields"]{top:70.5%}
  .card-shields>.market-primary{position:absolute;left:106%;white-space:nowrap}
@@ -101,7 +104,8 @@
  .card-board .card-piece{flex:0 1 6.8cqw;width:6.8cqw;min-width:0}
  .card-board .card-piece .dbo-card{width:100%;padding:2px;font-size:8px}
  .card-board .card-mana .card-piece{flex:none;width:auto}
- .card-board .card-chip{font-size:max(8px,1.2cqw);padding:1px 4px}
+ .card-board .card-chip{max-width:max(34px,7cqw);font-size:max(8px,1.1cqw);padding:1px 4px}
+ .card-board .card-power{right:-2px;bottom:-2px;padding:0 3px;font-size:max(8px,1.1cqw)}
  .card-board .card-shield{flex:none;width:5.36cqw}
  .card-board .card-back{width:100%;aspect-ratio:3/4;font-size:max(7px,1.1cqw)}
  .card-board .card-opponent-hand .card-shield{flex:0 1 4cqw;width:4cqw;min-width:0}
@@ -111,6 +115,8 @@
 }
 /* Telefon w pionie: cała grafika 16:9 byłaby za mała, więc widać jej środek pod polami bitwy (linia podziału z ozdobą), bez bocznych ramek. */
 @media(max-width:720px) and (orientation:portrait){
+ /* Pole w jednym rzędzie (karty się zwężają), więc linia podziału zostaje między polami. */
+ .card-board .card-field{flex-wrap:nowrap;gap:4px}.card-board .card-field .card-piece{flex:0 1 64px;min-width:0}.card-board .card-field .card-piece .dbo-card{width:100%}
  .card-board [data-zone="opp:field"]{background:url(/engine-art/cards/pole-bitwy.webp) 50% 39.4%/auto 573% no-repeat;border-bottom:0}
  .card-board [data-zone="me:field"]{background:url(/engine-art/cards/pole-bitwy.webp) 50% 60.6%/auto 573% no-repeat}
 }
