@@ -55,7 +55,9 @@ button.dbo-card:is(:hover,:focus-visible){box-shadow:0 0 0 3px #ffd085}
 .dbo-card .dbo-card-text{left:15%;right:13%;top:69.5%;height:17%;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:.6cqw;overflow:hidden;text-align:left;font-weight:700;font-size:max(7px,3.4cqw);text-transform:uppercase;z-index:4}
 .dbo-card .dbo-card-mana{left:44.3%;top:87.8%;width:11%;height:8.4%;color:#fff;font-weight:800;font-size:max(9px,6cqw);transform:rotate(180deg);z-index:4}
 .dbo-card .dbo-card-foot{left:0;right:0;top:87.5%;height:8.5%;justify-content:space-between;padding:0 9% 0 11%;color:#fff;font-weight:800;text-shadow:0 1px 2px #000,0 0 3px #000;z-index:4}
-.dbo-card-power{font:800 max(9px,7cqw) Georgia,serif}
+.dbo-card-power{font:800 max(11px,9cqw) Georgia,serif}
+.dbo-card-text i{font-weight:500;text-transform:none}
+.card-abilities{list-style:none;margin:10px 0 0;padding:0;text-align:left;line-height:1.45}.card-abilities i{opacity:.8}
 .dbo-card-rarity{font-size:max(8px,5cqw)}
 .dbo-card :is(.dbo-card-cost,.dbo-card-name){z-index:4}
 .dbo-card .dbo-card-cost{text-shadow:0 1px 2px #000,0 0 4px #000}

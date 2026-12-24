@@ -11,6 +11,7 @@ Wspólny plik dla obu asystentów pracujących nad tym repozytorium.
 
 ## 2026-12-24 — Claude — [57g] ilustracje kart i efekt Holo
 - Gałąź i commit: claude/57g-karty-ilustracje-holo-cfb624 (commit „[57g] …”)
+- Uzupełnienie: opis zdolności po wierszu na zdolność, z objaśnieniem skrótów kursywą (`public/card-text.mjs`, teksty dla silnika bez zmian); pełna lista pod kartą w powiększeniu; większa siła
 - Zrobione: karta według wzoru na kolorowych ramkach (zwykłych i ewolucji, format 3/4), tło albumu; ramki i tła tym samym skryptem spoza gita (domyślnie z `docs/karty/grafiki`); tło stołu dla [57f]: `/engine-art/cards/pole-bitwy.webp`; ilustracje z folderu poza gitem (`engine-v3/tools/card-art.py` → `assets/cards/`), Super Rare warstwami, nowy wygląd Holo (tęcza, iskry, żywe kolory, reakcja na wskaźnik); na stole Holo widać wg posiadacza karty (serwer)
 - Kolejne grafiki: `python engine-v3/tools/card-art.py <folder z PNG i LISTA.md> [folder wyjściowy] [folder z ramkami]`, potem na serwer skopiować `assets/cards/`
 - Sprawdzone: npm test, test bazy card-play; przeglądarka: komputer i 375×812 (album, powiększenie, edytor talii, stół, ograniczony ruch)

@@ -1,5 +1,6 @@
 // Kafelek karty [57a]. Bez ilustracji pokazuje zastępczy znak w ramce w kolorze karty.
 import {artSource} from '/legacy-ui.mjs';
+import {abilityRows} from '/card-text.mjs';
 
 export const rarityNames={common:'Common',uncommon:'Uncommon',rare:'Rare',very_rare:'Very Rare',super_rare:'Super Rare'};
 export const raritySigns={common:'●',uncommon:'◆',rare:'★',very_rare:'✪',super_rare:'❖'};
@@ -31,11 +32,28 @@ function follow(tile){
  };
  tile.onpointerleave=tile.onpointercancel=()=>tile.classList.remove('is-pointed');
 }
+const ability=(tag,{text,hint})=>{
+ const row=el(tag,'','■ '+text);
+ if(hint)row.append(' ',el('i','','('+hint+')'));
+ return row;
+};
+// Pełna lista zdolności zwykłym rozmiarem, pod powiększoną kartą.
+export function abilityList(card){
+ const list=el('ul','card-abilities');
+ list.append(...abilityRows(card.text).map(row=>ability('li',row)));
+ return list;
+}
+// Długi opis zmniejsza czcionkę, aż zmieści się w polu na ramce.
+function fit(node){
+ new ResizeObserver(()=>{
+  node.style.fontSize='';
+  for(let size=3.4;size>2&&node.scrollHeight>node.clientHeight;)node.style.fontSize=(size-=.2)+'cqw';
+ }).observe(node);
+}
 // Stół przekazuje samą definicję, więc Holo czytamy też z niej (w albumie `holo` to liczba sztuk).
 export function cardTile(card,{holo=card.holo===true,locked=false,onClick}={}){
  // Układ pól według wzoru karty; położenie na ramce ustawia cards.css.
- const parts=(card.text??'').split(';').map(part=>part.trim()).filter(Boolean);
- const evolves=parts.find(part=>part.startsWith('EW: '))?.slice(4);
+ const rows=abilityRows(card.text),evolves=rows.find(row=>row.text.startsWith('EW: '))?.text.slice(4);
  const tile=el(onClick?'button':'div','dbo-card dbo-card-'+card.color+(evolves?' is-evo':'')+(holo?' is-holo':'')+(locked?' is-locked':''));
  if(onClick){tile.type='button';tile.onclick=onClick;}
  const frame=el('span','dbo-card-art'),placeholder=el('span','dbo-card-placeholder',card.kind==='spell'?'✦':'?');
@@ -50,7 +68,8 @@ export function cardTile(card,{holo=card.holo===true,locked=false,onClick}={}){
   tile.append(front);
  });
  const description=el('span','dbo-card-text');
- description.append(...parts.filter(part=>!part.startsWith('EW: ')).map(part=>el('span','','■ '+part)));
+ description.append(...rows.map(row=>ability('span',row)));
+ fit(description);
  const foot=el('span','dbo-card-foot');
  foot.append(el('span','dbo-card-power',card.kind==='spell'?'':String(card.power??'')),el('span','dbo-card-rarity',raritySigns[card.rarity]));
  tile.append(

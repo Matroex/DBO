@@ -1,5 +1,5 @@
 // Społeczność → Karty DBOIdle [57a]: album, Pył, Holo i wystawianie nadmiaru na targ.
-import {cardTile,colorNames,onCardArt,rarityNames} from '/card-view.mjs';
+import {abilityList,cardTile,colorNames,onCardArt,rarityNames} from '/card-view.mjs';
 import {confirmClick} from '/confirm-click.mjs';
 
 const errors={cards_disabled:'Karty są teraz wyłączone.',card_unavailable:'Nie masz tej karty w takiej liczbie (ostatnia sztuka zostaje w albumie).','Insufficient funds':'Masz za mało Pyłu kart.',starter_claimed:'Ta postać odebrała już talię startową.',starter_unavailable:'Talia startowa nie jest jeszcze gotowa.',deck_invalid:'Talia ma za dużo kart albo kopii, których nie masz w albumie.',deck_limit:'Masz już tyle talii, ile można.',market_commission_conflict:'Zmieniła się prowizja. Spróbuj ponownie.',market_listing_limit:'Za duża liczba lub cena.'};
@@ -144,7 +144,7 @@ export function initCards({root,menuButton,api,characterId,visible,onTab}){
  function renderDialog(message=''){
   const card=data?.cards?.find(c=>c.id===selected);if(!card){dialog.close();return;}
   const total=card.normal+card.holo,holoCost=data.dustValues[card.rarity]*data.holoMultiplier;
-  $('#cardDialogView').replaceChildren(cardTile(card,{holo:card.holo>0}));
+  $('#cardDialogView').replaceChildren(cardTile(card,{holo:card.holo>0}),abilityList(card));
   $('#cardDialogInfo').textContent=[rarityNames[card.rarity],colorNames[card.color],card.character,card.race].filter(Boolean).join(' · ');
   const bound=card.boundNormal+card.boundHolo;
   $('#cardDialogCounts').textContent='Zwykłe: '+card.normal+' · Holo: '+card.holo+(bound?' · Przypisane (nie na targ): '+bound:'')+(card.starter?' · Z talii startowej (zostają w albumie): '+card.starter:'');

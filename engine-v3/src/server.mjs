@@ -141,6 +141,7 @@ const playerAssets=new Map([
  ['/premium-shop.mjs',['premium-shop.mjs','text/javascript; charset=utf-8']],
  ['/cards-panel.mjs',['cards-panel.mjs','text/javascript; charset=utf-8']],
  ['/card-view.mjs',['card-view.mjs','text/javascript; charset=utf-8']],
+ ['/card-text.mjs',['card-text.mjs','text/javascript; charset=utf-8']],
  ['/card-table.mjs',['card-table.mjs','text/javascript; charset=utf-8']],
  ['/card-form.mjs',['card-form.mjs','text/javascript; charset=utf-8']],
  ['/fishing-panel.mjs',['fishing-panel.mjs','text/javascript; charset=utf-8']],
