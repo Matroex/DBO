@@ -219,7 +219,7 @@ test('enter effects: tap, bounce, destroy, send to mana, sacrifices and discards
  enemy.field.push({u:enemy.grave.pop(),under:[],owner:1,tapped:false,entered:1,mods:[],absorbed:[]});
  g.play('kb');assert.deepEqual(g.grave(1),['wall']);
  g.play('k');g.pick('p1');assert.equal(enemy.field.length,4);
- g.play('r');assert.ok(g.state.pending.items.every(i=>g.state.cards[i.id]!=='r'),'the source never bounces itself');g.pick('p3');
+ g.play('r');assert.ok(g.state.pending.items.some(i=>g.state.cards[i.id]==='r'),'an unqualified bounce may also pick its source');g.pick('p3');
  assert.equal(enemy.field.length,3);
  let mana=enemy.mana.length;g.play('tm');g.pick('p2');assert.equal(enemy.mana.length,mana+1);
  let hand=enemy.hand.length;g.play('disc');assert.equal(g.state.pending.p,1);g.settle('min');assert.equal(enemy.hand.length,hand-1);
@@ -503,7 +503,7 @@ test('every card of the local list compiles and random games with them finish',{
  let seed=1;
  const random=n=>(seed=(seed*48271)%2147483647)%n;
  const played=new Set();
- for(let game=0;game<600;game++){
+ for(let game=0;game<900;game++){
   const color=list[random(list.length)].color;
   const deck=()=>{const pool=list.filter(c=>c.color===color||random(4)===0),out=[];while(out.length<40){const c=pool[random(pool.length)];if(out.filter(id=>id===c.id).length<4)out.push(c.id);}return out;};
   const state=createGame({players:[{id:'a',name:'A',deck:deck()},{id:'b',name:'B',deck:deck()}],defs,rnd:random,now:0});

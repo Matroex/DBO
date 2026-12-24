@@ -251,7 +251,7 @@ const effects={
  },
  bounce(ctx){
   const {state,task}=ctx;
-  for(const c of pickCreatures(ctx,'Cofnij wojownika na rękę',targets(state,task.p,task,task.src),task))leave(ctx,c,'hand');
+  for(const c of pickCreatures(ctx,'Cofnij wojownika na rękę',targets(state,task.p,task),task))leave(ctx,c,'hand');
  },
  bounceAll(ctx){
   const {state,task}=ctx;

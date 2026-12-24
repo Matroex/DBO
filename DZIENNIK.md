@@ -9,6 +9,12 @@ Wspólny plik dla obu asystentów pracujących nad tym repozytorium.
 3. Nie poprawiaj ani nie usuwaj cudzych wpisów. Jeśli coś jest nieaktualne, napisz o tym w nowym wpisie.
 4. Pisz po polsku i krótko. Nie wpisuj haseł, tokenów ani danych kont.
 
+## 2026-12-24 — Claude — [57c] akceptacja sekcji B i C
+- Gałąź i commit: claude/57c-karty-gra (commit „[57c] Cofanie bez dopisku…”)
+- Zrobione: właściciel zaakceptował sekcje B i C; kod sprawdzony z nimi, jedyna poprawka: cofanie na rękę bez dopisku może wskazać też kartę, która je wywołała
+- Sprawdzone: npm test, lokalna lista 289 kart
+- Zostało / uwagi: przypisania ras i postaci (karty-postacie-rasy.md) mają nadal dopisek „do akceptacji”
+
 ## 2026-12-24 — Claude — [57c] odpowiedzi właściciela A1–A8
 - Gałąź i commit: claude/57c-karty-gra (commit „[57c] Decyzje właściciela…”)
 - Zrobione: „NG przy wejściu” atakuje w turze wejścia tylko wojowników; nowy opis Enma Daio (przy wejściu do 3 wojowników przeciwnika do jego many), poprawiony też w lokalnych docs/karty; remis (obu graczy nie ma 3 min) daje obu −1
