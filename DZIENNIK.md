@@ -9,6 +9,12 @@ Wspólny plik dla obu asystentów pracujących nad tym repozytorium.
 3. Nie poprawiaj ani nie usuwaj cudzych wpisów. Jeśli coś jest nieaktualne, napisz o tym w nowym wpisie.
 4. Pisz po polsku i krótko. Nie wpisuj haseł, tokenów ani danych kont.
 
+## 2026-12-24 — Claude — [57b] poprawki po przeglądzie PR 54
+- Gałąź i commit: claude/57b-talie-poprawki, PR do Enginev3 (commit „[57b]”)
+- Zrobione: przypisanej karty nie da się sprzedać kosztem startowej; talia startowa liczy się do limitu 10; test talii wyłącza karty po sobie; NUL w nazwie talii daje 400
+- Pliki: src/character/cards*.mjs, public/cards-panel.mjs, test/card-decks-db.integration.mjs
+- Sprawdzone: npm test, testy bazy card-decks i cards
+
 ## 2026-12-24 — Claude — [57b] karty: talie i talia startowa
 - Gałąź i commit: claude/57b-karty-talie, PR do Enginev3 (commit „[57b]”)
 - Zrobione: Karty DBOIdle → zakładka Talie (do 10 talii; 40 kart, maks. 4 kopie, tylko z albumu); darmowa talia startowa w kolorze rasy raz na postać, jej sztuk nie da się sprzedać ani zniszczyć; migracja 215. System kart nadal wyłączony.

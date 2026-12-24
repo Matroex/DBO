@@ -23,14 +23,18 @@ test('decks: starter deck once and locked, limits, and a deck stops being playab
    return {account:account.id,id:row.id};
   };
   const me=await hero('saiyan'),majin=await hero('majin');
+  const publishCards=async patch=>{
+   const {rows:[live]}=await pool.query("SELECT id FROM content_revisions WHERE status='published'");
+   const {rows:[next]}=await pool.query('INSERT INTO content_revisions(schema_version,parent_revision_id) SELECT schema_version,id FROM content_revisions WHERE id=$1 RETURNING id',[live.id]);
+   await pool.query('INSERT INTO content_definitions(revision_id,kind,definition_id,data) SELECT $2,kind,definition_id,data FROM content_definitions WHERE revision_id=$1',[live.id,next.id]);
+   await pool.query("UPDATE content_definitions SET data=data||$2::jsonb WHERE revision_id=$1 AND definition_id='card_rules'",[next.id,JSON.stringify(patch)]);
+   await publishRevision(pool,live.id,next.id);
+  };
   const view=(who=me)=>tx(c=>cardsView(c,who.account,who.id));
   const change=(input,who=me)=>tx(c=>changeCards(c,who.account,who.id,input));
   await assert.rejects(change({action:'starter'}),/cards_disabled/);
 
-  const {rows:[next]}=await pool.query('INSERT INTO content_revisions(schema_version,parent_revision_id) SELECT schema_version,id FROM content_revisions WHERE id=$1 RETURNING id',[old.id]);
-  await pool.query('INSERT INTO content_definitions(revision_id,kind,definition_id,data) SELECT $2,kind,definition_id,data FROM content_definitions WHERE revision_id=$1',[old.id,next.id]);
-  await pool.query("UPDATE content_definitions SET data=data||$2::jsonb WHERE revision_id=$1 AND definition_id='card_rules'",[next.id,JSON.stringify({enabled:true,cards})]);
-  await publishRevision(pool,old.id,next.id);
+  await publishCards({enabled:true,cards});
 
   // Za mało kart w kolorze rasy: nic nie dostaje.
   await assert.rejects(change({action:'starter'},majin),/starter_unavailable/);
@@ -57,6 +61,20 @@ test('decks: starter deck once and locked, limits, and a deck stops being playab
   await assert.rejects(list(true),/card_unavailable/);
   await assert.rejects(destroy(1,true),/card_unavailable/);
 
+  // Przypisana kopia nie wychodzi na targ kosztem sztuki startowej; nieprzypisana ponad startowe już tak.
+  const offer=()=>changeMarket(pool,me.account,me.id,{action:'listCard',operationId:randomUUID(),cardId:'y1',holo:false,quantity:1,price:100});
+  await pool.query("UPDATE character_cards SET normal=starter+1,bound_normal=1 WHERE character_id=$1 AND card_id='y1'",[me.id]);
+  await assert.rejects(offer(),/card_unavailable/);
+  await pool.query("UPDATE character_cards SET normal=starter+2 WHERE character_id=$1 AND card_id='y1'",[me.id]);
+  await offer();
+  await assert.rejects(offer(),/card_unavailable/);
+
+  // Talia startowa też mieści się w limicie talii.
+  const full10=await hero('saiyan');
+  for(let i=0;i<10;i++)await change({action:'saveDeck',deckId:randomUUID(),name:'Pusta',cards:{}},full10);
+  await assert.rejects(change({action:'starter'},full10),/deck_limit/);
+  assert.equal((await view(full10)).starter.claimed,false);
+
   // Limity talii.
   const deckId=randomUUID(),save=(deck,id=deckId)=>change({action:'saveDeck',deckId:id,name:'Test',cards:deck});
   const full=Object.fromEntries(Array.from({length:10},(_,i)=>['y'+i,4]));
@@ -82,8 +100,10 @@ test('decks: starter deck once and locked, limits, and a deck stops being playab
   // Żądania przez HTTP: zła postać danych odrzucona.
   const handle=cardsHandler({authenticate:async()=>({id:me.account})},pool),path='/api/v1/characters/'+me.id+'/cards';
   const post=body=>handle({method:'POST',headers:{authorization:'Bearer '+'a'.repeat(43),'content-type':'application/json'},async*[Symbol.asyncIterator](){yield Buffer.from(JSON.stringify(body));}},path);
-  for(const body of [{action:'saveDeck',deckId,name:' ',cards:{}},{action:'saveDeck',deckId,name:'A',cards:{y0:0}},{action:'saveDeck',deckId:'x',name:'A',cards:{}},{action:'starter',cardId:'y0'}])
+  for(const body of [{action:'saveDeck',deckId,name:' ',cards:{}},{action:'saveDeck',deckId,name:'A',cards:{y0:0}},{action:'saveDeck',deckId:'x',name:'A',cards:{}},{action:'starter',cardId:'y0'},{action:'saveDeck',deckId,name:'A\0B',cards:{}}])
    assert.equal((await post(body)).status,400);
   assert.equal((await post({action:'saveDeck',deckId,name:'Po HTTP',cards:{y1:2}})).status,200);
+  // Kolejne kroki CI zastają system kart wyłączony.
+  await publishCards({enabled:false});
  }finally{await pool.end();}
 });
