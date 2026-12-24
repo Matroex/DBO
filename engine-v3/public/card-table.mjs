@@ -23,6 +23,20 @@ export function initCardTable({root,api,characterId,enabled,open}){
  search.append(el('h3','','Szukamy przeciwnika…'),searchTime,cancel);
  search.oncancel=event=>{event.preventDefault();cancel.click();};
  document.body.append(search);
+ // Walka i cmentarze leżą w oknach nad grą. Zwinięcie okna nie rusza partii: wraca się przyciskiem w zakładce.
+ // Okna są dziećmi zakładki (style .dbi-cards), a duch przeciągania i animacje muszą być w oknie, bo body jest pod nim.
+ const panel=el('div'),battle=el('dialog','card-battle'),graves=el('dialog','card-graves');
+ let minimized='',ownGraveFirst=true,read='',filled='';
+ battle.setAttribute('aria-label','Walka karciana');graves.setAttribute('aria-label','Cmentarze');
+ play.append(panel,battle,graves);
+ const minimize=()=>{minimized=data.game.id;syncBattle();};
+ battle.oncancel=event=>{event.preventDefault();minimize();};
+ function syncBattle(){
+  const on=!!data?.game&&watching()&&minimized!==data.game.id;
+  if(on&&!battle.open)battle.showModal();
+  if(!on&&battle.open)battle.close();
+  if(!on&&graves.open)graves.close();
+ }
  function syncSearch(){
   const on=!!data?.queued&&watching()&&!(data.game&&data.game.winner===null);
   if(on&&!search.open){searchSince=Date.now()-(data.queuedMs??0);search.showModal();clock();}
@@ -37,13 +51,15 @@ export function initCardTable({root,api,characterId,enabled,open}){
  function schedule(delay){clearTimeout(timer);timer=setTimeout(()=>void poll(),delay);}
  async function poll(){
   const id=characterId();
-  if(id!==owner){owner=id;fx.skip();search.close();data=null;decks=[];message='';drawn='';announced='';reset();toast.hidden=true;}
-  if(!id||!enabled()){toast.hidden=true;search.close();schedule(5000);return;}
+  if(id!==owner){owner=id;fx.skip();search.close();battle.close();graves.close();data=null;decks=[];message='';drawn='';announced='';reset();toast.hidden=true;}
+  if(!id||!enabled()){toast.hidden=true;search.close();battle.close();graves.close();schedule(5000);return;}
   // Odpowiedź na pytanie wysłane przed moim ruchem jest już nieaktualna.
   const asked=sent;
   try{const result=await api.cardGame(id);if(characterId()===id&&!busy&&asked===sent)accept(result);}
   catch(e){message='Brak połączenia: '+e.message;draw();}
   if(asked!==sent)return;
+  // Zmiana strony bez nowego stanu: okno modalne w ukrytej sekcji blokowałoby grę.
+  syncBattle();syncSearch();
   const live=data?.game&&data.game.winner===null||data?.queued||data?.sent;
   schedule(live?1500:8000);
  }
@@ -88,19 +104,28 @@ export function initCardTable({root,api,characterId,enabled,open}){
 
  function draw(force=false){
   if(!watching()||dragging)return;
+  const note=()=>{const node=el('p','market-status',message);node.setAttribute('role','status');return node;};
   // Bez zmiany stanu nie przebudowujemy widoku, żeby nie gubić pola tekstowego ani kliknięć.
   const signature=JSON.stringify([data&&{...data,queuedMs:0,game:data.game&&{...data.game,remainingMs:0}},message,decks.map(d=>d.id)]);
   if(!force&&signature===drawn)return;
   drawn=signature;
-  const note=el('p','market-status',message);note.setAttribute('role','status');
   fx.skip();
   const before=fx.snapshot(play),{events,prev}=fresh;fresh={events:[],prev:null};
   const scrolled=play.querySelector('.card-hand')?.scrollLeft??0;
-  play.replaceChildren(note,...data?data.game?table(data.game):lobby():[el('p','','Ładowanie…')]);
+  const game=data?.game;
+  panel.replaceChildren(note(),...data?game?[away(game)]:lobby():[el('p','','Ładowanie…')]);
+  battle.replaceChildren(...game?[note(),...table(game)]:[]);
+  syncBattle();
+  if(graves.open)fillGraves();
   const row=play.querySelector('.card-hand');if(row)row.scrollLeft=scrolled;
   clock();
-  if(data?.game&&events.length)void fx.play({root:play,events,before,prev,next:data.game});
+  if(battle.open&&events.length)void fx.play({root:battle,events,before,prev,next:data.game});
  }
+ function away(game){
+  const back=button(game.winner===null?'Wróć do walki':'Pokaż wynik',()=>{minimized='';syncBattle();},'market-primary');
+  return el('div','card-lobby-box',el('h3','','Partia z graczem '+game.opponent.name),el('p','',el('span','card-turn',turnText(game)),' ',el('span','card-clock')),el('p','',game.winner===null?'Zwinięcie okna nie przerywa partii, a czas tury płynie dalej.':'Partia zakończona.'),back);
+ }
+ const turnText=game=>game.winner!==null?{me:'Wygrana!',opponent:'Przegrana',draw:'Remis'}[game.winner]:game.mulligan?'Wymiana kart':game.choice?'Twój wybór':game.waiting?'Przeciwnik wybiera':game.myTurn?'Twoja tura':'Tura przeciwnika';
  function lobby(){
   const deck=el('select');deck.name='deck';
   for(const d of decks)deck.add(new Option(d.name,d.id));
@@ -152,7 +177,7 @@ export function initCardTable({root,api,characterId,enabled,open}){
      dragging=true;fx.skip();
      if(kind==='hand'){ghost=node.cloneNode(true);ghost.className='card-piece card-ghost is-dragged';ghost.style.width=origin.width+'px';}
      else{ghost=document.createElementNS('http://www.w3.org/2000/svg','svg');ghost.setAttribute('class','card-arrow');ghost.innerHTML='<defs><marker id="cardArrowHead" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff6f5e"/></marker></defs><line marker-end="url(#cardArrowHead)"/>';}
-     document.body.append(ghost);
+     battle.append(ghost);
      markDrops(kind,u,game);
     }
     if(kind==='hand')Object.assign(ghost.style,{left:event.clientX-origin.width/2+'px',top:event.clientY-origin.height*.7+'px'});
@@ -223,11 +248,29 @@ export function initCardTable({root,api,characterId,enabled,open}){
   zone.dataset.zone=(own?'me':'opp')+':field';
   return zone;
  }
+ function showGraves(own){ownGraveFirst=own;read='';filled='';fillGraves();graves.showModal();}
+ function fillGraves(){
+  const game=data?.game;if(!game)return;
+  // Przebudowa tylko po zmianie cmentarzy, żeby nie gubić fokusu ani przewinięcia.
+  const key=JSON.stringify([game.id,game.me.grave,game.opponent.grave]);if(key===filled)return;filled=key;
+  const detail=el('aside','card-grave-detail');
+  const show=cardId=>{read=cardId;const card=game.cards[cardId];detail.replaceChildren(...card?[cardTile(card),abilityList(card)]:[el('p','','Kliknij kartę, aby ją przeczytać.')]);};
+  show(read);
+  // Ostatnio zniszczona karta jest pierwsza.
+  const pile=(side,title)=>el('section','',el('h4','',title+' ('+side.grave.length+')'),el('div','card-zone',...[...side.grave].reverse().map(entry=>{
+   const node=button('',()=>show(entry.card),'card-piece');node.append(cardTile(game.cards[entry.card]));node.setAttribute('aria-label',game.cards[entry.card].name);
+   return node;
+  })));
+  const piles=[pile(game.me,'Twój cmentarz'),pile(game.opponent,'Cmentarz: '+game.opponent.name)];
+  graves.replaceChildren(el('div','card-table-head',el('h3','','Cmentarze'),button('Zamknij',()=>graves.close())),el('div','card-grave-body',el('div','',...ownGraveFirst?piles:piles.reverse()),detail));
+ }
  function shieldRow(game,side,own){
   const face=!own&&targetsOfSelection(game).includes('player'),attack=face?()=>pickTarget('player'):null;
   const shields=side.shields.map(entry=>piece(game,entry.card?cardTile(game.cards[entry.card]):el('div','card-back','Tarcza'),entry.card??null,attack,'card-shield '+(face?'is-target':''),entry.u));
-  const grave=button('',()=>play.querySelector('.card-inspect')?.replaceChildren(el('h4','','Cmentarz: '+side.name),...side.grave.map(e=>button(game.cards[e.card].name,()=>inspect(game,e.card)))),'card-pile');
-  grave.append(el('span','','Cmentarz'),el('strong','',String(side.grave.length)));grave.disabled=!side.grave.length;
+  const top=side.grave.at(-1),grave=button('',()=>showGraves(own),'card-pile card-grave');
+  if(top)grave.append(cardTile(game.cards[top.card]));
+  grave.append(el('span','card-pile-name','Cmentarz'),el('strong','',String(side.grave.length)));grave.disabled=!side.grave.length;
+  grave.setAttribute('aria-label','Cmentarz: '+side.name+', kart: '+side.grave.length+(top?', na wierzchu '+game.cards[top.card].name:''));
   const deck=el('div','card-pile card-back',el('span','','Talia'),el('strong','',String(side.deck)));
   const who=own?'me':'opp';grave.dataset.zone=who+':grave';deck.dataset.zone=who+':deck';
   const piles=el('div','card-piles',...own?[deck,grave]:[grave,deck]);
@@ -238,8 +281,7 @@ export function initCardTable({root,api,characterId,enabled,open}){
  }
  function manaRow(game,side,own){
   const zone=el('div','card-zone card-mana',el('span','card-zone-name','Mana '+side.mana.filter(m=>!m.tapped).length+'/'+side.mana.length),...side.mana.map(entry=>{
-   const card=game.cards[entry.card];
-   return piece(game,el('span','card-chip dbo-card-'+card.color,card.name),entry.card,null,entry.tapped?'is-tapped':'',entry.u);
+   return piece(game,cardTile(game.cards[entry.card]),entry.card,null,entry.tapped?'is-tapped':'',entry.u);
   }));
   zone.dataset.zone=(own?'me':'opp')+':mana';
   return zone;
@@ -309,8 +351,8 @@ export function initCardTable({root,api,characterId,enabled,open}){
   const over=game.winner!==null;
   const head=el('div','card-table-head',
    el('strong','',game.opponent.name+' · ręka: '+game.opponent.hand),
-   el('span','card-turn',over?{me:'Wygrana!',opponent:'Przegrana',draw:'Remis'}[game.winner]:game.mulligan?'Wymiana kart':game.choice?'Twój wybór':game.waiting?'Przeciwnik wybiera':game.myTurn?'Twoja tura':'Tura przeciwnika'),
-   el('span','card-clock'),el('span','',game.ranked?'Rankingowa':'Towarzyska'));
+   el('span','card-turn',turnText(game)),
+   el('span','card-clock'),el('span','',game.ranked?'Rankingowa':'Towarzyska'),button('Zwiń ✕',minimize));
   const controls=el('div','card-controls',...handActions(game));
   if(over)controls.append(button('Wróć do poczekalni',()=>void send({action:'close',gameId:game.id}),'market-primary'));
   else if(game.mulligan)controls.append(button('Poddaj się',()=>{if(confirmClick('Poddać partię?'))move({type:'surrender'});}));
@@ -322,11 +364,10 @@ export function initCardTable({root,api,characterId,enabled,open}){
   const board=el('div','card-board',opponentHand(game),manaRow(game,game.opponent,false),shieldRow(game,game.opponent,false),field(game,game.opponent,false),
    field(game,game.me,true),shieldRow(game,game.me,true),manaRow(game,game.me,true));
   const prompt=!over&&game.mulligan?mulliganPanel(game):choicePanel(game);
-  return [head,prompt,el('div','card-table',board,el('aside','card-inspect',...preview(game))),el('div','card-foot',controls,...over||game.mulligan?[]:[hand(game)]),log].filter(Boolean);
+  return [head,prompt,el('div','card-table',board,el('div','card-side',el('aside','card-inspect',...preview(game)),log)),el('div','card-foot',controls,...over||game.mulligan?[]:[hand(game)])].filter(Boolean);
  }
  function clock(){
-  const node=play.querySelector('.card-clock');
-  if(node&&data?.game)node.textContent=data.game.winner===null?Math.max(0,Math.ceil((until-Date.now())/1000))+' s':'';
+  if(data?.game)for(const node of play.querySelectorAll('.card-clock'))node.textContent=data.game.winner===null?Math.max(0,Math.ceil((until-Date.now())/1000))+' s':'';
   if(search.open)searchTime.textContent='Czas szukania: '+Math.max(0,Math.floor((Date.now()-searchSince)/1000))+' s';
  }
  setInterval(clock,500);
@@ -351,7 +392,7 @@ export function initCardTable({root,api,characterId,enabled,open}){
   async tab(name){
    if(name==='ranking')void showRanking();
    if(name!=='play')return;
-   toast.hidden=true;drawn='';fresh={events:[],prev:null};play.replaceChildren(el('p','','Ładowanie…'));
+   toast.hidden=true;drawn='';minimized='';fresh={events:[],prev:null};panel.replaceChildren(el('p','','Ładowanie…'));
    await loadDecks();draw(true);syncSearch();schedule(0);
   },
  };
