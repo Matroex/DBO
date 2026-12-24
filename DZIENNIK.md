@@ -22,6 +22,13 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-24 — Claude — [46c] Nowy unik z szybkości
+- Gałąź i commit: claude/46c-unik
+- Zrobione: tabela przewagi szybkości (100%→50 … 500%+→90) w PvP i PvM, progi w kreatorze (Parametry gry, walka), migracja 213.
+- Sprawdzone: npm test; test bazy race-techniques-db (z migracją 213). Kreatora nie klikałem w przeglądarce.
+- Uwaga: moby mają 2 szybkości na poziom, więc postać z 12 i więcej na poziom unika 90% ich ciosów. Testy bazy bossa grupowego i rozliczeń poprawione pod nowy unik.
+- Zostało: przeliczenie symulatora [46a]; jeśli PR z migracją 211/212 wejdzie po tym, trzeba mu podnieść numer.
+
 ## 2026-12-24 — Claude — [55] CI `starter-journey`: `Earn level 60`
 - Gałąź i commit: claude/55-statystyki-mobow-6296aa, commit z tym wpisem
 - Zrobione: pętla do poziomu 60 w Górskim Miasteczku nie miała zapasu (60 z 60 polowań); bohater testu trenuje tam trzy tury zamiast jednej, próg pada na 43. polowaniu.

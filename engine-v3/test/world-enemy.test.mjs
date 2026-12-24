@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {loadWorldEnemy,worldEnemyState} from '../src/battle/world-enemy.mjs';
 const rules={world_mob_stats:{strengthPerLevel:4,lagunaStrengthPerLevel:0,speedPerLevel:2,endurancePerLevel:3,attackPerStrength:.5,defensePerEndurance:.1,hpPerLevel:5,hpBonusThreshold:100,hpBonus:5000,goldPerLevel:5,trainingsPerLevel:1,mobHits:3,mobStatPct:50,bossStatPct:100,mobMinDamagePct:1,bossMinDamagePct:3},training:{bodyBase:0,soulBase:0,levelFactor:5,hourMultiplier:1.1},attributes:{attackPerStrength:.25,defensePerEndurance:.5,spiritAttackFactor:.5},
- hit:{normalCritPct:120,techniqueCritPct:200,dodgeThreshold:1000000,speedPerDodgePct:10000,techniqueArmorPct:20,minimumDamagePct:10,armorDivisor:2}};
+ hit:{normalCritPct:120,techniqueCritPct:200,techniqueArmorPct:20,minimumDamagePct:10,armorDivisor:2}};
 const db=e=>({query:async sql=>({rows:sql.includes("kind='enemy'")?[{data:e}]:Object.entries(rules).map(([definition_id,data])=>({definition_id,data}))})});
 test('mob stats come from its level, boss keeps manual HP',async()=>{
  const mob=await loadWorldEnemy(db({mode:'mob',name:'Mob',mapId:'forest',level:100}),'r','m');
