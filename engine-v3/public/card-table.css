@@ -10,7 +10,7 @@
 .card-controls{justify-content:flex-end}
 .card-turn{font:700 20px Georgia,serif;color:#ffd085}.card-clock{min-width:48px;font-weight:800;color:#9fe6ea}
 .card-table{display:grid;grid-template-columns:minmax(0,1fr) 210px;gap:10px}
-.card-board{display:grid;grid-template-columns:auto auto minmax(0,1fr);align-content:start;border:2px solid #b08c52;border-radius:10px;background:radial-gradient(ellipse,#1d3b58,#081321)}
+.card-board{isolation:isolate;display:grid;grid-template-columns:auto auto minmax(0,1fr);align-content:start;border:2px solid #b08c52;border-radius:10px;background:radial-gradient(ellipse,#1d3b58,#081321)}
 .card-board>:nth-child(1){grid-area:1/1}.card-board>:nth-child(2){grid-area:1/3}.card-board>:nth-child(3){grid-area:1/2}
 .card-board>:nth-child(4){grid-area:2/1/3/4}.card-board>:nth-child(5){grid-area:3/1/4/4}.card-board>:nth-child(6){grid-area:4/1/5/3}.card-board>:nth-child(7){grid-area:4/3}
 .card-zone{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:6px}
@@ -31,7 +31,7 @@
 .card-opponent-hand{flex-wrap:nowrap;gap:0;min-width:var(--cs)}
 .card-opponent-hand .card-piece+.card-piece{margin-left:calc(var(--cs)*-.55)}
 .dbi-cards button.card-piece,.dbi-cards button.card-piece:hover:not(:disabled){display:block;min-height:0;padding:0;border:0;background:none;color:inherit;font-weight:400}
-.card-piece{position:relative;width:var(--cs);border-radius:10px;transition:transform .15s}
+.card-piece{isolation:isolate;position:relative;width:var(--cs);border-radius:10px;transition:transform .15s}
 .card-piece .dbo-card{width:100%}
 .card-piece .dbo-card .dbo-card-text{display:none}
 .card-piece.is-ready{box-shadow:0 0 0 2px #8fe3a0}.card-piece.is-target{box-shadow:0 0 0 3px #ff6f5e;cursor:crosshair}

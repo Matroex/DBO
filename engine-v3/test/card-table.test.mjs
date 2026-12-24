@@ -22,7 +22,7 @@ class Fake{
  getBoundingClientRect(){return {x:0,y:0,width:60,height:80};}
  all(){return this.children.filter(c=>c instanceof Fake).flatMap(c=>[c,...c.all()]);}
  querySelector(selector){return selector.startsWith('.')?this.all().find(n=>n.className.split(' ').includes(selector.slice(1)))??null:null;}
- querySelectorAll(){return [];}
+ querySelectorAll(selector){return selector.startsWith('.')?this.all().filter(n=>n.className.split(' ').includes(selector.slice(1))):[];}
 }
 
 const state=(version,{events=[],myTurn=true}={})=>{
@@ -42,14 +42,15 @@ async function openTable(t,api){
  globalThis.removeEventListener=(type,fn)=>{listeners[type]?.delete(fn);};
  globalThis.fxCalls=[];
  t.after(()=>{for(const key of ['document','HTMLButtonElement','addEventListener','removeEventListener','fxCalls'])delete globalThis[key];});
+ const who={id:'c',on:true};
  const calls={cards:async()=>({enabled:true,decks:[]}),cardGame:async()=>state(1),playCards:async(id,input)=>{sent.push(input);return state(2,{events:[{n:1,type:'turn',mine:false}],myTurn:false});},...api};
  const {initCardTable}=await import('../public/card-table.mjs');
  const root={hidden:false,querySelector:id=>id==='#cardsPlay'?play:new Fake()};
- const table=initCardTable({root,api:calls,characterId:()=>'c',enabled:()=>true,open(){}});
+ const table=initCardTable({root,api:calls,characterId:()=>who.id,enabled:()=>who.on,open(){}});
  await table.tab('play');
  t.mock.timers.tick(1);await settle();
  return {
-  play,body,sent,
+  play,body,sent,who,root,
   text:label=>play.all().find(n=>n.children.includes(label)),
   card:u=>play.all().find(n=>n.dataset.u===u),
   battle:()=>play.all().find(n=>n.className==='card-battle'),
@@ -117,4 +118,40 @@ test('the graveyard window lists both players, last destroyed card first',async 
  assert.equal(graves.open,true);
  assert.deepEqual(graves.all().filter(n=>n.className==='card-piece').map(n=>n.ariaLabel),['Z','K']);
  assert.ok(graves.all().some(n=>n.children.includes('Cmentarz: B (0)')));
+});
+
+const openGraves=async t=>{
+ const view=state(1);
+ view.game.me.grave=[{u:7,card:'k'}];
+ let polls=0;
+ // Pierwsza odpowiedź daje partię; dla innej postaci serwer jeszcze nie odpowiedział.
+ const table=await openTable(t,{cardGame:id=>id==='c'?Promise.resolve(++polls>2?structuredClone({...view,game:{...view.game,version:polls}}):view):new Promise(()=>{})});
+ table.play.all().find(n=>n.className.includes('card-grave')&&n.onclick&&!n.disabled).onclick();
+ table.graves=table.play.all().find(n=>n.className==='card-graves');
+ assert.deepEqual([table.battle().open,table.graves.open],[true,true]);
+ return table;
+};
+for(const [name,leave] of [
+ ['the page is left',table=>{table.root.hidden=true;}],
+ ['the character changes',table=>{table.who.id='other';}],
+ ['cards are switched off',table=>{table.who.on=false;}],
+])test('the battle and graveyard windows close when '+name,async t=>{
+ const table=await openGraves(t);
+ leave(table);
+ t.mock.timers.tick(1500);await settle();
+ assert.deepEqual([table.battle().open,table.graves.open],[false,false]);
+});
+
+test('a new game state rebuilds the graveyard window only when a graveyard changed',async t=>{
+ const table=await openGraves(t),shown=table.graves.children;
+ for(let i=0;i<3;i++){t.mock.timers.tick(1500);await settle();}
+ assert.equal(table.graves.children,shown);
+});
+
+test('a folded window still shows whose turn it is and the time left',async t=>{
+ const table=await openTable(t);
+ table.battle().oncancel({preventDefault(){}});
+ const panel=table.play.children[0];
+ assert.ok(panel.all().some(n=>n.children.includes('Twoja tura')));
+ assert.equal(panel.querySelector('.card-clock').textContent,'1 s');
 });

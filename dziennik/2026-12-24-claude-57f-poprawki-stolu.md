@@ -11,7 +11,8 @@ Nauka: w oknie modalnym duch przeciągania i animacje muszą być dziećmi okna,
 - Strefy nie trzymają się już ramek grafiki `pole-bitwy` (w ramkach karty były za małe): tło pod polami bitwy to środek grafiki, jak wcześniej na telefonie w pionie.
 
 ## Sprawdzone
-- `npm test`.
+- `npm test` (testy zamykania okien, fokusu cmentarza i panelu tury padają po usunięciu zabezpieczeń).
+- 13 many na telefonie: napisy nie przebijają; nic ze stołu nie wychodzi nad przyklejoną rękę (375×812, 375×667, 360×640, 667×375, 1280×800).
 - Przeglądarka, partia dwóch graczy: 1280×800 (szukanie, anulowanie, atak przeciąganiem, cmentarze, zwinięcie), 375×812 i 812×375 (układ, cmentarze).
 
 ## Zostało

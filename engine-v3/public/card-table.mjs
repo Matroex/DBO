@@ -26,7 +26,7 @@ export function initCardTable({root,api,characterId,enabled,open}){
  // Walka i cmentarze leżą w oknach nad grą. Zwinięcie okna nie rusza partii: wraca się przyciskiem w zakładce.
  // Okna są dziećmi zakładki (style .dbi-cards), a duch przeciągania i animacje muszą być w oknie, bo body jest pod nim.
  const panel=el('div'),battle=el('dialog','card-battle'),graves=el('dialog','card-graves');
- let minimized='',ownGraveFirst=true,read='';
+ let minimized='',ownGraveFirst=true,read='',filled='';
  battle.setAttribute('aria-label','Walka karciana');graves.setAttribute('aria-label','Cmentarze');
  play.append(panel,battle,graves);
  const minimize=()=>{minimized=data.game.id;syncBattle();};
@@ -123,8 +123,9 @@ export function initCardTable({root,api,characterId,enabled,open}){
  }
  function away(game){
   const back=button(game.winner===null?'Wróć do walki':'Pokaż wynik',()=>{minimized='';syncBattle();},'market-primary');
-  return el('div','card-lobby-box',el('h3','','Partia z graczem '+game.opponent.name),el('p','',game.winner===null?'Zwinięcie okna nie przerywa partii, a czas tury płynie dalej.':'Partia zakończona.'),back);
+  return el('div','card-lobby-box',el('h3','','Partia z graczem '+game.opponent.name),el('p','',el('span','card-turn',turnText(game)),' ',el('span','card-clock')),el('p','',game.winner===null?'Zwinięcie okna nie przerywa partii, a czas tury płynie dalej.':'Partia zakończona.'),back);
  }
+ const turnText=game=>game.winner!==null?{me:'Wygrana!',opponent:'Przegrana',draw:'Remis'}[game.winner]:game.mulligan?'Wymiana kart':game.choice?'Twój wybór':game.waiting?'Przeciwnik wybiera':game.myTurn?'Twoja tura':'Tura przeciwnika';
  function lobby(){
   const deck=el('select');deck.name='deck';
   for(const d of decks)deck.add(new Option(d.name,d.id));
@@ -247,9 +248,11 @@ export function initCardTable({root,api,characterId,enabled,open}){
   zone.dataset.zone=(own?'me':'opp')+':field';
   return zone;
  }
- function showGraves(own){ownGraveFirst=own;read='';fillGraves();graves.showModal();}
+ function showGraves(own){ownGraveFirst=own;read='';filled='';fillGraves();graves.showModal();}
  function fillGraves(){
   const game=data?.game;if(!game)return;
+  // Przebudowa tylko po zmianie cmentarzy, żeby nie gubić fokusu ani przewinięcia.
+  const key=JSON.stringify([game.id,game.me.grave,game.opponent.grave]);if(key===filled)return;filled=key;
   const detail=el('aside','card-grave-detail');
   const show=cardId=>{read=cardId;const card=game.cards[cardId];detail.replaceChildren(...card?[cardTile(card),abilityList(card)]:[el('p','','Kliknij kartę, aby ją przeczytać.')]);};
   show(read);
@@ -348,7 +351,7 @@ export function initCardTable({root,api,characterId,enabled,open}){
   const over=game.winner!==null;
   const head=el('div','card-table-head',
    el('strong','',game.opponent.name+' · ręka: '+game.opponent.hand),
-   el('span','card-turn',over?{me:'Wygrana!',opponent:'Przegrana',draw:'Remis'}[game.winner]:game.mulligan?'Wymiana kart':game.choice?'Twój wybór':game.waiting?'Przeciwnik wybiera':game.myTurn?'Twoja tura':'Tura przeciwnika'),
+   el('span','card-turn',turnText(game)),
    el('span','card-clock'),el('span','',game.ranked?'Rankingowa':'Towarzyska'),button('Zwiń ✕',minimize));
   const controls=el('div','card-controls',...handActions(game));
   if(over)controls.append(button('Wróć do poczekalni',()=>void send({action:'close',gameId:game.id}),'market-primary'));
@@ -364,8 +367,7 @@ export function initCardTable({root,api,characterId,enabled,open}){
   return [head,prompt,el('div','card-table',board,el('div','card-side',el('aside','card-inspect',...preview(game)),log)),el('div','card-foot',controls,...over||game.mulligan?[]:[hand(game)])].filter(Boolean);
  }
  function clock(){
-  const node=play.querySelector('.card-clock');
-  if(node&&data?.game)node.textContent=data.game.winner===null?Math.max(0,Math.ceil((until-Date.now())/1000))+' s':'';
+  if(data?.game)for(const node of play.querySelectorAll('.card-clock'))node.textContent=data.game.winner===null?Math.max(0,Math.ceil((until-Date.now())/1000))+' s':'';
   if(search.open)searchTime.textContent='Czas szukania: '+Math.max(0,Math.floor((Date.now()-searchSince)/1000))+' s';
  }
  setInterval(clock,500);
