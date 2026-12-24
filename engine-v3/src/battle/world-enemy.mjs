@@ -9,7 +9,7 @@ export async function loadWorldEnemy(c,revisionId,enemyId,playerLevel=null){
  const level=e.mapId==='kwatera'&&e.mode==='mob'&&playerLevel?playerLevel:e.level;
  if(e.mode==='boss'&&!(e.stats?.hp>0))throw Error('Invalid world enemy stats');
  const rules=await loadEnemyStatRules(c,revisionId);
- const stats=enemyStats(rules,e.mode,level,e.mode==='mob'?e.combat:e.stats);
+ const stats=enemyStats(rules,e.mode,level,e.mode==='mob'?e.combat:e.stats,e.mapId);
  if(!stats||statKeys.some(k=>typeof stats[k]!=='number'||!Number.isFinite(stats[k])||stats[k]<0)||stats.hp<=0)throw Error('Invalid world enemy stats');
  return {...e,level,id:enemyId,stats,minHitPct:minHitPct(rules,e.mode)};
 }

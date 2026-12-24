@@ -1,6 +1,7 @@
 import {effectsAt,loadEffects} from '../character/dragon-shop.mjs';
 import {pvpDrops} from '../../dist/domain/pvp-sources.js';
-import {highTowerDungeon,manualHighTowerDungeonId,dungeonMinimumLevel,hasDungeonCatalog,dungeonEntriesRemaining} from './high-tower-dungeon.mjs';
+import {highTowerDungeon,manualHighTowerDungeonId,hasDungeonCatalog,dungeonEntriesRemaining} from './high-tower-dungeon.mjs';
+import {loadHighTowerRules} from '../content/high-tower-rules.mjs';
 import {projectWorldVisual} from './world-visual.mjs';
 import {loadEnemyStatRules,enemyStats} from './enemy-stats.mjs';
 import {bossAvailability} from './boss-availability.mjs';
@@ -31,7 +32,7 @@ async function encounterPreview(c,mapId,enemies,player){
  for(const e of enemies){
   const d=e.data??{};
   let stats=null;
-  try{if(rules)stats=enemyStats(rules,e.mode,e.mode==='mob'&&mapId==='kwatera'&&player?player.level:d.level,e.mode==='mob'?d.combat:d.stats);}catch{stats=null;}
+  try{if(rules)stats=enemyStats(rules,e.mode,e.mode==='mob'&&mapId==='kwatera'&&player?player.level:d.level,e.mode==='mob'?d.combat:d.stats,mapId);}catch{stats=null;}
   const drops=(e.mode==='boss'?d.drops??[]:d.drops??lootKeys(mapId,e.name).flatMap(k=>tables[k]?.rows??[])).filter(row=>row&&typeof row.itemId==='string'&&Number(row.chancePct)>0);
   if(e.mode==='mob')drops.push(...pvpDrops(mapId,e.id,d.level,player?.bonuses).map(r=>({...r,adjustedPvp:true})));
   lootRows.set(e.id,drops);
@@ -89,7 +90,7 @@ export function worldMapHandler(auth,pool,loadMap,movement=null){
     for(const e of bosses){await c.query('SAVEPOINT boss_availability');try{e.availability=await bossAvailability(c,{characterId:m[1],bossId:e.id,revisionId:rev.id});}catch{await c.query('ROLLBACK TO SAVEPOINT boss_availability');}}
    }
    if(map.id===highTowerDungeon.mapId&&map.dungeon&&await hasDungeonCatalog(c)){
-    const availability={mode:highTowerDungeon.mode,requiredLevel:dungeonMinimumLevel,...await dungeonEntriesRemaining(c,m[1])};
+    const availability={mode:highTowerDungeon.mode,requiredLevel:(await loadHighTowerRules(c)).requiredLevel,...await dungeonEntriesRemaining(c,m[1])};
     displayed.push({id:manualHighTowerDungeonId,name:highTowerDungeon.name+' (ręcznie)',...availability},{id:highTowerDungeon.id,name:highTowerDungeon.name+' (automatycznie)',...availability});
    }
    let movementPolicy=null;

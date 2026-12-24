@@ -1,12 +1,10 @@
 import {damageAfterArmor,type CombatRules} from './combat.js';
 // [55] Statystyki przeciwników mapy liczą się od wzorcowej postaci z ich poziomu.
 export interface WorldMobRules {goldPerLevel:number;trainingsPerLevel:number;mobHits:number;mobStatPct:number;bossStatPct:number;mobMinDamagePct:number;bossMinDamagePct:number}
-// Wersje zawartości sprzed [55] nie mają tych pól, a walki trzymają swoją wersję z chwili startu.
-export const defaultReferenceRules=Object.freeze({trainingsPerLevel:1,mobHits:3,mobStatPct:50,bossStatPct:100,mobMinDamagePct:1,bossMinDamagePct:3});
 const bounds={goldPerLevel:[0,1e12],trainingsPerLevel:[0,1000],mobHits:[1,1000],mobStatPct:[0,10000],bossStatPct:[0,10000],mobMinDamagePct:[0,100],bossMinDamagePct:[0,100]} as const;
 export function validateWorldMobRules(input:unknown):WorldMobRules{
  if(!input||typeof input!=='object'||Array.isArray(input))throw Error('invalid_content_definition');
- const data:Record<string,unknown>={...defaultReferenceRules,...input};
+ const data=input as Record<string,unknown>;
  return Object.fromEntries(Object.entries(bounds).map(([key,[min,max]])=>{
   const n=data[key];
   if(typeof n!=='number'||!Number.isFinite(n)||n<min||n>max)throw Error('invalid_content_definition');
@@ -25,4 +23,12 @@ export function worldMobStats(r:WorldMobRules,hit:CombatRules,level:number,ref:R
 export function worldBossStats(r:WorldMobRules,ref:ReferenceStats,own:Record<string,unknown>){
  const auto=Object.fromEntries(Object.entries(ref).map(([k,v])=>[k,share(v,r.bossStatPct)])) as unknown as ReferenceStats;
  return {...auto,...own} as ReferenceStats&Record<string,unknown>&{hp:number};
+}
+// Wzór sprzed [55]: walki na starszej wersji zawartości i tryb ręczny Wieży. Pola zostają w world_mob_stats.
+export function legacyMobStats(input:unknown,mapId:string,level:number){
+ const r=input as Record<string,number>;
+ const keys=['strengthPerLevel','lagunaStrengthPerLevel','speedPerLevel','endurancePerLevel','attackPerStrength','defensePerEndurance','hpPerLevel','hpBonusThreshold','hpBonus','goldPerLevel'];
+ if(!keys.every(k=>typeof r?.[k]==='number'&&Number.isFinite(r[k])&&r[k]>=0)||!Number.isSafeInteger(level)||level<1)throw Error('Invalid mob rules or level');
+ const strength=level*(mapId==='laguna'?r.lagunaStrengthPerLevel!:r.strengthPerLevel!),speed=level*r.speedPerLevel!,endurance=level*r.endurancePerLevel!;
+ return {strength,speed,endurance,intelligence:0,ki:0,power:0,attack:strength*r.attackPerStrength!,defense:endurance*r.defensePerEndurance!,hp:level*r.hpPerLevel!+(level>=r.hpBonusThreshold!?r.hpBonus!:0),gold:level*r.goldPerLevel!};
 }

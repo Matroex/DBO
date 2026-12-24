@@ -22,6 +22,11 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-24 — Claude — [55] poprawki po review PR 49 i scalenie [52a]
+- Gałąź i commit: claude/55-statystyki-mobow-6296aa, commit z tym wpisem
+- Zrobione: unik nie zabiera minimum 1%/3%; podział ataku nie zwiększa obrażeń; poziom moba i bossa w kreatorze do 1 000 000; walki na wersji sprzed [55] liczą się po staremu; tryb ręczny Wieży zostaje na starym wzorze (`legacy:true`, pola `strengthPerLevel` itd. zostają w `world_mob_stats`, ale kreator ich już nie pokazuje). Migracja przenumerowana na 212 (211 ma PR 48).
+- Zostało / uwagi: decyzja właściciela o mobach startowych (nowy gracz bije je dużo dłużej, CI `starter-journey`) i o ręcznych statystykach mobów.
+
 ## 2026-12-24 — Claude — [55] statystyki mobów i bossów od wzorcowej postaci
 - Gałąź i commit: claude/55-statystyki-mobow-6296aa (z Enginev3), commit z tym wpisem
 - Zrobione: wzorcowa postać (start + jeden 6 h trening na poziom, podzielony na 5 statystyk); mob = HP na 3 ciosy, atak/obrona/szybkość 50%; boss = 100% i ręczne HP; minimum trafienia 1%/3% maks. HP; zwykły atak dzielony na żywych przeciwników, techniki nie; parametry w kreatorze (`world_mob_stats`). Migracja 211 usuwa bossom stare statystyki poza HP.
@@ -34,6 +39,19 @@ Wzór wpisu:
 - Pliki: engine-v3/src/client/form-pool.mjs, src/character/technique-upgrade.mjs, src/battle/{player-snapshot,world-rewards,pvp-map}.mjs, public/{play,content-studio,creator-techniques}.mjs, test/form-bonuses-db.integration.mjs, .github/workflows/engine-v3-db.yml
 - Sprawdzone: `npm test` 857/857, `npm run test:db -- test/form-bonuses-db.integration.mjs`, w przeglądarce (jednorazowa baza): edytor puli, publikacja formy, zakup, podwójne kliknięcie bez podwójnego pobrania, włączenie formy.
 - Zostało / uwagi dla drugiego: 8 form i działanie w PvP to [43b]. Do decyzji właściciela: dwie brakujące mechaniki; „Krytyki technik” liczone jako obrażenia krytyczne technik; „Szansa na Zenkai Boost” dodaje punkty procentowe.
+
+## 2026-12-24 — Claude — [52a] poprawki po review PR 47
+- Gałąź i commit: claude/52a-wieza-tryb-reczny-660b11 (scalone Enginev3 z PR 46), commit z tym wpisem
+- Zrobione: bez duplikatów technik; Przemiana z kosztami z walk turowych (wspólne reguły w turn.ts) i nie osłabia formy PvM; przerwanie nie leczy; 0 wejść = brak wejścia; stara walka ręczna kończy się sama; jedno ładowanie naraz; wróg podchodzi; przyciski działają z klawiatury.
+- Sprawdzone: npm test (909), testy bazy world-http, dungeon-entries, boss-chests, chests, usable-items (każdy osobno).
+- Zostało / uwagi: zmian interfejsu po review nie klikałem w przeglądarce.
+
+## 2026-12-24 — Claude — [52a] Wieża: tryb ręczny na silniku walki i zasady w kreatorze
+- Gałąź i commit: claude/52a-wieza-tryb-reczny-660b11 (z Enginev3), commit z tym wpisem
+- Zrobione: tryb ręczny liczy walkę tym samym kodem co mapa (world-attacks), sterowanie 1–4 (Techniki), 5 (Przemiana), atak, odskok, zapowiadany cios, przyciski dotykowe; ręcznie 2 skrzynie, automatycznie 1; zasady „Wysoka Wieża” w kreatorze (poziom, piętra, fale, wejścia, skrzynie, zawartość). Skrzynia losuje z puli, domyślnie pustej (nie da się otworzyć i nie przepada).
+- Pliki: engine-v3/{src/battle/{manual-high-tower,manual-tower-session,high-tower-dungeon,world-battle-rules,world-adapters,world-rewards}.mjs,src/content/high-tower-rules.mjs,src/inventory/usable-items.mjs,public/{play.mjs,play.html}} i kreator.
+- Sprawdzone: npm test (902), testy bazy (w tym równoległe kroki i odbiór nagrody), przeglądarka na komputerze i w widoku telefonu. Bez migracji.
+- Zostało / uwagi: grafiki i animacje to [52b]–[52e]; zawartość skrzyni trzeba ustawić i opublikować na serwerze.
 
 ## 2026-12-23 — Claude — [53a] 31 skrzyń bossów
 - Gałąź i commit: claude/53a-skrzynie-bossow-e4d007 (z Enginev3), commit z tym wpisem

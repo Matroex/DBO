@@ -1,5 +1,6 @@
 import {loadPlayerSnapshot} from '../src/battle/player-snapshot.mjs';
-import {highTowerDungeon,dungeonMinimumLevel} from '../src/battle/high-tower-dungeon.mjs';
+import {highTowerDungeon} from '../src/battle/high-tower-dungeon.mjs';
+import {legacyHighTowerRules} from '../src/content/high-tower-rules.mjs';
 import {defaultItemQuality} from '../src/content/item-definition.mjs';
 import {dailyTimeZone} from '../src/content/daily-rules.mjs';
 
@@ -17,7 +18,7 @@ function calendarDay(raw){
 export function legacyHighTower(save,level,definitions){
  const entry=save[legacyTowerKeys.towerEntryDay],pending=save[legacyTowerKeys.towerPending];
  if(entry===undefined&&pending===undefined)return null;
- if(level<dungeonMinimumLevel||typeof entry!=='string'||(pending!==undefined&&pending!=='1'))invalid();
+ if(level<legacyHighTowerRules().requiredLevel||typeof entry!=='string'||(pending!==undefined&&pending!=='1'))invalid();
  let day,used;
  if(entry.startsWith('{')){
   let row;try{row=JSON.parse(entry);}catch{invalid();}

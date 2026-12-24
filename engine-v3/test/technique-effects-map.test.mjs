@@ -202,9 +202,9 @@ test('zmiana przemiany na inną bez tarczy zabiera tarczę poprzedniej',()=>{
  assert.equal(h.shield,0);assert.equal(h.counter,undefined);
 });
 
-test('ręczna Wysoka Wieża nie pokazuje efektów, które tam nie działają',()=>{
- const state={hero:{hp:1,ki:1,maxHp:1,maxKi:1,shield:200,counter:{turns:2,pct:100,stored:0}},enemies:[],mode:'dungeon',manualTower:initialManualTower({hp:100,ki:100,attack:1,technique:1,defense:0,speed:1,attackSpeed:0})};
- assert.deepEqual(publicWorldStatus({id:'b',version:1,status:'running',state},0).hero.effects,{});
+test('ręczna Wysoka Wieża pokazuje te same efekty co inne walki [52a]',()=>{
+ const state={hero:{hp:1,ki:1,maxHp:1,maxKi:1,shield:200,counter:{turns:2,pct:100,stored:0}},enemies:[],mode:'dungeon',manualTower:initialManualTower(5)};
+ assert.deepEqual(publicWorldStatus({id:'b',version:1,status:'running',state},0).hero.effects,{shield:200,counter:2});
 });
 
 test('[41a] mapa: seria dzieli obrażenia, premia na cios, Działo KI bez zmian',()=>{

@@ -3,7 +3,7 @@ import {revisionContent} from '../content/content-cache.mjs';
 import {trainingReward,baseTrainingHours,legacyTrainingRules,trainingAttributes} from '../character/training.mjs';
 import {validateAttributeRules,pvmAttackRange,defense} from '../../dist/domain/attributes.js';
 import {validateCombatRules} from '../../dist/domain/combat.js';
-import {validateWorldMobRules,worldMobStats,worldBossStats} from '../../dist/domain/world-mob.js';
+import {validateWorldMobRules,worldMobStats,worldBossStats,legacyMobStats} from '../../dist/domain/world-mob.js';
 
 // Sumy nagród treningów od 1. poziomu; liczone raz i dokładane w górę (poziom 1 000 000 to ułamek sekundy).
 const sums=new Map();
@@ -25,12 +25,15 @@ export function loadEnemyStatRules(c,revisionId){
   const {rows}=await c.query("SELECT definition_id,data FROM content_definitions WHERE revision_id=$1 AND ((kind='combat_rules' AND definition_id IN ('world_mob_stats','training','attributes','hit')) OR (kind='starter_rules' AND definition_id='default'))",[revisionId]);
   const data=Object.fromEntries(rows.map(r=>[r.definition_id,r.data]));
   if(!data.world_mob_stats)throw Error('Missing mob rules');
-  return {mob:validateWorldMobRules(data.world_mob_stats),training:data.training??legacyTrainingRules,attributes:validateAttributeRules(data.attributes),hit:validateCombatRules(data.hit),starter:data.default?.stats??{}};
+  // Wersja sprzed [55] (bez wzorcowej postaci): walki trwające przy wdrożeniu liczą się po staremu.
+  const legacy=data.world_mob_stats;
+  return {legacy,mob:legacy.trainingsPerLevel===undefined?null:validateWorldMobRules(legacy),training:data.training??legacyTrainingRules,attributes:validateAttributeRules(data.attributes),hit:validateCombatRules(data.hit),starter:data.default?.stats??{}};
  });
 }
 // mode: 'mob' albo 'boss'; own: statystyki z definicji (mob: combat, boss: stats).
-export function enemyStats(rules,mode,level,own){
+export function enemyStats(rules,mode,level,own,mapId){
+ if(!rules.mob)return mode==='boss'?own:{...legacyMobStats(rules.legacy,mapId,level),...own};
  const ref=referenceStats(rules,level);
  return mode==='boss'?worldBossStats(rules.mob,ref,own??{}):{...worldMobStats(rules.mob,rules.hit,level,ref),...own};
 }
-export const minHitPct=(rules,mode)=>mode==='boss'?rules.mob.bossMinDamagePct:rules.mob.mobMinDamagePct;
+export const minHitPct=(rules,mode)=>!rules.mob?0:mode==='boss'?rules.mob.bossMinDamagePct:rules.mob.mobMinDamagePct;

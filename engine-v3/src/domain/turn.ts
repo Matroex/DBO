@@ -52,6 +52,15 @@ export function statBonus(fx:Effects|undefined,values:Record<Stat,number>){
  return Object.fromEntries(statKeys.map(k=>[k,(fx?.statsAll?.pct??0)+(k===order[0]?fx?.statStrongest?.pct??0:0)+(order.indexOf(k)<3?fx?.statTop3?.pct??0:0)+(fx?.statsSelected?.[`${k}Pct`]??0)])) as Record<Stat,number>;
 }
 export const basicSeriesHits=(s:NonNullable<Effects['basicSeries']>,strength:number,enemyEndurance:number)=>Math.max(1,Math.min(s.limit,Math.floor(s.shots+s.perTenThousand*(strength-enemyEndurance)/10000)));
+// Reguły włączonej formy wspólne dla walk turowych i ręcznej Wieży [52a].
+// Koszt utrzymania za turę; null, gdy KI nie starcza i forma gaśnie.
+export function payUpkeep(f:{ki:number;maxKi?:number|undefined},fx:Effects|undefined):number|null{
+ const cost=Math.round((f.maxKi??f.ki)*(fx?.kiUpkeep?.pct??0)/100);
+ if(f.ki<cost)return null;
+ f.ki-=cost;return cost;
+}
+export const formRamp=(fx:Effects|undefined,turns:number)=>(fx?.ramp?.pct??0)*turns;
+export const endReleaseDamage=(stored:number,fx:Effects|undefined)=>stored*(fx?.endRelease?.pct??0)/100;
 function endForm(f:Fighter){
  // HP skaluje się w tej samej proporcji co maks. HP, więc wyłączanie i włączanie formy nie leczy.
  if(f.formHp){const max=f.maxHp??f.hp;f.maxHp=max-f.formHp;f.hp*=f.maxHp/max;}
@@ -176,8 +185,8 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  const releaseForm=()=>{
   // Przeciwnik, który właśnie wstał, nie dostaje oddanych obrażeń w tej turze: zostają na później.
   if(d.revived&&!target.revived)return;
-  const stored=a.formDamage??0,pct=a.buffEffects?.endRelease?.pct??0;a.formDamage=undefined;
-  if(stored>0&&pct>0&&a.hp>0&&d.hp>0)events.push({kind:'technique',counter:true,damage:blocked(a.passive?.divine??a.buffEffects?.divine)||mode==='pvp'&&(d.protectedUntil??0)>=round?0:hurt(d,stored*pct/100)});
+  const stored=a.formDamage??0,release=endReleaseDamage(stored,a.buffEffects);a.formDamage=undefined;
+  if(release>0&&a.hp>0&&d.hp>0)events.push({kind:'technique',counter:true,damage:blocked(a.passive?.divine??a.buffEffects?.divine)||mode==='pvp'&&(d.protectedUntil??0)>=round?0:hurt(d,release)});
  };
  const finish=()=>{
   if(!a.buffTurns)releaseForm();
@@ -190,11 +199,10 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  if(a.hp<=0||d.hp<=0)return {actor:a,target:d,events};
  if(a.bleedTurns>0){a.bleedTurns--;const damage=mode==='pvp'&&(a.protectedUntil??0)>=round?0:hurt(a,a.bleedDamage*(1-(a.guardTurns>0?a.guardReduction:0)));events.push({kind:'bleedTick',damage});if(a.hp<=0)return finish();}
  // [42a] Koszt utrzymania formy; ogłuszenie nie zużywa jej tur, więc i KI.
- const upkeep=a.stunTurns<=0&&(a.buffTurns??0)>0?a.buffEffects?.kiUpkeep?.pct??0:0;
- if(upkeep){
-  const kiCost=Math.round((a.maxKi??a.ki)*upkeep/100);
-  if(a.ki<kiCost){a.buffTurns=0;endForm(a);events.push({kind:'formEnd'});}
-  else{a.ki-=kiCost;events.push({kind:'formUpkeep',kiCost});}
+ if(a.stunTurns<=0&&(a.buffTurns??0)>0&&a.buffEffects?.kiUpkeep?.pct){
+  const kiCost=payUpkeep(a,a.buffEffects);
+  if(kiCost===null){a.buffTurns=0;endForm(a);events.push({kind:'formEnd'});}
+  else events.push({kind:'formUpkeep',kiCost});
  }
  const mine=passiveOf(a);
  a.absorbed=tickAbsorbed(a.absorbed);
@@ -247,7 +255,7 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  const support=!!fx&&tech?.baseDamage===0;
  const theirs=passiveOf(d);
  // [43b] Premia rosnąca: +% za każdą turę formy, licząc bieżącą.
- const ramp=buffActive?(mine?.ramp?.pct??0)*((a.formTurns??0)-(a.buffTurns??0)):0;
+ const ramp=buffActive?formRamp(mine,(a.formTurns??0)-(a.buffTurns??0)):0;
  // [41a] Statystyki po Wchłonięciu: moje plus zabrane przeze mnie, minus zabrane mi.
  const boosted=(base:number,stat:Stat,own:Fighter)=>base*(1+(own.formStats?.[stat]??0)/100);
  const net=(base:number,key:'attack'|'armor'|'speed'|'intelligence'|'ki',own:Fighter,other:Fighter)=>Math.max(0,boosted(base,key==='attack'?'strength':key==='armor'?'endurance':key,own)+(own.absorbed?.[key]??0)-(other.absorbed?.[key]??0));

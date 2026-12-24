@@ -126,14 +126,17 @@ test('both modes of High Tower share one daily entry and grant a single chest on
   assert.equal((await start()).error,'dungeon_daily_limit');
   const tick=(expectedTick,inputs)=>request(root+'/world-battle/dungeon-step',{battleId:manual.id,expectedTick,inputs});
   assert.equal((await tick(5,[1])).error,'dungeon_tick_conflict');
-  assert.equal((await tick(0,[8])).status,400);
+  assert.equal((await tick(0,[256])).status,400);
+  assert.equal((await request(root+'/world-battle/dungeon-step',{battleId:manual.id,expectedTick:0,inputs:[0],loadout:{techniques:['cudza_technika',null,null,null],form:null}})).status,400);
   const result=await pool.query("SELECT state FROM active_world_battles WHERE id=$1",[manual.id]);
   const manualState=result.rows[0].state;
   manualState.started-=480000;manualState.processedThrough-=480000;
   await pool.query('UPDATE active_world_battles SET state=$2::jsonb WHERE id=$1',[manual.id,JSON.stringify(manualState)]);
   for(let attempt=0;attempt<180&&manual.status==='running';attempt++){
-   const stepped=await tick(manual.manualTower.tick,Array(40).fill(3));
-   assert.equal(stepped.status,200);
+   // Dwa równoległe kroki z tego samego ticku: serwer przyjmuje jeden.
+   const pair=await Promise.all([1,2].map(()=>tick(manual.manualTower.tick,Array(40).fill(3))));
+   const stepped=pair.find(x=>x.status===200);
+   assert.ok(stepped);
    manual=stepped.battle;
   }
   assert.equal(manual.outcome,'win');
@@ -141,9 +144,47 @@ test('both modes of High Tower share one daily entry and grant a single chest on
   assert.equal(manual.kills,30);
   assert.equal((await tick(0,[1])).battle.manualTower.tick,manual.manualTower.tick);
   const manualLoot=await request(root+'/world-battle');
-  assert.equal(manualLoot.battle.pendingLoot.find(i=>i.definitionId==='high-tower-chest').quantity,1);
-  const manualClaim=await request(root+'/world-battle/claim',{battleId:manual.id});
-  assert.equal(manualClaim.replayed,false);
-  assert.equal((await pool.query("SELECT 1 FROM inventory_items WHERE character_id=$1 AND definition_id='high-tower-chest'",[id])).rowCount,2);
+  assert.equal(manualLoot.battle.pendingLoot.find(i=>i.definitionId==='high-tower-chest').quantity,2);
+  const manualClaim=()=>request(root+'/world-battle/claim',{battleId:manual.id});
+  assert.deepEqual((await Promise.all([manualClaim(),manualClaim()])).map(r=>r.replayed).sort(),[false,true]);
+  const chests=async()=>(await pool.query("SELECT id,sum(quantity) OVER()::int total FROM inventory_items WHERE character_id=$1 AND definition_id='high-tower-chest'",[id])).rows;
+  const owned=await chests();
+  assert.equal(owned[0].total,3);
+  // Domyślnie skrzynia nie ma zawartości: nie da się jej otworzyć i nie przepada.
+  const opened=await request(root+'/inventory',{action:'open',itemId:owned[0].id,operationId:randomUUID()});
+  assert.equal(opened.error,'item_not_usable');
+  assert.equal((await chests())[0].total,3);
+
+  // Przerwanie z włączoną Przemianą nie zapisuje przeskalowanego HP, a walka w starym formacie kończy się sama.
+  const again=async()=>{
+   await pool.query('DELETE FROM character_high_tower_entries WHERE character_id=$1',[id]);
+   const next=await startManual();
+   assert.equal(next.status,200);
+   return {battleId:next.battle.id,state:(await pool.query('SELECT state FROM active_world_battles WHERE id=$1',[next.battle.id])).rows[0].state};
+  };
+  const save=(battleId,state)=>pool.query('UPDATE active_world_battles SET state=$2::jsonb WHERE id=$1',[battleId,JSON.stringify(state)]);
+  const formed=await again(),baseHp=formed.state.hero.maxHp;
+  Object.assign(formed.state.manualTower,{form:{turns:3,total:3,damagePct:0},formOption:{effects:{maxHp:{pct:100}}},formShield:0});
+  Object.assign(formed.state.hero,{hp:baseHp*2,maxHp:baseHp*2});
+  await save(formed.battleId,formed.state);
+  assert.equal((await request(root+'/world-battle/stop',{battleId:formed.battleId})).battle.status,'finished');
+  assert.equal(Number((await pool.query('SELECT hp FROM character_current_vitals WHERE character_id=$1',[id])).rows[0].hp),baseHp);
+  assert.equal((await request(root+'/world-battle/claim',{battleId:formed.battleId})).status,200);
+  // Prawdziwa przemiana z bazy pod klawiszem 5: koszty i premie z danych techniki.
+  await pool.query("INSERT INTO character_techniques(character_id,technique_id,level) VALUES($1,'ssj',3)",[id]);
+  const saiyan=await again();
+  saiyan.state.started-=60000;saiyan.state.processedThrough-=60000;
+  await save(saiyan.battleId,saiyan.state);
+  const form=await request(root+'/world-battle/dungeon-step',{battleId:saiyan.battleId,expectedTick:0,inputs:[0,128,0],loadout:{techniques:[null,null,null,null],form:'ssj'}});
+  // Przemiana wymaga przeciwnika na piętrze, nie zasięgu, więc włącza się od razu.
+  assert.equal(form.status,200);
+  assert.ok(form.battle.manualTower.form.turns>0);
+  assert.equal((await request(root+'/world-battle/stop',{battleId:saiyan.battleId})).battle.status,'finished');
+  assert.equal((await request(root+'/world-battle/claim',{battleId:saiyan.battleId})).status,200);
+  const old=await again();
+  old.state.manualTower={phase:'running',floor:0};
+  await save(old.battleId,old.state);
+  const ended=await request(root+'/world-battle/settle',{battleId:old.battleId});
+  assert.deepEqual([ended.battle.status,ended.battle.outcome],['finished','stopped']);
  }finally{await new Promise(resolve=>server.close(resolve));await pool.end();}
 });

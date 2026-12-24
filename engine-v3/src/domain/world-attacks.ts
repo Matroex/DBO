@@ -96,7 +96,7 @@ export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero
      ...(crit?{criticalChancePct:input.criticalChancePct+crit.chancePct,minCriticalMultiplier:crit.multiplier}:{}),
      intelligenceReduction:shot?intelligenceReduction(t,Math.max(0,e.intelligence-(loss?.intelligence??0)),(h.techniqueIntelligence??0)+(gain?.intelligence??0)):0},random);
     const whole=hit.damage*(opts.boss?1+Math.max(0,h.bossDamagePct)/100:1);
-    const actual=Math.min(e.hp,!shot&&crowd>1&&whole>0?Math.max(1,whole/crowd):whole);
+    const actual=Math.min(e.hp,!shot&&crowd>1?Math.min(whole,Math.max(1,whole/crowd)):whole);
     e.hp=round(Math.max(0,e.hp-actual));
     half(e);
     if(!hit.dodged){landed=true;struck=true;dealt+=actual;if(shot){shotLanded=true;shotDealt+=actual;gearProcs(e);}}
@@ -151,6 +151,6 @@ export function enemyWorldAttack(r:CombatRules,h:Partial<EffectState>&{hp:number
  const damage=hit.damage*multiplier*(opts.special?(opts.specialMultiplier??3):1);
  // Redukcja i tarcza z technik, potem HP.
  // [55] Trafienie zabiera co najmniej procent maks. HP; tarcze nadal pochłaniają.
- hurt(h as EffectState,damage,(h.maxHp??0)*(opts.minHitPct??0)/100);h.hp=round(Math.max(0,h.hp));
+ hurt(h as EffectState,damage,hit.dodged?0:(h.maxHp??0)*(opts.minHitPct??0)/100);h.hp=round(Math.max(0,h.hp));
  return {...hit,damage,defeated:h.hp<=0};
 }

@@ -8,6 +8,8 @@ import {WorldService} from '../src/battle/world-service.mjs';
 import {buildWorldStart,buildWorldContext} from '../src/battle/world-adapters.mjs';
 import {calculateWorldKill} from '../src/battle/world-rewards.mjs';
 import {worldCommandHandler} from '../src/battle/world-command-http.mjs';
+import {loadDungeonWaves} from '../src/battle/high-tower-dungeon.mjs';
+import {legacyWorldClockRules} from '../dist/domain/world-clock.js';
 import {loadWorldEnemy} from '../src/battle/world-enemy.mjs';
 import {publicWorldStatus} from '../src/battle/world-status-http.mjs';
 import {combatStatsHandler} from '../src/character/combat-stats-http.mjs';
@@ -187,7 +189,8 @@ test('[55] published content: mob rules describe the reference character and bos
  const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
  try{
   const {rows}=await pool.query("SELECT d.kind,d.definition_id,d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND ((d.kind='enemy' AND d.data->>'mode'='boss') OR d.definition_id='world_mob_stats')");
-  assert.deepEqual(rows.find(r=>r.definition_id==='world_mob_stats').data,{goldPerLevel:5,trainingsPerLevel:1,mobHits:3,mobStatPct:50,bossStatPct:100,mobMinDamagePct:1,bossMinDamagePct:3});
+  const mobRules=rows.find(r=>r.definition_id==='world_mob_stats').data;
+  for(const [key,value] of Object.entries({goldPerLevel:5,trainingsPerLevel:1,mobHits:3,mobStatPct:50,bossStatPct:100,mobMinDamagePct:1,bossMinDamagePct:3,strengthPerLevel:4,hpPerLevel:5}))assert.equal(mobRules[key],value,key);
   const bosses=rows.filter(r=>r.kind==='enemy');
   assert.ok(bosses.length);
   for(const {definition_id,data} of bosses){
@@ -197,5 +200,17 @@ test('[55] published content: mob rules describe the reference character and bos
   const revision=(await pool.query("SELECT id FROM content_revisions WHERE status='published'")).rows[0].id;
   const boss=await loadWorldEnemy(pool,revision,'centralforest:boss');
   assert.equal(boss.stats.hp,6000);assert.ok(boss.stats.attack>1000);assert.equal(boss.minHitPct,3);
+  // Walki trwające przy wdrożeniu trzymają poprzednią wersję: stare statystyki, bez minimum trafienia.
+  const parent=(await pool.query("WITH RECURSIVE line AS (SELECT id,parent_revision_id,0 AS depth FROM content_revisions WHERE status='published' UNION ALL SELECT r.id,r.parent_revision_id,line.depth+1 FROM content_revisions r JOIN line ON r.id=line.parent_revision_id) SELECT line.id FROM line JOIN content_definitions d ON d.revision_id=line.id WHERE d.definition_id='world_mob_stats' AND NOT d.data ? 'trainingsPerLevel' ORDER BY line.depth LIMIT 1")).rows[0].id;
+  const before=await loadWorldEnemy(pool,parent,'centralforest:boss');
+  assert.equal(before.stats.attack,650);assert.equal(before.minHitPct,0);
+  assert.equal((await loadWorldEnemy(pool,parent,'forest:mob:0')).stats.hp,25);
+  // Tryb ręczny Wieży [52a] zostaje poza nowymi zasadami; automatyczna Wieża je dostaje.
+  const manual=await loadDungeonWaves(pool,revision,legacyWorldClockRules,{base:60,legacy:true});
+  const guard=manual.enemies[0];
+  assert.deepEqual([guard.level,guard.stats.attack,guard.stats.hp,guard.minHitPct],[60,120,300,0]);
+  assert.equal(manual.floor(0,0)[0].minHitPct,undefined);
+  const auto=(await loadDungeonWaves(pool,revision,legacyWorldClockRules)).enemies[0];
+  assert.equal(auto.minHitPct,1);assert.ok(auto.stats.attack>guard.stats.attack*5);
  }finally{await pool.end();}
 });
