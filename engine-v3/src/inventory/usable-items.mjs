@@ -18,6 +18,7 @@ import {boxItemId} from '../character/character-box-id.mjs';
 import {defaultItemQuality} from '../content/item-definition.mjs';
 import {grantItem,defaultBagCapacity,nextBagCell,loadBagRows,stackRows,stackTotal} from './repository.mjs';
 import {allocateBagCells,bagOccupancy,isTallItem} from '../client/inventory-view.mjs';
+import {loadHighTowerRules,towerChestId} from '../content/high-tower-rules.mjs';
 import {markBagId,markItemId} from '../client/marks.mjs';
 import {rollMarkFromBag} from '../content/mark-rules.mjs';
 import {loadMarkRules} from './marks.mjs';
@@ -28,9 +29,9 @@ import {parseBook,readBook,rewindReads,rewinderId} from '../character/technique-
 export const zenBeans=['zen-bean-red','zen-bean-blue','zen-bean-green','zen-bean-purple'];
 const kiKinds=['ataku','mocy','ducha','mistrzostwa','boga','zniszczenia','demonow','zaswiatow'];
 export const forgetItemId='zapomnienie-wyniesienia';
-export const canOpenItem=(id,rules=legacyUsableRules())=>id===forgetItemId||!!parseBook(id)||id===rewinderId||id==='ki-particle'||id===markBagId||Object.hasOwn(packs,id)||Object.hasOwn(boosts,id)||Object.hasOwn(rules.containers,id)||zenBeans.includes(id)||isPremiumItem(id);
+export const canOpenItem=(id,rules=legacyUsableRules())=>id===towerChestId||id===forgetItemId||!!parseBook(id)||id===rewinderId||id==='ki-particle'||id===markBagId||Object.hasOwn(packs,id)||Object.hasOwn(boosts,id)||Object.hasOwn(rules.containers,id)||zenBeans.includes(id)||isPremiumItem(id);
 // Przedmioty, z których wypadają inne przedmioty (poza szkatułkami): tylko je otwiera się po kilka.
-export const givesItems=(id,rules)=>id==='ki-particle'||id===markBagId||Object.hasOwn(packs,id)||Object.hasOwn(rules.containers,id);
+export const givesItems=(id,rules)=>id===towerChestId||id==='ki-particle'||id===markBagId||Object.hasOwn(packs,id)||Object.hasOwn(rules.containers,id);
 export const operationPattern=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export async function once(c,{characterId,operationId,action,target,createdAt=null},run){
  if(typeof operationId!=='string'||!operationPattern.test(operationId))throw Error('invalid_request');
@@ -122,6 +123,12 @@ async function openOne(c,{characterId,itemId,roll}){
   const chestRules=await loadChestRules(c,revisionId);
   const chest=[...chestRules?.chests??[],...chestRules?.bossChests??[]].find(x=>x.chestId===item.definition_id);
   if(chest)return openChest(c,{characterId,revisionId,item,chest});
+  // Skrzynia Wieży: pula z kreatora, bez klucza. Pustej nie da się otworzyć i się nie zużywa.
+  if(item.definition_id===towerChestId){
+   const pool=(await loadHighTowerRules(c,revisionId)).contents;
+   if(!pool.length)throw Error('item_not_usable');
+   return openChest(c,{characterId,revisionId,item,chest:{pool}});
+  }
   // Skrzynia Postaci ma własne akcje; kontener z kreatora nie może jej zjeść razem z postacią.
   if(item.definition_id===boxItemId||!isTitle&&!meal&&!canOpenItem(item.definition_id,rules)||item.upgrade_level!==0||Object.keys(item.attributes??{}).some(k=>k!=='dragonBound'))throw Error('item_not_usable');
   // Sakwa znaków losuje rodzaj i poziom według szans z kreatora.

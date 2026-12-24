@@ -5767,3 +5767,12 @@ body .item-tooltip,body .item-actions{z-index:2147482000}
 .tech-pool small.is-missing{color:#ff9d8a}
 .tech-pool-buy{display:flex;flex-direction:column;align-items:flex-end;gap:4px;text-align:right}
 .tech-pool .tech-upgrade{margin:0;min-width:96px;min-height:32px;padding:5px 12px;font-size:14px}
+
+/* [52a] Sterowanie ręczne Wieży: przyciski dotykowe i wybór technik. */
+#game #manualTower .tower-controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:8px}
+#game #manualTower .tower-controls button{min-height:48px;touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden;text-overflow:ellipsis}
+#game #manualTower .tower-setup{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:10px;align-items:end}
+#game #manualTower .tower-setup[hidden],#game #manualTower .tower-controls[hidden]{display:none}
+#game #manualTower .tower-setup p{grid-column:1/-1;margin:0}
+#game #manualTower .tower-setup select{width:100%;min-height:40px;background:#151b1e;color:#e8e1d4;border:1px solid #826b40;border-radius:4px}
+@media (max-width:560px){#game #manualTower .tower-controls{grid-template-columns:repeat(2,minmax(0,1fr))}}

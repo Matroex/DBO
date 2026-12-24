@@ -4,7 +4,7 @@ Data: 2026-12-23, wersja 4. Gra nie została zmieniona. Liczby pochodzą z symul
 
 ## W skrócie dla właściciela
 
-**Co proponuję:** ograniczyć obrażenia zadawane w jednej turze, od 10. rundy zabierać obu stronom naraz coraz więcej życia, a w osobnym zadaniu zmniejszyć redukcje na przedmiotach do jednej czwartej. **Co to daje w walkach między graczami:** walka trwa co najmniej 5 rund, prawie zawsze do 15 (najpóźniej po 16), nikt nie ginie od jednego ciosu i nie ma remisów. Z potworami to się nie zmienia: nadal giną od jednego ciosu. **Czego nie daje:** Nameczanin z buildem „Redukcja” nadal wygrywa ok. 97–99% walk z pozostałymi postaciami. Każda postać ma wprawdzie jednego przeciwnika, z którym przegrywa co najmniej 20% walk, więc cel „nikt nie jest nie do pokonania” jest spełniony tylko w tym słabym sensie. **Cena:** to w praktyce twardy koniec walki, który rozstrzyga ok. 44% walk na poziomie 500 i 68% na poziomie 100. **Druga cena:** rasy się rozjeżdżają (Nameczanin wygrywa 87–88% walk), a premie ataku powyżej pewnego poziomu przestają się liczyć. **Twoja decyzja:** pytania 1–5 poniżej; pozostałe to szczegóły.
+**Co proponuję:** ograniczyć obrażenia zadawane w jednej turze, od 10. rundy zabierać obu stronom naraz coraz więcej życia, a w osobnym zadaniu zmniejszyć redukcje na przedmiotach do jednej czwartej. **Co to daje w walkach między graczami:** walka trwa co najmniej 5 rund, prawie zawsze do 15 (najpóźniej po 16), nikt nie ginie od jednego ciosu i nie ma remisów. W walkach z potworami nadal zdarzają się zabójstwa jednym ciosem, w obie strony. **Czego nie daje:** Nameczanin z buildem „Redukcja” nadal wygrywa ok. 97–99% walk z pozostałymi postaciami. Każda postać ma wprawdzie jednego przeciwnika, z którym przegrywa co najmniej 20% walk, więc cel „nikt nie jest nie do pokonania” jest spełniony tylko w tym słabym sensie. **Cena:** to w praktyce twardy koniec walki, który rozstrzyga ok. 44% walk na poziomie 500 i 68% na poziomie 100. **Druga cena:** rasy się rozjeżdżają (Nameczanin wygrywa 87–88% walk), a premie ataku powyżej pewnego poziomu przestają się liczyć. **Twoja decyzja:** pytania 1–5 poniżej; pozostałe to szczegóły.
 
 **Runda** to jeden ruch każdej ze stron. **Jednym ciosem** to walka, w której ktoś z pełnym życiem pada od jednego ciosu lub jednej tury przeciwnika.
 
@@ -22,6 +22,8 @@ Data: 2026-12-23, wersja 4. Gra nie została zmieniona. Liczby pochodzą z symul
 10. Czy założyć osobne zadania na **siłę mobów i bossów** oraz na **słabość KI**?
 
 ## Proponowany pakiet
+
+Nowe zasady (punkty 2 i 3) dotyczą walk między graczami. W walkach z potworami nie są sprawdzone.
 
 1. **Krzywa suma/(suma+K), K = 100** na tym, co zabiera lub blokuje przeciwnika (ustalone w [46]).
 2. **Ograniczenie obrażeń w turze (nowa zasada).** L to 25% maksymalnego życia ofiary, S to obrażenia zadane w jednej turze. Ofiara traci S × L / (S + L). Mały cios działa prawie jak dziś, ogromny zbliża się do 25% życia i nigdy go nie przekracza. Przykład dla życia 200 000: cios 10 000 zabiera 8 333, cios 200 000 zabiera 40 000.

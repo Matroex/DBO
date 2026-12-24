@@ -22,6 +22,11 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-24 — Claude — [46a] Scalenie i dwa zdania w raporcie
+- Gałąź i commit: claude/46a-remisy (PR 45)
+- Zrobione: scalony Enginev3, doprecyzowany zakres nowych zasad i walki z potworami.
+- Sprawdzone: npm test.
+
 ## 2026-12-24 — Claude — [46a] Uściślenia skrótu raportu
 - Gałąź i commit: claude/46a-remisy (PR 45)
 - Zrobione: poprawione obietnice w skrócie i pytaniach, nazwa testu; scalony Enginev3.
@@ -44,6 +49,19 @@ Wzór wpisu:
 - Zrobione: tools/balance-draws.mjs, sekcja o remisach w raporcie i tabele; gra bez zmian.
 - Sprawdzone: npm test.
 - Zostało: decyzja właściciela; nie sprawdzony wpływ kolejności ruchu.
+
+## 2026-12-24 — Claude — [52a] poprawki po review PR 47
+- Gałąź i commit: claude/52a-wieza-tryb-reczny-660b11 (scalone Enginev3 z PR 46), commit z tym wpisem
+- Zrobione: bez duplikatów technik; Przemiana z kosztami z walk turowych (wspólne reguły w turn.ts) i nie osłabia formy PvM; przerwanie nie leczy; 0 wejść = brak wejścia; stara walka ręczna kończy się sama; jedno ładowanie naraz; wróg podchodzi; przyciski działają z klawiatury.
+- Sprawdzone: npm test (909), testy bazy world-http, dungeon-entries, boss-chests, chests, usable-items (każdy osobno).
+- Zostało / uwagi: zmian interfejsu po review nie klikałem w przeglądarce.
+
+## 2026-12-24 — Claude — [52a] Wieża: tryb ręczny na silniku walki i zasady w kreatorze
+- Gałąź i commit: claude/52a-wieza-tryb-reczny-660b11 (z Enginev3), commit z tym wpisem
+- Zrobione: tryb ręczny liczy walkę tym samym kodem co mapa (world-attacks), sterowanie 1–4 (Techniki), 5 (Przemiana), atak, odskok, zapowiadany cios, przyciski dotykowe; ręcznie 2 skrzynie, automatycznie 1; zasady „Wysoka Wieża” w kreatorze (poziom, piętra, fale, wejścia, skrzynie, zawartość). Skrzynia losuje z puli, domyślnie pustej (nie da się otworzyć i nie przepada).
+- Pliki: engine-v3/{src/battle/{manual-high-tower,manual-tower-session,high-tower-dungeon,world-battle-rules,world-adapters,world-rewards}.mjs,src/content/high-tower-rules.mjs,src/inventory/usable-items.mjs,public/{play.mjs,play.html}} i kreator.
+- Sprawdzone: npm test (902), testy bazy (w tym równoległe kroki i odbiór nagrody), przeglądarka na komputerze i w widoku telefonu. Bez migracji.
+- Zostało / uwagi: grafiki i animacje to [52b]–[52e]; zawartość skrzyni trzeba ustawić i opublikować na serwerze.
 
 ## 2026-12-23 — Claude — [53a] 31 skrzyń bossów
 - Gałąź i commit: claude/53a-skrzynie-bossow-e4d007 (z Enginev3), commit z tym wpisem

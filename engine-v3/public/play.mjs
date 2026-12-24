@@ -3139,12 +3139,12 @@ function renderBattlePanel(w){
  const previous=previousBattleVitals?.id===b.id?previousBattleVitals:null;
  const changed=previous&&previous.version!==b.version;
  // Nagłówek jak w main: „BŁĘKITNA LAGUNA · EXPowisko” / „DUNGEON · Piętro”.
- $('battleLocation').textContent=b.tower?'WIEŻA MOCY · Piętro '+b.tower.floor+' · '+(b.tower.group>=b.tower.groups?'Strażnik Piętra':'Grupa '+(b.tower.group+1)+' / '+b.tower.groups):b.manualTower?'DUNGEON · Piętro '+b.manualTower.floor+' / 5':b.dungeon?'DUNGEON · Piętro '+b.dungeon.floor+' / '+b.dungeon.floors+' · fala '+b.dungeon.wave+'/'+b.dungeon.waves:(w.map?.name??'Świat').toLocaleUpperCase('pl')+(b.worldBoss?' · WORLD BOSS':b.mode==='boss'?'':' · EXPowisko');
+ $('battleLocation').textContent=b.tower?'WIEŻA MOCY · Piętro '+b.tower.floor+' · '+(b.tower.group>=b.tower.groups?'Strażnik Piętra':'Grupa '+(b.tower.group+1)+' / '+b.tower.groups):b.manualTower?'DUNGEON · Piętro '+b.manualTower.floor+' / '+b.manualTower.floors:b.dungeon?'DUNGEON · Piętro '+b.dungeon.floor+' / '+b.dungeon.floors+' · fala '+b.dungeon.wave+'/'+b.dungeon.waves:(w.map?.name??'Świat').toLocaleUpperCase('pl')+(b.worldBoss?' · WORLD BOSS':b.mode==='boss'?'':' · EXPowisko');
  const outcomes={win:'Walka zakończona!',loss:'Walka zakończona!',expired:'Walka zakończona!',stopped:'Walka zakończona!'};
  $('battleTitle').textContent=b.status==='running'?(b.behindMs?'⏳ Nadrabianie walki — zostało '+Math.ceil(b.behindMs/60000)+' min':'⚔️ Trwająca walka'):outcomes[b.outcome]??'Walka zakończona!';
  const fmt=v=>displayNumber(v);
  // Bohater i przeciwnicy w markupie z main (world-hero-grid, world-health z animacją ubytku HP i sloty efektów).
- const host=$('battleHero'),vitals=b.manualTower??b.hero;
+ const host=$('battleHero'),vitals=b.hero;
  if(!host.querySelector('.world-hero-grid')){
   host.innerHTML='<div class="world-character-name"><strong></strong></div><div class="world-hero-grid"><div><div class="world-vital-label"><span>Twoje HP</span><span data-hp></span></div><div class="world-health hero"><span class="world-hp-trail"></span><span class="world-hp-fill"></span><div class="world-damage-layer"></div></div><div class="world-status-slots" aria-label="Statusy postaci"></div></div><div><div class="world-vital-label"><span>Twoje KI</span><span data-ki></span></div><div class="world-health ki"><span></span></div></div></div>';
  }
@@ -3158,7 +3158,7 @@ function renderBattlePanel(w){
  const heroLayer=host.querySelector('.world-hero-grid .hero .world-damage-layer'),hits=freshHits(b,previous?.at);
  // Ręczna Wieża nie ma dziennika, więc tam zostaje różnica HP.
  if(b.manualTower&&changed)damageNumber(heroLayer,'hurt',previous.heroHp-vitals.hp);
- if(b.manualTower)renderManualTower(b.manualTower,b.status==='running');
+ if(b.manualTower)renderManualTower(b,b.status==='running');
  const enemies=$('battleEnemies');enemies.style.setProperty('--enemy-count',String(Math.max(1,Math.min(3,b.enemies.length))));
  const signature=b.id+':'+(b.tower?b.tower.floor+':'+b.tower.group+':':'')+b.enemies.map(e=>e.slot??e.id).join(',');
  if(enemies.dataset.signature!==signature){
@@ -4503,15 +4503,50 @@ async function refreshDaily(claim=null){
 $('dailyRefresh').onclick=()=>void refreshDaily();
 
 
-function renderManualTower(tower,running){
- const canvas=$('manualTowerScene'),ctx=canvas.getContext('2d');
+const manualBits={walk:1,attack:2,dodge:4,s0:8,s1:16,s2:32,s3:64,form:128},manualKeys={w:'walk',arrowup:'walk',j:'attack',k:'dodge',' ':'dodge',1:'s0',2:'s1',3:'s2',4:'s3',5:'form'};
+// Wybór technik przed walką; po pierwszym kroku trzyma go serwer.
+let manualLoadout=null,manualSetupBattle=null,manualHits=[],manualSeen=null;
+const manualHeld=new Map(),manualPending=new Map();
+function resetManualControls(){manualHeld.clear();manualPending.clear();}
+async function fillManualSetup(battleId){
+ const character=id(),{techniques,transformations}=await api.techniques(character);
+ if(id()!==character||manualSetupBattle!==battleId)return;
+ let saved={};try{saved=JSON.parse(localStorage.getItem('dbi.tower.'+character))??{};}catch{/* brak pamięci przeglądarki: wybór domyślny */}
+ // Ta sama technika nie może stać w dwóch slotach (serwer to odrzuca).
+ const taken=new Set(),fill=(select,list,value)=>{select.replaceChildren(new Option('— brak —',''),...list.map(t=>new Option(t.name,t.id)));select.value=!taken.has(value)&&list.some(t=>t.id===value)?value:'';if(select.value)taken.add(select.value);};
+ document.querySelectorAll('[data-tower-slot]').forEach((select,i)=>fill(select,techniques,saved.techniques?saved.techniques[i]:techniques[i]?.id));
+ fill($('manualTowerForm'),transformations,saved.form===undefined?transformations[0]?.id:saved.form);
+ $('manualTowerStart').disabled=false;
+}
+for(const select of document.querySelectorAll('[data-tower-slot]'))select.onchange=()=>{
+ for(const other of document.querySelectorAll('[data-tower-slot]'))if(other!==select&&other.value===select.value)other.value='';
+};
+$('manualTowerStart').onclick=()=>{
+ manualLoadout={techniques:[...document.querySelectorAll('[data-tower-slot]')].map(select=>select.value||null),form:$('manualTowerForm').value||null};
+ try{localStorage.setItem('dbi.tower.'+id(),JSON.stringify(manualLoadout));}catch{/* brak pamięci przeglądarki: wybór domyślny */}
+ $('manualTowerSetup').hidden=true;manualTickAt=performance.now();
+};
+function renderManualTower(battle,running){
+ const tower=battle.manualTower,canvas=$('manualTowerScene'),ctx=canvas.getContext('2d'),now=performance.now();
+ if(manualSetupBattle!==battle.id){
+  manualSetupBattle=battle.id;manualLoadout=null;manualHits=[];manualSeen=null;resetManualControls();
+  // Start dopiero z wczytanymi technikami; po błędzie następne odświeżenie próbuje jeszcze raz.
+  $('manualTowerStart').disabled=true;
+  if(!tower.slots&&running)void fillManualSetup(battle.id).catch(error=>{manualSetupBattle=null;$('gameStatus').textContent='Wysoka Wieża: '+error.message;});
+ }
+ $('manualTowerSetup').hidden=!running||!!tower.slots||!!manualLoadout;
+ // Liczby obrażeń nad przeciwnikami z różnicy HP między krokami.
+ if(manualSeen?.floor===tower.floor)tower.foes.forEach((foe,i)=>{const lost=manualSeen.hp[i]-foe.hp;if(lost>0)manualHits.push({i,text:'-'+displayNumber(lost),until:now+700});});
+ manualSeen={floor:tower.floor,hp:tower.foes.map(foe=>foe.hp)};
+ manualHits=manualHits.filter(hit=>hit.until>now);
  const project=z=>{const scale=108/(108+Math.max(0,z-tower.position));return {scale,y:80+180*scale};};
  const polygon=(points,color)=>{ctx.fillStyle=color;ctx.beginPath();points.forEach(([x,y],index)=>index?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();};
  ctx.fillStyle='#111923';ctx.fillRect(0,0,760,280);
  polygon([[380,80],[0,280],[760,280]],'#303f4c');
  const walls=['#263746','#3e2f43','#253d43','#40323b','#472b36'];
- polygon([[0,0],[380,80],[0,280]],walls[tower.floor-1]);
- polygon([[760,0],[380,80],[760,280]],walls[tower.floor-1]);
+ const wall=walls[(tower.floor-1)%walls.length];
+ polygon([[0,0],[380,80],[0,280]],wall);
+ polygon([[760,0],[380,80],[760,280]],wall);
  const target=tower.foes.find(foe=>foe.hp>0);
  const gate=project(565);
  ctx.fillStyle=target?'#141c25':'#8c7243';
@@ -4519,46 +4554,78 @@ function renderManualTower(tower,running){
  const knight=worldImage('assets/ui/moby/straznik-wiezy.webp');
  for(const foe of [...tower.foes].reverse()){
   if(!foe.hp)continue;
-  const {scale,y}=project(foe.z-(foe.attacking?13:0)),size=(foe.boss?150:112)*scale;
+  const winding=foe.windupMs!==null,{scale,y}=project(foe.z-(winding?13:0)),size=(foe.boss?150:112)*scale,i=tower.foes.indexOf(foe);
+  // Zapowiedź ataku: czerwony krąg pod nogami zacieśnia się do chwili ciosu.
+  if(winding){ctx.fillStyle='rgba(225,60,45,.45)';ctx.beginPath();ctx.ellipse(380,y,size*(.35+foe.windupMs/1600),size*.12,0,0,Math.PI*2);ctx.fill();}
   if(knight)ctx.drawImage(knight,380-size/2,y-size,size,size);
   else{ctx.fillStyle=foe.boss?'#df7869':'#c4ac89';ctx.fillRect(380-size/4,y-size/2,size/2,size/2);}
+  if(foe===target){ctx.fillStyle='#160f14';ctx.fillRect(380-size/2,y-size-12,size,7);ctx.fillStyle='#d8463c';ctx.fillRect(380-size/2,y-size-12,size*foe.hp/foe.max,7);}
+  ctx.textAlign='center';
+  if(winding){ctx.font='bold 34px Georgia,serif';ctx.fillStyle='#ffce4a';ctx.fillText('!',380,y-size-18);}
+  ctx.font='bold 18px Georgia,serif';ctx.fillStyle='#fff1b8';
+  for(const hit of manualHits)if(hit.i===i)ctx.fillText(hit.text,380+size/3,y-size/2-(700-(hit.until-now))/20);
  }
  const dashSprite=heroSprite();
- if(dashSprite.complete&&dashSprite.naturalWidth)ctx.drawImage(dashSprite,0,96,80,96,342,175,76,91);
- $('manualTowerTarget').textContent=target?target.name+' · '+displayNumber(target.hp)+'/'+displayNumber(target.max)+' HP':'Brama otwarta';
- $('manualTowerWalk').disabled=$('manualTowerAttack').disabled=$('manualTowerWave').disabled=!running;
+ ctx.globalAlpha=tower.dodging?.5:1;
+ if(dashSprite.complete&&dashSprite.naturalWidth)ctx.drawImage(dashSprite,0,96,80,96,342+(tower.dodging?-90:0),175,76,91);
+ ctx.globalAlpha=1;
+ if(tower.charge){ctx.fillStyle='#8fd8ff';ctx.font='bold 16px Georgia,serif';ctx.textAlign='center';ctx.fillText('Ładowanie '+(tower.charge.ms/1000).toFixed(1)+' s',380,170);}
+ $('manualTowerTarget').textContent=target?target.name+' (poz. '+target.level+') · '+displayNumber(target.hp)+'/'+displayNumber(target.max)+' HP':'Brama otwarta';
+ const wait=ms=>ms>0?' · '+(ms/1000).toFixed(1)+' s':'',ki=cost=>cost>0?' ('+displayNumber(cost)+' KI)':'';
+ document.querySelector('#manualTower .tower-controls').hidden=!running;
+ for(const button of document.querySelectorAll('[data-tower]')){
+  const action=button.dataset.tower,slot=action[0]==='s'?tower.slots?.[Number(action[1])]:null;
+  let off=!running||!tower.slots;
+  if(action==='walk')off=!running;
+  if(action==='attack')button.textContent='J · Atak'+wait(tower.heroMs);
+  if(action==='dodge')button.textContent='K / Spacja · Odskok'+wait(tower.dodgeMs);
+  if(action[0]==='s'){button.textContent=(Number(action[1])+1)+' · '+(slot?.name?slot.name+ki(slot.cost)+wait(slot.readyMs):'—');off||=!slot?.name;}
+  if(action==='form'){const form=tower.form;button.textContent='5 · '+(form?form.name+(form.turns?' · jeszcze '+form.turns+' tur':ki(form.cost)+wait(form.readyMs)):'Przemiana —');off||=!form;}
+  button.disabled=off;
+ }
 }
 
-const manualWalkKeys=new Set();let manualWalkPointer=false,manualAction=0,manualTickAt=0,manualBattleId=null;
-function resetManualControls(){manualWalkKeys.clear();manualWalkPointer=false;manualAction=0;}
+let manualTickAt=0,manualBattleId=null;
 function manualBattleVisible(){return currentPage==='world'&&world?.battle?.manualTower&&world.battle.status==='running'&&hiddenBattleId!==world.battle.id&&$('engineBattlePanel').open&&!document.hidden;}
+// Naciśnięcie czeka do 0,7 s na gotowość postaci, a przytrzymanie powtarza akcję.
+const manualPress=action=>manualPending.set(action,performance.now()+700);
 document.addEventListener('keydown',event=>{
  if(!manualBattleVisible()||event.target?.closest?.('input,select,textarea,[contenteditable]')||event.target?.closest?.('dialog:not(#engineBattlePanel)'))return;
- const key=event.key.toLowerCase();
- if(key==='w'||key==='arrowup'){manualWalkKeys.add(key);event.preventDefault();}
- if((key==='j'||key==='k')&&!event.repeat){manualAction=key==='j'?2:4;event.preventDefault();}
+ const key=event.key.toLowerCase(),action=manualKeys[key];
+ // Enter i spacja na przycisku naciskają ten przycisk, zamiast robić odskok.
+ if(!action||(key===' '||key==='enter')&&event.target?.closest?.('button'))return;
+ event.preventDefault();manualHeld.set(key,action);
+ if(!event.repeat)manualPress(action);
 });
-document.addEventListener('keyup',event=>{manualWalkKeys.delete(event.key.toLowerCase());});
+document.addEventListener('keyup',event=>{manualHeld.delete(event.key.toLowerCase());});
 window.addEventListener('blur',resetManualControls);
 document.addEventListener('visibilitychange',resetManualControls);
-$('manualTowerWalk').onpointerdown=event=>{event.currentTarget.setPointerCapture(event.pointerId);manualWalkPointer=true;};
-$('manualTowerWalk').onpointerup=$('manualTowerWalk').onpointercancel=$('manualTowerWalk').onlostpointercapture=()=>{manualWalkPointer=false;};
-$('manualTowerAttack').onclick=()=>{manualAction=2;};
-$('manualTowerWave').onclick=()=>{manualAction=4;};
+for(const button of document.querySelectorAll('[data-tower]')){
+ const action=button.dataset.tower;
+ // Klik bez wskaźnika (detail 0) to klawiatura; preventDefault nie zostawia fokusu po dotyku i myszy.
+ button.onclick=event=>{if(event.detail===0)manualPress(action);};
+ button.onpointerdown=event=>{event.preventDefault();button.setPointerCapture(event.pointerId);manualHeld.set(event.pointerId,action);manualPress(action);};
+ button.onpointerup=button.onpointercancel=button.onlostpointercapture=event=>{manualHeld.delete(event.pointerId);};
+}
 setInterval(async()=>{
  if(!manualBattleVisible()){manualBattleId=null;resetManualControls();return;}
  const battle=world.battle;
  if(manualBattleId!==battle.id){manualBattleId=battle.id;manualTickAt=performance.now();return;}
- if(busy||battlePollTask)return;
+ if(busy||battlePollTask||!battle.manualTower.slots&&!manualLoadout){manualTickAt=performance.now();return;}
  const ticks=Math.min(8,Math.floor((performance.now()-manualTickAt)/25));
  if(ticks<1)return;
- const character=id(),inputs=Array(ticks).fill(manualWalkPointer||manualWalkKeys.size?1:0);
- inputs[0]|=manualAction;manualAction=0;
+ for(const [action,until] of manualPending)if(until<performance.now())manualPending.delete(action);
+ const bits=[...manualHeld.values(),...manualPending.keys()].reduce((mask,action)=>mask|manualBits[action],0);
+ const character=id(),inputs=Array(ticks).fill(bits),loadout=battle.manualTower.slots?null:manualLoadout;
  const step=async()=>{
   try{
-   const data=await api.stepManualTower(character,battle.id,battle.manualTower.tick,inputs);
+   const data=await api.stepManualTower(character,battle.id,battle.manualTower.tick,inputs,loadout);
    if(id()!==character||world?.battle?.id!==battle.id)return;
    manualTickAt+=ticks*25;world={...world,battle:data.battle};
+   // Przyjęty odskok albo technika nie czekają już na wykonanie.
+   const view=data.battle.manualTower;
+   if(view?.dodgeMs>0)manualPending.delete('dodge');
+   if(view?.heroMs>0){manualPending.delete('attack');view.slots?.forEach((slot,i)=>{if(slot.readyMs>0)manualPending.delete('s'+i);});if(view.form?.turns)manualPending.delete('form');}
    if(data.battle.status==='finished'){await refresh();if(!busy)render();}
    else if(!busy)renderBattleControls();
   }catch(error){

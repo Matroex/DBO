@@ -1,6 +1,7 @@
 import {effectsAt,loadEffects} from '../character/dragon-shop.mjs';
 import {pvpDrops} from '../../dist/domain/pvp-sources.js';
-import {highTowerDungeon,manualHighTowerDungeonId,dungeonMinimumLevel,hasDungeonCatalog,dungeonEntriesRemaining} from './high-tower-dungeon.mjs';
+import {highTowerDungeon,manualHighTowerDungeonId,hasDungeonCatalog,dungeonEntriesRemaining} from './high-tower-dungeon.mjs';
+import {loadHighTowerRules} from '../content/high-tower-rules.mjs';
 import {projectWorldVisual} from './world-visual.mjs';
 import {worldMobStats} from '../../dist/domain/world-mob.js';
 import {bossAvailability} from './boss-availability.mjs';
@@ -87,7 +88,7 @@ export function worldMapHandler(auth,pool,loadMap,movement=null){
     for(const e of bosses){await c.query('SAVEPOINT boss_availability');try{e.availability=await bossAvailability(c,{characterId:m[1],bossId:e.id,revisionId:rev.id});}catch{await c.query('ROLLBACK TO SAVEPOINT boss_availability');}}
    }
    if(map.id===highTowerDungeon.mapId&&map.dungeon&&await hasDungeonCatalog(c)){
-    const availability={mode:highTowerDungeon.mode,requiredLevel:dungeonMinimumLevel,...await dungeonEntriesRemaining(c,m[1])};
+    const availability={mode:highTowerDungeon.mode,requiredLevel:(await loadHighTowerRules(c)).requiredLevel,...await dungeonEntriesRemaining(c,m[1])};
     displayed.push({id:manualHighTowerDungeonId,name:highTowerDungeon.name+' (ręcznie)',...availability},{id:highTowerDungeon.id,name:highTowerDungeon.name+' (automatycznie)',...availability});
    }
    let movementPolicy=null;
