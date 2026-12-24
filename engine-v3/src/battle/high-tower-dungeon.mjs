@@ -1,6 +1,5 @@
-import {revisionDefinitions} from '../content/content-cache.mjs';
 import {dailyTimeZone} from '../content/daily-rules.mjs';
-import {worldMobStats} from '../../dist/domain/world-mob.js';
+import {loadEnemyStatRules,enemyStats,minHitPct} from './enemy-stats.mjs';
 import {enemyInterval} from '../../dist/domain/world-clock.js';
 import {worldEnemyState} from './world-enemy.mjs';
 import {enemyStatFactors} from './world-hit-input.mjs';
@@ -64,17 +63,18 @@ export function weakenEnemies(enemies,equipment,boss,clockRules,at){
  return enemies;
 }
 // base: poziom, od którego liczą się strażnicy (automat: stała 50, tryb ręczny: poziom postaci).
-export async function loadDungeonWaves(c,revisionId,clockRules,{base=50}={}){
+// legacy: tryb ręczny zostaje przy wzorze sprzed [55] (bez wzorcowej postaci i bez minimum trafienia).
+export async function loadDungeonWaves(c,revisionId,clockRules,{base=50,legacy=false}={}){
  const rules=await loadHighTowerRules(c,revisionId);
- const mobRules=(await revisionDefinitions(c,revisionId,'combat_rules',['world_mob_stats'])).get('world_mob_stats');
+ const loaded=await loadEnemyStatRules(c,revisionId),statRules=legacy?{...loaded,mob:null}:loaded;
  const all=stages(rules);
  const definitions=all.map(({floor,commander},stage)=>Array.from({length:commander?1:3},(_,slot)=>{
   const level=base+floor*5+(commander?8:slot*2);
-  const stats=worldMobStats(mobRules,highTowerDungeon.mapId,level);
+  const stats=enemyStats(statRules,'mob',level,{},highTowerDungeon.mapId);
   const multiplier=commander?1.15:1;
   return {id:'high-tower:'+floor+':'+(commander?'commander':slot),slot,level,name:commander?'Dowódca piętra '+(floor+1):names[slot],
    stats:{...stats,hp:Math.round(stats.hp*(commander?2:1)),attack:stats.attack*multiplier,defense:stats.defense*multiplier},
-   dungeonCommander:commander,dungeonFinal:stage===all.length-1};
+   dungeonCommander:commander,dungeonFinal:stage===all.length-1,minHitPct:minHitPct(statRules,'mob')};
  }));
  const enemy=(e,at)=>({...worldEnemyState(e,at,enemyInterval(e.stats.speed,false,clockRules)),slot:e.slot,dungeonCommander:e.dungeonCommander,dungeonFinal:e.dungeonFinal});
  return {

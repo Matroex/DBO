@@ -10,9 +10,12 @@ Wyniki dotyczą walk między graczami. Walk z potworami nie sprawdziłem.
 - **Ale buildy nie są wyrównane.** „Redukcja” i „Szybkość” wygrywają 65–79% walk, „KI i techniki” 13–16%, „Atak” około 30%.
 - **Nie znalazłem sposobu liczenia bonusów, który to wyrówna.** Sprawdziłem osłabianie bonusów z przedmiotów na kilka sposobów.
 
-## Uwaga: walki z potworami po nowym uniku
+## Potwory po zmianach [55] i [46c]
 
-Zwykły potwór ma 2 punkty szybkości na poziom. **Postać, która ma ich 12 lub więcej na poziom, unika 90% jego ciosów**, czyli moby prawie przestają jej szkodzić. Dawny wzór dawał w tym miejscu ułamki procenta przy niskich poziomach. Tak wynika z tabeli „na każdym poziomie, PvP i PvM”, ale warto to potwierdzić przed wdrożeniem [46c]. Możliwe rozwiązania: szybsze moby (ustawienie w kreatorze) albo nowy unik tylko w walkach graczy.
+- **Zwykłe moby** mają 50% szybkości wzorcowej (trenującej) postaci, więc taka postać unika 50% ich ciosów. Właściciel uznał, że to wystarczy.
+- **Bossowie** mają 100% jej szybkości: wolniejsza postać chybia, nawet do 90% ciosów.
+- **Bossowie grupowi z szybkością 0:** każda szybsza postać unika 90% ich ciosów.
+- **Moby startowe i ręczna Wieża** nadal mają 2 szybkości na poziom, więc wytrenowana postać unika tam 90% ciosów.
 
 ## Co proponuję
 
@@ -31,7 +34,6 @@ Sprawdzone i niewystarczające: redukcje z przedmiotów ×¼, premie ataku ×½,
 
 ## Pytania do właściciela
 
-0. Czy unik 90% na zwykłych mobach jest w porządku?
 1. Czy wdrożyć punkty 2 i 3? Bez nich cel z [46] nie jest spełniony.
 2. Czy wdrożyć punkt 4?
 3. Czy założyć osobne zadania: (a) słaby build KI, (b) przegląd konkretnych przedmiotów dających redukcje i szybkość, (c) rasy?
@@ -41,7 +43,7 @@ Sprawdzone i niewystarczające: redukcje z przedmiotów ×¼, premie ataku ×½,
 ## Liczby
 
 100 powtórzeń na parę. „Najsilniejsza przegrywa” to odsetek porażek najmocniejszej postaci z najgorszym dla niej przeciwnikiem. „Pakiet” to punkty 1–3.
-Powtórzenie: `npm run build`, potem `node tools/balance-bonuses.mjs 100` w `engine-v3/`. Zawartość gry z eksportu po migracji 204.
+Powtórzenie: `npm run build`, potem `node tools/balance-bonuses.mjs 100` w `engine-v3/`. Zawartość gry z eksportu po migracji 204. Kod gry z `Enginev3` po PR 50 (razem z [55]); liczby dla walk graczy są takie same jak przed [55].
 
 ### Poziom 500
 

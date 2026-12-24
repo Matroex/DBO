@@ -17,8 +17,7 @@ Nie usuwać zapisów źródłowych.
 ## Kontrakt zgodności
 Poniższe zasady są wymaganiami projektowymi, nie potwierdzonym stanem kodu.
 - Krytyk: zwykły atak 120%, technika 200%; premia dodawana do mnożnika.
-- Unik: [46c] zastąpił próg i dzielnik z migracji 008 tabelą przewagi procentowej (migracja 213);
-  porównać z zatwierdzoną regułą i ustalić limit oraz zaokrąglenia.
+- Unik: [46c] zastąpił próg i dzielnik z migracji 008 tabelą przewagi procentowej z limitem 90% (migracja 213).
 - Redukcja pancerza: procent od całkowitego pancerza przeciwnika.
 - Trening i rozwój duchowy: blokada podczas walki z mobami.
 - Boss: maks. 3 udane zabójstwa dziennie, próby bez limitu.

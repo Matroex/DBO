@@ -2667,7 +2667,7 @@ const pvpPending=new Map();
 const pvpStatNames={strength:'Siła',speed:'Szybkość',endurance:'Wytrzymałość',intelligence:'Inteligencja',ki:'KI'};
 function pvpFailure(error){
  if(error.message==='pvp_cooldown'){const s=Math.max(1,Number(error.retryAfterSeconds)||0);return 'Na tego gracza możesz zaatakować ponownie za '+(s>=60?Math.ceil(s/60)+' min':s+' s')+'.';}
- return ({fishing_active:'Trwa łowienie — nie możesz teraz walczyć.',fishing_target:'Ten gracz łowi ryby i nie można go zaatakować.',pvp_not_here:'Ten gracz nie stoi już na Twoim polu.',pvp_same_account:'Nie możesz zaatakować własnej postaci.',not_found:'Nie znaleziono tego gracza.',invalid_request:'Nie można rozpocząć tej walki.'})[error.message]??'Błąd: '+error.message;
+ return ({fishing_active:'Trwa łowienie — nie możesz teraz walczyć.',fishing_target:'Ten gracz łowi ryby i nie można go zaatakować.',pvp_not_here:'Ten gracz nie stoi już na Twoim polu.',pvp_same_account:'Nie możesz zaatakować własnej postaci.',not_found:'Nie znaleziono tego gracza.',invalid_request:'Nie można rozpocząć tej walki.',activity_busy:'Najpierw zakończ inne zajęcie (trening, lot, rozwój duchowy).',world_battle_busy:'Trwa inna walka.'})[error.message]??'Błąd: '+error.message;
 }
 const pvpClock=seconds=>{
  const h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),s=seconds%60;

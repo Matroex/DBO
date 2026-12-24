@@ -73,7 +73,7 @@ export async function stepManualTower(pool,{characterId,battleId,accountId,expec
   hero.hp=Math.min(hero.maxHp,hero.hp*grow());
   // Obrażenia liczy ten sam zestaw co na mapie; atak postaci losuje się przy każdym ciosie.
   const hit=e=>{let h=hits.get(e.id);if(!h)hits.set(e.id,h=worldHitInputs(player.snapshot,e,Math.random));return h;};
-  const waves=await loadDungeonWaves(c,row.revision_id,clock,{base:tower.level});
+  const waves=await loadDungeonWaves(c,row.revision_id,clock,{base:tower.level,legacy:true});
   const {combat,techniques,statusRules}=await battleRules(c,row.revision_id);
   const context={combat,techniques,statusRules,clock,regen,monsterReductionPct,bossReductionPct,random:Math.random,slots,formOption:tower.formOption,applyForm,
    outgoing:(e,w)=>hit(e).outgoing(w),incoming:e=>hit(e).incoming(),

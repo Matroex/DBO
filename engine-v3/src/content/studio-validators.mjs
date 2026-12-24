@@ -102,13 +102,15 @@ export function validateStudioDefinition(kind,data,definitionId){
    need(id(data.questId)&&integer(data.stepIndex)&&label(data.race));
    need([...stats,'attack','defense','maxKi'].every(k=>number(data[k]))&&number(data.hp,1));
   }else if(data.mode==='mob'){
-   need(integer(data.variant,1,3));
+   need(integer(data.variant,1,3)&&data.level<=1000000);
    if(data.combat!==undefined){need(record(data.combat));for(const [key,value] of Object.entries(data.combat))need([...stats,'attack','defense','hp','gold','stunResistancePct'].includes(key)&&number(value,key==='hp'?1:0,key==='stunResistancePct'?100:Number.MAX_SAFE_INTEGER));}
    if(data.drops!==undefined)drops(data.drops);
    if(definitionId!==undefined)need(definitionId===data.mapId.toLowerCase()+':mob:'+(data.variant-1));
   }
   else if(data.mode==='boss'){
-   need(record(data.stats)&&[...stats,'attack','defense'].every(k=>number(data.stats[k]))&&number(data.stats.hp,1)&&integer(data.gold)&&integer(data.exp));
+   need(data.level<=1000000);
+   // [55] Wymagane tylko HP; zapisana statystyka to wyjątek od wzoru z poziomu.
+   need(record(data.stats)&&[...stats,'attack','defense'].every(k=>data.stats[k]===undefined||number(data.stats[k]))&&number(data.stats.hp,1)&&integer(data.gold)&&integer(data.exp));
    drops(data.drops);
    if(definitionId!==undefined)need(definitionId===data.mapId.toLowerCase()+':boss');
    if(data.special!==undefined){

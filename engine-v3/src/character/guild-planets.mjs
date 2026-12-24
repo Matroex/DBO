@@ -1,6 +1,7 @@
 import {loadGuildRules,guildBuildingLevel} from '../content/guild-rules.mjs';
 import {lockWorldGameplay} from '../battle/world-gameplay-lock.mjs';
 import {hqEffects} from './guild-hq-rules.mjs';
+import {findRunningWorldBattle} from '../battle/world-repository.mjs';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 // Planety do podboju. Pozycje x/y to procent panelu (według szkicu), value to wartość w Zeni wypłacana o 20:00 gildii, która kontroluje planetę.
 // style: kolory grafiki planety (ikona w panelu i podłoże mapy 8×8). Zmiana listy wymaga zmiany kodu.
@@ -105,7 +106,6 @@ export async function guildTeleportView(pool,accountId,id){
   candidates:ready.map(r=>({id:r.id,name:r.name,level:r.level,tag:me.tag??null,planetId:r.planet_id??null}))
  };
 }
-const busy=async(c,characterId)=>(await c.query("SELECT EXISTS(SELECT 1 FROM active_world_battles WHERE character_id=$1 AND status='running') OR EXISTS(SELECT 1 FROM training_jobs WHERE character_id=$1 AND status='active') AS busy",[characterId])).rows[0].busy;
 async function moveTo(c,characterId,mapId,x,y){
  await c.query('DELETE FROM character_travel WHERE character_id=$1',[characterId]);
  await c.query('UPDATE character_world_location SET map_id=$2,position_x=$3,position_y=$4,position_at=clock_timestamp(),updated_at=clock_timestamp(),encounter_zone=NULL WHERE character_id=$1',[characterId,mapId,x,y]);
@@ -119,9 +119,12 @@ export async function changeGuildTeleport(pool,accountId,id,input){
  try{
   await c.query('BEGIN');
   await c.query('SELECT pg_advisory_xact_lock_shared(21472040)');
-  const me=await actor(c,accountId,id,true);
+  // Wysłanie i odwołanie blokują wywołującego razem z resztą postaci, jednym zapytaniem w kolejności id (bez zakleszczeń).
+  let me=await actor(c,accountId,id,action==='ready');
   if(!me.guild_id)throw Error('guild_forbidden');
   let result={ok:true};
+  // Po zablokowaniu postaci czytamy wywołującego jeszcze raz: w międzyczasie mógł stracić gildię albo prawo „Teleportacja”.
+  const recheck=async()=>{const guildId=me.guild_id;me=await actor(c,accountId,id);if(me.guild_id!==guildId||!canTeleport(me))throw Error('guild_forbidden');};
   if(action==='ready'){
    if(input.on)await c.query('INSERT INTO guild_teleport_ready(character_id,activated_at) VALUES($1,now()) ON CONFLICT(character_id) DO UPDATE SET activated_at=now()',[me.id]);
    else await c.query('DELETE FROM guild_teleport_ready WHERE character_id=$1',[me.id]);
@@ -136,30 +139,36 @@ export async function changeGuildTeleport(pool,accountId,id,input){
     const ids=[...new Set(input.characterIds.map(x=>x.toLowerCase()))];
     if(ids.length>await capsuleLimit(c,me))throw Error('teleport_limit');
     const reset=new Date(lastTeleportReset());
+    await c.query('SELECT id FROM characters WHERE id=ANY($1::uuid[]) ORDER BY id FOR UPDATE',[[me.id,...ids]]);
+    await recheck();
     const {rows:eligible}=await c.query('SELECT c.id FROM guild_members m JOIN characters c ON c.id=m.character_id JOIN guild_teleport_ready r ON r.character_id=c.id WHERE m.guild_id=$1 AND c.id=ANY($2::uuid[]) AND r.activated_at>$3 AND c.deleted_at IS NULL ORDER BY c.id FOR UPDATE OF c',[me.guild_id,ids,reset]);
     if(eligible.length!==ids.length)throw Error('teleport_not_ready');
     const moved=[],skipped=[];
     for(const [index,characterId] of ids.entries()){
-     if(await busy(c,characterId)){skipped.push(characterId);continue;}
      const {rows:[here]}=await c.query('SELECT map_id,position_x,position_y FROM character_world_location WHERE character_id=$1 FOR UPDATE',[characterId]);
      if(!here||here.map_id==='kwatera'||!Number.isFinite(here.position_x)||!Number.isFinite(here.position_y)){skipped.push(characterId);continue;}
+     // Walczący (poza planetą) wysyła cień: walczy w podbojach, a postać zostaje w walce. Po jej końcu przenosi ją trigger z migracji 211.
+     const shadow=planetSlugOfMap(here.map_id)===null&&!!await findRunningWorldBattle(c,characterId);
      // Miejsce, do którego postać wróci, zapamiętujemy tylko przy pierwszym wysłaniu; przesunięcie z planety na planetę go nie nadpisuje.
-     await c.query('INSERT INTO planet_presence(character_id,planet_id,guild_id,origin_map_id,origin_x,origin_y) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(character_id) DO UPDATE SET planet_id=EXCLUDED.planet_id,guild_id=EXCLUDED.guild_id,sent_at=now()',[characterId,planet.id,me.guild_id,here.map_id,here.position_x,here.position_y]);
+     await c.query('INSERT INTO planet_presence(character_id,planet_id,guild_id,origin_map_id,origin_x,origin_y,shadow) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(character_id) DO UPDATE SET planet_id=EXCLUDED.planet_id,guild_id=EXCLUDED.guild_id,shadow=EXCLUDED.shadow,sent_at=now()',[characterId,planet.id,me.guild_id,here.map_id,here.position_x,here.position_y,shadow]);
      const [dx,dy]=spread[index%spread.length];
-     await moveTo(c,characterId,planetMapId(planet.id),planetSpawn.x+dx,planetSpawn.y+dy);
+     if(!shadow)await moveTo(c,characterId,planetMapId(planet.id),planetSpawn.x+dx,planetSpawn.y+dy);
      moved.push(characterId);
     }
     result={ok:true,moved,skipped};
    }else{
-    const {rows}=await c.query('SELECT p.character_id,p.origin_map_id,p.origin_x,p.origin_y FROM planet_presence p WHERE p.guild_id=$1 ORDER BY p.character_id FOR UPDATE',[me.guild_id]);
-    const moved=[],skipped=[];
+    // Cień znika od razu, a postać zostaje w swojej walce; reszta wraca tam, skąd ją wysłano, bez przerywania zajęć.
+    // Postacie blokujemy przed odczytem, żeby koniec walki (i wejście cienia na planetę) nie wbił się w środek odwołania.
+    await c.query('SELECT id FROM characters WHERE id=$1 OR id IN (SELECT character_id FROM planet_presence WHERE guild_id=$2) ORDER BY id FOR UPDATE',[me.id,me.guild_id]);
+    await recheck();
+    const {rows}=await c.query('SELECT character_id,origin_map_id,origin_x,origin_y,shadow FROM planet_presence WHERE guild_id=$1 ORDER BY character_id FOR UPDATE',[me.guild_id]);
+    const moved=[];
     for(const row of rows){
-     if(await busy(c,row.character_id)){skipped.push(row.character_id);continue;}
-     await moveTo(c,row.character_id,row.origin_map_id,row.origin_x,row.origin_y);
+     if(!row.shadow)await moveTo(c,row.character_id,row.origin_map_id,row.origin_x,row.origin_y);
      await c.query('DELETE FROM planet_presence WHERE character_id=$1',[row.character_id]);
      moved.push(row.character_id);
     }
-    result={ok:true,moved,skipped};
+    result={ok:true,moved};
    }
   }
   await c.query('COMMIT');return result;
