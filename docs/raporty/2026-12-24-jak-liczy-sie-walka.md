@@ -5,9 +5,10 @@ Raport opisuje to, co gra **liczy teraz** na gałęzi `Enginev3` (razem z PR 49 
 
 ## Najważniejsze w skrócie
 
-- Są **dwa silniki walki**. Turowy (PvP, arena, turnieje, pojedynki na mapie, wojny gildii, walki fabularne) i mapowy (moby, bossowie, World Boss, Wieża). Mają wspólny wzór na jedno trafienie, ale nie wszystko działa w obu.
+- Są **dwa silniki walki**. Turowy (PvP, arena, turnieje, pojedynki na mapie, wojny gildii, walki fabularne) i mapowy (moby, bossowie, World Bossy, Światowe World Bossy, obie Wieże); boss kwatery gildii liczy się turowo. Mają wspólny wzór na jedno trafienie, ale nie wszystko działa w obu.
 - Pancerz może zabrać najwyżej 90% ciosu. Redukcje procentowe liczone po pancerzu **nie mają takiego limitu**: suma „redukcji od rasy + redukcji obrażeń + redukcji od broni” równa 100% daje zero obrażeń.
 - Postacie z samych treningów trafiają się w PvP za ok. 10% ataku, a jedna technika zabiera ok. 95% życia albo więcej.
+- **Obrażenia % z gildii** wzmacniają tylko zwykłe ciosy w walkach turowych. Na techniki i na mapie nie działają.
 - Kilka bonusów i efektów działa tylko w jednym z silników. Lista jest w punkcie 2.5.
 
 ## 1. Kolejność liczenia jednego ciosu
@@ -20,7 +21,7 @@ Raport opisuje to, co gra **liczy teraz** na gałęzi `Enginev3` (razem z PR 49 
 
 ### 1.2. Siła ciosu (atak)
 
-- Zwykły cios: atak postaci (z Wchłonięciem). Technika: `(baza z poziomu + stały atak techniki + KI × 1,25) × (1 + % wartości techniki) × (1 + % obrażeń technik)` (`src/domain/techniques.ts:29`, współczynnik z reguł `techniques`; Działo KI ma 0,5, `techniques.ts:14-17`).
+- Zwykły cios: atak postaci (z Wchłonięciem). Technika: `(baza z poziomu + stały atak techniki + KI × 1,25) × (1 + % wartości techniki) × (1 + % obrażeń technik)` (`src/domain/techniques.ts:29`, współczynnik z reguł `techniques`; Działo KI ma 0,5, `techniques.ts:14-17`). Po Zbieraniu energii technika ma jeszcze × (1 + zebrany bonus %) (`src/domain/turn.ts:251`, `:270`; mapa: `src/domain/world-attacks.ts:54`).
 - Potem mnożone po kolei: premia formy (`damagePct` przemiany w walce), premia rosnąca, osłabienie cukierkiem, wzmocnienie formy, dobicie (technika i forma mnożą się osobno), premia techniki, Boska KI (`turn.ts:270-272`).
 - Przebicie obrony z techniki i z formy **nie dodaje się**, liczy się większe (`turn.ts:273`).
 
@@ -28,7 +29,9 @@ Raport opisuje to, co gra **liczy teraz** na gałęzi `Enginev3` (razem z PR 49 
 
 Kolejność w walce turowej:
 
-1. Tylko PvP, pomijane przy technice „nie do uniknięcia”: co 5. przychodzący atak chybiony (bonus zręczności), potem „anielski unik” z ochroną na kolejną rundę (`turn.ts:281-285`).
+Technika „nie do uniknięcia” omija **wszystkie uniki**: z kroków 1, 3 i 4 (nie omija blokady z kroku 2).
+
+1. Tylko PvP: „zręczność” to **szansa** losowana na start walki; jeśli wejdzie, co 5. przychodzący atak chybia (`src/domain/duel.ts:42`, `turn.ts:282`). Potem „anielski unik”: szansa na ochronę do końca następnej rundy (`turn.ts:283-284`).
 2. Blokada nieboskich ataków (Perfect SSB) (`turn.ts:286`, `:183`).
 3. **Unik z technik i form** (nie z szybkości): większy z uniku techniki i uniku formy (`turn.ts:287`). Seria losuje go osobno dla każdego ciosu; salwa Działa KI i pojedynczy cios raz (`:289-297`).
 4. **Unik z szybkości** (osobny rzut, już we wzorze trafienia, `src/domain/hit.ts:20`). Zależy od tego, o ile obrońca jest szybszy: 0% szybszy → 0, 100% → 50, 200% → 75, 300% → 80, 400% → 85, 500% i więcej → 90; między progami liniowo (`src/domain/combat.ts:3`, `:13-19`).
@@ -66,11 +69,11 @@ W walce turowej postać po „zniszczeniu” (bonus PvP) zadaje 90% (`turn.ts:30
 - Kradzież życia = % zadanych obrażeń, do maks. HP (`turn.ts:165`). Technika i forma liczą się osobno (obie, `turn.ts:319-322`).
 - Wyssanie KI, ogłuszenie (szansa × (1 − odporność), `hit.ts:35-39`), krwawienie z techniki: % zadanych obrażeń na turę, słabsze nie nadpisuje mocniejszego (`turn.ts:166-176`).
 - Krwawienie ze sprzętu w PvP: 10% obrażeń ciosu przez 3 tury (`turn.ts:4`, `:314-315`). Na mapie: 1% obecnego HP moba co sekundę, 10 razy (`src/domain/world-effects.ts:30-37`). Ogłuszenie na mapie trwa 3 sekundy.
-- Regeneracja z technik i form: % maks. HP/KI na początku tury (`turn.ts:133-135`). Na mapie dodatkowo co 5 s: (1 + poziom/100 w dół) HP + gildia, razy bonus %, i połowa tego dla KI (`world-effects.ts:10-17`). Fasolki: czerwona 10% HP, niebieska 100% KI, zielona podwaja szybkość ataku.
+- Regeneracja z technik i form: % maks. HP/KI na początku tury (`turn.ts:133-135`). Na mapie dodatkowo co 5 s, gdzie m = 1 + (poziom / 100 w dół): HP = (m + punkty z gildii) × (1 + regeneracja HP %), KI = m × 0,5 × (1 + regeneracja KI %), bez gildii (`world-effects.ts:10-15`). Fasolki: czerwona 10% HP (kwatera gildii może dodać), niebieska 100% KI, zielona dodaje +100% szybkości ataku.
 
 ### 1.7. Czego nie ma w silniku mapowym
 
-Układ 21 ruchów, umiejętności bojowe (ogłuszenie, obrona, uderzenie KI, krwawe), uniki i efekty czysto PvP. Postać bije zwykle, a gdy technika jest włączona, gotowa i starcza KI, strzela nią (`world-attacks.ts:29-47`). Tempo: odstęp = max(1,5 s, 3 s − szybkość × 0,01 s); u postaci dzielony przez (1 + szybkość ataku %) (`src/domain/world-clock.ts:12-19`). Od szybkości ok. 150 000 wszyscy atakują co 1,5 s; bossowie mają bazę 2 s.
+Nie ma układu 21 ruchów, umiejętności bojowych (ogłuszenie, obrona, uderzenie KI, krwawe) ani efektów czysto PvP (w tym zręczności i anielskiego uniku). Uniki z szybkości, technik i form działają (`world-attacks.ts:144`). Postać bije zwykle, a gdy technika jest włączona, minął jej czas odnowienia i starcza KI, strzela nią; technika ze zbieraniem najpierw zbiera energię (`world-attacks.ts:29-47`). Tempo: odstęp = max(1,5 s, 3 s − szybkość × 0,01 s); u postaci dzielony przez (1 + szybkość ataku %) (`src/domain/world-clock.ts:12-19`). Moby osiągają minimum 1,5 s od szybkości 150 000, bossowie (baza 2 s) od 50 000; postać z bonusem szybkości ataku albo po zielonej fasolce bije częściej niż co 1,5 s.
 
 **Podział na grupę:** na mapie i w automatycznej Wieży zwykły cios na każdego moba jest dzielony przez liczbę żywych na początku tury (nie mniej niż 1); technika bije każdego w pełni (Działo KI tylko jednego). Mapy startowe i tryb ręczny Wieży nie dzielą (`world-attacks.ts:62`, `:75`, `:99`; `src/battle/world-adapters.mjs:49`).
 
@@ -87,7 +90,7 @@ Zasada: wartości **tego samego klucza z różnych przedmiotów zawsze się doda
 5. + „wszystkie staty” z przedmiotów (punkty) + umiejętność medytacja + gildia (punkty).
 6. × (1 + staty % gildii). Kroki 3–6: `src/domain/attributes.ts:11`, wywołanie `player-snapshot.mjs:139`.
 7. Kula Energii KI: jej atrybut × 1,2 (`:140`, `src/inventory/ki-orb.mjs:6`).
-8. Tylko PvM (mapa, Wieża, fabuła): przemiana × mnożnik formy (8–35) × (1 + premie formy %) (`:143-153`). W walkach gildyjnych nie.
+8. Tylko PvM (mapa, Wieża, fabuła): przemiana × mnożnik formy (Kaioken 5, zwykłe formy 8–35; formy z pulą bonusów mają mnożnik z puli, co najmniej 1) × (1 + premie formy %) (`:143-153`). W walkach gildyjnych nie.
 
 ### 2.2. Atak, obrona, HP, KI
 
@@ -106,16 +109,19 @@ Zasada: wartości **tego samego klucza z różnych przedmiotów zawsze się doda
 | Sety | od 2 elementów w zestawie **PvP**; każdy element dokłada swój bonus tam, gdzie ustawił kreator | `src/client/item-sets.mjs:29-35` |
 | Tytuły, medale, seria dni | jak dodatkowy przedmiot, w obu zestawach; seria: 7 dni +10% na bossy i +1% ataku, 14 dni +1% obrony | `player-snapshot.mjs:56-69`, `src/character/streak.mjs:24-25` |
 | Umiejętności pasywne | stałe punkty staty, ataku, HP, obrony, krytyków | `src/battle/passive-skills.mjs:11-26` |
-| Gildia | staty, atak, HP, KI (punkty i %), obrażenia %, obrona %, poziom mobów | `src/character/guild-bonuses.mjs:3-23` |
+| Gildia | staty, atak, HP, KI (punkty i %), obrona %, poziom mobów; obrażenia % tylko na zwykłe ciosy w walce turowej | `src/character/guild-bonuses.mjs:3-23` |
 | Zestaw PvP w walkach PvM | tylko 5 bonusów pozabojowych (trening, ulepszanie, regeneracja) | `player-snapshot.mjs:90`, `:133-137` |
 | Redukcje statystyk wroga („enemy…”) | osłabiają przeciwnika: w PvP siłę, szybkość, wytrzymałość, inteligencję, KI i atak; na mapie też pancerz i tempo | `duel-participants.mjs:15-16`, `:29`; `src/battle/world-hit-input.mjs:12-18` |
+| Przeciw krytykom i przebiciu wroga | „redukcja przebicia obrony” (`armorBoostPct`) odejmuje punkty od przebicia wroga; „redukcja szansy na krytyk” i „…na krytyk techniki” odejmują od szansy wroga; „redukcja krytycznych techniki” tylko PvP | `duel-participants.mjs:21-23`, `world-hit-input.mjs:28` |
+| Przeciw mobom i bossom | redukcja obrażeń od mobów / od bossów mnoży już policzony cios (tylko silnik mapowy); „obrażenia w bossów” zwiększa cios postaci (tylko mapa) | `src/domain/world-attacks.ts:98`, `:149-151` |
+| Przebicie KI | tylko PvP: odejmuje punkty od redukcji z inteligencji obrońcy | `src/domain/turn.ts:302` |
 | Rasa | decyduje o technikach i formach; w walce liczą się bonusy „przeciw rasie” i „redukcja od rasy”. Własnego mnożnika rasy w kodzie walki nie znalazłem | `duel-participants.mjs:20-24` |
 
 Krytyki, przebicie, ogłuszenie, krwawienie i redukcje: suma ze statystyk postaci, przedmiotów i umiejętności (`equipment-bonuses.ts:25-28`). Limity: przebicie 100%, szansa 100%, redukcja krytyka 100%. Pula bonusów form finalnych dokłada obrażenia krytyczne i poziom mobów (`player-snapshot.mjs:145-152`, `:168`).
 
 ### 2.4. Przemiany, formy finalne, techniki
 
-- **W PvM** włączona przemiana: mnożnik statystyk + efekty PvM przez cały czas (`player-snapshot.mjs:153`, `world-player.mjs:9-15`). Jej `+% obrażeń` i koszt HP nie są używane.
+- **W PvM** włączona przemiana: mnożnik statystyk + efekty PvM przez cały czas (`player-snapshot.mjs:153`, `world-player.mjs:9-15`). Jej `+% obrażeń` i koszt HP nie są używane. **Wyjątek: ręczna Wysoka Wieża**, gdzie gracz może dodatkowo włączyć formę jako ruch: płaci KI i % HP i dostaje `+% obrażeń` na N tur (`src/battle/manual-high-tower.mjs:101-117`, `src/battle/manual-tower-session.mjs:24-36`).
 - **W PvP** przemiana to ruch w układzie: koszt KI i % HP, przez N tur `+% obrażeń` i efekty (premie % do statystyk, większe HP, tarcza itd.). **Mnożnik statystyk formy (×8–×35) w PvP nie działa** (`src/battle/duel-techniques.mjs:18-22`, `turn.ts:225-237`). Kolejne użycie mnoży koszt i premię przez „odbicie” (`turn.ts:227-228`).
 - Premie % formy liczą się od statystyk bazowych; siła to atak, wytrzymałość to obrona (`turn.ts:50-53`, `:260-261`).
 - Technika: poziom 1–5 zmienia bazę, koszt KI, odnowienie i efekty (tabela w punkcie 4). Bonus sprzętu „bazowy atak technik %” mnoży bazę, a w Boskiej technice dodatkowo Boska KI (`duel-participants.mjs:16-19`). Tak jest w walce turowej; dla mapy osobnej ścieżki tych dwóch mnożników nie sprawdziłem liczbowo.
@@ -125,12 +131,18 @@ Krytyki, przebicie, ogłuszenie, krwawienie i redukcje: suma ze statystyk postac
 | Rzecz | Stan |
 |---|---|
 | Szansa na połączenie przedmiotu, na osadzenie runy, na ukończenie przygody | oznaczone w grze „jeszcze nie działa” (`src/client/bonus-labels.mjs:40`, `:73`) |
-| **Obrażenia % z gildii** | działają w walce turowej, **na mapie i w Wieży nie** (`duel-participants.mjs:23` ma je, `world-hit-input.mjs:27` nie) |
+| **Obrażenia % z gildii** | **tylko zwykłe ciosy w walce turowej**. Na techniki nie działają nigdzie, na mapie i w Wieżach w ogóle (`duel-participants.mjs:23`, `world-hit-input.mjs:27`) |
+| „Obrażenia przeciw wszystkim rasom” | tylko walka turowa; mapa bierze tylko obrażenia przeciw konkretnej rasie (`duel-participants.mjs:24`, `world-hit-input.mjs:27`) |
+| Redukcja obrażeń od broni, dodatkowa redukcja technik, redukcja krytycznych techniki | tylko walka turowa (`duel-participants.mjs:23-25`, `world-hit-input.mjs:28`) |
+| Redukcja szansy na krytyk techniki, odporność na ogłuszenie i na krwawienie | tylko walka turowa (na mapie przeciwnicy nie ogłuszają i nie krwawią; technika bossa Wieży używa zwykłej redukcji szansy) |
+| Redukcja obrażeń od mobów i bossów, „obrażenia w bossów”, szybkość ataku | tylko silnik mapowy (w tym: nie działają na bossa kwatery gildii) |
+| Seria 7 dni: +10% na bossy | tylko silnik mapowy |
 | Bonusy PvP: zamrożenie, podwojenia, anielski unik, zniszczenie, podwójny atak, przebicie KI, „krytyczny atak/obrona”, odbieranie HP/KI na starcie i podobne | tylko walka turowa PvP (`duel-participants.mjs:31`) |
 | Redukcja wartości ataku technik wroga | tylko walka turowa; technika bossa Wieży Mocy bierze tylko zwykłą redukcję technik (`duel-participants.mjs:26`, `src/battle/power-tower.mjs:43`) |
-| Efekty form „tylko PvP”: koszt KI na turę, blokada przemian, blokada nieboskich, premia rosnąca, oddanie obrażeń | na mapie pomijane (`src/client/technique-effects.mjs:45-53`) |
+| Efekty form „tylko PvP”: koszt KI na turę, premia rosnąca, oddanie obrażeń | walka turowa i ręczna Wysoka Wieża (`src/battle/manual-high-tower.mjs:47-58`); na mapie pomijane |
+| Blokada przemian, blokada nieboskich ataków | tylko walka turowa (`src/client/technique-effects.mjs:49-51`) |
 | Cukierek, seria ciosów, kumulacja | kod istnieje, żadna technika ani forma w eksporcie treści ich nie ma |
-| Zenkai Boost | to nagroda po wygranych na mapie PvP (przyrost statystyk), nie bonus w trakcie walki (`src/battle/pvp-map.mjs:73-80`) |
+| Zenkai Boost | nie działa w trakcie walki: to szansa na przyrost statystyk po wygranym pojedynku na mapie **w czasie wojny gildii** (`src/battle/pvp-map.mjs:71-80`) |
 
 ## 3. Różnice między trybami
 
@@ -139,11 +151,13 @@ Krytyki, przebicie, ogłuszenie, krwawienie i redukcje: suma ze statystyk postac
 | PvP na mapie, arena, turniej | turowy, obie postacie z zestawu PvP | 21 rund; bonusy PvP; przemiany jako ruchy (`src/battle/duel-service.mjs:21-23`) |
 | Wojny gildii o planety | turowy, strona = **suma** statystyk, ataku, obrony, HP członków; bonusy i układ lidera | `src/battle/guild-squad.mjs:19-33` |
 | Fabuła | turowy w trybie PvM | przemiana mnoży statystyki, efekty formy stałe |
+| Boss kwatery gildii | turowy w trybie PvM; strona gildii = suma statystyk, ataku, obrony i HP wszystkich członków (bonusy i układ lidera), przeciw bossowi o statystykach „baza × liczba członków” (`src/character/guild-hq.mjs:105-112`, `src/character/guild-hq-rules.mjs:32`) | bez przemian; atak bierze dolną granicę rozrzutu (`duel-participants.mjs:29`); raz dziennie |
 | Moby na mapie | mapowy; mob = 50% postaci wzorcowej z jego poziomu, HP = 3 jej zwykłe trafienia (`src/domain/world-mob.ts:19-23`) | dzielenie ciosu na grupę; minimum trafienia 1% HP; mapy Laguna i Wyspa po staremu (`enemy-stats.mjs:33-43`) |
-| Bossowie na mapie | 100% wzorcowej, HP z kreatora (`world-mob.ts:25-28`) | minimum 3% HP; bonus „obrażenia w bossów” mnoży zwykłe i techniki (`world-attacks.ts:98`); redukcje od potworów i bossów razem zostawiają co najmniej 50% obrażeń (`:149-151`); niektórzy leczą się i biją mocniej poniżej połowy HP |
-| World Boss | kopia atakującej postaci × 1,5 (ustawienie 50%); bije tylko zwykłymi atakami, w tempie postaci (`src/battle/world-boss.mjs:115-130`) | nie da się go ogłuszyć, zamienić w cukierka ani wchłonąć (`world-attacks.ts:58`) |
+| Bossowie na mapie | 100% wzorcowej, HP z kreatora (`world-mob.ts:25-28`) | minimum 3% HP; bonus „obrażenia w bossów” mnoży zwykłe i techniki (`world-attacks.ts:98`); redukcje od potworów i bossów razem zostawiają co najmniej 50% obrażeń (`:149-151`); niektórzy leczą się; niektórzy po spadku do połowy HP zadają jeden dodatkowy, mocniejszy cios (`src/domain/world-battle.ts:39`, `:76-83`) |
+| World Boss (na mapie) | kopia atakującej postaci × 1,5 (ustawienie 50%); bije tylko zwykłymi atakami, w tempie postaci (`src/battle/world-boss.mjs:115-130`) | nie da się go ogłuszyć, zamienić w cukierka ani wchłonąć (`world-attacks.ts:58`) |
+| Światowe World Bossy (wspólne dla graczy) | jedna runda co ustalony czas: każda postać zadaje jeden cios i dostaje jeden od bossa; statystyki i HP bossa z kreatora (`src/battle/group-boss.mjs:47-50`, `:77-109`) | silnik mapowy, liczone jako boss; bez ogłuszenia, cukierka, wchłonięcia i efektów ogłuszenia/krwawienia ze sprzętu; bez minimum trafienia i zielonej fasolki; łup wg udziału w obrażeniach. W treści z repozytorium nie ma żadnego |
 | Wieża Mocy (automatyczna) | statystyki pięter z kreatora (`src/battle/power-tower.mjs:19-35`) | bossowie pięter leczą się i mają techniki: (atak + KI × współczynnik) × moc % (`:37-46`) |
-| Wysoka Wieża (podziemie) | strażnicy wg wzoru mobów od poziomu 50 + piętro×5; tryb ręczny: od poziomu postaci, stary wzór (`src/battle/high-tower-dungeon.mjs:67-78`) | tryb ręczny nie dzieli ciosu na grupę i nie ma minimum trafienia |
+| Wysoka Wieża (podziemie) | strażnicy wg wzoru mobów od poziomu 50 + piętro×5; tryb ręczny: od poziomu postaci, stary wzór (`src/battle/high-tower-dungeon.mjs:67-78`) | tryb ręczny nie dzieli ciosu na grupę, nie ma minimum trafienia i pozwala włączać formę z `+% obrażeń` i kosztem HP |
 
 Na mapie przeciwnik nie losuje redukcji z inteligencji (moby nie mają inteligencji), a postać ma ją tylko przy technikach bossów Wieży.
 
@@ -153,7 +167,7 @@ Na mapie przeciwnik nie losuje redukcji z inteligencji (moby nie mają inteligen
 
 - Liczone **prawdziwym kodem gry** (`resolveTurn` dla PvP, `heroWorldAttack` dla mapy) na treści z `tools/balance-content.json` (eksport po migracji 204) z ręcznie dołożonymi ustawieniami z migracji 212 (moby) i 213 (unik).
 - **Postać wzorcowa**: statystyki startowe + jeden 6-godzinny trening na każdy poziom, po równo na pięć statystyk. Bez sprzętu, gildii, umiejętności i przemian (`src/battle/enemy-stats.mjs:17-22`).
-- Techniki na poziomie 5, przed wzniesieniem. Bez krytyka i bez uniku (te postacie nie mają szansy na krytyk; unik przy równej szybkości to 0). Zbieranie energii i czas ładowania pominięte: liczba to jedno wystrzelenie. Dobicie nie jest doliczone.
+- Techniki na poziomie 5, przed wzniesieniem. Liczby w tabelach są bez krytyka i bez uniku (unik przy równej szybkości to 0). Same postacie nie mają szansy na krytyk, ale **Galick Gun (30%) i Uderzenie Novy (25%) dają ją same**; ich krytyk to × 2, więc średnio wychodzi ok. 1,30 i 1,25 raza więcej niż w tabeli. Zbieranie energii i czas ładowania pominięte: liczba to jedno wystrzelenie. Dobicie nie jest doliczone.
 - Poziomy 50–1000 dla technik to tylko rachunek; nie sprawdzałem, od którego poziomu technikę można zdobyć.
 - „Obrona” = druga taka sama postać (PvP). „Mob” = mob tego samego poziomu.
 
@@ -239,7 +253,7 @@ Jeden przykład z symulatora: Saiyanin, build „Atak”, najlepszy dostępny sp
 | 500 | 10 079 441 | 5 375 544 | 11 828 799 | 43 347 090 (1) | 35 629 394 (1) |
 | 1000 | 40 502 577 | 21 525 145 | 47 175 095 | 174 294 683 (1) | 142 965 049 (1) |
 
-To górna granica z symulatora, nie typowy gracz. Skoku między 200 a 500 nie rozbijałem na poszczególne bonusy. Liczby „ciosów” nie uwzględniają uników ani efektów na start walki.
+To przykład mocnej postaci z symulatora, nie typowy gracz i nie górna granica (bez przemiany, jeden build z kilku). Skoku między 200 a 500 nie rozbijałem na poszczególne bonusy. Liczby „ciosów” nie uwzględniają uników ani efektów na start walki.
 
 ### 4.6. Czego nie policzono
 

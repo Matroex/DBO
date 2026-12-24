@@ -22,6 +22,8 @@ import {qualityRecipeTier} from '../dist/domain/quality-upgrade.js';
 import {scaleItem,isEndlessEquipment} from '../dist/domain/item-scaling.js';
 import {kiKinds,kiValue} from '../src/inventory/ki-energy.mjs';
 import {orbAttributes} from '../src/inventory/ki-orb.mjs';
+import {referenceStats} from '../src/battle/enemy-stats.mjs';
+import {legacyTrainingRules} from '../src/character/training.mjs';
 
 export const K=100;
 const content=JSON.parse(await readFile(new URL('./balance-content.json',import.meta.url),'utf8'));
@@ -173,6 +175,11 @@ export function skillRanks(buildId,level){
 }
 // Pula bonusów form finalnych (Pakt Smoka, Ultra Instynkt) rozdana na maksimum; gra liczy ją tylko w walkach z potworami.
 const maxFormPool=Object.fromEntries(definitions.combat_rules.get('form_pool').bonuses.map(b=>[b.id,b.maxLevel]));
+// Średnia statystyka na poziom postaci wzorcowej [55]; startowych z migracji nie ma w eksporcie treści.
+export const referencePerLevel=level=>{
+ const ref=referenceStats({starter:{strength:4,speed:5,endurance:6,intelligence:2,ki:2},training:definitions.combat_rules.get('training')??legacyTrainingRules,attributes:definitions.combat_rules.get('attributes'),mob:{trainingsPerLevel:1}},level);
+ return (ref.strength+ref.speed+ref.endurance+ref.intelligence+ref.ki)/5/level;
+};
 // Stan postaci w kształcie zapytania z player-snapshot. Każda statystyka to 20 × poziom, dwie główne buildu ×2, suma stała.
 export function characterState(buildId,race,level,{statPerLevel=20,pvm=false,naked=false}={}){
  const build=builds[buildId],full=!!build.priority.length,total=statPerLevel*level*5,weight=key=>build.focus.includes(key)?2:1;
