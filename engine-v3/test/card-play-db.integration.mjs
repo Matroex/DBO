@@ -1,0 +1,121 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import pg from 'pg';
+import {randomUUID} from 'node:crypto';
+import {AuthService} from '../src/auth/service.mjs';
+import {changeCards} from '../src/character/cards.mjs';
+import {cardPlayHandler} from '../src/character/cards-http.mjs';
+import {playCards,cardPlayView,cardRanking,advanceCardGames,settleCardRewards} from '../src/character/card-play.mjs';
+import {publishRevision} from './helpers/publish-revision.mjs';
+
+const cards=Array.from({length:12},(_,i)=>({id:'p'+i,name:'p'+i,kind:'warrior',color:'yellow',cost:1,power:1000,rarity:'common',text:''}));
+
+test('live card games: matchmaking, hidden cards, clocks, absence, ranking and one-time rewards',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ const tx=async run=>{const c=await pool.connect();try{await c.query('BEGIN');const r=await run(c);await c.query('COMMIT');return r;}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}};
+ const publishCards=async patch=>{
+  const {rows:[live]}=await pool.query("SELECT id FROM content_revisions WHERE status='published'");
+  const {rows:[next]}=await pool.query('INSERT INTO content_revisions(schema_version,parent_revision_id) SELECT schema_version,id FROM content_revisions WHERE id=$1 RETURNING id',[live.id]);
+  await pool.query('INSERT INTO content_definitions(revision_id,kind,definition_id,data) SELECT $2,kind,definition_id,data FROM content_definitions WHERE revision_id=$1',[live.id,next.id]);
+  await pool.query("UPDATE content_definitions SET data=data||$2::jsonb WHERE revision_id=$1 AND definition_id='card_rules'",[next.id,JSON.stringify(patch)]);
+  await publishRevision(pool,live.id,next.id);
+ };
+ try{
+  const {rows:[revision]}=await pool.query("SELECT id FROM content_revisions WHERE status='published'");
+  const character=async(account,slot)=>{
+   const name='Gra '+randomUUID().slice(0,10);
+   const {rows:[row]}=await pool.query("INSERT INTO characters(account_id,name,race_id,slot,level,experience,creation_revision_id) VALUES($1,$2,'saiyan',$3,1,0,$4) RETURNING id",[account,name,slot,revision.id]);
+   return {account,id:row.id,name};
+  };
+  const hero=async()=>character((await new AuthService(pool).register('play_'+randomUUID().slice(0,8),'test-password')).id,0);
+  const a=await hero(),b=await hero(),alt=await character(a.account,1);
+  const start=new Date();
+  const at=seconds=>new Date(start.getTime()+seconds*1000);
+  const send=(who,input,seconds=0)=>playCards(pool,who.account,who.id,input,at(seconds));
+  const view=(who,seconds=0)=>cardPlayView(pool,who.account,who.id,at(seconds));
+
+  assert.deepEqual(await view(a),{enabled:false});
+  await assert.rejects(send(a,{action:'leaveQueue'}),/cards_disabled/);
+  await publishCards({enabled:true,cards});
+  const deckOf=async who=>{
+   await tx(c=>changeCards(c,who.account,who.id,{action:'starter'}));
+   const {rows:[deck]}=await pool.query('SELECT id FROM character_card_decks WHERE character_id=$1',[who.id]);
+   return deck.id;
+  };
+  const deckA=await deckOf(a),deckB=await deckOf(b),deckAlt=await deckOf(alt);
+  await assert.rejects(send(a,{action:'queue',deckId:deckB}),/deck_invalid/);
+  await assert.rejects(playCards(pool,a.account,b.id,{action:'leaveQueue'}),/not_found/);
+
+  // Kolejka: druga postać tego samego konta nie jest przeciwnikiem.
+  assert.equal((await send(a,{action:'queue',deckId:deckA})).queued,true);
+  assert.equal((await send(alt,{action:'queue',deckId:deckAlt})).game,null);
+  await send(alt,{action:'leaveQueue'});
+  const joined=await send(b,{action:'queue',deckId:deckB});
+  assert.equal(joined.game.ranked,true);
+  await assert.rejects(send(b,{action:'queue',deckId:deckB}),/already_playing/);
+
+  // Przeciwnik: liczba kart w ręce i talii, tarcze bez treści.
+  const seenByA=(await view(a)).game;
+  assert.equal(typeof seenByA.opponent.hand,'number');
+  assert.equal(typeof seenByA.opponent.deck,'number');
+  assert.ok(seenByA.opponent.shields.every(s=>Object.keys(s).join()==='u'));
+  assert.ok(seenByA.me.shields.every(s=>Object.keys(s).join()==='u'));
+  assert.equal(seenByA.state,undefined);
+
+  const [mover,waiter]=seenByA.myTurn?[a,b]:[b,a];
+  const rejected=await send(waiter,{action:'move',gameId:seenByA.id,move:{type:'end'}});
+  assert.equal(rejected.rejected,'invalid_move');
+  assert.equal(rejected.game.version,seenByA.version);
+  // 90 sekund na turę: po czasie tura przechodzi także wtedy, gdy liczy to sam serwer w tle.
+  await advanceCardGames(pool,at(91));
+  assert.equal((await view(waiter,92)).game.myTurn,true);
+  assert.equal((await view(mover,93)).game.myTurn,false);
+
+  // 3 minuty nieobecności to przegrana; obecny gracz dostaje +3, nieobecny −1.
+  await view(b,200);
+  const ended=(await view(b,274)).game;
+  assert.equal(ended.winner,'me');
+  await advanceCardGames(pool,at(400));
+  const points=async()=>(await cardRanking(pool,a.account,a.id,at(274))).week.rows.map(r=>[r.name,r.points,r.wins,r.games]);
+  assert.deepEqual(await points(),[[b.name,3,1,1],[a.name,-1,0,1]]);
+  assert.equal((await send(b,{action:'close',gameId:ended.id},275)).game,null);
+  await assert.rejects(send(b,{action:'move',gameId:ended.id,move:{type:'surrender'}},276),/game_over/);
+
+  // Zaproszenie: gra towarzyska nie zmienia rankingu.
+  await assert.rejects(send(a,{action:'invite',name:a.name,deckId:deckA},300),/player_not_found/);
+  assert.equal((await send(a,{action:'invite',name:b.name.toUpperCase(),deckId:deckA},300)).sent,b.name);
+  const [invite]=(await view(b,301)).invites;
+  assert.equal(invite.name,a.name);
+  await assert.rejects(send(alt,{action:'accept',inviteId:invite.id,deckId:deckAlt},302),/invite_gone/);
+  await assert.rejects(send(b,{action:'accept',inviteId:invite.id,deckId:deckB},421),/invite_gone/);
+  const friendly=(await send(b,{action:'accept',inviteId:invite.id,deckId:deckB},302)).game;
+  assert.equal(friendly.ranked,false);
+  const surrendered=await send(b,{action:'move',gameId:friendly.id,move:{type:'surrender'}},303);
+  assert.equal(surrendered.game.winner,'opponent');
+  assert.deepEqual(await points(),[[b.name,3,1,1],[a.name,-1,0,1]]);
+
+  // Nagrody: raz na okres, także przy dwóch równoległych rozliczeniach; od 4. miejsca tylko z minimum gier.
+  const players=[await hero(),await hero(),await hero(),await hero(),await hero()];
+  for(const [i,p] of players.entries())await pool.query("INSERT INTO card_ranking(kind,period,character_id,points,wins,games,reached_at) VALUES('week','2026-01-05',$1,$2,$2,$3,now())",[p.id,10-i,i===4?4:5]);
+  const settled=await Promise.all([settleCardRewards(pool,at(400)),settleCardRewards(pool,at(400))]);
+  assert.equal(settled[0]+settled[1],4);
+  assert.equal(await settleCardRewards(pool,at(400)),0);
+  const mail=await Promise.all(players.map(async p=>(await pool.query('SELECT attachment FROM character_mail WHERE recipient_id=$1',[p.id])).rows.map(r=>[r.attachment.definitionId,r.attachment.quantity])));
+  assert.deepEqual(mail,[[['booster-dbo',3]],[['booster-dbo',2]],[['booster-dbo',1]],[['karta-dbo',5]],[]]);
+  // Bieżący okres czeka na swój koniec.
+  assert.equal((await pool.query("SELECT count(*)::int AS n FROM card_reward_periods WHERE period>'2026-01-05'")).rows[0].n,0);
+
+  const handle=cardPlayHandler({authenticate:async()=>({id:a.account})},pool),path='/api/v1/characters/'+a.id+'/card-game';
+  const post=body=>handle({method:'POST',headers:{authorization:'Bearer '+'a'.repeat(43),'content-type':'application/json'},async*[Symbol.asyncIterator](){yield Buffer.from(JSON.stringify(body));}},path);
+  for(const body of [{action:'queue'},{action:'move',gameId:'x',move:{type:'end'}},{action:'move',gameId:friendly.id,move:{type:'win'}},{action:'invite',name:'A\0B',deckId:deckA}])
+   assert.equal((await post(body)).status,400,JSON.stringify(body));
+  assert.equal((await post({action:'cancelInvite'})).status,200);
+
+  // Wyłączenie systemu przerywa trwającą partię bez punktów.
+  await send(a,{action:'queue',deckId:deckA},500);
+  await send(b,{action:'queue',deckId:deckB},501);
+  await publishCards({enabled:false});
+  await advanceCardGames(pool,at(502));
+  assert.equal((await pool.query("SELECT count(*)::int AS n FROM card_games WHERE status='active'")).rows[0].n,0);
+ }finally{await pool.end();}
+});

@@ -20,6 +20,7 @@ import {initTravelPanel} from '/travel-panel.mjs';
 import {initWorldBossPage} from '/world-boss-page.mjs';
 import {initPremiumShop} from '/premium-shop.mjs';
 import {initCards} from '/cards-panel.mjs';
+import {initCardTable} from '/card-table.mjs';
 import {cardTile} from '/card-view.mjs';
 import {initCharacterBox} from '/character-box.mjs';
 import {arrivalReloader,travelArrival} from '/arrival.mjs';
@@ -3819,7 +3820,9 @@ initAccount(api);
 const hudCharacter=()=>api.authenticated()&&view&&!$('game').hidden?id():'';
 const dragonPanel=initDragonBalls({root:$('dragonBalls'),api,characterId:hudCharacter,visible:()=>currentPage==='dragon-balls',changed:()=>void run(refresh,true)});
 const chat=initChat(api,hudCharacter);
-const cardsPanel=initCards({root:document.querySelector('section[data-page=cards]'),menuButton:cardsButton,api,characterId:hudCharacter,visible:()=>currentPage==='cards'});
+const cardsPanel=initCards({root:document.querySelector('section[data-page=cards]'),menuButton:cardsButton,api,characterId:hudCharacter,visible:()=>currentPage==='cards',onTab:name=>void cardTable.tab(name)});
+const cardTable=initCardTable({root:document.querySelector('section[data-page=cards]'),api,characterId:hudCharacter,enabled:()=>cardsPanel.enabled(),
+ open:()=>{showPage('cards','Karty DBOIdle');if(currentPage==='cards'){cardsPanel.openTab('play');void cardsPanel.show();}}});
 function setChatEnabled(enabled){
  chat.setEnabled(enabled);localStorage.setItem('dbo.chat',enabled?'on':'off');
  $('hudChat').setAttribute('aria-pressed',String(enabled));$('hudChat').title=enabled?'Czat włączony — kliknij, aby wyłączyć':'Czat wyłączony — kliknij, aby włączyć';$('hudChat').setAttribute('aria-label',$('hudChat').title);

@@ -178,5 +178,17 @@ Paczka 10 losowych kart.
 **Talia**:
 40 kart z albumu, najwyżej 4 kopie jednej karty, dowolne kolory. Niepełna albo z kartą, której brakuje w albumie, jest niegotowa do gry.
 
+**Tarcza**:
+Jedna z 5 zakrytych kart chroniących gracza. Złamana trafia na rękę; po złamaniu wszystkich następny udany atak na gracza wygrywa partię.
+
+**Mana**:
+Karty odłożone do płacenia za zagrania, najwyżej jedna z ręki na turę.
+
+**Partia rankingowa**:
+Gra z losowym przeciwnikiem z kolejki, za punkty (wygrana +3, przegrana −1).
+
+**Partia towarzyska**:
+Gra z zaproszenia, bez punktów.
+
 **Talia startowa**:
 Darmowa talia w kolorze rasy, raz na postać. Jej kart nie można sprzedać ani zniszczyć.
