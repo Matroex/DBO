@@ -45,6 +45,34 @@ Wzór wpisu:
 - Sprawdzone: `npm test` 857/857, `npm run test:db -- test/form-bonuses-db.integration.mjs`, w przeglądarce (jednorazowa baza): edytor puli, publikacja formy, zakup, podwójne kliknięcie bez podwójnego pobrania, włączenie formy.
 - Zostało / uwagi dla drugiego: 8 form i działanie w PvP to [43b]. Do decyzji właściciela: dwie brakujące mechaniki; „Krytyki technik” liczone jako obrażenia krytyczne technik; „Szansa na Zenkai Boost” dodaje punkty procentowe.
 
+## 2026-12-24 — Claude — [46a] Scalenie i dwa zdania w raporcie
+- Gałąź i commit: claude/46a-remisy (PR 45)
+- Zrobione: scalony Enginev3, doprecyzowany zakres nowych zasad i walki z potworami.
+- Sprawdzone: npm test.
+
+## 2026-12-24 — Claude — [46a] Uściślenia skrótu raportu
+- Gałąź i commit: claude/46a-remisy (PR 45)
+- Zrobione: poprawione obietnice w skrócie i pytaniach, nazwa testu; scalony Enginev3.
+- Sprawdzone: npm test.
+
+## 2026-12-23 — Claude — [46a] Remisy po drugim przeglądzie
+- Gałąź i commit: claude/46a-remisy (PR 45)
+- Zrobione: ocena na 100 powtórzeniach, udział walk rozstrzyganych utratą życia, test rundy i ilości, raport przebudowany dla właściciela (stare liczby w załączniku).
+- Sprawdzone: npm test.
+- Zostało: decyzje właściciela (pytania 1–5).
+
+## 2026-12-23 — Claude — [46a] Remisy po przeglądzie
+- Gałąź i commit: claude/46a-remisy (PR 45)
+- Zrobione: pomiar przewagi pierwszego ruchu, warianty symetryczne, ocena po postaciach, poprawiony raport; nowa rekomendacja (utrata życia obu stron od 10. rundy).
+- Sprawdzone: npm test.
+- Zostało: decyzja właściciela o progach i redukcjach; rasy (Nameczanin) do osobnego zadania.
+
+## 2026-12-23 — Claude — [46a] Policzone remisy
+- Gałąź i commit: claude/46a-remisy
+- Zrobione: tools/balance-draws.mjs, sekcja o remisach w raporcie i tabele; gra bez zmian.
+- Sprawdzone: npm test.
+- Zostało: decyzja właściciela; nie sprawdzony wpływ kolejności ruchu.
+
 ## 2026-12-24 — Claude — [52a] poprawki po review PR 47
 - Gałąź i commit: claude/52a-wieza-tryb-reczny-660b11 (scalone Enginev3 z PR 46), commit z tym wpisem
 - Zrobione: bez duplikatów technik; Przemiana z kosztami z walk turowych (wspólne reguły w turn.ts) i nie osłabia formy PvM; przerwanie nie leczy; 0 wejść = brak wejścia; stara walka ręczna kończy się sama; jedno ładowanie naraz; wróg podchodzi; przyciski działają z klawiatury.
