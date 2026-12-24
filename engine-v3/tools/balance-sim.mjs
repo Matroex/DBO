@@ -32,7 +32,6 @@ const definitions={combat_rules:byKind('combat_rules'),item:byKind('item'),techn
 
 // Każde miejsce: [plik, fragment w dist, zamiennik]. Fragment musi wystąpić dokładnie raz, inaczej gra się zmieniła.
 const patches=[
- ['combat.js','Math.min(100, low >= r.dodgeThreshold ? 100 * diff / low : diff / r.speedPerDodgePct)','curve(low >= r.dodgeThreshold ? 100 * diff / low : diff / r.speedPerDodgePct)'],
  ['combat.js','Math.min(100, nonnegative(penetrationPct)) / 100','curve(nonnegative(penetrationPct)) / 100'],
  ['hit.js','positive(i.incomingRacePct) / 100','curve(positive(i.incomingRacePct)) / 100'],
  ['hit.js','positive(i.techniqueReductionPct) : 0) / 100','curve(positive(i.techniqueReductionPct)) : 0) / 100'],

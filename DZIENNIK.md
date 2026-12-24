@@ -22,6 +22,12 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-24 — Claude — [46c] Nowy unik z szybkości
+- Gałąź i commit: claude/46c-unik
+- Zrobione: tabela przewagi szybkości (100%→50 … 500%+→90) w PvP i PvM, progi w kreatorze (Parametry gry, walka), migracja 213.
+- Sprawdzone: npm test; test bazy race-techniques-db (z migracją 213). Kreatora nie klikałem w przeglądarce.
+- Zostało: przeliczenie symulatora [46a]; jeśli PR z migracją 211/212 wejdzie po tym, trzeba mu podnieść numer.
+
 ## 2026-12-24 — Claude — [52a] poprawki po review PR 47
 - Gałąź i commit: claude/52a-wieza-tryb-reczny-660b11 (scalone Enginev3 z PR 46), commit z tym wpisem
 - Zrobione: bez duplikatów technik; Przemiana z kosztami z walk turowych (wspólne reguły w turn.ts) i nie osłabia formy PvM; przerwanie nie leczy; 0 wejść = brak wejścia; stara walka ręczna kończy się sama; jedno ładowanie naraz; wróg podchodzi; przyciski działają z klawiatury.
