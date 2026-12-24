@@ -187,12 +187,17 @@ test('new player earns starter quest rewards and travels to the island through a
   const originalRandom=Math.random;let seed=0x6d2b79f5;
   Math.random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
   try{
+   // [55] Moby poza mapami startowymi są liczone od postaci trenującej co poziom:
+   // po śmierci w walce gracz trenuje normalnie, a bez ani jednego zabójstwa próbuje znowu.
    async function hunt(encounterId,offset=600000){
-    const {battle}=await post('/world-battle/start',{encounterId});
-    const result=await advanceAndStop(battle.id,offset);
-    assert.ok(result.kills>0,'Battle failed to earn kills: '+JSON.stringify(result));
-    await post('/world-battle/claim',{battleId:battle.id,sell:[]});
-    return result;
+    for(let attempt=0;;attempt++){
+     const {battle}=await post('/world-battle/start',{encounterId});
+     const result=await advanceAndStop(battle.id,offset);
+     await post('/world-battle/claim',{battleId:battle.id,sell:[]});
+     if(result.outcome==='loss')for(const attribute of ['strength','speed','endurance','intelligence','ki'])await train(attribute,6);
+     if(result.kills>0)return result;
+     assert.ok(attempt<20,'Battle failed to earn kills: '+JSON.stringify(result));
+    }
    }
    // Stone is a 1% drop: earn it through settlement, never inject a reward.
    for(let attempt=0;attempt<12;attempt++){

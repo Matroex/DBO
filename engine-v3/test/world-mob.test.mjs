@@ -97,6 +97,20 @@ test('content from before [55] keeps the old formulas and stored boss stats',()=
  assert.equal(minHitPct(old,'mob'),0);
 });
 
+test('mobs on the starter maps keep the old stats, HP and no minimum damage',()=>{
+ const legacy={strengthPerLevel:4,lagunaStrengthPerLevel:0,speedPerLevel:2,endurancePerLevel:3,attackPerStrength:.5,defensePerEndurance:.1,hpPerLevel:5,hpBonusThreshold:100,hpBonus:5000,goldPerLevel:5};
+ const now={...rules,legacy};
+ for(const mapId of ['laguna','island']){
+  assert.deepEqual(enemyStats(now,'mob',3,{},mapId),enemyStats({legacy,mob:null},'mob',3,{},mapId));
+  assert.equal(enemyStats(now,'mob',3,{},mapId).hp,15);
+  assert.equal(enemyStats(now,'mob',3,{hp:40},mapId).hp,40);
+  assert.equal(minHitPct(now,'mob',mapId),0);
+  assert.equal(minHitPct(now,'boss',mapId),3);
+ }
+ assert.notEqual(enemyStats(now,'mob',3,{},'forest').hp,15);
+ assert.equal(minHitPct(now,'mob','forest'),1);
+});
+
 test('creator accepts a boss with only manual HP and rejects one without it',async()=>{
  const {validateStudioDefinition}=await import('../src/content/studio-validators.mjs');
  const boss=stats=>({mode:'boss',name:'Boss',mapId:'forest',level:10,gold:0,exp:0,drops:[],stats});

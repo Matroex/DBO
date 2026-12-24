@@ -11,7 +11,7 @@ export async function loadWorldEnemy(c,revisionId,enemyId,playerLevel=null){
  const rules=await loadEnemyStatRules(c,revisionId);
  const stats=enemyStats(rules,e.mode,level,e.mode==='mob'?e.combat:e.stats,e.mapId);
  if(!stats||statKeys.some(k=>typeof stats[k]!=='number'||!Number.isFinite(stats[k])||stats[k]<0)||stats.hp<=0)throw Error('Invalid world enemy stats');
- return {...e,level,id:enemyId,stats,minHitPct:minHitPct(rules,e.mode)};
+ return {...e,level,id:enemyId,stats,minHitPct:minHitPct(rules,e.mode,e.mapId)};
 }
 export function worldEnemyState(e,at,nextAttack){
  return {id:e.id,name:e.name,level:e.level,hp:e.stats.hp,max:e.stats.hp,speed:e.stats.speed,intelligence:e.stats.intelligence,stunResistancePct:e.stats.stunResistancePct??0,stunnedUntil:0,bleedTicks:0,bleedDamage:0,nextBleedAt:null,nextAttack:at+nextAttack,rewarded:false,...(e.minHitPct?{minHitPct:e.minHitPct}:{})};

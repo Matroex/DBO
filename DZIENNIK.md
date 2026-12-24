@@ -22,6 +22,11 @@ Wzór wpisu:
 
 ## Wpisy
 
+## 2026-12-24 — Claude — [55] moby startowe po staremu
+- Gałąź i commit: claude/55-statystyki-mobow-6296aa, commit z tym wpisem
+- Zrobione: decyzja właściciela — moby (nie bossowie) z map `laguna` i `island` mają dotychczasowe statystyki i HP, bez minimalnych obrażeń; reszta po nowemu. Ręczne statystyki mobów zostają i nadpisują wzór.
+- Zostało / uwagi: pola starego wzoru (`strengthPerLevel` itd.) nadal sterują mobami startowymi, ale kreator ich nie pokazuje.
+
 ## 2026-12-24 — Claude — [55] poprawki po review PR 49 i scalenie [52a]
 - Gałąź i commit: claude/55-statystyki-mobow-6296aa, commit z tym wpisem
 - Zrobione: unik nie zabiera minimum 1%/3%; podział ataku nie zwiększa obrażeń; poziom moba i bossa w kreatorze do 1 000 000; walki na wersji sprzed [55] liczą się po staremu; tryb ręczny Wieży zostaje na starym wzorze (`legacy:true`, pola `strengthPerLevel` itd. zostają w `world_mob_stats`, ale kreator ich już nie pokazuje). Migracja przenumerowana na 212 (211 ma PR 48).

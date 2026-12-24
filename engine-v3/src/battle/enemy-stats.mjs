@@ -30,10 +30,12 @@ export function loadEnemyStatRules(c,revisionId){
   return {legacy,mob:legacy.trainingsPerLevel===undefined?null:validateWorldMobRules(legacy),training:data.training??legacyTrainingRules,attributes:validateAttributeRules(data.attributes),hit:validateCombatRules(data.hit),starter:data.default?.stats??{}};
  });
 }
+// Moby map startowych zostają po staremu, bez minimalnych obrażeń (decyzja właściciela).
+const oldWay=(rules,mode,mapId)=>!rules.mob||(mode==='mob'&&(mapId==='laguna'||mapId==='island'));
 // mode: 'mob' albo 'boss'; own: statystyki z definicji (mob: combat, boss: stats).
 export function enemyStats(rules,mode,level,own,mapId){
- if(!rules.mob)return mode==='boss'?own:{...legacyMobStats(rules.legacy,mapId,level),...own};
+ if(oldWay(rules,mode,mapId))return mode==='boss'?own:{...legacyMobStats(rules.legacy,mapId,level),...own};
  const ref=referenceStats(rules,level);
  return mode==='boss'?worldBossStats(rules.mob,ref,own??{}):{...worldMobStats(rules.mob,rules.hit,level,ref),...own};
 }
-export const minHitPct=(rules,mode)=>!rules.mob?0:mode==='boss'?rules.mob.bossMinDamagePct:rules.mob.mobMinDamagePct;
+export const minHitPct=(rules,mode,mapId)=>oldWay(rules,mode,mapId)?0:mode==='boss'?rules.mob.bossMinDamagePct:rules.mob.mobMinDamagePct;
