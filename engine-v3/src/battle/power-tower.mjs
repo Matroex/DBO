@@ -1,6 +1,6 @@
 // Wieża Mocy (task [38]): wspinaczka to walka światowa w trybie 'tower' z falami bez końca.
 // Dzięki temu blokada innych działań, liczenie po wylogowaniu, fasolki i odbiór łupu są wspólne z walką z mobami.
-// Obciążenie po długiej nieobecności ogranicza world_clock.maxDurationMs (12 h), a nie numer piętra.
+// Jedna wspinaczka trwa do porażki, najwyżej maxHours z zasad wieży (zamiast limitu world_clock); to też ogranicza zaległości po nieobecności.
 import {revisionContent} from '../content/content-cache.mjs';
 import {readZenEffects,activeZenExpiry} from '../character/zen-effects.mjs';
 import {loadWorldSettings} from './world-settings.mjs';
@@ -49,7 +49,7 @@ export async function buildTowerStart(c,{characterId},now=Date.now()){
  if(!revisionId)throw Error('No published content');
  const rules=await loadPowerTowerRules(c,revisionId);
  const clockRow=(await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id='world_clock'",[revisionId])).rows[0];
- const clockRules=validateWorldClockRules(clockRow?.data??legacyWorldClockRules);
+ const clockRules={...validateWorldClockRules(clockRow?.data??legacyWorldClockRules),maxDurationMs:rules.maxHours*3600000};
  await c.query('INSERT INTO character_power_tower(character_id) VALUES($1) ON CONFLICT DO NOTHING',[characterId]);
  const {rows:[tower]}=await c.query('SELECT floor FROM character_power_tower WHERE character_id=$1',[characterId]);
  const floor=tower.floor+1;

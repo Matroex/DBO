@@ -8,7 +8,14 @@ import {advanceWorldBattle} from '../dist/domain/world-battle.js';
 const rules=legacyPowerTowerRules();
 test('migration inserts exactly the default tower rules',()=>{
  const sql=readFileSync(new URL('../migrations/190_power_tower.sql',import.meta.url),'utf8');
- assert.deepEqual(JSON.parse(/rules:='(.*)'::jsonb;/.exec(sql)[1]),validatePowerTowerRules(rules));
+ // Migracja 190 jest sprzed limitu wspinaczki; walidator dokłada go jak migracja 217.
+ assert.deepEqual(validatePowerTowerRules(JSON.parse(/rules:='(.*)'::jsonb;/.exec(sql)[1])),rules);
+});
+test('climb limit is editable and old revisions get 12 h',()=>{
+ const {maxHours,...old}=legacyPowerTowerRules();
+ assert.equal(validatePowerTowerRules(old).maxHours,12);
+ assert.equal(validatePowerTowerRules({...old,maxHours:3}).maxHours,3);
+ for(const bad of [0,25,1.5])assert.throws(()=>validatePowerTowerRules({...old,maxHours:bad}),/invalid_content_definition/);
 });
 test('floors add groups and scale as agreed',()=>{
  assert.deepEqual([1,10,11,21].map(f=>groupsOnFloor(rules,f)),[10,10,11,12]);

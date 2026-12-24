@@ -150,7 +150,7 @@ export class FishingService{
    if(session)throw Error(session.finished?'fishing_unclaimed':'fishing_active');
    const {map,near}=await this.here(c,characterId);
    if(!(map?.fishing??[]).some(near))throw Error('fishing_too_far');
-   const busy=await c.query("SELECT 1 FROM active_world_battles WHERE character_id=$1 AND status='running' UNION ALL SELECT 1 FROM training_jobs WHERE character_id=$1 AND status='active'",[characterId]);
+   const busy=await c.query("SELECT 1 FROM active_world_battles WHERE character_id=$1 AND status='running' AND encounter_id<>'power-tower:climb' UNION ALL SELECT 1 FROM training_jobs WHERE character_id=$1 AND status='active'",[characterId]);
    if(busy.rowCount)throw Error('fishing_busy');
    const owned=await rods(c,characterId),rod=owned.find(r=>r.id===angler.rod_id)??owned[0];
    if(!rod)throw Error('fishing_no_rod');
