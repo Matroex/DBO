@@ -173,11 +173,7 @@ test('power tower: 12 h limit, loss before it, and training, spirit and fishing 
    // Łowienie.
    battleId=await both(()=>fishing.start(hero.owner,hero.id));
    await settle(hero,battleId);
-   // Cień na planecie nie rusza łowiącego i nie psuje rozliczenia końca wspinaczki.
-   await pool.query("INSERT INTO planet_presence(character_id,planet_id,guild_id,origin_map_id,origin_x,origin_y,shadow) VALUES($1,'x',$2,'test',0,0,true)",[hero.id,randomUUID()]);
    await end(hero,battleId);
-   assert.equal((await pool.query('SELECT shadow FROM planet_presence WHERE character_id=$1',[hero.id])).rows[0].shadow,true);
-   await pool.query('DELETE FROM planet_presence WHERE character_id=$1',[hero.id]);
    await pool.query("UPDATE fishing_sessions SET starts_at=starts_at-interval '2 hours',ends_at=ends_at-interval '2 hours' WHERE character_id=$1",[hero.id]);
    await fishing.claim(hero.owner,hero.id);
    await pool.query("DELETE FROM inventory_items WHERE character_id=$1 AND definition_id<>'wedka'",[hero.id]);

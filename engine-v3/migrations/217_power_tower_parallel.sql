@@ -23,13 +23,16 @@ DROP TRIGGER fishing_blocks_world_battle ON active_world_battles;
 CREATE TRIGGER fishing_blocks_world_battle BEFORE INSERT ON active_world_battles FOR EACH ROW WHEN (NEW.status='running' AND NEW.encounter_id<>'power-tower:climb') EXECUTE FUNCTION block_while_fishing();
 
 -- Cień na planecie (211) i koniec wspinaczki w trakcie łowienia: łowiącego nie wolno przenieść, a błąd cofałby rozliczenie wieży.
--- shortcut: postać zostaje wtedy cieniem do „Odwołaj” albo końca następnej walki; jeśli ma dojść sama po łowieniu, trzeba to dodać do odbioru połowu.
+-- Cień wtedy znika (jak po „Odwołaj”): żaden nie może zostać bez trwającej walki, bo liczyłby się na planecie na stałe.
 CREATE OR REPLACE FUNCTION land_planet_shadow() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE planet text;
 BEGIN
  -- Ta sama blokada postaci co przy wysyłaniu i odwołaniu: koniec walki i teleport idą po kolei.
  PERFORM id FROM characters WHERE id=NEW.character_id FOR UPDATE;
- IF fishing_active(NEW.character_id) THEN RETURN NEW; END IF;
+ IF fishing_active(NEW.character_id) THEN
+  DELETE FROM planet_presence WHERE character_id=NEW.character_id AND shadow;
+  RETURN NEW;
+ END IF;
  UPDATE planet_presence SET shadow=false WHERE character_id=NEW.character_id AND shadow RETURNING planet_id INTO planet;
  IF FOUND THEN
   -- 128,128 = środek mapy planety 8×8 (planetSpawn).

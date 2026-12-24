@@ -14,7 +14,7 @@ Wspólny plik dla obu asystentów pracujących nad tym repozytorium.
 - Zrobione: wspinaczka najwyżej 12 h (nowe pole `maxHours` 1–24 w zasadach wieży, zamiast limitu `world_clock`); trening, rozwój duchowy i łowienie równolegle ze wspinaczką w obie strony; pozostałe blokady walk bez zmian
 - Pliki: migracja 217, blokady w world-repository, training-service, spirit-session, fishing; play.mjs
 - Sprawdzone: npm test; testy bazy power-tower, guild-planets, fishing, spirit-settlement, training-hours; przeglądarka: trening w trakcie wspinaczki
-- Zostało / uwagi: ruch po mapie w trakcie wspinaczki nadal zablokowany, więc łowić zacznie tylko postać stojąca już na łowisku; górny pasek pokazuje trening zamiast wspinaczki, gdy trwają oba; cień na planecie łowiącego nie ląduje po końcu wspinaczki
+- Zostało / uwagi: ruch po mapie w trakcie wspinaczki nadal zablokowany, więc łowić zacznie tylko postać stojąca już na łowisku; górny pasek pokazuje trening zamiast wspinaczki, gdy trwają oba; cień na planecie łowiącego znika po końcu wspinaczki
 
 ## 2026-12-24 — Claude — [57e] karty: album, talie, edytor i ramka ewolucji
 - Gałąź i commit: claude/57e-karty-panele-90b9bb (commit „[57e] …”)
