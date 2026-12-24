@@ -6,15 +6,17 @@ Ramki (ramka-*.png), tło albumu i tło stołu bierze domyślnie z docs/karty/gr
 
 Nazwa pliku to identyfikator karty. Super Rare: ID-tlo.png i ID-postac.png, a położenie
 warstw z tabeli „Nakładanie warstw Super Rare” w LISTA.md. Wymaga Pillow.
-Z każdej ramki powstaje też ramka-*-holo.webp dla kart Holo.
+Nakładka Holo (animowany WebP z alfą) jest kopiowana bez przetwarzania, a jej pierwsza klatka
+trafia osobno dla ograniczonego ruchu.
 """
-import colorsys, json, math, os, re, sys, tempfile
+import json, os, re, shutil, sys, tempfile
 from pathlib import Path
-from PIL import Image, ImageChops, ImageDraw, ImageFilter
+from PIL import Image
 
 WIDTH = 600  # 2x szerokość okna w powiększeniu karty
 CARD_W, CARD_H = 864, 1152  # makieta, w której LISTA.md podaje położenie warstw
 BACKGROUNDS = ('album-ksiega', 'pole-bitwy')
+HOLO = 'holo-gwiezdny-pyl.webp'
 
 
 def layers(text):
@@ -37,82 +39,6 @@ def save(src, dst, width):
     image.thumbnail((width, width * 2), Image.LANCZOS)
     image.save(dst, 'WEBP', quality=82)
     os.utime(dst, ns=(stamp, stamp))
-
-
-def gradient(size, color):
-    """Gładki obraz RGB z funkcji color(x, y) dla x, y w 0..1."""
-    small = Image.new('RGB', (96, 96))
-    small.putdata([color(x / 95, y / 95) for y in range(96) for x in range(96)])
-    return small.resize(size, Image.BILINEAR)
-
-
-def pastel(x, y):
-    return tuple(int(255 * v) for v in colorsys.hsv_to_rgb((x * 1.3 + y * 0.9) % 1, 0.55, 1))
-
-
-def metal(dark, light):
-    """Metaliczny błękitno-fiolet: skośne pasy światła i przejście w fiolet ku dołowi."""
-    def color(x, y):
-        shine = (0.5 + 0.5 * math.sin((x + y * 0.7) * 11)) ** 2
-        return tuple(int(a + (b - a) * shine + violet * y) for a, b, violet in zip(dark, light, (16, -6, 4)))
-    return color
-
-
-def holo_frame(image, name):
-    """Ramka Holo: czarne części, pasek typu i kółko many w ciemnym metalu, kolorowe pole w jasnym pryzmacie."""
-    image = image.convert('RGBA')
-    size = w, h = image.size
-    evo, red = 'ewolucja' in name, name.endswith('czerwona')
-    lum = image.convert('L')
-
-    def box(left, top, right, bottom):
-        return (round(w * left / 100), round(h * top / 100), round(w * right / 100), round(h * bottom / 100))
-
-    def where(area, below=256):
-        mask = Image.new('L', size)
-        mask.paste(lum.crop(box(*area)).point(lambda v: 255 if v < below else 0), box(*area)[:2])
-        return mask
-
-    # Położenia paska i many jak --band-* i --mana-* w public/cards.css.
-    band_top = 63.3 if red and not evo else 64.1 if red else 64.3 if evo and name.endswith('zolta') else 64.9 if name.endswith('zolta') else 64.7
-    band_left = 13 if evo else 9.1 if red else 9.4
-    band_end = 41.5 if red and not evo else 42 if red else 42.2
-    mana_x = 49.8 if red and evo else 49.2 if red else 49.9
-    mana_y = 93.8 if evo else 92.7 if red else 94.2
-    art = (15.4, 14.9, 93.1, 61.8) if evo else (14.6, 14.1, 95.3, 62.8)
-
-    dark = Image.new('L', size, 255)
-    ImageDraw.Draw(dark).rectangle(box(4.8, 3.2, 95.2, 96.6), fill=0)
-    for part in (where((0, 0, 19, 16), 20), where((band_left - 0.6, band_top - 0.5, band_end + 0.6, band_top + 3.4)),
-                 ImageChops.subtract(where((art[0] - 1.4, art[1] - 1, art[2] + 1.4, art[3] + 1), 90), where(art))):
-        dark = ImageChops.lighter(dark, part)
-    if evo:  # klamra ewolucji razem ze srebrnymi skrzydełkami
-        ImageDraw.Draw(dark).polygon([(w * x / 100, h * y / 100) for x, y in
-                                      ((0, 57.5), (6, 60), (12.4, 62), (12.4, 69), (6, 71.5), (0, 73.8))], fill=255)
-
-    shade = lum.point(lambda v: int(255 * (0.7 + 0.3 * v / 255)))
-    field = ImageChops.multiply(gradient(size, pastel), Image.merge('RGB', (shade,) * 3))
-    field = Image.composite(Image.new('RGB', size, 'white'), field, lum.point(lambda v: max(0, min(210, (v - 150) * 2))))
-
-    detail = Image.merge('RGB', (lum.point(lambda v: int(v * 0.25)),) * 3)
-    rim = ImageChops.subtract(dark, dark.filter(ImageFilter.MinFilter(5 if w > 600 else 3)))
-    out = Image.composite(ImageChops.screen(gradient(size, metal((24, 30, 78), (78, 100, 182))), detail), field, dark)
-    out.paste((160, 182, 250), mask=rim)
-
-    # Kółko many: ten sam metal, ciemniejszy, z błyskiem u góry.
-    circle = box(mana_x - 6.6, mana_y - 5, mana_x + 6.6, mana_y + 5)
-    disc = Image.new('L', size)
-    ImageDraw.Draw(disc).ellipse(circle, fill=255)
-    out.paste(gradient(size, metal((8, 10, 36), (34, 46, 104))), mask=disc)
-    ring = ImageDraw.Draw(out)
-    ring.ellipse(circle, outline=(120, 146, 232), width=max(2, w // 200))
-    cw, ch = circle[2] - circle[0], circle[3] - circle[1]
-    glint = Image.new('L', size)
-    ImageDraw.Draw(glint).ellipse((circle[0] + cw * 0.14, circle[1] + ch * 0.1, circle[0] + cw * 0.6, circle[1] + ch * 0.36), fill=200)
-    out.paste((214, 228, 255), mask=glint.filter(ImageFilter.GaussianBlur(w / 220)))
-
-    out.putalpha(image.getchannel('A'))
-    return out
 
 
 def build(source, target, frames=None):
@@ -139,14 +65,14 @@ def build(source, target, frames=None):
             convert(stem)
         else:
             manifest[stem] = {'v': convert(stem)}
+    if (source / HOLO).exists():
+        shutil.copyfile(source / HOLO, target / 'holo.webp')  # ponowne kodowanie mogłoby zgubić klatki albo alfę
+        with Image.open(source / HOLO) as dust:
+            dust.convert('RGBA').save(target / 'holo-klatka.webp', 'WEBP', quality=90)
     if frames and frames.is_dir():
         for src in [*frames.glob('ramka-*.png'), *(frames / (name + '.png') for name in BACKGROUNDS)]:
             if src.exists():
                 save(src, target / (src.stem + '.webp'), 1344 if src.stem in BACKGROUNDS else CARD_W)
-                if src.stem not in BACKGROUNDS:
-                    holo = target / (src.stem + '-holo.webp')
-                    with Image.open(target / (src.stem + '.webp')) as frame:
-                        holo_frame(frame, src.stem).save(holo, 'WEBP', quality=86)
     else:
         print('BEZ RAMEK: brak folderu', frames, file=sys.stderr)
     (target / 'manifest.json').write_text(json.dumps(manifest, separators=(',', ':')), 'utf-8')
@@ -163,16 +89,15 @@ def selftest():
         Image.new('RGBA', (430, 608)).save(source / 'ramka-zolta.png')
         manifest = build(source, Path(tmp, 'frames-out'), source)
         assert Image.open(Path(tmp, 'frames-out', 'ramka-zolta.webp')).size == (430, 608)
-        holo = holo_frame(Image.new('RGBA', (430, 608), (200, 200, 200, 255)), 'ramka-zolta')
-        for point in ((4, 300), (100, 398), (215, 573)):  # brzeg, pasek typu, mana: ciemny błękit-fiolet
-            r, g, b = holo.getpixel(point)[:3]
-            assert b > r + 30 and r < 140, (point, r, g, b)
-        assert min(holo.getpixel((200, 500))[:3]) > 150  # kolorowe pole jest jasne
-        assert Image.open(Path(tmp, 'frames-out', 'ramka-zolta-holo.webp')).size == (430, 608)
         (source / 'ramka-zolta.png').unlink()
+        dust = [Image.new('RGBA', (30, 40), (255, 255, 255, alpha)) for alpha in (0, 128)]
+        dust[0].save(source / HOLO, save_all=True, append_images=dust[1:], duration=50, loop=0)
         manifest = build(source, target)
         assert set(manifest) == {'a', 'b'}, manifest
         assert (target / 'rewers.webp').exists()
+        assert (target / 'holo.webp').read_bytes() == (source / HOLO).read_bytes()
+        with Image.open(target / 'holo-klatka.webp') as still:
+            assert not getattr(still, 'is_animated', False) and still.convert('RGBA').getpixel((0, 0))[3] == 0
         assert manifest['b']['figure'] == [0.0, 50.0, 50.0, 50.0], manifest
         assert Image.open(target / 'a.webp').size == (600, 450)
         Image.new('RGBA', (600, 600)).save(source / 'a.png')

@@ -22,16 +22,6 @@ export function onCardArt(card,use){
  void loading.then(found);
 }
 function picture(src,className=''){const img=el('img',className);img.alt='';img.loading='lazy';img.decoding='async';img.draggable=false;img.src=src;return img;}
-// Połysk Holo idzie za myszą albo palcem.
-function follow(tile){
- tile.onpointermove=tile.onpointerdown=event=>{
-  const box=tile.getBoundingClientRect();
-  tile.style.setProperty('--mx',String((event.clientX-box.left)/box.width));
-  tile.style.setProperty('--my',String((event.clientY-box.top)/box.height));
-  tile.classList.add('is-pointed');
- };
- tile.onpointerleave=tile.onpointercancel=()=>tile.classList.remove('is-pointed');
-}
 // Cyfry kosztu, many i siły to własne kształty (wąskie, ciężkie, z szeryfami): tak samo wyśrodkowane na każdym
 // urządzeniu i bez obcej czcionki. [szerokość, kontur] w polu o wysokości 100; dziury wycina reguła evenodd.
 const six='M31 0C49 0 59 9 59 27V30H37V27C37 22 35 20 31 20S25 23 25 32V42C28 38 33 36 39 36C53 36 61 46 61 66C61 88 50 100 31 100S2 88 2 66V34C2 12 13 0 31 0ZM31 54C27 54 25 58 25 67S27 80 31 80 37 76 37 67 35 54 31 54Z';
@@ -98,11 +88,14 @@ function fit(node,floor){
   for(let size=parseFloat(getComputedStyle(node).fontSize);size-.25>=floor&&spills();)node.style.fontSize=(size-=.25)+'px';
  }).observe(node);
 }
-// Holo animuje się tylko na kartach widocznych na ekranie; przy całym albumie w Holo telefon gubił klatki.
-let holoWatch;
-function whileVisible(tile){
- holoWatch??=new IntersectionObserver(entries=>{for(const entry of entries)entry.target.classList.toggle('is-away',!entry.isIntersecting);});
- holoWatch.observe(tile);
+// Animowana nakładka Holo spoza gita; bez pliku zostaje połysk z cards.css.
+function dust(tile){
+ const layer=el('picture'),still=el('source'),image=el('img','dbo-card-dust');
+ still.media='(prefers-reduced-motion: reduce)';still.srcset='/engine-art/cards/holo-klatka.webp';
+ image.alt='';image.loading='lazy';image.draggable=false;
+ image.onload=()=>tile.classList.add('has-dust');image.onerror=()=>layer.remove();
+ layer.append(still,image);image.src='/engine-art/cards/holo.webp';
+ return layer;
 }
 // Stół przekazuje samą definicję, więc Holo czytamy też z niej (w albumie `holo` to liczba sztuk).
 export function cardTile(card,{holo=card.holo===true,locked=false,onClick}={}){
@@ -136,7 +129,7 @@ export function cardTile(card,{holo=card.holo===true,locked=false,onClick}={}){
   // Liczba many jak w Duel Masters: każda karta daje jedną.
   description,numeral('dbo-card-mana','1'),numeral('dbo-card-power',card.kind==='spell'?'':String(card.power??'')),
   el('span','dbo-card-rarity',raritySigns[card.rarity]));
- if(holo){tile.append(el('span','dbo-card-spark'),el('span','dbo-card-glare'));follow(tile);whileVisible(tile);}
+ if(holo)tile.append(dust(tile));
  tile.title=card.name+' · '+rarityNames[card.rarity]+(holo?' · Holo':'')+(locked?' · jeszcze niezdobyta':'');
  return tile;
 }
