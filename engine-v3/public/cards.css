@@ -75,6 +75,7 @@ button.dbo-card:is(:hover,:focus-visible){box-shadow:0 0 0 3px #ffd085}
 .dbo-card-text>span{display:block;padding-left:1.3em;text-indent:-1.3em}
 .dbo-card-text b,.card-abilities b{display:inline-block;width:1.3em;text-indent:0;font-size:1em}
 .dbo-card-text i{font-weight:500}
+.dbo-sign{display:inline-block;width:1.2em;height:1.2em;vertical-align:-.25em}
 /* Na małej karcie opis byłby nieczytelny. */
 @container (max-width:200px){.dbo-card .dbo-card-text{display:none}}
 .card-abilities{list-style:none;margin:10px 0 0;padding:0;text-align:left;line-height:1.45}.card-abilities li{padding-left:1.3em;text-indent:-1.3em}.card-abilities i{opacity:.8}
