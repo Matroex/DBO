@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {validateCardRules,rollCardDrop,openPack,rarities,cardItemId,boosterId,holoBoosterId,deckLegal,starterDeck} from '../src/content/card-rules.mjs';
-import {keepImages} from '../public/card-form.mjs';
+import {keepImages,addNew} from '../public/card-form.mjs';
+import {abilityPatterns} from '../src/cards/abilities.mjs';
 
 const rules=()=>({enabled:true,dropPct:0.1,holoMultiplier:10,
  rarityWeights:{common:50,uncommon:28,rare:14,very_rare:6.5,super_rare:1.5},boosterTopWeights:{very_rare:80,super_rare:20},
@@ -73,4 +74,20 @@ test('starter deck: 40 weak cards of the race colour, spread evenly, uncommons o
  assert.ok(starterDeck({cards:[...commons.slice(0,9),card('u','uncommon')]},'red').u);
  assert.equal(starterDeck({cards:commons.slice(0,9)},'red'),null);
  assert.equal(starterDeck(list,undefined),null);
+});
+
+test('an ability sentence the engine cannot read is rejected and named with its card',()=>{
+ const withText=(text,extra={})=>({...rules(),cards:rules().cards.map((c,i)=>i?c:{...c,text,...extra})});
+ validateCardRules(withText('B; wejście: dobierz kartę'));
+ const reject=(data,sentence)=>assert.throws(()=>validateCardRules(data),e=>e.message==='invalid_content_definition'&&e.details.cards[0].id==='karta-common'&&e.details.cards[0].sentence===sentence);
+ reject(withText('B; wejście: zatańcz'),'wejście: zatańcz');
+ // Wyłączony system też nie przyjmuje takiej karty.
+ reject({...withText('Charger; zjedz obiad',{kind:'spell',power:undefined}),enabled:false},'zjedz obiad');
+ assert.equal(Object.values(abilityPatterns).flat().filter(text=>/\\|\(\?|\^/.test(text)).join(' | '),'');
+});
+
+test('import adds only cards with new ids and leaves existing ones alone',()=>{
+ const current=[{id:'a',name:'A',cost:1}];
+ const result=addNew(current,[{id:'a',name:'Inna',cost:9},{id:'b',name:'B'},{id:'b',name:'B2'}]);
+ assert.deepEqual(result,{cards:[current[0],{id:'b',name:'B'}],added:1,skipped:2});
 });
