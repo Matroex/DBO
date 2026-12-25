@@ -5,6 +5,7 @@ import {createCardFx} from '/card-fx.mjs';
 
 const errors={cards_disabled:'Karty są teraz wyłączone.',already_playing:'Jedno z Was jest już w grze.',deck_invalid:'Ta talia nie jest gotowa do gry.',card_unsupported:'W talii jest karta, której gra jeszcze nie obsługuje.',player_not_found:'Nie ma takiego gracza.',invite_gone:'To zaproszenie już wygasło.',game_over:'Ta partia jest już zakończona.',invalid_move:'Ten ruch jest teraz niedozwolony.',mana_short:'Za mało many',mana_color:'Brak many żywiołu',must_attack:'Któryś z Twoich wojowników musi jeszcze zaatakować.'};
 const keywordNames={B:'Blocker',SA:'atakuje od razu',DB:'łamie 2 tarcze',TB:'łamie 3 tarcze',SL:'Slayer',NG:'nie atakuje graczy',NGentry:'w turze wejścia atakuje tylko wojowników',NB:'nie można go zablokować',noBlock:'nie blokuje',untargetable:'nie można go wybrać',untappable:'nie można go skręcić',hunter:'atakuje odkręconych'};
+const pointsRule='Wygrana +3 punkty, przy przewadze nad przeciwnikiem od 51 punktów +1, od 101 bez punktów (osobno w tygodniu i miesiącu). Przegrana lub remis −1.';
 const rewardText={week:'Nagrody: 1. miejsce 3× Booster, 2. 2×, 3. 1×, pozostali 5× Karta DBOIdle',month:'Nagrody: 1. miejsce 1× Booster Holo, 2. 10× Booster, 3. 5×, pozostali 1× Booster'};
 const el=(tag,className='',...children)=>{const node=document.createElement(tag);if(className)node.className=className;node.append(...children);return node;};
 const button=(label,onClick,className='')=>{const node=el('button',className,label);node.type='button';node.onclick=onClick;return node;};
@@ -226,7 +227,7 @@ export function initCardTable({root,api,characterId,enabled,open}){
   const none=!decks.length;
   const search=data.queued?button('Przestań szukać',()=>void send({action:'leaveQueue'})):button('Szukaj przeciwnika rankingowego',()=>void send({action:'queue',deckId:deck.value}),'market-primary');
   search.disabled=none&&!data.queued;
-  const queue=el('div','card-lobby-box',el('h3','','Gra rankingowa'),el('p','',data.queued?'Szukamy przeciwnika…':'Losowy przeciwnik. Wygrana +3 punkty, przegrana −1.'),search);
+  const queue=el('div','card-lobby-box',el('h3','','Gra rankingowa'),el('p','',data.queued?'Szukamy przeciwnika…':'Losowy przeciwnik. '+pointsRule),search);
   const form=el('form','card-lobby-box',el('h3','','Gra towarzyska'),el('label','','Zaproś gracza ',name));
   if(data.sent)form.append(el('p','','Czekamy na odpowiedź gracza '+data.sent+'…'),button('Cofnij zaproszenie',()=>void send({action:'cancelInvite'})));
   else{const submit=el('button','','Wyślij zaproszenie');submit.disabled=none;form.append(submit);}
@@ -593,7 +594,7 @@ export function initCardTable({root,api,characterId,enabled,open}){
    const result=await api.cardRanking(id);
    if(characterId()!==id)return;
    if(!result.enabled){ranking.replaceChildren(el('p','',errors.cards_disabled));return;}
-   ranking.replaceChildren(...[['week','Ranking tygodnia'],['month','Ranking miesiąca']].map(([kind,title])=>{
+   ranking.replaceChildren(el('p','',pointsRule),...[['week','Ranking tygodnia'],['month','Ranking miesiąca']].map(([kind,title])=>{
     const {rows,minGames}=result[kind];
     const tableNode=el('table','card-ranking',el('thead','',el('tr','',...['Miejsce','Postać','Punkty','Wygrane','Gry'].map(t=>el('th','',t)))),
      el('tbody','',...rows.map(r=>el('tr',r.me?'is-me':'',...[r.place,r.name,r.points,r.wins,r.games].map(v=>el('td','',String(v)))))));

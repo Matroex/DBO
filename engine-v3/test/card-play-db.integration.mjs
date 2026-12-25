@@ -169,6 +169,23 @@ test('live card games: matchmaking, hidden cards, clocks, absence, ranking and o
   await advanceCardGames(pool,at(741));
   assert.equal((await view(a,741)).game.winner,'draw');
   assert.deepEqual((await points()).map(([name,p,w,g])=>[name,p,w,g]).sort(),before.map(([name,p,w,g])=>[name,p-1,w,g+1]).sort());
+  // [57m] Punkty za wygraną zależą od przewagi przed partią, w tygodniu i miesiącu osobno.
+  // Przed partią: [wygrywający, przegrywający] w tygodniu i miesiącu (null = brak wiersza); wygrywa a.
+  const beat=async(week,month)=>{
+   await pool.query('DELETE FROM card_ranking WHERE character_id=ANY($1::uuid[])',[[a.id,b.id]]);
+   for(const [kind,pair] of [['week',week],['month',month]])for(const [i,p] of [a,b].entries())if(pair[i]!==null)
+    await pool.query("INSERT INTO card_ranking(kind,period,character_id,points,wins,games,reached_at) VALUES($1::text,date_trunc($1::text,$2::timestamptz AT TIME ZONE 'Europe/Warsaw')::date,$3,$4,0,0,$2)",[kind,at(742),p.id,pair[i]]);
+   await send(a,{action:'queue',deckId:deckA},742);await send(b,{action:'queue',deckId:deckB},742);
+   await send(b,{action:'move',gameId:(await active())[0].id,move:{type:'surrender'}},742);
+   const result=await cardRanking(pool,a.account,a.id,at(742));
+   return ['week','month'].map(kind=>[a,b].map(p=>{const r=result[kind].rows.find(r=>r.name===p.name);return [r.points,r.wins,r.games];}));
+  };
+  assert.deepEqual(await beat([50,0],[51,0]),[[[53,1,1],[-1,0,1]],[[52,1,1],[-1,0,1]]]);
+  assert.deepEqual(await beat([100,0],[101,0]),[[[101,1,1],[-1,0,1]],[[101,1,1],[-1,0,1]]]);
+  // Słabszy ogrywający silniejszego i brak obu wierszy: +3.
+  assert.deepEqual(await beat([0,200],[null,null]),[[[3,1,1],[199,0,1]],[[3,1,1],[-1,0,1]]]);
+  // Brak wiersza to 0 punktów, po obu stronach.
+  assert.deepEqual(await beat([51,null],[null,-101]),[[[52,1,1],[-1,0,1]],[[0,1,1],[-102,0,1]]]);
   await send(a,{action:'queue',deckId:deckA},742);await send(b,{action:'queue',deckId:deckB},742);
 
   // Wyłączenie systemu przerywa trwającą partię bez punktów i wstrzymuje nagrody.
