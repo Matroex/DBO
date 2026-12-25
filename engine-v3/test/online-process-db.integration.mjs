@@ -12,6 +12,7 @@ import {WorldEditorRepository} from '../src/battle/world-editor-repository.mjs';
 import {WorldEditorPublication} from '../src/battle/world-editor-publication.mjs';
 import {createWorldRuntime} from '../src/battle/world-runtime.mjs';
 import {onlineWorldReady} from '../src/online-runtime.mjs';
+import {isolatedPage} from './browser-page.mjs';
 // Nieodwracalne czynności potwierdza drugie kliknięcie w ten sam element, bez okienek przeglądarki.
 async function confirmTwice(locator){
  let element=await locator.elementHandle();
@@ -28,7 +29,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
  const browser=await chromium.launch();
  const errors=[];
  try{
-  const failedStartup=await browser.newPage();
+  const failedStartup=await isolatedPage(browser);
   const startupErrors=[];
   failedStartup.on('console',message=>{if(message.text().startsWith('DBOidle startup failed'))startupErrors.push(message.text());});
   try{
@@ -65,7 +66,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
    assert.deepEqual(created,{name:'Twórca testowy',race_id:'ziemianin',child_code:'test-kodu'});
 
   }finally{await failedStartup.close();}
-  const page=await browser.newPage();
+  const page=await isolatedPage(browser);
   page.setDefaultTimeout(12000);
   await page.addInitScript(()=>{
    const original=CanvasRenderingContext2D.prototype.drawImage;
@@ -469,9 +470,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await definition.fill(JSON.stringify({...map,name:map.name+' — po konflikcie'}));
   await page.locator('#apply').click();
   await page.locator('#save').click();
-  await page.locator('#status').getByText('Zapisano szkic. Był zmieniony gdzie indziej, więc Twoje mapy dołączyłem do najnowszej wersji.',{exact:true}).waitFor()
-   // Ten krok bywa niestabilny, a sam timeout nie mówi dlaczego: pokaż, co naprawdę stało w pasku i na przycisku.
-   .catch(async e=>{throw Error(e.message+'\n#status: '+await page.locator('#status').textContent()+'\n#save: '+await page.locator('#save').evaluate(b=>b.textContent+(b.disabled?' (disabled)':'')),{cause:e});});
+  await page.locator('#status').getByText('Zapisano szkic. Był zmieniony gdzie indziej, więc Twoje mapy dołączyłem do najnowszej wersji.',{exact:true}).waitFor();
   await page.locator('[data-tab=publish]').click();
   await confirmTwice(page.locator('#publish'));
   await page.locator('#status').getByText('Zapisano kandydata. Aktywny świat pozostaje bez zmian.',{exact:true}).waitFor();
