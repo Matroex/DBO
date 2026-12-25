@@ -1,5 +1,6 @@
 // Karty DBOIdle [57a]: przełącznik systemu, szanse losowania, Pył i lista kart. Edycja: Kreator → Karty DBOIdle.
 import {rollLoot} from '../../dist/domain/loot.js';
+import {badSentence} from '../cards/abilities.mjs';
 import {revisionDefinitions,publishedRevisionId} from './content-cache.mjs';
 
 export const cardRuleId='card_rules';
@@ -38,6 +39,9 @@ export function validateCardRules(data){
   // Te same ścieżki, które wyświetla artSource (public/legacy-ui.mjs).
   need(c.image===undefined||c.image===''||text(c.image,200)&&/^assets\/(?:items\/[A-Za-z0-9_.-]+\.(?:png|webp|jpe?g|gif)|custom\/[a-f0-9]{64}\.png)$/i.test(c.image));
  }
+ // [57n] Zdanie spoza gramatyki silnika nie przejdzie zapisu ani publikacji: taka karta nie weszłaby do gry.
+ const unread=data.cards.flatMap(c=>{const sentence=badSentence(c,data.cards);return sentence===null?[]:[{id:c.id,name:c.name,sentence}];});
+ if(unread.length)throw Object.assign(Error('invalid_content_definition'),{details:{cards:unread.slice(0,10)}});
  // Włączony system nie może wylosować rzadkości, w której nie ma żadnej karty.
  if(data.enabled)for(const weights of [data.rarityWeights,data.boosterTopWeights])
   for(const [rarity,weight] of Object.entries(weights))need(!weight||data.cards.some(c=>c.rarity===rarity));

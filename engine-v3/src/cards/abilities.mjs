@@ -212,3 +212,20 @@ export function compileCard(card,all=[card]){
  }
  return def;
 }
+
+// [57n] Kreator: które zdanie odrzuciło opis (to, co dzieli `; `, silnik czyta osobno).
+export function badSentence(card,all=[card]){
+ if(compileCard(card,all))return null;
+ return card.text.trim().split('; ').filter(Boolean).find(part=>!compileCard({...card,text:part},all))??card.text;
+}
+// Ściąga dla kreatora, wprost z wzorców powyżej, więc nie rozjeżdża się z parserem. N = liczba, … = nazwa.
+/** @param {[RegExp,unknown]} entry */
+const readable=([pattern])=>pattern.source.slice(1).replace('(?::|$)','').replace(/\$$/,'').replace(/\\b/g,'').replace(/__/g,', ')
+ .replace(/\(\\d\+\)/g,'N').replace(/\(\.\+\??\)/g,'…').replace(/\(\?:([^()]*)\)\?/g,'[$1]').replace(/\(\?:/g,'(').replace(/\\\+/g,'+');
+export const abilityPatterns={
+ 'Układ opisu':['zdolności oddziela „; ”, słowa kluczowe „, ”','wejście: efekt','zgon: efekt albo '+Object.keys(deathZones).join(' / '),'przy ataku: efekt',
+  'EW: postać [albo postać]','bazowa','zaklęcie: [ST. ]efekt; efekt; Charger','wybierz jedno: efekt albo efekt','dwa z efektów <nazwa karty z „wybierz jedno”>'],
+ 'Słowa kluczowe':[...Object.keys(keywords),...Object.keys(endings)],
+ 'Zdolności stałe':statics.map(readable),
+ 'Efekty':effects.map(readable),
+};

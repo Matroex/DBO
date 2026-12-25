@@ -143,6 +143,7 @@ const playerAssets=new Map([
  ['/cards-panel.mjs',['cards-panel.mjs','text/javascript; charset=utf-8']],
  ['/card-view.mjs',['card-view.mjs','text/javascript; charset=utf-8']],
  ['/card-text.mjs',['card-text.mjs','text/javascript; charset=utf-8']],
+ ['/card-abilities.mjs',['../src/cards/abilities.mjs','text/javascript; charset=utf-8']],
  ['/card-table.mjs',['card-table.mjs','text/javascript; charset=utf-8']],
  ['/card-fx.mjs',['card-fx.mjs','text/javascript; charset=utf-8']],
  ['/card-form.mjs',['card-form.mjs','text/javascript; charset=utf-8']],
