@@ -85,7 +85,8 @@ services:
     restart: unless-stopped
     environment:
       DBO_PUBLIC_HOST: ${DBO_PUBLIC_HOST:?Set public DNS hostname}
-    ports: ["80:80","443:443","443:443/udp"]
+    # DBO_PROXY_BIND is empty on a server (all addresses). CI sets "127.0.0.1:" (with the colon).
+    ports: ["${DBO_PROXY_BIND:-}80:80","${DBO_PROXY_BIND:-}443:443","${DBO_PROXY_BIND:-}443:443/udp"]
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
