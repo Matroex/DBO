@@ -4,7 +4,7 @@ import {lockWorldGameplay} from '../battle/world-gameplay-lock.mjs';
 import {readActiveWorldPublication} from '../battle/world-published-catalog.mjs';
 import {validateWorldStep} from '../battle/world-movement.mjs';
 import {changeWallet} from '../economy/wallet.mjs';
-import {validateExperienceRules} from '../../dist/domain/progression.js';
+import {requiredExperience,validateExperienceRules} from '../../dist/domain/progression.js';
 
 const root='/api/v1/gm/character-tools/';
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -38,8 +38,10 @@ async function grantLevels(client,character,count){
 }
 
 async function setProgress(client,character,{level,experience}){
- const {maxLevel}=await experienceRules(client);
- if(level>maxLevel)throw Error('character_level_out_of_range');
+ const rules=await experienceRules(client);
+ if(level>rules.maxLevel)throw Error('character_level_out_of_range');
+ // EXP ponad próg to „bank”, który przy rosnącej krzywej rozlicza się poziom po poziomie i potrafi zawiesić proces.
+ if(BigInt(experience)>0n&&BigInt(experience)>=requiredExperience(rules,level))throw Error('character_experience_out_of_range');
  await settleSpiritJob(client,character.id);
  await client.query('UPDATE characters SET level=$2,experience=$3,state_version=state_version+1 WHERE id=$1',[character.id,level,experience]);
  return {previousLevel:character.level,previousExperience:character.experience,level,experience};
@@ -143,7 +145,7 @@ export function gmCharacterToolsHandler(auth,pool){
    if(error.message==='forbidden')return reply(403,{error:error.message});
    if(error.message==='not_found')return reply(404,{error:error.message});
    if(error.message==='Operation conflict')return reply(409,{error:'operation_conflict'});
-   if(['character_at_level_cap','character_level_out_of_range','operation_conflict','world_destination_unavailable','world_movement_busy','world_position_missing','world_publication_busy'].includes(error.message))return reply(409,{error:error.message});
+   if(['character_at_level_cap','character_level_out_of_range','character_experience_out_of_range','operation_conflict','world_destination_unavailable','world_movement_busy','world_position_missing','world_publication_busy'].includes(error.message))return reply(409,{error:error.message});
    throw error;
   }
  };

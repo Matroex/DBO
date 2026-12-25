@@ -785,7 +785,8 @@ test('actual online process boots with original published world and supports two
   const newPosition=(await req(root(b)+'/world-position',undefined,b.token)).position;
   assert.deepEqual([newPosition.mapId,newPosition.x,newPosition.y],['island',sent.x,sent.y]);
   const progress={characterId:b.id,level:5,experience:'123',operationId:randomUUID()};
-  await req(gmRoot+'progress',{...progress,level:10001},adminSession.token,409);
+  await req(gmRoot+'progress',{...progress,level:1000001},adminSession.token,409);
+  await req(gmRoot+'progress',{...progress,experience:'5000'},adminSession.token,409);
   assert.equal((await req(gmRoot+'progress',progress,adminSession.token)).level,5);
   const wallet={characterId:b.id,currencyId:'gold',balance:'12345678901234567890',operationId:randomUUID()};
   await req(gmRoot+'wallet',wallet,a.token,403);

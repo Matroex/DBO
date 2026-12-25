@@ -1,10 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {randomUUID} from 'node:crypto';
 import pg from 'pg';
 import {AuthService} from '../src/auth/service.mjs';
 import {CharacterService} from '../src/character/service.mjs';
 import {calculateWorldKill} from '../src/battle/world-rewards.mjs';
+import {Readable} from 'node:stream';
+import {grantReward} from '../src/content/quest-service.mjs';
+import {gmCharacterToolsHandler} from '../src/character/gm-character-tools.mjs';
 import {grantExperience} from '../src/character/progression.mjs';
 import {requiredExperience,validateExperienceRules} from '../dist/domain/progression.js';
 
@@ -64,6 +68,26 @@ test('[54] migration keeps level and bar, huge EXP is stored and read back',asyn
   const view=await chars.get(player.id,hero.id);
   assert.equal(view.experience,(top-1n).toString());
   assert.equal(view.progression.remaining,'1');
+
+  // Quest rozpoczęty przed publikacją (przypięta stara rewizja), odebrany po: liczy nowa krzywa.
+  const {rows:[before]}=await pool.query("SELECT r.id FROM content_revisions r JOIN content_definitions d ON d.revision_id=r.id AND d.kind='combat_rules' AND d.definition_id='experience' WHERE r.status='archived' AND d.data->>'maxLevel'='500' LIMIT 1");
+  const quest={character_id:hero.id,revision_id:before.id};
+  const reward=async(level,given)=>{
+   await pool.query('UPDATE characters SET level=$2,experience=0 WHERE id=$1',[hero.id,level]);
+   await grantReward(pool,quest,given);
+   return (await pool.query('SELECT level,experience::text FROM characters WHERE id=$1',[hero.id])).rows[0];
+  };
+  for(const level of [300,500])assert.deepEqual(await reward(level,{type:'level-exp-pct',amount:50}),{level,experience:(requiredExperience(rules,level)/2n).toString()});
+  assert.deepEqual(await reward(500,{type:'missing-exp-pct',amount:100}),{level:501,experience:'0'});
+  assert.deepEqual(await reward(500,{type:'exp',amount:Number(requiredExperience(rules,500))}),{level:501,experience:'0'});
+
+  // GM nie zapisze EXP ponad próg poziomu.
+  await pool.query("INSERT INTO account_roles(account_id,role) VALUES($1,'gm')",[player.id]);
+  const gm=gmCharacterToolsHandler({authenticate:async()=>({id:player.id,roles:['gm']})},pool);
+  const set=(level,experience)=>gm(Object.assign(Readable.from([Buffer.from(JSON.stringify({characterId:hero.id,operationId:randomUUID(),level,experience}))]),{method:'POST',headers:{authorization:'Bearer '+'a'.repeat(43),'content-type':'application/json'}}),'/api/v1/gm/character-tools/progress');
+  assert.deepEqual(await set(300,requiredExperience(rules,300).toString()),{status:409,body:{error:'character_experience_out_of_range'}});
+  assert.equal((await set(1000000,'1')).status,409);
+  assert.equal((await set(300,(requiredExperience(rules,300)-1n).toString())).status,200);
   await pool.query('UPDATE characters SET level=1,experience=0 WHERE id=$1',[hero.id]);
  }finally{await pool.end();}
 });

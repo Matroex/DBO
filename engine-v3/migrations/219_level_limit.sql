@@ -21,10 +21,9 @@ BEGIN
  SELECT schema_version,id FROM content_revisions WHERE id=old_id RETURNING id INTO new_id;
  INSERT INTO content_definitions(revision_id,kind,definition_id,data)
  SELECT new_id,kind,definition_id,data FROM content_definitions WHERE revision_id=old_id;
- -- Otwarte szkice z nietkniętą krzywą dostają to samo, żeby ich publikacja nie cofnęła limitu.
- UPDATE content_definitions d SET data=d.data||changes
-  FROM content_revisions v WHERE d.revision_id=v.id AND (v.id=new_id OR (v.status='draft' AND d.data=r))
-  AND d.kind='combat_rules' AND d.definition_id='experience';
+ -- Starszych szkiców nie ruszamy: ich publikację i tak odrzuca content_revision_conflict.
+ UPDATE content_definitions SET data=data||changes
+  WHERE revision_id=new_id AND kind='combat_rules' AND definition_id='experience';
  UPDATE content_revisions SET status='archived' WHERE id=old_id;
  UPDATE content_revisions SET status='published' WHERE id=new_id;
 END $$;

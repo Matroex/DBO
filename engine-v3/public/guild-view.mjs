@@ -1,4 +1,5 @@
 // Widoki zakładek gildii o układzie i tekstach z głównej wersji (js/guild.js). Teksty graczy wchodzą tylko jako węzły tekstowe.
+import {displayNumber} from './display-number.mjs';
 const art='/engine-art/ui/';
 export function h(tag,props={},...children){
  const node=document.createElement(tag);
@@ -10,7 +11,7 @@ export function h(tag,props={},...children){
  node.append(...children.flat(3).filter(c=>c!==undefined&&c!==null&&c!==false));
  return node;
 }
-const num=value=>BigInt(value??0).toLocaleString('pl-PL');
+const num=value=>displayNumber(BigInt(value??0));
 const decimal=value=>Number(value??0).toLocaleString('pl-PL',{maximumFractionDigits:2});
 const zeni=()=>h('img',{class:'dbi-zeni-icon',src:art+'zeni.png',alt:''});
 const icon=name=>h('img',{src:art+'guild/deposit/'+name,alt:''});
