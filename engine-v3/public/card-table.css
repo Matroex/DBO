@@ -25,18 +25,17 @@
 .card-board [data-zone="me:field"]{background:url(/engine-art/cards/pole-bitwy.webp) 50% 60.6%/auto 573% no-repeat}
 .card-mana{gap:4px}.card-zone-name{flex:none;width:44px;text-align:center;font:600 12px system-ui;color:#9fe6ea}
 .card-field .card-piece{flex:0 1 var(--cf);width:var(--cf);min-width:0}
-/* [57i] Mana na całą szerokość, karty zawsze tej samej wielkości: gdy brakuje miejsca, zachodzą na siebie (widać 45% z „1”), a dalej przechodzą do kolejnej linii i stół się wydłuża. */
-.card-mana-cards{display:flex;flex:1;flex-wrap:wrap;min-width:0;align-items:center;justify-content:center;gap:4px 2px;padding:0 calc(var(--cm) * .55) 0 0;min-height:calc(var(--cm)*1.34)}
-.card-mana .card-mana-cards>*{flex:1 1 calc(var(--cm) * .45);max-width:var(--cm);min-width:0}
+/* [57i] Mana na całą szerokość, karty zawsze tej samej wielkości: gdy brakuje miejsca, zachodzą na siebie (widać 62%, czyli całe kółko z „1”), a dalej przechodzą do kolejnej linii i stół się wydłuża. */
+.card-mana-cards{display:flex;flex:1;flex-wrap:wrap;min-width:0;align-items:center;justify-content:center;gap:4px 2px;padding:0 calc(var(--cm) * .4) 0 0;min-height:calc(var(--cm)*1.34)}
+.card-mana .card-mana-cards>*{flex:1 1 calc(var(--cm) * .62);max-width:var(--cm);min-width:0}
+/* Zapłacona leży na boku i kółko ma przy krawędzi, więc nie może być zakryta. */
+.card-mana .card-mana-cards>.is-tapped{flex-basis:var(--cm)}
 .card-mana .card-piece .dbo-card{width:var(--cm)}
-/* W manie „1” dostaje większe jasne kółko w rogu, który po obrocie jest lewym górnym: widać je także, gdy następna karta zachodzi. */
-.card-mana .dbo-card .dbo-card-mana{left:58%;top:69%;width:40%;height:30%;border-radius:50%;background:#ffe0a3;--digit:#2b1b0c;--digit-line:#2b1b0c}
-.card-mana .dbo-card .dbo-card-mana svg{height:72%}
 /* [57i] Mana do góry nogami: liczba many („1”) stoi prosto na górze karty. Zapłacona leży na boku. */
 .card-mana .card-piece .dbo-card{rotate:180deg}
 .card-mana .card-piece.is-tapped{transform:none}.card-mana .card-piece.is-tapped .dbo-card{rotate:270deg;scale:.75}
 .card-mana .card-piece.is-selected{transform:none}
-.card-mana[data-turn="0"] .card-piece .dbo-card{rotate:none}.card-mana[data-turn="0"] .card-piece.is-tapped .dbo-card{rotate:90deg}.card-mana[data-turn="0"] .dbo-card .dbo-card-mana{left:2%}
+.card-mana[data-turn="0"] .card-piece .dbo-card{rotate:none}.card-mana[data-turn="0"] .card-piece.is-tapped .dbo-card{rotate:90deg}
 /* Stos ma w rzędzie wysokość jednej karty i rośnie w górę, żeby zaznaczanie nie przesuwało stołu. */
 .card-stack{display:flex;flex-direction:column;justify-content:flex-end;height:calc(var(--cm) * 4 / 3)}
 .card-mana .card-stack .card-piece{flex:none;width:var(--cm)}

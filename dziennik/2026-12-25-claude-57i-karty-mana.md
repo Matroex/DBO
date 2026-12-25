@@ -21,12 +21,17 @@ Nauka: za zagranie z ręki płaci gracz (`mana` w ruchu `play`), serwer sprawdza
 - Ewolucja z efektu karty (`quickEvolve`) płaci się sama; właściciel to potwierdził.
 
 ## Poprawka właściciela: mana przeciwnika
-- Leży lustrzanie do mojej: moja obrócona o 180°, przeciwnika dla mnie prosto (zapłacona na bok: 270° i 90°), „1” w lewym dolnym rogu. Animacje kładzenia i płacenia zgodnie z tym; `data-turn` na strefie many, test w `card-table.test.mjs`.
+- Leży lustrzanie do mojej: moja obrócona o 180°, przeciwnika dla mnie prosto (zapłacona na bok: 270° i 90°). Animacje kładzenia i płacenia zgodnie z tym; `data-turn` na strefie many, test w `card-table.test.mjs`.
 - Zrzuty i GIF-y: `evidence/2026-12-25-57i-mana/v4/` (1400×800, 390×844).
 
 ## Po re-review 168a260e
 - Stół przewija się do własnej many także po wymianie kart startowych (wcześniej tylko przy otwarciu okna). Karta upuszczona na okrągły guzik zostaje w ręce. Oba mają testy.
 - Nowa partia w Edge: 844×390 i 1366×657, mana po wymianie nad ręką. Na 844×390 przy 15 manie tarcze przeciwnika po przewinięciu są widoczne pod paskiem timera (nie są zasłonięte); chowają się dopiero po dalszym przewinięciu ręcznym. Zrzuty w `v5/`.
+
+## Cyfra many w kółku
+- Usunięte własne duże kółko w manie: „1” stoi tam, gdzie na każdej karcie (`--mana-x`/`--mana-y` z `cards.css`), więc trafia w kółko wydrukowane na karcie. Nie powiększam: kółko leży przy krawędzi i większe by się obcięło.
+- Żeby następna karta nie zakrywała cyfry, widać 62% karty (było 45%), a zapłacona nie jest zakrywana wcale. Na telefonie mana zajmuje przez to więcej wierszy.
+- Zrzuty i powiększenia (5 kolorów, ewolucja, Holo, zapłacone) w `evidence/2026-12-25-57i-mana/v6/`.
 
 ## Sprawdzone
 - `npm test`, `npm run test:db -- test/card-play-db.integration.mjs`.
