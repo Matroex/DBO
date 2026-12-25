@@ -26,8 +26,9 @@ export function createWorldForms(getRace=()=>'saiyan',choose=()=>{}){
   {id:'ssj2', name:'SSJ2', color:'#ffe37a', sheet:'body-ssj2'},
   {id:'ssj3', name:'SSJ3', color:'#ffbf35', sheet:'body-ssj3'},
   {id:'ssj4',name:'SSJ4',sheet:'body-ssj4',color:'#ff973e',ascension:true},
+  {id:'ssj-god',name:'SSJ God',sheet:'body-ssjgod',color:'#ff4a4a',ascension:true,fx:'ssjgod'},
   {id:'ssjb',name:'SSJB',sheet:'body-ssjb',color:'#24deff',ascension:true},
-  {id:'ssjb-perfect',name:'Perfect SSB',sheet:'body-ssjb',color:'#24deff',ascension:true},
+  {id:'ssjb-perfect',name:'Perfect SSB',sheet:'body-ssjbperfect',color:'#24deff',ascension:true,fx:'ssjbperfect'},
   {id:'ssjb-kaioken',name:'SSJB z Kaiokenem',sheet:'body-bluekai',color:'#38e5ff',outer:'#ff253d',ascension:true},
   {id:'ultra-instinct',name:'Ultra Instynkt',sheet:'body-instinct',color:'#bacffd',ascension:true},
   {id:'ultra-ego',name:'Ultra Ego',sheet:'body-ego',color:'#b74dff',ascension:true}
@@ -61,7 +62,7 @@ export function createWorldForms(getRace=()=>'saiyan',choose=()=>{}){
  const chargeBody=new Image();
  chargeBody.src='/engine-art/forms/body-kaioken.png';
  let owner, active, previous, entered, pending, synced;
- let unlocked=new Set(), names={}, running='', bar, list;
+ let unlocked=new Set(), names={}, running='', bar, list, auraDrawnAt=0;
  function useCharacter(id) {
   if(owner===id)return;
   owner=id;unlocked=new Set();names={};running='';active=previous=undefined;
@@ -78,11 +79,13 @@ export function createWorldForms(getRace=()=>'saiyan',choose=()=>{}){
   if(form?.sheet&&!form.image){
    form.image=new Image();
    form.image.src='/engine-art/forms/'+form.sheet+'.png';
+   // [44c] Gotowe arkusze aury: tył i przód postaci.
+   if(form.fx)form.layers=['tyl','przod'].map(side=>{const layer=new Image();layer.src='/engine-art/forms/aura-'+form.fx+'-'+side+'.png';return layer;});
   }
   return form?.image;
  }
  // Przyciski tylko dla posiadanych form; serwer oddaje już tylko formy rasy postaci.
- const owned=()=>[...unlocked].map(id=>{const f=available().find(x=>x.id===id);return {id,name:names[id]?.name??f?.name??id,description:names[id]?.description??'',color:f?.color??'#9fb5c8'};});
+ const owned=()=>[...unlocked].map(id=>{const f=available().find(x=>x.id===id);return {id,level:Math.min(5,Math.max(1,names[id]?.level??1)),name:names[id]?.name??f?.name??id,description:names[id]?.description??'',color:f?.color??'#9fb5c8'};});
  const formButton=form=>{
   const button=document.createElement('button');button.type='button';button.dataset.form=form.id;
   button.style.setProperty('--energy',form.color);
@@ -120,8 +123,7 @@ export function createWorldForms(getRace=()=>'saiyan',choose=()=>{}){
   rows.append(...forms.map(f=>{
    const button=formButton(f),portrait=document.createElement('img'),text=document.createElement('span'),name=document.createElement('b'),small=document.createElement('small'),state=document.createElement('em');
    portrait.className='dbi-form-portrait';portrait.alt='';portrait.onerror=()=>{portrait.style.visibility='hidden';};
-   portrait.src=available().some(item=>item.id===f.id&&item.aura)
-    ?'/engine-art/techniques/'+f.id+'_1.png':'/engine-art/techniques/form-'+f.id+'.jpg';
+   portrait.src='/engine-art/techniques/'+f.id+'_'+f.level+'.png';
    name.textContent=f.name;small.textContent=f.description;text.append(name,small);
    state.textContent=running===f.id?'Cofnij przemianę':'Przemień się';
    button.append(portrait,text,state);button.onclick=()=>choose(running===f.id?'':f.id);
@@ -159,7 +161,16 @@ export function createWorldForms(getRace=()=>'saiyan',choose=()=>{}){
   const release=charging?Math.max(0,1-Math.abs(age-920)/380):0;
   const shell=charging?Math.max(0,1-Math.abs(age-900)/270):0;
   const height=51+4*Math.sin(t/270)+release*14;
+  // Arkusz aury 7 kolumn po 192 px, klatka co 50 ms: 0-41 wejście, 42-69 pętla. Kotwica stóp (96,156).
+  const sheetAura=active.layers;
+  const step=reduced.matches?42:charging?Math.floor(age/50):42+Math.floor((Number.isFinite(age)?age-2100:time)%1400/50);
+  const layer=i=>{
+   const s=sheetAura[i];
+   if(s.naturalWidth)ctx.drawImage(s,step%7*192,Math.floor(step/7)*192,192,192,-48,-34-62*50/96,96,100);
+  };
   ctx.save();
+  if(sheetAura){auraDrawnAt=time;layer(0);}
+  else{
   if(active.outer&&(!charging||age>1140)){
    const strength=charging?Math.min(1,(age-1140)/270):.74;
    flame(ctx,active.outer,24,height+9,t+120,strength);
@@ -174,6 +185,7 @@ export function createWorldForms(getRace=()=>'saiyan',choose=()=>{}){
    }
    ctx.restore();
   }
+  }
   const action=charging&&age>=240;
   const pose=age<570?0:age<830?1:age<1350?2:3;
   const lift=pose===2&&action?3*Math.sin(Math.PI*(age-830)/520):0;
@@ -185,6 +197,7 @@ export function createWorldForms(getRace=()=>'saiyan',choose=()=>{}){
   }else if(sourcePose&&action&&!active.frost&&chargeBody.naturalWidth){
    ctx.drawImage(chargeBody,pose*96,448,96,112,-24,-34-16*50/96,48,112*50/96);
   }else ctx.drawImage(base,frame*80,row*96,80,96,-20,-34,40,50);
+  if(sheetAura){layer(1);ctx.restore();return;}
   if(shell>0){
    ctx.save();ctx.globalAlpha=shell;const radius=25+12*shell;
    const orb=ctx.createRadialGradient(0,-10,2,0,-10,radius);
@@ -362,6 +375,7 @@ export function createWorldForms(getRace=()=>'saiyan',choose=()=>{}){
   if(!active||reduced.matches)return false;
   const age=time-entered;
   if(pending)return false;
+  if(active.layers&&time-auraDrawnAt>=50)return true;
   if(age<(active.ascension?2100:1600))return true;
   const profile=lightningProfiles[active.id];
   if(!profile)return false;

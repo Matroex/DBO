@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import {existsSync, readdirSync, statSync} from 'node:fs';
+import {existsSync, readdirSync, readFileSync, statSync} from 'node:fs';
 import {join} from 'node:path';
 import test from 'node:test';
 import {fileURLToPath} from 'node:url';
+import {transformationForms} from '../src/character/transformations.mjs';
 
 const assetsRoot = fileURLToPath(new URL('../../assets/', import.meta.url));
 const limit = 300 * 1024;
@@ -22,4 +23,19 @@ test('every PNG/JPG over 300 KB in assets/ has a NAME.ext.webp copy', () => {
     .map(name => name.replaceAll('\\', '/'))
     .sort();
   assert.deepEqual(missing, [], `Missing .webp copies (convert with cwebp -q 80):\n${missing.join('\n')}`);
+});
+
+// [44] Every battle technique and form has its own art per level; final forms (no levels) only level 1.
+test('technique art: a file per technique level, each PNG within the 420 KB budget', () => {
+  const battle = [...readFileSync(new URL('../migrations/197_race_battle_techniques.sql', import.meta.url), 'utf8')
+    .matchAll(/^ {2}\('([a-z_]+)','/gm)].map(match => match[1]);
+  assert.equal(battle.length, 29);
+  const finals = ['ssjb-kaioken', 'ssjb-perfect', 'ultra-instinct', 'ultra-ego', 'beast', 'frost5', 'namek-pakt-smoka', 'buu-ssj'];
+  const files = [...battle, ...transformationForms.map(form => form.id)]
+    .flatMap(id => (finals.includes(id) ? [1] : [1, 2, 3, 4, 5]).map(level => `${id}_${level}.png`));
+  const bad = files.filter(name => {
+    const path = join(assetsRoot, 'techniques', name);
+    return !existsSync(path) || !existsSync(path + '.webp') || statSync(path).size > 420 * 1024;
+  });
+  assert.deepEqual(bad, []);
 });

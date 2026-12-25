@@ -53,6 +53,6 @@ export async function timedBonuses(c,id,revision,form){
    add(name,'items/'+key+'.png',stat,value,expiry);
   }else if(Object.hasOwn(premium,key))add(...premium[key],expiry,key);
  }
- if(form)add(transformationForms.find(f=>f.id===form.formId)?.name??form.formId,'techniques/form-'+form.formId+'.jpg','form',Math.round((form.statMultiplier-1)*10000)/100,form.activeUntil);
+ if(form)add(transformationForms.find(f=>f.id===form.formId)?.name??form.formId,'techniques/'+form.formId+'_'+Math.min(5,Math.max(1,form.level))+'.png','form',Math.round((form.statMultiplier-1)*10000)/100,form.activeUntil);
  return {serverTime,bonuses:bonuses.sort((a,b)=>a.expiresAt-b.expiresAt||a.name.localeCompare(b.name,'pl'))};
 }

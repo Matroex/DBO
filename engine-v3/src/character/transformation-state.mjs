@@ -14,7 +14,7 @@ export function transformationFrom(r,data){
   if(def.kind!=='transformation'||(r.race_id!==undefined&&!raceAllowed(def,r.race_id)))return null;
   const current=/** @type {any[]} */(def.levels)[Math.min(5,Math.max(1,r.level))-1];
   const effects=withDivineTechniqueBonus(def.formId,r.level,current.pvmEffects);
-  return {techniqueId:r.technique_id,formId:def.formId,statMultiplier:current.statMultiplier,...(def.poolCurrency?{poolCurrency:def.poolCurrency}:{}),...(effects?{effects}:{}),activeUntil:new Date(r.active_until)};
+  return {techniqueId:r.technique_id,formId:def.formId,level:r.level,statMultiplier:current.statMultiplier,...(def.poolCurrency?{poolCurrency:def.poolCurrency}:{}),...(effects?{effects}:{}),activeUntil:new Date(r.active_until)};
  }catch{return null;}
 }
 export async function setTransformation(pool,accountId,characterId,input){
