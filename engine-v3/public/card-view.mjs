@@ -66,9 +66,25 @@ function numeral(className,text){
  draw();
  return node;
 }
-const ability=(tag,{text,hint})=>{
+// Własne ikony [57k]: błyskawica w pomarańczowym kółku (Shield Trigger) i niebieska świecąca kula (Blocker).
+// Bez gradientów: id w <defs> ginie, gdy pierwsza karta na stronie jest ukryta.
+const icons={
+ ST:['Ikona Shield Trigger',[['circle',{cx:10,cy:10,r:9.4,fill:'#f07c12',stroke:'#7a3200','stroke-width':1.2}],
+  ['path',{d:'M11.8 1.8 4.6 11.3h4.2L7.4 18.2l8-10.3h-4.5z',fill:'#fff6b0',stroke:'#7a3200','stroke-width':.8,'stroke-linejoin':'round'}]]],
+ B:['Ikona Blocker',[['circle',{cx:10,cy:10,r:9.8,fill:'#6fd0ff',opacity:.45}],['circle',{cx:10,cy:10,r:8,fill:'#1557c9',stroke:'#06245e','stroke-width':1}],
+  ['circle',{cx:9.2,cy:9.2,r:5.4,fill:'#2f8df0'}],['circle',{cx:8.2,cy:7.8,r:3,fill:'#8fdcff'}],['circle',{cx:7.2,cy:6.6,r:1.4,fill:'#fff'}]]],
+};
+function sign(name){
+ const marker=el('b','');
+ if(!name){marker.textContent='■';return marker;}
+ const [label,shapes]=icons[name],svg=svgNode('svg',{class:'dbo-sign',viewBox:'0 0 20 20',role:'img','aria-label':label});
+ svg.append(...shapes.map(([tag,attributes])=>svgNode(tag,attributes)));
+ marker.append(svg);
+ return marker;
+}
+const ability=(tag,{text,hint,icon})=>{
  const row=el(tag,'');
- row.append(el('b','','■'),text.charAt(0).toUpperCase()+text.slice(1));
+ row.append(sign(icon),text);
  if(hint)row.append(' ',el('i','','('+hint+')'));
  return row;
 };
@@ -100,7 +116,7 @@ function dust(tile){
 // Stół przekazuje samą definicję, więc Holo czytamy też z niej (w albumie `holo` to liczba sztuk).
 export function cardTile(card,{holo=card.holo===true,locked=false,onClick}={}){
  // Układ pól według wzoru karty; położenie na ramce ustawia cards.css.
- const rows=abilityRows(card.text),evolves=rows.find(row=>row.text.startsWith('EW: '))?.text.slice(4);
+ const rows=abilityRows(card.text),evolves=rows.find(row=>row.evolves)?.evolves;
  const tile=el(onClick?'button':'div','dbo-card dbo-card-'+card.color+(evolves?' is-evo':'')+(holo?' is-holo':'')+(locked?' is-locked':''));
  if(onClick){tile.type='button';tile.onclick=onClick;}
  const frame=el('span','dbo-card-art'),placeholder=el('span','dbo-card-placeholder',card.kind==='spell'?'✦':'?');
