@@ -52,7 +52,7 @@ const playPattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a
 const playErrors={not_found:404,player_not_found:404,cards_disabled:409,deck_invalid:409,card_unsupported:409,already_playing:409,invite_gone:409,game_over:409,invalid_request:400};
 const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(v);
 const fields={queue:['deckId'],leaveQueue:[],invite:['name','deckId'],cancelInvite:[],accept:['inviteId','deckId'],decline:['inviteId'],move:['gameId','move'],close:['gameId']};
-const moveFields={charge:['card'],play:['card','target','mana'],attack:['attacker','target','shields'],aim:['attacker','target','shields'],pick:['ids'],mulligan:['cards'],end:[],surrender:[]};
+const moveFields={charge:['card'],play:['card','target','mana'],attack:['attacker','target','shields'],aim:['attacker','target','shields'],pick:['ids','question'],mulligan:['cards'],end:[],surrender:[]};
 export function cardPlayInput(text){
  let input;try{input=JSON.parse(text);}catch{throw Error('invalid_request');}
  const known=Object.hasOwn(fields,input?.action)?fields[input.action]:null;

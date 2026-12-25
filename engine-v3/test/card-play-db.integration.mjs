@@ -91,6 +91,11 @@ test('live card games: matchmaking, hidden cards, clocks, absence, ranking and o
   // [57j] Celowanie zapisuje się dla przeciwnika, ale nie podnosi wersji partii.
   const aimedAt=(await view(mover)).game,aim=await send(mover,{action:'move',gameId:seenByA.id,move:{type:'aim'}});
   assert.equal(aim.rejected,undefined);assert.equal(aim.game.version,aimedAt.version);
+  // Odrzucony ruch atakującego zdejmuje strzałkę u przeciwnika.
+  await pool.query(`UPDATE card_games SET state=jsonb_set(state,'{aim}','{"u":1,"target":"player","shields":[]}') WHERE id=$1`,[seenByA.id]);
+  assert.ok((await view(waiter)).game.aim);
+  assert.equal((await send(mover,{action:'move',gameId:seenByA.id,move:{type:'attack',attacker:999999,target:'player'}})).rejected,'invalid_move');
+  assert.equal((await view(waiter)).game.aim,null);
   // 90 sekund na turę: po czasie tura przechodzi także wtedy, gdy liczy to sam serwer w tle.
   await advanceCardGames(pool,at(91));
   assert.equal((await view(waiter,92)).game.myTurn,true);

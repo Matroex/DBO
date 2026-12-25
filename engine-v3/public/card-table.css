@@ -51,6 +51,7 @@
 .card-piece{isolation:isolate;position:relative;width:var(--cs);border-radius:10px;transition:transform .15s}
 .card-piece .dbo-card{width:100%}
 .card-piece .dbo-card .dbo-card-text{display:none}
+.dbi-cards button.card-face{width:var(--cs);aspect-ratio:3/4;padding:0;margin:0;font-size:11px;border:1px dashed #ff6f5e;box-shadow:0 0 0 2px #ff6f5e;cursor:crosshair}
 .card-piece.is-ready{box-shadow:0 0 0 2px #8fe3a0}.card-piece.is-target{box-shadow:0 0 0 3px #ff6f5e;cursor:crosshair}
 .card-piece.is-selected{box-shadow:0 0 0 3px #ffd085;transform:translateY(-4px)}
 .card-piece.is-tapped{transform:rotate(12deg);filter:brightness(.6)}

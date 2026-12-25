@@ -178,7 +178,10 @@ const actions={
    catch(e){
     if(!['invalid_move','mana_short','mana_color','must_attack','game_over'].includes(e.message))throw e;
     // Ruch spóźniony albo niedozwolony przepada, ale upływ czasu zostaje zapisany.
-    row.state=JSON.parse(before);await save(c,row,now,timedOut);
+    row.state=JSON.parse(before);
+    // Odrzucony atak kończy też celowanie, inaczej strzałka wisi u przeciwnika.
+    if(row.state.turn===p)row.state.aim=null;
+    await save(c,row,now,timedOut);
     return {rejected:e.message};
    }
   }

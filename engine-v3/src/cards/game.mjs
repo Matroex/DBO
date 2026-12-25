@@ -616,7 +616,8 @@ function run(state,rnd){
   try{steps[task.t](ctx);}
   catch(e){
    if(!(e instanceof Pause))throw e;
-   state.queue.unshift(task);state.pending=e.pending;return;
+   // Numer pytania: spóźniona odpowiedź nie może trafić w następne.
+   state.queue.unshift(task);state.asks=(state.asks??0)+1;state.pending={...e.pending,question:state.asks};return;
   }
   state.queue.unshift(...ctx.next);
   checkDecks(state);
@@ -698,7 +699,7 @@ export function act(state,p,action,rnd,now){
  state.aim=null;
  if(action.type==='pick'){
   const {pending}=state,ids=action.ids;
-  if(!pending||pending.p!==p||!Array.isArray(ids)||ids.length<pending.min||ids.length>pending.max||new Set(ids).size!==ids.length||!ids.every(id=>pending.items.some(i=>i.id===id)))throw Error('invalid_move');
+  if(!pending||pending.p!==p||action.question!==pending.question||!Array.isArray(ids)||ids.length<pending.min||ids.length>pending.max||new Set(ids).size!==ids.length||!ids.every(id=>pending.items.some(i=>i.id===id)))throw Error('invalid_move');
   answer(state,ids);run(state,rnd);
  }else{
   if(state.turn!==p||state.pending||state.queue.length)throw Error('invalid_move');
@@ -780,7 +781,7 @@ export function view(state,p){
  });
  const mulligan=state.mulligan?{done:state.mulligan.done[p],opponentDone:state.mulligan.done[other(p)]}:null;
  const {pending}=state;
- const choice=pending&&pending.p===p?{kind:pending.kind,title:pending.title,min:pending.min,max:pending.max,items:pending.items.map(({own,...i})=>{if(i.card)i.card=key(i.id);return {...i,...own!==undefined&&{mine:own===p}};})}:null;
+ const choice=pending&&pending.p===p?{question:pending.question,kind:pending.kind,title:pending.title,min:pending.min,max:pending.max,items:pending.items.map(({own,...i})=>{if(i.card)i.card=key(i.id);return {...i,...own!==undefined&&{mine:own===p}};})}:null;
  const {attack}=state,shot=attack&&!attack.struck?{u:attack.a,target:attack.t,shields:attack.t==='player'?(attack.shields??[]):[]}:null;
  // Triggery czekające w kolejce nie leżą jeszcze w ręce.
  const triggers=state.queue.flatMap(t=>t.t==='st'&&t.p===p?[t.u]:[]);

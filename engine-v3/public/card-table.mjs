@@ -86,8 +86,8 @@ export function initCardTable({root,api,characterId,enabled,open}){
   // Zmiana strony bez nowego stanu: okno modalne w ukrytej sekcji blokowałoby grę.
   syncBattle();syncSearch();
   const live=data?.game&&data.game.winner===null||data?.queued||data?.sent;
-  // W partii co sekundę, żeby przeciwnik widział na bieżąco, w co celuje atakujący.
-  schedule(live?1000:8000);
+  // W trwającej partii co sekundę, żeby przeciwnik widział na bieżąco, w co celuje atakujący.
+  schedule(data?.game&&data.game.winner===null?1000:live?1500:8000);
  }
  function accept(result){
   if(!result.enabled){data=null;draw(true);syncSearch();return;}
@@ -402,6 +402,8 @@ export function initCardTable({root,api,characterId,enabled,open}){
   const deck=el('div','card-pile card-back',el('span','','Talia'),el('strong','',String(side.deck)));
   const who=own?'me':'opp';grave.dataset.zone=who+':grave';deck.dataset.zone=who+':deck';
   const piles=el('div','card-piles',...own?[deck,grave]:[grave,deck]);
+  // Gracza bez tarcz wskazuje się w pustym miejscu po tarczach, także po wskazaniu wojownika.
+  if(face&&!shields.length)shields.push(button('Gracz',()=>aim(game,'player'),'card-face is-target'));
   const row=el('div','card-shields',...shields);
   row.dataset.zone=who+':shields';
   return el('div','card-zone card-shield-row',...own?[row,piles]:[piles,row]);
@@ -477,7 +479,7 @@ export function initCardTable({root,api,characterId,enabled,open}){
   if(!selected)return [];
   if(selected.kind==='attack'){
    const breaks=game.moves.attack.find(m=>m.u===selected.u)?.breaks??1;
-   return [el('span','',breaks>1&&targetsOfSelection(game).includes('player')?'Wskaż cel ataku. Strzałki na tarcze: '+selected.shields.length+'/'+breaks+'.':'Wskaż cel ataku.')];
+   return [el('span','',breaks>1&&game.opponent.shields.length&&targetsOfSelection(game).includes('player')?'Wskaż cel ataku. Strzałki na tarcze: '+selected.shields.length+'/'+breaks+'.':'Wskaż cel ataku.')];
   }
   const {u}=selected,actions=[];
   if(game.moves.charge.includes(u))actions.push(button('Połóż do many',()=>move({type:'charge',card:u})));
@@ -524,7 +526,7 @@ export function initCardTable({root,api,characterId,enabled,open}){
   const {choice}=game;
   if(choice){
    const words={block:['Blokuj','Nie blokuj'],use:['Użyj','Nie używaj']}[choice.kind]??['Zatwierdź','Pomiń'];
-   const node=make(words[!picked.size&&!choice.min?1:0],picked.size<choice.min||picked.size>choice.max?null:()=>move({type:'pick',ids:[...picked]}));
+   const node=make(words[!picked.size&&!choice.min?1:0],picked.size<choice.min||picked.size>choice.max?null:()=>move({type:'pick',ids:[...picked],question:choice.question}));
    // Odliczanie na guziku; po czasie serwer sam pomija.
    node.append(el('span','card-clock'));
    return node;

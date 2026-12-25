@@ -1,6 +1,6 @@
 # [57j] Karty: atak strzałkami na żywo, blok, tarcze i Shield Trigger
 Harness: GLOSSARY.md, engine-v3/test/card-game.test.mjs, engine-v3/test/card-table.test.mjs, engine-v3/test/card-play-db.integration.mjs
-Nauka: celowanie (`aim`) to tylko podgląd: nie podnosi wersji partii, nie rusza zegara i nie przebudowuje stołu; atak czeka na ostatnie `aim`. Puszczenie strzałki nie jest już akcją, zatwierdza guzik.
+Nauka: celowanie (`aim`) to tylko podgląd: nie podnosi wersji partii, nie rusza zegara i nie przebudowuje stołu; atak czeka na ostatnie `aim`. Puszczenie strzałki nie jest już akcją, zatwierdza guzik. Odpowiedź na pytanie gry (`pick`) odsyła numer pytania, bo puste `ids` pasuje do każdego opcjonalnego i spóźnione „Nie blokuj” odrzucało Shield Trigger.
 
 ## Zrobione
 - Atak: klik (albo przeciągnięcie) wskazuje cel, atak rusza po „Atakuj”. Przeciwnik widzi strzałkę w ciągu ok. 1 s (stół odpytuje co 1 s zamiast 1,5 s).
@@ -9,7 +9,7 @@ Nauka: celowanie (`aim`) to tylko podgląd: nie podnosi wersji partii, nie rusza
 - Tarcza pęka na dwie połówki; Shield Trigger stoi nad stołem, czekające w kolejce nie są widoczne w ręce.
 
 ## Sprawdzone
-- `npm test`, `npm run test:db -- test/card-play-db.integration.mjs`; każde nowe zabezpieczenie usunięte osobno wywraca test.
+- `npm test`, `npm run test:db -- test/card-play-db.integration.mjs`; zabezpieczenia z listy review usuwane pojedynczo wywracają test (pierwszy przebieg pominął cztery, review je wskazał).
 - Edge przez CDP, dwóch graczy: 1400×800, 390×844 i 844×390 z dotykiem. Scena (karty na polu, tarcze) ustawiona w jednorazowej bazie, wszystkie ruchy przez interfejs. Zrzuty i GIF-y: `evidence/2026-12-25-57j-atak/`.
 
 ## Zostało
