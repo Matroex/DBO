@@ -8,6 +8,24 @@ export function addNew(current,imported){
  const ids=new Set(current.map(c=>c.id)),fresh=imported.filter(c=>!ids.has(c.id)&&ids.add(c.id));
  return {cards:[...current,...fresh],added:fresh.length,skipped:imported.length-fresh.length};
 }
+// Bez `text` parser opisu wywala formularz, więc taki plik odpada w całości przed zmianą listy.
+export function assertCardList(cards){
+ if(!Array.isArray(cards)||!cards.length||cards.some(c=>!c||['id','name','text'].some(key=>typeof c[key]!=='string')))throw Error('to nie jest lista kart (każda potrzebuje id, name i text)');
+}
+// Te same limity co validateCardRules na serwerze.
+const limits={name:80,character:60,race:60,cost:99,power:1e6};
+export function newCardError(card,cards,badSentence){
+ const whole=(v,max)=>Number.isSafeInteger(v)&&v>=0&&v<=max;
+ if(!/^[a-z0-9][a-z0-9-]{0,63}$/.test(card.id??''))return 'id to małe litery, cyfry i „-” (do 64 znaków).';
+ if(cards.some(c=>c.id===card.id))return 'karta o id „'+card.id+'” już jest.';
+ if(!card.name)return 'podaj nazwę.';
+ for(const [key,label] of [['name','Nazwa'],['character','Postać'],['race','Rasa']])
+  if((card[key]??'').length>limits[key])return label+': najwyżej '+limits[key]+' znaków.';
+ if(!whole(card.cost,limits.cost))return 'Koszt: liczba całkowita od 0 do '+limits.cost+'.';
+ if(card.kind!=='spell'&&!whole(card.power,limits.power))return 'Siła: liczba całkowita od 0 do '+limits.power+'.';
+ const bad=badSentence?.(card,[...cards,card])??null;
+ return bad===null?null:'gra nie zna zdania „'+bad+'”.';
+}
 // Import bez ilustracji nie kasuje tej, którą karta o tym samym id ma już w kreatorze.
 export function keepImages(current,imported){
  const images=new Map(current.map(c=>[c.id,c.image]));
@@ -54,20 +72,14 @@ export function cardForm(host,data,{onChange=()=>{},upload,abilities}={}){
   // Niedodana karta to jeszcze nie zmiana szkicu.
   box.oninput=box.onchange=event=>event.stopPropagation();
   const card={kind:'warrior',color:'yellow',rarity:'common',text:''};
-  const field=(label,key,control)=>{const wrap=el('label',label);control.value=card[key]??'';control.addEventListener('input',()=>{card[key]=control.type==='number'?control.valueAsNumber:control.value.trim();text.check();});wrap.append(control);return wrap;};
+  const field=(label,key,control)=>{const wrap=el('label',label);control.value=card[key]??'';control.addEventListener('input',()=>{card[key]=control.type==='number'?control.valueAsNumber:control.value.trim();text.check();});if(limits[key])control[control.type==='number'?'max':'maxLength']=limits[key];wrap.append(control);return wrap;};
   const textInput=(type='text')=>{const x=el('input');x.type=type;return x;};
   const select=options=>{const x=el('select');x.append(...Object.entries(options).map(([v,t])=>new Option(t,v)));return x;};
   const text=description(card,'Opis nowej karty'),image=textInput(),add=el('button','Dodaj kartę');add.type='button';
   image.oninput=()=>{card.image=image.value.trim();};
   add.onclick=()=>{
-   const fail=message=>{note.textContent='Błąd: '+message;};
-   const whole=v=>Number.isSafeInteger(v)&&v>=0;
-   if(!/^[a-z0-9][a-z0-9-]{0,63}$/.test(card.id??''))return fail('id to małe litery, cyfry i „-” (do 64 znaków).');
-   if(data.cards.some(c=>c.id===card.id))return fail('karta o id „'+card.id+'” już jest.');
-   if(!card.name)return fail('podaj nazwę.');
-   if(!whole(card.cost)||card.kind!=='spell'&&!whole(card.power))return fail('podaj koszt i siłę (liczby całkowite).');
-   const bad=abilities?.badSentence(card,[...data.cards,card])??null;
-   if(bad!==null)return fail('gra nie zna zdania „'+bad+'”.');
+   const error=newCardError(card,data.cards,abilities?.badSentence);
+   if(error)return void(note.textContent='Błąd: '+error);
    const added=Object.fromEntries(Object.entries(card).filter(([key,v])=>v!==''&&!(key==='power'&&card.kind==='spell')||key==='text'));
    data.cards.push(added);query=added.id;search.value=query;renderList();changed();
    box.replaceWith(newCardForm());host.querySelector('.card-added').textContent='Dodano kartę „'+added.name+'”. Kliknij „Zapisz parametry”, potem „Opublikuj”.';
@@ -121,7 +133,7 @@ export function cardForm(host,data,{onChange=()=>{},upload,abilities}={}){
    event.stopPropagation();
    try{
     const cards=JSON.parse(await file.files[0].text());
-    if(!Array.isArray(cards)||!cards.length||cards.some(c=>!c||typeof c.id!=='string'||typeof c.name!=='string'))throw Error('to nie jest lista kart');
+    assertCardList(cards);
     if(mode.value==='add'){
      const result=addNew(data.cards,cards);data.cards=result.cards;file.value='';
      const summary='Dodano '+result.added+', pominięto '+result.skipped+' (id już na liście).';

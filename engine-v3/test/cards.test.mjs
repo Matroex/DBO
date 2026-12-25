@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {validateCardRules,rollCardDrop,openPack,rarities,cardItemId,boosterId,holoBoosterId,deckLegal,starterDeck} from '../src/content/card-rules.mjs';
-import {keepImages,addNew} from '../public/card-form.mjs';
+import {keepImages,addNew,assertCardList,newCardError} from '../public/card-form.mjs';
 import {abilityPatterns} from '../src/cards/abilities.mjs';
 
 const rules=()=>({enabled:true,dropPct:0.1,holoMultiplier:10,
@@ -90,4 +90,16 @@ test('import adds only cards with new ids and leaves existing ones alone',()=>{
  const current=[{id:'a',name:'A',cost:1}];
  const result=addNew(current,[{id:'a',name:'Inna',cost:9},{id:'b',name:'B'},{id:'b',name:'B2'}]);
  assert.deepEqual(result,{cards:[current[0],{id:'b',name:'B'}],added:1,skipped:2});
+});
+
+test('import rejects a list with a card without text before it can break the form',()=>{
+ assertCardList([{id:'a',name:'A',text:''}]);
+ for(const list of [[],[{id:'a',name:'A'}],[{id:'a',name:'A',text:5}]])assert.throws(()=>assertCardList(list),/lista kart/);
+});
+
+test('new card form names the field that breaks a server limit',()=>{
+ const card={id:'a',name:'A',kind:'warrior',cost:99,power:1e6,text:''};
+ assert.equal(newCardError(card,[]),null);
+ for(const [patch,field] of [[{name:'x'.repeat(81)},/^Nazwa/],[{character:'x'.repeat(61)},/^Postać/],[{race:'x'.repeat(61)},/^Rasa/],[{cost:100},/^Koszt/],[{power:1e6+1},/^Siła/]])
+  assert.match(newCardError({...card,...patch},[]),field);
 });
