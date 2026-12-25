@@ -453,6 +453,22 @@ const effects={
 };
 
 // ---------- Walka i tura ----------
+const breakCount=keywords=>keywords.has('TB')?3:keywords.has('DB')?2:1;
+// [57j] Tarcze wskazane strzałkami, a resztę biorą najbliższe z pozostałych; przy remisie prawa.
+export function fillShields(shields,marked,count){
+ const at=marked.map(u=>shields.indexOf(u)),gap=i=>Math.min(...at.map(a=>Math.abs(a-i)));
+ const rest=shields.map((_,i)=>i).filter(i=>!at.includes(i)).sort((a,b)=>gap(a)-gap(b)||b-a);
+ return [...marked,...rest.map(i=>shields[i])].slice(0,count);
+}
+// Atak i samo celowanie sprawdzają to samo: atakującego, cel i wskazane tarcze.
+function aimed(state,p,{attacker,target,shields=[]}){
+ const creature=state.players[p].field.find(c=>c.u===attacker);
+ if(!creature||!attackTargets(state,p,creature).includes(target))throw Error('invalid_move');
+ const all=state.players[other(p)].shields;
+ if(!Array.isArray(shields)||new Set(shields).size!==shields.length||!shields.every(u=>all.includes(u))
+  ||shields.length&&(target!=='player'||shields.length>breakCount(stats(state,p,creature,{attacking:true}).keywords)))throw Error('invalid_move');
+ return {creature,shields};
+}
 // Świeżo wystawiony wojownik jeszcze nie atakuje („zzz”), chyba że ewoluował albo ma atak od razu.
 const asleep=(state,c,keywords)=>c.entered>=state.turnNo&&c.evolved!==state.turnNo&&!keywords.has('SA')&&!keywords.has('NGentry');
 const readyToAttack=(state,p,c)=>!c.tapped&&state.players[p].noAttackTurn!==state.turnNo&&!asleep(state,c,stats(state,p,c).keywords);
@@ -534,9 +550,13 @@ const steps={
   }
   if(!defender.shields.length){state.winner=p;note(state,state.players[p].name+' wygrywa: atak przeszedł bez tarcz.');return;}
   const {keywords}=stats(state,p,creature,{attacking:true});
-  const count=keywords.has('TB')?3:keywords.has('DB')?2:1;
+  const count=breakCount(keywords);
+  // Gdy żadna wskazana tarcza nie została (albo atak przyszedł bez strzałek), pytamy po staremu.
+  const marked=(state.attack.shields??[]).filter(u=>defender.shields.includes(u)).slice(0,count);
   ctx.asked=0;
-  const picked=choose(ctx,{p,title:'Które tarcze rozbijasz?',items:shieldItems(state,q,p),min:count});
+  const picked=marked.length?fillShields(defender.shields,marked,count):choose(ctx,{p,title:'Które tarcze rozbijasz?',items:shieldItems(state,q,p),min:count});
+  // Tarcze pękły: strzałka znika, zanim pojawi się Shield Trigger.
+  state.attack.struck=true;
   breakShields(ctx,q,picked,staticsOf(state,creature).some(s=>s.type==='burnsShields'));
  },
  st(ctx){
@@ -544,7 +564,8 @@ const steps={
   if(!player.hand.includes(task.u)||(card.kind==='spell'?spellLocked(state,task.p,card):card.evolves))return;
   ctx.asked=0;
   const [u]=choose(ctx,{p:task.p,kind:'use',title:'Shield Trigger: zagrać za darmo?',items:cardItems(state,[task.u]),min:0,max:1});
-  if(u===undefined)return;
+  // Odrzucony trigger zostaje w ręce; przeciwnik nie dowiaduje się, jaka to karta.
+  if(u===undefined){emit(state,'keep',{p:task.p,u:task.u},['u']);return;}
   drop(player.hand,u);
   emit(state,'st',{p:task.p,u,card:state.cards[u]});
   if(card.kind==='spell')cast(ctx,task.p,u);else summon(ctx,task.p,u);
@@ -570,7 +591,7 @@ const steps={
   const p=other(state.turn),player=state.players[p];
   for(const each of state.players)for(const c of each.field)c.mods=c.mods.filter(m=>m.until!=='turnEnd'&&!(m.until==='ownTurn'&&m.by===p)&&!(m.mustAttackTurn<=state.turnNo));
   for(const each of state.players)each.discount={evolution:0,next:0};
-  Object.assign(state,{turn:p,turnNo:state.turnNo+1,charged:false,attacked:false,expired:false,attack:null});
+  Object.assign(state,{turn:p,turnNo:state.turnNo+1,charged:false,attacked:false,expired:false,attack:null,aim:null});
   state.clock.left=turnMs;state.clock.fresh=true;
   player.protected=false;
   for(const m of player.mana)m.tapped=false;
@@ -668,6 +689,13 @@ export function act(state,p,action,rnd,now){
  }
  if(action.type==='mulligan')return mulligan(state,p,action.cards,rnd,now);
  if(state.mulligan)throw Error('invalid_move');
+ // [57j] Celowanie to tylko podgląd dla przeciwnika: nie rusza gry ani zegara.
+ if(action.type==='aim'){
+  if(state.turn!==p||state.pending||state.queue.length)throw Error('invalid_move');
+  state.aim=action.attacker===undefined?null:{u:action.attacker,target:action.target,shields:aimed(state,p,action).shields};
+  return;
+ }
+ state.aim=null;
  if(action.type==='pick'){
   const {pending}=state,ids=action.ids;
   if(!pending||pending.p!==p||!Array.isArray(ids)||ids.length<pending.min||ids.length>pending.max||new Set(ids).size!==ids.length||!ids.every(id=>pending.items.some(i=>i.id===id)))throw Error('invalid_move');
@@ -693,10 +721,9 @@ export function act(state,p,action,rnd,now){
    else cast(ctx,p,action.card);
    state.queue.push(...ctx.next);run(state,rnd);
   }else if(action.type==='attack'){
-   const creature=player.field.find(c=>c.u===action.attacker);
-   if(!creature||!attackTargets(state,p,creature).includes(action.target))throw Error('invalid_move');
+   const {creature,shields}=aimed(state,p,action);
    creature.tapped=true;creature.attackedTurn=state.turnNo;state.attacked=true;
-   state.attack={a:creature.u,t:action.target};
+   state.attack={a:creature.u,t:action.target,shields};
    emit(state,'attack',{p,u:creature.u,target:action.target});
    note(state,name(state,creature.u)+' atakuje '+(action.target==='player'?'gracza '+state.players[other(p)].name:name(state,action.target))+'.');
    const triggered=[def(state,creature.u),...absorbedDefs(state,creature)].flatMap(d=>d.attack).map(op=>({t:'fx',p,src:creature.u,...op}));
@@ -727,7 +754,7 @@ export function moves(state,p){
   return bases.length?[{u,targets:bases,pay:affordable}]:[];
  });
  return {charge:state.charged||state.attacked?[]:[...player.hand],play,
-  attack:player.field.flatMap(c=>{const list=attackTargets(state,p,c);return list.length?[{u:c.u,targets:list}]:[];}),end:!forced(state,p)};
+  attack:player.field.flatMap(c=>{const list=attackTargets(state,p,c);return list.length?[{u:c.u,targets:list,breaks:breakCount(stats(state,p,c,{attacking:true}).keywords)}]:[];}),end:!forced(state,p)};
 }
 export function view(state,p){
  const shown=new Set();
@@ -754,7 +781,10 @@ export function view(state,p){
  const mulligan=state.mulligan?{done:state.mulligan.done[p],opponentDone:state.mulligan.done[other(p)]}:null;
  const {pending}=state;
  const choice=pending&&pending.p===p?{kind:pending.kind,title:pending.title,min:pending.min,max:pending.max,items:pending.items.map(({own,...i})=>{if(i.card)i.card=key(i.id);return {...i,...own!==undefined&&{mine:own===p}};})}:null;
- return {turnNo:state.turnNo,myTurn:state.turn===p,waiting:!!pending&&pending.p!==p,deadline:deadline(state),
+ const {attack}=state,shot=attack&&!attack.struck?{u:attack.a,target:attack.t,shields:attack.t==='player'?(attack.shields??[]):[]}:null;
+ // Triggery czekające w kolejce nie leżą jeszcze w ręce.
+ const triggers=state.queue.flatMap(t=>t.t==='st'&&t.p===p?[t.u]:[]);
+ return {attack:shot,triggers,aim:state.turn!==p&&state.aim||null,turnNo:state.turnNo,myTurn:state.turn===p,waiting:!!pending&&pending.p!==p,deadline:deadline(state),
   winner:state.winner===null?null:state.winner===-1?'draw':state.winner===p?'me':'opponent',me,opponent:enemy,choice,moves:moves(state,p),mulligan,events,
   log:state.log.filter(entry=>entry.only===undefined||entry.only===p).map(({n,text})=>({n,text})),
   cards:Object.fromEntries([...shown].map(id=>[id,id.endsWith('*')?{...state.defs[id.slice(0,-1)],holo:true}:state.defs[id]]))};

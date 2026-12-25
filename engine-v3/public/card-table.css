@@ -106,7 +106,14 @@
 .card-zone.is-drop,.card-shields.is-drop{outline:2px dashed #ffd085;outline-offset:-3px}
 .card-piece.is-drop{box-shadow:0 0 0 3px #ffd085}
 .card-arrow{position:fixed;inset:0;width:100vw;height:100vh;z-index:1001;pointer-events:none;overflow:visible}
-.card-arrow line{stroke:#ff6f5e;stroke-width:6;stroke-linecap:round}
+.card-arrow line{stroke:#5fe08a;stroke-width:6;stroke-linecap:round;filter:drop-shadow(0 0 3px #000a)}
+/* [57j] Wskazany cel i Shield Trigger nad stołem. */
+.card-piece.is-aimed,.card-shields.is-aimed{box-shadow:0 0 0 3px #5fe08a,0 0 18px 4px #5fe08a}
+.card-trigger{position:fixed;left:50%;top:46%;z-index:9;transform:translate(-50%,-50%);padding:10px 16px;border:2px solid #ffd85a;border-radius:12px;background:#0d1c2cf2;box-shadow:0 0 30px #ffd85a88;text-align:center}
+.card-trigger h3{margin:0 0 6px;font:700 20px Georgia,serif;color:#ffd085}.card-trigger p{margin:6px 0 0;font-size:12px}
+.card-trigger .card-piece{width:min(220px,56vw,38dvh);margin:0 auto}
+.card-trigger .card-piece .dbo-card .dbo-card-text{display:flex}
+.dbi-cards button.card-action .card-clock{display:block;min-width:0;font-size:.85em}
 
 /* Warstwa animacji leży nad grą i nie łapie kliknięć. */
 .card-fx{position:fixed;inset:0;z-index:1000;pointer-events:none;overflow:hidden}
@@ -138,6 +145,8 @@
  .dbi-cards button.card-action{position:absolute;right:2px;top:0;width:72px;height:72px;font-size:12px}
  .card-board>.card-field{padding-right:72px}
  .card-hand{left:4px;right:4px}
+ /* Guzik stoi przy prawej krawędzi, więc karta z Triggerem odsuwa się w lewo. */
+ .card-trigger{left:calc(50% - 38px)}
  /* Dotknięta ręka wysuwa się wyżej. */
  .card-hand.is-open,.card-hand.is-open .card-piece{height:calc(var(--ch) * 1.34)}
  /* Wąsko: każda strefa w osobnym rzędzie (ręka przeciwnika, jego mana, tarcze). */

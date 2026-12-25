@@ -182,7 +182,8 @@ const actions={
     return {rejected:e.message};
    }
   }
-  await save(c,row,now,true);
+  // Celowanie nie podnosi wersji: stół atakującego nie może przez nie zgubić zaznaczenia.
+  await save(c,row,now,input.move?.type!=='aim'||timedOut);
  },
  async close(c,{me,input}){
   await c.query("UPDATE card_games SET a_closed=a_closed OR a_id=$2,b_closed=b_closed OR b_id=$2 WHERE id=$1 AND status<>'active' AND (a_id=$2 OR b_id=$2)",[input.gameId,me.id]);

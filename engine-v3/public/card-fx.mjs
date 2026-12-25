@@ -151,9 +151,22 @@ export function createCardFx(){
     const old=before.cards.get(String(event.u));if(!old)return;
     const target=find(event.u),node=place(old.node.cloneNode(true),old.rect);
     hide(target);
-    await animate(node,[{transform:'none',filter:'none'},{transform:'translateX(-6px) rotate(-6deg)',filter:'brightness(2.2)'},{transform:'translateX(6px) rotate(6deg)'},{transform:'scale(1.5)',filter:'brightness(2.5)',opacity:0}],{duration:450*speed});
+    node.classList.remove('is-target','is-aimed');
+    await animate(node,[{transform:'none',filter:'none'},{transform:'translateX(-6px) rotate(-6deg)',filter:'brightness(2.2)'},{transform:'translateX(6px) rotate(6deg)'},{transform:'none',filter:'brightness(2.5)'}],{duration:300*speed});
+    // [57j] Tarcza pęka: dwie połówki z poszarpaną krawędzią rozlatują się na boki.
+    const halves=['polygon(0 0,62% 0,40% 36%,60% 62%,38% 100%,0 100%)','polygon(62% 0,100% 0,100% 100%,38% 100%,60% 62%,40% 36%)'].map((clip,i)=>{
+     const part=place(/** @type {any} */(node.cloneNode(true)),old.rect),sign=i?1:-1;
+     Object.assign(part.style,{clipPath:clip,transformOrigin:'center'});
+     return animate(part,[{transform:'none',filter:'brightness(2.5)',opacity:1},{opacity:1,offset:.6},{transform:'translate('+sign*old.rect.width*.7+'px,'+old.rect.height*.4+'px) rotate('+sign*32+'deg)',filter:'brightness(1)',opacity:0}],{duration:550*speed}).then(()=>part.remove());
+    });
     node.remove();
+    await Promise.all(halves);
     await fly(face(event),old.rect,target?.getBoundingClientRect()??spot(zone(side(event)+(event.burn?':grave':':hand'))),{target,ms:400});
+   },
+   // Nieużyty Shield Trigger zlatuje znad stołu do ręki.
+   async keep(event){
+    const target=find(event.u),a=before.cards.get(String(event.u))?.rect;
+    if(target&&a){hide(target);await fly(face({card:next.me.hand.find(c=>c.u===event.u)?.card}),a,box(target),{target,ms:400});}
    },
    async leave(event){
     const a=from(event.u,side(event)+':field');if(!a)return;
