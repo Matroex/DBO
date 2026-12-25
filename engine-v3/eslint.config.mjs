@@ -27,6 +27,9 @@ export default [
     rules: {'no-restricted-syntax': ['error', {
       selector: ':matches(CallExpression, NewExpression) > Literal[value=/^\\.\\.\\/(public|src)\\/.+\\.(mjs|ts)$/]',
       message: 'Do not assert on the source text of a module. Import the function and call it; if it is buried in public/play.mjs, move it to its own module.',
+    }, {
+      selector: 'CallExpression[callee.object.name="browser"][callee.property.name=/^new(Page|Context)$/]',
+      message: 'Open tabs with isolatedPage() from test/browser-page.mjs: without it a request can hang when the last route is removed.',
     }]},
   },
   // These two walk the import graph, so the source is their subject.
