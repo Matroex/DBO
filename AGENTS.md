@@ -25,6 +25,7 @@ Gałęzie robocze wychodzą z `Enginev3` i tam idą pull requesty (GitHub, `gh`)
 | Względne linki w plikach `.md` prowadzą do istniejących plików | `tools/links.test.mjs` (w `npm test`; bez `DZIENNIK.md` i `archiwum/`) |
 | PR z kodem ma wpis w `dziennik/` (niżej); `DZIENNIK.md` jest zamknięty | `tools/harness-gate.mjs` (`.github/workflows/harness.yml`) |
 | Numery migracji i ADR się nie powtarzają | `tools/harness.test.mjs` |
+| CI publikuje porty produkcyjnego proxy tylko na `127.0.0.1` (runnery GitHuba trzymają `127.0.0.2:443`) | `tools/harness.test.mjs` |
 | `AGENTS.md` ma najwyżej 8000 znaków | `tools/harness.test.mjs` |
 | Zabezpieczenie (blokada, `freeze`, odrzucenie spóźnionej odpowiedzi) ma test, który pada po jego usunięciu; sprawdź to, usuwając je | brak, pilnuje review |
 | Testy bazy w CI dzielą bazę: test nie zakłada pustych tabel i nie zostawia danych, które zmieniają wynik innych (np. progów medali); test publikujący treść dostaje osobny krok albo bazę | brak, pilnuje review |

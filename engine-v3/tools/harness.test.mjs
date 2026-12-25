@@ -37,3 +37,11 @@ test('AGENTS.md stays short',()=>{
  const length=readFileSync(new URL('../../AGENTS.md',import.meta.url),'utf8').replace(/\r\n/g,'\n').length;
  assert.ok(length<=8000,`AGENTS.md has ${length} characters, limit 8000: turn a rule into a check or delete one`);
 });
+
+// Some GitHub runners listen on 127.0.0.2:443, so a port published on all addresses fails to bind there.
+test('CI publishes the production proxy on loopback only',()=>{
+ const read=path=>readFileSync(new URL('../../'+path,import.meta.url),'utf8');
+ const ports=read('engine-v3/compose.online.yaml').match(/^\s*ports:.*$/m)[0].match(/"[^"]+"/g);
+ assert.deepEqual(ports.filter(port=>!port.startsWith('"${DBO_PROXY_BIND:-}')),[]);
+ assert.match(read('.github/workflows/engine-v3-db.yml'),/^ {6}DBO_PROXY_BIND: '127\.0\.0\.1:'\r?$/m);
+});
