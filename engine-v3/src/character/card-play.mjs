@@ -6,7 +6,8 @@ import {createGame,act,tick,view,forfeit,deadline} from '../cards/game.mjs';
 import {deliverMail} from './mail.mjs';
 
 export const absenceMs=180000,queueStaleMs=15000,inviteMs=120000;
-export const winPoints=3,lossPoints=-1;
+// [57m] Punkty za wygraną maleją z przewagą zwycięzcy przed partią, żeby nie opłacało się ogrywać własnych postaci.
+export const lossPoints=-1,winPoints=lead=>lead>100?0:lead>50?1:3;
 export const rewards={
  week:{top:[['booster-dbo',3],['booster-dbo',2],['booster-dbo',1]],rest:['karta-dbo',5],minGames:5,label:'tygodnia'},
  month:{top:[['booster-holo-dbo',1],['booster-dbo',10],['booster-dbo',5]],rest:['booster-dbo',1],minGames:20,label:'miesiąca'},
@@ -62,12 +63,19 @@ async function startGame(c,rules,players,ranked,now){
 async function score(c,row,winner,now){
  if(!row.ranked)return;
  // Stała kolejność zapisu, żeby dwie równoległe partie tych samych graczy się nie zakleszczyły.
+ // Zapis blokuje wiersz i oddaje punkty sprzed partii (zwycięzcy dochodzi na razie 0), więc przewaga liczy się z nich.
+ const before={week:{},month:{}};
  for(const id of [row.a_id,row.b_id].sort())for(const kind of ['week','month']){
-  const won=id===winner;
-  await c.query(`INSERT INTO card_ranking(kind,period,character_id,points,wins,games,reached_at) VALUES($2,${periodStart(kind)},$3,$4,$5,1,$1)
-   ON CONFLICT(kind,period,character_id) DO UPDATE SET points=card_ranking.points+EXCLUDED.points,wins=card_ranking.wins+EXCLUDED.wins,games=card_ranking.games+1,reached_at=EXCLUDED.reached_at`,
-   [now,kind,id,won?winPoints:lossPoints,won?1:0]);
+  const won=id===winner,change=won?0:lossPoints;
+  const {rows:[saved]}=await c.query(`INSERT INTO card_ranking(kind,period,character_id,points,wins,games,reached_at) VALUES($2,${periodStart(kind)},$3,$4,$5,1,$1)
+   ON CONFLICT(kind,period,character_id) DO UPDATE SET points=card_ranking.points+EXCLUDED.points,wins=card_ranking.wins+EXCLUDED.wins,games=card_ranking.games+1,reached_at=EXCLUDED.reached_at
+   RETURNING points`,[now,kind,id,change,won?1:0]);
+  before[kind][id]=saved.points-change;
  }
+ if(!winner)return;
+ const loser=winner===row.a_id?row.b_id:row.a_id;
+ for(const kind of ['week','month'])await c.query(`UPDATE card_ranking SET points=points+$4 WHERE kind=$2 AND period=${periodStart(kind)} AND character_id=$3`,
+  [now,kind,winner,winPoints(before[kind][winner]-before[kind][loser])]);
 }
 // Zapis partii po zmianie. Partia kończy się tylko raz (wiersz zablokowany i 'active'), więc punkty też.
 async function save(c,row,now,changed){
