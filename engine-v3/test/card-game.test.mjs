@@ -82,7 +82,7 @@ test('mana: one card a turn, the card colour is required and discounts never go 
 
 test('Żołnierz Freezera is a race: the discount reaches its warriors and every race wording reads',()=>{
  const raw=text=>compileCard({id:'x',name:'x',kind:'warrior',color:'red',cost:2,power:3000,rarity:'common',text});
- const g=board([warrior('captain',raw('wejście: zamień się siłą z wojownikiem; Żołnierze Freezera kosztują 1 mniej')),warrior('soldier',{},{cost:3,race:'Żołnierz Freezera'}),warrior('demon',{},{cost:3})],{field:['captain']});
+ const g=board([warrior('discounter',raw('Żołnierze Freezera kosztują 1 mniej')),warrior('soldier',{},{cost:3,race:'Żołnierz Freezera'}),warrior('demon',{},{cost:3})],{field:['discounter']});
  assert.equal(cost(g.state,0,compiled(warrior('soldier',{},{cost:3,race:'Żołnierz Freezera'}))),2);
  assert.equal(cost(g.state,0,compiled(warrior('demon',{},{cost:3}))),3);
  const race='Żołnierz Freezera';
