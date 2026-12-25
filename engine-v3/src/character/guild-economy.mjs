@@ -18,7 +18,7 @@ export async function guildEconomy(pool,accountId,id){
 }
 export async function changeGuildEconomy(pool,accountId,id,input){
  if(typeof id!=='string'||!uuid.test(id)||!input||!['deposit_zeni','deposit_exp','deposit_dragon_coin','buy_planet','upgrade_building'].includes(input.action))throw Error('invalid_request');
- if(['deposit_zeni','deposit_exp','deposit_dragon_coin'].includes(input.action)&&(typeof input.amount!=='string'||!/^[1-9][0-9]{0,39}$/.test(input.amount)||typeof input.operationId!=='string'||!uuid.test(input.operationId)))throw Error('invalid_request');
+ if(['deposit_zeni','deposit_exp','deposit_dragon_coin'].includes(input.action)&&(typeof input.amount!=='string'||!(input.action==='deposit_exp'?/^[1-9][0-9]{0,998}$/:/^[1-9][0-9]{0,39}$/).test(input.amount)||typeof input.operationId!=='string'||!uuid.test(input.operationId)))throw Error('invalid_request');
  if(input.action==='buy_planet'&&!planets.includes(input.planet))throw Error('invalid_request');
  if(input.action==='upgrade_building'&&(!buildings.includes(input.building)||!Number.isInteger(input.expectedLevel)||input.expectedLevel<0||input.expectedLevel>= (input.building==='wars'?5:50)))throw Error('invalid_request');
  id=id.toLowerCase();
@@ -44,7 +44,7 @@ export async function changeGuildEconomy(pool,accountId,id,input){
    if(old){if(old.guild_id!==g.id||old.currency!=='exp'||BigInt(old.amount)!==amount)throw Error('operation_conflict');await c.query('COMMIT');return {ok:true,replayed:true,credited:old.credited};}
    if(BigInt(own.rows[0].experience)<amount)throw Error('insufficient_exp');
    const credited=amount+amount*BigInt(level(g,'command')*rules.buildings.command.bonus)/100n;
-   if((BigInt(g.guild_exp)+credited).toString().length>40)throw Error('wallet_overflow');
+   if((BigInt(g.guild_exp)+credited).toString().length>999)throw Error('wallet_overflow');
    result={ok:true,credited:credited.toString()};
    await c.query('UPDATE characters SET experience=experience-$2,state_version=state_version+1 WHERE id=$1',[id,amount.toString()]);
    await c.query('UPDATE guilds SET guild_exp=guild_exp+$2 WHERE id=$1',[g.id,credited.toString()]);

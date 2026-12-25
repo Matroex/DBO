@@ -1,3 +1,4 @@
+import {mobPenaltyExperience} from '../../dist/domain/progression.js';
 import {collectOrbProgress} from '../inventory/ki-orb.mjs';
 import {revisionContent,revisionDefinitions} from '../content/content-cache.mjs';
 import {rollPvpDrops} from '../../dist/domain/pvp-sources.js';
@@ -206,15 +207,15 @@ export async function calculateWorldKill(c,row,kill,random=Math.random){
  const e=await loadWorldEnemy(c,row.revision_id,kill.enemy.id,kill.enemy.level);
  const inHq=e.mapId==='kwatera';
  const gear=(...keys)=>sumEquipment(p.equipment,keys);
- const defs=await revisionContent(c,row.revision_id,'kill-tables',async()=>(await c.query("SELECT kind,definition_id,data FROM content_definitions WHERE revision_id=$1 AND (kind='loot_table' OR (kind='combat_rules' AND definition_id='mob_xp'))",[row.revision_id])).rows);
- const rules=defs.find(d=>d.kind==='combat_rules')?.data;
+ const defs=await revisionContent(c,row.revision_id,'kill-tables',async()=>(await c.query("SELECT kind,definition_id,data FROM content_definitions WHERE revision_id=$1 AND (kind='loot_table' OR (kind='combat_rules' AND definition_id IN ('mob_xp','experience')))",[row.revision_id])).rows);
+ const rules=defs.find(d=>d.definition_id==='mob_xp')?.data;
  const tables=Object.fromEntries(defs.filter(d=>d.kind==='loot_table'&&d.definition_id.startsWith('world_')).map(d=>[d.definition_id.slice(6),d.data]));
  const boss=e.mode==='boss';
  // Bonus gildii „Poziomy potworów” podnosi poziom moba przy EXP i złocie, jak battleMobLevel w main.
  const mobLevel=e.level+(boss||inHq?0:p.guild.mobLevel??0);
  const baseXp=boss?bossRewardXp(validateMobXpRules(rules),e.exp,p,gear,random):mobRewardXp(validateMobXpRules(rules),mobLevel,kill.playerLevel,e.variant??1,{guildEducation:p.guild.education,gearExpPct:gear('expBonusPct','experienceBonusPct'),spiritExp:p.spirit.exp,skillMobPct:p.skills.mobExp,gearMobPct:gear('mobExpPct'),skillDoublePct:p.skills.doublePvmExp,gearDoublePct:gear('doublePvmExpPct'),chipDoublePct:gear('chipDoublePvmExpPct')},random);
  // „100% do zdobywanego doświadczenia” z kwatery.
- const xp=baseXp*BigInt(100+(boss?0:buff.xp)+buff.premiumXp+buff.guildXp+(p.guild.hq?.expPct??0)+Math.round(p.formPool?.expPct??0))/100n;
+ const xp=mobPenaltyExperience(defs.find(d=>d.definition_id==='experience')?.data,kill.playerLevel,baseXp*BigInt(100+(boss?0:buff.xp)+buff.premiumXp+buff.guildXp+(p.guild.hq?.expPct??0)+Math.round(p.formPool?.expPct??0))/100n);
  // Mnożnik „złoto z mobów” tylko dla zwykłych mobów; premie liczą się od obniżonej kwoty.
  const goldBase=boss?e.gold:(e.combat?.gold??e.stats.gold/e.level*mobLevel)*(rules.goldPct??50)/100;
  const goldValue=Math.floor(goldBase*(1+(gear('goldBonusPct','battleGoldBonusPct')+buff.guildGold+20*p.spirit.gold+(p.formPool?.goldPct??0)+(boss?0:buff.gold+p.skills.mobGold+gear('mobGoldPct')))/100))+Math.trunc(gear('killGold'));

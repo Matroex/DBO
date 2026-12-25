@@ -1,4 +1,5 @@
 // Widoki zakładek gildii o układzie i tekstach z głównej wersji (js/guild.js). Teksty graczy wchodzą tylko jako węzły tekstowe.
+import {displayNumber} from './display-number.mjs';
 const art='/engine-art/ui/';
 export function h(tag,props={},...children){
  const node=document.createElement(tag);
@@ -10,7 +11,7 @@ export function h(tag,props={},...children){
  node.append(...children.flat(3).filter(c=>c!==undefined&&c!==null&&c!==false));
  return node;
 }
-const num=value=>BigInt(value??0).toLocaleString('pl-PL');
+const num=value=>displayNumber(BigInt(value??0));
 const decimal=value=>Number(value??0).toLocaleString('pl-PL',{maximumFractionDigits:2});
 const zeni=()=>h('img',{class:'dbi-zeni-icon',src:art+'zeni.png',alt:''});
 const icon=name=>h('img',{src:art+'guild/deposit/'+name,alt:''});
@@ -149,7 +150,7 @@ function deposit({economy},self,act){
  const badge=()=>icon('exp-badge.svg'),coin=()=>h('img',{class:'dbi-zeni-icon',src:'/engine-art/ui/dragon-coin.png',alt:''});
  const row=(label,...value)=>h('div',{class:'dbi-guild-deposit-ledger-row'},h('span',{class:'dbi-guild-deposit-ledger-label'},label),h('strong',{class:'dbi-guild-deposit-amount'},value));
  const form=(currency,label,aria)=>{
-  const input=h('input',{name:'amount',inputmode:'numeric',pattern:'[1-9][0-9]{0,39}',maxlength:'40',placeholder:'Ilość do wpisania','aria-label':aria,required:true});
+  const input=h('input',{name:'amount',inputmode:'numeric',pattern:'[1-9][0-9]{0,998}',maxlength:'999',placeholder:'Ilość do wpisania','aria-label':aria,required:true});
   return h('form',{class:'dbi-guild-deposit-form','data-deposit':currency,onsubmit:e=>{e.preventDefault();act.deposit(currency,input.value.trim());}},
    h('label',{class:'dbi-guild-deposit-form-label'},label),input,h('button',{type:'submit'},icon('icon-deposit.svg'),'Wpłać'));
  };

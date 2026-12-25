@@ -478,7 +478,7 @@ const guildActions={
  upgrade:(building,name,level,cost)=>{if(!busy&&confirmClick('Ulepszyć '+name+' za '+cost+' Zeni z depozytu?'))void guildAction(c=>api.changeGuildEconomy(c,{action:'upgrade_building',building,expectedLevel:level,expectedCost:cost}),name+' · poziom '+(level+1),{insufficient_funds:'Potrzeba '+cost+' Zeni w depozycie.',guild_forbidden:'Brak możliwości ulepszenia.'});},
  deposit:(currency,amount)=>{
   if(busy)return;
-  if(!/^[1-9][0-9]{0,39}$/.test(amount)){showGuildMessage('Podaj dodatnią, całkowitą kwotę.',true);return;}
+  if(!/^[1-9][0-9]{0,998}$/.test(amount)){showGuildMessage('Podaj dodatnią, całkowitą kwotę.',true);return;}
   const action='deposit_'+currency,key=id()+':'+action+':'+amount;
   if(pendingGuildDeposit?.key!==key)pendingGuildDeposit={key,operationId:crypto.randomUUID()};
   const operationId=pendingGuildDeposit.operationId;
@@ -1104,7 +1104,7 @@ async function refreshRanking(page=1){
   $('rankingMetric').textContent=$('rankingCategory').selectedOptions[0].textContent;
   $('rankingRows').replaceChildren(...data.rows.map(entry=>{
    const tr=document.createElement('tr');
-   for(const [index,value] of [entry.rank,entry.name,entry.guild_name?(entry.guild_tag?'['+entry.guild_tag+']':entry.guild_name):'—',entry.level,entry.value].entries()){
+   for(const [index,value] of [entry.rank,entry.name,entry.guild_name?(entry.guild_tag?'['+entry.guild_tag+']':entry.guild_name):'—',entry.level,filter.category==='exp'?displayNumber(entry.value):entry.value].entries()){
     const td=document.createElement('td');if(index===2&&entry.guild_id){const link=document.createElement('button');link.type='button';link.className='guild-link';link.textContent=String(value);if(entry.guild_logo){const logo=document.createElement('img');logo.className='guild-logo-mini';logo.src='/guild-art/'+entry.guild_logo+'.png';logo.alt='';link.prepend(logo);}link.onclick=()=>void openGuildCard(entry.guild_id);td.append(link);}else if(index===1){const button=document.createElement('button');button.type='button';button.className='dbi-ranking-name';button.textContent=entry.name;button.onclick=()=>void openProfile(entry.id);td.append(button);}else td.textContent=String(value);tr.append(td);
    }
    return tr;
@@ -1711,7 +1711,7 @@ function renderHud(navigate=true){
   ball.textContent='★';
   return ball;
  }));
- const formatExp=value=>BigInt(value??0).toLocaleString('pl-PL');
+ const formatExp=value=>displayNumber(BigInt(value??0));
  $('expText').textContent=progression?.capped?'Maksymalny poziom ('+progression.maxLevel+')':
   formatExp(earned)+' / '+formatExp(needed)+' EXP · Brakuje '+formatExp(progression?.remaining)+' EXP';
  if(navigate)showPage(currentPage,currentLabel,true);

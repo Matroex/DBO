@@ -4,7 +4,7 @@ import {lockWorldGameplay} from '../battle/world-gameplay-lock.mjs';
 import {readActiveWorldPublication} from '../battle/world-published-catalog.mjs';
 import {validateWorldStep} from '../battle/world-movement.mjs';
 import {changeWallet} from '../economy/wallet.mjs';
-import {validateExperienceRules} from '../../dist/domain/progression.js';
+import {requiredExperience,validateExperienceRules} from '../../dist/domain/progression.js';
 
 const root='/api/v1/gm/character-tools/';
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -38,8 +38,10 @@ async function grantLevels(client,character,count){
 }
 
 async function setProgress(client,character,{level,experience}){
- const {maxLevel}=await experienceRules(client);
- if(level>maxLevel)throw Error('character_level_out_of_range');
+ const rules=await experienceRules(client);
+ if(level>rules.maxLevel)throw Error('character_level_out_of_range');
+ // EXP ponad próg to „bank”, który przy rosnącej krzywej rozlicza się poziom po poziomie i potrafi zawiesić proces.
+ if(BigInt(experience)>0n&&BigInt(experience)>=requiredExperience(rules,level))throw Error('character_experience_out_of_range');
  await settleSpiritJob(client,character.id);
  await client.query('UPDATE characters SET level=$2,experience=$3,state_version=state_version+1 WHERE id=$1',[character.id,level,experience]);
  return {previousLevel:character.level,previousExperience:character.experience,level,experience};
@@ -106,13 +108,13 @@ async function readCommand(req,action){
   typeof input.operationId!=='string'||!uuid.test(input.operationId))throw Error();
  const keys={levels:['count'],progress:['level','experience'],wallet:['currencyId','balance'],teleport:['mapId']}[action];
  if(Object.keys(input).length!==keys.length+2||!keys.every(key=>Object.hasOwn(input,key)))throw Error();
- const unsigned=value=>typeof value==='string'&&/^(?:0|[1-9][0-9]{0,39})$/.test(value);
+ const unsigned=(value,digits=40)=>typeof value==='string'&&value.length<=digits&&/^(?:0|[1-9][0-9]*)$/.test(value);
  let value;
  if(action==='levels'){
   if(!Number.isSafeInteger(input.count)||input.count<1)throw Error();
   value=input.count;
  }else if(action==='progress'){
-  if(!Number.isSafeInteger(input.level)||input.level<1||!unsigned(input.experience))throw Error();
+  if(!Number.isSafeInteger(input.level)||input.level<1||!unsigned(input.experience,999))throw Error();
   value={level:input.level,experience:input.experience};
  }else if(action==='wallet'){
   if(!['gold','zeni','dragon_coin'].includes(input.currencyId)||!unsigned(input.balance))throw Error();
@@ -143,7 +145,7 @@ export function gmCharacterToolsHandler(auth,pool){
    if(error.message==='forbidden')return reply(403,{error:error.message});
    if(error.message==='not_found')return reply(404,{error:error.message});
    if(error.message==='Operation conflict')return reply(409,{error:'operation_conflict'});
-   if(['character_at_level_cap','character_level_out_of_range','operation_conflict','world_destination_unavailable','world_movement_busy','world_position_missing','world_publication_busy'].includes(error.message))return reply(409,{error:error.message});
+   if(['character_at_level_cap','character_level_out_of_range','character_experience_out_of_range','operation_conflict','world_destination_unavailable','world_movement_busy','world_position_missing','world_publication_busy'].includes(error.message))return reply(409,{error:error.message});
    throw error;
   }
  };

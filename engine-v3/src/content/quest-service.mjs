@@ -121,22 +121,26 @@ export async function grant(c,p,reward){
  const {type,amount}=reward;
  // Nagroda innej rasy przepada bez błędu: etap zalicza się jak zwykle.
  if(reward.race!==undefined&&!(await c.query('SELECT 1 FROM characters WHERE id=$1 AND race_id=$2',[p.character_id,reward.race])).rowCount)return;
+ // EXP liczy opublikowana krzywa, nie rewizja przypięta do questa: postacie są już na niej (migracja 219).
+ const expRules=async()=>{
+  const {rows:[def]}=await c.query("SELECT r.id,d.data FROM content_revisions r JOIN content_definitions d ON d.revision_id=r.id AND d.kind='combat_rules' AND d.definition_id='experience' WHERE r.status='published'");
+  return {revisionId:def?.id,rules:validateExperienceRules(def?.data)};
+ };
  // Doświadczenie jako procent tego, co kosztuje cały bieżący poziom (np. 50% przy 1 000 000 do awansu = 500 000, 1000% = 10 000 000).
  if(type==='level-exp-pct'){
   if(!Number.isFinite(amount)||amount<0||amount>1000000)throw Error('quest_reward_unsupported');
   const {rows:[hero]}=await c.query('SELECT level FROM characters WHERE id=$1',[p.character_id]);
-  const {rows:[def]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id='experience'",[p.revision_id]);
-  const gain=requiredExperience(validateExperienceRules(def?.data),hero.level)*BigInt(Math.round(amount*10000))/1000000n;
-  if(gain>0n)await grantExperience(c,p.character_id,p.revision_id,gain);
+  const {revisionId,rules}=await expRules();
+  const gain=requiredExperience(rules,hero.level)*BigInt(Math.round(amount*10000))/1000000n;
+  if(gain>0n)await grantExperience(c,p.character_id,revisionId,gain);
   return;
  }
  if(type==='missing-exp-pct'){
   if(!Number.isFinite(amount)||amount<0||amount>100)throw Error('quest_reward_unsupported');
   const {rows:[hero]}=await c.query('SELECT level,experience FROM characters WHERE id=$1',[p.character_id]);
-  const {rows:[def]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id='experience'",[p.revision_id]);
-  const rules=validateExperienceRules(def?.data);
+  const {revisionId,rules}=await expRules();
   const missing=requiredExperience(rules,hero.level)-BigInt(hero.experience);
-  if(missing>0n)await grantExperience(c,p.character_id,p.revision_id,missing*BigInt(Math.round(amount*10000))/1000000n);
+  if(missing>0n)await grantExperience(c,p.character_id,revisionId,missing*BigInt(Math.round(amount*10000))/1000000n);
   return;
  }
  const bonusKey={'stat-defense':'questDefenseBonus','max-hp':'questMaxHp','max-ki':'questMaxKi','attack-speed-pct':'questAttackSpeedPct','technique-damage-pct':'questTechniqueDamagePct'}[type];
@@ -169,7 +173,7 @@ export async function grant(c,p,reward){
   for(const item of items)if(enhancement)await c.query('UPDATE inventory_items SET upgrade_level=$3 WHERE id=$1 AND character_id=$2',[item.id,p.character_id,enhancement]);
   return;
  }
- if(type==='exp'){await grantExperience(c,p.character_id,p.revision_id,BigInt(amount));return;}
+ if(type==='exp'){await grantExperience(c,p.character_id,(await expRules()).revisionId,BigInt(amount));return;}
  if(['gold','dragon-coins','premium'].includes(type)){
   if(amount)await changeWallet(c,{characterId:p.character_id,currencyId:{gold:'gold','dragon-coins':'dragon_coin',premium:'zeni'}[type],delta:type==='dragon-coins'?await dragonReward(c,p.character_id,amount):BigInt(amount),operationId:randomUUID(),reason:'quest_reward'});return;
  }
