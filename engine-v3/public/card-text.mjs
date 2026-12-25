@@ -36,8 +36,8 @@ const sentences=[
  [/^((?:odkręca się|wraca na rękę|atakuje w|może atakować|wygrywa walkę) .+)$/,'Ten wojownik $1'],
 ];
 // Zdania efektów na wzór Duel Masters; kto wybiera i czy „możesz”, jest jak w src/cards/game.mjs.
-const cards=n=>n+(n===1?' kartę':n%10>1&&n%10<5&&(n%100<10||n%100>20)?' karty':' kart');
-const enemy=n=>n===1?'jednego z wojowników przeciwnika':n+' wojowników przeciwnika';
+const cards=n=>n+(Number(n)===1?' kartę':n%10>1&&n%10<5&&(n%100<10||n%100>20)?' karty':' kart');
+const enemy=n=>Number(n)===1?'jednego z wojowników przeciwnika':n+' wojowników przeciwnika';
 const weak=n=>'który ma '+n+' siły lub mniej';
 const search=what=>'przeszukaj swoją talię. Możesz wziąć z niej na rękę '+what+'. Potem potasuj talię';
 const back=(who,them='go',to='na rękę właściciela')=>'wybierz '+who+' i zwróć '+them+' '+to;
@@ -101,8 +101,8 @@ const effects=[
  [/^odzyskaj zaklęcie z cmentarza$/,'zwróć zaklęcie ze swojego cmentarza na rękę'],
  [/^wojownik z cmentarza wraca na rękę i odkręć swoich wojowników$/,'zwróć wojownika ze swojego cmentarza na rękę. Potem odkręć wszystkich swoich wojowników'],
  [/^wojownik z cmentarza na rękę i zniszcz wojownika z B o sile do (\d+)$/,(all,n)=>'zwróć wojownika ze swojego cmentarza na rękę. Potem zniszcz '+enemy(1)+' z umiejętnością Blocker, '+weak(n)],
- [/^wojownik o koszcie do (\d+) z (cmentarza wraca|many) na stół$/,(all,n,zone)=>'wystaw na pole '+(zone==='many'?'ze swojej many':'ze swojego cmentarza')+' wojownika o koszcie '+n+' lub mniejszym'],
- [/^wystaw z talii wojownika o koszcie do (\d+)$/,'przeszukaj swoją talię. Możesz wystawić z niej na pole wojownika o koszcie $1 lub mniejszym. Potem potasuj talię'],
+ [/^wojownik o koszcie do (\d+) z (cmentarza wraca|many) na stół$/,(all,n,zone)=>'wystaw na pole '+(zone==='many'?'ze swojej many':'ze swojego cmentarza')+' wojownika (nie ewolucję) o koszcie '+n+' lub mniejszym'],
+ [/^wystaw z talii wojownika o koszcie do (\d+)$/,'przeszukaj swoją talię. Możesz wystawić z niej na pole wojownika (nie ewolucję) o koszcie $1 lub mniejszym. Potem potasuj talię'],
  [/^obejrzyj (\d+) kart[y]? z talii, weź (\d+)$/,(all,n,m)=>'obejrzyj '+cards(n)+' z wierzchu talii. Weź '+cards(m)+' na rękę, a resztę włóż na spód talii'],
  [/^weź na rękę do (\d+) ewolucji z wierzchnich (\d+) kart talii$/,'obejrzyj $2 kart z wierzchu talii. Możesz wziąć na rękę maksymalnie $1 ewolucje, a resztę włóż na spód talii'],
  [/^rozbij (\d+) swoją tarczę$/,'rozbij $1 ze swoich tarcz'],
@@ -114,6 +114,7 @@ const effects=[
  [/^2 wojowników do końca tury zamienia się siłą$/,'wybierz 2 wojowników na polu. Do końca tury zamieniają się siłą'],
  [/^zamień się siłą z wojownikiem$/,'zamień siłę tego wojownika z siłą wybranego wojownika'],
  [/^przejmij wojownika o sile do (\d+), póki (.+) żyje$/,'przejmij wojownika przeciwnika, który ma $1 siły lub mniej, dopóki $2 jest na polu'],
+ [/^wojownik przeciwnika musi atakować w jego turze$/,'wybierz wojownika przeciwnika. W jego turze musi on atakować'],
  [/^dwa z efektów (.+)$/,'wybierz dwa z efektów $1'],
  [/^Twój wojownik (ma|nie może) (.+)$/,'jeden z Twoich wojowników $1 $2'],
 ];
