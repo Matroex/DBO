@@ -5816,7 +5816,7 @@ body .item-tooltip,body .item-actions{z-index:2147482000}
 #game #manualTower .tk-icon{position:absolute;display:block;left:calc(15*var(--u));top:calc(10*var(--u));width:calc(58*var(--u));height:calc(58*var(--u));overflow:hidden;border-radius:calc(3*var(--u))}
 #game #manualTower .tk-icon>img{display:block;width:100%;height:100%}
 #game #manualTower .tk-art{position:absolute;inset:0}
-#game #manualTower .tk-art img{position:absolute;max-width:none;width:120.47%;height:120.47%;left:-10.12%;top:-2.12%}
+#game #manualTower .tk-art img{display:block;width:100%;height:100%}
 #game #manualTower .tk-art .tech-placeholder{display:flex;width:100%;height:100%;align-items:center;justify-content:center;font-size:calc(28*var(--u))}
 #game #manualTower .tk-cd,#game #manualTower .tk-noki{position:absolute;inset:0;display:none;pointer-events:none}
 #game #manualTower [data-state="cooldown"] .tk-cd,#game #manualTower [data-state="noki"] .tk-noki{display:block}
