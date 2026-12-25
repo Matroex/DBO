@@ -8,6 +8,11 @@ Nauka: za zagranie z ręki płaci gracz (`mana` w ruchu `play`), serwer sprawdza
 - Nadmiar many zostaje wolny (od ostatnio dodanej, nigdy jedyna w kolorze karty).
 - Test ewolucji dla `actionButton` z review [57h].
 
+## Po uwagach właściciela
+- Mana ma własny rząd na całą szerokość pod tarczami, talią i cmentarzem (u przeciwnika nad nimi); przy wielu kartach maleją i zachodzą, „1” w większym kółku.
+- Zaznaczona mana: stosy po 5, bez przesuwania stołu. Na telefonie w pionie guzik stoi na linii między polami, nie na cmentarzu.
+- Zrzuty z 15 kartami many po obu stronach (stan ustawiony w bazie testowej): 1280×800, 1400×800, 390×844, 844×390 w `evidence/2026-12-25-57i-mana/v2/`.
+
 ## Sprawdzone
 - `npm test`, `npm run test:db -- test/card-play-db.integration.mjs`; każde zabezpieczenie usunięte osobno i test padł.
 - Edge przez CDP, partia dwóch graczy: 1400×800 i telefon 390×844 z dotykiem. „Brak many żywiołu” przez podmianę koloru karty w bazie testowej (talia startowa ma jeden kolor).

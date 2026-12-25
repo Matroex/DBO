@@ -342,10 +342,13 @@ export function initCardTable({root,api,characterId,enabled,open}){
    return node;
   };
   const picks=own?chosen.map(u=>side.mana.find(m=>m.u===u)).filter(Boolean):[];
-  const stack=el('div','card-stack',...picks.map(card));
-  // Stos rośnie w górę, żeby zaznaczanie nie przesuwało stołu.
-  stack.style.marginTop='calc(var(--cm) * -'+(.22*Math.max(0,picks.length-1)).toFixed(2)+')';
-  const zone=el('div','card-zone card-mana',el('span','card-zone-name','Mana '+side.mana.filter(m=>!m.tapped).length+'/'+side.mana.length),...picks.length?[stack]:[],...side.mana.filter(m=>!picks.includes(m)).map(card));
+  // Stosy po 5 kart, żeby przy dużej manie nie zasłoniły pola bitwy.
+  const stacks=Array.from({length:Math.ceil(picks.length/5)},(_,i)=>el('div','card-stack',...picks.slice(i*5,i*5+5).map(card)));
+  const items=[...stacks,...side.mana.filter(m=>!picks.includes(m)).map(card)];
+  const cards=el('div','card-mana-cards',...items);
+  // Po liczbie miejsc CSS zmniejsza i zachodzi karty, tak że każda „1” zostaje widoczna.
+  cards.style.cssText='--n:'+Math.max(1,items.length);
+  const zone=el('div','card-zone card-mana',el('span','card-zone-name','Mana '+side.mana.filter(m=>!m.tapped).length+'/'+side.mana.length),cards);
   zone.dataset.zone=(own?'me':'opp')+':mana';
   return zone;
  }
@@ -458,10 +461,12 @@ export function initCardTable({root,api,characterId,enabled,open}){
   const controls=el('div','card-controls',...handActions(game));
   if(!over)controls.append(button('Poddaj się',()=>{if(confirmClick('Poddać partię?'))move({type:'surrender'});}));
   const log=el('ol','card-log',...game.log.slice(-8).map(entry=>el('li','',entry.text)));
+  // Guzik siedzi w moim polu: na telefonie stoi dokładnie na linii między polami i nie zasłania cmentarza.
+  const mine=field(game,game.me,true);mine.append(actionButton(game));
   const board=el('div','card-board',opponentHand(game),manaRow(game,game.opponent,false),shieldRow(game,game.opponent,false),field(game,game.opponent,false),
-   field(game,game.me,true),shieldRow(game,game.me,true),manaRow(game,game.me,true));
+   mine,shieldRow(game,game.me,true),manaRow(game,game.me,true));
   const prompt=!over&&game.mulligan?mulliganPanel(game):choicePanel(game);
-  return [head,prompt,el('div','card-table',board,el('div','card-side',el('aside','card-inspect',...preview(game)),log)),el('div','card-foot',controls),over||game.mulligan?null:hand(game),actionButton(game)].filter(Boolean);
+  return [head,prompt,el('div','card-table',board,el('div','card-side',el('aside','card-inspect',...preview(game)),log)),el('div','card-foot',controls),over||game.mulligan?null:hand(game)].filter(Boolean);
  }
  function clock(){
   if(data?.game)for(const node of play.querySelectorAll('.card-clock'))node.textContent=data.game.winner===null?Math.max(0,Math.ceil((until-Date.now())/1000))+' s':'';
