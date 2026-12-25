@@ -1,0 +1,15 @@
+name: probe 443
+on:
+  push:
+    branches: [fix/ci-port-443]
+jobs:
+  probe:
+    strategy:
+      matrix:
+        n: [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - run: |
+          sudo ss -H -ltnp '( sport = :80 or sport = :443 )' | sed 's/^/HOLDER /'
+          ps -eo pid,user,cmd | grep '[/]opt/hca/' | sed 's/^/HCA /' || true
