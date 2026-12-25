@@ -80,6 +80,22 @@ test('mana: one card a turn, the card colour is required and discounts never go 
  assert.equal(g.state.players[0].mana.filter(m=>!m.tapped).length,0);
 });
 
+test('Żołnierz Freezera is a race: the discount reaches its warriors and every race wording reads',()=>{
+ const raw=text=>compileCard({id:'x',name:'x',kind:'warrior',color:'red',cost:2,power:3000,rarity:'common',text});
+ const g=board([warrior('discounter',raw('Żołnierze Freezera kosztują 1 mniej')),warrior('soldier',{},{cost:3,race:'Żołnierz Freezera'}),warrior('demon',{},{cost:3})],{field:['discounter']});
+ assert.equal(cost(g.state,0,compiled(warrior('soldier',{},{cost:3,race:'Żołnierz Freezera'}))),2);
+ assert.equal(cost(g.state,0,compiled(warrior('demon',{},{cost:3}))),3);
+ const race='Żołnierz Freezera';
+ for(const [text,found] of [
+  ['Twoje Żołnierze Freezera kosztują 1 mniej',{type:'cheaper',race,value:1}],
+  ['Twoi Żołnierze Freezera mają +1000',{type:'aura',race,power:1000}],
+  ['Twoje Żołnierze Freezera mają SA',{type:'aura',race,keyword:'SA'}],
+  ['+1000 za każdego innego Żołnierza Freezera',{type:'perOther',value:1000,race}],
+ ])assert.deepEqual(raw(text)?.statics,[found],text);
+ assert.deepEqual(raw('wejście: Twoje Żołnierze Freezera mają +1000 do końca gry').enter,[{op:'raceBoost',race,power:1000}]);
+ assert.deepEqual(raw('wejście: poszukaj Żołnierza Freezera').enter,[{op:'search',filter:{race}}]);
+});
+
 test('summoning sickness, SA, NG, hunting untapped warriors and breaking one, two or three shields',()=>{
  const g=board([warrior('plain'),warrior('fast',{keywords:['SA','DB']}),warrior('huge',{keywords:['SA','TB']}),warrior('noface',{keywords:['NG','SA']}),warrior('hunter',{keywords:['SA'],statics:[{type:'hunter'}]}),warrior('prey')],
   {hand:['plain','fast','huge','noface','hunter'],mana:Array(12).fill('mana')},{field:['prey']});

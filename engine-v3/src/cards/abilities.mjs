@@ -2,7 +2,7 @@
 // Opis spoza gramatyki daje null: taka karta nie wchodzi do gry, zamiast działać po cichu inaczej.
 
 /** @type {[RegExp,string][]} */
-const races=[[/^Saiyan/,'Saiyanin'],[/^Android/,'Android'],[/^Demony Mrozu/,'Demon Mrozu'],[/^Demon/,'Demon'],[/^Namecza/,'Nameczanin'],[/^Majin/,'Majin'],[/^[sS]mok/,'Smok'],[/^Ginyu Force/,'Ginyu Force']];
+const races=[[/^Saiyan/,'Saiyanin'],[/^Android/,'Android'],[/^Demony Mrozu/,'Demon Mrozu'],[/^Demon/,'Demon'],[/^Namecza/,'Nameczanin'],[/^Majin/,'Majin'],[/^[sS]mok/,'Smok'],[/^Ginyu Force/,'Ginyu Force'],[/^Żołnierz(?:e|a|y)? Freezera/,'Żołnierz Freezera']];
 export const raceOf=word=>races.find(([pattern])=>pattern.test(word))?.[1]??null;
 
 const keywords={B:['B'],SA:['SA'],DB:['DB'],TB:['TB'],SL:['SL'],ST:['ST'],NG:['NG'],NB:['NB'],'NG przy wejściu':['NGentry'],'nie blokuje':['noBlock'],
@@ -98,7 +98,7 @@ const effects=[
  [/^Twoi wojownicy mogą w tej turze atakować odkręconych wojowników$/,()=>[op('grantAll',{keywords:['hunter'],until:'turnEnd'})]],
  [/^Twoi wojownicy mają SA w tej turze i wracają na rękę na końcu tury$/,()=>[op('grantAll',{keywords:['SA','returnAtEnd'],until:'turnEnd'})]],
  [/^Twoi wojownicy nie mogą być niszczeni do Twojej następnej tury$/,()=>[op('protect')]],
- [/^Twoi (.+?) mają \+(\d+) do końca gry$/,m=>raceOf(m[1])&&[op('raceBoost',{race:raceOf(m[1]),power:n(m[2])})]],
+ [/^(?:Twoi|Twoje) (.+?) mają \+(\d+) do końca gry$/,m=>raceOf(m[1])&&[op('raceBoost',{race:raceOf(m[1]),power:n(m[2])})]],
  [/^wojownicy przeciwnika do końca jego tury nie mogą atakować$/,()=>[op('curse')]],
  [/^ewolucja w tej turze kosztuje (\d+) mniej$/,m=>[op('discount',{evolution:n(m[1])})]],
  [/^Twój wojownik nie może być zablokowany w tej turze$/,()=>[op('grant',{keywords:['NB'],until:'turnEnd'})]],
@@ -159,10 +159,10 @@ const statics=[
  [/^nie blokują go wojownicy o koszcie do (\d+)$/,m=>({type:'blockLimit',maxCost:n(m[1])})],
  [/^gdy zakręcony__przeciwnik musi atakować jego$/,()=>({type:'taunt'})],
  [/^(?:Twoi|Twoje) (.+?) mają \+(\d+)$/,m=>raceOf(m[1])&&{type:'aura',race:raceOf(m[1]),power:n(m[2])}],
- [/^Twoje (.+?) mają SA$/,m=>raceOf(m[1])&&{type:'aura',race:raceOf(m[1]),keyword:'SA'}],
+ [/^(?:Twoi|Twoje) (.+?) mają SA$/,m=>raceOf(m[1])&&{type:'aura',race:raceOf(m[1]),keyword:'SA'}],
  [/^Twój (.+) ma \+(\d+)$/,m=>({type:'aura',character:m[1],power:n(m[2])})],
  [/^Twoje zaklęcia kosztują (\d+) mniej$/,m=>({type:'cheaper',kind:'spell',value:n(m[1])})],
- [/^(?:Twoje )?(.+?) kosztują (\d+) mniej$/,m=>raceOf(m[1])&&{type:'cheaper',race:raceOf(m[1]),value:n(m[2])}],
+ [/^(?:Twoje |Twoi )?(.+?) kosztują (\d+) mniej$/,m=>raceOf(m[1])&&{type:'cheaper',race:raceOf(m[1]),value:n(m[2])}],
  [/^Twój (.+) kosztuje (\d+) mniej$/,m=>({type:'cheaper',character:m[1],value:n(m[2])})],
  [/^przeciwnik rzuca tylko żółte zaklęcia$/,()=>({type:'spellLock',color:'yellow'})],
  [/^rozbite tarcze idą na cmentarz$/,()=>({type:'burnsShields'})],
