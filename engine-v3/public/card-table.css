@@ -219,8 +219,9 @@
 
 /* [57k] Guzik: grafika ma własną obręcz, więc bez ramki, cienia i przyciemniania. Druga warstwa tła to pierścień gniazda wycięty ze stołu;
    --side to bok grafiki (108/72 px), a pierścień jest o 208/194 większy. */
-.dbi-cards .card-battle.has-guzik button.card-action{--side:108px;--art:url(/engine-art/cards/guzik-gotowy.webp);right:calc(max(1vw,(100vw - 1500px) / 2) + 55px);box-sizing:border-box;width:calc(var(--side) * 1.072);height:calc(var(--side) * 1.072);padding:0 calc(var(--side) * .2);border:0;box-shadow:none;filter:none;animation:none;opacity:1;background:var(--art) center/93.27% no-repeat;font-size:min(calc(var(--side) * .15),calc(var(--side) * 1.1 / var(--len)));line-height:1.1;letter-spacing:-.02em;text-shadow:0 1px 2px #000,0 0 4px #000}
+.dbi-cards .card-battle.has-guzik button.card-action{--side:108px;--art:url(/engine-art/cards/guzik-gotowy.webp);right:calc(max(1vw,(100vw - 1500px) / 2) + 55px);box-sizing:border-box;width:calc(var(--side) * 1.072);height:calc(var(--side) * 1.072);padding:0 calc(var(--side) * .2);border:0;box-shadow:none;filter:none;animation:none;opacity:1;background:var(--art) center/93.27% no-repeat;font-size:max(10px,min(calc(var(--side) * .15),calc(var(--side) * 1.1 / var(--len))));line-height:1.1;letter-spacing:-.02em;text-shadow:0 1px 2px #000,0 0 4px #000}
 .dbi-cards .card-battle.has-guzik.has-table button.card-action{background:var(--art) center/93.27% no-repeat,url(/engine-art/cards/stol-poziom.webp) 95.97% 42.55%/923% auto}
+.dbi-cards .card-battle.has-guzik button.card-action .card-clock{font-size:max(10px,.85em)}
 .dbi-cards .card-battle.has-guzik button.card-action:disabled{opacity:1;color:#c3cfdb}
 .dbi-cards .card-battle.has-guzik button.card-action[data-art="przygaszony"]{--art:url(/engine-art/cards/guzik-przygaszony.webp)}
 .dbi-cards .card-battle.has-guzik button.card-action[data-art="atak"]{--art:url(/engine-art/cards/guzik-atak.webp)}

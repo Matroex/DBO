@@ -75,7 +75,7 @@ test('a poll answered after my move does not bring the old table back',async t=>
  t.mock.timers.tick(1500);await settle();
  table.text('Koniec tury').onclick();await settle();
  late(state(1));await settle();
- assert.ok(table.text('Tura przeciwnika'));
+ assert.ok(table.text('Tura przeciw\u00adnika'));
 });
 
 test('a second finger neither takes over nor finishes a drag',async t=>{
@@ -210,7 +210,7 @@ test('the round button is off while the number of picked cards is outside the li
  assert.deepEqual(table.sent,[]);
 });
 
-for(const [label,change] of [['Tura przeciwnika',game=>{game.myTurn=false;}],['Czekaj',game=>{game.waiting=true;}]])
+for(const [label,change] of [['Tura przeciw\u00adnika',game=>{game.myTurn=false;}],['Czekaj',game=>{game.waiting=true;}]])
  test('the round button shows „'+label+'” and does nothing',async t=>{
   const table=await open(t,change);
   assert.deepEqual([action(table).children[0],action(table).disabled],[label,true]);
@@ -586,6 +586,16 @@ test('the table is polled every second only while a game is on',async t=>{
  }
 });
 
+test('the round button lights up for an attack only once it has a target',async t=>{
+ const table=await open(t,attacking(['player']));
+ table.card(5).onclick();await settle();
+ assert.equal(action(table).dataset.art,'atak');
+ t.mock.timers.reset();
+ const aiming=await open(t,attacking([9]));
+ aiming.card(5).onclick();await settle();
+ assert.deepEqual([action(aiming).children[0],action(aiming).dataset.art],['Atakuj','przygaszony']);
+});
+
 test('the round button picks its picture by what it says',async t=>{
  const art=async change=>action(await open(t,change)).dataset.art;
  assert.equal(await art(()=>{}),'przygaszony');
@@ -597,4 +607,9 @@ test('the round button picks its picture by what it says',async t=>{
  assert.equal(await art(game=>{game.myTurn=false;game.choice={kind:'block',title:'?',min:0,max:1,items:[]};}),'blok');
  t.mock.timers.reset();
  assert.equal(await art(game=>{game.myTurn=false;game.choice={kind:'use',title:'?',min:0,max:1,items:[{id:1,card:'k'}]};}),'uzycie');
+ // Wybór obowiązkowy przed wskazaniem: guzik nie działa, więc nie świeci.
+ for(const kind of ['block','use',undefined]){
+  t.mock.timers.reset();
+  assert.equal(await art(game=>{game.choice={kind,title:'?',min:1,max:1,items:[{id:1,card:'k'}]};}),'przygaszony');
+ }
 });
