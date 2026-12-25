@@ -315,3 +315,72 @@ test('the round button cannot end the turn while an evolution waits for its warr
  action(table).onclick();t.mock.timers.tick(500);
  assert.deepEqual([action(table).children[0],action(table).disabled],['Koniec tury',true]);
 });
+
+// Po zaznaczeniu many 11 i 12 przychodzi nowy stan; co z niej jedzie z następnym zagraniem?
+async function afterNewState(t,change){
+ let version=1;const views=[state(1)];paying(views[0].game);
+ const table=await openTable(t,{cardGame:async()=>views.at(-1)});
+ table.card(11).onclick();table.card(12).onclick();
+ const push=async edit=>{const next=state(++version);paying(next.game);edit?.(next.game);views.push(next);t.mock.timers.tick(1500);await settle();};
+ await change(push);
+ await playIt(t,table);
+ return table.sent.at(-1).move.mana;
+}
+for(const [name,change,kept] of [
+ ['another state of my turn keeps the chosen mana',push=>push(),[11,12]],
+ ['after paying, the mana left untapped is deselected too',async push=>{await push(game=>{game.me.mana[0].tapped=true;});},[]],
+ ['mana chosen before the opponent turn is forgotten',async push=>{await push(game=>{game.myTurn=false;});await push();},[]],
+ ['a chosen card that left the mana zone is dropped',async push=>{await push(game=>{game.me.mana.shift();});await push();},[12]],
+ ['a new game starts with nothing chosen',push=>push(game=>{game.id='h';}),[]],
+])test(name,async t=>{
+ assert.deepEqual(await afterNewState(t,change),kept);
+});
+
+for(const [name,leave] of [
+ ['switching to a character without a game',async(table)=>{table.who.id='other';}],
+ ['cards switched off and on again',async(table,t,set)=>{set({enabled:false});t.mock.timers.tick(8000);await settle();}],
+])test('chosen mana does not break the lobby after '+name,async t=>{
+ const view=state(1);paying(view.game);
+ let answer=view;
+ const lobby={enabled:true,game:null,queued:false,invites:[],sent:null};
+ const table=await openTable(t,{cardGame:async id=>id==='c'?answer:lobby});
+ table.card(11).onclick();
+ await leave(table,t,next=>{answer=next;});
+ t.mock.timers.tick(1500);await settle();
+ answer=lobby;t.mock.timers.tick(8000);await settle();
+ assert.ok(table.text('Gra rankingowa'));
+});
+
+for(const [name,change] of [
+ ['on the opponent turn',game=>{game.myTurn=false;}],
+ ['while the opponent is choosing',game=>{game.waiting=true;}],
+ ['during a choice',game=>{game.choice={title:'?',min:0,max:1,items:[{id:1,card:'k'}]};}],
+ ['during the mulligan',game=>{game.mulligan={done:false,opponentDone:false};}],
+ ['after the game',game=>{game.winner='me';}],
+])test('mana cannot be chosen '+name,async t=>{
+ const table=await open(t,game=>{paying(game);change(game);});
+ table.card(11).onclick();
+ assert.ok(!table.card(11).className.includes('is-selected'));
+});
+
+test('a card dropped on the stack of chosen mana stays in hand',async t=>{
+ const table=await openTable(t);
+ globalThis.document.elementFromPoint=()=>({closest:s=>s==='.card-stack'?{}:s==='[data-zone]'?{dataset:{zone:'me:mana'}}:null});
+ table.card(1).onpointerdown({button:0,pointerId:1,clientX:0,clientY:0});
+ table.emit('pointermove',{pointerId:1,clientY:-50});
+ table.emit('pointerup',{pointerId:1});
+ assert.deepEqual(table.sent,[]);
+});
+
+test('an unknown refusal from the server still says something',async t=>{
+ const table=await openTable(t,{playCards:async()=>({...state(1),rejected:'brand_new_code'})});
+ action(table).onclick();await settle();
+ assert.ok(table.text('Ten ruch jest teraz niedozwolony.'));
+});
+
+test('the opponent mana cannot be chosen to pay with',async t=>{
+ const table=await open(t,game=>{paying(game);game.opponent.mana=[{u:21,card:'k',tapped:false}];});
+ table.card(21).onclick();
+ await playIt(t,table);
+ assert.deepEqual(table.sent[0].move.mana,[]);
+});

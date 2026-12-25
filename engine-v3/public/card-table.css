@@ -2,13 +2,15 @@
    Układ: mana przeciwnika, jego ręka i tarcze, dwa pola bitwy, moje tarcze, moja mana na całą szerokość; na telefonie w pionie każda strefa osobno.
    Rozmiary kart: --cf pole, --cm mana, --ch ręka, --cs tarcze i stosy; --big wyciągnięta z ręki, --peek widoczna część ręki.
    Grafiki guzika [57k] spoza gita: assets/cards/guzik.webp (bez pliku zostaje gradient). */
-.card-battle,.card-graves{--cf:clamp(58px,min(12dvh,8.5vw),130px);--cm:clamp(34px,min(7dvh,5.5vw),90px);--ch:clamp(84px,17dvh,150px);--cs:clamp(32px,min(6dvh,4vw),62px);--big:min(260px,58vw,62dvh);--peek:calc(var(--ch) * .78);box-sizing:border-box;padding:6px 10px;border:2px solid #b08c52;border-radius:12px;background:linear-gradient(180deg,#152c45,#091625);color:#eaf4ff;overflow:auto}
-.card-battle{width:min(1500px,98vw);max-width:98vw;height:98dvh;max-height:98dvh}
+.card-battle,.card-graves{--cf:clamp(58px,min(13dvh,8.5vw),130px);--cm:clamp(46px,min(9.5dvh,5.5vw),90px);--ch:clamp(84px,17dvh,150px);--cs:clamp(40px,min(7dvh,4vw),62px);--big:min(260px,58vw,62dvh);--peek:calc(var(--ch) * .55);box-sizing:border-box;padding:6px 10px;border:2px solid #b08c52;border-radius:12px;background:linear-gradient(180deg,#152c45,#091625);color:#eaf4ff;overflow:auto}
+.card-battle{width:min(1500px,98vw);max-width:98vw;height:100dvh;max-height:100dvh}
 .card-graves{width:min(900px,96vw);max-width:96vw;max-height:92dvh}
 .card-battle::backdrop,.card-graves::backdrop{background:#000c}
 .card-battle>.market-status:empty{display:none}
 .card-table-head,.card-controls{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:4px 0}
 .card-controls{justify-content:flex-end}
+/* [57i] Stół bywa wyższy niż ekran: tura, czas i „Zwiń” zostają na górze przy przewijaniu. */
+.card-battle>.card-table-head{position:sticky;top:-6px;z-index:9;margin:0;padding:6px 0;background:#152c45}
 .card-turn{font:700 20px Georgia,serif;color:#ffd085}.card-clock{min-width:48px;font-weight:800;color:#9fe6ea}
 .card-table{display:grid;grid-template-columns:minmax(0,1fr) 210px;gap:10px}
 .card-board{isolation:isolate;display:grid;grid-template-columns:auto minmax(0,1fr);align-content:start;border:2px solid #b08c52;border-radius:10px;background:radial-gradient(ellipse,#1d3b58,#081321)}
@@ -23,21 +25,21 @@
 .card-board [data-zone="me:field"]{background:url(/engine-art/cards/pole-bitwy.webp) 50% 60.6%/auto 573% no-repeat}
 .card-mana{gap:4px}.card-zone-name{flex:none;width:44px;text-align:center;font:600 12px system-ui;color:#9fe6ea}
 .card-field .card-piece{flex:0 1 var(--cf);width:var(--cf);min-width:0}
-/* [57i] Mana na całą szerokość. Przy dużej liczbie karty maleją i zachodzą na siebie, ale co najmniej 70% szerokości zostaje, więc „1” na środku widać. */
-.card-mana-cards{--w:min(var(--cm),calc((100cqw - 2px * (var(--n) - 1)) / (1 + .7 * (var(--n) - 1))));container-type:inline-size;display:flex;flex:1;min-width:0;align-items:center;justify-content:center;gap:2px;min-height:calc(var(--cm)*1.34)}
-.card-mana .card-mana-cards>*{flex:0 1 var(--w);width:var(--w);min-width:0}.card-mana .card-mana-cards>:last-child{flex-shrink:0}
-.card-mana .card-piece .dbo-card{width:var(--w)}
-/* Na małej karcie „1” z ramki jest za drobna: w manie dostaje większe jasne kółko (po obrocie stoi na górze). */
-.card-mana .dbo-card .dbo-card-mana{left:30%;top:69%;width:40%;height:30%;border-radius:50%;background:#ffe0a3;--digit:#2b1b0c;--digit-line:#2b1b0c}
+/* [57i] Mana na całą szerokość, karty zawsze tej samej wielkości: gdy brakuje miejsca, zachodzą na siebie (widać 45% z „1”), a dalej przechodzą do kolejnej linii i stół się wydłuża. */
+.card-mana-cards{display:flex;flex:1;flex-wrap:wrap;min-width:0;align-items:center;justify-content:center;gap:4px 2px;padding:0 calc(var(--cm) * .55) 0 0;min-height:calc(var(--cm)*1.34)}
+.card-mana .card-mana-cards>*{flex:1 1 calc(var(--cm) * .45);max-width:var(--cm);min-width:0}
+.card-mana .card-piece .dbo-card{width:var(--cm)}
+/* W manie „1” dostaje większe jasne kółko w rogu, który po obrocie jest lewym górnym: widać je także, gdy następna karta zachodzi. */
+.card-mana .dbo-card .dbo-card-mana{left:58%;top:69%;width:40%;height:30%;border-radius:50%;background:#ffe0a3;--digit:#2b1b0c;--digit-line:#2b1b0c}
 .card-mana .dbo-card .dbo-card-mana svg{height:72%}
 /* [57i] Mana do góry nogami: liczba many („1”) stoi prosto na górze karty. Zapłacona leży na boku. */
 .card-mana .card-piece .dbo-card{rotate:180deg}
-.card-mana .card-piece.is-tapped{transform:rotate(90deg) scale(.75)}
+.card-mana .card-piece.is-tapped{transform:none}.card-mana .card-piece.is-tapped .dbo-card{rotate:270deg;scale:.75}
 .card-mana .card-piece.is-selected{transform:none}
 /* Stos ma w rzędzie wysokość jednej karty i rośnie w górę, żeby zaznaczanie nie przesuwało stołu. */
-.card-stack{display:flex;flex-direction:column;justify-content:flex-end;height:calc(var(--w) * 4 / 3)}
-.card-mana .card-stack .card-piece{flex:none;width:var(--w)}
-.card-stack .card-piece+.card-piece{margin-top:calc(var(--w) * -1.013)}
+.card-stack{display:flex;flex-direction:column;justify-content:flex-end;height:calc(var(--cm) * 4 / 3)}
+.card-mana .card-stack .card-piece{flex:none;width:var(--cm)}
+.card-stack .card-piece+.card-piece{margin-top:calc(var(--cm) * -1.013)}
 .card-warning{z-index:9;border-color:#ff6f5e;color:#ffd0c8;pointer-events:none}
 .card-shield-row{justify-content:space-between;flex-wrap:nowrap}
 .card-shields,.card-piles{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;min-width:0}
@@ -156,7 +158,7 @@
 }
 /* Telefon w poziomie: przyciski i guzik stoją w kolumnie po prawej, ręka pod stołem. */
 @media(max-height:500px) and (orientation:landscape){
- .card-battle,.card-graves{--cf:min(11.5dvh,9vw);--cm:min(7.5dvh,7vw);--ch:64px;--cs:min(6.8dvh,6vw);--big:min(220px,58dvh);--peek:40px}
+ .card-battle,.card-graves{--cf:min(13dvh,9vw);--cm:min(10dvh,7vw);--ch:64px;--cs:min(9dvh,6vw);--big:min(220px,58dvh);--peek:40px}
  .card-battle .card-table-head button{min-height:0;margin:0;padding:3px 10px}.card-board>.card-zone{padding:1px 2px}.card-zone-name{font-size:10px}
  .card-battle[open]{display:grid;grid-template-columns:minmax(0,1fr) 120px;grid-template-rows:auto;align-content:start;column-gap:4px}
  .card-battle>*{grid-column:1/-1}.card-battle>.card-table{grid-column:1;grid-template-columns:minmax(0,1fr)}

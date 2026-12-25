@@ -636,7 +636,9 @@ test('paying: too little, nothing, or no mana of the card colour keeps the card 
  const t=paying();
  assert.throws(()=>t.play(),/mana_short/);
  assert.throws(()=>t.play(t.r1,t.r2),/mana_short/);
- assert.throws(()=>act(t.g.state,0,{type:'play',card:t.g.u(0,'hand','card')},rnd,0),/mana_short/);
+ assert.throws(()=>act(t.g.state,0,{type:'play',card:t.g.u(0,'hand','card'),mana:[]},rnd,0),/mana_short/);
+ // Stara karta przeglądarki nie wysyła many: dostaje kod, który zna.
+ assert.throws(()=>act(t.g.state,0,{type:'play',card:t.g.u(0,'hand','card')},rnd,0),/invalid_move/);
  assert.throws(()=>t.play(t.b1,t.b2,t.b3),/mana_color/);
  assert.throws(()=>t.play(t.b1,t.b2,t.b3,t.b4),/mana_color/);
  assert.deepEqual(t.tapped(),[]);assert.deepEqual(t.g.hand(0),['card']);

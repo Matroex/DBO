@@ -685,7 +685,7 @@ export function act(state,p,action,rnd,now){
    const card=def(state,action.card);
    if(card.kind==='spell'&&spellLocked(state,p,card))throw Error('invalid_move');
    if(card.evolves&&!evolutionTargets(state,p,card).includes(action.target))throw Error('invalid_move');
-   payChosen(state,p,card,cost(state,p,card),action.mana??[]);
+   payChosen(state,p,card,cost(state,p,card),action.mana);
    drop(player.hand,action.card);
    const ctx={state,next:[]};
    if(card.evolves)player.discount.evolution=0;

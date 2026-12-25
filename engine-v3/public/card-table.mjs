@@ -43,7 +43,12 @@ export function initCardTable({root,api,characterId,enabled,open}){
  battle.onpointerdown=event=>{if((opened||raised!==null)&&!event.target?.closest?.('.card-hand')){opened=false;raise(null);}};
  function syncBattle(){
   const on=!!data?.game&&watching()&&minimized!==data.game.id;
-  if(on&&!battle.open)battle.showModal();
+  if(on&&!battle.open){
+   battle.showModal();
+   // Niski ekran: stół się przewija, więc zaczynamy z własną maną nad ręką.
+   const board=battle.querySelector('.card-board'),row=battle.querySelector('.card-hand');
+   if(board&&row)battle.scrollTop+=Math.max(0,board.getBoundingClientRect().bottom-row.getBoundingClientRect().y);
+  }
   if(!on&&battle.open)battle.close();
   if(!on&&graves.open)graves.close();
  }
@@ -79,8 +84,8 @@ export function initCardTable({root,api,characterId,enabled,open}){
   // Nowy stan tej samej partii nie chowa karty spod palca.
   if(game?.id!==prev?.id){raised=null;opened=false;chosen=[];warning.hidden=true;}
   // Po zapłacie albo poza swoją turą zaznaczenie many znika; inaczej zostają tylko karty wciąż wolne.
-  const free=game?.myTurn?game.me.mana.filter(m=>!m.tapped).map(m=>m.u):[];
-  chosen=chosen.every(u=>free.includes(u))?chosen:game.me.mana.some(m=>m.tapped&&chosen.includes(m.u))?[]:chosen.filter(u=>free.includes(u));
+  const mana=game?.me.mana??[];
+  chosen=!game?.myTurn||mana.some(m=>m.tapped&&chosen.includes(m.u))?[]:chosen.filter(u=>mana.some(m=>m.u===u));
   if(game?.id!==prev?.id||game?.version!==prev?.version){
    // Ruch przeciwnika w trakcie wymiany nie może kasować mojego zaznaczenia.
    if(!(game?.mulligan&&!game.mulligan.done&&prev?.id===game.id&&prev.mulligan&&!prev.mulligan.done))reset();
@@ -114,7 +119,7 @@ export function initCardTable({root,api,characterId,enabled,open}){
   try{const result=await api.playCards(id,input);if(characterId()===id){
    // Brak many to krótki napis na środku stołu; karta po prostu zostaje w ręce.
    const unpaid=result.rejected?.startsWith('mana_');if(unpaid)warn(errors[result.rejected]);
-   message=unpaid?'':errors[result.rejected]??'';reset();drawn='';accept(result);drew=true;}}
+   message=unpaid||!result.rejected?'':errors[result.rejected]??errors.invalid_move;reset();drawn='';accept(result);drew=true;}}
   catch(e){message=errors[e.message]??'Błąd: '+e.message;}
   busy=false;if(!drew)draw(true);schedule(1000);
  }
@@ -254,6 +259,8 @@ export function initCardTable({root,api,characterId,enabled,open}){
  }
  function dropAction(kind,u,game,hit){
   // Przez czas przeciągania mógł przyjść nowy stan; ruch i tak sprawdza serwer.
+  // Stos zaznaczonej many wystaje nad swój rząd: upuszczenie na niego nic nie robi, bo pójścia do many nie da się cofnąć.
+  if(hit?.closest('.card-stack'))return null;
   const zone=hit?.closest('[data-zone]')?.dataset.zone,onto=Number(hit?.closest('[data-u]')?.dataset.u);
   if(kind==='attack'){
    const targets=game.moves.attack.find(m=>m.u===u)?.targets??[];
@@ -344,10 +351,7 @@ export function initCardTable({root,api,characterId,enabled,open}){
   const picks=own?chosen.map(u=>side.mana.find(m=>m.u===u)).filter(Boolean):[];
   // Stosy po 5 kart, żeby przy dużej manie nie zasłoniły pola bitwy.
   const stacks=Array.from({length:Math.ceil(picks.length/5)},(_,i)=>el('div','card-stack',...picks.slice(i*5,i*5+5).map(card)));
-  const items=[...stacks,...side.mana.filter(m=>!picks.includes(m)).map(card)];
-  const cards=el('div','card-mana-cards',...items);
-  // Po liczbie miejsc CSS zmniejsza i zachodzi karty, tak że każda „1” zostaje widoczna.
-  cards.style.cssText='--n:'+Math.max(1,items.length);
+  const cards=el('div','card-mana-cards',...stacks,...side.mana.filter(m=>!picks.includes(m)).map(card));
   const zone=el('div','card-zone card-mana',el('span','card-zone-name','Mana '+side.mana.filter(m=>!m.tapped).length+'/'+side.mana.length),cards);
   zone.dataset.zone=(own?'me':'opp')+':mana';
   return zone;

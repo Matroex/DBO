@@ -181,7 +181,7 @@ export function createCardFx(){
   // [57i] Zapłacona mana obraca się razem, a na początku tury tak samo wraca.
   for(const who of ['me','opponent'])for(const mana of next[who].mana){
    const was=prev?.[who].mana.find(m=>m.u===mana.u),node=was&&was.tapped!==mana.tapped?find(mana.u):null;
-   if(node)void animate(node,[{transform:was.tapped?'rotate(90deg) scale(.75)':'none',offset:0}],{duration:500*speed,fill:'none'});
+   if(node?.firstChild)void animate(node.firstChild,[{rotate:was.tapped?'270deg':'180deg',scale:was.tapped?.75:1,offset:0}],{duration:500*speed,fill:'none'});
   }
   // Karty, które dopiero dolecą, nie mogą być widoczne przed swoim ruchem.
   if(!events.some(e=>e.type==='deal'))for(const event of events)if(moving.includes(event.type))hide(find(event.u));
