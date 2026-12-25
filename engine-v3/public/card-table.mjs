@@ -45,7 +45,8 @@ export function initCardTable({root,api,characterId,enabled,open}){
  let aligned=false;
  function syncBattle(){
   const on=!!data?.game&&watching()&&minimized!==data.game.id;
-  if(on&&!battle.open)battle.showModal();
+  // W zwiniętym oknie karty nie mają rozmiaru, więc po otwarciu lift() liczy --cut od nowa.
+  if(on&&!battle.open){battle.showModal();lift();}
   // Niski ekran: stół się przewija, więc zaczynamy z własną maną nad ręką (ręki nie ma w wymianie kart).
   const row=on?battle.querySelector('.card-hand'):null;
   if(row&&!aligned){

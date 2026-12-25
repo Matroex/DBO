@@ -38,6 +38,9 @@ Nauka: za zagranie z ręki płaci gracz (`mana` w ruchu `play`), serwer sprawdza
 - Za długa nazwa jest przycięta: telefon pionowo od 5 kart, telefon poziomo od 9. Przy 9 kartach na telefonie pionowo widać tylko początek; całą nazwę daje dotknięcie karty.
 - Powiększenia w `evidence/2026-12-25-57i-mana/v6/nazwy-*.png`.
 
+## Po review 9d5b1681
+- „Wróć do walki” przelicza zwężenie nazw (`lift()` po `showModal()`): nowy stan przy zwiniętym oknie liczył je na ukrytej karcie. Test w `card-table.test.mjs`; w przeglądarce nie powtarzane.
+
 ## Sprawdzone
 - `npm test`, `npm run test:db -- test/card-play-db.integration.mjs`.
 - Pierwsze review znalazło zabezpieczenia bez testu (czyszczenie zaznaczenia, `chosen=[]` przy nowej partii, `paying`). Dostały testy; po usunięciu każdego z nich i nowych z tej rundy test pada.

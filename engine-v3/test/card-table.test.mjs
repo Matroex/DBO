@@ -420,3 +420,14 @@ test('the name of an overlapped hand card is narrowed to the visible part',async
  table.emit('resize');
  assert.equal(name(),'--cut:1px');
 });
+
+test('reopening the folded window narrows the hand names again',async t=>{
+ let view=state(1);
+ const table=await openTable(t,{cardGame:async()=>view});
+ table.battle().oncancel({preventDefault(){}});
+ view=state(2);t.mock.timers.tick(1500);await settle();
+ const card=table.card(1);
+ card.getBoundingClientRect=()=>({x:0,y:0,width:30,height:80,bottom:80});
+ table.text('Wróć do walki').onclick();
+ assert.equal(card.all().find(n=>n.className==='dbo-card-name').style.cssText,'--cut:71px');
+});
