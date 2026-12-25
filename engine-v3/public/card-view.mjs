@@ -67,18 +67,33 @@ function numeral(className,text){
  return node;
 }
 // Własne ikony [57k]: błyskawica w pomarańczowym kółku (Shield Trigger) i niebieska świecąca kula (Blocker).
-// Bez gradientów: id w <defs> ginie, gdy pierwsza karta na stronie jest ukryta.
+// Kształt: [znacznik, atrybuty]; fill 'g0', 'g1' to kolejne gradienty ikony: [cx, cy, r, [[offset, kolor, krycie]]].
 const icons={
- ST:['Ikona Shield Trigger',[['circle',{cx:10,cy:10,r:9.4,fill:'#f07c12',stroke:'#7a3200','stroke-width':1.2}],
-  ['path',{d:'M11.8 1.8 4.6 11.3h4.2L7.4 18.2l8-10.3h-4.5z',fill:'#fff6b0',stroke:'#7a3200','stroke-width':.8,'stroke-linejoin':'round'}]]],
- B:['Ikona Blocker',[['circle',{cx:10,cy:10,r:9.8,fill:'#6fd0ff',opacity:.45}],['circle',{cx:10,cy:10,r:8,fill:'#1557c9',stroke:'#06245e','stroke-width':1}],
-  ['circle',{cx:9.2,cy:9.2,r:5.4,fill:'#2f8df0'}],['circle',{cx:8.2,cy:7.8,r:3,fill:'#8fdcff'}],['circle',{cx:7.2,cy:6.6,r:1.4,fill:'#fff'}]]],
+ ST:{label:'Ikona Shield Trigger',
+  gradients:[['38%','30%','75%',[[0,'#ffe27a'],[.45,'#ff9d1c'],[1,'#c23c00']]],['50%','20%','80%',[[0,'#ffffff'],[.55,'#fff6a8'],[1,'#ffd21f']]]],
+  shapes:[['circle',{cx:10,cy:10,r:9.5,fill:'g0',stroke:'#5e1d00','stroke-width':.9}],
+   ['circle',{cx:10,cy:10,r:8.1,fill:'none',stroke:'#ffd98a','stroke-width':.6,opacity:.75}],
+   ['path',{d:'M12.7 1.7 4.6 11.2h4.3L6.9 18.4l8.7-10.2h-4.5z',fill:'g1',stroke:'#6e2300','stroke-width':.85,'stroke-linejoin':'round'}]]},
+ B:{label:'Ikona Blocker',
+  gradients:[['50%','50%','50%',[[.68,'#8fe6ff',1],[1,'#2aa8ff',0]]],['36%','30%','74%',[[0,'#e9fdff'],[.22,'#72d8ff'],[.6,'#1668e0'],[1,'#051b56']]]],
+  shapes:[['circle',{cx:10,cy:10,r:10,fill:'g0'}],
+   ['circle',{cx:10,cy:10,r:7.9,fill:'g1',stroke:'#04153f','stroke-width':.7}],
+   ['path',{d:'M4.3 12.6a6.3 6.3 0 0 0 11.4 0 7.4 7.4 0 0 1-11.4 0z',fill:'#9ff0ff',opacity:.8}],
+   ['ellipse',{cx:7.5,cy:6.3,rx:2.7,ry:1.7,fill:'#fff',opacity:.9,transform:'rotate(-35 7.5 6.3)'}]]},
 };
+let signs=0;
 function sign(name){
  const marker=el('b','');
  if(!name){marker.textContent='■';return marker;}
- const [label,shapes]=icons[name],svg=svgNode('svg',{class:'dbo-sign',viewBox:'0 0 20 20',role:'img','aria-label':label});
- svg.append(...shapes.map(([tag,attributes])=>svgNode(tag,attributes)));
+ const {label,gradients,shapes}=icons[name],svg=svgNode('svg',{class:'dbo-sign',viewBox:'0 0 20 20',role:'img','aria-label':label});
+ // Własne id w każdej ikonie: wspólne <defs> znikałoby, gdy pierwsza karta na stronie jest ukryta.
+ const prefix='dbo-sign-'+(++signs)+'-';
+ gradients.forEach(([cx,cy,r,stops],i)=>{
+  const gradient=svgNode('radialGradient',{id:prefix+i,cx,cy,r});
+  gradient.append(...stops.map(([offset,color,opacity=1])=>svgNode('stop',{offset,'stop-color':color,'stop-opacity':opacity})));
+  svg.append(gradient);
+ });
+ svg.append(...shapes.map(([tag,attributes])=>svgNode(tag,{...attributes,...attributes.fill?.startsWith('g')&&{fill:'url(#'+prefix+attributes.fill.slice(1)+')'}})));
  marker.append(svg);
  return marker;
 }
