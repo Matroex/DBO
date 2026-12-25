@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync} from 'node:fs';
-import {createTowerAnimator,tileState,foeArt,floorArt} from '../public/manual-tower-view.mjs';
+import {createTowerAnimator,createTowerHud,tileState,foeArt,floorArt} from '../public/manual-tower-view.mjs';
 
 const tower=(patch={},foe={})=>({floor:1,floors:5,position:0,heroMs:0,dodgeMs:0,charge:null,form:null,slots:[{readyMs:0}],
  foes:[{name:'Rycerz wieży',z:115,hp:100,max:100,boss:false,windupMs:null,...foe}],...patch});
@@ -47,4 +47,41 @@ test('[52b][52c] każde tło i przeciwnik pięter 1–5 ma plik',()=>{
   for(const [i,foe] of [{name:'Rycerz wieży'},{name:'Rycerz elity'},{name:'Strażnik wieży'},{boss:true}].entries())
    for(const folder of ['animacje','przeciwnicy'])assert.ok(existsSync(new URL('../../assets/ui/wieza/'+folder+'/'+foeArt(foe,i,floor)+'.png',import.meta.url)));
  }
+});
+
+function fakeHud(){
+ const node=()=>({textContent:'',title:'',hidden:false,attrs:{},dataset:{},style:{values:{},setProperty(k,v){this.values[k]=v;}},
+  classList:{toggle(){}},setAttribute(k,v){this.attrs[k]=v;},replaceChildren(...c){this.children=c;}});
+ const named=new Map(),get=(map,key)=>map.get(key)??map.set(key,node()).get(key);
+ const q=name=>{const el=get(named,name);el.parentElement??=node();return el;};
+ const controls=node();
+ const buttons=['walk','attack','dodge','s0','form'].map(action=>{
+  const button=node(),parts=new Map(),art=['s0','form'].includes(action)?node():null;
+  button.dataset.tower=action;button.parts=parts;button.art=art;
+  button.querySelector=selector=>selector==='[data-technique]'?art:get(parts,selector);
+  return button;
+ });
+ return {q,controls,button:action=>buttons.find(b=>b.dataset.tower===action),
+  root:{querySelector:selector=>selector==='.tower-controls'?controls:q(/data-hud="([^"]+)"/.exec(selector)[1]),querySelectorAll:()=>buttons}};
+}
+
+test('[52d] panel pokazuje sloty, odnowienie, brak KI, cel i po walce chowa przyciski',()=>{
+ const dom=fakeHud(),drawn=[];
+ const hud=createTowerHud(dom.root,{format:String,techniqueImage:t=>{drawn.push(t.id);return t.id;}});
+ const state={floor:2,floors:5,heroMs:0,dodgeMs:1000,form:{id:'ssj',name:'Super Saiyan',cost:900,turns:0,readyMs:0},
+  slots:[{id:'kame',name:'Kamehameha',cost:50,readyMs:4000}],foes:[{name:'Dowódca',hp:40,max:80,boss:true}]};
+ const hero={hp:70,maxHp:100,ki:100,maxKi:200};
+ hud.update({tower:state,hero,name:'Goku',running:true,known:[]});
+ assert.equal(dom.button('s0').dataset.state,'cooldown');
+ assert.equal(dom.button('s0').title,'Kamehameha · 50 KI');
+ assert.equal(dom.button('s0').parts.get('.tk-seconds').textContent,'4 s');
+ assert.equal(dom.button('form').dataset.state,'noki');
+ assert.equal(dom.button('walk').disabled,false);
+ assert.equal(dom.q('target').textContent,'Cel: Dowódca, boss');
+ assert.equal(dom.q('foe').textContent,'HP  40 / 80');
+ assert.deepEqual(drawn,['kame','ssj']);
+ hud.update({tower:{...state,foes:[{...state.foes[0],hp:0}]},hero,name:'Goku',running:false,known:[]});
+ assert.equal(dom.controls.hidden,true);
+ assert.equal(dom.q('foe').parentElement.hidden,true);
+ assert.deepEqual(drawn,['kame','ssj'],'ikona nie jest budowana przy każdym stanie');
 });

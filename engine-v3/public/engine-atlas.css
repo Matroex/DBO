@@ -5771,9 +5771,13 @@ body .item-tooltip,body .item-actions{z-index:2147482000}
 /* [52a][52d] Walka ręczna Wieży: współrzędne z LISTA.md [52d] w jednostkach widoku (komputer 760×505, telefon 390×452). */
 #game #manualTower .tower-setup{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:10px;align-items:end}
 #game #manualTower .tower-setup[hidden],#game #manualTower .tower-controls[hidden],#game #manualTower .th-boss[hidden]{display:none}
+#game #manualTower .th-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#game #engineBattlePanel .engine-battle-hero.slots-only :is(.world-character-name,.world-vital-label,.world-health){display:none}
+#game #engineBattlePanel .engine-battle-hero.slots-only .world-hero-grid{display:flex;justify-content:center;margin:0 0 8px;padding:0;border:0;background:none}
+#game #engineBattlePanel .engine-battle-hero.slots-only .world-hero-grid>div:last-child{display:none}
 #game #manualTower .tower-setup p{grid-column:1/-1;margin:0}
 #game #manualTower .tower-setup select{width:100%;min-height:40px;background:#151b1e;color:#e8e1d4;border:1px solid #826b40;border-radius:4px}
-#game #manualTower .tower-hud{container-type:inline-size;width:min(100%,1140px,max(560px,calc((100vh - 190px)*1.5)));margin:0 auto}
+#game #manualTower .tower-hud{container-type:inline-size;width:min(100%,1140px,max(560px,calc((100vh - 240px)*1.5)));margin:0 auto}
 #game #manualTower .tower-board{--u:calc(100cqw/760);position:relative;aspect-ratio:760/505;overflow:hidden;background:#0b1420;font-family:"Segoe UI",system-ui,sans-serif;color:#fff4e0;line-height:1.1}
 #game #manualTower .th-head{position:absolute;left:calc(0*var(--u));top:calc(0*var(--u));width:calc(760*var(--u));height:calc(86*var(--u));background:url(/engine-art/ui/wieza/hud/pc-naglowek.png) center/100% 100%}
 #game #manualTower .th-head>*{position:absolute;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

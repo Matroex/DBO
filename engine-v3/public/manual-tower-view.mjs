@@ -79,7 +79,7 @@ export function createTowerAnimator(){
    // Zapowiedź ciosu ma pierwszeństwo przed reakcją na trafienie: to sygnał do odskoku.
    else if(state.windEnd!==null)index=8+Math.max(0,Math.min(15,Math.floor((TELEGRAPH-(state.windEnd-now))/50)));
    else index=act??(now-state.movedAt<250?loop(FOE.march,now):loop(FOE.stance,now));
-   out.foes.push({i,x:state.x,frame:index,art:foeArt(f,i,prev.floor),boss:f.boss});
+   out.foes.push({i,x:state.x,frame:index,art:foeArt(f,i,prev.floor),boss:f.boss,warn:state.windEnd!==null});
   });
   const target=prev.foes.findIndex(f=>f.hp>0),aim=foes[target<0?foes.length-1:target]?.x??600;
   shots=shots.filter(s=>now-s.at<FLIGHT+400);
@@ -97,7 +97,7 @@ export function createTowerAnimator(){
 
 export function createTowerScene(canvas,{walkSprite,format}){
  const ctx=canvas.getContext('2d'),animator=createTowerAnimator(),cache=new Map();
- let race='saiyan',raf=0;
+ let race='saiyan',raf=0,until=0;
  canvas.width=1520;canvas.height=560;
  const image=path=>{
   let img=cache.get(path);
@@ -114,7 +114,11 @@ export function createTowerScene(canvas,{walkSprite,format}){
   for(const foe of [...view.foes].reverse()){
    const sheet=image('animacje/'+foe.art);
    if(sheet)cell(sheet,8,foe.frame,512,384,foe.x,FEET,128,176);
-   else{const still=image('przeciwnicy/'+foe.art);if(still)ctx.drawImage(still,foe.x-96,FEET-146,192,160);}
+   else{
+    const still=image('przeciwnicy/'+foe.art);if(still)ctx.drawImage(still,foe.x-96,FEET-146,192,160);
+    // Zapowiedź ciosu jest w klatkach arkusza; bez niego zostaje sam znak.
+    if(foe.warn){ctx.font='bold 34px Georgia,serif';ctx.textAlign='center';ctx.fillStyle='#ffce4a';ctx.fillText('!',foe.x,FEET-130);}
+   }
   }
   const sheet=image('animacje/gracz-'+race),walk=walkSprite();
   if(view.hero.walk===null&&sheet)cell(sheet,8,view.hero.frame,320,256,view.hero.x,FEET,80,112);
@@ -127,19 +131,22 @@ export function createTowerScene(canvas,{walkSprite,format}){
   for(const n of view.numbers)text('-'+format(n.text),n.x,n.y,n.hero?'#ff8a7a':'#fff1b8',18);
   if(view.charge)text('Ładowanie '+(view.charge.ms/1000).toFixed(1)+' s',view.hero.x,FEET-105,'#8fd8ff',15);
  }
+ // Pętla stoi, gdy okno jest ukryte albo po walce wybrzmiały ostatnie animacje.
  function animate(now){
-  // Okno walki bywa otwierane już po pierwszym stanie (np. po przeładowaniu), więc ukryte tylko czeka.
-  if(canvas.closest('#manualTower')?.hidden){raf=0;return;}
-  if(canvas.offsetParent)paint(now);
-  raf=requestAnimationFrame(animate);
+  if(!canvas.offsetParent||now>until){raf=0;return;}
+  paint(now);raf=requestAnimationFrame(animate);
  }
+ const wake=()=>{if(!raf&&canvas.offsetParent)raf=requestAnimationFrame(animate);};
+ // Okno bywa otwierane już po pierwszym stanie (np. po przeładowaniu): zmiana rozmiaru płótna budzi pętlę.
+ new ResizeObserver(wake).observe(canvas);
  return {
-  update(tower,hp,raceId){
+  update(tower,hp,raceId,running){
    race=RACES.includes(raceId)?raceId:'saiyan';
    const now=performance.now();animator.update(tower,hp,now);
+   until=running?Infinity:now+2000;
    // Arkusze piętra wczytują się od razu, a nie przy pierwszym rysowaniu.
    tower.foes.forEach((f,i)=>image('animacje/'+foeArt(f,i,tower.floor)));image('animacje/pocisk-ki');image('animacje/uderzenie-ki');
-   paint(now);if(!raf)raf=requestAnimationFrame(animate);
+   paint(now);wake();
   },
   reset(){animator.reset();}
  };
@@ -161,7 +168,10 @@ export function createTowerHud(root,{format,techniqueImage}){
    const target=tower.foes.find(f=>f.hp>0);
    q('name').textContent=name;q('floor').textContent=tower.floor+' / '+tower.floors;
    bar('hp',Math.max(0,hero.hp),hero.maxHp,'HP');bar('ki',hero.ki,hero.maxKi,'KI');
-   q('foe-name').textContent=target?.name??'Brama otwarta';q('foe-boss').hidden=!target?.boss;
+   q('foe-name').textContent=target?.name??'Brama otwarta';q('foe-name').title=q('foe-name').textContent;q('name').title=name;
+   // Czytnik ekranu słyszy zmianę celu, a nie każde trafienie.
+   const said=target?'Cel: '+target.name+(target.boss?', boss':''):'Brama otwarta';
+   if(q('target').textContent!==said)q('target').textContent=said;q('foe-boss').hidden=!target?.boss;
    bar('foe',target?.hp??0,target?.max??1,'HP');q('foe').parentElement.hidden=!target;
    root.querySelector('.tower-controls').hidden=!running;
    for(const button of root.querySelectorAll('[data-tower]')){
@@ -185,6 +195,7 @@ export function createTowerHud(root,{format,techniqueImage}){
     button.querySelector('.tk-seconds').textContent=tile.seconds?tile.seconds+' s':'';
     button.querySelector('.tk-name').textContent=label;button.querySelector('.tk-sub').textContent=sub;
     button.setAttribute('aria-label',[label,sub,tile.seconds?'odnowienie '+tile.seconds+' s':'',tile.state==='noki'?'brak KI':''].filter(Boolean).join(', '));
+    button.title=sub?label+' · '+sub:label;
     const holder=button.querySelector('[data-technique]');
     if(holder){
      const info=known.find(t=>t.id===technique),key=technique?technique+':'+(info?.level??1):'';

@@ -192,6 +192,6 @@ export function manualTowerView(s,at){
  return {tick:s.tick,floor:s.floor+1,floors:s.floors,position:s.position,heroMs:left(s.heroAt),dodgeMs:left(s.dodgeAt),dodging:left(s.dodgeUntil)>0,
   slots:s.slots?.map(slot=>({id:slot.id,name:slot.name,cost:slot.cost,readyMs:left(slot.readyAt)}))??null,
   charge:s.charge?{slot:s.charge.slot,ms:left(s.charge.at)}:null,
-  form:s.formOption?{id:s.formOption.id,name:s.formOption.name,cost:s.formOption.costKi,turns:s.form?.turns??0,readyMs:left(s.formAt)}:null,
+  form:s.formOption?{id:s.formOption.id,name:s.formOption.name,cost:Math.round(s.formOption.costKi*Math.pow(s.formOption.backlash??1,s.formUses)),turns:s.form?.turns??0,readyMs:left(s.formAt)}:null,
   foes:s.foes.map(({z,name,level,hp,max,dungeonCommander,strikeAt})=>({z,name,level,hp,max,boss:!!dungeonCommander,windupMs:strikeAt===null?null:left(strikeAt)}))};
 }

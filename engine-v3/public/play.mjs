@@ -3219,7 +3219,9 @@ function renderBattlePanel(w){
  // Łup: w trakcie walki zwijana sekcja „Zdobyte łupy”, po walce „Zdobyty łup” ze skrótami sprzedaży.
  $('worldToggleLoot').hidden=!running;$('battleLootTitle').hidden=running;$('battleLootNote').hidden=running;
  // Po walce main pokazuje tylko podsumowanie i łup (bez pasków bohatera, przeciwników i przebiegu).
- $('battleHero').hidden=!running||!!b.manualTower;$('battleEnemies').hidden=!running||!!b.manualTower;$('worldBattleLog').hidden=!running||!!b.manualTower;
+ $('battleHero').hidden=!running;
+ // Ręczna Wieża ma HP i KI w swoim panelu; z karty bohatera zostają tylko sloty statusów.
+ $('battleHero').classList.toggle('slots-only',!!b.manualTower);$('battleEnemies').hidden=!running||!!b.manualTower;$('worldBattleLog').hidden=!running||!!b.manualTower;
  $('battleLootSection').classList.toggle('world-loot-compact',running);
  $('worldBattleLog').hidden=!!b.manualTower||b.status!=='running';
  const log=$('worldBattleLogRows');
@@ -4525,7 +4527,7 @@ $('dailyRefresh').onclick=()=>void refreshDaily();
 
 const manualBits={walk:1,attack:2,dodge:4,s0:8,s1:16,s2:32,s3:64,form:128},manualKeys={w:'walk',arrowup:'walk',j:'attack',k:'dodge',' ':'dodge',1:'s0',2:'s1',3:'s2',4:'s3',5:'form'};
 // Wybór technik przed walką; po pierwszym kroku trzyma go serwer.
-let manualLoadout=null,manualSetupBattle=null;
+let manualLoadout=null,manualSetupBattle=null,manualFetchAt=0;
 const manualHeld=new Map(),manualPending=new Map();
 function resetManualControls(){manualHeld.clear();manualPending.clear();}
 async function fillManualSetup(battleId){
@@ -4554,13 +4556,17 @@ let manualKnown=[];
 function renderManualTower(battle,running){
  const tower=battle.manualTower;
  if(manualSetupBattle!==battle.id){
-  manualSetupBattle=battle.id;manualLoadout=null;manualKnown=[];towerScene.reset();towerHud.reset();resetManualControls();
+  manualSetupBattle=battle.id;manualLoadout=null;manualKnown=[];towerScene.reset();towerHud.reset();resetManualControls();manualFetchAt=0;
   // Start dopiero z wczytanymi technikami; po błędzie następne odświeżenie próbuje jeszcze raz.
   $('manualTowerStart').disabled=true;
-  if(running)void fillManualSetup(battle.id).catch(error=>{manualSetupBattle=null;$('gameStatus').textContent='Wysoka Wieża: '+error.message;});
+ }
+ // Po błędzie ponawiamy samo pobranie (bez czyszczenia sterowania w trakcie walki), nie częściej niż co 5 s.
+ if(running&&performance.now()>=manualFetchAt){
+  manualFetchAt=Infinity;
+  void fillManualSetup(battle.id).catch(error=>{if(manualSetupBattle===battle.id)manualFetchAt=performance.now()+5000;$('gameStatus').textContent='Wysoka Wieża: '+error.message;});
  }
  $('manualTowerSetup').hidden=!running||!!tower.slots||!!manualLoadout;
- towerScene.update(tower,battle.hero.hp,view?.profile?.race_id);
+ towerScene.update(tower,battle.hero.hp,view?.profile?.race_id,running);
  towerHud.update({tower,hero:battle.hero,name:view?.profile?.name??'Postać',running,known:manualKnown});
 }
 
