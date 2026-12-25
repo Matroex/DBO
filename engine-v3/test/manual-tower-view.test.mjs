@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync} from 'node:fs';
-import {createTowerAnimator,createTowerHud,tileState,foeArt,floorArt} from '../public/manual-tower-view.mjs';
+import {createTowerAnimator,createTowerScene,createTowerHud,tileState,foeArt,floorArt} from '../public/manual-tower-view.mjs';
+import {spriteDirection} from '../src/client/movement-input.mjs';
 
 const tower=(patch={},foe={})=>({floor:1,floors:5,position:0,heroMs:0,dodgeMs:0,charge:null,form:null,slots:[{readyMs:0}],
  foes:[{name:'Rycerz wieży',z:115,hp:100,max:100,boss:false,windupMs:null,...foe}],...patch});
@@ -84,4 +85,18 @@ test('[52d] panel pokazuje sloty, odnowienie, brak KI, cel i po walce chowa przy
  assert.equal(dom.controls.hidden,true);
  assert.equal(dom.q('foe').parentElement.hidden,true);
  assert.deepEqual(drawn,['kame','ssj'],'ikona nie jest budowana przy każdym stanie');
+});
+
+test('[52] przy „Naprzód” postać idzie przodem: wiersz arkusza chodu „w prawo”',t=>{
+ const drawn=[],walk={complete:true,naturalWidth:320};
+ const ctx=new Proxy({drawImage:(...args)=>drawn.push(args)},{get:(o,k)=>o[k]??(()=>{}),set:()=>true});
+ const saved={Image:globalThis.Image,ResizeObserver:globalThis.ResizeObserver};
+ globalThis.Image=class{};globalThis.ResizeObserver=class{observe(){}};
+ t.after(()=>Object.assign(globalThis,saved));
+ const scene=createTowerScene({getContext:()=>ctx,offsetParent:null},{walkSprite:()=>walk,format:String});
+ scene.update(tower(),500,'majin',true);
+ scene.update(tower({position:10}),500,'majin',true);
+ const right=spriteDirection({mapId:1,x:0,y:0},{mapId:1,x:1,y:0});
+ assert.equal(drawn.length,2);
+ for(const args of drawn)assert.equal(args[2],right*96);
 });

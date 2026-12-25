@@ -9,6 +9,8 @@ export const foeArt=(foe,i,floor)=>foe.boss?BOSSES[(floor-1)%5]:GUARDS[foe.name]
 // Widok boczny: postać idzie w prawo, próg bramy na tłach wypada przy x≈669.
 export const heroX=position=>80+position,foeX=z=>120+z;
 const FEET=245,TELEGRAPH=800,FLIGHT=200;
+// Arkusz chodu z mapy ma wiersze: przód, tył, w lewo, w prawo (jak spriteDirection).
+const WALK_RIGHT=3*96;
 // [pierwsza klatka, liczba, ms na klatkę] według LISTA.md [52e].
 const HERO={punch:[0,8,50],ki:[8,16,50],release:[20,4,50],dodge:[24,9,50],hit:[33,7,50]};
 const FOE={stance:[0,4,150],march:[4,4,100],attack:[24,8,50],hit:[32,4,75],death:[36,12,50]};
@@ -122,7 +124,7 @@ export function createTowerScene(canvas,{walkSprite,format}){
   }
   const sheet=image('animacje/gracz-'+race),walk=walkSprite();
   if(view.hero.walk===null&&sheet)cell(sheet,8,view.hero.frame,320,256,view.hero.x,FEET,80,112);
-  else if(walk.complete&&walk.naturalWidth)ctx.drawImage(walk,(view.hero.walk??0)*80,192,80,96,view.hero.x-40,FEET-93,80,96);
+  else if(walk.complete&&walk.naturalWidth)ctx.drawImage(walk,(view.hero.walk??0)*80,WALK_RIGHT,80,96,view.hero.x-40,FEET-93,80,96);
   const shot=image('animacje/pocisk-ki'),blast=image('animacje/uderzenie-ki');
   if(shot)for(const s of view.shots)cell(shot,4,s.frame,224,176,s.x,s.y,75,44);
   if(blast)for(const s of view.impacts)cell(blast,4,s.frame,256,256,s.x,s.y,64,64);
