@@ -59,6 +59,8 @@ jobs:
       - run: node --test test/card-decks-db.integration.mjs
 
       - run: node --test test/card-play-db.integration.mjs
+      # Publikuje katalog kart, więc po testach kart i w osobnym kroku.
+      - run: node --test test/card-box-db.integration.mjs
       # Publishes content mid-test and shares the boss field, so it cannot run next to other files.
       - run: node --test test/group-boss-db.integration.mjs
       # [43a] Osobno: dokłada do opublikowanej treści formy testowe (i je usuwa).

@@ -7,6 +7,7 @@ import {bagOccupancy} from '../client/inventory-view.mjs';
 import {publishedRevisionId,revisionItems} from '../content/content-cache.mjs';
 import {itemDefinitionView,itemTooltipView,loadItemViewRules} from '../inventory/item-view.mjs';
 import {orbView} from '../inventory/ki-orb.mjs';
+import {publishedCardRules} from '../content/card-rules.mjs';
 import {boxItemId} from './character-box-id.mjs';
 import {staffTitles} from './staff-titles.mjs';
 
@@ -23,7 +24,9 @@ const blockers=[
  ["SELECT 1 FROM active_world_battles WHERE character_id=$1 AND status='running'",'Zakończ walkę.'],
  ['SELECT 1 FROM tournament_entrants e JOIN tournaments t ON t.id=e.tournament_id WHERE e.character_id=$1 AND t.finished_at IS NULL','Poczekaj na koniec turnieju, na który postać jest zapisana.'],
  ['SELECT 1 FROM character_mail WHERE recipient_id=$1 AND attachment IS NOT NULL AND claimed_at IS NULL AND expires_at>now()','Odbierz załączniki z poczty.'],
- ['SELECT 1 FROM dragon_balls WHERE holder_id=$1','Postać ma Smocze Kule — wypowiedz życzenie albo poczekaj, aż ktoś je odbierze.']
+ ['SELECT 1 FROM dragon_balls WHERE holder_id=$1','Postać ma Smocze Kule — wypowiedz życzenie albo poczekaj, aż ktoś je odbierze.'],
+ ["SELECT 1 FROM card_games WHERE status='active' AND (a_id=$1 OR b_id=$1)",'Dokończ albo poddaj grę w karty.'],
+ ['SELECT 1 FROM card_queue WHERE character_id=$1','Przestań szukać przeciwnika w grze w karty.']
 ];
 export async function packBlockers(c,characterId){
  const found=[];
@@ -55,6 +58,7 @@ export async function packCharacter(c,{accountId,characterId,itemId,targetId,nam
   if((await packBlockers(c,targetId)).length)throw Error('box_blocked');
   const token=randomUUID();
   await c.query('DELETE FROM guild_invites WHERE character_id=$1',[targetId]);
+  await c.query('DELETE FROM card_invites WHERE from_id=$1 OR to_id=$1',[targetId]);
   // Kupujący nie dostaje korespondencji ani znajomych sprzedającego. Nieodebranego załącznika nie kasujemy nigdy.
   await c.query("DELETE FROM character_mail WHERE recipient_id=$1::uuid AND (attachment IS NULL OR claimed_at IS NOT NULL) OR action->>'type'='friend_invite' AND action->>'fromId'=$1::uuid::text",[targetId]);
   // Wysłane zostają u adresatów, ale bez powiązania, żeby nowy właściciel nie zobaczył ich w wątku.
@@ -114,6 +118,9 @@ async function summary(c,token,viewRules,revisionId){
  const {rows:wallets}=await c.query('SELECT currency_id,balance::text FROM wallets WHERE character_id=$1',[id]);
  const {rows:items}=await c.query('SELECT '+itemColumns+' FROM inventory_items WHERE character_id=$1',[id]);
  const {rows:[titles]}=await c.query('SELECT count(*)::int AS n FROM character_titles WHERE character_id=$1',[id]);
+ // Różne karty z katalogu; przy wyłączonym systemie kart dymek o nich milczy.
+ const rules=await publishedCardRules(c);
+ const cards=rules?.enabled&&{total:rules.cards.length,owned:(await c.query('SELECT count(*)::int AS n FROM character_cards WHERE character_id=$1 AND card_id=ANY($2::text[])',[id,rules.cards.map(card=>card.id)])).rows[0].n};
  const definitions=await revisionItems(c,revisionId);
  const worn=items.filter(i=>i.equipment_slot!==null).map(({attributes,...item})=>{
   const d=definitions.get(item.definition_id)??{},row={...item,attributes,quantity:String(item.quantity),definition:itemDefinitionView(d,{name:d.name??item.definition_id},{...item,attributes})};
@@ -124,7 +131,7 @@ async function summary(c,token,viewRules,revisionId){
  return {name:hero.name,race:hero.race,level:hero.level,stats:Object.fromEntries(stats.filter(s=>s.stat_id!=='divineKi'||Number(s.value)).map(s=>[s.stat_id,s.value])),
   wallets:Object.fromEntries(wallets.map(w=>[w.currency_id,w.balance])),
   worn,bagCells:bagOccupancy(await loadBagRows(c,id),defaultBagCapacity).used.size,bagCapacity:defaultBagCapacity,
-  orbLevel:orbs.length?Math.max(...orbs):null,titles:titles.n};
+  orbLevel:orbs.length?Math.max(...orbs):null,titles:titles.n,...cards&&{cards}};
 }
 const packedImage='assets/items/skrzynia-postaci-zapakowana.png';
 // Dokleja opis postaci (i ikonę „zapakowana”) do zapakowanych skrzyń w dowolnej liście przedmiotów (plecak, targ, magazyn).

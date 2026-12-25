@@ -38,7 +38,11 @@ async function playableDeck(c,rules,characterId,deckId){
 }
 const activeGame=async(c,characterId)=>(await c.query("SELECT id FROM card_games WHERE status='active' AND (a_id=$1 OR b_id=$1)",[characterId])).rows[0];
 const nextAt=(state,seen)=>new Date(Math.min(deadline(state),Math.min(...seen.map(d=>d.getTime()))+absenceMs));
-const lockCharacters=(c,ids)=>c.query('SELECT id FROM characters WHERE id=ANY($1::uuid[]) AND deleted_at IS NULL ORDER BY id FOR NO KEY UPDATE',[ids]);
+// Liczba wierszy musi się zgadzać: postać spakowana do skrzyni albo usunięta w trakcie czekania na blokadę nie gra.
+async function lockCharacters(c,ids,gone='not_found'){
+ const {rowCount}=await c.query('SELECT id FROM characters WHERE id=ANY($1::uuid[]) AND deleted_at IS NULL ORDER BY id FOR NO KEY UPDATE',[ids]);
+ if(rowCount!==ids.length)throw Error(gone);
+}
 
 // Obie postacie muszą być zablokowane przez wywołującego, żeby nie weszły w dwie partie naraz.
 async function startGame(c,rules,players,ranked,now){
@@ -156,11 +160,14 @@ const actions={
  },
  async leaveQueue(c,{me}){await c.query('DELETE FROM card_queue WHERE character_id=$1',[me.id]);},
  async invite(c,{rules,me,input,now}){
-  await lockCharacters(c,[me.id]);
-  if(await activeGame(c,me.id))throw Error('already_playing');
-  const deck=await playableDeck(c,rules,me.id,input.deckId);
+  // Jak w queue: zaproszenie też blokuje dwie postacie, bez tego zakleszcza się z parowaniem.
+  await matchLock(c);
   const {rows:[target]}=await c.query('SELECT id FROM characters WHERE lower(name)=lower($1) AND deleted_at IS NULL',[input.name]);
   if(!target||target.id===me.id)throw Error('player_not_found');
+  // Adresat też zablokowany: inaczej zaproszenie mogłoby powstać po pakowaniu, które je właśnie usunęło.
+  await lockCharacters(c,[me.id,target.id],'player_not_found');
+  if(await activeGame(c,me.id))throw Error('already_playing');
+  const deck=await playableDeck(c,rules,me.id,input.deckId);
   await c.query('DELETE FROM card_queue WHERE character_id=$1',[me.id]);
   await c.query(`INSERT INTO card_invites(from_id,id,to_id,deck,created_at) VALUES($1,$2,$3,$4::jsonb,$5)
    ON CONFLICT(from_id) DO UPDATE SET id=EXCLUDED.id,to_id=EXCLUDED.to_id,deck=EXCLUDED.deck,created_at=EXCLUDED.created_at`,[me.id,randomUUID(),target.id,JSON.stringify(deck),now]);
@@ -169,9 +176,14 @@ const actions={
  async decline(c,{me,input}){await c.query('DELETE FROM card_invites WHERE id=$1 AND to_id=$2',[input.inviteId,me.id]);},
  async accept(c,{rules,me,input,now}){
   await matchLock(c);
-  const {rows:[invite]}=await c.query('SELECT i.from_id,i.deck,ch.name FROM card_invites i JOIN characters ch ON ch.id=i.from_id WHERE i.id=$1 AND i.to_id=$2 AND i.created_at>$3 AND ch.deleted_at IS NULL FOR UPDATE OF i',[input.inviteId,me.id,new Date(now.getTime()-inviteMs)]);
-  if(!invite)throw Error('invite_gone');
-  await lockCharacters(c,[me.id,invite.from_id]);
+  const find=async(lock='')=>{
+   const {rows:[row]}=await c.query('SELECT i.from_id,i.deck,ch.name FROM card_invites i JOIN characters ch ON ch.id=i.from_id WHERE i.id=$1 AND i.to_id=$2 AND i.created_at>$3 AND ch.deleted_at IS NULL'+lock,[input.inviteId,me.id,new Date(now.getTime()-inviteMs)]);
+   if(!row)throw Error('invite_gone');
+   return row;
+  };
+  // Postacie przed zaproszeniem, w tej kolejności blokuje też pakowanie (inaczej zakleszczenie).
+  await lockCharacters(c,[me.id,(await find()).from_id],'invite_gone');
+  const invite=await find(' FOR UPDATE OF i');
   const deck=await playableDeck(c,rules,me.id,input.deckId);
   await startGame(c,rules,[{id:invite.from_id,name:invite.name,deck:invite.deck},{...me,deck}],false,now);
  },
