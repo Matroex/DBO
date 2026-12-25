@@ -126,12 +126,13 @@ async function summary(c,token,viewRules,revisionId){
   worn,bagCells:bagOccupancy(await loadBagRows(c,id),defaultBagCapacity).used.size,bagCapacity:defaultBagCapacity,
   orbLevel:orbs.length?Math.max(...orbs):null,titles:titles.n};
 }
-// Dokleja opis postaci do zapakowanych skrzyń w dowolnej liście przedmiotów (plecak, targ, magazyn).
+const packedImage='assets/items/skrzynia-postaci-zapakowana.png';
+// Dokleja opis postaci (i ikonę „zapakowana”) do zapakowanych skrzyń w dowolnej liście przedmiotów (plecak, targ, magazyn).
 export async function describeBoxes(c,rows,revisionId){
  const boxes=rows.filter(r=>r.definition_id===boxItemId&&r.attributes?.characterBox);
  if(!boxes.length)return rows;
  revisionId??=await publishedRevisionId(c);
  const viewRules=await loadItemViewRules(c,revisionId);
- for(const row of boxes){const box=await summary(c,row.attributes.characterBox,viewRules,revisionId);if(box)row.box=box;}
+ for(const row of boxes){const box=await summary(c,row.attributes.characterBox,viewRules,revisionId);if(!box)continue;row.box=box;if(row.definition)row.definition={...row.definition,image:packedImage};}
  return rows;
 }

@@ -41,6 +41,8 @@ test('character box: pack, block, market sale, open, limit and parallel requests
   const boxes=async id=>(await ok(id===shopper?buyer:seller,id)).items.filter(i=>i.definition_id==='skrzynia-postaci');
   let [box]=await boxes(user);
   assert.equal(box.quantity,'2');assert.equal(box.attributes.dragonBound,undefined);assert.equal(box.definition.usable,true);
+  const icon=state=>'assets/items/skrzynia-postaci-'+state+'.png';
+  assert.equal(box.definition.image,icon('pusta'));
   await fails('item_bound',seller,user,{action:'destroy',itemId:box.id});
 
   // Lista bez używającej postaci; blokady.
@@ -93,6 +95,7 @@ test('character box: pack, block, market sale, open, limit and parallel requests
   assert.equal(all.length,2);
   box=all.find(i=>i.box);const empty=all.find(i=>!i.box);
   assert.equal(box.box.name,'Pakowany');assert.equal(box.box.wallets.gold,'77');assert.equal(box.box.bagCells,2);
+  assert.equal(box.definition.image,icon('zapakowana'));assert.equal(empty.definition.image,icon('pusta'));
   await fails('box_full',seller,user,pack(second,'Drugi',box.id));
   await fails('box_empty',seller,user,{action:'boxOpen',itemId:empty.id,operationId:randomUUID()});
 
@@ -102,7 +105,8 @@ test('character box: pack, block, market sale, open, limit and parallel requests
   // Targ: skrzynia przechodzi do kupca razem z opisem.
   const listed=await changeMarket(pool,seller,user,{action:'list',itemId:box.id,quantity:1,price:100,operationId:randomUUID()});
   await assert.rejects(characters.remove(seller,user,'Uzytkownik'),/holds_character_box/);
-  assert.equal((await marketView(pool,buyer,shopper)).offers.find(o=>o.id===listed.offerId).box.name,'Pakowany');
+  const shownOffer=(await marketView(pool,buyer,shopper)).offers.find(o=>o.id===listed.offerId);
+  assert.equal(shownOffer.box.name,'Pakowany');assert.equal(shownOffer.definition.image,icon('zapakowana'));
   await changeMarket(pool,buyer,shopper,{action:'buy',offerId:listed.offerId,operationId:randomUUID()});
   const [bought]=await boxes(shopper);
 
