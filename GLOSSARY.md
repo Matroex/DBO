@@ -195,7 +195,7 @@ Karty odłożone do płacenia za zagrania, najwyżej jedna z ręki na turę. Za 
 Raz na partię, przed pierwszą turą, obaj gracze naraz odkładają od 0 do 5 kart z ręki i dobierają tyle samo; odłożone wracają do talii dopiero potem. Po 30 sekundach ręka zostaje.
 
 **Partia rankingowa**:
-Gra z losowym przeciwnikiem z kolejki, za punkty (wygrana +3, przegrana −1).
+Gra z losowym przeciwnikiem z kolejki, za punkty (przegrana i remis −1; wygrana +3, a gdy zwycięzca miał przed partią o 51–100 punktów więcej niż przeciwnik +1, o ponad 100 więcej 0, osobno w rankingu tygodnia i miesiąca).
 
 **Partia towarzyska**:
 Gra z zaproszenia, bez punktów.
