@@ -36,3 +36,10 @@ export const kiQualities=['dormant','common','uncommon','rare','epic','legendary
 export function kiImage(image,quality){
  return image?.replace(/-(dormant|common|uncommon|rare|epic|legendary|mythic)\.webp$/, '-'+(kiQualities.includes(quality)?quality:'dormant')+'.webp');
 }
+// Adres grafiki przedmiotu w grze; null dla ścieżki spoza dozwolonych katalogów.
+export function artSource(path){
+ if(typeof path!=='string'||!/^assets\/(?:items\/[A-Za-z0-9_.-]+\.(?:png|webp|jpe?g|gif)|custom\/[a-f0-9]{64}\.png)$/i.test(path))return null;
+ // Podmienione grafiki (Magiczna Chmurka, mityczne PvP) są w pamięci podręcznej pod adresem bez wersji.
+ const version=path==='assets/items/magiczna-chmurka.png'||path.startsWith('assets/items/pvp-myth-')?'?v=2':'';
+ return '/engine-art/'+path.slice(7)+version;
+}

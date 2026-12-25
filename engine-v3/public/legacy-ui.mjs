@@ -1,7 +1,8 @@
 import {allowedItemRaces} from './item-categories.mjs';
 import {baseBonusLines,isCurved} from './bonus-labels.mjs';
 import {displayNumber} from './display-number.mjs';
-import {kiImage,itemCategoryLabels} from './item-categories.mjs';
+import {kiImage,itemCategoryLabels,artSource} from './item-categories.mjs';
+export {artSource};
 // Wspólne elementy interfejsu przedmiotów z gałęzi main (js/app.js): dymek przedmiotu,
 // menu kontekstowe, grafika z ramką jakości i efektami od +6 i opisy bonusów planów, czipów oraz znaków.
 // Dane liczy serwer Engine v3 (inventory item.view); ten moduł jedynie je wyświetla.
@@ -92,12 +93,6 @@ const SIGN_LABELS={allStats:'+{v} do wszystkich statystyk',attackRange:'+{v}–{
  techniqueDamageBonusPct:'+{v}% obrażeń technik',pvpAttack:'+{v} do wartości ataku PvP',defense:'+{v} do obrony',
  trainingBaseBonusPercent:'+{v}% bazowej wartości treningu',upgradeChancePct:'+{v}% szansy na ulepszenie przedmiotu',spiritualPointChancePct:'+{v}% szansy na punkt rozwoju duchowego'};
 
-export function artSource(path){
- if(typeof path!=='string'||!/^assets\/(?:items\/[A-Za-z0-9_.-]+\.(?:png|webp|jpe?g|gif)|custom\/[a-f0-9]{64}\.png)$/i.test(path))return null;
- // Poprzednia miniatura Magicznej Chmurki jest w pamięci podręcznej pod adresem bez wersji.
- const version=path==='assets/items/magiczna-chmurka.png'?'?v=2':'';
- return '/engine-art/'+path.slice(7)+version;
-}
 // Wyjątki spoza slotów sprzętu obecne w katalogu kowala.
 const smithExtras=new Set(['george','george-plus','high-tower-chest']);
 const gearSlots=new Set(['bron','zbroja','opaska','pas','rekawice','kolczyki','pierscien','naszyjnik','buty']);
@@ -408,7 +403,7 @@ if(globalThis.customElements&&!customElements.get('dbi-sparks')){
    const canvas=document.createElement('canvas');
    this.image=this.parentElement.querySelector('img');
    this.cacheable=Boolean(this.closest('#items,#equippedItems')&&
-    this.image?.matches('img[src$=".png"]:not(.dbi-white-boots-art,.dbi-white-kimono-art)'));
+    this.image?.matches('img[src*=".png"]:not(.dbi-white-boots-art,.dbi-white-kimono-art)'));
    this.ctx=canvas.getContext('2d',{willReadFrequently:this.cacheable});
    if(!this.ctx)return;
    this.replaceChildren(canvas);

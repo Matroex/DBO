@@ -2,7 +2,7 @@ import {displayNumber} from './display-number.mjs';
 import {bagPage,bagOccupancy,fitsBag,isTallItem} from '/inventory-view.mjs';
 import {confirmClick} from '/confirm-click.mjs';
 import {WISH_ID,createWishWindow,statDefs} from '/wish.mjs';
-import {bindTooltip,hideItemPopups,positionPopup,setDragging,itemArtMarkup} from '/legacy-ui.mjs';
+import {bindTooltip,hideItemPopups,positionPopup,setDragging,itemArtMarkup,artSource} from '/legacy-ui.mjs';
 // Dymki przedmiotów jak w main: plecak, kapsuła i wynik; poziom postaci pochodzi z rodzica.
 let characterLevel=1;
 const tooltipCtx=()=>({level:characterLevel});
@@ -80,11 +80,7 @@ async function request(path, method = 'GET', data) {
   return payload;
 }
 
-function artPath(path){
-  if(typeof path!=='string'||!/^assets\/(?:items\/[A-Za-z0-9_.-]+\.(?:png|webp|jpe?g|gif)|custom\/[a-f0-9]{64}\.png)$/i.test(path))return null;
-  return '/engine-art/'+path.slice(7);
-}
-const itemArt = path => { const src=artPath(path); return src?`<img class="dbi-item-image" src="${esc(src)}" alt="" draggable="false">`:''; };
+const itemArt = path => { const src=artSource(path); return src?`<img class="dbi-item-image" src="${esc(src)}" alt="" draggable="false">`:''; };
 const qualityIndex = id => Math.max(0, qualityOrder.indexOf(id));
 
 function statRows(current,next,rowClass){

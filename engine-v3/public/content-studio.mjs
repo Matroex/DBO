@@ -720,7 +720,7 @@ el('itemSave').onclick=()=>void run(async()=>{
 
 function itemArtUrl(path){
  if(typeof path!=='string'||!/^assets\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.(png|webp|jpe?g|gif)$/i.test(path))return null;
- return '/world-editor-art/'+path.slice(7).split('/').map(encodeURIComponent).join('/');
+ return '/world-editor-art/'+path.slice(7).split('/').map(encodeURIComponent).join('/')+(path.startsWith('assets/items/pvp-myth-')?'?v=2':'');
 }
 function itemThumb(id){const img=picture(itemArtUrl([...itemRows(),...particleRows()].find(d=>d.id===id)?.data.image),'📦');img.classList.add('thumb');return img;}
 function renderSelectedArt(){

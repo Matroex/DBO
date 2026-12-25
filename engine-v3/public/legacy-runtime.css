@@ -535,7 +535,7 @@ i.material-plus{
  text-shadow:1px 0 #111,-1px 0 #111,0 1px #111,0 -1px #111;
 }
 
-.eq-right .inv-grid>.inv-cell.inv-tall.has-item:has(img[src*="/items/pvp-"][src$="-zbroja.png"]){padding:0}
+.eq-right .inv-grid>.inv-cell.inv-tall.has-item:has(img[src*="/items/pvp-"][src*="-zbroja.png"]){padding:0}
 .dbi-upgrade-mat-tile:has(>.material-plus){position:relative}
 
 /* Ramka jest nieruchoma. Nakładki nie przechwytują kliknięć ani przeciągania. */
@@ -616,7 +616,7 @@ i.dbi-rim{
 }
 .dbi-enhance-glow.dbi-cached{contain:paint;will-change:transform}
 
-.rim-5{--rim:url('/engine-art/ui/filigran-5.png')}
+.rim-5{--rim:url('/engine-art/ui/filigran-5.png');--tall-rim:url('/engine-art/ui/filigran-5-tall.png')}
 .rim-6{--rim:url('/engine-art/ui/filigran-0.png');filter:grayscale(1);opacity:.55}
 .item-tooltip .quality-text-5{color:#f8bcff;text-shadow:0 0 5px #9045c4}
 .item-tooltip .quality-text-6{color:#a1adbd}
