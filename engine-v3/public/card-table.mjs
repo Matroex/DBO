@@ -41,14 +41,18 @@ export function initCardTable({root,api,characterId,enabled,open}){
  battle.oncancel=event=>{event.preventDefault();minimize();};
  // Dotknięcie poza ręką chowa ją z powrotem.
  battle.onpointerdown=event=>{if((opened||raised!==null)&&!event.target?.closest?.('.card-hand')){opened=false;raise(null);}};
+ // Przewijamy raz, gdy w otwartym oknie pojawia się ręka; potem przewija gracz.
+ let aligned=false;
  function syncBattle(){
   const on=!!data?.game&&watching()&&minimized!==data.game.id;
-  if(on&&!battle.open){
-   battle.showModal();
-   // Niski ekran: stół się przewija, więc zaczynamy z własną maną nad ręką.
-   const board=battle.querySelector('.card-board'),row=battle.querySelector('.card-hand');
-   if(board&&row)battle.scrollTop+=Math.max(0,board.getBoundingClientRect().bottom-row.getBoundingClientRect().y);
+  if(on&&!battle.open)battle.showModal();
+  // Niski ekran: stół się przewija, więc zaczynamy z własną maną nad ręką (ręki nie ma w wymianie kart).
+  const row=on?battle.querySelector('.card-hand'):null;
+  if(row&&!aligned){
+   const board=battle.querySelector('.card-board');
+   if(board)battle.scrollTop+=Math.max(0,board.getBoundingClientRect().bottom-row.getBoundingClientRect().y);
   }
+  aligned=!!row;
   if(!on&&battle.open)battle.close();
   if(!on&&graves.open)graves.close();
  }
@@ -260,7 +264,8 @@ export function initCardTable({root,api,characterId,enabled,open}){
  function dropAction(kind,u,game,hit){
   // Przez czas przeciągania mógł przyjść nowy stan; ruch i tak sprawdza serwer.
   // Stos zaznaczonej many wystaje nad swój rząd: upuszczenie na niego nic nie robi, bo pójścia do many nie da się cofnąć.
-  if(hit?.closest('.card-stack'))return null;
+  // Guzik akcji leży na własnym polu, a upuszczenie na niego nie jest zagraniem.
+  if(hit?.closest('.card-stack')||hit?.closest('.card-action'))return null;
   const zone=hit?.closest('[data-zone]')?.dataset.zone,onto=Number(hit?.closest('[data-u]')?.dataset.u);
   if(kind==='attack'){
    const targets=game.moves.attack.find(m=>m.u===u)?.targets??[];

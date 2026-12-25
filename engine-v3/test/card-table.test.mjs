@@ -11,7 +11,7 @@ const stubs={
 registerHooks({resolve:(specifier,context,next)=>specifier in stubs?{url:'data:text/javascript,'+encodeURIComponent(stubs[specifier]),shortCircuit:true}:next(specifier,context)});
 
 class Fake{
- constructor(){this.className='';this.children=[];this.dataset={};this.style={};this.hidden=false;this.scrollLeft=0;this.toggled={};this.classList={add(){},remove(){},toggle:(name,on)=>{this.toggled[name]=on;}};}
+ constructor(){this.className='';this.children=[];this.dataset={};this.style={};this.hidden=false;this.scrollLeft=0;this.scrollTop=0;this.toggled={};this.classList={add(){},remove(){},toggle:(name,on)=>{this.toggled[name]=on;}};}
  append(...nodes){this.children.push(...nodes);}
  replaceChildren(...nodes){this.children=nodes;}
  setAttribute(name,value){if(name==='aria-label')this.ariaLabel=value;}
@@ -19,7 +19,7 @@ class Fake{
  close(){this.open=false;}
  remove(){this.removed=true;}
  cloneNode(){return new Fake();}
- getBoundingClientRect(){return {x:0,y:0,width:60,height:80};}
+ getBoundingClientRect(){return {x:0,y:0,width:60,height:80,bottom:80};}
  all(){return this.children.filter(c=>c instanceof Fake).flatMap(c=>[c,...c.all()]);}
  querySelector(selector){return selector.startsWith('.')?this.all().find(n=>n.className.split(' ').includes(selector.slice(1)))??null:null;}
  querySelectorAll(selector){return selector.startsWith('.')?this.all().filter(n=>n.className.split(' ').includes(selector.slice(1))):[];}
@@ -389,4 +389,24 @@ test('my mana lies upside down, the opponent mana faces me upright',async t=>{
  const table=await openTable(t);
  const turn=zone=>table.play.all().find(n=>n.dataset.zone===zone).dataset.turn;
  assert.deepEqual([turn('me:mana'),turn('opp:mana')],['180','0']);
+});
+
+test('a card dropped on the action button stays in hand',async t=>{
+ const table=await open(t,game=>{game.moves.play=[{u:1}];});
+ globalThis.document.elementFromPoint=()=>({closest:s=>s==='.card-action'?{}:s==='[data-zone]'?{dataset:{zone:'me:field'}}:null});
+ table.card(1).onpointerdown({button:0,pointerId:1,clientX:0,clientY:0});
+ table.emit('pointermove',{pointerId:1,clientY:-50});
+ table.emit('pointerup',{pointerId:1});
+ assert.deepEqual(table.sent,[]);
+});
+
+test('the table scrolls to my mana once the mulligan is over, and only once',async t=>{
+ let view=state(1);view.game.mulligan={done:false,opponentDone:false};
+ const table=await openTable(t,{cardGame:async()=>view});
+ const next=async version=>{view=state(version);t.mock.timers.tick(1500);await settle();};
+ assert.equal(table.battle().scrollTop,0);
+ await next(2);
+ assert.equal(table.battle().scrollTop,80);
+ await next(3);
+ assert.equal(table.battle().scrollTop,80);
 });

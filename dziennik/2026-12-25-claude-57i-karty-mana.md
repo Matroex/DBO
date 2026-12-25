@@ -24,6 +24,10 @@ Nauka: za zagranie z ręki płaci gracz (`mana` w ruchu `play`), serwer sprawdza
 - Leży lustrzanie do mojej: moja obrócona o 180°, przeciwnika dla mnie prosto (zapłacona na bok: 270° i 90°), „1” w lewym dolnym rogu. Animacje kładzenia i płacenia zgodnie z tym; `data-turn` na strefie many, test w `card-table.test.mjs`.
 - Zrzuty i GIF-y: `evidence/2026-12-25-57i-mana/v4/` (1400×800, 390×844).
 
+## Po re-review 168a260e
+- Stół przewija się do własnej many także po wymianie kart startowych (wcześniej tylko przy otwarciu okna). Karta upuszczona na okrągły guzik zostaje w ręce. Oba mają testy.
+- Nowa partia w Edge: 844×390 i 1366×657, mana po wymianie nad ręką. Na 844×390 przy 15 manie tarcze przeciwnika po przewinięciu są widoczne pod paskiem timera (nie są zasłonięte); chowają się dopiero po dalszym przewinięciu ręcznym. Zrzuty w `v5/`.
+
 ## Sprawdzone
 - `npm test`, `npm run test:db -- test/card-play-db.integration.mjs`.
 - Pierwsze review znalazło zabezpieczenia bez testu (czyszczenie zaznaczenia, `chosen=[]` przy nowej partii, `paying`). Dostały testy; po usunięciu każdego z nich i nowych z tej rundy test pada.
