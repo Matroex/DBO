@@ -20,6 +20,10 @@ Nauka: za zagranie z ręki płaci gracz (`mana` w ruchu `play`), serwer sprawdza
 - Przewinięcie przy 15 manie: 0 px (1920×1080), 14 (1280×800), 42 (1400×800), 59 (1366×657), 169 (390×844), 161 (844×390, z podglądem karty 458).
 - Ewolucja z efektu karty (`quickEvolve`) płaci się sama; właściciel to potwierdził.
 
+## Poprawka właściciela: mana przeciwnika
+- Leży lustrzanie do mojej: moja obrócona o 180°, przeciwnika dla mnie prosto (zapłacona na bok: 270° i 90°), „1” w lewym dolnym rogu. Animacje kładzenia i płacenia zgodnie z tym; `data-turn` na strefie many, test w `card-table.test.mjs`.
+- Zrzuty i GIF-y: `evidence/2026-12-25-57i-mana/v4/` (1400×800, 390×844).
+
 ## Sprawdzone
 - `npm test`, `npm run test:db -- test/card-play-db.integration.mjs`.
 - Pierwsze review znalazło zabezpieczenia bez testu (czyszczenie zaznaczenia, `chosen=[]` przy nowej partii, `paying`). Dostały testy; po usunięciu każdego z nich i nowych z tej rundy test pada.

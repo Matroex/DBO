@@ -354,6 +354,8 @@ export function initCardTable({root,api,characterId,enabled,open}){
   const cards=el('div','card-mana-cards',...stacks,...side.mana.filter(m=>!picks.includes(m)).map(card));
   const zone=el('div','card-zone card-mana',el('span','card-zone-name','Mana '+side.mana.filter(m=>!m.tapped).length+'/'+side.mana.length),cards);
   zone.dataset.zone=(own?'me':'opp')+':mana';
+  // Jak naprzeciwko przy stole: moja mana do góry nogami, przeciwnika dla mnie prosto.
+  zone.dataset.turn=own?'180':'0';
   return zone;
  }
  // Kafelek z ręki z aktualnym kosztem (po zniżkach).

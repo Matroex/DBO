@@ -384,3 +384,9 @@ test('the opponent mana cannot be chosen to pay with',async t=>{
  await playIt(t,table);
  assert.deepEqual(table.sent[0].move.mana,[]);
 });
+
+test('my mana lies upside down, the opponent mana faces me upright',async t=>{
+ const table=await openTable(t);
+ const turn=zone=>table.play.all().find(n=>n.dataset.zone===zone).dataset.turn;
+ assert.deepEqual([turn('me:mana'),turn('opp:mana')],['180','0']);
+});

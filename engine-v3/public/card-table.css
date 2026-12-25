@@ -36,6 +36,7 @@
 .card-mana .card-piece .dbo-card{rotate:180deg}
 .card-mana .card-piece.is-tapped{transform:none}.card-mana .card-piece.is-tapped .dbo-card{rotate:270deg;scale:.75}
 .card-mana .card-piece.is-selected{transform:none}
+.card-mana[data-turn="0"] .card-piece .dbo-card{rotate:none}.card-mana[data-turn="0"] .card-piece.is-tapped .dbo-card{rotate:90deg}.card-mana[data-turn="0"] .dbo-card .dbo-card-mana{left:2%}
 /* Stos ma w rzędzie wysokość jednej karty i rośnie w górę, żeby zaznaczanie nie przesuwało stołu. */
 .card-stack{display:flex;flex-direction:column;justify-content:flex-end;height:calc(var(--cm) * 4 / 3)}
 .card-mana .card-stack .card-piece{flex:none;width:var(--cm)}
