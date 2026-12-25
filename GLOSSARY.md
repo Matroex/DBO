@@ -176,7 +176,7 @@ Ozdobna wersja karty, bez przewagi w grze.
 Paczka 10 losowych kart.
 
 **Talia**:
-40 kart z albumu, najwyżej 4 kopie jednej karty, dowolne kolory. Niepełna albo z kartą, której brakuje w albumie, jest niegotowa do gry.
+Od 40 do 50 kart z albumu (darmowa talia startowa ma 40), najwyżej 4 kopie jednej karty, dowolne kolory. Niepełna albo z kartą, której brakuje w albumie, jest niegotowa do gry.
 
 **Tarcza**:
 Jedna z 5 zakrytych kart chroniących gracza. Złamana trafia na rękę; po złamaniu wszystkich następny udany atak na gracza wygrywa partię.

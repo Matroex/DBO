@@ -9,7 +9,7 @@ export const cardItemIds=[cardItemId,boosterId,holoBoosterId];
 export const rarities=['common','uncommon','rare','very_rare','super_rare'];
 export const cardColors=['yellow','blue','black','green','red'];
 export const boosterSize=10;
-export const deckSize=40,copyLimit=4,deckLimit=5;
+export const deckMin=40,deckMax=50,copyLimit=4,deckLimit=5;
 export const raceColors={saiyan:'yellow',ziemianin:'blue','demon-mrozu':'black',nameczanin:'green',majin:'red'};
 
 const record=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
@@ -61,10 +61,11 @@ export function rollCardDrop(rules,hiddenPct,random){
  if(!rules?.enabled||!rules.cards.length)return [];
  return rollLoot([{itemId:cardItemId,quantity:1,chancePct:rules.dropPct}],{gearPct:0,chipPct:0,spiritPct:0,doublePct:0,relativePct:hiddenPct},random);
 }
-// Talia nadaje się do gry: 40 kart z listy, najwyżej 4 kopie, wszystkie nadal w albumie (`owned`: id -> sztuki).
+// Talia nadaje się do gry: od 40 do 50 kart z listy, najwyżej 4 kopie, wszystkie nadal w albumie (`owned`: id -> sztuki).
 export function deckLegal(deck,owned){
  const entries=Object.entries(deck);
- return entries.reduce((sum,[,n])=>sum+n,0)===deckSize&&entries.every(([id,n])=>n>=1&&n<=copyLimit&&n<=(owned.get(id)??0));
+ const total=entries.reduce((sum,[,n])=>sum+n,0);
+ return total>=deckMin&&total<=deckMax&&entries.every(([id,n])=>n>=1&&n<=copyLimit&&n<=(owned.get(id)??0));
 }
 // Talia startowa: słabsze karty koloru (bez ewolucji, bo nie miałyby na co wejść), po jednej kopii w kółko.
 // Uncommon dochodzą tylko, gdy Common nie wystarczą. Zwraca null, gdy kart jest za mało.
@@ -72,10 +73,10 @@ export function starterDeck(rules,color){
  const pool=rarity=>rules.cards.filter(c=>c.color===color&&c.rarity===rarity&&!c.text.includes('EW:'))
   .sort((a,b)=>a.cost-b.cost||(a.power??0)-(b.power??0)||a.id.localeCompare(b.id));
  const cards=pool('common');
- if(cards.length*copyLimit<deckSize)cards.push(...pool('uncommon'));
- if(!color||cards.length*copyLimit<deckSize)return null;
+ if(cards.length*copyLimit<deckMin)cards.push(...pool('uncommon'));
+ if(!color||cards.length*copyLimit<deckMin)return null;
  const deck={};
- for(let i=0;i<deckSize;i++){const {id}=cards[i%cards.length];deck[id]=(deck[id]??0)+1;}
+ for(let i=0;i<deckMin;i++){const {id}=cards[i%cards.length];deck[id]=(deck[id]??0)+1;}
  return deck;
 }
 // `roll(n)` zwraca liczbę całkowitą z [0, n). Wagi mają do trzech miejsc po przecinku.

@@ -55,10 +55,13 @@ test('card images: only paths the game can show; re-import keeps an uploaded ill
  assert.deepEqual(keepImages([{id:'a',image:'old'},{id:'b',image:'old'}],[{id:'a'},{id:'b',image:'new'},{id:'c'}]),[{id:'a',image:'old'},{id:'b',image:'new'},{id:'c'}]);
 });
 
-test('deck limits: exactly 40, at most 4 copies, only cards still in the album',()=>{
+test('deck limits: from 40 to 50, at most 4 copies, only cards still in the album',()=>{
  const deck=Object.fromEntries(Array.from({length:10},(_,i)=>['c'+i,4])),owned=new Map(Object.keys(deck).map(id=>[id,4]));
  assert.ok(deckLegal(deck,owned));
  assert.ok(!deckLegal({...deck,c0:3},owned));
+ const big={...deck,c10:4,c11:4,c12:2},all=new Map(Object.keys({...big,c13:1}).map(id=>[id,4]));
+ assert.ok(deckLegal(big,all));
+ assert.ok(!deckLegal({...big,c13:1},all));
  assert.ok(!deckLegal({...deck,c0:5,c1:3},new Map([...owned,['c0',5]])));
  assert.ok(!deckLegal(deck,new Map([...owned,['c0',3]])));
 });
