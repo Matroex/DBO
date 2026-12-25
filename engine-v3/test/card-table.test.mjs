@@ -585,3 +585,16 @@ test('the table is polled every second only while a game is on',async t=>{
   });
  }
 });
+
+test('the round button picks its picture by what it says',async t=>{
+ const art=async change=>action(await open(t,change)).dataset.art;
+ assert.equal(await art(()=>{}),'przygaszony');
+ t.mock.timers.reset();
+ assert.equal(await art(game=>{game.moves.charge=[];}),'gotowy');
+ t.mock.timers.reset();
+ assert.equal(await art(game=>{game.myTurn=false;}),'przygaszony');
+ t.mock.timers.reset();
+ assert.equal(await art(game=>{game.myTurn=false;game.choice={kind:'block',title:'?',min:0,max:1,items:[]};}),'blok');
+ t.mock.timers.reset();
+ assert.equal(await art(game=>{game.myTurn=false;game.choice={kind:'use',title:'?',min:0,max:1,items:[{id:1,card:'k'}]};}),'uzycie');
+});

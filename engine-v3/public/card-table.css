@@ -1,7 +1,7 @@
 /* [57f] Stół i animacje. Wygląd samej karty (.dbo-card) należy do cards.css; tu tylko jej rozmiar na stole.
    Układ: mana przeciwnika, jego ręka i tarcze, dwa pola bitwy, moje tarcze, moja mana na całą szerokość; na telefonie w pionie każda strefa osobno.
    Rozmiary kart: --cf pole, --cm mana, --ch ręka, --cs tarcze i stosy; --big wyciągnięta z ręki, --peek widoczna część ręki.
-   Grafiki guzika [57k] spoza gita: assets/cards/guzik.webp (bez pliku zostaje gradient). */
+   Grafiki stołu i guzika [57k] spoza gita: assets/cards/stol-*.webp i guzik-*.webp (klasy has-table i has-guzik; bez nich stary wygląd). */
 .card-battle,.card-graves{--cf:clamp(58px,min(13dvh,8.5vw),130px);--cm:clamp(46px,min(9.5dvh,5.5vw),90px);--ch:clamp(84px,17dvh,150px);--cs:clamp(40px,min(7dvh,4vw),62px);--big:min(260px,58vw,62dvh);--peek:calc(var(--ch) * .55);box-sizing:border-box;padding:6px 10px;border:2px solid #b08c52;border-radius:12px;background:linear-gradient(180deg,#152c45,#091625);color:#eaf4ff;overflow:auto}
 .card-battle{width:min(1500px,98vw);max-width:98vw;height:100dvh;max-height:100dvh}
 .card-graves{width:min(900px,96vw);max-width:96vw;max-height:92dvh}
@@ -182,4 +182,52 @@
  .card-hand{--ch:96px;left:4px;right:128px}
  .card-hand.is-open,.card-hand.is-open .card-piece{height:calc(var(--ch) * 1.34)}
 }
+/* [57k] Stół A „Świątynia chmur”. Każdy rząd dostaje swój pas z grafiki, więc linie stołu wypadają między strefami przy każdej wielkości kart.
+   ::before to pas tarcz przeciwnika (ręka i tarcze stoją obok siebie). --sx: ile szerokości grafiki mieści rząd (bez prawej kolumny i gniazda). */
+.card-battle.has-table,.card-battle.has-table>.card-table-head{background:#0a111e}
+.card-battle.has-table .card-board{--sx:122.68%;background:#0a111e}
+.card-battle.has-table .card-board::before{content:'';grid-area:2/1/3/3;z-index:-1}
+.card-battle.has-table .card-board::before,.card-battle.has-table .card-board [data-zone="opp:mana"],.card-battle.has-table .card-board [data-zone="opp:field"],.card-battle.has-table .card-board [data-zone="me:field"],.card-battle.has-table .card-board>:nth-child(6),.card-battle.has-table .card-board [data-zone="me:mana"]{background-image:url(/engine-art/cards/stol-poziom.webp);background-repeat:no-repeat}
+.card-battle.has-table .card-board>.card-zone{border-bottom:0}
+.card-battle.has-table .card-board [data-zone="opp:mana"]{background-size:var(--sx) 720.00%;background-position:0 0.000%}
+.card-battle.has-table .card-board::before{background-size:var(--sx) 824.43%;background-position:0 15.806%}
+.card-battle.has-table .card-board [data-zone="opp:field"]{background-size:var(--sx) 556.70%;background-position:0 31.716%}
+.card-battle.has-table .card-board [data-zone="me:field"]{background-size:var(--sx) 559.59%;background-position:0 53.551%}
+.card-battle.has-table .card-board>:nth-child(6){background-size:var(--sx) 830.77%;background-position:0 70.316%}
+.card-battle.has-table .card-board [data-zone="me:mana"]{background-size:var(--sx) 744.83%;background-position:0 85.348%}
+/* Pionowa złota listwa prawej kolumny. Bez position: pozycjonowana kolumna przykryłaby guzik i nie dałoby się go kliknąć. */
+.card-battle.has-table .card-side{box-sizing:border-box;padding-left:14px;background:linear-gradient(90deg,#0000 10px,#0a111e 10px),url(/engine-art/cards/stol-poziom.webp) -871px 0/1067px 100% no-repeat}
+.card-battle.has-table .card-log{padding:6px 8px 6px 24px;border:1px solid #b08c5280;border-radius:8px;background:#060c17;color:#eaf4ff;line-height:1.35}
+@media(orientation:portrait){
+.card-battle.has-table .card-board{--sx:100%}
+.card-battle.has-table .card-board [data-zone$=":field"]{--sx:144%}
+.card-battle.has-table .card-board::before,.card-battle.has-table .card-board [data-zone="opp:mana"],.card-battle.has-table .card-board [data-zone="opp:field"],.card-battle.has-table .card-board [data-zone="me:field"],.card-battle.has-table .card-board>:nth-child(6),.card-battle.has-table .card-board [data-zone="me:mana"]{background-image:url(/engine-art/cards/stol-pion.webp)}
+.card-battle.has-table .card-board [data-zone="opp:mana"]{background-size:var(--sx) 716.42%;background-position:0 0.000%}
+.card-battle.has-table .card-board::before{background-size:var(--sx) 838.43%;background-position:0 15.849%}
+.card-battle.has-table .card-board [data-zone="opp:field"]{background-size:var(--sx) 550.14%;background-position:0 31.636%}
+.card-battle.has-table .card-board [data-zone="me:field"]{background-size:var(--sx) 559.77%;background-position:0 53.646%}
+.card-battle.has-table .card-board>:nth-child(6){background-size:var(--sx) 831.17%;background-position:0 70.397%}
+.card-battle.has-table .card-board [data-zone="me:mana"]{background-size:var(--sx) 768.00%;background-position:0 85.030%}
+}
+@media(max-width:720px) and (orientation:portrait){
+ /* Ręka przeciwnika i jego mana dzielą górny pas grafiki. */
+ .card-battle.has-table .card-board::before{grid-area:1/1/3/3;background-size:var(--sx) 716.42%;background-position:0 0.000%}
+ .card-battle.has-table .card-board [data-zone="opp:mana"]{background-image:none}
+ .card-battle.has-table .card-board>:nth-child(3){background:url(/engine-art/cards/stol-pion.webp) no-repeat;background-size:var(--sx) 838.43%;background-position:0 15.849%}
+}
+@media(max-width:720px),(max-height:500px){.card-battle.has-table .card-side{padding-left:0;background:none}}
+
+/* [57k] Guzik: grafika ma własną obręcz, więc bez ramki, cienia i przyciemniania. Druga warstwa tła to pierścień gniazda wycięty ze stołu;
+   --side to bok grafiki (108/72 px), a pierścień jest o 208/194 większy. */
+.dbi-cards .card-battle.has-guzik button.card-action{--side:108px;--art:url(/engine-art/cards/guzik-gotowy.webp);right:calc(max(1vw,(100vw - 1500px) / 2) + 55px);box-sizing:border-box;width:calc(var(--side) * 1.072);height:calc(var(--side) * 1.072);padding:0 calc(var(--side) * .2);border:0;box-shadow:none;filter:none;animation:none;opacity:1;background:var(--art) center/93.27% no-repeat;font-size:min(calc(var(--side) * .15),calc(var(--side) * 1.1 / var(--len)));line-height:1.1;letter-spacing:-.02em;text-shadow:0 1px 2px #000,0 0 4px #000}
+.dbi-cards .card-battle.has-guzik.has-table button.card-action{background:var(--art) center/93.27% no-repeat,url(/engine-art/cards/stol-poziom.webp) 95.97% 42.55%/923% auto}
+.dbi-cards .card-battle.has-guzik button.card-action:disabled{opacity:1;color:#c3cfdb}
+.dbi-cards .card-battle.has-guzik button.card-action[data-art="przygaszony"]{--art:url(/engine-art/cards/guzik-przygaszony.webp)}
+.dbi-cards .card-battle.has-guzik button.card-action[data-art="atak"]{--art:url(/engine-art/cards/guzik-atak.webp)}
+.dbi-cards .card-battle.has-guzik button.card-action[data-art="blok"]{--art:url(/engine-art/cards/guzik-blok.webp)}
+.dbi-cards .card-battle.has-guzik button.card-action[data-art="uzycie"]{--art:url(/engine-art/cards/guzik-uzycie.webp)}
+.dbi-cards .card-battle.has-guzik button.card-action:active:not(:disabled){--art:url(/engine-art/cards/guzik-wcisniety.webp)}
+@media(orientation:portrait){.dbi-cards .card-battle.has-guzik.has-table button.card-action{background:var(--art) center/93.27% no-repeat,url(/engine-art/cards/stol-pion.webp) 91.21% 43.09%/423.5% auto}}
+@media(max-width:720px) and (orientation:portrait){.dbi-cards .card-battle.has-guzik button.card-action{--side:72px;right:0}}
+@media(max-height:500px) and (orientation:landscape){.dbi-cards .card-battle.has-guzik button.card-action{--side:72px;right:24px}}
 @media(prefers-reduced-motion:reduce){.card-piece{transition:none}.card-zzz,.dbi-cards button.card-action.is-done{animation:none}}

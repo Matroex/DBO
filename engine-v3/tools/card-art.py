@@ -6,6 +6,7 @@ Ramki (ramka-*.png), tło albumu i tło stołu bierze domyślnie z docs/karty/gr
 
 Nazwa pliku to identyfikator karty. Super Rare: ID-tlo.png i ID-postac.png, a położenie
 warstw z tabeli „Nakładanie warstw Super Rare” w LISTA.md. Wymaga Pillow.
+Folder ze stołem i guzikiem [57k] (ma stol-poziom.png) zamienia tylko te pliki i nie rusza spisu kart.
 Nakładka Holo (animowany WebP z alfą) jest kopiowana bez przetwarzania, a jej pierwsza klatka
 trafia osobno dla ograniczonego ruchu.
 """
@@ -18,6 +19,8 @@ CARD_W, CARD_H = 864, 1152  # makieta, w której LISTA.md podaje położenie war
 BACKGROUNDS = ('album-ksiega', 'pole-bitwy')
 ITEMS = ('karta-dbo', 'booster-dbo', 'booster-holo-dbo')  # ikony przedmiotów
 HOLO = 'holo-gwiezdny-pyl.webp'
+# Stół A i stany guzika [57k]: nazwa -> szerokość.
+TABLE = {'stol-poziom': 1920, 'stol-pion': 1080, **{'guzik-' + s: 256 for s in ('przygaszony', 'gotowy', 'atak', 'blok', 'uzycie', 'wcisniety')}}
 
 
 def layers(text):
@@ -44,6 +47,10 @@ def save(src, dst, width):
 
 def build(source, target, frames=None):
     target.mkdir(parents=True, exist_ok=True)
+    if (source / 'stol-poziom.png').exists():
+        for name, width in TABLE.items():
+            save(source / (name + '.png'), target / (name + '.webp'), width)
+        return TABLE
     listing = source / 'LISTA.md'
     figures = layers(listing.read_text('utf-8')) if listing.exists() else {}
     files = {p.stem: p for p in source.glob('*.png') if re.fullmatch(r'[a-z0-9-]+', p.stem)}
@@ -108,6 +115,13 @@ def selftest():
         os.utime(source / 'a.png', (1000, 1000))
         assert build(source, target)['a']['v'] == 1000
         assert Image.open(target / 'a.webp').size == (600, 600)
+        table = Path(tmp, 'table')
+        table.mkdir()
+        for name in TABLE:
+            Image.new('RGBA', (512, 512)).save(table / (name + '.png'))
+        build(table, target)
+        assert all((target / (name + '.webp')).exists() for name in TABLE)
+        assert 'a' in json.loads((target / 'manifest.json').read_text('utf-8'))
     print('ok')
 
 
@@ -118,6 +132,7 @@ if __name__ == '__main__':
         source = Path(sys.argv[1]).resolve()
         out = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(__file__).resolve().parents[2] / 'assets' / 'cards'
         frames = Path(sys.argv[3]) if len(sys.argv) > 3 else source.parents[1] / 'docs' / 'karty' / 'grafiki'
-        print(len(build(source, out, frames)), 'kart z ilustracją ->', out)
+        built = build(source, out, frames)
+        print(len(built), 'plików stołu i guzika ->' if built is TABLE else 'kart z ilustracją ->', out)
     else:
         sys.exit(__doc__)
