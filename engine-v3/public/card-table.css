@@ -70,17 +70,15 @@
 .card-hand .card-piece{flex:0 1 var(--ch);width:var(--ch);min-width:0;height:var(--peek);touch-action:none}
 .card-hand .card-piece:last-child{flex-shrink:0}
 .card-hand .card-piece .dbo-card{position:absolute;left:0;top:0;width:var(--ch);max-width:none;margin:0}
-.card-hand .card-piece .dbo-card .dbo-card-name{visibility:hidden}
-.card-hand-name{position:absolute;z-index:7;left:1px;top:calc(var(--ch) * .18);box-sizing:border-box;width:calc(100% - 2px);max-height:3.5em;overflow:hidden;padding:1px 2px;border-radius:3px;background:#000d;color:#fff;font:700 10px/1.1 system-ui;text-align:left;overflow-wrap:anywhere;pointer-events:none}
+/* Nazwa stoi w polu nazwy z ramki: większa, w dwóch wierszach i zwężona do widocznej części karty (--cut liczy lift()). Nie maleje poniżej 7px: za długa jest przycięta (!important wygrywa z fit() z card-view). */
+.card-hand .card-piece:not(.is-raised) .dbo-card .dbo-card-name{right:clamp(8%,var(--cut,0px),45%);top:2%;height:12%;align-items:safe center;font-size:clamp(7px,calc(var(--ch) * .07),11px)!important}
 .card-hand .card-piece.is-ready,.card-hand .card-piece.is-selected{box-shadow:none;transform:none}
 .card-hand .card-piece.is-ready .dbo-card{box-shadow:0 0 0 2px #8fe3a0}
 .card-hand .card-piece.is-selected .dbo-card{box-shadow:0 0 0 3px #ffd085}
 /* Wyciągnięta karta stoi w całości nad krawędzią; poziome położenie ustawia card-table.mjs. */
 .card-hand .card-piece.is-raised{z-index:10}
 .card-hand .card-piece.is-raised .dbo-card{position:fixed;top:auto;bottom:4px;width:var(--big)}
-.card-hand .card-piece.is-raised .dbo-card .dbo-card-name{visibility:visible}
 .card-hand .card-piece.is-raised .dbo-card .dbo-card-text{display:flex}
-.card-hand .card-piece.is-raised .card-hand-name{display:none}
 .card-foot{position:fixed;z-index:7;right:calc(max(1vw,(100vw - 1500px) / 2) + 16px);bottom:14px}
 .card-foot .card-controls{margin:0;padding:6px}
 /* Guzik akcji: stałe miejsce po prawej, na komputerze w przerwie między podglądem karty a dziennikiem. */
@@ -167,7 +165,8 @@
  .card-battle>.card-foot{position:static;grid-column:2;grid-row:2;align-self:start}
  .card-foot .card-controls{flex-direction:column;justify-content:flex-start;margin:0;padding:2px}
  .dbi-cards button.card-action{right:22px;top:62%;width:84px;height:84px;font-size:13px}
- .card-hand{left:4px;right:128px}
- .card-hand.is-open,.card-hand.is-open .card-piece{height:86px}
+ /* Większe karty w ręce: inaczej dwa wiersze nazwy są nieczytelne. Widać tyle samo (--peek). */
+ .card-hand{--ch:96px;left:4px;right:128px}
+ .card-hand.is-open,.card-hand.is-open .card-piece{height:calc(var(--ch) * 1.34)}
 }
 @media(prefers-reduced-motion:reduce){.card-piece{transition:none}.card-zzz,.dbi-cards button.card-action.is-done{animation:none}}

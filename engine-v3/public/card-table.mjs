@@ -189,12 +189,16 @@ export function initCardTable({root,api,characterId,enabled,open}){
   return wrap;
  }
  // Wyciągnięta karta z ręki stoi w całości przy dolnej krawędzi, nad swoim paskiem, ale nie poza ekranem.
+ addEventListener('resize',()=>lift());
  function lift(){
   const row=play.querySelector('.card-hand');if(!row)return;
   row.classList.toggle('is-open',opened);
   for(const node of row.children){
    const on=Number(node.dataset.u)===raised,tile=node.children[0];
    node.classList.toggle('is-raised',on);tile.style.left='';
+   // Sąsiednia karta zasłania prawy bok, więc nazwa łamie się w widocznej części.
+   const name=tile.querySelector('.dbo-card-name');
+   if(name)name.style.cssText='--cut:'+Math.round(tile.offsetWidth-node.getBoundingClientRect().width+1)+'px';
    if(!on)continue;
    const rect=node.getBoundingClientRect(),width=tile.offsetWidth;
    tile.style.left=Math.max(4,Math.min(globalThis.innerWidth-width-4,rect.x+rect.width/2-width/2))+'px';
@@ -372,8 +376,6 @@ export function initCardTable({root,api,characterId,enabled,open}){
   const zone=el('div','card-zone card-hand'+(opened?' is-open':''),...game.me.hand.map(entry=>{
    const {u}=entry,playable=usable(game,u),ready=game.moves.charge.includes(u)||game.moves.play.some(m=>m.u===u&&m.pay);
    const node=piece(game,handCard(game,entry),entry.card,playable?()=>{inspected=entry.card;select('hand',u);}:null,(ready?'is-ready ':'')+(selected?.u===u?'is-selected ':'')+(raised===u?'is-raised':''),u);
-   // Nazwa na widocznym pasku karty, bo sąsiednia zasłania tę z ramki.
-   node.append(el('span','card-hand-name',game.cards[entry.card].name));
    node.onfocus=()=>{inspect(game,entry.card);raise(u);};
    draggable(node,'hand',u,game);
    return node;

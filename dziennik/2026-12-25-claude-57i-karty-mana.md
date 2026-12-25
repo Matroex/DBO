@@ -33,6 +33,11 @@ Nauka: za zagranie z ręki płaci gracz (`mana` w ruchu `play`), serwer sprawdza
 - Żeby następna karta nie zakrywała cyfry, widać 62% karty (było 45%), a zapłacona nie jest zakrywana wcale. Na telefonie mana zajmuje przez to więcej wierszy.
 - Zrzuty i powiększenia (5 kolorów, ewolucja, Holo, zapłacone) w `evidence/2026-12-25-57i-mana/v6/`.
 
+## Nazwy kart w ręce
+- Zamiast czarnej naklejki z [57h] widać nazwę w polu nazwy z ramki: dwa wiersze, zwężona do widocznej części karty (`--cut` w `lift()`, także po zmianie rozmiaru okna), nie mniejsza niż 7px. W poziomie karty w ręce są większe (96px).
+- Za długa nazwa jest przycięta: telefon pionowo od 5 kart, telefon poziomo od 9. Przy 9 kartach na telefonie pionowo widać tylko początek; całą nazwę daje dotknięcie karty.
+- Powiększenia w `evidence/2026-12-25-57i-mana/v6/nazwy-*.png`.
+
 ## Sprawdzone
 - `npm test`, `npm run test:db -- test/card-play-db.integration.mjs`.
 - Pierwsze review znalazło zabezpieczenia bez testu (czyszczenie zaznaczenia, `chosen=[]` przy nowej partii, `paying`). Dostały testy; po usunięciu każdego z nich i nowych z tej rundy test pada.

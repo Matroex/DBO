@@ -4,7 +4,7 @@ import {registerHooks} from 'node:module';
 
 // Stół z public/ na udawanym DOM-ie: moduły przeglądarkowe zastępują zaślepki, a animacje tylko notują wywołania.
 const stubs={
- '/card-view.mjs':'export const abilityList=()=>document.createElement("ul");export const cardTile=()=>{const tile=document.createElement("div"),cost=document.createElement("span");cost.className="dbo-card-cost";tile.append(cost);return tile;};',
+ '/card-view.mjs':'export const abilityList=()=>document.createElement("ul");export const cardTile=()=>{const tile=document.createElement("div"),cost=document.createElement("span");cost.className="dbo-card-cost";const name=document.createElement("span");name.className="dbo-card-name";tile.offsetWidth=100;tile.append(cost,name);return tile;};',
  '/confirm-click.mjs':'export const confirmClick=()=>true;',
  '/card-fx.mjs':'export const createCardFx=()=>({snapshot:()=>null,play:async()=>{globalThis.fxCalls.push("play");},skip:()=>{globalThis.fxCalls.push("skip");}});',
 };
@@ -409,4 +409,14 @@ test('the table scrolls to my mana once the mulligan is over, and only once',asy
  assert.equal(table.battle().scrollTop,80);
  await next(3);
  assert.equal(table.battle().scrollTop,80);
+});
+
+// Udawana karta ma 100 px, a jej widoczna część w ręce 60 px.
+test('the name of an overlapped hand card is narrowed to the visible part',async t=>{
+ const table=await openTable(t);
+ const name=()=>table.card(1).all().find(n=>n.className==='dbo-card-name').style.cssText;
+ assert.equal(name(),'--cut:41px');
+ table.card(1).getBoundingClientRect=()=>({x:0,y:0,width:100,height:80,bottom:80});
+ table.emit('resize');
+ assert.equal(name(),'--cut:1px');
 });
