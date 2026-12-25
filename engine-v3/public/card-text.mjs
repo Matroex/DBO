@@ -3,7 +3,7 @@
 // Tylko wyświetlanie; silnik czyta oryginalny tekst (src/cards/abilities.mjs), a zdania mają mówić to, co on robi.
 const names={B:'Blocker',ST:'Shield Trigger',SA:'Speed Attacker',DB:'Double Breaker',TB:'Triple Breaker',SL:'Slayer'};
 const hints={
- B:'Kiedy atakuje wojownik przeciwnika, możesz zakręcić tego wojownika, aby zatrzymać atak. Potem obaj walczą.',
+ B:'Kiedy atakuje wojownik przeciwnika, możesz zakręcić swojego wojownika z Blockerem, aby zatrzymać atak. Potem obaj walczą.',
  ST:'Kiedy ta karta trafia z Twoich tarcz na rękę, możesz od razu zagrać ją za darmo.',
  SA:'Ten wojownik może atakować już w turze, w której wszedł na pole.',
  DB:'Ten wojownik rozbija 2 tarcze.',
