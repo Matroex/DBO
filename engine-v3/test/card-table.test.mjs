@@ -4,14 +4,14 @@ import {registerHooks} from 'node:module';
 
 // Stół z public/ na udawanym DOM-ie: moduły przeglądarkowe zastępują zaślepki, a animacje tylko notują wywołania.
 const stubs={
- '/card-view.mjs':'export const abilityList=()=>document.createElement("ul");export const cardTile=()=>{const tile=document.createElement("div"),cost=document.createElement("span");cost.className="dbo-card-cost";const name=document.createElement("span");name.className="dbo-card-name";tile.offsetWidth=100;tile.append(cost,name);return tile;};',
+ '/card-view.mjs':'export const abilityList=()=>document.createElement("ul");export const cardTile=()=>{const tile=document.createElement("div"),cost=document.createElement("span");cost.className="dbo-card-cost";const name=document.createElement("span");name.className="dbo-card-name";const power=document.createElement("span");power.className="dbo-card-power";tile.offsetWidth=100;tile.append(cost,name,power);return tile;};',
  '/confirm-click.mjs':'export const confirmClick=()=>true;',
  '/card-fx.mjs':'export const createCardFx=()=>({snapshot:()=>null,play:async()=>{globalThis.fxCalls.push("play");},skip:()=>{globalThis.fxCalls.push("skip");}});',
 };
 registerHooks({resolve:(specifier,context,next)=>specifier in stubs?{url:'data:text/javascript,'+encodeURIComponent(stubs[specifier]),shortCircuit:true}:next(specifier,context)});
 
 class Fake{
- constructor(){this.className='';this.children=[];this.dataset={};this.style={};this.hidden=false;this.scrollLeft=0;this.scrollTop=0;this.toggled={};this.classList={add(){},remove(){},toggle:(name,on)=>{this.toggled[name]=on;}};}
+ constructor(){this.className='';this.children=[];this.dataset={};this.style={};this.hidden=false;this.scrollLeft=0;this.scrollTop=0;this.toggled={};this.marks=new Set();this.classList={add:name=>{this.marks.add(name);},remove:name=>{this.marks.delete(name);},toggle:(name,on)=>{this.toggled[name]=on;}};}
  append(...nodes){this.children.push(...nodes);}
  replaceChildren(...nodes){this.children=nodes;}
  setAttribute(name,value){if(name==='aria-label')this.ariaLabel=value;}
@@ -21,7 +21,7 @@ class Fake{
  cloneNode(){return new Fake();}
  getBoundingClientRect(){return {x:0,y:0,width:60,height:80,bottom:80};}
  all(){return this.children.filter(c=>c instanceof Fake).flatMap(c=>[c,...c.all()]);}
- querySelector(selector){return selector.startsWith('.')?this.all().find(n=>n.className.split(' ').includes(selector.slice(1)))??null:null;}
+ querySelector(selector){if(selector==='line')return new Fake();const [,key,value]=/^\[data-(u|zone)="(.*)"\]$/.exec(selector)??[];if(key)return this.all().find(n=>String(n.dataset[key])===value)??null;return selector.startsWith('.')?this.all().find(n=>n.className.split(' ').includes(selector.slice(1)))??null:null;}
  querySelectorAll(selector){return selector.startsWith('.')?this.all().filter(n=>n.className.split(' ').includes(selector.slice(1))):[];}
 }
 
@@ -36,14 +36,15 @@ const settle=()=>new Promise(setImmediate);
 async function openTable(t,api){
  t.mock.timers.enable({apis:['setTimeout','setInterval','Date']});
  const listeners={},sent=[],body=new Fake(),play=new Fake();
- globalThis.document={createElement:()=>new Fake(),body,elementFromPoint:()=>({closest:s=>s==='[data-zone]'?{dataset:{zone:'me:mana'}}:null})};
+ globalThis.document={createElement:()=>new Fake(),createElementNS:()=>new Fake(),body,elementFromPoint:()=>({closest:s=>s==='[data-zone]'?{dataset:{zone:'me:mana'}}:null})};
  globalThis.HTMLButtonElement=Fake;
  globalThis.addEventListener=(type,fn)=>{(listeners[type]??=new Set()).add(fn);};
  globalThis.removeEventListener=(type,fn)=>{listeners[type]?.delete(fn);};
  globalThis.fxCalls=[];
  t.after(()=>{for(const key of ['document','HTMLButtonElement','addEventListener','removeEventListener','fxCalls'])delete globalThis[key];});
  const who={id:'c',on:true};
- const calls={cards:async()=>({enabled:true,decks:[]}),cardGame:async()=>state(1),playCards:async(id,input)=>{sent.push(input);return state(2,{events:[{n:1,type:'turn',mine:false}],myTurn:false});},...api};
+ const aims=[];
+ const calls={cards:async()=>({enabled:true,decks:[]}),cardGame:async()=>state(1),playCards:async(id,input)=>{if(input.move?.type==='aim'){aims.push(input.move);return state(1);}sent.push(input);return state(2,{events:[{n:1,type:'turn',mine:false}],myTurn:false});},...api};
  const {initCardTable}=await import('../public/card-table.mjs');
  const root={hidden:false,querySelector:id=>id==='#cardsPlay'?play:new Fake()};
  const table=initCardTable({root,api:calls,characterId:()=>who.id,enabled:()=>who.on,open(){}});
@@ -52,7 +53,8 @@ async function openTable(t,api){
  // Guzik akcji ignoruje kliknięcia tuż po zmianie napisu.
  t.mock.timers.tick(600);
  return {
-  play,body,sent,who,root,
+  play,body,sent,who,root,aims,
+  arrows:()=>play.all().find(n=>n.dataset.aim)?.innerHTML??'',
   text:label=>play.all().find(n=>n.children.includes(label)),
   card:u=>play.all().find(n=>n.dataset.u===u),
   battle:()=>play.all().find(n=>n.className==='card-battle'),
@@ -170,10 +172,10 @@ test('the round button glows when there is nothing else to do',async t=>{
  assert.deepEqual(table.sent.map(input=>input.move),[{type:'end'}]);
 });
 for(const [kind,label] of [['block','Nie blokuj'],['use','Nie używaj']])test('the round button declines a '+kind+' choice with „'+label+'”',async t=>{
- const table=await open(t,game=>{game.myTurn=false;game.choice={kind,title:'?',min:0,max:1,items:[{id:1,card:'k'}]};});
+ const table=await open(t,game=>{game.myTurn=false;game.choice={kind,question:7,title:'?',min:0,max:1,items:[{id:1,card:'k'}]};});
  assert.equal(action(table).children[0],label);
  action(table).onclick();await settle();
- assert.deepEqual(table.sent.map(input=>input.move),[{type:'pick',ids:[]}]);
+ assert.deepEqual(table.sent.map(input=>input.move),[{type:'pick',ids:[],question:7}]);
 });
 
 test('a finger sliding sideways pulls out the next card, and dragging it up plays that one',async t=>{
@@ -223,7 +225,7 @@ const attacking=targets=>game=>{
 
 test('the round button attacks the player with the selected warrior',async t=>{
  const table=await open(t,attacking(['player']));
- table.card(5).onclick();t.mock.timers.tick(500);
+ table.card(5).onclick();await settle();t.mock.timers.tick(500);
  assert.equal(action(table).children[0],'Atakuj');
  action(table).onclick();await settle();
  assert.deepEqual(table.sent.map(input=>input.move),[{type:'attack',attacker:5,target:'player'}]);
@@ -430,4 +432,156 @@ test('reopening the folded window narrows the hand names again',async t=>{
  card.getBoundingClientRect=()=>({x:0,y:0,width:30,height:80,bottom:80});
  table.text('Wróć do walki').onclick();
  assert.equal(card.all().find(n=>n.className==='dbo-card-name').style.cssText,'--cut:71px');
+});
+
+// [57j] Strzałki, blok i Shield Trigger.
+const shields=[{u:31},{u:32},{u:33}];
+const atShields=(breaks=1)=>game=>{attacking(['player',9])(game);game.moves.attack[0].breaks=breaks;game.opponent.shields=structuredClone(shields);game.opponent.field=[{u:9,card:'k',tapped:true,power:1,keywords:[],under:0}];};
+const press=async(t,table)=>{await settle();t.mock.timers.tick(500);action(table).onclick();await settle();};
+
+test('a target is only pointed at until the button says „Atakuj”',async t=>{
+ const table=await open(t,atShields());
+ table.card(5).onclick();
+ assert.deepEqual([action(table).children[0],action(table).disabled],['Atakuj',true]);
+ table.card(9).onclick();await settle();
+ assert.deepEqual(table.sent,[]);
+ assert.ok(table.card(9).marks.has('is-aimed'));
+ assert.match(table.arrows(),/<line /);
+ assert.deepEqual(table.aims,[{type:'aim',attacker:5,target:9,shields:[]}]);
+ await press(t,table);
+ assert.deepEqual(table.sent.map(input=>input.move),[{type:'attack',attacker:5,target:9}]);
+});
+
+for(const [breaks,clicks,chosen] of [[1,[31,33],[33]],[2,[31,33],[31,33]],[2,[31,32,33],[32,33]],[3,[31,32,31],[32]]])
+ test('shield arrows: a '+breaks+'-shield breaker clicking '+clicks.join(', ')+' keeps '+chosen.join(', '),async t=>{
+  const table=await open(t,atShields(breaks));
+  table.card(5).onclick();
+  for(const u of clicks)table.card(u).onclick();
+  assert.equal(table.arrows().split('<line ').length-1,chosen.length);
+  await press(t,table);
+  assert.deepEqual(table.sent.map(input=>input.move),[{type:'attack',attacker:5,target:'player',shields:chosen}]);
+ });
+
+test('taking the only arrow back turns the attack button off and tells the opponent',async t=>{
+ const table=await open(t,atShields());
+ table.card(5).onclick();table.card(31).onclick();table.card(31).onclick();await settle();
+ assert.equal(action(table).disabled,true);
+ assert.deepEqual(table.aims.at(-1),{type:'aim'});
+});
+
+test('dragging an arrow onto a shield points at it without attacking',async t=>{
+ const table=await open(t,atShields());
+ globalThis.document.elementFromPoint=()=>({closest:s=>s==='[data-u]'?{dataset:{u:'32'}}:null});
+ table.card(5).onpointerdown({button:0,pointerId:1,clientX:0,clientY:0});
+ table.emit('pointermove',{pointerId:1,clientY:-50});
+ table.emit('pointerup',{pointerId:1});await settle();
+ assert.deepEqual(table.sent,[]);
+ assert.deepEqual(table.aims.at(-1),{type:'aim',attacker:5,target:'player',shields:[32]});
+ assert.ok(table.card(32).marks.has('is-aimed'));
+});
+
+test('the arrow of an attacker follows the mouse until a target is picked',async t=>{
+ const table=await open(t,atShields());
+ table.card(5).onclick();
+ assert.equal(table.arrows(),'');
+ table.emit('pointermove',{pointerType:'mouse',clientX:100,clientY:120});
+ assert.match(table.arrows(),/x2="100" y2="120"/);
+});
+
+test('the opponent aim is drawn live, and drawn again after the folded window opens',async t=>{
+ let aim=null,version=1;
+ const view=()=>{const next=state(version);next.game.myTurn=false;next.game.aim=aim;next.game.me.shields=structuredClone(shields);next.game.opponent.field=[{u:9,card:'k',tapped:false,power:1,keywords:[],under:0}];return next;};
+ const table=await openTable(t,{cardGame:async()=>view()});
+ const shown=table.battle().children;
+ table.battle().oncancel({preventDefault(){}});
+ aim={u:9,target:'player',shields:[32]};t.mock.timers.tick(1000);await settle();
+ // Samo celowanie nie przebudowuje stołu.
+ assert.equal(table.battle().children,shown);
+ assert.equal(table.arrows(),'');
+ table.text('Wróć do walki').onclick();
+ assert.match(table.arrows(),/<line /);
+ assert.ok(table.card(32).marks.has('is-aimed'));
+});
+
+const blocking=game=>{game.myTurn=false;game.attack={u:9,target:'player',shields:[]};game.me.shields=[{u:31}];
+ game.me.field=[{u:5,card:'k',tapped:false,power:1,keywords:['B'],under:0}];game.opponent.field=[{u:9,card:'k',tapped:true,power:1,keywords:[],under:0}];
+ game.choice={kind:'block',question:7,title:'K atakuje. Blokujesz?',min:0,max:1,items:[{id:5,card:'k'}]};};
+test('the blocker is picked on the field and the button counts down to „Blokuj”',async t=>{
+ const table=await open(t,blocking);
+ assert.ok(table.text('K atakuje. Blokujesz?'));
+ assert.match(table.arrows(),/<line /);
+ assert.equal(action(table).children[0],'Nie blokuj');
+ assert.equal(action(table).querySelector('.card-clock').textContent,'1 s');
+ table.card(5).onclick();
+ assert.equal(action(table).children[0],'Blokuj');
+ await press(t,table);
+ assert.deepEqual(table.sent.map(input=>input.move),[{type:'pick',ids:[5],question:7}]);
+});
+
+test('a shield trigger stands above the table, not in the hand, and is used only after clicking it',async t=>{
+ const table=await open(t,game=>{game.myTurn=false;game.triggers=[1];game.choice={kind:'use',question:7,title:'?',min:0,max:1,items:[{id:1,card:'k'}]};});
+ const trigger=()=>table.battle().children.find(n=>n.className==='card-trigger');
+ assert.ok(trigger());
+ assert.deepEqual(table.play.querySelector('.card-hand').children.map(n=>n.dataset.u),[2]);
+ assert.equal(action(table).children[0],'Nie używaj');
+ trigger().all().find(n=>n.dataset.u===1).onclick();
+ assert.equal(action(table).children[0],'Użyj');
+ await press(t,table);
+ assert.deepEqual(table.sent.map(input=>input.move),[{type:'pick',ids:[1],question:7}]);
+});
+
+test('the attack waits for the last aim to reach the server, so it cannot overtake it',async t=>{
+ const order=[];let release;
+ const view=state(1);atShields()(view.game);
+ const table=await openTable(t,{cardGame:async()=>view,playCards:async(id,input)=>{if(input.move.type==='aim')await new Promise(resolve=>{release=resolve;});order.push(input.move.type);return view;}});
+ table.card(5).onclick();table.card(9).onclick();
+ await press(t,table);
+ assert.deepEqual(order,[]);
+ release();await settle();
+ assert.deepEqual(order,['aim','attack']);
+});
+
+test('„Atakuj” that has just come alive ignores the second click of a double click',async t=>{
+ const table=await open(t,atShields());
+ table.card(5).onclick();await settle();t.mock.timers.tick(600);
+ table.card(9).onclick();await settle();
+ action(table).onclick();await settle();
+ assert.deepEqual(table.sent,[]);
+});
+
+test('the current power of a warrior is written in the power field of its card',async t=>{
+ const table=await open(t,game=>{game.me.field=[{u:5,card:'k',tapped:false,power:15000,keywords:[],under:1}];});
+ assert.equal(table.card(5).all().find(n=>n.className==='dbo-card-power').textContent,'15000');
+ assert.ok(table.card(5).all().some(n=>n.className==='card-evolved'));
+});
+
+test('dropping an arrow again onto the same shield keeps it',async t=>{
+ const table=await open(t,atShields());
+ globalThis.document.elementFromPoint=()=>({closest:s=>s==='[data-u]'?{dataset:{u:'32'}}:null});
+ for(const pointerId of [1,2]){
+  table.card(5).onpointerdown({button:0,pointerId,clientX:0,clientY:0});
+  table.emit('pointermove',{pointerId,clientY:-50});
+  table.emit('pointerup',{pointerId});await settle();t.mock.timers.tick(1);
+ }
+ assert.deepEqual(table.aims.at(-1),{type:'aim',attacker:5,target:'player',shields:[32]});
+});
+
+test('a player without shields can be picked again after pointing at a warrior',async t=>{
+ const table=await open(t,game=>{atShields()(game);game.opponent.shields=[];});
+ table.card(5).onclick();
+ table.card(9).onclick();
+ table.text('Gracz').onclick();await press(t,table);
+ assert.deepEqual(table.sent.map(input=>input.move),[{type:'attack',attacker:5,target:'player'}]);
+});
+
+test('the table is polled every second only while a game is on',async t=>{
+ for(const [view,expected] of [[state(1),3],[{enabled:true,game:null,queued:true,invites:[],sent:null},2]]){
+  await t.test(String(expected),async t=>{
+   let polls=0;
+   await openTable(t,{cardGame:async()=>{polls++;return view;}});
+   polls=0;
+   for(let i=0;i<6;i++){t.mock.timers.tick(500);await settle();}
+   assert.equal(polls,expected);
+  });
+ }
 });

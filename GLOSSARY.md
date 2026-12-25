@@ -181,6 +181,13 @@ Paczka 10 losowych kart.
 **Tarcza**:
 Jedna z 5 zakrytych kart chroniących gracza. Złamana trafia na rękę; po złamaniu wszystkich następny udany atak na gracza wygrywa partię.
 
+**Atak**:
+Atakujący wskazuje cel zieloną strzałką (przeciwnik widzi ją na żywo) i zatwierdza guzikiem. Atakując gracza, wskazuje tarcze: łamiący 2 lub 3 może dać tyle strzałek, a brakujące to pozostałe tarcze najbliższe wskazanym (przy remisie prawa). Bloker przejmuje atak; bez decyzji przez 20 s nie ma bloku.
+_Unikać_: puszczenie strzałki jako atak
+
+**Shield Trigger**:
+Karta ze złamanej tarczy, którą właściciel może przez 20 s zagrać za darmo; inaczej zostaje w ręce. Przeciwnik widzi ją dopiero po użyciu.
+
 **Mana**:
 Karty odłożone do płacenia za zagrania, najwyżej jedna z ręki na turę. Za kartę z ręki płaci gracz: sam zaznacza manę (jedną w jej kolorze), a serwer sprawdza i odznacza nadmiar od ostatnio dodanej.
 

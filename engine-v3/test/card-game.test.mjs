@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
 import {compileCard} from '../src/cards/abilities.mjs';
-import {createGame,presetCard,act,tick,view,moves,stats,cost,turnMs,reactionMs,mulliganMs} from '../src/cards/game.mjs';
+import {createGame,presetCard,act,tick,view,moves,stats,cost,fillShields,turnMs,reactionMs,mulliganMs} from '../src/cards/game.mjs';
 import {cardPlayInput} from '../src/character/cards-http.mjs';
 
 const rnd=()=>0;
@@ -40,7 +40,7 @@ function board(cards,a={},b={}){
   pick:(...wanted)=>{
    const {p,items}=state.pending,left=[...items];
    const chosen=wanted.map(w=>typeof w==='number'?w:left.splice(left.findIndex(i=>state.cards[i.id]===w),1)[0].id);
-   act(state,p,{type:'pick',ids:chosen},rnd,0);
+   act(state,p,{type:'pick',ids:chosen,question:state.pending.question},rnd,0);
   },
   // Dokończ wszystkie wybory, biorąc pierwsze możliwości.
   settle:(most='max')=>{while(state.pending)game.pick(...state.pending.items.slice(0,state.pending[most]).map(i=>i.id));},
@@ -478,8 +478,9 @@ test('a choice belongs to its player, surrender ends the game and an empty deck 
  const g=board([warrior('d',{enter:[{op:'oppDiscard',count:1,by:'owner'}]})],{hand:['d']},{hand:['blank','blank']});
  g.play('d');
  const ids=[g.state.pending.items[0].id];
- assert.throws(()=>act(g.state,0,{type:'pick',ids},rnd,0),/invalid_move/);
- assert.throws(()=>act(g.state,1,{type:'pick',ids:[1]},rnd,0),/invalid_move/);
+ const {question}=g.state.pending;
+ assert.throws(()=>act(g.state,0,{type:'pick',ids,question},rnd,0),/invalid_move/);
+ assert.throws(()=>act(g.state,1,{type:'pick',ids:[1],question},rnd,0),/invalid_move/);
  assert.throws(()=>act(g.state,0,{type:'end'},rnd,0),/invalid_move/);
  assert.equal(view(g.state,0).choice,null);assert.equal(view(g.state,0).waiting,true);
  act(g.state,1,{type:'surrender'},rnd,0);
@@ -515,7 +516,7 @@ test('every card of the local list compiles and random games with them finish',{
    if(state.pending){
     const {p,items,min,max}=state.pending,pool=items.map(i=>i.id),count=min+random(max-min+1),ids=[];
     while(ids.length<count)ids.push(...pool.splice(random(pool.length),1));
-    act(state,p,{type:'pick',ids},random,now);continue;
+    act(state,p,{type:'pick',ids,question:state.pending.question},random,now);continue;
    }
    const options=moves(state,state.turn),all=[
     ...options.play.filter(m=>m.pay).map(m=>({type:'play',card:m.u,target:m.targets?.[random(m.targets.length)],mana:state.players[state.turn].mana.filter(x=>!x.tapped).map(x=>x.u)})),
@@ -674,4 +675,150 @@ test('a card that cannot be afforded can still be tried, and is marked as such',
 test('the server accepts the chosen mana in a play request',()=>{
  const body={action:'move',gameId:'00000000-0000-0000-0000-000000000000',move:{type:'play',card:1,mana:[2,3]}};
  assert.deepEqual(cardPlayInput(JSON.stringify(body)),body);
+});
+
+// [57j] Tabela z taska: 5 tarcz, jedna strzałka, numery od lewej.
+for(const [marked,double,triple] of [[1,[1,2],[1,2,3]],[2,[2,3],[1,2,3]],[3,[3,4],[2,3,4]],[4,[4,5],[3,4,5]],[5,[5,4],[5,4,3]]])
+ test('shield '+marked+' marked: a double and a triple breaker take the nearest ones, the right one first',()=>{
+  const sorted=list=>[...list].sort();
+  assert.deepEqual(sorted(fillShields([1,2,3,4,5],[marked],2)),sorted(double));
+  assert.deepEqual(sorted(fillShields([1,2,3,4,5],[marked],3)),sorted(triple));
+ });
+
+test('shields with gaps, several arrows and too few shields',()=>{
+ // Tarcze 3 już nie ma: sąsiadami 2 są 1 i 4.
+ assert.deepEqual(fillShields([1,2,4,5],[2],2),[2,4]);
+ assert.deepEqual(fillShields([1,2,4,5],[2],3),[2,4,1]);
+ assert.deepEqual(fillShields([1,3,5],[5],2),[5,3]);
+ assert.deepEqual(fillShields([1,2,3,4,5],[1,5],3),[1,5,4]);
+ assert.deepEqual(fillShields([2,4],[4],3),[4,2]);
+});
+
+const aimBoard=(keywords=['SA'],b={})=>{
+ const g=board([warrior('fast',{keywords}),warrior('wall',{keywords:['B']},{power:9000}),warrior('trap',{keywords:['ST']}),spell('st',{keywords:['ST'],spell:[{op:'draw',count:2}]})],{field:['fast']},b);
+ const own=[...g.state.players[1].shields];
+ return {g,own,go:(shields,type='attack',at=0)=>act(g.state,0,{type,attacker:g.u(0,'field','fast'),target:'player',shields},rnd,at)};
+};
+
+test('the shields pointed at by the arrows break, with the nearest ones for a breaker',()=>{
+ for(const [keywords,marked,broken] of [[['SA'],[3],[3]],[['SA','DB'],[2],[2,3]],[['SA','TB'],[4],[2,3,4]]]){
+  const {g,own,go}=aimBoard(keywords);
+  go(marked.map(i=>own[i]));
+  assert.equal(g.state.pending,null,'no question after the arrows');
+  assert.deepEqual(own.filter(u=>!g.state.players[1].shields.includes(u)),broken.map(i=>own[i]));
+ }
+});
+
+test('arrows on foreign, repeated or too many shields, or on a warrior attack, are refused',()=>{
+ const {g,own,go}=aimBoard(['SA','DB'],{field:[{id:'wall',tapped:true}]});
+ for(const shields of [[99999],[own[0],own[0]],own.slice(0,3),[g.state.players[0].shields[0]],'x'])
+  for(const type of ['attack','aim'])assert.throws(()=>go(shields,type),/invalid_move/);
+ assert.throws(()=>act(g.state,0,{type:'attack',attacker:g.u(0,'field','fast'),target:g.u(1,'field','wall'),shields:[own[0]]},rnd,0),/invalid_move/);
+ assert.deepEqual(g.state.players[1].shields,own);assert.ok(!g.state.aim);
+});
+
+test('the opponent sees what the attacker points at, without the clock moving or cards leaking',()=>{
+ const {g,own,go}=aimBoard(['SA']);
+ const clock={...g.state.clock};
+ go([own[2]],'aim',40000);
+ assert.deepEqual(view(g.state,1).aim,{u:g.u(0,'field','fast'),target:'player',shields:[own[2]]});
+ assert.equal(view(g.state,0).aim,null);
+ assert.deepEqual(g.state.clock,clock);
+ assert.ok(view(g.state,1).me.shields.every(s=>!s.card));
+ assert.throws(()=>act(g.state,1,{type:'aim'},rnd,0),/invalid_move/);
+ act(g.state,0,{type:'aim'},rnd,0);
+ assert.equal(view(g.state,1).aim,null);
+ go([own[2]],'aim');g.end();
+ assert.equal(g.state.aim,null);
+});
+
+test('a blocker takes over the attack arrow, and after 20 seconds there is no block',()=>{
+ for(const block of [true,false]){
+  const {g,own,go}=aimBoard(['SA'],{field:['wall']});
+  go([own[1]],'attack',1000);
+  assert.deepEqual(view(g.state,1).attack,{u:g.u(0,'field','fast'),target:'player',shields:[own[1]]});
+  assert.equal(view(g.state,1).deadline,1000+reactionMs);
+  if(block){g.pick('wall');assert.deepEqual(g.field(0),[]);assert.equal(g.state.players[1].shields.length,5);continue;}
+  assert.equal(tick(g.state,rnd,1000+reactionMs-1),false);
+  tick(g.state,rnd,1000+reactionMs);
+  assert.equal(g.state.pending,null);assert.equal(g.state.players[1].shields.length,4);assert.ok(!g.state.players[1].field[0].tapped);
+ }
+});
+
+test('several shield triggers are asked one by one, 20 seconds each, and stay hidden unless used',()=>{
+ const {g,own,go}=aimBoard(['SA','DB'],{shields:['trap','st','blank']});
+ go([own[0],own[1]],'attack',0);
+ const attacker=()=>JSON.stringify(view(g.state,0));
+ assert.equal(view(g.state,1).choice.kind,'use');
+ assert.equal(view(g.state,0).choice,null);
+ assert.ok(!attacker().includes('trap')&&!attacker().includes('"st"'),'the attacker sees a hidden trigger');
+ assert.equal(view(g.state,1).deadline,reactionMs);
+ assert.equal(view(g.state,0).attack,null,'the arrow goes away once the shields break');
+ assert.equal(view(g.state,1).triggers.length,2);assert.deepEqual(view(g.state,0).triggers,[]);
+ // Pierwszy przepada po czasie, drugi dostaje nowe 20 s.
+ tick(g.state,rnd,reactionMs);
+ assert.equal(view(g.state,1).choice.kind,'use');
+ assert.equal(view(g.state,1).deadline,2*reactionMs);
+ assert.ok(!attacker().includes('trap'));
+ assert.deepEqual(g.hand(1),['trap','st']);
+ const kept=view(g.state,0).events.find(e=>e.type==='keep');
+ assert.ok(!('u' in kept)&&!('card' in kept));
+ g.pick('st');
+ assert.equal(g.state.pending,null);assert.deepEqual(g.grave(1),['st']);
+ assert.ok(attacker().includes('"st"'),'used cards are public');assert.ok(!attacker().includes('trap'));
+});
+
+test('the server takes aim and shield arrows in a move request',()=>{
+ for(const type of ['aim','attack']){
+  const body={action:'move',gameId:'00000000-0000-0000-0000-000000000000',move:{type,attacker:1,target:'player',shields:[2]}};
+  assert.deepEqual(cardPlayInput(JSON.stringify(body)),body);
+ }
+});
+
+test('an aim left when the turn runs out does not carry over to the next turn',()=>{
+ const {g,own,go}=aimBoard(['SA']);
+ go([own[0]],'aim');
+ tick(g.state,rnd,turnMs);
+ assert.equal(g.state.turn,1);assert.equal(view(g.state,0).aim,null);
+});
+
+test('a late answer does not fall into the next question',()=>{
+ const {g,own,go}=aimBoard(['SA','DB'],{field:['wall'],shields:['trap','st','blank']});
+ go([own[0],own[1]],'attack',0);
+ const decline=question=>act(g.state,1,{type:'pick',ids:[],question},rnd,reactionMs);
+ // „Nie blokuj” wysłane po limicie: tarcze już pękły i stoi pytanie o Shield Trigger.
+ const block=view(g.state,1).choice.question;
+ tick(g.state,rnd,reactionMs);
+ assert.equal(view(g.state,1).choice.kind,'use');
+ assert.throws(()=>decline(block),/invalid_move/);
+ assert.throws(()=>decline(undefined),/invalid_move/);
+ // To samo między kolejnymi Triggerami.
+ const first=view(g.state,1).choice.question;
+ decline(first);
+ assert.equal(view(g.state,1).choice.kind,'use');
+ assert.throws(()=>decline(first),/invalid_move/);
+ assert.equal(g.state.pending.kind,'use');
+ assert.deepEqual(cardPlayInput(JSON.stringify({action:'move',gameId:'00000000-0000-4000-8000-000000000000',move:{type:'pick',ids:[],question:1}})).move.question,1);
+});
+
+test('a marked shield that is gone before the strike is replaced, or asked about again',()=>{
+ const gone=(keywords,marked,removed)=>{
+  const {g,own,go}=aimBoard(keywords,{field:['wall']});
+  go(marked.map(i=>own[i]),'attack',0);
+  g.state.players[1].shields=g.state.players[1].shields.filter(u=>u!==own[removed]);
+  g.pick();
+  return {g,left:()=>own.map((u,i)=>g.state.players[1].shields.includes(u)?null:i).filter(i=>i!==null)};
+ };
+ assert.deepEqual(gone(['SA','DB'],[0,3],3).left(),[0,1,3]);
+ const none=gone(['SA'],[2],2);
+ assert.equal(none.g.state.pending.title,'Które tarcze rozbijasz?');
+ assert.equal(none.g.state.players[1].shields.length,4);
+});
+
+test('another move takes the aim off the screen of the opponent',()=>{
+ const g=board([warrior('fast',{keywords:['SA']})],{field:['fast'],hand:['blank']});
+ act(g.state,0,{type:'aim',attacker:g.u(0,'field','fast'),target:'player'},rnd,0);
+ assert.ok(view(g.state,1).aim);
+ act(g.state,0,{type:'charge',card:g.u(0,'hand','blank')},rnd,0);
+ assert.equal(view(g.state,1).aim,null);
 });

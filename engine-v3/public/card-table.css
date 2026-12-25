@@ -51,11 +51,13 @@
 .card-piece{isolation:isolate;position:relative;width:var(--cs);border-radius:10px;transition:transform .15s}
 .card-piece .dbo-card{width:100%}
 .card-piece .dbo-card .dbo-card-text{display:none}
+.dbi-cards button.card-face{width:var(--cs);aspect-ratio:3/4;padding:0;margin:0;font-size:11px;border:1px dashed #ff6f5e;box-shadow:0 0 0 2px #ff6f5e;cursor:crosshair}
 .card-piece.is-ready{box-shadow:0 0 0 2px #8fe3a0}.card-piece.is-target{box-shadow:0 0 0 3px #ff6f5e;cursor:crosshair}
 .card-piece.is-selected{box-shadow:0 0 0 3px #ffd085;transform:translateY(-4px)}
 .card-piece.is-tapped{transform:rotate(12deg);filter:brightness(.6)}
-.card-power{position:absolute;z-index:6;left:-3px;bottom:-3px;padding:1px 5px;border-radius:8px;background:#c78d42;color:#10202e;font:800 12px system-ui}
-.card-unit .dbo-card-power{visibility:hidden}
+/* Siła wojownika: cyfry karty w lewym dolnym polu. Pięć cyfr kończy się przed kółkiem many (od 43% szerokości). */
+.card-unit .dbo-card .dbo-card-power{left:3%;top:89.6%;height:9.2%}
+.card-evolved{position:absolute;z-index:6;right:-3px;bottom:14%;padding:0 4px;border-radius:8px;background:#c78d42;color:#10202e;font:800 11px system-ui}
 .card-back{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;box-sizing:border-box;width:var(--cs);aspect-ratio:3/4;border:2px solid #b08c52;border-radius:6px;background:url(/engine-art/cards/rewers.webp) center/cover,repeating-linear-gradient(45deg,#1b3350,#1b3350 6px,#12263d 6px,#12263d 12px);color:#ffe0a3;font:700 9px system-ui;text-align:center;text-shadow:0 0 3px #000,0 1px 3px #000}
 .card-ghost .card-back{width:100%}
 .dbi-cards button.card-pile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:var(--cs);min-height:0;aspect-ratio:3/4;padding:0;font-size:9px}
@@ -99,6 +101,8 @@
 .card-choice .card-piece{width:var(--ch)}
 .card-owner{display:block;font-size:11px;color:#c9d6e2}
 .card-log{margin:8px 0;padding-left:20px;font-size:12px;color:#c9d6e2}
+/* Komputer: dziennik stoi jak guzik (pod nim, nad „Poddaj się”), więc przewijany stół go pod guzik nie wsunie. */
+@media(min-width:721px) and (min-height:501px){.card-side .card-log{position:fixed;top:calc(50% + 66px);bottom:76px;right:calc(max(1vw,(100vw - 1500px) / 2) + 10px);box-sizing:border-box;width:210px;margin:0;overflow:auto}}
 
 /* Przeciąganie: palec na karcie przeciąga, a nie przewija stronę. */
 .card-piece.is-draggable{touch-action:none;user-select:none;cursor:grab}
@@ -106,7 +110,14 @@
 .card-zone.is-drop,.card-shields.is-drop{outline:2px dashed #ffd085;outline-offset:-3px}
 .card-piece.is-drop{box-shadow:0 0 0 3px #ffd085}
 .card-arrow{position:fixed;inset:0;width:100vw;height:100vh;z-index:1001;pointer-events:none;overflow:visible}
-.card-arrow line{stroke:#ff6f5e;stroke-width:6;stroke-linecap:round}
+.card-arrow line{stroke:#5fe08a;stroke-width:6;stroke-linecap:round;filter:drop-shadow(0 0 3px #000a)}
+/* [57j] Wskazany cel i Shield Trigger nad stołem. */
+.card-piece.is-aimed,.card-shields.is-aimed{box-shadow:0 0 0 3px #5fe08a,0 0 18px 4px #5fe08a}
+.card-trigger{position:fixed;left:50%;top:46%;z-index:9;transform:translate(-50%,-50%);padding:10px 16px;border:2px solid #ffd85a;border-radius:12px;background:#0d1c2cf2;box-shadow:0 0 30px #ffd85a88;text-align:center}
+.card-trigger h3{margin:0 0 6px;font:700 20px Georgia,serif;color:#ffd085}.card-trigger p{margin:6px 0 0;font-size:12px}
+.card-trigger .card-piece{width:min(220px,56vw,38dvh);margin:0 auto}
+.card-trigger .card-piece .dbo-card .dbo-card-text{display:flex}
+.dbi-cards button.card-action .card-clock{display:block;min-width:0;font-size:.85em}
 
 /* Warstwa animacji leży nad grą i nie łapie kliknięć. */
 .card-fx{position:fixed;inset:0;z-index:1000;pointer-events:none;overflow:hidden}
@@ -138,6 +149,8 @@
  .dbi-cards button.card-action{position:absolute;right:2px;top:0;width:72px;height:72px;font-size:12px}
  .card-board>.card-field{padding-right:72px}
  .card-hand{left:4px;right:4px}
+ /* Guzik stoi przy prawej krawędzi, więc karta z Triggerem odsuwa się w lewo. */
+ .card-trigger{left:calc(50% - 38px)}
  /* Dotknięta ręka wysuwa się wyżej. */
  .card-hand.is-open,.card-hand.is-open .card-piece{height:calc(var(--ch) * 1.34)}
  /* Wąsko: każda strefa w osobnym rzędzie (ręka przeciwnika, jego mana, tarcze). */

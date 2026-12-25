@@ -178,11 +178,15 @@ const actions={
    catch(e){
     if(!['invalid_move','mana_short','mana_color','must_attack','game_over'].includes(e.message))throw e;
     // Ruch spóźniony albo niedozwolony przepada, ale upływ czasu zostaje zapisany.
-    row.state=JSON.parse(before);await save(c,row,now,timedOut);
+    row.state=JSON.parse(before);
+    // Odrzucony atak kończy też celowanie, inaczej strzałka wisi u przeciwnika.
+    if(row.state.turn===p)row.state.aim=null;
+    await save(c,row,now,timedOut);
     return {rejected:e.message};
    }
   }
-  await save(c,row,now,true);
+  // Celowanie nie podnosi wersji: stół atakującego nie może przez nie zgubić zaznaczenia.
+  await save(c,row,now,input.move?.type!=='aim'||timedOut);
  },
  async close(c,{me,input}){
   await c.query("UPDATE card_games SET a_closed=a_closed OR a_id=$2,b_closed=b_closed OR b_id=$2 WHERE id=$1 AND status<>'active' AND (a_id=$2 OR b_id=$2)",[input.gameId,me.id]);
