@@ -46,11 +46,21 @@ export function initCardTable({root,api,characterId,enabled,open}){
  battle.oncancel=event=>{event.preventDefault();minimize();};
  // Dotknięcie poza ręką chowa ją z powrotem.
  battle.onpointerdown=event=>{if((opened||raised!==null)&&!event.target?.closest?.('.card-hand')){opened=false;raise(null);}};
+ // [57k] Stół i guzik z grafik spoza gita: nowy wygląd włącza się dopiero, gdy plik się wczyta; bez niego zostaje stary.
+ let probed=false;
+ function probeArt(){
+  if(probed||!globalThis.Image)return;
+  probed=true;
+  for(const [file,mark] of [['stol-poziom','has-table'],['guzik-gotowy','has-guzik']]){
+   const image=new Image();image.onload=()=>battle.classList.add(mark);image.src='/engine-art/cards/'+file+'.webp';
+  }
+ }
  // Przewijamy raz, gdy w otwartym oknie pojawia się ręka; potem przewija gracz.
  let aligned=false;
  function syncBattle(){
   const on=!!data?.game&&watching()&&minimized!==data.game.id;
   // W zwiniętym oknie karty nie mają rozmiaru, więc po otwarciu lift() liczy --cut od nowa.
+  if(on)probeArt();
   if(on&&!battle.open){battle.showModal();lift();paint();}
   // Niski ekran: stół się przewija, więc zaczynamy z własną maną nad ręką (ręki nie ma w wymianie kart).
   const row=on?battle.querySelector('.card-hand'):null;
@@ -511,12 +521,21 @@ export function initCardTable({root,api,characterId,enabled,open}){
   return el('div','card-choice',el('h3','',choice.title+' ('+limits+')'),el('div','card-zone',...items));
  }
  // [57h] Okrągły guzik po prawej: jedno miejsce na zatwierdzenie tego, co gracz teraz robi.
+ // Która z grafik guzika [57k] należy do napisu; wciśnięty ma osobną w CSS.
+ const buttonArt={'Atakuj':'atak','Blokuj':'blok','Nie blokuj':'blok','Użyj':'uzycie','Nie używaj':'uzycie'};
+ // Długie słowa łamią się w tych miejscach (miękki łącznik), żeby na guziku 72 px napis nie schodził poniżej 10 px.
+ const hyphened={'Tura przeciwnika':'Tura przeciw\u00adnika','Poczekalnia':'Pocze\u00adkalnia','Zatwierdź':'Za\u00adtwierdź'};
  function actionButton(game){
   const make=(label,onClick,state='')=>{
    // Drugie kliknięcie podwójnego nie może wykonać akcji, która dopiero się pod nim pojawiła.
    const key=game.id+' '+game.version+' '+label+!!onClick;
    if(key!==armed.key)armed={key,at:Date.now()};
-   const node=button(label,()=>{if(Date.now()-armed.at>=500)onClick?.();},'card-action '+state);node.disabled=!onClick;return node;
+   const shown=hyphened[label]??label,node=button(shown,()=>{if(Date.now()-armed.at>=500)onClick?.();},'card-action '+state);node.disabled=!onClick;
+   // Nieaktywny guzik jest zawsze przygaszony, także „Atakuj” bez celu czy obowiązkowy wybór przed wskazaniem.
+   node.dataset.art=!onClick||state==='is-idle'?'przygaszony':buttonArt[label]??'gotowy';
+   // Czcionkę na okrągłej grafice dobiera CSS do najdłuższego słowa.
+   node.style.cssText='--len:'+Math.max(6,...shown.split(/ |(?<=\u00ad)/).map(word=>word.length));
+   return node;
   };
   if(game.winner!==null)return make('Poczekalnia',()=>void send({action:'close',gameId:game.id}));
   if(game.mulligan){
