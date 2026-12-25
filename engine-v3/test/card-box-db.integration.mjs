@@ -130,6 +130,19 @@ test('character box and cards: transfer, blockers, invites and packing racing a 
   await waiting(2);await end(gate);await queued;await refused;
   await send(early,{action:'leaveQueue'});
 
+  // Zaproszenie od czekającego w kolejce do tego, kto właśnie zaczyna szukać: partia, bez zakleszczenia.
+  // Czekający ma mniejszy identyfikator, więc zaproszenie zablokowałoby go przed szukającym.
+  const [waiter,seeker]=[await hero(await account()),await hero(await account())].sort((a,b)=>a.id<b.id?-1:1);
+  const waiterDeck=await deckOf(waiter),seekerDeck=await deckOf(seeker);
+  await send(waiter,{action:'queue',deckId:waiterDeck});
+  const held=await begin();
+  await held.query('SELECT 1 FROM card_queue WHERE character_id=$1 FOR UPDATE',[waiter.id]);
+  const found=send(seeker,{action:'queue',deckId:seekerDeck});
+  await waiting(1);
+  const invited=assert.rejects(send(waiter,{action:'invite',name:seeker.name,deckId:waiterDeck}),/already_playing/);
+  await waiting(2);await end(held);
+  assert.ok((await found).game);await invited;
+
   // Przy wyłączonym systemie kart dymek o nich milczy.
   const quiet=await packNow(early);
   await publishCards({enabled:false});

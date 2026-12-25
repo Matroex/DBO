@@ -160,6 +160,8 @@ const actions={
  },
  async leaveQueue(c,{me}){await c.query('DELETE FROM card_queue WHERE character_id=$1',[me.id]);},
  async invite(c,{rules,me,input,now}){
+  // Jak w queue: zaproszenie też blokuje dwie postacie, bez tego zakleszcza się z parowaniem.
+  await matchLock(c);
   const {rows:[target]}=await c.query('SELECT id FROM characters WHERE lower(name)=lower($1) AND deleted_at IS NULL',[input.name]);
   if(!target||target.id===me.id)throw Error('player_not_found');
   // Adresat też zablokowany: inaczej zaproszenie mogłoby powstać po pakowaniu, które je właśnie usunęło.
