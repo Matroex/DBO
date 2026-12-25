@@ -212,6 +212,25 @@ test('SSJ God and Perfect SSB draw their own body between the two aura sheets, e
   // Frame index = sheet column + 7 * row: entry frame 0, then 17 (flash), loop 42 and 69, back to 42.
   for(const [age,n] of [[0,0],[850,17],[2100,42],[3450,69],[3500,42]])
    assert.deepEqual(frame(1000+age)[0].slice(1,3),[n%7*192,Math.floor(n/7)*192],id+' '+age);
-  assert.equal(forms.needsFastFrame(4550),true);
+  // Szybkie klatki tylko na wejściu; pętla aury idzie zwykłym rytmem mapy.
+  assert.equal(forms.needsFastFrame(2000),true);
+  assert.equal(forms.needsFastFrame(4550),false);
  }
+});
+
+test('Entry of a sheet-aura form waits for both auras; a failed sheet leaves the drawn aura',t=>{
+ const images=[];
+ globalThis.Image=class {naturalWidth=384;complete=false;constructor(){images.push(this);}};
+ globalThis.matchMedia=()=>({matches:false});
+ t.after(()=>{delete globalThis.Image;delete globalThis.matchMedia;});
+ let calls=[];
+ const ctx=new Proxy({drawImage(...args){calls.push(args[0].src.split('/').pop());},createRadialGradient(){return {addColorStop(){}};}},{get:(obj,key)=>obj[key]??(()=>{})});
+ const forms=createWorldForms();
+ forms.setUnlocked('hero',['ssj-god']);forms.set('');forms.set('ssj-god');
+ assert.equal(forms.draw(ctx,{src:'walk.png'},0,0,1000),false);
+ const auras=images.filter(i=>i.src?.includes('/aura-'));
+ assert.equal(auras.length,2);
+ for(const aura of auras){aura.complete=true;aura.naturalWidth=0;}
+ assert.equal(forms.draw(ctx,{src:'walk.png'},0,0,5000),true);
+ assert.deepEqual(calls,['walk.png']);
 });

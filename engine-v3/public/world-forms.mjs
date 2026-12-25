@@ -62,7 +62,7 @@ export function createWorldForms(getRace=()=>'saiyan',choose=()=>{}){
  const chargeBody=new Image();
  chargeBody.src='/engine-art/forms/body-kaioken.png';
  let owner, active, previous, entered, pending, synced;
- let unlocked=new Set(), names={}, running='', bar, list, auraDrawnAt=0;
+ let unlocked=new Set(), names={}, running='', bar, list;
  function useCharacter(id) {
   if(owner===id)return;
   owner=id;unlocked=new Set();names={};running='';active=previous=undefined;
@@ -162,14 +162,15 @@ export function createWorldForms(getRace=()=>'saiyan',choose=()=>{}){
   const shell=charging?Math.max(0,1-Math.abs(age-900)/270):0;
   const height=51+4*Math.sin(t/270)+release*14;
   // Arkusz aury 7 kolumn po 192 px, klatka co 50 ms: 0-41 wejście, 42-69 pętla. Kotwica stóp (96,156).
-  const sheetAura=active.layers;
+  // Arkusz, który się nie wczytał, zostawia aurę rysowaną kodem.
+  const sheetAura=active.layers?.every(s=>s.naturalWidth)?active.layers:undefined;
   const step=reduced.matches?42:charging?Math.floor(age/50):42+Math.floor((Number.isFinite(age)?age-2100:time)%1400/50);
   const layer=i=>{
    const s=sheetAura[i];
-   if(s.naturalWidth)ctx.drawImage(s,step%7*192,Math.floor(step/7)*192,192,192,-48,-34-62*50/96,96,100);
+   ctx.drawImage(s,step%7*192,Math.floor(step/7)*192,192,192,-48,-34-62*50/96,96,100);
   };
   ctx.save();
-  if(sheetAura){auraDrawnAt=time;layer(0);}
+  if(sheetAura)layer(0);
   else{
   if(active.outer&&(!charging||age>1140)){
    const strength=charging?Math.min(1,(age-1140)/270):.74;
@@ -319,6 +320,8 @@ export function createWorldForms(getRace=()=>'saiyan',choose=()=>{}){
   const image=auraOnly?undefined:sheet(active);
   if(!auraOnly&&!image?.naturalWidth)return false;
   if(pending&&active.frost&&!sheet(previous)?.naturalWidth)return false;
+  // Wejście rusza dopiero z aurami (albo po ich błędzie), inaczej pierwsza przemiana idzie bez nich.
+  if(pending&&active.layers?.some(s=>s.complete===false))return false;
   if(pending){entered=time;pending=false}
   const age=time-entered;
   if(active.aura){drawPact(ctx,base,image,frame,row,time,age);return true;}
@@ -375,7 +378,6 @@ export function createWorldForms(getRace=()=>'saiyan',choose=()=>{}){
   if(!active||reduced.matches)return false;
   const age=time-entered;
   if(pending)return false;
-  if(active.layers&&time-auraDrawnAt>=50)return true;
   if(age<(active.ascension?2100:1600))return true;
   const profile=lightningProfiles[active.id];
   if(!profile)return false;
