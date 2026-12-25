@@ -4,7 +4,7 @@ import {registerHooks} from 'node:module';
 
 // Stół z public/ na udawanym DOM-ie: moduły przeglądarkowe zastępują zaślepki, a animacje tylko notują wywołania.
 const stubs={
- '/card-view.mjs':'export const abilityList=()=>document.createElement("ul");export const cardTile=()=>{const tile=document.createElement("div"),cost=document.createElement("span");cost.className="dbo-card-cost";const name=document.createElement("span");name.className="dbo-card-name";tile.offsetWidth=100;tile.append(cost,name);return tile;};',
+ '/card-view.mjs':'export const abilityList=()=>document.createElement("ul");export const cardTile=()=>{const tile=document.createElement("div"),cost=document.createElement("span");cost.className="dbo-card-cost";const name=document.createElement("span");name.className="dbo-card-name";const power=document.createElement("span");power.className="dbo-card-power";tile.offsetWidth=100;tile.append(cost,name,power);return tile;};',
  '/confirm-click.mjs':'export const confirmClick=()=>true;',
  '/card-fx.mjs':'export const createCardFx=()=>({snapshot:()=>null,play:async()=>{globalThis.fxCalls.push("play");},skip:()=>{globalThis.fxCalls.push("skip");}});',
 };
@@ -547,4 +547,10 @@ test('„Atakuj” that has just come alive ignores the second click of a double
  table.card(9).onclick();await settle();
  action(table).onclick();await settle();
  assert.deepEqual(table.sent,[]);
+});
+
+test('the current power of a warrior is written in the power field of its card',async t=>{
+ const table=await open(t,game=>{game.me.field=[{u:5,card:'k',tapped:false,power:15000,keywords:[],under:1}];});
+ assert.equal(table.card(5).all().find(n=>n.className==='dbo-card-power').textContent,'15000');
+ assert.ok(table.card(5).all().some(n=>n.className==='card-evolved'));
 });

@@ -363,7 +363,10 @@ export function initCardTable({root,api,characterId,enabled,open}){
   const zone=el('div','card-zone card-field',...side.field.map(entry=>{
    const {u}=entry,target=targets.includes(u),attacker=own&&game.moves.attack.some(m=>m.u===u),blocker=blockers.includes(u);
    const onClick=blocker?()=>toggle(choice,u):target?()=>pickTarget(game,u):attacker?()=>select('attack',u):null;
-   const tile=el('div','card-unit',cardTile(game.cards[entry.card]),el('span','card-power',String(entry.power)+(entry.under?' ⬆':'')));
+   // Bieżąca siła stoi w polu siły na karcie, obok kółka many, a nie na nim.
+   const face=cardTile(game.cards[entry.card]);face.querySelector('.dbo-card-power').textContent=String(entry.power);
+   const tile=el('div','card-unit',face);
+   if(entry.under)tile.append(el('span','card-evolved','⬆'));
    if(entry.asleep)tile.append(el('span','card-zzz','zzz'));
    const node=piece(game,tile,entry.card,onClick,(entry.tapped?'is-tapped ':'')+(target?'is-target ':'')+(attacker||blocker?'is-ready ':'')+(selected?.u===u||picked.has(u)?'is-selected':''),u);
    if(attacker)draggable(node,'attack',u,game);

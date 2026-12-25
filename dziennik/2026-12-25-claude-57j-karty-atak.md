@@ -16,3 +16,5 @@ Nauka: celowanie (`aim`) to tylko podgląd: nie podnosi wersji partii, nie rusza
 - Prawdziwy telefon niesprawdzony.
 - Na telefonie w pionie długie pytanie o blok łamie nagłówek na dwa wiersze.
 - Właściciel ogląda zrzuty i GIF-y przed merge'em.
+
+Po zrzutach: siła wojownika stoi w polu siły karty (nie nachodzi na kółko many), a dziennik ruchów na komputerze jest przypięty pod okrągłym guzikiem. Zrzuty: `evidence/2026-12-25-57j-atak/v2/`.

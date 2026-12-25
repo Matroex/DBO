@@ -54,8 +54,9 @@
 .card-piece.is-ready{box-shadow:0 0 0 2px #8fe3a0}.card-piece.is-target{box-shadow:0 0 0 3px #ff6f5e;cursor:crosshair}
 .card-piece.is-selected{box-shadow:0 0 0 3px #ffd085;transform:translateY(-4px)}
 .card-piece.is-tapped{transform:rotate(12deg);filter:brightness(.6)}
-.card-power{position:absolute;z-index:6;left:-3px;bottom:-3px;padding:1px 5px;border-radius:8px;background:#c78d42;color:#10202e;font:800 12px system-ui}
-.card-unit .dbo-card-power{visibility:hidden}
+/* Siła wojownika: cyfry karty w lewym dolnym polu. Pięć cyfr kończy się przed kółkiem many (od 43% szerokości). */
+.card-unit .dbo-card .dbo-card-power{left:3%;top:89.6%;height:9.2%}
+.card-evolved{position:absolute;z-index:6;right:-3px;bottom:14%;padding:0 4px;border-radius:8px;background:#c78d42;color:#10202e;font:800 11px system-ui}
 .card-back{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;box-sizing:border-box;width:var(--cs);aspect-ratio:3/4;border:2px solid #b08c52;border-radius:6px;background:url(/engine-art/cards/rewers.webp) center/cover,repeating-linear-gradient(45deg,#1b3350,#1b3350 6px,#12263d 6px,#12263d 12px);color:#ffe0a3;font:700 9px system-ui;text-align:center;text-shadow:0 0 3px #000,0 1px 3px #000}
 .card-ghost .card-back{width:100%}
 .dbi-cards button.card-pile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:var(--cs);min-height:0;aspect-ratio:3/4;padding:0;font-size:9px}
@@ -99,6 +100,8 @@
 .card-choice .card-piece{width:var(--ch)}
 .card-owner{display:block;font-size:11px;color:#c9d6e2}
 .card-log{margin:8px 0;padding-left:20px;font-size:12px;color:#c9d6e2}
+/* Komputer: dziennik stoi jak guzik (pod nim, nad „Poddaj się”), więc przewijany stół go pod guzik nie wsunie. */
+@media(min-width:721px) and (min-height:501px){.card-side .card-log{position:fixed;top:calc(50% + 66px);bottom:76px;right:calc(max(1vw,(100vw - 1500px) / 2) + 10px);box-sizing:border-box;width:210px;margin:0;overflow:auto}}
 
 /* Przeciąganie: palec na karcie przeciąga, a nie przewija stronę. */
 .card-piece.is-draggable{touch-action:none;user-select:none;cursor:grab}
