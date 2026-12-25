@@ -123,6 +123,7 @@ button.dbo-card:is(:hover,:focus-visible){box-shadow:0 0 0 3px #ffd085}
 /* [57c] Poczekalnia, stół i ranking. Układ stołu: mana, tarcze i stosy, pola bitwy; przeciwnik u góry. */
 .dbi-cards :is(.card-play,.card-lobby)[hidden]{display:none}
 .card-lobby{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin:12px 0}
+.card-lobby>p{grid-column:1/-1}
 .card-lobby-box{border:1px solid #b08c52;border-radius:8px;background:#0d1c2c;padding:10px 12px;overflow-x:auto}
 .card-lobby-box h3,.card-choice h3{margin:0 0 6px;font:700 18px Georgia,serif;color:#ffd085}
 .dbi-cards .card-play :is(select,input){padding:7px 10px;border:1px solid #4b697f;border-radius:6px;background:#0d1c2c;color:#eef5fb}
