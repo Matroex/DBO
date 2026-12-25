@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {initialManualTower,placeFloor,advanceManualTower,manualTowerInput,manualTowerTickMs,telegraphMs,dropTowerForm,mergeEffects} from '../src/battle/manual-high-tower.mjs';
+import {initialManualTower,placeFloor,advanceManualTower,manualTowerInput,manualTowerTickMs,telegraphMs,dropTowerForm,mergeEffects,manualTowerView} from '../src/battle/manual-high-tower.mjs';
 import {chooseLoadout} from '../src/battle/manual-tower-session.mjs';
 import {legacyHighTowerRules,validateHighTowerRules} from '../src/content/high-tower-rules.mjs';
 
@@ -96,4 +96,9 @@ test('[52a] wróg trafiany z dystansu podchodzi i atakuje',()=>{
  step();
  until(()=>s.foes[0].strikeAt!==null);
  assert.ok(s.foes[0].z-s.position<=48);
+});
+
+test('[52] koszt Przemiany w widoku rośnie z każdym użyciem, tak jak liczy go serwer',()=>{
+ const s=initialManualTower(1);s.formOption={id:'ssj',name:'x',costKi:100,backlash:1.5};
+ for(const [uses,cost] of [[0,100],[1,150],[2,225]]){s.formUses=uses;assert.equal(manualTowerView(s,0).form.cost,cost);}
 });
