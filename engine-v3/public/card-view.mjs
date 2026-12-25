@@ -66,9 +66,41 @@ function numeral(className,text){
  draw();
  return node;
 }
-const ability=(tag,{text,hint})=>{
+// Własne ikony [57k]: błyskawica w pomarańczowym kółku (Shield Trigger) i niebieska świecąca kula (Blocker).
+// Kształt: [znacznik, atrybuty]; fill 'g0', 'g1' to kolejne gradienty ikony: [cx, cy, r, [[offset, kolor, krycie]]].
+const icons={
+ ST:{
+  gradients:[['38%','30%','75%',[[0,'#ffe27a'],[.45,'#ff9d1c'],[1,'#c23c00']]],['50%','20%','80%',[[0,'#ffffff'],[.55,'#fff6a8'],[1,'#ffd21f']]]],
+  shapes:[['circle',{cx:10,cy:10,r:9.5,fill:'g0',stroke:'#5e1d00','stroke-width':.9}],
+   ['circle',{cx:10,cy:10,r:8.1,fill:'none',stroke:'#ffd98a','stroke-width':.6,opacity:.75}],
+   ['path',{d:'M12.7 1.7 4.6 11.2h4.3L6.9 18.4l8.7-10.2h-4.5z',fill:'g1',stroke:'#6e2300','stroke-width':.85,'stroke-linejoin':'round'}]]},
+ B:{
+  gradients:[['50%','50%','50%',[[.68,'#8fe6ff',1],[1,'#2aa8ff',0]]],['36%','30%','74%',[[0,'#e9fdff'],[.22,'#72d8ff'],[.6,'#1668e0'],[1,'#051b56']]]],
+  shapes:[['circle',{cx:10,cy:10,r:10,fill:'g0'}],
+   ['circle',{cx:10,cy:10,r:7.9,fill:'g1',stroke:'#04153f','stroke-width':.7}],
+   ['path',{d:'M4.3 12.6a6.3 6.3 0 0 0 11.4 0 7.4 7.4 0 0 1-11.4 0z',fill:'#9ff0ff',opacity:.8}],
+   ['ellipse',{cx:7.5,cy:6.3,rx:2.7,ry:1.7,fill:'#fff',opacity:.9,transform:'rotate(-35 7.5 6.3)'}]]},
+};
+let signs=0;
+function sign(name){
+ const marker=el('b','');
+ if(!name){marker.textContent='■';return marker;}
+ // Ozdoba: obok stoi ta sama nazwa tekstem.
+ const {gradients,shapes}=icons[name],svg=svgNode('svg',{class:'dbo-sign',viewBox:'0 0 20 20','aria-hidden':'true'});
+ // Własne id w każdej ikonie: wspólne <defs> znikałoby, gdy pierwsza karta na stronie jest ukryta.
+ const prefix='dbo-sign-'+(++signs)+'-';
+ gradients.forEach(([cx,cy,r,stops],i)=>{
+  const gradient=svgNode('radialGradient',{id:prefix+i,cx,cy,r});
+  gradient.append(...stops.map(([offset,color,opacity=1])=>svgNode('stop',{offset,'stop-color':color,'stop-opacity':opacity})));
+  svg.append(gradient);
+ });
+ svg.append(...shapes.map(([tag,attributes])=>svgNode(tag,{...attributes,...attributes.fill?.startsWith('g')&&{fill:'url(#'+prefix+attributes.fill.slice(1)+')'}})));
+ marker.append(svg);
+ return marker;
+}
+const ability=(tag,{text,hint,icon})=>{
  const row=el(tag,'');
- row.append(el('b','','■'),text.charAt(0).toUpperCase()+text.slice(1));
+ row.append(sign(icon),text);
  if(hint)row.append(' ',el('i','','('+hint+')'));
  return row;
 };
@@ -100,7 +132,7 @@ function dust(tile){
 // Stół przekazuje samą definicję, więc Holo czytamy też z niej (w albumie `holo` to liczba sztuk).
 export function cardTile(card,{holo=card.holo===true,locked=false,onClick}={}){
  // Układ pól według wzoru karty; położenie na ramce ustawia cards.css.
- const rows=abilityRows(card.text),evolves=rows.find(row=>row.text.startsWith('EW: '))?.text.slice(4);
+ const rows=abilityRows(card.text),evolves=rows.find(row=>row.evolves)?.evolves;
  const tile=el(onClick?'button':'div','dbo-card dbo-card-'+card.color+(evolves?' is-evo':'')+(holo?' is-holo':'')+(locked?' is-locked':''));
  if(onClick){tile.type='button';tile.onclick=onClick;}
  const frame=el('span','dbo-card-art'),placeholder=el('span','dbo-card-placeholder',card.kind==='spell'?'✦':'?');
