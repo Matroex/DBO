@@ -219,6 +219,7 @@ const worldLiveLabAssets=new Map([
  ['/world-lab/tower-dialog.mjs',['./client/tower-dialog.mjs','text/javascript; charset=utf-8']]
 ]);
 const worldEditorAssets=new Map([
+ ['/progression.js',['../dist/domain/progression.js','text/javascript; charset=utf-8']],
  ['/content-studio',['../public/content-studio.html','text/html; charset=utf-8']],
  ['/content-studio.mjs',['../public/content-studio.mjs','text/javascript; charset=utf-8']],
  ['/race-labels.mjs',['../public/race-labels.mjs','text/javascript; charset=utf-8']],

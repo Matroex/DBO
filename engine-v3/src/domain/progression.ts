@@ -1,21 +1,36 @@
-export interface ExperienceRules {maxLevel:number;firstEnd:number;secondEnd:number;thirdEnd:number;firstStep:number;secondBase:number;secondStep:number;thirdBase:number;thirdStep:number;exponentialBase:number;exponentialGrowth:number}
+export interface ExperienceRules {maxLevel:number;firstEnd:number;secondEnd:number;thirdEnd:number;firstStep:number;secondBase:number;secondStep:number;thirdBase:number;thirdStep:number;exponentialBase:number;exponentialGrowth:number;mobPenaltyLevel?:number;mobPenaltyMultiplier?:number}
+// Tyle cyfr mieszczą kolumny EXP (numeric(1000,0), migracja 219).
+const maxExperienceDigits=999;
+const curveDigits=(r:ExperienceRules,level:number)=>Math.log10(r.exponentialBase)+(level-r.thirdEnd)*Math.log10(r.exponentialGrowth);
 export const legacyExperienceRules:ExperienceRules={maxLevel:500,firstEnd:50,secondEnd:100,thirdEnd:200,firstStep:1000,secondBase:50000,secondStep:2000,thirdBase:150000,thirdStep:5000,exponentialBase:650000,exponentialGrowth:1.05};
 export function requiredExperience(r:ExperienceRules,level:number):bigint{
  if(!Number.isSafeInteger(level)||level<1)throw Error('Invalid level');
  if(level>=r.maxLevel)return 0n;
  const n=level<=r.firstEnd?level*r.firstStep:level<=r.secondEnd?r.secondBase+(level-r.firstEnd)*r.secondStep:level<=r.thirdEnd?r.thirdBase+(level-r.secondEnd)*r.thirdStep:Math.ceil(r.exponentialBase*Math.pow(r.exponentialGrowth,level-r.thirdEnd));
- if(!Number.isSafeInteger(n)||n<=0)throw Error('Invalid experience threshold');
- return BigInt(n);
+ if(Number.isSafeInteger(n)&&n>0)return BigInt(n);
+ // Powyżej 2^53 (nawet poza zakresem number) składamy liczbę z logarytmu: 15 cyfr dokładnych, dalej zera.
+ const digits=level>r.thirdEnd?curveDigits(r,level):NaN,exponent=Math.floor(digits);
+ if(!(exponent>=15&&digits<maxExperienceDigits))throw Error('Invalid experience threshold');
+ return BigInt(Math.round(10**(digits-exponent)*1e15))*10n**BigInt(exponent-15);
 }
 
 export function validateExperienceRules(input:unknown):ExperienceRules{
  if(!input||typeof input!=='object')throw Error('Invalid experience rules');
  const v=input as Record<string,unknown>;
- const read=(k:keyof ExperienceRules)=>{const n=v[k];if(typeof n!=='number'||!Number.isFinite(n)||n<=0||(k!=='exponentialGrowth'&&!Number.isSafeInteger(n)))throw Error('Invalid experience rule '+k);return n;};
- const r={maxLevel:read('maxLevel'),firstEnd:read('firstEnd'),secondEnd:read('secondEnd'),thirdEnd:read('thirdEnd'),firstStep:read('firstStep'),secondBase:read('secondBase'),secondStep:read('secondStep'),thirdBase:read('thirdBase'),thirdStep:read('thirdStep'),exponentialBase:read('exponentialBase'),exponentialGrowth:read('exponentialGrowth')};
- if(r.maxLevel>10000||r.firstEnd>r.secondEnd||r.secondEnd>r.thirdEnd||r.exponentialGrowth<1)throw Error('Invalid experience curve');
- for(let l=1;l<r.maxLevel;l++)requiredExperience(r,l);
+ const read=(k:keyof ExperienceRules)=>{const n=v[k];if(typeof n!=='number'||!Number.isFinite(n)||n<=0||(k!=='exponentialGrowth'&&k!=='mobPenaltyMultiplier'&&!Number.isSafeInteger(n)))throw Error('Invalid experience rule '+k);return n;};
+ const r={maxLevel:read('maxLevel'),firstEnd:read('firstEnd'),secondEnd:read('secondEnd'),thirdEnd:read('thirdEnd'),firstStep:read('firstStep'),secondBase:read('secondBase'),secondStep:read('secondStep'),thirdBase:read('thirdBase'),thirdStep:read('thirdStep'),exponentialBase:read('exponentialBase'),exponentialGrowth:read('exponentialGrowth'),
+  // Rewizje sprzed migracji 219 nie mają kary za mobów od progu.
+  ...(v.mobPenaltyLevel===undefined?{}:{mobPenaltyLevel:read('mobPenaltyLevel'),mobPenaltyMultiplier:read('mobPenaltyMultiplier')})};
+ if(r.maxLevel>1_000_000||(r.mobPenaltyMultiplier??1)>10||r.firstEnd>r.secondEnd||r.secondEnd>r.thirdEnd||r.exponentialGrowth<1)throw Error('Invalid experience curve');
+ // Progi rosną w obrębie przedziału, więc wystarczy sprawdzić jego koniec (bez pętli po milionie poziomów).
+ for(const end of [r.firstEnd,r.secondEnd,r.thirdEnd,r.maxLevel-1]){const l=Math.min(end,r.maxLevel-1);if(l>=1)requiredExperience(r,l);}
  return r;
+}
+// Od progu poziomu postaci mob i boss dają mniej EXP (niezależnie od różnicy poziomów).
+export function mobPenaltyExperience(r:ExperienceRules|undefined,playerLevel:number,xp:bigint){
+ if(r?.mobPenaltyLevel===undefined||playerLevel<r.mobPenaltyLevel||xp<=0n)return xp;
+ const reduced=xp*BigInt(Math.round((r.mobPenaltyMultiplier??1)*10000))/10000n;
+ return reduced>0n?reduced:1n;
 }
 // Read-only view: publication of a new curve must not mutate character progression.
 export function experienceProgress(r:ExperienceRules,level:number,experience:bigint){

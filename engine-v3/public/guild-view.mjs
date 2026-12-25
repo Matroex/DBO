@@ -149,7 +149,7 @@ function deposit({economy},self,act){
  const badge=()=>icon('exp-badge.svg'),coin=()=>h('img',{class:'dbi-zeni-icon',src:'/engine-art/ui/dragon-coin.png',alt:''});
  const row=(label,...value)=>h('div',{class:'dbi-guild-deposit-ledger-row'},h('span',{class:'dbi-guild-deposit-ledger-label'},label),h('strong',{class:'dbi-guild-deposit-amount'},value));
  const form=(currency,label,aria)=>{
-  const input=h('input',{name:'amount',inputmode:'numeric',pattern:'[1-9][0-9]{0,39}',maxlength:'40',placeholder:'Ilość do wpisania','aria-label':aria,required:true});
+  const input=h('input',{name:'amount',inputmode:'numeric',pattern:'[1-9][0-9]{0,998}',maxlength:'999',placeholder:'Ilość do wpisania','aria-label':aria,required:true});
   return h('form',{class:'dbi-guild-deposit-form','data-deposit':currency,onsubmit:e=>{e.preventDefault();act.deposit(currency,input.value.trim());}},
    h('label',{class:'dbi-guild-deposit-form-label'},label),input,h('button',{type:'submit'},icon('icon-deposit.svg'),'Wpłać'));
  };

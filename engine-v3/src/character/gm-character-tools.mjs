@@ -106,13 +106,13 @@ async function readCommand(req,action){
   typeof input.operationId!=='string'||!uuid.test(input.operationId))throw Error();
  const keys={levels:['count'],progress:['level','experience'],wallet:['currencyId','balance'],teleport:['mapId']}[action];
  if(Object.keys(input).length!==keys.length+2||!keys.every(key=>Object.hasOwn(input,key)))throw Error();
- const unsigned=value=>typeof value==='string'&&/^(?:0|[1-9][0-9]{0,39})$/.test(value);
+ const unsigned=(value,digits=40)=>typeof value==='string'&&value.length<=digits&&/^(?:0|[1-9][0-9]*)$/.test(value);
  let value;
  if(action==='levels'){
   if(!Number.isSafeInteger(input.count)||input.count<1)throw Error();
   value=input.count;
  }else if(action==='progress'){
-  if(!Number.isSafeInteger(input.level)||input.level<1||!unsigned(input.experience))throw Error();
+  if(!Number.isSafeInteger(input.level)||input.level<1||!unsigned(input.experience,999))throw Error();
   value={level:input.level,experience:input.experience};
  }else if(action==='wallet'){
   if(!['gold','zeni','dragon_coin'].includes(input.currencyId)||!unsigned(input.balance))throw Error();
