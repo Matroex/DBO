@@ -1,6 +1,6 @@
 // Album kart i Pył kart [57a]. Funkcje `addCards`/`takeCards` wymagają otwartej transakcji i zablokowanej postaci.
 import {randomUUID} from 'node:crypto';
-import {publishedCardRules,deckLegal,starterDeck,raceColors,deckSize,copyLimit,deckLimit} from '../content/card-rules.mjs';
+import {publishedCardRules,deckLegal,starterDeck,raceColors,deckMin,deckMax,copyLimit,deckLimit} from '../content/card-rules.mjs';
 import {changeWallet} from '../economy/wallet.mjs';
 import {once} from '../inventory/usable-items.mjs';
 
@@ -39,7 +39,7 @@ export async function cardsView(c,accountId,characterId){
  const count=new Map(rows.filter(r=>known.has(r.card_id)).map(r=>[r.card_id,r.normal+r.holo]));
  const {rows:decks}=await c.query('SELECT id,name,cards FROM character_card_decks WHERE character_id=$1 ORDER BY created_at,id',[characterId]);
  const color=raceColors[race]??null;
- return {enabled:true,deckSize,copyLimit,deckLimit,decks:decks.map(d=>({...d,legal:deckLegal(d.cards,count)})),
+ return {enabled:true,deckMin,deckMax,copyLimit,deckLimit,decks:decks.map(d=>({...d,legal:deckLegal(d.cards,count)})),
   starter:{color,claimed:rows.some(r=>r.starter>0),available:!!starterDeck(rules,color)},dust:wallet?.balance??'0',dustValues:rules.dust,holoMultiplier:rules.holoMultiplier,
   cards:rules.cards.map(card=>({...card,normal:owned.get(card.id)?.normal??0,holo:owned.get(card.id)?.holo??0,boundNormal:owned.get(card.id)?.bound_normal??0,boundHolo:owned.get(card.id)?.bound_holo??0,starter:owned.get(card.id)?.starter??0}))};
 }
@@ -64,10 +64,10 @@ async function changeDecks(c,accountId,characterId,{action,deckId,name,cards}){
  }else if(action==='deleteDeck'){
   await c.query('DELETE FROM character_card_decks WHERE id=$1 AND character_id=$2',[deckId,characterId]);
  }else{
-  // Zapis niepełnej talii jest dozwolony; do gry nadaje się dopiero pełna (`legal`).
+  // Zapis niepełnej talii jest dozwolony; do gry nadaje się dopiero od 40 kart (`legal`).
   const {rows}=await c.query('SELECT card_id,normal+holo AS n FROM character_cards WHERE character_id=$1',[characterId]);
   const owned=new Map(rows.map(r=>[r.card_id,r.n])),entries=Object.entries(cards);
-  if(entries.reduce((sum,[,n])=>sum+n,0)>deckSize||!entries.every(([id,n])=>n<=copyLimit&&n<=(owned.get(id)??0)&&rules.cards.some(x=>x.id===id)))throw Error('deck_invalid');
+  if(entries.reduce((sum,[,n])=>sum+n,0)>deckMax||!entries.every(([id,n])=>n<=copyLimit&&n<=(owned.get(id)??0)&&rules.cards.some(x=>x.id===id)))throw Error('deck_invalid');
   const {rows:decks}=await c.query('SELECT id FROM character_card_decks WHERE character_id=$1',[characterId]);
   if(decks.length>=deckLimit&&!decks.some(d=>d.id===deckId))throw Error('deck_limit');
   if(!(await insert(deckId,name,cards)).rowCount)throw Error('not_found');

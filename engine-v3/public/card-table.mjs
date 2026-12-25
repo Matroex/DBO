@@ -236,7 +236,7 @@ export function initCardTable({root,api,characterId,enabled,open}){
    const accept=button('Graj',()=>void send({action:'accept',inviteId:invite.id,deckId:deck.value}),'market-primary');accept.disabled=none;
    return el('p','card-invite',el('strong','',invite.name),' zaprasza Cię do gry. ',accept,button('Odrzuć',()=>void send({action:'decline',inviteId:invite.id})));
   });
-  return [none?el('p','','Najpierw zbuduj pełną talię w zakładce „Talie”.'):el('label','card-lobby-deck','Grasz talią ',deck),...invites,el('div','card-lobby',queue,form)];
+  return [none?el('p','','Najpierw zbuduj gotową talię (od 40 do 50 kart) w zakładce „Talie”.'):el('label','card-lobby-deck','Grasz talią ',deck),...invites,el('div','card-lobby',queue,form)];
  }
 
  // ---------- Stół ----------

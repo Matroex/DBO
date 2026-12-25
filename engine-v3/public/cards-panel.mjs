@@ -49,7 +49,7 @@ export function initCards({root,menuButton,api,characterId,visible,onTab}){
  function deckTile(deck){
   const best=Object.keys(deck.cards).map(find).filter(Boolean).sort((a,b)=>rarityOrder.indexOf(b.rarity)-rarityOrder.indexOf(a.rarity)||(b.power??0)-(a.power??0))[0];
   const item=el('li','deck-tile'),open=button('',()=>edit(deck.id,deck.name,deck.cards),'deck-open');
-  const state=deckTotal(deck.cards)+'/'+data.deckSize+(deck.legal?'':' · niegotowa');
+  const state=deckTotal(deck.cards)+' kart'+(deck.legal?'':' · niegotowa');
   open.setAttribute('aria-label','Edytuj talię '+deck.name+', '+state);
   open.append(best?cardTile(best,{holo:best.holo>0}):el('span','card-back','Pusta'),
    el('strong','',deck.name),el('span',deck.legal?'is-ready':'is-broken',state));
@@ -70,9 +70,9 @@ export function initCards({root,menuButton,api,characterId,visible,onTab}){
   if(!enabled)return;
   const {starter,decks}=data;
   $('#cardsStarter').hidden=starter.claimed||!starter.color;
-  $('#cardsStarterInfo').textContent=starter.available?'Darmowa talia startowa: '+data.deckSize+' kart, kolor '+(colorNames[starter.color]??'').toLocaleLowerCase('pl')+'. Raz na postać; tych kart nie można sprzedać ani zniszczyć.':errors.starter_unavailable;
+  $('#cardsStarterInfo').textContent=starter.available?'Darmowa talia startowa: '+data.deckMin+' kart, kolor '+(colorNames[starter.color]??'').toLocaleLowerCase('pl')+'. Raz na postać; tych kart nie można sprzedać ani zniszczyć.':errors.starter_unavailable;
   $('#cardsStarterClaim').disabled=busy||!starter.available;
-  $('#deckTotal').textContent='Twoje talie: '+decks.length+'/'+data.deckLimit;
+  $('#deckTotal').textContent='Twoje talie: '+decks.length+'/'+data.deckLimit+' · do gry od '+data.deckMin+' do '+data.deckMax+' kart';
   const tiles=decks.map(deckTile);
   if(decks.length<data.deckLimit){
    const item=el('li','deck-tile'),add=button('+',()=>edit(crypto.randomUUID(),'Talia '+(decks.length+1),{}),'deck-new');
@@ -80,7 +80,10 @@ export function initCards({root,menuButton,api,characterId,visible,onTab}){
   }
   $('#deckList').replaceChildren(...tiles);
   if(!editing)return;
-  $('#deckCount').textContent=deckTotal(draft.cards)+'/'+data.deckSize;
+  const total=deckTotal(draft.cards),missing=data.deckMin-total;
+  $('#deckRange').textContent='('+data.deckMin+'–'+data.deckMax+')';
+  $('#deckCount').textContent=total+'/'+data.deckMax+(missing>0?' · brakuje '+missing:'');
+  $('#deckCount').classList.toggle('is-short',missing>0);
   $('#deckCards').replaceChildren(...Object.entries(draft.cards).sort(([a],[b])=>{const x=find(a),y=find(b);return x&&y?catalogOrder(x,y):0;}).map(([id,n])=>{
    const card=find(id),owned=card?card.normal+card.holo:0,item=el('li','');
    const strip=button('',()=>{if(n>1)draft.cards[id]=n-1;else delete draft.cards[id];render();},'deck-strip dbo-card-'+(card?.color??'black')+(n>owned?' is-broken':''));
@@ -90,7 +93,7 @@ export function initCards({root,menuButton,api,characterId,visible,onTab}){
    return item;
   }));
  }
- const canAdd=card=>{const n=draft.cards[card.id]??0;return n<Math.min(data.copyLimit,card.normal+card.holo)&&deckTotal(draft.cards)<data.deckSize;};
+ const canAdd=card=>{const n=draft.cards[card.id]??0;return n<Math.min(data.copyLimit,card.normal+card.holo)&&deckTotal(draft.cards)<data.deckMax;};
  async function deckAction(payload,done){
   if(busy)return;busy=true;render();
   const id=characterId();let message=done;

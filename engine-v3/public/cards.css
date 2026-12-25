@@ -110,8 +110,10 @@ button.dbo-card:is(:hover,:focus-visible){box-shadow:0 0 0 3px #ffd085}
 .deck-cards{display:flex;flex-direction:column;gap:5px;margin:0;min-height:120px;max-height:60vh;overflow-y:auto}
 .dbi-cards button.deck-strip:not(.dbo-card){margin:0;display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;border-left:5px solid var(--edge)!important;text-align:left;text-shadow:0 1px 3px #000,0 0 3px #000;background:linear-gradient(90deg,#0d1c2c 30%,#0d1c2c99 60%,transparent),var(--art,linear-gradient(90deg,transparent,var(--edge))) right 30%/cover}
 .deck-strip b{color:#ffe0a3;white-space:nowrap}
-.deck-count{display:flex;justify-content:space-between;margin:0;padding-top:8px;border-top:1px solid #b08c52}
-.deck-count strong{color:#9fe6ea}
+.deck-count{display:flex;gap:8px;margin:0;padding-top:8px;border-top:1px solid #b08c52}
+.deck-count strong{color:#9fe6ea;white-space:nowrap}
+.deck-count strong.is-short{color:#ff9d8f}
+#deckRange{white-space:nowrap}
 .dbi-cards{--market-edge:#2b4763}
 .dbi-cards button:not(.dbo-card){min-height:38px;padding:7px 12px;border:1px solid #4b697f;border-radius:6px;background:#162c3e;color:#e1ecf5;font:600 13px system-ui,sans-serif;cursor:pointer}
 .dbi-cards button:not(.dbo-card):hover:not(:disabled){border-color:#dfb973}

@@ -27,7 +27,7 @@ async function ownCharacter(c,accountId,characterId){
  if(!row)throw Error('not_found');
  return row;
 }
-// Kopia talii z chwili dołączenia: tylko pełna, z kart, które postać ma i które silnik rozumie.
+// Kopia talii z chwili dołączenia: tylko gotowa (40–50 kart), z kart, które postać ma i które silnik rozumie.
 async function playableDeck(c,rules,characterId,deckId){
  const {rows:[deck]}=await c.query('SELECT cards FROM character_card_decks WHERE id=$1 AND character_id=$2',[deckId,characterId]);
  const {rows}=await c.query('SELECT card_id,normal+holo AS n FROM character_cards WHERE character_id=$1',[characterId]);

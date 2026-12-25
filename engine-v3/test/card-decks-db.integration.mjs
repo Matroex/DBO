@@ -92,13 +92,24 @@ test('decks: starter deck once and locked, limits, and a deck stops being playab
   const full=Object.fromEntries(Array.from({length:10},(_,i)=>['y'+i,4]));
   await pool.query('UPDATE character_cards SET normal=5-holo WHERE character_id=$1',[me.id]);
   await assert.rejects(save({...full,y0:5,y1:3}),/deck_invalid/);
-  await assert.rejects(save({...full,y10:1}),/deck_invalid/);
   await assert.rejects(save({r0:1}),/deck_invalid/);
   await save({y0:1});
   assert.equal((await view()).decks[0].legal,false);
   await save(full);
   state=await view();
   assert.equal(state.decks.length,1);assert.equal(state.decks[0].legal,true);
+  // [57o] Od 40 do 50 kart: 39 się zapisze, ale nie zagra; 51 serwer odrzuca i zostaje poprzednia talia.
+  assert.deepEqual([state.deckMin,state.deckMax],[40,50]);
+  await pool.query("INSERT INTO character_cards(character_id,card_id,normal) VALUES($1,'r0',4)",[me.id]);
+  const ids=[...Array.from({length:12},(_,i)=>'y'+i),'r0'];
+  const sized=n=>Object.fromEntries(ids.map((id,i)=>[id,Math.max(0,Math.min(4,n-4*i))]).filter(([,quantity])=>quantity));
+  for(const [size,legal] of [[39,false],[40,true],[50,true]]){
+   await save(sized(size));
+   assert.equal((await view()).decks[0].legal,legal,String(size));
+  }
+  await assert.rejects(save(sized(51)),/deck_invalid/);
+  assert.equal(Object.values((await view()).decks[0].cards).reduce((a,b)=>a+b),50);
+  await save(full);
   await assert.rejects(change({action:'saveDeck',deckId,name:'Cudza',cards:{}},majin),/not_found/);
   await change({action:'deleteDeck',deckId},majin);
   assert.equal((await view()).decks.length,1);
