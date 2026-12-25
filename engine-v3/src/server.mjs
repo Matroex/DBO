@@ -148,6 +148,7 @@ const playerAssets=new Map([
  ['/card-form.mjs',['card-form.mjs','text/javascript; charset=utf-8']],
  ['/fishing-panel.mjs',['fishing-panel.mjs','text/javascript; charset=utf-8']],
  ['/tower-scene.mjs',['tower-scene.mjs','text/javascript; charset=utf-8']],
+ ['/manual-tower-view.mjs',['manual-tower-view.mjs','text/javascript; charset=utf-8']],
  ['/power-tower-panel.mjs',['power-tower-panel.mjs','text/javascript; charset=utf-8']],
  ['/power-tower.css',['power-tower.css','text/css; charset=utf-8']],
  ['/character-box.mjs',['character-box.mjs','text/javascript; charset=utf-8']],
@@ -448,7 +449,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
      'ui/profile-gold-silhouette.webp',
      'ui/realm-valley.webp'
     ]);
-    if((worldAdapters&&/^(?:world\/|ui\/map-editor\/)[A-Za-z0-9_./-]+\.(png|webp|jpe?g|gif)$/i.test(relative)&&relative.split('/').every(p=>/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/.test(p)))||allowed.has(relative)||/^forms\/body-[a-z0-9]+\.png$/.test(relative)||(/^cards\/(?:[a-z0-9-]+\.webp|manifest\.json)$/.test(relative)&&await cardsOn())||/^ui\/moby\/[a-z0-9-]+\.webp$/.test(relative)||/^techniques\/[a-z0-9][a-z0-9_.-]*_[1-5]\.png$/.test(relative)||/^skills\/(medytacja|trening|ogluszenie|kowalstwo|mistrz|ki|kowalstwo2|postawa|bron|uderzenie|wszystko|pogromca|krwawe)\.png$/.test(relative)||/^items\/[A-Za-z0-9_.-]+\.(png|webp|jpe?g|gif)$/i.test(relative)){
+    if((worldAdapters&&/^(?:world\/|ui\/map-editor\/)[A-Za-z0-9_./-]+\.(png|webp|jpe?g|gif)$/i.test(relative)&&relative.split('/').every(p=>/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/.test(p)))||allowed.has(relative)||/^forms\/body-[a-z0-9]+\.png$/.test(relative)||(/^cards\/(?:[a-z0-9-]+\.webp|manifest\.json)$/.test(relative)&&await cardsOn())||/^ui\/moby\/[a-z0-9-]+\.webp$/.test(relative)||/^ui\/wieza\/(?:tlo|przeciwnicy|animacje|hud)\/[a-z0-9-]+\.png$/.test(relative)||/^techniques\/[a-z0-9][a-z0-9_.-]*_[1-5]\.png$/.test(relative)||/^skills\/(medytacja|trening|ogluszenie|kowalstwo|mistrz|ki|kowalstwo2|postawa|bron|uderzenie|wszystko|pogromca|krwawe)\.png$/.test(relative)||/^items\/[A-Za-z0-9_.-]+\.(png|webp|jpe?g|gif)$/i.test(relative)){
      try{
       const root=await realpath(fileURLToPath(new URL('../../assets/',import.meta.url)));
       // Ikony przedmiotów kart: grafika spoza gita zastępuje zaślepkę z repo na tym samym adresie.

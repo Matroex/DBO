@@ -48,6 +48,7 @@ let inventoryPage=1;
 import {pendingLootBattle,receiveBattleLoot} from '/loot-receipt.mjs';
 import {questGoalView,storyFightPending} from '/quest-goal.mjs';
 import {openTowerDialog} from '/tower-dialog.mjs';
+import {createTowerScene,createTowerHud} from '/manual-tower-view.mjs';
 import {initPowerTower} from '/power-tower-panel.mjs';
 import {remainingSeconds,formatRemaining,activityRefreshDue,battleRefreshDue,battleRefreshPlan,applyBattlePlayer,mergeRefreshedCombat,spiritRefresher} from '/activity-clock.mjs';
 const tabStorage=(()=>{try{return sessionStorage;}catch{return null;}})(),characterKey='dboidle_character';
@@ -3166,8 +3167,6 @@ function renderBattlePanel(w){
  host.querySelector('[data-ki]').textContent=fmt(vitals.ki)+'/'+fmt(vitals.maxKi);
  statusSlots(host.querySelector('.world-status-slots'),b.status!=='running'?[]:[...(b.hero.greenRemainingMs>0?[['Zielona Fasolka Zen · '+Math.ceil(b.hero.greenRemainingMs/1000)+' s','fasolka-zen-green.png']]:[]),...effectSlots(b.hero.effects)]);
  const heroLayer=host.querySelector('.world-hero-grid .hero .world-damage-layer'),hits=freshHits(b,previous?.at);
- // Ręczna Wieża nie ma dziennika, więc tam zostaje różnica HP.
- if(b.manualTower&&changed)damageNumber(heroLayer,'hurt',previous.heroHp-vitals.hp);
  if(b.manualTower)renderManualTower(b,b.status==='running');
  const enemies=$('battleEnemies');enemies.style.setProperty('--enemy-count',String(Math.max(1,Math.min(3,b.enemies.length))));
  const signature=b.id+':'+(b.tower?b.tower.floor+':'+b.tower.group+':':'')+b.enemies.map(e=>e.slot??e.id).join(',');
@@ -3220,7 +3219,7 @@ function renderBattlePanel(w){
  // Łup: w trakcie walki zwijana sekcja „Zdobyte łupy”, po walce „Zdobyty łup” ze skrótami sprzedaży.
  $('worldToggleLoot').hidden=!running;$('battleLootTitle').hidden=running;$('battleLootNote').hidden=running;
  // Po walce main pokazuje tylko podsumowanie i łup (bez pasków bohatera, przeciwników i przebiegu).
- $('battleHero').hidden=!running;$('battleEnemies').hidden=!running||!!b.manualTower;$('worldBattleLog').hidden=!running||!!b.manualTower;
+ $('battleHero').hidden=!running||!!b.manualTower;$('battleEnemies').hidden=!running||!!b.manualTower;$('worldBattleLog').hidden=!running||!!b.manualTower;
  $('battleLootSection').classList.toggle('world-loot-compact',running);
  $('worldBattleLog').hidden=!!b.manualTower||b.status!=='running';
  const log=$('worldBattleLogRows');
@@ -4526,12 +4525,14 @@ $('dailyRefresh').onclick=()=>void refreshDaily();
 
 const manualBits={walk:1,attack:2,dodge:4,s0:8,s1:16,s2:32,s3:64,form:128},manualKeys={w:'walk',arrowup:'walk',j:'attack',k:'dodge',' ':'dodge',1:'s0',2:'s1',3:'s2',4:'s3',5:'form'};
 // Wybór technik przed walką; po pierwszym kroku trzyma go serwer.
-let manualLoadout=null,manualSetupBattle=null,manualHits=[],manualSeen=null;
+let manualLoadout=null,manualSetupBattle=null;
 const manualHeld=new Map(),manualPending=new Map();
 function resetManualControls(){manualHeld.clear();manualPending.clear();}
 async function fillManualSetup(battleId){
  const character=id(),{techniques,transformations}=await api.techniques(character);
  if(id()!==character||manualSetupBattle!==battleId)return;
+ // Lista daje też poziomy do ikon na przyciskach.
+ manualKnown=[...techniques,...transformations];
  let saved={};try{saved=JSON.parse(localStorage.getItem('dbi.tower.'+character))??{};}catch{/* brak pamięci przeglądarki: wybór domyślny */}
  // Ta sama technika nie może stać w dwóch slotach (serwer to odrzuca).
  const taken=new Set(),fill=(select,list,value)=>{select.replaceChildren(new Option('— brak —',''),...list.map(t=>new Option(t.name,t.id)));select.value=!taken.has(value)&&list.some(t=>t.id===value)?value:'';if(select.value)taken.add(select.value);};
@@ -4547,63 +4548,20 @@ $('manualTowerStart').onclick=()=>{
  try{localStorage.setItem('dbi.tower.'+id(),JSON.stringify(manualLoadout));}catch{/* brak pamięci przeglądarki: wybór domyślny */}
  $('manualTowerSetup').hidden=true;manualTickAt=performance.now();
 };
+const towerScene=createTowerScene($('manualTowerScene'),{walkSprite:()=>heroSprite(),format:v=>displayNumber(v)});
+const towerHud=createTowerHud($('manualTower'),{format:v=>displayNumber(v),techniqueImage});
+let manualKnown=[];
 function renderManualTower(battle,running){
- const tower=battle.manualTower,canvas=$('manualTowerScene'),ctx=canvas.getContext('2d'),now=performance.now();
+ const tower=battle.manualTower;
  if(manualSetupBattle!==battle.id){
-  manualSetupBattle=battle.id;manualLoadout=null;manualHits=[];manualSeen=null;resetManualControls();
+  manualSetupBattle=battle.id;manualLoadout=null;manualKnown=[];towerScene.reset();towerHud.reset();resetManualControls();
   // Start dopiero z wczytanymi technikami; po błędzie następne odświeżenie próbuje jeszcze raz.
   $('manualTowerStart').disabled=true;
-  if(!tower.slots&&running)void fillManualSetup(battle.id).catch(error=>{manualSetupBattle=null;$('gameStatus').textContent='Wysoka Wieża: '+error.message;});
+  if(running)void fillManualSetup(battle.id).catch(error=>{manualSetupBattle=null;$('gameStatus').textContent='Wysoka Wieża: '+error.message;});
  }
  $('manualTowerSetup').hidden=!running||!!tower.slots||!!manualLoadout;
- // Liczby obrażeń nad przeciwnikami z różnicy HP między krokami.
- if(manualSeen?.floor===tower.floor)tower.foes.forEach((foe,i)=>{const lost=manualSeen.hp[i]-foe.hp;if(lost>0)manualHits.push({i,text:'-'+displayNumber(lost),until:now+700});});
- manualSeen={floor:tower.floor,hp:tower.foes.map(foe=>foe.hp)};
- manualHits=manualHits.filter(hit=>hit.until>now);
- const project=z=>{const scale=108/(108+Math.max(0,z-tower.position));return {scale,y:80+180*scale};};
- const polygon=(points,color)=>{ctx.fillStyle=color;ctx.beginPath();points.forEach(([x,y],index)=>index?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();};
- ctx.fillStyle='#111923';ctx.fillRect(0,0,760,280);
- polygon([[380,80],[0,280],[760,280]],'#303f4c');
- const walls=['#263746','#3e2f43','#253d43','#40323b','#472b36'];
- const wall=walls[(tower.floor-1)%walls.length];
- polygon([[0,0],[380,80],[0,280]],wall);
- polygon([[760,0],[380,80],[760,280]],wall);
- const target=tower.foes.find(foe=>foe.hp>0);
- const gate=project(565);
- ctx.fillStyle=target?'#141c25':'#8c7243';
- ctx.fillRect(380-32*gate.scale,gate.y-94*gate.scale,64*gate.scale,94*gate.scale);
- const knight=worldImage('assets/ui/moby/straznik-wiezy.webp');
- for(const foe of [...tower.foes].reverse()){
-  if(!foe.hp)continue;
-  const winding=foe.windupMs!==null,{scale,y}=project(foe.z-(winding?13:0)),size=(foe.boss?150:112)*scale,i=tower.foes.indexOf(foe);
-  // Zapowiedź ataku: czerwony krąg pod nogami zacieśnia się do chwili ciosu.
-  if(winding){ctx.fillStyle='rgba(225,60,45,.45)';ctx.beginPath();ctx.ellipse(380,y,size*(.35+foe.windupMs/1600),size*.12,0,0,Math.PI*2);ctx.fill();}
-  if(knight)ctx.drawImage(knight,380-size/2,y-size,size,size);
-  else{ctx.fillStyle=foe.boss?'#df7869':'#c4ac89';ctx.fillRect(380-size/4,y-size/2,size/2,size/2);}
-  if(foe===target){ctx.fillStyle='#160f14';ctx.fillRect(380-size/2,y-size-12,size,7);ctx.fillStyle='#d8463c';ctx.fillRect(380-size/2,y-size-12,size*foe.hp/foe.max,7);}
-  ctx.textAlign='center';
-  if(winding){ctx.font='bold 34px Georgia,serif';ctx.fillStyle='#ffce4a';ctx.fillText('!',380,y-size-18);}
-  ctx.font='bold 18px Georgia,serif';ctx.fillStyle='#fff1b8';
-  for(const hit of manualHits)if(hit.i===i)ctx.fillText(hit.text,380+size/3,y-size/2-(700-(hit.until-now))/20);
- }
- const dashSprite=heroSprite();
- ctx.globalAlpha=tower.dodging?.5:1;
- if(dashSprite.complete&&dashSprite.naturalWidth)ctx.drawImage(dashSprite,0,96,80,96,342+(tower.dodging?-90:0),175,76,91);
- ctx.globalAlpha=1;
- if(tower.charge){ctx.fillStyle='#8fd8ff';ctx.font='bold 16px Georgia,serif';ctx.textAlign='center';ctx.fillText('Ładowanie '+(tower.charge.ms/1000).toFixed(1)+' s',380,170);}
- $('manualTowerTarget').textContent=target?target.name+' (poz. '+target.level+') · '+displayNumber(target.hp)+'/'+displayNumber(target.max)+' HP':'Brama otwarta';
- const wait=ms=>ms>0?' · '+(ms/1000).toFixed(1)+' s':'',ki=cost=>cost>0?' ('+displayNumber(cost)+' KI)':'';
- document.querySelector('#manualTower .tower-controls').hidden=!running;
- for(const button of document.querySelectorAll('[data-tower]')){
-  const action=button.dataset.tower,slot=action[0]==='s'?tower.slots?.[Number(action[1])]:null;
-  let off=!running||!tower.slots;
-  if(action==='walk')off=!running;
-  if(action==='attack')button.textContent='J · Atak'+wait(tower.heroMs);
-  if(action==='dodge')button.textContent='K / Spacja · Odskok'+wait(tower.dodgeMs);
-  if(action[0]==='s'){button.textContent=(Number(action[1])+1)+' · '+(slot?.name?slot.name+ki(slot.cost)+wait(slot.readyMs):'—');off||=!slot?.name;}
-  if(action==='form'){const form=tower.form;button.textContent='5 · '+(form?form.name+(form.turns?' · jeszcze '+form.turns+' tur':ki(form.cost)+wait(form.readyMs)):'Przemiana —');off||=!form;}
-  button.disabled=off;
- }
+ towerScene.update(tower,battle.hero.hp,view?.profile?.race_id);
+ towerHud.update({tower,hero:battle.hero,name:view?.profile?.name??'Postać',running,known:manualKnown});
 }
 
 let manualTickAt=0,manualBattleId=null;
