@@ -3,7 +3,7 @@ import {abilityList,cardTile} from '/card-view.mjs';
 import {confirmClick} from '/confirm-click.mjs';
 import {createCardFx} from '/card-fx.mjs';
 
-const errors={cards_disabled:'Karty są teraz wyłączone.',already_playing:'Jedno z Was jest już w grze.',deck_invalid:'Ta talia nie jest gotowa do gry.',card_unsupported:'W talii jest karta, której gra jeszcze nie obsługuje.',player_not_found:'Nie ma takiego gracza.',invite_gone:'To zaproszenie już wygasło.',game_over:'Ta partia jest już zakończona.',invalid_move:'Ten ruch jest teraz niedozwolony.',must_attack:'Któryś z Twoich wojowników musi jeszcze zaatakować.'};
+const errors={cards_disabled:'Karty są teraz wyłączone.',already_playing:'Jedno z Was jest już w grze.',deck_invalid:'Ta talia nie jest gotowa do gry.',card_unsupported:'W talii jest karta, której gra jeszcze nie obsługuje.',player_not_found:'Nie ma takiego gracza.',invite_gone:'To zaproszenie już wygasło.',game_over:'Ta partia jest już zakończona.',invalid_move:'Ten ruch jest teraz niedozwolony.',mana_short:'Za mało many',mana_color:'Brak many żywiołu',must_attack:'Któryś z Twoich wojowników musi jeszcze zaatakować.'};
 const keywordNames={B:'Blocker',SA:'atakuje od razu',DB:'łamie 2 tarcze',TB:'łamie 3 tarcze',SL:'Slayer',NG:'nie atakuje graczy',NGentry:'w turze wejścia atakuje tylko wojowników',NB:'nie można go zablokować',noBlock:'nie blokuje',untargetable:'nie można go wybrać',untappable:'nie można go skręcić',hunter:'atakuje odkręconych'};
 const rewardText={week:'Nagrody: 1. miejsce 3× Booster, 2. 2×, 3. 1×, pozostali 5× Karta DBOIdle',month:'Nagrody: 1. miejsce 1× Booster Holo, 2. 10× Booster, 3. 5×, pozostali 1× Booster'};
 const el=(tag,className='',...children)=>{const node=document.createElement(tag);if(className)node.className=className;node.append(...children);return node;};
@@ -12,11 +12,15 @@ const button=(label,onClick,className='')=>{const node=el('button',className,lab
 export function initCardTable({root,api,characterId,enabled,open}){
  const play=root.querySelector('#cardsPlay'),ranking=root.querySelector('#cardsRanking');
  let data=null,decks=[],owner='',selected=null,picked=new Set(),inspected=null,until=0,drawn='',message='',busy=false,timer=0,sent=0,announced='';
+ // Mana wybrana do zapłaty [57i], w kolejności klikania.
+ let chosen=[],warned=0;
  // Ręka [57h]: karta wyciągnięta (`raised`) i ręka wysunięta dotykiem (`opened`).
  let raised=null,opened=false;
  // Napis guzika akcji i chwila, od której go widać.
  let armed={key:'',at:0};
  const toast=el('div','card-toast');toast.setAttribute('role','status');toast.hidden=true;document.body.append(toast);
+ const warning=el('div','card-banner card-warning');warning.setAttribute('role','alert');warning.hidden=true;
+ const warn=text=>{clearTimeout(warned);warning.textContent=text;warning.hidden=false;warned=setTimeout(()=>{warning.hidden=true;},3000);};
  const watching=()=>!root.hidden&&!play.hidden;
  const reset=()=>{selected=null;picked=new Set();};
  const fx=createCardFx();
@@ -37,9 +41,19 @@ export function initCardTable({root,api,characterId,enabled,open}){
  battle.oncancel=event=>{event.preventDefault();minimize();};
  // Dotknięcie poza ręką chowa ją z powrotem.
  battle.onpointerdown=event=>{if((opened||raised!==null)&&!event.target?.closest?.('.card-hand')){opened=false;raise(null);}};
+ // Przewijamy raz, gdy w otwartym oknie pojawia się ręka; potem przewija gracz.
+ let aligned=false;
  function syncBattle(){
   const on=!!data?.game&&watching()&&minimized!==data.game.id;
-  if(on&&!battle.open)battle.showModal();
+  // W zwiniętym oknie karty nie mają rozmiaru, więc po otwarciu lift() liczy --cut od nowa.
+  if(on&&!battle.open){battle.showModal();lift();}
+  // Niski ekran: stół się przewija, więc zaczynamy z własną maną nad ręką (ręki nie ma w wymianie kart).
+  const row=on?battle.querySelector('.card-hand'):null;
+  if(row&&!aligned){
+   const board=battle.querySelector('.card-board');
+   if(board)battle.scrollTop+=Math.max(0,board.getBoundingClientRect().bottom-row.getBoundingClientRect().y);
+  }
+  aligned=!!row;
   if(!on&&battle.open)battle.close();
   if(!on&&graves.open)graves.close();
  }
@@ -73,7 +87,10 @@ export function initCardTable({root,api,characterId,enabled,open}){
   if(!result.enabled){data=null;draw(true);syncSearch();return;}
   const game=result.game,prev=data?.game;
   // Nowy stan tej samej partii nie chowa karty spod palca.
-  if(game?.id!==prev?.id){raised=null;opened=false;}
+  if(game?.id!==prev?.id){raised=null;opened=false;chosen=[];warning.hidden=true;}
+  // Po zapłacie albo poza swoją turą zaznaczenie many znika; inaczej zostają tylko karty wciąż wolne.
+  const mana=game?.me.mana??[];
+  chosen=!game?.myTurn||mana.some(m=>m.tapped&&chosen.includes(m.u))?[]:chosen.filter(u=>mana.some(m=>m.u===u));
   if(game?.id!==prev?.id||game?.version!==prev?.version){
    // Ruch przeciwnika w trakcie wymiany nie może kasować mojego zaznaczenia.
    if(!(game?.mulligan&&!game.mulligan.done&&prev?.id===game.id&&prev.mulligan&&!prev.mulligan.done))reset();
@@ -104,11 +121,15 @@ export function initCardTable({root,api,characterId,enabled,open}){
   const id=characterId();if(busy||!id)return;busy=true;sent++;message='';
   // accept rysuje sam i startuje animację; drugie przerysowanie by ją skasowało.
   let drew=false;
-  try{const result=await api.playCards(id,input);if(characterId()===id){message=errors[result.rejected]??'';reset();drawn='';accept(result);drew=true;}}
+  try{const result=await api.playCards(id,input);if(characterId()===id){
+   // Brak many to krótki napis na środku stołu; karta po prostu zostaje w ręce.
+   const unpaid=result.rejected?.startsWith('mana_');if(unpaid)warn(errors[result.rejected]);
+   message=unpaid||!result.rejected?'':errors[result.rejected]??errors.invalid_move;reset();drawn='';accept(result);drew=true;}}
   catch(e){message=errors[e.message]??'Błąd: '+e.message;}
   busy=false;if(!drew)draw(true);schedule(1000);
  }
  const move=action=>void send({action:'move',gameId:data.game.id,move:action});
+ const playMove=(card,target)=>({type:'play',card,...target!==undefined&&{target},mana:[...chosen]});
 
  function draw(force=false){
   if(!watching()||dragging)return;
@@ -121,7 +142,7 @@ export function initCardTable({root,api,characterId,enabled,open}){
   const before=fx.snapshot(play),{events,prev}=fresh;fresh={events:[],prev:null};
   const game=data?.game;
   panel.replaceChildren(note(),...data?game?[away(game)]:lobby():[el('p','','Ładowanie…')]);
-  battle.replaceChildren(...game?[note(),...table(game)]:[]);
+  battle.replaceChildren(...game?[note(),...table(game),warning]:[]);
   syncBattle();
   if(graves.open)fillGraves();
   lift();
@@ -169,12 +190,16 @@ export function initCardTable({root,api,characterId,enabled,open}){
   return wrap;
  }
  // Wyciągnięta karta z ręki stoi w całości przy dolnej krawędzi, nad swoim paskiem, ale nie poza ekranem.
+ addEventListener('resize',()=>lift());
  function lift(){
   const row=play.querySelector('.card-hand');if(!row)return;
   row.classList.toggle('is-open',opened);
   for(const node of row.children){
    const on=Number(node.dataset.u)===raised,tile=node.children[0];
    node.classList.toggle('is-raised',on);tile.style.left='';
+   // Sąsiednia karta zasłania prawy bok, więc nazwa łamie się w widocznej części.
+   const name=tile.querySelector('.dbo-card-name');
+   if(name)name.style.cssText='--cut:'+Math.round(tile.offsetWidth-node.getBoundingClientRect().width+1)+'px';
    if(!on)continue;
    const rect=node.getBoundingClientRect(),width=tile.offsetWidth;
    tile.style.left=Math.max(4,Math.min(globalThis.innerWidth-width-4,rect.x+rect.width/2-width/2))+'px';
@@ -243,6 +268,9 @@ export function initCardTable({root,api,characterId,enabled,open}){
  }
  function dropAction(kind,u,game,hit){
   // Przez czas przeciągania mógł przyjść nowy stan; ruch i tak sprawdza serwer.
+  // Stos zaznaczonej many wystaje nad swój rząd: upuszczenie na niego nic nie robi, bo pójścia do many nie da się cofnąć.
+  // Guzik akcji leży na własnym polu, a upuszczenie na niego nie jest zagraniem.
+  if(hit?.closest('.card-stack')||hit?.closest('.card-action'))return null;
   const zone=hit?.closest('[data-zone]')?.dataset.zone,onto=Number(hit?.closest('[data-u]')?.dataset.u);
   if(kind==='attack'){
    const targets=game.moves.attack.find(m=>m.u===u)?.targets??[];
@@ -252,8 +280,8 @@ export function initCardTable({root,api,characterId,enabled,open}){
   if(zone==='me:mana')return game.moves.charge.includes(u)?{type:'charge',card:u}:null;
   const option=game.moves.play.find(m=>m.u===u);
   if(zone!=='me:field'||!option)return null;
-  if(!option.targets)return {type:'play',card:u};
-  if(option.targets.includes(onto))return {type:'play',card:u,target:onto};
+  if(!option.targets)return playMove(u);
+  if(option.targets.includes(onto))return playMove(u,onto);
   selected={kind:'evolve',u};return null;
  }
  // W trakcie przeciągania podświetlone są miejsca, na które można upuścić.
@@ -268,7 +296,7 @@ export function initCardTable({root,api,characterId,enabled,open}){
  }
  const pickTarget=target=>{
   const {kind,u}=selected;
-  move(kind==='attack'?{type:'attack',attacker:u,target}:{type:'play',card:u,target});
+  move(kind==='attack'?{type:'attack',attacker:u,target}:playMove(u,target));
  };
  function targetsOfSelection(game){
   if(!selected||selected.kind==='hand')return [];
@@ -320,11 +348,24 @@ export function initCardTable({root,api,characterId,enabled,open}){
   row.dataset.zone=who+':shields';
   return el('div','card-zone card-shield-row',...own?[row,piles]:[piles,row]);
  }
+ // [57i] Mana leży do góry nogami; zaznaczone karty zbierają się w stos, każda niżej, żeby było widać „1” poprzedniej.
  function manaRow(game,side,own){
-  const zone=el('div','card-zone card-mana',el('span','card-zone-name','Mana '+side.mana.filter(m=>!m.tapped).length+'/'+side.mana.length),...side.mana.map(entry=>{
-   return piece(game,cardTile(game.cards[entry.card]),entry.card,null,entry.tapped?'is-tapped':'',entry.u);
-  }));
+  const paying=own&&game.winner===null&&game.myTurn&&!game.waiting&&!game.choice&&!game.mulligan;
+  const card=entry=>{
+   const {u}=entry,on=own&&chosen.includes(u);
+   const toggle=paying&&!entry.tapped?()=>{inspected=entry.card;chosen=on?chosen.filter(id=>id!==u):[...chosen,u];draw(true);}:null;
+   const node=piece(game,cardTile(game.cards[entry.card]),entry.card,toggle,(entry.tapped?'is-tapped ':'')+(on?'is-selected':''),u);
+   if(toggle)node.setAttribute('aria-pressed',String(on));
+   return node;
+  };
+  const picks=own?chosen.map(u=>side.mana.find(m=>m.u===u)).filter(Boolean):[];
+  // Stosy po 5 kart, żeby przy dużej manie nie zasłoniły pola bitwy.
+  const stacks=Array.from({length:Math.ceil(picks.length/5)},(_,i)=>el('div','card-stack',...picks.slice(i*5,i*5+5).map(card)));
+  const cards=el('div','card-mana-cards',...stacks,...side.mana.filter(m=>!picks.includes(m)).map(card));
+  const zone=el('div','card-zone card-mana',el('span','card-zone-name','Mana '+side.mana.filter(m=>!m.tapped).length+'/'+side.mana.length),cards);
   zone.dataset.zone=(own?'me':'opp')+':mana';
+  // Jak naprzeciwko przy stole: moja mana do góry nogami, przeciwnika dla mnie prosto.
+  zone.dataset.turn=own?'180':'0';
   return zone;
  }
  // Kafelek z ręki z aktualnym kosztem (po zniżkach).
@@ -334,10 +375,8 @@ export function initCardTable({root,api,characterId,enabled,open}){
  }
  function hand(game){
   const zone=el('div','card-zone card-hand'+(opened?' is-open':''),...game.me.hand.map(entry=>{
-   const {u}=entry,ready=usable(game,u);
-   const node=piece(game,handCard(game,entry),entry.card,ready?()=>{inspected=entry.card;select('hand',u);}:null,(ready?'is-ready ':'')+(selected?.u===u?'is-selected ':'')+(raised===u?'is-raised':''),u);
-   // Nazwa na widocznym pasku karty, bo sąsiednia zasłania tę z ramki.
-   node.append(el('span','card-hand-name',game.cards[entry.card].name));
+   const {u}=entry,playable=usable(game,u),ready=game.moves.charge.includes(u)||game.moves.play.some(m=>m.u===u&&m.pay);
+   const node=piece(game,handCard(game,entry),entry.card,playable?()=>{inspected=entry.card;select('hand',u);}:null,(ready?'is-ready ':'')+(selected?.u===u?'is-selected ':'')+(raised===u?'is-raised':''),u);
    node.onfocus=()=>{inspect(game,entry.card);raise(u);};
    draggable(node,'hand',u,game);
    return node;
@@ -420,9 +459,9 @@ export function initCardTable({root,api,characterId,enabled,open}){
   if(game.waiting)return make('Czekaj',null);
   if(selected?.kind==='attack'&&targetsOfSelection(game).includes('player'))return make('Atakuj',()=>pickTarget('player'));
   const option=selected?.kind==='hand'?game.moves.play.find(m=>m.u===selected.u):null;
-  if(option)return make(option.targets?'Ewoluuj':'Zagraj',()=>{if(option.targets){selected={kind:'evolve',u:option.u};draw(true);}else move({type:'play',card:option.u});});
+  if(option)return make(option.targets?'Ewoluuj':'Zagraj',()=>{if(option.targets){selected={kind:'evolve',u:option.u};draw(true);}else move(playMove(option.u));});
   // Przygaszony, gdy został jakiś ruch; świeci, gdy nie ma żadnego.
-  const {charge,play:cards,attack,end}=game.moves,busyTurn=charge.length||cards.length||attack.length;
+  const {charge,play:cards,attack,end}=game.moves,busyTurn=charge.length||cards.some(m=>m.pay)||attack.length;
   // Wybrany atakujący albo ewolucja czekają na cel: guzik nie może wyglądać na ich potwierdzenie.
   const aiming=selected?.kind==='attack'||selected?.kind==='evolve';
   return make('Koniec tury',end&&!aiming?()=>move({type:'end'}):null,busyTurn?'is-idle':'is-done');
@@ -436,10 +475,12 @@ export function initCardTable({root,api,characterId,enabled,open}){
   const controls=el('div','card-controls',...handActions(game));
   if(!over)controls.append(button('Poddaj się',()=>{if(confirmClick('Poddać partię?'))move({type:'surrender'});}));
   const log=el('ol','card-log',...game.log.slice(-8).map(entry=>el('li','',entry.text)));
+  // Guzik siedzi w moim polu: na telefonie stoi dokładnie na linii między polami i nie zasłania cmentarza.
+  const mine=field(game,game.me,true);mine.append(actionButton(game));
   const board=el('div','card-board',opponentHand(game),manaRow(game,game.opponent,false),shieldRow(game,game.opponent,false),field(game,game.opponent,false),
-   field(game,game.me,true),shieldRow(game,game.me,true),manaRow(game,game.me,true));
+   mine,shieldRow(game,game.me,true),manaRow(game,game.me,true));
   const prompt=!over&&game.mulligan?mulliganPanel(game):choicePanel(game);
-  return [head,prompt,el('div','card-table',board,el('div','card-side',el('aside','card-inspect',...preview(game)),log)),el('div','card-foot',controls),over||game.mulligan?null:hand(game),actionButton(game)].filter(Boolean);
+  return [head,prompt,el('div','card-table',board,el('div','card-side',el('aside','card-inspect',...preview(game)),log)),el('div','card-foot',controls),over||game.mulligan?null:hand(game)].filter(Boolean);
  }
  function clock(){
   if(data?.game)for(const node of play.querySelectorAll('.card-clock'))node.textContent=data.game.winner===null?Math.max(0,Math.ceil((until-Date.now())/1000))+' s':'';

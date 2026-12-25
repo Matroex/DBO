@@ -91,7 +91,22 @@ const canPay=(state,p,card,price=cost(state,p,card))=>{
  const open=state.players[p].mana.filter(m=>!m.tapped);
  return open.length>=price&&open.some(m=>def(state,m.u).color===card.color);
 };
-// Serwer sam zakręca manę: jedną w kolorze karty, resztę z kolorów, których zostaje najwięcej.
+// [57i] Zagranie z ręki płaci gracz: `ids` to wybrana mana w kolejności zaznaczania, serwer ją sprawdza.
+function payChosen(state,p,card,price,ids){
+ if(!Array.isArray(ids)||new Set(ids).size!==ids.length)throw Error('invalid_move');
+ const chosen=ids.map(id=>state.players[p].mana.find(m=>m.u===id&&!m.tapped));
+ if(!chosen.every(Boolean))throw Error('invalid_move');
+ if(chosen.length<price)throw Error('mana_short');
+ const own=m=>def(state,m.u).color===card.color;
+ if(!chosen.some(own))throw Error('mana_color');
+ // Nadmiar odpada od ostatnio dodanej, ale nigdy jedyna w kolorze karty.
+ while(chosen.length>price){
+  const last=chosen.length-1;
+  chosen.splice(own(chosen[last])&&chosen.filter(own).length===1?last-1:last,1);
+ }
+ for(const m of chosen)m.tapped=true;
+}
+// Ewolucja z efektu karty (quickEvolve) płaci się sama: jedną w kolorze karty, resztę z kolorów, których zostaje najwięcej.
 function pay(state,p,card,price){
  if(!canPay(state,p,card,price))throw Error('invalid_move');
  const open=state.players[p].mana.filter(m=>!m.tapped),color=m=>def(state,m.u).color;
@@ -670,7 +685,7 @@ export function act(state,p,action,rnd,now){
    const card=def(state,action.card);
    if(card.kind==='spell'&&spellLocked(state,p,card))throw Error('invalid_move');
    if(card.evolves&&!evolutionTargets(state,p,card).includes(action.target))throw Error('invalid_move');
-   pay(state,p,card,cost(state,p,card));
+   payChosen(state,p,card,cost(state,p,card),action.mana);
    drop(player.hand,action.card);
    const ctx={state,next:[]};
    if(card.evolves)player.discount.evolution=0;
@@ -705,10 +720,11 @@ export function moves(state,p){
  const player=state.players[p];
  const play=state.attacked?[]:player.hand.flatMap(u=>{
   const card=def(state,u);
-  if(!canPay(state,p,card)||(card.kind==='spell'&&spellLocked(state,p,card)))return [];
-  if(!card.evolves)return [{u}];
+  if(card.kind==='spell'&&spellLocked(state,p,card))return [];
+  const affordable=canPay(state,p,card);
+  if(!card.evolves)return [{u,pay:affordable}];
   const bases=evolutionTargets(state,p,card);
-  return bases.length?[{u,targets:bases}]:[];
+  return bases.length?[{u,targets:bases,pay:affordable}]:[];
  });
  return {charge:state.charged||state.attacked?[]:[...player.hand],play,
   attack:player.field.flatMap(c=>{const list=attackTargets(state,p,c);return list.length?[{u:c.u,targets:list}]:[];}),end:!forced(state,p)};

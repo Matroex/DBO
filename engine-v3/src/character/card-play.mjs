@@ -176,7 +176,7 @@ const actions={
    const before=JSON.stringify(row.state);
    try{act(row.state,p,input.move,rnd,now.getTime());}
    catch(e){
-    if(!['invalid_move','must_attack','game_over'].includes(e.message))throw e;
+    if(!['invalid_move','mana_short','mana_color','must_attack','game_over'].includes(e.message))throw e;
     // Ruch spóźniony albo niedozwolony przepada, ale upływ czasu zostaje zapisany.
     row.state=JSON.parse(before);await save(c,row,now,timedOut);
     return {rejected:e.message};

@@ -4,14 +4,14 @@ import {registerHooks} from 'node:module';
 
 // Stół z public/ na udawanym DOM-ie: moduły przeglądarkowe zastępują zaślepki, a animacje tylko notują wywołania.
 const stubs={
- '/card-view.mjs':'export const abilityList=()=>document.createElement("ul");export const cardTile=()=>{const tile=document.createElement("div"),cost=document.createElement("span");cost.className="dbo-card-cost";tile.append(cost);return tile;};',
+ '/card-view.mjs':'export const abilityList=()=>document.createElement("ul");export const cardTile=()=>{const tile=document.createElement("div"),cost=document.createElement("span");cost.className="dbo-card-cost";const name=document.createElement("span");name.className="dbo-card-name";tile.offsetWidth=100;tile.append(cost,name);return tile;};',
  '/confirm-click.mjs':'export const confirmClick=()=>true;',
  '/card-fx.mjs':'export const createCardFx=()=>({snapshot:()=>null,play:async()=>{globalThis.fxCalls.push("play");},skip:()=>{globalThis.fxCalls.push("skip");}});',
 };
 registerHooks({resolve:(specifier,context,next)=>specifier in stubs?{url:'data:text/javascript,'+encodeURIComponent(stubs[specifier]),shortCircuit:true}:next(specifier,context)});
 
 class Fake{
- constructor(){this.className='';this.children=[];this.dataset={};this.style={};this.hidden=false;this.scrollLeft=0;this.toggled={};this.classList={add(){},remove(){},toggle:(name,on)=>{this.toggled[name]=on;}};}
+ constructor(){this.className='';this.children=[];this.dataset={};this.style={};this.hidden=false;this.scrollLeft=0;this.scrollTop=0;this.toggled={};this.classList={add(){},remove(){},toggle:(name,on)=>{this.toggled[name]=on;}};}
  append(...nodes){this.children.push(...nodes);}
  replaceChildren(...nodes){this.children=nodes;}
  setAttribute(name,value){if(name==='aria-label')this.ariaLabel=value;}
@@ -19,7 +19,7 @@ class Fake{
  close(){this.open=false;}
  remove(){this.removed=true;}
  cloneNode(){return new Fake();}
- getBoundingClientRect(){return {x:0,y:0,width:60,height:80};}
+ getBoundingClientRect(){return {x:0,y:0,width:60,height:80,bottom:80};}
  all(){return this.children.filter(c=>c instanceof Fake).flatMap(c=>[c,...c.all()]);}
  querySelector(selector){return selector.startsWith('.')?this.all().find(n=>n.className.split(' ').includes(selector.slice(1)))??null:null;}
  querySelectorAll(selector){return selector.startsWith('.')?this.all().filter(n=>n.className.split(' ').includes(selector.slice(1))):[];}
@@ -268,4 +268,166 @@ test('the round button is off when more cards are picked than allowed',async t=>
  const table=await open(t,game=>{game.choice={title:'?',min:0,max:0,items:[{id:1,card:'k'}]};});
  table.play.all().find(n=>n.className==='card-choice').all().find(n=>n.onclick&&n.className.startsWith('card-piece')).onclick();
  assert.equal(action(table).disabled,true);
+});
+
+// [57i] Ręczne płacenie.
+const paying=game=>{
+ game.moves.charge=[];
+ game.moves.play=[{u:1,pay:true}];
+ game.me.mana=[{u:11,card:'k',tapped:false},{u:12,card:'k',tapped:false},{u:13,card:'k',tapped:true}];
+};
+const playIt=async(t,table)=>{table.card(1).onclick();t.mock.timers.tick(500);action(table).onclick();await settle();};
+
+test('the clicked mana goes with the play in the order of clicking',async t=>{
+ const table=await open(t,paying);
+ // Zapłacona karta tylko pokazuje opis, nie da się jej wybrać.
+ table.card(13).onclick();
+ table.card(12).onclick();table.card(11).onclick();
+ await playIt(t,table);
+ assert.deepEqual(table.sent.map(input=>input.move),[{type:'play',card:1,mana:[12,11]}]);
+});
+
+test('a second click takes a mana card back',async t=>{
+ const table=await open(t,paying);
+ table.card(12).onclick();table.card(11).onclick();table.card(12).onclick();
+ await playIt(t,table);
+ assert.deepEqual(table.sent[0].move.mana,[11]);
+});
+
+test('a refused payment shows the reason for three seconds and keeps the chosen mana',async t=>{
+ const view=state(1);paying(view.game);
+ const sent=[];
+ const table=await openTable(t,{cardGame:async()=>view,playCards:async(id,input)=>{sent.push(input);return {...view,rejected:'mana_short'};}});
+ table.card(11).onclick();
+ await playIt(t,table);
+ const warning=table.battle().children.find(n=>n.textContent==='Za mało many');
+ assert.equal(warning.hidden,false);
+ t.mock.timers.tick(3000);
+ assert.equal(warning.hidden,true);
+ await playIt(t,table);
+ assert.deepEqual(sent[1].move.mana,[11]);
+});
+
+test('the round button cannot end the turn while an evolution waits for its warrior',async t=>{
+ const table=await open(t,game=>{game.moves.charge=[];game.moves.play=[{u:1,targets:[9],pay:true}];});
+ table.card(1).onclick();t.mock.timers.tick(500);
+ assert.equal(action(table).children[0],'Ewoluuj');
+ action(table).onclick();t.mock.timers.tick(500);
+ assert.deepEqual([action(table).children[0],action(table).disabled],['Koniec tury',true]);
+});
+
+// Po zaznaczeniu many 11 i 12 przychodzi nowy stan; co z niej jedzie z następnym zagraniem?
+async function afterNewState(t,change){
+ let version=1;const views=[state(1)];paying(views[0].game);
+ const table=await openTable(t,{cardGame:async()=>views.at(-1)});
+ table.card(11).onclick();table.card(12).onclick();
+ const push=async edit=>{const next=state(++version);paying(next.game);edit?.(next.game);views.push(next);t.mock.timers.tick(1500);await settle();};
+ await change(push);
+ await playIt(t,table);
+ return table.sent.at(-1).move.mana;
+}
+for(const [name,change,kept] of [
+ ['another state of my turn keeps the chosen mana',push=>push(),[11,12]],
+ ['after paying, the mana left untapped is deselected too',async push=>{await push(game=>{game.me.mana[0].tapped=true;});},[]],
+ ['mana chosen before the opponent turn is forgotten',async push=>{await push(game=>{game.myTurn=false;});await push();},[]],
+ ['a chosen card that left the mana zone is dropped',async push=>{await push(game=>{game.me.mana.shift();});await push();},[12]],
+ ['a new game starts with nothing chosen',push=>push(game=>{game.id='h';}),[]],
+])test(name,async t=>{
+ assert.deepEqual(await afterNewState(t,change),kept);
+});
+
+for(const [name,leave] of [
+ ['switching to a character without a game',async(table)=>{table.who.id='other';}],
+ ['cards switched off and on again',async(table,t,set)=>{set({enabled:false});t.mock.timers.tick(8000);await settle();}],
+])test('chosen mana does not break the lobby after '+name,async t=>{
+ const view=state(1);paying(view.game);
+ let answer=view;
+ const lobby={enabled:true,game:null,queued:false,invites:[],sent:null};
+ const table=await openTable(t,{cardGame:async id=>id==='c'?answer:lobby});
+ table.card(11).onclick();
+ await leave(table,t,next=>{answer=next;});
+ t.mock.timers.tick(1500);await settle();
+ answer=lobby;t.mock.timers.tick(8000);await settle();
+ assert.ok(table.text('Gra rankingowa'));
+});
+
+for(const [name,change] of [
+ ['on the opponent turn',game=>{game.myTurn=false;}],
+ ['while the opponent is choosing',game=>{game.waiting=true;}],
+ ['during a choice',game=>{game.choice={title:'?',min:0,max:1,items:[{id:1,card:'k'}]};}],
+ ['during the mulligan',game=>{game.mulligan={done:false,opponentDone:false};}],
+ ['after the game',game=>{game.winner='me';}],
+])test('mana cannot be chosen '+name,async t=>{
+ const table=await open(t,game=>{paying(game);change(game);});
+ table.card(11).onclick();
+ assert.ok(!table.card(11).className.includes('is-selected'));
+});
+
+test('a card dropped on the stack of chosen mana stays in hand',async t=>{
+ const table=await openTable(t);
+ globalThis.document.elementFromPoint=()=>({closest:s=>s==='.card-stack'?{}:s==='[data-zone]'?{dataset:{zone:'me:mana'}}:null});
+ table.card(1).onpointerdown({button:0,pointerId:1,clientX:0,clientY:0});
+ table.emit('pointermove',{pointerId:1,clientY:-50});
+ table.emit('pointerup',{pointerId:1});
+ assert.deepEqual(table.sent,[]);
+});
+
+test('an unknown refusal from the server still says something',async t=>{
+ const table=await openTable(t,{playCards:async()=>({...state(1),rejected:'brand_new_code'})});
+ action(table).onclick();await settle();
+ assert.ok(table.text('Ten ruch jest teraz niedozwolony.'));
+});
+
+test('the opponent mana cannot be chosen to pay with',async t=>{
+ const table=await open(t,game=>{paying(game);game.opponent.mana=[{u:21,card:'k',tapped:false}];});
+ table.card(21).onclick();
+ await playIt(t,table);
+ assert.deepEqual(table.sent[0].move.mana,[]);
+});
+
+test('my mana lies upside down, the opponent mana faces me upright',async t=>{
+ const table=await openTable(t);
+ const turn=zone=>table.play.all().find(n=>n.dataset.zone===zone).dataset.turn;
+ assert.deepEqual([turn('me:mana'),turn('opp:mana')],['180','0']);
+});
+
+test('a card dropped on the action button stays in hand',async t=>{
+ const table=await open(t,game=>{game.moves.play=[{u:1}];});
+ globalThis.document.elementFromPoint=()=>({closest:s=>s==='.card-action'?{}:s==='[data-zone]'?{dataset:{zone:'me:field'}}:null});
+ table.card(1).onpointerdown({button:0,pointerId:1,clientX:0,clientY:0});
+ table.emit('pointermove',{pointerId:1,clientY:-50});
+ table.emit('pointerup',{pointerId:1});
+ assert.deepEqual(table.sent,[]);
+});
+
+test('the table scrolls to my mana once the mulligan is over, and only once',async t=>{
+ let view=state(1);view.game.mulligan={done:false,opponentDone:false};
+ const table=await openTable(t,{cardGame:async()=>view});
+ const next=async version=>{view=state(version);t.mock.timers.tick(1500);await settle();};
+ assert.equal(table.battle().scrollTop,0);
+ await next(2);
+ assert.equal(table.battle().scrollTop,80);
+ await next(3);
+ assert.equal(table.battle().scrollTop,80);
+});
+
+// Udawana karta ma 100 px, a jej widoczna część w ręce 60 px.
+test('the name of an overlapped hand card is narrowed to the visible part',async t=>{
+ const table=await openTable(t);
+ const name=()=>table.card(1).all().find(n=>n.className==='dbo-card-name').style.cssText;
+ assert.equal(name(),'--cut:41px');
+ table.card(1).getBoundingClientRect=()=>({x:0,y:0,width:100,height:80,bottom:80});
+ table.emit('resize');
+ assert.equal(name(),'--cut:1px');
+});
+
+test('reopening the folded window narrows the hand names again',async t=>{
+ let view=state(1);
+ const table=await openTable(t,{cardGame:async()=>view});
+ table.battle().oncancel({preventDefault(){}});
+ view=state(2);t.mock.timers.tick(1500);await settle();
+ const card=table.card(1);
+ card.getBoundingClientRect=()=>({x:0,y:0,width:30,height:80,bottom:80});
+ table.text('Wróć do walki').onclick();
+ assert.equal(card.all().find(n=>n.className==='dbo-card-name').style.cssText,'--cut:71px');
 });
