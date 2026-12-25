@@ -34,7 +34,7 @@ const texts={
 };
 const images=Object.fromEntries([...Object.keys(zeniPerWeek),guildBoostId,'strona-kapsuly','magiczna-fasolka',
  'punkty-transmisji',...Object.keys(upgrades)].map(key=>[key,'assets/items/'+key+'.png']));
-images[boxItemId]='assets/items/turniej-skrzynka-duza.png';
+images[boxItemId]='assets/items/skrzynia-postaci-pusta.png';
 images[allUpgradesId]='assets/items/smocza-kula-4.png';
 images[starterId]='assets/items/turniej-skrzynka-duza.png';
 const order=['reinforcement-plans','change-scroll','smocze-zyczenie','rozszerzenie-magazynu','buty-odrzutowe','kula-doswiadczenia',
