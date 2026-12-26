@@ -1,10 +1,6 @@
 {
  "title": "kolekcjoner-gwiazd",
  "emptyPvm": {
-  "reductions": {
-   "k": 100,
-   "raw": {}
-  },
   "orbAttribute": null,
   "character": {
    "id": "id",
@@ -113,24 +109,10 @@
    }
   },
   "equipment": [
-   {},
-   {
-    "enemyAttackReductionPct": 0,
-    "monsterDamageReductionPct": 0,
-    "bossDamageReductionPct": 0,
-    "enemyStrengthReductionPct": 0,
-    "enemySpeedReductionPct": 0,
-    "enemyEnduranceReductionPct": 0,
-    "enemyIntelligenceReductionPct": 0,
-    "enemyKiReductionPct": 0
-   }
+   {}
   ]
  },
  "emptyPvp": {
-  "reductions": {
-   "k": 100,
-   "raw": {}
-  },
   "baseHp": 300,
   "baseKi": 500,
   "orbAttribute": null,
@@ -240,24 +222,9 @@
     "defenderLevel": 0
    }
   },
-  "equipment": [
-   {
-    "enemyAttackReductionPct": 0,
-    "monsterDamageReductionPct": 0,
-    "bossDamageReductionPct": 0,
-    "enemyStrengthReductionPct": 0,
-    "enemySpeedReductionPct": 0,
-    "enemyEnduranceReductionPct": 0,
-    "enemyIntelligenceReductionPct": 0,
-    "enemyKiReductionPct": 0
-   }
-  ]
+  "equipment": []
  },
  "richPvm": {
-  "reductions": {
-   "k": 100,
-   "raw": {}
-  },
   "transformation": {
    "techniqueId": "kaioken",
    "formId": "kaioken",
@@ -413,26 +380,10 @@
    {
     "upgradeChancePct": 6,
     "hpRegenPct": 12
-   },
-   {
-    "enemyAttackReductionPct": 0,
-    "monsterDamageReductionPct": 0,
-    "bossDamageReductionPct": 0,
-    "enemyStrengthReductionPct": 0,
-    "enemySpeedReductionPct": 0,
-    "enemyEnduranceReductionPct": 0,
-    "enemyIntelligenceReductionPct": 0,
-    "enemyKiReductionPct": 0
    }
   ]
  },
  "richPvp": {
-  "reductions": {
-   "k": 100,
-   "raw": {
-    "armorPenetration": 15
-   }
-  },
   "baseHp": 1550,
   "baseKi": 1250,
   "orbAttribute": "strength",
@@ -630,26 +581,10 @@
      ]
     ],
     "lostBonuses": []
-   },
-   {
-    "enemyAttackReductionPct": 0,
-    "monsterDamageReductionPct": 0,
-    "bossDamageReductionPct": 0,
-    "enemyStrengthReductionPct": 0,
-    "enemySpeedReductionPct": 0,
-    "enemyEnduranceReductionPct": 0,
-    "enemyIntelligenceReductionPct": 0,
-    "enemyKiReductionPct": 0
    }
   ]
  },
  "richSquad": {
-  "reductions": {
-   "k": 100,
-   "raw": {
-    "armorPenetration": 15
-   }
-  },
   "baseHp": 1550,
   "baseKi": 1250,
   "doubled": {
@@ -853,16 +788,6 @@
      ]
     ],
     "lostBonuses": []
-   },
-   {
-    "enemyAttackReductionPct": 0,
-    "monsterDamageReductionPct": 0,
-    "bossDamageReductionPct": 0,
-    "enemyStrengthReductionPct": 0,
-    "enemySpeedReductionPct": 0,
-    "enemyEnduranceReductionPct": 0,
-    "enemyIntelligenceReductionPct": 0,
-    "enemyKiReductionPct": 0
    }
   ]
  }

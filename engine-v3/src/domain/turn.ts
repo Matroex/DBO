@@ -1,4 +1,4 @@
-import {type CombatRules,curve} from './combat.js';
+import {type CombatRules} from './combat.js';
 import {resolveHit,stunChance,type HitInput} from './hit.js';
 import {type TechniqueRules,attackRules,strikeFactors,techniqueReady,techniqueAttack,intelligenceReduction} from './techniques.js';
 export const legacyActiveSkillRules=Object.freeze({"guardRounds":2,"guardPerRankPct":2,"stunRounds":2,"stunPerRankPct":1,"bleedRounds":3,"bleedPerRankPct":1,"bleedDamagePct":10,"kiStrikeBasePct":110,"kiStrikePerRankPct":0.5});
@@ -24,8 +24,6 @@ export interface Fighter {
  normal:HitInput;technique:HitInput;bleedChancePct?:number;stunChancePct:number;stunResistancePct:number;
  bleedTurns:number;bleedDamage:number;stunTurns:number;guardTurns:number;guardReduction:number;
  lastTechniqueRound:Record<string,number>;
- // [46b] Obrażenia przyjęte w bieżącej turze; tylko walki turowe ustawiają to pole (i tylko one mają limit tury).
- turnDamage?:number;
  // Premia z przemiany (Kaioken): % do obrażeń przez buffTurns własnych tur; transformUses liczy użycia w tej walce.
  buffTurns?:number;buffPct?:number;transformUses?:number;
  // [40b] Efekty technik. Czasy liczą się w turach postaci, która ma efekt.
@@ -95,7 +93,7 @@ export const tickAbsorbed=(a:Absorbed|undefined)=>a&&a.turns>0?{...a,turns:a.tur
 // Koszt w % aktualnego HP nie zabija.
 export const hpPrice=(hp:number,pct:number)=>Math.min(Math.max(0,hp-1),Math.floor(hp*pct/100));
 // Pola efektów wspólne dla walk turowych i mapy (tam postać nie jest całym Fighter).
-export type EffectState=Pick<Fighter,'hp'|'ki'|'maxHp'|'maxKi'|'formDamage'|'passive'|'buffEffects'|'buffTurns'|'regenHp'|'regenKi'|'reduce'|'evade'|'shield'|'shieldTurns'|'techShield'|'techShieldTurns'|'counter'|'absorbed'|'revived'|'turnDamage'>;
+export type EffectState=Pick<Fighter,'hp'|'ki'|'maxHp'|'maxKi'|'formDamage'|'passive'|'buffEffects'|'buffTurns'|'regenHp'|'regenKi'|'reduce'|'evade'|'shield'|'shieldTurns'|'techShield'|'techShieldTurns'|'counter'|'absorbed'|'revived'>;
 export type EffectTarget=Pick<Fighter,'hp'|'ki'|'maxKi'|'stunTurns'|'stunResistancePct'|'bleedTurns'|'bleedDamage'|'weaken'>;
 export type TechniqueMove={kind:'technique';id:string;cost:number;baseDamage:number;shots?:number;cooldownRounds?:number;kiAttackFactor?:number;effects?:Effects;durationRounds?:number;divine?:boolean};
 export type Move={kind:'normal'}|{kind:'guard'|'stun'|'bleed'|'kiStrike';rank:number}|TechniqueMove|{kind:'gather';id:string;bonusPct:number;cooldownRounds:number}|{kind:'transformation';id:string;costKi:number;costHpPct:number;damagePct:number;durationTurns:number;cooldownRounds:number;backlash:number;effects?:Effects};
@@ -108,8 +106,6 @@ export function startEffects<F extends EffectState>(f:F,fx:Effects|undefined,tur
  if(fx?.counter){const every=fx.counter.rounds??1;f.counter={turns:every,every,pct:fx.counter.returnPct,stored:0};}
  return f;
 }
-// [46b] Miękki limit: wszystkie obrażenia S w jednej turze działają jak S×L/(S+L), więc tura nigdy nie zabiera całego L.
-export const turnDamageLimit=.25;
 // Obrażenia po redukcji i tarczy; zwraca, ile HP zeszło.
 export function hurt(f:EffectState,amount:number,floor=0){
  const reduction=f.reduce&&f.reduce.turns>0?f.reduce.pct:0,form=passiveOf(f);
@@ -117,10 +113,6 @@ export function hurt(f:EffectState,amount:number,floor=0){
  for(const pool of ['techShield','shield'] as const){
   const absorbed=Math.min(f[pool]??0,damage);
   if(absorbed>0){f[pool]=(f[pool]??0)-absorbed;damage-=absorbed;}
- }
- if(f.turnDamage!==undefined){
-  const limit=turnDamageLimit*(f.maxHp??f.hp),soft=(x:number)=>x*limit/(x+limit||1),before=f.turnDamage;
-  f.turnDamage=before+damage;damage=soft(f.turnDamage)-soft(before);
  }
  damage=Math.min(f.hp,damage);f.hp-=damage;
  if(f.counter)f.counter={...f.counter,stored:f.counter.stored+damage};
@@ -169,14 +161,14 @@ export function selfEffects(a:EffectState,fx:Effects|undefined,duration:number,e
  if(fx?.counter){a.counter={turns:duration,pct:fx.counter.returnPct,stored:0};events.push({kind:'accumulate'});}
 }
 // Efekty po udanym ataku: z techniki albo z włączonej przemiany.
-export function hitEffects(a:EffectState,d:EffectTarget,e:Effects,rounds:number,damage:number,roll:(pct:number)=>boolean,events:TurnEvent[],curveK?:number){
+export function hitEffects(a:EffectState,d:EffectTarget,e:Effects,rounds:number,damage:number,roll:(pct:number)=>boolean,events:TurnEvent[]){
  if(e.lifesteal)heal(a,'hp',damage*e.lifesteal.pct/100,events);
  if(e.drainKi){
   const drained=Math.min(d.ki,share(d.maxKi??d.ki,e.drainKi.pct));
   if(drained>0){d.ki-=drained;a.ki=Math.max(a.ki,Math.min(a.maxKi??a.ki,a.ki+drained));events.push({kind:'kiDrain',amount:drained});}
  }
  if(d.hp<=0)return;
- if(e.stun&&roll(stunChance(curve(e.stun.chancePct,curveK),d.stunResistancePct))){d.stunTurns=Math.max(d.stunTurns,e.stun.rounds??rounds);events.push({kind:'stun'});}
+ if(e.stun&&roll(stunChance(e.stun.chancePct,d.stunResistancePct))){d.stunTurns=Math.max(d.stunTurns,e.stun.rounds??rounds);events.push({kind:'stun'});}
  if(e.bleed&&damage>0){
   const perTurn=damage*e.bleed.damagePct/100;
   if(!(d.bleedTurns>0&&d.bleedDamage>perTurn)){d.bleedTurns=e.bleed.rounds??rounds;d.bleedDamage=perTurn;events.push({kind:'bleed'});}
@@ -186,8 +178,6 @@ export function hitEffects(a:EffectState,d:EffectTarget,e:Effects,rounds:number,
 export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:Fighter,move:Move,round:number,mode:'pvm'|'pvp',random:()=>number,active:ActiveSkillRules=legacyActiveSkillRules){
  const a={...actor,lastTechniqueRound:{...actor.lastTechniqueRound}},d={...target,lastTechniqueRound:{...target.lastTechniqueRound}};
  const events:TurnEvent[]=[];
- if(a.turnDamage!==undefined)a.turnDamage=0;
- if(d.turnDamage!==undefined)d.turnDamage=0;
  const roll=(pct:number)=>{const p=Math.min(100,Math.max(0,pct));if(p===0)return false;const n=random();if(!Number.isFinite(n)||n<0||n>=1)throw Error('Invalid random sample');return n*100<p;};
  // [43b] Boskie ataki (aktywna boska forma) przechodzą przez blokadę nieboskich ataków.
  const blocked=(divine:unknown)=>!!passiveOf(d)?.blockNonDivine&&!divine;
@@ -280,7 +270,7 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  let attack=(shot?techniqueAttack(attackRules(t,shot.id,shot.kiAttackFactor),shot.baseDamage,mode==='pvp'?a.techniquePvp:a.techniquePvm,net(a.kiStat,'ki',a,d),a.techniqueValuePct,a.techniqueDamagePct)*gathered:net(a.attack,'attack',a,d))*(1+(buffActive?(a.buffPct??0):0)/100)*(1+ramp/100)*(1-weakened/100)*(1+((shot?mine?.damageBoost?.techniquePct:mine?.damageBoost?.attackPct)??0)/100);
  for(const e of [shot&&fx?.execute,mine?.execute])if(e&&d.hp<(d.maxHp??d.hp)*e.belowHpPct/100)attack*=1+e.bonusPct/100;
  if(shot)attack*=(1+(fx?.boost?.pct??0)/100)*(1+(shot.divine?mine?.divineTechPct?.pct??0:0)/100);
- const pierce=curve(Math.max(shot?fx?.pierce?.pct??0:0,mine?.pierce?.pct??0),r.reductionCurveK);
+ const pierce=Math.max(shot?fx?.pierce?.pct??0:0,mine?.pierce?.pct??0);
  const volley=shot?.id==='dzialo_ki';
  let factors=strikeFactors(shot?shot.shots:mine?.series?.shots,shot?fx?.seriesBonus?.pct:mine?.seriesBonus?.pct,volley);
  // [42a] Seria zwykłych ataków: każdy cios pełny (inaczej niż seria technik).
@@ -320,15 +310,15 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  if(!shot&&attackDamage>0&&d.hp>0){
  destroy();
  const stun=!basicExtra&&move.kind==='stun'&&move.rank>0?move.rank*active.stunPerRankPct+a.stunChancePct:mode==='pvp'?a.stunChancePct:0;
- if(stun>0&&roll(stunChance(curve(stun,r.reductionCurveK),d.stunResistancePct))){d.stunTurns=active.stunRounds;events.push({kind:'stun'});}
+ if(stun>0&&roll(stunChance(stun,d.stunResistancePct))){d.stunTurns=active.stunRounds;events.push({kind:'stun'});}
  const bleed=(!basicExtra&&move.kind==='bleed'?move.rank*active.bleedPerRankPct:0)+(mode==='pvp'?a.bleedChancePct??0:0);
  if(roll(mode==='pvp'?stunChance(bleed,d.bleedResistance??0):bleed)){d.bleedTurns=active.bleedRounds;d.bleedDamage=attackDamage*active.bleedDamagePct/100;events.push({kind:'bleed'});}
  }
  }
  // Efekty po ciosach: z techniki (czas z jej poziomu) i z włączonej przemiany (czas z efektu).
- if(fx&&shotLanded)hitEffects(a,d,fx,duration,shotDealt,roll,events,r.reductionCurveK);
+ if(fx&&shotLanded)hitEffects(a,d,fx,duration,shotDealt,roll,events);
  // Nie nakłada się na siebie; liczy się od statystyk przeciwnika sprzed wchłonięć.
  if(fx?.absorb&&shotLanded&&d.hp>0&&!a.absorbed){a.absorbed=absorbStats(fx.absorb,{attack:d.attack,armor:d.armor,speed:d.speed,intelligence:d.intelligence,ki:d.kiStat});events.push({kind:'absorb'});}
- if(mine&&landed)hitEffects(a,d,mine,1,dealt,roll,events,r.reductionCurveK);
+ if(mine&&landed)hitEffects(a,d,mine,1,dealt,roll,events);
  return finish();
 }

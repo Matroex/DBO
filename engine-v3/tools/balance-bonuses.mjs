@@ -1,44 +1,35 @@
-// [46a] Zestawienie PvP z gry: czy cel z [46] jest spełniony i kto wygrywa. [46b] Wszystko liczy kod gry.
+// [46a] Propozycje naliczania bonusów po wdrożeniu nowego uniku [46c].
 // node tools/balance-bonuses.mjs [liczba powtórzeń, domyślnie 100] [poziom] [wzorcowe]  (po npm run build)
 // „wzorcowe”: suma statystyk jak u postaci wzorcowej [55] (starter + trening na poziom) zamiast 20 × poziom.
-// Progi oceny są czułe na ziarno, więc poniżej 100 powtórzeń nie wyciągaj z nich wniosków.
 import {fileURLToPath} from 'node:url';
-import {fighterList,pvpMatrix,builds,races,scaled,reductionKeys,attackKeys,referencePerLevel} from './balance-sim.mjs';
+import {K,loadEngines,fighterList,pvpMatrix,builds,races,scaled,reductionKeys,attackKeys,referencePerLevel} from './balance-sim.mjs';
+import {judge} from './balance-draws.mjs';
 
-const geared=Object.keys(builds).filter(id=>id!=='czyste');
-const share=(t,key)=>100*t[key]/t.fights;
-// Cel z [46]: nic krótszego niż 5 rund, zero jednym ciosem, koniec przed limitem (remisy ≤1% w każdej parze buildów),
-// nikt nie do pokonania (każda postać build+rasa przegrywa co najmniej 20% walk z jakąś postacią innego buildu).
-// Progi 1% i 20% to propozycja do akceptacji właściciela.
-// first: jaki procent rozstrzygniętych walk dwóch identycznych postaci (build i rasa) wygrała strona ruszająca się pierwsza.
-export function judge(r,clean){
- const pairs=geared.flatMap(a=>geared.map(b=>r.versus[a][b]));
- const build=id=>id.split(':')[0];
- const unbeaten=Object.entries(r.pairs).filter(([a,row])=>Object.entries(row).every(([b,t])=>build(a)===build(b)||share(t,'losses')<20)).map(([a])=>a);
- const firstOf=id=>{const own=Object.entries(r.pairs).filter(([a,row])=>(!id||build(a)===id)&&row[a]).map(([a,row])=>row[a]),sum=key=>own.reduce((n,t)=>n+t[key],0);const decided=sum('fights')-sum('draws');return decided?100*sum('first')/decided:null;};
- // Najsilniejsza postać: tyle przegrywa z najgorszym dla niej przeciwnikiem innego buildu.
- const worstLoss=Object.entries(r.pairs).map(([a,row])=>Math.max(0,...Object.entries(row).filter(([b])=>build(a)!==build(b)).map(([,t])=>share(t,'losses'))));
- const out={strongest:worstLoss.length?Math.min(...worstLoss):null,drained:share(r.total,'drained')||0,short:share(r.total,'short'),oneShot:share(r.total,'oneShots'),draws:share(r.total,'draws'),first:firstOf(),firstBest:firstOf('wszystko'),firstTough:firstOf('wytrzymalosc'),worstDraws:Math.max(share(clean.total,'draws'),...pairs.map(t=>share(t,'draws'))),rounds:r.total.rounds/r.total.fights,unbeaten,
-  cleanShort:share(clean.total,'short')};
- out.ok=!r.total.short&&!clean.total.short&&!r.total.oneShots&&!clean.total.oneShots&&out.worstDraws<=1&&!unbeaten.length;
- return out;
-}
-const v=(name,{items,noRegen,naked}={})=>({name,items,noRegen,naked});
+const package_={turnCurve:.25},drain={drain:{from:10,pct:2}};
+const v=(name,engine,{after=true,items,noRegen,naked,rounds=30,ceiling}={})=>({name,engine,after,items,noRegen,naked,tune:{maxRounds:rounds,...ceiling&&{ceiling}}});
+const full={...package_,...drain},low=scaled(reductionKeys,.25),half=scaled(attackKeys,.5);
 const every=scaled([...new Set([...reductionKeys,...attackKeys,...Object.values(builds).flatMap(b=>b.priority)])],.25);
 export const bonusVariants=[
- v('gra'),
- v('redukcje z przedmiotów ×¼',{items:scaled(reductionKeys,.25)}),
- v('premie ataku z przedmiotów ×½',{items:scaled(attackKeys,.5)}),
- v('wszystkie premie z przedmiotów ×¼',{items:every}),
- v('Pakt Smoka bez regeneracji i kradzieży życia',{noRegen:true}),
- v('postacie bez żadnych przedmiotów (diagnoza)',{naked:true})
+ v('gra po [46c], bonusy bez zmian',{plain:true},{after:false,rounds:21}),
+ v('krzywa redukcji [46]',{},{rounds:21}),
+ v('PAKIET: krzywa + limit tury + utrata życia',full),
+ v('pakiet + redukcje z przedmiotów ×¼',full,{items:low}),
+ v('pakiet + premie ataku z przedmiotów ×½',full,{items:half}),
+ v('pakiet + wszystkie premie z przedmiotów ×¼',full,{items:every}),
+ v('pakiet + malejące zyski z przedmiotów',full,{ceiling:1}),
+ v('pakiet + Pakt Smoka bez regeneracji i kradzieży życia',full,{noRegen:true}),
+ v('pakiet, postacie bez żadnych przedmiotów (diagnoza)',full,{naked:true})
 ];
+const geared=Object.keys(builds).filter(id=>id!=='czyste');
 const calm=moves=>moves.map(m=>m.kind==='transformation'&&m.effects?{...m,effects:Object.fromEntries(Object.entries(m.effects).filter(([k])=>k!=='regenHp'&&k!=='lifesteal'))}:m);
-const n=x=>x===null?'—':String(Math.round(x*10)/10).replace('.',',');
+const n=x=>String(Math.round(x*10)/10).replace('.',',');
 export async function run(x,level,seeds,statPerLevel){
- let all=await fighterList(level,{items:x.items,naked:x.naked,...statPerLevel&&{statPerLevel}});
- if(x.noRegen)all=all.map(f=>f.race==='nameczanin'?{...f,moves:calm(f.moves)}:f);
- const r=pvpMatrix(all.filter(f=>f.buildId!=='czyste'),{seeds}),clean=pvpMatrix(all.filter(f=>f.buildId==='czyste'),{seeds});
+ const state={naked:x.naked,...statPerLevel&&{statPerLevel}};
+ let all=await fighterList(level,{items:x.items,...state});
+ if(x.tune.ceiling){const bare=await fighterList(level,{...state,naked:true});all=all.map((f,i)=>({...f,bare:bare[i]}));}
+ if(x.noRegen)all=all.map(f=>f.race==='nameczanin'?{...f,moves:calm(f.moves),longMoves:calm(f.longMoves)}:f);
+ const engine=(await loadEngines(K,x.engine)).after,options={seeds,after:x.after,tune:x.tune};
+ const r=pvpMatrix(engine,all.filter(f=>f.buildId!=='czyste'),options),clean=pvpMatrix(engine,all.filter(f=>f.buildId==='czyste'),options);
  // Dominacja: najlepszy wynik jednej postaci przeciwko wszystkim innym buildom.
  const top=Object.entries(r.pairs).map(([a,row])=>{const other=Object.entries(row).filter(([b])=>b.split(':')[0]!==a.split(':')[0]).map(([,t])=>t);return [a,100*other.reduce((s,t)=>s+t.wins,0)/other.reduce((s,t)=>s+t.fights,0)];}).sort((a,b)=>b[1]-a[1])[0];
  return {r,j:judge(r,clean),top};
@@ -46,7 +37,8 @@ export async function run(x,level,seeds,statPerLevel){
 async function main(seeds,levels,reference){
  for(const level of levels){
   const rows=[],detail=[];
-  for(const x of reference?bonusVariants.slice(0,1):bonusVariants){
+  // Kontrola wzorcowa: gra dzisiaj, pakiet i diagnoza bez przedmiotów.
+  for(const x of reference?[0,2,8].map(i=>bonusVariants[i]):bonusVariants){
    const {r,j,top:[id,best]}=await run(x,level,seeds,reference?referencePerLevel(level):undefined),[b,race]=id.split(':');
    rows.push(`| ${x.name} | ${n(j.short)}% | ${n(j.oneShot)}% | ${n(j.draws)}% | ${n(j.rounds)} | ${n(j.drained)}% | ${n(j.strongest)}% | ${n(best)}% (${builds[b].name}, ${races[race].name}) | ${j.ok?'TAK':'nie'} |`);
    const wins=(by,ids)=>ids.map(i=>Math.round(100*by[i].wins/by[i].fights)).join(' | ');

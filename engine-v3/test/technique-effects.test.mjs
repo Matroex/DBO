@@ -9,7 +9,7 @@ import {canPlaceCombatMove} from '../src/client/combat-placement.mjs';
 import {effectList,effectDefaults,describeEffects} from '../src/client/technique-effects.mjs';
 import {toForm,toData,five,activeDefaults} from '../src/client/technique-form.mjs';
 
-const r={normalCritPct:120,techniqueCritPct:200,techniqueArmorPct:100,minimumDamagePct:10,armorDivisor:2};
+const r={normalCritPct:120,techniqueCritPct:200,dodgeThreshold:1000000,speedPerDodgePct:10000,techniqueArmorPct:100,minimumDamagePct:10,armorDivisor:2};
 const t={kiAttackFactor:0,intelligenceReductionFactor:0,maxIntelligenceReduction:.5,cooldownRounds:0};
 const hit={attack:0,armor:0,attackerSpeed:0,defenderSpeed:0,technique:false,penetrationPct:0,criticalChancePct:0,criticalBonusPct:0,criticalReductionPct:0,averageDamagePct:0,outgoingRacePct:0,incomingRacePct:0,techniqueReductionPct:0,intelligenceReduction:0,guardReduction:0};
 const fighter=(over={})=>({hp:1000,ki:1000,maxHp:1000,maxKi:1000,attack:100,armor:0,speed:100,intelligence:0,kiStat:0,techniquePvm:0,techniquePvp:0,techniqueValuePct:0,techniqueDamagePct:0,normal:hit,technique:hit,stunChancePct:0,stunResistancePct:0,bleedTurns:0,bleedDamage:0,stunTurns:0,guardTurns:0,guardReduction:0,lastTechniqueRound:{},...over});
@@ -111,7 +111,7 @@ test('unik: szansa na uniknięcie całego ataku, efekty nie wchodzą',()=>{
 test('przebicie obrony: technika pomija część pancerza',()=>{
  const d=()=>fighter({armor:200});
  const plain=1000-turn(fighter(),d(),tech(undefined)).target.hp,pierced=1000-turn(fighter(),d(),tech({pierce:{pct:100}})).target.hp;
- assert.equal(pierced,150);assert.ok(plain<pierced);
+ assert.equal(pierced,200);assert.ok(plain<pierced);
 });
 
 test('dobicie: bonus tylko poniżej progu HP',()=>{
@@ -314,7 +314,4 @@ test('[41a] seria dzieli pancerz: bez premii tyle co jeden cios, premia działa 
  assert.equal(sum(undefined,{shots:4}),100);
  assert.equal(sum({seriesBonus:{pct:10}},{shots:4}),140);
  assert.equal(sum(undefined,{id:'dzialo_ki',shots:3}),100+80+62);
-});
-test('[46b] opis techniki pokazuje, ile ogłuszenia i przebicia działa',()=>{
- assert.deepEqual(describeEffects({stun:{chancePct:25},pierce:{pct:100}},100),['Ogłuszenie: szansa 25% (działa 20%)','Przebicie obrony: 100% (działa 50%)']);
 });

@@ -18,7 +18,7 @@ const defs=new Map([...(sql+jewelry).matchAll(/\('(pvp-myth-[a-z-]+)','({.*})'::
 const scaling={qualityMultipliers:[1,1.1,1.25,1.5,2],flatGrowth:1.5,percentTarget:5,percentTargetLevel:9,maxUpgrade:10};
 const rules={item_scaling:scaling,attributes:{attackPerStrength:1,defensePerEndurance:1,spiritAttackFactor:1},vitals:{baseHp:5000,baseKi:100,hpPerEndurance:10,kiPerKi:1}};
 const special=['doubleWinPct','enemyCurrentHpPct','enemyDefensePct','drainBonusHpPct','drainBonusKiPct','criticalDefensePct','criticalAttackPct','agilityPct','healthBlessingPct','freezePct','shadowPct','enemyStatsReductionPct','doubleStrongestPct','doubleAllPct','doubleAttackPct','angelDodgePct','destructionPct','kiPiercePct'];
-const r={normalCritPct:120,techniqueCritPct:200,techniqueArmorPct:20,minimumDamagePct:10,armorDivisor:2};
+const r={normalCritPct:120,techniqueCritPct:200,dodgeThreshold:1000000,speedPerDodgePct:10000,techniqueArmorPct:20,minimumDamagePct:10,armorDivisor:2};
 const t={kiAttackFactor:1,intelligenceReductionFactor:1,maxIntelligenceReduction:.5,cooldownRounds:13};
 const stats={strength:200,endurance:100,intelligence:100,ki:100,speed:100};
 const snapshot=async(ids=[],mode='pvp',values=stats)=>loadPlayerSnapshot({async query(s,params){
@@ -75,9 +75,8 @@ test('Każdy z 61 przedmiotów wpływa na uczestników PvP, premie rasowe dział
  }
  const reducer=await snapshot(['goku-zbroja']);
  const result=simulateDuel(r,t,{maxRounds:1},buildDuelParticipant(reducer,base,[]),buildDuelParticipant(base,reducer,[]),'pvp',()=>.9);
- // [46b] 5% redukcji z przedmiotu działa jak 5/105.
- assert.ok(Math.abs(result.enemy.speed-100*100/105)<1e-9);
- assert.ok(Math.abs(result.enemy.attack-200*100/105)<1e-9);
+ assert.equal(result.enemy.speed,95);
+ assert.equal(result.enemy.attack,190);
 });
 test('Podwojenia na starcie liczą atrybuty, HP i KI bez zmiany zapisu',async()=>{
  const enemy=await snapshot(),other=buildDuelParticipant(enemy,enemy,[]);
@@ -132,9 +131,9 @@ test('Biżuteria: otwarcie walki, redukcje, zmrożenie i piąty atak',async()=>{
  assert.equal(frozen.player.armor,p.armor);
  assert.equal(frozen.log.filter(x=>x.side==='enemy')[4].events[0].kind,'dodge');
  const normal=fight({...hero,fighter:{...hero.fighter,freezePct:0}});
- assert.ok(Math.abs(normal.start.player.hp-(2*p.maxHp+p.baseHp)/2*100/102)<1e-6);
+ assert.equal(normal.start.player.hp,(2*p.maxHp+p.baseHp)/2*.98);
  assert.equal(normal.start.player.ki,(p.maxKi+p.baseKi)/2);
- assert.ok(Math.abs(normal.player.armor-p.armor*100/102*100/105)<1e-6);
+ assert.equal(normal.player.armor,p.armor*.98*.95);
 });
 test('Krytyczna obrona raz, przebicie redukcji pozostawia obronę',async()=>{
  const p=await snapshot(['kaio-naszyjnik']),e=await snapshot(['boga-pierscien']);

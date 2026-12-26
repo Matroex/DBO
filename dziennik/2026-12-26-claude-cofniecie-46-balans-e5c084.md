@@ -1,0 +1,4 @@
+# [46] Cofnięcie zmian balansu (PR 50 i PR 53)
+Harness: engine-v3/test/duel.test.mjs, engine-v3/test/combat.test.mjs, engine-v3/test/revert-speed-dodge-db.integration.mjs, .github/workflows/engine-v3-db.yml
+Nauka: właściciel odrzucił balans [46] po obejrzeniu skutków. Nie przywracaj unika z tabeli progów, malejących redukcji, limitu tury ani utraty życia bez jego wyraźnej prośby. Zmiana wzoru walki musi przeżyć walki przypięte do starszej lub nowszej rewizji treści.
+Zrobione: odwrócone różnice PR 53 i PR 50 (scalanie trójstronne, późniejsze zmiany zostają), migracja 220 przywraca `dodgeThreshold` i `speedPerDodgePct` z rewizji sprzed 213, rewizje z 213–219 liczą unik wartościami z migracji 008, stare zapisy walk nadal nazywają utratę życia. Sprawdzone: `npm test` i wybrane testy bazy na jednorazowym PostgreSQL. Nie sprawdzone w przeglądarce. Zostaje do decyzji: [55] przy starym uniku (moby nie trafiają postaci od ok. poziomu 660).
