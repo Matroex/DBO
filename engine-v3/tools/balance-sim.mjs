@@ -1,6 +1,10 @@
 // [46a] Symulator balansu: prawdziwe funkcje walki z src/ i dist/domain na definicjach z balance-content.json.
-// [46b] Liczy wyłącznie kodem gry; zestawienia drukuje balance-bonuses.mjs.
-import {readFile} from 'node:fs/promises';
+// „Po zmianie” liczy kopia dist/domain z wstawioną krzywą suma/(suma+K); gra pozostaje bez zmian.
+// node tools/balance-sim.mjs [liczba powtórzeń]  (po npm run build)
+import {readFile,writeFile,mkdtemp,readdir,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {pathToFileURL,fileURLToPath} from 'node:url';
 import {loadPlayerSnapshot} from '../src/battle/player-snapshot.mjs';
 import {buildDuelParticipant} from '../src/battle/duel-participants.mjs';
 import {resolveOwnedTechniqueMoves} from '../src/battle/duel-techniques.mjs';
@@ -14,17 +18,87 @@ import {defaultPlanConfig} from '../src/inventory/plan-rules.mjs';
 import {canPlaceCombatMove} from '../src/client/combat-placement.mjs';
 import {equipmentSlots,fitsEquipmentSet,fitsItemRace} from '../src/client/item-categories.mjs';
 import {skillTree,legacySkillRules} from '../src/character/skill-tree.mjs';
-import {isEndlessEquipment} from '../dist/domain/item-scaling.js';
-import {kiKinds} from '../src/inventory/ki-energy.mjs';
+import {qualityRecipeTier} from '../dist/domain/quality-upgrade.js';
+import {scaleItem,isEndlessEquipment} from '../dist/domain/item-scaling.js';
+import {kiKinds,kiValue} from '../src/inventory/ki-energy.mjs';
 import {orbAttributes} from '../src/inventory/ki-orb.mjs';
 import {referenceStats} from '../src/battle/enemy-stats.mjs';
 import {legacyTrainingRules} from '../src/character/training.mjs';
-import {simulateDuel} from '../dist/domain/duel.js';
-import {advanceWorldBattle} from '../dist/domain/world-battle.js';
 
+export const K=100;
 const content=JSON.parse(await readFile(new URL('./balance-content.json',import.meta.url),'utf8'));
 const byKind=kind=>new Map(content.filter(d=>d.kind===kind).map(d=>[d.id,d.data]));
 const definitions={combat_rules:byKind('combat_rules'),item:byKind('item'),technique:byKind('technique'),enemy:byKind('enemy')};
+
+// --- Krzywa ---
+
+// Każde miejsce: [plik, fragment w dist, zamiennik]. Fragment musi wystąpić dokładnie raz, inaczej gra się zmieniła.
+const patches=[
+ ['combat.js','Math.min(100, low >= r.dodgeThreshold ? 100 * diff / low : diff / r.speedPerDodgePct)','curve(low >= r.dodgeThreshold ? 100 * diff / low : diff / r.speedPerDodgePct)'],
+ ['combat.js','Math.min(100, nonnegative(penetrationPct)) / 100','curve(nonnegative(penetrationPct)) / 100'],
+ ['hit.js','positive(i.incomingRacePct) / 100','curve(positive(i.incomingRacePct)) / 100'],
+ ['hit.js','positive(i.techniqueReductionPct) : 0) / 100','curve(positive(i.techniqueReductionPct)) : 0) / 100'],
+ ['hit.js','positive(i.extraTechniqueReductionPct ?? 0) / 100','curve(positive(i.extraTechniqueReductionPct ?? 0)) / 100'],
+ ['hit.js','fraction(i.criticalReductionPct / 100)','curve(positive(i.criticalReductionPct)) / 100'],
+ ['turn.js','roll(stunChance(e.stun.chancePct, d.stunResistancePct))','roll(stunChance(curve(e.stun.chancePct), d.stunResistancePct))'],
+ ['turn.js','roll(stunChance(stun, d.stunResistancePct))','roll(stunChance(curve(stun), d.stunResistancePct))'],
+ ['world-attacks.js','stunChance(h.stunPct, e.stunResistancePct)','stunChance(curve(h.stunPct), e.stunResistancePct)'],
+ ['turn.js','Math.max(shot ? fx?.pierce?.pct ?? 0 : 0, mine?.pierce?.pct ?? 0)','curve(Math.max(shot ? fx?.pierce?.pct ?? 0 : 0, mine?.pierce?.pct ?? 0))'],
+ ['duel.js','f.hp * (1 - foe.enemyCurrentHpPct / 100)','f.hp * (1 - curve(foe.enemyCurrentHpPct) / 100)'],
+ ['duel.js','1 - foe.enemyDefensePct / 100','1 - curve(foe.enemyDefensePct) / 100'],
+ ['world-attacks.js','Math.max(own?.pierce?.pct ?? 0, mine?.pierce?.pct ?? 0)','curve(Math.max(own?.pierce?.pct ?? 0, mine?.pierce?.pct ?? 0))']
+];
+export const curve=(x,k=K)=>x>0?100*x/(x+k):0;
+const dist=new URL('../dist/domain/',import.meta.url);
+async function engineFrom(url){
+ const load=name=>import(new URL(name+'.js',url).href);
+ const [duel,world]=await Promise.all([load('duel'),load('world-battle')]);
+ return {simulateDuel:duel.simulateDuel,advanceWorldBattle:world.advanceWorldBattle};
+}
+// Propozycje nowych zasad, tylko w kopii „po zmianie”. fatigue: od rundy `from` obrażenia ciosów rosną o `pct`% co rundę
+// albo (geo) mnożą się co rundę przez `geo`. turnCurve: wszystkie obrażenia S w jednej turze działają jak S×L/(S+L),
+// L = turnCurve × maks. HP ofiary; capGrowth powiększa L od rundy `from`. noHealFrom: od tej rundy nie ma leczenia HP.
+// drain: po każdej rundzie od `from` obie strony naraz tracą `pct`% maks. HP, co rundę dwa razy więcej; kto wtedy ma więcej, wygrywa (przy równym: rzut monetą).
+export async function loadEngines(k=K,{fatigue,turnCurve,capGrowth,noHealFrom,drain,plain}={}){
+ const dir=await mkdtemp(join(tmpdir(),'dbo-balance-'));
+ await writeFile(join(dir,'package.json'),'{"type":"module"}');
+ const since=from=>'Math.max(0, round - '+Number(from-1)+')';
+ // Ustawiane na początku każdej tury obu postaciom.
+ let reset=turnCurve?' a.turnDamage = d.turnDamage = 0;':'';
+ if(capGrowth)reset+=' a.capMult = d.capMult = 1 + '+Number(capGrowth.pct/100)+' * '+since(capGrowth.from)+';';
+ if(noHealFrom)reset+=' a.healMult = d.healMult = round < '+Number(noHealFrom)+' ? 1 : 0;';
+ for(const name of await readdir(fileURLToPath(dist))){
+  let code=await readFile(new URL(name,dist),'utf8');
+  const mine=plain?[]:patches.filter(p=>p[0]===name);
+  if(drain&&name==='duel.js')mine.push([name,'for (const side of order) {','if (round > '+Number(drain.from)+') { const lost = '+Number(drain.pct/100)+' * Math.pow(2, round - 1 - '+Number(drain.from)+'), x = p.hp / p.maxHp - lost, y = e.hp / e.maxHp - lost;\n if (x <= 0 || y <= 0) return finish(x > y || x === y && random() < .5 ? \'win\' : \'loss\', round - 1);\n p.hp = x * p.maxHp; e.hp = y * e.maxHp; }\n for (const side of order) {']);
+  if(name==='turn.js'){
+   if(reset)mine.push([name,'lastTechniqueRound: { ...target.lastTechniqueRound } };','lastTechniqueRound: { ...target.lastTechniqueRound } };\n   '+reset]);
+   if(turnCurve)mine.push([name,'damage = Math.min(f.hp, damage);','{ const limit = '+Number(turnCurve)+' * (f.capMult ?? 1) * (f.maxHp ?? f.hp), soft = x => x * limit / (x + limit || 1), before = f.turnDamage ?? 0; f.turnDamage = before + damage; damage = soft(f.turnDamage) - soft(before); }\n    damage = Math.min(f.hp, damage);']);
+   if(noHealFrom)mine.push([name,'Math.min(amount, ((key','Math.min(amount * (key === \'hp\' ? a.healMult ?? 1 : 1), ((key']);
+   if(fatigue)mine.push([name,'hurt(d, result.damage *','hurt(d, result.damage * '+(fatigue.geo?'Math.pow('+Number(fatigue.geo)+', '+since(fatigue.from)+')':'(1 + '+Number(fatigue.pct/100)+' * '+since(fatigue.from)+')')+' *']);
+  }
+  for(const [,from,to] of mine){
+   if(code.split(from).length!==2)throw Error('Krzywa nie pasuje do dist/domain/'+name+': '+from);
+   code=code.replace(from,()=>to);
+  }
+  if(mine.length)code+='\nfunction curve(x){return x>0?100*x/(x+'+Number(k)+'):0;}\n';
+  await writeFile(join(dir,name),code);
+ }
+ const after=await engineFrom(pathToFileURL(dir+'/'));
+ // Moduły są już wczytane, kopia na dysku nie jest potrzebna.
+ await rm(dir,{recursive:true,force:true});
+ return {today:await engineFrom(dist),after};
+}
+
+// Redukcje czytane z ekwipunku poza dist/domain: najpierw suma ze wszystkich źródeł, potem krzywa.
+const statNames=['Strength','Speed','Endurance','Intelligence','Ki'];
+export function curveEquipment(equipment,k=K){
+ const sum=key=>equipment.reduce((n,item)=>n+(Number(item[key])||0),0);
+ const all=sum('enemyStatsReductionPct');
+ const curved={enemyAttackReductionPct:curve(sum('enemyAttackReductionPct'),k),monsterDamageReductionPct:curve(sum('monsterDamageReductionPct'),k),bossDamageReductionPct:curve(sum('bossDamageReductionPct'),k)};
+ for(const stat of statNames)curved['enemy'+stat+'ReductionPct']=curve(all+sum('enemy'+stat+'ReductionPct'),k);
+ return equipment.map(item=>Object.fromEntries(Object.entries(item).filter(([key])=>key!=='enemyStatsReductionPct'&&!Object.hasOwn(curved,key)))).concat(curved);
+}
 
 // --- Postacie ---
 
@@ -165,31 +239,52 @@ export async function loadFighter(buildId,race,level,options){
   for(let i=1;i<length;i++)moves[i]=techniques.map(t=>'tech:'+t.id).find(action=>canPlaceCombatMove(moves,i,action,techniques))??null;
   return moves.map(m=>m?{kind:'technique',id:m.slice(5)}:{kind:'normal'});
  };
- return {id:state.id,buildId,race,level,snapshot,moves:resolveOwnedTechniqueMoves(layout(21),owned)};
+ // W grze układ ma 21 pól; dłuższy służy tylko do sprawdzenia wariantu z limitem 30.
+ return {id:state.id,buildId,race,level,snapshot,moves:resolveOwnedTechniqueMoves(layout(21),owned),longMoves:resolveOwnedTechniqueMoves(layout(30),owned)};
 }
+// tune: proponowane poprawki. hp: mnożnik życia, maxRounds, hit, techniques: reguły z kreatora, longLayout: układ 30 ruchów.
 export const scaled=(keys,factor)=>Object.fromEntries(keys.map(key=>[key,factor]));
-export function duelPair(a,b){
- return {player:buildDuelParticipant(a.snapshot,b.snapshot,a.moves),enemy:buildDuelParticipant(b.snapshot,a.snapshot,b.moves)};
+// Malejące zyski z przedmiotów: to, co przedmioty dają ponad postać bez nich, liczy się jako zysk×M/(zysk+M).
+// Statystyka rośnie więc najwyżej (1+M) razy, a premia procentowa o mniej niż 100×M punktów.
+export function diminish(value,bare,M){
+ if(value&&typeof value==='object')return Array.isArray(value)?value:Object.fromEntries(Object.entries(value).map(([k,v])=>[k,diminish(v,bare?.[k],M)]));
+ if(typeof value!=='number'||typeof bare!=='number'||value<=bare)return value;
+ const gain=bare>0?value/bare-1:(value-bare)/100,kept=gain*M/(gain+M);
+ return bare>0?bare*(1+kept):bare+100*kept;
+}
+export function duelPair(a,b,{after=false,k=K,tune}={}){
+ const view=f=>{
+  return after?{...f.snapshot,equipment:curveEquipment(f.snapshot.equipment,k)}:f.snapshot;
+ };
+ const p=view(a),e=view(b);
+ const moves=tune?.longLayout?'longMoves':'moves';
+ const pair={player:buildDuelParticipant(p,e,a[moves]),enemy:buildDuelParticipant(e,p,b[moves])};
+ if(tune?.ceiling){
+  const bare={player:buildDuelParticipant(view(a.bare),view(b.bare),a[moves]),enemy:buildDuelParticipant(view(b.bare),view(a.bare),b[moves])};
+  for(const side of ['player','enemy'])pair[side]={...pair[side],fighter:diminish(pair[side].fighter,bare[side].fighter,tune.ceiling)};
+ }
+ if(tune?.hp)for(const side of Object.values(pair))side.fighter.hp*=tune.hp;
+ return pair;
 }
 const rule=id=>definitions.combat_rules.get(id);
-export function duel(pair,seed,{maxRounds=rule('duel').maxRounds}={}){
- const result=simulateDuel(rule('hit'),rule('techniques'),{maxRounds},pair.player,pair.enemy,'pvp',seeded(seed));
+export function duel(engine,pair,seed,{maxRounds=rule('duel').maxRounds,hit,techniques}={}){
+ const result=engine.simulateDuel({...rule('hit'),...hit},{...rule('techniques'),...techniques},{maxRounds},pair.player,pair.enemy,'pvp',seeded(seed));
  // Zabójstwo jednym ciosem: tura, w której ktoś z pełnym HP z początku walki spada do zera.
  let previous=result.start,oneShot=null;
  for(const turn of result.log){
   const victim=turn.side==='player'?'enemy':'player';
-  if(turn.events[0]?.kind!=='drain'&&turn.vitals[victim].hp<=0&&previous[victim].hp>=result.start[victim].hp*.999)oneShot=turn.side;
+  if(turn.vitals[victim].hp<=0&&previous[victim].hp>=result.start[victim].hp*.999)oneShot=turn.side;
   previous=turn.vitals;
  }
  // Czy rozstrzygniętą walkę wygrała strona ruszająca się jako pierwsza.
  const firstWon=result.outcome==='draw'?null:(result.outcome==='win'?'player':'enemy')===result.log[0]?.side;
- // Walkę rozstrzygnęła utrata życia po 10. rundzie, a nie cios.
- const drained=result.log.at(-1)?.events[0]?.kind==='drain'&&result.outcome!=='draw';
+ // Rozstrzygnięta, choć po ostatnim ruchu obie strony żyją: zdecydowała utrata życia na koniec rundy.
+ const end=result.log.at(-1)?.vitals,drained=result.outcome!=='draw'&&!!end&&end.player.hp>0&&end.enemy.hp>0;
  return {outcome:result.outcome,rounds:result.rounds,oneShot,firstWon,drained};
 }
 
 // Walka z mobem albo bossem na mapie: stan jak w buildWorldStart, liczenie prawdziwym advanceWorldBattle.
-export async function worldFight(fighter,enemyId,seed){
+export async function worldFight(engine,fighter,enemyId,seed,{after=false,k=K}={}){
  const state=characterState(fighter.buildId,fighter.race,fighter.level,{pvm:true}),c=memoryClient(state),random=seeded(seed);
  const revision='balance{}';
  const enemy=await loadWorldEnemy(c,revision,enemyId,state.level);
@@ -197,7 +292,7 @@ export async function worldFight(fighter,enemyId,seed){
  const hero={hp:0,ki:0,nextWaveAt:now,waveEnabled:state.techniques.length>1,techniqueId:raceTechniques[fighter.race][0],nextGreenAt:now,greenUntil:0};
  if(!hero.waveEnabled)hero.techniqueId='fala_uderzeniowa';
  const player=await refreshWorldPlayer(c,{hero},{character_id:state.id,revision_id:revision});
- const snapshot=player.snapshot;
+ const snapshot=after?{...player.snapshot,equipment:curveEquipment(player.snapshot.equipment,k)}:player.snapshot;
  hero.hp=hero.maxHp;hero.ki=hero.maxKi;
  const special=enemy.special??{},guardian=enemy.id==='forestedge:boss';
  const bossSpecial={healAmount:boss?special.healAmount??(guardian?2000:0):0,healIntervalMs:special.healIntervalMs??3000,firstHalfHpAttackMultiplier:boss?special.firstHalfHpAttackMultiplier??(guardian?3:1):1};
@@ -211,7 +306,7 @@ export async function worldFight(fighter,enemyId,seed){
  // Limit: 600 ciosów postaci; dłuższa walka to remis (w grze mogłaby trwać do 12 godzin).
  while(battle.status==='running'&&!battle.kills&&(hero.turn??0)<600){
   const before=hero.hp,foeBefore=foe.hp,kills=battle.kills;
-  advanceWorldBattle(battle,8.64e7,context,1);
+  engine.advanceWorldBattle(battle,8.64e7,context,1);
   // Jednym ciosem: od pełnego życia do zera w jednym kroku, także po wcześniejszych unikach.
   if(hero.hp<=0&&before>=hero.maxHp*.999)oneShot='hero';
   if((battle.kills>kills||foe.hp<=0)&&foeBefore>=foe.max*.999)oneShot='enemy';
@@ -235,12 +330,12 @@ function count(t,{rounds,oneShot,firstWon,drained},outcome){
 }
 const flip={win:'loss',loss:'win',draw:'draw'};
 // Każdy z każdym (wszystkie buildy × rasy, obie kolejności), `seeds` powtórzeń z ustalonym ziarnem.
-export function pvpMatrix(fighters,{seeds=20}={}){
+export function pvpMatrix(engine,fighters,{seeds=20,after=false,k=K,tune}={}){
  const total=tally(),byBuild={},byRace={},versus={},pairs={};
  for(const a of fighters)for(const b of fighters){
-  const pair=duelPair(a,b);
+  const pair=duelPair(a,b,{after,k,tune});
   for(let seed=0;seed<seeds;seed++){
-   const r=duel(pair,hash(a.id+'|'+b.id)+seed);
+   const r=duel(engine,pair,hash(a.id+'|'+b.id)+seed,tune);
    count(total,r,r.outcome);
    for(const [x,y,outcome] of [[a,b,r.outcome],[b,a,flip[r.outcome]]]){
     count(byBuild[x.buildId]??=tally(),r,outcome);
@@ -252,7 +347,107 @@ export function pvpMatrix(fighters,{seeds=20}={}){
  }
  return {total,byBuild,byRace,versus,pairs};
 }
-// Klucze skalowane w wariantach diagnostycznych (baza i zwoje przedmiotów). Koło KI, medale i gildia zostają bez zmian.
+export async function pveTable(engine,fighters,enemies,{seeds=5,after=false,k=K}={}){
+ const out={};
+ for(const enemyId of enemies)for(const f of fighters){
+  const t=(out[enemyId]??={})[f.buildId]??=tally();
+  for(let seed=0;seed<seeds;seed++){const r=await worldFight(engine,f,enemyId,hash(f.id+enemyId)+seed,{after,k});count(t,{rounds:r.moves,oneShot:r.oneShot},r.outcome);}
+ }
+ return out;
+}
+
+// Najwyższe sumy, jakie da się zebrać na jednej postaci w PvP (każdy slot i energia wybrane tylko pod ten bonus):
+// przedmiot w najwyższej jakości i +10 liczony przez scaleItem gry, zwój, Zagubiony Zwój i Kula KI.
+export function maxSums(level=500){
+ const keys=['enemyStatsReductionPct','enemyStrengthReductionPct','enemyAttackReductionPct','enemyTechniqueAttackReductionPct','damageReductionPct','techniqueReductionPct','criticalDamageReduction','armorPenetration','critChanceReduction','stunChance'];
+ const scaling=definitions.combat_rules.get('item_scaling');
+ return Object.fromEntries(keys.map(key=>{
+  let items=0;
+  for(const slot of slots){
+   const bases=[...definitions.item].filter(([,d])=>d.category==='pvp'&&d.slot===slot&&(d.requiredLevel??1)<=level).map(([id,d])=>scaleItem(scaling,d.base??{},qualityRecipeTier(d.qualityIds.at(-1)),10,true,true,{},true,d.growth,id)[key]??0);
+   const roll=(pvpPools[slot]??[]).find(p=>p[0]===key)?.[2]??0,lost=pvpPools[slot]?lostPool.find(p=>p.key===key&&!p.pvmOnly)?.max??0:0;
+   items+=Math.max(0,...bases)+roll+lost;
+  }
+  const inWheel=Object.values(kiKinds).filter(({main,pool})=>main===key||pool.flat().includes(key)).length;
+  const wheel=inWheel*(inWheel?kiValue(key,'mythic',7):0);
+  return [key,{items:Math.round(items),wheel:Math.round(wheel)}];
+ }));
+}
+
+// --- Raport liczbowy ---
+
+const pct=(n,d)=>d?Math.round(1000*n/d)/10:0;
+const row=(name,t)=>`| ${name} | ${pct(t.wins,t.fights)}% | ${pct(t.losses,t.fights)}% | ${pct(t.draws,t.fights)}% | ${(t.rounds/t.fights).toFixed(1)} | ${pct(t.short,t.fights)}% | ${pct(t.oneShots,t.fights)}% |`;
+const head=(first,unit='rund')=>`| ${first} | Wygrane | Przegrane | Remisy | Średnio ${unit} | Poniżej 5 | Jednym ciosem |\n|---|---|---|---|---|---|---|`;
+const table=(first,rows,names,unit)=>[head(first,unit),...Object.entries(rows).map(([id,t])=>row(names?.[id]?.name??id,t))].join('\n');
+const geared=Object.keys(builds).filter(id=>id!=='czyste');
+const matrix=versus=>[`| wygrane / remisy | ${geared.map(id=>builds[id].name).join(' | ')} |`,`|---|${geared.map(()=>'---').join('|')}|`,
+ ...geared.map(a=>`| ${builds[a].name} | ${geared.map(b=>pct(versus[a][b].wins,versus[a][b].fights)+'% / '+pct(versus[a][b].draws,versus[a][b].fights)+'%').join(' | ')} |`)].join('\n');
+const summary=(name,t)=>`| ${name} | ${(t.rounds/t.fights).toFixed(1)} | ${pct(t.short,t.fights)}% | ${pct(t.oneShots,t.fights)}% | ${pct(t.draws,t.fights)}% |`;
+
+// Proponowany pakiet ponad samą krzywą: krzywa obrażeń tury, zmęczenie od 6. rundy i limit 30 rund.
+export const proposal={engine:{turnCurve:.25,fatigue:{from:6,pct:100}},tune:{maxRounds:30}};
+// Poprawki premii na przedmiotach (items): gra liczy z nich postać od nowa.
 export const attackKeys=['attackValuePct','critDamage','averageDamagePct','flatAttack','techniqueValuePct','techniqueCritDamage','averageTechniqueDamagePct','techniqueAttack'];
+// Klucze skalowane w wariantach redukcji (baza i zwoje przedmiotów). Koło KI, medale i gildia zostają bez zmian.
 export const reductionKeys=['damageReductionPct','techniqueReductionPct','extraTechniqueReductionPct','techniqueCriticalReductionPct','criticalDamageReduction','weaponReduction','critChanceReduction','techCritChanceReduction','monsterDamageReductionPct','bossDamageReductionPct',
  ...['Stats','Strength','Speed','Endurance','Intelligence','Ki','Attack','TechniqueAttack'].map(n=>'enemy'+n+'ReductionPct'),...['saiyan','earthling','namekian','frostDemon','majin'].map(r=>'raceReduction_'+r)];
+// Warianty do porównania, wszystkie liczone z krzywą: [nazwa, opcje loadEngines, tune, items].
+export const variants=[
+ ['sama krzywa',{},{}],
+ ['HP w PvP ×3',{},{hp:3}],
+ ['wszystkie redukcje na przedmiotach ×0,5',{},{},scaled(reductionKeys,.5)],
+ ['zmęczenie od 6. rundy +100%',{fatigue:{from:6,pct:100}},{maxRounds:30}],
+ ['krzywa tury 25%',{turnCurve:.25},{}],
+ ['krzywa tury 35% + zmęczenie, limit 30',{turnCurve:.35,fatigue:{from:6,pct:100}},{maxRounds:30}],
+ ['PAKIET: krzywa tury 25% + zmęczenie, limit 30',proposal.engine,proposal.tune],
+ ['pakiet + układ 30 ruchów',proposal.engine,{...proposal.tune,longLayout:true}],
+ ['pakiet + HP w PvP ×2',proposal.engine,{...proposal.tune,hp:2}],
+ ['pakiet + pancerz słabszy (dzielnik 2→4)',proposal.engine,{...proposal.tune,hit:{armorDivisor:4}}],
+ ['pakiet + KI w technikach 1,25→3',proposal.engine,{...proposal.tune,techniques:{kiAttackFactor:3}}],
+ ['pakiet + premie ataku i technik ×1,5',proposal.engine,proposal.tune,scaled(attackKeys,1.5)],
+ ['pakiet + wszystkie redukcje ×0,25',proposal.engine,proposal.tune,scaled(reductionKeys,.25)],
+ ['pakiet + wszystkie redukcje ×0,5',proposal.engine,proposal.tune,scaled(reductionKeys,.5)],
+ ['bez krzywej tury: zmęczenie, limit 30, premie ataku ×0,5, HP ×3',{fatigue:{from:6,pct:100}},{maxRounds:30,hp:3},scaled(attackKeys,.5)],
+ ['bez krzywej tury: zmęczenie, limit 30, premie ataku ×0,25, HP ×5',{fatigue:{from:6,pct:100}},{maxRounds:30,hp:5},scaled(attackKeys,.25)]
+];
+async function main(seeds){
+ const engines=await loadEngines();
+ const print=(...lines)=>console.log(lines.join('\n'));
+ for(const [level,statPerLevel,n] of [[500,20,seeds],[100,20,seeds],[500,2000,Math.ceil(seeds/4)]]){
+  const all=await fighterList(level,{statPerLevel});
+  const fighters=all.filter(f=>f.buildId!=='czyste');
+  for(const after of [false,true]){
+   const engine=after?engines.after:engines.today;
+   const r=pvpMatrix(engine,fighters,{seeds:n,after});
+   const clean=pvpMatrix(engine,all.filter(f=>f.buildId==='czyste'),{seeds:n,after});
+   print('',`### PvP poziom ${level}, statystyki ${statPerLevel}×poziom, ${after?'PO ZMIANIE':'DZIŚ'}`,'',`Walk z bonusami: ${r.total.fights}.`,
+    '| | Średnio rund | Poniżej 5 | Jednym ciosem | Remisy |','|---|---|---|---|---|',summary('buildy z bonusami między sobą',r.total),summary('czyste kontra czyste',clean.total),'',table('Build',r.byBuild,builds),'',table('Rasa',r.byRace,races),'',matrix(r.versus));
+  }
+  if(statPerLevel!==20)continue;
+  print('',`### Warianty, poziom ${level} (z krzywą)`,'','| Wariant | Średnio rund | Poniżej 5 | Jednym ciosem | Remisy | Wygrane/przegrane: atak, wytrzymałość, KI, redukcja, unik, wszystko |','|---|---|---|---|---|---|');
+  for(const [name,options,tune,items] of variants){
+   const changed=items?(await fighterList(level,{statPerLevel,items})).filter(f=>f.buildId!=='czyste'):fighters;
+   const r=pvpMatrix((await loadEngines(K,options)).after,changed,{seeds:Math.ceil(seeds/4),after:true,tune});
+   print(summary(name,r.total)+' '+geared.map(id=>Math.round(pct(r.byBuild[id].wins,r.byBuild[id].fights))+'/'+Math.round(pct(r.byBuild[id].losses,r.byBuild[id].fights))).join(', ')+' |');
+  }
+  const best=(await loadEngines(K,proposal.engine)).after;
+  const r=pvpMatrix(best,fighters,{seeds,after:true,tune:proposal.tune});
+  const clean=pvpMatrix(best,all.filter(f=>f.buildId==='czyste'),{seeds,after:true,tune:proposal.tune});
+  print('',`### Pakiet, poziom ${level}`,'','| | Średnio rund | Poniżej 5 | Jednym ciosem | Remisy |','|---|---|---|---|---|',summary('buildy z bonusami między sobą',r.total),summary('czyste kontra czyste',clean.total),'',table('Build',r.byBuild,builds),'',table('Rasa',r.byRace,races),'',matrix(r.versus),'',
+   '| Para (ten sam build) | Średnio rund | Poniżej 5 | Jednym ciosem | Remisy |','|---|---|---|---|---|',...geared.map(id=>summary(builds[id].name,r.versus[id][id])));
+ }
+ for(const [level,enemies] of [[100,['armybase:mob:0','kwatera:boss']],[500,['kwatera:mob:0','forestedge:boss']]]){
+  const fighters=await fighterList(level);
+  for(const after of [false,true]){
+   const r=await pveTable(after?engines.after:engines.today,fighters,enemies,{seeds:Math.ceil(seeds/4),after});
+   for(const enemyId of enemies)print('',`### PvM poziom ${level}, ${enemyId} (${definitions.enemy.get(enemyId).name}), ${after?'PO ZMIANIE':'DZIŚ'}`,'',table('Build',r[enemyId],builds,'ciosów'));
+  }
+ }
+ for(const level of [500,100])for(const id of ['redukcja','wszystko']){
+  const {equipment}=(await loadFighter(id,'saiyan',level)).snapshot;
+  print('',`Sumy redukcji naraz, ${builds[id].name}, poziom ${level}: `+['enemyStatsReductionPct','enemyStrengthReductionPct','damageReductionPct','techniqueReductionPct'].map(k=>k+'='+Math.round(equipment.reduce((n,i)=>n+(Number(i[k])||0),0))).join(', '));
+ }
+ print('','### Najwyższe sumy na jednej postaci','',JSON.stringify(maxSums()));
+}
+if(process.argv[1]===fileURLToPath(import.meta.url))await main(Number(process.argv[2])||20);

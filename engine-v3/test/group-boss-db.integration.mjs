@@ -79,8 +79,7 @@ test('group boss: only the field fights, one round per tick, fallen wait, loot s
   assert.equal((await damage(second)).damage,idle);
   await pool.query('DELETE FROM character_travel WHERE character_id=$1',[second.id]);
   // Poległy zostaje z 1 HP i nie walczy, dopóki się nie wyleczy.
-  // Szybkość też: przy szybkości 0 postać unikałaby 90% ciosów (unik [46c]).
-  await pool.query("UPDATE group_boss_state SET spec=jsonb_set(jsonb_set(spec,'{stats,attack}','1000000000'),'{stats,speed}','1000000000') WHERE boss_id='titan'");
+  await pool.query("UPDATE group_boss_state SET spec=jsonb_set(spec,'{stats,attack}','1000000000') WHERE boss_id='titan'");
   await tick(15*60000);
   assert.equal((await damage(first)).down,true);
   const vitals=()=>pool.query('SELECT hp FROM character_current_vitals WHERE character_id=$1',[first.id]).then(r=>Number(r.rows[0].hp));
@@ -88,7 +87,7 @@ test('group boss: only the field fights, one round per tick, fallen wait, loot s
   const fallen=(await damage(first)).damage;
   await tick(17*60000);
   assert.equal((await damage(first)).damage,fallen);
-  await pool.query("UPDATE group_boss_state SET spec=jsonb_set(jsonb_set(spec,'{stats,attack}','1'),'{stats,speed}','0') WHERE boss_id='titan'");
+  await pool.query("UPDATE group_boss_state SET spec=jsonb_set(spec,'{stats,attack}','1') WHERE boss_id='titan'");
   await pool.query('DELETE FROM character_current_vitals WHERE character_id=ANY($1::uuid[])',[[first.id,second.id]]);
   await tick(19*60000);
   assert.ok((await damage(first)).damage>fallen);

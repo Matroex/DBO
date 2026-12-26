@@ -7,7 +7,7 @@ import {publicWorldStatus} from '../src/battle/world-status-http.mjs';
 import {towerCast} from '../src/battle/power-tower.mjs';
 import {initialManualTower} from '../src/battle/manual-high-tower.mjs';
 
-const r={normalCritPct:120,techniqueCritPct:200,techniqueArmorPct:100,minimumDamagePct:10,armorDivisor:2};
+const r={normalCritPct:120,techniqueCritPct:200,dodgeThreshold:1000000,speedPerDodgePct:10000,techniqueArmorPct:100,minimumDamagePct:10,armorDivisor:2};
 const t={kiAttackFactor:0,intelligenceReductionFactor:0,maxIntelligenceReduction:.5,cooldownRounds:0};
 const hit={attack:100,armor:0,attackerSpeed:0,defenderSpeed:0,technique:false,penetrationPct:0,criticalChancePct:0,criticalBonusPct:0,criticalReductionPct:0,averageDamagePct:0,outgoingRacePct:0,incomingRacePct:0,techniqueReductionPct:0,intelligenceReduction:0,guardReduction:0};
 const enemy=(over={})=>({id:'e',hp:10000,max:10000,speed:0,intelligence:0,stunResistancePct:0,stunnedUntil:0,bleedTicks:0,bleedDamage:0,nextBleedAt:null,nextAttack:3000,rewarded:false,...over});
@@ -116,7 +116,7 @@ test('redukcja obrażeń i unik trwają przez „Czas (tury)”',()=>{
 test('przebicie pomija część obrony, dobicie dodaje obrażenia przy niskim HP',()=>{
  const armored=(effects,target)=>{const before=target.hp;heroWorldAttack(r,t,hero(effects),[target],0,()=>({...hit,armor:100}),()=>0,{boss:false,storySoldier:false,guardian:false});return before-target.hp;};
  assert.equal(armored(undefined,enemy()),150);
- assert.equal(armored({pierce:{pct:100}},enemy()),175);
+ assert.equal(armored({pierce:{pct:100}},enemy()),200);
  const e=enemy({hp:2000});
  attack(hero({execute:{belowHpPct:30,bonusPct:50}}),[e]);
  assert.equal(e.hp,1700);

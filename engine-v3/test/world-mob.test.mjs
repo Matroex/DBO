@@ -6,7 +6,7 @@ import {heroWorldAttack,enemyWorldAttack} from '../dist/domain/world-attacks.js'
 import {referenceStats,enemyStats,minHitPct} from '../src/battle/enemy-stats.mjs';
 
 // Opublikowane reguły po migracjach 177 i 185.
-const hit={normalCritPct:120,techniqueCritPct:200,techniqueArmorPct:20,minimumDamagePct:10,armorDivisor:2};
+const hit={normalCritPct:120,techniqueCritPct:200,dodgeThreshold:1000000,speedPerDodgePct:10000,techniqueArmorPct:20,minimumDamagePct:10,armorDivisor:2};
 const rules={mob:validateWorldMobRules({strengthPerLevel:4,lagunaStrengthPerLevel:0,speedPerLevel:2,endurancePerLevel:3,attackPerStrength:.5,defensePerEndurance:.1,hpPerLevel:5,hpBonusThreshold:100,hpBonus:5000,goldPerLevel:5,trainingsPerLevel:1,mobHits:3,mobStatPct:50,bossStatPct:100,mobMinDamagePct:1,bossMinDamagePct:3}),training:{bodyBase:0,soulBase:0,levelFactor:5,hourMultiplier:1.1},
  attributes:{attackPerStrength:.25,defensePerEndurance:.5,spiritAttackFactor:.5},hit,starter:{strength:4,speed:5,endurance:6,intelligence:2,ki:2}};
 const input=(attack,armor)=>({attack,armor,attackerSpeed:0,defenderSpeed:0,technique:false,penetrationPct:0,criticalChancePct:0,criticalBonusPct:0,criticalReductionPct:0,averageDamagePct:0,outgoingRacePct:0,incomingRacePct:0,techniqueReductionPct:0,intelligenceReduction:0,guardReduction:0});
@@ -81,8 +81,8 @@ test('mob rules: every [55] field is required and bounded',()=>{
 
 test('a dodged hit takes nothing even with a minimum damage',()=>{
  const hero={hp:1000,maxHp:1000};
- // Przewaga szybkości 100%: unik 50% [46c].
- const result=enemyWorldAttack(hit,hero,{...input(1,0),attackerSpeed:1000000,defenderSpeed:2000000},()=>.49,{boss:true,monsterReductionPct:0,bossReductionPct:0,special:false,minHitPct:3});
+ // Przewaga szybkości równa progowi: 100% uniku.
+ const result=enemyWorldAttack(hit,hero,{...input(1,0),attackerSpeed:1000000,defenderSpeed:2000000},()=>.5,{boss:true,monsterReductionPct:0,bossReductionPct:0,special:false,minHitPct:3});
  assert.equal(result.dodged,true);assert.equal(hero.hp,1000);
 });
 

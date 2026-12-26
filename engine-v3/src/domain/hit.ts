@@ -1,4 +1,4 @@
-import {type CombatRules,curve,dodgePct,criticalMultiplier,effectiveArmor,damageAfterArmor} from './combat.js';
+import {type CombatRules,dodgePct,criticalMultiplier,effectiveArmor,damageAfterArmor} from './combat.js';
 export interface HitInput {
  firstDefensePct?:number;bypassPct?:number;
  attack:number;armor:number;attackerSpeed:number;defenderSpeed:number;technique:boolean;
@@ -16,20 +16,19 @@ export function resolveHit(r:CombatRules,i:HitInput,random:()=>number):HitResult
  const finite=(n:number)=>{if(!Number.isFinite(n))throw Error('Invalid hit input');return n;};
  const positive=(n:number)=>Math.max(0,finite(n));
  const fraction=(n:number)=>Math.min(1,positive(n));
- const curved=(n:number)=>curve(positive(n),r.reductionCurveK);
  const roll=(pct:number)=>{const chance=Math.min(100,positive(pct));if(chance===0)return false;const value=random();if(!Number.isFinite(value)||value<0||value>=1)throw Error('Invalid random sample');return value*100<chance;};
  if(!i.noDodge&&roll(dodgePct(r,i.defenderSpeed,i.attackerSpeed)))return {damage:0,critical:false,dodged:true};
  const attack=roll(i.firstDefensePct??0)?i.attack*.75:i.attack;
  if(roll(i.bypassPct??0))i={...i,intelligenceReduction:0,extraTechniqueReductionPct:0,incomingRacePct:0,techniqueReductionPct:0,criticalReductionPct:0,guardReduction:0};
  const armor=effectiveArmor(r,i.armor,i.penetrationPct,i.technique);
  const base=damageAfterArmor(r,attack,armor)*Math.max(0,1+finite(i.averageDamagePct)/100)
- *(1-Math.min(maxTechniqueReduction,positive(i.intelligenceReduction+(i.technique?curved(i.extraTechniqueReductionPct??0)/100:0))))*(1+positive(i.outgoingRacePct)/100)
- *Math.max(0,1-curved(i.incomingRacePct)/100)
- *Math.max(0,1-(i.technique?curved(i.techniqueReductionPct):0)/100);
+ *(1-Math.min(maxTechniqueReduction,positive(i.intelligenceReduction+(i.technique?positive(i.extraTechniqueReductionPct??0)/100:0))))*(1+positive(i.outgoingRacePct)/100)
+ *Math.max(0,1-positive(i.incomingRacePct)/100)
+ *Math.max(0,1-(i.technique?positive(i.techniqueReductionPct):0)/100);
  const forced=positive(i.forcedCriticalMultiplier??0);
  const critical=base>0&&(forced>0||roll(i.criticalChancePct));
  const multiplier=forced||Math.max(criticalMultiplier(r,i.technique,i.criticalBonusPct),positive(i.minCriticalMultiplier??0));
- const damage=(critical?base*multiplier*(1-curved(i.criticalReductionPct)/100):base)*(1-fraction(i.guardReduction));
+ const damage=(critical?base*multiplier*(1-fraction(i.criticalReductionPct/100)):base)*(1-fraction(i.guardReduction));
  if(!Number.isFinite(damage))throw Error('Damage overflow');
  return {damage,critical,dodged:false};
 }

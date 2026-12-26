@@ -31,9 +31,6 @@ test('boss copies the attacker with the configured surplus',()=>{
  const s=worldBossStats(snapshot,{speed:20,attack:100,attackMax:200,maxHp:1000,attackSpeedPct:10},50,'saiyan');
  assert.equal(s.hp,1500);assert.equal(s.attack,225);assert.equal(s.defense,150);assert.equal(s.critChance,15);
  assert.equal(s.stunResistancePct,100);assert.equal(s['raceReduction_saiyan'],30);
- // [46b] Krzywa liczy się w silniku, więc kopia nie ma mniej niż gracz.
- const big=worldBossStats({...snapshot,bonuses:{...snapshot.bonuses,armorPenetration:200},equipment:[{damageReductionPct:200}]},{speed:20,attack:100,attackMax:200,maxHp:1000,attackSpeedPct:10},50,'saiyan');
- assert.equal(big.armorPenetration,300);assert.equal(big['raceReduction_saiyan'],300);
 });
 test('creator rules reject broken values',()=>{
  const boss={id:'x',name:'X',image:bossPortrait('Książę Saiyan Vegeta'),essence:'e',respawnMinutes:360,maps:[],loot:[{itemId:'a',weight:1,quantity:1}]};
