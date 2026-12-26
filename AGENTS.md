@@ -1,5 +1,7 @@
 # DBO
 
+Główna sesja nie implementuje; każdy task i każde review to osobna sesja w tle, merge tylko do `Enginev3`: [orkiestracja](docs/agents/orchestration.md).
+
 ## Komendy (w `engine-v3/`)
 
 - Instalacja: `npm ci`
@@ -58,7 +60,7 @@ Zrobione, sprawdzone, co zostało.
 
 ## Subagenci ECC
 
-Deleguj zadania subagentom, gdy użytkownik wskaże rolę ECC albo gdy większe zadanie w DBO wymaga niezależnego rozpoznania kodu, przeglądu zmian lub sprawdzenia dokumentacji. Przekaż każdemu subagentowi zakres zadania oraz instrukcje odpowiedniej roli. Wszystkie trzy role analizują i raportują ustalenia bez edycji plików.
+Subagenci pomagają wewnątrz sesji; nie zastępują sesji tasku ani sesji review. Deleguj zadania subagentom, gdy użytkownik wskaże rolę ECC albo gdy większe zadanie w DBO wymaga niezależnego rozpoznania kodu, przeglądu zmian lub sprawdzenia dokumentacji. Przekaż każdemu subagentowi zakres zadania oraz instrukcje odpowiedniej roli. Wszystkie trzy role analizują i raportują ustalenia bez edycji plików.
 
 - `ecc_explorer`: Prześledź rzeczywistą ścieżkę wykonania. Wskaż pliki i symbole, które potwierdzają ustalenia. Wyszukuj konkretne fragmenty. Proponuj poprawki na prośbę głównego agenta.
 - `ecc_reviewer`: Przejrzyj zmiany pod kątem poprawności, bezpieczeństwa, regresji działania i brakujących testów. Zacznij od konkretnych ustaleń. Dla każdego problemu podaj miejsce w kodzie i wpływ na działanie. Pomiń uwagi wyłącznie stylistyczne, chyba że wskazują rzeczywisty błąd.
