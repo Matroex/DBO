@@ -21,7 +21,7 @@ Needs Docker running. From `engine-v3/` (after `npm ci`):
 npm run test:db -- ../.claude/skills/verify-dbo-races/races.mjs
 ```
 
-`test:db` builds, starts `postgres:17` on a free port, migrates, runs and removes the container. `RACE_PREEMPTIONS` (default 2) sets the bound; 1 takes about a minute, 2 takes several. `RACE_ONLY=<part of a scenario name>` runs one scenario (the self-test always runs). In PowerShell: `$env:RACE_PREEMPTIONS=1`.
+`test:db` builds, starts `postgres:17` on a free port, migrates, runs and removes the container. `RACE_PREEMPTIONS` (default 2) sets the bound; 1 takes about a minute. 2 took 452 s for 4143 orders on the developer PC (2026-12-27). `RACE_ONLY=<part of a scenario name>` runs one scenario (the self-test always runs). In PowerShell: `$env:RACE_PREEMPTIONS=1`.
 
 A pass prints, per scenario, how many orders ran and `wszystkie` (all orders within the bound). `UCIĘTE na limicie` means the 20000 cap cut the search, so that scenario is not verified. This is not part of CI or `npm test`.
 
