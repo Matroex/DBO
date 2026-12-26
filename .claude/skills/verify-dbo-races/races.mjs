@@ -1,5 +1,3 @@
-// Obietnica: równoległe operacje graczy nie tworzą i nie niszczą przedmiotów ani złota.
-// Uruchomienie (w engine-v3/): npm run test:db -- ../.claude/skills/verify-dbo-races/races.mjs
 import test,{after} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
@@ -26,9 +24,8 @@ const price=100,warehousePrice=100,keeperId='race-keeper';
 const published="content_revisions r ON r.id=d.revision_id AND r.status='published'";
 const storageMap={loadMap:async()=>({npc:[{keeperId,x:0,y:0}]})};
 
-// Treść do testów: tani magazyn u jednego NPC, jeden stos i jedna sztuka wyposażenia z opublikowanej rewizji.
-// Opublikowanej treści nie wolno zmieniać, więc robimy nową rewizję, jak migracje.
-{
+// Opublikowanej treści nie wolno zmieniać (trigger), więc powstaje nowa rewizja, jak w migracjach.
+async function publishRaceContent(){
  const c=await pool.connect();
  await c.query('BEGIN');
  const {rows:[{id:old}]}=await c.query("SELECT id FROM content_revisions WHERE status='published' FOR UPDATE");
@@ -39,6 +36,7 @@ const storageMap={loadMap:async()=>({npc:[{keeperId,x:0,y:0}]})};
  await c.query("UPDATE content_revisions SET status='published' WHERE id=$1",[next]);
  await c.query('COMMIT');c.release();
 }
+await publishRaceContent();
 const items=(await pool.query(`SELECT d.definition_id id,d.data FROM content_definitions d JOIN ${published} WHERE d.kind='item' AND d.definition_id NOT LIKE 'quest-%' AND COALESCE(d.data->>'tradeable','true')<>'false' AND d.data->>'questItem' IS DISTINCT FROM 'true' AND jsonb_array_length(d.data->'qualityIds')>0 ORDER BY d.definition_id`)).rows;
 const stack=items.find(i=>i.data.stackable===true&&!['energia-ki','quest','questitem','fabularny'].includes(i.data.slot));
 const gear=items.find(i=>i.data.stackable===false&&isEquipmentSlot(i.data.slot)&&fitsEquipmentSet(i.id,i.data,'main')&&(i.data.requiredLevel??1)===1&&!i.data.requiredRace&&!i.data.requiredRaces);
@@ -73,7 +71,6 @@ async function world(){
   async mail(player,def,quantity){
    return (await deliverMail(pool,{recipientId:player.id,senderLabel:'race',subject:'race',body:'',attachment:{definitionId:def.id,qualityId:def.data.qualityIds[0],quantity}})).id;
   },
-  // Stan świata bez losowych identyfikatorów, żeby przebiegi dało się porównać.
   async state(){
    const ids=players.map(p=>p.id),accounts=players.map(p=>p.accountId);
    const who=id=>names.get(id)??(id===null?null:'?');
@@ -95,22 +92,22 @@ async function world(){
  return api;
 }
 
-// Sztuki w plecaku, schowkach, otwartych ofertach i nieodebranej poczcie.
-// Usunięcie postaci anuluje jej oferty bez zwrotu (celowo), więc te też liczymy.
+// Usunięcie postaci celowo anuluje jej oferty bez zwrotu przedmiotów.
+const forfeitedByDeletion=(offer,s)=>offer.status==='cancelled'&&s.deleted.includes(offer.seller);
 function totals(s){
  const items={};
  const add=(id,n)=>{items[id]=(items[id]??0n)+BigInt(n);};
  for(const r of [...s.bag,...s.stored])add(r.definition_id,r.quantity);
- for(const o of s.offers)if(o.status==='open'||o.status==='cancelled'&&s.deleted.includes(o.seller))add(o.definition_id,o.quantity);
+ for(const o of s.offers)if(o.status==='open'||forfeitedByDeletion(o,s))add(o.definition_id,o.quantity);
  for(const m of s.mail)if(!m.claimed)add(m.definitionId,m.quantity);
  let gold=s.gold.reduce((n,[,balance])=>n+BigInt(balance),0n)+BigInt(s.warehouses*warehousePrice);
  for(const o of s.offers)if(o.status==='sold')gold+=marketCommission(BigInt(o.price),o.commission_bps);
  return {gold,items:Object.fromEntries(Object.entries(items).sort())};
 }
-function conserved(before,after){
+function conserved(before,after,{spendsItems=false}={}){
  const show=t=>JSON.stringify(t,(_,v)=>typeof v==='bigint'?v.toString():v);
- // Portfele i magazyny sprzed operacji są w before, więc opłaty i prowizje liczymy jako różnicę.
- if(show(totals(before))!==show(totals(after)))return 'suma złota lub przedmiotów się zmieniła: '+show(totals(before))+' → '+show(totals(after));
+ // Niszczenie celowo zabiera przedmiot, więc sumy pilnuje wtedy tylko porównanie z wykonaniem po kolei.
+ if(!spendsItems&&show(totals(before))!==show(totals(after)))return 'suma złota lub przedmiotów się zmieniła: '+show(totals(before))+' → '+show(totals(after));
  const cells=new Map();
  for(const row of after.bag){
   if(row.bag_slot===null)continue;
@@ -136,7 +133,6 @@ const inventory=(p,body)=>async db=>{
  return reply.status===200?'ok':reply.status+' '+reply.body.error;
 };
 
-// Nazwa → funkcja budująca świat i zwracająca [opisy operacji, operacje].
 const scenarios={
  async 'dwóch kupuje tę samą ofertę'(w){
   const s=await w.player('S'),a=await w.player('A',{gold:price}),b=await w.player('B',{gold:price});
@@ -183,8 +179,7 @@ const scenarios={
  },
  async 'wystawienie części stosu i zniszczenie sztuki'(w){
   const s=await w.player('S'),item=await w.item(s,stack,{quantity:5});
-  // Zniszczenie celowo ubywa jednej sztuki, więc tu pilnuje tylko porównanie z wykonaniem po kolei.
-  return [['S wystawia 5','S niszczy 1'],[list(s,item,5),inventory(s,{action:'destroy',itemId:item})],{destroys:true}];
+  return [['S wystawia 5','S niszczy 1'],[list(s,item,5),inventory(s,{action:'destroy',itemId:item})],{spendsItems:true}];
  },
  async 'kupno i odbiór poczty do tego samego plecaka'(w){
   const s=await w.player('S'),a=await w.player('A',{gold:price});
@@ -213,7 +208,6 @@ const scenarios={
  }
 };
 
-// Kontrola samego narzędzia: odczyt i zapis bez blokady musi zostać złapany.
 test('narzędzie łapie zgubiony zapis',async()=>{
  await pool.query('CREATE TABLE race_selftest(id serial PRIMARY KEY,n int NOT NULL)');
  const result=await explore(pool,monitor,{async setup(){
@@ -228,7 +222,7 @@ for(const [name,build] of Object.entries(scenarios))test(name,{skip:only&&!name.
  let labels;
  const scenario={async setup(){
   const w=await world(),[names,operations,options={}]=await build(w);
-  labels=names;scenario.invariant=options.destroys?undefined:conserved;
+  labels=names;scenario.invariant=(before,after)=>conserved(before,after,options);
   return {operations,state:w.state};
  }};
  const result=await explore(pool,monitor,scenario,{preemptions});

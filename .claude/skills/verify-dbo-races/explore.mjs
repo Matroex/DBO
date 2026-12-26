@@ -1,8 +1,5 @@
-// Przegląda przeploty zapytań SQL równoległych operacji na prawdziwym PostgreSQL.
-// Krok = jedno wywołanie client.query(). DFS z powtarzaniem od zera i limitem wywłaszczeń (jak CHESS).
 import {setTimeout as sleep} from 'node:timers/promises';
 
-// pool.connect() i pool.query() produktu, ale każde zapytanie czeka, aż planista je wypuści.
 function gatedPool(pool,op,clients){
  const gate=run=>new Promise((resolve,reject)=>{
   op.state='waiting';
@@ -20,7 +17,6 @@ function gatedPool(pool,op,clients){
  return {connect,query:async(sql,params)=>(await connect()).query(sql,params)};
 }
 
-// Czeka, aż każda operacja stoi na bramce, skończyła albo naprawdę czeka w bazie na blokadę.
 async function settle(monitor,ops){
  for(let spin=0;;spin++){
   const running=ops.filter(op=>op.state==='running');
@@ -37,7 +33,6 @@ async function settle(monitor,ops){
  }
 }
 
-// Jedno wykonanie. choose(enabled,last) zwraca indeks operacji do puszczenia.
 async function execute(pool,monitor,operations,choose){
  const clients=[];
  const ops=operations.map(()=>({state:'running',pids:[],log:[],release:null,outcome:null}));
@@ -92,17 +87,16 @@ export async function explore(pool,monitor,scenario,{preemptions=2,maxSchedules=
   const found=problems(result,false);
   if(found.length)return {schedules:serial.size,failure:{problems:found,result,serial:[]}};
  }
- // Stos punktów wyboru; każdy przebieg odtwarza prefiks i dalej idzie bez wywłaszczeń.
- const stack=[];let schedules=0;
+ const choicePoints=[];let schedules=0;
  for(;;){
   let depth=0,used=0;
   const result=await run((enabled,last)=>{
-   if(depth===stack.length){
+   if(depth===choicePoints.length){
     const keep=enabled.includes(last);
     const options=keep?[last,...(used<preemptions?enabled.filter(i=>i!==last):[])]:enabled;
-    stack.push({options,index:0,keep,last});
+    choicePoints.push({options,index:0,keep,last});
    }
-   const point=stack[depth++],pick=point.options[point.index];
+   const point=choicePoints[depth++],pick=point.options[point.index];
    if(!enabled.includes(pick))throw Error('replay diverged: the operations are not deterministic');
    if(point.keep&&pick!==last)used++;
    return pick;
@@ -110,14 +104,13 @@ export async function explore(pool,monitor,scenario,{preemptions=2,maxSchedules=
   schedules++;
   const found=problems(result,true);
   if(found.length)return {schedules,failure:{problems:found,result,serial:[...serial.keys()]}};
-  while(stack.length&&stack.at(-1).index===stack.at(-1).options.length-1)stack.pop();
-  if(!stack.length)return {schedules,exhausted:true,outcomes:serial.size};
+  while(choicePoints.length&&choicePoints.at(-1).index===choicePoints.at(-1).options.length-1)choicePoints.pop();
+  if(!choicePoints.length)return {schedules,exhausted:true,outcomes:serial.size};
   if(schedules>=maxSchedules)return {schedules,exhausted:false,outcomes:serial.size};
-  stack.at(-1).index++;
+  choicePoints.at(-1).index++;
  }
 }
 
-// Kontrprzykład po ludzku: kto i jakie zapytanie, sąsiednie kroki tej samej operacji zebrane razem.
 export function describe(names,{problems,result,serial}){
  const short=sql=>sql.replace(/\s+/g,' ').slice(0,150);
  const lines=['ZŁAMANE: '+problems.join('; '),'Operacje: '+names.map((n,i)=>i+') '+n).join(', '),'Przeplot:'];

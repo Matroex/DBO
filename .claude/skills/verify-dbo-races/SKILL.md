@@ -10,7 +10,7 @@ description: Check that concurrent player actions in engine-v3 never create or d
 The check is a stateless model checker over the real code, not a model of it (why: `docs/adr/0004-wyscigi-na-prawdziwym-kodzie.md`). One step is one `client.query()` call. `explore.mjs` holds every query of each action and releases them one at a time, depth-first, with a limit on preemptions (switching away from an action that could continue). It watches `pg_blocking_pids` to know when an action really waits on a lock. Every order must satisfy:
 
 1. Action results and final database state equal those of some one-after-the-other run.
-2. Gold (wallets + market commission + paid warehouse openings) and item quantities (bag, equipment, warehouse, capsule, open offers, unclaimed mail) stay the same. The `destroy` scenario skips this rule.
+2. Gold (wallets + market commission + paid warehouse openings) and item quantities (bag, equipment, warehouse, capsule, open offers, unclaimed mail) stay the same. The `destroy` scenario skips this rule (`spendsItems`).
 3. One bag cell never holds two different stacks.
 
 ## Run
