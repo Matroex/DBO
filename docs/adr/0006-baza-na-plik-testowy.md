@@ -4,7 +4,7 @@ Data: 2026-12-27. Status: przyjęte.
 
 ## Kontekst
 
-Testy bazy dzieliły jedną bazę, więc publikacja treści, blokady i dane jednego pliku psuły inne (PR 15, PR 35). Obejściem były osobne kroki w workflow z komentarzem „nie może biec obok innych” i reguła w `AGENTS.md`, której nic nie wymuszało. Lokalnie `npm run test:db` z wieloma plikami padał (11 ze 157 testów na bazie wspólnej, w tym `group-boss`, który sam przechodzi), więc kolejne sesje i recenzenci diagnozowali to od nowa.
+Testy bazy dzieliły jedną bazę, więc publikacja treści, blokady i dane jednego pliku psuły inne (PR 15, PR 35). Obejściem były osobne kroki w workflow z komentarzem „nie może biec obok innych” i reguła w `AGENTS.md`, której nic nie wymuszało. Lokalnie `npm run test:db` z wieloma plikami padał (11 ze 147 testów na bazie wspólnej, w tym `group-boss`, który sam przechodzi), więc kolejne sesje i recenzenci diagnozowali to od nowa.
 
 ## Decyzja
 
