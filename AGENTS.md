@@ -1,6 +1,6 @@
 # DBO
 
-Główna sesja nie implementuje; każdy task to osobna sesja w tle, każde review to nowy agent w tle, merge tylko do `Enginev3`: [orkiestracja](docs/agents/orchestration.md).
+Główna sesja nie implementuje; każdy task to osobny podczat w aplikacji, każde review to nowy agent w tle, merge tylko do `Enginev3`: [orkiestracja](docs/agents/orchestration.md).
 
 ## Komendy (w `engine-v3/`)
 
