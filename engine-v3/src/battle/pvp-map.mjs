@@ -1,6 +1,6 @@
 // Pojedynek PvP z mapy świata: atakujący i obrońca stoją na tym samym polu (obrońca może być offline, może to być też inna postać tego samego konta).
 // Cooldown ataku na tego samego gracza: 1 godzina; 5 minut przy remisie i podczas wojny ich gildii.
-// Podczas wojny wygrany pojedynek daje punkt gildii zwycięzcy i 20% szans na Zenkai Boost (poziom × mnożnik z kreatora do losowej statystyki).
+// Podczas wojny wygrany pojedynek daje punkt gildii zwycięzcy i 20% szans na Zenkai Boost (poziom × mnożnik z kreatora do losowej statystyki). Walka, która kończy się już po wojnie, nie daje punktu ani Zenkai Boost.
 import {loadPlayerSnapshot} from './player-snapshot.mjs';
 import {randomInt} from 'node:crypto';
 import {resolveRecordedDuel} from './duel-service.mjs';
