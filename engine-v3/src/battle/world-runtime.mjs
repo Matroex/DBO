@@ -28,13 +28,16 @@ export async function createWorldRuntime(pool,{pack,islandRaster,requireReviewed
  const initial=validateEditableWorld(await exportEditableWorld(createWorldMapCatalog(source,{islandRaster:raster})));
  const initialSnapshot=async()=>structuredClone(initial);
  const catalog=createPublishedWorldCatalog(pool,initialSnapshot);
- const resolvePortal=createPortalResolver({
-  loadMaps:c=>catalog.loadMaps(c),
-  loadGeometry:(c,id)=>catalog.loadGeometry(c,id),
-  authorize:async(c,args)=>(await catalog.loadGeometry(c,args.source.id))?.complete===true&&await authorizeWorldPortal(c,args)
- });
+ const resolvePortal=async(c,args)=>{
+  const view=await catalog.open(c);
+  return createPortalResolver({
+   loadMaps:view.loadMaps,
+   loadGeometry:view.loadGeometry,
+   authorize:async(c,args)=>(await view.loadGeometry(c,args.source.id))?.complete===true&&await authorizeWorldPortal(c,args)
+  })(c,args);
+ };
  return {initialSnapshot,adapters:{
-  inspectMap:(c,id)=>catalog.loadMapWithGeometry(c,id),
+  inspectMap:Object.assign((c,id)=>catalog.loadMapWithGeometry(c,id),{open:async c=>(await catalog.open(c)).loadMapWithGeometry}),
   loadMaps:c=>catalog.loadMaps(c),
   loadMap:async(c,id)=>{
    const map=await catalog.loadMapWithGeometry(c,id);
