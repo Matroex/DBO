@@ -1,0 +1,4 @@
+# [bez nr] Weryfikacja wyścigów: poprawki po review PR #89
+Harness: AGENTS.md, engine-v3/tools/harness.test.mjs, .claude/skills/verify-dbo-races/SKILL.md
+Nauka: porównanie z wykonaniem po kolei przechodzi też wtedy, gdy operacja zawsze kończy się błędem, więc każda operacja scenariusza musi się udać w którejś kolejności. Skutek zepsucia opisuj po porównaniu stanu, bo inny kod błędu to nie duplikacja.
+Zrobione: warunek udanej operacji w `explore.mjs` (przy zablokowanym kupnie pada 8 scenariuszy z kupnem), poprawiony opis mutacji w `SKILL.md`, pełna lista plików do porównania zebrana ze śladów stosu zapytań, bramka składni i importów dla skryptów w `.claude/skills/`. Opis PR #89 błędnie mówił o podwójnej sprzedaży po zepsuciu w „dwóch kupuje”; duplikację (3 → 6 sztuk) pokazuje „kupno i wycofanie tej samej oferty”. Kodu gry nie zmieniano.
