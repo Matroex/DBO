@@ -4,12 +4,14 @@ import {validateEditableWorld} from './world-map-editor.mjs';
 
 
 // The staged head is not the live world. Only the nearest approved ancestor is active.
+// Rekurencja kończy się na pierwszej zatwierdzonej publikacji, więc koszt nie rośnie z historią.
 // Snapshot to cały świat (setki KB), więc przy sprawdzaniu, czy coś się zmieniło, nie pobieramy go.
 const activeSql=withSnapshot=>`WITH RECURSIVE lineage AS (
- SELECT p.id,p.revision_id,p.previous_id,0 AS depth FROM world_editor_publication_head h JOIN world_editor_publications p ON p.id=h.publication_id WHERE h.singleton=true
+ SELECT p.id,p.revision_id,p.previous_id FROM world_editor_publication_head h JOIN world_editor_publications p ON p.id=h.publication_id WHERE h.singleton=true
  UNION ALL
- SELECT p.id,p.revision_id,p.previous_id,l.depth+1 FROM lineage l JOIN world_editor_publications p ON p.id=l.previous_id
- ) SELECT l.id,l.revision_id,a.approved_map_ids${withSnapshot?',r.snapshot':''} FROM lineage l JOIN world_geometry_approvals a ON a.publication_id=l.id JOIN world_editor_revisions r ON r.id=l.revision_id ORDER BY l.depth LIMIT 1`;
+ SELECT p.id,p.revision_id,p.previous_id FROM lineage l JOIN world_editor_publications p ON p.id=l.previous_id
+  WHERE NOT EXISTS (SELECT 1 FROM world_geometry_approvals x WHERE x.publication_id=l.id)
+ ) SELECT l.id,l.revision_id,a.approved_map_ids${withSnapshot?',r.snapshot':''} FROM lineage l JOIN world_geometry_approvals a ON a.publication_id=l.id JOIN world_editor_revisions r ON r.id=l.revision_id LIMIT 1`;
 export async function readActiveWorldPublication(c){
  const {rows:[row]}=await c.query(activeSql(true));
  return row??null;
@@ -41,6 +43,8 @@ export function createPublishedWorldCatalog(pool,initial){
   cachedId=id;cachedCatalog=next;return next;
  }
  return {
+  // Jedno sprawdzenie publikacji na żądanie: kolejne odczyty z widoku nie pytają już bazy.
+  open:catalog,
   loadMaps:async(c)=>(await catalog(c)).loadMaps(),
   loadMap:async(c,id)=>(await catalog(c)).loadMap(c,id),
   loadMapWithGeometry:async(c,id)=>(await catalog(c)).loadMapWithGeometry(c,id),
