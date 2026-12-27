@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readdirSync,readFileSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import {countByFile,regressions,syntaxErrors} from './typecheck.mjs';
 
 test('type ratchet flags only files that got worse',()=>{
@@ -44,4 +46,18 @@ test('CI publishes the production proxy on loopback only',()=>{
  const ports=read('engine-v3/compose.online.yaml').match(/^\s*ports:.*$/m)[0].match(/"[^"]+"/g);
  assert.deepEqual(ports.filter(port=>!port.startsWith('"${DBO_PROXY_BIND:-}')),[]);
  assert.match(read('.github/workflows/engine-v3-db.yml'),/^ {6}DBO_PROXY_BIND: '127\.0\.0\.1:'\r?$/m);
+});
+
+// .claude/skills is outside lint and check:syntax, and its scripts run by hand: a broken one or a renamed export would go unnoticed.
+test('skill scripts parse and import names that exist',async()=>{
+ const skills=new URL('../../.claude/skills/',import.meta.url);
+ for(const name of readdirSync(skills,{recursive:true}).filter(path=>path.endsWith('.mjs'))){
+  const file=new URL(name.replaceAll('\\','/'),skills);
+  assert.equal(spawnSync(process.execPath,['--check',fileURLToPath(file)]).status,0,'syntax error in '+name);
+  for(const [,list,path] of readFileSync(file,'utf8').matchAll(/^import(?:[\w\s]+,)?\s*\{([^}]*)\}\s*from\s*'(\.[^']+)'/gm)){
+   const exported=await import(new URL(path,file));
+   const missing=list.split(',').map(item=>item.trim().split(/\s+as\s+/)[0]).filter(item=>item&&!(item in exported));
+   assert.deepEqual(missing,[],name+' imports names that '+path+' does not export');
+  }
+ }
 });
