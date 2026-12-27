@@ -7,7 +7,7 @@ import {CharacterService} from '../src/character/service.mjs';
 import {declareWar,guildWars,settleGuildWars,warRules} from '../src/character/guild-wars.mjs';
 import {fightOnMap} from '../src/battle/pvp-map.mjs';
 import {mailBattle} from '../src/character/mail.mjs';
-import {tileRegistry} from '../src/battle/world-presence.mjs';
+import {tileRegistry,presenceViewer} from '../src/battle/world-presence.mjs';
 test('map PvP has an hour cooldown that shrinks to five minutes in a guild war, and wars score, reward and expire',async()=>{
  const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
  try{
@@ -59,11 +59,12 @@ test('map PvP has an hour cooldown that shrinks to five minutes in a guild war, 
   assert.equal(replay.attacker.name,a.hero.name);assert.equal(replay.defender.name,b.hero.name);assert.equal(replay.enemyIsPlayer,true);
   await assert.rejects(mailBattle(pool,a2.account.id,a2.hero.id,defense.id),/not_found/);
   // Lista pola pokazuje cooldown na tego gracza (do 1 h, po remisie do 5 min), bez wojny i bez bonusu błyskawicznych walk.
-  const here={id:a.hero.id,map_id:'laguna',position_x:5*32+4,position_y:7*32+4};
-  const entry=async target=>(await tileRegistry(pool,{accountId:a.account.id,self:here})).registry.find(r=>r.id===target.hero.id);
+  // Stałe miejsce, ale gildia i błyskawiczne walki świeże z bazy przy każdym odczycie.
+  const here=async()=>({...await presenceViewer(pool,{characterId:a.hero.id,accountId:a.account.id}),map_id:'laguna',position_x:5*32+4,position_y:7*32+4});
+  const entry=async target=>(await tileRegistry(pool,{accountId:a.account.id,self:await here()})).registry.find(r=>r.id===target.hero.id);
   const afterFirst=await entry(b);
   assert.ok(afterFirst.cooldown>0&&afterFirst.cooldown<=(first.outcome==='draw'?300:3600));assert.equal(afterFirst.war,false);
-  assert.equal((await tileRegistry(pool,{accountId:a.account.id,self:here})).instantFights,false);
+  assert.equal((await tileRegistry(pool,{accountId:a.account.id,self:await here()})).instantFights,false);
   // Walka błyskawiczna bez bonusu jest odrzucana.
   await assert.rejects(fightOnMap(pool,a.account.id,a.hero.id,{opponentId:b.hero.id,operationId:randomUUID(),instant:true}),/pvp_instant_unavailable/);
   // Godzinny cooldown na tego samego gracza (remis daje tylko 5 minut).
@@ -114,7 +115,7 @@ test('map PvP has an hour cooldown that shrinks to five minutes in a guild war, 
   const e=await make('pw_e');await place(e);
   const blitz=await fightOnMap(pool,a.account.id,a.hero.id,{opponentId:e.hero.id,operationId:randomUUID(),instant:true});
   assert.ok(blitz.outcome);
-  assert.equal((await tileRegistry(pool,{accountId:a.account.id,self:here})).instantFights,true);
+  assert.equal((await tileRegistry(pool,{accountId:a.account.id,self:await here()})).instantFights,true);
   assert.ok((await entry(e)).cooldown>0);
   // Atakujący w treningu, rozwoju duchowym albo innej walce nie może zacząć pojedynku; obrońcę w tym stanie nadal można zaatakować.
   const g=await make('pw_g'),h=await make('pw_h');await place(g);await place(h);

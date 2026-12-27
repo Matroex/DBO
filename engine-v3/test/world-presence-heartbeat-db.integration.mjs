@@ -44,3 +44,42 @@ test('a presence poll writes only when the stored heartbeat is stale or changed'
   assert.equal(await poll(second),401,'a fresh heartbeat does not keep an expired session in');
  }finally{await pool.end();}
 });
+
+test('a presence poll needs at most 2 queries after auth, no transaction, and a logout in flight gives 401',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ const log=[];
+ const counted={query:(text,values)=>{log.push(text);return pool.query(text,values);}};
+ try{
+  const suffix=Date.now().toString(36).slice(-4).toUpperCase();
+  const account=await new AuthService(pool).register('pq_'+suffix,'test-password');
+  const hero=await new CharacterService(pool).create(account.id,{name:'pq '+suffix,raceId:'saiyan'});
+  await pool.query("UPDATE character_world_location SET map_id='queries-test',position_x=10,position_y=10,position_at=now() WHERE character_id=$1",[hero.id]);
+  const token=randomBytes(32).toString('base64url');
+  await pool.query("INSERT INTO sessions(token_hash,account_id,expires_at) VALUES($1,$2,now()+interval '1 hour')",[sessionHash(token),account.id]);
+  // Sam licznik ma tylko query: pool.connect() albo BEGIN przez własne połączenie wywali test.
+  const handler=worldPresenceHandler({authenticate:async()=>({id:account.id})},counted,{cacheMs:60000});
+  const poll=()=>handler(Object.assign(Readable.from([Buffer.from('{}')]),{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'}}),`/api/v1/characters/${hero.id}/world-presence`);
+  assert.equal((await poll()).status,200);
+  log.length=0;
+  assert.equal((await poll()).status,200);
+  assert.ok(log.length<=2,'fresh poll: '+log.join('\n'));
+  const stale=()=>pool.query("UPDATE character_world_presence SET seen_at=seen_at-($2::int*interval '1 second') WHERE account_id=$1",[account.id,PRESENCE_REFRESH_SECONDS+1]);
+  await stale();log.length=0;
+  assert.equal((await poll()).status,200);
+  assert.ok(log.length<=3,'stale poll: '+log.join('\n'));
+
+  // Wylogowanie jeszcze niezatwierdzone: odczyt widzi sesję, zapis czeka na blokadzie i po COMMIT nie ma już czego wstawić.
+  await stale();
+  const logout=await pool.connect();
+  try{
+   await logout.query('BEGIN');
+   await logout.query('DELETE FROM sessions WHERE token_hash=$1',[sessionHash(token)]);
+   const pending=poll().then(r=>r.status,e=>e.message);
+   for(let i=0;!(await pool.query("SELECT 1 FROM pg_stat_activity WHERE wait_event_type='Lock' AND query LIKE '%character_world_presence%'")).rowCount;i++){
+    assert.ok(i<200,'the write never waited for the logout');await new Promise(r=>setTimeout(r,10));
+   }
+   await logout.query('COMMIT');
+   assert.equal(await pending,401);
+  }finally{await logout.query('ROLLBACK').catch(()=>{});logout.release();}
+ }finally{await pool.end();}
+});
