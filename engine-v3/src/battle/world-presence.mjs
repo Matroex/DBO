@@ -2,6 +2,8 @@ import {sessionHash} from '../auth/credentials.mjs';
 import {bossCooldowns} from './world-boss.mjs';
 export const PRESENCE_TTL_SECONDS=15;
 export const PRESENCE_RADIUS=640;
+// Jak stary może być własny wpis, zanim go odświeżymy; musi zostać wyraźnie poniżej TTL (klient pyta najrzadziej co 2,5 s).
+export const PRESENCE_REFRESH_SECONDS=5;
 const reply=(status,body)=>({status,body});
 // Kto stoi na polu i na mapie jest takie samo dla wszystkich patrzących, więc przy dużej liczbie graczy czytamy to
 // raz na chwilę, a nie przy każdym zapytaniu każdego gracza. cacheMs=0 (testy) czyta zawsze na świeżo.
@@ -77,11 +79,19 @@ export function worldPresenceHandler(auth,pool,{cacheMs=0,worldBosses=null,group
     FROM characters h JOIN character_world_location l ON l.character_id=h.id
     WHERE h.id=$1 AND h.account_id=$2`,[m[1],account.id]);
    if(!self){await c.query('ROLLBACK');return reply(404,{error:'not_found'});}
-   const {rows:[session]}=await c.query('SELECT token_hash FROM sessions WHERE token_hash=$1 AND account_id=$2 AND expires_at>now() FOR KEY SHARE',[sessionHash(token),account.id]);
+   // Świeży wpis nie wymaga zapisu. Każda blokada wiersza (FOR KEY SHARE na sesji, także pominięty ON CONFLICT) to WAL i fsync przy COMMIT, więc najpierw sam odczyt.
+   const tokenHash=sessionHash(token);
+   const {rows:[session]}=await c.query(`SELECT EXISTS(SELECT 1 FROM character_world_presence p WHERE p.account_id=s.account_id AND p.character_id=$3 AND p.token_hash=s.token_hash
+      AND p.seen_at>=clock_timestamp()-($4::int*interval '1 second')) AS fresh
+    FROM sessions s WHERE s.token_hash=$1 AND s.account_id=$2 AND s.expires_at>now()`,[tokenHash,account.id,self.id,PRESENCE_REFRESH_SECONDS]);
    if(!session){await c.query('ROLLBACK');return reply(401,{error:'unauthorized'});}
-   await c.query(`INSERT INTO character_world_presence(account_id,character_id,token_hash)
-    VALUES($1,$2,$3) ON CONFLICT(account_id) DO UPDATE SET character_id=excluded.character_id,token_hash=excluded.token_hash,seen_at=clock_timestamp()
-    WHERE character_world_presence.character_id<>excluded.character_id OR character_world_presence.token_hash<>excluded.token_hash OR character_world_presence.seen_at<clock_timestamp()-interval '1 second'`,[account.id,self.id,session.token_hash]);
+   if(!session.fresh){
+    // Blokada trzyma sesję do końca zapisu (wylogowanie obok nie zerwie klucza obcego).
+    const {rowCount}=await c.query('SELECT 1 FROM sessions WHERE token_hash=$1 AND account_id=$2 AND expires_at>now() FOR KEY SHARE',[tokenHash,account.id]);
+    if(!rowCount){await c.query('ROLLBACK');return reply(401,{error:'unauthorized'});}
+    await c.query(`INSERT INTO character_world_presence(account_id,character_id,token_hash)
+     VALUES($1,$2,$3) ON CONFLICT(account_id) DO UPDATE SET character_id=excluded.character_id,token_hash=excluded.token_hash,seen_at=clock_timestamp()`,[account.id,self.id,tokenHash]);
+   }
    const {registry,instantFights,guildId}=await tileRegistry(c,{accountId:account.id,self,shared});
    const online=await shared('map:'+self.map_id,()=>onlineOnMap(c,self.map_id));
    const peers=nearbyPeers(online,{accountId:account.id,self,guildId});
