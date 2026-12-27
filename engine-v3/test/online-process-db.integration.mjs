@@ -628,6 +628,9 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await releaseText(/Opublikowano wydanie/);
   // Po publikacji szkic roboczy otwiera się sam, więc edycja działa bez dodatkowych kliknięć.
   await creatorTab.locator('#draftState.editing').waitFor();
+  // Kreator map przeładowuje szkic w tle; klik w tym czasie musi poczekać, a nie przepaść.
+  await creatorTab.route('**/content-studio/revision/*',async route=>{await sleep(1000);await route.continue();},{times:1});
+  await creatorTab.evaluate(()=>window.dboCreatorContentChanged(document.getElementById('revision').textContent.split(' · ')[2]));
   await creatorTab.locator('#releaseReview').click();
   await releaseText(/Nic nie różni się/);
   await creatorTab.close();

@@ -67,7 +67,8 @@ window.dboCreatorRequest=(path,payload)=>request(path,payload);
 window.dboCreatorContentChanged=revisionId=>{
  if(!hasUnsavedChanges())void run(async()=>load(await request(root+'/revision/'+encodeURIComponent(revisionId)),true));
 };
-const creator=createCreatorTools({el,root,request,run:fn=>run(fn),status:s=>status(s),
+// Klik w narzędziu czeka na odświeżenie w tle: samo `run` porzuca pracę, gdy trwa inna, więc klik by przepadł.
+const creator=createCreatorTools({el,root,request,run:fn=>idle().then(()=>run(fn)),status:s=>status(s),
  state:()=>({revision,definitions,publishedId,canPublish,editable:editable(),maps,token,dirty:hasUnsavedChanges()}),
  reload:async data=>{load(data??await request(root),data!==undefined&&data.revision.status!=='published');if(!editable())try{await ensureEditing();}catch(e){status('Błąd: '+e.message);}},
  saveAll:()=>saveAll(),
