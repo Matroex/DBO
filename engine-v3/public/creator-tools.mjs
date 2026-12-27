@@ -28,7 +28,7 @@ export function createCreatorTools(app){
  const make=(tag,text,className)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(className)node.className=className;return node;};
  const button=(host,text,action,id)=>{const b=make('button',text);b.type='button';if(id)b.id=id;b.onclick=action;host.append(b);return b;};
  const list=(host,rows)=>{const ul=make('ul');for(const row of rows)ul.append(make('li',row));host.append(ul);return ul;};
- const runNow=fn=>void app.run(async()=>{try{await fn();}catch(e){throw Error(explainError(e.message));}});
+ const runNow=fn=>app.run(async()=>{try{await fn();}catch(e){throw Error(explainError(e.message));}});
  // Niezapisane zmiany (mapy, questy, formularze) zapisują się same, zanim narzędzie zadziała: nie trzeba pamiętać o zapisie.
  // Jeśli coś się zapisało, stare sprawdzenie wydania jest nieaktualne, więc trzeba je powtórzyć.
  let onSaveFailed=()=>{},onSaved=()=>{},toolBusy=false;
@@ -40,7 +40,8 @@ export function createCreatorTools(app){
     if(!result.ok){onSaveFailed(result);return;}
     if(result.saved.length)onSaved();
    }
-   runNow(fn);
+   // toolBusy trzyma się do końca narzędzia: drugi klik ma odpaść, a nie ustawić się w kolejce i np. potwierdzić przywrócenie.
+   await runNow(fn);
   }finally{toolBusy=false;}
  })();
  const itemName=id=>app.state().definitions.find(d=>d.kind==='item'&&d.id===id)?.data.name??id;
