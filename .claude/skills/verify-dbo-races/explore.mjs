@@ -81,12 +81,18 @@ export async function explore(pool,monitor,scenario,{preemptions=2,maxSchedules=
  };
  const size=(await scenario.setup()).operations.length;
  const orders=items=>items.length<2?[items]:items.flatMap(x=>orders(items.filter(y=>y!==x)).map(rest=>[x,...rest]));
+ const succeeded=Array(size).fill(false);let last;
  for(const order of orders([...Array(size).keys()])){
   const result=await run(enabled=>order.find(i=>enabled.includes(i)));
   serial.set(result.key,order);
+  result.outcomes.forEach((outcome,i)=>{if(String(outcome).startsWith('ok'))succeeded[i]=true;});
+  last=result;
   const found=problems(result,false);
   if(found.length)return {schedules:serial.size,failure:{problems:found,result,serial:[]}};
  }
+ // Operacja odrzucana w każdej kolejności szeregowej niczego nie sprawdza: oba wykonania kończą się tym samym błędem.
+ const idle=succeeded.flatMap((ok,i)=>ok?[]:[i]);
+ if(idle.length)return {schedules:serial.size,failure:{problems:['operacja '+idle.join(', ')+' nie udała się w żadnej kolejności po kolei'],result:last,serial:[]}};
  const choicePoints=[];let schedules=0;
  for(;;){
   let depth=0,used=0;
