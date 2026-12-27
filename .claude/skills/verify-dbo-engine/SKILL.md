@@ -100,7 +100,7 @@ Put everything for one run in `evidence/<YYYY-MM-DD>-<topic>/` at the repo root 
 - Side effects: save a `psql` read of the rows the action wrote (`> 10-db-state.txt`). A status message alone is not proof.
 - Context: `curl -s http://127.0.0.1:3100/api/v1/runtime > 00-runtime.json` and `git rev-parse HEAD > build-revision.txt`.
 
-Proof standard: go through the real UI (no direct API calls or DB writes to make the journey pass; `grant-gm.mjs` is the only sanctioned setup step, it is the operator's own tool). Capture the action and the resulting state. Verify the stored side effect alongside the screen. If a precondition is missing, report the journey as failed with the reason; never weaken it.
+Proof standard: go through the real UI (no direct API calls or DB writes to make the journey pass; `grant-gm.mjs` and, for [world movement](features/world-movement.md), `grant-admin.mjs` are the only sanctioned setup steps, they are the operator's own tools). Capture the action and the resulting state. Verify the stored side effect alongside the screen. If a precondition is missing, report the journey as failed with the reason; never weaken it.
 
 ## Cleanup
 

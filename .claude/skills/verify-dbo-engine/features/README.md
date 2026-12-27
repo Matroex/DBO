@@ -30,3 +30,4 @@ Each feature file: H1 title, one paragraph of user-visible behaviour, then `Sub-
 - [Enter the game](enter-game.md): roster → `/play` dashboard and the left menu.
 - [Inventory and equipment](inventory-equip.md): bag, PvM/PvP loadouts, equipping an item.
 - [GM panel](gm-panel.md): GM-only tools; granting an item to a character.
+- [Walk on the world map](world-movement.md): approve the map geometry, then move the character and prove the new position.
