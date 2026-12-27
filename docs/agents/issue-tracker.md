@@ -32,10 +32,10 @@ Move a task with `update-tasks` (`sectionId`). New tasks go into **Do zrobienia*
 
 ## Progress and completion
 
-Who does what (orchestrator, task session, review session) and the merge conditions: [orchestration.md](orchestration.md). This section is only the board flow.
+Who does what (orchestrator, task session, review agent) and the merge conditions: [orchestration.md](orchestration.md). This section is only the board flow.
 
 1. When work starts, move the task to **W toku** and add a comment with the Task ID, session ID, branch and status.
-2. The task session implements, runs the tests and clicks a change of game behaviour through in a real browser (tests alone never count): for a fix, every touched section keeps its main purpose; for a feature, every requirement in the task text is checked. Evidence goes in the PR.
+2. The task session implements, runs the tests and clicks the change through in a real browser (tests alone never count; only a change with no UI effect is exempt): for a fix, every touched section keeps its main purpose; for a feature, every requirement in the task text is checked. Evidence goes in the PR.
 3. When the PR is open, move the task to **Review / PR** and add a comment with the PR link and what was verified.
 4. Review did not pass the merge conditions: move the task back to **W toku**.
 5. Merged into `Enginev3`: move the task to **Zaakceptowane PR** and comment with the PR link, the score and the merge commit.

@@ -1,12 +1,12 @@
 # Orkiestrator, sesje tasków i review
 
-Obowiązuje każdą zmianę w repozytorium. Dlaczego tak: [ADR 0004](../adr/0004-sesja-na-task-i-niezalezne-review.md). Tablica zadań: [issue-tracker.md](issue-tracker.md).
+Obowiązuje każdą zmianę w repozytorium. Dlaczego tak: [ADR 0005](../adr/0005-sesja-na-task-i-niezalezne-review.md). Tablica zadań: [issue-tracker.md](issue-tracker.md).
 
 ## Role
 
 - **Orkiestrator** (główna sesja) nie implementuje. Przyjmuje zadania, nadaje Task ID, tworzy sesje, daje im pełną specyfikację, monitoruje je, koordynuje poprawki i akceptację, scala i uruchamia cykl nauki.
 - **Sesja tasku** implementuje dokładnie jeden task.
-- **Sesja review** ocenia dokładnie jeden PR i nic w nim nie zmienia.
+- **Recenzent** (agent w tle orkiestratora) ocenia dokładnie jeden PR i nic w nim nie zmienia.
 
 ## Sesja tasku
 
@@ -15,13 +15,13 @@ Obowiązuje każdą zmianę w repozytorium. Dlaczego tak: [ADR 0004](../adr/0004
 - Nie pyta użytkownika: przyjmuje rozsądne założenia, trzyma się konwencji repozytorium i zapisuje decyzje w PR. Eskaluje do orkiestratora tylko wtedy, gdy zadania nie da się technicznie wykonać albo potrzebna jest krytyczna decyzja z zewnątrz.
 - Zakończonej sesji nie używa się do innego zadania.
 
-Orkiestrator śledzi dla każdego tasku: Task ID (`T-001`, `T-002`… — unikalne, nie wraca do puli), ID sesji, gałąź i status. Zapisuje je w komentarzu zadania w Todoist.
+Orkiestrator śledzi dla każdego tasku: Task ID (`T-001`, `T-002`… — unikalne, nie wraca do puli), ID sesji, gałąź i status. Zapisuje je w komentarzu zadania w Todoist. W gałęzi, commicie i tytule PR jest numer użytkownika (`[15a]`), a Task ID tylko wtedy, gdy zadanie numeru nie ma.
 
 Raport końcowy sesji: Task ID, ID sesji, status, opis implementacji, gałąź i PR, wyniki weryfikacji, otwarte problemy.
 
 ## Review
 
-- Nowa, niezależna sesja w tle: nie pisała tego kodu i nie oceniała go wcześniej.
+- Agent w tle wewnątrz orkiestratora, nie osobny czat (osobne czaty są tylko dla tasków z Todoist). Do każdej rundy nowy, z czystym kontekstem (nie `/fork`): nie pisał tego kodu i nie oceniał go wcześniej.
 - Dostaje PR, kryteria akceptacji i zasady projektu. Nie dostaje rozumowania implementującego.
 - Zwraca ocenę 0–10, ustalenia z poziomem (critical, high, medium, low) i rekomendację.
 
@@ -37,8 +37,8 @@ Orkiestrator scala sam, tylko do `Enginev3` (nigdy do `main`, `master` ani `deve
 
 Ocena nie przebija niezaliczonej bramki.
 
-W przeciwnym razie nie ma merge: ustalenia wracają do tej samej sesji implementującej, po poprawkach ona weryfikuje je ponownie, a nowa sesja robi review. Tak do akceptacji albo prawdziwej blokady. Jeden task to jedna sesja implementacji, a jeden PR to jeden proces review (wszystkie jego rundy).
+W przeciwnym razie nie ma merge: ustalenia wracają do tej samej sesji implementującej, po poprawkach ona weryfikuje je ponownie, a nowy recenzent robi review. Tak do akceptacji albo prawdziwej blokady. Jeden task to jedna sesja implementacji, a jeden PR to jeden proces review (wszystkie jego rundy).
 
 ## Cykl nauki
 
-Po każdym zaakceptowanym tasku orkiestrator ocenia, co poprawić w harnessie. Poprawka to nowy task (AGENTS.md, „Harness rośnie z każdą zmianą”).
+Po każdym zaakceptowanym tasku orkiestrator robi jedną ocenę, co poprawić w harnessie. Lekcje znane przed merge trafiają do tego samego PR (AGENTS.md, „Harness rośnie z każdą zmianą”); nowy task dostaje tylko to, co wyszło po akceptacji.
