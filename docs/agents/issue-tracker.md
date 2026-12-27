@@ -32,15 +32,16 @@ Move a task with `update-tasks` (`sectionId`). New tasks go into **Do zrobienia*
 
 ## Progress and completion
 
-1. When work starts, move the task to **W toku** and add a comment naming the branch.
-2. The worker implements, runs the tests and clicks the change through in a real browser (tests alone never count): for a fix, every touched section keeps its main purpose; for a feature, every requirement in the task text is checked. Evidence goes in the PR.
+Who does what (orchestrator, task session, review agent) and the merge conditions: [orchestration.md](orchestration.md). This section is only the board flow.
+
+1. When work starts, move the task to **W toku** and add a comment with the Task ID, session ID, branch and status.
+2. The task session implements, runs the tests and clicks the change through in a real browser (tests alone never count; only a change with no UI effect is exempt): for a fix, every touched section keeps its main purpose; for a feature, every requirement in the task text is checked. Evidence goes in the PR.
 3. When the PR is open, move the task to **Review / PR** and add a comment with the PR link and what was verified.
-4. The orchestrator sends the PR to a new, independent review worker that did not write or review it. It returns a score X/10 with findings.
-5. Score below 8: the findings go back to the original worker; after the fixes, a fresh independent review runs again.
-6. Score 8/10 or more: the orchestrator merges the PR into `Enginev3` (never `main`/`master`/`develop`, never with failing CI), moves the task to **Zaakceptowane PR** and comments with the PR link, the score and the merge commit.
+4. Review did not pass the merge conditions: move the task back to **W toku**.
+5. Merged into `Enginev3`: move the task to **Zaakceptowane PR** and comment with the PR link, the score and the merge commit.
 - A design task from **Do akceptacji** goes back as a comment with the proposal; after the user approves, move it to **Do zrobienia**.
 - Do not complete the task. The user completes it.
-- Questions for the user go as a task comment and the task gets the `needs-info` label.
+- Task sessions do not ask the user. A question the orchestrator escalates goes as a task comment and the task gets the `needs-info` label.
 
 ## Wayfinding operations
 
