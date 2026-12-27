@@ -18,4 +18,9 @@ Zasady są w [docs/agents/orchestration.md](../agents/orchestration.md).
 
 ## Skutki
 
-Więcej sesji i tokenów na task. Subagenci nadal pomagają wewnątrz sesji (rozpoznanie, dokumentacja, wstępny przegląd), ale nie zastępują recenzenta. Zasad nie wymusza żadna bramka: pilnuje ich orkiestrator.
+Więcej sesji i tokenów na task. Subagenci nadal pomagają wewnątrz sesji (rozpoznanie, dokumentacja, wstępny przegląd), ale nie zastępują recenzenta. Merge sprawdza bramka (niżej); reszty pilnuje orkiestrator.
+
+## Uzupełnienie 2026-12-27: jak powstaje sesja i jak się scala
+
+- Sesja tasku to podczat w aplikacji (`start_session`), nie `claude --bg`: auto mode blokuje je orkiestratorowi, a użytkownik chce widzieć czaty w aplikacji. Podczat powstaje tylko w turze rozpoczętej wiadomością użytkownika, więc taski idą po jednym.
+- Warunki merge sprawdzane ręcznie zawiodły (PR 90 scalony, gdy jedyna ocena to 5/10 dla starszego commita), więc scala `engine-v3/tools/merge-gate.mjs`, a hook odmawia `gh pr merge`. Ochrona gałęzi na GitHubie byłaby silniejsza, ale to ustawienie repozytorium i należy do użytkownika; sam `gh` i przycisk na stronie bramkę omijają.
