@@ -628,8 +628,27 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await releaseText(/Opublikowano wydanie/);
   // Po publikacji szkic roboczy otwiera się sam, więc edycja działa bez dodatkowych kliknięć.
   await creatorTab.locator('#draftState.editing').waitFor();
+  // Kreator map przeładowuje szkic w tle; klik w tym czasie musi poczekać, a nie przepaść.
+  await creatorTab.route('**/content-studio/revision/*',async route=>{await sleep(1000);await route.continue();},{times:1});
+  await creatorTab.evaluate(()=>window.dboCreatorContentChanged(document.getElementById('revision').textContent.split(' · ')[2]));
   await creatorTab.locator('#releaseReview').click();
   await releaseText(/Nic nie różni się/);
+  // Dwuklik w „Przywróć” przy wolnym sprawdzeniu: drugi klik nie może stać się potwierdzeniem.
+  const sent=[],record=request=>sent.push(new URL(request.url()).pathname.split('/').pop());
+  creatorTab.on('request',record);
+  await creatorTab.route('**/content-studio/release-review',async route=>{await sleep(1000);await route.continue();});
+  await creatorTab.locator('#releaseHistory').selectOption({index:1});
+  await creatorTab.locator('#releaseRestore').dblclick();
+  await creatorTab.locator('#confirmNotice').waitFor();
+  await creatorTab.waitForTimeout(2000); // tyle zajęłoby drugie, zakolejkowane sprawdzenie
+  assert.deepEqual(sent.filter(name=>name==='release-review'||name==='restore'),['release-review']);
+  creatorTab.off('request',record);await creatorTab.unroute('**/content-studio/release-review');
+  // Przeładowanie w tle nie przestawia wybranej misji, bo czekający klik objąłby inną.
+  const picked=await creatorTab.evaluate(()=>{const list=document.getElementById('quests');list.value=list.options[1].value;list.dispatchEvent(new Event('change'));return list.value;});
+  const reloaded=creatorTab.waitForResponse(/content-studio\/revision\//);
+  await creatorTab.evaluate(()=>window.dboCreatorContentChanged(document.getElementById('revision').textContent.split(' · ')[2]));
+  await reloaded;await creatorTab.waitForTimeout(500);
+  assert.equal(await creatorTab.locator('#quests').inputValue(),picked);
   await creatorTab.close();
   await page.locator('#gmTools').waitFor({state:'visible'});
   assert.equal(await page.locator('.gm-layout .gm-column').count(),2);
