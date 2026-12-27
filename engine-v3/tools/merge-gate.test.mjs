@@ -1,0 +1,36 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {bareMerge,refusals} from './merge-gate.mjs';
+
+const head='1b1bcacfa1a2c62ec5618e351f37e6002ff3a4b8';
+const note=(body,createdAt='2026-01-01T00:00:00Z',authorAssociation='OWNER')=>({body,createdAt,authorAssociation});
+const pr=changes=>({state:'OPEN',isDraft:false,baseRefName:'Enginev3',mergeStateStatus:'CLEAN',headRefOid:head,
+ statusCheckRollup:['harness','test','schema'].map(name=>({name,status:'COMPLETED',conclusion:'SUCCESS'})),
+ comments:[note('Niezależna ocena: 9/10\n\nHead `1b1bcacf`.')],reviews:[],files:[{path:'engine-v3/src/a.mjs'}],...changes});
+
+test('a pull request that meets every condition passes',()=>{
+ assert.deepEqual(refusals(pr()),[]);
+});
+
+test('each unmet condition refuses the merge',()=>{
+ const green=pr().statusCheckRollup;
+ for(const [changes,expected] of [
+  [{baseRefName:'main'},/Enginev3/],
+  [{isDraft:true},/szkicem/],
+  [{mergeStateStatus:'DIRTY'},/CLEAN/],
+  [{statusCheckRollup:[...green,{name:'extra',status:'IN_PROGRESS',conclusion:''}]},/IN_PROGRESS/],
+  [{statusCheckRollup:[...green,{name:'extra',status:'COMPLETED',conclusion:'FAILURE'}]},/FAILURE/],
+  [{statusCheckRollup:green.slice(0,2)},/schema/],
+  [{comments:[]},/Brak komentarza/],
+  [{comments:[note('Niezależna ocena: 10/10 `1b1bcacf`',undefined,'NONE')]},/Brak komentarza/],
+  // PR 90 was merged with its only score 5/10, given to an older commit.
+  [{comments:[note('Niezależna ocena: 5/10\n\nOceniony commit: `26060d959d1e8278d22de12f46fd636df7c3c9ba`.')]},/5\/10[^]*nowe review/],
+  [{comments:[note('Niezależna ocena: 9/10 `3aefbc00`')]},/nowe review/],
+  [{comments:[note('Niezależna ocena: 9/10 `1b1bcacf`'),note('Niezależna ocena: 6/10 `1b1bcacf`','2026-01-02T00:00:00Z')]},/6\/10/]
+ ])assert.match(refusals(pr(changes)).join('\n'),expected);
+});
+
+test('the hook refuses a bare merge, not text that mentions it',()=>{
+ for(const command of ['gh pr merge 5 --merge','cd x && gh pr merge 5','gh -R o/r pr merge 5'])assert.ok(bareMerge(command),command);
+ for(const command of ['gh pr view 5','git commit -m "no gh pr merge"','node engine-v3/tools/merge-gate.mjs 5'])assert.ok(!bareMerge(command),command);
+});

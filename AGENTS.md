@@ -33,7 +33,7 @@ Gałęzie robocze wychodzą z `Enginev3` i tam idą pull requesty (GitHub, `gh`)
 | `AGENTS.md` ma najwyżej 8000 znaków | `tools/harness.test.mjs` |
 | Zabezpieczenie (blokada, `freeze`, odrzucenie spóźnionej odpowiedzi) ma test, który pada po jego usunięciu; sprawdź to, usuwając je | brak, pilnuje review |
 | Po review nie powtarzasz testów ręcznych, które przeszły, chyba że zmiana ich dotyka; testujesz nowe i niesprawdzone. CI leci w całości | brak, decyzja użytkownika |
-| Merge dopiero gdy `gh pr checks` pokazuje wszystkie przebiegi zakończone i zielone, także testy bazy | brak, pilnuje orkiestrator |
+| Agent scala tylko przez `node engine-v3/tools/merge-gate.mjs <nr>`: baza `Enginev3`, `CLEAN`, wszystkie przebiegi zielone, ostatnia ocena ≥ 8/10 dla obecnego head | ten skrypt i hook w `.claude/settings.json` |
 
 Nie dopisuj wyjątków ani nie podnoś zapisanego długu, żeby przejść bramkę. Po naprawie starych błędów zmniejsz zapis: `npm run lint -- --prune-suppressions`, `npm run typecheck -- --update`. Przy przeniesieniu lub podziale pliku jego dług przechodzi razem z kodem, o ile suma nie rośnie.
 

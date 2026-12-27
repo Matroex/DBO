@@ -5,7 +5,7 @@ import {execFileSync} from 'node:child_process';
 const harness=[
  /^AGENTS\.md$/, /^GLOSSARY\.md$/, /^docs\/(adr|agents)\//, /^\.claude\/(skills\/|settings\.json$)/, /^\.github\/workflows\//,
  /^engine-v3\/(test|tools)\/.+\.(test|integration)\.mjs$/, /^engine-v3\/test\/.+\.sql$/,
- /^engine-v3\/tools\/(harness-gate|check-syntax|typecheck|query-rule|test-db|db-per-file|db-tests|lint-hook|audit-storage)\.mjs$/,
+ /^engine-v3\/tools\/(harness-gate|check-syntax|typecheck|query-rule|test-db|db-per-file|db-tests|merge-gate|lint-hook|audit-storage)\.mjs$/,
  /^engine-v3\/(eslint\.config\.mjs|tsconfig[^/]*\.json)$/
 ];
 // A change of only these files needs no entry.
