@@ -6,7 +6,7 @@ import {AuthService} from '../src/auth/service.mjs';
 import {CharacterService} from '../src/character/service.mjs';
 import {changeGuildHq,guildHqView,guildLevelRequirement} from '../src/character/guild-hq.mjs';
 import {hqMap} from '../src/character/guild-hq-map.mjs';
-import {tileRegistry} from '../src/battle/world-presence.mjs';
+import {tileRegistry,presenceViewer} from '../src/battle/world-presence.mjs';
 import {fightOnMap} from '../src/battle/pvp-map.mjs';
 import {buildWorldStart} from '../src/battle/world-adapters.mjs';
 import {calculateWorldKill} from '../src/battle/world-rewards.mjs';
@@ -49,7 +49,7 @@ test('headquarters: travel, shadow on the old tile, attack, scaled mobs, shared 
   await pool.query('INSERT INTO guild_members(guild_id,character_id) VALUES($1,$2)',[mine,mate.id]);
   const where=async who=>(await pool.query('SELECT map_id,position_x AS x,position_y AS y FROM character_world_location WHERE character_id=$1',[who.id])).rows[0];
   const place=(who,map,x,y)=>pool.query('UPDATE character_world_location SET map_id=$2,position_x=$3,position_y=$4 WHERE character_id=$1',[who.id,map,x,y]);
-  const registry=async who=>{const c=await pool.connect();try{const self=(await c.query('SELECT character_id AS id,map_id,position_x,position_y FROM character_world_location WHERE character_id=$1',[who.id])).rows[0];return (await tileRegistry(c,{accountId:who.account,self})).registry.map(r=>r.id);}finally{c.release();}};
+  const registry=async who=>(await tileRegistry(pool,{accountId:who.account,self:await presenceViewer(pool,{characterId:who.id,accountId:who.account})})).registry.map(r=>r.id);
   for(const who of [member,mate,stranger])await place(who,'laguna',720,560);
 
   await changeGuildHq(pool,member.account,member.id,{action:'travel'});
