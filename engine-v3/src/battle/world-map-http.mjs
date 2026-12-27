@@ -69,13 +69,15 @@ export function worldMapHandler(auth,pool,loadMap,movement=null){
    await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
    const {rows:[loc]}=await c.query('SELECT l.map_id FROM characters h LEFT JOIN character_world_location l ON l.character_id=h.id WHERE h.id=$1 AND h.account_id=$2',[m[1],account.id]);
    if(!loc){await c.query('ROLLBACK');return reply(404,{error:'not_found'});}
-   const map=loc.map_id?await loadMap(c,loc.map_id):null;
+   // Mapa i cele portali z jednego odczytu katalogu.
+   const mapById=loadMap.open?await loadMap.open(c):loadMap;
+   const map=loc.map_id?await mapById(c,loc.map_id):null;
    if(!map){await c.query('COMMIT');return reply(200,{map:null});}
    const {rows:enemies}=await c.query("SELECT d.definition_id AS id,d.data->>'name' AS name,d.data->>'mode' AS mode,d.data->'level' AS level,d.data->'variant' AS variant,d.data AS data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='enemy' AND d.data->>'mapId'=$1 ORDER BY d.definition_id",[map.id]);
    const portals=[];
    for(const p of map.portals??[]){
     // Nazwa celu jak w main: „Naciśnij E, aby przejść do: <mapa>”.
-    const target=typeof p.to==='string'?await loadMap(c,p.to):null;
+    const target=typeof p.to==='string'?await mapById(c,p.to):null;
     portals.push({id:p.portalId||('xy:'+p.x+':'+p.y),to:p.to,x:p.x,y:p.y,...(typeof p.label==='string'&&p.label?{label:p.label}:{}),...(typeof target?.name==='string'&&target.name?{toName:target.name}:{})});
    }
    const encounters=enemies.filter(e=>{const marker=e.mode==='boss'?map.boss:e.mode==='mob'?map.mobs:null;return marker&&(!marker.encounterIds||marker.encounterIds.includes(e.id));});
