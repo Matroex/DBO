@@ -96,3 +96,12 @@ test('przebicie z techniki i z włączonej formy w PvP też się mnoży; poza Pv
  assert.equal(damage(50,1000,false),damage(0,500,false),'obrońca NPC');
  assert.equal(damage(50,1000,false,'pvm'),damage(0,500,false,'pvm'),'PvM');
 });
+
+test('zamrożony uczestnik zachowuje tryb liczenia; aliasy przebicia liczą się raz, a źródło mieści się w 0–100',()=>{
+ const frosty=snap([{freezePct:10,armorPenetration:30},{armorPenetration:30}]);
+ assert.equal(buildDuelParticipant(frosty,snap(),[],{stacked:false}).frozen.fighter.normal.penetrationPct,60,'obrońca NPC: suma także po zamrożeniu');
+ assert.equal(buildDuelParticipant(snap([{armorPenetration:50,enemyArmorReduction:50}]),snap(),[]).fighter.normal.penetrationPct,50);
+ const cut=(...pct)=>buildDuelParticipant(snap(),snap(pct.map(damageReductionPct=>({damageReductionPct}))),[]).fighter.normal.incomingRacePct;
+ assert.equal(cut(-50,20),20);
+ assert.equal(cut(150),100);
+});
