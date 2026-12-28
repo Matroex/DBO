@@ -1,14 +1,19 @@
 # Cele i mierniki
 
-**SZKIC, nie obowiązuje.** To propozycja do decyzji właściciela. Dopóki ma ten nagłówek, nie uzasadniaj nią decyzji. Liczby z „?” nie są uzgodnione, a „brak” oznacza, że nie ma dziś narzędzia pomiaru.
+Cel i miernik ustalił właściciel (2026-12-28). Tabela „Części” to **SZKIC**: dopóki ma ten dopisek, nie uzasadniaj nią decyzji. Liczby z „?” nie są uzgodnione, a „brak” oznacza, że nie ma dziś narzędzia pomiaru.
 
 ## Cel projektu
 
-Propozycja: nową grę (`engine-v3/`) da się udostępnić graczom zamiast starej, bez utraty ich dorobku i bez błędów ekonomii.
+Na najbliższe 3 miesiące: zamknięte testy nowej gry (`engine-v3/`) z graczami.
 
-Miernik sukcesu: ? (pytania 1 i 2 w PR).
+Miernik sukcesu: właściciel akceptuje funkcje.
 
-## Części
+## Uzgodnione warunki
+
+- **Walki PvP:** trwają co najmniej 5 rund, nikt nie ginie od jednego ciosu, nie ma remisów i nikt nie jest nie do pokonania. Dzisiejsza gra tego nie spełnia ([pomiar](../raporty/2026-12-24-balans-po-nowym-uniku.md)); zmiany liczb walki nadal wymagają prośby właściciela ([zasady](principles.md)).
+- **Ekonomia:** zduplikowany lub znikający przedmiot albo złoto wstrzymuje wydanie.
+
+## Części (SZKIC)
 
 | Część | Sukces to (propozycja) | Jak zmierzyć |
 |---|---|---|
