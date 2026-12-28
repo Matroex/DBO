@@ -1,0 +1,17 @@
+{
+  "application/": "Świat i aktywności",
+  "auth/": "Baza i CI",
+  "battle/": "Walka i balans",
+  "cards/": "Karty",
+  "character/": "Postać i ekwipunek",
+  "client/": "Frontend i UI",
+  "content/": "Świat i aktywności",
+  "db/": "Baza i CI",
+  "domain/": "Walka i balans",
+  "economy/": "Świat i aktywności",
+  "inventory/": "Postać i ekwipunek",
+  "legal.mjs": "Baza i CI",
+  "online-runtime.mjs": "Baza i CI",
+  "readiness.mjs": "Baza i CI",
+  "server.mjs": "Baza i CI"
+}
