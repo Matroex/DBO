@@ -1,3 +1,4 @@
+import {battleRetentionDays,pruneWorldBattles} from './db/battle-retention.mjs';
 import {createHash} from 'node:crypto';
 import {customAssetHandler,readCustomAsset} from './content/custom-assets.mjs';
 import {prepareStatements} from './db/prepared.mjs';
@@ -542,7 +543,8 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   if(worldLab||adminEditors)worldEditorInitial=runtime.initialSnapshot;
  }
  const server=makeServer({pool,worldRuntimeAdapters,worldLab,worldEditorInitial,online,adminEditors,trustProxy,mailer:createMailer(process.env,{local:!online&&privateTest}),legal:process.env,registrationOpen:process.env.DBO_REGISTRATION!=='closed',onInternalError:error=>console.error('Request failed:',error.code??error.name)});
- const cleanup=pool?setInterval(()=>{void pool.query("DELETE FROM chat_messages WHERE created_at<now()-interval '30 days'").catch(()=>console.error('Chat cleanup failed'));void pool.query('DELETE FROM character_mail WHERE expires_at<=now()').catch(()=>console.error('Mail cleanup failed'));void pool.query('DELETE FROM support_mail WHERE expires_at<=now()').catch(()=>console.error('Support mail cleanup failed'));void pool.query('DELETE FROM sessions WHERE expires_at<=now()').catch(()=>console.error('Session cleanup failed'));void pool.query('DELETE FROM account_tokens WHERE expires_at<=now()').catch(()=>console.error('Account link cleanup failed'));},60000):null;
+ const battleDays=battleRetentionDays(process.env);
+ const cleanup=pool?setInterval(()=>{void pruneWorldBattles(pool,{days:battleDays}).catch(()=>console.error('Battle cleanup failed'));void pool.query("DELETE FROM chat_messages WHERE created_at<now()-interval '30 days'").catch(()=>console.error('Chat cleanup failed'));void pool.query('DELETE FROM character_mail WHERE expires_at<=now()').catch(()=>console.error('Mail cleanup failed'));void pool.query('DELETE FROM support_mail WHERE expires_at<=now()').catch(()=>console.error('Support mail cleanup failed'));void pool.query('DELETE FROM sessions WHERE expires_at<=now()').catch(()=>console.error('Session cleanup failed'));void pool.query('DELETE FROM account_tokens WHERE expires_at<=now()').catch(()=>console.error('Account link cleanup failed'));},60000):null;
  cleanup?.unref();
  // Wojny gildii kończą się same po godzinie: wynik i nagrodę liczymy co pół minuty (także przy każdym wejściu w zakładkę Wojny).
  const warTimer=pool?setInterval(()=>{void settleGuildWars(pool).catch(()=>console.error('War settlement failed'));void settlePlanetPayout(pool).catch(()=>console.error('Planet payout failed'));},30000):null;

@@ -44,6 +44,10 @@ Test wdrożeniowy CI podnosi ten sam `compose.online.yaml` na osobnych wolumenac
 - Wyciszenie dotyczy tylko czatu (nie poczty gildii). Czatu cudzej gildii moderator nie widzi.
 - Rolę `admin` nadaje `tools/grant-admin.mjs`. Rolę `gm` nadaje `tools/grant-gm.mjs LOGIN`, odbiera z `--off` (uruchamiane tak jak narzędzie wyżej). **Uwaga:** GM to nie tylko moderator, może też rozdawać przedmioty, zmieniać statystyki i wysyłać pocztę.
 
+## Historia walk
+- Sprzątacz co minutę usuwa do 500 walk, które skończyły się ponad **30 dni** temu. Zostają walki trwające, z nieodebranym łupem (w każdym wieku) i ostatnia walka każdej postaci. Inny okres: `DBO_BATTLE_RETENTION_DAYS=N` w `.env` (liczba całkowita od 1), wyłączenie: `DBO_BATTLE_RETENTION_DAYS=off`; potem `docker compose -f compose.online.yaml up -d`. Po aktualizacji ze starszej wersji zaległe walki znikają partiami, więc przed nią zrób kopię.
+- Kasowanie jest nieodwracalne (poza kopiami) i usuwa jedyny zapis sumy złota zdobytego w danej walce (`state.earnedGold`).
+
 ## Kopie
 Przeniesienie gry na inny host krok po kroku: [creator-panel.md](creator-panel.md#kopia-i-przeniesienie-na-inny-hosting). Na Windows nie przekierowuj dumpa znakiem `>` w PowerShell.
 **Automatycznie:** usługa `backup` (lokalnie i online) zapisuje całą bazę raz na dobę do `engine-v3/backups/dboidle-RRRRMMDD-GGMMSSZ.dump` (czas UTC) i trzyma 14 dni. Inny folder ustawisz w `.env` przez `DBO_BACKUP_DIR`. Lokalnie kopie powstają tylko, gdy kontenery działają.

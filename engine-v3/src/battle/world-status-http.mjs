@@ -59,7 +59,12 @@ export function worldStatusHandler(auth,pool){
   const account=token?await auth.authenticate(token):null;
   if(!account)return reply(401,{error:'unauthorized'});
   // One statement ensures ownership and battle selection use the same database snapshot.
-  const {rows:[row]}=await pool.query("SELECT b.id,b.encounter_id,b.status,b.version,b.state,b.revision_id FROM characters c LEFT JOIN LATERAL (SELECT id,encounter_id,status,version,state,revision_id FROM active_world_battles WHERE character_id=c.id ORDER BY (status='running') DESC, (status='finished' AND state->'lootClaimed' IS DISTINCT FROM 'true'::jsonb AND CASE WHEN jsonb_typeof(state->'pendingLoot')='array' THEN jsonb_array_length(state->'pendingLoot')>0 ELSE false END) DESC,created_at DESC,id DESC LIMIT 1) b ON true WHERE c.id=$1 AND c.account_id=$2",[characterId,account.id]);
+  // Trwająca, potem z nieodebranym łupem, potem ostatnia: każda przez indeks, bez sortowania historii po wyrażeniu na state.
+  const {rows:[row]}=await pool.query(`SELECT b.id,b.encounter_id,b.status,b.version,b.state,b.revision_id FROM characters c LEFT JOIN LATERAL (
+    (SELECT 1 AS rank,id,encounter_id,status,version,state,revision_id FROM active_world_battles WHERE character_id=c.id AND status='running' LIMIT 1)
+    UNION ALL (SELECT 2,id,encounter_id,status,version,state,revision_id FROM active_world_battles WHERE character_id=c.id AND loot_pending ORDER BY created_at DESC,id DESC LIMIT 1)
+    UNION ALL (SELECT 3,id,encounter_id,status,version,state,revision_id FROM active_world_battles WHERE character_id=c.id ORDER BY created_at DESC,id DESC LIMIT 1)
+    ORDER BY rank LIMIT 1) b ON true WHERE c.id=$1 AND c.account_id=$2`,[characterId,account.id]);
   if(!row)return reply(404,{error:'not_found'});
   return reply(200,{battle:await enrichWorldLoot(pool,row,publicWorldStatus(row.id?row:null))});
  };
