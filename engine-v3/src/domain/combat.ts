@@ -3,10 +3,10 @@ export interface CombatRules {normalCritPct:number;techniqueCritPct:number;speed
 const speedDodge={speedDodgePct100:50,speedDodgePct200:75,speedDodgePct300:80,speedDodgePct400:85,speedDodgePct500:90};
 export function validateCombatRules(input:unknown):CombatRules {
  if(!input||typeof input!=='object')throw Error('Invalid combat rules');
- const v=input as Record<string,unknown>;
+ const v:Record<string,unknown>={...speedDodge,...input as Record<string,unknown>};
  const read=(k:string,min:number,max:number)=>{const n=v[k];if(typeof n!=='number'||!Number.isFinite(n)||n<min||n>max)throw Error('Invalid combat rule: '+k);return n;};
  let previous=0;
- const steps=Object.fromEntries(Object.entries(speedDodge).map(([k,d])=>{const n=v[k]===undefined?d:read(k,previous,100);previous=n;return [k,n];}));
+ const steps=Object.fromEntries(Object.keys(speedDodge).map(k=>[k,previous=read(k,previous,100)]));
  return {...steps,normalCritPct:read('normalCritPct',0,1e6),techniqueCritPct:read('techniqueCritPct',0,1e6),techniqueArmorPct:read('techniqueArmorPct',0,100),minimumDamagePct:read('minimumDamagePct',0,100),armorDivisor:read('armorDivisor',.000001,1e6)};
 }
 const nonnegative=(n:number)=>{if(!Number.isFinite(n)||n<0)throw Error('Invalid combat value');return n;};

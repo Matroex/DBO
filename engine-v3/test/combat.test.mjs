@@ -13,6 +13,9 @@ test('[46c] unik z szybkości: progi, liniowo między nimi, limit',()=>{
 test('[46c] progi uniku są edytowalne i nie mogą maleć',()=>{
  assert.equal(dodgePct(validateCombatRules({...r,speedDodgePct100:30}),200,100),30);
  assert.throws(()=>validateCombatRules({...r,speedDodgePct300:10}));
+ // Brakujący próg dostaje domyślny i też nie może być mniejszy od poprzedniego.
+ const {speedDodgePct200,...rest}=r;
+ assert.throws(()=>validateCombatRules({...rest,speedDodgePct100:80}));
 });
 test('[46c] rewizja sprzed migracji 223 (próg i dzielnik) wczytuje się z domyślną tabelą',()=>{
  const pinned=validateCombatRules({normalCritPct:120,techniqueCritPct:200,dodgeThreshold:1000000,speedPerDodgePct:10000,techniqueArmorPct:20,minimumDamagePct:10,armorDivisor:2});
