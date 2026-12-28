@@ -5,6 +5,7 @@ import {buildDuelParticipant} from '../src/battle/duel-participants.mjs';
 import {worldHitInputs,enemyStatFactors} from '../src/battle/world-hit-input.mjs';
 import {loadPlayerSnapshot} from '../src/battle/player-snapshot.mjs';
 import {resolveHit} from '../dist/domain/hit.js';
+import {resolveTurn} from '../dist/domain/turn.js';
 import {characterState,memoryClient} from '../tools/balance-sim.mjs';
 
 // [46b] W PvP każde źródło redukcji tnie to, co zostało po poprzednich; poza PvP nadal się sumują.
@@ -80,4 +81,18 @@ test('każda energia w Kuli KI to osobne źródło',async()=>{
  assert.equal(p.bonuses.criticalDamageReduction,8,'poza PvP i na ekranie statystyk suma');
  const pair=buildDuelParticipant(snap(),p,[]);
  assert.ok(Math.abs(pair.fighter.normal.criticalReductionPct-7.84)<1e-9);
+});
+
+test('przebicie z techniki i z włączonej formy w PvP też się mnoży; poza PvP liczy się wyższe',()=>{
+ const techniques=content.find(d=>d.kind==='combat_rules'&&d.id==='techniques').data;
+ const damage=(pct,armor,stacked=true,mode='pvp')=>{
+  const fighter=buildDuelParticipant(snap(),snap(),[],{stacked}).fighter;
+  const actor={...fighter,attack:1000,...pct&&{buffTurns:2,buffEffects:{pierce:{pct}}}};
+  const move={kind:'technique',id:'t',cost:0,baseDamage:1000,...pct&&{effects:{pierce:{pct}}}};
+  return resolveTurn(rules.hit,techniques,actor,{...fighter,hp:1e9,armor},move,1,mode,()=>.999999).events.find(e=>e.kind==='technique').damage;
+ };
+ assert.notEqual(damage(0,250),damage(0,500),'pancerz ma wpływać na wynik');
+ assert.equal(damage(50,1000),damage(0,250),'50% i 50% zostawiają 25% pancerza');
+ assert.equal(damage(50,1000,false),damage(0,500,false),'obrońca NPC');
+ assert.equal(damage(50,1000,false,'pvm'),damage(0,500,false,'pvm'),'PvM');
 });

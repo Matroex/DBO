@@ -16,3 +16,5 @@ Symulator (`node tools/balance-sim.mjs 5`, obecne zasady walki, statystyki 20×p
 Wygrane buildów na poziomie 500: atak 21,9 → 22,3%, wytrzymałość 29,2 → 28,2%, KI 11,5 → 11,3%, redukcja 33,3 → 34,1%, unik 33,3 → 36%, wszystko naraz 33,3 → 33,3%. Sekcje PvM raportu są identyczne przed i po.
 
 Zostało: ekran Statystyki pokazuje przebicie pancerza i redukcję krytyków jako sumę (w PvP wynik jest niższy).
+
+Po review: decyzją właściciela przebicie z techniki i z formy też mnoży się w PvP (wcześniej wyższe z dwóch), a test obrońcy NPC pilnuje, że tam redukcje się sumują.
