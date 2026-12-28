@@ -18,6 +18,11 @@ export class TowerSession {
   if(this.queue.length>=100)throw Error('climb_queue_full');
   this.queue.push(input);return true;
  }
+ // Gdy szczyt wypadł w trakcie wcześniejszej paczki, resztę wysyłamy zaraz po jej powrocie.
+ async send(atTop){
+  const state=await this.flush();
+  return state&&!state.cleared&&atTop()?this.send(atTop):state;
+ }
  async flush(){
   if(this.busy||this.failed||!this.session||!this.queue.length||this.session.state.cleared)return null;
   this.busy=true;

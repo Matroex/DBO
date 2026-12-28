@@ -47,7 +47,7 @@ let inventoryPage=1;
 import {pendingLootBattle,receiveBattleLoot} from '/loot-receipt.mjs';
 import {questGoalView,storyFightPending} from '/quest-goal.mjs';
 import {openTowerDialog} from '/tower-dialog.mjs';
-import {createTowerScene,createTowerHud} from '/manual-tower-view.mjs';
+import {createTowerScene,createTowerHud,manualTowerBatch,TOWER_BATCH_MS} from '/manual-tower-view.mjs';
 import {initPowerTower} from '/power-tower-panel.mjs';
 import {remainingSeconds,formatRemaining,activityRefreshDue,battleRefreshDue,battleRefreshPlan,applyBattlePlayer,mergeRefreshedCombat,spiritRefresher} from '/activity-clock.mjs';
 const tabStorage=(()=>{try{return sessionStorage;}catch{return null;}})(),characterKey='dboidle_character';
@@ -4567,7 +4567,7 @@ function renderManualTower(battle,running){
  towerHud.update({tower,hero:battle.hero,name:view?.profile?.name??'Postać',running,known:manualKnown});
 }
 
-let manualTickAt=0,manualBattleId=null;
+let manualTickAt=0,manualBattleId=null,manualSent=null,manualStepping=false;
 function manualBattleVisible(){return currentPage==='world'&&world?.battle?.manualTower&&world.battle.status==='running'&&hiddenBattleId!==world.battle.id&&$('engineBattlePanel').open&&!document.hidden;}
 // Naciśnięcie czeka do 0,7 s na gotowość postaci, a przytrzymanie powtarza akcję.
 const manualPress=action=>manualPending.set(action,performance.now()+700);
@@ -4592,13 +4592,16 @@ for(const button of document.querySelectorAll('[data-tower]')){
 setInterval(async()=>{
  if(!manualBattleVisible()){manualBattleId=null;resetManualControls();return;}
  const battle=world.battle;
- if(manualBattleId!==battle.id){manualBattleId=battle.id;manualTickAt=performance.now();return;}
- if(busy||battlePollTask||!battle.manualTower.slots&&!manualLoadout){manualTickAt=performance.now();return;}
- const ticks=Math.min(8,Math.floor((performance.now()-manualTickAt)/25));
- if(ticks<1)return;
+ if(manualBattleId!==battle.id){manualBattleId=battle.id;manualTickAt=performance.now();manualSent=null;return;}
+ // Własny krok w drodze nie zatrzymuje zegara walki.
+ if(manualStepping)return;
+ if(busy||battlePollTask||!battle.manualTower.slots&&!manualLoadout){manualTickAt=performance.now();manualSent=null;return;}
  for(const [action,until] of manualPending)if(until<performance.now())manualPending.delete(action);
  const bits=[...manualHeld.values(),...manualPending.keys()].reduce((mask,action)=>mask|manualBits[action],0);
- const character=id(),inputs=Array(ticks).fill(bits),loadout=battle.manualTower.slots?null:manualLoadout;
+ const elapsed=performance.now()-manualTickAt,inputs=manualTowerBatch(elapsed,bits,manualSent);
+ if(!inputs)return;
+ manualTickAt+=Math.max(0,elapsed-TOWER_BATCH_MS);manualSent=bits;manualStepping=true;
+ const ticks=inputs.length,character=id(),loadout=battle.manualTower.slots?null:manualLoadout;
  const step=async()=>{
   try{
    const data=await api.stepManualTower(character,battle.id,battle.manualTower.tick,inputs,loadout);
@@ -4614,12 +4617,12 @@ setInterval(async()=>{
    if(id()!==character||world?.battle?.id!==battle.id)return;
    try{await refresh();}catch{}
    if(error.message!=='dungeon_tick_conflict')$('gameStatus').textContent='Wysoka Wieża: '+error.message;
-   manualTickAt=performance.now();
+   manualTickAt=performance.now();manualSent=null;
    if(!busy)render();
   }
  };
- battlePollTask=step().finally(()=>{battlePollTask=null;});
-},125);
+ battlePollTask=step().finally(()=>{battlePollTask=null;manualStepping=false;});
+},25);
 
 const rail=$('nav'),railFlyout=$('dbiNavFlyout');
 const railEntries=new Map();
