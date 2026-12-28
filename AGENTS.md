@@ -1,6 +1,6 @@
 # DBO
 
-Główna sesja nie implementuje; każdy task to osobny podczat w aplikacji, każde review to nowy agent w tle, merge tylko do `Enginev3`: [orkiestracja](docs/agents/orchestration.md).
+Pracują agenci OpenBota: orkiestrator nie implementuje, jedno zadanie implementacyjne naraz według pstack, review robi Recenzent, scala wyłącznie użytkownik i tylko do `Enginev3`: [orkiestracja](docs/agents/orchestration.md).
 
 ## Komendy (w `engine-v3/`)
 
@@ -33,7 +33,7 @@ Gałęzie robocze wychodzą z `Enginev3` i tam idą pull requesty (GitHub, `gh`)
 | `AGENTS.md` ma najwyżej 8000 znaków | `tools/harness.test.mjs` |
 | Zabezpieczenie (blokada, `freeze`, odrzucenie spóźnionej odpowiedzi) ma test, który pada po jego usunięciu; sprawdź to, usuwając je | brak, pilnuje review |
 | Po review nie powtarzasz testów ręcznych, które przeszły, chyba że zmiana ich dotyka; testujesz nowe i niesprawdzone. CI leci w całości | brak, decyzja użytkownika |
-| Agent scala tylko przez `node engine-v3/tools/merge-gate.mjs <nr>`: baza `Enginev3`, `CLEAN`, wszystkie przebiegi zielone, ostatnia ocena ≥ 8/10 dla obecnego head | ten skrypt i hook w `.claude/settings.json` |
+| Merge tylko przez `node engine-v3/tools/merge-gate.mjs <nr>`: baza `Enginev3`, `CLEAN`, wszystkie przebiegi zielone, ostatnia ocena ≥ 8/10 dla obecnego head | ten skrypt i hook w `.claude/settings.json` |
 
 Nie dopisuj wyjątków ani nie podnoś zapisanego długu, żeby przejść bramkę. Po naprawie starych błędów zmniejsz zapis: `npm run lint -- --prune-suppressions`, `npm run typecheck -- --update`. Przy przeniesieniu lub podziale pliku jego dług przechodzi razem z kodem, o ile suma nie rośnie.
 
@@ -60,7 +60,7 @@ Zrobione, sprawdzone, co zostało.
 
 ## Subagenci ECC
 
-Subagenci pomagają wewnątrz sesji; nie zastępują sesji tasku, a ich wstępny przegląd nie zastępuje review z orkiestracji. Deleguj zadania subagentom, gdy użytkownik wskaże rolę ECC albo gdy większe zadanie w DBO wymaga niezależnego rozpoznania kodu, przeglądu zmian lub sprawdzenia dokumentacji. Przekaż każdemu subagentowi zakres zadania oraz instrukcje odpowiedniej roli. Wszystkie trzy role analizują i raportują ustalenia bez edycji plików.
+Subagenci pomagają wewnątrz sesji; nie zastępują workera z przydziału, a ich wstępny przegląd nie zastępuje review z orkiestracji. Deleguj zadania subagentom, gdy użytkownik wskaże rolę ECC albo gdy większe zadanie w DBO wymaga niezależnego rozpoznania kodu, przeglądu zmian lub sprawdzenia dokumentacji. Przekaż każdemu subagentowi zakres zadania oraz instrukcje odpowiedniej roli. Wszystkie trzy role analizują i raportują ustalenia bez edycji plików.
 
 - `ecc_explorer`: Prześledź rzeczywistą ścieżkę wykonania. Wskaż pliki i symbole, które potwierdzają ustalenia. Wyszukuj konkretne fragmenty. Proponuj poprawki na prośbę głównego agenta.
 - `ecc_reviewer`: Przejrzyj zmiany pod kątem poprawności, bezpieczeństwa, regresji działania i brakujących testów. Zacznij od konkretnych ustaleń. Dla każdego problemu podaj miejsce w kodzie i wpływ na działanie. Pomiń uwagi wyłącznie stylistyczne, chyba że wskazują rzeczywisty błąd.
