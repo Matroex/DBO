@@ -1,6 +1,6 @@
 # 0009. Zasady decyzji, cele i badanie pomysłów jako dokumenty w `docs/agents/`
 
-Data: 2026-12-28. Status: proponowane.
+Data: 2026-12-28. Status: przyjęte (decyzja użytkownika).
 
 ## Kontekst
 
@@ -8,7 +8,7 @@ Użytkownik chce w DBO odpowiedników trzech skilli opisanych przez autorkę pst
 
 ## Decyzja
 
-[principles.md](../agents/principles.md), [goals.md](../agents/goals.md) i [research.md](../agents/research.md). Zawierają tylko to, czego nie ma gdzie indziej. Cele obowiązują tylko w częściach, o których zdecydował właściciel.
+[principles.md](../agents/principles.md), [goals.md](../agents/goals.md) i [research.md](../agents/research.md). Zawierają tylko to, czego nie ma gdzie indziej. Cele i mierniki zmienia tylko właściciel.
 
 ## Odrzucone
 

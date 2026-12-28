@@ -81,7 +81,7 @@ Default five triage roles as Todoist labels (`needs-triage`, `needs-info`, `read
 
 ### Decyzje i badania
 
-Przy wyborze czytaj [zasady decyzji](docs/agents/principles.md). Nowy pomysł badaj według [research.md](docs/agents/research.md). [Cele](docs/agents/goals.md) obowiązują poza częścią oznaczoną SZKIC.
+Przy wyborze czytaj [zasady decyzji](docs/agents/principles.md). Nowy pomysł badaj według [research.md](docs/agents/research.md). [Cele i mierniki](docs/agents/goals.md).
 
 ### Domain docs
 
