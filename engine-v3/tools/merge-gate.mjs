@@ -19,6 +19,8 @@ export function refusals(pr){
  if(pr.state!=='OPEN'||pr.isDraft)problems.push('PR nie jest otwarty albo jest szkicem.');
  if(pr.baseRefName!=='Enginev3')problems.push('Baza to '+pr.baseRefName+', a nie Enginev3.');
  if(pr.mergeStateStatus!=='CLEAN')problems.push('mergeStateStatus: '+pr.mergeStateStatus+', potrzeba CLEAN.');
+ // Enginev3 is not protected, so CLEAN does not mean up to date: CI may have run without what was merged since.
+ if(pr.behindBy!==0)problems.push('Gałąź nie zawiera aktualnego Enginev3 (brakuje commitów: '+(pr.behindBy??'nie wiadomo')+'). Dociągnij bazę, potem nowe CI i nowa ocena.');
  const runs=pr.statusCheckRollup;
  for(const run of runs)if(!['SUCCESS','SKIPPED','NEUTRAL'].includes(run.conclusion||run.state))
   problems.push('Check '+(run.name||run.context)+': '+(run.conclusion||run.status||run.state)+'.');
@@ -51,6 +53,8 @@ async function main(argument){
  const gh=(...args)=>execFileSync('gh',args,{encoding:'utf8',maxBuffer:1<<26});
  const pr=JSON.parse(gh('pr','view',argument,'--json',
   'state,isDraft,baseRefName,mergeStateStatus,headRefOid,statusCheckRollup,comments,reviews,files'));
+ // Asked last, right before the merge. shortcut: another merge in these seconds passes, so merge one at a time.
+ pr.behindBy=JSON.parse(gh('api','repos/{owner}/{repo}/compare/Enginev3...'+pr.headRefOid)).behind_by;
  const problems=refusals(pr);
  if(problems.length){console.error('Nie scalam PR '+argument+':\n'+problems.join('\n'));return 1;}
  gh('pr','merge',argument,'--merge','--match-head-commit',pr.headRefOid);

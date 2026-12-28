@@ -8,7 +8,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "npm run check:syntax && npm run build && eslint . && node tools/typecheck.mjs && node --test test/*.test.mjs tools/*.test.mjs",
+    "test": "npm run check:syntax && npm run build && eslint . && node tools/typecheck.mjs && node --test --test-concurrency=4 test/*.test.mjs tools/*.test.mjs",
     "start": "node src/server.mjs",
     "world:review": "node tools/prepare-world.mjs review",
     "world:prepare": "node tools/prepare-world.mjs prepare",
