@@ -14,6 +14,8 @@ W katalogu `engine-v3` wpisz własne hasło PostgreSQL jako `POSTGRES_PASSWORD` 
 docker compose --profile staging up -d --build --wait
 ```
 
+Masz już działającą grę z danymi? Przed tym poleceniem po aktualizacji kodu przeczytaj [kroki aktualizacji](docs/online.md#aktualizacja-do-migracji-224-przy-zatrzymanej-grze).
+
 Compose uruchamia PostgreSQL, wykonuje migracje i czeka na gotowość gry: [DBOidle](http://127.0.0.1:3000/play) (`/` przekierowuje do `/play`).
 
 ## Testy

@@ -5,6 +5,7 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {countByFile,regressions,syntaxErrors} from './typecheck.mjs';
 import {databaseTests,ownStack} from './db-tests.mjs';
+import {legalSettings} from '../src/legal.mjs';
 
 test('type ratchet flags only files that got worse',()=>{
  const counts=countByFile('src/a.mjs(1,2): error TS2339: x\nsrc/a.mjs(3,4): error TS2345: y\n  detail\nsrc/b.mjs(1,1): error TS2339: z\n');
@@ -68,5 +69,42 @@ test('skill scripts parse and import names that exist',async()=>{
    const missing=list.split(',').map(item=>item.trim().split(/\s+as\s+/)[0]).filter(item=>item&&!(item in exported));
    assert.deepEqual(missing,[],name+' imports names that '+path+' does not export');
   }
+ }
+});
+
+// A variable that .env sets but Compose does not pass is silently ignored ([M10]: "off" did not reach the game and history was deleted).
+// A new DBO_* read by the game is a setting by default: both Compose files pass it from .env and .env.example names it.
+test('every DBO_ variable the game reads reaches it through Compose',()=>{
+ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8').replaceAll('\r','');
+ const sources=readdirSync(new URL('../src/',import.meta.url),{recursive:true}).map(name=>String(name).replaceAll('\\','/')).filter(name=>/\.(mjs|ts)$/.test(name));
+ // A name built at run time would be invisible here; legal.mjs exports its list instead.
+ assert.deepEqual(sources.filter(name=>/['"`]DBO_(['"`]|\$\{)/.test(read('src/'+name))),['legal.mjs']);
+ const names=new Set([...legalSettings,...sources.flatMap(name=>read('src/'+name).match(/\bDBO_[A-Z0-9_]+/g)??[])]);
+
+ // Not set by the operator: Compose writes the value itself (listed per file), or nothing does.
+ const fixed={
+  'compose.yaml':['DBO_BIND_HOST','DBO_LOCAL_DOCKER','DBO_WORLD_RUNTIME','DBO_WORLD_LAB'],
+  'compose.online.yaml':['DBO_BIND_HOST','DBO_WORLD_RUNTIME','DBO_TRUST_PROXY','DBO_ADMIN_EDITORS']
+ };
+ const onlineOnly=['DBO_PUBLIC_HOST','DBO_MAIL_API_KEY','DBO_MAIL_FROM','DBO_REGISTRATION'];
+ const notPassed=['DBO_DB_POOL','DBO_PUBLIC_URL'];
+ const settings=[...names].filter(name=>!notPassed.includes(name)&&!Object.values(fixed).flat().includes(name));
+ assert.ok(settings.includes('DBO_BATTLE_RETENTION_DAYS')&&settings.includes('DBO_TERMS_DATE'),'the scan found the known settings');
+
+ for(const [file,literal] of Object.entries(fixed)){
+  const engine=read(file).split(/^ {2}engine:\n/m)[1].split(/^ {2}\w[\w-]*:\n/m)[0];
+  const missing=[
+   ...literal.filter(name=>!new RegExp(`^ {6}${name}: `,'m').test(engine)),
+   ...settings.filter(name=>(file==='compose.online.yaml'||!onlineOnly.includes(name))&&!new RegExp(`^ {6}${name}: \\$\\{${name}[:}]`,'m').test(engine))
+  ];
+  assert.deepEqual(missing,[],`${file}: add these to the engine environment`);
+ }
+ assert.deepEqual(settings.filter(name=>!new RegExp(`^${name}=`,'m').test(read('.env.example'))),[],'add these to .env.example');
+});
+
+// The documented backup copy lands next to the code and holds account data; the repository is public.
+test('database dumps are ignored by git',()=>{
+ for(const path of ['przed-224.dump','dboidle.dump','../dboidle.dump']){
+  assert.equal(spawnSync('git',['check-ignore','-q','--no-index',path],{cwd:fileURLToPath(new URL('../',import.meta.url))}).status,0,path+' is not ignored');
  }
 });

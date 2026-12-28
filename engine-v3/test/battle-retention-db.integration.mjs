@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import pg from 'pg';
-import {battleRetentionDays,pruneWorldBattles} from '../src/db/battle-retention.mjs';
+import {battleRetentionDays,battleSweeper,pruneWorldBattles} from '../src/db/battle-retention.mjs';
+import {claimWorldLoot} from '../src/battle/world-loot-claim.mjs';
 import {settleWorldBattle} from '../src/battle/world-settlement.mjs';
 import {worldStatusHandler} from '../src/battle/world-status-http.mjs';
 
@@ -115,5 +116,30 @@ test('walka bez zapisanej daty końca (sprzed migracji) liczy się od ostatniej 
   const left=(await pool.query('SELECT id FROM active_world_battles WHERE character_id=$1',[hero.id])).rows.map(r=>r.id).sort();
   assert.ok(!left.includes(stale));
   assert.deepEqual(left,[touched,latest].sort());
+ }finally{await pool.end();}
+});
+
+test('sprzątacz kasuje według ustawienia, a odbiór łupu nie przesuwa końca walki',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ try{
+  const {rows:[account]}=await pool.query("INSERT INTO accounts(login,password_hash) VALUES($1,'test') RETURNING id",['ret_'+randomUUID()]);
+  const {rows:[revision]}=await pool.query("SELECT id FROM content_revisions WHERE status='published'");
+  const {rows:[hero]}=await pool.query("INSERT INTO characters(account_id,name,race_id,slot) VALUES($1,'Ret Sweep','saiyan',0) RETURNING id",[account.id]);
+  const battle=async(days,state)=>(await pool.query(
+   "INSERT INTO active_world_battles(character_id,revision_id,encounter_id,status,state,created_at,updated_at,finished_at) VALUES($1,$2,'x','finished',$3::jsonb,now()-make_interval(days=>$4),now()-make_interval(days=>$4),now()-make_interval(days=>$4)) RETURNING id",
+   [hero.id,revision.id,JSON.stringify(state),days])).rows[0].id;
+  const old=await battle(40,{lootClaimed:true});await battle(1,{lootClaimed:true});
+  const exists=async id=>(await pool.query('SELECT 1 FROM active_world_battles WHERE id=$1',[id])).rowCount===1;
+  const quiet={log(){},warn(){}};
+  // Cała droga od .env do DELETE: log może mówić „off”, a przebieg i tak kasować.
+  const sweep=value=>battleSweeper(pool,{DBO_BATTLE_RETENTION_DAYS:value},quiet)();
+  for(const value of ['OFF','45']){await sweep(value);assert.ok(await exists(old),value+': walka sprzed 40 dni zostaje');}
+  await sweep('');assert.ok(!(await exists(old)),'puste = 30 dni');
+
+  const unclaimed=await battle(10,{lootClaimed:false,pendingLoot:[]});
+  const finishedAt=async()=>(await pool.query('SELECT finished_at::text AS at FROM active_world_battles WHERE id=$1',[unclaimed])).rows[0].at;
+  const before=await finishedAt();
+  assert.equal((await claimWorldLoot(pool,{characterId:hero.id,battleId:unclaimed,accountId:account.id})).replayed,false);
+  assert.equal(await finishedAt(),before,'odbiór łupu nie zmienia daty końca');
  }finally{await pool.end();}
 });
