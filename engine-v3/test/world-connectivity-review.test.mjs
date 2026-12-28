@@ -22,7 +22,7 @@ test('a gap with a verified route does not produce a false wall warning',()=>{
  assert.equal(report.mapResults[0].components,1);assert.equal(report.warningCount,0);
 });
 test('analysis is bounded and reports unavailable or over-budget geometry',()=>{
- const a=map('a',Array.from({length:1000},()=>[0,0,1,1]));a.geometry.width=a.geometry.height=3200;
+ const a=map('a',Array.from({length:5000},()=>[0,0,1,1]));a.geometry.width=a.geometry.height=3200;
  const result=reviewWorldConnectivity(pack(a,map('b')) ,[],{starter:start});
  assert.equal(result.mapResults[0].status,'inconclusive');assert.ok(result.warnings.some(w=>w.code==='connectivity_budget_exhausted'));
 });
@@ -34,4 +34,12 @@ test('archived unclaimed pickups are included in connectivity diagnostics even a
  assert.ok(report.warnings.some(w=>w.code==='active_pickup_path_not_found_from_entry'&&w.target==='old-pickup'));
  assert.ok(report.warnings.some(w=>w.code==='no_sampled_portal_route_to_active_pickup'));
  assert.equal(report.targetsChecked,1);
+});
+
+test('the largest creator map is analysed to its right edge, not skipped as too big or too dense',()=>{
+ const a=map('a',[[6000,0,6016,3200],...Array.from({length:399},()=>[0,0,1,1])]);
+ a.geometry.width=6400;a.geometry.height=3200;
+ const report=reviewWorldConnectivity(pack(a),[{id:'p',kind:'pickup',data:{mapId:'a',x:6300,y:200}}],{starter:start});
+ assert.equal(report.mapResults[0].status,'sampled');
+ assert.ok(report.warnings.some(w=>w.code==='pickup_path_not_found_from_entry'));
 });

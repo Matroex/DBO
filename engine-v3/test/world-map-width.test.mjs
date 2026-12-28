@@ -8,6 +8,9 @@ await import('../public/world-editor-renderer.mjs');
 import {validateEditableWorld} from '../src/battle/world-map-editor.mjs';
 import {creatorTerrainGeometry} from '../src/battle/world-terrain-geometry.mjs';
 
+import {creatorRectangleGeometry} from '../src/battle/world-creator-geometry.mjs';
+import {validateStudioDefinition} from '../src/content/studio-validators.mjs';
+
 const make=(sizeX,sizeY=15)=>newTerrainMap({id:'droga',name:'Droga Węża',sizeX,sizeY});
 const pack=map=>({version:2,maps:[map]});
 
@@ -32,4 +35,18 @@ test('szerokość 201 i wysokość 101 są odrzucane',()=>{
  assert.throws(()=>validateEditableWorld(pack(wide)),/invalid_editable_map/);
  assert.throws(()=>creatorTerrainGeometry({...wide,blocked:[]}),/invalid_creator_terrain/);
  assert.throws(()=>paintLegacyOverlay({sizeX:201,sizeY:15,art:'a'},{x:0,y:0},{x:0,y:0},2));
+});
+
+test('import prostokątów przyjmuje szerokość 200 i odrzuca 201',()=>{
+ const map=sizeX=>({sizeX,sizeY:15,blocked:[],scenery:[]});
+ assert.equal(creatorRectangleGeometry(map(200)).width,6400);
+ assert.throws(()=>creatorRectangleGeometry(map(201)),/invalid_creator_map/);
+});
+
+test('punkt i teleport kroku questa sięgają x=6400 i y=3200',()=>{
+ const quest=extra=>({id:'q',name:'Q',mapId:'droga',steps:[{mapId:'droga',dialog:'T',button:'Dalej',requirement:'none',count:1,rewards:[],...extra}]});
+ for(const at of [p=>({point:p}),p=>({teleport:{...p,mapId:'droga',mode:'spawn'}})]){
+  assert.doesNotThrow(()=>validateStudioDefinition('quest',quest(at({x:6400,y:3200}))));
+  for(const p of [{x:6401,y:0},{x:0,y:3201}])assert.throws(()=>validateStudioDefinition('quest',quest(at(p))),/invalid_content_definition/);
+ }
 });
