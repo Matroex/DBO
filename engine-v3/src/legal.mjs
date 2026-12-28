@@ -7,6 +7,8 @@ const fields={
  HOSTING:'dostawca serwera: nazwa firmy i kraj',
  DATA_TRANSFER:'czy któryś dostawca przetwarza dane poza Europejskim Obszarem Gospodarczym i na jakiej podstawie'
 };
+// Nazwy zmiennych z .env; test harnessu pilnuje, że Compose przekazuje je grze.
+export const legalSettings=Object.keys(fields).map(key=>'DBO_'+key);
 const escape=text=>text.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 export function fillLegal(html,env={}){
  return html.replace(/\{\{([A-Z_]+)\}\}/g,(whole,key)=>{

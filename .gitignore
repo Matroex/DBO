@@ -10,3 +10,6 @@
 
 # Grafiki od ChatGPT: repo jest publiczne.
 /grafiki-od-chatgpt/
+
+# Kopie bazy zawierają dane kont.
+*.dump

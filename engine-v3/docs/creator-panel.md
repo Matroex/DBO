@@ -15,7 +15,7 @@
 - Strona nie pokazuje okienek przeglądarki. Zwykłe usuwanie działa od razu i cofa je Ctrl+Z. Czynności nie do cofnięcia (np. publikacja) wymagają drugiego kliknięcia: przycisk zmienia się na „Na pewno?”. Wyjątek: ostrzeżenie przy zamykaniu karty z niezapisaną pracą.
 
 ## Jednorazowo po aktualizacji kodu
-Panel wymaga nowego obrazu i migracji `108_content_release`. To zwykłe wydanie kodu: zrób kopię bazy (niżej), a potem w katalogu `engine-v3`:
+Panel wymaga nowego obrazu i migracji `108_content_release`. To zwykłe wydanie kodu: zrób kopię bazy (niżej) i sprawdź [kroki aktualizacji przy zatrzymanej grze](online.md#aktualizacja-do-migracji-224-przy-zatrzymanej-grze), a potem w katalogu `engine-v3`:
 
 ```
 docker compose --profile staging up -d --build --wait

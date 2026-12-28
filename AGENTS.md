@@ -30,6 +30,7 @@ Gałęzie robocze wychodzą z `Enginev3` i tam idą pull requesty (GitHub, `gh`)
 | Numery migracji i ADR się nie powtarzają | `tools/harness.test.mjs` |
 | CI publikuje porty produkcyjnego proxy tylko na `127.0.0.1` (runnery GitHuba trzymają `127.0.0.2:443`) | `tools/harness.test.mjs` |
 | Skrypty `.mjs` w `.claude/skills/` mają poprawną składnię i importują istniejące eksporty (lintu tam nie ma) | `tools/harness.test.mjs` |
+| Zmienna `DBO_*` czytana przez grę dociera z `.env` przez oba Compose i jest w `.env.example` (wyjątki z podziałem na pliki w teście); dumpy bazy są poza gitem | `tools/harness.test.mjs` |
 | `AGENTS.md` ma najwyżej 8000 znaków | `tools/harness.test.mjs` |
 | Zabezpieczenie (blokada, `freeze`, odrzucenie spóźnionej odpowiedzi) ma test, który pada po jego usunięciu; sprawdź to, usuwając je. Przy zmianie blokad test przechodzi każdy wynik akcji równolegle z tym, co blokuje te same wiersze (klucz obcy też blokuje), wzór: `engine-v3/test/pvp-war-db.integration.mjs` | brak, pilnuje review |
 | Po review nie powtarzasz testów ręcznych, które przeszły, chyba że zmiana ich dotyka; testujesz nowe i niesprawdzone. CI leci w całości | brak, decyzja użytkownika |
