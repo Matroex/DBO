@@ -5,8 +5,8 @@ ALTER TABLE active_world_battles
   status='finished' AND state->'lootClaimed' IS DISTINCT FROM 'true'::jsonb
   AND CASE WHEN jsonb_typeof(state->'pendingLoot')='array' THEN jsonb_array_length(state->'pendingLoot')>0 ELSE false END
  ) STORED,
- -- Koniec walki to jej zegar (`processedThrough`, ms). `updated_at` przesuwa się też przy odbiorze łupu.
- ADD COLUMN finished_at timestamptz GENERATED ALWAYS AS (
-  CASE WHEN status='finished' AND jsonb_typeof(state->'processedThrough')='number' THEN to_timestamp((state->>'processedThrough')::double precision/1000) END
- ) STORED;
+ -- Chwila, w której serwer zapisał koniec walki. Nie zegar walki (`processedThrough`): w ręcznej Wieży
+ -- to czas ostatniego ruchu, więc porzucona walka byłaby kasowalna od razu po przerwaniu.
+ -- Starsze walki mają NULL i liczą się od `updated_at`.
+ ADD COLUMN finished_at timestamptz;
 CREATE INDEX active_world_battles_loot_pending ON active_world_battles(character_id,created_at DESC) WHERE loot_pending;

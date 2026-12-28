@@ -19,6 +19,8 @@ services:
       DBO_LOCAL_DOCKER: '1'
       DBO_WORLD_RUNTIME: staging
       DBO_WORLD_LAB: '1'
+      # Po ilu dniach od końca walki kasować zakończone walki bez nieodebranego łupu. Puste = 30, off = nie kasuj.
+      DBO_BATTLE_RETENTION_DAYS: ${DBO_BATTLE_RETENTION_DAYS:-}
       # Dane operatora w regulaminie i polityce prywatności (z .env).
       DBO_TERMS_DATE: ${DBO_TERMS_DATE:-}
       DBO_OPERATOR_NAME: ${DBO_OPERATOR_NAME:-}

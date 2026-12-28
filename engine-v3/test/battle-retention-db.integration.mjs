@@ -94,6 +94,7 @@ test('porzucona walka przerwana po 40 dniach liczy 30 dni od przerwania, nie od 
    [hero.id,revision.id,JSON.stringify(state)]);
   const stopped=await settleWorldBattle(pool,{characterId:hero.id,battleId:abandoned.id,accountId:account.id,stop:true});
   assert.equal(stopped.status,'finished');
+  assert.equal((await pool.query("SELECT finished_at>now()-interval '1 minute' AS ok FROM active_world_battles WHERE id=$1",[abandoned.id])).rows[0].ok,true,'koniec zapisany');
   await pool.query("INSERT INTO active_world_battles(character_id,revision_id,encounter_id,status,state) VALUES($1,$2,'x','finished','{}')",[hero.id,revision.id]);
   assert.equal(await pruneWorldBattles(pool,{days:30}),0);
   assert.equal((await pool.query('SELECT 1 FROM active_world_battles WHERE id=$1',[abandoned.id])).rowCount,1);

@@ -45,8 +45,18 @@ Test wdrożeniowy CI podnosi ten sam `compose.online.yaml` na osobnych wolumenac
 - Rolę `admin` nadaje `tools/grant-admin.mjs`. Rolę `gm` nadaje `tools/grant-gm.mjs LOGIN`, odbiera z `--off` (uruchamiane tak jak narzędzie wyżej). **Uwaga:** GM to nie tylko moderator, może też rozdawać przedmioty, zmieniać statystyki i wysyłać pocztę.
 
 ## Historia walk
-- Sprzątacz co minutę usuwa do 500 walk, które skończyły się ponad **30 dni** temu. Zostają walki trwające, z nieodebranym łupem (w każdym wieku) i ostatnia walka każdej postaci. Inny okres: `DBO_BATTLE_RETENTION_DAYS=N` w `.env` (liczba całkowita od 1), wyłączenie: `DBO_BATTLE_RETENTION_DAYS=off`; potem `docker compose -f compose.online.yaml up -d`. Po aktualizacji ze starszej wersji zaległe walki znikają partiami, więc przed nią zrób kopię.
+- Sprzątacz co minutę usuwa do 500 walk, które skończyły się ponad **30 dni** temu. Zostają walki trwające, z nieodebranym łupem (w każdym wieku) i ostatnia walka każdej postaci.
+- Inny okres: `DBO_BATTLE_RETENTION_DAYS=N` w `.env` (liczba całkowita od 1 do 36500). Wyłączenie: `off` (także `0`, `false`, dowolna wielkość liter). Błędna wartość też nic nie kasuje i zostawia ostrzeżenie w logu.
+- Po zmianie: `docker compose -f compose.online.yaml up -d` (lokalnie `docker compose --profile staging up -d`). W `logs engine` sprawdź linię `Battle history cleanup: ...`.
 - Kasowanie jest nieodwracalne (poza kopiami) i usuwa jedyny zapis sumy złota zdobytego w danej walce (`state.earnedGold`).
+- Walki zakończone przed aktualizacją nie mają daty końca, więc 30 dni liczy się im od ostatniej zmiany (np. odbioru łupu).
+
+### Aktualizacja do migracji 224 (przy zatrzymanej grze)
+Migracja przepisuje tabelę walk i blokuje ją na ten czas, więc działająca gra dostawałaby błędy. Lokalnie zamiast `-f compose.online.yaml` użyj `--profile staging`.
+1. Zatrzymaj grę (baza działa dalej): `docker compose -f compose.online.yaml stop engine`.
+2. Zrób kopię: `docker compose -f compose.online.yaml exec -T postgres pg_dump -U dboidle -d dboidle -Fc -f /tmp/przed-224.dump`, potem `docker compose -f compose.online.yaml cp postgres:/tmp/przed-224.dump .`.
+3. Jeśli nie chcesz jeszcze niczego kasować, wpisz w `.env` `DBO_BATTLE_RETENTION_DAYS=off`.
+4. `docker compose -f compose.online.yaml up -d --build --wait`: migracja wykona się przed startem gry. Zaległe walki znikają potem partiami.
 
 ## Kopie
 Przeniesienie gry na inny host krok po kroku: [creator-panel.md](creator-panel.md#kopia-i-przeniesienie-na-inny-hosting). Na Windows nie przekierowuj dumpa znakiem `>` w PowerShell.

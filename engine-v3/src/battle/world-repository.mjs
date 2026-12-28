@@ -52,7 +52,7 @@ export async function updateWorldBattle(pool,{characterId,battleId,accountId},ad
  // The callback may debit inventory and grant rewards using this same transaction.
  const state=await advance(c,structuredClone(row.state),row);validateState(state);
  if(state.started!==row.state.started||state.processedThrough<row.state.processedThrough)throw Error('Invalid battle clock transition');
- const saved=await c.query('UPDATE active_world_battles SET state=$2::jsonb,status=$3,version=version+1,updated_at=now() WHERE id=$1 RETURNING *',[battleId,JSON.stringify(state),state.status]);
+ const saved=await c.query("UPDATE active_world_battles SET state=$2::jsonb,status=$3,version=version+1,updated_at=now(),finished_at=CASE WHEN $3::text='finished' THEN now() END WHERE id=$1 RETURNING *",[battleId,JSON.stringify(state),state.status]);
  if(state.mode!=='tower')await saveVitals(c,characterId,state.hero);
  await c.query('COMMIT');return saved.rows[0];
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
