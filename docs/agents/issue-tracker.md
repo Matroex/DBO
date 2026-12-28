@@ -26,7 +26,7 @@ Use `fetch-object` on the task id, or `find-tasks` with `projectId: "6jCq67RPWjW
 | Do akceptacji | `6jCrjvJCrfggM63H` | Design or analysis goes to the user first; no code until approved |
 | W toku | `6jCrjvJq7hq8v7pq` | An agent is working on it |
 | Review / PR | `6jCrjvM2whcX3PWq` | PR open, waiting for the independent review |
-| Zaakceptowane PR | `6jCw9w7G6crq2XxH` | Independent review scored ≥ 8/10, PR merged into `Enginev3` |
+| Zaakceptowane PR | `6jCw9w7G6crq2XxH` | Independent review scored ≥ 8/10, reviewer merged the PR into `Enginev3` |
 
 Move a task with `update-tasks` (`sectionId`). New tasks go into **Do zrobienia**, never unsectioned.
 
@@ -38,7 +38,7 @@ Who does what (the OpenBot agents) and the merge conditions: [orchestration.md](
 2. The worker implements, runs the tests and clicks the change through in a real browser (tests alone never count; only a change with no UI effect is exempt): for a fix, every touched section keeps its main purpose; for a feature, every requirement in the task text is checked. Evidence goes in the PR.
 3. When the PR is open, move the task to **Review / PR** and add a comment with the PR link and what was verified.
 4. Review did not pass the merge conditions: move the task back to **W toku**.
-5. Merged into `Enginev3`: move the task to **Zaakceptowane PR** and comment with the PR link, the score and the merge commit. Only the user merges.
+5. Merged into `Enginev3`: move the task to **Zaakceptowane PR** and comment with the PR link, the score and the merge commit. Only the Recenzent merges.
 - A design task from **Do akceptacji** goes back as a comment with the proposal; after the user approves, move it to **Do zrobienia**.
 - Do not complete the task. The user completes it.
 - Workers do not ask the user. A question the orchestrator escalates goes as a task comment and the task gets the `needs-info` label.
