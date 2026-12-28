@@ -79,6 +79,10 @@ Tasks live in the Todoist project DBO, reached through the Todoist MCP server. S
 
 Default five triage roles as Todoist labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
 
+### Decyzje i badania
+
+Przy wyborze czytaj [zasady decyzji](docs/agents/principles.md). Nowy pomysł badaj według [research.md](docs/agents/research.md). [Cele](docs/agents/goals.md) to szkic do decyzji użytkownika.
+
 ### Domain docs
 
 Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
