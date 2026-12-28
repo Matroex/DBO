@@ -139,12 +139,13 @@ test('map PvP has an hour cooldown that shrinks to five minutes in a guild war, 
   await pool.query("INSERT INTO character_stats(character_id,stat_id,value) SELECT id,stat,100000 FROM unnest($1::uuid[]) id,unnest(ARRAY['strength','speed','endurance','ki']) stat ON CONFLICT(character_id,stat_id) DO UPDATE SET value=excluded.value",[[p.hero.id,r.hero.id]]);
   await declareWar(pool,p.account.id,p.hero.id,{tag:'Q'+suffix});
   const war_=async()=>(await pool.query('SELECT status,score_a,score_b FROM guild_wars WHERE guild_a=$1 AND guild_b=$2',[pg1,qg])).rows[0];
-  // Zatrzymuje walkę tuż po symulacji (zapis walki), żeby w środku zrobić coś innego.
-  const paused=async(attacker,defender)=>{
+  // Zatrzymuje walkę tuż po symulacji (zapis walki) albo przed podanym zapytaniem, żeby w środku zrobić coś innego.
+  const paused=async(attacker,defender,before)=>{
    let reached,release;const atGate=new Promise(done=>reached=done),gate=new Promise(done=>release=done);
    const slow={connect:async()=>{const client=await pool.connect();return {release:()=>client.release(),query:async(sql,args)=>{
+    if(before&&sql.startsWith(before)){reached();await gate;}
     const result=await client.query(sql,args);
-    if(sql.startsWith('INSERT INTO battle_records')){reached();await gate;}
+    if(!before&&sql.startsWith('INSERT INTO battle_records')){reached();await gate;}
     return result;
    }};}};
    const done=fightOnMap(slow,attacker.account.id,attacker.hero.id,{opponentId:defender.hero.id,operationId:randomUUID()},()=>0);
@@ -171,29 +172,63 @@ test('map PvP has an hour cooldown that shrinks to five minutes in a guild war, 
   };
   await lateFight(()=>pool.query("UPDATE guild_wars SET ends_at=clock_timestamp()-interval '1 second' WHERE guild_a=$1 AND guild_b=$2",[pg1,qg]));
   await lateFight(()=>pool.query("UPDATE guild_wars SET status='finished' WHERE guild_a=$1 AND guild_b=$2",[pg1,qg]));
-  // Remis: obie strony nie mogą się przebić przez wytrzymałość.
-  await pool.query("INSERT INTO character_stats(character_id,stat_id,value) SELECT id,stat,CASE stat WHEN 'endurance' THEN 1000000000 ELSE 1 END FROM unnest($1::uuid[]) id,unnest(ARRAY['strength','speed','endurance','ki']) stat ON CONFLICT(character_id,stat_id) DO UPDATE SET value=excluded.value",[[p.hero.id,q.hero.id]]);
-  const freshWar=async()=>{
+  const stats=(h,power,endurance=power)=>pool.query("INSERT INTO character_stats(character_id,stat_id,value) SELECT $1,stat,CASE stat WHEN 'endurance' THEN $3::bigint ELSE $2::bigint END FROM unnest(ARRAY['strength','speed','endurance','ki']) stat ON CONFLICT(character_id,stat_id) DO UPDATE SET value=excluded.value",[h.hero.id,power,endurance]);
+  // Wynik walki p z q ustawiamy statystykami; przy remisie obie strony nie mogą się przebić przez wytrzymałość.
+  const arrange={win:async()=>{await stats(p,100000);await stats(q,1);},loss:async()=>{await stats(p,1);await stats(q,100000);},draw:async()=>{await stats(p,1,1000000000);await stats(q,1,1000000000);}};
+  const freshWar=async(lasts='1 hour')=>{
    await pool.query('DELETE FROM pvp_map_fights WHERE attacker_id=$1',[p.hero.id]);
-   await pool.query("UPDATE guild_wars SET status='active',ends_at=clock_timestamp()+interval '1 hour' WHERE guild_a=$1 AND guild_b=$2",[pg1,qg]);
+   await pool.query("UPDATE guild_wars SET status='active',score_a=0,score_b=0,ends_at=clock_timestamp()+$3::interval WHERE guild_a=$1 AND guild_b=$2",[pg1,qg,lasts]);
   };
   const warId=async()=>(await pool.query('SELECT war_id FROM pvp_map_fights WHERE attacker_id=$1',[p.hero.id])).rows[0].war_id;
   // W trwającej wojnie remis pokazuje wynik bez zmiany punktów.
+  await arrange.draw();
   await freshWar();
+  // Niesymetryczny wynik, żeby zamiana mine z theirs nie przeszła.
+  await pool.query('UPDATE guild_wars SET score_a=2,score_b=1 WHERE guild_a=$1 AND guild_b=$2',[pg1,qg]);
   const draw=await fight(p,q);
-  assert.equal(draw.outcome,'draw');assert.deepEqual([draw.war.mine,draw.war.theirs],[2,0]);assert.equal(await warId(),draw.war.id);
-  // Wojna mija w trakcie walki zakończonej remisem, a rozliczenie czeka z pocztą na walczących: bez zakleszczenia.
-  await freshWar();
-  const finishDraw=await paused(p,q);
-  await pool.query("UPDATE guild_wars SET ends_at=clock_timestamp()-interval '1 second' WHERE guild_a=$1 AND guild_b=$2",[pg1,qg]);
-  let settled=false;
-  const settling=settleGuildWars(pool).finally(()=>{settled=true;});
-  settling.catch(()=>{});
+  assert.equal(draw.outcome,'draw');assert.deepEqual([draw.war.mine,draw.war.theirs],[2,1]);assert.equal(await warId(),draw.war.id);
+  // Wojna mija w trakcie walki, a równolegle rusza rozliczenie, które wysyła pocztę do walczących. Każdy wynik walki ma inne zapisy i blokady
+  // (także z kluczy obcych: INSERT z war_id blokuje wiersz wojny), więc sprawdzamy wszystkie trzy, przed i po zapisie dotyczącym wojny.
   const blocked="SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock'";
-  while(!settled&&!(await pool.query(blocked)).rowCount)await new Promise(done=>setTimeout(done,20));
-  assert.equal(settled,false,'rozliczenie powinno czekać na walczących');
-  const [late]=await Promise.all([finishDraw(),settling]);
-  assert.equal(late.outcome,'draw');assert.equal(late.war,null);assert.equal(await warId(),null);
-  assert.equal((await war_()).status,'finished');
+  const settleBeside=async()=>{
+   let done=false;
+   const settling=settleGuildWars(pool).finally(()=>{done=true;});
+   settling.catch(()=>{});
+   while(!done&&!(await pool.query(blocked)).rowCount)await new Promise(next=>setTimeout(next,20));
+   return {waits:!done,settling};
+  };
+  for(const outcome of ['win','loss','draw']){
+   // Przed zapisem: walka widziała trwającą wojnę, ale punktu i war_id już nie zapisuje, a rozliczenie czeka na walczących.
+   await arrange[outcome]();await freshWar();
+   let finish=await paused(p,q);
+   await pool.query("UPDATE guild_wars SET ends_at=clock_timestamp()-interval '1 second' WHERE guild_a=$1 AND guild_b=$2",[pg1,qg]);
+   let waits,settling,result;
+   // finally zwalnia zatrzymaną walkę także po błędzie, inaczej test wisi zamiast paść.
+   try{({waits,settling}=await settleBeside());}finally{result=await finish();}
+   await settling;
+   assert.equal(waits,true,outcome+': rozliczenie powinno czekać na walczących');
+   assert.deepEqual([result.outcome,result.war,result.zenkai,await warId()],[outcome,null,null,null]);
+   assert.equal(result.cooldownSeconds,outcome==='draw'?300:3600);
+   // result.zenkai to tylko bonus atakującego; bonus obrońcy widać w zapisie walki.
+   assert.equal((await pool.query('SELECT zenkai FROM pvp_map_fights WHERE attacker_id=$1',[p.hero.id])).rows[0].zenkai,null);
+   assert.deepEqual(await war_(),{status:'finished',score_a:0,score_b:0},outcome);
+   // Po zapisie: wojna mija przed COMMIT, więc rozliczenie pomija zajęty wiersz bez czekania, a walka jeszcze się liczy.
+   await arrange[outcome]();await freshWar('3 seconds');
+   finish=await paused(p,q,'INSERT INTO pvp_map_fights');
+   const running=async()=>(await pool.query('SELECT 1 FROM guild_wars WHERE guild_a=$1 AND guild_b=$2 AND ends_at>clock_timestamp()',[pg1,qg])).rowCount;
+   try{
+    assert.ok(await running(),'wojna minęła, zanim walka doszła do zapisu (za wolny runner)');
+    while(await running())await new Promise(next=>setTimeout(next,100));
+    ({waits,settling}=await settleBeside());
+   }finally{result=await finish();}
+   await settling;
+   assert.equal(waits,false,outcome+': rozliczenie nie powinno brać wojny, którą zapisuje walka');
+   assert.equal(result.outcome,outcome);assert.equal(await warId(),result.war.id);
+   const points={status:'active',score_a:outcome==='win'?1:0,score_b:outcome==='loss'?1:0};
+   assert.deepEqual(await war_(),points,outcome);
+   assert.deepEqual([result.war.mine,result.war.theirs],[points.score_a,points.score_b],outcome);
+   await settleGuildWars(pool);
+   assert.deepEqual(await war_(),{...points,status:'finished'},outcome);
+  }
  }finally{await pool.end();}
 });
