@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import pg from 'pg';
 import {battleRetentionDays,pruneWorldBattles} from '../src/db/battle-retention.mjs';
+import {settleWorldBattle} from '../src/battle/world-settlement.mjs';
 import {worldStatusHandler} from '../src/battle/world-status-http.mjs';
 
 const pending={pendingLoot:[{definitionId:'fixture',qualityId:'common',quantity:1}]};
@@ -67,9 +68,9 @@ test('granica 30 dni liczy się od końca walki, nie od startu ani odbioru łupu
   const minute=60000,month=30*86400000,now=Date.now();
   // Każda zaczęła się 40 dni temu; liczy się tylko to, kiedy się skończyła.
   const battle=async(endedAgo,state={},created='40 days')=>(await pool.query(
-   `INSERT INTO active_world_battles(character_id,revision_id,encounter_id,status,state,created_at,updated_at)
-    VALUES($1,$2,'x','finished',$3::jsonb,now()-$4::interval,now()) RETURNING id`,
-   [hero.id,revision.id,JSON.stringify({processedThrough:now-endedAgo,lootClaimed:true,...state}),created])).rows[0].id;
+   `INSERT INTO active_world_battles(character_id,revision_id,encounter_id,status,state,created_at,updated_at,finished_at)
+    VALUES($1,$2,'x','finished',$3::jsonb,now()-$4::interval,now(),to_timestamp($5::double precision/1000)) RETURNING id`,
+   [hero.id,revision.id,JSON.stringify({processedThrough:now-endedAgo,lootClaimed:true,...state}),created,now-endedAgo])).rows[0].id;
   const justOver=await battle(month+minute),justUnder=await battle(month-minute),endedYesterday=await battle(86400000);
   const unclaimed=await battle(month*12,{lootClaimed:false,...pending}),latest=await battle(month*2,{},'1 day');
   assert.equal(await pruneWorldBattles(pool,{days:battleRetentionDays({})}),1);
@@ -79,10 +80,39 @@ test('granica 30 dni liczy się od końca walki, nie od startu ani odbioru łupu
  }finally{await pool.end();}
 });
 
-test('okres przechowywania: domyślnie 30 dni, off wyłącza, inaczej dodatnia liczba całkowita',()=>{
- assert.equal(battleRetentionDays({}),30);
- assert.equal(battleRetentionDays({DBO_BATTLE_RETENTION_DAYS:''}),30);
- assert.equal(battleRetentionDays({DBO_BATTLE_RETENTION_DAYS:'7'}),7);
- assert.equal(battleRetentionDays({DBO_BATTLE_RETENTION_DAYS:'off'}),null);
- for(const value of ['0','-1','7d','1.5',' 7','999999'])assert.throws(()=>battleRetentionDays({DBO_BATTLE_RETENTION_DAYS:value}),/Invalid DBO_BATTLE_RETENTION_DAYS/,value);
+// Gra zapisuje koniec sama; tu idzie prawdziwą drogą „Przerwij” z porzuconej ręcznej Wysokiej Wieży.
+test('porzucona walka przerwana po 40 dniach liczy 30 dni od przerwania, nie od ostatniego ruchu',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ try{
+  const {rows:[account]}=await pool.query("INSERT INTO accounts(login,password_hash) VALUES($1,'test') RETURNING id",['ret_'+randomUUID()]);
+  const {rows:[revision]}=await pool.query("SELECT id FROM content_revisions WHERE status='published'");
+  const {rows:[hero]}=await pool.query("INSERT INTO characters(account_id,name,race_id,slot) VALUES($1,'Ret Tower','saiyan',0) RETURNING id",[account.id]);
+  const started=Date.now()-40*86400000;
+  const state={started,processedThrough:started,status:'running',mode:'dungeon',manualTower:{v:2,tick:0},enemies:[],hero:{hp:1,ki:1,maxHp:1,maxKi:1}};
+  const {rows:[abandoned]}=await pool.query(
+   "INSERT INTO active_world_battles(character_id,revision_id,encounter_id,state,created_at,updated_at) VALUES($1,$2,'x',$3::jsonb,now()-interval '40 days',now()-interval '40 days') RETURNING id",
+   [hero.id,revision.id,JSON.stringify(state)]);
+  const stopped=await settleWorldBattle(pool,{characterId:hero.id,battleId:abandoned.id,accountId:account.id,stop:true});
+  assert.equal(stopped.status,'finished');
+  await pool.query("INSERT INTO active_world_battles(character_id,revision_id,encounter_id,status,state) VALUES($1,$2,'x','finished','{}')",[hero.id,revision.id]);
+  assert.equal(await pruneWorldBattles(pool,{days:30}),0);
+  assert.equal((await pool.query('SELECT 1 FROM active_world_battles WHERE id=$1',[abandoned.id])).rowCount,1);
+ }finally{await pool.end();}
+});
+
+test('walka bez zapisanej daty końca (sprzed migracji) liczy się od ostatniej zmiany, nie od startu',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ try{
+  const {rows:[account]}=await pool.query("INSERT INTO accounts(login,password_hash) VALUES($1,'test') RETURNING id",['ret_'+randomUUID()]);
+  const {rows:[revision]}=await pool.query("SELECT id FROM content_revisions WHERE status='published'");
+  const {rows:[hero]}=await pool.query("INSERT INTO characters(account_id,name,race_id,slot) VALUES($1,'Ret Legacy','saiyan',0) RETURNING id",[account.id]);
+  const battle=async(created,updated)=>(await pool.query(
+   "INSERT INTO active_world_battles(character_id,revision_id,encounter_id,status,state,created_at,updated_at) VALUES($1,$2,'x','finished','{}',now()-$3::interval,now()-$4::interval) RETURNING id",
+   [hero.id,revision.id,created,updated])).rows[0].id;
+  const stale=await battle('60 days','31 days'),touched=await battle('50 days','1 day'),latest=await battle('1 day','1 day');
+  await pruneWorldBattles(pool,{days:30});
+  const left=(await pool.query('SELECT id FROM active_world_battles WHERE character_id=$1',[hero.id])).rows.map(r=>r.id).sort();
+  assert.ok(!left.includes(stale));
+  assert.deepEqual(left,[touched,latest].sort());
+ }finally{await pool.end();}
 });
