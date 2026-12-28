@@ -22,7 +22,7 @@ export async function startWorldBattle(pool,{characterId,revisionId,encounterId,
  try{await c.query('BEGIN');
  const lock=await c.query('SELECT id FROM characters WHERE id=$1 AND ($2::uuid IS NULL OR account_id=$2) FOR UPDATE',[characterId,accountId??null]);if(!lock.rowCount)throw Error('Character missing');
  await assertFreeToFight(c,characterId,{climb:encounterId===powerTowerEncounterId});
- const pending=await c.query("SELECT id FROM active_world_battles WHERE character_id=$1 AND status='finished' AND state->'lootClaimed' IS DISTINCT FROM 'true'::jsonb AND CASE WHEN jsonb_typeof(state->'pendingLoot')='array' THEN jsonb_array_length(state->'pendingLoot')>0 ELSE false END LIMIT 1",[characterId]);
+ const pending=await c.query('SELECT id FROM active_world_battles WHERE character_id=$1 AND loot_pending LIMIT 1',[characterId]);
  if(pending.rowCount)throw Error('world_loot_pending');
  if(prepare){const prepared=await prepare(c,{characterId,encounterId});revisionId=prepared.revisionId;state=prepared.state;}
  validateState(state);if(state.status!=='running')throw Error('Battle must start running');
@@ -52,7 +52,7 @@ export async function updateWorldBattle(pool,{characterId,battleId,accountId},ad
  // The callback may debit inventory and grant rewards using this same transaction.
  const state=await advance(c,structuredClone(row.state),row);validateState(state);
  if(state.started!==row.state.started||state.processedThrough<row.state.processedThrough)throw Error('Invalid battle clock transition');
- const saved=await c.query('UPDATE active_world_battles SET state=$2::jsonb,status=$3,version=version+1,updated_at=now() WHERE id=$1 RETURNING *',[battleId,JSON.stringify(state),state.status]);
+ const saved=await c.query("UPDATE active_world_battles SET state=$2::jsonb,status=$3,version=version+1,updated_at=now(),finished_at=CASE WHEN $3::text='finished' THEN now() END WHERE id=$1 RETURNING *",[battleId,JSON.stringify(state),state.status]);
  if(state.mode!=='tower')await saveVitals(c,characterId,state.hero);
  await c.query('COMMIT');return saved.rows[0];
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}

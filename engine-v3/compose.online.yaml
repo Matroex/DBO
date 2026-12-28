@@ -43,6 +43,8 @@ services:
       DBO_MAIL_FROM: ${DBO_MAIL_FROM:-}
       # 'closed' w .env wyłącza zakładanie nowych kont.
       DBO_REGISTRATION: ${DBO_REGISTRATION:-open}
+      # Po ilu dniach od końca walki kasować zakończone walki bez nieodebranego łupu. Puste = 30, off = nie kasuj.
+      DBO_BATTLE_RETENTION_DAYS: ${DBO_BATTLE_RETENTION_DAYS:-}
       # Dane operatora w regulaminie i polityce prywatności.
       DBO_TERMS_DATE: ${DBO_TERMS_DATE:-}
       DBO_OPERATOR_NAME: ${DBO_OPERATOR_NAME:-}
