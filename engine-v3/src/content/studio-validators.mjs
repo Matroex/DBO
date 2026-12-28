@@ -85,8 +85,8 @@ function quest(data){
   if(s.additionalItems!==undefined)need(Array.isArray(s.additionalItems)&&s.additionalItems.every(r=>record(r)&&id(r.itemId)&&integer(r.quantity,1)));
   if(s.rewards!==undefined){need(Array.isArray(s.rewards)&&s.rewards.length<=100);for(const r of s.rewards){need(record(r));reward(r.type,r.item,r.amount);if(r.race!==undefined)need(raceIds.includes(r.race));if(r.enhancement!==undefined)need(r.type==='item'&&integer(r.enhancement,0,10));}}
   else reward(s.rewardType??'none',s.rewardItem,s.rewardAmount??0);
-  if(s.point)need(record(s.point)&&number(s.point.x,0,3200)&&number(s.point.y,0,3200));
-  if(s.teleport)need(record(s.teleport)&&id(s.teleport.mapId)&&s.teleport.mode==='spawn'&&number(s.teleport.x,0,3200)&&number(s.teleport.y,0,3200));
+  if(s.point)need(record(s.point)&&number(s.point.x,0,6400)&&number(s.point.y,0,3200));
+  if(s.teleport)need(record(s.teleport)&&id(s.teleport.mapId)&&s.teleport.mode==='spawn'&&number(s.teleport.x,0,6400)&&number(s.teleport.y,0,3200));
   if(s.killVariants!==undefined)need(Array.isArray(s.killVariants)&&s.killVariants.every(v=>integer(v,0,2)));
  }
 }

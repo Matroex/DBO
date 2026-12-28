@@ -82,7 +82,7 @@ export function previewTargets(map){
 // Kliknięcie w kropkę bierze jej punkt, kliknięcie obok — dowolne miejsce w granicach mapy.
 export function pickPoint(map,x,y,radius,keepLabel){
  const hit=previewTargets(map).map(t=>[Math.hypot(t.x-x,t.y-y),t]).filter(([d])=>d<=radius).sort((a,b)=>a[0]-b[0])[0]?.[1];
- const clamp=(v,tiles)=>Math.round(Math.max(0,Math.min(Math.min(3200,tiles*32),v)));
+ const clamp=(v,tiles)=>Math.round(Math.max(0,Math.min(tiles*32,v)));
  return {x:clamp(hit?.x??x,map.sizeX),y:clamp(hit?.y??y,map.sizeY),label:hit?.label??keepLabel??'Punkt fabularny',targetKind:hit?.targetKind??'free'};
 }
 

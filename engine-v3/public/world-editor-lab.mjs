@@ -171,7 +171,7 @@ el('resizeMap').onclick=()=>{
  // Odczyt przed change(): renderowanie przywraca pola do wartości mapy.
  const sizeX=Number(el('mapWidth').value),sizeY=Number(el('mapHeight').value);
  change(m=>{
-  if(![sizeX,sizeY].every(n=>Number.isInteger(n)&&n>=10&&n<=100))throw Error('Wymiary: 10–100 pól.');
+  if(![sizeX,sizeY].every(n=>Number.isInteger(n)&&n>=10)||sizeX>200||sizeY>100)throw Error('Wymiary: szerokość 10–200, wysokość 10–100 pól.');
   if(Object.keys(m.editorOverlay?.cells??{}).length)throw Error('Mapa ma domalowane kafelki na obrazku. Zetrzyj je przed zmianą wymiarów.');
   if(m.terrain?.terrace)throw Error('Mapy z okrągłym tarasem nie można przeskalować.');
   const width=sizeX*32,height=sizeY*32;
@@ -196,7 +196,7 @@ el('modeTiles').onclick=()=>{
  const map=currentMap();if(!map||map.terrain)return;
  status('Przełączono na kafelki. Obrazek tła zniknął z mapy; Ctrl+Z cofa.');
  change(m=>{
-  if(![m.sizeX,m.sizeY].every(n=>Number.isInteger(n)&&n>=10))throw Error('Kafelki wymagają wymiarów 10–100 pełnych pól.');
+  if(![m.sizeX,m.sizeY].every(n=>Number.isInteger(n)&&n>=10))throw Error('Kafelki wymagają pełnych pól: szerokość 10–200, wysokość 10–100.');
   const before={...m,terrain:grass(m)};
   const next={...structuredClone(m),terrain:grass(m)};delete next.art;delete next.editorOverlay;
   return commitTerrain(before,next);
@@ -244,7 +244,7 @@ el('newMap').onclick=()=>{
   }
   selected=id;el('newName').value='';el('newId').value='';stage.select(null);replaceMaps(next);
   status('Utworzono mapę'+(entry?' z portalem na „'+entry.name+'” (przesuń oba portale w wybrane miejsca)':'')+'. Zapisz mapy.');
- }catch(e){status(e.message==='Nieprawidłowe parametry mapy'?'ID: małe litery, cyfry i myślnik; wymiary 10–100.':e.message);}
+ }catch(e){status(e.message==='Nieprawidłowe parametry mapy'?'ID: małe litery, cyfry i myślnik; szerokość 10–200, wysokość 10–100.':e.message);}
 };
 el('duplicateMap').onclick=()=>{
  const map=currentMap();if(busy||fieldDirty||!map)return;

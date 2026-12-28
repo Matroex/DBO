@@ -11,7 +11,7 @@ export function validateEditableWorld(pack){
  if(pack?.version!==2||!Array.isArray(pack.maps))throw Error('invalid_editable_world');
  const ids=new Set();
  for(const m of pack.maps){
-  if(typeof m?.id!=='string'||!m.id||ids.has(m.id)||typeof m.name!=='string'||!m.name.trim()||!Number.isFinite(m.sizeX)||!Number.isFinite(m.sizeY)||m.sizeX<=0||m.sizeY<=0||m.sizeX>100||m.sizeY>100)throw Error('invalid_editable_map');
+  if(typeof m?.id!=='string'||!m.id||ids.has(m.id)||typeof m.name!=='string'||!m.name.trim()||!Number.isFinite(m.sizeX)||!Number.isFinite(m.sizeY)||m.sizeX<=0||m.sizeY<=0||m.sizeX>200||m.sizeY>100)throw Error('invalid_editable_map');
   ids.add(m.id);
   validateMapMarkers(m);
   if(m.terrain)validateCreatorTerrain(m);

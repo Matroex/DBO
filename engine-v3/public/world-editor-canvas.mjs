@@ -298,7 +298,7 @@ export function createMapStage(canvas,{getState,onCommit,onSelect,onPick,status}
   const shown=view??map;
   if(!shown){canvas.width=canvas.height=1;return;}
   const {zoom,layers,grid,animation}=getState(),w=shown.sizeX*TILE,h=shown.sizeY*TILE;
-  if(!(w>0&&h>0&&w<=3200&&h<=3200))return;
+  if(!(w>0&&h>0&&w<=6400&&h<=3200))return;
   scale=zoom==='fit'?Math.min(1.5,((canvas.parentElement.clientWidth||900)-4)/w):Number(zoom)/100;
   const cw=Math.round(w*scale),ch=Math.round(h*scale);
   if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch;}

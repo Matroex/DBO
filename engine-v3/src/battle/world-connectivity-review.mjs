@@ -5,7 +5,9 @@ import {isNearWorldEncounter} from './world-encounter-geometry.mjs';
 // Every discovered edge is collision checked using the runtime geometry. A missing
 // sampled path is inconclusive (narrow passages can fall between grid samples).
 // Work is bounded by a weighted collision-test budget, even for very dense maps.
-const STEP=32,MAX_MAP_WORK=1500000,MAX_WORLD_WORK=12000000,MAX_TARGETS=1000,MAX_ISSUES=300;
+// Mapa 200×100 to ok. 40 tys. sprawdzeń × (1 + liczba kolizji), więc budżet mapy starcza na ok. 600 prostokątów (ok. 2 s).
+// shortcut: gęstsze mapy wychodzą jako inconclusive; wtedy indeks przestrzenny kolizji zamiast większego budżetu.
+const STEP=32,MAX_SAMPLES=201*101,MAX_MAP_WORK=25000000,MAX_WORLD_WORK=60000000,MAX_TARGETS=1000,MAX_ISSUES=300;
 const finite=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y);
 const portalId=p=>p.portalId??('xy:'+p.x+':'+p.y);
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -15,7 +17,7 @@ function workCost(g){
 function sampleMap(m,worldBudget){
  const g=m.geometry;if(!g||!Number.isFinite(g.width)||!Number.isFinite(g.height)||g.width<=0||g.height<=0||!Array.isArray(g.blocked))return null;
  const cols=Math.ceil(g.width/STEP),rows=Math.ceil(g.height/STEP),size=cols*rows;
- if(size>10201)return null;
+ if(size>MAX_SAMPLES)return null;
  const cost=workCost(g),budget={remaining:MAX_MAP_WORK};
  const check=(a,b)=>{
   budget.remaining-=cost;worldBudget.remaining-=cost;
