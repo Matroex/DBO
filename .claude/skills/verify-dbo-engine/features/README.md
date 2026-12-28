@@ -31,3 +31,4 @@ Each feature file: H1 title, one paragraph of user-visible behaviour, then `Sub-
 - [Inventory and equipment](inventory-equip.md): bag, PvM/PvP loadouts, equipping an item.
 - [GM panel](gm-panel.md): GM-only tools; granting an item to a character.
 - [Walk on the world map](world-movement.md): approve the map geometry, then move the character and prove the new position.
+- [Fight a map boss](boss.md): GM preparation, boss panel, one fight.
