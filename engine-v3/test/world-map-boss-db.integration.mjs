@@ -4,6 +4,7 @@ import {randomUUID} from 'node:crypto';
 import pg from 'pg';
 import {equipItem} from '../src/inventory/equipment.mjs';
 import {worldMapHandler} from '../src/battle/world-map-http.mjs';
+import {registerBossVictory} from '../src/battle/boss-victories.mjs';
 import {startWorldBattle} from '../src/battle/world-repository.mjs';
 
 test('boss availability follows worn gear and reads the character state once per request',async()=>{
@@ -33,15 +34,27 @@ test('boss availability follows worn gear and reads the character state once per
   console.log('world-map queries',queries,'state reads',stateReads);
   assert.equal(stateReads,1);
 
+  // A failed mob preview must not cost the boss its gear bonus: availability then reads the state itself.
+  let broken=false;
+  const flaky={connect:async()=>{const c=await pool.connect();return {query:async(text,values)=>{if(!broken&&/AS worn,/.test(text)){broken=true;throw Error('preview_down');}return c.query(text,values);},release:()=>c.release()};}};
+  const fallback=await worldMapHandler({authenticate:async()=>({id:accountId})},flaky,async()=>map)({method:'GET',headers:{authorization:'Bearer '+'a'.repeat(43)}},'/api/v1/characters/'+id+'/world-map');
+  assert.ok(broken,'the preview read failed');
+  assert.deepEqual(fallback.body.map.encounters.find(e=>e.id==='centralforest:boss').availability,boss.availability);
+
   const start=()=>startWorldBattle(counted,{characterId:id,accountId,revisionId,encounterId:'centralforest:boss',state:{mode:'boss',status:'running',started:1,processedThrough:1,enemies:[],hero:{hp:1,ki:0,maxHp:1,maxKi:0}}});
   stateReads=0;queries=0;
   await assert.rejects(start(),/boss_respawning/);
   console.log('boss start queries',queries,'state reads',stateReads);
   assert.equal(stateReads,1);
-  for(let n=0;n<rules.maxWins+4;n++){
-   const win=await one("INSERT INTO battle_records(character_id,revision_id,mode,outcome,rounds,result) VALUES($1,$2,'boss','win',1,'{}') RETURNING id",id,revisionId);
-   await pool.query('INSERT INTO boss_victories(battle_id,character_id,boss_id,victory_day) VALUES($1,$2,$3,(now() AT TIME ZONE $4)::date)',[win.id,id,'centralforest:boss',rules.timeZone]);
-  }
+  // Victory settlement counts the gear bonus too: wins above the base limit stay, the one above maxWins+5 does not.
+  const victory=async()=>{
+   const win=await one(`INSERT INTO battle_records(character_id,revision_id,mode,outcome,rounds,result) VALUES($1,$2,'boss','win',1,'{"enemyId":"centralforest:boss"}') RETURNING id`,id,revisionId);
+   const c=await pool.connect();
+   try{await c.query('BEGIN');const result=await registerBossVictory(c,{characterId:id,battleId:win.id});await c.query('COMMIT');return result;}
+   catch(error){await c.query('ROLLBACK');throw error;}finally{c.release();}
+  };
+  for(let used=2;used<=rules.maxWins+5;used++)assert.deepEqual(await victory(),{replayed:false,used,limit:rules.maxWins+5});
+  await assert.rejects(victory(),/Daily boss victory limit/);
   await assert.rejects(start(),/Daily boss victory limit/);
  }finally{await pool.end();}
 });
