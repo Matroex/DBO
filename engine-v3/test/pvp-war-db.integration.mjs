@@ -132,5 +132,68 @@ test('map PvP has an hour cooldown that shrinks to five minutes in a guild war, 
   assert.ok((await fight(g,h)).outcome);
   // Po wojnie można ją wypowiedzieć ponownie.
   assert.equal((await declareWar(pool,a.account.id,a.hero.id,{tag:'B'+suffix})).active.length,1);
+  // Walki jednej wojny nie czekają na siebie, a wojna skończona albo zamknięta w trakcie walki nie dostaje punktu.
+  const p=await make('pw_p'),q=await make('pw_q'),r=await make('pw_r'),s=await make('pw_s');
+  const pg1=await guild(p,'P'+suffix,[r]),qg=await guild(q,'Q'+suffix,[s]);for(const h of [p,q,r,s])await place(h);
+  // Bez remisów: atakujący są dużo silniejsi od obrońców.
+  await pool.query("INSERT INTO character_stats(character_id,stat_id,value) SELECT id,stat,100000 FROM unnest($1::uuid[]) id,unnest(ARRAY['strength','speed','endurance','ki']) stat ON CONFLICT(character_id,stat_id) DO UPDATE SET value=excluded.value",[[p.hero.id,r.hero.id]]);
+  await declareWar(pool,p.account.id,p.hero.id,{tag:'Q'+suffix});
+  const war_=async()=>(await pool.query('SELECT status,score_a,score_b FROM guild_wars WHERE guild_a=$1 AND guild_b=$2',[pg1,qg])).rows[0];
+  // Zatrzymuje walkę tuż po symulacji (zapis walki), żeby w środku zrobić coś innego.
+  const paused=async(attacker,defender)=>{
+   let reached,release;const atGate=new Promise(done=>reached=done),gate=new Promise(done=>release=done);
+   const slow={connect:async()=>{const client=await pool.connect();return {release:()=>client.release(),query:async(sql,args)=>{
+    const result=await client.query(sql,args);
+    if(sql.startsWith('INSERT INTO battle_records')){reached();await gate;}
+    return result;
+   }};}};
+   const done=fightOnMap(slow,attacker.account.id,attacker.hero.id,{opponentId:defender.hero.id,operationId:randomUUID()},()=>0);
+   await Promise.race([atGate,done]);
+   return async()=>{release();return done;};
+  };
+  const finishFirst=await paused(p,q);
+  // Pierwszą walkę puszczamy także po porażce, inaczej test wisi zamiast paść.
+  let second,firstWar;
+  try{second=await Promise.race([fight(r,s,()=>0),new Promise((_,fail)=>setTimeout(fail,4000,Error('druga walka wojny czeka na pierwszą')).unref())]);}
+  finally{firstWar=await finishFirst();}
+  assert.equal(firstWar.outcome,'win');assert.equal(second.outcome,'win');
+  const scored=await war_();assert.equal(scored.score_a+scored.score_b,2);
+  const lateFight=async change=>{
+   await pool.query('DELETE FROM pvp_map_fights WHERE attacker_id=$1',[p.hero.id]);
+   await pool.query("UPDATE guild_wars SET status='active',ends_at=clock_timestamp()+interval '1 hour' WHERE guild_a=$1 AND guild_b=$2",[pg1,qg]);
+   const finish=await paused(p,q);
+   await change();
+   const result=await finish();
+   assert.equal(result.outcome,'win');
+   assert.equal(result.war,null);assert.equal(result.zenkai,null);assert.equal(result.cooldownSeconds,3600);
+   const after=await war_();assert.equal(after.score_a+after.score_b,2);
+   assert.equal((await pool.query('SELECT war_id FROM pvp_map_fights WHERE attacker_id=$1',[p.hero.id])).rows[0].war_id,null);
+  };
+  await lateFight(()=>pool.query("UPDATE guild_wars SET ends_at=clock_timestamp()-interval '1 second' WHERE guild_a=$1 AND guild_b=$2",[pg1,qg]));
+  await lateFight(()=>pool.query("UPDATE guild_wars SET status='finished' WHERE guild_a=$1 AND guild_b=$2",[pg1,qg]));
+  // Remis: obie strony nie mogą się przebić przez wytrzymałość.
+  await pool.query("INSERT INTO character_stats(character_id,stat_id,value) SELECT id,stat,CASE stat WHEN 'endurance' THEN 1000000000 ELSE 1 END FROM unnest($1::uuid[]) id,unnest(ARRAY['strength','speed','endurance','ki']) stat ON CONFLICT(character_id,stat_id) DO UPDATE SET value=excluded.value",[[p.hero.id,q.hero.id]]);
+  const freshWar=async()=>{
+   await pool.query('DELETE FROM pvp_map_fights WHERE attacker_id=$1',[p.hero.id]);
+   await pool.query("UPDATE guild_wars SET status='active',ends_at=clock_timestamp()+interval '1 hour' WHERE guild_a=$1 AND guild_b=$2",[pg1,qg]);
+  };
+  const warId=async()=>(await pool.query('SELECT war_id FROM pvp_map_fights WHERE attacker_id=$1',[p.hero.id])).rows[0].war_id;
+  // W trwającej wojnie remis pokazuje wynik bez zmiany punktów.
+  await freshWar();
+  const draw=await fight(p,q);
+  assert.equal(draw.outcome,'draw');assert.deepEqual([draw.war.mine,draw.war.theirs],[2,0]);assert.equal(await warId(),draw.war.id);
+  // Wojna mija w trakcie walki zakończonej remisem, a rozliczenie czeka z pocztą na walczących: bez zakleszczenia.
+  await freshWar();
+  const finishDraw=await paused(p,q);
+  await pool.query("UPDATE guild_wars SET ends_at=clock_timestamp()-interval '1 second' WHERE guild_a=$1 AND guild_b=$2",[pg1,qg]);
+  let settled=false;
+  const settling=settleGuildWars(pool).finally(()=>{settled=true;});
+  settling.catch(()=>{});
+  const blocked="SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock'";
+  while(!settled&&!(await pool.query(blocked)).rowCount)await new Promise(done=>setTimeout(done,20));
+  assert.equal(settled,false,'rozliczenie powinno czekać na walczących');
+  const [late]=await Promise.all([finishDraw(),settling]);
+  assert.equal(late.outcome,'draw');assert.equal(late.war,null);assert.equal(await warId(),null);
+  assert.equal((await war_()).status,'finished');
  }finally{await pool.end();}
 });

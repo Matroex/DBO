@@ -1,6 +1,6 @@
 // Pojedynek PvP z mapy świata: atakujący i obrońca stoją na tym samym polu (obrońca może być offline, może to być też inna postać tego samego konta).
 // Cooldown ataku na tego samego gracza: 1 godzina; 5 minut przy remisie i podczas wojny ich gildii.
-// Podczas wojny wygrany pojedynek daje punkt gildii zwycięzcy i 20% szans na Zenkai Boost (poziom × mnożnik z kreatora do losowej statystyki).
+// Podczas wojny wygrany pojedynek daje punkt gildii zwycięzcy i 20% szans na Zenkai Boost (poziom × mnożnik z kreatora do losowej statystyki). Walka, która kończy się już po wojnie, nie daje punktu ani Zenkai Boost.
 import {loadPlayerSnapshot} from './player-snapshot.mjs';
 import {randomInt} from 'node:crypto';
 import {resolveRecordedDuel} from './duel-service.mjs';
@@ -56,7 +56,7 @@ export async function fightOnMap(pool,accountId,characterId,{opponentId,operatio
   // Wojna między gildiami walczących skraca cooldown i liczy punkty.
   let war=null;
   if(me.guild_id&&them.guild_id&&me.guild_id!==them.guild_id){
-   ({rows:[war=null]}=await c.query("SELECT id,guild_a,guild_b FROM guild_wars WHERE status='active' AND ends_at>clock_timestamp() AND LEAST(guild_a,guild_b)=LEAST($1::uuid,$2::uuid) AND GREATEST(guild_a,guild_b)=GREATEST($1::uuid,$2::uuid) FOR UPDATE",[me.guild_id,them.guild_id]));
+   ({rows:[war=null]}=await c.query("SELECT id,guild_a,guild_b FROM guild_wars WHERE status='active' AND ends_at>clock_timestamp() AND LEAST(guild_a,guild_b)=LEAST($1::uuid,$2::uuid) AND GREATEST(guild_a,guild_b)=GREATEST($1::uuid,$2::uuid)",[me.guild_id,them.guild_id]));
   }
   const {rows:[last]}=await c.query('SELECT outcome,extract(epoch FROM clock_timestamp()-created_at)::float AS age FROM pvp_map_fights WHERE attacker_id=$1 AND defender_id=$2 ORDER BY created_at DESC LIMIT 1',[characterId,opponentId]);
   const waitSeconds=((last?.outcome==='draw'||war)?pvpRules.shortCooldownMinutes:pvpRules.cooldownMinutes)*60;
@@ -69,19 +69,29 @@ export async function fightOnMap(pool,accountId,characterId,{opponentId,operatio
   if(outcome==='win')for(let win=0;win<(battle.doubleWin?2:1);win++){await recordHunterProgress(c,{characterId,type:'pvp'});await addMedalProgress(c,characterId,'pvp_wins');}
   let zenkai=null,score=null;
   if(war&&outcome!=='draw'){
-   const winner=outcome==='win'?me:them,wins=battle.doubleWin?2:1;
-   ({rows:[score]}=await c.query('UPDATE guild_wars SET score_a=score_a+$2,score_b=score_b+$3 WHERE id=$1 RETURNING score_a,score_b',[war.id,winner.guild_id===war.guild_a?wins:0,winner.guild_id===war.guild_b?wins:0]));
+   const winner=outcome==='win'?me:them,wins=battle.doubleWin?2:1,boosts=[];
    // [43a] Pula włączonej formy zwycięzcy: szansa (punkty procentowe) i siła Zenkai Boost.
    const form=(await loadPlayerSnapshot(c,winner.id,revision.id)).formPool??{};
    const perLevel=(await loadCompetitiveRules(c,revision.id)).pvp.zenkaiBoostPerLevel;
    for(let i=0;i<wins;i++)if(random()<pvpRules.zenkaiChancePct+(form.zenkaiBoostChancePct??0)){
     const stat=zenkaiStats[randomInt(0,zenkaiStats.length)],gearPct=(await Promise.all(['main','pvp'].map(set=>rolledBonuses(c,winner.id,revision.id,set,['zenkaiBoostPct'])))).reduce((sum,b)=>sum+(b.zenkaiBoostPct??0),0),amount=Math.floor(winner.level*perLevel*(1+((await loadGuildBonuses(c,winner.id)).hq.zenkaiPct+gearPct+(form.zenkaiBoostPct??0))/100));
+    boosts.push({stat,amount});
+   }
+   // Wiersz wojny blokuje dopiero ten zapis (do COMMIT), więc walki jednej wojny liczą się równolegle. Wojna, która skończyła się w trakcie walki, nie dostaje punktu;
+   // warunek na ends_at pomija ją bez czekania na rozliczenie, które trzyma wiersz i wysyła pocztę do walczących (inaczej zakleszczenie).
+   ({rows:[score]}=await c.query("UPDATE guild_wars SET score_a=score_a+$2,score_b=score_b+$3 WHERE id=$1 AND status='active' AND ends_at>clock_timestamp() RETURNING score_a,score_b",[war.id,winner.guild_id===war.guild_a?wins:0,winner.guild_id===war.guild_b?wins:0]));
+   if(!score)war=null;
+   else for(const {stat,amount} of boosts){
     await c.query('INSERT INTO character_stats(character_id,stat_id,value) VALUES($1,$2,$3) ON CONFLICT(character_id,stat_id) DO UPDATE SET value=character_stats.value+$3',[winner.id,stat,amount]);
     if(zenkai)zenkai.second={stat,amount};else zenkai={characterId:winner.id,stat,amount};
    }
   }
-  // Remis nie zmienia punktów, ale komunikat o wojnie ma pokazać aktualny wynik.
-  if(war&&!score)({rows:[score]}=await c.query('SELECT score_a,score_b FROM guild_wars WHERE id=$1',[war.id]));
+  // Remis nie zmienia punktów, ale komunikat o wojnie ma pokazać aktualny wynik. INSERT z war_id i tak blokuje wiersz wojny (klucz obcy), więc ten sam
+  // warunek musi tu pominąć skończoną wojnę bez czekania na rozliczenie (inaczej zakleszczenie); trwającej rozliczenie nie ruszy do COMMIT (SKIP LOCKED).
+  if(war&&!score){
+   ({rows:[score]}=await c.query("SELECT score_a,score_b FROM guild_wars WHERE id=$1 AND status='active' AND ends_at>clock_timestamp() FOR KEY SHARE",[war.id]));
+   if(!score)war=null;
+  }
   await c.query('INSERT INTO pvp_map_fights(operation_id,battle_id,attacker_id,defender_id,outcome,war_id,zenkai) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb)',[operationId,battle.battleId,characterId,opponentId,outcome,war?.id??null,zenkai?JSON.stringify(zenkai):null]);
   // Raporty (klik odtwarza walkę): obrońca dostaje je zawsze, bo nic nie klikał; atakujący tylko po przegranej.
   const participants=await battleParticipants(c,{characterId,enemyCharacterId:opponentId});
