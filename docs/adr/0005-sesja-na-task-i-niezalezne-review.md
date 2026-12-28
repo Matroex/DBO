@@ -1,6 +1,6 @@
 # 0005. Osobna sesja na task, niezależny recenzent na review, orkiestrator nie implementuje
 
-Data: 2026-12-27. Status: przyjęte (decyzja użytkownika).
+Data: 2026-12-27. Status: zastąpione przez [0008](0008-agenci-openbota.md).
 
 ## Kontekst
 

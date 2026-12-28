@@ -1,40 +1,50 @@
-# Orkiestrator, sesje tasków i review
+# Orkiestracja: agenci OpenBota, implementacja i review
 
-Obowiązuje każdą zmianę w repozytorium. Dlaczego tak: [ADR 0005](../adr/0005-sesja-na-task-i-niezalezne-review.md). Tablica zadań: [issue-tracker.md](issue-tracker.md).
+Obowiązuje każdą zmianę w repozytorium. Dlaczego tak: [ADR 0008](../adr/0008-agenci-openbota.md). Tablica zadań: [issue-tracker.md](issue-tracker.md).
+
+Wszyscy pracują według [AGENTS.md](../../AGENTS.md) i pstack (skill `dbo-pstack` w OpenBocie). Każda zmiana plików w repozytorium idzie w osobnym `git worktree` poza wspólnym klonem, bo klon dzielą wszyscy agenci.
 
 ## Role
 
-- **Orkiestrator** (główna sesja) nie implementuje. Przyjmuje zadania, nadaje Task ID, tworzy podczaty, daje im pełną specyfikację, monitoruje je, koordynuje poprawki i akceptację, scala i uruchamia cykl nauki.
-- **Sesja tasku** implementuje dokładnie jeden task.
-- **Recenzent** (agent w tle orkiestratora) ocenia dokładnie jeden PR i nic w nim nie zmienia.
+| Agent | Robi | Nie robi |
+|---|---|---|
+| Orkiestrator | pilnuje tablicy, nadaje Task ID, przydziela zadanie z pełną specyfikacją (cel, kryterium ukończenia, playbook), zleca review i QA | kodu, review, merge |
+| Architekt | analizuje zadanie w kodzie i zapisuje w Todoist plan, ryzyko i pliki | kodu produkcyjnego, merge |
+| Workerzy (Frontend i UI, Baza i CI, Świat i aktywności, Walka i balans, Postać i ekwipunek, Karty) | implementują zadanie ze swojego działu | merge, zmian zasad gry spoza zadania |
+| QA przeglądarkowy | sprawdza w działającej grze zmiany, które w niej widać (skill `verify-dbo-engine`) | poprawek w kodzie |
+| Recenzent | ocenia jeden PR i scala go, gdy spełnia warunki (Merge) | poprawek, przeglądu własnej zmiany |
+| Skryba | pilnuje wpisu w `dziennik/` i komentarzy w Todoist | |
+| Strażnik harnessu | cotygodniowy przegląd harnessu (niżej) | merge, osłabiania bramek i testów, zmian zasad gry |
 
-## Sesja tasku
+## Zadanie implementacyjne
 
-- Podczat w aplikacji Claude (`start_session`), z czystym kontekstem i własnym worktree. `claude --bg` nie wchodzi w grę (auto mode blokuje je orkiestratorowi); `/fork` i subagent go nie zastępują.
-- Aplikacja pozwala go utworzyć tylko w turze rozpoczętej wiadomością użytkownika, nie po raporcie sesji ani innym zdarzeniu. Dlatego po jednym tasku naraz; następny po wiadomości użytkownika, a gdy tura jej nie ma, orkiestrator proponuje sesję (karta do kliknięcia).
-- Pracuje według [AGENTS.md](../../AGENTS.md) i PStack.
-- Nie pyta użytkownika: przyjmuje rozsądne założenia, trzyma się konwencji repozytorium i zapisuje decyzje w PR. Eskaluje do orkiestratora tylko wtedy, gdy zadania nie da się technicznie wykonać albo potrzebna jest krytyczna decyzja z zewnątrz.
-- Zakończonej sesji nie używa się do innego zadania.
+- Naraz jedno: Orkiestrator przydziela następne, gdy poprzedni PR jest scalony albo zadanie jest zablokowane.
+- Jeden task to jeden worker w nowym wątku, jedna gałąź i jeden PR. Poprawki wracają do tego samego wątku.
+- Playbook pstack według rodzaju zadania: `bug-fix` (najpierw test albo repro, które pada), `feature`, `perf-issue` (pomiar przed i po), `refactoring`.
+- Worker nie pyta użytkownika: przyjmuje rozsądne założenia, trzyma się konwencji repozytorium i zapisuje decyzje w PR. Eskaluje do Orkiestratora tylko wtedy, gdy zadania nie da się technicznie wykonać albo potrzebna jest krytyczna decyzja z zewnątrz.
 
-Orkiestrator śledzi dla każdego tasku: Task ID (`T-001`, `T-002`… — unikalne, nie wraca do puli), ID sesji, gałąź i status. Zapisuje je w komentarzu zadania w Todoist. W gałęzi, commicie i tytule PR jest numer użytkownika (`[15a]`), a Task ID tylko wtedy, gdy zadanie numeru nie ma.
+Orkiestrator zapisuje dla każdego tasku w komentarzu zadania w Todoist: Task ID (`T-001`, `T-002`… — unikalne, nie wraca do puli), agenta, gałąź i status. W gałęzi, commicie i tytule PR jest numer użytkownika (`[15a]`), a Task ID tylko wtedy, gdy zadanie numeru nie ma.
 
-Raport końcowy sesji: Task ID, ID sesji, status, opis implementacji, gałąź i PR, wyniki weryfikacji, otwarte problemy.
+Raport końcowy workera: Task ID, status, opis implementacji, gałąź i PR, wyniki weryfikacji (z playbookiem i tym, czego nie sprawdzono), otwarte problemy.
+
+Wpis w `dziennik/` i inne commity trafiają do gałęzi przed review: nowy commit unieważnia ocenę.
 
 ## Review
 
-- Agent w tle wewnątrz orkiestratora, nie osobny czat (osobne czaty są tylko dla tasków z Todoist). Do każdej rundy nowy, z czystym kontekstem (nie `/fork`): nie pisał tego kodu i nie oceniał go wcześniej.
+- Recenzent, każda runda w nowym wątku z czystym kontekstem. Nie pisał tego kodu.
+- Przy zmianie widocznej w grze dowód z QA przeglądarkowego jest w PR przed oceną.
 - Dostaje PR, kryteria akceptacji i zasady projektu. Nie dostaje rozumowania implementującego.
 - Zwraca ocenę 0–10, ustalenia z poziomem (critical, high, medium, low) i rekomendację.
 
 ## Merge
 
-Orkiestrator scala sam, tylko do `Enginev3` (nigdy do `main`, `master` ani `develop`), i tylko tak:
+Każdy PR, bez wyjątków, scala niezależny Recenzent (nie autor zmiany), tylko do `Enginev3` (nigdy do `main`, `master` ani `develop`). Żaden inny agent nie scala. Recenzent scala tylko tak:
 
 ```
 node engine-v3/tools/merge-gate.mjs <numer PR>
 ```
 
-Skrypt scala dokładnie sprawdzony commit i odmawia, gdy baza, `mergeStateStatus`, przebiegi CI albo ocena się nie zgadzają. Komentarz recenzenta musi więc mieć `Niezależna ocena: X/10` i SHA ocenionego head. Warunki, w tym te, których skrypt nie widzi:
+Skrypt odmawia, gdy baza, `mergeStateStatus`, przebiegi CI albo ocena się nie zgadzają. Komentarz Recenzenta musi więc mieć `Niezależna ocena: X/10` i SHA ocenionego head. PR jest gotowy do merge, gdy spełnia też warunki, których skrypt nie widzi:
 
 - ocena co najmniej 8/10 dotyczy obecnej zawartości PR,
 - obowiązkowe CI i testy są zakończone i zielone (`gh pr checks`),
@@ -44,8 +54,22 @@ Skrypt scala dokładnie sprawdzony commit i odmawia, gdy baza, `mergeStateStatus
 
 Ocena nie przebija niezaliczonej bramki.
 
-W przeciwnym razie nie ma merge: ustalenia wracają do tej samej sesji implementującej, po poprawkach ona weryfikuje je ponownie, a nowy recenzent robi review. Tak do akceptacji albo prawdziwej blokady. Jeden task to jedna sesja implementacji, a jeden PR to jeden proces review (wszystkie jego rundy).
+W przeciwnym razie ustalenia wracają do tego samego workera, po poprawkach weryfikuje je ponownie, a Recenzent robi nową rundę. Tak do akceptacji albo prawdziwej blokady.
+
+## Recenzja zmian harnessu
+
+Harness to zestaw reguł poprawności agentów: `AGENTS.md`, `CLAUDE.md`, `GLOSSARY.md`, `docs/adr/`, `docs/agents/`, bramki CI, lint, testy i skille weryfikacji. PR, który coś z tego zmienia, Recenzent sprawdza bardzo szczegółowo:
+
+- czyta cały diff linia po linii,
+- potwierdza, że żadna bramka ani test nie słabnie,
+- dla nowej bramki uruchamia ją na prawdziwym dawnym błędzie i widzi, że pada,
+- uruchamia `npm test` i `npm run test:db`, a gdy zmiana dotyczy gry w przeglądarce, także `verify-dbo-engine`,
+- próbuje zepsuć zmianę (pstack `interrogate`),
+- w komentarzu z oceną wypisuje, co sprawdził i z jakim wynikiem.
+
+Bez któregoś z tych punktów ocena to najwyżej 7, czyli PR nie przejdzie bramki.
 
 ## Cykl nauki
 
-Po każdym zaakceptowanym tasku orkiestrator robi jedną ocenę, co poprawić w harnessie. Lekcje znane przed merge trafiają do tego samego PR (AGENTS.md, „Harness rośnie z każdą zmianą”); nowy task dostaje tylko to, co wyszło po akceptacji.
+- Po każdym zaakceptowanym tasku Orkiestrator ocenia raz, co poprawić w harnessie. Lekcje znane przed merge trafiają do tego samego PR (AGENTS.md, „Harness rośnie z każdą zmianą”), późniejsze dostaje Strażnik harnessu.
+- Raz w tygodniu Strażnik harnessu przegląda PR-y, review i czerwone CI, szuka regresji i słabych testów i przycina zbędny tekst. Zmiany oddaje jako jeden PR do `Enginev3`.
