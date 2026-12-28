@@ -36,7 +36,7 @@ Technika „nie do uniknięcia” omija **wszystkie uniki**: z kroków 1, 3 i 4 
 1. Tylko PvP: „zręczność” to **szansa** losowana na start walki; jeśli wejdzie, co 5. przychodzący atak chybia (`src/domain/duel.ts:42`, `turn.ts:282`). Potem „anielski unik”: szansa na ochronę do końca następnej rundy (`turn.ts:283-284`).
 2. Blokada nieboskich ataków (Perfect SSB) (`turn.ts:286`, `:183`).
 3. **Unik z technik i form** (nie z szybkości): większy z uniku techniki i uniku formy (`turn.ts:287`). Seria losuje go osobno dla każdego ciosu; salwa Działa KI i pojedynczy cios raz (`:289-297`).
-4. **Unik z szybkości** (osobny rzut, już we wzorze trafienia, `src/domain/hit.ts`). Gdy atakujący ma co najmniej 1 000 000 szybkości, to 1% za każdy 1%, o który obrońca jest szybszy; poniżej tego progu 1% za każde 10 000 punktów przewagi; najwyżej 100% (`dodgeThreshold`, `speedPerDodgePct`, `src/domain/combat.ts`).
+4. **Unik z szybkości** (osobny rzut, już we wzorze trafienia, `src/domain/hit.ts`). Zależy od tego, o ile procent obrońca jest szybszy od atakującego: 100% → 50%, 200% → 75%, 300% → 80%, 400% → 85%, 500% i więcej → 90%, między progami liniowo (`speedDodgePct100`…`500`, `src/domain/combat.ts`, [46c]).
 
 Oba uniki są niezależne: 90% z formy i 50% z szybkości dają razem 95%.
 
