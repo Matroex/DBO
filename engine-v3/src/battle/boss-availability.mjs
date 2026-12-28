@@ -5,10 +5,13 @@ import {sumEquipment} from '../../dist/domain/equipment-bonuses.js';
 // odrodzenie 30 min po ostatnim zwycięstwie, skracane przez Rozwój Duchowy i „Czas odrodzenia bossa”.
 export const bossRespawnBaseMinutes=30;
 // Bonus „Dzienny limit walk z bossami” z założonego sprzętu PvM (Zagubiony Zwój wzmocnienia).
-export async function bossLimitBonus(c,characterId,revisionId){
- return Math.max(0,Math.trunc(Number(sumEquipment((await loadPlayerSnapshot(c,characterId,revisionId)).equipment,['bossDailyLimit']))||0));
+// `equipment`: sprzęt z migawki PvM już odczytanej w tej samej transakcji i rewizji; bez niego czytamy migawkę.
+export async function bossLimitBonus(c,characterId,revisionId,equipment=/** @type {any[]|undefined} */(undefined)){
+ equipment??=(await loadPlayerSnapshot(c,characterId,revisionId)).equipment;
+ return Math.max(0,Math.trunc(Number(sumEquipment(equipment,['bossDailyLimit']))||0));
 }
-export async function bossAvailability(c,{characterId,bossId,revisionId,now=Date.now()}){
+export async function bossAvailability(c,{characterId,bossId,revisionId,now=Date.now(),equipment=/** @type {any[]|undefined} */(undefined)}){
+ equipment??=(await loadPlayerSnapshot(c,characterId,revisionId)).equipment;
  const {rows:[r]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id='boss_daily'",[revisionId]);
  const rules=r?.data;
  if(!Number.isSafeInteger(rules?.maxWins)||rules.maxWins<1||typeof rules.timeZone!=='string')throw Error('Invalid boss rules');
@@ -20,11 +23,10 @@ export async function bossAvailability(c,{characterId,bossId,revisionId,now=Date
  if(last?.at&&!(hero?.boss_reset_at&&new Date(last.at)<=new Date(hero.boss_reset_at))){
   const base=Number.isFinite(rules.respawnMinutes)&&rules.respawnMinutes>=0?rules.respawnMinutes:bossRespawnBaseMinutes;
   const spirit=spiritRewardModifiers(await loadSpiritBonuses(c,characterId)).bossRespawnMinutes;
-  const p=await loadPlayerSnapshot(c,characterId,revisionId);
-  const minutes=Math.max(0,base-spirit-(Number(sumEquipment(p.equipment,['bossRespawnMinutes']))||0));
+  const minutes=Math.max(0,base-spirit-(Number(sumEquipment(equipment,['bossRespawnMinutes']))||0));
   const at=new Date(last.at).getTime()+minutes*60000;
   if(at>now)respawnAt=at;
  }
- const maxWins=rules.maxWins+await bossLimitBonus(c,characterId,revisionId);
+ const maxWins=rules.maxWins+await bossLimitBonus(c,characterId,revisionId,equipment);
  return {maxWins,remaining:Math.max(0,maxWins-used),respawnAt};
 }
