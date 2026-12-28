@@ -42,7 +42,7 @@ const patches=[
  ['turn.js','roll(stunChance(e.stun.chancePct, d.stunResistancePct))','roll(stunChance(curve(e.stun.chancePct), d.stunResistancePct))'],
  ['turn.js','roll(stunChance(stun, d.stunResistancePct))','roll(stunChance(curve(stun), d.stunResistancePct))'],
  ['world-attacks.js','stunChance(h.stunPct, e.stunResistancePct)','stunChance(curve(h.stunPct), e.stunResistancePct)'],
- ['turn.js','Math.max(shot ? fx?.pierce?.pct ?? 0 : 0, mine?.pierce?.pct ?? 0)','curve(Math.max(shot ? fx?.pierce?.pct ?? 0 : 0, mine?.pierce?.pct ?? 0))'],
+ ['turn.js','(1 - pierce / 100)','(1 - curve(pierce) / 100)'],
  ['duel.js','f.hp * (1 - foe.enemyCurrentHpPct / 100)','f.hp * (1 - curve(foe.enemyCurrentHpPct) / 100)'],
  ['duel.js','1 - foe.enemyDefensePct / 100','1 - curve(foe.enemyDefensePct) / 100'],
  ['world-attacks.js','Math.max(own?.pierce?.pct ?? 0, mine?.pierce?.pct ?? 0)','curve(Math.max(own?.pierce?.pct ?? 0, mine?.pierce?.pct ?? 0))']

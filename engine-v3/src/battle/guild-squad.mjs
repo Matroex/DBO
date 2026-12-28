@@ -39,7 +39,7 @@ export async function squadParticipants(c,{attackerIds,defenderIds=null,npcValue
   return {player:buildDuelParticipant(attackers.snapshot,defenders.snapshot,await movesOf(c,attackers,revisionId,mode),{mode}),enemy:buildDuelParticipant(defenders.snapshot,attackers.snapshot,await movesOf(c,defenders,revisionId,mode),{mode}),attackerSize:attackers.size,defenderSize:defenders.size,attackerHp:attackers.snapshot.maxHp,defenderHp:defenders.snapshot.maxHp};
  }
  const npc=npcSnapshot(npcValue,npcBase);
- return {player:buildDuelParticipant(attackers.snapshot,npc,await movesOf(c,attackers,revisionId,mode),{mode}),enemy:buildDuelParticipant(npc,attackers.snapshot,[],{mode:'pvm'}),attackerSize:attackers.size,defenderSize:0,attackerHp:attackers.snapshot.maxHp,defenderHp:npc.maxHp};
+ return {player:buildDuelParticipant(attackers.snapshot,npc,await movesOf(c,attackers,revisionId,mode),{mode,stacked:false}),enemy:buildDuelParticipant(npc,attackers.snapshot,[],{mode:'pvm'}),attackerSize:attackers.size,defenderSize:0,attackerHp:attackers.snapshot.maxHp,defenderHp:npc.maxHp};
 }
 // Obrażenia zadane przez każdą ze stron (uderzenia, techniki i krwawienie), do rozstrzygania remisu.
 export function damageBySide(result){

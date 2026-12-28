@@ -270,7 +270,9 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  let attack=(shot?techniqueAttack(attackRules(t,shot.id,shot.kiAttackFactor),shot.baseDamage,mode==='pvp'?a.techniquePvp:a.techniquePvm,net(a.kiStat,'ki',a,d),a.techniqueValuePct,a.techniqueDamagePct)*gathered:net(a.attack,'attack',a,d))*(1+(buffActive?(a.buffPct??0):0)/100)*(1+ramp/100)*(1-weakened/100)*(1+((shot?mine?.damageBoost?.techniquePct:mine?.damageBoost?.attackPct)??0)/100);
  for(const e of [shot&&fx?.execute,mine?.execute])if(e&&d.hp<(d.maxHp??d.hp)*e.belowHpPct/100)attack*=1+e.bonusPct/100;
  if(shot)attack*=(1+(fx?.boost?.pct??0)/100)*(1+(shot.divine?mine?.divineTechPct?.pct??0:0)/100);
- const pierce=Math.max(shot?fx?.pierce?.pct??0:0,mine?.pierce?.pct??0);
+ const shotPierce=shot?fx?.pierce?.pct??0:0,formPierce=mine?.pierce?.pct??0;
+ // [46b] PvP: przebicie techniki i formy mnoży się jak inne źródła; poza PvP liczy się wyższe.
+ const pierce=a.normal.stacked?shotPierce+(100-shotPierce)*formPierce/100:Math.max(shotPierce,formPierce);
  const volley=shot?.id==='dzialo_ki';
  let factors=strikeFactors(shot?shot.shots:mine?.series?.shots,shot?fx?.seriesBonus?.pct:mine?.seriesBonus?.pct,volley);
  // [42a] Seria zwykłych ataków: każdy cios pełny (inaczej niż seria technik).

@@ -69,7 +69,8 @@ test('jewelry survives settlement, claim, scaling, use and endless upgrading',as
  assert.equal((await loadPlayerSnapshot(pool,id,revisionId)).bonuses.bleedChance,0);
  await equip(await add('pvp-saiyan-500-zbroja',312),'zbroja');
  const armored=await loadPlayerSnapshot(pool,id,revisionId,{mode:'pvp'});
- assert.equal(buildDuelParticipant(p,armored,[]).fighter.normal.incomingRacePct,15);
+ // [46b] 10% i 5% z dwóch przedmiotów mnożą się: 1−0,9×0,95.
+ assert.equal(buildDuelParticipant(p,armored,[]).fighter.normal.incomingRacePct,14.5);
  const keys=['pvp-500-naszyjnik','pvp-saiyan-500-opaska'];
  await query("INSERT INTO wallets(character_id,currency_id,balance) VALUES($1,'gold',1000000) ON CONFLICT(character_id,currency_id) DO UPDATE SET balance=1000000");
  await query("INSERT INTO character_skills(character_id,skill_id,level) VALUES($1,'kowalstwo',1)");
