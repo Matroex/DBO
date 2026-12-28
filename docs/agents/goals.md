@@ -17,7 +17,7 @@ Miernik sukcesu: właściciel akceptuje funkcje.
 
 | Część | Sukces to | Jak zmierzyć |
 |---|---|---|
-| Walka i balans | walka PvP trwa co najmniej 5 rund, mało zabójstw jednym ciosem i remisów, żaden build nie wygrywa prawie zawsze (progi ?) | `engine-v3/tools/balance-sim.mjs`, `balance-bonuses.mjs`; cele pochodzą z [46], którego zmiany cofnięto |
+| Walka i balans | walki PvP spełniają uzgodnione warunki (wyżej) | `engine-v3/tools/balance-sim.mjs`, `balance-bonuses.mjs`; cele pochodzą z [46], którego zmiany cofnięto |
 | Postać i ekwipunek, ekonomia | żaden przedmiot ani złoto nie duplikują się i nie znikają | skill `verify-dbo-races` (tylko wypisane scenariusze); na żywej grze: brak |
 | Świat i aktywności | krok i akcje odpowiadają szybko pod obciążeniem (próg ?) | budżet zapytań kroku ([ADR 0003](../adr/0003-bramka-kroku-po-blokadzie-postaci.md)); czas odpowiedzi: brak |
 | Karty | gracze kończą rozpoczęte partie (próg ?) | brak |
