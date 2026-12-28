@@ -86,8 +86,12 @@ export async function fightOnMap(pool,accountId,characterId,{opponentId,operatio
     if(zenkai)zenkai.second={stat,amount};else zenkai={characterId:winner.id,stat,amount};
    }
   }
-  // Remis nie zmienia punktów, ale komunikat o wojnie ma pokazać aktualny wynik.
-  if(war&&!score)({rows:[score]}=await c.query('SELECT score_a,score_b FROM guild_wars WHERE id=$1',[war.id]));
+  // Remis nie zmienia punktów, ale komunikat o wojnie ma pokazać aktualny wynik. INSERT z war_id i tak blokuje wiersz wojny (klucz obcy), więc ten sam
+  // warunek musi tu pominąć skończoną wojnę bez czekania na rozliczenie (inaczej zakleszczenie); trwającej rozliczenie nie ruszy do COMMIT (SKIP LOCKED).
+  if(war&&!score){
+   ({rows:[score]}=await c.query("SELECT score_a,score_b FROM guild_wars WHERE id=$1 AND status='active' AND ends_at>clock_timestamp() FOR KEY SHARE",[war.id]));
+   if(!score)war=null;
+  }
   await c.query('INSERT INTO pvp_map_fights(operation_id,battle_id,attacker_id,defender_id,outcome,war_id,zenkai) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb)',[operationId,battle.battleId,characterId,opponentId,outcome,war?.id??null,zenkai?JSON.stringify(zenkai):null]);
   // Raporty (klik odtwarza walkę): obrońca dostaje je zawsze, bo nic nie klikał; atakujący tylko po przegranej.
   const participants=await battleParticipants(c,{characterId,enemyCharacterId:opponentId});
