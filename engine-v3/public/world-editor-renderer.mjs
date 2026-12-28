@@ -2,7 +2,7 @@
    Format terrain.version=1 oraz identyfikatory 0–9 pozostają kompatybilne. */
 import {realmFloors,realmGroups} from './world-realm.mjs';
 (()=>{'use strict';
- const TILE=32,ATLAS_TILE=64,MAX=100,COLS=8,VARIANTS=4;
+ const TILE=32,ATLAS_TILE=64,MAX_X=200,MAX_Y=100,COLS=8,VARIANTS=4;
  const data=[
  ['grass','Trawa',0,'grass','#5c792b'],['grass_lush','Bujna trawa',0,'grass','#3d692f'],['path','Droga',0,'path','#9a7141'],['sand','Piasek',0,'sand','#d0ae6f'],['stone','Kamienna posadzka',0,'floor','#7b8484'],['water','Woda',1,'water','#2095b0'],['forest','Gęsty las',1,'forest','#2a5223'],['rock','Skały',1,'rock','#5b635e'],['wall','Mur',1,'wall','#6a6f78'],['dirt','Ziemia',0,'path','#745437'],
  ['meadow','Jasna łąka',0,'grass','#778f3e'],['moss','Mech',0,'grass','#375634'],['dust','Sucha ścieżka',0,'path','#af8151'],['beach','Jasny piasek',0,'sand','#cfbe97'],['shallows','Turkusowa woda',1,'water','#30b3b4'],['deep_water','Głęboka woda',1,'water','#174f7d'],['forest_light','Jasny las',1,'forest','#3d6125'],['forest_dark','Ciemny las',1,'forest','#1f412f'],['canyon','Skały kanionu',1,'rock','#987051'],['cliff','Szary klif',1,'rock','#707689'],['snow','Śnieg',0,'ground','#e2e5e0'],['ice','Lód',0,'floor','#81c0cf'],['courtyard','Bruk placu',0,'floor','#9d8e77'],['red_wall','Ceglany mur',1,'wall','#9d5844'],['wood','Drewniana podłoga / most',0,'floor','#6f563b'],['city','Ciemna posadzka',0,'floor','#5b636d'],['mud','Błoto',0,'path','#53403a'],['dry_grass','Sucha trawa',0,'grass','#7f6b41'],['lava','Lawa',1,'lava','#953520'],['volcanic','Skała wulkaniczna',1,'rock','#40333c'],['temple','Płyty świątyni',0,'floor','#c9c0a3'],['metal','Metalowa podłoga',0,'floor','#517880'],
@@ -1640,7 +1640,7 @@ import {realmFloors,realmGroups} from './world-realm.mjs';
  }
 
  const getTile=(map,x,y)=>!map?.terrain||x<0||y<0||x>=map.sizeX||y>=map.sizeY?-1:map.terrain.tiles[y*map.sizeX+x]??0;
- function valid(map){const t=map?.terrain;return !!t&&t.version===1&&Number.isInteger(map.sizeX)&&Number.isInteger(map.sizeY)&&map.sizeX>=10&&map.sizeY>=10&&map.sizeX<=MAX&&map.sizeY<=MAX&&(!t.terrace||([t.terrace.x,t.terrace.y,t.terrace.r].every(Number.isFinite)&&t.terrace.r>0&&t.terrace.r<=3200))&&Array.isArray(t.tiles)&&t.tiles.length===map.sizeX*map.sizeY&&(!t.heights||(Array.isArray(t.heights)&&t.heights.length===t.tiles.length&&t.heights.every(v=>Number.isInteger(v)&&v>=0&&v<=4)))&&t.tiles.every(v=>Number.isInteger(v)&&v>=0&&v<palette.length)}
+ function valid(map){const t=map?.terrain;return !!t&&t.version===1&&Number.isInteger(map.sizeX)&&Number.isInteger(map.sizeY)&&map.sizeX>=10&&map.sizeY>=10&&map.sizeX<=MAX_X&&map.sizeY<=MAX_Y&&(!t.terrace||([t.terrace.x,t.terrace.y,t.terrace.r].every(Number.isFinite)&&t.terrace.r>0&&t.terrace.r<=3200))&&Array.isArray(t.tiles)&&t.tiles.length===map.sizeX*map.sizeY&&(!t.heights||(Array.isArray(t.heights)&&t.heights.length===t.tiles.length&&t.heights.every(v=>Number.isInteger(v)&&v>=0&&v<=4)))&&t.tiles.every(v=>Number.isInteger(v)&&v>=0&&v<palette.length)}
  function create(width,height,base=0){return {version:1,tiles:Array(width*height).fill(base),visual:settings(null)}}
  function variant(x,y,id){return ((Math.imul(x+31,73856093)^Math.imul(y+73,19349663)^Math.imul(id+1,83492791))>>>0)%VARIANTS}
  // Rows 24–35 are panoramic skies used by existing maps.

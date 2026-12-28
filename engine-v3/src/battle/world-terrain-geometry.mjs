@@ -5,7 +5,7 @@ export const BLOCKED_TERRAIN_IDS=Object.freeze([5,6,7,8,14,15,16,17,18,19,23,28,
 const blocked=new Set(BLOCKED_TERRAIN_IDS);
 export function validateCreatorTerrain(map){
  const t=map?.terrain;
- if(!t||t.version!==1||!Number.isInteger(map.sizeX)||!Number.isInteger(map.sizeY)||map.sizeX<10||map.sizeY<10||map.sizeX>100||map.sizeY>100||!Array.isArray(t.tiles)||t.tiles.length!==map.sizeX*map.sizeY||!t.tiles.every(v=>Number.isInteger(v)&&v>=0&&v<TERRAIN_PALETTE_SIZE))throw Error('invalid_creator_terrain');
+ if(!t||t.version!==1||!Number.isInteger(map.sizeX)||!Number.isInteger(map.sizeY)||map.sizeX<10||map.sizeY<10||map.sizeX>200||map.sizeY>100||!Array.isArray(t.tiles)||t.tiles.length!==map.sizeX*map.sizeY||!t.tiles.every(v=>Number.isInteger(v)&&v>=0&&v<TERRAIN_PALETTE_SIZE))throw Error('invalid_creator_terrain');
  if(t.terrace&&(![t.terrace.x,t.terrace.y,t.terrace.r].every(Number.isFinite)||t.terrace.r<=0||t.terrace.r>3200))throw Error('invalid_creator_terrain');
  if(t.heights&&(!Array.isArray(t.heights)||t.heights.length!==t.tiles.length||!t.heights.every(v=>Number.isInteger(v)&&v>=0&&v<=4)))throw Error('invalid_creator_terrain');
  return t;
