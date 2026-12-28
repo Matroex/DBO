@@ -14,7 +14,8 @@ const node=(args,env)=>spawnSync(process.execPath,args,{cwd:root,env,stdio:'inhe
 // A killed run (tool timeout, closed terminal) never reaches its finally: remove what such runs left behind.
 for(const left of abandoned(docker('ps','-a','--filter','label='+label,'--format','{{.ID}} {{.Label "'+label+'"}}').split('\n'))){
  // Another run may be removing it at the same moment.
- try{docker('rm','-f','-v',left);console.log('Removed an abandoned test database '+left);}catch{}
+ try{docker('rm','-f','-v',left);console.log('Removed an abandoned test database '+left);}
+ catch(error){console.log('Not removed (another run may be removing it): '+left+' '+error.message.split('\n')[0]);}
 }
 
 // Port 0 lets Docker pick a free one, so parallel worktrees do not collide.
