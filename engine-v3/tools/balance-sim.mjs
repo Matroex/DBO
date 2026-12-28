@@ -34,7 +34,6 @@ const definitions={combat_rules:byKind('combat_rules'),item:byKind('item'),techn
 
 // Każde miejsce: [plik, fragment w dist, zamiennik]. Fragment musi wystąpić dokładnie raz, inaczej gra się zmieniła.
 const patches=[
- ['combat.js','Math.min(100, low >= r.dodgeThreshold ? 100 * diff / low : diff / r.speedPerDodgePct)','curve(low >= r.dodgeThreshold ? 100 * diff / low : diff / r.speedPerDodgePct)'],
  ['combat.js','Math.min(100, nonnegative(penetrationPct)) / 100','curve(nonnegative(penetrationPct)) / 100'],
  ['hit.js','positive(i.incomingRacePct) / 100','curve(positive(i.incomingRacePct)) / 100'],
  ['hit.js','positive(i.techniqueReductionPct) : 0) / 100','curve(positive(i.techniqueReductionPct)) : 0) / 100'],
@@ -43,7 +42,7 @@ const patches=[
  ['turn.js','roll(stunChance(e.stun.chancePct, d.stunResistancePct))','roll(stunChance(curve(e.stun.chancePct), d.stunResistancePct))'],
  ['turn.js','roll(stunChance(stun, d.stunResistancePct))','roll(stunChance(curve(stun), d.stunResistancePct))'],
  ['world-attacks.js','stunChance(h.stunPct, e.stunResistancePct)','stunChance(curve(h.stunPct), e.stunResistancePct)'],
- ['turn.js','Math.max(shot ? fx?.pierce?.pct ?? 0 : 0, mine?.pierce?.pct ?? 0)','curve(Math.max(shot ? fx?.pierce?.pct ?? 0 : 0, mine?.pierce?.pct ?? 0))'],
+ ['turn.js','(1 - pierce / 100)','(1 - curve(pierce) / 100)'],
  ['duel.js','f.hp * (1 - foe.enemyCurrentHpPct / 100)','f.hp * (1 - curve(foe.enemyCurrentHpPct) / 100)'],
  ['duel.js','1 - foe.enemyDefensePct / 100','1 - curve(foe.enemyDefensePct) / 100'],
  ['world-attacks.js','Math.max(own?.pierce?.pct ?? 0, mine?.pierce?.pct ?? 0)','curve(Math.max(own?.pierce?.pct ?? 0, mine?.pierce?.pct ?? 0))']

@@ -69,7 +69,8 @@ async function resolveEquipment(c,state,revisionId,scaling,signRules,loadout){
  return sets.concat(Object.keys(series).length?[{resolved:series,sign:{},title:true}]:[]).concat(Object.keys(medals).length?[{resolved:medals,sign:{},title:true}]:[]).concat(titles.map(t=>({resolved:{...t.base},sign:{},title:true}))).concat(worn.flatMap(i=>{
   const d=definitions.get(i.definition_id);if(!d||!Array.isArray(d.qualityIds))throw Error('Missing equipped item definition');
   // Kula Energii KI nie ma statystyk przedmiotu i nie skaluje się jakością: daje swój atrybut i bonusy energii z koła (w PvM i PvP).
-  if(d.slot==='energia')return [{resolved:wheelBonuses(i.attributes?.wheel),sign:{},orb:orbAttributes[i.definition_id]}];
+  // [46b] Każda włożona energia to osobna mapa, bo w PvP jej redukcje liczą się osobno.
+  if(d.slot==='energia')return [{resolved:{},sign:{},orb:orbAttributes[i.definition_id]},...Object.values(i.attributes?.wheel??{}).map(energy=>({resolved:wheelBonuses({energy}),sign:{}}))];
   if(!d.qualityIds.includes(i.quality_id))throw Error('Invalid equipped item quality');
   if(!fitsEquipmentSet(i.definition_id,d,loadout))return [];
   const q=qualityRecipeTier(i.quality_id);

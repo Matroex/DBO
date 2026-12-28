@@ -22,8 +22,8 @@ test('symulator woła prawdziwe walki, a to samo ziarno daje ten sam wynik',asyn
  const a=await loadFighter('wszystko','saiyan',500),b=await loadFighter('atak','majin',500);
  const fight=()=>duel(engines.today,duelPair(a,b),7);
  assert.deepEqual(fight(),fight());
- // Dziś suma redukcji statystyk przekracza 100%, więc przeciwnik walczy bez ataku.
- assert.ok(duelPair(a,b).player.enemyStatsReductionPct>=100);
+ // [46b] W PvP redukcje się nie sumują, więc przeciwnikowi zawsze coś zostaje.
+ assert.ok(duelPair(a,b).player.enemyStatsReductionPct>0&&duelPair(a,b).player.enemyStatsReductionPct<100);
  const after=duelPair(a,b,{after:true});
  assert.ok(after.player.enemyStatsReductionPct<100);
  assert.equal(duelPair(a,b,{tune:{hp:3}}).player.fighter.hp,3*duelPair(a,b).player.fighter.hp);
