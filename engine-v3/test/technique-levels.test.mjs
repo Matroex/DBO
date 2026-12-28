@@ -73,7 +73,7 @@ test('na mapie „jeden cel” i współczynnik KI z definicji',()=>{
  const results=definition=>{
   const hero={ki:100,nextWaveAt:0,waveEnabled:true,techniqueId:'t1',waveDefinition:definition,attack:1,techniquePvm:0,techniqueKi:1000,techniqueValuePct:0,techniqueDamagePct:0,stunPct:0,bleedPct:0,bossDamagePct:0};
   const input={attack:0,armor:0,attackerSpeed:0,defenderSpeed:0,technique:true,penetrationPct:0,criticalChancePct:0,criticalBonusPct:0,criticalReductionPct:0,averageDamagePct:0,outgoingRacePct:0,incomingRacePct:0,techniqueReductionPct:0,intelligenceReduction:0,guardReduction:0};
-  return heroWorldAttack({normalCritPct:120,techniqueCritPct:200,dodgeThreshold:1e6,speedPerDodgePct:1e4,techniqueArmorPct:20,minimumDamagePct:10,armorDivisor:2},
+  return heroWorldAttack({normalCritPct:120,techniqueCritPct:200,techniqueArmorPct:20,minimumDamagePct:10,armorDivisor:2},
    {kiAttackFactor:0.01,intelligenceReductionFactor:0,maxIntelligenceReduction:0,cooldownRounds:13},hero,[enemy(),enemy()],1,()=>({...input}),()=>0.5,{boss:false,storySoldier:true,guardian:false}).results;
  };
  assert.equal(results({cost:1,baseDamage:100,singleTarget:false}).length,2);
