@@ -1,6 +1,7 @@
 // Indeks Bazy wiedzy z jednej rewizji treści i źródeł zapisanych w kodzie. Bez bazy i bez szans liczbowych w wyniku:
 // gracz dostaje tylko słowa, a rzeczy ukryte w kreatorze w ogóle tu nie trafiają.
 import {pvpDrops} from '../../dist/domain/pvp-sources.js';
+import {upgradeRulesV1} from '../../dist/domain/upgrade-rules-v1.js';
 import {worldTableKeys} from '../../dist/domain/world-loot.js';
 import {itemCategories} from '../client/item-categories.mjs';
 import {defaultFishingRules,shellId,bonesId,rodId} from './fishing-rules.mjs';
@@ -199,6 +200,17 @@ export function buildKnowledge(definitions,{enemyInfo=()=>({})}={}){
  for(const [id,r] of Object.entries(of('recipe').find(d=>d.id==='smith-crafting')?.data??{}))for(const output of r.outputs??[])
   source(output,{key:'recipe:'+id,path:[{label:'Kowalstwo: '+r.name}],needs:(r.materials??[]).map(m=>({id:m.id,count:m.count})),
    conditions:[...(r.gold?[amount(r.gold)+' '+currencies[r.currency??'gold']]:[]),...(r.minSmithLevel>1?['Poziom kowalstwa '+r.minSmithLevel]:[]),'Wytworzenie może się nie udać']});
+
+ // Przekucie u kowala: cel na +10 jak w quoteUpgrade (ustawienia z kreatora mają pierwszeństwo).
+ const upgrades=of('recipe').find(d=>d.id==='equipment-upgrades')?.data??{},reforged=new Set();
+ for(const [race,recipes] of Object.entries(upgradeRulesV1.recipes))for(const [from,fallback] of Object.entries(recipes)){
+  const own=upgrades.upgradeRecipes?.[race+':'+from+':10'],evolution=upgrades.evolutions?.[race+':'+from];
+  const to=own&&Object.hasOwn(own,'target')?own.target:evolution&&Object.hasOwn(evolution,'target')?evolution.target:fallback;
+  const pair=canon(from)+'>'+to;
+  if(!to||reforged.has(pair)||!items.has(canon(from)))continue;
+  reforged.add(pair);
+  source(to,{key:'reforge',path:[{label:'Kowal: przekucie na +10'}],needs:[{id:from,count:1}]});
+ }
 
  // Zadania, łowcy głów i aktywności dzienne.
  for(const {id,data:q} of of('quest')){
