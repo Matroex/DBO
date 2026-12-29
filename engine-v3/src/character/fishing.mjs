@@ -8,6 +8,7 @@ import {grantItem,defaultBagCapacity,restackBag} from '../inventory/repository.m
 import {changeWallet} from '../economy/wallet.mjs';
 import {lockWorldGameplay} from '../battle/world-gameplay-lock.mjs';
 import {travelling} from './travel.mjs';
+import {addRebirthCounter} from './rebirth-counters.mjs';
 
 const random=()=>randomInt(0,1000000000)/1000000000;
 async function revisionId(c){return (await c.query("SELECT id FROM content_revisions WHERE status='published'")).rows[0].id;}
@@ -33,6 +34,7 @@ async function rods(c,characterId){
 }
 async function give(c,characterId,revision,items){
  for(const [definitionId,quantity] of Object.entries(items))await add(c,characterId,revision,definitionId,quantity);
+ await addRebirthCounter(c,characterId,'miniBalls',items['miniaturowe-smocze-kule']);
 }
 const bump=(map,key,amount=1)=>{if(key)map[key]=(map[key]??0)+amount;return map;};
 
@@ -43,6 +45,7 @@ export async function settleFishing(c,characterId,rules,rng=random){
  const {state,caught}=rollAttempts(session.setup,session.state,session.minutes,rng);
  if(state.processed===session.state.processed)return session;
  await c.query('UPDATE fishing_sessions SET state=$2::jsonb WHERE character_id=$1',[characterId,JSON.stringify(state)]);
+ await addRebirthCounter(c,characterId,'fish',caught);
  const level=session.setup.rodLevel;
  if(caught&&level<rodMaxLevel)await c.query("UPDATE inventory_items SET attributes=attributes||jsonb_build_object('fishPoints',LEAST($3::int,COALESCE((attributes->>'fishPoints')::int,0)+$4::int)) WHERE id=$2 AND character_id=$1 AND upgrade_level=$5",[characterId,session.rod_id,rules.upgradePoints[level],caught,level]);
  return {...session,state};
@@ -188,6 +191,7 @@ export class FishingService{
     try{await add(c,characterId,revision,definitionId,quantity);got[definitionId]=quantity;await c.query('RELEASE SAVEPOINT fishing_loot');}
     catch(e){if(e.message!=='Inventory full')throw e;await c.query('ROLLBACK TO SAVEPOINT fishing_loot');left[definitionId]=quantity;}
    }
+   await addRebirthCounter(c,characterId,'miniBalls',got['miniaturowe-smocze-kule']);
    if(Object.keys(left).length)await c.query('UPDATE fishing_sessions SET state=$2::jsonb WHERE character_id=$1',[characterId,JSON.stringify({...session.state,baits:[],loot:left})]);
    else await c.query('DELETE FROM fishing_sessions WHERE character_id=$1',[characterId]);
    return this.view(c,characterId,{claimed:got,waiting:left});

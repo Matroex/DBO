@@ -23,7 +23,7 @@ export function waveDefinitionFor(wave,p){
 }
 // Apply authoritative character state without resetting damage, cooldowns or consumed KI.
 export async function refreshWorldPlayer(c,state,row){
- const {snapshot:p,techniques}=await loadPlayerState(c,row.character_id,row.revision_id);
+ const {snapshot:p,techniques}=await loadPlayerState(c,row.character_id,row.revision_id,{pve:true});
  const gear=(...keys)=>sumEquipment(p.equipment,keys);
  const h=state.hero;
  const definitions=await revisionDefinitions(c,row.revision_id,'technique',techniques.map(t=>t.technique_id));
@@ -33,7 +33,7 @@ export async function refreshWorldPlayer(c,state,row){
  Object.assign(h,{maxHp:p.maxHp,maxKi:p.maxKi,speed:p.attributes.speed,strength:p.attributes.strength,attack:p.attack.min,attackMax:p.attack.max,
   attackSpeedPct:characterBonus([p.stats],p.equipment,['attackSpeedPct','attackSpeed'])+p.questBonuses.attackSpeedPct,techniqueKi:p.attributes.ki,techniqueIntelligence:p.attributes.intelligence,
   ...resolveTechniqueBonuses(p),
-  stunPct:p.bonuses.stunChance,bleedPct:p.bonuses.bleedChance,bossDamagePct:gear('bossDamageBonusPct','bossDamagePct')});
+  stunPct:p.bonuses.stunChance,bleedPct:p.bonuses.bleedChance,bossDamagePct:gear('bossDamageBonusPct','bossDamagePct')+Number(p.rebirth?.worldBosses??0)});
  applyPassive(h,p.transformation);
  h.hp=Math.max(0,Math.min(h.hp,h.maxHp));h.ki=Math.max(0,Math.min(h.ki,h.maxKi));
  const regenRules=await revisionContent(c,row.revision_id,'regen-rules',async()=>validateRegenRules((await revisionDefinitions(c,row.revision_id,'combat_rules',['world_regeneration'])).get('world_regeneration')??legacyRegenRules));

@@ -7,6 +7,7 @@ import {loadWorldSettings} from './world-settings.mjs';
 import {restoreVitals,saveVitals} from '../character/current-vitals.mjs';
 import {currentVitalsNow} from '../character/vitals-regen.mjs';
 import {addMedalProgress} from '../character/medals.mjs';
+import {addRebirthCounter} from '../character/rebirth-counters.mjs';
 import {isParticleDrop,particleIdOf,addParticles} from '../character/particles.mjs';
 import {advanceLootQuests} from '../content/quest-service.mjs';
 import {grantItem,defaultBagCapacity} from '../inventory/repository.mjs';
@@ -227,6 +228,7 @@ export async function claimGroupBossReward(pool,{characterId,accountId,bossId,cy
    taken.push(entry);
   }
   await addMedalProgress(c,characterId,'loot_items',taken.reduce((n,i)=>n+i.quantity,0));
+  await addRebirthCounter(c,characterId,'miniBalls',taken.filter(i=>i.definitionId==='miniaturowe-smocze-kule').reduce((n,i)=>n+i.quantity,0));
   await advanceLootQuests(c,characterId,taken.map(i=>i.definitionId));
  });
 }

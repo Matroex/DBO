@@ -12,12 +12,16 @@ import {loadPlayerSnapshot} from '../battle/player-snapshot.mjs';
 import {resolveTechniqueBonuses} from '../battle/technique-bonuses.mjs';
 import {validateTechniqueRules,attackRules,techniqueAttack} from '../../dist/domain/techniques.js';
 
+import {activeRebirthRules} from '../content/rebirth-rules.mjs';
+
 export {legacyTechniqueUpgrades};
 export function techniqueUpgradeQuote(technique,hero){
  const step=techniqueUpgradeSteps(technique).find(s=>s.to===technique.level+1);
  if(!step)return null;
- const reason=typeof step.level!=='number'?'rebirth_required':hero.level<step.level?'required_level':!meetsTechniqueKi(hero.ki,step.kiStat)?'required_ki':!meetsTechniqueKi(hero.divineKi??0,step.divineKi??0)?'required_divine_ki':BigInt(hero.gold)<BigInt(step.gold)?'insufficient_gold':Object.entries(step.particles??{}).some(([id,n])=>BigInt(hero.particles?.[id]??0)<BigInt(n))?'insufficient_particles':null;
- return {...step,available:reason===null,reason};
+ // Z włączonym odrodzeniem progi literowe (G200, B50) stają się zwykłym poziomem z ustawień.
+ const level=typeof step.level==='number'?step.level:hero.rebirthLevels?.[step.to];
+ const reason=level===undefined?'rebirth_required':hero.level<level?'required_level':!meetsTechniqueKi(hero.ki,step.kiStat)?'required_ki':!meetsTechniqueKi(hero.divineKi??0,step.divineKi??0)?'required_divine_ki':BigInt(hero.gold)<BigInt(step.gold)?'insufficient_gold':Object.entries(step.particles??{}).some(([id,n])=>BigInt(hero.particles?.[id]??0)<BigInt(n))?'insufficient_particles':null;
+ return {...step,level:level??step.level,available:reason===null,reason};
 }
 // [43a] Pula formy w widoku: poziom, cena następnego poziomu i powód, dla którego nie można kupić.
 export function formPoolView(pool,technique,levels,particles){
@@ -42,6 +46,8 @@ export async function techniqueUpgradeService(pool,accountId,characterId,/** @ty
   const {rows:[gold]}=await c.query("SELECT balance FROM wallets WHERE character_id=$1 AND currency_id='gold'",[characterId]);
   const {rows:owns}=await c.query('SELECT particle_id,amount::text AS amount FROM character_particles WHERE character_id=$1'+(input?' FOR UPDATE':''),[characterId]);
   const state={level:hero.level,ki:kiStats.ki??0,divineKi:kiStats.divineKi??0,gold:gold?.balance??0,particles:Object.fromEntries(owns.map(r=>[r.particle_id,r.amount]))};
+  const rebirth=activeRebirthRules((await revisionDefinitions(c,revision.id,'combat_rules',['rebirth'])).get('rebirth'));
+  if(rebirth)state.rebirthLevels={4:rebirth.techniqueLevel4,5:rebirth.techniqueLevel5};
   let owned=await loadOwnedTechniques(c,characterId,revision.id,{all:true});
   const formRules=(await revisionDefinitions(c,revision.id,'combat_rules',['form_pool'])).get('form_pool');
   const formRulesValid=formRules?validateFormPool(formRules):null;

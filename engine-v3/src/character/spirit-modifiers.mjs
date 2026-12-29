@@ -1,4 +1,5 @@
 import {loadGuildBonuses} from './guild-bonuses.mjs';
+import {rebirthBonuses} from './rebirth-counters.mjs';
 import {loadResolvedEquipment} from '../battle/player-snapshot.mjs';
 import {validateItemScalingRules} from '../../dist/domain/item-scaling.js';
 import {characterBonus} from '../../dist/domain/equipment-bonuses.js';
@@ -18,5 +19,5 @@ export async function loadSpiritModifiers(c,characterId,revisionId){
  const stats=Object.fromEntries((await c.query('SELECT stat_id,value FROM character_stats WHERE character_id=$1',[characterId])).rows.map(r=>[r.stat_id,Number(r.value)]));
  const modifiers=spiritEquipmentModifiers(items,stats);
  const guild=await loadGuildBonuses(c,characterId,revisionId);
- return {...modifiers,earnChancePct:modifiers.earnChancePct+guild.education};
+ return {...modifiers,earnChancePct:modifiers.earnChancePct+guild.education+Number((await rebirthBonuses(c,characterId,revisionId)).spirit??0)};
 }

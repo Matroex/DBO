@@ -1,6 +1,7 @@
 import {fitsItemRace} from '../client/item-categories.mjs';
 import {createHash,randomInt} from 'node:crypto';
 import {changeWallet} from '../economy/wallet.mjs';
+import {rebirthBonuses} from '../character/rebirth-counters.mjs';
 import {defaultBagCapacity,grantItem} from './repository.mjs';
 import {consumeMaterials,walletBalances} from './upgrade.mjs';
 import {smithProfessionProgress} from '../../dist/domain/smith-profession.js';
@@ -20,7 +21,8 @@ async function transaction(pool,input,mutate,fn){
  }catch(error){await db.query('ROLLBACK');throw error;}finally{db.release();}
 }
 
-async function getCatalog(db,race){
+async function getCatalog(db,race,characterId){
+ const off=Number((await rebirthBonuses(db,characterId)).crafted??0);
  const {rows:[revision]}=await db.query("SELECT id FROM content_revisions WHERE status='published'");
  if(!revision)throw Error('Missing published content');
  const {rows}=await db.query("SELECT kind,definition_id,data FROM content_definitions WHERE revision_id=$1 AND (kind='item' OR kind='recipe' AND definition_id='smith-crafting')",[revision.id]);
@@ -42,7 +44,7 @@ async function getCatalog(db,race){
     new Set(recipe.materials.map(row=>row.id)).size!==recipe.materials.length)continue;
   const quote={name:recipe.name,level:recipe.level,chance:recipe.chance,gold:recipe.gold,
    ...(recipe.currency&&recipe.currency!=='gold'?{currency:recipe.currency}:{}),...(recipe.minSmithLevel>1?{minSmithLevel:recipe.minSmithLevel}:{}),
-   materials:recipe.materials.map(({id,count})=>({id,count})),outputs:recipe.outputs};
+   materials:recipe.materials.map(({id,count})=>({id,count:Math.max(1,count-Math.round(count*off/100))})),outputs:recipe.outputs};
   const quoteKey=createHash('sha256').update(JSON.stringify([revision.id,id,quote])).digest('hex');
   recipes.set(id,{...quote,quoteKey});
  }
@@ -52,7 +54,7 @@ async function getCatalog(db,race){
 export function listCrafts(pool,input){
  return transaction(pool,input,false,async(db,race)=>{
   const {characterId}=input;
-  const {items,recipes,revisionId}=await getCatalog(db,race);
+  const {items,recipes,revisionId}=await getCatalog(db,race,characterId);
   const rules=await loadSmithRules(db,revisionId);
   const {rows:[progress]}=await db.query('SELECT experience FROM character_smith_progress WHERE character_id=$1',[characterId]);
   const profession=smithProfessionProgress(progress?.experience??0,rules);
@@ -79,7 +81,7 @@ export function attemptCraft(pool,input){
   }
   const active=await db.query("SELECT 1 FROM craft_attempts WHERE character_id=$1 AND status='pending'",[characterId]);
   if(active.rowCount)throw Error('Craft pending');
-  const {items,recipes,revisionId}=await getCatalog(db,race);
+  const {items,recipes,revisionId}=await getCatalog(db,race,characterId);
   const recipe=recipes.get(recipeId);
   if(!recipe||recipe.quoteKey!==expectedQuote)throw Error('Upgrade item changed');
   if(recipe.minSmithLevel){

@@ -44,7 +44,7 @@ const flat={
  attack:'Atak',attackMin:'Atak minimalny',attackMax:'Atak maksymalny',attackRange:'Zakres ataku',pvpAttack:'Atak PvP',
  techniqueAttack:'Atak technik',techniqueAttackMin:'Atak technik PvM',techniqueAttackMax:'Atak technik PvP',
  defense:'Obrona',hp:'HP',maxHp:'Maksymalne HP',ki:'KI',maxKi:'Maksymalne KI',allStats:'Wszystkie statystyki',
- bossRespawnMinutes:'Czas odrodzenia bossa',bossDailyLimit:'Dzienny limit walk z bossami',battlePointsBonus:'Dodatkowy punkt walki',dungeonEntries:'Dodatkowe wejście do dungeonu',
+ bossRespawnMinutes:'Czas odnowienia bossa',bossDailyLimit:'Dzienny limit walk z bossami',battlePointsBonus:'Dodatkowy punkt walki',dungeonEntries:'Dodatkowe wejście do dungeonu',
  gloryBonus:'Punkty chwały z Pola Bitwy',killGold:'Złoto za zabicie',upgradeMaterialDiscount:'Materiał do ulepszenia'
 };
 for(const [r,[against,from]] of Object.entries({earthling:['Ziemianinowi','Ziemianina'],namekian:['Nameczaninowi','Nameczanina'],frostDemon:['Demonowi Mrozu','Demona Mrozu'],majin:['Majinowi','Majina'],saiyan:['Saiyanowi','Saiyana']})){

@@ -52,6 +52,9 @@ export async function publicCharacterProfile(pool,id,{loadMaps}={}){
  const title=await activeTitle(pool,id);
  shown.title=title?.name??null;shown.titleColor=title?.color??null;
  shown.medals=await characterMedals(pool,id);
+ // Wiersz „Odrodzenia” tylko przy włączonym systemie.
+ const {rows:[reborn]=[]}=await pool.query("SELECT COALESCE((SELECT count FROM character_rebirth WHERE character_id=$1),0) AS count FROM content_definitions WHERE revision_id=$2 AND kind='combat_rules' AND definition_id='rebirth' AND data->>'enabled'='true'",[id,revisionId]);
+ if(reborn)shown.rebirths=reborn.count;
  shown.equipment=worn.map(({data,...row})=>{const view=itemTooltipView(rules,row,data,worn.filter(w=>w.equipment_slot.startsWith('pvp:')).map(w=>w.definition_id));return {...row,definition:itemDefinitionView(data,{},row),...(view?{view}:{})};});
  return {profile:shown};
 }

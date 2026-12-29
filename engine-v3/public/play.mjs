@@ -15,6 +15,7 @@ import {initChat} from '/chat.mjs';
 import {initHud} from '/hud.mjs';
 import {WISH_ID,createWishWindow} from '/wish.mjs';
 import {initDragonBalls} from '/dragon-balls.mjs';
+import {initRebirth} from '/rebirth-page.mjs';
 import {initTravelPanel} from '/travel-panel.mjs';
 import {initWorldBossPage} from '/world-boss-page.mjs';
 import {initPremiumShop} from '/premium-shop.mjs';
@@ -210,7 +211,7 @@ function openTrader(npc){
  $('worldInteraction').hidden=true;renderWorldPrompt();
 }
 function lines(target,values){$(target).replaceChildren(...values.map(value=>{const p=document.createElement('p');p.textContent=value;return p;}));}
-const menuGroups=[['POSTAĆ',[['Pulpit','dashboard'],['Statystyki','stats'],['Profil Postaci','profile'],['Walka','combat'],['Ekwipunek','inventory'],['Misje','quests'],['Aktywności','daily']]],['AKTYWNOŚCI',[['Turniej','tournament'],['Event','event'],['Pole bitwy','arena'],['Trening','training'],['Rozwój Duchowy','spirit'],['Szybka podróż','fast-travel'],['Łowiectwo','fishing'],['World Bossy','world-bosses'],['Wieża Mocy','power-tower']]],['WZMOCNIENIA',[['Techniki','techniques'],['Umiejętności','skills'],['Smocze kule','dragon-balls'],['Ulepszanie','smith'],['Kowalstwo','smith']]]];
+const menuGroups=[['POSTAĆ',[['Pulpit','dashboard'],['Statystyki','stats'],['Profil Postaci','profile'],['Walka','combat'],['Ekwipunek','inventory'],['Misje','quests'],['Aktywności','daily']]],['AKTYWNOŚCI',[['Turniej','tournament'],['Event','event'],['Pole bitwy','arena'],['Trening','training'],['Rozwój Duchowy','spirit'],['Szybka podróż','fast-travel'],['Łowiectwo','fishing'],['World Bossy','world-bosses'],['Wieża Mocy','power-tower']]],['WZMOCNIENIA',[['Techniki','techniques'],['Umiejętności','skills'],['Smocze kule','dragon-balls'],['Ulepszanie','smith'],['Kowalstwo','smith'],['Odrodzenie','rebirth']]]];
 // Ustawienia są zawsze ostatnie w kafelku POSTAĆ; nowe pozycje dopisuj w menuGroups powyżej.
 menuGroups[0][1].push(['Ustawienia','settings']);
 let currentPage='dashboard',currentLabel='Pulpit',guildRequest=0,worldQuestId=null,worldQuestAnchor=null;
@@ -263,6 +264,7 @@ function showPage(page,label,redraw=false){
  if(page==='smith')mountSmith();
  if(page==='dragon-balls')queueMicrotask(()=>{void dragonPanel.refresh();});
  if(page==='profile')void refreshOwnProfile();
+ if(page==='rebirth'&&!redraw)queueMicrotask(()=>rebirthPanel.show());
  if(page==='world-bosses')queueMicrotask(()=>worldBossPage.show());
  if(page==='settings'){void refreshTitles();$('renameName').value='';$('renameMessage').textContent=$('renameCost').textContent='';if(!document.querySelector('[data-settings-panel=account]').hidden)void refreshRename();}
  // Przerysowanie ekranu (redraw) nie jest wejściem w zakładkę: bez tego pobieranie zapętlało się z render().
@@ -279,6 +281,10 @@ for(const [group,entries] of menuGroups){
  for(const [label,page] of entries){const button=document.createElement('button');button.type='button';button.dataset.page=page;button.textContent=label;button.onclick=()=>{showPage(page,label);if(page==='arena'&&currentPage==='arena')void refreshArena();if(page==='tournament'&&currentPage==='tournament')void refreshTournament();if(page==='daily'&&currentPage==='daily')void refreshDaily();if(page==='fast-travel'&&currentPage==='fast-travel')travelPanel.show();if(page==='fishing'&&currentPage==='fishing')fishingPanel.show();if(page==='power-tower'&&currentPage==='power-tower')void powerTower.show();};details.append(button);}
  $('nav').append(details);
 }
+// [T-008] Pozycje widoczne tylko przy włączonym odrodzeniu; druga pokazuje Boską presję w Wzmocnieniach.
+const rebirthButton=$('nav').querySelector('button[data-page=rebirth]'),pressureButton=document.createElement('button');
+pressureButton.type='button';pressureButton.dataset.page='rebirth';pressureButton.className='dbi-nav-pressure';pressureButton.onclick=()=>rebirthButton.click();
+rebirthButton.after(pressureButton);rebirthButton.hidden=pressureButton.hidden=true;
 const guildButton=document.createElement('button');guildButton.type='button';guildButton.dataset.page='guild';guildButton.textContent='GILDIA';guildButton.onclick=()=>{showPage('guild','GILDIA');if(currentPage==='guild')void refreshGuild();};$('nav').append(guildButton);
 const guildTabLabels={home:'Główna',members:'Członkowie',hq:'Kwatera',planet:'Planeta',training:'Trening',wars:'Wojny',invites:'Zaproszenia',deposit:'Depozyt',group:'Grupowa',notes:'Notatki',economy:'Ekonomia',settings:'Ustawienia'};
 const trainingErrors={training_nothing_to_support:'Nie ma już kogo wesprzeć.',insufficient_funds:'Nie masz Smoczej Monety.'};
@@ -902,6 +908,7 @@ function profileLayout(p,{own=false}={}){
   attrs.append(medalGrid);
  }
  const location=row('Lokalizacja',p.location??'—');location.classList.add('profile-location');attrs.append(location);
+ if(p.rebirths!==undefined){attrs.append(row('Odrodzenia',String(p.rebirths)));}
  const techniques=el('div','profile-skills'),slotsBox=el('div','profile-skill-slots');
  for(let i=0;i<5;i++){
   const t=p.techniques?.[i],slot=el('div','profile-skill-slot');
@@ -1742,6 +1749,8 @@ function renderHud(navigate=true){
   formatExp(earned)+' / '+formatExp(needed)+' EXP · Brakuje '+formatExp(progression?.remaining)+' EXP';
  if(navigate)showPage(currentPage,currentLabel,true);
 }
+// Odrodzenie odpytujemy po zmianie postaci albo poziomu.
+let rebirthSeen='';
 function render(){
  if(quietRun)return; // cicha akcja ekwipunku: bez wygaszania przycisków w trakcie
  if(!api.authenticated()){pendingGmOperations.clear();gmMailAllowed=false;gmCreatorAllowed=false;$('gmStaffTitleForm').hidden=true;hideGmCreator();gmMailButton.hidden=true;$('gmMailForm').reset();resetGmMailChoices();$('gmMailStatus').textContent='';$('gmStatForm').reset();$('gmStatStatus').textContent='';}
@@ -1764,6 +1773,8 @@ function render(){
  renderLayout();
  renderActivityClock();
  const {profile:p,inventory,training:t,spirit:s}=view;
+ const rebirthKey=id()+':'+view.profile.level;
+ if(rebirthKey!==rebirthSeen&&api.authenticated()){rebirthSeen=rebirthKey;queueMicrotask(()=>{void rebirthPanel.refresh();});}
  renderCharacterPanels();
  renderInventory();
  renderSkills();
@@ -2639,7 +2650,7 @@ function renderBossPanel(side,encounter){
   if(!fight||!side.isConnected||side.hidden){clearInterval(bossClock);bossClock=0;return;}
   const remaining=a?.remaining??0,max=a?.maxWins??0,left=a?.respawnAt?Math.max(0,Math.ceil((a.respawnAt-Date.now())/1000)):0;
   attempts.textContent=a?'Pozostałe zwycięstwa dzisiaj: '+remaining+'/'+max+' · reset o 00:00':'';
-  const label=a&&!remaining?'Dzienny limit zwycięstw wykorzystany':left?'Boss odrodzi się za '+String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0'):'⚔️ Walcz';
+  const label=a&&!remaining?'Dzienny limit zwycięstw wykorzystany':left?'Boss odnowi się za '+String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0'):'⚔️ Walcz';
   if(fight.textContent!==label)fight.textContent=label;
   fight.disabled=dimmed()||left>0||(!!a&&remaining===0);
  };
@@ -3852,6 +3863,10 @@ initAccount(api);
 const hudCharacter=()=>api.authenticated()&&view&&!$('game').hidden?id():'';
 const dragonPanel=initDragonBalls({root:$('dragonBalls'),api,characterId:hudCharacter,visible:()=>currentPage==='dragon-balls',changed:()=>void run(refresh,true)});
 const chat=initChat(api,hudCharacter);
+const rebirthPanel=initRebirth({root:document.querySelector('section[data-page=rebirth]'),api,characterId:hudCharacter,visible:()=>currentPage==='rebirth',changed:()=>void run(refresh,true),menu:data=>{
+ rebirthButton.hidden=pressureButton.hidden=!data;
+ if(data)pressureButton.textContent='Boska presja: −'+data.pressurePct+'% statystyk, −'+data.expPenaltyPct.toLocaleString('pl-PL',{maximumFractionDigits:1})+'% EXP';
+}});
 const cardsPanel=initCards({root:document.querySelector('section[data-page=cards]'),menuButton:cardsButton,api,characterId:hudCharacter,visible:()=>currentPage==='cards',onTab:name=>void cardTable.tab(name)});
 const cardTable=initCardTable({root:document.querySelector('section[data-page=cards]'),api,characterId:hudCharacter,enabled:()=>cardsPanel.enabled(),
  open:()=>{showPage('cards','Karty DBOIdle');if(currentPage==='cards'){cardsPanel.openTab('play');void cardsPanel.show();}}});

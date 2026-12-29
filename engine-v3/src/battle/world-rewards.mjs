@@ -1,4 +1,6 @@
 import {mobPenaltyExperience} from '../../dist/domain/progression.js';
+import {activeRebirthRules} from '../content/rebirth-rules.mjs';
+import {addRebirthCounter} from '../character/rebirth-counters.mjs';
 import {collectOrbProgress} from '../inventory/ki-orb.mjs';
 import {revisionContent,revisionDefinitions} from '../content/content-cache.mjs';
 import {rollPvpDrops} from '../../dist/domain/pvp-sources.js';
@@ -47,7 +49,7 @@ const noLootBonuses={gearPct:0,chipPct:0,spiritPct:0,doublePct:0};
 // Bonusy dropu z mobów jak dropChance w main; te same wartości pokazuje okno „Możliwy drop”.
 export const mobLootBonuses=(equipment,spiritDrop,wishPct=0)=>({...(wishPct?{relativePct:wishPct}:{}),gearPct:sumEquipment(equipment,['dropChancePct']),chipPct:sumEquipment(equipment,['chipDropChancePct']),spiritPct:spiritDrop,doublePct:sumEquipment(equipment,['doubleMobDropChance'])});
 export function playerLootBonuses(p,buff){
- return mobLootBonuses(p.equipment,p.spirit.drop,buff.drop+(buff.premiumDrop??0)+(p.stats.wishDropPct??0)+(p.guild.hq?.dropPct??0)+(p.formPool?.mobDropPct??0));
+ return mobLootBonuses(p.equipment,p.spirit.drop,buff.drop+(buff.premiumDrop??0)+(p.stats.wishDropPct??0)+(p.guild.hq?.dropPct??0)+(p.formPool?.mobDropPct??0)+Number(p.rebirth?.loot??0));
 }
 // [43a] Tabele łupów z podniesioną szansą cząsteczek (bonus puli włączonej formy).
 const boostTables=(tables,pct)=>pct?Object.fromEntries(Object.entries(tables).map(([k,t])=>[k,t&&{...t,rows:boostParticleRows(t.rows,pct)}])):tables;
@@ -123,7 +125,7 @@ async function calculateDungeonKill(c,row,kill,random){
   const bonuses=playerLootBonuses(p,buff);
   drops=rollLoot(get('world_dungeon').rows,bonuses,random);
   if(kill.playerLevel>=(hidden.minimumPlayerLevel??100))drops.push(...rollLoot(hidden.rows,{...noLootBonuses,relativePct:buff.premiumDrop},random));
-  drops.push(...rollMiniatureLoot(tables.get('world_miniature'),random,(p.guild.hq?.miniPct??0)+buff.mini+buff.premiumDrop));
+  drops.push(...rollMiniatureLoot(tables.get('world_miniature'),random,(p.guild.hq?.miniPct??0)+buff.mini+buff.premiumDrop+Number(p.rebirth?.miniBalls??0)));
  }
  const items=await materializeWorldLoot(c,row,[...drops,...chests],kill.at);
  return {xp:0n,gold:0n,items};
@@ -143,17 +145,17 @@ async function calculateTowerKill(c,row,kill,random){
   if(hidden&&kill.playerLevel>=(hidden.minimumPlayerLevel??100))drops.push(...rollLoot(hidden.rows,{...noLootBonuses,relativePct:buff.premiumDrop+rules.bossHiddenDropBonusPct},random));
  }else{
   const smithBonusPct=await mobSmithDropPct(c,row.character_id,row.revision_id,p.equipment);
-  drops=rollWorldMobLoot(boostTables(tables.hidden?{...tables,hidden:boostKiParticle(tables.hidden,p)}:tables,p.formPool?.particleDropPct),{mapId:similar?.mapId??'',name:similar?.name??'',playerLevel:kill.playerLevel,smithBonusPct,bonuses,customRows:boostParticleRows(range?.mob.length?range.mob:similar?.drops,p.formPool?.particleDropPct),miniPct:(p.guild.hq?.miniPct??0)+buff.mini+buff.premiumDrop,hiddenPct:buff.premiumDrop},random);
+  drops=rollWorldMobLoot(boostTables(tables.hidden?{...tables,hidden:boostKiParticle(tables.hidden,p)}:tables,p.formPool?.particleDropPct),{mapId:similar?.mapId??'',name:similar?.name??'',playerLevel:kill.playerLevel,smithBonusPct,bonuses,customRows:boostParticleRows(range?.mob.length?range.mob:similar?.drops,p.formPool?.particleDropPct),miniPct:(p.guild.hq?.miniPct??0)+buff.mini+buff.premiumDrop+Number(p.rebirth?.miniBalls??0),hiddenPct:buff.premiumDrop},random);
  }
  applyParticleBonus(drops,sumEquipment(p.equipment,['particleDoubleChancePct']),sumEquipment(p.equipment,['particleTripleChancePct']),random);
  drops.push(...rollChestDrops(await loadChestRules(c,row.revision_id),buff.premiumDrop,random),...rollCardDrop(await dropCardRules(c,row.revision_id),buff.premiumDrop,random));
  const items=await materializeWorldLoot(c,row,drops,kill.at);
- if(towerBoss)await completeTowerFloor(c,{characterId:row.character_id,floor,level:kill.playerLevel,perLevel:rules.zenkaiPerLevel*(1+(p.formPool?.zenkaiPowerPct??0)/100),random});
+ if(towerBoss)await completeTowerFloor(c,{characterId:row.character_id,floor,level:kill.playerLevel,perLevel:rules.zenkaiPerLevel*(1+((p.formPool?.zenkaiPowerPct??0)+Number(p.rebirth?.pvmPoints??0))/100),random});
  return {xp:0n,gold:0n,items};
 }
 // „Szansa na Uśpioną cząstkę” z energii zwiększa szansę tego jednego łupu o tyle procent.
 export function boostKiParticle(table,p){
- const pct=sumEquipment(p.equipment,['kiParticlePct']);
+ const pct=sumEquipment(p.equipment,['kiParticlePct'])+Number(p.rebirth?.orbPower??0);
  return pct?{...table,rows:table.rows.map(r=>r.itemId==='ki-particle'?{...r,chancePct:r.chancePct*(1+pct/100)}:r)}:table;
 }
 // EXP za bossa jak dbiGainExp(…,true) w main: premia gildii, sprzętu i ducha, potem szansa na podwojenie.
@@ -197,6 +199,7 @@ async function calculateWorldBossKill(c,row,kill,random){
  const chests=await loadChestRules(c,row.revision_id);
  mergeWorldLoot(items,await materializeWorldLoot(c,row,[...rollChestDrops(chests,buff.premiumDrop,random),...rollBossChests(chests,b.id,random),...rollCardDrop(await dropCardRules(c,row.revision_id),buff.premiumDrop,random)],kill.at));
  mergeWorldLoot(items,[{definitionId:b.essence,qualityId:rollEssenceQuality(b.essenceChances,random),quantity:1}]);
+ await addRebirthCounter(c,row.character_id,'worldBosses');
  return {xp:0n,gold:0n,items};
 }
 export async function calculateWorldKill(c,row,kill,random=Math.random){
@@ -207,7 +210,7 @@ export async function calculateWorldKill(c,row,kill,random=Math.random){
  const e=await loadWorldEnemy(c,row.revision_id,kill.enemy.id,kill.enemy.level);
  const inHq=e.mapId==='kwatera';
  const gear=(...keys)=>sumEquipment(p.equipment,keys);
- const defs=await revisionContent(c,row.revision_id,'kill-tables',async()=>(await c.query("SELECT kind,definition_id,data FROM content_definitions WHERE revision_id=$1 AND (kind='loot_table' OR (kind='combat_rules' AND definition_id IN ('mob_xp','experience')))",[row.revision_id])).rows);
+ const defs=await revisionContent(c,row.revision_id,'kill-tables',async()=>(await c.query("SELECT kind,definition_id,data FROM content_definitions WHERE revision_id=$1 AND (kind='loot_table' OR (kind='combat_rules' AND definition_id IN ('mob_xp','experience','rebirth')))",[row.revision_id])).rows);
  const rules=defs.find(d=>d.definition_id==='mob_xp')?.data;
  const tables=Object.fromEntries(defs.filter(d=>d.kind==='loot_table'&&d.definition_id.startsWith('world_')).map(d=>[d.definition_id.slice(6),d.data]));
  const boss=e.mode==='boss';
@@ -215,16 +218,20 @@ export async function calculateWorldKill(c,row,kill,random=Math.random){
  const mobLevel=e.level+(boss||inHq?0:p.guild.mobLevel??0);
  const baseXp=boss?bossRewardXp(validateMobXpRules(rules),e.exp,p,gear,random):mobRewardXp(validateMobXpRules(rules),mobLevel,kill.playerLevel,e.variant??1,{guildEducation:p.guild.education,gearExpPct:gear('expBonusPct','experienceBonusPct'),spiritExp:p.spirit.exp,skillMobPct:p.skills.mobExp,gearMobPct:gear('mobExpPct'),skillDoublePct:p.skills.doublePvmExp,gearDoublePct:gear('doublePvmExpPct'),chipDoublePct:gear('chipDoublePvmExpPct')},random);
  // „100% do zdobywanego doświadczenia” z kwatery.
- const xp=mobPenaltyExperience(defs.find(d=>d.definition_id==='experience')?.data,kill.playerLevel,baseXp*BigInt(100+(boss?0:buff.xp)+buff.premiumXp+buff.guildXp+(p.guild.hq?.expPct??0)+Math.round(p.formPool?.expPct??0))/100n);
+ // [T-008] Po odrodzeniu połowa EXP od progu przesuwa się razem ze ścianą.
+ let experienceRules=defs.find(d=>d.definition_id==='experience')?.data;
+ const rebirthRules=activeRebirthRules(defs.find(d=>d.definition_id==='rebirth')?.data);
+ if(rebirthRules&&experienceRules?.mobPenaltyLevel!==undefined)experienceRules={...experienceRules,mobPenaltyLevel:experienceRules.mobPenaltyLevel+rebirthRules.wallStep*(p.rebirth?.count??0)};
+ const xp=mobPenaltyExperience(experienceRules,kill.playerLevel,baseXp*BigInt(100+(boss?0:buff.xp)+buff.premiumXp+buff.guildXp+(p.guild.hq?.expPct??0)+Math.round(p.formPool?.expPct??0)+(boss?0:Math.round(Number(p.rebirth?.mobs??0))))/100n);
  // Mnożnik „złoto z mobów” tylko dla zwykłych mobów; premie liczą się od obniżonej kwoty.
  const goldBase=boss?e.gold:(e.combat?.gold??e.stats.gold/e.level*mobLevel)*(rules.goldPct??50)/100;
- const goldValue=Math.floor(goldBase*(1+(gear('goldBonusPct','battleGoldBonusPct')+buff.guildGold+20*p.spirit.gold+(p.formPool?.goldPct??0)+(boss?0:buff.gold+p.skills.mobGold+gear('mobGoldPct')))/100))+Math.trunc(gear('killGold'));
+ const goldValue=Math.floor(goldBase*(1+(gear('goldBonusPct','battleGoldBonusPct')+buff.guildGold+20*p.spirit.gold+(p.formPool?.goldPct??0)+Number(p.rebirth?.fish??0)+(boss?0:buff.gold+p.skills.mobGold+gear('mobGoldPct')))/100))+Math.trunc(gear('killGold'));
  if(!Number.isSafeInteger(goldValue)||goldValue<0)throw Error('Invalid world gold');
  const bonuses=playerLootBonuses(p,buff);
  const smithBonusPct=boss?0:await mobSmithDropPct(c,row.character_id,row.revision_id,p.equipment);
  if(tables.hidden)tables.hidden=boostKiParticle(tables.hidden,p);
  const particlePct=p.formPool?.particleDropPct;
- const drops=boss?rollLoot(boostParticleRows(e.drops??[],particlePct),{...bonuses,doublePct:p.skills.doubleBossDrop+gear('doubleBossRewardsChance')},random):rollWorldMobLoot(boostTables(inHq?{...tables,particles:undefined}:tables,particlePct),{mapId:e.mapId,name:e.name,playerLevel:kill.playerLevel,smithBonusPct,bonuses,customRows:boostParticleRows(e.drops,particlePct),miniPct:(p.guild.hq?.miniPct??0)+buff.mini+buff.premiumDrop,hiddenPct:buff.premiumDrop},random);
+ const drops=boss?rollLoot(boostParticleRows(e.drops??[],particlePct),{...bonuses,doublePct:p.skills.doubleBossDrop+gear('doubleBossRewardsChance')},random):rollWorldMobLoot(boostTables(inHq?{...tables,particles:undefined}:tables,particlePct),{mapId:e.mapId,name:e.name,playerLevel:kill.playerLevel,smithBonusPct,bonuses,customRows:boostParticleRows(e.drops,particlePct),miniPct:(p.guild.hq?.miniPct??0)+buff.mini+buff.premiumDrop+Number(p.rebirth?.miniBalls??0),hiddenPct:buff.premiumDrop},random);
  // Postęp questów zmienia się dopiero po rozliczeniu, więc przy wielu zabójstwach czytamy go raz.
  const questDrops=batch?batch.questDrops??=await loadQuestDrops(c,row.character_id,row.revision_id):await loadQuestDrops(c,row.character_id,row.revision_id);
  // Drop z bieżącej walki jest już w kill.pendingLoot, więc druga sztuka nie wypadnie.

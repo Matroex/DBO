@@ -1,0 +1,84 @@
+-- [T-008] Odrodzenie: stan postaci, historia, liczniki celów i ustawienia (domyślnie wyłączone).
+CREATE TABLE character_rebirth (
+ character_id uuid PRIMARY KEY REFERENCES characters(id) ON DELETE CASCADE,
+ count integer NOT NULL CHECK(count>0),
+ points integer NOT NULL CHECK(points>=0),
+ bonuses jsonb NOT NULL CHECK(jsonb_typeof(bonuses)='object'),
+ baselines jsonb NOT NULL CHECK(jsonb_typeof(baselines)='object')
+);
+-- Klucz (postać, numer) nie pozwala zapisać tego samego odrodzenia dwa razy.
+CREATE TABLE character_rebirths (
+ character_id uuid NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+ number integer NOT NULL CHECK(number>0),
+ level integer NOT NULL,
+ removal_pct double precision NOT NULL,
+ categories jsonb NOT NULL,
+ stats_before jsonb NOT NULL,
+ created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ PRIMARY KEY(character_id,number)
+);
+CREATE TABLE character_rebirth_counters (
+ character_id uuid NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+ metric text NOT NULL CHECK(metric IN ('crafted','worldBosses','plus9','miniBalls','frags','fish','towerFloors')),
+ value bigint NOT NULL CHECK(value>=0),
+ PRIMARY KEY(character_id,metric)
+);
+-- Każda sztuka liczy się do „Przedmiotów na +9” raz, także po spadku i ponownym ulepszeniu.
+CREATE TABLE character_rebirth_plus9 (
+ character_id uuid NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+ item_id uuid NOT NULL,
+ PRIMARY KEY(character_id,item_id)
+);
+CREATE FUNCTION add_rebirth_counter(who uuid, what text, amount bigint) RETURNS void LANGUAGE sql AS $$
+ INSERT INTO character_rebirth_counters(character_id,metric,value) VALUES(who,what,amount)
+ ON CONFLICT(character_id,metric) DO UPDATE SET value=character_rebirth_counters.value+EXCLUDED.value
+$$;
+CREATE FUNCTION count_rebirth_frag() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+ PERFORM add_rebirth_counter(CASE WHEN NEW.outcome='win' THEN NEW.attacker_id ELSE NEW.defender_id END,'frags',1);
+ RETURN NULL;
+END $$;
+CREATE TRIGGER rebirth_frag AFTER INSERT ON pvp_map_fights FOR EACH ROW WHEN (NEW.outcome IN ('win','loss')) EXECUTE FUNCTION count_rebirth_frag();
+CREATE FUNCTION count_rebirth_plus9() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+ INSERT INTO character_rebirth_plus9(character_id,item_id) VALUES(NEW.character_id,NEW.id) ON CONFLICT DO NOTHING;
+ IF FOUND THEN PERFORM add_rebirth_counter(NEW.character_id,'plus9',1); END IF;
+ RETURN NULL;
+END $$;
+CREATE TRIGGER rebirth_plus9 AFTER UPDATE OF upgrade_level ON inventory_items FOR EACH ROW WHEN (OLD.upgrade_level<9 AND NEW.upgrade_level>=9) EXECUTE FUNCTION count_rebirth_plus9();
+CREATE FUNCTION count_rebirth_craft() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+ PERFORM add_rebirth_counter(NEW.character_id,'crafted',1);
+ RETURN NULL;
+END $$;
+CREATE TRIGGER rebirth_craft AFTER UPDATE OF status ON craft_attempts FOR EACH ROW WHEN (OLD.status='pending' AND NEW.status='claimed') EXECUTE FUNCTION count_rebirth_craft();
+CREATE FUNCTION count_rebirth_floor() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+ PERFORM add_rebirth_counter(NEW.character_id,'towerFloors',NEW.floor-OLD.floor);
+ RETURN NULL;
+END $$;
+CREATE TRIGGER rebirth_floor AFTER UPDATE OF floor ON character_power_tower FOR EACH ROW WHEN (NEW.floor>OLD.floor) EXECUTE FUNCTION count_rebirth_floor();
+
+-- Dorobek sprzed wdrożenia, który gra pamięta.
+INSERT INTO character_rebirth_counters(character_id,metric,value)
+ SELECT CASE WHEN outcome='win' THEN attacker_id ELSE defender_id END,'frags',count(*) FROM pvp_map_fights WHERE outcome IN ('win','loss') GROUP BY 1
+ UNION ALL SELECT character_id,'crafted',count(*) FROM craft_attempts WHERE status='claimed' GROUP BY 1
+ UNION ALL SELECT character_id,'towerFloors',best_floor FROM character_power_tower WHERE best_floor>0;
+INSERT INTO character_rebirth_plus9(character_id,item_id) SELECT character_id,id FROM inventory_items WHERE upgrade_level>=9;
+INSERT INTO character_rebirth_counters(character_id,metric,value) SELECT character_id,'plus9',count(*) FROM character_rebirth_plus9 GROUP BY 1;
+
+DO $$
+DECLARE old_id uuid; new_id uuid;
+BEGIN
+ SELECT id INTO STRICT old_id FROM content_revisions WHERE status='published' FOR UPDATE;
+ INSERT INTO content_revisions(schema_version,parent_revision_id)
+ SELECT schema_version,id FROM content_revisions WHERE id=old_id RETURNING id INTO new_id;
+ INSERT INTO content_definitions(revision_id,kind,definition_id,data)
+ SELECT new_id,kind,definition_id,data FROM content_definitions WHERE revision_id=old_id;
+ -- Także otwarte szkice, żeby ich publikacja nie usunęła ustawień.
+ INSERT INTO content_definitions(revision_id,kind,definition_id,data)
+ SELECT id,'combat_rules','rebirth','{"enabled":false,"firstWall":200,"wallStep":200,"maxRebirths":10,"expPenalty":[{"over":1,"pct":14},{"over":10,"pct":80},{"over":20,"pct":96},{"over":30,"pct":99.2}],"pressureEveryLevels":20,"pressurePct":10,"pressureMaxPct":90,"removalMaxPct":99,"removalMinPct":75,"expBonusPct":50,"pointsPerCategory":10,"categoryBaseBonusPct":0.1,"secondGoalMultiplier":4,"nextGoalMultiplier":3,"techniqueLevel4":600,"techniqueLevel5":800,"categories":{"trainings":{"goal":30,"weight":1,"maxBonusPct":5},"mobs":{"goal":50000,"weight":1,"maxBonusPct":5},"pvmPoints":{"goal":50000,"weight":1,"maxBonusPct":5},"overLevel":{"goal":10,"weight":1,"maxBonusPct":5},"power":{"goal":1000000,"weight":1,"maxBonusPct":5},"pvpWins":{"goal":200,"weight":1,"maxBonusPct":5},"fame":{"goal":2000,"weight":1,"maxBonusPct":5},"crafted":{"goal":100,"weight":1,"maxBonusPct":5},"worldBosses":{"goal":30,"weight":1,"maxBonusPct":5},"plus9":{"goal":20,"weight":1,"maxBonusPct":5},"loot":{"goal":5000,"weight":1,"maxBonusPct":5},"miniBalls":{"goal":100,"weight":1,"maxBonusPct":5},"orbLevel":{"goal":20,"weight":1,"maxBonusPct":5},"orbPower":{"goal":300,"weight":1,"maxBonusPct":5},"spirit":{"goal":10,"weight":1,"maxBonusPct":5},"frags":{"goal":100,"weight":1,"maxBonusPct":5},"fish":{"goal":500,"weight":1,"maxBonusPct":5},"towerFloors":{"goal":50,"weight":1,"maxBonusPct":5}}}'::jsonb
+  FROM content_revisions WHERE id=new_id OR status='draft' AND id<>new_id ON CONFLICT DO NOTHING;
+ UPDATE content_revisions SET status='archived' WHERE id=old_id;
+ UPDATE content_revisions SET status='published' WHERE id=new_id;
+END $$;
