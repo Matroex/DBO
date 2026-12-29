@@ -43,7 +43,12 @@ export async function createWorldRuntime(pool,{pack,islandRaster,requireReviewed
    const map=await catalog.loadMapWithGeometry(c,id);
    if(requireReviewedGeometry&&map?.geometry?.complete!==true)return null;
    return map;
-  },{names:async c=>(await catalog.open(c)).mapNames(requireReviewedGeometry)}),
+  },{names:async c=>(await catalog.open(c)).mapNames(requireReviewedGeometry),
+   // [M24] loadMaps zwraca też mapy niezatwierdzone, więc zostają tylko te, które zna mapNames.
+   maps:async c=>{
+    const view=await catalog.open(c),known=view.mapNames(requireReviewedGeometry);
+    return (await view.loadMaps()).filter(map=>known.has(map.id));
+   }}),
   movement:{loadGeometry:(c,id)=>catalog.loadGeometry(c,id),loadMoveSpeedPct:briefly(loadWorldMapSpeedPct,(c,id)=>id),loadMovementRules:briefly(loadMovementRules,()=>'rules'),maxElapsedMs:350,tapMs:150},
   portals:{resolvePortal}
  }};
