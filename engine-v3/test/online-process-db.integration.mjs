@@ -100,6 +100,69 @@ async function checkTournamentLateResponses(page){
  await page.locator('#tournamentReload').click();
  await page.locator('.dbi-tournament-table tbody tr').first().waitFor({state:'visible'});
 }
+// Otwarta karta turnieju odpytuje serwer tylko wtedy, gdy coś może się zmienić. Czas przeglądarki jest sztuczny,
+// odpowiedź listy udaje dzień i fazę; liczymy pobrania listy.
+async function checkTournamentPolling(browser,base,pool){
+ const page=await isolatedPage(browser);
+ page.setDefaultTimeout(12000);
+ const warsawDay=time=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Warsaw'}).format(time);
+ // Dziesięć minut przed najbliższą północą w Warszawie (z dokładnością do minuty).
+ let start=Math.ceil(Date.now()/60000)*60000;
+ while(warsawDay(start+600000)===warsawDay(start))start+=60000;
+ const midnight=start+600000;
+ let day=warsawDay(start),phase='closed',settled=false,reads=0;
+ await page.clock.install({time:start});
+ await page.route(/\/tournament(\?|$)/,async route=>{
+  const category=new URL(route.request().url()).searchParams.get('category');
+  const winner={id:'00000000-0000-4000-8000-000000000001',name:'Pierwszy',level:1};
+  if(category)return route.fulfill({json:{category,id:'first',day,result:{start:[winner],winner,rounds:[]},avatars:{},reward:null}});
+  reads++;
+  const response=await route.fetch(),data=await response.json();
+  Object.assign(data,{day,phase,enrollment:null});
+  for(const c of data.categories)Object.assign(c,{entrants:[],finished:false,winner:null,id:null,canEnroll:false});
+  Object.assign(data.categories[0],{entrants:[winner],id:'first',finished:settled,winner:settled?winner:null});
+  return route.fulfill({response,json:data});
+ });
+ // Krokami, żeby odpowiedzi innych pobrań zdążyły wrócić między tyknięciami.
+ const pass=async seconds=>{for(let i=0;i<seconds;i+=10){await page.clock.fastForward(10000);await sleep(150);}await sleep(500);};
+ const readsDuring=async seconds=>{const before=reads;await pass(seconds);return reads-before;};
+ const setHidden=hidden=>page.evaluate(value=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>value});document.dispatchEvent(new Event('visibilitychange'));},hidden);
+ // Konto i sesja prosto z serwisu: logowanie przez stronę zużywałoby limit prób z jednego adresu.
+ const auth=new AuthService(pool);
+ await auth.register('online_poll_check','private-test-only');
+ const token=await auth.login('online_poll_check','private-test-only',{game:true});
+ const created=await fetch(base+'/api/v1/characters',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({name:'Poll Check',raceId:'saiyan'})});
+ assert.equal(created.status,201);
+ await page.addInitScript(session=>sessionStorage.setItem('dboidle_session',session),JSON.stringify({token,activeAt:start}));
+ await page.goto(base+'/play');
+ await page.getByRole('button',{name:'Wejdź do gry',exact:true}).click();
+ await page.getByRole('button',{name:'Aktywności',exact:true}).click();
+ await page.locator('#dbiNavFlyout').getByRole('button',{name:'Turniej',exact:true}).click();
+ await page.locator('.dbi-tournament-table tbody tr').first().waitFor({state:'visible'});
+ // Po 18:00, ale bez wyniku: karta czeka na rozstrzygnięcie.
+ assert.ok(await readsDuring(70)>=1,'An unsettled tournament must keep refreshing');
+ settled=true;await pass(70);
+ assert.equal(await readsDuring(130),0,'A settled tournament must stop refreshing');
+ // Północ: nowy dzień pobiera się sam, a przed zapisami odświeżanie działa dalej.
+ day=warsawDay(midnight+60000);phase='before';settled=false;
+ await pass(360);
+ await page.locator('#tournamentStats').getByText(day,{exact:false}).waitFor();
+ assert.ok(await readsDuring(70)>=1,'The new day must keep refreshing');
+ await setHidden(true);
+ assert.equal(await readsDuring(70),0,'A hidden tab must not refresh');
+ let before=reads;await setHidden(false);await sleep(500);
+ assert.equal(reads-before,1,'Returning to the tab must refresh at once');
+ // Powrót na kartę następnego dnia, po rozstrzygniętym turnieju.
+ phase='closed';settled=true;await pass(70);
+ await setHidden(true);
+ day=warsawDay(midnight+24*3600000+60000);phase='before';settled=false;
+ // Sesja wygasa po godzinie bezczynności, więc przesuwamy tylko datę, bez upływu czasu dla gry.
+ await page.clock.setSystemTime(midnight+24*3600000+60000);
+ await page.evaluate(()=>{const saved=JSON.parse(sessionStorage.getItem('dboidle_session'));saved.activeAt=Date.now();sessionStorage.setItem('dboidle_session',JSON.stringify(saved));});
+ before=reads;await setHidden(false);await sleep(500);
+ assert.equal(reads-before,1,'Returning on a new day must refresh the list');
+ await page.context().close();
+}
 async function checkBrowser(base,snapshot,pool,playerId){
  await pool.query("INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,bag_slot) VALUES($1,'starter-red-staff','common',1,53)",[playerId]);
  const {chromium}=await import('playwright');
@@ -740,6 +803,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.getByRole('button',{name:'Dodaj poziomy',exact:true}).click();
   await page.locator('#gmCharacterStatus').getByText('Dodano poziomy: 2 · Poziom postaci: 7',{exact:true}).waitFor();
   assert.deepEqual(errors,[],'GM panel raised a browser error');
+  await checkTournamentPolling(browser,base,pool);
  }finally{await browser.close();}
 }
 test('actual online process boots with original published world and supports two accounts',{timeout:300000},async()=>{
