@@ -263,15 +263,35 @@ export class QuestService{
    const {rows:[loc]}=await c.query('SELECT map_id FROM character_world_location WHERE character_id=$1',[characterId]);
    // Quest rozpoczęty na starszej wersji zachowuje jej wymagania i nagrody, ale znacznik stoi tam, gdzie
    // ten sam etap ustawia aktualnie opublikowana wersja (kreator pokazuje właśnie ten punkt).
-   const {rows}=await c.query(`SELECT d.definition_id AS id,d.revision_id,d.data,p.step_index,p.completed,p.quest_id,k.counter,pre.completed AS prerequisite_completed,pre.step_index AS prerequisite_step,
-    pd.data->'steps'->p.step_index->'point' AS published_point,pd.data->'steps'->p.step_index AS published_step,COALESCE(pd.data->'steps'->p.step_index->>'mapId',pd.data->>'mapId') AS published_map
-    FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id
-    LEFT JOIN content_definitions pd ON pd.kind='quest' AND pd.definition_id=d.definition_id AND pd.revision_id<>d.revision_id AND pd.revision_id=(SELECT id FROM content_revisions WHERE status='published')
-    LEFT JOIN character_quest_progress p ON p.character_id=$1 AND p.quest_id=d.definition_id
-    LEFT JOIN character_quest_step_counters k ON k.character_id=p.character_id AND k.quest_id=p.quest_id AND k.step_index=p.step_index
+   // [M20] Dwie gałęzie po kluczu (revision_id,kind,definition_id): nierozpoczęte questy z opublikowanej
+   // rewizji i przypięte z postępu. Do Node idą tylko questy tej mapy, z bieżącym etapem.
+   const {rows}=await c.query(`WITH quests AS (
+     SELECT d.definition_id AS id,d.revision_id,d.data,NULL::text AS quest_id,NULL::integer AS step_index,NULL::boolean AS completed
+     FROM content_definitions d WHERE d.revision_id=(SELECT id FROM content_revisions WHERE status='published') AND d.kind='quest'
+      AND NOT EXISTS(SELECT 1 FROM character_quest_progress p WHERE p.character_id=$1 AND p.quest_id=d.definition_id)
+     UNION ALL
+     SELECT d.definition_id,d.revision_id,d.data,p.quest_id,p.step_index,p.completed
+     FROM character_quest_progress p JOIN content_definitions d ON d.revision_id=p.revision_id AND d.kind='quest' AND d.definition_id=p.quest_id
+     WHERE p.character_id=$1)
+    SELECT d.id,d.revision_id,d.data-'steps' AS data,d.data->'steps'->COALESCE(d.step_index,0) AS step,
+    CASE WHEN d.id='island-krillin' THEN d.data->'steps'->0 END AS first_step,
+    CASE WHEN d.data->'steps'->COALESCE(d.step_index,0)->>'requirement'='quest'
+     THEN (SELECT q.data->>'name' FROM quests q WHERE q.id=d.data->'steps'->COALESCE(d.step_index,0)->>'requiredQuestId') END AS required_quest_name,
+    d.step_index,d.completed,d.quest_id,k.counter,pre.completed AS prerequisite_completed,pre.step_index AS prerequisite_step,
+    pd.data->'steps'->d.step_index->'point' AS published_point,pd.data->'steps'->d.step_index AS published_step,COALESCE(pd.data->'steps'->d.step_index->>'mapId',pd.data->>'mapId') AS published_map
+    FROM quests d
+    LEFT JOIN content_definitions pd ON pd.kind='quest' AND pd.definition_id=d.id AND pd.revision_id<>d.revision_id AND pd.revision_id=(SELECT id FROM content_revisions WHERE status='published')
+    LEFT JOIN character_quest_step_counters k ON k.character_id=$1 AND k.quest_id=d.quest_id AND k.step_index=d.step_index
     LEFT JOIN character_quest_progress pre ON pre.character_id=$1 AND pre.quest_id=d.data->'legacyPrerequisite'->>'kind'
-    WHERE d.kind='quest' AND ((p.quest_id IS NULL AND r.status='published') OR p.revision_id=d.revision_id)
-    ORDER BY d.definition_id`,[characterId]);
+    WHERE d.completed IS NOT TRUE AND COALESCE(d.data->'steps'->COALESCE(d.step_index,0)->>'mapId',d.data->>'mapId') IS NOT DISTINCT FROM $2
+    ORDER BY d.id`,[characterId,loc?.map_id??null]);
+   // Kształt definicji dla projekcji: etap pod swoim numerem (Krillin pokazuje też przeciwnika z pierwszego).
+   for(const row of rows){
+    const steps=[];
+    if(row.first_step)steps[0]=row.first_step;
+    steps[row.step_index??0]=row.step;
+    row.data.steps=steps;
+   }
    const inventory=(await c.query('SELECT definition_id,upgrade_level,SUM(quantity)::text AS quantity FROM inventory_items WHERE character_id=$1 AND bag_slot IS NOT NULL GROUP BY definition_id,upgrade_level',[characterId])).rows;
    const progress=(await c.query('SELECT quest_id,completed FROM character_quest_progress WHERE character_id=$1',[characterId])).rows;
    const counters=(await c.query('SELECT quest_id,step_index,counter FROM character_quest_step_counters WHERE character_id=$1',[characterId])).rows;
