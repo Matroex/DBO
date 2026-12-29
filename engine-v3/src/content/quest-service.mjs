@@ -1,3 +1,4 @@
+import {loadMapNames} from '../battle/world-map-names.mjs';
 import {randomInt} from 'node:crypto';
 import {orbAttributes} from '../inventory/ki-orb.mjs';
 import {dragonReward} from '../character/streak.mjs';
@@ -341,12 +342,13 @@ export class QuestService{
     for(const q of catalog){for(const r of q.rewards)if(r.type==='item'&&names.has(r.item)){r.itemName=names.get(r.item).name;r.itemImage=names.get(r.item).image;}for(const i of q.additionalItems)if(names.has(i.itemId))i.name=names.get(i.itemId).name;for(const i of q.itemRequirements){i.name=names.get(i.itemId)?.name??deferredItemNames[i.itemId];i.image=names.get(i.itemId)?.image;}}
    }
    // Cel podróży po zatwierdzeniu etapu, z nazwą mapy dla kafelka „Podróż: …”.
-   for(const q of catalog)if(q.travel)q.travel.name=(await this.loadMap(c,q.travel.mapId))?.name??null;
+   const names=await loadMapNames(c,this.loadMap,catalog.filter(q=>q.travel).map(q=>q.travel.mapId));
+   for(const q of catalog)if(q.travel)q.travel.name=names.get(q.travel.mapId)??null;
    return catalog;
   },reopening);
  }
  async list(accountId,characterId){
-  return read(this.pool,accountId,characterId,async c=>{const rows=(await c.query(`SELECT p.quest_id,p.revision_id,p.step_index,p.completed,d.data->>'name' AS name,jsonb_array_length(d.data->'steps') AS total_steps,CASE WHEN NOT p.completed THEN d.data->'steps'->p.step_index->>'mapId' END AS map_id,CASE WHEN NOT p.completed THEN jsonb_build_object('requirement',d.data->'steps'->p.step_index->>'requirement','target',d.data->'steps'->p.step_index->>'target','count',d.data->'steps'->p.step_index->'count','point',d.data->'steps'->p.step_index->'point'->>'label') END AS step,COALESCE(k.counter,0)::text AS counter FROM character_quest_progress p LEFT JOIN content_definitions d ON d.revision_id=p.revision_id AND d.kind='quest' AND d.definition_id=p.quest_id LEFT JOIN character_quest_step_counters k ON k.character_id=p.character_id AND k.quest_id=p.quest_id AND k.step_index=p.step_index WHERE p.character_id=$1 ORDER BY p.started_at,p.quest_id`,[characterId])).rows;for(const r of rows)r.map_name=r.map_id?(await this.loadMap(c,r.map_id))?.name??null:null;return rows;},reopening);
+  return read(this.pool,accountId,characterId,async c=>{const rows=(await c.query(`SELECT p.quest_id,p.revision_id,p.step_index,p.completed,d.data->>'name' AS name,jsonb_array_length(d.data->'steps') AS total_steps,CASE WHEN NOT p.completed THEN d.data->'steps'->p.step_index->>'mapId' END AS map_id,CASE WHEN NOT p.completed THEN jsonb_build_object('requirement',d.data->'steps'->p.step_index->>'requirement','target',d.data->'steps'->p.step_index->>'target','count',d.data->'steps'->p.step_index->'count','point',d.data->'steps'->p.step_index->'point'->>'label') END AS step,COALESCE(k.counter,0)::text AS counter FROM character_quest_progress p LEFT JOIN content_definitions d ON d.revision_id=p.revision_id AND d.kind='quest' AND d.definition_id=p.quest_id LEFT JOIN character_quest_step_counters k ON k.character_id=p.character_id AND k.quest_id=p.quest_id AND k.step_index=p.step_index WHERE p.character_id=$1 ORDER BY p.started_at,p.quest_id`,[characterId])).rows;const names=await loadMapNames(c,this.loadMap,rows.filter(r=>r.map_id).map(r=>r.map_id));for(const r of rows)r.map_name=r.map_id?names.get(r.map_id)??null:null;return rows;},reopening);
  }
  async start(accountId,characterId,questId){
   return locked(this.pool,accountId,characterId,async c=>{

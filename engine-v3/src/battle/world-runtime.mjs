@@ -39,11 +39,11 @@ export async function createWorldRuntime(pool,{pack,islandRaster,requireReviewed
  return {initialSnapshot,adapters:{
   inspectMap:Object.assign((c,id)=>catalog.loadMapWithGeometry(c,id),{open:async c=>(await catalog.open(c)).loadMapWithGeometry}),
   loadMaps:c=>catalog.loadMaps(c),
-  loadMap:async(c,id)=>{
+  loadMap:Object.assign(async(c,id)=>{
    const map=await catalog.loadMapWithGeometry(c,id);
    if(requireReviewedGeometry&&map?.geometry?.complete!==true)return null;
    return map;
-  },
+  },{names:async c=>(await catalog.open(c)).mapNames(requireReviewedGeometry)}),
   movement:{loadGeometry:(c,id)=>catalog.loadGeometry(c,id),loadMoveSpeedPct:briefly(loadWorldMapSpeedPct,(c,id)=>id),loadMovementRules:briefly(loadMovementRules,()=>'rules'),maxElapsedMs:350,tapMs:150},
   portals:{resolvePortal}
  }};
