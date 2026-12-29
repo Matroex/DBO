@@ -1,5 +1,7 @@
 # 0011. Recenzent nie powtarza tego, co już sprawdzone
 
+Zakres skrótów zmienia [0014](0014-kolejka-recenzji.md).
+
 ## Kontekst
 
 Recenzent uruchamiał lokalnie `npm test` i `npm run test:db` przy zielonym CI na tym samym head, a po samym dociągnięciu `Enginev3` robił kolejną rundę od nowa.

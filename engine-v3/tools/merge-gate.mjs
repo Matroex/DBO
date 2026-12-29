@@ -1,5 +1,6 @@
 // The only way an agent merges a pull request: node engine-v3/tools/merge-gate.mjs <number>
 // Checks the conditions from docs/agents/orchestration.md that a script can see and merges exactly the checked commit.
+// With --review it only asks whether a review may start: the reviewer runs it first and merges nothing.
 // With --hook it is the PreToolUse hook (.claude/settings.json) that refuses a bare `gh pr merge`.
 import {execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
@@ -15,7 +16,8 @@ const expectedChecks=paths=>[
  ...paths.some(path=>/^engine-v3\/|^\.github\/workflows\/engine-v3-db\.yml$/.test(path))?['schema']:[]
 ];
 
-export function refusals(pr){
+// What must hold before a review starts: a score given without it goes stale and the PR is reviewed twice (#127, #129).
+export function unready(pr){
  const problems=[];
  if(pr.state!=='OPEN'||pr.isDraft)problems.push('PR nie jest otwarty albo jest szkicem.');
  if(pr.baseRefName!=='Enginev3')problems.push('Baza to '+pr.baseRefName+', a nie Enginev3.');
@@ -27,6 +29,11 @@ export function refusals(pr){
   problems.push('Check '+(run.name||run.context)+': '+(run.conclusion||run.status||run.state)+'.');
  for(const name of expectedChecks(pr.files.map(file=>file.path)))
   if(!runs.some(run=>run.name===name))problems.push('Brak przebiegu „'+name+'”.');
+ return problems;
+}
+
+export function refusals(pr){
+ const problems=unready(pr);
  // The repository is public: only the owner's or a collaborator's comment counts.
  const scores=[...pr.comments,...pr.reviews]
   .filter(note=>['OWNER','MEMBER','COLLABORATOR'].includes(note.authorAssociation)&&/Niezależna ocena:\s*\d+\/10/.test(note.body))
@@ -51,23 +58,37 @@ export const staleGate=(gh,source)=>{
  return latest.replaceAll('\r','')!==source.replaceAll('\r','');
 };
 
-export function merge(number,gh,source){
+// The pull request as GitHub sees it now, or nothing when `problemsOf` refuses it.
+function checked(number,gh,source,refused,problemsOf){
  if(staleGate(gh,source)){
-  console.error('Nie scalam PR '+number+': ta bramka różni się od tej na Enginev3. Uruchom ją z aktualnego worktree (git fetch, git worktree add <katalog> origin/Enginev3).');
-  return 1;
+  console.error(refused+number+': ta bramka różni się od tej na Enginev3. Uruchom ją z aktualnego worktree (git fetch, git worktree add <katalog> origin/Enginev3).');
+  return;
  }
  const pr=JSON.parse(gh('pr','view',number,'--json',
   'state,isDraft,baseRefName,mergeStateStatus,headRefOid,statusCheckRollup,comments,reviews,files'));
  // Asked last, right before the merge. shortcut: another merge in these seconds passes, so merge one at a time.
  pr.behindBy=behindBy(gh,pr.headRefOid);
- const problems=refusals(pr);
- if(problems.length){console.error('Nie scalam PR '+number+':\n'+problems.join('\n'));return 1;}
+ const problems=problemsOf(pr);
+ if(problems.length){console.error(refused+number+':\n'+problems.join('\n'));return;}
+ return pr;
+}
+
+export function review(number,gh,source){
+ const pr=checked(number,gh,source,'Nie zaczynaj recenzji PR ',unready);
+ if(!pr)return 1;
+ console.log('PR '+number+' gotowy do recenzji ('+pr.headRefOid.slice(0,8)+').');
+ return 0;
+}
+
+export function merge(number,gh,source){
+ const pr=checked(number,gh,source,'Nie scalam PR ',refusals);
+ if(!pr)return 1;
  gh('pr','merge',number,'--merge','--match-head-commit',pr.headRefOid);
  console.log('Scalony PR '+number+' ('+pr.headRefOid.slice(0,8)+').');
  return 0;
 }
 
-async function main(argument){
+async function main(argument,next){
  if(argument==='--hook'){
   let input='';
   for await(const chunk of process.stdin)input+=chunk;
@@ -75,9 +96,10 @@ async function main(argument){
   console.error('Nie scalaj przez `gh pr merge`. Użyj: node engine-v3/tools/merge-gate.mjs <numer PR>');
   return 2;
  }
- if(!/^\d+$/.test(argument??'')){console.error('Usage: node engine-v3/tools/merge-gate.mjs <PR number>');return 1;}
+ const [run,number]=argument==='--review'?[review,next]:[merge,argument];
+ if(!/^\d+$/.test(number??'')){console.error('Usage: node engine-v3/tools/merge-gate.mjs [--review] <PR number>');return 1;}
  const gh=(...args)=>execFileSync('gh',args,{encoding:'utf8',maxBuffer:1<<26});
- return merge(argument,gh,readFileSync(new URL(import.meta.url),'utf8'));
+ return run(number,gh,readFileSync(new URL(import.meta.url),'utf8'));
 }
 
-if(import.meta.url===pathToFileURL(process.argv[1]).href)process.exitCode=await main(process.argv[2]);
+if(import.meta.url===pathToFileURL(process.argv[1]).href)process.exitCode=await main(process.argv[2],process.argv[3]);
