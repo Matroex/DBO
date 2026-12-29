@@ -19,9 +19,12 @@ export async function listInventory(c,characterId){
 }
 export async function loadBagRows(c,characterId,revisionId=null){
  const {rows}=await c.query(`SELECT i.id,i.bag_slot,d.slot FROM inventory_items i LEFT JOIN LATERAL (
-  SELECT x.data->>'slot' AS slot FROM content_definitions x JOIN content_revisions r ON r.id=x.revision_id
-  WHERE x.kind='item' AND x.definition_id=i.definition_id AND (r.status='published' OR x.revision_id=$2)
-  ORDER BY (r.status='published') DESC LIMIT 1
+  SELECT x.data->>'slot' AS slot FROM content_definitions x
+  -- Id rewizji idą najpierw, żeby klucz (revision_id,kind,definition_id) zawężał od pierwszej kolumny.
+  WHERE x.revision_id=ANY(ARRAY(SELECT id FROM content_revisions WHERE status='published' UNION ALL SELECT $2::uuid))
+   AND x.kind='item' AND x.definition_id=i.definition_id
+  -- Opublikowana wygrywa z $2.
+  ORDER BY x.revision_id IS NOT DISTINCT FROM $2 LIMIT 1
  ) d ON true WHERE i.character_id=$1 AND i.bag_slot IS NOT NULL ORDER BY i.bag_slot`,[characterId,revisionId]);
  return rows.map(({slot,...row})=>({...row,definition:{slot}}));
 }
