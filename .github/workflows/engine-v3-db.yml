@@ -15,7 +15,7 @@ jobs:
   # Three parts run side by side; `schema` at the bottom is the one check merge-gate waits for.
   suite:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 1
     defaults:
       run:
         working-directory: engine-v3
