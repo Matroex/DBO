@@ -134,6 +134,8 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=n
   deleteMail:(id,ids)=>post(character(id,'/mail/delete'),{ids}),
   publicProfile:id=>request('/community/profile/'+encodeURIComponent(id)),
   tournament:id=>request(character(id,'/tournament')),
+  tournamentBracket:(id,category)=>request(character(id,'/tournament?category='+encodeURIComponent(category))),
+  tournamentMatch:(id,tournamentId,round,match)=>request(character(id,'/tournament?'+new URLSearchParams({tournament:tournamentId,round,match}))),
   tournamentResult:(id,tournamentId)=>request(character(id,'/tournament/results/'+encodeURIComponent(tournamentId))),
   enrollTournament:(id,category,expectedRevisionId)=>post(character(id,'/tournament/enroll'),{category,expectedRevisionId}),
   arena:id=>request(character(id,'/arena')),

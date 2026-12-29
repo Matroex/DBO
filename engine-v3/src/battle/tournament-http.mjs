@@ -1,5 +1,5 @@
 import {loadCompetitiveRules} from '../content/competitive-rules.mjs';
-import {tournamentClock,tournamentCategories,tournamentCapacity,tournamentFee,tournamentGoldReward} from './tournament-rules.mjs';
+import {tournamentClock,tournamentCategory,tournamentCategories,tournamentCapacity,tournamentFee,tournamentGoldReward} from './tournament-rules.mjs';
 import {enrollTournament} from './tournament-enrollment.mjs';
 // Avatary i nagroda nie są częścią zapisanego wyniku, więc działa to też dla starszych turniejów.
 async function resultExtras(c,{id,category,result,revision_id},rules){
@@ -22,14 +22,38 @@ export async function tournamentResultView(pool,accountId,id,tournamentId){
   await c.query('COMMIT');return {id:t.id,day:t.day,category:t.category,result:t.result,...extras};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
+// Drabinka dnia bez logów walk: PostgreSQL wycina je u siebie, więc serwer ich nawet nie parsuje.
+const bracketJson="jsonb_build_object('start',result->'start','winner',result->'winner','rounds',(SELECT jsonb_agg((SELECT jsonb_agg(m-'start'-'log' ORDER BY j) FROM jsonb_array_elements(r) WITH ORDINALITY x(m,j)) ORDER BY i) FROM jsonb_array_elements(result->'rounds') WITH ORDINALITY y(r,i)))";
+async function ownCharacter(db,accountId,id){
+ const {rows:[self]}=await db.query('SELECT id,level FROM characters WHERE id=$1 AND account_id=$2',[id,accountId]);
+ if(!self)throw Error('not_found');
+ return self;
+}
+// Rozstrzygnięty wynik się nie zmienia, więc te dwa odczyty nie potrzebują wspólnej transakcji.
+export async function tournamentBracketView(pool,accountId,id,category,{clock:tournamentTime=tournamentClock}={}){
+ tournamentCategory(category);
+ await ownCharacter(pool,accountId,id);
+ const {day}=await tournamentTime(pool);
+ const {rows:[t]}=await pool.query(`SELECT id,category,revision_id,${bracketJson} AS result FROM tournaments WHERE day=$1 AND category=$2 AND finished_at IS NOT NULL`,[day,category]);
+ if(!t)return {category,id:null,result:null};
+ const extras=await resultExtras(pool,t,(await loadCompetitiveRules(pool,t.revision_id)).tournament);
+ return {category,id:t.id,day,result:t.result,...extras};
+}
+// Jedna walka z logiem. Wczorajsza też, bo strona otwarta przed północą pokazuje jeszcze tamtą drabinkę.
+export async function tournamentMatchView(pool,accountId,id,tournamentId,round,index,{clock:tournamentTime=tournamentClock}={}){
+ await ownCharacter(pool,accountId,id);
+ const {day}=await tournamentTime(pool);
+ const {rows:[row]}=await pool.query("SELECT result->'rounds'->$3::int->$4::int AS match FROM tournaments WHERE id=$1 AND day>=$2::date-1 AND finished_at IS NOT NULL",[tournamentId,day,round,index]);
+ if(!row?.match)throw Error('not_found');
+ return {match:row.match};
+}
 export async function tournamentView(pool,accountId,id,{clock:tournamentTime=tournamentClock}={}){
  const c=await pool.connect();
  try{
   await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
-  const {rows:[self]}=await c.query('SELECT id,level FROM characters WHERE id=$1 AND account_id=$2',[id,accountId]);
-  if(!self)throw Error('not_found');
+  const self=await ownCharacter(c,accountId,id);
   const clock=await tournamentTime(c);
-  const {rows}=await c.query('SELECT id,category,result,finished_at,revision_id FROM tournaments WHERE day=$1 ORDER BY category',[clock.day]);
+  const {rows}=await c.query("SELECT id,category,result->'winner' AS winner,finished_at,revision_id FROM tournaments WHERE day=$1 ORDER BY category",[clock.day]);
   const {rows:entrantsToday}=await c.query('SELECT t.category,e.character_id,e.name,e.level FROM tournament_entrants e JOIN tournaments t ON t.id=e.tournament_id WHERE t.day=$1 ORDER BY t.category,e.enrolled_at,e.character_id',[clock.day]);
   const enrollment=entrantsToday.find(r=>r.character_id===self.id)?.category??null;
   const {rows:[published]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
@@ -39,13 +63,14 @@ export async function tournamentView(pool,accountId,id,{clock:tournamentTime=tou
    const t=rows.find(r=>r.category===category);
    const entrants=entrantsToday.filter(r=>r.category===category).map(r=>({id:r.character_id,name:r.name,level:r.level}));
    const revisionId=t?.revision_id??published.id,config=t? (await loadCompetitiveRules(c,revisionId)).tournament:current;
-   return {category,...rules,...config.categories[category],revisionId,fee:String(config.fee),goldReward:String(config.goldReward),...t?.result?await resultExtras(c,t,config):{},id:t?.id??null,entrants,result:t?.result??null,finishedAt:t?.finished_at??null,canEnroll:clock.phase==='open'&&!enrollment&&!t?.finished_at&&self.level>=rules.min&&self.level<=rules.max&&entrants.length<tournamentCapacity};
+   return {category,...rules,...config.categories[category],revisionId,fee:String(config.fee),goldReward:String(config.goldReward),id:t?.id??null,entrants,finished:Boolean(t?.finished_at),winner:t?.winner??null,finishedAt:t?.finished_at??null,canEnroll:clock.phase==='open'&&!enrollment&&!t?.finished_at&&self.level>=rules.min&&self.level<=rules.max&&entrants.length<tournamentCapacity};
   }));
   const {rows:history}=await c.query('SELECT t.day::text,t.category,t.id,t.result->\'winner\' AS winner,t.finished_at FROM tournaments t JOIN tournament_entrants e ON e.tournament_id=t.id WHERE e.character_id=$1 AND t.finished_at IS NOT NULL ORDER BY t.day DESC LIMIT 30',[id]);
   const {rows:[wallet]}=await c.query("SELECT balance::text FROM wallets WHERE character_id=$1 AND currency_id='gold'",[id]);
   await c.query('COMMIT');return {...clock,level:self.level,enrollment,categories,history,gold:wallet?.balance??'0',fee:String(current.fee),goldReward:String(current.goldReward),capacity:tournamentCapacity};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
+const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/tournament(?:\/(enroll)|\/results\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}))?$/i;
 export function tournamentHandler(auth,pool){
  return async(req,path)=>{
@@ -57,13 +82,22 @@ export function tournamentHandler(auth,pool){
   if(!account)return {status:401,body:{error:'unauthorized'}};
   try{
    if(tournamentId)return {status:200,body:await tournamentResultView(pool,account.id,id,tournamentId)};
-   if(!action)return {status:200,body:await tournamentView(pool,account.id,id)};
+   if(!action){
+    const query=new URL(req.url??'/','http://localhost').searchParams;
+    if(query.has('tournament')){
+     const [matchTournament,round,index]=['tournament','round','match'].map(key=>query.get(key)??'');
+     if(!uuid.test(matchTournament)||!/^\d{1,2}$/.test(round)||!/^\d{1,2}$/.test(index))throw Error('invalid_request');
+     return {status:200,body:await tournamentMatchView(pool,account.id,id,matchTournament,Number(round),Number(index))};
+    }
+    const category=query.get('category');
+    return {status:200,body:category===null?await tournamentView(pool,account.id,id):await tournamentBracketView(pool,account.id,id,category)};
+   }
    let input;
    try{
     if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']??''))throw Error();
     const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>4096)throw Error();chunks.push(chunk);}
     input=JSON.parse(Buffer.concat(chunks).toString('utf8'));
-    if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).length!==2||typeof input.category!=='string'||typeof input.expectedRevisionId!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(input.expectedRevisionId))throw Error();
+    if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).length!==2||typeof input.category!=='string'||typeof input.expectedRevisionId!=='string'||!uuid.test(input.expectedRevisionId))throw Error();
    }catch{return {status:400,body:{error:'invalid_request'}};}
    return {status:200,body:await enrollTournament(pool,account.id,id,input.category,{expectedRevisionId:input.expectedRevisionId})};
   }catch(e){
