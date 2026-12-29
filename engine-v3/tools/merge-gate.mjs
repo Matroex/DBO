@@ -2,6 +2,7 @@
 // Checks the conditions from docs/agents/orchestration.md that a script can see and merges exactly the checked commit.
 // With --hook it is the PreToolUse hook (.claude/settings.json) that refuses a bare `gh pr merge`.
 import {execFileSync} from 'node:child_process';
+import {readFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 
 // Only at the start of a command, so a message that quotes it passes. shortcut: `gh api` can still merge.
@@ -44,6 +45,28 @@ export function refusals(pr){
 // How many commits of Enginev3 the head lacks.
 export const behindBy=(gh,head)=>JSON.parse(gh('api','repos/{owner}/{repo}/compare/Enginev3...'+head)).behind_by;
 
+// A checkout that was not updated runs an older gate, without the conditions added since (#121 was merged that way).
+export const staleGate=(gh,source)=>{
+ const latest=gh('api','-H','Accept: application/vnd.github.raw','repos/{owner}/{repo}/contents/engine-v3/tools/merge-gate.mjs?ref=Enginev3');
+ return latest.replaceAll('\r','')!==source.replaceAll('\r','');
+};
+
+export function merge(number,gh,source){
+ if(staleGate(gh,source)){
+  console.error('Nie scalam PR '+number+': ta bramka różni się od tej na Enginev3. Uruchom ją z aktualnego worktree (git fetch, git worktree add <katalog> origin/Enginev3).');
+  return 1;
+ }
+ const pr=JSON.parse(gh('pr','view',number,'--json',
+  'state,isDraft,baseRefName,mergeStateStatus,headRefOid,statusCheckRollup,comments,reviews,files'));
+ // Asked last, right before the merge. shortcut: another merge in these seconds passes, so merge one at a time.
+ pr.behindBy=behindBy(gh,pr.headRefOid);
+ const problems=refusals(pr);
+ if(problems.length){console.error('Nie scalam PR '+number+':\n'+problems.join('\n'));return 1;}
+ gh('pr','merge',number,'--merge','--match-head-commit',pr.headRefOid);
+ console.log('Scalony PR '+number+' ('+pr.headRefOid.slice(0,8)+').');
+ return 0;
+}
+
 async function main(argument){
  if(argument==='--hook'){
   let input='';
@@ -54,15 +77,7 @@ async function main(argument){
  }
  if(!/^\d+$/.test(argument??'')){console.error('Usage: node engine-v3/tools/merge-gate.mjs <PR number>');return 1;}
  const gh=(...args)=>execFileSync('gh',args,{encoding:'utf8',maxBuffer:1<<26});
- const pr=JSON.parse(gh('pr','view',argument,'--json',
-  'state,isDraft,baseRefName,mergeStateStatus,headRefOid,statusCheckRollup,comments,reviews,files'));
- // Asked last, right before the merge. shortcut: another merge in these seconds passes, so merge one at a time.
- pr.behindBy=behindBy(gh,pr.headRefOid);
- const problems=refusals(pr);
- if(problems.length){console.error('Nie scalam PR '+argument+':\n'+problems.join('\n'));return 1;}
- gh('pr','merge',argument,'--merge','--match-head-commit',pr.headRefOid);
- console.log('Scalony PR '+argument+' ('+pr.headRefOid.slice(0,8)+').');
- return 0;
+ return merge(argument,gh,readFileSync(new URL(import.meta.url),'utf8'));
 }
 
 if(import.meta.url===pathToFileURL(process.argv[1]).href)process.exitCode=await main(process.argv[2]);
