@@ -20,6 +20,32 @@ const slots = ['bron', 'opaska', 'kolczyki', 'naszyjnik', 'zbroja', 'rekawice', 
 const saiyanSlot = (slot: string) => slot === 'bron' ? 'miecz' : slot;
 const royalSlot = (slot: string) => slot === 'zbroja' ? 'pancerz' : saiyanSlot(slot);
 
+// Sety trzech ras: układ jak u Saiyan i Ziemian, każdy z dziewięciu setów ma własne materiały ze szkatułek.
+// Kolejność: progi 100, 250, 500; w progu materiały do +4…+6 i do +7…+9.
+const raceSets = {
+  nameczanin: [
+    [['perla-z-morz-namek', 'sok-z-nameczanskiej-agawy'], ['rozgwiazda-z-namek', 'czulki-nameczanskiej-zaby']],
+    [['sadzonka-ajisy', 'kora-drzewa-ajisa'], ['rog-smoka-porungi', 'kwiat-wody-bogow', 'nasiono-swietego-drzewa']],
+    [['luska-super-smoka', 'owoc-drzewa-kaioshinow'], ['jedwab-z-szat-kaio', 'odlamany-jelec-miecza-z', 'pioro-anielskiej-aury']]
+  ],
+  majin: [
+    [['masa-regeneracyjna-majina', 'esencja-cukrowej-przemiany'], ['grzyb-przemiany', 'puch-magicznego-dywanu']],
+    [['fragment-kokonu-buu', 'pylek-kwiatu-z-krolestwa-demonow'], ['nic-z-plaszcza-demona', 'skamieniala-kropla-sliny-dabury', 'ciern-diabelskiej-rozy']],
+    [['odlamek-kachinu', 'kadzidlo-z-palacu-enmy'], ['atrament-z-ksiegi-wyrokow', 'fragment-trzeciego-oka', 'kropla-magicznego-nektaru']]
+  ],
+  'demon-mrozu': [
+    [['soczewka-kapsuly-desantowej', 'probka-plynu-regeneracyjnego'], ['filtr-komory-leczniczej', 'smiglo-robota-zwiadowczego']],
+    [['luska-lodowego-smoka', 'odlamek-szkla-z-planety-vampa'], ['ruda-z-planety-m2', 'cewka-komory-grawitacyjnej', 'nanowlokno-tsufulian']],
+    [['okruch-areny-turnieju-mocy', 'rdzen-nieskonczonej-energii'], ['iskra-zniszczenia', 'kropla-plynnego-metalu-baby', 'odlamek-pierscienia-czasu']]
+  ]
+};
+// Biały → 100 → 250 → 500 dla setów o identyfikatorach <prefiks>-<próg>-<miejsce>.
+const ladder = (prefix: string) => Object.fromEntries([
+  ...Object.entries(starters).map(([id, slot]) => [id, prefix + '-100-' + slot]),
+  ...slots.map(slot => [prefix + '-100-' + slot, prefix + '-250-' + slot]),
+  ...slots.map(slot => [prefix + '-250-' + slot, prefix + '-500-' + slot])
+]);
+
 interface Tier {
   prefix: string;
   stepOffset: number;
@@ -55,7 +81,11 @@ export const upgradeRulesV1 = {
     {prefix: 'earth-250-', stepOffset: 20, chanceFactor: .8, powder: 'rare',
       early: earthEarly, late: earthLate, reforge: secondReforge},
     {prefix: 'earth-500-', stepOffset: 30, chanceFactor: .6, powder: 'epic',
-      early: earthEarly, late: earthLate}
+      early: earthEarly, late: earthLate},
+    ...Object.entries(raceSets).flatMap(([race, sets]) => sets.map(([early, late], i) => ({
+      prefix: race + ['-100-', '-250-', '-500-'][i]!, stepOffset: [10, 20, 30][i]!, chanceFactor: [.9, .8, .6][i]!,
+      powder: ['common', 'rare', 'epic'][i]!, early: early!, late: late!, reforge: [firstReforge, secondReforge][i]
+    })))
   ] as readonly Tier[],
   recipes: {
     saiyan: Object.fromEntries([
@@ -63,10 +93,9 @@ export const upgradeRulesV1 = {
       ...slots.map(slot => ['sayan-50-' + saiyanSlot(slot), 'sayan-250-' + saiyanSlot(slot)]),
       ...slots.map(slot => ['sayan-250-' + saiyanSlot(slot), 'royal-500-' + royalSlot(slot) + '-krola-saiyan'])
     ]),
-    ziemianin: Object.fromEntries([
-      ...Object.entries(starters).map(([id, slot]) => [id, 'earth-100-' + slot]),
-      ...slots.map(slot => ['earth-100-' + slot, 'earth-250-' + slot]),
-      ...slots.map(slot => ['earth-250-' + slot, 'earth-500-' + slot])
-    ])
+    ziemianin: ladder('earth'),
+    nameczanin: ladder('nameczanin'),
+    majin: ladder('majin'),
+    'demon-mrozu': ladder('demon-mrozu')
   } satisfies Record<string, Record<string, string>>
 };
