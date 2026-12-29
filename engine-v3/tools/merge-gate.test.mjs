@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {bareMerge,refusals,behindBy} from './merge-gate.mjs';
+import {bareMerge,refusals,behindBy,merge} from './merge-gate.mjs';
 
 const head='1b1bcacfa1a2c62ec5618e351f37e6002ff3a4b8';
 const note=(body,createdAt='2026-01-01T00:00:00Z',authorAssociation='OWNER')=>({body,createdAt,authorAssociation});
@@ -45,4 +45,24 @@ test('the gate counts what the head lacks, not what it adds',()=>{
 test('the hook refuses a bare merge, not text that mentions it',()=>{
  for(const command of ['gh pr merge 5 --merge','cd x && gh pr merge 5','gh -R o/r pr merge 5'])assert.ok(bareMerge(command),command);
  for(const command of ['gh pr view 5','git commit -m "no gh pr merge"','node engine-v3/tools/merge-gate.mjs 5'])assert.ok(!bareMerge(command),command);
+});
+
+test('the gate merges only when it is the one on Enginev3 and the head is up to date',t=>{
+ t.mock.method(console,'log',()=>{});
+ t.mock.method(console,'error',()=>{});
+ const run=({latest='gate\r\n',behind=0}={})=>{
+  const merged=[];
+  const gh=(...args)=>{
+   const path=args.at(-1);
+   if(args[0]==='api')return path.includes('/contents/')?latest:JSON.stringify({behind_by:behind});
+   if(args[1]==='view')return JSON.stringify(pr());
+   merged.push(args);
+   return '';
+  };
+  return {code:merge('5',gh,'gate\n'),merged};
+ };
+ assert.deepEqual(run(),{code:0,merged:[['pr','merge','5','--merge','--match-head-commit',head]]});
+ // #121 was merged by a gate from a checkout that did not yet have the up-to-date condition.
+ assert.deepEqual(run({latest:'gate with one more condition\n'}),{code:1,merged:[]});
+ assert.deepEqual(run({behind:2}),{code:1,merged:[]});
 });

@@ -11,6 +11,7 @@ Pracują agenci OpenBota: orkiestrator nie implementuje, najwyżej dwa zadania i
 - Testy bazy i przeglądarki uruchamia CI na pull requeście (`.github/workflows/engine-v3-db.yml`).
 - CI trwa ok. 2× dłużej niż zwykle (`gh run list`)? Zobacz, na którym kroku stoi job. Zwis GitHuba przed testem: anuluj i puść ten sam head. Zwis na teście: zbadaj, nie ponawiaj w ciemno.
 - Działanie w przeglądarce: skill `verify-dbo-engine`.
+- Przed zmianą plików przeczytaj, czego nauczyły poprzednie zadania: `node engine-v3/tools/lessons.mjs <ścieżki>`.
 
 Gałęzie robocze wychodzą z `Enginev3` i tam idą pull requesty (GitHub, `gh`).
 
@@ -18,7 +19,6 @@ Gałęzie robocze wychodzą z `Enginev3` i tam idą pull requesty (GitHub, `gh`)
 
 | Reguła | Wymusza |
 |---|---|
-| Poprawna składnia `.mjs` i `.js` | `npm run check:syntax` (w `npm test`) |
 | Bez nowych błędów lintu, w tym w `src/` niezaczekanych zapytań `.query()` i promise'ów ze znanym typem (wywołań na `any` reguła nie widzi) | `npm run lint`; stary dług w `eslint-suppressions.json` |
 | Bez nowych błędów typów w `src/` | `npm run typecheck`; stary dług w `typecheck-baseline.json` |
 | CI uruchamia każdy test bazy (nowego nigdzie nie dopisujesz) i każdy test `.sql` | `npm run test:db`, `tools/harness.test.mjs` |
@@ -32,13 +32,12 @@ Gałęzie robocze wychodzą z `Enginev3` i tam idą pull requesty (GitHub, `gh`)
 | Pamięć podręczna w pamięci procesu (TTL) ma test z SQL jako wzorcem (remisy, polskie znaki) i współdzielenie odczytu; wzór: `engine-v3/test/arena-ranking-db.integration.mjs` | brak, pilnuje review |
 | PR z kodem ma wpis w `dziennik/` (niżej); `DZIENNIK.md` jest zamknięty | `tools/harness-gate.mjs` (`.github/workflows/harness.yml`) |
 | Numery migracji i ADR się nie powtarzają | `tools/harness.test.mjs` |
-| CI publikuje porty produkcyjnego proxy tylko na `127.0.0.1` (runnery GitHuba trzymają `127.0.0.2:443`) | `tools/harness.test.mjs` |
-| Skrypty `.mjs` w `.claude/skills/` mają poprawną składnię i importują istniejące eksporty (lintu tam nie ma) | `tools/harness.test.mjs` |
 | Zmienna `DBO_*` czytana przez grę dociera z `.env` przez oba Compose i jest w `.env.example` (wyjątki z podziałem na pliki w teście); dumpy bazy są poza gitem | `tools/harness.test.mjs` |
+| Zadanie CI ma limit czasu do 20 minut | `tools/harness.test.mjs` |
 | `AGENTS.md` ma najwyżej 8000 znaków | `tools/harness.test.mjs` |
 | Zabezpieczenie (blokada, `freeze`, odrzucenie spóźnionej odpowiedzi) ma test, który pada po jego usunięciu; sprawdź to, usuwając je. Przy zmianie blokad test przechodzi każdy wynik akcji równolegle z tym, co blokuje te same wiersze (klucz obcy też blokuje), wzór: `engine-v3/test/pvp-war-db.integration.mjs` | brak, pilnuje review |
 | Po review nie powtarzasz testów ręcznych, które przeszły, chyba że zmiana ich dotyka; testujesz nowe i niesprawdzone. CI leci w całości | brak, decyzja użytkownika |
-| Scala tylko przez `node engine-v3/tools/merge-gate.mjs <nr>`: baza `Enginev3` i jej aktualny stan w gałęzi, `CLEAN`, wszystkie przebiegi zielone, ostatnia ocena ≥ 8/10 dla obecnego head | ten skrypt i hook w `.claude/settings.json` |
+| Scala tylko przez `node engine-v3/tools/merge-gate.mjs <nr>`: skrypt i gałąź mają aktualny `Enginev3`, `CLEAN`, wszystkie przebiegi zielone, ostatnia ocena ≥ 8/10 dla obecnego head | ten skrypt i hook w `.claude/settings.json` |
 | Zmiana harnessu ma bardzo szczegółową recenzję, inaczej ocena to najwyżej 7 ([orkiestracja](docs/agents/orchestration.md#recenzja-zmian-harnessu)) | brak, pilnuje Recenzent |
 
 Nie dopisuj wyjątków ani nie podnoś zapisanego długu, żeby przejść bramkę. Po naprawie starych błędów zmniejsz zapis: `npm run lint -- --prune-suppressions`, `npm run typecheck -- --update`. Przy przeniesieniu lub podziale pliku jego dług przechodzi razem z kodem, o ile suma nie rośnie.
