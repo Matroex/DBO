@@ -24,10 +24,14 @@ test('the winner stays in today and history without the fight result, also for r
   };
   const expected=[result.winner,result.winner];
   assert.deepEqual(await winners(),expected);
+  // Settlement itself stores the winner: it must survive without the result, before any backfill.
+  await pool.query("UPDATE tournaments SET result='{}'::jsonb WHERE id=$1",[tournamentId]);
+  assert.deepEqual(await winners(),expected);
+  await pool.query('UPDATE tournaments SET result=$2::jsonb WHERE id=$1',[tournamentId,JSON.stringify(result)]);
   // A row settled by the previous server version: result only. The migration fills it in.
   await pool.query('UPDATE tournaments SET winner=NULL WHERE id=$1',[tournamentId]);
   assert.deepEqual(await winners(),expected);
-  await pool.query(await readFile(new URL('../migrations/229_tournament_winner.sql',import.meta.url),'utf8'));
+  await pool.query(await readFile(new URL('../migrations/230_tournament_winner.sql',import.meta.url),'utf8'));
   // Fight logs can be dropped later; the winner must not depend on them.
   await pool.query("UPDATE tournaments SET result='{}'::jsonb WHERE id=$1",[tournamentId]);
   assert.deepEqual(await winners(),expected);
