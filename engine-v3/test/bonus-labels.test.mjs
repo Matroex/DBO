@@ -39,7 +39,7 @@ test('bonusy wpisane przedmiotowi działają jak te z planów',()=>{
 });
 test('zakresy ataku, minusy i klucze pokazane jako znaki',()=>{
  assert.deepEqual(baseBonusLines({attackMin:5,attackMax:6,bossRespawnMinutes:2,moveSpeedPct:-10,critChance:1},String,{skip:['critChance']}),
-  ['Wartość ataku 5–6 (PvM–PvP)','Czas odrodzenia bossa −2 min','Szybkość ruchu −10%']);
+  ['Wartość ataku 5–6 (PvM–PvP)','Czas odnowienia bossa −2 min','Szybkość ruchu −10%']);
 });
 test('bonusy pokazane w dymku działają na postać',()=>{
  assert.deepEqual(spiritEquipmentModifiers([{resolved:{spiritualPointChancePct:2,spiritualEarnChancePct:3}}]),{signChancePct:2,earnChancePct:3,extraPointChancePct:2});

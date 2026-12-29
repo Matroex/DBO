@@ -14,6 +14,7 @@ import {validateMarkRules} from './mark-rules.mjs';
 import {validateChestRules} from './chest-rules.mjs';
 import {validateZeniRules} from './zeni-pack-rules.mjs';
 import {validateCardRules} from './card-rules.mjs';
+import {validateRebirthRules} from './rebirth-rules.mjs';
 import {validateKnowledgeRules} from './knowledge-rules.mjs';
 import {validateAscensionRules} from './ascension-rules.mjs';
 import {validateTechniqueBookRules} from './technique-book-rules.mjs';
@@ -170,6 +171,7 @@ export function validateStudioDefinition(kind,data,definitionId){
  else if(kind==='combat_rules'&&definitionId==='chest_rules'){validateChestRules(data);}
  else if(kind==='combat_rules'&&definitionId==='zeni_packs'){validateZeniRules(data);}
  else if(kind==='combat_rules'&&definitionId==='card_rules'){validateCardRules(data);}
+ else if(kind==='combat_rules'&&definitionId==='rebirth'){validateRebirthRules(data);}
  else if(kind==='combat_rules'&&definitionId==='knowledge'){validateKnowledgeRules(data);}
  else if(kind==='combat_rules'&&definitionId==='skills'){validateSkillRules(data);}
  else if(kind==='combat_rules'&&definitionId==='spirit'){validateSpiritRules(data);}

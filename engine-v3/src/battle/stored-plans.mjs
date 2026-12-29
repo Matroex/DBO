@@ -15,7 +15,7 @@ const defs={
  techniqueCritChance:['Szansa na trafienie krytyczne technik',1,10,'%'],techniqueCritDamage:['Obrażenia krytyczne technik',1,10,'%'],
  attackSpeedPct:['Szybkość ataku',1,20,'%'],mobExpPct:['EXP z mobów',1,20,'%'],
  doublePvmExpPct:['Szansa na podwójny EXP z PvM',1,5,'%'],trainingBaseBonusPercent:['Bazowa wartość treningu',1,5,'%'],
- bossRespawnMinutes:['Czas odrodzenia bossa',1,5,' min'],dropChancePct:['Szansa na drop przedmiotów',1,1,'%'],
+ bossRespawnMinutes:['Czas odnowienia bossa',1,5,' min'],dropChancePct:['Szansa na drop przedmiotów',1,1,'%'],
  upgradeChancePct:['Szansa na ulepszenie przedmiotu',1,10,'%'],
  averageDamagePair:['Średnie obrażenia',-30,60,'%'],
  averageDamagePct:['średnich obrażeń',-30,60,'%'],

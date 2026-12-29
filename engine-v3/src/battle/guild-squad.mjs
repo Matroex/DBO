@@ -19,7 +19,7 @@ const power=s=>attributeKeys.reduce((sum,k)=>sum+(Number(s.attributes[k])||0),0)
 export async function loadSquad(c,characterIds,revisionId,mode='pvp'){
  if(!characterIds.length)throw Error('empty_squad');
  const members=[];
- for(const id of characterIds)members.push({id,snapshot:await loadPlayerSnapshot(c,id,revisionId,{mode,squad:true})});
+ for(const id of characterIds)members.push({id,snapshot:await loadPlayerSnapshot(c,id,revisionId,{mode,squad:true,pve:mode==='pvm'})});
  members.sort((a,b)=>power(b.snapshot)-power(a.snapshot)||(a.id<b.id?-1:1));
  const lead=members[0],sum=pick=>members.reduce((total,m)=>total+(Number(pick(m.snapshot))||0),0);
  const snapshot={...structuredClone(lead.snapshot),

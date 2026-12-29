@@ -1,0 +1,121 @@
+// [T-008] Odrodzenie, ściana poziomu i Boska presja. Kreator → Parametry gry → Odrodzenie.
+// Przy wyłączniku (albo braku definicji) gra działa jak bez tego systemu: wywołujący dostaje rules=null.
+
+// state: cel liczy się ze stanu w chwili kliknięcia; reszta to liczniki (przy 1. odrodzeniu cały dorobek, potem od poprzedniego).
+/** @type {[string,string,string,{goal:number,state?:boolean,max?:number}][]} */
+const categoryRows=[
+ ['trainings','Spędzone godziny na treningu','bazowej wartości treningu',{goal:30}],
+ ['mobs','Zabite moby','EXP z mobów',{goal:50000}],
+ ['pvmPoints','Punkty PvM','Zenkai Power',{goal:50000}],
+ ['overLevel','Poziom ponad ścianę','całego EXP',{goal:10,state:true}],
+ ['power','Moc postaci','ataku',{goal:1000000,state:true}],
+ ['pvpWins','Wygrane PvP','ataku w PvP',{goal:200}],
+ ['fame','Chwała','obrony w PvP',{goal:2000}],
+ ['crafted','Wytworzony ekwipunek','zniżki materiałów u kowala',{goal:100}],
+ ['worldBosses','World Bossy','obrażeń w bossów',{goal:30}],
+ ['plus9','Przedmioty na +9','szansy ulepszenia',{goal:20}],
+ ['loot','Zdobyte przedmioty','szansy dropu',{goal:5000}],
+ ['miniBalls','Miniaturowe Smocze Kule','szansy na miniaturową kulę',{goal:100}],
+ ['orbLevel','Poziom Kuli KI','Energii KI',{goal:20,state:true,max:50}],
+ ['orbPower','Moc Kuli KI','dropu cząsteczek KI',{goal:300,state:true}],
+ ['spirit','Rozwój duchowy','szansy na punkt rozwoju',{goal:10,state:true,max:36}],
+ ['frags','Fragi','obrażeń krytycznych',{goal:100}],
+ ['fish','Ryby','złota',{goal:500}],
+ ['towerFloors','Piętra Wieży Mocy','HP',{goal:50}]
+];
+export const rebirthCategories=Object.freeze(categoryRows.map(([id,label,bonus,extra])=>Object.freeze({id,label,bonus,state:false,...extra})));
+export const rebirthCategory=id=>rebirthCategories.find(c=>c.id===id);
+
+// Drzewko Odrodzenia: 16 węzłów w każdej ścieżce, odblokowywanych po kolei. Węzeł 1 to Zenkai Power z walk PvM,
+// reszta czeka na umiejętności od właściciela. Węzeł bez efektu, wartości albo kosztu nie jest do kupienia.
+export const treePaths=Object.freeze([['intelligence','Inteligencja'],['ki','Energia KI'],['strength','Siła'],['speed','Szybkość'],['endurance','Wytrzymałość']]);
+export const treeNodeCount=16;
+export const treeEffects=Object.freeze([['zenkaiPvm','Szansa na Zenkai Power po walce PvM (%)'],...rebirthCategories.map(c=>[c.id,'Bonus do '+c.bonus+' (%)'])]);
+// Domyślne nazwy węzłów 2–16 (właściciel, task 6jGxM8rRHJvfQ9hH); edytowalne w kreatorze.
+const nodeNames={
+ strength:'Twarde Pięści,Mocny Zamach,Miażdżący Cios,Łamacz Pancerzy,Żelazne Mięśnie,Pogromca Bossów,Furia Wojownika,Cios w Punkt,Rozbicie Gardy,Siła Olbrzyma,Duch Areny,Dziki Gniew,Łowca Tytanów,Niszczycielski Szał,Tytan',
+ speed:'Lekki Krok,Zwinne Ręce,Szybki Atak,Celne Oko,Wiatr w Nogach,Sokoli Wzrok,Rytm Treningu,Ostre Cięcie,Seria Ciosów,Pęd Komety,Taniec na Arenie,Instynkt,Fart Łowcy,Nieuchwytny,Błysk',
+ endurance:'Twarda Skóra,Wielkie Serce,Tarcza Łowcy,Mocna Garda,Kamienne Ciało,Zapora,Niezłomne Zdrowie,Chłodna Głowa,Skorupa,Niewzruszona Góra,Bastion Areny,Drugi Oddech,Obrońca,Żelazna Twierdza,Mur',
+ intelligence:'Bystry Umysł,Szybka Nauka,Nos Łowcy,Smykałka Kupca,Skupienie,Oświecenie,Oszczędny Kowal,Pewna Ręka,Mądrość Walki,Geniusz,Kryształowy Wzrok,Skarbnik,Mistrz Rzemiosła,Wielka Wiedza,Mędrzec',
+ ki:'Pamięć KI,Dyscyplina KI,Porażenie KI,Naładowany Cios,Obieg Energii,Przebijający Promień,Pancerz Aury,Mącenie Umysłu,Wyssanie KI,Głęboka Medytacja,Przytłaczająca Aura,Dezintegracja,Przebudzenie Mocy,Dominacja KI,Przeładowanie KI'
+};
+const defaultNode=path=>(_,i)=>i?{name:nodeNames[path].split(',')[i-1],description:'',effect:'',value:0,cost:0}:{name:'Iskra Zenkai',description:'Szansa na Zenkai Power po walce PvM.',effect:'zenkaiPvm',value:0,cost:0};
+export const treeNodeOpen=node=>!!node?.effect&&node.value>0&&node.cost>0;
+// Bonusy z odrodzeń plus efekty kupionych węzłów (pierwsze `nodes` w wybranej ścieżce).
+export function withTree(bonuses,tree,path,nodes){
+ const out={...bonuses};
+ for(const node of tree?.paths?.[path]?.slice(0,nodes??0)??[])if(node.effect)out[node.effect]=Number(out[node.effect]??0)+node.value;
+ return out;
+}
+
+export const defaultRebirthRules=Object.freeze({
+ enabled:false,firstWall:200,wallStep:200,maxRebirths:10,
+ // Kara EXP zależna od poziomu ponad ścianę (%); między progami wykładniczo, powyżej ostatniego stała.
+ expPenalty:[{over:1,pct:14},{over:10,pct:80},{over:20,pct:96},{over:30,pct:99.2}],
+ pressureEveryLevels:20,pressurePct:10,pressureMaxPct:90,
+ removalMaxPct:99,removalMinPct:75,expBonusPct:50,pointsPerCategory:10,categoryBaseBonusPct:0.1,
+ secondGoalMultiplier:4,nextGoalMultiplier:3,techniqueLevel4:600,techniqueLevel5:800,
+ categories:Object.fromEntries(rebirthCategories.map(c=>[c.id,{goal:c.goal,weight:1,maxBonusPct:5}])),
+ tree:{resetZeni:0,paths:Object.fromEntries(treePaths.map(([id])=>[id,Array.from({length:treeNodeCount},defaultNode(id))]))}
+});
+
+const limits={firstWall:[1,1000000,true],wallStep:[1,1000000,true],maxRebirths:[0,1000,true],pressureEveryLevels:[1,1000000,true],pressurePct:[0,100],pressureMaxPct:[0,99],removalMaxPct:[0,100],removalMinPct:[0,100],expBonusPct:[0,10000],pointsPerCategory:[0,1000,true],categoryBaseBonusPct:[0,100],secondGoalMultiplier:[1,1000],nextGoalMultiplier:[1,1000],techniqueLevel4:[1,2147483647,true],techniqueLevel5:[1,2147483647,true]};
+export function validateRebirthRules(data){
+ const fail=()=>{throw Error('invalid_content_definition');};
+ const record=(v,keys)=>!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
+ const number=(n,min,max,whole)=>typeof n==='number'&&Number.isFinite(n)&&n>=min&&n<=max&&(!whole||Number.isSafeInteger(n));
+ if(!record(data,Object.keys(defaultRebirthRules))||typeof data.enabled!=='boolean')fail();
+ for(const [key,[min,max,whole]] of Object.entries(limits))if(!number(data[key],min,max,whole))fail();
+ if(data.removalMinPct>data.removalMaxPct)fail();
+ const points=data.expPenalty;
+ if(!Array.isArray(points)||!points.length||points.length>20||!points.every((p,i)=>record(p,['over','pct'])&&number(p.over,i?points[i-1].over+1:1,1000000,true)&&number(p.pct,0,99.99)))fail();
+ if(!record(data.categories,rebirthCategories.map(c=>c.id)))fail();
+ for(const c of Object.values(data.categories))if(!record(c,['goal','weight','maxBonusPct'])||!number(c.goal,1,1e15)||!number(c.weight,0,1000)||!number(c.maxBonusPct,data.categoryBaseBonusPct,1000))fail();
+ const tree=data.tree,text=(v,max)=>typeof v==='string'&&v.length<=max;
+ if(!record(tree,['resetZeni','paths'])||!number(tree.resetZeni,0,1000000000,true)||!record(tree.paths,treePaths.map(([id])=>id)))fail();
+ for(const nodes of Object.values(tree.paths))if(!Array.isArray(nodes)||nodes.length!==treeNodeCount||!nodes.every((n,i)=>record(n,['name','description','effect','value','cost'])&&text(n.name,60)&&text(n.description,300)&&(i?n.effect===''||treeEffects.some(([id])=>id===n.effect):n.effect==='zenkaiPvm')&&number(n.value,0,1000)&&number(n.cost,0,1000000,true)))fail();
+ return structuredClone(data);
+}
+// Zasady z definicji treści; null = system wyłączony.
+export const activeRebirthRules=data=>data?.enabled===true?validateRebirthRules(data):null;
+
+export const wallLevel=(rules,count)=>rules.firstWall+rules.wallStep*count;
+export const levelsOverWall=(rules,count,level)=>Math.max(0,level-wallLevel(rules,count));
+// Jaka część EXP zostaje po karze ściany (1 = bez kary).
+export function wallRemainder(rules,over){
+ if(over<=0)return 1;
+ let from={over:0,left:1};
+ for(const p of rules.expPenalty){
+  const to={over:p.over,left:1-p.pct/100};
+  if(over<=to.over)return from.left*(to.left/from.left)**((over-from.over)/(to.over-from.over));
+  from=to;
+ }
+ return from.left;
+}
+export const pressurePct=(rules,count,level)=>Math.min(rules.pressureMaxPct,rules.pressurePct*Math.ceil(levelsOverWall(rules,count,level)/rules.pressureEveryLevels));
+// Mnożnik zdobywanego EXP (w milionowych) na danym poziomie: premie za odrodzenia × kara ściany.
+export function expFactorPpm(rules,count,allExpPct,level){
+ const factor=(1+(rules.expBonusPct*count+allExpPct)/100)*wallRemainder(rules,levelsOverWall(rules,count,level));
+ return Math.max(1,Math.round(factor*1e6));
+}
+export function categoryGoal(rules,id,count){
+ const goal=Math.round(rules.categories[id].goal*(count?rules.secondGoalMultiplier*rules.nextGoalMultiplier**(count-1):1));
+ return Math.min(goal,rebirthCategory(id)?.max??goal);
+}
+// values: dorobek w kategoriach (liczniki już po odjęciu stanu z poprzedniego odrodzenia).
+export function rebirthProgress(rules,count,values){
+ let weight=0,sum=0;
+ const categories=rebirthCategories.map(c=>{
+  const goal=categoryGoal(rules,c.id,count),value=Math.max(0,Number(values[c.id])||0),progress=Math.min(1,value/goal),set=rules.categories[c.id];
+  weight+=set.weight;sum+=set.weight*progress;
+  return {id:c.id,label:c.label,bonus:c.bonus,value,goal,progress,
+   points:Math.floor(progress*rules.pointsPerCategory),maxPoints:rules.pointsPerCategory,
+   bonusPct:Math.round((rules.categoryBaseBonusPct+(set.maxBonusPct-rules.categoryBaseBonusPct)*progress)*1000)/1000,maxBonusPct:set.maxBonusPct};
+ });
+ const readiness=weight?sum/weight:0;
+ return {categories,readiness,removalPct:rules.removalMaxPct-(rules.removalMaxPct-rules.removalMinPct)*readiness};
+}
+// Statystyka po odrodzeniu: startowa zostaje, z reszty zostaje (100 − removalPct)%.
+export function statAfterRebirth(value,starter,removalPct){
+ return value<=starter?value:starter+Math.floor((value-starter)*(100-removalPct)/100);
+}

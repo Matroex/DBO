@@ -131,8 +131,26 @@ Postać bierze udział, gdy w chwili rundy stoi na polu bossa i nie jest zajęta
 **Pula łupu**:
 Liczba losowań ze światowego World Bossa dzielona według udziału w obrażeniach; od 1% co najmniej jedno.
 
-**Odrodzenie World Bossa**:
+**Odnowienie World Bossa**:
 Czas od pokonania, po którym World Boss znów pojawia się na mapie.
+_Avoid_: odrodzenie (to dotyczy postaci)
+
+## Odrodzenie
+
+**Odrodzenie**:
+Postać po dojściu do ściany poziomu wraca na poziom 1 i traci część wytrenowanych statystyk, za to dostaje trwałe bonusy i punkty odrodzenia.
+
+**Ściana poziomu**:
+Poziom, powyżej którego postać dostaje coraz mniej EXP; każde odrodzenie przesuwa ją wyżej.
+
+**Boska presja**:
+Kara do statystyk w walce z mobami i bossami za poziom ponad ścianę.
+
+**Drzewko Odrodzenia**:
+Pięć ścieżek po 16 węzłów, kupowanych po kolei za punkty odrodzenia. Ścieżkę wybiera się na zawsze; węzły można zresetować za Zeni.
+
+**Gotowość do odrodzenia**:
+Ważona część wykonanych celów kategorii; im większa, tym mniej statystyk postać traci.
 
 **Esencja**:
 Przedmiot PvP z pokonanego World Bossa, zakładany na jedno miejsce „Esencja”; jej jakość losuje się raz, przy zdobyciu, i nie da się jej podnieść.
