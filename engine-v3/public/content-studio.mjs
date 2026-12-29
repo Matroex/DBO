@@ -33,6 +33,7 @@ import {storageForm} from './storage-form.mjs';
 import {markForm} from './mark-form.mjs';
 import {chestForm} from './chest-form.mjs';
 import {knowledgeForm} from './knowledge-form.mjs';
+import {knowledgeEntries,bonusDepartments,effectName} from './knowledge-bonuses.mjs';
 import {knowledgeRuleId,defaultKnowledgeRules,commonLayers} from './knowledge-rules.mjs';
 import {zeniPackForm} from './zeni-pack-form.mjs';
 import {cardForm} from './card-form.mjs';
@@ -1238,7 +1239,14 @@ function knowledgeChoices(){
   ...(rule('headhunters')?.quests??[]).map(q=>['hunter:'+q.id,'Łowca głów: '+q.button]),
   ...chests.map(id=>['chest:'+id,'Otwarcie: '+(itemName.get(id)??id)]),
   ...[...containers,'malz'].map(id=>['container:'+id,'Otwarcie: '+(itemName.get(id)??id)])];
- return {items,enemies,sources};
+ // Efekty tylko dla przedmiotów, które są w treści; domyślna nazwa to nazwa przedmiotu.
+ const itemTitle=new Map(of('item').map(d=>[d.id,d.data.name??d.id]));
+ const entries=knowledgeEntries({},(rule('fishing')?.fish??[]).map(f=>f.friedId)).flatMap(e=>{
+  if(!e.item)return [e];
+  const id=[e.item,e.item+'-14',e.item+'-30'].find(x=>itemTitle.has(x));
+  return id?[{...e,name:effectName(itemTitle.get(id))}]:[];
+ });
+ return {items,enemies,sources,entries,depts:bonusDepartments};
 }
 // Treść sprzed Bazy wiedzy nie ma tej definicji: formularz startuje z domyślnych, a zapis ją tworzy.
 const newKnowledge=()=>({kind:'combat_rules',id:knowledgeRuleId,data:defaultKnowledgeRules()});

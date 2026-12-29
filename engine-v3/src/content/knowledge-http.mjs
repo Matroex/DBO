@@ -1,16 +1,15 @@
 // Player-facing, read-only projection of the current published catalog.
 import {catalogContent,publishedRevisionId} from './content-cache.mjs';
-import {buildKnowledge} from './knowledge-index.mjs';
+import {buildKnowledge,slotLabels} from './knowledge-index.mjs';
+import {bonusDepartments} from './knowledge-bonuses.mjs';
 import {loadEnemyStatRules,enemyStats} from '../battle/enemy-stats.mjs';
 import {mobRewardXp,validateMobXpRules} from '../../dist/domain/mob-rewards.js';
 import {fitsItemRace} from '../client/item-categories.mjs';
 
 const reply=(status,body)=>({status,body});
 const size=30;
-const sections={item:'items',enemy:'enemies',common:'common',race:'races',technique:'techniques'};
+const sections={item:'items',enemy:'enemies',common:'common',race:'races',technique:'techniques',bonus:'bonuses'};
 // Kolejność tu to kolejność miejsc w dziale.
-const slotLabels={bron:'Broń',zbroja:'Zbroja',rekawice:'Rękawice',pas:'Pas',opaska:'Opaska',buty:'Buty',kolczyki:'Kolczyki',naszyjnik:'Naszyjnik',pierscien:'Pierścień','materiał':'Materiały',particle:'Cząsteczki',
- energia:'Kula Energii KI','energia-ki':'Energia KI',chi:'Chi',symbol:'Symbol',stroj:'Strój',esencja:'Esencja',scouter:'Scouter',tytul:'Tytuły',wedka:'Wędka',uzytkowy:'Użytkowe',quest:'Fabularne','pozostałe':'Pozostałe'};
 const slotOrder=Object.keys(slotLabels);
 const departments=['bronie','zbroje','bizuteria','materialy','inne'];
 const enemyModes=['mob','boss','worldboss','groupboss'];
@@ -42,7 +41,7 @@ function enemyNumbers(statRules,xpRules,e){
 // Indeks liczymy raz na opublikowaną rewizję: publikacja zmienia id, więc zmiany z kreatora widać od razu.
 function knowledgeIndex(pool,revisionId){
  return catalogContent(revisionId,'knowledge',async()=>{
-  const {rows}=await pool.query("SELECT kind,definition_id AS id,data FROM content_definitions WHERE revision_id=$1 AND kind IN ('item','enemy','loot_table','quest','recipe','combat_rules','race','technique','pickup') ORDER BY kind,definition_id",[revisionId]);
+  const {rows}=await pool.query("SELECT kind,definition_id AS id,data FROM content_definitions WHERE revision_id=$1 AND kind IN ('item','enemy','loot_table','quest','recipe','plan_rules','combat_rules','race','technique','pickup') ORDER BY kind,definition_id",[revisionId]);
   const statRules=await loadEnemyStatRules(pool,revisionId).catch(error=>{
    // Brak zasad to stan treści; chwilowy błąd bazy nie może zostać w pamięci indeksu do następnej publikacji.
    if(error.message!=='Missing mob rules')throw error;
@@ -64,7 +63,7 @@ export function knowledgeHandler(auth,pool,{loadMaps=async()=>[]}={}){
   const number=(name,fallback)=>{const v=p.get(name);return !v?fallback:/^[1-9][0-9]{0,6}$/.test(v)?Number(v):NaN;};
   const page=number('page',1),from=number('from',1),to=number('to',9999999);
   const dept=p.get('dept')??'',mode=p.get('mode')??'',race=p.get('race')??'';
-  if(!Object.hasOwn(sections,kind)||query.length>100||Number.isNaN(page+from+to)||page>9999||id&&id.length>192||dept&&!departments.includes(dept)||mode&&!enemyModes.includes(mode)||race.length>64)return reply(400,{error:'invalid_request'});
+  if(!Object.hasOwn(sections,kind)||query.length>100||Number.isNaN(page+from+to)||page>9999||id&&id.length>192||dept&&!(kind==='bonus'?Object.hasOwn(bonusDepartments,dept):departments.includes(dept))||mode&&!enemyModes.includes(mode)||race.length>64)return reply(400,{error:'invalid_request'});
   const revisionId=await publishedRevisionId(pool);
   if(!revisionId)return reply(503,{error:'knowledge_unavailable'});
   const index=await knowledgeIndex(pool,revisionId);
@@ -75,11 +74,19 @@ export function knowledgeHandler(auth,pool,{loadMaps=async()=>[]}={}){
    return e=>({...e,maps:e.maps.length?e.maps.map(m=>names.get(m)??m):['Wszystkie otwarte lokacje']});
   };
   if(id){
-   const entry=kind==='item'?index.items.get(index.aliases.get(id)??id):kind==='enemy'?index.enemies.get(id):null;
+   const entry=kind==='item'?index.items.get(index.aliases.get(id)??id):kind==='enemy'?index.enemies.get(id):kind==='bonus'?index.bonuses.get(id):null;
    if(!entry)return reply(404,{error:'not_found'});
+   if(kind==='item')return reply(200,{entry:{...entry,upgrades:index.upgrade(entry.id)}});
    return reply(200,{entry:kind==='enemy'?(await places())(entry):entry});
   }
   if(kind==='common')return reply(200,{text,layers:index.layers});
+  if(kind==='bonus'){
+   // Jeden dział naraz; wpisanie nazwy szuka we wszystkich.
+   const all=[...index.bonuses.values()],depts=Object.entries(bonusDepartments).filter(([d])=>all.some(x=>x.dept===d)).map(([d,label])=>({id:d,label}));
+   const picked=depts.some(d=>d.id===dept)?dept:depts[0]?.id??'';
+   const entries=all.filter(x=>query?x.name.toLocaleLowerCase('pl').includes(query):x.dept===picked).map(({rows,text:_,...x})=>x);
+   return reply(200,{text,dept:picked,depts,entries,page:1,hasNext:false,total:entries.length});
+  }
   const all=kind==='item'?[...index.items.values()]:kind==='enemy'?[...index.enemies.values()]:index[kind];
   let found=all.filter(x=>x.name.toLocaleLowerCase('pl').includes(query)
    &&(kind!=='item'||(!race||fitsItemRace(x,race))&&x.requiredLevel>=from&&x.requiredLevel<=to)
