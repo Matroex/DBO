@@ -1,7 +1,7 @@
 // Ustawienia Bazy wiedzy (combat_rules „knowledge”): słowa zamiast szans, opisy działów i ukryte rzeczy.
 // Plik czyta też kreator w przeglądarce. Bez definicji w treści obowiązują wartości domyślne.
 export const knowledgeRuleId='knowledge';
-export const sectionTexts=['items','enemies','common','races','techniques'];
+export const sectionTexts=['items','enemies','common','races','techniques','bonuses'];
 // Warstwy łupu wspólnego dla wielu potworów: klucz źródła to „common:<warstwa>”.
 export const commonLayers=Object.freeze({
  world:'Wspólna tabela potworów',hidden:'Ukryty łup potworów',particles:'Cząsteczki',miniature:'Miniaturowe Smocze Kule',chests:'Szkatułki i klucze',cards:'Karty DBOIdle'
@@ -17,7 +17,13 @@ const text=(v,max,min=1)=>typeof v==='string'&&v.length<=max&&v.trim().length>=m
 const key=v=>typeof v==='string'&&/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,191}$/.test(v);
 const list=(v,max,check)=>{need(Array.isArray(v)&&v.length<=max);v.forEach(x=>need(check(x)));};
 export function validateKnowledgeRules(data){
- need(record(data)&&Object.keys(data).length===6&&record(data.texts));
+ // „bonuses” i „order” doszły później: opublikowana starsza wersja ich nie ma.
+ need(record(data)&&record(data.texts)&&Object.keys(data).filter(k=>k!=='bonuses'&&k!=='order').length===6);
+ if(data.bonuses!==undefined){
+  need(record(data.bonuses)&&Object.keys(data.bonuses).length<=500);
+  for(const [id,c] of Object.entries(data.bonuses))need(key(id)&&record(c)&&Object.entries(c).every(([k,v])=>k==='name'?text(v,60,0):k==='text'?text(v,600,0):k==='hidden'&&typeof v==='boolean'));
+ }
+ if(data.order!==undefined)list(data.order,500,key);
  need(Object.entries(data.texts).every(([k,v])=>sectionTexts.includes(k)&&text(v,2000,0)));
  need(Array.isArray(data.words)&&data.words.length>=1&&data.words.length<=10);
  // Progi malejąco, ostatni od zera: każda szansa dostaje dokładnie jedno słowo.

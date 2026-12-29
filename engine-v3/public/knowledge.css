@@ -64,6 +64,9 @@
 #knowledgePage .kb-stats dd{margin:2px 0 0;font-size:18px;font-weight:700;color:#ffe3ae;overflow-wrap:anywhere}
 #knowledgePage .kb-pager{margin-top:14px}
 #knowledgePage .kb-back{margin-bottom:4px}
+#knowledgePage .kb-upgrade{display:flex;flex-direction:column;gap:10px}
+#knowledgePage .kb-upgrade .kb-needs{justify-content:center}
+#knowledgePage .kb-note{margin:0;color:#9fb6cb;font-size:12px;text-align:center}
 @media (max-width:600px){
  #game #pageBody>#knowledgePage{padding:2px 4px 12px;border-width:10px}
  #knowledgePage .kb-depts{grid-template-columns:repeat(3,minmax(0,1fr))}
