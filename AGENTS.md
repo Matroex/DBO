@@ -9,6 +9,7 @@ Pracują agenci OpenBota: orkiestrator nie implementuje, najwyżej dwa zadania i
 - Sam lint: `npm run lint`. Same typy: `npm run typecheck`
 - Testy bazy na jednorazowym PostgreSQL (Docker), każdy plik na własnej bazie: `npm run test:db` albo `npm run test:db -- test/<nazwa>.integration.mjs`. Dodany lub zmieniony test uruchom przed oddaniem. Pliki z `tools/db-tests.mjs` (`ownStack`) działają tylko w CI.
 - Testy bazy i przeglądarki uruchamia CI na pull requeście (`.github/workflows/engine-v3-db.yml`).
+- CI trwa ok. 2× dłużej niż zwykle (`gh run list`)? Zobacz, na którym kroku stoi job. Zwis GitHuba przed testem: anuluj i puść ten sam head. Zwis na teście: zbadaj, nie ponawiaj w ciemno.
 - Działanie w przeglądarce: skill `verify-dbo-engine`.
 
 Gałęzie robocze wychodzą z `Enginev3` i tam idą pull requesty (GitHub, `gh`).
