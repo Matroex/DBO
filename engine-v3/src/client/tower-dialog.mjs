@@ -41,6 +41,7 @@ export async function openTowerDialog(api,options){
  }
  window.addEventListener('blur',clear);
  function fail(e){clearInterval(timer);session.failed=true;say('Błąd sesji: '+e.message);}
+ const send=()=>session.send(()=>predicted?.cleared).catch(fail);
  const held=()=>[...keys].reduce((n,k)=>n|map[k],0)|[...pointers.values()].reduce((n,k)=>n|k,0);
 
  function cloud(x,y,s){ctx.beginPath();for(const [dx,dy,r] of [[0,0,14],[16,-7,17],[34,0,13],[17,4,18]])ctx.arc(x+dx*s,y+dy*s,r*s,0,Math.PI*2);ctx.fill();}
@@ -129,12 +130,12 @@ export async function openTowerDialog(api,options){
    if(!session.enqueue(input))break;
    acc-=TOWER_TICK_MS;previous=predicted;predicted=advanceTower(predicted,input);
    if(predicted.recoveryUntil!==previous.recoveryUntil)fall={start:now,x:previous.x,height:previous.height};
-   // Szczyt wysyłamy od razu, bez czekania na kolejną paczkę co 200 ms.
-   if(predicted.cleared)void session.flush().catch(fail);
+   // Szczyt wysyłamy od razu, bez czekania na kolejną paczkę co sekundę.
+   if(predicted.cleared)void send();
   }}catch(e){fail(e);}
   if(predicted)draw(now);frame=requestAnimationFrame(animate);
  }
  dialog.showModal();say('Rozpoczynanie sesji…');
- try{await session.start();if(closed)return;timer=setInterval(()=>{void session.flush().catch(fail);},200);frame=requestAnimationFrame(animate);}catch(e){fail(e);}
+ try{await session.start();if(closed)return;timer=setInterval(()=>{void send();},1000);frame=requestAnimationFrame(animate);}catch(e){fail(e);}
  return {close};
 }

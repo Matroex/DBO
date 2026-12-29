@@ -17,13 +17,21 @@ const FOE={stance:[0,4,150],march:[4,4,100],attack:[24,8,50],hit:[32,4,75],death
 const loop=([from,count,ms],now)=>from+Math.floor(now/ms)%count;
 const once=([from,count,ms],time)=>time<0||time>=count*ms?null:from+Math.floor(time/ms);
 
+// Paczka ticków po 25 ms: co 250 ms, a po zmianie klawiszy już po 125 ms. Nowe klawisze cofają się najwyżej o 125 ms.
+// Cisza w sieci dłuższa niż paczka (400 ms) nie jest doganiana.
+export const TOWER_BATCH_MS=16*25;
+export function manualTowerBatch(elapsedMs,bits,sentBits){
+ const ticks=Math.floor(Math.min(TOWER_BATCH_MS,elapsedMs)/25),changed=bits!==sentBits;
+ if(ticks<(changed?5:10))return null;
+ return Array.from({length:ticks},(_,i)=>changed&&sentBits!==null&&i<ticks-5?sentBits:bits);
+}
 export function createTowerAnimator(){
  let prev=null,hero=null,foes=[],shots=[],numbers=[];
  function update(tower,hp,now){
   if(!prev||prev.floor!==tower.floor){
    hero=null;shots=[];numbers=[];
    foes=tower.foes.map(f=>({x:foeX(f.z),gone:f.hp<=0,movedAt:-1e9,act:null,windEnd:null}));
-   prev={...tower,hp,heroShown:heroX(tower.position),movedAt:-1e9,at:now};
+   prev={...tower,hp,heroShown:heroX(tower.position),movedAt:-1e9,at:now,framed:now,span:250,heroSpan:250};
    return;
   }
   const acted=tower.heroMs>prev.heroMs;
@@ -42,6 +50,8 @@ export function createTowerAnimator(){
    if(!hero||once(hero.seq,now-hero.at)===null)hero={seq:HERO.hit,at:now};
   }
   let movedAt=prev.movedAt;
+  // Ruch rozkładamy na odstęp między stanami (z zapasem na wahania sieci), żeby nie szarpał; odskok zostaje szybki.
+  const span=Math.min(340,Math.max(90,now-prev.at+40)),heroSpan=tower.position<prev.position?90:span;
   if(tower.position!==prev.position)movedAt=now;
   tower.foes.forEach((f,i)=>{
    const old=prev.foes[i],state=foes[i];if(!old||!state)return;
@@ -53,15 +63,16 @@ export function createTowerAnimator(){
    if(f.windupMs!==null)state.windEnd=now+f.windupMs;
    else if(old.windupMs!==null){state.windEnd=null;if(f.hp>0)state.act={seq:FOE.attack,at:now};}
   });
-  prev={...tower,hp,heroShown:prev.heroShown,movedAt,at:prev.at};
+  prev={...tower,hp,heroShown:prev.heroShown,movedAt,at:now,framed:prev.framed,span,heroSpan};
  }
  function frame(now){
   if(!prev)return null;
   // Kroki z serwera przychodzą paczkami: pozycja dogania je płynnie.
-  const ease=Math.min(1,Math.max(0,now-prev.at)/90);prev.at=now;
-  prev.heroShown+=(heroX(prev.position)-prev.heroShown)*ease;
+  // Stała prędkość: z każdą klatką ubywa część drogi proporcjonalna do czasu, który został na dojście.
+  const step=Math.max(0,now-prev.framed),share=span=>{const left=prev.at+span-prev.framed;return left>step?step/left:1;};
+  prev.heroShown+=(heroX(prev.position)-prev.heroShown)*share(prev.heroSpan);
   const sprite=hero?once(hero.seq,now-hero.at):null;
-  const walking=now-prev.movedAt<250;
+  const walking=now-prev.movedAt<350;
   const out={floor:prev.floor,hero:{x:prev.heroShown,frame:sprite,walk:null},foes:[],shots:[],impacts:[],numbers:[],charge:prev.charge};
   if(sprite===null){
    if(prev.charge)out.hero.frame=loop([8,12,50],now);
@@ -70,7 +81,7 @@ export function createTowerAnimator(){
   }
   prev.foes.forEach((f,i)=>{
    const state=foes[i];if(!state||state.gone)return;
-   state.x+=(foeX(f.z)-state.x)*ease;
+   state.x+=(foeX(f.z)-state.x)*share(prev.span);
    const act=state.act?once(state.act.seq,now-state.act.at):null;
    let index;
    if(state.act?.seq===FOE.death){
@@ -80,9 +91,10 @@ export function createTowerAnimator(){
    }else if(f.hp<=0){state.gone=true;return;}
    // Zapowiedź ciosu ma pierwszeństwo przed reakcją na trafienie: to sygnał do odskoku.
    else if(state.windEnd!==null)index=8+Math.max(0,Math.min(15,Math.floor((TELEGRAPH-(state.windEnd-now))/50)));
-   else index=act??(now-state.movedAt<250?loop(FOE.march,now):loop(FOE.stance,now));
+   else index=act??(now-state.movedAt<350?loop(FOE.march,now):loop(FOE.stance,now));
    out.foes.push({i,x:state.x,frame:index,art:foeArt(f,i,prev.floor),boss:f.boss,warn:state.windEnd!==null});
   });
+  prev.framed=now;
   const target=prev.foes.findIndex(f=>f.hp>0),aim=foes[target<0?foes.length-1:target]?.x??600;
   shots=shots.filter(s=>now-s.at<FLIGHT+400);
   for(const s of shots){
