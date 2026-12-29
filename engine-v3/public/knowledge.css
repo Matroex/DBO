@@ -1,0 +1,47 @@
+/* Baza wiedzy: oprawa jak w albumie kart (granat, złoto). */
+.dbi-knowledge{width:min(100%,900px);margin:0 auto;box-sizing:border-box;border:1px solid #b08c52;border-radius:9px;background:linear-gradient(180deg,#152c45,#091625);padding:14px 16px;color:#eaf4ff}
+.dbi-knowledge [hidden]{display:none!important}
+.kb-head h2{margin:0 0 10px;font:700 26px Georgia,serif;color:#ffd085}
+.kb-tabs,.kb-filters,.kb-pager,.kb-needs,.kb-chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.kb-tabs{border-bottom:2px solid #b58a4d;padding-bottom:10px;margin-bottom:12px}
+.dbi-knowledge button{min-height:38px;padding:7px 12px;border:1px solid #4b697f;border-radius:6px;background:#162c3e;color:#e1ecf5;font:600 13px system-ui,sans-serif;cursor:pointer}
+.dbi-knowledge button:disabled{opacity:.45;cursor:default}
+.dbi-knowledge .kb-tab[aria-current]{border-color:#dfb973;background:#3a2c17;color:#ffd085}
+.kb-filters{align-items:flex-end}
+.kb-filters label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:#a8bfd1}
+.kb-filters :is(input,select){min-height:38px;box-sizing:border-box;padding:7px 10px;border:1px solid #4b697f;border-radius:6px;background:#0d1c2c;color:#eef5fb;font:13px system-ui,sans-serif;max-width:100%}
+.kb-filters input[type=number]{width:96px}
+.kb-status:empty{display:none}
+.kb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin-top:12px}
+.dbi-knowledge .kb-card{display:flex;align-items:center;gap:10px;text-align:left;border:1px solid #38536a;border-radius:6px;background:#0d1c2c;padding:8px;min-height:58px;overflow-wrap:anywhere}
+.dbi-knowledge button.kb-card:hover{border-color:#dfb973}
+.kb-card>span:not(.kb-icon){min-width:0;display:flex;flex-direction:column;gap:2px}
+.kb-card small,.kb-list small{color:#8fa9bd;font-weight:400;font-size:12px}
+.kb-icon{flex:none;width:40px;height:40px;display:grid;place-items:center;border:1px solid #916c3d;border-radius:5px;background:#14100d;color:#ffd085;font-weight:800;overflow:hidden}
+.kb-icon img{width:100%;height:100%;object-fit:contain}
+.kb-big{width:84px;height:84px;font-size:32px}
+.kb-hero{display:flex;gap:14px;align-items:center;margin-top:12px}
+.kb-hero h3{margin:0 0 6px;font:700 22px Georgia,serif;color:#f3e0b4;overflow-wrap:anywhere}
+.kb-chip{border:1px solid #4b697f;border-radius:20px;padding:3px 10px;font-size:12px;color:#c9dbe8}
+#knowledgePage .kb-section{margin-top:10px}
+.kb-section h3{font-size:13px;color:#efc985;margin:0 0 6px;padding-bottom:6px;border-bottom:1px solid #8b7858}
+.kb-list,.kb-effects{list-style:none;margin:0;padding:0}
+.kb-list li{display:flex;flex-direction:column;gap:4px;padding:8px 0;border-bottom:1px solid #38536a}
+.kb-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.kb-path{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;font-size:13px}
+.dbi-knowledge .kb-link{display:inline-flex;align-items:center;gap:8px;text-align:left;border:0;background:none;padding:2px 0;min-height:32px;color:#8fd0ff;text-decoration:underline;overflow-wrap:anywhere}
+.kb-row>.kb-link{min-width:0}
+.kb-arrow{color:#b58a4d}
+.kb-word{flex:none;border:1px solid #b08c52;border-radius:4px;padding:3px 8px;font-size:12px;font-weight:700;color:#ffd085;background:#3a2c17}
+.kb-effects li{padding:2px 0;font-size:13px}
+.kb-text{color:#c9dbe8;font-size:13px;white-space:pre-line}
+.kb-empty{color:#8197a7;font-size:13px;font-style:italic}
+.kb-stats{display:grid;grid-template-columns:max-content 1fr;gap:4px 18px;margin:0;font-size:13px}
+.kb-stats dt{color:#a8bfd1}.kb-stats dd{margin:0;color:#f3e0b4;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.kb-pager{justify-content:center;margin-top:12px}
+.dbi-knowledge .kb-back{margin-top:4px}
+@media (max-width:600px){
+ .dbi-knowledge{padding:10px}
+ .kb-grid{grid-template-columns:1fr}
+ .kb-filters label:first-child{flex:1 1 100%}
+}
