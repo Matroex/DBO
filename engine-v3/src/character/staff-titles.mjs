@@ -7,6 +7,15 @@ export const staffTitles=Object.freeze({
  'bog-zniszczenia':Object.freeze({id:'title-bog-zniszczenia',role:'moderator'})
 });
 const titleIds=Object.values(staffTitles).map(t=>t.id);
+// [T-003] Sprite GM na mapie: tytuł Zeno albo Twórcy. Rola też, bo tytuł można odblokować z samego przedmiotu.
+export const devilFormId='gm:devil-form';
+const lookFrom=id=>`FROM character_titles gt JOIN characters gc ON gc.id=gt.character_id JOIN account_roles gr ON gr.account_id=gc.account_id AND gr.role IN ('gm','admin') WHERE gt.character_id=${id} AND gt.title_id IN ('title-zeno','title-tworca')`;
+// Podzapytanie: null = zwykły wygląd, false = sprite GM, true = włączona Devil form.
+export const devilFormSql=characterId=>`(SELECT bool_or(gt.devil_form) ${lookFrom(characterId)})`;
+export async function setDevilForm(c,characterId,on){
+ const {rowCount}=await c.query(`UPDATE character_titles SET devil_form=$2 WHERE title_id IN ('title-zeno','title-tworca') AND character_id=(SELECT gt.character_id ${lookFrom('$1')} LIMIT 1)`,[characterId,on]);
+ if(!rowCount)throw Error('technique_locked');
+}
 export async function setStaffTitle(pool,actorId,{characterId,title}){
  if(typeof characterId!=='string'||!uuid.test(characterId)||!(title===null||Object.hasOwn(staffTitles,title)))throw Error('invalid_request');
  const c=await pool.connect();
