@@ -142,14 +142,18 @@ async function refreshQuickSlots(force=false){
  }catch{}
 }
 // '' albo włączona forma wyłącza przemianę, inna ją włącza; wygląd i przyciski biorą stan z serwera.
+// '' to „Forma podstawowa”: wyłącza i przemianę rasy, i Devil form.
 function chooseForm(formId){
- if(formId===devilFormId){
-  if(!busy)void run(async()=>{await api.setTransformation(id(),devilFormId,worldForms.devil()?'deactivate':'activate');await refreshQuickSlots(true);},true);
-  return;
+ if(busy)return;
+ const running=quickState.running,devil=worldForms.devil()===true,changes=[];
+ if(formId===devilFormId)changes.push([devilFormId,devil?'deactivate':'activate']);
+ else{
+  if(!formId&&devil)changes.push([devilFormId,'deactivate']);
+  const techniqueId=quickState.techByForm?.[formId||running];
+  if(techniqueId)changes.push([techniqueId,!formId||formId===running?'deactivate':'activate']);
  }
- const running=quickState.running,techniqueId=quickState.techByForm?.[formId||running];
- if(!techniqueId||busy)return;
- void run(async()=>{await api.setTransformation(id(),techniqueId,!formId||formId===running?'deactivate':'activate');await refresh();await refreshQuickSlots(true);if(currentPage==='techniques')await loadCombatAndTechniques();if(currentPage==='world')renderWorldOverview();},true);
+ if(!changes.length)return;
+ void run(async()=>{for(const [techniqueId,action] of changes)await api.setTransformation(id(),techniqueId,action);await refresh();await refreshQuickSlots(true);if(currentPage==='techniques')await loadCombatAndTechniques();if(currentPage==='world')renderWorldOverview();},true);
 }
 function renderQuickSlots(){
  const host=$('quickSlots'),owned=new Set(quickState.forms),topSsj=[...ssjOrder].reverse().find(f=>owned.has(f));
@@ -3343,6 +3347,8 @@ async function refreshPresence(){
  if(presencePending||!character||!mapId||!api.authenticated()||document.hidden||currentPage!=='world')return;
  presencePending=true;
  try{const data=await api.worldPresence(character);if(character===id()&&mapId===world?.map?.id&&data.mapId===mapId&&currentPage==='world'){
+  // Nadany albo odebrany tytuł GM: sam stan (i przyciski) dociąga zwykły odczyt przemian.
+  if(worldForms.devil()!==undefined&&(typeof data.devilForm==='boolean')!==(typeof worldForms.devil()==='boolean'))void refreshQuickSlots(true);
   if(presenceView?.mapId!==mapId||presenceView?.character!==character)peerTracks=new Map();
   presenceView={character,mapId,peers:data.peers,registry:data.registry??[],instantFights:data.instantFights===true,bosses:data.bosses??[],groupBosses:data.groupBosses??[],clockOffset:data.now?data.now-Date.now():0,received:performance.now()};
   for(const entry of presenceView.registry){if(entry.cooldown>0)pvpCooldowns.set(entry.id,presenceView.received+entry.cooldown*1000);else pvpCooldowns.delete(entry.id);}peerTracks=trackPeers(peerTracks,data.peers,performance.now());

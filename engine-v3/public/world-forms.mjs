@@ -16,6 +16,7 @@ export function createRaceSprites(redraw){
 export const devilFormId='gm:devil-form';
 export function createGmSprites(redraw){
  let sheets;
+ const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
  const load=()=>sheets??=['gm','devil','devilintro'].map(name=>{const image=new Image();image.onload=redraw;image.src='/engine-art/forms/body-'+name+'.png';return image;});
  return {
   walk:()=>load()[0],
@@ -28,7 +29,7 @@ export function createGmSprites(redraw){
     ctx.drawImage(intro,n%4*96,Math.floor(n/4)*112,96,112,-25,-42,50,58);return true;
    }
    if(!walk.naturalWidth)return false;
-   const step=Math.floor(time/130),col=moving?step%4:step%2*2;
+   const step=Math.floor(time/130),col=moving?step%4:reduced?.matches?0:step%2*2;
    ctx.drawImage(walk,col*80,facing*96,80,96,-20,-34,40,50);return true;
   }
  };
@@ -110,7 +111,8 @@ export function createWorldForms(getRace=()=>'saiyan',choose=()=>{}){
  // Przyciski tylko dla posiadanych form; serwer oddaje już tylko formy rasy postaci.
  const owned=()=>[...[...unlocked].map(id=>{const f=available().find(x=>x.id===id);return {id,level:Math.min(5,Math.max(1,names[id]?.level??1)),name:names[id]?.name??f?.name??id,description:names[id]?.description??'',color:f?.color??'#9fb5c8'};}),
   ...typeof devil==='boolean'?[{id:devilFormId,level:1,name:'Devil form',description:'Sam wygląd na mapie, bez wpływu na statystyki i walkę.',color:'#3d8bff'}]:[]];
- const isOn=id=>id===devilFormId?devil===true:running===id;
+ // „Forma podstawowa” (id '') to brak przemiany rasy i Devil form.
+ const isOn=id=>id===devilFormId?devil===true:id?running===id:!running&&devil!==true;
  const formButton=form=>{
   const button=document.createElement('button');button.type='button';button.dataset.form=form.id;
   button.style.setProperty('--energy',form.color);
@@ -151,8 +153,8 @@ export function createWorldForms(getRace=()=>'saiyan',choose=()=>{}){
    portrait.src='/engine-art/techniques/'+(f.id===devilFormId?'devil-form':f.id)+'_'+f.level+'.png';
    name.textContent=f.name;small.textContent=f.description;text.append(name,small);
    state.textContent=isOn(f.id)?'Cofnij przemianę':'Przemień się';
-   // Devil form ma własny przełącznik: '' wyłączyłoby przemianę rasy.
-   button.append(portrait,text,state);button.onclick=()=>choose(f.id!==devilFormId&&running===f.id?'':f.id);
+   // Włączoną formę wyłącza jej własne id; '' to „Forma podstawowa”, która zdejmuje też Devil form.
+   button.append(portrait,text,state);button.onclick=()=>choose(f.id);
    return button;
   }));
   list.replaceChildren(heading,rows);

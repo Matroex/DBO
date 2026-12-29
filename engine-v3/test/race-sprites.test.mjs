@@ -268,3 +268,21 @@ test('GM sheets; Devil form walks, stands without steps, plays the entry once an
  forms.setDevil('other',true);
  assert.equal(forms.introAge(false,5000),undefined);
 });
+
+test('With Devil form on, the base button is not pressed; reduced motion freezes the Devil stance',t=>{
+ const element=()=>({dataset:{},style:{setProperty(){}},children:[],setAttribute(k,v){this[k]=v},append(){},replaceChildren(...c){this.children=c}});
+ globalThis.Image=class {naturalWidth=384};
+ globalThis.document={createElement:element};
+ globalThis.matchMedia=()=>({matches:true});
+ t.after(()=>{delete globalThis.Image;delete globalThis.document;delete globalThis.matchMedia;});
+ const forms=createWorldForms(),bar=forms.selector('hero');
+ const pressed=()=>bar.children.map(b=>b['aria-pressed']);
+ forms.setDevil('hero',false);
+ assert.deepEqual(pressed(),['true','false']);
+ forms.setDevil('hero',true);
+ assert.deepEqual(pressed(),['false','true']);
+ let x;
+ const sprites=createGmSprites(()=>{}),ctx={drawImage(...args){x=args[1];}};
+ sprites.devil(ctx,{moving:false,facing:0,time:130});assert.equal(x,0);
+ sprites.devil(ctx,{moving:true,facing:0,time:130});assert.equal(x,80);
+});

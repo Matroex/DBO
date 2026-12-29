@@ -24,7 +24,7 @@ const fresh=sharedReads(0);
 const pair=(a,b)=>a<b?a+'|'+b:b+'|'+a;
 // Patrzący jednym zapytaniem: postać, miejsce, gildia, żywa sesja i świeżość własnego wpisu. null = to nie jego postać.
 export async function presenceViewer(c,{characterId,accountId,tokenHash=''}){
- const {rows:[viewer]}=await c.query(`SELECT h.id,h.instant_fights,m.guild_id,l.map_id,l.position_x,l.position_y,s.token_hash IS NOT NULL AS session,
+ const {rows:[viewer]}=await c.query(`SELECT h.id,h.instant_fights,${devilFormSql('h.id')} AS "devilForm",m.guild_id,l.map_id,l.position_x,l.position_y,s.token_hash IS NOT NULL AS session,
    EXISTS(SELECT 1 FROM character_world_presence p WHERE p.account_id=h.account_id AND p.character_id=h.id AND p.token_hash=s.token_hash
     AND p.seen_at>=clock_timestamp()-($4::int*interval '1 second')) AS fresh
   FROM characters h JOIN character_world_location l ON l.character_id=h.id LEFT JOIN guild_members m ON m.character_id=h.id
@@ -100,6 +100,6 @@ export function worldPresenceHandler(auth,pool,{cacheMs=0,worldBosses=null,group
   const online=await shared('map:'+self.map_id,()=>onlineOnMap(pool,self.map_id));
   const peers=nearbyPeers(online,{accountId:account.id,self,guildId:self.guild_id});
   const here=bosses.filter(b=>b.mapId===self.map_id),cooldowns=here.length?await bossCooldowns(pool,self.id):null;
-  return reply(200,{mapId:self.map_id,peers,registry,instantFights,now:Date.now(),bosses:here.map(({mapId,...b})=>({...b,cooldownMs:cooldowns.get(b.id)??0})),groupBosses:giants.filter(b=>b.mapId===self.map_id).map(({mapId,...b})=>b)});
+  return reply(200,{mapId:self.map_id,devilForm:self.devilForm,peers,registry,instantFights,now:Date.now(),bosses:here.map(({mapId,...b})=>({...b,cooldownMs:cooldowns.get(b.id)??0})),groupBosses:giants.filter(b=>b.mapId===self.map_id).map(({mapId,...b})=>b)});
  };
 }

@@ -78,6 +78,14 @@ test('GM sprite and Devil form follow the Zeno/creator title; a plain player get
   await pool.query("INSERT INTO character_titles(character_id,title_id) VALUES($1,'title-zeno')",[player.hero.id]);
   assert.equal(await own(player),null);
   await assert.rejects(setTransformation(pool,player.account.id,player.hero.id,{techniqueId:'gm:devil-form',action:'activate'}),/technique_locked/);
+  // Rola gm z innym tytułem to nie Zeno ani Twórca.
+  const god=await make('dv_b');
+  await pool.query("INSERT INTO account_roles(account_id,role) VALUES($1,'gm')",[god.account.id]);
+  await pool.query("INSERT INTO character_titles(character_id,title_id) VALUES($1,'title-bog-swiatow')",[god.hero.id]);
+  assert.equal(await own(god),null);
+  assert.deepEqual(await toggle(god,'activate'),{status:409,body:{error:'technique_locked'}});
+  // Baza też nie przyjmie Devil form na innym tytule.
+  await assert.rejects(pool.query('UPDATE character_titles SET devil_form=true WHERE character_id=$1',[god.hero.id]),{code:'23514'});
   // Cudzej postaci nie włączy nikt.
   await assert.rejects(setTransformation(pool,player.account.id,creator.hero.id,{techniqueId:'gm:devil-form',action:'activate'}),/not_found/);
 
@@ -94,6 +102,9 @@ test('GM sprite and Devil form follow the Zeno/creator title; a plain player get
   assert.equal((await toggle(gm,'deactivate')).status,200);
   assert.equal(await seen(gm),false);
   await toggle(gm,'activate');
+  // Własny klient dowiaduje się o tytule także z odczytu obecności na mapie.
+  const mine=async()=>(await call(worldPresenceHandler(as(gm),pool),gm,'world-presence','POST',{})).body.devilForm;
+  assert.equal(await mine(),true);
   // Przemiana rasy i statystyki zostają.
   assert.equal((await pool.query('SELECT technique_id FROM character_transformation_state WHERE character_id=$1',[gm.hero.id])).rows[0]?.technique_id,'kaioken');
   assert.deepEqual(await stats(),before);
@@ -102,6 +113,7 @@ test('GM sprite and Devil form follow the Zeno/creator title; a plain player get
   await setStaffTitle(pool,creator.account.id,{characterId:gm.hero.id,title:null});
   assert.deepEqual([await own(gm),await seen(gm)],[null,null]);
   assert.equal((await toggle(gm,'activate')).status,409);
+  assert.equal(await mine(),null);
   await setStaffTitle(pool,creator.account.id,{characterId:gm.hero.id,title:'zeno'});
   assert.equal(await own(gm),false);
  }finally{await pool.end();}
