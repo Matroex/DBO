@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {bareMerge,refusals} from './merge-gate.mjs';
+import {bareMerge,refusals,behindBy} from './merge-gate.mjs';
 
 const head='1b1bcacfa1a2c62ec5618e351f37e6002ff3a4b8';
 const note=(body,createdAt='2026-01-01T00:00:00Z',authorAssociation='OWNER')=>({body,createdAt,authorAssociation});
-const pr=changes=>({state:'OPEN',isDraft:false,baseRefName:'Enginev3',mergeStateStatus:'CLEAN',headRefOid:head,
+const pr=changes=>({state:'OPEN',isDraft:false,baseRefName:'Enginev3',mergeStateStatus:'CLEAN',behindBy:0,headRefOid:head,
  statusCheckRollup:['harness','test','schema'].map(name=>({name,status:'COMPLETED',conclusion:'SUCCESS'})),
  comments:[note('Niezależna ocena: 9/10\n\nHead `1b1bcacf`.')],reviews:[],files:[{path:'engine-v3/src/a.mjs'}],...changes});
 
@@ -18,6 +18,9 @@ test('each unmet condition refuses the merge',()=>{
   [{baseRefName:'main'},/Enginev3/],
   [{isDraft:true},/szkicem/],
   [{mergeStateStatus:'DIRTY'},/CLEAN/],
+  // PR 108 was merged CLEAN and green while its head was two commits behind Enginev3.
+  [{behindBy:2},/nie zawiera aktualnego Enginev3 \(brakuje commitów: 2\)/],
+  [{behindBy:undefined},/nie wiadomo/],
   [{statusCheckRollup:[...green,{name:'extra',status:'IN_PROGRESS',conclusion:''}]},/IN_PROGRESS/],
   [{statusCheckRollup:[...green,{name:'extra',status:'COMPLETED',conclusion:'FAILURE'}]},/FAILURE/],
   [{statusCheckRollup:green.slice(0,2)},/schema/],
@@ -28,6 +31,15 @@ test('each unmet condition refuses the merge',()=>{
   [{comments:[note('Niezależna ocena: 9/10 `3aefbc00`')]},/nowe review/],
   [{comments:[note('Niezależna ocena: 9/10 `1b1bcacf`'),note('Niezależna ocena: 6/10 `1b1bcacf`','2026-01-02T00:00:00Z')]},/6\/10/]
  ])assert.match(refusals(pr(changes)).join('\n'),expected);
+});
+
+test('the gate counts what the head lacks, not what it adds',()=>{
+ // GitHub compares base...head: behind_by is what the head lacks, ahead_by what it adds.
+ const gh=(command,path)=>{
+  assert.equal(command,'api');
+  return JSON.stringify(path.endsWith('/compare/Enginev3...abc')?{behind_by:2,ahead_by:5}:{behind_by:5,ahead_by:2});
+ };
+ assert.equal(behindBy(gh,'abc'),2);
 });
 
 test('the hook refuses a bare merge, not text that mentions it',()=>{
