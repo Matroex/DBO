@@ -229,6 +229,8 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=n
     return {available:false,battle,position:null,quests:[]};
    }
   },
+  // Komplet do odświeżenia ekranu: dane postaci i świat.
+  load(id){return Promise.all([this.snapshot(id),this.worldSnapshot(id)]);},
   async snapshot(id){
    // Spirit status can settle elapsed learning and mutate persisted bonuses. Read other panels afterwards.
    const spirit=await this.spirit(id);

@@ -3681,7 +3681,7 @@ function questTargetName(target){
  const item=(view?.inventory?.items??[]).find(i=>i.definition_id===target);if(item?.definition?.name)return item.definition.name;
  return target;
 }
-async function refresh(){upgradeSelection=null;ascensionPicker.reset();if(!id()){view=world=null;return;}const character=id(),version=++viewVersion;const [next,nextWorld]=await Promise.all([api.snapshot(character),api.worldSnapshot(character)]);if(id()!==character||version!==viewVersion)return;view=next;world=nextWorld;mapStale=false;lastActivityRefresh=Date.now();lastBattleDetails=lastBattleInventory=performance.now();battleOrbStale=false;travelPanel.ensure();void refreshQuickSlots();void refreshParticles();lastBattleAttempt=performance.now();openingBattlePollAt=Number.isFinite(world.battle?.openingAttackInMs)?lastBattleAttempt+world.battle.openingAttackInMs:null;battlePollPaused=false;tabStorage?.setItem(characterKey,character);}
+async function refresh(){upgradeSelection=null;ascensionPicker.reset();if(!id()){view=world=null;return;}const character=id(),version=++viewVersion;const [next,nextWorld]=await api.load(character);if(id()!==character||version!==viewVersion)return;view=next;world=nextWorld;mapStale=false;lastActivityRefresh=Date.now();lastBattleDetails=lastBattleInventory=performance.now();battleOrbStale=false;travelPanel.ensure();void refreshQuickSlots();void refreshParticles();lastBattleAttempt=performance.now();openingBattlePollAt=Number.isFinite(world.battle?.openingAttackInMs)?lastBattleAttempt+world.battle.openingAttackInMs:null;battlePollPaused=false;tabStorage?.setItem(characterKey,character);}
 let characterSlots=null;
 function updateSlotPurchase(){
  const payer=characterSlots?.payers.find(row=>row.id===$('slotPayer').value),price=BigInt(characterSlots?.price??50);
@@ -4219,7 +4219,7 @@ setInterval(()=>{
     if(id()!==character||world?.battle?.id!==battleId)return;
     // Commands wait for this read to finish, but the polling request itself never sets global busy.
     if(battle.status!=='running'){
-     const [next,nextWorld]=await Promise.all([api.snapshot(character),api.worldSnapshot(character)]);
+     const [next,nextWorld]=await api.load(character);
      if(id()!==character||world?.battle?.id!==battleId)return;
      view=next;world=nextWorld;lastActivityRefresh=Date.now();
      if(!busy)render();

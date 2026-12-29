@@ -1,10 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import pg from 'pg';
+import {once} from 'node:events';
+import {setTimeout as sleep} from 'node:timers/promises';
 import {AuthService} from '../src/auth/service.mjs';
 import {CharacterService} from '../src/character/service.mjs';
 import {QuestService,recordQuestKill} from '../src/content/quest-service.mjs';
 import {grantItem} from '../src/inventory/repository.mjs';
+import {SpiritService} from '../src/character/spirit-session.mjs';
+import {TrainingService} from '../src/character/training-service.mjs';
+import {createPlayerApi} from '../src/client/player-api.mjs';
+import {createWorldRuntime} from '../src/battle/world-runtime.mjs';
+import {makeServer} from '../src/server.mjs';
 
 // [M21] Odczyty questów nie biorą blokady postaci. Zapis (otwarcie przedłużonego questa) dalej ją bierze.
 const step=(dialog,extra={})=>({mapId:'centralForest',dialog,button:'Dalej',requirement:'none',target:'',count:1,rewards:[],point:{x:1,y:1},...extra});
@@ -114,4 +121,40 @@ test('reads alongside claim, kill progress and publication neither lose nor doub
   assert.equal(await count("SELECT COALESCE(sum(quantity),0)::int AS n FROM inventory_items WHERE character_id=$1 AND definition_id='starter-red-staff'"),1);
   assert.equal(await count("SELECT COALESCE(sum(quantity),0)::int AS n FROM inventory_items WHERE character_id=$1 AND definition_id='starter-white-belt'"),0);
  }
+});
+
+// Katalog liczy postęp misji, który dopiero dopisują zaległe rozliczenia. Komplet po odświeżeniu musi je już widzieć.
+test('a screen load shows the rewards that pending settlements have just made ready',async t=>{
+ const {pool,sql,revision,publish,player}=await world(t);
+ const current=await revision({...short,
+  spirit:{name:'Duch',mapId:'centralForest',steps:[step('medytuj',{requirement:'spirit-point',count:1})]},
+  train:{name:'Trening',mapId:'centralForest',steps:[step('ćwicz',{requirement:'training',count:1})]}});
+ await publish(current);
+ const server=makeServer({pool,worldRuntimeAdapters:(await createWorldRuntime(pool)).adapters});
+ server.listen(0,'127.0.0.1');await once(server,'listening');t.after(()=>{server.closeAllConnections();server.close();});
+ // Rozliczające żądania docierają później niż reszta, jak w wolnej sieci.
+ const api=createPlayerApi({baseUrl:'http://127.0.0.1:'+server.address().port,fetchImpl:async(url,options)=>{
+  if(/\/(spirit|training)$/.test(url))await sleep(300);
+  return fetch(url,options);
+ }});
+ const ready=async(questId,prepare)=>{
+  const [accountId,hero]=await player(current);
+  await sql('INSERT INTO character_quest_progress(character_id,quest_id,revision_id) VALUES($1,$2,$3)',[hero,questId,current]);
+  await prepare(accountId,hero);
+  const [{login}]=await sql('SELECT login FROM accounts WHERE id=$1',[accountId]);
+  await api.login(login,'test-password');
+  const [,screen]=await api.load(hero);
+  return screen.catalog.find(q=>q.id===questId).requirementReady;
+ };
+ const past=hero=>sql("UPDATE training_jobs SET starts_at=starts_at-interval '3 hours',ends_at=ends_at-interval '3 hours' WHERE character_id=$1",[hero]);
+
+ assert.equal(await ready('spirit',async(accountId,hero)=>{// Rozwój Duchowy odblokowuje pierwszy krok misji Roshiego.
+  await sql("INSERT INTO character_quest_progress(character_id,quest_id,revision_id,step_index) VALUES($1,'forest-roshi',$2,1)",[hero,current]);
+  await new SpiritService(pool).start(accountId,hero,120);await past(hero);
+  await sql("DELETE FROM character_quest_progress WHERE character_id=$1 AND quest_id='forest-roshi'",[hero]);
+ }),true,'sesja ducha');
+ assert.equal(await ready('train',async(accountId,hero)=>{
+  await new TrainingService(pool).start(accountId,hero,'strength',1);await past(hero);
+  await sql("INSERT INTO training_queue(character_id,attribute,hours) VALUES($1,'strength',1)",[hero]);
+ }),true,'trening z kolejką');
 });
