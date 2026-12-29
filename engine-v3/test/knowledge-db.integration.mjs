@@ -58,7 +58,13 @@ test('published knowledge is isolated from drafts, shows drops as words and foll
   assert.equal(steps[0].level,1);assert.equal(typeof steps[0].chance,'number');assert.ok(steps.some(x=>x.materials.some(m=>m.id)));
   // Każdy bonus z przedmiotów opublikowanej treści ma opis.
   const {rows:content}=await pool.query('SELECT kind,definition_id AS id,data FROM content_definitions WHERE revision_id=$1',[published.id]);
-  assert.deepEqual(buildKnowledge(content).undescribed,[]);
+  const full=buildKnowledge(content);
+  assert.deepEqual(full.undescribed,[]);
+  // Sety +10 ras: każdy ma ulepszenia, a zestaw 500 nie ma końca poziomów.
+  const raceSets=[...full.items.keys()].filter(id=>/^(nameczanin|majin|demon-mrozu)-/.test(id));
+  assert.ok(raceSets.length>=81,String(raceSets.length));
+  assert.deepEqual(raceSets.filter(id=>!full.upgrade(id)),[]);
+  assert.equal(full.upgrade('majin-500-zbroja').endless,true);
   const potions=(await json('/api/v1/knowledge?kind=bonus&dept=efekty')).entries.map(e=>e.id);
   assert.deepEqual(['red','blue','green','purple'].filter(c=>!potions.includes('effect:zen-bean-'+c)),[]);
   const bonuses=await json('/api/v1/knowledge?kind=bonus&dept=atak');
