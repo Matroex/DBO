@@ -20,6 +20,7 @@ Wszyscy pracują według [AGENTS.md](../../AGENTS.md) i pstack (skill `dbo-pstac
 
 - Najwyżej dwa naraz ([ADR 0010](../adr/0010-dwa-zadania-naraz.md)). Slot zwalnia się, gdy PR jest scalony albo zadanie jest zablokowane. Drugie zadanie tylko z innego działu i na innych plikach (według planu; bez planu albo przy wątpliwości po jednym). Wpisy w `dziennik/` się nie liczą, bo każdy PR ma własny plik.
 - Nigdy dwie migracje bazy naraz.
+- Orkiestrator dołącza do przydziału wynik `node engine-v3/tools/lessons.mjs <pliki z planu>`, czyli lekcje z wcześniejszych PR-ów o tych plikach.
 - Czerwone CI na `Enginev3` (`gh run list --branch Enginev3`) wstrzymuje nowe przydziały, aż naprawa albo cofnięcie da zielony przebieg. Samą naprawę można przydzielić.
 - Komputer jest wspólny: każde zadanie uruchamia `verify-dbo-engine` z własnym `DBO_VERIFY_PROJECT` i własnymi portami ([skill](../../.claude/skills/verify-dbo-engine/SKILL.md#isolation-read-first)). Nie łączy się z kontenerem gry ani ze wspólną bazą.
 - Jeden task to jeden worker w nowym wątku, jedna gałąź i jeden PR. Poprawki wracają do tego samego wątku.
@@ -47,7 +48,7 @@ Każdy PR, bez wyjątków, scala niezależny Recenzent (nie autor zmiany), tylko
 node engine-v3/tools/merge-gate.mjs <numer PR>
 ```
 
-Skrypt uruchamia z aktualnego `Enginev3` i scala po jednym PR. Gdy gałąź nie zawiera aktualnego `Enginev3`, worker ją dociąga, czeka na nowe CI i dostaje nową rundę review (zakres: [Bez powtórek](#bez-powtórek)).
+Skrypt uruchamia z aktualnego `Enginev3` (inaczej sam odmawia) i scala po jednym PR. Gdy gałąź nie zawiera aktualnego `Enginev3`, worker ją dociąga, czeka na nowe CI i dostaje nową rundę review (zakres: [Bez powtórek](#bez-powtórek)).
 
 Skrypt odmawia, gdy baza, aktualność gałęzi, `mergeStateStatus`, przebiegi CI albo ocena się nie zgadzają. Komentarz Recenzenta musi więc mieć `Niezależna ocena: X/10` i SHA ocenionego head. PR jest gotowy do merge, gdy spełnia też warunki, których skrypt nie widzi:
 
@@ -100,4 +101,4 @@ Bez któregoś z tych punktów ocena to najwyżej 7, czyli PR nie przejdzie bram
 ## Cykl nauki
 
 - Po każdym zaakceptowanym tasku Orkiestrator ocenia raz, co poprawić w harnessie. Lekcje znane przed merge trafiają do tego samego PR (AGENTS.md, „Harness rośnie z każdą zmianą”), późniejsze dostaje Strażnik harnessu.
-- Raz w tygodniu Strażnik harnessu przegląda PR-y, review i czerwone CI, szuka regresji i słabych testów i przycina zbędny tekst. Zmiany oddaje jako jeden PR do `Enginev3`.
+- Raz w tygodniu Strażnik harnessu przegląda PR-y, review i czerwone CI, szuka regresji i słabych testów i przycina zbędny tekst. Sprawdza też, czy lekcje z poprzedniego przeglądu zadziałały: gdy ten sam błąd wrócił, przenosi zabezpieczenie na wyższy poziom. Poprawki użytkownika i ustalenia review liczy razem; co zdarzyło się dwa razy, dostaje bramkę. Zmiany oddaje jako jeden PR do `Enginev3`.
