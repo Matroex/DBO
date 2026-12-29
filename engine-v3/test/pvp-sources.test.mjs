@@ -19,11 +19,15 @@ const weapons=new Map([
 test('exact mob, location, level, base rates, separate recipes and no implicit loot',()=>{
  const found=new Map(),sets=new Map();
  for(const [id,{mapId,level,items}] of Object.entries(sources)){
-  assert.deepEqual(pvpDrops(mapId,id,level+100),[]);
-  assert.deepEqual(pvpDrops('kwatera',id,level),[]);
-  assert.deepEqual(rollPvpDrops(mapId,id,level,()=>0).map(x=>x.definitionId),items);
-  assert.deepEqual(rollPvpDrops(mapId,id,level,()=>.001),[]);
-  for(const d of pvpDrops(mapId,id,level)){
+  assert.deepEqual(pvpDrops('kwatera',id),[]);
+  assert.deepEqual(rollPvpDrops(mapId,id,()=>0).map(x=>x.definitionId),items);
+  assert.deepEqual(rollPvpDrops(mapId,id,()=>.001),[]);
+  // Części rasowe: poziom 1 z mobów 3–95, poziom 100 z mobów 100–110.
+  for(const item of items){
+   const race=item.match(/^pvp-(?:nameczanin|majin|demon-mrozu)-(\d+)-/);
+   if(race)assert.ok(race[1]==='1'?level>=3&&level<=95:race[1]==='100'&&level>=100&&level<=110,item+' '+id);
+  }
+  for(const d of pvpDrops(mapId,id)){
    assert.ok(!found.has(d.itemId));found.set(d.itemId,mapId);
    const item=d.itemId,gear=gearMaterials[item],jewel=jewelryMaterials[item];
    assert.equal(d.chancePct,weapons.get(item)?.[1]??(bootMaterials[item]?0.001:gear?0.01:jewel?0.1:item.endsWith('-plus')?0.01:0.05));
@@ -39,9 +43,9 @@ test('exact mob, location, level, base rates, separate recipes and no implicit l
   const maps=new Set(ingredients.map(x=>found.get(x)));
   assert.ok(!maps.has(undefined)&&maps.size>=3);
  }
- assert.equal([...found.keys()].filter(x=>gearMaterials[x]).length,11);
+ assert.equal([...found.keys()].filter(x=>gearMaterials[x]).length,35);
  assert.equal([...found.keys()].filter(x=>jewelryMaterials[x]).length,6);
- assert.deepEqual(pvpDrops('future','future:mob:0',500),[]);
+ assert.deepEqual(pvpDrops('future','future:mob:0'),[]);
 });
 
 test('boots: 143 distinct ingredients, 4 locations and 0.001% per eligible mob',()=>{
@@ -50,8 +54,8 @@ test('boots: 143 distinct ingredients, 4 locations and 0.001% per eligible mob',
  const maps=new Set(),boots=[];
  for(const [id,s] of Object.entries(sources))for(const k of s.items.filter(k=>k.endsWith('-buty'))){
   maps.add(s.mapId);boots.push(k);
-  assert.equal(pvpDrops(s.mapId,id,s.level).find(d=>d.itemId===k).chancePct,.001);
-  for(const [n,ok] of [[.0000099,true],[.00001,false]])assert.equal(rollPvpDrops(s.mapId,id,s.level,()=>n).some(d=>d.definitionId===k),ok);
+  assert.equal(pvpDrops(s.mapId,id).find(d=>d.itemId===k).chancePct,.001);
+  for(const [n,ok] of [[.0000099,true],[.00001,false]])assert.equal(rollPvpDrops(s.mapId,id,()=>n).some(d=>d.definitionId===k),ok);
   const ingredients=bootMaterials[k].map(mat=>Object.values(sources).find(v=>v.items.includes(mat)).mapId);
   assert.equal(new Set(ingredients).size,11);
  }
@@ -60,8 +64,8 @@ test('boots: 143 distinct ingredients, 4 locations and 0.001% per eligible mob',
 
 test('only the nine approved weapons drop, at one encounter each, with PvP grades',()=>{
  const found=new Set();
- for(const [mob,{mapId,level}] of Object.entries(sources)){
-  const args=[mapId,mob,level];
+ for(const [mob,{mapId}] of Object.entries(sources)){
+  const args=[mapId,mob];
   const rows=pvpDrops(...args);
   for(const [i,{itemId,chancePct}] of rows.entries()){
    if(!Object.hasOwn(weaponMaterials,itemId))continue;
