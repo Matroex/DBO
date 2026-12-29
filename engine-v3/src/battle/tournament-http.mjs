@@ -22,6 +22,9 @@ export async function tournamentResultView(pool,accountId,id,tournamentId){
   await c.query('COMMIT');return {id:t.id,day:t.day,category:t.category,result:t.result,...extras};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
+// Zapas w COALESCE: wiersze rozliczone przez starą wersję serwera już po migracji nie mają kolumny winner.
+// PostgreSQL sięga po result dopiero wtedy.
+const winnerColumn="COALESCE(t.winner,t.result->'winner') AS winner";
 // Drabinka dnia bez logów walk: PostgreSQL wycina je u siebie, więc serwer ich nawet nie parsuje.
 const bracketJson="jsonb_build_object('start',result->'start','winner',result->'winner','rounds',(SELECT jsonb_agg((SELECT jsonb_agg(m-'start'-'log' ORDER BY j) FROM jsonb_array_elements(r) WITH ORDINALITY x(m,j)) ORDER BY i) FROM jsonb_array_elements(result->'rounds') WITH ORDINALITY y(r,i)))";
 async function ownCharacter(db,accountId,id){
@@ -53,7 +56,7 @@ export async function tournamentView(pool,accountId,id,{clock:tournamentTime=tou
   await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
   const self=await ownCharacter(c,accountId,id);
   const clock=await tournamentTime(c);
-  const {rows}=await c.query("SELECT id,category,result->'winner' AS winner,finished_at,revision_id FROM tournaments WHERE day=$1 ORDER BY category",[clock.day]);
+  const {rows}=await c.query(`SELECT id,category,${winnerColumn},finished_at,revision_id FROM tournaments t WHERE day=$1 ORDER BY category`,[clock.day]);
   const {rows:entrantsToday}=await c.query('SELECT t.category,e.character_id,e.name,e.level FROM tournament_entrants e JOIN tournaments t ON t.id=e.tournament_id WHERE t.day=$1 ORDER BY t.category,e.enrolled_at,e.character_id',[clock.day]);
   const enrollment=entrantsToday.find(r=>r.character_id===self.id)?.category??null;
   const {rows:[published]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
@@ -65,7 +68,7 @@ export async function tournamentView(pool,accountId,id,{clock:tournamentTime=tou
    const revisionId=t?.revision_id??published.id,config=t? (await loadCompetitiveRules(c,revisionId)).tournament:current;
    return {category,...rules,...config.categories[category],revisionId,fee:String(config.fee),goldReward:String(config.goldReward),id:t?.id??null,entrants,finished:Boolean(t?.finished_at),winner:t?.winner??null,finishedAt:t?.finished_at??null,canEnroll:clock.phase==='open'&&!enrollment&&!t?.finished_at&&self.level>=rules.min&&self.level<=rules.max&&entrants.length<tournamentCapacity};
   }));
-  const {rows:history}=await c.query('SELECT t.day::text,t.category,t.id,t.result->\'winner\' AS winner,t.finished_at FROM tournaments t JOIN tournament_entrants e ON e.tournament_id=t.id WHERE e.character_id=$1 AND t.finished_at IS NOT NULL ORDER BY t.day DESC LIMIT 30',[id]);
+  const {rows:history}=await c.query(`SELECT t.day::text,t.category,t.id,${winnerColumn},t.finished_at FROM tournaments t JOIN tournament_entrants e ON e.tournament_id=t.id WHERE e.character_id=$1 AND t.finished_at IS NOT NULL ORDER BY t.day DESC LIMIT 30`,[id]);
   const {rows:[wallet]}=await c.query("SELECT balance::text FROM wallets WHERE character_id=$1 AND currency_id='gold'",[id]);
   await c.query('COMMIT');return {...clock,level:self.level,enrollment,categories,history,gold:wallet?.balance??'0',fee:String(current.fee),goldReward:String(current.goldReward),capacity:tournamentCapacity};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
