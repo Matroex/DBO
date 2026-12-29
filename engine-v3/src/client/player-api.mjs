@@ -217,10 +217,11 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=n
   startQuest:(id,questId)=>post(character(id,'/quests/start'),{questId}),
   claimQuest:(id,questId,expectedStep,itemId,choice)=>post(character(id,'/quests/claim'),{questId,expectedStep,...(itemId?{itemId}:{}),...(choice?{choice}:{})}),
   fightQuest:(id,questId,expectedStep)=>post(character(id,'/quests/fight'),{questId,expectedStep}),
-  async worldSnapshot(id){
+  async worldSnapshot(id,settled){
    let battle=null;
    try{
     battle=(await this.battle(id)).battle;
+    await settled;
     // Wszystko naraz: po kolei każde zapytanie dokładało opóźnienie sieci (np. po przejściu portalem).
     const [position,quests,map,catalog,pickups]=await Promise.all([this.position(id),this.quests(id),this.worldMap(id),this.questCatalog(id),this.pickups(id)]);
     return {available:true,battle,position:position.position,quests:quests.quests,map:map.map,catalog:catalog.catalog??[],pickups:pickups.pickups??[]};
@@ -229,11 +230,18 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=n
     return {available:false,battle,position:null,quests:[]};
    }
   },
-  async snapshot(id){
+  // Komplet do odświeżenia ekranu: dane postaci i świat.
+  // Odczyty misji nie czekają na blokadę postaci, więc świat pytamy dopiero po rozliczeniach, które dopisują ich postęp.
+  // Rozliczają: duch (GET /spirit) i trening z kolejką (GET /training), po kolei.
+  load(id){
+   const spirit=this.spirit(id),training=spirit.then(()=>this.training(id));
+   return Promise.all([this.snapshot(id,spirit,training),this.worldSnapshot(id,training)]);
+  },
+  async snapshot(id,settling=this.spirit(id),training){
    // Spirit status can settle elapsed learning and mutate persisted bonuses. Read other panels afterwards.
-   const spirit=await this.spirit(id);
-   const [profile,inventory,training,combat,skills]=await Promise.all([this.profile(id),this.inventory(id),this.training(id),this.combatStats(id),this.skills(id)]);
-   return {profile,inventory,training:training.job,spirit,combat,skills};
+   const spirit=await settling;
+   const [profile,inventory,job,combat,skills]=await Promise.all([this.profile(id),this.inventory(id),training??this.training(id),this.combatStats(id),this.skills(id)]);
+   return {profile,inventory,training:job.job,spirit,combat,skills};
   }
  };
 }
