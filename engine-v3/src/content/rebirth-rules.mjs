@@ -31,7 +31,15 @@ export const rebirthCategory=id=>rebirthCategories.find(c=>c.id===id);
 export const treePaths=Object.freeze([['intelligence','Inteligencja'],['ki','Energia KI'],['strength','Siła'],['speed','Szybkość'],['endurance','Wytrzymałość']]);
 export const treeNodeCount=16;
 export const treeEffects=Object.freeze([['zenkaiPvm','Szansa na Zenkai Power po walce PvM (%)'],...rebirthCategories.map(c=>[c.id,'Bonus do '+c.bonus+' (%)'])]);
-const emptyNode=(_,i)=>i?{name:'',description:'',effect:'',value:0,cost:0}:{name:'Zenkai Power',description:'Szansa na Zenkai Power po walce PvM.',effect:'zenkaiPvm',value:0,cost:0};
+// Domyślne nazwy węzłów 2–16 (właściciel, task 6jGxM8rRHJvfQ9hH); edytowalne w kreatorze.
+const nodeNames={
+ strength:'Twarde Pięści,Mocny Zamach,Miażdżący Cios,Łamacz Pancerzy,Żelazne Mięśnie,Pogromca Bossów,Furia Wojownika,Cios w Punkt,Rozbicie Gardy,Siła Olbrzyma,Duch Areny,Dziki Gniew,Łowca Tytanów,Niszczycielski Szał,Tytan',
+ speed:'Lekki Krok,Zwinne Ręce,Szybki Atak,Celne Oko,Wiatr w Nogach,Sokoli Wzrok,Rytm Treningu,Ostre Cięcie,Seria Ciosów,Pęd Komety,Taniec na Arenie,Instynkt,Fart Łowcy,Nieuchwytny,Błysk',
+ endurance:'Twarda Skóra,Wielkie Serce,Tarcza Łowcy,Mocna Garda,Kamienne Ciało,Zapora,Niezłomne Zdrowie,Chłodna Głowa,Skorupa,Niewzruszona Góra,Bastion Areny,Drugi Oddech,Obrońca,Żelazna Twierdza,Mur',
+ intelligence:'Bystry Umysł,Szybka Nauka,Nos Łowcy,Smykałka Kupca,Skupienie,Oświecenie,Oszczędny Kowal,Pewna Ręka,Mądrość Walki,Geniusz,Kryształowy Wzrok,Skarbnik,Mistrz Rzemiosła,Wielka Wiedza,Mędrzec',
+ ki:'Pamięć KI,Dyscyplina KI,Porażenie KI,Naładowany Cios,Obieg Energii,Przebijający Promień,Pancerz Aury,Mącenie Umysłu,Wyssanie KI,Głęboka Medytacja,Przytłaczająca Aura,Dezintegracja,Przebudzenie Mocy,Dominacja KI,Przeładowanie KI'
+};
+const defaultNode=path=>(_,i)=>i?{name:nodeNames[path].split(',')[i-1],description:'',effect:'',value:0,cost:0}:{name:'Iskra Zenkai',description:'Szansa na Zenkai Power po walce PvM.',effect:'zenkaiPvm',value:0,cost:0};
 export const treeNodeOpen=node=>!!node?.effect&&node.value>0&&node.cost>0;
 // Bonusy z odrodzeń plus efekty kupionych węzłów (pierwsze `nodes` w wybranej ścieżce).
 export function withTree(bonuses,tree,path,nodes){
@@ -48,7 +56,7 @@ export const defaultRebirthRules=Object.freeze({
  removalMaxPct:99,removalMinPct:75,expBonusPct:50,pointsPerCategory:10,categoryBaseBonusPct:0.1,
  secondGoalMultiplier:4,nextGoalMultiplier:3,techniqueLevel4:600,techniqueLevel5:800,
  categories:Object.fromEntries(rebirthCategories.map(c=>[c.id,{goal:c.goal,weight:1,maxBonusPct:5}])),
- tree:{resetZeni:0,paths:Object.fromEntries(treePaths.map(([id])=>[id,Array.from({length:treeNodeCount},emptyNode)]))}
+ tree:{resetZeni:0,paths:Object.fromEntries(treePaths.map(([id])=>[id,Array.from({length:treeNodeCount},defaultNode(id))]))}
 });
 
 const limits={firstWall:[1,1000000,true],wallStep:[1,1000000,true],maxRebirths:[0,1000,true],pressureEveryLevels:[1,1000000,true],pressurePct:[0,100],pressureMaxPct:[0,99],removalMaxPct:[0,100],removalMinPct:[0,100],expBonusPct:[0,10000],pointsPerCategory:[0,1000,true],categoryBaseBonusPct:[0,100],secondGoalMultiplier:[1,1000],nextGoalMultiplier:[1,1000],techniqueLevel4:[1,2147483647,true],techniqueLevel5:[1,2147483647,true]};

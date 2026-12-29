@@ -10,7 +10,9 @@ const still=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 const svg=(tag,attrs={},...children)=>{const node=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))node.setAttribute(k,v);node.append(...children);return node;};
 // Sylwetka: ciemna warstwa i odsłaniana od dołu pełna. Na obrazie 600×800 postać zajmuje wiersze 12–780.
 const figure=(name,file)=>h('img',{class:'dbi-rb-'+name,src:'/engine-art/ui/rebirth/sylwetka-'+file+'.webp',alt:''});
-const fill=share=>'inset('+(share<=0?100:share>=1?0:(781-769*share)/8)+'% 0 0 0)';
+// Granica od góry w % wysokości; gotowość rośnie skokami co 1%.
+const cut=share=>{const p=Math.floor(share*100+1e-9);return p<=0?100:p>=100?0:(781-7.69*p)/8;};
+const reveal=(full,empty,share)=>{full.style.clipPath='inset('+cut(share)+'% 0 0 0)';empty.style.clipPath='inset(0 0 '+(100-cut(share))+'% 0)';};
 
 export function initRebirth({root,api,characterId,visible,menu,changed}){
  // scale: największa statystyka widziana u tej postaci, żeby po odrodzeniu wykres się skurczył.
@@ -34,11 +36,10 @@ export function initRebirth({root,api,characterId,visible,menu,changed}){
 
  function radar(){
   const point=(i,r)=>{const a=-Math.PI/2+i*Math.PI/3;return [150+Math.cos(a)*r,125+Math.sin(a)*r];};
-  const ring=r=>axes.map((_,i)=>point(i,r).join(',')).join(' ');
-  const now=svg('polygon',{class:'dbi-rb-now'}),after=svg('polygon',{class:'dbi-rb-after'}),dots=axes.map(()=>svg('circle',{r:'3.5',class:'dbi-rb-dot'}));
+    const now=svg('polygon',{class:'dbi-rb-now'}),after=svg('polygon',{class:'dbi-rb-after'}),dots=axes.map(()=>svg('circle',{r:'3.5',class:'dbi-rb-dot'}));
   const labels=axes.map(([,label],i)=>{const [x,y]=point(i,108);return svg('text',{x,y:y+4,'text-anchor':Math.abs(x-150)<5?'middle':x>150?'start':'end'},label);});
   const spokes=axes.map((_,i)=>{const [x,y]=point(i,95);return svg('line',{x1:'150',y1:'125',x2:x,y2:y,class:'dbi-rb-ring'});});
-  const node=svg('svg',{viewBox:'-50 0 400 250',role:'img',class:'dbi-rb-radar'},...[32,63,95].map(r=>svg('polygon',{points:ring(r),class:'dbi-rb-ring'})),...spokes,now,after,...dots,...labels);
+  const node=svg('svg',{viewBox:'-50 0 400 250',role:'img',class:'dbi-rb-radar'},...[19,38,57,76,95].map(r=>svg('circle',{cx:'150',cy:'125',r,class:'dbi-rb-ring'})),...spokes,now,after,...dots,...labels);
   return {node,set(stats){
    const max=scale=Math.max(scale,...axes.map(([key])=>stats.current[key]??0));
    const radii=[...axes.map(([key])=>95*(stats.current[key]??0)/max),...axes.map(([key])=>95*(stats.after[key]??0)/max)];
@@ -52,24 +53,25 @@ export function initRebirth({root,api,characterId,visible,menu,changed}){
  }
 
  function build(){
-  const readiness=h('strong',{}),removal=h('strong',{}),full=figure('full','pelna'),chart=radar(),level=h('span',{}),levelBar=bar('Poziom do odrodzenia'),count=h('span',{});
+  const readiness=h('strong',{}),removal=h('strong',{}),full=figure('full','pelna'),empty=figure('empty','pusta'),chart=radar(),level=h('span',{}),levelBar=bar('Poziom do odrodzenia'),count=h('span',{});
   const gains=h('ul',{}),message=h('p',{class:'dbi-rb-message','aria-live':'polite'}),pressure=h('p',{class:'dbi-rb-pressure'}),points=h('p',{class:'dbi-rb-points'}),rows=h('div',{class:'dbi-rb-rows'});
   const button=h('button',{type:'button',class:'dbi-rb-button',onclick:()=>void send()},'Odródź się');
   const categories=data.categories.map(c=>{
-   const bonus=h('p',{}),progress=bar(c.label),percent=h('span',{class:'dbi-rb-percent'}),value=h('span',{}),earned=h('span',{});
-   rows.append(h('article',{},h('h4',{},c.label),bonus,h('div',{class:'dbi-rb-row-bar'},progress.node,percent),h('div',{class:'dbi-rb-row-foot'},value,earned)));
+   const bonus=h('small',{}),progress=bar(c.label),percent=h('span',{class:'dbi-rb-percent'}),value=h('small',{}),earned=h('strong',{});
+   progress.node.append(percent);
+   rows.append(h('article',{},h('div',{class:'dbi-rb-row-head'},h('h4',{},c.label),bonus,earned),progress.node,value));
    return {bonus,progress,percent,value,earned};
   });
   root.replaceChildren(h('h2',{},'Odrodzenie'),
    h('div',{class:'dbi-rb-top'},
-    h('div',{class:'dbi-rb-card'},h('h3',{},'Gotowość do odrodzenia: ',readiness),h('div',{class:'dbi-rb-figure'},figure('empty','pusta'),full)),
+    h('div',{class:'dbi-rb-card'},h('h3',{},'Gotowość do odrodzenia: ',readiness),h('div',{class:'dbi-rb-figure'},empty,full)),
     h('div',{class:'dbi-rb-card'},h('h3',{},'Procent zmniejszenia statystyk: ',removal),chart.node,h('p',{class:'dbi-rb-legend'},h('span',{class:'dbi-rb-key-now'},'teraz'),h('span',{class:'dbi-rb-key-after'},'po odrodzeniu'))),
     h('div',{class:'dbi-rb-card'},h('h3',{},'Wymagania odrodzenia'),h('p',{},'Osiągnij poziom: ',level),levelBar.node,h('p',{},'Odrodzenia: ',count),h('h3',{},'Odrodzenie przyzna Ci:'),gains,button,message)),
    pressure,points,rows);
   // Stan „pusty”, od którego wszystko napełnia się po zbudowaniu strony.
-  full.style.clipPath=fill(0);levelBar.set(0);for(const c of categories)c.progress.set(0);
+  reveal(full,empty,0);levelBar.set(0);for(const c of categories)c.progress.set(0);
   root.getBoundingClientRect();
-  return {readiness,removal,full,chart,level,levelBar,count,gains,message,pressure,points,button,categories};
+  return {readiness,removal,full,empty,chart,level,levelBar,count,gains,message,pressure,points,button,categories};
  }
 
  function paint(){
@@ -79,7 +81,7 @@ export function initRebirth({root,api,characterId,visible,menu,changed}){
   tween(v.readiness,[d.readiness*100],([x])=>v.readiness.textContent=Math.floor(x+1e-9)+'%');
   tween(v.removal,[d.removalPct],([x])=>v.removal.textContent=number(x,1)+'%');
   tween(v.points,[d.points],([x])=>v.points.textContent='Twoje aktualne punkty odrodzenia: '+number(Math.round(x)));
-  v.full.style.clipPath=fill(d.readiness);
+  reveal(v.full,v.empty,d.readiness);
   v.chart.set(d.stats);
   v.level.textContent=number(d.level)+' / '+number(d.wall);v.levelBar.set(d.level/d.wall);
   v.count.textContent=d.count+' / '+d.maxRebirths;
@@ -91,7 +93,7 @@ export function initRebirth({root,api,characterId,visible,menu,changed}){
    row.bonus.textContent='Aktualny możliwy bonus do zdobycia: '+number(c.bonusPct,2)+'% do '+c.bonus+(own?' (masz już '+number(own,2)+'%)':'');
    row.progress.set(c.progress);row.percent.textContent=Math.floor(c.progress*100)+'%';
    row.value.textContent=number(Math.min(c.value,c.goal))+' / '+number(c.goal);
-   row.earned.textContent='Możliwe punkty: '+c.points+'/'+c.maxPoints;
+   row.earned.textContent=c.points+' / '+c.maxPoints+' pkt';
   });
   v.button.disabled=busy||!d.canRebirth;
  }
