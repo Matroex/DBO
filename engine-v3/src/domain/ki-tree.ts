@@ -3,11 +3,12 @@ export interface KiNode {value:number;extra:number;cost:number;cooldown:number}
 export type KiSkill='kiZap'|'kiDrain'|'kiOverload';
 export type KiEffect=KiSkill|'kiAttack'|'kiShare'|'kiIgnore'|'kiEndurance'|'kiMind'|'kiAura'|'kiDisintegrate'|'kiAwaken'|'kiDominance';
 // manual: gracz wyłączył samoczynne odpalanie umiejętności na mapie.
-export type KiTree=Partial<Record<KiEffect,KiNode>>&{perStrength:number;perEndurance:number;manual?:boolean};
+export type KiTree=Partial<Record<KiEffect,KiNode>>&{perStrength:number;perEndurance:number;manual?:boolean;auraOrder?:(keyof KiStats)[];skillOrder?:('zap'|'drain'|'overload')[];worldBossImmune?:boolean;drainBase?:'maxKi'|'kiStat'};
 export interface KiStats {strength:number;speed:number;endurance:number;intelligence:number;ki:number}
 export const kiSkillIds:Readonly<Record<'zap'|'drain'|'overload',KiSkill>>={zap:'kiZap',drain:'kiDrain',overload:'kiOverload'};
-// Węzeł 12 dodaje statystyki w tej kolejności.
-const auraOrder=['strength','speed','endurance','intelligence','ki'] as const;
+// Domyślne kolejności; kreator może je zmienić (tree.kiRules).
+const auraOrder:(keyof KiStats)[]=['strength','speed','endurance','intelligence','ki'];
+export const kiSkillOrder:('zap'|'drain'|'overload')[]=['overload','drain','zap'];
 
 // Bierne 5, 6, 8: wszystkie procenty od tego samego KI z początku walki (me.ki, już po ewentualnym podwojeniu).
 export function kiSelf(t:KiTree,me:KiStats){
@@ -24,7 +25,7 @@ export function kiFoe(t:KiTree,ki:number,foe:Partial<KiStats>){
   const have=foe[stat]??0;if(have<=0)return 1;
   let off=stat==='intelligence'?ki*(t.kiMind?.value??0)/100:0;
   const aura=t.kiAura;
-  if(aura&&auraOrder.indexOf(stat)<aura.value){gain[stat]=Math.max(0,Math.min(lead,have*aura.extra/100,have-off));off+=gain[stat];}
+  if(aura&&(t.auraOrder??auraOrder).indexOf(stat)<aura.value){gain[stat]=Math.max(0,Math.min(lead,have*aura.extra/100,have-off));off+=gain[stat];}
   return Math.max(0,1-off/have);
  };
  const dominance=t.kiDominance;

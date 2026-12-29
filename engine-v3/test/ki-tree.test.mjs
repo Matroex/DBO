@@ -179,3 +179,25 @@ test('[T-009] węzeł 11 wzmacnia tylko trening KI',()=>{
  assert.equal(trainingReward('ki',6,100,{kiTrainingPct:6}),base+Math.floor(base*.06));
  assert.equal(trainingReward('strength',6,100,{kiTrainingPct:6}),trainingReward('strength',6,100));
 });
+
+test('[T-009] reguły z kreatora: kolejności, odporność World Bossów, podstawa wyssania',()=>{
+ const rules=structuredClone(tree);Object.assign(rules.kiRules,{aura1:'speed',aura2:'strength',skill1:'zap',skill3:'overload',worldBossImmune:false,drainBase:'kiStat'});
+ const of=(node,level=10)=>({...kiTreeOf(rules,'ki',0,Array.from({length:16},(_,i)=>i===node-1?level:0)),perStrength:2,perEndurance:3});
+ const enemyStats=duel(fighter({kiTree:of(12,1)}),fighter({kiStat:6000,speed:5000}),{mode:'pvp'}).enemy;
+ assert.deepEqual([enemyStats.speed,enemyStats.strength],[2500,1000],'pierwsza w kolejności jest szybkość');
+ const world=enemy();
+ assert.equal(attack(hero({kiTree:of(13)}),world,()=>hit,{boss:true,noControl:true}).results[0].actual,2e7);
+ const both=hero({kiTree:{...of(4),...of(16),skillOrder:['zap','drain','overload']}});
+ assert.equal(attack(both,enemy()).results[0].actual,2000,'porażenie idzie pierwsze');
+ const drain=hero({kiTree:of(10),ki:20000});attack(drain,enemy());assert.equal(drain.ki,20000-9000+5000);
+ assert.throws(()=>validateRebirthRules({...defaultRebirthRules,tree:{...tree,kiRules:{...tree.kiRules,aura1:'speed'}}}),/invalid_content/);
+});
+
+test('[T-009] rewizja sprzed poziomów węzłów czyta się z domyślnymi polami',()=>{
+ const old=structuredClone(defaultRebirthRules);
+ delete old.tree.levelsPerRebirth;delete old.tree.kiRules;
+ for(const nodes of Object.values(old.tree.paths))for(const n of nodes)for(const key of ['step','levels','extra','kiCost','kiCostStep','cooldown'])delete n[key];
+ const read=validateRebirthRules(old);
+ assert.equal(read.tree.levelsPerRebirth,2);assert.equal(read.tree.paths.ki[0].step,0);assert.equal(read.tree.kiRules.drainBase,'maxKi');
+ assert.deepEqual(withTree({},old.tree,'ki',1,[]),{zenkaiPvm:.1},'surowa treść z bazy bez NaN');
+});

@@ -13,7 +13,7 @@ BEGIN
  INSERT INTO content_definitions(revision_id,kind,definition_id,data)
  SELECT new_id,kind,definition_id,data FROM content_definitions WHERE revision_id=old_id;
  -- Także otwarte szkice. Nazwy i opisy wpisane w kreatorze zostają; inne ścieżki dostają tylko nowe pola.
- UPDATE content_definitions d SET data=jsonb_set(jsonb_set(d.data,'{tree,levelsPerRebirth}','2'),'{tree,paths}',(
+ UPDATE content_definitions d SET data=jsonb_set(jsonb_set(jsonb_set(d.data,'{tree,levelsPerRebirth}','2'),'{tree,kiRules}','{"aura1":"strength","aura2":"speed","aura3":"endurance","aura4":"intelligence","aura5":"ki","skill1":"overload","skill2":"drain","skill3":"zap","worldBossImmune":true,"drainBase":"maxKi"}'),'{tree,paths}',(
   SELECT jsonb_object_agg(p.key,(
    SELECT jsonb_agg(CASE WHEN p.key='ki'
      THEN ki->(n.i::int-1) || jsonb_build_object('name',n.node->'name') || CASE WHEN n.node->>'description'<>'' AND n.i>1 THEN jsonb_build_object('description',n.node->'description') ELSE '{}'::jsonb END

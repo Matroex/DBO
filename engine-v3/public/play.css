@@ -66,3 +66,5 @@
 .dbi-tree-node small{position:absolute;right:-4px;bottom:-4px;padding:0 3px;border-radius:4px;background:#000c;font-size:11px;line-height:14px}
 .dbi-tree-node[aria-pressed=true]{outline:2px solid #fff;outline-offset:1px}
 .dbi-tree-info{max-width:440px;margin:10px auto}
+.dbi-skill-panel.show-tree>.dbi-skill-foot,.dbi-skill-panel.show-tree .dbi-skill-points{display:none!important}
+@media (max-width:600px){.dbi-tree-stage.ki .dbi-tree-node{width:12.5%}.dbi-tree-stage.ki .dbi-tree-node img{width:92%;height:92%}}

@@ -2,13 +2,13 @@
 import {h} from '/guild-view.mjs';
 import {confirmClick} from '/confirm-click.mjs';
 
-// [ścieżka, nazwa, tło, położenie 16 węzłów w % obrazu według rysunków właściciela]
+// [ścieżka, nazwa, tło, położenie 16 węzłów w % obrazu według rysunków właściciela, ile % wysokości obrazu pokazać (niżej jest pusto)]
 const paths=[
- ['intelligence','Inteligencja','a',[[48.0,5.4],[48.8,20.6],[48.8,38.3],[49.2,50.1],[32.4,54.5],[33.2,43.2],[66.7,44.5],[68.3,55.3],[35.3,31.3],[65.0,31.8],[85.8,38.7],[84.1,16.1],[12.7,15.3],[8.9,39.4],[87.0,59.3],[10.4,61.2]]],
- ['ki','Energia KI','b-plomien',[[48.3,4.3],[48.3,19.5],[48.3,32.5],[35.4,43.6],[61.2,43.6],[31.1,24.1],[63.1,24.4],[69.1,33.0],[25.7,33.6],[81.1,36.1],[14.9,27.8],[17.8,13.5],[36.5,12.6],[58.1,12.8],[74.5,13.3],[49.4,52.1]]],
- ['strength','Siła','c-piesc',[[47.8,4.9],[49.9,12.5],[40.1,13.3],[31.2,14.8],[60.1,12.6],[49.9,26.2],[74.4,21.8],[51.8,39.2],[53.0,58.1],[54.7,75.6],[84.6,12.2],[12.1,24.2],[12.5,39.4],[11.9,56.8],[11.7,73.3],[82.9,39.8]]],
- ['speed','Szybkość','d-but',[[47.3,5.9],[46.9,23.5],[32.4,32.0],[59.2,40.5],[33.2,43.9],[54.2,50.0],[37.3,54.8],[76.4,56.1],[83.0,36.6],[70.6,25.4],[82.8,15.5],[9.3,14.7],[20.7,22.9],[18.9,37.6],[9.5,55.8],[51.1,32.9]]],
- ['endurance','Wytrzymałość','e-sylwetka',[[49.9,5.7],[51.8,18.4],[54.9,28.6],[72.6,28.4],[35.8,27.2],[54.9,38.4],[39.6,41.0],[70.7,42.0],[53.7,55.4],[52.8,62.1],[38.1,61.1],[66.1,62.2],[88.6,15.2],[13.2,14.7],[13.6,37.9],[90.2,38.1]]]
+ ['intelligence','Inteligencja','a',[[48.0,5.4],[48.8,20.6],[48.8,38.3],[49.2,50.1],[32.4,54.5],[33.2,43.2],[66.7,44.5],[68.3,55.3],[35.3,31.3],[65.0,31.8],[85.8,38.7],[84.1,16.1],[12.7,15.3],[8.9,39.4],[87.0,59.3],[10.4,61.2]],63],
+ ['ki','Energia KI','b-plomien',[[48.3,4.3],[48.3,19.5],[48.3,32.5],[35.4,43.6],[61.2,43.6],[31.1,24.1],[63.1,24.4],[69.1,33.0],[25.7,33.6],[81.1,36.1],[14.9,27.8],[17.8,13.5],[36.5,12.6],[58.1,12.8],[74.5,13.3],[49.4,52.1]],57],
+ ['strength','Siła','c-piesc',[[47.8,4.9],[49.9,12.5],[40.1,13.3],[31.2,14.8],[60.1,12.6],[49.9,26.2],[74.4,21.8],[51.8,39.2],[53.0,58.1],[54.7,75.6],[84.6,12.2],[12.1,24.2],[12.5,39.4],[11.9,56.8],[11.7,73.3],[82.9,39.8]],100],
+ ['speed','Szybkość','d-but',[[47.3,5.9],[46.9,23.5],[32.4,32.0],[59.2,40.5],[33.2,43.9],[54.2,50.0],[37.3,54.8],[76.4,56.1],[83.0,36.6],[70.6,25.4],[82.8,15.5],[9.3,14.7],[20.7,22.9],[18.9,37.6],[9.5,55.8],[51.1,32.9]],66],
+ ['endurance','Wytrzymałość','e-sylwetka',[[49.9,5.7],[51.8,18.4],[54.9,28.6],[72.6,28.4],[35.8,27.2],[54.9,38.4],[39.6,41.0],[70.7,42.0],[53.7,55.4],[52.8,62.1],[38.1,61.1],[66.1,62.2],[88.6,15.2],[13.2,14.7],[13.6,37.9],[90.2,38.1]],69]
 ];
 const art=name=>'/engine-art/ui/rebirth/'+name+'.webp';
 const pl=n=>Number(n).toLocaleString('pl-PL',{maximumFractionDigits:3});
@@ -57,18 +57,19 @@ export function initRebirthTree({root,api,characterId,changed}){
  function paint(){
   if(!data)return;
   parts??=build();
-  const tree=data.tree,[,label,background,places]=paths.find(p=>p[0]===shown),nodes=tree.paths[shown];
+  const tree=data.tree,[,label,background,places,height]=paths.find(p=>p[0]===shown),nodes=tree.paths[shown];
   const locked=!!tree.path&&tree.path!==shown,levels=tree.path===shown?tree.levels:nodes.map(()=>0),total=levels.reduce((a,b)=>a+b,0);
   // Najwyżej tyle poziomów węzła na odrodzenie, ile ustawia kreator; kolejny węzeł otwiera 1. poziom poprzedniego.
   const ready=i=>!!nodes[i].effect&&nodes[i].value+nodes[i].step>0&&nodes[i].cost>0,cap=i=>Math.min(nodes[i].levels,tree.levelsPerRebirth*data.count);
   const open=i=>!locked&&ready(i)&&(!i||levels[i-1]>0)&&levels[i]<cap(i);
-  const stage=h('div',{class:'dbi-tree-stage'},h('img',{class:'dbi-tree-art',src:art('tlo-'+background),alt:''}),...places.map(([x,y],i)=>{
+  const stage=h('div',{class:'dbi-tree-stage '+shown},h('img',{class:'dbi-tree-art',src:art('tlo-'+background),alt:''}),...places.map(([x,y],i)=>{
    const state=open(i)?'dostepny':levels[i]?'kupiony':'zablokowany';
    const button=h('button',{type:'button',class:'dbi-tree-node '+state,'aria-pressed':String(i===selected),'aria-label':'Węzeł '+(i+1)+(nodes[i].name?': '+nodes[i].name:'')+', '+(levels[i]?'poziom '+levels[i]+', ':'')+(open(i)?'dostępny':levels[i]?'kupiony':'zablokowany'),onclick:()=>{selected=i;message='';paint();parts.box.querySelector('.dbi-tree-info').scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});}},
     shown==='ki'?h('img',{src:art('ki-'+String(i+1).padStart(2,'0')),alt:''}):i?String(i+1):h('img',{src:art('rdzen-zenkai'),alt:''}),levels[i]?h('small',{},String(levels[i])):'');
-   button.style.left=x+'%';button.style.top=y+'%';button.style.backgroundImage='url('+art('wezel-'+state)+')';
+   button.style.left=x+'%';button.style.top=y*100/height+'%';button.style.backgroundImage='url('+art('wezel-'+state)+')';
    return button;
   }));
+  stage.style.aspectRatio='500 / '+8*height;stage.firstChild.style.height=1e4/height+'%';
   const node=nodes[selected],level=levels[selected],info=[h('h3',{},'Węzeł '+(selected+1)+(node.name?' · '+node.name:''))];
   if(node.description)info.push(h('p',{},node.description));
   if(!node.effect)info.push(h('p',{},'Ten węzeł jest jeszcze pusty.'));
@@ -85,9 +86,9 @@ export function initRebirthTree({root,api,characterId,changed}){
    }},level?'Ulepsz':'Odblokuj');
    button.disabled=busy||tree.free<node.cost;info.push(button);
   }
-  // Umiejętności (porażenie, wyssanie, przeładowanie) odpalają się na mapie same; gracz może to wyłączyć.
+  // Umiejętności (porażenie, wyssanie, przeładowanie) odpalają się same na mapie, w wieżach i na bossach; gracz może to wyłączyć.
   if(shown==='ki'&&nodes.some((n,i)=>levels[i]&&['kiZap','kiDrain','kiOverload'].includes(n.effect))){
-   const toggle=h('button',{type:'button',class:'dbi-tree-reset','aria-pressed':String(tree.auto),onclick:()=>void send('auto',0,tree.auto?0:1)},'Umiejętności na mapie odpalają się same: '+(tree.auto?'TAK':'NIE'));
+   const toggle=h('button',{type:'button',class:'dbi-tree-reset','aria-pressed':String(tree.auto),onclick:()=>void send('auto',0,tree.auto?0:1)},'Umiejętności odpalają się same (mapa, wieże, bossy): '+(tree.auto?'TAK':'NIE'));
    toggle.disabled=busy;info.push(toggle);
   }
   if(total&&tree.resetZeni){

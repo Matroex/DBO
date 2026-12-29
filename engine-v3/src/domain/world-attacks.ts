@@ -1,6 +1,6 @@
 import {resolveHit,stunChance,type HitInput} from './hit.js';
 import {type CombatRules} from './combat.js';
-import {type KiTree,kiSkillIds,kiSkillCost} from './ki-tree.js';
+import {type KiTree,kiSkillIds,kiSkillCost,kiSkillOrder} from './ki-tree.js';
 import {attackRules,strikeFactors,techniqueAttack,intelligenceReduction,type TechniqueRules} from './techniques.js';
 import {startBleed,legacyWorldStatusRules,type WorldStatusRules,type BleedingEnemy} from './world-effects.js';
 import {beginTurn,selfEffects,hitEffects,hurt,tick,absorbStats,tickAbsorbed,hpPrice,basicSeriesHits,type Absorbed,type EffectState,type Effects,type TurnEvent} from './turn.js';
@@ -27,20 +27,20 @@ export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero
  }
  type Result=ReturnType<typeof resolveHit>&{actual:number;defeated:boolean;target:WorldAttackEnemy;wave:boolean};
  const flat=(e:WorldAttackEnemy,damage:number):Result=>{const actual=Math.min(e.hp,damage);e.hp=round(e.hp-actual);half(e);return {damage,critical:false,dodged:false,actual,defeated:e.hp<=0,target:e,wave:true};};
- // [T-009] Dezintegracja: jeden rzut na turę na pierwszego żywego; po trafieniu co turę % maks. HP. World Bossy (noControl) są odporne.
- const melted:Result[]=[],melt=opts.noControl?undefined:h.kiTree?.kiDisintegrate;
+ // [T-009] Dezintegracja: jeden rzut na turę na pierwszego żywego; po trafieniu co turę % maks. HP. World Bossy (noControl) są odporne, chyba że kreator to wyłączy.
+ const immune=!!opts.noControl&&(h.kiTree?.worldBossImmune??true),melted:Result[]=[],melt=immune?undefined:h.kiTree?.kiDisintegrate;
  if(melt){
   const e=targets.find(x=>x.hp>0);
   if(e&&!e.fx?.disintegrate&&roll(melt.extra,random))e.fx={...(e.fx??{stunTurns:0,bleedTurns:0,bleedDamage:0}),disintegrate:melt.value};
  }
- for(const e of targets)if(e.hp>0&&e.fx?.disintegrate&&!opts.noControl)melted.push(flat(e,e.max*e.fx.disintegrate/100));
+ for(const e of targets)if(e.hp>0&&e.fx?.disintegrate&&!immune)melted.push(flat(e,e.max*e.fx.disintegrate/100));
  const usable=h.waveEnabled?definition:null;
  // Ładowanie należy do jednej techniki (KI i cooldown zapłacone): po jej zmianie przepada.
  if(h.charge)h.charge=h.charge.id===id&&usable?.effects?.charge?{turns:h.charge.turns-1,id}:undefined;
  // Naładowana technika strzela zamiast zwykłego ciosu.
  let wave=!!h.charge&&h.charge.turns<=0&&!!usable,action:'charge'|null=null;
  // [T-009] Umiejętności drzewka odpalają się same, gdy są odnowione i starcza KI; zabierają turę.
- if(!wave&&!opts.noSkills&&!h.kiTree?.manual)for(const skill of ['overload','drain','zap'] as const){
+ if(!wave&&!opts.noSkills&&!h.kiTree?.manual)for(const skill of h.kiTree?.skillOrder??kiSkillOrder){
   const node=h.kiTree?.[kiSkillIds[skill]],last=h.kiUsed?.[skill],e=targets.find(x=>x.hp>0);
   if(!node||!e||(skill==='overload'&&h.kiOverload)||(last!==undefined&&turn-last<=node.cooldown))continue;
   const cost=kiSkillCost(kiSkillIds[skill],node,h.ki,me.maxKi??h.ki);
@@ -49,7 +49,7 @@ export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero
   const hit=roll(node.value,random),results=[...melted];
   if(hit&&skill==='overload')h.kiOverload=node.extra;
   // Mobki nie mają paska KI: jak przy technikach wyssanie liczy się od maks. KI postaci.
-  if(hit&&skill==='drain')h.ki=round(Math.min(me.maxKi??h.ki,h.ki+(me.maxKi??0)*node.extra/100));
+  if(hit&&skill==='drain')h.ki=round(Math.min(me.maxKi??h.ki,h.ki+((h.kiTree?.drainBase==='kiStat'?h.techniqueKi:me.maxKi)??0)*node.extra/100));
   if(skill==='zap')results.push(hit&&e.hp>0?flat(e,(h.techniqueKi+(h.absorbed?.ki??0)+(hitInput(e,true).heroKiBonus??0))*node.extra/100):{damage:0,critical:false,dodged:true,actual:0,defeated:false,target:e,wave:true});
   return {wave:false,techniqueId:null,results,action:null,counter};
  }

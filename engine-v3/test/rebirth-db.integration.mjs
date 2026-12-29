@@ -236,9 +236,23 @@ test('[T-009] ścieżka Energii KI: poziomy, umiejętności w układzie, trening
  const view=(await service.read(player.id,hero.id)).tree;
  assert.equal(view.free,100-20);/* węzeł 1 kosztuje tu 2 */assert.deepEqual(view.levels,[2,1,1,1,1,1,1,1,1,1,2,1,1,1,1,1]);
  const treed=await snapshot();
- assert.deepEqual(Object.keys(treed.kiTree).sort(),['kiAttack','kiAura','kiAwaken','kiDisintegrate','kiDominance','kiDrain','kiEndurance','kiIgnore','kiMind','kiOverload','kiShare','kiZap','perEndurance','perStrength']);
+ assert.deepEqual(Object.keys(treed.kiTree).sort(),['auraOrder','drainBase','kiAttack','kiAura','kiAwaken','kiDisintegrate','kiDominance','kiDrain','kiEndurance','kiIgnore','kiMind','kiOverload','kiShare','kiZap','perEndurance','perStrength','skillOrder','worldBossImmune']);
  assert.equal(treed.kiTree.kiDrain.cost,4500);assert.equal(treed.rebirth.overLevel,50);
  assert.equal((await loadTrainingModifiers(pool,hero.id,revision)).kiTrainingPct,2);
+ // Rewizja sprzed migracji 233 (trzymają ją trwające walki), włączona: czyta się, zamiast rzucać invalid_content_definition.
+ const old=await pool.connect();let oldRevision;
+ try{
+  await old.query('BEGIN');
+  oldRevision=(await old.query('INSERT INTO content_revisions(schema_version,parent_revision_id) SELECT schema_version,id FROM content_revisions WHERE id=$1 RETURNING id',[revision])).rows[0].id;
+  await old.query('INSERT INTO content_definitions(revision_id,kind,definition_id,data) SELECT $2,kind,definition_id,data FROM content_definitions WHERE revision_id=$1',[revision,oldRevision]);
+  const {rows:[{data}]}=await old.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND definition_id='rebirth'",[oldRevision]);
+  delete data.tree.levelsPerRebirth;delete data.tree.kiRules;
+  for(const nodes of Object.values(data.tree.paths))for(const n of nodes)for(const key of ['step','levels','extra','kiCost','kiCostStep','cooldown'])delete n[key];
+  await old.query("UPDATE content_definitions SET data=$2 WHERE revision_id=$1 AND definition_id='rebirth'",[oldRevision,JSON.stringify(data)]);
+  await old.query('COMMIT');
+ }finally{old.release();}
+ const past=(await loadPlayerState(pool,hero.id,oldRevision,{mode:'pvm',pve:true})).snapshot;
+ assert.ok(Object.values(past.rebirth).every(Number.isFinite));
  // Układ PvP: umiejętność drzewka staje się ruchem w pojedynku.
  const moves=[...Array(21).fill(null)];moves[0]='tree:drain';
  await saveCombatLayout(pool,hero.id,revision,'pvp',moves);
